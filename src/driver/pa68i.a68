@@ -140,6 +140,7 @@ BEGIN
   { ---- one compilation of the session with a candidate input: the diagnostics shown as `shown` says ---- }
   INT every_diagnostic = 0, no_diagnostic = 1, warnings_when_it_compiles = 2;
   MODE Compiled = STRUCT (BOOL ok, Program p, ModeTable t, IrUnit u, INT expr_node, INT expr_mode);
+  INT refused_status := 3;   { (X157) what the last compilation would end a FILE with where it is not run }
   PROC compile = (STRING candidate, INT shift, INT shown) Compiled:   { shift: the input's lines below the wrapper's; "" for no candidate }
     BEGIN BOOL with_candidate = candidate /= ""; INT n = np + accepted + (with_candidate | 2 | 1);
           [1 : n] STRING names, texts; [1 : n] INT deltas; FOR q TO n DO deltas[q] := 0 OD;
@@ -160,6 +161,7 @@ BEGIN
           IrUnit u = lower (p, t, id, c, sc, e);
           [] DIAGNOSTIC faults = verify (u, t, (INT k) STRING: (symbols OF p)[k]);
           INT errors = errors_in (diagnostics OF p) + nd OF t + errors_in (diagnostics OF id) + errors_in (diagnostics OF c) + errors_in (diagnostics OF e) + errors_in (diagnostics OF u) + UPB faults;
+          refused_status := compile_status (errors, UPB faults);   { (X157) a FILE that is refused: 3, a fault of the verifier alone: 70 }
           { (X149) the wrapped text of an expression is tried quietly; where it compiles it is what runs, and its warnings
             are the input's (the input begins on a line of its own in it, so their places are the user's).  The reports
             are made only where there is something to say: report_new takes the program as a value, which the bootstrap
@@ -171,7 +173,7 @@ BEGIN
             report_new (p, diagnostics OF e); report_new (p, diagnostics OF sc); report_new (p, diagnostics OF u);
             { (what the verifier says behind an error of the front end is a consequence of it: DRIVER, report_faults_alone) }
             IF errors = UPB faults THEN
-              FOR q TO UPB faults DO write_stderr ("IR fault at instruction " + whole (column OF faults[q], 0) + ": " + message OF faults[q] + newline_char) OD
+              FOR q TO UPB faults DO write_stderr ("error E-IR-1: IR fault at instruction " + whole (column OF faults[q], 0) + ": " + message OF faults[q] + newline_char) OD
             FI
           FI;
           { the input is one unit when the module's serial clause holds it and the SKIP alone, and it is no declaration or assignation }
@@ -269,7 +271,7 @@ BEGIN
     [1 : UPB program_args + 1] STRING argv; argv[1] := file; argv[2 : UPB program_args + 1] := program_args;
     # (a program that does not compile ends with status 3, as on the other engines: it was 1 here until a test with a
       compile-time error was run by every engine, X34) #
-    INT status = (ok OF whole | run (p OF whole, t OF whole, u OF whole, kept_units + 1, argv) | 3);
+    INT status = (ok OF whole | run (p OF whole, t OF whole, u OF whole, kept_units + 1, argv) | refused_status);
     terminate ((status < 0 | 3 | status))
   FI;
   { ---- the loop ---- }

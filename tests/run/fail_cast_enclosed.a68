@@ -1,0 +1,5 @@
+COMMENT E-SYN-29: an enclosed clause is expected behind the declarer of a cast (X157: the catalogue of the diagnostic codes, doc/diagnostics.md, asks a test for every code a program can reach) COMMENT
+BEGIN
+  INT x = REAL 3;
+  SKIP
+END

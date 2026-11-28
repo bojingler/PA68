@@ -125,6 +125,11 @@ DEF
     BOOL refused_before := FALSE;
     FOR q TO UPB diagnostics OF e DO IF severity OF (diagnostics OF e)[q] = severity_error THEN refused_before := TRUE FI OD;
     FOR q TO UPB diagnostics OF id DO IF severity OF (diagnostics OF id)[q] = severity_error THEN refused_before := TRUE FI OD;
+    # (X157) an error of any pass of the front end: a node without a handler of the lowering is a consequence of it #
+    BOOL front_end_refused := refused_before OR nd OF t > 0;
+    FOR q TO UPB diagnostics OF p DO IF severity OF (diagnostics OF p)[q] = severity_error THEN front_end_refused := TRUE FI OD;
+    FOR q TO UPB diagnostics OF c DO IF severity OF (diagnostics OF c)[q] = severity_error THEN front_end_refused := TRUE FI OD;
+    FOR q TO UPB diagnostics OF sc DO IF severity OF (diagnostics OF sc)[q] = severity_error THEN front_end_refused := TRUE FI OD;
     COMMENT (M2d) the rows by module have the index of `module_nodes`: a packet's module by its unit, a module declared in
       a range behind the units.  `unit_of_node`: the module whose text a node stands in, the innermost one COMMENT
     [] INT module_def = module_def OF facts; INT nm = UPB module_def;
@@ -1320,7 +1325,7 @@ DEF
     COMMENT ---- the value of a unit before its coercions: one routine per node kind, selected through lower_by_kind (filled
       before the units below); serial, choice, collateral, loop, formula, application and format_text are in it directly ---- COMMENT
     PROC apriori_value = (INT n) INT: lower_by_kind[kind OF nodes[n]] (n);
-    PROC lower_unexpected = (INT n) INT: BEGIN error (n, "E-IR-3", "cannot lower " + node_name[kind OF nodes[n]]); 0 END;
+    PROC lower_unexpected = (INT n) INT: BEGIN IF NOT front_end_refused THEN error (n, "E-IR-3", "cannot lower " + node_name[kind OF nodes[n]]) FI; 0 END;
     PROC lower_denotation = (INT n) INT: BEGIN Node nd = nodes[n]; emit (io_const, apriori[n], sym OF nd, aux OF nd, 0, n) END;
     PROC lower_true = (INT n) INT: emit (io_const, bool_mode, 1, 0, 0, n);
     PROC lower_false = (INT n) INT: emit (io_const, bool_mode, 0, 0, 0, n);

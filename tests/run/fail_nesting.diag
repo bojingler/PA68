@@ -1,0 +1,5 @@
+fail_nesting.a68:3:1034: error E-SYN-1: brackets nested too deeply
+fail_nesting.a68:3:1035: error E-SYN-1: brackets nested too deeply
+fail_nesting.a68:3:2060: error E-SYN-3: bracket ) does not match the BEGIN at line 2
+fail_nesting.a68:3:2061: error E-SYN-2: closing bracket without opener
+fail_nesting.a68:5:1: error E-SYN-2: closing bracket without opener

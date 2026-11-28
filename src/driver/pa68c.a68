@@ -92,7 +92,7 @@ BEGIN
   INT errors = errors_in (diagnostics OF p) + nd OF t + errors_in (diagnostics OF id) + errors_in (diagnostics OF c) + errors_in (diagnostics OF e) + errors_in (diagnostics OF u) + UPB faults;
   report (units OF p, diagnostics OF p); report (units OF p, (diags OF t)[1 : nd OF t]); report (units OF p, diagnostics OF id); report (units OF p, diagnostics OF c);
   report (units OF p, diagnostics OF e); report (units OF p, diagnostics OF sc); report (units OF p, diagnostics OF u); report_faults_alone (program, faults, errors - UPB faults);
-  IF errors > 0 THEN terminate (3) FI;
+  IF errors > 0 THEN terminate (compile_status (errors, UPB faults)) FI;
   apply_pragmats (nodes OF p, symbols OF p, checks);
   [1 : 0] STRING no_unit_prefixes;   # (a whole program: every routine under the one prefix) #
   HELDTEXT generated = (native | generate_native_pic (tg, p, t, u, runtime_unit, checks, FALSE, whole_prefix, 1, no_unit_prefixes) | generate_c (p, t, u, runtime_unit, checks));

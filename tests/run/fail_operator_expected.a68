@@ -1,0 +1,5 @@
+COMMENT E-SYN-15: an operator is expected behind PRIO (X157: the catalogue of the diagnostic codes, doc/diagnostics.md, asks a test for every code a program can reach) COMMENT
+BEGIN
+  PRIO 5 = 3;
+  SKIP
+END

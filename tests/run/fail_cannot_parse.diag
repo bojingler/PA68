@@ -1,0 +1,2 @@
+fail_cannot_parse.a68:4:3: error E-SYN-28: unit expected but found EXIT
+fail_cannot_parse.a68:4:3: error E-SYN-19: cannot parse EXIT

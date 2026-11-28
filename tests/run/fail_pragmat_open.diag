@@ -1,0 +1,4 @@
+fail_pragmat_open.a68:3:3: error E-LEX-103: pragmat is not closed
+fail_pragmat_open.a68:2:1: error E-SYN-4: bracket BEGIN is not closed
+fail_pragmat_open.a68:6:1: error E-SYN-41: a unit is expected before eof: a clause is not empty (SKIP is the unit that does nothing)
+fail_pragmat_open.a68:6:1: error E-SYN-10: expected END but found eof

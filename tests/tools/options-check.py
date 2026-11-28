@@ -223,6 +223,15 @@ def main():
             if p.returncode != 0 or p.stdout != "42\n": bad.append("%s --point point.a68: status %s, %r %r" % (tool, p.returncode, p.stdout[:40], p.stderr[:120]))
         p = ask("pa68c", "--point", "--supper", "--standard", prelude, "point.a68", "-o", "point.c")
         if not refused(p, "--point and --supper are two stroppings"): bad.append("pa68c --point --supper: status %s, %r (refused, status 2)" % (p.returncode, p.stderr[:160]))
+        # (X157; spec/observability.md O-3.4) a text that is refused ends every tool with 3, the dumping tools and the
+        # neutralizer too, and a file that cannot be read with 2
+        open(os.path.join(scratch, "refused.a68"), "w").write('BEGIN print (("not closed)) END\n')
+        for tool in ("pa68c", "pa68run", "pa68ir", "pa68effects", "pa68scope", "pa68coerce", "pa68ident", "pa68modes", "pa68parse", "pa68skel", "pa68lex", "pa68neutralize"):
+            std = [] if tool in ("pa68parse", "pa68skel", "pa68lex", "pa68neutralize") else ["--standard", prelude]
+            tail = ["-o", "refused.out"] if tool in ("pa68c", "pa68neutralize") else []
+            for text, want in (("refused.a68", 3), ("no_such_file.a68", 2)):
+                p = ask(tool, *std, text, *tail)
+                if p.returncode != want: bad.append("%s %s: status %s (%d is expected) %r" % (tool, text, p.returncode, want, p.stderr[:120]))
         p = ask("pa68lex", "--count", "--version")
         if p.returncode != 0 or not p.stdout.startswith("pa68lex (PA/68) "): bad.append("pa68lex --count --version: status %s, %r" % (p.returncode, p.stdout[:60]))
     finally:

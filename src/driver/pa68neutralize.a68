@@ -29,7 +29,7 @@ BEGIN
   OD;
   IF input = "" THEN write_stderr ("usage: pa68neutralize INPUT [-o OUTPUT] (pa68neutralize --help lists the switches)" + newline_char); terminate (2) FI;
   CASE read_text_file (input) IN
-    (IOERROR e): BEGIN write_stderr (message OF e + newline_char); terminate (1) END,
+    (IOERROR e): BEGIN write_stderr (message OF e + newline_char); terminate (2) END,   # (X157: O-3.4) #
     (STRING source):
       BEGIN NEUTRALIZED z = neutralize (source, markdown_source (input, source), report, point);
             INT status := 0;
@@ -37,11 +37,11 @@ BEGIN
               DIAGNOSTIC d = (diagnostics OF z)[q];
               write_stderr (input + ":" + whole (line OF d, 0) + ":" + whole (column OF d, 0) + ": error "
                             + code OF d + ": " + message OF d + newline_char);
-              status := 1
+              status := 3   # (X157: the text is refused, O-3.4) #
             OD;
             IF output = "" THEN write_stdout (text OF z)
             ELIF NOT write_text_file (output, text OF z) THEN
-              write_stderr ("cannot write " + output + newline_char); status := 1
+              write_stderr ("cannot write " + output + newline_char); status := 2   # (X157: as pa68c and pa68restyle) #
             FI;
             terminate (status)
       END

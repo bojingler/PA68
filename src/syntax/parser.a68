@@ -1123,7 +1123,9 @@ DEF
             ELIF k = tk_open OR k = tk_begin OR k = tk_if OR k = tk_case OR k = tk_par OR k = tk_dpar OR k = tk_for OR
                  k = tk_from OR k = tk_by OR k = tk_to OR k = tk_while OR k = tk_do OR k = tk_access THEN result := parse_enclosed
             ELIF k = tk_bold_tag THEN
-              error (pos, "E-SYN-27", "indicant " + symbols[sym] + " is not declared as a mode or an operator here");
+              error (pos, "E-SYN-27", (is_bold_operator (pos)
+                                       | "the operator " + symbols[sym] + " stands where a primary is expected: an operator stands before its operand or between its two operands"
+                                       | "indicant " + symbols[sym] + " is not declared as a mode or an operator here"));
               advance; result := new_node (nk_d_indicant, t, sym_at (pos - 1), 0);
               IF kind = tk_open THEN INT c = new_node (nk_cast, t, 0, 0); INT cl := 0; add_child (c, cl, result); add_child (c, cl, parse_enclosed); result := c FI
             ELSE error (pos, "E-SYN-28", "unit expected but found " + kind_name[k]); result := omitted

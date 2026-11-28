@@ -1,0 +1,2 @@
+fail_format_unit.a68:3:21: error E-SYN-24: unexpected THEN in format
+fail_format_unit.a68:3:26: error E-SYN-10: expected ) but found int

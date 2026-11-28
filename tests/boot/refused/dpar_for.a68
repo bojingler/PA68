@@ -1,0 +1,7 @@
+COMMENT E-BOOT-1 (X157): a text that the neutralizer cannot write in the dialect GNU Algol 68 compiles, a DPAR FOR that
+  is not directly under a declarer; the check of the bootstrap stage gives it to the neutralizer alone (a text of the
+  bootstrap's tests is compiled by GNU Algol 68) COMMENT
+BEGIN
+  [] INT r = (DPAR FOR i TO 3 DO i OD);
+  SKIP
+END

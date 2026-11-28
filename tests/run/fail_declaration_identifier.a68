@@ -1,0 +1,5 @@
+COMMENT E-SYN-18: an identifier is expected behind the declarer of a declaration (PUB before it makes it one; E-MOD-7 beside it: PUB outside a prelude) (X157: the catalogue of the diagnostic codes, doc/diagnostics.md, asks a test for every code a program can reach) COMMENT
+BEGIN
+  PUB INT = 1;
+  SKIP
+END

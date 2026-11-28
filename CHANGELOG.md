@@ -7,6 +7,14 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-28
 
+- **X157**: what the catalogue of the diagnostic codes found, settled before the codes are frozen. `E-MODE-113` has
+  one meaning (a balance in a meek or firm position), `E-MODE-146` the other (a declaration without a declarer whose
+  mode depends on itself, which a program reaches); `E-MODE-1` and `E-EFF-8` are told at the declarer; `E-SYN-27`
+  says when the word is an operator; `E-MODE-119` and `E-IR-3` are no longer said behind an error of the front end.
+  The statuses follow spec/observability.md O-3.4: a fault of the IR verifier is `E-IR-1` and 70, the dumping tools
+  and the neutralizer end with 3 for a refused text and 2 for a file they cannot read or write. Every code that a
+  program can reach has a test (twenty programs, two lines of the Makefile); eight guards no program reaches are
+  marked so in the catalogue. Manifest 7 says that a real or complex division by zero is `division by zero` (D95).
 - **X162**: an unknown pragmat is told (decision D96, manifest 4.4). The tools read four pragmats (`check`, `link`,
   `real exceptions`, `stop: revoke`); any other was passed over without a word, and is now passed over with the
   warning `W-pragmat`, so that a program written for another implementation still compiles (the MC Test Set's

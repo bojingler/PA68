@@ -9,7 +9,7 @@ BEGIN
 
   PROC process = (STRING name) VOID:
     CASE read_text_file (name) IN
-      (IOERROR e): BEGIN write_stderr (message OF e + newline_char); status := 1 END,
+      (IOERROR e): BEGIN write_stderr (message OF e + newline_char); status := 2 END,   # (X157: O-3.4) #
       (STRING text):
         BEGIN LEXRESULT r = lex (text, program_options ((regime_upper, TRUE, TRUE, TRUE, markdown_source (name, text))));
               SkeletonResult s = skeleton (tokens OF r, symbols OF r);
@@ -36,7 +36,7 @@ BEGIN
               FI;
               flush (out);
               report_early (name, diagnostics OF s);
-              IF UPB diagnostics OF s > 0 THEN status := 1 FI
+              IF UPB diagnostics OF s > 0 THEN status := 3 FI   # (X157: the text is refused, O-3.4) #
         END
     ESAC;
 

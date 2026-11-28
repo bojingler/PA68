@@ -1,0 +1,25 @@
+COMMENT the refusals of the coercion pass that no other test shows, one a line: E-MODE-113 (no alternative of a balance coerces to a meek position's mode), 115, 116, 117, 120, 121, 123, 124, 125, 126, 128, 129, 131, 132, 133; the cascades behind them as they come (X157: the catalogue of the diagnostic codes, doc/diagnostics.md, asks a test for every code a program can reach) COMMENT
+BEGIN
+  BOOL b = TRUE;
+  IF (b | 1 | 2) THEN SKIP FI;
+  INT x = NIL;
+  3 := 4;
+  INT a = 1, c = 2;
+  BOOL same = a :=: c;
+  INT y = re OF a;
+  STRUCT (INT f, g) s;
+  INT z = h OF s;
+  PROC p = (INT v) INT: v;
+  INT t = p (1 : 2);
+  [1 : 2] INT r;
+  INT e = r[1, 2];
+  INT w = a (1);
+  INT aw = AWAIT a;
+  INT cs = (1, 2) + 3;
+  STRUCT (INT m, n) two := (1, 2, 3);
+  INT br = (1.5 | 1 | 2);
+  UNION (INT, REAL) u = 1;
+  CASE u IN (BOOL q): SKIP OUT SKIP ESAC;
+  FORMAT fm = (1, 2);
+  SKIP
+END

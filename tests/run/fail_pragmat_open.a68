@@ -1,0 +1,5 @@
+COMMENT E-LEX-103: a pragmat that is not closed (what follows it is the pragmat's text) (X157: the catalogue of the diagnostic codes, doc/diagnostics.md, asks a test for every code a program can reach) COMMENT
+BEGIN
+  PR check bounds
+  print ((whole (1, 0), new_line))
+END

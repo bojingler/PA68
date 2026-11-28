@@ -1,0 +1,2 @@
+fail_par_collateral.a68:3:7: error E-SYN-22: collateral clause expected after PAR
+fail_par_collateral.a68:3:7: error E-SYN-20: unexpected SKIP after a unit

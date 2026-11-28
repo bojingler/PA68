@@ -1,0 +1,5 @@
+COMMENT E-SYN-22: a collateral clause is expected behind PAR (X157: the catalogue of the diagnostic codes, doc/diagnostics.md, asks a test for every code a program can reach) COMMENT
+BEGIN
+  PAR SKIP;
+  SKIP
+END

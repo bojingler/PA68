@@ -1,0 +1,2 @@
+fail_operator_primary.a68:5:15: error E-SYN-27: the operator FOO stands where a primary is expected: an operator stands before its operand or between its two operands
+fail_operator_primary.a68:5:15: error E-ID-1: mode indication FOO is not declared

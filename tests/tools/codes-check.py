@@ -13,7 +13,9 @@ the repository, both ways:
   3. the passes the column "Said by" of a row names are those whose sources (the table headed "Pass") write the code,
      and every source that writes a code is the source of a pass;
   4. the test the column "Shown by" names exists and its golden (FILE.diag beside it, NAME.out for tests/repl/NAME.in)
-     or a line of the Makefile that names it holds the code; a row that names none (a dash) has a code that no golden
+     or a line of the Makefile that names it holds the code; a row that says `unreachable` (X157) is a guard of a
+     source that no program reaches (its meaning says why): a source writes it and no golden holds it, and it is not
+     among the codes that no test shows; a row that names none (a dash) has a code that no golden
      holds;
   5. every code in a golden (tests/**/*.diag, tests/repl/*.out) and every code a document (doc/, spec/, skills/, the
      README, the roadmap, the change log) or a check tool (tests/tools/*.py) names is a row, and no golden holds a
@@ -170,6 +172,10 @@ def check(tree, doc, options):
         if cell in ("—", "-", ""):
             if c in in_golden: bad.append("the row of %s names no test, and the golden %s shows it: name it" % (c, in_golden[c][0]))
             continue
+        if cell == "unreachable":   # (X157) a guard that no program reaches
+            if c in in_golden: bad.append("the row of %s says that no program reaches it, and the golden %s holds it: name that test" % (c, in_golden[c][0]))
+            if not issued(c): bad.append("the row of %s says unreachable, and it is %s: a guard is written by a source" % (c, r["third"]))
+            continue
         m = re.fullmatch(r"`(tests/[^`]+)`", cell)
         if not m: bad.append("the row of %s shows %r: a test's path in backquotes or a dash is expected" % (c, cell)); continue
         path = m.group(1)
@@ -230,7 +236,8 @@ def check(tree, doc, options):
         if "E-" not in status_rows.get(3, ""): bad.append("the row of the status 3 in %s does not name the E- codes" % options)
     facts.update(rows=len(rows), issued=sum(1 for c in rows if issued(c)), never=sum(1 for c in rows if rows[c]["third"] == "never issued"),
                  retired=sum(1 for c in rows if rows[c]["third"] == "retired"), written=len(written) + len(fclasses), goldens=len(goldens),
-                 docs=len(docs), shown=shown, passes=len(passes), unshown=sorted(c for c in rows if issued(c) and rows[c]["shown"] in ("—", "-", "")))
+                 docs=len(docs), shown=shown, passes=len(passes), unshown=sorted(c for c in rows if issued(c) and rows[c]["shown"] in ("—", "-", "")),
+                 unreachable=sorted(c for c in rows if rows[c]["shown"] == "unreachable"))
     return bad, facts
 
 def self_test(tree, doc, options):
@@ -259,6 +266,7 @@ def self_test(tree, doc, options):
         ("a test whose golden lacks the code", {doc: row_edit("E-SYN-38", 3, "`tests/run/separator.a68`")}, "the row of E-SYN-38 names tests/run/separator.a68"),
         ("a test that is not there", {doc: row_edit("E-SYN-38", 3, "`tests/run/no_such_test.a68`")}, "which is not there"),
         ("no test named where a golden shows the code", {doc: row_edit("E-SYN-38", 3, "—")}, "the row of E-SYN-38 names no test"),
+        ("a code said unreachable that a golden holds", {doc: row_edit("E-SYN-38", 3, "unreachable")}, "the row of E-SYN-38 says that no program reaches it"),
         ("a status that is not the runtime's", {doc: row_edit("F-deadlock", 2, "1")}, "ends F-deadlock with 72"),
         ("a status the options do not list", {options: opt.replace("| 72 |", "| 73 |")}, "has no row for 72"),
         ("a status the options give otherwise", {options: re.sub(r"\| 71 \|", "| 1 |", opt, count=1)}, "gives F-resource-exhaustion the status 1"),
@@ -287,6 +295,7 @@ def main():
           "%d goldens, %d documents, %d passes: %d failures" % (f["rows"], f["issued"], f["never"], f["retired"], f["written"], f["shown"],
                                                                f["goldens"], f["docs"], f["passes"], len(bad)))
     print("codes issued that no test shows (%d): %s" % (len(f["unshown"]), " ".join(f["unshown"])))
+    print("codes no program reaches, guards (%d): %s" % (len(f["unreachable"]), " ".join(f["unreachable"])))
     return 1 if bad or untold else 0
 
 sys.exit(main())

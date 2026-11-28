@@ -14,7 +14,8 @@ Tried here, for every tool that writes a text file:
   pa68c            natively and through C, a program in a file of a plain name and one in a file whose name has
                    characters beyond ASCII (the emitters write the name into their texts): status 2 and
                    `cannot write FILE` on the standard error
-  pa68neutralize   -o FILE: status 1 (the status it has for everything it refuses) and `cannot write FILE`
+  pa68neutralize   -o FILE: status 2 (as the others since X157; it was 1, the status it had for everything it
+                   refused) and `cannot write FILE`
   pa68restyle      a file that is not in the house style, which it writes in place (under the limits only):
                    status 2 and `cannot write FILE`, and (X103) the file as it was with nothing left beside it: the
                    text goes first into FILE.pa68new and the file is written only when that is whole; where the
@@ -137,7 +138,7 @@ def main():
                  ("pa68c through C", [os.path.join(s0, "pa68c")] + prelude + [plain, "-o"], 2),
                  ("pa68c natively, a name beyond ASCII in the text", [os.path.join(s0, "pa68c"), "--native"] + prelude + [beyond, "-o"], 2),
                  ("pa68c through C, a name beyond ASCII in the text", [os.path.join(s0, "pa68c")] + prelude + [beyond, "-o"], 2),
-                 ("pa68neutralize", [os.path.join(s0, "pa68neutralize"), source, "-o"], 1)]
+                 ("pa68neutralize", [os.path.join(s0, "pa68neutralize"), source, "-o"], 2)]
         for k, (what, cmd, status) in enumerate(cases):
             out = os.path.join(tmp, "out%d.txt" % k)
             p = run(cmd + [out]); tried += 1

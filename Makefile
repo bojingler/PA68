@@ -978,6 +978,9 @@ check-dispatch:
 # (which pure texts are values is a decision a program's output does not show: asserted from the IR dump, X40)
 check-ir: $(S0)/pa68ir
 > python3 tests/tools/golden-check.py --tool $(S0)/pa68ir --ext .ir --flags "--standard rt/prelude/standard.a68" tests/ir
+# (X157) a module with a postlude, with a standard prelude that has not the routines for the postludes pending: E-IR-6
+> $(S0)/pa68ir --standard tests/ir/standard/bare.a68 tests/ir/standard/postlude.a68 2>&1 >/dev/null | grep -q "error E-IR-6: a module has a postlude" || \
+>   { echo "IR FAIL tests/ir/standard/postlude.a68 with a bare standard environment: E-IR-6 is expected"; exit 1; }
 # (F6b) a hole marked BLOCKING with a standard prelude that has not the routines of the bracket: refused, not called without
 > $(S0)/pa68ir --standard tests/ir/standard/bare.a68 tests/ir/foreign_blocking.a68 2>&1 >/dev/null | grep -c "error E-FFI-11: a hole marked BLOCKING needs the routine pa68_blocking_" | grep -qx 4 || \
 >   { echo "IR FAIL foreign_blocking.a68 with a bare standard environment: E-FFI-11 is expected for both routines at both places"; exit 1; }
@@ -1022,6 +1025,10 @@ check-lex: $(S0)/pa68lex
 check-boot: $(S0)/pa68neutralize
 > python3 tests/tools/boot-check.py --neutralizer $(S0)/pa68neutralize \
 >   --identity src/sysio/sysio.a68 src/lex/lexer.a68 src/boot/neutralize.a68 -- tests/boot
+# (X157) a text the neutralizer refuses: E-BOOT-1 and the status 3
+> $(S0)/pa68neutralize tests/boot/refused/dpar_for.a68 2>&1 >/dev/null | grep -q "error E-BOOT-1: bootstrap style: DPAR FOR must appear directly under a declarer" && \
+>   { $(S0)/pa68neutralize tests/boot/refused/dpar_for.a68 > /dev/null 2>&1; test $$? -eq 3; } || \
+>   { echo "BOOT FAIL tests/boot/refused/dpar_for.a68: E-BOOT-1 and the status 3 are expected"; exit 1; }
 
 clean:
 > rm -rf $(S0)

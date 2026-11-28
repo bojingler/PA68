@@ -1,0 +1,5 @@
+fail_format_open.a68:4:1: error E-LEX-106: format text is not closed
+fail_format_open.a68:2:1: error E-SYN-4: bracket BEGIN is not closed
+fail_format_open.a68:3:14: error E-SYN-4: bracket $open is not closed
+fail_format_open.a68:4:1: error E-SYN-10: expected $ but found eof
+fail_format_open.a68:4:1: error E-SYN-10: expected END but found eof

@@ -1,0 +1,8 @@
+COMMENT E-MODE-101: LONG or SHORT before a declared mode and before a standard mode without sizes; E-MODE-102: a mode indication defined only by itself (X157: the catalogue of the diagnostic codes, doc/diagnostics.md, asks a test for every code a program can reach) COMMENT
+BEGIN
+  MODE M = INT;
+  LONG M x;
+  LONG STRING s;
+  MODE A = A;
+  SKIP
+END

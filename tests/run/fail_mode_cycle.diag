@@ -1,0 +1,2 @@
+fail_mode_cycle.a68:4:8: error E-MODE-146: the mode of g depends on itself: declared without a declarer, its unit needs the mode it would give (write the declarer)
+fail_mode_cycle.a68:3:12: warning W-before: g (declared at 4:8) is applied before its declaration is elaborated: its value is undefined (RR 4.8.2.b)

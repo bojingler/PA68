@@ -1,0 +1,3 @@
+fail_operator_expected.a68:3:8: error E-SYN-15: operator expected
+fail_operator_expected.a68:3:8: error E-SYN-10: expected = but found int
+fail_operator_expected.a68:3:10: error E-SYN-20: unexpected = after a unit

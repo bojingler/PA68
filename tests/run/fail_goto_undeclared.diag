@@ -1,0 +1,1 @@
+fail_goto_undeclared.a68:4:3: error E-ID-4: label nowhere is not declared

@@ -1,0 +1,5 @@
+COMMENT E-SYN-16: the digit of a priority is expected (X157: the catalogue of the diagnostic codes, doc/diagnostics.md, asks a test for every code a program can reach) COMMENT
+BEGIN
+  PRIO PLUS = ;
+  SKIP
+END

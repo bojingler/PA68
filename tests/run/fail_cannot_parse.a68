@@ -1,0 +1,6 @@
+COMMENT E-SYN-19: a symbol where a series goes on that begins no unit and no declaration (EXIT behind a semicolon): the parser passes over it, behind E-SYN-28 (X157: the catalogue of the diagnostic codes, doc/diagnostics.md, asks a test for every code a program can reach) COMMENT
+BEGIN
+  SKIP;
+  EXIT;
+  SKIP
+END

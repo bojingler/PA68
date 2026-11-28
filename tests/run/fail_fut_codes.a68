@@ -1,0 +1,6 @@
+COMMENT E-MODE-1: FUT of a mode that is not shareable, and E-EFF-8: FUT VOID (Foundation 2.13.2), told at the declarers that write them (X157: they were told at the first line of the standard prelude) (X157: the catalogue of the diagnostic codes, doc/diagnostics.md, asks a test for every code a program can reach) COMMENT
+BEGIN
+  MODE Held = FUT REF INT;
+  MODE Nothing = FUT VOID;
+  SKIP
+END

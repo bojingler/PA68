@@ -10,7 +10,7 @@ BEGIN
 
   PROC process = (STRING name) VOID:
     BEGIN INT np = units_before (options);
-          Program p = link_files (name, options, 1);
+          Program p = link_files (name, options, 2);   # (X157: 2 where a file cannot be read, O-3.4) #
           ModeTable t = build_modes (p);
           [] STRING symbols = symbols OF p; [] Node nodes = nodes OF p; [] TOKEN toks = tokens OF p;
           INT user_base = (np > 0 | node_base OF (units OF p)[np + 1] | 0);
@@ -24,7 +24,7 @@ BEGIN
           OD;
           flush (out);
           report (units OF p, diagnostics OF p); report (units OF p, (diags OF t)[1 : nd OF t]);
-          IF errors_in (diagnostics OF p) + nd OF t > 0 THEN status := 1 FI
+          IF errors_in (diagnostics OF p) + nd OF t > 0 THEN status := 3 FI   # (X157: the text is refused, O-3.4) #
     END;
 
   STRING usage_text = "pa68modes [switch]... FILE..."; BOOL any_file := FALSE;

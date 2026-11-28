@@ -1,0 +1,5 @@
+COMMENT E-SYN-24: a symbol inside the clause of a format's unit that cannot stand there (X157: the catalogue of the diagnostic codes, doc/diagnostics.md, asks a test for every code a program can reach) COMMENT
+BEGIN
+  FORMAT f = $ n (3 THEN 4) d $;
+  SKIP
+END

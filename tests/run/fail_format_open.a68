@@ -1,0 +1,3 @@
+COMMENT E-LEX-106: a format text that is not closed (X157: the catalogue of the diagnostic codes, doc/diagnostics.md, asks a test for every code a program can reach) COMMENT
+BEGIN
+  FORMAT f = $ 3d

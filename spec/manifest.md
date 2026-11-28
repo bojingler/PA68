@@ -333,7 +333,8 @@ order only where it proves under Foundation §6.5 that the deviation is unobserv
 | integral overflow (any size) | **not undefined in PA/68** (D27): the result is the two's complement wrap-around of the mathematical result; the `overflow` check (`--check=overflow`, on by default only in the reference engine) reports a wrap as a failure for debugging | defined result; failure under the check | `integral overflow` |
 | `ABS` of a `BITS` value whose first bit is set (RR 10.2.3.8.i leaves the integer undefined) | none | the negative integer with the same bit pattern (D27) | — |
 | `ROUND` of a value halfway between two integers (RR 10.2.3.4.k leaves the choice open) | none | away from zero: `ROUND 2.5` = 3, `ROUND -2.5` = -3 (D26) | — |
-| real overflow, invalid operation, real division by zero | IEEE flags | default `trap`: program failure; option `ieee` (§9): infinities and NaNs propagate | `real exception` |
+| real overflow, invalid operation | IEEE flags | default `trap`: program failure; option `ieee` (§9): infinities and NaNs propagate | `real exception` |
+| real or complex division by zero | IEEE flags | default `trap`: program failure; option `ieee` (§9): infinities and NaNs propagate | `division by zero` (decision D95: one failure for every division by zero) |
 | integral division by zero (`%`, `%*`, `MOD`, `OVER`) | check | program failure | `division by zero` |
 | dereferencing `NIL` | check unless proven unnecessary | program failure | `nil dereference` |
 | use of an undefined value where detected (`SKIP`-initialised storage, `REPR` out of range, invalid `CHAR` in transput) | where the representation allows detection; storage generated inside deterministic bodies is initialised to all-zero bits (Foundation §5.12.2) | program failure | `undefined value` |
@@ -483,7 +484,7 @@ All values are design targets to be replaced by measured limits before the first
 | the elements of a dimension of a row | `max int`; the bounds are any integers, and a dimension whose upper bound is less than its lower one has none | failure, class `implementation` |
 | a bound that a trim yields | an integer: `d + (u - l)`, worked out exactly | failure, class `implementation` |
 | the elements of one row | less than 2^47 bytes (the user address space of x86-64 Linux) | failure, class `resource exhaustion` |
-| nesting depth of the source (brackets, clauses) | 4096 | static error |
+| nesting depth of the source (brackets, clauses) | 1024 | static error (`E-SYN-1`) |
 
 As built (2026-11-12): a program compiled natively or through C, and one run by the interactive engine, ends an
 exhausted stack and memory the system refuses (to the program or to the runtime's own tables) with the failure
@@ -566,7 +567,6 @@ decision D18 and to be removed by the numeric ladder work (plan WP N) and the na
 
 Everything else in §§1, 3.4, 4, 5, 6 and 7 is implemented as written and exercised by the
 corpora (`make check`), but for what `spec/conformance.md` lists in its section 13, where a program run for the
-conformance statement disagreed with this manifest: the class of a real division by
-zero (§7), and the dimensions of rows in the C
+conformance statement disagreed with this manifest: the dimensions of rows in the C
 backend (the table above). The conformance statement says, construct by construct, what of the Foundation, the
 Report and the companions is implemented.

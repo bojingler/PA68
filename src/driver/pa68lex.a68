@@ -59,7 +59,7 @@ BEGIN
       write_stderr (name + ":" + whole (line OF d, 0) + ":" + whole (column OF d, 0) + ": "
                     + (severity OF d = severity_error | "error" | "warning") + " " + code OF d + ": "
                     + message OF d + newline_char);
-      IF severity OF d = severity_error THEN status := 1 FI
+      IF severity OF d = severity_error THEN status := 3 FI   # (X157: the text is refused, O-3.4) #
     OD;
 
   COMMENT Re-lex the token slices joined by empty comments (a comment separates tags that a blank
@@ -97,13 +97,13 @@ BEGIN
             INT lo = (start OF b > 30 | start OF b - 30 | 1);
             INT hi = (start OF b + 40 < UPB again | start OF b + 40 | UPB again);
             write_stderr ("  rejoined text there: |" + again[lo : hi] + "|" + newline_char);
-            status := 1
+            status := 70   # (X157: a fault of the lexer itself, O-3.4) #
           FI
     END;
 
   PROC process = (STRING name) VOID:
     CASE read_text_file (name) IN
-      (IOERROR e): BEGIN write_stderr (message OF e + newline_char); status := 1 END,
+      (IOERROR e): BEGIN write_stderr (message OF e + newline_char); status := 2 END,   # (X157: O-3.4) #
       (STRING text):
         BEGIN LEXOPTIONS file_options := options; markdown OF file_options := markdown_source (name, text);
               LEXRESULT r = lex (text, file_options);

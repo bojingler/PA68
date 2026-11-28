@@ -1,0 +1,6 @@
+COMMENT E-ID-4: a jump to a label that is not declared (X157: the catalogue of the diagnostic codes, doc/diagnostics.md, asks a test for every code a program can reach) COMMENT
+BEGIN
+  INT k := 1;
+  GOTO nowhere;
+  print ((whole (k, 0), new_line))
+END

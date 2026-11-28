@@ -1,0 +1,3 @@
+fail_mode_codes.a68:4:8: error E-MODE-101: LONG or SHORT applies to no declared mode
+fail_mode_codes.a68:5:8: error E-MODE-101: LONG or SHORT applies to no such mode
+fail_mode_codes.a68:6:8: error E-MODE-102: mode indication A is defined only by itself

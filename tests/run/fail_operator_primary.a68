@@ -1,0 +1,7 @@
+COMMENT E-SYN-27: an operator where a primary stands (a selection from an operator); the message says that it is an operator.  Behind it no pass says that it cannot handle the node (E-MODE-119, E-IR-3 are not said: X157) (X157: the catalogue of the diagnostic codes, doc/diagnostics.md, asks a test for every code a program can reach) COMMENT
+BEGIN
+  STRUCT (INT a, b) s;
+  OP FOO = (INT x) INT: x;
+  print (a OF FOO);
+  SKIP
+END

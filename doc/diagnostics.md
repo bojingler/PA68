@@ -15,8 +15,9 @@ a script tests.
 The tables are held to the sources by `make check-codes` (`tests/tools/codes-check.py`): every code that a source of
 the compiler, the runtimes or the prelude can write is a row here; every row is written by a source or is marked as
 never issued or retired, and then no source writes it; the passes a row names are the ones whose sources write the
-code; the test a row names shows the code in its golden (or in the line of the Makefile that checks it), and a row
-that names none names no code a golden shows; every code in a golden of the tests (`tests/**/*.diag`, the
+code; the test a row names shows the code in its golden (or in the line of the Makefile that checks it), a row
+that says `unreachable` is a guard of a source that no program reaches (its meaning says why, and no golden may hold
+it; X157), and a row that names none names no code a golden shows; every code in a golden of the tests (`tests/**/*.diag`, the
 transcripts `tests/repl/*.out`) and every code a document of the repository or a check tool names is a row; and the
 statuses of the failures are those of the runtimes and of `doc/options.md`. A new code is a row of this file in the
 change that makes it. Codes once published are not given to another condition (spec/observability.md O-2.4); a
@@ -29,9 +30,11 @@ written) has no code: `doc/options.md` has those lines and their status 2.
 
 - The compiler (`pa68c`), the engines (`pa68run`, `pa68i`, `pa68nrun`, `pa68crun`, `pa68jrun`) and the wrappers
   (`pa68nc`, `pa68cc`) end with 3 where any `E-` code was said, and with nothing of the program run or written.
-- The tools that dump a pass (`pa68ir` to `pa68skel`, `pa68lex`) end with 1 where they found an error; the
-  neutralizer ends with 1 for everything it refuses (`E-BOOT-1` among it); `pa68restyle` reads no further than its
-  lexer needs and says nothing of the language.
+- The tools that dump a pass (`pa68ir` to `pa68skel`, `pa68lex`) and the neutralizer end with 3 where they refuse the
+  text (spec/observability.md O-3.4; until X157 with 1); `pa68restyle` reads no further than its lexer needs and says
+  nothing of the language (its `--check` ends with 1 for a text that is not in the house style).
+- A fault of the IR verifier (`E-IR-1`) ends the tool with 70 where nothing else was found, as a fault of the toolchain
+  does (until X157 with 3); `pa68lex` ends with 70 where its own round trip fails.
 - A warning (`W-`) never changes a status, and the tools go on: a program with warnings is compiled and runs.
 - A failure (`F-`) ends the program with the status of its class: 70 `F-implementation`, 71
   `F-resource-exhaustion`, 72 `F-deadlock`, 1 every other (the table below). A failure that is not the program's
@@ -66,18 +69,18 @@ broken text may draw codes of several passes; those behind the first are often c
 | `E-LEX-100` | a character that is not worthy outside comments and denotations (spec/manifest.md 4.1; the message gives its code point), or a point that begins no denotation | lexer | `tests/lex/lexerrors.a68` |
 | `E-LEX-101` | a string denotation that is not closed on its line | lexer | `tests/lex/lexerrors.a68` |
 | `E-LEX-102` | a comment that is not closed: `#`, `CO`, `COMMENT`, `{`, and `NOTE` with `--gnu` | lexer | `tests/lex/lexerrors.a68` |
-| `E-LEX-103` | a pragmat that is not closed (`PR`, `PRAGMAT`) | lexer | — |
+| `E-LEX-103` | a pragmat that is not closed (`PR`, `PRAGMAT`) | lexer | `tests/run/fail_pragmat_open.a68` |
 | `E-LEX-104` | a bits denotation whose radix is not 2, 4, 8 or 16, or that has no digits | lexer | `tests/lex/lexerrors.a68` |
 | `E-LEX-105` | a string break that is malformed, unknown, or denotes no character (spec/manifest.md 3.4): an apostrophe inside a string is a break | lexer | `tests/lex/lexerrors.a68` |
-| `E-LEX-106` | a format text that is not closed | lexer | — |
+| `E-LEX-106` | a format text that is not closed | lexer | `tests/run/fail_format_open.a68` |
 | `E-LEX-107` | a character that has no place in a format text | lexer | `tests/syntax/format_bad.a68` |
 
 ## Syntax (`E-SYN`)
 
 | Code | Meaning | Said by | Shown by |
 |---|---|---|---|
-| `E-SYN-1` | brackets nested deeper than the 4096 levels the skeleton takes (spec/manifest.md section 10) | skeleton | — |
-| `E-SYN-2` | a closing bracket without its opener | skeleton | — |
+| `E-SYN-1` | brackets nested deeper than the 1024 levels the skeleton takes (spec/manifest.md section 10) | skeleton | `tests/run/fail_nesting.a68` |
+| `E-SYN-2` | a closing bracket without its opener | skeleton | `tests/run/fail_closer.a68` |
 | `E-SYN-3` | a closing bracket that does not match its opener; the message names both | skeleton | `tests/modes/unnamed.a68` |
 | `E-SYN-4` | a bracket that is not closed at the end of the text | skeleton | `tests/run/fail_loop_unfinished.a68` |
 | `E-SYN-10` | one symbol was expected and another found; the message names both | parser | `tests/run/fail_loop_headless.a68` |
@@ -85,23 +88,23 @@ broken text may draw codes of several passes; those behind the first are often c
 | `E-SYN-12` | a declarer is expected | parser | `tests/run/fail_mode_reserved.a68` |
 | `E-SYN-13` | a field selector is expected in a structure declarer | parser | `tests/run/fail_union_broken.a68` |
 | `E-SYN-14` | a mode indication is expected behind `MODE`, or behind the comma of its list | parser | `tests/run/fail_mode_reserved.a68` |
-| `E-SYN-15` | an operator is expected behind `OP` or `PRIO` | parser | — |
-| `E-SYN-16` | the digit of a priority is expected (`PRIO PLUS = ;`) | parser | — |
-| `E-SYN-17` | an identifier is expected behind `PROC`. No program reaches it: the parser reads `PROC` as the head of such a declaration only where an identifier follows | parser | — |
-| `E-SYN-18` | an identifier is expected behind the declarer of a declaration (`PUB INT = 1`) | parser | — |
-| `E-SYN-19` | a symbol where a series goes on that begins no unit and no declaration (`EXIT` behind a semicolon); the parser passes over it | parser | — |
+| `E-SYN-15` | an operator is expected behind `OP` or `PRIO` | parser | `tests/run/fail_operator_expected.a68` |
+| `E-SYN-16` | the digit of a priority is expected (`PRIO PLUS = ;`) | parser | `tests/run/fail_priority_digit.a68` |
+| `E-SYN-17` | an identifier is expected behind `PROC`. A guard: the parser reads `PROC` as the head of such a declaration only where an identifier follows, and behind its comma only where another one does | parser | unreachable |
+| `E-SYN-18` | an identifier is expected behind the declarer of a declaration (`PUB INT = 1`) | parser | `tests/run/fail_declaration_identifier.a68` |
+| `E-SYN-19` | a symbol where a series goes on that begins no unit and no declaration (`EXIT` behind a semicolon); the parser passes over it | parser | `tests/run/fail_cannot_parse.a68` |
 | `E-SYN-20` | a symbol behind a unit that cannot stand there | parser | `tests/run/fail_jump_no_label.a68` |
 | `E-SYN-21` | a module indication is expected (behind `MODULE`, `ACCESS`, or a comma of their lists) | parser | `tests/run/fail_module_nameless.a68` |
-| `E-SYN-22` | a collateral clause is expected behind `PAR` | parser | — |
+| `E-SYN-22` | a collateral clause is expected behind `PAR` | parser | `tests/run/fail_par_collateral.a68` |
 | `E-SYN-23` | an enclosed clause is expected, as behind the list of an access clause | parser | `tests/mod/access_no_clause.a68` |
-| `E-SYN-24` | a symbol inside the clause of a format's unit (`n (...)`, `f (...)`) that cannot stand there. No program tried reaches it: the skeleton or `E-SYN-20` says it first | parser | — |
+| `E-SYN-24` | a symbol inside the clause of a format's unit (`n (...)`, `f (...)`) that cannot stand there (`n (3 THEN 4)`) | parser | `tests/run/fail_format_unit.a68` |
 | `E-SYN-25` | a language indication (`C`, `PA68`) is expected behind `NEST` | parser | `tests/run/fail_hole_bare.a68` |
 | `E-SYN-26` | the symbol of a formal hole, a string denotation, is expected behind its language | parser | `tests/run/fail_hole_bare.a68` |
-| `E-SYN-27` | a bold word where a primary stands that is no mode indication: an operator behind `OF` (`a OF FOO`). The message says "not declared as a mode or an operator here" also where the word is an operator | parser | — |
-| `E-SYN-28` | a unit is expected | parser | — |
-| `E-SYN-29` | an enclosed clause is expected behind the declarer of a cast; what a broken declaration leaves is often read so | parser | — |
+| `E-SYN-27` | a bold word where a primary stands that is no mode indication: an operator (`a OF FOO`), which the message names as one since X157, or a word declared as neither ("not declared as a mode or an operator here") | parser | `tests/run/fail_operator_primary.a68` |
+| `E-SYN-28` | a unit is expected | parser | `tests/run/fail_unit_expected.a68` |
+| `E-SYN-29` | an enclosed clause is expected behind the declarer of a cast; what a broken declaration leaves is often read so | parser | `tests/run/fail_cast_enclosed.a68` |
 | `E-SYN-30` | a dyadic operator for which no priority is declared | parser | `tests/mod/hidden_priority.a68` |
-| `E-SYN-31` | a parameter identifier is expected in a routine text (`(INT a, REAL) INT: a`) | parser | — |
+| `E-SYN-31` | a parameter identifier is expected in a routine text (`(INT a, REAL) INT: a`) | parser | `tests/run/fail_parameter_identifier.a68` |
 | `E-SYN-32` | a label is expected behind `GOTO` | parser | `tests/run/fail_jump_no_label.a68` |
 | `E-SYN-33` | text behind the end of the program | parser | `tests/run/fail_union_broken.a68` |
 | `E-SYN-34` | commas mixed with semicolons, declarations, labels or completers in one clause: units separated by commas are a collateral clause or the alternatives of a case clause (RR 3.1.1, 9.4.1) | parser | `tests/syntax/mixed_bad.a68` |
@@ -132,7 +135,7 @@ broken text may draw codes of several passes; those behind the first are often c
 | `E-ID-1` | a mode indication that is not declared | modes | `tests/mod/hidden_mode.a68` |
 | `E-ID-2` | an identifier that is not declared | identification | `tests/ident/scopes.a68` |
 | `E-ID-3` | an identifier or a label declared twice in one range | identification | `tests/run/fail_unique.a68` |
-| `E-ID-4` | a label that is not declared, the target of a `GOTO` | identification | — |
+| `E-ID-4` | a label that is not declared, the target of a `GOTO` | identification | `tests/run/fail_goto_undeclared.a68` |
 | `E-ID-5` | an operator declared with no operand or with more than two | identification | `tests/run/fail_operator_form.a68` |
 | `E-ID-6` | an operator declared with one operand whose symbol is dyadic only: it begins with `<`, `>`, `/`, `=` or `*` (RR 9.4.2.1) | identification | `tests/run/fail_operator_form.a68` |
 | `E-ID-7` | two operators of one symbol in one range whose operands are firmly related: a formula could mean either (RR 7.1.1) | identification | `tests/run/fail_operators_related.a68` |
@@ -141,38 +144,38 @@ broken text may draw codes of several passes; those behind the first are often c
 
 | Code | Meaning | Said by | Shown by |
 |---|---|---|---|
-| `E-MODE-1` | `FUT M` where `M` is not shareable (Foundation §2.13.2). Told at the first line of the standard prelude, not at the declarer that says it | modes | — |
+| `E-MODE-1` | `FUT M` where `M` is not shareable (Foundation §2.13.2), told at the declarer that writes it (until X157 at the first line of the standard prelude) | modes | `tests/run/fail_fut_codes.a68` |
 | `E-MODE-2` | a mode that is not well formed (RR 7.4), also through `FUT` or `PURE PROC` (Foundation §2.13.2) | modes | `tests/run/fail_union_cycle.a68` |
 | `E-MODE-3` | an unqualified routine value where a `PURE PROC` is required: nothing coerces into `PURE PROC` (Foundation §2.13.4) | coercion | `tests/coerce/qualified_bad.a68` |
 | `E-MODE-4` | transput of a value whose mode contains `FUT` or `PURE PROC` (Foundation §2.13.7) | coercion | `tests/coerce/qualified_bad.a68` |
 | `E-MODE-5` | an ambiguity of coercion that the extensions bring and the preference of Foundation §2.13.4.1 does not resolve. The coercer applies that preference (uniting into the qualified constituent before relaxing) and has no path that ends in an ambiguity | never issued | — |
-| `E-MODE-101` | `LONG` or `SHORT` before a mode indication: a declared one, or a standard one without sizes (`STRING`, `SEMA`, `FILE`) | modes | — |
-| `E-MODE-102` | a mode indication defined only by itself (`MODE A = A`) | modes | — |
+| `E-MODE-101` | `LONG` or `SHORT` before a mode indication: a declared one, or a standard one without sizes (`STRING`, `SEMA`, `FILE`) | modes | `tests/run/fail_mode_codes.a68` |
+| `E-MODE-102` | a mode indication defined only by itself (`MODE A = A`) | modes | `tests/run/fail_mode_codes.a68` |
 | `E-MODE-103` | a union of one mode: its constituents are equal (after deflexing), and a union is of two modes at least (RR 4.6.1.s) | modes | `tests/run/fail_union_one.a68` |
 | `E-MODE-110` | a unit whose mode cannot be coerced to the mode its position requires; the message names both and the strength of the position | coercion | `tests/run/fail_rowing_flexible.a68` |
 | `E-MODE-111` | a hip (`SKIP`, `NIL`, a jump) where no strong position gives it a mode | coercion | `tests/run/fail_not_produced.a68` |
 | `E-MODE-112` | the alternatives of a clause cannot be balanced to one mode (RR 3.2.1.e, 6.4) | coercion | `tests/run/fail_rowing_flexible.a68` |
-| `E-MODE-113` | no alternative of a clause can be coerced to the mode a meek or firm position requires (`IF (b \| 1 \| 2) THEN`). The same code is written where the mode of a declaration would depend on itself, which no program tried reaches | coercion | — |
+| `E-MODE-113` | no alternative of a clause can be coerced to the mode a meek or firm position requires (`IF (b \| 1 \| 2) THEN`). Until X157 the same code was written where the mode of a declaration depends on itself: that is `E-MODE-146` | coercion | `tests/run/fail_coerce_codes.a68` |
 | `E-MODE-114` | an operator for which two declarations apply to the operands | coercion | `tests/run/fail_deflex_modules.a68` |
-| `E-MODE-115` | `NIL` where the mode required is no name | coercion | — |
-| `E-MODE-116` | the destination of an assignation is no name | coercion | — |
-| `E-MODE-117` | an identity relation without a name on either side, or between a name and what is no name of its mode (RR 5.2.2) | coercion | — |
+| `E-MODE-115` | `NIL` where the mode required is no name | coercion | `tests/run/fail_coerce_codes.a68` |
+| `E-MODE-116` | the destination of an assignation is no name | coercion | `tests/run/fail_coerce_codes.a68` |
+| `E-MODE-117` | an identity relation without a name on either side, or between a name and what is no name of its mode (RR 5.2.2) | coercion | `tests/run/fail_coerce_codes.a68` |
 | `E-MODE-118` | an empty display, or `BEGIN END`, outside a strong position of a row mode | coercion | `tests/run/fail_denotations.a68` |
-| `E-MODE-119` | a construct the coercion pass does not know: a fault of the compiler, which no program reaches | coercion | — |
-| `E-MODE-120` | a selection from a value that is no structure | coercion | — |
-| `E-MODE-121` | a selection of a field the structure has not | coercion | — |
+| `E-MODE-119` | a construct the coercion pass does not know. A guard: behind an error of the parser, where other nodes stand where units belong, it is not said (X157; until then `a OF FOO` drew it), and without one every node has a handler | coercion | unreachable |
+| `E-MODE-120` | a selection from a value that is no structure | coercion | `tests/run/fail_coerce_codes.a68` |
+| `E-MODE-121` | a selection of a field the structure has not | coercion | `tests/run/fail_coerce_codes.a68` |
 | `E-MODE-122` | a call with another number of arguments than the routine has parameters | coercion | `tests/mod/access_no_clause.a68` |
-| `E-MODE-123` | a trimmer as an argument of a call | coercion | — |
-| `E-MODE-124` | a slice with another number of indexers than the row has dimensions | coercion | — |
-| `E-MODE-125` | a primary that is neither a routine nor a row, called or sliced | coercion | — |
-| `E-MODE-126` | `AWAIT` of a value that is no future | coercion | — |
+| `E-MODE-123` | a trimmer as an argument of a call (no `E-IR-3` behind it since X157) | coercion | `tests/run/fail_coerce_codes.a68` |
+| `E-MODE-124` | a slice with another number of indexers than the row has dimensions | coercion | `tests/run/fail_coerce_codes.a68` |
+| `E-MODE-125` | a primary that is neither a routine nor a row, called or sliced | coercion | `tests/run/fail_coerce_codes.a68` |
+| `E-MODE-126` | `AWAIT` of a value that is no future | coercion | `tests/run/fail_coerce_codes.a68` |
 | `E-MODE-127` | no declaration of the operator applies to the modes of its operands | coercion | `tests/run/fail_hidden_operator.a68` |
-| `E-MODE-128` | a collateral clause outside a strong position with a required mode | coercion | — |
-| `E-MODE-129` | a structure display with another number of units than the structure has fields | coercion | — |
+| `E-MODE-128` | a collateral clause outside a strong position with a required mode | coercion | `tests/run/fail_coerce_codes.a68` |
+| `E-MODE-129` | a structure display with another number of units than the structure has fields | coercion | `tests/run/fail_coerce_codes.a68` |
 | `E-MODE-130` | a collateral clause that cannot yield the mode required, also as the operand of `LWB` or `UPB` among rows of other modes (a cast makes it a row) | coercion | `tests/run/fail_rows_display.a68` |
-| `E-MODE-131` | the enquiry of a brief choice clause yields neither `BOOL` nor `INT` nor a union | coercion | — |
-| `E-MODE-132` | the specification of a conformity alternative is no constituent of the union | coercion | — |
-| `E-MODE-133` | a structure display where a `FORMAT` is required: a format is yielded by a format text only (RR 10.3.4.1.2) | coercion | — |
+| `E-MODE-131` | the enquiry of a brief choice clause yields neither `BOOL` nor `INT` nor a union | coercion | `tests/run/fail_coerce_codes.a68` |
+| `E-MODE-132` | the specification of a conformity alternative is no constituent of the union | coercion | `tests/run/fail_coerce_codes.a68` |
+| `E-MODE-133` | a structure display where a `FORMAT` is required: a format is yielded by a format text only (RR 10.3.4.1.2) | coercion | `tests/run/fail_coerce_codes.a68` |
 | `E-MODE-134` | `NIL` where a value is wanted: it is a name and cannot be dereferenced (RR 5.2.4.1.a) | coercion | `tests/coerce/nil_value.a68` |
 | `E-MODE-135` | a selector twice in one structure | modes | `tests/run/fail_unique.a68` |
 | `E-MODE-136` | a row without bounds in an actual declarer: a variable or a generator needs them (RR 4.6.1.j) | modes | `tests/run/fail_declarer_bounds.a68` |
@@ -185,6 +188,7 @@ broken text may draw codes of several passes; those behind the first are often c
 | `E-MODE-143` | a brief clause over an integral enquiry with one unit behind the first `\|` (RR 3.4.1.g) | coercion | `tests/run/fail_brief_choice.a68` |
 | `E-MODE-144` | a brief clause over a united enquiry without specifications (RR 3.4.1.b, i) | coercion | `tests/run/fail_brief_choice.a68` |
 | `E-MODE-145` | the name of a part of a flexible row is kept: it is transient and is used where it stands (assigned to, sliced, selected from, dereferenced), never ascribed, assigned, passed, yielded, united or compared (RR 2.1.3.6.c) | coercion | `tests/run/fail_transient.a68` |
+| `E-MODE-146` | the mode of an identifier declared without a declarer depends on itself: its unit needs the mode the declaration would give (`PROC f = g; PROC g = f`; X157, it was the second meaning of `E-MODE-113`) | coercion | `tests/run/fail_mode_cycle.a68` |
 
 ## The deterministic extensions (`E-CAP`, `E-EFF`, `E-PURE`)
 
@@ -205,7 +209,7 @@ routine text is one of mode `PURE PROC` (Foundation §6.2).
 | `E-EFF-5` | a `PAR` clause inside a body | effects | `tests/effects/rejected.a68` |
 | `E-EFF-6` | the result of a `DPAR`, a `DPAR FOR` or an `ASYNC` is not shareable | effects | `tests/effects/rejected.a68` |
 | `E-EFF-7` | a `DPAR`, a `DPAR FOR` or an `ASYNC` where no strong position gives its mode, or a `DPAR` that is voided (Foundation §5.5) | coercion | `tests/effects/rejected.a68` |
-| `E-EFF-8` | `FUT VOID` (Foundation §2.13.2). Told at the first line of the standard prelude, not at the declarer that says it | modes | — |
+| `E-EFF-8` | `FUT VOID` (Foundation §2.13.2), told at the declarer that writes it (until X157 at the first line of the standard prelude) | modes | `tests/run/fail_fut_codes.a68` |
 | `E-EFF-9` | an access clause that invokes a module inside a body or a pure routine text | effects | `tests/mod/invoke_refused.a68` |
 | `E-PURE-1` | a free identifier of a name applied in a pure routine text, also under `SNAPSHOT` (Foundation §6.2.1) | effects | `tests/effects/modvar.a68` |
 | `E-PURE-2` | a pure routine text that applies a declaration not ready when the text is elaborated: a routine declared behind it among others (Foundation §6.2.2) | effects | `tests/effects/rejected.a68` |
@@ -267,20 +271,20 @@ lower trimmer").
 
 | Code | Meaning | Said by | Shown by |
 |---|---|---|---|
-| `E-IR-1` | the verifier found the intermediate representation inconsistent. It is written without its code, as `TOOL: IR fault at instruction N: MESSAGE`, and only where the front end found nothing; the tool ends with 3 | verifier | — |
-| `E-IR-2` | an identifier whose declaration has no place yet where the lowering applies it (a fault) | lowering | — |
-| `E-IR-3` | a node the lowering cannot lower: a fault, or a consequence of an error before | lowering | — |
-| `E-IR-4` | a routine reaches a declaration outside its necessary environ: a dependency the scope pass missed (a fault) | lowering | — |
+| `E-IR-1` | the verifier found the intermediate representation inconsistent: a fault of the compiler, which no program reaches (a guard). It is written `TOOL: error E-IR-1: IR fault at instruction N: MESSAGE` (since X157; it had no code), only where the front end found nothing, and the tool ends with 70 (it ended with 3) | verifier | unreachable |
+| `E-IR-2` | an identifier whose declaration has no place yet where the lowering applies it: a fault, which no program reaches (a guard; behind an error of the identification or the effects pass it is not said) | lowering | unreachable |
+| `E-IR-3` | a node the lowering cannot lower: a fault, which no program reaches (a guard). Behind an error of any pass of the front end it is not said (X157; until then `print (p (1 : 2))` drew it behind `E-MODE-123`) | lowering | unreachable |
+| `E-IR-4` | a routine reaches a declaration outside its necessary environ: a dependency the scope pass missed, a fault, which no program reaches (a guard) | lowering | unreachable |
 | `E-IR-5` | a unit of a `DPAR` that is itself a routine text: was not implemented. Retired by M2e (2026-11-27): such a unit yields the routine its text makes, as any other unit (`tests/run/dpar_text_units.a68`) | retired | — |
-| `E-IR-6` | a module with a postlude, where the standard prelude given has not the routines for the postludes pending (`rt/prelude/modules.a68`) | lowering | — |
-| `E-IR-7` | a declaration of a module on the stack that is not at hand where it is applied, a module invoked on the stack without its routine, or an access clause that invokes for the run outside the program's routine (faults) | lowering | — |
-| `E-IR-8` | an identifier whose mark of elaboration (an application before its declaration, D80) is tested before its clause is lowered (a fault) | lowering | — |
+| `E-IR-6` | a module with a postlude, where the standard prelude given has not the routines for the postludes pending (`rt/prelude/modules.a68`) | lowering | `tests/ir/standard/postlude.a68` |
+| `E-IR-7` | a declaration of a module on the stack that is not at hand where it is applied, a module invoked on the stack without its routine, or an access clause that invokes for the run outside the program's routine: faults, which no program reaches (a guard; behind an error of the identification or the effects pass it is not said) | lowering | unreachable |
+| `E-IR-8` | an identifier whose mark of elaboration (an application before its declaration, D80) is tested before its clause is lowered: a fault, which no program reaches (a guard; behind an error before it is not said) | lowering | unreachable |
 
 ## The bootstrap dialect (`E-BOOT`)
 
 | Code | Meaning | Said by | Shown by |
 |---|---|---|---|
-| `E-BOOT-1` | a text that the neutralizer cannot write in the dialect GNU Algol 68 compiles: a `DPAR FOR` that is not directly under a declarer, or not of the form `FOR id [FROM u] [BY u] TO u DO body OD` (`doc/bootstrap.md`) | neutralizer | — |
+| `E-BOOT-1` | a text that the neutralizer cannot write in the dialect GNU Algol 68 compiles: a `DPAR FOR` that is not directly under a declarer, or not of the form `FOR id [FROM u] [BY u] TO u DO body OD` (`doc/bootstrap.md`) | neutralizer | `tests/boot/refused/dpar_for.a68` |
 
 ## The runtime's own diagnostics (`E-RT`)
 
@@ -315,7 +319,7 @@ failure the defined result it guards instead.
 | `F-implementation` | a limit or a fault of the implementation that the program met: a dimension with more than `max int` elements, a trim whose upper bound is no integer (spec/manifest.md section 10), a cancelled future awaited, a construct an engine does not generate | 70 | `tests/run/fail_bounds_apart.a68` |
 | `F-integral-overflow` | an integral result its size cannot hold, under the `overflow` check (without it the result wraps, decision D27) | 1 | `tests/run/wrapcheck.a68` |
 | `F-isolation` | a condition that a recorded mode of dynamic isolation checks at run time (Foundation §5.14). The mode is optional and not built | never issued | — |
-| `F-loop-step` | a `DPAR FOR` whose step is zero (Foundation §5.6) | 1 | — |
+| `F-loop-step` | a `DPAR FOR` whose step is zero (Foundation §5.6) | 1 | `tests/run/fail_loop_step.a68` |
 | `F-nil-dereference` | `NIL` dereferenced, sliced, selected from, or given to an operation that needs the name's referent (`LEVEL`) | 1 | `tests/run/fail_nil_slice.a68` |
 | `F-real-exception` | a real overflow or an invalid operation (the square root or the logarithm of what has none among them), under the `real` check (without it the IEEE 754 values propagate: `doc/floating.md`) | 1 | `tests/run/realexc.a68` |
 | `F-resource-exhaustion` | the stack, the data stack or the memory is exhausted, or a row is asked for beyond the address space (spec/manifest.md section 10) | 71 | `tests/limits/recursion.a68` |

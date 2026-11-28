@@ -11,7 +11,7 @@ BEGIN
 
   PROC process = (STRING name) VOID:
     BEGIN INT np = units_before (options);
-          Program p = link_files (name, options, 1);
+          Program p = link_files (name, options, 2);   # (X157: 2 where a file cannot be read, O-3.4) #
           ModeTable t = build_modes (p);
           IdentResult id = identify (p, t);
           CoerceResult c = analyse (p, t, id);
@@ -63,7 +63,7 @@ BEGIN
           FI;
           flush (out);
           report (units OF p, diagnostics OF p); report (units OF p, (diags OF t)[1 : nd OF t]); report (units OF p, diagnostics OF id); report (units OF p, diagnostics OF c); report (units OF p, diagnostics OF sc);
-          IF errors > 0 THEN status := 1 FI
+          IF errors > 0 THEN status := 3 FI   # (X157: the text is refused, O-3.4) #
     END;
 
   STRING usage_text = "pa68scope [switch]... FILE..."; BOOL any_file := FALSE;

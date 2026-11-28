@@ -110,30 +110,14 @@ to take part; `main` takes changes through pull requests).
   in the Report profile (`spec/modules.md` §1 allows it, `--report` disables it) and the imports across profiles
   (`E-LEX-1`, `E-MOD-5`) wait for separate compilation.
 - What the conformance statement found (X152, `spec/conformance.md` section 13), none of it repaired there: one
-  program run for every row, where it disagreed with a document the row says what the run does. The manifest
-  against the engines, each a decision for the owner (the document or the implementation): a real division by zero
-  is `F-division-by-zero`, manifest 7 says `real exception`.
+  program run for every row, where it disagreed with a document the row says what the run does. The four
+  disagreements of the manifest with the engines are decided (D94 to D97) and settled (X161, X162, X163, X157).
   A malformed UTF-8 sequence in a source is refused, but the tools of the bootstrap stage decode it with the bytes
   behind it (the text beyond ASCII is decoded by the bootstrap compiler's library, X98), so the message may be about
   a string or a comment that is not closed (`# \xff #`), not about the sequence.
   Not checked though Companion M names codes for them: a label or a completer in a module's prelude, a declaration
   in its postlude (`E-MOD-6`), a particular program given with `--prelude` beside the program (`E-MOD-11`: taken
   and not elaborated).
-- What the catalogue of the diagnostic codes found (X152, `doc/diagnostics.md`), none of it repaired there.
-  `E-MODE-113` has two meanings: no alternative of a balance coerces to a meek or firm position's mode
-  (`src/sema/coerce.a68`, `coerce_balance`) and "the mode of a declaration depends on itself" (`mode_of_decl`),
-  which no program tried reaches. `E-MODE-1` and `E-EFF-8` (`src/sema/modes.a68`, the check of the `FUT` modes over
-  the mode table) are told at the first line of the standard prelude, not at the declarer: they are written for the
-  node 0. `E-SYN-27` says "not declared as a mode or an operator here" for a word that is an operator (`a OF FOO`).
-  `E-SYN-17` is reached by no program (the parser takes `PROC` as the head of such a declaration only where an
-  identifier follows), and `E-SYN-24` by none tried; `E-MODE-119` is a guard. `E-IR-3` is said behind an error of the front end (`print (p (1 : 2))`
-  draws `E-MODE-123` and "cannot lower trimmer"), where `E-IR-2`, `E-IR-7` and `E-IR-8` are not. A fault of the
-  verifier (`E-IR-1`) is written without its code and ends the tool with 3 where spec/observability.md O-3.4 gives
-  a fault of the toolchain 70; the dumping tools end with 1 where a text is refused, the compiler and the engines
-  with 3. 45 codes that are issued have no test whose golden shows them (Foundation §10.2 asks a positive and a
-  negative test for every code; `make check-codes` prints the list): `F-loop-step` among them, and `E-MODE-1` and
-  `E-EFF-8`, which spec/manifest.md section 12 counts among the codes of Foundation §10.3.1 that have their tests.
-  Specified and never issued: 13 codes and one retired (`E-PURE-4`, D66), each with its reason in the catalogue.
 - The module facility after Companion M, Draft 3 (work package M2; `spec/modules.md` section 10 has the list). What M2c-2 and M2e left: an access clause that invokes in the text of a constituent of a parallel clause (`E-MOD-14`, at any depth), or directly in a format text or a bound (with a routine text, a loop or a label between it runs since M2e); a mode of a module on the stack whose bound is a routine of its own, applied in the text of another module on the stack (the routine would be one of what that module takes from its invoker: `E-MOD-14`; in the clause that invokes the module it is handed there since M2e); a routine text in the text of a module on the stack over what that module takes from its invoker has the scope of that module's invocation, not of the declaring one (in an access clause's enclosed clause it has the declaring invocation's scope and takes what it applies by value since M2e); item 2 for format texts: a format text over what the modules of a clause on the stack declare, kept by a module, is `F-scope` (it has the scope of the place it stands in), where the static form runs it. The generators of module programs (`tests/tools/mod-gen.py`, both kinds) and of lifetimes (`tests/tools/mod-life.py`, the sets of the reviews of M2c-2 and M2d-1) are in the check since V12; what the planted defects of the module slices show they still do not make (`doc/validation.md`): a module and a mode of one word revealed by two modules of one revelation, a jump into a module's prelude that is done (X138), modes whose bounds the modules on the stack hand on, semaphores among constituents that invoke (the strands of postludes), the refusals `E-MOD-14` and `E-IR-7`, sessions, `JIT` and `GA68` accessed. What M2d left: a module declared in a range in a session of the interactive engine or in a module compiled for itself (`E-MOD-15`). Old things the review of M2d-2 met: two packets found by their names that refer to each other without a cycle of heads are `E-MOD-8` (the finder places a packet before every packet that accesses it). A packet that publicizes a module cannot be used in a session (`E-MOD-15`, as every module declared in a range there). With separate compilation: interfaces and imposed interfaces. Met by V12's generator (diagnostics only): a mode declared directly in the enclosed clause of an access clause that reveals a module of that word hides the module for the nodes (`E-MOD-19`) and not for the tokens, so an operator and its priority that the hidden module publicizes are still read there (its formula gives `E-MODE-127` where a mode declared in a range around gives the syntax errors of `tests/mod/fail_hidden_mode.a68`).
 - From the MC Test Set (2026-11-13; the `known:` marks of `tests/mcts/expect.txt` and what the triage found beside them).
   Every output is judged now. A routine of the outermost range assigned to a heap name fails, by the letter of the

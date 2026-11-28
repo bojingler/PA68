@@ -1,0 +1,4 @@
+fail_closer.a68:3:8: error E-SYN-3: bracket ) does not match the BEGIN at line 2
+fail_closer.a68:4:1: error E-SYN-2: closing bracket without opener
+fail_closer.a68:3:8: error E-SYN-10: expected END but found )
+fail_closer.a68:3:8: error E-SYN-33: text after the end of the program: )

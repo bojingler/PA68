@@ -1,0 +1,4 @@
+COMMENT E-SYN-2: a closing bracket without its opener (behind E-SYN-3, which the closer that does not match draws) (X157: the catalogue of the diagnostic codes, doc/diagnostics.md, asks a test for every code a program can reach) COMMENT
+BEGIN
+  SKIP )
+END

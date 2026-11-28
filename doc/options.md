@@ -242,17 +242,19 @@ The libraries of a program's link pragmats are linked by the wrappers (`spec/for
 | 1 | the program failed (a line `error F-...` on the standard error says where and why) |
 | 2 | the command line: an unknown switch, a switch without its value, a file that cannot be opened, an unknown check, processor, item or target, a missing or a second program; and a text that cannot be written (`cannot write FILE`) |
 | 3 | the text is refused: diagnostics `error E-...` |
-| 70 | a fault of the implementation, or a limit of it that a program met (`F-implementation`) |
+| 70 | a fault of the implementation, or a limit of it that a program met (`F-implementation`); a fault of the IR verifier (`E-IR-1`) |
 | 71 | the program ran out of stack or memory, or asked for a row beyond the address space (`F-resource-exhaustion`) |
 | 72 | every task of the program is halted at a `DOWN`, with nothing pending that could wake one (`F-deadlock`) |
 
-A warning (`warning W-...`) never changes a status. The tools that dump a pass (`pa68ir` to `pa68skel`, `pa68lex`)
-end with 1, not 3, where the text they read is refused. Every code a tool says, and the status of every failure, is
+A warning (`warning W-...`) never changes a status. Every tool ends with 3 where the text it reads is refused, the
+tools that dump a pass (`pa68ir` to `pa68skel`, `pa68lex`) and the neutralizer included, with 2 where a file cannot
+be read, and with 70 where the IR verifier found a fault and nothing else was found (`E-IR-1`; X157: the dumps ended
+with 1 for all of it, a fault of the verifier with 3). Every code a tool says, and the status of every failure, is
 in `doc/diagnostics.md` (held to the sources by `make check-codes`).
 
 A tool that cannot write the file of its text (the device is full, the file may not grow) says `cannot write FILE`
-on the standard error: `pa68c` and `pa68restyle` end with 2, `pa68neutralize` with 1, the status it has for
-everything it refuses. The compiler that PA/68 builds (stage 1) says and ends as the compiler of the bootstrap
+on the standard error: `pa68c`, `pa68restyle` and `pa68neutralize` end with 2 (the neutralizer ended with 1 until
+X157). The compiler that PA/68 builds (stage 1) says and ends as the compiler of the bootstrap
 stage does. The wrappers end with the compiler's status and its line: `pa68nc` and `pa68cc` with 2, and `pa68nrun`
 and `pa68crun` with 2 as well, not with the 3 of a program that is refused; nothing is assembled, compiled or run.
 Until X99 such a tool ended with 0 and said nothing, and a wrapper with what an assembler or a C compiler made of a

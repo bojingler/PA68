@@ -11,7 +11,7 @@ BEGIN
   Dump out := new_dump;
 
   PROC process = (STRING name) VOID:
-    BEGIN Program p = link_files (name, options, 1);
+    BEGIN Program p = link_files (name, options, 2);   # (X157: 2 where a file cannot be read, O-3.4) #
           Cpu cpu = processor ("pa68ir", host_target, cpu_name, tunes);
           ModeTable t = build_modes (p);
           IdentResult id = identify (p, t);
@@ -71,7 +71,7 @@ BEGIN
           flush (out);
           report (units OF p, diagnostics OF p); report (units OF p, (diags OF t)[1 : nd OF t]); report (units OF p, diagnostics OF id); report (units OF p, diagnostics OF c);
           report (units OF p, diagnostics OF e); report (units OF p, diagnostics OF u); report_faults (name, faults);
-          IF errors > 0 THEN status := 1 FI
+          IF errors > 0 THEN status := compile_status (errors, UPB faults) FI   # (X157: 3, or 70 for a fault of the verifier alone) #
     END;
 
   STRING usage_text = "pa68ir [switch]... FILE..."; BOOL any_file := FALSE;

@@ -675,8 +675,12 @@ DEF
     OD;
     FOR m TO nm DO
       IF kind OF modes[m] = mk_fut THEN
-        IF NOT shareable[kids[first OF modes[m]]] THEN error (0, "E-MODE-1", "FUT of a mode that is not shareable") FI;
-        IF kind OF modes[kids[first OF modes[m]]] = mk_void THEN error (0, "E-EFF-8", "FUT VOID is prohibited") FI
+        BOOL unshared = NOT shareable[kids[first OF modes[m]]], void = kind OF modes[kids[first OF modes[m]]] = mk_void;
+        IF unshared OR void THEN
+          INT at := 0; FOR q TO nn WHILE at = 0 DO IF mode_of_node[q] = m THEN at := q FI OD;   # (X157) the declarer that wrote it #
+          IF unshared THEN error (at, "E-MODE-1", "FUT of a mode that is not shareable") FI;
+          IF void THEN error (at, "E-EFF-8", "FUT VOID is prohibited") FI
+        FI
       FI
     OD;
     FOR m TO nm DO IF kind OF modes[m] = mk_alias THEN shareable[m] := shareable[resolve (t, m)] FI OD;

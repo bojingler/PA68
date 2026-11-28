@@ -1,0 +1,2 @@
+fail_declaration_identifier.a68:3:11: error E-SYN-18: identifier expected in declaration
+fail_declaration_identifier.a68:3:3: error E-MOD-7: PUB outside the prelude of a module: nothing is publicized here (PUB belongs to what the prelude of a module declares in its own range)

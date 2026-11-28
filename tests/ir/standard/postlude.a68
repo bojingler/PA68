@@ -1,0 +1,6 @@
+COMMENT E-IR-6 (X157): a module with a postlude, where the standard prelude given has not the routines for the postludes
+  pending; the check of the IR gives it the bare standard environment beside it (tests/ir/standard/bare.a68) COMMENT
+BEGIN
+  MODULE Bracket = DEF INT k := 0 POSTLUDE k := 1 FED;
+  ACCESS Bracket (SKIP)
+END

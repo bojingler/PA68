@@ -768,7 +768,8 @@ DEF
             IF mode OF dc /= 0 THEN mode OF dc
             ELIF node = 0 THEN error_mode
             ELIF decl_mode[node] /= 0 THEN decl_mode[node]
-            ELIF in_progress[node] THEN error (node, "E-MODE-113", "the mode of " + symbols[sym OF dc] + " depends on itself"); error_mode
+            ELIF in_progress[node] THEN   # (X157) a code of its own: E-MODE-113 is the balance's #
+              error (node, "E-MODE-146", "the mode of " + symbols[sym OF dc] + " depends on itself: declared without a declarer, its unit needs the mode it would give (write the declarer)"); error_mode
             ELSE in_progress[node] := TRUE;
                  INT k = kind OF nodes[node];
                  IF k = nk_identity_decl OR k = nk_variable_decl OR k = nk_op_decl THEN
@@ -824,8 +825,12 @@ DEF
     COMMENT ---- the a priori mode of a unit, analysing its constituents in their own positions: one routine per node kind,
       selected through the row apriori_by_kind (filled below the handlers, before the units); each yields a mode, or
       the balance of a clause met where no mode is required ---- COMMENT
+    COMMENT (X157) behind an error of the parser other nodes stand where units belong (an indicant in a primary's place):
+      their mode is the error's, said there.  Without one no node lacks a handler: E-MODE-119 is a guard COMMENT
+    BOOL parsed_whole := TRUE;
+    FOR q FROM LWB diagnostics OF p TO UPB diagnostics OF p DO IF severity OF (diagnostics OF p)[q] = severity_error THEN parsed_whole := FALSE FI OD;
     PROC apriori_unexpected = (INT n, INT s, INT m) Yield:
-      BEGIN error (n, "E-MODE-119", "unexpected construct " + node_name[kind OF nodes[n]]); error_mode END;
+      BEGIN IF parsed_whole THEN error (n, "E-MODE-119", "unexpected construct " + node_name[kind OF nodes[n]]) FI; error_mode END;
     COMMENT A denotation that its mode cannot hold has no value (RR 8.1.1.2, 8.1.2.2, 8.2.2 give the yield for the integers,
       reals and bits of the size); it was taken wrapped to the size, a real as an infinity.  The sizes are the
       manifest's (D29): integers and bits of 8, 16, 32, 64 and 128 bits; reals FP4, FP8, binary32, binary64 and the

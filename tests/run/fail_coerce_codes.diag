@@ -1,0 +1,20 @@
+fail_coerce_codes.a68:4:6: error E-MODE-113: no alternative can be coerced to BOOL in a meek position
+fail_coerce_codes.a68:4:11: error E-MODE-110: INT cannot be coerced to BOOL in a strong position
+fail_coerce_codes.a68:4:15: error E-MODE-110: INT cannot be coerced to BOOL in a strong position
+fail_coerce_codes.a68:5:11: error E-MODE-115: NIL requires a reference mode, not INT
+fail_coerce_codes.a68:6:3: error E-MODE-116: the destination of an assignation must be a name, not INT
+fail_coerce_codes.a68:8:17: error E-MODE-117: identity relation between INT and INT
+fail_coerce_codes.a68:9:11: error E-MODE-120: selection from INT, which is not a structure
+fail_coerce_codes.a68:11:11: error E-MODE-121: no field h in STRUCT (INT f, INT g)
+fail_coerce_codes.a68:13:16: error E-MODE-123: a trimmer is not an argument
+fail_coerce_codes.a68:15:12: error E-MODE-124: slice with 2 indexers of a row with 1 dimensions
+fail_coerce_codes.a68:16:13: error E-MODE-125: INT can be neither called nor sliced
+fail_coerce_codes.a68:17:12: error E-MODE-126: AWAIT of INT, which is not a future
+fail_coerce_codes.a68:18:13: error E-MODE-128: a collateral clause needs a strong position with a required mode
+fail_coerce_codes.a68:19:29: error E-MODE-129: structure display with 3 units for STRUCT (INT m, INT n)
+fail_coerce_codes.a68:20:13: error E-MODE-131: the enquiry of a brief choice clause yields REAL, not BOOL, INT or a union
+fail_coerce_codes.a68:22:13: error E-MODE-132: BOOL is not a constituent of UNION (INT, REAL)
+fail_coerce_codes.a68:23:16: error E-MODE-133: a FORMAT is yielded by a format text only (RR 10.3.4.1.2)
+fail_coerce_codes.a68:23:16: error E-MODE-129: structure display with 2 units for FORMAT
+fail_coerce_codes.a68:23:16: error E-MODE-110: INT cannot be coerced to FLEX [] CHAR in a strong position
+fail_coerce_codes.a68:23:19: error E-MODE-110: INT cannot be coerced to FLEX [] PROC INT in a strong position

@@ -121,7 +121,7 @@ and the whole check (`make check`) runs it on every change.
 | S4: the order of the primary and the actual parameters of a call | chosen | every engine, with and without the optimiser, elaborates the primary first and then the actual parameters in source order (decision D94, X161; `tests/run/call_order.a68`: a routine variable a parameter assigns, a call, a closed clause, a choice, a deprocedured identifier, a slice; an identifier applied before its declaration fails before the parameters, `fail_call_order.a68`). Until X161 the parameters came first |
 | a subscript or a trim outside its row; a row of other bounds assigned to a name that is not flexible | chosen | `F-bounds` (the `bounds` check; `--check=no-bounds` drops it in compiled code, D28) |
 | integral division by zero | chosen | `F-division-by-zero` |
-| real division by zero, real overflow, an invalid real operation | chosen | under the `real` check (the default, D37): a real or complex division by zero is `F-division-by-zero`, an overflow or an invalid operation `F-real-exception`; manifest 7 puts the division under `real exception`. `PR real exceptions ieee PR` or `--check=no-real`: the IEEE 754 values propagate |
+| real division by zero, real overflow, an invalid real operation | chosen | under the `real` check (the default, D37): a real or complex division by zero is `F-division-by-zero` (manifest 7, decision D95), an overflow or an invalid operation `F-real-exception`. `PR real exceptions ieee PR` or `--check=no-real`: the IEEE 754 values propagate |
 | dereferencing `NIL` | chosen | `F-nil-dereference` |
 | an undefined value where it is detected: `REPR` of what is no character, a call of an undefined routine, an application before its declaration is elaborated (D80) | chosen | `F-undefined-value`; for the last the message names the identifier, the operator, the module declared in a range or the mode whose bound is a routine of its own (D80 as the owner extended it, X153), on every engine, and the compiler also tells it before the run where it sees it (`W-before`); a mode applied through the declarer of another mode declaration is not looked at (ROADMAP) |
 | every task halted at `DOWN` (Foundation §4.3) | chosen | `F-deadlock`, status 72 |
@@ -149,7 +149,7 @@ and the whole check (`make check`) runs it on every change.
 |---|---|---|
 | the Report profile and the extended profile, a unit's profile recorded and its pragmat (Foundation §0.3, §1.7; manifest 5) | otherwise | the command line chooses (D88): with `--report` every tool reads the program with neither the extensions' words nor the module facility's reserved, and the compiler records the profile at the head of its text (`tests/run/report_profile.a68`, X155); without it a Report program that declares such a word is refused (a syntax error). Only the program has a profile, `PR profile ... PR` is passed over (`W-pragmat`), a session of `pa68i` refuses the switch. `E-LEX-1` and `E-MOD-5` are never issued: a program of the Report profile accesses no module |
 | the vector generator `VEC` (`spec/vec.md` §2 to §4, §9; decisions D87 to D90) | yes | with no library of devices attached, which is every run until the layer of devices is built: `VEC` is `HEAP` on every engine, a VEC name has the heap's scope (`tests/run/vec.a68`, `fail_vec_scope.a68`), `W-vec` where no part of the value could lie with a device; its declaration as a mode indication is `E-SYN-53`. The libraries, the devices and their scheduler (§5 to §8) are not built (`ROADMAP.md`) |
-| `PURE PROC` and `FUT` in the mode system: equivalence, well-formedness, placement (Foundation §2.13.1 to §2.13.3) | yes | `MODE F = FUT F` is `E-MODE-2`, `FUT REF INT` `E-MODE-1`, `FUT VOID` `E-EFF-8` (both told at the first line of the standard prelude, not at the declarer: `doc/diagnostics.md`) |
+| `PURE PROC` and `FUT` in the mode system: equivalence, well-formedness, placement (Foundation §2.13.1 to §2.13.3) | yes | `MODE F = FUT F` is `E-MODE-2`, `FUT REF INT` `E-MODE-1`, `FUT VOID` `E-EFF-8`, both told at the declarer (`tests/run/fail_fut_codes.a68`; until X157 at the first line of the standard prelude) |
 | relaxing in strong positions only, no coercion into `PURE PROC`, none out of `FUT` (Foundation §2.13.4) | yes | `E-MODE-3`; `f + 1.0` of a future is `E-MODE-127` |
 | the preference of a derivation without relaxing (Foundation §2.13.4.1) | yes | a pure routine unites into the `PURE PROC` constituent; `E-MODE-5` is never issued |
 | operator identification with qualified modes: no relaxing at a firm operand, relaxing in a strong alternative of a balanced operand (Foundation §2.13.5) | yes | the three applications of `APPLY` there come out as the section says |
@@ -255,9 +255,7 @@ of section 11 (`oper05`, `simp06`, `smio10`, `stow08`).
 Writing this draft, a program was run for every row. Where the run and a document disagreed, the row says what the run
 does, and these are the disagreements, for the documents or the implementation to follow (ROADMAP):
 
-* a real division by zero is `F-division-by-zero`, not `F-real-exception` (manifest 7);
 * a malformed UTF-8 sequence in a source is refused, but the decoder takes the bytes behind it with it, so the
   message may be about a string or a comment that is not closed (manifest 3.3);
 * rows of seven dimensions run through C (manifest 12 says six);
-* `E-MODE-1`, `E-EFF-8` and `F-loop-step` have no test in the repository, although manifest 12 counts the codes of
-  Foundation §10.3.1 among those that have theirs (`doc/diagnostics.md` lists the codes no test shows).
+* (`E-MODE-1`, `E-EFF-8` and `F-loop-step` had no test in the repository: they have since X157.)

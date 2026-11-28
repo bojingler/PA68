@@ -1,0 +1,6 @@
+COMMENT F-loop-step: a DPAR FOR whose step is zero (Foundation 5.6), a failure of the run (X157: the catalogue of the diagnostic codes, doc/diagnostics.md, asks a test for every code a program can reach) COMMENT
+BEGIN
+  INT z = 0;
+  [] INT r = DPAR FOR i FROM 1 BY z TO 3 DO i OD;
+  print ((whole (UPB r, 0), new_line))
+END
