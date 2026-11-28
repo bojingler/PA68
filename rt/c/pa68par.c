@@ -114,6 +114,7 @@ typedef struct {
   _Atomic int64_t oldest_seq;                /* the stamp (seq) of buf[top], the largest number when empty: likewise */
   _Atomic int64_t running;                   /* the tasks its worker is running or about to start, one inside the other: such a worker owes a cancellation
                                                 point when an outcome is fixed (doom); for the report: who is still at work at the end */
+  _Atomic int64_t spec;                      /* (X158) the futures its worker runs that it started when idle (written by the worker alone, read by the watcher) */
 } __attribute__((aligned(128))) pa_queue;
 static pa_queue *queues = NULL;    /* per worker: the children of groups it has queued */
 static pa_queue *fqueues = NULL;   /* per worker: the futures it has queued.  Apart from the children: only an idle worker or its awaiter runs a future,
@@ -121,6 +122,7 @@ static pa_queue *fqueues = NULL;   /* per worker: the futures it has queued.  Ap
 static int64_t search_ns = 50000;   /* how long a worker with nothing to run looks for a task before it sleeps (PA68_SEARCH_NS): a sleep and a wake-up cost about that */
 static int64_t chunk_ns = 20000;    /* the time a chunk of a DPAR FOR should take at least (PA68_CHUNK_NS) */
 static int64_t measure_ns = 5000;   /* for how long the first iterations of a DPAR FOR are measured before the rest is cut (PA68_MEASURE_NS) */
+static int64_t reach_ns = 1000000;  /* (X158) the least time between two collections the watcher asks for (PA68_REACH_NS; 0: it asks for none) */
 static int pool_verbose = 0;
 static _Atomic int64_t groups_left = 0;   /* groups whose creator ended before the join (abandon_open), for the report */
 /* stop-the-world collection (R0.3) */
@@ -133,6 +135,9 @@ static _Atomic int cancelling = 0; /* groups whose outcome is fixed and that are
 static pa_task **sleeping = NULL;  /* per worker: the task at whose join or await it sleeps (under mu) */
 static _Atomic uint8_t *owes = NULL;   /* per worker: it was at work when an outcome was fixed and has not passed a cancellation point since (set under mu) */
 static int owed = 0;               /* how many workers owe one (under mu): pa_gc_pending stays raised for them too */
+static int64_t mem_now(void);
+static int64_t gc_began = 0, gc_took = 0;   /* (X158) the last collection: when the world had stopped, how long it took from there (under mu) */
+static _Atomic int64_t collections = 0;     /* (X158) the collections that have ended */
 extern int32_t pa68_gc_due(void);  /* a collection is due by the allowance (rt/sys/src/gc.rs) */
 static pa_task main_task;                                  /* the user task's record: the root of every dynamic chain */
 extern void pa68_gc_multi(void);                           /* the allocator locks from now on (rt/sys/src/gc.rs) */
@@ -176,24 +181,11 @@ void pa_x_pool_init(void) {
   int64_t v = env_int("PA68_SEARCH_NS", -1); if (v >= 0) search_ns = v;
   v = env_int("PA68_CHUNK_NS", -1); if (v >= 0) chunk_ns = v;
   v = env_int("PA68_MEASURE_NS", -1); if (v >= 0) measure_ns = v;
+  v = env_int("PA68_REACH_NS", -1); if (v >= 0) reach_ns = v;
 
   pool_verbose = env_int("PA68_POOL_VERBOSE", 0) != 0;
   memset(&main_task, 0, sizeof main_task); main_task.state = PA_FUT_RUNNING; main_task.worker = 0; main_task.path = "main";
   main_task.runs = 1;   /* (X160) its children are made in its first run, which is never given up */
-}
-/* the collector's roots inside the pool (8.4): every worker's running tasks (a task record is referenced from the worker's
-   state, not from any frame, and the thunk reads it after the body returns) and the queue; a marked record keeps its
-   environ, arguments, parent chain and results alive, being scanned as words */
-void pa_x_pool_mark(void) {
-  for (pa_task *t = pa_cur_task; t; t = t->below) pa68_gc_mark_words(&t, sizeof t);
-  lock();
-  if (threads_started) for (int w = 0; w < nworkers; w++) if (w != pa_worker) for (pa_task *t = roots[w].task; t; t = t->below) pa68_gc_mark_words(&t, sizeof t);
-  for (int w = 0; queues && w < 2 * nworkers; w++) {   /* (the world is stopped: no queue is being changed) */
-    const pa_queue *q = w < nworkers ? &queues[w] : &fqueues[w - nworkers];
-    if (q->bottom > q->top) pa68_gc_mark_words(q->buf + q->top, (size_t)(q->bottom - q->top) * sizeof *q->buf);
-  }
-  unlock();
-  pa_x_fiber_mark();
 }
 /* a collection is due (pa_gc_pending): yields 1 to the worker that collects, once every other worker is parked or stopped;
    a worker arriving while another collects publishes its roots, stops until the end and yields 0 */
@@ -235,7 +227,12 @@ static int cancelled(const pa_task *from) {
    when the outcome was fixed has passed a cancellation point (it owes one).  The join alone is not enough: it waits for the
    group's children, not for the futures created below a cancelled child, and a worker running one of those that had
    not polled before the flag went down would never look again (it kept a worker busy for as long as the work lasted) */
-static void settle_flag(void) { if (atomic_load(&cancelling) == 0 && owed == 0 && !pa68_gc_due()) pa_gc_pending = 0; }   /* under mu */
+static _Atomic int gc_wanted = 0;   /* (X158) a collection asked for by the watcher (below): pa_x_stop_world takes it as due */
+/* the flag stays up while a collection is under way, whatever began it: one the watcher asked for has taken its request
+   back (gc_wanted) when it waits for the workers to stop, and is not due by the allowance; a last owed look passed
+   then lowered the flag, a worker in a long task never came to the runtime again, and the collector and every worker
+   stopped for it waited for good (the review of X158: 3 to 9 runs in 48 at 128 workers) */
+static void settle_flag(void) { if (atomic_load(&cancelling) == 0 && owed == 0 && !pa68_gc_due() && !atomic_load(&gc_wanted) && !atomic_load(&collecting)) pa_gc_pending = 0; }   /* under mu */
 static void ack_locked(void) { if (owes && owes[pa_worker]) { owes[pa_worker] = 0; owed--; settle_flag(); } }       /* under mu */
 static void ack(void) { if (owes && atomic_load(&owes[pa_worker])) { lock(); ack_locked(); unlock(); } }
 static void abandon_open(void);
@@ -246,7 +243,15 @@ static int run_given_up(const pa_task *t) {   /* t is a future whose present run
   return t && t->kind == 0 && t != &main_task && __atomic_load_n(&t->given_up, __ATOMIC_ACQUIRE) >= __atomic_load_n(&t->runs, __ATOMIC_ACQUIRE) && t->runs > 0;
 }
 static int stops(const pa_task *t) { return cancelled(t) || run_given_up(t); }   /* t ends at its next cancellation point */
-static pa_task *below_of(const pa_task *t) { return t->below; }
+/* (X158) the links of the pool between task records that are no reference of the language are hidden from the collector,
+   which scans a record as words: the task a worker suspended to run another (below; a reachable future run in place
+   above an awaiter would otherwise keep the awaiter), and the computation a task is part of (owner) */
+#define PA_HIDDEN ((uintptr_t)1 << 63)
+static pa_task *below_of(const pa_task *t) { return (pa_task *)((uintptr_t)t->below & ~PA_HIDDEN); }
+static pa_task *computation_of(const pa_task *t) {   /* the future whose computation t is part of; NULL: the user task's */
+  if (t == &main_task) return NULL;
+  return t->kind == 0 ? (pa_task *)t : (pa_task *)(t->owner & ~PA_HIDDEN);
+}
 /* a future run in place by its awaiter that should give its run up: the awaiter is to stop, and the future still runs */
 static int to_give_up(const pa_task *t) {
   const pa_task *a = below_of(t);
@@ -314,22 +319,21 @@ void pa_x_block_end(void) {
 int pa_x_stop_world(void) {
   cancellation_point();
   if (!threads_started) return 1;
-  if (!atomic_load(&collecting) && !pa68_gc_due()) return 0;   /* the poll was raised for a cancellation: nothing to stop for, and no lock (every poll of every task comes here while one is under way) */
+  if (!atomic_load(&collecting) && !pa68_gc_due() && !atomic_load(&gc_wanted)) return 0;   /* the poll was raised for a cancellation: nothing to stop for, and no lock (every poll of every task comes here while one is under way) */
   lock();
   if (collecting) { park_begin(); park_end(); unlock(); return 0; }
-  if (!pa_gc_pending || !pa68_gc_due()) { unlock(); return 0; }   /* the collection this poll saw is over, or the poll was raised for a cancellation */
-  collecting = 1;
+  if (!pa_gc_pending || !(pa68_gc_due() || atomic_load(&gc_wanted))) { unlock(); return 0; }   /* the collection this poll saw is over, or the poll was raised for a cancellation */
+  collecting = 1; atomic_store(&gc_wanted, 0);
   while (active > 1) pthread_cond_wait(&gc_cv, &mu);
+  gc_began = mem_now();   /* (X158) the collection's own time, not the wait for the slowest worker: a wait of 286 ms (a session's compilation) made the watcher's next request 14 s away */
   unlock();
   return 1;
 }
-void pa_x_resume_world(void) { lock(); collecting = 0; if (cancelling > 0 || owed > 0) __atomic_store_n(&pa_gc_pending, 1, __ATOMIC_RELEASE); pthread_cond_broadcast(&gc_cv); unlock(); }   /* the sweep cleared the flag: raised again while cancellations are outstanding */
-/* the roots of worker w for the collector: this worker's from its state, another's as published; 0 beyond the workers */
-int pa_x_worker_roots(int w, void **frame_top, char **ds_base, char **ds_top) {
-  if (w < 0 || w >= (threads_started ? nworkers : 1)) return 0;
-  if (w == pa_worker) { *frame_top = pa_gc_frame_top; *ds_base = pa_ds_base; *ds_top = pa_ds_top; }
-  else { *frame_top = roots[w].frame_top; *ds_base = roots[w].ds_base; *ds_top = roots[w].ds_top; }
-  return 1;
+void pa_x_resume_world(void) {   /* the sweep cleared the flag: raised again while cancellations are outstanding */
+  lock();
+  collecting = 0; gc_took = mem_now() - gc_began; atomic_fetch_add(&collections, 1);
+  if (cancelling > 0 || owed > 0) __atomic_store_n(&pa_gc_pending, 1, __ATOMIC_RELEASE);
+  pthread_cond_broadcast(&gc_cv); unlock();
 }
 
 /* ---- failure outcomes ---- */
@@ -385,6 +389,7 @@ static pa_task *new_task(int kind, void (*run)(pa_task *), pa_frame *env, void *
   t->kind = kind; t->state = PA_FUT_PENDING; t->run = run; t->env = env; t->args = args; t->scope = scope; t->node = node;
   t->parent = cur(); t->env_seed = pa_env_counter; t->worker = -1;
   t->of_run = __atomic_load_n(&t->parent->runs, __ATOMIC_ACQUIRE);   /* (X160) the creator's run it is made in */
+  t->owner = (uintptr_t)(kind == 0 ? NULL : computation_of(t->parent)) | PA_HIDDEN;   /* (X158) */
   return t;
 }
 static void fix_outcome(pa_group *g);
@@ -475,7 +480,7 @@ static void run_task(pa_task *t) {
   int saved_base = pa_task_index_base; int64_t saved_index = pa_task_index; pa_task_index_base = 0;
   jmp_buf saved_jb; memcpy(&saved_jb, &pa_task_jb, sizeof(jmp_buf));
   pa_group *saved_open = open_group; open_group = NULL;
-  t->below = saved_task; __atomic_store_n(&t->worker, (int64_t)pa_worker, __ATOMIC_RELEASE);
+  t->below = (pa_task *)((uintptr_t)saved_task | PA_HIDDEN); t->frame_base = saved_frame; t->ds_mark = saved_ds; __atomic_store_n(&t->worker, (int64_t)pa_worker, __ATOMIC_RELEASE);
   int inplace = t->kind == 0 && (t->flags & PA_TASK_INPLACE);   /* (X160) */
   if (t->kind == 0) __atomic_store_n(&t->runs, t->runs + 1, __ATOMIC_RELEASE);
   if (inplace) inplace_depth++;
@@ -761,6 +766,7 @@ void pa_x_long_copy(void *dst, const void *src, size_t n) {   /* n bytes; the ra
    then look at the queues once more) stores first and loads second on both sides, so one side sees the other and no
    wake-up is lost. */
 static void *worker_main(void *arg);
+static void start_watcher_if_wanted(void);   /* (X158, below) */
 static void start_threads(void) {   /* under mu, once */
   pa68_gc_multi();
   threads = (pthread_t *)calloc((size_t)nworkers, sizeof *threads); threads[0] = pthread_self();
@@ -768,6 +774,8 @@ static void start_threads(void) {   /* under mu, once */
   for (int w = 1; w < nworkers; w++) if (pthread_create(&threads[w], &attr, worker_main, (void *)(intptr_t)w) == 0) { pthread_detach(threads[w]); active++; }
   pthread_attr_destroy(&attr);
   atomic_store(&threads_started, 1);
+  start_watcher_if_wanted();   /* (with the workers: made at a future's start, behind the lock that the workers starting up take, it held the
+                                  start of that future up, and an idle worker took the oldest task late at 128 workers) */
 }
 static void ensure_threads(void) { if (!atomic_load(&threads_started)) { lock(); if (!atomic_load(&threads_started)) start_threads(); unlock(); } }
 static __thread int64_t push_seq = 0;   /* counts what this worker queues: the stamps of its tasks */
@@ -937,6 +945,53 @@ static void wake_for(pa_task *t) {
   }
 }
 static void spawn(pa_task *t) { ensure_threads(); queue_push(t); wake_for(t); }
+/* ---- (X158) futures that nothing can reach (Foundation 8.6 b, 8.4) ----
+   A future is no root of the collector by being queued or running: it is kept as far as something that is no part of
+   its own computation reaches it (pa_x_pool_collect, below).  A pending future nothing reaches is dropped from its
+   queue, a running one is cancelled, with what its run made (its nested futures become unreachable in turn), and stops
+   at its next cancellation point.  It may never end or it may fail: a future that is never awaited has no effect a
+   program can see, its failure is retained and not reported (5.10, 5.11), so what changes is time and storage.
+   A program that drops futures may allocate so little that no collection is due by the allowance while idle workers run
+   what it dropped (they take the oldest task first, D60): so while futures that idle workers started are running, the
+   watcher (a thread of its own, no worker, made with the workers) asks for a collection every so often, reach_ns apart at
+   the least and fifty times as long as the last collection took (what it asks for costs at most a fiftieth of the time) */
+static _Atomic int collects = 0;          /* the program collects (native code, the session, the pool's test): the pool may ask for collections */
+void pa_x_pool_collects(void) { atomic_store(&collects, 1); }
+static _Atomic int watching = 0;          /* the watcher's thread exists */
+static pthread_cond_t watch_cv;           /* (on the monotonic clock: the watcher's timed waits, nothing signals it) */
+static _Atomic int64_t asked = 0, dropped = 0, stopped = 0;   /* collections asked for; futures dropped and stopped: for the report */
+static int64_t speculating(void) { int64_t n = 0; for (int w = 0; w < nworkers; w++) n += atomic_load(&queues[w].spec); return n; }   /* the futures that idle workers started and that are running */
+/* the watcher: while futures that idle workers started are running, a collection asked for every interval (reach_ns
+   at the least and fifty times the last collection's time); otherwise a look every sixteen intervals.  Nobody wakes
+   it: a start of a future takes no lock (at 128 workers a lock taken at the first start, while the workers started
+   up, held the future up behind the tree its creator began) */
+static void *watcher_main(void *arg) {
+  (void)arg;
+  lock();
+  for (;;) {
+    int busy = speculating() > 0;
+    int64_t c0 = atomic_load(&collections), wait = 50 * gc_took > reach_ns ? 50 * gc_took : reach_ns;
+    if (!busy) wait *= 16;
+    struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts);
+    int64_t ns = ts.tv_nsec + wait; ts.tv_sec += ns / 1000000000; ts.tv_nsec = ns % 1000000000;
+    while (pthread_cond_timedwait(&watch_cv, &mu, &ts) == 0) ;   /* (only the time ends the wait) */
+    if (busy && speculating() > 0 && atomic_load(&collections) == c0 && !collecting) {
+      atomic_store(&gc_wanted, 1); __atomic_store_n(&pa_gc_pending, 1, __ATOMIC_RELEASE); atomic_fetch_add(&asked, 1);
+    }
+  }
+  return NULL;
+}
+static void start_watcher(void) {   /* under mu, once: with the workers (start_threads) */
+  pthread_condattr_t ca; pthread_condattr_init(&ca); pthread_condattr_setclock(&ca, CLOCK_MONOTONIC); pthread_cond_init(&watch_cv, &ca); pthread_condattr_destroy(&ca);
+  pthread_attr_t attr; pthread_attr_init(&attr); pthread_attr_setstacksize(&attr, (size_t)64 << 10);   /* (a size of its own: a thread without one gets the whole stack limit) */
+  pthread_t th; if (pthread_create(&th, &attr, watcher_main, NULL) == 0) pthread_detach(th);
+  pthread_attr_destroy(&attr);
+  atomic_store(&watching, 1);
+}
+extern int32_t pa68_gc_on(void);   /* (rt/sys/src/gc.rs: PA68_GC=off collects never) */
+static void start_watcher_if_wanted(void) { if (atomic_load(&collects) && reach_ns > 0 && pa68_gc_on() && !atomic_load(&watching)) start_watcher(); }   /* under mu */
+static void spec_begin(void) { _Atomic int64_t *n = &queues[pa_worker].spec; atomic_store(n, atomic_load_explicit(n, memory_order_relaxed) + 1); }   /* an idle worker starts a future: its own count, no line every worker writes */
+static void spec_end(void) { _Atomic int64_t *n = &queues[pa_worker].spec; atomic_store(n, atomic_load_explicit(n, memory_order_relaxed) - 1); }
 /* runs a queued task: a future is claimed first (an awaiter may have run it), a child of a fixed group is dropped.
    The worker counts as running from before its look at the task: an outcome fixed meanwhile either sees it at work,
    and it owes a cancellation point, or has set its marks before the look (doom) */
@@ -948,7 +1003,7 @@ static int run_popped(pa_task *t) {   /* yields 1 when it has started a future (
     int32_t expect = PA_FUT_PENDING;
     if (!atomic_compare_exchange_strong((_Atomic int32_t *)&t->state, &expect, PA_FUT_RUNNING)) ;   /* (its awaiter has run it) */
     else if (cancelled(t)) complete(t, 2);
-    else { t->flags &= ~PA_TASK_INPLACE; started = 1; run_task(t); }
+    else { t->flags &= ~PA_TASK_INPLACE; started = 1; spec_begin(); run_task(t); spec_end(); }   /* (a future here is one an idle worker found: run_popped takes no future at a join or an await) */
   } else if (__atomic_load_n(&t->group->fixed, __ATOMIC_ACQUIRE) || cancelled(t)) complete(t, 2);
   else run_task(t);
   atomic_fetch_sub(&queues[pa_worker].running, 1);
@@ -1037,6 +1092,112 @@ static void *worker_main(void *arg) {
   return NULL;
 }
 
+/* ---- (X158) the collector's roots in the pool, and the futures nothing reaches (above, at the watcher) ----
+   The world is stopped.  What the pool holds is taken apart by the computation each part belongs to (computation_of: the
+   future it is part of, or the user task's).  A worker's chain is one part: everything above its lowest task was run in
+   place by what lies below it (a future by its awaiter, a child by its joiner, what a blocked worker's wait needs), so the
+   whole chain is reached when the computation of its lowest task is.  The main thread's chain is the user task's, and so
+   is a chain whose lowest task is a child of the user task: those are marked at once with everything else that is no
+   future's (pa_x_collect marked the rest), and nothing of them is sorted (a chain of 20 000 futures run in place cost
+   a collection at one worker a third more time while each was a part of its own).  The parts left (the chains of
+   workers that run a future, or a child of one, and every queued child of a future) are marked as the records of their
+   computations are found marked, until no more are (passes over the owners, the collector's stack drained once a pass:
+   drained behind every owner opened, a collection at 128 workers with some 500 futures in their chains took a
+   millisecond more).  A computation left over is reached by nothing but itself: its future is cancelled, and so is
+   every future of its chains that nothing else reaches (one that something reaches has its run given up, X160); a
+   pending future in a queue that nothing reaches is dropped from it, a stale entry (a future run by its awaiter or
+   ended) goes too (a queue holds no record the collector frees).  Then what follows any marks follows (after_marks;
+   this worker owes a look too), and the computations stopped are marked as well: they run until their next
+   cancellation point, and what they hold must be there until then (a future dropped that one of them holds is kept,
+   cancelled) */
+typedef struct { pa_task *owner; pa_task *top; const char *ftop, *fstop; char *dlo, *dhi; int chain; } pa_part;   /* top: a chain's top (its records walked: chain), or a queued child */
+typedef struct { pa_task *owner; int64_t first, n; int open; } pa_owner;
+static pa_part *parts = NULL; static int64_t nparts = 0, parts_cap = 0;
+static pa_owner *owners = NULL; static int64_t nowners = 0, owners_cap = 0;
+static _Atomic int64_t parts_sorted = 0;   /* the parts that were not the user task's, for the report */
+static void (*scan_frames)(const char *, const char *);
+extern void pa68_gc_drain(void); extern int32_t pa68_gc_marked(const void *p);
+static void add_part(pa_task *owner, pa_task *top, const char *ftop, const char *fstop, char *dlo, char *dhi, int chain) {
+  if (nparts == parts_cap) { parts_cap = parts_cap ? 2 * parts_cap : 256; parts = (pa_part *)realloc(parts, (size_t)parts_cap * sizeof *parts); if (!parts) pa68_sys_exit(71); }
+  pa_part p = { owner, top, ftop, fstop, dlo, dhi, chain }; parts[nparts++] = p;
+}
+static void mark_records(pa_task *top) { for (pa_task *t = top; t; t = below_of(t)) pa68_gc_mark_words(&t, sizeof t); }   /* (the links between them are hidden) */
+static void mark_part(const pa_part *p) {
+  if (p->ftop) scan_frames(p->ftop, p->fstop);
+  if (p->dlo && p->dhi > p->dlo) pa68_gc_mark_stack(p->dlo, (size_t)(p->dhi - p->dlo));
+  if (p->chain) mark_records(p->top); else pa68_gc_mark_words(&p->top, sizeof p->top);   /* (a chain's records, or a queued child's) */
+}
+static void mark_owner(const pa_owner *o) { for (int64_t k = o->first; k < o->first + o->n; k++) mark_part(&parts[k]); }
+static int by_owner(const void *a, const void *b) { uintptr_t x = (uintptr_t)((const pa_part *)a)->owner, y = (uintptr_t)((const pa_part *)b)->owner; return x < y ? -1 : x > y; }
+static void doom_unreached(pa_task *t) { __atomic_store_n(&t->doomed, (int64_t)1, __ATOMIC_RELEASE); }
+void pa_x_pool_collect(void (*scan)(const char *, const char *)) {
+  scan_frames = scan; nparts = 0; nowners = 0;
+  int nw = threads_started ? nworkers : 1;
+  for (int w = 0; w < nw; w++) {   /* the chains */
+    const char *ft; char *db, *dt; pa_task *top;
+    if (w == pa_worker) { ft = (const char *)pa_gc_frame_top; db = pa_ds_base; dt = pa_ds_top; top = pa_cur_task; }
+    else { ft = (const char *)roots[w].frame_top; db = roots[w].ds_base; dt = roots[w].ds_top; top = roots[w].task; }
+    pa_task *lowest = NULL; if (w != 0) for (pa_task *t = top; t; t = below_of(t)) lowest = t;   /* (worker 0 is the main thread: the user task's, not walked) */
+    pa_task *owner = lowest ? computation_of(lowest) : NULL;
+    if (!owner) { scan(ft, NULL); if (db && dt > db) pa68_gc_mark_stack(db, (size_t)(dt - db)); mark_records(top); continue; }
+    scan((const char *)lowest->frame_base, NULL); if (db && lowest->ds_mark > db) pa68_gc_mark_stack(db, (size_t)(lowest->ds_mark - db));   /* (below its lowest task: the worker's own) */
+    add_part(owner, top, ft, (const char *)lowest->frame_base, lowest->ds_mark, dt, 1);
+  }
+  for (int w = 0; queues && w < nworkers; w++) {   /* the queued children */
+    const pa_queue *q = &queues[w];
+    for (int64_t i = q->top; i < q->bottom; i++) { pa_task *c = q->buf[i], *o = computation_of(c); if (o) add_part(o, c, NULL, NULL, NULL, NULL, 0); else pa68_gc_mark_words(&q->buf[i], sizeof q->buf[i]); }
+  }
+  pa_x_fiber_mark();
+  pa68_gc_drain();
+  atomic_fetch_add(&parts_sorted, nparts);
+  qsort(parts, (size_t)nparts, sizeof *parts, by_owner);
+  for (int64_t k = 0; k < nparts; ) {
+    int64_t j = k; while (j < nparts && parts[j].owner == parts[k].owner) j++;
+    if (nowners == owners_cap) { owners_cap = owners_cap ? 2 * owners_cap : 64; owners = (pa_owner *)realloc(owners, (size_t)owners_cap * sizeof *owners); if (!owners) pa68_sys_exit(71); }
+    pa_owner o = { parts[k].owner, k, j - k, 0 }; owners[nowners++] = o;
+    k = j;
+  }
+  for (int again = 1; again; ) {   /* the computations of the futures marked, until no more are */
+    again = 0;
+    for (int64_t i = 0; i < nowners; i++) if (!owners[i].open && pa68_gc_marked(owners[i].owner)) { owners[i].open = again = 1; mark_owner(&owners[i]); }
+    pa68_gc_drain();
+  }
+  lock();
+  int64_t nstop = 0, ndrop = 0;
+  for (int w = 0; fqueues && w < nworkers; w++) {
+    pa_queue *q = &fqueues[w];
+    for (int64_t i = q->top; i < q->bottom; i++) if (atomic_load((_Atomic int32_t *)&q->buf[i]->state) == PA_FUT_PENDING && !pa68_gc_marked(q->buf[i])) ndrop++;
+  }
+  for (int64_t i = 0; i < nowners; i++) if (!owners[i].open) nstop++;
+  if (nstop + ndrop > 0) atomic_fetch_add(&dooms, 1);   /* (odd while the marks are set: cancelled) */
+  for (int64_t i = 0; i < nowners; i++) if (!owners[i].open) {
+    doom_unreached(owners[i].owner);
+    for (int64_t k = owners[i].first; k < owners[i].first + owners[i].n; k++)   /* the futures of its chains nothing else reaches */
+      if (parts[k].chain) for (pa_task *t = parts[k].top; t; t = below_of(t)) if (t->kind == 0 && t != owners[i].owner && !pa68_gc_marked(t)) { doom_unreached(t); nstop++; }
+  }
+  for (int w = 0; fqueues && w < nworkers; w++) {   /* the queues of futures keep the pending ones something reaches */
+    pa_queue *q = &fqueues[w]; int64_t j = q->top;
+    pthread_mutex_lock(&q->mu);
+    for (int64_t i = q->top; i < q->bottom; i++) {
+      pa_task *t = q->buf[i];
+      if (atomic_load((_Atomic int32_t *)&t->state) != PA_FUT_PENDING) continue;   /* (stale) */
+      if (!pa68_gc_marked(t)) { doom_unreached(t); continue; }
+      q->buf[j++] = t;
+    }
+    q->bottom = j; if (q->top == q->bottom) q->top = q->bottom = 0;
+    queue_changed(q);
+    pthread_mutex_unlock(&q->mu);
+  }
+  if (nstop + ndrop > 0) {
+    atomic_fetch_add(&dooms, 1);
+    atomic_fetch_add(&stopped, nstop); atomic_fetch_add(&dropped, ndrop);
+    after_marks();   /* (the runs in place given up in the chains of sleepers; a worker that runs gives up its own at its next look) */
+    if (atomic_load(&queues[pa_worker].running) > 0 && !owes[pa_worker]) { owes[pa_worker] = 1; owed++; }   /* (this worker too: what it runs may be stopped) */
+  }
+  unlock();
+  for (int64_t i = 0; i < nowners; i++) if (!owners[i].open) mark_owner(&owners[i]);   /* (drained by the collector's end) */
+}
+
 /* the report at the program's end (PA68_POOL_VERBOSE=1): who ran the queued tasks, how often the workers slept, and how
    many other workers are still running a task (a future nobody awaits, or cancelled work that has not stopped) */
 __attribute__((destructor)) static void pool_report(void) {
@@ -1059,7 +1220,11 @@ __attribute__((destructor)) static void pool_report(void) {
   pa_append_cstr(line, sizeof line, "; workers at work at the end "); pa_append_int(line, sizeof line, at_work);
   pa_append_cstr(line, sizeof line, "; loops "); pa_append_int(line, sizeof line, loops); pa_append_cstr(line, sizeof line, ", cut into chunks "); pa_append_int(line, sizeof line, cut);
   pa_append_cstr(line, sizeof line, "; futures started by an idle worker "); pa_append_int(line, sizeof line, futures_idle);
-  pa_append_cstr(line, sizeof line, "; runs given back "); pa_append_int(line, sizeof line, atomic_load(&given_back)); pa_append_cstr(line, sizeof line, "\n");
+  pa_append_cstr(line, sizeof line, "; runs given back "); pa_append_int(line, sizeof line, atomic_load(&given_back));
+  pa_append_cstr(line, sizeof line, "; futures nothing reached: dropped "); pa_append_int(line, sizeof line, atomic_load(&dropped));
+  pa_append_cstr(line, sizeof line, ", stopped "); pa_append_int(line, sizeof line, atomic_load(&stopped));
+  pa_append_cstr(line, sizeof line, "; collections asked for "); pa_append_int(line, sizeof line, atomic_load(&asked));
+  pa_append_cstr(line, sizeof line, "; parts of futures' computations "); pa_append_int(line, sizeof line, atomic_load(&parts_sorted)); pa_append_cstr(line, sizeof line, "\n");
   pa68_sys_write(2, (const uint8_t *)line, strlen(line));
 }
 
@@ -1206,7 +1371,7 @@ pa_fut *pa_x_async(void (*run)(pa_fut *), pa_frame *env, void *args, int64_t sco
   return t;
 }
 static int in_dynamic_chain(const pa_task *f) {   /* f is being run by this worker, below the current task */
-  for (const pa_task *t = pa_cur_task; t; t = t->below) if (t == f) return 1;
+  for (const pa_task *t = pa_cur_task; t; t = below_of(t)) if (t == f) return 1;
   return 0;
 }
 static int cycle_through_me(pa_task *f) {   /* under mu: the worker running f waits, through sleeping workers, on a task this worker runs */

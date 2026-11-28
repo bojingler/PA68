@@ -7,6 +7,13 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-29
 
+- **X158**: futures that nothing can reach (Foundation 8.6 b) are dropped from their queues, or stopped at their
+  next cancellation point with what they made: the collection takes what the pool holds apart by the computation
+  each part belongs to and keeps a future only as far as something else reaches it. While idle workers run
+  futures, the pool asks for a collection every millisecond at the least (`PA68_REACH_NS`) and fifty times as long
+  as the last one took; natively and in the session (C programs never collect). The fifth review's `sideloop`: 2.1
+  s, now 0.9 s at four workers, 1.5 s, now 0.4 s at sixteen; 400 futures left behind holding a megabyte each: 411
+  MB, now 20 MB.
 - **X160**: two leftovers of the pool's reworks. A task that is cancelled while it runs, in place, a future created
   outside the cancelled part gives that run of the future up: what the run made is cancelled with it, the future
   unwinds at its next cancellation point and is put back, pending, for whoever awaits it next (the task ended only

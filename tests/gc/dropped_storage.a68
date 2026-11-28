@@ -1,0 +1,19 @@
+COMMENT what a future that nothing reaches holds goes with it (X158): 400 calls of a routine each leave a future
+  behind that holds a row of a megabyte (its captures are copied for it) and would compute for seconds.  The idle
+  workers take the first ones and the rest stay queued; once a call has returned nothing reaches its future, and the
+  collections that the rows' allocations bring drop the queued ones and stop the running ones, rows and all.  The
+  worker tests bound the peak heap (tests/tools/gc-check.py): with the queued futures roots, as before X158, the heap
+  held every row COMMENT
+BEGIN
+  PURE PROC spin = (INT n) INT: BEGIN INT s := 0; FOR i TO n DO s +:= i MOD 3 OD; s END;
+  PROC leave = (INT k) INT:
+    BEGIN [1 : 131072] INT r;
+          FOR i TO 131072 DO r[i] := i + k OD;
+          [] INT v = r;
+          FUT INT f = ASYNC (spin (2000000000) + v[k]);
+          k
+    END;
+  INT sum := 0;
+  FOR k TO 400 DO sum +:= leave (k) OD;
+  print (("left ", whole (sum, 0), new_line))
+END

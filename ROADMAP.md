@@ -440,10 +440,11 @@ to take part; `main` takes changes through pull requests).
   way and left: a format with a replicator of 2^61 frames allocates without an end.
 - Found while reworking the queue, not done: the chunks of a loop are not split again when its
   iterations turn out uneven after the measuring.
-- Futures that nothing can reach any more (8.6 b): a queued future is a root today, so a program
-  that drops futures unawaited has them run all the same, and since idle workers take the oldest
-  task of a queue they run before younger children (the fifth review of the pool: 2.2 s against
-  0.9 s on its program). The collector could drop such entries and stop such tasks.
+- What X158 leaves of futures nobody awaits: a future that something reaches still takes idle workers before
+  younger children when nobody will await it (the order of idle workers, D60: the fifth review's `specfirst`, three
+  futures held by the program's variables, 4.1 s against 1.9 at four workers); a frame slot that still holds a
+  future the routine no longer uses keeps it until the routine returns. Through C no collection runs, so there the
+  futures nothing reaches run as before.
 - Earmarked by the owner (2026-11-11): a compactor for the heap, when it comes. The collector does not move
   blocks today (`rt/sys/src/gc.rs`); a compactor works deep in the runtime with the world stopped, and what it
   moves is memory by the megabyte, so it should profit from what X13 found for the long copy (slabs, several

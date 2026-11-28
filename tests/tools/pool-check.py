@@ -5,10 +5,14 @@ queued them, by idle workers and by workers blocked above them, and a sleep at a
 creator ended before its join; "whole" and "cut": a DPAR FOR run to its end by its creator, and one cut into chunks;
 "futidle": a future started by an idle worker before its awaiter came for it; "settled": no other worker still runs a
 task at the program's end, which is not repeated when it fails; "givenback": a future run in place whose awaiter
-stopped, put back pending (X160)); the status
+stopped, put back pending (X160); "dropped", "stopped": a pending future nothing reached dropped from its queue, a
+running one stopped (X158); "asked": a collection the pool asked for while idle workers ran futures (X158); "kept":
+no future dropped or stopped, which is not repeated when it fails); --most bounds counts of the report (parts=N: at most
+N parts of the pool's roots taken apart by the computation of a future at the collections, X158), and a run beyond a
+bound is repeated; the status
 and output must be as usual (FILE.out). What the threads do is the system's
 to decide, so a run that misses one of the paths is repeated (--attempts); the values must be right in every run.
-Usage: pool-check.py --engine BIN [--flags "..."] --workers N [--need own,idle,...] FILE..."""
+Usage: pool-check.py --engine BIN [--flags "..."] --workers N [--need own,idle,...] [--most NAME=N,...] FILE..."""
 import argparse, os, re, subprocess, sys
 from limited import run_limited
 
@@ -18,9 +22,12 @@ REPORT = re.compile(r"pa68: pool: (\d+) workers, (\d+) tasks queued; run by thei
 PATHS = {"own": "run by their own worker", "idle": "run by an idle worker", "below": "run by a worker blocked above them",
          "sleep": "sleeps at a join or an await", "left": "groups left before their join",
          "whole": "loops run to their end by the worker that created them", "cut": "loops cut into chunks",
-         "futidle": "futures started by an idle worker", "givenback": "runs given back"}
+         "futidle": "futures started by an idle worker", "givenback": "runs given back", "dropped": "futures dropped",
+         "stopped": "futures stopped", "asked": "collections asked for", "parts": "parts of futures' computations"}
 # the counts behind the first part of the line, each read where the report has it
-COUNTS = {"givenback": re.compile(r"; runs given back (\d+)")}
+COUNTS = {"givenback": re.compile(r"; runs given back (\d+)"),
+          "dropped": re.compile(r"; futures nothing reached: dropped (\d+)"), "stopped": re.compile(r"; futures nothing reached: dropped \d+, stopped (\d+)"),
+          "asked": re.compile(r"; collections asked for (\d+)"), "parts": re.compile(r"; parts of futures' computations (\d+)")}
 # "settled" is the other way round: no other worker may still be running a task when the program ends (cancelled work has stopped)
 
 def main():
@@ -29,6 +36,7 @@ def main():
     ap.add_argument("--workers", type=int, required=True); ap.add_argument("--attempts", type=int, default=3)
     ap.add_argument("--need", default="own,idle,below,sleep", help="the paths that must be taken: " + ", ".join(PATHS))
     ap.add_argument("--timeout", type=int, default=600, help="seconds for one run of a program")
+    ap.add_argument("--most", default="", help="NAME=N,...: a count of the report (" + ", ".join(COUNTS) + ") at most N")
     ap.add_argument("files", nargs="+")
     a = ap.parse_args()
     bad = 0
@@ -52,11 +60,15 @@ def main():
                 for k, rx in COUNTS.items():
                     c = rx.search(proc.stderr)
                     if c: seen[k] = int(c.group(1))
-                if queued == 0: missed.append("tasks queued")
+                if queued == 0 and a.workers > 1: missed.append("tasks queued")   # (one worker runs a future at its await, a child at its spawn: it queues nothing)
                 needs = a.need.split(",")
                 problems += [f"the report has no count for {k}" for k in needs if k in COUNTS and k not in seen]
                 if "settled" in needs and at_work > 0: problems.append(f"{at_work} workers still at work at the end")
-                missed += [PATHS[k] for k in needs if k != "settled" and seen.get(k, 0) == 0]
+                if "kept" in needs and (seen.get("dropped", 1) or seen.get("stopped", 1)): problems.append(f"{seen.get('dropped')} futures dropped and {seen.get('stopped')} stopped where something reached every one")
+                missed += [PATHS[k] for k in needs if k not in ("settled", "kept") and seen.get(k, 0) == 0]
+                for k, n in (x.split("=") for x in a.most.split(",") if x):
+                    if k not in seen: problems.append(f"the report has no count for {k}")
+                    elif seen[k] > int(n): missed.append(f"{PATHS[k]}: at most {n} (there were {seen[k]})")
             if problems or not missed: break   # wrong values are not retried; a path not taken is
         if problems or missed:
             bad += 1; print(f"POOL FAIL {path}: " + "; ".join(problems + [f"never in {a.attempts} runs: {x}" for x in missed]))

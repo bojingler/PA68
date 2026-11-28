@@ -41,7 +41,14 @@ loaded (a routine stored into an earlier declaration before the failure keeps wo
 session reads its own lines through the runtime as well (X115: `jit_line` of the module `JIT`, `pa_x_jit_line` in
 `rt/c/pa68jit.c`): the runtime reads the standard input for the programs and takes a block ahead from a file or a
 pipe, so a program's `read` and the session's next line come from the one reader, and a line is decoded as a
-program's string is. The
+program's string is. The wait for a line is a wait of the pool's, as a call of a C function marked `BLOCKING` is
+(X158): a future of an earlier input runs on while the session waits, also when the pool asks for a collection then
+(it waited for the next input and stopped every worker). So is the session's own work on an input: the session the
+bootstrap compiler builds compiles in code and storage of its own, so it stays out of the pool's count from a line
+read to the load of the object it has built; the build of the object (the assembler and the linker) is out of the
+count for a session that PA/68 built too. Counted, every collection asked for waited out a compilation, every
+worker stopped with it, and futures nothing reached ran on for tens of seconds (`tests/tools/sessionwait-check.py`).
+The
 objects live in a directory under `$TMPDIR` (`/tmp`) that goes at exit; `PA68I_KEEP=1` keeps it, for `gdb`, which
 reads the loaded objects' line tables.
 

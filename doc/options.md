@@ -307,10 +307,10 @@ For a compiled program when it runs (the interactive engine's compiled mode read
 | `PA68_OUT_LINES=1` | every finished line of output is written at once, not held until a block is full or the program waits (`doc/transput.md`) |
 
 The runtime reads further variables that report or force single mechanisms for its tests
-(`PA68_POOL_VERBOSE`, `PA68_MEASURE_NS`, `PA68_CHUNK_NS`, the `PA68_MEM_...` family): `doc/native.md` and
-`doc/validation.md` name them where they describe the mechanism. The Makefile's own variables are described
-where they are used: `O` and `PREREQ` in `README.md`, `PA68_OPT` and `PA68_TARGET` in `doc/native.md`, the limits
-of the checks in `doc/validation.md`.
+(`PA68_POOL_VERBOSE`, `PA68_MEASURE_NS`, `PA68_CHUNK_NS`, `PA68_REACH_NS`, the `PA68_MEM_...` family):
+`doc/native.md`, `doc/cabi.md` and `doc/validation.md` name them where they describe the mechanism. The
+Makefile's own variables are described where they are used: `O` and `PREREQ` in `README.md`, `PA68_OPT` and
+`PA68_TARGET` in `doc/native.md`, the limits of the checks in `doc/validation.md`.
 
 ## Examples
 

@@ -1,0 +1,25 @@
+COMMENT futures that nothing reaches any more are stopped (X158, Foundation 8.6 b): a routine leaves futures behind that
+  never end, one whose body awaits another that never ends, and one that fails; once it has returned nothing reaches
+  them.  The program then computes for a while in a DPAR FOR: the workers that took the futures are given back by the
+  collections the pool asks for, and the pool's report says that no worker is still at work at the end
+  (tests/tools/pool-check.py, settled, stopped).  What the program prints is the same whether the futures run or not:
+  a future nobody awaits has no effect a program can see, and its failure is not reported (5.10, 5.11).  With one
+  worker the futures are never started; through C, which never collects, they run until the program ends.
+  spin (3000000) is 3000000, 3 MOD 7 COMMENT
+BEGIN
+  PURE PROC spin = (INT n) INT: BEGIN INT s := 0; FOR i TO n DO s +:= i MOD 3 OD; s END;
+  PURE PROC forever = (INT k) INT: BEGIN INT s := k; WHILE s >= 0 DO s := (s + 1) MOD 1000 OD; s END;
+  PROC leave = (INT k) INT:
+    BEGIN FUT INT a = ASYNC (forever (k));
+          FUT INT b = ASYNC (BEGIN FUT INT inner = ASYNC (forever (k + 1)); AWAIT inner + 1 END);
+          INT zero = k - k;
+          FUT INT c = ASYNC (k OVER zero);
+          k
+    END;
+  INT left := 0;
+  FOR k TO 3 DO left +:= leave (k) OD;
+  [] INT r = DPAR FOR i TO 64 DO spin (3000000) MOD 7 OD;
+  INT sum := 0;
+  FOR i TO UPB r DO sum +:= r[i] OD;
+  print (("left ", whole (left, 0), ", sum ", whole (sum, 0), new_line))
+END

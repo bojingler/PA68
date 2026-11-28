@@ -1,0 +1,14 @@
+COMMENT X158: futures awaited where they are made, one inside the other: with one worker each runs in place above its
+  awaiter, a chain of two thousand on the main thread that the collections meet while the innermost allocates rows of a
+  megabyte.  The chain is the user task's: no collection takes it apart (pool-check --most parts=0 at one worker; each
+  of its futures was a part of its own, and a collection at one worker took a third more time) COMMENT
+BEGIN
+  PURE PROC fill = (INT rounds) INT:
+    BEGIN INT got := 0;
+          FOR r TO rounds DO REF [] INT block = HEAP [1 : 131072] INT; block[131072] := r; got +:= block[131072] - r + 1 OD;
+          got
+    END;
+  PURE PROC nest = (INT depth, rounds) INT:
+    IF depth = 0 THEN fill (rounds) ELSE FUT INT inner = ASYNC (nest (depth - 1, rounds)); AWAIT inner + 1 FI;
+  print (("chain ", whole (nest (2000, 80), 0), new_line))
+END

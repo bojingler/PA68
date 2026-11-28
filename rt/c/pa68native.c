@@ -126,6 +126,7 @@ void pa_n_lcpow(pa_lreal cr, pa_lreal ci, pa_int e, pa_lreal *out) {
 typedef struct { const void *const *globals; int64_t nglobals; const int32_t (*npos)[4]; int64_t npos_count; const char *const *unit_name; } pa_unit_rec;
 static pa_unit_rec *pa_units = NULL; static int pa_nunits = 0, pa_units_cap = 0;
 void pa_x_register_unit(const void *const *globals, int64_t nglobals, const int32_t (*npos)[4], int64_t npos_count, const char *const *unit_name) {
+  pa_x_pool_collects();   /* (X158) native code collects: the pool may ask for collections */
   if (pa_nunits == pa_units_cap) { pa_units_cap = pa_units_cap ? 2 * pa_units_cap : 16; pa_units = (pa_unit_rec *)realloc(pa_units, (size_t)pa_units_cap * sizeof *pa_units); }
   pa_unit_rec r = { globals, nglobals, npos, npos_count, unit_name }; pa_units[pa_nunits++] = r;
 }
@@ -145,9 +146,12 @@ const char *pa_x_pos(int64_t node) {   /* "unit:line:column" of a source node, "
   }
   return "?";
 }
-/* the collector's roots (plan/g_design.md, D34; R0.3): the pool's task records, every worker's native frames by its dynamic chain (caller
-   at 24, frame map at 32) and its data stack as words, the module and program frames by the registered tables; the registered ranges the
-   collector scans itself.  The world is stopped around the scan (pa_x_stop_world, rt/c/pa68par.c) */
+/* the collector's roots (plan/g_design.md, D34; R0.3): the module and program frames by the registered tables, the
+   suspended constituents of parallel clauses, a session's inactive data stack, the registered ranges the collector scans
+   itself; then the pool's (rt/c/pa68par.c, pa_x_pool_collect): every worker's native frames by its dynamic chain (caller
+   at 24, frame map at 32) and its data stack as words, the task records and the queues, taken apart by the computation
+   each part belongs to, so that a future nothing else can reach is found (X158).  What is no future's computation is
+   marked first.  The world is stopped around the scan (pa_x_stop_world) */
 extern int pa_x_jit_roots(int k, char **base, char **top);
 typedef struct { int32_t off, words; const void *desc; } pa_map_entry;
 typedef struct { int64_t n; pa_map_entry e[]; } pa_map;
@@ -158,22 +162,21 @@ static void pa_scan_frame(const char *fp, const pa_map *map) {
     if (e->desc) pa68_gc_mark_value(fp + e->off, e->desc); else pa68_gc_mark_words(fp + e->off, (size_t)e->words * 8);
   }
 }
+static void pa_scan_chain(const char *from, const char *to) {   /* the frames of a dynamic chain from a frame down to another, which is not scanned */
+  for (const char *fp = from; fp && fp != to; fp = *(const char *const *)(fp + 24)) pa_scan_frame(fp, *(const pa_map *const *)(fp + 32));
+}
 void pa_x_collect(void) {
   if (!pa_x_stop_world()) return;   /* another worker collected while this one stopped, or the request is over */
   pa68_gc_begin();
-  pa_x_pool_mark();
   void *ft; char *db, *dt;
-  for (int w = 0; pa_x_worker_roots(w, &ft, &db, &dt); w++) {
-    for (const char *fp = (const char *)ft; fp; fp = *(const char *const *)(fp + 24)) pa_scan_frame(fp, *(const pa_map *const *)(fp + 32));
-    if (db) pa68_gc_mark_stack(db, (size_t)(dt - db));   /* the near end; the far end holds no pointer (rt/c/pa68rt.h, pa_ds_alloc_plain) */
-  }
-  for (int k = 0; pa_x_fiber_roots(k, &ft, &db, &dt); k++) {   /* the suspended constituents of parallel clauses (R1) */
-    for (const char *fp = (const char *)ft; fp; fp = *(const char *const *)(fp + 24)) pa_scan_frame(fp, *(const pa_map *const *)(fp + 32));
+  for (int k = 0; pa_x_fiber_roots(k, &ft, &db, &dt); k++) {   /* the suspended constituents of parallel clauses (R1): the user task's */
+    pa_scan_chain((const char *)ft, NULL);
     if (db) pa68_gc_mark_stack(db, (size_t)(dt - db));
   }
   for (int k = 0; pa_x_jit_roots(k, &db, &dt); k++) if (db) pa68_gc_mark_stack(db, (size_t)(dt - db));   /* the inactive data stack of a JIT session (rt/c/pa68jit.c) */
   for (int u = 0; u < pa_nunits; u++)
     for (int64_t k = 0; k < pa_units[u].nglobals; k++) pa_scan_frame((const char *)pa_units[u].globals[2 * k], (const pa_map *)pa_units[u].globals[2 * k + 1]);
+  pa_x_pool_collect(pa_scan_chain);
   pa68_gc_end();
   pa_x_resume_world();
 }

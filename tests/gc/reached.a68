@@ -1,0 +1,37 @@
+COMMENT futures that something reaches are kept (X158, Foundation 8.4, 8.6 b): while idle workers run futures, the pool
+  asks for collections, and each one decides which futures nothing but their own computation reaches.  Here every
+  future is reached until it is awaited at the end, each by another way: a variable of the program, a row, a field of
+  a structure, the value of a DPAR, the captures of another future (the declaration that made it has ended), the value
+  of another future, a routine value, and the frozen environment of a pure routine that a future holds.  (The language
+  lets a routine hold a future only within the environ that declares the future, so the last two are held by that
+  environ's frame as well.)  The user task computes meanwhile, with polls and little to allocate.  A future dropped or
+  stopped by mistake would fail at its await (F-implementation); the pool's report must also show collections asked
+  for and none dropped or stopped (tests/tools/pool-check.py, asked, kept).  spin (n) is n where n MOD 3 is 0 or 1,
+  n + 1 where it is 2 COMMENT
+BEGIN
+  PURE PROC spin = (INT n) INT: BEGIN INT s := 0; FOR i TO n DO s +:= i MOD 3 OD; s END;
+  PURE PROC work = (INT n) INT: spin (n) MOD 1000;
+  MODE Held = STRUCT (INT k, FUT INT f);
+  FUT INT plain = ASYNC (work (20000001));
+  [1 : 2] FUT INT row;
+  row[1] := ASYNC (work (20000002));
+  row[2] := ASYNC (work (20000003));
+  Held held := (4, ASYNC (work (20000004)));
+  [] FUT INT pair = DPAR (ASYNC (work (20000005)), ASYNC (work (20000006)));
+  FUT INT outer = ASYNC (BEGIN FUT INT inner = ASYNC (work (20000007)); AWAIT inner + 1 END);
+  FUT INT through = BEGIN FUT INT hidden = ASYNC (work (20000008)); FUT INT t = ASYNC (AWAIT hidden + 1); t END;
+  FUT FUT INT nested = ASYNC (BEGIN FUT INT n2 = ASYNC (work (20000010)); n2 END);
+  FUT INT by_routine = ASYNC (work (20000011));
+  PROC INT routine := INT: AWAIT by_routine;
+  INT mine, via_text;
+  BEGIN
+    FUT INT kept = ASYNC (work (20000009));
+    PURE PROC g = INT: AWAIT kept;
+    FUT INT holder = ASYNC (g + 1);
+    mine := work (300000000);
+    via_text := AWAIT holder
+  END;
+  print ((whole (AWAIT plain, 0), " ", whole (AWAIT row[1], 0), " ", whole (AWAIT row[2], 0), " ", whole (AWAIT f OF held, 0), new_line));
+  print ((whole (AWAIT pair[1], 0), " ", whole (AWAIT pair[2], 0), " ", whole (AWAIT outer, 0), " ", whole (AWAIT through, 0), new_line));
+  print ((whole (via_text, 0), " ", whole (AWAIT (AWAIT nested), 0), " ", whole (routine, 0), " ", whole (mine, 0), new_line))
+END

@@ -24,11 +24,14 @@
 #include <signal.h>
 #include <unistd.h>
 #include <pthread.h>
+#include <string.h>
 #include <time.h>
 #include "pa68rt.h"
 static const char *pa_pos(int64_t node) { static __thread char b[32]; snprintf(b, sizeof b, "h:%lld", (long long)node); return b; }
 static const char *hook_pos(int64_t node) { return pa_pos(node); }
 extern void pa_x_collect(void);
+extern void pa_x_cancel_poll(void);   /* (the C backend's cancellation point: a look, no collection) */
+extern int32_t pa68_gc_due(void);
 extern void pa_x_session_begin(void);
 
 enum { SUCCEED = 0, FAIL = 1, ANY = 2, ANY_FINITE = 3 };   /* ANY_FINITE: succeeds or fails, never waits for cancellation (the units of a group left open under one worker, where they run at the spawn) */
@@ -379,6 +382,302 @@ static void check_inplace(int workers, int mode) {
   printf("check_inplace %d: reached\n", mode);
 }
 
+/* ---- (X158) futures that nothing reaches any more are stopped (Foundation 8.6 b), and those that something reaches
+   are not.  Futures that run until they are stopped beat a heartbeat each (a count in C storage, which keeps nothing
+   alive); the lost ones' handles are dropped from the data stack, one held there.  The main thread polls meanwhile
+   (the pool asks for collections while idle workers run futures): every lost heartbeat must stop within seconds
+   (with the pool before X158 they never stop), the held one must go on beating, and once released it must end with
+   its value.  Nothing in a PA/68 program can see that a future it dropped was stopped */
+#define UR_MAX 128
+static _Atomic int64_t ur_beat[UR_MAX + 1]; static _Atomic int ur_release;
+static void ur_body(pa_fut *t) {
+  int k = (int)(intptr_t)t->args;
+  for (int64_t i = 0; ; i++) {
+    if ((i & 1023) == 0) atomic_fetch_add(&ur_beat[k], 1);
+    poll();
+    if (k == 0 && atomic_load(&ur_release)) break;   /* (only the held one may end) */
+  }
+  ip_value(t, 9);
+}
+static int64_t ur_sum(int from, int to) { int64_t s = 0; for (int k = from; k <= to; k++) s += atomic_load(&ur_beat[k]); return s; }
+static void ur_wait(int64_t ns) { struct timespec a, b; clock_gettime(CLOCK_MONOTONIC, &a); do { ip_spin(1000); clock_gettime(CLOCK_MONOTONIC, &b); } while ((b.tv_sec - a.tv_sec) * 1000000000LL + (b.tv_nsec - a.tv_nsec) < ns); }
+static int reach_off(void) { return (getenv("PA68_GC") && strstr(getenv("PA68_GC"), "off")) || (getenv("PA68_REACH_NS") && atoi(getenv("PA68_REACH_NS")) == 0); }   /* (no collection is asked for) */
+static void check_unreached(int workers) {
+  if (workers < 3 || reach_off()) return;
+  int lost = workers - 2 > UR_MAX ? UR_MAX : workers - 2;
+  char *ds0 = pa_ds_top;
+  for (int k = 0; k <= UR_MAX; k++) ur_beat[k] = 0;
+  ur_release = 0;
+  pa_fut **held = (pa_fut **)pa_ds_alloc(sizeof *held);
+  *held = pa_x_async(ur_body, NULL, (void *)(intptr_t)0, 0, 30);
+  char *mark = pa_ds_top;
+  pa_fut **h = (pa_fut **)pa_ds_alloc((size_t)lost * sizeof *h);
+  for (int k = 1; k <= lost; k++) h[k - 1] = pa_x_async(ur_body, NULL, (void *)(intptr_t)k, 0, 31);
+  for (int64_t n = 0; ur_sum(1, lost) < lost && n < 4000; n++) ur_wait(1000000);   /* (each lost one has beaten once: it was started) */
+  memset(h, 0, (size_t)lost * sizeof *h); pa_ds_top = mark;   /* dropped: nothing reaches them now */
+  int64_t before = ur_sum(1, lost); int stopped = 0;
+  for (int n = 0; n < 100 && !stopped; n++) { ur_wait(50000000); int64_t now = ur_sum(1, lost); stopped = now == before; before = now; }
+  if (!stopped) die("check_unreached: futures nothing reaches were never stopped", 0);
+  int64_t held_before = atomic_load(&ur_beat[0]); ur_wait(100000000);
+  if (atomic_load(&ur_beat[0]) == held_before) die("check_unreached: a future the data stack holds was stopped", 0);
+  atomic_store(&ur_release, 1);
+  pa_x_await(*held, 32);
+  if (*(int64_t *)(*held)->value != 9) die("check_unreached: the held future yielded a wrong value", 0);
+  pa_ds_top = ds0;
+  printf("check_unreached: %d futures stopped, the held one kept\n", lost);
+}
+
+/* ---- (X158 with X160) a future L that nothing reaches runs, in place, a future H that something reaches (the main
+   thread's data stack holds it): L is stopped, and H's run is given up and run again.  The pool's links between task
+   records are no references: H's record names L as the task below it, and were that a reference, L would be kept
+   by H and run on until H ends.  Built as in check_inplace: every worker but one busy with a future R2 and blockers;
+   L is started by the free worker, says it is about to await, R2 makes H then (nobody else can start it), and L runs H
+   in place; the main thread then holds H and drops L.  H's second start must come within two seconds (H's run in
+   place is long) */
+static _Atomic int ul_waiting, ul_inplace, ul_h_starts, ul_go, ul_r_started;
+static _Atomic uintptr_t ul_thread;
+static _Atomic(pa_fut *) ul_h;
+static void ul_hbody(pa_fut *t) {
+  int first = atomic_fetch_add(&ul_h_starts, 1) == 0;
+  int inplace = first && (uintptr_t)pthread_self() == atomic_load(&ul_thread);
+  if (inplace) atomic_store(&ul_inplace, 1);
+  ip_spin(inplace ? IP_LONG : 1000);
+  ip_value(t, 43);
+}
+static void ul_lbody(pa_fut *t) {
+  atomic_store(&ul_thread, (uintptr_t)pthread_self()); atomic_store(&ul_waiting, 1);
+  for (int64_t k = 0; atomic_load(&ul_h) == NULL; k++) { if (k > 4000000) die("check_unreached: R2 did not make H", 0); ip_spin(100); }
+  pa_x_await(atomic_load(&ul_h), 33);
+  ip_value(t, 44);
+}
+static void ul_rbody(pa_fut *t) {
+  pa_fut **h = (pa_fut **)pa_ds_alloc(sizeof *h); *h = NULL;
+  atomic_store(&ul_r_started, 1);
+  while (!atomic_load(&ul_go)) {
+    if (!*h && atomic_load(&ul_waiting)) { *h = pa_x_async(ul_hbody, NULL, NULL, 0, 34); atomic_store(&ul_h, *h); }
+    ip_spin(1000);
+  }
+  ip_value(t, 45);
+}
+static void check_unreached_inplace(int workers) {
+  if (workers < 3 || reach_off()) return;
+  char *ds0 = pa_ds_top;
+  ul_waiting = ul_inplace = ul_h_starts = ul_go = ul_r_started = 0; ul_thread = 0; ul_h = NULL; ip_release = ip_started = 0;
+  pa_fut **h = (pa_fut **)pa_ds_alloc((size_t)(workers + 1) * sizeof *h);   /* R2, H, the blockers */
+  for (int i = 0; i <= workers; i++) h[i] = NULL;
+  h[0] = pa_x_async(ul_rbody, NULL, NULL, 0, 35);
+  for (int64_t k = 0; !atomic_load(&ul_r_started); k++) { if (k > 400000000) die("check_unreached: R2 never ran", 0); poll(); }
+  for (int b = 0; b < workers - 3; b++) h[2 + b] = pa_x_async(ip_blocker, NULL, (void *)(intptr_t)3, 0, 36);
+  for (int64_t k = 0; atomic_load(&ip_started) < workers - 3 && k < 400000000; k++) poll();
+  char *mark = pa_ds_top;
+  pa_fut **l = (pa_fut **)pa_ds_alloc(sizeof *l);
+  *l = pa_x_async(ul_lbody, NULL, NULL, 0, 37);
+  for (int64_t n = 0; !atomic_load(&ul_inplace) && n < 4000; n++) ur_wait(1000000);
+  if (!atomic_load(&ul_inplace)) die("check_unreached: L did not run H in place", 0);
+  h[1] = atomic_load(&ul_h);   /* held from here on */
+  *l = NULL; pa_ds_top = mark;   /* L dropped */
+  for (int n = 0; n < 2000 && atomic_load(&ul_h_starts) < 2; n++) ur_wait(1000000);
+  if (atomic_load(&ul_h_starts) < 2) die("check_unreached: a future nothing reaches kept the run of a held future in place", 0);
+  atomic_store(&ip_release, 3); atomic_store(&ul_go, 1);
+  pa_x_await(h[1], 38);
+  if (*(int64_t *)h[1]->value != 43) die("check_unreached: the held future yielded a wrong value", 0);
+  for (int b = 0; b < workers - 3; b++) pa_x_await(h[2 + b], 39);
+  pa_x_await(h[0], 40);
+  pa_ds_top = ds0;
+  printf("check_unreached_inplace: the held future's run under L given up\n");
+}
+
+/* ---- (X158) a future that nothing reaches, run by the worker that collects: the main thread waits as for a call of
+   a C function that may wait (no active worker), so the future's worker is the only one that polls, and the one that
+   makes the collection.  It must owe itself a look, or the flag goes down at the collection's end and the future runs
+   on for good.  With the watcher the next collection asked for stops it (an interval later); with PA68_REACH_NS=0
+   the future allocates once to make a collection due and nothing asks for another: the look it owes is all */
+static _Atomic int64_t ua_beat; static _Atomic int ua_dropped;
+static void ua_body(pa_fut *t) {
+  int burst = getenv("PA68_REACH_NS") && atoi(getenv("PA68_REACH_NS")) == 0;
+  for (int64_t i = 0; ; i++) {
+    if ((i & 1023) == 0) atomic_fetch_add(&ua_beat, 1);
+    if (burst && atomic_load(&ua_dropped) == 1) { for (int k = 0; k < 100000; k++) { char *g = (char *)pa_heap_raw(240); g[0] = 0; } atomic_store(&ua_dropped, 2); }
+    poll();
+  }
+  ip_value(t, 0);
+}
+static void check_unreached_alone(int workers) {
+  if (workers < 2 || (getenv("PA68_GC") && strstr(getenv("PA68_GC"), "off"))) return;
+  char *ds0 = pa_ds_top; ua_beat = 0; ua_dropped = 0;
+  pa_fut **l = (pa_fut **)pa_ds_alloc(sizeof *l);
+  *l = pa_x_async(ua_body, NULL, NULL, 0, 41);
+  for (int64_t n = 0; atomic_load(&ua_beat) == 0 && n < 4000; n++) ur_wait(1000000);
+  *l = NULL; pa_ds_top = ds0;   /* dropped */
+  int stopped = 0;
+  atomic_store(&ua_dropped, 1);
+  pa_x_block_begin();
+  int64_t before = atomic_load(&ua_beat);
+  for (int n = 0; n < 100 && !stopped; n++) {
+    struct timespec ts = { 0, 50000000 }; nanosleep(&ts, NULL);
+    int64_t now = atomic_load(&ua_beat); stopped = now == before; before = now;
+  }
+  pa_x_block_end();
+  if (!stopped) die("check_unreached_alone: a future nothing reaches, run by the worker that collected, was never stopped", 0);
+  printf("check_unreached_alone: stopped\n");
+}
+
+/* ---- (X158) a queue holds no record the collector frees.  The entry of a future its awaiter ran in place may stay
+   in a queue (it is not among the newest of the awaiter's queue); once nothing reaches the future, a collection frees
+   its record, and the entry must be gone with it: the block is handed out again (here: zeros, as for any new block),
+   and an idle worker that takes the entry would claim it as a pending future and run garbage.  Every worker is kept
+   busy while the entry is made, the record freed and its block taken again (after one collection and before the next:
+   a later one would take the zeros for a pending future nothing reaches and drop the entry); then the workers are let
+   go.  Under the collector's stress mode the second collection comes, and the check proves nothing there */
+static int64_t pa_gc_collections_so_far(void) { int64_t st[4]; pa68_gc_stats(st); return st[0]; }
+static void ip_short(pa_fut *t) { ip_spin(1000); ip_value(t, 6); }
+static void check_stale(int workers) {
+  if (workers < 2 || (getenv("PA68_GC") && strstr(getenv("PA68_GC"), "off"))) return;
+  char *ds0 = pa_ds_top; ip_release = ip_started = 0;
+  pa_fut **h = (pa_fut **)pa_ds_alloc((size_t)(workers + 6) * sizeof *h);
+  for (int i = 0; i < workers + 6; i++) h[i] = NULL;
+  for (int b = 0; b < workers - 1; b++) h[6 + b] = pa_x_async(ip_blocker, NULL, (void *)(intptr_t)1, 0, 42);
+  for (int64_t k = 0; atomic_load(&ip_started) < workers - 1 && k < 400000000; k++) poll();
+  if (atomic_load(&ip_started) < workers - 1) die("check_stale: the blockers did not start", 0);
+  h[0] = pa_x_async(ip_short, NULL, NULL, 0, 43);   /* the oldest of the main thread's queue */
+  for (int i = 1; i < 6; i++) h[i] = pa_x_async(ip_short, NULL, NULL, 0, 44);   /* five newer ones: the await leaves the first one's entry behind */
+  pa_x_await(h[0], 45);
+  if (*(int64_t *)h[0]->value != 6) die("check_stale: the future yielded a wrong value", 0);
+  h[0] = NULL;   /* nothing reaches it now; its entry stays in the queue */
+  int64_t c0 = pa_gc_collections_so_far();
+  for (int i = 0; i < 100000 && pa_gc_collections_so_far() == c0; i++) { char *g = (char *)pa_heap_raw(240); g[0] = 0; poll(); }   /* a collection, which frees the record */
+  for (int i = 0; i < 20000; i++) { char *g = (char *)pa_heap_raw(240); g[0] = 0; }   /* its block handed out again, with no collection between (five megabytes) */
+  atomic_store(&ip_release, 1);
+  ur_wait(200000000);   /* the workers look through the queues */
+  for (int i = 1; i < 6; i++) { pa_x_await(h[i], 46); if (*(int64_t *)h[i]->value != 6) die("check_stale: a future yielded a wrong value", 0); }
+  for (int b = 0; b < workers - 1; b++) pa_x_await(h[6 + b], 47);
+  pa_ds_top = ds0;
+  printf("check_stale: no entry of a freed record was taken\n");
+}
+
+/* ---- (X158, the review's hang) a collection that waits for the world to stop keeps the poll flag up.  X runs a future
+   (so the pool asks for collections) and is for a while in code that does not poll (C, as it were: it passes only the
+   cancellation points of the C backend, so the looks it owes are paid); W runs a future and holds a look it owes (an
+   outcome was fixed while it ran) until it is told to poll.  The main thread polls until it collects, which waits for X
+   and W; X sees the main thread still and tells W to poll; W pays its look while the collection waits, and that was the
+   last owed look: the poll flag went down (the watcher's request had been taken back, nothing was due), X came back to
+   compiled code that polls by the flag and never came to the runtime again, and the collection and W waited for good.
+   X tells a hang from a run: the main thread has not moved and W has not come back for three seconds */
+static _Atomic int sf_x_started, sf_w_started, sf_x_mode, sf_x_in, sf_w_mode, sf_w_in, sf_w_poll, sf_w_polled, sf_w_back, sf_release;
+static _Atomic int64_t sf_main_count, sf_w_poll_at, sf_w_back_at, sf_block_from, sf_block_to;
+static void sf_still(int64_t ns) { int64_t t = ip_now(); volatile uint64_t x = 1; while (ip_now() - t < ns) x = x * 31 + 1; }   /* no poll */
+static void sf_xbody(pa_fut *t) {
+  atomic_store(&sf_x_started, 1);
+  while (atomic_load(&sf_x_mode) == 0) ip_spin(1000);
+  atomic_store(&sf_x_in, 1);
+  int64_t last = atomic_load(&sf_main_count), since = ip_now(), told = 0, entered = ip_now();
+  for (;;) {   /* no poll */
+    pa_x_cancel_poll(); sf_still(20000);
+    int64_t c = atomic_load(&sf_main_count), now = ip_now();
+    if (atomic_load(&sf_x_mode) == 2 || now - entered > 2000000000) break;
+    if (c != last) { last = c; since = now; }
+    else if (!told && atomic_load(&sf_x_mode) == 3 && now - since > 5000000) { told = now; atomic_store(&sf_w_poll, 1); }   /* (the main thread is still: it collects) */
+    if (told && atomic_load(&sf_w_polled) && now - told > 20000000) break;
+  }
+  int64_t still_since = ip_now(), seen = atomic_load(&sf_main_count);
+  while (!atomic_load(&sf_release)) {   /* polls by the flag, as compiled code does */
+    poll(); ip_spin(100);
+    int64_t c = atomic_load(&sf_main_count), now = ip_now();
+    if (c != seen || atomic_load(&sf_w_back)) { seen = c; still_since = now; }
+    else if (now - still_since > 3000000000LL) die("check_settle: the poll flag went down while a collection waited for the world to stop (a last owed look paid then): the collection waited for good", 0);
+  }
+  ip_value(t, 1);
+}
+static void sf_wbody(pa_fut *t) {
+  atomic_store(&sf_w_started, 1);
+  while (!atomic_load(&sf_release)) {
+    if (atomic_load(&sf_w_mode) == 1) {
+      atomic_store(&sf_w_in, 1);   /* holds: no poll, no look, until told */
+      while (!atomic_load(&sf_w_poll) && !atomic_load(&sf_release)) sf_still(100000);
+      if (atomic_load(&sf_w_poll)) { atomic_store(&sf_w_poll_at, ip_now()); atomic_store(&sf_w_polled, 1); poll(); atomic_store(&sf_w_back_at, ip_now()); atomic_store(&sf_w_back, 1); }
+      atomic_store(&sf_w_mode, 2);
+    } else ip_spin(1000);
+  }
+  ip_value(t, 2);
+}
+static void sf_fails(pa_task *t) { pa_x_raise_text(78, "pool_test: an outcome is fixed\n"); }
+static void sf_short(pa_task *t) { ip_spin(1000); *(int64_t *)t->value = 1; }
+static int stressed(void) { return getenv("PA68_GC") && strstr(getenv("PA68_GC"), "stress"); }
+static void check_settle(int workers) {
+  if (workers < 3 || reach_off() || stressed()) return;   /* (under the stress mode a collection is always due, and the flag stays up for that) */
+  int built = 0; char *ds0 = pa_ds_top;
+  for (int attempt = 0; attempt < 10 && !built; attempt++) {
+    sf_x_started = sf_w_started = sf_x_mode = sf_x_in = sf_w_mode = sf_w_in = sf_w_poll = sf_w_polled = sf_w_back = sf_release = 0;
+    sf_main_count = sf_w_poll_at = sf_w_back_at = sf_block_from = sf_block_to = 0;
+    pa_fut **h = (pa_fut **)pa_ds_alloc(2 * sizeof *h);
+    h[0] = pa_x_async(sf_xbody, NULL, NULL, 0, 50); h[1] = pa_x_async(sf_wbody, NULL, NULL, 0, 51);
+    for (int64_t k = 0; !(atomic_load(&sf_x_started) && atomic_load(&sf_w_started)) && k < 400000000; k++) poll();
+    atomic_store(&sf_x_mode, 1); while (!atomic_load(&sf_x_in)) poll();
+    atomic_store(&sf_w_mode, 1); while (!atomic_load(&sf_w_in)) poll();
+    if (setjmp(pa_stop_jb) == 0) {   /* an outcome fixed while W runs: W owes a look, which it holds */
+      int64_t r[2]; pa_group *g = pa_x_group_begin("DPAR", 52, 2);
+      pa_x_spawn(g, sf_fails, NULL, NULL, 1, &r[0], 52); pa_x_spawn(g, sf_short, NULL, NULL, 2, &r[1], 52);
+      pa_x_group_join(g);
+      die("check_settle: the DPAR whose first unit fails did not fail", 0);
+    }
+    for (int i = 0; i < 100 && pa68_gc_due(); i++) { char *g = (char *)pa_heap_raw(16); g[0] = 0; poll(); }   /* (a collection that is due keeps the flag up anyway: not the case) */
+    int64_t c0 = pa_gc_collections_so_far(), until = ip_now() + 5000000000LL;
+    atomic_store(&sf_x_mode, 3);
+    while (ip_now() < until && !(atomic_load(&sf_w_back) && pa_gc_collections_so_far() > c0)) {   /* polls until it has collected, W included */
+      int64_t a = ip_now(); poll(); int64_t b = ip_now();
+      atomic_fetch_add(&sf_main_count, 1);
+      if (b - a > 2000000) { sf_block_from = a; sf_block_to = b; }
+    }
+    atomic_store(&sf_x_mode, 2); atomic_store(&sf_release, 1);
+    pa_x_await(h[0], 53); pa_x_await(h[1], 54);
+    built = atomic_load(&sf_w_back) && sf_block_from > 0 && sf_w_poll_at > sf_block_from && sf_w_poll_at < sf_block_to && sf_w_back_at >= sf_block_to - 1000000;
+    pa_ds_top = ds0;
+  }
+  if (!built) die("check_settle: the case was not built in 10 attempts", 0);
+  printf("check_settle: the flag stayed up\n");
+}
+/* ---- (X158, the review) the watcher's interval comes from the collection's own time, not from its wait for the world
+   to stop: a collection that waited 300 ms for a worker in code that does not poll made the next request 15 s away, and
+   a future nothing reaches, dropped behind it, ran on for that long.  Here it must be stopped within two seconds */
+static _Atomic int wc_mode, wc_started; static _Atomic int64_t wc_beat;
+static void wc_xbody(pa_fut *t) {
+  atomic_store(&wc_started, 1);
+  while (atomic_load(&wc_mode) == 0) ip_spin(1000);
+  for (int64_t e = ip_now(); ip_now() - e < 300000000; ) { pa_x_cancel_poll(); sf_still(100000); }   /* 300 ms without a poll */
+  while (atomic_load(&wc_mode) != 2) ip_spin(1000);
+  ip_value(t, 3);
+}
+static void wc_ubody(pa_fut *t) { for (int64_t i = 0; ; i++) { if ((i & 1023) == 0) atomic_fetch_add(&wc_beat, 1); poll(); } ip_value(t, 0); }
+static void check_waitcost(int workers) {
+  if (workers < 2 || reach_off() || stressed()) return;
+  int built = 0; char *ds0 = pa_ds_top;
+  for (int attempt = 0; attempt < 5 && !built; attempt++) {
+    wc_mode = wc_started = 0; wc_beat = 0;
+    pa_fut **h = (pa_fut **)pa_ds_alloc(sizeof *h);
+    *h = pa_x_async(wc_xbody, NULL, NULL, 0, 55);
+    for (int64_t k = 0; !atomic_load(&wc_started) && k < 400000000; k++) poll();
+    for (int i = 0; i < 100 && pa68_gc_due(); i++) { char *g = (char *)pa_heap_raw(16); g[0] = 0; poll(); }
+    int64_t c0 = pa_gc_collections_so_far(), until = ip_now() + 5000000000LL, longest = 0;
+    atomic_store(&wc_mode, 1);
+    while (ip_now() < until && pa_gc_collections_so_far() == c0) { int64_t a = ip_now(); poll(); int64_t b = ip_now(); if (b - a > longest) longest = b - a; }
+    atomic_store(&wc_mode, 2); pa_x_await(*h, 56);
+    built = longest > 200000000;   /* (the collection waited for X: the case) */
+    pa_ds_top = ds0;
+  }
+  if (!built) die("check_waitcost: the case was not built in 5 attempts", 0);
+  pa_fut **l = (pa_fut **)pa_ds_alloc(sizeof *l);
+  *l = pa_x_async(wc_ubody, NULL, NULL, 0, 57);
+  for (int64_t n = 0; atomic_load(&wc_beat) == 0 && n < 4000; n++) ur_wait(1000000);
+  *l = NULL; pa_ds_top = ds0;   /* dropped */
+  int stopped = 0;
+  pa_x_block_begin();
+  int64_t before = atomic_load(&wc_beat);
+  for (int n = 0; n < 40 && !stopped; n++) { struct timespec ts = { 0, 50000000 }; nanosleep(&ts, NULL); int64_t now = atomic_load(&wc_beat); stopped = now == before; before = now; }
+  pa_x_block_end();
+  if (!stopped) die("check_waitcost: a future nothing reaches ran on for two seconds behind a collection that waited for the world: its wait counted as its time", 0);
+  printf("check_waitcost: stopped\n");
+}
+
 int main(int argc, char **argv) {
   uint64_t seed = argc > 1 ? strtoull(argv[1], NULL, 0) : 1; long rounds = argc > 2 ? atol(argv[2]) : 1000;
   if (argc > 3) max_depth = atoi(argv[3]);
@@ -387,10 +686,16 @@ int main(int argc, char **argv) {
   if (getenv("HARNESS_FINITE")) finite_limit = atoll(getenv("HARNESS_FINITE"));
   if (getenv("HARNESS_NO_LEAVE")) with_leave = 0;
   if (!getenv("PA68_WORKERS") || atoi(getenv("PA68_WORKERS")) == 1) unit_mode_of_left = ANY_FINITE;
-  pa_init(); pa_pos_hook = hook_pos; pa_x_session_begin();
+  pa_init(); pa_pos_hook = hook_pos; pa_x_session_begin(); pa_x_pool_collects();   /* (X158: the harness collects at its polls, so the pool may ask for collections) */
   if (getenv("PA68_WORKERS") && atoi(getenv("PA68_WORKERS")) != 1 && !getenv("HARNESS_NO_ORDER")) check_order();   /* (one worker runs a future at its await) */
   int devnull = open("/dev/null", O_WRONLY); int saved_err = dup(2); dup2(devnull, 2);   /* the failures' texts */
   if (getenv("PA68_WORKERS") && !getenv("HARNESS_NO_INPLACE")) for (int mode = 0; mode < 3; mode++) check_inplace(atoi(getenv("PA68_WORKERS")), mode);
+  if (getenv("PA68_WORKERS") && !getenv("HARNESS_NO_REACH")) check_unreached(atoi(getenv("PA68_WORKERS")));
+  if (getenv("PA68_WORKERS") && !getenv("HARNESS_NO_REACH")) check_unreached_inplace(atoi(getenv("PA68_WORKERS")));
+  if (getenv("PA68_WORKERS") && !getenv("HARNESS_NO_REACH")) check_unreached_alone(atoi(getenv("PA68_WORKERS")));
+  if (getenv("PA68_WORKERS") && !getenv("HARNESS_NO_REACH")) check_stale(atoi(getenv("PA68_WORKERS")));
+  if (getenv("PA68_WORKERS") && !getenv("HARNESS_NO_REACH")) check_settle(atoi(getenv("PA68_WORKERS")));
+  if (getenv("PA68_WORKERS") && !getenv("HARNESS_NO_REACH")) check_waitcost(atoi(getenv("PA68_WORKERS")));
   static volatile long round; static volatile int expected; static volatile int64_t value; static inst *volatile round_inst;
   long fails = 0, oks = 0;
   char *ds0 = pa_ds_top;

@@ -36,10 +36,24 @@ static void jit_cleanup(void) {
   rmdir(jit_dir);
 }
 
+/* (X158) The host that the bootstrap compiler built (pa68i at stage 0: pa68host.o defines pa_jit_host_apart)
+   compiles an input in code of its own, on a heap of its own (the bootstrap compiler's library), holding nothing of
+   the PA/68 heap and touching no frame, data stack or record of the pool: from the end of a line read to its next
+   entry into the runtime that touches the pool (the runtime's start in the first jit_init; jit_load before it loads
+   the object it has built) it stays out of the pool's count, as during the read: over the front end, the emission
+   and the build. In the count, it held every collection asked for meanwhile for the time of a compilation, every
+   worker stopped with it, and futures nothing reached ran on for tens of seconds. A host that PA/68 compiled (pa68i
+   at stage 1) compiles in PA/68 code on the PA/68 heap, which polls: it comes back after the read (the weak default
+   here) */
+__attribute__((weak)) int pa_jit_host_apart = 0;
+static int host_out = 0;   /* the host is out of the count since its last line */
+static void host_back(void) { if (host_out) { host_out = 0; pa_x_block_end(); } }
+static void host_away(void) { if (pa_jit_host_apart && !host_out) { pa_x_block_begin(); host_out = 1; } }
 /* the runtime started once (a stage-1 pa68i is itself a PA/68 program whose main did it), the session's check set, the
    directory of the objects; 0, or -1 when the directory cannot be made */
 int64_t pa_x_jit_init(int64_t checks) {
   if (!jit_ready) {
+    host_back();   /* (the runtime's start, once: in the count; out again behind it) */
     if (pa_ds_base == NULL) { pa_init(); pa_pos_hook = pa_x_pos; pa68rt_init(); }
     const char *tmp = getenv("TMPDIR"); if (!tmp || !*tmp) tmp = "/tmp";
     snprintf(jit_dir, sizeof jit_dir, "%s/pa68i.XXXXXX", tmp);
@@ -48,6 +62,7 @@ int64_t pa_x_jit_init(int64_t checks) {
     sess_base = (char *)pa68_sys_alloc_zeroed(ds); sess_top = sess_base; sess_limit = sess_base + ds;
     { extern void pa_x_c_primal_stack(char *, char *); pa_x_c_primal_stack(sess_base, sess_limit); }   /* (X100) the inputs' storage has the primal scope */
     pa_x_session_begin(); jit_ready = 1; atexit(jit_cleanup);
+    host_away();
   }
   pa_native_checks = checks;
   return 0;
@@ -78,12 +93,12 @@ static int64_t run_entry(void (*entry)(void), int last) {
    bind locally), loaded for the later objects to resolve against (RTLD_GLOBAL), and entered: the input's status, -1 when the
    build fails (the assembler's or linker's diagnostics went to standard error), -2 when the object cannot be loaded */
 extern void pa_x_session_last(void);
-int64_t pa_x_jit_load_chars(const uint32_t *s, size_t len, size_t stride, int64_t serial, const uint32_t *e, size_t elen, size_t estride) {
-  int last = serial >= 1000000;
-  if (last) { serial -= 1000000; pa_x_session_last(); }   /* (F6b-2) the process's last entry: its failure or stop is the process's end (rt/c/pa68par.c) */
-  char base[340], path[360], entry[256];
-  if (!jit_ready) return -2;
-  snprintf(base, sizeof base, "%s/a%lld", jit_dir, (long long)serial); if (serial > jit_last) jit_last = serial;
+/* the object of attempt serial built from its assembly text (written as a<serial>.s, assembled and linked into
+   a<serial>.so): 0, or -1 when the build fails.  It is out of the pool's count (X158), for every host: it holds nothing
+   of the heap but the text, whose block the caller's frame keeps and a collection does not move */
+static int64_t jit_build(const uint32_t *s, size_t len, size_t stride, int64_t serial, char *base, size_t bcap) {
+  char path[360];
+  snprintf(base, bcap, "%s/a%lld", jit_dir, (long long)serial); if (serial > jit_last) jit_last = serial;
   snprintf(path, sizeof path, "%s.s", base);
   FILE *f = fopen(path, "w"); if (!f) return -1;
   put_chars(f, s, len, stride); if (fclose(f) != 0) return -1;
@@ -91,10 +106,22 @@ int64_t pa_x_jit_load_chars(const uint32_t *s, size_t len, size_t stride, int64_
   pa68_sys_flush(1); pa68_sys_flush(2);
   if (system(cmd) != 0) return -1;
   if (!getenv("PA68I_KEEP")) { snprintf(path, sizeof path, "%s.s", base); unlink(path); snprintf(path, sizeof path, "%s.o", base); unlink(path); }
+  return 0;
+}
+int64_t pa_x_jit_load_chars(const uint32_t *s, size_t len, size_t stride, int64_t serial, const uint32_t *e, size_t elen, size_t estride) {
+  int last = serial >= 1000000;
+  if (last) serial -= 1000000;
+  char base[340], path[360], entry[256];
+  if (!jit_ready) { host_back(); return -2; }
+  cstr_of(entry, sizeof entry, e, elen, estride);
+  int here = !host_out; if (here) pa_x_block_begin();   /* (the bootstrap compiler's host is out already) */
+  int64_t built = jit_build(s, len, stride, serial, base, sizeof base);
+  if (here) pa_x_block_end(); else host_back();   /* (in the count again before the object is loaded: its units register themselves with the runtime) */
+  if (built != 0) return built;
+  if (last) pa_x_session_last();   /* (F6b-2) the process's last entry: its failure or stop is the process's end (rt/c/pa68par.c) */
   snprintf(path, sizeof path, "%s.so", base);
   void *h = dlopen(path, RTLD_NOW | RTLD_GLOBAL);
   if (!h) { pa_write_cstr(2, "pa68i: "); pa_write_cstr(2, dlerror()); pa_write_cstr(2, "\n"); return -2; }
-  cstr_of(entry, sizeof entry, e, elen, estride);
   void (*fn)(void) = (void (*)(void))dlsym(h, entry);
   if (!fn) { pa_write_cstr(2, "pa68i: no entry "); pa_write_cstr(2, entry); pa_write_cstr(2, "\n"); return -2; }
   return run_entry(fn, last);
@@ -105,11 +132,15 @@ int64_t pa_x_jit_load_chars(const uint32_t *s, size_t len, size_t stride, int64_
    that what a program's read has taken ahead is the session's next line; decoded as a program's string is
    (pa_utf8_decode).  pa_x_jit_line reads a line, its newline included, and answers the number of its characters, or
    -1 at the end of the input with nothing read (also where there is no storage for the line); pa_x_jit_line_char gives
-   them one by one.  Nothing is made on the heap: a future of an earlier input may be running. */
+   them one by one.  Nothing is made on the heap: a future of an earlier input may be running.  The wait for the
+   line is a wait of the pool's (pa_x_block_begin, pa_x_block_end: the main thread is no active worker meanwhile), so
+   that a collection that such a future needs (X158: the pool asks for one while idle workers run futures) does not
+   wait for the next input: it stopped every worker until the user typed. */
 static pa_char *jit_chars = NULL; static int64_t jit_chars_n = 0;
 int64_t pa_x_jit_line(int64_t unused) {
   uint8_t first[256], *buf = first, c; int64_t cap = 256, len = 0, count = 0;
   (void)unused;
+  if (!host_out) pa_x_block_begin();
   while (pa68_sys_read(0, &c, 1) == 1) {
     if (len == cap) {
       uint8_t *more = (uint8_t *)malloc((size_t)cap * 2);
@@ -119,6 +150,8 @@ int64_t pa_x_jit_line(int64_t unused) {
     buf[len++] = c;
     if (c == 10) break;
   }
+  if (len > 0 && pa_jit_host_apart) host_out = 1;   /* (out over the compilation that follows; back at the end of the input) */
+  else { host_out = 0; pa_x_block_end(); }
   free(jit_chars); jit_chars = NULL; jit_chars_n = 0;
   if (len > 0) {
     count = pa_utf8_count(buf, len);   /* (X151: an ill-formed sequence is one character, its maximal subpart) */
@@ -133,7 +166,7 @@ int64_t pa_x_jit_line_char(int64_t i) { return i >= 0 && i < jit_chars_n ? (int6
 /* the arguments the loaded program sees through argc and argv (rt/sys/src/lib.rs): the strings of one text separated by
    the null character, the first the program's name; an empty text restores the process's own */
 extern void pa68_sys_set_args(int64_t n, const uint8_t *const *ptrs, const size_t *lens);
-int64_t pa_x_jit_args_chars(const uint32_t *s, size_t len, size_t stride) {
+int64_t pa_x_jit_args_chars(const uint32_t *s, size_t len, size_t stride) {   /* (the system layer only: also while the host is out) */
   if (len == 0) { pa68_sys_set_args(-1, NULL, NULL); return 0; }
   uint8_t *bytes = (uint8_t *)malloc(4 * len + 1); size_t nb = 0; int64_t n = 1;
   for (size_t k = 0; k < len; k++) { uint32_t c = *(const uint32_t *)((const char *)s + k * stride); if (c == 0) { bytes[nb++] = 0; n++; } else pa_utf8_put(bytes, &nb, c); }

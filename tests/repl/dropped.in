@@ -1,0 +1,9 @@
+PURE PROC spin = (INT n) INT: BEGIN INT s := 0; FOR i TO n DO s +:= i MOD 3 OD; s END
+PURE PROC forever = (INT k) INT: BEGIN INT s := k; WHILE s >= 0 DO s := (s + 1) MOD 1000 OD; s END
+PROC leave = (INT k) INT: BEGIN FUT INT a = ASYNC (forever (k)); FUT INT b = ASYNC (spin (300000000) + k); k END
+INT left := leave (1) + leave (2) + leave (3)
+FUT INT kept = ASYNC (spin (30000000))
+[] INT parts = DPAR FOR i TO 32 DO spin (3000000) MOD 7 OD
+parts[1] + parts[32]
+AWAIT kept
+left

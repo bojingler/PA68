@@ -5,6 +5,9 @@
    the JIT host's program unit (plan/x6_design.md X6b), whose units register themselves when loaded. */
 #define PA_PROGRAM
 #include "pa68rt.h"
+#ifdef PA_HOST
+int pa_jit_host_apart = 1;   /* (X158) the bootstrap compiler's host compiles an input in code and storage of its own: rt/c/pa68jit.c */
+#endif
 #ifndef PA_HOST
 extern void pa_native_entry(void);             /* emitted: the modules in order, then the program */
 extern const int32_t pa_npos[][4];              /* emitted: (node, unit, line, column) sorted by node */

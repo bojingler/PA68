@@ -134,7 +134,10 @@ END
 
 Failures are deterministic: where bodies fail, the failure reported is that of the first of them by its index, on
 every run and at every number of workers, with the path of the task (`main/DPAR FOR@prog.a68:3:20[2]`); a failure
-inside an `ASYNC` is reported where it is awaited, and a future nobody awaits is dropped with its failure.
+inside an `ASYNC` is reported where it is awaited, and a future nobody awaits is dropped with its failure. A
+future that nothing reaches any more (the routine that made it has returned, its variable holds another) is stopped
+where the program collects (natively, in the session): it costs no worker for long. One the program still holds runs
+on, awaited or not: drop what you will not await.
 
 ```algol68 fails F-division-by-zero
 BEGIN

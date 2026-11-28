@@ -894,6 +894,33 @@ pub extern "C" fn pa68_gc_mark_value(p: *const u8, d: *const PaDesc) { gc().mark
 #[no_mangle]
 pub extern "C" fn pa68_gc_end() { gc().end(); }
 
+/// (X158) Whether the collector collects at all (PA68_GC=off: never); the runtime asks for collections only then.
+#[no_mangle]
+pub extern "C" fn pa68_gc_on() -> i32 { (gc().mode != Mode::Off) as i32 }
+
+/// (X158) Marks what the registered ranges and the blocks marked so far reach, in the middle of a collection: the pool
+/// marks the parts of its computations one after the other and asks between them which futures are marked by then.
+#[no_mangle]
+pub extern "C" fn pa68_gc_drain() {
+    let g = gc();
+    for k in 0..g.roots.len() { let (p, n) = g.roots[k]; g.mark_words(p, n); }
+    g.drain();
+}
+
+/// (X158) Whether the block that `p` points into is marked by the collection under way; 1 for an address that is no
+/// block in use (it is not the collector's to keep or free).
+#[no_mangle]
+pub extern "C" fn pa68_gc_marked(p: *const u8) -> i32 {
+    let g = gc();
+    let addr = p as usize;
+    if addr < SPAN_SIZE || addr >= (1usize << ADDRESS_BITS) { return 1; }
+    let sp = g.lookup(addr);
+    if sp.is_null() { return 1; }
+    let s = unsafe { &*sp };
+    let i = (addr - s.base) / s.block;
+    (i >= s.nblocks || s.in_use[i] != IN_USE || s.marked[i] != 0) as i32
+}
+
 /// 1 if p points into an allocated block (tests and diagnostics).
 #[no_mangle]
 pub extern "C" fn pa68_gc_in_use(p: *const u8) -> i32 {

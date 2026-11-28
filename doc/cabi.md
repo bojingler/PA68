@@ -628,9 +628,10 @@ index belongs and which one it is at (`pa_task_index_base`, `pa_task_index`), an
 completes the text when something reads it (a failure, a new group or future, a nested task). Worker
 threads: `PA68_WORKERS=N` (default 1; 0 the machine's cores); a join or await runs queued tasks before
 its worker sleeps (the queues, below). Collection (E3) stops the world: the worker whose poll takes the request (`pa_x_stop_world`)
-waits until every other worker is parked or has stopped at a poll with its roots published, scans the pool's
-task records (`pa_x_pool_mark`), every worker's frame chain and data stack (`pa_x_worker_roots`) and the
-globals, sweeps and releases them (`pa_x_resume_world`). Loops whose bodies never allocate poll at their
+waits until every other worker is parked or has stopped at a poll with its roots published, scans the globals,
+the suspended constituents of parallel clauses and the inactive data stack of a session, then what the pool holds
+(`pa_x_pool_collect`: every worker's frame chain, data stack and task records, the queues; the futures nothing
+reaches, below), sweeps and releases them (`pa_x_resume_world`). Loops whose bodies never allocate poll at their
 head so that a request is not held up. Allocation under workers takes small blocks from a per-thread cache
 refilled under the allocator's lock; the sweep empties the caches.
 
@@ -650,8 +651,9 @@ rules say who runs it.
   whose iterations each leave such a future of ten times their work: 2.2 s where the other order takes
   0.9 s at four workers; the fifth review's `sideloop`). The pool cannot know which future will be
   awaited. What the specification offers against that work is the collector's part, not the order's: a
-  future that nothing can reach any more may be stopped and reclaimed (8.6 b). That is not built: a
-  queued future is a root.
+  future that nothing can reach any more may be stopped and reclaimed (8.6 b), and it is (X158, below:
+  `sideloop` takes 0.9 s at four workers again). A future that something reaches and that nobody will
+  await is not stopped (the review's `specfirst`: three futures held by the program's own variables).
 - A worker whose task is blocked at a join or an await runs, besides its own children, only tasks its wait
   needs: tasks below the blocked task (or below the awaited future, if that lies below it) through children of
   groups. Such a task is a descendant, and a descendant cannot hold the handle of a future the worker is
@@ -668,9 +670,48 @@ an idle worker takes the older of a worker's oldest child and oldest future (wit
 group before any future, a future created before a tree of pairs was started only at its await, the other
 workers idle). The entry of a future that its awaiter has run may stay
 behind without hiding anything (it goes at once when it is among the newest of the awaiter's queue, else
-when the queue holding it is next swept, which a full queue does before it grows). The others are there for speed. A queue has a lock of its own, held for one operation; the completion
+when the queue holding it is next swept, which a full queue does before it grows, or at the next collection). The others are there for speed. A queue has a lock of its own, held for one operation; the completion
 of a child of a group takes no lock at all unless something is to be told (a failure, a joiner asleep when
 the last child ends). The pool's one lock is for sleeping and waking only.
+
+Futures that nothing reaches (X158, Foundation 8.6 b). A future is no root of the collector by being queued or
+running: it is kept as far as something that is no part of its own computation reaches it. The collection takes
+what the pool holds apart by the computation each part belongs to (`computation_of`: the future it is part of, or
+the user task's). A worker's chain is one part, the computation of its lowest task's: everything above that task
+was run in place by what lies below it (a future by its awaiter, a child by its joiner, what a blocked worker's
+wait needs), so the whole chain is reached when its lowest task's computation is. The main thread's chain is the
+user task's, and so is a chain whose lowest task is a child of the user task; these are marked at once with
+everything else that is no future's, and nothing of them is sorted (with a part a task, a chain of 20 000 futures
+run in place made a collection at one worker a third dearer). The parts left (the chains of workers that run a
+future or a child of one, and every queued child of a future) are marked as the records of their computations are
+found marked, until no more are, in passes, the collector's stack drained once a pass (drained behind every
+computation found, a collection at 128 workers with some 500 futures in their chains took a millisecond more). A
+computation left over is reached by nothing but itself: its future is cancelled with what it made (its nested
+futures become unreachable in turn) and stops at its next cancellation point, and so is every future of its chains
+that nothing else reaches; a future of such a chain that something else reaches has its run given up (X160). A
+pending future that nothing reaches is dropped from its queue, and stale entries go too. What the stopped
+computations hold stays marked until they have stopped. The record's
+links that are no references of the language (`below`, `owner`) are hidden from the collector, which scans a
+record as words: a reachable future run in place above its awaiter would otherwise keep the awaiter. A future that
+nothing reaches may never end or may fail: a future that is never awaited has no effect a program can see and its
+failure is not reported (5.10, 5.11), so what changes is time and storage. A program that drops futures may
+allocate so little that no collection is due, while idle workers run what it dropped; so while futures that idle
+workers started are running, a watcher (a thread of its own, no worker, made with the workers) asks for a collection
+every millisecond at the least (`PA68_REACH_NS`, 0: never) and fifty times as long as the last collection took, which
+bounds what the collections it asks for cost to a fiftieth of the time; while none runs it looks every sixteen
+intervals. Nothing wakes it: a start of a future takes no lock (one taken there, while 128 workers started up, held
+the first future up behind the work its creator had begun). The interval counts a collection's own time, from the
+moment every worker has stopped: a wait of 286 ms for a worker that did not poll (the session's compilation, below)
+put the next request 14 s away. While a collection waits for the workers to stop, the poll flag stays up, whatever
+began the collection: the watcher's request is taken back when the collection begins, and a last cancellation
+point owed, passed then, lowered the flag; a worker in a long task never came to the runtime again, and the
+collector and every worker stopped for it waited for good (the review: 3 to 9 runs in 48 at 128 workers;
+`check_settle` of the pool's test harness builds the case). Only a program that collects asks (natively compiled code,
+the session, the pool's test harness: C programs never collect, and there the futures run as before), and not
+under `PA68_GC=off`. The fifth review's `sideloop` (ten loops of 64 iterations, each leaving a future of ten times
+its work behind): 2.1 s before, 0.9 s at four workers; 1.5 and 0.4 s at sixteen. What a dropped future holds goes with
+it: 400 calls that each leave a future holding a row of a megabyte kept 411 MB and keep 20 MB at four workers
+(`tests/gc/dropped_storage.a68`).
 
 A task never unwinds over a group it has begun and not joined, because its units write their values into
 its frame. When it fails while the units are being initiated (a captured name is dereferenced there, and
@@ -688,7 +729,7 @@ pairs stores first and loads second on both sides (queue the task, then look for
 the sleep, then look at the queues once more), so one side sees the other and no wake-up is lost.
 `PA68_POOL_VERBOSE=1` reports at the program's end how many tasks were run by the worker that queued them,
 by idle workers and by workers blocked above them, how often workers slept, how many groups were left
-before their join, how many other workers are still at work at the end, and how many runs of futures were given back; `tests/tools/pool-check.py` reads it in the worker tests, and `tests/native/pool_test.c`
+before their join, how many other workers are still at work at the end, how many runs of futures were given back, how many futures nothing reached were dropped and stopped, and how many collections the pool asked for; `tests/tools/pool-check.py` reads it in the worker tests, and `tests/native/pool_test.c`
 drives the pool with random trees of groups, loops and futures whose outcomes it computes apart. The
 workers are not bound to cores: the scheduler balances between programs, and a bound worker cannot follow
 (measured: 16 programs of four workers at once took 6.4 s with the workers bound to the first four cores,
