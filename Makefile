@@ -477,7 +477,9 @@ check-gc: runtime
 # the library's kernels (KERNELS, TEXTS): their tests with the report read: the long ranges were searched by tasks
 WORKER_TESTS := tests/run/ext1.a68 tests/run/capture.a68 tests/run/longcopy.a68 tests/run/fail_dpar.a68 tests/run/fail_dparfor.a68 tests/run/fail_await.a68 tests/run/fail_path.a68 tests/run/fail_cancel.a68 tests/run/fail_chunks.a68 tests/run/fail_cancel_loop.a68 tests/run/fail_cancel_future.a68 tests/run/fail_cancel_await.a68 tests/run/futqueue.a68 tests/run/fail_order.a68 tests/run/unobserved.a68 tests/run/abandon_fail.a68 tests/run/abandon_cancel.a68 tests/run/par_pingpong.a68 tests/run/par_jump.a68 tests/gc/par.a68 tests/gc/futures.a68 tests/gc/closures.a68 tests/gc/workers.a68 tests/gc/pool.a68 tests/gc/helpfut.a68 tests/gc/futfirst.a68 tests/gc/cancelfut.a68 tests/gc/loops.a68 tests/gc/bare.a68 tests/lib/parallel.a68 tests/lib/bounds.a68 tests/lib/reductions.a68 tests/lib/reduction_order.a68 tests/lib/reduction_trees.a68 tests/lib/scans.a68 tests/lib/sorts.a68 tests/lib/wild_rows.a68 tests/lib/scan_order.a68 tests/lib/scan_given.a68 tests/lib/told_by_bits.a68 tests/lib/rows.a68 tests/lib/kernels.a68 tests/lib/texts.a68 tests/mod/orphan.a68 tests/run/outerbounds.a68 tests/run/fail_cancel_rec.a68 tests/gc/recpoll.a68 \
                 tests/run/frozen.a68 tests/run/frozen_orphans.a68 tests/run/frozen_shapes.a68 tests/run/frozen_scopes.a68 tests/run/frozen_values.a68 tests/gc/frozen.a68 tests/mod/bodytext.a68 tests/run/foreign_pure.a68 tests/run/foreign_blocking.a68 tests/run/foreign_blocking_par.a68 tests/run/foreign_blocking_left.a68 \
-                tests/gc/cancel_outstanding.a68 tests/gc/given_back.a68 tests/gc/reached.a68 tests/gc/unreached.a68 tests/gc/dropped_storage.a68 tests/gc/chain_inplace.a68
+                tests/gc/cancel_outstanding.a68 tests/gc/given_back.a68 tests/gc/reached.a68 tests/gc/unreached.a68 tests/gc/dropped_storage.a68 tests/gc/chain_inplace.a68 \
+                tests/gc/loops_split.a68 tests/gc/loops_even.a68 \
+                tests/run/fail_split.a68
 # parallel clauses, generated (tests/tools/par-gen.py): the reference interpreter and the runtime of the compiled engines have
 # the same discipline for the constituents of every nesting level, each written once; what a program prints, its deadlock
 # failure and its status must agree.  make fuzz-par SEED=n COUNT=n for more
@@ -552,6 +554,12 @@ check-workers: runtime
 > python3 tests/tools/sessionwait-check.py --session "$(S0)/pa68i --native --standard rt/prelude/standard.a68"
 # (X158) a chain of futures run in place on the main thread is the user task's: no collection takes it apart
 > python3 tests/tools/pool-check.py --engine $(S0)/pa68nrun --flags "--standard rt/prelude/standard.a68" --workers 1 --need settled --most parts=0 tests/gc/chain_inplace.a68 || exit 1
+# (X159) the chunks of a loop whose last iterations are dear are split again
+> for w in 2 4 128; do for e in pa68crun pa68nrun; do python3 tests/tools/pool-check.py --engine $(S0)/$$e --flags "--standard rt/prelude/standard.a68" --workers $$w --need own,cut,split tests/gc/loops_split.a68 || exit 1; done; done
+# (X159) loops of cheap and even iterations, each with a fresh row of results: a chunk is split only once it has run as
+# long as a chunk should (split from its first parts on, every loop filled its task tables: some 15 000 splits here;
+# a few hundred on a quiet machine, up to 7 200 with a whole check beside: a chunk that loses its processor is dear)
+> python3 tests/tools/pool-check.py --engine $(S0)/pa68nrun --flags "--standard rt/prelude/standard.a68" --workers 128 --need own,cut --most split=10000 tests/gc/loops_even.a68 || exit 1
 > $(CC) $(PA68_CFLAGS) -I rt/c tests/native/pool_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/pool_test
 > for w in 2 3 4 16 128; do for s in 1 2 3 4 5 6 7 8; do PA68_WORKERS=$$w timeout 300 $(RT)/pool_test $$s 300 > $(RT)/pool_test.out 2>&1 && grep -q "^pool_test ok" $(RT)/pool_test.out || { echo "POOL TEST FAIL: $$w workers, seed $$s"; tail -n 3 $(RT)/pool_test.out; exit 1; }; done; echo "pool_test: $$w workers, 8 seeds of 300 rounds"; done
 > for w in 2 4 16; do PA68_WORKERS=$$w PA68_GC=stress timeout 600 $(RT)/pool_test 9 8 > $(RT)/pool_test.out 2>&1 && grep -q "^pool_test ok" $(RT)/pool_test.out || { echo "POOL TEST FAIL: $$w workers, the collector's stress mode"; tail -n 3 $(RT)/pool_test.out; exit 1; }; done

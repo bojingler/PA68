@@ -67,7 +67,9 @@ static const char *pa_pos(int64_t node) { return pa_pos_hook ? pa_pos_hook(node)
 /* ---- the group: the join of the children of one DPAR or DPAR FOR ---- */
 struct pa_group {
   int64_t n;                   /* children */
-  int64_t ntasks;              /* tasks (a unit, or a chunk of iterations, each) */
+  _Atomic int64_t ntasks;      /* tasks (a unit, or a chunk of iterations, each); more while a loop's chunks are split (X159, under mu) */
+  int64_t cap;                 /* (X159) the room of the task tables: a loop's chunks are split while there is some */
+  int home;                    /* (X159) the worker of its creator, which joins it: where chunks split from its chunks are queued */
   _Atomic int64_t done;        /* how many of them have completed */
   _Atomic int64_t failed;      /* the least failing child index so far, 0: none (written under mu) */
   pa_failure *failure;         /* its outcome (under mu) */
@@ -109,7 +111,7 @@ typedef struct {
   pa_task **buf; int64_t cap, top, bottom;   /* the queued tasks are buf[top .. bottom - 1], the oldest first */
   _Atomic int64_t count;                     /* bottom - top, for a look without the lock */
   _Atomic(pa_task *) newest;                 /* buf[bottom - 1], NULL when empty: likewise */
-  int64_t queued, own, taken, below, sleeps_idle, sleeps_blocked, loops, loops_cut, futures_idle;   /* what its worker did, for the report (PA68_POOL_VERBOSE): tasks queued; run from
+  int64_t queued, own, taken, below, sleeps_idle, sleeps_blocked, loops, loops_cut, futures_idle, splits;   /* what its worker did, for the report (PA68_POOL_VERBOSE): tasks queued; run from
                                                 its own queue, from another's when idle, from another's at a join or an await; its sleeps */
   _Atomic int64_t oldest_seq;                /* the stamp (seq) of buf[top], the largest number when empty: likewise */
   _Atomic int64_t running;                   /* the tasks its worker is running or about to start, one inside the other: such a worker owes a cancellation
@@ -452,9 +454,11 @@ static int64_t mem_now(void);
    between two batches, so iterations that suddenly cost more are noticed after few of them.  It ends, with t->last the
    last iteration it ran, once measure_ns have passed and the rest of the loop is estimated at four chunks of chunk_ns
    or more; a loop that never gets there is run here to its end */
+static void run_parts(pa_task *t);
 static void run_chunk(pa_task *t) {
   set_child_path(t->group, t->node); pa_task_index_base = pa_task_path_len;   /* the index is written when the path is read (pa_task_path_sync) */
   pa_task_index = t->index;
+  if (t->kind == 2 && !t->group->inline_mode) { run_parts(t); return; }
   if (t->kind != 3) { t->run(t); return; }
   int64_t first = t->index, last = t->last, control = t->control, start = mem_now(), batch = 1, k = first;
   for (;;) {
@@ -466,6 +470,67 @@ static void run_chunk(pa_task *t) {
     int64_t ns = mem_now() - start, done = end - first + 1, rest = last - end;
     if (ns >= measure_ns && (double)rest * (double)ns >= 4.0 * (double)chunk_ns * (double)done) break;   /* t->last is the last one run */
     batch = ns > 0 ? done * (measure_ns / 4) / ns : 2 * done;
+    batch = batch < 1 ? 1 : batch > 4096 ? 4096 : batch;
+    k = end + 1;
+  }
+  t->index = first; t->control = control;
+}
+/* (X159) a chunk of a loop that was cut: its iterations in parts, the clock looked at between two (parts of about a
+   quarter of chunk_ns, as the creator's first chunk measures them), and the rest split in two where a worker is
+   hungry (idle, looking for a task, or asleep at a join: the joiner of this loop may be one) and the rest is worth two
+   chunks by what the iterations here cost.  The upper half becomes a new chunk of the group, queued where the loop's
+   other chunks were (split_rest), and this one goes on with the lower half.  So iterations that turn out dearer than
+   the first ones the creator measured no longer leave one worker with a long chunk while the others wait at the
+   join.  What an iteration costs is taken as the larger of the average so far and the last part's, and nothing is
+   split before the chunk has run as long as a chunk should (chunk_ns): a chunk of even iterations is about done
+   then, and a first part of one iteration that met a fresh page of the result (a page fault, microseconds at 128
+   workers) once made every chunk of a loop of cheap iterations split, again and again, until the tables were full.
+   The split is made under mu, where an outcome is fixed and the task tables are read: a group whose outcome is
+   fixed, a chunk that is to stop and tables without room split nothing.  With one worker a chunk is the whole loop
+   and runs in one call, as before */
+static void queue_push_on(pa_queue *q, pa_task *t); static void wake_for(pa_task *t);
+static void split_rest(pa_task *t, int64_t from, int64_t control, int64_t first) {
+  pa_group *g = t->group;
+  int64_t last = t->last, mid = from + (last - from + 1) / 2;   /* from .. mid - 1 stay, mid .. last go */
+  if (atomic_load(&g->ntasks) >= g->cap) return;
+  pa_task *n = new_task(2, t->run, t->env, t->args, 0, t->node);   /* (a sibling of t, not its child) */
+  n->parent = t->parent; n->of_run = t->of_run; n->owner = t->owner; n->env_seed = g->env_seed;
+  n->group = g; n->index = n->at = mid; n->last = last; n->control = control + (mid - first) * t->by; n->by = t->by; n->es = t->es; n->results = t->results;
+  lock();
+  int ok = !__atomic_load_n(&g->fixed, __ATOMIC_ACQUIRE) && !stops(t) && atomic_load(&g->ntasks) < g->cap;
+  if (ok) {
+    int64_t c = atomic_load(&g->ntasks);
+    n->tasknum = c; __atomic_store_n(&g->task_first[c], mid, __ATOMIC_RELEASE); atomic_store(&g->task_done[c], 0); __atomic_store_n(&g->tasks[c], n, __ATOMIC_RELEASE);
+    atomic_fetch_add(&g->refs, 1); atomic_store(&g->ntasks, c + 1);
+  }
+  unlock();
+  if (!ok) return;
+  t->last = mid - 1;
+  queues[pa_worker].splits++;
+  /* on the queue of the loop's creator, where its join takes it as it takes the other chunks, as old as the chunk it
+     was split from; the joiner is woken if it sleeps there.  On the splitter's own queue a part could lie under the
+     chunks of a loop nested in this one while the splitter waits at that loop's join (which takes nothing else from
+     its own queue), out of the sight of this loop's joiner (which looks at the newest entries of other queues only):
+     kept back until the splitter's chunk ends, the time the split was to save */
+  n->seq = t->seq;
+  queue_push_on(&queues[g->home], n);
+  if (atomic_load(sleeper_of(n->parent)) > 0) { lock(); wake_sleeper(n->parent); unlock(); } else wake_for(n);
+}
+static int hungry(void) { return atomic_load(&nidle) > 0 || atomic_load(&nsearching) > 0 || atomic_load(&nsleepers) > 0; }   /* (a sleeper at the loop's join takes the part: wake_for wakes it) */
+static void run_parts(pa_task *t) {
+  int64_t first = t->index, control = t->control, k = first, batch = 1, done = 0, start = mem_now(), part_start = start;
+  for (;;) {
+    int64_t last = t->last, end = last - k < batch ? last : k + batch - 1;
+    t->index = k; t->last = end; t->control = control + (k - first) * t->by;
+    t->run(t);
+    t->last = last;
+    cancellation_point();
+    if (end == last) break;
+    int64_t now = mem_now(), ns = now - start, part = now - part_start, n = end - k + 1, rest = last - end;
+    done += n; part_start = now;
+    double each = (double)ns / (double)done, recent = (double)part / (double)n; if (recent > each) each = recent;
+    if (rest >= 2 && ns >= chunk_ns && hungry() && (double)rest * each >= 2.0 * (double)chunk_ns) split_rest(t, end + 1, control, first);
+    batch = each > 0 ? (int64_t)((double)(chunk_ns / 4) / each) : 2 * n;
     batch = batch < 1 ? 1 : batch > 4096 ? 4096 : batch;
     k = end + 1;
   }
@@ -801,10 +866,8 @@ static int64_t queue_sweep(pa_queue *q) {
 /* onto this worker's queue: a future onto the one for futures, a child of a group onto the other.  The children of one
    group keep the least index newest: a DPAR FOR queues its chunks from the last to the first; a unit of a DPAR, which
    come in index order, goes under those of its group still there */
-static void queue_push(pa_task *t) {
-  pa_queue *q = t->kind == 0 ? &fqueues[pa_worker] : &queues[pa_worker];
+static void queue_push_on(pa_queue *q, pa_task *t) {   /* onto queue q, its stamp given (X159: a chunk split is queued on its loop's creator's queue) */
   if (t->group) atomic_fetch_add(&t->group->queued, 1);
-  t->seq = ++push_seq;
   pthread_mutex_lock(&q->mu);
   if (q->bottom == q->cap) {
     /* full: room is made by sweeping (futures; worth it while it frees a quarter), by moving the entries down, or by a buffer twice the size */
@@ -819,6 +882,7 @@ static void queue_push(pa_task *t) {
   queue_changed(q);
   pthread_mutex_unlock(&q->mu);
 }
+static void queue_push(pa_task *t) { t->seq = ++push_seq; queue_push_on(t->kind == 0 ? &fqueues[pa_worker] : &queues[pa_worker], t); }
 static pa_task *queue_remove(pa_queue *q, int64_t i) {   /* under its lock: entry i leaves the queue */
   pa_task *t = q->buf[i];
   if (i == q->top) q->top++;
@@ -1202,11 +1266,11 @@ void pa_x_pool_collect(void (*scan)(const char *, const char *)) {
    many other workers are still running a task (a future nobody awaits, or cancelled work that has not stopped) */
 __attribute__((destructor)) static void pool_report(void) {
   if (!pool_verbose || !queues) return;
-  int64_t queued = 0, own = 0, taken = 0, below = 0, si = 0, sb = 0, at_work = 0, loops = 0, cut = 0, futures_idle = 0;
+  int64_t queued = 0, own = 0, taken = 0, below = 0, si = 0, sb = 0, at_work = 0, loops = 0, cut = 0, futures_idle = 0, splits = 0;
   for (int w = 0; w < nworkers; w++) {
     const pa_queue *q = &queues[w];
     queued += q->queued + fqueues[w].queued; own += q->own; taken += q->taken; below += q->below; si += q->sleeps_idle; sb += q->sleeps_blocked;
-    loops += q->loops; cut += q->loops_cut; futures_idle += q->futures_idle;
+    loops += q->loops; cut += q->loops_cut; futures_idle += q->futures_idle; splits += q->splits;
     if (w != pa_worker && atomic_load(&queues[w].running) > 0) at_work++;
   }
   char line[800]; line[0] = 0;
@@ -1224,17 +1288,18 @@ __attribute__((destructor)) static void pool_report(void) {
   pa_append_cstr(line, sizeof line, "; futures nothing reached: dropped "); pa_append_int(line, sizeof line, atomic_load(&dropped));
   pa_append_cstr(line, sizeof line, ", stopped "); pa_append_int(line, sizeof line, atomic_load(&stopped));
   pa_append_cstr(line, sizeof line, "; collections asked for "); pa_append_int(line, sizeof line, atomic_load(&asked));
-  pa_append_cstr(line, sizeof line, "; parts of futures' computations "); pa_append_int(line, sizeof line, atomic_load(&parts_sorted)); pa_append_cstr(line, sizeof line, "\n");
+  pa_append_cstr(line, sizeof line, "; parts of futures' computations "); pa_append_int(line, sizeof line, atomic_load(&parts_sorted));
+  pa_append_cstr(line, sizeof line, "; chunks split "); pa_append_int(line, sizeof line, splits); pa_append_cstr(line, sizeof line, "\n");
   pa68_sys_write(2, (const uint8_t *)line, strlen(line));
 }
 
 /* ---- groups: DPAR and DPAR FOR ---- */
 static pa_group *new_group(const char *kind, int64_t node, int64_t n, int64_t ntasks) {
   pa_group *g = (pa_group *)calloc(1, sizeof *g);
-  g->n = n; g->ntasks = ntasks; g->task_done = (_Atomic uint8_t *)calloc((size_t)ntasks, 1); g->task_first = (int64_t *)calloc((size_t)ntasks, sizeof(int64_t));
+  g->n = n; g->ntasks = ntasks; g->cap = ntasks; g->task_done = (_Atomic uint8_t *)calloc((size_t)ntasks, 1); g->task_first = (int64_t *)calloc((size_t)ntasks, sizeof(int64_t));
   g->tasks = (pa_task **)calloc((size_t)ntasks, sizeof *g->tasks);
   g->path = copy_path(); g->kind = kind; g->node = node; g->env_seed = pa_env_counter;
-  g->inline_mode = nworkers == 1; g->refs = ntasks + 1;
+  g->inline_mode = nworkers == 1; g->refs = ntasks + 1; g->home = pa_worker;
   return g;
 }
 pa_group *pa_x_group_begin(const char *kind, int64_t node, int64_t n) { pa_group *g = new_group(kind, node, n, n); g->outer = open_group; open_group = g; return g; }
@@ -1345,10 +1410,13 @@ void pa_x_dpar_for(const pa_dpar_for_args *a) {
     if (chunk < least) chunk = least;
     if (chunk > rest) chunk = rest;
     int64_t m = (rest + chunk - 1) / chunk;
-    /* the group grows by the chunks: so far it had the one task, which has ended, and nothing else holds it */
-    g->task_done = (_Atomic uint8_t *)realloc(g->task_done, (size_t)(1 + m)); memset(g->task_done + 1, 0, (size_t)m);
-    g->task_first = (int64_t *)realloc(g->task_first, (size_t)(1 + m) * sizeof(int64_t));
-    g->tasks = (pa_task **)realloc(g->tasks, (size_t)(1 + m) * sizeof *g->tasks); memset(g->tasks + 1, 0, (size_t)m * sizeof *g->tasks);
+    /* the group grows by the chunks: so far it had the one task, which has ended, and nothing else holds it; and it has
+       room for chunks split from them (X159: run_parts) */
+    int64_t room = m + 8 * (int64_t)nworkers;
+    g->task_done = (_Atomic uint8_t *)realloc(g->task_done, (size_t)(1 + m + room)); memset(g->task_done + 1, 0, (size_t)(m + room));
+    g->task_first = (int64_t *)realloc(g->task_first, (size_t)(1 + m + room) * sizeof(int64_t)); memset(g->task_first + 1, 0, (size_t)(m + room) * sizeof(int64_t));
+    g->tasks = (pa_task **)realloc(g->tasks, (size_t)(1 + m + room) * sizeof *g->tasks); memset(g->tasks + 1, 0, (size_t)(m + room) * sizeof *g->tasks);
+    g->cap = 1 + m + room;
     for (int64_t c = 1; c <= m; c++) g->task_first[c] = done + (c - 1) * chunk + 1;   /* all of them before the first chunk can run and fail */
     g->ntasks = 1 + m; atomic_fetch_add(&g->refs, m);
     queues[pa_worker].loops_cut++;

@@ -194,8 +194,9 @@ A C function that is a pure routine by the programmer's word is a hole marked `P
   its name, and declare it before the loop. A routine variable, a second name for a routine (`PROC g = f`), a text
   over local values and a long routine stay calls.
 - A `DPAR FOR` measures its first iterations and cuts the rest into chunks by what they cost: a short loop makes no
-  tasks at all. A library routine over a long row is a loop over a piece of the index range given to a kernel that
-  decides how to cut it (`KERNELS`, `reference/modules.md`), not a routine call for every element.
+  tasks at all, and a chunk whose iterations turn out dearer is split again while a worker has nothing to do. A
+  library routine over a long row is a loop over a piece of the index range given to a kernel that decides how to
+  cut it (`KERNELS`, `reference/modules.md`), not a routine call for every element.
 - A sum of reals over a tree depends on the tree's shape: the library's reductions fix the tree by the number of
   elements alone, so the bits of a result do not depend on the workers. A test that the bits are right needs values
   that tell (a value of another magnitude among small whole numbers).

@@ -1,0 +1,12 @@
+COMMENT X159: loops of cheap and even iterations, each with a fresh row of results, at 128 workers (pool-check
+  --most split).  A chunk is split only once it has run as long as a chunk should; split from its first parts on, whose
+  few iterations meet the fresh pages of the result, every loop was split until its task tables were full COMMENT
+BEGIN
+  PURE PROC spin = (INT n) INT: BEGIN INT s := 0; FOR i TO n DO s +:= i MOD 3 OD; s END;
+  INT acc := 0;
+  FOR r TO 10 DO
+    [] INT x = DPAR FOR i TO 200000 DO spin (20 + i MOD 5) MOD 7 OD;
+    FOR i TO UPB x DO acc +:= x[i] OD
+  OD;
+  print (("loops_even ", whole (acc, 0), new_line))
+END

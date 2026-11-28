@@ -597,7 +597,20 @@ arguments and calls it:
   them. Before, a loop was four chunks a worker whatever an
   iteration cost, which made a task of every iteration of a short loop on many workers (20 000 loops of
   256 iterations of 50 ns: 0.27 s with one worker, 2 s with 16, 18 s with 128; now 0.28 s at every
-  count). The report of `PA68_POOL_VERBOSE=1` counts the loops and those cut into chunks.
+  count). The chunks of a loop that was cut run in parts of about a quarter of `PA68_CHUNK_NS` (the routine
+  is called a part at a time, the clock looked at between two), and where a worker is hungry (idle, looking
+  for a task, or asleep at a join), the chunk has run as long as a chunk should and the rest of it is worth two
+  chunks by what its iterations have cost there, the upper half of the rest becomes a new chunk of the group
+  (X159), queued on the queue of the loop's
+  creator, whose join takes it as it takes the other chunks (the creator is woken where it sleeps there; on the
+  splitter's queue it could lie under the chunks of a nested loop, out of the joiner's sight until the splitter's
+  chunk ended).
+  So iterations that turn out dearer than the first ones the creator measured no longer leave one worker
+  with a long chunk while the others wait at the join: a loop of 4096 iterations whose last 64 hold half its
+  work took 0.64 s at 16 workers and takes 0.11 s; loops of even iterations take what they took. The split is
+  made under the pool's lock, not where the outcome is fixed or the chunk is to stop, into task tables made
+  with room for it at the cut. With one worker the loop is one chunk in one call. The report of
+  `PA68_POOL_VERBOSE=1` counts the loops, those cut into chunks and the chunks split.
 - `ASYNC`: `pa_new_fut` / `pa_n_new_fut` (`pa_x_async`) creates a pending task whose thunk allocates
   the value cell; with more than one worker the future is also queued, so an idle worker may run it
   before it is awaited. `AWAIT` (`pa_await_run` / `pa_x_await_run`, `pa_x_await`) returns the value of
@@ -729,7 +742,7 @@ pairs stores first and loads second on both sides (queue the task, then look for
 the sleep, then look at the queues once more), so one side sees the other and no wake-up is lost.
 `PA68_POOL_VERBOSE=1` reports at the program's end how many tasks were run by the worker that queued them,
 by idle workers and by workers blocked above them, how often workers slept, how many groups were left
-before their join, how many other workers are still at work at the end, how many runs of futures were given back, how many futures nothing reached were dropped and stopped, and how many collections the pool asked for; `tests/tools/pool-check.py` reads it in the worker tests, and `tests/native/pool_test.c`
+before their join, how many other workers are still at work at the end, how many runs of futures were given back, how many futures nothing reached were dropped and stopped, how many collections the pool asked for, and how many chunks of loops were split; `tests/tools/pool-check.py` reads it in the worker tests, and `tests/native/pool_test.c`
 drives the pool with random trees of groups, loops and futures whose outcomes it computes apart. The
 workers are not bound to cores: the scheduler balances between programs, and a bound worker cannot follow
 (measured: 16 programs of four workers at once took 6.4 s with the workers bound to the first four cores,

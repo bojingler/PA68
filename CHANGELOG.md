@@ -7,6 +7,10 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-29
 
+- **X159**: the chunks of a loop are split again: a chunk of a loop that was cut runs in parts and gives the upper
+  half of its rest away where a worker is hungry and the rest is worth two chunks by what its iterations cost there.
+  A loop of 4096 iterations whose last 64 hold half its work: 0.64 s, now 0.11 s at sixteen workers; loops of even
+  iterations as before.
 - **X158**: futures that nothing can reach (Foundation 8.6 b) are dropped from their queues, or stopped at their
   next cancellation point with what they made: the collection takes what the pool holds apart by the computation
   each part belongs to and keeps a future only as far as something else reaches it. While idle workers run

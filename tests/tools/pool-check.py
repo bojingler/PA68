@@ -7,9 +7,9 @@ creator ended before its join; "whole" and "cut": a DPAR FOR run to its end by i
 task at the program's end, which is not repeated when it fails; "givenback": a future run in place whose awaiter
 stopped, put back pending (X160); "dropped", "stopped": a pending future nothing reached dropped from its queue, a
 running one stopped (X158); "asked": a collection the pool asked for while idle workers ran futures (X158); "kept":
-no future dropped or stopped, which is not repeated when it fails); --most bounds counts of the report (parts=N: at most
-N parts of the pool's roots taken apart by the computation of a future at the collections, X158), and a run beyond a
-bound is repeated; the status
+no future dropped or stopped, which is not repeated when it fails; "split": a chunk of a loop split again (X159)); --most
+bounds counts of the report (parts=N: at most N parts of the pool's roots taken apart by the computation of a future at
+the collections, X158; split=N: at most N chunks split, X159), and a run beyond a bound is repeated; the status
 and output must be as usual (FILE.out). What the threads do is the system's
 to decide, so a run that misses one of the paths is repeated (--attempts); the values must be right in every run.
 Usage: pool-check.py --engine BIN [--flags "..."] --workers N [--need own,idle,...] [--most NAME=N,...] FILE..."""
@@ -23,11 +23,13 @@ PATHS = {"own": "run by their own worker", "idle": "run by an idle worker", "bel
          "sleep": "sleeps at a join or an await", "left": "groups left before their join",
          "whole": "loops run to their end by the worker that created them", "cut": "loops cut into chunks",
          "futidle": "futures started by an idle worker", "givenback": "runs given back", "dropped": "futures dropped",
-         "stopped": "futures stopped", "asked": "collections asked for", "parts": "parts of futures' computations"}
+         "stopped": "futures stopped", "asked": "collections asked for", "parts": "parts of futures' computations",
+         "split": "chunks split"}
 # the counts behind the first part of the line, each read where the report has it
 COUNTS = {"givenback": re.compile(r"; runs given back (\d+)"),
           "dropped": re.compile(r"; futures nothing reached: dropped (\d+)"), "stopped": re.compile(r"; futures nothing reached: dropped \d+, stopped (\d+)"),
-          "asked": re.compile(r"; collections asked for (\d+)"), "parts": re.compile(r"; parts of futures' computations (\d+)")}
+          "asked": re.compile(r"; collections asked for (\d+)"), "parts": re.compile(r"; parts of futures' computations (\d+)"),
+          "split": re.compile(r"; chunks split (\d+)")}
 # "settled" is the other way round: no other worker may still be running a task when the program ends (cancelled work has stopped)
 
 def main():

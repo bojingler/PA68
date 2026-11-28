@@ -678,6 +678,61 @@ static void check_waitcost(int workers) {
   printf("check_waitcost: stopped\n");
 }
 
+/* ---- (X159) a part split from a chunk has its first index published before it can run: where an iteration below that
+   index fails, the outcome is fixed without the part (5.11.2) and the part is cancelled.  With the index unpublished
+   (0) the part counted as lying below every failure, so the outcome waited for it, and a part whose iterations run
+   until they are cancelled ran for good.  The case is built so: the loop has 1 + 16 x workers iterations; the
+   creator's first chunk measures one (dearer than chunk_ns), so the rest is cut into 4 x workers chunks of four
+   (chunk_ns over the time of one, plus one, is 1); the first iteration of the first chunk to begin (D) waits until
+   every other chunk has run, so that workers are hungry when it ends, and is dearer than chunk_ns: the chunk is split
+   behind it (D + 2 and D + 3 go); D + 1 waits until the part has begun and fails; the part runs until it is
+   cancelled.  Two seconds of it are the failure of the check; an attempt in which nothing was split is repeated */
+static _Atomic int64_t sp_first, sp_others; static _Atomic int sp_part_started;
+static int64_t sp_n_others, sp_measure, sp_dear;
+static void sp_body(pa_task *t) {
+  for (int64_t k = t->index; k <= t->last; k++) {
+    pa_task_index = k;
+    if (t->kind == 3) { sf_still(sp_measure); continue; }   /* the creator's first chunk: the one iteration it measures */
+    int64_t zero = 0; atomic_compare_exchange_strong(&sp_first, &zero, k);   /* (the first to get here is a chunk's first iteration) */
+    int64_t d = atomic_load(&sp_first);
+    if (k == d) {   /* dear, and the other chunks run meanwhile */
+      for (int64_t e = ip_now(); atomic_load(&sp_others) < sp_n_others && ip_now() - e < 2000000000; ) ip_spin(100);
+      for (int64_t e = ip_now(); ip_now() - e < sp_dear; ) ip_spin(100);
+    } else if (k == d + 1) {   /* below the part's first index */
+      for (int64_t e = ip_now(); !atomic_load(&sp_part_started) && ip_now() - e < 1000000000; ) ip_spin(100);
+      pa_x_raise_text(79, "pool_test: an iteration below a split part fails\n");
+    } else if (k == d + 2 || k == d + 3) {   /* the part, split from D: runs until it is cancelled */
+      atomic_store(&sp_part_started, 1);
+      for (int64_t e = ip_now(); ; ) {
+        poll(); sf_still(10000);
+        if (ip_now() - e > 2000000000) die("check_split_published: a part split from a chunk ran on for two seconds behind a failure below its first index: the outcome waited for it", 0);
+      }
+    } else { sf_still(1000); atomic_fetch_add(&sp_others, 1); }
+  }
+}
+static void check_split_published(int workers) {
+  if (workers < 2) return;   /* (one worker runs a loop in one call) */
+  int64_t chunk = getenv("PA68_CHUNK_NS") ? atoll(getenv("PA68_CHUNK_NS")) : 20000, measure = getenv("PA68_MEASURE_NS") ? atoll(getenv("PA68_MEASURE_NS")) : 5000;
+  sp_measure = 2 * (chunk > measure ? chunk : measure) + 20000; sp_dear = 2 * chunk > 1000000 ? 2 * chunk : 1000000;
+  int64_t n = 1 + 16 * (int64_t)workers; sp_n_others = n - 5;
+  int64_t *results = (int64_t *)calloc((size_t)n, sizeof *results);
+  int built = 0, attempt = 0; char *ds0 = pa_ds_top;
+  for (; attempt < 10 && !built; attempt++) {
+    sp_first = sp_others = 0; sp_part_started = 0;
+    if (setjmp(pa_stop_jb) == 0) {
+      pa_dpar_for_args a = { sp_body, NULL, NULL, 1, 1, n, (char *)results, sizeof(int64_t), 57 };
+      pa_x_dpar_for(&a);
+      die("check_split_published: a loop whose iteration fails did not fail", 0);
+    }
+    pa_ds_top = ds0;
+    if (pa_status != 79) die("check_split_published: the loop failed otherwise", 0);
+    built = atomic_load(&sp_part_started);
+  }
+  free(results);
+  if (!built) die("check_split_published: the case was not built in 10 attempts", 0);
+  printf("check_split_published: the part was cancelled (attempts %d)\n", attempt);
+}
+
 int main(int argc, char **argv) {
   uint64_t seed = argc > 1 ? strtoull(argv[1], NULL, 0) : 1; long rounds = argc > 2 ? atol(argv[2]) : 1000;
   if (argc > 3) max_depth = atoi(argv[3]);
@@ -696,6 +751,7 @@ int main(int argc, char **argv) {
   if (getenv("PA68_WORKERS") && !getenv("HARNESS_NO_REACH")) check_stale(atoi(getenv("PA68_WORKERS")));
   if (getenv("PA68_WORKERS") && !getenv("HARNESS_NO_REACH")) check_settle(atoi(getenv("PA68_WORKERS")));
   if (getenv("PA68_WORKERS") && !getenv("HARNESS_NO_REACH")) check_waitcost(atoi(getenv("PA68_WORKERS")));
+  if (getenv("PA68_WORKERS") && !getenv("HARNESS_NO_SPLIT")) check_split_published(atoi(getenv("PA68_WORKERS")));
   static volatile long round; static volatile int expected; static volatile int64_t value; static inst *volatile round_inst;
   long fails = 0, oks = 0;
   char *ds0 = pa_ds_top;

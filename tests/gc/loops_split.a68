@@ -1,0 +1,14 @@
+COMMENT the chunks of a loop are split again where its iterations turn out dearer than the first ones (X159): the
+  creator measures the first iterations, which are cheap, and cuts the rest into chunks by what they cost; the last 32
+  iterations cost two hundred times as much, so the chunk that holds them would keep one worker busy while the others
+  wait at the join.  A chunk runs in parts and gives the upper half of its rest away when a worker is hungry; the
+  worker tests read the pool's report (tests/tools/pool-check.py, cut, split).  spin (n) is n where n MOD 3 is 0 or 1,
+  n + 1 where it is 2 COMMENT
+BEGIN
+  PURE PROC spin = (INT n) INT: BEGIN INT s := 0; FOR i TO n DO s +:= i MOD 3 OD; s END;
+  PURE PROC cost = (INT i) INT: (i > 2016 | 400000 + i | 2000 + i);
+  [] INT x = DPAR FOR i TO 2048 DO spin (cost (i)) MOD 7 OD;
+  INT sum := 0;
+  FOR i TO UPB x DO sum +:= x[i] OD;
+  print (("sum ", whole (sum, 0), new_line))
+END

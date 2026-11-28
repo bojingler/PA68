@@ -1,0 +1,14 @@
+COMMENT a failure in a chunk that was split (X159): the last 32 iterations of the loop are dear, so the chunk that holds
+  them is split while it runs where workers are hungry; two of them fail, and the clause fails with the outcome of the
+  least failing index (Foundation 5.11.2), whichever part of which chunk ran it and whenever it failed.  The other
+  dear iterations are cancelled or run to their end, their values unused COMMENT
+BEGIN
+  PURE PROC spin = (INT n) INT: BEGIN INT s := 0; FOR i TO n DO s +:= i MOD 3 OD; s END;
+  [] INT a = (1, 2, 3);
+  PURE PROC body = (INT i) INT:
+    IF i <= 992 THEN spin (200 + i) MOD 7
+    ELSE INT v = spin (60000 + i) MOD 7; (i = 1000 OR i = 1009 | a[i - 990 - v + v] | v)
+    FI;
+  [] INT x = DPAR FOR i TO 1024 DO body (i) OD;
+  print (("not reached ", whole (x[1], 0), new_line))
+END

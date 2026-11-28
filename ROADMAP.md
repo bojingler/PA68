@@ -438,8 +438,6 @@ to take part; `main` takes changes through pull requests).
   worked out another way is found by the tests of such rows only, and the compiler's own sources (17 such
   differences, all of rows the compiler makes from one on) are not read by it. Met on the
   way and left: a format with a replicator of 2^61 frames allocates without an end.
-- Found while reworking the queue, not done: the chunks of a loop are not split again when its
-  iterations turn out uneven after the measuring.
 - What X158 leaves of futures nobody awaits: a future that something reaches still takes idle workers before
   younger children when nobody will await it (the order of idle workers, D60: the fifth review's `specfirst`, three
   futures held by the program's variables, 4.1 s against 1.9 at four workers); a frame slot that still holds a
@@ -549,8 +547,9 @@ to take part; `main` takes changes through pull requests).
 - `language-algol-68` (its own repository, public): a first load in Pulsar or Atom (the tests run on the
   tokenizers outside the editor). The proposal to GitHub's Linguist is prepared and not submitted: the grammars
   pass Linguist's own compiler without an error or a warning, the entry in `languages.yml`, the heuristic for the
-  shared extension `.a68` and the samples are on a local branch; it is submitted once `VEC` is live and the
-  package's branch that knows it (`vec`) is merged (the owner, 2026-11-28), since the package refers to PA/68.
+  shared extension `.a68` and the samples are on a local branch; it is submitted when release 0.3.0 is made, and
+  confirmed with the owner then (the owner, 2026-11-28, D101; the package's `VEC` is pushed), since the package
+  refers to PA/68.
 - The skill for Claude sessions that write programs with PA/68 (`skills/pa68`, decision D84): `make install` puts it
   under the prefix (`share/pa68/skills`, X135; `skills/README.md` says how to import it), and it names the tools
   without a prelude, which they find beside them (X134). It reaches a program's command line through the GNU
