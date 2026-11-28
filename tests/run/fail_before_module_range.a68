@@ -1,0 +1,9 @@
+COMMENT fail_before_module_range - (X153; D80 as the owner extended it) a module declared in a range is made where its
+  definition is elaborated: an access clause that invokes it, through a routine called before that, fails, naming the
+  module (every engine printed 6), and the compiler warns where it sees the call. COMMENT
+BEGIN
+  PROC early = INT: ACCESS Later (v + 1);
+  print ((whole (early, 0), new_line));
+  MODULE Later = DEF PUB INT v = 5; SKIP FED;
+  print ((whole (early, 0), new_line))
+END

@@ -1,0 +1,8 @@
+COMMENT fail_before_module_jump - (X153; D80) a jump that passes over the definition of a module of a range: behind the
+  label the module is not made, and its invocation there fails (every engine printed 5); the jump warns. COMMENT
+BEGIN
+  INT n = 1;
+  (n = 1 | GOTO shown);
+  MODULE Later = DEF PUB INT v = 5; SKIP FED;
+  shown: print ((whole (ACCESS Later (v), 0), new_line))
+END

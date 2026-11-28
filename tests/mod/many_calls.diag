@@ -87,3 +87,7 @@ many_calls.a68:239:34: error E-ID-2: identifier v33 is not declared
 many_calls.a68:52:49: error E-MODE-127: no declaration of operator - applies to a balance of ? and INT
 many_calls.a68:120:56: error E-MODE-127: no declaration of operator + applies to INT and a balance of ?
 many_calls.a68:122:31: error E-MODE-127: no declaration of operator - applies to a balance of ? and INT
+many_calls.a68:18:51: warning W-before: BETA (declared at 294:1) is applied before its declaration is elaborated: its value is undefined (RR 4.8.2.b)
+many_calls.a68:18:8: warning W-before: BETA (declared at 294:1) is applied before its declaration is elaborated: its value is undefined (RR 4.8.2.b)
+many_calls.a68:6:57: warning W-before: BETA (declared at 294:1) is applied before its declaration is elaborated: its value is undefined (RR 4.8.2.b)
+many_calls.a68:6:22: warning W-before: BETA (declared at 294:1) is applied before its declaration is elaborated: its value is undefined (RR 4.8.2.b)

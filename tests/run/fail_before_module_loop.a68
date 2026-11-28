@@ -1,0 +1,10 @@
+COMMENT fail_before_module_loop - (X153; D80) the same for a module declared in a range: in the second turn of the loop the
+  access clause is reached before the module's definition of that turn (the first turn printed 7). COMMENT
+BEGIN
+  FOR i TO 2 DO
+    PROC early = INT: ACCESS Later (v + 1);
+    IF i = 2 THEN print ((whole (early, 0), new_line)) FI;
+    MODULE Later = DEF PUB INT v = 5 + i; SKIP FED;
+    print ((whole (early, 0), new_line))
+  OD
+END

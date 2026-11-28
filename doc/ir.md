@@ -234,7 +234,8 @@ module's scope: the stricter case of `spec/modules.md` section 10.
 | `hole` | the yield | `a` symbol of the hole name (`NEST PA68 "…"`, an intrinsic of the catalogue), `b`, `c` arguments |
 | `foreign` | the yield | `a` symbol of a C function's name (`NEST C "…"`), `b`, `c` arguments: a call by the platform's C convention, every operand by the C type of its mode (`spec/foreign_interface.md` §3.1; the verifier refuses a mode without one). The routine a C hole yields consists of this call on its parameters; a call of an identifier declared as a hole is this instruction in place |
 | `foreign-object` | `REF M` or `M` | `a` symbol of a C object's name (`&` before it or not); `b` = 0: the name of the object, of the primal scope; `b` = 1: its value now. `M` has a C type (the verifier refuses another). No engine may assume the value stays: C code changes it |
-| `lend-row` | — | `a` a name of a row; the mode is the elements'. Before a `foreign` whose actual parameter is a name that the call itself takes out of that row, where the element's mode has bytes that are no value (padding, the six bytes behind a long real): they become zeros in every element (`spec/foreign_interface.md` §3.1, §12). The reference engine passes over it |
+| `lend-row` | — | `a` a name of a row, `b` the argument; the mode is the elements'; `c` 0 before the call, 1 behind it (where the elements hold truth values: every truth byte of the row is made 1 where it is neither 0 nor 1, X153; behind `blocking end` where the call has the bracket). Before a `foreign` whose actual parameter `b` is a name that the call itself takes out of that row, for every element mode: the call lends the whole row (`spec/foreign_interface.md` §3.1, §12). Where the element's mode has bytes that are no value (padding, the six bytes behind a long real), the compiled engines make them zeros in every element; the reference engine lends the whole row by it (X153). Only other marks and the hole `blocking begin` stand between a mark and its call (the verifier holds it) |
+| `c-clean` | — | `a` the name of a C object, whole; the mode is the object's. Behind an assignation to the object or to a part of it whose destination is written as the identifier of the object's name or a selection from it, where the mode has bytes that are no value: they become zeros (`spec/foreign_interface.md` §2.1, §12; X153) |
 | `ret` | — | `a` value (0 for void) |
 | `label`, `br`, `brfalse`, `brcase` | — | label ids; `brcase a b c`: branch to the `a`-th label of the list, fall through otherwise |
 | `jump` | — | `a` number of routine frames to unwind, `b` label id in that routine |
@@ -250,7 +251,7 @@ module's scope: the stricter case of `spec/modules.md` section 10.
 | `snapshot` | the value referred to | `a` name |
 | `par` | — | `a` extra first (routines of the constituents), `b` count |
 | `assert` | — | `a` BOOL |
-| `fail` | — | `a` failure class |
+| `fail` | — | `a` failure class; for class 2 (an application before its declaration is elaborated) `b` the symbol of the identifier or the operator, `c` 1 an identifier, 2 an operator: the failure names it (X153) |
 | `enter`, `leave` | — | environ brackets of a local clause |
 | `loop test` | BOOL | `a` control, `b` by, `c` to (RR 3.5.2: by > 0 → control ≤ to; by < 0 → control ≥ to; by = 0 → TRUE) |
 | `loop step` | INT | `a` control + `b` by |

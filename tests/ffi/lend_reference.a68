@@ -1,0 +1,28 @@
+COMMENT lend_reference - (X153) which call of a C function lends the whole row behind the name of one of its elements
+  is one decision of the compiler's, made on the program as it is written (spec/foreign_interface.md 3.1, 12), and the
+  reference engine reads it, with and without the optimiser.  fill_from writes three values from the element it is
+  given.  Where the call writes the name as a subscripted row, it is given the whole row, on every engine.  Where the
+  name reaches the call another way (an identity, a parameter of a routine, an identity in a routine that the
+  optimiser puts in place), the function may touch that element alone, and the reference engine lends it alone: what
+  it writes beyond the element is lost there.  Those lines are the reference engine's (a compiled program hands the
+  element's place in the row, and the writes beyond it land in the row): the test runs on the two reference engines,
+  with and without --opt.  The same through a hole marked BLOCKING, whose bracket stands between the mark and the
+  call, and in a routine that the optimiser puts in place. COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC (REF INT32, INT32, INT32) VOID fill_from = NEST C "ffitest_fill_from";
+  PROC (REF INT32, INT32, INT32) VOID fill_waits = NEST BLOCKING C "ffitest_fill_from";
+  [1 : 3] INT32 row;
+  PROC reset = VOID: FOR i TO 3 DO row[i] := SHORTEN i OD;
+  PROC show = (STRING what) VOID: print ((what, whole (row[1], 0), " ", whole (row[2], 0), " ", whole (row[3], 0), newline));
+  PROC given = (REF INT32 p) VOID: fill_from (p, SHORTEN 3, SHORTEN 10);
+  PROC held = VOID: BEGIN REF INT32 e = row[1]; fill_from (e, SHORTEN 3, SHORTEN 20) END;
+  PROC lends = VOID: fill_from (row[1], SHORTEN 3, SHORTEN 50);
+  reset; fill_from (row[1], SHORTEN 3, SHORTEN 30); show ("written as a subscripted row: ");
+  reset; REF INT32 e = row[1]; fill_from (e, SHORTEN 3, SHORTEN 40); show ("through an identity: ");
+  reset; given (row[1]); show ("through a parameter: ");
+  reset; held; show ("through an identity in a routine: ");
+  reset; lends; show ("written as a subscripted row in a routine: ");
+  reset; fill_waits (row[1], SHORTEN 3, SHORTEN 60); show ("written as a subscripted row, a call that may wait: ");
+  reset; REF INT32 f = row[1]; fill_waits (f, SHORTEN 3, SHORTEN 70); show ("through an identity, a call that may wait: ")
+END

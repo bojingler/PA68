@@ -39,7 +39,8 @@ BEGIN
             FI;
             IF lent_arg[q] = 1 AND NOT counts_only THEN put_line (out, (pos (q), " a row lent to the call: ", symbols[sym OF nodes[q]])) FI;
             IF early_of_node[q] = 1 AND NOT counts_only THEN   # (X140) #
-              put_line (out, (pos (q), " tested for the elaboration of its declaration: ", (kind OF nodes[q] = nk_identifier | symbols[sym OF nodes[q]] | "the captures of a body")))
+              put_line (out, (pos (q), " tested for the elaboration of its declaration: ",
+                              (kind OF nodes[q] = nk_identifier OR kind OF nodes[q] = nk_module_name OR kind OF nodes[q] = nk_d_indicant | (sym OF nodes[q] > 0 | symbols[sym OF nodes[q]] | "?") | "the captures of a body")))
             FI
           OD;
           INT errors = errors_in (diagnostics OF p) + nd OF t + errors_in (diagnostics OF id) + errors_in (diagnostics OF c) + errors_in (diagnostics OF e);

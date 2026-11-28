@@ -1,0 +1,55 @@
+COMMENT object_padding - (X153; D72 as the owner decided it, 2026-11-27) an assignation to an object of C's whose destination
+  is written as the identifier of the object's name, or as a selection from it, leaves zeros in the bytes of the object
+  that are no value (the padding of its structures, the six bytes behind a long real's ten), the whole object's: the C
+  function that next reads them sees zeros, on every engine (tests/ffi/ffitest.c: ffitest_a_stain puts 0xA5 into those
+  bytes of three objects, the functions ffitest_a_..._left count the ones that are not zero).  The values assigned come
+  from variables whose own such bytes a C function has stained, so that a store which copies the value's bytes, and one
+  which leaves the object's bytes as they were, both leave stains on the build before.  A name of the object that
+  travels (an identity of it, a parameter) is an ordinary store: the stains stay, on every engine.  An identity of the
+  object whose hole stands in a closed clause or in a cast is the object's too (the second review of X153).  Last, an object of a
+  mode that no C function is given, assigned the value of another such object that C has stained; and the values of
+  the objects as C reads them (nothing but those bytes is written). COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE ByteWord = STRUCT (INT8 a, INT b), Outer = STRUCT (INT16 k, ByteWord inner, REAL80 x), Small = STRUCT (INT16 x, INT y);
+  REF ByteWord pair = NEST C "&ffitest_a_pair";
+  REF Outer outer = NEST C "&ffitest_a_outer";
+  REF REAL80 long = NEST C "&ffitest_a_long";
+  REF Small small = NEST C "&ffitest_a_small";
+  REF Small source = NEST C "&ffitest_a_small_source";
+  PROC VOID stain = NEST C "ffitest_a_stain";
+  PROC INT32 pair_left = NEST C "ffitest_a_pair_left";
+  PROC INT32 outer_left = NEST C "ffitest_a_outer_left";
+  PROC INT32 long_left = NEST C "ffitest_a_long_left";
+  PROC INT32 small_left = NEST C "ffitest_a_small_left";
+  PROC INT values = NEST C "ffitest_a_values";
+  PROC (REF ByteWord) VOID stain_pair = NEST C "ffitest_a_stain_pair";
+  PROC (REF Outer) VOID stain_outer = NEST C "ffitest_a_stain_outer";
+  PROC (REF REAL80) VOID stain_long = NEST C "ffitest_a_stain_long";
+  PROC show = (STRING what) VOID:
+    print ((what, whole (pair_left, 0), " ", whole (outer_left, 0), " ", whole (long_left, 0), newline));
+  ByteWord v := (SHORTEN SHORTEN SHORTEN 8, 9); stain_pair (v);
+  REAL80 w := LENG 1.25; stain_long (w);
+  Outer o := (SHORTEN SHORTEN 5, v, w); stain_outer (o);
+  PROC put = VOID: pair := v;
+  PROC set = (REF ByteWord q) VOID: q := v;
+  stain; show ("stained: ");
+  stain; pair := v; show ("the object: ");
+  stain; outer := o; show ("a structure inside: ");
+  stain; inner OF outer := v; show ("a field: ");
+  stain; a OF inner OF outer := SHORTEN SHORTEN SHORTEN 3; show ("a field of a field: ");
+  stain; x OF outer := w; show ("a long real field: ");
+  stain; long := w; show ("a long real: ");
+  stain; long := long; show ("the same long real: ");
+  stain; put; show ("in a routine: ");
+  REF ByteWord in_closed = (NEST C "&ffitest_a_pair"), in_cast = REF ByteWord (NEST C "&ffitest_a_pair");
+  stain; a OF in_closed := a OF v; show ("through a closed clause: ");
+  stain; b OF in_cast := b OF v; show ("through a cast: ");
+  REF ByteWord travels = pair;
+  stain; travels := v; show ("a name that travels: ");
+  stain; set (pair); show ("a parameter: ");
+  stain; small := source; print (("a mode no function is given: ", whole (small_left, 0), newline));
+  print (("the values for C: ", whole (values, 0), newline));
+  print ((whole (a OF pair, 0), " ", whole (b OF pair, 0), " ", whole (k OF outer, 0), " ", whole (a OF inner OF outer, 0), " ",
+          fixed (x OF outer, 0, 2), " ", fixed (long, 0, 2), " ", whole (x OF small, 0), " ", whole (y OF small, 0), newline))
+END

@@ -1115,6 +1115,26 @@ DEF
               FI
             FI
       END;
+    COMMENT (X153; D72 as the owner decided it) behind an assignation to an object of C's written by the object's identifier or
+      a selection from it: the bytes of the object's C representation that are no value become zeros in C's storage,
+      which the exchange at a call never writes (it writes the scalars the program has changed, objects_to_c).  Looked at
+      and written where not zero, byte by byte; a scalar is never written here, so what a function running beside has
+      changed stays (F6b-2) COMMENT
+    PROC op_c_clean = (REF Task task, REF Act act, INT pc) VOID:
+      BEGIN Instr in = instrs[pc]; INT m = mode OF in;
+            TINT at = object_place (cell_of (reg (act, a OF in)));
+            INT n = c_size_of (t, m);
+            IF at /= tint_zero AND n > 0 THEN
+              [0 : n - 1] BOOL value; FOR k FROM 0 TO n - 1 DO value[k] := FALSE OD;
+              c_value_bytes (t, m, value);
+              FOR k FROM 0 TO n - 1 DO
+                IF NOT value[k] THEN
+                  TINT here = foreign_offset (at, k);
+                  IF foreign_get_int (here, foreign_bits8) /= tint_zero THEN foreign_put_int (here, 1, tint_zero) FI
+                FI
+              OD
+            FI
+      END;
     PROC op_foreign = (REF Task task, REF Act act, INT pc) VOID:
       BEGIN Instr in = instrs[pc]; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in; INT node = node OF in;
             REF [] Value args = arguments (act, b, c);
@@ -1206,16 +1226,17 @@ DEF
                    itself.  So a name that the call itself takes out of a row (the actual parameter is written row[i])
                    lends that whole row, laid out element after element, and the function gets the element's place in
                    it; the row is taken back after the call.  A name that reaches the function any other way lends its
-                   referent alone COMMENT
-                 [1 : c + 1] REF RowVal around;
-                 FOR i TO c DO
-                   around[i] := NIL;
-                   IF how[i] = 1 THEN
-                     Instr source = instrs[extra[b + i - 1]];
-                     IF op OF source = io_slice THEN
-                       IF kind (mode OF instrs[a OF source]) = mk_ref THEN around[i] := row_of (reg (act, a OF source)) FI
-                     FI
-                   FI
+                   referent alone.  (X153) Which names those are is the lowering's decision on the program as it is
+                   written, the same with the optimiser: a mark lend-row before the call names the argument and the row
+                   (only marks and a hole `blocking begin` stand between, the verifier holds it) COMMENT
+                 [1 : c + 1] REF RowVal around; FOR i TO c DO around[i] := NIL OD;
+                 INT before := pc - 1;
+                 WHILE (before < 1 | FALSE |: op OF instrs[before] = io_lend_row | TRUE | (op OF instrs[before] = io_hole | symbols[a OF instrs[before]] = "blocking begin" | FALSE)) DO
+                   IF (op OF instrs[before] = io_lend_row | c OF instrs[before] = 0 | FALSE) THEN   # (a mark behind another call, c = 1, is that call's and names its argument: none of this call's; read so that the scan does not lean on it) #
+                     INT named = b OF instrs[before];
+                     FOR i TO c DO IF (how[i] = 1 | extra[b + i - 1] = named | FALSE) THEN around[i] := row_of (reg (act, a OF instrs[before])) FI OD
+                   FI;
+                   before -:= 1
                  OD;
                  COMMENT what the call lends, each thing a run of cells of one mode: the elements of a row that is an argument (or
                    that a name which is one refers to), the elements of the row around a name, the one cell a name refers
@@ -1482,7 +1503,7 @@ DEF
     PROC op_fail = (REF Task task, REF Act act, INT pc) VOID:
       BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
             IF a = 1 THEN fail (task, "scope", node OF in, "a jump to a label of the prelude of a module, which has been elaborated")   { (X138) }
-            ELIF a = 2 THEN fail (task, "undefined value", node OF in, "an identifier or an operator applied before its declaration is elaborated")   { (X140, D80) }
+            ELIF a = 2 THEN fail (task, "undefined value", node OF in, applied_early_text (symbols[b], c))   { (X140, D80; X153: named) }
             ELSE fail (task, "implementation", node OF in, "fail")
             FI
       END;
@@ -3081,7 +3102,8 @@ DEF
     exec_op[io_call] := op_call;
     exec_op[io_hole] := op_hole;
     exec_op[io_foreign] := op_foreign; exec_op[io_foreign_object] := op_foreign_object;
-    exec_op[io_lend_row] := op_nop_label;   # (X100) nothing to do: a call that takes a name out of a row lends the whole row here, laid out with zeros (op_foreign) #
+    exec_op[io_lend_row] := op_nop_label;   # (X100) nothing to do: the call behind it lends the whole row, laid out with zeros, by the mark (op_foreign, X153) #
+    exec_op[io_c_clean] := op_c_clean;
     exec_op[io_ret] := op_ret;
     exec_op[io_br] := op_br;
     exec_op[io_brfalse] := op_brfalse;

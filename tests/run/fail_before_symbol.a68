@@ -1,0 +1,10 @@
+COMMENT fail_before_symbol - (X153) the failure of an application before its declaration names what is applied: here an
+  operator written with symbols, whose declaration follows the call of the routine that applies it.  Every engine
+  writes the operator's symbol, with and without the optimiser. COMMENT
+BEGIN
+  PROC product_of = INT: 3 %* 4;
+  print ((whole (product_of, 0), new_line));
+  PRIO %* = 7;
+  OP %* = (INT a, b) INT: a * b + 1;
+  print ((whole (3 %* 4, 0), new_line))
+END

@@ -1,0 +1,1 @@
+before_mode_later.a68:14:32: warning W-before: VEC (declared at 15:8) may be applied before its declaration is elaborated, through the routine make (RR 4.8.2.b)

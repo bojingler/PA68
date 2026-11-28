@@ -1,0 +1,19 @@
+COMMENT written_blocking_args - (X153) a function marked BLOCKING given row values among many arguments: seven integers in
+  registers and on the stack before a row value and one more behind it, and two row values in one call.  The copies of
+  the row values are made before the call's bracket, and their words lie above the call's own on the machine stack,
+  where its arguments beyond the registers go too: each argument must reach the function as it was given, the writes
+  into the copies are lost (tests/ffi/ffitest.c: ffitest_many_rows, ffitest_two_rows), also in a constituent of a
+  parallel clause beside another one. COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC (INT, INT, INT, INT, INT, INT, INT, [] CHAR, INT) INT many = NEST BLOCKING C "ffitest_many_rows";
+  PROC ([] CHAR, INT, [] CHAR) INT two = NEST BLOCKING C "ffitest_two_rows";
+  [] CHAR text = "abc";
+  STRING kept := "hij";
+  print ((whole (many (1, 2, 3, 4, 5, 6, 7, "xyz", 8), 0), newline));
+  print ((whole (many (1, 1, 1, 1, 1, 1, 1, text[2 : 3], 1), 0), " ", text, newline));
+  print ((whole (two ("pq", 5, kept), 0), " ", kept, " ", whole (two (text, 6, text[3 : 3]), 0), " ", text, newline));
+  INT r := 0;
+  PAR (r := two ("mn", 7, "op"), print (("beside", newline)));
+  print ((whole (r, 0), newline))
+END

@@ -1,0 +1,14 @@
+COMMENT before_module_later - (X153; D80) a module declared in a range, applied where it is made: a routine stored before its
+  definition and called behind it (no warning: the compiler cannot follow it), and a routine called before the
+  definition in a branch the run does not take (the warning, "may be"), then behind it: the mark set behind the
+  definition lets it through. Every line prints 6. COMMENT
+BEGIN
+  INT n = 1;
+  PROC INT later;
+  later := INT: ACCESS Later (v + 1);
+  PROC early = INT: ACCESS Later (v + 1);
+  IF n = 2 THEN print ((whole (early, 0), new_line)) FI;
+  MODULE Later = DEF PUB INT v = 5; SKIP FED;
+  print ((whole (later, 0), new_line));
+  print ((whole (early, 0), new_line))
+END

@@ -1,9 +1,10 @@
 COMMENT where the lowering writes the instruction lend-row (spec/foreign_interface.md 3.1, 12), which no output of a program
-  shows: before a call of a C hole whose actual parameter is a name taken out of a row by the call itself, the
-  element's mode having bytes that are no value (the padding of a structure, the six bytes behind a long real), once
-  for every such parameter, with the row's name, behind the last parameter and before `blocking begin`.  Not for
-  elements without such bytes, not for a name that reaches the call through an identity or a selection, not for a
-  call of a routine variable, and not for a value COMMENT
+  shows: before a call of a C hole whose actual parameter is a name taken out of a row by the call itself, once for
+  every such parameter, with the row's name and the parameter, behind the last parameter and before `blocking
+  begin`.  (X153) For elements without bytes that are no value too (plain[1]): the mark is the one decision of which
+  call lends the whole row, and the reference engine reads it; the compiled engines write nothing for such a mark.
+  Not for a name that reaches the call through an identity or a selection, not for a call of a routine variable,
+  and not for a value COMMENT
 BEGIN
   MODE ByteWord = STRUCT (INT8 a, INT b), Words = STRUCT (INT a, b), Pair = STRUCT (ByteWord first, second);
   PROC (REF ByteWord, INT) INT c_structs = NEST C "structs";

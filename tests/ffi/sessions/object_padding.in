@@ -1,0 +1,18 @@
+PR link "pa68ffitest" PR MODE ByteWord = STRUCT (INT8 a, INT b)
+REF ByteWord pair = NEST C "&ffitest_a_pair"
+PROC VOID stain = NEST C "ffitest_a_stain"
+PROC INT32 pair_left = NEST C "ffitest_a_pair_left"
+PROC (REF ByteWord) VOID stain_pair = NEST C "ffitest_a_stain_pair"
+ByteWord v := (SHORTEN SHORTEN SHORTEN 8, 9)
+stain_pair (v)
+stain
+pair_left
+pair := v
+pair_left
+stain
+a OF pair := SHORTEN SHORTEN SHORTEN 4
+pair_left
+REF ByteWord travels = pair
+stain
+travels := v
+pair_left

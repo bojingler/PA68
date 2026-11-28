@@ -1,0 +1,16 @@
+stained: 7 27 6
+the object: 0 27 6
+a structure inside: 7 0 6
+a field: 7 0 6
+a field of a field: 7 0 6
+a long real field: 7 0 6
+a long real: 7 27 0
+the same long real: 7 27 0
+in a routine: 0 27 6
+through a closed clause: 0 27 6
+through a cast: 0 27 6
+a name that travels: 7 27 6
+a parameter: 7 27 6
+a mode no function is given: 0
+the values for C: 1425593598
+8 9 5 3 1.25 1.25 12 13

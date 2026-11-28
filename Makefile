@@ -258,11 +258,25 @@ check-ffi: runtime $(S0)/pa68run $(S0)/pa68i $(RT)/libpa68ffitest.so
 > for e in pa68crun pa68nrun; do \
 >   python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS) --opt" --own tests/ffi/flat.a68 tests/ffi/flat_far.a68 tests/ffi/ends.a68 tests/ffi/ends_far.a68 --jobs 2 --timeout 600 || exit 1; done
 > for e in pa68run pa68i; do \
->   python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own tests/ffi/library.a68 tests/ffi/borrowed.a68 tests/ffi/structs.a68 tests/ffi/objects.a68 tests/ffi/constants.a68 tests/ffi/shared.a68 tests/ffi/deep.a68 tests/ffi/pure.a68 tests/ffi/padding.a68 tests/ffi/padding_rows.a68 tests/ffi/padding_owner.a68 tests/ffi/written.a68 --jobs 3 --timeout 600 || exit 1; done
+>   python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own tests/ffi/library.a68 tests/ffi/borrowed.a68 tests/ffi/structs.a68 tests/ffi/objects.a68 tests/ffi/constants.a68 tests/ffi/shared.a68 tests/ffi/deep.a68 tests/ffi/pure.a68 tests/ffi/padding.a68 tests/ffi/padding_rows.a68 tests/ffi/padding_owner.a68 tests/ffi/written.a68 tests/ffi/written_blocking.a68 tests/ffi/written_blocking_args.a68 tests/ffi/object_padding.a68 tests/ffi/values_kept.a68 tests/ffi/truths_row.a68 --jobs 3 --timeout 600 || exit 1; done
 > for e in pa68crun pa68nrun pa68jrun; do \
->   python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own tests/ffi/library.a68 tests/ffi/borrowed.a68 tests/ffi/structs.a68 tests/ffi/objects.a68 tests/ffi/constants.a68 tests/ffi/shared.a68 tests/ffi/deep.a68 tests/ffi/pure.a68 tests/ffi/extended.a68 tests/ffi/padding.a68 tests/ffi/padding_rows.a68 tests/ffi/padding_owner.a68 tests/ffi/written.a68 --jobs 4 --timeout 600 || exit 1; done
+>   python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own tests/ffi/library.a68 tests/ffi/borrowed.a68 tests/ffi/structs.a68 tests/ffi/objects.a68 tests/ffi/constants.a68 tests/ffi/shared.a68 tests/ffi/deep.a68 tests/ffi/pure.a68 tests/ffi/extended.a68 tests/ffi/padding.a68 tests/ffi/padding_rows.a68 tests/ffi/padding_owner.a68 tests/ffi/written.a68 tests/ffi/written_blocking.a68 tests/ffi/written_blocking_args.a68 tests/ffi/object_padding.a68 tests/ffi/values_kept.a68 tests/ffi/truths_row.a68 --jobs 4 --timeout 600 || exit 1; done
 > for e in pa68crun pa68nrun; do \
->   python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS) --opt" --own tests/ffi/library.a68 tests/ffi/borrowed.a68 tests/ffi/structs.a68 tests/ffi/objects.a68 tests/ffi/constants.a68 tests/ffi/shared.a68 tests/ffi/deep.a68 tests/ffi/pure.a68 tests/ffi/extended.a68 tests/ffi/padding.a68 tests/ffi/padding_rows.a68 tests/ffi/padding_owner.a68 tests/ffi/written.a68 --jobs 4 --timeout 600 || exit 1; done
+>   python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS) --opt" --own tests/ffi/library.a68 tests/ffi/borrowed.a68 tests/ffi/structs.a68 tests/ffi/objects.a68 tests/ffi/constants.a68 tests/ffi/shared.a68 tests/ffi/deep.a68 tests/ffi/pure.a68 tests/ffi/extended.a68 tests/ffi/padding.a68 tests/ffi/padding_rows.a68 tests/ffi/padding_owner.a68 tests/ffi/written.a68 tests/ffi/written_blocking.a68 tests/ffi/written_blocking_args.a68 tests/ffi/object_padding.a68 tests/ffi/values_kept.a68 tests/ffi/truths_row.a68 --jobs 4 --timeout 600 || exit 1; done
+# (X153, D83) a function marked BLOCKING given row values: their copies are made before the bracket and given back behind it,
+# under the collector's stress mode at one worker and four, with and without the optimiser; and the call that lends the whole
+# row behind the name of an element, decided by the lowering's mark, on the reference engines with and without the optimiser
+# (what that test prints of the other calls is the reference engine's: a compiled program hands the element's place in the row)
+> for w in 1 4; do for o in "" "--opt"; do PA68_GC=stress PA68_WORKERS=$$w python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus \
+>   --flags "$(FFI_FLAGS) $$o" --own tests/ffi/written_blocking.a68 tests/ffi/written_blocking_args.a68 --jobs 2 --timeout 600 || exit 1; done; done
+> for o in "" "--opt"; do python3 tests/tools/run-check.py --engine $(S0)/pa68run --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS) $$o" --own tests/ffi/lend_reference.a68 --jobs 1 --timeout 600 || exit 1; done
+# (X153; D72 as the owner decided it) an assignation to an object of C's by its identifier leaves zeros in its bytes that are no
+# value: on the reference engine with --opt too, and natively under the stress mode
+> python3 tests/tools/run-check.py --engine $(S0)/pa68run --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS) --opt" --own tests/ffi/object_padding.a68 tests/ffi/values_kept.a68 tests/ffi/truths_row.a68 --jobs 1 --timeout 600
+> for o in "" "--opt"; do PA68_GC=stress python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS) $$o" --own tests/ffi/object_padding.a68 tests/ffi/values_kept.a68 tests/ffi/truths_row.a68 --jobs 1 --timeout 600 || exit 1; done
+# and in a session, interpreted and compiled: the object declared by one input, assigned by a later one (tests/ffi/sessions)
+> for n in "" "--native"; do python3 tests/tools/repl-check.py --tool $(S0)/pa68i --flags "$(FFI_FLAGS) --gnu $$n" tests/ffi/sessions || exit 1; done
+> python3 tests/tools/run-check.py --engine $(S0)/pa68i --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own tests/ffi/lend_reference.a68 --jobs 1 --timeout 600
 # (X100) the bytes of a C function's arguments that are no value are zeros for it: what the emitted texts write for that, and
 # that they write nothing for a call without such bytes (tests/tools/cpad-check.py reads the native and the C text)
 > python3 tests/tools/cpad-check.py --compiler "$(S0)/pa68c --standard rt/prelude/standard.a68 --gnu" tests/ffi/padtext.a68
@@ -422,6 +436,15 @@ check-gc: runtime
 >   --waits usleep,labs,frexp,read --plain pipe,write,close --min 9 tests/run/foreign_blocking.a68 || exit 1; done
 > for o in "" "--opt"; do python3 tests/tools/waits-check.py --compiler "$(S0)/pa68c --native $$o --standard rt/prelude/standard.a68 --gnu" \
 >   --waits usleep,read,write,gettid --plain pipe,close,getpid,pthread_self --min 8 tests/run/foreign_blocking_par.a68 || exit 1; done
+# (X153) a call marked BLOCKING given row values: their copies are made before the bracket, nothing but the call stands in it
+> for o in "" "--opt"; do python3 tests/tools/waits-check.py --compiler "$(S0)/pa68c --native $$o --standard rt/prelude/standard.a68 --gnu" \
+>   --c-compiler "$(S0)/pa68c $$o --standard rt/prelude/standard.a68 --gnu" --waits ffitest_scribble --min 6 tests/ffi/written_blocking.a68 || exit 1; done
+> for o in "" "--opt"; do python3 tests/tools/waits-check.py --compiler "$(S0)/pa68c --native $$o --standard rt/prelude/standard.a68 --gnu" \
+>   --c-compiler "$(S0)/pa68c $$o --standard rt/prelude/standard.a68 --gnu" --waits ffitest_many_rows,ffitest_two_rows --min 5 tests/ffi/written_blocking_args.a68 || exit 1; done
+# (X153) through C the copies of values with bytes that are no value (pa_x_c_value) stand before the bracket too (the C text alone:
+# the same functions are called without the mark beside these calls)
+> for o in "" "--opt"; do python3 tests/tools/waits-check.py --c-compiler "$(S0)/pa68c $$o --standard rt/prelude/standard.a68 --gnu" \
+>   --waits ffitest_p_first --min 6 tests/ffi/padding.a68 || exit 1; done
 > python3 tests/tools/needs-check.py --ratio 1.5 --compiler "$(S0)/pa68c --native --standard rt/prelude/standard.a68 --gnu" --cc "$(S0)/pa68c --standard rt/prelude/standard.a68 --gnu" \
 >   --with called,passed,stored,inarowone,inarowtwo,inafield,yielded,throughreaches,reaches,apply,choose,inabody \
 >   --without never,onlyfromnever,callernever,itselfalone,pingalone,pongalone tests/run/needs.a68

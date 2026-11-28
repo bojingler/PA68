@@ -1,0 +1,19 @@
+COMMENT written_blocking - (X153, D83) what a C function marked BLOCKING writes into a row value it was given is lost, on
+  every engine, as for any other function (tests/ffi/written.a68): a string denotation (in storage that cannot be
+  written, on the native engine), an identity of one, a trim of it, a variable's value, and inside two constituents
+  of a parallel clause, whose calls are made on a helper thread.  Between `blocking begin` and `blocking end` a helper
+  thread may run the text and a collection may run beside it: the copies are made before the bracket and given back
+  behind it (tests/tools/waits-check.py reads the one call between the two). COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC ([] CHAR) INT scribble = NEST BLOCKING C "ffitest_scribble";
+  [] CHAR fixed_text = "abc";
+  STRING kept := "def";
+  print ((whole (scribble ("ghi"), 0), newline));
+  print ((whole (scribble (fixed_text), 0), " ", fixed_text, newline));
+  print ((whole (scribble (fixed_text[2 : 3]), 0), " ", fixed_text, newline));
+  print ((whole (scribble (kept), 0), " ", kept, newline));
+  INT one := 0, two := 0;
+  PAR (one := scribble ("jklm"), two := scribble (fixed_text[1 : 1]));
+  print ((whole (one, 0), " ", whole (two, 0), " ", fixed_text, newline))
+END

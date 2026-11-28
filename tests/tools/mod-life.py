@@ -16,7 +16,9 @@ Two sets, each a cross product of what is taken out of an access clause with how
           older than the invocation that come by the clause.
 Judge (the reviews' rules): a program leak_* ends with status 1 and F-scope on every engine and never writes the line
 'bad'; a program plain_* ends with status 0 on every engine, with the reference interpreter's output, in which its
-wanted line stands.  No engine may crash, read storage that has ended or print a wrong value.
+wanted line stands.  No engine may crash, read storage that has ended or print a wrong value.  A program *_in_behind
+of the set ranges invokes Lmod before its definition is elaborated (the review of X153, h63; D80): it ends with status
+1 and F-undefined-value naming the module on every engine, whatever it takes out, and never writes the line 'bad'.
 
 Usage: mod-life.py --build STAGE0 [--set ranges|stack|all] [--seed N] [--count N] [--engines e2,e3,e3opt,e4] [--jobs N]
                    [--out DIR] [--timeout S] [--list] [--only TEXT,...]
@@ -204,6 +206,8 @@ OLDER = [
 
 PACKETS = {'Rvcount': 'COMMENT a packet module of the lifetime programs (tests/tools/mod-life.py): a counter whose prelude and postlude speak COMMENT\nMODULE Rvcount =\nDEF\n  PUB INT n := 0;\n  PUB PROC bump = VOID: n +:= 1;\n  PUB PROC get = INT: n;\n  PUB PROC cell = REF INT: n;\n  print (("c+", new_line))\nPOSTLUDE\n  print (("c- ", whole (n, 0), new_line))\nFED\n', 'Rvrow': 'COMMENT a packet module of the lifetime programs (tests/tools/mod-life.py): rows, a string, a structure, a flexible row, operators; the postlude changes them all COMMENT\nMODULE Rvrow =\nDEF\n  PUB [1 : 4] INT cells := (1, 2, 3, 4);\n  PUB STRING text := "abcdef";\n  PUB MODE Pt = STRUCT (INT x, y);\n  PUB Pt origin := (7, 8);\n  PUB FLEX [1 : 0] INT grown;\n  PUB PROC sum = INT: (INT s := 0; FOR i TO UPB cells DO s +:= cells[i] OD; s);\n  PUB PRIO WITH = 5;\n  PUB OP WITH = (INT a, INT b) INT: a * cells[2] + b;\n  PUB OP TOP = (INT a) INT: a + cells[1];\n  print (("r+", new_line))\nPOSTLUDE\n  cells[1] := 99; text := "ZZZZZZ"; x OF origin := -1; grown := (9, 9, 9);\n  print (("r- ", whole (sum, 0), new_line))\nFED\n', 'Rvpure': 'COMMENT a packet module of the lifetime programs (tests/tools/mod-life.py): constants, a row constant, pure routines that call one another, a pure operator, a variable COMMENT\nMODULE Rvpure =\nDEF\n  PUB INT base = 10;\n  PUB [] INT table = (3, 1, 4, 1, 5);\n  PUB PURE PROC scaled = (INT k) INT: k * base;\n  PUB PURE PROC pick = (INT i) INT: table[1 + i MOD 5] + scaled (i);\n  PUB PURE OP SQ = (INT a) INT: a * a + base;\n  PUB INT counter := 0;\n  print (("pu+", new_line))\nPOSTLUDE\n  print (("pu- ", whole (counter, 0), new_line))\nFED\n', 'Rvhook': 'COMMENT a packet module of the lifetime programs (tests/tools/mod-life.py): a routine variable that others call; the postlude says so COMMENT\nMODULE Rvhook =\nDEF\n  PUB PROC VOID hook := VOID: SKIP;\n  PUB INT calls := 0;\n  print (("h+", new_line))\nPOSTLUDE\n  print (("h- ", whole (calls, 0), new_line))\nFED\n', 'Rvkeep': 'COMMENT a packet module of the lifetime programs (tests/tools/mod-life.py): places in which a name or a routine can be kept COMMENT\nMODULE Rvkeep =\nDEF\n  PUB REF INT keepref := NIL;\n  PUB PROC INT keepproc := INT: -1;\n  PUB REF INT cellh = HEAP INT := 7;\n  PUB PROC plain = (INT x) INT: x + 1;\n  PUB PROC show = VOID: print (("kept ", whole (keepproc, 0), new_line));\n  SKIP\nPOSTLUDE\n  print (("k- ", whole (keepproc, 0), new_line))\nFED\n'}
 
+EARLY = "F-undefined-value naming LMOD"   # (X153, D80) what a program *_in_behind of the set ranges is judged by: no line wanted
+
 def programs(which):
     """(name, text, wanted output or None for a leak, set) of every program of the set, in the order of the names"""
     out = []
@@ -217,7 +221,9 @@ def programs(which):
                 w = want
                 if hname == "down" and cls == "RANGE": w = {"6": "5", "12": "10", "9": "8", "16": "15"}[want]   # (base is not changed there)
                 stem = ("leak_" if leak else "plain_") + f"{name}_in_{hname}"
-                progs.append((stem, how(T, U, D, use), None if leak else w + "\n"))
+                # (X153, D80) behind: the access clause is elaborated before the module's definition, an application before
+                #  the declaration (the review's h63): F-undefined-value on every engine; the name stays, so a seed chooses as before
+                progs.append((stem, how(T, U, D, use), EARLY if hname == "behind" else None if leak else w + "\n"))
             for hname, how in OUTS:
                 leak = cls != "PRIMAL"
                 use = 'print (("bad", new_line))' if leak else f'print (({show}, new_line))'
@@ -293,7 +299,11 @@ def main():
         else:
             for n, (status, so, se) in zip(names, res):
                 fl = fault(status, se)
-                if want is None:
+                if want == EARLY:
+                    named = "F-undefined-value" in se and "LMOD" in se
+                    if not (status == 1 and named and "bad\n" not in so and not fl):
+                        bad.append(f"{n}: status {status}" + (", wrote bad" if "bad\n" in so else "") + ("" if named else ", no F-undefined-value naming LMOD: " + " // ".join(l for l in se.splitlines() if "error" in l)[:160]) + (f" [{fl}]" if fl else ""))
+                elif want is None:
                     if not (status == 1 and "F-scope" in se and "bad\n" not in so and not fl):
                         bad.append(f"{n}: status {status}" + (", wrote bad" if "bad\n" in so else "") + ("" if "F-scope" in se else ", no F-scope: " + " // ".join(l for l in se.splitlines() if "error" in l)[:160]) + (f" [{fl}]" if fl else ""))
                 elif not (status == 0 and want in so and so == ref[1] and not fl):
@@ -301,17 +311,17 @@ def main():
         if not bad: shutil.rmtree(d, ignore_errors=True)
         return prog, bad
 
-    tally = {"leak": 0, "plain": 0}; failed = 0
+    tally = {"leak": 0, "plain": 0, "early": 0}; failed = 0
     with ThreadPoolExecutor(max_workers=a.jobs) as ex:
         for (stem, text, want, which), bad in ex.map(one, chosen):
-            tally["leak" if want is None else "plain"] += 1
+            tally["early" if want == EARLY else "leak" if want is None else "plain"] += 1
             if bad:
                 failed += 1
                 print(f"MOD FAIL life {which} {stem} ({out}/{which}_{stem}/prog.a68): " + "; ".join(bad)[:900], flush=True)
     if not failed and not a.out: shutil.rmtree(out, ignore_errors=True)
     limited.report_flakes()
     print(f"mod-life: {len(chosen)} lifetime programs ({a.set}, {len(every)} in the set) from seed {a.seed} on e1, {', '.join(engines)}: "
-          f"{failed} failed ({tally['leak']} that must end with F-scope everywhere, {tally['plain']} whose value must come out)")
+          f"{failed} failed ({tally['leak']} that must end with F-scope everywhere, {tally['plain']} whose value must come out, {tally['early']} that must end with F-undefined-value everywhere)")
     sys.exit(1 if failed else 0)
 
 if __name__ == "__main__":

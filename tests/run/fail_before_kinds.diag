@@ -3,4 +3,4 @@ fail_before_kinds.a68:12:18: warning W-before: r (declared at 13:20) may be appl
 fail_before_kinds.a68:12:43: warning W-before: c (declared at 13:35) may be applied before its declaration is elaborated, through the routine letter (RR 4.8.2.b)
 fail_before_kinds.a68:12:67: warning W-before: big (declared at 13:53) may be applied before its declaration is elaborated, through the routine wide (RR 4.8.2.b)
 fail_before_kinds.a68:12:89: warning W-before: s (declared at 13:75) may be applied before its declaration is elaborated, through the routine text (RR 4.8.2.b)
-fail_before_kinds.a68:6:21: error F-undefined-value: an identifier or an operator applied before its declaration is elaborated in task main
+fail_before_kinds.a68:6:21: error F-undefined-value: the identifier v is applied before its declaration is elaborated in task main

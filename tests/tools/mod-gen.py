@@ -19,7 +19,11 @@ M (spec/modules.md), never by an engine:
   - an access clause invokes, in textual order and heads first, what is not invoked in its nest; every invocation has
     storage of its own and is elaborated in the environ of the declaration (the ranges around are shared); the
     postludes are elaborated in inverse order when the enclosed clause has yielded, not after a jump; `fin` elaborates
-    what is pending, innermost first; a module's text finds itself and the modules invoked for it invoked.
+    what is pending, innermost first; a module's text finds itself and the modules invoked for it invoked;
+  - (X153; D80 as the owner extended it) a module of a range is made where its definition is elaborated: an access
+    clause that names it before that, in the activation of its range, fails (F-undefined-value, naming the module) and
+    ends the program; the call in the head of a module is not looked at (the engines do not either, ROADMAP).  The
+    engines may warn (W-before) where they see such an access: their warnings are not judged.
 So the reference interpreter is judged like the compiled engines.  The programs have no input and no unbounded loop.
 
 Usage: mod-gen.py --build STAGE0 [--kind ranges|publicized] [--seed N] [--count N] [--engines e2,e3,e3opt,e4] [--jobs N]
@@ -97,6 +101,8 @@ def self_access(m, value, k):
 
 class End(Exception): pass
 class Budget(Exception): pass
+class Undefined(Exception):   # (X153) an access clause that names a module of a range whose definition is not elaborated yet
+    def __init__(self, m): self.m = m
 class Jump(Exception):
     def __init__(self, act, label): self.act = act; self.label = label
 
@@ -814,6 +820,7 @@ def write_packets(d):
 class Act:
     def __init__(self, parent, env, nest, bid=None):
         self.parent = parent; self.env = env; self.nest = nest; self.bid = bid; self.vars = {}; self.procs = {}; self.moddecls = set()
+        self.elab = set()   # (X153) the modules this activation declares whose definitions are elaborated
     def find(self, v):
         a = self
         while a is not None:
@@ -845,6 +852,7 @@ class Inv:
 class Model:
     def __init__(self, decl, revoke):
         self.decl = decl; self.revoke = revoke; self.lines = []; self.pending = []; self.steps = 0; self.stats = {}
+        self.failed = None   # (X153) the module whose access ended the program, or None
         self.top = Act(None, {}, {})
     def note(self, s): self.stats[s] = self.stats.get(s, 0) + 1
     def out(self, s): self.lines.append(s); self.tick(1)
@@ -891,13 +899,23 @@ class Model:
             if it[0] == "mmod": ma.moddecls.add(it[1].id)
         for it in d.items:
             k = it[0]
+            if k == "mmod": ma.elab.add(it[1].id)   # (X153) its definition is elaborated here
             if k in ("mint", "mident"): ma.vars[it[2]] = self.expr(it[3], ma)
             elif k == "mstr": ma.vars[it[2]] = "s" + str(self.expr(it[3], ma))
             elif k == "mproc": ma.procs[it[2]] = (("proc", it[2], it[3], it[4]), ma)
             elif k == "mstmt": self.stmt(it[1], ma)
         nest[m] = obj; self.pending.append(obj); made.append(obj)
+    def defined(self, m, a):
+        """(X153) a module of a range named by an access clause whose definition is not elaborated in the activation of its
+        range: the program fails there (the names of the clause are tested before anything is invoked)"""
+        d = self.decl[m]
+        if d.packet or m in a.nest: return
+        try: da = a.decl_act(m)
+        except Exception: da = a.env[d.outer].act
+        if m not in da.elab: raise Undefined(m)
     def access(self, e, a):
         nest = dict(a.nest); mark = len(self.pending); made = []
+        for m in e[1]: self.defined(m, a)
         try:
             for m in e[1]: self.invoke(m, nest, a, made)
             self.note("access clause elaborated, invoking %d" % min(len(made), 4))
@@ -965,17 +983,24 @@ class Model:
         for d in b["ints"]: a.vars[d[1]] = self.expr(d[2], a)
         for v, e in b["strs"]: a.vars[v] = "s" + str(self.expr(e, a))
         for p, kp, body, clean in b["procs"]: a.procs[p] = (("proc", p, kp, body), a)
-        stmts = b["stmts"]; pc = 0; n = len(stmts)
+        stmts = b["stmts"]; pc = 0; n = len(stmts); arrived = False
+        def elaborate(i):   # (X153) the definitions that stand before statement i (a label behind them: passed over by a jump to it)
+            for q in b["mods"]:
+                if q.at == i: a.elab.add(q.id)
         while True:
             try:
                 while pc < n:
+                    if not arrived: elaborate(pc)
+                    arrived = False
                     self.stmt(stmts[pc], a); pc += 1
+                if not arrived: elaborate(n)
+                arrived = False
                 if "enq" in b: return self.enquiry(b, a)
                 return self.expr(b["y"], a) if b["y"] is not None else None
             except Jump as j:
                 if j.act is not a: raise
                 self.note("jump arrived at its label")
-                pc = [i for i, ls in b["labels"].items() if j.label in ls][0]
+                pc = [i for i, ls in b["labels"].items() if j.label in ls][0]; arrived = True
     def enquiry(self, b, a):
         """(V12) the end of an enquiry clause or a WHILE part and the parts, which lie in its range: in its activation a"""
         k = b["enq"]; parts = b["parts"]
@@ -1028,6 +1053,8 @@ class Model:
             if outer: self.access(("access", outer[0], outer[1], ("closed", body)), self.top)
             else: self.block(body, self.top)
         except End: pass
+        except Undefined as u:
+            self.failed = self.decl[u.m].name; self.note("access of a module of a range before its definition is elaborated (fails)")
         return "".join(l + "\n" for l in self.lines)
 
 UNINIT = [0]
@@ -1042,7 +1069,7 @@ def make2(seed, opts=()):
             UNINIT[0] += 1; continue   # (a program that reads what is not yet declared: left out; counted)
         if len(m.lines) < 3: continue
         if not m.stats.get("invocation of a module of a range"): continue
-        g.note("programs"); g.attempt = attempt
+        g.note("programs"); g.attempt = attempt; g.undefined = m.failed
         return p, g, out, m.stats
     raise Exception("no program for seed %d" % seed)
 
@@ -1074,14 +1101,14 @@ def main():
         if a.kind == "ranges":
             opts = [o for o in a.opts.split(",") if o] if a.opts is not None else ROUND[k % 3]
             p, g, expect, st = make2(a.seed * 1000 + k, opts)
-            text = Render(g.decl).program(p); flags = []; refused = None; noted = g.shapes
+            text = Render(g.decl).program(p); flags = []; refused = None; noted = g.shapes; undefined = g.undefined
             write_packets(d)
             for m in g.genpk:
                 open(os.path.join(d, m.name.lower() + ".a68"), "w").write("COMMENT a packet module of this program's own (tests/tools/mod-gen.py) COMMENT\nMODULE " + Render(g.decl).mdef(m) + "\n")
             more = guarded(lambda: ranges_mutants(g, p, a.seed * 1000 + k))   # (V12)
         else:
             g, p, expect, mo = modpub.make(a.seed * 1000 + k, [o for o in (a.opts or "").split(",") if o])
-            text = modpub.Render().program(p); st = mo.stats; noted = g.shapes
+            text = modpub.Render().program(p); st = mo.stats; noted = g.shapes; undefined = mo.failed
             for m in g.packets:
                 open(os.path.join(d, m.name.lower() + ".a68"), "w").write("COMMENT a packet module of this program's own (tests/tools/modpub.py) COMMENT\nMODULE " + modpub.Render().mdef(m) + "\n")
             flags = [x for m in g.packets for x in ("--prelude", m.name.lower() + ".a68")] if k % 2 == 1 else []   # (given, where the others are found by their names)
@@ -1095,9 +1122,10 @@ def main():
                 os.makedirs(os.path.dirname(os.path.join(d, name)), exist_ok=True); open(os.path.join(d, name), "w").write(body)
         more = [(f, code, what) for f, t, code, what in more]
         open(os.path.join(d, "prog.a68"), "w").write(text); open(os.path.join(d, "prog.expect"), "w").write(expect)
+        if undefined is not None: open(os.path.join(d, "prog.fails"), "w").write(f"F-undefined-value: the module {undefined.upper()}\n")   # (X153)
         for key, v in noted.items(): shapes[key] = shapes.get(key, 0) + v
         for key, v in st.items(): stats[key] = stats.get(key, 0) + v
-        made.append((k, d, expect, flags, refused, more))
+        made.append((k, d, expect, flags, refused, more, undefined))
     if a.model_only:   # (the generator and its model on the programs of a seed, no engine: a candidate that ends the tool shows here in seconds)
         if not a.out: shutil.rmtree(out, ignore_errors=True)
         print(f"mod-gen: {a.count} programs from seed {a.seed} made and their model run ({a.kind}), no engine asked")
@@ -1111,10 +1139,19 @@ def main():
             p = run_limited(cmd, a.timeout, mem_gib=8, cwd=d, env=dict(os.environ, TMPDIR=d))
         return p.returncode, p.stdout, p.stderr
 
+    def agrees(r, expect, undefined):
+        """(X153) what the model says: the lines, and status 0 with nothing on the standard error, or status 1 with the one
+        failure of the module the model names; the engines' warnings W-before are not judged"""
+        status, out, err = r
+        said = [l for l in err.splitlines() if ": warning W-before: " not in l]
+        if undefined is None: return status == 0 and out == expect and not said
+        return (status == 1 and out == expect and len(said) == 1 and
+                f"error F-undefined-value: the module {undefined.upper()} is applied before its declaration is elaborated" in said[0])
+
     def one(item):
-        k, d, expect, flags, refused, more = item
+        k, d, expect, flags, refused, more, undefined = item
         res = [run(k, d, tool, more + flags, "prog.a68") for tool, more in [("pa68run", [])] + [ENGINES[e] for e in engines]]
-        good = all(r == (0, expect, "") for r in res)
+        good = all(agrees(r, expect, undefined) for r in res)
         accepted = None   # (the text that must be refused: what the reference interpreter said of it, where it did not refuse it so)
         names = [w for w in (refused or []) if w != "(misplaced)"]
         if names:
@@ -1130,11 +1167,11 @@ def main():
             if status != 3 or "IR fault" in err or "E-IR-" in err or not all(bool(re.search("error " + re.escape(c.lstrip("!")) + r"\b", err)) != c.startswith("!") for c in codes):
                 taken.append((f, code, what, status, err))   # (a code with ! must not come)
         if good and accepted is None and not taken: shutil.rmtree(d, ignore_errors=True)
-        return k, good, res, expect, refused, accepted, more, taken
+        return k, good, res, expect, refused, accepted, more, taken, undefined
 
     bad = texts = misplaced = unrefused = 0; mores = {}; untold = 0
     with ThreadPoolExecutor(max_workers=a.jobs) as ex:
-        for k, good, res, expect, refused, accepted, more, taken in ex.map(one, made):
+        for k, good, res, expect, refused, accepted, more, taken, undefined in ex.map(one, made):
             for f, code, what in more:
                 key = (code[0] if isinstance(code, list) else code).split(":")[0]; mores[key] = mores.get(key, 0) + 1
             for f, code, what, status, err in taken:
@@ -1143,8 +1180,9 @@ def main():
                       f"status {status}: {err[:200]!r}", flush=True)
             if not good:
                 bad += 1
-                print(f"MOD FAIL seed {a.seed} program {k} ({out}/s{a.seed}p{k}/prog.a68; the model: {len(expect.splitlines())} lines in prog.expect):\n" +
-                      "\n".join(f"   {name}: " + ("as the model says" if r == (0, expect, "") else f"status {r[0]}: {(r[2] or first_difference(expect, r[1]))[:200]!r}")
+                print(f"MOD FAIL seed {a.seed} program {k} ({out}/s{a.seed}p{k}/prog.a68; the model: {len(expect.splitlines())} lines in prog.expect" +
+                      (f", then F-undefined-value of {undefined.upper()}" if undefined is not None else "") + "):\n" +
+                      "\n".join(f"   {name}: " + ("as the model says" if agrees(r, expect, undefined) else f"status {r[0]}: {(r[2] or first_difference(expect, r[1]))[:200]!r}")
                                  for name, r in zip(["e1"] + engines, res)), flush=True)
             if refused is not None:
                 texts += len([w for w in refused if w != "(misplaced)"][:1]); misplaced += "(misplaced)" in refused
@@ -1161,14 +1199,15 @@ def main():
     def count(table, prefix): return sum(v for key, v in table.items() if key.startswith(prefix))
     if a.kind == "ranges":
         print(f"mod-gen: {a.count} programs from seed {a.seed} on e1, {', '.join(engines)}: {bad} with a disagreement "
-              f"({count(shapes, 'module declared')} modules declared in ranges, {stats.get('invocation of a module of a range', 0)} invocations of them and "
+              f"({count(shapes, 'module declared')} modules declared in ranges, {stats.get('invocation of a module of a range', 0)} invocations of them "
+              f"({stats.get('access of a module of a range before its definition is elaborated (fails)', 0)} programs end where one is accessed before it is made) and "
               f"{stats.get('invocation of a module of a packet', 0)} of packet modules in the model, "
               f"{stats.get('invocation of a publicized module outside the text of the module that declares it', 0)} of publicized modules from outside, {count(stats, 'jump left')} jumps out of invocations, "
               f"{count(stats, 'fin taken')} fin, {shapes.get('parallel clause', 0)} parallel clauses, {sum(v for key, v in shapes.items() if key.startswith('enquiry clause of') and key.endswith('declares modules'))} enquiry clauses and {shapes.get('WHILE part that declares modules', 0)} WHILE parts that declare modules); "
               f"{sum(mores.values())} texts that must be refused ({', '.join(f'{v} {c}' for c, v in sorted(mores.items()))}), {untold} not refused")
     else:
         print(f"mod-gen: {a.count} programs with publicized modules from seed {a.seed} on {', '.join(['e1'] + engines)}: {bad} with a disagreement "
-              f"({stats.get('invoked publicized', 0)} invocations of publicized modules in the model, {shapes.get('call.publicized', 0)} calls of them through revelations, "
+              f"({stats.get('invoked publicized', 0)} invocations of publicized modules in the model, {stats.get('access before the definition (fails)', 0)} programs that end where a module is accessed before it is made, {shapes.get('call.publicized', 0)} calls of them through revelations, "
               f"{shapes.get('call.publicized.chained', 0)} in a chain, {count(shapes, 'call.hides')} calls of an indication that hides another, {count(shapes, 'head.publicized')} heads that call them, "
               f"{shapes.get('enc.loop', 0)} loops and {shapes.get('enc.choice', 0)} choices as enclosed clauses, {shapes.get('op.applied', 0)} formulas of publicized operators); {texts + misplaced + sum(mores.values())} texts that must be refused ({misplaced} with PUB where nothing is publicized{''.join(f', {v} {c}' for c, v in sorted(mores.items()))}), {unrefused + untold} not refused")
     sys.exit(1 if bad or unrefused or untold else 0)

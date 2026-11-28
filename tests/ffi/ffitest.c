@@ -475,6 +475,24 @@ const __int128 ffitest_k_wide = 3000;
 const bool ffitest_k_flag = true;
 /* (X139, D83) a function that writes into the row it is given, and one that only reads a truth value through a name */
 int64_t ffitest_scribble(uint32_t *e, size_t n, ptrdiff_t stride) { (void) stride; if (n > 0) e[0] = 'X'; return (int64_t) n; }
+/* (X153) C's array through its first element: n values written from there (tests/ffi/lend_reference.a68; the reference engine
+   lends one element of sixteen bytes where the call does not lend the row, so n of at most four is safe there) */
+void ffitest_fill_from(int32_t *first, int32_t n, int32_t v) { for (int32_t k = 0; k < n; k++) first[k] = v + k; }
+/* (X153) row values among many arguments, for a hole marked BLOCKING (tests/ffi/written_blocking_args.a68): seven integers
+   before a row (the seventh on the stack), one behind it; and two rows in one call.  A sum that tells every argument
+   apart, and a write into each row's first element (lost: the rows are values) */
+int64_t ffitest_many_rows(int64_t a, int64_t b, int64_t c, int64_t d, int64_t e, int64_t f, int64_t g, uint32_t *row, size_t n, ptrdiff_t st, int64_t h) {
+  int64_t s = a + 2 * b + 3 * c + 4 * d + 5 * e + 6 * f + 7 * g + 8 * h + (int64_t)n * 100 + (n > 0 ? row[0] : 0) * 1000 + (n > 1 ? row[st] : 0) * 100000;
+  if (n > 0) row[0] = 'Z';
+  return s;
+}
+int64_t ffitest_two_rows(uint32_t *r1, size_t n1, ptrdiff_t s1, int64_t k, uint32_t *r2, size_t n2, ptrdiff_t s2) {
+  (void)s1; (void)s2;
+  int64_t v = (n1 > 0 ? r1[0] : 0) * 1000 + (n2 > 0 ? r2[0] : 0) + k * 1000000 + (int64_t)(n1 * 10 + n2);
+  if (n1 > 0) r1[0] = 'Y';
+  if (n2 > 0) r2[0] = 'W';
+  return v;
+}
 bool ffitest_peek(const bool *b) { return *b; }
 const uint32_t ffitest_k_char = 'k';
 const uint8_t ffitest_k_byte = 201;
@@ -652,3 +670,61 @@ int64_t ffitest_w_held_clean(int32_t which) {
   unsigned char c[32]; memcpy(c, w_bytes(which), 32); memset(c + 1, 0, 15); memset(c + 26, 0, 6);
   return ffitest_p_bytes(c, 32);
 }
+/* ---- (X153; D72 as the owner decided it, 2026-11-27) objects whose bytes that are no value a program assigns: ffitest_a_stain
+   puts 0xA5 into those bytes of the three objects, the program assigns an object (by its identifier, a field of it, or a
+   name of it that travels), and the functions ..._left count those bytes that are not zero (tests/ffi/object_padding.a68).
+   The values the program assigns come from variables whose such bytes the stain functions for values have stained ---- */
+struct a_byte_word { int8_t a; int64_t b; };                                  /* seven bytes behind a */
+struct a_outer { int16_t k; struct a_byte_word inner; long double x; };       /* six behind k, inner's seven, eight behind inner, x's six */
+struct a_byte_word ffitest_a_pair = {1, 2};
+struct a_outer ffitest_a_outer = {3, {4, 5}, 6.0L};
+long double ffitest_a_long = 7.0L;
+struct a_small { int16_t x; int64_t y; };                                     /* six bytes behind x; no function is given one */
+struct a_small ffitest_a_small = {10, 11}, ffitest_a_small_source = {12, 13};
+static void a_stain(void *p, size_t from, size_t to) { memset((char *)p + from, 0xA5, to - from); }
+static int32_t a_left(const void *p, size_t from, size_t to) {
+  int32_t n = 0;
+  for (size_t k = from; k < to; k++) n += ((const unsigned char *)p)[k] != 0;
+  return n;
+}
+#define A_INNER offsetof(struct a_outer, inner)
+#define A_X offsetof(struct a_outer, x)
+static void a_stain_pair(struct a_byte_word *p) { a_stain(p, 1, offsetof(struct a_byte_word, b)); }
+static void a_stain_outer(struct a_outer *p) {
+  a_stain(p, 2, A_INNER); a_stain(p, A_INNER + 1, A_INNER + offsetof(struct a_byte_word, b));
+  a_stain(p, A_INNER + sizeof(struct a_byte_word), A_X); a_stain(p, A_X + 10, sizeof(struct a_outer));
+}
+void ffitest_a_stain(void) {
+  a_stain_pair(&ffitest_a_pair); a_stain_outer(&ffitest_a_outer); a_stain(&ffitest_a_long, 10, 16);
+  a_stain(&ffitest_a_small, 2, offsetof(struct a_small, y)); a_stain(&ffitest_a_small_source, 2, offsetof(struct a_small, y));
+}
+void ffitest_a_stain_pair(struct a_byte_word *p) { a_stain_pair(p); }
+void ffitest_a_stain_outer(struct a_outer *p) { a_stain_outer(p); }
+void ffitest_a_stain_long(long double *p) { a_stain(p, 10, 16); }
+int32_t ffitest_a_pair_left(void) { return a_left(&ffitest_a_pair, 1, offsetof(struct a_byte_word, b)); }
+int32_t ffitest_a_outer_left(void) {
+  const struct a_outer *p = &ffitest_a_outer;
+  return a_left(p, 2, A_INNER) + a_left(p, A_INNER + 1, A_INNER + offsetof(struct a_byte_word, b))
+         + a_left(p, A_INNER + sizeof(struct a_byte_word), A_X) + a_left(p, A_X + 10, sizeof(struct a_outer));
+}
+int32_t ffitest_a_long_left(void) { return a_left(&ffitest_a_long, 10, 16); }
+int32_t ffitest_a_small_left(void) { return a_left(&ffitest_a_small, 2, offsetof(struct a_small, y)); }
+/* what the values of the objects are for C: a sum that tells them apart (zeros written over a value would show) */
+int64_t ffitest_a_values(void) {
+  return ffitest_a_pair.a + 10 * ffitest_a_pair.b + 100 * ffitest_a_outer.k + 1000 * ffitest_a_outer.inner.a + 10000 * ffitest_a_outer.inner.b
+         + 100000 * (int64_t)(ffitest_a_outer.x * 4) + 1000000 * (int64_t)(ffitest_a_long * 4) + 10000000 * (int64_t)ffitest_a_small.x
+         + 100000000 * ffitest_a_small.y;
+}
+/* (X153, the review's finding A) a function that writes into the first element of a row of integers it is given */
+int64_t ffitest_scribble_ints(int64_t *e, size_t n, ptrdiff_t stride) { (void) stride; if (n > 0) e[0] = -9; return (int64_t) n; }
+/* (X153, the review's finding B) functions that write the byte 2 into truth values, n of them from the first (a C function
+   that keeps true as 2): a row of them, and the two truth fields of a row of structures */
+void ffitest_twos(uint8_t *first, int32_t n) { for (int32_t k = 0; k < n; k++) first[k] = 2; }
+struct t_flagged { int8_t a; bool t, u; };
+void ffitest_twos_in(struct t_flagged *first, int32_t n) {
+  for (int32_t k = 0; k < n; k++) { memset(&first[k].t, 2, 1); memset(&first[k].u, 2, 1); }
+}
+/* (X153, the second review) the first element of a row value, then a write into it (lost: the row is a value;
+   tests/ffi/values_kept.a68, values made once before a loop) */
+int64_t ffitest_first_scribbled(int64_t *e, size_t n, ptrdiff_t stride) { (void) stride; int64_t f = n > 0 ? e[0] : 0; if (n > 0) e[0] = -9; return f; }
+int64_t ffitest_first_scribbled_chars(uint32_t *e, size_t n, ptrdiff_t stride) { (void) stride; int64_t f = n > 0 ? (int64_t) e[0] : 0; if (n > 0) e[0] = 'X'; return f; }

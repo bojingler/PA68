@@ -1,0 +1,14 @@
+COMMENT rowcopies - (X139, X153) a C function given a row value whose elements are not the program's own (a string
+  denotation) is given a copy, and the copy is given back behind the call, also behind the bracket of a call marked
+  BLOCKING: a hundred thousand calls of the one and as many of the other, each with a denotation of 125 characters
+  (500 bytes), hold no more than a few megabytes at the end (rowpass-check.py bounds the largest resident set; the
+  copies kept would be a hundred megabytes) COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC ([] CHAR) INT scribble = NEST C "ffitest_scribble";
+  PROC ([] CHAR) INT waiting = NEST BLOCKING C "ffitest_scribble";
+  INT n := 0;
+  TO 100000 DO n +:= scribble ("abcdefghijklmnopqrstuvwxyabcdefghijklmnopqrstuvwxyabcdefghijklmnopqrstuvwxyabcdefghijklmnopqrstuvwxyabcdefghijklmnopqrstuvwxy") OD;
+  TO 100000 DO n +:= waiting ("abcdefghijklmnopqrstuvwxyabcdefghijklmnopqrstuvwxyabcdefghijklmnopqrstuvwxyabcdefghijklmnopqrstuvwxyabcdefghijklmnopqrstuvwxy") OD;
+  print ((whole (n, 0), newline))
+END

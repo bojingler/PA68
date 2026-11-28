@@ -1,2 +1,2 @@
 fail_before_turn.a68:7:14: warning W-before: x (declared at 8:9) may be applied before its declaration is elaborated, through the routine show (RR 4.8.2.b)
-fail_before_turn.a68:6:72: error F-undefined-value: an identifier or an operator applied before its declaration is elaborated in task main
+fail_before_turn.a68:6:72: error F-undefined-value: the identifier x is applied before its declaration is elaborated in task main

@@ -1,0 +1,2 @@
+fail_before_hole.a68:6:18: warning W-before: cabs (declared at 7:18) may be applied before its declaration is elaborated, through the routine early (RR 4.8.2.b)
+fail_before_hole.a68:5:21: error F-undefined-value: the identifier cabs is applied before its declaration is elaborated in task main

@@ -1,0 +1,24 @@
+COMMENT object_clean - (X153; D72 as the owner decided it) where the lowering writes the instruction c-clean, which no output
+  of a program shows by itself (spec/foreign_interface.md 2.1, 12): behind an assignation whose destination is written as
+  the identifier of an object's name (an identity of a hole NEST C "&symbol") or a selection from it, where the object's
+  mode has bytes that are no value, with the object's whole name and its mode.  Not for an object of a mode without such
+  bytes, not for a name of the object that travels (another identity of it, a parameter, a variable of names through a
+  cast), not for a variable of the program of such a mode COMMENT
+BEGIN
+  MODE ByteWord = STRUCT (INT8 a, INT b), Words = STRUCT (INT a, b);
+  REF ByteWord pair = NEST C "&pair";
+  REF Words words = NEST C "&words";
+  REF REAL80 long = NEST C "&long";
+  ByteWord v := (SHORTEN SHORTEN SHORTEN 1, 2); Words u := (3, 4);
+  REF ByteWord travels = pair;
+  REF ByteWord held := pair;
+  PROC set = (REF ByteWord q) VOID: q := v;
+  pair := v;
+  a OF pair := SHORTEN SHORTEN SHORTEN 5;
+  long := LENG 0.5;
+  words := u;
+  travels := v;
+  REF ByteWord (held) := v;
+  set (pair);
+  v := pair
+END

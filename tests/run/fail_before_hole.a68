@@ -1,0 +1,9 @@
+COMMENT fail_before_hole - (X153, D80) an identifier declared as a hole onto C, called through a routine before its
+  declaration is elaborated: a call of such an identifier is the C call in place and read no slot, so it was warned and
+  went through; it fails now as every other early application does, naming the identifier. COMMENT
+BEGIN
+  PROC early = INT: c_abs (-5);
+  print ((whole (early, 0), new_line));
+  PROC (INT) INT c_abs = NEST C "labs";
+  print ((whole (early, 0), new_line))
+END

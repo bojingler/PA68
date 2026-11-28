@@ -144,8 +144,9 @@ DEF
     PURE PROC referent = (INT m) INT: (nkids (m) > 0 | kid (m, 1) | 0);
     PURE PROC is_void = (INT m) BOOL: kd (m) = mk_void;
     { (X100, D72) the bytes of a C representation that are no value (CABI: c_value_bytes), for the modes that this text gives
-      to C functions: by value, behind a name, as the elements of a row.  pads[m] = 0: mode m has none, or no C function
-      is given it; else pads[pads[m]] is the number of their runs, and the offset and the length of each run follow }
+      to C functions: by value, behind a name, as the elements of a row, and of the objects of C's that an assignation
+      cleans (c-clean, X153).  pads[m] = 0: mode m has none, or no C function is given it and no object of it is cleaned;
+      else pads[pads[m]] is the number of their runs, and the offset and the length of each run follow }
     [] INT pads =
       BEGIN REF [] INT buf := HEAP [0 : nm + 64] INT; INT cap := nm + 64, used := nm;
             FOR q FROM 0 TO nm DO buf[q] := 0 OD;
@@ -177,9 +178,29 @@ DEF
                   INT held = (k = mk_ref | referent (am) | am);                    { what a name refers to, or the value }
                   note ((kd (held) = mk_row | referent (held) | held))             { of a row its elements }
                 OD
+              ELIF op OF instrs[i] = io_c_clean THEN note (mode OF instrs[i])
               FI
             OD;
             [0 : used] INT exact; FOR q FROM 0 TO used DO exact[q] := buf[q] OD; exact
+      END;
+    COMMENT (X153) for every mark lend-row behind a call (c = 1) whose elements hold truth values: their number, then their byte
+      offsets in an element (CABI's layout), as the runtime reads them; made here, outside the pure text of the chunks COMMENT
+    [] STRING truth_tab =
+      BEGIN [1 : ni + 1] STRING tab; FOR i TO ni + 1 DO tab[i] := "" OD;
+            FOR i TO ni DO
+              IF (op OF instrs[i] = io_lend_row | c OF instrs[i] = 1 | FALSE) THEN
+                STRING s := ""; INT n := 0;
+                PROC walk = (INT fm, INT base, INT depth) VOID:
+                  IF depth > 64 THEN SKIP
+                  ELIF kind_of_mode (t, canonical (t, fm)) = mk_bool THEN n +:= 1; s +:= ", " + whole (base, 0)
+                  ELIF kind_of_mode (t, canonical (t, fm)) = mk_struct THEN
+                    INT cs = canonical (t, fm); FOR fi TO arity (t, cs) DO walk (child (t, cs, fi), base + field_offset (t, fm, fi), depth + 1) OD
+                  FI;
+                walk (mode OF instrs[i], 0, 0);
+                tab[i] := (n = 0 | "" | "(const int32_t[]){" + whole (n, 0) + s + "}")
+              FI
+            OD;
+            tab
       END;
     PURE PROC pad_runs = (INT m) INT: BEGIN INT at = (cm (m) < 1 | 0 | pads[cm (m)]); (at = 0 | 0 | pads[at]) END;
     PURE PROC pad_off = (INT m, INT q) INT: pads[pads[cm (m)] + 2 * q - 1];   { run q of a mode that has runs }
@@ -1917,16 +1938,75 @@ DEF
         arguments.  And the row's name is counted as used by the slice that took the element out of it) #
       PROC op_lend_row = (INT i) VOID:
       BEGIN Instr in = instrs[i]; INT a = a OF in; INT m = mode OF in;
-          IF pad_runs (m) > 0 THEN
+          IF c OF in = 1 THEN   # (X153) behind the call: every truth byte of the row 0 or 1 #
+            IF STRING table = truth_tab[i]; table /= "" THEN
+              line (("  extern void pa_x_c_truths_around(const void *, int64_t, const int32_t *); pa_x_c_truths_around(", reg (a), ".p, ", w (dims (referent (mode OF instrs[a]))), ", ", table, ");"))
+            FI
+          ELIF pad_runs (m) > 0 THEN
             line (("  extern void pa_x_c_pad_around(const void *, int64_t, int64_t, const int32_t *); pa_x_c_pad_around(", reg (a), ".p, ", w (dims (referent (mode OF instrs[a]))), ", ", reg (a), ".env, ",
                    pad_table (m), ");"))
           FI
       END;
+      # (X153, D72) behind an assignation to an object of C's written by its identifier or a selection from it: the bytes of the
+        object that are no value become zeros (the runtime looks at them and writes where they are not zero) #
+      PROC op_c_clean = (INT i) VOID:
+      BEGIN Instr in = instrs[i]; INT a = a OF in; INT m = mode OF in;
+          IF pad_runs (m) > 0 THEN
+            line (("  extern void pa_x_c_pad_object(void *, const int32_t *); pa_x_c_pad_object(", reg (a), ".p, ", pad_table (m), ");"))
+          FI
+      END;
+      COMMENT (X153, D83) a call of a C function between `blocking begin` and `blocking end` (F6b): a helper thread may run the
+        text between the two, a collection may run beside it, and nothing but the call stands there.  So a row value the
+        call is given is copied before the bracket where its elements are not the program's own (a denotation's), and
+        the copy is given back behind it: the hole `blocking begin` makes the copies in locals the call names (pa_bd,
+        pa_bo with the call's number and the argument's place), `blocking end` frees them.  The copy of a value with
+        bytes that are no value (pa_x_c_value) is made there too (pa_bv): nothing of the runtime stands in the bracket.
+        What a bracket is: the hole before the call and the hole behind it, as the lowering writes them (waiting_call) COMMENT
+      PROC is_hole_group = (INT sym, INT group) BOOL: BEGIN INT code = hole_code_of (sym); (code > 0 | hole_group[code] = group | FALSE) END;
+      PROC bracketed = (INT f) BOOL:
+        IF f - 1 < 1 OR f + 1 > ni THEN FALSE
+        ELIF op OF instrs[f] /= io_foreign OR op OF instrs[f - 1] /= io_hole OR op OF instrs[f + 1] /= io_hole THEN FALSE
+        ELSE is_hole_group (a OF instrs[f - 1], 196) AND is_hole_group (a OF instrs[f + 1], 197)
+        FI;
+      PROC copied_name = (STRING kind, INT f, INT j) STRING: kind + w (f) + "_" + w (j);
+      # (X100, D72) a value with bytes that are no value is handed over as a copy with zeros in its runs, made and cleared by the
+        runtime (pa_x_c_value; op_foreign says why not in this text): the copy's C type, and the line that makes it #
+      PROC value_copy_type = (INT am, STRING copy) STRING:
+        BEGIN BOOL long_real = kd (am) = mk_real; BOOL wide = (long_real | FALSE | pad_size (am) > 16);
+              (long_real | "struct s_" + copy |: wide | "struct o_" + copy | ctype (am))
+        END;
+      PROC value_copy = (INT am, STRING v, STRING copy) VOID:
+        BEGIN BOOL long_real = kd (am) = mk_real; BOOL wide = (long_real | FALSE | pad_size (am) > 16);
+              STRING shape = (long_real | " { long double v; }" |: wide | " { unsigned char b[sizeof(" + ctype (am) + ")]; } __attribute__((aligned(_Alignof(" + ctype (am) + "))))" | "");
+              line (("  ", value_copy_type (am, copy), shape, " ", copy, "; { ", ctype (am), " whole = ", v, "; extern void pa_x_c_value(void *, const void *, int64_t, const int32_t *); pa_x_c_value(&", copy,
+                     ", &whole, sizeof whole, ", pad_table (am), "); }"))
+        END;
+      # (X153, D83) a row value is handed over as a copy unless it is fresh for the call (IR's fresh_for_call) #
+      PROC fresh_row = (INT f, INT v) BOOL: fresh_for_call ((INT k) Instr: instrs[k], (INT q) INT: extra[q], first, last, f, v);
+      PROC row_copy = (STRING d, STRING own, STRING et, INT f, INT v) STRING:   # the copy of row value v of call f (or none, NULL) into d and own #
+        IF fresh_row (f, v) THEN "  pa_row1 " + d + " = " + reg (v) + "; void *" + own + " = NULL;"
+        ELSE "  pa_row1 " + d + " = " + reg (v) + "; extern void *pa_x_c_copy_row1(int64_t *, int64_t); void *" + own + " = pa_x_c_copy_row1((int64_t *)&" + d + ", sizeof(" + et + "));"
+        FI;
+      PROC copy_rows_before = (INT f) VOID:
+        BEGIN REF [] INT args = hole_args (instrs[f]);
+              FOR j TO UPB args DO
+                INT am = mode OF instrs[args[j]]; INT k = kd (am);
+                IF k = mk_row THEN
+                  STRING et = ctype (referent (am)); STRING d = copied_name ("pa_bd", f, j), own = copied_name ("pa_bo", f, j);
+                  line (row_copy (d, own, et, f, args[j]))
+                ELIF k /= mk_ref AND pad_runs (am) > 0 THEN value_copy (am, reg (args[j]), copied_name ("pa_bv", f, j))
+                FI
+              OD
+        END;
+      PROC give_rows_back = (INT f) VOID:
+        BEGIN REF [] INT args = hole_args (instrs[f]);
+              FOR j TO UPB args DO IF kd (mode OF instrs[args[j]]) = mk_row THEN line (("  free(", copied_name ("pa_bo", f, j), ");")) FI OD
+        END;
       PROC op_hole = (INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
           STRING name = hole_name_of (a); REF [] INT args = hole_args (in);
-          IF INT code = hole_code_of (a); (code > 0 | hole_group[code] = 196 | FALSE) THEN   # `blocking begin` #
-            IF (i < ni | op OF instrs[i + 1] = io_foreign | FALSE) THEN pad_lent (i + 1) FI
+          IF is_hole_group (a, 196) THEN   # `blocking begin` #
+            IF bracketed (i + 1) THEN pad_lent (i + 1); copy_rows_before (i + 1) FI
           FI;
           STRING e = inline_hole (hole_code_of (a), name, args, m, node OF in, hole_psize_of (a));
           IF e /= "" THEN def (i, e)
@@ -1935,7 +2015,9 @@ DEF
                  line (("  pa_width_room(", reg (args[2]), ", ", w (node OF in), ");"))
                FI;
                STRING s := runtime_name (name) + "("; FOR j TO UPB args DO s +:= (j > 1 | ", " | "") + reg (args[j]) OD; def (i, (s, ")"))
-          FI
+          FI;
+          # `blocking end`: behind its call the copies of the call before it are given back #
+          IF is_hole_group (a, 197) THEN IF bracketed (i - 1) THEN give_rows_back (i - 1) FI FI
         END;
       COMMENT a call of a C function (spec/foreign_interface.md 2.2): declared where it is called, with the C types of the
         operands' modes (a structure is its C struct, by value), under a name of its own that the assembler label binds
@@ -1946,7 +2028,8 @@ DEF
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
           # (X76) finished lines of output that are held back go out before the function is called (it may write to a descriptor
             itself, or wait for an answer); behind `blocking begin` the runtime has done it #
-          IF NOT (i > 1 | (op OF instrs[i - 1] = io_hole | symbols[a OF instrs[i - 1]] = "blocking begin" | FALSE) | FALSE) THEN
+          BOOL behind_begin = bracketed (i);
+          IF NOT behind_begin THEN
             line ("  if (pa68_out_held) pa68_sys_flush_done();");
             pad_lent (i)   # (X100; behind `blocking begin` it stands before that) #
           FI;
@@ -1970,10 +2053,13 @@ DEF
             FI;
           FOR j TO UPB args DO
             INT am = mode OF instrs[args[j]]; INT k = kd (am); STRING v = reg (args[j]); STRING sep = (j > 1 | ", " | "");
-            IF k = mk_row THEN
-              # (X139, D83) a row value whose elements are not the program's own (a denotation's) is handed over as a copy, freed behind the call #
+            IF k = mk_row AND behind_begin THEN   # (X153) its copy is made before the bracket (copy_rows_before) #
+              STRING et = ctype (referent (am)); STRING d = copied_name ("pa_bd", i, j);
+              params +:= sep + et + " *, size_t, ptrdiff_t"; actuals +:= sep + row_triple (d, et)
+            ELIF k = mk_row THEN
+              # (X139, X153, D83) a row value is handed over as a copy, freed behind the call, unless it is fresh for the call #
               STRING et = ctype (referent (am)); STRING d = temp, own = temp;
-              line (("  pa_row1 ", d, " = ", v, "; extern void *pa_x_c_own_row1(int64_t *, int64_t); void *", own, " = pa_x_c_own_row1((int64_t *)&", d, ", sizeof(", et, "));"));
+              line (row_copy (d, own, et, i, args[j]));
               params +:= sep + et + " *, size_t, ptrdiff_t"; actuals +:= sep + row_triple (d, et);
               truths +:= "  free(" + own + ");"
             ELIF (k = mk_ref | kd (referent (am)) = mk_row | FALSE) THEN
@@ -1998,12 +2084,9 @@ DEF
                 hands over byte for byte.  A structure of more than sixteen bytes (in memory) goes as an array of
                 bytes of its size and alignment, which travels as the structure does; a long double as a structure
                 of itself (in memory, at an alignment of sixteen, as the scalar travels) #
-              STRING copy = temp; BOOL long_real = k = mk_real; BOOL wide = (long_real | FALSE | pad_size (am) > 16);
-              STRING ct = (long_real | "struct s_" + copy |: wide | "struct o_" + copy | ctype (am));
-              STRING shape = (long_real | " { long double v; }" |: wide | " { unsigned char b[sizeof(" + ctype (am) + ")]; } __attribute__((aligned(_Alignof(" + ctype (am) + "))))" | "");
-              line (("  ", ct, shape, " ", copy, "; { ", ctype (am), " whole = ", v, "; extern void pa_x_c_value(void *, const void *, int64_t, const int32_t *); pa_x_c_value(&", copy,
-                     ", &whole, sizeof whole, ", pad_table (am), "); }"));
-              params +:= sep + ct; actuals +:= sep + copy
+              STRING copy = (behind_begin | copied_name ("pa_bv", i, j) | temp);   # (X153) behind `blocking begin` made before the bracket #
+              IF NOT behind_begin THEN value_copy (am, v, copy) FI;
+              params +:= sep + value_copy_type (am, copy); actuals +:= sep + copy
             ELSE params +:= sep + ptype (am); actuals +:= sep + v
             FI
           OD;
@@ -2194,7 +2277,7 @@ DEF
       PROC op_fail = (INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in; STRING nd = w (node OF in);
         IF a = 1 THEN line (("  pa_fail(", q ("scope"), ", ", nd, ", ", q ("a jump to a label of the prelude of a module, which has been elaborated"), ");"))   # (X138) #
-        ELIF a = 2 THEN line (("  pa_fail(", q ("undefined value"), ", ", nd, ", ", q ("an identifier or an operator applied before its declaration is elaborated"), ");"))   # (X140, D80) #
+        ELIF a = 2 THEN line (("  pa_fail(", q ("undefined value"), ", ", nd, ", ", q (applied_early_text (symbols[b], c)), ");"))   # (X140, D80; X153: named) #
         ELSE line (("  pa_fail(", q ("implementation"), ", ", nd, ", ", q ("fail"), ");"))
         FI
         END;
@@ -2328,6 +2411,7 @@ DEF
           op_capture (i)   # io_capture #,
           op_foreign_object (i)   # io_foreign_object #,
           op_lend_row (i)   # io_lend_row #,
+          op_c_clean (i)   # io_c_clean #,
           op_unexpected (i)
         OUT op_unexpected (i)
         ESAC;

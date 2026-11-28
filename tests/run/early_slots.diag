@@ -11,4 +11,4 @@ early_slots.a68:20:41: warning W-before: f (declared at 20:95) is applied before
 early_slots.a68:20:45: warning W-before: g (declared at 20:103) is applied before its declaration is elaborated: its value is undefined (RR 4.8.2.b)
 early_slots.a68:20:49: warning W-before: h (declared at 20:111) is applied before its declaration is elaborated: its value is undefined (RR 4.8.2.b)
 early_slots.a68:23:55: warning W-before: far (declared at 23:78) is applied before its declaration is elaborated: its value is undefined (RR 4.8.2.b)
-early_slots.a68:15:51: error F-undefined-value: an identifier or an operator applied before its declaration is elaborated in task main
+early_slots.a68:15:51: error F-undefined-value: the identifier second is applied before its declaration is elaborated in task main

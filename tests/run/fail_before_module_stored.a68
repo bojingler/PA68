@@ -1,0 +1,10 @@
+COMMENT fail_before_module_stored - (X153; D80) a routine stored before the definition of a module of a range that it
+  invokes cannot be followed by the compiler: no warning, and the invocation fails where it is made before the
+  definition; before_module_later.a68 calls it behind the definition. COMMENT
+BEGIN
+  PROC INT later;
+  later := INT: ACCESS Later (v + 1);
+  print ((whole (later, 0), new_line));
+  MODULE Later = DEF PUB INT v = 5; SKIP FED;
+  print ((whole (later, 0), new_line))
+END

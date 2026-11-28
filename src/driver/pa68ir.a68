@@ -19,10 +19,10 @@ BEGIN
           ScopeResult sc = analyse_scopes (p, t, id, c);
           EffectsResult e = analyse_effects (p, t, id, c);
           IrUnit u0 = lower (p, t, id, c, sc, e);
-          [] DIAGNOSTIC faults0 = verify (u0, t);
+          [] DIAGNOSTIC faults0 = verify (u0, t, (INT k) STRING: (symbols OF p)[k]);
           BOOL optimising = opt_level > 0 AND UPB faults0 = 0;
           IrUnit u = (optimising | optimise (u0, t, symbols OF p, opt_level, inline_budget OF cpu, inline_depth OF cpu, inline_growth OF cpu) | u0);
-          [] DIAGNOSTIC faults = (optimising | verify (u, t) | faults0);
+          [] DIAGNOSTIC faults = (optimising | verify (u, t, (INT k) STRING: (symbols OF p)[k]) | faults0);
           [] STRING symbols = symbols OF p; [] Node nodes = nodes OF p; [] TOKEN toks = tokens OF p;
           [] Routine routines = routines OF u; [] Instr instrs = instrs OF u;
           # names for the dumper: value parameters would be copied per instruction #

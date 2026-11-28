@@ -1,2 +1,2 @@
 fail_before_chain.a68:6:31: warning W-before: x (declared at 7:7) may be applied before its declaration is elaborated, through the routine outer (RR 4.8.2.b)
-fail_before_chain.a68:4:21: error F-undefined-value: an identifier or an operator applied before its declaration is elaborated in task main
+fail_before_chain.a68:4:21: error F-undefined-value: the identifier x is applied before its declaration is elaborated in task main

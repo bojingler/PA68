@@ -1,0 +1,2 @@
+fail_before_spelling.a68:6:3: warning W-before: runningtotal (declared at 7:7) may be applied before its declaration is elaborated, through the routine countup (RR 4.8.2.b)
+fail_before_spelling.a68:5:25: error F-undefined-value: the identifier runningtotal is applied before its declaration is elaborated in task main

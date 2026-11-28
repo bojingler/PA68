@@ -1,0 +1,58 @@
+COMMENT values_kept - (X153, D83) what a C function writes into a row value it was given is lost on every engine, with and
+  without the optimiser, also where the value is the program's own and is read again behind the call: an identity of a
+  variable's value, an identity of a display, a rowed character, a parameter of a routine, the value of a STRING and of
+  a flexible row variable (which the optimiser keeps in a slot), each given to a function that writes into its first
+  element and to the same marked BLOCKING (tests/ffi/ffitest.c: ffitest_scribble, ffitest_scribble_ints).  A value
+  made for the call alone (a variable's value dereferenced there, a display) is given as it is, the writes into it are
+  lost with it.  A function meant to write is declared with a name parameter and given a name of the program's own
+  storage: there the writes stay.  A column and a line of a matrix value are copied too, the column's elements apart
+  (ffitest_sum reads what it is given).  Last, values made once before a loop and given to a call inside it, which the
+  optimiser puts in place there (the second review of X153): every turn is given the elements as they were
+  (ffitest_first_scribbled yields the first element and writes into it). COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC ([] CHAR) INT scribble = NEST C "ffitest_scribble";
+  PROC ([] CHAR) INT waits = NEST BLOCKING C "ffitest_scribble";
+  PROC ([] INT) INT ints = NEST C "ffitest_scribble_ints";
+  PROC ([] INT) INT ints_waits = NEST BLOCKING C "ffitest_scribble_ints";
+  PROC (REF [] CHAR) INT into = NEST C "ffitest_scribble";
+  PROC ([] INT) INT sum = NEST C "ffitest_sum";
+  PROC ([] INT) INT sum_waits = NEST BLOCKING C "ffitest_sum";
+  STRING v := "defg";
+  [] CHAR snap = v;
+  [] INT disp = (1, 2, 3);
+  [3] INT var := (4, 5, 6);
+  [] INT isnap = var;
+  [] CHAR one = "k";
+  PROC through = ([] CHAR p) INT: (scribble (p) + waits (p)) * 1000 + ABS p[1];
+  STRING kept := "m";
+  FLEX [1 : 0] INT flexed := 5;
+  print ((whole (scribble (snap), 0), " ", whole (waits (snap), 0), " ", snap, newline));
+  print ((whole (ints (disp), 0), " ", whole (ints_waits (disp), 0), " ", whole (disp[1], 0), newline));
+  print ((whole (ints (isnap), 0), " ", whole (isnap[1], 0), " ", whole (var[1], 0), newline));
+  print ((whole (scribble (one), 0), " ", whole (waits (one), 0), " ", one, newline));
+  print ((whole (through (v), 0), " ", v, newline));
+  print ((whole (scribble (kept), 0), " ", whole (waits (kept), 0), " ", kept, newline));
+  print ((whole (ints (flexed), 0), " ", whole (ints_waits (flexed), 0), " ", whole (flexed[1], 0), newline));
+  print ((whole (scribble (v), 0), " ", whole (ints ((7, 8, 9)), 0), " ", v, newline));
+  [3] CHAR target := "pqr";
+  print ((whole (into (target), 0), " ", target, newline));
+  [,] INT grid = ((1, 2, 3), (4, 5, 6));
+  print ((whole (sum (grid[, 2]), 0), " ", whole (sum_waits (grid[, 2]), 0), " ", whole (sum (grid[2, ]), 0), newline));
+  PROC ([] INT) INT first_ints = NEST C "ffitest_first_scribbled";
+  PROC ([] INT) INT first_ints_waits = NEST BLOCKING C "ffitest_first_scribbled";
+  PROC ([] CHAR) INT first_chars_waits = NEST BLOCKING C "ffitest_first_scribbled_chars";
+  [3] INT w := (1, 2, 3); FOR k TO 3 DO w[k] := w[k] * 1 OD;
+  [] INT dw = w;
+  INT t := 0; FOR k TO 3 DO t +:= first_ints (dw) OD;
+  FLEX [1 : 0] INT fw := (1, 2, 3); fw[2] := 2;
+  [] INT df = fw;
+  INT u := 0; FOR k TO 3 DO u +:= first_ints_waits (df) OD;
+  [] CHAR dc = ("a", "b", "c");
+  INT c := 0; FOR k TO 3 DO c +:= first_chars_waits (dc) OD;
+  [] INT dj = (4, 5, 6);
+  INT j := 0, g := 0;
+  again: g +:= first_ints (dj);
+  IF (j +:= 1) < 3 THEN GOTO again FI;
+  print ((whole (t, 0), " ", whole (u, 0), " ", whole (c, 0), " ", whole (g, 0), newline))
+END

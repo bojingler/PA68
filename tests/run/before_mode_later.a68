@@ -1,0 +1,18 @@
+COMMENT before_mode_later - (X153; D80) a mode whose bound is a routine of its own, applied where nothing is undefined: a
+  routine stored before the declaration and called behind it; a formal declarer of the mode, called before the
+  declaration (a parameter's mode: nothing is elaborated); a mode with plain bounds applied before its declaration
+  (its bounds are lowered where it is applied); a routine called before the declaration in a branch the run does not
+  take (the warning, "may be"), then behind it. Every line prints 3. COMMENT
+BEGIN
+  INT n = 1;
+  PROC INT later;
+  later := INT: UPB LOC Vec;
+  PROC size = (Vec v) INT: UPB v;
+  PROC plain = INT: (Flat f; UPB f);
+  PROC make = INT: (Vec v; UPB v);
+  print ((whole (plain, 0), " ", whole (size ((7, 8, 9)), 0), new_line));
+  IF n = 2 THEN print ((whole (make, 0), new_line)) FI;
+  MODE Vec = [1 : (INT k := 2; k + 1)] INT, Flat = [1 : 3] INT;
+  Vec w;
+  print ((whole (later, 0), " ", whole (size (w), 0), " ", whole (make, 0), new_line))
+END

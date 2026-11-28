@@ -18,7 +18,10 @@ never asks an engine:
   - a publicized module is a module of the invocation of the module whose prelude declares it; an access clause
     invokes, heads first and in textual order, what is not invoked in its nest (its own text, the heads of its text,
     the access clauses around); every invocation elaborates the text anew in the environ of the declaration; the
-    postludes are elaborated in inverse order when the enclosed clause has yielded.
+    postludes are elaborated in inverse order when the enclosed clause has yielded;
+  - (X153; D80 as the owner extended it) a module declared in a range (a serial clause, a module's prelude) is made where
+    its definition is elaborated: an access clause that names it before that, and does not find it invoked, fails
+    (F-undefined-value) and ends the program; the call in the head of a module is not looked at (nor by the engines).
 Operands are taken left to right.
 
 `mutant (g, p)` gives a program once more with PUB taken from a publicized module of a unique indication that is
@@ -476,13 +479,15 @@ class Render:
 
 # ---------------------------------------------------------------------------------------------------------- the model
 class Budget(Exception): pass
+class Undefined(Exception):   # (X153) an access clause that names a module of a range whose definition is not elaborated yet
+    def __init__(s, m): s.m = m
 class Fr:
-    def __init__(s, parent): s.parent = parent; s.vars = {}; s.modes = {}; s.mods = {}; s.invoked = {}; s.ops = {}
+    def __init__(s, parent): s.parent = parent; s.vars = {}; s.modes = {}; s.mods = {}; s.invoked = {}; s.ops = {}; s.elab = set()
 class Inv:
     def __init__(s, m): s.m = m; s.frame = None; s.heads = []
 
 class Model:
-    def __init__(s): s.lines = []; s.ticks = 0; s.stats = {}
+    def __init__(s): s.lines = []; s.ticks = 0; s.stats = {}; s.failed = None; s.G = None
     def tick(s):
         s.ticks += 1
         if s.ticks > 60000 or len(s.lines) > 300: raise Budget()
@@ -549,6 +554,9 @@ class Model:
                     return None
                 return s.block(enc[2] if s.expr(enc[1], env) > 0 else enc[3], env)
             R = Fr(env); made = []
+            for n in revs[i]:   # (X153) the names of the clause are tested before anything is invoked
+                x, frm = s.find(env, "mods", n); key = (x.uid, id(frm))
+                if frm is not s.G and id(x) not in frm.elab and s.find_inv(env, key) is None: raise Undefined(x)
             for n in revs[i]:
                 inv = s.need(s.find(env, "mods", n), env, R, made); s.reveal(R, inv)
             v = go(i + 1, R)
@@ -566,6 +574,7 @@ class Model:
             elif k == "const": fr.vars[i[2]] = ["const", s.expr(i[3], fr)]
             elif k == "proc": fr.vars[i[2]] = ["proc", i, fr]
             elif k == "op": fr.ops[i[2]] = (i[4], i[3])   # (V12: priority, factor)
+            elif k == "mods": fr.elab.update(id(x) for x in i[2])   # (X153) the definitions are elaborated here
     def block(s, b, env):
         fr = Fr(env); s.items(b[1], fr, b[3], b[4])
         if len(b) > 5: s.stats["op.blocks"] = s.stats.get("op.blocks", 0) + len(b[5])
@@ -604,11 +613,14 @@ class Model:
         elif k == "acc": s.access(x, env)
         else: raise ValueError(k)
     def run(s, g, p):
-        G = Fr(None)
+        G = Fr(None); s.G = G
         for m in g.packets: G.mods[m.name] = (m, G)
         around, b = p
-        if around: s.access(("acc", [[m.name for m in around]], ("blk", b)), G)
-        else: s.block(b, G)
+        try:
+            if around: s.access(("acc", [[m.name for m in around]], ("blk", b)), G)
+            else: s.block(b, G)
+        except Undefined as u:
+            s.failed = u.m.name; s.stats["access before the definition (fails)"] = s.stats.get("access before the definition (fails)", 0) + 1
         return "".join(l + "\n" for l in s.lines)
 
 def make(seed, opts=()):

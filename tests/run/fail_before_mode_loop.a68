@@ -1,0 +1,12 @@
+COMMENT fail_before_mode_loop - (X153; D80) the mark of a mode declaration whose bound is a routine of its own is set anew
+  where its serial clause begins: in the second turn of a loop the routine that applies the mode is called before the
+  declaration of that turn and fails (the first turn printed 3), although the declaration was elaborated in the turn
+  before. COMMENT
+BEGIN
+  FOR i TO 2 DO
+    PROC make = INT: (Vec v; UPB v);
+    IF i = 2 THEN print ((whole (make, 0), new_line)) FI;
+    MODE Vec = [1 : (INT k := i + 1; k + 1)] INT;
+    print ((whole (make, 0), new_line))
+  OD
+END

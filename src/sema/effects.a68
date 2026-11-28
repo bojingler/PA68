@@ -27,6 +27,7 @@ DEF
                                    FLEX [1 : 0] INT lent_arg,           # per node: 1 for an actual parameter whose row is lent to the call (X83) #
                                    FLEX [1 : 0] INT early_of_node,      # per node: 1 where the slot read is tested for its declaration's elaboration (X140) #
                                    FLEX [1 : 0] INT early_decl,         # per declaration: 1 where an application of it may come before it (X140) #
+                                   FLEX [1 : 0] INT early_mode,         # per node: 1 at a mode declaration with a routine bound applied before it (X153) #
                                    FLEX [1 : 0] DIAGNOSTIC diagnostics);
 
   PUB PROC analyse_effects = (Program p, ModeTable t, IdentResult id, CoerceResult c) EffectsResult:
@@ -736,7 +737,52 @@ DEF
     OD;
     [1 : nn] INT text_of_node, mention_text, mention_first, mention_next, occ_next, reach_gen, early_of_node;
     FOR q TO nn DO text_of_node[q] := mention_text[q] := mention_first[q] := mention_next[q] := 0; occ_next[q] := reach_gen[q] := early_of_node[q] := 0 OD;
-    [1 : ndecls] INT occ_first, early_decl, all_first; FOR q TO ndecls DO occ_first[q] := early_decl[q] := all_first[q] := 0 OD;
+    COMMENT (X153; D80 as the owner extended it) a mode declaration whose declarer has a bound that is a routine of its own
+      (X42: the routines are made where the declaration is elaborated) takes part as a declaration of its own, numbered
+      behind the identifiers' (ndecls + k); its applications are the mode indications of actual declarers.  A bound is
+      looked for through rows and structures, not through other mode indications COMMENT
+    [] BOOL bound_is_routine = routine_bounds (nodes);
+    PROC routine_bound_in = (INT dn) BOOL:
+      IF dn = 0 THEN FALSE
+      ELIF kind OF nodes[dn] = nk_d_row THEN
+        BOOL any := FALSE; INT ch := first OF nodes[dn];
+        WHILE ch /= 0 DO
+          IF kind OF nodes[ch] = nk_d_bound THEN INT u := first OF nodes[ch]; WHILE u /= 0 DO IF bound_is_routine[u] THEN any := TRUE FI; u := next OF nodes[u] OD
+          ELIF routine_bound_in (ch) THEN any := TRUE
+          FI;
+          ch := next OF nodes[ch]
+        OD;
+        any
+      ELIF kind OF nodes[dn] = nk_d_struct THEN
+        BOOL any := FALSE; INT f := first OF nodes[dn];
+        WHILE f /= 0 DO IF routine_bound_in ((kind OF nodes[f] = nk_d_field | first OF nodes[f] | f)) THEN any := TRUE FI; f := next OF nodes[f] OD;
+        any
+      ELSE FALSE
+      FI;
+    [1 : nn] INT pseudo_of_md; FOR q TO nn DO pseudo_of_md[q] := 0 OD;
+    INT nmd := 0; FOR q TO nn DO IF kind OF nodes[q] = nk_mode_decl THEN IF routine_bound_in (first OF nodes[q]) THEN pseudo_of_md[q] := ndecls + (nmd +:= 1) FI FI OD;
+    [1 : nmd + 1] INT md_of_pseudo; FOR q TO nn DO IF pseudo_of_md[q] > 0 THEN md_of_pseudo[pseudo_of_md[q] - ndecls] := q FI OD;
+    INT nall = ndecls + nmd;
+    PROC early_node = (INT d) INT: (d > ndecls | md_of_pseudo[d - ndecls] | decl_node_of (d));   # the declaration's node #
+    PROC early_name = (INT d) STRING:   # what the declaration declares #
+      (d > ndecls | (sym OF nodes[md_of_pseudo[d - ndecls]] > 0 | symbols[sym OF nodes[md_of_pseudo[d - ndecls]]] | "?") | symbols[sym OF decls[d]]);
+    COMMENT the mode indications of actual declarers: of a generator and of a variable declaration, through rows (not their
+      bounds) and structures, not through mode declarations COMMENT
+    [1 : nn] BOOL in_actual; FOR q TO nn DO in_actual[q] := FALSE OD;
+    PROC mark_actual = (INT dn) VOID:
+      IF dn /= 0 THEN
+        INT k = kind OF nodes[dn];
+        IF k = nk_d_indicant THEN in_actual[dn] := TRUE
+        ELIF k = nk_d_row THEN INT ch := first OF nodes[dn]; WHILE ch /= 0 DO IF kind OF nodes[ch] /= nk_d_bound THEN mark_actual (ch) FI; ch := next OF nodes[ch] OD
+        ELIF k = nk_d_struct THEN INT f := first OF nodes[dn]; WHILE f /= 0 DO mark_actual ((kind OF nodes[f] = nk_d_field | first OF nodes[f] | f)); f := next OF nodes[f] OD
+        FI
+      FI;
+    FOR q TO nn DO
+      IF kind OF nodes[q] = nk_generator THEN mark_actual (first OF nodes[q])
+      ELIF kind OF nodes[q] = nk_variable_decl THEN INT u = first OF nodes[q]; IF u /= 0 THEN mark_actual (next OF nodes[u]) FI
+      FI
+    OD;
+    [1 : nall + 1] INT occ_first, early_decl, all_first; FOR q TO nall + 1 DO occ_first[q] := early_decl[q] := all_first[q] := 0 OD;
     [1 : nn] INT all_next; FOR q TO nn DO all_next[q] := 0 OD;   # every applied occurrence of a declaration of a serial clause #
     # a routine text, a format unit and a module (whose prelude an access clause elaborates where it invokes it) #
     PROC boundary = (INT n) BOOL: kind OF nodes[n] = nk_routine_text OR kind OF nodes[n] = nk_fmt_unit OR kind OF nodes[n] = nk_module_def;
@@ -753,25 +799,37 @@ DEF
             INT s = (g = 0 | 0 |: kind OF nodes[g] /= nk_declaration_group | 0 | parent[g]);
             (s = 0 | 0 |: kind OF nodes[s] = nk_serial | s | 0)
       END;
-    PROC slot_decl = (INT d) BOOL:   # an identity, variable or operation declaration of a serial clause, outside the standard environment #
-      BEGIN INT dn = decl_node_of (d);
+    PROC slot_decl = (INT d) BOOL:   # an identity, variable, operation or module declaration of a serial clause, outside the standard environment, or a mode declaration of one (X153) #
+      BEGIN INT dn = (d < 1 OR d > nall | 0 | early_node (d));
             IF dn <= 0 THEN FALSE
-            ELIF kind OF nodes[dn] /= nk_identity_decl AND kind OF nodes[dn] /= nk_variable_decl AND kind OF nodes[dn] /= nk_op_decl THEN FALSE
+            ELIF d > ndecls THEN (env_node[dn] | FALSE | serial_of (dn) /= 0)
+            ELIF kind OF nodes[dn] /= nk_identity_decl AND kind OF nodes[dn] /= nk_variable_decl AND kind OF nodes[dn] /= nk_op_decl AND kind OF nodes[dn] /= nk_module_def THEN FALSE
             ELIF env_node[dn] THEN FALSE
             ELSE serial_of (dn) /= 0
             FI
       END;
-    PROC applied_decl = (INT x) INT:   # the declaration an identifier or a formula applies, else 0 #
+    PROC applied_decl = (INT x) INT:   # the declaration an identifier, a formula, a module's name in a call or a mode indication of an actual declarer applies, else 0 #
       BEGIN INT k = kind OF nodes[x];
-            (k = nk_identifier | binding[x] |: k = nk_dyadic OR k = nk_monadic | operator_of[x] | 0)
+            IF k = nk_identifier THEN binding[x]
+            ELIF k = nk_dyadic OR k = nk_monadic THEN operator_of[x]
+            ELIF k = nk_module_name THEN   # (X153) the module's declaration (a module of a range has one, M2d-2) #
+              INT md = (named_module[x] < 1 OR named_module[x] > UPB module_def | 0 | module_def[named_module[x]]);
+              (md = 0 | 0 | decl_of_node[md])
+            ELIF k = nk_d_indicant THEN   # (X153) a mode with a routine bound, applied by an actual declarer #
+              IF NOT in_actual[x] THEN 0
+              ELSE INT m = (mode_of_node OF t)[x]; INT md = (m > 0 | decl OF modes[m] | 0);
+                   (md < 1 OR md > nn | 0 | pseudo_of_md[md])
+              FI
+            ELSE 0
+            FI
       END;
     BOOL any_candidate := FALSE;
     FOR x TO nn DO
       INT k = kind OF nodes[x];
-      IF k = nk_identifier OR k = nk_dyadic OR k = nk_monadic THEN   # (a formula applies its operator's declaration) #
+      IF k = nk_identifier OR k = nk_dyadic OR k = nk_monadic OR k = nk_d_indicant THEN   # (a formula applies its operator's declaration; an actual declarer its mode's, X153) #
         INT d = applied_decl (x);
         IF d > 0 THEN
-          INT dn = decl_node_of (d);
+          INT dn = early_node (d);
           IF (dn > 0 | kind OF nodes[dn] = nk_identity_decl OR kind OF nodes[dn] = nk_op_decl | FALSE) THEN
             INT u = first OF nodes[dn]; IF is_text (u) THEN mention_text[x] := u FI
           FI;
@@ -785,7 +843,14 @@ DEF
         FI
       ELIF k = nk_module_name THEN   # a call of a module: its prelude is elaborated there #
         INT md = (named_module[x] < 1 OR named_module[x] > UPB module_def | 0 | module_def[named_module[x]]);
-        IF md /= 0 THEN mention_text[x] := md FI
+        IF md /= 0 THEN mention_text[x] := md FI;
+        INT d = applied_decl (x);   # (X153) and the module's declaration is applied there: a module of a range is made where it is defined #
+        IF (d > 0 | slot_decl (d) | FALSE) THEN
+          INT dn = early_node (d); all_next[x] := all_first[d]; all_first[d] := x;
+          INT s = serial_of (dn);
+          BOOL before = (dfs_in[x] < dfs_in[dn] | inside (s, x) | FALSE);
+          IF before THEN occ_next[x] := occ_first[d]; occ_first[d] := x; any_candidate := TRUE FI
+        FI
       ELIF k = nk_routine_text OR k = nk_fmt_unit THEN
         INT pn = parent[x];
         BOOL ascribed = (pn = 0 | FALSE |: kind OF nodes[pn] = nk_identity_decl OR kind OF nodes[pn] = nk_op_decl | first OF nodes[pn] = x | FALSE);
@@ -803,7 +868,7 @@ DEF
       FI;
     PROC pos_of = (INT n) STRING: BEGIN TOKEN tt = toks[tok OF nodes[n]]; whole (line OF tt, 0) + ":" + whole (column OF tt, 0) END;
     PROC warn_before = (INT x, INT d, INT via) VOID:
-      BEGIN STRING name = symbols[sym OF decls[d]]; STRING at = " (declared at " + pos_of (decl_node_of (d)) + ")";
+      BEGIN STRING name = early_name (d); STRING at = " (declared at " + pos_of (early_node (d)) + ")";
             IF via = 0 THEN warn (x, "W-before", name + at + " is applied before its declaration is elaborated: its value is undefined (RR 4.8.2.b)")
             ELSE STRING routine = (kind OF nodes[x] = nk_identifier | "the routine " + symbols[sym OF nodes[x]]
                                    |: kind OF nodes[x] = nk_dyadic OR kind OF nodes[x] = nk_monadic | "the operator " + symbols[sym OF decls[operator_of[x]]]
@@ -813,9 +878,9 @@ DEF
       END;
     IF any_candidate THEN
       [1 : nn] INT queue; INT gen := 0;
-      FOR d TO ndecls DO
+      FOR d TO nall DO
         IF occ_first[d] /= 0 THEN
-          INT dn = decl_node_of (d); INT s = serial_of (dn); INT act = text_of_node[s]; INT last = dfs_out[dn];
+          INT dn = early_node (d); INT s = serial_of (dn); INT act = text_of_node[s]; INT last = dfs_out[dn];
           PROC early_by = (BOOL calls_only, BOOL tell) BOOL:   # whether d has an early site, through calls alone or through any mention #
             BEGIN gen +:= 1; INT head := 0, tail := 0;
                   PROC reach = (INT u) VOID: IF reach_gen[u] /= gen THEN reach_gen[u] := gen; queue[tail +:= 1] := u FI;
@@ -910,14 +975,14 @@ DEF
             IF kind OF nodes[g] = nk_declaration_group THEN
               INT dn := first OF nodes[g];
               WHILE dn /= 0 DO
-                INT d = decl_of_node[dn];
+                INT d = (kind OF nodes[dn] = nk_mode_decl | pseudo_of_md[dn] | decl_of_node[dn]);   # (X153: a mode declaration too) #
                 IF (d < 1 | FALSE | slot_decl (d) AND dfs_in[j] < dfs_in[dn] AND may <= dfs_out[dn]) THEN
                   BOOL applied := FALSE; INT x := all_first[d];
                   WHILE x /= 0 DO IF (inside (s, x) | dfs_in[x] > dfs_out[dn] | FALSE) THEN applied := TRUE FI; x := all_next[x] OD;
                   IF applied THEN
                     mark_all (d, s);
                     IF seen <= dfs_out[dn] AND body_of_node[j] = 0 AND body_kind[j] = 0 THEN
-                      warn (j, "W-before", symbols[sym OF decls[d]] + " (declared at " + pos_of (dn) + ") may be applied before its declaration is elaborated: the jump to "
+                      warn (j, "W-before", early_name (d) + " (declared at " + pos_of (dn) + ") may be applied before its declaration is elaborated: the jump to "
                                            + symbols[sym OF decls[dl]] + " passes over it (RR 4.8.2.b)")
                     FI
                   FI
@@ -930,8 +995,9 @@ DEF
         FI
       FI
     OD;
+    [1 : nn] INT early_mode; FOR q TO nn DO early_mode[q] := (pseudo_of_md[q] = 0 | 0 | early_decl[pseudo_of_md[q]]) OD;
     (body_kind, cap_first, cap_count, cap_decl[1 : ncaps], cap_rule[1 : ncaps], cap_mode[1 : ncaps], captured_of_node, body_of_node, lent_arg,
-     early_of_node, early_decl, diags[1 : nd])
+     early_of_node, early_decl[1 : ndecls], early_mode, diags[1 : nd])
   END;
   SKIP
 FED

@@ -484,7 +484,8 @@ A program declares modules in the program, in routines (also ones that call them
 of other modules and in the enclosed clauses of access clauses; with heads that call modules of the same range, of
 the ranges around and of packets, with and without `PUB`; with variables, constants, strings and routines, preludes
 that print and postludes; every second module declared in a prelude is publicized (`PUB MODULE`) and accessed by
-the accessors of the module around it; and it accesses them wherever it likes, also textually before the declaration and in the
+the accessors of the module around it; and it accesses them wherever it likes, also textually before the declaration (where such an
+access is elaborated before the definition the model ends the program, as the engines do: X153) and in the
 constituents of parallel clauses. Texts jump out of access clauses, to `fin` and to `stop`. A module of a range may
 hide a packet's module of its indication. Every third program has packet modules of its own with modules in their
 preludes, every third parallel clauses whose constituents jump.
@@ -532,7 +533,8 @@ priority of such a word, which a revelation inside hides, and formulas `(x OP l 
 shows which declaration and which priority were taken (the parser needs the priority before it can parse: that is
 the identification of the tokens). Heads call siblings, the module around and publicized modules, with and without
 `PUB`; access clauses call what is seen where they stand, in one revelation or a chain of two, around a closed
-clause, a loop or a choice, also textually before the declaration. A program has one or two packets of its own,
+clause, a loop or a choice, also textually before the declaration (ending the program where it is elaborated before the definition,
+X153). A program has one or two packets of its own,
 found by their names; every second program is given them. Where a program has a publicized module of an
 indication of its own that is called through a revelation, the program is written once more without that `PUB`,
 and the reference interpreter must refuse that text (`E-MOD-2` for a module of that declaration); and where a
@@ -577,12 +579,15 @@ programs; `stack`, packet modules on the stack written beside each program, 466 
 invocation, plain values, values older than the invocation, by twelve ways). The judge is the reviews': a program
 `leak_*` ends with status 1 and `F-scope` on every engine and never writes the line it would write with the value;
 a program `plain_*` ends with status 0 on every engine with the reference interpreter's output, in which its wanted
-line stands; no engine may die.
+line stands; no engine may die. The 34 programs of the way `behind` call a routine whose access clause invokes the
+module before its definition is elaborated: since X153 (D80, the review's h63) each ends with status 1 and
+`F-undefined-value` naming the module on every engine, whatever it takes out, and never writes that line.
 
 `make check-modlife` runs 60 of the 1484 programs (chosen by the seed) on the reference interpreter, both compiled
 engines, the optimised native one and the interactive engine; `make fuzz-modlife SEED=n COUNT=n` others (`COUNT=0`
 every one, as the nightly does, also with the optimiser through C and under the collector's stress mode). On the
-build before V12 every one of the 1484 passes on those seven configurations. Of the 142 planted defects of the module
+build before V12 every one of the 1484 passes on those seven configurations (with the judge of before X153 for
+the 34 of `behind`). Of the 142 planted defects of the module
 slices, 240 of the programs tell 26, three of them alone (a module on the stack whose range is taken for the run's, a
 yield of an access clause that is not checked or not judged).
 

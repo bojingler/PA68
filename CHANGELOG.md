@@ -5,9 +5,32 @@ sentences, those of the days before a line, older work a line for a work package
 the message of its commit (`git show <hash>`; a subject begins with the slice's name, so `git log --grep='^X34:'`
 finds one), and what stays true is in `doc/` and `spec/`. What comes next is in `ROADMAP.md`.
 
+## 2026-11-28
+
+- **X153**: the foreign interface's lowering, and a failure that names the identifier.  A C function marked `BLOCKING`
+  that writes into a row value it was given faulted natively where the value was a denotation: the hole `blocking
+  begin` now makes the copies of the call's row values before its own call, and `blocking end` gives them back behind
+  its call, so only the call stands in the bracket (through C the copy had been made inside it).  Which call lends
+  the whole row behind the name of an element is one decision: the lowering's mark `lend-row`, written for every
+  element mode and naming its argument, which the reference engine reads, so `pa68run --opt` lends one element
+  behind an identity the optimiser put in place, as the plain engine does.  `F-undefined-value` of an application
+  before its declaration names the identifier or the operator, on every engine.  An assignation to an object of
+  C's whose destination is written as the object's identifier or a selection from it leaves zeros in the object's
+  bytes that are no value (D72 as the owner decided it): the instruction `c-clean`, decided at compile time; a name
+  of the object that travels is an ordinary store.  What a C function writes into a row value is lost on every engine
+  also where the value is the program's own (an identity of a variable's value, a parameter, a variable's value the
+  optimiser keeps in a slot: D83 made true); a copy is handed unless the value is fresh for the call (made for it, taken by nothing else, no label
+  between: a value made once before a loop is copied at every turn).  Behind a call
+  that was lent a whole row, every truth value of the row is 0 or 1 again (the named element alone was).  An
+  identifier declared as a hole onto C and called before its declaration is elaborated fails (it went through).
+  The IR verifier asks the name of the hole between a mark and its call.  D80 as the owner extended it: a module
+  declared in a range and a mode whose bound is a routine of its own, applied before the declaration is elaborated,
+  are warned where the compiler sees it and fail where they are applied, named, on every engine (the module
+  generators' models know it; a test of M2d that accessed modules before their definitions accesses them behind).
+
 ## 2026-11-27
 
-- **M2e**: modules on the stack and bodies in the lowering.  A module whose storage is laid out for the run has the
+- **M2e** `b1a1daa`: modules on the stack and bodies in the lowering.  A module whose storage is laid out for the run has the
   scope of its invocation (Companion M 3.4 (5)): a name of it yielded out of the access clause is `F-scope`; the
   modules one clause invokes (its heads' included) share one age (LB 3.6.2.c), on the stack each stays newer than
   the one before (spec/modules.md 11).  A routine text over what the modules of its access clause declare has the
@@ -116,58 +139,15 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-23
 
-- **X144** `fb722d9`: a union written with one constituent (`UNION (INT)`) is `E-MODE-103` at its declarer, as one written with
-  a mode twice is (RR 4.6.1.s: two modes at least); it was taken without a word. `tests/run/fail_union_single.a68`
-  (a variable, a mode declaration, a parameter); behind an error of the parser, which may break a union into one
-  constituent, nothing is said of it (`fail_union_broken.a68`, found by the A/B of the front end in a mutant). No
-  program of ours or of the corpora wrote one.
-- **X143** `938deec`: the run wrappers hand the words behind the program's file to the program. `pa68nrun` and `pa68crun`
-  gave every word to the compiler, which refused a second operand, so a program compiled first got no arguments
-  where `pa68run`, `pa68i` and `pa68jrun` handed them on (X93). They read switches before the file only now (a
-  switch with a value takes the word behind it; the word behind a lone `--` is the file; a lone dash is a name), and
-  `options-check.py` asks every engine to hand a program `one -o --help -L 'two words'` and holds the wrappers' list
-  of the switches with a value to the compiler's table.
-- **X142** `d226fb3`: the checks set by a pragmat (spec/observability.md O-4.1). `PR check LIST PR` sets the checks as
-  `--check=LIST` does, read after the command line and holding for the whole compilation wherever it stands; a name
-  that the switch does not take is `E-SYN-52`. Run tests in front of the program and inside it (every engine then
-  agrees on an overflow that the compilers did not check and the interpreters did), and a session transcript.
-- **X141** `46f4ebe`: the names of `--check` that switch nothing go (D78). `nil`, `scope`, `undefined`, `isolation` and
-  `assert` were taken by `pa68c`, `pa68run` and `pa68i` and set fields of the check set that nothing read: what they
-  name is checked always. A tool refuses them now as any name it does not know (status 2, "unknown check"); the
-  check set is `bounds`, `overflow` and `real`, the help names the whole list, `options-check.py` asks every tool
-  that takes the switch to refuse each of the five.
-- **V11** `16885c7`: the check's first half shortened. The full-output check (`fullout-check.py`, X121) ran its 125 runs one
-  after the other and the rows check (`rows-check.py`, X86) its 16 compilations: both go side by side now, each run
-  in a directory of its own, the findings in the order they had (91 s to 7, 93 s to 69). `check-lib` moved into the
-  second half: in a validation the first half took 12 minutes and the second 6.
-- **X139** `e0bafcc`: foreign soundness, Alpha change IV (D83). What a C function writes into a value it was given is lost, on
-  every engine: a row value whose elements are not the program's own (a denotation, which lies in storage that cannot
-  be written, and what shares its storage) is handed to C as a copy by both compiled engines (`pa_x_c_own_row`, by
-  X100's `c_ours`; the native engine faulted, and still does for a function marked BLOCKING, in the roadmap). And the
-  truth values behind a name are made 1 after a call only where the function left a byte other than 0 or 1: the name
-  of a C constant holding a truth value, given to a function that reads it, ended a compiled program. The specification
-  says both (3.2) and shows a function that is meant to write (9). `tests/ffi/written.a68`.
-- **X138** `d51d62c`: a jump into a module's prelude when the prelude is done fails with `F-scope` at the jump, on every engine.
-  A routine of the prelude that jumps to a label of the prelude stays in scope while the invocation lives (the module's
-  environ outlives the prelude), and the engines took a later jump three ways: the reference engine failed with
-  `F-implementation`, the native engine and the session went back into the prelude, the C path aborted in the C
-  library's check of `longjmp`. The lowering gives a module whose prelude holds a label a slot that says whether the
-  prelude is running (both forms: elaborated once, and on the stack), and a jump from another routine to such a label
-  tests it; the failure is `io_fail` of a class of its own, which no one had emitted.
-- **X137** `a99c0f3`: a clean nightly, Alpha change V. The GNU profile of the generated programs makes no routine that yields a
-  routine text: GNU Algol 68 calls such a text through a trampoline on its maker's stack after later calls have
-  written over it, and every one of the 37 programs of 300 whose executable died by a signal in the nightly of
-  2026-11-22 had one (the made routine is declared directly there, with the same draws: the other profiles keep their
-  programs). `fuzz-check.py` writes its lines as they come and does not reduce a disagreement in which every engine
-  agrees and an oracle alone died by a signal (the nightly's GNU lane had spent its two hours on that); `matrix.py`
-  ends a step with its whole process group at its limit (it ended `make`, and the checker below ran on).
-- **X136** `a4e310b`: module identification, the first half of Alpha change II. A mode indication, an operator or a priority
-  declared in a range hides a module of the same bold word around that range (RR 7.1.1, 7.2.1; Companion M 2): an
-  access clause there that names it is `E-MOD-19`, and the module's bold words are not revealed to it (by the nodes,
-  `named_modules` and a row `hidden` of the module facts; by the tokens, `module_named`). It used to find the module
-  outside. No access clause names `STANDARD` or `GA68` (`E-MOD-18`): a module of a program's named `Standard` in
-  `standard.a68` was taken for the standard environment without a word, and the program then missed its declarations.
-  `JIT`, which the compiler's own texts access, may be named and invokes nothing, as before.
+- **X144** `fb722d9`: a union written with one constituent is E-MODE-103
+- **X143** `938deec`: the run wrappers hand the words behind the file to the program
+- **X142** `d226fb3`: the checks set by a pragmat (O-4.1)
+- **X141** `46f4ebe`: the names of --check that switch nothing go (D78)
+- **V11** `16885c7`: the check's first half shortened
+- **X139** `e0bafcc`: what a C function writes into a value is lost on every engine
+- **X138** `d51d62c`: a jump into a module's prelude when it is done is F-scope
+- **X137** `a99c0f3`: a clean nightly: the GNU profile without makers of routines
+- **X136** `a4e310b`: bold words of other kinds hide a module; STANDARD is no module
 
 ## 2026-11-22
 

@@ -1676,28 +1676,36 @@ static inline int c_ours(const void *p, int64_t scope) {
   const char *q = p;
   return scope != 0 || pa68_gc_in_use(p) || (q >= c_primal[0][0] && q < c_primal[0][1]) || (q >= c_primal[1][0] && q < c_primal[1][1]);
 }
-/* (X139, D83) a row value handed to a C function by value: where its elements are not the program's own (a denotation's,
-   which lies in storage that cannot be written, and what shares that storage: a trim, an identity of it), the
-   function is given a copy of them: words are the first element (an address), their number and the stride in
-   elements, as the emitted text has worked them out; the first and the stride are replaced, and the copy is the
-   caller's to free behind the call (NULL: none was made).  What the function writes into a value is lost, on every
-   engine (spec 3.2): the reference interpreter writes into a copy and drops it.  Every other row value that reaches a
-   call is a block of the collector (a value is a snapshot) and is lent where it lies.  The copy is malloc's: a
-   collection may run beside a call that may wait, and nothing but this frame holds the copy */
-void *pa_x_c_own_row(int64_t *words, int64_t esize) {
+/* (X139, X153, D83) a row value handed to a C function by value: unless the emitted text found it fresh for the call (IR's
+   fresh_for_call: made for the argument and held by nothing else), the function is given a copy of its elements, so
+   that what it writes is lost, on every engine (spec 3.2; the reference interpreter writes into a copy and drops it):
+   words are the first element (an address), their number and the stride in elements, as the emitted text has worked
+   them out; the first and the stride are replaced, and the copy is the caller's to free behind the call (NULL: none
+   was made, a row without elements).  The copy is malloc's: a collection may run beside a call that may wait, and
+   nothing but this frame holds the copy */
+void *pa_x_c_copy_row(int64_t *words, int64_t esize) {
   const char *first = (const char *)(intptr_t)words[0]; int64_t n = words[1], st = words[2];
-  if (n <= 0 || esize <= 0 || c_ours(first, 0)) return NULL;
+  if (n <= 0 || esize <= 0) return NULL;
   char *copy = (char *)malloc((size_t)n * (size_t)esize);
   if (!copy) { pa_write_cstr(2, "pa68: error F-resource-exhaustion: out of memory\n"); pa68_sys_exit(71); }
-  for (int64_t k = 0; k < n; k++) memcpy(copy + k * esize, first + k * st * esize, (size_t)esize);
+  if (st == 1) memcpy(copy, first, (size_t)n * (size_t)esize);                  /* (X153: one copy where the elements follow each other) */
+  else switch (esize) {   /* (X153, the second review) moves of a size the C compiler sees; memcpy is fortified (a call of
+                             __memcpy_chk an element, the copy's size being known at run time only) */
+    case 1: for (int64_t k = 0; k < n; k++) __builtin_memcpy(copy + k, first + k * st, 1); break;
+    case 2: for (int64_t k = 0; k < n; k++) __builtin_memcpy(copy + 2 * k, first + k * st * 2, 2); break;
+    case 4: for (int64_t k = 0; k < n; k++) __builtin_memcpy(copy + 4 * k, first + k * st * 4, 4); break;
+    case 8: for (int64_t k = 0; k < n; k++) __builtin_memcpy(copy + 8 * k, first + k * st * 8, 8); break;
+    case 16: for (int64_t k = 0; k < n; k++) __builtin_memcpy(copy + 16 * k, first + k * st * 16, 16); break;
+    default: for (int64_t k = 0; k < n; k++) memcpy(copy + k * esize, first + k * st * esize, (size_t)esize);
+  }
   words[0] = (int64_t)(intptr_t)copy; words[2] = 1;
   return copy;
 }
 /* the same for the C emitter's descriptor of one dimension (data, offset, lower and upper bound, stride in bytes) */
-void *pa_x_c_own_row1(int64_t *d, int64_t esize) {
+void *pa_x_c_copy_row1(int64_t *d, int64_t esize) {
   int64_t n = d[3] < d[2] ? 0 : d[3] - d[2] + 1;
   int64_t words[3] = { d[0] + d[1], n, esize > 0 ? d[4] / esize : 1 };
-  void *copy = pa_x_c_own_row(words, esize);
+  void *copy = pa_x_c_copy_row(words, esize);
   if (copy) { d[0] = words[0]; d[1] = 0; d[4] = esize; }
   return copy;
 }
@@ -1725,6 +1733,10 @@ void pa_x_c_pad(void *p, int64_t scope, const int32_t *ranges) {         /* what
   if (!c_ours(p, scope)) return;                                        /* an object of C's: its bytes are C's */
   c_clean(p, ranges);
 }
+/* (X153; D72 as the owner decided it, 2026-11-27) an object of C's that the program has assigned, by the identifier of the
+   object's name or a selection from it (io_c_clean): its bytes that are no value are zeros for the C functions that read it,
+   looked at and written where they are not zero.  The assignation has written the object: it is no constant */
+void pa_x_c_pad_object(void *p, const int32_t *ranges) { if (p) c_clean(p, ranges); }
 /* n values, st bytes from one to the next.  One run of at most eight bytes (a long real's six, the gap of most
    structures) is two loads and a test an element: the run's first bytes and its last, which overlap in between */
 #define C_CLEAN_RUN(L, T) case L: for (int64_t k = 0; k < n; k++, e += st) { T first, last; memcpy(&first, e + off, sizeof first); memcpy(&last, e + off + L - sizeof last, sizeof last); if (first | last) memset(e + off, 0, L); } return;
@@ -1755,6 +1767,23 @@ static void c_pad_dim(char *e, const int64_t *lw, int64_t dims, int64_t d, const
   int64_t n = pa_elems(lw[d], lw[dims + d]), st = lw[2 * dims + d];
   if (d + 1 == dims) c_clean_elems(e, n, st, ranges);
   else for (int64_t k = 0; k < n; k++) c_pad_dim(e + k * st, lw, dims, d + 1, ranges);
+}
+/* (X153) behind a call that was lent the whole row (lend-row with c = 1): every truth byte of every element is 1 where the
+   function left another byte than 0 or 1, and is not written otherwise (a row lent whole is the program's own storage,
+   never a C object, so a store of the byte that is there would change nothing a program can see: kept so that a clean
+   row is only read, as X100's passes do; the planted defect rt_truths_all of defects_x153c.py).  offs: the number of the
+   truth values in an element, then the byte offset of each */
+static void c_truths_dim(char *e, const int64_t *lw, int64_t dims, int64_t d, const int32_t *offs) {
+  int64_t n = pa_elems(lw[d], lw[dims + d]), st = lw[2 * dims + d];
+  for (int64_t k = 0; k < n; k++, e += st) {
+    if (d + 1 < dims) c_truths_dim(e, lw, dims, d + 1, offs);
+    else for (int32_t j = 0; j < offs[0]; j++) { unsigned char *b = (unsigned char *)e + offs[1 + j]; if (*b > 1) *b = 1; }
+  }
+}
+void pa_x_c_truths_around(const void *desc, int64_t dims, const int32_t *offs) {   /* (the row's descriptor, of dims dimensions) */
+  const pa_row1 *h = desc;
+  if (!h) return;
+  c_truths_dim(h->data + h->off, h->lw, dims, 0, offs);
 }
 void pa_x_c_pad_around(const void *desc, int64_t dims, int64_t scope, const int32_t *ranges) {   /* (a name of the row, with its scope: the nil name was refused at the slice before this) */
   const pa_row1 *h = desc;

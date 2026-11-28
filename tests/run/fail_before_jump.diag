@@ -1,2 +1,2 @@
 fail_before_jump.a68:6:12: warning W-before: x (declared at 7:7) may be applied before its declaration is elaborated: the jump to shown passes over it (RR 4.8.2.b)
-fail_before_jump.a68:8:34: error F-undefined-value: an identifier or an operator applied before its declaration is elaborated in task main
+fail_before_jump.a68:8:34: error F-undefined-value: the identifier x is applied before its declaration is elaborated in task main

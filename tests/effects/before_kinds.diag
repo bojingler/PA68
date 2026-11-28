@@ -1,0 +1,7 @@
+before_kinds.a68:19:11: warning W-before: LATER (declared at 24:3) may be applied before its declaration is elaborated, through the routine m1 (RR 4.8.2.b)
+before_kinds.a68:19:68: warning W-before: VEC (declared at 20:8) may be applied before its declaration is elaborated, through the routine r9 (RR 4.8.2.b)
+before_kinds.a68:19:63: warning W-before: VEC (declared at 20:8) may be applied before its declaration is elaborated, through the routine r8 (RR 4.8.2.b)
+before_kinds.a68:19:21: warning W-before: VEC (declared at 20:8) may be applied before its declaration is elaborated, through the routine r2 (RR 4.8.2.b)
+before_kinds.a68:19:16: warning W-before: VEC (declared at 20:8) may be applied before its declaration is elaborated, through the routine r1 (RR 4.8.2.b)
+before_kinds.a68:19:26: warning W-before: PAIR (declared at 21:8) may be applied before its declaration is elaborated, through the routine r3 (RR 4.8.2.b)
+before_kinds.a68:19:31: warning W-before: ROWS (declared at 22:8) may be applied before its declaration is elaborated, through the routine r4 (RR 4.8.2.b)

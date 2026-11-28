@@ -1,0 +1,27 @@
+COMMENT before_kinds - (X153; D80 as the owner extended it) which applications of a module declared in a range and of a mode
+  whose bound is a routine of its own the effects pass tests for the elaboration of their declarations (the dump's
+  "tested" lines; the warnings in before_kinds.diag): a module's name in an access clause; a mode indication of a
+  variable declaration, of a generator, of a structure and a row in such a declarer; a mode declared as a structure
+  or a row of rows with the bound inside.  Not tested: a mode with plain
+  bounds, a formal declarer, a mode applied through another mode declaration (not looked at: ROADMAP), anything
+  applied behind its declaration.  Not run (the calls before the declarations would fail). COMMENT
+BEGIN
+  PROC m1 = INT: ACCESS Later (v);
+  PROC r1 = INT: (Vec x; UPB x);
+  PROC r2 = INT: UPB HEAP Vec;
+  PROC r3 = INT: (Pair p; UPB b OF p);
+  PROC r4 = INT: (Rows q; UPB q[1]);
+  PROC r5 = INT: (Flat f; UPB f);
+  PROC r6 = (Vec v) INT: UPB v;
+  PROC r7 = INT: (Outer o; UPB o[1]);
+  PROC r8 = INT: (STRUCT (INT a, Vec b) s; UPB b OF s);
+  PROC r9 = INT: ([1 : 2] Vec rv; UPB rv[2]);
+  INT a = m1 + r1 + r2 + r3 + r4 + r5 + r6 ((1, 2, 3)) + r7 + r8 + r9;
+  MODE Vec = [1 : (INT k := 2; k + 1)] INT, Flat = [1 : 3] INT;
+  MODE Pair = STRUCT (INT a, [1 : (INT k := 2; k + 1)] INT b);
+  MODE Rows = [1 : 2] [1 : (INT k := 2; k + 1)] INT;
+  MODE Outer = [1 : 2] Vec;
+  MODULE Later = DEF PUB INT v = 5; SKIP FED;
+  Vec late;
+  print ((whole (a + m1 + UPB late, 0), new_line))
+END

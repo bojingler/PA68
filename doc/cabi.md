@@ -412,8 +412,12 @@ that a C function handed out, also behind a row that was made of such a name. Th
 lock (`pa68_gc_in_use`; the loader, asked at first, has one lock for every thread and took 60 ns a call from
 four workers on): a structure behind a name of the heap costs 7.1 ns natively and 5.5 through C a call where it cost 3.0 and 1.5, one element
 of a heap row through an identity 7.3 ns natively and 5.7 through C for 3.2 and 1.8, and the bodies of a parallel loop pay 1.5 to 1.8 times a
-variable's name for a name of the heap at 1, 4, 16 and 64 workers (`tests/tools/rowpass-check.py` bounds it). Before a call that may wait the pass stands before `blocking begin`: between the two holes the text has the
-one call and nothing of the runtime (`tests/tools/waits-check.py`, `cpad-check.py`). The C text has the copy
+variable's name for a name of the heap at 1, 4, 16 and 64 workers (`tests/tools/rowpass-check.py` bounds it). Before a call that may wait the pass stands before `blocking begin`, and so do the copies of
+row values that are not fresh for the call (D83, `fresh_for_call` in `src/ir/ir.a68`) and, through C, the runtime's copies of values (X153): between the two holes the
+text has the one call and nothing of the runtime (`tests/tools/waits-check.py` reads the native and the C text, `cpad-check.py`); the copies
+are given back behind `blocking end`. An object of C's that the program assigns by its identifier or a selection from it
+(`spec/foreign_interface.md` §2.1) has those bytes made zeros behind the assignation (`c-clean`, `pa_x_c_pad_object`):
+The price where it applies is a call of the runtime behind the assignation: 1.5 ns natively and 1.1 ns through C for a structure of sixteen bytes, 1.4 ns natively and 2.8 ns through C for a long real (10^7 assignations, X153); every other store is the text it was. The C text has the copy
 of a value made and cleared by the runtime (`pa_x_c_value`) and hands that over: a structure of more than
 sixteen bytes as an array of bytes of its size and alignment, a long double as a structure of itself. Cleared
 in the C text itself the copy was not safe: no C standard says that a compiler hands a variable over as it
@@ -428,8 +432,9 @@ lowering writes `lend-row` before the call (`doc/ir.md`), and both emitters make
 `pa_x_c_pad_around`, which walks every element of a row of any number of dimensions. The price is a pass over the
 row at every such call: 0.24 µs for a row of 1000 padded structures, 0.21 ms for 10^6 (5 ns and 5 µs before), and a
 loop that gives each element of a long row to a function so is quadratic (10^5 elements: 2.2 s on top, measured). The way
-out is the reference engine's own distinction: a name through an identity (`REF S e = row[i]; c (e)`) is one
-element, 5.2 ns natively, 3.3 through C a call (`tests/tools/rowpass-check.py` counts both and bounds them).
+out is the same distinction on every engine, the lowering's (X153: the reference engine reads the mark): a name
+through an identity (`REF S e = row[i]; c (e)`) is one element, 5.2 ns natively, 3.3 through C a call
+(`tests/tools/rowpass-check.py` counts both and bounds them), also under `pa68run --opt`.
 
 A name and a row lend storage to the function for the call (`spec/foreign_interface.md` §4.1). A name is its pointer
 word: `(M *)v.p` in C, the first word of the name natively. A row is three arguments: `(M *)(d.data + d.off)`, the

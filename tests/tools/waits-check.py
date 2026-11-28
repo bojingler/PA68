@@ -14,7 +14,11 @@ program itself:
     a helper thread runs there, on the constituent's stack (F6b-2);
   - a function named by --plain is called outside every such bracket;
   - there are at least --min bracketed calls.
-Usage: waits-check.py --compiler "PA68C --native [options]" --waits NAME,... [--plain NAME,...] [--min N] FILE"""
+With --c-compiler (X153) the C text of the program is read as well: between a statement `pa_h_blocking_begin();` and its
+`pa_h_blocking_end();` stands one call of a C function (`pa_f_N (`, declared there) and nothing of the runtime (no
+`pa_x_` routine, no `free` or `malloc`, no poll): the copy of a row value that is not the program's own is made before
+the bracket and given back behind it there too.
+Usage: waits-check.py [--compiler "PA68C --native [options]"] [--c-compiler "PA68C [options]"] --waits NAME,... [--plain NAME,...] [--min N] FILE"""
 import argparse, os, re, resource, subprocess, sys, tempfile
 from limited import run_limited
 
@@ -28,17 +32,21 @@ def roomy_stack():
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--compiler", required=True); ap.add_argument("--waits", required=True); ap.add_argument("--plain", default="")
+    ap.add_argument("--compiler", default=None); ap.add_argument("--waits", required=True); ap.add_argument("--plain", default="")
     ap.add_argument("--min", type=int, default=1); ap.add_argument("--timeout", type=int, default=600, help="seconds for the compiler")
+    ap.add_argument("--c-compiler", default=None, help="the compiler that writes the C text (pa68c without --native); without --compiler the C text alone is read")
     ap.add_argument("file")
     a = ap.parse_args()
+    if not a.compiler and not a.c_compiler: sys.exit("waits-check.py: --compiler, --c-compiler or both")
     waits = set(n for n in a.waits.split(",") if n); plain = set(n for n in a.plain.split(",") if n)
-    with tempfile.TemporaryDirectory() as d:
-        out = os.path.join(d, "text.s")
-        p = run_limited(a.compiler.split() + ["-o", out, a.file], a.timeout, preexec_fn=roomy_stack)
-        if p.returncode != 0 or not os.path.exists(out):
-            print(f"waits: the compiler failed on {a.file} (status {p.returncode})\n{p.stderr[:400]}"); sys.exit(1)
-        lines = open(out).read().split("\n")
+    lines = []
+    if a.compiler:
+        with tempfile.TemporaryDirectory() as d:
+            out = os.path.join(d, "text.s")
+            p = run_limited(a.compiler.split() + ["-o", out, a.file], a.timeout, preexec_fn=roomy_stack)
+            if p.returncode != 0 or not os.path.exists(out):
+                print(f"waits: the compiler failed on {a.file} (status {p.returncode})\n{p.stderr[:400]}"); sys.exit(1)
+            lines = open(out).read().split("\n")
     bad = []; bracketed = 0; routines = 0
     i = 0
     while i < len(lines):
@@ -66,10 +74,34 @@ def main():
             elif inside and "%fs:" in t: bad.append(f"{where}: the state of the thread is touched between a begin and its end: {t[:60]}")
         if inside: bad.append(f"{where}: a begin without its end")
         i = j
-    if routines == 0: bad.append("no routine of the program in the native text")
-    if bracketed < a.min: bad.append(f"{bracketed} bracketed calls, at least {a.min} expected")
+    if a.compiler and routines == 0: bad.append("no routine of the program in the native text")
+    if a.compiler and bracketed < a.min: bad.append(f"{bracketed} bracketed calls, at least {a.min} expected")
+    c_brackets = 0
+    if a.c_compiler:
+        with tempfile.TemporaryDirectory() as d:
+            out = os.path.join(d, "text.c")
+            p = run_limited(a.c_compiler.split() + ["-o", out, a.file], a.timeout, preexec_fn=roomy_stack)
+            if p.returncode != 0 or not os.path.exists(out): bad.append(f"the C compiler failed (status {p.returncode})")
+            else:
+                inside = False; calls = 0; at = 0
+                for k, t in enumerate(open(out, errors="replace").read().split("\n")):
+                    t = t.strip()
+                    if t == "pa_h_blocking_begin();":
+                        if inside: bad.append(f"C text line {k + 1}: a begin inside a begin")
+                        inside = True; calls = 0; at = k + 1
+                    elif t == "pa_h_blocking_end();":
+                        if not inside: bad.append(f"C text line {k + 1}: an end without a begin")
+                        elif calls != 1: bad.append(f"C text line {at}: {calls} calls of a C function between a begin and its end")
+                        else: c_brackets += 1
+                        inside = False
+                    elif inside:
+                        if not t.startswith("extern "): calls += len(re.findall(r"\bpa_f_\d+\(", t))
+                        for word in ("pa_x_", "free(", "malloc(", "pa_gc_pending"):
+                            if word in t: bad.append(f"C text line {k + 1}: {word.rstrip('(')} between a begin and its end: {t[:70]}")
+                if inside: bad.append("C text: a begin without its end")
+                if c_brackets < a.min: bad.append(f"C text: {c_brackets} bracketed calls, at least {a.min} expected")
     for b in bad: print(f"WAITS FAIL {a.file}: {b}")
-    print(f"waits: {a.file}: {routines} routines, {bracketed} calls between a begin and its end, {len(bad)} failures")
+    print(f"waits: {a.file}: {routines} routines, {bracketed} calls between a begin and its end{f', {c_brackets} in the C text' if a.c_compiler else ''}, {len(bad)} failures")
     sys.exit(1 if bad else 0)
 
 main()

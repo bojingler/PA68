@@ -70,7 +70,7 @@ DEF
           io_snapshot = 40,    # mode; a: name #
           io_par = 41,         # a: extra first (routines), b: count #
           io_assert = 42,      # a: condition #
-          io_fail = 43,        # a: failure class (X138: 1, a jump into the prelude of a module that is done: F-scope; X140: 2, an identifier applied before its declaration is elaborated: F-undefined-value) #
+          io_fail = 43,        # a: failure class (X138: 1, a jump into the prelude of a module that is done: F-scope; X140: 2, an identifier applied before its declaration is elaborated: F-undefined-value, b the symbol of the identifier or the operator, c 1 an identifier, 2 an operator, X153) #
           io_foreign = 44,     # mode (the result's); a: symbol of the C function's name, b: extra first (arguments), c: count: a call by the platform's C convention, every operand by the mapping of its mode (spec/foreign_interface.md 3) #
           io_enter = 45,       # a new environ for a local clause; a: first slot, b: count of the slots its declarations take (they start afresh) #
           io_leave = 46,
@@ -86,10 +86,18 @@ DEF
           io_env = 56,         # mode INT; the age of an environ: a = 0 that of the current one, a = 1 a fresh one (for an environ without a bracket: a loop's control, a conformity alternative), a = 2 that of the frame b static links up #
           io_capture = 57,     # mode (a routine's); a: routine, a child of a capture routine; b: extra first, c: count: the scope (an age), then the values of the capture routine's slots in order. A new frame of the capture routine on the heap, its link the frame of that routine's parent, its age the scope; the value is the routine over that frame (Foundation 6.2.2) #
           io_foreign_object = 58,   # a: symbol of a C object's name (& before it or not); b = 0: mode REF M, the name of the object, of the primal scope; b = 1: mode M, its value now (spec/foreign_interface.md 2.1) #
-          io_lend_row = 59,    # mode (the elements'); a: a name of a row.  Before a call of a C function that takes the name of one
-                                 element of the row and may read the others (spec/foreign_interface.md 3.1, 12): the bytes
-                                 of every element that are no value become zeros (X100).  No value #
-          io_count = 60;
+          io_lend_row = 59,    # mode (the elements'); a: a name of a row, b: the argument, a name of one element of it that the
+                                 call takes out of the row; c = 0 before the call, 1 behind it.  Before a call of a C function
+                                 that takes the name of one element and may read the others (spec/foreign_interface.md 3.1,
+                                 12): the call lends the whole row (the reference engine reads the mark, X153), and the bytes
+                                 of every element that are no value become zeros (X100).  Behind the call, where the element
+                                 holds a truth value: every truth byte of the row is made 1 where it is neither 0 nor 1
+                                 (X153).  No value #
+          io_c_clean = 60,     # mode (the object's); a: the name of a C object, whole.  Behind an assignation to the object or to a
+                                 part of it whose destination is written as the identifier of the object's name or a
+                                 selection from it: the bytes of the object's C representation that are no value become
+                                 zeros (X153, D72).  Written only where the mode has such bytes.  No value #
+          io_count = 61;
   # the names as a value, built by a routine: a pure routine text may read a value of another unit, not a variable (X26) #
   PROC make_op_names = [] STRING:
     BEGIN [0 : io_count] STRING op_name;
@@ -108,7 +116,7 @@ DEF
         op_name[io_loop_step] := "loop-step"; op_name[io_conforms] := "conforms"; op_name[io_unwrap] := "unwrap"; op_name[io_loop_more] := "loop-more"; op_name[io_count] := "?";
         op_name[io_straighten] := "straighten"; op_name[io_splice] := "splice"; op_name[io_task_index] := "task-index"; op_name[io_elem_put] := "elem-put";
         op_name[io_env] := "env"; op_name[io_capture] := "capture"; op_name[io_foreign] := "foreign"; op_name[io_foreign_object] := "foreign-object";
-        op_name[io_lend_row] := "lend-row";
+        op_name[io_lend_row] := "lend-row"; op_name[io_c_clean] := "c-clean";
           op_name
     END;
   PUB [] STRING op_name = make_op_names;
@@ -121,7 +129,7 @@ DEF
   PUB PURE PROC defines_value = (INT op) BOOL:
     NOT (op = io_nop OR op = io_st OR op = io_void OR op = io_ret OR op = io_label OR op = io_br OR op = io_brfalse OR op = io_brcase
          OR op = io_jump OR op = io_stop OR op = io_check_scope OR op = io_check_yield OR op = io_par OR op = io_assert OR op = io_fail
-         OR op = io_lend_row
+         OR op = io_lend_row OR op = io_c_clean
          OR op = io_enter OR op = io_leave OR op = io_task_index OR op = io_elem_put);
 
   COMMENT ---- the operand shape of every operation: which fields and extra entries name values (the optimiser remaps and the
@@ -143,9 +151,13 @@ DEF
       sh_none, sh_a, sh_none, sh_list_bc, sh_none, sh_none,          # par assert fail foreign enter leave #
       sh_abc, sh_ab, sh_a, sh_a, sh_ab_opt_c, sh_a, sh_list_ab,      # loop-test loop-step conforms unwrap loop-more straighten splice #
       sh_a, sh_abc, sh_none, sh_list_bc, sh_none,                    # task-index elem-put env capture foreign-object #
-      sh_a                                                           # lend-row #
+      sh_ab, sh_a                                                    # lend-row c-clean #
     OUT sh_none
     ESAC;
+  COMMENT (X153) the text of the failure of class 2 of io_fail, one for the three engines: the identifier or the operator
+    (kind 2) whose declaration's value an application has asked for before the declaration is elaborated (D80) COMMENT
+  PUB PURE PROC applied_early_text = (STRING name, INT kind) STRING:   # (kind: 1 an identifier, 2 an operator, 3 a module, 4 a mode) #
+    "the " + (kind = 2 | "operator " |: kind = 3 | "module " |: kind = 4 | "mode " | "identifier ") + name + " is applied before its declaration is elaborated";
 
   # f applied to every operand of the instruction that names a value (0 never does); extra entries in place #
   PUB PURE PROC remap_operands = (REF Instr in, REF [] INT ext, PROC (INT) INT f) VOID:
@@ -181,6 +193,30 @@ DEF
             fa, (fa; fb; fc), fb
           ESAC
     END;
+  COMMENT (X153, D83) a row value v handed to a C function is a copy unless it is fresh for the call: made for the argument
+    and held by nothing else.  Fresh is a dereferencing that copies (deref with b = 0: the snapshot of what a name
+    refers to; with b = 1 the row is lent, X82) or a row display, taken by nothing in its routine (lo .. hi) but this
+    one call (the instruction call), once, and with no label between it and the call: a value made once before a loop
+    (an identity the optimiser puts in place there) is taken by the call in every turn, and the second turn would be
+    given what C wrote in the first (the second review of X153).  Everything else is not fresh, whatever it is (a denotation, a value an identity, a parameter or a
+    slot holds, a trim, a rowing, a routine's yield): such a value may be read again behind the call (F1), and the
+    optimiser may have put a variable's value in a slot (F2).  Both emitters ask it on the code the optimiser has left
+    (a pure text: the emitters' are) COMMENT
+  PURE PROC label_between = (PROC (INT) Instr instr_at, INT v, INT call) BOOL:   # whether a way back to the call may pass v by #
+    BEGIN BOOL crossed := FALSE;
+          FOR i FROM v + 1 TO call - 1 WHILE NOT crossed DO crossed := op OF instr_at (i) = io_label OD;
+          crossed
+    END;
+  PUB PURE PROC fresh_for_call = (PROC (INT) Instr instr_at, PROC (INT) INT extra_at, INT lo, INT hi, INT call, INT v) BOOL:
+    IF v < lo OR v > hi THEN FALSE
+    ELSE Instr iv = instr_at (v); INT op = op OF iv;
+         IF NOT ((op = io_deref | b OF iv = 0 | FALSE) OR op = io_display) THEN FALSE
+         ELIF label_between (instr_at, v, call) THEN FALSE   # (X153, the second review: a value made before a loop) #
+         ELSE INT uses := 0;
+              FOR i FROM lo TO hi DO visit_operands (instr_at (i), extra_at, (INT x) INT: BEGIN (x = v | uses +:= 1); x END) OD;
+              uses = 1
+         FI
+    FI;
   COMMENT ---- the routines a program needs (X78) ----
     A routine is needed when it is a unit's (the program, a module: the engines elaborate them), or when a needed
     routine refers to it: it spawns it or runs it beside others, it uses the routine value made of it (closure,
@@ -313,7 +349,7 @@ DEF
           size
     END;
 
-  PUB PROC verify = (IrUnit u, ModeTable t) [] DIAGNOSTIC:
+  PUB PROC verify = (IrUnit u, ModeTable t, PROC (INT) STRING symbol) [] DIAGNOSTIC:   # (symbol: the text of a symbol, X153) #
   BEGIN [] Instr instrs = instrs OF u; [] Routine routines = routines OF u; [] INT extra = extra OF u;
         FLEX [1 : 0] DIAGNOSTIC diags; INT nd := 0;
         PROC fault = (INT at, STRING message) VOID:
@@ -399,7 +435,23 @@ DEF
                 IF (kind (mode OF in) = mk_void | FALSE | NOT maps_to_c (t, mode OF in)) THEN fault (i, "foreign: a result whose mode has no C type") FI
               ELIF op = io_lend_row THEN
                 INT am = operand_mode (a OF in);
-                IF (kind (am) = mk_ref | kind (child (t, canonical (t, am), 1)) /= mk_row | TRUE) THEN fault (i, "lend-row of a value that is no name of a row") FI
+                IF (kind (am) = mk_ref | kind (child (t, canonical (t, am), 1)) /= mk_row | TRUE) THEN fault (i, "lend-row of a value that is no name of a row") FI;
+                IF kind (operand_mode (b OF in)) /= mk_ref THEN fault (i, "lend-row for an argument that is no name") FI;
+                COMMENT (X153) the mark stands before the call it is for (c = 0), behind it only other marks and the hole
+                  `blocking begin`, or behind it (c = 1), over other such marks and the hole `blocking end`, and the call
+                  has the argument it names: the reference engine reads the marks before a call so (op_foreign) COMMENT
+                INT q := (c OF in = 0 | i + 1 | i - 1); INT step = (c OF in = 0 | 1 | -1);
+                STRING bracket = (c OF in = 0 | "blocking begin" | "blocking end");
+                PROC passed = (INT k) BOOL:   # a mark, or the hole of the call's bracket on this side #
+                  (op OF instrs[k] = io_lend_row | TRUE |: op OF instrs[k] = io_hole | (a OF instrs[k] < 1 | FALSE | symbol (a OF instrs[k]) = bracket) | FALSE);
+                WHILE (q > hi OR q < lo | FALSE | passed (q)) DO q +:= step OD;
+                IF (q > hi OR q < lo | TRUE | op OF instrs[q] /= io_foreign) THEN fault (i, (c OF in = 0 | "lend-row before no call of a C function" | "lend-row behind no call of a C function"))
+                ELSE BOOL named := FALSE;
+                     FOR k FROM b OF instrs[q] TO b OF instrs[q] + c OF instrs[q] - 1 DO IF (k >= 1 AND k <= UPB extra | extra[k] = b OF in | FALSE) THEN named := TRUE FI OD;
+                     IF NOT named THEN fault (i, "lend-row for no argument of the call behind it") FI
+                FI
+              ELIF op = io_c_clean THEN   # (X153) the name of the C object #
+                IF kind (operand_mode (a OF in)) /= mk_ref THEN fault (i, "c-clean of a value that is no name") FI
               ELIF op = io_foreign_object THEN
                 INT om = (b OF in = 0 | (kind (mode OF in) = mk_ref | child (t, canonical (t, mode OF in), 1) | 0) | mode OF in);
                 IF NOT maps_to_c (t, om) THEN fault (i, "foreign-object: an object whose mode has no C type") FI
@@ -506,7 +558,9 @@ DEF
     join ((" %", w0 (a OF in), " %", w0 (b OF in), " %", w0 (c OF in)));
   PROC operands_dim = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING:   # lwb, upb, elems #
     join ((" %", w0 (a OF in), (b OF in /= 0 | " dim %" | ""), (b OF in /= 0 | w0 (b OF in) | "")));
-  PROC operands_class = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING: join ((" class ", w0 (a OF in)));
+  PROC operands_class = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING:   # (X153: class 2 names what is applied) #
+    join ((" class ", w0 (a OF in), (a OF in /= 2 | "" |: b OF in < 1 | "" | (c OF in = 2 | " operator " |: c OF in = 3 | " module " |: c OF in = 4 | " mode " | " identifier ")),
+           (a OF in /= 2 | "" |: b OF in < 1 | "" | symbols[b OF in])));
   PUB [0 : io_count] OperandText operand_text;
   FOR k FROM 0 TO io_count DO operand_text[k] := operands_a OD;
   operand_text[io_nop] := operands_none; operand_text[io_nil] := operands_none; operand_text[io_skip] := operands_none;
@@ -525,7 +579,7 @@ DEF
   operand_text[io_brfalse] := operands_brfalse; operand_text[io_brcase] := operands_brcase; operand_text[io_jump] := operands_jump;
   operand_text[io_loop_test] := operands_abc; operand_text[io_loop_more] := operands_abc; operand_text[io_elem_put] := operands_abc;
   operand_text[io_lwb] := operands_dim; operand_text[io_upb] := operands_dim; operand_text[io_elems] := operands_dim;
-  operand_text[io_fail] := operands_class;
+  operand_text[io_fail] := operands_class; operand_text[io_lend_row] := operands_ab;
   PUB PROC dump_instr = (REF [] Instr instrs, REF [] INT extra, ModeTable t, REF [] STRING symbols, INT i) STRING:
     BEGIN Instr in = instrs[i]; INT op = op OF in;
           join ((w0 (i), ": ", op_name[op], (mode OF in /= 0 | " " | ""), (mode OF in /= 0 | spell_named (t, symbols, mode OF in) | ""), operand_text[op] (in, extra, t, symbols)))

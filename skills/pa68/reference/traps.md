@@ -298,8 +298,9 @@ BEGIN CHAR c = REPR 55296; print ((whole (ABS c, 0), newline)) END
 ## Elaboration order
 
 - A declaration is elaborated where it stands. A routine that a statement calls (directly, or through the routines
-  it calls) is declared before that statement; applying an identifier before its declaration is elaborated is
-  undefined, and the engines differ there. A statement added to a long body goes behind the last declaration it
+  it calls) is declared before that statement; an identifier applied before its declaration is elaborated is
+  warned (`W-before`) where the compiler sees it and fails with `F-undefined-value`, which names it, where it is
+  elaborated. A statement added to a long body goes behind the last declaration it
   reaches.
 - The units of a collateral clause and the elements of a display are elaborated in an order the Report leaves
   open (PA/68 takes them in the order written; another implementation may not): a piece with a side effect is

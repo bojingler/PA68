@@ -1,0 +1,7 @@
+written as a subscripted row: 30 31 32
+through an identity: 40 2 3
+through a parameter: 10 2 3
+through an identity in a routine: 20 2 3
+written as a subscripted row in a routine: 50 51 52
+written as a subscripted row, a call that may wait: 60 61 62
+through an identity, a call that may wait: 70 2 3

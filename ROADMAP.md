@@ -462,8 +462,11 @@ whole check. Publishing it, and making the repository public, are the owner's st
   participants, each bound to a chiplet while the copy runs). Most likely it gets a long copy of its own that
   takes the values measured in (from what length a copy is long, the slab, the number of participants) and does
   not call `pa_x_mem_copy`: that routine is helped by the pool's workers, which a collection has stopped.
-- What X140 (D80) leaves of an application before its declaration. The failure names the place, not the identifier
-  (the class's text is one for all).
+- What X153 leaves of D80 (an application before its declaration is elaborated): a mode whose bound is a routine of its own
+  applied through the declarer of another mode declaration (`MODE Pair = STRUCT ([1 : 2] INT a, Vec b)` applied
+  before `Vec` is declared) is not looked at: no warning, no failure, the routine of the bound is made where it is
+  applied (`plan/scratch/x153/t4/p_mode_inner.a68`); and a module invoked by the head of another module.  A module
+  declared in a range of a session's input is refused anyway (`E-MOD-15`).
 - What a program's start costs, the rest. X96 measured a start part by part (`doc/native.md`, "What a start
   costs"): a program that prints one line took 2.50 ms and 1756 page faults where a C program that does nothing
   takes 0.21 ms and 58, and 2.1 ms of that was the start of the runtime core, which this item had not named (it
@@ -599,14 +602,7 @@ whole check. Publishing it, and making the repository public, are the owner's st
   leaves was lent to them (the compiler can know that for arguments that are the constituent's own or of the
   heap), and lets no other constituent run meanwhile; callbacks; then the bootstrap modules on the final mapping, and the chapter as a revision candidate of
   the Foundation Specification. Open behind the zeros of X100 (the bytes of a C function's arguments that are no
-  value): (1) an assignation to an object of C's stores the value, and the object's bytes that are no value hold
-  what the value's storage had (zeros on the reference engine); a C function that sums the bytes of its own
-  object after `object := value` sees them (a structure natively, a long real through C). No call hands the
-  function anything there. A candidate: the lowering clears what was assigned where the destination is WRITTEN
-  as the object's identifier or a selection from it (about two hours with its tests); its hole is a name of
-  the object that travels (a parameter, a variable of names). The exact way, a test at every assignation
-  through a name of such a mode, makes every store of a long real or a padded structure pay, against the
-  decision's "only". (3) Through C the copy of a value with such bytes is made by the runtime, a call for every such
+  value): (3) Through C the copy of a value with such bytes is made by the runtime, a call for every such
   argument, because the C compiler was seen to undo a clearing that it could see; that it hands over byte for
   byte what a function it cannot see into wrote is relied on (a long double as a structure of itself, a
   structure in registers as it lies in memory), and `tests/ffi/padding.a68` with the generated calls is the
@@ -615,13 +611,7 @@ whole check. Publishing it, and making the repository public, are the owner's st
   (4) The pass over a value with several runs of such bytes, or a run of more than eight, takes 1 to 3 ns an
   element where one short run takes 0.22 to 0.45 (5 ns where every element is written), and through C a value
   with such bytes by value pays a call of the runtime for its copy (8 ns for a structure of sixteen bytes, 16
-  for a long real; point 3 says why the copy is not made in the C text). (5) Which call lends the whole row is decided twice: by the lowering on the program as it
-  is written (`lend-row`), and by the reference engine on the program as it has it, which under `--opt` is the
-  optimised one. So `pa68run --opt` lends the whole row at `REF S e = row[i]; c (e)` once the identity is put in
-  place (0.36, 0.71 and 2.05 s for 500, 1000 and 2000 elements where the plain engine takes 0.22), and a function
-  that reads past the element it was given sees three different things on the engines when its call stands in a
-  routine that is put in place (the review's `wayout1.a68`, `inl1.a68` in `build/validation/x100/review/work/p`).
-  The remedy: one mark of the lowering that the reference engine reads too, for every element mode. (6) A `CHAR`
+  for a long real; point 3 says why the copy is not made in the C text). (6) A `CHAR`
   variable that was never assigned is a blank in a compiled program and a null character on the reference
   engines, so a C function that is handed it reads different bytes (old; the review's `undef1.a68`). (7) What a change
   of where row values lie must keep: a row value handed to a C function is today always a block of the
@@ -631,12 +621,15 @@ whole check. Publishing it, and making the repository public, are the owner's st
   primal scope cannot be told by any program (X102 tried a parallel loop's bodies at 4 and 128 workers on both
   compiled engines, with and without the optimiser). A change that puts such a copy on a data stack, as X80 did
   for the elements of local rows, brings that test with it: bodies of a parallel loop at more than one worker that
-  stain a row of their own and hand its value to a C function that reads every byte. (8) What X139 left of D83: a function marked
-  BLOCKING that writes into a row value it was given still faults natively where the value is a denotation. Inside
-  the bracket of such a call a helper thread runs the text, a collection may run beside it, and the text makes the
-  one call, so no copy is made there; the copy would have to be made before `blocking begin` and given back behind
-  `blocking end`. A module's interface description is not a file yet, so the libraries a module
-  needs reach a program only because it is compiled with the module.
+  stain a row of their own and hand its value to a C function that reads every byte. (8) An assignation to an object of C's looks at every run of such bytes
+  of the object, whatever field it assigns: 7 to 9 ns for an object of eight runs (X153, the second review); the
+  runs of the field assigned would do. (9) The reference engine writes a C object back to C at a call only: an
+  object assigned and given to no call afterwards is not seen so by C (a library's destructor at the end of the
+  process reads the old values, where the compiled engines have stored them; old, the second review of X153's
+  `i08_atend`). A row value copied for a call
+  marked BLOCKING (X153) is lost where a jump leaves the constituent inside the call (the code behind the call,
+  which gives it back, does not run): a malloc's block for every such jump. A module's interface description is
+  not a file yet, so the libraries a module needs reach a program only because it is compiled with the module.
 - The Standard Library Corpus (decided 2026-11-10): a library of PA/68 text of our own, reached
   through an `ACCESS` declaration and never linked implicitly, with the C library as the map of
   what to offer and not as its implementation. Its routines choose serial, parallel or concurrent

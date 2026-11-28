@@ -1,0 +1,8 @@
+COMMENT fail_before_module_nested - (X153; D80) a module of a range whose routine invokes another module of the range,
+  defined behind the call: the failure comes in the routine of the first, the warning at the call that reaches it. COMMENT
+BEGIN
+  MODULE Outer = DEF PUB PROC get = INT: ACCESS Later (v + 2); SKIP FED;
+  print ((whole (ACCESS Outer (get), 0), new_line));
+  MODULE Later = DEF PUB INT v = 5; SKIP FED;
+  print ((whole (ACCESS Outer (get), 0), new_line))
+END

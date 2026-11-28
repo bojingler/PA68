@@ -1,0 +1,9 @@
+COMMENT fail_before_spelling - (X153) the failure of an application before its declaration names what is applied: here a
+  variable whose identifier is written with underscores, assigned through a routine called before its declaration.
+  Every engine writes the identifier as the compiler keeps it, as the warning does. COMMENT
+BEGIN
+  PROC count_up = VOID: running_total +:= 1;
+  count_up;
+  INT running_total := 0;
+  print ((whole (running_total, 0), new_line))
+END

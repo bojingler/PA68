@@ -1,0 +1,26 @@
+COMMENT truths_row - (X153) a C function that writes the byte 2 into the truth values of a row lent through its first element
+  (written as a subscripted row: the whole row is lent, spec 3.1): behind the call every truth value written is TRUE and
+  NOT of it FALSE, on every engine (3.1: a byte the function wrote where a truth value was lent is nonzero; 3.2, 12: the
+  compiled engines make the byte 1), in a row of truth values, in a row of two dimensions, in the truth fields of a row
+  of structures, and through a function marked BLOCKING; through an identity the function is lent one element
+  (tests/ffi/ffitest.c: ffitest_twos, ffitest_twos_in) COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Flagged = STRUCT (INT8 a, BOOL t, BOOL u);
+  PROC (REF BOOL, INT32) VOID twos = NEST C "ffitest_twos";
+  PROC (REF BOOL, INT32) VOID twos_waits = NEST BLOCKING C "ffitest_twos";
+  PROC (REF Flagged, INT32) VOID twos_in = NEST C "ffitest_twos_in";
+  [1 : 3] BOOL br; [1 : 2, 1 : 2] BOOL grid; [1 : 3] Flagged fl;
+  PROC truth = (BOOL b) STRING: ((b | "T" | "F") + (NOT b | "t" | "f") + (b = TRUE | "=" | "/"));
+  PROC show = (STRING what) VOID:
+    BEGIN print (what); FOR k TO 3 DO print ((" ", truth (br[k]))) OD; print (newline) END;
+  FOR k TO 3 DO br[k] := FALSE OD; twos (br[1], SHORTEN 3); show ("plain:");
+  FOR k TO 3 DO br[k] := FALSE OD; twos_waits (br[1], SHORTEN 3); show ("blocking:");
+  FOR k TO 3 DO br[k] := FALSE OD; REF BOOL e = br[1]; twos (e, SHORTEN 1); show ("one element:");
+  FOR i TO 2 DO FOR j TO 2 DO grid[i, j] := FALSE OD OD; twos (grid[1, 1], SHORTEN 4);
+  print (("two dimensions:", " ", truth (grid[1, 1]), " ", truth (grid[1, 2]), " ", truth (grid[2, 1]), " ", truth (grid[2, 2]), newline));
+  FOR k TO 3 DO fl[k] := (SHORTEN SHORTEN SHORTEN k, FALSE, FALSE) OD; twos_in (fl[1], SHORTEN 3);
+  print (("structures:"));
+  FOR k TO 3 DO print ((" ", whole (a OF fl[k], 0), truth (t OF fl[k]), truth (u OF fl[k]))) OD;
+  print (newline)
+END

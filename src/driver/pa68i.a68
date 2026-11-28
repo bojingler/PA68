@@ -148,7 +148,7 @@ BEGIN
           ScopeResult sc = analyse_scopes (p, t, id, c);
           EffectsResult e = analyse_effects (p, t, id, c);
           IrUnit u = lower (p, t, id, c, sc, e);
-          [] DIAGNOSTIC faults = verify (u, t);
+          [] DIAGNOSTIC faults = verify (u, t, (INT k) STRING: (symbols OF p)[k]);
           INT errors = errors_in (diagnostics OF p) + nd OF t + errors_in (diagnostics OF id) + errors_in (diagnostics OF c) + errors_in (diagnostics OF e) + errors_in (diagnostics OF u) + UPB faults;
           { (X149) the wrapped text of an expression is tried quietly; where it compiles it is what runs, and its warnings
             are the input's (the input begins on a line of its own in it, so their places are the user's).  The reports

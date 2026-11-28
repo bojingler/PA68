@@ -23,6 +23,10 @@
    At 1, 4, 16 and 64 workers the loop with the heap's name takes at most FACTOR times the loop with the
    variable's, by the least of five turns each (asked of the loader, which has one lock for every thread, it took
    three times as long with one worker and sixty times from four on).
+4. The copies of row values are given back (X139, X153; tests/ffi/rowcopies.a68).  A row value whose elements are not
+   the program's own (a string denotation) is handed over as a copy, freed behind the call, and behind the bracket
+   of a call marked BLOCKING, whose copies are made before it: two hundred thousand calls with a denotation of 500
+   bytes end within a bound on the largest resident set (the copies kept would be a hundred megabytes).
 
 The programs read around the element they name or measure themselves: that has a meaning only in a compiled
 program, so the engines are the two compilers.
@@ -70,8 +74,10 @@ def main():
     ap.add_argument("--compile", action="append", required=True); ap.add_argument("--text"); ap.add_argument("--tree", default="."); ap.add_argument("--show", action="store_true")
     a = ap.parse_args()
     cases = [("the counts and the two loops", "", "0 999 0 999\n200000 200", 5, 256)]
+    copies = [("the copies given back", "", "25000000", 30, 32)]
     bad = 0; runs = 0
     for command in a.compile: bad += cost.bounded("rowpass", "tests/ffi/rowpass.a68", command, a.tree, cases, a.show); runs += 1
+    for command in a.compile: bad += cost.bounded("rowcopies", "tests/ffi/rowcopies.a68", command, a.tree, copies, a.show); runs += 1
     with tempfile.TemporaryDirectory(prefix="rowpass-") as tmp:
         env = dict(os.environ, TMPDIR=tmp)
         if a.text: bad += frames(a, tmp, env); runs += 1
@@ -96,7 +102,7 @@ def main():
                 if heap > FACTOR * variable:
                     bad += 1; print("ROWPASS FAIL: at %d workers a call with a name of the heap takes %.2f ns and one with a variable's %.2f: more than %d times (is a lock taken to ask whose the storage is?)"
                                     % (workers, heap / 4000000, variable / 4000000, FACTOR))
-    print("rowpass: %d runs (the pass over a row behind a name and its way out, counted and bounded; the frames of such calls; whose the storage is at 1 to 64 workers), %d wrong or beyond a bound" % (runs, bad))
+    print("rowpass: %d runs (the pass over a row behind a name and its way out, counted and bounded; the copies given back; the frames of such calls; whose the storage is at 1 to 64 workers), %d wrong or beyond a bound" % (runs, bad))
     sys.exit(1 if bad else 0)
 
 if __name__ == "__main__":
