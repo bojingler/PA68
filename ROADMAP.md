@@ -99,6 +99,12 @@ whole check. Publishing it, and making the repository public, are the owner's st
     the whole computation's), a failure is the least index of all parts, ranges are cut at the memory's migration
     unit, and the whole goes to one side where the division would not pay its own cost. One device and the processor
     with the scheduler in 0.5.0, several devices in 0.6.0.
+  - The collector takes care of `VEC` storage (the concept's 4.10): its blocks are the collector's, in arenas of a
+    second kind, one set per domain, marked and swept with the heap; a collection is due at a domain's own allowance
+    (D44's rule per domain, bounded by what the devices' budgets leave), when the scheduler finds a device full (a
+    collection before it evicts) and when a domain opens its reserve; a block a running kernel uses is not freed; the
+    collector's modes (stress, poison, verbose) work per domain. A program compiled through C keeps its `VEC` storage
+    on the heap and gives devices copies made for each computation.
   - The changes and their releases: 0.3.0 (with separate compilation): the Report profile's switch; `VEC` as `HEAP` in
     the front end and every engine, with its allocation sites numbered. 0.4.0: the runtime's vector kernels; packed
     loops in the native emitter; the layer with simulated devices, `pa68devices` and `--vec-memory`. 0.5.0: the OpenCL
@@ -133,7 +139,7 @@ whole check. Publishing it, and making the repository public, are the owner's st
   negative test for every code; `make check-codes` prints the list): `F-loop-step` among them, and `E-MODE-1` and
   `E-EFF-8`, which spec/manifest.md section 12 counts among the codes of Foundation §10.3.1 that have their tests.
   Specified and never issued: 13 codes and one retired (`E-PURE-4`, D66), each with its reason in the catalogue.
-- The module facility after Companion M, Draft 3 (work package M2; `spec/modules.md` section 10 has the list). What M2c-2 and M2e left: an access clause that invokes in the text of a constituent of a parallel clause (`E-MOD-14`, at any depth), or directly in a format text or a bound (with a routine text, a loop or a label between it runs since M2e); a mode of a module on the stack whose bound is a routine of its own, applied in the text of another module on the stack (the routine would be one of what that module takes from its invoker: `E-MOD-14`; in the clause that invokes the module it is handed there since M2e); a routine text in the text of a module on the stack over what that module takes from its invoker has the scope of that module's invocation, not of the declaring one (in an access clause's enclosed clause it has the declaring invocation's scope and takes what it applies by value since M2e); item 2 for format texts: a format text over what the modules of a clause on the stack declare, kept by a module, is `F-scope` (it has the scope of the place it stands in), where the static form runs it. The generators of module programs (`tests/tools/mod-gen.py`, both kinds) and of lifetimes (`tests/tools/mod-life.py`, the sets of the reviews of M2c-2 and M2d-1) are in the check since V12; what the planted defects of the module slices show they still do not make (`doc/validation.md`): a module and a mode of one word revealed by two modules of one revelation, a jump into a module's prelude that is done (X138), modes whose bounds the modules on the stack hand on, semaphores among constituents that invoke (the strands of postludes), the refusals `E-MOD-14` and `E-IR-7`, sessions, `JIT` and `GA68` accessed. What M2d left: a module declared in a range in a session of the interactive engine or in a module compiled for itself (`E-MOD-15`). Old things the review of M2d-2 met: two packets found by their names that refer to each other without a cycle of heads are `E-MOD-8` (the finder places a packet before every packet that accesses it). A packet that publicizes a module cannot be used in a session (`E-MOD-15`, as every module declared in a range there). With separate compilation: interfaces and imposed interfaces.
+- The module facility after Companion M, Draft 3 (work package M2; `spec/modules.md` section 10 has the list). What M2c-2 and M2e left: an access clause that invokes in the text of a constituent of a parallel clause (`E-MOD-14`, at any depth), or directly in a format text or a bound (with a routine text, a loop or a label between it runs since M2e); a mode of a module on the stack whose bound is a routine of its own, applied in the text of another module on the stack (the routine would be one of what that module takes from its invoker: `E-MOD-14`; in the clause that invokes the module it is handed there since M2e); a routine text in the text of a module on the stack over what that module takes from its invoker has the scope of that module's invocation, not of the declaring one (in an access clause's enclosed clause it has the declaring invocation's scope and takes what it applies by value since M2e); item 2 for format texts: a format text over what the modules of a clause on the stack declare, kept by a module, is `F-scope` (it has the scope of the place it stands in), where the static form runs it. The generators of module programs (`tests/tools/mod-gen.py`, both kinds) and of lifetimes (`tests/tools/mod-life.py`, the sets of the reviews of M2c-2 and M2d-1) are in the check since V12; what the planted defects of the module slices show they still do not make (`doc/validation.md`): a module and a mode of one word revealed by two modules of one revelation, a jump into a module's prelude that is done (X138), modes whose bounds the modules on the stack hand on, semaphores among constituents that invoke (the strands of postludes), the refusals `E-MOD-14` and `E-IR-7`, sessions, `JIT` and `GA68` accessed. What M2d left: a module declared in a range in a session of the interactive engine or in a module compiled for itself (`E-MOD-15`). Old things the review of M2d-2 met: two packets found by their names that refer to each other without a cycle of heads are `E-MOD-8` (the finder places a packet before every packet that accesses it). A packet that publicizes a module cannot be used in a session (`E-MOD-15`, as every module declared in a range there). With separate compilation: interfaces and imposed interfaces. Met by V12's generator (diagnostics only): a mode declared directly in the enclosed clause of an access clause that reveals a module of that word hides the module for the nodes (`E-MOD-19`) and not for the tokens, so an operator and its priority that the hidden module publicizes are still read there (its formula gives `E-MODE-127` where a mode declared in a range around gives the syntax errors of `tests/mod/fail_hidden_mode.a68`).
 - From the MC Test Set (2026-11-13; the `known:` marks of `tests/mcts/expect.txt` and what the triage found beside them).
   Every output is judged now. A routine of the outermost range assigned to a heap name fails, by the letter of the
   Report and by decision D63 (`spec/manifest.md` section 7); two programs of the test set expect it to run.
@@ -333,6 +339,12 @@ whole check. Publishing it, and making the repository public, are the owner's st
   outlive the range only within its scope), a frozen environment (it copies the values), the later inputs of a
   session (the program's and the modules' slots, X39), a jump back into the range. Beside it: a value that lives in
   a register (a home, X8) still has a place in the frame, shared like any other but never written.
+- Zeros by `xor` in the native text (the xorz study, 2026-11-28). The native emitter writes `movl $0` and `movq $0`
+  for zeros; `xorl %r, %r` (and `pxor` for a vector register) makes the text 0.8 to 1.5 % smaller and no time moves
+  beyond the spread on this machine (Zen 5; the compiler compiling itself 0.4 %, while placement alone moves a small
+  program by up to a fifth). The forms go into the next emitter slice that touches those handlers, with a check over
+  the native text that no zeroing `xor` stands between a flag writer and its reader (the one such place today: the
+  `movl $0, %ecx` before a `cmovl` in the row words). The C compiler at `-O1` writes no `xor` for a zero either.
 - The frames of the interpreter that PA/68 builds, behind `hole` (X101; `doc/native.md`, "What a frame costs"). What
   a run's prologues clear names the next: `hole` itself still has 5856 bytes behind X105 (7920 behind X101: the
   checks behind an alternative with their messages, the path of the 128-bit sizes) and was 7 to 16 % of what a run
@@ -585,6 +597,8 @@ whole check. Publishing it, and making the repository public, are the owner's st
   twice the second (12 and 6 minutes in a validation). V11 ran the full-output check's programs side by side (91 s
   to 7) and the rows check's compilations (93 s to 69: the rest is the interactive engine, which compiles each of
   its 906 runs), and put `check-lib` into the second half. Not yet read line by line: `check-lib` and `check-opt`.
+  `tests/tools/repl-check.py` given one `.in` file where it wants a directory runs nothing and ends with 0 (met by
+  X154).
 - The nightly matrix as the standing gate (`make nightly`, `tests/tools/matrix.py`): it runs on main behind the
   day's batch of landings and behind a batch meant to make a release, never on a schedule (D82), and every
   disagreement of its report is read before the next day's landings. New language constructs go into the program
@@ -626,7 +640,13 @@ whole check. Publishing it, and making the repository public, are the owner's st
   runs of the field assigned would do. (9) The reference engine writes a C object back to C at a call only: an
   object assigned and given to no call afterwards is not seen so by C (a library's destructor at the end of the
   process reads the old values, where the compiled engines have stored them; old, the second review of X153's
-  `i08_atend`). A row value copied for a call
+  `i08_atend`). (10) A structure with padding that the native code copies to the stack for a C call has its
+  padding cleared by narrow stores over the word it has just copied, and the callee's load of the whole word waits
+  for them (store forwarding stalls, about 15 cycles a padded word): copying each eightbyte through a mask and
+  storing it once made a loop of two calls with a 40-byte structure by value 21 % faster (1.150 to 0.904 s, about
+  25 ns a call) and one with a long real on the stack 8 % (the xorz study of 2026-11-28, by edited native text).
+  The emitter's stack copies (`emit_call_at`), `tests/tools/cpad-check.py`'s patterns and a cost check would change
+  with it; the runtime's `pa_x_c_value` on the C path has the same question, not measured. A row value copied for a call
   marked BLOCKING (X153) is lost where a jump leaves the constituent inside the call (the code behind the call,
   which gives it back, does not run): a malloc's block for every such jump. A module's interface description is
   not a file yet, so the libraries a module needs reach a program only because it is compiled with the module.

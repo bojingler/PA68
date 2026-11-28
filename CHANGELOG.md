@@ -7,7 +7,7 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-28
 
-- **X153**: the foreign interface's lowering, and a failure that names the identifier.  A C function marked `BLOCKING`
+- **X153** `3a92bce`: the foreign interface's lowering, and a failure that names the identifier.  A C function marked `BLOCKING`
   that writes into a row value it was given faulted natively where the value was a denotation: the hole `blocking
   begin` now makes the copies of the call's row values before its own call, and `blocking end` gives them back behind
   its call, so only the call stands in the bracket (through C the copy had been made inside it).  Which call lends
