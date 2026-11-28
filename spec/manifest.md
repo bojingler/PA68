@@ -308,7 +308,7 @@ order only where it proves under Foundation §6.5 that the deviation is unobserv
 | S1 | order of elaboration of the constituents of a non-parallel collateral clause (RR 3.3) | source order |
 | S2 | order of the units of row and structure displays (RR 3.3.1) | source order |
 | S3 | order of the operands of a formula (RR 5.4.2) | left operand before right operand |
-| S4 | order of the primary and the actual parameters of a call (RR 5.4.3) | the primary first, then the parameters in source order |
+| S4 | order of the primary and the actual parameters of a call (RR 5.4.3) | the primary first, then the parameters in source order (since X161, decision D94; an identifier of a value that is not coerced and whose declaration is surely elaborated is loaded at the call, where its place cannot be told) |
 | S5 | order of the destination and the source of an assignation (RR 5.2.1.2) | destination first, then source |
 | S6 | order of the `FROM`, `BY` and `TO` units of a loop (RR 3.5) | `FROM`, `BY`, `TO`; each elaborated once before the first iteration |
 | S7 | order of the bounds in an actual declarer and of the indexers of a slice (RR 4.6, 5.3.2) | source order |
@@ -564,7 +564,7 @@ decision D18 and to be removed by the numeric ladder work (plan WP N) and the na
 
 Everything else in §§1, 3.4, 4, 5, 6 and 7 is implemented as written and exercised by the
 corpora (`make check`), but for what `spec/conformance.md` lists in its section 13, where a program run for the
-conformance statement disagreed with this manifest: the order of a call (§6, S4), the class of a real division by
+conformance statement disagreed with this manifest: the class of a real division by
 zero (§7), unknown pragmats (§4.4), and the dimensions of rows in the C
 backend (the table above). The conformance statement says, construct by construct, what of the Foundation, the
 Report and the companions is implemented.

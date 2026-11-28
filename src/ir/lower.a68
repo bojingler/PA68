@@ -1832,18 +1832,29 @@ DEF
            FI
       FI;
 
+    COMMENT (X161, D94) a primary whose elaboration no program can place: an identifier of a value (an identity
+      declaration, a parameter), not coerced, whose declaration is surely elaborated where it is applied (no test of
+      D80 there).  Loaded at the call, as before X161; every other primary is elaborated before the parameters COMMENT
+    PROC quiet_primary = (INT p) BOOL:
+      IF kind OF nodes[p] /= nk_identifier OR step_count[p] /= 0 THEN FALSE
+      ELSE INT d = binding[p];
+           (d <= 0 | FALSE |: kind OF decls[d] /= dk_identity | FALSE | NOT (early_of_node[p] /= 0 AND early_decl[d] = 1))
+      FI;
     PROC application = (INT n) INT:
       BEGIN Node nd = nodes[n]; INT prim = first OF nd; INT m = apriori[n];
             IF apply_kind[n] = 1 THEN
               INT hole = (kind OF nodes[prim] = nk_identifier | hole_of_decl (binding[prim]) | 0);
               INT foreign = (kind OF nodes[prim] = nk_identifier | foreign_of_decl (binding[prim]) | 0);
-              COMMENT (MC34) a call with an environ of its own (`enter_own`).  The primary is elaborated in the environ
-                around, so here before the environ is entered (the order of primary and parameters is free): inside
-                it, what the primary generates would die with the call COMMENT
+              COMMENT (X161, D94; manifest 6, S4) the primary is elaborated before the actual parameters, and (MC34) a call
+                with an environ of its own (`enter_own`) has its primary elaborated in the environ around, before the
+                environ is entered: inside it, what the primary generates would die with the call.  A quiet primary
+                (above) is loaded at the call COMMENT
               BOOL own = env_local_flag[n];
-              INT early = (own AND hole = 0 AND foreign = 0 | unit (prim) | 0);
+              BOOL first = hole = 0 AND foreign = 0 AND (own OR NOT quiet_primary (prim));
+              INT early = (first | unit (prim) | 0);
+              IF foreign /= 0 THEN early_test (prim, binding[prim]) FI;   # (X153) the call in place reads no slot: the test of X140, before the parameters (X161) #
               INT outer_env_slot = (own | enter_own (n) | 0);
-              # arguments first, then the routine (RR 5.4.3.2: collateral) #
+              # then the actual parameters (RR 5.4.3.2: collateral among themselves) #
               [1 : siblings (next OF nodes[prim])] INT vals; INT nv := 0; INT c := next OF nodes[prim];
               WHILE c /= 0 DO vals[nv +:= 1] := unit (c); c := next OF nodes[c] OD;
               INT v := 0;
@@ -1851,14 +1862,13 @@ DEF
                 INT f = nx + 1; FOR q TO nv DO VOID (push_extra (vals[q])) OD;
                 v := emit_hole (m, hole, f, nv, n)
               ELIF foreign /= 0 THEN
-                early_test (prim, binding[prim]);   # (X153) the call in place reads no slot: the test of X140 is made here #
                 INT f = nx + 1; FOR q TO nv DO VOID (push_extra (vals[q])) OD;
                 FOR q TO nv DO lend_row_around (vals[q], n) OD;
                 waiting_call (foreign, n, TRUE);
                 v := emit (io_foreign, m, hole_name (foreign), f, nv, n);
                 waiting_call (foreign, n, FALSE);
                 FOR q TO nv DO truths_behind (vals[q], n) OD
-              ELSE INT rv = (own | early | unit (prim));
+              ELSE INT rv = (first | early | unit (prim));
                    INT f = nx + 1; FOR q TO nv DO VOID (push_extra (vals[q])) OD;
                    v := emit (io_call, m, rv, f, nv, n)
               FI;

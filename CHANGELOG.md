@@ -7,6 +7,11 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-28
 
+- **X161**: the primary of a call before its actual parameters (decision D94, manifest 6 S4). Every engine elaborated the
+  parameters first; now the lowering puts the primary first, so a routine variable that a parameter assigns, a call or
+  a clause as the primary, a deprocedured identifier and a slice's subscript come before the parameters' effects, and
+  an identifier applied before its declaration fails before them, with and without the optimiser. A call of a
+  declared routine, whose place cannot be told, keeps its text; a call loop costs the same.
 - **X156**: `VEC` as `HEAP` (decisions D87 to D90, `spec/vec.md`). `VEC` is a reserved word of the extended profile and
   a generator wherever `HEAP` is one, with the heap's scope and meaning on every engine; the compiler numbers a unit's
   vector generators as their sites (`pa68ir` shows `vec site k`) for the layer of devices to come. `W-vec` says where

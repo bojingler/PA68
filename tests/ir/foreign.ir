@@ -15,11 +15,11 @@ routine 1873 program at 5:1: 0 parameters, 4 slots, parent 1
   34606: const INT 3
   34607: hole INT int neg (%34606)
   34608: foreign INT labs (%34607)
-  34609: const INT 4
-  34610: hole INT int neg (%34609)
-  34611: ld REF PROC (INT) INT [0:4]
-  34612: deref PROC (INT) INT %34611
-  34613: call INT %34612 (%34610)
+  34609: ld REF PROC (INT) INT [0:4]
+  34610: deref PROC (INT) INT %34609
+  34611: const INT 4
+  34612: hole INT int neg (%34611)
+  34613: call INT %34610 (%34612)
   34614: hole INT int plus (%34608 %34613)
   34615: unite UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL) %34614
   34616: const INT 0

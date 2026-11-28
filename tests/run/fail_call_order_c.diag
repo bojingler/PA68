@@ -1,0 +1,2 @@
+fail_call_order_c.a68:5:11: warning W-before: clabs (declared at 6:18) is applied before its declaration is elaborated: its value is undefined (RR 4.8.2.b)
+fail_call_order_c.a68:5:11: error F-undefined-value: the identifier clabs is applied before its declaration is elaborated in task main

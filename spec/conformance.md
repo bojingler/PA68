@@ -118,7 +118,7 @@ and the whole check (`make check`) runs it on every change.
 | Construct | Status | Where a program meets it |
 |---|---|---|
 | S1, S2, S3, S5 to S9: the selected orders of manifest 6 (collateral units, displays, operands, destination before source, `FROM` `BY` `TO` once, bounds, identity relations, declarations) | chosen | as the manifest says |
-| S4: the order of the primary and the actual parameters of a call | otherwise | every engine, with and without the optimiser, elaborates the actual parameters first, in source order, and then the primary (a primary that is deprocedured or that is a closed clause included); manifest 6 says the primary first. The Report permits either; the manifest's selection is part of the compatibility contract, so one of the two must change (ROADMAP) |
+| S4: the order of the primary and the actual parameters of a call | chosen | every engine, with and without the optimiser, elaborates the primary first and then the actual parameters in source order (decision D94, X161; `tests/run/call_order.a68`: a routine variable a parameter assigns, a call, a closed clause, a choice, a deprocedured identifier, a slice; an identifier applied before its declaration fails before the parameters, `fail_call_order.a68`). Until X161 the parameters came first |
 | a subscript or a trim outside its row; a row of other bounds assigned to a name that is not flexible | chosen | `F-bounds` (the `bounds` check; `--check=no-bounds` drops it in compiled code, D28) |
 | integral division by zero | chosen | `F-division-by-zero` |
 | real division by zero, real overflow, an invalid real operation | chosen | under the `real` check (the default, D37): a real or complex division by zero is `F-division-by-zero`, an overflow or an invalid operation `F-real-exception`; manifest 7 puts the division under `real exception`. `PR real exceptions ieee PR` or `--check=no-real`: the IEEE 754 values propagate |
@@ -255,7 +255,6 @@ of section 11 (`oper05`, `simp06`, `smio10`, `stow08`).
 Writing this draft, a program was run for every row. Where the run and a document disagreed, the row says what the run
 does, and these are the disagreements, for the documents or the implementation to follow (ROADMAP):
 
-* the order of a call (manifest 6, S4): the actual parameters are elaborated before the primary;
 * a real division by zero is `F-division-by-zero`, not `F-real-exception` (manifest 7);
 * an unknown pragmat is passed over, not diagnosed (manifest 4.4);
 * a malformed UTF-8 sequence in a source is refused, but the decoder takes the bytes behind it with it, so the

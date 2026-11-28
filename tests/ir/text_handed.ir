@@ -47,10 +47,10 @@ routine 1880 routine at 10:19: 4 parameters, 9 slots, parent 1879, PROC (REF INT
   34691: ld PROC (PROC (INT) VOID) VOID [0:7]
   34692: call VOID %34691 (%34690)
   34693: ld INT [0:5]
-  34694: const INT 2
-  34695: ld REF PROC (INT) INT [0:6]
-  34696: deref PROC (INT) INT %34695
-  34697: call INT %34696 (%34694)
+  34694: ld REF PROC (INT) INT [0:6]
+  34695: deref PROC (INT) INT %34694
+  34696: const INT 2
+  34697: call INT %34695 (%34696)
   34698: hole INT int plus (%34693 %34697)
   34699: ld PROC (INT) VOID [0:3]
   34700: call VOID %34699 (%34698)

@@ -18,10 +18,10 @@ routine 1873 program at 7:1: 0 parameters, 5 slots, parent 1
   34609: ld PROC (INT) INT [0:2]
   34610: assign REF PROC (INT) INT %34608 %34609
   34611: void %34610
-  34612: ld INT [0:4]
-  34613: ld REF PROC (INT) INT [0:3]
-  34614: deref PROC (INT) INT %34613
-  34615: call INT %34614 (%34612)
+  34612: ld REF PROC (INT) INT [0:3]
+  34613: deref PROC (INT) INT %34612
+  34614: ld INT [0:4]
+  34615: call INT %34613 (%34614)
   34616: st [0:5] %34615
   34617: skip VOID
   34618: leave

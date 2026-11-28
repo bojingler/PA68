@@ -1,0 +1,8 @@
+COMMENT An identifier applied before its declaration is elaborated, as the primary of a call (X161, D94 with D80): the
+  primary is elaborated first, so the failure comes before the effect of the parameter COMMENT
+BEGIN
+  PROC arg = (INT v) INT: (print (("the parameter", new_line)); v);
+  INT r = later (arg (1));
+  PROC (INT) INT later = (INT x) INT: x;
+  print ((whole (r, 0), new_line))
+END

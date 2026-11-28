@@ -567,16 +567,16 @@ routine 1951 dpar-for-body at 30:43: 7 parameters, 7 slots, parent 1941, INT
   40671: loop-test BOOL %40668 %40670 %40669
   40672: brfalse %40671 L2199
   40673: task-index %40668
-  40674: ld [] INT [0:3]
-  40675: ld INT [0:1]
-  40676: slice INT %40674 [%1 %40675]
-  40677: ld PURE PROC (INT) INT [0:2]
-  40678: call INT %40677 (%40676)
+  40674: ld PURE PROC (INT) INT [0:2]
+  40675: ld [] INT [0:3]
+  40676: ld INT [0:1]
+  40677: slice INT %40675 [%1 %40676]
+  40678: call INT %40674 (%40677)
   40679: ld INT [0:7]
   40680: ld INT [0:4]
   40681: elem-put INT %40679 %40680 %40678
   40682: ld INT [0:6]
-  40683: loop-step INT %40675 %40682
+  40683: loop-step INT %40676 %40682
   40684: st [0:1] %40683
   40685: const INT 1
   40686: loop-step INT %40680 %40685

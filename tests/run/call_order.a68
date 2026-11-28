@@ -1,0 +1,33 @@
+COMMENT The order of a call (X161, decision D94; spec/manifest.md 6, S4): the primary is elaborated before the actual
+  parameters, on every engine and with the optimiser; the parameters among themselves in the order of the text (S1).
+  Each primary here has an effect or is changed by a parameter, so the order shows COMMENT
+BEGIN
+  PROC note = (STRING what) VOID: print ((what, " "));
+  PROC arg = (STRING tag, INT v) INT: (note (tag); v);
+  PROC (INT) INT first = (INT x) INT: x + 100, second = (INT x) INT: x + 200;
+  { a parameter that assigns the routine variable: the routine called is the one the primary yielded before }
+  PROC (INT) INT p := first;
+  print ((whole (p ((p := second; 1)), 0), new_line));
+  { a primary that is a call with an effect }
+  PROC chooser = (STRING tag) PROC (INT) INT: (note (tag); first);
+  INT r2 = chooser ("primary") (arg ("parameter", 5));
+  print ((whole (r2, 0), new_line));
+  { a closed clause, a choice }
+  INT r3 = (note ("clause"); second) (arg ("parameter", 7));
+  print ((whole (r3, 0), new_line));
+  BOOL flag := TRUE;
+  INT r4 = (flag | first | second) ((flag := FALSE; arg ("parameter", 8)));
+  print ((whole (r4, 0), new_line));
+  { a deprocedured primary: a routine that yields a routine, called by the call's own coercion }
+  PROC PROC (INT) INT getter = PROC (INT) INT: (note ("getter"); first);
+  INT r5 = getter (arg ("parameter", 9));
+  print ((whole (r5, 0), new_line));
+  { a slice: its subscript before the parameters }
+  [1 : 2] PROC (INT) INT table := (first, second); INT k := 1;
+  INT r6 = table[(note ("subscript"); k)] ((k := 2; arg ("parameter", 3)));
+  print ((whole (r6, 0), new_line));
+  { two parameters in the order of the text, and a routine of the identity declaration (its place does not show) }
+  PROC two = (INT a, b) INT: 10 * a + b;
+  INT r7 = two (arg ("a", 1), arg ("b", 2));
+  print ((whole (r7, 0), new_line))
+END

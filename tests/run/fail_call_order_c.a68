@@ -1,0 +1,8 @@
+COMMENT A hole onto C applied before its declaration is elaborated, called in place (X153, X161): the test of its
+  elaboration comes before the parameters, so the failure comes before the effect of the parameter COMMENT
+BEGIN
+  PROC arg = (INT v) INT: (print (("the parameter", new_line)); v);
+  INT r = c_labs (arg (-4));
+  PROC (INT) INT c_labs = NEST C "labs";
+  print ((whole (r, 0), new_line))
+END
