@@ -7,7 +7,11 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-28
 
-- **0.2.0**: release `0.2.0` (`pa68_version` in `src/sysio/sysio.a68`): the changes V12, M2e, X151, X152, X154 and
+- **Public**: the repository is public (the owner, 2026-11-28). `CONTRIBUTING.md` says how to report a problem and
+  propose a change, and what a change brings with it: tests, the house style, the documents beside the code, and only
+  work that may be published under the MIT licence. `main` is protected on GitHub: a pull request with an approving
+  review, a linear history, no force push, no deletion.
+- **0.2.0** `8d2b8c8`: release `0.2.0` (`pa68_version` in `src/sysio/sysio.a68`): the changes V12, M2e, X151, X152, X154 and
   X153 below, which close the limits that `0.1.0` named and write the language's scope down (`spec/conformance.md`).
   Made from a commit that passed the whole matrix (`make nightly`); this commit changes the number and the documents
   only. Tagged `v0.2.0`; the release on GitHub is prepared as a draft.

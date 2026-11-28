@@ -45,7 +45,8 @@ its number. Alpha 0.1.0 is tagged `v0.1.0` (1183acb), and its release on GitHub 
 owner's request of 2026-11-27, which lifts the rule that nothing is tagged before the repository is public): the
 notes and a package of `make install` for x86-64 GNU/Linux, built from the tag in a fresh build that passed the
 whole check. Release 0.2.0 is tagged `v0.2.0` on the commit that carries its number and prepared the same way.
-Publishing them, and making the repository public, are the owner's steps.
+Publishing them is the owner's step. The repository has been public since 2026-11-28 (`CONTRIBUTING.md` says how
+to take part; `main` takes changes through pull requests).
 
 ## Next
 

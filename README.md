@@ -9,7 +9,8 @@ The compiler and most of the runtime are written in PA/68 itself.
 
 The normative basis is the Foundation Specification in `spec/`; what of it, of the Report and of the
 companions is implemented, construct by construct, is the conformance statement `spec/conformance.md`.
-What comes next is in `ROADMAP.md`, what has landed in `CHANGELOG.md`.
+What comes next is in `ROADMAP.md`, what has landed in `CHANGELOG.md`; how to report a problem or propose a change
+in `CONTRIBUTING.md`.
 
 ## Status
 
