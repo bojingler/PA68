@@ -221,7 +221,7 @@ module's scope: the stricter case of `spec/modules.md` section 10.
 | `const` | a plain value | `a` symbol of the denotation text, `b` size (number of LONGs, negative for SHORTs); BOOL: `a` = 1 for TRUE |
 | `nil`, `skip` | the nil name / an undefined value of the mode | |
 | `ld`, `st` | the slot value / — | `a` depth, `b` slot, `c` value (st) |
-| `loc`, `heap` | a new name of the mode | `a` extra first, `b` count: the bound values (lower, upper per dimension, 0 = default) |
+| `loc`, `heap` | a new name of the mode | `a` extra first, `b` count: the bound values (lower, upper per dimension, 0 = default); `heap`'s `c`: for a `VEC` generator its site, the unit's k-th vector generator or sample generator in the order of the text (`pa68ir` writes `vec site k`; 0 for `HEAP`, X156), which no engine reads yet |
 | `deref`, `deproc`, `widen`, `unite`, `rowed`, `relax` | the coerced value | `a` |
 | `void` | — | `a` (elaborated, discarded) |
 | `select` | field value or subname | `a` structure or name, `b` field index |

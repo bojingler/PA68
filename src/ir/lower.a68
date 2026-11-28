@@ -131,6 +131,17 @@ DEF
     [] INT named_mod = named OF facts;   # (per node of a module's name in a call: the module, X153) #
     [] INT outer_module = outer OF facts;   # (M2d-2) the module in whose text a module is declared #
     [1 : nn] INT unit_of_node; FOR q TO nn DO unit_of_node[q] := 0 OD;
+    COMMENT (X156) the site of a vector generator (D90): the unit's k-th VEC generator or sample generator in the order of
+      the nodes, from 1; io_heap carries it in c (0 for HEAP).  No engine reads it yet: the table of sites (slice V4 of
+      plan/vec/slices.md) takes it from there, and no golden of the IR moves for it then COMMENT
+    [1 : nn] INT vec_site; FOR q TO nn DO vec_site[q] := 0 OD;
+    FOR u TO UPB all_units DO
+      INT k := 0;
+      FOR q FROM node_base OF all_units[u] + 1 TO node_base OF all_units[u] + node_count OF all_units[u] DO
+        INT kq = kind OF nodes[q];
+        IF (kq = nk_generator OR kq = nk_variable_decl | aux OF nodes[q] = gen_vec | FALSE) THEN vec_site[q] := k +:= 1 FI
+      OD
+    OD;
     [1 : nm + 1] INT unit_body, exp_count, imp_count, cont_mode_of, stack_mode_of;
     FOR u TO nm + 1 DO unit_body[u] := exp_count[u] := imp_count[u] := cont_mode_of[u] := stack_mode_of[u] := 0 OD;
     [1 : ndecls + 1] INT exp_index; FOR d TO ndecls + 1 DO exp_index[d] := 0 OD;   # an exported declaration: its place among its module's #
@@ -1139,7 +1150,7 @@ DEF
         ELSE INT k = assigned_to (tn); INT kn = (k > 0 | node OF decls[k] | 0);
              IF kn <= 0 THEN TRUE
              ELIF kind OF nodes[kn] /= nk_variable_decl THEN TRUE
-             ELIF aux OF nodes[kn] = gen_heap THEN TRUE
+             ELIF heap_like (aux OF nodes[kn]) THEN TRUE
              ELSE NOT inside (kn, an) OR use_of[k] /= 0
              FI
         FI;
@@ -1343,7 +1354,7 @@ DEF
       END;
     PROC lower_generator = (INT n) INT:
       BEGIN Node nd = nodes[n]; INT declarer = first OF nd; INT f := 0, cnt := 0; bounds_of (declarer, f, cnt);
-            emit ((aux OF nd = gen_heap | io_heap | io_loc), apriori[n], f, cnt, 0, n)
+            emit ((heap_like (aux OF nd) | io_heap | io_loc), apriori[n], f, cnt, vec_site[n], n)
       END;
     COMMENT the scope of a routine text is that of its necessary environ (RR 7.2.2.c). In the creating routine:
       the age kept for it, or the current environ; the routine's own environ is the frame's; an environ of an outer
@@ -2036,7 +2047,7 @@ DEF
                 INT u = first OF dn; INT declarer = next OF nodes[u];
                 INT f := 0, cnt := 0; IF kind OF nodes[declarer] /= nk_omitted THEN bounds_of (declarer, f, cnt) FI;
                 INT nm = (di > 0 | mode OF decls[di] | 0);
-                INT name = emit ((aux OF dn = gen_heap | io_heap | io_loc), nm, f, cnt, 0, d);
+                INT name = emit ((heap_like (aux OF dn) | io_heap | io_loc), nm, f, cnt, vec_site[d], d);
                 IF di > 0 THEN INT slot = declare_slot (di); VOID (emit (io_st, 0, 0, slot, name, d)) FI;
                 IF kind OF nodes[u] /= nk_omitted THEN
                   INT v = unit (u);

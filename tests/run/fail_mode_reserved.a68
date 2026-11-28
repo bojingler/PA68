@@ -1,8 +1,10 @@
 COMMENT a mode declaration whose indication is a reserved word is a syntax error; the passes after the parser run
   all the same, and the mode pass used to end in a fault of its own on the declaration without an indication, so
-  that no diagnostic was written at all COMMENT
+  that no diagnostic was written at all.  A word of the Report (IN); one of PA/68's own is E-SYN-53 since X156
+  (fail_vec_reserved.a68).  PURE before a declarer that is no PROC beside it COMMENT
 BEGIN
-  MODE PURE = INT;
+  MODE P = PURE INT;
+  MODE IN = INT;
   INT x := 1;
   print ((whole (x, 0), newline))
 END

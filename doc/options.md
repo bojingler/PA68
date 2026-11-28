@@ -113,7 +113,7 @@ The three tools of the bootstrap base read their arguments themselves:
   it takes those conveniences too.
 - `--report` reads the program in the Report profile (Foundation §0.3, `spec/manifest.md` section 5; X155): no bold
   word is reserved beyond the Report's, so the words of the extensions (`DPAR`, `ASYNC`, `AWAIT`, `SNAPSHOT`, `FUT`,
-  `PURE`) and of the module facility (`MODULE`, `DEF`, `FED`, `PUB`, `ACCESS`, `NEST`, `POSTLUDE`) may be declared as
+  `PURE`, `VEC`) and of the module facility (`MODULE`, `DEF`, `FED`, `PUB`, `ACCESS`, `NEST`, `POSTLUDE`) may be declared as
   mode indications and operators, as in any program of the Report, and the extensions and modules are not there to
   be used. Only the program is read so: the units given with `--standard` and `--prelude` and the modules found are
   PA/68 texts and are read as such. It combines with `--gnu` and `--supper`. The compiler records the profile at the

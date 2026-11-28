@@ -1,8 +1,8 @@
 COMMENT fail_before_mode_direct - (X153; D80) a variable declared with a mode whose bound is a routine of its own, before the
   mode declaration in the same clause: the compiler sees it (W-before), and it fails where it is elaborated. COMMENT
 BEGIN
-  Vec v;
+  Arr v;
   print ((whole (UPB v, 0), new_line));
-  MODE Vec = [1 : (INT k := 2; k + 1)] INT;
+  MODE Arr = [1 : (INT k := 2; k + 1)] INT;
   print ((whole (UPB v, 0), new_line))
 END

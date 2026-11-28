@@ -1,3 +1,3 @@
-PROC make = INT: (Vec v; UPB v); INT y = make; MODE Vec = [1 : (INT k := 2; k + 1)] INT
+PROC make = INT: (Arr v; UPB v); INT y = make; MODE Arr = [1 : (INT k := 2; k + 1)] INT
 PROC remake = INT: (Row v; UPB v); MODE Row = [1 : (INT k := 3; k + 1)] INT; INT z = remake
 z * 10

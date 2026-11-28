@@ -7,6 +7,12 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-28
 
+- **X156**: `VEC` as `HEAP` (decisions D87 to D90, `spec/vec.md`). `VEC` is a reserved word of the extended profile and
+  a generator wherever `HEAP` is one, with the heap's scope and meaning on every engine; the compiler numbers a unit's
+  vector generators as their sites (`pa68ir` shows `vec site k`) for the layer of devices to come. `W-vec` says where
+  no part of the value could lie with a device. A reserved word of the extensions declared as a mode, an operator or
+  a priority is `E-SYN-53`, a word of the module facility `E-MOD-1` (it was `E-SYN-14` with a cascade), both naming
+  `--report`. The neutralizer writes `HEAP` for GNU Algol 68. Tests that named a mode `Vec` name it `Arr`.
 - **X163**: POINT stropping for every tool (decision D97). `--point` reads the program with its bold words behind a
   point (`.BEGIN`) and its tags in either case, beside `--report`, on every tool (the lexer's dump alone took it);
   `pa68neutralize --point` writes such a text in upper stropping for GNU Algol 68. `--point` with `--supper` is

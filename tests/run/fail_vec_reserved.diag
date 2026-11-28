@@ -1,0 +1,8 @@
+fail_vec_reserved.a68:7:8: error E-SYN-53: VEC is a reserved word of the extensions: a program that declares it is read in the Report profile (--report)
+fail_vec_reserved.a68:7:41: error E-SYN-53: PURE is a reserved word of the extensions: a program that declares it is read in the Report profile (--report)
+fail_vec_reserved.a68:8:8: error E-MOD-1: ACCESS is a word of the module facility: a program that declares it is read in the Report profile (--report), where the facility is not
+fail_vec_reserved.a68:9:8: error E-SYN-53: DPAR is a reserved word of the extensions: a program that declares it is read in the Report profile (--report)
+fail_vec_reserved.a68:9:18: error E-MOD-1: NEST is a word of the module facility: a program that declares it is read in the Report profile (--report), where the facility is not
+fail_vec_reserved.a68:10:6: error E-SYN-53: ASYNC is a reserved word of the extensions: a program that declares it is read in the Report profile (--report)
+fail_vec_reserved.a68:10:30: error E-MOD-1: MODULE is a word of the module facility: a program that declares it is read in the Report profile (--report), where the facility is not
+fail_vec_reserved.a68:11:6: error E-SYN-53: FUT is a reserved word of the extensions: a program that declares it is read in the Report profile (--report)

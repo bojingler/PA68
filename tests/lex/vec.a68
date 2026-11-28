@@ -1,0 +1,2 @@
+# VEC is a reserved word of the extended profile (X156), Vec is VEC; HEAP and LOC beside it #
+BEGIN REF [] REAL r = VEC [1 : 2] REAL; Vec INT x; HEAP INT h; LOC INT l END

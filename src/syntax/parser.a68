@@ -34,7 +34,9 @@ DEF
 
   # aux conventions #
   PUB INT choice_brief = 0, choice_conditional = 1, choice_case = 2, choice_conformity = 3;
-  PUB INT gen_none = 0, gen_loc = 1, gen_heap = 2;
+  PUB INT gen_none = 0, gen_loc = 1, gen_heap = 2, gen_vec = 3;
+  # (X156) a generator whose name has the heap's scope and storage: HEAP, and VEC, which means what HEAP means (spec/vec.md 3) #
+  PUB PROC heap_like = (INT gen) BOOL: gen = gen_heap OR gen = gen_vec;
   PUB INT coll_plain = 0, coll_par = 1, coll_dpar = 2;
   PUB INT loop_plain = 0, loop_dpar = 1;   # aux of nk loop: a DPAR FOR loop #
   PUB INT serial_commas = 1, serial_semicolons = 2;   # bits in aux of nk serial #
@@ -246,6 +248,19 @@ DEF
     PROC is_separator_kind = (INT k) BOOL: k = tk_semicolon OR k = tk_comma OR k = tk_exit;
     PROC is_operator_token_at = (INT p) BOOL:
       BEGIN INT k = kind_at (p); k = tk_operator OR k = tk_equals OR k = tk_bold_tag END;
+    COMMENT (X156; spec/vec.md 9) a word that the extended profile reserves, where a mode indication, an operator or a
+      priority is declared: a program of the Report may declare it, and is read in the Report profile (--report, D88).
+      1 a word of the module facility (E-MOD-1), 2 a word of the extensions (E-SYN-53), 0 neither COMMENT
+    PROC profile_word = (INT k) INT: (k >= tk_module AND k <= tk_postlude | 1 |: k >= tk_dpar AND k <= tk_vec | 2 | 0);
+    PROC declared_word_at = (INT p) BOOL: (profile_word (kind_at (p)) /= 0 | kind_at (p + 1) = tk_equals | FALSE);   # (behind the comma of a list) #
+    PROC declared_reserved = VOID:   # the word at pos told, and passed over as if it were the indication #
+      BEGIN STRING word = kind_name[kind];
+            IF profile_word (kind) = 1 THEN
+              error (pos, "E-MOD-1", word + " is a word of the module facility: a program that declares it is read in the Report profile (--report), where the facility is not")
+            ELSE error (pos, "E-SYN-53", word + " is a reserved word of the extensions: a program that declares it is read in the Report profile (--report)")
+            FI;
+            advance
+      END;
 
     # position after the bracket matching the opener at p, or 0 #
     PROC skip_balanced = (INT p) INT:
@@ -402,7 +417,7 @@ DEF
             ELIF k = tk_pure AND kind_at (pos + 1) = tk_op THEN 1
             ELIF k = tk_pure AND kind_at (pos + 1) = tk_proc AND kind_at (pos + 2) = tk_tag THEN 1
             ELIF k = tk_proc AND kind_at (pos + 1) = tk_tag THEN 1
-            ELIF k = tk_loc OR k = tk_heap THEN
+            ELIF k = tk_loc OR k = tk_heap OR k = tk_vec THEN
               IF kind_at (pos + 1) = tk_proc AND kind_at (pos + 2) = tk_tag THEN 1
               ELSE INT e = skip_declarer (pos + 1); (e /= 0 AND kind_at (e) = tk_tag | 1 | 0)
               FI
@@ -444,7 +459,7 @@ DEF
     PROC parse_one_declaration = (INT g, REF INT last) VOID:
       BEGIN IF kind = tk_pub THEN aux OF nodes[g] := 1; advance FI;
             INT gen := gen_none;
-            IF kind = tk_loc THEN gen := gen_loc; advance ELIF kind = tk_heap THEN gen := gen_heap; advance FI;
+            IF kind = tk_loc THEN gen := gen_loc; advance ELIF kind = tk_heap THEN gen := gen_heap; advance ELIF kind = tk_vec THEN gen := gen_vec; advance FI;
             INT k = kind;
             IF k = tk_module THEN
               # (M2d) a module declaration, with its joined definitions: MODULE A = DEF ... FED, B = DEF ... FED #
@@ -457,22 +472,22 @@ DEF
               advance; BOOL more := TRUE;
               WHILE more DO
                 INT d = new_node (nk_mode_decl, tok, sym, 0); INT dl := 0;
-                IF kind = tk_bold_tag THEN advance ELSE error (pos, "E-SYN-14", "mode indication expected") FI;
+                IF kind = tk_bold_tag THEN advance ELIF profile_word (kind) /= 0 THEN declared_reserved ELSE error (pos, "E-SYN-14", "mode indication expected") FI;
                 VOID (expect (tk_equals, "="));
                 add_child (d, dl, parse_declarer); add_child (g, last, d);
-                IF kind = tk_comma AND kind_at (pos + 1) = tk_bold_tag THEN advance ELSE more := FALSE FI
+                IF kind = tk_comma AND (kind_at (pos + 1) = tk_bold_tag OR declared_word_at (pos + 1)) THEN advance ELSE more := FALSE FI
               OD
             ELIF k = tk_prio THEN
               advance; BOOL more := TRUE;
               WHILE more DO
                 INT d = new_node (nk_prio_decl, tok, sym, 0);
-                IF kind = tk_operator OR kind = tk_bold_tag OR kind = tk_equals THEN advance ELSE error (pos, "E-SYN-15", "operator expected") FI;
+                IF kind = tk_operator OR kind = tk_bold_tag OR kind = tk_equals THEN advance ELIF profile_word (kind) /= 0 THEN declared_reserved ELSE error (pos, "E-SYN-15", "operator expected") FI;
                 VOID (expect (tk_equals, "="));
                 IF kind = tk_int_denotation THEN aux OF nodes[d] := ABS symbols[sym][1] - ABS "0"; advance
                 ELSE error (pos, "E-SYN-16", "priority digit expected")
                 FI;
                 add_child (g, last, d);
-                IF kind = tk_comma AND is_operator_token_at (pos + 1) THEN advance ELSE more := FALSE FI
+                IF kind = tk_comma AND (is_operator_token_at (pos + 1) OR declared_word_at (pos + 1)) THEN advance ELSE more := FALSE FI
               OD
             ELIF k = tk_op OR (k = tk_pure AND kind_at (pos + 1) = tk_op) THEN
               BOOL pure = k = tk_pure; IF pure THEN advance FI; advance;
@@ -486,10 +501,10 @@ DEF
               BOOL more := TRUE;
               WHILE more DO
                 INT d = new_node (nk_op_decl, tok, sym, (pure | 1 | 0)); INT dl := 0;
-                IF kind = tk_operator OR kind = tk_bold_tag OR kind = tk_equals THEN advance ELSE error (pos, "E-SYN-15", "operator expected") FI;
+                IF kind = tk_operator OR kind = tk_bold_tag OR kind = tk_equals THEN advance ELIF profile_word (kind) /= 0 THEN declared_reserved ELSE error (pos, "E-SYN-15", "operator expected") FI;
                 VOID (expect (tk_equals, "="));
                 add_child (d, dl, parse_unit); add_child (d, dl, (plan = 0 | omitted | plan)); add_child (g, last, d);
-                IF kind = tk_comma AND is_operator_token_at (pos + 1) THEN advance ELSE more := FALSE FI
+                IF kind = tk_comma AND (is_operator_token_at (pos + 1) OR declared_word_at (pos + 1)) THEN advance ELSE more := FALSE FI
               OD
             ELIF (k = tk_proc AND kind_at (pos + 1) = tk_tag) OR (k = tk_pure AND kind_at (pos + 1) = tk_proc AND kind_at (pos + 2) = tk_tag) THEN
               # PROC f = ..., g := ...; PURE PROC f = ... qualifies its routine text (aux 1 of the identity declaration) #
@@ -1131,8 +1146,8 @@ DEF
 
     PROC parse_secondary = INT:
       BEGIN INT k = kind; INT t = tok;
-            IF k = tk_loc OR k = tk_heap THEN
-              advance; INT g = new_node (nk_generator, t, 0, (k = tk_loc | gen_loc | gen_heap)); INT gl := 0;
+            IF k = tk_loc OR k = tk_heap OR k = tk_vec THEN
+              advance; INT g = new_node (nk_generator, t, 0, (k = tk_loc | gen_loc |: k = tk_heap | gen_heap | gen_vec)); INT gl := 0;
               add_child (g, gl, parse_declarer); g
             ELIF k = tk_tag AND kind_at (pos + 1) = tk_of THEN
               INT s = new_node (nk_selection, t, sym, 0); INT sl := 0; advance; advance;

@@ -1,0 +1,14 @@
+COMMENT The sites of VEC generators in the IR (X156, D90): io_heap carries the unit's k-th VEC generator or sample
+  generator in the order of the text (c, shown as "vec site k"); a HEAP generator has none.  A generator lowered twice
+  (the bound of a mode, at each application) keeps its site. COMMENT
+BEGIN
+  MODE Box = [1 : (VEC INT := 2)] INT;
+  REF [] INT r = VEC [1 : 2] INT;
+  REF INT h = HEAP INT := 0;
+  VEC INT a := 1, b := 2;
+  PROC make = REF INT: VEC INT := 3;
+  Box b1; Box b2;
+  b1[2] := 1; b2[2] := 2;
+  r[1] := a + b + make + h + b1[2] + b2[2];
+  print ((whole (r[1], 0), new_line))
+END

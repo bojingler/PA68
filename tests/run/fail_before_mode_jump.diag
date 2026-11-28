@@ -1,2 +1,2 @@
-fail_before_mode_jump.a68:5:12: warning W-before: VEC (declared at 6:8) may be applied before its declaration is elaborated: the jump to shown passes over it (RR 4.8.2.b)
-fail_before_mode_jump.a68:7:33: error F-undefined-value: the mode VEC is applied before its declaration is elaborated in task main
+fail_before_mode_jump.a68:5:12: warning W-before: ARR (declared at 6:8) may be applied before its declaration is elaborated: the jump to shown passes over it (RR 4.8.2.b)
+fail_before_mode_jump.a68:7:33: error F-undefined-value: the mode ARR is applied before its declaration is elaborated in task main

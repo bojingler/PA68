@@ -274,9 +274,9 @@ Each of these has its example, with what PA/68 says, in `reference/traps.md`.
 - An apostrophe in a string denotation is a string break (`E-LEX-105`): write messages without them. A string
   denotation stays on one line.
 - A program written for the Report or another compiler that declares one of PA/68's own words (`PURE`, `ASYNC`,
-  `ACCESS`, `MODULE` ...) as a mode or an operator is read in the Report profile: give the tools `--report`.
-- Bold words fold: a mode or a module named `In`, `Out`, `Fi`, `If`, `Long`, `Pure` or `Nest` is a reserved word
-  (`E-SYN-14`).
+  `VEC`, `ACCESS`, `MODULE` ...) as a mode or an operator is read in the Report profile: give the tools `--report`.
+- Bold words fold: a mode or a module named `In`, `Out`, `Fi`, `If`, `Long`, `Pure`, `Vec` or `Nest` is a reserved word
+  (`E-SYN-14`; `E-SYN-53` for a word of PA/68's extensions, `E-MOD-1` for one of the module facility).
 - No declaration behind a label of the same serial clause (`E-SYN-35`): what follows the label goes into a clause of
   its own.
 - A clause is never empty: write `SKIP` (`E-SYN-41`). `SKIP` is a unit and no operand: `x + SKIP` is `E-SYN-45`.
@@ -377,6 +377,8 @@ So:
   its value. A body sees what it applies from outside as values, calls only pure routines, does no transput, and
   fails deterministically: the same failure on every run and at every number of workers. `reference/parallel.md`.
 - `PURE PROC f = (REAL x) REAL: ...` is a routine whose text the compiler checks: no free variable, no effect.
+- `VEC [1 : n] REAL` is a generator like `HEAP`, for values that a graphics processor may one day compute on
+  (`spec/vec.md`); with no library of devices attached, which is every run today, it is `HEAP`.
 - `MODULE M = DEF ... FED` and `ACCESS M BEGIN ... END`; a module `M` of its own file `m.a68` is found by its name.
   `reference/modules.md`, with the library: `ROWS`, `PARALLEL`, `RANDOM`, `KERNELS`, `TEXTS`, `CHARS`, `ENCODINGS`,
   `CTEXTS`.

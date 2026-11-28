@@ -3,6 +3,6 @@ COMMENT fail_before_mode_jump - (X153; D80) a jump that passes over a mode decla
 BEGIN
   INT n = 1;
   (n = 1 | GOTO shown);
-  MODE Vec = [1 : (INT k := 2; k + 1)] INT;
-  shown: print ((whole (UPB LOC Vec, 0), new_line))
+  MODE Arr = [1 : (INT k := 2; k + 1)] INT;
+  shown: print ((whole (UPB LOC Arr, 0), new_line))
 END

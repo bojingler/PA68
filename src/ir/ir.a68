@@ -34,7 +34,7 @@ DEF
           io_ld = 4,           # mode; a: depth, b: slot #
           io_st = 5,           # a: depth, b: slot, c: value #
           io_loc = 6,          # mode (a name); a: extra first, b: count of bound values (lo, hi pairs; 0 = default) #
-          io_heap = 7,         # as loc, in the heap #
+          io_heap = 7,         # as loc, in the heap; c: the site of a VEC generator, the unit's k-th (0 for HEAP, X156) #
           io_deref = 8,        # mode; a; b = 1: a row lent to a dpar-for (X82): its descriptor, the elements where the name has them #
           io_deproc = 9,       # mode; a: a parameterless routine value #
           io_widen = 10,       # mode; a #
@@ -567,7 +567,9 @@ DEF
   operand_text[io_stop] := operands_none; operand_text[io_enter] := operands_none; operand_text[io_leave] := operands_none;
   operand_text[io_const] := operands_const; operand_text[io_hole] := operand_text[io_foreign] := operands_hole; operand_text[io_foreign_object] := operands_object;
   operand_text[io_ld] := operands_slot; operand_text[io_st] := operands_slot;
-  operand_text[io_loc] := operands_bounds; operand_text[io_heap] := operands_bounds;
+  PROC operands_heap = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING:   # heap: a VEC generator says its site #
+    (c OF in > 0 | join ((" vec site ", w0 (c OF in), operands_bounds (in, extra, t, symbols))) | operands_bounds (in, extra, t, symbols));
+  operand_text[io_loc] := operands_bounds; operand_text[io_heap] := operands_heap;
   operand_text[io_slice] := operands_slice; operand_text[io_call] := operands_call;
   operand_text[io_spawn] := operands_routine_list; operand_text[io_async] := operands_routine_list; operand_text[io_dpar_for] := operands_routine_list;
   operand_text[io_capture] := operands_routine_list;

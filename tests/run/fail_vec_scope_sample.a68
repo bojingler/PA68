@@ -1,0 +1,8 @@
+COMMENT VEC in its scope, the sample generator of a variable (X156; spec/vec.md 3, decision D63): the name of the variable
+  has the heap's scope, so its initial value may not be a routine text that applies a declaration of the program:
+  F-scope, where HEAP fails too COMMENT
+BEGIN
+  INT k := 3;
+  VEC PROC INT q := INT: k + 1;
+  print ((whole (q, 0), new_line))
+END

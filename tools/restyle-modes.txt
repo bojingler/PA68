@@ -62,7 +62,7 @@ PA68TAKEN Pa68Taken
 PA68FTEXT Pa68FText
 # tests
 PT Pt
-VEC Vec
+ARR Arr
 TICK Tick
 PAIR Pair
 MULTI Multi

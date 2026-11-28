@@ -1,0 +1,12 @@
+COMMENT The scope of a VEC name (X156): that of a heap name (primal), for a generator and for a sample generator of a
+  variable (its identifier applied); a LOC name and a LOC variable are local beside them COMMENT
+BEGIN
+  REF INT v = VEC INT := 1;
+  VEC INT w := 2;
+  REF INT h = HEAP INT := 3;
+  REF INT l = LOC INT := 4;
+  INT lv := 6;
+  PROC keep = REF INT: VEC INT := 5;
+  REF INT ww = w, lw = lv;
+  print ((whole (v + ww + h + l + keep + lw, 0), new_line))
+END

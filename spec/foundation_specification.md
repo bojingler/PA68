@@ -148,7 +148,7 @@ These productions are schematic; the implementation integrates them with the Rep
 
 ### 1.7 Reserved words and collisions **[EXT]**
 
-In the extended profile the bold words `DPAR`, `ASYNC`, `AWAIT`, `SNAPSHOT`, `FUT`, `PURE` are reserved and may not be declared as mode indications or operators. A Report-profile unit may use them freely. When an extended-profile unit imports a Report-profile unit (§4.10) that exports a colliding indication, the import shall be diagnosed (`E-LEX-1`) and the module facility shall offer renaming. Collisions shall never be resolved silently.
+In the extended profile the bold words `DPAR`, `ASYNC`, `AWAIT`, `SNAPSHOT`, `FUT`, `PURE` and `VEC` (Companion V, `spec/vec.md`, decision D87) are reserved and may not be declared as mode indications, operators or priorities (`E-SYN-53`). A Report-profile unit may use them freely. When an extended-profile unit imports a Report-profile unit (§4.10) that exports a colliding indication, the import shall be diagnosed (`E-LEX-1`) and the module facility shall offer renaming. Collisions shall never be resolved silently.
 
 ---
 
@@ -1290,6 +1290,7 @@ Every static check of this specification that rejects a construct carries a norm
 | Code | Defined in | Meaning |
 |---|---|---|
 | `E-LEX-1` | §1.7 | an extended-profile unit imports a Report-profile unit exporting an indication that collides with a reserved extension word |
+| `E-SYN-53` | §1.7 | a reserved extension word declared as a mode indication, an operator or a priority in an extended-profile unit |
 | `E-MODE-1` | §2.13.2 | `FUT M` with `M` not shareable |
 | `E-MODE-2` | §2.13.2 | ill-formed recursive mode through `FUT` or `PURE PROC` |
 | `E-MODE-3` | §2.13.4, §2.13.9 | an unqualified routine value where a `PURE PROC` value is required; nothing coerces into `PURE PROC` |

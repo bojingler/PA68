@@ -1,5 +1,6 @@
-fail_mode_reserved.a68:5:8: error E-SYN-14: mode indication expected
-fail_mode_reserved.a68:5:8: error E-SYN-10: expected = but found PURE
-fail_mode_reserved.a68:5:13: error E-SYN-12: declarer expected but found =
-fail_mode_reserved.a68:5:13: error E-SYN-11: PURE qualifies PROC only
-fail_mode_reserved.a68:5:13: error E-SYN-20: unexpected = after a unit
+fail_mode_reserved.a68:6:20: error E-SYN-11: PURE qualifies PROC only
+fail_mode_reserved.a68:7:8: error E-SYN-14: mode indication expected
+fail_mode_reserved.a68:7:8: error E-SYN-10: expected = but found IN
+fail_mode_reserved.a68:7:8: error E-SYN-12: declarer expected but found IN
+fail_mode_reserved.a68:7:8: error E-SYN-10: expected END but found IN
+fail_mode_reserved.a68:7:8: error E-SYN-33: text after the end of the program: IN

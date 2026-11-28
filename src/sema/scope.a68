@@ -505,7 +505,7 @@ DEF
             IF d > 0 THEN
               Decl dc = decls[d]; INT dn = node OF dc; INT dk = (dn = 0 | nk_omitted | kind OF nodes[dn]);
               IF kind OF dc = dk_variable THEN
-                IF (dk = nk_variable_decl | aux OF nodes[dn] /= gen_heap | TRUE) THEN rk := sc_exact; re := local_env (decl_env (d)) FI
+                IF (dk = nk_variable_decl | NOT heap_like (aux OF nodes[dn]) | TRUE) THEN rk := sc_exact; re := local_env (decl_env (d)) FI
               ELIF kind OF dc = dk_identity OR kind OF dc = dk_operator THEN
                 IF dk = nk_identity_decl OR dk = nk_op_decl THEN
                   IF dstate[d] = 2 THEN rk := dsk[d]; re := dse[d] ELSE rk := sc_atleast; re := decl_env (d) FI
@@ -680,8 +680,8 @@ DEF
                 IF kind OF nodes[declarer] /= nk_omitted THEN walk (declarer) FI;
                 IF k = nk_variable_decl AND rtn > 0 THEN actual_bounds (declarer) FI;
                 IF k = nk_variable_decl THEN
-                  # the sample generator's name is local here (primal for HEAP); the initial value is assigned (RR 4.4.2.b) #
-                  BOOL heap = aux OF dn = gen_heap;
+                  # the sample generator's name is local here (primal for HEAP and VEC); the initial value is assigned (RR 4.4.2.b) #
+                  BOOL heap = heap_like (aux OF dn);
                   INT nk = (heap | sc_primal | sc_exact); INT ne = (heap | 0 | local_env (env_of_node[d]));
                   IF kind OF nodes[u] /= nk_omitted THEN check_assign (d, nk, ne, skind[u], senv[u], mode_of_unit[u]) FI;
                   set (d, nk, ne);
@@ -780,7 +780,7 @@ DEF
       IF (d > 0 | kind (mode_of_unit[n]) = mk_proc AND decl_env (d) /= 0 | FALSE) THEN set (n, sc_exact, decl_env (d)) ELSE set (n, sc_primal, 0) FI;
     PROC scope_generator = (INT n) VOID:
       BEGIN walk_children (n); IF rtn > 0 THEN actual_bounds (first OF nodes[n]) FI;
-            BOOL heap = aux OF nodes[n] = gen_heap;
+            BOOL heap = heap_like (aux OF nodes[n]);   # (HEAP and VEC: X156) #
             set (n, (heap | sc_primal | sc_exact), (heap | 0 | local_env (env_of_node[n])));
             coerced (n)
       END;

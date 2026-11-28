@@ -123,6 +123,7 @@ broken text may draw codes of several passes; those behind the first are often c
 | `E-SYN-50` | the clauses and alternatives of choice, format and general patterns and of dynamic replicators (RR 10.3.4.1.1.h, 10.3.4.8 to 10.3.4.10) | parser | `tests/syntax/format_bad.a68` |
 | `E-SYN-51` | a formal hole with two marks (`NEST BLOCKING BLOCKING C`; spec/foreign_interface.md section 2.1) | parser | `tests/syntax/hole_marks_bad.a68` |
 | `E-SYN-52` | a check pragmat (`PR check LIST PR`) that names a check `--check` does not take | coercion | `tests/run/fail_check_pragmat_name.a68` |
+| `E-SYN-53` | a reserved word of the extensions (`DPAR`, `ASYNC`, `AWAIT`, `SNAPSHOT`, `FUT`, `PURE`, `VEC`; Foundation §1.7) where a mode indication, an operator or a priority is declared: a program of the Report is read with `--report` (`spec/vec.md` 9). The declaration behind the word is read on | parser | `tests/run/fail_vec_reserved.a68` |
 
 ## Identification (`E-ID`)
 
@@ -217,7 +218,7 @@ The module facility is Lindsey and Boom's (spec/modules.md, Companion M); its se
 
 | Code | Meaning | Said by | Shown by |
 |---|---|---|---|
-| `E-MOD-1` | a word of the module facility used as an indication while the facility is enabled. The tools reserve the module words unless `--report` is given (`pa68lex` also without `--no-modules`), and then the facility is disabled: such a text is a syntax error (`E-SYN-14` for `MODE MODULE = INT`) | never issued | — |
+| `E-MOD-1` | a word of the module facility used as an indication while the facility is enabled: where a mode indication, an operator or a priority is declared (X156; it was `E-SYN-14`). The tools reserve the module words unless `--report` is given (`pa68lex` also without `--no-modules`), and then the facility is disabled | parser | `tests/run/fail_vec_reserved.a68` |
 | `E-MOD-2` | a module that is accessed and that no range around the access clause declares, no revelation there reveals, no packet declares and no file defines (the message names the directories looked in) | identification, link | `tests/mod/missing.a68` |
 | `E-MOD-3` | two modules of one revelation reveal declarations that are not independent: one bold word, or operators of one symbol with firmly related operands | identification, link | `tests/mod/revealed_twice.a68` |
 | `E-MOD-4` | an import list or a renaming of what the module does not reveal. Import lists and renaming are not built (spec/modules.md section 10) | never issued | — |
@@ -295,6 +296,7 @@ lower trimmer").
 | `W-before` | an application reached before its declaration is elaborated, directly, through calls of routines, or behind a jump that passes over the declaration (RR 4.8.2.b, decision D80): of an identifier, an operator, a module declared in a range (the module's name in an access clause), a mode whose bound is a routine of its own (an actual declarer, X153); the run fails there with `F-undefined-value` | effects | `tests/run/fail_before_own.a68` |
 | `W-conformity` | a conformity clause without `OUT` that names no alternative for a constituent of its union: for such a value it yields `SKIP` (RR 3.4.2); `OUT SKIP` says that the omission is meant | coercion | `tests/coerce/conformity.a68` |
 | `W-scope` | a scope condition that the scope pass decides is broken for certain or may be (an assignation, a yield of a routine, a call, a formula, a clause, an alternative); the run checks it and fails with `F-scope` where it is | scope | `tests/scope/choice.a68` |
+| `W-vec` | a vector generator whose mode has no part that a device could hold (a name, a routine, a row descriptor, a format, a file, a channel, a semaphore): it is a heap generator in effect (`spec/vec.md` 3) | coercion | `tests/run/vec.a68` |
 | `W-separator` | a semicolon before the closing symbol of a clause, with no unit behind it (RR 3.2.1.b): taken as if it were not there (decision D65) | parser | `tests/run/separator.a68` |
 
 ## Failures at run time (`F-`)

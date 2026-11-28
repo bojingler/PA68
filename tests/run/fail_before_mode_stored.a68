@@ -3,8 +3,8 @@ COMMENT fail_before_mode_stored - (X153; D80) a routine stored before such a mod
   before_mode_later.a68 calls one behind it. COMMENT
 BEGIN
   PROC INT later;
-  later := INT: UPB HEAP Vec;
+  later := INT: UPB HEAP Arr;
   print ((whole (later, 0), new_line));
-  MODE Vec = [1 : (INT k := 2; k + 1)] INT;
+  MODE Arr = [1 : (INT k := 2; k + 1)] INT;
   print ((whole (later, 0), new_line))
 END

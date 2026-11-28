@@ -4,9 +4,9 @@ COMMENT fail_before_mode_loop - (X153; D80) the mark of a mode declaration whose
   before. COMMENT
 BEGIN
   FOR i TO 2 DO
-    PROC make = INT: (Vec v; UPB v);
+    PROC make = INT: (Arr v; UPB v);
     IF i = 2 THEN print ((whole (make, 0), new_line)) FI;
-    MODE Vec = [1 : (INT k := i + 1; k + 1)] INT;
+    MODE Arr = [1 : (INT k := i + 1; k + 1)] INT;
     print ((whole (make, 0), new_line))
   OD
 END

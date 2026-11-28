@@ -4,7 +4,9 @@
 
 PA/68 is a new implementation of ALGOL 68 as defined by the Revised Report, with
 Report-faithful parallel clauses and a set of explicit, deterministic parallel extensions
-(`DPAR`, `DPAR FOR`, `ASYNC`/`FUT`/`AWAIT`, `SNAPSHOT`, `PURE PROC`/`PURE OP`).
+(`DPAR`, `DPAR FOR`, `ASYNC`/`FUT`/`AWAIT`, `SNAPSHOT`, `PURE PROC`/`PURE OP`), and a third generator `VEC` for
+the libraries of graphics processors (`spec/vec.md`; `HEAP` while no library is attached, which is every run today).
+A program written for the Report that uses one of these words as a mode or an operator is read with `--report`.
 The compiler and most of the runtime are written in PA/68 itself.
 
 The normative basis is the Foundation Specification in `spec/`; what of it, of the Report and of the

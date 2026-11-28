@@ -45,10 +45,10 @@ BEGIN
 
   # a mode whose bounds are elaborated where it is applied, and an operator, both of an outer routine #
   PROC shapes = (INT n) INT:
-    BEGIN MODE Vec = [1 : n] INT;
+    BEGIN MODE Arr = [1 : n] INT;
           PRIO PLUSALL = 6;
           OP PLUSALL = (INT a, b) INT: a + b + n;
-          PROC total = INT: BEGIN Vec v; FOR i TO UPB v DO v[i] := i OD; v[1] PLUSALL v[UPB v] END;
+          PROC total = INT: BEGIN Arr v; FOR i TO UPB v DO v[i] := i OD; v[1] PLUSALL v[UPB v] END;
           PROC maker = PROC INT: total;
           PROC INT got = maker;
           got + deep (10) - 10

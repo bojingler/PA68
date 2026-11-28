@@ -1,0 +1,28 @@
+2:1 BEGIN |BEGIN|
+2:7 REF |REF|
+2:11 [ |[|
+2:12 ] |]|
+2:14 REAL |REAL|
+2:19 tag |r| =r
+2:21 = |=| ==
+2:23 VEC |VEC|
+2:27 [ |[|
+2:28 int |1| =1
+2:30 : |:|
+2:32 int |2| =2
+2:33 ] |]|
+2:35 REAL |REAL|
+2:39 ; |;|
+2:41 VEC |Vec|
+2:45 INT |INT|
+2:49 tag |x| =x
+2:50 ; |;|
+2:52 HEAP |HEAP|
+2:57 INT |INT|
+2:61 tag |h| =h
+2:62 ; |;|
+2:64 LOC |LOC|
+2:68 INT |INT|
+2:72 tag |l| =l
+2:74 END |END|
+3:1 eof

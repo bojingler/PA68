@@ -1,0 +1,13 @@
+COMMENT The words that the extended profile reserves, where a mode indication, an operator or a priority is declared
+  (X156): E-SYN-53 for the words of the extensions, E-MOD-1 for those of the module facility, each naming the switch
+  that reads the program in the Report profile.  The declaration behind the word is read on (no cascade), also in a
+  joined list, and two operators without an indication are not compared with each other.  Read with --report, such
+  a program runs (report_profile.a68). COMMENT
+BEGIN
+  MODE Vec = [1 : 2] REAL, Plain = INT, Pure = BOOL;
+  MODE Access = INT;
+  PRIO DPAR = 5, NEST = 6;
+  OP ASYNC = (INT a) INT: a, MODULE = (INT a) INT: a;
+  OP FUT = (REAL x) REAL: x;
+  print ((whole (1, 0), new_line))
+END

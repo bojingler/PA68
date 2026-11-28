@@ -1,0 +1,15 @@
+COMMENT W-vec asks of a mode whether a part of its value can lie with a device (X156); on modes that are not well formed
+  (a structure that holds itself, a union that holds itself, two that hold each other: E-MODE-2) the question must end
+  (a memo with an in-work mark, X83): in each of these the recursion meets a mode it is asking about before it finds
+  the plain part, so nothing is warned COMMENT
+BEGIN
+  MODE Chain = STRUCT (INT k, Chain next);
+  MODE Knot = STRUCT (Knot inner, INT k);
+  MODE Either = UNION (INT, REAL, Either), Holder = STRUCT (Either e, INT n);
+  MODE Left = STRUCT (Right other), Right = STRUCT (INT n, Left other);
+  VEC Chain c;
+  VEC Knot t;
+  REF Holder h = VEC Holder;
+  VEC [1 : 2] Left l;
+  SKIP
+END

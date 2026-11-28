@@ -273,12 +273,13 @@ a profile: the units of the standard environment, the modules given with `--prel
 found (`spec/modules.md` §6) are PA/68 texts of the extended profile. The pragmat
 `PR profile report PR` or `PR profile extended PR` is passed over **(provisional)**.
 
-5.2 In the extended profile the bold words `DPAR`, `ASYNC`, `AWAIT`, `SNAPSHOT`, `FUT` and
-`PURE` are reserved (Foundation §1.7), and those of the module facility, `MODULE`, `DEF`, `FED`,
+5.2 In the extended profile the bold words `DPAR`, `ASYNC`, `AWAIT`, `SNAPSHOT`, `FUT`,
+`PURE` and `VEC` are reserved (Foundation §1.7, `spec/vec.md`), and those of the module facility, `MODULE`, `DEF`, `FED`,
 `PUB`, `ACCESS`, `NEST` and `POSTLUDE` (`spec/modules.md` §2). In the Report profile none of them is
 reserved: they are ordinary indications, and the module facility is disabled (`spec/modules.md` §1),
 so a program of the Report profile accesses no module. A declaration of one of the words in the
-extended profile is a syntax error.
+extended profile as a mode indication, an operator or a priority is `E-SYN-53` (`E-MOD-1` for a
+word of the module facility), and the message names `--report`.
 
 5.3 The compiler records the profile in its text: a line `/* pa68 profile: report */` (C) or
 `# pa68 profile: report` (assembly) behind the lines of the link pragmats; a text without it is of the

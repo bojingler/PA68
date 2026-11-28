@@ -121,6 +121,7 @@ Everything that ga68 compiles (the compiler, the neutralizer, the runtime core) 
 | `AWAIT e`, `SNAPSHOT e` | `e` |
 | `FUT M` | `M` |
 | `PURE PROC`, `PURE OP` | `PROC`, `OP` |
+| `VEC` | `HEAP`; a blank behind the word takes the fourth letter where no word follows it, else the line moves by one column (X156) |
 | PA/68 pragmats | comments |
 | `Node`, `LexResult`, `**begin**` (bold words with lower-case letters, underscores or Markdown stars) | `NODE`, `LEXRESULT`, `BEGIN` padded with blanks to the same length |
 | a Markdown document (`.a68.md`, D25) | prose, fences and comments become blanks (newlines kept), the code blocks stay in place |

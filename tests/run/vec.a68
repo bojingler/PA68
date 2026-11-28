@@ -1,0 +1,46 @@
+COMMENT VEC as HEAP (X156; spec/vec.md 2, 3): a vector generator stands wherever a heap generator does and means what it
+  means; with no library attached nothing else happens.  W-vec where no part of the value can lie with a device: a
+  name, a routine; a structure with a plain field has such a part. COMMENT
+BEGIN
+  MODE Point = STRUCT (REAL x, y), Cell = STRUCT (INT key, REF INT link);
+  { the source of an identity, the sample generators of a joined declaration, a variable with its initial value }
+  REF [] REAL r = VEC [1 : 3] REAL;
+  VEC [1 : 2] INT a, b;
+  VEC INT counter := 40;
+  FOR i TO 3 DO r[i] := i / 2 OD;
+  a := (1, 2); b := (30, 40);
+  counter +:= 2;
+  print ((fixed (r[1] + r[2] + r[3], 0, 1), " ", whole (a[2] + b[1], 0), " ", whole (counter, 0), new_line));
+  { a flexible row, a row of structures, a string }
+  VEC FLEX [1 : 0] INT grow;
+  grow := (5, 6, 7);
+  VEC [1 : 2] Point ps := ((1.5, 2.0), (3.0, 4.5));
+  VEC STRING s := "vec";
+  s +:= "tor";
+  print ((whole (UPB grow, 0), " ", whole (grow[3], 0), " ", fixed (x OF ps[2] + y OF ps[1], 0, 1), " ", s, new_line));
+  { an assignation to a generator, an actual parameter, an alternative of a choice, the yield of a routine }
+  PROC total = (REF [] INT v) INT: BEGIN INT t := 0; FOR i FROM LWB v TO UPB v DO t +:= v[i] OD; t END;
+  PROC fresh = (INT n) REF [] INT: BEGIN REF [] INT v = VEC [1 : n] INT; FOR i TO n DO v[i] := i * i OD; v END;
+  REF INT d = VEC INT := 9;
+  REF [] INT sq = fresh (4);
+  INT k = 2;
+  REF INT pick = (k > 1 | VEC INT := 100 | HEAP INT := 200);
+  print ((whole (d, 0), " ", whole (total (sq), 0), " ", whole (total (VEC [1 : 3] INT := (1, 1, 1)), 0), " ", whole (pick, 0), new_line));
+  { identity relations }
+  REF INT one = VEC INT := 1, two = VEC INT := 1;
+  print (((one :=: two | "same" | "apart"), " ", (one :=: one | "same" | "apart"), " ", (VEC INT :/=: VEC INT | "apart" | "same"), new_line));
+  { modes that hold names: no part can lie with a device (W-vec), and the program runs as with HEAP }
+  REF REF INT hold = VEC REF INT := one;
+  VEC PROC (INT) INT twice := (INT n) INT: 2 * n;
+  VEC [1 : 2] Cell cells;
+  cells[1] := (7, one);
+  print ((whole (hold, 0), " ", whole (twice (21), 0), " ", whole (key OF cells[1] + link OF cells[1], 0), new_line));
+  { a future over a VEC row: its body holds the row as a value (Foundation 5.3.1) }
+  VEC [1 : 4] INT shared := (2, 3, 5, 7);
+  FUT INT sum = ASYNC (shared[1] + shared[2] + shared[3] + shared[4]);
+  print ((whole (AWAIT sum, 0), new_line));
+  { a union with a name among its constituents: no part of its value can lie with a device (W-vec); one of plain modes can }
+  REF UNION (REAL, REF INT) either = VEC UNION (REAL, REF INT) := 1.5;
+  VEC UNION (INT, REAL) plain := 3;
+  print ((CASE either IN (REAL x): fixed (x, 0, 1), (REF INT n): "name" ESAC, " ", CASE plain IN (INT i): whole (i, 0), (REAL r): "real" ESAC, new_line))
+END

@@ -6,13 +6,13 @@ COMMENT before_mode_later - (X153; D80) a mode whose bound is a routine of its o
 BEGIN
   INT n = 1;
   PROC INT later;
-  later := INT: UPB LOC Vec;
-  PROC size = (Vec v) INT: UPB v;
+  later := INT: UPB LOC Arr;
+  PROC size = (Arr v) INT: UPB v;
   PROC plain = INT: (Flat f; UPB f);
-  PROC make = INT: (Vec v; UPB v);
+  PROC make = INT: (Arr v; UPB v);
   print ((whole (plain, 0), " ", whole (size ((7, 8, 9)), 0), new_line));
   IF n = 2 THEN print ((whole (make, 0), new_line)) FI;
-  MODE Vec = [1 : (INT k := 2; k + 1)] INT, Flat = [1 : 3] INT;
-  Vec w;
+  MODE Arr = [1 : (INT k := 2; k + 1)] INT, Flat = [1 : 3] INT;
+  Arr w;
   print ((whole (later, 0), " ", whole (size (w), 0), " ", whole (make, 0), new_line))
 END

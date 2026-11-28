@@ -77,6 +77,48 @@ DEF
           (r = 0 | error_mode OF t |: kind OF (modes OF t)[r] = mk_alias | error_mode OF t | r)
     END;
   PUB PROC canonical = (ModeTable t, INT m) INT: canon OF (modes OF t)[resolve (t, m)];
+  COMMENT (X156; spec/vec.md 3) whether some part of a value of mode m may lie in storage that a device reaches: a part
+    that holds no name, routine, format, file, channel, semaphore (a name) or row descriptor.  A plain mode, a row of
+    elements with such a part, a structure with a field that has one; a union only where every constituent is plain
+    (its value is one block).  Plain is the static mirror of the collector's pointer_free (rt/sys/src/gc.rs: REF, a row,
+    FUT and PROC hold pointers, a structure or a union of plain modes is plain, anything else is), stricter for FILE,
+    CHANNEL and FORMAT, which are never placed.  A recursion over the kids of a mode: a memo and an in-work mark, so that
+    it ends on a mode that is not well formed (MODE A = STRUCT (A x): no part) COMMENT
+  PUB PROC vec_placeable = (ModeTable t, INT m) BOOL:
+    BEGIN INT n = nm OF t; REF FLEX [] ModeEntry modes = modes OF t; REF FLEX [] INT kids = kids OF t;
+          [1 : (n > 0 | n | 1)] INT plain_memo, part_memo;   # 0 not asked, 1 in work, 2 yes, 3 no #
+          FOR q TO n DO plain_memo[q] := part_memo[q] := 0 OD;
+          INT format = canon OF modes[resolve (t, format_mode OF t)];
+          PROC plain = (INT m0) BOOL:   # a value of the mode holds nothing a device cannot have #
+            BEGIN INT r = canon OF modes[resolve (t, m0)];
+                  IF plain_memo[r] = 0 THEN
+                    plain_memo[r] := 1;
+                    INT k = kind OF modes[r];
+                    BOOL yes := k = mk_int OR k = mk_real OR k = mk_bool OR k = mk_char OR k = mk_bits OR k = mk_void;
+                    IF (k = mk_struct AND r /= format) OR k = mk_union THEN
+                      yes := TRUE;
+                      FOR c FROM first OF modes[r] TO first OF modes[r] + count OF modes[r] - 1 WHILE yes DO yes := plain (kids[c]) OD
+                    FI;
+                    plain_memo[r] := (yes | 2 | 3)
+                  FI;
+                  plain_memo[r] = 2
+            END;
+          PROC part = (INT m0) BOOL:   # some part of a value of the mode is plain #
+            BEGIN INT r = canon OF modes[resolve (t, m0)];
+                  IF part_memo[r] = 0 THEN
+                    part_memo[r] := 1;
+                    INT k = kind OF modes[r];
+                    BOOL yes := plain (r);
+                    IF NOT yes AND k = mk_row THEN yes := part (kids[first OF modes[r]])
+                    ELIF NOT yes AND k = mk_struct AND r /= format THEN
+                      FOR c FROM first OF modes[r] TO first OF modes[r] + count OF modes[r] - 1 WHILE NOT yes DO yes := part (kids[c]) OD
+                    FI;
+                    part_memo[r] := (yes | 2 | 3)
+                  FI;
+                  part_memo[r] = 2
+            END;
+          (m > 0 AND m <= n | part (m) | FALSE)
+    END;
   PUB PROC equivalent = (ModeTable t, INT a, INT b) BOOL: canonical (t, a) = canonical (t, b);
 
   # ---- interning of non-recursive modes built from existing ones ---- #

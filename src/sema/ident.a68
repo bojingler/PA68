@@ -175,6 +175,7 @@ DEF
       BEGIN # RR 4.8.1 with 7.1.1.c: one declaration per identifier per range, a label and an identifier of one tag too
               (they were taken for independent); operators may overload #
             IF kind = dk_module THEN SKIP   # (two modules of one indication in a range: E-MOD-12, told where the modules are announced) #
+            ELIF sym = 0 THEN SKIP   # (X156) a declaration that the parser found no indication for (E-SYN-53, E-MOD-1, E-SYN-14): nothing to compare #
             ELIF kind /= dk_operator THEN
               FOR q FROM range_mark[depth] + 1 TO sp DO
                 Decl d = decls[stack[q]];

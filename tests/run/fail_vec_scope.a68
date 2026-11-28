@@ -1,0 +1,9 @@
+COMMENT VEC in its scope (X156; spec/vec.md 3, decision D63): a VEC name is older than every range of the program, as a
+  heap name is, so a routine text that applies a declaration of the program cannot be assigned to it: F-scope, where
+  HEAP fails too. COMMENT
+BEGIN
+  INT k := 3;
+  REF PROC INT p = VEC PROC INT;
+  p := INT: k + 1;
+  print ((whole (p, 0), new_line))
+END

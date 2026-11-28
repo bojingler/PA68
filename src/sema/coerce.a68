@@ -721,12 +721,14 @@ DEF
                   # the unit is strong in the declared mode (the referent for a variable with initialization) #
                   IF kind OF nodes[u] /= nk_omitted THEN VOID (unit (u, strong, declared)) FI;
                   IF k = nk_variable_decl THEN bounds_in_declarer (declarer) FI;   # an actual declarer #
+                  IF (k = nk_variable_decl | aux OF dn = gen_vec | FALSE) THEN vec_warning (d, declared) FI;
                   decl_mode[d] := (k = nk_variable_decl | intern_ref (t, declared) | declared)
                 ELSE
                   # PROC f = unit / OP x = unit without declarer: the unit's a priori mode; a PURE OP
                     without a plan qualifies its routine text (Foundation 6.2) #
                   pure_next := (k = nk_op_decl OR k = nk_identity_decl) AND aux OF dn = 1;
                   INT a = unit (u, strong, 0); pure_next := FALSE;
+                  IF (k = nk_variable_decl | aux OF dn = gen_vec | FALSE) THEN vec_warning (d, a) FI;
                   decl_mode[d] := (k = nk_variable_decl | intern_ref (t, a) | a)
                 FI
               ELIF k = nk_mode_decl THEN bounds_in_declarer (first OF dn)
@@ -994,8 +996,19 @@ DEF
            FI
       FI;
     PROC apriori_assert = (INT n, INT s, INT m) Yield: BEGIN VOID (unit (first OF nodes[n], strong, bool_mode)); void_mode END;
+    COMMENT (X156; spec/vec.md 3) W-vec: a vector generator whose mode has no part that a device may hold is a heap
+      generator in effect; nothing is said behind an error of its declarer COMMENT
+    PROC vec_warning = (INT n, INT m) VOID:
+      IF (m > 0 | kind_of_mode (t, resolve (t, m)) /= mk_error | FALSE) THEN
+        IF NOT vec_placeable (t, m) THEN
+          warn (n, "W-vec", "VEC " + spell (t, symbols, m) + ": no part of a value of this mode can lie where a device computes (a name, a routine, a row descriptor, a format, a file, a channel), so it is HEAP in effect")
+        FI
+      FI;
     PROC apriori_generator = (INT n, INT s, INT m) Yield:
-      BEGIN INT declarer = first OF nodes[n]; INT a = intern_ref (t, mode_of_node[declarer]); bounds_in_declarer (declarer); a END;
+      BEGIN INT declarer = first OF nodes[n]; INT a = intern_ref (t, mode_of_node[declarer]); bounds_in_declarer (declarer);
+            IF aux OF nodes[n] = gen_vec THEN vec_warning (n, mode_of_node[declarer]) FI;
+            a
+      END;
     PROC apriori_cast = (INT n, INT s, INT m) Yield:
       BEGIN INT declarer = first OF nodes[n]; INT enclosed = next OF nodes[declarer];
             INT target = mode_of_node[declarer]; bounds_in_declarer (declarer);

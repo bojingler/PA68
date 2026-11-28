@@ -2,8 +2,8 @@ COMMENT fail_before_mode - (X153; D80 as the owner extended it) a mode whose bou
   X42) has that routine made where the mode declaration is elaborated: an actual declarer that applies the mode, in a
   routine called before that, fails, naming the mode (every engine printed 3), and the compiler warns. COMMENT
 BEGIN
-  PROC make = INT: (Vec v; UPB v);
+  PROC make = INT: (Arr v; UPB v);
   print ((whole (make, 0), new_line));
-  MODE Vec = [1 : (INT k := 2; k + 1)] INT;
+  MODE Arr = [1 : (INT k := 2; k + 1)] INT;
   print ((whole (make, 0), new_line))
 END

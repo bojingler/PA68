@@ -385,9 +385,10 @@ class Gen:
             n = self.r.randint(2, 4); name = self.fresh("rs")
             self.emit("[1 : %d] STRING %s := (%s);" % (n, name, ", ".join(self.string_expr(1) for _ in range(n))))
             self.declare(Decl(name, ("ROWS", n), True))
-        elif k == 16:   # a heap name
+        elif k == 16:   # a heap name; in the pa68 profile every other one a VEC name (X156: decided by the name's number, no draw)
             name = self.fresh("hp")
-            self.emit("REF INT %s = HEAP INT := %s;" % (name, self.bounded(INT, self.int_expr(1))))
+            gen = "VEC" if self.profile == "pa68" and self.counter % 2 == 0 else "HEAP"
+            self.emit("REF INT %s = %s INT := %s;" % (name, gen, self.bounded(INT, self.int_expr(1))))
             self.declare(Decl(name, INT, True))
         elif k == 18:   # a list on the heap
             name = self.fresh("ls")

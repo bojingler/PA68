@@ -1,0 +1,16 @@
+4:15 generator: primal
+4:23 assign: primal
+6:15 generator: primal
+6:24 assign: primal
+7:15 generator: = clause@4:3
+7:23 assign: = clause@4:3
+9:15 routine: primal
+9:24 generator: primal
+9:32 assign: primal
+10:16 id w: primal
+10:24 id lv: = clause@4:3
+11:3 id print: primal
+11:11 collateral: primal
+11:11 id whole: primal
+11:17 apply: primal
+11:50 id newline: primal

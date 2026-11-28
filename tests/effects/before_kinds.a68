@@ -7,21 +7,21 @@ COMMENT before_kinds - (X153; D80 as the owner extended it) which applications o
   applied behind its declaration.  Not run (the calls before the declarations would fail). COMMENT
 BEGIN
   PROC m1 = INT: ACCESS Later (v);
-  PROC r1 = INT: (Vec x; UPB x);
-  PROC r2 = INT: UPB HEAP Vec;
+  PROC r1 = INT: (Arr x; UPB x);
+  PROC r2 = INT: UPB HEAP Arr;
   PROC r3 = INT: (Pair p; UPB b OF p);
   PROC r4 = INT: (Rows q; UPB q[1]);
   PROC r5 = INT: (Flat f; UPB f);
-  PROC r6 = (Vec v) INT: UPB v;
+  PROC r6 = (Arr v) INT: UPB v;
   PROC r7 = INT: (Outer o; UPB o[1]);
-  PROC r8 = INT: (STRUCT (INT a, Vec b) s; UPB b OF s);
-  PROC r9 = INT: ([1 : 2] Vec rv; UPB rv[2]);
+  PROC r8 = INT: (STRUCT (INT a, Arr b) s; UPB b OF s);
+  PROC r9 = INT: ([1 : 2] Arr rv; UPB rv[2]);
   INT a = m1 + r1 + r2 + r3 + r4 + r5 + r6 ((1, 2, 3)) + r7 + r8 + r9;
-  MODE Vec = [1 : (INT k := 2; k + 1)] INT, Flat = [1 : 3] INT;
+  MODE Arr = [1 : (INT k := 2; k + 1)] INT, Flat = [1 : 3] INT;
   MODE Pair = STRUCT (INT a, [1 : (INT k := 2; k + 1)] INT b);
   MODE Rows = [1 : 2] [1 : (INT k := 2; k + 1)] INT;
-  MODE Outer = [1 : 2] Vec;
+  MODE Outer = [1 : 2] Arr;
   MODULE Later = DEF PUB INT v = 5; SKIP FED;
-  Vec late;
+  Arr late;
   print ((whole (a + m1 + UPB late, 0), new_line))
 END

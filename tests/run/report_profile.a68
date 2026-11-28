@@ -5,6 +5,7 @@ COMMENT The Report profile (X155; Foundation 0.3, spec/manifest.md section 5): r
 BEGIN
   MODE Dpar = STRUCT (INT left, right), Fut = [1 : 3] INT, Module = REAL, Access = BOOL;
   MODE Snapshot = STRUCT (Module x, Access seen), Postlude = UNION (INT, Access);
+  MODE Vec = [1 : 2] REAL;   { VEC: a reserved word of the extended profile since X156 }
   PRIO PURE = 6, NEST = 7, DEF = 5;
   OP PURE = (Dpar a, b) Dpar: (left OF a + left OF b, right OF a + right OF b);
   OP NEST = (INT a, b) INT: 10 * a + b;
@@ -23,5 +24,7 @@ BEGIN
   print ((whole (left OF sum, 0), " ", whole (right OF sum, 0), new_line));
   print ((whole (ASYNC f, 0), " ", whole (3 NEST 4, 0), new_line));
   print ((fixed (x OF s, 0, 1), " ", (seen OF s | "seen" | "unseen"), new_line));
-  print ((whole (PUB p1, 0), " ", whole (PUB p2, 0), new_line))
+  print ((whole (PUB p1, 0), " ", whole (PUB p2, 0), new_line));
+  Vec v = (0.5, 1.5);
+  print ((fixed (v[1] + v[2], 0, 1), new_line))
 END

@@ -1,0 +1,9 @@
+COMMENT the twin of fail_static_heap.a68 with VEC (X156): a routine text over a value of a module invoked once, for the run,
+  has the scope of the invocation (Companion M 3.4 (5)): assigned to a VEC name, which has the heap's primal scope, it is
+  F-scope; one over nothing of the module is taken COMMENT
+ACCESS Limits BEGIN
+  VEC PROC INT keep := INT: 1;
+  print ((whole (keep, 0), newline));
+  keep := INT: limit + 1;
+  print ((whole (keep, 0), newline))
+END

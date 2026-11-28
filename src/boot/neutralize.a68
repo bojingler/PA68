@@ -76,6 +76,10 @@ DEF
     PROC put_tag = (INT s, INT e) VOID:
       FOR q FROM s TO e DO CHAR c = src[q]; put ((point AND c >= "A" AND c <= "Z" | REPR (ABS c + 32) | c)) OD;
 
+    COMMENT (X156) VEC becomes HEAP: a blank behind the word takes the fourth letter where no word follows the blank
+      (VEC [1 : n] INT keeps its columns); before a word the line moves by one column behind it (VEC INT) COMMENT
+    PROC word_char = (CHAR c) BOOL: (c >= "a" AND c <= "z") OR (c >= "A" AND c <= "Z") OR (c >= "0" AND c <= "9") OR c = "_";
+    PROC blank_taken = (INT e) BOOL: (point OR e + 2 > n | FALSE | src[e + 1] = " " AND NOT word_char (src[e + 2]));   # (.VEC is HEAP as it stands) #
     PROC tok_start = (INT k) INT: start OF toks[k];
     PROC tok_end = (INT k) INT: start OF toks[k] + length OF toks[k] - 1;
     PROC opens = (INT kind) BOOL:
@@ -93,6 +97,8 @@ DEF
               IF kind = tk_dpar AND kind OF toks[k + 1] = tk_for THEN
                 INT last = expand_dpar_for (k);
                 cursor := tok_end (last) + 1; k := last + 1
+              ELIF kind = tk_vec THEN   # (X156) VEC is HEAP for GNU Algol 68 (below) #
+                put_text ("HEAP"); cursor := (blank_taken (e) | e + 2 | e + 1); k +:= 1
               ELIF kind = tk_pure OR kind = tk_dpar OR kind = tk_async OR kind = tk_await OR
                    kind = tk_snapshot OR kind = tk_fut THEN
                 put_blanks (s, e); cursor := e + 1; k +:= 1

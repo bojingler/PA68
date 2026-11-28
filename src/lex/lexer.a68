@@ -20,7 +20,7 @@ DEF
                                 INT tok);   # token index of the construct, 0 when unknown #
 
   PUB MODE LEXOPTIONS = STRUCT (INT regime,      # regime upper, regime point or regime supper #
-                                BOOL extended,   # extended profile: reserve DPAR etc. #
+                                BOOL extended,   # extended profile: reserve DPAR, ..., VEC #
                                 BOOL modules,    # reserve MODULE, DEF, FED, PUB, ACCESS, NEST #
                                 BOOL gnu,        # accept ga68 conveniences: taggles, NOTE comments, radix 10 #
                                 BOOL markdown);  # the text is a Markdown document (D25); also set by its first line #
@@ -67,8 +67,8 @@ DEF
           tk_module = 90, tk_def = 91, tk_fed = 92, tk_pub = 93, tk_access = 94,
           tk_nest = 95, tk_postlude = 96,
           tk_dpar = 100, tk_async = 101, tk_await = 102, tk_snapshot = 103, tk_fut = 104,
-          tk_pure = 105,
-          tk_count = 106,
+          tk_pure = 105, tk_vec = 106,
+          tk_count = 107,
           # internal kinds for comment and pragmat delimiters; never emitted #
           kw_co = 110, kw_comment = 111, kw_note = 112, kw_eton = 113, kw_pr = 114, kw_pragmat = 115;
 
@@ -119,7 +119,7 @@ DEF
      ("MODULE", tk_module, 1), ("DEF", tk_def, 1), ("FED", tk_fed, 1), ("PUB", tk_pub, 1),
      ("ACCESS", tk_access, 1), ("NEST", tk_nest, 1), ("POSTLUDE", tk_postlude, 1),
      ("DPAR", tk_dpar, 2), ("ASYNC", tk_async, 2), ("AWAIT", tk_await, 2),
-     ("SNAPSHOT", tk_snapshot, 2), ("FUT", tk_fut, 2), ("PURE", tk_pure, 2),
+     ("SNAPSHOT", tk_snapshot, 2), ("FUT", tk_fut, 2), ("PURE", tk_pure, 2), ("VEC", tk_vec, 2),
      ("CO", kw_co, 0), ("COMMENT", kw_comment, 0), ("NOTE", kw_note, 3), ("ETON", kw_eton, 3),
      ("PR", kw_pr, 0), ("PRAGMAT", kw_pragmat, 0));
   PUB [] STRING kind_name = make_kind_names;   # (after the table of reserved words, which the routine reads) #

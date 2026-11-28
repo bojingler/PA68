@@ -1,0 +1,3 @@
+vec.a68:33:22: warning W-vec: VEC REF INT: no part of a value of this mode can lie where a device computes (a name, a routine, a row descriptor, a format, a file, a channel), so it is HEAP in effect
+vec.a68:34:22: warning W-vec: VEC PROC (INT) INT: no part of a value of this mode can lie where a device computes (a name, a routine, a row descriptor, a format, a file, a channel), so it is HEAP in effect
+vec.a68:43:38: warning W-vec: VEC UNION (REAL, REF INT): no part of a value of this mode can lie where a device computes (a name, a routine, a row descriptor, a format, a file, a channel), so it is HEAP in effect

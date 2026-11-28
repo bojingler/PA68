@@ -54,8 +54,8 @@ to take part; `main` takes changes through pull requests).
   the stack and bodies in the lowering (M2e), the files of the system layer (X151), the conformance statement and the
   catalogue of the diagnostic codes (X152), a future that nobody gave a computation (X154), the foreign interface's
   lowering and a failure that names what was applied before its declaration (X153). Next is 0.3.0: separate
-  compilation with interface files, and the first step of `VEC` (the Report profile's switch, which is there since
-  X155; `VEC` as `HEAP` in the front end and every engine; the item below). The pages that `establish` is given wait for the owner's reading
+  compilation with interface files, and the first step of `VEC` (the Report profile's switch and `VEC` as `HEAP` in
+  the front end and every engine, there since X155 and X156; the item below). The pages that `establish` is given wait for the owner's reading
   (`spec/manifest.md` names them until then). Towards Beta 1 the conditions are the table's.
 - Before Beta 1 (the owner's requests and answers of 2026-11-27, D87 to D90): a third generator, `VEC`, beside `LOC` and
   `HEAP`, for the seamless use of the libraries of graphics processors, and vector instructions for arithmetic on
@@ -98,7 +98,7 @@ to take part; `main` takes changes through pull requests).
     collector's modes (stress, poison, verbose) work per domain. A program compiled through C keeps its `VEC` storage
     on the heap and gives devices copies made for each computation.
   - The changes and their releases: 0.3.0 (with separate compilation): the Report profile's switch; `VEC` as `HEAP` in
-    the front end and every engine, with its allocation sites numbered. 0.4.0: the runtime's vector kernels; packed
+    the front end and every engine, with its allocation sites numbered (both built: X155, X156; `spec/vec.md`). 0.4.0: the runtime's vector kernels; packed
     loops in the native emitter; the layer with simulated devices, `pa68devices` and `--vec-memory`. 0.5.0: the OpenCL
     and the CUDA backends, the scheduler for one device. 0.6.0: the device emitters, the precision of every mode on
     devices, several devices and their scheduler; then Beta 1. After 1.0.0: HIP, Level Zero, Metal. Ports to Windows
@@ -472,8 +472,8 @@ to take part; `main` takes changes through pull requests).
   takes the values measured in (from what length a copy is long, the slab, the number of participants) and does
   not call `pa_x_mem_copy`: that routine is helped by the pool's workers, which a collection has stopped.
 - What X153 leaves of D80 (an application before its declaration is elaborated): a mode whose bound is a routine of its own
-  applied through the declarer of another mode declaration (`MODE Pair = STRUCT ([1 : 2] INT a, Vec b)` applied
-  before `Vec` is declared) is not looked at: no warning, no failure, the routine of the bound is made where it is
+  applied through the declarer of another mode declaration (`MODE Pair = STRUCT ([1 : 2] INT a, Arr b)` applied
+  before `Arr` is declared) is not looked at: no warning, no failure, the routine of the bound is made where it is
   applied (`plan/scratch/x153/t4/p_mode_inner.a68`); and a module invoked by the head of another module.  A module
   declared in a range of a session's input is refused anyway (`E-MOD-15`).
 - What a program's start costs, the rest. X96 measured a start part by part (`doc/native.md`, "What a start
