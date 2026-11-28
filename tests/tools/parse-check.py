@@ -8,6 +8,7 @@ Usage: parse-check.py --parser BIN [--prereq DIR] [--update] TESTDIR
 """
 import argparse, glob, os, subprocess, sys
 import limited   # (the watcher on the memory in use of the programs this tool starts)
+from profiles import corpus_flags   # (X155: corpus programs read in the Report profile)
 
 def run(binary, args, path):
     p = subprocess.run([binary] + args + [path], capture_output=True, text=True, timeout=120)
@@ -53,6 +54,8 @@ def corpus(binary, prereq, testdir, own):
         flags = ["--count", "--gnu"]
         if "fstropping=upper" not in head and path.startswith(prereq):
             flags.append("--supper")
+        if path.startswith(prereq): flags += corpus_flags(path)
+        elif os.path.exists(os.path.splitext(path)[0] + ".flags"): flags += open(os.path.splitext(path)[0] + ".flags").read().split()   # (an own file: its switches, X155's --report)
         rc, out, err = run(binary, flags, path)
         err = "".join(l + "\n" for l in err.splitlines() if ": warning " not in l)   # (a warning is no failure: W-separator)
         if (rc != 0 or err) and os.path.basename(path) not in allow:

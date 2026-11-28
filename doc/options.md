@@ -39,6 +39,7 @@ The compiler is `pa68c`; `pa68run` is the reference interpreter (engine E1), `pa
 | `-I DIR`, `-L DIR` | x | x | x | x | x | x | x | x | x | x | x |
 | `--gnu` | x | x | x | x | x | x | x | x | x | x | |
 | `--supper` | x | x | x | x | x | x | x | x | x | x | |
+| `--report` | x | x | x | x | x | x | x | x | x | x | x |
 | `-o FILE` | x | | | | | | | | | | |
 | `--native` | x | | x | | | | | | | | |
 | `--target=TRIPLE` | x | | | | | | | | | | |
@@ -67,6 +68,7 @@ The three tools of the bootstrap base read their arguments themselves:
 | `--point` | x | | |
 | `--extended` | x | | |
 | `--no-modules` | x | | |
+| `--report` | x | x | x |
 | `--check` | | x | |
 | `--stdout` | | x | |
 | `--modes FILE` | | x | |
@@ -108,8 +110,18 @@ The three tools of the bootstrap base read their arguments themselves:
   `--standard rt/prelude/ga68compat.a68` names it).
 - `--supper` reads reserved words in small letters (`begin print (x) end`), as GNU Algol 68's supper stropping;
   it takes those conveniences too.
+- `--report` reads the program in the Report profile (Foundation §0.3, `spec/manifest.md` section 5; X155): no bold
+  word is reserved beyond the Report's, so the words of the extensions (`DPAR`, `ASYNC`, `AWAIT`, `SNAPSHOT`, `FUT`,
+  `PURE`) and of the module facility (`MODULE`, `DEF`, `FED`, `PUB`, `ACCESS`, `NEST`, `POSTLUDE`) may be declared as
+  mode indications and operators, as in any program of the Report, and the extensions and modules are not there to
+  be used. Only the program is read so: the units given with `--standard` and `--prelude` and the modules found are
+  PA/68 texts and are read as such. It combines with `--gnu` and `--supper`. The compiler records the profile at the
+  head of its text (`/* pa68 profile: report */` or `# pa68 profile: report`, behind the lines of the link
+  pragmats); a text without the line is of the extended profile. A session of `pa68i` reads its inputs as modules
+  of the session and refuses the switch (status 2); with a FILE (`pa68jrun`) the file is read in the profile. The
+  pragmat `PR profile ... PR` is passed over: the command line chooses the profile (decision D88).
 - `pa68lex` alone also has `--point` (point stropping), `--extended` and `--no-modules`, which set what the
-  lexer reserves; the other tools always reserve the extensions and the module words.
+  lexer reserves; the other tools reserve the extensions and the module words unless `--report` is given.
 
 ## What is written
 

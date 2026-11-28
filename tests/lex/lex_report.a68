@@ -1,0 +1,3 @@
+# The Report profile for the lexer (X155): --report behind --extended reserves neither the words of the extensions
+  nor those of modules; the Report's own words stay reserved. #
+BEGIN MODE Pure = INT, Module = REAL, Vec = BOOL; DPAR ASYNC FUT ACCESS NEST HEAP LOC VEC END

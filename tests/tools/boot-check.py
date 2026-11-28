@@ -3,8 +3,8 @@
 
 1. Identity: files that contain no extension constructs and no pragmats must come out of the
    neutralizer byte for byte unchanged (the bootstrap base sources are such files).
-2. Boot tests: every tests/boot/*.a68 is neutralized, compiled with ga68, run, and its output
-   compared with the sibling .out file.  Line numbers must be preserved: the neutralized text
+2. Boot tests: every tests/boot/*.a68 is neutralized (with the switches of FILE.flags beside it), compiled with
+   ga68, run, and its output compared with the sibling .out file.  Line numbers must be preserved: the neutralized text
    has exactly as many lines as the source.
 
 Usage: boot-check.py --neutralizer BIN --identity FILE... -- TESTDIR
@@ -12,8 +12,8 @@ Usage: boot-check.py --neutralizer BIN --identity FILE... -- TESTDIR
 import argparse, glob, os, subprocess, sys, tempfile
 import limited   # (the watcher on the memory in use of the programs this tool starts)
 
-def neutralize(binary, src, dst):
-    p = subprocess.run([binary, src, "-o", dst], capture_output=True, text=True)
+def neutralize(binary, src, dst, flags=()):
+    p = subprocess.run([binary] + list(flags) + [src, "-o", dst], capture_output=True, text=True)
     return p.returncode, p.stderr
 
 def main():
@@ -36,7 +36,8 @@ def main():
             base = src[:-7] if src.endswith(".a68.md") else os.path.splitext(src)[0]
             gen = os.path.join(wd, os.path.basename(base) + ".a68")
             exe = os.path.join(wd, "prog")
-            rc, err = neutralize(a.neutralizer, src, gen)
+            flags = open(base + ".flags").read().split() if os.path.exists(base + ".flags") else []   # (X155: --report) #
+            rc, err = neutralize(a.neutralizer, src, gen, flags)
             ok = rc == 0
             why = err
             if ok and open(src).read().count("\n") != open(gen).read().count("\n"):

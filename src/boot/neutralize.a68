@@ -12,10 +12,12 @@ DEF
 
   PUB MODE NEUTRALIZED = STRUCT (STRING text, FLEX [1 : 0] DIAGNOSTIC diagnostics);
 
-  PUB PROC neutralize = ([] CHAR source, BOOL markdown) NEUTRALIZED:
+  COMMENT report: the text is in the Report profile (X155), whose words of the extensions and the modules are bold
+    tags: folded and kept, nothing to lower COMMENT
+  PUB PROC neutralize = ([] CHAR source, BOOL markdown, BOOL report) NEUTRALIZED:
   BEGIN
     [] CHAR src = source[@1]; INT n = UPB src;
-    LEXRESULT r = lex (src, (regime_upper, TRUE, TRUE, FALSE, markdown));
+    LEXRESULT r = lex (src, (regime_upper, NOT report, NOT report, FALSE, markdown));
     BOOL literate = markdown OR markdown_source ("", src);   # prose between tokens becomes blanks #
     [] TOKEN toks = tokens OF r;
     INT ntok = UPB toks;                       # the last token is eof #

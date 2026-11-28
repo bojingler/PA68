@@ -5,7 +5,7 @@ The overview of the switches (doc/options.md, X92) against the drivers, both way
 
   1. which tool takes which switch: the two tables of the document whose first column is headed "Switch" against the
      option tables of src/driver (an entry `("--name", opt_flag | opt_value | opt_prefix, ...)` of a tool that reads
-     its arguments through parse_options, which also gives it -I, -L, --version and --help; a comparison
+     its arguments through parse_options, which also gives it -I, -L, --report, --version and --help; a comparison
      `= "--name"` or `= "-o"` in a tool of the bootstrap base, which answers --version and --help through
      answer_version and answer_help; a lone -- ends the switches everywhere and is none);
   2. the names of the checks (parse_checks in src/syntax/compilation.a68) against the table headed "Check";
@@ -53,7 +53,7 @@ def main():
         if not f.startswith("pa68") or not f.endswith(".a68"): continue
         s = read("src/driver/" + f); tool = f[:-4]
         if "parse_options (" in s:
-            takes[tool] = set(re.findall(r'\("(-{1,2}[a-z-]+=?)", opt_(?:flag|value|prefix)', s)) | {"-I", "-L", "--version", "--help"}
+            takes[tool] = set(re.findall(r'\("(-{1,2}[a-z-]+=?)", opt_(?:flag|value|prefix)', s)) | {"-I", "-L", "--report", "--version", "--help"}
         else:
             takes[tool] = (set(re.findall(r'= "(-{1,2}[a-z-]+)"', s)) - {"--"}) | ({"--version"} if "answer_version (" in s else set()) \
                           | ({"--help"} if "answer_help (" in s else set())
@@ -197,6 +197,23 @@ def main():
                 p = ask(tool, "--check=" + names, "--standard", prelude, "probe.a68", *tail)
                 if not refused(p, "unknown check in --check=" + names):
                     bad.append("%s --check=%s: status %s, %r %r (status 2 and one line, the unknown check, are expected)" % (tool, names, p.returncode, p.stdout[:40], p.stderr[:120]))
+        # (X155) the profile: the compiler records the Report profile behind the link lines, and only where it is asked;
+        # a session, which reads its inputs as modules, refuses it, a program FILE is read in it
+        for native, made, mark in ((False, "probe_r.c", "/* pa68 profile: report */"), (True, "probe_r.s", "# pa68 profile: report")):
+            for report in (True, False):
+                p = ask("pa68c", *(["--report"] if report else []), "--standard", prelude, "--native" if native else "--opt", "probe.a68", "-o", made)
+                head = open(os.path.join(scratch, made)).read().splitlines()[:1] if p.returncode == 0 and os.path.exists(os.path.join(scratch, made)) else None
+                if head is None or (head == [mark]) != report:
+                    bad.append("pa68c %s%s: status %s, the head %r (%s)" % ("--report " if report else "", "--native" if native else "", p.returncode, head,
+                               "the profile is recorded as its first line" if report else "no profile is recorded"))
+        open(os.path.join(scratch, "pure.a68"), "w").write("BEGIN MODE PURE = INT; SKIP END\n"); open(os.path.join(scratch, "pure.map"), "w").write("PURE Pure\n")
+        p = ask("pa68restyle", "--report", "--modes", "pure.map", "--stdout", "pure.a68"); q = ask("pa68restyle", "--modes", "pure.map", "--stdout", "pure.a68")
+        if "MODE Pure = INT" not in p.stdout or "MODE PURE = INT" not in q.stdout:
+            bad.append("pa68restyle with and without --report: %r, %r (in the Report profile PURE is a bold tag, which the map spells Pure)" % (p.stdout[:60], q.stdout[:60]))
+        p = ask("pa68i", "--report", "--standard", prelude)
+        if not refused(p, "--report reads a program FILE"): bad.append("pa68i --report without a FILE: status %s, %r (refused, status 2)" % (p.returncode, p.stderr[:160]))
+        p = ask("pa68i", "--report", "--standard", prelude, "probe.a68")
+        if p.returncode != 0 or p.stdout != "42\n": bad.append("pa68i --report probe.a68: status %s, %r %r" % (p.returncode, p.stdout[:40], p.stderr[:120]))
         p = ask("pa68lex", "--count", "--version")
         if p.returncode != 0 or not p.stdout.startswith("pa68lex (PA/68) "): bad.append("pa68lex --count --version: status %s, %r" % (p.returncode, p.stdout[:60]))
     finally:

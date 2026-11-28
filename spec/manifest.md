@@ -266,15 +266,32 @@ recognised **(provisional)**; literate programs keep such texts on one line.
 
 ## 5. Profiles (Foundation §0.3, §1.7)
 
-5.1 A compilation unit declares its profile with a pragmat at its start:
-`PR profile report PR` or `PR profile extended PR`. Without the pragmat the unit is in the
-Report profile. The command line may not change a unit's declared profile.
+5.1 The command line chooses the profile (decision D88): a program is read in the Report profile when
+the tool is given `--report` (`doc/options.md`), in the extended profile otherwise. Only the program has
+a profile: the units of the standard environment, the modules given with `--prelude` and the modules
+found (`spec/modules.md` §6) are PA/68 texts of the extended profile. The pragmat
+`PR profile report PR` or `PR profile extended PR` is passed over **(provisional)**.
 
 5.2 In the extended profile the bold words `DPAR`, `ASYNC`, `AWAIT`, `SNAPSHOT`, `FUT` and
-`PURE` are reserved (Foundation §1.7). In the Report profile they are ordinary indications.
+`PURE` are reserved (Foundation §1.7), and those of the module facility, `MODULE`, `DEF`, `FED`,
+`PUB`, `ACCESS`, `NEST` and `POSTLUDE` (`spec/modules.md` §2). In the Report profile none of them is
+reserved: they are ordinary indications, and the module facility is disabled (`spec/modules.md` §1),
+so a program of the Report profile accesses no module. A declaration of one of the words in the
+extended profile is a syntax error.
 
-5.3 The profile of every unit is recorded in its compilation artifact and interface file;
-imports across profiles follow Foundation §1.7 and the module facility document.
+5.3 The compiler records the profile in its text: a line `/* pa68 profile: report */` (C) or
+`# pa68 profile: report` (assembly) behind the lines of the link pragmats; a text without it is of the
+extended profile. Interface files (`spec/modules.md` §5) are not built yet; imports across profiles
+(Foundation §1.7, `spec/modules.md` §4.5) do not arise while a program of the Report profile accesses
+no module.
+
+5.4 What the Report profile leaves as it is: the comment form `{ … }` and Markdown documents (4.4,
+4.8), which no Report program contains outside its comments and denotations (Foundation §1.1 gives
+additional comment forms to the extended profile; taking them in the Report profile changes the
+meaning of no Report program); the identifiers and operators of the standard environment, PA/68's
+additions among them, which a program's own declarations hide as they hide the Report's; and the
+regimes `--gnu` and `--supper` (4.2, 4.7), which belong to neither profile and combine with
+`--report`.
 
 ---
 
@@ -546,6 +563,6 @@ decision D18 and to be removed by the numeric ladder work (plan WP N) and the na
 Everything else in §§1, 3.4, 4, 5, 6 and 7 is implemented as written and exercised by the
 corpora (`make check`), but for what `spec/conformance.md` lists in its section 13, where a program run for the
 conformance statement disagreed with this manifest: the order of a call (§6, S4), the class of a real division by
-zero (§7), unknown pragmats (§4.4), POINT stropping (§4.2), profiles (§5), and the dimensions of rows in the C
+zero (§7), unknown pragmats (§4.4), POINT stropping (§4.2), and the dimensions of rows in the C
 backend (the table above). The conformance statement says, construct by construct, what of the Foundation, the
 Report and the companions is implemented.

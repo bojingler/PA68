@@ -100,6 +100,8 @@ BEGIN
     comment to the assembler and the C compiler, which the wrappers pa68nc and pa68cc read for the linker #
   [] STRING libraries = link_libraries (nodes OF p, symbols OF p);
   STRING head := ""; FOR i TO UPB libraries DO head +:= (native | "# pa68 link: " + libraries[i] | "/* pa68 link: " + libraries[i] + " */") + newline_char OD;
+  # (X155) the profile of the program, behind the link lines (Foundation 0.3: recorded in the artifact); none: extended #
+  IF report_profile THEN head +:= (native | "# pa68 profile: report" | "/* pa68 profile: report */") + newline_char FI;
   IF NOT write_held_text_file (output, head, generated) THEN write_stderr ("cannot write " + output + newline_char); terminate (2) FI;
   terminate (0)
 END

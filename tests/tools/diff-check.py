@@ -9,6 +9,7 @@ Usage: diff-check.py --engines BIN BIN... --prereq DIR [--flags "..."] [--gnu-pr
        [--own FILE...] [--variant=--opt ...]... [--jobs N] [--timeout S] [--no-corpus]"""
 import argparse, os, re, shutil, signal, subprocess, sys, tempfile
 import limited   # (the watcher on the memory in use of the programs this tool starts)
+from profiles import corpus_flags   # (X155: corpus programs read in the Report profile)
 import threading
 threading.stack_size(4 << 20)   # (the pool's threads start programs and wait; under a stack limit the system would give each of them the whole limit as its stack: tools/limits.sh)
 
@@ -80,6 +81,7 @@ def main():
         flags = a.flags.split() + ["--gnu"]
         if a.gnu_prelude: flags += ["--standard", a.gnu_prelude]
         if path.startswith(a.prereq) and "fstropping=upper" not in head: flags.append("--supper")
+        if path.startswith(a.prereq): flags += corpus_flags(path)
         if os.path.exists(stem + ".flags"): flags += open(stem + ".flags").read().split()
         flags += variant
         results = [run(e, flags, path) for e in a.engines]

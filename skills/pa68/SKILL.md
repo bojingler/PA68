@@ -273,6 +273,8 @@ Each of these has its example, with what PA/68 says, in `reference/traps.md`.
 - A `#` inside a `#` comment ends it, the word `COMMENT` inside a bold comment ends that one (`E-LEX-102` follows).
 - An apostrophe in a string denotation is a string break (`E-LEX-105`): write messages without them. A string
   denotation stays on one line.
+- A program written for the Report or another compiler that declares one of PA/68's own words (`PURE`, `ASYNC`,
+  `ACCESS`, `MODULE` ...) as a mode or an operator is read in the Report profile: give the tools `--report`.
 - Bold words fold: a mode or a module named `In`, `Out`, `Fi`, `If`, `Long`, `Pure` or `Nest` is a reserved word
   (`E-SYN-14`).
 - No declaration behind a label of the same serial clause (`E-SYN-35`): what follows the label goes into a clause of

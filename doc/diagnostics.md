@@ -62,7 +62,7 @@ broken text may draw codes of several passes; those behind the first are often c
 
 | Code | Meaning | Said by | Shown by |
 |---|---|---|---|
-| `E-LEX-1` | an extended-profile unit applies an indication spelled like a reserved word of the extensions that a Report-profile unit exports, without renaming it (Foundation §1.7, Companion M §8). Profiles are not built: every unit is read with the extensions reserved, and the pragmat `PR profile ... PR` is passed over | never issued | — |
+| `E-LEX-1` | an extended-profile unit applies an indication spelled like a reserved word of the extensions that a Report-profile unit exports, without renaming it (Foundation §1.7, Companion M §8). Only the program has a profile (`--report`, X155), and a program of the Report profile accesses no module (the facility is disabled there): no unit exports an indication across profiles. The pragmat `PR profile ... PR` is passed over | never issued | — |
 | `E-LEX-100` | a character that is not worthy outside comments and denotations (spec/manifest.md 4.1; the message gives its code point), or a point that begins no denotation | lexer | `tests/lex/lexerrors.a68` |
 | `E-LEX-101` | a string denotation that is not closed on its line | lexer | `tests/lex/lexerrors.a68` |
 | `E-LEX-102` | a comment that is not closed: `#`, `CO`, `COMMENT`, `{`, and `NOTE` with `--gnu` | lexer | `tests/lex/lexerrors.a68` |
@@ -217,11 +217,11 @@ The module facility is Lindsey and Boom's (spec/modules.md, Companion M); its se
 
 | Code | Meaning | Said by | Shown by |
 |---|---|---|---|
-| `E-MOD-1` | a word of the module facility used as an indication while the facility is enabled. The tools reserve the module words always (only `pa68lex --no-modules` does not): such a text is a syntax error (`E-SYN-14` for `MODE MODULE = INT`) | never issued | — |
+| `E-MOD-1` | a word of the module facility used as an indication while the facility is enabled. The tools reserve the module words unless `--report` is given (`pa68lex` also without `--no-modules`), and then the facility is disabled: such a text is a syntax error (`E-SYN-14` for `MODE MODULE = INT`) | never issued | — |
 | `E-MOD-2` | a module that is accessed and that no range around the access clause declares, no revelation there reveals, no packet declares and no file defines (the message names the directories looked in) | identification, link | `tests/mod/missing.a68` |
 | `E-MOD-3` | two modules of one revelation reveal declarations that are not independent: one bold word, or operators of one symbol with firmly related operands | identification, link | `tests/mod/revealed_twice.a68` |
 | `E-MOD-4` | an import list or a renaming of what the module does not reveal. Import lists and renaming are not built (spec/modules.md section 10) | never issued | — |
-| `E-MOD-5` | a Report-profile unit that accesses qualified publicized indicators. Profiles are not built | never issued | — |
+| `E-MOD-5` | a Report-profile unit that accesses qualified publicized indicators. A program of the Report profile (`--report`, X155) accesses no module | never issued | — |
 | `E-MOD-6` | a label or a completer in a module's prelude, a declaration or a label in its postlude. Not checked: such a module is taken | never issued | — |
 | `E-MOD-7` | `PUB` where nothing can be publicized: outside a module prelude's own range, in the revelation of an access clause, before the module of a packet | identification, link | `tests/mod/public_access.a68` |
 | `E-MOD-8` | modules that access each other in a cycle | identification, link | `tests/mod/cycle.a68` |

@@ -1,0 +1,24 @@
+3:1 BEGIN |BEGIN|
+3:7 MODE |MODE|
+3:12 boldtag |Pure| =PURE
+3:17 = |=| ==
+3:19 INT |INT|
+3:22 , |,|
+3:24 boldtag |Module| =MODULE
+3:31 = |=| ==
+3:33 REAL |REAL|
+3:37 , |,|
+3:39 boldtag |Vec| =VEC
+3:43 = |=| ==
+3:45 BOOL |BOOL|
+3:49 ; |;|
+3:51 boldtag |DPAR| =DPAR
+3:56 boldtag |ASYNC| =ASYNC
+3:62 boldtag |FUT| =FUT
+3:66 boldtag |ACCESS| =ACCESS
+3:73 boldtag |NEST| =NEST
+3:78 HEAP |HEAP|
+3:83 LOC |LOC|
+3:87 boldtag |VEC| =VEC
+3:91 END |END|
+4:1 eof

@@ -13,6 +13,7 @@ end is followed by the line '(the last line has no end)'.
 Usage: run-check.py --engine BIN --prereq DIR [--flags "..."] [--gnu-prelude F] [--allow FILE] [--own FILE...] [--jobs N] [--no-corpus] [--slowest N]"""
 import argparse, os, re, shutil, signal, subprocess, sys, tempfile, time
 import limited   # (the watcher on the memory in use of the programs this tool starts)
+from profiles import corpus_flags   # (X155: corpus programs read in the Report profile)
 import threading
 threading.stack_size(4 << 20)   # (the pool's threads start programs and wait; under a stack limit the system would give each of them the whole limit as its stack: tools/limits.sh)
 
@@ -51,6 +52,7 @@ def main():
         flags = a.flags.split() + ["--gnu"]   # own programs may use the GNU prelude too #
         if a.gnu_prelude: flags += ["--standard", a.gnu_prelude]
         if path.startswith(a.prereq) and "fstropping=upper" not in head: flags.append("--supper")
+        if path.startswith(a.prereq): flags += corpus_flags(path)
         if os.path.exists(stem + ".flags"): flags += open(stem + ".flags").read().split()   # own programs: tool options #
         want_left = open(stem + ".left").read() if os.path.exists(stem + ".left") else None
         left_names = re.findall(r"^== (\S+)$", want_left, re.M) if want_left is not None else []

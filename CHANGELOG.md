@@ -7,7 +7,13 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-28
 
-- **Public**: the repository is public (the owner, 2026-11-28). `CONTRIBUTING.md` says how to report a problem and
+- **X155**: the Report profile. Every tool takes `--report` and reads the program in the Report profile (Foundation
+  §0.3, decision D88): no bold word is reserved beyond the Report's, so the words of the extensions and of the module
+  facility may be declared as mode indications and operators (the units of the standard environment and the modules
+  given or found are read as before). The compiler records the profile at the head of its text; a session refuses the
+  switch (its inputs are modules of the session); the MC Test Set and GCC's `structure-display-5.a68` are read in
+  the profile. The version is `0.3.0-dev`.
+- **Public** `5c84061`: the repository is public (the owner, 2026-11-28). `CONTRIBUTING.md` says how to report a problem and
   propose a change, and what a change brings with it: tests, the house style, the documents beside the code, and only
   work that may be published under the MIT licence. `main` is protected on GitHub: a pull request with an approving
   review, a linear history, no force push, no deletion.

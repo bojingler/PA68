@@ -35,6 +35,14 @@ DEF
     with --standard that is none (E-MOD-17). ---- COMMENT
   PUB FLEX [1 : 0] STRING units_given; PUB FLEX [1 : 0] BOOL standard_given;   # (PUB: as lib_dirs) #
   PUB STRING tool_named := "pa68";   # the tool's name for what it says of its installation (parse_options sets it) #
+  COMMENT ---- the profile (X155; Foundation 0.3, spec/manifest.md section 5, decision D88): with --report the program is read
+    in the Report profile, which reserves no bold word beyond the Report's: the words of the extensions (DPAR, ASYNC,
+    AWAIT, SNAPSHOT, FUT, PURE) and of the module facility (MODULE, DEF, FED, PUB, ACCESS, NEST, POSTLUDE) are
+    indications there.  The units given with --standard and --prelude and the modules found are PA/68 texts and are read
+    as such: the profile is the program's. ---- COMMENT
+  PUB BOOL report_profile := FALSE;   # (PUB: as lib_dirs) #
+  PUB PROC program_options = (LEXOPTIONS options) LEXOPTIONS:   # the options the program's text is read with #
+    (report_profile | (regime OF options, FALSE, FALSE, gnu OF options, markdown OF options) | options);
   PUB STRING standard_help = "a unit of the standard environment (STANDARD, GA68, JIT); where none is given, the standard prelude of the installation",
              prelude_help = "a unit that stands before the program: a module that the program uses";
   PUB PROC give_unit = (STRING file, BOOL standard) VOID:
@@ -107,7 +115,7 @@ DEF
                   found
             END;
           PROC places = STRING: BEGIN STRING s := ""; FOR q TO ndirs DO s +:= (q > 1 | ", " | "") + dirs[q] OD; s END;
-          link_finding_shifted (names, texts, standard, options, file_of_module, (STRING file) STRING: read_or_die (file, status), places, deltas)
+          link_finding_shifted (names, texts, standard, program_options (options), file_of_module, (STRING file) STRING: read_or_die (file, status), places, deltas)
     END;
   # the units given and the program read and linked: the program is the last unit #
   PUB PROC link_files = (STRING program, LEXOPTIONS options, INT status) REF Program:
@@ -185,6 +193,7 @@ DEF
             entry (name OF o + (kind OF o = opt_value | " " + value OF o |: kind OF o = opt_prefix | value OF o | ""), help OF o)
           OD;
           entry ("-I DIR, -L DIR", "a directory in which modules are looked for (also -IDIR, -LDIR)");
+          entry ("--report", "read the program in the Report profile: no word of the extensions or of modules is reserved");
           entry ("--version", "the version of the tool");
           entry ("--help", "this text");
           entry ("--", "what follows is no switch");
@@ -201,8 +210,9 @@ DEF
           WHILE k <= UPB args DO
             STRING a = args[k]; BOOL taken := FALSE;
             IF NOT ended THEN
-              # every tool's: --version and --help answer and end the tool; -- ends the switches; the library path (modules 6.2): -I DIR, -IDIR, -L DIR, -LDIR #
+              # every tool's: --version and --help answer and end the tool; -- ends the switches; the library path (modules 6.2): -I DIR, -IDIR, -L DIR, -LDIR; the profile (X155) #
               IF a = "--version" THEN write_stdout (version_line (args[1]) + newline_char); terminate (0)
+              ELIF a = "--report" THEN taken := TRUE; report_profile := TRUE
               ELIF a = "--help" THEN write_stdout (help_text (usage_text, about, table)); terminate (0)
               ELIF a = "--" THEN taken := TRUE; ended := TRUE
               ELIF a = "-I" OR a = "-L" THEN

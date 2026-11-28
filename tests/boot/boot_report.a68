@@ -1,0 +1,11 @@
+COMMENT The Report profile for the neutralizer (X155): read with --report, the words that the extensions reserve are
+  mode indications and operators, folded and kept for GNU Algol 68, which does not reserve them. COMMENT
+BEGIN
+  MODE Pure = STRUCT (INT a, b), Fut = INT;
+  PRIO ASYNC = 6;
+  OP ASYNC = (Pure p, q) Pure: (a OF p + a OF q, b OF p * b OF q);
+  OP AWAIT = (Fut x) Fut: 2 * x;
+  Pure one = (1, 2), two = (3, 4);
+  Pure r = one ASYNC two;
+  puts (whole (a OF r, 0) + " " + whole (b OF r, 0) + " " + whole (AWAIT 21, 0) + "'n")
+END

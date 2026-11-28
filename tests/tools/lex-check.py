@@ -12,6 +12,7 @@ Usage: lex-check.py --lexer BIN [--prereq DIR] [--update] TESTDIR
 """
 import argparse, glob, os, subprocess, sys
 import limited   # (the watcher on the memory in use of the programs this tool starts)
+from profiles import corpus_flags   # (X155: corpus programs read in the Report profile)
 
 def run_lexer(lexer, args, path, timeout=60):
     p = subprocess.run([lexer] + args + [path], capture_output=True, text=True, timeout=timeout)
@@ -71,6 +72,7 @@ def corpus(lexer, prereq, testdir):
         flags = ["--count", "--roundtrip", "--gnu"]
         if "fstropping=upper" not in head:
             flags.append("--supper")      # ga68's default regime
+        flags += corpus_flags(f)
         rc, out, err = run_lexer(lexer, flags, f)
         if (rc != 0 or err) and os.path.basename(f) not in allow:
             bad += 1

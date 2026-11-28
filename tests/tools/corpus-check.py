@@ -8,6 +8,7 @@ the failures are reported in the order of the sorted file names, whatever the or
 Usage: corpus-check.py --tool BIN --prereq DIR [--flags "..."] [--allow FILE] [--own FILE...] [--jobs N]"""
 import argparse, os, subprocess, sys
 import limited   # (the watcher on the memory in use of the programs this tool starts)
+from profiles import corpus_flags   # (X155: corpus programs read in the Report profile)
 from concurrent.futures import ThreadPoolExecutor
 import threading
 threading.stack_size(4 << 20)   # (the pool's threads start programs and wait; under a stack limit the system would give each of them the whole limit as its stack: tools/limits.sh)
@@ -37,6 +38,7 @@ def main():
             flags.append("--gnu")
             if a.gnu_prelude: flags += ["--standard", a.gnu_prelude]
             if "fstropping=upper" not in head: flags.append("--supper")
+            flags += corpus_flags(path)
         p = subprocess.run([a.tool] + flags + [path], capture_output=True, text=True, timeout=120)
         failed = p.returncode != 0 or any(": warning " not in l for l in p.stderr.splitlines())   # warnings are not failures #
         must_refuse = "dg-error" in open(path, errors="replace").read()

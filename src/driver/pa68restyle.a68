@@ -18,11 +18,12 @@ BEGIN
     + "  --modes MAP          the spellings of declared types: a line CAPITALS Spelling for each" + newline_char
     + "  --check              rewrite nothing: name the files that are not in the style, status 1 if any" + newline_char
     + "  --stdout             print the result, rewrite nothing" + newline_char
+    + "  --report             read the texts in the Report profile: no word of the extensions or of modules is reserved" + newline_char
     + "  --version            the version of the tool" + newline_char
     + "  --help               this text" + newline_char
     + "  --                   what follows is no switch" + newline_char
     + newline_char + "doc/options.md describes the switches of every tool." + newline_char);
-  BOOL check_only := FALSE, to_stdout := FALSE; INT status := 0;
+  BOOL check_only := FALSE, to_stdout := FALSE, report := FALSE; INT status := 0;   # (report: X155) #
   FLEX [1 : 0] STRING map_from, map_to; INT nmap := 0;
 
   PROC note_mapping = (STRING from, STRING to) VOID:
@@ -60,7 +61,7 @@ BEGIN
 
   PROC restyle = (STRING name, [] CHAR src) STRING:
     BEGIN INT n = UPB src;
-          LEXOPTIONS options = (regime_upper, TRUE, TRUE, FALSE, markdown_source (name, src));
+          LEXOPTIONS options = (regime_upper, NOT report, NOT report, FALSE, markdown_source (name, src));
           LEXRESULT r = lex (src, options);
           [] TOKEN toks = tokens OF r; [] STRING symbols = symbols OF r;
           REF [] CHAR out := HEAP [1 : n + 64] CHAR; INT on := 0;
@@ -137,6 +138,7 @@ BEGIN
     ELIF a = "--" THEN ended := TRUE
     ELIF a = "--check" THEN check_only := TRUE
     ELIF a = "--stdout" THEN to_stdout := TRUE
+    ELIF a = "--report" THEN report := TRUE
     ELIF a = "--modes" THEN IF k < UPB args THEN read_map (args[k + 1]); k +:= 1 ELSE refuse_valueless ("pa68restyle", a) FI
     ELIF switch_like (a) THEN refuse_switch ("pa68restyle", a)
     ELSE any_file := TRUE; process (a)

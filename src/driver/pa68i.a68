@@ -31,6 +31,12 @@ BEGIN
       ELIF a /= "" THEN file := a; TRUE
       ELSE usage (usage_text, 2); FALSE
       FI);
+  { (X155) a session reads its inputs as modules of the session, which need the words of the module facility: only a FILE
+    is read in the Report profile }
+  IF report_profile AND file = "" THEN
+    write_stderr ("pa68i: --report reads a program FILE in the Report profile; a session reads its inputs as modules, in the extended profile" + newline_char);
+    terminate (2)
+  FI;
   [] STRING preludes = given_units (options); [] BOOL standard_units = given_standard (options);   { (X134) the standard environment first where none is given }
   INT np = UPB preludes;
   [1 : np] STRING prelude_texts; FOR q TO np DO prelude_texts[q] := read_or_die (preludes[q], 2) OD;

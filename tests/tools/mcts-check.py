@@ -27,6 +27,7 @@ outcome written `_`): the check passes while that is so and says when it is so n
 taken out.  `e1=skip` does not run the program on that engine (one that runs until the machine gives up).
 
 A program's standard input is the file `<id>.in` of the directory --inputs (texts of our own), nothing without one.
+The programs are read in the Report profile (--report, X155: they are Report programs, and numr06 declares a mode VEC).
 A program runs in a scratch directory of its own (some of the programs open files by name), for --timeout seconds
 and with --mem-gib of memory in use at most (the reference engine at stage 0 keeps what it allocates).
 With --genie the outputs are also compared with Algol 68 Genie's, as a second opinion that decides nothing.
@@ -107,7 +108,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--set", required=True, help="the file of the test set"); ap.add_argument("--build", required=True)
     ap.add_argument("--out", required=True, help="a scratch directory for the programs"); ap.add_argument("--expect", default=None)
-    ap.add_argument("--inputs", default=None); ap.add_argument("--engines", default="e1,e2,e3"); ap.add_argument("--flags", default="--standard rt/prelude/standard.a68")
+    ap.add_argument("--inputs", default=None); ap.add_argument("--engines", default="e1,e2,e3"); ap.add_argument("--flags", default="--standard rt/prelude/standard.a68 --report")
     ap.add_argument("--genie", default=None); ap.add_argument("--only", default=""); ap.add_argument("--jobs", type=int, default=16)
     ap.add_argument("--timeout", type=int, default=300); ap.add_argument("--mem-gib", type=float, default=16.0); ap.add_argument("--write-table", default=None)
     a = ap.parse_args()
