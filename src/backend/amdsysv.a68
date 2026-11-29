@@ -1489,6 +1489,14 @@ DEF
     { ---- the frame of a routine as the static chain reaches it ---- }
     PROC load_frame = (INT d, STRING reg) VOID:   { the frame d static links up, into reg }
       BEGIN line (("        movq %r12, ", reg)); TO d DO line (("        movq (", reg, "), ", reg)) OD END;
+    { (M3b) the frame d static links up from routine r, into reg: a frame that is no activation (the program's, a module's
+      of the static form) by its name, which it has because it is elaborated at most once in a run (M2c-1); the walk for
+      the activations.  Above a static frame are static frames only, so no walk passes one.  The static link of a static
+      frame is read by nothing then (the poisoned build of plan/scratch/m3/poison_m3b.py) }
+    PROC frame_into = (INT r, INT d, STRING reg) VOID:
+      BEGIN INT x = up_routine (r, d);
+            IF (d > 0 AND x > 0 | NOT is_activation (x) | FALSE) THEN lea_frame (x, reg) ELSE load_frame (d, reg) FI
+      END;
 
     { ---- the body of every routine ---- }
     PROC ret_mode = (INT r) INT:
@@ -1758,7 +1766,7 @@ DEF
               INT tr = up_routine (r, a);
               IF fused_ld[i] THEN SKIP
               ELIF a = 0 THEN move (csize (m), at_slot (r, b), at_val (i))
-              ELSE load_frame (a, "%rsi"); move (csize (m), "+" + w (slot_off[slot_base[tr] + b]) + "(%rsi)", at_val (i)) FI
+              ELSE frame_into (r, a, "%rsi"); move (csize (m), "+" + w (slot_off[slot_base[tr] + b]) + "(%rsi)", at_val (i)) FI
       END;
     PROC op_st = (INT r, INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in; INT a = a OF in, b = b OF in, c = c OF in;
@@ -1766,7 +1774,7 @@ DEF
               IF is_void (vm) OR fused_l[i] THEN SKIP
               ELIF a = 0 AND c = incoming THEN store_rax (csize (vm), at_slot (r, b))   { forwarded: from rax }
               ELIF a = 0 THEN move (csize (vm), at_val (c), at_slot (r, b))
-              ELSE load_frame (a, "%rsi"); move (csize (vm), at_val (c), "+" + w (slot_off[slot_base[tr] + b]) + "(%rsi)") FI
+              ELSE frame_into (r, a, "%rsi"); move (csize (vm), at_val (c), "+" + w (slot_off[slot_base[tr] + b]) + "(%rsi)") FI
       END;
     { a row taken from a name only to be assigned by the next instruction is not copied here (X15): the assignation takes
       the elements from the name's own storage and moves them as if through a copy (pa_assign_d), which is the whole of
@@ -1831,7 +1839,7 @@ DEF
                   names, primal, the current environ, or that frame's }
                 INT up = c OVER 4, how = c MOD 4;
                 lea_routine (a, "%rax"); line (("        movq %rax, ", val (i)));
-                load_frame (up, "%rdx"); line (("        movq %rdx, ", addr (i, 8)));
+                frame_into (r, up, "%rdx"); line (("        movq %rdx, ", addr (i, 8)));
                 IF b = 0 AND how = 2 THEN line (("        movq $0, ", addr (i, 16)))
                 ELSE (b /= 0 | line (("        movq ", val (b), ", %rax")) |: how = 1 | curenv_into ("%rax") | line ("        movq 8(%rdx), %rax"));
                      line (("        movq %rax, ", addr (i, 16)))
@@ -1953,7 +1961,7 @@ DEF
     PROC op_jump = (INT r, INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in; INT a = a OF in, b = b OF in, c = c OF in;
             { through the runtime: a jump out of a parallel constituent ends its siblings (R1) }
-              load_frame (a, "%rsi"); INT tr = up_routine (r, a); line (("        leaq ", w (jb_off[tr]), "(%rsi), %rdi")); line (("        movl $", w (b), ", %edx")); line ("        call pa_x_jump")
+              frame_into (r, a, "%rsi"); INT tr = up_routine (r, a); line (("        leaq ", w (jb_off[tr]), "(%rsi), %rdi")); line (("        movl $", w (b), ", %edx")); line ("        call pa_x_jump")
       END;
     PROC op_check_yield_check_scope = (INT r, INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in; INT a = a OF in, b = b OF in, c = c OF in;
@@ -2562,7 +2570,7 @@ DEF
     PROC op_env = (INT r, INT i) VOID:   { the age of the current environ, a fresh one, or that of the frame b links up }
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in; INT a = a OF in, b = b OF in, c = c OF in;
             IF a = 0 THEN curenv_into ("%rax")
-            ELIF a = 2 THEN load_frame (b, "%rax"); line ("        movq 8(%rax), %rax")
+            ELIF a = 2 THEN frame_into (r, b, "%rax"); line ("        movq 8(%rax), %rax")
             ELSE STRING ctr = tls_addr ("pa_env_counter", "%r11"); line (("        movq ", ctr, ", %rax")); line ("        incq %rax"); line (("        movq %rax, ", ctr))
             FI;
             IF value_off[i] > 0 THEN line (("        movq %rax, ", val (i))) FI

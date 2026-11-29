@@ -154,7 +154,7 @@ def run_case(a, case, tmp, bad, opt=False):
 def refused(a, text_path, tmp, bad):
     """a frame that a routine of the text reads, cut down to its head: the C compiler must refuse the text"""
     text = open(text_path).read(); core, _ = read_core(text)
-    readers = [u for u in core["frames"] if re.search(r"\(\(struct f%s \*\)fp->hdr\.link" % u, text)]
+    readers = [u for u in core["frames"] if re.search(r"\(\(struct f%s \*\)fp->hdr\.link|\(&g%s\)" % (u, u), text)]   # (M3b: a static frame by its name)
     if not readers: bad.append("CORE FAIL the refusal: no routine of %s reads the frame of another unit" % os.path.basename(text_path)); return
     u = readers[0]
     cut = re.sub(r"^struct f%s \{[^\n]*\};\n" % u, "", text, count=1, flags=re.M)
@@ -165,7 +165,7 @@ def refused(a, text_path, tmp, bad):
     path = os.path.join(tmp, "cut.c"); open(path, "w").write(cut)
     r = run_limited(a.cc.split() + ["-c", path, "-o", os.path.join(tmp, "cut.o")], 600)
     if r.returncode == 0: bad.append("CORE FAIL the refusal: the C compiler takes a text whose routines read a frame that is only a head (unit %s)" % u)
-    elif "f%s" % u not in r.stderr: bad.append("CORE FAIL the refusal: the C compiler refuses the cut text for another reason: %s" % r.stderr[:300])
+    elif "f%s" % u not in r.stderr and "g%s" % u not in r.stderr: bad.append("CORE FAIL the refusal: the C compiler refuses the cut text for another reason: %s" % r.stderr[:300])
 
 def real_core(a, bad):
     text = open(a.core).read(); core, why = read_core(text)

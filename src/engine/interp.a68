@@ -493,6 +493,10 @@ DEF
     # (M2c-1) the frames of the module routines, all made before the program runs (the static chain goes through them
       whatever is elaborated): a module that an access clause invokes is called on the frame the chain holds #
     [1 : (UPB routines > 0 | UPB routines | 1)] REF Frame module_frame; FOR q TO UPB module_frame DO module_frame[q] := NIL OD;
+    REF Frame program_frame := NIL;   # (M3b) the frame of the program's routine, made when the program begins #
+    PROC static_routine = (INT r) BOOL: (r < 1 OR r > UPB routines | FALSE | kind OF routines[r] = rk_module OR kind OF routines[r] = rk_program);
+    PROC static_frame = (INT r) REF Frame:
+      (r < 1 OR r > UPB routines | NIL |: kind OF routines[r] = rk_module | module_frame[r] |: kind OF routines[r] = rk_program | program_frame | NIL);
     PROC frame_for = (INT r, REF Frame link) REF Frame:
       IF kind OF routines[r] /= rk_module THEN new_frame (r, link)
       ELIF module_frame[r] IS REF Frame (NIL) THEN new_frame (r, link)
@@ -525,8 +529,18 @@ DEF
     # ---- values ---- #
     PROC reg = (REF Act act, INT i) Value: (regs OF act)[i - first OF routines[routine OF act] + 1];
     PROC set_reg = (REF Act act, INT i, Value v) VOID: (regs OF act)[i - first OF routines[routine OF act] + 1] := v;
+    COMMENT the frame so many static links up.  (M3b) The walk goes over the activations; a frame that is no activation
+      (the program's, a module's) is taken by its routine, from the frames made for them (module_frame, program_frame),
+      and its own link is not read: above a static frame are static frames only COMMENT
     PROC frame_up = (REF Act act, INT depth) REF Frame:
-      BEGIN REF Frame f := frame OF act; TO depth DO IF f ISNT REF Frame (NIL) THEN f := link OF f FI OD; f END;
+      BEGIN REF Frame f := frame OF act; INT d := depth;
+            WHILE (d > 0 | (f ISNT REF Frame (NIL) | NOT static_routine (routine OF f) | FALSE) | FALSE) DO f := link OF f; d -:= 1 OD;
+            IF (d > 0 | f ISNT REF Frame (NIL) | FALSE) THEN
+              INT x := routine OF f; TO d DO IF x > 0 THEN x := parent OF routines[x] FI OD;
+              f := static_frame (x)
+            FI;
+            f
+      END;
     PROC int_of = (Value v) LONG INT: CASE v IN (LONG INT i): i, (REF Wide w): long_of_wide (w), (BOOL b): LENG (b | 1 | 0), (CHAR c): LENG ABS c OUT LENG 0 ESAC;
     PROC real_of = (Value v) LONG REAL: CASE v IN (LONG REAL r): r, (LONG INT i): i, (REF Wide w): real_of_wide (w) OUT LONG 0.0 ESAC;
     { the low 64 bits of a 128-bit word as the host's word }
@@ -3342,7 +3356,7 @@ DEF
       FI
     OD;
     IF NOT finished THEN
-      REF Frame f = new_frame (main OF u, outer); depth OF main_task := 0; push_act (main_task, main OF u, f, 0);
+      REF Frame f = new_frame (main OF u, outer); program_frame := f; depth OF main_task := 0; push_act (main_task, main OF u, f, 0);
       run (main_task);
       IF state OF main_task = ts_failed THEN report (failure OF main_task); status := status_of_class (class OF failure OF main_task)
       ELIF state OF main_task = ts_blocked THEN err ("?: error F-deadlock: the user task is halted at DOWN in task main" + newline_char); status := 72

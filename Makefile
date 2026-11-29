@@ -436,6 +436,9 @@ check-gc: runtime
 >   --bare pop,swap,push,second_value,third,weigh,mix,is_last,pure_mix,pure_third --framed framed,pop_noting tests/gc/bare.a68
 > python3 tests/tools/frames-check.py --compiler "$(S0)/pa68c --native --opt --standard rt/prelude/standard.a68" \
 >   --bare pure_mix,pure_third --absent pop,swap,push,second_value,third,weigh,mix,is_last,framed,pop_noting tests/gc/bare.a68
+# (M3b) frames that are no activation by their name, an activation by the chain: read from the native and the C text
+> python3 tests/tools/byname-check.py --native "$(S0)/pa68c --native --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" \
+>   --c "$(S0)/pa68c --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" --by-name deep,jumper,@23:26 --walks sum tests/run/frames_by_name.a68
 # (X95) what every prologue clears, read from the native text and compared with the frame maps of the same text; the
 # counts are those the texts have (a routine that the tool cannot read is a failure, and so is one that is gone)
 > python3 tests/tools/clears-check.py --compiler "$(S0)/pa68c --native --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" \

@@ -36,6 +36,10 @@ variable's slot holds its name (the location created by `loc` or `heap` at the d
 an identity's slot holds the ascribed value. `ld depth slot` and `st depth slot value` reach
 the frame `depth` static links up: `parent` of a routine is the routine whose frame the
 static link points to (the frame of the routine that owns the routine text's necessary environ: the routine it stands in, or one further out).
+`depth` names a routine, the one so many parents up; the engines reach its frame by the chain where it is an
+activation and by its name where it is static storage (the program's routine, a module's of the static form: elaborated
+at most once in a run, M2c-1), and never walk through a static frame (its parents are static too): so the static link of
+a static frame is read by nothing (M3b).
 
 Deterministic bodies take their captured values as parameters, in the order the effects
 pass recorded them (C1 the value, C2 the name dereferenced once at initiation, which the

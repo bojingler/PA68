@@ -317,7 +317,8 @@ The frame of an activation (routine texts, deterministic bodies, PAR constituent
 C stack; the frames of the prelude modules and of the program are globals, so module-level names
 and routine values are the program's globals. `hdr.link` is the static link to the frame the
 routine value was created in; `ld depth slot` becomes a chain of links with a cast to the frame
-type of the routine `depth` levels up. `hdr.env` is the frame's environ age; `enter` pushes a
+type of the routine `depth` levels up, or `(&gN)` where that routine's frame is a global (M3b: the chain is walked over
+activations only, and the link of a global frame is read by nothing). `hdr.env` is the frame's environ age; `enter` pushes a
 nested environ (`envs[d]`) and a data-stack mark; the current environ is `PA_CURENV`.
 
 A routine value is `{ (pa_code)rN, fp, fp->hdr.env }`; a call casts `fn` to the function type

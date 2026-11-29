@@ -1566,6 +1566,17 @@ share where their ranges exclude each other and nothing reaches the slot of an e
 frozen environments, the later inputs of a session). A value that lives in a register (X8) still has a place, shared
 like any other. The roadmap has both.
 
+## Frames by name (M3b)
+
+A load, a store, a closure's static link, a jump and the age of a frame so many static links up take the frame of a
+routine that is no activation (the program's, a module's of the static form) by its symbol, `leaq pa_gN(%rip)`
+(through the GOT for an earlier attempt of a session), and walk the chain (`movq (%r), %r` a link) only over
+activations (`frame_into` in `amdsysv.a68`): a static frame is elaborated at most once in a run, and above it lie
+static frames only. The compiler's own native text walked 87 165 links before (32 890 walks, up to 35 deep, nearly
+all ending in a module's frame). `tests/tools/byname-check.py` reads the decision from the native and the C text;
+a build that writes a pattern into the static link of every static frame (`plan/scratch/m3/poison_m3b.py`) runs
+the whole check as the tree does, so that link is read by nothing: what separately compiled modules need.
+
 ## Position-independent mode (the JIT's objects, X6b)
 
 `generate_native_pic` (module `NATIVE`) emits an *attempt* of a session (`doc/repl.md`): the routines of the units from

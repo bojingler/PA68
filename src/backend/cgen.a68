@@ -780,6 +780,7 @@ DEF
     PURE PROC rtype = (INT i) STRING: ctype (mode OF instrs[i]);
     PURE PROC frame_expr = (INT r, INT d) STRING:   # the frame d static links up from the current one, typed #
       IF d = 0 THEN "fp"
+      ELIF INT x = up_routine (r, d); (x > 0 | global_frame (x) | FALSE) THEN "(&g" + w (x) + ")"   # (M3b) a static frame by its name #
       ELSE STRING chain := "fp->hdr.link"; TO d - 1 DO chain +:= "->link" OD;
            "((struct f" + w (up_routine (r, d)) + " *)" + chain + ")"
       FI;

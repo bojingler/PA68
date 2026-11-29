@@ -1,0 +1,30 @@
+COMMENT frames_by_name - (M3b) a frame that is no activation (the program's, a module's) is reached by its name, an
+  activation by the static chain.  deep reads and writes a variable of the program from three routines down; local
+  reads a parameter of the routine around it and the same variable; jumper jumps to a label of the program; the
+  enclosed clause of the access clause (a module of a range is invoked on the stack, the clause is a routine of its
+  own) stores its yield into a slot of the program.  tests/tools/byname-check.py reads the native and the C text:
+  deep, jumper and the clause walk no link, local walks one (to its parent's activation) COMMENT
+BEGIN
+  INT counter := 0;
+  MODULE Tally = DEF PUB INT n := 3; SKIP FED;
+  PROC outer = (INT k) VOID:
+    BEGIN PROC middle = (INT j) VOID:
+            BEGIN PROC deep = VOID: counter +:= 1;
+                  TO j DO deep OD
+            END;
+          middle (k)
+    END;
+  PROC local = (INT x) INT:
+    BEGIN PROC sum = INT: x + counter;
+          sum
+    END;
+  PROC jumper = VOID: GOTO done;
+  FOR i TO 3 DO outer (i) OD;
+  INT got = ACCESS Tally (n * 2);
+  counter +:= got;
+  print ((whole (counter, 0), " ", whole (local (10), 0), new_line));
+  jumper;
+  print (("not here", new_line));
+done:
+  print (("done", new_line))
+END

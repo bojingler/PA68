@@ -7,6 +7,12 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-29
 
+- **M3b**: frames of the program and of modules addressed by name. A load, a store, a closure, a jump and an age of a
+  frame so many static links up walked the chain a load a link (87 165 loads in the compiler's own text, walks 35
+  deep), nearly always into a module's frame; a frame that is no activation is static storage elaborated at most once
+  in a run, and the native text now takes it by its symbol, the C text by `&gN`, the reference interpreter by the
+  frame it made for that routine. The static link of a static frame is read by nothing (a poisoned build shows it),
+  which separately compiled modules need.
 - **M3a**: the constituents of a union in an order of their structure. A united value carries the place of its
   constituent in the canonical union's list, and that list stood in the order of the text of whichever spelling
   of the union came first: the compiled session read a `REAL` it had kept as an `INT` (and a `P` as an `R`, a
