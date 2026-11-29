@@ -2,5 +2,5 @@ fail_brief_choice.a68:11:15: error E-MODE-143: an integral enquiry chooses among
 fail_brief_choice.a68:12:21: error E-MODE-142: the clause behind |: is a case clause and continues a conditional clause: the enquiries of one chain are of one kind (RR 3.4.1.l, m)
 fail_brief_choice.a68:13:23: error E-MODE-142: the clause behind |: is a conditional clause and continues a case clause: the enquiries of one chain are of one kind (RR 3.4.1.l, m)
 fail_brief_choice.a68:14:38: error E-MODE-142: the clause behind |: is a conditional clause and continues a conformity clause: the enquiries of one chain are of one kind (RR 3.4.1.l, m)
-fail_brief_choice.a68:15:15: error E-MODE-144: the enquiry yields UNION (INT, BOOL, REAL): a united value is chosen by specifications, as in ((INT i): ...) (RR 3.4.1.b, i)
+fail_brief_choice.a68:15:15: error E-MODE-144: the enquiry yields UNION (INT, REAL, BOOL): a united value is chosen by specifications, as in ((INT i): ...) (RR 3.4.1.b, i)
 fail_brief_choice.a68:16:33: error E-MODE-142: the clause behind |: is a case clause and continues a conditional clause: the enquiries of one chain are of one kind (RR 3.4.1.l, m)

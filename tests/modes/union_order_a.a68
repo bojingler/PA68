@@ -1,0 +1,26 @@
+COMMENT (M3a) the constituents of a union in the order of their structure, whichever spelling comes first: this text
+  and union_order_b.a68 write every union the other way round, and their dumps show one order.  P and R agree to the
+  depth of five (their unfoldings differ at the field v of the third structure: INT against BOOL), Rec and Rec2 are
+  one value (Rec2 is kept: it comes first), K stands between them; U5 to U7 differ in sizes, in the
+  spellings of selectors (spelled first in the union), in dimensions and FLEX; U8 has unions as parts that are
+  declared behind it, whose own constituents are put in order after U8's are; U9's unions have parts
+  whose order as written is not their order (Wa to Wd ordered by their selectors), and the first parts in which
+  Ua and Ub differ as written are not the first in which they differ in order COMMENT
+BEGIN
+  MODE P = STRUCT (INT v, REF P n);
+  MODE R = STRUCT (INT v, REF STRUCT (INT v, REF STRUCT (BOOL v, REF R n) n) n);
+  MODE Rec = STRUCT (FLEX [] INT a, [] INT b), Rec2 = STRUCT ([] INT a, FLEX [] INT b), K = STRUCT ([] INT a, FLEX [] REAL b);
+  MODE U1 = UNION (P, R);
+  MODE U2 = UNION (Rec, K, Rec2);
+  MODE U3 = UNION (BOOL, CHAR, REAL, INT, [] CHAR, PROC VOID);
+  MODE U4 = UNION (REF UNION (INT, CHAR), REF UNION (BOOL, INT));
+  MODE U5 = UNION (LONG REAL, SHORT INT, REAL, INT);
+  MODE U6 = UNION (STRUCT (INT xa, INT yb), STRUCT (INT yb, INT xa));
+  MODE U7 = UNION ([] INT, [,] INT, FLEX [] INT);
+  MODE U8 = UNION (REF Iu1, REF Iu2);
+  MODE Iu1 = UNION (INT, CHAR), Iu2 = UNION (BOOL, INT);
+  MODE Wd = STRUCT (INT d), Wc = STRUCT (INT c), Wb = STRUCT (INT b), Wa = STRUCT (INT a);
+  MODE U9 = UNION (REF Ua, REF Ub);
+  MODE Ua = UNION (Wa, Wd), Ub = UNION (Wb, Wc);
+  SKIP
+END

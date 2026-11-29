@@ -1,0 +1,12 @@
+MODE P = STRUCT (INT v, REF P n)
+MODE R = STRUCT (INT v, REF STRUCT (INT v, REF STRUCT (BOOL v, REF R n) n) n)
+MODE Rec = STRUCT (FLEX [] INT a, [] INT b), Rec2 = STRUCT ([] INT a, FLEX [] INT b), K = STRUCT ([] INT a, FLEX [] REAL b)
+UNION (INT, REAL) u := 1.5
+UNION (P, R) pr := P (7, NIL)
+UNION (Rec, K, Rec2) rk := K ((1, 2), (3.5, 4.5))
+UNION (LONG INT, INT) li := 5
+MODE V = UNION (REAL, INT), W = UNION (R, P), KW = UNION (K, Rec2, Rec), LI = UNION (INT, LONG INT)
+CASE u IN (REAL r): print (("real ", fixed (r, 0, 1), new_line)), (INT i): print (("int ", whole (i, 0), new_line)) ESAC
+CASE pr IN (P p): print (("P ", whole (v OF p, 0), new_line)), (R r): print (("R ", whole (v OF r, 0), new_line)) ESAC
+CASE rk IN (K k): print (("K ", whole (UPB a OF k, 0), " ", fixed ((b OF k)[2], 0, 1), new_line)) OUT print (("not K", new_line)) ESAC
+CASE li IN (INT i): print (("INT ", whole (i, 0), new_line)), (LONG INT l): print (("LONG INT ", whole (l, 0), new_line)) ESAC

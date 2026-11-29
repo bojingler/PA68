@@ -170,21 +170,142 @@ DEF
           FOR i TO n DO c[i] := params[i]; s[i] := 0 OD; c[n + 1] := result; s[n + 1] := 0;
           find_or_add (t, mk_proc, 0, (pure | 1 | 0), c, s)
     END;
-  COMMENT the union of the given modes, each once and in the order of their numbers.  No program declares it: the coercion
-    pass makes it for the operand of LWB and UPB where that is a balance of rows of different modes (RR 10.2.3.1.a).
-    It stands beside a declared union of the same modes; nothing compares the two COMMENT
-  PUB PROC intern_union = (ModeTable t, [] INT members) INT:
+  COMMENT (M3a) the order of the constituents of a union.  A united value carries the place of its constituent in the
+    list of the canonical union (doc/cabi.md), so that list stands in an order that every compilation finds, or a value
+    that one compilation unites and another takes apart is misread: the runtime core and a program, two attempts of a
+    compiled session (the canonical union is the member of its class with the least number, and a mode declaration of
+    a later input takes the first numbers: a REAL kept from an earlier input was read as an INT, tests/repl), and the
+    objects of separately compiled modules.  The order is that of the unfoldings of the modes, compared exactly to
+    increasing depth: the head of a mode (its kind, size and FLEX or PURE flag, the number of its parts but for a union,
+    the selectors of a structure by their spelling), then its parts in order, the parts of a union as the set of their
+    classes in this same order.  Modes that are not equivalent differ within a depth no greater than the number of
+    classes reachable from them (the refinement of build_modes separates them in that many rounds, and this one is at
+    least as fine), and the constituents of a union are pairwise not equivalent: the order is total there, and the same
+    in every compilation, since it reads kinds, sizes and spellings, never the number of a mode or a symbol.  It is
+    worked out as a refinement over the modes reachable from those given: round 0 ranks the heads, each round ranks a
+    mode by its rank before and the ranks of its parts, until a round splits no rank.  Yields the modes given in that
+    order, those of one class in the order given; symbol yields the spelling of a selector COMMENT
+  PUB PROC structural_order = (ModeTable t, PROC (INT) STRING symbol, [] INT given) [] INT:
+    BEGIN REF FLEX [] ModeEntry modes = modes OF t; REF FLEX [] INT kids = kids OF t, kid_syms = kid_syms OF t;
+          INT nm = nm OF t, ng = UPB given - LWB given + 1;
+          PROC sign_of = (INT a, INT b) INT: (a < b | -1 |: a > b | 1 | 0);
+          # the modes reachable from those given, by their canonical numbers: u[1 : nu], at[m] the place of m in u (0: not there) #
+          [1 : (nm > 0 | nm | 1)] INT at; FOR m TO nm DO at[m] := 0 OD;
+          INT cap := 16, nu := 0; REF [] INT u := HEAP [1 : cap] INT;
+          PROC reach = (INT m) VOID:
+            BEGIN INT c = canonical (t, m);
+                  IF (c >= 1 AND c <= nm | at[c] = 0 | FALSE) THEN
+                    IF nu = cap THEN REF [] INT more = HEAP [1 : 2 * cap] INT; FOR q TO nu DO more[q] := u[q] OD; u := more; cap *:= 2 FI;
+                    nu +:= 1; u[nu] := c; at[c] := nu
+                  FI
+            END;
+          FOR i FROM LWB given TO UPB given DO reach (given[i]) OD;
+          FOR q WHILE q <= nu DO   # (the list grows behind the walk) #
+            INT c = u[q];
+            FOR k FROM first OF modes[c] TO first OF modes[c] + arity (t, c) - 1 DO reach (kids[k]) OD
+          OD;
+          PROC place = (INT m) INT: BEGIN INT c = canonical (t, m); (c >= 1 AND c <= nm | at[c] | 0) END;
+          # a stable merge sort of places by a comparison that yields -1, 0 or 1 #
+          PROC sorted = ([] INT xs, PROC (INT, INT) INT cmp) [] INT:
+            BEGIN INT n = UPB xs - LWB xs + 1;
+                  [1 : (n > 0 | n | 1)] INT a, b; FOR i TO n DO a[i] := xs[LWB xs + i - 1] OD;
+                  INT width := 1;
+                  WHILE width < n DO
+                    INT lo := 1;
+                    WHILE lo <= n DO
+                      INT mid = (lo + width - 1 < n | lo + width - 1 | n), hi = (lo + 2 * width - 1 < n | lo + 2 * width - 1 | n);
+                      INT i := lo, j := mid + 1;
+                      FOR k FROM lo TO hi DO
+                        IF (i > mid | FALSE |: j > hi | TRUE | cmp (a[i], a[j]) <= 0) THEN b[k] := a[i]; i +:= 1 ELSE b[k] := a[j]; j +:= 1 FI
+                      OD;
+                      lo +:= 2 * width
+                    OD;
+                    FOR q TO n DO a[q] := b[q] OD;
+                    width *:= 2
+                  OD;
+                  a[1 : n]
+            END;
+          # a selector: a code of a hidden structure (BYTES, FORMAT: below 0) by its number, before every spelling #
+          PROC spelling_order = (STRING x, STRING y) INT:
+            BEGIN INT r := 0, i := 0; INT lx = UPB x - LWB x + 1, ly = UPB y - LWB y + 1;
+                  WHILE (r = 0 | i < lx AND i < ly | FALSE) DO r := sign_of (ABS x[LWB x + i], ABS y[LWB y + i]); i +:= 1 OD;
+                  (r /= 0 | r | sign_of (lx, ly))
+            END;
+          PROC selector_order = (INT a, INT b) INT:
+            (a = b | 0 |: a <= 0 OR b <= 0 | sign_of (a, b) | spelling_order (symbol (a), symbol (b)));
+          # the heads of two places of u #
+          PROC head_order = (INT p, INT q) INT:
+            BEGIN ModeEntry ea = modes[u[p]], eb = modes[u[q]];
+                  INT r := sign_of (kind OF ea, kind OF eb);
+                  IF r = 0 THEN r := sign_of (size OF ea, size OF eb) FI;
+                  IF r = 0 THEN r := sign_of (flags OF ea, flags OF eb) FI;
+                  IF (r = 0 | kind OF ea /= mk_union | FALSE) THEN r := sign_of (count OF ea, count OF eb) FI;
+                  IF (r = 0 | kind OF ea = mk_struct | FALSE) THEN
+                    FOR k FROM 0 TO count OF ea - 1 WHILE r = 0 DO r := selector_order (kid_syms[first OF ea + k], kid_syms[first OF eb + k]) OD
+                  FI;
+                  r
+            END;
+          [1 : (nu > 0 | nu | 1)] INT rank, all; FOR p TO nu DO all[p] := p OD;
+          # the ranks of places sorted by cmp: equal ranks where cmp says equal; yields how many ranks there are #
+          PROC ranked = (PROC (INT, INT) INT cmp) INT:
+            BEGIN [] INT s = sorted (all[1 : nu], cmp); INT r := 0;
+                  FOR k TO nu DO IF (k = 1 | TRUE | cmp (s[k - 1], s[k]) /= 0) THEN r +:= 1 FI; rank[s[k]] := r OD;
+                  r
+            END;
+          INT ranks := ranked (head_order);
+          # the signature of a place in a round: its rank before, then the ranks of its parts (a union's as a set, ascending) #
+          INT sig_cap := 64, sig_used := 0; REF [] INT sig := HEAP [1 : sig_cap] INT;
+          [1 : (nu > 0 | nu | 1)] INT sig_first, sig_count;
+          PROC push = (INT v) VOID:
+            BEGIN IF sig_used = sig_cap THEN REF [] INT more = HEAP [1 : 2 * sig_cap] INT; FOR q TO sig_used DO more[q] := sig[q] OD; sig := more; sig_cap *:= 2 FI;
+                  sig[sig_used +:= 1] := v
+            END;
+          PROC sig_order = (INT p, INT q) INT:
+            BEGIN INT r := 0, i := 0; INT lp = sig_count[p], lq = sig_count[q];
+                  WHILE (r = 0 | i < lp AND i < lq | FALSE) DO r := sign_of (sig[sig_first[p] + i], sig[sig_first[q] + i]); i +:= 1 OD;
+                  (r /= 0 | r | sign_of (lp, lq))
+            END;
+          BOOL split := nu > 1;
+          WHILE split DO
+            sig_used := 0;
+            FOR p TO nu DO
+              INT c = u[p]; INT f = first OF modes[c], n = arity (t, c);
+              sig_first[p] := sig_used + 1; push (rank[p]);
+              IF kind OF modes[c] = mk_union THEN
+                INT from = sig_used + 1;
+                FOR k FROM f TO f + n - 1 DO
+                  INT r = rank[place (kids[k])]; BOOL known := FALSE;
+                  FOR q FROM f TO k - 1 DO IF place (kids[q]) = place (kids[k]) THEN known := TRUE FI OD;
+                  IF NOT known THEN   # (one class once: the parts of a union are a set) #
+                    push (r); INT j := sig_used;
+                    WHILE (j > from | sig[j - 1] > sig[j] | FALSE) DO INT x = sig[j - 1]; sig[j - 1] := sig[j]; sig[j] := x; j -:= 1 OD
+                  FI
+                OD
+              ELSE FOR k FROM f TO f + n - 1 DO push (rank[place (kids[k])]) OD
+              FI;
+              sig_count[p] := sig_used - sig_first[p] + 1
+            OD;
+            INT more = ranked (sig_order);
+            split := more > ranks; ranks := more
+          OD;
+          [1 : (ng > 0 | ng | 1)] INT order; FOR i TO ng DO order[i] := LWB given + i - 1 OD;
+          [] INT by_rank = sorted (order[1 : ng], (INT i, INT j) INT: sign_of (rank[place (given[i])], rank[place (given[j])]));
+          [1 : (ng > 0 | ng | 1)] INT out; FOR i TO ng DO out[i] := given[by_rank[i]] OD;
+          out[1 : ng]
+    END;
+  COMMENT the union of the given modes, each once and in the order of their structure (structural_order, M3a).  No program
+    declares it: the coercion pass makes it for the operand of LWB and UPB where that is a balance of rows of different
+    modes (RR 10.2.3.1.a).  A declared union of the same modes has its constituents in the same order, so find_or_add
+    finds that one COMMENT
+  PUB PROC intern_union = (ModeTable t, PROC (INT) STRING symbol, [] INT members) INT:
     BEGIN INT n = UPB members - LWB members + 1; [1 : n + 1] INT c; INT k := 0;
           FOR i FROM LWB members TO UPB members DO
             INT m = canonical (t, members[i]); BOOL dup := FALSE;
             FOR q TO k DO IF c[q] = m THEN dup := TRUE FI OD;
-            IF NOT dup THEN
-              INT at := k + 1;
-              FOR q FROM k BY -1 TO 1 WHILE c[q] > m DO c[q + 1] := c[q]; at := q OD;
-              c[at] := m; k +:= 1
-            FI
+            IF NOT dup THEN c[k +:= 1] := m FI
           OD;
-          [1 : k] INT ck, sk; FOR q TO k DO ck[q] := c[q]; sk[q] := 0 OD;
+          [] INT ck = structural_order (t, symbol, c[1 : k]);
+          [1 : k] INT sk; FOR q TO k DO sk[q] := 0 OD;
           find_or_add (t, mk_union, 0, 0, ck, sk)
     END;
   PUB PROC intern_sized = (ModeTable t, INT base_kind, INT size) INT:
@@ -686,6 +807,20 @@ DEF
     FOR m TO nm DO IF kind OF modes[m] = mk_alias THEN shareable[m] := shareable[resolve (t, m)] FI OD;
 
     # ---- the constituents of unions (RR 4.6.1.s, 4.7.1.f) ---- #
+    COMMENT (M3a) first in the order of their structure (structural_order): the place of a constituent is the tag of a
+      united value in every engine, and must be the same in every compilation.  Before the constituents that are one
+      value are taken once below, so that of two of them (a structure with a FLEX row and the same without) the one
+      kept is the first in that order, not the first written: the list is the same whichever spelling of the union
+      is the canonical one COMMENT
+    PROC put_in_order = (INT m) VOID:
+      BEGIN INT n = count OF modes[m], f = first OF modes[m];
+            IF n > 1 THEN
+              [1 : n] INT given; FOR k TO n DO given[k] := kids[f + k - 1] OD;
+              [] INT ordered = structural_order (t, (INT s) STRING: symbols[s], given);
+              FOR k TO n DO kids[f + k - 1] := ordered[k] OD
+            FI
+      END;
+    FOR m TO nm DO IF kind OF modes[m] = mk_union THEN put_in_order (m) FI OD;
     COMMENT (X128) after shareability: the rules take the constituents as values, and deflex makes a deflexed mode
       that the table does not have yet; find_or_add takes its shareability from its parts, which are decided only
       here (made before, a structure with a name among its fields would be taken for shareable) COMMENT

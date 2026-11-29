@@ -1378,7 +1378,7 @@ DEF
                             FOR j TO arity (t, cm) DO IF nm < UPB members THEN nm +:= 1; members[nm] := child (t, cm, j) FI OD
                        FI
                      OD;
-                     INT united = intern_union (t, members[1 : nm]);
+                     INT united = intern_union (t, (INT s) STRING: symbols[s], members[1 : nm]);
                      (coerce_balance (operand, b, united, firm, firm) = error_mode | 2 | 1)
                 FI
           END

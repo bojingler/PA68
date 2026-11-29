@@ -31,12 +31,25 @@ native backend (E3) must agree with it bit for bit where values cross between en
 | `FUT M` | `pa_fut *` | a task record (`pa_task`, rt/c/pa68par.c): state, scope, thunk, environ, arguments, value, node first, then the scheduling fields; a null pointer is a future that nobody gave a computation (`SKIP`, the initial content of a name), completed with the zero pattern of `M`, which `AWAIT` yields at once (Foundation §2.13.6; `pa_await_value_d`) |
 | `[] M`, `[,] M`, … | `pa_rowN` = `{ char *data; int64_t off; int64_t lw[N], up[N], st[N]; }` | a **descriptor**: element storage with a byte offset and byte strides per dimension |
 | `STRUCT (M1 f, M2 g)` | `struct sK { T1 f1; T2 f2; }` | fields by position; `K` is the canonical mode index, in the unit, of the deflexed mode (RR 4.7.1: a structure with a flexible row inside and the structure without `FLEX` are one value, X128) |
-| `UNION (M1, M2, …)` | `struct sK { int32_t tag; union { T1 a1; T2 a2; … } u; }` | `tag` is the 1-based index of the constituent in the flattened union, 0 undefined |
+| `UNION (M1, M2, …)` | `struct sK { int32_t tag; union { T1 a1; T2 a2; … } u; }` | `tag` is the 1-based index of the constituent in the flattened union, 0 undefined; the constituents stand in an order of their structure, the same in every compilation (below) |
 | `FILE`, `CHANNEL` | `pa_int` | a handle into the prelude's file table, a channel number (`doc/transput.md`) |
 | `FORMAT` | `struct s9 { pa_row1 f1, f2, f3; }` | a hidden structure: the canonical text, the replicator routines, the format routines (D22) |
 
 Type names (`sK`) are local to a unit; separately compiled units agree by layout, which the C
 ABI fixes from the field sequence, and runtime functions are named structurally (below).
+
+**The order of a union's constituents** (M3a). A tag is a place in the list of the canonical union of the
+value's mode, so that list has an order that every compilation finds: the mode pass puts the constituents
+of every union in the order of their unfoldings, compared exactly to increasing depth (the head of a mode:
+its kind, size, `FLEX` or `PURE`, the number of its parts but for a union, the selectors of a structure by
+their spelling; then its parts in order, a union's parts as the set of their classes in this same order;
+`structural_order` in `src/sema/modes.a68`). The constituents of a union are pairwise not equivalent, and
+modes that are not equivalent differ within a depth no greater than the number of classes reachable from
+them, so the order is total there. Of two constituents that are one value (a structure with a `FLEX` row
+and the same without) the first in that order is kept. Before, the constituents stood in the order of the
+text of whichever spelling of the union had the least number, and the compiled session misread a value it
+had kept when a later input declared the same union the other way round (`tests/repl/union_order.in`); the
+runtime core and a program agree on the transput unions the same way, and separately compiled objects will.
 
 **Environ ages.** `pa_env_counter` counts environs as they are entered; larger is newer and 0
 is primal (the heap and the units of the standard environment; the frame of a module that an

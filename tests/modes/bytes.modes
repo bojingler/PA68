@@ -6,5 +6,5 @@
 6:8 MODE OWN = STRUCT ([] CHAR f)  class 208  shareable
 6:40 MODE RB = REF BYTES  class 209
 6:56 MODE PB = PROC (BYTES) LONG BYTES  class 210
-6:86 MODE UB = UNION (BYTES, [] CHAR)  class 212  shareable
+6:86 MODE UB = UNION ([] CHAR, BYTES)  class 212  shareable
 6:115 MODE TB = [] SHORT BYTES  class 213  shareable

@@ -7,6 +7,13 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-29
 
+- **M3a**: the constituents of a union in an order of their structure. A united value carries the place of its
+  constituent in the canonical union's list, and that list stood in the order of the text of whichever spelling
+  of the union came first: the compiled session read a `REAL` it had kept as an `INT` (and a `P` as an `R`, a
+  `K` as none, an `INT` as a `LONG INT`) where a later input declared the union the other way round. The mode
+  pass now orders every union's constituents by their unfoldings, compared exactly to increasing depth, the
+  same in every compilation (`doc/cabi.md`); of two constituents that are one value the first in that order is
+  kept. No program's output changes otherwise; tags and the order of descriptors and C union members do.
 - **X168**: a size beyond those PA/68 provides (more `LONG`s than `LONG LONG`, more `SHORT`s than `SHORT SHORT
   SHORT`, for `BYTES` than `SHORT SHORT`) is refused at the declarer and at the denotation, in every position
   (`E-SYN-54`, naming the sizes and the switch); the switch `--fold-sizes` of every tool reads it as the longest or
