@@ -1,0 +1,8 @@
+COMMENT (X165) mode indications that are not declared: the module of the library that publicizes one is named, as for
+  an identifier (the module RANDOM, without ACCESS RANDOM).  A mode indication that no module declares has no hint COMMENT
+BEGIN
+  Seed s = seed_of (42);
+  Draw d = draw (s);
+  Dice six = 6;
+  print ((value OF d, six, newline))
+END

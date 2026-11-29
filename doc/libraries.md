@@ -39,6 +39,28 @@ access clauses alone: what it publicizes (`PUB`) is visible in the clause behind
 and what it accesses for itself is not passed on unless its own `ACCESS` says `PUB` (`spec/modules.md` §3.5,
 §4.2; until 2026-11-13 a unit saw every declaration of the units before it).
 
+An identifier or a mode indication that is not declared and that a module of the library publicizes is told with
+the module (X165): `identifier islower is not declared; the library module CHARS publicizes it (ACCESS CHARS)`, and
+where several publicize it, all of them. Nothing is declared by the hint: the program names the module in an access
+clause as before. The hint comes from an index beside the modules, `modules.index` in a directory of the search
+above: a line a declaration, with the module, the kind (`identifier` or `mode`) and the tag as the messages spell it
+(an identifier without its underscores, a bold word in capitals). A module is named only where an access clause
+would find it there: its file is in that directory and in none before it on the path (a file of its name before it
+that holds something else, which the finder passes over, takes the hint away too). What a module publicizes is
+what an access clause reveals of it: its `PUB` declarations, and what `PUB MODULE` and the `PUB` calls of its head
+bring, and nothing that the standard environment declares already. Operators are not indexed (the message of an
+operator that no declaration applies to, `E-MODE-127`, is about its operands). The index of the library of the
+installation, `rt/lib/modules.index`, is written from the compiler's own identification by `rt/lib/gen_index.py`
+(`make libindex`: every tag and bold tag of the modules' texts applied in a probe within `ACCESS M` and without it),
+`make check-generated` compares it, and `make install` puts it beside the modules. A program read in the Report profile
+(`--report`) gets no hint: `ACCESS` is no word of that profile. A directory without an index gives
+no hint: what its modules publicize is known only by compiling them, and every text of the working directory and of
+the program's directory would be asked at every such error (the front end on the nine modules of the library alone
+takes 0.09 s at the bootstrap stage and 0.18 s at stage 1, where reading the index takes nothing to speak of). A
+library of one's own gets its hints by an index of the same kind:
+`python3 rt/lib/gen_index.py --lex pa68lex --ident pa68ident --out DIR/modules.index DIR`, which reads the `.a68` files
+of `DIR` (not `.a68.md` ones), each a module whose text begins with `MODULE`.
+
 ## When a module is elaborated
 
 A module is elaborated by the access clause that names it, not before the program (`spec/modules.md` §3.4,
@@ -873,7 +895,10 @@ at `ROUND (max int / 2)`, RR 10.5.1.a. Assigning to `last random` repeats a sequ
 `make check-lib` runs `tests/lib/*.a68` under the three engines against shared goldens; the tests name no library
 file, the modules are found by their names. It also verifies that `rt/lib/chartables.a68` is the generated text and
 runs the comparison of `CHARS` with the Unicode Character Database (above), when the cache has the files, and that of `ENCODINGS` with Python's UTF-8. `make check-workers` runs them on the compiled engines with 1, 4 and
-128 workers and reads the pool's report for `KERNELS` and `TEXTS`: the long ranges were searched, cut and made by tasks. `tests/mod` holds the tests of the search itself (modules beside a
+128 workers and reads the pool's report for `KERNELS` and `TEXTS`: the long ranges were searched, cut and made by tasks. `make check-generated` compares
+`rt/lib/modules.index` with what the generator writes from the build's identification, and `tests/run/fail_library_hint*.a68`,
+`tests/mod/fail_hint_*.a68` and the transcript `tests/repl/library_hint.in` show the hints (a library of its own, an
+index written by hand, a module of the library hidden by one of the same name). `tests/mod` holds the tests of the search itself (modules beside a
 program, in a directory of `-I` and of `PA68_LIB`, a Markdown module, a missing module, a cycle).
 `tests/run/platform.a68` checks what the platform record must say on every machine and reads it in a pure routine
 and a parallel loop; `tests/run/platform_values.a68` prints its values, on which the differentials compare the

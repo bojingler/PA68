@@ -1,0 +1,8 @@
+COMMENT (X165) the program of fail_hint_own.a68 with the access clauses that its hints name (-I tests/mod/ownlib, -I
+  tests/mod/handmade): it runs.  Within ACCESS PLANE the routine of PLANE hides that of GEOMETRY COMMENT
+ACCESS GEOMETRY, ABACUS
+BEGIN
+  LOC Square sq; side OF sq := 2.5;
+  print ((fixed (area_of (sq), 0, 2), " ", fixed (perimeter (sq), 0, 1), " ", whole (balance, 0), newline));
+  ACCESS PLANE (print ((fixed (area_of (2.0, 3.0), 0, 1), newline)))
+END

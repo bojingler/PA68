@@ -1,0 +1,5 @@
+fail_library_hint_mode.a68:4:3: error E-ID-1: mode indication SEED is not declared; the library module RANDOM publicizes it (ACCESS RANDOM)
+fail_library_hint_mode.a68:5:3: error E-ID-1: mode indication DRAW is not declared; the library module RANDOM publicizes it (ACCESS RANDOM)
+fail_library_hint_mode.a68:6:3: error E-ID-1: mode indication DICE is not declared
+fail_library_hint_mode.a68:4:12: error E-ID-2: identifier seedof is not declared; the library module RANDOM publicizes it (ACCESS RANDOM)
+fail_library_hint_mode.a68:5:12: error E-ID-2: identifier draw is not declared; the library module RANDOM publicizes it (ACCESS RANDOM)

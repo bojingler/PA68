@@ -1,0 +1,12 @@
+COMMENT (X165) the hint from the index of a library of its own (-I tests/mod/ownlib, written by rt/lib/gen_index.py)
+  and from one written by hand (-I tests/mod/handmade): a routine that two modules publicize names both, a mode
+  indication its module, a declaration the index lists twice its module once.  A name the index lists for a module
+  whose file is not in the index's directory has no hint, nor has a routine that a module declares without PUB, nor
+  a name of which a publicized one is longer COMMENT
+BEGIN
+  Square s = SKIP;
+  print ((area_of (s), perimeter (s), balance, newline));
+  print ((ghostly, unpublished, perim, newline));
+  Phantom p = SKIP;
+  SKIP
+END

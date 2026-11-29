@@ -1,0 +1,5 @@
+print ((is_lower ("a"), newline))
+ACCESS CHARS (print ((is_lower ("a"), to_upper ("b"), newline)))
+Seed s = seed_of (4)
+ACCESS RANDOM (print ((whole (ABS seed_of (4), 0), newline)))
+print ((no_such_routine (1), newline))

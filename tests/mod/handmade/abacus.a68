@@ -1,0 +1,6 @@
+COMMENT a module of a directory whose index is written by hand (fail_hint_own.a68) COMMENT
+MODULE ABACUS =
+DEF
+  PUB INT balance = 100;
+  SKIP
+FED

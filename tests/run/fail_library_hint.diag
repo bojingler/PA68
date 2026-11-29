@@ -1,0 +1,5 @@
+fail_library_hint.a68:7:46: error E-ID-2: identifier toupper is not declared; the library module CHARS publicizes it (ACCESS CHARS)
+fail_library_hint.a68:7:66: error E-ID-2: identifier islower is not declared; the library module CHARS publicizes it (ACCESS CHARS)
+fail_library_hint.a68:8:11: error E-ID-2: identifier utf8length is not declared; the library module ENCODINGS publicizes it (ACCESS ENCODINGS)
+fail_library_hint.a68:9:11: error E-ID-2: identifier inclass is not declared
+fail_library_hint.a68:9:32: error E-ID-2: identifier speltout is not declared

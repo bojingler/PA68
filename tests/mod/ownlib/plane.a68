@@ -1,0 +1,6 @@
+COMMENT a second module of that library: it publicizes a routine of the same name as GEOMETRY does COMMENT
+MODULE PLANE =
+DEF
+  PUB PROC area_of = (REAL width, height) REAL: width * height;
+  SKIP
+FED

@@ -1,0 +1,5 @@
+COMMENT (X165) a program read in the Report profile (--report) gets no hint: ACCESS is no word of that profile, so
+  the access clause a hint names cannot be written in it COMMENT
+BEGIN
+  print ((is_lower ("a"), newline))
+END

@@ -1,0 +1,7 @@
+COMMENT a module CHARS of its own, found before the library's (-I tests/mod/shadow): ACCESS CHARS takes this one, which
+  publicizes no is_lower; there is no index here.  So the library's CHARS is named for nothing in fail_hint_shadowed.a68 COMMENT
+MODULE CHARS =
+DEF
+  PUB PROC is_vowel = (CHAR c) BOOL: c = "a" OR c = "e" OR c = "i" OR c = "o" OR c = "u";
+  SKIP
+FED

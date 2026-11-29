@@ -1,0 +1,6 @@
+# an index written by hand (fail_hint_own.a68): a declaration listed twice is named once, and a module whose file is
+# not in this directory is named for nothing
+ABACUS identifier balance
+ABACUS identifier balance
+GHOST identifier ghostly
+GHOST mode PHANTOM

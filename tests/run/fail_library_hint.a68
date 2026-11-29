@@ -1,0 +1,10 @@
+COMMENT (X165) identifiers that are not declared: where a module of the library publicizes one, the message names the
+  module and the access clause that declares it (the program writes a word in capitals, as one written for another
+  implementation might, without ACCESS CHARS).  Where no module publicizes it there is no hint: a routine that CHARS
+  declares without PUB (in_class), and a name that no module declares COMMENT
+BEGIN
+  STRING word = "Abc";
+  FOR i FROM LWB word TO UPB word DO print ((to_upper (word[i]), is_lower (word[i]))) OD;
+  print ((utf8_length (word), newline));
+  print ((in_class (65, 1, 2), spelt_out (word), newline))
+END

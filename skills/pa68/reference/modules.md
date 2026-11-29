@@ -238,6 +238,14 @@ costs.
 | `ENCODINGS` | UTF-8: `utf8_of`, `utf8_length`, `text_of_utf8` (ill-formed bytes become U+FFFD), `utf8_characters`, `is_utf8`, `ill_formed_at` |
 | `CTEXTS` | texts as a C function takes and gives them: `c_string`, `text_at`, `bytes_at`, `text_in` (`reference/foreign.md`) |
 
+Without the access clause, what a module of the library publicizes is not declared, and the message names the
+module: `identifier islower is not declared; the library module CHARS publicizes it (ACCESS CHARS)` (also for a mode
+indication, `RANDOM`'s `Seed`). The hint only says where the declaration is; write the access clause.
+
+```algol68 refused E-ID-2
+BEGIN print ((is_lower ("a"), newline)) END
+```
+
 A module of your own that is a library: a number that only tunes a routine (the length from which it makes
 tasks) is not `PUB`, since a public name of a module takes the place of the same name declared outside the access
 clause in every program that accesses the module; say in a comment the least value below which the routine is

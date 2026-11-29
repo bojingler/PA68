@@ -492,7 +492,7 @@ DEF
     PROC identify_identifier = (INT n) VOID:
       BEGIN INT sy = sym OF nodes[n]; INT d := lookup (sy, FALSE);
             IF d = 0 THEN d := lookup (sy, TRUE) FI;   # a bare label identifier is a jump #
-            IF d = 0 THEN error (n, "E-ID-2", "identifier " + symbols[sy] + " is not declared") ELSE binding[n] := d FI
+            IF d = 0 THEN error (n, "E-ID-2", "identifier " + symbols[sy] + " is not declared" + library_hint (symbols[sy])) ELSE binding[n] := d FI   # (X165: with the modules that publicize it) #
       END;
     PROC identify_jump = (INT n) VOID:
       # (X58) a jump the parser found no label for has no symbol: it has said so, and nothing is looked up

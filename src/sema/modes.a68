@@ -482,7 +482,7 @@ DEF
               IF aux OF nd /= 0 THEN error (n, "E-MODE-101", "LONG or SHORT applies to no declared mode") FI;
               m
             ELSE INT s = standard_indicant (symbols[sym OF nd]);
-                 IF s = 0 THEN error (n, "E-ID-1", "mode indication " + symbols[sym OF nd] + " is not declared"); error_mode
+                 IF s = 0 THEN error (n, "E-ID-1", "mode indication " + symbols[sym OF nd] + " is not declared" + library_hint (symbols[sym OF nd])); error_mode   # (X165) #
                  ELIF aux OF nd = 0 THEN s
                  ELIF s = bits_mode THEN sized (mk_bits, aux OF nd)
                  ELIF s = bytes_mode THEN intern_bytes (t, aux OF nd)

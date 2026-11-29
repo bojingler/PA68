@@ -1,0 +1,8 @@
+COMMENT (X165) the program of fail_library_hint.a68 with the access clause that its hints name, and without the names
+  that no module publicizes: it runs.  A hint only says where a declaration is; the program declares by ACCESS COMMENT
+ACCESS CHARS, ENCODINGS
+BEGIN
+  STRING word = "Abc";
+  FOR i FROM LWB word TO UPB word DO print ((to_upper (word[i]), is_lower (word[i]))) OD;
+  print ((whole (utf8_length (word), 0), newline))
+END

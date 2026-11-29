@@ -1,0 +1,8 @@
+# the modules of this directory and what each publicizes, a line a declaration: the module, the kind
+# (identifier or mode), the tag as the compiler spells it.  Written from the compiler's identification by
+# gen_index.py of PA/68 (rt/lib/gen_index.py; make libindex for the library of the installation): the tools
+# read it for the hint of E-ID-1 and E-ID-2
+GEOMETRY identifier areaof
+GEOMETRY identifier perimeter
+GEOMETRY mode SQUARE
+PLANE identifier areaof

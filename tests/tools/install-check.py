@@ -24,6 +24,7 @@ HELLO = 'BEGIN print (("Hello, world", newline)) END\n'
 LIBRARY = 'ACCESS TEXTS BEGIN print ((whole (find_text ("a needle", "needle"), 0), newline)) END\n'
 GNU = 'BEGIN puts ("gnu") END\n'
 INPUT = "print ((whole (6 * 7, 0), newline))\n"
+HINT = 'BEGIN print ((is_lower ("a"), newline)) END\n'   # (X165) the hint comes from the index installed with the library
 
 def main():
     ap = argparse.ArgumentParser()
@@ -56,6 +57,7 @@ def main():
             if not os.path.isfile(os.path.join(moved, "lib", "pa68", name)): bad.append("lib/pa68/%s is not there" % name)
         same = [("share/pa68/prelude/standard.a68", "rt/prelude/standard.a68"), ("share/pa68/prelude/ga68compat.a68", "rt/prelude/ga68compat.a68"),
                 ("share/pa68/lib/texts.a68", "rt/lib/texts.a68"), ("share/pa68/lib/UNICODE-LICENSE.txt", "rt/lib/UNICODE-LICENSE.txt"),
+                ("share/pa68/lib/modules.index", "rt/lib/modules.index"),
                 ("share/pa68/skills/pa68/SKILL.md", "skills/pa68/SKILL.md"), ("share/pa68/skills/pa68/reference/traps.md", "skills/pa68/reference/traps.md"),
                 ("share/doc/pa68/README.md", "README.md"), ("share/doc/pa68/LICENSE", "LICENSE"),
                 ("share/doc/pa68/THIRD-PARTY-NOTICES", "THIRD-PARTY-NOTICES"), ("share/doc/pa68/doc/options.md", "doc/options.md"),
@@ -70,7 +72,7 @@ def main():
             if build.encode() in text or tree.encode() in text: bad.append("the build's %s names a directory" % name)
         # ---- 2. the tools from there ----
         work = os.path.join(scratch, "work"); os.makedirs(work)
-        for name, text in (("hello.a68", HELLO), ("library.a68", LIBRARY), ("gnu.a68", GNU)):
+        for name, text in (("hello.a68", HELLO), ("library.a68", LIBRARY), ("gnu.a68", GNU), ("hint.a68", HINT)):
             open(os.path.join(work, name), "w").write(text)
         env = dict(os.environ, PATH=os.path.join(moved, "bin") + os.pathsep + "/usr/bin:/bin", TMPDIR=work)
         env.pop("PA68_LIB", None)
@@ -94,6 +96,9 @@ def main():
             p = run(command, stdin)
             if p.returncode != 0 or p.stdout.strip() != want:
                 bad.append("`%s`: status %s, %r %r (%r is expected)" % (command, p.returncode, p.stdout[:60], p.stderr.strip()[:240], want))
+        p = run("pa68run hint.a68")
+        if p.returncode != 3 or "identifier islower is not declared; the library module CHARS publicizes it (ACCESS CHARS)" not in p.stderr:
+            bad.append("`pa68run hint.a68`: status %s, %r (status 3 and the hint of CHARS are expected)" % (p.returncode, p.stderr.strip()[:240]))
         for tool in ("pa68c", "pa68nc"):
             p = run(tool + " --version")
             if p.returncode != 0 or not p.stdout.startswith(tool + " (PA/68) "):

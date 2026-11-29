@@ -1,0 +1,6 @@
+COMMENT (X165) a module of the library that a module of the same name hides on the path is not named: the access clause
+  would find the other (-I tests/mod/shadow, before the library of the installation).  A module that nothing hides
+  is (ENCODINGS) COMMENT
+BEGIN
+  print ((is_lower ("a"), utf8_length ("abc"), newline))
+END

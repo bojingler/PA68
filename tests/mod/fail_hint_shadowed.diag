@@ -1,0 +1,2 @@
+fail_hint_shadowed.a68:5:11: error E-ID-2: identifier islower is not declared
+fail_hint_shadowed.a68:5:27: error E-ID-2: identifier utf8length is not declared; the library module ENCODINGS publicizes it (ACCESS ENCODINGS)

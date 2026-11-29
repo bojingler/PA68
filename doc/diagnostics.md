@@ -132,8 +132,8 @@ broken text may draw codes of several passes; those behind the first are often c
 
 | Code | Meaning | Said by | Shown by |
 |---|---|---|---|
-| `E-ID-1` | a mode indication that is not declared | modes | `tests/mod/hidden_mode.a68` |
-| `E-ID-2` | an identifier that is not declared | identification | `tests/ident/scopes.a68` |
+| `E-ID-1` | a mode indication that is not declared; where a module of the library publicizes it, the message names the module and its access clause (by the index beside the modules: `doc/libraries.md`, "How a module is found"; `tests/run/fail_library_hint_mode.a68`) | modes | `tests/mod/hidden_mode.a68` |
+| `E-ID-2` | an identifier that is not declared; where a module of the library publicizes it, the message names the module and its access clause, as for `E-ID-1` (`tests/run/fail_library_hint.a68`) | identification | `tests/ident/scopes.a68` |
 | `E-ID-3` | an identifier or a label declared twice in one range | identification | `tests/run/fail_unique.a68` |
 | `E-ID-4` | a label that is not declared, the target of a `GOTO` | identification | `tests/run/fail_goto_undeclared.a68` |
 | `E-ID-5` | an operator declared with no operand or with more than two | identification | `tests/run/fail_operator_form.a68` |

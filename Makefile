@@ -342,6 +342,9 @@ MOD_TESTS := tests/mod/fail_before_module.a68 tests/mod/fail_prelude_jump.a68 te
              tests/mod/local_enquiry.a68 tests/mod/local_postlude.a68 tests/mod/local_cycle.a68 tests/mod/local_within.a68 tests/mod/local_own_text.a68 tests/mod/local_unused.a68 tests/mod/local_reach.a68 tests/mod/local_clash.a68 tests/mod/local_plan.a68 tests/mod/jump_keeps.a68 \
              tests/mod/pub_module.a68 tests/mod/pub_module_head.a68 tests/mod/pub_module_static.a68 tests/mod/pub_module_stack.a68 tests/mod/pub_module_scope.a68 tests/mod/pub_module_hidden.a68 tests/mod/pub_module_modes.a68 tests/mod/pub_module_chain.a68 tests/mod/pub_module_found.a68 tests/mod/pub_module_levels.a68 tests/mod/pub_module_private_head.a68 tests/mod/pub_module_deep.a68 tests/mod/pub_module_clash.a68 tests/mod/pub_module_packet.a68 tests/mod/pub_module_pragmat.a68 tests/mod/pub_module_private.a68 tests/mod/pub_module_cycle.a68 tests/mod/fail_pub_module_leaves.a68 tests/mod/access_loop.a68 tests/mod/access_no_clause.a68 \
              tests/mod/fail_before_module_static.a68 tests/mod/before_module_publicized.a68 tests/mod/before_module_publicized_stack.a68
+# (X165) the hints of an identifier or a mode indication that is not declared, from the index of a library of its own and
+# from the installation's; the libraries the first two find are in subdirectories (tests/mod/ownlib, handmade, shadow)
+MOD_TESTS += tests/mod/fail_hint_own.a68 tests/mod/fail_hint_shadowed.a68 tests/mod/hint_own_taken.a68
 # the tables of the characters (rt/lib/chartables.a68, the module CHARTABLES) are generated from the Unicode Character
 # Database of the version UCD_VERSION in the prerequisite cache (contrib/download_prerequisites --only ucd);
 # check-lib verifies the text is the generated one and compares what the modules say of every code point with the
@@ -352,6 +355,12 @@ UCD_VERSION ?= 18.0.0
 # compares, tests/tools/realconsts-check.py (check-start) asks with other formulas whether they are the numbers meant
 realconsts:
 > python3 rt/core/gen_realconsts.py rt/core/realmath.a68
+# (X165) the index of the library's modules (rt/lib/modules.index): what each publicizes, by the compiler's identification
+# (rt/lib/gen_index.py); the tools read it for the hint of E-ID-1 and E-ID-2, check-generated compares it, install
+# puts it beside the modules
+.PHONY: libindex
+libindex: $(S0)/pa68lex $(S0)/pa68ident
+> python3 rt/lib/gen_index.py --lex $(S0)/pa68lex --ident $(S0)/pa68ident --out rt/lib/modules.index rt/lib
 chartables: $(S0)/pa68restyle
 > python3 rt/lib/gen_chartables.py --ucd $(PREREQ)/ucd/$(UCD_VERSION) --out rt/lib/chartables.a68
 > $(S0)/pa68restyle --modes tools/restyle-modes.txt rt/lib/chartables.a68
@@ -676,7 +685,7 @@ install: all
 > if [ -f $(S0)/cpu.tune ]; then install -m 644 $(S0)/cpu.tune $(PREFIX)/bin/; fi
 > install -m 644 $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68main.o $(PREFIX)/lib/pa68/
 > install -m 644 rt/prelude/standard.a68 rt/prelude/ga68compat.a68 $(PREFIX)/share/pa68/prelude/
-> install -m 644 $(wildcard rt/lib/*.a68 rt/lib/*.a68.md) rt/lib/UNICODE-LICENSE.txt $(PREFIX)/share/pa68/lib/
+> install -m 644 $(wildcard rt/lib/*.a68 rt/lib/*.a68.md) rt/lib/modules.index rt/lib/UNICODE-LICENSE.txt $(PREFIX)/share/pa68/lib/
 > install -m 644 skills/README.md $(PREFIX)/share/pa68/skills/
 > install -m 644 skills/pa68/SKILL.md $(PREFIX)/share/pa68/skills/pa68/
 > install -m 644 $(wildcard skills/pa68/reference/*.md) $(PREFIX)/share/pa68/skills/pa68/reference/
@@ -779,13 +788,18 @@ check-prelude: $(S0)/pa68restyle
 > echo "check-prelude: rt/prelude/standard.a68 is current"
 # the two texts generated from the ABI text rt/c/pa68rt.h (the C backend's copy of it, the entry points of the native
 # backend) are those of the header as it stands: an edit of the header that skips a generator is caught here
-check-generated:
+check-generated: $(S0)/pa68lex $(S0)/pa68ident
 > python3 rt/c/gen_cheader.py $(S0)/cheader.check.a68 > /dev/null
 > cmp -s $(S0)/cheader.check.a68 src/backend/cheader.a68 || { echo "check-generated: src/backend/cheader.a68 is not generated from rt/c/pa68rt.h, run rt/c/gen_cheader.py"; exit 1; }
 > python3 rt/c/gen_entry.py $(S0)/pa68entry.check.c > /dev/null
 > cmp -s $(S0)/pa68entry.check.c rt/c/pa68entry.c || { echo "check-generated: rt/c/pa68entry.c is not generated from rt/c/pa68rt.h, run rt/c/gen_entry.py"; exit 1; }
 > echo "check-generated: the texts generated from rt/c/pa68rt.h are current"
 > python3 rt/core/gen_realconsts.py --check rt/core/realmath.a68
+> python3 rt/lib/gen_index.py --lex $(S0)/pa68lex --ident $(S0)/pa68ident --out $(S0)/modules.check.index rt/lib
+> cmp -s $(S0)/modules.check.index rt/lib/modules.index || { echo "check-generated: rt/lib/modules.index is not what the library's modules publicize, run make libindex"; exit 1; }
+> echo "check-generated: rt/lib/modules.index is current"
+> python3 rt/lib/gen_index.py --lex $(S0)/pa68lex --ident $(S0)/pa68ident --out $(S0)/ownlib.check.index tests/mod/ownlib
+> cmp -s $(S0)/ownlib.check.index tests/mod/ownlib/modules.index || { echo "check-generated: tests/mod/ownlib/modules.index is not what the generator writes for it"; exit 1; }
 # the standard prelude is generated, then written in house style
 prelude: $(S0)/pa68restyle
 > python3 rt/prelude/gen_standard.py > rt/prelude/standard.a68

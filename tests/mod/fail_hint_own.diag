@@ -1,0 +1,8 @@
+fail_hint_own.a68:7:3: error E-ID-1: mode indication SQUARE is not declared; the library module GEOMETRY publicizes it (ACCESS GEOMETRY)
+fail_hint_own.a68:10:3: error E-ID-1: mode indication PHANTOM is not declared
+fail_hint_own.a68:8:11: error E-ID-2: identifier areaof is not declared; the library modules GEOMETRY and PLANE publicize it (ACCESS GEOMETRY or ACCESS PLANE)
+fail_hint_own.a68:8:24: error E-ID-2: identifier perimeter is not declared; the library module GEOMETRY publicizes it (ACCESS GEOMETRY)
+fail_hint_own.a68:8:39: error E-ID-2: identifier balance is not declared; the library module ABACUS publicizes it (ACCESS ABACUS)
+fail_hint_own.a68:9:11: error E-ID-2: identifier ghostly is not declared
+fail_hint_own.a68:9:20: error E-ID-2: identifier unpublished is not declared
+fail_hint_own.a68:9:33: error E-ID-2: identifier perim is not declared

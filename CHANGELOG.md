@@ -7,7 +7,13 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-29
 
-- **X167**: D80 at the calls of modules as Lindsey and Boom take them (LB 3.6.2.b, d): an access clause applies the
+- **X165**: an identifier or a mode indication that is not declared and that a module of the library publicizes is
+  told with the module and its access clause (`identifier islower is not declared; the library module CHARS
+  publicizes it (ACCESS CHARS)`; the owner's request): by an index beside the modules, `rt/lib/modules.index`, written
+  from the compiler's own identification (`make libindex`), compared by `make check-generated` and installed with the
+  library; a library of one's own gets hints by an index of the same kind. Nothing resolves through a hint, and a
+  compilation without such an error reads no index.
+- **X167** `8479d0a`: D80 at the calls of modules as Lindsey and Boom take them (LB 3.6.2.b, d): an access clause applies the
   declaration of a module of a range only where it invokes the module through that call, also through the head of a
   module it invokes. A call of a module the clause found invoked in its nest was tested and failed where the clause
   invoked another module beside it (V13's finding: generated programs of seeds 2815, 2817 and 2819), and a module

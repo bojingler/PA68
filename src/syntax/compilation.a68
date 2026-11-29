@@ -1345,6 +1345,12 @@ DEF
           OD;
           p
     END;
+  COMMENT (X165) the hint of the messages that a mode indication or an identifier is not declared (E-ID-1, E-ID-2): what
+    the passes add to such a message, given the tag as the message spells it.  A tool sets it where it links a program
+    (DRIVER: the modules of the library that publicize the tag); until then it yields nothing.  It only says where a
+    declaration is: nothing is declared by it COMMENT
+  PROC no_library_hint = (STRING tag) STRING: "";
+  PUB PROC (STRING) STRING library_hint := no_library_hint;
   # (the units alone: a program given as a value is copied with all its rows by a program of the bootstrap compiler, X99) #
   PUB PROC format_diagnostic = ([] Unit units, DIAGNOSTIC d) STRING:
     BEGIN INT u = unit_of_token (units, tok OF d);

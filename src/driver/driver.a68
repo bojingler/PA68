@@ -89,6 +89,78 @@ DEF
           all
     END;
   PUB PROC units_before = (LEXOPTIONS options) INT: UPB given_units (options);
+  COMMENT ---- (X165) the hint of E-ID-1 and E-ID-2: the modules of the library that publicize a mode indication or an
+    identifier that is not declared.  Each directory where modules are looked for (search_dirs, as the last link found
+    them) may hold an index, modules.index: a line a declaration with the module, the kind and the tag as the compiler
+    spells it (rt/lib/gen_index.py writes it from the compiler's identification; make libindex for the library of the
+    installation).  A module is named only where ACCESS would find it there: its file is in that directory and in
+    none before it on the path; so a line whose first field names no module there gives nothing (a comment, which
+    begins with #, or a line for a module whose file is gone).  A directory without an index gives no hint: what its
+    modules publicize is known only by compiling them, and every text of the working directory and of the program's
+    would be asked at every such error.  The tag alone is compared: an identifier is spelt in small letters and
+    digits, a bold word in capitals.  The indexes are read at the first hint of a run and kept.  A program read in the
+    Report profile gets no hint: ACCESS is no word of that profile ---- COMMENT
+  PUB FLEX [1 : 0] STRING search_dirs;   # (PUB: as lib_dirs) #
+  PUB FLEX [1 : 0] STRING index_dirs, index_texts;   # the indexes read: a directory and its text ("" where it has none) #
+  PROC index_of = (STRING dir) STRING:
+    BEGIN INT k := 0;
+          FOR q TO UPB index_dirs WHILE k = 0 DO IF index_dirs[q] = dir THEN k := q FI OD;
+          IF k = 0 THEN
+            STRING path = (dir = "." | "modules.index" | dir + "/modules.index");
+            STRING text = (file_readable (path) | CASE read_text_file (path) IN (IOERROR e): "", (STRING s): s ESAC | "");
+            INT n = UPB index_dirs; [1 : n + 1] STRING ds, ts;
+            FOR q TO n DO ds[q] := index_dirs[q]; ts[q] := index_texts[q] OD; ds[n + 1] := dir; ts[n + 1] := text;
+            index_dirs := ds; index_texts := ts; k := n + 1
+          FI;
+          index_texts[k]
+    END;
+  PROC module_file_in = (STRING dir, STRING module) BOOL:   # a file of the module's base name lies in the directory #
+    BEGIN STRING base = base_name (module) + ".a68"; STRING path = (dir = "." | base | dir + "/" + base);
+          file_readable (path) OR file_readable (path + ".md")
+    END;
+  PROC hint_of_library = (STRING tag) STRING:
+    BEGIN INT cap := 4, n := 0; REF [] STRING named := HEAP [1 : cap] STRING;
+          PROC name = (STRING module) VOID:
+            BEGIN BOOL known := FALSE; FOR q TO n WHILE NOT known DO known := named[q] = module OD;
+                  IF NOT known THEN
+                    IF n = cap THEN REF [] STRING more = HEAP [1 : 2 * cap] STRING; FOR q TO n DO more[q] := named[q] OD; named := more; cap *:= 2 FI;
+                    named[n +:= 1] := module
+                  FI
+            END;
+          INT length = (UPB tag < LWB tag | 0 | UPB tag - LWB tag + 1);
+          [] STRING dirs = search_dirs;
+          FOR q FROM LWB dirs TO UPB dirs DO
+            STRING text = index_of (dirs[q]); INT a := LWB text;
+            WHILE a <= UPB text DO
+              INT e := a; WHILE (e <= UPB text | text[e] /= newline_char | FALSE) DO e +:= 1 OD;
+              # the first three fields of the line a .. e - 1 #
+              [1 : 3] INT from, to; INT nf := 0, c := a;
+              WHILE c < e DO
+                IF text[c] = " " THEN c +:= 1
+                ELSE INT b := c; WHILE (b < e | text[b] /= " " | FALSE) DO b +:= 1 OD;
+                     IF nf < 3 THEN nf +:= 1; from[nf] := c; to[nf] := b - 1 FI;
+                     c := b
+                FI
+              OD;
+              IF nf = 3 THEN
+                BOOL same := to[3] - from[3] + 1 = length;
+                FOR i FROM 0 TO length - 1 WHILE same DO same := text[from[3] + i] = tag[LWB tag + i] OD;
+                IF same THEN
+                  STRING module = text[from[1] : to[1]];
+                  BOOL first := module_file_in (dirs[q], module);
+                  FOR j FROM LWB dirs TO q - 1 WHILE first DO first := NOT module_file_in (dirs[j], module) OD;
+                  IF first THEN name (module) FI
+                FI
+              FI;
+              a := e + 1
+            OD
+          OD;
+          IF n = 0 OR report_profile THEN ""   # (a program of the Report profile has no access clauses: --report) #
+          ELSE STRING list := named[1], accesses := "ACCESS " + named[1];
+               FOR q FROM 2 TO n DO list +:= (q = n | " and " | ", ") + named[q]; accesses +:= (q = n | " or " | ", ") + "ACCESS " + named[q] OD;
+               "; the library module" + (n = 1 | " " | "s ") + list + (n = 1 | " publicizes" | " publicize") + " it (" + accesses + ")"
+          FI
+    END;
   COMMENT the units given as texts linked, with the modules they access looked for.  The first np names are the files of
     the preludes, the last one is the program (a file, or the name of an input); standard says which are the standard
     environment's.  The lines of every unit given are
@@ -124,6 +196,7 @@ DEF
                   found
             END;
           PROC places = STRING: BEGIN STRING s := ""; FOR q TO ndirs DO s +:= (q > 1 | ", " | "") + dirs[q] OD; s END;
+          search_dirs := dirs[1 : ndirs]; library_hint := hint_of_library;   # (X165) where the hint of an undeclared tag looks #
           link_finding_shifted (names, texts, standard, program_options (options), file_of_module, (STRING file) STRING: read_or_die (file, status), places, deltas)
     END;
   # the units given and the program read and linked: the program is the last unit #

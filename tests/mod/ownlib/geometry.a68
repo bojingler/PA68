@@ -1,0 +1,11 @@
+COMMENT a module of a library of its own, with the index of its directory (modules.index, written by
+  rt/lib/gen_index.py): the hints of fail_hint_own.a68 come from it COMMENT
+MODULE GEOMETRY =
+DEF
+  PUB MODE Square = STRUCT (REAL side);
+  PUB PROC area_of = (Square s) REAL: side OF s * side OF s;
+  PUB PROC perimeter = (Square s) REAL: 4 * side OF s;
+  PUB OP AREA = (Square s) REAL: area_of (s);   { an operator: not indexed (it is no mode, though AREA (SKIP) is no error within ACCESS GEOMETRY) }
+  PROC unpublished = REAL: 0;
+  SKIP
+FED
