@@ -16,9 +16,10 @@ in `CONTRIBUTING.md`.
 
 ## Status
 
-Alpha, `0.2.0` (2026-11-28; `0.1.0` on 2026-11-27: what the tools accept is sound as far as we know, and every tool
-answers `--version`; `0.2.0` closes the limits that `0.1.0` named and writes the language's scope down in
-`spec/conformance.md`; the next stages and what closes each are in `ROADMAP.md`; the work since is `0.3.0-dev`),
+Alpha, `0.3.0` (2026-11-29; `0.1.0` on 2026-11-27: what the tools accept is sound as far as we know, and every tool
+answers `--version`; `0.2.0` on 2026-11-28 closes the limits that `0.1.0` named and writes the language's scope down
+in `spec/conformance.md`; `0.3.0` compiles modules separately, with interface files, and reads the Report's profile
+and POINT stropping; the next stages and what closes each are in `ROADMAP.md`),
 self-hosting. The compiler is
 written in PA/68 and bootstrapped through GNU Algol 68 (`ga68`, part of GCC 17 and later): stage 0 is compiled by
 ga68, stage 1 by stage 0, and stage 1 reproduces itself through both compiled paths (`make stage1 check-fixpoint`

@@ -22,7 +22,7 @@ The milestones reached and every slice that has landed are in `CHANGELOG.md`.
 
 ## Releases and version numbers
 
-The project has reached Alpha, `0.1.0` (2026-11-27), and released `0.2.0` (2026-11-28).
+The project has reached Alpha, `0.1.0` (2026-11-27), and released `0.2.0` (2026-11-28) and `0.3.0` (2026-11-29).
 From here to a first release it passes two more stages, each
 with the conditions that close it (decided 2026-11-11):
 
@@ -38,24 +38,28 @@ changes what a program means or what the tools accept, the third with correction
 once, in `src/sysio/sysio.a68` (`pa68_version`; `make version` prints it), and every tool and wrapper
 answers `--version` with its name, that number and the release of the Foundation Specification it
 implements, which is a number of its own (`make check-version`). A number that ends in `-dev` is the state
-of development towards that release (main carries `0.3.0-dev` since X155, the first change behind `0.2.0`
-that changes what the tools accept): such a build is identified by its commit. A release
+of development towards that release (none now: main carries `0.3.0`; the first change behind it that changes what
+the tools accept makes it `0.4.0-dev`): such a build is identified by its commit. A release
 is made only from a commit that has passed the whole matrix, and is tagged `vX.Y.Z` on the commit that carries
 its number. Alpha 0.1.0 is tagged `v0.1.0` (1183acb), and its release on GitHub is prepared as a draft (the
 owner's request of 2026-11-27, which lifts the rule that nothing is tagged before the repository is public): the
 notes and a package of `make install` for x86-64 GNU/Linux, built from the tag in a fresh build that passed the
-whole check. Release 0.2.0 is tagged `v0.2.0` on the commit that carries its number and prepared the same way.
+whole check. Releases 0.2.0 and 0.3.0 are tagged `v0.2.0` and `v0.3.0` on the commits that carry their numbers and
+prepared the same way.
 Publishing them is the owner's step. The repository has been public since 2026-11-28 (`CONTRIBUTING.md` says how
 to take part; `main` takes changes through pull requests).
 
 ## Next
 
-- Release 0.2.0 is made (2026-11-28; `CHANGELOG.md` has its changes): the generators of the checks (V12), modules on
-  the stack and bodies in the lowering (M2e), the files of the system layer (X151), the conformance statement and the
-  catalogue of the diagnostic codes (X152), a future that nobody gave a computation (X154), the foreign interface's
-  lowering and a failure that names what was applied before its declaration (X153). Next is 0.3.0: separate
-  compilation with interface files, and the first step of `VEC` (the Report profile's switch and `VEC` as `HEAP` in
-  the front end and every engine, there since X155 and X156; the item below). The pages that `establish` is given wait for the owner's reading
+- Release 0.3.0 is made (2026-11-29; `CHANGELOG.md` has its changes): separate compilation with interface files
+  (M3a to M3c: `pa68c --module`, `pa68nc -c` and `pa68cc -c`, the interfaces, the wrappers' links; D98 to D100), the
+  Report profile (X155), POINT stropping (X163), `VEC` as `HEAP` (X156), and the corrections of the two days behind
+  `0.2.0`: the primary of a call before its parameters (X161), an unknown pragmat told (X162), the codes settled
+  (X157), futures nothing can reach dropped (X158), the pool's leftovers (X159, X160), the Report's operators that were
+  missing (X166), sizes beyond the platform's refused and `--fold-sizes` (X168, D102, D103), D80 at the calls of
+  modules and behind a jump (X167, X169), inputs of comments alone in a session (X164), the library module named for
+  an undeclared identifier (X165). Next is 0.4.0: the runtime's vector kernels, packed loops in the native emitter,
+  the layer with simulated devices (the item below). The pages that `establish` is given wait for the owner's reading
   (`spec/manifest.md` names them until then). Towards Beta 1 the conditions are the table's.
 - Before Beta 1 (the owner's requests and answers of 2026-11-27, D87 to D90): a third generator, `VEC`, beside `LOC` and
   `HEAP`, for the seamless use of the libraries of graphics processors, and vector instructions for arithmetic on

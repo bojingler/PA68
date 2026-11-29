@@ -7,7 +7,11 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-29
 
-- **M3c**: separate compilation with interface files (change B of 0.3.0; `spec/modules.md` section 10). `pa68c --module`
+- **0.3.0**: release `0.3.0` (`pa68_version` in `src/sysio/sysio.a68`): separate compilation with interface files
+  (M3a to M3c below), the Report profile, POINT stropping and `VEC` as `HEAP` (X155, X163, X156 on 2026-11-28), and the
+  corrections since `0.2.0` below. Made from a commit that passed the whole matrix (`make nightly`); this commit
+  changes the number and the documents only. Tagged `v0.3.0`; the release on GitHub is prepared as a draft.
+- **M3c** `5b30060`: separate compilation with interface files (change B of 0.3.0; `spec/modules.md` section 10). `pa68c --module`
   (`pa68nc -c`, `pa68cc -c`) compiles a prelude packet into an object and `base.pa68i`: a header, the declarations
   packet (the publicized declarations and what their carried texts apply; the texts of the routines the optimiser may
   put in place or copy; holes `NEST PA68 "@pK"` for the rest, K the place of the declaration in the object) and the
@@ -18,13 +22,13 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   belong together in one line. New codes `E-MOD-20`, `E-MOD-21`;
   `E-MOD-9` and `E-MOD-2` at the link. Hand tests `tests/sep` on six engines (`make check-sep`), the comparison against
   sources (`tests/tools/interface-check.py`), the timing judge (`make check-septime`, a step of the nightly matrix).
-- **M3b**: frames of the program and of modules addressed by name. A load, a store, a closure, a jump and an age of a
+- **M3b** `52e121f`: frames of the program and of modules addressed by name. A load, a store, a closure, a jump and an age of a
   frame so many static links up walked the chain a load a link (87 165 loads in the compiler's own text, walks 35
   deep), nearly always into a module's frame; a frame that is no activation is static storage elaborated at most once
   in a run, and the native text now takes it by its symbol, the C text by `&gN`, the reference interpreter by the
   frame it made for that routine. The static link of a static frame is read by nothing (a poisoned build shows it),
   which separately compiled modules need.
-- **M3a**: the constituents of a union in an order of their structure. A united value carries the place of its
+- **M3a** `81d8fdc`: the constituents of a union in an order of their structure. A united value carries the place of its
   constituent in the canonical union's list, and that list stood in the order of the text of whichever spelling
   of the union came first: the compiled session read a `REAL` it had kept as an `INT` (and a `P` as an `R`, a
   `K` as none, an `INT` as a `LONG INT`) where a later input declared the union the other way round. The mode
