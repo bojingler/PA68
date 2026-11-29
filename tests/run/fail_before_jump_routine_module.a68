@@ -1,0 +1,11 @@
+COMMENT fail_before_jump_routine_module - (X169; D80) a jump passes over the definition of Delta, and behind its label a
+  routine declared before the jump invokes Delta: the failure is at the call in the routine.  Until X169 every engine
+  printed 8. COMMENT
+BEGIN
+  INT n := 0;
+  PROC p = INT: ACCESS Delta (d + 1);
+  print (("before", new_line));
+  (n < 1 | n +:= 1; GOTO again);
+  MODULE Delta = DEF PUB INT d = 7; print (("+Delta", new_line)) FED;
+  again: print ((whole (p, 0), new_line))
+END

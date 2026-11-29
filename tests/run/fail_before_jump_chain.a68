@@ -1,0 +1,12 @@
+COMMENT fail_before_jump_chain - (X169; D80) a jump passes over the declaration of k, and behind its label q is called,
+  which calls p, which applies k: the rule follows the texts through each other's mentions, the jump warns, and the
+  application in p fails, naming k. COMMENT
+BEGIN
+  INT n := 0;
+  PROC p = INT: k + 1;
+  PROC q = INT: p * 2;
+  print (("before", new_line));
+  (n < 1 | n +:= 1; GOTO again);
+  INT k = 5;
+  again: print ((whole (q, 0), new_line))
+END

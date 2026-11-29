@@ -1,0 +1,11 @@
+COMMENT fail_before_jump_inner_text - (X169; D80) the jump stands in a routine called before the declaration of k, and
+  behind its label p, declared before the jump, applies k: the application in p fails. COMMENT
+BEGIN
+  INT n := 0;
+  PROC p = INT: k + 1;
+  PROC r = VOID: GOTO again;
+  print (("before", new_line));
+  (n < 1 | n +:= 1; r);
+  INT k = 5;
+  again: print ((whole (p, 0), new_line))
+END

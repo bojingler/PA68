@@ -1,0 +1,11 @@
+COMMENT before_jump_unused - (X169; D80) a jump passes over the declaration of k, which a routine declared before the jump
+  applies; the routine is called before the declaration in a branch not taken, and never behind the label: the call
+  warns (through the routine), the jump does not (nothing behind its label applies k), and the program prints after. COMMENT
+BEGIN
+  INT n := 0;
+  PROC p = INT: k + 1;
+  IF n > 5 THEN print ((whole (p, 0), new_line)) FI;
+  (n < 1 | n +:= 1; GOTO again);
+  INT k = 5;
+  again: print (("after", new_line))
+END

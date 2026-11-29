@@ -1,0 +1,1 @@
+before_jump_unused.a68:7:32: warning W-before: k (declared at 9:7) may be applied before its declaration is elaborated, through the routine p (RR 4.8.2.b)

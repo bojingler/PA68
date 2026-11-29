@@ -1,0 +1,17 @@
+COMMENT fail_before_jump_module - (X169; D80) mod-gen seed 2827 program 115, reduced: a jump passes over the definition
+  of Delta, and behind its label an access clause invokes Omega, whose prelude invokes Delta (LB 3.6.2.b takes the
+  indication there): Delta is not made, and the program fails at that call, behind Omega's first line.  Until X169
+  every engine invoked Delta all the same. COMMENT
+BEGIN
+  INT n := 0;
+  MODULE Omega = DEF
+    print (("+Omega", new_line));
+    PUB INT o = ACCESS Delta (d)
+  POSTLUDE
+    print (("-Omega", new_line))
+  FED;
+  print (("before", new_line));
+  (n < 1 | n +:= 1; GOTO again);
+  MODULE Delta = DEF PUB INT d = 7; print (("+Delta", new_line)) FED;
+  again: print ((whole (ACCESS Omega (o), 0), new_line))
+END

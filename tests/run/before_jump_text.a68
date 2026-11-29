@@ -1,0 +1,17 @@
+COMMENT before_jump_text - (X169; D80) a jump that would pass over k and over the definition of Delta, behind whose labels
+  a routine and a module declared before the jump apply them, is not taken: the applications are tested (the
+  warnings: they may come before the declarations) and pass, and every line is printed.  Expected: 6 0, then 8. COMMENT
+BEGIN
+  INT n := 0;
+  PROC p = INT: k + 1;
+  PROC q = INT: n * 10;
+  (n > 5 | GOTO again);
+  INT k = 5;
+  again: print ((whole (p, 0), " ", whole (q, 0), new_line));
+  BEGIN
+    MODULE Omega = DEF PUB INT o = ACCESS Delta (d + 1) FED;
+    (n > 5 | GOTO there);
+    MODULE Delta = DEF PUB INT d = 7 FED;
+    there: print ((whole (ACCESS Omega (o), 0), new_line))
+  END
+END

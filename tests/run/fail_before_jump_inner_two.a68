@@ -1,0 +1,11 @@
+COMMENT fail_before_jump_inner_two - (X169; D80) the jump stands in r2, which r calls, which is called before the
+  declaration of k: the rule follows the calls up to the clause, and k applied behind the label fails. COMMENT
+BEGIN
+  INT n := 0;
+  PROC r2 = VOID: GOTO again;
+  PROC r = VOID: r2;
+  print (("before", new_line));
+  (n < 1 | n +:= 1; r);
+  INT k = 5;
+  again: print ((whole (k + 1, 0), new_line))
+END

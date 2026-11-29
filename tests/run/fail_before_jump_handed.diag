@@ -1,0 +1,1 @@
+fail_before_jump_handed.a68:6:17: error F-undefined-value: the identifier k is applied before its declaration is elaborated in task main

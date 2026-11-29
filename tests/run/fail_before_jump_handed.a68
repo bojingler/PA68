@@ -1,0 +1,12 @@
+COMMENT fail_before_jump_handed - (X169; D80) a jump passes over the declaration of k, and behind its label a routine
+  that applies k is handed to another routine, which calls it: the mention is no call, so the compiler cannot follow it
+  and the jump does not warn, but the application is tested and fails, naming k. COMMENT
+BEGIN
+  INT n := 0;
+  PROC p = INT: k + 1;
+  PROC twice = (PROC INT f) INT: f + f;
+  print (("before", new_line));
+  (n < 1 | n +:= 1; GOTO again);
+  INT k = 5;
+  again: print ((whole (twice (p), 0), new_line))
+END

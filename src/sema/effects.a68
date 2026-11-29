@@ -940,7 +940,9 @@ DEF
       declaration not elaborated; a jump inside a text does where the text is reached from the clause before the
       declaration's end (the walk of the candidates, its earliest site computed once a jump: through calls for the
       warning, through any mention for the test).  Every application of such a declaration in the clause is tested, and
-      the jump warns where the declaration is applied at all behind it COMMENT
+      the jump warns, where the declaration is applied behind it: directly, or (X169) in a text that a mention behind it
+      reaches, which may stand before the declaration (RR 5.4.4.2: the series behind the label is elaborated in the
+      clause's environ, where the declaration has ascribed nothing) COMMENT
     PROC mark_all = (INT d, INT s) VOID:
       BEGIN early_decl[d] := 1; INT x := all_first[d];
             WHILE x /= 0 DO
@@ -952,7 +954,40 @@ DEF
             OD
       END;
     [1 : nn] INT jreach, jqueue; FOR q TO nn DO jreach[q] := 0 OD; INT jgen := 0;
-    INT never = nn + 1;
+    COMMENT (X169) beyond every place of the numbering: nn + 1 was not, since a node that two parents list (the parser
+      leaves such nodes behind) is numbered twice, and a jump inside a text reached from the clause was never seen COMMENT
+    INT never = (INT top := 0; FOR q TO nn DO (dfs_out[q] > top | top := dfs_out[q]) OD; top + 1);
+    COMMENT (X169) whether declaration d (node dn) of clause s is applied behind it in the clause's activation: an
+      application behind it, or one in a text (a routine text, a module, a format unit) that a mention behind it reaches,
+      through the mentions of the texts in between as far as they lie in s: through calls alone (the warning) or any
+      mention (the test) COMMENT
+    PROC applied_behind = (INT d, INT dn, INT s, BOOL calls_only) BOOL:
+      BEGIN INT act = text_of_node[s]; BOOL found := FALSE;
+            jgen +:= 1; INT head := 0, tail := 0;
+            PROC reach = (INT u) VOID: IF jreach[u] /= jgen THEN jreach[u] := jgen; jqueue[tail +:= 1] := u FI;
+            INT x := all_first[d];
+            WHILE x /= 0 DO
+              IF inside (s, x) THEN
+                IF dfs_in[x] > dfs_out[dn] THEN found := TRUE
+                ELIF text_of_node[x] /= act AND text_of_node[x] /= 0 THEN reach (text_of_node[x])
+                FI
+              FI;
+              x := all_next[x]
+            OD;
+            WHILE head < tail AND NOT found DO
+              INT u = jqueue[head +:= 1]; INT m := mention_first[u];
+              WHILE m /= 0 DO
+                IF (calls_only | is_call (m) | TRUE) THEN
+                  INT w = text_of_node[m];
+                  IF w = act THEN (inside (s, m) AND dfs_in[m] > dfs_out[dn] | found := TRUE)
+                  ELIF (w = 0 | FALSE | inside (s, w)) THEN reach (w)
+                  FI
+                FI;
+                m := mention_next[m]
+              OD
+            OD;
+            found
+      END;
     PROC earliest_site = (INT j, INT s, BOOL calls_only) INT:   # the first place in the clause's activation from which the jump runs, never where none #
       BEGIN INT act = text_of_node[s];
             IF text_of_node[j] = act THEN dfs_in[j]
@@ -987,11 +1022,9 @@ DEF
               WHILE dn /= 0 DO
                 INT d = (kind OF nodes[dn] = nk_mode_decl | pseudo_of_md[dn] | decl_of_node[dn]);   # (X153: a mode declaration too) #
                 IF (d < 1 | FALSE | slot_decl (d) AND dfs_in[j] < dfs_in[dn] AND may <= dfs_out[dn]) THEN
-                  BOOL applied := FALSE; INT x := all_first[d];
-                  WHILE x /= 0 DO IF (inside (s, x) | dfs_in[x] > dfs_out[dn] | FALSE) THEN applied := TRUE FI; x := all_next[x] OD;
-                  IF applied THEN
+                  IF applied_behind (d, dn, s, FALSE) THEN   # (X169: also through a text reached behind it) #
                     mark_all (d, s);
-                    IF seen <= dfs_out[dn] AND body_of_node[j] = 0 AND body_kind[j] = 0 THEN
+                    IF (seen <= dfs_out[dn] AND body_of_node[j] = 0 AND body_kind[j] = 0 | applied_behind (d, dn, s, TRUE) | FALSE) THEN
                       warn (j, "W-before", early_name (d) + " (declared at " + pos_of (dn) + ") may be applied before its declaration is elaborated: the jump to "
                                            + symbols[sym OF decls[dl]] + " passes over it (RR 4.8.2.b)")
                     FI

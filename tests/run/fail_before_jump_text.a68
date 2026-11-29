@@ -1,0 +1,12 @@
+COMMENT fail_before_jump_text - (X169; D80) a jump passes over the declaration of k, and behind its label a routine
+  declared before the jump applies k: the series behind the label is elaborated in the clause's environ, where k has
+  ascribed nothing (RR 5.4.4.2, 4.8.2.b), so the application in the routine fails, naming k.  Until X169 the rule
+  for jumps looked at applications standing behind the declaration only, and every engine printed 1. COMMENT
+BEGIN
+  INT n := 0;
+  PROC p = INT: k + 1;
+  print (("before", new_line));
+  (n < 1 | n +:= 1; GOTO again);
+  INT k = 5;
+  again: print ((whole (p, 0), new_line))
+END

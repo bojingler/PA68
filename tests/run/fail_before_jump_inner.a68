@@ -1,0 +1,11 @@
+COMMENT fail_before_jump_inner - (X169; D80) the jump that passes over the declaration of k stands in a routine called
+  before the declaration: it runs from that call, so the jump warns, and k applied behind its label fails.  Until X169
+  the rule never saw a jump inside a text (its "no place" was not beyond the numbering) and every engine printed 1. COMMENT
+BEGIN
+  INT n := 0;
+  PROC r = VOID: GOTO again;
+  print (("before", new_line));
+  (n < 1 | n +:= 1; r);
+  INT k = 5;
+  again: print ((whole (k + 1, 0), new_line))
+END

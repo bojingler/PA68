@@ -7,7 +7,15 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-29
 
-- **X165**: an identifier or a mode indication that is not declared and that a module of the library publicizes is
+- **X169**: D80 behind a jump that passes over a declaration, through texts: the series behind the label is elaborated
+  in the clause's environ (RR 5.4.4.2), so a routine or a module declared before the jump that applies the declaration
+  and is called or invoked behind the label applies it undefined. The rule for jumps counted only applications standing
+  behind the declaration: `PROC p = INT: k + 1` called behind a label that a jump over `INT k = 5` reaches printed 1 on
+  every engine, and a module invoked there invoked one not yet made (mod-gen seed 2827, program 115). Such an
+  application is tested now and fails, and the jump warns. Beside it, older: a jump made inside a routine called
+  before the declaration was never seen by the rule (the walk's mark for "no place" lay inside the nodes' numbering),
+  so `k` applied directly behind the label printed a value it did not have.
+- **X165** `da4791b`: an identifier or a mode indication that is not declared and that a module of the library publicizes is
   told with the module and its access clause (`identifier islower is not declared; the library module CHARS
   publicizes it (ACCESS CHARS)`; the owner's request): by an index beside the modules, `rt/lib/modules.index`, written
   from the compiler's own identification (`make libindex`), compared by `make check-generated` and installed with the

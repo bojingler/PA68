@@ -1,0 +1,2 @@
+before_jump_texts.a68:10:21: warning W-before: k (declared at 11:7) may be applied before its declaration is elaborated: the jump to again passes over it (RR 4.8.2.b)
+before_jump_texts.a68:10:21: warning W-before: DELTA (declared at 12:3) may be applied before its declaration is elaborated: the jump to again passes over it (RR 4.8.2.b)

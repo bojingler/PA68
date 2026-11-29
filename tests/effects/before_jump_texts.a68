@@ -1,0 +1,14 @@
+COMMENT before_jump_texts - (X169; D80) which applications the effects pass tests where a jump passes over declarations (the
+  dump's "tested" lines; the warnings in before_jump_texts.diag): k in p, which is called behind the label, and Delta in
+  Omega's prelude, which a clause behind the label invokes; not n in q (declared before the jump).  Not run (the jump
+  is taken: the program would fail). COMMENT
+BEGIN
+  INT n := 0;
+  PROC p = INT: k + 1;
+  PROC q = INT: n * 10;
+  MODULE Omega = DEF PUB INT o = ACCESS Delta (d) FED;
+  (n < 1 | n +:= 1; GOTO again);
+  INT k = 5;
+  MODULE Delta = DEF PUB INT d = 7 FED;
+  again: print ((whole (p + q + ACCESS Omega (o), 0), new_line))
+END
