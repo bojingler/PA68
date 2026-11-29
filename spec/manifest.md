@@ -157,6 +157,20 @@ at the semaphore operations and at the clause's boundaries (`doc/cabi.md`), so n
 assigned `BYTES` value is observable in them; an engine that ran constituents on several
 threads would have to keep the row behind one pointer, as this section says of the wide numbers.
 
+### 2.6 Sizes beyond these (decision D103)
+
+The sizes above are all PA/68 provides: `INT`, `REAL`, `COMPL` and `BITS` from `SHORT SHORT SHORT` to `LONG LONG`,
+`BYTES` from `SHORT SHORT` to `LONG LONG`; the target records them (`longest`, `shortest`, `longest_bytes`,
+`shortest_bytes` of `src/backend/targets.a68`). The Report leaves the number of sizes to the implementation (RR
+2.1.3.1.d, 10.1.3 Step 5) and has no coercion that changes a size (RR 6.1.1, 6.5.1.a). A declarer or a denotation
+with more `LONG`s or `SHORT`s is refused at compile time (`E-SYN-54`, the parser's), wherever it stands: a
+declaration, a cast, a generator, a formal declarer, a union's constituent, a mode declaration, a field, a row. With
+the switch `--fold-sizes` every tool reads such a size as the longest or the shortest, one mode with it (`LONG LONG
+LONG INT` is `LONG LONG INT`, `SHORT SHORT SHORT BYTES` is `SHORT SHORT BYTES`), in the program and in every unit it
+reads, as Algol 68 Genie does. The switch makes no operator: `LENG` of a `LONG LONG` value and `SHORTEN` of a `SHORT
+SHORT SHORT` one stay without a declaration (their yields in the Report are sizes beyond), and an operator takes
+operands of one length (decision D102). Identifiers such as `long long long max int` are tags and are not folded.
+
 ---
 
 ## 3. Characters (decision D5)

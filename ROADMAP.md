@@ -112,6 +112,10 @@ to take part; `main` takes changes through pull requests).
 - What the check of the Report's operators holds as known (X166, `make check-operators`): `L next random` (RR
   10.2.3.12.k) at the lengths other than the plain one; the plain generator (10.5.1) is there. A real at FP4 or FP8
   below 1 that is "uniformly distributed" needs a design first (FP4 holds 0 and 0.5 there).
+- What `--fold-sizes` (X168, decision D103) leaves: it folds declarers and denotations; the identifiers of the
+  standard environment written with more sizes (`long long long max int`, `long long long sqrt`, which Algol 68 Genie
+  declares) are tags and stay undeclared. A port whose target records other sizes gets them through `Target`; the
+  front end reads the host target's today (one target).
 - What the conformance statement found (X152, `spec/conformance.md` section 13), none of it repaired there: one
   program run for every row, where it disagreed with a document the row says what the run does. The four
   disagreements of the manifest with the engines are decided (D94 to D97) and settled (X161, X162, X163, X157).

@@ -48,3 +48,4 @@ mdeq03.a68           union of equivalent constituents
 mdeq06.a68           union of equivalent constituents
 malformed-mode-1.a68 ill-formed modes (RR 7.4)
 malformed-mode-2.a68 ill-formed mode (RR 7.4)
+decl06.a68  LONG LONG LONG INT: a size beyond those PA/68 provides, E-SYN-54 (X168, decision D103; with --fold-sizes it is LONG LONG INT)

@@ -1,0 +1,34 @@
+COMMENT A size beyond those PA/68 provides is refused, at a declarer and at a denotation, in every position (decision
+  D103): more LONGs than LONG LONG, more SHORTs than SHORT SHORT SHORT, and for BYTES more SHORTs than SHORT SHORT.  The
+  Report leaves the number of sizes to the implementation (RR 2.1.3.1.d, 10.1.3 Step 5); behind the refusal the size is
+  read as the longest or the shortest, so nothing more is said of it.  With --fold-sizes such a size is read so and
+  the program runs (sizes_folded.a68) COMMENT
+BEGIN
+  LONG LONG LONG INT i1 = LONG LONG 1;
+  SHORT SHORT SHORT SHORT INT i2 = SHORT SHORT SHORT 1;
+  LONG LONG LONG REAL r1 = LONG LONG 1.5;
+  SHORT SHORT SHORT SHORT REAL r2 = SHORT SHORT SHORT 1.5;
+  LONG LONG LONG COMPL c1 = LONG LONG 1.0 I LONG LONG 2.0;
+  SHORT SHORT SHORT SHORT COMPL c2 = SHORT SHORT SHORT 1.0 I SHORT SHORT SHORT 1.0;
+  LONG LONG LONG BITS b1 = LONG LONG 16r1;
+  SHORT SHORT SHORT SHORT BITS b2 = SHORT SHORT SHORT 16r1;
+  LONG LONG LONG BYTES y1 = long_long_bytes_pack ("a");
+  SHORT SHORT SHORT BYTES y2 = short_short_bytes_pack ("a");
+  print ((whole (LONG LONG LONG 5, 0), newline));
+  print ((whole (SHORT SHORT SHORT SHORT 5, 0), newline));
+  print ((fixed (LONG LONG LONG 1.5, 0, 1), newline));
+  print ((fixed (SHORT SHORT SHORT SHORT 0.5, 0, 1), newline));
+  print ((whole (ABS LONG LONG LONG 16r1, 0), newline));
+  print ((whole (ABS SHORT SHORT SHORT SHORT 16r1, 0), newline));
+  print ((whole (LONG LONG LONG INT (LONG LONG 7), 0), newline));
+  REF LONG LONG INT g = HEAP LONG LONG LONG INT := LONG LONG 1;
+  REF SHORT SHORT SHORT INT h = LOC SHORT SHORT SHORT SHORT INT := SHORT SHORT SHORT 1;
+  PROC p = (LONG LONG LONG INT k) LONG LONG LONG INT: k;
+  UNION (INT, LONG LONG LONG REAL) u = 1;
+  MODE Wide = LONG LONG LONG INT;
+  STRUCT (LONG LONG LONG REAL x) s;
+  [1 : 2] SHORT SHORT SHORT SHORT REAL row;
+  LONG LONG LONG INT y = LONG LONG LONG 5;
+  LONG LONG INT x := y;
+  SKIP
+END

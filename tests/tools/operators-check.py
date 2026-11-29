@@ -22,6 +22,12 @@ it; a line it refuses is an operator the prelude lacks.  Every application is ch
 What the Report has and PA/68 lacks on purpose or for now stands in KNOWN with the reason; the check says when such a
 line is no longer refused (take the mark out then).  A missing PRIO is E-SYN-30 on its line.
 
+The sizes beyond the platform's (X168, decision D103): a second program (DIR/beyond.a68) makes the same checks at LONG
+LONG LONG and SHORT SHORT SHORT SHORT (BYTES: SHORT SHORT SHORT and LONG LONG LONG).  With --fold-sizes each such size is
+the longest or the shortest, one mode with it, so every check passes as at that size (LENG and SHORTEN are left out:
+their yields lie beyond again and have no declaration; the identifiers of the standard environment are tags, which
+nothing folds); without the switch the program is refused, by E-SYN-54 alone, at every declaration of a size beyond.
+
 With --self-test the check is first run with copies of the prelude with one defect each (an operator taken out, a
 priority changed, a yield changed), each of which must be told; then on the prelude as it stands."""
 import argparse, os, re, shutil, sys, tempfile
@@ -62,7 +68,7 @@ class App:
         if self.ident: return f"{self.sym}" + (f" ({', '.join(self.ops)})" if self.ops else "") + (f" {self.yields}" if self.yields else "")
         return f"{self.sym} ({', '.join(self.ops)}) {self.yields or 'VOID'}"
 
-def table():
+def table(sizes=SIZES, bytes_sizes=BYTES_SIZES, beyond=False):
     A = []
     def op(sec, syms, ops, y):
         for s in syms: A.append(App(sec, s, ops, y))
@@ -76,9 +82,9 @@ def table():
     op("10.2.3.2.a", OR_, ["BOOL", "BOOL"], "BOOL"); op("10.2.3.2.b", AND_, ["BOOL", "BOOL"], "BOOL")
     op("10.2.3.2.c", NOT_, ["BOOL"], "BOOL"); op("10.2.3.2.d", EQ_, ["BOOL", "BOOL"], "BOOL")
     op("10.2.3.2.e", NE_, ["BOOL", "BOOL"], "BOOL"); op("10.2.3.2.f", ["ABS"], ["BOOL"], "INT")
-    for k, L in enumerate(SIZES):
+    for k, L in enumerate(sizes):
         I, R, C, B = L + "INT", L + "REAL", L + "COMPL", L + "BITS"
-        LI = (SIZES[k + 1] if k + 1 < len(SIZES) else None)
+        LI = (sizes[k + 1] if k + 1 < len(sizes) and not beyond else None)
         # 10.2.3.3: integers
         for sec, syms in (("10.2.3.3.a", LT_), ("10.2.3.3.b", LE_), ("10.2.3.3.c", EQ_), ("10.2.3.3.d", NE_), ("10.2.3.3.e", GE_), ("10.2.3.3.f", GT_)):
             op(sec, syms, [I, I], "BOOL")
@@ -144,8 +150,8 @@ def table():
         A.append(App("10.2.1.j", f"{l}bits_width", [], "INT", ident=True))
         A.append(App("10.3.2.1.b, c, d", f"{l}int_width", [], "INT", ident=True))
         A.append(App("10.3.2.1.b, c, d", f"{l}real_width", [], "INT", ident=True)); A.append(App("10.3.2.1.b, c, d", f"{l}exp_width", [], "INT", ident=True))
-    for k, L in enumerate(BYTES_SIZES):
-        Y = L + "BYTES"; LY = (BYTES_SIZES[k + 1] + "BYTES" if k + 1 < len(BYTES_SIZES) else None)
+    for k, L in enumerate(bytes_sizes):
+        Y = L + "BYTES"; LY = (bytes_sizes[k + 1] + "BYTES" if k + 1 < len(bytes_sizes) and not beyond else None)
         op("10.2.3.9.a", R_ALL, [Y, Y], "BOOL"); op("10.2.3.9.b", ELEM_, ["INT", Y], "CHAR")
         A.append(App("10.2.3.9.c", f"{tagpre(L)}bytes_pack", ["STRING"], Y, ident=True))
         A.append(App("10.2.1.m", f"{tagpre(L)}bytes_width", [], "INT", ident=True))
@@ -169,7 +175,7 @@ def table():
     # 10.2.4: semaphores
     op("10.2.4.b", ["LEVEL"], ["INT"], "SEMA"); op("10.2.4.c", ["LEVEL"], ["SEMA"], "INT")
     op("10.2.4.d", ["DOWN"], ["SEMA"], None); op("10.2.4.e", ["UP"], ["SEMA"], None)
-    return A
+    return [a for a in A if not (beyond and a.ident)]
 
 # what the Report has and PA/68 lacks, with the reason (a line here that the front end takes is told: take it out then)
 KNOWN = {}
@@ -224,20 +230,20 @@ def program(apps):
     lines += ["SKIP", "END"]
     return "\n".join(lines) + "\n", what
 
-def run(tool, standard, out, quiet=False):
+def run(tool, standard, out, quiet=False, flags=(), apps=None, name="operators.a68"):
     """the findings: (application, what, diagnostic) for the lines refused, and the known lines taken"""
-    apps = table()
+    apps = table() if apps is None else apps
     text, what = program(apps)
-    path = os.path.join(out, "operators.a68")
+    path = os.path.join(out, name)
     with open(path, "w") as f: f.write(text)
-    p = run_limited([tool, "--standard", standard, path], 600)
+    p = run_limited([tool] + list(flags) + ["--standard", standard, path], 600)
     if p.returncode not in (0, 1, 3):
         return None, f"the front end did not run as a check: status {p.returncode}\n{p.stderr[-2000:]}"
     refused = {}
     for ln in p.stderr.splitlines():
-        m = re.match(r".*operators\.a68:(\d+):\d+: error (\S+): (.*)", ln)
+        m = re.match(r".*" + re.escape(name) + r":(\d+):\d+: error (\S+): (.*)", ln)
         if m: refused.setdefault(int(m.group(1)), []).append(f"{m.group(2)}: {m.group(3)}")
-        elif re.match(r".*operators\.a68:\d+:\d+: warning", ln): continue
+        elif re.match(r".*" + re.escape(name) + r":\d+:\d+: warning", ln): continue
         elif "error" in ln: return None, f"a diagnostic on no checked line: {ln}"
     stray = [n for n in refused if n not in what]
     if stray: return None, f"line {stray[0]} of {path} is no check and was refused: {refused[stray[0]][0]}"
@@ -258,6 +264,26 @@ def report(res, err):
     for key in known_ok: print(f"KNOWN {key} is no longer refused: take its line out of KNOWN")
     print(f"operators-check: {napps} applications in {nlines} checks, {len(bad)} refused, {len({f[0].name() for f in found if f[3]})} known, {len(known_ok)} known taken")
     return 1 if bad or known_ok else 0
+
+BEYOND = ["SHORT SHORT SHORT SHORT ", "LONG LONG LONG "]; BYTES_BEYOND = ["SHORT SHORT SHORT ", "LONG LONG LONG "]
+
+def beyond(tool, standard, out):
+    """(X168, D103) the program of the sizes beyond the platform's: every check passes with --fold-sizes, and without it
+    every declaration of such a size is refused by E-SYN-54 and nothing else is said; the lines that are wrong"""
+    apps = table(BEYOND, BYTES_BEYOND, beyond=True); bad = []
+    res, err = run(tool, standard, out, flags=["--fold-sizes"], apps=apps, name="beyond.a68")
+    if err: bad.append("with --fold-sizes: " + err)
+    else: bad += [f"with --fold-sizes RR {a.sec} {a.name()} ({w}): {d}" for a, w, d, k in res[0]]
+    path = os.path.join(out, "beyond.a68"); lines = open(path).read().splitlines()
+    sized = {n + 1 for n, l in enumerate(lines) if l.endswith(" = SKIP;") and any(l.startswith(L) or l.startswith("REF " + L) for L in BEYOND + BYTES_BEYOND)}
+    p = run_limited([tool, "--standard", standard, path], 600)
+    told = re.findall(r"beyond\.a68:(\d+):\d+: error (\S+):", p.stderr)
+    other = sorted({c for n, c in told if c != "E-SYN-54"})
+    untold = sorted(sized - {int(n) for n, c in told if c == "E-SYN-54"})
+    if p.returncode != 3 or other or untold or not sized:
+        bad.append(f"without --fold-sizes: status {p.returncode}, other codes {other}, {len(untold)} of {len(sized)} declarations of a size beyond not refused")
+    print(f"operators-check: sizes beyond: {len(apps)} applications with --fold-sizes, {len(sized)} declarations refused without it: {len(bad)} wrong")
+    return bad
 
 DEFECTS = [   # (what, old text of the generated prelude, new text): each must be told.  (The priorities of the other symbols
               # are the front end's own table, src/syntax/skeleton.a68, which the prelude's PRIO cannot change: & has none
@@ -296,7 +322,10 @@ def main():
     os.makedirs(a.out, exist_ok=True)
     if a.self_test and not self_test(a.tool, a.standard, a.out): return 1
     res, err = run(a.tool, a.standard, a.out)
-    return report(res, err)
+    rc = report(res, err)
+    wrong = beyond(a.tool, a.standard, a.out)
+    for w in wrong: print("SIZES " + w)
+    return 1 if rc or wrong else 0
 
 if __name__ == "__main__":
     sys.exit(main())

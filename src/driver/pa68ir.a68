@@ -7,7 +7,7 @@ ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE, SCOPE,
 BEGIN
   [] STRING args = arguments; INT status := 0; BOOL counts_only := FALSE; BOOL all := FALSE; INT opt_level := 0;
   STRING cpu_name := ""; FLEX [1 : 0] STRING tunes;
-  LEXOPTIONS options := (regime_upper, TRUE, TRUE, FALSE, FALSE);
+  LEXOPTIONS options := (regime_upper, TRUE, TRUE, FALSE, FALSE, FALSE);
   Dump out := new_dump;
 
   PROC process = (STRING name) VOID:

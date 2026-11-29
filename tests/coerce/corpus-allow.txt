@@ -18,3 +18,4 @@ ge-string-stride-1.a68  row display as an operand (RR requires a strong position
 gt-string-stride-1.a68  row display as an operand
 le-string-stride-1.a68  row display as an operand
 lt-string-stride-1.a68  row display as an operand
+decl06.a68  LONG LONG LONG INT: a size beyond those PA/68 provides, E-SYN-54 (X168, decision D103; with --fold-sizes it is LONG LONG INT)

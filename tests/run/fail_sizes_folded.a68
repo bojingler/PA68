@@ -1,0 +1,14 @@
+COMMENT What --fold-sizes (fail_sizes_folded.flags; decision D103) does not make legal.  A size beyond is one mode with the
+  longest or the shortest: a union of the two is a union of one mode (RR 4.6.1), an operator declared for both is declared
+  twice for one mode (RR 7.1.1).  No operator is declared beyond the platform: LENG of a LONG LONG value and SHORTEN of a
+  SHORT SHORT SHORT one have no declaration (RR 10.2.3.3.q, r yield a size beyond), and an operator takes operands of one
+  length (decision D102) COMMENT
+BEGIN
+  UNION (LONG LONG INT, LONG LONG LONG INT) u = LONG LONG 1;
+  OP PICK = (LONG LONG INT a) INT: 1, PICK = (LONG LONG LONG INT a) INT: 2;
+  LONG LONG LONG INT x = LONG LONG LONG 5;
+  print ((whole (LENG x, 0), newline));
+  print ((whole (SHORTEN SHORT SHORT SHORT SHORT 5, 0), newline));
+  print ((whole (x + LONG 1, 0), newline));
+  SKIP
+END

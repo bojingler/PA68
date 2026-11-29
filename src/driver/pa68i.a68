@@ -12,7 +12,7 @@ COMMENT pa68i - the interactive engine (X6, plan/x6_design.md): a session of inp
 ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE, SCOPE, EFFECTS, IR, LOWER, TARGETS, VALUES, INTERP, NATIVE, JIT, DRIVER
 BEGIN
   [] STRING args = arguments; CheckSet checks := all_checks;
-  LEXOPTIONS options := (regime_upper, TRUE, TRUE, FALSE, FALSE);
+  LEXOPTIONS options := (regime_upper, TRUE, TRUE, FALSE, FALSE, FALSE);
   STRING prompt := "> ", more_prompt := ". ";
   BOOL native := FALSE; STRING file := ""; FLEX [1 : 0] STRING program_args;   { the compiled mode; the program FILE and its arguments }
   STRING usage_text = "pa68i [switch]... [FILE [argument]...]";

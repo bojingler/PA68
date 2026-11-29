@@ -37,10 +37,6 @@ BEGIN
   LONG BYTES big = long_bytes_pack ("0123456789" * 6);
   BYTES cut = SHORTEN big;
   print ((STRING (cut)[29 : 32], " ", whole (count (cut), 0), " ", whole (count (big), 0), new_line));
-  { further LONGs and SHORTs name the longest and the shortest mode }
-  LONG LONG LONG BYTES l3 = llb;
-  SHORT SHORT SHORT BYTES s3 = ssb;
-  print ((l3 = llb, s3 = ssb, new_line));
   { a union keeps BYTES apart from the row and from the other lengths }
   PROC which = (UNION (BYTES, STRING, LONG BYTES) x) STRING: CASE x IN (BYTES y): "bytes", (LONG BYTES y): "long bytes", (STRING y): "string" ESAC;
   print ((which (b), " ", which (lb), " ", which ("text"), new_line));

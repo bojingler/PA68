@@ -19,7 +19,7 @@ DEF
   PUB PROC neutralize = ([] CHAR source, BOOL markdown, BOOL report, BOOL point) NEUTRALIZED:
   BEGIN
     [] CHAR src = source[@1]; INT n = UPB src;
-    LEXRESULT r = lex (src, ((point | regime_point | regime_upper), NOT report, NOT report, FALSE, markdown));
+    LEXRESULT r = lex (src, ((point | regime_point | regime_upper), NOT report, NOT report, FALSE, markdown, FALSE));
     BOOL literate = markdown OR markdown_source ("", src);   # prose between tokens becomes blanks #
     [] TOKEN toks = tokens OF r;
     INT ntok = UPB toks;                       # the last token is eof #

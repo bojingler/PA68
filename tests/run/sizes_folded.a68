@@ -1,0 +1,43 @@
+COMMENT With --fold-sizes (sizes_folded.flags; decision D103) a size beyond those PA/68 provides is read as the longest
+  or the shortest, one mode with it, in every position: more LONGs than LONG LONG as LONG LONG, more SHORTs than SHORT
+  SHORT SHORT as SHORT SHORT SHORT, and for BYTES more SHORTs than SHORT SHORT as SHORT SHORT.  Algol 68 Genie reads such
+  sizes so too.  Without the switch every size beyond is refused (fail_sizes_beyond.a68) COMMENT
+BEGIN
+  LONG LONG LONG INT y = LONG LONG LONG 5;
+  LONG LONG INT x := y;
+  x +:= LONG LONG LONG 1;
+  print ((whole (x, 0), newline));
+  LONG LONG LONG LONG INT big := long_long_max_int;
+  print ((whole (big, 0), newline));
+  SHORT SHORT SHORT SHORT INT s := short_short_short_max_int;
+  print ((whole (s, 0), newline));
+  LONG LONG LONG REAL r = LONG LONG LONG 1.5;
+  LONG LONG REAL q := r * LONG LONG 2.0;
+  print ((fixed (q, 0, 1), newline));
+  SHORT SHORT SHORT SHORT REAL f = SHORT SHORT SHORT SHORT 1.5;
+  SHORT SHORT SHORT REAL g := f + SHORT SHORT SHORT 1.5;
+  print ((fixed (g, 0, 1), newline));
+  LONG LONG LONG COMPL z = LONG LONG LONG 1.0 I LONG LONG LONG 2.0;
+  LONG LONG COMPL w := z * z;
+  print ((fixed (RE w, 0, 1), " ", fixed (IM w, 0, 1), newline));
+  SHORT SHORT SHORT SHORT BITS b = SHORT SHORT SHORT SHORT 16r0f;
+  SHORT SHORT SHORT BITS c := b OR SHORT SHORT SHORT 16r30;
+  print ((whole (ABS c, 0), newline));
+  LONG LONG LONG BITS d = LONG LONG LONG 16r1;
+  print ((whole (ABS (d SHL 100), 0), newline));
+  SHORT SHORT SHORT BYTES e = short_short_bytes_pack ("ab");
+  SHORT SHORT BYTES h := e;
+  print ((1 ELEM h, 2 ELEM h, newline));
+  LONG LONG LONG BYTES l = long_long_bytes_pack ("xy");
+  print ((1 ELEM l, newline));
+  MODE Wide = LONG LONG LONG INT;
+  Wide m := LONG LONG 7;
+  PROC twice = (LONG LONG LONG INT k) LONG LONG LONG LONG INT: k + k;
+  REF LONG LONG INT n = HEAP LONG LONG LONG INT := twice (m);
+  STRUCT (LONG LONG LONG REAL x) st;
+  x OF st := LONG LONG 2.5;
+  [1 : 2] SHORT SHORT SHORT SHORT INT row := (SHORT SHORT SHORT 1, SHORT SHORT SHORT 2);
+  UNION (INT, LONG LONG LONG REAL) u := LONG LONG 0.5;
+  print ((whole (n, 0), " ", whole (LONG LONG LONG INT (m), 0), " ", fixed (x OF st, 0, 1), " ", whole (row[1] + row[2], 0), " ",
+          (u | (LONG LONG REAL v): fixed (v, 0, 1) | "no"), newline))
+END

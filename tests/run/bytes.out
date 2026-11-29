@@ -6,7 +6,6 @@ TT
 field row2 heap
 8 16 32 64 128 8 T
 8901 32 60
-TT
 bytes long bytes string
 FTFT async charlie
 12345678

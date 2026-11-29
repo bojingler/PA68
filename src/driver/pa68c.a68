@@ -13,7 +13,7 @@ COMMENT pa68c - the C backend driver (engine E2): analyses a program, lowers it 
 ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE, SCOPE, EFFECTS, IR, LOWER, OPT, CGEN, TARGETS, NATIVE, DRIVER
 BEGIN
   [] STRING args = arguments;
-  LEXOPTIONS options := (regime_upper, TRUE, TRUE, FALSE, FALSE);
+  LEXOPTIONS options := (regime_upper, TRUE, TRUE, FALSE, FALSE, FALSE);
   STRING program := "", output := ""; BOOL runtime_unit := FALSE, native := FALSE; INT opt_level := 0;
   BOOL explain := FALSE;   # --explain-opt: the optimiser's account on standard error #
   STRING cpu_name := ""; FLEX [1 : 0] STRING tunes;

@@ -23,14 +23,15 @@ DEF
                                 BOOL extended,   # extended profile: reserve DPAR, ..., VEC #
                                 BOOL modules,    # reserve MODULE, DEF, FED, PUB, ACCESS, NEST #
                                 BOOL gnu,        # accept ga68 conveniences: taggles, NOTE comments, radix 10 #
-                                BOOL markdown);  # the text is a Markdown document (D25); also set by its first line #
+                                BOOL markdown,   # the text is a Markdown document (D25); also set by its first line #
+                                BOOL fold_sizes);   # --fold-sizes: a size beyond the platform's is read as its longest or shortest (D103) #
 
   PUB MODE LEXRESULT = STRUCT (FLEX [1 : 0] TOKEN tokens, FLEX [1 : 0] STRING symbols,
                                FLEX [1 : 0] DIAGNOSTIC diagnostics);
 
   PUB INT regime_upper = 1, regime_point = 2, regime_supper = 3;
   PUB INT severity_warning = 1, severity_error = 2;
-  PUB LEXOPTIONS default_lex_options = (regime_upper, FALSE, TRUE, FALSE, FALSE);
+  PUB LEXOPTIONS default_lex_options = (regime_upper, FALSE, TRUE, FALSE, FALSE, FALSE);
 
   COMMENT D25: a unit is a Markdown document when its file name ends in .a68.md or its first line
     is three backquotes followed by markdown; text outside fenced code blocks is comment COMMENT

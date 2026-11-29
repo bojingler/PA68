@@ -61,7 +61,7 @@ decl02  refuse                     -             # the 27 wrong modes are report
 decl03  run                        903c96e1f364
 decl04  run                        8f3e158e7296
 decl05  run                        d593dc5d9af5
-decl06  fail F-undefined-value     -             # a compile test: the program then calls a routine variable nobody assigned to
+decl06  refuse                     -             # E-SYN-54 since X168 (D103): LONG LONG LONG INT, a size beyond those PA/68 provides; with --fold-sizes a compile test that then calls a routine variable nobody assigned to (F-undefined-value)
 decl07  refuse                     -             # about fifty errors; an actual declarer without bounds and bounds in a formal one are reported alone too since MC14
 flex01  run                        321af3a069d5
 flex02  run                        870822651f64  # it writes what it says: a, bcd, efg (transient names in balances, and the rowing of a name of a flexible row)

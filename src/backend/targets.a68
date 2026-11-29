@@ -32,12 +32,14 @@ DEF
                             STRING relro_section,   { the section of pointer tables that the loader relocates }
                             STRING setjmp_symbol,   { the setjmp the frames call }
                             STRING stack_note,      { the assembler note that marks the stack non-executable; "" for none }
+                            INT longest, shortest,  { the sizes of INT, REAL, COMPL and BITS it provides, a LONG counted 1, a SHORT -1 (spec/manifest.md 2, D29) }
+                            INT longest_bytes, shortest_bytes,   { those of BYTES; a declarer or a denotation beyond them is refused, or folded onto them (D103) }
                             Cpu cpu);               { the processor the code is tuned for }
 
   PUB INT emitter_amd64_sysv = 1;   { module AMDSYSV: x86-64 (AMD64), System V calling convention, ELF, GNU assembler }
 
-  PUB Target x86_64_linux_gnu = ("x86_64-linux-gnu", "x86_64", "linux", emitter_amd64_sysv, 8, 200, ".data.rel.ro", "_setjmp", ".note.GNU-stack", cpu_generic);
-  PUB Target no_target = ("", "", "", 0, 0, 0, "", "", "", cpu_generic);
+  PUB Target x86_64_linux_gnu = ("x86_64-linux-gnu", "x86_64", "linux", emitter_amd64_sysv, 8, 200, ".data.rel.ro", "_setjmp", ".note.GNU-stack", 2, -3, 2, -2, cpu_generic);
+  PUB Target no_target = ("", "", "", 0, 0, 0, "", "", "", 0, 0, 0, 0, cpu_generic);
   PUB Target host_target = x86_64_linux_gnu;   { the target this compiler is built for }
 
   PUB PROC target_named = (STRING name) Target:   { the target of a GNU triple, no_target for an unknown one }

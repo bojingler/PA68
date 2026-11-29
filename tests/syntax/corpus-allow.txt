@@ -45,3 +45,4 @@ error-contraction-1.a68    identity and variable definitions behind one declarer
 error-contraction-2.a68    as error-contraction-1
 error-stropping-keyword-3.a68  a deliberate error test of GNU's stropping: the clause before THEN is empty here, E-SYN-41
 error-stropping-keyword-4.a68  as error-stropping-keyword-3
+decl06.a68  LONG LONG LONG INT: a size beyond those PA/68 provides, E-SYN-54 (X168, decision D103; with --fold-sizes it is LONG LONG INT)

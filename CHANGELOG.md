@@ -7,7 +7,13 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-29
 
-- **X169**: D80 behind a jump that passes over a declaration, through texts: the series behind the label is elaborated
+- **X168**: a size beyond those PA/68 provides (more `LONG`s than `LONG LONG`, more `SHORT`s than `SHORT SHORT
+  SHORT`, for `BYTES` than `SHORT SHORT`) is refused at the declarer and at the denotation, in every position
+  (`E-SYN-54`, naming the sizes and the switch); the switch `--fold-sizes` of every tool reads it as the longest or
+  the shortest, one mode with it, as Algol 68 Genie does (decision D103). The sizes are the target's record. Before,
+  `LONG LONG LONG INT` was a mode with no operator and no coercion, and `SHORT SHORT SHORT BYTES` was folded silently.
+  `make check-operators` makes its checks at the sizes beyond too, with the switch and without.
+- **X169** `bb5da45`: D80 behind a jump that passes over a declaration, through texts: the series behind the label is elaborated
   in the clause's environ (RR 5.4.4.2), so a routine or a module declared before the jump that applies the declaration
   and is called or invoked behind the label applies it undefined. The rule for jumps counted only applications standing
   behind the declaration: `PROC p = INT: k + 1` called behind a label that a jump over `INT k = 5` reaches printed 1 on

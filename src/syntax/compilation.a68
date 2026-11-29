@@ -588,7 +588,7 @@ DEF
   PROC lex_units = ([] STRING names, [] STRING texts, LEXOPTIONS options, REF FLEX [] STRING symbols) [] Lexed:
     BEGIN INT n = UPB texts; [1 : n] Lexed lexed;
           FOR u TO n DO
-            LEXOPTIONS unit_options := (u < n | LEXOPTIONS (regime_upper, TRUE, TRUE, FALSE, FALSE) | options);
+            LEXOPTIONS unit_options := (u < n | LEXOPTIONS (regime_upper, TRUE, TRUE, FALSE, FALSE, FALSE) | options);
             markdown OF unit_options := markdown_source (names[u], texts[u]);   # D25 #
             LEXRESULT r = lex_more (texts[u], unit_options, symbols);
             symbols := symbols OF r; lexed[u] := (tokens OF r, diagnostics OF r)
@@ -704,7 +704,7 @@ DEF
       END;
     PROC take_file = (STRING file) VOID:   # the file lexed like a prelude and looked through: the next unit found #
       BEGIN STRING text = text_of_file (file);
-            LEXOPTIONS unit_options := LEXOPTIONS (regime_upper, TRUE, TRUE, FALSE, FALSE);
+            LEXOPTIONS unit_options := LEXOPTIONS (regime_upper, TRUE, TRUE, FALSE, FALSE, FALSE);
             markdown OF unit_options := markdown_source (file, text);
             LEXRESULT r = lex_more (text, unit_options, symbol_table);
             symbol_table := symbols OF r;
@@ -1184,7 +1184,7 @@ DEF
       END;
     [] ParsedUnit parsed = DPAR FOR u TO n DO
         BEGIN Skel s = skels[u];
-              ParseResult p = parse (tokens OF lexed[u], symbols, (match OF s, range_of OF s, ranges OF s, imported_indicants (u), diagnostics OF s), (u < n | FALSE | gnu OF options));
+              ParseResult p = parse (tokens OF lexed[u], symbols, (match OF s, range_of OF s, ranges OF s, imported_indicants (u), diagnostics OF s), (u < n | FALSE | gnu OF options), fold_sizes OF options);   # (D103: the sizes of every unit) #
               ParsedUnit (match OF s, range_of OF s, ranges OF s, indicants OF s, diagnostics OF s, nodes OF p, root OF p, diagnostics OF p)
         END OD;
     # the linked rows grow on the heap by doubling (a LOC row per unit exhausts the stack) #

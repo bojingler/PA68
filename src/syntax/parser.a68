@@ -6,7 +6,7 @@ COMMENT PARSER - recursive descent over the token row, guided by the skeleton pr
   are represented neutrally and resolved by mode analysis. COMMENT
 
 MODULE PARSER =
-ACCESS LEXER, SKELETON
+ACCESS LEXER, SKELETON, TARGETS
 DEF
 
   PUB MODE Node = STRUCT (INT kind, INT tok, INT sym, INT first, INT next, INT aux);
@@ -121,7 +121,7 @@ DEF
           routine
     END;
 
-  PUB PURE PROC parse = ([] TOKEN toks, [] STRING symbols, SkeletonResult skel, BOOL gnu) ParseResult:
+  PUB PURE PROC parse = ([] TOKEN toks, [] STRING symbols, SkeletonResult skel, BOOL gnu, BOOL fold) ParseResult:
   BEGIN
     INT ntok = UPB toks;
     # the skeleton's rows, copied once; looked up through local procedures (a row passed as
@@ -234,6 +234,26 @@ DEF
     PROC is_word = (INT p) BOOL:   # ga68's WORD size prefix, unless the program declares WORD #
       (gnu AND kind_at (p) = tk_bold_tag | sym_at (p) = sym_word AND role_of (sym_at (p), tok_at (p)) = 0 | FALSE);
     PROC is_sizety = (INT p) BOOL: kind_at (p) = tk_long OR kind_at (p) = tk_short OR is_word (p);
+    COMMENT (X168, D103) the sizes PA/68 provides are the platform's record (TARGETS: longest OF host_target and its kin):
+      a declarer or a denotation with more LONGs or SHORTs is refused here (E-SYN-54), or with --fold-sizes (fold) read
+      as the longest or the shortest size, one mode with it.  Here every size a text writes is counted, and the kind is
+      known: INT and REAL by their symbols, a denotation by its token, BITS, COMPL and BYTES by their standard
+      indications (a declared mode with LONG or SHORT is the mode pass's E-MODE-101) COMMENT
+    INT sym_bits = find_symbol ("BITS"), sym_compl = find_symbol ("COMPL"), sym_bytes = find_symbol ("BYTES");
+    PROC size_words = (INT size) STRING:
+      BEGIN STRING w := ""; FOR q TO ABS size DO w +:= (q > 1 | " " | "") + (size > 0 | "LONG" | "SHORT") OD; w END;
+    PROC fitted = (INT size, INT at, BOOL bytes) INT:
+      BEGIN INT longest = (bytes | longest_bytes OF host_target | longest OF host_target),
+                shortest = (bytes | shortest_bytes OF host_target | shortest OF host_target);
+            IF size <= longest AND size >= shortest THEN size
+            ELIF fold THEN (size > longest | longest | shortest)
+            ELSE error (at, "E-SYN-54", size_words (size) + " is a size beyond those PA/68 provides (INT, REAL, COMPL and BITS from "
+                                        + size_words (shortest OF host_target) + " to " + size_words (longest OF host_target) + ", BYTES from "
+                                        + size_words (shortest_bytes OF host_target) + " to " + size_words (longest_bytes OF host_target)
+                                        + "): --fold-sizes reads it as " + size_words ((size > longest | longest | shortest)));
+                 (size > longest | longest | shortest)   # (read so behind the refusal: no pass after it says more of the size) #
+            FI
+      END;
     PROC starts_declarer = (INT p) BOOL:
       BEGIN INT k = kind_at (p);
             is_primitive (k) OR k = tk_ref OR k = tk_sub OR k = tk_flex OR k = tk_struct OR k = tk_union OR
@@ -323,7 +343,10 @@ DEF
               # (the modes with sizes are INT, REAL, COMPL, BITS and BYTES, RR 10.2.2: `LONG BOOL` was taken as BOOL, and
                  the size was written over what a row, a structure or a routine keeps in its node) #
               INT dk = kind OF nodes[result];
-              IF dk = nk_d_int OR dk = nk_d_real OR dk = nk_d_indicant THEN aux OF nodes[result] := size
+              IF dk = nk_d_int OR dk = nk_d_real THEN aux OF nodes[result] := fitted (size, sized_at, FALSE)
+              ELIF dk = nk_d_indicant THEN
+                INT s = sym OF nodes[result];
+                aux OF nodes[result] := (s = sym_bits OR s = sym_compl OR s = sym_bytes | fitted (size, sized_at, s = sym_bytes) | size)
               ELSE error (sized_at, "E-SYN-44", "LONG and SHORT stand before INT, REAL, COMPL, BITS and BYTES only (RR 10.2.2)")
               FI
             ELIF k = tk_int THEN advance; result := new_node (nk_d_int, t, 0, 0)
@@ -1114,9 +1137,9 @@ DEF
               # sized denotation or a cast with a sized declarer #
               INT q = skip_sizety (pos); INT kq = kind_at (q);
               IF kq = tk_int_denotation OR kq = tk_real_denotation OR kq = tk_bits_denotation THEN
-                INT size := 0;
+                INT size := 0; INT sized_at = pos;
                 WHILE is_sizety (pos) DO size +:= (kind = tk_long | 1 |: kind = tk_short | -1 | 1); advance OD;
-                result := new_node ((kq = tk_int_denotation | nk_int_den |: kq = tk_real_denotation | nk_real_den | nk_bits_den), t, sym, size); advance
+                result := new_node ((kq = tk_int_denotation | nk_int_den |: kq = tk_real_denotation | nk_real_den | nk_bits_den), t, sym, fitted (size, sized_at, FALSE)); advance
               ELSE result := parse_cast
               FI
             ELIF starts_declarer (pos) THEN result := parse_cast

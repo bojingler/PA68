@@ -8,7 +8,7 @@ ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE, SCOPE,
 BEGIN
   [] STRING args = arguments; BOOL trace := FALSE; CheckSet checks := all_checks; INT opt_level := 0;
   STRING cpu_name := ""; FLEX [1 : 0] STRING tunes;
-  LEXOPTIONS options := (regime_upper, TRUE, TRUE, FALSE, FALSE);
+  LEXOPTIONS options := (regime_upper, TRUE, TRUE, FALSE, FALSE, FALSE);
   FLEX [1 : 0] STRING program_args; STRING program := "";
   STRING usage_text = "pa68run [switch]... FILE [argument]...";
   parse_options (args, usage_text, "Interprets a PA/68 program on the reference engine; what stands behind the file is handed to the program as its arguments.",

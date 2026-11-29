@@ -43,6 +43,9 @@ DEF
     (.BEGIN, tags in either case), the others in upper stropping, as they are with --supper; --point and --supper are
     two stroppings, not to be given together. ---- COMMENT
   PUB BOOL report_profile := FALSE, point_stropping := FALSE;   # (PUB: as lib_dirs) #
+  # (X168, D103) with --fold-sizes a size beyond the platform's (more LONGs than LONG LONG, more SHORTs than SHORT SHORT SHORT;
+    BYTES: than SHORT SHORT) is read as its longest or shortest size in every unit; without it such a size is E-SYN-54 #
+  PUB BOOL sizes_folded := FALSE;
   PUB PROC program_options = (LEXOPTIONS options) LEXOPTIONS:   # the options the program's text is read with #
     BEGIN IF point_stropping AND regime OF options = regime_supper THEN
             write_stderr (tool_named + ": --point and --supper are two stroppings: one of them" + newline_char); terminate (2)
@@ -50,6 +53,7 @@ DEF
           LEXOPTIONS o := options;
           IF report_profile THEN extended OF o := FALSE; modules OF o := FALSE FI;
           IF point_stropping THEN regime OF o := regime_point FI;
+          IF sizes_folded THEN fold_sizes OF o := TRUE FI;
           o
     END;
   PUB STRING standard_help = "a unit of the standard environment (STANDARD, GA68, JIT); where none is given, the standard prelude of the installation",
@@ -281,6 +285,7 @@ DEF
           entry ("-I DIR, -L DIR", "a directory in which modules are looked for (also -IDIR, -LDIR)");
           entry ("--report", "read the program in the Report profile: no word of the extensions or of modules is reserved");
           entry ("--point", "read the program in point stropping: bold words behind a point (.BEGIN), tags in either case");
+          entry ("--fold-sizes", "read a size beyond those of the platform (LONG LONG LONG, SHORT SHORT SHORT SHORT) as its longest or shortest");
           entry ("--version", "the version of the tool");
           entry ("--help", "this text");
           entry ("--", "what follows is no switch");
@@ -301,6 +306,7 @@ DEF
               IF a = "--version" THEN write_stdout (version_line (args[1]) + newline_char); terminate (0)
               ELIF a = "--report" THEN taken := TRUE; report_profile := TRUE
               ELIF a = "--point" THEN taken := TRUE; point_stropping := TRUE
+              ELIF a = "--fold-sizes" THEN taken := TRUE; sizes_folded := TRUE
               ELIF a = "--help" THEN write_stdout (help_text (usage_text, about, table)); terminate (0)
               ELIF a = "--" THEN taken := TRUE; ended := TRUE
               ELIF a = "-I" OR a = "-L" THEN

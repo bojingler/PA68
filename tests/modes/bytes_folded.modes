@@ -1,0 +1,12 @@
+6:8 MODE LLB = LONG LONG BYTES  class 205  shareable
+6:31 MODE L3B = LONG LONG BYTES  class 205  shareable
+7:8 MODE SSB = SHORT SHORT BYTES  class 206  shareable
+7:33 MODE S3B = SHORT SHORT BYTES  class 206  shareable
+8:8 MODE LLI = LONG LONG INT  class 73  shareable
+8:29 MODE L3I = LONG LONG INT  class 73  shareable
+8:55 MODE SSSR = SHORT SHORT SHORT REAL  class 74  shareable
+8:86 MODE S4R = SHORT SHORT SHORT REAL  class 74  shareable
+9:8 MODE LLC = STRUCT (LONG LONG REAL re, LONG LONG REAL im)  class 89  shareable
+9:31 MODE L3C = STRUCT (LONG LONG REAL re, LONG LONG REAL im)  class 89  shareable
+9:59 MODE SSSBITS = SHORT SHORT SHORT BITS  class 80  shareable
+9:93 MODE S4BITS = SHORT SHORT SHORT BITS  class 80  shareable

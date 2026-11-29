@@ -4,7 +4,7 @@ COMMENT pa68ident - dumps identification: every applied identifier, jump and ope
 ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, DRIVER
 BEGIN
   [] STRING args = arguments; INT status := 0; BOOL counts_only := FALSE;
-  LEXOPTIONS options := (regime_upper, TRUE, TRUE, FALSE, FALSE);
+  LEXOPTIONS options := (regime_upper, TRUE, TRUE, FALSE, FALSE, FALSE);
   Dump out := new_dump;
 
   PROC process = (STRING name) VOID:

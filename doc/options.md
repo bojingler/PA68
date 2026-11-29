@@ -41,6 +41,7 @@ The compiler is `pa68c`; `pa68run` is the reference interpreter (engine E1), `pa
 | `--supper` | x | x | x | x | x | x | x | x | x | x | |
 | `--report` | x | x | x | x | x | x | x | x | x | x | x |
 | `--point` | x | x | x | x | x | x | x | x | x | x | x |
+| `--fold-sizes` | x | x | x | x | x | x | x | x | x | x | x |
 | `-o FILE` | x | | | | | | | | | | |
 | `--native` | x | | x | | | | | | | | |
 | `--target=TRIPLE` | x | | | | | | | | | | |
@@ -127,6 +128,10 @@ The three tools of the bootstrap base read their arguments themselves:
   as with `--supper`; the two are stroppings of their own and are refused together (status 2). A session of `pa68i`
   refuses it, as it refuses `--report`; `pa68neutralize --point` writes the text in upper stropping for GNU Algol 68
   (a bold word without its point and a blank behind it, a tag in small letters, the comments as blanks).
+- `--fold-sizes` reads a size beyond those PA/68 provides (more `LONG`s than `LONG LONG`, more `SHORT`s than `SHORT
+  SHORT SHORT`, for `BYTES` than `SHORT SHORT`) as the longest or the shortest size, one mode with it, in the program
+  and in every unit the tool reads, a session's inputs too (X168, decision D103; `spec/manifest.md` 2.6). Without
+  it such a declarer or denotation is `E-SYN-54`, whose message names the sizes and the switch.
 - `pa68lex` alone also has `--extended` and `--no-modules`, which set what the lexer reserves; the other tools
   reserve the extensions and the module words unless `--report` is given.
 

@@ -62,7 +62,7 @@ BEGIN
 
   PROC restyle = (STRING name, [] CHAR src) STRING:
     BEGIN INT n = UPB src;
-          LEXOPTIONS options = ((point | regime_point | regime_upper), NOT report, NOT report, FALSE, markdown_source (name, src));
+          LEXOPTIONS options = ((point | regime_point | regime_upper), NOT report, NOT report, FALSE, markdown_source (name, src), FALSE);
           LEXRESULT r = lex (src, options);
           [] TOKEN toks = tokens OF r; [] STRING symbols = symbols OF r;
           REF [] CHAR out := HEAP [1 : n + 64] CHAR; INT on := 0;

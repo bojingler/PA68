@@ -289,6 +289,8 @@ Each of these has its example, with what PA/68 says, in `reference/traps.md`.
   a `REF` parameter. An element of a fixed row is an ordinary name.
 - A value of another size is not coerced (`LONG INT x := 1` is `E-MODE-110`): `LONG 1`, `LENG i`, `SHORTEN x`.
   `LONG LONG INT` is as wide as `LONG INT` and another mode. `SHORT BIN n` is a declarer: write `SHORTEN BIN n`.
+  The sizes stop at `LONG LONG` and `SHORT SHORT SHORT` (`BYTES`: `SHORT SHORT`); one beyond is `E-SYN-54`, and
+  `--fold-sizes` reads it as the longest or the shortest.
 - A radix denotation (`16rff`) is a `BITS` value (`ABS 16rff` is 255); a denotation must fit its mode (`E-MODE-139`).
 - A union is a set of two modes at least (`UNION (INT, INT)` is `E-MODE-103`), and no constituent is a name or a
   parameterless routine of another (`UNION (INT, REF INT)` is `E-MODE-138`). A conformity clause without `OUT` that

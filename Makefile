@@ -69,7 +69,7 @@ $(S0)/pa68lex.o: $(S0)/lexer.o $(S0)/sysio.o
 $(S0)/pa68neutralize.o: $(S0)/neutralize.o $(S0)/lexer.o $(S0)/sysio.o
 $(S0)/skeleton.o: $(S0)/lexer.o
 $(S0)/pa68skel.o: $(DRIVER_DEPS) $(S0)/skeleton.o $(S0)/lexer.o $(S0)/sysio.o
-$(S0)/parser.o: $(S0)/skeleton.o $(S0)/lexer.o
+$(S0)/parser.o: $(S0)/skeleton.o $(S0)/lexer.o $(S0)/targets.o
 $(S0)/pa68parse.o: $(DRIVER_DEPS)
 $(S0)/compilation.o: $(S0)/parser.o $(S0)/skeleton.o $(S0)/lexer.o
 $(S0)/modes.o: $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.o $(S0)/lexer.o
@@ -657,9 +657,9 @@ check-diff-engines: runtime $(S0)/pa68run
 #      check compiles the compiler once more with stage 1 and compares the texts (the First Outcome's criterion) ----
 S1          := $(O)/stage1
 ALL_MODULES := rt/prelude/standard.a68 rt/prelude/ga68compat.a68 src/sysio/hosttext_pa68.a68 src/sysio/sysio.a68 src/lex/lexer.a68 src/boot/neutralize.a68 \
-               src/syntax/skeleton.a68 src/syntax/parser.a68 src/syntax/compilation.a68 src/sema/modes.a68 src/sema/ident.a68 \
+               src/backend/targets.a68 src/syntax/skeleton.a68 src/syntax/parser.a68 src/syntax/compilation.a68 src/sema/modes.a68 src/sema/ident.a68 \
                src/sema/coerce.a68 src/sema/scope.a68 src/sema/primitives.a68 src/sema/effects.a68 src/ir/ir.a68 src/backend/cabi.a68 src/ir/lower.a68 src/ir/opt.a68 src/sysio/platform_pa68.a68 src/sysio/foreigncalls.a68 rt/prelude/jit_pa68.a68 rt/core/bignum.a68 rt/core/realmath.a68 rt/core/realmathl.a68 rt/core/numtext.a68 \
-               src/engine/widenum.a68 src/engine/values.a68 src/engine/interp.a68 src/backend/cheader.a68 src/backend/cgen.a68 src/backend/targets.a68 \
+               src/engine/widenum.a68 src/engine/values.a68 src/engine/interp.a68 src/backend/cheader.a68 src/backend/cgen.a68 \
                src/backend/amdsysv.a68 src/backend/native.a68 src/driver/driver.a68
 # (X134) the units of the standard environment among them, given with --standard where they stand
 STANDARD_UNITS := rt/prelude/standard.a68 rt/prelude/ga68compat.a68 rt/prelude/jit_pa68.a68

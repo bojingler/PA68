@@ -6,7 +6,7 @@ COMMENT pa68scope - dumps the static scope analysis: for every unit of the last 
 ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE, SCOPE, DRIVER
 BEGIN
   [] STRING args = arguments; INT status := 0; BOOL counts_only := FALSE;
-  LEXOPTIONS options := (regime_upper, TRUE, TRUE, FALSE, FALSE);
+  LEXOPTIONS options := (regime_upper, TRUE, TRUE, FALSE, FALSE, FALSE);
   Dump out := new_dump;
 
   PROC process = (STRING name) VOID:

@@ -5,7 +5,7 @@ COMMENT pa68modes - dumps the mode table of a packet linked with the standard pr
 ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, DRIVER
 BEGIN
   [] STRING args = arguments; INT status := 0;
-  LEXOPTIONS options := (regime_upper, TRUE, TRUE, FALSE, FALSE);
+  LEXOPTIONS options := (regime_upper, TRUE, TRUE, FALSE, FALSE, FALSE);
   Dump out := new_dump;
 
   PROC process = (STRING name) VOID:

@@ -1,0 +1,5 @@
+> input 1:1:1: error E-SYN-54: LONG LONG LONG is a size beyond those PA/68 provides (INT, REAL, COMPL and BITS from SHORT SHORT SHORT to LONG LONG, BYTES from SHORT SHORT to LONG LONG): --fold-sizes reads it as LONG LONG
+> input 1:1:1: error E-SYN-54: SHORT SHORT SHORT is a size beyond those PA/68 provides (INT, REAL, COMPL and BITS from SHORT SHORT SHORT to LONG LONG, BYTES from SHORT SHORT to LONG LONG): --fold-sizes reads it as SHORT SHORT
+> input 1:1:8: error E-SYN-54: LONG LONG LONG is a size beyond those PA/68 provides (INT, REAL, COMPL and BITS from SHORT SHORT SHORT to LONG LONG, BYTES from SHORT SHORT to LONG LONG): --fold-sizes reads it as LONG LONG
+> 5
+> 

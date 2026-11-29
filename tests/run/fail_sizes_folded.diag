@@ -1,0 +1,5 @@
+fail_sizes_folded.a68:7:3: error E-MODE-103: the constituents of a union are one mode: a union is of two modes at least (RR 4.6.1.s)
+fail_sizes_folded.a68:8:39: error E-ID-7: operator PICK is declared twice in the same range for operands that are firmly related: a formula could mean either
+fail_sizes_folded.a68:10:18: error E-MODE-127: no declaration of operator LENG applies to LONG LONG INT
+fail_sizes_folded.a68:11:18: error E-MODE-127: no declaration of operator SHORTEN applies to SHORT SHORT SHORT INT
+fail_sizes_folded.a68:12:20: error E-MODE-127: no declaration of operator + applies to LONG LONG INT and LONG INT

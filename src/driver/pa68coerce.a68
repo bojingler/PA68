@@ -5,7 +5,7 @@ COMMENT pa68coerce - dumps mode analysis: for every unit of the last unit's pack
 ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE, DRIVER
 BEGIN
   [] STRING args = arguments; INT status := 0; BOOL counts_only := FALSE;
-  LEXOPTIONS options := (regime_upper, TRUE, TRUE, FALSE, FALSE);
+  LEXOPTIONS options := (regime_upper, TRUE, TRUE, FALSE, FALSE, FALSE);
   Dump out := new_dump;
 
   PROC process = (STRING name) VOID:

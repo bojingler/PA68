@@ -148,6 +148,13 @@ way back. `LONG LONG INT` is as wide as `LONG INT` but another mode: `LENG` make
 BEGIN LONG INT x := 1; SKIP END
 ```
 
+The sizes stop at `LONG LONG` and `SHORT SHORT SHORT` (`BYTES` at `SHORT SHORT`): a declarer or a denotation beyond is
+refused; the switch `--fold-sizes` reads it as the longest or the shortest size, one mode with it.
+
+```algol68 refused E-SYN-54
+BEGIN LONG LONG LONG INT x = LONG LONG 1; SKIP END
+```
+
 An operator takes operands of one size, as the Report declares it: lengthen the shorter one first (`LENG` and
 `SHORTEN` take complex numbers too).
 

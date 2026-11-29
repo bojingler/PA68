@@ -11,7 +11,7 @@ BEGIN
     CASE read_text_file (name) IN
       (IOERROR e): BEGIN write_stderr (message OF e + newline_char); status := 2 END,   # (X157: O-3.4) #
       (STRING text):
-        BEGIN LEXRESULT r = lex (text, program_options ((regime_upper, TRUE, TRUE, TRUE, markdown_source (name, text))));
+        BEGIN LEXRESULT r = lex (text, program_options ((regime_upper, TRUE, TRUE, TRUE, markdown_source (name, text), FALSE)));
               SkeletonResult s = skeleton (tokens OF r, symbols OF r);
               [] STRING symbols = symbols OF r;
               IF counts_only THEN

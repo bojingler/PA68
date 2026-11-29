@@ -4,7 +4,7 @@ ACCESS SYSIO, LEXER, SKELETON, PARSER, DRIVER
 BEGIN
   [] STRING args = arguments;
   BOOL counts_only := FALSE; INT status := 0;
-  LEXOPTIONS options := (regime_upper, TRUE, TRUE, FALSE, FALSE);
+  LEXOPTIONS options := (regime_upper, TRUE, TRUE, FALSE, FALSE, FALSE);
   Dump out := new_dump;
 
   PROC process = (STRING name) VOID:
@@ -13,7 +13,7 @@ BEGIN
       (STRING text):
         BEGIN LEXRESULT r = lex (text, program_options (options));
               SkeletonResult s = skeleton (tokens OF r, symbols OF r);
-              ParseResult p = parse (tokens OF r, symbols OF r, s, gnu OF options);
+              ParseResult p = parse (tokens OF r, symbols OF r, s, gnu OF options, fold_sizes OF program_options (options));
               [] STRING symbols = symbols OF r;
               [] Node nodes = nodes OF p;
               [] TOKEN toks = tokens OF r;

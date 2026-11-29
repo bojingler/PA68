@@ -1,0 +1,4 @@
+LONG LONG LONG INT z = LONG LONG 1
+SHORT SHORT SHORT BYTES e = short short bytes pack ("ab")
+whole (LONG LONG LONG 5, 0)
+whole (LONG LONG 5, 0)

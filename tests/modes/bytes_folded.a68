@@ -1,0 +1,11 @@
+COMMENT With --fold-sizes (bytes_folded.flags; decision D103) a size beyond those PA/68 provides is the longest or the
+  shortest, one mode with it: LONG LONG LONG BYTES has the class of LONG LONG BYTES, SHORT SHORT SHORT BYTES that of SHORT
+  SHORT BYTES (the shortest of BYTES), and so for INT, REAL, COMPL and BITS at their own ends.  Without the switch these
+  declarers are refused (tests/run/fail_sizes_beyond.a68) COMMENT
+BEGIN
+  MODE LLB = LONG LONG BYTES, L3B = LONG LONG LONG BYTES;
+  MODE SSB = SHORT SHORT BYTES, S3B = SHORT SHORT SHORT BYTES;
+  MODE LLI = LONG LONG INT, L3I = LONG LONG LONG INT, SSSR = SHORT SHORT SHORT REAL, S4R = SHORT SHORT SHORT SHORT REAL;
+  MODE LLC = LONG LONG COMPL, L3C = LONG LONG LONG COMPL, SSSBITS = SHORT SHORT SHORT BITS, S4BITS = SHORT SHORT SHORT SHORT BITS;
+  SKIP
+END

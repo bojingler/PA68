@@ -127,6 +127,7 @@ broken text may draw codes of several passes; those behind the first are often c
 | `E-SYN-51` | a formal hole with two marks (`NEST BLOCKING BLOCKING C`; spec/foreign_interface.md section 2.1) | parser | `tests/syntax/hole_marks_bad.a68` |
 | `E-SYN-52` | a check pragmat (`PR check LIST PR`) that names a check `--check` does not take | coercion | `tests/run/fail_check_pragmat_name.a68` |
 | `E-SYN-53` | a reserved word of the extensions (`DPAR`, `ASYNC`, `AWAIT`, `SNAPSHOT`, `FUT`, `PURE`, `VEC`; Foundation §1.7) where a mode indication, an operator or a priority is declared: a program of the Report is read with `--report` (`spec/vec.md` 9). The declaration behind the word is read on | parser | `tests/run/fail_vec_reserved.a68` |
+| `E-SYN-54` | a declarer or a denotation with a size beyond those PA/68 provides: more `LONG`s than `LONG LONG`, more `SHORT`s than `SHORT SHORT SHORT` (`BYTES`: than `SHORT SHORT`); the sizes are the target's, and `--fold-sizes` reads such a size as the longest or the shortest (decision D103; `spec/manifest.md` 2.6) | parser | `tests/run/fail_sizes_beyond.a68` |
 
 ## Identification (`E-ID`)
 
