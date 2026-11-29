@@ -1,0 +1,26 @@
+COMMENT fail_before_module_head - (X167; D80) a module declared in a range, invoked through the head of another module
+  before its definition is elaborated: LB 3.6.2.b applies the call in the head where the access clause invokes Sigma,
+  so the program fails there, at the call in the head, before anything is invoked.  The postlude's access clause finds
+  Alpha invoked in its nest and applies nothing of it (3.6.2.d): until X167 every engine ran the head and failed in
+  the postlude, behind two lines (mod-gen, seed 2815, program 115, reduced; a packet module there is Beta here). COMMENT
+BEGIN
+  MODULE Beta = DEF
+    PUB INT bt = 100;
+    print (("+Beta ", whole (bt, 0), new_line))
+  POSTLUDE
+    print (("-Beta ", whole (bt, 0), new_line))
+  FED;
+  MODULE Sigma = ACCESS Alpha DEF
+    print (("+Sigma ", whole (mp, 0), new_line))
+  POSTLUDE
+    print (("-Sigma ", whole (ACCESS Alpha, Beta (mp + bt), 0), new_line))
+  FED;
+  print (("T1 ", whole (ACCESS Sigma (2), 0), new_line));
+  MODULE Alpha = DEF
+    print (("+Alpha ", whole (0, 0), new_line));
+    PUB INT mp = 7
+  POSTLUDE
+    print (("-Alpha ", whole (0, 0), new_line))
+  FED;
+  print (("T2 ", whole (3, 0), new_line))
+END

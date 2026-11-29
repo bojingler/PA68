@@ -1,0 +1,5 @@
+COMMENT fail_before_module_static - (X167; D80) the module of a packet whose storage is laid out for the run (invoked once,
+  by the access clause of the program) declares two modules in its prelude, and invokes the first, whose head calls the
+  second, before the second's definition: the failure comes where the clause invokes it, at the call in the head
+  (tests/mod/headgap.a68), behind the prelude's first line. COMMENT
+ACCESS Headgap (print (("got ", whole (got, 0), new_line)))

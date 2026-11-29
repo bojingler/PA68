@@ -89,6 +89,7 @@ DEF
     BOOL by_access = by_access OF facts;
     [] BOOL of_environment = standard OF facts;
     [] INT invokes = invokes OF facts;
+    [] INT invoked_calls = calls OF facts;   # (X167) beside every entry of the lists of invokes: the call that invokes it #
     BOOL stop_revoking = stop_revokes (all_units, nodes, symbols);
     COMMENT ---- (M2c-2) modules on the stack (Companion M 3.4 (4); `stack_modules` in the parser's module).  The engines run
       a module's routine on a frame kept for the run, so a module that is invoked more than once, or where its
@@ -1618,14 +1619,35 @@ DEF
               VOID (emit (io_call, void_mode, made, f, imp_count[u] + 1, an))
             FI
       END;
+    COMMENT (X153, X167; D80) the modules of a range that access clause n invokes and whose definitions may not be elaborated
+      yet are tested before anything is invoked, in the order in which LB 3.6.2.b takes their indications (AB 43 p. 33):
+      a call of the clause, then the calls in the head of its module's text through which the clause invokes, each at
+      its own name.  A call of a module invoked in the nest applies nothing (3.6.2.d) and is not tested.  A call in a
+      head is tested where the mark of the declaration is in reach: elsewhere the clause lies outside the range of the
+      declaration (a module publicized by a module, accessed outside that module's text, whose prelude is done) COMMENT
+    PROC early_tests = (INT n, INT c, BOOL in_head) VOID:
+      BEGIN INT q = invokes[n]; INT cnt = (q = 0 | 0 | invokes[q]);
+            FOR i TO cnt DO
+              IF invoked_calls[q + i] = c THEN
+                INT u = invokes[q + i];
+                IF (u < 1 OR u > nm | FALSE | mod_decl[u] /= 0) THEN
+                  INT d = mod_decl[u]; BOOL reached := NOT in_head; INT x := cur;
+                  WHILE x /= 0 AND NOT reached DO reached := x = elab_routine[d]; x := parent OF routines[x] OD;
+                  IF reached THEN early_test (c, d) FI
+                FI;
+                INT h = (u < 1 OR u > nm | 0 |: module_def[u] = 0 | 0 | first OF nodes[module_def[u]]);
+                IF (h = 0 | FALSE | kind OF nodes[h] = nk_access) THEN
+                  INT hc := first OF nodes[h];
+                  WHILE hc /= 0 DO IF kind OF nodes[hc] = nk_module_name THEN early_tests (n, hc, TRUE) FI; hc := next OF nodes[hc] OD
+                FI
+              FI
+            OD
+      END;
     PROC lower_access = (INT n) INT:
       IF (any_stack | invokes_on_stack (invokes, stack_unit, n) | FALSE) THEN
         INT ch := first OF nodes[n]; INT last := 0;
         WHILE ch /= 0 DO
-          IF kind OF nodes[ch] /= nk_module_name THEN last := ch
-          ELIF early_of_node[ch] = 1 THEN   # (X153) a module of a range called before its definition is elaborated #
-            INT um = named_mod[ch]; IF (um < 1 OR um > nm | FALSE | mod_decl[um] /= 0) THEN early_test (ch, mod_decl[um]) FI
-          FI;
+          IF kind OF nodes[ch] /= nk_module_name THEN last := ch ELSE early_tests (n, ch, FALSE) FI;
           ch := next OF nodes[ch]
         OD;
         INT m = (last = 0 | 0 | mode_of_unit[last]); BOOL yields = (m <= 0 | FALSE | kind (m) /= mk_void);

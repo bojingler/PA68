@@ -787,6 +787,16 @@ DEF
     # a routine text, a format unit and a module (whose prelude an access clause elaborates where it invokes it) #
     PROC boundary = (INT n) BOOL: kind OF nodes[n] = nk_routine_text OR kind OF nodes[n] = nk_fmt_unit OR kind OF nodes[n] = nk_module_def;
     [] INT named_module = named OF facts;   # (per node of a module's name in a call: the module) #
+    COMMENT (X167; LB 3.6.2.b, d, AB 43 pp. 33, 34) a module's name in an access clause, or in the head of a module's
+      text, applies the module's declaration only where an access clause invokes the module through it (`calls` of
+      the module facts): the indication of the first uninvoked module alone is taken, that search goes through the
+      heads, and a module invoked in the nest is found as invoked, not through its declaration COMMENT
+    [] INT invokes_at = invokes OF facts, invoked_calls = calls OF facts;
+    [1 : nn] BOOL invoking; FOR q TO nn DO invoking[q] := FALSE OD;
+    FOR q TO nn DO
+      INT at = (q > UPB invokes_at | 0 | invokes_at[q]);
+      IF at /= 0 THEN FOR i TO invokes_at[at] DO INT c = invoked_calls[at + i]; IF c >= 1 AND c <= nn THEN invoking[c] := TRUE FI OD FI
+    OD;
     PROC mark_texts = (INT n, INT around) VOID:   # the innermost routine text or format unit around each node #
       IF n /= 0 THEN
         text_of_node[n] := around;
@@ -841,7 +851,7 @@ DEF
             IF before OR own THEN occ_next[x] := occ_first[d]; occ_first[d] := x; any_candidate := TRUE FI
           FI
         FI
-      ELIF k = nk_module_name THEN   # a call of a module: its prelude is elaborated there #
+      ELIF (k = nk_module_name | invoking[x] | FALSE) THEN   # a call of a module that invokes it: its prelude is elaborated there (X167) #
         INT md = (named_module[x] < 1 OR named_module[x] > UPB module_def | 0 | module_def[named_module[x]]);
         IF md /= 0 THEN mention_text[x] := md FI;
         INT d = applied_decl (x);   # (X153) and the module's declaration is applied there: a module of a range is made where it is defined #

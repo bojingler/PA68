@@ -21,9 +21,12 @@ M (spec/modules.md), never by an engine:
     postludes are elaborated in inverse order when the enclosed clause has yielded, not after a jump; `fin` elaborates
     what is pending, innermost first; a module's text finds itself and the modules invoked for it invoked;
   - (X153; D80 as the owner extended it) a module of a range is made where its definition is elaborated: an access
-    clause that names it before that, in the activation of its range, fails (F-undefined-value, naming the module) and
-    ends the program; the call in the head of a module is not looked at (the engines do not either, ROADMAP).  The
-    engines may warn (W-before) where they see such an access: their warnings are not judged.
+    clause that invokes it before that, in the activation of its range, fails (F-undefined-value, naming the module)
+    and ends the program; (X167) so does one that invokes it through the head of a module it invokes (LB 3.6.2.b
+    applies the call in the head there).  The calls are tested before anything is invoked, in the order of LB's
+    search (a call of the clause, then the calls of the head of its module); a module invoked in the nest is no
+    application (3.6.2.d) and is not tested.  The engines may warn (W-before) where they see such an access: their
+    warnings are not judged.
 So the reference interpreter is judged like the compiled engines.  The programs have no input and no unbounded loop.
 
 Usage: mod-gen.py --build STAGE0 [--kind ranges|publicized] [--seed N] [--count N] [--engines e2,e3,e3opt,e4] [--jobs N]
@@ -905,17 +908,22 @@ class Model:
             elif k == "mproc": ma.procs[it[2]] = (("proc", it[2], it[3], it[4]), ma)
             elif k == "mstmt": self.stmt(it[1], ma)
         nest[m] = obj; self.pending.append(obj); made.append(obj)
-    def defined(self, m, a):
+    def defined(self, m, a, seen):
         """(X153) a module of a range named by an access clause whose definition is not elaborated in the activation of its
-        range: the program fails there (the names of the clause are tested before anything is invoked)"""
-        d = self.decl[m]
-        if d.packet or m in a.nest: return
-        try: da = a.decl_act(m)
-        except Exception: da = a.env[d.outer].act
-        if m not in da.elab: raise Undefined(m)
+        range: the program fails there (the names of the clause are tested before anything is invoked).  (X167) the
+        modules the clause invokes through the heads of the modules it invokes are tested as well, behind the module
+        whose head calls them (LB 3.6.2.b); a module invoked in the nest, or met before in this search, is not"""
+        if m in a.nest or m in seen: return
+        seen.add(m); d = self.decl[m]
+        if not d.packet:
+            try: da = a.decl_act(m)
+            except Exception: da = a.env[d.outer].act
+            if m not in da.elab: raise Undefined(m)
+        for _, h in d.head: self.defined(h, a, seen)
     def access(self, e, a):
         nest = dict(a.nest); mark = len(self.pending); made = []
-        for m in e[1]: self.defined(m, a)
+        seen = set()
+        for m in e[1]: self.defined(m, a, seen)
         try:
             for m in e[1]: self.invoke(m, nest, a, made)
             self.note("access clause elaborated, invoking %d" % min(len(made), 4))

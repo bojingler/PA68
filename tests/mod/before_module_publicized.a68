@@ -1,0 +1,5 @@
+COMMENT before_module_publicized - (X167; D80) a module publicized by the module of a packet, whose head calls a module of
+  that prelude, accessed outside the packet's text: the prelude is done there, so nothing is tested (the mark of the
+  declaration lies in the packet's routine, out of reach), and the program runs, although a branch not taken in the
+  prelude (tests/mod/headpub.a68) makes the head's call one that may come before the definition (the warning). COMMENT
+ACCESS Headpub (ACCESS Sigma (print (("s is ", whole (s, 0), new_line))))

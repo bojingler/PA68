@@ -1,0 +1,15 @@
+COMMENT before_heads - (X167; D80) which calls of modules declared in a range the effects pass tests for the elaboration
+  of their declarations (the dump's "tested" lines; the warnings in before_heads.diag): a call through which an access
+  clause invokes the module (m1's Sigma, m2's outer Alpha and Beta) and a call in the head of a module (Sigma's Alpha),
+  which LB 3.6.2.b applies where a clause invokes that module.  Not tested: m2's inner Alpha, invoked in the nest by
+  the outer clause (3.6.2.d: found as invoked, its declaration is not applied), which X153 tested.  Not run (the calls
+  before the declarations would fail). COMMENT
+BEGIN
+  PROC m1 = INT: ACCESS Sigma (s);
+  PROC m2 = INT: ACCESS Alpha (ACCESS Alpha, Beta (mp + b));
+  INT a = m1 + m2;
+  MODULE Sigma = ACCESS Alpha DEF PUB INT s = mp + 1; SKIP FED;
+  MODULE Alpha = DEF PUB INT mp = 7; SKIP FED;
+  MODULE Beta = DEF PUB INT b = 1; SKIP FED;
+  print ((whole (a, 0), new_line))
+END

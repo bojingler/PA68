@@ -7,7 +7,13 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-29
 
-- **X166**: the operators of the Report's standard prelude that PA/68 lacked: `UP` as the power of integers, reals
+- **X167**: D80 at the calls of modules as Lindsey and Boom take them (LB 3.6.2.b, d): an access clause applies the
+  declaration of a module of a range only where it invokes the module through that call, also through the head of a
+  module it invokes. A call of a module the clause found invoked in its nest was tested and failed where the clause
+  invoked another module beside it (V13's finding: generated programs of seeds 2815, 2817 and 2819), and a module
+  invoked through a head before its definition ran unseen; such a program now fails at the call in the head, before
+  anything is invoked. The models of both generators of module programs follow.
+- **X166** `07123f0`: the operators of the Report's standard prelude that PA/68 lacked: `UP` as the power of integers, reals
   and complex numbers (RR 10.2.3.3.p, 10.2.3.5.g, 10.2.3.7.t), `&` of bits and truth values with its priority 3
   (10.2.3.8.d, 10.2.3.2.b, 10.2.3.0.a), `LENG` and `SHORTEN` of complex numbers (10.2.3.7.n, o), and `^`, PA/68's
   spelling of the up symbol, for complex numbers and as the shift of bits (10.2.3.8.g), at every length. Found by a

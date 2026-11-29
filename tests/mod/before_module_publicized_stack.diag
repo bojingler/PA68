@@ -1,0 +1,1 @@
+tests/mod/headpub.a68:7:39: warning W-before: ALPHA (declared at 8:3) may be applied before its declaration is elaborated, through the module SIGMA (RR 4.8.2.b)

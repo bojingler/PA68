@@ -1,0 +1,3 @@
+fail_before_module_head_order.a68:7:18: warning W-before: SIGMA (declared at 8:3) may be applied before its declaration is elaborated, through the routine early (RR 4.8.2.b)
+fail_before_module_head_order.a68:7:18: warning W-before: ALPHA (declared at 9:3) may be applied before its declaration is elaborated, through the routine early (RR 4.8.2.b)
+fail_before_module_head_order.a68:5:28: error F-undefined-value: the module SIGMA is applied before its declaration is elaborated in task main

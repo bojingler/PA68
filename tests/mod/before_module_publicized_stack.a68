@@ -1,0 +1,7 @@
+COMMENT before_module_publicized_stack - (X167; D80) before_module_publicized.a68 with the module of the packet on the stack
+  (its access clause stands in a loop): the access of Sigma outside the packet's text lies in the continuation of that
+  clause, where the routine of the packet, which holds the mark of Alpha's declaration, is not on the static chain; the
+  prelude is done there, so nothing is tested, and the program runs twice (tests/mod/headpub.a68). COMMENT
+BEGIN
+  TO 2 DO ACCESS Headpub (ACCESS Sigma (print (("s is ", whole (s, 0), new_line)))) OD
+END

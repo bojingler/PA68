@@ -1,0 +1,4 @@
+before_heads.a68:10:11: warning W-before: SIGMA (declared at 11:3) may be applied before its declaration is elaborated, through the routine m1 (RR 4.8.2.b)
+before_heads.a68:10:16: warning W-before: ALPHA (declared at 12:3) may be applied before its declaration is elaborated, through the routine m2 (RR 4.8.2.b)
+before_heads.a68:10:11: warning W-before: ALPHA (declared at 12:3) may be applied before its declaration is elaborated, through the routine m1 (RR 4.8.2.b)
+before_heads.a68:10:16: warning W-before: BETA (declared at 13:3) may be applied before its declaration is elaborated, through the routine m2 (RR 4.8.2.b)

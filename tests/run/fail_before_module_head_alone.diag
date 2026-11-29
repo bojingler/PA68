@@ -1,0 +1,2 @@
+fail_before_module_head_alone.a68:11:32: warning W-before: ALPHA (declared at 12:3) may be applied before its declaration is elaborated, through the module SIGMA (RR 4.8.2.b)
+fail_before_module_head_alone.a68:6:25: error F-undefined-value: the module ALPHA is applied before its declaration is elaborated in task main

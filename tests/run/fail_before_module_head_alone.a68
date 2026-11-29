@@ -1,0 +1,19 @@
+COMMENT fail_before_module_head_alone - (X167; D80) fail_before_module_head.a68 with a postlude whose access clause
+  invokes nothing beside the module invoked in its nest: the failure is the same, at the call in the head.  Until
+  X167 this program ran (the clause took the static path, which tested nothing) where its neighbour failed in the
+  postlude. COMMENT
+BEGIN
+  MODULE Sigma = ACCESS Alpha DEF
+    print (("+Sigma ", whole (mp, 0), new_line))
+  POSTLUDE
+    print (("-Sigma ", whole (ACCESS Alpha (mp + 1), 0), new_line))
+  FED;
+  print (("T1 ", whole (ACCESS Sigma (2), 0), new_line));
+  MODULE Alpha = DEF
+    print (("+Alpha ", whole (0, 0), new_line));
+    PUB INT mp = 7
+  POSTLUDE
+    print (("-Alpha ", whole (0, 0), new_line))
+  FED;
+  print (("T2 ", whole (3, 0), new_line))
+END

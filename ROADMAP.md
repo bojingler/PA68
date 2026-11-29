@@ -455,8 +455,13 @@ to take part; `main` takes changes through pull requests).
 - What X153 leaves of D80 (an application before its declaration is elaborated): a mode whose bound is a routine of its own
   applied through the declarer of another mode declaration (`MODE Pair = STRUCT ([1 : 2] INT a, Arr b)` applied
   before `Arr` is declared) is not looked at: no warning, no failure, the routine of the bound is made where it is
-  applied (`plan/scratch/x153/t4/p_mode_inner.a68`); and a module invoked by the head of another module.  A module
-  declared in a range of a session's input is refused anyway (`E-MOD-15`).
+  applied (`plan/scratch/x153/t4/p_mode_inner.a68`).  A module declared in a range of a session's input is refused
+  anyway (`E-MOD-15`).  The order of the tests at an access clause (X167): every call through which the clause
+  invokes a module of a range, those in the heads included, is tested before anything is invoked, where LB 3.6.2.b
+  takes the indication of a later call only when the modules of the earlier calls have been invoked (in
+  `ACCESS A, B` with B not made yet, A's prelude runs before the failure by LB; every engine and both models of the
+  generators of module programs fail before it).  To change in `early_tests` of the lowering and in the models of
+  `tests/tools/mod-gen.py` and `modpub.py` together.
 - What a program's start costs, the rest. X96 measured a start part by part (`doc/native.md`, "What a start
   costs"): a program that prints one line took 2.50 ms and 1756 page faults where a C program that does nothing
   takes 0.21 ms and 58, and 2.1 ms of that was the start of the runtime core, which this item had not named (it

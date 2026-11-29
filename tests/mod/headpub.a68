@@ -1,0 +1,12 @@
+COMMENT a module of tests/mod/before_module_publicized.a68: it publicizes Sigma, whose head calls Alpha of this prelude;
+  a branch not taken accesses Sigma before Alpha's definition COMMENT
+MODULE Headpub =
+DEF
+  PUB MODULE Sigma = ACCESS Alpha DEF PUB INT s = mp + 1; print (("+Sigma", new_line)) FED;
+  INT n = 1;
+  IF n = 2 THEN print ((whole (ACCESS Sigma (s), 0), new_line)) FI;
+  MODULE Alpha = DEF PUB INT mp = 7; print (("+Alpha", new_line)) FED;
+  print (("+Headpub", new_line))
+POSTLUDE
+  print (("-Headpub", new_line))
+FED

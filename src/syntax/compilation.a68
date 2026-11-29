@@ -97,10 +97,10 @@ DEF
     had the nodes copied twenty times for them.  One routine now, whose parts read the rows where they stand and
     find each fact once; a pass calls it once and takes the fields.  The parts keep their names and their texts:
     `module_nodes` (the field module_def), `named_modules` (named), `outer_modules` (outer), `invocations`
-    (invokes), `stack_modules` (stack); standard and session are what `environment_units` and `session_units`
+    (invokes, and calls beside its lists: X167), `stack_modules` (stack); standard and session are what `environment_units` and `session_units`
     above yield, by_access whether the modules are elaborated by the access clauses that invoke them; hidden (X136)
     which module calls name no module because a bold word of another kind declared in a range around them hides it. COMMENT
-  PUB MODE ModuleFacts = STRUCT (FLEX [1 : 0] BOOL standard, session, FLEX [1 : 0] INT module_def, named, outer, invokes, FLEX [1 : 0] BOOL stack, hidden, BOOL by_access);
+  PUB MODE ModuleFacts = STRUCT (FLEX [1 : 0] BOOL standard, session, FLEX [1 : 0] INT module_def, named, outer, invokes, calls, FLEX [1 : 0] BOOL stack, hidden, BOOL by_access);
   PUB PROC module_facts = ([] Unit units, [] Node nodes, [] STRING symbols) ModuleFacts:
     BEGIN INT nu = UPB units, nn = UPB nodes;
           COMMENT (M2d) The modules of the units.  A module is a module definition (`nk_module_def`): that of a packet, or one
@@ -260,11 +260,25 @@ DEF
                   outer
             END;
           [] INT outer = outer_modules;
+          COMMENT (X167) beside every entry of the lists of `invocations`, the module call through which the clause invokes
+            that module: a call of the clause, or a call in the head of the text of a module the clause invokes, which LB
+            3.6.2.b applies where it searches the first uninvoked module (AB 43 p. 33).  The row has the bounds of the
+            lists' entries (behind the nodes): calls[q + i] is the call of invokes[q + i] COMMENT
+          FLEX [1 : 0] INT invoked_calls;
           PROC invocations = [] INT:
             BEGIN INT cap := nn + 64, top := nn; REF [] INT row := HEAP [1 : cap] INT; FOR q TO cap DO row[q] := 0 OD;
+                  INT ccap := 64; REF [] INT callrow := HEAP [nn + 1 : nn + ccap] INT; FOR q FROM nn + 1 TO nn + ccap DO callrow[q] := 0 OD;
                   PROC put = (INT v) VOID:
                     BEGIN IF top = cap THEN REF [] INT bigger = HEAP [1 : 2 * cap] INT; FOR q TO top DO bigger[q] := row[q] OD; row := bigger; cap *:= 2 FI;
                           row[top +:= 1] := v
+                    END;
+                  PROC put_call = (INT c) VOID:   # (X167) the call of the entry put last #
+                    BEGIN WHILE top > nn + ccap DO
+                            REF [] INT bigger = HEAP [nn + 1 : nn + 2 * ccap] INT;
+                            FOR q FROM nn + 1 TO nn + ccap DO bigger[q] := callrow[q] OD; FOR q FROM nn + ccap + 1 TO nn + 2 * ccap DO bigger[q] := 0 OD;
+                            callrow := bigger; ccap *:= 2
+                          OD;
+                          callrow[top] := c
                     END;
                   IF by_access THEN
                     # the node around each node, from the roots: the parser leaves nodes behind that still name children they have
@@ -282,11 +296,11 @@ DEF
                         IF r /= 0 THEN INT c := first OF nodes[r]; WHILE c /= 0 DO IF kind OF nodes[c] = nk_module_name THEN found_invoked (named[c]) FI; c := next OF nodes[c] OD FI
                       FI;
                     INT count := 0;
-                    PROC invoke = (INT u) VOID:   # the first uninvoked module of a call of u: those of its own revelation before it #
+                    PROC invoke = (INT u, INT by) VOID:   # the first uninvoked module of a call by of u: those of its own revelation before it #
                       IF (u = 0 | FALSE | NOT invoked[u] AND NOT busy[u]) THEN
                         busy[u] := TRUE; INT r = revelation_of (u);
-                        IF r /= 0 THEN INT c := first OF nodes[r]; WHILE c /= 0 DO IF kind OF nodes[c] = nk_module_name THEN invoke (named[c]) FI; c := next OF nodes[c] OD FI;
-                        invoked[u] := TRUE; put (u); count +:= 1
+                        IF r /= 0 THEN INT c := first OF nodes[r]; WHILE c /= 0 DO IF kind OF nodes[c] = nk_module_name THEN invoke (named[c], c) FI; c := next OF nodes[c] OD FI;
+                        invoked[u] := TRUE; put (u); put_call (by); count +:= 1
                       FI;
                     FOR n TO nn DO
                       IF (kind OF nodes[n] = nk_access | (parent[n] = 0 | FALSE | kind OF nodes[parent[n]] /= nk_module_def) | FALSE) THEN
@@ -320,7 +334,7 @@ DEF
                           child := up; up := parent[up]
                         OD;
                         INT at = top + 1; put (0); count := 0;
-                        INT c := first OF nodes[n]; WHILE c /= 0 DO IF kind OF nodes[c] = nk_module_name THEN invoke (named[c]) FI; c := next OF nodes[c] OD;
+                        INT c := first OF nodes[n]; WHILE c /= 0 DO IF kind OF nodes[c] = nk_module_name THEN invoke (named[c], c) FI; c := next OF nodes[c] OD;
                         IF count = 0 THEN top := at - 1
                         ELSE row[at] := count;
                              FOR q FROM at + 1 TO at + count DO
@@ -332,6 +346,8 @@ DEF
                     OD
                   FI;
                   [1 : top] INT result; FOR q TO top DO result[q] := row[q] OD;
+                  # (X167; the places of the counts and the reasons behind the last entry lie beyond what put_call grew) #
+                  [nn + 1 : top] INT calls; FOR q FROM nn + 1 TO top DO calls[q] := (q <= nn + ccap | callrow[q] | 0) OD; invoked_calls := calls;
                   result
             END;
           [] INT invokes = invocations;
@@ -405,7 +421,7 @@ DEF
                   stack
             END;
           [] BOOL stack = stack_modules;
-          (standard, session, module_def, named, outer, invokes, stack, hidden, by_access)
+          (standard, session, module_def, named, outer, invokes, invoked_calls, stack, hidden, by_access)
     END;
   PUB PROC invokes_on_stack = ([] INT inv, [] BOOL stack, INT n) BOOL:
     (inv[n] = 0 | FALSE | stack[inv[inv[n] + 1]]);

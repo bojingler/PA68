@@ -1,0 +1,36 @@
+COMMENT before_module_head - (X167; D80) a module invoked through the head of another module behind its definition, and
+  a module invoked in the nest of an access clause by an outer clause: neither is applied before it is made.  The
+  postlude's ACCESS Alpha, Beta finds Alpha invoked for Sigma (3.6.2.d) and invokes Beta alone; the inner clause of
+  twice finds Gamma invoked by the outer one, also where a branch not taken calls twice before Gamma's definition (the
+  warning; the effects golden before_heads.a68 shows that such a call is not tested).  Expected: worked out from LB
+  3.6.2 (postludes in inverse order when the enclosed clause has yielded). COMMENT
+BEGIN
+  MODULE Beta = DEF
+    PUB INT bt = 100;
+    print (("+Beta ", whole (bt, 0), new_line))
+  POSTLUDE
+    print (("-Beta ", whole (bt, 0), new_line))
+  FED;
+  MODULE Sigma = ACCESS Alpha DEF
+    print (("+Sigma ", whole (mp, 0), new_line))
+  POSTLUDE
+    print (("-Sigma ", whole (ACCESS Alpha, Beta (mp + bt), 0), new_line))
+  FED;
+  MODULE Alpha = DEF
+    print (("+Alpha ", whole (0, 0), new_line));
+    PUB INT mp = 7
+  POSTLUDE
+    print (("-Alpha ", whole (0, 0), new_line))
+  FED;
+  print (("T1 ", whole (ACCESS Sigma (2), 0), new_line));
+  INT n = 1;
+  PROC twice = INT: ACCESS Gamma (ACCESS Gamma, Beta (g + bt));
+  IF n = 2 THEN print ((whole (twice, 0), new_line)) FI;
+  MODULE Gamma = DEF
+    print (("+Gamma", new_line));
+    PUB INT g = 5
+  POSTLUDE
+    print (("-Gamma", new_line))
+  FED;
+  print (("T2 ", whole (twice, 0), new_line))
+END

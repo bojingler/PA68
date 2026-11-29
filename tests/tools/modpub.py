@@ -21,7 +21,8 @@ never asks an engine:
     postludes are elaborated in inverse order when the enclosed clause has yielded;
   - (X153; D80 as the owner extended it) a module declared in a range (a serial clause, a module's prelude) is made where
     its definition is elaborated: an access clause that names it before that, and does not find it invoked, fails
-    (F-undefined-value) and ends the program; the call in the head of a module is not looked at (nor by the engines).
+    (F-undefined-value) and ends the program; (X167) so does one that invokes it through the head of a module it
+    invokes (LB 3.6.2.b), tested before anything is invoked, behind the module whose head calls it.
 Operands are taken left to right.
 
 `mutant (g, p)` gives a program once more with PUB taken from a publicized module of a unique indication that is
@@ -553,10 +554,15 @@ class Model:
                     for _ in range(enc[1]): s.block(enc[2], env)
                     return None
                 return s.block(enc[2] if s.expr(enc[1], env) > 0 else enc[3], env)
-            R = Fr(env); made = []
+            R = Fr(env); made = []; seen = set()
+            def defined(mv):   # (X167) and the modules it invokes through the heads of those it invokes, behind them (LB 3.6.2.b)
+                x, frm = mv; key = (x.uid, id(frm))
+                if key in seen or s.find_inv(env, key) is not None: return
+                seen.add(key)
+                if frm is not s.G and id(x) not in frm.elab: raise Undefined(x)
+                for (_, hn, _) in x.head: defined(s.find(frm, "mods", hn))
             for n in revs[i]:   # (X153) the names of the clause are tested before anything is invoked
-                x, frm = s.find(env, "mods", n); key = (x.uid, id(frm))
-                if frm is not s.G and id(x) not in frm.elab and s.find_inv(env, key) is None: raise Undefined(x)
+                defined(s.find(env, "mods", n))
             for n in revs[i]:
                 inv = s.need(s.find(env, "mods", n), env, R, made); s.reveal(R, inv)
             v = go(i + 1, R)

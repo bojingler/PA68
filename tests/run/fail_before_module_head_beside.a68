@@ -1,0 +1,13 @@
+COMMENT fail_before_module_head_beside - (X167; D80) the access clause invokes another module beside the one whose
+  heads reach the module not yet made, through two heads (Sigma's calls Tau, Tau's calls Alpha): the calls are
+  tested in the order of LB 3.6.2.b (Sigma, Tau, Alpha, then Beta) before anything is invoked, and the failure is at
+  the call in Tau's head.  Nothing of the clause is printed. COMMENT
+BEGIN
+  MODULE Beta = DEF PUB INT bt = 100; print (("+Beta", new_line)) FED;
+  MODULE Tau = ACCESS Alpha DEF PUB INT t = mp + 1; print (("+Tau", new_line)) FED;
+  MODULE Sigma = ACCESS Tau DEF PUB INT s = t + 1; print (("+Sigma", new_line)) FED;
+  print (("before", new_line));
+  print ((whole (ACCESS Sigma, Beta (s + bt), 0), new_line));
+  MODULE Alpha = DEF PUB INT mp = 7; print (("+Alpha", new_line)) FED;
+  print (("after", new_line))
+END

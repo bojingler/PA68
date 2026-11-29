@@ -1,0 +1,11 @@
+COMMENT fail_before_module_head_order - (X167; D80) a routine called before both definitions invokes Sigma, whose head
+  calls Alpha: LB 3.6.2.b takes Sigma's indication first, so the failure names Sigma, at the call of the clause, and
+  not Alpha at the call in the head. COMMENT
+BEGIN
+  PROC early = INT: ACCESS Sigma (s);
+  print (("before", new_line));
+  print ((whole (early, 0), new_line));
+  MODULE Sigma = ACCESS Alpha DEF PUB INT s = mp + 1; SKIP FED;
+  MODULE Alpha = DEF PUB INT mp = 7; SKIP FED;
+  print ((whole (early, 0), new_line))
+END

@@ -1,0 +1,12 @@
+COMMENT a module of tests/mod/fail_before_module_static.a68: its prelude invokes Sigma, whose head calls Alpha, before
+  Alpha's definition is elaborated COMMENT
+MODULE Headgap =
+DEF
+  print (("+Headgap", new_line));
+  MODULE Sigma = ACCESS Alpha DEF PUB INT s = mp + 1; SKIP FED;
+  PUB INT got = ACCESS Sigma (s);
+  MODULE Alpha = DEF PUB INT mp = 7; SKIP FED;
+  SKIP
+POSTLUDE
+  print (("-Headgap", new_line))
+FED

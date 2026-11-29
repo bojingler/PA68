@@ -1,0 +1,1 @@
+before_module_head.a68:28:32: warning W-before: GAMMA (declared at 29:3) may be applied before its declaration is elaborated, through the routine twice (RR 4.8.2.b)
