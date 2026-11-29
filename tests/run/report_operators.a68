@@ -1,0 +1,74 @@
+COMMENT The operators of the Revised Report's standard prelude that PA/68 lacked until X166, at every length: UP of
+  integers, reals and complex numbers, ^ of complex numbers and bits, & of bits and truth values with its priority, LENG
+  and SHORTEN of complex numbers.  The expected output is worked out apart (plan/scratch/x166/make_tests.py) COMMENT
+BEGIN
+  # UP of an integer (RR 10.2.3.3.p, spread 067), at every length: a power, the least value as a power (-2 UP w - 1),
+    the power 0, ^ beside it; then the priority 8 against * (7) and a dyadic operator's left to right #
+  print ((whole (SHORT SHORT SHORT 3 UP 4, 0), " ", whole (- SHORT SHORT SHORT 2 UP 7, 0), " ", whole (SHORT SHORT SHORT 7 UP 0, 0), " ", whole (SHORT SHORT SHORT 2 ^ 5, 0), newline));
+  print ((whole (SHORT SHORT 3 UP 4, 0), " ", whole (- SHORT SHORT 2 UP 15, 0), " ", whole (SHORT SHORT 7 UP 0, 0), " ", whole (SHORT SHORT 2 ^ 5, 0), newline));
+  print ((whole (SHORT 3 UP 4, 0), " ", whole (- SHORT 2 UP 31, 0), " ", whole (SHORT 7 UP 0, 0), " ", whole (SHORT 2 ^ 5, 0), newline));
+  print ((whole (3 UP 4, 0), " ", whole (- 2 UP 63, 0), " ", whole (7 UP 0, 0), " ", whole (2 ^ 5, 0), newline));
+  print ((whole (LONG 3 UP 4, 0), " ", whole (- LONG 2 UP 127, 0), " ", whole (LONG 7 UP 0, 0), " ", whole (LONG 2 ^ 5, 0), newline));
+  print ((whole (LONG LONG 3 UP 4, 0), " ", whole (- LONG LONG 2 UP 127, 0), " ", whole (LONG LONG 7 UP 0, 0), " ", whole (LONG LONG 2 ^ 5, 0), newline));
+  print ((whole (2 * 3 UP 2, 0), " ", whole (2 UP 3 UP 2, 0), " ", whole (- 2 UP 2, 0), newline));
+  # UP of a real (RR 10.2.3.5.g): a power, a negative exponent, and at each format its end: the largest power of two and
+    the least number above zero (FP4: 4 and 0.5; FP8 E4M3: 256 and 2 ** -9; binary32, binary64 by float); the long reals
+    stay within binary64, which is what the first-stage reference interpreter has for them #
+  print ((fixed (SHORT SHORT SHORT 2.0 UP 2, 0, 1), " ", fixed (SHORT SHORT SHORT 0.5 UP 1, 0, 1), " ", fixed (SHORT SHORT SHORT 2.0 UP -1, 0, 1), " ", fixed (SHORT SHORT SHORT 1.5 ^ 1, 0, 1), newline));
+  print ((fixed (SHORT SHORT 2.0 UP 8, 0, 1), " ", fixed (SHORT SHORT 0.5 UP 9, 0, 9), " ", fixed (SHORT SHORT 1.5 UP 2, 0, 2), " ", fixed (SHORT SHORT 2.0 ^ -3, 0, 3), newline));
+  print ((float (SHORT 2.0 UP 127, 15, 7, 4), " ", float (SHORT 0.5 UP 149, 15, 7, 4), " ", fixed (SHORT 1.5 UP 2, 0, 2), " ", fixed (SHORT 2.0 ^ -3, 0, 3), newline));
+  print ((float (2.0 UP 1023, 15, 7, 4), " ", float (0.5 UP 1074, 15, 7, 4), " ", fixed (1.5 UP 3, 0, 3), " ", fixed ((-2.0) ^ -3, 0, 3), newline));
+  print ((fixed (LONG 2.0 UP 100, 0, 1), " ", fixed (LONG 0.5 UP 3, 0, 3), " ", fixed (LONG 1.5 UP 3, 0, 3), " ", fixed ((- LONG 2.0) ^ -3, 0, 3), newline));
+  print ((fixed (LONG LONG 2.0 UP 100, 0, 1), " ", fixed (LONG LONG 0.5 UP 3, 0, 3), " ", fixed (LONG LONG 1.5 UP 3, 0, 3), " ", fixed ((- LONG LONG 2.0) ^ -3, 0, 3), newline));
+  print ((fixed (2.0 * 3.0 UP 2, 0, 1), " ", fixed (- 2.0 UP 2, 0, 1), newline));
+  # UP and ^ of a complex number (RR 10.2.3.7.t): (1, 2) squared is (-3, 4); (1, 1) to the third is (-2, 2) and to the
+    minus first (0.5, -0.5), exact in every format, FP4 included #
+  PROC show = ([] STRING parts) VOID: (FOR i TO UPB parts DO print ((parts[i], (i < UPB parts | " " | ""))) OD; print (newline));
+  SHORT SHORT SHORT COMPL asss = SHORT SHORT SHORT 1.0 I SHORT SHORT SHORT 2.0, bsss = SHORT SHORT SHORT 1.0 I SHORT SHORT SHORT 1.0;
+  show ((fixed (RE (asss UP 2), 0, 1), fixed (IM (asss UP 2), 0, 1), fixed (RE (bsss ^ 3), 0, 1), fixed (IM (bsss ^ 3), 0, 1),
+         fixed (RE (bsss UP -1), 0, 1), fixed (IM (bsss UP -1), 0, 1)));
+  SHORT SHORT COMPL ass = SHORT SHORT 1.0 I SHORT SHORT 2.0, bss = SHORT SHORT 1.0 I SHORT SHORT 1.0;
+  show ((fixed (RE (ass UP 2), 0, 1), fixed (IM (ass UP 2), 0, 1), fixed (RE (bss ^ 3), 0, 1), fixed (IM (bss ^ 3), 0, 1),
+         fixed (RE (bss UP -1), 0, 1), fixed (IM (bss UP -1), 0, 1)));
+  SHORT COMPL as = SHORT 1.0 I SHORT 2.0, bs = SHORT 1.0 I SHORT 1.0;
+  show ((fixed (RE (as UP 2), 0, 1), fixed (IM (as UP 2), 0, 1), fixed (RE (bs ^ 3), 0, 1), fixed (IM (bs ^ 3), 0, 1),
+         fixed (RE (bs UP -1), 0, 1), fixed (IM (bs UP -1), 0, 1)));
+  COMPL aplain = 1.0 I 2.0, bplain = 1.0 I 1.0;
+  show ((fixed (RE (aplain UP 2), 0, 1), fixed (IM (aplain UP 2), 0, 1), fixed (RE (bplain ^ 3), 0, 1), fixed (IM (bplain ^ 3), 0, 1),
+         fixed (RE (bplain UP -1), 0, 1), fixed (IM (bplain UP -1), 0, 1)));
+  LONG COMPL along = LONG 1.0 I LONG 2.0, blong = LONG 1.0 I LONG 1.0;
+  show ((fixed (RE (along UP 2), 0, 1), fixed (IM (along UP 2), 0, 1), fixed (RE (blong ^ 3), 0, 1), fixed (IM (blong ^ 3), 0, 1),
+         fixed (RE (blong UP -1), 0, 1), fixed (IM (blong UP -1), 0, 1)));
+  LONG LONG COMPL alonglong = LONG LONG 1.0 I LONG LONG 2.0, blonglong = LONG LONG 1.0 I LONG LONG 1.0;
+  show ((fixed (RE (alonglong UP 2), 0, 1), fixed (IM (alonglong UP 2), 0, 1), fixed (RE (blonglong ^ 3), 0, 1), fixed (IM (blonglong ^ 3), 0, 1),
+         fixed (RE (blonglong UP -1), 0, 1), fixed (IM (blonglong UP -1), 0, 1)));
+  # & of bits (RR 10.2.3.8.d, spread 068) at every length, and its priority 3: above OR (2), below = (4); ^ as the shift
+    (10.2.3.8.g), a negative shift a shift to the right #
+  print ((whole (ABS (SHORT SHORT SHORT 2r01110000 & SHORT SHORT SHORT 2r00111100), 0), " ", whole (ABS (SHORT SHORT SHORT 16r0f OR SHORT SHORT SHORT 16r30 & SHORT SHORT SHORT 16r10), 0), " ",
+          whole (ABS (SHORT SHORT SHORT 16r1 ^ 5), 0), " ", whole (ABS (SHORT SHORT SHORT 16r10 ^ -2), 0), " ", (SHORT SHORT SHORT 16r3 & SHORT SHORT SHORT 16r5) = SHORT SHORT SHORT 16r1, newline));
+  print ((whole (ABS (SHORT SHORT 2r01110000 & SHORT SHORT 2r00111100), 0), " ", whole (ABS (SHORT SHORT 16r0f OR SHORT SHORT 16r30 & SHORT SHORT 16r10), 0), " ",
+          whole (ABS (SHORT SHORT 16r1 ^ 5), 0), " ", whole (ABS (SHORT SHORT 16r10 ^ -2), 0), " ", (SHORT SHORT 16r3 & SHORT SHORT 16r5) = SHORT SHORT 16r1, newline));
+  print ((whole (ABS (SHORT 2r01110000 & SHORT 2r00111100), 0), " ", whole (ABS (SHORT 16r0f OR SHORT 16r30 & SHORT 16r10), 0), " ",
+          whole (ABS (SHORT 16r1 ^ 5), 0), " ", whole (ABS (SHORT 16r10 ^ -2), 0), " ", (SHORT 16r3 & SHORT 16r5) = SHORT 16r1, newline));
+  print ((whole (ABS (2r01110000 & 2r00111100), 0), " ", whole (ABS (16r0f OR 16r30 & 16r10), 0), " ",
+          whole (ABS (16r1 ^ 5), 0), " ", whole (ABS (16r10 ^ -2), 0), " ", (16r3 & 16r5) = 16r1, newline));
+  print ((whole (ABS (LONG 2r01110000 & LONG 2r00111100), 0), " ", whole (ABS (LONG 16r0f OR LONG 16r30 & LONG 16r10), 0), " ",
+          whole (ABS (LONG 16r1 ^ 5), 0), " ", whole (ABS (LONG 16r10 ^ -2), 0), " ", (LONG 16r3 & LONG 16r5) = LONG 16r1, newline));
+  print ((whole (ABS (LONG LONG 2r01110000 & LONG LONG 2r00111100), 0), " ", whole (ABS (LONG LONG 16r0f OR LONG LONG 16r30 & LONG LONG 16r10), 0), " ",
+          whole (ABS (LONG LONG 16r1 ^ 5), 0), " ", whole (ABS (LONG LONG 16r10 ^ -2), 0), " ", (LONG LONG 16r3 & LONG LONG 16r5) = LONG LONG 16r1, newline));
+  # & of truth values (RR 10.2.3.2.b, spread 066): TRUE OR FALSE & FALSE is TRUE OR (FALSE & FALSE); FALSE & FALSE = FALSE is
+    FALSE & (FALSE = FALSE) #
+  print ((TRUE & TRUE, FALSE & TRUE, TRUE OR FALSE & FALSE, FALSE & FALSE = FALSE, newline));
+  # LENG and SHORTEN of complex numbers (RR 10.2.3.7.n, o), at every pair of lengths: each part lengthened or shortened, a
+    shortened part rounded to the nearest number of the shorter format (FP8 2.75 to FP4 3, binary64 0.1 to binary32) #
+  SHORT SHORT SHORT COMPL lsss = SHORT SHORT SHORT 1.5 I - SHORT SHORT SHORT 6.0; SHORT SHORT COMPL msss = SHORT SHORT 2.75 I - SHORT SHORT 1.375;
+  show ((fixed (RE LENG lsss, 0, 3), fixed (IM LENG lsss, 0, 3), fixed (RE SHORTEN msss, 0, 3), fixed (IM SHORTEN msss, 0, 3)));
+  SHORT SHORT COMPL lss = SHORT SHORT 2.75 I - SHORT SHORT 1.375; SHORT COMPL mss = SHORT 0.1 I - SHORT 448.0;
+  show ((fixed (RE LENG lss, 0, 7), fixed (IM LENG lss, 0, 7), fixed (RE SHORTEN mss, 0, 7), fixed (IM SHORTEN mss, 0, 1)));
+  SHORT COMPL ls = SHORT 0.1 I - SHORT 0.5; COMPL ms = 0.1 I - 0.5;
+  show ((fixed (RE LENG ls, 0, 15), fixed (IM LENG ls, 0, 1), fixed (RE SHORTEN ms, 0, 15), fixed (IM SHORTEN ms, 0, 1)));
+  COMPL lplain = 0.375 I - 1.25; LONG COMPL mplain = LONG 0.375 I - LONG 1.25;
+  show ((fixed (RE LENG lplain, 0, 3), fixed (IM LENG lplain, 0, 2), fixed (RE SHORTEN mplain, 0, 3), fixed (IM SHORTEN mplain, 0, 2)));
+  LONG COMPL llong = LONG 0.375 I - LONG 1.25; LONG LONG COMPL mlong = LONG LONG 0.375 I - LONG LONG 1.25;
+  show ((fixed (RE LENG llong, 0, 3), fixed (IM LENG llong, 0, 3), fixed (RE SHORTEN mlong, 0, 3), fixed (IM SHORTEN mlong, 0, 3)))
+END

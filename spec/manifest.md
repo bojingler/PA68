@@ -245,7 +245,13 @@ symbols.
 dyadic operator is a monad or nomad, optionally followed by one nomad, optionally followed
 by `:=` or `=:`. A monadic operator is a monad optionally followed by a nomad. `=` alone is
 the equals symbol; `:=`, `:=:` and `:/=:` are not operators. The bold alternatives `IS`,
-`ISNT` and `AT` (`@`) are recognised.
+`ISNT` and `AT` (`@`) are recognised. The standard prelude declares every operator of RR 10.2.3 and 10.2.4
+in the representations of its symbols that are worthy characters or bold words (`&` and `AND`, `~` and
+`NOT`, `/=` and `NE`, `%*` and `MOD`, `+*` and `I`, ...), and `^` as PA/68's own spelling of the up symbol
+beside `**` and `UP` (or `UP` and `SHL` for bits) wherever the Report declares that symbol (10.2.3.3.p,
+10.2.3.5.g, 10.2.3.7.t, 10.2.3.8.g; X166, `make check-operators`). An operator takes operands of one
+length, as the Report declares it: `LONG INT` times `INT` is no formula, nor `LONG INT` plus `LONG LONG INT`,
+although the platform represents the two alike (decision D102).
 
 4.7 **gnu-compatibility mode.** Only when explicitly enabled, and never under either PA/68
 profile, the lexer additionally accepts: radix-10 bits denotations, nestable `NOTE … ETON`

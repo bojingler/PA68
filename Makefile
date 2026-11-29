@@ -33,7 +33,7 @@ SEMA_DEPS    := $(S0)/modes.o $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.
 
 vpath %.a68 src/sysio src/lex src/boot src/syntax src/sema src/ir src/engine src/backend src/driver rt/core
 
-.PHONY: all stage0 runtime check-install chartables realconsts version check-version check check-one check-two print-checks check-generated check-dispatch check-limits check-start check-options check-skill check-codes check-writes check-repl check-jit check-jit-corpus check-math check-ffi fuzz-ffi check-workers check-par fuzz-par check-modgen fuzz-mod check-modlife fuzz-modlife fuzz-trims check-mcts check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf classification check-purity check-fp check-fp-stage1 check-lib clean
+.PHONY: all stage0 runtime check-operators check-install chartables realconsts version check-version check check-one check-two print-checks check-generated check-dispatch check-limits check-start check-options check-skill check-codes check-writes check-repl check-jit check-jit-corpus check-math check-ffi fuzz-ffi check-workers check-par fuzz-par check-modgen fuzz-mod check-modlife fuzz-modlife fuzz-trims check-mcts check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf classification check-purity check-fp check-fp-stage1 check-lib clean
 all: stage0 runtime
 stage0: $(addprefix $(S0)/,$(PROGRAMS)) | $(O)/share/pa68/prelude $(O)/share/pa68/lib
 # (X134) the build directory has an installation's layout where its tools look for their standard prelude: from
@@ -754,7 +754,7 @@ check-version: stage0 runtime
 # target is placed by what the halves take (V11: in a validation the first took 12 minutes and the second 6 until
 # check-lib went to the second).
 CHECKS_ONE := check-style check-version check-prelude check-generated check-dispatch check-limits check-start check-options check-skill check-codes check-writes check-ffi check-repl check-jit check-mcts check-dwarf check-purity check-fuzz
-CHECKS_TWO := check-install check-lex check-boot check-syntax check-modes check-ident check-coerce check-scope check-effects check-ir check-run check-self check-c check-native check-native-run check-par check-modgen check-modlife check-gc check-fp check-opt check-lib
+CHECKS_TWO := check-install check-lex check-boot check-syntax check-modes check-ident check-coerce check-operators check-scope check-effects check-ir check-run check-self check-c check-native check-native-run check-par check-modgen check-modlife check-gc check-fp check-opt check-lib
 check: $(CHECKS_ONE) $(CHECKS_TWO)
 check-one: $(CHECKS_ONE)
 check-two: $(CHECKS_TWO)
@@ -1033,6 +1033,12 @@ check-coerce: $(S0)/pa68coerce
 > python3 tests/tools/golden-check.py --tool $(S0)/pa68coerce --ext .coerce --flags "--standard rt/prelude/standard.a68" tests/coerce
 > python3 tests/tools/corpus-check.py --tool $(S0)/pa68coerce --prereq $(PREREQ) --flags "--standard rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/coerce/corpus-allow.txt --jobs $(CHECK_JOBS)
+
+# (X166) the operators of the Report's standard prelude (RR 10.2.3, 10.2.4, 10.2.1.n, o) and its constants and functions
+# (10.2.1, 10.2.3.12), at every length in every representation PA/68 has: each with the Report's operand modes, yield
+# and priority, through the front end; first the checker on copies of the prelude with one defect each
+check-operators: $(S0)/pa68coerce
+> python3 tests/tools/operators-check.py --self-test --tool $(S0)/pa68coerce --standard rt/prelude/standard.a68 --out $(S0)/operators
 
 check-ident: $(S0)/pa68ident
 > python3 tests/tools/golden-check.py --tool $(S0)/pa68ident --ext .ident --flags "--standard rt/prelude/standard.a68" tests/ident

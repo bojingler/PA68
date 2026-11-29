@@ -7,7 +7,14 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-29
 
-- **X164**: the session takes inputs of comments alone (the owner found that `pa68i` refused a line that held
+- **X166**: the operators of the Report's standard prelude that PA/68 lacked: `UP` as the power of integers, reals
+  and complex numbers (RR 10.2.3.3.p, 10.2.3.5.g, 10.2.3.7.t), `&` of bits and truth values with its priority 3
+  (10.2.3.8.d, 10.2.3.2.b, 10.2.3.0.a), `LENG` and `SHORTEN` of complex numbers (10.2.3.7.n, o), and `^`, PA/68's
+  spelling of the up symbol, for complex numbers and as the shift of bits (10.2.3.8.g), at every length. Found by a
+  sweep of every operator of RR 10.2.3 and 10.2.4 in every representation at every length, which is now `make
+  check-operators` (operand modes, yield and priority through the front end). Operators of mixed lengths stay
+  refused, `LONG` with `LONG LONG` too (D102).
+- **X164** `62c5ff4`: the session takes inputs of comments alone (the owner found that `pa68i` refused a line that held
   nothing but `# ... #`): such an input is passed over as a blank one, an input of pragmats alone is read with a `SKIP`
   behind them (so `PR check no-overflow PR` alone takes effect), and a comment, a pragmat or a format text left open at
   the end of a line goes on on the next line, as an open bracket does, on both session engines. The last input is run

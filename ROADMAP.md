@@ -109,6 +109,9 @@ to take part; `main` takes changes through pull requests).
   record, Foundation §0.3), a session in the Report profile (`pa68i --report` reads a FILE only), the module facility
   in the Report profile (`spec/modules.md` §1 allows it, `--report` disables it) and the imports across profiles
   (`E-LEX-1`, `E-MOD-5`) wait for separate compilation.
+- What the check of the Report's operators holds as known (X166, `make check-operators`): `L next random` (RR
+  10.2.3.12.k) at the lengths other than the plain one; the plain generator (10.5.1) is there. A real at FP4 or FP8
+  below 1 that is "uniformly distributed" needs a design first (FP4 holds 0 and 0.5 there).
 - What the conformance statement found (X152, `spec/conformance.md` section 13), none of it repaired there: one
   program run for every row, where it disagreed with a document the row says what the run does. The four
   disagreements of the manifest with the engines are decided (D94 to D97) and settled (X161, X162, X163, X157).

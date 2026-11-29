@@ -1,0 +1,27 @@
+COMMENT An operator takes operands of one length, as the Report declares it (RR 10.2.3: one L to an operator), and a value
+  is not lengthened in a strong position (RR 6.5.1.a: widening keeps the size).  LONG and LONG LONG are two modes, each
+  with its own operators, although the platform represents them alike (the owner's decision D102); LENG and SHORTEN
+  convert between them.  Every application below is refused COMMENT
+BEGIN
+  LONG INT x = LONG 2; INT i = 3; LONG LONG INT y = LONG LONG 4; SHORT INT k = SHORT 5;
+  LONG REAL r = LONG 1.5; REAL s = 2.5; LONG LONG REAL q = LONG LONG 0.5;
+  LONG COMPL z = LONG 1.0 I LONG 2.0; COMPL w = 1.0 I 2.0; LONG LONG COMPL u = LONG LONG 1.0 I LONG LONG 1.0;
+  LONG BITS b = LONG 16r1; BITS c = 16r1; LONG LONG BITS d = LONG LONG 16r1;
+  LONG INT v := LONG 0;
+  print ((whole (x * i, 0), newline));
+  print ((whole (x + y, 0), newline));
+  print ((whole (i - k, 0), newline));
+  print ((fixed (r * s, 0, 1), newline));
+  print ((r < q, newline));
+  print ((fixed (x / s, 0, 1), newline));
+  print ((z * w, newline));
+  print ((z + u, newline));
+  print ((z + s, newline));
+  print ((b & c, newline));
+  print ((b = d, newline));
+  print ((whole (x UP y, 0), newline));
+  v +:= i;
+  LONG LONG REAL zero := 0;
+  LONG INT big := i;
+  SKIP
+END

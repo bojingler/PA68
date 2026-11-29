@@ -295,7 +295,9 @@ Each of these has its example, with what PA/68 says, in `reference/traps.md`.
   misses a constituent does nothing for it (`W-conformity`); `OUT SKIP` says the omission is meant.
 - Operators: a symbol that begins with `<`, `>`, `/`, `=` or `*` is dyadic (`E-ID-6`); two of one symbol in one
   range take operands that are not firmly related (`E-ID-7`); a priority is one digit from 1 to 9 (`E-SYN-40`). In
-  one range a bold word is a mode, a module or an operator, one of them.
+  one range a bold word is a mode, a module or an operator, one of them. The Report's operators are there in
+  their ASCII spellings at every size: the power `**`, `UP` or `^`, `&` or `AND`, `~` or `NOT`, `%` or `OVER`,
+  `%*` or `MOD`, `+*` or `I`; an operator takes operands of one size (`LONG INT` times `INT` is `E-MODE-127`).
 - A brief choice clause is of one kind all through: an integral enquiry chooses among two units at least
   (`(k | a, b | c)`; `E-MODE-143`).
 - Rows: the number of elements is `ELEMS a`, never `UPB a - LWB a + 1` (it wraps for bounds far apart, and a row

@@ -148,6 +148,13 @@ way back. `LONG LONG INT` is as wide as `LONG INT` but another mode: `LENG` make
 BEGIN LONG INT x := 1; SKIP END
 ```
 
+An operator takes operands of one size, as the Report declares it: lengthen the shorter one first (`LENG` and
+`SHORTEN` take complex numbers too).
+
+```algol68 refused E-MODE-127
+BEGIN LONG INT x = LONG 2; INT i = 3; print ((whole (x * i, 0), newline)) END
+```
+
 ```algol68 program
 BEGIN
   INT i = 3;

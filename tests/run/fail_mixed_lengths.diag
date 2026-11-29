@@ -1,0 +1,15 @@
+fail_mixed_lengths.a68:11:20: error E-MODE-127: no declaration of operator * applies to LONG INT and INT
+fail_mixed_lengths.a68:12:20: error E-MODE-127: no declaration of operator + applies to LONG INT and LONG LONG INT
+fail_mixed_lengths.a68:13:20: error E-MODE-127: no declaration of operator - applies to INT and SHORT INT
+fail_mixed_lengths.a68:14:20: error E-MODE-127: no declaration of operator * applies to LONG REAL and REAL
+fail_mixed_lengths.a68:15:13: error E-MODE-127: no declaration of operator < applies to LONG REAL and LONG LONG REAL
+fail_mixed_lengths.a68:16:20: error E-MODE-127: no declaration of operator / applies to LONG INT and REAL
+fail_mixed_lengths.a68:17:13: error E-MODE-127: no declaration of operator * applies to STRUCT (LONG REAL re, LONG REAL im) and STRUCT (REAL re, REAL im)
+fail_mixed_lengths.a68:18:13: error E-MODE-127: no declaration of operator + applies to STRUCT (LONG REAL re, LONG REAL im) and STRUCT (LONG LONG REAL re, LONG LONG REAL im)
+fail_mixed_lengths.a68:19:13: error E-MODE-127: no declaration of operator + applies to STRUCT (LONG REAL re, LONG REAL im) and REAL
+fail_mixed_lengths.a68:20:13: error E-MODE-127: no declaration of operator & applies to LONG BITS and BITS
+fail_mixed_lengths.a68:21:13: error E-MODE-127: no declaration of operator = applies to LONG BITS and LONG LONG BITS
+fail_mixed_lengths.a68:22:20: error E-MODE-127: no declaration of operator UP applies to LONG INT and LONG LONG INT
+fail_mixed_lengths.a68:23:5: error E-MODE-127: no declaration of operator +:= applies to REF LONG INT and INT
+fail_mixed_lengths.a68:24:26: error E-MODE-110: INT cannot be coerced to LONG LONG REAL in a strong position
+fail_mixed_lengths.a68:25:19: error E-MODE-110: INT cannot be coerced to LONG INT in a strong position
