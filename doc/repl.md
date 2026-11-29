@@ -14,7 +14,11 @@ declaration for the inputs that follow (WP X6, `plan/x6_design.md`).
 ## How an input is treated
 
 - An input is read until its brackets balance (`BEGIN`/`END`, `IF`/`FI`, `CASE`/`ESAC`, `DO`/`OD`, `(`/`)`,
-  `[`/`]`); the continuation prompt is `. `. Blank inputs are ignored.
+  `[`/`]`) and no comment, pragmat or format text is left open at the end of its last line; the continuation prompt
+  is `. `. Blank inputs and inputs of comments alone are passed over. An input of pragmats alone is read as if a
+  `SKIP` stood behind them: `PR check no-overflow PR` on a line of its own does what it does in front of a unit. The
+  last input is run also where the standard input ends without a newline; an input that the end of the standard
+  input leaves unfinished (a bracket, a comment, a pragmat or a format text open) is told in one line and not run.
 - Each accepted input is the body of a module of the session (`MODULE Session k = DEF input; SKIP FED`); the
   whole session, preludes first, is analysed again for every input, so modes, identifications and the effects
   checks are exact, and the interpreter runs the new module with the frames of the earlier modules kept.

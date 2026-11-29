@@ -90,7 +90,7 @@ BEGIN
   { the program unit: trivial (in the dialect of the options: the last unit takes them), or the FILE }
   STRING program_text := (regime OF options = regime_supper | "begin skip end" | "BEGIN SKIP END") + newline_char, program_name := session_program;   { (the name says which it is: a session elaborates every module when it first appears, a program by its access clauses; a FILE gives its own name below) }
 
-  { ---- reading an input: lines until the brackets balance ---- }
+  { ---- reading an input: lines until the brackets balance and no comment, pragmat or format text is open ---- }
   PROC balance = (STRING text) INT:   { open brackets minus closed ones, by the lexer's tokens }
     BEGIN LEXRESULT lr = lex (text, options); INT depth := 0;
           FOR q FROM LWB tokens OF lr TO UPB tokens OF lr DO
@@ -100,6 +100,19 @@ BEGIN
             FI
           OD;
           depth
+    END;
+  { (X164) the text ends inside a comment, a pragmat or a format text (the lexer's ends_inside) }
+  PROC left_open = (STRING text) BOOL: ends_inside (lex (text, options));
+  { the input goes on on the next line: a bracket is open, or a comment, a pragmat or a format text (X164) }
+  PROC goes_on = (STRING text) BOOL: (left_open (text) | TRUE | balance (text) > 0);
+  { (X164) what an input holds, by the lexer's tokens: 0 no token (white space and comments), 1 pragmats alone, 2 more }
+  PROC input_holds = (STRING text) INT:
+    BEGIN LEXRESULT lr = lex (text, options); INT holds := 0;
+          FOR q FROM LWB tokens OF lr TO UPB tokens OF lr DO
+            INT kd = kind OF (tokens OF lr)[q];
+            IF kd = tk_pragmat THEN holds := (holds < 1 | 1 | holds) ELIF kd /= tk_eof THEN holds := 2 FI
+          OD;
+          holds
     END;
   PROC blank = (STRING s) BOOL: BEGIN BOOL b := TRUE; FOR q FROM LWB s TO UPB s DO IF s[q] /= " " AND s[q] /= newline_char AND s[q] /= REPR 9 AND s[q] /= REPR 13 THEN b := FALSE FI OD; b END;
   BOOL eof := FALSE;
@@ -117,13 +130,13 @@ BEGIN
           OD;
           line
     FI;
-  PROC read_input = STRING:   { lines until the brackets balance; "" at the end of the input }
+  PROC read_input = STRING:   { lines until nothing is open at the end (goes_on); "" at the end of the input }
     BEGIN STRING text := ""; BOOL done := FALSE; BOOL first := TRUE;
           WHILE NOT done DO
             write_stdout ((first | prompt | more_prompt)); first := FALSE;
             STRING line = read_line;
             IF eof AND UPB line < LWB line THEN done := TRUE
-            ELSE text +:= line; IF eof OR balance (text) <= 0 THEN done := TRUE FI
+            ELSE text +:= line; IF eof OR NOT goes_on (text) THEN done := TRUE FI
             FI
           OD;
           text
@@ -277,7 +290,15 @@ BEGIN
   { ---- the loop ---- }
   WHILE NOT eof DO
     STRING input = read_input;
-    IF NOT eof AND NOT blank (input) THEN VOID (one_input (input, TRUE)) FI
+    IF NOT blank (input) THEN   { (X164) also the last input where the stream ends without a newline: it was dropped }
+      IF eof AND goes_on (input) THEN   { (X164) the end of the input in the middle of one: told, not run }
+        write_stderr ("pa68i: the input ends inside an unfinished input (a bracket, a comment, a pragmat or a format text is open); it is not run" + newline_char)
+      ELSE
+        { (X164) an input of comments alone is passed over as a blank one; one of pragmats alone is read with a SKIP
+          behind them, so that its pragmats are read (PR check LIST PR) and told (W-pragmat) as behind a unit }
+        CASE input_holds (input) + 1 IN SKIP, VOID (one_input (input + " SKIP", TRUE)), VOID (one_input (input, TRUE)) ESAC
+      FI
+    FI
   OD;
   write_stdout (newline_char);
   terminate (0)

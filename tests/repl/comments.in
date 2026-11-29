@@ -1,0 +1,23 @@
+INT a = 1 # behind a declaration #
+# a whole line #
+{ a brace comment }
+COMMENT a bold comment COMMENT
+CO a short one CO
+# one # { two } CO three CO
+print ((a, new_line)) # behind a unit #
+# a comment
+  over two lines #
+print ((2, new_line))
+COMMENT also over
+  two lines COMMENT print ((3, new_line))
+PR page PR
+PR page
+  PR
+max int + 1 = - max int - 1
+PR check no-overflow PR
+max int + 1 = - max int - 1
+FORMAT f = $ 3d,
+  l $
+printf ((f, 4))
+{ a comment # with a hash # inside }
+print ((5, new_line))

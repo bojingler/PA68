@@ -1,0 +1,13 @@
+> > > > > > >                   +1
+> . >                   +2
+> .                   +3
+> input 5:1:1: warning W-pragmat: a pragmat that the tools do not read is passed over (they read PR check LIST PR, PR link "name" PR, PR real exceptions ieee PR or trap, PR stop: revoke PR)
+
+> . input 6:1:1: warning W-pragmat: a pragmat that the tools do not read is passed over (they read PR check LIST PR, PR link "name" PR, PR real exceptions ieee PR or trap, PR stop: revoke PR)
+
+> input 7:1:9: error F-integral-overflow: integral overflow in + in task main
+> 
+> T
+> . > 004
+> >                   +5
+> 

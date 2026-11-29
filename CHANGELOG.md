@@ -7,18 +7,24 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-29
 
-- **X159**: the chunks of a loop are split again: a chunk of a loop that was cut runs in parts and gives the upper
+- **X164**: the session takes inputs of comments alone (the owner found that `pa68i` refused a line that held
+  nothing but `# ... #`): such an input is passed over as a blank one, an input of pragmats alone is read with a `SKIP`
+  behind them (so `PR check no-overflow PR` alone takes effect), and a comment, a pragmat or a format text left open at
+  the end of a line goes on on the next line, as an open bracket does, on both session engines. The last input is run
+  also where the standard input ends without a newline (it was dropped without a word), and one that the end of the
+  input leaves unfinished is told in one line.
+- **X159** `46eaa18`: the chunks of a loop are split again: a chunk of a loop that was cut runs in parts and gives the upper
   half of its rest away where a worker is hungry and the rest is worth two chunks by what its iterations cost there.
   A loop of 4096 iterations whose last 64 hold half its work: 0.64 s, now 0.11 s at sixteen workers; loops of even
   iterations as before.
-- **X158**: futures that nothing can reach (Foundation 8.6 b) are dropped from their queues, or stopped at their
+- **X158** `439aed4`: futures that nothing can reach (Foundation 8.6 b) are dropped from their queues, or stopped at their
   next cancellation point with what they made: the collection takes what the pool holds apart by the computation
   each part belongs to and keeps a future only as far as something else reaches it. While idle workers run
   futures, the pool asks for a collection every millisecond at the least (`PA68_REACH_NS`) and fifty times as long
   as the last one took; natively and in the session (C programs never collect). The fifth review's `sideloop`: 2.1
   s, now 0.9 s at four workers, 1.5 s, now 0.4 s at sixteen; 400 futures left behind holding a megabyte each: 411
   MB, now 20 MB.
-- **X160**: two leftovers of the pool's reworks. A task that is cancelled while it runs, in place, a future created
+- **X160** `cd31c63`: two leftovers of the pool's reworks. A task that is cancelled while it runs, in place, a future created
   outside the cancelled part gives that run of the future up: what the run made is cancelled with it, the future
   unwinds at its next cancellation point and is put back, pending, for whoever awaits it next (the task ended only
   when the future did, never where the future does not end). Under the collector's stress mode a collection is due

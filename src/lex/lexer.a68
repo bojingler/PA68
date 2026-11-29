@@ -141,6 +141,16 @@ DEF
 
   PUB PROC lex = ([] CHAR source, LEXOPTIONS options) LEXRESULT:
     BEGIN [1 : 0] STRING no_symbols; lex_more (source, options, no_symbols) END;
+  # whether the text ends inside a comment, a pragmat or a format text: the lexer has said that one is not closed
+    (X164: an input of a session goes on on the next line then, as one with an open bracket does) #
+  PUB PROC ends_inside = (LEXRESULT lr) BOOL:
+    BEGIN BOOL unclosed := FALSE;
+          FOR q FROM LWB diagnostics OF lr TO UPB diagnostics OF lr DO
+            STRING cd = code OF (diagnostics OF lr)[q];
+            IF cd = "E-LEX-102" OR cd = "E-LEX-103" OR cd = "E-LEX-106" THEN unclosed := TRUE FI
+          OD;
+          unclosed
+    END;
 
   # lex continuing a symbol table: the result's symbols start with the given ones #
   PUB PROC lex_more = ([] CHAR source, LEXOPTIONS options, [] STRING initial) LEXRESULT:
