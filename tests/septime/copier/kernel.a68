@@ -1,0 +1,5 @@
+COMMENT (M3, D99) a routine that calls the routine it is given: copied for it across objects as compiled whole (X84, X90) COMMENT
+MODULE KERNEL =
+DEF PUB PROC fold = (PROC (INT) INT f, INT n) INT: BEGIN INT s := 0; FOR i TO n DO s := (s + f (i)) MOD 1000003 OD; s END;
+    SKIP
+FED

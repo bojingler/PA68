@@ -1,0 +1,22 @@
+edge.a68:4:8: error F-bounds: index outside the bounds of the row in task main
+status 1
+-- comments beside the carried text, blanks at the end of its line: the old program object links with the new object
+edge.a68:4:8: error F-bounds: index outside the bounds of the row in task main
+status 1
+-- a blank before a carried token: it has moved, and the old program object is refused
+WRAP: error E-MOD-9: an object was compiled against another interface of module edge than its object given to the link: compile the objects that access it again
+status 1
+-- lines inserted above the carried text: the old program object is refused
+WRAP: error E-MOD-9: an object was compiled against another interface of module edge than its object given to the link: compile the objects that access it again
+status 1
+-- the program compiled again: the new line
+edge.a68:6:8: error F-bounds: index outside the bounds of the row in task main
+status 1
+-- the module compiled inside its directory: named as the whole program names it
+lib dir/edge.a68:4:8: error F-bounds: index outside the bounds of the row in task main
+status 1
+lib dir/edge.a68:4:8: error F-bounds: index outside the bounds of the row in task main
+status 1 (whole)
+-- the module compiled from outside its directory
+lib dir/edge.a68:4:8: error F-bounds: index outside the bounds of the row in task main
+status 1

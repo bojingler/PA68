@@ -1,0 +1,7 @@
+COMMENT (M3, X161) the primary of a call is elaborated before its parameters, across objects too COMMENT
+MODULE METER =
+DEF PUB INT seen := 0;
+    PUB PROC count = (INT k) INT: (seen := seen * 10 + k; k);
+    PUB PROC (INT) INT counter = count;
+    SKIP
+FED

@@ -1,0 +1,6 @@
+ACCESS SCAN
+BEGIN [1 : 9] INT row; FOR i TO 9 DO row[i] := i * i OD;
+      [1 : 7] INT other := (5, 6, 7, 8, 9, 10, 11);
+      INT acc := 1; weigh_into (row, acc);
+      print ((whole (acc, 0), " ", whole (weight (row, 3), 0), " ", whole (first (row, other), 0), " ", whole (weight (row[2 : 8], 1), 0), newline))
+END

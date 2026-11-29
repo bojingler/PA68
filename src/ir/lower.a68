@@ -85,7 +85,9 @@ DEF
       program's routine to what is invoked around the label; a jump to fin, and one to stop under PR stop: revoke PR,
       calls the prelude's routine that elaborates what is pending before the program stops. ---- COMMENT
     [] Unit all_units = units OF p;
-    ModuleFacts facts = module_facts (all_units, nodes, symbols);   # (found together, once: X99) #
+    ModuleFacts facts = module_facts (all_units, nodes, symbols, heads OF p);   # (found together, once: X99) #
+    [] BOOL external = external OF facts;   # (M3) the units read from interfaces #
+    BOOL linking = linking OF facts;        # (M3) the last unit is a packet compiled for linking #
     BOOL by_access = by_access OF facts;
     [] BOOL of_environment = standard OF facts;
     [] INT invokes = invokes OF facts;
@@ -110,7 +112,7 @@ DEF
       for the run), and its age is the frame's, which the engines make fresh where the module is invoked COMMENT
     [1 : nn] BOOL static_range; FOR q TO nn DO static_range[q] := FALSE OD;
     IF by_access OF facts THEN
-      FOR u TO UPB all_units - 1 DO
+      FOR u TO UPB all_units - (linking | 0 | 1) DO   # (M3: compiled for linking the last unit is a static module) #
         IF NOT (standard OF facts)[u] AND (u > UPB stack_unit | TRUE | NOT stack_unit[u]) THEN
           INT c := first OF nodes[root OF all_units[u]];
           WHILE c /= 0 DO
@@ -326,6 +328,7 @@ DEF
     # (MC29) the prelude's routine that writes the books of files left open on the stand back channel, and whether
       the program can have such a file at all: only then is the routine called where the program ends #
     INT books_decl := 0; BOOL books_used := FALSE;
+    INT stop_decl := 0, revoking_stop_decl := 0;   # (M3) pa68_stop, pa68_revoking_stop: a stop in a packet compiled for linking #
     INT nslots := 0;       # slots allocated so far #
     INT env_depth := 0;    # enter/leave nesting #
     COMMENT ---- the ages of environs (X30). The scope of a routine is that of its necessary environ (RR 7.2.2.c), which the
@@ -378,8 +381,39 @@ DEF
       routine whose frame holds the mark (outside, the continuations see what the prelude has elaborated) COMMENT
     [1 : (ndecls > 0 | ndecls | 1)] INT elab_slot, elab_routine; FOR q TO (ndecls > 0 | ndecls | 1) DO elab_slot[q] := elab_routine[q] := 0 OD;
     [1 : nn] INT elab_slot_md, elab_routine_md; FOR q TO nn DO elab_slot_md[q] := elab_routine_md[q] := 0 OD;   # (X153) the same per mode declaration #
+    COMMENT (M3, plan/m3_design.md 4.2, 6.1) the places of an external unit: every definition of an identity, a variable or
+      an operation in the outermost range of its module has, in the order of its position in the declarations packet,
+      the place k, which is slot k of the module's routine: the object's symbol pa68m_KEY_sK names that slot of its
+      frame.  The module's routine has the places as its first slots (preset_slots), whatever else it declares behind
+      them; the packet compiled for linking has its definitions so too, ranked by position among all of them: the writer
+      makes its places of the carried ones and maps the one to the other (link_places) COMMENT
+    [1 : ndecls + 1] INT place_of_decl; FOR d TO ndecls + 1 DO place_of_decl[d] := 0 OD;
+    [1 : UPB all_units + 1] INT places_of_unit; FOR u TO UPB all_units + 1 DO places_of_unit[u] := 0 OD;
+    [1 : nn + 1] INT preset_slots; FOR q TO nn + 1 DO preset_slots[q] := 0 OD;   # (indexed by routine, as depth_of_routine) #
+    FOR u TO UPB all_units DO
+      IF external[u] OR (linking AND u = UPB all_units) THEN   # (the packet compiled for linking: the writer ranks its definitions alike) #
+        INT body := 0; INT c := first OF nodes[root OF all_units[u]];
+        WHILE c /= 0 DO IF kind OF nodes[c] = nk_module_def THEN INT head = first OF nodes[c]; body := (head = 0 | 0 | next OF nodes[head]) FI; c := next OF nodes[c] OD;
+        INT lo = node_base OF all_units[u], hi = node_base OF all_units[u] + node_count OF all_units[u];
+        INT np := 0; [1 : ndecls + 1] INT ds;
+        FOR d TO ndecls DO
+          INT dn = node OF decls[d]; INT dk = kind OF decls[d];
+          IF dn > lo AND dn <= hi AND (dk = dk_identity OR dk = dk_variable OR dk = dk_operator) THEN
+            IF env_of_node[dn] = body AND body /= 0 THEN ds[np +:= 1] := d FI
+          FI
+        OD;
+        # the rank by position: insertion by the token of the defining node #
+        FOR i FROM 2 TO np DO
+          INT x = ds[i]; INT j := i;
+          WHILE (j > 1 | tok OF nodes[node OF decls[ds[j - 1]]] > tok OF nodes[node OF decls[x]] | FALSE) DO ds[j] := ds[j - 1]; j -:= 1 OD;
+          ds[j] := x
+        OD;
+        FOR i TO np DO place_of_decl[ds[i]] := i OD;
+        places_of_unit[u] := np
+      FI
+    OD;
     PROC declare_slot = (INT d) INT:
-      BEGIN IF slot_of_decl[d] = 0 THEN slot_of_decl[d] := new_slot; routine_of_decl[d] := cur FI; slot_of_decl[d] END;
+      BEGIN IF slot_of_decl[d] = 0 THEN slot_of_decl[d] := (place_of_decl[d] > 0 | place_of_decl[d] | new_slot); routine_of_decl[d] := cur FI; slot_of_decl[d] END;
     COMMENT the static links from the current routine up to routine r. A routine text is a child of the routine that owns
       its necessary environ (X31), not of the routine it stands in: what it reaches must lie on its own chain, and a
       declaration that does not is a fault of the necessary environ, reported here instead of read from a wrong frame COMMENT
@@ -1346,8 +1380,27 @@ DEF
       BEGIN STRING text = symbols[hole_name (n)];
             emit (io_foreign_object, mode_of_unit[n], hole_name (n), ((UPB text >= 1 | text[1] = "&" | FALSE) | 0 | 1), 0, n)
       END;
+    COMMENT (M3, 4.2) a hole of a declarations packet, `NEST PA68 "@pK facts"`: the value of place K of the module's object.
+      With the fact call it is a routine the object defines under pa68m_KEY_pK: a routine of the external module without
+      instructions, whose closure the declaration stores, so that a call of it is a direct call; every other value is
+      read from the place's slot, and its store here is the stub's (no emitter writes an external routine) COMMENT
+    PROC external_hole = (INT n) BOOL:
+      IF hole_name (n) < 1 THEN FALSE ELSE STRING s = symbols[hole_name (n)]; (UPB s >= 2 | s[1] = "@" | FALSE) FI;
+    PROC lower_external_hole = (INT n) INT:
+      BEGIN STRING s = symbols[hole_name (n)]; [] STRING facts = words_of_line (s);
+            BOOL calls := FALSE; FOR q FROM 2 TO UPB facts DO IF facts[q] = "call" THEN calls := TRUE FI OD;
+            INT m = mode_of_unit[n];
+            IF calls AND kind (m) = mk_proc THEN
+              INT r = new_routine (rk_routine, 0, n, m, cur); depth_of_routine[r] := depth_of_routine[cur] + 1;
+              # (M3) this closure is never made: the module's object elaborates the declaration and a program reads the
+                value through the slot's alias, with the module's own scope (scope1 is read by the scope pass); it names
+                the routine for the calls (the native and the C texts are the same whatever its scope says) #
+              emit (io_closure, m, r, 0, 2, n)
+            ELSE emit (io_skip, m, 0, 0, 0, n)
+            FI
+      END;
     PROC lower_hole = (INT n) INT:
-      (is_c_hole (n) | (is_c_object (n) | foreign_object (n) | foreign_routine (n))
+      (external_hole (n) | lower_external_hole (n) |: is_c_hole (n) | (is_c_object (n) | foreign_object (n) | foreign_routine (n))
        |: mode_of_unit[n] < 1 | emit (io_skip, int_mode, 0, 0, 0, n)   # (a hole the coercer has refused) #
        |: hole_name (n) < 1 | emit (io_skip, mode_of_unit[n], 0, 0, 0, n)   # (X69: one the parser found no name for, and has said so) #
        | hole_call (n, hole_name (n), 0, 0));
@@ -1748,7 +1801,8 @@ DEF
         BOOL revoking = (sym OF decls[d] > 0 | symbols[sym OF decls[d]] = "fin" | FALSE) OR stop_revoking;
         IF body_of_node[n] = 0 AND body_kind[n] = 0 THEN
           IF in_environment (all_units, of_environment, n) THEN SKIP   # (the prelude's own routine ends with the jump) #
-          ELIF revoking AND postludes_used THEN prelude_call (n, fin_decl, proc_void_mode, 0)   # (it writes the books too) #
+          ELIF revoking AND (postludes_used OR (linking AND fin_decl /= 0)) THEN prelude_call (n, fin_decl, proc_void_mode, 0)   # (it writes the books too; M3: in a packet compiled for linking always) #
+          ELIF linking AND stop_decl /= 0 THEN prelude_call (n, stop_decl, proc_void_mode, 0)   # (M3) the program says whether it revokes #
           ELIF books_used THEN prelude_call (n, books_decl, proc_void_mode, 0)
           FI
         FI;
@@ -2415,6 +2469,7 @@ DEF
       BEGIN Routine rt = routines[r]; INT n = node OF rt; INT k = kind OF rt;
             INT saved_cur = cur, saved_slots = nslots, saved_env = env_depth, saved_body = cur_body, saved_env_slot = cur_env_slot;
             cur := r; nslots := env_depth := cur_env_slot := 0;
+            IF r <= UPB preset_slots THEN nslots := preset_slots[r] FI;   # (M3) the places of an external module #
             INT first = ni + 1; INT np := 0;
             IF k = rk_routine AND stack_unit_of[r] /= 0 THEN
               COMMENT (M2c-2) a module on the stack.  Its prelude is elaborated with its environ left open: the
@@ -2542,6 +2597,15 @@ DEF
             ELSE # program or module: the clause; (MC29) where the particular program ends, the books left open are written #
               prepare_slots_body (n);
               IF k = rk_module THEN mark_prelude (r, n, TRUE) FI;   # (X138) #
+              # (M3) a program that says PR stop: revoke PR and reads interfaces notes it before any module is invoked #
+              IF r = main_routine AND stop_revoking AND NOT linking THEN
+                BOOL any := FALSE; FOR q TO UPB external DO IF external[q] THEN any := TRUE FI OD;
+                IF any THEN
+                  IF revoking_stop_decl = 0 THEN error (n, "E-IR-6", "the program reads interfaces, and the standard prelude given has no routine to note that its stop revokes (rt/prelude/modules.a68)")
+                  ELSE prelude_call (n, revoking_stop_decl, proc_void_mode, 0)
+                  FI
+                FI
+              FI;
               INT v = unit (n);
               IF k = rk_module THEN mark_prelude (r, n, FALSE) FI;
               IF books_used AND r = main_routine THEN prelude_call (n, books_decl, proc_void_mode, 0) FI;
@@ -2636,6 +2700,13 @@ DEF
       # (MC29) a file comes to the stand back channel through that channel's identifier or through chan of a file:
         a program whose text (the standard environment aside) applies neither has no book to write at its end #
       books_decl := prelude_decl ("pa68_books_left");
+      stop_decl := prelude_decl ("pa68_stop"); revoking_stop_decl := prelude_decl ("pa68_revoking_stop");
+      IF linking AND (stop_decl = 0 OR fin_decl = 0) THEN
+        error (0, "E-IR-6", "a packet compiled for linking, and the standard prelude given has no routines for a jump to stop or fin there (rt/prelude/modules.a68)")
+      FI;
+      FOR u TO UPB external DO   # (M3) an object compiled for linking that applies the stand back channel says so in its interface #
+        IF external[u] THEN FOR q TO UPB words_of_line (head_field ((heads OF p)[u], "uses")) DO IF words_of_line (head_field ((heads OF p)[u], "uses"))[q] = "books" THEN books_used := TRUE FI OD FI
+      OD;
       INT back_decl = prelude_decl ("stand_back_channel"), chan_decl = prelude_decl ("chan");
       IF books_decl /= 0 THEN
         FOR n TO nn WHILE NOT books_used DO
@@ -2654,7 +2725,7 @@ DEF
     FI;
     FOR u TO UPB units DO
       INT root = root OF units[u];
-      IF u = UPB units THEN
+      IF u = UPB units AND NOT linking THEN
         INT body := root;   # a program is a packet with one serial clause, or a module #
         INT ch := first OF nodes[root]; WHILE ch /= 0 DO IF kind OF nodes[ch] = nk_serial OR kind OF nodes[ch] = nk_module_def THEN body := ch FI; ch := next OF nodes[ch] OD;
         IF kind OF nodes[body] = nk_module_def THEN body := next OF nodes[first OF nodes[body]] FI;
@@ -2676,6 +2747,7 @@ DEF
               FI
             ELSE
               cur := outer; outer := define_routine (rk_module, sym OF nodes[ch], body, (invocable | proc_void_mode | 0));
+              IF external[u] OR (linking AND u = UPB units) THEN preset_slots[outer] := places_of_unit[u] FI;   # (M3) #
               IF invocable THEN
                 module_routine[u] := outer;
                 INT postlude = (body = 0 | 0 | next OF nodes[body]);
@@ -2695,7 +2767,33 @@ DEF
     OD;
     cur := 0;
     WHILE next_work < nwork DO next_work +:= 1; lower_routine (work[next_work]) OD;
-    (instrs[1 : ni], routines[1 : nr], extra[1 : nx], main, diags[1 : nd])
+    COMMENT (M3) what other objects read: in a compilation for linking every slot of the packet's module routine (its
+      places among them) and its postlude; in a compilation with external units what their objects use of the standard
+      environment, from the interfaces' uses (routines rN, slots sR:S; the books are taken above) COMMENT
+    INT kcap := 64, nk := 0; REF [] INT kept := HEAP [1 : kcap] INT;
+    PROC keep = (INT r, INT s) VOID:
+      BEGIN IF nk + 2 > kcap THEN REF [] INT more = HEAP [1 : 2 * kcap] INT; FOR q TO nk DO more[q] := kept[q] OD; kept := more; kcap *:= 2 FI;
+            kept[nk +:= 1] := r; kept[nk +:= 1] := s
+      END;
+    IF linking THEN
+      INT m = module_routine[UPB units]; main := m;
+      IF m > 0 THEN FOR s TO nslots OF routines[m] DO keep (m, s) OD FI;
+      IF postlude_routine[UPB units] > 0 THEN keep (postlude_routine[UPB units], 0) FI
+    FI;
+    FOR u TO UPB units DO
+      IF external[u] THEN
+        [] STRING uses = words_of_line (head_field ((heads OF p)[u], "uses"));
+        FOR q TO UPB uses DO
+          STRING w = uses[q];
+          IF (UPB w >= 2 | w[1] = "r" | FALSE) THEN keep (number_of_text (w[2 : UPB w]), 0)
+          ELIF (UPB w >= 4 | w[1] = "s" | FALSE) THEN
+            INT colon := 0; FOR j FROM 2 TO UPB w DO IF w[j] = ":" THEN colon := j FI OD;
+            IF colon > 2 THEN keep (number_of_text (w[2 : colon - 1]), number_of_text (w[colon + 1 : UPB w])) FI
+          FI
+        OD
+      FI
+    OD;
+    (instrs[1 : ni], routines[1 : nr], extra[1 : nx], main, diags[1 : nd], kept[1 : nk], nr)
   END;
   SKIP
 FED

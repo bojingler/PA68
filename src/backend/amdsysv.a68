@@ -67,9 +67,63 @@ DEF
             found
       END;
     PURE PROC unit_of_routine = (INT r) INT: BEGIN INT nd = node OF routines[r]; (nd >= 1 AND nd <= nn | unit_at (tok OF nodes[nd]) | 0) END;
-    PURE PROC own_routine = (INT r) BOOL: NOT pic OR unit_of_routine (r) >= first_unit;
+    { (M3) an object that is not the whole program: a packet compiled for linking writes its own unit only (the standard
+      environment and the units read from interfaces are other objects'); a program with external units names theirs.
+      A routine behind those the lowering made is the optimiser's copy (X84): the object that made it has it }
+    [] STRING heads = heads OF p;
+    BOOL linking = for_linking AND NOT pic;
+    PURE PROC ext_unit = (INT un) BOOL: (un >= 1 AND un <= UPB heads | external_head (heads[un]) | FALSE);
+    BOOL with_externals = BEGIN BOOL any := linking; FOR un TO UPB heads DO IF external_head (heads[un]) THEN any := TRUE FI OD; any END;
+    STRING own_key = (linking AND UPB units >= 1 | head_key_of (units, nodes, symbols, UPB units) | "");
+    PURE PROC unit_key = (INT un) STRING: (ext_unit (un) | head_field (heads[un], "key") | own_key);
+    INT lowered_n = lowered OF u;
+    PURE PROC ext_routine = (INT r) BOOL: (r > lowered_n | FALSE | ext_unit (unit_of_routine (r)));
+    PURE PROC own_routine = (INT r) BOOL:
+      IF r > lowered_n THEN TRUE
+      ELSE INT un = unit_of_routine (r);
+           (ext_unit (un) | FALSE |: linking | un = UPB units OR un = 0 | NOT pic OR un >= first_unit)
+      FI;
     PURE PROC sym_prefix = (INT r) STRING:
-      BEGIN INT un = unit_of_routine (r); (own_routine (r) | prefix |: un >= 1 AND un <= UPB unit_prefix | unit_prefix[un] | prefix) END;
+      BEGIN INT un = unit_of_routine (r);
+            (ext_routine (r) | "pa68m_" + unit_key (un) + "_"
+             |: linking | (own_routine (r) | "pa68m_" + own_key + "_" | "pa_")
+             | (own_routine (r) | prefix |: un >= 1 AND un <= UPB unit_prefix | unit_prefix[un] | prefix))
+      END;
+    { (M3) the module routine of a unit and the routine of its postlude (0: none), by their nodes }
+    PROC unit_body_node = (INT un) INT:
+      BEGIN INT body := 0; INT c := (un >= 1 AND un <= UPB units | first OF nodes[root OF units[un]] | 0);
+            WHILE c /= 0 DO IF kind OF nodes[c] = nk_module_def THEN INT head = first OF nodes[c]; body := (head = 0 | 0 | next OF nodes[head]) FI; c := next OF nodes[c] OD;
+            body
+      END;
+    [] INT module_of_unit_n = BEGIN [0 : UPB units] INT m; FOR un FROM 0 TO UPB units DO m[un] := 0 OD;
+                                     FOR r TO nr DO IF kind OF routines[r] = rk_module THEN INT un = unit_of_routine (r); IF un >= 1 AND un <= UPB units THEN m[un] := r FI FI OD;
+                                     m END;
+    [] INT postlude_of_unit_n = BEGIN [0 : UPB units] INT m; FOR un FROM 0 TO UPB units DO m[un] := 0 OD;
+                                      FOR un TO UPB units DO
+                                        INT b = unit_body_node (un); INT pl = (b = 0 | 0 | next OF nodes[b]);
+                                        IF pl /= 0 THEN FOR r TO nr DO IF node OF routines[r] = pl AND kind OF routines[r] = rk_routine THEN m[un] := r FI OD FI
+                                      OD;
+                                      m END;
+    { (M3) the place of a routine of an external module: the slot of that module's routine into which its closure is stored }
+    [] INT ext_place_n = BEGIN [1 : nr + 1] INT pl; FOR r TO nr + 1 DO pl[r] := 0 OD;
+                               FOR mr TO nr DO
+                                 IF kind OF routines[mr] = rk_module AND ext_routine (mr) THEN
+                                   FOR i FROM first OF routines[mr] TO first OF routines[mr] + count OF routines[mr] - 1 DO
+                                     Instr in = instrs[i];
+                                     IF op OF in = io_st AND a OF in = 0 THEN
+                                       IF (c OF in >= 1 AND c OF in <= ni | op OF instrs[c OF in] = io_closure | FALSE) THEN
+                                         INT x = a OF instrs[c OF in]; IF x >= 1 AND x <= nr THEN pl[x] := b OF in FI
+                                       FI
+                                     FI
+                                   OD
+                                 FI
+                               OD;
+                               pl END;
+    INT packet_module = (linking | module_of_unit_n[UPB units] | 0), packet_postlude = (linking | postlude_of_unit_n[UPB units] | 0);
+    { (M3) positions of an object compiled for linking carry its key: node + key * 2^21 (the registry's tables are searched by
+      node, the program's own key is 0); a packet's nodes stay below 2^21 (E-MOD-21 in the writer).  A program keeps the
+      positions of the declarations of external units too: a carried text the optimiser put in place is its code }
+    INT node_key = (linking | key_number (own_key) * 2097152 | 0);
     PURE PROC lea_pieces = (STRING sym, BOOL own, STRING reg) [] STRING:   { the line loading a symbol's address into a register: PC relative, or the GOT entry of another object's }
       ((own | "        leaq " | "        movq "), sym, (own | "(%rip), " | "@GOTPCREL(%rip), "), reg);
     REF FLEX [] ModeEntry modes_n = modes OF t;
@@ -111,8 +165,20 @@ DEF
             o
       END;
     PURE PROC rname = (INT r) STRING:   { pa_rN, with the source identifier of a routine or module appended for debuggers (S5) }
-      sym_prefix (r) + "r" + w (r) + ((kind OF routines[r] = rk_routine OR kind OF routines[r] = rk_module) AND sym OF routines[r] > 0 | "_" + symbol_tag (symbols[sym OF routines[r]]) | "");
-    PURE PROC gname = (INT r) STRING: sym_prefix (r) + "g" + w (r);   { the frame of a module or the program, in .bss }
+      IF ext_routine (r) THEN   { (M3) a routine of another object: its symbol there }
+        INT un = unit_of_routine (r);
+        (kind OF routines[r] = rk_module | sym_prefix (r) + "module" |: r = postlude_of_unit_n[un] | sym_prefix (r) + "postlude"
+         |: ext_place_n[r] > 0 | sym_prefix (r) + "p" + w (ext_place_n[r]) | sym_prefix (r) + "x" + w (r))
+      ELIF linking AND r = packet_module AND r > 0 THEN "pa68m_" + own_key + "_module"
+      ELIF linking AND r = packet_postlude AND r > 0 THEN "pa68m_" + own_key + "_postlude"
+      ELSE sym_prefix (r) + "r" + w (r) + ((kind OF routines[r] = rk_routine OR kind OF routines[r] = rk_module) AND sym OF routines[r] > 0 | "_" + symbol_tag (symbols[sym OF routines[r]]) | "")
+      FI;
+    PURE PROC gname = (INT r) STRING:   { the frame of a module or the program, in .bss }
+      (ext_routine (r) OR (linking AND r = packet_module AND r > 0) | sym_prefix (r) + "g" | sym_prefix (r) + "g" + w (r));
+    { (M3) the symbol of slot k of a static frame of another object: an external module's place, a slot of the standard environment }
+    PURE PROC far_slot = (INT x, INT k) STRING:
+      (ext_routine (x) | sym_prefix (x) + "s" + w (k) | "pa_s" + w (x) + "_" + w (k));
+    PURE PROC slot_far = (INT x) BOOL: (x < 1 OR x > nr | FALSE | (kind OF routines[x] = rk_module | ext_routine (x) OR (linking AND NOT own_routine (x)) | FALSE));
     PURE PROC thunk_name = (INT i) STRING: prefix + "th" + w (i);   { the thunk of a task instruction, local to the object }
 
     { ---- frame layout: header, d, marks, envs, jump buffer, declaration slots, value slots ---- }
@@ -553,7 +619,7 @@ DEF
     { an attempt of a session (pic): what an input declares at its outer level a later input reads, and the emitter of
       this attempt cannot see that. The slots of a program or a module are never a register's then: an INT identity of
       one input read 0 in the next (`INT base = 10`, then `base`), found by the review of X34 }
-    IF pic THEN
+    IF pic OR linking THEN   { (M3) a packet compiled for linking: other objects read its module's slots }
       FOR r TO nr DO IF NOT is_activation (r) THEN FOR k TO nslots OF routines[r] DO outside_slot_n[slot_base_n[r] + k] := TRUE OD FI OD
     FI;
     { a load of the own frame whose uses all follow in its block before any store to the slot reads the slot directly (X3) }
@@ -979,8 +1045,11 @@ DEF
       compiler (X79: 167 MB for the 686 modes of a small program) }
     REF [] STRING symr = HEAP [1 : UPB symbols] STRING := symbols;
     ro (("        .section ", relro_section OF tg));   { constants and the descriptors, whose pointers are relocated }
+    { (M3) where each mode's descriptor stands in the read-only data: compiled for linking, only those named are kept }
+    [1 : nm + 1] INT desc_at, desc_end; FOR q TO nm + 1 DO desc_at[q] := desc_end[q] := 0 OD;
     FOR m TO nm DO
       IF canon OF modes_n[m] = m THEN   { VOID too: a union's constituent or a routine's result refers to it }
+        desc_at[m] := n OF rodata + 1;
         INT k = kind OF modes_n[m]; INT n = (k = mk_row | count OF modes_n[m] |: k = mk_struct OR k = mk_union | arity_of (m) | 0);
         INT fl = (flat (m) | 1 | 0) + (has_scope (m) | 2 | 0) + (is_flex (m) | 4 | 0) + (bounded (m) | 8 | 0);
         IF k = mk_struct OR k = mk_union THEN
@@ -993,14 +1062,15 @@ DEF
           FI
         FI;
         ro (("pa_name_", w (m), ":")); ro (("        .string ", REPR 34, quoted (spell_named (t, symr, m)), REPR 34));
-        ro ("        .balign 8"); IF NOT pic THEN ro (("        .globl ", desc (m))) FI; ro ((desc (m), ":"));
+        ro ("        .balign 8"); IF NOT pic AND NOT linking THEN ro (("        .globl ", desc (m))) FI; ro ((desc (m), ":"));
         ro (("        .long ", w (pa_kind (m)), ", ", w (csize (m)), ", ", w (calign (m)), ", ", w (n), ", ", w (fl), ", ", w ((k = mk_union | payload_of_union (m) | 0))));
         ro (("        .quad ", (k = mk_row OR k = mk_ref | desc (kid_of (m, 1)) | "0")));
         ro (("        .quad ", (deflexed_mode (m) /= m | desc (deflexed_mode (m)) | "0")));   { (a row or a structure with a flexible row inside: X128) }
         BOOL has_fields = k = mk_struct OR k = mk_union OR (k = mk_ref | kind OF modes_n[cm (kid_of (m, 1))] = mk_row OR kind OF modes_n[cm (kid_of (m, 1))] = mk_struct | FALSE);
         ro (("        .quad ", (has_fields | "pa_fields_" + w (m) | "0")));
         ro (("        .quad ", (k = mk_struct | "pa_offsets_" + w (m) | "0")));
-        ro (("        .quad pa_name_", w (m)))
+        ro (("        .quad pa_name_", w (m)));
+        desc_end[m] := n OF rodata
       FI
     OD;
     IF nm OF t /= nm THEN ro (("        .error ", REPR 34, "pa68: modes_n interned during descriptor emission", REPR 34)) FI;
@@ -1040,12 +1110,12 @@ DEF
       instructions that report the failure `implementation` at the routine's place, since a routine value is made of every
       declared routine where its declaration is elaborated.  In a session every routine is needed (and under --runtime,
       where this emitter writes no core: the runtime core is C text, whose emitter decides from its exports, X96) }
-    [] BOOL live = needed_routines (instrs, routines, extra, pic OR runtime_unit);
+    [] BOOL live = needed_routines (instrs, routines, extra, pic OR runtime_unit, kept OF u);
     BOOL some_left_out = BEGIN BOOL any := FALSE; FOR r TO nr DO IF NOT live[r] THEN any := TRUE FI OD; any END;
     PURE PROC stub_chunk = (INT r) RoutineText:
       BEGIN STRING name = rname (r); Text tx := new_text_sized (3 * UPB name + 128);   { (a buffer of its size: there are thousands of them) }
             emit (tx, ("        .text")); emit (tx, ("        .globl ", name)); emit (tx, ("        .type ", name, ", @function"));
-            emit (tx, (name, ":")); emit (tx, ("        movq $", w (node OF routines[r]), ", %rsi")); emit (tx, ("        jmp .Lleft_out"));
+            emit (tx, (name, ":")); emit (tx, ("        movq $", w (node OF routines[r] + node_key), ", %rsi")); emit (tx, ("        jmp .Lleft_out"));
             [1 : n OF tx] CHAR out; FOR q TO n OF tx DO out[q] := (buf OF tx)[q] OD;
             (out, "", "")
       END;
@@ -1070,8 +1140,8 @@ DEF
             (buf OF rodata)[n OF rodata +:= 1] := REPR 10
       END;
     { addresses across objects (X6b): a routine or frame of an earlier attempt and the runtime's variables through the GOT in pic mode }
-    PROC lea_routine = (INT x, STRING reg) VOID: line (lea_pieces (rname (x), own_routine (x), reg));
-    PROC lea_frame = (INT x, STRING reg) VOID: line (lea_pieces (gname (x), own_routine (x), reg));
+    PROC lea_routine = (INT x, STRING reg) VOID: line (lea_pieces (rname (x), own_routine (x) OR NOT pic, reg));
+    PROC lea_frame = (INT x, STRING reg) VOID: line (lea_pieces (gname (x), own_routine (x) OR NOT pic, reg));
     PROC lea_runtime = (STRING sym, STRING reg) VOID: line (lea_pieces (sym, NOT pic, reg));
     PROC tls_addr = (STRING name, STRING scratch) STRING:   { the operand of a thread-local variable of the runtime: local exec, or initial exec through scratch }
       IF pic THEN line (("        movq ", name, "@gottpoff(%rip), ", scratch)); "%fs:(" + scratch + ")" ELSE "%fs:" + name + "@tpoff" FI;
@@ -1447,7 +1517,7 @@ DEF
                 FI
               FI
             OD;
-            IF node >= 0 THEN line (("        movq $", w (node), ", ", int_regs[ni_ + 1])); ni_ +:= 1 FI;
+            IF node >= 0 THEN line (("        movq $", w (node + (node > 0 | node_key | 0)), ", ", int_regs[ni_ + 1])); ni_ +:= 1 FI;
             line (("        movl $", w (ns_), ", %eax"));
             line (("        call ", target));
             IF padded > 0 THEN line (("        addq $", w (padded), ", %rsp")) FI;
@@ -1576,6 +1646,11 @@ DEF
             ELIF primal THEN line ("        movq $0, 8(%r12)")
             ELIF (k = rk_module | age_from OF rt /= 0 | FALSE) THEN   { (M2e) behind another module of its access clause: that one's age (LB 3.6.2.c) }
               lea_frame (age_from OF rt, "%rcx"); line ("        movq 8(%rcx), %rax"); line ("        movq %rax, 8(%r12)")
+            ELIF linking AND r = packet_module THEN   { (M3) its invoker gives the leader's frame as its static link, or none }
+              STRING fresh = const_label, done = const_label;
+              line ("        testq %rdi, %rdi"); line (("        je ", fresh)); line ("        movq 8(%rdi), %rax"); line ("        movq %rax, 8(%r12)"); line (("        jmp ", done));
+              line ((fresh, ":")); STRING ctr = tls_addr ("pa_env_counter", "%rcx"); line (("        movq ", ctr, ", %rax")); line ("        incq %rax"); line (("        movq %rax, ", ctr)); line ("        movq %rax, 8(%r12)");
+              line ((done, ":"))
             ELSE STRING ctr = tls_addr ("pa_env_counter", "%rcx"); line (("        movq ", ctr, ", %rax")); line ("        incq %rax"); line (("        movq %rax, ", ctr)); line ("        movq %rax, 8(%r12)") FI;
             IF uses_environ THEN line ("        movl $0, 16(%r12)"); STRING dst = tls_addr ("pa_ds_top", "%rcx"); line (("        movq ", dst, ", %rax")); line (("        movq %rax, ", w (marks_off[r]), "(%r12)")); note_own (r) FI;
             { the zero pattern of the declaration slots that need one (the frame is zero already; the parameters keep their values) }
@@ -1644,7 +1719,7 @@ DEF
             emit_epilogue (r)
       END;
     { ---- helpers of the expansions ---- }
-    PROC nd_of = (INT i) STRING: "$" + w (node OF instrs[i]);
+    PROC nd_of = (INT i) STRING: "$" + w (node OF instrs[i] + (node OF instrs[i] > 0 | node_key | 0));
     PROC fail_call = (STRING class, INT i, STRING msg) VOID:
       BEGIN STRING l = const_label; ro ((l, ":")); ro (("        .string ", REPR 34, quoted (class), REPR 34));
             STRING m = const_label; ro ((m, ":")); ro (("        .string ", REPR 34, quoted (msg), REPR 34));
@@ -1766,6 +1841,7 @@ DEF
               INT tr = up_routine (r, a);
               IF fused_ld[i] THEN SKIP
               ELIF a = 0 THEN move (csize (m), at_slot (r, b), at_val (i))
+              ELIF slot_far (tr) THEN line (("        leaq ", far_slot (tr, b), "(%rip), %rsi")); move (csize (m), "+0(%rsi)", at_val (i))   { (M3) }
               ELSE frame_into (r, a, "%rsi"); move (csize (m), "+" + w (slot_off[slot_base[tr] + b]) + "(%rsi)", at_val (i)) FI
       END;
     PROC op_st = (INT r, INT i) VOID:
@@ -1774,6 +1850,7 @@ DEF
               IF is_void (vm) OR fused_l[i] THEN SKIP
               ELIF a = 0 AND c = incoming THEN store_rax (csize (vm), at_slot (r, b))   { forwarded: from rax }
               ELIF a = 0 THEN move (csize (vm), at_val (c), at_slot (r, b))
+              ELIF slot_far (tr) THEN line (("        leaq ", far_slot (tr, b), "(%rip), %rsi")); move (csize (vm), at_val (c), "+0(%rsi)")   { (M3) }
               ELSE frame_into (r, a, "%rsi"); move (csize (vm), at_val (c), "+" + w (slot_off[slot_base[tr] + b]) + "(%rsi)") FI
       END;
     { a row taken from a name only to be assigned by the next instruction is not copied here (X15): the assignation takes
@@ -1839,7 +1916,12 @@ DEF
                   names, primal, the current environ, or that frame's }
                 INT up = c OVER 4, how = c MOD 4;
                 lea_routine (a, "%rax"); line (("        movq %rax, ", val (i)));
-                frame_into (r, up, "%rdx"); line (("        movq %rdx, ", addr (i, 8)));
+                IF (a >= 1 AND a <= nr | kind OF routines[a] = rk_module AND ext_routine (a) | FALSE) THEN
+                  { (M3, LB 3.6.2.c) the module takes the age of the frame its static link names, a fresh one where there is none }
+                  (age_from OF routines[a] /= 0 | lea_frame (age_from OF routines[a], "%rdx") | line ("        xorl %edx, %edx"))
+                ELSE frame_into (r, up, "%rdx")
+                FI;
+                line (("        movq %rdx, ", addr (i, 8)));
                 IF b = 0 AND how = 2 THEN line (("        movq $0, ", addr (i, 16)))
                 ELSE (b /= 0 | line (("        movq ", val (b), ", %rax")) |: how = 1 | curenv_into ("%rax") | line ("        movq 8(%rdx), %rax"));
                      line (("        movq %rax, ", addr (i, 16)))
@@ -2442,7 +2524,7 @@ DEF
               IF (p > 0 | NOT is_activation (p) | FALSE) THEN lea_frame (p, "%rsi")
               ELSE INT d := 0; INT q := r; WHILE q /= p AND q > 0 DO q := parent OF routines[q]; d +:= 1 OD; load_frame ((q = p | d | 0), "%rsi")
               FI;
-              line (("        movq 0", t2, ", %rcx")); line (("        leaq ", thunk_name (i), "(%rip), %rdi")); line (("        movq 0", t1, ", %rdx")); line (("        movq $", w (node OF in), ", %r8"));
+              line (("        movq 0", t2, ", %rcx")); line (("        leaq ", thunk_name (i), "(%rip), %rdi")); line (("        movq 0", t1, ", %rdx")); line (("        movq $", w (node OF in + node_key), ", %r8"));
               line ("        call pa_n_new_fut"); IF value_off[i] > 0 THEN line (("        movq %rax, ", val (i))) FI;
               emit_thunk (i, a, xs, aoff, total, FALSE, ret_mode (a), TRUE)
       END;
@@ -2955,7 +3037,7 @@ DEF
                 line (("        movq ", at, "(%r12), %rdi")); line ("        testq %rdi, %rdi"); line (("        je ", none)); line ("        movq 8(%rdi), %rdi"); line ((none, ":"))
               ELSE line (("        leaq ", desc (rm), "(%rip), %rdi")); line (("        leaq ", at, "(%r12), %rsi")); line ("        call pa_scope_d"); line ("        movq %rax, %rdi")
               FI;
-              line ("        movq 8(%rbx), %rsi"); line (("        movq $", w (node OF routines[body]), ", %rdx")); line ("        call pa_x_check_result")
+              line ("        movq 8(%rbx), %rsi"); line (("        movq $", w (node OF routines[body] + node_key), ", %rdx")); line ("        call pa_x_check_result")
             FI;
             IF NOT is_void (rm) THEN
               IF alloc_value THEN line (("        leaq ", desc (rm), "(%rip), %rdi")); line ("        movq $1, %rsi"); line (("        movq $", w (rsize), ", %rdx")); line ("        call pa_x_heap_d"); line ("        movq %rax, 40(%rbx)"); line ("        movq %rax, %rsi")
@@ -2982,7 +3064,10 @@ DEF
             FI;
             IF callee > 0 THEN   { the link is the frame of the routine the callee is declared in: a global, or so many static links up }
               INT p = parent OF routines[callee];
-              IF p = 0 THEN callee := 0
+              IF (kind OF routines[callee] = rk_module | ext_routine (callee) | FALSE) THEN
+                { (M3) a module compiled separately: the link its closure holds (op_closure), the leader's frame or none }
+                (age_from OF routines[callee] /= 0 | lea_frame (age_from OF routines[callee], "%rsi") | line ("        xorl %esi, %esi"))
+              ELIF p = 0 THEN callee := 0
               ELIF NOT is_activation (p) THEN lea_frame (p, "%rsi")
               ELSE INT d := 0; INT q := r; WHILE q /= p AND q > 0 DO q := parent OF routines[q]; d +:= 1 OD;
                    IF q = p THEN load_frame (d, "%rsi") ELSE callee := 0 FI
@@ -3723,23 +3808,64 @@ DEF
     FI;
     { the frames of the modules and the program stay as the globals; the collector reaches them through the registered table (pa_native_globals
       of a whole program, registered by rt/c/pa68main.c; an attempt's entry registers its own) }
-    STRING globals_sym = (pic | prefix + "globals" | "pa_native_globals"), npos_sym = (pic | prefix + "npos" | "pa_npos"), names_sym = (pic | prefix + "unit_name" | "pa_unit_name");
+    BOOL apart = pic OR linking;   { (M3) the tables of an object that is not the whole program are its own }
+    STRING mine = (linking | "pa68m_" + own_key + "_" | prefix);
+    STRING globals_sym = (apart | mine + "globals" | "pa_native_globals"), npos_sym = (apart | mine + "npos" | "pa_npos"), names_sym = (apart | mine + "unit_name" | "pa_unit_name");
     line ("        .bss");
-    FOR r TO nr DO IF NOT is_activation (r) AND own_routine (r) THEN line ("        .balign 16"); IF pic THEN line (("        .globl ", gname (r))) FI; line ((gname (r), ":")); line (("        .zero ", w (frame_size[r]))) FI OD;
-    ro ("        .balign 8"); IF NOT pic THEN ro (("        .globl ", globals_sym)) FI; ro ((globals_sym, ":"));
+    FOR r TO nr DO IF NOT is_activation (r) AND own_routine (r) THEN line ("        .balign 16"); IF pic OR with_externals THEN line (("        .globl ", gname (r))) FI; line ((gname (r), ":")); line (("        .zero ", w (frame_size[r]))) FI OD;
+    ro ("        .balign 8"); IF NOT apart THEN ro (("        .globl ", globals_sym)) FI; ro ((globals_sym, ":"));
     INT nglobals := 0;
     FOR r TO nr DO IF NOT is_activation (r) AND own_routine (r) THEN ro (("        .quad ", gname (r), ", ", map_name (r))); nglobals +:= 1 FI OD;
-    IF NOT pic THEN
+    { (M3) the aliases other objects reach: of a packet compiled for linking its places (the writer's, link_places: slot to place)
+      and the digest's symbol; of a program with external units the slots of the standard environment's frames }
+    IF linking AND packet_module > 0 THEN
+      [] INT places = link_places;
+      FOR s TO UPB places DO
+        IF places[s] > 0 AND s <= nslots OF routines[packet_module] THEN
+          STRING sk = "pa68m_" + own_key + "_s" + w (places[s]);
+          line (("        .globl ", sk)); line (("        .set ", sk, ", ", gname (packet_module), " + ", w (slot_off[slot_base[packet_module] + s])))
+        FI
+      OD;
+      FOR i FROM first OF routines[packet_module] TO first OF routines[packet_module] + count OF routines[packet_module] - 1 DO
+        Instr in = instrs[i];
+        IF op OF in = io_st AND a OF in = 0 AND b OF in >= 1 AND b OF in <= UPB places THEN
+          IF (places[b OF in] > 0 | (c OF in >= 1 AND c OF in <= ni | op OF instrs[c OF in] = io_closure | FALSE) | FALSE) THEN
+            INT x = a OF instrs[c OF in]; STRING pk = "pa68m_" + own_key + "_p" + w (places[b OF in]);
+            IF x >= 1 AND x <= nr THEN line (("        .globl ", pk)); line (("        .set ", pk, ", ", rname (x))) FI
+          FI
+        FI
+      OD;
+      ro ("        .balign 8"); ro (("        .globl pa68d_", own_key, "_", link_digest)); ro (("pa68d_", own_key, "_", link_digest, ":")); ro ("        .quad 0")
+    ELIF with_externals THEN
+      FOR r TO nr DO
+        IF kind OF routines[r] = rk_module AND own_routine (r) AND NOT is_activation (r) THEN
+          FOR s TO nslots OF routines[r] DO
+            STRING sk = "pa_s" + w (r) + "_" + w (s);
+            line (("        .globl ", sk)); line (("        .set ", sk, ", ", gname (r), " + ", w (slot_off[slot_base[r] + s])))
+          OD
+        FI
+      OD;
+      ro ("        .balign 8"); ro ((prefix, "digests:"));   { what the program was compiled against: an object of another interface fails the link (E-MOD-9) }
+      FOR un TO UPB heads DO IF ext_unit (un) THEN ro (("        .quad pa68d_", unit_key (un), "_", head_field (heads[un], "digest"))) FI OD
+    FI;
+    IF NOT apart THEN
       ro ("        .globl pa_native_global_count"); ro ("pa_native_global_count:"); ro (("        .quad ", w (nglobals)));
       { the check set (observability O-4.1) for the runtime's shared entry points and descriptor routines; a session's host sets it }
       line ("        .data"); line ("        .balign 8"); line ("        .globl pa_native_checks"); line ("pa_native_checks:"); line (("        .quad ", w ((bounds OF checks | 1 | 0) + (overflow OF checks | 2 | 0) + (real OF checks | 4 | 0))))
     FI;
     { source positions: (node, unit, line, column) sorted by node, the unit names; the runtime's registry formats them (pa_x_pos) }
-    ro ("        .balign 8"); IF NOT pic THEN ro (("        .globl ", names_sym)) FI; ro ((names_sym, ":")); ro ("        .quad .LU0");
-    FOR k TO UPB units DO ro (("        .quad .LU", w (k))) OD;
+    ro ("        .balign 8"); IF NOT apart THEN ro (("        .globl ", names_sym)) FI; ro ((names_sym, ":")); ro ("        .quad .LU0");
+    { (M3) the names of a module compiled separately, its own and those of the modules it accesses, are the program's
+      (pa68n_KEY, defined where the program found their interfaces): a failure in a module's code names its file as the
+      whole program does }
+    PROC named_by_program = (INT k) BOOL: linking AND (ext_unit (k) OR k = UPB units);
+    FOR k TO UPB units DO ro (("        .quad ", (named_by_program (k) | "pa68n_" + unit_key (k) | ".LU" + w (k)))) OD;
     ro (".LU0:"); ro (("        .string ", REPR 34, "?", REPR 34));
-    FOR k TO UPB units DO ro ((".LU", w (k), ":")); ro (("        .string ", REPR 34, quoted (name OF units[k]), REPR 34)) OD;
-    ro ("        .balign 8"); IF NOT pic THEN ro (("        .globl ", npos_sym)) FI; ro ((npos_sym, ":"));
+    FOR k TO UPB units DO
+      IF with_externals AND NOT linking AND ext_unit (k) THEN ro (("        .globl pa68n_", unit_key (k))); ro (("pa68n_", unit_key (k), ":")) FI;
+      ro ((".LU", w (k), ":")); ro (("        .string ", REPR 34, quoted (name OF units[k]), REPR 34))
+    OD;
+    ro ("        .balign 8"); IF NOT apart THEN ro (("        .globl ", npos_sym)) FI; ro ((npos_sym, ":"));
     { (X99) the table has its place before it is written, to the character (a line: fourteen characters, the four numbers, six
       between them, the line end), with a little for what follows it }
     BEGIN PROC width = (INT i) INT: BEGIN INT k := (i < 0 | 2 | 1); INT v := (i < 0 | i | - i); WHILE (v := v OVER 10) /= 0 DO k +:= 1 OD; k END;
@@ -3748,7 +3874,7 @@ DEF
             INT tk = tok OF nodes[n];
             IF tk > 0 AND tk <= UPB toks THEN
               INT un = unit_at (tk);
-              IF NOT pic OR un >= first_unit THEN place +:= 21 + width (n) + width (un) + width (line OF toks[tk]) + width (column OF toks[tk]) FI
+              IF (linking | un = UPB units |: pic | un >= first_unit | TRUE) THEN place +:= 21 + width (n + node_key) + width (un) + width (line OF toks[tk]) + width (column OF toks[tk]) FI
             FI
           OD;
           reserve (rodata, place + 1024)
@@ -3758,22 +3884,31 @@ DEF
       INT tk = tok OF nodes[n];
       IF tk > 0 AND tk <= UPB toks THEN
         INT un = unit_at (tk);
-        IF NOT pic OR un >= first_unit THEN emit_long4 (rodata, n, un, line OF toks[tk], column OF toks[tk]); npos +:= 1 FI
+        IF (linking | un = UPB units |: pic | un >= first_unit | TRUE) THEN emit_long4 (rodata, n + node_key, un, line OF toks[tk], column OF toks[tk]); npos +:= 1 FI
       FI
     OD;
     ro ("        .long 0, 0, 0, 0");
-    IF NOT pic THEN ro ("        .globl pa_npos_count"); ro ("pa_npos_count:"); ro (("        .quad ", w (npos))) FI;
+    IF NOT apart THEN ro ("        .globl pa_npos_count"); ro ("pa_npos_count:"); ro (("        .quad ", w (npos))) FI;
     { the entry: the modules in order, each linked to the previous, then the program (rt/c/pa68main.c calls it); an attempt's entry registers
       its tables first and runs its own modules, the first linked to the last module of the earlier attempts }
-    STRING entry_sym = (pic | prefix + "entry" | "pa_native_entry");
+    STRING entry_sym = (pic | prefix + "entry" |: linking | mine + "register" | "pa_native_entry");
     line ("        .text"); line (("        .globl ", entry_sym)); line (("        .type ", entry_sym, ", @function")); line ((entry_sym, ":")); line ("        .cfi_startproc");
     line ("        pushq %rbp"); line ("        .cfi_def_cfa_offset 16"); line ("        .cfi_offset %rbp, -16"); line ("        movq %rsp, %rbp"); line ("        .cfi_def_cfa_register %rbp");
-    IF pic THEN
+    IF NOT linking AND NOT pic THEN   { (M3) the objects of the external units register their tables first, each once }
+      FOR un TO UPB heads DO
+        IF ext_unit (un) THEN
+          BOOL first_of_key := TRUE; FOR v TO un - 1 DO IF ext_unit (v) THEN IF unit_key (v) = unit_key (un) THEN first_of_key := FALSE FI FI OD;
+          IF first_of_key THEN line (("        call pa68m_", unit_key (un), "_register")) FI
+        FI
+      OD
+    FI;
+    IF pic OR linking THEN
       line (("        leaq ", globals_sym, "(%rip), %rdi")); line (("        movq $", w (nglobals), ", %rsi")); line (("        leaq ", npos_sym, "(%rip), %rdx"));
       line (("        movq $", w (npos), ", %rcx")); line (("        leaq ", names_sym, "(%rip), %r8")); line ("        call pa_x_register_unit")
     FI;
+    IF NOT linking THEN   { (M3) an object compiled for linking elaborates nothing here: the program's access clauses invoke it }
     BEGIN INT link_r := 0;   { the frame of the previous module, 0 for none }
-          PROC link = VOID: IF link_r = 0 THEN line ("        xorl %edi, %edi") ELSE line (lea_pieces (gname (link_r), own_routine (link_r), "%rdi")) FI;
+          PROC link = VOID: IF link_r = 0 THEN line ("        xorl %edi, %edi") ELSE line (lea_pieces (gname (link_r), own_routine (link_r) OR NOT pic, "%rdi")) FI;
           { the modules of the standard environment (and every module of a session) are elaborated here, in order; a module
             that access clauses invoke (it has a routine mode, M2c-1) only gets its place in the static chain, which goes
             through every module's frame: its link is stored, as its prologue will store it again }
@@ -3787,9 +3922,40 @@ DEF
             FI
           OD;
           link; line (("        call ", rname (main OF u)))
-    END;
+    END
+    FI;
     line ("        popq %rbp"); line ("        .cfi_def_cfa %rsp, 8"); line ("        ret"); line ("        .cfi_endproc");
     IF stack_note OF tg /= "" THEN ro (("        .section ", stack_note OF tg, ",", REPR 34, REPR 34, ",@progbits")) FI;
+    COMMENT (M3) compiled for linking: the descriptors named by the object's text, its thunks, its read-only data outside
+      the descriptors, and by the descriptors so kept, to the end (a descriptor names its element's, its fields', its
+      deflexed mode's); the others are left out of the object COMMENT
+    [1 : nm + 1] BOOL desc_kept; FOR q TO nm + 1 DO desc_kept[q] := NOT linking OR desc_at[q] = 0 OD;
+    IF linking THEN
+      [1 : nm + 1] INT desc_work; INT nwork := 0;
+      PROC names_in = (REF [] CHAR b, INT from, INT to) VOID:   { every pa_desc_N in b[from : to] kept, a new one to be read }
+        BEGIN INT q := from;
+              WHILE q + 8 <= to DO
+                IF b[q] /= "p" THEN q +:= 1
+                ELIF b[q + 1] = "a" AND b[q + 2] = "_" AND b[q + 3] = "d" AND b[q + 4] = "e" AND b[q + 5] = "s" AND b[q + 6] = "c" AND b[q + 7] = "_" THEN
+                  INT v := 0; INT k := q + 8;
+                  WHILE (k <= to | b[k] >= "0" AND b[k] <= "9" | FALSE) DO v := v * 10 + (ABS b[k] - ABS "0"); k +:= 1 OD;
+                  IF v >= 1 AND v <= nm THEN IF NOT desc_kept[v] THEN desc_kept[v] := TRUE; desc_work[nwork +:= 1] := v FI FI;
+                  q := k
+                ELSE q +:= 1
+                FI
+              OD
+        END;
+      PROC names_in_string = (STRING s) VOID: BEGIN REF [] CHAR b = HEAP [1 : UPB s - LWB s + 1] CHAR; FOR q TO UPB b DO b[q] := s[LWB s + q - 1] OD; names_in (b, 1, UPB b) END;
+      names_in (buf OF head, 1, n OF head); names_in (buf OF head_th, 1, n OF head_th);
+      BEGIN INT q := 1;   { the read-only data before the chunks, outside the descriptors }
+            FOR m TO nm DO IF desc_at[m] > 0 THEN names_in (buf OF head_ro, q, desc_at[m] - 1); q := desc_end[m] + 1 FI OD;
+            names_in (buf OF head_ro, q, n OF head_ro)
+      END;
+      FOR r TO nr DO names_in_string (text OF chunks[r]); names_in_string (thunks OF chunks[r]); names_in_string (rodata OF chunks[r]) OD;
+      names_in (buf OF text, 1, n OF text); names_in (buf OF thunks, 1, n OF thunks); names_in (buf OF rodata, 1, n OF rodata);
+      INT done := 0;
+      WHILE done < nwork DO INT m = desc_work[done +:= 1]; names_in (buf OF head_ro, desc_at[m], desc_end[m]) OD
+    FI;
     { the chunks in routine order, the tail after them: text, then the thunks, then the read-only data }
     BEGIN INT total := n OF head + n OF head_th + n OF head_ro + n OF text + n OF thunks + n OF rodata;
           FOR r TO nr DO total +:= UPB text OF chunks[r] + UPB thunks OF chunks[r] + UPB rodata OF chunks[r] OD;
@@ -3800,7 +3966,15 @@ DEF
           FOR r TO nr DO FOR q FROM LWB text OF chunks[r] TO UPB text OF chunks[r] DO (buf OF all)[n OF all +:= 1] := (text OF chunks[r])[q] OD OD;
           add (text); add (head_th);
           FOR r TO nr DO FOR q FROM LWB thunks OF chunks[r] TO UPB thunks OF chunks[r] DO (buf OF all)[n OF all +:= 1] := (thunks OF chunks[r])[q] OD OD;
-          add (thunks); add (head_ro);
+          add (thunks);
+          BEGIN INT q := 1;   { (M3) the read-only data before the chunks: the descriptors not kept left out }
+                FOR m TO nm DO
+                  IF desc_at[m] > 0 AND NOT desc_kept[m] THEN
+                    FOR k FROM q TO desc_at[m] - 1 DO (buf OF all)[n OF all +:= 1] := (buf OF head_ro)[k] OD; q := desc_end[m] + 1
+                  FI
+                OD;
+                FOR k FROM q TO n OF head_ro DO (buf OF all)[n OF all +:= 1] := (buf OF head_ro)[k] OD
+          END;
           FOR r TO nr DO FOR q FROM LWB rodata OF chunks[r] TO UPB rodata OF chunks[r] DO (buf OF all)[n OF all +:= 1] := (rodata OF chunks[r])[q] OD OD;
           add (rodata);
           (buf OF all, n OF all)   { the text by its name, where it stands (HELDTEXT): the tool writes the file from it }

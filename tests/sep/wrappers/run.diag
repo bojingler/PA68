@@ -1,0 +1,37 @@
+-- (a) the program with the object of a module it accesses: linked once
+42
+-- (b) the link alone, an object given twice
+42
+-- (c) the objects of modules alone
+WRAP: no object of a particular program among the objects given (kit.o clib.o): give the program's object, or its text
+status 2
+-- (d) the object an interface names, moved away; an object given that is not there
+WRAP: error E-MOD-2: the object kit.o of a module the program was compiled against is not there (its interface names it): compile the module with -c
+status 1
+WRAP: nothere.o: no such object
+status 2
+-- (e) -c with an output that is no object
+WRAP: -c makes an object, and -o kitobj does not end in .o (its interface names the object by that name)
+status 2
+-- (f) the link alone of a module whose link pragmat names a C library; -L, and -l for the linker
+WRAP: the library wrapc is not found by the linker: give its directory with -L
+status 1
+42
+42
+-- (g) an object of the other engine
+WRAP: other/kit.o was compiled by the other engine: link it with the other wrapper
+status 2
+-- the object of a module given to the link of a program not compiled against its interface
+WRAP: error E-MOD-9: the object of module kit is given to the link of a program that was not compiled against its interface: leave it out, or compile the program again
+status 1
+-- (h) an object or an interface given where a program text is wanted
+pa68run: kit.o is an object, not a program text: the wrappers pa68nc and pa68cc link objects
+status 2
+pa68run: kit.pa68i is the interface of a module compiled separately, not a program text: give the program that accesses the module
+status 2
+pa68run: kit_renamed is an object, not a program text: the wrappers pa68nc and pa68cc link objects
+status 2
+pa68c: kit.o is an object, not a program text: the wrappers pa68nc and pa68cc link objects
+status 2
+pa68i: kit.o is an object, not a program text: the wrappers pa68nc and pa68cc link objects
+status 2

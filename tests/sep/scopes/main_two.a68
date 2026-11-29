@@ -1,0 +1,5 @@
+COMMENT a routine of a module invoked by an inner clause kept by the variable of a module the program invokes: F-scope COMMENT
+ACCESS MA
+BEGIN ACCESS MC (keep := plus; print ((whole (keep (2), 0), newline)));
+      print ((whole (keep (3), 0), newline))
+END

@@ -1,0 +1,9 @@
+COMMENT (M3, D99) a routine of a module given a row in a hot loop: the row is lent where the routine reads it in place (X83) COMMENT
+MODULE SUMMER =
+DEF PUB PROC sum = ([] INT a) INT: BEGIN INT s := 0; FOR i FROM LWB a TO UPB a DO s +:= a[i] OD; s END;
+    PUB PROC sum_far = ([] INT a, INT k) INT:
+      BEGIN INT s := 0; FOR i FROM LWB a TO UPB a DO s +:= a[i] * k OD;
+            IF s < 0 THEN FUT INT f = ASYNC (1); AWAIT f ELSE s FI
+      END;
+    SKIP
+FED

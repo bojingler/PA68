@@ -1,0 +1,1 @@
+ACCESS HOST BEGIN print ((whole (f, 0), " ", whole (g (7), 0), newline)) END

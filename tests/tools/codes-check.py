@@ -180,7 +180,7 @@ def check(tree, doc, options):
         if not m: bad.append("the row of %s shows %r: a test's path in backquotes or a dash is expected" % (c, cell)); continue
         path = m.group(1)
         if not tree.exists(path): bad.append("the row of %s names %s, which is not there" % (c, path)); continue
-        stem = re.sub(r"\.(a68\.md|a68|in)$", "", path)
+        stem = re.sub(r"\.(a68\.md|a68|in|sh)$", "", path)   # (M3: a test of tests/sep is its run.sh, its golden run.diag) #
         golden = stem + (".out" if path.startswith("tests/repl/") else ".diag")
         if tree.exists(golden) and holds(tree.read(golden), c): shown += 1; continue
         if any(path in line and holds(line, c) for line in makefile): shown += 1; continue

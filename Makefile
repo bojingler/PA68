@@ -33,7 +33,7 @@ SEMA_DEPS    := $(S0)/modes.o $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.
 
 vpath %.a68 src/sysio src/lex src/boot src/syntax src/sema src/ir src/engine src/backend src/driver rt/core
 
-.PHONY: all stage0 runtime check-operators check-install chartables realconsts version check-version check check-one check-two print-checks check-generated check-dispatch check-limits check-start check-options check-skill check-codes check-writes check-repl check-jit check-jit-corpus check-math check-ffi fuzz-ffi check-workers check-par fuzz-par check-modgen fuzz-mod check-modlife fuzz-modlife fuzz-trims check-mcts check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf classification check-purity check-fp check-fp-stage1 check-lib clean
+.PHONY: all stage0 runtime check-operators check-install chartables realconsts version check-version check check-one check-two print-checks check-generated check-dispatch check-limits check-start check-options check-skill check-codes check-writes check-repl check-sep check-septime check-jit check-jit-corpus check-math check-ffi fuzz-ffi check-workers check-par fuzz-par check-modgen fuzz-mod check-modlife fuzz-modlife fuzz-trims check-mcts check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf classification check-purity check-fp check-fp-stage1 check-lib clean
 all: stage0 runtime
 stage0: $(addprefix $(S0)/,$(PROGRAMS)) | $(O)/share/pa68/prelude $(O)/share/pa68/lib
 # (X134) the build directory has an installation's layout where its tools look for their standard prelude: from
@@ -104,7 +104,8 @@ FRONT_OBJS := $(S0)/opt.o $(S0)/lower.o $(S0)/ir.o $(S0)/effects.o $(S0)/primiti
 $(S0)/realmath.o: $(S0)/platform.o $(S0)/bignum.o
 $(S0)/pa68run.o: $(DRIVER_DEPS) $(S0)/targets.o $(S0)/cabi.o $(S0)/interp.o $(S0)/values.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/realmath.o $(FRONT_OBJS) $(S0)/sysio.o
 $(S0)/pa68i.o: $(DRIVER_DEPS) $(S0)/native.o $(S0)/amdsysv.o $(S0)/cabi.o $(S0)/targets.o $(S0)/interp.o $(S0)/values.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/realmath.o $(FRONT_OBJS) $(S0)/jit.o $(S0)/sysio.o
-$(S0)/pa68c.o: $(DRIVER_DEPS) $(S0)/cgen.o $(S0)/native.o $(S0)/amdsysv.o $(S0)/cabi.o $(S0)/targets.o $(S0)/cheader.o $(S0)/numtext.o $(S0)/bignum.o $(FRONT_OBJS) $(S0)/sysio.o
+$(S0)/interfaces.o: $(S0)/ir.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
+$(S0)/pa68c.o: $(DRIVER_DEPS) $(S0)/interfaces.o $(S0)/cgen.o $(S0)/native.o $(S0)/amdsysv.o $(S0)/cabi.o $(S0)/targets.o $(S0)/cheader.o $(S0)/numtext.o $(S0)/bignum.o $(FRONT_OBJS) $(S0)/sysio.o
 
 $(S0)/pa68lex: $(S0)/pa68lex.o $(S0)/lexer.o $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
@@ -137,7 +138,7 @@ $(S0)/pa68run: $(S0)/pa68run.o $(S0)/targets.o $(S0)/cabi.o $(S0)/interp.o $(S0)
 # the interactive engine hosts the JIT (X6b): the runtime is linked in, its entry points and thread-local state exported to the loaded objects
 $(S0)/pa68i: $(S0)/pa68i.o $(S0)/native.o $(S0)/amdsysv.o $(S0)/cabi.o $(S0)/targets.o $(S0)/interp.o $(S0)/values.o $(S0)/widenum.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/realmath.o $(S0)/platform.o $(S0)/foreigncalls.o $(FRONT_OBJS) $(S0)/jit.o $(S0)/driver.o $(S0)/sysio.o $(RT)/pa68host.o $(RT)/libpa68rt.a $(RT)/libpa68sys.a
 > $(GA68) $(GA68FLAGS) $(filter-out %.a,$^) -Wl,--whole-archive $(RT)/libpa68rt.a -Wl,--no-whole-archive $(RT)/libpa68sys.a -lm -lpthread -ldl -rdynamic -o $@
-$(S0)/pa68c: $(S0)/pa68c.o $(S0)/cgen.o $(S0)/native.o $(S0)/amdsysv.o $(S0)/cabi.o $(S0)/targets.o $(S0)/cheader.o $(S0)/widenum.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/platform.o $(FRONT_OBJS) $(S0)/driver.o $(S0)/sysio.o
+$(S0)/pa68c: $(S0)/pa68c.o $(S0)/interfaces.o $(S0)/cgen.o $(S0)/native.o $(S0)/amdsysv.o $(S0)/cabi.o $(S0)/targets.o $(S0)/cheader.o $(S0)/widenum.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/platform.o $(FRONT_OBJS) $(S0)/driver.o $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
 # every program of the bootstrap stage gives itself the stack it needs when it starts (src/sysio/ownstack.c, X91): a tool
 # started by hand has the 8 MiB of a shell, under which the compiled session ended before its first input and the
@@ -508,6 +509,8 @@ fuzz-par: runtime $(S0)/pa68run $(S0)/pa68jrun
 check-modgen: runtime $(S0)/pa68run $(S0)/pa68jrun
 > python3 tests/tools/mod-gen.py --build $(S0) --seed 1 --count 60 --engines e2,e3,e3opt,e4 --jobs 24
 > python3 tests/tools/mod-gen.py --kind publicized --build $(S0) --seed 1 --count 60 --engines e2,e3,e3opt,e4 --jobs 24
+# (M3) the programs inside an access clause of the packet modules, which are compiled separately, against the model
+> python3 tests/tools/mod-gen.py --sep --build $(S0) --seed 1 --count 30 --engines e2,e3,e3opt --jobs 24
 # (X136) the front end on many module calls in many ranges (a generated text to be refused), under a limit of 2 GiB a
 # program: a row of the skeleton taken out at every step of a call made it 14.5 GB at stage 0; it holds 0.3 GB
 > PA68_CHECK_MEM_GIB=2 python3 tests/tools/run-check.py --engine $(S0)/pa68run --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" --own tests/mod/many_calls.a68 --jobs 1
@@ -663,7 +666,7 @@ ALL_MODULES := rt/prelude/standard.a68 rt/prelude/ga68compat.a68 src/sysio/hostt
                src/backend/targets.a68 src/syntax/skeleton.a68 src/syntax/parser.a68 src/syntax/compilation.a68 src/sema/modes.a68 src/sema/ident.a68 \
                src/sema/coerce.a68 src/sema/scope.a68 src/sema/primitives.a68 src/sema/effects.a68 src/ir/ir.a68 src/backend/cabi.a68 src/ir/lower.a68 src/ir/opt.a68 src/sysio/platform_pa68.a68 src/sysio/foreigncalls.a68 rt/prelude/jit_pa68.a68 rt/core/bignum.a68 rt/core/realmath.a68 rt/core/realmathl.a68 rt/core/numtext.a68 \
                src/engine/widenum.a68 src/engine/values.a68 src/engine/interp.a68 src/backend/cheader.a68 src/backend/cgen.a68 \
-               src/backend/amdsysv.a68 src/backend/native.a68 src/driver/driver.a68
+               src/backend/amdsysv.a68 src/backend/native.a68 src/backend/interfaces.a68 src/driver/driver.a68
 # (X134) the units of the standard environment among them, given with --standard where they stand
 STANDARD_UNITS := rt/prelude/standard.a68 rt/prelude/ga68compat.a68 rt/prelude/jit_pa68.a68
 ALL_PRELUDES := $(foreach m,$(ALL_MODULES),$(if $(filter $(m),$(STANDARD_UNITS)),--standard,--prelude) $(m))
@@ -767,7 +770,7 @@ check-version: stage0 runtime
 # target is placed by what the halves take (V11: in a validation the first took 12 minutes and the second 6 until
 # check-lib went to the second).
 CHECKS_ONE := check-style check-version check-prelude check-generated check-dispatch check-limits check-start check-options check-skill check-codes check-writes check-ffi check-repl check-jit check-mcts check-dwarf check-purity check-fuzz
-CHECKS_TWO := check-install check-lex check-boot check-syntax check-modes check-ident check-coerce check-operators check-scope check-effects check-ir check-run check-self check-c check-native check-native-run check-par check-modgen check-modlife check-gc check-fp check-opt check-lib
+CHECKS_TWO := check-install check-lex check-boot check-syntax check-modes check-ident check-coerce check-operators check-scope check-effects check-ir check-run check-self check-c check-native check-native-run check-par check-modgen check-modlife check-sep check-gc check-fp check-opt check-lib
 check: $(CHECKS_ONE) $(CHECKS_TWO)
 check-one: $(CHECKS_ONE)
 check-two: $(CHECKS_TWO)
@@ -778,7 +781,8 @@ print-checks:
 # ---- the house style (decision D30): every source but the lexer's regime tests is in the form pa68restyle writes ----
 STYLED_SOURCES := $(wildcard src/*/*.a68 rt/prelude/transput.a68 rt/prelude/formats.a68 rt/prelude/binary.a68 rt/prelude/platform.a68 rt/prelude/modules.a68 rt/prelude/ga68compat.a68 rt/prelude/jit_pa68.a68 rt/core/*.a68 rt/lib/*.a68 tests/lib/*.a68 tests/lib/compiled/*.a68 tests/mod/*.a68 tests/mod/inc/*.a68 tests/mod/inc/*.a68.md tests/core/*.a68 tests/fp/*.a68 tests/opt/*.a68 tests/tune/*.a68 \
                   tests/boot/*.a68 tests/boot/*.a68.md tests/syntax/*.a68 tests/modes/*.a68 tests/ident/*.a68 tests/coerce/*.a68 tests/scope/*.a68 \
-                  tests/effects/*.a68 tests/ir/*.a68 tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68 tests/c/*.a68 tests/limits/*.a68)
+                  tests/effects/*.a68 tests/ir/*.a68 tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68 tests/c/*.a68 tests/limits/*.a68 \
+                  tests/sep/*/*.a68 tests/septime/*/*.a68)
 check-style: $(S0)/pa68restyle
 > $(S0)/pa68restyle --modes tools/restyle-modes.txt --check $(STYLED_SOURCES)
 restyle: $(S0)/pa68restyle
@@ -959,6 +963,19 @@ check-skill: stage0 runtime
 # doc/options.md, both ways; first the checker itself on texts with one defect each (tests/tools/codes-check.py)
 check-codes:
 > python3 tests/tools/codes-check.py --self-test --doc doc/diagnostics.md --options doc/options.md
+# (M3) separate compilation: the hand tests on every engine (each in a directory of its own), and what a program's
+# compilation does against interfaces against what it does against the sources (the optimiser's account, the diagnostics)
+check-sep: runtime $(S0)/pa68run $(S0)/pa68i
+> python3 tests/tools/sep-check.py --jobs 12 $(O) tests/sep
+> PA68_GC=stress python3 tests/tools/sep-check.py --jobs 12 --engines native,c $(O) tests/sep   # (the frames and maps an object registers)
+> python3 tests/tools/interface-check.py --jobs 12 $(O) tests/sep tests/septime
+# (M3, D99) a program of separately compiled modules runs as fast as compiled whole: timed (about an hour), so a step of the nightly matrix (under the heavy lock) and on demand, never in a half of the check
+# (natively and through C, with the optimiser and without; the programs and the modules' code moved over a grid)
+check-septime: runtime
+> python3 tests/tools/septime-check.py $(O) tests/septime
+> python3 tests/tools/septime-check.py --switches "" $(O) tests/septime
+> python3 tests/tools/septime-check.py --engine c $(O) tests/septime
+> python3 tests/tools/septime-check.py --engine c --switches "" $(O) tests/septime
 check-repl: $(S0)/pa68i runtime
 > python3 tests/tools/repl-check.py --jobs 6 --tool $(S0)/pa68i --flags "--standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" tests/repl
 > python3 tests/tools/repl-check.py --jobs 6 --tool $(S0)/pa68i --flags "--native --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" tests/repl

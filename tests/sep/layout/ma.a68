@@ -1,0 +1,5 @@
+COMMENT (M3) the usual layout: sources in src/, objects and interfaces in obj/, found with -I obj COMMENT
+MODULE MA =
+DEF PUB PROC twice = (INT x) INT: 2 * x;
+    SKIP
+FED

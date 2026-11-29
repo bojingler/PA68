@@ -1,0 +1,3 @@
+COMMENT two modules invoked by one clause: the one behind takes the age of the one before (LB 3.6.2.c), so a routine of
+  the second kept by the variable of the first is no failure COMMENT
+BEGIN ACCESS MA, MC (keep := plus; print ((whole (keep (2), 0), newline))) END

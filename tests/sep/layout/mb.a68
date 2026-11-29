@@ -1,0 +1,6 @@
+COMMENT (M3) a module that accesses another compiled separately, its source beside the other's COMMENT
+MODULE MB =
+ACCESS MA
+DEF PUB PROC four_times = (INT x) INT: twice (twice (x));
+    SKIP
+FED

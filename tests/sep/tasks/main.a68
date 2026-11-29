@@ -1,0 +1,7 @@
+ACCESS KERNEL
+BEGIN [] INT s = squares (5); PURE PROC plus_one = (INT k) INT: k + 1;
+      [] INT m = map (plus_one, 4);
+      FUT INT f = later (14);
+      INT sum := 0; FOR i TO UPB s DO sum +:= s[i] OD;
+      print ((whole (sum, 0), " ", whole (m[1], 0), " ", whole (m[4], 0), " ", whole (AWAIT f, 0), newline))
+END

@@ -135,6 +135,11 @@ modules and revokes them behind its clause, postludes included, wherever it stan
 in a routine, a loop or a module's text, where every invocation has storage of its own (`doc/libraries.md`).
 A module may also be declared in any range of a program, like any other declaration, and uses what the
 ranges around it declare; a module may publicize modules of its own.
+A module in a file of its own may be compiled separately (`pa68nc -c rows.a68 -o rows.o` writes `rows.o` and its
+interface `rows.pa68i`); a program compiled where the interface is found uses it in place of the source, and the
+wrapper links the objects: `pa68nc prog.a68 -o prog`. It runs as fast as the program compiled whole (the interface
+carries the routines the optimiser may put in place), and a module compiled separately is invoked by the program's
+access clause once (`spec/modules.md` section 10 has what is not built yet).
 The library there is PA/68 text: elementwise operations on rows (`ROWS`), map, reduce, scan and sort
 (`PARALLEL`), a seeded generator (`RANDOM`), and the beginning of the standard library: searching, counting,
 comparing, cutting and making texts (`TEXTS`: `ACCESS TEXTS BEGIN print (find_text (line, "needle")) END`;

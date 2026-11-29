@@ -1,0 +1,3 @@
+PR stop: revoke PR
+ACCESS INNER, QUITTER
+BEGIN FOR i TO n + 2 DO print ((whole (i, 0), newline)); check (i) OD; print (("not reached", newline)) END

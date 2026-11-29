@@ -943,6 +943,11 @@ DEF
       intrinsic, the body of a routine of the standard environment.  NEST C names a C function: the hole yields a routine that
       calls it, so the required mode is a routine's, and every parameter and the result must have a C type (3.1) COMMENT
     PROC hole_text = (INT n) STRING: BEGIN INT ch = first OF nodes[n]; (ch > 0 | (sym OF nodes[ch] > 0 | symbols[sym OF nodes[ch]] | "") | "") END;
+    # (M3) a hole `NEST PA68 "@..."` in a unit read from an interface #
+    PROC interface_hole = (INT n) BOOL:
+      BEGIN STRING s = hole_text (n); INT u = (tok OF nodes[n] > 0 | unit_of_token (units, tok OF nodes[n]) | 0);
+            (UPB s >= 2 | s[1] = "@" | FALSE) AND (u >= 1 AND u <= UPB heads OF p | external_head ((heads OF p)[u]) | FALSE)
+      END;
     PROC c_identifier = (STRING s) BOOL:   # the text goes into the assembly and the C text as it is: nothing else may stand in it #
       BEGIN BOOL ok := UPB s >= LWB s;
             FOR i FROM LWB s TO UPB s WHILE ok DO
@@ -967,6 +972,7 @@ DEF
            ELIF language = "PA68" THEN
              # an intrinsic is the body of a routine of the standard environment and of nothing else #
              IF in_environment (units, env_unit, n) THEN m
+             ELIF interface_hole (n) THEN m   # (M3) a place of a module's object, in its declarations packet #
              ELSE error (n, "E-FFI-8", "NEST PA68 names an intrinsic of the standard environment, which no other unit may reach: a C function is NEST C"); error_mode
              FI
            ELIF STRING text = hole_text (n); BOOL address = (UPB text >= 1 | text[1] = "&" | FALSE);

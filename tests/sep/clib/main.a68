@@ -1,0 +1,1 @@
+ACCESS CLIB BEGIN [1 : 4] INT r := (3, 5, 7, 11); print ((whole (total (r), 0), " ", whole (total (r[2 : 3]), 0), newline)) END

@@ -193,6 +193,11 @@ DEF
             BEGIN STRING base = base_name (module) + ".a68"; STRING found := ""; INT count := 0;
                   PROC try = (STRING path) VOID:
                     IF found = "" THEN IF file_readable (path) THEN count +:= 1; IF count = nth THEN found := path FI FI FI;
+                  COMMENT (M3, modules 10) an interface before a source, wherever on the path each lies: sources in one
+                    directory and their objects and interfaces in another work with -I; a stale interface is told by its
+                    digest and its requirements (E-MOD-9) COMMENT
+                  STRING interface = base_name (module) + ".pa68i";
+                  FOR q TO ndirs WHILE found = "" DO try ((dirs[q] = "." | interface | dirs[q] + "/" + interface)) OD;
                   FOR q TO ndirs WHILE found = "" DO
                     STRING path = (dirs[q] = "." | base | dirs[q] + "/" + base);
                     try (path); try (path + ".md")
@@ -203,13 +208,28 @@ DEF
           search_dirs := dirs[1 : ndirs]; library_hint := hint_of_library;   # (X165) where the hint of an undeclared tag looks #
           link_finding_shifted (names, texts, standard, program_options (options), file_of_module, (STRING file) STRING: read_or_die (file, status), places, deltas)
     END;
+  COMMENT (M3) an object or the interface of a module compiled separately given where a program text is wanted: one line,
+    status 2 (it was lexed as a text).  By its name before it is read, by its first bytes (an ELF object) after COMMENT
+  PUB PROC not_a_text = (STRING file, STRING text) VOID:
+    BEGIN INT n = UPB file;
+          BOOL object = (n - LWB file >= 1 | file[n - 1 : n] = ".o" | FALSE)
+                        OR (UPB text - LWB text >= 3 | text[LWB text] = REPR 127 AND text[LWB text + 1] = "E" AND text[LWB text + 2] = "L" AND text[LWB text + 3] = "F" | FALSE);
+          BOOL interface = (n - LWB file >= 5 | file[n - 5 : n] = ".pa68i" | FALSE);
+          IF object THEN
+            write_stderr (tool_named + ": " + file + " is an object, not a program text: the wrappers pa68nc and pa68cc link objects" + newline_char); terminate (2)
+          ELIF interface THEN
+            write_stderr (tool_named + ": " + file + " is the interface of a module compiled separately, not a program text: give the program that accesses the module" + newline_char); terminate (2)
+          FI
+    END;
   # the units given and the program read and linked: the program is the last unit #
   PUB PROC link_files = (STRING program, LEXOPTIONS options, INT status) REF Program:
     BEGIN [] STRING units = given_units (options); [] BOOL standard = given_standard (options);
           INT np = UPB units;
           [1 : np + 1] STRING names, texts; [1 : np + 1] BOOL flags;
           FOR q TO np DO names[q] := units[q]; texts[q] := read_or_die (names[q], status); flags[q] := standard[q] OD;
+          not_a_text (program, "");
           names[np + 1] := program; texts[np + 1] := read_or_die (program, status); flags[np + 1] := FALSE;
+          not_a_text (program, texts[np + 1]);
           [1 : np + 1] INT as_written; FOR q TO np + 1 DO as_written[q] := 0 OD;
           link_texts (names, texts, flags, np, options, as_written, status)
     END;

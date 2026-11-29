@@ -1,0 +1,7 @@
+ACCESS SHOP, LEDGER
+BEGIN sell (3); sell (4); keeper (5); print ((whole (UPB amounts, 0), " ", whole (total, 0), newline));
+      # a routine of one module given to a variable of the other through parameters: the check is made where the program
+        runs, and the two modules have one age (LB 3.6.2.c) #
+      PROC put = (REF PROC (INT) VOID r, PROC (INT) VOID p) VOID: r := p;
+      put (keeper, sell); keeper (6); print ((whole (total, 0), " ", whole (sold, 0), newline))
+END

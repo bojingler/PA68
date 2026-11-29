@@ -1,0 +1,7 @@
+ACCESS SHAPES
+BEGIN MODE Mine = UNION (INT, Circle, Square);
+      FOR k TO 3 DO
+        Mine m = make (k);
+        print ((fixed (area (m), 0, 2), " ", CASE m IN (INT i): "int " + whole (i, 0), (Circle c): "circle", (Square q): "square" ESAC, newline))
+      OD
+END

@@ -1,0 +1,2 @@
+ACCESS METER
+BEGIN print ((whole (ratio (7, 2), 0), newline)); print ((whole (ratio (1, 0), 0), newline)) END

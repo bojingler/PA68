@@ -1,0 +1,6 @@
+COMMENT (M3, D99) a module's variables read and written in a hot loop: through the slots' symbols, one instruction COMMENT
+MODULE TALLY =
+DEF PUB INT total := 0, count := 0;
+    PUB INT scale = 3;
+    SKIP
+FED

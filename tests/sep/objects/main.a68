@@ -1,0 +1,3 @@
+COMMENT (M3) a program of the module ROWS compiled separately COMMENT
+ACCESS ROWS
+BEGIN print ((first ((1, 2.5, "pair")), " ", fixed (row[3], 0, 1), newline)) END

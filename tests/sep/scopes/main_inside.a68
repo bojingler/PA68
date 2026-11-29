@@ -1,0 +1,8 @@
+COMMENT what the clause keeps inside it, and what the program's outermost clause keeps: no failure COMMENT
+ACCESS MC
+BEGIN PROC (INT) INT outer := long_plus;
+      REF INT whereabouts := base;
+      BEGIN PROC (INT) INT kept := plus; PROC (INT) INT also := long_free;
+            print ((whole (kept (1), 0), " ", whole (also (1), 0), " ", whole (outer (1), 0), " ", whole (whereabouts, 0), " ", whole (2 BLEND 3, 0), newline))
+      END
+END

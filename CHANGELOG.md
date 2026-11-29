@@ -7,6 +7,17 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-29
 
+- **M3c**: separate compilation with interface files (change B of 0.3.0; `spec/modules.md` section 10). `pa68c --module`
+  (`pa68nc -c`, `pa68cc -c`) compiles a prelude packet into an object and `base.pa68i`: a header, the declarations
+  packet (the publicized declarations and what their carried texts apply; the texts of the routines the optimiser may
+  put in place or copy; holes `NEST PA68 "@pK"` for the rest, K the place of the declaration in the object) and the
+  source. A program compiled against interfaces runs as fast as compiled whole: the carried texts are put in place and
+  copied across objects, a module's slot is one instruction through its alias; an object holds the descriptors its text
+  names. The finder takes an interface before a source wherever on the search path each lies; the reference
+  interpreter and the sessions run the source it holds. The wrappers link each object once and tell what does not
+  belong together in one line. New codes `E-MOD-20`, `E-MOD-21`;
+  `E-MOD-9` and `E-MOD-2` at the link. Hand tests `tests/sep` on six engines (`make check-sep`), the comparison against
+  sources (`tests/tools/interface-check.py`), the timing judge (`make check-septime`, a step of the nightly matrix).
 - **M3b**: frames of the program and of modules addressed by name. A load, a store, a closure, a jump and an age of a
   frame so many static links up walked the chain a load a link (87 165 loads in the compiler's own text, walks 35
   deep), nearly always into a module's frame; a frame that is no activation is static storage elaborated at most once
@@ -20,7 +31,7 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   pass now orders every union's constituents by their unfoldings, compared exactly to increasing depth, the
   same in every compilation (`doc/cabi.md`); of two constituents that are one value the first in that order is
   kept. No program's output changes otherwise; tags and the order of descriptors and C union members do.
-- **X168**: a size beyond those PA/68 provides (more `LONG`s than `LONG LONG`, more `SHORT`s than `SHORT SHORT
+- **X168** `1e0f3a3`: a size beyond those PA/68 provides (more `LONG`s than `LONG LONG`, more `SHORT`s than `SHORT SHORT
   SHORT`, for `BYTES` than `SHORT SHORT`) is refused at the declarer and at the denotation, in every position
   (`E-SYN-54`, naming the sizes and the switch); the switch `--fold-sizes` of every tool reads it as the longest or
   the shortest, one mode with it, as Algol 68 Genie does (decision D103). The sizes are the target's record. Before,

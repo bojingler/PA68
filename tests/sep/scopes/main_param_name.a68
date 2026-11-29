@@ -1,0 +1,6 @@
+COMMENT the name of a module's variable kept through a routine's parameter: the module's age is the clause's: F-scope COMMENT
+BEGIN REF INT where := LOC INT := 1;
+      PROC put = (REF REF INT r, REF INT v) VOID: r := v;
+      ACCESS MC (put (where, base); print ((whole (where, 0), newline)));
+      print ((whole (where, 0), newline))
+END

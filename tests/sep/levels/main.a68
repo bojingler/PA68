@@ -1,0 +1,2 @@
+ACCESS TOP, MIDDLE, BASE
+BEGIN print ((whole (depth3, 0), " ", whole (keep (10), 0), " ", whole (hook (20), 0), newline)) END

@@ -1,0 +1,8 @@
+COMMENT (M3) tasks across objects: a DPAR FOR in a module's routine, a routine of the program given to a module's kernel,
+  a future made in a module and awaited in the program COMMENT
+MODULE KERNEL =
+DEF PUB PROC squares = (INT n) [] INT: DPAR FOR i TO n DO i * i OD;
+    PUB PROC map = (PURE PROC (INT) INT f, INT n) [] INT: [] INT (DPAR FOR i TO n DO f (i) OD);
+    PUB PROC later = (INT x) FUT INT: ASYNC (x * 3);
+    SKIP
+FED

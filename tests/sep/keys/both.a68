@@ -1,0 +1,1 @@
+ACCESS AAA, BCA BEGIN print ((whole (a + b, 0), newline)) END

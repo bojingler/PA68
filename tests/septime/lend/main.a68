@@ -1,0 +1,4 @@
+ACCESS SCAN
+BEGIN [1 : 4000] INT row; FOR i TO 4000 DO row[i] := i MOD 17 OD;
+      INT t := 0; FOR k TO 20000 DO t := (t + weight (row, k)) MOD 1000003 OD; print ((whole (t, 0), newline))
+END

@@ -1,0 +1,6 @@
+COMMENT (M3) what a link says of objects that do not belong together COMMENT
+MODULE LAMP =
+DEF PUB INT watts = 60;
+    PUB PROC brightness = (INT k) INT: watts * k;
+    SKIP
+FED

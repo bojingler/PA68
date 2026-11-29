@@ -148,7 +148,7 @@ DEF
       that environ: newer than the environ of the access clause and older than every environ inside it.
       `seen_from`: an environ that lies in a stack module's unit, as a node of another unit has it. COMMENT
     [] Unit scope_units = units OF p;
-    ModuleFacts facts = module_facts (scope_units, nodes, symbols);   # (found together, once: X99) #
+    ModuleFacts facts = module_facts (scope_units, nodes, symbols, heads OF p);   # (found together, once: X99) #
     [] INT invokes = invokes OF facts;
     [] BOOL stack_unit = stack OF facts;
     BOOL any_stack := FALSE; FOR u TO UPB stack_unit DO IF stack_unit[u] THEN any_stack := TRUE FI OD;
@@ -162,6 +162,7 @@ DEF
     IF invoking THEN
       FOR n TO nn DO INT q = invokes[n]; IF q /= 0 THEN FOR i TO invokes[q] DO invoked_mod[invokes[q + i]] := TRUE OD FI OD
     FI;
+    IF linking OF facts AND UPB scope_units <= UPB invoked_mod THEN invoked_mod[UPB scope_units] := TRUE FI;   # (M3) the packet: another compilation's clause invokes it #
     BOOL any_invoked := FALSE; FOR u TO UPB stack_unit DO IF invoked_mod[u] THEN any_invoked := TRUE FI OD;
     COMMENT (M2d) `unit_of_node`: the module whose text a node stands in, by the index of `module_nodes`: the innermost
       module declared in a range around the node, else the unit.  `named`: the module a module call names COMMENT
@@ -768,6 +769,20 @@ DEF
     COMMENT ---- the walk: one routine per node kind, selected through scope_by_kind (filled before the units below);
       the default walks the children and makes the node primal ---- COMMENT
     PROC scope_default = (INT n) VOID: BEGIN walk_children (n); set (n, sc_primal, 0); coerced (n) END;
+    COMMENT (M3) a hole of an interface (NEST PA68 "@pK ..."; taken only in a unit read from an interface) for a routine, an
+      operator or a value that the interface does not carry: the fact scope1 is the module's compilation's verdict that its
+      source has the scope of the module's invocation, the environ the hole stands in; any other hole is primal COMMENT
+    PROC scope_hole = (INT n) VOID:
+      BEGIN walk_children (n);
+            INT hs = (first OF nodes[n] > 0 | sym OF nodes[first OF nodes[n]] | sym OF nodes[n]);
+            BOOL invocation := FALSE;
+            IF hs > 0 THEN
+              STRING s = symbols[hs];
+              IF (UPB s >= 1 | s[1] = "@" | FALSE) THEN [] STRING w = words_of_line (s); FOR q TO UPB w DO IF w[q] = "scope1" THEN invocation := TRUE FI OD FI
+            FI;
+            IF invocation THEN set (n, sc_exact, env_of_node[n]) ELSE set (n, sc_primal, 0) FI;
+            coerced (n)
+      END;
     PROC scope_identifier = (INT n) VOID:
       BEGIN INT d = binding[n]; seen_at := n; depend (d); held_decl (d);
             INT k := sc_primal, e := 0; decl_scope (d, k, e); set (n, k, e);
@@ -959,12 +974,13 @@ DEF
     scope_by_kind[nk_declaration_group] := declarations;
     scope_by_kind[nk_module_def] := walk_children;
     scope_by_kind[nk_jump] := scope_jump;
+    scope_by_kind[nk_hole] := scope_hole;   # (M3) #
     # ---- the units: a prelude's DEF range is older than the heap environ (RR 5.2.3.2.b), so its
       declarations are primal for the program; the last unit is the program ---- #
     [] Unit units = units OF p;
     FOR u TO UPB units DO
       INT root = root OF units[u];
-      IF u = UPB units THEN place (root, 0)
+      IF u = UPB units AND NOT linking OF facts THEN place (root, 0)   # (M3: compiled for linking the last unit is a module) #
       ELSE env_of_node[root] := 0;
            INT c := first OF nodes[root];
            WHILE c /= 0 DO

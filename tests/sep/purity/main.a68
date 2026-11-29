@@ -1,0 +1,4 @@
+ACCESS READY
+BEGIN PURE PROC third = (INT x) INT: outer (x) * 3;
+      print ((whole (outer (2), 0), " ", whole (twice (3), 0), " ", whole (third (1), 0), newline))
+END

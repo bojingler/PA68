@@ -1,0 +1,4 @@
+ACCESS SUMMER
+BEGIN [1 : 2000] INT row; FOR i TO 2000 DO row[i] := i MOD 13 OD;
+      INT t := 0; TO 100000 DO t := (t + sum (row) + sum_far (row, 2)) MOD 1000003 OD; print ((whole (t, 0), newline))
+END

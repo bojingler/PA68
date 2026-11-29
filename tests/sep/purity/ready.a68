@@ -1,0 +1,9 @@
+COMMENT (M3) a pure routine the interface carries applies one it does not carry (a routine text inside it): the hole of
+  that one stands behind the carried text in the interface, and nothing of order is asked again COMMENT
+MODULE READY =
+DEF PUB INT base = 7;
+    PUB PURE PROC inner = (INT x) INT: BEGIN PURE PROC sq = (INT y) INT: y * y + base; sq (x) END;
+    PUB PURE PROC outer = (INT x) INT: inner (x) + 1;
+    PUB PROC (INT) INT twice = outer;
+    SKIP
+FED

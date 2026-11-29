@@ -40,6 +40,13 @@ gives every program the same options instead (also: nopar, nojump, nopacket, noh
 A disagreement leaves its program, its packet modules and what the model expects in DIR (a temporary directory unless
 given, removed when nothing disagreed).
 
+(M3) --sep: the programs of the kind ranges (no packet of their own: their packets access the others inside
+their texts, which a module compiled separately cannot), each inside an access clause of the three packet modules,
+which are compiled for linking once an engine (pa68cc -c, pa68nc -c; --opt for e2opt, e3opt) into a directory of their
+own; a program is compiled against their interfaces in a directory that holds it alone, linked, run and judged by the
+model; the reference interpreter runs it with the sources the interfaces hold (-I).  A program that an engine refuses
+with E-MOD-14 (an access clause that would invoke a packet elsewhere) counts as not separable: the run fails where
+more than a tenth are.
 --kind publicized runs the programs of the second generator, tests/tools/modpub.py, in the same way: modules that
 publicize modules to four levels, with hiding among them, modes that come through revelations and chains of
 revelations (its heading says what a program holds and what its model follows; its options are nopk, noearly, nohide,
@@ -589,7 +596,12 @@ class Gen:
                 in_routine=False, in_loop=False, in_module=None, invoking={}, mdepth=0, self_depth=0, before_decl={}, late_ok=frozenset(), mrd=0, post_nested=frozenset())
         revoke = "nojump" not in self.opts and self.r.random() < 0.15
         outer = None
-        if self.decl and self.r.random() < 0.25:
+        if "sep" in self.opts and self.decl:   # (M3) every packet module invoked once, around the program #
+            names = sorted(c.mods); mods = [c.mods[n] for n in names]
+            new, nest = self.newly(mods, c.nest); mvis = set()
+            for m in mods: mvis |= self.reveals(m)
+            c = c.but(mvis=frozenset(mvis), nest=frozenset(nest)); outer = (mods, names); self.note("program: an access clause of every packet module around it (sep)")
+        elif self.decl and self.r.random() < 0.25:
             names = self.r.sample(sorted(c.mods), self.r.randint(1, 2)); mods = [c.mods[n] for n in names]
             new, nest = self.newly(mods, c.nest); mvis = set()
             for m in mods: mvis |= self.reveals(m)
@@ -1099,6 +1111,7 @@ def main():
     ap.add_argument("--engines", default="e2,e3,e3opt,e4"); ap.add_argument("--jobs", type=int, default=16); ap.add_argument("--out", default=None)
     ap.add_argument("--prelude", default="rt/prelude/standard.a68"); ap.add_argument("--timeout", type=int, default=300); ap.add_argument("--opts", default=None)
     ap.add_argument("--kind", default="ranges", choices=["ranges", "publicized"]); ap.add_argument("--model-only", action="store_true")
+    ap.add_argument("--sep", action="store_true")   # (M3) #
     a = ap.parse_args()
     out = a.out or tempfile.mkdtemp(prefix="pa68mod."); os.makedirs(out, exist_ok=True)
     build = os.path.abspath(a.build); prelude = os.path.abspath(a.prelude); engines = [e for e in a.engines.split(",") if e]
@@ -1108,6 +1121,7 @@ def main():
         d = os.path.join(out, f"s{a.seed}p{k}"); os.makedirs(d, exist_ok=True)
         if a.kind == "ranges":
             opts = [o for o in a.opts.split(",") if o] if a.opts is not None else ROUND[k % 3]
+            if a.sep: opts = [o for o in opts if o != "genpk"] + ["sep"]
             p, g, expect, st = make2(a.seed * 1000 + k, opts)
             text = Render(g.decl).program(p); flags = []; refused = None; noted = g.shapes; undefined = g.undefined
             write_packets(d)
@@ -1139,6 +1153,33 @@ def main():
         print(f"mod-gen: {a.count} programs from seed {a.seed} made and their model run ({a.kind}), no engine asked")
         sys.exit(0)
 
+    # (M3) --sep: the packets compiled for linking once an engine, in a directory of their own #
+    SEP = {"e2": ("pa68cc", []), "e3": ("pa68nc", []), "e2opt": ("pa68cc", ["--opt"]), "e3opt": ("pa68nc", ["--opt"])}
+    if a.sep:
+        if a.kind != "ranges" or [e for e in engines if e not in SEP]: sys.exit("mod-gen: --sep takes the kind ranges and the engines " + ", ".join(SEP))
+        for e in sorted(set(engines) | {"e3"}):
+            pk = os.path.join(out, "packets." + e); write_packets(pk); left = sorted(f for f in os.listdir(pk) if f.endswith(".a68"))
+            for _ in range(len(left) + 1):   # (a packet waits for the interfaces of the packets its head calls)
+                nxt = [f for f in left if run_limited([os.path.join(build, SEP[e][0]), "--standard", prelude] + SEP[e][1] + ["-c", f, "-o", f[:-4] + ".o"],
+                                                       a.timeout, mem_gib=8, cwd=pk, env=dict(os.environ, TMPDIR=pk)).returncode != 0]
+                if len(nxt) == len(left): break
+                left = nxt
+            if left: sys.exit(f"mod-gen: the packets {left} do not compile for linking on {e} ({pk})")
+    def run_sep(k, d, e):
+        """the program alone in a directory, against the interfaces of the packets of the engine (the reference interpreter: e1)"""
+        w = os.path.join(d, "sep." + e); os.makedirs(w, exist_ok=True); shutil.copy(os.path.join(d, "prog.a68"), w)
+        env = dict(os.environ, TMPDIR=w)
+        if e == "e1":
+            p = run_limited([os.path.join(build, "pa68run"), "--standard", prelude, "-I", os.path.join(out, "packets.e3"), "prog.a68"], a.timeout, mem_gib=8, cwd=w, env=env)
+            return p.returncode, p.stdout, p.stderr
+        nc, more = SEP[e]
+        p = run_limited([os.path.join(build, nc), "--standard", prelude] + more + ["-I", os.path.join(out, "packets." + e), "prog.a68", "-o", "prog"], a.timeout, mem_gib=8, cwd=w, env=env)
+        if p.returncode != 0: return p.returncode, p.stdout, p.stderr
+        p = run_limited([os.path.join(w, "prog")], a.timeout, mem_gib=8, cwd=w, env=env)
+        return p.returncode, p.stdout, p.stderr
+    def separable(r): return not (r[0] == 3 and "error E-MOD-14" in r[2])
+    unseparable = [0]
+
     def run(k, d, tool, more, text):
         cmd = [os.path.join(build, tool), "--standard", prelude] + more + [text]
         p = run_limited(cmd, a.timeout, mem_gib=8, cwd=d, env=dict(os.environ, TMPDIR=d))
@@ -1158,7 +1199,14 @@ def main():
 
     def one(item):
         k, d, expect, flags, refused, more, undefined = item
-        res = [run(k, d, tool, more + flags, "prog.a68") for tool, more in [("pa68run", [])] + [ENGINES[e] for e in engines]]
+        if a.sep:   # (M3) #
+            res = [run_sep(k, d, e) for e in ["e1"] + engines]
+            if not all(separable(r) for r in res):
+                unseparable[0] += 1; shutil.rmtree(d, ignore_errors=True)
+                return k, True, res, expect, None, None, [], [], undefined
+            more = []
+        else:
+            res = [run(k, d, tool, more + flags, "prog.a68") for tool, more in [("pa68run", [])] + [ENGINES[e] for e in engines]]
         good = all(agrees(r, expect, undefined) for r in res)
         accepted = None   # (the text that must be refused: what the reference interpreter said of it, where it did not refuse it so)
         names = [w for w in (refused or []) if w != "(misplaced)"]
@@ -1218,6 +1266,9 @@ def main():
               f"({stats.get('invoked publicized', 0)} invocations of publicized modules in the model, {stats.get('access before the definition (fails)', 0)} programs that end where a module is accessed before it is made, {shapes.get('call.publicized', 0)} calls of them through revelations, "
               f"{shapes.get('call.publicized.chained', 0)} in a chain, {count(shapes, 'call.hides')} calls of an indication that hides another, {count(shapes, 'head.publicized')} heads that call them, "
               f"{shapes.get('enc.loop', 0)} loops and {shapes.get('enc.choice', 0)} choices as enclosed clauses, {shapes.get('op.applied', 0)} formulas of publicized operators); {texts + misplaced + sum(mores.values())} texts that must be refused ({misplaced} with PUB where nothing is publicized{''.join(f', {v} {c}' for c, v in sorted(mores.items()))}), {unrefused + untold} not refused")
+    if a.sep:   # (M3) #
+        print(f"mod-gen: --sep: {a.count - unseparable[0]} of {a.count} programs compiled against the interfaces of the packets, {unseparable[0]} not separable (E-MOD-14)")
+        if unseparable[0] * 10 > a.count: print("MOD FAIL --sep: more than a tenth of the programs are not separable"); bad += 1
     sys.exit(1 if bad or unrefused or untold else 0)
 
 def first_difference(expect, got):

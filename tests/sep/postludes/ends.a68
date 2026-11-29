@@ -1,0 +1,2 @@
+ACCESS INNER, QUITTER
+BEGIN print (("program", newline)) END

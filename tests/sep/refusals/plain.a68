@@ -1,0 +1,6 @@
+COMMENT (M3) a module compiled for linking, and the programs that may not invoke it so COMMENT
+MODULE PLAIN =
+DEF PUB INT n = 4;
+    PUB PROC get = INT: n;
+    SKIP
+FED

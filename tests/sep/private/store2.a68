@@ -1,0 +1,9 @@
+COMMENT (M3) STORE again: a private routine and variable behind the publicized ones (no carried text moves), another body COMMENT
+MODULE STORE =
+DEF PUB INT capacity = 100;
+    PUB PROC fill = (INT k) INT: k * 2;
+    PUB PROC grow = (INT n) INT: BEGIN FUT INT f = ASYNC (n * 2 - n + 1); AWAIT f END;
+    INT calls := 0;
+    PROC helper = (INT k) INT: (calls +:= 1; k * 2);
+    SKIP
+FED

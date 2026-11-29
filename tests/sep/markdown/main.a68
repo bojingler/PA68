@@ -1,0 +1,5 @@
+COMMENT (M3) a program against the interface of a module whose source is a Markdown document COMMENT
+ACCESS TALLY
+BEGIN bump (3); bump (4);
+      print ((whole (count, 0), newline))
+END

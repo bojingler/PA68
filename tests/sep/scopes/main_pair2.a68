@@ -1,0 +1,2 @@
+COMMENT two modules invoked by one clause, in the other order: the first's routine kept by the second's variable COMMENT
+BEGIN ACCESS MC, MA (keep := plus; print ((whole (keep (3), 0), newline))) END

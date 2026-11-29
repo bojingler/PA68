@@ -1,0 +1,7 @@
+MODULE MIDDLE = ACCESS BASE
+DEF PUB INT depth2 = depth + 1;
+    PROC add = (INT x) INT: x + depth2;
+    hook := add;
+    print (("middle", newline))
+POSTLUDE print (("middle end", newline))
+FED

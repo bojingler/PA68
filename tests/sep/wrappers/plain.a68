@@ -1,0 +1,2 @@
+COMMENT (M3) a program that accesses no module COMMENT
+BEGIN print (("plain", newline)) END

@@ -1,0 +1,4 @@
+ACCESS MAPPER
+BEGIN PURE PROC cube = (INT k) INT: (k * k * k + 7) MOD 1009; INT r := 0;
+      TO 1000 DO [] INT m = map (cube, 200000); r := (r + m[1] + m[UPB m]) MOD 1000003 OD; print ((whole (r, 0), newline))
+END

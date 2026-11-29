@@ -1,0 +1,9 @@
+COMMENT (M3, D99) a routine the interface does not carry (it makes a future), called in a loop: a direct call by its symbol COMMENT
+MODULE HEAVY =
+DEF PUB PROC mix = (INT x) INT:
+      BEGIN INT a := x, b := x * 3 + 1;
+            FOR i TO 20 DO a := (a * 17 + b) MOD 65521; b := (b * 13 + a) MOD 65519 OD;
+            IF a < 0 THEN FUT INT f = ASYNC (1); AWAIT f ELSE a + b FI
+      END;
+    SKIP
+FED

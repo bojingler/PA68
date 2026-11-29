@@ -1,0 +1,7 @@
+COMMENT (M3) a failure inside a routine of a module compiled for linking: its position is the module's own COMMENT
+MODULE METER =
+DEF PUB PROC ratio = (INT a, b) INT: a OVER b;
+    PUB [1 : 3] INT slots := (1, 2, 3);
+    PUB PROC slot = (INT i) INT: slots[i];
+    SKIP
+FED

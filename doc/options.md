@@ -46,6 +46,7 @@ The compiler is `pa68c`; `pa68run` is the reference interpreter (engine E1), `pa
 | `--native` | x | | x | | | | | | | | |
 | `--target=TRIPLE` | x | | | | | | | | | | |
 | `--runtime` | x | | | | | | | | | | |
+| `--module` | x | | | | | | | | | | |
 | `--check=LIST` | x | x | x | | | | | | | | |
 | `--opt` | x | x | | x | | | | | | | |
 | `--explain-opt` | x | | | | | | | | | | |
@@ -97,6 +98,15 @@ The three tools of the bootstrap base read their arguments themselves:
   for the libraries that a program names in a link pragmat.
 - The file is a program, or a module to be checked or dumped for itself. A file named `.a68.md`, or one whose
   first line says so, is a Markdown document whose code blocks are the program.
+- `--module` (the compiler only) compiles a prelude packet for linking (separate compilation, spec/modules.md
+  section 10): the text named by `-o` is the packet's object, and its interface `base.pa68i` is written beside it
+  (`base` the module's indication in small letters).  Whether the file is a module text is read as the compiler
+  reads the source (the code blocks of a Markdown document too); a file that is no module text is compiled as a
+  particular program.  It cannot be given with `--report`, `--point` or `--supper` (status 2): a module is read in
+  the extended profile and in upper stropping by every compilation that accesses it.  A compilation that finds a
+  module's interface on the search path reads it and not the module's source, wherever on the path each lies: an
+  interface is taken before a source, so sources in `src/` and their objects and interfaces in `obj/` work with
+  `-I obj`.  The wrappers take `-c` for it (below, "Modules compiled separately").
 - `--runtime` (the compiler only) says that the file is a module of the runtime core, whose routines of the
   outermost range are exported under their names; the text holds, and elaborates when a program starts, what
   those routines need of the units given (`doc/native.md`, "What a start costs"). The Makefile uses it for
@@ -221,8 +231,8 @@ own, so a build directory or an installation may be moved or copied.
 
 | Wrapper | What it does | Its own part |
 |---|---|---|
-| `pa68nc [switches] FILE -o PROGRAM` | compiles natively, assembles, links with the runtime | reads `-o`, `--target=`, `-L`; leaves `PROGRAM.s` and `PROGRAM.o` beside the program |
-| `pa68cc [switches] FILE -o PROGRAM` | compiles to C, compiles and links that with the system's C compiler | reads `-o`, `-L`; leaves `PROGRAM.c` |
+| `pa68nc [switches] FILE [OBJECT]... -o PROGRAM` | compiles natively, assembles, links with the runtime and the objects of modules compiled separately | reads `-o`, `--target=`, `-L`, `-lNAME`, `-c`, objects (`*.o`); leaves `PROGRAM.s` and `PROGRAM.o` beside the program |
+| `pa68cc [switches] FILE [OBJECT]... -o PROGRAM` | compiles to C, compiles and links that with the system's C compiler | reads `-o`, `-L`, `-lNAME`, `-c`, objects (`*.o`); leaves `PROGRAM.c` and `PROGRAM.o` |
 | `pa68nrun`, `pa68crun` `[switches] FILE [argument]...` | the same and run the program with the words behind its file as its arguments | the program's status is theirs; 3 where the program is refused, 2 where the command line is |
 | `pa68jrun [switches] FILE [argument]...` | `pa68i --native` on the file | |
 | `pa68tune` | measures the tuning items in (`--cpu NAME`, `--repeat N`, `--workloads DIR`, `--program FILE`, `--dry`) | writes `cpu.tune` |
@@ -238,6 +248,21 @@ Each of these is one line on the standard error and status 2. `pa68jrun` hands e
 (given nothing, it is the session).
 
 The libraries of a program's link pragmats are linked by the wrappers (`spec/foreign_interface.md`).
+
+**Modules compiled separately (M3).** `pa68nc -c FILE -o BASE.o` (likewise `pa68cc`) compiles a module's packet for
+linking: the object, and the module's interface beside it; `-o` names an object (`.o`), which the interface names. A
+program is linked with the objects its interfaces name and the objects given, each once however often it is named
+(`pa68nc prog.a68 -o prog`, `pa68nc prog.a68 rows.o -o prog`); its own object `PROGRAM.o` stays beside it, so that a
+link alone takes new objects of its modules (`pa68nc prog.o rows.o -o prog`). Every object a wrapper makes carries its
+facts in a section that is not loaded (`.pa68`: a program or a module, the engine, the libraries of its link pragmats
+and of the interfaces it was compiled against), from which the link alone takes the libraries, with `-L DIR` and
+`-lNAME` for the linker. Each told in one line: objects of modules without the object of a particular program, the
+objects of two programs, an object of the other engine (`pa68cc`'s given to `pa68nc`), an object given that is not
+there, `-c` with an output that is no object (status 2); an object that an interface names and that is not there, a
+module's object that is not given (`E-MOD-2`), an object compiled against another interface of a module than the
+module's object given, a module's object given to the link of a program that was not compiled against its interface
+(`E-MOD-9`), all status 1. A tool given an object or an interface where it wants a program text (`pa68run rows.o`,
+`pa68c`, `pa68i`) says so, status 2.
 
 ## The status a tool ends with
 

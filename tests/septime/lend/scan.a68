@@ -1,0 +1,70 @@
+COMMENT (M3, D99, X83) a pure routine too long for the interface to carry, given a row variable in a hot loop:
+  compiled whole the row is lent to the call, read where it stands COMMENT
+MODULE SCAN =
+DEF PUB PURE PROC weight = ([] INT a, INT k) INT:
+      BEGIN INT s := k;
+            s := (s * 3 + a[LWB a + 0] + k) MOD 65521;
+            s := (s * 4 + a[LWB a + 1] + k) MOD 65521;
+            s := (s * 5 + a[LWB a + 2] + k) MOD 65521;
+            s := (s * 6 + a[LWB a + 3] + k) MOD 65521;
+            s := (s * 7 + a[LWB a + 4] + k) MOD 65521;
+            s := (s * 3 + a[LWB a + 5] + k) MOD 65521;
+            s := (s * 4 + a[LWB a + 6] + k) MOD 65521;
+            s := (s * 5 + a[LWB a + 0] + k) MOD 65521;
+            s := (s * 6 + a[LWB a + 1] + k) MOD 65521;
+            s := (s * 7 + a[LWB a + 2] + k) MOD 65521;
+            s := (s * 3 + a[LWB a + 3] + k) MOD 65521;
+            s := (s * 4 + a[LWB a + 4] + k) MOD 65521;
+            s := (s * 5 + a[LWB a + 5] + k) MOD 65521;
+            s := (s * 6 + a[LWB a + 6] + k) MOD 65521;
+            s := (s * 7 + a[LWB a + 0] + k) MOD 65521;
+            s := (s * 3 + a[LWB a + 1] + k) MOD 65521;
+            s := (s * 4 + a[LWB a + 2] + k) MOD 65521;
+            s := (s * 5 + a[LWB a + 3] + k) MOD 65521;
+            s := (s * 6 + a[LWB a + 4] + k) MOD 65521;
+            s := (s * 7 + a[LWB a + 5] + k) MOD 65521;
+            s := (s * 3 + a[LWB a + 6] + k) MOD 65521;
+            s := (s * 4 + a[LWB a + 0] + k) MOD 65521;
+            s := (s * 5 + a[LWB a + 1] + k) MOD 65521;
+            s := (s * 6 + a[LWB a + 2] + k) MOD 65521;
+            s := (s * 7 + a[LWB a + 3] + k) MOD 65521;
+            s := (s * 3 + a[LWB a + 4] + k) MOD 65521;
+            s := (s * 4 + a[LWB a + 5] + k) MOD 65521;
+            s := (s * 5 + a[LWB a + 6] + k) MOD 65521;
+            s := (s * 6 + a[LWB a + 0] + k) MOD 65521;
+            s := (s * 7 + a[LWB a + 1] + k) MOD 65521;
+            s := (s * 3 + a[LWB a + 2] + k) MOD 65521;
+            s := (s * 4 + a[LWB a + 3] + k) MOD 65521;
+            s := (s * 5 + a[LWB a + 4] + k) MOD 65521;
+            s := (s * 6 + a[LWB a + 5] + k) MOD 65521;
+            s := (s * 7 + a[LWB a + 6] + k) MOD 65521;
+            s := (s * 3 + a[LWB a + 0] + k) MOD 65521;
+            s := (s * 4 + a[LWB a + 1] + k) MOD 65521;
+            s := (s * 5 + a[LWB a + 2] + k) MOD 65521;
+            s := (s * 6 + a[LWB a + 3] + k) MOD 65521;
+            s := (s * 7 + a[LWB a + 4] + k) MOD 65521;
+            s := (s * 3 + a[LWB a + 5] + k) MOD 65521;
+            s := (s * 4 + a[LWB a + 6] + k) MOD 65521;
+            s := (s * 5 + a[LWB a + 0] + k) MOD 65521;
+            s := (s * 6 + a[LWB a + 1] + k) MOD 65521;
+            s := (s * 7 + a[LWB a + 2] + k) MOD 65521;
+            s := (s * 3 + a[LWB a + 3] + k) MOD 65521;
+            s := (s * 4 + a[LWB a + 4] + k) MOD 65521;
+            s := (s * 5 + a[LWB a + 5] + k) MOD 65521;
+            s := (s * 6 + a[LWB a + 6] + k) MOD 65521;
+            s := (s * 7 + a[LWB a + 0] + k) MOD 65521;
+            s := (s * 3 + a[LWB a + 1] + k) MOD 65521;
+            s := (s * 4 + a[LWB a + 2] + k) MOD 65521;
+            s := (s * 5 + a[LWB a + 3] + k) MOD 65521;
+            s := (s * 6 + a[LWB a + 4] + k) MOD 65521;
+            s := (s * 7 + a[LWB a + 5] + k) MOD 65521;
+            s := (s * 3 + a[LWB a + 6] + k) MOD 65521;
+            s := (s * 4 + a[LWB a + 0] + k) MOD 65521;
+            s := (s * 5 + a[LWB a + 1] + k) MOD 65521;
+            s := (s * 6 + a[LWB a + 2] + k) MOD 65521;
+            s := (s * 7 + a[LWB a + 3] + k) MOD 65521;
+            FOR i FROM LWB a TO UPB a DO s := (s * 7 + a[i]) MOD 65521 OD;
+            s
+      END;
+    SKIP
+FED

@@ -1,0 +1,5 @@
+-- a packet compiled for linking whose module has no interface on the search path
+src/ma.a68:2:1: error E-MOD-9: a packet compiled for linking accesses module MA, and no interface of it is found on the search path (its source src/ma.a68 is): give the directory of its interface with -I, or compile it with -c
+status 3
+-- the modules into obj/, the program against them
+20

@@ -1,0 +1,8 @@
+-- divide
+3
+meter.a68:3:40: error F-division-by-zero: integral division by zero in task main
+status 1
+-- index
+3
+meter.a68:5:39: error F-bounds: index outside the bounds of the row in task main
+status 1

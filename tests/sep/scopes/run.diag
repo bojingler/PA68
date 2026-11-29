@@ -1,0 +1,38 @@
+-- main
+main.a68:4:23: warning W-scope: a value of scope = access@4:7 is assigned to a name of scope = clause@3:7 (RR 5.2.1.2.b)
+main.a68:4:23: error F-scope: a value is assigned to a name of an older scope in task main
+status 1
+-- main_name
+main_name.a68:3:24: warning W-scope: a value of scope = access@3:7 is assigned to a name of scope = clause@2:7 (RR 5.2.1.2.b)
+main_name.a68:3:24: error F-scope: a value is assigned to a name of an older scope in task main
+status 1
+-- main_carried
+main_carried.a68:3:23: warning W-scope: a value of scope = access@3:7 is assigned to a name of scope = clause@2:7 (RR 5.2.1.2.b)
+main_carried.a68:3:23: error F-scope: a value is assigned to a name of an older scope in task main
+status 1
+-- main_two
+main_two.a68:3:23: warning W-scope: a value of scope = access@3:7 is assigned to a name of scope = access@2:1 (RR 5.2.1.2.b)
+main_two.a68:3:23: error F-scope: a value is assigned to a name of an older scope in task main
+status 1
+-- main_free
+89
+587
+-- main_op
+main_op.a68:3:23: warning W-scope: a value of scope = access@3:7 is assigned to a name of scope = clause@2:7 (RR 5.2.1.2.b)
+main_op.a68:3:23: error F-scope: a value is assigned to a name of an older scope in task main
+status 1
+-- main_inside
+41 714 622 40 444
+-- main_pair
+42
+-- main_pair2
+43
+-- main_param
+main_param.a68:4:67: error F-scope: a value is assigned to a name of an older scope in task main
+status 1
+-- main_param_name
+main_param_name.a68:3:53: error F-scope: a value is assigned to a name of an older scope in task main
+status 1
+-- main_param_free
+89
+587

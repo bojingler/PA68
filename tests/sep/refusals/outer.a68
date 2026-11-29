@@ -1,0 +1,5 @@
+COMMENT (M3) a module that publicizes a module of its prelude: not yet in an interface COMMENT
+MODULE OUTER =
+DEF PUB MODULE INNER = DEF PUB INT x = 1; SKIP FED;
+    SKIP
+FED

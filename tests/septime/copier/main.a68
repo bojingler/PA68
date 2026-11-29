@@ -1,0 +1,4 @@
+ACCESS KERNEL
+BEGIN PROC sq = (INT k) INT: k * k MOD 1009; INT r := 0;
+      TO 200 DO r := (r + fold (sq, 1000000)) MOD 1000003 OD; print ((whole (r, 0), newline))
+END

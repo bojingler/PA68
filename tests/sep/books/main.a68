@@ -1,0 +1,1 @@
+ACCESS SHELF BEGIN note ("one"); note ("two"); print (("noted", newline)) END

@@ -1,0 +1,7 @@
+COMMENT (M3) a packet compiled for linking whose prelude invokes a module compiled separately: the program's access
+  clause invokes such a module, never another object COMMENT
+MODULE USER =
+DEF ACCESS PLAIN (print ((whole (n, 0), newline)));
+    PUB INT twice = 2;
+    SKIP
+FED

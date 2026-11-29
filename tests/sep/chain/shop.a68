@@ -1,0 +1,8 @@
+MODULE SHOP = ACCESS LEDGER
+DEF PUB INT sold := 0;
+    PUB PROC sell = (INT price) VOID: (sold +:= 1; enter (price));   # (a routine of this module's own environ) #
+    PROC record = (INT x) VOID: enter (x * 100);
+    keeper := record;   # a routine of this module, kept by a variable of the other: they have one scope #
+    print (("shop", newline))
+POSTLUDE print (("shop closed", newline))
+FED

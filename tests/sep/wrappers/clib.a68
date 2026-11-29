@@ -1,0 +1,8 @@
+COMMENT (M3) a module whose link pragmat names a C library: the link of every program that accesses it, and the link
+  alone of their objects, take the library COMMENT
+PR link "wrapc" PR
+MODULE CLIB =
+DEF PROC (INT) INT c_thrice = NEST C "wrapc_thrice";
+    PUB PROC thrice = (INT x) INT: c_thrice (x);
+    SKIP
+FED

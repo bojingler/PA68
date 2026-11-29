@@ -1,0 +1,407 @@
+COMMENT INTERFACES - the interface of a packet compiled for linking (separate compilation, M3; plan/m3_design.md 4,
+  spec/modules.md section 10): what other compilations read of the packet in place of its source.  A header (the format,
+  the module and its key, the packet's file, the digest, the compiler, the engine and target, the standard environment's
+  fingerprint, the profile, the object, the interfaces it requires, the libraries it links, what its object uses of the
+  standard environment), the declarations packet (the publicized declarations and the private ones their carried texts
+  apply, the texts the optimiser may put in place or copy, holes NEST PA68 "@pK" for every other value, written where
+  the source has them) and the source.  Called by pa68c before the emission: the places of the carried declarations go
+  to the emitters through link_places, the digest through link_digest (COMPILATION).  What an interface cannot describe
+  yet is refused here (E-MOD-21). COMMENT
+
+MODULE INTERFACES =
+ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE, SCOPE, IR
+DEF
+  # (M3) the directory part of a path, with its slash ("" for none) #
+  PUB PROC directory_part = (STRING path) STRING:
+    BEGIN INT cut := 0; FOR q FROM LWB path TO UPB path DO IF path[q] = "/" THEN cut := q FI OD; (cut = 0 | "" | path[LWB path : cut]) END;
+  COMMENT (M3, plan/m3_design.md 4) the interface of a packet compiled for linking: the header, the declarations packet, the
+    source.  The places go to the emitter through link_places (slot of the module's routine to place) and link_digest COMMENT
+  PUB PROC write_interface = (Program p, ModeTable mt, IrUnit u, IdentResult id, ScopeResult sc, [] INT lend_facts, STRING file, STRING src, STRING output, BOOL native, STRING triple, BOOL gnu) STRING:
+    BEGIN [] TOKEN toks = tokens OF p; [] INT match = match OF p; [] Node nodes = nodes OF p; [] STRING syms = symbols OF p;
+          [] Unit units = units OF p; [] Routine routines = routines OF u; [] Instr instrs = instrs OF u;
+          [] Decl decls = decls OF id; [] INT env_of_node = env_of_node OF sc;
+          INT un = UPB units; INT tb = token_base OF units[un], tc = token_count OF units[un];
+          INT nb = node_base OF units[un], nc = node_count OF units[un];
+          INT nr = UPB routines, ni = UPB instrs;
+          # what an interface cannot describe yet: told at the token, and the compilation ends (E-MOD-21) #
+          PROC refuse_at = (INT k, STRING text) VOID:
+            BEGIN INT at = (k >= 1 AND k <= UPB toks | start OF toks[k] | 1); INT line := 1, col := 1;
+                  FOR q FROM LWB src TO at - 1 DO IF src[q] = REPR 10 THEN line +:= 1; col := 1 ELSE col +:= 1 FI OD;
+                  STRING code = "E-MOD-21";
+                  write_stderr (file + ":" + whole (line, 0) + ":" + whole (col, 0) + ": error " + code + ": " + text + newline_char);
+                  terminate (3)
+            END;
+          PROC kd = (INT k) INT: (k < 1 OR k > UPB toks | tk_eof | kind OF toks[k]);
+          PROC text_of = (INT k) STRING:   # a token as it is written (a packet found by the finder is read in upper stropping) #
+            BEGIN INT s = start OF toks[k], n = length OF toks[k];
+                  [1 : (n > 0 | n | 0)] CHAR t; FOR j TO n DO t[j] := src[s + j - 1] OD; t
+            END;
+          PROC tokens_text = (INT a, INT b) STRING:
+            BEGIN STRING s := ""; FOR k FROM a TO b DO IF kd (k) /= tk_pragmat THEN s +:= (s = "" | "" | " ") + text_of (k) FI OD; s END;
+          PROC skip = (INT k) INT: (k >= 1 AND k <= UPB match | (match[k] > k | match[k] | k) | k);   # an opener: its closer #
+          # the module text: MODULE name = head DEF prelude [POSTLUDE ...] FED #
+          INT first := tb + 1; WHILE (first <= tb + tc | kd (first) = tk_pragmat | FALSE) DO first +:= 1 OD;
+          # (a guard: pa68c compiles a text whose first word is not MODULE as a particular program, module_text) #
+          IF kd (first) /= tk_module OR kd (first + 1) /= tk_bold_tag THEN refuse_at (first, "the packet given with --module is no module text (MODULE X = DEF ... FED)") FI;
+          STRING module = syms[sym OF toks[first + 1]];
+          INT def := first; WHILE (def <= tb + tc | kd (def) /= tk_def | FALSE) DO def +:= 1 OD;
+          INT stop := def + 1; WHILE (stop <= tb + tc | kd (stop) /= tk_postlude AND kd (stop) /= tk_fed | FALSE) DO stop := skip (stop) + 1 OD;
+          BOOL has_postlude = kd (stop) = tk_postlude;
+          INT fed := stop; WHILE (fed <= tb + tc | kd (fed) /= tk_fed | FALSE) DO fed := skip (fed) + 1 OD;
+          FOR k FROM fed + 1 TO tb + tc DO
+            IF kd (k) = tk_comma AND kd (k + 1) = tk_bold_tag AND kd (k + 2) = tk_equals THEN
+              # (a guard: the parser takes no module definitions joined by commas) #
+              refuse_at (k + 1, "a packet compiled for linking declares one module (" + module + "): compile the others in packets of their own")
+            FI
+          OD;
+          IF UPB nodes >= 2097152 THEN refuse_at (tb + 1, "the compilation of the packet has more than 2097151 nodes, more than the positions of an object hold") FI;
+          # the outermost definitions of values: the declarations whose environ is the module's prelude, ranked by position #
+          INT body := 0;
+          BEGIN INT c := first OF nodes[root OF units[un]];
+                WHILE c /= 0 DO IF kind OF nodes[c] = nk_module_def THEN INT head = first OF nodes[c]; body := (head = 0 | 0 | next OF nodes[head]) FI; c := next OF nodes[c] OD
+          END;
+          INT nds := 0; [1 : UPB decls + 1] INT outer_decl;
+          FOR d TO UPB decls DO
+            INT dn = node OF decls[d]; INT dk = kind OF decls[d];
+            IF dn > nb AND dn <= nb + nc AND (dk = dk_identity OR dk = dk_variable OR dk = dk_operator) THEN
+              IF env_of_node[dn] = body AND body /= 0 THEN outer_decl[nds +:= 1] := d FI
+            FI
+          OD;
+          FOR i FROM 2 TO nds DO
+            INT x = outer_decl[i]; INT j := i;
+            WHILE (j > 1 | tok OF nodes[node OF decls[outer_decl[j - 1]]] > tok OF nodes[node OF decls[x]] | FALSE) DO outer_decl[j] := outer_decl[j - 1]; j -:= 1 OD;
+            outer_decl[j] := x
+          OD;
+          [] INT scope_kinds = scope_kind OF sc;
+          PROC decl_at = (INT t) INT:   # the outermost declaration whose defining token is t, and its rank (the slot): 0 none #
+            BEGIN INT found := 0; FOR i TO nds WHILE found = 0 DO IF tok OF nodes[node OF decls[outer_decl[i]]] = t THEN found := i FI OD; found END;
+          # the definitions, piece by piece (a piece ends at a semicolon of depth 0) #
+          INT cap = tc + 2;
+          INT k_mode = 1, k_prio = 2, k_ident = 3, k_var = 4, k_op = 5;
+          [1 : cap] INT d_kind, d_sym, d_from, d_to, d_lead_from, d_lead_to, d_src_from, d_slot;
+          [1 : cap] BOOL d_pub, d_carried, d_text, d_alone;   # d_alone: the definition is a declaration of its own (a piece of one) #
+          [1 : cap] INT d_piece_from, d_piece_end;   # the piece's first token (PUB included) and the token behind it (; POSTLUDE FED) #
+          INT ndef := 0; INT piece_from := 0, piece_end := 0;
+          PROC add_def = (INT kind, INT sy, INT from, INT to, INT lf, INT lt, INT sf, INT slot, BOOL pub) VOID:
+            BEGIN ndef +:= 1; d_kind[ndef] := kind; d_sym[ndef] := sy; d_from[ndef] := from; d_to[ndef] := to; d_lead_from[ndef] := lf; d_lead_to[ndef] := lt;
+                  d_src_from[ndef] := sf; d_slot[ndef] := slot; d_pub[ndef] := pub; d_carried[ndef] := pub; d_text[ndef] := FALSE;
+                  d_piece_from[ndef] := piece_from; d_piece_end[ndef] := piece_end; d_alone[ndef] := FALSE
+            END;
+          PROC source_from = (INT from, INT to) INT:   # the first token behind the = or := of depth 0 of a definition, 0 for none #
+            BEGIN INT k := from, found := 0;
+                  WHILE k <= to AND found = 0 DO IF kd (k) = tk_equals OR kd (k) = tk_becomes THEN found := k + 1 ELSE k := skip (k) + 1 FI OD;
+                  found
+            END;
+          INT k := def + 1;
+          WHILE k < stop DO
+            INT a := k, b := k;
+            WHILE b < stop AND kd (b) /= tk_semicolon DO b := skip (b) + 1 OD;
+            INT pe = b - 1; k := b + 1;
+            BOOL pub = kd (a) = tk_pub; piece_from := a; piece_end := b; IF pub THEN a +:= 1 FI;
+            # the definitions of the piece: from df, split at commas of depth 0 #
+            PROC each = (INT df, PROC (INT, INT) VOID take) VOID:
+              BEGIN INT c := df, s := df;
+                    WHILE c <= pe DO IF kd (c) = tk_comma THEN take (s, c - 1); s := c + 1; c +:= 1 ELSE c := skip (c) + 1 FI OD;
+                    IF s <= pe THEN take (s, pe) FI
+              END;
+            IF a > pe THEN SKIP
+            ELIF kd (a) = tk_mode THEN each (a + 1, (INT f, INT t) VOID: add_def (k_mode, (kd (f) = tk_bold_tag | sym OF toks[f] | 0), f, t, 0, -1, source_from (f, t), 0, pub))
+            ELIF kd (a) = tk_prio THEN each (a + 1, (INT f, INT t) VOID: add_def (k_prio, sym OF toks[f], f, t, 0, -1, 0, 0, pub))
+            ELIF kd (a) = tk_module THEN (pub | refuse_at (a, "module " + module + " publicizes a module declared in its prelude: not yet in an interface (spec/modules.md 10)") | SKIP)
+            ELIF kd (a) = tk_op THEN
+              # OP [formal declarer] sym = source, ...: the operator is the token before the = of depth 0 #
+              INT q := a + 1; WHILE q <= pe AND kd (q) /= tk_equals DO q := skip (q) + 1 OD;
+              INT lead_to = q - 2;   # the declarer, a + 1 .. lead_to (empty when the operator follows OP) #
+              each (lead_to + 1, (INT f, INT t) VOID: BEGIN INT r = decl_at (f); add_def (k_op, sym OF toks[f], f, t, a + 1, lead_to, source_from (f, t), r, pub) END)
+            ELSE
+              INT q := a, found := 0;
+              WHILE q <= pe AND found = 0 DO IF decl_at (q) /= 0 THEN found := q ELSE q := skip (q) + 1 FI OD;
+              IF found /= 0 THEN
+                each (found, (INT f, INT t) VOID:
+                  BEGIN INT r = decl_at (f);
+                        IF r /= 0 THEN add_def ((kind OF decls[outer_decl[r]] = dk_variable | k_var | k_ident), sym OF toks[f], f, t, a, found - 1, source_from (f, t), r, pub) FI
+                  END)
+              FI
+            FI
+          OD;
+          FOR i TO ndef DO
+            BOOL one := TRUE; FOR j TO ndef DO IF j /= i AND d_piece_from[j] = d_piece_from[i] THEN one := FALSE FI OD; d_alone[i] := one
+          OD;
+          # the routine of a routine text that is the source of a definition: a child of the module's routine that stands there #
+          INT module_r := 0; FOR r TO nr DO IF kind OF routines[r] = rk_module AND node OF routines[r] = body THEN module_r := r FI OD;
+          PROC text_routine = (INT sf, INT st) INT:
+            BEGIN INT found := 0;
+                  FOR r TO nr WHILE found = 0 DO
+                    IF parent OF routines[r] = module_r AND kind OF routines[r] = rk_routine THEN
+                      INT n = node OF routines[r];
+                      IF n > 0 THEN IF kind OF nodes[n] = nk_routine_text AND tok OF nodes[n] >= sf AND tok OF nodes[n] <= st THEN found := r FI FI
+                    FI
+                  OD;
+                  found
+            END;
+          COMMENT what the optimiser may take of a routine in an accessor (its own budgets decide there): put in place, a routine
+            of at most 200 instructions with no routine inside and no jump, task or routine value made; copied for the
+            routines it is given (X84, X90), a routine of at most 4000 instructions with a routine parameter, whose
+            bodies (a DPAR FOR, a DPAR) are copied with it, and no jump, future, parallel clause or frozen environment COMMENT
+          PROC routine_parameter = (INT r) BOOL:
+            BEGIN BOOL any := FALSE; INT md = mode OF routines[r];
+                  IF md > 0 THEN
+                    INT cm = canonical (mt, md); INT np = arity (mt, cm) - 1;
+                    FOR j TO np DO INT pm = canonical (mt, child (mt, cm, j)); IF kind_of_mode (mt, pm) = mk_proc THEN any := TRUE FI OD
+                  FI;
+                  any
+            END;
+          PROC may_be_put_in_place = (INT r) BOOL:
+            IF r = 0 THEN FALSE
+            ELSE BOOL copy = routine_parameter (r) AND count OF routines[r] <= 4000;
+                 BOOL ok := copy OR count OF routines[r] <= 200;
+                 FOR x TO nr WHILE ok DO IF parent OF routines[x] = r AND NOT copy THEN ok := FALSE FI OD;
+                 FOR i FROM first OF routines[r] TO first OF routines[r] + count OF routines[r] - 1 WHILE ok DO
+                   INT op = op OF instrs[i];
+                   IF op = io_jump OR op = io_async OR op = io_par OR op = io_capture THEN ok := FALSE
+                   ELIF (op = io_spawn OR op = io_dpar_for OR op = io_closure) AND NOT copy THEN ok := FALSE
+                   FI
+                 OD;
+                 ok
+            FI;
+          FOR i TO ndef DO
+            INT sf = d_src_from[i];
+            IF (d_kind[i] = k_ident OR d_kind[i] = k_op) AND sf > 0 THEN
+              IF sf = d_to[i] AND (kd (sf) = tk_int_denotation OR kd (sf) = tk_real_denotation OR kd (sf) = tk_bits_denotation
+                                   OR kd (sf) = tk_char_denotation OR kd (sf) = tk_string_denotation OR kd (sf) = tk_true OR kd (sf) = tk_false
+                                   OR kd (sf) = tk_tag) THEN d_text[i] := TRUE   # (a denotation, or an applied identifier: the accessor folds it or calls the routine directly) #
+              ELSE d_text[i] := may_be_put_in_place (text_routine (sf, d_to[i]))
+              FI
+            FI
+          OD;
+          # the closure: what a carried text or declarer names of the module's definitions is carried too #
+          [1 : UPB syms + 1] BOOL named; FOR q TO UPB syms + 1 DO named[q] := FALSE OD;
+          PROC name_tokens = (INT a, INT b) VOID:
+            FOR q FROM a TO b DO IF (kd (q) = tk_tag OR kd (q) = tk_bold_tag OR kd (q) = tk_operator) AND sym OF toks[q] > 0 THEN named[sym OF toks[q]] := TRUE FI OD;
+          BOOL more := TRUE;
+          WHILE more DO
+            more := FALSE;
+            FOR i TO ndef DO
+              IF d_carried[i] THEN
+                IF d_kind[i] = k_mode THEN name_tokens (d_from[i], d_to[i])
+                ELIF d_text[i] THEN name_tokens (d_from[i], d_to[i]); name_tokens (d_lead_from[i], d_lead_to[i])
+                ELSE name_tokens (d_lead_from[i], d_lead_to[i]);
+                     IF d_src_from[i] > 0 THEN   # (a hole's declarer may come from its text's parameters and result: the text before its colon) #
+                       INT c := d_src_from[i]; WHILE c <= d_to[i] AND kd (c) /= tk_colon DO c := skip (c) + 1 OD;
+                       IF c <= d_to[i] THEN name_tokens (d_src_from[i], c - 1) FI
+                     FI
+                FI;
+                IF d_kind[i] = k_op THEN named[d_sym[i]] := TRUE FI
+              FI
+            OD;
+            FOR i TO ndef DO IF NOT d_carried[i] AND d_sym[i] > 0 THEN IF named[d_sym[i]] THEN d_carried[i] := TRUE; more := TRUE FI FI OD
+          OD;
+          # a carried mode with a bound that is a routine of its own (the parser's one rule, routine_bounds): the routine
+            would be made where the declaration is lowered, which is in the packet's object only #
+          [] BOOL bound_routine = routine_bounds (nodes);
+          FOR i TO ndef DO
+            IF d_carried[i] AND d_kind[i] = k_mode THEN
+              FOR n FROM nb + 1 TO nb + nc DO
+                IF bound_routine[n] THEN
+                  INT q = tok OF nodes[n];
+                  IF q >= d_from[i] AND q <= d_to[i] THEN
+                    refuse_at (q, "mode " + syms[d_sym[i]] + " has a bound that is elaborated as a routine of its own (it declares, loops or holds a routine text): not yet in an interface")
+                  FI
+                FI
+              OD
+            FI
+          OD;
+          # a formal declarer for a hole: as written, or made from the routine text for PROC f = (...) R: ... #
+          PROC formal_of_text = (INT sf, INT st, STRING lead) STRING:
+            BEGIN STRING params := "", result := "";
+                  INT k := sf;
+                  IF kd (sf) = tk_open THEN
+                    INT close = skip (sf); INT s := sf + 1, c := sf + 1; STRING last := "";
+                    PROC item = (INT a, INT b) VOID:
+                      BEGIN STRING decl = (b > a | tokens_text (a, b - 1) | last); last := decl; params +:= (params = "" | "" | ", ") + decl END;
+                    WHILE c < close DO IF kd (c) = tk_comma THEN item (s, c - 1); s := c + 1; c +:= 1 ELSE c := skip (c) + 1 FI OD;
+                    IF s < close THEN item (s, close - 1) FI;
+                    k := close + 1
+                  FI;
+                  INT colon := k; WHILE colon <= st AND kd (colon) /= tk_colon DO colon := skip (colon) + 1 OD;
+                  result := tokens_text (k, colon - 1);
+                  lead + (params = "" | "" | " (" + params + ")") + " " + result
+            END;
+          PROC actual_to_formal = (INT a, INT b) STRING:   # a variable's declarer: the bounds of every row 1 : 0 #
+            BEGIN STRING s := ""; INT q := a;
+                  WHILE q <= b DO
+                    IF kd (q) = tk_sub THEN
+                      INT close = skip (q); INT dims := 1; INT c := q + 1;
+                      WHILE c < close DO IF kd (c) = tk_comma THEN dims +:= 1; c +:= 1 ELSE c := skip (c) + 1 FI OD;
+                      s +:= (s = "" | "" | " ") + "[1 : 0" + ", 1 : 0" * (dims - 1) + "]"; q := close + 1
+                    ELSE s +:= (s = "" | "" | " ") + text_of (q); q +:= 1
+                    FI
+                  OD;
+                  s
+            END;
+          COMMENT the declarations packet keeps the positions of the source, so that what a program reports of a carried text
+            (a failure inside it, put in place by the optimiser) names the place the source has: the source's lines, blank but
+            for the module's head and the carried definitions that are a declaration of their own (written where they stand,
+            with their semicolon); behind the last line the declarations made here (the holes, the parts of joined
+            declarations) and the module's end.  The places are the ranks of the carried values in that text COMMENT
+          INT nsrc = UPB src - LWB src + 1;
+          [1 : (nsrc > 0 | nsrc | 1)] CHAR shape; FOR q TO nsrc DO shape[q] := (src[LWB src + q - 1] = REPR 10 | REPR 10 | " ") OD;
+          PROC paint = (INT ta, INT tb_) VOID:   # the tokens where they stand: a comment between them is left out (design 4.2) #
+            FOR k FROM ta TO tb_ DO
+              INT from = start OF toks[k], to = start OF toks[k] + length OF toks[k] - 1;
+              FOR q FROM from TO to DO shape[q] := src[LWB src + q - 1] OD
+            OD;
+          paint (first, def);
+          # (M3) a Markdown document's fence lines where they stand: the packet is read as the source is (D25) #
+          BOOL markdown = markdown_source (file, src);
+          IF markdown THEN
+            INT q := 1;
+            WHILE q <= nsrc DO
+              INT k := q; INT blanks := 0;
+              WHILE (k <= nsrc AND blanks < 3 | src[LWB src + k - 1] = " " | FALSE) DO k +:= 1; blanks +:= 1 OD;
+              BOOL fence = (k + 2 <= nsrc | src[LWB src + k - 1] = "`" AND src[LWB src + k] = "`" AND src[LWB src + k + 1] = "`" | FALSE);
+              INT e := q; WHILE (e <= nsrc | src[LWB src + e - 1] /= REPR 10 | FALSE) DO e +:= 1 OD;
+              IF fence THEN FOR j FROM q TO e - 1 DO shape[j] := src[LWB src + j - 1] OD FI;
+              q := e + 1
+            OD
+          FI;
+          [1 : ndef] BOOL painted; FOR i TO ndef DO painted[i] := FALSE OD;
+          FOR i TO ndef DO
+            IF d_carried[i] AND d_alone[i] AND (d_text[i] OR d_kind[i] = k_mode OR d_kind[i] = k_prio) THEN
+              painted[i] := TRUE;
+              INT e = d_piece_end[i];
+              IF kd (e) = tk_semicolon THEN paint (d_piece_from[i], e)
+              ELSE paint (d_piece_from[i], e - 1); shape[start OF toks[e]] := ";"   # (the first character of POSTLUDE or FED, blank now) #
+              FI
+            FI
+          OD;
+          INT nplaces := 0; [1 : nds + 1] INT places; FOR q TO nds + 1 DO places[q] := 0 OD;
+          FOR i TO ndef DO IF painted[i] AND (d_kind[i] = k_ident OR d_kind[i] = k_op OR d_kind[i] = k_var) THEN places[d_slot[i]] := (nplaces +:= 1) FI OD;
+          [1 : ndef] STRING lines; INT nl := 0;
+          FOR i TO ndef DO
+            IF d_carried[i] AND NOT painted[i] THEN
+              STRING pub = (d_pub[i] | "PUB " | "");
+              IF d_kind[i] = k_mode THEN lines[nl +:= 1] := pub + "MODE " + tokens_text (d_from[i], d_to[i]) + ";"
+              ELIF d_kind[i] = k_prio THEN lines[nl +:= 1] := pub + "PRIO " + tokens_text (d_from[i], d_to[i]) + ";"
+              ELSE
+                INT place = (nplaces +:= 1); IF d_slot[i] > 0 THEN places[d_slot[i]] := place FI;
+                STRING lead = tokens_text (d_lead_from[i], d_lead_to[i]);
+                STRING name = tokens_text (d_from[i], (d_src_from[i] > 0 | d_src_from[i] - 2 | d_to[i]));
+                STRING hole = "NEST PA68 " + REPR 34 + "@p" + whole (place, 0);
+                COMMENT (M3, design 4.2) the scope pass's verdict on the definition's source in this compilation: primal or the
+                  module's invocation (a variable's name has the scope of its declaration, which the accessor finds itself) COMMENT
+                STRING scope_fact =
+                  BEGIN INT dn = (d_slot[i] > 0 AND d_slot[i] <= nds | node OF decls[outer_decl[d_slot[i]]] | 0);
+                        INT u = (dn > 0 | first OF nodes[dn] | 0);
+                        (d_kind[i] = k_var | "" |: u > 0 AND u <= UPB scope_kinds | (scope_kinds[u] = sc_primal | " scope0" | " scope1") | " scope1")
+                  END;
+                BOOL text_source = (d_src_from[i] > 0 | text_routine (d_src_from[i], d_to[i]) /= 0 | FALSE);
+                IF d_text[i] THEN
+                  lines[nl +:= 1] := pub + (d_kind[i] = k_op | "OP " | "") + (lead = "" | "" | lead + " ") + tokens_text (d_from[i], d_to[i]) + ";"
+                ELIF d_kind[i] = k_op THEN
+                  STRING formal = (lead /= "" | "OP " + lead | formal_of_text (d_src_from[i], d_to[i], "OP"));
+                  lines[nl +:= 1] := pub + formal + " " + name + " = " + hole + " call" + scope_fact + REPR 34 + ";"
+                ELIF d_kind[i] = k_var THEN
+                  lines[nl +:= 1] := pub + actual_to_formal (d_lead_from[i], d_lead_to[i]) + " " + name + " := " + hole + REPR 34 + ";"
+                ELSE
+                  BOOL bare_proc = lead = "PROC" OR lead = "PURE PROC";
+                  STRING formal = (bare_proc AND text_source | formal_of_text (d_src_from[i], d_to[i], lead) | lead);
+                  # (M3, X83) the facts of a pure text's parameters, where a row lent to its call is read in place #
+                  STRING lend := "";
+                  IF text_source THEN
+                    INT r = text_routine (d_src_from[i], d_to[i]); INT tn = (r > 0 | node OF routines[r] | 0);
+                    IF (tn > 0 AND tn <= UPB lend_facts | lend_facts[tn] = 1 | FALSE) THEN
+                      BOOL any := FALSE; STRING f := ""; INT ch := first OF nodes[tn];
+                      WHILE ch /= 0 DO
+                        IF kind OF nodes[ch] = nk_param THEN BOOL x = lend_facts[ch] = 1; f +:= (x | " 1" | " 0"); any := any OR x FI;
+                        ch := next OF nodes[ch]
+                      OD;
+                      IF any THEN lend := " lend" + f FI
+                    FI
+                  FI;
+                  lines[nl +:= 1] := pub + formal + " " + name + " = " + hole + (text_source | " call" + lend | "") + scope_fact + REPR 34 + ";"
+                FI
+              FI
+            FI
+          OD;
+          link_places := places[1 : nds];
+          # what the object uses of the standard environment (5): routines made into values or called, slots read or written #
+          [] BOOL standard = environment_units (units, nodes, syms);
+          PROC unit_of_r = (INT r) INT: (node OF routines[r] < 1 | 0 | unit_of_token (units, tok OF nodes[node OF routines[r]]));
+          PROC std_r = (INT r) BOOL: (r < 1 OR r > nr | FALSE | (INT v = unit_of_r (r); v >= 1 AND v <= UPB standard | standard[v] | FALSE));
+          STRING uses := "";
+          [1 : nr + 1] BOOL used_r; FOR r TO nr + 1 DO used_r[r] := FALSE OD;
+          INT scap := 64, ns := 0; REF [] INT used_s := HEAP [1 : scap] INT;
+          FOR r TO nr DO
+            IF r > lowered OF u OR unit_of_r (r) = un THEN
+              FOR i FROM first OF routines[r] TO first OF routines[r] + count OF routines[r] - 1 DO
+                Instr in = instrs[i]; INT op = op OF in;
+                IF op = io_closure THEN IF std_r (a OF in) THEN used_r[a OF in] := TRUE FI
+                ELIF (op = io_ld OR op = io_st) AND a OF in > 0 THEN
+                  INT x := r; TO a OF in WHILE x > 0 DO x := parent OF routines[x] OD;
+                  IF (x > 0 | kind OF routines[x] = rk_module AND std_r (x) | FALSE) THEN
+                    BOOL seen := FALSE; FOR q FROM 1 BY 2 TO ns - 1 DO IF used_s[q] = x AND used_s[q + 1] = b OF in THEN seen := TRUE FI OD;
+                    IF NOT seen THEN
+                      IF ns + 2 > scap THEN REF [] INT more = HEAP [1 : 2 * scap] INT; FOR q TO ns DO more[q] := used_s[q] OD; used_s := more; scap *:= 2 FI;
+                      used_s[ns +:= 1] := x; used_s[ns +:= 1] := b OF in
+                    FI
+                  FI
+                FI
+              OD
+            FI
+          OD;
+          FOR r TO nr DO IF used_r[r] THEN uses +:= " r" + whole (r, 0) FI OD;
+          FOR q FROM 1 BY 2 TO ns - 1 DO uses +:= " s" + whole (used_s[q], 0) + ":" + whole (used_s[q + 1], 0) OD;
+          BOOL books := FALSE;
+          FOR q FROM tb + 1 TO tb + tc DO IF kd (q) = tk_tag THEN STRING s = syms[sym OF toks[q]]; IF s = "standbackchannel" OR s = "chan" THEN books := TRUE FI FI OD;
+          IF books THEN uses +:= " books" FI;
+          IF uses /= "" THEN uses := uses[2 : UPB uses] FI;
+          # the header #
+          STRING key = base_name (module);
+          STRING engine = (native | "native " | "c ") + triple;
+          STRING requires := "";
+          FOR q TO UPB heads OF p DO
+            STRING h = (heads OF p)[q];
+            IF external_head (h) THEN requires +:= "requires " + head_field (h, "module") + " " + head_field (h, "digest") + newline_char FI
+          OD;
+          [] STRING libs = link_libraries (nodes, syms); STRING link := "";
+          FOR q TO UPB libs DO link +:= (q > 1 | " " | "") + libs[q] OD;
+          STRING obj = output[LWB output + UPB directory_part (output) : UPB output];
+          STRING object = (UPB obj >= 2 | (obj[UPB obj - 1 : UPB obj] = ".s" OR obj[UPB obj - 1 : UPB obj] = ".c" | obj[1 : UPB obj - 2] + ".o" | obj + ".o") | obj + ".o");
+          STRING decl_text := shape[1 : nsrc];
+          IF (nsrc = 0 | TRUE | shape[nsrc] /= REPR 10) THEN decl_text +:= newline_char FI;
+          INT shape_end = UPB decl_text;   # (the source's lines; behind them the declarations made here) #
+          IF markdown THEN decl_text +:= "```a68" + newline_char FI;
+          FOR q TO nl DO decl_text +:= "  " + lines[q] + newline_char OD;
+          decl_text +:= "  SKIP" + newline_char + (has_postlude | "POSTLUDE SKIP" + newline_char | "") + "FED" + newline_char;
+          IF markdown THEN decl_text +:= "```" + newline_char FI;
+          STRING options_line = "profile=extended gnu=" + (gnu | "yes" | "no");
+          COMMENT the digest covers what an accessor compiles and where it stands (a failure in a carried text that the
+            accessor put in place names its line): the declarations text, whose lines are the source's, with the blanks at
+            the ends of its lines and the lines behind its last text taken off.  A change of layout that moves no carried text
+            changes nothing COMMENT
+          PROC squeezed = (STRING x) STRING:
+            BEGIN [1 : UPB x - LWB x + 1] CHAR o; INT n := 0, kept := 0, last := 0;
+                  FOR q FROM LWB x TO UPB x DO
+                    CHAR c = x[q];
+                    IF c = REPR 10 THEN n := kept; o[n +:= 1] := c; kept := n
+                    ELSE o[n +:= 1] := c; IF c /= " " AND c /= REPR 9 AND c /= REPR 13 THEN kept := last := n FI
+                    FI
+                  OD;
+                  o[1 : last]   # (and the blank lines behind the last: they move no carried text) #
+            END;
+          # (M3) the packet's file as seen from the interface's directory: the accessor names the unit by where it finds the interface #
+          STRING file_seen = path_to (directory_part (output), file);
+          STRING digest = text_digest ((module, key, interface_abi, engine, standard_fingerprint, options_line, requires, link, uses, file_seen, (markdown | "markdown" | ""), squeezed (decl_text[1 : shape_end]), decl_text[shape_end + 1 : UPB decl_text]));
+          link_digest := digest;
+          [] STRING decl_lines = text_lines (decl_text); [] STRING src_lines = text_lines (src);
+          STRING head := interface_format + newline_char + "module " + module + newline_char + "key " + key + newline_char + "file " + file_seen + newline_char
+                          + "digest " + digest + newline_char + "abi " + interface_abi + newline_char + "engine " + engine + newline_char
+                          + "standard " + standard_fingerprint + newline_char + "options " + options_line + newline_char + "object " + object + newline_char
+                          + requires + (link = "" | "" | "link " + link + newline_char) + (uses = "" | "" | "uses " + uses + newline_char)
+                          + (markdown | "markdown yes" + newline_char | "");
+          head + "declarations " + whole (UPB decl_lines, 0) + newline_char + decl_text + "source " + whole (UPB src_lines, 0) + newline_char
+          + lines_text (src_lines, 1, UPB src_lines, 0)
+    END;
+  SKIP
+FED

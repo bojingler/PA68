@@ -1,0 +1,4 @@
+-- the object holds no more than 16 KB of relocated read-only data and 64 KB of read-only data
+-- the descriptors its text names and it does not hold: none
+0
+pair! 3.0

@@ -278,6 +278,42 @@ Bootstrap sources that need an indication from another module's interface mode (
 
 ## 10. Implementation status (stage 1, 2026-11-16)
 
+**Separate compilation, the first cut (M3, 0.3.0).** A prelude packet of one module is compiled for
+linking (`pa68c --module`, `pa68nc -c`, `pa68cc -c`) into an object and an interface `base.pa68i` beside it: a header
+(the format, the module, its key, the packet's file, the digest, the compiler, the engine and target, the standard
+environment's fingerprint, the profile, the object, the interfaces it requires with their digests, the libraries it
+links, what its object uses of the standard environment), the declarations packet (a module text of the declarations
+other compilations need: the publicized ones and the private ones their carried texts apply, the texts of the
+routines the optimiser may put in place or copy, of identities whose source is a denotation or an identifier, of
+modes and priorities, and a hole `NEST PA68 "@pK ..."` for every other value, K its place in the object; written where
+the source has them, so that positions are the source's; comments are not carried, a Markdown document's fence lines
+are, and such a packet is read as Markdown) and the packet's source.  The finder takes an interface `base.pa68i`
+before a source `base.a68` or `base.a68.md` wherever on the search path each lies: the program's directory, which
+comes before `-I`, may hold the sources and a directory given with `-I` their objects and interfaces.  An interface
+that is older than its source is the build's affair, as an object is; one that does not fit what it requires is told
+by the digests (`E-MOD-9`).  A compiled engine reads the declarations and links the object, the reference
+interpreter and the sessions run the source it holds.  The digest covers what an accessor compiles and where it
+stands: the header's facts, the packet's file as seen from the interface's directory, the declarations with the
+blanks at the ends of their lines and the lines behind their last text left out.  So a change of the private part
+that moves no carried text leaves it, and an accessor compiled before links with the new object; a change that moves
+a carried text (a line inserted above it, a blank or a comment before one of its tokens on its line) changes it, and
+the accessors are compiled again (`E-MOD-9` at the link): a failure inside a carried text that an accessor put in
+place names the place the source has.  The abi is a hash of the interface's format, the compiler's version and the
+runtime's header.  A routine or an operator whose text is not carried is a hole with the scope of its value
+(`scope1`: it applies what the module's invocation declares, `scope0`: the primal scope), and a module compiled
+separately takes the age of the clause that invokes it as in the whole program (LB 3.6.2.c): what it hands on and a
+variable older than the clause keeps is `F-scope` at the assignation.  A failure in a module's object names the
+module's file as the program found it (the object takes its units' names from the program, `pa68n_KEY`).  A module
+compiled separately has the static form only: an access clause that
+would invoke it elsewhere than once in the particular program is `E-MOD-14`.  An interface that the compilation cannot
+use is `E-MOD-20`, a declaration it cannot describe yet `E-MOD-21`, objects that do not belong together `E-MOD-9`
+(at compile time from the requirements, at the link by the digest's symbol) and a missing object `E-MOD-2`.  The
+standard environment stays in every program's compilation and object (D98).  Not yet: the stack form across objects
+(a module compiled separately and invoked in a routine), a module that a module compiled separately publicizes, the
+library installed as objects, interfaces in the objects (`.pa68_exports`), archives and the module map, imposed
+interfaces, trust records; the positions of a carried text read from the module's object (so that a change that moves
+a carried text need not change the digest).
+
 Stage 1 compiles **programs as wholes**: every accessed module is given to the compiler as a prelude packet or found by its name (below), in dependency order (the standard prelude first), lexed with one symbol table, skeletoned and parsed in parallel (`DPAR FOR`) and linked into one program before analysis, so that one analysis sees every declaration (`src/syntax/compilation.a68`).
 
 **What Drafts 2 and 3 changed and the implementation has not yet followed** (work package M2):

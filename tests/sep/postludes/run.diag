@@ -1,0 +1,29 @@
+-- ends
+inner
+quitter
+program
+quitter postlude
+inner postlude
+-- stops
+inner
+quitter
+1
+2
+3
+stop at 3
+-- fins
+inner
+quitter
+one
+fin
+quitter postlude
+inner postlude
+-- revoked
+inner
+quitter
+1
+2
+3
+stop at 3
+quitter postlude
+inner postlude

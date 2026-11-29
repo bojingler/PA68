@@ -1,0 +1,7 @@
+COMMENT (M3) postludes, fin and stop in a module compiled for linking COMMENT
+MODULE QUITTER =
+DEF PUB PROC check = (INT k) VOID: IF k > 2 THEN print (("stop at ", whole (k, 0), newline)); stop FI;
+    PUB PROC finish = VOID: (print (("fin", newline)); fin);
+    print (("quitter", newline))
+POSTLUDE print (("quitter postlude", newline))
+FED

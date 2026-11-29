@@ -1577,6 +1577,24 @@ all ending in a module's frame). `tests/tools/byname-check.py` reads the decisio
 a build that writes a pattern into the static link of every static frame (`plan/scratch/m3/poison_m3b.py`) runs
 the whole check as the tree does, so that link is read by nothing: what separately compiled modules need.
 
+## Objects of modules compiled for linking (M3)
+
+A packet compiled for linking (`pa68c --module`) writes its own routines only, under the key of its module (its base
+name): `pa68m_KEY_module` (the module's routine, mode `PROC VOID`), `pa68m_KEY_postlude`, the frame `pa68m_KEY_g`, and
+for every declaration its interface carries (place K) the alias `pa68m_KEY_sK` of its slot in the frame and, for a
+routine, `pa68m_KEY_pK` of its routine; `pa68m_KEY_register` registers the frame, its map, the positions and the units'
+names with the runtime's registry, and `pa68d_KEY_DIGEST` is the digest's symbol.  The standard environment is the
+program's: the object reaches its routines and frames by the program's names (`pa_rN`, `pa_gN`) and its slots by
+`pa_sN_K`, which a program with external units defines.  Positions carry the key (`node + key * 2^21`).  A program
+with external units reaches their slots through the aliases (one instruction, as a slot of its own frame), calls their
+routines by their symbols with the module's frame as the static link, gives an external module its leader's frame as
+its static link (it takes that frame's age, LB 3.6.2.c; none: a fresh one), registers every object first in its entry
+and refers to every digest's symbol.  The units' names in an object of a module are the program's (`pa68n_KEY`, which a
+program with external units defines with the name it found), and the object holds the descriptors of the modes its
+own text names, and those they name (a program, a session and a whole compilation hold every mode's): 2 KB where it
+held 237 KB of relocated descriptors, which the loader touched at every start of every program that linked it.  The C emitter does the same with aliases of functions and variables
+(`__attribute__((alias))`) and slot symbols set by the assembler at the offset of the slot in the frame's structure.
+
 ## Position-independent mode (the JIT's objects, X6b)
 
 `generate_native_pic` (module `NATIVE`) emits an *attempt* of a session (`doc/repl.md`): the routines of the units from

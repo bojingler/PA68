@@ -1,0 +1,1 @@
+BEGIN TO 2 DO ACCESS PLAIN (print ((whole (get, 0), newline))) OD END

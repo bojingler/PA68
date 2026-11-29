@@ -1,0 +1,6 @@
+COMMENT (M3, D99) a routine that hands the routine it is given to the body of a parallel loop: the interface carries it
+  as a text the optimiser copies for the routine (X84), so the routine is put in place in the body, as compiled whole COMMENT
+MODULE MAPPER =
+DEF PUB PROC map = (PURE PROC (INT) INT f, INT n) [] INT: [] INT (DPAR FOR i TO n DO f (i) OD);
+    SKIP
+FED

@@ -4,8 +4,9 @@
 Runs the steps of the matrix one after another (each step is parallel inside): the check suites of `make check` (read
 from the Makefile's check target so that the list stays in step), the longer differentials over the corpora, the worker
 matrix, the MPFR comparison, both fixpoints (which build the stage-1 compilers), the determinism suite on the stage-1
-interpreter, and the generated programs of the three profiles with a seed taken from the date across every engine, the
-optimiser, the worker counts and the oracles. Every step's output goes to OUT/<date>/<step>.log; the report
+interpreter, the timing judge of separate compilation (check-septime), and the generated programs of the three profiles
+with a seed taken from the date across every engine, the optimiser, the worker counts and the oracles. Every step's
+output goes to OUT/<date>/<step>.log; the report
 OUT/<date>.md holds one table (step, status, summary, time), the versions involved and the tail of every failing log,
 and `latest.md` points at the newest report. Exit status 1 when a step failed.
 Usage: matrix.py [--out DIR] [--date YYYY-MM-DD] [--only STEP,...] [--skip STEP,...] [--count N] [--seed N] [--timeout S]
@@ -16,9 +17,10 @@ import argparse, datetime, os, re, shutil, signal, subprocess, sys, time
 
 SUMMARY = [re.compile(p) for p in (r"^run: .*", r"^corpus: .*", r"^fixpoint: .*", r"^fuzz: .*", r"^math: .*", r"^golden.*", r"^opt: .*",
                                     r"^\d+ programs.*", r"^PASS .*fixpoint.*", r"^style: .*", r"^purity: .*", r"^dispatch: .*", r"^gc: .*", r"^dwarf: .*", r"^repl: .*", r"^jit: .*", r"^ffi-gen: .*", r"^ffi: .*",
-                                    r"^mod-gen: .*", r"^mod-life: .*", r"^rerun: .*")]   # (V12: the generators of module programs and the rerun check)
+                                    r"^mod-gen: .*", r"^mod-life: .*", r"^rerun: .*", r"^septime-check: .*")]   # (V12: the generators of module programs and the rerun check)
 EXTRA = ["check-math", "check-workers", "check-diff-engines", "check-diff-native", "check-opt-corpus", "check-native-corpus",
-         "check-jit-corpus", "check-fixpoint", "check-fixpoint-c", "check-fp-stage1"]
+         "check-jit-corpus", "check-fixpoint", "check-fixpoint-c", "check-fp-stage1",
+         "check-septime"]   # (M3, D99: the timing judge of separate compilation, about an hour)
 
 def check_targets(makefile):
     """the sub-targets of the Makefile's check target; a prerequisite written $(NAME) stands for the list `NAME := ...` gives"""

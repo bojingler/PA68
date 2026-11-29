@@ -1,0 +1,2 @@
+ACCESS STEPPER
+BEGIN INT x := 1; TO 200000000 DO x := step (x) OD; print ((whole (x, 0), newline)) END

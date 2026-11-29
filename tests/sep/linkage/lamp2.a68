@@ -1,0 +1,7 @@
+COMMENT (M3) the module LAMP again, with another interface COMMENT
+MODULE LAMP =
+DEF PUB INT watts = 40;
+    PUB INT volts = 230;
+    PUB PROC brightness = (INT k) INT: watts * k;
+    SKIP
+FED

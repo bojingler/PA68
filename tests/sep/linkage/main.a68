@@ -1,0 +1,2 @@
+ACCESS LAMP
+BEGIN print ((whole (brightness (2), 0), newline)) END

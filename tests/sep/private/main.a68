@@ -1,0 +1,2 @@
+ACCESS STORE
+BEGIN print ((whole (capacity, 0), " ", whole (fill (21), 0), " ", whole (grow (9), 0), newline)) END

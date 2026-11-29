@@ -1,0 +1,6 @@
+COMMENT (M3) a mode whose bound declares: elaborated as a routine of its own, which an interface cannot describe yet COMMENT
+MODULE BOUNDED =
+DEF PUB INT size = 3;
+    PUB MODE Row = [1 : (INT n := size; n + 1)] INT;
+    SKIP
+FED

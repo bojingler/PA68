@@ -1,0 +1,6 @@
+COMMENT (M3) a module compiled for linking whose routine declares and invokes a module of its own range COMMENT
+MODULE HOST =
+DEF PUB PROC f = INT: BEGIN MODULE LOCAL = DEF PUB INT z = 5; SKIP FED; ACCESS LOCAL (z + 1) END;
+    PUB PROC g = (INT k) INT: f * k;
+    SKIP
+FED

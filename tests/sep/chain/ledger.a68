@@ -1,0 +1,9 @@
+COMMENT (M3) a module that another separately compiled module accesses: LB's order of invocation, one age for both COMMENT
+MODULE LEDGER =
+DEF PUB FLEX [1 : 0] INT amounts;
+    PUB PROC enter = (INT a) VOID: BEGIN [1 : UPB amounts + 1] INT more; more[1 : UPB amounts] := amounts; more[UPB more] := a; amounts := more END;
+    PUB PROC total = INT: BEGIN INT s := 0; FOR i TO UPB amounts DO s +:= amounts[i] OD; s END;
+    PUB PROC (INT) VOID keeper := (INT x) VOID: SKIP;   # a routine of another module is kept here #
+    print (("ledger", newline))
+POSTLUDE print (("ledger closed: ", whole (total, 0), newline))
+FED

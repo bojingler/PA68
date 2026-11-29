@@ -1,0 +1,3 @@
+bca.a68:2:1: error E-MOD-20: modules AAA and BCA have keys of one number (160), by which their objects tell their positions apart: rename one of them
+status 3 (prog both.a68)
+no program

@@ -24,7 +24,9 @@ DEF
           rk_capture = 9;      # the frozen environment of pure routine texts (Foundation 6.2.2): slots only, no instructions; its frames are made by io_capture #
   PUB MODE IrUnit = STRUCT (FLEX [1 : 0] Instr instrs, FLEX [1 : 0] Routine routines, FLEX [1 : 0] INT extra,
                             INT main,                     # the program routine #
-                            FLEX [1 : 0] DIAGNOSTIC diagnostics);
+                            FLEX [1 : 0] DIAGNOSTIC diagnostics,
+                            FLEX [1 : 0] INT kept,        # (M3) pairs routine, slot: read in another object (slot 0: the routine is needed) #
+                            INT lowered);                 # (M3) the routines the lowering made; the optimiser's copies stand behind them #
 
   # the operations #
   PUB INT io_nop = 0,
@@ -226,7 +228,7 @@ DEF
     session, whose later inputs use what an earlier one declares).  The runtime core is called from outside: the C
     emitter, which alone writes one, takes every load as a load here and decides from the exports of the core
     which of its routines and units are needed (X96, the liveness of cgen.a68) ---- COMMENT
-  PUB PROC needed_routines = ([] Instr instrs, [] Routine routines, [] INT extra, BOOL every) [] BOOL:
+  PUB PROC needed_routines = ([] Instr instrs, [] Routine routines, [] INT extra, BOOL every, [] INT kept) [] BOOL:
     BEGIN INT nr = UPB routines, ni = UPB instrs;
           [1 : nr] INT slot_base; INT total := 0;
           FOR r TO nr DO slot_base[r] := total; total +:= nslots OF routines[r] OD;
@@ -248,6 +250,13 @@ DEF
           PROC used = (INT v) INT: BEGIN IF is_routine_value (v) THEN need (a OF instrs[v]) FI; v END;
           IF NOT every THEN
             FOR r TO nr DO IF kind OF routines[r] = rk_program OR kind OF routines[r] = rk_module THEN need (r) FI OD;
+            # (M3) what other objects read: the slots count as loaded, a routine named alone is needed #
+            FOR q FROM 1 BY 2 TO UPB kept - 1 DO
+              INT kr = kept[q], ks = kept[q + 1];
+              IF kr >= 1 AND kr <= nr THEN
+                IF ks = 0 THEN need (kr) ELIF ks <= nslots OF routines[kr] THEN loaded[slot_base[kr] + ks] := TRUE FI
+              FI
+            OD;
             WHILE done < nwork DO
               done +:= 1; INT r = work[done];
               FOR i FROM first OF routines[r] TO first OF routines[r] + count OF routines[r] - 1 DO
@@ -371,6 +380,7 @@ DEF
             IF (parent OF rt < 1 OR parent OF rt > UPB routines | TRUE | kind OF routines[parent OF rt] = rk_capture) THEN
               fault (r, "capture routine " + whole (r, 0) + " has no routine as its parent")
             FI
+          ELIF count OF rt = 0 AND kind OF rt = rk_routine THEN SKIP   # (M3) a routine of another object, without instructions here (a routine text has its ret) #
           ELIF lo < 1 OR hi > UPB instrs THEN fault (r, "routine " + whole (r, 0) + " has an instruction range outside the unit")
           ELSE
             # labels: defined once #

@@ -1,0 +1,5 @@
+COMMENT (M3) a module of the test of the wrappers' links COMMENT
+MODULE KIT =
+DEF PUB PROC twice = (INT x) INT: 2 * x;
+    SKIP
+FED

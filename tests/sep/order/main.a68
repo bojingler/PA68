@@ -1,0 +1,6 @@
+ACCESS METER
+BEGIN PROC pick = (INT k) PROC (INT) INT: (seen := seen * 10 + k; count);
+      INT a = pick (1) (count (2));
+      INT b = (seen := seen * 10 + 3; counter) ((seen := seen * 10 + 4; 9));
+      print ((whole (seen, 0), " ", whole (a, 0), " ", whole (b, 0), newline))
+END

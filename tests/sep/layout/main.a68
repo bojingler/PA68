@@ -1,0 +1,4 @@
+COMMENT (M3) a program in src/ against the interfaces in obj/: the interface found through -I is taken before the source
+  beside the program COMMENT
+ACCESS MB
+BEGIN print ((whole (four_times (5), 0), newline)) END

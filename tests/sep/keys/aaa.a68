@@ -1,0 +1,5 @@
+COMMENT (M3) a module whose key (aaa) has the number of another's (bca): their objects number their positions so COMMENT
+MODULE AAA =
+DEF PUB INT a = 1;
+    SKIP
+FED

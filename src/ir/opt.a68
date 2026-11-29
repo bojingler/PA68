@@ -688,7 +688,7 @@ DEF
             Routine rt = routines[cl_src[e]];
             rout[nr + e] := (kind OF rt, 0, node OF rt, cl_first[e], cl_count[e], nparams OF rt, cl_nslots[e], mode OF rt, cl_parent[e], 0)
           OD;
-          (out[1 : no], rout, ext[1 : nxu], main OF u, diagnostics OF u)
+          (out[1 : no], rout, ext[1 : nxu], main OF u, diagnostics OF u, kept OF u, lowered OF u)
     END;
 
   # the passes over one unit: forwarding, promotion, dead values, environs, branch splitting, compaction #
@@ -732,6 +732,13 @@ DEF
       # ---- slots a nested routine reads: the owner's stores to them stay even when the owner never loads them ---- #
       [] BOOL loaded_outside =
         BEGIN [1 : total + 1] BOOL l; FOR q TO total + 1 DO l[q] := FALSE OD;
+              # (M3) slots another object reads #
+              BEGIN [] INT kept = kept OF u;
+                    FOR q FROM 1 BY 2 TO UPB kept - 1 DO
+                      INT kr = kept[q], ks = kept[q + 1];
+                      IF (kr >= 1 AND kr <= nr | ks >= 1 AND ks <= nslots OF routines[kr] | FALSE) THEN l[slot_base[kr] + ks] := TRUE FI
+                    OD
+              END;
               FOR r TO nr DO
                 Routine rt = routines[r];
                 FOR i FROM first OF rt TO first OF rt + count OF rt - 1 DO
@@ -1069,7 +1076,7 @@ DEF
         rout[r] := (kind OF rt, sym OF rt, node OF rt, off + 1, cn, nparams OF rt, nslots OF cd, mode OF rt, parent OF rt, age_from OF rt);
         pos +:= cn
       OD;
-      (out[1 : ntot], rout, aext[1 : anx], main OF u, diagnostics OF u)
+      (out[1 : ntot], rout, aext[1 : anx], main OF u, diagnostics OF u, kept OF u, lowered OF u)
     END;
 
   COMMENT ---- X8 second part, step 1b: scalar replacement of local generators.  A LOC generator of a scalar mode or a flexible
@@ -1201,7 +1208,7 @@ DEF
           OD;
           PROC renumber = (INT v) INT: (v >= 1 AND v <= ni | nmap[v] |: v > ni | v - ni | v);
           FOR k TO no DO remap_operands (out[k], ext, renumber) OD;
-          (out[1 : no], rout, ext[1 : nxu], main OF u, diagnostics OF u)
+          (out[1 : no], rout, ext[1 : nxu], main OF u, diagnostics OF u, kept OF u, lowered OF u)
     END;
 
   COMMENT the passes, then the small routines inlined (recursively: a call inside a copied body is copied too, four levels deep;

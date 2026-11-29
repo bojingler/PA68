@@ -24,6 +24,7 @@ BEGIN
     # the first operand is the program, the arguments after it are its own #
     (STRING a) BOOL: BEGIN IF program = "" THEN program := a ELSE program_args := appended (program_args, a) FI; TRUE END);
   IF program = "" THEN usage (usage_text, 2) FI;
+  interface_sources := TRUE;   # (M3) an interface stands for the source it holds: the whole program runs #
   Program p = link_files (program, options, 2);
   Cpu cpu = processor ("pa68run", host_target, cpu_name, tunes);
   ModeTable t = build_modes (p);

@@ -1,0 +1,1 @@
+BEGIN PROC p = VOID: ACCESS PLAIN (print ((whole (get, 0), newline))); p END

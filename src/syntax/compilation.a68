@@ -15,7 +15,8 @@ DEF
                              FLEX [1 : 0] INT match, FLEX [1 : 0] INT range_of,
                              FLEX [1 : 0] Range ranges, FLEX [1 : 0] Indicant indicants,
                              FLEX [1 : 0] Node nodes,
-                             FLEX [1 : 0] DIAGNOSTIC diagnostics);
+                             FLEX [1 : 0] DIAGNOSTIC diagnostics,
+                             FLEX [1 : 0] STRING heads);   # (M3) per unit: the header of the interface it was read from, "" for a unit of source #
 
   COMMENT the units of the standard environment: the standard prelude and its companions (the GNU names, the host of
     the interactive engine).  Their facilities are bound statically (Foundation 5.12): a deterministic body or a pure
@@ -87,9 +88,10 @@ DEF
     its program has a name of its own): there every module is elaborated when it first appears, as the units
     stand. COMMENT
   PUB STRING session_program = "pa68i session";   # the name of the unit that stands for the program in a session of the interactive engine #
-  PUB INT inv_fine = 0, inv_routine = 1, inv_loop = 2, inv_label = 3, inv_parallel = 4, inv_format = 5, inv_bound = 6, inv_module = 7, inv_again = 8;
+  PUB INT inv_fine = 0, inv_routine = 1, inv_loop = 2, inv_label = 3, inv_parallel = 4, inv_format = 5, inv_bound = 6, inv_module = 7, inv_again = 8,
+          inv_elsewhere = 9;   # (M3) a module compiled separately, invoked elsewhere than once in the particular program #
   # the reasons for which the implementation refuses the clause (`E-MOD-14`); for the others the module is invoked on the stack #
-  PUB PROC inv_refused = (INT reason) BOOL: reason = inv_parallel OR reason = inv_format OR reason = inv_bound;
+  PUB PROC inv_refused = (INT reason) BOOL: reason = inv_parallel OR reason = inv_format OR reason = inv_bound OR reason = inv_elsewhere;
   COMMENT (X99) The facts about the modules of a compilation, found together.  Every pass behind the parser asks some of
     them (which node is a module, which module a call names, what the access clauses invoke, which modules are on
     the stack), and each of them was a routine over the units, the nodes and the symbols that asked the others the
@@ -100,9 +102,18 @@ DEF
     (invokes, and calls beside its lists: X167), `stack_modules` (stack); standard and session are what `environment_units` and `session_units`
     above yield, by_access whether the modules are elaborated by the access clauses that invoke them; hidden (X136)
     which module calls name no module because a bold word of another kind declared in a range around them hides it. COMMENT
-  PUB MODE ModuleFacts = STRUCT (FLEX [1 : 0] BOOL standard, session, FLEX [1 : 0] INT module_def, named, outer, invokes, calls, FLEX [1 : 0] BOOL stack, hidden, BOOL by_access);
-  PUB PROC module_facts = ([] Unit units, [] Node nodes, [] STRING symbols) ModuleFacts:
+  PUB MODE ModuleFacts = STRUCT (FLEX [1 : 0] BOOL standard, session, FLEX [1 : 0] INT module_def, named, outer, invokes, calls, FLEX [1 : 0] BOOL stack, hidden, BOOL by_access,
+                                 FLEX [1 : 0] BOOL external, BOOL linking);   # (M3) units read from interfaces; the last unit compiled for linking #
+  PUB PROC module_facts = ([] Unit units, [] Node nodes, [] STRING symbols, [] STRING heads) ModuleFacts:
     BEGIN INT nu = UPB units, nn = UPB nodes;
+          # external: read from an interface's declarations (another object has its code); separate: compiled separately (also
+            where a tool runs the source the interface holds: the static form's rules hold alike) #
+          [1 : nu] BOOL external, separate;
+          FOR u TO nu DO
+            separate[u] := (u >= LWB heads AND u <= UPB heads | heads[u] /= "" | FALSE);
+            external[u] := (separate[u] | external_head (heads[u]) | FALSE)
+          OD;
+          BOOL linking = for_linking;
           COMMENT (M2d) The modules of the units.  A module is a module definition (`nk_module_def`): that of a packet, or one
             declared in a range (Companion M 3.1).  One index for every pass: a packet's module has the index of its unit
             (the entry of a unit without a module is 0), a module declared in a range has an index behind the units, in
@@ -136,7 +147,7 @@ DEF
           BOOL by_access =
             BEGIN BOOL yes := nu > 0;
                   IF yes THEN
-                    IF module_def[nu] /= 0 THEN yes := FALSE FI;
+                    IF module_def[nu] /= 0 THEN yes := linking FI;   # (M3) a packet compiled for linking: its modules are invoked by access clauses of another compilation #
                     IF name OF units[nu] = session_program THEN yes := FALSE FI;
                     FOR u TO nu DO IF session[u] THEN yes := FALSE FI OD
                   FI;
@@ -420,8 +431,22 @@ DEF
                   OD;
                   stack
             END;
-          [] BOOL stack = stack_modules;
-          (standard, session, module_def, named, outer, invokes, invoked_calls, stack, hidden, by_access)
+          [] BOOL stack0 = stack_modules;
+          COMMENT (M3) a module compiled separately is static: invoked by a clause of the particular program that is
+            elaborated once, alone or with other static modules.  A clause that would put it on the stack (a clause in a
+            routine, a loop, behind a label, in a module's text, a second clause of it, one with a module on the stack, in
+            a packet compiled for linking: the rules of stack_modules) is refused (inv_elsewhere), and invokes nothing COMMENT
+          [1 : UPB invokes] INT inv2; FOR q TO UPB invokes DO inv2[q] := invokes[q] OD;
+          [1 : UPB stack0] BOOL stack; FOR u TO UPB stack0 DO stack[u] := stack0[u] AND NOT (u <= nu | separate[u] | FALSE) OD;
+          FOR n TO nn DO
+            INT q = invokes[n];
+            IF q /= 0 THEN
+              INT count = invokes[q]; BOOL ext := FALSE, stacked := FALSE;
+              FOR i TO count DO INT u = invokes[q + i]; IF (u <= nu | separate[u] | FALSE) THEN ext := TRUE; IF stack0[u] THEN stacked := TRUE FI FI OD;
+              IF ext AND stacked THEN inv2[q + count + 1] := inv_elsewhere FI
+            FI
+          OD;
+          (standard, session, module_def, named, outer, inv2, invoked_calls, stack, hidden, by_access, external, linking)
     END;
   PUB PROC invokes_on_stack = ([] INT inv, [] BOOL stack, INT n) BOOL:
     (inv[n] = 0 | FALSE | stack[inv[inv[n] + 1]]);
@@ -600,6 +625,153 @@ DEF
   PUB PROC base_name = (STRING indicant) STRING:
     BEGIN STRING r := indicant; FOR q FROM LWB r TO UPB r DO CHAR c = r[q]; IF c >= "A" AND c <= "Z" THEN r[q] := REPR (ABS c + 32) FI OD; r END;
 
+  COMMENT (M3, plan/m3_design.md 4) Separate compilation.  A prelude packet compiled for linking (pa68c --module) yields
+    an object and an interface, base.pa68i: a header (its lines: a word and what it says), the declarations packet (a
+    module text of the declarations other compilations need of it) and the packet's source.  The finder takes an
+    interface before a source of the same base name; such a unit is external.  The switches below are the tool's:
+    for linking compiles the last unit for linking; interface sources (the reference interpreter, the sessions) takes
+    the source an interface holds for the unit; the engine is what the compilation's objects are made by ("native
+    x86_64-linux-gnu", "c x86_64-linux-gnu"; "" for a tool that runs sources); the abi the compiler's (its version)
+    COMMENT
+  PUB BOOL for_linking := FALSE, interface_sources := FALSE;
+  PUB STRING interface_engine := "", interface_abi := "";
+  PUB STRING interface_format = "PA68 INTERFACE 1";
+  # (M3) what the writer decides for the emitter of a packet compiled for linking: the place of every slot of the packet's
+    module routine (0: not carried), and the interface's digest #
+  PUB FLEX [1 : 0] INT link_places; PUB STRING link_digest := "";
+  PUB STRING standard_fingerprint := "";   # the standard environment's of the latest link #
+  # the key of a module, its base name, and the number of the key in its object's positions (1 to 1023) #
+  PUB PROC head_key_of = ([] Unit units, [] Node nodes, [] STRING symbols, INT un) STRING:
+    BEGIN STRING key := "";
+          IF un >= 1 AND un <= UPB units THEN
+            INT c := first OF nodes[root OF units[un]];
+            WHILE c /= 0 DO IF kind OF nodes[c] = nk_module_def THEN key := (sym OF nodes[c] > 0 | base_name (symbols[sym OF nodes[c]]) | "") FI; c := next OF nodes[c] OD
+          FI;
+          key
+    END;
+  COMMENT (M3) paths of files, lexically: the components of a path (empty ones and . left out, .. taking the one before
+    it where there is one), a path made of them again, a path read from a directory, and the path from a directory to a
+    file (both relative to one directory, or the file as it is) COMMENT
+  PUB PURE PROC path_parts = (STRING path) [] STRING:
+    BEGIN INT n := 0; FOR q FROM LWB path TO UPB path DO IF path[q] = "/" THEN n +:= 1 FI OD;
+          [1 : n + 1] STRING parts; INT k := 0; INT from := LWB path;
+          PROC take = (INT a, INT b) VOID:
+            BEGIN [1 : (b >= a | b - a + 1 | 0)] CHAR c; FOR j FROM a TO b DO c[j - a + 1] := path[j] OD;
+                  IF UPB c = 0 OR c = "." THEN SKIP
+                  ELIF c = ".." AND (k > 0 | parts[k] /= ".." | FALSE) THEN k -:= 1
+                  ELSE parts[k +:= 1] := c
+                  FI
+            END;
+          FOR q FROM LWB path TO UPB path DO IF path[q] = "/" THEN take (from, q - 1); from := q + 1 FI OD;
+          take (from, UPB path);
+          parts[1 : k]
+    END;
+  PUB PURE PROC path_of_parts = ([] STRING parts, BOOL absolute) STRING:
+    BEGIN STRING s := (absolute | "/" | "");
+          FOR q FROM LWB parts TO UPB parts DO s +:= (q > LWB parts | "/" | "") + parts[q] OD;
+          (s = "" | "." | s)
+    END;
+  PUB PURE PROC path_from = (STRING dir, STRING rel) STRING:
+    IF (UPB rel >= LWB rel | rel[LWB rel] = "/" | FALSE) THEN rel
+    ELSE BOOL absolute = (UPB dir >= LWB dir | dir[LWB dir] = "/" | FALSE);
+         path_of_parts (path_parts (dir + "/" + rel), absolute)
+    FI;
+  PUB PURE PROC path_to = (STRING dir, STRING file) STRING:
+    BEGIN BOOL dir_absolute = (UPB dir >= LWB dir | dir[LWB dir] = "/" | FALSE), file_absolute = (UPB file >= LWB file | file[LWB file] = "/" | FALSE);
+          IF file_absolute OR dir_absolute THEN file
+          ELSE [] STRING a = path_parts (dir), b = path_parts (file);
+               BOOL up := FALSE; FOR q FROM LWB a TO UPB a DO IF a[q] = ".." THEN up := TRUE FI OD;
+               IF up THEN file   # (a directory above the working directory: its name there is not known) #
+               ELSE INT k := 0; WHILE (k < UPB a AND k < UPB b | a[k + 1] = b[k + 1] | FALSE) DO k +:= 1 OD;
+                    STRING s := ""; FOR q FROM k + 1 TO UPB a DO s +:= "../" OD;
+                    FOR q FROM k + 1 TO UPB b DO s +:= b[q] + (q < UPB b | "/" | "") OD;
+                    s
+               FI
+          FI
+    END;
+  PUB PURE PROC key_number = (STRING key) INT:
+    BEGIN INT h := 0; FOR q FROM LWB key TO UPB key DO h := (h * 31 + ABS key[q]) MOD 1000003 OD; 1 + h MOD 1023 END;
+  # the lines of a text, each copied by its characters (a trim of a long text copies the whole of it under the bootstrap compiler) #
+  PUB PURE PROC text_lines = (STRING text) [] STRING:
+    BEGIN INT n := 0; INT lw = LWB text, up = UPB text;
+          FOR q FROM lw TO up DO IF text[q] = REPR 10 THEN n +:= 1 FI OD;
+          IF (up >= lw | text[up] /= REPR 10 | FALSE) THEN n +:= 1 FI;
+          [1 : n] STRING lines; INT k := 0, from := lw;
+          PROC cut = (INT a, INT b) VOID:
+            BEGIN [1 : (b >= a | b - a + 1 | 0)] CHAR l; FOR j FROM a TO b DO l[j - a + 1] := text[j] OD; lines[k +:= 1] := l END;
+          FOR q FROM lw TO up DO IF text[q] = REPR 10 THEN cut (from, q - 1); from := q + 1 FI OD;
+          IF from <= up THEN cut (from, up) FI;
+          lines
+    END;
+  # lines from to to of a row of lines as one text, behind so many empty lines; written once into a row of its length #
+  PUB PURE PROC lines_text = ([] STRING lines, INT from, INT to, INT blanks) STRING:
+    BEGIN INT total := blanks; FOR q FROM from TO to DO total +:= UPB lines[q] - LWB lines[q] + 2 OD;
+          [1 : total] CHAR out; INT k := 0;
+          TO blanks DO out[k +:= 1] := REPR 10 OD;
+          FOR q FROM from TO to DO
+            FOR j FROM LWB lines[q] TO UPB lines[q] DO out[k +:= 1] := lines[q][j] OD; out[k +:= 1] := REPR 10
+          OD;
+          out
+    END;
+  # a number written in decimal digits, 0 where it is none #
+  PUB PURE PROC number_of_text = (STRING s) INT:
+    BEGIN INT v := 0; BOOL ok := UPB s >= LWB s;
+          FOR q FROM LWB s TO UPB s WHILE ok DO
+            IF s[q] >= "0" AND s[q] <= "9" THEN v := v * 10 + (ABS s[q] - ABS "0") ELSE ok := FALSE FI
+          OD;
+          (ok | v | 0)
+    END;
+  # what the first line of a header that begins with the word says ("" where none does), and every such line #
+  PUB PURE PROC head_field = (STRING head, STRING word) STRING:
+    BEGIN [] STRING lines = text_lines (head); STRING found := ""; BOOL seen := FALSE; INT w = UPB word;
+          FOR q TO UPB lines WHILE NOT seen DO
+            STRING l = lines[q];
+            IF (UPB l > w | l[1 : w + 1] = word + " " | FALSE) THEN found := l[w + 2 : UPB l]; seen := TRUE ELIF l = word THEN seen := TRUE FI
+          OD;
+          found
+    END;
+  # a head of a unit whose code another object has (not one whose source a tool runs) #
+  PUB PURE PROC external_head = (STRING head) BOOL: (head = "" | FALSE | head_field (head, "sources") = "");
+  PUB PURE PROC head_fields = (STRING head, STRING word) [] STRING:
+    BEGIN [] STRING lines = text_lines (head); INT w = UPB word; INT n := 0;
+          FOR q TO UPB lines DO STRING l = lines[q]; IF (UPB l > w | l[1 : w + 1] = word + " " | FALSE) THEN n +:= 1 FI OD;
+          [1 : n] STRING r; INT k := 0;
+          FOR q TO UPB lines DO STRING l = lines[q]; IF (UPB l > w | l[1 : w + 1] = word + " " | FALSE) THEN r[k +:= 1] := l[w + 2 : UPB l] FI OD;
+          r
+    END;
+  # the words of a line, split at blanks #
+  PUB PURE PROC words_of_line = (STRING line) [] STRING:
+    BEGIN INT n := 0; BOOL inside := FALSE;
+          FOR q FROM LWB line TO UPB line DO IF line[q] /= " " THEN (NOT inside | n +:= 1); inside := TRUE ELSE inside := FALSE FI OD;
+          [1 : n] STRING r; INT k := 0; INT from := 0;
+          FOR q FROM LWB line TO UPB line + 1 DO
+            BOOL blank = (q > UPB line | TRUE | line[q] = " ");
+            IF NOT blank AND from = 0 THEN from := q ELIF blank AND from /= 0 THEN r[k +:= 1] := line[from : q - 1]; from := 0 FI
+          OD;
+          r
+    END;
+  COMMENT (M3, 4.4) a digest of texts: 128 bits as 32 hexadecimal digits, four lanes of 32 bits, each a multiplicative hash
+    of the characters' codes with offsets and multipliers of its own, worked in LONG INT modulo 2 ^ 32 (64 bits under the
+    bootstrap compiler, 128 under PA/68: the same digits at both stages).  LB's unique code, not cryptographic COMMENT
+  PUB PURE PROC text_digest = ([] STRING parts) STRING:
+    BEGIN LONG INT m32 = LONG 4294967296;
+          [1 : 4] LONG INT h, mul; h[1] := LONG 2166136261; h[2] := LONG 3735928559; h[3] := LONG 1540483477; h[4] := LONG 2654435761;
+          mul[1] := LONG 16777619; mul[2] := LONG 1099087573; mul[3] := LONG 2246822519; mul[4] := LONG 3266489917;
+          PROC take = (INT code) VOID: FOR k TO 4 DO h[k] := ((h[k] + LENG code + LENG k) * (mul[k] MOD LONG 65536) + (h[k] OVER LONG 7919)) MOD m32 OD;
+          FOR p FROM LWB parts TO UPB parts DO
+            STRING s = parts[p];
+            FOR q FROM LWB s TO UPB s DO take (ABS s[q]) OD;
+            take (1114112 + p)   # (the parts apart: "ab", "c" is not "a", "bc") #
+          OD;
+          STRING digits = "0123456789abcdef"; STRING out := "";
+          FOR k TO 4 DO
+            LONG INT v := h[k]; [1 : 8] CHAR d;
+            FOR q FROM 8 BY -1 TO 1 DO d[q] := digits[SHORTEN (v MOD LONG 16) + 1]; v := v OVER LONG 16 OD;
+            out +:= d
+          OD;
+          out
+    END;
+
   COMMENT The units linked.  With finding (X22, modules 6) the modules that the units access and do not define are
     looked for.  A unit's tokens say which modules it defines (MODULE X =) and which it accesses (the module indications
     after ACCESS, wherever the clause stands).  A module accessed and defined by no unit is asked of the finder: file of
@@ -702,10 +874,72 @@ DEF
             FOR q TO nfound WHILE NOT is DO is := found_names[q] = file OD;
             is
       END;
+    COMMENT (M3, 4.1, 4.5) an interface found: its header and the text of the unit, the declarations packet (whose lines are
+      the source's: the writer writes the carried texts where they stand), or with interface sources the source it holds;
+      both named by the packet's file.  What makes the interface unusable here is a fault of the access it was found for (E-MOD-20) COMMENT
+    INT head_cap := 8; REF [] STRING found_heads := HEAP [1 : head_cap] STRING;
+    INT if_cap := 4, nif := 0; REF [] INT if_access := HEAP [1 : if_cap] INT; REF [] STRING if_code := HEAP [1 : if_cap] STRING, if_text := HEAP [1 : if_cap] STRING;
+    INT looking := 0;   # the access the finder looks for (a fault of an interface is told there) #
+    PROC note_interface_fault = (STRING code, STRING text) VOID:
+      BEGIN IF nif = if_cap THEN
+              REF [] INT a2 = HEAP [1 : 2 * if_cap] INT; REF [] STRING c2 = HEAP [1 : 2 * if_cap] STRING, t2 = HEAP [1 : 2 * if_cap] STRING;
+              FOR q TO nif DO a2[q] := if_access[q]; c2[q] := if_code[q]; t2[q] := if_text[q] OD;
+              if_access := a2; if_code := c2; if_text := t2; if_cap *:= 2
+            FI;
+            nif +:= 1; if_access[nif] := looking; if_code[nif] := code; if_text[nif] := text
+      END;
+    COMMENT the standard environment's fingerprint: the digest of the texts of the units given as the standard environment's,
+      made where it is asked for (a packet compiled for linking, an interface found): a digest of the standard prelude is
+      copies of its text under the bootstrap compiler, four megabytes for every compilation of a program of one line COMMENT
+    PROC standard_print = STRING:
+      IF standard_fingerprint /= "" THEN standard_fingerprint ELSE
+      BEGIN INT k := 0; FOR q FROM LWB given_standard TO UPB given_standard DO IF given_standard[q] THEN k +:= 1 FI OD;
+            [1 : k] STRING texts; INT j := 0;
+            FOR q FROM LWB given_standard TO UPB given_standard DO IF given_standard[q] THEN texts[j +:= 1] := given_texts[q] FI OD;
+            standard_fingerprint := text_digest (texts)[1 : 16]
+      END FI;
+    standard_fingerprint := "";
+    IF for_linking THEN standard_fingerprint := standard_print FI;
+    PROC is_interface = (STRING file) BOOL: (UPB file > 6 | file[UPB file - 5 : UPB file] = ".pa68i" | FALSE);
     PROC take_file = (STRING file) VOID:   # the file lexed like a prelude and looked through: the next unit found #
-      BEGIN STRING text = text_of_file (file);
+      BEGIN STRING raw = text_of_file (file);
+            STRING head := "", name := file;
+            STRING text = IF NOT is_interface (file) THEN raw
+                          ELSE [] STRING lines = text_lines (raw); INT nl = UPB lines;
+                               INT decl_at := 0, decl_n := 0, src_at := 0, src_n := 0;
+                               FOR q TO nl WHILE decl_at = 0 DO
+                                 STRING l = lines[q];
+                                 IF (UPB l > 13 | l[1 : 13] = "declarations " | FALSE) THEN decl_at := q; decl_n := number_of_text (l[14 : UPB l]) FI
+                               OD;
+                               IF decl_at > 0 AND decl_at + decl_n < nl THEN
+                                 STRING l = lines[decl_at + decl_n + 1];
+                                 IF (UPB l > 7 | l[1 : 7] = "source " | FALSE) THEN src_at := decl_at + decl_n + 1; src_n := number_of_text (l[8 : UPB l]) FI
+                               FI;
+                               IF (nl = 0 | TRUE | lines[1] /= interface_format) OR decl_at = 0 OR decl_at + decl_n > nl OR src_at = 0 OR src_at + src_n > nl THEN
+                                 note_interface_fault ("E-MOD-20", "the interface " + file + " is not one this compiler writes (" + interface_format + "): compile the module again");
+                                 ""
+                               ELSE
+                                 STRING h := ""; FOR q TO decl_at - 1 DO h +:= lines[q] + REPR 10 OD;
+                                 STRING engine = head_field (h, "engine"), standard = head_field (h, "standard"), abi = head_field (h, "abi");
+                                 IF NOT interface_sources AND interface_abi /= "" AND abi /= interface_abi THEN   # (a tool that makes no object asks nothing of it) #
+                                   note_interface_fault ("E-MOD-20", "the interface " + file + " was written by another compiler (" + abi + ", this one is " + interface_abi + "): compile the module again")
+                                 ELIF NOT interface_sources AND interface_engine /= "" AND engine /= interface_engine THEN
+                                   note_interface_fault ("E-MOD-20", "the object of interface " + file + " is made by " + engine + ", this compilation makes " + interface_engine + ": compile the module again with the same engine")
+                                 ELIF standard /= standard_print THEN
+                                   note_interface_fault ("E-MOD-20", "the interface " + file + " was compiled against another standard environment: compile the module again")
+                                 FI;
+                                 # the unit is named by the packet's file and its lines are the source's (the writer keeps them), in both forms #
+                                 BEGIN INT cut := 0; FOR q FROM LWB file TO UPB file DO IF file[q] = "/" THEN cut := q FI OD;
+                                       STRING dir = (cut = 0 | "." | file[LWB file : cut]);
+                                       name := (dir = "." | head_field (h, "file") | path_from (dir, head_field (h, "file")))   # (M3) as the whole program names it #
+                                 END;
+                                 head := h + "interface " + file + REPR 10 + (interface_sources | "sources yes" + REPR 10 | "");
+                                 (interface_sources | lines_text (lines, src_at + 1, src_at + src_n, 0) | lines_text (lines, decl_at + 1, decl_at + decl_n, 0))
+                               FI
+                          FI;
             LEXOPTIONS unit_options := LEXOPTIONS (regime_upper, TRUE, TRUE, FALSE, FALSE, FALSE);
-            markdown OF unit_options := markdown_source (file, text);
+            # (a declarations packet is Markdown where its header says so: the source was a Markdown document) #
+            markdown OF unit_options := (external_head (head) | head_field (head, "markdown") = "yes" | markdown_source (name, text));
             LEXRESULT r = lex_more (text, unit_options, symbol_table);
             symbol_table := symbols OF r;
             IF nfound = found_cap THEN
@@ -713,14 +947,17 @@ DEF
               FOR q TO nfound DO f2[q] := found[q]; n2[q] := found_names[q] OD;
               found := f2; found_names := n2; found_cap *:= 2
             FI;
-            nfound +:= 1; found[nfound] := (tokens OF r, diagnostics OF r); found_names[nfound] := file;
+            IF nfound = head_cap THEN
+              REF [] STRING h2 = HEAP [1 : 2 * head_cap] STRING; FOR q TO nfound DO h2[q] := found_heads[q] OD; found_heads := h2; head_cap *:= 2
+            FI;
+            nfound +:= 1; found[nfound] := (tokens OF r, diagnostics OF r); found_names[nfound] := name; found_heads[nfound] := head;
             scan_modules (ng + nfound, tokens OF r)
       END;
     IF finding THEN
       FOR u TO ng DO scan_modules (u, tokens OF given[u]) OD;
       INT looked := 0;
       WHILE looked < na_mod DO
-        looked +:= 1; INT sy = acc_sym[looked];
+        looked +:= 1; INT sy = acc_sym[looked]; looking := looked;
         IF (defining_unit (sy) = 0 | NOT given_up (sy) | FALSE) THEN
           # (X74) a module of the standard environment is given, never found: no file is looked for #
           BOOL settled := standard_module (symbol_table[sy]);
@@ -763,6 +1000,7 @@ DEF
     place (ng);
     [] STRING names = (nfound = 0 | given_names | BEGIN [1 : n] STRING all; FOR i TO n DO all[i] := (order[i] <= ng | given_names[order[i]] | found_names[order[i] - ng]) OD; all END);
     [] Lexed lexed = (nfound = 0 | given | BEGIN [1 : n] Lexed all; FOR i TO n DO all[i] := (order[i] <= ng | given[order[i]] | found[order[i] - ng]) OD; all END);
+    [1 : n] STRING heads; FOR i TO n DO heads[i] := (order[i] <= ng | "" | found_heads[order[i] - ng]) OD;
     [1 : n] Unit units;
     [] STRING symbols = symbol_table;   # the final table: symbol indices are stable, so every unit may use it #
     COMMENT skeleton and parse are pure and the units are independent once lexed: they go in parallel.  A unit's parse knows the
@@ -1299,10 +1537,64 @@ DEF
       FI;
       IF told THEN diags[nd +:= 1] := (severity_error, line OF tokens[tok], column OF tokens[tok], (cycle | "E-MOD-8" | "E-MOD-2"), text, tok) FI
     OD;
+    COMMENT (M3, 4.5) the faults of the interfaces found (at the access they were found for), and of the requirements: a
+      module an interface requires is read from an interface with the digest it names; and in a compilation for linking
+      every unit but the standard environment and the packet is an interface (a module of source would be compiled
+      into this object, and into the program again) COMMENT
+    PROC tell = (INT tok, STRING code, STRING text) VOID:
+      BEGIN IF nd = UPB diags THEN
+              REF [] DIAGNOSTIC bigger = HEAP [1 : 2 * nd] DIAGNOSTIC; FOR q TO nd DO bigger[q] := diags[q] OD; diags := bigger
+            FI;
+            INT tk = (tok < 1 OR tok > ntok | 1 | tok);
+            diags[nd +:= 1] := (severity_error, (ntok = 0 | 0 | line OF tokens[tk]), (ntok = 0 | 0 | column OF tokens[tk]), code, text, tk)
+      END;
+    FOR k TO nif DO
+      INT access = if_access[k]; INT at := 0; FOR q TO n WHILE at = 0 DO IF order[q] = acc_unit[access] THEN at := q FI OD;
+      tell ((at = 0 | 1 | token_base OF units[at] + acc_tok[access]), if_code[k], if_text[k])
+    OD;
+    PROC module_of_unit = (INT u) STRING: (unit_module[u] > 0 | symbols[unit_module[u]] | "");
+    FOR u TO n DO
+      IF heads[u] /= "" THEN
+        [] STRING reqs = head_fields (heads[u], "requires");
+        FOR j TO UPB reqs DO
+          [] STRING w = words_of_line (reqs[j]);
+          IF UPB w >= 2 THEN
+            INT at := 0; FOR v TO n WHILE at = 0 DO IF module_of_unit (v) = w[1] THEN at := v FI OD;
+            IF at = 0 THEN SKIP   # (not found: its access says so) #
+            ELIF heads[at] = "" THEN
+              tell (token_base OF units[u] + 1, "E-MOD-9", "the interface of module " + module_of_unit (u) + " requires module " + w[1] + " compiled separately, and no interface of it is found on the search path (its source " + names[at] + " is): give the directory of its interface with -I, or compile it with -c")
+            ELIF head_field (heads[at], "digest") /= w[2] THEN
+              tell (token_base OF units[u] + 1, "E-MOD-9", "module " + module_of_unit (u) + " was compiled against another interface of module " + w[1] + " than the one found (" + head_field (heads[at], "interface") + "): compile " + module_of_unit (u) + " again")
+            FI
+          FI
+        OD
+      ELIF for_linking AND u < n AND unit_kind[u] /= of_standard THEN
+        tell (token_base OF units[u] + 1, "E-MOD-9", "a packet compiled for linking accesses module " + module_of_unit (u) + ", and no interface of it is found on the search path (its source " + names[u] + " is): give the directory of its interface with -I, or compile it with -c")
+      FI
+    OD;
+    COMMENT (M3) the objects of a program number the positions of their nodes by their keys (node + key number * 2^21,
+      the key number 1 to 1023 of the module's base name): two modules of one program whose keys have one number would
+      confuse the positions of failures.  Told at the second (E-MOD-20: one of the interfaces cannot be used beside the
+      other) COMMENT
+    PROC keyed = (INT u) BOOL: (heads[u] = "" | for_linking AND u = n | head_field (heads[u], "sources") = "");
+    FOR u TO n DO
+      IF keyed (u) THEN
+        STRING ku = base_name (module_of_unit (u));
+        FOR v FROM u + 1 TO n DO
+          IF keyed (v) THEN
+            STRING kv = base_name (module_of_unit (v));
+            IF ku /= kv AND key_number (ku) = key_number (kv) THEN
+              tell (token_base OF units[v] + 1, "E-MOD-20", "modules " + module_of_unit (u) + " and " + module_of_unit (v) + " have keys of one number ("
+                    + whole (key_number (ku), 0) + "), by which their objects tell their positions apart: rename one of them")
+            FI
+          FI
+        OD
+      FI
+    OD;
     COMMENT (X99) the program is made once, on the heap, and handed up by its name to the tool that asked, which takes its
       value: a program built by the bootstrap compiler copies a structure with its rows wherever it is yielded, and
       on its way through the routines below a program was yielded five times COMMENT
-    HEAP Program := (units, symbols, tokens[1 : ntok], match[1 : ntok], range_of[1 : ntok], ranges[1 : nrange], inds[1 : nind], nodes[1 : nnode], diags[1 : nd])
+    HEAP Program := (units, symbols, tokens[1 : ntok], match[1 : ntok], range_of[1 : ntok], ranges[1 : nrange], inds[1 : nind], nodes[1 : nnode], diags[1 : nd], heads)
   END;
 
   # write diagnostics in the observability form, naming the unit's file #

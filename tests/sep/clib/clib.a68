@@ -1,0 +1,8 @@
+COMMENT (M3) a module compiled for linking calls a function of a C library that its pragmat names: the library goes with
+  the interface to the link of every program that accesses the module COMMENT
+PR link "sepc" PR
+MODULE CLIB =
+DEF PROC ([] INT) INT c_sum = NEST C "sepc_sum";
+    PUB PROC total = ([] INT r) INT: c_sum (r);
+    SKIP
+FED

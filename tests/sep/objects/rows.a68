@@ -1,0 +1,8 @@
+COMMENT (M3) a small module: its object holds what its own text names (the descriptors of its modes, the positions of
+  its own unit), not the standard environment's COMMENT
+MODULE ROWS =
+DEF PUB MODE Pair = STRUCT (INT a, REAL b, STRING c);
+    PUB [1 : 4] REAL row := (1.0, 2.0, 3.0, 4.0);
+    PUB PROC first = (Pair p) STRING: c OF p + "!";
+    SKIP
+FED

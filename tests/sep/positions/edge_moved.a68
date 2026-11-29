@@ -1,0 +1,8 @@
+COMMENT (M3) a module whose carried routine fails: where the failure is told; two lines inserted
+  above the routine COMMENT
+MODULE EDGE =
+
+DEF PUB PROC third = ([] INT r) INT:
+      r[LWB r + 2];
+    SKIP
+FED

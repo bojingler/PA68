@@ -1,0 +1,6 @@
+COMMENT (M3) a program whose call of a module's routine fails in the module's text (use.a68, not main.a68: the comparison
+  of accounts, which takes a directory with main.a68, leaves this one with five versions of one module out) COMMENT
+ACCESS EDGE
+BEGIN [1 : 2] INT r := (1, 2);
+      print ((whole (third (r), 0), newline))
+END

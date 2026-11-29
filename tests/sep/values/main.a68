@@ -1,0 +1,9 @@
+ACCESS KIT
+BEGIN bump (5); bump (seven);
+      Pair p = Pair (1, 2) MERGE Pair (10, 20);
+      Trio t := (4, 5, 6);
+      print ((whole (counter, 0), " ", fixed (half, 0, 2), " ", greeting, " ", whole (left OF p, 0), " ", whole (right OF p, 0), newline));
+      print ((whole (twice (21), 0), " ", whole (squares (4), 0), " ", whole (apply (twice, 8), 0), " ", whole (doubling (9), 0), " ", whole (apply (doubling, 2), 0), newline));
+      weights[2] := 4.0; REAL s := 0; FOR i TO 3 DO s +:= weights[i] OD;
+      print ((fixed (s, 0, 1), " ", whole (t[2] + UPB t, 0), " ", whole (long_one (30), 0), newline))
+END

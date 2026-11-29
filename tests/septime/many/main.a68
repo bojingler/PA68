@@ -1,0 +1,4 @@
+ACCESS MA, MB, MC, MD, ME, MF, MG, MH, MI, MJ
+BEGIN INT x := 1; TO 10000000 DO x := g0 (f0 (x)); x := g1 (f1 (x)); x := g2 (f2 (x)); x := g3 (f3 (x)); x := g4 (f4 (x)); x := g5 (f5 (x)); x := g6 (f6 (x)); x := g7 (f7 (x)); x := g8 (f8 (x)); x := g9 (f9 (x)) OD;
+      print ((whole (x, 0), " ", whole (calls0 + calls9, 0), newline))
+END

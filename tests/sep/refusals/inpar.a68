@@ -1,0 +1,1 @@
+BEGIN PAR (ACCESS PLAIN (print ((whole (n, 0), newline))), print (("beside", newline))) END

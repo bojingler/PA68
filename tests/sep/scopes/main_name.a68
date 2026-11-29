@@ -1,0 +1,5 @@
+COMMENT the name of a module's variable kept by a variable of the program declared outside the clause: F-scope COMMENT
+BEGIN REF INT where := LOC INT := 1;
+      ACCESS MC (where := base; print ((whole (where, 0), newline)));
+      print ((whole (where, 0), newline))
+END

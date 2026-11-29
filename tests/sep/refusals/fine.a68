@@ -1,0 +1,1 @@
+ACCESS PLAIN BEGIN print ((whole (get, 0), newline)) END

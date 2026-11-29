@@ -11,7 +11,7 @@ for a in "$@"; do   # (wherever they stand before a lone --; X93)
   case "$a" in
     --) break;;
     --version) "$here/pa68c" --version | sed "s/^pa68c /pa68nc /"; exit 0;;
-    --help) echo "Usage: pa68nc [switch]... FILE -o PROGRAM"; echo; echo "Compiles a PA/68 program natively, assembles it and links it with the runtime. -o names the program (a.out unless given); the other switches are the compiler's."; echo
+    --help) echo "Usage: pa68nc [switch]... FILE [OBJECT]... -o PROGRAM"; echo; echo "Compiles a PA/68 program natively, assembles it and links it with the runtime and the objects of the modules it accesses that were compiled separately. -o names the program (a.out unless given); -c compiles FILE into the object named by -o (a packet for linking, with its interface beside it); the other switches are the compiler's."; echo
             "$here/pa68c" --help | sed -n '/^Switches:/,$p'; exit 0;;
   esac
 done
@@ -23,28 +23,101 @@ set -e
 # itself needs 0.36 GiB), and what the system does not allow stays as it is
 ulimit -s "${PA68_STACK_KB:-8388608}" 2>/dev/null || ulimit -s 4194304 2>/dev/null || true
 target=@TARGET@
-out=a.out; args=(); dirs=()
+out=a.out; args=(); dirs=(); objs=(); ulibs=(); compile_only=0; outset=0; files=0
 while [ $# -gt 0 ]; do
   case "$1" in
-    --) args+=("$@"); break;;   # (behind a lone -- nothing is a switch of the wrapper's; X94)
+    --) args+=("$@"); files=$((files + $# - 1)); break;;   # (behind a lone -- nothing is a switch of the wrapper's; X94)
+    -c) compile_only=1; shift;;   # (M3) compiled for linking, not linked
+    *.o) objs+=("$1"); shift;;   # (M3) objects linked with the program
     -o|-L) [ $# -ge 2 ] || { echo "pa68nc: the switch $1 needs a value (pa68nc --help lists the switches)" >&2; exit 2; };;&
-    -o) out="$2"; shift 2;;
+    -o) out="$2"; outset=1; shift 2;;
     --target=*) target="${1#--target=}"; shift;;
     -L) dirs+=("-L$2"); args+=("$1" "$2"); shift 2;;   # where modules are found, and the libraries of link pragmats by the linker
     -L?*) dirs+=("$1"); args+=("$1"); shift;;
-    *) args+=("$1"); shift;;
+    -l?*) ulibs+=("$1"); shift;;   # (M3) a library for the linker
+    -I|--standard|--prelude) if [ $# -ge 2 ]; then args+=("$1" "$2"); shift 2; else args+=("$1"); shift; fi;;   # (the compiler's: its value is no file)
+    -?*) args+=("$1"); shift;;
+    *) args+=("$1"); files=$((files + 1)); shift;;
   esac
 done
-# PA68_TOOL_WRAP names a program that runs the compiler (a backtrace or memory checker wrapper for the harness runs)
-# the settings pa68tune measured in for this machine, if any (cpu.tune beside the tools; explicit options come later and win)
+# (M3) the facts of the object the text becomes, in a section that is not loaded: its kind (the program's text has the
+# entry), its engine, the libraries its text names (its link pragmats and those of the interfaces it read)
+mark () {
+  local f="$1" kind=module l
+  local -a ls=()
+  if grep -q '^pa_native_entry:' "$f"; then kind=program; fi
+  mapfile -t ls < <(sed -n '/^# pa68 \(link\|object\|profile\): /!q; s/^# pa68 link: \(.*\)$/\1/p' "$f")
+  { echo '        .pushsection .pa68,"",@progbits'; echo "        .asciz \"pa68 kind $kind\""; echo '        .asciz "pa68 engine native"'
+    for l in "${ls[@]}"; do echo "        .asciz \"pa68 link $l\""; done
+    echo '        .popsection'; } >> "$f"
+}
 tune=$(cat "$here/cpu.tune" 2>/dev/null || true)
-${PA68_TOOL_WRAP:-} "$here/pa68c" --native "--target=$target" $tune -o "$out.s" "${args[@]}"
+# (M3) the facts of an object the wrappers made: its kind, its engine, its libraries (a section .pa68, not loaded)
+facts () { readelf -p .pa68 "$1" 2>/dev/null | sed -n 's/^ *\[ *[0-9a-f]*\] *pa68 //p' || true; }
+# (M3) the objects of the program and of the modules compiled separately, each once, with the runtime and the libraries;
+# a failed link that names a digest's symbol, a module's registration or a module's names is told as the error of the
+# module's objects (E-MOD-9, E-MOD-2)
+link () {   # link OUT OBJECT... (the program's object first)
+  local o="$1"; shift
+  local -a list=() all=(); local -A seen=(); local f r m programs=0
+  for f in "$@"; do
+    [ -f "$f" ] || { echo "pa68nc: $f: no such object" >&2; return 2; }
+    r=$(readlink -f "$f"); [ -z "${seen[$r]:-}" ] || continue; seen[$r]=1; list+=("$f")
+  done
+  all=($libs "${ulibs[@]}")
+  for f in "${list[@]}"; do
+    while IFS= read -r m; do
+      case "$m" in
+        "kind program") programs=$((programs + 1));;
+        "engine c") echo "pa68nc: $f was compiled through C (pa68cc): link it with pa68cc" >&2; return 2;;
+        link\ *) all+=("-l${m#link }");;
+      esac
+    done < <(facts "$f")
+  done
+  [ $programs -ge 1 ] || { echo "pa68nc: no object of a particular program among the objects given (${list[*]}): give the program's object, or its text" >&2; return 2; }
+  [ $programs -le 1 ] || { echo "pa68nc: the objects of $programs particular programs given (${list[*]}): a program is linked with one" >&2; return 2; }
+  local -A lseen=(); local -a lib=()
+  for f in "${all[@]}"; do [ -n "${lseen[$f]:-}" ] || { lseen[$f]=1; lib+=("$f"); }; done
+  local err; err=$(mktemp)
+  if @CC@ "${list[@]}" "$here/@RTREL@/pa68main.o" "$here/@RTREL@/libpa68rt.a" "$here/@RTREL@/libpa68sys.a" "${dirs[@]}" "${lib[@]}" -lm -lpthread -ldl -o "$o" 2> "$err"; then rm -f "$err"; return 0; fi
+  local d k n l
+  d=$(sed -n "s/.*undefined reference to \`pa68d_\([a-z0-9]*\)_\([0-9a-f]*\)'.*/\1/p" "$err" | head -n 1)
+  k=$(sed -n "s/.*undefined reference to \`pa68m_\([a-z0-9]*\)_register'.*/\1/p" "$err" | head -n 1)
+  n=$(sed -n "s/.*undefined reference to \`pa68n_\([a-z0-9]*\)'.*/\1/p" "$err" | head -n 1)
+  l=$(sed -n "s/.*cannot find -l\([^ :]*\).*/\1/p" "$err" | head -n 1)
+  if [ -n "$k" ]; then echo "pa68nc: error E-MOD-2: no object of module $k given to the link: compile the module with -c and give its object" >&2
+  elif [ -n "$d" ]; then echo "pa68nc: error E-MOD-9: an object was compiled against another interface of module $d than its object given to the link: compile the objects that access it again" >&2
+  elif [ -n "$n" ]; then echo "pa68nc: error E-MOD-9: the object of module $n is given to the link of a program that was not compiled against its interface: leave it out, or compile the program again" >&2
+  elif [ -n "$l" ]; then echo "pa68nc: the library $l is not found by the linker: give its directory with -L" >&2
+  else echo "pa68nc: the link failed; the linker says:" >&2; cat "$err" >&2; fi
+  rm -f "$err"; return 1
+}
+# (M3) the objects an interface names, there or E-MOD-2
+there () { local f; for f in "$@"; do [ -f "$f" ] || { echo "pa68nc: error E-MOD-2: the object $f of a module the program was compiled against is not there (its interface names it): compile the module with -c" >&2; return 1; }; done; }
 case "$target" in
-  x86_64-linux-gnu)
-    @CC@ -c "$out.s" -o "$out.o"
-    # the libraries of the program's link pragmats (spec/foreign_interface.md 7): the compiler names them in the first
-    # lines of its text; they are linked after the program and the runtime, before the system's own
-    libs=$(sed -n '/^# pa68 link: /!q; s/^# pa68 link: \(.*\)$/-l\1/p' "$out.s")
-    @CC@ "$out.o" "$here/@RTREL@/pa68main.o" "$here/@RTREL@/libpa68rt.a" "$here/@RTREL@/libpa68sys.a" "${dirs[@]}" $libs -lm -lpthread -ldl -o "$out";;
+  x86_64-linux-gnu) ;;
   *) echo "pa68nc: no assembler and linker for target $target" >&2; exit 2;;
 esac
+libs=""
+if [ $files -eq 0 ] && [ $compile_only = 0 ] && [ ${#objs[@]} -gt 0 ]; then   # the link alone
+  libs=""; link "$out" "${objs[@]}"; exit $?
+fi
+if [ $compile_only = 1 ]; then
+  [ $outset = 1 ] || { echo "pa68nc: -c needs -o OBJECT" >&2; exit 2; }
+  case "$out" in *.o) ;; *) echo "pa68nc: -c makes an object, and -o $out does not end in .o (its interface names the object by that name)" >&2; exit 2;; esac
+  base="${out%.o}"
+  ${PA68_TOOL_WRAP:-} "$here/pa68c" --native --module "--target=$target" $tune -o "$base.s" "${args[@]}"
+  mark "$base.s"
+  @CC@ -c "$base.s" -o "$out"
+  exit 0
+fi
+${PA68_TOOL_WRAP:-} "$here/pa68c" --native "--target=$target" $tune -o "$out.s" "${args[@]}"
+# the libraries of the program's link pragmats (spec/foreign_interface.md 7): the compiler names them in the first
+# lines of its text; they are linked after the program and the runtime, before the system's own; the objects of the
+# interfaces it read, likewise (M3)
+libs=$(sed -n '/^# pa68 \(link\|object\|profile\): /!q; s/^# pa68 link: \(.*\)$/-l\1/p' "$out.s")
+mapfile -t named < <(sed -n '/^# pa68 \(link\|object\|profile\): /!q; s/^# pa68 object: \(.*\)$/\1/p' "$out.s")
+mark "$out.s"
+@CC@ -c "$out.s" -o "$out.o"   # (the program's object, which a later link alone may take with new objects of its modules)
+there "${named[@]}" || exit 1
+link "$out" "$out.o" "${named[@]}" "${objs[@]}"

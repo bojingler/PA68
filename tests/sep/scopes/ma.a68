@@ -1,0 +1,5 @@
+COMMENT (M3) a module with a variable that holds a routine: elaborated once, older than any clause of the program COMMENT
+MODULE MA =
+DEF PUB PROC (INT) INT keep := (INT x) INT: x;
+    SKIP
+FED

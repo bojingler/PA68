@@ -165,6 +165,7 @@ BEGIN
           FOR q TO accepted DO names[np + q] := "input " + whole (q, 0); texts[np + q] := session_texts[q]; deltas[np + q] := -1 OD;
           IF with_candidate THEN names[n - 1] := "input " + whole (accepted + 1, 0); texts[n - 1] := candidate; deltas[n - 1] := shift FI;
           names[n] := program_name; texts[n] := program_text;
+          interface_sources := TRUE;   { (M3) an interface stands for the source it holds }
           Program p = link_texts (names, texts, std_flags, np, options, deltas, 2);   { the modules accessed are looked for (X22) }
           ModeTable t = build_modes (p);
           IdentResult id = identify (p, t);
@@ -279,7 +280,7 @@ BEGIN
           status
     END;
   IF file /= "" THEN   { the file as the program unit: a program run on the engine }
-    program_text := read_or_die (file, 2); program_name := file;
+    not_a_text (file, ""); program_text := read_or_die (file, 2); not_a_text (file, program_text); program_name := file;
     Compiled whole = compile ("", 0, every_diagnostic);
     [1 : UPB program_args + 1] STRING argv; argv[1] := file; argv[2 : UPB program_args + 1] := program_args;
     # (a program that does not compile ends with status 3, as on the other engines: it was 1 here until a test with a

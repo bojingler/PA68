@@ -1,0 +1,6 @@
+COMMENT a routine the interface does not carry, which applies its module's variable: its scope is the module's
+  invocation by the inner clause, and a variable of the program declared outside keeps it: F-scope COMMENT
+BEGIN PROC (INT) INT kept := (INT x) INT: x;
+      ACCESS MC (kept := long_plus; print ((whole (kept (2), 0), newline)));
+      print ((whole (kept (3), 0), newline))
+END

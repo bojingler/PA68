@@ -1,0 +1,5 @@
+MODULE INNER =
+DEF PUB INT n = 3;
+    print (("inner", newline))
+POSTLUDE print (("inner postlude", newline))
+FED

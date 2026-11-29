@@ -1,0 +1,6 @@
+MODULE TOP = ACCESS MIDDLE, BASE
+DEF PUB INT depth3 = depth2 + depth;
+    PUB PROC (INT) INT keep := hook;
+    print (("top", newline))
+POSTLUDE print (("top end", newline))
+FED

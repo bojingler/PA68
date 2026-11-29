@@ -82,3 +82,9 @@
           pa68_books_left;   # (the books of files left open on the stand back channel, transput.a68) #
           GOTO stop
     END;
+  COMMENT (M3) a jump to stop in a packet compiled for linking: whether it revokes is the particular program's to say (PR
+    stop: revoke PR), and that program is compiled apart from the packet.  A program that says so and reads interfaces
+    notes it where it begins; such a stop asks it here (and writes the books left open where it does not revoke) COMMENT
+  BOOL pa68_stop_revokes := FALSE;
+  PROC pa68_revoking_stop = VOID: pa68_stop_revokes := TRUE;
+  PROC pa68_stop = VOID: IF pa68_stop_revokes THEN pa68_fin ELSE pa68_books_left FI;

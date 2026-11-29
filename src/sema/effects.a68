@@ -28,6 +28,7 @@ DEF
                                    FLEX [1 : 0] INT early_of_node,      # per node: 1 where the slot read is tested for its declaration's elaboration (X140) #
                                    FLEX [1 : 0] INT early_decl,         # per declaration: 1 where an application of it may come before it (X140) #
                                    FLEX [1 : 0] INT early_mode,         # per node: 1 at a mode declaration with a routine bound applied before it (X153) #
+                                   FLEX [1 : 0] INT lend_facts,         # (M3) per node: a parameter of a pure text 1 where it is only read in place, the text 1 where every formal is shareable #
                                    FLEX [1 : 0] DIAGNOSTIC diagnostics);
 
   PUB PROC analyse_effects = (Program p, ModeTable t, IdentResult id, CoerceResult c) EffectsResult:
@@ -40,8 +41,16 @@ DEF
     [] INT operator_of = operator_of OF c, apply_kind = apply_kind OF c;
     REF FLEX [] ModeEntry modes = modes OF t; REF FLEX [] INT kids = kids OF t;
     [] Unit units = units OF p;
-    ModuleFacts facts = module_facts (units, nodes, symbols);   # (found together, once: X99) #
+    ModuleFacts facts = module_facts (units, nodes, symbols, heads OF p);   # (found together, once: X99) #
     [] BOOL env_unit = standard OF facts;   # the units of the standard environment #
+    COMMENT (M3) the nodes of the units read from interfaces: their declarations packet is not in the source's order
+      (the holes stand behind the carried texts), and their compilation has asked what order decides COMMENT
+    [1 : nn] BOOL ext_node; FOR q TO nn DO ext_node[q] := FALSE OD;
+    FOR u FROM LWB units TO UPB units DO
+      IF (u <= UPB external OF facts | (external OF facts)[u] | FALSE) THEN
+        FOR q FROM node_base OF units[u] + 1 TO node_base OF units[u] + node_count OF units[u] DO IF q >= 1 AND q <= nn THEN ext_node[q] := TRUE FI OD
+      FI
+    OD;
 
     # ---- results ---- #
     [1 : nn] INT body_kind, cap_first, cap_count, captured_of_node, body_of_node, parent, dfs_in, dfs_out;
@@ -164,6 +173,7 @@ DEF
     PROC ready = (INT d, INT b) BOOL:
       BEGIN INT dn = decl_node_of (d);
             IF dn = 0 THEN TRUE
+            ELIF ext_node[dn] THEN TRUE   # (M3) a declaration read from an interface: its module is elaborated before any accessor #
             ELSE INT k = kind OF nodes[dn];
                  IF k = nk_param OR k = nk_loop OR k = nk_conf_alt OR k = nk_label THEN TRUE
                  ELSE dfs_in[dn] < dfs_in[b] AND NOT inside (dn, b)
@@ -386,6 +396,11 @@ DEF
               INT reason = invokes[q + invokes[q] + 1]; STRING name = module_name (invokes[q + 1]);
               IF body_top /= 0 THEN
                 error (n, "E-EFF-9", "the access clause invokes module " + name + " inside " + body_name (body_top) + ": access the module outside it")
+              ELIF reason = inv_elsewhere THEN   # (M3) #
+                STRING ext := name; FOR i TO invokes[q] DO INT u = invokes[q + i]; IF (u <= UPB external OF facts | (external OF facts)[u] | FALSE) THEN ext := module_name (u) FI OD;
+                error (n, "E-MOD-14", "the access clause would invoke module " + ext + ", which is compiled separately, elsewhere than once in the particular program"
+                       + (linking OF facts | " (a packet compiled for linking invokes no module of another object: the access clause of the program does)" | "")
+                       + ": only an access clause of the particular program that is elaborated once invokes such a module, and invokes it alone or with other static ones")
               ELIF inv_refused (reason) THEN   # (M2c-2: elsewhere the module is invoked on the stack) #
                 [] STRING where = ("at every call of the routine text it stands in", "at every turn of the loop it stands in",
                                    "again after a jump to the label before it", "inside a task or a constituent of a parallel clause",
@@ -399,7 +414,7 @@ DEF
     # the pragmat that makes stop revoke is the particular program's (Companion M 3.4 (8)) #
     PROC effects_pragmat = (INT n) VOID:
       IF (sym OF nodes[n] > 0 | stop_pragmat (symbols[sym OF nodes[n]]) | FALSE) THEN
-        IF unit_of_token (units, tok OF nodes[n]) /= UPB units THEN
+        IF unit_of_token (units, tok OF nodes[n]) /= UPB units OR linking OF facts THEN
           error (n, "E-MOD-13", "PR stop: revoke PR in a packet that is not the particular program: how a program ends is for the program to say")
         FI
       FI;
@@ -631,6 +646,26 @@ DEF
             ELSE INT u = first OF nodes[dn]; (is_text (u) | u | 0)
             FI
       END;
+    COMMENT (M3) the call calls an identifier declared, in a unit read from an interface, with a hole whose text carries
+      the facts of its routine's parameters (NEST PA68 "@pK call lend F1 F2 ..."): the jth fact, 1 where the parameter is
+      only read in place, else 0; -1 where the call calls no such hole.  The writer gives the facts only to a pure text
+      whose formal parameters are all shareable COMMENT
+    PROC hole_fact = (INT call, INT j) INT:
+      BEGIN INT prim = first OF nodes[call]; INT d = (kind OF nodes[prim] = nk_identifier | binding[prim] | 0);
+            INT dn = (d > 0 | decl_node_of (d) | 0); INT r := -1;
+            IF (dn > 0 | ext_node[dn] AND kind OF nodes[dn] = nk_identity_decl | FALSE) THEN
+              INT u = first OF nodes[dn];
+              IF (u > 0 | kind OF nodes[u] = nk_hole | FALSE) THEN
+                INT ch = first OF nodes[u]; INT hs = (ch > 0 | sym OF nodes[ch] | sym OF nodes[u]);
+                IF hs > 0 THEN
+                  [] STRING w = words_of_line (symbols[hs]); INT at := 0;
+                  FOR q TO UPB w DO IF w[q] = "lend" THEN at := q FI OD;
+                  IF at > 0 THEN r := (j >= 1 AND at + j <= UPB w | (w[at + j] = "1" | 1 | 0) | 0) FI
+                FI
+              FI
+            FI;
+            r
+      END;
     PROC param_at = (INT u, INT j) INT:   # the declaration of the jth parameter of the text u, else 0 #
       BEGIN INT ch := first OF nodes[u]; INT k := 0; INT found := 0;
             WHILE ch /= 0 AND found = 0 DO
@@ -669,7 +704,9 @@ DEF
             WHILE ch /= 0 DO IF kind OF nodes[ch] = nk_trimmer THEN fine := FALSE FI; ch := next OF nodes[ch] OD
           ELIF apply_kind[p] = 1 THEN   # handed on to a known pure routine (as it is: a row of that parameter's mode needs no coercion) #
             INT v = known_text (p); INT to = (v > 0 | param_at (v, place_of (p, n)) | 0);
-            IF (to > 0 | text_of_param[to] = v | FALSE) THEN fine := TRUE; add_edge (d, to) FI
+            IF (to > 0 | text_of_param[to] = v | FALSE) THEN fine := TRUE; add_edge (d, to)
+            ELIF v = 0 THEN fine := hole_fact (p, place_of (p, n)) = 1   # (M3) a routine of another object: its fact #
+            FI
           FI
         ELIF bounds_operator (p) THEN fine := TRUE
         FI;
@@ -687,6 +724,18 @@ DEF
       FOR q TO nedges DO
         IF param_ok[edge_from[q]] = 1 AND param_ok[edge_to[q]] /= 1 THEN param_ok[edge_from[q]] := 2; moved := TRUE FI
       OD
+    OD;
+    [1 : nn] INT lend_facts; FOR q TO nn DO lend_facts[q] := 0 OD;   # (M3) for the writer of interfaces #
+    FOR d TO ndecls DO IF param_ok[d] = 1 THEN lend_facts[decl_node_of (d)] := 1 FI OD;
+    FOR u TO nn DO
+      IF (is_text (u) | body_kind[u] = body_pure | FALSE) THEN
+        BOOL all := TRUE; INT ch := first OF nodes[u];
+        WHILE ch /= 0 DO
+          IF kind OF nodes[ch] = nk_param THEN INT f = decl_of_node[ch]; IF (f = 0 | TRUE | NOT shareable_mode (mode OF decls[f])) THEN all := FALSE FI FI;
+          ch := next OF nodes[ch]
+        OD;
+        lend_facts[u] := (all | 1 | 0)
+      FI
     OD;
     PROC quiet = (INT a) BOOL:   # an actual parameter whose elaboration assigns nothing: an identifier that is not deprocedured, a denotation #
       BEGIN INT k = kind OF nodes[a];
@@ -715,6 +764,16 @@ DEF
             WHILE a /= 0 DO
               INT f = param_at (u, (j +:= 1));
               IF (kind OF nodes[a] = nk_identifier AND param_ok[f] = 1 | row_variable (a) | FALSE) THEN lent_arg[a] := 1 FI;
+              a := next OF nodes[a]
+            OD
+          FI
+        ELIF hole_fact (p, 1) >= 0 THEN   # (M3) a routine of another object whose interface gives its parameters' facts #
+          BOOL calm := TRUE; INT a := next OF nodes[first OF nodes[p]];
+          WHILE a /= 0 DO IF NOT quiet (a) THEN calm := FALSE FI; a := next OF nodes[a] OD;
+          IF calm THEN
+            INT j := 0; a := next OF nodes[first OF nodes[p]];
+            WHILE a /= 0 DO
+              IF (kind OF nodes[a] = nk_identifier AND hole_fact (p, (j +:= 1)) = 1 | row_variable (a) | FALSE) THEN lent_arg[a] := 1 FI;
               a := next OF nodes[a]
             OD
           FI
@@ -812,9 +871,9 @@ DEF
     PROC slot_decl = (INT d) BOOL:   # an identity, variable, operation or module declaration of a serial clause, outside the standard environment, or a mode declaration of one (X153) #
       BEGIN INT dn = (d < 1 OR d > nall | 0 | early_node (d));
             IF dn <= 0 THEN FALSE
-            ELIF d > ndecls THEN (env_node[dn] | FALSE | serial_of (dn) /= 0)
+            ELIF d > ndecls THEN (env_node[dn] OR ext_node[dn] | FALSE | serial_of (dn) /= 0)
             ELIF kind OF nodes[dn] /= nk_identity_decl AND kind OF nodes[dn] /= nk_variable_decl AND kind OF nodes[dn] /= nk_op_decl AND kind OF nodes[dn] /= nk_module_def THEN FALSE
-            ELIF env_node[dn] THEN FALSE
+            ELIF env_node[dn] OR ext_node[dn] THEN FALSE   # (M3) nor a unit read from an interface #
             ELSE serial_of (dn) /= 0
             FI
       END;
@@ -1040,7 +1099,7 @@ DEF
     OD;
     [1 : nn] INT early_mode; FOR q TO nn DO early_mode[q] := (pseudo_of_md[q] = 0 | 0 | early_decl[pseudo_of_md[q]]) OD;
     (body_kind, cap_first, cap_count, cap_decl[1 : ncaps], cap_rule[1 : ncaps], cap_mode[1 : ncaps], captured_of_node, body_of_node, lent_arg,
-     early_of_node, early_decl[1 : ndecls], early_mode, diags[1 : nd])
+     early_of_node, early_decl[1 : ndecls], early_mode, lend_facts, diags[1 : nd])
   END;
   SKIP
 FED

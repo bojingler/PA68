@@ -1,0 +1,29 @@
+COMMENT (M3) the scopes of what a module compiled separately hands on, by the clause that invokes it (the review's F1, F2):
+  a name of its variable, a routine the interface carries, routines and an operator it does not carry (too long), one
+  that applies its module and one that applies nothing of it COMMENT
+MODULE MC =
+DEF PUB INT base := 40;
+    PUB PROC plus = (INT x) INT: x + base;
+    PUB PROC long_plus = (INT x) INT:
+      BEGIN INT s := x;
+            FOR i TO 30 DO s := (s * 3 + i) MOD 1009; s := (s * 5 + base) MOD 1013; s := (s * 7 + i) MOD 1019; s := (s + base * i) MOD 1021 OD;
+            FOR i TO 30 DO s := (s * 3 + i) MOD 1009; s := (s * 5 + base) MOD 1013; s := (s * 7 + i) MOD 1019; s := (s + base * i) MOD 1021 OD;
+            FOR i TO 30 DO s := (s * 3 + i) MOD 1009; s := (s * 5 + base) MOD 1013; s := (s * 7 + i) MOD 1019; s := (s + base * i) MOD 1021 OD;
+            IF s < 0 THEN FUT INT f = ASYNC (1); AWAIT f ELSE s + base FI
+      END;
+    PUB PROC long_free = (INT x) INT:
+      BEGIN INT s := x;
+            FOR i TO 30 DO s := (s * 3 + i) MOD 1009; s := (s * 5 + 7) MOD 1013; s := (s * 7 + i) MOD 1019; s := (s + 11 * i) MOD 1021 OD;
+            FOR i TO 30 DO s := (s * 3 + i) MOD 1009; s := (s * 5 + 7) MOD 1013; s := (s * 7 + i) MOD 1019; s := (s + 11 * i) MOD 1021 OD;
+            FOR i TO 30 DO s := (s * 3 + i) MOD 1009; s := (s * 5 + 7) MOD 1013; s := (s * 7 + i) MOD 1019; s := (s + 11 * i) MOD 1021 OD;
+            IF s < 0 THEN FUT INT f = ASYNC (1); AWAIT f ELSE s FI
+      END;
+    PUB PRIO BLEND = 5;
+    PUB OP BLEND = (INT a, b) INT:
+      BEGIN INT s := a;
+            FOR i TO 30 DO s := (s * 3 + i) MOD 1009; s := (s * 5 + base) MOD 1013; s := (s * 7 + b) MOD 1019; s := (s + base * i) MOD 1021 OD;
+            FOR i TO 30 DO s := (s * 3 + i) MOD 1009; s := (s * 5 + base) MOD 1013; s := (s * 7 + b) MOD 1019; s := (s + base * i) MOD 1021 OD;
+            IF s < 0 THEN FUT INT f = ASYNC (1); AWAIT f ELSE s FI
+      END;
+    SKIP
+FED

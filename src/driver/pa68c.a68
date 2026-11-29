@@ -10,11 +10,12 @@ COMMENT pa68c - the C backend driver (engine E2): analyses a program, lowers it 
   --check=LIST: the check set (observability O-4.1): all, none, bounds, overflow, no-bounds, ...;
   the default is every check but overflow (compiled arithmetic wraps, D27). COMMENT
 
-ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE, SCOPE, EFFECTS, IR, LOWER, OPT, CGEN, TARGETS, NATIVE, DRIVER
+ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE, SCOPE, EFFECTS, IR, LOWER, OPT, CGEN, CHEADER, TARGETS, NATIVE, INTERFACES, DRIVER
 BEGIN
   [] STRING args = arguments;
   LEXOPTIONS options := (regime_upper, TRUE, TRUE, FALSE, FALSE, FALSE);
   STRING program := "", output := ""; BOOL runtime_unit := FALSE, native := FALSE; INT opt_level := 0;
+  BOOL module_unit := FALSE;   # (M3) --module: the packet compiled for linking #
   BOOL explain := FALSE;   # --explain-opt: the optimiser's account on standard error #
   STRING cpu_name := ""; FLEX [1 : 0] STRING tunes;
   CheckSet checks := compiler_default_checks; STRING target_name := name OF host_target;
@@ -23,6 +24,7 @@ BEGIN
     (("--gnu", opt_flag, "", "also take what texts written for GNU Algol 68 use beyond the Report", (STRING v) VOID: gnu OF options := TRUE),
      ("--supper", opt_flag, "", "reserved words in small letters (supper stropping)", (STRING v) VOID: regime OF options := regime_supper),
      ("--runtime", opt_flag, "", "the file is a module of the runtime core", (STRING v) VOID: runtime_unit := TRUE),
+     ("--module", opt_flag, "", "the file is a packet compiled for linking: an object and an interface (base.pa68i) beside the output", (STRING v) VOID: module_unit := TRUE),
      ("--native", opt_flag, "", "write assembly for the native backend, not C", (STRING v) VOID: native := TRUE),
      ("--opt", opt_flag, "", "run the optimiser", (STRING v) VOID: opt_level := 1),
      ("--explain-opt", opt_flag, "", "run the optimiser and write its account to the standard error", (STRING v) VOID: BEGIN opt_level := 1; explain := TRUE END),
@@ -44,6 +46,29 @@ BEGIN
   IF name OF tg = "" THEN write_stderr ("pa68c: unknown target " + target_name + " (known: " + known_target_names + ")" + newline_char); terminate (2) FI;
   cpu OF tg := processor ("pa68c", tg, cpu_name, tunes);
   Cpu cpu = cpu OF tg;
+  # (M3) the interfaces this compilation reads are of its engine and its target; with --module it writes one #
+  COMMENT (M3) whether the text is a module text: its first symbol behind the pragmats, read as the compiler reads the
+    source (a Markdown document's code blocks, D25; the stropping given) is MODULE.  A particular program given with -c is
+    compiled as one COMMENT
+  PROC module_text = (STRING file, STRING text) BOOL:
+    BEGIN LEXOPTIONS o := options; markdown OF o := markdown_source (file, text);
+          regime OF o := regime_upper;   # (as every compilation that accesses it reads a module: the stroppings of a program are refused below) #
+          LEXRESULT r = lex (text, o); [] TOKEN tk = tokens OF r; INT k := LWB tk;
+          WHILE (k <= UPB tk | kind OF tk[k] = tk_pragmat | FALSE) DO k +:= 1 OD;
+          (k <= UPB tk | kind OF tk[k] = tk_module | FALSE)
+    END;
+  IF module_unit THEN module_unit := module_text (program, read_or_die (program, 2)) FI;
+  # (M3, design 4.1) the abi: the interface's format, this compiler's version and the runtime's header, as one hash #
+  for_linking := module_unit; interface_abi := text_digest ((interface_format, pa68_version, c_header_hash))[1 : 16];
+  interface_engine := (native | "native " | "c ") + name OF tg;
+  IF module_unit AND runtime_unit THEN write_stderr ("pa68c: --module and --runtime exclude each other" + newline_char); terminate (2) FI;
+  # (M3) a packet compiled for linking is read in the extended profile by every compilation that accesses it, as every
+    module is: --report is the particular program's profile (Foundation 0.3), and the interface records extended #
+  # (M3) and in upper stropping, as every module is (DRIVER.program_options): the stroppings are a particular program's #
+  IF module_unit AND (point_stropping OR regime OF options = regime_supper) THEN
+    write_stderr ("pa68c: --point and --supper are stroppings of a particular program: a packet compiled for linking (--module) is read in upper stropping, as every module is" + newline_char); terminate (2)
+  FI;
+  IF module_unit AND report_profile THEN write_stderr ("pa68c: --report is the profile of a particular program: a packet compiled for linking (--module) is read in the extended profile, as every module is" + newline_char); terminate (2) FI;
   Program p = link_files (program, options, 2);
   ModeTable t = build_modes (p);
   IdentResult id = identify (p, t);
@@ -93,6 +118,7 @@ BEGIN
   report (units OF p, diagnostics OF p); report (units OF p, (diags OF t)[1 : nd OF t]); report (units OF p, diagnostics OF id); report (units OF p, diagnostics OF c);
   report (units OF p, diagnostics OF e); report (units OF p, diagnostics OF sc); report (units OF p, diagnostics OF u); report_faults_alone (program, faults, errors - UPB faults);
   IF errors > 0 THEN terminate (compile_status (errors, UPB faults)) FI;
+  STRING interface_text = (module_unit | write_interface (p, t, u, id, sc, lend_facts OF e, program, read_or_die (program, 2), output, native, name OF tg, gnu OF options) | "");
   apply_pragmats (nodes OF p, symbols OF p, checks);
   [1 : 0] STRING no_unit_prefixes;   # (a whole program: every routine under the one prefix) #
   HELDTEXT generated = (native | generate_native_pic (tg, p, t, u, runtime_unit, checks, FALSE, whole_prefix, 1, no_unit_prefixes) | generate_c (p, t, u, runtime_unit, checks));
@@ -102,6 +128,21 @@ BEGIN
   STRING head := ""; FOR i TO UPB libraries DO head +:= (native | "# pa68 link: " + libraries[i] | "/* pa68 link: " + libraries[i] + " */") + newline_char OD;
   # (X155) the profile of the program, behind the link lines (Foundation 0.3: recorded in the artifact); none: extended #
   IF report_profile THEN head +:= (native | "# pa68 profile: report" | "/* pa68 profile: report */") + newline_char FI;
+  # (M3) the objects of the interfaces read, and the libraries they require, for the wrappers' link #
+  FOR q TO UPB heads OF p DO
+    STRING h = (heads OF p)[q];
+    IF external_head (h) THEN
+      STRING dir = directory_part (head_field (h, "interface"));   # (the reader notes where it found the interface) #
+      STRING obj = head_field (h, "object"); STRING path = (UPB obj >= 1 | (obj[1] = "/" | obj | dir + obj) | "");
+      head +:= (native | "# pa68 object: " + path | "/* pa68 object: " + path + " */") + newline_char;
+      [] STRING libs = words_of_line (head_field (h, "link"));
+      FOR k TO UPB libs DO head +:= (native | "# pa68 link: " + libs[k] | "/* pa68 link: " + libs[k] + " */") + newline_char OD
+    FI
+  OD;
   IF NOT write_held_text_file (output, head, generated) THEN write_stderr ("cannot write " + output + newline_char); terminate (2) FI;
+  IF module_unit THEN
+    STRING where = directory_part (output) + head_key_of (units OF p, nodes OF p, symbols OF p, UPB units OF p) + ".pa68i";
+    IF NOT write_text_file (where, interface_text) THEN write_stderr ("cannot write " + where + newline_char); terminate (2) FI
+  FI;
   terminate (0)
 END

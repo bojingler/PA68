@@ -1,0 +1,8 @@
+COMMENT (M3a) a united value crosses objects: the module spells the union one way, the program the other COMMENT
+MODULE SHAPES =
+DEF PUB MODE Circle = STRUCT (REAL r, BOOL filled), Square = STRUCT (INT side, BOOL filled);
+    PUB MODE Shape = UNION (Square, Circle, INT);
+    PUB PROC make = (INT k) Shape: (k = 1 | Circle (1.5, TRUE) |: k = 2 | Square (3, FALSE) | k);
+    PUB PROC area = (Shape s) REAL: CASE s IN (Circle c): 3 * r OF c * r OF c, (Square q): side OF q * side OF q, (INT i): i OUT 0 ESAC;
+    SKIP
+FED

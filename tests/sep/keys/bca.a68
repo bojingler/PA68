@@ -1,0 +1,5 @@
+COMMENT (M3) the other module of keys of one number COMMENT
+MODULE BCA =
+DEF PUB INT b = 2;
+    SKIP
+FED

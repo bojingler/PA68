@@ -1,0 +1,2 @@
+ACCESS METER
+BEGIN print ((whole (slot (3), 0), newline)); print ((whole (slot (4), 0), newline)) END

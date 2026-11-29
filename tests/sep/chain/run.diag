@@ -1,0 +1,16 @@
+ledger
+shop
+3 507
+513 3
+shop closed
+ledger closed: 513
+-- the ledger compiled again with another interface; the shop's interface requires the old one
+shop.a68:1:1: error E-MOD-9: module SHOP was compiled against another interface of module LEDGER than the one found (ledger.pa68i): compile SHOP again
+status 3
+-- and the shop compiled again against it
+ledger
+shop
+3 507
+513 3
+shop closed
+ledger closed: 513

@@ -823,5 +823,7 @@ DEF
     "  pa_x_pool_init();",
     "}"
   );
+  # (M3) a hash of the header, a part of an interface's abi (src/driver/pa68c.a68): objects made under another runtime header are refused #
+  PUB STRING c_header_hash = "e70651cca9f5193e";
   SKIP
 FED

@@ -1,0 +1,8 @@
+COMMENT (M3) three modules invoked by one access clause across three objects: LB's order, one age for all (a routine of
+  the first kept by a variable of the last) COMMENT
+MODULE BASE =
+DEF PUB INT depth = 1;
+    PUB PROC (INT) INT hook := (INT x) INT: x;
+    print (("base", newline))
+POSTLUDE print (("base end", newline))
+FED

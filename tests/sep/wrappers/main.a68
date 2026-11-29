@@ -1,0 +1,3 @@
+COMMENT (M3) a program that accesses two modules compiled separately COMMENT
+ACCESS KIT, CLIB
+BEGIN print ((whole (twice (thrice (7)), 0), newline)) END

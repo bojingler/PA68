@@ -1,0 +1,20 @@
+120
+-- the module compiled again with another interface; the old program object linked with it
+WRAP: error E-MOD-9: an object was compiled against another interface of module lamp than its object given to the link: compile the objects that access it again
+status 1
+-- the program object linked without the module's object
+WRAP: error E-MOD-2: no object of module lamp given to the link: compile the module with -c and give its object
+status 1
+-- an interface of the other engine
+main.a68:1:8: error E-MOD-20: the object of interface lamp.pa68i is made by OTHER x86_64-linux-gnu, this compilation makes THIS x86_64-linux-gnu: compile the module again with the same engine
+status 3
+-- interfaces that this compilation cannot use: another format, another compiler, another standard environment
+-- the abi: a hash of the format, the compiler's version and the runtime's header
+1
+main.a68:1:8: error E-MOD-20: the interface lamp.pa68i is not one this compiler writes (PA68 INTERFACE 1): compile the module again
+status 3
+main.a68:1:8: error E-MOD-20: the interface lamp.pa68i was written by another compiler (0.0.0-other, this one is VERSION): compile the module again
+status 3
+main.a68:1:8: error E-MOD-20: the interface lamp.pa68i was compiled against another standard environment: compile the module again
+status 3
+120

@@ -2,7 +2,7 @@
 """Turns rt/c/pa68rt.h into the PA/68 module src/backend/cheader.a68, a row of lines the C backend
 copies into every emitted file. Run after editing the header; the output is committed. With a path as argument
 the text goes there instead (make check-generated compares it with the committed one)."""
-import os, sys
+import hashlib, os, sys
 here = os.path.dirname(os.path.abspath(__file__))
 src = os.path.join(here, "pa68rt.h"); dst = sys.argv[1] if len(sys.argv) > 1 else os.path.join(here, "..", "..", "src", "backend", "cheader.a68")
 lines = open(src).read().split("\n")
@@ -14,7 +14,10 @@ out = ["# CHEADER - the C runtime ABI text (rt/c/pa68rt.h) as a row of lines; ge
        "MODULE CHEADER =", "DEF", "  PUB [] STRING c_header = ("]
 for i, l in enumerate(lines):
     out.append("    " + den(l) + ("," if i < len(lines) - 1 else ""))
-out += ["  );", "  SKIP", "FED", ""]
+out += ["  );",
+        "  # (M3) a hash of the header, a part of an interface's abi (src/driver/pa68c.a68): objects made under another runtime header are refused #",
+        '  PUB STRING c_header_hash = "' + hashlib.sha256("\n".join(lines).encode()).hexdigest()[:16] + '";',
+        "  SKIP", "FED", ""]
 os.makedirs(os.path.dirname(dst), exist_ok=True)
 open(dst, "w").write("\n".join(out))
 print(f"{dst}: {len(lines)} lines")

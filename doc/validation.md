@@ -18,6 +18,8 @@ program must behave the same everywhere, byte for byte, except where the Report 
 | `check-par`, `fuzz-par` | generated programs of nested parallel clauses: the reference interpreter against the compiled engines, whose runtime has the same discipline written a second time (below) |
 | `check-modgen`, `fuzz-mod` | generated programs with modules declared in ranges and in packets: every engine, the reference interpreter too, against a model of the facility that says what each program prints (below) |
 | `check-modlife`, `fuzz-modlife` | lifetimes of what modules declare: what may leave an access clause and the range that declares the module, on every engine, against the rule of the reviews of M2c-2 and M2d-1 (a leak ends with `F-scope` everywhere, a plain value comes out; below) |
+| `check-sep` | separate compilation (M3, `spec/modules.md` section 10): the hand tests of `tests/sep` (packets compiled for linking, programs against their interfaces, the links of objects and what the wrappers refuse, the scopes of what a module compiled separately hands on) on the six engines, and natively and through C under the collector's stress mode; and every program of `tests/sep` and `tests/septime` compiled against the interfaces and against the sources, the optimiser's account and the diagnostics compared (`tests/tools/interface-check.py`) |
+| `check-septime` | a program of separately compiled modules as fast as compiled whole (D99): the eight workloads of `tests/septime` natively and through C, with the optimiser and without, both programs linked at one grid of placements (the program's routine moved 8 ways, the modules' routines 4 ways, by skips in front of them) and run in turns pinned to one processor; the least time of the separate program at most 2 % and 5 ms above the whole one's (`tests/tools/septime-check.py`). About an hour: a step of the nightly matrix, not of the whole check |
 | `fuzz-trims` | generated trims and revised lower bounds of rows of one to three dimensions, with and without elements, at the ends of the integers: every engine against a model in exact integers (`tests/tools/trims-gen.py`; the table of `check-limits` is drawn by quota from the same generator) |
 | `check-mcts` | the MC ALGOL 68 Test Set, where the workspace has the file: every program on three engines against a table of outcomes and output hashes (below) |
 | `check-fp`, `check-fp-stage1` | the determinism suite: bitwise results of arithmetic, functions, conversions and reductions across the engines (§10.9), also on the stage-1 interpreter, whose frames for an instruction and for a hole are bounded there from its native text (`tests/tools/interpframes-check.py`; `doc/native.md`, "What a frame costs") |
@@ -673,9 +675,10 @@ History: 18.0 s before X5b, 11.1 s after it, 10.4 s after ST1.
 
 `tests/tools/matrix.py` runs the matrix in one go and leaves a report: the suites of `make check` (read from the
 Makefile so that the list stays in step), the long differentials over the corpora, the worker matrix, the MPFR
-comparison, both fixpoints (building the stage-1 compilers), the determinism suite on the stage-1 interpreter, and the
-generated programs of the three profiles with a seed taken from the date, across every engine, the optimiser, the worker
-counts and the oracles. Each step's output goes to `build/nightly/<date>/<step>.log`; the report `build/nightly/<date>.md`
+comparison, both fixpoints (building the stage-1 compilers), the determinism suite on the stage-1 interpreter, the
+timing judge of separate compilation (`check-septime`, about an hour), and the generated programs of the three profiles
+with a seed taken from the date, across every engine, the optimiser, the worker counts and the oracles. Each step's
+output goes to `build/nightly/<date>/<step>.log`; the report `build/nightly/<date>.md`
 (also `latest.md`) holds one table of steps with status, summary and time, the versions involved and the tail of every
 failing log; the disagreeing generated programs lie under `build/nightly/<date>/fuzz-<profile>/`. `--only` and `--skip`
 select steps, `--count` the programs per profile, `--seed` overrides the date's seed. A step runs in a session of its

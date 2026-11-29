@@ -1,0 +1,5 @@
+COMMENT (M3, D99) a small routine of a module called in a hot loop: put in place across objects as compiled whole COMMENT
+MODULE STEPPER =
+DEF PUB PROC step = (INT x) INT: x * 5 + 3;   # (a call costs more than the body: the inliner across objects is what makes it fast) #
+    SKIP
+FED

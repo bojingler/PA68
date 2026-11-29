@@ -1,0 +1,30 @@
+COMMENT (M3) every kind of declaration a module publicizes, compiled for linking: variables, identities, routines that the
+  interface carries and one it does not, an operator with its priority, modes with bounds, routines as values COMMENT
+MODULE KIT =
+DEF PUB INT counter := 10;
+    PUB [1 : 3] REAL weights := (0.5, 1.5, 2.5);
+    PUB INT seven = 7;
+    PUB REAL half = seven / 14;
+    PUB STRING greeting = "hello";
+    PUB MODE Pair = STRUCT (INT left, right);
+    PUB MODE Trio = [1 : 3] INT;
+    PUB PRIO MERGE = 6;
+    PUB OP MERGE = (Pair a, b) Pair: (left OF a + left OF b, right OF a + right OF b);
+    PUB PROC twice = (INT x) INT: x + x;
+    PUB PROC bump = (INT k) VOID: counter +:= k;
+    PROC square = (INT x) INT: x * x;
+    PUB PROC squares = (INT n) INT: BEGIN INT s := 0; FOR i TO n DO s +:= square (i) OD; s END;
+    PUB PROC apply = (PROC (INT) INT f, INT x) INT: f (x);
+    PUB PROC (INT) INT doubling = twice;
+    PUB PROC long_one = (INT n) INT:
+      BEGIN INT a := 0, b := 1;
+            FOR i TO n DO INT c = a + b; a := b; b := c; IF a > 1000000 THEN a := a MOD 1000; b := b MOD 1000 FI OD;
+            FOR i TO n DO a +:= i; b -:= i; IF b < -1000000 THEN b := 0 FI OD;
+            FOR i TO n DO IF ODD i THEN a +:= 1 ELSE b +:= 1 FI OD;
+            FOR i TO n DO a := (a * 3 + b) MOD 100003 OD;
+            FOR i TO n DO b := (b * 7 + a) MOD 100019 OD;
+            FOR i TO n DO a := (a + b) MOD 99991; b := (b + i) MOD 99989 OD;
+            a + b
+      END;
+    SKIP
+FED

@@ -1,0 +1,7 @@
+COMMENT a routine the interface does not carry, kept through a routine's parameter, whose scope only the run knows: the
+  check at the assignation in put compares the routine's age, the module's invocation's, with the name's: F-scope COMMENT
+BEGIN PROC (INT) INT kept := (INT x) INT: x;
+      PROC put = (REF PROC (INT) INT r, PROC (INT) INT v) VOID: r := v;
+      ACCESS MC (put (kept, long_plus); print ((whole (kept (2), 0), newline)));
+      print ((whole (kept (3), 0), newline))
+END

@@ -1,0 +1,2 @@
+ACCESS TALLY
+BEGIN FOR i TO 300000000 DO total +:= i MOD 7 * scale; count +:= 1 OD; print ((whole (total, 0), " ", whole (count, 0), newline)) END

@@ -1,0 +1,8 @@
+COMMENT (M3) a module compiled for linking keeps a book on the stand back channel, which the program never names: the
+  interface says that its object uses books, and the book is written where the particular program ends COMMENT
+MODULE SHELF =
+DEF FILE f;
+    PUB PROC note = (STRING s) VOID: BEGIN put (f, s); newline (f) END;
+    establish (f, "notes.txt", stand_back_channel, 1, 4, 40);
+    SKIP
+FED

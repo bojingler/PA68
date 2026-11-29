@@ -1,0 +1,8 @@
+COMMENT (M3, D99) one of ten modules whose small routines a program calls in loops COMMENT
+MODULE MB =
+DEF PUB INT base1 = 4;
+    PUB PROC f1 = (INT x) INT: (x * base1 + 1) MOD 100003;
+    PUB INT calls1 := 0;
+    PUB PROC g1 = (INT x) INT: BEGIN calls1 +:= 1; f1 (x) + 1 END;
+    SKIP
+FED
