@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+"""lookupcost-check.py --build BUILD [--tree DIR] [--show]
+
+What the front end's lookups cost as a program grows (X173).  Until X173 the parser, the mode pass, the identification
+and the coercer answered their questions by scans of every entry of the compilation: the indicants of a bold word for
+every range around it (also where the word is declared in many other ranges), every mode at every interning, every key of a round of the mode equivalence, every declaration
+in force for a formula's operator or an identifier, every carrier for a balance.  A program twice as long took four
+times as long there.  The lookups follow chains of their key now, and no output shows which way they went: only the
+time does.
+
+So programs are generated here at two sizes, one for each kind of lookup, and the front end
+of the bootstrap stage (pa68coerce: lexer, parser, modes, identification, coercions) is run on each.  What a size
+costs is its time less that of a program of one line (the standard prelude, which every compilation pays); four
+times the text must cost less than RATIO (8) times the smaller one, and a little (SLACK, 0.2 s).  A scan of every
+entry grows with the square of the text (sixteen times), a chain with the text (four).  The build before X173 is
+beyond the bound in every shape (its figures are in the slice's commit message).  The texts are written into a
+directory of the check's own; a run that ends with a diagnostic fails, and each time is the least of three runs.
+
+--show prints the figures of every run."""
+import argparse, os, resource, sys, tempfile
+import limited   # (the watcher on the memory in use of the programs this tool starts)
+
+RATIO, SLACK, SMALL = 8.0, 0.2, 3000
+
+def indicants(n):   # the parser's role_of and prio_of: operators with priorities in the outer range, formulas deep inside
+    head = ["PRIO OP%dX = 5;\nOP OP%dX = (INT a, b) INT: a + b;" % (k, k) for k in range(n)]
+    body = ["v := v OP%dX 1;" % k for k in range(n)]
+    return "BEGIN\n" + "\n".join(head) + "\nINT v := 0;\n" + "(((((\n" + "\n".join(body) + "\nSKIP)))));\nprint ((whole (v, 0), newline))\nEND\n"
+
+def carriers(n):    # the coercer's carriers: balances in the operands of formulas, each settled when its operator is found
+    lines = ["v := v + (b | 1 | 2) * (b | %d | 3);" % (k % 7) for k in range(n)]
+    return "BEGIN\nBOOL b = TRUE; INT v := 0;\n" + "\n".join(lines) + "\nprint ((whole (v, 0), newline))\nEND\n"
+
+def modes(n):       # the mode pass: many structures that refer to themselves (refine's keys, cycle_avoiding's marks)
+    decls = ["MODE M%dX = STRUCT (INT f%d, REF M%dX next);" % (k, k, k) for k in range(n)]
+    return "BEGIN\n" + "\n".join(decls) + "\nSKIP\nEND\n"
+
+def interning(n):   # find_or_add: routines of distinct modes, every one interned as the passes ask for it
+    decls = ["PROC p%d = (STRUCT (INT a%d, REAL b) s) INT: a%d OF s;" % (k, k, k) for k in range(n)]
+    return "BEGIN\n" + "\n".join(decls) + "\nSKIP\nEND\n"
+
+def identifiers(n): # the identification: many declarations in one range, the first of them applied deep inside again and again
+    decls = ["INT i%d = %d;" % (k, k) for k in range(n)]
+    uses = ["v := i0 + i0 - v;" for k in range(n)]
+    return "BEGIN\n" + "\n".join(decls) + "\nINT v := 0;\n((((\n" + "\n".join(uses) + "\nSKIP))));\nprint ((whole (v, 0), newline))\nEND\n"
+
+def siblings(n):    # one mode indication, priority and operator declared and applied in each of many sibling ranges: a lookup
+                    # in one range must not pass the word's indicants and declarations of all the others (role_of, prio_of,
+                    # find_declared; the first form of X173 keyed its chains by the symbol alone)
+    blocks = ["BEGIN MODE Ma = INT; PRIO PLUS = %d; OP PLUS = (Ma a, b) Ma: a + b; Ma v = %d; Ma w = v PLUS 1; SKIP END;"
+              % (1 + k % 9, k) for k in range(n)]
+    return "BEGIN\n" + "\n".join(blocks) + "\nSKIP\nEND\n"
+
+def routines(n):    # a local mode of one name in each of many routines, as programs declare a node type where they use it,
+                    # applied in a range inside the routine's (a lookup there finds none of its own, then the routine's)
+    decls = ["PROC r%d = (INT x) INT: (MODE Node = STRUCT (INT v, REF Node next); (Node a, b; REF Node r = a; next OF a := b;"
+             " v OF a := x; v OF r));" % k for k in range(n)]
+    return "BEGIN\n" + "\n".join(decls) + "\nSKIP\nEND\n"
+
+def firsts(n):      # routine modes whose first parameter is one mode: the interning behind the mode pass keys every child
+    decls = ["PROC p%d = (INT i, STRUCT (INT a%d, REAL b) s) INT: a%d OF s + i;" % (k, k, k) for k in range(n)]
+    return "BEGIN\n" + "\n".join(decls) + "\nSKIP\nEND\n"
+
+# (the shape and the smaller of its two sizes: the identification's walks are diluted by the standard prelude's
+#  declarations, which every walk met too, until the program's own are many more)
+SHAPES = [("indicants", indicants, SMALL), ("carriers", carriers, SMALL), ("modes", modes, SMALL),
+          ("interning", interning, SMALL), ("identifiers", identifiers, 4 * SMALL),
+          ("siblings", siblings, SMALL), ("routines", routines, SMALL), ("firsts", firsts, SMALL)]
+
+def run(cmd, cwd):
+    """the least time of three runs of cmd, and its status and diagnostics"""
+    best = None
+    for _ in range(3):
+        before = resource.getrusage(resource.RUSAGE_CHILDREN)
+        p = limited.run_limited(cmd, 600, cwd=cwd)
+        after = resource.getrusage(resource.RUSAGE_CHILDREN)
+        t = (after.ru_utime - before.ru_utime) + (after.ru_stime - before.ru_stime)
+        best = t if best is None else min(best, t)
+        if p.returncode != 0: return best, p.returncode, p.stderr
+    return best, 0, p.stderr
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--build", required=True); ap.add_argument("--tree", default=".")
+    ap.add_argument("--show", action="store_true")
+    a = ap.parse_args()
+    tool = os.path.join(os.path.abspath(a.build), "stage0", "pa68coerce")
+    std = os.path.join(os.path.abspath(a.tree), "rt", "prelude", "standard.a68")
+    failures = 0
+    with tempfile.TemporaryDirectory(prefix="lookupcost-") as d:
+        one = os.path.join(d, "one.a68"); open(one, "w").write("BEGIN SKIP END\n")
+        t0, status, err = run([tool, "--standard", std, one], d)
+        if status != 0 or err.strip(): sys.exit("lookupcost-check: a program of one line is refused: " + err.strip()[:200])
+        for name, make, small in SHAPES:
+            times = []
+            for n in (small, 4 * small):
+                path = os.path.join(d, "%s_%d.a68" % (name, n))
+                open(path, "w").write(make(n))
+                t, status, err = run([tool, "--standard", std, path], d)
+                if status != 0 or err.strip():
+                    print("LOOKUP COST FAIL %s at %d: status %s, %s" % (name, n, status, (err.strip().splitlines() or ["no diagnostic"])[0]))
+                    failures += 1; break
+                times.append(t - t0)
+            if len(times) < 2: continue
+            bound = RATIO * times[0] + SLACK
+            ok = times[1] <= bound
+            if not ok: failures += 1
+            if a.show or not ok:
+                print("%s %s: %.2f s for %d, %.2f s for %d beyond a program of one line (%.2f s); bound %.2f s, ratio %.1f"
+                      % ("PASS" if ok else "LOOKUP COST FAIL", name, times[0], small, times[1], 4 * small, t0, bound, times[1] / max(times[0], 1e-6)))
+    print("lookupcost-check: %d shapes, %d beyond the bound" % (len(SHAPES), failures))
+    sys.exit(1 if failures else 0)
+
+main()

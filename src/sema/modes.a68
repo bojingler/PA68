@@ -621,11 +621,27 @@ DEF
       Indicant d = inds[q];
       IF (pub OF d AND tok OF d > 0 | decl_at[tok OF d] > 0 | FALSE) THEN decl_hidden[decl_at[tok OF d]] := FALSE FI
     OD;
+    # (X173f) the mode declarations of every pair of a symbol and a range as a chain in the order of their numbers:
+      decl_head of the pair's hash, then decl_next (pairs of one hash share a chain, and a walk tests both) #
+    INT dhash = (INT n := 64; WHILE n < 2 * ndecl DO n *:= 2 OD; n);
+    PROC decl_hash = (INT s, INT r) INT: ((ABS s MOD dhash) * 31 + ABS r) MOD dhash;
+    [0 : dhash - 1] INT decl_head; [0 : ndecl] INT decl_next;
+    BEGIN [0 : dhash - 1] INT decl_last;
+          FOR h FROM 0 TO dhash - 1 DO decl_head[h] := decl_last[h] := 0 OD;
+          FOR d TO ndecl DO
+            INT h = decl_hash (decl_sym[d], decl_range[d]);
+            decl_next[d] := 0;
+            IF decl_last[h] = 0 THEN decl_head[h] := d ELSE decl_next[decl_last[h]] := d FI;
+            decl_last[h] := d
+          OD
+    END;
     PROC find_declared = (INT sym, INT at_tok) INT:
       BEGIN INT found := 0; INT r := range_of[at_tok]; BOOL outside = NOT standard_range[r];
             WHILE found = 0 AND r /= 0 DO
-              FOR d TO ndecl WHILE found = 0 DO
-                IF decl_sym[d] = sym AND decl_range[d] = r THEN (outside AND decl_hidden[d] | SKIP | found := decl_mode[d]) FI
+              INT d := decl_head[decl_hash (sym, r)];
+              WHILE (d /= 0 | found = 0 | FALSE) DO
+                IF decl_sym[d] = sym AND decl_range[d] = r THEN (outside AND decl_hidden[d] | SKIP | found := decl_mode[d]) FI;
+                d := decl_next[d]
               OD;
               INT q := revealed_first[r];
               WHILE found = 0 AND q /= 0 DO (sym OF inds[q] = sym | found := decl_mode[decl_at[tok OF inds[q]]]); q := revealed_next[q] OD;
