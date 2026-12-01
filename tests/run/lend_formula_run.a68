@@ -1,0 +1,29 @@
+COMMENT a row variable lent to an operator (X172d) is read as the variable holds it while the operator runs, and only where
+  nothing can tell it from a copy: an operator that keeps its row yields a copy whatever is assigned to the variable
+  afterwards, also where a routine hands its row on to it, and keeps its right operand where only its left one is read
+  in place; an operand that is elaborated after the variable is read (and assigns to it) leaves the copy as it was;
+  ROWS's operators on variables yield what they yield on values.  Prints: 1 1 2 2 1 101 3 6 9 12 15 18 -1 -2 -3 -4 -5
+  -6 24 COMMENT
+ACCESS ROWS
+BEGIN
+  [1 : 6] REAL a, b; FOR i TO 6 DO a[i] := i; b[i] := 2 * i OD;
+  PRIO KEEPS = 6, FIRSTPLUS = 6, RIGHTONE = 6;
+  PURE OP KEEPS = ([] REAL r, INT k) [] REAL: r;
+  PURE OP FIRSTPLUS = ([] REAL r, REAL s) REAL: r[1] + s;
+  PURE OP RIGHTONE = ([] REAL r, s) [] REAL: (r[1] > 0.0 | s | s);
+  PURE PROC kept_by = ([] REAL r) [] REAL: r KEEPS 2;
+  [] REAL kept = a KEEPS 1, handed = kept_by (a), right = a RIGHTONE b;
+  a[1] := 9.0; b[1] := 9.0;
+  print ((whole (kept[1], 0), " ", whole (handed[1], 0), " ", whole (right[1], 0), " "));
+  b[1] := 2.0;
+  print ((whole (b[1], 0), " "));
+  a[1] := 1.0;
+  print ((whole (a FIRSTPLUS (a[1] := 100.0; 0.0), 0), " "));
+  print ((whole (a FIRSTPLUS 1.0, 0), " "));
+  a[1] := 1.0;
+  [] REAL sum = a + b, neg = - a;
+  FOR i TO 6 DO print ((whole (sum[i], 0), " ")) OD;
+  FOR i TO 6 DO print ((whole (neg[i], 0), " ")) OD;
+  [] REAL scaled = a * 2.0 + b;
+  print ((whole (scaled[6], 0), newline))
+END

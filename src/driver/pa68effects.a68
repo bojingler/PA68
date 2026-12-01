@@ -21,6 +21,11 @@ BEGIN
           [] Decl decls = decls OF id;
           INT user_base = node_base OF (units OF p)[np + 1]; INT bodies := 0; INT captures := 0;
           PROC pos = (INT node) STRING: BEGIN TOKEN tt = toks[tok OF nodes[node]]; whole (line OF tt, 0) + ":" + whole (column OF tt, 0) END;
+          [1 : UPB nodes] BOOL in_formula;   { (X172d) a node that is an operand of a formula: its row is lent to the operator }
+          FOR q TO UPB nodes DO in_formula[q] := FALSE OD;
+          FOR q TO UPB nodes DO
+            IF kind OF nodes[q] = nk_dyadic OR kind OF nodes[q] = nk_monadic THEN INT ch := first OF nodes[q]; WHILE ch /= 0 DO in_formula[ch] := TRUE; ch := next OF nodes[ch] OD FI
+          OD;
           FOR q FROM user_base + 1 TO UPB nodes DO
             INT bk = body_kind[q];
             IF bk /= 0 THEN
@@ -37,7 +42,7 @@ BEGIN
                 put_char (out, newline_char)
               FI
             FI;
-            IF lent_arg[q] = 1 AND NOT counts_only THEN put_line (out, (pos (q), " a row lent to the call: ", symbols[sym OF nodes[q]])) FI;
+            IF lent_arg[q] = 1 AND NOT counts_only THEN put_line (out, (pos (q), (in_formula[q] | " a row lent to the operator: " | " a row lent to the call: "), symbols[sym OF nodes[q]])) FI;
             IF early_of_node[q] = 1 AND NOT counts_only THEN   # (X140) #
               put_line (out, (pos (q), " tested for the elaboration of its declaration: ",
                               (kind OF nodes[q] = nk_identifier OR kind OF nodes[q] = nk_module_name OR kind OF nodes[q] = nk_d_indicant | (sym OF nodes[q] > 0 | symbols[sym OF nodes[q]] | "?") | "the captures of a body")))

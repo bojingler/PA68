@@ -1,0 +1,42 @@
+COMMENT at which formulas a row variable is lent to the operator (X172d, as X83 lends it to a routine): lent where the
+  operator is declared with a pure routine text that only reads the parameter in place (subscripts, the standard
+  bounds, handing it on to a parameter that is read in place, a routine's or another operator's), no parameter could
+  reach the variable, and the other operand is an identifier or a denotation COMMENT
+ACCESS ROWS
+BEGIN
+  INT n = 6;
+  [1 : n] REAL a, b; REAL x := 1.0;
+  PRIO PAIRED = 6, ELEMAT = 6, HANDED = 6, KEEPS = 6, PARTOF = 6, LOOSE = 6, VIA = 6, PEER = 6;
+  PURE OP PAIRED = ([] REAL r, s) REAL: r[1] + s[1];
+  PURE OP ELEMAT = ([] REAL r, INT k) REAL: r[k];
+  PURE OP FIRSTOF = ([] REAL r) REAL: r[LWB r];
+  PURE PROC total = ([] REAL r) REAL: r[1] + r[UPB r];
+  PURE OP HANDED = ([] REAL r, INT k) REAL: total (r) * k;
+  PURE OP VIA = ([] REAL r, INT k) REAL: r ELEMAT k;
+  COMMENT read in place: lent COMMENT
+  REAL l1 = a PAIRED b;
+  REAL l2 = a ELEMAT 2;
+  REAL l3 = FIRSTOF a;
+  REAL l4 = a HANDED 2;
+  REAL l5 = a VIA 3;
+  [] REAL l6 = a + b;
+  [] REAL l7 = - a;
+  [] REAL l8 = a * x;
+  COMMENT the operator keeps the row or a part of it, is not pure, is a routine by a second name, or the other operand is
+    elaborated: copied COMMENT
+  PURE OP KEEPS = ([] REAL r, INT k) [] REAL: r;
+  PURE OP PARTOF = ([] REAL r, INT k) [] REAL: r[1 : k];
+  OP LOOSE = ([] REAL r, INT k) REAL: (x := 2.0; r[k]);
+  PURE PROC ([] REAL, [] REAL) REAL pair = ([] REAL r, s) REAL: r[2] + s[2];
+  OP ([] REAL, [] REAL) REAL PEER = pair;
+  [] REAL c1 = a KEEPS 1;
+  [] REAL c2 = a PARTOF 2;
+  REAL c3 = a LOOSE 1;
+  REAL c4 = a PEER b;
+  REAL c5 = a PAIRED (x := 3.0; b);
+  [] REAL c6 = a + (b + b);
+  COMMENT a row value: nothing to lend COMMENT
+  [] REAL value = a;
+  REAL v1 = value PAIRED value;
+  SKIP
+END

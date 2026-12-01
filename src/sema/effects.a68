@@ -650,6 +650,15 @@ DEF
         FI
       FI
     OD;
+    # (X172d) the routine text of the operator a formula applies for certain (an operation declaration with a routine text), else 0 #
+    PROC known_op_text = (INT p) INT:
+      BEGIN INT d = operator_of[p]; INT dn = (d > 0 | decl_node_of (d) | 0);
+            IF dn = 0 THEN 0
+            ELIF kind OF nodes[dn] /= nk_op_decl THEN 0
+            ELSE INT u = first OF nodes[dn]; (is_text (u) | u | 0)
+            FI
+      END;
+    PROC is_formula = (INT p) BOOL: kind OF nodes[p] = nk_dyadic OR kind OF nodes[p] = nk_monadic;
     PROC known_text = (INT call) INT:   # the routine text that the call calls for certain (its primary is an identifier declared with it), else 0 #
       BEGIN INT prim = first OF nodes[call]; INT d = (kind OF nodes[prim] = nk_identifier | binding[prim] | 0);
             INT dn = (d > 0 | decl_node_of (d) | 0);
@@ -721,6 +730,9 @@ DEF
             FI
           FI
         ELIF bounds_operator (p) THEN fine := TRUE
+        ELIF is_formula (p) THEN   # (X172d) an operand of a known operator: handed on to its parameter, as to a routine's #
+          INT v = known_op_text (p); INT to = (v > 0 | param_at (v, (first OF nodes[p] = n | 1 | 2)) | 0);
+          IF (to > 0 | text_of_param[to] = v | FALSE) THEN fine := TRUE; add_edge (d, to) FI
         FI;
         INT up := p;
         WHILE up /= 0 AND up /= u DO
@@ -786,6 +798,25 @@ DEF
             INT j := 0; a := next OF nodes[first OF nodes[p]];
             WHILE a /= 0 DO
               IF (kind OF nodes[a] = nk_identifier AND hole_fact (p, (j +:= 1)) = 1 | row_variable (a) | FALSE) THEN lent_arg[a] := 1 FI;
+              a := next OF nodes[a]
+            OD
+          FI
+        FI
+      ELIF is_formula (p) THEN   # (X172d) the operands of a known operator, by the call's rule #
+        INT u = known_op_text (p);
+        IF u > 0 THEN
+          BOOL calm := TRUE; INT j := 0; INT a := first OF nodes[p];
+          WHILE a /= 0 DO
+            INT f = param_at (u, (j +:= 1));
+            IF (f = 0 | TRUE | NOT shareable_mode (mode OF decls[f])) THEN calm := FALSE FI;
+            IF NOT quiet (a) THEN calm := FALSE FI;
+            a := next OF nodes[a]
+          OD;
+          IF calm THEN
+            j := 0; a := first OF nodes[p];
+            WHILE a /= 0 DO
+              INT f = param_at (u, (j +:= 1));
+              IF (kind OF nodes[a] = nk_identifier AND param_ok[f] = 1 | row_variable (a) | FALSE) THEN lent_arg[a] := 1 FI;
               a := next OF nodes[a]
             OD
           FI

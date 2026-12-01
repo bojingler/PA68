@@ -20,8 +20,8 @@ BEGIN
   REAL l5 = halves (a, 1, n);
   REAL l6 = scaled (a, x);
   REAL l7 = declared (a);
-  COMMENT the routine keeps the row or a part of it, hands it to a routine that is not known, to an operator of the
-    program, into an ASYNC clause or a routine text: copied COMMENT
+  COMMENT the routine keeps the row or a part of it, hands it to a routine that is not known, into an ASYNC clause or a
+    routine text: copied (weighed hands it to an operator that reads it in place: lent since X172d) COMMENT
   PURE PROC itself = ([] REAL r) [] REAL: r;
   PURE PROC part = ([] REAL r) [] REAL: r[2 : 3];
   PURE PROC later = ([] REAL r) FUT REAL: ASYNC (r[1]);
@@ -54,8 +54,8 @@ BEGIN
   REAL c11 = renamed (a);
   REAL c13 = held (a);
   INT c12 = lengths (texts);
-  COMMENT the program's own UPB for rows: the routine hands the row to it COMMENT
-  REAL c15 = BEGIN PURE OP UPB = ([] REAL r) INT: 1;
+  COMMENT the program's own UPB for rows, which keeps the row as a value: the routine hands the row to it COMMENT
+  REAL c15 = BEGIN PURE OP UPB = ([] REAL r) INT: ([] REAL kept = r; 1);
                    PURE PROC last = ([] REAL r) REAL: r[UPB r];
                    last (a)
              END;
