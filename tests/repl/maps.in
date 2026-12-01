@@ -1,0 +1,16 @@
+[1 : 11] REAL x
+[1 : 11] REAL y
+FOR i TO 11 DO x[i] := 1.0; y[i] := 0.0 OD
+x[6] := 1e300
+FOR i TO 11 DO y[i] := x[i] * 1e10 + 1.0 OD
+print ((fixed (y[1], 0, 1), " ", fixed (y[4], 0, 1), " ", fixed (y[5], 0, 1), " ", fixed (y[6], 0, 1), " ", fixed (y[9], 0, 1), new_line))
+x[6] := 0.0
+FOR i TO 11 DO y[i] := 2.0 / x[i] OD
+print ((fixed (y[5], 0, 1), " ", fixed (y[6], 0, 1), " ", fixed (y[7], 0, 1), new_line))
+[1 : 19] INT p
+FOR i TO 19 DO p[i] := i OD
+p[10] := max int
+FOR i TO 19 DO p[i] := p[i] + 1 OD
+print ((whole (p[8], 0), " ", whole (p[9], 0), " ", whole (p[10], 0), " ", whole (p[11], 0), new_line))
+FOR i TO 20 DO x[i] := 3.0 OD
+print ((fixed (x[1], 0, 1), " ", fixed (x[11], 0, 1), new_line))

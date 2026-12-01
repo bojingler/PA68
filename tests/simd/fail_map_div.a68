@@ -1,0 +1,11 @@
+COMMENT X171: a map that divides by a zero element fails at that turn under the real check (the scalar loop's real
+  division fails on a zero divisor), here the seventh of nine, in the narrow form behind a chunk of eight lanes or
+  inside a chunk of two or four. COMMENT
+BEGIN
+  [1 : 9] REAL x, y;
+  FOR i TO 9 DO x[i] := 2.0; y[i] := 0.0 OD;
+  x[7] := 0.0;
+  print (("before", new_line));
+  FOR i TO 9 DO y[i] := 1.0 / x[i] OD;   { map }
+  print (("not reached", new_line))
+END

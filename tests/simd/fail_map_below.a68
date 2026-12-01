@@ -1,0 +1,9 @@
+COMMENT X171: a map whose range begins below the row's lower bound is not taken packed: the scalar loop fails at its first
+  turn, element 0 of a row from 1. COMMENT
+BEGIN
+  [1 : 9] REAL x;
+  FOR i TO 9 DO x[i] := 1.0 OD;
+  print (("before", new_line));
+  FOR i FROM 0 TO 8 DO x[i] := x[i] * 2.0 OD;   { map }
+  print (("not reached", new_line))
+END

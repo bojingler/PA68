@@ -18,11 +18,28 @@ DEF
                          INT inline_budget,        { the largest body, in instructions after the passes, the inliner copies; 0 inlines nothing }
                          INT inline_depth,         { how many levels of calls inside copied bodies are copied too }
                          INT inline_growth,        { the instructions a body may add in all over its call sites outside loops (bodies up to a third of the budget always qualify) }
-                         INT mem_latency_cycles);  { the latency a prefetch hint has to hide: iterations ahead = latency over the loop body's length }
+                         INT mem_latency_cycles,   { the latency a prefetch hint has to hide: iterations ahead = latency over the loop body's length }
+                         INT isa,                  { (X171) the instruction set level the code may use: 0 x86-64, 1 x86-64-v2, 2 x86-64-v3, 3 x86-64-v4 (the numbers of pa_x_isa_level) }
+                         INT vector_bits,          { the width a packed map uses: 128 (SSE2), 256 (AVX2), 512 (AVX-512); a fact of the processor, not of the level }
+                         INT pack_from,            { from how many turns a map takes its packed forms (the lanes at the least, four at 512 bits; below, one turn a step) }
+                         INT floor);               { the level the build's own start check guarantees (DRIVER.build_level): a compilation above it checks the processor at its start }
 
-  { the inliner's defaults are the measured optimum of 2026-11-07 (plan/x_design.md): budget 40, growth 1000, depth 3; pa68tune measures them in per machine }
-  PUB Cpu cpu_generic = ("generic", 64, 32768, 32768, 524288, 128, "", 16, 40, 3, 1000, 300);
-  PUB Cpu cpu_zen5 = ("zen5", 64, 49152, 32768, 1048576, 128, "", 16, 40, 3, 1000, 300);   { AMD Zen 5 (Ryzen Threadripper PRO 9985WX): the development machine }
+  { the inliner's defaults are the measured optimum of 2026-11-07 (plan/x_design.md): budget 40, growth 1000, depth 3; pa68tune measures them in per machine.
+    (X171, D105) generic is the level of the build (x86-64-v4 unless the build is made for another: DRIVER.build_level reads it);
+    the other records name a level of the psABI with generic's facts; zen5 is v4 at the full width (Zen 5 executes 512-bit operations
+    whole; Zen 4 splits them, an Intel part may lower its clock: generic-v4 keeps 256 bits); a packed map takes its packed forms from as
+    many turns as it has lanes (plan/scratch/x171 meas3: with the turns counted first, the wide form is never slower at any length),
+    at 512 bits from four, where the first chunk is one of 256 bits (cost2: four to seven turns of AVX-512 one a step took 1.22 ns a
+    turn, AVX2's chunk 0.86) }
+  PUB Cpu cpu_generic = ("generic", 64, 32768, 32768, 524288, 128, "", 16, 40, 3, 1000, 300, 3, 256, 4, 3);
+  PUB Cpu cpu_zen5 = ("zen5", 64, 49152, 32768, 1048576, 128, "", 16, 40, 3, 1000, 300, 3, 512, 4, 3);   { AMD Zen 5 (Ryzen Threadripper PRO 9985WX): the development machine }
+  PUB Cpu cpu_x86_64 = ("x86-64", 64, 32768, 32768, 524288, 128, "", 16, 40, 3, 1000, 300, 0, 128, 2, 3);
+  PUB Cpu cpu_x86_64_v3 = ("x86-64-v3", 64, 32768, 32768, 524288, 128, "", 16, 40, 3, 1000, 300, 2, 256, 4, 3);
+  PUB Cpu cpu_x86_64_v4 = ("x86-64-v4", 64, 32768, 32768, 524288, 128, "", 16, 40, 3, 1000, 300, 3, 256, 4, 3);
+  PUB Cpu cpu_generic_v4 = ("generic-v4", 64, 32768, 32768, 524288, 128, "", 16, 40, 3, 1000, 300, 3, 256, 4, 3);
+  { a processor at another level: the facts kept, the level's width and threshold (generic at the build's level) }
+  PUB PROC cpu_at_level = (Cpu c0, INT isa) Cpu:
+    BEGIN Cpu c := c0; isa OF c := isa; vector_bits OF c := (isa <= 1 | 128 | 256); pack_from OF c := vector_bits OF c OVER 64; c END;
 
   PUB MODE Target = STRUCT (STRING name,            { the GNU triple: x86_64-linux-gnu }
                             STRING arch, os,        { its parts }
@@ -51,16 +68,17 @@ DEF
   PUB PROC known_target_names = STRING: "x86_64-linux-gnu";
 
   PUB PROC cpu_named = (STRING name) Cpu:   { the processor of that name; the generic one with an empty name for an unknown one }
-    BEGIN [] Cpu known = (cpu_generic, cpu_zen5); Cpu found := cpu_generic; BOOL hit := FALSE;
+    BEGIN [] Cpu known = (cpu_generic, cpu_zen5, cpu_x86_64, cpu_x86_64_v3, cpu_x86_64_v4, cpu_generic_v4); Cpu found := cpu_generic; BOOL hit := FALSE;
           FOR i TO UPB known DO IF name OF known[i] = name THEN found := known[i]; hit := TRUE FI OD;
           IF NOT hit THEN name OF found := "" FI;
           found
     END;
 
-  PUB PROC known_cpu_names = STRING: "generic zen5";
+  PUB PROC known_cpu_names = STRING: "generic generic-v4 x86-64 x86-64-v3 x86-64-v4 zen5";
 
   { one item of --tune applied to a processor: prefetch, no-prefetch, prefetch=HINT, distance=N, loop-align=N,
-    inline-budget=N, inline-depth=N, inline-growth=N, latency=N; ok becomes FALSE for an unknown item }
+    inline-budget=N, inline-depth=N, inline-growth=N, latency=N, pack-from=N (X171: from how many turns a map takes its
+    wide form, the lanes at the least); ok becomes FALSE for an unknown item }
   PUB PROC tune_cpu = (Cpu c0, STRING item, REF BOOL ok) Cpu:
     BEGIN Cpu c := c0; INT eq := 0;
           FOR q FROM LWB item TO UPB item DO IF item[q] = "=" THEN (eq = 0 | eq := q) FI OD;
@@ -79,6 +97,7 @@ DEF
           ELIF key = "inline-depth" THEN inline_depth OF c := number
           ELIF key = "inline-growth" THEN inline_growth OF c := number
           ELIF key = "latency" THEN mem_latency_cycles OF c := number
+          ELIF key = "pack-from" THEN pack_from OF c := number
           ELSE ok := FALSE
           FI;
           c

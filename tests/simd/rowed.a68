@@ -1,0 +1,51 @@
+COMMENT (X171, the review of X171a) a variable a loop reads once for all its turns (an invariant name) whose storage a row
+  the loop stores into holds as well: the name rowed (REF [] M r = k), here, in a routine the variable is given to, a
+  variable apart from the stored row, two identities of one rowing, a rowing with other bounds, and the variables
+  declared beside the rowed one, of INT and of REAL.  The scalar loop reads the variable anew at every turn, and sees what a turn stored
+  there; the packed loop tests the variable's place against the elements the turns store at its entry, and leaves such a
+  loop to the scalar loop.  tests/mod/maps_rowed.a68, tests/repl/maps_rowed.in and tests/sep/maps_rowed row the variable in
+  a module, in an earlier input of a session and in a module compiled apart COMMENT
+BEGIN
+  REAL k := 1.5;
+  REF [] REAL r = k;
+  [1 : 1] REAL y;
+  FOR i TO 1 DO r[i] := k * 2.0; y[i] := k OD;
+  print ((fixed (k, 0, 2), " ", fixed (y[1], 0, 2), new_line));
+  INT j := 7;
+  [1 : 1] INT p;
+  PROC put = (REF [] INT row) VOID: FOR i FROM LWB row TO UPB row DO row[i] := j + 1; p[i] := j OD;
+  put (j);
+  print ((whole (j, 0), " ", whole (p[1], 0), new_line));
+  REAL c := 0.5;
+  [1 : 12] REAL x, w; FOR i TO 12 DO x[i] := i OD;
+  FOR i TO 12 DO w[i] := x[i] * c + c OD;
+  REAL s := 0.0; FOR i TO 12 DO s := s + w[i] OD;
+  print ((fixed (s, 0, 3), new_line));
+  REF [] REAL rc = c;
+  FOR i TO 1 DO w[i] := c; rc[i] := c + 1.0; x[i] := c OD;
+  print ((fixed (c, 0, 2), " ", fixed (w[1], 0, 2), " ", fixed (x[1], 0, 2), new_line));
+  # two identities of one rowing: the turn stores through the second, the variable is read through its own name #
+  REAL q := 2.5;
+  REF [] REAL rq1 = q, rq2 = rq1;
+  [1 : 1] REAL yq;
+  FOR i TO 1 DO rq2[i] := q * 2.0; yq[i] := q OD;
+  print ((fixed (q, 0, 2), " ", fixed (yq[1], 0, 2), new_line));
+  # the rowing with other bounds: the turn's element is the one at 3 #
+  REAL k3 := 0.75;
+  REF [] REAL rs = REF [] REAL (k3)[@ 3];
+  [3 : 3] REAL y3;
+  FOR i FROM 3 TO 3 DO rs[i] := k3 + 1.0; y3[i] := k3 OD;
+  print ((fixed (k3, 0, 2), " ", fixed (y3[3], 0, 2), new_line));
+  # the variables declared beside the rowed one (sixteen bytes apart on the data stack of the native engine: the nearest
+    a variable can lie to another), read once, apart from the stored element: the packed loop, the same values #
+  INT before := 3, kk := 5, after := 7;
+  REF [] INT rkk = kk;
+  [1 : 1] INT pk;
+  FOR i TO 1 DO rkk[i] := before + after; pk[i] := before - after OD;
+  print ((whole (kk, 0), " ", whole (pk[1], 0), new_line));
+  REAL rbefore := 0.25, rk := 0.5, rafter := 0.125;
+  REF [] REAL rrk = rk;
+  [1 : 1] REAL prk;
+  FOR i TO 1 DO rrk[i] := rbefore + rafter; prk[i] := rbefore - rafter OD;
+  print ((fixed (rk, 0, 3), " ", fixed (prk[1], 0, 3), new_line))
+END

@@ -1,0 +1,21 @@
+COMMENT X171: maps in the bodies of a parallel loop, while the other bodies make storage: the packed loops poll the
+  collector at every step, and a pending collection makes a loop store its control, call the collector and take the
+  loop up again where it stood (every register is lost then).  The updates are made in place, so a turn done twice
+  or left out changes a sum.  make check-maps runs it under PA68_GC=stress at 1, 4 and 128 workers. COMMENT
+BEGIN
+  INT n = 3000;
+  [] REAL sums = DPAR FOR k TO 48 DO
+                   HEAP [1 : n] REAL r;
+                   FOR i TO n DO r[i] := k OD;   { map }
+                   FOR i TO n DO r[i] := r[i] * 0.5 + 1.0 OD;   { map }
+                   FOR i TO n DO r[i] +:= 0.25 OD;   { map }
+                   HEAP [1 : 2] INT more;
+                   FOR i TO n DO r[i] := r[i] - 0.125 OD;   { map }
+                   REAL s := 0.0;
+                   FOR i TO n DO s := s + r[i] OD;   { no map }
+                   s
+                 OD;
+  REAL all := 0.0;
+  FOR k TO UPB sums DO all := all + sums[k] OD;   { no map }
+  print (("maps_par ", fixed (sums[1], 0, 3), " ", fixed (sums[48], 0, 3), " ", fixed (all, 0, 3), new_line))
+END

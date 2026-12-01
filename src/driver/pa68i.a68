@@ -54,7 +54,7 @@ BEGIN
   { the compiled mode (X6b): every input is an attempt with a symbol prefix of its own, whether it is accepted or not (its object stays
     loaded); unit_prefix[u] names the attempt that defined unit u, so a later attempt reaches its routines and frames }
   INT attempt := 0; FLEX [1 : 0] STRING unit_prefix;
-  Target tg = host_target;
+  Target tg = at_build_level (host_target);   { (X171) the native session writes the build's level }
   PROC attempt_prefix = (INT k) STRING: "pa_a" + whole (k, 0) + "_";
   PROC note_unit = (INT u, STRING pfx) VOID:
     BEGIN IF u > UPB unit_prefix THEN [1 : u] STRING more; more[1 : UPB unit_prefix] := unit_prefix; FOR q FROM UPB unit_prefix + 1 TO u DO more[q] := "" OD; unit_prefix := more FI;

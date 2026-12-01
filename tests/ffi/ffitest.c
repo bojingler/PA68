@@ -728,3 +728,12 @@ void ffitest_twos_in(struct t_flagged *first, int32_t n) {
    tests/ffi/values_kept.a68, values made once before a loop) */
 int64_t ffitest_first_scribbled(int64_t *e, size_t n, ptrdiff_t stride) { (void) stride; int64_t f = n > 0 ? e[0] : 0; if (n > 0) e[0] = -9; return f; }
 int64_t ffitest_first_scribbled_chars(uint32_t *e, size_t n, ptrdiff_t stride) { (void) stride; int64_t f = n > 0 ? (int64_t) e[0] : 0; if (n > 0) e[0] = 'X'; return f; }
+/* (X171, the review of X171a) time on the monotonic clock in milliseconds; a computation that lasts ms milliseconds and
+   waits for nothing; a mark one task sets and another computes until it sees (or until ms milliseconds have passed): a
+   packed loop must make progress while the pool holds the collector's flag up for a cancellation (tests/ffi/fail_maps_stall.a68) */
+#include <time.h>
+int64_t ffitest_ms(int64_t unused) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); (void) unused; return (int64_t) t.tv_sec * 1000 + t.tv_nsec / 1000000; }
+int64_t ffitest_spin(int64_t ms) { int64_t end = ffitest_ms(0) + ms; while (ffitest_ms(0) < end) ; return 1; }
+static volatile int64_t ffitest_seen = 0;
+int64_t ffitest_mark(int64_t v) { ffitest_seen = v; return v; }
+int64_t ffitest_until(int64_t ms) { int64_t end = ffitest_ms(0) + ms; while (!ffitest_seen && ffitest_ms(0) < end) ; return ffitest_seen; }

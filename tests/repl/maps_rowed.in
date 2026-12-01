@@ -1,0 +1,10 @@
+REAL k := 1.5
+REF [] REAL r = k
+[1 : 1] REAL y
+FOR i TO 1 DO r[i] := k * 2.0; y[i] := k OD
+print ((fixed (k, 0, 2), " ", fixed (y[1], 0, 2), new_line))
+INT kk := 1
+REF [] INT rk = kk
+[1 : 1] INT p
+FOR i TO 1 DO rk[i] := 9; p[i] := kk OD
+print ((whole (kk, 0), " ", whole (p[1], 0), new_line))

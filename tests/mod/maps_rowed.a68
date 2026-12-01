@@ -1,0 +1,13 @@
+COMMENT (X171, the review of X171a) loops over the rows of a module that read its variable once for all their turns; one of
+  them stores into the variable through the module's row over it (tests/mod/maprows.a68) COMMENT
+ACCESS Maprows
+BEGIN
+  fill;
+  scale (2.0);
+  FOR i TO mn DO mx[i] := my[i] - mk OD;
+  mk := 0.25;
+  scale (3.0);
+  FOR i TO 1 DO mr[i] := mk * 4.0; my[i] := mk OD;
+  FOR i TO mn DO print ((fixed (mx[i], 0, 3), " ", fixed (my[i], 0, 3), new_line)) OD;
+  print ((fixed (mk, 0, 3), new_line))
+END

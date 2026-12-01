@@ -1,0 +1,11 @@
+COMMENT X171: under the check of integral overflow (fail_map_overflow.flags) a map whose sixth turn overflows fails
+  there (the second lane of a chunk of two or four); without the check its sum wraps (D27), lane by lane as the scalar
+  loop wraps. COMMENT
+BEGIN
+  [1 : 10] INT p;
+  FOR i TO 10 DO p[i] := i OD;   { map }
+  p[6] := max int - 1;
+  print (("before", new_line));
+  FOR i TO 10 DO p[i] := p[i] + 2 OD;   { map }
+  print (("not reached", new_line))
+END

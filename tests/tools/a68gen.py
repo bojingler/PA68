@@ -321,7 +321,9 @@ class Gen:
             self.declare(Decl(name, mode, var))
         elif k == 4:
             n = self.r.randint(2, 5); name = self.fresh("a")
-            self.emit("[1 : %d] INT %s := (%s);" % (n, name, ", ".join(self.int_expr(1) for _ in range(n))))
+            # (X171) behind the row two maps that give it back as it was: the control added and taken off, lane by lane
+            self.emit("[1 : %d] INT %s := (%s); FOR %sq TO %d DO %s[%sq] := %s[%sq] + %sq OD; FOR %sq TO %d DO %s[%sq] := %s[%sq] - %sq OD;"
+                      % (n, name, ", ".join(self.int_expr(1) for _ in range(n)), name, n, name, name, name, name, name, name, n, name, name, name, name, name))
             self.declare(Decl(name, ("ROW", n), True))
         elif k == 5:
             s = self.pick(list(STRUCTS)); name = self.fresh("p")
@@ -679,7 +681,11 @@ class Gen:
                 elif c == 1: self.emit("%s := (%s);" % (row.name, ", ".join(self.int_expr(1) for _ in range(n))))
                 elif c == 2:
                     i = self.fresh("i")
-                    self.emit("FOR %s TO UPB %s DO %s[%s] := wrap (%s[%s] + %s) OD;" % (i, row.name, row.name, i, row.name, i, i))
+                    # (X171) behind it, on its line: the control taken off again, and a cascade (the row stored one element
+                    # ahead of the row it reads), which the packed form must take one turn a step
+                    cascade = (" BEGIN REF [] INT %sa = %s[2 : %d]; FOR %sm TO %d DO %sa[%sm] := %s[%sm] - 1 OD END;" % (i, row.name, n, i, n - 1, i, i, row.name, i)) if n >= 2 else ""
+                    self.emit("FOR %s TO UPB %s DO %s[%s] := wrap (%s[%s] + %s) OD; FOR %sm TO UPB %s DO %s[%sm] := %s[%sm] - %sm OD;%s"
+                              % (i, row.name, row.name, i, row.name, i, i, i, row.name, row.name, i, row.name, i, i, cascade))
                 else:
                     i = self.fresh("i")
                     self.emit("FOR %s FROM LWB %s TO UPB %s DO show (whole (%s[%s], 0)) OD;" % (i, row.name, row.name, row.name, i))

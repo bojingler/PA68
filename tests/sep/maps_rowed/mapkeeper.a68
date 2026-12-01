@@ -1,0 +1,9 @@
+COMMENT (X171, the review of X171a) a module compiled apart whose routine stores into a row it is given and reads the
+  module's variable once for all its turns; the program gives it the variable itself, rowed (main.a68) COMMENT
+MODULE Mapkeeper =
+DEF
+  PUB REAL mk := 1.5;
+  PUB [1 : 1] REAL my;
+  PUB PROC put = (REF [] REAL r) VOID: FOR i FROM LWB r TO UPB r DO r[i] := mk * 2.0; my[i] := mk OD;
+  SKIP
+FED

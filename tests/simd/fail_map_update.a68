@@ -1,0 +1,11 @@
+COMMENT X171: under the check of integral overflow (fail_map_update.flags) an assigning operator whose seventh turn
+  overflows fails there, the third lane of a chunk of four: the test of an assigning operator reads the element as it
+  was before the turn. COMMENT
+BEGIN
+  [1 : 10] INT p;
+  FOR i TO 10 DO p[i] := i OD;   { map }
+  p[7] := max int - 1;
+  print (("before", new_line));
+  FOR i TO 10 DO p[i] +:= 2 OD;   { map }
+  print (("not reached", new_line))
+END

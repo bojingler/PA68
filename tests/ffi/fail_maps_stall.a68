@@ -1,0 +1,17 @@
+COMMENT (X171, the review of X171a) a packed loop in one constituent while a group of the other has a member that fails:
+  the pool holds the collector's flag up until the cancellation is done, and the other member computes until the loop's
+  constituent sets a mark.  The packed loop's poll calls the collector at most once a turn, as the scalar loop does, so
+  the loop ends, the mark is set and the failure comes at once; a poll that called the collector at every look did no
+  turn until the other member gave up after twenty seconds (check-ffi runs it at 4 and 128 workers within ten) COMMENT
+PR link "pa68ffitest" PR
+BEGIN PURE PROC (INT) INT spin = NEST PURE C "ffitest_spin", mark = NEST PURE C "ffitest_mark", until = NEST PURE C "ffitest_until";
+      INT zero := 0; INT z = zero;
+      INT n = 1000;
+      [] INT r = DPAR (BEGIN [1 : n] REAL x, y; FOR i TO n DO x[i] := i; y[i] := 0.0 OD;
+                             INT waited = spin (200);
+                             TO 20000 DO FOR i TO n DO y[i] := x[i] * 0.5 + y[i] * 0.25 OD OD;
+                             mark (ENTIER y[n] + waited)
+                       END,
+                       BEGIN [] INT q = DPAR (0, spin (50) OVER z, until (20000)); q[1] END);
+      print ((r[1], new_line))
+END

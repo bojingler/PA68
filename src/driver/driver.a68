@@ -360,10 +360,35 @@ DEF
             k +:= 1
           OD
     END;
+  COMMENT ---- (X171, D105) the level of the build: the line of DIR/../share/pa68/level beside the preludes, DIR the directory of the
+    running program ("x86-64-v4", "x86-64-v3" or "x86-64"; the Makefile writes it from PA68_MARCH and make install puts it beside the preludes).
+    It is the level of the processor generic: what the native emitter writes where no --cpu names another.  A missing or unknown
+    line is x86-64-v4, the level of the packages (D105, its second addendum).  The numbers are pa_x_isa_level's: 0 x86-64,
+    1 v2, 2 v3, 3 v4 ---- COMMENT
+  PUB PROC build_level = INT:
+    BEGIN STRING program = own_program;
+          STRING file = (program = "" | "" | directory_of (directory_of (program)) + "/share/pa68/level");
+          STRING line = IF file = "" THEN ""
+                        ELIF NOT file_readable (file) THEN ""
+                        ELSE CASE read_text_file (file) IN (STRING s): s, (IOERROR e): "" ESAC
+                        FI;
+          INT n := UPB line; WHILE (n >= LWB line | line[n] = REPR 10 OR line[n] = " " | FALSE) DO n -:= 1 OD;
+          STRING level = line[LWB line : n];
+          (level = "x86-64" | 0 |: level = "x86-64-v2" | 1 |: level = "x86-64-v3" | 2 | 3)
+    END;
+  # a target whose processor is generic at the build's level #
+  PUB PROC at_build_level = (Target t) Target:
+    BEGIN Target u := t; INT level = build_level;
+          IF name OF cpu OF u = "generic" THEN cpu OF u := cpu_at_level (cpu OF u, level) FI;
+          floor OF cpu OF u := level; u
+    END;
   COMMENT ---- the processor of a tool: --cpu=NAME selects its facts, the --tune=ITEM,... lists change them (TARGETS); an unknown
-    name or item is reported and ends the tool ---- COMMENT
+    name or item is reported and ends the tool.  generic is the build's level (above) ---- COMMENT
   PUB PROC processor = (STRING tool, Target tg, STRING cpu_name, [] STRING tunes) Cpu:
-    BEGIN Cpu cpu := (cpu_name = "" | cpu OF tg | cpu_named (cpu_name));
+    BEGIN Cpu named = (cpu_name = "" | cpu OF tg | cpu_named (cpu_name));
+          INT level = build_level;
+          Cpu cpu := (name OF named = "generic" | cpu_at_level (named, level) | named);
+          floor OF cpu := level;
           IF name OF cpu = "" THEN write_stderr (tool + ": unknown cpu " + cpu_name + " (known: " + known_cpu_names + ")" + newline_char); terminate (2) FI;
           PROC apply = (STRING item) VOID:
             IF item /= "" THEN

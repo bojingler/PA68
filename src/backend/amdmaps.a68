@@ -1,0 +1,506 @@
+COMMENT AMDMAPS - the packed forms of maps for the native emitter of x86-64 (X171; plan/vec/concept.md 7.1 to 7.4,
+  doc/native.md "Packed loops").  A map is a FOR loop whose turns are independent (OPT.map_classes says which loops are).
+  AMDSYSV hands its loop over as steps and leaves (what each instruction is, and where the values from before the loop
+  lie) and writes what this module yields in front of the loop's head label: a fast path that takes the loop where it
+  can, and leaves it to the scalar loop as it is wherever it cannot or a turn fails.  It is written once for the three
+  forms: SSE2 (two lanes of binary64, x86-64), AVX2 (four, x86-64-v3) and AVX-512 (eight, a processor of x86-64-v4 with
+  512-bit vectors); a width of 256 bits at v4 is AVX2's form.
+  What the fast path keeps to, whatever the form:
+  - it is entered with the scalar loop's state (the control in its slot) and gives the scalar loop that state where it
+    leaves: the control of the first turn it has not done, every element of the turns before written as the scalar
+    loop writes them, no element of a later turn;
+  - before the first turn: the number of turns (none: the scalar loop), the step 1, every row's stride along the
+    control the element's size, the loop's range and the other subscripts within the bounds, no name NIL; else it
+    leaves at once.  A row stored into and another row of the turn whose elements lie closer than a chunk (and are not
+    the same) take the narrow form, one turn a step; the same element read behind its store in the turn takes the
+    scalar loop;
+  - a chunk computes every value of its turns first, tests them (the real check: a result that is no finite number;
+    which a zero divisor gives too; the integral overflow under its check), and stores only when no lane fails;
+    a chunk that fails leaves for the scalar loop at its first turn, which fails where the scalar loop fails;
+  - the wide form takes chunks while as many turns are left as it has lanes; the rest, and a loop with fewer turns,
+    the narrow form: one turn a step, in scalar forms (VEX from v3 on), no wide register touched where none was;
+  - every step polls the collector; a pending collection stores the control, clears the upper halves (vzeroupper,
+    X87), calls the collector and enters the path afresh (every register is the caller's to lose);
+  - every way out of code that used 256 or 512-bit registers clears their upper halves;
+  - only %rax, %rcx, %rdx, %rsi, %rdi and %r8 to %r11 are written, and the control's own slot; vector registers 0 to
+    14 (%xmm15 is the prologue's zero, a frame value is never in a vector register); the frame and its values are
+    not written, so frame maps, places shared by values (X129) and the prologue's clearing (X95) do not change.
+  No fused multiply-add is formed and no operation is reassociated: every lane computes what one turn computes, with
+  the instruction the scalar code uses (P6: the same bits in every width). COMMENT
+MODULE AMDMAPS =
+DEF
+  { the steps: what an instruction of the loop is for the packed form }
+  PUB INT mo_none = 0,      { nothing to do in a turn: the loop's own instructions, a voiding }
+          mo_leaf = 1,      { an invariant that a leaf holds: x the leaf }
+          mo_ctrl = 2,      { the control }
+          mo_load = 3,      { the element a name of the turn refers to: x the name }
+          mo_deref = 4,     { the referent of an invariant name: x the name; lane the referent's kind }
+          mo_slice = 5,     { x the row (a name or a value); subscripts first .. first + n - 1 in subs, the control's at `at`;
+                              form 1: the element's name, 2: the element itself }
+          mo_widen = 6,     { an invariant integer as a real: x }
+          mo_arith = 7,     { form: 1 +, 2 -, 3 *, 4 /, 5 monadic -, 6 ABS, 7 monadic +; x, y }
+          mo_update = 8,    { an assigning operator: x the name of the turn, y the value, form 1 +:=, 2 -:=, 3 *:=, 4 /:= }
+          mo_assign = 9;    { x the name of the turn, y the value }
+  { the kinds of a value (lane of a step, kind of a leaf) }
+  PUB INT lk_int = 1, lk_real = 2, lk_name = 3, lk_row = 4;
+  PUB MODE MapStep = STRUCT (INT op, INT lane, INT form, INT x, INT y, INT first, INT n, INT at);
+
+  { the text a writer makes: a buffer that doubles }
+  MODE MapBuf = STRUCT (REF [] CHAR buf, INT cap, INT n);
+  PURE PROC new_buf = MapBuf: (HEAP [1 : 4096] CHAR, 4096, 0);
+  PURE PROC put = (REF MapBuf b, [] STRING pieces) VOID:   { one line of pieces (X11) }
+    BEGIN INT need := n OF b + 1; FOR p FROM LWB pieces TO UPB pieces DO need +:= UPB pieces[p] - LWB pieces[p] + 1 OD;
+          IF need > cap OF b THEN
+            INT c = 2 * need; REF [] CHAR bigger = HEAP [1 : c] CHAR; FOR q TO n OF b DO bigger[q] := (buf OF b)[q] OD;
+            buf OF b := bigger; cap OF b := c
+          FI;
+          FOR p FROM LWB pieces TO UPB pieces DO FOR q FROM LWB pieces[p] TO UPB pieces[p] DO (buf OF b)[n OF b +:= 1] := pieces[p][q] OD OD;
+          (buf OF b)[n OF b +:= 1] := REPR 10
+    END;
+  PURE PROC put_text = (REF MapBuf b, STRING s) VOID:   { lines that end in newlines already }
+    BEGIN INT need = n OF b + UPB s - LWB s + 1;
+          IF need > cap OF b THEN
+            INT c = 2 * need; REF [] CHAR bigger = HEAP [1 : c] CHAR; FOR q TO n OF b DO bigger[q] := (buf OF b)[q] OD;
+            buf OF b := bigger; cap OF b := c
+          FI;
+          FOR q FROM LWB s TO UPB s DO (buf OF b)[n OF b +:= 1] := s[q] OD
+    END;
+  PURE PROC text_of = (MapBuf b) STRING: BEGIN [1 : n OF b] CHAR s; FOR q TO n OF b DO s[q] := (buf OF b)[q] OD; s END;
+  PURE PROC wn = (INT i) STRING: whole (i, 0);
+
+  COMMENT write_map: the fast path of one map, or why there is none.  The result is (text, rodata, declined): the text
+    stands in front of the loop's head label, the rodata in the routine's read-only data, and declined is "" or the
+    reason the loop is written as before (the text and the rodata are then empty).
+    head, exit: the scalar loop's labels; prefix: the writer's labels begin with it; poll: the lines that compare the
+    collector's flag (equal: no collection is pending); mark: a word of the frame the map's polls keep the control of their
+    last collection in; leaves: the setup (lines that end in newlines, writing %rax
+    only, or ""), the operand and the kind of every value of before the loop and of every slot the loop reads; steps:
+    the loop's instructions from the head's on, operands as steps (> 0) or leaves (< 0); subs: the subscripts of the
+    slices; ctl: the leaf of the control's slot (no setup: a register or a place of the frame); to, by: the bound and
+    the step (by 0: the constant 1); level: 0 (x86-64), 2 (x86-64-v3), 3 (x86-64-v4); bits: the vector width; pack_from:
+    from how many turns the wide form is taken (the lanes at the least). COMMENT
+  PUB PURE PROC write_map = (STRING head, exit, prefix, poll, mark, [] STRING leaf_setup, leaf_at, [] INT leaf_kind,
+                             [] MapStep steps, [] INT subs, INT ctl, to, by, level, bits, pack_from, BOOL real_check, overflow_check) [] STRING:
+    BEGIN INT ns = UPB steps;
+          INT lanes = bits OVER 64;
+          BOOL vex = level >= 2, evex = bits = 512;
+          MapBuf tx := new_buf, ro := new_buf;
+          STRING declined := "";
+          PROC decline = (STRING why) VOID: IF declined = "" THEN declined := why FI;
+          PROC ln = ([] STRING pieces) VOID: put (tx, pieces);
+          PROC lab = (STRING name) STRING: prefix + "_" + name;
+          PROC lane_of = (INT ref) INT: (ref > 0 | lane OF steps[ref] |: ref < 0 | leaf_kind[- ref] | 0);
+
+          { ---- the registers ---- }
+          [] STRING bases = ("%rdx", "%rsi", "%rdi", "%r8", "%r9");
+          INT n_values_max = 11;   { vector registers 0 .. 10 hold values; 11 and 12 are scratch, 13 the overflow test, 14 the real test }
+          INT u_reg = 11, t_reg = 12, ov_reg = 13, nan_reg = 14;
+          [1 : (ns > 0 | ns | 1)] INT base_of; FOR k TO ns DO base_of[k] := 0 OD;   { a slice's base register (index into bases) }
+          [1 : (ns > 0 | ns | 1)] INT vreg; FOR k TO ns DO vreg[k] := -1 OD;        { a value's vector register }
+          INT nleaves = UPB leaf_kind;
+          { the registers of invariants used as lanes: per operand (a step or a leaf) and as an integer or as a real }
+          [0 : ns + nleaves + 1, 1 : 2] INT inv_reg; FOR q FROM 0 TO ns + nleaves + 1 DO inv_reg[q, 1] := inv_reg[q, 2] := -1 OD;
+          PROC ix = (INT ref) INT: (ref > 0 | ref | ns - ref);   { the row of inv_reg of an operand }
+          INT nregs := 0, nbases := 0;
+          PROC new_reg = INT: BEGIN INT r = nregs; nregs +:= 1; IF nregs > n_values_max THEN decline ("too many values") FI; r END;
+          INT ctl_reg := -1, sign_reg := -1, abs_reg := -1;
+          PROC is_invariant = (INT ref) BOOL:
+            (ref < 0 | TRUE |: ref > 0 | op OF steps[ref] = mo_leaf OR op OF steps[ref] = mo_deref OR op OF steps[ref] = mo_widen | FALSE);
+          { the slice under a name of the turn: the slice itself, or the name an assignation or an assigning operator yields }
+          PROC slice_of = (INT ref) INT:
+            BEGIN INT k := ref;
+                  WHILE (k > 0 | op OF steps[k] = mo_assign OR op OF steps[k] = mo_update | FALSE) DO k := x OF steps[k] OD;
+                  (k > 0 | (op OF steps[k] = mo_slice | k | 0) | 0)
+            END;
+          { an operand used as a lane: as an integer or as a real (an integral invariant of a real operation is widened once) }
+          PROC want = (INT ref, BOOL as_real) VOID:
+            IF ref = 0 THEN decline ("an operand is missing")
+            ELIF (ref > 0 | op OF steps[ref] = mo_ctrl | FALSE) THEN
+              IF as_real THEN decline ("the control as a real") ELIF ctl_reg < 0 THEN ctl_reg := new_reg FI
+            ELIF is_invariant (ref) THEN
+              INT kind = lane_of (ref);
+              IF kind /= lk_int AND kind /= lk_real THEN decline ("an invariant that is no number")
+              ELIF kind = lk_real AND NOT as_real THEN decline ("a real where an integer is wanted")
+              ELSE INT w = (as_real | 2 | 1); IF inv_reg[ix (ref), w] < 0 THEN inv_reg[ix (ref), w] := new_reg FI
+              FI
+            ELIF vreg[ref] < 0 THEN decline ("an operand without a value")
+            FI;
+          { the register of an operand used as a lane }
+          PROC value_reg = (INT ref, BOOL as_real) INT:
+            (ref > 0 | (op OF steps[ref] = mo_ctrl | ctl_reg |: is_invariant (ref) | inv_reg[ix (ref), (as_real | 2 | 1)] | vreg[ref]) | inv_reg[ix (ref), (as_real | 2 | 1)]);
+          [1 : (ns > 0 | ns | 1)] INT old_reg; FOR k TO ns DO old_reg[k] := -1 OD;   { an assigning operator: the element before it }
+
+          { ---- what the steps need ---- }
+          FOR k TO ns DO
+            MapStep s = steps[k];
+            IF op OF s = mo_slice THEN
+              IF nbases = UPB bases THEN decline ("too many rows") ELSE nbases +:= 1; base_of[k] := nbases FI;
+              IF form OF s = 2 THEN vreg[k] := new_reg FI
+            ELIF op OF s = mo_load THEN
+              INT src = x OF s;   { a name of the turn: an assignation or an assigning operator hands its value on }
+              IF (src > 0 | op OF steps[src] = mo_assign | FALSE) THEN
+                INT v = y OF steps[src]; want (v, lane OF s = lk_real);
+                vreg[k] := value_reg (v, lane OF s = lk_real)
+              ELIF (src > 0 | op OF steps[src] = mo_update | FALSE) THEN vreg[k] := vreg[src]
+              ELIF slice_of (src) = 0 THEN decline ("a load of no element")
+              ELSE vreg[k] := new_reg
+              FI
+            ELIF op OF s = mo_arith THEN
+              BOOL as_real = lane OF s = lk_real;
+              want (x OF s, as_real); IF form OF s <= 4 THEN want (y OF s, as_real) FI;
+              IF form OF s = 7 THEN   { monadic +: the operand's own register }
+                INT v = x OF s; vreg[k] := (is_invariant (v) | inv_reg[ix (v), 2] | vreg[v])
+              ELSE vreg[k] := new_reg FI;
+              IF form OF s = 5 AND as_real AND sign_reg < 0 THEN sign_reg := new_reg FI;
+              IF form OF s = 6 AND as_real AND abs_reg < 0 THEN abs_reg := new_reg FI;
+              IF form OF s = 6 AND NOT as_real THEN decline ("ABS of integers") FI;
+              IF form OF s = 3 AND NOT as_real THEN decline ("a product of integers") FI;
+              IF form OF s = 4 AND NOT as_real THEN decline ("a quotient of integers") FI
+            ELIF op OF s = mo_update THEN
+              BOOL as_real = lane OF s = lk_real;
+              want (y OF s, as_real); old_reg[k] := new_reg; vreg[k] := new_reg;
+              IF slice_of (x OF s) = 0 THEN decline ("an assigning operator on no element") FI;
+              IF form OF s >= 3 AND NOT as_real THEN decline ("an integral product or quotient") FI
+            ELIF op OF s = mo_assign THEN
+              want (y OF s, lane OF s = lk_real);
+              IF slice_of (x OF s) = 0 THEN decline ("an assignation to no element") FI
+            FI
+          OD;
+          IF nbases = 0 THEN decline ("no row") FI;
+
+          { (the review of X171a, its finding 3) two slices of the turn are the same element where they subscript the same row (the
+            same invariant, or leaves of one place) with the same subscripts: a read behind a store of the same element in the
+            turn takes the stored value (no element of another turn is involved), and only another slice that may be the same
+            row is tested at the entry; canon is the first slice of the turn that is the same }
+          PROC same_ref = (INT p, INT q) BOOL:
+            IF p = q THEN TRUE
+            ELIF p < 0 AND q < 0 THEN leaf_setup[- p] = leaf_setup[- q] AND leaf_at[- p] = leaf_at[- q] AND leaf_kind[- p] = leaf_kind[- q]
+            ELIF p > 0 AND q > 0 THEN
+              (op OF steps[p] = op OF steps[q] AND (op OF steps[p] = mo_leaf OR op OF steps[p] = mo_deref) | same_ref (x OF steps[p], x OF steps[q]) | FALSE)
+            ELSE FALSE
+            FI;
+          PROC same_slice = (INT p, INT q) BOOL:
+            IF (op OF steps[p] = mo_slice AND op OF steps[q] = mo_slice | NOT same_ref (x OF steps[p], x OF steps[q]) OR n OF steps[p] /= n OF steps[q] OR at OF steps[p] /= at OF steps[q] | TRUE)
+            THEN FALSE
+            ELSE BOOL same := TRUE;
+                 FOR j TO n OF steps[p] WHILE same DO
+                   IF j /= at OF steps[p] THEN same := same_ref (subs[first OF steps[p] + j - 1], subs[first OF steps[q] + j - 1]) FI
+                 OD;
+                 same
+            FI;
+          [1 : (ns > 0 | ns | 1)] INT canon; FOR k TO ns DO canon[k] := k OD;
+          FOR k TO ns DO
+            IF op OF steps[k] = mo_slice THEN BOOL found := FALSE; FOR p TO k - 1 WHILE NOT found DO IF same_slice (p, k) THEN canon[k] := canon[p]; found := TRUE FI OD FI
+          OD;
+          { the stores in the order of the turn: the slice and the value's register }
+          [1 : (ns > 0 | ns | 1)] INT store_slice, store_reg; INT nstores := 0;
+          FOR k TO ns DO
+            MapStep s = steps[k];
+            IF op OF s = mo_assign THEN nstores +:= 1; store_slice[nstores] := slice_of (x OF s); store_reg[nstores] := value_reg (y OF s, lane OF s = lk_real)
+            ELIF op OF s = mo_update THEN nstores +:= 1; store_slice[nstores] := slice_of (x OF s); store_reg[nstores] := vreg[k]
+            FI
+          OD;
+          IF nstores = 0 THEN decline ("no store") FI;
+          { the slices a turn reads, and whether a read comes behind a store of another slice (the same element would be
+            read before it is written: the scalar loop then) }
+          [1 : (ns > 0 | ns | 1)] BOOL stored, read; FOR k TO ns DO stored[k] := read[k] := FALSE OD;
+          FOR q TO nstores DO stored[store_slice[q]] := TRUE OD;
+          FOR k TO ns DO
+            MapStep s = steps[k];
+            IF op OF s = mo_slice AND form OF s = 2 THEN read[k] := TRUE
+            ELIF op OF s = mo_load THEN (slice_of (x OF s) > 0 AND (x OF s > 0 | op OF steps[x OF s] = mo_slice | FALSE) | read[slice_of (x OF s)] := TRUE)
+            ELIF op OF s = mo_update THEN read[slice_of (x OF s)] := TRUE
+            FI
+          OD;
+
+          IF declined /= "" THEN ("", "", declined)
+          ELSE
+          { ---- the forms of the instructions ---- }
+          PROC rn = (INT r, INT width) STRING: (width = 8 | "%zmm" |: width = 4 | "%ymm" | "%xmm") + wn (r);
+          PROC wide512 = (INT width) BOOL: width = 8;   { the forms AVX-512 alone has: masks, the q forms of the logical operations }
+          PROC xr = (INT r) STRING: "%xmm" + wn (r);
+          { dst := a op b: three operands from VEX on, a move and two operands before }
+          PROC op3 = (STRING mnemonic, INT b, INT a, INT dst, INT width, BOOL integral) VOID:
+            IF wide512 (width) AND (mnemonic = "pxor" OR mnemonic = "pand" OR mnemonic = "por") THEN
+              ln (("        v", mnemonic, "q ", rn (b, width), ", ", rn (a, width), ", ", rn (dst, width)))
+            ELIF vex THEN ln (("        v", mnemonic, " ", rn (b, width), ", ", rn (a, width), ", ", rn (dst, width)))
+            ELSE IF a /= dst THEN ln (("        ", (integral | "movdqa " | "movapd "), rn (a, width), ", ", rn (dst, width))) FI;
+                 ln (("        ", mnemonic, " ", rn (b, width), ", ", rn (dst, width)))
+            FI;
+          PROC fp = (STRING op, INT width) STRING: op + (width = 1 | "sd" | "pd");
+          PROC load = (STRING base, INT r, INT width, BOOL integral) VOID:
+            ln (("        ", (vex | "v" | ""), (width = 1 | (integral | "movq" | "movsd") |: integral | (wide512 (width) | "movdqu64" | "movdqu") | "movupd"), " (", base, "), ", rn (r, width)));
+          PROC store = (STRING base, INT r, INT width, BOOL integral) VOID:
+            ln (("        ", (vex | "v" | ""), (width = 1 | (integral | "movq" | "movsd") |: integral | (wide512 (width) | "movdqu64" | "movdqu") | "movupd"), " ", rn (r, width), ", (", base, ")"));
+          { rax into every lane of r (one lane: the low one) }
+          PROC spread_rax = (INT r, INT width) VOID:
+            IF width = 1 THEN ln (("        ", (vex | "vmovq" | "movq"), " %rax, ", xr (r)))
+            ELIF wide512 (width) THEN ln (("        vpbroadcastq %rax, ", rn (r, width)))
+            ELIF vex THEN ln (("        vmovq %rax, ", xr (r))); ln (("        vpbroadcastq ", xr (r), ", ", rn (r, width)))
+            ELSE ln (("        movq %rax, ", xr (r))); ln (("        punpcklqdq ", xr (r), ", ", xr (r)))
+            FI;
+
+          { ---- invariants into rax (a row: the address of its descriptor; a name: the address it holds) ---- }
+          PROC into_rax = (INT ref) VOID:
+            IF ref < 0 THEN
+              INT lf = - ref; STRING setup = leaf_setup[lf], at = leaf_at[lf];
+              IF setup /= "" THEN put_text (tx, setup) FI;
+              IF leaf_kind[lf] = lk_row THEN ln (("        leaq ", at, ", %rax")) ELIF at /= "%rax" THEN ln (("        movq ", at, ", %rax")) FI
+            ELSE MapStep s = steps[ref];
+                 IF op OF s = mo_leaf THEN into_rax (x OF s)
+                 ELIF op OF s = mo_deref THEN
+                   into_rax (x OF s); ln ("        testq %rax, %rax"); ln (("        je ", lab ("slow")));   { NIL: the scalar loop says so }
+                   IF lane OF s /= lk_row THEN ln ("        movq (%rax), %rax") FI   { a row's descriptor is what the name refers to }
+                 ELIF op OF s = mo_widen THEN
+                   into_rax (x OF s);
+                   IF vex THEN ln (("        vcvtsi2sdq %rax, ", xr (t_reg), ", ", xr (t_reg))); ln (("        vmovq ", xr (t_reg), ", %rax"))
+                   ELSE ln (("        cvtsi2sdq %rax, ", xr (t_reg))); ln (("        movq ", xr (t_reg), ", %rax")) FI
+                 ELSE decline ("an invariant of an unexpected kind")
+                 FI
+            FI;
+          { an invariant in every lane of its register(s) }
+          PROC materialize = (INT width) VOID:
+            BEGIN FOR q FROM 0 TO ns + nleaves DO
+                    INT ref = (q <= ns | q | ns - q);
+                    IF (q = 0 | FALSE | inv_reg[q, 1] >= 0 OR inv_reg[q, 2] >= 0) THEN
+                      into_rax (ref);
+                      IF inv_reg[q, 1] >= 0 THEN spread_rax (inv_reg[q, 1], width) FI;
+                      IF inv_reg[q, 2] >= 0 THEN
+                        IF lane_of (ref) = lk_int THEN   { an integer of a real operation: widened as the scalar code widens it }
+                          IF vex THEN ln (("        vcvtsi2sdq %rax, ", xr (t_reg), ", ", xr (t_reg))); ln (("        vmovq ", xr (t_reg), ", %rax"))
+                          ELSE ln (("        cvtsi2sdq %rax, ", xr (t_reg))); ln (("        movq ", xr (t_reg), ", %rax")) FI
+                        FI;
+                        spread_rax (inv_reg[q, 2], width)
+                      FI
+                    FI
+                  OD;
+                  IF sign_reg >= 0 THEN ln ("        movabsq $0x8000000000000000, %rax"); spread_rax (sign_reg, width) FI;
+                  IF abs_reg >= 0 THEN ln ("        movabsq $0x7fffffffffffffff, %rax"); spread_rax (abs_reg, width) FI
+            END;
+
+          { ---- one step of the loop: the turns of a chunk (width lanes), every value first, the tests, the stores ---- }
+          STRING iota = prefix + "_iota";
+          PROC body = (INT width, STRING fail) VOID:
+            BEGIN BOOL nan_used := FALSE, ov_used := FALSE;
+                  [1 : (ns > 0 | ns | 1)] INT last_stored; FOR k TO ns DO last_stored[k] := -1 OD;
+                  IF ctl_reg >= 0 THEN   { the controls of the chunk's turns }
+                    IF width = 1 THEN ln (("        ", (vex | "vmovq" | "movq"), " %r11, ", xr (ctl_reg)))
+                    ELIF wide512 (width) THEN ln (("        vpbroadcastq %r11, ", rn (ctl_reg, width))); ln (("        vpaddq ", iota, "(%rip), ", rn (ctl_reg, width), ", ", rn (ctl_reg, width)))
+                    ELIF vex THEN ln (("        vmovq %r11, ", xr (ctl_reg))); ln (("        vpbroadcastq ", xr (ctl_reg), ", ", rn (ctl_reg, width))); ln (("        vpaddq ", iota, "(%rip), ", rn (ctl_reg, width), ", ", rn (ctl_reg, width)))
+                    ELSE ln (("        movq %r11, ", xr (ctl_reg))); ln (("        punpcklqdq ", xr (ctl_reg), ", ", xr (ctl_reg))); ln (("        paddq ", iota, "(%rip), ", xr (ctl_reg)))
+                    FI
+                  FI;
+                  { a real result r in the test: nan := nan + (r - r), which is no number where any r is none }
+                  PROC test_real = (INT r) VOID:
+                    IF real_check THEN
+                      IF NOT nan_used THEN op3 (fp ("sub", width), r, r, nan_reg, width, FALSE); nan_used := TRUE
+                      ELSE op3 (fp ("sub", width), r, r, u_reg, width, FALSE); op3 (fp ("add", width), u_reg, nan_reg, nan_reg, width, FALSE) FI
+                    FI;
+                  { the sign bits of t into the overflow test }
+                  PROC test_ov = (INT t) VOID:
+                    IF NOT ov_used THEN op3 ("por", t, t, ov_reg, width, TRUE); ov_used := TRUE ELSE op3 ("por", t, ov_reg, ov_reg, width, TRUE) FI;
+                  { the value of the element a name of the turn refers to: what the turn stored there, or a load }
+                  PROC element = (INT sl, INT r, BOOL integral) VOID:
+                    IF last_stored[canon[sl]] >= 0 THEN op3 ((integral | "por" | "orpd"), last_stored[canon[sl]], last_stored[canon[sl]], r, width, integral)
+                    ELSE load (bases[base_of[sl]], r, width, integral) FI;
+                  PROC arith = (INT form, BOOL integral, INT a, INT b, INT dst) VOID:   { dst := a op b, with its tests }
+                    IF integral THEN
+                      IF form = 1 OR form = 2 THEN
+                        op3 ((form = 1 | "paddq" | "psubq"), b, a, dst, width, TRUE);
+                        IF overflow_check THEN   { add: (a ^ r) & (b ^ r); sub: (a ^ b) & (a ^ r): negative where it overflowed }
+                          IF form = 1 THEN op3 ("pxor", dst, a, t_reg, width, TRUE); op3 ("pxor", dst, b, u_reg, width, TRUE)
+                          ELSE op3 ("pxor", b, a, t_reg, width, TRUE); op3 ("pxor", dst, a, u_reg, width, TRUE) FI;
+                          op3 ("pand", u_reg, t_reg, t_reg, width, TRUE); test_ov (t_reg)
+                        FI
+                      ELIF form = 5 THEN   { 0 - a; it overflows where a and the result are both negative }
+                        op3 ("pxor", t_reg, t_reg, t_reg, width, TRUE); op3 ("psubq", a, t_reg, dst, width, TRUE);
+                        IF overflow_check THEN op3 ("pand", dst, a, t_reg, width, TRUE); test_ov (t_reg) FI
+                      ELSE decline ("an integral operation without a packed form")
+                      FI
+                    ELIF form <= 4 THEN
+                      { (a zero divisor fails under the real check, pa_div: its quotient is no finite number, so the real test
+                        leaves the chunk to the scalar loop, which fails there) }
+                      op3 (fp (CASE form IN "add", "sub", "mul", "div" ESAC, width), b, a, dst, width, FALSE); test_real (dst)
+                    ELIF form = 5 THEN op3 ("xorpd", sign_reg, a, dst, width, FALSE); test_real (dst)
+                    ELIF form = 6 THEN op3 ("andpd", abs_reg, a, dst, width, FALSE); test_real (dst)
+                    ELSE SKIP   { monadic +: the operand's register, no test (as the scalar code: a move) }
+                    FI;
+                  FOR k TO ns DO
+                    MapStep s = steps[k]; BOOL integral = lane OF s = lk_int;
+                    IF op OF s = mo_slice AND form OF s = 2 THEN element (k, vreg[k], integral)
+                    ELIF op OF s = mo_load THEN
+                      INT src = x OF s;
+                      IF (src > 0 | op OF steps[src] = mo_slice | FALSE) THEN element (src, vreg[k], integral) FI   { else handed on by its store }
+                    ELIF op OF s = mo_arith THEN
+                      BOOL as_real = NOT integral;
+                      INT a = value_reg (x OF s, as_real), b = (form OF s <= 4 | value_reg (y OF s, as_real) | 0);
+                      arith (form OF s, integral, a, b, vreg[k])
+                    ELIF op OF s = mo_update THEN
+                      INT sl = slice_of (x OF s);
+                      element (sl, old_reg[k], integral);
+                      arith (form OF s, integral, old_reg[k], value_reg (y OF s, NOT integral), vreg[k]);
+                      last_stored[canon[sl]] := vreg[k]
+                    ELIF op OF s = mo_assign THEN last_stored[canon[slice_of (x OF s)]] := value_reg (y OF s, NOT integral)
+                    FI
+                  OD;
+                  { the tests: no lane may fail before any lane is stored }
+                  IF nan_used THEN
+                    IF width = 1 THEN ln (("        ", (vex | "vucomisd " | "ucomisd "), xr (nan_reg), ", ", xr (nan_reg))); ln (("        jp ", fail))
+                    ELIF wide512 (width) THEN ln (("        vcmppd $3, ", rn (nan_reg, width), ", ", rn (nan_reg, width), ", %k1")); ln ("        kortestb %k1, %k1"); ln (("        jnz ", fail))
+                    ELSE op3 ("cmpunordpd", nan_reg, nan_reg, nan_reg, width, FALSE);
+                         ln (("        ", (vex | "vmovmskpd " | "movmskpd "), rn (nan_reg, width), ", %eax")); ln ("        testl %eax, %eax"); ln (("        jnz ", fail))
+                    FI
+                  FI;
+                  IF ov_used THEN
+                    IF wide512 (width) THEN ln (("        vpmovq2m ", rn (ov_reg, width), ", %k1")); ln ("        kortestb %k1, %k1")
+                    ELSE ln (("        ", (vex | "vmovmskpd " | "movmskpd "), rn (ov_reg, width), ", %eax")); ln ((width = 1 | "        testl $1, %eax" | "        testl %eax, %eax"))
+                    FI;
+                    ln (("        jnz ", fail))
+                  FI;
+                  FOR q TO nstores DO store (bases[base_of[store_slice[q]]], store_reg[q], width, lane OF steps[store_slice[q]] = lk_int) OD;
+                  { the next turns }
+                  FOR k TO ns DO IF base_of[k] > 0 THEN ln (("        addq $", wn (8 * width), ", ", bases[base_of[k]])) FI OD;
+                  IF width = 1 THEN ln ("        incq %r11"); ln ("        decq %rcx") ELSE ln (("        addq $", wn (width), ", %r11")); ln (("        subq $", wn (width), ", %rcx")) FI
+            END;
+          { a pending collection: the control into its slot, the upper halves cleared, the path afresh behind it.  A collection at
+            this very turn has been called already (its mark): a chunk first, then the next poll.  The pool may hold the flag up
+            while a cancellation is outstanding, and a poll that called the collector again at once did no turn for as long
+            (the review of X171a, its finding 2; the scalar loop does a turn between two polls) }
+          PROC poll_here = VOID:
+            BEGIN STRING go = lab ("go" + wn (n OF tx));
+                  put_text (tx, poll); ln (("        je ", go));
+                  ln (("        cmpq %r11, ", mark)); ln (("        je ", go)); ln (("        movq %r11, ", mark));
+                  ln (("        movq %r11, ", leaf_at[ctl]));
+                  IF vex THEN ln ("        vzeroupper") FI;
+                  ln ("        call pa_x_collect"); ln (("        jmp ", lab ("enter"))); ln ((go, ":"))
+            END;
+
+          { ---- the entry ---- }
+          ln (("# X171 a map, packed: ", (evex | "AVX-512" |: vex | "AVX2" | "SSE2"), ", ", wn (lanes), " lanes"));
+          ln ((lab ("enter"), ":"));
+          ln (("        movq ", leaf_at[ctl], ", %r11"));
+          IF by /= 0 THEN into_rax (by); ln ("        cmpq $1, %rax"); ln (("        jne ", lab ("slow"))) FI;
+          into_rax (to);
+          { (the review of X171a, its finding 3) no turns leave first, for the price of one compare: with the step 1 (a
+            constant, or the value tested just above) a control beyond the bound is the loop's end }
+          ln ("        cmpq %rax, %r11"); ln (("        jg ", exit));
+          ln ("        movq %rax, %rcx");
+          ln ("        subq %r11, %rcx"); ln (("        jo ", lab ("slow"))); ln ("        incq %rcx"); ln (("        jo ", lab ("slow")));
+          FOR k TO ns DO
+            MapStep s = steps[k];
+            IF op OF s = mo_slice THEN
+              STRING bs = bases[base_of[k]]; INT nd = n OF s, c = at OF s;
+              PROC lw_at = (INT j) STRING: wn (16 + 8 * (j - 1)) + "(" + bs + ")";
+              PROC up_at = (INT j) STRING: wn (16 + 8 * nd + 8 * (j - 1)) + "(" + bs + ")";
+              PROC st_at = (INT j) STRING: wn (16 + 16 * nd + 8 * (j - 1)) + "(" + bs + ")";
+              into_rax (x OF s);
+              IF lane_of (x OF s) = lk_name THEN ln ("        testq %rax, %rax"); ln (("        je ", lab ("slow"))) FI;   { slicing NIL: the scalar loop says so }
+              ln (("        movq %rax, ", bs));
+              ln (("        cmpq $8, ", st_at (c))); ln (("        jne ", lab ("slow")));
+              ln (("        cmpq ", lw_at (c), ", %r11")); ln (("        jl ", lab ("slow")));
+              ln ("        leaq -1(%r11, %rcx), %rax"); ln (("        cmpq ", up_at (c), ", %rax")); ln (("        jg ", lab ("slow")));
+              ln (("        movq 8(", bs, "), %r10"));
+              FOR j TO nd DO
+                IF j /= c THEN
+                  into_rax (subs[first OF s + j - 1]);
+                  ln (("        cmpq ", lw_at (j), ", %rax")); ln (("        jl ", lab ("slow"))); ln (("        cmpq ", up_at (j), ", %rax")); ln (("        jg ", lab ("slow")));
+                  ln (("        subq ", lw_at (j), ", %rax")); ln (("        imulq ", st_at (j), ", %rax")); ln ("        addq %rax, %r10")
+                FI
+              OD;
+              ln ("        movq %r11, %rax"); ln (("        subq ", lw_at (c), ", %rax")); ln ("        shlq $3, %rax"); ln ("        addq %rax, %r10");
+              ln (("        addq (", bs, "), %r10")); ln (("        movq %r10, ", bs))
+            FI
+          OD;
+          { the same element read behind its store under another slice: the scalar loop }
+          FOR p TO ns DO
+            IF stored[p] THEN
+              FOR q TO ns DO
+                IF (q /= p | read[q] AND canon[q] /= canon[p] | FALSE) THEN
+                  { is a read of q behind a store into p in the turn?  the first store into p and the last read of q decide }
+                  INT first_store := 0, last_read := 0;
+                  FOR k TO ns DO
+                    MapStep s = steps[k];
+                    IF (op OF s = mo_assign OR op OF s = mo_update | slice_of (x OF s) = p | FALSE) THEN (first_store = 0 | first_store := k) FI;
+                    IF (op OF s = mo_slice AND form OF s = 2 | k = q | FALSE) THEN last_read := k FI;
+                    IF (op OF s = mo_load | (x OF s > 0 | (op OF steps[x OF s] = mo_slice | slice_of (x OF s) = q | FALSE) | FALSE) | FALSE) THEN last_read := k FI;
+                    IF (op OF s = mo_update | slice_of (x OF s) = q | FALSE) THEN last_read := k FI
+                  OD;
+                  IF first_store > 0 AND last_read > first_store THEN
+                    ln (("        cmpq ", bases[base_of[p]], ", ", bases[base_of[q]])); ln (("        je ", lab ("slow")))
+                  FI
+                FI
+              OD
+            FI
+          OD;
+          { (the review of X171a, its finding 1) a variable the loop reads once (an invariant name) may lie among the elements the
+            turns store: a name rowed (REF [] M r = k) in this compilation or in another, a module, an earlier input of a
+            session.  Where its referent lies among them, the scalar loop.  A stored row's base is here the address of its
+            element at the loop's first turn (set above from the control), its stride is eight bytes (tested above) and the
+            turns walk upward (the step is 1): the turns store [base, base + 8 * turns), and t = name - base lies in it where
+            -8 < t < 8 * turns (the referent, an INT or a REAL, is eight bytes too).  Such a name is a variable's (a generator
+            of one plain value, OPT.map_classes), so a stored row holds its storage only as the row its rowing makes (one
+            element, at any bounds) or under another identity of that row; variables lie sixteen bytes apart on the data
+            stack (tests/simd/rowed.a68 has the cases) }
+          FOR d TO ns DO
+            IF (op OF steps[d] = mo_deref | lane OF steps[d] = lk_int OR lane OF steps[d] = lk_real | FALSE) THEN
+              FOR p TO ns DO
+                IF (stored[p] | canon[p] = p | FALSE) THEN
+                  STRING apart = lab ("apart" + wn (n OF tx));
+                  into_rax (x OF steps[d]);
+                  ln (("        subq ", bases[base_of[p]], ", %rax")); ln ("        cmpq $-8, %rax"); ln (("        jle ", apart));
+                  ln ("        leaq 0(,%rcx,8), %r10"); ln ("        cmpq %r10, %rax"); ln (("        jl ", lab ("slow"))); ln ((apart, ":"))
+                FI
+              OD
+            FI
+          OD;
+          { the wide forms from so many turns: the lanes, and at 512 bits four, which take the chunk of 256 bits (cost2: one turn a step
+            took 1.22 ns at four turns where AVX2's chunk took 0.86) }
+          INT wide_from = (lanes = 8 | 4 | lanes);
+          ln (("        cmpq $", wn ((pack_from > wide_from | pack_from | wide_from)), ", %rcx")); ln (("        jl ", lab ("narrow")));
+          { two different rows of which one is stored, closer than a chunk: one turn a step }
+          FOR p TO ns DO
+            FOR q FROM p + 1 TO ns DO
+              IF base_of[p] > 0 AND base_of[q] > 0 AND (stored[p] OR stored[q]) AND canon[p] /= canon[q] THEN
+                STRING far = lab ("far" + wn (n OF tx));
+                ln (("        movq ", bases[base_of[p]], ", %rax")); ln (("        subq ", bases[base_of[q]], ", %rax")); ln (("        je ", far));
+                ln (("        cmpq $", wn (8 * lanes), ", %rax")); ln (("        jge ", far)); ln (("        cmpq $-", wn (8 * lanes), ", %rax")); ln (("        jle ", far));
+                ln (("        jmp ", lab ("narrow"))); ln ((far, ":"))
+              FI
+            OD
+          OD;
+          { ---- the wide form ---- }
+          materialize (lanes);
+          IF lanes = 8 THEN ln ("        cmpq $8, %rcx"); ln (("        jl ", lab ("half"))) FI;
+          ln (("        .p2align 4")); ln ((lab ("wide"), ":"));
+          poll_here;
+          body (lanes, lab ("slow"));
+          ln (("        cmpq $", wn (lanes), ", %rcx")); ln (("        jge ", lab ("wide")));
+          IF lanes = 8 THEN   { four turns left or more: one chunk of 256 bits; the low halves of the registers hold the invariants }
+            ln ((lab ("half"), ":"));
+            ln ("        cmpq $4, %rcx"); ln (("        jl ", lab ("rest")));
+            poll_here; body (4, lab ("slow"));
+            ln ((lab ("rest"), ":"))
+          FI;
+          ln ("        testq %rcx, %rcx"); ln (("        je ", lab ("donev")));
+          ln (("        jmp ", lab ("one")));   { the rest: the low lanes hold every invariant }
+          { ---- the narrow form ---- }
+          ln ((lab ("narrow"), ":"));
+          materialize (1);
+          ln ((lab ("one"), ":"));
+          poll_here;
+          body (1, lab ("slow"));
+          ln (("        jne ", lab ("one")));
+          ln ((lab ("donev"), ":")); IF vex THEN ln ("        vzeroupper") FI;
+          ln (("        jmp ", exit));
+          ln ((lab ("slow"), ":")); IF vex THEN ln ("        vzeroupper") FI;
+          ln (("        movq %r11, ", leaf_at[ctl]));
+          IF ctl_reg >= 0 THEN
+            put (ro, ("        .balign 64")); put (ro, ((iota, ":")));
+            FOR q FROM 0 TO lanes - 1 DO put (ro, ("        .quad ", wn (q))) OD
+          FI;
+          IF declined /= "" THEN ("", "", declined) ELSE (text_of (tx), text_of (ro), "") FI
+          FI
+    END;
+
+  SKIP
+FED

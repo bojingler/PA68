@@ -1661,6 +1661,156 @@ share where their ranges exclude each other and nothing reaches the slot of an e
 frozen environments, the later inputs of a session). A value that lives in a register (X8) still has a place, shared
 like any other. The roadmap has both.
 
+## Packed loops: maps (X171)
+
+A *map* is a `FOR` loop whose turns are independent: every turn computes from elements of rows at its control, from
+values that do not change in the loop and from the control itself, and stores into elements of rows at its control.
+The native emitter writes such a loop with a fast path in front of the scalar loop as it was. The fast path does
+several turns at once in packed instructions, and leaves the loop to the scalar loop wherever it cannot go on. The C
+backend and the reference interpreter do not change (the C compiler vectorises what it can, with `-ffp-contract=off`
+and no `-ffast-math`).
+
+**What a map is** is decided by `map_classes` in `src/ir/opt.a68`. The routine reads the IR of every routine, with
+and without `--opt`, and does not depend on the processor; the comment above it gives the whole rule.
+- The loop has the lowering's shape, and its step is 1 (a constant, or a value the fast path tests).
+- The body has no branch, call, slot store or generator.
+- Every row the body subscripts is invariant in the loop and holds `INT` or `REAL`. The control is its last subscript;
+  the others are invariant. A row whose stride along it the mode decides and is not the element's size makes no map:
+  a field of a row of structures, the column of a matrix (a trim whose last indexer is a subscript), a trim of one of
+  those, or an identity given one of those (`strided`).
+- A name the body reads that is not an element of such a row is a row's or a name's, or a variable's (a slot given
+  only generated names of plain values).
+- The operations have packed forms that give the scalar bits: `+ - * /`, monadic `- ABS +` of `REAL`, `+ -` and monadic
+  `-` of `INT`, the assigning forms of these. An integral operand of a real operation is invariant.
+- At least one store.
+
+So a reduction (what it adds to is a slot) is no map, and nor is a loop with a neighbour (`x[i - 1]`), a call, a
+choice, a `WHILE` part, a product of integers, or the control used as a real.
+
+**How it is written.** `src/backend/amdmaps.a68` (module `AMDMAPS`) writes the fast path from what `emit_map_loop` in
+`amdsysv.a68` hands it. The loop is handed over as steps (its instructions) and leaves (where each value from before
+the loop lies: a place of the frame, a home register, behind a base, through the static chain, a constant). There is
+one text for every level:
+- SSE2: two lanes of binary64, the x86-64 baseline;
+- AVX2: four lanes, VEX forms, x86-64-v3;
+- AVX-512: eight lanes, EVEX forms and mask registers, for a processor of x86-64-v4 whose record says 512 bits
+  (`zen5`).
+
+The entry tests, once:
+- the step 1 (a step written as a variable is compared at run time);
+- whether there is a turn (none: the loop's end at once, for the price of one compare);
+- the number of turns (one that overflows: the scalar loop);
+- every row's stride along the control is the element's size;
+- the loop's range and the other subscripts lie within the bounds;
+- no row's name is NIL.
+
+If any test fails, the scalar loop runs and fails where it fails. Two rows of which one is stored, whose elements lie
+closer than a chunk (and are not the same), take the narrow form. An element the turn has stored and reads again under
+the same row and the same subscripts takes the stored value in the chunk (no other turn's element is involved);
+another slice that may be the same row, read behind the store, takes the scalar loop when the rows are the same at run
+time.
+
+A variable the loop reads once for all its turns (a name dereferenced as an invariant) may be one a stored row holds as
+well: its name rowed (`REF [] REAL r = k`) in this compilation, in a module, in a module compiled apart or in an earlier
+input of a session, so no analysis of one compilation can rule it out. The entry compares the variable's place with
+the elements the turns store, and where it lies among them the scalar loop runs, which reads the variable anew at every
+turn (`tests/simd/rowed.a68`, `fail_map_rowed.a68`, `tests/mod/maps_rowed.a68`, `tests/repl/maps_rowed.in`,
+`tests/sep/maps_rowed`).
+
+A chunk computes every value of its turns first and tests them: the real check (a result that is no finite number,
+which a zero divisor gives too), and the integral overflow under its check. It stores only when no lane fails. A chunk
+that fails leaves the loop to the scalar loop at its first turn, so the elements written and the failure are the
+scalar loop's. A session can tell: `tests/repl/maps.in` looks at the rows behind failing maps.
+
+The wide form takes chunks while as many turns are left as it has lanes. AVX-512 takes one chunk of 256 bits more when
+four or more are left. The rest, and a loop with fewer turns than lanes, go one turn a step in scalar forms (VEX from
+v3 on), without a test of the distances and without a wide register touched where none was.
+
+Every step polls the collector. A pending collection stores the control, clears the upper halves and calls the
+collector, and the path is entered afresh behind it. A poll that has called the collector at the same turn already
+(the control in a word of the routine's scratch area) lets a chunk run first: the pool holds the collector's flag up
+while a cancellation is outstanding, and a poll that called the collector at every look did no turn for as long
+(`tests/ffi/fail_maps_stall.a68`; the scalar loop, too, does a turn between two polls). Every way out of code of 256 or 512 bits clears the upper halves
+(X87).
+
+The fast path writes `%rax`, `%rcx`, `%rdx`, `%rsi`, `%rdi`, `%r8` to `%r11`, the control's slot and vector registers 0
+to 14. It writes no place of the frame, so the frame maps, the places values share (X129) and the prologue's clearing
+(X95) do not change. No fused multiply-add is formed and nothing is reassociated: a lane computes what a turn computes,
+with the instruction the scalar code uses and its operands in the same order (P6: the same bits in every width; a NaN
+carries the first operand's payload as in the scalar code). The writer's limits are eleven vector values and five rows
+(the analysis keeps to them); a map beyond them is written as before, with a comment that says why.
+
+**The levels.** The processor records of `src/backend/targets.a68` carry the level (`isa`, the numbers of
+`pa_x_isa_level`), the width a map uses (`vector_bits`), the threshold of the wide form (`pack_from`, the lanes) and
+the build's level (`floor`):
+
+| `--cpu` | level | packed maps |
+|---|---|---|
+| `generic` (the default) | the build's (`share/pa68/level`, written from `PA68_MARCH`; x86-64-v4 where the file is missing) | AVX2's forms at x86-64-v4 and v3, SSE2 at the baseline |
+| `x86-64` | x86-64 | SSE2 |
+| `x86-64-v3` | x86-64-v3 | AVX2 |
+| `x86-64-v4`, `generic-v4` | x86-64-v4 at 256 bits | AVX2's forms |
+| `zen5` | x86-64-v4 at 512 bits | AVX-512 |
+
+The width at x86-64-v4 is a fact of the processor, not of the level: 256 bits by default (safe on processors that split
+512-bit operations or lower their clock for them, which this machine cannot measure), 512 for `zen5`. A compilation for
+a level above the build's (in a build of x86-64-v3 or of the baseline) puts an entry into `.init_array`. The entry runs before any compiled
+routine and asks `pa_x_isa_level`. Below the level it writes, for example, `pa68: error F-implementation: the program
+was compiled for x86-64-v4 and the processor has x86-64-v3` and ends with status 70. The build's own floor is checked
+by `rt/c/pa68start.c`, first in every program and tool. A session writes the build's level. The levels judge what the
+native emitter writes (`levels-check.py` reads its texts): a build for the baseline made on a machine whose own
+toolchain is built for x86-64-v3 (Ubuntu 26.04's `libgcc.a` holds AVX code in ordinary functions, the 128-bit division
+routines among them) still links v3 code from those static helpers.
+
+**What it gains** (`plan/scratch/x171/costtable_x171.py`, under the heavy lock, one processor, the least of five,
+nanoseconds a turn of `y[i] := a * x[i] + b`, 2e7 turns a program, the local rows; rows on the heap and trimmed 8 or 16
+bytes off lie up to 84 % from them in AVX2 and 98 % in AVX-512 (at four turns), 113 % in SSE2 (at 64), and 23 % before,
+one way in one table and the other way in the next: where the rows lie, not the form; no form is slower than the build
+before at any length or kind of row, the least ratio 1.35):
+
+| turns | before | SSE2 | AVX2 | AVX-512 |
+|---|---|---|---|---|
+| 1 | 3.87 | 2.78 | 2.80 | 2.88 |
+| 2 | 3.54 | 1.45 | 1.58 | 1.58 |
+| 4 | 3.88 | 0.86 | 1.22 | 0.90 |
+| 8 | 3.23 | 0.57 | 0.43 | 0.40 |
+| 16 | 3.79 | 0.46 | 0.30 | 0.25 |
+| 64 | 3.25 | 0.33 | 0.15 | 0.11 |
+| 1024 | 3.40 | 0.33 | 0.14 | 0.09 |
+| 102400 | 3.18 | 0.30 | 0.13 | 0.11 |
+
+Most of the gain is the form of the loop: the entry tests once, the values in registers, one test a chunk; the same
+loop one turn a step takes 0.78 to 1.27 ns by its forms and where its code lies (`plan/scratch/x171/meas2.log`; a
+program's time moves by a quarter with its text shifted by 48 bytes: `build/validation/x171/place_b`). Variables the
+loop reads once (names, the rows `vars` of the table: `REAL a := 1.5, b := 0.25`) add the entry's tests against the
+stored row: 3.01 ns at one turn in AVX2 where identities take 2.80, 4.36 and 3.87 before.
+Sixteen bodies of a parallel loop over 1024 elements each take 0.83 ns a turn before and 0.037 with AVX2 at 16
+workers.
+
+**The checks** are `make check-maps`:
+- `tests/tools/packs-check.py`: which loops of `tests/simd/maps.a68` are packed and in which form, at every level, with
+  and without the optimiser; every loop of a packed form polls and clears the upper halves where it must.
+- `tests/tools/levels-check.py`: the instructions a level's texts hold, over `tests/simd` and `tests/run`.
+- The programs of `tests/simd` on every engine and at every level: the expected output of `maps.a68` is worked out by
+  `tests/simd/maps.py`; `maps_par.a68` runs the maps of a parallel loop under the collector's stress mode at 1, 4 and
+  128 workers.
+- The start check under `PA68_ISA`, and the level read from a build's `share/pa68/level`.
+- `tests/tools/mapcost-check.py`: the ratio to the scalar twin at 1024 elements and at one.
+
+`tests/tools/a68gen.py` writes maps behind its loops over a row (a cascade among them).
+
+**Not yet:**
+- other element modes (`SHORT REAL`, `BITS`, `BOOL`, `CHAR`);
+- subscripts at the control plus a constant;
+- the control as a real;
+- products of integers below v4;
+- choices in the body (blends);
+- unrolling (measured not to be needed for the turns to overlap);
+- the chunk of 256 bits of AVX-512 for four to seven turns: it is taken only behind a chunk of 512, so such a loop
+  goes one turn a step (1.22 ns at four turns where AVX2 takes 0.86);
+- the scalar arithmetic of the rest of the code in VEX forms, and `REAL` values in registers, the real check by masks,
+  wider stores (X171b to X171e, each when its table pays).
+
 ## Frames by name (M3b)
 
 A load, a store, a closure's static link, a jump and the age of a frame so many static links up take the frame of a

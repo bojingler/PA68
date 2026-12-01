@@ -44,8 +44,7 @@ decision D105; the packages of 0.1.0 to 0.3.0 need x86-64-v3, the level the buil
 ### Release 0.4.0 (in work)
 
 - The runtime's C at `-O2` and the blanking of character rows (measured by the cost hunt of 2026-11-29).
-- Packed forms of map loops in the native emitter (SSE2, AVX2, AVX-512 by `--cpu`; `zen5` at full width), `REAL`
-  values kept in vector registers where it pays.
+- `REAL` values kept in vector registers by the native emitter where it pays.
 - The `VEC` layer: the collector's domains, allocation with the table of sites, attaching (`--vec`, `PA68_VEC`),
   `pa68devices`, `--vec-memory`, simulated devices, the library's offers. No real device in 0.4.0.
 - The front end's lookups by index (the cost hunt: a third of a compilation's time on the prelude).
@@ -160,6 +159,9 @@ One to three lines each, what is open and where its details are. What has been d
   compilation); the emitter's `line` costs about 150 instructions a character copied.
 - Zeroing by `xor` makes the text 1 % smaller and nothing faster here: to fold into the next change that touches those
   handlers, with a check that no zeroing `xor` stands between a flag's writer and its reader.
+- Maps (`doc/native.md`, "Packed loops"): other element modes, a subscript of the control plus a constant, wider
+  stores, the real check by masks (measured, no gain); `map_classes` counts integral constant subscripts against the
+  eleven vector values, so such a map is missed.
 
 ### Runtime and collector
 
@@ -199,6 +201,8 @@ One to three lines each, what is open and where its details are. What has been d
 - A unit in a file named `input ...` with a module `SESSION...` given with `--prelude`, or a program in a file named
   `pa68i session`, is taken for a session's input; a module given to a session with `--prelude` is elaborated at
   different times by the compiled and the interpreting session.
+- The interpreting session stores the wrapped value of `p[i] +:= 1` before its overflow failure; the stage-0 reference
+  interpreter's sum of a NaN and a signalling NaN differs from the compiled engines' (the review of X171a).
 - The first-stage reference interpreter keeps what it allocates (a kilobyte a turn of a loop with a subscript), so the
   tests with long rows are sized for it.
 - A build for x86-64-v3 or the baseline made here links the C toolchain's static helpers at x86-64-v3 (Ubuntu 26.04's

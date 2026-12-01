@@ -1,0 +1,11 @@
+COMMENT X171: a map whose sixth turn overflows fails at that turn, as the scalar loop does: the packed form tests a
+  chunk before it stores any of it and leaves a failing chunk to the scalar loop at its first turn.  What the row holds
+  afterwards is looked at in tests/repl/maps.in. COMMENT
+BEGIN
+  [1 : 11] REAL x, y;
+  FOR i TO 11 DO x[i] := 1.0; y[i] := 0.0 OD;
+  x[6] := 1e300;
+  print (("before", new_line));
+  FOR i TO 11 DO y[i] := x[i] * 1e10 + 1.0 OD;   { map }
+  print (("not reached", new_line))
+END

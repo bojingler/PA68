@@ -5,6 +5,17 @@ sentences, those of the days before a line, older work a line for a work package
 the message of its commit (`git show <hash>`; a subject begins with the slice's name, so `git log --grep='^X34:'`
 finds one), and what stays true is in `doc/` and `spec/`. What comes next is in `ROADMAP.md`.
 
+## 2026-12-01
+
+- **X171a**: maps packed by the native emitter (change V3 of 0.4.0). `OPT.map_classes` marks the `FOR` loops whose turns
+  are independent; the new module `AMDMAPS` writes a fast path in front of each, in SSE2, AVX2 or AVX-512 by the
+  level (`--cpu`: `x86-64`, `x86-64-v3`, `x86-64-v4`, `generic-v4`, `zen5`; `generic` is the build's level), with the
+  scalar loop's values, failures and elements written. `y[i] := a * x[i] + b` takes 0.16 ns a turn at 1024 elements
+  in AVX2 where it took 3.9, and 3.4 where it took 4.7 at one. A compilation above the build's level checks the
+  processor at its start (status 70). An element stored and read again in a turn takes the stored value; a variable
+  read once is tested against the stored elements at the entry (a name rowed, in any compilation); a poll lets a chunk
+  run between two collections; no turns leave first; rows whose stride the mode decides are no maps. `make check-maps`.
+
 ## 2026-11-30
 
 - **X170c**: the runtime's vector kernels (`rt/c/pa68simd.c`): the leaves of `sum_real` and `sum_int` by the

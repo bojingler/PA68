@@ -1,0 +1,5 @@
+ACCESS Mapkeeper
+BEGIN
+  put (mk);
+  print ((fixed (mk, 0, 2), " ", fixed (my[1], 0, 2), new_line))
+END

@@ -1,0 +1,1 @@
+fail_maps_stall.a68:15:60: error F-division-by-zero: integral division by zero in task main/DPAR@fail_maps_stall.a68:15:24[2]/DPAR@fail_maps_stall.a68:15:60[2]

@@ -8,7 +8,7 @@ COMMENT AMDSYSV - the emitter of the native backend (engine E3, plan/e3_design.m
   that E2 and E3 frames and values agree; mode descriptors (pa68desc.h) go to .rodata. COMMENT
 
 MODULE AMDSYSV =
-ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IR, OPT, NUMTEXT, WIDENUM, TARGETS, CABI
+ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IR, OPT, NUMTEXT, WIDENUM, TARGETS, CABI, AMDMAPS
 DEF
 
   { ---- the text ---- }
@@ -1111,6 +1111,8 @@ DEF
       declared routine where its declaration is elaborated.  In a session every routine is needed (and under --runtime,
       where this emitter writes no core: the runtime core is C text, whose emitter decides from its exports, X96) }
     [] BOOL live = needed_routines (instrs, routines, extra, pic OR runtime_unit, kept OF u);
+    { (X171) the maps: FOR loops whose turns are independent (OPT.map_classes); AMDMAPS writes them packed at their head }
+    [] INT map_class = map_classes (instrs, routines, extra, t, symbols);
     BOOL some_left_out = BEGIN BOOL any := FALSE; FOR r TO nr DO IF NOT live[r] THEN any := TRUE FI OD; any END;
     PURE PROC stub_chunk = (INT r) RoutineText:
       BEGIN STRING name = rname (r); Text tx := new_text_sized (3 * UPB name + 128);   { (a buffer of its size: there are thousands of them) }
@@ -1124,11 +1126,12 @@ DEF
     PURE PROC emit_chunk = (INT r) RoutineText:
     BEGIN
     Text text := new_text; Text rodata := new_text; Text thunks := new_text; BOOL in_thunk := FALSE;
+    BOOL capturing := FALSE; Text captured := new_text_sized (256);   { (X171) the lines a call writes, kept apart: capture }
     BOOL to_c := FALSE;   { (X100) the call being written is a C function's: the bytes of its arguments that are no value are zeros }
     { the pieces of a line: a display at the call (X11).  They are written from here, as emit writes them: handed on to emit, the
       row would be copied once more by a compiler of the bootstrap stage, a quarter of a million times a compilation (X99) }
     PROC line = ([] STRING s) VOID:
-      BEGIN REF Text tx = (in_thunk | thunks | text); INT need := n OF tx + 1; FOR p FROM LWB s TO UPB s DO need +:= UPB s[p] - LWB s[p] + 1 OD;
+      BEGIN REF Text tx = (capturing | captured |: in_thunk | thunks | text); INT need := n OF tx + 1; FOR p FROM LWB s TO UPB s DO need +:= UPB s[p] - LWB s[p] + 1 OD;
             IF need > cap OF tx THEN grow (tx, 2 * need) FI;
             FOR p FROM LWB s TO UPB s DO FOR q FROM LWB s[p] TO UPB s[p] DO (buf OF tx)[n OF tx +:= 1] := s[p][q] OD OD;
             (buf OF tx)[n OF tx +:= 1] := REPR 10
@@ -1968,8 +1971,148 @@ DEF
                    STRING pos = const_label; line (("        jge ", pos)); line ("        xorl %eax, %eax"); line ((pos, ":")) FI;
               line (("        movq %rax, ", val (i)))
       END;
+    { (X171) the lines a call writes, kept apart (the setup of a leaf, the poll) }
+    PROC capture = (PROC VOID p) STRING:
+      BEGIN n OF captured := 0; capturing := TRUE; p; capturing := FALSE;
+            [1 : n OF captured] CHAR s; FOR q TO n OF captured DO s[q] := (buf OF captured)[q] OD; s
+      END;
+    PROC raw_into = (REF Text tx, STRING s) VOID:   { lines that end in newlines already }
+      BEGIN reserve (tx, UPB s - LWB s + 1); FOR q FROM LWB s TO UPB s DO (buf OF tx)[n OF tx +:= 1] := s[q] OD END;
+    { (X171) a map's packed form, written by AMDMAPS in front of its head label h (OPT.map_classes marked the loop).  The loop is
+      handed over as steps (the instructions from the head's on, operands as steps or as leaves) and leaves: where a value of
+      before the loop lies, where a slot the loop reads lies (through the static chain when it is an outer frame's), the
+      constants.  A map the writer declines, or whose values of before the loop have no place this emitter can name, is
+      written as before; the comment says why (tests/tools/packs-check.py reads it) }
+    PROC emit_map_loop = (INT r, INT h) VOID:
+      BEGIN INT hi = first OF routines[r] + count OF routines[r] - 1;
+            INT mo := h + 1; WHILE (mo <= hi | op OF instrs[mo] /= io_loop_more | FALSE) DO mo +:= 1 OD;
+            INT t0 := h + 1; WHILE (t0 < mo | op OF instrs[t0] /= io_loop_test | FALSE) DO t0 +:= 1 OD;
+            INT ns = mo - 1 - h;
+            STRING why := "";
+            [1 : (ns > 0 | ns | 1)] MapStep steps;
+            INT lcap := 16, nl := 0;
+            REF [] STRING lsetup := HEAP [1 : lcap] STRING, lat := HEAP [1 : lcap] STRING;
+            REF [] INT lkind := HEAP [1 : lcap] INT, lof := HEAP [1 : lcap] INT;   { the leaf's value of before the loop, 0 for a slot or a constant }
+            PROC add_leaf = (STRING setup, STRING at, INT kind, INT of) INT:
+              BEGIN IF nl = lcap THEN
+                      INT c = 2 * lcap;
+                      REF [] STRING s2 = HEAP [1 : c] STRING, a2 = HEAP [1 : c] STRING; REF [] INT k2 = HEAP [1 : c] INT, o2 = HEAP [1 : c] INT;
+                      FOR q TO nl DO s2[q] := lsetup[q]; a2[q] := lat[q]; k2[q] := lkind[q]; o2[q] := lof[q] OD;
+                      lsetup := s2; lat := a2; lkind := k2; lof := o2; lcap := c
+                    FI;
+                    nl +:= 1; lsetup[nl] := setup; lat[nl] := at; lkind[nl] := kind; lof[nl] := of;
+                    nl
+              END;
+            INT scap := 16, nsub := 0;
+            REF [] INT subs := HEAP [1 : scap] INT;
+            PROC push_sub = (INT v) VOID:
+              BEGIN IF nsub = scap THEN INT c = 2 * scap; REF [] INT s2 = HEAP [1 : c] INT; FOR q TO nsub DO s2[q] := subs[q] OD; subs := s2; scap := c FI;
+                    subs[nsub +:= 1] := v
+              END;
+            PROC kind_of = (INT m) INT:
+              IF m < 1 THEN 0
+              ELIF kd (m) = mk_int THEN (csize (m) = 8 | lk_int | 0)
+              ELIF kd (m) = mk_real THEN (csize (m) = 8 | lk_real | 0)
+              ELIF kd (m) = mk_ref THEN lk_name
+              ELIF kd (m) = mk_row THEN lk_row
+              ELSE 0
+              FI;
+            STRING nl_s = REPR 10;
+            { a slot of this frame or of one the static chain reaches }
+            PROC slot_leaf = (INT d, INT k, INT m) INT:
+              IF d = 0 THEN add_leaf ("", slot (r, k), kind_of (m), 0)
+              ELSE INT tr = up_routine (r, d);
+                   IF slot_far (tr) THEN add_leaf ("        leaq " + far_slot (tr, k) + "(%rip), %rax" + nl_s, "0(%rax)", kind_of (m), 0)
+                   ELSE add_leaf (capture (VOID: frame_into (r, d, "%rax")), w (slot_off[slot_base[tr] + k]) + "(%rax)", kind_of (m), 0) FI
+              FI;
+            PROC const_leaf = (INT x) INT:
+              BEGIN Instr cx = instrs[x]; INT m = mode OF cx;
+                    STRING imm = IF kd (m) = mk_real THEN real_bits_text (real_of_text_fmt (symbols[a OF cx], 53, -1022), 53, -1022, 11)
+                                 ELIF a OF cx = 0 THEN w (c OF cx)
+                                 ELSE wide_digits (wide_mask (wide_of_text (symbols[a OF cx]), 64))
+                                 FI;
+                    add_leaf ("        movabsq $" + imm + ", %rax" + nl_s, "%rax", kind_of (m), 0)
+              END;
+            { a value of before the loop: its place, its home, through its base, or the slot a fused load reads }
+            PROC outside_leaf = (INT x) INT:
+              BEGIN INT found := 0; FOR q TO nl WHILE found = 0 DO IF lof[q] = x THEN found := q FI OD;
+                    IF found > 0 THEN found
+                    ELSE Instr cx = instrs[x]; INT m = mode OF cx; INT kind = kind_of (m);
+                         IF kind = 0 THEN why := "a value of before the loop that is no number, name or row"; add_leaf ("", "", 0, x)
+                         ELIF fused_ld[x] THEN slot_leaf (a OF cx, b OF cx, m)
+                         ELIF op OF cx = io_const THEN const_leaf (x)
+                         ELIF home_reg (x) /= "" THEN add_leaf ("", home_reg (x), kind, x)
+                         ELIF indirect_base[x] /= 0 THEN   { (a value read through a base lives in a closed span, which a loop's head is in
+                                                             no: the back edge enters it; so no map reads one, and none is written) }
+                           why := "a value of before the loop read through a base"; add_leaf ("", "", 0, x)
+                         ELIF value_off[x] > 0 THEN add_leaf ("", val (x), kind, x)
+                         ELSE why := "a value of before the loop without a place"; add_leaf ("", "", 0, x)
+                         FI
+                    FI
+              END;
+            { an operand: a step of the loop, or a leaf (negative) }
+            PROC ref = (INT v) INT: (v > h AND v < mo | v - h |: v >= 1 AND v < h | - outside_leaf (v) | (why := "an operand outside the range of the loop"; 0));
+            PROC form_of = (STRING name) INT:
+              BEGIN INT sp := 0; FOR q FROM LWB name TO UPB name DO IF name[q] = " " THEN sp := q FI OD;
+                    STRING last = name[sp + 1 : UPB name];
+                    (last = "plus" OR last = "plusab" | 1 |: last = "minus" OR last = "minusab" | 2 |: last = "times" OR last = "timesab" | 3
+                     |: last = "div" OR last = "divab" | 4 |: last = "neg" | 5 |: last = "abs" | 6 |: last = "id" | 7 | 0)
+              END;
+            FOR k FROM h + 1 TO mo - 1 DO
+              Instr in = instrs[k]; INT op = op OF in; INT m = mode OF in; INT cl = map_class[k];
+              MapStep st := (mo_none, 0, 0, 0, 0, 0, 0, 0);
+              IF cl = maps_ctrl THEN st := (mo_ctrl, lk_int, 0, 0, 0, 0, 0, 0)
+              ELIF cl = maps_inv THEN
+                IF op = io_ld THEN st := (mo_leaf, kind_of (m), 0, - slot_leaf (a OF in, b OF in, m), 0, 0, 0, 0)
+                ELIF op = io_const THEN st := (mo_leaf, kind_of (m), 0, - const_leaf (k), 0, 0, 0, 0)
+                ELIF op = io_deref THEN st := (mo_deref, kind_of (m), 0, ref (a OF in), 0, 0, 0, 0)
+                ELIF op = io_widen THEN st := (mo_widen, lk_real, 0, ref (a OF in), 0, 0, 0, 0)
+                ELSE why := "an invariant of an unexpected kind"
+                FI
+              ELIF cl = maps_name OR cl = maps_value THEN
+                IF op = io_slice THEN
+                  INT first = nsub + 1; INT n := 0, at := 0; INT q := b OF in;
+                  WHILE q < b OF in + c OF in DO
+                    n +:= 1; INT v = extra[q + 1];
+                    IF (v > h AND v < mo | map_class[v] = maps_ctrl | FALSE) THEN at := n FI;
+                    push_sub (ref (v)); q +:= 2
+                  OD;
+                  INT em = (cl = maps_name | kid_of (cm (m), 1) | m);
+                  st := (mo_slice, kind_of (em), (cl = maps_name | 1 | 2), ref (a OF in), 0, first, n, at)
+                ELIF op = io_deref THEN st := (mo_load, kind_of (m), 0, ref (a OF in), 0, 0, 0, 0)
+                ELIF op = io_assign THEN st := (mo_assign, kind_of (kid_of (cm (m), 1)), 0, ref (a OF in), ref (b OF in), 0, 0, 0)
+                ELIF op = io_hole THEN
+                  INT code = (a OF in >= 1 AND a OF in <= UPB hole_code | hole_code[a OF in] | 0);
+                  STRING name = (code > 0 | hole_names[code] | "");
+                  INT na = c OF in; INT x = (na >= 1 | extra[b OF in] | 0), y = (na >= 2 | extra[b OF in + 1] | 0);
+                  INT form = form_of (name);
+                  IF form = 0 THEN why := "an operation without a packed form"
+                  ELIF cl = maps_name THEN st := (mo_update, kind_of (kid_of (cm (m), 1)), form, ref (x), ref (y), 0, 0, 0)
+                  ELSE st := (mo_arith, kind_of (m), form, ref (x), (na >= 2 | ref (y) | 0), 0, 0, 0)
+                  FI
+                ELSE why := "an instruction of an unexpected kind"
+                FI
+              FI;
+              steps[k - h] := st
+            OD;
+            INT by_i = b OF instrs[t0], to_i = c OF instrs[t0];
+            INT by_ref = (op OF instrs[by_i] = io_const AND a OF instrs[by_i] = 0 AND c OF instrs[by_i] = 1 | 0 | ref (by_i));
+            INT to_ref = ref (to_i);
+            INT ctl = add_leaf ("", slot (r, b OF instrs[a OF instrs[t0]]), lk_int, 0);
+            INT ex = b OF instrs[t0 + 1];
+            STRING pfx = ".LM" + w (r) + "_" + w (h);
+            IF why = "" THEN
+              [] STRING made = write_map (label (r, a OF instrs[h]), label (r, ex), pfx, capture (poll_flag), w (temp_off[r]) + "(%r12)",
+                                          lsetup[1 : nl], lat[1 : nl], lkind[1 : nl], steps, subs[1 : nsub], ctl, to_ref, by_ref,
+                                          isa OF cpu, vector_bits OF cpu, pack_from OF cpu, real OF checks, overflow OF checks);
+              why := made[3];
+              IF why = "" THEN raw_into (text, made[1]); raw_into (rodata, made[2]) FI
+            FI;
+            IF why /= "" THEN line (("# X171 a map, not packed: ", why)) FI
+      END;
     PROC op_label = (INT r, INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in; INT a = a OF in, b = b OF in, c = c OF in;
+              IF map_class[i] = maps_head THEN emit_map_loop (r, i) FI;
               IF align_power > 0 AND lab_max_src[a] > i THEN line (("        .p2align ", w (align_power), ",,10")) FI;   { a loop head }
               line ((label (r, a), ":"));
               IF (a >= 0 AND a <= UPB lab_jumped | lab_jumped[a] | FALSE) THEN   { (X70) the top of the routine's own data stack }
@@ -3852,6 +3995,29 @@ DEF
       ro ("        .globl pa_native_global_count"); ro ("pa_native_global_count:"); ro (("        .quad ", w (nglobals)));
       { the check set (observability O-4.1) for the runtime's shared entry points and descriptor routines; a session's host sets it }
       line ("        .data"); line ("        .balign 8"); line ("        .globl pa_native_checks"); line ("pa_native_checks:"); line (("        .quad ", w ((bounds OF checks | 1 | 0) + (overflow OF checks | 2 | 0) + (real OF checks | 4 | 0))))
+    FI;
+    { (X171) a compilation for a level above the build's checks the processor before main: an entry of .init_array, which runs
+      before any compiled routine (the build's own check of its floor runs first in every program and tool, rt/c/pa68start.c).
+      Below the level it writes which level the program was compiled for and which the processor has, and ends with status
+      70, as a failure of the implementation does.  pa_x_isa_level (rt/c/pa68platform.c) has the levels' numbers.  A session
+      writes the build's level (DRIVER.at_build_level) and needs none }
+    IF isa OF cpu > floor OF cpu AND NOT pic THEN
+      [] STRING level_names = ("x86-64", "x86-64-v2", "x86-64-v3", "x86-64-v4");
+      INT want = (isa OF cpu > 3 | 3 | isa OF cpu);
+      STRING chk = ".L" + prefix + "level_check";
+      line (("        .section .init_array,", REPR 34, "aw", REPR 34)); line ("        .balign 8"); line (("        .quad ", chk));
+      line ("        .text"); line ((chk, ":")); line ("        subq $8, %rsp"); line ("        call pa_x_isa_level@PLT");
+      line (("        cmpl $", w (want), ", %eax")); line (("        jge ", chk, "_ok"));
+      FOR k FROM 0 TO want - 1 DO
+        STRING text = "pa68: error F-implementation: the program was compiled for " + level_names[want + 1] + " and the processor has " + level_names[k + 1];
+        ro ((chk, "_m", w (k), ":")); ro (("        .ascii ", REPR 34, text, REPR 34)); ro ("        .byte 10");
+        line (("        cmpl $", w (k), ", %eax")); line (("        jne ", chk, "_n", w (k)));
+        line (("        leaq ", chk, "_m", w (k), "(%rip), %rsi")); line (("        movl $", w (UPB text + 1), ", %edx")); line (("        jmp ", chk, "_say"));
+        line ((chk, "_n", w (k), ":"))
+      OD;
+      line (("        leaq ", chk, "_m0(%rip), %rsi")); line (("        movl $", w (UPB ("pa68: error F-implementation: the program was compiled for " + level_names[want + 1] + " and the processor has " + level_names[1]) + 1), ", %edx"));
+      line ((chk, "_say:")); line ("        movl $2, %edi"); line ("        call write@PLT"); line ("        movl $70, %edi"); line ("        call _exit@PLT");
+      line ((chk, "_ok:")); line ("        addq $8, %rsp"); line ("        ret")
     FI;
     { source positions: (node, unit, line, column) sorted by node, the unit names; the runtime's registry formats them (pa_x_pos) }
     ro ("        .balign 8"); IF NOT apart THEN ro (("        .globl ", names_sym)) FI; ro ((names_sym, ":")); ro ("        .quad .LU0");

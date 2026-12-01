@@ -1211,6 +1211,261 @@ DEF
           (out[1 : no], rout, ext[1 : nxu], main OF u, diagnostics OF u, kept OF u, lowered OF u)
     END;
 
+  COMMENT ---- maps (X171; plan/vec/concept.md 5.1 and 7.1, doc/native.md "Packed loops"): FOR loops whose turns are
+    independent, so that an engine may perform several turns at once (the native emitter's packed forms, AMDMAPS) while
+    it gives what the scalar loop gives: the values, the failure and the element it names, the elements written before
+    it.  A loop is a map where
+      - it has the lowering's shape: the head label, loads and constants, the loop test of the control slot against a
+        bound (a TO part), the body, loop-more, loop-step, the store of the control, the branch back, the exit label;
+        the step is the constant 1 or a value the loop does not change (the engine tests it at run time), the bound and
+        the step of loop-more are those of the test;
+      - the body is straight: every instruction is one of those below; none stores a slot, branches, calls or makes
+        a name, and there is at least one store into a row;
+      - every row it subscripts is invariant in the loop (a value of before the loop, a slot the loop does not store,
+        the referent of such a name), its elements are INT or REAL, the control is exactly one of the subscripts and
+        the others are invariant; the engine tests at run time that the control's dimension has the elements' size as
+        its stride and the loop's range within its bounds, the other subscripts within theirs;
+      - it reads a name that is no element of such a row only where the name cannot be one: a name of a row or of a
+        name, or the name of a variable (a slot that is given generated names of plain values and nothing else, or such
+        a generator itself);
+      - its operations are the elementwise ones of INT and REAL whose packed forms give the scalar bits (+, -, *, / and
+        the monadic -, ABS and + of REAL, + and - and the monadic - of INT, the assigning forms of these; an integral
+        operand of a real operation is invariant), and its stores are assignations and assigning operators to the
+        names of the turn's elements.
+    Two rows that may be one, or overlap, are told apart at run time (the engine compares the addresses of the turn's
+    elements: a different row closer than the engine's chunk, or the same element read behind its store, takes the
+    scalar loop).  A reduction is no map: what it adds to is a slot, or a variable, not the turn's element.
+    The result has a class for every instruction of a map's loop, 0 elsewhere: maps_head at the head label; maps_ctrl
+    for the control value; maps_inv for an invariant made in the loop (a constant, a load of a slot, the referent of an
+    invariant name, a widened invariant); maps_name for the name of the turn's element (a slice, an assignation, an
+    assigning operator); maps_value for a value of the turn; maps_none for a voiding and the loop's own instructions.
+    Nothing here depends on the processor: an engine that cannot write a map writes the loop as before.  The same
+    marking is meant to feed a device's work later (concept 5.1, the third kind). COMMENT
+  PUB INT maps_head = 1, maps_ctrl = 2, maps_inv = 3, maps_name = 4, maps_value = 5, maps_none = 6;
+  # the limits of what a map may hold: values that need a register of the engine at once, rows it subscripts #
+  INT map_values_max = 11, map_slices_max = 5;   # the native writer's registers (AMDMAPS): eleven vector values, five rows #
+  PUB PROC map_classes = ([] Instr instrs, [] Routine routines, [] INT extra, ModeTable t, [] STRING symbols) [] INT:
+    BEGIN INT ni = UPB instrs, nr = UPB routines;
+          [1 : (ni > 0 | ni | 1)] INT cls; FOR i TO ni DO cls[i] := 0 OD;
+          PROC kind = (INT m) INT: (m < 1 | mk_error | kind_of_mode (t, canonical (t, m)));
+          PROC kid = (INT m) INT: child (t, canonical (t, m), 1);
+          INT int_c = canonical (t, int_mode OF t), real_c = canonical (t, real_mode OF t);
+          PROC is_int = (INT m) BOOL: (m < 1 | FALSE | canonical (t, m) = int_c);
+          PROC is_real = (INT m) BOOL: (m < 1 | FALSE | canonical (t, m) = real_c);
+          PROC lane = (INT m) BOOL: (is_int (m) | TRUE | is_real (m));
+          PROC name_of_lane = (INT m) BOOL: (kind (m) = mk_ref | lane (kid (m)) | FALSE);
+          # the row a slice subscripts: a row, or the row a name refers to; 0 for anything else #
+          PROC row_of = (INT m) INT: (kind (m) = mk_row | m |: kind (m) = mk_ref | (kind (kid (m)) = mk_row | kid (m) | 0) | 0);
+          PROC dims_of = (INT rm) INT: count OF (modes OF t)[canonical (t, rm)];
+          PROC up = (INT r0, INT d) INT: BEGIN INT x := r0; TO d WHILE x > 0 DO x := parent OF routines[x] OD; x END;
+          # the slots that hold names of variables: given generated names of plain values and nothing else (parameters are given
+            what the caller has) #
+          [1 : (nr > 0 | nr | 1)] INT sbase; INT total := 0;
+          FOR r TO nr DO sbase[r] := total; total +:= nslots OF routines[r] OD;
+          [0 : total + 1] BOOL plain_var, stored; FOR g FROM 0 TO total + 1 DO plain_var[g] := TRUE; stored[g] := FALSE OD;
+          [0 : total + 1] INT one_const; FOR g FROM 0 TO total + 1 DO one_const[g] := 0 OD;   # the constant a slot is given, where it is given one and nothing else; -1: anything else #
+          [0 : total + 1] INT one_val, one_in; FOR g FROM 0 TO total + 1 DO one_val[g] := one_in[g] := 0 OD;   # the value a slot is given by its own routine, where it is given one alone; -1: more #
+          FOR r TO nr DO FOR k TO nparams OF routines[r] DO plain_var[sbase[r] + k] := FALSE OD OD;
+          PROC generated = (INT v) BOOL:   # a generator of a variable of a plain value #
+            (v < 1 OR v > ni | FALSE | (op OF instrs[v] = io_loc OR op OF instrs[v] = io_heap | name_of_lane (mode OF instrs[v]) | FALSE));
+          FOR r TO nr DO
+            FOR i FROM first OF routines[r] TO first OF routines[r] + count OF routines[r] - 1 DO
+              IF op OF instrs[i] = io_st THEN
+                INT tr = up (r, a OF instrs[i]); INT k = b OF instrs[i];
+                IF (tr >= 1 | k >= 1 AND k <= nslots OF routines[tr] | FALSE) THEN
+                  INT g = sbase[tr] + k; stored[g] := TRUE;
+                  IF NOT generated (c OF instrs[i]) THEN plain_var[g] := FALSE FI;
+                  INT v = c OF instrs[i];
+                  one_const[g] := (one_const[g] /= 0 | -1 |: (v >= 1 AND v <= ni | op OF instrs[v] = io_const | FALSE) | v | -1);
+                  IF one_val[g] /= 0 OR a OF instrs[i] /= 0 THEN one_val[g] := -1 ELSE one_val[g] := v; one_in[g] := r FI
+                FI
+              FI
+            OD
+          OD;
+          # the name of a variable: such a generator, or a load of such a slot #
+          PROC variable_name = (INT r, INT x) BOOL:
+            IF x < 1 OR x > ni THEN FALSE
+            ELIF generated (x) THEN TRUE
+            ELIF op OF instrs[x] = io_ld THEN
+              INT tr = up (r, a OF instrs[x]); INT k = b OF instrs[x];
+              (tr >= 1 | (k >= 1 AND k <= nslots OF routines[tr] | (plain_var[sbase[tr] + k] | stored[sbase[tr] + k] | FALSE) | FALSE) | FALSE)
+            ELSE FALSE
+            FI;
+          # (the review of X171a, its finding 3) a row whose stride its mode decides and is no eight bytes: a field of a row of
+            structures, a trim whose last indexer is a subscript (a column of a matrix), a trim of one of those, or a slot given
+            one of those by its own routine (an identity).  The entry would send every such loop to the scalar loop at run
+            time; it is no map #
+          PROC strided = (INT r, INT x, INT depth) BOOL:
+            IF x < 1 OR x > ni OR depth > 8 THEN FALSE
+            ELSE Instr ix = instrs[x]; INT o = op OF ix;
+                 IF o = io_select THEN INT rm = row_of (mode OF instrs[a OF ix]); (rm > 0 | kind (kid (rm)) = mk_struct | FALSE)
+                 ELIF o = io_slice THEN
+                   INT q := b OF ix, last := 0, trims := 0;
+                   WHILE q < b OF ix + c OF ix DO last := extra[q]; IF extra[q] = 1 THEN q +:= 2 ELSE trims +:= 1; q +:= 4 FI OD;
+                   (trims > 0 AND last = 1 | TRUE | strided (r, a OF ix, depth + 1))
+                 ELIF o = io_ld THEN
+                   INT tr = up (r, a OF ix); INT k = b OF ix;
+                   INT g = (tr >= 1 | (k >= 1 AND k <= nslots OF routines[tr] | sbase[tr] + k | 0) | 0);
+                   (g > 0 | (one_val[g] > 0 | strided (one_in[g], one_val[g], depth + 1) | FALSE) | FALSE)
+                 ELSE FALSE
+                 FI
+            FI;
+          # the operations of a map: their names in the catalogue, without sizes #
+          PROC hole_name = (INT sy) STRING: (sy >= 1 AND sy <= UPB symbols | strip_sizes (symbols[sy]) | "");
+          PROC real_binary = (STRING n) BOOL: n = "real plus" OR n = "real minus" OR n = "real times" OR n = "real div";
+          PROC mixed_binary = (STRING n) BOOL:
+            n = "int real plus" OR n = "int real minus" OR n = "int real times" OR n = "int real div"
+            OR n = "real int plus" OR n = "real int minus" OR n = "real int times" OR n = "real int div";
+          PROC real_unary = (STRING n) BOOL: n = "real neg" OR n = "real abs" OR n = "real id";
+          PROC real_assigning = (STRING n) BOOL: n = "real plusab" OR n = "real minusab" OR n = "real timesab" OR n = "real divab";
+          PROC mixed_assigning = (STRING n) BOOL: n = "real int plusab" OR n = "real int minusab" OR n = "real int timesab" OR n = "real int divab";
+          PROC int_binary = (STRING n) BOOL: n = "int plus" OR n = "int minus";
+          PROC int_assigning = (STRING n) BOOL: n = "int plusab" OR n = "int minusab";
+
+          # an integral constant 1: one the lowering made (its value in c), or a denotation of the program (its text; zeros
+            before it count for nothing) #
+          PROC is_one = (Instr cx) BOOL:
+            IF a OF cx = 0 THEN c OF cx = 1
+            ELIF a OF cx >= 1 AND a OF cx <= UPB symbols THEN
+              STRING d = symbols[a OF cx]; INT q := LWB d;
+              WHILE (q < UPB d | d[q] = "0" | FALSE) DO q +:= 1 OD;
+              (q = UPB d | d[q] = "1" | FALSE)
+            ELSE FALSE
+            FI;
+          # one loop: the head label at h of routine r; marks its instructions where it is a map #
+          PROC try_map = (INT r, INT lo, INT hi, INT h) VOID:
+            BEGIN INT lab = a OF instrs[h];
+                  INT tx := h + 1; WHILE (tx <= hi | op OF instrs[tx] = io_ld OR op OF instrs[tx] = io_const | FALSE) DO tx +:= 1 OD;
+                  INT t0 = tx;   # the loop test #
+                  BOOL ok := (t0 + 1 <= hi | op OF instrs[t0] = io_loop_test AND op OF instrs[t0 + 1] = io_brfalse | FALSE);
+                  ok := (ok | a OF instrs[t0 + 1] = t0 AND c OF instrs[t0] /= 0 | FALSE);
+                  INT ex = (ok | b OF instrs[t0 + 1] | 0);   # the exit label #
+                  INT ctl = (ok | a OF instrs[t0] | 0);
+                  ok := (ok | (ctl > h AND ctl < t0 | op OF instrs[ctl] = io_ld AND a OF instrs[ctl] = 0 | FALSE) | FALSE);
+                  INT s = (ok | b OF instrs[ctl] | 0);   # the control slot #
+                  INT by = (ok | b OF instrs[t0] | 0), to = (ok | c OF instrs[t0] | 0);
+                  # the loop's own instructions behind the body: loop-more, its branch, loop-step, the store of the control, the branch back, the exit label #
+                  INT mx := t0 + 2; WHILE (mx <= hi | op OF instrs[mx] /= io_loop_more | FALSE) DO mx +:= 1 OD;
+                  INT mo = mx;
+                  ok := (ok | mo + 5 <= hi | FALSE);
+                  PROC is_ctrl = (INT x) BOOL: (x > h AND x < mo | (op OF instrs[x] = io_ld | a OF instrs[x] = 0 AND b OF instrs[x] = s | FALSE) | FALSE);
+                  # x and y are the same value: one instruction, or loads of one slot the loop does not store (its only store is the control's) #
+                  PROC same = (INT x, INT y) BOOL:
+                    IF x = y THEN TRUE
+                    ELIF (x >= 1 AND x <= ni | y >= 1 AND y <= ni | FALSE) THEN
+                      (op OF instrs[x] = io_ld AND op OF instrs[y] = io_ld | a OF instrs[x] = a OF instrs[y] AND b OF instrs[x] = b OF instrs[y] AND NOT (a OF instrs[x] = 0 AND b OF instrs[x] = s) | FALSE)
+                    ELSE FALSE
+                    FI;
+                  IF ok THEN
+                    Instr more = instrs[mo], brm = instrs[mo + 1], step = instrs[mo + 2], stc = instrs[mo + 3], back = instrs[mo + 4], exl = instrs[mo + 5];
+                    ok := is_ctrl (a OF more) AND same (b OF more, by) AND same (c OF more, to)
+                          AND op OF brm = io_brfalse AND a OF brm = mo AND b OF brm = ex
+                          AND op OF step = io_loop_step AND a OF step = a OF more AND same (b OF step, by)
+                          AND op OF stc = io_st AND a OF stc = 0 AND b OF stc = s AND c OF stc = mo + 2
+                          AND op OF back = io_br AND a OF back = lab
+                          AND op OF exl = io_label AND a OF exl = ex
+                  FI;
+                  # the step: the constant 1 or a value the engine tests; a constant of another value is no map #
+                  IF ok THEN
+                    IF (by >= 1 AND by <= ni | op OF instrs[by] = io_const | FALSE) THEN ok := is_one (instrs[by])
+                    ELIF (by >= 1 AND by <= ni | op OF instrs[by] = io_ld | FALSE) THEN
+                      # the lowering keeps the step in a slot it gives the constant once (without the optimiser): the same verdict #
+                      INT tr = up (r, a OF instrs[by]); INT k = b OF instrs[by];
+                      INT g = (tr >= 1 | (k >= 1 AND k <= nslots OF routines[tr] | sbase[tr] + k | 0) | 0);
+                      IF (g > 0 | one_const[g] > 0 | FALSE) THEN ok := is_one (instrs[one_const[g]]) FI
+                    FI
+                  FI;
+                  # the head: loads and constants, invariant but the control #
+                  INT nvalues := 0, nslices := 0, nstores := 0;
+                  IF ok THEN
+                    cls[h] := maps_head;
+                    FOR x FROM h + 1 TO t0 - 1 DO cls[x] := (is_ctrl (x) | maps_ctrl | maps_inv) OD;
+                    cls[t0] := cls[t0 + 1] := maps_none
+                  FI;
+                  # the class of an operand: one of before the loop is invariant (it dominates the loop), one in the loop has its own #
+                  PROC cl = (INT x) INT: (x < 1 | 0 |: x < h | maps_inv |: x <= mo | cls[x] | 0);
+                  PROC invariant = (INT x) BOOL: cl (x) = maps_inv;
+                  PROC lane_operand = (INT x, BOOL integral) BOOL:   # a value of the turn, an invariant, or the control where integers are wanted #
+                    (cl (x) = maps_value OR cl (x) = maps_inv | lane (mode OF instrs[x]) |: cl (x) = maps_ctrl | integral | FALSE);
+                  FOR k FROM t0 + 2 TO mo - 1 WHILE ok DO
+                    Instr in = instrs[k]; INT op = op OF in; INT m = mode OF in;
+                    INT got =
+                      IF op = io_ld THEN (is_ctrl (k) | maps_ctrl | (a OF in = 0 AND b OF in = s | 0 | maps_inv))
+                      ELIF op = io_const THEN (lane (m) | maps_inv | 0)
+                      ELIF op = io_void THEN maps_none
+                      ELIF op = io_widen THEN (is_real (m) AND is_int (mode OF instrs[a OF in]) | (invariant (a OF in) | maps_inv | 0) | 0)
+                      ELIF op = io_slice THEN
+                        INT rm = row_of (mode OF instrs[a OF in]);
+                        INT nd = (rm > 0 | dims_of (rm) | 0);
+                        BOOL good := rm > 0 AND invariant (a OF in) AND (rm > 0 | lane (kid (rm)) | FALSE);
+                        good := (good | lane (m) OR name_of_lane (m) | FALSE);
+                        good := (good | NOT strided (r, a OF in, 0) | FALSE);
+                        INT q := b OF in, nsub := 0, nctl := 0, ctl_at := 0;
+                        WHILE (good | q < b OF in + c OF in | FALSE) DO
+                          IF extra[q] /= 1 THEN good := FALSE
+                          ELSE INT v = extra[q + 1]; nsub +:= 1;
+                               IF cl (v) = maps_ctrl THEN nctl +:= 1; ctl_at := nsub ELIF NOT (invariant (v) | is_int (mode OF instrs[v]) | FALSE) THEN good := FALSE FI;
+                               q +:= 2
+                          FI
+                        OD;
+                        # the control in the last dimension: in another the stride is that of a column (the review's finding 3) #
+                        IF good AND nsub = nd AND nctl = 1 AND ctl_at = nd THEN nslices +:= 1; (name_of_lane (m) | maps_name | maps_value) ELSE 0 FI
+                      ELIF op = io_deref THEN
+                        INT x = a OF in; INT rf = (kind (mode OF instrs[x]) = mk_ref | kid (mode OF instrs[x]) | 0);
+                        IF cl (x) = maps_name THEN maps_value
+                        ELIF NOT invariant (x) OR rf = 0 THEN 0
+                        ELIF kind (rf) = mk_row OR kind (rf) = mk_ref THEN maps_inv   # a row's descriptor, a name: no element is one #
+                        ELIF lane (rf) AND variable_name (r, x) THEN maps_inv
+                        ELSE 0
+                        FI
+                      ELIF op = io_assign THEN
+                        INT x = a OF in, v = b OF in;
+                        BOOL good = (cl (x) = maps_name AND v >= 1 | name_of_lane (mode OF instrs[x]) | FALSE);
+                        IF (good | canonical (t, kid (mode OF instrs[x])) = canonical (t, mode OF instrs[v]) | FALSE) THEN
+                          (lane_operand (v, is_int (mode OF instrs[v])) | (nstores +:= 1; maps_name) | 0)
+                        ELSE 0 FI
+                      ELIF op = io_hole THEN
+                        STRING n = hole_name (a OF in); INT na = c OF in;
+                        INT x = (na >= 1 | extra[b OF in] | 0), y = (na >= 2 | extra[b OF in + 1] | 0);
+                        # (a size in the name, LONG or SHORT, has modes of that size, which are no lanes: the modes decide) #
+                        IF real_binary (n) THEN (na = 2 AND is_real (m) | (lane_operand (x, FALSE) AND lane_operand (y, FALSE) | maps_value | 0) | 0)
+                        ELIF mixed_binary (n) THEN
+                          # the integral operand is invariant: the engine widens it once #
+                          BOOL int_first = (UPB n >= 3 | n[1 : 3] = "int" | FALSE);
+                          INT iv = (int_first | x | y), rv = (int_first | y | x);
+                          (na = 2 AND is_real (m) | (invariant (iv) AND lane_operand (rv, FALSE) | maps_value | 0) | 0)
+                        ELIF real_unary (n) THEN (na = 1 AND is_real (m) | (lane_operand (x, FALSE) | maps_value | 0) | 0)
+                        ELIF real_assigning (n) THEN
+                          (na = 2 | (cl (x) = maps_name AND lane_operand (y, FALSE) | (is_real (kid (mode OF instrs[x])) | (nstores +:= 1; maps_name) | 0) | 0) | 0)
+                        ELIF mixed_assigning (n) THEN
+                          (na = 2 | (cl (x) = maps_name AND invariant (y) | (is_real (kid (mode OF instrs[x])) | (nstores +:= 1; maps_name) | 0) | 0) | 0)
+                        ELIF int_binary (n) THEN (na = 2 AND is_int (m) | (lane_operand (x, TRUE) AND lane_operand (y, TRUE) | maps_value | 0) | 0)
+                        ELIF n = "int neg" THEN (na = 1 AND is_int (m) | (lane_operand (x, TRUE) | maps_value | 0) | 0)
+                        ELIF int_assigning (n) THEN
+                          (na = 2 | (cl (x) = maps_name AND lane_operand (y, TRUE) | (is_int (kid (mode OF instrs[x])) | (nstores +:= 1; maps_name) | 0) | 0) | 0)
+                        ELSE 0
+                        FI
+                      ELSE 0
+                      FI;
+                    IF got = 0 THEN ok := FALSE
+                    ELSE cls[k] := got;
+                         IF got = maps_value OR (got = maps_inv AND lane (m)) THEN nvalues +:= 1 FI
+                    FI
+                  OD;
+                  ok := (ok | nstores >= 1 AND nvalues <= map_values_max AND nslices <= map_slices_max | FALSE);
+                  IF ok THEN FOR x FROM mo TO mo + 4 DO cls[x] := maps_none OD
+                  ELSE FOR x FROM h TO (mo + 4 <= hi | mo + 4 | hi) DO cls[x] := 0 OD
+                  FI
+            END;
+          FOR r TO nr DO
+            INT lo = first OF routines[r], hi = first OF routines[r] + count OF routines[r] - 1;
+            FOR h FROM lo TO hi DO
+              IF op OF instrs[h] = io_label THEN try_map (r, lo, hi, h) FI
+            OD
+          OD;
+          cls[1 : ni]
+    END;
+
   COMMENT the passes, then the small routines inlined (recursively: a call inside a copied body is copied too, four levels deep;
     the budget is judged on bodies the passes have already reduced), then the passes over the result COMMENT
   PUB PROC optimise = (IrUnit u0, ModeTable t, [] STRING symbols, INT level, INT inline_budget, INT inline_depth, INT inline_growth) IrUnit:

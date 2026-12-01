@@ -1,0 +1,9 @@
+> > > > > input 5:1:29: error F-real-exception: real overflow in task main
+> 10000000001.0 10000000001.0 10000000001.0 .0 .0
+> > input 7:1:28: error F-division-by-zero: real division by zero in task main
+> 2.0 .0 .0
+> > > > input 11:1:29: error F-integral-overflow: integral overflow in + in task main
+> 9 10 9223372036854775807 11
+> input 12:1:17: error F-bounds: index outside the bounds of the row in task main
+> 3.0 3.0
+> 

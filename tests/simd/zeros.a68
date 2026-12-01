@@ -1,0 +1,12 @@
+COMMENT X171: the signs of zeros through maps, without the real check (zeros.flags): a packed lane gives what a turn gives,
+  monadic minus by the sign bit (a zero of either sign), a sum of zeros the positive zero, ABS a positive zero.  The sign
+  of a zero shows in 1.0 / y < 0.0 alone. COMMENT
+BEGIN
+  [1 : 9] REAL x, y, z, w;
+  FOR i TO 9 DO x[i] := 0.0 OD;   { map }
+  x[2] := -0.0; x[3] := 1.0; x[5] := -1.0;
+  FOR i TO 9 DO y[i] := -x[i] OD;   { map }
+  FOR i TO 9 DO z[i] := x[i] * -1.0 + 0.0 OD;   { map }
+  FOR i TO 9 DO w[i] := ABS x[i] - x[i] * 0.0 OD;   { map }
+  FOR i TO 9 DO print ((1.0 / y[i] < 0.0, 1.0 / z[i] < 0.0, 1.0 / w[i] < 0.0, " ", fixed (y[i], 0, 1), new_line)) OD
+END

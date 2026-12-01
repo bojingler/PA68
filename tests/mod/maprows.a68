@@ -1,0 +1,12 @@
+COMMENT (X171, the review of X171a) a module whose variable a row of its own holds as well (the name rowed): the program's
+  loops read the variable once for all their turns and store into the row (tests/mod/maps_rowed.a68) COMMENT
+MODULE Maprows =
+DEF
+  PUB INT mn = 13;
+  PUB [1 : mn] REAL mx, my;
+  PUB REAL mk := 1.5;
+  PUB REF [] REAL mr = mk;
+  PUB PROC fill = VOID: FOR i TO mn DO mx[i] := i * 0.5; my[i] := 0.0 OD;
+  PUB PROC scale = (REAL c) VOID: FOR i TO mn DO my[i] := mx[i] * c + mk OD;
+  SKIP
+FED

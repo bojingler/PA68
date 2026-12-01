@@ -1,0 +1,8 @@
+COMMENT X171: a map over a row whose name is NIL is not taken packed: the scalar loop runs and fails at its first turn,
+  where the row is sliced. COMMENT
+BEGIN
+  REF [] REAL nothing = NIL;
+  print (("before", new_line));
+  FOR i TO 9 DO nothing[i] := 1.0 OD;   { map }
+  print (("not reached", new_line))
+END

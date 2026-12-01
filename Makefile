@@ -57,7 +57,7 @@ SEMA_DEPS    := $(S0)/modes.o $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.
 
 vpath %.a68 src/sysio src/lex src/boot src/syntax src/sema src/ir src/engine src/backend src/driver rt/core
 
-.PHONY: all stage0 runtime check-level check-baseline check-simd check-operators check-install chartables realconsts version check-version check check-one check-two print-checks check-generated check-dispatch check-limits check-start check-options check-skill check-codes check-writes check-repl check-sep check-septime check-jit check-jit-corpus check-math check-ffi fuzz-ffi check-workers check-par fuzz-par check-modgen fuzz-mod check-modlife fuzz-modlife fuzz-trims check-mcts check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf classification check-purity check-fp check-fp-stage1 check-lib clean
+.PHONY: all stage0 runtime check-maps check-level check-baseline check-simd check-operators check-install chartables realconsts version check-version check check-one check-two print-checks check-generated check-dispatch check-limits check-start check-options check-skill check-codes check-writes check-repl check-sep check-septime check-jit check-jit-corpus check-math check-ffi fuzz-ffi check-workers check-par fuzz-par check-modgen fuzz-mod check-modlife fuzz-modlife fuzz-trims check-mcts check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf classification check-purity check-fp check-fp-stage1 check-lib clean
 all: stage0 runtime
 stage0: $(addprefix $(S0)/,$(PROGRAMS)) $(O)/share/pa68/level | $(O)/share/pa68/prelude $(O)/share/pa68/lib
 # (X134) the build directory has an installation's layout where its tools look for their standard prelude: from
@@ -129,7 +129,8 @@ $(S0)/cheader.o:
 $(S0)/cgen.o: $(S0)/cabi.o $(S0)/ir.o $(SEMA_DEPS) $(S0)/numtext.o $(S0)/bignum.o $(S0)/widenum.o $(S0)/cheader.o $(S0)/sysio.o
 $(S0)/targets.o:
 $(S0)/cabi.o: $(SEMA_DEPS)
-$(S0)/amdsysv.o: $(S0)/cabi.o $(S0)/targets.o $(S0)/ir.o $(SEMA_DEPS) $(S0)/numtext.o $(S0)/bignum.o $(S0)/widenum.o $(S0)/opt.o $(S0)/sysio.o
+$(S0)/amdmaps.o:
+$(S0)/amdsysv.o: $(S0)/amdmaps.o $(S0)/cabi.o $(S0)/targets.o $(S0)/ir.o $(SEMA_DEPS) $(S0)/numtext.o $(S0)/bignum.o $(S0)/widenum.o $(S0)/opt.o $(S0)/sysio.o
 $(S0)/native.o: $(S0)/amdsysv.o $(S0)/cabi.o $(S0)/targets.o $(S0)/ir.o $(SEMA_DEPS) $(S0)/sysio.o
 $(S0)/interp.o: $(S0)/cabi.o $(S0)/values.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/platform.o $(S0)/foreigncalls.o $(S0)/widenum.o $(S0)/ir.o $(SEMA_DEPS) $(S0)/sysio.o $(S0)/realmath.o
 FRONT_OBJS := $(S0)/opt.o $(S0)/lower.o $(S0)/ir.o $(S0)/effects.o $(S0)/primitives.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS)
@@ -168,9 +169,9 @@ $(S0)/pa68ir: $(S0)/pa68ir.o $(S0)/targets.o $(S0)/opt.o $(S0)/cabi.o $(S0)/lowe
 $(S0)/pa68run: $(S0)/pa68run.o $(S0)/targets.o $(S0)/cabi.o $(S0)/interp.o $(S0)/values.o $(S0)/widenum.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/realmath.o $(S0)/platform.o $(S0)/foreigncalls.o $(FRONT_OBJS) $(S0)/driver.o $(S0)/sysio.o $(RT)/pa68ffi.o $(RT)/pa68platform.o
 > $(GA68) $(GA68FLAGS) $^ -ldl -rdynamic -o $@
 # the interactive engine hosts the JIT (X6b): the runtime is linked in, its entry points and thread-local state exported to the loaded objects
-$(S0)/pa68i: $(S0)/pa68i.o $(S0)/native.o $(S0)/amdsysv.o $(S0)/cabi.o $(S0)/targets.o $(S0)/interp.o $(S0)/values.o $(S0)/widenum.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/realmath.o $(S0)/platform.o $(S0)/foreigncalls.o $(FRONT_OBJS) $(S0)/jit.o $(S0)/driver.o $(S0)/sysio.o $(RT)/pa68host.o $(RT)/libpa68rt.a $(RT)/libpa68sys.a
+$(S0)/pa68i: $(S0)/pa68i.o $(S0)/native.o $(S0)/amdsysv.o $(S0)/amdmaps.o $(S0)/cabi.o $(S0)/targets.o $(S0)/interp.o $(S0)/values.o $(S0)/widenum.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/realmath.o $(S0)/platform.o $(S0)/foreigncalls.o $(FRONT_OBJS) $(S0)/jit.o $(S0)/driver.o $(S0)/sysio.o $(RT)/pa68host.o $(RT)/libpa68rt.a $(RT)/libpa68sys.a
 > $(GA68) $(GA68FLAGS) $(filter-out %.a %/pa68start.o,$^) -Wl,--whole-archive $(RT)/libpa68rt.a -Wl,--no-whole-archive $(RT)/libpa68sys.a $(RT)/pa68start.o -lm -lpthread -ldl -rdynamic -o $@
-$(S0)/pa68c: $(S0)/pa68c.o $(S0)/interfaces.o $(S0)/cgen.o $(S0)/native.o $(S0)/amdsysv.o $(S0)/cabi.o $(S0)/targets.o $(S0)/cheader.o $(S0)/widenum.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/platform.o $(FRONT_OBJS) $(S0)/driver.o $(S0)/sysio.o
+$(S0)/pa68c: $(S0)/pa68c.o $(S0)/interfaces.o $(S0)/cgen.o $(S0)/native.o $(S0)/amdsysv.o $(S0)/amdmaps.o $(S0)/cabi.o $(S0)/targets.o $(S0)/cheader.o $(S0)/widenum.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/platform.o $(FRONT_OBJS) $(S0)/driver.o $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
 # every program of the bootstrap stage gives itself the stack it needs when it starts (src/sysio/ownstack.c, X91): a tool
 # started by hand has the 8 MiB of a shell, under which the compiled session ended before its first input and the
@@ -345,6 +346,11 @@ check-ffi: runtime $(S0)/pa68run $(S0)/pa68i $(RT)/libpa68ffitest.so
 > python3 tests/tools/ffi-check.py --build $(S0) --flags "$(FFI_FLAGS)" --character tests/ffi/badchar_object.a68
 > python3 tests/tools/ffi-check.py --build $(S0) --flags "$(FFI_FLAGS)" --reference-fails "two modes" tests/ffi/twomodes.a68
 > python3 tests/tools/ffi-gen.py --build $(S0) --seed 1 --count 24 --jobs 24
+# (X171, the review of X171a) a packed loop in one constituent while the other's group fails: the pool holds the collector's
+# flag up for the cancellation, and the packed loop's poll calls the collector at most once a turn, so it ends within its
+# time (a poll that called it at every look took the twenty seconds of the other member's limit), at 4 and 128 workers
+> for w in 4 128; do for o in "" "--opt"; do PA68_WORKERS=$$w python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus \
+>   --flags "$(FFI_FLAGS) $$o" --own tests/ffi/fail_maps_stall.a68 --jobs 1 --timeout 10 || exit 1; done; done
 # generated calls of C functions (tests/tools/ffi-gen.py, V4): for every seed a C library of functions with random signatures, a
 # program that calls them and a C program that makes the same calls, whose output every engine must print; a
 # disagreement is kept under $(FUZZ_OUT)/ffi. check-ffi runs 24 seeds, a validation 60, `make fuzz-ffi SEED=n COUNT=n` any
@@ -395,6 +401,8 @@ MOD_TESTS := tests/mod/fail_before_module.a68 tests/mod/fail_prelude_jump.a68 te
 # (X165) the hints of an identifier or a mode indication that is not declared, from the index of a library of its own and
 # from the installation's; the libraries the first two find are in subdirectories (tests/mod/ownlib, handmade, shadow)
 MOD_TESTS += tests/mod/fail_hint_own.a68 tests/mod/fail_hint_shadowed.a68 tests/mod/hint_own_taken.a68
+# (X171, the review of X171a) loops over a module's rows that read its variable once, which one row holds as well
+MOD_TESTS += tests/mod/maps_rowed.a68
 # the tables of the characters (rt/lib/chartables.a68, the module CHARTABLES) are generated from the Unicode Character
 # Database of the version UCD_VERSION in the prerequisite cache (contrib/download_prerequisites --only ucd);
 # check-lib verifies the text is the generated one and compares what the modules say of every code point with the
@@ -715,7 +723,7 @@ ALL_MODULES := rt/prelude/standard.a68 rt/prelude/ga68compat.a68 src/sysio/hostt
                src/backend/targets.a68 src/syntax/skeleton.a68 src/syntax/parser.a68 src/syntax/compilation.a68 src/sema/modes.a68 src/sema/ident.a68 \
                src/sema/coerce.a68 src/sema/scope.a68 src/sema/primitives.a68 src/sema/effects.a68 src/ir/ir.a68 src/backend/cabi.a68 src/ir/lower.a68 src/ir/opt.a68 src/sysio/platform_pa68.a68 src/sysio/foreigncalls.a68 rt/prelude/jit_pa68.a68 rt/core/bignum.a68 rt/core/realmath.a68 rt/core/realmathl.a68 rt/core/numtext.a68 \
                src/engine/widenum.a68 src/engine/values.a68 src/engine/interp.a68 src/backend/cheader.a68 src/backend/cgen.a68 \
-               src/backend/amdsysv.a68 src/backend/native.a68 src/backend/interfaces.a68 src/driver/driver.a68
+               src/backend/amdmaps.a68 src/backend/amdsysv.a68 src/backend/native.a68 src/backend/interfaces.a68 src/driver/driver.a68
 # (X134) the units of the standard environment among them, given with --standard where they stand
 STANDARD_UNITS := rt/prelude/standard.a68 rt/prelude/ga68compat.a68 rt/prelude/jit_pa68.a68
 ALL_PRELUDES := $(foreach m,$(ALL_MODULES),$(if $(filter $(m),$(STANDARD_UNITS)),--standard,--prelude) $(m))
@@ -824,7 +832,7 @@ check-version: stage0 runtime
 # target is placed by what the halves take (V11: in a validation the first took 12 minutes and the second 6 until
 # check-lib went to the second).
 CHECKS_ONE := check-style check-version check-prelude check-generated check-dispatch check-limits check-start check-level check-baseline check-simd check-options check-skill check-codes check-writes check-ffi check-repl check-jit check-mcts check-dwarf check-purity check-fuzz
-CHECKS_TWO := check-install check-lex check-boot check-syntax check-modes check-ident check-coerce check-operators check-scope check-effects check-ir check-run check-self check-c check-native check-native-run check-par check-modgen check-modlife check-sep check-gc check-fp check-opt check-lib
+CHECKS_TWO := check-install check-lex check-boot check-syntax check-modes check-ident check-coerce check-operators check-scope check-effects check-ir check-run check-self check-c check-native check-native-run check-maps check-par check-modgen check-modlife check-sep check-gc check-fp check-opt check-lib
 check: $(CHECKS_ONE) $(CHECKS_TWO)
 check-one: $(CHECKS_ONE)
 check-two: $(CHECKS_TWO)
@@ -888,6 +896,47 @@ check-self: $(S0)/pa68ir $(S0)/pa68run $(S0)/pa68parse
 check-self-run: $(S0)/pa68ir $(S0)/pa68run $(S0)/pa68parse
 > python3 tests/tools/self-check.py --build $(S0) --run --modules $(ALL_MODULES)
 
+# (X171) maps: FOR loops whose turns are independent (OPT.map_classes), written packed by the native emitter (AMDMAPS) at
+# every level: which loops of tests/simd/maps.a68 are packed and in which form (packs-check), what instructions a level's
+# texts hold (levels-check, over the programs of tests/simd and tests/run), the programs of tests/simd on every engine and
+# at every level with and without the optimiser, the parallel loop of maps under the collector's stress mode at 1, 4 and
+# 128 workers, the level of a build (a copy of the compiler beside a share/pa68/level of its own: generic is that level),
+# x86-64-v4 where the file is missing (D105, its second addendum: the floor is then v4, and a compilation for zen5 has no
+# start check), the start check of a program compiled for a level above the build's (the copy at x86-64-v3, linked
+# without the build's own floor check, which runs first and would answer for a build of v4; PA68_ISA lowers the
+# processor's level, x170), and what a map gains against its scalar twin (mapcost-check).  The AVX-512 forms run where
+# the processor has x86-64-v4 (the start check says so otherwise).  Its programs are made in $(O)/maps: an object in
+# stage0 or rt is the build's (x170's floor-check makes them again for the other level)
+check-maps: $(S0)/pa68c $(S0)/pa68run $(S0)/pa68i runtime
+> mkdir -p $(O)/maps
+> python3 tests/tools/levels-check.py --self-test --compiler x --level x86-64
+> for c in x86-64:SSE2 x86-64-v3:AVX2 x86-64-v4:AVX2 zen5:AVX-512; do for o in "" "--opt"; do \
+>   python3 tests/tools/packs-check.py --form $${c#*:} --compiler "$(S0)/pa68c --native --standard rt/prelude/standard.a68 --cpu=$${c%%:*} $$o" tests/simd/maps.a68 || exit 1; done; done
+> mkdir -p $(O)/maps/lvl/bin $(O)/maps/lvl/share/pa68 && cp $(S0)/pa68c $(O)/maps/lvl/bin/pa68c && ln -sfn $(CURDIR)/rt/prelude $(O)/maps/lvl/share/pa68/prelude
+> printf 'x86-64\n' > $(O)/maps/lvl/share/pa68/level && python3 tests/tools/packs-check.py --form SSE2 --compiler "$(O)/maps/lvl/bin/pa68c --native" tests/simd/maps.a68
+> printf 'x86-64-v4\n' > $(O)/maps/lvl/share/pa68/level && python3 tests/tools/packs-check.py --form AVX2 --compiler "$(O)/maps/lvl/bin/pa68c --native" tests/simd/maps.a68
+> rm -f $(O)/maps/lvl/share/pa68/level && $(O)/maps/lvl/bin/pa68c --native --cpu=zen5 tests/simd/maps_par.a68 -o $(O)/maps/nolevel.s < /dev/null \
+>   && if grep -q level_check $(O)/maps/nolevel.s; then echo "check-maps: without a level file the build is taken below x86-64-v4"; exit 1; fi
+> printf 'x86-64-v3\n' > $(O)/maps/lvl/share/pa68/level && python3 tests/tools/packs-check.py --form AVX2 --compiler "$(O)/maps/lvl/bin/pa68c --native" tests/simd/maps.a68
+> python3 tests/tools/levels-check.py --jobs 16 --level x86-64 --compiler "$(S0)/pa68c --native --standard rt/prelude/standard.a68 --cpu=x86-64" tests/simd/*.a68 tests/run/*.a68
+> python3 tests/tools/levels-check.py --jobs 16 --level x86-64-v3 --compiler "$(S0)/pa68c --native --standard rt/prelude/standard.a68 --cpu=x86-64-v3" tests/simd/*.a68 tests/run/*.a68
+> for c in x86-64-v4 zen5; do python3 tests/tools/levels-check.py --jobs 16 --level x86-64-v4 --compiler "$(S0)/pa68c --native --standard rt/prelude/standard.a68 --cpu=$$c" tests/simd/*.a68 tests/run/*.a68 || exit 1; done
+> $(O)/maps/lvl/bin/pa68c --native --cpu=zen5 tests/simd/maps_par.a68 -o $(O)/maps/v4.s < /dev/null && grep -q level_check $(O)/maps/v4.s \
+>   && $(CC) -c $(O)/maps/v4.s -o $(O)/maps/v4.o && $(CC) $(O)/maps/v4.o $(RT)/pa68main.o $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(O)/maps/v4
+> PA68_ISA=avx2 $(O)/maps/v4 > $(O)/maps/v4.out 2> $(O)/maps/v4.err < /dev/null; st=$$?; \
+>   if [ $$st = 70 ] && grep -qx "pa68: error F-implementation: the program was compiled for x86-64-v4 and the processor has x86-64-v3" $(O)/maps/v4.err && [ ! -s $(O)/maps/v4.out ]; \
+>   then echo "check-maps: a program for x86-64-v4 on a processor of x86-64-v3 ends with status 70 and says why"; \
+>   else echo "check-maps: the start check of a program for x86-64-v4 failed (status $$st)"; cat $(O)/maps/v4.err; exit 1; fi
+> for e in pa68run pa68i pa68crun pa68jrun; do \
+>   python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 \
+>     --own tests/simd/*.a68 --jobs 4 --timeout 600 || exit 1; done
+> levels="x86-64 x86-64-v3"; if $(O)/maps/v4 > /dev/null 2>&1 < /dev/null; then levels="$$levels zen5"; else echo "check-maps: this processor has no x86-64-v4: the AVX-512 forms are not run"; fi; \
+>   for c in $$levels; do for o in "" "--opt"; do \
+>     python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68 --cpu=$$c $$o" \
+>       --gnu-prelude rt/prelude/ga68compat.a68 --own tests/simd/*.a68 --jobs 4 --timeout 600 || exit 1; done; done
+> for w in 1 4 128; do for o in "" "--opt"; do PA68_GC=stress PA68_WORKERS=$$w python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus \
+>   --flags "--standard rt/prelude/standard.a68 $$o" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/simd/maps_par.a68 --jobs 1 --timeout 600 || exit 1; done; done
+> python3 tests/tools/mapcost-check.py --nc "$(S0)/pa68nc --standard rt/prelude/standard.a68" --pa68c "$(S0)/pa68c --native --standard rt/prelude/standard.a68"
 check-run: $(S0)/pa68run
 > python3 tests/tools/run-check.py --engine $(S0)/pa68run --prereq $(PREREQ) --flags "--standard rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/run/corpus-allow.txt --own tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68 --jobs $(CHECK_JOBS)

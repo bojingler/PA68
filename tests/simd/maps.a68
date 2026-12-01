@@ -1,0 +1,101 @@
+COMMENT X171: loops that the native emitter writes packed (maps: FOR loops whose turns are independent), and loops
+  that are no map.  The mark on the line of a loop says which (tests/tools/packs-check.py reads it from the native text
+  at every level); every value printed is exact in binary64, so the engines agree bit for bit and the expected output
+  is worked out apart (tests/simd/maps.py).  The lengths run from 0 to 19: both sides of two, four and eight lanes.  The
+  review of X171a: an element stored and read again in a turn under the same row and subscript is a map (the read takes the
+  stored value); rows whose stride their mode decides (a field of a row of structures, a column) are none; a row given
+  to a routine has its stride tested at run time, and a read behind a store under another name of the same row is
+  sent to the scalar loop. COMMENT
+BEGIN
+  PROC total = ([] REAL r) REAL: BEGIN REAL s := 0.0; FOR i FROM LWB r TO UPB r DO s := s + i * r[i] OD; s END;   { no map }
+  PROC itotal = ([] INT r) INT: BEGIN INT s := 0; FOR i FROM LWB r TO UPB r DO s := s + i * r[i] OD; s END;   { no map }
+  PROC axpy = (REAL a, [] REAL x, REF [] REAL y) VOID: FOR i FROM LWB y TO UPB y DO y[i] +:= a * x[i] OD;   { map }
+  PROC every = (INT step, REF [] REAL y) VOID: FOR i FROM LWB y BY step TO UPB y DO y[i] := y[i] + 0.5 OD;   { map }
+  PROC show = (INT n, STRING what, REAL v) VOID: print ((whole (n, 0), " ", what, " ", fixed (v, 0, 4), new_line));
+  REAL a = 1.5, b = 0.25;
+  INT k := 3;
+  FOR n FROM 0 TO 19 DO
+    [1 : n] REAL x, y;
+    FOR i TO n DO x[i] := i OD;   { no map }
+    FOR i TO n DO y[i] := a * x[i] + b OD;   { map }
+    show (n, "axb", total (y));
+    HEAP [1 : n] REAL hx, hy;
+    FOR i TO n DO hx[i] := x[i] OD;   { map }
+    FOR i TO n DO hy[i] := hx[i] / 4.0 - a OD;   { map }
+    show (n, "heap", total (hy));
+    FOR i TO n DO y[i] +:= x[i] OD;   { map }
+    FOR i TO n DO y[i] -:= 0.5 OD;   { map }
+    FOR i TO n DO y[i] *:= 2.0 OD;   { map }
+    FOR i TO n DO y[i] /:= 4.0 OD;   { map }
+    show (n, "update", total (y));
+    FOR i TO n DO y[i] := ABS (x[i] - 5.0) + -x[i] OD;   { map }
+    show (n, "abs", total (y));
+    FOR i TO n DO y[i] := x[i] * k + (k - x[i]) OD;   { map }
+    show (n, "mixed", total (y));
+    REF [] REAL off = x[2 : n];
+    FOR i FROM LWB off TO UPB off DO off[i] := -off[i] * 0.5 OD;   { map }
+    show (n, "trim", total (x));
+    FOR i TO n DO x[i] := i OD;   { no map }
+    REF [] REAL ahead = x[2 : n];
+    FOR i TO n - 1 DO ahead[i] := x[i] * 2.0 OD;   { map }
+    show (n, "cascade", total (x));
+    FOR i TO n - 1 DO x[i] := ahead[i] * 2.0 OD;   { map }
+    show (n, "behind", total (x));
+    FOR i TO n DO x[i] := i OD;   { no map }
+    FOR i TO n DO x[i] := x[i] + 1.0; y[i] := x[i] * 2.0 OD;   { map }
+    show (n, "two", total (x) + total (y));
+    REF [] REAL z = y;
+    FOR i TO n DO z[i] := y[i] + 1.0 OD;   { map }
+    REF [] REAL v := x;
+    FOR i TO n DO v[i] := v[i] * 2.0 OD;   { map }
+    show (n, "names", total (x) + total (y));
+    axpy (0.5, x, y);
+    every (1, y);
+    every (2, y);
+    show (n, "routines", total (y));
+    [1 : 3, 1 : n] REAL m;
+    FOR i TO 3 DO FOR j TO n DO m[i, j] := i - j OD OD;   { no map }
+    FOR j TO n DO m[2, j] := m[1, j] + m[3, j] * 0.5 OD;   { map }
+    IF n > 0 THEN FOR i TO 3 DO m[i, n] := 0.25 OD FI;   { no map }
+    show (n, "matrix", total (m[2, ]) + (n > 0 | total (m[, n]) | 0.0));
+    REAL acc := 0.0;
+    FOR i TO n DO y[i] := x[i] * 2.0; acc := acc + y[i] OD;   { no map }
+    FOR i BY 2 TO n DO y[i] := y[i] + 1.0 OD;   { no map }
+    IF n >= 3 THEN FOR i TO 3 DO m[i, i] := 1.0 OD FI;   { no map }
+    show (n, "more", total (y) + acc + (n >= 3 | total (m[, 1]) | 0.0));
+    [-5 : n - 6] REAL c;
+    FOR i FROM -5 TO n - 6 DO c[i] := 0.0 OD;   { map }
+    FOR i FROM -5 TO n - 6 DO c[i] := c[i] - 2.0 OD;   { map }
+    show (n, "below", total (c));
+    [1 : n] INT p, q;
+    FOR i TO n DO p[i] := i OD;   { map }
+    FOR i TO n DO q[i] := p[i] + p[i] - i OD;   { map }
+    FOR i TO n DO q[i] := -q[i] OD;   { map }
+    FOR i TO n DO q[i] +:= 100 OD;   { map }
+    FOR i TO n DO q[i] -:= p[i] OD;   { map }
+    print ((whole (n, 0), " ints ", whole (itotal (q), 0), new_line));
+    FOR i TO n DO q[i] := p[i] * k OD;   { no map }
+    FOR i TO n DO y[i] := p[i] * 0.5 OD;   { no map }
+    FOR i TO n DO x[i] OD;   { no map }
+    FOR i FROM 2 TO n DO y[i] := y[i - 1] OD;   { no map }
+    FOR i TO n DO y[i] := sqrt (x[i]) OD;   { no map }
+    FOR i TO n DO y[i] := (x[i] > 3.0 | x[i] | 0.0) OD;   { no map }
+    FOR i TO n WHILE x[i] > 2.0 DO y[i] := 1.0 OD;   { no map }
+    IF n > 0 THEN REF REAL first = y[1]; FOR i TO n DO x[i] := first + 1.0 OD FI;   { no map }
+    show (n, "none", total (x) + total (y) + itotal (q));
+    [1 : n] REAL fx, fy; FOR i TO n DO fx[i] := i OD;   { no map }
+    FOR i TO n DO fy[i] := fx[i] * 0.5; fx[i] := fy[i] * 0.25 + 1.0 OD;   { map }
+    [1 : n] INT fp, fq; FOR i TO n DO fp[i] := i OD;   { map }
+    FOR i TO n DO fq[i] := fp[i] + 1; fp[i] := fq[i] - 1 OD;   { map }
+    [1 : n] STRUCT (REAL f, g) s2; FOR i TO n DO f OF s2[i] := i; g OF s2[i] := 0.5 OD;   { no map }
+    REF [] REAL fv = f OF s2, gv = g OF s2;
+    FOR i TO n DO fv[i] := gv[i] * 0.5 + fv[i] OD;   { no map }
+    IF n > 0 THEN REF [] REAL col = m[, 1]; FOR i TO 3 DO col[i] := col[i] + 0.5 OD FI;   { no map }
+    FOR j TO n DO m[2, j] := m[3, j] + 1.0; fy[j] := m[1, j] + fy[j] OD;   { map }
+    axpy (0.5, gv, fv);
+    REF [] REAL fz = fx;
+    FOR i TO n DO fz[i] := fy[i] * 2.0; fy[i] := fx[i] + 0.5 OD;   { map }
+    print ((whole (n, 0), " forward ", fixed (total (fx) + total (fy) + total (fv) + total (gv) + (n > 0 | total (m[, 1]) | 0.0) + total (m[2, ]), 0, 4),
+            " ", whole (itotal (fp) + itotal (fq), 0), new_line))
+  OD
+END

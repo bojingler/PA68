@@ -1,0 +1,9 @@
+COMMENT X171: a map whose range goes beyond the row's bounds is not taken packed at all: the scalar loop runs and fails
+  at the first turn outside, the twelfth. COMMENT
+BEGIN
+  [1 : 11] REAL x;
+  FOR i TO 11 DO x[i] := 1.0 OD;
+  print (("before", new_line));
+  FOR i TO 12 DO x[i] := x[i] + 1.0 OD;   { map }
+  print (("not reached", new_line))
+END

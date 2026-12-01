@@ -76,6 +76,8 @@ CHUNK Chunk
 HELPER Helper
 TEXT Text
 TARGET Target
+MAPSTEP MapStep
+MAPBUF MapBuf
 # rt/core
 BIG Big
 DECIMAL Decimal

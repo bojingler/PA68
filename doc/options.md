@@ -188,7 +188,12 @@ assertion) is checked always, and those are no names of the list: the tools took
 - `--explain-opt` (the compiler) is `--opt` with the optimiser's account on the standard error: a line for
   every routine and thing done, with its place in the source (calls copied in place, routines copied for the
   routines they are given, values forwarded, stores deleted, brackets elided).
-- `--cpu=NAME` names the processor whose facts tune the code. Known: `generic` (the default) and `zen5`.
+- `--cpu=NAME` names the processor whose facts tune the code, and the instruction set level the native text may use
+  (X171, D105; `doc/native.md`, "Packed loops"). Known: `generic` (the default: the build's level, read from
+  `share/pa68/level` beside the tools, `x86-64-v4` where the file is missing), `x86-64` (the baseline: maps
+  packed in SSE2), `x86-64-v3` (AVX2), `x86-64-v4` and `generic-v4` (AVX-512 at 256 bits: AVX2's forms), and `zen5`
+  (AVX-512 at 512 bits). A program compiled for a level above the build's checks the processor at its start and
+  ends with status 70 where it lacks the level.
 - `--tune=ITEM,...` changes single facts of that processor; it may be given several times, and later items win.
 
 | Item | What it sets | Default |
@@ -202,6 +207,7 @@ assertion) is checked always, and those are no names of the list: the tools took
 | `no-prefetch` | no hints | |
 | `distance=N` | how many bytes ahead a hint points | 128 |
 | `latency=N` | the cycles a hint has to hide | 300 |
+| `pack-from=N` | from how many turns a map takes its packed forms: the lanes at the least (2, 4 or 8), four at 512 bits (the first chunk is of 256 bits); fewer turns go one a step | the lanes, 4 at 512 bits |
 
   An unknown processor or item, or an item whose number is none, ends the tool with status 2. `pa68tune`
   measures the items in on the machine it runs on and writes them to `cpu.tune` beside the tools; the wrappers

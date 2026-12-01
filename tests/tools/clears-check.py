@@ -28,7 +28,8 @@ not cleared, where a word is cleared that the rule does not name, where a cell i
 out of order, where a store lies beyond the frame, where a frame is no multiple of sixteen bytes, where a run is
 written otherwise than the rule says (a string store for a run below the length, a loop or stores written out
 for one of the length and more), where any line of the text has a string store that is not such a run of a
-prologue, or names a register of more than 128 bits (the text stays legacy SSE; a thunk's lines too).  Anything in a prologue's clearing that is not
+prologue, or names a register of more than 128 bits (the text stays legacy SSE but in the packed forms of maps, X171; a
+thunk's lines too).  Anything in a prologue's clearing that is not
 one of the forms above ends it: a loop through another register is not read as a loop, and its cells count as
 not cleared.  The counts given (--routines, --bare, --loops, --left, --strings) must be the counts read: a routine that
 vanishes from a text is a failure too (when the prelude moves them, read why, then write the new counts into
@@ -68,7 +69,15 @@ def read_text(path):
     sizes = {}; maps = {}; pros = {}; names = {}
     lines = open(path, errors="replace").read().split("\n")
     # (any line of the text, a thunk's too: a register of more than 128 bits, a string store)
-    wide = [("line %d names a register of more than 128 bits" % (k + 1)) for k, l in enumerate(lines) if not l.startswith("#") and re.search(r"%[yz]mm\d", l)]
+    packed = set()   # (X171) the lines of the packed forms of maps, from their comment to the store of the control behind their _slow label
+    k = 0
+    while k < len(lines):
+        if lines[k].startswith("# X171 a map, packed"):
+            j = k
+            while j < len(lines) and not re.match(r"^\.LM\d+_\d+_slow:$", lines[j]): j += 1
+            packed.update(range(k, j + 3)); k = j
+        k += 1
+    wide = [("line %d names a register of more than 128 bits" % (k + 1)) for k, l in enumerate(lines) if not l.startswith("#") and k not in packed and re.search(r"%[yz]mm\d", l)]
     strings = sum(1 for l in lines if not l.startswith("#") and re.search(r"\brep\w*\s+stos", l))      # (each must be one that a prologue's clearing has by the rule)
     i = 0; n = len(lines)
     while i < n:

@@ -1,0 +1,1 @@
+fail_map_div.a68:9:29: error F-division-by-zero: real division by zero in task main
