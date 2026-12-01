@@ -1,0 +1,10 @@
+pa68 device record 1
+[device]
+name = sim m2 [asked]
+kind = gpu [asked]
+uuid = 5049a000000200000000000000000001 [asked]
+memory.total = 67108864 [asked]
+memory.kinds = M0,M2 [asked]
+shared.zero = yes [asked]
+shared.granule = 65536 [asked]
+shared.min_shared = 4096 [asked]

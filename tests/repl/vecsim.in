@@ -1,0 +1,11 @@
+REF [] INT kept = VEC [1 : 20000] INT
+FOR k TO UPB kept DO kept[k] := k * 3 OD
+PROC sum = (REF [] INT v) INT: (INT s := 0; FOR k FROM LWB v TO UPB v DO s +:= v[k] OD; s)
+sum (kept)
+REF [] REAL made = (REF [] REAL r = VEC [1 : 50000] REAL; FOR k TO UPB r DO r[k] := k / 2 OD; r)
+FOR round TO 30 DO REF [] INT junk = VEC [1 : 5000 + round] INT; junk[UPB junk] := round OD
+REF [] INT fresh = VEC [1 : 30000] INT
+sum (fresh)
+kept[20000] + kept[1]
+made[50000] + made[1]
+sum (kept)

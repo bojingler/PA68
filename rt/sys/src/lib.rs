@@ -856,3 +856,23 @@ pub extern "C" fn pa68_sys_clock_ns() -> i64 {
     static START: OnceLock<std::time::Instant> = OnceLock::new();
     START.get_or_init(std::time::Instant::now).elapsed().as_nanos() as i64
 }
+
+/// (X172c) A library of devices is loaded through these two routines only (plan/x172_design.md 6.1; a port maps them to
+/// its own loader): by the name as given, its symbols bound now and kept to itself; null where it does not load.  In
+/// this release only the simulated device asks (its record's sim.library).
+#[no_mangle]
+pub extern "C" fn pa68_sys_load_library(name: *const u8, len: usize) -> *mut std::ffi::c_void {
+    extern "C" { fn dlopen(file: *const std::ffi::c_char, mode: i32) -> *mut std::ffi::c_void; }
+    let mut v = bytes(name, len).to_vec();
+    if v.is_empty() || v.contains(&0) { return std::ptr::null_mut(); }
+    v.push(0);
+    unsafe { dlopen(v.as_ptr() as *const std::ffi::c_char, 2) }   // RTLD_NOW, and not RTLD_GLOBAL
+}
+#[no_mangle]
+pub extern "C" fn pa68_sys_library_symbol(handle: *mut std::ffi::c_void, name: *const u8, len: usize) -> *mut std::ffi::c_void {
+    extern "C" { fn dlsym(handle: *mut std::ffi::c_void, symbol: *const std::ffi::c_char) -> *mut std::ffi::c_void; }
+    let mut v = bytes(name, len).to_vec();
+    if handle.is_null() || v.contains(&0) { return std::ptr::null_mut(); }
+    v.push(0);
+    unsafe { dlsym(handle, v.as_ptr() as *const std::ffi::c_char) }
+}

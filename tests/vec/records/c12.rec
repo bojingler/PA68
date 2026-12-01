@@ -1,0 +1,10 @@
+pa68 device record 1
+# C12: a device busy with other programs, its memory nearly full
+[device]
+name = sim c12 busy
+kind = gpu
+uuid = 5049a000-c120-0000-0000-000000000001
+memory.kinds = M0,M2
+memory.total = 64M
+memory.free = 3M
+sim.busy = 0.01

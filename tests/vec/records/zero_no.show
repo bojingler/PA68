@@ -1,0 +1,8 @@
+pa68 device record 1
+[device]
+name = sim zero no [asked]
+uuid = 5049a000000300000000000000000001 [asked]
+memory.total = 33554432 [asked]
+memory.kinds = M0,M2 [asked]
+shared.zero = no [asked]
+shared.min_shared = 4096 [asked]

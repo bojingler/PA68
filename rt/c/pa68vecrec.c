@@ -1,0 +1,286 @@
+/* pa68vecrec.c - a device's record as text (plan/x172_design.md 2.2): the keys and their order, the parser of a record
+   file and of a facts' file, and the canonical form that `pa68devices --show` writes.  One table of keys for the layer,
+   the sim and the tool.
+
+   A record file: a first line `pa68 device record 1` (the format's version; another first line: no record), then
+   sections `[device]` (one to four) and optionally `[host]`, each of lines `key = value [state]`; `#` begins a comment
+   line.  A value is taken only with a known state (asked, verified, measured, given, absent); in a sim's record file a
+   value without a state is the device's announcement (asked).  An unknown key is skipped (a later version may add
+   some) and counted.  `sim.lie.KEY = VALUE` makes the sim announce VALUE for KEY (3.5). */
+#define _GNU_SOURCE
+#include <ctype.h>
+#include <strings.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "pa68vec.h"
+
+const pa_vec_key pa_vec_keys[] = {
+  /* identity */
+  { "name", PA_VK_TEXT, NULL }, { "vendor", PA_VK_TEXT, NULL }, { "kind", PA_VK_ENUM, "gpu cpu accelerator" },
+  { "integrated", PA_VK_BOOL, NULL }, { "uuid", PA_VK_UUID, NULL }, { "pci", PA_VK_TEXT, NULL },
+  { "driver.version", PA_VK_TEXT, NULL }, { "backend.version", PA_VK_TEXT, NULL }, { "pa68.version", PA_VK_TEXT, NULL },
+  /* code */
+  { "code.ptx", PA_VK_TEXT, NULL }, { "code.sm", PA_VK_TEXT, NULL }, { "code.opencl_c", PA_VK_TEXT, NULL }, { "code.spirv", PA_VK_BOOL, NULL },
+  /* the formats */
+  { "binary32.denormals", PA_VK_BOOL, NULL }, { "binary32.round", PA_VK_ENUM, "nearest other" },
+  { "binary32.div", PA_VK_ENUM, "correct approximate" }, { "binary32.sqrt", PA_VK_ENUM, "correct approximate" },
+  { "binary32.contract", PA_VK_BOOL, NULL }, { "binary64", PA_VK_ENUM, "none emulated native" },
+  { "int128", PA_VK_ENUM, "none emulated native" }, { "fp8", PA_VK_BOOL, NULL }, { "fp4", PA_VK_BOOL, NULL },
+  /* memory */
+  { "memory.total", PA_VK_SIZE, NULL }, { "memory.free", PA_VK_SIZE, NULL }, { "memory.largest", PA_VK_SIZE, NULL },
+  { "memory.kinds", PA_VK_KINDS, NULL }, { "memory.unified", PA_VK_BOOL, NULL }, { "shared.zero", PA_VK_BOOL, NULL },
+  { "memory.align", PA_VK_SIZE, NULL },
+  /* rates */
+  { "rate.launch_lat", PA_VK_NUMBER, NULL }, { "rate.copy_in_bw", PA_VK_NUMBER, NULL }, { "rate.copy_out_bw", PA_VK_NUMBER, NULL },
+  { "rate.device_bw", PA_VK_NUMBER, NULL }, { "rate.binary32", PA_VK_NUMBER, NULL }, { "rate.binary64", PA_VK_NUMBER, NULL },
+  { "rate.int64", PA_VK_NUMBER, NULL }, { "rate.conversion", PA_VK_NUMBER, NULL },
+  /* shared memory */
+  { "shared.move_in_bw", PA_VK_NUMBER, NULL }, { "shared.move_out_bw", PA_VK_NUMBER, NULL }, { "shared.move_lat", PA_VK_NUMBER, NULL },
+  { "shared.fault_in_bw", PA_VK_NUMBER, NULL }, { "shared.fault_out_bw", PA_VK_NUMBER, NULL }, { "shared.fault_lat", PA_VK_NUMBER, NULL },
+  { "shared.granule", PA_VK_SIZE, NULL }, { "shared.mapped_bw", PA_VK_NUMBER, NULL }, { "shared.dup_invalidate", PA_VK_NUMBER, NULL },
+  { "shared.thrash_bw", PA_VK_NUMBER, NULL }, { "shared.min_shared", PA_VK_SIZE, NULL }, { "shared.peer_bw", PA_VK_NUMBER, NULL },
+  { "shared.peer_lat", PA_VK_NUMBER, NULL },
+  /* limits */
+  { "limits.compute_units", PA_VK_NUMBER, NULL }, { "limits.work_group", PA_VK_NUMBER, NULL }, { "limits.sub_group", PA_VK_NUMBER, NULL },
+  /* state */
+  { "state.set_aside", PA_VK_TEXT, NULL }, { "state.verification", PA_VK_TEXT, NULL }, { "state.measured_with", PA_VK_TEXT, NULL },
+  /* the sim's own (3.6): no real backend reads them */
+  { "sim.attach", PA_VK_ENUM, "ok fail" }, { "sim.library", PA_VK_TEXT, NULL }, { "sim.verify", PA_VK_ENUM, "ok fail hang" },
+  { "sim.attach_delay", PA_VK_NUMBER, NULL }, { "sim.launch_fail", PA_VK_NUMBER, NULL }, { "sim.copy_fail", PA_VK_NUMBER, NULL },
+  { "sim.alloc_fail", PA_VK_NUMBER, NULL }, { "sim.map_fail", PA_VK_NUMBER, NULL }, { "sim.lost_at", PA_VK_NUMBER, NULL },
+  { "sim.late", PA_VK_NUMBER, NULL }, { "sim.zero", PA_VK_BOOL, NULL }, { "sim.busy", PA_VK_NUMBER, NULL },
+  { "sim.sleep", PA_VK_BOOL, NULL }, { "sim.resident", PA_VK_ENUM, "host device" }, { "sim.shared_limit", PA_VK_SIZE, NULL },
+};
+const int pa_vec_nkeys = (int)(sizeof pa_vec_keys / sizeof pa_vec_keys[0]);
+_Static_assert(sizeof pa_vec_keys / sizeof pa_vec_keys[0] <= PA_VEC_KEYS, "a record holds every key");
+const char *const pa_vec_states[5] = { "absent", "asked", "verified", "measured", "given" };
+
+int pa_vec_key_index(const char *key) {
+  for (int k = 0; k < pa_vec_nkeys; k++) if (strcmp(pa_vec_keys[k].name, key) == 0) return k;
+  return -1;
+}
+/* a size: digits with an optional K, M, G (powers of 1024); -1 where it is none */
+int64_t pa_vec_size_of(const char *v) {
+  char *end; double x = strtod(v, &end);
+  if (end == v || x < 0) return -1;
+  if (*end == 'K' || *end == 'k') { x *= 1024; end++; } else if (*end == 'M' || *end == 'm') { x *= 1048576; end++; }
+  else if (*end == 'G' || *end == 'g') { x *= 1073741824.0; end++; } else if (*end == 'T' || *end == 't') { x *= 1099511627776.0; end++; }
+  if (*end) return -1;
+  return x > 9.2e18 ? INT64_MAX : (int64_t)x;
+}
+static int in_list(const char *v, const char *list) {   /* v is one of the words of list */
+  size_t n = strlen(v); const char *p = list;
+  while (p && *p) { const char *e = strchr(p, ' '); size_t m = e ? (size_t)(e - p) : strlen(p); if (m == n && strncmp(p, v, n) == 0) return 1; p = e ? e + 1 : NULL; }
+  return 0;
+}
+/* the canonical text of a value of key k, into out; 0 where the value is not one of the key's kind */
+int pa_vec_canonical(int k, const char *v, char *out, size_t cap) {
+  const pa_vec_key *key = &pa_vec_keys[k];
+  switch (key->kind) {
+  case PA_VK_TEXT: if (strlen(v) >= cap) return 0; strcpy(out, v); return 1;
+  case PA_VK_ENUM: if (!in_list(v, key->values)) return 0; snprintf(out, cap, "%s", v); return 1;
+  case PA_VK_BOOL:
+    if (!strcmp(v, "yes") || !strcmp(v, "1") || !strcmp(v, "true")) { snprintf(out, cap, "yes"); return 1; }
+    if (!strcmp(v, "no") || !strcmp(v, "0") || !strcmp(v, "false")) { snprintf(out, cap, "no"); return 1; }
+    return 0;
+  case PA_VK_SIZE: { int64_t s = pa_vec_size_of(v); if (s < 0) return 0; snprintf(out, cap, "%lld", (long long)s); return 1; }
+  case PA_VK_NUMBER: { char *end; double x = strtod(v, &end); if (end == v || *end) return 0; snprintf(out, cap, "%.9g", x); return 1; }
+  case PA_VK_UUID: {
+    size_t n = 0; char b[33];
+    for (const char *p = v; *p; p++) { if (*p == '-') continue; if (!isxdigit((unsigned char)*p) || n == 32) return 0; b[n++] = (char)tolower((unsigned char)*p); }
+    if (n != 32) return 0;
+    b[32] = 0; snprintf(out, cap, "%s", b); return 1;
+  }
+  case PA_VK_KINDS: {
+    int m = 0; const char *p = v;
+    while (*p) {
+      while (*p == ',' || *p == ' ') p++;
+      if (!*p) break;
+      if (p[0] != 'M' || p[1] < '0' || p[1] > '3' || (p[2] && p[2] != ',' && p[2] != ' ')) return 0;
+      m |= 1 << (p[1] - '0'); p += 2;
+    }
+    out[0] = 0; for (int i = 0; i < 4; i++) if (m & (1 << i)) { size_t l = strlen(out); snprintf(out + l, cap - l, "%sM%d", l ? "," : "", i); }
+    return 1;
+  }
+  }
+  return 0;
+}
+static char *trim(char *s) {
+  while (*s == ' ' || *s == '\t') s++;
+  size_t n = strlen(s); while (n > 0 && (s[n - 1] == ' ' || s[n - 1] == '\t' || s[n - 1] == '\n' || s[n - 1] == '\r')) s[--n] = 0;
+  return s;
+}
+/* sets key k of a record to v with state st; 0 where the value is not of the key's kind */
+int pa_vec_set(pa_vec_record *r, int k, const char *v, int st) {
+  char c[PA_VEC_VALUE];
+  if (!pa_vec_canonical(k, v, c, sizeof c)) return 0;
+  strcpy(r->value[k], c); r->state[k] = (uint8_t)st;
+  return 1;
+}
+/* reads a record file.  `in_sim`: a value without a state is asked (the device's announcement), and sim.lie keys are
+   taken; otherwise such a value is not taken.  Yields the number of [device] sections read (at most max), or -1 where
+   the file is no record of this format; *unknown counts the keys skipped */
+int pa_vec_read_records(const char *path, pa_vec_record *out, int max, pa_vec_record *host, int in_sim, int *unknown) {
+  FILE *f = fopen(path, "r");
+  if (!f) return -1;
+  char line[512];
+  if (!fgets(line, sizeof line, f) || strcmp(trim(line), "pa68 device record 1") != 0) { fclose(f); return -1; }
+  int n = 0; pa_vec_record *r = NULL; int skipped = 0;
+  if (host) memset(host, 0, sizeof *host);
+  while (fgets(line, sizeof line, f)) {
+    char *l = trim(line);
+    if (*l == '#' || *l == 0) continue;
+    if (strcmp(l, "[device]") == 0) {
+      if (n < max) { r = &out[n++]; memset(r, 0, sizeof *r); } else r = NULL;
+      continue;
+    }
+    if (strcmp(l, "[host]") == 0) { r = host; continue; }
+    if (*l == '[') { r = NULL; continue; }
+    if (!r) continue;
+    char *eq = strchr(l, '='); if (!eq) { skipped++; continue; }
+    *eq = 0; char *key = trim(l), *v = trim(eq + 1);
+    int st = in_sim ? PA_VF_ASKED : -1;
+    char *br = strrchr(v, '[');
+    if (br && v[strlen(v) - 1] == ']') {
+      v[strlen(v) - 1] = 0; char *sname = trim(br + 1); *br = 0; v = trim(v); st = -1;
+      for (int s = 0; s < 5; s++) if (strcmp(sname, pa_vec_states[s]) == 0) st = s;
+    }
+    if (st < 0) { skipped++; continue; }   /* no known state: not taken */
+    if (strncmp(key, "sim.lie.", 8) == 0 && in_sim && r != host) {
+      int k = pa_vec_key_index(key + 8); char c[PA_VEC_VALUE];
+      if (k < 0 || r->nlies == PA_VEC_LIES || !pa_vec_canonical(k, v, c, sizeof c)) { skipped++; continue; }
+      r->lie_key[r->nlies] = (int16_t)k; strcpy(r->lie_value[r->nlies++], c);
+      continue;
+    }
+    int k = pa_vec_key_index(key);
+    if (k < 0 || (strncmp(key, "sim.", 4) == 0 && !in_sim) || !pa_vec_set(r, k, v, st)) { skipped++; continue; }
+  }
+  fclose(f);
+  if (unknown) *unknown = skipped;
+  return n;
+}
+/* the canonical form of one record: its known keys in the table's order, each with its state; the lies behind */
+void pa_vec_write_record(FILE *f, const pa_vec_record *r, const char *section) {
+  fprintf(f, "%s\n", section);
+  for (int k = 0; k < pa_vec_nkeys; k++) if (r->state[k] != PA_VF_ABSENT) fprintf(f, "%s = %s [%s]\n", pa_vec_keys[k].name, r->value[k], pa_vec_states[r->state[k]]);
+  for (int i = 0; i < r->nlies; i++) fprintf(f, "sim.lie.%s = %s\n", pa_vec_keys[r->lie_key[i]].name, r->lie_value[i]);
+}
+int pa_vec_has(const pa_vec_record *r, int k) { return k >= 0 && r->state[k] != PA_VF_ABSENT; }
+int64_t pa_vec_get_size(const pa_vec_record *r, const char *key, int64_t otherwise) {
+  int k = pa_vec_key_index(key); return pa_vec_has(r, k) ? pa_vec_size_of(r->value[k]) : otherwise;
+}
+double pa_vec_get_number(const pa_vec_record *r, const char *key, double otherwise) {
+  int k = pa_vec_key_index(key); return pa_vec_has(r, k) ? strtod(r->value[k], NULL) : otherwise;
+}
+int pa_vec_get_bool(const pa_vec_record *r, const char *key, int otherwise) {
+  int k = pa_vec_key_index(key); return pa_vec_has(r, k) ? strcmp(r->value[k], "yes") == 0 : otherwise;
+}
+const char *pa_vec_get_text(const pa_vec_record *r, const char *key, const char *otherwise) {
+  int k = pa_vec_key_index(key); return pa_vec_has(r, k) ? r->value[k] : otherwise;
+}
+int pa_vec_get_state(const pa_vec_record *r, const char *key) { int k = pa_vec_key_index(key); return k < 0 ? PA_VF_ABSENT : r->state[k]; }
+int pa_vec_kinds_of(const char *v) {   /* M0..M3 as bits */
+  int m = 0; for (const char *p = v; *p; p++) if (p[0] == 'M' && p[1] >= '0' && p[1] <= '3') m |= 1 << (p[1] - '0');
+  return m;
+}
+
+/* ---- LIST (spec/vec.md 6.1): none, or items separated by commas: sim:FILE, cuda, opencl, each with selectors behind
+   colons, and the words any and verify.  A selector: digits an ordinal; gpu, cpu, accelerator a kind; copies or hmm the
+   memory; eight hex digits or more (dashes not counted) a prefix of the UUID; anything else a name.  A sim's FILE ends
+   at the first colon behind `sim:` (a file name with a colon cannot be given).  Yields the number of items, or -1 ---- */
+static int split_item(const char *text, size_t len, pa_vec_item *it, int with_file) {
+  char w[512]; if (len == 0 || len >= sizeof w) return 0;
+  memcpy(w, text, len); w[len] = 0;
+  memset(it, 0, sizeof *it);
+  char *p = w, *c = strchr(p, ':');
+  if (c) *c = 0;
+  if (strlen(p) >= sizeof it->word) return 0;
+  strcpy(it->word, p);
+  int known = !strcmp(p, "sim") || !strcmp(p, "cuda") || !strcmp(p, "opencl") || !strcmp(p, "any") || !strcmp(p, "verify");
+  if (!known) return 0;
+  if ((!strcmp(p, "any") || !strcmp(p, "verify")) && c) return 0;
+  p = c ? c + 1 : NULL;
+  if (!strcmp(it->word, "sim") && with_file) {
+    if (!p || !*p) return 0;
+    c = strchr(p, ':'); if (c) *c = 0;
+    if (strlen(p) >= sizeof it->file) return 0;
+    strcpy(it->file, p); p = c ? c + 1 : NULL;
+  }
+  while (p) {
+    c = strchr(p, ':'); if (c) *c = 0;
+    if (!*p || strlen(p) >= sizeof it->sel[0] || it->nsels == PA_VEC_SELS) return 0;
+    strcpy(it->sel[it->nsels++], p); p = c ? c + 1 : NULL;
+  }
+  return 1;
+}
+int pa_vec_parse_list(const char *list, pa_vec_item *items, int max) {
+  int n = 0; const char *p = list;
+  if (!list || !*list || strcmp(list, "none") == 0) return 0;
+  for (;;) {
+    const char *e = strchr(p, ','); size_t len = e ? (size_t)(e - p) : strlen(p);
+    pa_vec_item it;
+    if (!split_item(p, len, &it, 1)) return -1;
+    if (n < max) items[n++] = it;
+    if (!e) break;
+    p = e + 1;
+  }
+  return n;
+}
+int64_t pa_vec_amount_bytes(const char *a, int64_t free_bytes, int64_t total) {   /* -1: not an amount */
+  if (!strcmp(a, "default")) {
+    int64_t keep = free_bytes / 10 > ((int64_t)1 << 30) ? free_bytes / 10 : ((int64_t)1 << 30);
+    return free_bytes > keep ? free_bytes - keep : 0;
+  }
+  size_t n = strlen(a);
+  if (n > 1 && a[n - 1] == '%') {
+    char *end; double x = strtod(a, &end);
+    if (end != a + n - 1 || x < 0 || x > 100) return -1;
+    return (int64_t)(x / 100.0 * (double)free_bytes);
+  }
+  int64_t v = pa_vec_size_of(a);
+  if (v < 0) return -1;
+  return v > total ? total : v;
+}
+/* AMOUNT (6.4): items separated by commas, each an amount (a size, a share N%, default) or WORD[:SEL...]=AMOUNT; the item
+   without a selector applies to every device no other item selects.  Yields the number of items, or -1 */
+int pa_vec_parse_amounts(const char *text, pa_vec_item *items, int max) {
+  int n = 0; const char *p = text;
+  if (!text || !*text) return -1;
+  for (;;) {
+    const char *e = strchr(p, ','); size_t len = e ? (size_t)(e - p) : strlen(p);
+    char w[256]; if (len == 0 || len >= sizeof w) return -1;
+    memcpy(w, p, len); w[len] = 0;
+    pa_vec_item it; memset(&it, 0, sizeof it);
+    char *eq = strchr(w, '='), *amount = w;
+    if (eq) { *eq = 0; amount = eq + 1; if (!split_item(w, strlen(w), &it, 0) || !strcmp(it.word, "any") || !strcmp(it.word, "verify")) return -1; }
+    if (strlen(amount) >= sizeof it.amount || pa_vec_amount_bytes(amount, (int64_t)1 << 40, (int64_t)1 << 40) < 0) return -1;
+    strcpy(it.amount, amount);
+    if (n < max) items[n++] = it;
+    if (!e) break;
+    p = e + 1;
+  }
+  return n;
+}
+static int is_hex_prefix(const char *s) {
+  int n = 0; for (; *s; s++) { if (*s == '-') continue; if (!isxdigit((unsigned char)*s)) return 0; n++; }
+  return n >= 8;
+}
+static int all_digits(const char *s) { if (!*s) return 0; for (; *s; s++) if (!isdigit((unsigned char)*s)) return 0; return 1; }
+/* whether the selectors of an item hold for a device (copies and hmm select no device) */
+int pa_vec_selects(const pa_vec_item *it, const pa_vec_device *d) {
+  if (strcmp(it->word, d->library) != 0) return 0;
+  for (int i = 0; i < it->nsels; i++) {
+    const char *s = it->sel[i];
+    if (!strcmp(s, "copies") || !strcmp(s, "hmm")) continue;
+    if (all_digits(s)) { if (atoi(s) != d->ordinal) return 0; continue; }
+    if (!strcmp(s, "gpu") || !strcmp(s, "cpu") || !strcmp(s, "accelerator")) { if (strcmp(pa_vec_get_text(&d->rec, "kind", ""), s) != 0) return 0; continue; }
+    if (is_hex_prefix(s)) {
+      const char *u = pa_vec_get_text(&d->rec, "uuid", ""); size_t k = 0;
+      for (const char *q = s; *q; q++) { if (*q == '-') continue; if (!u[k] || tolower((unsigned char)*q) != u[k]) return 0; k++; }
+      continue;
+    }
+    if (strcasecmp(pa_vec_get_text(&d->rec, "name", ""), s) != 0) return 0;
+  }
+  return 1;
+}

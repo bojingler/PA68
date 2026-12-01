@@ -1,0 +1,8 @@
+pa68 device record 1
+# C0b: a library is named and does not load (sim.library names one that does not exist): no device
+[device]
+name = sim c0b
+uuid = 5049a000-c0b0-0000-0000-000000000001
+memory.kinds = M0,M2
+memory.total = 32M
+sim.library = libpa68-there-is-no-such-library.so

@@ -1,0 +1,8 @@
+pa68 device record 1
+[device]
+name = sim delay [asked]
+uuid = 5049a000000900000000000000000001 [asked]
+memory.total = 33554432 [asked]
+memory.kinds = M0,M2 [asked]
+shared.min_shared = 4096 [asked]
+sim.attach_delay = 1 [asked]

@@ -1,0 +1,11 @@
+pa68 device record 1
+# C2: the same card through a library that has its own memory only (M0): copies, no shared memory
+[device]
+name = sim c2 copies
+kind = gpu
+uuid = 5049a000-c200-0000-0000-000000000001
+memory.kinds = M0
+memory.total = 48M
+binary64 = native
+rate.copy_in_bw = 2.5e10
+rate.copy_out_bw = 2.5e10

@@ -1,0 +1,11 @@
+pa68 device record 1
+[device]
+name = sim c3 [asked]
+kind = gpu [asked]
+uuid = 5049a000c30000000000000000000001 [asked]
+binary64 = native [asked]
+memory.total = 33554432 [asked]
+memory.kinds = M0,M2 [asked]
+rate.binary64 = 4e+12 [asked]
+shared.granule = 4096 [asked]
+shared.min_shared = 4096 [asked]

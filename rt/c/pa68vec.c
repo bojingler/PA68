@@ -1,6 +1,47 @@
-/* pa68vec.c - the layer of devices (plan/x172_design.md; spec/vec.md).  X172b: the allocation of a vector generator.
-   Until a device is attached (X172c), VEC is HEAP: every block a vector generator makes is the heap's, and the record
-   of its site is handed in for the layer to read.  The site's facts are read by nothing yet. */
+/* pa68vec.c - the layer of devices (plan/x172_design.md; spec/vec.md 4c, 6).
+   X172b: the allocation of a vector generator, with the record of its site.  X172c: attaching, the devices' facts,
+   budgets, placement, the report.  No work is offered yet (X172d).
+
+   Linked only into a program with vector generators (the header of a table of sites names pa_vec_layer, which is here)
+   and into the compiled session (which links the runtime whole): a program that writes no VEC attaches nothing whatever
+   PA68_VEC says.  When the program starts (a constructor of this object) the layer reads PA68_VEC, or the executable's
+   recorded default (pa_vec_default, weak), and PA68_VEC_TUNE; for anything but none it starts the attach thread
+   (256 KiB of stack), which parses the list, asks each backend for its devices, finds each device's facts (its facts'
+   file, or a verification by `pa68devices --measure` in a child process with a time limit), and publishes the devices
+   through one atomic pointer, raising pa_vec_on.  The attach thread touches neither the collector nor the pool.  The
+   first allocation of a vector generator that sees pa_vec_on *adopts* the devices: their budgets (PA68_VEC_MEMORY, or
+   the executable's pa_vec_memory_default, or `default`), and for each device whose shared memory is verified a domain
+   of the collector (pa68_gc_domain_new, its entries the backend's).  Until then VEC is HEAP.  PA68_VEC_TUNE=attach=wait
+   attaches before the program runs (every test that asserts a path uses it).
+
+   Placement in V4 (5.5): natively a plain block goes to the shared domain of the first device that has one, where its
+   bytes are at least min_shared (the record's, or PA68_VEC_TUNE=min_shared=); else to domain 1 (VEC storage on the
+   host); a refusal of the shared domain sends it to domain 1.  Through C (a program that does not collect) a block goes
+   to domain 1.  Each block is counted per site and domain; PA68_VEC_VERBOSE=1 reports the counts at the end, with what
+   was attached, where its facts came from and why a device was set aside, and the backends' own counts.
+
+   The list of what a collection frees in a shared domain is taken at the end of every collection
+   (pa_x_vec_after_collection, which the native collection calls weakly, with the world stopped) and handed to the
+   backend's discard; so the collector's mark for entries not taken by the next collection never comes in a program.
+   A fault in shared memory is asked of the backends first by the runtime's fault handler (pa_x_vec_fault, weakly from
+   pa68par.c): a granule that lies on a device is brought home and the instruction runs again. */
+#define _GNU_SOURCE
+#include <ctype.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <poll.h>
+#include <pthread.h>
+#include <signal.h>
+#include <spawn.h>
+#include <stdatomic.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
+#include <time.h>
+#include <unistd.h>
 #include "pa68rt.h"
 #include "pa68vec.h"
 _Static_assert(sizeof(pa_vecsite) == 128, "the record of a site is the 128 bytes the emitters write");
@@ -8,14 +49,392 @@ _Static_assert(offsetof(pa_vecsite, bounds) == 40 && offsetof(pa_vecsite, consum
 /* the layer's name: the header of every table of sites points at it (its desc), so that a program with vector generators
    links this object and a program without links none of it */
 const char pa_vec_layer[] = "the layer of devices";
-/* a block of a vector generator, natively: count values of the descriptor's mode, which may be placed */
-void *pa_x_vec_d(const void *desc, size_t count, size_t elem_size, const pa_vecsite *site) {
-  (void)site;
-  if (!pa_vec_on) return pa_heap_d(desc, count, elem_size);   /* nothing attached: VEC is HEAP */
-  return pa_heap_d(desc, count, elem_size);                   /* (X172c places the block) */
+#ifndef PA68_VERSION
+#define PA68_VERSION "unknown"
+#endif
+extern char **environ;
+
+#define VEC_DEVICES 8
+#define VEC_SITES 1024
+extern const char pa_vec_default[] __attribute__((weak));          /* pa68c --vec=LIST: the executable's default */
+extern const char pa_vec_memory_default[] __attribute__((weak));   /* pa68c --vec-memory=AMOUNT */
+
+static pa_vec_device devices[VEC_DEVICES];
+static const pa_vec_backend *backend_of[VEC_DEVICES];
+static int ndevices;
+static _Atomic(pa_vec_device *) published;      /* the devices, once the attach thread has done */
+static pthread_t attach_thread; static int attach_started;
+static _Atomic pid_t probing;                   /* the child that verifies a device now, 0 none */
+static int verbose, wait_attach, sites_off; static int64_t tune_min_shared = -1; static double probe_limit = 20.0;
+static char list_text[4096];
+static char notes[24][240]; static int nnotes;  /* what the layer has to say (the report) */
+
+/* the adoption */
+static pthread_mutex_t adopt_mu = PTHREAD_MUTEX_INITIALIZER;
+static _Atomic int adopted;
+static int32_t shared_domain[VEC_DEVICES];      /* the collector's domain of each device's shared memory, 0 none */
+static int placing = -1;                        /* the device whose shared domain takes blocks, -1 none */
+static char budget_from[VEC_DEVICES][96];
+
+/* the counts per site and domain (the report) */
+typedef struct { const pa_vecsite *site; int64_t blocks[3], bytes[3]; } site_count;   /* [0] domain 1, [1] shared, [2] refused by the shared domain */
+static site_count counts[VEC_SITES]; static int ncounts; static pthread_mutex_t counts_mu = PTHREAD_MUTEX_INITIALIZER;
+static int64_t other_blocks[3], other_bytes[3];
+
+static void note(const char *fmt, const char *a, const char *b) {
+  if (nnotes < 24) { snprintf(notes[nnotes], sizeof notes[0], fmt, a, b ? b : ""); nnotes++; }
 }
-/* the same through C (the C path's blocks have no descriptor: words, as pa_heap) */
+
+static int has_sel(const pa_vec_item *it, const char *s) { for (int i = 0; i < it->nsels; i++) if (!strcmp(it->sel[i], s)) return 1; return 0; }
+
+/* ---- the facts (6.3): the device's facts' file, or a verification by pa68devices in a child with a time limit ---- */
+static int facts_path(const pa_vec_device *d, char *out, size_t cap) {
+  const char *u = pa_vec_get_text(&d->rec, "uuid", NULL);
+  if (!u) return 0;
+  const char *x = getenv("XDG_CACHE_HOME"), *h = getenv("HOME");
+  if (x && *x) snprintf(out, cap, "%s/pa68/devices/%s.record", x, u);
+  else if (h && *h) snprintf(out, cap, "%s/.cache/pa68/devices/%s.record", h, u);
+  else return 0;
+  return 1;
+}
+static int cache_off(void) { const char *c = getenv("PA68_VEC_CACHE"); return c && !strcmp(c, "off"); }
+/* the facts of another driver, backend or PA/68 are not taken (6.3); the parser has refused another format */
+static int same_versions(const pa_vec_record *f, const pa_vec_device *d) {
+  const char *keys[2] = { "driver.version", "backend.version" };
+  for (int i = 0; i < 2; i++) if (strcmp(pa_vec_get_text(f, keys[i], "-"), pa_vec_get_text(&d->rec, keys[i], "+")) != 0) return 0;
+  return strcmp(pa_vec_get_text(f, "pa68.version", "-"), PA68_VERSION) == 0;
+}
+static void take_facts(pa_vec_device *d, const pa_vec_record *f) {   /* what was verified, measured or given goes over what was asked */
+  for (int k = 0; k < pa_vec_nkeys; k++) if (f->state[k] >= PA_VF_VERIFIED) { strcpy(d->rec.value[k], f->value[k]); d->rec.state[k] = f->state[k]; }
+}
+static const char *tool_path(char *buf, size_t cap) {   /* PA68_DEVICES, else pa68devices on the PATH */
+  const char *t = getenv("PA68_DEVICES");
+  if (t && *t) return access(t, X_OK) == 0 ? t : NULL;
+  const char *path = getenv("PATH");
+  while (path && *path) {
+    const char *e = strchr(path, ':'); size_t n = e ? (size_t)(e - path) : strlen(path);
+    if (n > 0 && n + 13 < cap) { memcpy(buf, path, n); strcpy(buf + n, "/pa68devices"); if (access(buf, X_OK) == 0) return buf; }
+    path = e ? e + 1 : NULL;
+  }
+  return NULL;
+}
+static double now_s(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec + (double)t.tv_nsec * 1e-9; }
+/* runs `pa68devices --measure ITEM --uuid UUID` and reads the record it writes; 1 taken, 0 failed, -1 ended at the limit */
+static int measure(pa_vec_device *d, const char *tool, pa_vec_record *got, char *why, size_t cap) {
+  int pfd[2]; if (pipe2(pfd, O_CLOEXEC) != 0) { snprintf(why, cap, "no pipe for its verification"); return 0; }
+  posix_spawn_file_actions_t fa; posix_spawn_file_actions_init(&fa);
+  posix_spawn_file_actions_addopen(&fa, 0, "/dev/null", O_RDONLY, 0);
+  posix_spawn_file_actions_adddup2(&fa, pfd[1], 1);
+  if (!verbose) posix_spawn_file_actions_addopen(&fa, 2, "/dev/null", O_WRONLY, 0);
+  char limit[32]; snprintf(limit, sizeof limit, "%g", probe_limit);
+  char *argv[] = { (char *)tool, "--measure", d->item, "--uuid", d->rec.value[pa_vec_key_index("uuid")], "--limit", limit, NULL };
+  pid_t pid; int r = posix_spawn(&pid, tool, &fa, NULL, argv, environ);
+  posix_spawn_file_actions_destroy(&fa); close(pfd[1]);
+  if (r != 0) { close(pfd[0]); snprintf(why, cap, "%s could not be started", tool); return 0; }
+  atomic_store(&probing, pid);
+  char *text = NULL; size_t len = 0, room = 0; double end = now_s() + probe_limit; int over = 0;
+  for (;;) {
+    double left = end - now_s();
+    if (left <= 0) { over = 1; break; }
+    struct pollfd p = { pfd[0], POLLIN, 0 };
+    int k = poll(&p, 1, (int)(left * 1000) + 1);
+    if (k < 0 && errno == EINTR) continue;
+    if (k <= 0) continue;
+    if (len + 4096 > room) { room = room ? 2 * room : 16384; char *t = realloc(text, room); if (!t) break; text = t; }
+    ssize_t m = read(pfd[0], text + len, room - len - 1);
+    if (m < 0 && errno == EINTR) continue;
+    if (m <= 0) break;
+    len += (size_t)m;
+  }
+  close(pfd[0]);
+  if (over) {   /* (P2: a process stuck in a driver cannot be ended; it is not waited for beyond a moment) */
+    kill(pid, SIGKILL);
+    for (int i = 0; i < 100 && waitpid(pid, NULL, WNOHANG) == 0; i++) { struct timespec ts = { 0, 1000000 }; nanosleep(&ts, NULL); }
+    atomic_store(&probing, 0); free(text);
+    snprintf(why, cap, "its verification did not end within %g s", probe_limit); return -1;
+  }
+  int st = 0; waitpid(pid, &st, 0); atomic_store(&probing, 0);
+  if (!text) { snprintf(why, cap, "its verification wrote nothing (status %d)", WIFEXITED(st) ? WEXITSTATUS(st) : -1); return 0; }
+  text[len] = 0;
+  /* the record comes as a record file of one device: through a file, read by the one parser */
+  const char *td = getenv("TMPDIR"); char path[512];
+  snprintf(path, sizeof path, "%s/pa68vecXXXXXX", td && *td ? td : "/tmp");
+  int fd = mkstemp(path), ok = 0;
+  if (fd >= 0) {
+    ok = write(fd, text, len) == (ssize_t)len; close(fd);
+    pa_vec_record recs[1]; int n = ok ? pa_vec_read_records(path, recs, 1, NULL, 0, NULL) : -1;
+    unlink(path);
+    ok = n == 1;
+    if (ok) *got = recs[0];
+  }
+  free(text);
+  if (!ok) { snprintf(why, cap, "its verification wrote no record (status %d)", WIFEXITED(st) ? WEXITSTATUS(st) : -1); return 0; }
+  if (!(WIFEXITED(st) && WEXITSTATUS(st) == 0)) {
+    snprintf(why, cap, "its verification failed (%s)", pa_vec_get_text(got, "state.verification", "no reason given")); return 0;
+  }
+  return 1;
+}
+static void find_facts(pa_vec_device *d) {
+  char path[600]; int have_path = facts_path(d, path, sizeof path);
+  if (have_path && !cache_off() && access(path, F_OK) == 0) {
+    pa_vec_record f[1]; int n = pa_vec_read_records(path, f, 1, NULL, 0, NULL);
+    if (n == 1 && same_versions(&f[0], d)) { take_facts(d, &f[0]); snprintf(d->facts, sizeof d->facts, "from %s", path); return; }
+    snprintf(d->facts, sizeof d->facts, "%s refused (%s); ", path, n == 1 ? "another version" : "no record of this format");
+  }
+  char buf[600]; const char *tool = tool_path(buf, sizeof buf);
+  size_t l = strlen(d->facts);
+  if (!tool) { snprintf(d->facts + l, sizeof d->facts - l, "none (no pa68devices: PA68_DEVICES or the PATH); what needs a verification is not used"); return; }
+  pa_vec_record got; char why[200];
+  int r = measure(d, tool, &got, why, sizeof why);
+  if (r <= 0) { d->set_aside = 1; snprintf(d->why, sizeof d->why, "%s", why); snprintf(d->facts + l, sizeof d->facts - l, "none: %s", why); return; }
+  take_facts(d, &got);
+  if (cache_off()) snprintf(d->facts + l, sizeof d->facts - l, "verified now, not kept (PA68_VEC_CACHE=off)");
+  else if (have_path) snprintf(d->facts + l, sizeof d->facts - l, "verified now, kept in %s", path);
+  else snprintf(d->facts + l, sizeof d->facts - l, "verified now, not kept (neither XDG_CACHE_HOME nor HOME)");
+}
+/* what the layer may lean on: a capability verified or given, a fact of time in any state (it changes time only) */
+static void derive(pa_vec_device *d) {
+  int st = pa_vec_get_state(&d->rec, "memory.kinds");
+  d->kinds = st >= PA_VF_VERIFIED ? pa_vec_kinds_of(pa_vec_get_text(&d->rec, "memory.kinds", "")) : 0;
+  d->shared_zero = pa_vec_get_state(&d->rec, "shared.zero") >= PA_VF_VERIFIED && pa_vec_get_bool(&d->rec, "shared.zero", 0);
+  d->unified = pa_vec_get_bool(&d->rec, "memory.unified", 0);
+  d->memory_total = pa_vec_get_size(&d->rec, "memory.total", 0);
+  d->memory_free = pa_vec_get_size(&d->rec, "memory.free", d->memory_total);
+  if (d->memory_free > d->memory_total) d->memory_free = d->memory_total;
+  d->granule = pa_vec_get_size(&d->rec, "shared.granule", (int64_t)64 << 10);
+  d->min_shared = pa_vec_get_size(&d->rec, "shared.min_shared", d->granule);
+}
+
+static const pa_vec_backend *backend_named(const char *word) { return !strcmp(word, "sim") ? &pa_vec_sim_backend : NULL; }
+static void *attach_main(void *arg) {
+  (void)arg;
+  pa_vec_item items[PA_VEC_ITEMS]; int n = pa_vec_parse_list(list_text, items, PA_VEC_ITEMS);
+  if (n < 0) { note("the list %s is not understood: nothing is attached", list_text, NULL); n = 0; }
+  for (int i = 0; i < n; i++) {
+    pa_vec_item *it = &items[i];
+    if (!strcmp(it->word, "any") || !strcmp(it->word, "verify")) { note("%s: recognised; it does nothing in this release", it->word, NULL); continue; }
+    const pa_vec_backend *be = backend_named(it->word);
+    if (!be) { note("%s: not built in this release; nothing of it is loaded", it->word, NULL); continue; }
+    if (has_sel(it, "hmm")) note("%s: the selector hmm is recognised; this release reaches no host pages from a device", it->word, NULL);
+    pa_vec_device found[VEC_DEVICES]; int nf = 0;
+    int r = be->attach(it->file, found, VEC_DEVICES, &nf);
+    if (r != PA_VEC_OK || nf == 0) { note("%s:%s: no device (the record cannot be read, or its library does not load)", it->word, it->file); continue; }
+    for (int k = 0; k < nf; k++) {
+      pa_vec_device *d = &found[k];
+      char item[256]; snprintf(item, sizeof item, "%s%s%s", it->word, it->file[0] ? ":" : "", it->file);
+      if (!pa_vec_selects(it, d)) {
+        char what[96]; snprintf(what, sizeof what, "%s %d", d->library, d->ordinal);
+        note("%s \"%s\": not selected by the list's selectors", what, pa_vec_get_text(&d->rec, "name", "?"));
+        if (be->detach) be->detach(d);
+        continue;
+      }
+      int twice = 0;   /* one device reached twice (its UUID) counts once (C10) */
+      for (int j = 0; j < ndevices; j++) if (!strcmp(pa_vec_get_text(&devices[j].rec, "uuid", "-"), pa_vec_get_text(&d->rec, "uuid", "+"))) twice = 1;
+      if (twice || ndevices == VEC_DEVICES) {
+        if (be->detach) be->detach(d);
+        if (twice) note("%s: a device reached twice counts once (\"%s\")", item, pa_vec_get_text(&d->rec, "name", "?"));
+        continue;
+      }
+      pa_vec_device *t = &devices[ndevices];
+      *t = *d;
+      snprintf(t->item, sizeof t->item, "%s", item);
+      *(pa_vec_device **)t->backend_device = t;   /* the backend's state names the record that moved */
+      pa_vec_set(&t->rec, pa_vec_key_index("pa68.version"), PA68_VERSION, PA_VF_ASKED);
+      t->copies = has_sel(it, "copies");
+      t->kinds_announced = pa_vec_kinds_of(pa_vec_get_text(&t->rec, "memory.kinds", ""));
+      backend_of[ndevices++] = be;
+      if (!t->set_aside) find_facts(t);
+      derive(t);
+    }
+  }
+  atomic_store(&published, devices);
+  for (int i = 0; i < ndevices; i++) if (!devices[i].set_aside) { pa_vec_on = 1; break; }   /* (the adoption comes with the next vector generator) */
+  return NULL;
+}
+
+/* the collector's entries for a device's shared memory: the backend's, with the device as the context */
+static void *dom_map(void *ctx, size_t bytes) { pa_vec_device *d = ctx; return backend_of[d - devices]->shared_map(d, bytes); }
+static int dom_unmap(void *ctx, void *p, size_t bytes) { pa_vec_device *d = ctx; return backend_of[d - devices]->shared_unmap(d, p, bytes) == PA_VEC_OK ? 0 : -1; }
+static void dom_fill(void *ctx, void *p, int byte, size_t n) { pa_vec_device *d = ctx; backend_of[d - devices]->fill(d, p, byte, n); }
+static const pa_gc_domain_ops dom_ops = { dom_map, dom_unmap, dom_fill };
+
+static void budgets(void) {
+  const char *text = getenv("PA68_VEC_MEMORY"), *whence = "PA68_VEC_MEMORY";
+  if (!text && &pa_vec_memory_default) { text = pa_vec_memory_default; whence = "the executable's --vec-memory"; }
+  pa_vec_item items[PA_VEC_ITEMS]; int n = text ? pa_vec_parse_amounts(text, items, PA_VEC_ITEMS) : 0;
+  if (n < 0) { note("the amount %s is not understood: every budget is the default", text, NULL); n = 0; }
+  for (int i = 0; i < ndevices; i++) {
+    pa_vec_device *d = &devices[i];
+    const char *a = "default"; int which = -1;
+    for (int k = 0; k < n; k++) if (items[k].word[0] && pa_vec_selects(&items[k], d)) { a = items[k].amount; which = k; }
+    if (which < 0) for (int k = 0; k < n; k++) if (!items[k].word[0]) { a = items[k].amount; which = k; }
+    d->budget = pa_vec_amount_bytes(a, d->memory_free, d->memory_total);
+    if (d->budget < 0) d->budget = 0;
+    snprintf(budget_from[i], sizeof budget_from[i], "%s, from %s", a, which < 0 ? "the default" : whence);
+  }
+}
+static void adopt(int collecting) {   /* collecting: a native program (the C path collects nothing: no shared domain) */
+  pthread_mutex_lock(&adopt_mu);
+  if (!atomic_load(&adopted) && atomic_load(&published)) {
+    budgets();
+    for (int i = 0; i < ndevices; i++) {
+      pa_vec_device *d = &devices[i];
+      if (d->set_aside) continue;
+      if (!collecting) { snprintf(d->why, sizeof d->why, "no shared memory: the program does not collect (compiled through C)"); continue; }
+      if (d->unified) { snprintf(d->why, sizeof d->why, "no shared memory: it works on the host's memory (unified)"); continue; }
+      if (d->copies) { snprintf(d->why, sizeof d->why, "no shared memory: the list asks for copies"); continue; }
+      if (!(d->kinds & PA_VEC_M2)) { snprintf(d->why, sizeof d->why, "no shared memory verified"); continue; }
+      if (d->budget <= 0) { snprintf(d->why, sizeof d->why, "no shared memory: its budget is 0"); continue; }
+      size_t first = (size_t)(d->budget < ((int64_t)32 << 20) ? d->budget : ((int64_t)32 << 20));
+      int32_t dom = pa68_gc_domain_new(&dom_ops, d, first, d->shared_zero, (size_t)d->budget);
+      if (dom < 2) { snprintf(d->why, sizeof d->why, "no shared memory: the collector has no domain left"); continue; }
+      shared_domain[i] = dom;
+      if (placing < 0) placing = i;
+    }
+    atomic_store(&adopted, 1);
+  }
+  pthread_mutex_unlock(&adopt_mu);
+}
+
+static void count(const pa_vecsite *site, int which, size_t bytes) {
+  pthread_mutex_lock(&counts_mu);
+  int k = 0;
+  if (sites_off || !site) { other_blocks[which]++; other_bytes[which] += (int64_t)bytes; pthread_mutex_unlock(&counts_mu); return; }
+  while (k < ncounts && counts[k].site != site) k++;
+  if (k == ncounts) {
+    if (ncounts == VEC_SITES) { other_blocks[which]++; other_bytes[which] += (int64_t)bytes; pthread_mutex_unlock(&counts_mu); return; }
+    counts[ncounts++].site = site;
+  }
+  counts[k].blocks[which]++; counts[k].bytes[which] += (int64_t)bytes;
+  pthread_mutex_unlock(&counts_mu);
+}
+
+/* a block of a vector generator, natively: count values of the descriptor's mode, which may be placed (the caller asks
+   for plain blocks only: pa_n_init_at, the emitter for a plain referent) */
+void *pa_x_vec_d(const void *desc, size_t count_, size_t elem_size, const pa_vecsite *site) {
+  if (!pa_vec_on) return pa_heap_d(desc, count_, elem_size);   /* nothing attached: VEC is HEAP */
+  if (!atomic_load(&adopted)) adopt(1);
+  size_t n; if (__builtin_mul_overflow(count_, elem_size, &n)) n = ~(size_t)0;
+  if (placing >= 0) {
+    pa_vec_device *d = &devices[placing];
+    int64_t least = tune_min_shared >= 0 ? tune_min_shared : d->min_shared;
+    if ((int64_t)n >= least) {
+      void *p = pa68_gc_alloc_in(shared_domain[placing], n, (uintptr_t)desc, count_);
+      if (p) { count(site, 1, n); return p; }
+      count(site, 2, n);   /* refused by the shared domain: domain 1 takes it */
+    }
+  }
+  count(site, 0, n);
+  return pa68_gc_alloc_in(1, n, (uintptr_t)desc, count_);
+}
+/* the same through C (a program that does not collect: domain 1, as words) */
 void *pa_x_vec_c(size_t n, const pa_vecsite *site) {
-  (void)site;
-  return pa_heap(n);
+  if (!pa_vec_on) return pa_heap(n);
+  if (!atomic_load(&adopted)) adopt(0);
+  count(site, 0, n);
+  return pa68_gc_alloc_in(1, n, 2, 0);
+}
+
+/* the end of every collection: the blocks it freed in a shared domain go to the backend's discard */
+void pa_x_vec_after_collection(void) {
+  if (!atomic_load(&adopted)) return;
+  uintptr_t b[256][2]; size_t m;
+  for (int i = 0; i < ndevices; i++) {
+    if (!shared_domain[i]) continue;
+    while ((m = pa68_gc_take_freed(shared_domain[i], &b[0][0], 256)) > 0)
+      for (size_t k = 0; k < m; k++) backend_of[i]->discard(&devices[i], (void *)b[k][0], (size_t)b[k][1]);
+    (void)pa68_gc_freed_overflowed(shared_domain[i]);   /* (none comes: the list is taken at every collection) */
+  }
+}
+
+/* the runtime's fault handler asks first (a signal handler: no lock, no allocation) */
+int pa_x_vec_fault(void *address) {
+  if (!atomic_load(&published)) return 0;
+  for (int i = 0; i < ndevices; i++) if (backend_of[i]->fault && backend_of[i]->fault(address)) return 1;
+  return 0;
+}
+
+static void say(const char *line) { fprintf(stderr, "%s\n", line); }
+static const char *kinds_text(int k, char *b) {
+  b[0] = 0; for (int i = 0; i < 4; i++) if (k & (1 << i)) sprintf(b + strlen(b), "%sM%d", b[0] ? "," : "", i);
+  if (!b[0]) strcpy(b, "none");
+  return b;
+}
+static void report(void) {
+  char b[800], k1[16], k2[16];
+  if (!list_text[0]) { say("pa68 vec: nothing attached (PA68_VEC unset or none, and no recorded default)"); return; }
+  snprintf(b, sizeof b, "pa68 vec: the list %s (from %s)", list_text, getenv("PA68_VEC") ? "PA68_VEC" : "the executable's --vec"); say(b);
+  if (!atomic_load(&published)) { say("pa68 vec: the devices were not attached when the program ended"); return; }
+  for (int i = 0; i < nnotes; i++) { snprintf(b, sizeof b, "pa68 vec: %s", notes[i]); say(b); }
+  for (int i = 0; i < ndevices; i++) {
+    pa_vec_device *d = &devices[i];
+    snprintf(b, sizeof b, "pa68 vec: device %s %d \"%s\" (%s, uuid %s, by %s): %s%s", d->library, d->ordinal, pa_vec_get_text(&d->rec, "name", "?"),
+             pa_vec_get_text(&d->rec, "kind", "?"), pa_vec_get_text(&d->rec, "uuid", "none"), d->item, d->set_aside ? "set aside: " : "attached",
+             d->set_aside ? d->why : ""); say(b);
+    snprintf(b, sizeof b, "pa68 vec:   facts: %s", d->facts[0] ? d->facts : "none"); say(b);
+    if (d->set_aside) continue;
+    snprintf(b, sizeof b, "pa68 vec:   memory: %lld bytes, %lld free; kinds announced %s, usable %s; fresh shared memory zero: %s; unified: %s",
+             (long long)d->memory_total, (long long)d->memory_free, kinds_text(d->kinds_announced, k1),
+             kinds_text(d->kinds, k2), d->shared_zero ? "yes" : "not known (filled)", d->unified ? "yes" : "no"); say(b);
+    if (atomic_load(&adopted)) {
+      if (shared_domain[i]) snprintf(b, sizeof b, "pa68 vec:   budget %lld (%s), shared domain %d%s", (long long)d->budget, budget_from[i], shared_domain[i], placing == i ? ", takes VEC storage" : "");
+      else snprintf(b, sizeof b, "pa68 vec:   budget %lld (%s), %s", (long long)d->budget, budget_from[i], d->why);
+      say(b);
+    }
+    if (backend_of[i]->report) backend_of[i]->report(d, say);
+  }
+  if (!atomic_load(&adopted)) say("pa68 vec: not adopted: no vector generator ran while the devices were attached");
+  const char *which[3] = { "domain 1", "shared", "domain 1 (refused by the shared domain)" };
+  for (int k = 0; k < ncounts; k++) for (int w = 0; w < 3; w++) if (counts[k].blocks[w]) {
+    const char *at = pa_pos_hook ? pa_pos_hook(counts[k].site->node) : NULL;
+    snprintf(b, sizeof b, "pa68 vec: site %d at %s: %lld blocks, %lld bytes in %s", counts[k].site->site, at ? at : "?",
+             (long long)counts[k].blocks[w], (long long)counts[k].bytes[w], which[w]); say(b);
+  }
+  for (int w = 0; w < 3; w++) if (other_blocks[w]) {
+    snprintf(b, sizeof b, "pa68 vec: sites not counted: %lld blocks, %lld bytes in %s", (long long)other_blocks[w], (long long)other_bytes[w], which[w]); say(b);
+  }
+}
+static void at_end(void) {
+  pid_t c = atomic_load(&probing);
+  if (c > 0 && !verbose) kill(c, SIGKILL);   /* a verification still running ends with the program */
+  if (verbose) {
+    fflush(stdout);
+    if (attach_started) { pthread_join(attach_thread, NULL); attach_started = 0; }
+    report();
+  }
+  if (!atomic_load(&published)) return;   /* the attach thread is still at work: nothing of its is touched */
+  for (int i = 0; i < ndevices; i++) if (backend_of[i]->detach) backend_of[i]->detach(&devices[i]);
+}
+
+/* PA68_VEC_TUNE=ITEM=VALUE,... (6.7): attach=wait|async, min_shared=N, probe_limit=SECONDS; anything else is said in the
+   report and ignored (the items of the offer come with it) */
+static void tune(const char *t) {
+  char b[200];
+  while (t && *t) {
+    const char *e = strchr(t, ','); size_t len = e ? (size_t)(e - t) : strlen(t);
+    if (len < sizeof b) {
+      memcpy(b, t, len); b[len] = 0;
+      if (!strcmp(b, "attach=wait")) wait_attach = 1;
+      else if (!strcmp(b, "attach=async")) wait_attach = 0;
+      else if (!strncmp(b, "min_shared=", 11) && pa_vec_size_of(b + 11) >= 0) tune_min_shared = pa_vec_size_of(b + 11);
+      else if (!strncmp(b, "probe_limit=", 12) && atof(b + 12) > 0) probe_limit = atof(b + 12);
+      else note("PA68_VEC_TUNE: %s is no item of this release; it is ignored", b, NULL);
+    }
+    t = e ? e + 1 : t + len;
+  }
+}
+
+__attribute__((constructor)) static void pa_vec_start(void) {
+  const char *list = getenv("PA68_VEC");
+  if (!list && &pa_vec_default) list = pa_vec_default;
+  const char *v = getenv("PA68_VEC_VERBOSE"); verbose = v && *v && strcmp(v, "0") != 0;
+  const char *so = getenv("PA68_VEC_SITES"); sites_off = so && strcmp(so, "off") == 0;
+  tune(getenv("PA68_VEC_TUNE"));
+  atexit(at_end);
+  if (!list || !*list || strcmp(list, "none") == 0) return;   /* (spec 6.2: no library, no thread) */
+  snprintf(list_text, sizeof list_text, "%s", list);
+  if (wait_attach) { attach_main(NULL); return; }   /* attach=wait: before the program runs, so that its first VEC sees the devices */
+  pthread_attr_t a; pthread_attr_init(&a); pthread_attr_setstacksize(&a, (size_t)256 << 10);
+  attach_started = pthread_create(&attach_thread, &a, attach_main, NULL) == 0;
+  pthread_attr_destroy(&a);
 }

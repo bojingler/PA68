@@ -1,0 +1,9 @@
+pa68 device record 1
+# a device with much memory (the default budget: its free memory less a tenth or 1 GiB, whichever is larger)
+[device]
+name = sim large
+uuid = 5049a000-000b-0000-0000-000000000001
+memory.kinds = M0,M2
+memory.total = 24G
+memory.free = 20G
+shared.min_shared = 4096

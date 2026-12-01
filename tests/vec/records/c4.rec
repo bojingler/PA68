@@ -1,0 +1,10 @@
+pa68 device record 1
+# C4: a discrete card without binary64
+[device]
+name = sim c4 nofp64
+kind = gpu
+uuid = 5049a000-c400-0000-0000-000000000001
+memory.kinds = M0,M2
+memory.total = 32M
+binary64 = none
+int128 = none

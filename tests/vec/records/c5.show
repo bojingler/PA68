@@ -1,0 +1,10 @@
+pa68 device record 1
+[device]
+name = sim c5 integrated [asked]
+kind = gpu [asked]
+integrated = yes [asked]
+uuid = 5049a000c50000000000000000000001 [asked]
+binary64 = emulated [asked]
+memory.total = 33554432 [asked]
+memory.kinds = M0,M3 [asked]
+memory.unified = yes [asked]

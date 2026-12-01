@@ -174,6 +174,7 @@ static void pa_scan_frame(const char *fp, const pa_map *map) {
 static void pa_scan_chain(const char *from, const char *to) {   /* the frames of a dynamic chain from a frame down to another, which is not scanned */
   for (const char *fp = from; fp && fp != to; fp = *(const char *const *)(fp + 24)) pa_scan_frame(fp, *(const pa_map *const *)(fp + 32));
 }
+extern void pa_x_vec_after_collection(void) __attribute__((weak));   /* (X172c) the layer takes the blocks freed in shared memory */
 void pa_x_collect(void) {
   if (!pa_x_stop_world()) return;   /* another worker collected while this one stopped, or the request is over */
   pa68_gc_begin();
@@ -187,5 +188,6 @@ void pa_x_collect(void) {
     for (int64_t k = 0; k < pa_units[u].nglobals; k++) pa_scan_frame((const char *)pa_units[u].globals[2 * k], (const pa_map *)pa_units[u].globals[2 * k + 1]);
   pa_x_pool_collect(pa_scan_chain);
   pa68_gc_end();
+  if (pa_x_vec_after_collection) pa_x_vec_after_collection();   /* (with the world stopped: the list of each shared domain, to its backend's discard) */
   pa_x_resume_world();
 }

@@ -5,6 +5,7 @@
 #define PA68VEC_H
 #include <stdint.h>
 #include <stddef.h>
+#include <stdio.h>
 /* the record of a vector generator in its unit's table of sites (format 1; plan/x172_design.md 5.1).  A table is
    pa_vecsites_U of its object: record 0 is the header (site 0, the number of sites in `node`), record k the site k.  A
    field that is not known is PA_VEC_UNKNOWN (a bound PA_VEC_UNKNOWN_BOUND); consumers, host_writes, escapes and consumer
@@ -28,4 +29,121 @@ extern uint8_t pa_vec_on;   /* a device is attached and ready (X172c); 0: VEC is
 extern const char pa_vec_layer[];   /* what the header of a table of sites names: it brings this object into the link */
 void *pa_x_vec_d(const void *desc, size_t count, size_t elem_size, const pa_vecsite *site);   /* the native backend's */
 void *pa_x_vec_c(size_t n, const pa_vecsite *site);                                         /* the C backend's, behind pa_vec_on */
+
+/* ---- (X172c) the collector's domains, as the layer sees them (rt/sys/src/gc.rs; plan/x172_design.md 4.10) ---- */
+typedef struct { void *(*map)(void *ctx, size_t bytes); int (*unmap)(void *ctx, void *p, size_t bytes); void (*fill)(void *ctx, void *p, int byte, size_t n); } pa_gc_domain_ops;
+extern int32_t pa68_gc_domain_new(const pa_gc_domain_ops *ops, void *ctx, size_t first_arena, int32_t fresh_zero, size_t budget);
+extern void pa68_gc_domain_budget(int32_t d, size_t bytes);
+extern void *pa68_gc_alloc_in(int32_t d, size_t size, uintptr_t layout, size_t count);
+extern int32_t pa68_gc_domain_of(const void *p);
+extern size_t pa68_gc_take_freed(int32_t d, uintptr_t *out, size_t max);
+extern int32_t pa68_gc_freed_overflowed(int32_t d);
+extern void pa68_gc_want(void);
+extern void pa68_gc_domain_stats(int32_t d, int64_t *out);
+
+/* ---- (X172c) what an entry of a backend yields (plan/x172_design.md 2.1): no entry raises a failure of the program;
+   the layer decides what each means ---- */
+#define PA_VEC_OK 0
+#define PA_VEC_REFUSED 1   /* memory refused: a fallback, the device stays */
+#define PA_VEC_BROKEN 2    /* the device is set aside for the run */
+#define PA_VEC_LOST 3      /* the device is gone, with what it held */
+#define PA_VEC_LATE 4      /* what was queued has not ended within the limit */
+
+/* the state of a field of a device's record (2.2): a field that is absent is never leaned on */
+#define PA_VF_ABSENT 0
+#define PA_VF_ASKED 1      /* announced by the backend at attach */
+#define PA_VF_VERIFIED 2   /* found so by a verification (pa68devices) */
+#define PA_VF_MEASURED 3
+#define PA_VF_GIVEN 4      /* by the user (pa68devices --set) */
+
+/* the memory kinds (bits of memory.kinds): M0 memory of its own with copies around a computation, M1 mapped host
+   memory, M2 memory the program and the device share, moved by granules, M3 the host's own pages reached by the device */
+#define PA_VEC_M0 1
+#define PA_VEC_M2 4
+
+/* the keys of a record (pa68vecrec.c: their names and order, which is the canonical order of `pa68devices --show`) */
+#define PA_VK_TEXT 0
+#define PA_VK_ENUM 1
+#define PA_VK_BOOL 2
+#define PA_VK_SIZE 3
+#define PA_VK_NUMBER 4
+#define PA_VK_UUID 5
+#define PA_VK_KINDS 6
+typedef struct { const char *name; int kind; const char *values; } pa_vec_key;
+#define PA_VEC_KEYS 80
+#define PA_VEC_VALUE 48
+#define PA_VEC_LIES 8
+extern const pa_vec_key pa_vec_keys[];
+extern const int pa_vec_nkeys;
+extern const char *const pa_vec_states[5];
+/* a record: every key's value as canonical text, with its state; the sim's lies (sim.lie.KEY = VALUE) beside */
+typedef struct pa_vec_record {
+  char value[PA_VEC_KEYS][PA_VEC_VALUE];
+  uint8_t state[PA_VEC_KEYS];
+  int nlies; int16_t lie_key[PA_VEC_LIES]; char lie_value[PA_VEC_LIES][PA_VEC_VALUE];
+} pa_vec_record;
+int pa_vec_key_index(const char *key);
+int64_t pa_vec_size_of(const char *v);
+int pa_vec_canonical(int k, const char *v, char *out, size_t cap);
+int pa_vec_set(pa_vec_record *r, int k, const char *v, int state);
+int pa_vec_read_records(const char *path, pa_vec_record *out, int max, pa_vec_record *host, int in_sim, int *unknown);
+void pa_vec_write_record(FILE *f, const pa_vec_record *r, const char *section);
+int pa_vec_has(const pa_vec_record *r, int k);
+int64_t pa_vec_get_size(const pa_vec_record *r, const char *key, int64_t otherwise);
+double pa_vec_get_number(const pa_vec_record *r, const char *key, double otherwise);
+int pa_vec_get_bool(const pa_vec_record *r, const char *key, int otherwise);
+const char *pa_vec_get_text(const pa_vec_record *r, const char *key, const char *otherwise);
+int pa_vec_get_state(const pa_vec_record *r, const char *key);
+int pa_vec_kinds_of(const char *v);
+
+/* a device as the layer holds it (2.2): its record (what was asked, and where verified or measured, the facts), and
+   what the layer derived from it at attach */
+typedef struct pa_vec_device {
+  char library[16];                 /* the library word: "sim" */
+  int32_t ordinal;                  /* within its library (for the sim: within its record file), from 0 */
+  char item[256];                   /* the item of LIST it was attached by */
+  pa_vec_record rec;
+  int32_t kinds;                    /* the memory kinds that may be used: verified (or given) */
+  int32_t kinds_announced;          /* the memory kinds the backend announced at attach (the report) */
+  int32_t shared_zero;              /* fresh shared memory is zero: verified (or given) */
+  int32_t unified, copies;          /* the device works on the host's memory; the item asked for copies (no shared memory) */
+  int64_t memory_total, memory_free, granule, min_shared;
+  int64_t budget;                   /* bytes the program's VEC storage may hold on it (6.4); 0 until the adoption */
+  int32_t set_aside;                /* not used for the run */
+  char why[160];                    /* why it was set aside, or why it has no shared memory, for the report */
+  char facts[320];                  /* where its facts came from, for the report */
+  void *backend_device;             /* the backend's own: its first word names this record (the layer moves records) */
+} pa_vec_device;
+
+/* a backend: a table of entries (2.1).  The sim (pa68vec_sim.c) is the first; V5 and V6 add theirs */
+typedef struct pa_vec_backend {
+  const char *word;                                                        /* "sim" */
+  int (*attach)(const char *selector, pa_vec_device *out, int max, int *found);   /* fills the asked part of each record */
+  int (*verify)(pa_vec_device *d, pa_vec_record *found, double limit);     /* pa68devices only: what was found, with states */
+  void *(*shared_map)(pa_vec_device *d, size_t bytes);                     /* an arena of shared memory, NULL refused */
+  int (*shared_unmap)(pa_vec_device *d, void *p, size_t bytes);
+  void (*fill)(pa_vec_device *d, void *p, int byte, size_t n);             /* bytes written without moving a page */
+  void (*discard)(pa_vec_device *d, void *p, size_t n);                    /* the contents of a freed block are not needed */
+  void *(*dev_alloc)(pa_vec_device *d, size_t bytes);                      /* memory of its own (M0), NULL refused */
+  void (*dev_free)(pa_vec_device *d, void *p);
+  int (*copy)(pa_vec_device *d, void *dst, const void *src, size_t n, int to_device);
+  int (*prefetch)(pa_vec_device *d, void *p, size_t n, int to_device);     /* a move of shared memory, queued */
+  int (*wait)(pa_vec_device *d, double limit);                             /* waits for what was queued */
+  int (*fault)(void *address);                                             /* the runtime's fault handler asks: 1 if handled */
+  void (*detach)(pa_vec_device *d);
+  void (*report)(pa_vec_device *d, void (*say)(const char *line));        /* the counts and clocks, for PA68_VEC_VERBOSE */
+} pa_vec_backend;
+
+extern const pa_vec_backend pa_vec_sim_backend;
+
+/* (X172c) the layer's entries beside the allocation */
+#define PA_VEC_ITEMS 8
+#define PA_VEC_SELS 6
+typedef struct { char word[16]; char file[256]; int nsels; char sel[PA_VEC_SELS][64]; char amount[32]; } pa_vec_item;
+int pa_vec_parse_list(const char *list, pa_vec_item *items, int max);   /* the items of a LIST; -1: a word that is none of these */
+int pa_vec_parse_amounts(const char *text, pa_vec_item *items, int max); /* the items of AMOUNT; -1: not an AMOUNT */
+int pa_vec_selects(const pa_vec_item *it, const pa_vec_device *d);       /* the item's selectors hold for the device */
+int64_t pa_vec_amount_bytes(const char *a, int64_t free_bytes, int64_t total);   /* an AMOUNT's bytes for a device; -1: none */
+int pa_x_vec_fault(void *address);                                     /* asked by the runtime's fault handler first (pa68par.c) */
+void pa_x_vec_after_collection(void);                                  /* the end of every collection (pa68main.c) */
 #endif

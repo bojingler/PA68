@@ -1,0 +1,9 @@
+pa68 device record 1
+# shared memory runs out at 1 MiB whatever the budget: blocks beyond it are refused and go to domain 1
+[device]
+name = sim limit
+uuid = 5049a000-0007-0000-0000-000000000001
+memory.kinds = M0,M2
+memory.total = 32M
+shared.min_shared = 4096
+sim.shared_limit = 1M

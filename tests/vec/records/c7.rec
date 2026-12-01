@@ -1,0 +1,14 @@
+pa68 device record 1
+# C7: two equal devices of one kind
+[device]
+name = sim c7 a
+kind = gpu
+uuid = 5049a000-c700-0000-0000-000000000001
+memory.kinds = M0,M2
+memory.total = 32M
+[device]
+name = sim c7 b
+kind = gpu
+uuid = 5049a000-c700-0000-0000-000000000002
+memory.kinds = M0,M2
+memory.total = 32M

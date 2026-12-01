@@ -1,0 +1,7 @@
+pa68 device record 1
+[device]
+name = sim c0c hang [asked]
+uuid = 5049a000c0c100000000000000000001 [asked]
+memory.total = 33554432 [asked]
+memory.kinds = M0,M2 [asked]
+sim.verify = hang [asked]

@@ -1,0 +1,25 @@
+COMMENT where the storage of vector generators lies (X172c): tests/tools/devices-check.py runs this program with the
+  simulated devices of tests/vec/records and reads the layer's report (PA68_VEC_VERBOSE=1): a row below the device's
+  least size for shared memory, a row of a few pages, one of a mebibyte, a plain referent, rows made in the bodies of a
+  parallel loop, and a row read before anything is written into it.  Its values are those of HEAP whatever is
+  attached: 55, 4196352, 2147500032.00, 7, 0, 139264. COMMENT
+BEGIN
+  VEC [1 : 10] INT tiny;
+  VEC [1 : 2048] INT pages;
+  VEC [1 : 131072] REAL big;
+  VEC INT one := 7;
+  VEC [1 : 4096] INT fresh;
+  FOR i TO UPB tiny DO tiny[i] := i OD;
+  FOR i TO UPB pages DO pages[i] := 2 * i OD;
+  FOR i TO UPB big DO big[i] := i / 4 OD;
+  INT s1 := 0, s2 := 0, z := 0;
+  REAL s3 := 0.0;
+  FOR i TO UPB tiny DO s1 +:= tiny[i] OD;
+  FOR i TO UPB pages DO s2 +:= pages[i] OD;
+  FOR i TO UPB big DO s3 +:= big[i] OD;
+  FOR i TO UPB fresh DO z +:= ABS fresh[i] OD;
+  [] INT parts = DPAR FOR i TO 16 DO REF [] INT w = VEC [1 : 1024 * i] INT; FOR k TO UPB w DO w[k] := k OD; w[UPB w] OD;
+  INT s4 := 0;
+  FOR i TO 16 DO s4 +:= parts[i] OD;
+  print ((whole (s1, 0), " ", whole (s2, 0), " ", fixed (s3, 0, 2), " ", whole (one, 0), " ", whole (z, 0), " ", whole (s4, 0), newline))
+END

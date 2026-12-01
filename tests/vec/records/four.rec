@@ -1,0 +1,30 @@
+pa68 device record 1
+# four devices for the selectors: an ordinal, a kind, a name, a prefix of a UUID; a key no release knows
+[device]
+name = first card
+kind = gpu
+uuid = 5049a000-4000-0000-0000-000000000001
+memory.kinds = M0,M2
+memory.total = 32M
+shared.min_shared = 4096
+[device]
+name = second card
+kind = gpu
+uuid = 5049a000-4000-0000-0000-000000000002
+memory.kinds = M0,M2
+memory.total = 32M
+shared.min_shared = 4096
+[device]
+name = processor
+kind = cpu
+uuid = 5049a000-4000-0000-0000-000000000003
+memory.kinds = M0
+memory.total = 16M
+a.key.no.release.knows = 7
+[device]
+name = accelerator
+kind = accelerator
+uuid = 6049a000-4000-0000-0000-000000000004
+memory.kinds = M0,M2
+memory.total = 16M
+shared.min_shared = 4096

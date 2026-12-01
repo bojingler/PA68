@@ -1,0 +1,8 @@
+pa68 device record 1
+[device]
+name = sim resident [asked]
+uuid = 5049a000000800000000000000000001 [asked]
+memory.total = 67108864 [asked]
+memory.kinds = M0,M2 [asked]
+shared.min_shared = 4096 [asked]
+sim.resident = device [asked]

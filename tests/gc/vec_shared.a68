@@ -1,0 +1,43 @@
+COMMENT VEC rows in a simulated device's shared memory under the collector (X172c): check-vec runs this program with a
+  device of small budget, and with one whose fresh shared memory is not zero, under PA68_GC=stress,poison at one, four
+  and 128 workers; check-gc runs it with nothing attached.  Rows are made and dropped in loops (a collection frees them
+  and the layer hands their blocks to the device's discard), held by the frame of a running future while the main
+  thread makes more, and by a routine's frame across a PAR clause whose constituents make more; a row is read before
+  anything is written into it (zero) and after the collections that came while it was held.  A row lost, written over
+  or handed out unfilled shows in the sums, worked out apart: 25712432, 3996000, 18422355, 0 and 5994000. COMMENT
+BEGIN
+  PROC fill = (REF [] INT v, INT seed) VOID: FOR k FROM LWB v TO UPB v DO v[k] := (k * seed) MOD 1000 OD;
+  PROC total = (REF [] INT v) INT: (INT s := 0; FOR k FROM LWB v TO UPB v DO s +:= v[k] OD; s);
+  PURE PROC (INT, INT) INT apart = (INT n, INT seed) INT:
+    BEGIN
+      REF [] INT v = VEC [1 : n] INT;
+      FOR k TO n DO v[k] := (k * seed) MOD 1000 OD;
+      INT s := 0;
+      FOR r TO 20 DO [1 : 64] INT junk; junk[1] := r; s +:= junk[1] - r OD;   { (allocations of the task while v is held) }
+      FOR k TO n DO s +:= v[k] OD;
+      s
+    END;
+  INT loops := 0;
+  FOR round TO 4 DO
+    FOR size TO 16 DO
+      REF [] INT v = VEC [1 : (size * 97) MOD 1200 + 300] INT;
+      fill (v, round + size);
+      loops +:= total (v)
+    OD
+  OD;
+  FUT INT later = ASYNC (apart (8000, 7));
+  INT meanwhile := 0;
+  FOR k TO 60 DO REF [] INT w = VEC [1 : 600 + k] INT; fill (w, k); meanwhile +:= total (w) OD;
+  REF [] INT fresh = VEC [1 : 3000] INT;
+  INT unwritten = total (fresh);
+  PROC across = (INT n) INT:
+    BEGIN
+      REF [] INT held = VEC [1 : n] INT;
+      fill (held, 11);
+      PAR (FOR k TO 30 DO REF [] INT a = VEC [1 : 500] INT; fill (a, k) OD,
+           FOR k TO 30 DO REF [] INT b = VEC [1 : 700] INT; fill (b, k + 1) OD);
+      total (held)
+    END;
+  INT held = across (12000);
+  print ((whole (loops, 0), " ", whole (AWAIT later, 0), " ", whole (meanwhile, 0), " ", whole (unwritten, 0), " ", whole (held, 0), newline))
+END

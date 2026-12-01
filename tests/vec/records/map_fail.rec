@@ -1,0 +1,9 @@
+pa68 device record 1
+# the first map of shared memory is refused (the collector asks again, for less)
+[device]
+name = sim map fail
+uuid = 5049a000-0006-0000-0000-000000000001
+memory.kinds = M0,M2
+memory.total = 32M
+shared.min_shared = 4096
+sim.map_fail = 1

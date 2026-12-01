@@ -1,0 +1,16 @@
+pa68 device record 1
+# C8: two unlike devices behind one library: a card with shared memory and an accelerator with copies only
+[device]
+name = sim c8 card
+kind = gpu
+uuid = 5049a000-c800-0000-0000-000000000001
+memory.kinds = M0,M2
+memory.total = 32M
+binary64 = native
+[device]
+name = sim c8 accelerator
+kind = accelerator
+uuid = 5049a000-c800-0000-0000-000000000002
+memory.kinds = M0
+memory.total = 16M
+binary64 = none

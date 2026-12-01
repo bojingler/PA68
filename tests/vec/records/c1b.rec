@@ -1,0 +1,14 @@
+pa68 device record 1
+# C1b: a data-centre card (binary64 at half of binary32, much memory for its kind)
+[device]
+name = sim c1b datacentre
+kind = gpu
+uuid = 5049a000-c1b0-0000-0000-000000000001
+memory.kinds = M0,M2
+memory.total = 96M
+shared.granule = 2M
+shared.min_shared = 64K
+binary64 = native
+rate.binary32 = 6e13
+rate.binary64 = 3e13
+rate.device_bw = 3e12

@@ -1,0 +1,16 @@
+pa68 device record 1
+# C11: a device with binary64 beside one without
+[device]
+name = sim c11 fp64
+kind = gpu
+uuid = 5049a000-c110-0000-0000-000000000001
+memory.kinds = M0,M2
+memory.total = 32M
+binary64 = native
+[device]
+name = sim c11 nofp64
+kind = gpu
+uuid = 5049a000-c110-0000-0000-000000000002
+memory.kinds = M0,M2
+memory.total = 32M
+binary64 = none

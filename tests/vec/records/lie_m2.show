@@ -1,0 +1,7 @@
+pa68 device record 1
+[device]
+name = sim lie m2 [asked]
+uuid = 5049a000000500000000000000000001 [asked]
+memory.total = 33554432 [asked]
+memory.kinds = M0 [asked]
+sim.lie.memory.kinds = M0,M2

@@ -6,7 +6,8 @@ a block whose elements hold no pointer is passed over whole (X80), which no outp
 time shows.  With --max-stack-words N they read at most N words of data stacks (X81: a local row of plain elements
 lies where no collection reads).  Usage: gc-check.py --engine BIN [--flags "..."] [--max-peak-kib N] [--max-walked N]
 [--max-stack-words N] [--max-total-kib N] FILE...  With --max-total-kib N the program allocates at most N KiB in all
-(X82: a row lent to a parallel loop is not copied); no collection is asked for then."""
+(X82: a row lent to a parallel loop is not copied); no collection is asked for then.  With --max-domain-kib D=N (X172c)
+the collector's domain D (a device's shared memory) peaked at N KiB at most: its budget binds."""
 import argparse, os, re, subprocess, sys
 from limited import run_limited
 
@@ -18,6 +19,7 @@ def main():
     ap.add_argument("--max-walked", type=int, default=None, help="elements the collections may walk one by one")
     ap.add_argument("--max-stack-words", type=int, default=None, help="words of data stacks the collections may read")
     ap.add_argument("--max-total-kib", type=int, default=None, help="KiB the program may allocate in all")
+    ap.add_argument("--max-domain-kib", action="append", default=[], help="D=N: the peak of the collector's domain D in KiB")
     a = ap.parse_args()
     bad = 0
     for path in a.files:
@@ -43,6 +45,11 @@ def main():
                 if stack_words is None: problems.append("the collector's report does not say how many words of data stacks it read")
                 elif int(stack_words) > a.max_stack_words: problems.append(f"the collections read {stack_words} words of data stacks, at most {a.max_stack_words} expected")
                 elif int(stack_words) < 1: problems.append("the collections read no word of a data stack: the report counts nothing")
+        for bound in a.max_domain_kib:
+            d, n = bound.split("=")
+            dm = re.search(r"pa68 gc: domain " + d + r": peak (\d+) KiB", proc.stderr)
+            if not dm: problems.append(f"the collector's report has no domain {d}")
+            elif int(dm.group(1)) > int(n): problems.append(f"domain {d} peaked at {dm.group(1)} KiB, at most {n} expected")
         if problems:
             bad += 1; print(f"GC FAIL {path}: " + "; ".join(problems))
         else:

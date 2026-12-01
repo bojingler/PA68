@@ -43,7 +43,9 @@ extern void pa68_sys_exit_now(int32_t code, const uint8_t *message, size_t lengt
 #define ALT_STACK ((size_t)256 << 10)
 #define STACK_GUARD ((size_t)1 << 20)          /* below a worker's stack and a constituent's: a frame is smaller, so it cannot step over */
 static int in_constituent_guard(uintptr_t at);   /* below: whether the address lies in the guard of the running constituent's stack */
+extern int pa_x_vec_fault(void *address) __attribute__((weak));   /* (X172c) the layer of devices, where a program has it */
 static void stack_fault(int sig, siginfo_t *si, void *context) {
+  if (pa_x_vec_fault && pa_x_vec_fault(si->si_addr)) return;   /* (X172c) shared memory a device held: brought home, the instruction runs again */
   uintptr_t at = (uintptr_t)si->si_addr, sp = (uintptr_t)((ucontext_t *)context)->uc_mcontext.gregs[REG_RSP];
   if (at + 4096 >= sp && at < sp + STACK_GUARD) {
     static const char own[] = "pa68: error F-resource-exhaustion: the stack is exhausted\n";

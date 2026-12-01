@@ -1,0 +1,9 @@
+pa68 device record 1
+# fresh shared memory lies on the device (the test device of the fault hook: the host's first touch brings it home)
+[device]
+name = sim resident
+uuid = 5049a000-0008-0000-0000-000000000001
+memory.kinds = M0,M2
+memory.total = 64M
+shared.min_shared = 4096
+sim.resident = device

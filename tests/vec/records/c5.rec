@@ -1,0 +1,11 @@
+pa68 device record 1
+# C5: an integrated device that works on the host's memory (unified): VEC storage stays on the host
+[device]
+name = sim c5 integrated
+kind = gpu
+integrated = yes
+uuid = 5049a000-c500-0000-0000-000000000001
+memory.kinds = M0,M3
+memory.unified = yes
+memory.total = 32M
+binary64 = emulated

@@ -1,0 +1,9 @@
+pa68 device record 1
+[device]
+name = sim c12 busy [asked]
+kind = gpu [asked]
+uuid = 5049a000c12000000000000000000001 [asked]
+memory.total = 67108864 [asked]
+memory.free = 3145728 [asked]
+memory.kinds = M0,M2 [asked]
+sim.busy = 0.01 [asked]

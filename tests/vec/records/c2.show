@@ -1,0 +1,10 @@
+pa68 device record 1
+[device]
+name = sim c2 copies [asked]
+kind = gpu [asked]
+uuid = 5049a000c20000000000000000000001 [asked]
+binary64 = native [asked]
+memory.total = 50331648 [asked]
+memory.kinds = M0 [asked]
+rate.copy_in_bw = 2.5e+10 [asked]
+rate.copy_out_bw = 2.5e+10 [asked]

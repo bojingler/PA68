@@ -1,0 +1,8 @@
+pa68 device record 1
+# a device that announces shared memory it has not
+[device]
+name = sim lie m2
+uuid = 5049a000-0005-0000-0000-000000000001
+memory.kinds = M0
+memory.total = 32M
+sim.lie.memory.kinds = M0,M2

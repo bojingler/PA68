@@ -1,0 +1,9 @@
+pa68 device record 1
+[device]
+name = sim c4 nofp64 [asked]
+kind = gpu [asked]
+uuid = 5049a000c40000000000000000000001 [asked]
+binary64 = none [asked]
+int128 = none [asked]
+memory.total = 33554432 [asked]
+memory.kinds = M0,M2 [asked]

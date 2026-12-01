@@ -1,0 +1,11 @@
+COMMENT a recursion without an end in a program with vector generators, for `make check-limits` (X172c): the runtime's
+  handler for faults asks the layer of devices first, which must leave a fault at the end of the stack to it, with a
+  device attached (check-limits runs it a second time under a simulated device) and without: the failure is
+  `resource exhaustion`, as for any program COMMENT
+BEGIN
+  VEC [1 : 1000] INT v;
+  FOR i TO UPB v DO v[i] := i OD;
+  PROC down = (INT n) INT: v[1] + down (n + 1);
+  print ("down ");
+  print ((whole (down (1), 0), newline))
+END

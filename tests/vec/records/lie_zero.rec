@@ -1,0 +1,10 @@
+pa68 device record 1
+# a device that announces zero fresh shared memory and gives a pattern: only its verification tells
+[device]
+name = sim lie zero
+uuid = 5049a000-0004-0000-0000-000000000001
+memory.kinds = M0,M2
+memory.total = 32M
+shared.min_shared = 4096
+shared.zero = no
+sim.lie.shared.zero = yes

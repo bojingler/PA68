@@ -1,0 +1,9 @@
+pa68 device record 1
+# fresh shared memory that is not zero: the collector fills it
+[device]
+name = sim zero no
+uuid = 5049a000-0003-0000-0000-000000000001
+memory.kinds = M0,M2
+memory.total = 32M
+shared.min_shared = 4096
+shared.zero = no

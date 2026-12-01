@@ -1,0 +1,8 @@
+pa68 device record 1
+# C0c: a device that fails its verification: recorded and set aside
+[device]
+name = sim c0c
+uuid = 5049a000-c0c0-0000-0000-000000000001
+memory.kinds = M0,M2
+memory.total = 32M
+sim.verify = fail

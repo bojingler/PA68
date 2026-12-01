@@ -1,0 +1,8 @@
+pa68 device record 1
+# a device whose attach fails
+[device]
+name = sim attach fail
+uuid = 5049a000-000a-0000-0000-000000000001
+memory.kinds = M0,M2
+memory.total = 32M
+sim.attach = fail

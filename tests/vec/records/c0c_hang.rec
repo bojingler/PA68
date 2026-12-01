@@ -1,0 +1,8 @@
+pa68 device record 1
+# C0c: a device whose verification does not end: the child is ended at its limit, the device set aside
+[device]
+name = sim c0c hang
+uuid = 5049a000-c0c1-0000-0000-000000000001
+memory.kinds = M0,M2
+memory.total = 32M
+sim.verify = hang

@@ -1,0 +1,8 @@
+pa68 device record 1
+[device]
+name = sim c13 lost [asked]
+kind = gpu [asked]
+uuid = 5049a000c13000000000000000000001 [asked]
+memory.total = 33554432 [asked]
+memory.kinds = M0,M2 [asked]
+sim.lost_at = 2 [asked]

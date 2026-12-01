@@ -1,0 +1,12 @@
+pa68 device record 1
+# C3: fine-grained shared memory where verified (M2), else copies
+[device]
+name = sim c3
+kind = gpu
+uuid = 5049a000-c300-0000-0000-000000000001
+memory.kinds = M0,M2
+memory.total = 32M
+shared.granule = 4K
+shared.min_shared = 4K
+binary64 = native
+rate.binary64 = 4e12

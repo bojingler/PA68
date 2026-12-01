@@ -1,0 +1,13 @@
+pa68 device record 1
+[device]
+name = sim c1b datacentre [asked]
+kind = gpu [asked]
+uuid = 5049a000c1b000000000000000000001 [asked]
+binary64 = native [asked]
+memory.total = 100663296 [asked]
+memory.kinds = M0,M2 [asked]
+rate.device_bw = 3e+12 [asked]
+rate.binary32 = 6e+13 [asked]
+rate.binary64 = 3e+13 [asked]
+shared.granule = 2097152 [asked]
+shared.min_shared = 65536 [asked]

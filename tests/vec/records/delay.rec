@@ -1,0 +1,9 @@
+pa68 device record 1
+# an attach that takes a second (the asynchronous attach)
+[device]
+name = sim delay
+uuid = 5049a000-0009-0000-0000-000000000001
+memory.kinds = M0,M2
+memory.total = 32M
+shared.min_shared = 4096
+sim.attach_delay = 1

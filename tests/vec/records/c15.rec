@@ -1,0 +1,9 @@
+pa68 device record 1
+# C15: a discrete card whose memory is reached by copies the program makes (M0)
+[device]
+name = sim c15
+kind = gpu
+uuid = 5049a000-c150-0000-0000-000000000001
+memory.kinds = M0
+memory.total = 32M
+binary64 = native

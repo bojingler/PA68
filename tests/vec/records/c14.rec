@@ -1,0 +1,11 @@
+pa68 device record 1
+# C14: one physical memory for the processor and the device, no binary64 on the device
+[device]
+name = sim c14 unified
+kind = gpu
+integrated = yes
+uuid = 5049a000-c140-0000-0000-000000000001
+memory.kinds = M0
+memory.unified = yes
+memory.total = 32M
+binary64 = none

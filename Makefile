@@ -210,7 +210,7 @@ $(RT)/flags: FORCE | $(RT)
 > @echo '$(CC) $(PA68_RT_CFLAGS)' | cmp -s - $@ || echo '$(CC) $(PA68_RT_CFLAGS)' > $@
 FORCE:
 RT_PRELUDES := --standard rt/prelude/standard.a68 --standard rt/prelude/ga68compat.a68 --prelude src/sysio/platform_pa68.a68 --prelude rt/core/bignum.a68 --prelude rt/core/realmath.a68 --prelude rt/core/realmathl.a68 --prelude rt/core/numtext.a68
-runtime: $(RT)/libpa68sys.a $(RT)/libpa68rt.a $(RT)/pa68main.o $(RT)/pa68start.o $(O)/share/pa68/level $(RT)/pa68host.o $(S0)/pa68cc $(S0)/pa68crun $(S0)/pa68nc $(S0)/pa68nrun $(S0)/pa68jrun $(S0)/pa68tune
+runtime: $(RT)/libpa68sys.a $(RT)/libpa68rt.a $(RT)/pa68main.o $(RT)/pa68start.o $(O)/share/pa68/level $(RT)/pa68host.o $(S0)/pa68cc $(S0)/pa68crun $(S0)/pa68nc $(S0)/pa68nrun $(S0)/pa68jrun $(S0)/pa68tune $(S0)/pa68devices
 $(RT):
 > mkdir -p $@
 # (X170b) for the build's level: Rust's standard library stays as it is shipped, for the baseline (what it takes beyond
@@ -238,6 +238,10 @@ $(RT)/pa68platform.o: rt/c/pa68platform.c rt/c/pa68isa.h $(RT)/flags | $(RT)
 # build makes and every program PA/68 compiles (the wrappers); it ends a run on a processor below the level with a
 # message before anything that may use the level runs (rt/c/pa68start.c; its floor: 3 for x86-64-v4, 2 for
 # x86-64-v3, 0 for a baseline build, where it passes every processor)
+# (X172c) the installation's tool for devices (plan/x172_design.md 6.3): a C program with the record's and the sim's
+# objects, which the libpa68rt.a recipe makes, at the build's level with the start check last (X170b)
+$(S0)/pa68devices: rt/c/pa68devices.c rt/c/pa68vec.h $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68start.o | $(S0)
+> $(CC) $(PA68_RT_CFLAGS) -I rt/c -DPA68_VERSION='"$(VERSION)"' -DPA68_SPECIFICATION='"$(SPECIFICATION)"' rt/c/pa68devices.c $(RT)/pa68vecrec.o $(RT)/pa68vec_sim.o $(RT)/libpa68sys.a $(RT)/pa68start.o -lpthread -ldl -lm -o $@
 $(RT)/pa68start.o: rt/c/pa68start.c rt/c/pa68isa.h $(RT)/flags | $(RT)
 > $(CC) $(PA68_RT_CFLAGS) -march=x86-64 -mtune=generic -DPA68_FLOOR=$(PA68_FLOOR) -DPA68_MARCH_NAME='"$(PA68_MARCH)"' -c $< -o $@
 # the generic caller of C functions for the reference interpreter (WP F): no dependency on the runtime, so the stage-0
@@ -250,22 +254,24 @@ $(RT)/pa68ffi.o: rt/c/pa68ffi.c $(RT)/flags | $(RT)
 # level into a function of a higher one, never the other way round (rt/c/pa68simd.c)
 $(RT)/pa68simd.o: rt/c/pa68simd.c $(RT)/flags | $(RT)
 > $(CC) $(PA68_RT_CFLAGS) -O2 -march=x86-64 -mtune=generic -c $< -o $@
-$(RT)/libpa68rt.a: $(RT)/rtcore.c rt/c/pa68desc.c rt/c/pa68entry.c rt/c/pa68native.c rt/c/pa68par.c rt/c/pa68jit.c rt/c/pa68vec.c rt/c/pa68rt.h rt/c/pa68desc.h rt/c/pa68vec.h $(RT)/pa68ffi.o $(RT)/pa68platform.o $(RT)/pa68simd.o $(RT)/flags
+$(RT)/libpa68rt.a: $(RT)/rtcore.c rt/c/pa68desc.c rt/c/pa68entry.c rt/c/pa68native.c rt/c/pa68par.c rt/c/pa68jit.c rt/c/pa68vec.c rt/c/pa68vec_sim.c rt/c/pa68vecrec.c rt/c/pa68rt.h rt/c/pa68desc.h rt/c/pa68vec.h $(RT)/pa68ffi.o $(RT)/pa68platform.o $(RT)/pa68simd.o $(RT)/flags
 > $(CC) $(PA68_RT_CFLAGS) -c $< -o $(RT)/rtcore.o
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68desc.c -o $(RT)/pa68desc.o
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68entry.c -o $(RT)/pa68entry.o
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68native.c -o $(RT)/pa68native.o
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68par.c -o $(RT)/pa68par.o
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68jit.c -o $(RT)/pa68jit.o
-> $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68vec.c -o $(RT)/pa68vec.o
+> $(CC) $(PA68_RT_CFLAGS) -I rt/c -DPA68_VERSION='"$(VERSION)"' -c rt/c/pa68vec.c -o $(RT)/pa68vec.o
+> $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68vec_sim.c -o $(RT)/pa68vec_sim.o
+> $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68vecrec.c -o $(RT)/pa68vecrec.o
 # what the C text of the runtime calls of the core, the core exports (X96): pa68entry.o has every helper of the ABI text
 # as a function, so a helper that calls a routine the core does not hold stops the build here and not the link of
 # the first program; and the text of the core names no routine or frame that it left out
-> nm -u $(RT)/pa68desc.o $(RT)/pa68entry.o $(RT)/pa68native.o $(RT)/pa68par.o $(RT)/pa68jit.o $(RT)/pa68vec.o $(RT)/pa68ffi.o $(RT)/pa68platform.o $(RT)/pa68simd.o | grep -o 'pa68rt_[A-Za-z0-9_]*' | sort -u > $(RT)/core.asked
+> nm -u $(RT)/pa68desc.o $(RT)/pa68entry.o $(RT)/pa68native.o $(RT)/pa68par.o $(RT)/pa68jit.o $(RT)/pa68vec.o $(RT)/pa68vec_sim.o $(RT)/pa68vecrec.o $(RT)/pa68ffi.o $(RT)/pa68platform.o $(RT)/pa68simd.o | grep -o 'pa68rt_[A-Za-z0-9_]*' | sort -u > $(RT)/core.asked
 > nm --defined-only $(RT)/rtcore.o | grep -o 'pa68rt_[A-Za-z0-9_]*' | sort -u > $(RT)/core.exported
 > lacking=$$(comm -23 $(RT)/core.asked $(RT)/core.exported | tr '\n' ' '); [ -z "$$lacking" ] || { echo "the runtime's C text calls what the runtime core does not export: $$lacking"; exit 1; }
 > left=$$(nm -u $(RT)/rtcore.o | grep -E ' (r|g|th|str)[0-9]+$$' | tr '\n' ' '); [ -z "$$left" ] || { echo "the text of the runtime core names what it does not hold: $$left"; exit 1; }
-> ar rcs $@ $(RT)/rtcore.o $(RT)/pa68desc.o $(RT)/pa68entry.o $(RT)/pa68native.o $(RT)/pa68par.o $(RT)/pa68jit.o $(RT)/pa68ffi.o $(RT)/pa68platform.o $(RT)/pa68simd.o $(RT)/pa68vec.o
+> ar rcs $@ $(RT)/rtcore.o $(RT)/pa68desc.o $(RT)/pa68entry.o $(RT)/pa68native.o $(RT)/pa68par.o $(RT)/pa68jit.o $(RT)/pa68ffi.o $(RT)/pa68platform.o $(RT)/pa68simd.o $(RT)/pa68vec.o $(RT)/pa68vec_sim.o $(RT)/pa68vecrec.o
 # the program unit of a native program (state, positions, main): linked by pa68nc
 $(RT)/pa68main.o: rt/c/pa68main.c rt/c/pa68rt.h $(RT)/flags | $(RT)
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c $< -o $@
@@ -748,7 +754,7 @@ install: all
 > @test -n "$(PREFIX)" || { echo "make install: PREFIX names no directory"; exit 2; }
 > install -d $(PREFIX)/bin $(PREFIX)/lib/pa68 $(PREFIX)/share/pa68/prelude $(PREFIX)/share/pa68/lib $(PREFIX)/share/pa68/skills/pa68/reference \
 >   $(PREFIX)/share/doc/pa68/doc $(PREFIX)/share/doc/pa68/spec
-> install -m 755 $(addprefix $(S0)/,$(PROGRAMS)) $(PREFIX)/bin/
+> install -m 755 $(addprefix $(S0)/,$(PROGRAMS)) $(S0)/pa68devices $(PREFIX)/bin/
 > for w in $(INSTALL_WRAPPERS); do \
 >   sed -e 's|@RTREL@|../lib/pa68|g' -e 's|@CC@|$(CC)|g' -e 's|@TARGET@|$(PA68_TARGET)|g' -e 's|@CFLAGS@|$(PA68_CFLAGS)|g' tools/$$w.in > $(PREFIX)/bin/$$w.new \
 >   && chmod 755 $(PREFIX)/bin/$$w.new && mv $(PREFIX)/bin/$$w.new $(PREFIX)/bin/$$w || exit 1; done
@@ -828,7 +834,7 @@ version:
 > @echo $(VERSION)
 check-version: stage0 runtime
 > test -n "$(VERSION)" && grep -q "^## Release $(SPECIFICATION) " spec/foundation_specification.md
-> for t in $(PROGRAMS) pa68cc pa68nc pa68crun pa68nrun pa68jrun pa68tune; do \
+> for t in $(PROGRAMS) pa68cc pa68nc pa68crun pa68nrun pa68jrun pa68tune pa68devices; do \
 >   got=$$($(S0)/$$t --version); [ "$$got" = "$$t (PA/68) $(VERSION), Foundation Specification $(SPECIFICATION)" ] || { echo "VERSION FAIL: $$t says: $$got"; exit 1; }; done
 > echo "version: $(VERSION), every tool says so"
 # The whole check, in two halves that may run side by side (`make check-one` and `make check-two` at once: the lanes of a
@@ -1003,7 +1009,11 @@ check-limits: stage0 runtime
 >   --engine e3="$(S0)/pa68nrun --standard rt/prelude/standard.a68" --engine e3opt="$(S0)/pa68nrun --opt --standard rt/prelude/standard.a68" \
 >   --engine e4="$(S0)/pa68jrun --standard rt/prelude/standard.a68" --watch tests/limits/allocation.a68 --watch-gib 2 \
 >   --exhaustion e2,e3,e3opt,e4 --tasks tests/limits/recursion_par.a68 --tasks tests/limits/recursion_task.a68 \
->   tests/limits/recursion.a68 tests/limits/allocation.a68
+>   tests/limits/recursion.a68 tests/limits/allocation.a68 tests/limits/recursion_vec.a68
+# (X172c) the layer of devices asks first at a fault, and must leave the end of the stack to the runtime also with a device attached
+> PA68_VEC=sim:tests/vec/records/m2.rec PA68_VEC_MEMORY=8M PA68_VEC_TUNE=attach=wait PA68_VEC_CACHE=off PA68_DEVICES=$(S0)/pa68devices \
+>   python3 tests/tools/limits-check.py --engine e3="$(S0)/pa68nrun --standard rt/prelude/standard.a68" --engine e3opt="$(S0)/pa68nrun --opt --standard rt/prelude/standard.a68" \
+>   --engine e4="$(S0)/pa68jrun --standard rt/prelude/standard.a68" --exhaustion e3,e3opt,e4 tests/limits/recursion_vec.a68
 # (X86) rows that cannot be had, and rows without elements whose bounds lie far apart: every maker that takes bounds or a count
 # from the program, every form of a trim, such rows through whatever forms a length, and rows with elements that end at the
 # largest integer, walked whole, on every engine (tests/tools/rows-check.py; the table of the rows without elements again
@@ -1100,7 +1110,7 @@ check-level: runtime stage0 $(RT)/libpa68ffitest.so
 > $(RT)/isa_test
 > python3 tests/tools/baseline-check.py --self-test --cc "$(CC)" --floor $(PA68_FLOOR) $(BASELINE_RULES) $(BASELINE_TOOLCHAIN) \
 >   --object $(RT)/libpa68rt.a --object $(RT)/libpa68sys.a --object $(RT)/pa68main.o --object $(RT)/pa68host.o --object $(RT)/pa68start.o \
->   --object $(S0)/ownstack.o --object $(S0)/wholefile.o --object $(RT)/libpa68ffitest.so $(addprefix --object $(S0)/,$(PROGRAMS))
+>   --object $(S0)/ownstack.o --object $(S0)/wholefile.o --object $(S0)/pa68devices --object $(RT)/libpa68ffitest.so $(addprefix --object $(S0)/,$(PROGRAMS))
 > python3 tests/tools/baseline-check.py --floor $(PA68_FLOOR) $(BASELINE_RULES) $(BASELINE_TOOLCHAIN) --install "$(MAKE)" --build $(O)
 > python3 tests/tools/opscan.py --self-test --floor $(PA68_FLOOR) $(BASELINE_RULES) $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68main.o \
 >   $(RT)/pa68host.o $(RT)/pa68start.o $(S0)/ownstack.o $(S0)/wholefile.o $(wildcard $(S0)/*.o)
@@ -1160,6 +1170,20 @@ check-vec: runtime $(S0)/pa68run $(S0)/pa68i
 > python3 tests/tools/vecsites-check.py --compiler "$(S0)/pa68c --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68 -I tests/vec/mod" tests/vec/sites_mod.a68
 # (the layer's object comes into a program only with a table of sites: a program that writes no VEC links none of it)
 > python3 tests/tools/veclink-check.py --nc "$(S0)/pa68nc --standard rt/prelude/standard.a68" --cc "$(S0)/pa68cc --standard rt/prelude/standard.a68" --without tests/vec/nolayer.a68 --with tests/vec/sites.a68
+# (X172c) the simulated device by itself; then pa68devices, attaching, the facts' files, budgets and placement read from the
+# layer's report; then VEC rows in a device's shared memory under the collector's stress and poison at 1, 4 and 128 workers,
+# with a device whose fresh shared memory is not zero and one whose memory lies on the device until the host touches it,
+# and the shared domain bounded by its budget.  The tests never write the user's facts' files (PA68_VEC_CACHE=off, or a
+# cache of their own)
+> $(CC) $(PA68_RT_CFLAGS) -I rt/c tests/native/vec_sim_test.c $(RT)/pa68vec_sim.o $(RT)/pa68vecrec.o $(RT)/libpa68sys.a -lpthread -ldl -lm -o $(RT)/vec_sim_test
+> $(RT)/vec_sim_test
+> python3 tests/tools/devices-check.py --build $(S0) --jobs 8
+> for w in 1 4 128; do for r in m2 zero_no resident; do PA68_WORKERS=$$w PA68_GC=stress,poison PA68_VEC=sim:tests/vec/records/$$r.rec PA68_VEC_MEMORY=2M \
+>   PA68_VEC_TUNE=attach=wait PA68_VEC_CACHE=off PA68_DEVICES=$(S0)/pa68devices python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) \
+>   --no-corpus --flags "--standard rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/gc/vec_shared.a68 tests/gc/vec_rows.a68 \
+>   tests/vec/place.a68 --jobs 3 --timeout 600 || exit 1; done; done
+> PA68_VEC=sim:tests/vec/records/m2.rec PA68_VEC_MEMORY=1M PA68_VEC_TUNE=attach=wait PA68_VEC_CACHE=off PA68_DEVICES=$(S0)/pa68devices \
+>   python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "--standard rt/prelude/standard.a68" --max-domain-kib 2=1024 tests/gc/vec_shared.a68
 check-sep: runtime $(S0)/pa68run $(S0)/pa68i
 > python3 tests/tools/sep-check.py --jobs 12 $(O) tests/sep
 > PA68_GC=stress python3 tests/tools/sep-check.py --jobs 12 --engines native,c $(O) tests/sep   # (the frames and maps an object registers)
@@ -1172,8 +1196,8 @@ check-septime: runtime
 > python3 tests/tools/septime-check.py --engine c $(O) tests/septime
 > python3 tests/tools/septime-check.py --engine c --switches "" $(O) tests/septime
 check-repl: $(S0)/pa68i runtime
-> python3 tests/tools/repl-check.py --jobs 6 --tool $(S0)/pa68i --flags "--standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" tests/repl
-> python3 tests/tools/repl-check.py --jobs 6 --tool $(S0)/pa68i --flags "--native --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" tests/repl
+> PA68_DEVICES=$(S0)/pa68devices python3 tests/tools/repl-check.py --jobs 6 --tool $(S0)/pa68i --flags "--standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" tests/repl
+> PA68_DEVICES=$(S0)/pa68devices python3 tests/tools/repl-check.py --jobs 6 --tool $(S0)/pa68i --flags "--native --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" tests/repl
 # the JIT as an engine (X6b): every own test as one input of pa68i --native, against the goldens of the other engines
 check-jit: $(S0)/pa68i $(S0)/pa68jrun runtime
 > python3 tests/tools/run-check.py --engine $(S0)/pa68jrun --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" \

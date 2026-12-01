@@ -1,0 +1,202 @@
+/* vec_sim_test.c - the simulated device (rt/c/pa68vec_sim.c, X172c; plan/x172_design.md section 3) driven by itself, without
+   a program: what no program of this change can show (no work is offered yet, so nothing moves shared memory to a
+   device in a program).  Its parts:
+   1. records: the first line, one to four devices, keys with their states in brackets, an unknown key skipped, a file
+      that is no record refused; sim.attach = fail sets the device aside;
+   2. shared memory: an arena lies at a multiple of 256 KiB, the program's view and the device's view are one memory,
+      fresh memory is zero (or the record's pattern under sim.zero = no), the injected refusal at the K-th map, the
+      shared limit, a device without M2 refuses, an arena given back is gone;
+   3. residency: a prefetch to the device protects the granules in the program's view; a host read and a host write of
+      such a granule fault, the backend's fault entry brings the granule home (counted) and the access goes on with the
+      values the device's view holds; a prefetch home and a discard bring granules home (a discard only those wholly
+      inside the block, without a move counted); a fault outside every arena is not the sim's;
+   4. memory of its own: buffers within memory.total, the injected refusal, copies queued and waited for.
+   Run by `make check-native`. */
+#define _GNU_SOURCE
+#include <signal.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/mman.h>
+#include <unistd.h>
+#include "pa68vec.h"
+#include <time.h>
+
+static int failures;
+#define CHECK(c, ...) do { if (!(c)) { printf("vec_sim_test: FAIL (line %d) ", __LINE__); printf(__VA_ARGS__); printf("\n"); failures++; } } while (0)
+static char dir[256];
+
+static const char *record(const char *name, const char *text) {
+  static char path[512]; snprintf(path, sizeof path, "%s/%s", dir, name);
+  FILE *f = fopen(path, "w"); fputs(text, f); fclose(f); return path;
+}
+static volatile long faults_seen;   /* written by the handler: volatile, or the compiler keeps the value it stored */
+static void on_segv(int sig, siginfo_t *si, void *u) {
+  (void)u;
+  if (pa_vec_sim_backend.fault(si->si_addr)) { faults_seen++; return; }
+  signal(sig, SIG_DFL);
+}
+static char lines[2][400]; static int nlines;
+static void keep_line(const char *l) { if (nlines < 2) snprintf(lines[nlines++], sizeof lines[0], "%s", l); }
+static int read_count(pa_vec_device *d, const char *what) {   /* a count from the backend's report lines */
+  nlines = 0; pa_vec_sim_backend.report(d, keep_line);
+  for (int i = 0; i < nlines; i++) { char *p = strstr(lines[i], what); if (p) return atoi(p + strlen(what)); }
+  return -1;
+}
+static const char *text_of(pa_vec_device *d, const char *key) { return pa_vec_get_text(&d->rec, key, "(absent)"); }
+
+static void part_records(void) {
+  pa_vec_device d[4]; int found = -1;
+  int r = pa_vec_sim_backend.attach(record("two.rec",
+    "pa68 device record 1\n# two devices\n[device]\nname = first [asked]\nmemory.kinds = M0,M2\nmemory.total = 8M\nshared.granule = 64K\n"
+    "a.key.no.release.knows = 7 [measured]\nmemory.free = 6M [nonsense]\n[host]\nrate.binary64 = 1e9\n[device]\nname = second\nkind = cpu\nmemory.kinds = M0\n"
+    "memory.total = 1M\nuuid = 00112233-4455-6677-8899-AABBCCDDEEFF\nsim.attach = fail\n"), d, 4, &found);
+  CHECK(r == PA_VEC_OK && found == 2, "two devices: status %d, %d found", r, found);
+  CHECK(!strcmp(text_of(&d[0], "name"), "first") && !strcmp(text_of(&d[0], "memory.kinds"), "M0,M2") && !strcmp(text_of(&d[0], "memory.total"), "8388608")
+        && !strcmp(text_of(&d[0], "shared.granule"), "65536") && !d[0].set_aside && pa_vec_get_state(&d[0].rec, "memory.free") == PA_VF_ABSENT,
+        "the first device's record: %s %s %s %s, set aside %d, free %s", text_of(&d[0], "name"), text_of(&d[0], "memory.kinds"),
+        text_of(&d[0], "memory.total"), text_of(&d[0], "shared.granule"), d[0].set_aside, text_of(&d[0], "memory.free"));
+  CHECK(strlen(text_of(&d[0], "uuid")) == 32 && strcmp(text_of(&d[0], "driver.version"), "(absent)") != 0, "a device without a UUID gets one: %s; a driver: %s",
+        text_of(&d[0], "uuid"), text_of(&d[0], "driver.version"));
+  CHECK(!strcmp(text_of(&d[1], "name"), "second") && !strcmp(text_of(&d[1], "kind"), "cpu") && d[1].set_aside
+        && !strcmp(text_of(&d[1], "uuid"), "00112233445566778899aabbccddeeff"), "the second device: %s %s %s, set aside %d", text_of(&d[1], "name"),
+        text_of(&d[1], "kind"), text_of(&d[1], "uuid"), d[1].set_aside);
+  pa_vec_sim_backend.detach(&d[0]); pa_vec_sim_backend.detach(&d[1]);
+  found = -1; r = pa_vec_sim_backend.attach(record("bad.rec", "pa68 device record 2\n[device]\nname = later\n"), d, 4, &found);
+  CHECK(r != PA_VEC_OK && found == 0, "a record of another format: status %d, %d found", r, found);
+  found = -1; r = pa_vec_sim_backend.attach("/nonexistent/x.rec", d, 4, &found);
+  CHECK(r != PA_VEC_OK && found == 0, "no file: status %d, %d found", r, found);
+  found = -1; r = pa_vec_sim_backend.attach(record("nolib.rec", "pa68 device record 1\n[device]\nsim.library = libpa68-there-is-no-such-library.so\n"), d, 4, &found);
+  CHECK(found == 0, "a library that does not load: %d devices", found);
+  found = -1; r = pa_vec_sim_backend.attach(record("lib.rec", "pa68 device record 1\n[device]\nsim.library = libm.so.6\n"), d, 4, &found);
+  CHECK(found == 1, "a library that loads: %d devices", found);
+  if (found == 1) pa_vec_sim_backend.detach(&d[0]);
+  /* a lie: announced, not done; the verification finds what is done */
+  found = 0; pa_vec_sim_backend.attach(record("lie.rec", "pa68 device record 1\n[device]\nmemory.kinds = M0,M2\nmemory.total = 8M\nshared.zero = no\n"
+                                                         "sim.lie.shared.zero = yes\nsim.lie.memory.total = 1G\n"), d, 4, &found);
+  CHECK(found == 1 && !strcmp(text_of(&d[0], "shared.zero"), "yes") && !strcmp(text_of(&d[0], "memory.total"), "1073741824"),
+        "what a lying device announces: zero %s, total %s", text_of(&d[0], "shared.zero"), text_of(&d[0], "memory.total"));
+  pa_vec_record v; int st = pa_vec_sim_backend.verify(&d[0], &v, 5);
+  CHECK(st == PA_VEC_OK && !strcmp(pa_vec_get_text(&v, "shared.zero", "-"), "no") && pa_vec_get_state(&v, "shared.zero") == PA_VF_VERIFIED
+        && !strcmp(pa_vec_get_text(&v, "memory.kinds", "-"), "M0,M2"), "what its verification finds: status %d, zero %s, kinds %s", st,
+        pa_vec_get_text(&v, "shared.zero", "-"), pa_vec_get_text(&v, "memory.kinds", "-"));
+  pa_vec_sim_backend.detach(&d[0]);
+  found = 0; pa_vec_sim_backend.attach(record("liem2.rec", "pa68 device record 1\n[device]\nmemory.kinds = M0\nsim.lie.memory.kinds = M0,M2\n"), d, 4, &found);
+  st = pa_vec_sim_backend.verify(&d[0], &v, 5);
+  CHECK(!strcmp(text_of(&d[0], "memory.kinds"), "M0,M2") && !strcmp(pa_vec_get_text(&v, "memory.kinds", "-"), "M0"),
+        "shared memory announced and not there: announced %s, verified %s", text_of(&d[0], "memory.kinds"), pa_vec_get_text(&v, "memory.kinds", "-"));
+  pa_vec_sim_backend.detach(&d[0]);
+  found = 0; pa_vec_sim_backend.attach(record("vfail.rec", "pa68 device record 1\n[device]\nsim.verify = fail\n"), d, 4, &found);
+  st = pa_vec_sim_backend.verify(&d[0], &v, 5);
+  CHECK(st == PA_VEC_BROKEN && !strncmp(pa_vec_get_text(&v, "state.verification", "-"), "failed", 6), "a verification that fails: %d %s", st, pa_vec_get_text(&v, "state.verification", "-"));
+  pa_vec_sim_backend.detach(&d[0]);
+  struct timespec t0, t1; clock_gettime(CLOCK_MONOTONIC, &t0);
+  found = 0; pa_vec_sim_backend.attach(record("delay.rec", "pa68 device record 1\n[device]\nsim.attach_delay = 0.25\n"), d, 4, &found);
+  clock_gettime(CLOCK_MONOTONIC, &t1);
+  double took = (double)(t1.tv_sec - t0.tv_sec) + (double)(t1.tv_nsec - t0.tv_nsec) * 1e-9;
+  CHECK(found == 1 && took >= 0.25, "an attach that takes its time: %d devices in %.3f s", found, took);
+  if (found == 1) pa_vec_sim_backend.detach(&d[0]);
+  printf("vec_sim_test: records: two devices, keys and states no release knows skipped, a device set aside, two files refused, a library that does not load; lies announced and found out\n");
+}
+
+static void part_shared(void) {
+  pa_vec_device d[2]; int found = 0;
+  pa_vec_sim_backend.attach(record("m2.rec", "pa68 device record 1\n[device]\nname = m2\nmemory.kinds = M0,M2\nmemory.total = 16M\nsim.shared_limit = 3M\nsim.map_fail = 2\n"), d, 2, &found);
+  CHECK(found == 1, "m2: %d devices", found);
+  unsigned char *a = pa_vec_sim_backend.shared_map(&d[0], 1 << 20);
+  CHECK(a != NULL && ((uintptr_t)a & ((1 << 18) - 1)) == 0, "an arena of 1 MiB at %p (a multiple of 256 KiB)", (void *)a);
+  size_t nz = 0; for (size_t k = 0; a && k < (1 << 20); k += 4093) nz += a[k] != 0;
+  CHECK(nz == 0, "fresh shared memory is not zero: %zu bytes", nz);
+  unsigned char *b = pa_vec_sim_backend.shared_map(&d[0], 1 << 20);
+  CHECK(b == NULL, "the second map is refused by the record (sim.map_fail = 2): %p", (void *)b);
+  b = pa_vec_sim_backend.shared_map(&d[0], 1 << 20);
+  CHECK(b != NULL, "the third map is given");
+  unsigned char *c = pa_vec_sim_backend.shared_map(&d[0], 2 << 20);
+  CHECK(c == NULL, "beyond the shared limit of 3 MiB: %p", (void *)c);
+  if (a) {
+    a[100] = 7; pa_vec_sim_backend.fill(&d[0], a + 200, 0x33, 10);
+    CHECK(a[200] == 0x33 && a[209] == 0x33 && a[210] == 0, "a fill through the device's view is not seen in the program's view");
+  }
+  CHECK(a && pa_vec_sim_backend.shared_unmap(&d[0], a, 1 << 20) == PA_VEC_OK, "an arena given back");
+  CHECK(pa_vec_sim_backend.shared_unmap(&d[0], a, 1 << 20) != PA_VEC_OK, "an arena given back twice");
+  CHECK(pa_vec_sim_backend.fault(a + 5) == 0, "a fault where an arena was given back is the sim's");
+  pa_vec_sim_backend.shared_unmap(&d[0], b, 1 << 20);
+  pa_vec_sim_backend.detach(&d[0]);
+  pa_vec_device e[1]; found = 0;
+  pa_vec_sim_backend.attach(record("pattern.rec", "pa68 device record 1\n[device]\nmemory.kinds = M2\nmemory.total = 8M\nsim.zero = no\n"), e, 1, &found);
+  unsigned char *p = pa_vec_sim_backend.shared_map(&e[0], 1 << 18);
+  CHECK(p && p[0] == 0x5c && p[(1 << 18) - 1] == 0x5c, "fresh shared memory under sim.zero = no is the pattern");
+  pa_vec_sim_backend.shared_unmap(&e[0], p, 1 << 18); pa_vec_sim_backend.detach(&e[0]);
+  pa_vec_device m0[1]; found = 0;
+  pa_vec_sim_backend.attach(record("m0.rec", "pa68 device record 1\n[device]\nmemory.kinds = M0\nmemory.total = 1M\nsim.alloc_fail = 3\n"), m0, 1, &found);
+  CHECK(pa_vec_sim_backend.shared_map(&m0[0], 1 << 18) == NULL, "a device without M2 maps shared memory");
+  void *x1 = pa_vec_sim_backend.dev_alloc(&m0[0], 300000), *x2 = pa_vec_sim_backend.dev_alloc(&m0[0], 300000);
+  void *x3 = pa_vec_sim_backend.dev_alloc(&m0[0], 1000), *x4 = pa_vec_sim_backend.dev_alloc(&m0[0], 600000);
+  CHECK(x1 && x2 && !x3 && !x4, "buffers of its own: %p %p, the third refused by the record %p, beyond memory.total %p", x1, x2, x3, x4);
+  static unsigned char host[300000]; for (int k = 0; k < 300000; k++) host[k] = (unsigned char)(k * 7);
+  pa_vec_sim_backend.copy(&m0[0], x1, host, sizeof host, 1);
+  pa_vec_sim_backend.copy(&m0[0], x2, x1, sizeof host, 1);
+  pa_vec_sim_backend.wait(&m0[0], 10);
+  CHECK(x2 && memcmp(x2, host, sizeof host) == 0, "two copies queued and waited for");
+  pa_vec_sim_backend.dev_free(&m0[0], x1); pa_vec_sim_backend.dev_free(&m0[0], x2);
+  void *x5 = pa_vec_sim_backend.dev_alloc(&m0[0], 600000);
+  CHECK(x5 != NULL, "memory of its own given back is taken again");
+  pa_vec_sim_backend.dev_free(&m0[0], x5); pa_vec_sim_backend.detach(&m0[0]);
+  printf("vec_sim_test: shared memory: arenas aligned, one memory in two views, zero or the pattern, refusals by the record and the limit; buffers of its own and copies\n");
+}
+
+static void part_residency(void) {
+  pa_vec_device d[1]; int found = 0;
+  pa_vec_sim_backend.attach(record("res.rec", "pa68 device record 1\n[device]\nmemory.kinds = M2\nmemory.total = 16M\nshared.granule = 64K\n"), d, 1, &found);
+  unsigned char *a = pa_vec_sim_backend.shared_map(&d[0], 1 << 20);
+  CHECK(a != NULL, "an arena");
+  if (!a) return;
+  for (int k = 0; k < (1 << 20); k++) a[k] = (unsigned char)(k % 251);
+  pa_vec_sim_backend.prefetch(&d[0], a + (64 << 10), 3 * (64 << 10), 1);   /* granules 1, 2, 3 to the device */
+  pa_vec_sim_backend.wait(&d[0], 10);
+  CHECK(read_count(&d[0], "moves to the device ") == 3, "three granules moved to the device: %d", read_count(&d[0], "moves to the device "));
+  faults_seen = 0;
+  volatile unsigned char got = a[(64 << 10) + 5];   /* a host read of granule 1 */
+  CHECK(got == (unsigned char)(((64 << 10) + 5) % 251) && faults_seen == 1 && read_count(&d[0], "host faults ") == 1,
+        "a host read of a granule on the device: %u, %ld faults seen, %d counted", got, faults_seen, read_count(&d[0], "host faults "));
+  a[(2 << 16) + 9] = 99;                            /* a host write of granule 2 */
+  CHECK(faults_seen == 2 && a[(2 << 16) + 9] == 99, "a host write of a granule on the device: %ld faults", faults_seen);
+  volatile unsigned char again = a[(64 << 10) + 6];   /* granule 1 is home: no fault */
+  CHECK(faults_seen == 2 && again == (unsigned char)(((64 << 10) + 6) % 251), "a granule brought home faults again: %ld", faults_seen);
+  pa_vec_sim_backend.prefetch(&d[0], a, 1 << 20, 1); pa_vec_sim_backend.wait(&d[0], 10);
+  pa_vec_sim_backend.discard(&d[0], a + 100, (4 << 16) - 100);   /* granules 1, 2, 3 wholly inside; 0 and 4 not */
+  long before = faults_seen;
+  volatile unsigned char g0 = a[5], g2 = a[(2 << 16) + 1], g4 = a[(4 << 16) + 1];
+  (void)g0; (void)g2; (void)g4;
+  CHECK(faults_seen - before == 2, "a discard brings home the granules wholly inside the block only: %ld faults for granules 0, 2, 4", faults_seen - before);
+  pa_vec_sim_backend.prefetch(&d[0], a + (8 << 16), 1 << 16, 0); pa_vec_sim_backend.wait(&d[0], 10);
+  before = faults_seen; volatile unsigned char g8 = a[(8 << 16) + 3]; (void)g8;
+  CHECK(faults_seen == before && read_count(&d[0], ", home ") >= 1, "a prefetch home: %ld faults, %d moves home", faults_seen - before, read_count(&d[0], ", home "));
+  static unsigned char outside[100];
+  CHECK(pa_vec_sim_backend.fault(outside) == 0, "a fault outside every arena is the sim's");
+  pa_vec_sim_backend.shared_unmap(&d[0], a, 1 << 20); pa_vec_sim_backend.detach(&d[0]);
+  /* sim.resident = device: fresh shared memory lies on the device, and the host's first touch brings it home */
+  found = 0; pa_vec_sim_backend.attach(record("resident.rec", "pa68 device record 1\n[device]\nmemory.kinds = M2\nmemory.total = 16M\nsim.resident = device\n"), d, 1, &found);
+  unsigned char *b = pa_vec_sim_backend.shared_map(&d[0], 1 << 18);
+  CHECK(b != NULL && read_count(&d[0], "granules on the device ") == 4, "fresh shared memory lies on the device: %d granules", read_count(&d[0], "granules on the device "));
+  pa_vec_sim_backend.fill(&d[0], b, 0x11, 16);   /* through the device's view: no fault */
+  before = faults_seen;
+  volatile unsigned char first = b[3]; b[70000] = 5;
+  CHECK(first == 0x11 && faults_seen - before == 2 && read_count(&d[0], "granules on the device ") == 2, "the host's touches: %u, %ld faults, %d granules left",
+        first, faults_seen - before, read_count(&d[0], "granules on the device "));
+  pa_vec_sim_backend.shared_unmap(&d[0], b, 1 << 18); pa_vec_sim_backend.detach(&d[0]);
+  printf("vec_sim_test: residency: moves to the device protect, host reads and writes fault and come home with the device's values, discards and prefetches home\n");
+}
+
+int main(void) {
+  snprintf(dir, sizeof dir, "%s/vec_sim_test.XXXXXX", getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp");
+  if (!mkdtemp(dir)) { perror("mkdtemp"); return 2; }
+  struct sigaction sa; memset(&sa, 0, sizeof sa); sa.sa_sigaction = on_segv; sa.sa_flags = SA_SIGINFO; sigemptyset(&sa.sa_mask); sigaction(SIGSEGV, &sa, NULL);
+  part_records();
+  part_shared();
+  part_residency();
+  char cmd[600]; snprintf(cmd, sizeof cmd, "rm -r '%s'", dir); if (system(cmd) != 0) printf("vec_sim_test: %s was not removed\n", dir);
+  if (failures) { printf("vec_sim_test: %d FAILURES\n", failures); return 1; }
+  printf("vec_sim_test ok\n");
+  return 0;
+}

@@ -1,0 +1,31 @@
+pa68 device record 1
+# C1: a consumer card through a library with managed memory (M2), binary64 at a sixty-fourth of binary32
+[host]
+rate.binary32 = 4e11 [measured]
+rate.binary64 = 2e11 [measured]
+[device]
+name = sim c1 consumer
+vendor = sim
+kind = gpu
+uuid = 5049a000-c100-0000-0000-000000000001
+memory.kinds = M0,M2 [asked]
+memory.total = 64M [asked]
+memory.free = 60M [asked]
+shared.zero = yes [asked]
+shared.granule = 64K [asked]
+shared.min_shared = 64K [asked]
+binary32.denormals = yes
+binary32.round = nearest
+binary32.div = correct
+binary32.sqrt = correct
+binary32.contract = no
+binary64 = native
+rate.binary32 = 8e13
+rate.binary64 = 1.25e12
+rate.device_bw = 1e12
+rate.launch_lat = 5e-6
+shared.move_in_bw = 2.5e10
+shared.move_out_bw = 2.5e10
+shared.fault_in_bw = 5e9
+shared.fault_out_bw = 5e9
+shared.fault_lat = 2e-5

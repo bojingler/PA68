@@ -1,0 +1,8 @@
+pa68 device record 1
+[device]
+name = sim large [asked]
+uuid = 5049a000000b00000000000000000001 [asked]
+memory.total = 25769803776 [asked]
+memory.free = 21474836480 [asked]
+memory.kinds = M0,M2 [asked]
+shared.min_shared = 4096 [asked]

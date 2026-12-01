@@ -1,0 +1,11 @@
+pa68 device record 1
+# a device with 64 MiB of its own that it shares with the program: the placement tests
+[device]
+name = sim m2
+kind = gpu
+uuid = 5049a000-0002-0000-0000-000000000001
+memory.kinds = M0,M2 [asked]
+memory.total = 64M [asked]
+shared.granule = 64K [asked]
+shared.min_shared = 4096 [asked]
+shared.zero = yes [asked]

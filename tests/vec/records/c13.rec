@@ -1,0 +1,9 @@
+pa68 device record 1
+# C13: a device lost at its second launch, with what it holds
+[device]
+name = sim c13 lost
+kind = gpu
+uuid = 5049a000-c130-0000-0000-000000000001
+memory.kinds = M0,M2
+memory.total = 32M
+sim.lost_at = 2
