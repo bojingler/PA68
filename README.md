@@ -16,10 +16,12 @@ in `CONTRIBUTING.md`.
 
 ## Status
 
-Alpha, `0.3.0` (2026-11-29; `0.1.0` on 2026-11-27: what the tools accept is sound as far as we know, and every tool
+Alpha, `0.4.0` (2026-12-01; `0.1.0` on 2026-11-27: what the tools accept is sound as far as we know, and every tool
 answers `--version`; `0.2.0` on 2026-11-28 closes the limits that `0.1.0` named and writes the language's scope down
-in `spec/conformance.md`; `0.3.0` compiles modules separately, with interface files, and reads the Report's profile
-and POINT stropping; the next stages and what closes each are in `ROADMAP.md`),
+in `spec/conformance.md`; `0.3.0` on 2026-11-29 compiles modules separately, with interface files, and reads the
+Report's profile and POINT stropping; `0.4.0` builds for x86-64-v4 by default, has the runtime's vector kernels,
+packed loops and `REAL` values in vector registers in the native code, and the `VEC` layer with simulated devices;
+the next stages and what closes each are in `ROADMAP.md`),
 self-hosting. The compiler is
 written in PA/68 and bootstrapped through GNU Algol 68 (`ga68`, part of GCC 17 and later): stage 0 is compiled by
 ga68, stage 1 by stage 0, and stage 1 reproduces itself through both compiled paths (`make stage1 check-fixpoint`

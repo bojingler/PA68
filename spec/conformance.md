@@ -196,7 +196,7 @@ and the whole check (`make check`) runs it on every change.
 | a program with no particular program or with more than one (`E-MOD-11`) | not built | a particular program given with `--prelude` beside the program is taken and not elaborated |
 | selective import and renaming (M §4.3, §4.4) | not built | `ACCESS M [x]` is a syntax error; `E-MOD-4` is never issued |
 | profiles across modules (M §4.5) | not built | section 7, the first row |
-| interfaces, digests, trust, imposed interfaces, the module map (M §5, §6.2) | not built | `E-MOD-9`, `E-MOD-10` never issued; separate compilation is the work of release 0.3.0 |
+| trust, imposed interfaces, the module map (M §5.3, §5.4, §6.2) | not built | `E-MOD-10` never issued; interfaces and their digests are built (the row of separate compilation, section 10) |
 | the words of the facility reserved only where the facility is enabled (M §1.3) | otherwise | reserved in every unit: `MODE DEF = INT` is refused; `E-MOD-1` is never issued |
 | holes for ALGOL 68 text, stuffing packets, definition module packets, `EGG` (M §6.4, D71) | excluded | `EGG` is an ordinary bold word |
 | an access clause naming the standard environment | otherwise | `ACCESS STANDARD` is `E-MOD-18`: its declarations are seen everywhere |
@@ -227,7 +227,7 @@ and the whole check (`make check`) runs it on every change.
 | the standard environment given with an option of its own (D79) | chosen | `--standard`; a unit of the standard environment given with `--prelude` is `E-MOD-16` |
 | diagnostics as JSON (`--diagnostics=json`), `-Werror`, `PA68_DIAGNOSTICS`, recording and replay (`--pa68-record`, `PA68_REPLAY`) | not built | the switches are unknown (status 2), the variables are not read (a failure is a line of text under `PA68_DIAGNOSTICS=json`); `E-RT-1` is never issued |
 | the interactive engine (Foundation §7.4) | yes | `pa68i`, interpreting or compiled (`--native`): an input is one declaration or one unit, the value of a unit is shown (`doc/repl.md`) |
-| separate compilation, interface files (Foundation §4.10, §6.3; M §5) | not built | a compilation reads the texts of all its modules; release 0.3.0 |
+| separate compilation, interface files (Foundation §4.10, §6.3; M §5) | yes | a prelude packet of one module is compiled for linking with its interface and digest (`pa68c --module`, `pa68nc -c`, `pa68cc -c`; `E-MOD-9`), since 0.3.0 (`spec/modules.md`, "Separate compilation, the first cut") |
 
 ## 11. Limits of single engines
 

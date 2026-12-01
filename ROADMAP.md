@@ -2,7 +2,7 @@
 
 *ALGOL 68 is dead. And we have killed it, with our compilers that were never finished.*
 
-What comes next, and by what the releases are reached (last update 2026-11-29). What has landed is in
+What comes next, and by what the releases are reached (last update 2026-12-01). What has landed is in
 `CHANGELOG.md`, the long account of each change in its commit message. The normative basis is the Foundation
 Specification in `spec/`; the implementation documents are in `doc/`; the checks that gate every commit are in
 `doc/validation.md`.
@@ -13,12 +13,14 @@ PA/68 is self-hosting: stage 0 is compiled by GNU Algol 68, stage 1 by stage 0, 
 both compiled paths (`make stage1 check-fixpoint`, `make stage1-c check-fixpoint-c`). Four engines run one typed IR
 and agree on every test program and corpus, and with Algol 68 Genie and GNU Algol 68 on generated programs; the 190
 programs of the MC ALGOL 68 Test Set are checked against a table of outcomes (`tests/mcts/expect.txt`). Modules are
-compiled separately with interface files (0.3.0). The whole check takes about thirteen minutes, a validation about
-fourteen (`doc/validation.md`).
+compiled separately with interface files (0.3.0); the runtime and the native code use the processor's vector
+units, and `VEC` storage can lie with simulated devices that compute whole rows (0.4.0). The whole check takes about
+seventeen minutes, a validation about twenty (`doc/validation.md`).
 
 ## Releases and version numbers
 
-The project has reached Alpha, `0.1.0` (2026-11-27), and released `0.2.0` (2026-11-28) and `0.3.0` (2026-11-29).
+The project has reached Alpha, `0.1.0` (2026-11-27), and released `0.2.0` (2026-11-28), `0.3.0` (2026-11-29) and
+`0.4.0` (2026-12-01).
 From here to a first release it passes two more stages, each with the conditions that close it (decided 2026-11-11):
 
 | Stage | Means | Reached when |
@@ -41,9 +43,28 @@ decision D105; the packages of 0.1.0 to 0.3.0 need x86-64-v3, the level the buil
 
 ## Next
 
-### Release 0.4.0 (in work)
+### Release 0.5.0 (next)
 
+- Release 0.4.0 is made (2026-12-01; `CHANGELOG.md` has its changes): the processor's vector level and a build's level,
+  x86-64-v4 for the packages (X170a, X170b, D105), the runtime's vector kernels (X170c), its C at `-O2` and rows made
+  by copying their first element (X170d), packed loops in the native code at the level `--cpu` names, 512 bits only
+  for `zen5` (X171a, D106), `REAL` values in vector registers and the real division in place (X171c), the front end's
+  lookups by index (X173a to X173g), and the `VEC` layer: the collector's domains, the allocation of vector generators
+  with a table of sites, attaching devices with `pa68devices`, `--vec` and `--vec-memory`, simulated devices, and the
+  library's whole-row work offered to them (X172a to X172d). Next is 0.5.0: the OpenCL and CUDA backends and the
+  scheduler for one device (the item of `VEC` below).
 - The pages that `establish` is given wait for the owner's reading (`spec/manifest.md` names them until then).
+- The cost checks `simdcost` and `readycost` time a pinned program against bounds close to their quiet figures and
+  fail under a validation's other lanes (a validation is then completed by running them alone and the rest of their
+  half with `make -k`): their bounds and the processor they pin are to be chosen so that load cannot fail them.
+- Whole programs through C (D107): since the C path is at `-O2`, a program compiled whole through C with `--opt` can
+  run faster than the same program of separately compiled modules, because the C compiler inlines across the routines
+  of one C file and not across objects (`tests/septime`'s `mapper`: whole 3.8 % faster; separately compiled it lost
+  nothing and runs 29 % faster than in 0.3.0; natively both are equal). `check-septime` fails that row until separate
+  objects get the same (likely by link-time optimisation).
+- The pool check of `tests/run/abandon_cancel.a68` at four workers needs a group left before its join in one of three
+  runs, and a run has one to five: now and then none comes (the nightly of 2026-12-01). Its program or its runs are to
+  make the path certain.
 
 ### `VEC` towards Beta 1 (decisions D87 to D90; `spec/vec.md`)
 

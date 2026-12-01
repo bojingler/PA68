@@ -9,7 +9,9 @@ compiler describes). The Foundation's §1.7 lists `VEC` among the reserved words
 §10.3.1 has `E-SYN-53`. Everything here is **[EXT]**. What is built (X156, release 0.3.0): the syntax (§2), the meaning
 (§3) and what a program may observe (§4) with no library attached, and the diagnostics (§9): `VEC` is `HEAP` on every
 engine, and the compiler numbers every vector generator of a unit as its *site* for the table of §6.4c. The sections
-5 to 8 say what the libraries of devices will add (`ROADMAP.md`, the item of `VEC`).
+5 to 8 say what the libraries of devices add; release 0.4.0 builds sections 5 and 6 with simulated devices (the
+collector's domains, the table of sites, attaching, the library's whole-row work offered to a device), the backends of
+real devices are to come (`ROADMAP.md`, the item of `VEC`).
 
 ### Reading conventions
 
@@ -179,7 +181,7 @@ Items 1 (b) and (c), and the division of a computation between devices and the h
 
 ## 7. Floating-point and integral policy on devices
 
-**Not yet implemented** (release 0.3.0 has §1 to §4 with no library attached, §9 and §10: a vector generator is a heap generator in every respect, plan of the releases in `ROADMAP.md`).
+**Not yet implemented** for a device of a real library (release 0.4.0 has §1 to §6 with simulated devices, §9 and §10; the backends of real devices come with 0.5.0, plan of the releases in `ROADMAP.md`).
 
 Foundation §5.12.3 applies to work on devices without change; in particular: no contraction into fused multiply-add
 unless written, no flush to zero, correctly rounded division and square root, no approximate functions, round to
@@ -189,7 +191,7 @@ to their format after every operation, `LONG REAL` only where the device's forma
 
 ## 8. Manifest additions
 
-**Not yet implemented** (release 0.3.0 has §1 to §4 with no library attached, §9 and §10: a vector generator is a heap generator in every respect, plan of the releases in `ROADMAP.md`).
+**Not yet implemented** for a device of a real library (release 0.4.0 has §1 to §6 with simulated devices, §9 and §10; the backends of real devices come with 0.5.0, plan of the releases in `ROADMAP.md`).
 
 - §11 Dependencies: "the drivers' libraries of attached devices (`libcuda.so.1`, `libOpenCL.so.1` and the vendors'
   installable client drivers): loaded at run time when attached, never linked".

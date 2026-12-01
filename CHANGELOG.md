@@ -7,7 +7,13 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-01
 
-- **X172d**: the offer of whole-row work to the layer's devices (change V4 of 0.4.0; `doc/vec.md`, "The offer of whole-row
+- **0.4.0**: release `0.4.0` (`pa68_version` in `src/sysio/sysio.a68`): the runtime's vector kernels and a build's
+  processor level, x86-64-v4 for the packages (X170a to X170d), packed loops and `REAL` homes in the native code
+  (X171a, X171c), the front end's lookups by index (X173a to X173g), and the `VEC` layer with simulated devices and the
+  library's whole-row work offered to them (X172a to X172d). Made from a commit that passed the whole matrix
+  (`make nightly`); this commit changes the number and the documents only. Tagged `v0.4.0`; the release on GitHub is
+  prepared as a draft.
+- **X172d** `6061d73`: the offer of whole-row work to the layer's devices (change V4 of 0.4.0; `doc/vec.md`, "The offer of whole-row
   work"). `ROWS`'s operations and `PARALLEL`'s sums offer a device the whole computation first (the holes `vec ready`
   and `vec offer ...`); the layer gives it to a device where an operand lies in `VEC` storage, the device's verified
   formats make it exact, the working set fits its budget and `offload` (`model` by default, from the record's rates,
@@ -74,23 +80,9 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-30
 
-- **X170c** `dc7924d`: the runtime's vector kernels (`rt/c/pa68simd.c`): the leaves of `sum_real` and `sum_int` by the
-  library's tree, the element-wise operations and conversions of `ROWS`, the pieces of `find_char`, `find_last_char` and
-  `count_char`, each in SSE2, AVX2 and AVX-512 forms by the processor's level, through thirteen holes the prelude names
-  `pa68_vec_...`; a kernel yields the library's bits or declines where the library's loop would fail, and the reference
-  interpreter declines every call. At one worker a sum of a million reals takes a ninth of the time, `x + y` of two rows
-  of a million reals a fifth, `count_char` of a million characters a sixtieth, one element of `ROWS` 30 ns for 220.
-- **X170b** `1722638`: the processor level of a build (D105 and its addenda): `PA68_MARCH` (`x86-64-v4` by default and for
-  every release package, `x86-64-v3` and `x86-64` for a bootstrap on an older processor) sets the level of every C
-  object, of the programs of the C path, of `GA68FLAGS` and of Rust's `target-cpu`, and stands in `share/pa68/level`;
-  every program the build makes or compiles links a start check compiled for the baseline, which ends a run on an
-  older processor with status 70 and an `F-implementation` line; `make check-level` (X170a's `check-simd`) reads
-  every object and program of the build and of an installation for instructions beyond its level, `make
-  check-baseline` makes and reads the builds for the lower levels beside it, and the nightly matrix checks them whole.
-- **X170a** `9834b8b`: the processor's vector level in the platform record (`pa_x_isa_level` in `rt/c/pa68platform.c`: the
-  x86-64 baseline, v2, v3 or v4, a level only where `cpuid` announces it and XCR0 says the system saves its
-  registers; `PA68_ISA` lowers it for tests), the interface between the runtime's vector kernels and the programs
-  compiled for a level (`make check-level`).
+- **X170c** `dc7924d`: the runtime's vector kernels
+- **X170b** `1722638`: the processor level of a build (D105)
+- **X170a** `9834b8b`: the processor's vector level in the platform record
 
 ## 2026-11-29
 
