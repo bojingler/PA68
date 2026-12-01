@@ -1,0 +1,68 @@
+COMMENT (X171c, the review's F1) REAL variables and parameters whose uses do not run at every turn of a loop that calls a
+  routine at every turn: in a branch taken once in a thousand turns, in an inner loop that runs no turn in most outer
+  turns, read once a turn.  A home would be stored and taken again at every call and gain less than it costs, so they
+  get none (homes.homes); a variable read and written at every turn beside the call keeps its home, and so do the
+  variables of a loop that does not call (beside one that does) and of a loop that divides (the division is no call).
+  The routine is called through a variable so that the optimiser does not put it in place COMMENT
+BEGIN
+  PROC step = (INT i) INT: i MOD 5;
+  PROC (INT) INT tv := step;
+  PROC rarebranch = (INT n) REAL:
+    BEGIN REAL a := 1.0, b := 2.0, c := 3.0, d := 4.0, e := 5.0, f := 6.0; INT k := 0;
+          FOR i TO n DO
+            IF i MOD 100 = 0 THEN
+              a := a * 0.75 + 0.125 * b; b := b * 0.75 + 0.125 * c; c := c * 0.75 + 0.125 * d;
+              d := d * 0.75 + 0.125 * e; e := e * 0.75 + 0.125 * f; f := f * 0.75 + 0.125 * a
+            FI;
+            k := k + tv (i)
+          OD;
+          a + b + c + d + e + f + k
+    END;
+  PROC noturns = (INT n) REAL:
+    BEGIN REAL a := 1.0, b := 2.0, c := 3.0, d := 4.0; INT k := 0;
+          FOR i TO n DO
+            FOR j TO (i MOD 64 = 0 | 3 | 0) DO
+              a := a * 0.75 + 0.125 * b; b := b * 0.75 + 0.125 * c; c := c * 0.75 + 0.125 * d; d := d * 0.75 + 0.125 * a
+            OD;
+            k := k + tv (i)
+          OD;
+          a + b + c + d + k
+    END;
+  PROC rareparams = (INT n, REAL a, b, c, d) REAL:
+    BEGIN REAL s := 0.0; INT k := 0;
+          FOR i TO n DO
+            IF i MOD 100 = 0 THEN s := s * 0.5 + a * b + c * d + a * c + b * d + a * d + b * c FI;
+            k := k + tv (i)
+          OD;
+          s + k
+    END;
+  PROC onceused = (INT n) REAL:
+    BEGIN REAL a := 1.0, s := 0.0; INT k := 0;
+          FOR i TO n DO a := a * 0.999 + 0.001 OD;
+          FOR i TO n DO s := s + a; k := k + tv (i) OD;
+          s + a + k
+    END;
+  PROC keeptwo = (INT n) REAL:
+    BEGIN REAL s := 0.0, t := 0.0; INT k := 0;
+          FOR i TO n DO REAL v = i * 0.001; s := s + v; t := t + v * v; k := k + tv (i) OD;
+          s + t + k
+    END;
+  PROC apart = (INT n) REAL:   { the loop that calls does not use the homes: the rule above weighs it, the homes stay }
+    BEGIN REAL s := 0.0, t := 0.0; INT k := 0;
+          FOR i TO n DO k := k + tv (i) OD;
+          FOR i TO n DO REAL v = i * 0.001; s := s + v; t := t + v * v; s := s * 0.999 OD;
+          s + t + k
+    END;
+  PROC divides = (INT n) REAL:   { a real division is no call: the homes live in the loop that divides }
+    BEGIN REAL s := 0.0;
+          FOR i TO n DO REAL a = i * 1.0; REAL r := a; TO 4 DO r := 0.5 * (r + a / r) OD; s := s + r OD;
+          s
+    END;
+  print ((fixed (rarebranch (1000), 0, 6), newline));
+  print ((fixed (noturns (1000), 0, 6), newline));
+  print ((fixed (rareparams (1000, 0.5, 0.25, 0.125, 1.5), 0, 6), newline));
+  print ((fixed (onceused (1000), 0, 6), newline));
+  print ((fixed (keeptwo (1000), 0, 6), newline));
+  print ((fixed (apart (1000), 0, 6), newline));
+  print ((fixed (divides (1000), 0, 6), newline))
+END

@@ -1,0 +1,1 @@
+fail_div_negzero.a68:6:24: error F-division-by-zero: real division by zero in task main

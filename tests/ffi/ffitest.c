@@ -737,3 +737,33 @@ int64_t ffitest_spin(int64_t ms) { int64_t end = ffitest_ms(0) + ms; while (ffit
 static volatile int64_t ffitest_seen = 0;
 int64_t ffitest_mark(int64_t v) { ffitest_seen = v; return v; }
 int64_t ffitest_until(int64_t ms) { int64_t end = ffitest_ms(0) + ms; while (!ffitest_seen && ffitest_ms(0) < end) ; return ffitest_seen; }
+/* (X171c) a function compiled at the build's level (x86-64-v4 in a default build) that leaves all ones in every vector
+   register System V lets it take: %xmm0 to %xmm15, and %xmm16 to %xmm31 where the processor has AVX-512 (glibc's EVEX
+   functions take those as scratch).  A REAL home that lives across a call of it must be stored before the call and taken
+   again behind it, or it holds a NaN (tests/ffi/homes.a68).  The high registers only where the build's level has them
+   (__AVX512F__): the test library is compiled at the build's level, and check-baseline holds it to that level */
+#ifdef __AVX512F__
+static void ffitest_ones_high(void) {
+  __asm__ volatile ("vpternlogd $0xff, %%zmm16, %%zmm16, %%zmm16\n\tvpternlogd $0xff, %%zmm17, %%zmm17, %%zmm17\n\t"
+                    "vpternlogd $0xff, %%zmm18, %%zmm18, %%zmm18\n\tvpternlogd $0xff, %%zmm19, %%zmm19, %%zmm19\n\t"
+                    "vpternlogd $0xff, %%zmm20, %%zmm20, %%zmm20\n\tvpternlogd $0xff, %%zmm21, %%zmm21, %%zmm21\n\t"
+                    "vpternlogd $0xff, %%zmm22, %%zmm22, %%zmm22\n\tvpternlogd $0xff, %%zmm23, %%zmm23, %%zmm23\n\t"
+                    "vpternlogd $0xff, %%zmm24, %%zmm24, %%zmm24\n\tvpternlogd $0xff, %%zmm25, %%zmm25, %%zmm25\n\t"
+                    "vpternlogd $0xff, %%zmm26, %%zmm26, %%zmm26\n\tvpternlogd $0xff, %%zmm27, %%zmm27, %%zmm27\n\t"
+                    "vpternlogd $0xff, %%zmm28, %%zmm28, %%zmm28\n\tvpternlogd $0xff, %%zmm29, %%zmm29, %%zmm29\n\t"
+                    "vpternlogd $0xff, %%zmm30, %%zmm30, %%zmm30\n\tvpternlogd $0xff, %%zmm31, %%zmm31, %%zmm31\n\tvzeroupper"
+                    ::: "xmm16", "xmm17", "xmm18", "xmm19", "xmm20", "xmm21", "xmm22", "xmm23",
+                        "xmm24", "xmm25", "xmm26", "xmm27", "xmm28", "xmm29", "xmm30", "xmm31");
+}
+#endif
+double ffitest_clobber_vectors(double x) {
+  __asm__ volatile ("pcmpeqd %%xmm1, %%xmm1\n\tpcmpeqd %%xmm2, %%xmm2\n\tpcmpeqd %%xmm3, %%xmm3\n\tpcmpeqd %%xmm4, %%xmm4\n\t"
+                    "pcmpeqd %%xmm5, %%xmm5\n\tpcmpeqd %%xmm6, %%xmm6\n\tpcmpeqd %%xmm7, %%xmm7\n\tpcmpeqd %%xmm8, %%xmm8\n\t"
+                    "pcmpeqd %%xmm9, %%xmm9\n\tpcmpeqd %%xmm10, %%xmm10\n\tpcmpeqd %%xmm11, %%xmm11\n\tpcmpeqd %%xmm12, %%xmm12\n\t"
+                    "pcmpeqd %%xmm13, %%xmm13\n\tpcmpeqd %%xmm14, %%xmm14\n\tpcmpeqd %%xmm15, %%xmm15"
+                    ::: "xmm1", "xmm2", "xmm3", "xmm4", "xmm5", "xmm6", "xmm7", "xmm8", "xmm9", "xmm10", "xmm11", "xmm12", "xmm13", "xmm14", "xmm15");
+#ifdef __AVX512F__
+  ffitest_ones_high();
+#endif
+  return x + 0.5;
+}

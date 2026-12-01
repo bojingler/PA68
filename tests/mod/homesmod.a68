@@ -1,0 +1,10 @@
+COMMENT (X171c) a variable of a module that its elaboration reads and writes in a loop and a routine of the module reads
+  later, when the elaboration has ended: such a slot is no home (outside_slot), or the routine would read what the slot
+  held at the last call COMMENT
+MODULE Homesmod =
+DEF
+  REAL sum := 0.0, scale := 1.0;
+  FOR k TO 400 DO sum := sum + k * 0.25; sum := sum * 0.999; scale := scale * 1.0001; scale := scale + sum * 1.0e-9 OD;
+  PUB PROC total = REAL: sum + scale;
+  SKIP
+FED

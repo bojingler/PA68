@@ -73,13 +73,14 @@ DEF
     reason the loop is written as before (the text and the rodata are then empty).
     head, exit: the scalar loop's labels; prefix: the writer's labels begin with it; poll: the lines that compare the
     collector's flag (equal: no collection is pending); mark: a word of the frame the map's polls keep the control of their
-    last collection in; leaves: the setup (lines that end in newlines, writing %rax
+    last collection in; leave: the lines written where the map leaves for the exit and for the scalar loop (X171c: they
+    take the REAL homes again; the exit when there are no turns needs none, the homes are untouched there); leaves: the setup (lines that end in newlines, writing %rax
     only, or ""), the operand and the kind of every value of before the loop and of every slot the loop reads; steps:
     the loop's instructions from the head's on, operands as steps (> 0) or leaves (< 0); subs: the subscripts of the
     slices; ctl: the leaf of the control's slot (no setup: a register or a place of the frame); to, by: the bound and
     the step (by 0: the constant 1); level: 0 (x86-64), 2 (x86-64-v3), 3 (x86-64-v4); bits: the vector width; pack_from:
     from how many turns the wide form is taken (the lanes at the least). COMMENT
-  PUB PURE PROC write_map = (STRING head, exit, prefix, poll, mark, [] STRING leaf_setup, leaf_at, [] INT leaf_kind,
+  PUB PURE PROC write_map = (STRING head, exit, prefix, poll, mark, leave, [] STRING leaf_setup, leaf_at, [] INT leaf_kind,
                              [] MapStep steps, [] INT subs, INT ctl, to, by, level, bits, pack_from, BOOL real_check, overflow_check) [] STRING:
     BEGIN INT ns = UPB steps;
           INT lanes = bits OVER 64;
@@ -490,9 +491,9 @@ DEF
           poll_here;
           body (1, lab ("slow"));
           ln (("        jne ", lab ("one")));
-          ln ((lab ("donev"), ":")); IF vex THEN ln ("        vzeroupper") FI;
+          ln ((lab ("donev"), ":")); IF vex THEN ln ("        vzeroupper") FI; put_text (tx, leave);
           ln (("        jmp ", exit));
-          ln ((lab ("slow"), ":")); IF vex THEN ln ("        vzeroupper") FI;
+          ln ((lab ("slow"), ":")); IF vex THEN ln ("        vzeroupper") FI; put_text (tx, leave);   { (X171c) the lines that take the REAL homes again }
           ln (("        movq %r11, ", leaf_at[ctl]));
           IF ctl_reg >= 0 THEN
             put (ro, ("        .balign 64")); put (ro, ((iota, ":")));

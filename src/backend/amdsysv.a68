@@ -1153,6 +1153,7 @@ DEF
 
     { ---- the prepass rows as values: the pure body below depends on these and the mode facts alone ---- }
     [] BOOL scalar_sym = scalar_sym_n, rax_sym = rax_sym_n, bare_sym = bare_sym_n, jump_target = jump_target_n;
+    [] INT lab_first_src = lab_min_src;   { (X171c) the first source of every label, for the homes' choice }
     [] INT extra_name = extra_name_n, marks_off = marks_off_n, envs_off = envs_off_n, jb_off = jb_off_n, fused_st = fused_st_n, indirect_base = indirect_base_n, indirect_off = indirect_off_n, lab_max_src = lab_max_src_n, last_use = last_use_n, loop_len = loop_len_n, nuses = nuses_n, slot_off = slot_off_n, spawn_index = spawn_index_n, spawn_group = spawn_group_n, hole_code = hole_code_n, hole_psize = hole_psize_n, hole_group = hole_group_n, hole_variant = hole_variant_n, value_off = value_off_n, frame_size = frame_size_n, temp_off = temp_off_n, values_start = values_start_n, slot_base = slot_base_n, slot_mode = slot_mode_n;
     [] BOOL fused = fused_n, fused_deref = fused_deref_n, fused_ld = fused_ld_n, fused_sel = fused_sel_n, fused_slice = fused_slice_n, uses_bases = uses_bases_n;
     [] BOOL place_head = place_head_n;   { (X129) the first value of its place: the frame map and the prologue name each place once }
@@ -1178,6 +1179,7 @@ DEF
     PURE PROC label = (INT r, INT l) STRING: ".L" + w (r) + "_" + w (l);
     PURE PROC map_name = (INT r) STRING: prefix + "map" + w (r);   { the collector's frame map of routine r (D35), local to the object }
     Cpu cpu = cpu OF tg;   { the processor's facts (D45): loop heads aligned, the prefetch hint in subscript paths, short immediates }
+    BOOL vex_forms = isa OF cpu >= 3;   { (X171b, D105) the scalar SSE forms in VEX forms from x86-64-v4 on: sse below }
     INT align_power = (loop_align OF cpu >= 64 | 6 |: loop_align OF cpu >= 32 | 5 |: loop_align OF cpu >= 16 | 4 |: loop_align OF cpu >= 8 | 3 | 0);
 
     { (X78) the routines the program needs (needed_routines in IR).  Another gets no body: its name stands before two
@@ -1204,7 +1206,7 @@ DEF
     BOOL to_c := FALSE;   { (X100) the call being written is a C function's: the bytes of its arguments that are no value are zeros }
     { the pieces of a line: a display at the call (X11).  They are written from here, as emit writes them: handed on to emit, the
       row would be copied once more by a compiler of the bootstrap stage, a quarter of a million times a compilation (X99) }
-    PROC line = ([] STRING s) VOID:
+    PROC put_line = ([] STRING s) VOID:
       BEGIN REF Text tx = (capturing | captured |: in_thunk | thunks | text); INT need := n OF tx + 1; FOR p FROM LWB s TO UPB s DO need +:= UPB s[p] - LWB s[p] + 1 OD;
             IF need > cap OF tx THEN grow (tx, 2 * need) FI;
             FOR p FROM LWB s TO UPB s DO FOR q FROM LWB s[p] TO UPB s[p] DO (buf OF tx)[n OF tx +:= 1] := s[p][q] OD OD;
@@ -1216,6 +1218,150 @@ DEF
             FOR p FROM LWB s TO UPB s DO FOR q FROM LWB s[p] TO UPB s[p] DO (buf OF rodata)[n OF rodata +:= 1] := s[p][q] OD OD;
             (buf OF rodata)[n OF rodata +:= 1] := REPR 10
       END;
+    { (X171c) REAL homes: a binary64 declaration slot of the routine that no other routine reaches lives in a vector register
+      for the whole routine: %xmm16 to %xmm31 at x86-64-v4 (in EVEX forms), %xmm8 to %xmm14 below (the emitter's own scratch is
+      %xmm0 to %xmm6, %xmm7 carries the eighth real argument, %xmm15 is the prologue's zero).  From x86-64-v3 on every line that
+      names a home is written in its VEX form (EVEX for %xmm16 on), as the scalar SSE instructions are (sse): with a home in
+      %xmm16 or above a legacy SSE instruction waits for the whole register it writes (newton.a68: 0.35 s with the legacy
+      forms beside the homes, 0.23 with VEX forms, 0.28 without homes; build/validation/x171/homes_c2.txt).  System V has no callee-saved
+      vector register, and C code compiled at x86-64-v4 (glibc's EVEX functions, the runtime's objects) takes %xmm16 to %xmm31
+      as scratch: the homes are stored to their slots before every call of the routine's text and taken again behind it,
+      whatever the call is.  While a packed map is written they live in their slots (the map's registers are %xmm0 to %xmm14;
+      emit_map_loop).  The lines go through put_line; line is the routine's way to write one }
+    INT nxh := 0; BOOL xh_spilled := FALSE; [1 : 16] INT xh_off;
+    INT xh_first = (isa OF cpu >= 3 | 16 | 8), xh_cap = (isa OF cpu >= 3 | 16 | 7); BOOL xh_vex = isa OF cpu >= 2;
+    PROC xh_name = (INT j) STRING: "%xmm" + w (xh_first + j - 1);
+    PROC xh_moves = (BOOL out) VOID:   { the homes to their slots (out), or from them }
+      FOR j TO nxh DO
+        STRING mv = (xh_vex | "        vmovsd " | "        movsd "), place = w (xh_off[j]) + "(%r12)";
+        IF out THEN put_line ((mv, xh_name (j), ", ", place)) ELSE put_line ((mv, place, ", ", xh_name (j))) FI
+      OD;
+    [] CHAR call_text = "        call";   { the beginning of a line that is a call }
+    PROC never_returns = (STRING p) BOOL:   { the line is a call of a routine of the runtime that fails: it never returns }
+      p = "        call pa_x_rchk" OR p = "        call pa_x_fail" OR p = "        call pa_x_fail_string";
+    PROC names_home = (STRING p) BOOL:   { the piece names one of the routine's homes }
+      BEGIN BOOL found := FALSE;
+            FOR q FROM LWB p TO UPB p - 4 WHILE NOT found DO
+              IF p[q] = "%" THEN
+                IF p[q + 1] = "x" AND p[q + 2] = "m" AND p[q + 3] = "m" THEN
+                  INT n := 0, e := q + 4;
+                  WHILE (e <= UPB p | p[e] >= "0" AND p[e] <= "9" | FALSE) DO n := 10 * n + (ABS p[e] - ABS "0"); e +:= 1 OD;
+                  found := e > q + 4 AND n >= xh_first AND n < xh_first + nxh
+                FI
+              FI
+            OD;
+            found
+      END;
+    PROC vex_line = ([] STRING pieces) VOID:   { a line that names a home: its VEX form (EVEX: the legacy forms cannot name %xmm16 on) }
+      BEGIN BOOL named := FALSE; FOR p FROM LWB pieces TO UPB pieces WHILE NOT named DO named := names_home (pieces[p]) OD;
+            IF NOT named THEN put_line (pieces)
+            ELSE
+              STRING s := ""; FOR p FROM LWB pieces TO UPB pieces DO s +:= pieces[p] OD;
+              INT q := LWB s; WHILE (q <= UPB s | s[q] = " " | FALSE) DO q +:= 1 OD;
+              INT e := q; WHILE (e <= UPB s | s[e] /= " " | FALSE) DO e +:= 1 OD;
+              STRING op = s[q : e - 1];
+              STRING rest = (e < UPB s | s[e + 1 : UPB s] | "");
+              INT comma := 0, depth := 0;   { the operands, split at the comma outside parentheses }
+              FOR k FROM LWB rest TO UPB rest DO
+                CHAR c = rest[k];
+                IF c = "(" THEN depth +:= 1 ELIF c = ")" THEN depth -:= 1 ELIF (c = "," | depth = 0 | FALSE) THEN comma := k FI
+              OD;
+              STRING src = (comma > 0 | rest[LWB rest : comma - 1] | rest);
+              STRING dst = (comma > 0 AND comma + 2 <= UPB rest | rest[comma + 2 : UPB rest] | "");
+              PROC is_xmm = (STRING o) BOOL: (UPB o - LWB o + 1 >= 4 | o[LWB o : LWB o + 3] = "%xmm" | FALSE);
+              { the forms that reach a home are moves (xh_producer, xh_reader: the real operations load their operands into %xmm0
+                and %xmm1 and store from %xmm0); another form stays as it is, and the assembler refuses it }
+              IF dst = "" OR (op /= "movsd" AND op /= "movq") THEN put_line (pieces)
+              ELIF op = "movsd" AND is_xmm (src) AND is_xmm (dst) THEN put_line (("        vmovapd ", src, ", ", dst))
+              ELSE put_line (("        v", op, " ", src, ", ", dst))
+              FI
+            FI
+      END;
+    PROC line = ([] STRING s) VOID:
+      { a line of the routine's text.  The row is written here and handed on only in the rare lines (a call in a routine with
+        homes, a line that names a home): a compiler of the bootstrap stage copies a row at every call it is handed to, and
+        the line of almost every instruction comes here (X99, put_line).  In a task's thunk (a frame of its own, no homes)
+        and in a routine without homes nothing is asked }
+      BEGIN
+        INT how := 0;   { 0 the line as it stands, 1 a call (the homes stored before it, taken again behind it), 2 a line
+                          that names a home, written in its VEX form (vex_line) }
+        IF (nxh = 0 OR in_thunk | FALSE | LWB s <= UPB s) THEN
+          INT f = LWB s;
+          IF UPB s[f] - LWB s[f] + 1 >= 12 THEN
+            BOOL same := TRUE; FOR q TO 12 WHILE same DO same := s[f][LWB s[f] + q - 1] = call_text[q] OD;
+            { (the review of X171c, F3) a call that never returns (the real check's failure, the failures) needs no moves:
+              the routine is left for good there, and the loads behind it would never run }
+            IF same THEN how := ((LWB s = UPB s | never_returns (s[f]) | FALSE) | 0 | 1) FI
+          FI;
+          IF (how = 0 | xh_vex | FALSE) THEN
+            FOR p FROM LWB s TO UPB s WHILE how = 0 DO
+              FOR q FROM LWB s[p] TO UPB s[p] - 4 WHILE how = 0 DO
+                IF (s[p][q] = "%" | s[p][q + 1] = "x" | FALSE) THEN
+                  IF (s[p][q + 2] = "m" | s[p][q + 3] = "m" | FALSE) THEN
+                    INT k := 0, e := q + 4;
+                    WHILE (e <= UPB s[p] | s[p][e] >= "0" AND s[p][e] <= "9" | FALSE) DO k := 10 * k + (ABS s[p][e] - ABS "0"); e +:= 1 OD;
+                    IF e > q + 4 AND k >= xh_first AND k < xh_first + nxh THEN how := 2 FI
+                  FI
+                FI
+              OD
+            OD
+          FI
+        FI;
+        IF how = 2 THEN vex_line (s)
+        ELSE
+          IF (how = 1 | NOT xh_spilled | FALSE) THEN xh_moves (TRUE) FI;
+          REF Text tx = (capturing | captured |: in_thunk | thunks | text); INT need := n OF tx + 1;
+          FOR p FROM LWB s TO UPB s DO need +:= UPB s[p] - LWB s[p] + 1 OD;
+          IF need > cap OF tx THEN grow (tx, 2 * need) FI;
+          FOR p FROM LWB s TO UPB s DO FOR q FROM LWB s[p] TO UPB s[p] DO (buf OF tx)[n OF tx +:= 1] := s[p][q] OD OD;
+          (buf OF tx)[n OF tx +:= 1] := REPR 10;
+          IF (how = 1 | NOT xh_spilled | FALSE) THEN xh_moves (FALSE) FI
+        FI
+      END;
+    { (X171b, D105) a scalar SSE instruction: in its VEX form from x86-64-v4 on, where REAL homes live in %xmm16 to %xmm31, and
+      at x86-64-v3 in a routine that has homes (%xmm8 to %xmm14: mandel 1.04 times faster than X171a with the legacy forms
+      beside its homes, 1.18 with VEX); else as it stands (at x86-64-v3 the VEX forms gained nothing alone and cost a loop
+      that calls a small routine at every turn up to 8 %: build/validation/x171/place_rare).  An operation of
+      two operands gets the destination as its first source too; a conversion into a register from another place starts
+      from a zero of the register, so that it waits for nothing; a move of a scalar between two registers moves the whole
+      register.  Where a REAL home lives in %xmm16 or above (X171c), a legacy SSE instruction waits for the whole register it
+      writes (newton.a68: 0.35 s in legacy forms beside the homes, 0.23 in VEX forms; build/validation/x171/homes_c2.txt);
+      without homes the two forms cost the same (meas_b, meas_z: within 3 %, and place_b: a quarter one way or the other by
+      where the code lies).  The text of the line is put together only from the level on, where it is rewritten }
+    PROC sse = ([] STRING pieces) VOID:
+      IF NOT (vex_forms OR (isa OF cpu >= 2 AND nxh > 0)) THEN line (pieces)
+      ELSE
+        STRING s := ""; FOR p FROM LWB pieces TO UPB pieces DO s +:= pieces[p] OD;
+        INT q := LWB s; WHILE (q <= UPB s | s[q] = " " | FALSE) DO q +:= 1 OD;
+        INT e := q; WHILE (e <= UPB s | s[e] /= " " | FALSE) DO e +:= 1 OD;
+        STRING op = s[q : e - 1];
+        STRING rest = (e < UPB s | s[e + 1 : UPB s] | "");
+        INT comma := 0, depth := 0;   { the operands, split at the comma outside parentheses }
+        FOR k FROM LWB rest TO UPB rest DO
+          CHAR c = rest[k];
+          IF c = "(" THEN depth +:= 1 ELIF c = ")" THEN depth -:= 1 ELIF (c = "," | depth = 0 | FALSE) THEN comma := k FI
+        OD;
+        STRING src = (comma > 0 | rest[LWB rest : comma - 1] | rest);
+        STRING dst = (comma > 0 AND comma + 2 <= UPB rest | rest[comma + 2 : UPB rest] | "");
+        PROC is_xmm = (STRING o) BOOL: (UPB o - LWB o + 1 >= 4 | o[LWB o : LWB o + 3] = "%xmm" | FALSE);
+        BOOL three = op = "addsd" OR op = "subsd" OR op = "mulsd" OR op = "divsd" OR op = "addss" OR op = "subss" OR op = "mulss"
+                     OR op = "divss" OR op = "xorpd" OR op = "andpd" OR op = "orpd" OR op = "xorps" OR op = "andps" OR op = "pxor"
+                     OR op = "sqrtsd" OR op = "sqrtss" OR op = "cvtsd2ss";
+        BOOL fresh = op = "cvtsi2sdq" OR op = "cvtsi2sd" OR op = "cvtsi2ssq" OR op = "cvtsi2ss" OR op = "cvtss2sd";
+        BOOL move = op = "movsd" OR op = "movss" OR op = "movapd" OR op = "movaps" OR op = "movups" OR op = "movupd" OR op = "ucomisd"
+                    OR op = "ucomiss" OR op = "comisd" OR op = "comiss" OR op = "movmskpd"
+                    OR ((op = "movq" OR op = "movd") AND (is_xmm (src) OR is_xmm (dst)));
+        IF dst = "" THEN line (pieces)
+        ELIF three THEN line (("        v", op, " ", src, ", ", dst, ", ", dst))
+        ELIF fresh THEN
+          IF src /= dst THEN line (("        vxorps ", dst, ", ", dst, ", ", dst)) FI;
+          line (("        v", op, " ", src, ", ", dst, ", ", dst))
+        ELIF move THEN
+          IF (op = "movsd" OR op = "movss") AND is_xmm (src) AND is_xmm (dst) THEN line (("        v", (op = "movsd" | "movapd" | "movaps"), " ", src, ", ", dst))
+          ELSE line (("        v", op, " ", src, ", ", dst)) FI
+        ELSE line (pieces)
+        FI
+      FI;
     { addresses across objects (X6b): a routine or frame of an earlier attempt and the runtime's variables through the GOT in pic mode }
     PROC lea_routine = (INT x, STRING reg) VOID: line (lea_pieces (rname (x), own_routine (x) OR NOT pic, reg));
     PROC lea_frame = (INT x, STRING reg) VOID: line (lea_pieces (gname (x), own_routine (x) OR NOT pic, reg));
@@ -1293,7 +1439,9 @@ DEF
       callee-saved register for the whole routine; the slots that are read and written most inside loops come first }
     INT nslots_r = nslots OF routines[r];
     REF [] INT slot_home = HEAP [0 : nslots_r + 1] INT; FOR k FROM 0 TO nslots_r + 1 DO slot_home[k] := 0 OD;
-    PROC slot_reg = (INT k) STRING: (k >= 1 AND k <= nslots_r | (slot_home[k] > 0 | home_name[slot_home[k]] | "") | "");
+    REF [] INT slot_xhome = HEAP [0 : nslots_r + 1] INT; FOR k FROM 0 TO nslots_r + 1 DO slot_xhome[k] := 0 OD;   { (X171c) a REAL home's number }
+    PROC slot_reg = (INT k) STRING:
+      (k >= 1 AND k <= nslots_r | (slot_home[k] > 0 | home_name[slot_home[k]] |: slot_xhome[k] > 0 AND NOT xh_spilled | xh_name (slot_xhome[k]) | "") | "");
     PROC slot = (INT rr, INT k) STRING: (slot_reg (k) /= "" | slot_reg (k) | w (slot_off[slot_base[rr] + k]) + "(%r12)");
     PROC home_reg = (INT i) STRING:
       BEGIN STRING h = (i >= home_lo AND i <= home_hi | (home[i] > 0 | home_name[home[i]] | "") | "");
@@ -1402,7 +1550,7 @@ DEF
                      IF v - from <= words_run THEN FOR z FROM from TO v - 1 DO by_word[z] := TRUE OD FI
                 FI
               OD;
-              line ("        pxor %xmm15, %xmm15");   { xmm0 to xmm7 carry the real arguments: not those; rax and r11 are free here }
+              sse ("        pxor %xmm15, %xmm15");   { xmm0 to xmm7 carry the real arguments: not those; rax and r11 are free here }
               INT cur := 0;
               WHILE cur < ncells DO
                 IF NOT cell[cur] THEN cur +:= 1
@@ -1417,10 +1565,10 @@ DEF
                      ELIF turns > 0 THEN
                        STRING again = const_label;
                        line (("        leaq ", w (16 * from), "(%r12), %rax")); line (("        leaq ", w (16 * from + 64 * turns), "(%r12), %r11")); line ((again, ":"));
-                       FOR k FROM 0 TO 3 DO line (("        movups %xmm15, ", w (16 * k), "(%rax)")) OD;
+                       FOR k FROM 0 TO 3 DO sse (("        movups %xmm15, ", w (16 * k), "(%rax)")) OD;
                        line ("        addq $64, %rax"); line ("        cmpq %r11, %rax"); line (("        jb ", again))
                      FI;
-                     IF NOT as_string THEN FOR k FROM from + 4 * turns TO from + n - 1 DO line (("        movups %xmm15, ", w (16 * k), "(%r12)")) OD FI
+                     IF NOT as_string THEN FOR k FROM from + 4 * turns TO from + n - 1 DO sse (("        movups %xmm15, ", w (16 * k), "(%r12)")) OD FI
                 FI
               OD;
               IF NOT bare THEN
@@ -1431,6 +1579,10 @@ DEF
               FI
             ELSE lea_frame (r, "%r12");   { three pushes after the return address: the stack is aligned }
               STRING top = tls_addr ("pa_gc_frame_top", "%r11"); line (("        movq ", top, ", %rax")); line ("        movq %rax, 24(%r12)")   { the chain to restore after a jump into this frame }
+            FI;
+            IF nxh > 0 THEN   { (X171c) the homes take their slots' values (the frame is cleared; a static frame holds them), and the text says which they are }
+              STRING list := ""; FOR j TO nxh DO list +:= " " + w (xh_off[j]) + ":" + xh_name (j) OD;
+              put_line (("# X171c homes:", list)); xh_moves (FALSE)
             FI;
             SKIP
       END;
@@ -1455,12 +1607,16 @@ DEF
             IF size - off >= 1 THEN line (("        movb ", mem (w (off), src), ", %al")); line (("        movb %al, ", mem (w (off), dst))) FI
       END;
     PROC zero = (INT size, STRING dst) VOID:
+      IF (UPB dst >= 5 | dst[1 : 5] = "+%xmm" | FALSE) THEN   { (X171c) a REAL home (a range's slots cleared where it is entered) }
+        STRING h = dst[2 : UPB dst]; put_line (((xh_first >= 16 | "        vpxord " |: xh_vex | "        vpxor " | "        pxor "), h, ", ", h, (xh_vex | ", " + h | "")))
+      ELSE
       BEGIN INT off := 0;
             WHILE size - off >= 8 DO line (("        movq $0, ", mem (w (off), dst))); off +:= 8 OD;
             IF size - off >= 4 THEN line (("        movl $0, ", mem (w (off), dst))); off +:= 4 FI;
             IF size - off >= 2 THEN line (("        movw $0, ", mem (w (off), dst))); off +:= 2 FI;
             IF size - off >= 1 THEN line (("        movb $0, ", mem (w (off), dst))) FI
-      END;
+      END
+      FI;
     PROC at_val = (INT i) STRING: "+" + val (i);   { "+off(%r12)": the operand form move expects after a byte offset; "+%reg" for a home }
     PROC at_addr = (INT i, INT k) STRING: "+" + addr (i, k);   { the operand form of the bytes k into the value of i }
     PROC at_slot = (INT rr, INT k) STRING: "+" + slot (rr, k);   { the operand form of a declaration slot }
@@ -1473,7 +1629,7 @@ DEF
     [] STRING int_regs = ("%rdi", "%rsi", "%rdx", "%rcx", "%r8", "%r9");
     { load a value of mode m from slot operand src ("+off(%r12)" form) into the argument registers; yields the stack bytes it takes when MEMORY }
     PROC load_eightbyte = (INT cls, STRING src, INT off, REF INT ni_, REF INT ns_) VOID:
-      IF cls = class_sse THEN line (("        movsd ", mem (w (off), src), ", %xmm", w (ns_))); ns_ +:= 1
+      IF cls = class_sse THEN sse (("        movsd ", mem (w (off), src), ", %xmm", w (ns_))); ns_ +:= 1
       ELIF cls = class_integer THEN line (("        movq ", mem (w (off), src), ", ", int_regs[ni_ + 1])); ni_ +:= 1
       FI;
     { (X100, D72) eightbyte e of a structure of mode m for a C function, the mode having bytes that are no value: those of them
@@ -1490,7 +1646,7 @@ DEF
       BEGIN STRING mask = pad_mask (m, e);
             IF cls = class_sse THEN
               IF mask /= "" AND mask /= "0x00000000ffffffff" THEN line (("        .error ", REPR 34, "pa68: padding below the values of a real eightbyte", REPR 34)) FI;
-              line (("        ", (mask = "" | "movsd " | "movss "), mem (w (8 * e), src), ", %xmm", w (ns_))); ns_ +:= 1
+              sse (("        ", (mask = "" | "movsd " | "movss "), mem (w (8 * e), src), ", %xmm", w (ns_))); ns_ +:= 1
             ELIF cls = class_integer THEN
               line (("        movq ", mem (w (8 * e), src), ", ", int_regs[ni_ + 1]));
               IF mask /= "" THEN line (("        movabsq $", mask, ", %rax")); line (("        andq %rax, ", int_regs[ni_ + 1])) FI;   { (rax is free until the count of the real registers is put there) }
@@ -1520,17 +1676,17 @@ DEF
             scratch is the routine's own; a task's thunk has a frame of its own and its scratch there (it took the routine's
             offset into its small frame, and wrote sixteen bytes into its caller's, X54) }
           STRING tmp = (in_thunk | "+" + w (thunk_scratch) + "(%r12)" | temp (r_current, 0));
-          IF c1 OF ac = class_sse THEN line (("        movsd %xmm0, ", mem ("0", tmp))) ELSE line (("        movq %rax, ", mem ("0", tmp))) FI;
-          IF c2 OF ac = class_sse THEN line (("        movsd ", second_result_reg (ac), ", ", mem ("8", tmp))) ELIF c2 OF ac = class_integer THEN line (("        movq ", second_result_reg (ac), ", ", mem ("8", tmp))) FI;
+          IF c1 OF ac = class_sse THEN sse (("        movsd %xmm0, ", mem ("0", tmp))) ELSE line (("        movq %rax, ", mem ("0", tmp))) FI;
+          IF c2 OF ac = class_sse THEN sse (("        movsd ", second_result_reg (ac), ", ", mem ("8", tmp))) ELIF c2 OF ac = class_integer THEN line (("        movq ", second_result_reg (ac), ", ", mem ("8", tmp))) FI;
           move (size, tmp, dst)
         ELIF c1 OF ac = class_x87 THEN line (("        fstpt 0", dst))
         ELIF c1 OF ac = class_sse THEN
-          IF size = 4 THEN line (("        movss %xmm0, ", mem ("0", dst))) ELSE line (("        movsd %xmm0, ", mem ("0", dst))) FI;
-          IF c2 OF ac = class_sse THEN line (("        movsd ", second_result_reg (ac), ", ", mem ("8", dst))) ELIF c2 OF ac = class_integer THEN line (("        movq ", second_result_reg (ac), ", ", mem ("8", dst))) FI
+          IF size = 4 THEN sse (("        movss %xmm0, ", mem ("0", dst))) ELSE sse (("        movsd %xmm0, ", mem ("0", dst))) FI;
+          IF c2 OF ac = class_sse THEN sse (("        movsd ", second_result_reg (ac), ", ", mem ("8", dst))) ELIF c2 OF ac = class_integer THEN line (("        movq ", second_result_reg (ac), ", ", mem ("8", dst))) FI
         ELSE
           IF size = 1 THEN line (("        movb %al, ", mem ("0", dst))) ELIF size = 2 THEN line (("        movw %ax, ", mem ("0", dst))) ELIF size = 4 THEN line (("        movl %eax, ", mem ("0", dst)))
           ELSE line (("        movq %rax, ", mem ("0", dst))) FI;
-          IF c2 OF ac = class_integer THEN line (("        movq ", second_result_reg (ac), ", ", mem ("8", dst))) ELIF c2 OF ac = class_sse THEN line (("        movsd ", second_result_reg (ac), ", ", mem ("8", dst))) FI
+          IF c2 OF ac = class_integer THEN line (("        movq ", second_result_reg (ac), ", ", mem ("8", dst))) ELIF c2 OF ac = class_sse THEN sse (("        movsd ", second_result_reg (ac), ", ", mem ("8", dst))) FI
         FI
       FI;
     { call target (a symbol, or "*%r11" for a routine value already in r11) with a link in the first integer register,
@@ -1582,7 +1738,7 @@ DEF
                 IF (to_c | pad_runs (ms[k]) > 0 | FALSE) THEN   { (X100) a structure with padding for a C function: masked in its registers }
                   load_eightbyte_c (c1 OF ac, ms[k], 0, src (k), ni_, ns_);
                   IF c2 OF ac /= class_none THEN load_eightbyte_c (c2 OF ac, ms[k], 1, src (k), ni_, ns_) FI
-                ELIF c1 OF ac = class_sse AND size = 4 THEN line (("        movss 0", src (k), ", %xmm", w (ns_))); ns_ +:= 1
+                ELIF c1 OF ac = class_sse AND size = 4 THEN sse (("        movss 0", src (k), ", %xmm", w (ns_))); ns_ +:= 1
                 ELIF c1 OF ac = class_integer AND size < 8 THEN
                   IF kd (ms[k]) = mk_int THEN line (("        ", (size = 1 | "movsbq " |: size = 2 | "movswq " | "movslq "), mem ("0", src (k)), ", ", int_regs[ni_ + 1]))
                   ELIF size = 1 OR size = 2 THEN line (("        ", (size = 1 | "movzbq " | "movzwq "), mem ("0", src (k)), ", ", int_regs[ni_ + 1]))
@@ -1608,9 +1764,26 @@ DEF
     INT nconst := 0; INT chunk_r = r;   { the routine whose chunk is being produced }
     { the real check on xmm0 (a double): an infinite or NaN result fails.  It is tested in place, exponent all ones, and
       the runtime is called only to fail: a call for every operation cost 1.8 ns of the 2.4 an operation took (X20) }
+    { (X171c, the review's F1) a real quotient of xmm0 by xmm1 in xmm0, in place: the zero divisor fails as the runtime's
+      pa_div fails ("division by zero", "real division by zero", the same node) where the real check is on, and the quotient
+      is the processor's.  It was a call of pa_x_div, which put a call into every loop that divides: REAL homes are stored
+      and taken again around every call, so the homes' rule kept them out of such loops (mandel's points, newton's steps) }
+    PROC div_real_xmm = (INT node) VOID:
+      BEGIN
+        IF real OF checks THEN
+          STRING ok = const_label;
+          sse ("        movq %xmm1, %rax"); line ("        shlq $1, %rax"); line (("        jnz ", ok));   { a zero of either sign }
+          STRING l = const_label; ro ((l, ":")); ro (("        .string ", REPR 34, "division by zero", REPR 34));
+          STRING m = const_label; ro ((m, ":")); ro (("        .string ", REPR 34, "real division by zero", REPR 34));
+          line (("        leaq ", l, "(%rip), %rdi")); line (("        movq $", w (node), ", %rsi")); line (("        leaq ", m, "(%rip), %rdx"));
+          line ("        call pa_x_fail");
+          line ((ok, ":"))
+        FI;
+        sse ("        divsd %xmm1, %xmm0")
+      END;
     PROC check_real_xmm0 = (INT node) VOID:
       BEGIN STRING finite = const_label;
-            line ("        movq %xmm0, %rax"); line ("        shlq $1, %rax"); line ("        movabsq $0xFFE0000000000000, %r11");
+            sse ("        movq %xmm0, %rax"); line ("        shlq $1, %rax"); line ("        movabsq $0xFFE0000000000000, %r11");
             line ("        cmpq %r11, %rax"); line (("        jb ", finite));
             line (("        movq $", w (node), ", %rdi")); line ("        call pa_x_rchk"); line ((finite, ":"))
       END;
@@ -1629,7 +1802,7 @@ DEF
     PROC round_fmt_xmm0 = (INT eff, INT node) VOID:
       IF eff = -2 OR eff = -3 THEN
         STRING l = const_label; ro ((l, ":")); ro (("        .double ", (eff = -2 | "448.0" | "6.0")));
-        line (("        movq $", (eff = -2 | "4" | "2"), ", %rdi")); line (("        movq $", (eff = -2 | "-6" | "0"), ", %rsi")); line (("        movsd ", l, "(%rip), %xmm1"));
+        line (("        movq $", (eff = -2 | "4" | "2"), ", %rdi")); line (("        movq $", (eff = -2 | "-6" | "0"), ", %rsi")); sse (("        movsd ", l, "(%rip), %xmm1"));
         line (("        movq $", w (node), ", %rdx")); line ("        call pa_x_round_fmt")
       FI;
 
@@ -1695,9 +1868,9 @@ DEF
                     IF on_stack THEN
                       IF (pm = 0 | FALSE | calign (pm) > 8) THEN sp := round_up (sp, 16) FI;   { (the argument area begins at 16(%rbp), a multiple of sixteen itself) }
                       move (size, "+" + w (sp) + "(%rbp)", at_slot (r, i)); sp +:= round_up (size, 8)
-                    ELIF c1 OF ac = class_sse AND size = 4 THEN line (("        movss %xmm", w (ns_), ", ", slot (r, i))); ns_ +:= 1
-                    ELIF c1 OF ac = class_sse THEN line (("        movsd %xmm", w (ns_), ", ", slot (r, i))); ns_ +:= 1;
-                         IF c2 OF ac = class_sse THEN line (("        movsd %xmm", w (ns_), ", ", w (slot_off[slot_base[r] + i] + 8), "(%r12)")); ns_ +:= 1
+                    ELIF c1 OF ac = class_sse AND size = 4 THEN sse (("        movss %xmm", w (ns_), ", ", slot (r, i))); ns_ +:= 1
+                    ELIF c1 OF ac = class_sse THEN sse (("        movsd %xmm", w (ns_), ", ", slot (r, i))); ns_ +:= 1;
+                         IF c2 OF ac = class_sse THEN sse (("        movsd %xmm", w (ns_), ", ", w (slot_off[slot_base[r] + i] + 8), "(%r12)")); ns_ +:= 1
                          ELIF c2 OF ac = class_integer THEN line (("        movq ", int_regs[ni_ + 1], ", ", w (slot_off[slot_base[r] + i] + 8), "(%r12)")); ni_ +:= 1 FI
                     ELSE STRING reg = int_regs[ni_ + 1];
                          IF size = 1 THEN line (("        movb ", reg8 (reg), ", ", slot (r, i)))
@@ -1711,8 +1884,8 @@ DEF
                            ELSE line (("        pushq ", int_regs[ni_ + 1])); move (size - 8, "+0(%rsp)", "+" + w (slot_off[slot_base[r] + i] + 8) + "(%r12)"); line ("        addq $8, %rsp") FI;
                            ni_ +:= 1
                          ELIF c2 OF ac = class_sse THEN
-                           IF size >= 16 THEN line (("        movsd %xmm", w (ns_), ", ", w (slot_off[slot_base[r] + i] + 8), "(%r12)"))
-                           ELSE line ("        subq $8, %rsp"); line (("        movsd %xmm", w (ns_), ", (%rsp)")); move (size - 8, "+0(%rsp)", "+" + w (slot_off[slot_base[r] + i] + 8) + "(%r12)"); line ("        addq $8, %rsp") FI;
+                           IF size >= 16 THEN sse (("        movsd %xmm", w (ns_), ", ", w (slot_off[slot_base[r] + i] + 8), "(%r12)"))
+                           ELSE line ("        subq $8, %rsp"); sse (("        movsd %xmm", w (ns_), ", (%rsp)")); move (size - 8, "+0(%rsp)", "+" + w (slot_off[slot_base[r] + i] + 8) + "(%r12)"); line ("        addq $8, %rsp") FI;
                            ns_ +:= 1 FI
                     FI
                   OD
@@ -1782,15 +1955,15 @@ DEF
               IF c1 OF rc = class_memory THEN move (size, at_val (v), "+0(%rbx)"); line ("        movq %rbx, %rax")
               ELIF c1 OF rc = class_x87 THEN line (("        fldt ", val (v)))
               ELIF c1 OF rc = class_sse THEN
-                IF size = 4 THEN line (("        movss ", val (v), ", %xmm0")) ELSE line (("        movsd ", val (v), ", %xmm0")) FI;
-                IF c2 OF rc = class_sse THEN line (("        movsd ", addr (v, 8), ", ", second_result_reg (rc))) ELIF c2 OF rc = class_integer THEN line (("        movq ", addr (v, 8), ", ", second_result_reg (rc))) FI
+                IF size = 4 THEN sse (("        movss ", val (v), ", %xmm0")) ELSE sse (("        movsd ", val (v), ", %xmm0")) FI;
+                IF c2 OF rc = class_sse THEN sse (("        movsd ", addr (v, 8), ", ", second_result_reg (rc))) ELIF c2 OF rc = class_integer THEN line (("        movq ", addr (v, 8), ", ", second_result_reg (rc))) FI
               ELSE
                 IF size = 1 THEN line (("        movzbq ", val (v), ", %rax")) ELIF size = 2 THEN line (("        movzwq ", val (v), ", %rax")) ELIF size = 4 THEN line (("        movl ", val (v), ", %eax"))
                 ELSE line (("        movq ", val (v), ", %rax")) FI;
-                IF c2 OF rc = class_integer THEN line (("        movq ", addr (v, 8), ", ", second_result_reg (rc))) ELIF c2 OF rc = class_sse THEN line (("        movsd ", addr (v, 8), ", ", second_result_reg (rc))) FI
+                IF c2 OF rc = class_integer THEN line (("        movq ", addr (v, 8), ", ", second_result_reg (rc))) ELIF c2 OF rc = class_sse THEN sse (("        movsd ", addr (v, 8), ", ", second_result_reg (rc))) FI
               FI
             ELIF NOT is_void (rm) THEN
-              IF c1 OF rc = class_memory THEN line ("        movq %rbx, %rax") ELIF c1 OF rc = class_x87 THEN line ("        fldz") ELIF c1 OF rc = class_sse THEN line ("        pxor %xmm0, %xmm0") ELSE line ("        xorl %eax, %eax"); line ("        xorl %edx, %edx") FI
+              IF c1 OF rc = class_memory THEN line ("        movq %rbx, %rax") ELIF c1 OF rc = class_x87 THEN line ("        fldz") ELIF c1 OF rc = class_sse THEN sse ("        pxor %xmm0, %xmm0") ELSE line ("        xorl %eax, %eax"); line ("        xorl %edx, %edx") FI
             FI;
             IF is_activation (r) AND uses_environ THEN STRING dst = tls_addr ("pa_ds_top", "%r11"); line (("        movq ", w (marks_off[r]), "(%r12), %rcx")); line (("        movq %rcx, ", dst)) FI;
             emit_epilogue (r)
@@ -1886,7 +2059,7 @@ DEF
                 STRING l = const_label; ro ((l, ":"));
                 IF size = 16 THEN ro (("        .tfloat ", real_literal (symbols[a]))); line (("        fldt ", l, "(%rip)")); line (("        fstpt ", val (i)))
                 ELIF size = 4 THEN ro (("        .long ", real_bits_text (real_of_text_fmt (symbols[a], 24, -126), 24, -126, 8))); line (("        movl ", l, "(%rip), %eax")); line (("        movl %eax, ", val (i)))
-                ELIF eff_of (m) = -2 OR eff_of (m) = -3 THEN ro (("        .quad ", real_bits_text (real_of_text_fmt (symbols[a], 53, -1022), 53, -1022, 11))); line (("        movsd ", l, "(%rip), %xmm0")); round_fmt_xmm0 (eff_of (m), node OF in); line (("        movsd %xmm0, ", val (i)))
+                ELIF eff_of (m) = -2 OR eff_of (m) = -3 THEN ro (("        .quad ", real_bits_text (real_of_text_fmt (symbols[a], 53, -1022), 53, -1022, 11))); sse (("        movsd ", l, "(%rip), %xmm0")); round_fmt_xmm0 (eff_of (m), node OF in); sse (("        movsd %xmm0, ", val (i)))
                 ELSE ro (("        .quad ", real_bits_text (real_of_text_fmt (symbols[a], 53, -1022), 53, -1022, 11))); line (("        movq ", l, "(%rip), %rax")); line (("        movq %rax, ", val (i)))   { the correctly rounded binary64 pattern, not the assembler's conversion (doc/floating.md) }
                 FI
               ELIF k = mk_bool THEN line (("        movb $", (a = 1 | "1" | "0"), ", ", val (i)))
@@ -2058,7 +2231,8 @@ DEF
       constants.  A map the writer declines, or whose values of before the loop have no place this emitter can name, is
       written as before; the comment says why (tests/tools/packs-check.py reads it) }
     PROC emit_map_loop = (INT r, INT h) VOID:
-      BEGIN INT hi = first OF routines[r] + count OF routines[r] - 1;
+      BEGIN xh_spilled := TRUE;   { (X171c) the REAL homes live in their slots while the map runs: its leaves read the slots }
+            INT hi = first OF routines[r] + count OF routines[r] - 1;
             INT mo := h + 1; WHILE (mo <= hi | op OF instrs[mo] /= io_loop_more | FALSE) DO mo +:= 1 OD;
             INT t0 := h + 1; WHILE (t0 < mo | op OF instrs[t0] /= io_loop_test | FALSE) DO t0 +:= 1 OD;
             INT ns = mo - 1 - h;
@@ -2176,13 +2350,14 @@ DEF
             INT ex = b OF instrs[t0 + 1];
             STRING pfx = ".LM" + w (r) + "_" + w (h);
             IF why = "" THEN
-              [] STRING made = write_map (label (r, a OF instrs[h]), label (r, ex), pfx, capture (poll_flag), w (temp_off[r]) + "(%r12)",
+              [] STRING made = write_map (label (r, a OF instrs[h]), label (r, ex), pfx, capture (poll_flag), w (temp_off[r]) + "(%r12)", (nxh > 0 | capture (VOID: xh_moves (FALSE)) | ""),
                                           lsetup[1 : nl], lat[1 : nl], lkind[1 : nl], steps, subs[1 : nsub], ctl, to_ref, by_ref,
                                           isa OF cpu, vector_bits OF cpu, pack_from OF cpu, real OF checks, overflow OF checks);
               why := made[3];
-              IF why = "" THEN raw_into (text, made[1]); raw_into (rodata, made[2]) FI
+              IF why = "" THEN IF nxh > 0 THEN xh_moves (TRUE) FI; raw_into (text, made[1]); raw_into (rodata, made[2]) FI
             FI;
-            IF why /= "" THEN line (("# X171 a map, not packed: ", why)) FI
+            IF why /= "" THEN line (("# X171 a map, not packed: ", why)) FI;
+            xh_spilled := FALSE
       END;
     PROC op_label = (INT r, INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in; INT a = a OF in, b = b OF in, c = c OF in;
@@ -2949,21 +3124,21 @@ DEF
                   IF asize = 16 THEN
                     line (("        movq ", val (a), ", %rdi")); line (("        movq ", addr (a, 8), ", %rsi"));
                     IF size = 16 THEN line ("        call pa_n_lreal_of_wide"); line (("        fstpt ", val (i)))
-                    ELSE line ("        call pa_n_real_of_wide"); IF size = 4 THEN line ("        cvtsd2ss %xmm0, %xmm0"); line (("        movss %xmm0, ", val (i))) ELSE line (("        movsd %xmm0, ", val (i))) FI FI
+                    ELSE line ("        call pa_n_real_of_wide"); IF size = 4 THEN sse ("        cvtsd2ss %xmm0, %xmm0"); sse (("        movss %xmm0, ", val (i))) ELSE sse (("        movsd %xmm0, ", val (i))) FI FI
                   ELSE line (("        mov", (asize = 1 | "sbq " |: asize = 2 | "swq " |: asize = 4 | "slq " | "q "), val (a), ", %rax"));
                        IF size = 16 THEN line ("        pushq %rax"); line ("        fildq (%rsp)"); line ("        popq %rax"); line (("        fstpt ", val (i)))
-                       ELIF size = 4 THEN line ("        cvtsi2ssq %rax, %xmm0"); line (("        movss %xmm0, ", val (i)))
-                       ELSE line ("        cvtsi2sdq %rax, %xmm0"); line (("        movsd %xmm0, ", val (i))) FI
+                       ELIF size = 4 THEN sse ("        cvtsi2ssq %rax, %xmm0"); sse (("        movss %xmm0, ", val (i)))
+                       ELSE sse ("        cvtsi2sdq %rax, %xmm0"); sse (("        movsd %xmm0, ", val (i))) FI
                   FI
                 ELIF asize = 8 AND size = 16 THEN line (("        fldl ", val (a))); line (("        fstpt ", val (i)))
-                ELIF asize = 4 AND size = 8 THEN line (("        cvtss2sd ", val (a), ", %xmm0")); line (("        movsd %xmm0, ", val (i)))
+                ELIF asize = 4 AND size = 8 THEN sse (("        cvtss2sd ", val (a), ", %xmm0")); sse (("        movsd %xmm0, ", val (i)))
                 ELIF asize = 4 AND size = 16 THEN line (("        flds ", val (a))); line (("        fstpt ", val (i)))
                 ELSE move (size, at_val (a), at_val (i)) FI
               ELIF k = mk_struct THEN   { a real becomes a complex number: re, im = 0 }
                 INT fm = kid_of (cm (m), 1); INT fsize = csize (fm); INT off2 = offset_of_field (m, 2);
                 IF kd (am) = mk_int THEN
                   line (("        movq ", val (a), ", %rax"));
-                  IF fsize = 16 THEN line ("        pushq %rax"); line ("        fildq (%rsp)"); line ("        popq %rax"); line (("        fstpt ", val (i))) ELSE line ("        cvtsi2sdq %rax, %xmm0"); line (("        movsd %xmm0, ", val (i))) FI
+                  IF fsize = 16 THEN line ("        pushq %rax"); line ("        fildq (%rsp)"); line ("        popq %rax"); line (("        fstpt ", val (i))) ELSE sse ("        cvtsi2sdq %rax, %xmm0"); sse (("        movsd %xmm0, ", val (i))) FI
                 ELIF fsize = 16 AND asize = 8 THEN line (("        fldl ", val (a))); line (("        fstpt ", val (i)))
                 ELSE move (fsize, at_val (a), at_val (i)) FI;
                 zero (fsize, at_addr (i, off2))
@@ -3353,9 +3528,9 @@ DEF
             { reals: the double in xmm0 (floats widened, FP8 and FP4 are doubles) }
             PROC load_real = (INT x, STRING xmm) VOID:
               BEGIN INT sz = csize (mode OF instrs[x]); INT k = kd (mode OF instrs[x]);
-                    IF k = mk_int THEN load_int (x, "%rax"); line (("        cvtsi2sdq %rax, ", xmm))
-                    ELIF sz = 4 THEN line (("        cvtss2sd ", val (x), ", ", xmm))
-                    ELSE line (("        movsd ", val (x), ", ", xmm)) FI
+                    IF k = mk_int THEN load_int (x, "%rax"); sse (("        cvtsi2sdq %rax, ", xmm))
+                    ELIF sz = 4 THEN sse (("        cvtss2sd ", val (x), ", ", xmm))
+                    ELSE sse (("        movsd ", val (x), ", ", xmm)) FI
               END;
             PROC real_eff = INT: BEGIN INT rm = (kd (m) = mk_real | m | m1); INT sz = size OF modes[cm (rm)]; (sz = 100 | 0 | sz) END;
             PROC store_real_result = VOID:   { xmm0 (a double) into the result's format; under the real check an infinite or NaN result fails }
@@ -3364,10 +3539,10 @@ DEF
                     round_fmt_xmm0 (eff, node);
                     IF dst /= "" THEN
                       IF size = 4 THEN
-                        IF real OF checks THEN line (("        movq $", w (node), ", %rdi")); line ("        call pa_x_fit_f") ELSE line ("        cvtsd2ss %xmm0, %xmm0") FI;
-                        line (("        movss %xmm0, 0", dst))
-                      ELIF size = 16 THEN line (("        movsd %xmm0, 0", t1)); line (("        fldl 0", t1)); line (("        fstpt 0", dst))
-                      ELSE line (("        movsd %xmm0, 0", dst)) FI
+                        IF real OF checks THEN line (("        movq $", w (node), ", %rdi")); line ("        call pa_x_fit_f") ELSE sse ("        cvtsd2ss %xmm0, %xmm0") FI;
+                        sse (("        movss %xmm0, 0", dst))
+                      ELIF size = 16 THEN sse (("        movsd %xmm0, 0", t1)); line (("        fldl 0", t1)); line (("        fstpt 0", dst))
+                      ELSE sse (("        movsd %xmm0, ", mem ("0", dst))) FI   { (X171c) dst may be a REAL home }
                     FI
               END;
             PROC x87_load = (INT x) VOID:   { any real or integer onto the x87 stack }
@@ -3393,30 +3568,30 @@ DEF
             PROC load_c = (INT x, STRING xr, STRING xi) VOID:
               IF kd (mode OF instrs[x]) = mk_struct THEN
                 INT fs = csize (mode OF instrs[x]) OVER 2;
-                IF fs = 4 THEN line (("        cvtss2sd ", val (x), ", ", xr)); line (("        cvtss2sd ", addr (x, 4), ", ", xi))
-                ELSE line (("        movsd ", val (x), ", ", xr)); line (("        movsd ", addr (x, 8), ", ", xi)) FI
-              ELSE load_real (x, xr); line (("        xorpd ", xi, ", ", xi)) FI;
+                IF fs = 4 THEN sse (("        cvtss2sd ", val (x), ", ", xr)); sse (("        cvtss2sd ", addr (x, 4), ", ", xi))
+                ELSE sse (("        movsd ", val (x), ", ", xr)); sse (("        movsd ", addr (x, 8), ", ", xi)) FI
+              ELSE load_real (x, xr); sse (("        xorpd ", xi, ", ", xi)) FI;
             PROC store_c = VOID:
               IF dst /= "" THEN
-                IF size = 8 THEN line ("        cvtsd2ss %xmm0, %xmm0"); line (("        movss %xmm0, 0", dst)); line ("        cvtsd2ss %xmm1, %xmm1"); line (("        movss %xmm1, 4", dst))
-                ELSE line (("        movsd %xmm0, 0", dst)); line (("        movsd %xmm1, 8", dst)) FI
+                IF size = 8 THEN sse ("        cvtsd2ss %xmm0, %xmm0"); sse (("        movss %xmm0, 0", dst)); sse ("        cvtsd2ss %xmm1, %xmm1"); sse (("        movss %xmm1, 4", dst))
+                ELSE sse (("        movsd %xmm0, 0", dst)); sse (("        movsd %xmm1, 8", dst)) FI
               FI;
             { (xmm0, xmm1) op (xmm2, xmm3) into (xmm0, xmm1) }
             PROC compl_arith = (STRING op) VOID:
-              IF op = "plus" THEN line ("        addsd %xmm2, %xmm0"); line ("        addsd %xmm3, %xmm1")
-              ELIF op = "minus" THEN line ("        subsd %xmm2, %xmm0"); line ("        subsd %xmm3, %xmm1")
+              IF op = "plus" THEN sse ("        addsd %xmm2, %xmm0"); sse ("        addsd %xmm3, %xmm1")
+              ELIF op = "minus" THEN sse ("        subsd %xmm2, %xmm0"); sse ("        subsd %xmm3, %xmm1")
               ELIF op = "times" THEN
-                line ("        movapd %xmm0, %xmm4"); line ("        mulsd %xmm2, %xmm4"); line ("        movapd %xmm1, %xmm5"); line ("        mulsd %xmm3, %xmm5"); line ("        subsd %xmm5, %xmm4");
-                line ("        mulsd %xmm3, %xmm0"); line ("        mulsd %xmm2, %xmm1"); line ("        addsd %xmm0, %xmm1"); line ("        movapd %xmm4, %xmm0")
+                sse ("        movapd %xmm0, %xmm4"); sse ("        mulsd %xmm2, %xmm4"); sse ("        movapd %xmm1, %xmm5"); sse ("        mulsd %xmm3, %xmm5"); sse ("        subsd %xmm5, %xmm4");
+                sse ("        mulsd %xmm3, %xmm0"); sse ("        mulsd %xmm2, %xmm1"); sse ("        addsd %xmm0, %xmm1"); sse ("        movapd %xmm4, %xmm0")
               ELSE { div: by br * br + bi * bi, which may not be zero }
-                line ("        movapd %xmm2, %xmm4"); line ("        mulsd %xmm4, %xmm4"); line ("        movapd %xmm3, %xmm5"); line ("        mulsd %xmm5, %xmm5"); line ("        addsd %xmm5, %xmm4");
-                line ("        xorpd %xmm5, %xmm5"); line ("        ucomisd %xmm5, %xmm4"); STRING ok = const_label; line (("        jne ", ok)); line (("        jp ", ok));
+                sse ("        movapd %xmm2, %xmm4"); sse ("        mulsd %xmm4, %xmm4"); sse ("        movapd %xmm3, %xmm5"); sse ("        mulsd %xmm5, %xmm5"); sse ("        addsd %xmm5, %xmm4");
+                sse ("        xorpd %xmm5, %xmm5"); sse ("        ucomisd %xmm5, %xmm4"); STRING ok = const_label; line (("        jne ", ok)); line (("        jp ", ok));
                 fail_call ("division by zero", i, "complex division by zero"); line ((ok, ":"));
-                line ("        movapd %xmm0, %xmm5"); line ("        mulsd %xmm2, %xmm5"); line ("        movapd %xmm1, %xmm6"); line ("        mulsd %xmm3, %xmm6"); line ("        addsd %xmm6, %xmm5"); line ("        divsd %xmm4, %xmm5");
-                line ("        mulsd %xmm2, %xmm1"); line ("        mulsd %xmm3, %xmm0"); line ("        subsd %xmm0, %xmm1"); line ("        divsd %xmm4, %xmm1"); line ("        movapd %xmm5, %xmm0")
+                sse ("        movapd %xmm0, %xmm5"); sse ("        mulsd %xmm2, %xmm5"); sse ("        movapd %xmm1, %xmm6"); sse ("        mulsd %xmm3, %xmm6"); sse ("        addsd %xmm6, %xmm5"); sse ("        divsd %xmm4, %xmm5");
+                sse ("        mulsd %xmm2, %xmm1"); sse ("        mulsd %xmm3, %xmm0"); sse ("        subsd %xmm0, %xmm1"); sse ("        divsd %xmm4, %xmm1"); sse ("        movapd %xmm5, %xmm0")
               FI;
             PROC sign_mask_xmm2 = VOID:   { the sign bit of a double into xmm2 }
-              BEGIN STRING l = const_label; ro ((l, ":")); ro ("        .quad 0x8000000000000000"); line (("        movq ", l, "(%rip), %rax")); line ("        movq %rax, %xmm2") END;
+              BEGIN STRING l = const_label; ro ((l, ":")); ro ("        .quad 0x8000000000000000"); line (("        movq ", l, "(%rip), %rax")); sse ("        movq %rax, %xmm2") END;
             { complex numbers: the structure and its parts take 8 and 4 bytes for SHORT, 16 and 8 for binary64, 32 and 16 for the x87
               format; the x87 forms copy the operands into the temporaries (re at 0, im at 16) and compute on the x87 stack }
             PROC compl_size = INT:
@@ -3456,11 +3631,11 @@ DEF
                     IF cs = 32 THEN through_name; move (32, "+0(%rsi)", t1); lc_load_to (a2, t2); lc_binary (op, lc_store_name); yield_name
                     ELIF cs = 16 OR cs = 8 THEN
                       through_name;
-                      IF fs = 4 THEN line ("        cvtss2sd (%rsi), %xmm0"); line ("        cvtss2sd 4(%rsi), %xmm1") ELSE line ("        movsd (%rsi), %xmm0"); line ("        movsd 8(%rsi), %xmm1") FI;
+                      IF fs = 4 THEN sse ("        cvtss2sd (%rsi), %xmm0"); sse ("        cvtss2sd 4(%rsi), %xmm1") ELSE sse ("        movsd (%rsi), %xmm0"); sse ("        movsd 8(%rsi), %xmm1") FI;
                       load_c (a2, "%xmm2", "%xmm3"); compl_arith (op);
                       line (("        movq ", val (a1), ", %rsi"));
-                      IF fs = 4 THEN line ("        cvtsd2ss %xmm0, %xmm0"); line ("        movss %xmm0, (%rsi)"); line ("        cvtsd2ss %xmm1, %xmm1"); line ("        movss %xmm1, 4(%rsi)")
-                      ELSE line ("        movsd %xmm0, (%rsi)"); line ("        movsd %xmm1, 8(%rsi)") FI; yield_name
+                      IF fs = 4 THEN sse ("        cvtsd2ss %xmm0, %xmm0"); sse ("        movss %xmm0, (%rsi)"); sse ("        cvtsd2ss %xmm1, %xmm1"); sse ("        movss %xmm1, 4(%rsi)")
+                      ELSE sse ("        movsd %xmm0, (%rsi)"); sse ("        movsd %xmm1, 8(%rsi)") FI; yield_name
                     ELSE unsupported_compl FI
               END;
             PROC compl_compare = (BOOL unequal) VOID:   { a1 = a2 or a1 /= a2, both parts }
@@ -3473,7 +3648,7 @@ DEF
                       yield_bool
                     ELIF cs = 16 OR cs = 8 THEN
                       load_c (a1, "%xmm0", "%xmm1"); load_c (a2, "%xmm2", "%xmm3");
-                      line ("        ucomisd %xmm2, %xmm0"); line ("        sete %al"); line ("        ucomisd %xmm3, %xmm1"); line ("        sete %cl"); line ("        andb %cl, %al");
+                      sse ("        ucomisd %xmm2, %xmm0"); line ("        sete %al"); sse ("        ucomisd %xmm3, %xmm1"); line ("        sete %cl"); line ("        andb %cl, %al");
                       yield_bool
                     ELSE unsupported_compl FI
               END;
@@ -3482,7 +3657,7 @@ DEF
                     IF lreal THEN
                       IF swap THEN x87_load (a1); x87_load (a2) ELSE x87_load (a2); x87_load (a1) FI;
                       line ("        fucomip %st(1), %st"); line ("        fstp %st(0)")
-                    ELSE load_real (a1, "%xmm0"); load_real (a2, "%xmm1"); line ((swap | "        ucomisd %xmm0, %xmm1" | "        ucomisd %xmm1, %xmm0")) FI;
+                    ELSE load_real (a1, "%xmm0"); load_real (a2, "%xmm1"); sse ((swap | "        ucomisd %xmm0, %xmm1" | "        ucomisd %xmm1, %xmm0")) FI;
                     IF cc = "e" THEN line ("        sete %al"); line ("        setnp %cl"); line ("        andb %cl, %al")
                     ELIF cc = "ne" THEN line ("        setne %al"); line ("        setp %cl"); line ("        orb %cl, %al")
                     ELSE line (("        set", (cc = "b" | "a" |: cc = "be" | "ae" | cc), " %al")) FI;
@@ -3576,7 +3751,7 @@ DEF
               BEGIN int_helper ((size = 16 | "pa_x_wipow" | "pa_x_ipow"), TRUE) END,
               BEGIN { int div: a real quotient }
                 IF lreal THEN x87_load (a1); x87_load (a2); line ("        fdivrp %st, %st(1)"); x87_store
-                ELSE load_real (a1, "%xmm0"); load_real (a2, "%xmm1"); line (("        movq $", w (node), ", %rdi")); line ("        call pa_x_div"); store_real_result FI
+                ELSE load_real (a1, "%xmm0"); load_real (a2, "%xmm1"); div_real_xmm (node); store_real_result FI
               END,
               BEGIN int_cmp ("e") END,
               BEGIN int_cmp ("ne") END,
@@ -3617,11 +3792,11 @@ DEF
               BEGIN { real plus (3 forms), minus (3), times (3) }
                 STRING op = (v <= 3 | "add" |: v <= 6 | "sub" | "mul");
                 IF lreal THEN x87_load (a1); x87_load (a2); line (("        f", (op = "sub" | "subr" | op), "p %st, %st(1)")); x87_store   { AT&T: fsubrp is st1 - st0 }
-                ELSE load_real (a1, "%xmm0"); load_real (a2, "%xmm1"); line (("        ", op, "sd %xmm1, %xmm0")); store_real_result FI
+                ELSE load_real (a1, "%xmm0"); load_real (a2, "%xmm1"); sse (("        ", op, "sd %xmm1, %xmm0")); store_real_result FI
               END,
               BEGIN { real div (3 forms) }
                 IF lreal THEN x87_load (a1); x87_load (a2); line ("        fdivrp %st, %st(1)"); x87_store
-                ELSE load_real (a1, "%xmm0"); load_real (a2, "%xmm1"); line (("        movq $", w (node), ", %rdi")); line ("        call pa_x_div"); store_real_result FI
+                ELSE load_real (a1, "%xmm0"); load_real (a2, "%xmm1"); div_real_xmm (node); store_real_result FI
               END,
               BEGIN { real pow: an integral exponent }
                 IF lreal THEN helper ("pa_x_lrpow", FALSE); checked_lreal_dst ELSE load_real (a1, "%xmm0"); load_int (a2, "%rdi"); line ("        call pa_x_rpow"); store_real_result FI
@@ -3633,8 +3808,8 @@ DEF
               BEGIN real_cmp ("be") END,
               BEGIN real_cmp ("a") END,
               BEGIN real_cmp ("ae") END,
-              BEGIN IF lreal THEN x87_load (a1); line ("        fchs"); x87_store ELSE load_real (a1, "%xmm0"); STRING l = const_label; ro ((l, ":")); ro ("        .quad 0x8000000000000000"); line (("        movq ", l, "(%rip), %rax")); line ("        movq %rax, %xmm1"); line ("        xorpd %xmm1, %xmm0"); store_real_result FI END,
-              BEGIN IF lreal THEN x87_load (a1); line ("        fabs"); x87_store ELSE load_real (a1, "%xmm0"); STRING l = const_label; ro ((l, ":")); ro ("        .quad 0x7fffffffffffffff"); line (("        movq ", l, "(%rip), %rax")); line ("        movq %rax, %xmm1"); line ("        andpd %xmm1, %xmm0"); store_real_result FI END,
+              BEGIN IF lreal THEN x87_load (a1); line ("        fchs"); x87_store ELSE load_real (a1, "%xmm0"); STRING l = const_label; ro ((l, ":")); ro ("        .quad 0x8000000000000000"); line (("        movq ", l, "(%rip), %rax")); sse ("        movq %rax, %xmm1"); sse ("        xorpd %xmm1, %xmm0"); store_real_result FI END,
+              BEGIN IF lreal THEN x87_load (a1); line ("        fabs"); x87_store ELSE load_real (a1, "%xmm0"); STRING l = const_label; ro ((l, ":")); ro ("        .quad 0x7fffffffffffffff"); line (("        movq ", l, "(%rip), %rax")); sse ("        movq %rax, %xmm1"); sse ("        andpd %xmm1, %xmm0"); store_real_result FI END,
               BEGIN IF dst /= "" THEN move (size, at_val (a1), dst) FI END,
               BEGIN helper ((s1 = 16 | "pa_x_lsign_r" | "pa_x_sign_r"), FALSE) END,
               BEGIN { real entier, floor, round }
@@ -3645,7 +3820,7 @@ DEF
                 IF dst /= "" THEN
                   IF size = 16 AND s1 = 16 THEN move (16, at_val (a1), dst)
                   ELIF size = 16 THEN x87_load (a1); x87_store
-                  ELIF s1 = 16 THEN line (("        fldt ", val (a1))); line (("        fstpl 0", t1)); line (("        movsd 0", t1, ", %xmm0")); store_real_result
+                  ELIF s1 = 16 THEN line (("        fldt ", val (a1))); line (("        fstpl 0", t1)); sse (("        movsd 0", t1, ", %xmm0")); store_real_result
                   ELSE load_real (a1, "%xmm0"); store_real_result FI
                 FI
               END,
@@ -3657,17 +3832,17 @@ DEF
                   line (("        ", CASE k IN "faddp %st, %st(1)", "fsubrp %st, %st(1)", "fmulp %st, %st(1)", "fdivrp %st, %st(1)" ESAC));
                   IF real OF checks THEN line ("        subq $16, %rsp"); line ("        fstpt (%rsp)"); line (("        movq $", w (node), ", %rdi")); line ("        call pa_x_lrchk"); line ("        addq $16, %rsp") FI;
                   line (("        movq ", val (a1), ", %rsi")); line ("        fstpt (%rsi)"); yield_name
-                ELSE IF rs = 4 THEN line ("        cvtss2sd (%rsi), %xmm0") ELSE line ("        movsd (%rsi), %xmm0") FI; load_real (a2, "%xmm1");
+                ELSE IF rs = 4 THEN sse ("        cvtss2sd (%rsi), %xmm0") ELSE sse ("        movsd (%rsi), %xmm0") FI; load_real (a2, "%xmm1");
                      CASE k IN
-                       line ("        addsd %xmm1, %xmm0"), line ("        subsd %xmm1, %xmm0"), line ("        mulsd %xmm1, %xmm0"),
-                       (line (("        movq $", w (node), ", %rdi")); line ("        call pa_x_div"))
+                       sse ("        addsd %xmm1, %xmm0"), sse ("        subsd %xmm1, %xmm0"), sse ("        mulsd %xmm1, %xmm0"),
+                       div_real_xmm (node)
                      ESAC;
                      IF real OF checks THEN check_real_xmm0 (node) FI;
                      round_fmt_xmm0 (eff_of (ref1), node); line (("        movq ", val (a1), ", %rsi"));
                      IF rs = 4 THEN
-                       IF real OF checks THEN line (("        movq $", w (node), ", %rdi")); line ("        call pa_x_fit_f") ELSE line ("        cvtsd2ss %xmm0, %xmm0") FI;
-                       line ("        movss %xmm0, (%rsi)")
-                     ELSE line ("        movsd %xmm0, (%rsi)") FI; yield_name
+                       IF real OF checks THEN line (("        movq $", w (node), ", %rdi")); line ("        call pa_x_fit_f") ELSE sse ("        cvtsd2ss %xmm0, %xmm0") FI;
+                       sse ("        movss %xmm0, (%rsi)")
+                     ELSE sse ("        movsd %xmm0, (%rsi)") FI; yield_name
                 FI
               END,
               BEGIN { sqrt, ln, log, exp, sin, cos, tan, arcsin, arccos, arctan }
@@ -3772,15 +3947,15 @@ DEF
                   CASE v IN
                     IF dst /= "" THEN move (fs, at_val (a1), dst) FI,
                     IF dst /= "" THEN move (fs, at_addr (a1, fs), dst) FI,
-                    (load_c (a1, "%xmm0", "%xmm1"); sign_mask_xmm2; line ("        xorpd %xmm2, %xmm0"); line ("        xorpd %xmm2, %xmm1"); store_c),
-                    (load_c (a1, "%xmm0", "%xmm1"); sign_mask_xmm2; line ("        xorpd %xmm2, %xmm1"); store_c),
+                    (load_c (a1, "%xmm0", "%xmm1"); sign_mask_xmm2; sse ("        xorpd %xmm2, %xmm0"); sse ("        xorpd %xmm2, %xmm1"); store_c),
+                    (load_c (a1, "%xmm0", "%xmm1"); sign_mask_xmm2; sse ("        xorpd %xmm2, %xmm1"); store_c),
                     IF dst /= "" THEN move (cs, at_val (a1), dst) FI,
-                    (load_c (a1, "%xmm0", "%xmm1"); line ("        mulsd %xmm0, %xmm0"); line ("        mulsd %xmm1, %xmm1"); line ("        addsd %xmm1, %xmm0"); line (("        movq $", w (node), ", %rdi")); line ("        call pa_x_sqrt"); store_real_result),
+                    (load_c (a1, "%xmm0", "%xmm1"); sse ("        mulsd %xmm0, %xmm0"); sse ("        mulsd %xmm1, %xmm1"); sse ("        addsd %xmm1, %xmm0"); line (("        movq $", w (node), ", %rdi")); line ("        call pa_x_sqrt"); store_real_result),
                     { arg: arctan2 (im, re); the zeros keep their signs (IEEE 754 atan2) }
-                    (load_c (a1, "%xmm0", "%xmm1"); line ("        movapd %xmm0, %xmm4"); line ("        movapd %xmm1, %xmm0"); line ("        movapd %xmm4, %xmm1"); line ("        call pa_x_rm_arctan2"); store_real_result),
+                    (load_c (a1, "%xmm0", "%xmm1"); sse ("        movapd %xmm0, %xmm4"); sse ("        movapd %xmm1, %xmm0"); sse ("        movapd %xmm4, %xmm1"); line ("        call pa_x_rm_arctan2"); store_real_result),
                     (load_real (a1, "%xmm0"); load_real (a2, "%xmm1"); store_c),
                     { pow: re, im, the integral exponent and the result's address (binary64 parts); the exponent's load into xmm2 is dead text kept for the A/B of ST3, to go }
-                    (load_c (a1, "%xmm0", "%xmm1"); load_c (a2, "%xmm2", "%xmm3"); load_int (a2, "%rdi"); line (("        leaq 0", t1, ", %rsi")); line ("        call pa_n_cpow"); line (("        movsd 0", t1, ", %xmm0")); line (("        movsd 8", t1, ", %xmm1")); store_c),
+                    (load_c (a1, "%xmm0", "%xmm1"); load_c (a2, "%xmm2", "%xmm3"); load_int (a2, "%rdi"); line (("        leaq 0", t1, ", %rsi")); line ("        call pa_n_cpow"); sse (("        movsd 0", t1, ", %xmm0")); sse (("        movsd 8", t1, ", %xmm1")); store_c),
                     IF dst /= "" THEN
                       line (("        leaq 0", dst, ", %rdi")); line ("        movq $2, %rsi"); line (("        movq $", w (fs), ", %rdx")); line ("        call pa_n_row1_into");
                       line (("        movq 0", dst, ", %rsi")); move (cs, at_val (a1), "+0(%rsi)")
@@ -3994,6 +4169,117 @@ DEF
                 INT pick := 0; FOR q TO 3 WHILE pick = 0 DO IF usable[q] AND busy_until[q] = 0 THEN pick := q FI OD;
                 IF pick > 0 THEN slot_home[best] := pick; busy_until[pick] := home_hi + 1; IF pick > 1 THEN homes_in_bases := TRUE FI FI
               FI
+            OD;
+            { (X171c) the REAL homes: a binary64 slot of this routine alone (outside_slot: no nested routine, no body, no later
+              input of a session reaches it), read and written most inside loops first, whose loads absorbed into their
+              readers meet the forms a vector register serves: moves (stores, assignations, uniting, displays), the real
+              arithmetic, comparisons and functions (load_real), calls and the yield; not the lengthening, which reads its
+              operand on the x87 stack.  A value stored straight into the slot is written through move, store_real_result or
+              store_result_at, which all take a register (no planted defect could tell the producers apart: defects_x171c) }
+            PROC xh_group = (INT i) INT:
+              BEGIN INT code = (a OF instrs[i] >= 1 AND a OF instrs[i] <= UPB hole_code | hole_code[a OF instrs[i]] | 0); (code > 0 | hole_group[code] | 0) END;
+            PROC xh_reader = (INT k, INT v) BOOL:   { instruction k reads v through load_real, move or the call's and the yield's forms }
+              BEGIN Instr ck = instrs[k]; INT op = op OF ck;
+                    IF op = io_hole THEN INT g = xh_group (k); g = 16 OR g = 17 OR g = 18 OR g = 19 OR (g >= 20 AND g <= 25) OR g = 26 OR g = 27 OR g = 28 OR g = 30 OR g = 33
+                    ELIF op = io_st THEN c OF ck = v
+                    ELIF op = io_assign THEN b OF ck = v
+                    ELIF op = io_unite THEN a OF ck = v
+                    ELSE op = io_call OR op = io_ret OR op = io_display OR op = io_void
+                    FI
+              END;
+            PROC xh_readers_accept = (INT i) BOOL:
+              BEGIN BOOL ok := TRUE;
+                    FOR k FROM i + 1 TO last_use[i] WHILE ok DO
+                      BOOL reads := FALSE;
+                      visit_operands (instrs[k], (INT q) INT: extra_name[q], (INT v) INT: BEGIN (v = i | reads := TRUE); v END);
+                      IF reads THEN ok := xh_reader (k, i) FI
+                    OD;
+                    ok
+              END;
+            { what a home gains and costs: its loads and stores, and two moves (a store and a load) at every call, each weighed by
+              the depth of the loops it stands in (eight a level; at the depth of three and more 512).  A home is taken where it
+              gains as much as its calls cost: ten variables used once before a loop that calls a routine at every turn made
+              that loop 44 % slower with a home each (plan/scratch/x171c, many.a68) }
+            REF [] INT xh_depth = HEAP [home_lo : home_hi + 1] INT; FOR i FROM home_lo TO home_hi + 1 DO xh_depth[i] := 0 OD;
+            FOR i FROM home_lo TO home_hi DO
+              IF op OF instrs[i] = io_label THEN
+                INT l = a OF instrs[i]; IF lab_max_src[l] > i THEN FOR k FROM i TO lab_max_src[l] DO IF k <= home_hi THEN xh_depth[k] +:= 1 FI OD FI
+              FI
+            OD;
+            PROC xh_weight = (INT i) INT: CASE xh_depth[i] + 1 IN 1, 8, 64 OUT 512 ESAC;
+            PROC xh_calls_at = (INT i) BOOL:   { the instruction calls (the runtime, a routine, C) where it runs; the inline operations of integers and reals do not }
+              BEGIN INT op = op OF instrs[i];
+                    IF op = io_call OR op = io_foreign OR op = io_deproc OR op = io_heap OR op = io_spawn OR op = io_async OR op = io_dpar OR op = io_dpar_for OR op = io_par THEN TRUE
+                    ELIF op = io_hole THEN
+                      INT g = xh_group (i);
+                      IF g = 17 THEN csize (mode OF instrs[i]) > 8   { the real division in place (div_real_xmm); LONG REAL's checks call }
+                      ELSE NOT (g = 1 OR (g >= 4 AND g <= 10) OR g = 13 OR g = 16 OR (g >= 20 AND g <= 28)) FI
+                    ELSE FALSE
+                    FI
+              END;
+            REF [] INT xh_score = HEAP [0 : nslots_r + 1] INT; FOR k FROM 0 TO nslots_r + 1 DO xh_score[k] := 0 OD;
+            INT xh_calls := 0;
+            FOR i FROM home_lo TO home_hi DO
+              Instr in = instrs[i]; INT op = op OF in;
+              IF (op = io_ld OR op = io_st) AND a OF in = 0 THEN IF b OF in >= 1 AND b OF in <= nslots_r THEN xh_score[b OF in] +:= xh_weight (i) FI FI;
+              IF xh_calls_at (i) THEN xh_calls +:= xh_weight (i) FI
+            OD;
+            PROC xh_shape = (INT k) BOOL: (k >= 1 AND k <= nslots_r | kd (slot_type (r, k)) = mk_real AND csize (slot_type (r, k)) = 8 | FALSE);
+            { (the review of X171c, F1) the weights above count a use in a branch taken once in a thousand turns, or in an inner
+              loop of no turns, as if it ran at every turn, and a call at every turn costs two moves of every home: twelve
+              homes used only in a rare branch made a loop with a call at every turn 1.7 times slower (build/validation/x171/
+              review_c).  So, in every loop that holds a call at its own level, a home's loads and stores that run at every turn
+              of that loop (at its own level, and not behind a forward branch to a label of that loop) must be at least twice
+              its calls there, where the home is used in that loop at all (a loop that calls and does not use the home is
+              weighed by the rule above); calls at a deeper level are judged in their own loop.  A loop is the span from a
+              label to its last backward branch (lab_max_src); xh_loop holds the innermost loop's label, xh_up the loop around
+              a loop, xh_branchy what a forward branch of the same loop jumps over (from the label's first source,
+              lab_first_src) }
+            REF [] INT xh_loop = HEAP [home_lo : home_hi + 1] INT, xh_up = HEAP [home_lo : home_hi + 1] INT,
+                       xh_lcalls = HEAP [home_lo : home_hi + 1] INT, xh_lseen = HEAP [home_lo : home_hi + 1] INT;
+            REF [] BOOL xh_branchy = HEAP [home_lo : home_hi + 1] BOOL, xh_lany = HEAP [home_lo : home_hi + 1] BOOL;
+            FOR i FROM home_lo TO home_hi + 1 DO xh_loop[i] := xh_up[i] := xh_lcalls[i] := xh_lseen[i] := 0; xh_branchy[i] := xh_lany[i] := FALSE OD;
+            FOR i FROM home_lo TO home_hi DO
+              IF op OF instrs[i] = io_label THEN
+                INT l = a OF instrs[i];
+                IF lab_max_src[l] > i THEN xh_up[i] := xh_loop[i]; FOR k FROM i TO lab_max_src[l] DO IF k <= home_hi THEN xh_loop[k] := i FI OD FI
+              FI
+            OD;
+            FOR t FROM home_lo TO home_hi DO
+              IF (op OF instrs[t] = io_label | xh_loop[t] /= 0 | FALSE) THEN
+                INT lp = xh_loop[t]; INT j = lab_first_src[a OF instrs[t]];
+                IF j < t THEN FOR k FROM (j > lp | j | lp) + 1 TO t - 1 DO IF xh_loop[k] = lp THEN xh_branchy[k] := TRUE FI OD FI
+              FI
+            OD;
+            FOR i FROM home_lo TO home_hi DO IF (xh_loop[i] /= 0 | xh_calls_at (i) | FALSE) THEN xh_lcalls[xh_loop[i]] := xh_lcalls[xh_loop[i]] + 1 FI OD;
+            REF [] BOOL xh_pays = HEAP [0 : nslots_r + 1] BOOL; FOR k FROM 0 TO nslots_r + 1 DO xh_pays[k] := TRUE OD;
+            FOR k TO nslots_r DO
+              IF (xh_shape (k) | xh_score[k] > 0 | FALSE) THEN
+                FOR i FROM home_lo TO home_hi DO xh_lseen[i] := 0; xh_lany[i] := FALSE OD;
+                FOR i FROM home_lo TO home_hi DO
+                  INT op = op OF instrs[i];
+                  IF (op = io_ld OR op = io_st) AND a OF instrs[i] = 0 AND b OF instrs[i] = k THEN
+                    IF (xh_loop[i] /= 0 | NOT xh_branchy[i] | FALSE) THEN xh_lseen[xh_loop[i]] := xh_lseen[xh_loop[i]] + 1 FI;
+                    INT up := xh_loop[i]; WHILE up /= 0 DO xh_lany[up] := TRUE; up := xh_up[up] OD
+                  FI
+                OD;
+                FOR lp FROM home_lo TO home_hi DO
+                  IF (xh_lcalls[lp] > 0 | xh_lany[lp] | FALSE) THEN IF xh_lseen[lp] < 2 * xh_lcalls[lp] THEN xh_pays[k] := FALSE FI FI
+                OD
+              FI
+            OD;
+            [0 : nslots_r + 1] BOOL xh_ok; FOR k FROM 0 TO nslots_r + 1 DO xh_ok[k] := TRUE OD;
+            FOR i FROM home_lo TO home_hi DO
+              IF fused_ld[i] THEN
+                IF a OF instrs[i] = 0 THEN INT b = b OF instrs[i]; IF xh_shape (b) THEN IF NOT xh_readers_accept (i) THEN xh_ok[b] := FALSE FI FI FI
+              FI
+            OD;
+            PROC xh_fits = (INT k) BOOL:
+              (xh_shape (k) | xh_score[k] > 0 AND xh_score[k] >= 2 * xh_calls AND slot_home[k] = 0 AND NOT outside_slot[slot_base[r] + k] AND xh_ok[k] AND xh_pays[k] | FALSE);
+            TO xh_cap DO
+              INT best := 0;
+              FOR k TO nslots_r DO IF slot_xhome[k] = 0 THEN IF xh_fits (k) THEN IF best = 0 OR xh_score[k] > xh_score[best] THEN best := k FI FI FI OD;
+              IF best > 0 THEN nxh +:= 1; slot_xhome[best] := nxh; xh_off[nxh] := slot_off[slot_base[r] + best] FI
             OD
           FI;
           PROC home_candidate = (INT i) BOOL:

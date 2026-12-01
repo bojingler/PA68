@@ -368,6 +368,14 @@ check-ffi: runtime $(S0)/pa68run $(S0)/pa68i $(RT)/libpa68ffitest.so
 > python3 tests/tools/ffi-check.py --build $(S0) --flags "$(FFI_FLAGS)" --character tests/ffi/badchar_object.a68
 > python3 tests/tools/ffi-check.py --build $(S0) --flags "$(FFI_FLAGS)" --reference-fails "two modes" tests/ffi/twomodes.a68
 > python3 tests/tools/ffi-gen.py --build $(S0) --seed 1 --count 24 --jobs 24
+# (X171c) REAL homes across the calls of a C function compiled at the build's level that leaves all ones in every vector register
+# it may take (%xmm16 to %xmm31 where the processor has AVX-512): natively at the baseline, at x86-64-v3 and at the build's
+# level, with and without the optimiser, against the reference engine; and that the program has homes there
+> python3 tests/tools/run-check.py --engine $(S0)/pa68run --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own tests/ffi/homes.a68 --jobs 1 --timeout 600
+> for c in x86-64 x86-64-v3 generic; do for o in "" "--opt"; do python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus \
+>   --flags "$(FFI_FLAGS) --cpu=$$c $$o" --own tests/ffi/homes.a68 --jobs 1 --timeout 600 || exit 1; done; done
+> for c in x86-64 x86-64-v3 generic; do python3 tests/tools/homes-check.py --expect tests/ffi/homes.homes \
+>   --compiler "$(S0)/pa68c --native $(FFI_FLAGS) --cpu=$$c --opt" tests/ffi/homes.a68 || exit 1; done
 # (X171, the review of X171a) a packed loop in one constituent while the other's group fails: the pool holds the collector's
 # flag up for the cancellation, and the packed loop's poll calls the collector at most once a turn, so it ends within its
 # time (a poll that called it at every look took the twenty seconds of the other member's limit), at 4 and 128 workers
@@ -425,6 +433,8 @@ MOD_TESTS := tests/mod/fail_before_module.a68 tests/mod/fail_prelude_jump.a68 te
 MOD_TESTS += tests/mod/fail_hint_own.a68 tests/mod/fail_hint_shadowed.a68 tests/mod/hint_own_taken.a68
 # (X171, the review of X171a) loops over a module's rows that read its variable once, which one row holds as well
 MOD_TESTS += tests/mod/maps_rowed.a68
+# (X171c) a module's variable its elaboration works on in a loop and a routine of the module reads later: no home
+MOD_TESTS += tests/mod/homes_module.a68
 # the tables of the characters (rt/lib/chartables.a68, the module CHARTABLES) are generated from the Unicode Character
 # Database of the version UCD_VERSION in the prerequisite cache (contrib/download_prerequisites --only ucd);
 # check-lib verifies the text is the generated one and compares what the modules say of every code point with the
@@ -942,7 +952,7 @@ check-maps: $(S0)/pa68c $(S0)/pa68run $(S0)/pa68i runtime
 > printf 'x86-64-v3\n' > $(O)/maps/lvl/share/pa68/level && python3 tests/tools/packs-check.py --form AVX2 --compiler "$(O)/maps/lvl/bin/pa68c --native" tests/simd/maps.a68
 > python3 tests/tools/levels-check.py --jobs 16 --level x86-64 --compiler "$(S0)/pa68c --native --standard rt/prelude/standard.a68 --cpu=x86-64" tests/simd/*.a68 tests/run/*.a68
 > python3 tests/tools/levels-check.py --jobs 16 --level x86-64-v3 --compiler "$(S0)/pa68c --native --standard rt/prelude/standard.a68 --cpu=x86-64-v3" tests/simd/*.a68 tests/run/*.a68
-> for c in x86-64-v4 zen5; do python3 tests/tools/levels-check.py --jobs 16 --level x86-64-v4 --compiler "$(S0)/pa68c --native --standard rt/prelude/standard.a68 --cpu=$$c" tests/simd/*.a68 tests/run/*.a68 || exit 1; done
+> for c in x86-64-v4 zen5; do python3 tests/tools/levels-check.py --jobs 16 --level x86-64-v4 --no-legacy --compiler "$(S0)/pa68c --native --standard rt/prelude/standard.a68 --cpu=$$c" tests/simd/*.a68 tests/run/*.a68 || exit 1; done
 > $(O)/maps/lvl/bin/pa68c --native --cpu=zen5 tests/simd/maps_par.a68 -o $(O)/maps/v4.s < /dev/null && grep -q level_check $(O)/maps/v4.s \
 >   && $(CC) -c $(O)/maps/v4.s -o $(O)/maps/v4.o && $(CC) $(O)/maps/v4.o $(RT)/pa68main.o $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(O)/maps/v4
 > PA68_ISA=avx2 $(O)/maps/v4 > $(O)/maps/v4.out 2> $(O)/maps/v4.err < /dev/null; st=$$?; \
@@ -959,6 +969,23 @@ check-maps: $(S0)/pa68c $(S0)/pa68run $(S0)/pa68i runtime
 > for w in 1 4 128; do for o in "" "--opt"; do PA68_GC=stress PA68_WORKERS=$$w python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus \
 >   --flags "--standard rt/prelude/standard.a68 $$o" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/simd/maps_par.a68 --jobs 1 --timeout 600 || exit 1; done; done
 > python3 tests/tools/mapcost-check.py --nc "$(S0)/pa68nc --standard rt/prelude/standard.a68" --pa68c "$(S0)/pa68c --native --standard rt/prelude/standard.a68"
+# (X171c) REAL homes: stored before every call and taken again behind it, in their slots while a map runs, their slots named
+# nowhere else (homes-check, from the native text at the build's level and at x86-64-v3, with and without the optimiser);
+# the routines of tests/simd/homes.a68 that are about homes have them; the run tests with the GNU names as run-check gives them (a refusal that its test does not
+# expect fails the check)
+> for c in generic x86-64-v3; do for o in "" "--opt"; do python3 tests/tools/homes-check.py --jobs 16 \
+>   --compiler "$(S0)/pa68c --native --gnu --standard rt/prelude/standard.a68 --standard rt/prelude/ga68compat.a68 --cpu=$$c $$o" \
+>   tests/simd/*.a68 tests/run/*.a68 || exit 1; done; done
+> for c in generic x86-64-v3; do python3 tests/tools/homes-check.py --expect tests/simd/homes.homes \
+>   --compiler "$(S0)/pa68c --native --standard rt/prelude/standard.a68 --cpu=$$c --opt" tests/simd/homes.a68 tests/simd/homes_calls.a68 tests/simd/homes_rare.a68 || exit 1; done
+# uses that do not run at every turn of a loop with a call at every turn (a rare branch, an inner loop of no turns, one
+# read a turn) get no home, with the optimiser and without it (parameters are slots there): the review's F1 and F2
+> for c in generic x86-64-v3; do python3 tests/tools/homes-check.py --expect tests/simd/homes_noopt.homes \
+>   --compiler "$(S0)/pa68c --native --standard rt/prelude/standard.a68 --cpu=$$c" tests/simd/homes_rare.a68 || exit 1; done
+# a module's variable that its elaboration works on in a loop, read later by a routine of the module: no home, with the
+# optimiser (homes come only with it; the module test of check-lib runs without it, also on the session, which takes no --opt)
+> for c in generic x86-64-v3; do python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus \
+>   --flags "--standard rt/prelude/standard.a68 --cpu=$$c --opt" --own tests/mod/homes_module.a68 --jobs 1 --timeout 600 || exit 1; done
 check-run: $(S0)/pa68run
 > python3 tests/tools/run-check.py --engine $(S0)/pa68run --prereq $(PREREQ) --flags "--standard rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/run/corpus-allow.txt --own tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68 --jobs $(CHECK_JOBS)

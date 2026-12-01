@@ -29,6 +29,10 @@ SSE3_42 = {"addsubpd", "addsubps", "haddpd", "haddps", "hsubpd", "hsubps", "lddq
            "pmovsxbw", "pmovsxbd", "pmovsxbq", "pmovsxwd", "pmovsxwq", "pmovsxdq", "pmovzxbw", "pmovzxbd", "pmovzxbq",
            "pmovzxwd", "pmovzxwq", "pmovzxdq", "pmuldq", "pmulld", "ptest", "roundpd", "roundps", "roundsd", "roundss",
            "pcmpestri", "pcmpestrm", "pcmpistri", "pcmpistrm", "pcmpgtq", "crc32", "popcnt"}
+LEGACY = {"movsd", "movss", "movapd", "movaps", "movups", "movupd", "addsd", "subsd", "mulsd", "divsd", "addss", "subss", "mulss", "divss",
+          "xorpd", "andpd", "orpd", "xorps", "andps", "pxor", "sqrtsd", "sqrtss", "cvtsd2ss", "cvtss2sd", "cvtsi2sd", "cvtsi2sdq", "cvtsi2ss",
+          "cvtsi2ssq", "ucomisd", "ucomiss", "comisd", "comiss", "movmskpd", "unpcklpd", "punpcklqdq", "paddq", "psubq", "pand", "por",
+          "cmpunordpd", "cmpeqpd", "cmpeqsd", "movdqa", "movdqu"}   # (X171b) the legacy SSE forms a text at a VEX level must not hold
 EVEX_ONLY = re.compile(r"^(vp(xor|and|or|andn)[dq]|vpmov[dq]2m|vpmovm2[dq]|vfpclass|vmovdqu(8|16|32|64)|vmovdqa(32|64)|vpabsq|vpmullq|vcvtqq2pd|vcvtpd2qq|k[a-z]+)$")
 # (D105, its second addendum) what x86-64-v4 does not have, nor any level below it
 BEYOND_V4 = re.compile(r"^(vpermb|vpermi2b|vpermt2b|vpmultishiftqb|vpcompress[bw]|vpexpand[bw]|vpsh[lr]dv?[wdq]|vpdpbusds?|vpdpwssds?"
@@ -41,7 +45,7 @@ def fp16(op):   # AVX512-FP16: half precision arithmetic and conversions (F16C's
     return op.endswith(("ph", "sh", "phx")) or re.match(r"vcvtt?(ph|sh)2", op) is not None
 LEVELS = {"x86-64": 0, "x86-64-v2": 1, "x86-64-v3": 2, "x86-64-v4": 3}
 
-def offences(lines, level):
+def offences(lines, level, no_legacy=False):
     bad = []
     for no, l in enumerate(lines, 1):
         if not l.startswith((" ", "\t")): continue
@@ -63,6 +67,8 @@ def offences(lines, level):
             if re.search(r"%zmm|%k[0-7]\b|%[xy]mm(1[6-9]|2[0-9]|3[01])\b|\{%k", rest): why = "a register of AVX-512"
             elif EVEX_ONLY.match(op): why = "a form of AVX-512"
             elif op == "vpbroadcastq" and re.match(r"%r[a-z0-9]+,", rest): why = "a broadcast from a general register (AVX-512)"
+        if why is None and no_legacy and level >= 3:
+            if op in LEGACY or (op in ("movq", "movd") and "%xmm" in rest): why = "a legacy SSE form at a VEX level"
         if why: bad.append(f"{no}: {t}  ({why})")
     return bad
 
@@ -78,6 +84,7 @@ def main():
     ap.add_argument("--compiler", required=True); ap.add_argument("--level", required=True, choices=sorted(LEVELS))
     ap.add_argument("--jobs", type=int, default=8); ap.add_argument("--timeout", type=int, default=900)
     ap.add_argument("--self-test", action="store_true", help="the offences of made lines at every level")
+    ap.add_argument("--no-legacy", action="store_true", help="(X171b) at a VEX level no legacy SSE form either")
     ap.add_argument("files", nargs="*")
     a = ap.parse_args()
     level = LEVELS[a.level]
@@ -100,13 +107,17 @@ def main():
         for line, want in made.items():
             got = tuple(1 if offences([line], lv) else 0 for lv in range(4))
             if got != want: print(f"LEVELS SELF-TEST FAIL: {line.strip()!r}: {got}, expected {want}"); wrong += 1
+        for line, want in {"        addsd %xmm1, %xmm0": 1, "        movq %xmm0, %rax": 1, "        movq %rax, %rdx": 0, "        vaddsd %xmm1, %xmm0, %xmm0": 0,
+                           "        movups %xmm15, 16(%r12)": 1, "        fldl 8(%r12)": 0}.items():
+            got = 1 if offences([line], 3, True) else 0
+            if got != want: print(f"LEVELS SELF-TEST FAIL: --no-legacy: {line.strip()!r}: {got}, expected {want}"); wrong += 1
         print(f"levels: self-test, {len(made)} lines, {wrong} wrong"); sys.exit(1 if wrong else 0)
     def one(f):
         with tempfile.TemporaryDirectory() as d:
             out = os.path.join(d, "text.s")
             p = run_limited(a.compiler.split() + ["-o", out, f], a.timeout, preexec_fn=roomy_stack)
             if p.returncode != 0 or not os.path.exists(out): return f, None, p.returncode
-            return f, offences(open(out).read().split("\n"), level), 0
+            return f, offences(open(out).read().split("\n"), level, a.no_legacy), 0
     failed = 0; refused = 0
     with concurrent.futures.ThreadPoolExecutor(a.jobs) as pool:
         for f, bad, st in pool.map(one, a.files):

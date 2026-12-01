@@ -43,7 +43,6 @@ decision D105; the packages of 0.1.0 to 0.3.0 need x86-64-v3, the level the buil
 
 ### Release 0.4.0 (in work)
 
-- `REAL` values kept in vector registers by the native emitter where it pays.
 - The `VEC` layer's offers: the library's whole-row operations on the simulated devices. No real device in 0.4.0.
 - The pages that `establish` is given wait for the owner's reading (`spec/manifest.md` names them until then).
 
@@ -166,6 +165,8 @@ One to three lines each, what is open and where its details are. What has been d
 - Maps (`doc/native.md`, "Packed loops"): other element modes, a subscript of the control plus a constant, wider
   stores, the real check by masks (measured, no gain); `map_classes` counts integral constant subscripts against the
   eleven vector values, so such a map is missed.
+- `REAL` homes (`doc/native.md`, "REAL homes"): integral values, and values that another routine reaches, stay in
+  memory.
 
 ### Runtime and collector
 

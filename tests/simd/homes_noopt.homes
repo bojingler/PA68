@@ -1,0 +1,4 @@
+# (X171c) the homes of homes_rare.a68 without the optimiser: a REAL parameter or identity is a slot and may have a home
+# without it (a variable is a name there); parameters read only in a rare branch get none (the review's F1, F2)
+homes_rare.a68 routine rareparams <=0
+homes_rare.a68 routine keeptwo 1

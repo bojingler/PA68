@@ -1,0 +1,3 @@
+COMMENT (X171c) the program of tests/mod/homesmod.a68 COMMENT
+ACCESS Homesmod
+BEGIN print ((fixed (total, 0, 9), new_line)) END

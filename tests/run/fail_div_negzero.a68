@@ -1,0 +1,7 @@
+COMMENT (X171c, the review's F1) a real division by a zero of either sign fails as the runtime's division fails: the native
+  emitter writes the quotient in place, its zero test on the bits of the divisor COMMENT
+BEGIN REAL a := 1.0, z := - 0.0; INT n := 0;
+      FOR i TO 3 DO a := a / 2.0; n +:= 1 OD;
+      print ((fixed (a, 0, 3), " ", whole (n, 0), newline));
+      print ((fixed (a / z, 0, 3), newline))
+END

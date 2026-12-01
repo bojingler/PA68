@@ -1,0 +1,10 @@
+COMMENT (X171c) ten variables used before a loop that calls a routine at every turn: a home would be stored and taken again
+  at every call and gain nothing, so none of them gets one (homes.homes: the program, none at most; with a home each the
+  loop took 44 % longer) COMMENT
+BEGIN PROC (INT) INT f := (INT i) INT: i + 1;
+      REAL a := 1.0, b := 2.0, c := 3.0, d := 4.0, e := 5.0, g := 6.0, h := 7.0, p := 8.0, q := 9.0, r := 10.0;
+      a := a * 1.5; b := b * 1.5; c := c * 1.5; d := d * 1.5; e := e * 1.5; g := g * 1.5; h := h * 1.5; p := p * 1.5; q := q * 1.5; r := r * 1.5;
+      INT s := 0;
+      FOR i TO 100000 DO s := f (s) OD;
+      print ((fixed (a + b + c + d + e + g + h + p + q + r, 0, 3), " ", whole (s, 0), new_line))
+END

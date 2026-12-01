@@ -96,6 +96,10 @@ def long_program():
 # routines, D80), the lowering 1.5 % (its marks), the compiler through C 2.6 % (behind the lowering, the C emitter's
 # table of the truth offsets of rows lent whole: a string an instruction) and natively 0.8 %; the sessions 0.3 to 1.2 %;
 # the passes before the effects and the base tools as they were (within 0.03 %).  Nothing of it is a copy at a call.
+# The compiled session's two lines taken anew for X171c (2026-11-30): it writes every routine of the prelude natively at
+# the build's level, and the text is longer there (the scalar SSE lines in their VEX forms from x86-64-v4 on, the REAL
+# homes' stores and loads), 3.8 % (no input) and 1.9 % (three inputs) more than X171a; counted by source line, the more
+# is the copy of the longer text out of emit_chunk.  A program compiled natively asks within 0.6 % of what it asked.
 BOUNDS = {
     "modes":               (   108.92,    452.87),   # the modes: 33175 to 33187 page faults (0.04 %), 128024 to 130140 KB (1.63 %)
     "ident":               (   128.24,    532.39),   # the identification: 39059 to 39073 page faults (0.04 %), 152632 to 153676 KB (0.68 %)
@@ -128,8 +132,8 @@ BOUNDS = {
     "modules-native":      (   446.86,   1854.90),   # the compiler natively, three modules found: 136266 to 136278 page faults (0.01 %), 541884 to 545628 KB (0.69 %)
     "session":             (     7.89,     53.38),   # the interpreting session, no input: 2396 to 2403 page faults (0.29 %), 11732 to 11896 KB (1.38 %)
     "session-3":           (   863.10,   3542.56),   # the interpreting session, three inputs: 262971 to 262982 page faults (0.00 %), 1040520 to 1044656 KB (0.40 %)
-    "session-native":      (  1156.28,   4572.29),   # the compiled session, no input: 352230 to 352249 page faults (0.01 %), 1345700 to 1349204 KB (0.26 %)
-    "session-native-3":    (  2254.59,   8960.04),   # the compiled session, three inputs: 686935 to 686960 page faults (0.00 %), 2644116 to 2648168 KB (0.15 %)
+    "session-native":      (  1199.43,   4755.66),   # the compiled session, no input: 374143 to 374163 page faults (0.01 %), 1434836 to 1437248 KB (0.17 %)
+    "session-native-3":    (  2305.68,   9187.23),   # the compiled session, three inputs: 719360 to 719387 page faults (0.00 %), 2771552 to 2780672 KB (0.33 %)
     "core":                (   348.40,   1447.02),   # the compiler on the runtime core: 147730 to 147740 page faults (0.01 %), 590068 to 592184 KB (0.36 %)
     "lex":                 (    82.87,    345.55),   # the lexer on the standard prelude: 25240 to 25247 page faults (0.03 %), 97312 to 98360 KB (1.07 %)
     "skel":                (    53.16,    231.53),   # the skeleton on the standard prelude: 16188 to 16196 page faults (0.05 %), 63540 to 64616 KB (1.67 %)

@@ -1,0 +1,85 @@
+COMMENT (X171c) REAL homes: binary64 variables of a routine that live in vector registers for the routine's text, stored
+  before every call and taken again behind it, and in their slots while a packed map runs.  A routine takes homes where its
+  variables are read and written more than it calls (each weighed by the depth of its loops), so every part is a routine
+  of its own, called through a variable (it stays a routine with the optimiser).  The shapes a home must survive: a call
+  of a routine with homes of its own at every turn, a map that reads a variable the loop around it changes and a sum
+  behind the map, a map whose entry tests send it to the scalar loop (field rows: sixteen bytes apart), a variable a
+  nested routine reads and writes (it gets no home) beside one that has a home, a variable of an inner range entered at
+  every turn, a recursion over a parameter, a variable lengthened (no home), a loop made with a jump, a variable
+  lengthened in a loop beside one that has a home, and a routine with homes that makes tasks.
+  tests/tools/homes-check.py holds that the parts have homes (homes.homes) COMMENT
+BEGIN
+  # a call of a routine with homes of its own at every turn #
+  PROC damped = (REAL x, INT n) REAL: BEGIN REAL v := x, w := 0.0; FOR k TO n DO w := w + v * (1.0 / k); v := v * 0.5 OD; w END;
+  PROC (REAL, INT) REAL damped_var := damped;
+  PROC part_calls = (INT m) REAL:
+    BEGIN REAL s := 0.0, t := 1.0;
+          TO 4 DO FOR i TO m DO s := s + i * 0.001; s := s * 0.9999; t := t * 1.00005; t := t + s * 1.0e-9; s := s + damped_var (t * 0.001, 8) * 0.01 OD OD;
+          s + t
+    END;
+  # a map that reads a variable the loop around it changes, and a sum behind it #
+  PROC part_map = (INT n) REAL:
+    BEGIN [1 : n] REAL x, y; FOR i TO n DO x[i] := i * 0.25 OD;
+          REAL a := 0.5, b := 1.0, total := 0.0;
+          FOR k TO 25 DO
+            FOR i TO n DO y[i] := a * x[i] + b OD;
+            total := total + y[k] + y[n - k];
+            a := a + 0.125; b := b - 0.0625
+          OD;
+          total + a + b
+    END;
+  # a map that its entry tests send to the scalar loop: rows of fields, sixteen bytes apart #
+  PROC part_fields = (INT n) REAL:
+    BEGIN [1 : n] STRUCT (REAL p, q) recs; FOR i TO n DO p OF recs[i] := i * 1.5; q OF recs[i] := 0.0 OD;
+          REAL c := 2.0, acc := 0.0;
+          FOR k TO 6 DO
+            FOR i TO n DO (q OF recs)[i] := c * (p OF recs)[i] OD;
+            acc := acc + q OF recs[k * 5]; c := c + 0.25
+          OD;
+          acc + c
+    END;
+  # a variable a nested routine reads and writes, given away as a value, beside a sum that has a home #
+  PROC part_nested = (INT m) REAL:
+    BEGIN REAL here := 1.0, sum := 0.0;
+          PROC bump = (REAL by) VOID: here := here * by + 0.25;
+          PROC (REAL) VOID go := bump;
+          FOR k TO m DO go (1.01); sum := sum + here; sum := sum * 0.999 OD;
+          sum + here
+    END;
+  # a variable of an inner range, entered at every turn #
+  PROC part_inner = (INT m) REAL:
+    BEGIN REAL keep := 0.0;
+          FOR k TO m DO REAL inner := k * 0.5; inner := inner * inner; keep := keep + inner OD;
+          keep
+    END;
+  # a recursion over a parameter #
+  PROC power = (REAL base, INT e) REAL: (e = 0 | 1.0 | REAL half = power (base, e OVER 2); (ODD e | half * half * base | half * half));
+  # a variable lengthened and shortened back (no home: a lengthening reads it on the x87 stack), and a loop made with a jump #
+  PROC part_jump = (INT m) REAL:
+    BEGIN REAL r := 1.0 / 3.0; LONG REAL lr := LENG r; r := SHORTEN (lr * LENG 3.0);
+          REAL z := 1.0; INT count := 0;
+          again: z := z * 1.5; z := z + 0.125; count := count + 1;
+          IF z < m THEN GOTO again FI;
+          z + r + count
+    END;
+  # a variable lengthened in the loop (the lengthening reads it on the x87 stack: it gets no home), beside one that has one #
+  PROC part_long = (INT m) REAL:
+    BEGIN REAL r := 1.0, q := 0.5; LONG REAL lr := LENG 0.0;
+          FOR k TO m DO lr := lr + LENG r; r := r * 1.5; r := r * 0.5; q := q + r * 0.25; q := q * 0.999 OD;
+          SHORTEN lr + r + q
+    END;
+  # a routine with homes that makes tasks: the thunk of the tasks is written in its text and has a frame of its own #
+  PROC part_tasks = (INT m) REAL:
+    BEGIN REAL s := 0.0, t := 1.0;
+          FOR k TO m DO s := s + k * 0.5; s := s * 0.999; t := t * 1.0001; t := t + s * 1.0e-9 OD;
+          [] REAL parts = DPAR FOR k TO 8 DO k * 1.5 OD;
+          FOR k TO 8 DO s := s + parts[k]; s := s * 0.5 OD;
+          s + t
+    END;
+  PROC (INT) REAL p1 := part_calls, p2 := part_map, p3 := part_fields, p4 := part_nested, p5 := part_inner, p7 := part_jump, p8 := part_long, p9 := part_tasks;
+  PROC (REAL, INT) REAL p6 := power;
+  print ((fixed (p1 (500), 0, 9), " ", fixed (p2 (37), 0, 6), " ", fixed (p3 (37), 0, 6), newline));
+  print ((fixed (p4 (40), 0, 9), " ", fixed (p5 (50), 0, 3), newline));
+  print ((fixed (p6 (1.5, 13), 0, 6), " ", fixed (p6 (0.9, 40), 0, 9), " ", fixed (p7 (1000), 0, 6), newline));
+  print ((fixed (p8 (30), 0, 9), " ", fixed (p9 (200), 0, 9), newline))
+END

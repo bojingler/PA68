@@ -2076,6 +2076,57 @@ workers.
 - the scalar arithmetic of the rest of the code in VEX forms, and `REAL` values in registers, the real check by masks,
   wider stores (X171b to X171e, each when its table pays).
 
+## REAL homes (X171c)
+
+A binary64 variable of a routine that no other routine reaches (no nested routine, no body of a task, no later input
+of a session: `outside_slot` in `amdsysv.a68`) lives in a vector register for the routine's whole text: `%xmm16` to
+`%xmm31` at x86-64-v4, `%xmm8` to `%xmm14` below (`%xmm0` to `%xmm6` are the emitter's scratch, `%xmm7` carries the
+eighth real argument, `%xmm15` is the prologue's zero). The text says which (`# X171c homes: OFF:REG ...` behind the
+prologue), and `tests/tools/homes-check.py` reads the rule from the native text a second time.
+
+- System V has no callee-saved vector register, and C code compiled at x86-64-v4 takes `%xmm16` to `%xmm31` as scratch
+  (glibc's EVEX functions do). Every call of the routine's text, whatever it calls, has the homes stored to their
+  slots before it and taken again behind it (`line` in `amdsysv.a68`); a task's thunk, which has a frame of its own,
+  has none. `tests/ffi/homes.a68` calls a C function compiled at the build's level that leaves all ones in every vector
+  register it may take.
+- While a packed map runs the homes are in their slots: the map's registers are `%xmm0` to `%xmm14` and its leaves read
+  the slots; the homes are stored before the map and taken again where it leaves for the loop's exit or for the scalar
+  loop (`write_map`'s `leave`).
+- A variable gets a home where every reader of a load absorbed into it serves a register (moves, the real arithmetic,
+  comparisons and functions, uniting, displays, calls and the yield; not the lengthening, which reads on the x87
+  stack), and where it is read and written at least twice as often as the routine calls, each weighed by the depth of
+  the loops it stands in (eight a level). Without that rule ten variables used once before a loop that calls a routine
+  at every turn made the loop 44 % slower (`tests/simd/homes_calls.a68` holds that they get none).
+- And in every loop that holds a call at its own level, its loads and stores that run at every turn of that loop (at
+  the loop's own level, not behind a forward branch to a label of the loop) are at least twice the calls there. Static
+  weights count a use in a branch taken once in a thousand turns, or in an inner loop that runs no turn, as if it ran:
+  twelve homes used only in a rare branch, stored and taken again around the call of every turn, made a loop 1.7 times
+  slower (the review of X171c). `tests/simd/homes_rare.a68` holds the shapes: a rare branch, an inner loop of no turns,
+  parameters read in a rare branch, one read a turn (none), a variable read and written at every turn (a home).
+- A call that never returns (the real check's failure and the other failures of the runtime) has no moves around it:
+  the routine is left for good there.
+- A real division is written in place (`div_real_xmm`): its zero test on the divisor's bits fails as the runtime's
+  division fails (`division by zero`, `real division by zero`) where the real check is on. It was a call of
+  `pa_x_div`, which put a call into every loop that divides: the Mandelbrot iteration's loop over the points, Newton's
+  steps.
+- Homes come with `--opt` for variables (without it a variable is a name, not a slot); a `REAL` parameter or identity is
+  a slot and may get a home without `--opt` too, and so in the compiled session, which has no `--opt`.
+- From x86-64-v4 on, where the homes live in `%xmm16` and above, the scalar SSE instructions are written in their VEX
+  forms (`sse`), and the lines that name a home in EVEX forms: beside such a home a legacy SSE instruction waits for the
+  whole register it writes (newton: 0.35 s in legacy forms beside the homes, 0.23 in VEX forms, 0.28 without homes). At
+  x86-64-v3 the homes are `%xmm8` to `%xmm14`, and the VEX forms are written in the routines that have homes only
+  (beside the homes the legacy forms wait at x86-64-v3 too: with them mandel kept a fifth of its gain there); elsewhere
+  they stay legacy: alone the VEX forms gain nothing (prints 0.63 s and 0.80 s on either side by where the code lies),
+  and at x86-64-v3 they cost a loop that calls a small routine at every turn up to 8 % (the review's placement grid of
+  `rare`, `build/validation/x171/place_rare`). At the baseline every form is legacy.
+
+What it gains (the review's table, `build/validation/x171/review_c/work/time_c.py`: the least over eight shifted copies
+of each text, the least of five runs, one processor, seconds; the build before beside it): with `--opt`, `acc` (two sums
+over a row) 1.01 to 0.87, `mandel` 0.37 to 0.31, `newton` (twelve steps of a square root, each a division) 0.23 to 0.16,
+`callin` (a routine called at every turn) 0.10 to 0.09, `recur` (a recursion whose routine has homes) 0.20 to 0.18, at
+x86-64-v4 and x86-64-v3 alike (`build/validation/x171/time_final`). The shapes of the rule (a rare branch, an inner loop
+of no turns, parameters in a rare branch) and the programs without homes are within the spread of placement; without
+`--opt` the variables are names and only parameters and identities may have homes.
 ## Frames by name (M3b)
 
 A load, a store, a closure's static link, a jump and the age of a frame so many static links up take the frame of a

@@ -58,7 +58,7 @@ def roomy_stack():
         resource.setrlimit(resource.RLIMIT_STACK, (want if hard == resource.RLIM_INFINITY else min(want, hard), hard))
     except (ValueError, OSError): pass
 
-WRITTEN_OUT = 16; WORDS_RUN = 2; STRING_FROM = 256; SCRATCH_WORDS = 14; STORE = "movups"
+WRITTEN_OUT = 16; WORDS_RUN = 2; STRING_FROM = 256; SCRATCH_WORDS = 14; STORE = "v?movups"   # (X171b: vmovups from x86-64-v4 on)
 STRING = [r"\s+movq %rdi, %r10$", r"\s+movq %rcx, %r11$", r"\s+leaq (\d+)\(%r12\), %rdi$", r"\s+xorl %eax, %eax$", r"\s+movq \$(\d+), %rcx$", r"\s+rep stosq$",
           r"\s+movq %r10, %rdi$", r"\s+movq %r11, %rcx$"]      # (the one form of a string store: the two argument registers it takes kept around it)
 
@@ -122,7 +122,7 @@ def clearing(body):
     if not lies or not re.match(r"\s+subq \$(\d+), %rsp$", code[lies[0]]): return None, None, [], "its frame is not taken by subq $N, %rsp (nor is it static storage)"
     k = lies[0]; size = int(re.match(r"\s+subq \$(\d+), %rsp$", code[k]).group(1))
     if k + 1 >= len(code) or not re.match(r"\s+movq %rsp, %r12$", code[k + 1]): return None, size, [], "movq %rsp, %r12 does not stand behind the taking of its frame at once"
-    if k + 2 >= len(code) or not re.match(r"\s+pxor %xmm15, %xmm15$", code[k + 2]): return None, size, [], "%xmm15 is not cleared behind the taking of its frame at once (pxor %xmm15, %xmm15)"
+    if k + 2 >= len(code) or not re.match(r"\s+(pxor %xmm15, %xmm15|vpxor %xmm15, %xmm15, %xmm15)$", code[k + 2]): return None, size, [], "%xmm15 is not cleared behind the taking of its frame at once (pxor %xmm15, %xmm15)"
     k += 3; stores = []
     while k < len(code):
         m = re.match(r"\s+%s %%xmm15, (\d+)\(%%r12\)$" % STORE, code[k])

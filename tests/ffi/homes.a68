@@ -1,0 +1,21 @@
+COMMENT (X171c) REAL homes across calls of a C function of our test library (tests/ffi/ffitest.c), compiled at the build's
+  level, that leaves all ones (a NaN) in every vector register it may take: the homes of the routine live across its
+  calls, so they are stored before every call and taken again behind it.  The routine reads and writes its variables more
+  than it calls (a routine takes homes so), and is called through a variable (it stays a routine with the optimiser).
+  tests/tools/homes-check.py holds that it has homes at every level (homes.homes) COMMENT
+PR link "pa68ffitest" PR
+BEGIN PROC (REAL) REAL c_clobber = NEST C "ffitest_clobber_vectors";
+      PROC across = (INT m) []REAL:
+        BEGIN REAL s := 0.0, t := 1.0, u := 2.0;
+              TO 10 DO
+                FOR i TO m DO
+                  s := s + i * 0.25; s := s * 0.999; t := t * 1.0001; t := t + s * 1.0e-9; u := u - t * 0.001; u := u * 1.0000001;
+                  s := s + c_clobber (u) * 1.0e-6
+                OD
+              OD;
+              (s, t, u)
+        END;
+      PROC (INT) []REAL across_var := across;
+      [] REAL r = across_var (100);
+      print ((fixed (r[1], 0, 6), " ", fixed (r[2], 0, 9), " ", fixed (r[3], 0, 9), newline))
+END

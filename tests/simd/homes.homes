@@ -1,0 +1,22 @@
+# (X171c) the routines of homes.a68 that have REAL homes with the optimiser: PROGRAM ROUTINE N (N homes at least)
+homes.a68 routine damped 2
+homes.a68 routine partcalls 2
+homes.a68 routine partmap 3
+homes.a68 routine partfields 2
+homes.a68 routine partnested 1
+homes.a68 routine partinner 1
+homes.a68 routine power 2
+homes.a68 routine partjump 1
+homes.a68 routine partlong 1
+homes.a68 routine parttasks 2
+homes_calls.a68 program <=0
+# (the review of X171c, F1) uses that do not run at every turn of a loop with a call at every turn get no home; one read a
+# turn beside the call gets none, a variable read and written at every turn keeps its home
+homes_rare.a68 routine rarebranch <=0
+homes_rare.a68 routine noturns <=0
+homes_rare.a68 routine rareparams <=0
+homes_rare.a68 routine onceused 1
+homes_rare.a68 routine onceused <=1
+homes_rare.a68 routine keeptwo 2
+homes_rare.a68 routine apart 2
+homes_rare.a68 routine divides 2

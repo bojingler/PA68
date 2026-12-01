@@ -229,7 +229,7 @@ def read_prologue(line, rec):
     m = re.match(r"\s+subq \$(\d+), %rsp", line)
     if m and rec[0] is None: rec[0] = int(m.group(1))
     if "rep stos" in line: rec[1] = True
-    m = re.match(r"\s+movups %xmm15, (\d+)\(%r12\)", line)
+    m = re.match(r"\s+v?movups %xmm15, (\d+)\(%r12\)", line)
     if m: rec[2].add(int(m.group(1)) // 16)
     m = re.match(r"\s+leaq (\d+)\(%r12\), %(rax|r11)$", line)
     if m and m.group(2) == "rax": rec.append(int(m.group(1)))            # (the first address of a loop, until its last is read)
