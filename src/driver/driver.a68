@@ -382,6 +382,92 @@ DEF
           IF name OF cpu OF u = "generic" THEN cpu OF u := cpu_at_level (cpu OF u, level) FI;
           floor OF cpu OF u := level; u
     END;
+  COMMENT ---- (X172c) the values of --vec=LIST and --vec-memory=AMOUNT (spec/vec.md 6.1, 6.4), by the rule the layer of
+    devices applies when a program starts (pa_vec_parse_list and pa_vec_parse_amounts in rt/c/pa68vecrec.c;
+    tests/tools/devices-check.py holds the two to one table): LIST is none, or items separated by commas, each a word
+    (sim with its file, cuda, opencl) and up to six selectors behind colons, or the word any or verify alone; AMOUNT is
+    items separated by commas, each an amount (a size with K, M, G or T, a share N% of the free memory, default) or a
+    word with selectors and = before its amount.  A number is digits, and a point with digits behind it.  Lengths are
+    counted in bytes of UTF-8, as the layer counts them: a list holds at most 4095 bytes and an amount 255, each at most
+    eight items (the review of X172c, F5: characters were counted here, and a list or an amount the layer cannot hold was
+    cut or dropped there) ---- COMMENT
+  PROC vec_parts = (STRING s, CHAR sep) [] STRING:
+    BEGIN INT n := 1;
+          FOR i TO UPB s DO IF s[i] = sep THEN n +:= 1 FI OD;
+          [1 : n] STRING parts; INT k := 1, from := 1;
+          FOR i TO UPB s + 1 DO
+            IF (i > UPB s | TRUE | s[i] = sep) THEN parts[k] := s[from : i - 1]; k +:= 1; from := i + 1 FI
+          OD;
+          parts
+    END;
+  PROC vec_digit = (CHAR c) BOOL: c >= "0" AND c <= "9";
+  PROC vec_bytes = (STRING s) INT:   { the bytes of s in UTF-8 }
+    BEGIN INT n := 0;
+          FOR i TO UPB s DO INT c = ABS s[i]; n +:= (c < 128 | 1 |: c < 2048 | 2 |: c < 65536 | 3 | 4) OD;
+          n
+    END;
+  # the length of the number at the head of s (0: none) and its whole part, at most 1000 #
+  PROC vec_number = (STRING s, REF INT whole_part) INT:
+    BEGIN INT i := 1; whole_part := 0;
+          WHILE (i <= UPB s | vec_digit (s[i]) | FALSE) DO whole_part := (whole_part > 1000 | 1001 | 10 * whole_part + ABS s[i] - ABS "0"); i +:= 1 OD;
+          INT digits = i - 1; BOOL fraction := FALSE, any_after := FALSE;
+          IF digits > 0 AND (i <= UPB s | s[i] = "." | FALSE) THEN
+            fraction := TRUE; i +:= 1;
+            WHILE (i <= UPB s | vec_digit (s[i]) | FALSE) DO IF s[i] /= "0" THEN any_after := TRUE FI; i +:= 1 OD
+          FI;
+          IF digits = 0 THEN 0
+          ELIF fraction AND i = digits + 2 THEN 0   { a point with no digit behind it }
+          ELSE (any_after AND whole_part = 100 | whole_part := 101); i - 1
+          FI
+    END;
+  PROC vec_amount_one = (STRING a) BOOL:
+    IF a = "default" THEN TRUE
+    ELSE INT w; INT n = vec_number (a, w);
+         IF n = 0 THEN FALSE
+         ELIF n = UPB a THEN TRUE
+         ELIF n + 1 = UPB a THEN CHAR c = a[UPB a]; (c = "%" | w <= 100 | c = "K" OR c = "k" OR c = "M" OR c = "m" OR c = "G" OR c = "g" OR c = "T" OR c = "t")
+         ELSE FALSE
+         FI
+    FI;
+  PROC vec_item = (STRING item, BOOL with_file) BOOL:
+    BEGIN [] STRING p = vec_parts (item, ":"); STRING w = p[1];
+          BOOL alone = w = "any" OR w = "verify";
+          BOOL ok := (w = "sim" OR w = "cuda" OR w = "opencl" OR alone) AND vec_bytes (item) < 512;
+          INT first := 2;
+          IF alone AND UPB p > 1 THEN ok := FALSE FI;
+          IF ok AND w = "sim" AND with_file THEN
+            IF UPB p < 2 THEN ok := FALSE ELIF UPB p[2] = 0 OR vec_bytes (p[2]) >= 256 THEN ok := FALSE FI;
+            first := 3
+          FI;
+          IF UPB p - first + 1 > 6 THEN ok := FALSE FI;
+          FOR i FROM first TO UPB p WHILE ok DO IF UPB p[i] = 0 OR vec_bytes (p[i]) >= 64 THEN ok := FALSE FI OD;
+          ok
+    END;
+  PUB PROC vec_list_ok = (STRING list) BOOL:
+    IF list = "" OR list = "none" THEN TRUE
+    ELSE [] STRING items = vec_parts (list, ","); BOOL ok := vec_bytes (list) <= 4095 AND UPB items <= 8;
+         FOR i TO UPB items WHILE ok DO ok := UPB items[i] > 0 AND vec_item (items[i], TRUE) OD;
+         ok
+    FI;
+  PUB PROC vec_amount_ok = (STRING text) BOOL:
+    IF text = "" THEN FALSE
+    ELSE [] STRING items = vec_parts (text, ","); BOOL ok := vec_bytes (text) <= 255 AND UPB items <= 8;
+         FOR i TO UPB items WHILE ok DO
+           STRING it = items[i]; INT eq := 0;
+           FOR k TO UPB it WHILE eq = 0 DO IF it[k] = "=" THEN eq := k FI OD;
+           IF eq = 0 THEN ok := UPB it > 0 AND vec_bytes (it) < 32 AND vec_amount_one (it)
+           ELSE STRING left = it[1 : eq - 1], right = it[eq + 1 : UPB it];
+                [] STRING lp = vec_parts (left, ":");
+                ok := UPB left > 0 AND vec_bytes (it) < 256 AND lp[1] /= "any" AND lp[1] /= "verify" AND vec_item (left, FALSE) AND UPB right > 0 AND vec_bytes (right) < 32 AND vec_amount_one (right)
+           FI
+         OD;
+         ok
+    FI;
+  PUB STRING vec_help = "the devices the program attaches unless PA68_VEC says otherwise: none, or sim:FILE, cuda, opencl with selectors, any, verify (doc/vec.md)",
+             vec_memory_help = "how much of the memory of each device the VEC storage of the program may hold unless PA68_VEC_MEMORY says otherwise (a size, N%, default)";
+  # a value of --vec or --vec-memory that is none: the tool ends with the status 2 (X93's rule for a switch's value) #
+  PUB PROC vec_refuse = (STRING tool, STRING switch, STRING value) VOID:
+    BEGIN write_stderr (tool + ": " + switch + "=" + value + " is not " + (switch = "--vec" | "a list of devices" | "an amount") + " (doc/vec.md)" + newline_char); terminate (2) END;
   COMMENT ---- the processor of a tool: --cpu=NAME selects its facts, the --tune=ITEM,... lists change them (TARGETS); an unknown
     name or item is reported and ends the tool.  generic is the build's level (above) ---- COMMENT
   PUB PROC processor = (STRING tool, Target tg, STRING cpu_name, [] STRING tunes) Cpu:

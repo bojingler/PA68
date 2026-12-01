@@ -184,6 +184,10 @@ $(S0)/ownstack.o: src/sysio/ownstack.c $(RT)/flags | $(S0)
 # 276 000 calls for the standard prelude in every compilation, which side by side cost up to a third of the compilations' time
 # by how the prelude's file happened to be written.  SYSIO reads through the module HOSTTEXT (src/sysio/hosttext.a68),
 # whose block comes from src/sysio/wholefile.c; the same line gives both objects to every program
+# (X172c) the session's --vec and --vec-memory, handed to the layer of devices before it starts (src/sysio/vecsession.c)
+$(S0)/vecsession.o: src/sysio/vecsession.c $(RT)/flags | $(S0)
+> $(CC) $(PA68_RT_CFLAGS) -c $< -o $@
+$(S0)/pa68i: $(S0)/vecsession.o
 $(S0)/wholefile.o: src/sysio/wholefile.c $(RT)/flags | $(S0)
 > $(CC) $(PA68_RT_CFLAGS) -c $< -o $@
 $(addprefix $(S0)/,$(PROGRAMS)): $(S0)/ownstack.o $(S0)/hosttext.o $(S0)/wholefile.o $(RT)/pa68start.o
@@ -857,7 +861,7 @@ print-checks:
 STYLED_SOURCES := $(wildcard src/*/*.a68 rt/prelude/transput.a68 rt/prelude/formats.a68 rt/prelude/binary.a68 rt/prelude/platform.a68 rt/prelude/modules.a68 rt/prelude/ga68compat.a68 rt/prelude/jit_pa68.a68 rt/core/*.a68 rt/lib/*.a68 tests/lib/*.a68 tests/lib/compiled/*.a68 tests/mod/*.a68 tests/mod/inc/*.a68 tests/mod/inc/*.a68.md tests/core/*.a68 tests/fp/*.a68 tests/opt/*.a68 tests/tune/*.a68 \
                   tests/boot/*.a68 tests/boot/*.a68.md tests/syntax/*.a68 tests/modes/*.a68 tests/ident/*.a68 tests/coerce/*.a68 tests/scope/*.a68 \
                   tests/effects/*.a68 tests/ir/*.a68 tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68 tests/c/*.a68 tests/limits/*.a68 \
-                  tests/sep/*/*.a68 tests/septime/*/*.a68 tests/vec/*.a68 tests/vec/mod/*.a68)
+                  tests/sep/*/*.a68 tests/septime/*/*.a68 tests/vec/*.a68 tests/vec/mod/*.a68 tests/vec/devices/*.a68)
 check-style: $(S0)/pa68restyle
 > $(S0)/pa68restyle --modes tools/restyle-modes.txt --check $(STYLED_SOURCES)
 restyle: $(S0)/pa68restyle
@@ -1110,7 +1114,7 @@ check-level: runtime stage0 $(RT)/libpa68ffitest.so
 > $(RT)/isa_test
 > python3 tests/tools/baseline-check.py --self-test --cc "$(CC)" --floor $(PA68_FLOOR) $(BASELINE_RULES) $(BASELINE_TOOLCHAIN) \
 >   --object $(RT)/libpa68rt.a --object $(RT)/libpa68sys.a --object $(RT)/pa68main.o --object $(RT)/pa68host.o --object $(RT)/pa68start.o \
->   --object $(S0)/ownstack.o --object $(S0)/wholefile.o --object $(S0)/pa68devices --object $(RT)/libpa68ffitest.so $(addprefix --object $(S0)/,$(PROGRAMS))
+>   --object $(S0)/ownstack.o --object $(S0)/wholefile.o --object $(S0)/vecsession.o --object $(S0)/pa68devices --object $(RT)/libpa68ffitest.so $(addprefix --object $(S0)/,$(PROGRAMS))
 > python3 tests/tools/baseline-check.py --floor $(PA68_FLOOR) $(BASELINE_RULES) $(BASELINE_TOOLCHAIN) --install "$(MAKE)" --build $(O)
 > python3 tests/tools/opscan.py --self-test --floor $(PA68_FLOOR) $(BASELINE_RULES) $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68main.o \
 >   $(RT)/pa68host.o $(RT)/pa68start.o $(S0)/ownstack.o $(S0)/wholefile.o $(wildcard $(S0)/*.o)
@@ -1177,6 +1181,9 @@ check-vec: runtime $(S0)/pa68run $(S0)/pa68i
 # cache of their own)
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c tests/native/vec_sim_test.c $(RT)/pa68vec_sim.o $(RT)/pa68vecrec.o $(RT)/libpa68sys.a -lpthread -ldl -lm -o $(RT)/vec_sim_test
 > $(RT)/vec_sim_test
+# (the review of X172c) the runtime's handler asks the layer first at a fault: a device's arena just above a thread's small stack
+> $(CC) $(PA68_RT_CFLAGS) -I rt/c tests/native/vechook_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/vechook_test
+> PA68_VEC=sim:tests/vec/records/resident.rec PA68_VEC_TUNE=attach=wait PA68_VEC_CACHE=off PA68_DEVICES=/nonexistent $(RT)/vechook_test
 > python3 tests/tools/devices-check.py --build $(S0) --jobs 8
 > for w in 1 4 128; do for r in m2 zero_no resident; do PA68_WORKERS=$$w PA68_GC=stress,poison PA68_VEC=sim:tests/vec/records/$$r.rec PA68_VEC_MEMORY=2M \
 >   PA68_VEC_TUNE=attach=wait PA68_VEC_CACHE=off PA68_DEVICES=$(S0)/pa68devices python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) \

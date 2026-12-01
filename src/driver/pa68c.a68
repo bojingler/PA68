@@ -19,6 +19,7 @@ BEGIN
   BOOL explain := FALSE;   # --explain-opt: the optimiser's account on standard error #
   STRING cpu_name := ""; FLEX [1 : 0] STRING tunes;
   CheckSet checks := compiler_default_checks; STRING target_name := name OF host_target;
+  STRING vec_list := "", vec_memory := ""; BOOL vec_given := FALSE, vec_memory_given := FALSE;   { (X172c) recorded as the executable's defaults }
   STRING usage_text = "pa68c [switch]... -o OUTPUT FILE";
   parse_options (args, usage_text, "Compiles a PA/68 program into one text: C, or assembly for the native backend (pa68nc and pa68cc make a program of it).",
     (("--gnu", opt_flag, "", "also take what texts written for GNU Algol 68 use beyond the Report", (STRING v) VOID: gnu OF options := TRUE),
@@ -32,6 +33,8 @@ BEGIN
      ("--tune=", opt_prefix, "ITEM,...", "change facts of that processor (inline-budget=N, loop-align=N, ...)", (STRING v) VOID: tunes := appended (tunes, v)),
      ("--target=", opt_prefix, "TRIPLE", "the target of native text (x86_64-linux-gnu)", (STRING v) VOID: target_name := v),
      ("--check=", opt_prefix, "LIST", "the checks: names with commas, no- before a name switches it off (all, none, bounds, overflow, real)", (STRING v) VOID: IF NOT parse_checks (v, checks) THEN write_stderr ("pa68c: unknown check in --check=" + v + newline_char); terminate (2) FI),
+     ("--vec=", opt_prefix, "LIST", vec_help, (STRING v) VOID: IF vec_list_ok (v) THEN BEGIN vec_list := (v = "" | "none" | v); vec_given := TRUE END ELSE vec_refuse ("pa68c", "--vec", v) FI),
+     ("--vec-memory=", opt_prefix, "AMOUNT", vec_memory_help, (STRING v) VOID: IF vec_amount_ok (v) THEN BEGIN vec_memory := v; vec_memory_given := TRUE END ELSE vec_refuse ("pa68c", "--vec-memory", v) FI),
      ("-o", opt_value, "FILE", "the text to write; a name that ends in .s selects the native backend", (STRING v) VOID: output := v),
      ("--standard", opt_value, "FILE", standard_help, (STRING v) VOID: give_unit (v, TRUE)),
      ("--prelude", opt_value, "FILE", prelude_help, (STRING v) VOID: give_unit (v, FALSE))),
@@ -128,6 +131,32 @@ BEGIN
   STRING head := ""; FOR i TO UPB libraries DO head +:= (native | "# pa68 link: " + libraries[i] | "/* pa68 link: " + libraries[i] + " */") + newline_char OD;
   # (X155) the profile of the program, behind the link lines (Foundation 0.3: recorded in the artifact); none: extended #
   IF report_profile THEN head +:= (native | "# pa68 profile: report" | "/* pa68 profile: report */") + newline_char FI;
+  COMMENT (X172c) --vec and --vec-memory: the executable's defaults, two strings the layer of devices reads weakly when the
+    program starts (PA68_VEC and PA68_VEC_MEMORY override them); only in a program's own text: a packet compiled for
+    linking and the runtime core have none, and a program compiled without the switches has neither COMMENT
+  PROC c_quoted = (STRING s) STRING:   { a string of C and of the assembler: the bytes of s in UTF-8, a backslash and a quote escaped, a byte that is no printable ASCII by its octal code (the review of X172c, F4: a character was written as its low nine bits) }
+    BEGIN STRING q := "";
+          PROC octal = (INT b) VOID: q +:= REPR 92 + REPR (ABS "0" + (b OVER 64) MOD 8) + REPR (ABS "0" + (b OVER 8) MOD 8) + REPR (ABS "0" + b MOD 8);
+          FOR i TO UPB s DO
+            INT c = ABS s[i];
+            IF c = 92 OR c = 34 THEN q +:= REPR 92 + s[i]
+            ELIF c < 32 OR c = 127 THEN octal (c)
+            ELIF c < 128 THEN q +:= s[i]
+            ELIF c < 2048 THEN octal (192 + c OVER 64); octal (128 + c MOD 64)
+            ELIF c < 65536 THEN octal (224 + c OVER 4096); octal (128 + (c OVER 64) MOD 64); octal (128 + c MOD 64)
+            ELSE octal (240 + c OVER 262144); octal (128 + (c OVER 4096) MOD 64); octal (128 + (c OVER 64) MOD 64); octal (128 + c MOD 64)
+            FI
+          OD;
+          q
+    END;
+  PROC recorded = (STRING name, STRING value) STRING:
+    (native | "        .pushsection .rodata" + newline_char + "        .globl " + name + newline_char + "        .type " + name + ", @object" + newline_char
+              + name + ":" + newline_char + "        .string " + REPR 34 + c_quoted (value) + REPR 34 + newline_char + "        .popsection" + newline_char
+            | "const char " + name + "[] = " + REPR 34 + c_quoted (value) + REPR 34 + ";" + newline_char);
+  IF NOT module_unit AND NOT runtime_unit THEN
+    IF vec_given THEN head +:= recorded ("pa_vec_default", vec_list) FI;
+    IF vec_memory_given THEN head +:= recorded ("pa_vec_memory_default", vec_memory) FI
+  FI;
   # (M3) the objects of the interfaces read, and the libraries they require, for the wrappers' link #
   FOR q TO UPB heads OF p DO
     STRING h = (heads OF p)[q];

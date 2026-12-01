@@ -64,9 +64,8 @@ static const pa_vec_backend *backend_of[VEC_DEVICES];
 static int ndevices;
 static _Atomic(pa_vec_device *) published;      /* the devices, once the attach thread has done */
 static pthread_t attach_thread; static int attach_started;
-static _Atomic pid_t probing;                   /* the child that verifies a device now, 0 none */
 static int verbose, wait_attach, sites_off; static int64_t tune_min_shared = -1; static double probe_limit = 20.0;
-static char list_text[4096];
+static char list_text[4096]; static size_t list_too_long;   /* (F5) a list the layer cannot hold is refused, never cut */
 static char notes[24][240]; static int nnotes;  /* what the layer has to say (the report) */
 
 /* the adoption */
@@ -119,6 +118,24 @@ static const char *tool_path(char *buf, size_t cap) {   /* PA68_DEVICES, else pa
   return NULL;
 }
 static double now_s(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec + (double)t.tv_nsec * 1e-9; }
+/* the verification child (review of X172c, F1 to F3).  It never outlives the program by any way out: it is started under
+   probe_mu, which at_end takes to end it (so a spawn cannot slip in behind the program's end, and a pid already reaped is
+   never killed: the reaping and the clearing of `probing` are under the same lock); it asks the system to end it when the
+   thread that started it ends (PR_SET_PDEATHSIG in pa68devices, which also checks that this process is still its parent:
+   PA68_VEC_PARENT), so a program that ends through _exit (status 71, F-resource-exhaustion) takes it along; and it ends
+   itself at its --limit (an alarm).  Here nothing waits beyond probe_limit: not for the pipe, not for the child's end
+   once the pipe has ended (a child stuck at its exit is killed and the device set aside). */
+static pthread_mutex_t probe_mu = PTHREAD_MUTEX_INITIALIZER;
+static pid_t probing;              /* (under probe_mu) the child that verifies a device now, 0 none */
+static int ending;                 /* (under probe_mu) the program has ended: no child is started any more */
+static int reaped(pid_t pid, int *st) {   /* the child's end, without waiting; 1 when it has ended and is reaped */
+  pthread_mutex_lock(&probe_mu);
+  pid_t r = waitpid(pid, st, WNOHANG);
+  if (r == pid || (r < 0 && errno == ECHILD)) probing = 0;
+  pthread_mutex_unlock(&probe_mu);
+  return r == pid || (r < 0 && errno == ECHILD);
+}
+static int poll_ms(double left) { return left <= 0 ? 0 : left > 1.0 ? 1000 : (int)(left * 1000) + 1; }   /* (no int that wraps: F minor) */
 /* runs `pa68devices --measure ITEM --uuid UUID` and reads the record it writes; 1 taken, 0 failed, -1 ended at the limit */
 static int measure(pa_vec_device *d, const char *tool, pa_vec_record *got, char *why, size_t cap) {
   int pfd[2]; if (pipe2(pfd, O_CLOEXEC) != 0) { snprintf(why, cap, "no pipe for its verification"); return 0; }
@@ -126,20 +143,30 @@ static int measure(pa_vec_device *d, const char *tool, pa_vec_record *got, char 
   posix_spawn_file_actions_addopen(&fa, 0, "/dev/null", O_RDONLY, 0);
   posix_spawn_file_actions_adddup2(&fa, pfd[1], 1);
   if (!verbose) posix_spawn_file_actions_addopen(&fa, 2, "/dev/null", O_WRONLY, 0);
-  char limit[32]; snprintf(limit, sizeof limit, "%g", probe_limit);
+  char limit[32]; snprintf(limit, sizeof limit, "%g", probe_limit + 2);   /* (the child's own end, behind this side's: a backstop where this program has gone) */
   char *argv[] = { (char *)tool, "--measure", d->item, "--uuid", d->rec.value[pa_vec_key_index("uuid")], "--limit", limit, NULL };
-  pid_t pid; int r = posix_spawn(&pid, tool, &fa, NULL, argv, environ);
-  posix_spawn_file_actions_destroy(&fa); close(pfd[1]);
+  /* its environment: this process's, and PA68_VEC_PARENT naming this process */
+  size_t ne = 0; while (environ[ne]) ne++;
+  char **env = malloc((ne + 2) * sizeof *env); char parent[48];
+  if (!env) { close(pfd[0]); close(pfd[1]); posix_spawn_file_actions_destroy(&fa); snprintf(why, cap, "no storage for its verification"); return 0; }
+  size_t k = 0; for (size_t i = 0; i < ne; i++) if (strncmp(environ[i], "PA68_VEC_PARENT=", 16) != 0) env[k++] = environ[i];
+  snprintf(parent, sizeof parent, "PA68_VEC_PARENT=%d", (int)getpid()); env[k++] = parent; env[k] = NULL;
+  pid_t pid = 0; int r = -1;
+  pthread_mutex_lock(&probe_mu);
+  if (!ending) { r = posix_spawn(&pid, tool, &fa, NULL, argv, env); if (r == 0) probing = pid; }
+  int was_ending = ending;
+  pthread_mutex_unlock(&probe_mu);
+  free(env); posix_spawn_file_actions_destroy(&fa); close(pfd[1]);
+  if (was_ending) { close(pfd[0]); snprintf(why, cap, "the program ended before its verification"); return 0; }
   if (r != 0) { close(pfd[0]); snprintf(why, cap, "%s could not be started", tool); return 0; }
-  atomic_store(&probing, pid);
-  char *text = NULL; size_t len = 0, room = 0; double end = now_s() + probe_limit; int over = 0;
+  char *text = NULL; size_t len = 0, room = 0; double end = now_s() + probe_limit; int over = 0, st = 0;
   for (;;) {
     double left = end - now_s();
     if (left <= 0) { over = 1; break; }
     struct pollfd p = { pfd[0], POLLIN, 0 };
-    int k = poll(&p, 1, (int)(left * 1000) + 1);
-    if (k < 0 && errno == EINTR) continue;
-    if (k <= 0) continue;
+    int q = poll(&p, 1, poll_ms(left));
+    if (q < 0 && errno == EINTR) continue;
+    if (q <= 0) continue;
     if (len + 4096 > room) { room = room ? 2 * room : 16384; char *t = realloc(text, room); if (!t) break; text = t; }
     ssize_t m = read(pfd[0], text + len, room - len - 1);
     if (m < 0 && errno == EINTR) continue;
@@ -147,13 +174,20 @@ static int measure(pa_vec_device *d, const char *tool, pa_vec_record *got, char 
     len += (size_t)m;
   }
   close(pfd[0]);
+  /* the pipe has ended (or the limit is reached): the child's end, waited for until the limit only */
+  int done = 0;
+  while (!over && !(done = reaped(pid, &st))) {
+    if (now_s() >= end) { over = 1; break; }
+    struct timespec ts = { 0, 2000000 }; nanosleep(&ts, NULL);
+  }
   if (over) {   /* (P2: a process stuck in a driver cannot be ended; it is not waited for beyond a moment) */
-    kill(pid, SIGKILL);
-    for (int i = 0; i < 100 && waitpid(pid, NULL, WNOHANG) == 0; i++) { struct timespec ts = { 0, 1000000 }; nanosleep(&ts, NULL); }
-    atomic_store(&probing, 0); free(text);
+    pthread_mutex_lock(&probe_mu); if (probing == pid) kill(pid, SIGKILL); pthread_mutex_unlock(&probe_mu);
+    for (int i = 0; i < 100 && !reaped(pid, &st); i++) { struct timespec ts = { 0, 1000000 }; nanosleep(&ts, NULL); }
+    free(text);
     snprintf(why, cap, "its verification did not end within %g s", probe_limit); return -1;
   }
-  int st = 0; waitpid(pid, &st, 0); atomic_store(&probing, 0);
+  pthread_mutex_lock(&probe_mu); int killed_at_end = ending; pthread_mutex_unlock(&probe_mu);
+  if (killed_at_end && WIFSIGNALED(st)) { free(text); snprintf(why, cap, "its verification was ended with the program"); return 0; }
   if (!text) { snprintf(why, cap, "its verification wrote nothing (status %d)", WIFEXITED(st) ? WEXITSTATUS(st) : -1); return 0; }
   text[len] = 0;
   /* the record comes as a record file of one device: through a file, read by the one parser */
@@ -260,7 +294,7 @@ static const pa_gc_domain_ops dom_ops = { dom_map, dom_unmap, dom_fill };
 
 static void budgets(void) {
   const char *text = getenv("PA68_VEC_MEMORY"), *whence = "PA68_VEC_MEMORY";
-  if (!text && &pa_vec_memory_default) { text = pa_vec_memory_default; whence = "the executable's --vec-memory"; }
+  if (!text && &pa_vec_memory_default && pa_vec_memory_default[0]) { text = pa_vec_memory_default; whence = "--vec-memory"; }
   pa_vec_item items[PA_VEC_ITEMS]; int n = text ? pa_vec_parse_amounts(text, items, PA_VEC_ITEMS) : 0;
   if (n < 0) { note("the amount %s is not understood: every budget is the default", text, NULL); n = 0; }
   for (int i = 0; i < ndevices; i++) {
@@ -315,7 +349,10 @@ void *pa_x_vec_d(const void *desc, size_t count_, size_t elem_size, const pa_vec
   if (!pa_vec_on) return pa_heap_d(desc, count_, elem_size);   /* nothing attached: VEC is HEAP */
   if (!atomic_load(&adopted)) adopt(1);
   size_t n; if (__builtin_mul_overflow(count_, elem_size, &n)) n = ~(size_t)0;
-  if (placing >= 0) {
+  /* a site whose elements the compiler found no part to place (its elem_bytes 0: a row of structures with a FILE, a
+     CHANNEL or a FORMAT, which the collector takes for plain values, MODES.vec_plain does not) is never placed (F8) */
+  int placeable = !site || site->elem_bytes != 0;
+  if (placing >= 0 && placeable) {
     pa_vec_device *d = &devices[placing];
     int64_t least = tune_min_shared >= 0 ? tune_min_shared : d->min_shared;
     if ((int64_t)n >= least) {
@@ -362,8 +399,9 @@ static const char *kinds_text(int k, char *b) {
 }
 static void report(void) {
   char b[800], k1[16], k2[16];
-  if (!list_text[0]) { say("pa68 vec: nothing attached (PA68_VEC unset or none, and no recorded default)"); return; }
-  snprintf(b, sizeof b, "pa68 vec: the list %s (from %s)", list_text, getenv("PA68_VEC") ? "PA68_VEC" : "the executable's --vec"); say(b);
+  if (list_too_long) { snprintf(b, sizeof b, "pa68 vec: the list of PA68_VEC has %zu bytes, more than the %zu the layer takes: nothing is attached", list_too_long, sizeof list_text - 1); say(b); return; }
+  if (!list_text[0]) { say("pa68 vec: nothing attached (no list, or the list none)"); return; }
+  snprintf(b, sizeof b, "pa68 vec: the list %s (from %s)", list_text, getenv("PA68_VEC") ? "PA68_VEC" : "--vec"); say(b);
   if (!atomic_load(&published)) { say("pa68 vec: the devices were not attached when the program ended"); return; }
   for (int i = 0; i < nnotes; i++) { snprintf(b, sizeof b, "pa68 vec: %s", notes[i]); say(b); }
   for (int i = 0; i < ndevices; i++) {
@@ -383,7 +421,8 @@ static void report(void) {
     }
     if (backend_of[i]->report) backend_of[i]->report(d, say);
   }
-  if (!atomic_load(&adopted)) say("pa68 vec: not adopted: no vector generator ran while the devices were attached");
+  if (!pa_vec_on) say("pa68 vec: no device is used (none was attached, or every one was set aside): VEC is HEAP");
+  else if (!atomic_load(&adopted)) say("pa68 vec: not adopted: no vector generator ran while the devices were attached");
   const char *which[3] = { "domain 1", "shared", "domain 1 (refused by the shared domain)" };
   for (int k = 0; k < ncounts; k++) for (int w = 0; w < 3; w++) if (counts[k].blocks[w]) {
     const char *at = pa_pos_hook ? pa_pos_hook(counts[k].site->node) : NULL;
@@ -395,14 +434,20 @@ static void report(void) {
   }
 }
 static void at_end(void) {
-  pid_t c = atomic_load(&probing);
-  if (c > 0 && !verbose) kill(c, SIGKILL);   /* a verification still running ends with the program */
-  if (verbose) {
-    fflush(stdout);
-    if (attach_started) { pthread_join(attach_thread, NULL); attach_started = 0; }
-    report();
+  pthread_mutex_lock(&probe_mu);   /* no verification starts from now on, and one running ends with the program */
+  ending = 1;
+  if (probing > 0) kill(probing, SIGKILL);
+  pthread_mutex_unlock(&probe_mu);
+  int joined = !attach_started;
+  if (attach_started) {   /* the report waits for the attach thread as long as a verification may take, never longer (F3) */
+    struct timespec until; clock_gettime(CLOCK_REALTIME, &until);
+    double t = (double)until.tv_sec + (double)until.tv_nsec * 1e-9 + (verbose ? probe_limit : 0.0);
+    until.tv_sec = (time_t)t; until.tv_nsec = (long)((t - (double)(time_t)t) * 1e9);
+    joined = pthread_timedjoin_np(attach_thread, NULL, &until) == 0;
+    if (joined) attach_started = 0;
   }
-  if (!atomic_load(&published)) return;   /* the attach thread is still at work: nothing of its is touched */
+  if (verbose) { fflush(stdout); report(); }
+  if (!joined || !atomic_load(&published)) return;   /* the attach thread is still at work: nothing of its is touched */
   for (int i = 0; i < ndevices; i++) if (backend_of[i]->detach) backend_of[i]->detach(&devices[i]);
 }
 
@@ -432,6 +477,7 @@ __attribute__((constructor)) static void pa_vec_start(void) {
   tune(getenv("PA68_VEC_TUNE"));
   atexit(at_end);
   if (!list || !*list || strcmp(list, "none") == 0) return;   /* (spec 6.2: no library, no thread) */
+  if (strlen(list) >= sizeof list_text) { list_too_long = strlen(list); return; }
   snprintf(list_text, sizeof list_text, "%s", list);
   if (wait_attach) { attach_main(NULL); return; }   /* attach=wait: before the program runs, so that its first VEC sees the devices */
   pthread_attr_t a; pthread_attr_init(&a); pthread_attr_setstacksize(&a, (size_t)256 << 10);

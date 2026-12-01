@@ -1,0 +1,13 @@
+COMMENT rows of 4.8 MB made and dropped one after the other by a vector generator (review of X172c, F6): each is a block
+  that the collector maps by itself in a device's shared memory and gives back at a later collection, so the simulated
+  device maps arenas more often than it keeps them at once; none may be refused for that.  The count: 300. COMMENT
+BEGIN
+  INT ok := 0;
+  FOR round TO 300 DO
+    REF [] INT v = VEC [1 : 600000] INT;
+    v[1] := round;
+    v[600000] := round;
+    ok +:= ABS (v[1] + v[600000] = 2 * round)
+  OD;
+  print ((whole (ok, 0), newline))
+END

@@ -19,8 +19,11 @@ BEGIN
      ("--cpu=", opt_prefix, "NAME", "the processor whose facts tune the code (generic, zen5)", (STRING v) VOID: cpu_name := v),
      ("--tune=", opt_prefix, "ITEM,...", "change facts of that processor (inline-budget=N, loop-align=N, ...)", (STRING v) VOID: tunes := appended (tunes, v)),
      ("--check=", opt_prefix, "LIST", "the checks: names with commas, no- before a name switches it off (all, none, bounds, overflow, real)", (STRING v) VOID: IF NOT parse_checks (v, checks) THEN write_stderr ("pa68run: unknown check in --check=" + v + newline_char); terminate (2) FI),
+     ("--vec=", opt_prefix, "LIST", vec_help, (STRING v) VOID: IF vec_list_ok (v) THEN SKIP ELSE vec_refuse ("pa68run", "--vec", v) FI),
+     ("--vec-memory=", opt_prefix, "AMOUNT", vec_memory_help, (STRING v) VOID: IF vec_amount_ok (v) THEN SKIP ELSE vec_refuse ("pa68run", "--vec-memory", v) FI),
      ("--standard", opt_value, "FILE", standard_help, (STRING v) VOID: give_unit (v, TRUE)),
      ("--prelude", opt_value, "FILE", prelude_help, (STRING v) VOID: give_unit (v, FALSE))),
+    # (X172c) --vec and --vec-memory are taken and ignored: the reference interpreter attaches no device (VEC is HEAP) #
     # the first operand is the program, the arguments after it are its own #
     (STRING a) BOOL: BEGIN IF program = "" THEN program := a ELSE program_args := appended (program_args, a) FI; TRUE END);
   IF program = "" THEN usage (usage_text, 2) FI;

@@ -136,6 +136,19 @@ def main():
         for tool, switch in sorted(valued.items()):
             p = ask(tool, switch)
             if not refused(p, "the switch %s needs a value" % switch): bad.append("%s %s: status %s, %r (status 2 and \"needs a value\" are expected)" % (tool, switch, p.returncode, p.stderr[:120]))
+        # (X172c) pa68devices, a C tool beside the drivers: its help names its switches, and it refuses as they do
+        p = ask("pa68devices", "--help")
+        listed = p.stdout.split("Switches:", 1)[-1] if "Switches:" in p.stdout else ""
+        lacks = [n for n in ("--measure", "--uuid", "--limit", "--show", "--set", "--help", "--version", "--") if n not in listed]
+        if p.returncode != 0 or p.stderr != "" or not p.stdout.startswith("Usage: pa68devices ") or lacks:
+            bad.append("pa68devices --help: status %s, %r%s" % (p.returncode, p.stdout[:50], "; it does not name " + ", ".join(lacks) if lacks else ""))
+        for word in ("--frobnicate", "-x"):
+            p = ask("pa68devices", word)
+            if not refused(p, "unknown switch " + word): bad.append("pa68devices %s: status %s, %r %r (status 2 and one line that names it are expected)" % (word, p.returncode, p.stdout[:40], p.stderr[:120]))
+        p = ask("pa68devices", "--show")
+        if not refused(p, "the switch --show needs a value"): bad.append("pa68devices --show: status %s, %r (status 2 and \"needs a value\" are expected)" % (p.returncode, p.stderr[:120]))
+        p = ask("pa68devices", "--measure", "x", "--version")
+        if p.returncode != 0 or not p.stdout.startswith("pa68devices (PA/68) "): bad.append("pa68devices --version behind a switch: status %s, %r" % (p.returncode, p.stdout[:60]))
         for tool in ("pa68nc", "pa68crun"):
             p = ask(tool, "--opt", "--help")
             if p.returncode != 0 or not p.stdout.startswith("Usage: %s " % tool): bad.append("%s --opt --help: status %s, %r" % (tool, p.returncode, p.stdout[:50]))

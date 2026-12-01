@@ -24,7 +24,9 @@ HELLO = 'BEGIN print (("Hello, world", newline)) END\n'
 LIBRARY = 'ACCESS TEXTS BEGIN print ((whole (find_text ("a needle", "needle"), 0), newline)) END\n'
 GNU = 'BEGIN puts ("gnu") END\n'
 INPUT = "print ((whole (6 * 7, 0), newline))\n"
-HINT = 'BEGIN print ((is_lower ("a"), newline)) END\n'   # (X165) the hint comes from the index installed with the library
+HINT = 'BEGIN print ((is_lower ("a"), newline)) END\n'
+VEC = 'BEGIN VEC [1 : 4096] INT v; v[4096] := 7; print ((v[4096], newline)) END\n'   # (X172c) a program with a vector generator
+RECORD = 'pa68 device record 1\n[device]\nname = sim installed\nmemory.kinds = M0,M2\nmemory.total = 16M\nshared.min_shared = 4096\n'   # (X165) the hint comes from the index installed with the library
 
 def main():
     ap = argparse.ArgumentParser()
@@ -50,7 +52,7 @@ def main():
         # ---- 1b. what an installation holds: the programs and the wrappers, the runtime, the standard environment,
         #      the library, the skill and the documents as the tree has them ----
         wrappers = ["pa68nc", "pa68cc", "pa68nrun", "pa68crun", "pa68jrun", "pa68tune"]
-        for name in a.programs.split() + wrappers:
+        for name in a.programs.split() + wrappers + ["pa68devices"]:
             path = os.path.join(moved, "bin", name)
             if not os.access(path, os.X_OK): bad.append("bin/%s is not there, or cannot be run" % name)
         for name in ("libpa68rt.a", "libpa68sys.a", "pa68main.o", "pa68start.o"):
@@ -77,10 +79,11 @@ def main():
             if build.encode() in text or tree.encode() in text: bad.append("the build's %s names a directory" % name)
         # ---- 2. the tools from there ----
         work = os.path.join(scratch, "work"); os.makedirs(work)
-        for name, text in (("hello.a68", HELLO), ("library.a68", LIBRARY), ("gnu.a68", GNU), ("hint.a68", HINT)):
+        for name, text in (("hello.a68", HELLO), ("library.a68", LIBRARY), ("gnu.a68", GNU), ("hint.a68", HINT), ("vec.a68", VEC), ("sim.rec", RECORD)):
             open(os.path.join(work, name), "w").write(text)
         env = dict(os.environ, PATH=os.path.join(moved, "bin") + os.pathsep + "/usr/bin:/bin", TMPDIR=work)
         env.pop("PA68_LIB", None)
+        for k in [k for k in env if k.startswith("PA68_VEC") or k == "PA68_DEVICES"]: env.pop(k)
         def run(command, stdin=""):
             nonlocal tried
             tried += 1
@@ -95,6 +98,10 @@ def main():
                  ("pa68i --native --prompt=", INPUT, "42"),
                  ("pa68run library.a68", "", "3"), ("pa68nc library.a68 -o library && ./library", "", "3"),
                  ("pa68nc --gnu gnu.a68 -o gnu && ./gnu", "", "gnu"),
+                 # (X172c) the installed run wrapper gives a program the pa68devices beside it, which verifies the device
+                 ("PA68_VEC=sim:sim.rec PA68_VEC_MEMORY=8M PA68_VEC_TUNE=attach=wait PA68_VEC_CACHE=off PA68_VEC_VERBOSE=1 pa68nrun vec.a68 2>&1 | "
+                  "grep -c -e 'facts: verified now' -e 'bytes in shared' -e '^ *+7$'", "", "3"),
+                 ("pa68devices --version | cut -d' ' -f1-2", "", "pa68devices (PA/68)"),
                  # a wrapper through a link from elsewhere: it finds the compiler and the runtime beside its own file
                  ("ln -sf %s mync && ./mync hello.a68 -o linked && ./linked" % shlex.quote(os.path.join(moved, "bin", "pa68nc")), "", "Hello, world")]
         for command, stdin, want in cases:

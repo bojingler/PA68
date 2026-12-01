@@ -61,9 +61,24 @@ int pa_vec_key_index(const char *key) {
   return -1;
 }
 /* a size: digits with an optional K, M, G (powers of 1024); -1 where it is none */
+/* a number as a list or an amount writes it: digits, and a point with digits behind it (no sign, exponent, blank, hex or
+   word: strtod would take them all); the text behind it in *end; -1 where there is none.  The drivers check with the same
+   rule (vec_number_ok in src/driver/driver.a68) */
+static double number_of(const char *v, const char **end) {
+  const char *p = v; double x = 0;
+  while (*p >= '0' && *p <= '9') x = 10 * x + (*p++ - '0');
+  if (p == v) return -1;
+  if (*p == '.') {
+    const char *q = ++p; double f = 0.1;
+    while (*p >= '0' && *p <= '9') { x += f * (*p++ - '0'); f /= 10; }
+    if (p == q) return -1;
+  }
+  *end = p;
+  return x;
+}
 int64_t pa_vec_size_of(const char *v) {
-  char *end; double x = strtod(v, &end);
-  if (end == v || x < 0) return -1;
+  const char *end; double x = number_of(v, &end);
+  if (x < 0) return -1;
   if (*end == 'K' || *end == 'k') { x *= 1024; end++; } else if (*end == 'M' || *end == 'm') { x *= 1048576; end++; }
   else if (*end == 'G' || *end == 'g') { x *= 1073741824.0; end++; } else if (*end == 'T' || *end == 't') { x *= 1099511627776.0; end++; }
   if (*end) return -1;
@@ -124,11 +139,11 @@ int pa_vec_set(pa_vec_record *r, int k, const char *v, int st) {
 int pa_vec_read_records(const char *path, pa_vec_record *out, int max, pa_vec_record *host, int in_sim, int *unknown) {
   FILE *f = fopen(path, "r");
   if (!f) return -1;
-  char line[512];
-  if (!fgets(line, sizeof line, f) || strcmp(trim(line), "pa68 device record 1") != 0) { fclose(f); return -1; }
+  char *line = NULL; size_t cap = 0;   /* a line is read whole, however long (review of X172c, F7: one of 512 bytes was split in two) */
+  if (getline(&line, &cap, f) < 0 || strcmp(trim(line), "pa68 device record 1") != 0) { free(line); fclose(f); return -1; }
   int n = 0; pa_vec_record *r = NULL; int skipped = 0;
   if (host) memset(host, 0, sizeof *host);
-  while (fgets(line, sizeof line, f)) {
+  while (getline(&line, &cap, f) >= 0) {
     char *l = trim(line);
     if (*l == '#' || *l == 0) continue;
     if (strcmp(l, "[device]") == 0) {
@@ -156,7 +171,7 @@ int pa_vec_read_records(const char *path, pa_vec_record *out, int max, pa_vec_re
     int k = pa_vec_key_index(key);
     if (k < 0 || (strncmp(key, "sim.", 4) == 0 && !in_sim) || !pa_vec_set(r, k, v, st)) { skipped++; continue; }
   }
-  fclose(f);
+  free(line); fclose(f);
   if (unknown) *unknown = skipped;
   return n;
 }
@@ -214,14 +229,19 @@ static int split_item(const char *text, size_t len, pa_vec_item *it, int with_fi
   }
   return 1;
 }
+/* (review of X172c, F5) what the layer can hold, the drivers' rule too (vec_list_ok, vec_amount_ok in src/driver/driver.a68):
+   a list of at most PA_VEC_LIST_BYTES bytes and PA_VEC_ITEMS items, an amount of at most PA_VEC_AMOUNT_BYTES and
+   PA_VEC_ITEMS items; lengths in bytes.  A value beyond them is refused, never cut */
 int pa_vec_parse_list(const char *list, pa_vec_item *items, int max) {
   int n = 0; const char *p = list;
   if (!list || !*list || strcmp(list, "none") == 0) return 0;
+  if (strlen(list) > PA_VEC_LIST_BYTES) return -1;
   for (;;) {
     const char *e = strchr(p, ','); size_t len = e ? (size_t)(e - p) : strlen(p);
     pa_vec_item it;
     if (!split_item(p, len, &it, 1)) return -1;
-    if (n < max) items[n++] = it;
+    if (n == max || n == PA_VEC_ITEMS) return -1;
+    items[n++] = it;
     if (!e) break;
     p = e + 1;
   }
@@ -234,9 +254,16 @@ int64_t pa_vec_amount_bytes(const char *a, int64_t free_bytes, int64_t total) { 
   }
   size_t n = strlen(a);
   if (n > 1 && a[n - 1] == '%') {
-    char *end; double x = strtod(a, &end);
-    if (end != a + n - 1 || x < 0 || x > 100) return -1;
-    return (int64_t)(x / 100.0 * (double)free_bytes);
+    const char *end; double x = number_of(a, &end);
+    if (x < 0 || end != a + n - 1) return -1;
+    /* at most 100, judged on the digits (F5: a sum of doubles took 99.99999999999999999 for more than 100 and
+       100.0000000000000001 for 100): the whole part below 100, or 100 and no digit behind the point but zeros */
+    const char *q = a; while (*q == '0') q++;
+    size_t whole = 0; while (q[whole] >= '0' && q[whole] <= '9') whole++;
+    int over = whole > 3 || (whole == 3 && strncmp(q, "100", 3) > 0);
+    if (!over && whole == 3) for (const char *f = q + 3; *f && *f != '%'; f++) if (*f >= '1' && *f <= '9') over = 1;
+    if (over) return -1;
+    return x >= 100 ? free_bytes : (int64_t)(x / 100.0 * (double)free_bytes);
   }
   int64_t v = pa_vec_size_of(a);
   if (v < 0) return -1;
@@ -246,7 +273,7 @@ int64_t pa_vec_amount_bytes(const char *a, int64_t free_bytes, int64_t total) { 
    without a selector applies to every device no other item selects.  Yields the number of items, or -1 */
 int pa_vec_parse_amounts(const char *text, pa_vec_item *items, int max) {
   int n = 0; const char *p = text;
-  if (!text || !*text) return -1;
+  if (!text || !*text || strlen(text) > PA_VEC_AMOUNT_BYTES) return -1;
   for (;;) {
     const char *e = strchr(p, ','); size_t len = e ? (size_t)(e - p) : strlen(p);
     char w[256]; if (len == 0 || len >= sizeof w) return -1;
@@ -256,7 +283,8 @@ int pa_vec_parse_amounts(const char *text, pa_vec_item *items, int max) {
     if (eq) { *eq = 0; amount = eq + 1; if (!split_item(w, strlen(w), &it, 0) || !strcmp(it.word, "any") || !strcmp(it.word, "verify")) return -1; }
     if (strlen(amount) >= sizeof it.amount || pa_vec_amount_bytes(amount, (int64_t)1 << 40, (int64_t)1 << 40) < 0) return -1;
     strcpy(it.amount, amount);
-    if (n < max) items[n++] = it;
+    if (n == max || n == PA_VEC_ITEMS) return -1;
+    items[n++] = it;
     if (!e) break;
     p = e + 1;
   }

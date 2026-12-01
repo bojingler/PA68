@@ -23,8 +23,13 @@ BEGIN
      ("--prompt=", opt_prefix, "TEXT", "the prompt of an input (> )", (STRING v) VOID: prompt := v),
      ("--more=", opt_prefix, "TEXT", "the prompt of a continuation line (. )", (STRING v) VOID: more_prompt := v),
      ("--check=", opt_prefix, "LIST", "the checks: names with commas, no- before a name switches it off (all, none, bounds, overflow, real)", (STRING v) VOID: IF NOT parse_checks (v, checks) THEN write_stderr ("pa68i: unknown check in --check=" + v + newline_char); terminate (2) FI),
+     ("--vec=", opt_prefix, "LIST", vec_help, (STRING v) VOID: IF vec_list_ok (v) THEN SKIP ELSE vec_refuse ("pa68i", "--vec", v) FI),
+     ("--vec-memory=", opt_prefix, "AMOUNT", vec_memory_help, (STRING v) VOID: IF vec_amount_ok (v) THEN SKIP ELSE vec_refuse ("pa68i", "--vec-memory", v) FI),
      ("--standard", opt_value, "FILE", standard_help, (STRING v) VOID: give_unit (v, TRUE)),
      ("--prelude", opt_value, "FILE", prelude_help, (STRING v) VOID: give_unit (v, FALSE))),
+    # (X172c) the values of --vec and --vec-memory are checked here; the layer of devices has them from src/sysio/vecsession.c,
+      which reads the command line before the layer starts: the compiled session attaches what they name, the interpreting one
+      attaches it too and uses it not (VEC is HEAP there) #
     # the first operand is the program FILE, the arguments after it are its own #
     (STRING a) BOOL:
       IF file /= "" THEN program_args := appended (program_args, a); TRUE

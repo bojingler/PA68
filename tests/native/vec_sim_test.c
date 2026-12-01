@@ -121,6 +121,10 @@ static void part_shared(void) {
   CHECK(pa_vec_sim_backend.shared_unmap(&d[0], a, 1 << 20) != PA_VEC_OK, "an arena given back twice");
   CHECK(pa_vec_sim_backend.fault(a + 5) == 0, "a fault where an arena was given back is the sim's");
   pa_vec_sim_backend.shared_unmap(&d[0], b, 1 << 20);
+  /* slots of arenas given back are taken again: more maps than the sim keeps arenas at once */
+  int maps_ok = 0;
+  for (int k = 0; k < 600; k++) { void *x = pa_vec_sim_backend.shared_map(&d[0], 1 << 18); if (x) { maps_ok++; pa_vec_sim_backend.shared_unmap(&d[0], x, 1 << 18); } }
+  CHECK(maps_ok == 600, "600 maps, each given back: %d given", maps_ok);
   pa_vec_sim_backend.detach(&d[0]);
   pa_vec_device e[1]; found = 0;
   pa_vec_sim_backend.attach(record("pattern.rec", "pa68 device record 1\n[device]\nmemory.kinds = M2\nmemory.total = 8M\nsim.zero = no\n"), e, 1, &found);
@@ -169,6 +173,8 @@ static void part_residency(void) {
   volatile unsigned char g0 = a[5], g2 = a[(2 << 16) + 1], g4 = a[(4 << 16) + 1];
   (void)g0; (void)g2; (void)g4;
   CHECK(faults_seen - before == 2, "a discard brings home the granules wholly inside the block only: %ld faults for granules 0, 2, 4", faults_seen - before);
+  CHECK(g2 == 0x5d && g0 == (unsigned char)(5 % 251) && a[(4 << 16) + 1] == (unsigned char)(((4 << 16) + 1) % 251),
+        "a discard writes a pattern over the block and nothing beside it: %02x %02x", g2, g0);
   pa_vec_sim_backend.prefetch(&d[0], a + (8 << 16), 1 << 16, 0); pa_vec_sim_backend.wait(&d[0], 10);
   before = faults_seen; volatile unsigned char g8 = a[(8 << 16) + 3]; (void)g8;
   CHECK(faults_seen == before && read_count(&d[0], ", home ") >= 1, "a prefetch home: %ld faults, %d moves home", faults_seen - before, read_count(&d[0], ", home "));

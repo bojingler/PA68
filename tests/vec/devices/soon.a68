@@ -1,0 +1,7 @@
+COMMENT a vector generator and the end at once (review of X172c, F1): a program that ends before the verification of its
+  device has: nothing of the verification may be left behind.  The value: 7. COMMENT
+BEGIN
+  REF [] INT v = VEC [1 : 10] INT;
+  v[1] := 7;
+  print ((whole (v[1], 0), newline))
+END

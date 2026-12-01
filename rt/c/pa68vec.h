@@ -138,6 +138,8 @@ extern const pa_vec_backend pa_vec_sim_backend;
 
 /* (X172c) the layer's entries beside the allocation */
 #define PA_VEC_ITEMS 8
+#define PA_VEC_LIST_BYTES 4095      /* (review of X172c, F5) the most a list or an amount may have, in bytes */
+#define PA_VEC_AMOUNT_BYTES 255
 #define PA_VEC_SELS 6
 typedef struct { char word[16]; char file[256]; int nsels; char sel[PA_VEC_SELS][64]; char amount[32]; } pa_vec_item;
 int pa_vec_parse_list(const char *list, pa_vec_item *items, int max);   /* the items of a LIST; -1: a word that is none of these */

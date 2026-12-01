@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/prctl.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #include "pa68vec.h"
@@ -18,9 +19,9 @@
 #define PA68_SPECIFICATION "unknown"
 #endif
 
-static const char usage[] = "usage: pa68devices [switch]... [LIST]\n";
 static const char help[] =
-  "usage: pa68devices [switch]... [LIST]\n"
+  "Usage: pa68devices [switch]... [LIST]\n"
+  "\n"
   "Lists the devices of LIST (PA68_VEC when no LIST is given) and their records; verifies and measures a device for the\n"
   "runtime, which runs it as a child with a time limit; writes a record file in its canonical form; writes given values\n"
   "into a device's facts' file.  LIST is none, or items separated by commas: sim:FILE, cuda, opencl, each with\n"
@@ -41,7 +42,8 @@ static const char help[] =
   "facts' files lie: pa68/devices/UUID.record), PA68_VEC_TUNE=ITEM=VALUE,... for a run (attach=wait|async,\n"
   "min_shared=BYTES, probe_limit=SECONDS), PA68_VEC_MEMORY=AMOUNT, PA68_VEC_VERBOSE=1, PA68_VEC_SITES=off.\n";
 
-static int refuse(const char *fmt, const char *a) { fprintf(stderr, "pa68devices: "); fprintf(stderr, fmt, a); fprintf(stderr, "\n%s", usage); return 2; }
+/* a command line it does not take: one line on the standard error and the status 2, as every tool (X93) */
+static int refuse(const char *fmt, const char *a) { fprintf(stderr, "pa68devices: "); fprintf(stderr, fmt, a); fprintf(stderr, " (pa68devices --help lists the switches)\n"); return 2; }
 static const pa_vec_backend *backend_named(const char *word) { return !strcmp(word, "sim") ? &pa_vec_sim_backend : NULL; }
 
 static int facts_file(const char *uuid, char *out, size_t cap, int make_dirs) {
@@ -163,7 +165,7 @@ static int list(const char *text) {
 }
 
 int main(int argc, char **argv) {
-  const char *measure_item = NULL, *uuid = NULL, *show_file = NULL, *set_uuid = NULL, *rest = NULL; int ended = 0;
+  const char *measure_item = NULL, *uuid = NULL, *show_file = NULL, *set_uuid = NULL, *rest = NULL, *limit = NULL; int ended = 0;
   char *kv[64]; int nkv = 0;
   for (int i = 1; i < argc; i++) {   /* --help and --version wherever they stand before the operands (X93) */
     if (!strcmp(argv[i], "--")) break;
@@ -175,10 +177,9 @@ int main(int argc, char **argv) {
     if (!ended && !strcmp(a, "--")) { ended = 1; continue; }
     if (!ended && a[0] == '-' && a[1]) {
       const char **slot = !strcmp(a, "--measure") ? &measure_item : !strcmp(a, "--uuid") ? &uuid : !strcmp(a, "--show") ? &show_file
-                        : !strcmp(a, "--set") ? &set_uuid : !strcmp(a, "--limit") ? &rest : NULL;
-      if (!slot) return refuse("%s is no switch of this tool", a);
-      if (i + 1 >= argc) return refuse("%s needs a value", a);
-      if (slot == &rest) { i++; continue; }   /* --limit: the runtime's limit, which it keeps itself */
+                        : !strcmp(a, "--set") ? &set_uuid : !strcmp(a, "--limit") ? &limit : NULL;
+      if (!slot) return refuse("unknown switch %s", a);
+      if (i + 1 >= argc) return refuse("the switch %s needs a value", a);
       *slot = argv[++i];
       continue;
     }
@@ -187,8 +188,22 @@ int main(int argc, char **argv) {
     rest = a;
   }
   signal(SIGPIPE, SIG_IGN);
-  if (measure_item) { if (!uuid) return refuse("--measure %s needs --uuid", measure_item); return measure(measure_item, uuid); }
+  if (measure_item) {
+    if (!uuid) return refuse("--measure %s needs --uuid", measure_item);
+    /* (review of X172c, F1, F2) a verification never outlives the program that asked for it: it ends with the thread
+       that started it (PR_SET_PDEATHSIG; and where that program has already gone, at once: PA68_VEC_PARENT names it), and
+       it ends itself at its --limit */
+    const char *parent = getenv("PA68_VEC_PARENT");
+    if (parent) { prctl(PR_SET_PDEATHSIG, SIGKILL); if ((long)getppid() != atol(parent)) return 1; }
+    if (limit) {
+      char *end; double s = strtod(limit, &end);
+      if (end == limit || *end || !(s > 0)) return refuse("--limit %s is no number of seconds", limit);
+      alarm(s >= 4e9 ? 4000000000u : (unsigned)(s + 0.999999));
+    }
+    return measure(measure_item, uuid);
+  }
   if (uuid) return refuse("--uuid %s goes with --measure", uuid);
+  if (limit) return refuse("--limit %s goes with --measure", limit);
   if (show_file) return show(show_file);
   if (set_uuid) return set_values(set_uuid, kv, nkv);
   const char *l = rest ? rest : getenv("PA68_VEC");

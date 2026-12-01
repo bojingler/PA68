@@ -7,6 +7,14 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-01
 
+- **X172c**: the layer of devices and the simulated device (change V4 of 0.4.0; `doc/vec.md`). A program with vector
+  generators attaches the devices `PA68_VEC` or the executable's `--vec` names (in a thread of its own; `attach=wait`
+  before the program), verifies them in a child running `pa68devices` (a new tool; a device that fails or does not end
+  is set aside, the facts kept in a file per device), gives each its budget (`--vec-memory`, `PA68_VEC_MEMORY`) and
+  places plain `VEC` blocks in a verified device's shared memory, a domain of the collector, or on the host;
+  `PA68_VEC_VERBOSE=1` reports it all. The simulated device (records in `tests/vec/records`) has memory of its own,
+  shared memory mapped twice whose granules the runtime's fault handler brings home, injected faults and lies. `pa68i`
+  takes the switches for the session, `pa68run` takes and ignores them.
 - **X172b**: the allocation of vector generators and the table of sites (change V4 of 0.4.0; `doc/native.md`, "Vector
   generators and the table of sites"). Every unit with vector generators has a table of their sites (format 1: position,
   element bytes, dimensions, constant bounds, loop depth), natively and through C; a vector generator allocates with its
@@ -64,90 +72,19 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   compiled for a level (`make check-level`).
 ## 2026-11-29
 
-- **0.3.0** `559bf27`: release `0.3.0` (`pa68_version` in `src/sysio/sysio.a68`): separate compilation with interface files
-  (M3a to M3c below), the Report profile, POINT stropping and `VEC` as `HEAP` (X155, X163, X156 on 2026-11-28), and the
-  corrections since `0.2.0` below. Made from a commit that passed the whole matrix (`make nightly`); this commit
-  changes the number and the documents only. Tagged `v0.3.0`; the release on GitHub is prepared as a draft.
-- **M3c** `5b30060`: separate compilation with interface files (change B of 0.3.0; `spec/modules.md` section 10). `pa68c --module`
-  (`pa68nc -c`, `pa68cc -c`) compiles a prelude packet into an object and `base.pa68i`: a header, the declarations
-  packet (the publicized declarations and what their carried texts apply; the texts of the routines the optimiser may
-  put in place or copy; holes `NEST PA68 "@pK"` for the rest, K the place of the declaration in the object) and the
-  source. A program compiled against interfaces runs as fast as compiled whole: the carried texts are put in place and
-  copied across objects, a module's slot is one instruction through its alias; an object holds the descriptors its text
-  names. The finder takes an interface before a source wherever on the search path each lies; the reference
-  interpreter and the sessions run the source it holds. The wrappers link each object once and tell what does not
-  belong together in one line. New codes `E-MOD-20`, `E-MOD-21`;
-  `E-MOD-9` and `E-MOD-2` at the link. Hand tests `tests/sep` on six engines (`make check-sep`), the comparison against
-  sources (`tests/tools/interface-check.py`), the timing judge (`make check-septime`, a step of the nightly matrix).
-- **M3b** `52e121f`: frames of the program and of modules addressed by name. A load, a store, a closure, a jump and an age of a
-  frame so many static links up walked the chain a load a link (87 165 loads in the compiler's own text, walks 35
-  deep), nearly always into a module's frame; a frame that is no activation is static storage elaborated at most once
-  in a run, and the native text now takes it by its symbol, the C text by `&gN`, the reference interpreter by the
-  frame it made for that routine. The static link of a static frame is read by nothing (a poisoned build shows it),
-  which separately compiled modules need.
-- **M3a** `81d8fdc`: the constituents of a union in an order of their structure. A united value carries the place of its
-  constituent in the canonical union's list, and that list stood in the order of the text of whichever spelling
-  of the union came first: the compiled session read a `REAL` it had kept as an `INT` (and a `P` as an `R`, a
-  `K` as none, an `INT` as a `LONG INT`) where a later input declared the union the other way round. The mode
-  pass now orders every union's constituents by their unfoldings, compared exactly to increasing depth, the
-  same in every compilation (`doc/cabi.md`); of two constituents that are one value the first in that order is
-  kept. No program's output changes otherwise; tags and the order of descriptors and C union members do.
-- **X168** `1e0f3a3`: a size beyond those PA/68 provides (more `LONG`s than `LONG LONG`, more `SHORT`s than `SHORT SHORT
-  SHORT`, for `BYTES` than `SHORT SHORT`) is refused at the declarer and at the denotation, in every position
-  (`E-SYN-54`, naming the sizes and the switch); the switch `--fold-sizes` of every tool reads it as the longest or
-  the shortest, one mode with it, as Algol 68 Genie does (decision D103). The sizes are the target's record. Before,
-  `LONG LONG LONG INT` was a mode with no operator and no coercion, and `SHORT SHORT SHORT BYTES` was folded silently.
-  `make check-operators` makes its checks at the sizes beyond too, with the switch and without.
-- **X169** `bb5da45`: D80 behind a jump that passes over a declaration, through texts: the series behind the label is elaborated
-  in the clause's environ (RR 5.4.4.2), so a routine or a module declared before the jump that applies the declaration
-  and is called or invoked behind the label applies it undefined. The rule for jumps counted only applications standing
-  behind the declaration: `PROC p = INT: k + 1` called behind a label that a jump over `INT k = 5` reaches printed 1 on
-  every engine, and a module invoked there invoked one not yet made (mod-gen seed 2827, program 115). Such an
-  application is tested now and fails, and the jump warns. Beside it, older: a jump made inside a routine called
-  before the declaration was never seen by the rule (the walk's mark for "no place" lay inside the nodes' numbering),
-  so `k` applied directly behind the label printed a value it did not have.
-- **X165** `da4791b`: an identifier or a mode indication that is not declared and that a module of the library publicizes is
-  told with the module and its access clause (`identifier islower is not declared; the library module CHARS
-  publicizes it (ACCESS CHARS)`; the owner's request): by an index beside the modules, `rt/lib/modules.index`, written
-  from the compiler's own identification (`make libindex`), compared by `make check-generated` and installed with the
-  library; a library of one's own gets hints by an index of the same kind. Nothing resolves through a hint, and a
-  compilation without such an error reads no index.
-- **X167** `8479d0a`: D80 at the calls of modules as Lindsey and Boom take them (LB 3.6.2.b, d): an access clause applies the
-  declaration of a module of a range only where it invokes the module through that call, also through the head of a
-  module it invokes. A call of a module the clause found invoked in its nest was tested and failed where the clause
-  invoked another module beside it (V13's finding: generated programs of seeds 2815, 2817 and 2819), and a module
-  invoked through a head before its definition ran unseen; such a program now fails at the call in the head, before
-  anything is invoked. The models of both generators of module programs follow.
-- **X166** `07123f0`: the operators of the Report's standard prelude that PA/68 lacked: `UP` as the power of integers, reals
-  and complex numbers (RR 10.2.3.3.p, 10.2.3.5.g, 10.2.3.7.t), `&` of bits and truth values with its priority 3
-  (10.2.3.8.d, 10.2.3.2.b, 10.2.3.0.a), `LENG` and `SHORTEN` of complex numbers (10.2.3.7.n, o), and `^`, PA/68's
-  spelling of the up symbol, for complex numbers and as the shift of bits (10.2.3.8.g), at every length. Found by a
-  sweep of every operator of RR 10.2.3 and 10.2.4 in every representation at every length, which is now `make
-  check-operators` (operand modes, yield and priority through the front end). Operators of mixed lengths stay
-  refused, `LONG` with `LONG LONG` too (D102).
-- **X164** `62c5ff4`: the session takes inputs of comments alone (the owner found that `pa68i` refused a line that held
-  nothing but `# ... #`): such an input is passed over as a blank one, an input of pragmats alone is read with a `SKIP`
-  behind them (so `PR check no-overflow PR` alone takes effect), and a comment, a pragmat or a format text left open at
-  the end of a line goes on on the next line, as an open bracket does, on both session engines. The last input is run
-  also where the standard input ends without a newline (it was dropped without a word), and one that the end of the
-  input leaves unfinished is told in one line.
-- **X159** `46eaa18`: the chunks of a loop are split again: a chunk of a loop that was cut runs in parts and gives the upper
-  half of its rest away where a worker is hungry and the rest is worth two chunks by what its iterations cost there.
-  A loop of 4096 iterations whose last 64 hold half its work: 0.64 s, now 0.11 s at sixteen workers; loops of even
-  iterations as before.
-- **X158** `439aed4`: futures that nothing can reach (Foundation 8.6 b) are dropped from their queues, or stopped at their
-  next cancellation point with what they made: the collection takes what the pool holds apart by the computation
-  each part belongs to and keeps a future only as far as something else reaches it. While idle workers run
-  futures, the pool asks for a collection every millisecond at the least (`PA68_REACH_NS`) and fifty times as long
-  as the last one took; natively and in the session (C programs never collect). The fifth review's `sideloop`: 2.1
-  s, now 0.9 s at four workers, 1.5 s, now 0.4 s at sixteen; 400 futures left behind holding a megabyte each: 411
-  MB, now 20 MB.
-- **X160** `cd31c63`: two leftovers of the pool's reworks. A task that is cancelled while it runs, in place, a future created
-  outside the cancelled part gives that run of the future up: what the run made is cancelled with it, the future
-  unwinds at its next cancellation point and is put back, pending, for whoever awaits it next (the task ended only
-  when the future did, never where the future does not end). Under the collector's stress mode a collection is due
-  after an allocation, not at every poll while a cancellation is outstanding (a program of the pool's fifth review:
-  four minutes, now under a second at four workers).
+- **0.3.0** `559bf27`: 0.3.0: release 0.3.0
+- **M3c** `5b30060`: a packet compiled for linking, its interface, and its accessors
+- **M3b** `52e121f`: frames of the program and of modules by name
+- **M3a** `81d8fdc`: the constituents of a union in an order of their structure
+- **X168** `1e0f3a3`: sizes beyond the platform's refused, --fold-sizes folds them
+- **X169** `bb5da45`: D80 behind a jump, through the texts applied behind its label
+- **X165** `da4791b`: the library module that publicizes an undeclared name
+- **X167** `8479d0a`: D80 at the calls of modules as Lindsey and Boom take them
+- **X166** `07123f0`: the operators of the Report's standard prelude that PA/68 lacked
+- **X164** `62c5ff4`: a session takes inputs of comments alone
+- **X159** `46eaa18`: the chunks of a loop are split again
+- **X158** `439aed4`: futures that nothing can reach are dropped or stopped
+- **X160** `cd31c63`: runs given up, and the stress mode's collections
 
 ## 2026-11-28
 

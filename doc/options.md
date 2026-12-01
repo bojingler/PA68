@@ -48,6 +48,8 @@ The compiler is `pa68c`; `pa68run` is the reference interpreter (engine E1), `pa
 | `--runtime` | x | | | | | | | | | | |
 | `--module` | x | | | | | | | | | | |
 | `--check=LIST` | x | x | x | | | | | | | | |
+| `--vec=LIST` | x | x | x | | | | | | | | |
+| `--vec-memory=AMOUNT` | x | x | x | | | | | | | | |
 | `--opt` | x | x | | x | | | | | | | |
 | `--explain-opt` | x | | | | | | | | | | |
 | `--cpu=NAME` | x | x | | x | | | | | | | |
@@ -227,6 +229,13 @@ assertion) is checked always, and those are no names of the list: the tools took
 - The engines that compile first take the compiler's switches and then the file: `pa68nrun` (natively) and
   `pa68crun` (through C) compile into a temporary file, run it and remove it; `pa68jrun` is `pa68i --native`
   on a file. Behind the file, every word is the program's argument, as for `pa68run` and `pa68i`.
+- Devices (`doc/vec.md`): `--vec=LIST` names the devices a program with vector generators attaches, and
+  `--vec-memory=AMOUNT` how much of each device's memory its `VEC` storage may hold. `pa68c` records both in the
+  program's text as its defaults (and only where they are given), which `PA68_VEC` and `PA68_VEC_MEMORY` override
+  when it runs; `pa68i` takes them for the session; `pa68run` takes them and attaches nothing. A value that is no list
+  or no amount ends the tool with status 2. The run wrappers give a program the `pa68devices` beside them
+  (`PA68_DEVICES`), which verifies a device in a child of the program; `pa68devices [LIST]` lists devices and their
+  records, `--measure`, `--show FILE` and `--set` are its other switches (`doc/vec.md`).
 
 ## The wrappers
 
@@ -343,6 +352,13 @@ For a compiled program when it runs (the interactive engine's compiled mode read
 | `PA68_ISA=LEVEL` | the processor's vector level the runtime uses, lowered to `sse2`, `sse4`, `avx2` or `avx512` (never raised; another value leaves it as found): for tests (`doc/libraries.md`, the platform record). Every program and tool takes it at its start too: below the build's level (in a build for x86-64-v4: `sse2`, `sse4`, `avx2`) it ends there with status 70, as an older processor would (`doc/native.md`, "The processor level of a build") |
 | `PA68_VEC_VERBOSE=1` | the runtime says at its end how many calls its vector kernels took and declined (`doc/libraries.md`, "The runtime's vector kernels") |
 | `PA68_OUT_LINES=1` | every finished line of output is written at once, not held until a block is full or the program waits (`doc/transput.md`) |
+| `PA68_VEC=LIST` | the devices a program with vector generators attaches, over the executable's `--vec` (`none`: nothing; `doc/vec.md`) |
+| `PA68_VEC_MEMORY=AMOUNT` | the budgets of the devices, over the executable's `--vec-memory` |
+| `PA68_VEC_TUNE=ITEM=VALUE,...` | `attach=wait` (attach before the program runs) or `async`, `min_shared=BYTES`, `probe_limit=SECONDS` |
+| `PA68_VEC_VERBOSE=1` | the layer of devices reports at the end what it attached, the facts, budgets and placement |
+| `PA68_VEC_SITES=off` | the layer does not count blocks by the sites of the vector generators |
+| `PA68_VEC_CACHE=off` | no device's facts' file is read or written (`$XDG_CACHE_HOME/pa68/devices`) |
+| `PA68_DEVICES=PATH` | the `pa68devices` that verifies devices (the run wrappers set it to the one beside them) |
 
 The runtime reads further variables that report or force single mechanisms for its tests
 (`PA68_POOL_VERBOSE`, `PA68_MEASURE_NS`, `PA68_CHUNK_NS`, `PA68_REACH_NS`, the `PA68_MEM_...` family):

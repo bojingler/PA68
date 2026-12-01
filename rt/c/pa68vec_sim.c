@@ -140,7 +140,10 @@ static void *sim_shared_map(pa_vec_device *d, size_t bytes) {
   long call = atomic_fetch_add(&s->map_calls, 1) + 1;
   if (!(s->kinds & PA_VEC_M2) || s->unified || (s->map_fail && call == s->map_fail)) return NULL;
   pthread_mutex_lock(&s->mu);
-  if (s->mapped + (int64_t)bytes > s->shared_limit || atomic_load(&s->narenas) >= SIM_ARENAS) { pthread_mutex_unlock(&s->mu); return NULL; }
+  /* a slot whose arena was given back is taken again (review of X172c, F6: after 256 maps every map was refused) */
+  int i = 0, n = atomic_load(&s->narenas);
+  while (i < n && (atomic_load(&s->arenas[i].alive) || atomic_load(&s->arenas[i].where))) i++;
+  if (s->mapped + (int64_t)bytes > s->shared_limit || i >= SIM_ARENAS) { pthread_mutex_unlock(&s->mu); return NULL; }
   int fd = memfd_create("pa68 sim shared", MFD_CLOEXEC);
   if (fd < 0 || ftruncate(fd, (off_t)bytes) != 0) { if (fd >= 0) close(fd); pthread_mutex_unlock(&s->mu); return NULL; }
   unsigned char *r = mmap(NULL, bytes + SIM_ALIGN, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
@@ -160,9 +163,8 @@ static void *sim_shared_map(pa_vec_device *d, size_t bytes) {
   }
   if (!s->zero) memset(dev, 0x5c, bytes);   /* fresh shared memory that is not zero (shared.zero = no, sim.zero = no) */
   if (s->resident) { memset(where, SIM_ON_DEVICE, ng); mprotect(prog, bytes, PROT_NONE); }   /* sim.resident = device: it lies on the device */
-  int i = atomic_load(&s->narenas);
   sim_arena *ar = &s->arenas[i]; ar->prog = prog; ar->dev = dev; ar->bytes = bytes; ar->fd = fd; atomic_store(&ar->where, where); atomic_store(&ar->alive, 1);
-  atomic_store(&s->narenas, i + 1);
+  if (i == n) atomic_store(&s->narenas, i + 1);   /* (the fields are written before the slot is alive or counted: arena_at reads without the lock) */
   s->mapped += (int64_t)bytes; atomic_fetch_add(&s->maps, 1);
   pthread_mutex_unlock(&s->mu);
   return prog;
@@ -201,11 +203,14 @@ static void home(sim_dev *s, sim_arena *r, size_t g0, size_t g1, int counted) {
     if (counted) { atomic_fetch_add(&s->moves_out, 1); atomic_fetch_add(&s->bytes_out, (int64_t)len); }
   }
 }
-/* entry 6: the granules wholly inside a freed block become the host's without a move */
+/* entry 6: the contents of a freed block are not needed: the sim writes a pattern over them through the device's view (as
+   a device may lose them: a layer that discarded a block still in use is seen by its values; review of X172c, F9), and
+   the granules wholly inside it become the host's without a move */
 static void sim_discard(pa_vec_device *d, void *p, size_t n) {
   sim_dev *s; sim_arena *r = arena_at(p, &s);
   if (!r || s->rec != d) return;
   size_t gran = (size_t)s->granule, off = (size_t)((unsigned char *)p - r->prog);
+  if (off + n <= r->bytes) memset(r->dev + off, 0x5d, n);
   size_t g0 = (off + gran - 1) / gran, g1 = (off + n) / gran;
   if (g1 > g0) home(s, r, g0, g1, 0);
   atomic_fetch_add(&s->discards, 1);

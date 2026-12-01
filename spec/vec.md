@@ -133,7 +133,9 @@ The following hold for every configuration, every number of devices and every nu
 
 ## 6. Attaching libraries
 
-**Not yet implemented** (release 0.3.0 has §1 to §4 with no library attached, §9 and §10: a vector generator is a heap generator in every respect, plan of the releases in `ROADMAP.md`).
+**Built with simulated devices** (release 0.4.0, `doc/vec.md`): the list and its selectors, the facts and their files
+(`pa68devices`), the budgets, the tuning items `attach`, `min_shared` and `probe_limit`, `PA68_VEC_SITES`; the words
+`cuda` and `opencl` are recognised and load nothing, `any` and `verify` are recognised and do nothing, until 0.5.0.
 
 1. A library is attached by the command line of the tool that compiles or runs the program (`--vec=LIST`) or by the
    environment of the run (`PA68_VEC=LIST`, which overrides the default recorded in an executable). LIST is `none` or a

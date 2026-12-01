@@ -1,0 +1,18 @@
+COMMENT rows of structures that hold a channel or a file beside an integer, made by vector generators (review of X172c,
+  F8): the compiler finds no part of their elements to place (elem_bytes 0 in the table of sites, no W-vec: the integer
+  is a part that a later release may place), and the layer places none of them, although the collector takes a file and
+  a channel for plain values; a row of integers beside them is placed.  tests/tools/devices-check.py reads where each
+  lies from the report.  The sums: 180300 and 1200. COMMENT
+BEGIN
+  MODE Held = STRUCT (CHANNEL c, INT i);
+  MODE Opened = STRUCT (FILE f, INT i);
+  REF [] Held held = VEC [1 : 600] Held;
+  FOR k TO 600 DO c OF held[k] := stand_out_channel; i OF held[k] := k OD;
+  REF [] Opened opened = VEC [1 : 600] Opened;
+  FOR k TO 600 DO i OF opened[k] := 2 OD;
+  REF [] INT plain = VEC [1 : 4000] INT;
+  FOR k TO 4000 DO plain[k] := 0 OD;
+  INT s := 0, t := 0;
+  FOR k TO 600 DO s +:= i OF held[k]; t +:= i OF opened[k] OD;
+  print ((whole (s, 0), " ", whole (t, 0), newline))
+END

@@ -6,6 +6,8 @@
 # (X135) the directory of this wrapper's own file, links resolved: the tools stand beside it, the runtime at @RTREL@
 # from there (../rt in a build directory, ../lib/pa68 in an installation), so that a build or an installation may move
 here=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
+# (X172c) a program that attaches devices verifies them with the installation's tool beside this wrapper, unless PA68_DEVICES names one
+[ -n "${PA68_DEVICES:-}" ] || [ ! -x "$here/pa68devices" ] || export PA68_DEVICES="$here/pa68devices"
 [ "$1" = --version ] && { "$here/pa68i" --version | sed "s/^pa68i /pa68jrun /"; exit 0; }
 # --help as the first argument: this wrapper's usage and the switches of the engine behind it (behind the program's
 # file the word is the program's own argument, and among the switches the engine answers it itself; X93)

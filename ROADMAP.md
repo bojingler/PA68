@@ -45,8 +45,7 @@ decision D105; the packages of 0.1.0 to 0.3.0 need x86-64-v3, the level the buil
 
 - The runtime's C at `-O2` and the blanking of character rows (measured by the cost hunt of 2026-11-29).
 - `REAL` values kept in vector registers by the native emitter where it pays.
-- The `VEC` layer: attaching (`--vec`, `PA68_VEC`),
-  `pa68devices`, `--vec-memory`, simulated devices, the library's offers. No real device in 0.4.0.
+- The `VEC` layer's offers: the library's whole-row operations on the simulated devices. No real device in 0.4.0.
 - The pages that `establish` is given wait for the owner's reading (`spec/manifest.md` names them until then).
 
 ### `VEC` towards Beta 1 (decisions D87 to D90; `spec/vec.md`)
@@ -182,6 +181,11 @@ One to three lines each, what is open and where its details are. What has been d
   system time); `doc/native.md`, "The collector's domains".
 - Through C, `pa_x_register_unit` calls `pa_x_pool_collects` though the C path registers no frames: that flag is no
   witness of a collecting program there (the layer of devices must not lean on it).
+- `VEC` storage that lies on a device comes home only by a fault of the host's: a foreign call given it, a run of
+  transput out of it and a system call on it (`write`) must bring it home first (with the offers).
+- The runtime's test for an exhausted stack takes any fault within a mebibyte above a thread's stack pointer for its
+  stack's end (a large frame's first store lies so far above); a protected mapping just above a thread's stack would
+  be taken for one. The test should ask where the thread's stack ends (`stack_fault` in `rt/c/pa68par.c`).
 - A future that something reaches but nobody will await still takes idle workers before younger children; a frame slot
   that holds a future keeps it until the routine returns.
 - The collector's stress mode on the native engine takes minutes for task programs the C path runs in a tenth of a
