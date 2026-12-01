@@ -7,7 +7,12 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-01
 
-- **X172c**: the layer of devices and the simulated device (change V4 of 0.4.0; `doc/vec.md`). A program with vector
+- **X170d**: the C that the build compiles (the runtime, the stage-0 tools' C objects, the programs of the C path) is
+  optimised at `-O2` where it was `-O1`, the semantic flags as they were; the native backend makes the first element of
+  a new row whose elements hold no rows and copies it over the rest, where it made every element by a call of its own (a
+  row of 4096 characters took 51 times a row of integers, now 1.35). Natively a row of 4096 characters is made 33 times
+  faster, 200 000 printed lines take 6 % less and through C 22 % less, the stage-1 compiler on itself 7 % less.
+- **X172c** `7682f9f`: the layer of devices and the simulated device (change V4 of 0.4.0; `doc/vec.md`). A program with vector
   generators attaches the devices `PA68_VEC` or the executable's `--vec` names (in a thread of its own; `attach=wait`
   before the program), verifies them in a child running `pa68devices` (a new tool; a device that fails or does not end
   is set aside, the facts kept in a file per device), gives each its budget (`--vec-memory`, `PA68_VEC_MEMORY`) and
@@ -15,12 +20,12 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   `PA68_VEC_VERBOSE=1` reports it all. The simulated device (records in `tests/vec/records`) has memory of its own,
   shared memory mapped twice whose granules the runtime's fault handler brings home, injected faults and lies. `pa68i`
   takes the switches for the session, `pa68run` takes and ignores them.
-- **X172b**: the allocation of vector generators and the table of sites (change V4 of 0.4.0; `doc/native.md`, "Vector
+- **X172b** `fc35b57`: the allocation of vector generators and the table of sites (change V4 of 0.4.0; `doc/native.md`, "Vector
   generators and the table of sites"). Every unit with vector generators has a table of their sites (format 1: position,
   element bytes, dimensions, constant bounds, loop depth), natively and through C; a vector generator allocates with its
   site (`pa_x_vec_d`, `pa_n_init_storage`'s `where`, `pa_x_vec_c`), and with nothing attached its storage is the heap's.
   A program that writes no `VEC` has the texts it had and links nothing of the layer (`tests/tools/veclink-check.py`).
-- **X172a**: the collector's domains (change V4 of 0.4.0, its first item; `doc/native.md`, "The collector's domains"). A
+- **X172a** `1f007f4`: the collector's domains (change V4 of 0.4.0, its first item; `doc/native.md`, "The collector's domains"). A
   block's memory comes from the heap, from the heap's arenas as `VEC` storage on the host (domain 1), or from a
   library's shared memory (domains 2 and up), each with its own lists, account, allowance and report; a library domain
   holds plain blocks without headers, which the collector reads and writes only through the library's `fill`, and gives
@@ -55,10 +60,11 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 ## 2026-11-30
 
 - **X170c** `dc7924d`: the runtime's vector kernels (`rt/c/pa68simd.c`): the leaves of `sum_real` and `sum_int` by the
-  library's tree, the element-wise operations and conversions of `ROWS`, the pieces of `find_char`,
-  `find_last_char` and `count_char`, each in SSE2, AVX2 and AVX-512 forms by the processor's level, through
-  thirteen holes the prelude names `pa68_vec_...`; a kernel yields the library's bits or declines where the
-  library's loop would fail, and the reference interpreter declines every call. At one worker a sum of a million reals takes a ninth of the time, `x + y` of two rows of a million reals a fifth, `count_char` of a million characters a sixtieth, one element of `ROWS` 30 ns for 220.
+  library's tree, the element-wise operations and conversions of `ROWS`, the pieces of `find_char`, `find_last_char` and
+  `count_char`, each in SSE2, AVX2 and AVX-512 forms by the processor's level, through thirteen holes the prelude names
+  `pa68_vec_...`; a kernel yields the library's bits or declines where the library's loop would fail, and the reference
+  interpreter declines every call. At one worker a sum of a million reals takes a ninth of the time, `x + y` of two rows
+  of a million reals a fifth, `count_char` of a million characters a sixtieth, one element of `ROWS` 30 ns for 220.
 - **X170b** `1722638`: the processor level of a build (D105 and its addenda): `PA68_MARCH` (`x86-64-v4` by default and for
   every release package, `x86-64-v3` and `x86-64` for a bootstrap on an older processor) sets the level of every C
   object, of the programs of the C path, of `GA68FLAGS` and of Rust's `target-cpu`, and stands in `share/pa68/level`;
@@ -70,6 +76,7 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   x86-64 baseline, v2, v3 or v4, a level only where `cpuid` announces it and XCR0 says the system saves its
   registers; `PA68_ISA` lowers it for tests), the interface between the runtime's vector kernels and the programs
   compiled for a level (`make check-level`).
+
 ## 2026-11-29
 
 - **0.3.0** `559bf27`: 0.3.0: release 0.3.0

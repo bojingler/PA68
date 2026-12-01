@@ -43,7 +43,6 @@ decision D105; the packages of 0.1.0 to 0.3.0 need x86-64-v3, the level the buil
 
 ### Release 0.4.0 (in work)
 
-- The runtime's C at `-O2` and the blanking of character rows (measured by the cost hunt of 2026-11-29).
 - `REAL` values kept in vector registers by the native emitter where it pays.
 - The `VEC` layer's offers: the library's whole-row operations on the simulated devices. No real device in 0.4.0.
 - The pages that `establish` is given wait for the owner's reading (`spec/manifest.md` names them until then).

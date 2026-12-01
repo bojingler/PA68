@@ -1410,48 +1410,49 @@ pa68: error F-implementation: this PA/68 was built for x86-64-v4 (AVX-512 F, BW,
 ```
 
 70 is the status of the failures of class implementation: the program is right and this implementation cannot run it
-here (a usage error is 2, a refused program 3, a failure of the program 1). It writes through `write` and ends
-through `_exit`: before `main` nothing of the C library's buffered output is ready, and nothing of the program may
-run. Its floor is the build's level (3 for x86-64-v4, 2 for x86-64-v3; 0 for the baseline, where it passes every
-processor). The decision of the level is `rt/c/pa68isa.h`, which `pa68platform.c` (`pa_x_isa_level`, X170a) and the
-start check take in under names of their own, so that the start check is the one object compiled for the baseline.
-`PA68_ISA` below the build's level takes the processor for an older one, and the check fires on any machine: that is
-its test (`tests/tools/floor-check.py`: every program of the bootstrap stage, a program compiled natively and one
-through C, under each value: the status, nothing on the standard output, the line on the standard error). The object
-stands last on the link line: placed in front of the runtime it moved every function of the runtime by its
-1352 bytes, and a program that writes 300 000 reals took 8 % (0.95 s and 1.03 s, the same within 1 % with the object at the end of the line) longer through C for that alone; an
-object is linked whole wherever it stands, and the constructor's priority, not its place, makes it run first.
+here (a usage error is 2, a refused program 3, a failure of the program 1). It writes through `write` and ends through
+`_exit`: before `main` nothing of the C library's buffered output is ready, and nothing of the program may run. Its
+floor is the build's level (3 for x86-64-v4, 2 for x86-64-v3; 0 for the baseline, where it passes every processor). The
+decision of the level is `rt/c/pa68isa.h`, which `pa68platform.c` (`pa_x_isa_level`, X170a) and the start check take in
+under names of their own, so that the start check is the one object compiled for the baseline. `PA68_ISA` below the
+build's level takes the processor for an older one, and the check fires on any machine: that is its test
+(`tests/tools/floor-check.py`: every program of the bootstrap stage, a program compiled natively and one through C,
+under each value: the status, nothing on the standard output, the line on the standard error). The object stands last on
+the link line: placed in front of the runtime it moved every function of the runtime by its 1352 bytes, and a program
+that writes 300 000 reals took 8 % (0.95 s and 1.03 s, the same within 1 % with the object at the end of the line)
+longer through C for that alone; an object is linked whole wherever it stands, and the constructor's priority, not its
+place, makes it run first.
 
-**What checks the level** is a scan of the instructions, not a run: a program run on this machine says nothing of
-an older processor. `tests/tools/baseline-check.py` (in `make check-level`) reads every function of every object,
-archive and program of the build, of an installation made from it and of a program compiled natively and through C,
-by the bytes of each instruction: a VEX prefix is x86-64-v3 (but the VEX forms of AVX-512's mask registers are
-x86-64-v4), an EVEX prefix x86-64-v4; the SSE3 to SSE4.2 forms, POPCNT, CMPXCHG16B and LAHF are x86-64-v2, LZCNT,
-MOVBE, BMI1 and BMI2 x86-64-v3 (TZCNT, which an older processor runs as BSF, is none); FMA4, SSE4a, XOP, AES,
-PCLMULQDQ, SHA, ADX, RDRAND and the AVX-512 extensions beyond F, BW, CD, DQ and VL belong to no level. A function
-beyond the build's level is a failure unless a rule of the Makefile's `BASELINE_RULES` names it (XGETBV and the
-XSAVE family are x86-64-v3's, the system's word OSXSAVE, and count for nothing in the functions that test the
-processor with `cpuid` before they ask: the start check, `pa_isa_fill`, Rust's `_xgetbv`; `--guard`), each with its
-reason: the start check is held to the baseline in every build; Rust's standard library, shipped for the baseline,
-chooses some forms by `cpuid` at run time (AMD's FMA4 forms of `fma` and `fmaf` in `compiler_builtins`, in every
-build; in a baseline build also `memchr`'s AVX2 searches and the FMA3 forms of `fma`). The functions of the C
-toolchains' own static libraries (`libgcc.a`, the start files) that a linked program holds are counted apart: they
-are the system's, made for the system's level. On this machine they are x86-64-v3, as the C library is, so a
-baseline build made here still needs such a processor; made on a baseline system it links that system's. `make
-check-baseline` makes a build of the tree for each lower level beside the build, side by side, in `$(O)/x86-64-v3`
-and `$(O)/x86-64`, and runs its `check-level` (about two minutes for both side by side, most of it the builds); the nightly matrix checks both builds whole
-(`x86-64-v3-build`, `-scan`, `-check` and the same for `x86-64`: each build about a minute and a half, its check-level half a minute, its whole check about fourteen minutes (the baseline build's: 826 s), so about half an hour for both).
+**What checks the level** is a scan of the instructions, not a run: a program run on this machine says nothing of an
+older processor. `tests/tools/baseline-check.py` (in `make check-level`) reads every function of every object, archive
+and program of the build, of an installation made from it and of a program compiled natively and through C, by the bytes
+of each instruction: a VEX prefix is x86-64-v3 (but the VEX forms of AVX-512's mask registers are x86-64-v4), an EVEX
+prefix x86-64-v4; the SSE3 to SSE4.2 forms, POPCNT, CMPXCHG16B and LAHF are x86-64-v2, LZCNT, MOVBE, BMI1 and BMI2
+x86-64-v3 (TZCNT, which an older processor runs as BSF, is none); FMA4, SSE4a, XOP, AES, PCLMULQDQ, SHA, ADX, RDRAND and
+the AVX-512 extensions beyond F, BW, CD, DQ and VL belong to no level. A function beyond the build's level is a failure
+unless a rule of the Makefile's `BASELINE_RULES` names it (XGETBV and the XSAVE family are x86-64-v3's, the system's
+word OSXSAVE, and count for nothing in the functions that test the processor with `cpuid` before they ask: the start
+check, `pa_isa_fill`, Rust's `_xgetbv`; `--guard`), each with its reason: the start check is held to the baseline in
+every build; Rust's standard library, shipped for the baseline, chooses some forms by `cpuid` at run time (AMD's FMA4
+forms of `fma` and `fmaf` in `compiler_builtins`, in every build; in a baseline build also `memchr`'s AVX2 searches and
+the FMA3 forms of `fma`). The functions of the C toolchains' own static libraries (`libgcc.a`, the start files) that a
+linked program holds are counted apart: they are the system's, made for the system's level. On this machine they are
+x86-64-v3, as the C library is, so a baseline build made here still needs such a processor; made on a baseline system it
+links that system's. `make check-baseline` makes a build of the tree for each lower level beside the build, side by
+side, in `$(O)/x86-64-v3` and `$(O)/x86-64`, and runs its `check-level` (about two minutes for both side by side, most
+of it the builds); the nightly matrix checks both builds whole (`x86-64-v3-build`, `-scan`, `-check` and the same for
+`x86-64`: each build about a minute and a half, its check-level half a minute, its whole check about fourteen minutes
+(the baseline build's: 826 s), so about half an hour for both).
 
-What the level changes, measured on this machine (Zen 5; load about 7 from other work beside it). The runtime's C objects
-were x86-64-v3 before X170b (the C compiler's default), its Rust layer and the tools of the bootstrap stage baseline code;
-the table puts the build before X170b beside the same tree built at each level. Milliseconds, the least of five rounds
-taken in turns and of three copies of every program linked with 0, 256 and 2112 bytes of code in front of the runtime
-(where the runtime's functions lie, apart from what they are), pinned to one processor
+What the level changes, measured on this machine (Zen 5; load about 7 from other work beside it). The runtime's C
+objects were x86-64-v3 before X170b (the C compiler's default), its Rust layer and the tools of the bootstrap stage
+baseline code; the table puts the build before X170b beside the same tree built at each level. Milliseconds, the least
+of five rounds taken in turns and of three copies of every program linked with 0, 256 and 2112 bytes of code in front of
+the runtime (where the runtime's functions lie, apart from what they are), pinned to one processor
 (`plan/scratch/x170/bench/base/table_v4.py`); natively (n) and through C (c); `gc` lists of 100 000 cells made and
 walked a hundred times, `churn` `tests/gc/churn.a68`, `strings` a million strings made and joined, `transput` 300 000
-lines of `fixed`, `whole` and `float`, `start` a program that prints a line; then the tools of the bootstrap stage:
-the compiler on a program of one line and on its own sources, the reference interpreter on a loop of three million
-turns:
+lines of `fixed`, `whole` and `float`, `start` a program that prints a line; then the tools of the bootstrap stage: the
+compiler on a program of one line and on its own sources, the reference interpreter on a loop of three million turns:
 
 | program | before | x86-64-v4 | x86-64-v3 | baseline | v4 / before | v3 / v4 | baseline / v4 |
 |---|---|---|---|---|---|---|---|
@@ -1476,6 +1477,51 @@ and starts move by 3 % or less at any level, within the spread of such tables he
 an hour apart differed by up to 4 %). The tools of the bootstrap stage at x86-64-v4 took 2 to 4 % longer for a program
 of one line and 1 % longer for the compiler's own sources than the build before, and the lower builds' tools were up
 to 4 % faster than the x86-64-v4 build's (ga68's code at the level): that much is not told apart from the spread here.
+## The C at -O2, and the blanks of a new row (X170d)
+
+The C that the build compiles is optimised at `-O2` (`PA68_CFLAGS`, and through it `PA68_RT_CFLAGS`): the runtime's
+objects, the C objects of the stage-0 tools, the generated runtime core and the programs of the C path. It was
+`-O1` until X170d. The flags that fix what the text means stay as they were (`-fno-strict-aliasing`, `-fwrapv`,
+`-ffp-contract=off`, no built-in elementary functions): the level changes what the C compiler does with the text,
+not what the text means. `tests/tools/optlevel-check.py` (in `check-native`) reads the level from the debugging
+information of every unit the C compiler made (`DW_AT_producer`, whose last `-O` option is the one in force).
+
+The native backend's generator of a row (`pa_n_init_at` in `rt/c/pa68native.c`) gives every character of the
+elements a blank (D16). It did that with a call of itself for every element, also for a row of characters: a call
+a character. An element without rows inside takes no bounds, and its generator only blanks its characters into
+storage that came as zeros (the data stack's two allocators, the heap's and, since X172, the VEC layer's all clear:
+the collector's domains clear what they hand out, in shared memory by the library's fill), so every element is the
+same: the first is made and the rest are copied from it in doubling runs. An element with rows inside takes its
+bounds from the slots and gets a row of its own, so such elements are still made one by one. The C path has its own
+loops (`emit_init_storage`) and was not slow there.
+
+What the two cost and save, measured on 70eed9c and its variants (the cost hunt's way: the runtime's objects made
+again with each change, the programs linked with each, three placements of the code, pinned, the least of five
+runs, outputs compared; `plan/scratch/x170d/bench/`):
+
+| what | base (s) | -O2 | the copy | both (X170d) |
+|---|---|---|---|---|
+| a row of 4096 characters made 50 000 times, natively | 0.299 | +7 % (+7 .. +7) | -97 % (-97 .. -97) | -97 % (-97 .. -97) |
+| rows of 4096 structures with characters made 20 000 times, natively | 1.246 | -10 % (-11 .. -9) | -98 % (-98 .. -98) | -98 % (-98 .. -98) |
+| 200 000 lines printed (whole, fixed), natively | 0.369 | -6 % (-7 .. -5) | -1 % (-1 .. -1) | -6 % (-7 .. -5) |
+| the characters through C | 0.045 | +0 % (+0 .. +0) |  | +0 % (+0 .. +0) |
+| the structures through C | 0.061 | -26 % (-27 .. -25) |  | -27 % (-29 .. -26) |
+| the lines printed through C | 0.451 | -22 % (-22 .. -22) |  | -22 % (-22 .. -22) |
+| the stage-1 compiler on a line, natively | 0.695 | -3 % (-3 .. -3) | -4 % (-4 .. -3) | -7 % (-8 .. -7) |
+| the stage-1 compiler on itself, natively | 11.403 | -2 % (-2 .. -2) |  | -7 % (-8 .. -7) |
+| the stage-1 interpreter: calls | 2.344 | -1 % (-2 .. -1) |  | -1 % (-2 .. -0) |
+| the stage-1 interpreter: strings | 1.613 | -1 % (-2 .. -0) |  | -1 % (-1 .. +1) |
+| the stage-1 interpreter: transput | 1.360 | -1 % (-2 .. -1) |  | -1 % (-2 .. -1) |
+
+What the level costs is the C compiler's time and the size of what it writes, at every compilation of the C path: the C
+of a one-line program takes 1.54 s where it took 1.06 (+45 %) and its object grows from 1.64 MB to 1.88 MB, the C of the
+compiler itself (as stage1-c makes it) 163 s where it took 127 (+29 %) and 105.9 MB where it was 84.5 (pinned, the least
+of three runs, the compiler's one run; a defects run of three builds at a time ran beside part of it). The copy makes a
+native generator of a row of characters or of structures without rows inside as dear as clearing it twice
+(blankcost-check.py: a row of 4096 characters 1.35 times a row of 4096 integers, which is only cleared, and 51 times
+before; structures of a number and a character 4.9 times, 169 times before). -O2 alone made the old recursion 7 %
+slower; the cost hunt's loop for rows of characters (9.6 times a row of integers) did nothing for structures.
+
 ## The upper halves of the vector registers (X87)
 
 The text the emitter writes for reals is legacy SSE (`movsd`, `addsd`, `sqrtsd`). Such an instruction writes the

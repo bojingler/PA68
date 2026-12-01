@@ -82,7 +82,17 @@ static void pa_n_init_at(const pa_desc *d, char *p, const int64_t *b, int64_t nb
                                               : pa_ds_alloc((size_t)places * (size_t)es + 1));
     if (pa_n_needs_init(d->elem)) {
       int64_t save = *pos;
-      for (int64_t k = 0; k < places; k++) { *pos = save; pa_n_init_at(d->elem, *pa_rd_data(p) + k * es, b, nb, pos, where); }
+      if (places > 1 && pa_n_slots_of(d->elem) == 0) {
+        /* (X170d) an element without rows inside takes no bounds, and its generator only blanks its characters into
+           storage that came as zeros (every source above clears: the data stack's two allocators, the heap, and the VEC
+           layer's blocks, which the collector's domains clear, in shared memory by the library's fill): every element is
+           the first one.  So the first is made here as before and the rest copied from it in doubling runs (no page is
+           touched that the loop did not touch); one call an element made a row of characters 6.2 times slower to make
+           than to clear (the cost hunt of 2026-11-29) */
+        char *e = *pa_rd_data(p); pa_n_init_at(d->elem, e, b, nb, pos, where);
+        for (int64_t done = 1; done < places; done *= 2) memcpy(e + done * es, e, (size_t)((places - done < done ? places - done : done) * es));
+      } else
+        for (int64_t k = 0; k < places; k++) { *pos = save; pa_n_init_at(d->elem, *pa_rd_data(p) + k * es, b, nb, pos, where); }
       *pos = save + pa_n_slots_of(d->elem);
     }
   } else if (d->kind == PA_K_STRUCT) {

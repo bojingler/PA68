@@ -196,7 +196,7 @@ $(addprefix $(S0)/,$(PROGRAMS)): $(S0)/ownstack.o $(S0)/hosttext.o $(S0)/wholefi
 CARGO       ?= cargo
 CC          ?= gcc
 # floating-point policy (manifest 9, D37): no fused contraction, no compile-time folding of the elementary functions (their bits come from libm at run time in every engine)
-PA68_CFLAGS ?= -std=gnu11 -O1 -g -w -fno-strict-aliasing -fwrapv -ffp-contract=off $(foreach f,exp log log10 sin cos tan asin acos atan atan2 pow,-fno-builtin-$(f) -fno-builtin-$(f)l -fno-builtin-$(f)f)
+PA68_CFLAGS ?= -std=gnu11 -O2 -g -w -fno-strict-aliasing -fwrapv -ffp-contract=off $(foreach f,exp log log10 sin cos tan asin acos atan atan2 pow,-fno-builtin-$(f) -fno-builtin-$(f)l -fno-builtin-$(f)f)
 # the build's level (PA68_MARCH, above): before X170b the C compiler's default, which was x86-64-v3 here
 override PA68_CFLAGS += $(PA68_ARCH)
 # the runtime's objects are linked with the text the native emitter writes, which is legacy SSE.  A C compiler whose
@@ -285,8 +285,13 @@ $(RT)/pa68host.o: rt/c/pa68main.c rt/c/pa68rt.h $(RT)/flags | $(RT)
 # the native backend (plan/e3_design.md, doc/native.md): the descriptor routines unit-tested from C, the own tests
 # run natively (check-native-run, part of check), the corpora natively (check-native-corpus, on demand: ~10 minutes)
 # the upper halves of the vector registers (X87): no function of the runtime's objects leaves them in use
-check-native: $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68main.o $(RT)/pa68host.o $(S0)/wholefile.o
+check-native: $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68main.o $(RT)/pa68host.o $(RT)/pa68start.o $(S0)/wholefile.o $(S0)/ownstack.o $(S0)/pa68nc $(S0)/pa68cc
 > python3 tests/tools/upper-check.py --cc "$(CC)" --self-test $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68main.o $(RT)/pa68host.o $(S0)/wholefile.o
+# (X170d) the C the build compiles is at -O2 (the cost hunt of 2026-11-29: a print loop 8 % slower natively and 17 to 21 %
+# through C at -O1), read from the debugging information of every unit; and the native backend blanks a new row's
+# characters at the cost of a copy, not of a call an element
+> python3 tests/tools/optlevel-check.py --self-test --cc "$(S0)/pa68cc --standard rt/prelude/standard.a68" $(RT)/libpa68rt.a $(RT)/pa68main.o $(RT)/pa68host.o $(RT)/pa68start.o $(S0)/wholefile.o $(S0)/ownstack.o
+> python3 tests/tools/blankcost-check.py --nc "$(S0)/pa68nc --standard rt/prelude/standard.a68"
 > $(CC) $(PA68_CFLAGS) -I rt/c tests/native/desc_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/desc_test && $(RT)/desc_test
 > $(CC) $(PA68_CFLAGS) -I rt/c tests/native/gc_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/gc_test && $(RT)/gc_test
 > $(CC) $(PA68_CFLAGS) -I rt/c tests/native/ds_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/ds_test && $(RT)/ds_test

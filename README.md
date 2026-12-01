@@ -80,25 +80,26 @@ for the test tools, a Rust toolchain for the system layer (`rt/sys`). Third-part
 `contrib/download_prerequisites` into a cache directory outside the repository
 (default `../tmp`, override with `PA68_PREREQ_DIR`).
 
-A build is made for one processor level: x86-64-v4 by default, as the release packages are (AVX-512 F, BW, CD, DQ
-and VL beside AVX2, BMI2 and FMA: Intel's server processors from Skylake-SP, 2017, and its client processors of Ice
-Lake, Tiger Lake and Rocket Lake; AMD's from Zen 4, 2022). Every tool of the build and every program it compiles
-checks the processor when it starts, and on an older one it says so and ends with status 70 (`pa68: error
-F-implementation: this PA/68 was built for x86-64-v4 ...`) instead of faulting on an instruction. For an older x86-64
-processor bootstrap a build for its level, in a build directory of its own and with the variable on every `make`
-there: `make O=../build-v3 PA68_MARCH=x86-64-v3` (AVX2: Intel from Haswell, 2013, AMD from Excavator, 2015) or `make
-O=../build-x86-64 PA68_MARCH=x86-64` (any x86-64 processor), then `make O=... PA68_MARCH=... check`. Such a build
-compiles the tools, the runtime, its Rust layer and the programs of the C path for its level and writes the level
-into `share/pa68/level`; what it costs is the instructions it leaves out (on this machine the collector's programs, starts and the tools within 4 % of the x86-64-v4 build's time, programs that make strings or write numbers 9 to 16 % slower at x86-64-v3 and 7 to 11 % slower at the baseline), and the runtime's vector
-kernels still choose their AVX2 or AVX-512 forms by the processor at run time. Make it on the system it is for: the C
-library and the C compiler's own run-time library are that system's. Ubuntu 26.04 builds both for x86-64-v3: its
-`libgcc.a` holds AVX code in the helpers a program takes in for the division of 128-bit integers (`__divti3`,
-`__modti3`, `__udivti3`, `__umodti3`), for conversions between them and reals (`__floattidf`, `__fixdfti`,
-`__floatuntidf`), for binary128 arithmetic (`__addtf3`, `__multf3`, `__divtf3`) and for the half-precision
-conversions (`__extendhfsf2`, `__truncsfhf2`), which the runtime asks for with `LONG INT` and the short reals; so a
-baseline build made there still needs an x86-64-v3 processor. `make check-baseline` makes the builds for both lower
-levels beside the default one and reads every object and program of each, and of an installation made from it, for
-instructions beyond its level (`doc/native.md`, "The processor level of a build").
+A build is made for one processor level: x86-64-v4 by default, as the release packages are (AVX-512 F, BW, CD, DQ and VL
+beside AVX2, BMI2 and FMA: Intel's server processors from Skylake-SP, 2017, and its client processors of Ice Lake, Tiger
+Lake and Rocket Lake; AMD's from Zen 4, 2022). Every tool of the build and every program it compiles checks the
+processor when it starts, and on an older one it says so and ends with status 70 (`pa68: error F-implementation: this
+PA/68 was built for x86-64-v4 ...`) instead of faulting on an instruction. For an older x86-64 processor bootstrap a
+build for its level, in a build directory of its own and with the variable on every `make` there: `make O=../build-v3
+PA68_MARCH=x86-64-v3` (AVX2: Intel from Haswell, 2013, AMD from Excavator, 2015) or `make O=../build-x86-64
+PA68_MARCH=x86-64` (any x86-64 processor), then `make O=... PA68_MARCH=... check`. Such a build compiles the tools, the
+runtime, its Rust layer and the programs of the C path for its level and writes the level into `share/pa68/level`; what
+it costs is the instructions it leaves out (on this machine the collector's programs, starts and the tools within 4 % of
+the x86-64-v4 build's time, programs that make strings or write numbers 9 to 16 % slower at x86-64-v3 and 7 to 11 %
+slower at the baseline), and the runtime's vector kernels still choose their AVX2 or AVX-512 forms by the processor at
+run time. Make it on the system it is for: the C library and the C compiler's own run-time library are that system's.
+Ubuntu 26.04 builds both for x86-64-v3: its `libgcc.a` holds AVX code in the helpers a program takes in for the division
+of 128-bit integers (`__divti3`, `__modti3`, `__udivti3`, `__umodti3`), for conversions between them and reals
+(`__floattidf`, `__fixdfti`, `__floatuntidf`), for binary128 arithmetic (`__addtf3`, `__multf3`, `__divtf3`) and for the
+half-precision conversions (`__extendhfsf2`, `__truncsfhf2`), which the runtime asks for with `LONG INT` and the short
+reals; so a baseline build made there still needs an x86-64-v3 processor. `make check-baseline` makes the builds for
+both lower levels beside the default one and reads every object and program of each, and of an installation made from
+it, for instructions beyond its level (`doc/native.md`, "The processor level of a build").
 
 ```
 contrib/download_prerequisites        # once; fetches and builds Algol 68 Genie, clones corpora
@@ -150,31 +151,28 @@ For Claude sessions that write, review or run programs with PA/68 there is a ski
 (`skills/README.md` says how): the tools, the house style, the Report's idioms and traps, what costs time and
 storage, the extensions, with examples that `make check-skill` runs on the engines.
 
-A program reaches a library, or a module of its own in a file beside it, by naming it in an `ACCESS`
-clause: the module `ROWS` is the file `rows.a68` in the working directory, the program's directory, a
-directory of `-I`, of `PA68_LIB`, or the library beside the prelude (`rt/lib`; `doc/libraries.md`). The
-module facility is the one of Lindsey and Boom (ALGOL Bulletin 43); `spec/modules.md` restates it, marks what
-PA/68 adds, and lists in its section 10 what the implementation does not do yet. An access clause invokes its
-modules and revokes them behind its clause, postludes included, wherever it stands: around the program, or
-in a routine, a loop or a module's text, where every invocation has storage of its own (`doc/libraries.md`).
-A module may also be declared in any range of a program, like any other declaration, and uses what the
-ranges around it declare; a module may publicize modules of its own.
-A module in a file of its own may be compiled separately (`pa68nc -c rows.a68 -o rows.o` writes `rows.o` and its
-interface `rows.pa68i`); a program compiled where the interface is found uses it in place of the source, and the
-wrapper links the objects: `pa68nc prog.a68 -o prog`. It runs as fast as the program compiled whole (the interface
-carries the routines the optimiser may put in place), and a module compiled separately is invoked by the program's
-access clause once (`spec/modules.md` section 10 has what is not built yet).
-The library there is PA/68 text: elementwise operations on rows (`ROWS`), map, reduce, scan and sort
-(`PARALLEL`), a seeded generator (`RANDOM`), and the beginning of the standard library: searching, counting,
-comparing, cutting and making texts (`TEXTS`: `ACCESS TEXTS BEGIN print (find_text (line, "needle")) END`;
-`split`, `lines`, `words`, `join`, `replace_text`, `translate`) and the classes and the case of the characters
-of all of Unicode (`CHARS`: `is_alpha`, `to_upper`, `upper`, `lower`), whose routines
-search a short text where it stands and a long one with every worker; UTF-8 both ways (`ENCODINGS`: `utf8_of`,
-`text_of_utf8`, `is_utf8`) and texts as a C function takes and gives them (`CTEXTS`:
-`text_at (c_getenv (c_string ("HOME")[1]))`). The whole-row work of `ROWS`, the sums of `PARALLEL` and the
-searches and counts of one character in `TEXTS` are done by vector kernels of the runtime, in AVX2 or AVX-512 as
-the processor has them, with the library's own results bit for bit (a sum of a million reals in a ninth of the time, a search of a million characters in a sixtieth; `doc/libraries.md`, "The runtime's
-vector kernels").
+A program reaches a library, or a module of its own in a file beside it, by naming it in an `ACCESS` clause: the module
+`ROWS` is the file `rows.a68` in the working directory, the program's directory, a directory of `-I`, of `PA68_LIB`, or
+the library beside the prelude (`rt/lib`; `doc/libraries.md`). The module facility is the one of Lindsey and Boom (ALGOL
+Bulletin 43); `spec/modules.md` restates it, marks what PA/68 adds, and lists in its section 10 what the implementation
+does not do yet. An access clause invokes its modules and revokes them behind its clause, postludes included, wherever
+it stands: around the program, or in a routine, a loop or a module's text, where every invocation has storage of its own
+(`doc/libraries.md`). A module may also be declared in any range of a program, like any other declaration, and uses what
+the ranges around it declare; a module may publicize modules of its own. A module in a file of its own may be compiled
+separately (`pa68nc -c rows.a68 -o rows.o` writes `rows.o` and its interface `rows.pa68i`); a program compiled where the
+interface is found uses it in place of the source, and the wrapper links the objects: `pa68nc prog.a68 -o prog`. It runs
+as fast as the program compiled whole (the interface carries the routines the optimiser may put in place), and a module
+compiled separately is invoked by the program's access clause once (`spec/modules.md` section 10 has what is not built
+yet). The library there is PA/68 text: elementwise operations on rows (`ROWS`), map, reduce, scan and sort (`PARALLEL`),
+a seeded generator (`RANDOM`), and the beginning of the standard library: searching, counting, comparing, cutting and
+making texts (`TEXTS`: `ACCESS TEXTS BEGIN print (find_text (line, "needle")) END`; `split`, `lines`, `words`, `join`,
+`replace_text`, `translate`) and the classes and the case of the characters of all of Unicode (`CHARS`: `is_alpha`,
+`to_upper`, `upper`, `lower`), whose routines search a short text where it stands and a long one with every worker;
+UTF-8 both ways (`ENCODINGS`: `utf8_of`, `text_of_utf8`, `is_utf8`) and texts as a C function takes and gives them
+(`CTEXTS`: `text_at (c_getenv (c_string ("HOME")[1]))`). The whole-row work of `ROWS`, the sums of `PARALLEL` and the
+searches and counts of one character in `TEXTS` are done by vector kernels of the runtime, in AVX2 or AVX-512 as the
+processor has them, with the library's own results bit for bit (a sum of a million reals in a ninth of the time, a
+search of a million characters in a sixtieth; `doc/libraries.md`, "The runtime's vector kernels").
 
 Build artefacts never go into the source tree. Sources follow one house style (`doc/bootstrap.md`,
 decision D30 in the manifest's companions): `make check-style` verifies it, `make restyle` restores it.

@@ -165,14 +165,18 @@ What a kernel yields is what the library's loop yields, bit for bit, at every le
   then adjacent pairs level by level, the left operand left; never a sum across lanes in the order of the lanes;
 - a sum of integers is exact in any order where no addition of the tree can leave the integers (the magnitudes
   bounded so); otherwise the tree is followed with every addition checked;
-- where the library's loop would fail under the program's check set (a real result that is not finite under the
-  real check, an integer that leaves the integers under `--check=overflow`), where a result's bits might not be the
-  loop's (a NaN, whose bits may depend on the order of two NaN operands), where a conversion's result is no integer,
-  and where an element-wise operation meets a row whose
-  elements do not lie side by side, the kernel declines: the loop then runs as before and fails, or not, at its
-  element, as the check set says; `ROWS` keeps its parallel loop for a long row at several workers (more than 2^15 elements at five workers and more, more than 2^19 at two to four: through C, at eight and sixteen workers, the loop's tasks did a row of 2^16 elements and more up to 1.6 times faster than a kernel alone (the C path gives no storage back, so that every result there is fresh storage, which the tasks take side by side), and at four workers a row of a million elements about as fast natively (a kernel's time 0.94 and 1.06 of the loop's in two tables); `plan/scratch/x170/bench/table_pol.py` against a build that gives every row to a kernel),
-  where the loop is the faster, and a leaf of `sum_real` of fewer than 32 elements is the library's loop
-  (`kernel_leaf` in `PARALLEL`: the kernel's call costs more than it saves there through C);
+- where the library's loop would fail under the program's check set (a real result that is not finite under the real
+  check, an integer that leaves the integers under `--check=overflow`), where a result's bits might not be the loop's (a
+  NaN, whose bits may depend on the order of two NaN operands), where a conversion's result is no integer, and where an
+  element-wise operation meets a row whose elements do not lie side by side, the kernel declines: the loop then runs as
+  before and fails, or not, at its element, as the check set says; `ROWS` keeps its parallel loop for a long row at
+  several workers (more than 2^15 elements at five workers and more, more than 2^19 at two to four: through C, at eight
+  and sixteen workers, the loop's tasks did a row of 2^16 elements and more up to 1.6 times faster than a kernel alone
+  (the C path gives no storage back, so that every result there is fresh storage, which the tasks take side by side),
+  and at four workers a row of a million elements about as fast natively (a kernel's time 0.94 and 1.06 of the loop's in
+  two tables); `plan/scratch/x170/bench/table_pol.py` against a build that gives every row to a kernel), where the loop
+  is the faster, and a leaf of `sum_real` of fewer than 32 elements is the library's loop (`kernel_leaf` in `PARALLEL`:
+  the kernel's call costs more than it saves there through C);
 - `ROUND` is half away from zero (D26) in every form: the part behind the point, `x - trunc x`, is exact, and the
   integer next to `x` away from zero is taken where that part is a half or more; a result is converted only where
   it lies in the integers;
@@ -181,9 +185,9 @@ What a kernel yields is what the library's loop yields, bit for bit, at every le
   the lengths above: its operations call nothing of the program's, so no program can tell the tasks it no
   longer makes.
 
-`PA68_VEC_VERBOSE=1` makes the runtime say at its end how many calls its kernels took and declined
-and in which form (`pa68: vector kernels (form v4): N taken, M declined`); the reference interpreter says nothing. The figures, nanoseconds
-a call on this machine (Zen 5, AVX-512), natively with the optimiser (n) and through C (c), rows on the data
+`PA68_VEC_VERBOSE=1` makes the runtime say at its end how many calls its kernels took and declined and in which form
+(`pa68: vector kernels (form v4): N taken, M declined`); the reference interpreter says nothing. The figures,
+nanoseconds a call on this machine (Zen 5, AVX-512), natively with the optimiser (n) and through C (c), rows on the data
 stack's far end unless said, the least of two runs of three turns each, the build before X170 against X170c
 (`plan/scratch/x170/bench/table_c.py`):
 
@@ -295,10 +299,17 @@ At one worker natively a sum of a million reals takes 0.21 ms for 1.96 and one o
 character in a million characters 32 to 35 µs for 2.0 to 2.4 ms; one element of `ROWS` costs 25 to 31 ns where the
 parallel loop cost 210 to 290, and through C 20 to 24 for 240 to 280. Where no kernel is called (the sums of at most 16
 elements, the leaves of `sum_real` from 17 to 31 elements, the rows the rule gives to the loop) the cells show the
-spread of such tables on this machine: the same code placed otherwise in another program (a sum of one element took 7
-or 11 ns on the build before, by the other text of its program) and, at four and sixteen workers, runs on other
-processors (the loop's own cells between 0.67 and 1.17).
-What was left out, with its figure: the copies and fills of the runtime (the long copy's slab loop with SSE2's streaming stores, the C library's memcpy and memset elsewhere: SSE2's, AVX2's and AVX-512's streaming stores copy slabs of 1 and 4 MiB within 2 % of each other at one, four and sixteen threads, 51, 200 and 220 GB/s summed, and only slabs of 16 MiB at sixteen threads gain with AVX-512, 189 GB/s for 163: `plan/scratch/x170/bench/slab.c`); natively, a kernel alone for the longer rows at many workers (it is faster there up to 2^19 elements at sixteen workers, but the helpers serve both paths alike, and through C the loop is the faster from 2^16 on); a vector form of the products of integers (each is checked by `__builtin_mul_overflow`, 0.6 ns an element at one worker); operations on SHORT REAL rows (ROWS has none); a vector form of the AVX2 tree's bottom level (its scalar form adds a leaf at 0.4 ns an element, the AVX-512 one at 0.15).
+spread of such tables on this machine: the same code placed otherwise in another program (a sum of one element took 7 or
+11 ns on the build before, by the other text of its program) and, at four and sixteen workers, runs on other processors
+(the loop's own cells between 0.67 and 1.17). What was left out, with its figure: the copies and fills of the runtime
+(the long copy's slab loop with SSE2's streaming stores, the C library's memcpy and memset elsewhere: SSE2's, AVX2's and
+AVX-512's streaming stores copy slabs of 1 and 4 MiB within 2 % of each other at one, four and sixteen threads, 51, 200
+and 220 GB/s summed, and only slabs of 16 MiB at sixteen threads gain with AVX-512, 189 GB/s for 163:
+`plan/scratch/x170/bench/slab.c`); natively, a kernel alone for the longer rows at many workers (it is faster there up
+to 2^19 elements at sixteen workers, but the helpers serve both paths alike, and through C the loop is the faster from
+2^16 on); a vector form of the products of integers (each is checked by `__builtin_mul_overflow`, 0.6 ns an element at
+one worker); operations on SHORT REAL rows (ROWS has none); a vector form of the AVX2 tree's bottom level (its scalar
+form adds a leaf at 0.4 ns an element, the AVX-512 one at 0.15).
 
 Where a check is off, what the loop would not fail on is the loop's own result, and the kernel's is the same: a
 wrapped integer (two's complement in every lane and in the loop; a sum of integers in any order wraps to the

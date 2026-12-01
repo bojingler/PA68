@@ -21,7 +21,10 @@ from limited import run_limited
 
 BOUNDS = {(1, "sum"): 0.25, (1, "plus"): 0.6, (1, "count"): 0.1, (16, "sum"): 0.05, (16, "plus"): 0.40, (16, "count"): 0.04,
           (1, "plus1"): 25.0, (1, "count1"): 13.5}   # (the short ones: a call in elements of the loop)
-LENT = 1.3   # a sum of a row variable against a row value of its length: lent, the same (the build before, and lent here); copied, 2.4 to 3 times
+LENT = {"1": 2.5, "17": 1.3, "1024": 1.3}   # a sum of a row variable against a row value of its length: lent, the same (the build
+# before, and lent here: 1.05 to 1.06 at one element alone); copied, 4.46 at one element and 2.73 at 1024 (the build the review
+# of X170 read).  At one element a call is ten nanoseconds and load moves the ratio: 1.73 and 1.86 in two validations
+# whose lanes ran beside it (load 43 to 50), so the bound there is 2.5, between that and the copy (X170d)
 PROGRAM = r'''ACCESS PARALLEL, ROWS, TEXTS
 BEGIN
   PROC (SHORT INT, REF [] INT) SHORT INT clock_gettime = NEST C "clock_gettime";
@@ -65,7 +68,7 @@ def main():
         loop1 = None; bad = 0
         for workers in (1, 16):
             times = {}
-            for _ in range(3):   # the least of three runs of the program
+            for _ in range(5):   # the least of five runs of the program
                 r = run_limited(["taskset", "-c", "40-71", exe] if workers > 1 else ["taskset", "-c", "45", exe], 300, cwd=d, env=dict(os.environ, PA68_WORKERS=str(workers)))
                 m = re.match(r"loop (\d+) sum (\d+) plus (\d+) count (\d+) plus1 (\d+) count1 (\d+) var1 (\d+) val1 (\d+) var17 (\d+) val17 (\d+) var1024 (\d+) val1024 (\d+)", r.stdout)
                 if r.returncode != 0 or not m: print("SIMDCOST FAIL the program at %d workers: %s %s" % (workers, r.returncode, (r.stdout + r.stderr)[-300:])); return 1
@@ -78,8 +81,8 @@ def main():
             if workers == 1:
                 for n in ("1", "17", "1024"):
                     ratio = times["var" + n] / times["val" + n]
-                    print("simdcost: sum_real of a row variable of %4s elements: %.3f of the sum of a row value (bound %.2f)" % (n, ratio, LENT))
-                    if ratio > LENT and not a.table: bad += 1; print("SIMDCOST FAIL sum_real of a row variable of %s elements takes %.3f of a row value's: the variable is copied" % (n, ratio))
+                    print("simdcost: sum_real of a row variable of %4s elements: %.3f of the sum of a row value (bound %.2f)" % (n, ratio, LENT[n]))
+                    if ratio > LENT[n] and not a.table: bad += 1; print("SIMDCOST FAIL sum_real of a row variable of %s elements takes %.3f of a row value's: the variable is copied" % (n, ratio))
         print("simdcost: %d failures" % bad)
         return 1 if bad else 0
     finally:

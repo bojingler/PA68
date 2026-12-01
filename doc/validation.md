@@ -361,6 +361,13 @@ How the checks themselves behave (the rules a new check keeps, 2026-11-11):
   dropped, and reads the rows made where they lay), and `tests/tools/heapcost-check.py` (in `check-gc`) bounds
   the page faults and the largest resident set of five programs and the resident set of six shapes of free
   storage in pieces (`doc/native.md`, "Where the heap's memory comes from").
+- The level of the build's C and the blanks of a new row (X170d: neither shows in an output).
+  `tests/tools/optlevel-check.py` (in `check-native`) reads the debugging information of every unit the C compiler
+  made for the runtime, the stage-0 tools and a program of the C path and wants `-O2` (its self-test refuses an
+  object at `-O1`); `tests/tools/blankcost-check.py` (in `check-native`) bounds making a local row of characters,
+  and one of structures of a number and a character, against a row of integers natively (3.0 and 12.0 times;
+  the build before took 51 and 169); `tests/run/blank_rows.a68` asks every character of every element
+  at the lengths 0 to 70 and 4095 to 4097, and that elements with rows inside have rows of their own.
 - Rows that cannot be had, and rows without elements whose bounds lie far apart (X86: a dimension of more elements
   than the integers count; a trim whose upper bound is no integer; elements of 2^47 bytes or more; and no number of
   elements formed as `u - l + 1` without a comparison: sizes, bounds and such differences used to wrap).
@@ -719,12 +726,13 @@ Makefile so that the list stays in step), the long differentials over the corpor
 comparison, both fixpoints (building the stage-1 compilers), the determinism suite on the stage-1 interpreter, the
 timing judge of separate compilation (`check-septime`, about an hour), the builds for the lower levels (X170b:
 `BUILD/x86-64-v3` and `BUILD/x86-64` made with `PA68_MARCH`, each its `check-level` and its whole check with the halves
-side by side; each build about a minute and a half, its check-level half a minute, its whole check about fourteen minutes (the baseline build's: 826 s), so about half an hour for both), and the generated programs of the three profiles
+side by side; each build about a minute and a half, its check-level half a minute, its whole check about fourteen
+minutes (the baseline build's: 826 s), so about half an hour for both), and the generated programs of the three profiles
 with a seed taken from the date, across every engine, the optimiser, the worker counts and the oracles. Each step's
-output goes to `build/nightly/<date>/<step>.log`; the report `build/nightly/<date>.md`
-(also `latest.md`) holds one table of steps with status, summary and time, the versions involved and the tail of every
-failing log; the disagreeing generated programs lie under `build/nightly/<date>/fuzz-<profile>/`. `--only` and `--skip`
-select steps, `--count` the programs per profile, `--seed` overrides the date's seed. A step runs in a session of its
-own, and at its time limit (`--timeout`, two hours) the whole group is ended: make and everything below it
-(`matrix.py --self-test`, in `make check-limits`, shows it). `tools/nightly.sh` is the wrapper
-for cron (it keeps the last thirty reports); scheduling it is the operator's choice, the repository installs nothing.
+output goes to `build/nightly/<date>/<step>.log`; the report `build/nightly/<date>.md` (also `latest.md`) holds one
+table of steps with status, summary and time, the versions involved and the tail of every failing log; the disagreeing
+generated programs lie under `build/nightly/<date>/fuzz-<profile>/`. `--only` and `--skip` select steps, `--count` the
+programs per profile, `--seed` overrides the date's seed. A step runs in a session of its own, and at its time limit
+(`--timeout`, two hours) the whole group is ended: make and everything below it (`matrix.py --self-test`, in `make
+check-limits`, shows it). `tools/nightly.sh` is the wrapper for cron (it keeps the last thirty reports); scheduling it
+is the operator's choice, the repository installs nothing.

@@ -156,27 +156,29 @@ static void part_residency(void) {
   CHECK(a != NULL, "an arena");
   if (!a) return;
   for (int k = 0; k < (1 << 20); k++) a[k] = (unsigned char)(k % 251);
+  volatile unsigned char *va = a;   /* the touches that are counted go through a volatile view: at -O2 a plain read was
+                                       moved before the store that clears faults_seen, and a write may sink past its read */
   pa_vec_sim_backend.prefetch(&d[0], a + (64 << 10), 3 * (64 << 10), 1);   /* granules 1, 2, 3 to the device */
   pa_vec_sim_backend.wait(&d[0], 10);
   CHECK(read_count(&d[0], "moves to the device ") == 3, "three granules moved to the device: %d", read_count(&d[0], "moves to the device "));
   faults_seen = 0;
-  volatile unsigned char got = a[(64 << 10) + 5];   /* a host read of granule 1 */
+  volatile unsigned char got = va[(64 << 10) + 5];   /* a host read of granule 1 */
   CHECK(got == (unsigned char)(((64 << 10) + 5) % 251) && faults_seen == 1 && read_count(&d[0], "host faults ") == 1,
         "a host read of a granule on the device: %u, %ld faults seen, %d counted", got, faults_seen, read_count(&d[0], "host faults "));
-  a[(2 << 16) + 9] = 99;                            /* a host write of granule 2 */
-  CHECK(faults_seen == 2 && a[(2 << 16) + 9] == 99, "a host write of a granule on the device: %ld faults", faults_seen);
-  volatile unsigned char again = a[(64 << 10) + 6];   /* granule 1 is home: no fault */
+  va[(2 << 16) + 9] = 99;                            /* a host write of granule 2 */
+  CHECK(faults_seen == 2 && va[(2 << 16) + 9] == 99, "a host write of a granule on the device: %ld faults", faults_seen);
+  volatile unsigned char again = va[(64 << 10) + 6];   /* granule 1 is home: no fault */
   CHECK(faults_seen == 2 && again == (unsigned char)(((64 << 10) + 6) % 251), "a granule brought home faults again: %ld", faults_seen);
   pa_vec_sim_backend.prefetch(&d[0], a, 1 << 20, 1); pa_vec_sim_backend.wait(&d[0], 10);
   pa_vec_sim_backend.discard(&d[0], a + 100, (4 << 16) - 100);   /* granules 1, 2, 3 wholly inside; 0 and 4 not */
   long before = faults_seen;
-  volatile unsigned char g0 = a[5], g2 = a[(2 << 16) + 1], g4 = a[(4 << 16) + 1];
+  volatile unsigned char g0 = va[5], g2 = va[(2 << 16) + 1], g4 = va[(4 << 16) + 1];
   (void)g0; (void)g2; (void)g4;
   CHECK(faults_seen - before == 2, "a discard brings home the granules wholly inside the block only: %ld faults for granules 0, 2, 4", faults_seen - before);
-  CHECK(g2 == 0x5d && g0 == (unsigned char)(5 % 251) && a[(4 << 16) + 1] == (unsigned char)(((4 << 16) + 1) % 251),
+  CHECK(g2 == 0x5d && g0 == (unsigned char)(5 % 251) && va[(4 << 16) + 1] == (unsigned char)(((4 << 16) + 1) % 251),
         "a discard writes a pattern over the block and nothing beside it: %02x %02x", g2, g0);
   pa_vec_sim_backend.prefetch(&d[0], a + (8 << 16), 1 << 16, 0); pa_vec_sim_backend.wait(&d[0], 10);
-  before = faults_seen; volatile unsigned char g8 = a[(8 << 16) + 3]; (void)g8;
+  before = faults_seen; volatile unsigned char g8 = va[(8 << 16) + 3]; (void)g8;
   CHECK(faults_seen == before && read_count(&d[0], ", home ") >= 1, "a prefetch home: %ld faults, %d moves home", faults_seen - before, read_count(&d[0], ", home "));
   static unsigned char outside[100];
   CHECK(pa_vec_sim_backend.fault(outside) == 0, "a fault outside every arena is the sim's");
@@ -187,7 +189,7 @@ static void part_residency(void) {
   CHECK(b != NULL && read_count(&d[0], "granules on the device ") == 4, "fresh shared memory lies on the device: %d granules", read_count(&d[0], "granules on the device "));
   pa_vec_sim_backend.fill(&d[0], b, 0x11, 16);   /* through the device's view: no fault */
   before = faults_seen;
-  volatile unsigned char first = b[3]; b[70000] = 5;
+  volatile unsigned char *vb = b; volatile unsigned char first = vb[3]; vb[70000] = 5;   /* (a volatile view, as above) */
   CHECK(first == 0x11 && faults_seen - before == 2 && read_count(&d[0], "granules on the device ") == 2, "the host's touches: %u, %ld faults, %d granules left",
         first, faults_seen - before, read_count(&d[0], "granules on the device "));
   pa_vec_sim_backend.shared_unmap(&d[0], b, 1 << 18); pa_vec_sim_backend.detach(&d[0]);

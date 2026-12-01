@@ -1,0 +1,54 @@
+COMMENT blank_rows: every character a generator makes is a blank and every number a zero (D16), in every element of a
+  row.  The native backend makes the first element of a row whose elements hold no rows and copies it over the rest in
+  doubling runs (X170d), so the lengths are every one from 0 to 70 and 4095 to 4097 (the doubling runs end everywhere),
+  and the elements are characters, structures with characters among numbers, a structure inside a structure, a row of
+  two dimensions, a row on the heap and a flexible row.  Elements that hold rows are made one by one, each with a row
+  of its own: one element is written, and only that element shows it COMMENT
+BEGIN
+  MODE Cell = STRUCT (INT count, CHAR mark);
+  MODE Pair = STRUCT (CHAR first, Cell inner, REAL weight, CHAR last);
+  MODE Holder = STRUCT (CHAR tag, [1 : 3] CHAR text);
+  PROC blank = (CHAR c) INT: (c = " " | 1 | 0);
+  [] INT lengths = BEGIN [1 : 74] INT l; FOR i TO 71 DO l[i] := i - 1 OD; l[72] := 4095; l[73] := 4096; l[74] := 4097; l END;
+  INT elements := 0, chars := 0, cell_blanks := 0, cell_zeros := 0, pair_blanks := 0, pair_zeros := 0, heap_blanks := 0,
+      flex_blanks := 0, grid_blanks := 0, holder_blanks := 0, holders_shown := 0, row_blanks := 0, rows_shown := 0;
+  FOR k FROM LWB lengths TO UPB lengths DO
+    INT n = lengths[k];
+    [1 : n] CHAR s;
+    [1 : n] Cell cells;
+    [1 : n] Pair pairs;
+    REF [] Cell heap_cells = HEAP [1 : n] Cell;
+    FLEX [1 : n] Cell flex_cells;
+    [1 : 3, 1 : n] CHAR grid;
+    [1 : n] Holder holders;
+    [1 : n] [1 : 2] CHAR rows;
+    IF n > 0 THEN
+      (text OF holders[1])[2] := "x";
+      rows[1][1] := "y"
+    FI;
+    elements +:= n;
+    FOR i TO n DO
+      chars +:= blank (s[i]);
+      cell_blanks +:= blank (mark OF cells[i]);
+      cell_zeros +:= (count OF cells[i] = 0 | 1 | 0);
+      pair_blanks +:= blank (first OF pairs[i]) + blank (mark OF inner OF pairs[i]) + blank (last OF pairs[i]);
+      pair_zeros +:= (count OF inner OF pairs[i] = 0 | 1 | 0) + (weight OF pairs[i] = 0.0 | 1 | 0);
+      heap_blanks +:= blank (mark OF heap_cells[i]);
+      flex_blanks +:= blank (mark OF flex_cells[i]);
+      FOR j TO 3 DO grid_blanks +:= blank (grid[j, i]) OD;
+      holder_blanks +:= blank (tag OF holders[i]);
+      FOR j TO 3 DO holder_blanks +:= blank ((text OF holders[i])[j]) OD;
+      holders_shown +:= ((text OF holders[i])[2] = "x" | 1 | 0);
+      FOR j TO 2 DO row_blanks +:= blank (rows[i][j]) OD;
+      rows_shown +:= (rows[i][1] = "y" | 1 | 0)
+    OD
+  OD;
+  print (("elements ", whole (elements, 0), newline));
+  print (("characters: ", whole (chars, 0), " blank", newline));
+  print (("cells: ", whole (cell_blanks, 0), " blank, ", whole (cell_zeros, 0), " zero", newline));
+  print (("pairs: ", whole (pair_blanks, 0), " blank, ", whole (pair_zeros, 0), " zero", newline));
+  print (("on the heap: ", whole (heap_blanks, 0), " blank; flexible: ", whole (flex_blanks, 0), " blank", newline));
+  print (("two dimensions: ", whole (grid_blanks, 0), " blank", newline));
+  print (("holders: ", whole (holder_blanks, 0), " blank, the written one shown by ", whole (holders_shown, 0), newline));
+  print (("rows of rows: ", whole (row_blanks, 0), " blank, the written one shown by ", whole (rows_shown, 0), newline))
+END
