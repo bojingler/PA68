@@ -217,6 +217,9 @@ DEF
       is known (an operand: by the operator identified; otherwise by the balancing rule) ---- #
     FLEX [1 : 0] INT bal_alts; INT nbal_alts := 0;   # the alternatives' nodes: one run per balance #
     FLEX [1 : 0] INT car_node, car_bal, car_count; INT ncars := 0;   # the nodes whose a priori mode is a balance, where its run starts and how long it is #
+    # (X173b) the carriers of a balance as a chain, the newest first: bal_car[start of its run], then car_next; bal_car
+      grows with bal_alts, car_next with the carriers' rows #
+    FLEX [1 : 0] INT bal_car, car_next;
     PROC tentative = (BOOL name_only) Tentative: BEGIN Tentative h; name_only OF h := name_only; h END;
     PROC is_tentative = (Apriori a) BOOL: (a | (Tentative): TRUE | FALSE);
     PROC is_error = (Apriori a) BOOL: (a | (INT m): m = error_mode | FALSE);
@@ -224,19 +227,28 @@ DEF
     # a balance is known by where its run starts; a run is never empty (balance yields VOID where there is no alternative) #
     PROC new_balance = ([] INT alts) Balance:
       BEGIN INT n = UPB alts; INT start = nbal_alts + 1;
-            IF nbal_alts + n > UPB bal_alts THEN [1 : 2 * UPB bal_alts + n + 64] INT bigger; bigger[1 : nbal_alts] := bal_alts[1 : nbal_alts]; bal_alts := bigger FI;
-            FOR i TO n DO bal_alts[nbal_alts +:= 1] := alts[i] OD;
+            IF nbal_alts + n > UPB bal_alts THEN
+              [1 : 2 * UPB bal_alts + n + 64] INT bigger, chains;
+              bigger[1 : nbal_alts] := bal_alts[1 : nbal_alts]; FOR i TO nbal_alts DO chains[i] := bal_car[i] OD;
+              bal_alts := bigger; bal_car := chains
+            FI;
+            FOR i TO n DO bal_alts[nbal_alts +:= 1] := alts[i]; bal_car[nbal_alts] := 0 OD;
             (start, n)
       END;
     PROC add_carrier = (Balance b, INT n) VOID:
       BEGIN IF ncars = UPB car_node THEN
-              [1 : 2 * ncars + 64] INT c1, c2, c3; c1[1 : ncars] := car_node[1 : ncars]; c2[1 : ncars] := car_bal[1 : ncars]; c3[1 : ncars] := car_count[1 : ncars];
-              car_node := c1; car_bal := c2; car_count := c3
+              [1 : 2 * ncars + 64] INT c1, c2, c3, c4; c1[1 : ncars] := car_node[1 : ncars]; c2[1 : ncars] := car_bal[1 : ncars]; c3[1 : ncars] := car_count[1 : ncars];
+              FOR i TO ncars DO c4[i] := car_next[i] OD;
+              car_node := c1; car_bal := c2; car_count := c3; car_next := c4
             FI;
-            ncars +:= 1; car_node[ncars] := n; car_bal[ncars] := first OF b; car_count[ncars] := count OF b
+            ncars +:= 1; car_node[ncars] := n; car_bal[ncars] := first OF b; car_count[ncars] := count OF b;
+            car_next[ncars] := bal_car[first OF b]; bal_car[first OF b] := ncars
       END;
+    PROC first_carrier = (INT f) INT: bal_car[f];   # the newest carrier of the balance whose run starts at f, 0 where none was recorded #
     PROC settle_carriers = (Balance b, INT m) VOID:
-      FOR q TO ncars DO IF car_bal[q] = first OF b THEN result_mode[car_node[q]] := m; apriori[car_node[q]] := m FI OD;
+      BEGIN INT q := first_carrier (first OF b);
+            WHILE q /= 0 DO result_mode[car_node[q]] := m; apriori[car_node[q]] := m; q := car_next[q] OD
+      END;
     PROC sp = (Apriori a) STRING:
       CASE a IN
         (INT m): spell (t, symbols, m),
@@ -1701,9 +1713,12 @@ DEF
               step_first[alt] := start; step_count[alt] := own_count + count; result_mode[alt] := final
             FI
           OD;
-          # the clause and the other carriers of its balance yield the final mode themselves #
-          FOR c TO ncars DO
-            IF car_bal[c] = car_bal[q] THEN INT cn = car_node[c]; IF cn = n OR step_count[cn] = 0 THEN result_mode[cn] := final; apriori[cn] := final FI FI
+          # the clause and the other carriers of its balance yield the final mode themselves (X173b: its chain) #
+          INT c := first_carrier (car_bal[q]);
+          WHILE c /= 0 DO
+            INT cn = car_node[c];
+            IF cn = n OR step_count[cn] = 0 THEN result_mode[cn] := final; apriori[cn] := final FI;
+            c := car_next[c]
           OD;
           step_count[n] := 0; sinking := TRUE
         FI
