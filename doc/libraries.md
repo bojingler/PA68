@@ -139,7 +139,8 @@ Beside the record the runtime says the processor's vector level (`pa_x_isa_level
 VL), the levels of the x86-64 psABI, each only where `cpuid` announces every feature of the level and the system has
 enabled the state of its registers (`xgetbv`'s XCR0: SSE and AVX for 2, the opmask and the upper ZMM registers for
 3). It is read once a process; `PA68_ISA` (`sse2`, `sse4`, `avx2`, `avx512`) lowers it for a test and never raises
-it. The runtime's vector kernels choose their form by it, and a program compiled for a level asks it at its start.
+it. The runtime's vector kernels choose their form by it; the start check of a build (`rt/c/pa68start.c`) takes the
+same decision in (`rt/c/pa68isa.h`) and ends a program on a processor below the build's level (`doc/native.md`).
 
 ## `ROWS` (`rt/lib/rows.a68`): elementwise operations and scalar broadcasting
 

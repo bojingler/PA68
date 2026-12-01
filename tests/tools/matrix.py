@@ -4,7 +4,10 @@
 Runs the steps of the matrix one after another (each step is parallel inside): the check suites of `make check` (read
 from the Makefile's check target so that the list stays in step), the longer differentials over the corpora, the worker
 matrix, the MPFR comparison, both fixpoints (which build the stage-1 compilers), the determinism suite on the stage-1
-interpreter, the timing judge of separate compilation (check-septime), and the generated programs of the three profiles
+interpreter, the timing judge of separate compilation (check-septime), the configurations of the builds for the lower
+levels (X170b, D105: x86-64-v3 and the x86-64 baseline, each into BUILD/<level> with PA68_MARCH, its scan for
+instructions beyond its level and its start check by check-level, its whole check with the halves side by side), and the
+generated programs of the three profiles
 with a seed taken from the date across every engine, the optimiser, the worker counts and the oracles. Every step's
 output goes to OUT/<date>/<step>.log; the report
 OUT/<date>.md holds one table (step, status, summary, time), the versions involved and the tail of every failing log,
@@ -17,7 +20,7 @@ import argparse, datetime, os, re, shutil, signal, subprocess, sys, time
 
 SUMMARY = [re.compile(p) for p in (r"^run: .*", r"^corpus: .*", r"^fixpoint: .*", r"^fuzz: .*", r"^math: .*", r"^golden.*", r"^opt: .*",
                                     r"^\d+ programs.*", r"^PASS .*fixpoint.*", r"^style: .*", r"^purity: .*", r"^dispatch: .*", r"^gc: .*", r"^dwarf: .*", r"^repl: .*", r"^jit: .*", r"^ffi-gen: .*", r"^ffi: .*",
-                                    r"^mod-gen: .*", r"^mod-life: .*", r"^rerun: .*", r"^septime-check: .*")]   # (V12: the generators of module programs and the rerun check)
+                                    r"^mod-gen: .*", r"^mod-life: .*", r"^rerun: .*", r"^septime-check: .*", r"^floor: .*")]   # (V12: the generators of module programs and the rerun check)
 EXTRA = ["check-math", "check-workers", "check-diff-engines", "check-diff-native", "check-opt-corpus", "check-native-corpus",
          "check-jit-corpus", "check-fixpoint", "check-fixpoint-c", "check-fp-stage1",
          "check-septime"]   # (M3, D99: the timing judge of separate compilation, about an hour)
@@ -126,6 +129,20 @@ def main():
     steps += [("fuzz-mod", make + ["fuzz-mod", "SEED=%d" % (seed + 4), "COUNT=%d" % a.count, "FUZZ_OUT=" + os.path.join(logdir, "fuzz-mod")])]
     # (V12) every lifetime program of modules (tests/tools/mod-life.py: a set of 1484, not drawn) on six engines
     steps += [("fuzz-modlife", make + ["fuzz-modlife", "SEED=%d" % (seed + 5), "COUNT=0", "FUZZ_OUT=" + os.path.join(logdir, "fuzz-modlife")])]
+    # (X170b, D105) the builds for the lower levels, x86-64-v3 and the x86-64 baseline, each in BUILD/<level>: made, scanned
+    # (check-level at its level: no instruction beyond it, the start check passing it), and checked whole with the two
+    # halves side by side as plan/scripts/check.sh runs them (logs <level>-check-one.log, <level>-check-two.log); about
+    # sixteen minutes each (a whole check of the baseline build took 826 s).  Programs run here say nothing of an older
+    # processor: the scan is the judge of the level
+    for level in ("x86-64-v3", "x86-64"):
+        base = os.path.join(os.path.abspath(a.build) if a.build else os.path.join(repo, "..", "build"), level)
+        bmake = ["make", "-C", repo, "O=" + base, "PA68_MARCH=" + level]
+        halflogs = [os.path.join(logdir, "%s-%s.log" % (level, h)) for h in ("check-one", "check-two")]
+        halves = "".join("(%s -k %s > %s 2>&1; echo '%s: status '$?) & " % (" ".join(bmake), h, log, h)
+                         for h, log in zip(("check-one", "check-two"), halflogs))
+        steps += [(level + "-build", bmake + ["-j8", "stage0", "runtime"]), (level + "-scan", bmake + ["check-level"]),
+                  (level + "-check", ["bash", "-c", halves + "wait; grep -h -E '^(run|golden|gc|style|corpus|fuzz): ' %s %s | tail -n 20; "
+                                      "! grep -h -F 'make: ***' %s %s" % tuple(halflogs * 2)])]
     only = set(a.only.split(",")) if a.only else None; skip = set(a.skip.split(",")) if a.skip else set()
     steps = [(n, c) for n, c in steps if (only is None or n in only) and n not in skip]
     rows = []; failed = []

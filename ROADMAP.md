@@ -44,9 +44,8 @@ decision D105; the packages of 0.1.0 to 0.3.0 need x86-64-v3, the level the buil
 ### Release 0.4.0 (in work)
 
 - The runtime's vector kernels, chosen by the processor at run time and giving the bits of the scalar routines
-  (`ROWS`, `PARALLEL`'s sums, `KERNELS`); the build's level (`PA68_MARCH`), a start check that refuses an older
-  processor, scans that hold every object within its level; the runtime's C at `-O2` and the blanking of character
-  rows (measured by the cost hunt of 2026-11-29).
+  (`ROWS`, `PARALLEL`'s sums, `KERNELS`); the runtime's C at `-O2` and the blanking of character rows (measured by
+  the cost hunt of 2026-11-29).
 - Packed forms of map loops in the native emitter (SSE2, AVX2, AVX-512 by `--cpu`; `zen5` at full width), `REAL`
   values kept in vector registers where it pays.
 - The `VEC` layer: the collector's domains, allocation with the table of sites, attaching (`--vec`, `PA68_VEC`),
@@ -197,6 +196,8 @@ One to three lines each, what is open and where its details are. What has been d
   different times by the compiled and the interpreting session.
 - The first-stage reference interpreter keeps what it allocates (a kilobyte a turn of a loop with a subscript), so the
   tests with long rows are sized for it.
+- A build for x86-64-v3 or the baseline made here links the C toolchain's static helpers at x86-64-v3 (Ubuntu 26.04's
+  `libgcc.a` and `libc`): such a build is made on a system of its level (the README, `doc/native.md`).
 
 ### Foreign interface (`spec/foreign_interface.md` section 12)
 

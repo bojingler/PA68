@@ -44,7 +44,8 @@ rows with strides, structures with rows, unions, rows of names, straightening of
 ## Slices S2 to S4: the emitter, the drivers, the corpora
 
 **The emitter** is the module `AMDSYSV` (`src/backend/amdsysv.a68`, `generate_amd64_sysv`; `NATIVE` selects it for the target, see Targets below), selected by
-`pa68c --native`; `pa68nc` assembles and links (`cc`, `rt/c/pa68main.o`, `libpa68rt.a`, `libpa68sys.a`),
+`pa68c --native`; `pa68nc` assembles and links (`cc`, `rt/c/pa68main.o`, `libpa68rt.a`, `libpa68sys.a`, and last
+the start check `pa68start.o`, X170b),
 `pa68nrun` runs, both as `pa68cc`/`pa68crun` do for C. The output is GNU assembly for x86-64 System V
 with a comment per routine (`# routine N: kind at unit:line:column`) and per instruction (`# %i op a b c`).
 
@@ -1162,6 +1163,100 @@ time, a new string each; a tenth into the symbols of the program, copied whole f
 The texts are the same, byte for byte. `tests/tools/needs-check.py --ratio 1.5` bounds what the compiler holds for
 the native text of a program of one line by what it holds for the C text (1.4 times; it was 2.4).
 
+## The processor level of a build (X170b, D105)
+
+A build is made for one processor level, the Makefile's `PA68_MARCH`: `x86-64-v4` by default and for every release
+package (D105's second addendum), `x86-64-v3` or `x86-64` (the baseline) for a bootstrap on an older processor; any
+other value stops `make`. The level is appended as `-march=$(PA68_MARCH) -mtune=generic` to `GA68FLAGS` (the tools of
+the bootstrap stage) and to `PA68_CFLAGS` (the C objects of the runtime and of the tools, the test libraries, and the
+programs of the C path, which the wrappers compile with those flags) whatever they are given; the Rust system layer
+is built with `-C target-cpu=$(PA68_MARCH)` (its standard library stays as shipped, for the baseline); and
+`$(O)/share/pa68/level` holds it, one line (`x86-64-v4`, `x86-64-v3` or `x86-64`), installed beside the preludes, for
+the tools (the native emitter's default level). Before X170b nothing named a level: the C objects took the C
+compiler's default, which on this machine (Ubuntu 26.04's GCC 15) is x86-64-v3, so the packages of 0.1.0 to 0.3.0
+needed an AVX2 processor without saying so (`libpa68rt.a` held about 7 000 AVX and BMI instructions, `pa68i` about
+7 100), and the C path's programs took whatever the user's C compiler defaults to; now they take the build's level.
+A build directory made again with another level makes its objects again: the runtime's by `$(RT)/flags`, the Rust
+layer and the test library by the same file, the stage-0 objects by `$(S0)/flags`.
+
+**The start check** (`rt/c/pa68start.c`). Every program the build makes (the stage-0 programs, the stage-1 tools)
+and every program PA/68 compiles (linked by `pa68nc` and `pa68cc`, from `lib/pa68/pa68start.o` in an installation)
+holds an object compiled for the baseline whatever the level. Its constructor (priority 101, the first a program may
+take; before it run only the loader, the C library and the argument capture of Rust's standard library, all compiled
+for the baseline or the system's) asks the processor's level and, below the build's, writes one line and ends with
+status 70:
+
+```
+pa68: error F-implementation: this PA/68 was built for x86-64-v4 (AVX-512 F, BW, CD, DQ and VL, and the system's state of their registers); this processor is at x86-64-v3
+```
+
+70 is the status of the failures of class implementation: the program is right and this implementation cannot run it
+here (a usage error is 2, a refused program 3, a failure of the program 1). It writes through `write` and ends
+through `_exit`: before `main` nothing of the C library's buffered output is ready, and nothing of the program may
+run. Its floor is the build's level (3 for x86-64-v4, 2 for x86-64-v3; 0 for the baseline, where it passes every
+processor). The decision of the level is `rt/c/pa68isa.h`, which `pa68platform.c` (`pa_x_isa_level`, X170a) and the
+start check take in under names of their own, so that the start check is the one object compiled for the baseline.
+`PA68_ISA` below the build's level takes the processor for an older one, and the check fires on any machine: that is
+its test (`tests/tools/floor-check.py`: every program of the bootstrap stage, a program compiled natively and one
+through C, under each value: the status, nothing on the standard output, the line on the standard error). The object
+stands last on the link line: placed in front of the runtime it moved every function of the runtime by its
+1352 bytes, and a program that writes 300 000 reals took 8 % (0.95 s and 1.03 s, the same within 1 % with the object at the end of the line) longer through C for that alone; an
+object is linked whole wherever it stands, and the constructor's priority, not its place, makes it run first.
+
+**What checks the level** is a scan of the instructions, not a run: a program run on this machine says nothing of
+an older processor. `tests/tools/baseline-check.py` (in `make check-level`) reads every function of every object,
+archive and program of the build, of an installation made from it and of a program compiled natively and through C,
+by the bytes of each instruction: a VEX prefix is x86-64-v3 (but the VEX forms of AVX-512's mask registers are
+x86-64-v4), an EVEX prefix x86-64-v4; the SSE3 to SSE4.2 forms, POPCNT, CMPXCHG16B and LAHF are x86-64-v2, LZCNT,
+MOVBE, BMI1 and BMI2 x86-64-v3 (TZCNT, which an older processor runs as BSF, is none); FMA4, SSE4a, XOP, AES,
+PCLMULQDQ, SHA, ADX, RDRAND and the AVX-512 extensions beyond F, BW, CD, DQ and VL belong to no level. A function
+beyond the build's level is a failure unless a rule of the Makefile's `BASELINE_RULES` names it (XGETBV and the
+XSAVE family are x86-64-v3's, the system's word OSXSAVE, and count for nothing in the functions that test the
+processor with `cpuid` before they ask: the start check, `pa_isa_fill`, Rust's `_xgetbv`; `--guard`), each with its
+reason: the start check is held to the baseline in every build; Rust's standard library, shipped for the baseline,
+chooses some forms by `cpuid` at run time (AMD's FMA4 forms of `fma` and `fmaf` in `compiler_builtins`, in every
+build; in a baseline build also `memchr`'s AVX2 searches and the FMA3 forms of `fma`). The functions of the C
+toolchains' own static libraries (`libgcc.a`, the start files) that a linked program holds are counted apart: they
+are the system's, made for the system's level. On this machine they are x86-64-v3, as the C library is, so a
+baseline build made here still needs such a processor; made on a baseline system it links that system's. `make
+check-baseline` makes a build of the tree for each lower level beside the build, side by side, in `$(O)/x86-64-v3`
+and `$(O)/x86-64`, and runs its `check-level` (about two minutes for both side by side, most of it the builds); the nightly matrix checks both builds whole
+(`x86-64-v3-build`, `-scan`, `-check` and the same for `x86-64`: each build about a minute and a half, its check-level half a minute, its whole check about fourteen minutes (the baseline build's: 826 s), so about half an hour for both).
+
+What the level changes, measured on this machine (Zen 5; load about 7 from other work beside it). The runtime's C objects
+were x86-64-v3 before X170b (the C compiler's default), its Rust layer and the tools of the bootstrap stage baseline code;
+the table puts the build before X170b beside the same tree built at each level. Milliseconds, the least of five rounds
+taken in turns and of three copies of every program linked with 0, 256 and 2112 bytes of code in front of the runtime
+(where the runtime's functions lie, apart from what they are), pinned to one processor
+(`plan/scratch/x170/bench/base/table_v4.py`); natively (n) and through C (c); `gc` lists of 100 000 cells made and
+walked a hundred times, `churn` `tests/gc/churn.a68`, `strings` a million strings made and joined, `transput` 300 000
+lines of `fixed`, `whole` and `float`, `start` a program that prints a line; then the tools of the bootstrap stage:
+the compiler on a program of one line and on its own sources, the reference interpreter on a loop of three million
+turns:
+
+| program | before | x86-64-v4 | x86-64-v3 | baseline | v4 / before | v3 / v4 | baseline / v4 |
+|---|---|---|---|---|---|---|---|
+| gc, n | 207.0 | 209.2 | 207.0 | 211.3 | 1.010 | 0.990 | 1.010 |
+| gc, c | 254.6 | 258.7 | 254.9 | 257.3 | 1.016 | 0.985 | 0.995 |
+| churn, n | 259.8 | 259.8 | 256.5 | 256.7 | 1.000 | 0.987 | 0.988 |
+| churn, c | 932.0 | 932.9 | 929.5 | 923.5 | 1.001 | 0.996 | 0.990 |
+| strings, n | 266.0 | 233.9 | 262.4 | 256.5 | 0.879 | 1.122 | 1.096 |
+| strings, c | 459.5 | 416.8 | 458.8 | 455.9 | 0.907 | 1.101 | 1.094 |
+| transput, n | 701.1 | 642.2 | 744.7 | 689.7 | 0.916 | 1.160 | 1.074 |
+| transput, c | 956.1 | 880.5 | 963.2 | 973.2 | 0.921 | 1.094 | 1.105 |
+| start, n | 0.71 | 0.71 | 0.70 | 0.72 | 0.998 | 0.982 | 1.021 |
+| start, c | 0.66 | 0.64 | 0.66 | 0.63 | 0.981 | 1.025 | 0.975 |
+| the compiler on one line, n | 319.7 | 324.9 | 318.1 | 316.4 | 1.016 | 0.979 | 0.974 |
+| the compiler on one line, c | 236.5 | 245.9 | 243.7 | 236.4 | 1.040 | 0.991 | 0.961 |
+| the compiler on itself, n | 5950 | 6023 | 5940 | 6028 | 1.012 | 0.986 | 1.001 |
+| the interpreter on a loop | 1110.7 | 1094.8 | 1091.3 | 1107.4 | 0.986 | 0.997 | 1.012 |
+
+At x86-64-v4 the programs that make strings and write numbers run 8 to 12 % faster than before X170b, and 9 to 16 %
+faster than at x86-64-v3 and 7 to 11 % faster than at the baseline, natively and through C; the collector's programs
+and starts move by 3 % or less at any level, within the spread of such tables here (earlier tables of the same builds
+an hour apart differed by up to 4 %). The tools of the bootstrap stage at x86-64-v4 took 2 to 4 % longer for a program
+of one line and 1 % longer for the compiler's own sources than the build before, and the lower builds' tools were up
+to 4 % faster than the x86-64-v4 build's (ga68's code at the level): that much is not told apart from the spread here.
 ## The upper halves of the vector registers (X87)
 
 The text the emitter writes for reals is legacy SSE (`movsd`, `addsd`, `sqrtsd`). Such an instruction writes the

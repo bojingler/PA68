@@ -536,7 +536,7 @@ fails with `implementation`.
 
 | Dependency | Role | Status |
 |---|---|---|
-| Linux on x86-64 | first and only supported target | fixed |
+| Linux on x86-64 | first and only supported target: x86-64-v4 (AVX-512 F, BW, CD, DQ, VL) by default and in every release package, x86-64-v3 or the x86-64 baseline in a build bootstrapped for it (`PA68_MARCH`, D105) | fixed |
 | C compiler (GCC) and the C runtime library | stage-0 and stage-1 code generation; `libc` for system calls through the foreign interface | until the native backend exists |
 | Rust toolchain, stable, `extern "C"` only | hardware-level runtime layer (threads, synchronization, stacks, memory, signals) and the collector core | permanent (decision D2) |
 | GNU Algol 68 (GCC ≥ 17) | compiles stage 0 only | bootstrap only |

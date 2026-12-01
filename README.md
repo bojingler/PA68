@@ -77,6 +77,26 @@ for the test tools, a Rust toolchain for the system layer (`rt/sys`). Third-part
 `contrib/download_prerequisites` into a cache directory outside the repository
 (default `../tmp`, override with `PA68_PREREQ_DIR`).
 
+A build is made for one processor level: x86-64-v4 by default, as the release packages are (AVX-512 F, BW, CD, DQ
+and VL beside AVX2, BMI2 and FMA: Intel's server processors from Skylake-SP, 2017, and its client processors of Ice
+Lake, Tiger Lake and Rocket Lake; AMD's from Zen 4, 2022). Every tool of the build and every program it compiles
+checks the processor when it starts, and on an older one it says so and ends with status 70 (`pa68: error
+F-implementation: this PA/68 was built for x86-64-v4 ...`) instead of faulting on an instruction. For an older x86-64
+processor bootstrap a build for its level, in a build directory of its own and with the variable on every `make`
+there: `make O=../build-v3 PA68_MARCH=x86-64-v3` (AVX2: Intel from Haswell, 2013, AMD from Excavator, 2015) or `make
+O=../build-x86-64 PA68_MARCH=x86-64` (any x86-64 processor), then `make O=... PA68_MARCH=... check`. Such a build
+compiles the tools, the runtime, its Rust layer and the programs of the C path for its level and writes the level
+into `share/pa68/level`; what it costs is the instructions it leaves out (on this machine the collector's programs, starts and the tools within 4 % of the x86-64-v4 build's time, programs that make strings or write numbers 9 to 16 % slower at x86-64-v3 and 7 to 11 % slower at the baseline), and the runtime's vector
+kernels still choose their AVX2 or AVX-512 forms by the processor at run time. Make it on the system it is for: the C
+library and the C compiler's own run-time library are that system's. Ubuntu 26.04 builds both for x86-64-v3: its
+`libgcc.a` holds AVX code in the helpers a program takes in for the division of 128-bit integers (`__divti3`,
+`__modti3`, `__udivti3`, `__umodti3`), for conversions between them and reals (`__floattidf`, `__fixdfti`,
+`__floatuntidf`), for binary128 arithmetic (`__addtf3`, `__multf3`, `__divtf3`) and for the half-precision
+conversions (`__extendhfsf2`, `__truncsfhf2`), which the runtime asks for with `LONG INT` and the short reals; so a
+baseline build made there still needs an x86-64-v3 processor. `make check-baseline` makes the builds for both lower
+levels beside the default one and reads every object and program of each, and of an installation made from it, for
+instructions beyond its level (`doc/native.md`, "The processor level of a build").
+
 ```
 contrib/download_prerequisites        # once; fetches and builds Algol 68 Genie, clones corpora
 make                                   # builds stage 0 into ../build (override with O=dir)

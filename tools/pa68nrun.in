@@ -51,6 +51,7 @@ if [ $made = 0 ]; then
   [ -n "$libpath" ] && export LD_LIBRARY_PATH="$libpath${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
   "$exe" "${given[@]}"; rc=$?
 elif [ $made = 2 ]; then rc=2   # (the command line: an unknown switch, a file that cannot be opened; X93)
+elif [ $made = 70 ]; then rc=70   # (X170b: the compiler below its build's processor level, its start check said so)
 else rc=3; fi
 rm -f "$exe" "$exe.s" "$exe.o"
 exit $rc

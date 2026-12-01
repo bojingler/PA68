@@ -53,8 +53,13 @@ def main():
         for name in a.programs.split() + wrappers:
             path = os.path.join(moved, "bin", name)
             if not os.access(path, os.X_OK): bad.append("bin/%s is not there, or cannot be run" % name)
-        for name in ("libpa68rt.a", "libpa68sys.a", "pa68main.o"):
+        for name in ("libpa68rt.a", "libpa68sys.a", "pa68main.o", "pa68start.o"):
             if not os.path.isfile(os.path.join(moved, "lib", "pa68", name)): bad.append("lib/pa68/%s is not there" % name)
+        # (X170b) the build's level beside the preludes, as the build has it (one line: x86-64-v4, x86-64-v3 or x86-64)
+        level = os.path.join(moved, "share", "pa68", "level")
+        if not os.path.isfile(level) or open(level).read() not in ("x86-64-v4\n", "x86-64-v3\n", "x86-64\n") \
+           or open(level).read() != open(os.path.join(build, "share", "pa68", "level")).read():
+            bad.append("share/pa68/level is not there, or is not the build's level")
         same = [("share/pa68/prelude/standard.a68", "rt/prelude/standard.a68"), ("share/pa68/prelude/ga68compat.a68", "rt/prelude/ga68compat.a68"),
                 ("share/pa68/lib/texts.a68", "rt/lib/texts.a68"), ("share/pa68/lib/UNICODE-LICENSE.txt", "rt/lib/UNICODE-LICENSE.txt"),
                 ("share/pa68/lib/modules.index", "rt/lib/modules.index"),

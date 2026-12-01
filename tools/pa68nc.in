@@ -79,7 +79,7 @@ link () {   # link OUT OBJECT... (the program's object first)
   local -A lseen=(); local -a lib=()
   for f in "${all[@]}"; do [ -n "${lseen[$f]:-}" ] || { lseen[$f]=1; lib+=("$f"); }; done
   local err; err=$(mktemp)
-  if @CC@ "${list[@]}" "$here/@RTREL@/pa68main.o" "$here/@RTREL@/libpa68rt.a" "$here/@RTREL@/libpa68sys.a" "${dirs[@]}" "${lib[@]}" -lm -lpthread -ldl -o "$o" 2> "$err"; then rm -f "$err"; return 0; fi
+  if @CC@ "${list[@]}" "$here/@RTREL@/pa68main.o" "$here/@RTREL@/libpa68rt.a" "$here/@RTREL@/libpa68sys.a" "$here/@RTREL@/pa68start.o" "${dirs[@]}" "${lib[@]}" -lm -lpthread -ldl -o "$o" 2> "$err"; then rm -f "$err"; return 0; fi
   local d k n l
   d=$(sed -n "s/.*undefined reference to \`pa68d_\([a-z0-9]*\)_\([0-9a-f]*\)'.*/\1/p" "$err" | head -n 1)
   k=$(sed -n "s/.*undefined reference to \`pa68m_\([a-z0-9]*\)_register'.*/\1/p" "$err" | head -n 1)

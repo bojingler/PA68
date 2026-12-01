@@ -23,6 +23,13 @@ C backend as an engine for `tests/tools/run-check.py`; `make check-c`). A stage-
 scope effects ir lower platform numtext widenum values interp cheader cgen` (`tests/tools/self-check.py` keeps
 the list).
 
+The tools of the bootstrap stage are compiled by ga68 for the build's processor level (`PA68_MARCH`, appended to
+`GA68FLAGS`: `-march=x86-64-v4 -mtune=generic` by default, `-march=x86-64-v3` or `-march=x86-64` for a bootstrap on
+an older processor; ga68 takes all three, as GCC does) and link the start check, which ends them on an older
+processor with a message (`doc/native.md`, "The processor level of a build"). The run-time library of ga68 that
+they link statically is the one ga68 was built with, for the baseline here. Before X170b they were baseline code:
+what the level changes for them is in the table there.
+
 A one-worker inline elaboration is a conforming schedule for every deterministic extension
 (Foundation §5.5, §5.13), so neutralizing the extensions does not change the meaning of the
 compiler, and the stage-1/stage-2 fixpoint is at the same time a determinism test.

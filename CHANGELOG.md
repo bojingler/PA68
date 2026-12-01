@@ -7,10 +7,17 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-30
 
+- **X170b**: the processor level of a build (D105 and its addenda): `PA68_MARCH` (`x86-64-v4` by default and for
+  every release package, `x86-64-v3` and `x86-64` for a bootstrap on an older processor) sets the level of every C
+  object, of the programs of the C path, of `GA68FLAGS` and of Rust's `target-cpu`, and stands in `share/pa68/level`;
+  every program the build makes or compiles links a start check compiled for the baseline, which ends a run on an
+  older processor with status 70 and an `F-implementation` line; `make check-level` (X170a's `check-simd`) reads
+  every object and program of the build and of an installation for instructions beyond its level, `make
+  check-baseline` makes and reads the builds for the lower levels beside it, and the nightly matrix checks them whole.
 - **X170a**: the processor's vector level in the platform record (`pa_x_isa_level` in `rt/c/pa68platform.c`: the
   x86-64 baseline, v2, v3 or v4, a level only where `cpuid` announces it and XCR0 says the system saves its
   registers; `PA68_ISA` lowers it for tests), the interface between the runtime's vector kernels and the programs
-  compiled for a level. The object is compiled for the baseline, and `make check-simd` reads its instructions.
+  compiled for a level (`make check-level`).
 ## 2026-11-29
 
 - **0.3.0** `559bf27`: release `0.3.0` (`pa68_version` in `src/sysio/sysio.a68`): separate compilation with interface files

@@ -14,6 +14,30 @@ SHELL := $(CURDIR)/tools/limits.sh
 
 GA68      ?= ga68
 GA68FLAGS ?= -fstropping=upper -std=gnu68 -O1 -g -fcheck=all -ffp-contract=off   # no fused multiply-add: the stage-0 engines' reals agree with PA/68's (L1)
+# (X170b, D105) the processor level a build is made for, one for everything it compiles: the tools of the bootstrap
+# stage (GA68FLAGS), the C objects of the runtime and of the tools and the programs of the C path (PA68_CFLAGS, which
+# the wrappers take), the Rust system layer (its target-cpu) and the native emitter's default level, which the tools
+# read from $(O)/share/pa68/level (installed beside the preludes).  x86-64-v4 (AVX-512 F, BW, CD, DQ and VL beside
+# x86-64-v3's AVX, AVX2, BMI1, BMI2, FMA, F16C, LZCNT, MOVBE) by default and for every release package (D105, its
+# second addendum); PA68_MARCH=x86-64-v3 or x86-64 makes a build for an older processor (README,
+# "Building from source").  A program or a tool of a build started on a processor below its level ends with a message
+# (the start check, rt/c/pa68start.c, compiled for the baseline in every build); the runtime's vector kernels choose
+# their form by the processor at run time in either build.  The flags of the level are appended to GA68FLAGS and
+# PA68_CFLAGS whatever they are given, so that no object of a build is made for another level
+PA68_MARCH ?= x86-64-v4
+ifeq ($(PA68_MARCH),x86-64-v4)
+PA68_FLOOR := 3
+else ifeq ($(PA68_MARCH),x86-64-v3)
+PA68_FLOOR := 2
+else ifeq ($(PA68_MARCH),x86-64)
+PA68_FLOOR := 0
+else
+$(error PA68_MARCH is x86-64-v4 (the default), x86-64-v3 or x86-64, not $(PA68_MARCH))
+endif
+PA68_ARCH := -march=$(PA68_MARCH) -mtune=generic
+# (ga68 gives the stage-0 tools AVX at x86-64-v3 and v4, and libga68 is legacy SSE: without vzeroupper a function
+# that leaves the upper halves in use slows every SSE instruction behind it, X87; the review of X170 found 1138 such)
+override GA68FLAGS += $(PA68_ARCH) -mvzeroupper
 O         ?= $(abspath $(CURDIR)/../build)
 override O := $(abspath $(O))
 PREREQ    ?= $(abspath $(CURDIR)/../tmp)
@@ -33,9 +57,9 @@ SEMA_DEPS    := $(S0)/modes.o $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.
 
 vpath %.a68 src/sysio src/lex src/boot src/syntax src/sema src/ir src/engine src/backend src/driver rt/core
 
-.PHONY: all stage0 runtime check-simd check-operators check-install chartables realconsts version check-version check check-one check-two print-checks check-generated check-dispatch check-limits check-start check-options check-skill check-codes check-writes check-repl check-sep check-septime check-jit check-jit-corpus check-math check-ffi fuzz-ffi check-workers check-par fuzz-par check-modgen fuzz-mod check-modlife fuzz-modlife fuzz-trims check-mcts check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf classification check-purity check-fp check-fp-stage1 check-lib clean
+.PHONY: all stage0 runtime check-level check-baseline check-operators check-install chartables realconsts version check-version check check-one check-two print-checks check-generated check-dispatch check-limits check-start check-options check-skill check-codes check-writes check-repl check-sep check-septime check-jit check-jit-corpus check-math check-ffi fuzz-ffi check-workers check-par fuzz-par check-modgen fuzz-mod check-modlife fuzz-modlife fuzz-trims check-mcts check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf classification check-purity check-fp check-fp-stage1 check-lib clean
 all: stage0 runtime
-stage0: $(addprefix $(S0)/,$(PROGRAMS)) | $(O)/share/pa68/prelude $(O)/share/pa68/lib
+stage0: $(addprefix $(S0)/,$(PROGRAMS)) $(O)/share/pa68/level | $(O)/share/pa68/prelude $(O)/share/pa68/lib
 # (X134) the build directory has an installation's layout where its tools look for their standard prelude: from
 # $(S0) or a stage-1 directory, ../share/pa68/prelude, and the library beside it (links to the tree's rt/prelude
 # and rt/lib: a build directory is made for one tree, as its wrappers say)
@@ -43,15 +67,23 @@ $(O)/share/pa68/prelude $(O)/share/pa68/lib: | $(O)/share/pa68
 > ln -sfn $(CURDIR)/rt/$(notdir $@) $@
 $(O)/share/pa68:
 > mkdir -p $@
+# (X170b) the level of the build, one line, for the tools (the native emitter's default level, X171): written where it
+# differs from what the build had, at every make
+$(O)/share/pa68/level: FORCE | $(O)/share/pa68
+> @echo '$(PA68_MARCH)' | cmp -s - $@ || echo '$(PA68_MARCH)' > $@
 
 $(S0):
 > mkdir -p $@
+# the compiler and the flags the stage-0 objects were made with (X170b): they are made again when either changes, as
+# the runtime's objects are by $(RT)/flags (a build directory made again with another PA68_MARCH)
+$(S0)/flags: FORCE | $(S0)
+> @echo '$(GA68) $(GA68FLAGS)' | cmp -s - $@ || echo '$(GA68) $(GA68FLAGS)' > $@
 
 # the base compiles from the source (a static pattern rule, which wins over the implicit one)
-$(addprefix $(S0)/,$(addsuffix .o,$(BASE_UNITS))): $(S0)/%.o: %.a68 | $(S0)
+$(addprefix $(S0)/,$(addsuffix .o,$(BASE_UNITS))): $(S0)/%.o: %.a68 $(S0)/flags | $(S0)
 > $(GA68) $(GA68FLAGS) -I$(S0) -c $< -o $@
 # everything else is lowered into $(S0)/gen before ga68 sees it (column preserving: diagnostics point into the source)
-$(S0)/%.o: $(S0)/gen/%.a68 | $(S0)
+$(S0)/%.o: $(S0)/gen/%.a68 $(S0)/flags | $(S0)
 > $(GA68) $(GA68FLAGS) -I$(S0) -c $< -o $@
 $(S0)/gen/%.a68: %.a68 $(S0)/pa68neutralize | $(S0)/gen
 > $(S0)/pa68neutralize $< -o $@
@@ -137,13 +169,14 @@ $(S0)/pa68run: $(S0)/pa68run.o $(S0)/targets.o $(S0)/cabi.o $(S0)/interp.o $(S0)
 > $(GA68) $(GA68FLAGS) $^ -ldl -rdynamic -o $@
 # the interactive engine hosts the JIT (X6b): the runtime is linked in, its entry points and thread-local state exported to the loaded objects
 $(S0)/pa68i: $(S0)/pa68i.o $(S0)/native.o $(S0)/amdsysv.o $(S0)/cabi.o $(S0)/targets.o $(S0)/interp.o $(S0)/values.o $(S0)/widenum.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/realmath.o $(S0)/platform.o $(S0)/foreigncalls.o $(FRONT_OBJS) $(S0)/jit.o $(S0)/driver.o $(S0)/sysio.o $(RT)/pa68host.o $(RT)/libpa68rt.a $(RT)/libpa68sys.a
-> $(GA68) $(GA68FLAGS) $(filter-out %.a,$^) -Wl,--whole-archive $(RT)/libpa68rt.a -Wl,--no-whole-archive $(RT)/libpa68sys.a -lm -lpthread -ldl -rdynamic -o $@
+> $(GA68) $(GA68FLAGS) $(filter-out %.a %/pa68start.o,$^) -Wl,--whole-archive $(RT)/libpa68rt.a -Wl,--no-whole-archive $(RT)/libpa68sys.a $(RT)/pa68start.o -lm -lpthread -ldl -rdynamic -o $@
 $(S0)/pa68c: $(S0)/pa68c.o $(S0)/interfaces.o $(S0)/cgen.o $(S0)/native.o $(S0)/amdsysv.o $(S0)/cabi.o $(S0)/targets.o $(S0)/cheader.o $(S0)/widenum.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/platform.o $(FRONT_OBJS) $(S0)/driver.o $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
 # every program of the bootstrap stage gives itself the stack it needs when it starts (src/sysio/ownstack.c, X91): a tool
 # started by hand has the 8 MiB of a shell, under which the compiled session ended before its first input and the
 # compiler alone faulted on native text; the recipes and the wrappers had asked for more all along (tools/limits.sh).
-# One line gives the object to every program: their link recipes take all prerequisites
+# One line gives the object to every program: their link recipes take all prerequisites; and the start check of the
+# build's level (X170b, rt/c/pa68start.c) the same way
 $(S0)/ownstack.o: src/sysio/ownstack.c $(RT)/flags | $(S0)
 > $(CC) $(PA68_RT_CFLAGS) -c $< -o $@
 # and takes the text of a file in one block (X98): the bootstrap compiler's library reads a byte a system call, some
@@ -152,15 +185,17 @@ $(S0)/ownstack.o: src/sysio/ownstack.c $(RT)/flags | $(S0)
 # whose block comes from src/sysio/wholefile.c; the same line gives both objects to every program
 $(S0)/wholefile.o: src/sysio/wholefile.c $(RT)/flags | $(S0)
 > $(CC) $(PA68_RT_CFLAGS) -c $< -o $@
-$(addprefix $(S0)/,$(PROGRAMS)): $(S0)/ownstack.o $(S0)/hosttext.o $(S0)/wholefile.o
+$(addprefix $(S0)/,$(PROGRAMS)): $(S0)/ownstack.o $(S0)/hosttext.o $(S0)/wholefile.o $(RT)/pa68start.o
 
 # ---- the C backend's runtime: the system layer (Rust, rt/sys) and the runtime core (PA/68, rt/core, compiled by pa68c) ----
 CARGO       ?= cargo
 CC          ?= gcc
 # floating-point policy (manifest 9, D37): no fused contraction, no compile-time folding of the elementary functions (their bits come from libm at run time in every engine)
 PA68_CFLAGS ?= -std=gnu11 -O1 -g -w -fno-strict-aliasing -fwrapv -ffp-contract=off $(foreach f,exp log log10 sin cos tan asin acos atan atan2 pow,-fno-builtin-$(f) -fno-builtin-$(f)l -fno-builtin-$(f)f)
+# the build's level (PA68_MARCH, above): before X170b the C compiler's default, which was x86-64-v3 here
+override PA68_CFLAGS += $(PA68_ARCH)
 # the runtime's objects are linked with the text the native emitter writes, which is legacy SSE.  A C compiler whose
-# default is AVX (-march=x86-64-v3 on some systems) copies and clears structures through wide registers and, unless
+# level is AVX (x86-64-v3 and x86-64-v4: PA68_MARCH) copies and clears structures through wide registers and, unless
 # told, leaves their upper halves in use: every SSE instruction behind such a function then waits for the old value
 # of its register (X87: a floating-point loop behind the end of a task took 4.5 times its time).  So the runtime's
 # objects are compiled with -mvzeroupper where the compiler has the option; tests/tools/upper-check.py reads them.  The
@@ -174,11 +209,13 @@ $(RT)/flags: FORCE | $(RT)
 > @echo '$(CC) $(PA68_RT_CFLAGS)' | cmp -s - $@ || echo '$(CC) $(PA68_RT_CFLAGS)' > $@
 FORCE:
 RT_PRELUDES := --standard rt/prelude/standard.a68 --standard rt/prelude/ga68compat.a68 --prelude src/sysio/platform_pa68.a68 --prelude rt/core/bignum.a68 --prelude rt/core/realmath.a68 --prelude rt/core/realmathl.a68 --prelude rt/core/numtext.a68
-runtime: $(RT)/libpa68sys.a $(RT)/libpa68rt.a $(RT)/pa68main.o $(RT)/pa68host.o $(S0)/pa68cc $(S0)/pa68crun $(S0)/pa68nc $(S0)/pa68nrun $(S0)/pa68jrun $(S0)/pa68tune
+runtime: $(RT)/libpa68sys.a $(RT)/libpa68rt.a $(RT)/pa68main.o $(RT)/pa68start.o $(O)/share/pa68/level $(RT)/pa68host.o $(S0)/pa68cc $(S0)/pa68crun $(S0)/pa68nc $(S0)/pa68nrun $(S0)/pa68jrun $(S0)/pa68tune
 $(RT):
 > mkdir -p $@
-$(RT)/libpa68sys.a: rt/sys/Cargo.toml rt/sys/src/lib.rs rt/sys/src/gc.rs | $(RT)
-> cd rt/sys && $(CARGO) build --release --offline --quiet --target-dir $(RT)/sys
+# (X170b) for the build's level: Rust's standard library stays as it is shipped, for the baseline (what it takes beyond
+# that it chooses by cpuid at run time: BASELINE_RULES); made again when the level changes ($(RT)/flags names it)
+$(RT)/libpa68sys.a: rt/sys/Cargo.toml rt/sys/src/lib.rs rt/sys/src/gc.rs $(RT)/flags | $(RT)
+> cd rt/sys && RUSTFLAGS='-C target-cpu=$(PA68_MARCH)' $(CARGO) build --release --offline --quiet --target-dir $(RT)/sys
 > cp $(RT)/sys/release/libpa68sys.a $@
 # The core holds and elaborates what the routines it exports need (X96, the liveness of src/backend/cgen.a68): the
 # compiler decides which of the units given here are elaborated when a program starts, and says so in a line of the
@@ -194,8 +231,14 @@ $(RT)/rtcore.c: rt/core/rtcore.a68 rt/core/numtext.a68 rt/core/bignum.a68 rt/cor
 > grep -qxF '/* pa68 core: $(RT_CORE_UNITS) */' $@.new || { echo "the runtime core does not elaborate the units the Makefile expects (RT_CORE_UNITS: $(RT_CORE_UNITS)); its text says:"; grep -F -A 12 '/* pa68 core:' $@.new | grep '^/\*'; exit 1; }
 > mv $@.new $@
 # the reader of the platform record (X96): no dependency on the runtime either, the stage-0 interpreter links the object alone
-$(RT)/pa68platform.o: rt/c/pa68platform.c $(RT)/flags | $(RT)
-> $(CC) $(PA68_RT_CFLAGS) -march=x86-64 -mtune=generic -c $< -o $@   # (X170: it says what the processor is, so it runs on any)
+$(RT)/pa68platform.o: rt/c/pa68platform.c rt/c/pa68isa.h $(RT)/flags | $(RT)
+> $(CC) $(PA68_RT_CFLAGS) -c $< -o $@
+# (X170b, D105) the start check: compiled for the baseline whatever the build's level, linked into every program the
+# build makes and every program PA/68 compiles (the wrappers); it ends a run on a processor below the level with a
+# message before anything that may use the level runs (rt/c/pa68start.c; its floor: 3 for x86-64-v4, 2 for
+# x86-64-v3, 0 for a baseline build, where it passes every processor)
+$(RT)/pa68start.o: rt/c/pa68start.c rt/c/pa68isa.h $(RT)/flags | $(RT)
+> $(CC) $(PA68_RT_CFLAGS) -march=x86-64 -mtune=generic -DPA68_FLOOR=$(PA68_FLOOR) -DPA68_MARCH_NAME='"$(PA68_MARCH)"' -c $< -o $@
 # the generic caller of C functions for the reference interpreter (WP F): no dependency on the runtime, so the stage-0
 # interpreter links the object alone
 $(RT)/pa68ffi.o: rt/c/pa68ffi.c $(RT)/flags | $(RT)
@@ -244,8 +287,8 @@ check-native: $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68main.o $(RT)/pa68ho
 # its own library of C functions for what the C library lacks (tests/ffi/ffitest.c), which the programs of tests/ffi name
 # in a link pragmat and find through -L: on the four engines, the compiled ones with the optimiser too; the long double
 # values beyond binary64 on the engines that have the format (the reference engine from stage 1 on: check-fp-stage1)
-$(RT)/libpa68ffitest.so: tests/ffi/ffitest.c | $(RT)
-> $(CC) -std=gnu11 -O1 -g -shared -fPIC $< -o $@
+$(RT)/libpa68ffitest.so: tests/ffi/ffitest.c $(RT)/flags | $(RT)
+> $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -shared -fPIC $< -o $@
 FFI_FLAGS := --standard rt/prelude/standard.a68 -L $(RT)
 check-ffi: runtime $(S0)/pa68run $(S0)/pa68i $(RT)/libpa68ffitest.so
 > $(CC) $(PA68_CFLAGS) tests/native/ffi_test.c $(RT)/pa68ffi.o -lm -ldl -lpthread -rdynamic -o $(RT)/ffi_test && $(RT)/ffi_test
@@ -407,7 +450,7 @@ check-fp-stage1: stage1 $(RT)/libpa68ffitest.so
 # there, and the compiler that PA/68 built says that it cannot write its text, as the compiler of the bootstrap stage does
 # (the shim once more, under a name of this target's own: the limits check makes its own beside the other checks)
 > python3 tests/tools/run-check.py --engine $(S1)/pa68run --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/run/device_full.a68
-> $(CC) -std=gnu11 -O1 -shared -fPIC tests/native/shapewrites.c -o $(RT)/libshapewrites1.so
+> $(CC) -std=gnu11 -O1 $(PA68_ARCH) -shared -fPIC tests/native/shapewrites.c -o $(RT)/libshapewrites1.so
 > python3 tests/tools/cannotwrite-check.py --build $(O) --stage1 $(S1) --shim $(RT)/libshapewrites1.so
 # (X114) the tools that PA/68 built on files that tell no size and on a directory, as at the bootstrap stage
 > python3 tests/tools/unsized-check.py --build $(O) --stage1 $(S1)
@@ -689,8 +732,9 @@ install: all
 >   sed -e 's|@RTREL@|../lib/pa68|g' -e 's|@CC@|$(CC)|g' -e 's|@TARGET@|$(PA68_TARGET)|g' -e 's|@CFLAGS@|$(PA68_CFLAGS)|g' tools/$$w.in > $(PREFIX)/bin/$$w.new \
 >   && chmod 755 $(PREFIX)/bin/$$w.new && mv $(PREFIX)/bin/$$w.new $(PREFIX)/bin/$$w || exit 1; done
 > if [ -f $(S0)/cpu.tune ]; then install -m 644 $(S0)/cpu.tune $(PREFIX)/bin/; fi
-> install -m 644 $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68main.o $(PREFIX)/lib/pa68/
+> install -m 644 $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68main.o $(RT)/pa68start.o $(PREFIX)/lib/pa68/
 > install -m 644 rt/prelude/standard.a68 rt/prelude/ga68compat.a68 $(PREFIX)/share/pa68/prelude/
+> install -m 644 $(O)/share/pa68/level $(PREFIX)/share/pa68/
 > install -m 644 $(wildcard rt/lib/*.a68 rt/lib/*.a68.md) rt/lib/modules.index rt/lib/UNICODE-LICENSE.txt $(PREFIX)/share/pa68/lib/
 > install -m 644 skills/README.md $(PREFIX)/share/pa68/skills/
 > install -m 644 skills/pa68/SKILL.md $(PREFIX)/share/pa68/skills/pa68/
@@ -704,6 +748,10 @@ print-modules:
 # (X134) which of them are units of the standard environment, given with --standard
 print-standard:
 > @echo $(STANDARD_UNITS)
+# (X170b) the build's level, PA68_MARCH (the release packer asserts x86-64-v4)
+.PHONY: print-march
+print-march:
+> @echo $(PA68_MARCH)
 # sources compiled at once by a fixpoint check (six compiles each, the largest about 30 GiB)
 FIXPOINT_JOBS ?= 5
 STAGE1_PROGRAMS := pa68c pa68run pa68lex pa68ir
@@ -713,7 +761,7 @@ PA68_OPT ?= --opt
 stage1: $(addprefix $(S1)/,$(STAGE1_PROGRAMS))
 $(S1):
 > mkdir -p $@
-$(S1)/%: src/driver/%.a68 $(ALL_MODULES) $(S0)/pa68c $(S0)/pa68nc $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68main.o | $(S1)
+$(S1)/%: src/driver/%.a68 $(ALL_MODULES) $(S0)/pa68c $(S0)/pa68nc $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68main.o $(RT)/pa68start.o | $(S1)
 > $(S0)/pa68nc $(ALL_PRELUDES) $(PA68_OPT) $< -o $@
 check-fixpoint: $(S1)/pa68c $(S1)/pa68ir
 > python3 tests/tools/fixpoint-check.py --stage0 $(S0) --stage1 $(S1) --out $(S1)/fixpoint --jobs $(FIXPOINT_JOBS) --modules $(ALL_MODULES)
@@ -722,7 +770,7 @@ check-fixpoint: $(S1)/pa68c $(S1)/pa68ir
 S1C         := $(O)/stage1-c
 $(S1C):
 > mkdir -p $@
-$(S1C)/%: src/driver/%.a68 $(ALL_MODULES) $(S0)/pa68c $(S0)/pa68cc $(RT)/libpa68rt.a $(RT)/libpa68sys.a | $(S1C)
+$(S1C)/%: src/driver/%.a68 $(ALL_MODULES) $(S0)/pa68c $(S0)/pa68cc $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68start.o | $(S1C)
 > $(S0)/pa68cc $(ALL_PRELUDES) $(PA68_OPT) $< -o $@
 stage1-c: $(addprefix $(S1C)/,$(STAGE1_PROGRAMS))
 check-fixpoint-c: $(S1C)/pa68c $(S1C)/pa68ir
@@ -769,7 +817,7 @@ check-version: stage0 runtime
 # (`make fuzz`), which write beside it, follow that half in its lane.  The halves are to take about the same time: a
 # target is placed by what the halves take (V11: in a validation the first took 12 minutes and the second 6 until
 # check-lib went to the second).
-CHECKS_ONE := check-style check-version check-prelude check-generated check-dispatch check-limits check-start check-simd check-options check-skill check-codes check-writes check-ffi check-repl check-jit check-mcts check-dwarf check-purity check-fuzz
+CHECKS_ONE := check-style check-version check-prelude check-generated check-dispatch check-limits check-start check-level check-baseline check-options check-skill check-codes check-writes check-ffi check-repl check-jit check-mcts check-dwarf check-purity check-fuzz
 CHECKS_TWO := check-install check-lex check-boot check-syntax check-modes check-ident check-coerce check-operators check-scope check-effects check-ir check-run check-self check-c check-native check-native-run check-par check-modgen check-modlife check-sep check-gc check-fp check-opt check-lib
 check: $(CHECKS_ONE) $(CHECKS_TWO)
 check-one: $(CHECKS_ONE)
@@ -850,7 +898,7 @@ check-run: $(S0)/pa68run
 # run tests
 # (X76) how often a program asks the system to write: the finished lines of an output that is no terminal wait for a block
 check-writes: runtime $(S0)/pa68run
-> $(CC) -std=gnu11 -O1 -shared -fPIC tests/native/countwrites.c -o $(RT)/libcountwrites.so
+> $(CC) -std=gnu11 -O1 $(PA68_ARCH) -shared -fPIC tests/native/countwrites.c -o $(RT)/libcountwrites.so
 > for c in pa68nc pa68cc; do python3 tests/tools/writes-check.py --compiler "$(S0)/$$c --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" --shim $(RT)/libcountwrites.so || exit 1; done
 # (X151) and when it reads: a named pipe and the standard input by its name read line by line on every engine, a constituent beside a read that waits, a long file read in a window
 > python3 tests/tools/pipes-check.py --build $(O)
@@ -918,7 +966,7 @@ check-limits: stage0 runtime
 # files made for it (tests/native/hosttext_probe.a68, compiled by the bootstrap compiler with the module's objects),
 # and the calls of read of every program of the stage, counted before the C library (tests/native/countreads.c): no
 # text a byte a system call
-> $(CC) -std=gnu11 -O1 -shared -fPIC tests/native/countreads.c -o $(RT)/libcountreads.so
+> $(CC) -std=gnu11 -O1 $(PA68_ARCH) -shared -fPIC tests/native/countreads.c -o $(RT)/libcountreads.so
 > $(GA68) $(GA68FLAGS) -I$(S0) tests/native/hosttext_probe.a68 $(S0)/hosttext.o $(S0)/wholefile.o -o $(RT)/hosttext_probe
 > python3 tests/tools/reads-check.py --build $(O) --programs "$(PROGRAMS)" --probe $(RT)/hosttext_probe --shim $(RT)/libcountreads.so
 # (X114) a file that tells no size is read to its end and a directory is refused: every tool of the stage on the
@@ -941,7 +989,7 @@ check-limits: stage0 runtime
 # tests/native/shapewrites.c; the block itself asked directly by tests/native/wholefile_test.c); and the unit of a
 # position where a text ends (tests/tools/positions-check.py)
 > python3 tests/tools/toolcost-check.py --build $(O) --core "$(RT_PRELUDES) --runtime rt/core/rtcore.a68"
-> $(CC) -std=gnu11 -O1 -shared -fPIC tests/native/shapewrites.c -o $(RT)/libshapewrites.so
+> $(CC) -std=gnu11 -O1 $(PA68_ARCH) -shared -fPIC tests/native/shapewrites.c -o $(RT)/libshapewrites.so
 > $(CC) -std=gnu11 -O1 tests/native/wholefile_test.c $(S0)/wholefile.o -o $(RT)/wholefile_test
 > mkdir -p $(RT)/wholefile_test.d && $(RT)/wholefile_test $(RT)/wholefile_test.d
 > $(GA68) $(GA68FLAGS) -I$(S0) tests/native/hosttext_put_probe.a68 $(S0)/hosttext.o $(S0)/wholefile.o -o $(RT)/hosttext_put_probe
@@ -950,13 +998,57 @@ check-limits: stage0 runtime
 > python3 tests/tools/positions-check.py --compiler "$(S0)/pa68c --standard rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68
 # (X92) the overview of the switches (doc/options.md) against the drivers: which tool takes which switch, the names of
 # the checks, the tuning items, the processors and targets, both ways; and the document's command lines run as they stand
-# (X170) the runtime's vector kernels: the processor's vector level (the decision from cpuid's words and XCR0, this
-# machine against /proc/cpuinfo, PA68_ISA lowering it), and the instructions of the objects that must run on any x86-64
-# processor (tests/tools/baseline-check.py, first on objects compiled here)
-check-simd: runtime
+# (X170, X170b) the processor's level: its decision from cpuid's words and XCR0, this machine against /proc/cpuinfo,
+# PA68_ISA lowering it (tests/native/isa_test.c); the instructions of every object and program of the build and of an
+# installation made from it against the build's level, function by function, but where a rule of BASELINE_RULES
+# says why (tests/tools/baseline-check.py, first on objects compiled here for each level); and the start check of
+# every program under PA68_ISA (tests/tools/floor-check.py)
+# Where a function of a build may hold instructions beyond the build's level, or must stay below it, and why (the first
+# rule a name matches decides):
+#   pa_start_...: the start check (rt/c/pa68start.c), which runs on any processor: level 0 in every build;
+#   compiler_builtins' fma_with_fma4 and fmaf_with_fma4: Rust's standard library, shipped for the baseline, takes
+#     AMD's FMA4 forms of fma and fmaf only where cpuid announces FMA4 (select_once in libm's arch/x86/fma.rs), an
+#     extension of no level;
+# and in a baseline build
+#   memchr's AVX2 searches (memchr::arch::x86_64::avx2, in the standard library's backtraces) and compiler_builtins'
+#     fma_with_fma and fmaf_with_fma: the same library takes them only where cpuid announces AVX2 or FMA
+#   and the functions of the C toolchains' own static libraries (libgcc, the start files) in a linked program are the
+#     system's, made for the system's level, and are counted apart (Ubuntu 26.04 builds them, as its C library, for
+#     x86-64-v3: a build for a lower level is made on the system it is for)
+#   XGETBV (x86-64-v3's: the system's word OSXSAVE) in the functions that test the processor with cpuid before they
+#     ask it, in every build: the start check, the decision of the platform record (rt/c/pa68isa.h, inlined into
+#     pa_isa_fill) and Rust's _xgetbv, which std_detect calls only behind its own test (the review of X170, F4)
+BASELINE_RULES := --level '0=^pa_start_' --level '4=compiler_builtins.*fmaf?_with_fma4$$'
+BASELINE_RULES += --guard '^pa_start_check$$' --guard '^pa_isa_fill$$' --guard 'core_arch3x865xsave7__xgetbv'
+BASELINE_TOOLCHAIN := --toolchain "$(CC)" --toolchain "$(GA68)"
+ifeq ($(PA68_FLOOR),0)
+BASELINE_RULES += --level '2=6memchr4arch6x86_644avx2' --level '2=compiler_builtins.*fmaf?_with_fma$$'
+endif
+check-level: runtime stage0 $(RT)/libpa68ffitest.so
 > $(CC) $(PA68_CFLAGS) tests/native/isa_test.c -o $(RT)/isa_test
 > $(RT)/isa_test
-> python3 tests/tools/baseline-check.py --self-test --cc "$(CC)" --object $(RT)/pa68platform.o
+> python3 tests/tools/baseline-check.py --self-test --cc "$(CC)" --floor $(PA68_FLOOR) $(BASELINE_RULES) $(BASELINE_TOOLCHAIN) \
+>   --object $(RT)/libpa68rt.a --object $(RT)/libpa68sys.a --object $(RT)/pa68main.o --object $(RT)/pa68host.o --object $(RT)/pa68start.o \
+>   --object $(S0)/ownstack.o --object $(S0)/wholefile.o --object $(RT)/libpa68ffitest.so $(addprefix --object $(S0)/,$(PROGRAMS))
+> python3 tests/tools/baseline-check.py --floor $(PA68_FLOOR) $(BASELINE_RULES) $(BASELINE_TOOLCHAIN) --install "$(MAKE)" --build $(O)
+> python3 tests/tools/opscan.py --self-test --floor $(PA68_FLOOR) $(BASELINE_RULES) $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68main.o \
+>   $(RT)/pa68host.o $(RT)/pa68start.o $(S0)/ownstack.o $(S0)/wholefile.o $(wildcard $(S0)/*.o)
+> grep -qxF '$(PA68_MARCH)' $(O)/share/pa68/level || { echo "$(O)/share/pa68/level does not say $(PA68_MARCH)"; exit 1; }
+> python3 tests/tools/floor-check.py --build $(O) --floor $(PA68_FLOOR) --programs "$(PROGRAMS)" --keep $(RT)/floor --remake "$(MAKE)"
+> python3 tests/tools/baseline-check.py --floor $(PA68_FLOOR) $(BASELINE_RULES) $(BASELINE_TOOLCHAIN) --object $(RT)/floor/hello.n --object $(RT)/floor/hello.c
+# (X170b) a build of the tree for every level below this one's, beside it (PA68_MARCH=x86-64-v3 in $(O)/x86-64-v3,
+# x86-64 in $(O)/x86-64), side by side, and its check-level: no instruction beyond its level but where BASELINE_RULES
+# says why, its start check passes its own level.  Programs run here say nothing of an older processor: the scan is
+# the judge; floor-check.py says first whether the list is every level below this one.  The lower builds' whole
+# checks are configurations of the nightly matrix
+LOWER_LEVELS := $(if $(filter 3,$(PA68_FLOOR)),x86-64-v3 x86-64,$(if $(filter 2,$(PA68_FLOOR)),x86-64,))
+check-baseline:
+> python3 tests/tools/floor-check.py --floor $(PA68_FLOOR) --lower "$(LOWER_LEVELS)"
+> @[ -n "$(LOWER_LEVELS)" ] || echo "check-baseline: this build is made for the baseline; its check-level is the check"
+> @for m in $(LOWER_LEVELS); do ( $(MAKE) -j8 O=$(O)/$$m PREREQ=$(PREREQ) PA68_MARCH=$$m check-level > $(O)/check-level-$$m.log 2>&1; \
+>   echo $$? > $(O)/check-level-$$m.status ) & done; wait; st=0; \
+>   for m in $(LOWER_LEVELS); do grep -E '^(isa|baseline|floor):|FAIL' $(O)/check-level-$$m.log; s=$$(cat $(O)/check-level-$$m.status); \
+>   echo "check-baseline: the build for $$m: status $$s ($(O)/check-level-$$m.log)"; [ "$$s" = 0 ] || st=1; done; exit $$st
 check-options: stage0 runtime
 > python3 tests/tools/options-check.py --build $(O) --doc doc/options.md
 # (X133, D84) the published skill for Claude sessions that write ALGOL 68 with PA/68 (skills/pa68, skills/README.md): its
