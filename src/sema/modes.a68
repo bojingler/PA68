@@ -499,7 +499,8 @@ DEF
     INT format_mode = new_mode (t, mk_struct, 0, 0, 3, 0), file_mode = new_mode (t, mk_file, 0, 0, 0, 0); # 9 10 (the fields of FORMAT follow) #
     INT channel_mode = new_mode (t, mk_channel, 0, 0, 0, 0);                                     # 11 #
     INT string_mode = new_mode (t, mk_row, 0, nk OF t + 1, 1, 1); add_kid (t, char_mode, 0);     # 12 #
-    INT compl_mode = new_mode (t, mk_struct, 0, nk OF t + 1, 2, 0); add_kid (t, real_mode, symbol ("re")); add_kid (t, real_mode, symbol ("im"));  # 13 #
+    INT re_sym = symbol ("re"), im_sym = symbol ("im");   # (X173c) once: the fields of every complex mode #
+    INT compl_mode = new_mode (t, mk_struct, 0, nk OF t + 1, 2, 0); add_kid (t, real_mode, re_sym); add_kid (t, real_mode, im_sym);  # 13 #
     INT ref_int = new_mode (t, mk_ref, 0, nk OF t + 1, 1, 0); add_kid (t, int_mode, 0);         # 14 #
     INT sema_mode = new_mode (t, mk_struct, 0, nk OF t + 1, 1, 0); add_kid (t, ref_int, symbol ("F"));  # 15 #
     (shareable OF t)[error_mode] := FALSE; (shareable OF t)[format_mode] := FALSE; (shareable OF t)[file_mode] := FALSE;
@@ -578,10 +579,17 @@ DEF
       (word = "STRING" | string_mode |: word = "COMPL" | compl_mode |: word = "BITS" | bits_mode
        |: word = "BYTES" | bytes_mode |: word = "SEMA" | sema_mode |: word = "FILE" | file_mode
        |: word = "CHANNEL" | channel_mode |: word = "FORMAT" | format_mode | 0);
+    # (X173c) what standard_indicant answers for a symbol, asked once (it depends on the spelling alone): -1 before #
+    INT nsym = UPB symbols;
+    [1 : nsym] INT std_answer; FOR s TO nsym DO std_answer[s] := -1 OD;
+    PROC standard_of = (INT s) INT:
+      IF s < 1 OR s > nsym THEN standard_indicant (symbols[s])   # (what is no symbol fails there, as it did) #
+      ELSE (std_answer[s] < 0 | std_answer[s] := standard_indicant (symbols[s])); std_answer[s]
+      FI;
     # (the standard modes are symbols of the language, as INT is, and no mode indication a program may define: RR 4.2.1.b,
        10.2.2; `MODE COMPL = STRUCT (INT a, b)` took the place of the standard mode in its range) #
     FOR d TO ndecl DO
-      IF (decl_sym[d] > 0 | standard_indicant (symbols[decl_sym[d]]) /= 0 | FALSE) THEN   # (a broken declaration has no indication) #
+      IF (decl_sym[d] > 0 | standard_of (decl_sym[d]) /= 0 | FALSE) THEN   # (a broken declaration has no indication) #
         error (decl_node[d], "E-MODE-141", symbols[decl_sym[d]] + " is a mode of the language and cannot be declared (RR 4.2.1.b)")
       FI
     OD;
@@ -602,14 +610,14 @@ DEF
             IF m /= 0 THEN
               IF aux OF nd /= 0 THEN error (n, "E-MODE-101", "LONG or SHORT applies to no declared mode") FI;
               m
-            ELSE INT s = standard_indicant (symbols[sym OF nd]);
+            ELSE INT s = standard_of (sym OF nd);
                  IF s = 0 THEN error (n, "E-ID-1", "mode indication " + symbols[sym OF nd] + " is not declared" + library_hint (symbols[sym OF nd])); error_mode   # (X165) #
                  ELIF aux OF nd = 0 THEN s
                  ELIF s = bits_mode THEN sized (mk_bits, aux OF nd)
                  ELIF s = bytes_mode THEN intern_bytes (t, aux OF nd)
                  ELIF s = compl_mode THEN
                    INT r = sized (mk_real, aux OF nd);
-                   INT c = new_mode (t, mk_struct, 0, nk OF t + 1, 2, 0); add_kid (t, r, symbol ("re")); add_kid (t, r, symbol ("im")); c
+                   INT c = new_mode (t, mk_struct, 0, nk OF t + 1, 2, 0); add_kid (t, r, re_sym); add_kid (t, r, im_sym); c
                  ELSE error (n, "E-MODE-101", "LONG or SHORT applies to no such mode"); error_mode
                  FI
             FI
@@ -703,8 +711,34 @@ DEF
             FI;
             s
       END;
+    COMMENT (X173c) a hash of a mode's key in a round of refine, from what the key is made of and not from its text (a
+      text would be copied at the bootstrap stage to be read): the head that head_key spells (kind, size, flags, the
+      number of children of what is no union, the selectors of a structure's fields) and, where the children
+      count, the mode's class and the classes of its children in their order (a union's, a set, are left out).  Two
+      modes with one key have one hash; which keys share a chain decides nothing, for a key is compared with the keys
+      of its chain by its text COMMENT
+    PROC key_hash_of = (INT m, BOOL with_children) INT:
+      BEGIN ModeEntry e = modes[m];
+            INT h := ABS kind OF e;
+            h := (h * 31 + ABS size OF e) MOD 65536;
+            h := (h * 31 + ABS flags OF e) MOD 65536;
+            h := (h * 31 + (kind OF e = mk_union | 0 | ABS count OF e)) MOD 65536;
+            IF kind OF e = mk_struct THEN
+              FOR c FROM first OF e TO first OF e + nkids (m) - 1 DO h := (h * 31 + ABS kid_syms[c]) MOD 65536 OD
+            FI;
+            IF with_children THEN
+              h := (h * 31 + ABS class[m]) MOD 65536;
+              IF kind OF e /= mk_union THEN   # (a union's key holds its children's classes as a set: they are left out here) #
+                FOR c FROM first OF e TO first OF e + nkids (m) - 1 DO h := (h * 31 + ABS class[kids[c]]) MOD 65536 OD
+              FI
+            FI;
+            h MOD 4096
+      END;
     PROC refine = (BOOL with_children) INT:
       BEGIN FLEX [1 : 0] STRING keys; INT nkeys := 0; [1 : nm] INT newclass;
+            # (X173c) the keys of this round chained by key_hash_of: key_head[hash], then key_next #
+            [0 : 4095] INT key_head; FOR h FROM 0 TO 4095 DO key_head[h] := 0 OD;
+            [1 : nm] INT key_next;
             FOR m TO nm DO
               IF class[m] = 0 THEN newclass[m] := 0
               ELSE STRING key := head_key (m);
@@ -720,11 +754,13 @@ DEF
                        FOR c FROM first OF modes[m] TO first OF modes[m] + nkids (m) - 1 DO key +:= ":" + whole (class[kids[c]], 0) OD
                      FI
                    FI;
-                   INT found := 0;
-                   FOR q TO nkeys WHILE found = 0 DO IF keys[q] = key THEN found := q FI OD;
+                   INT key_hash = key_hash_of (m, with_children);
+                   INT found := 0, q := key_head[key_hash];
+                   WHILE (q /= 0 | found = 0 | FALSE) DO IF keys[q] = key THEN found := q FI; q := key_next[q] OD;
                    IF found = 0 THEN
                      IF nkeys = UPB keys THEN [1 : 2 * UPB keys + 64] STRING bigger; bigger[1 : nkeys] := keys[1 : nkeys]; keys := bigger FI;
-                     keys[nkeys +:= 1] := key; found := nkeys
+                     keys[nkeys +:= 1] := key; found := nkeys;
+                     key_next[found] := key_head[key_hash]; key_head[key_hash] := found
                    FI;
                    newclass[m] := found
               FI
@@ -743,14 +779,18 @@ DEF
     PROC yin = (INT m) BOOL: BEGIN INT k = kind OF modes[m]; k = mk_ref OR k = mk_proc OR k = mk_fut END;
     PROC yang = (INT m) BOOL: BEGIN INT k = kind OF modes[m]; k = mk_struct OR (k = mk_proc AND count OF modes[m] > 1) END;
     REF FLEX [] BOOL well_formed = well_formed OF t;
-    [1 : nm] INT mark;
+    # (X173c) a mark counts only where mark_gen holds the number of the call that set it: a mark of an earlier call
+      reads as none, which is what clearing every mode's mark before each call made of it #
+    [1 : nm] INT mark, mark_gen; FOR m TO nm DO mark_gen[m] := 0 OD; INT gen := 0;
     PROC cycle_avoiding = (INT start, BOOL avoid_yin) BOOL:
-      BEGIN FOR m TO nm DO mark[m] := 0 OD;
+      BEGIN gen +:= 1;
+            PROC mark_of = (INT m) INT: (mark_gen[m] = gen | mark[m] | 0);
+            PROC set_mark = (INT m, INT v) VOID: BEGIN mark[m] := v; mark_gen[m] := gen END;
             PROC visit = (INT m) BOOL:
-              IF m = start AND mark[m] = 1 THEN TRUE
-              ELIF mark[m] /= 0 THEN FALSE
-              ELIF (avoid_yin | yin (m) | yang (m)) AND m /= start THEN mark[m] := 2; FALSE
-              ELSE mark[m] := 1; BOOL found := FALSE;
+              IF m = start AND mark_of (m) = 1 THEN TRUE
+              ELIF mark_of (m) /= 0 THEN FALSE
+              ELIF (avoid_yin | yin (m) | yang (m)) AND m /= start THEN set_mark (m, 2); FALSE
+              ELSE set_mark (m, 1); BOOL found := FALSE;
                    FOR c FROM first OF modes[m] TO first OF modes[m] + nkids (m) - 1 WHILE NOT found DO found := visit (kids[c]) OD;
                    found
               FI;
