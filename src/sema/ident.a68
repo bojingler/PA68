@@ -57,12 +57,38 @@ DEF
 
     # ---- the range stack: declarations in force, innermost last ---- #
     FLEX [1 : 0] INT stack; INT sp := 0;        # decl indices #
+    # (X173e) per position the next lower position of a declaration of the same symbol, 0 for none; per symbol its
+      highest position, 0 for none; the capacity of the two rows #
+    FLEX [1 : 0] INT below_same; INT stack_cap := 0;
+    INT nsym = UPB symbols;
+    [0 : nsym] INT sym_top; FOR s FROM 0 TO nsym DO sym_top[s] := 0 OD;
+    PROC push_decl = (INT d) VOID:   # the declaration d onto the stack, on top of its symbol's chain #
+      BEGIN IF sp = stack_cap THEN
+              [1 : 2 * stack_cap + 256] INT bigger, lower; bigger[1 : sp] := stack[1 : sp]; FOR q TO sp DO lower[q] := below_same[q] OD;
+              stack := bigger; below_same := lower; stack_cap := 2 * stack_cap + 256
+            FI;
+            INT s = sym OF decls[d];
+            stack[sp +:= 1] := d; below_same[sp] := sym_top[s]; sym_top[s] := sp
+      END;
     INT range_cap := 4096; REF [] INT range_mark := HEAP [1 : range_cap] INT; INT depth := 0;  # stack height at the start of each range; grows, never drops #
     PROC push_range = VOID:
       BEGIN IF depth = range_cap THEN REF [] INT bigger = HEAP [1 : 2 * range_cap] INT; FOR q TO depth DO bigger[q] := range_mark[q] OD; range_mark := bigger; range_cap *:= 2 FI;
             depth +:= 1; range_mark[depth] := sp
       END;
-    PROC pop_range = VOID: BEGIN sp := range_mark[depth]; depth -:= 1 END;
+    PROC pop_range = VOID:   # (X173e) every position popped leaves its symbol's chain #
+      BEGIN FOR q FROM sp BY -1 TO range_mark[depth] + 1 DO sym_top[sym OF decls[stack[q]]] := below_same[q] OD;
+            sp := range_mark[depth]; depth -:= 1
+      END;
+    # (X173e) the positions of the declarations of sym in the innermost range, increasing, in same_buf[1 : n]; yields n #
+    REF [] INT same_buf := HEAP [1 : 64] INT; INT same_cap := 64;
+    PROC same_in_range = (INT sym) INT:
+      BEGIN INT n := 0, q := sym_top[sym];
+            WHILE (q /= 0 | q > range_mark[depth] | FALSE) DO n +:= 1; q := below_same[q] OD;
+            IF n > same_cap THEN same_cap := 2 * n; same_buf := HEAP [1 : same_cap] INT FI;
+            q := sym_top[sym];
+            FOR k FROM n BY -1 TO 1 DO same_buf[k] := q; q := below_same[q] OD;
+            n
+      END;
     COMMENT whether a value of the mode x is firmly coerced to the mode y: by dereferencing and deproceduring to y itself,
       or to a mode y is united from (RR 6.1.1.A: firm is meek and united).  Two operators of one symbol whose operand modes
       are related in this way, one to the other, are not independent (RR 7.1.1.d with 7.3.1): a formula could mean either.
@@ -166,8 +192,7 @@ DEF
       IF (node > 0 | predeclared[node] /= 0 | FALSE) THEN
         # (M2d) made when its module was announced: taken up again where the module's text is walked, and nothing is told twice #
         INT d = predeclared[node];
-        IF sp = UPB stack THEN [1 : 2 * UPB stack + 256] INT bigger; bigger[1 : sp] := stack[1 : sp]; stack := bigger FI;
-        stack[sp +:= 1] := d;
+        push_decl (d);
         d
       ELSE declare_new (kind, sym, node, mode)
       FI;
@@ -177,17 +202,18 @@ DEF
             IF kind = dk_module THEN SKIP   # (two modules of one indication in a range: E-MOD-12, told where the modules are announced) #
             ELIF sym = 0 THEN SKIP   # (X156) a declaration that the parser found no indication for (E-SYN-53, E-MOD-1, E-SYN-14): nothing to compare #
             ELIF kind /= dk_operator THEN
-              FOR q FROM range_mark[depth] + 1 TO sp DO
-                Decl d = decls[stack[q]];
-                IF sym OF d = sym AND kind OF d /= dk_operator THEN
+              INT n = same_in_range (sym);
+              FOR k TO n DO
+                Decl d = decls[stack[same_buf[k]]];
+                IF kind OF d /= dk_operator THEN
                   error (node, "E-ID-3", symbols[sym] + " is declared twice in the same range")
                 FI
               OD
             ELSE
-              BOOL said := FALSE;
-              FOR q FROM range_mark[depth] + 1 TO sp WHILE NOT said DO
-                Decl d = decls[stack[q]];
-                IF (sym OF d = sym AND kind OF d = dk_operator | operators_related (mode OF d, mode) | FALSE) THEN
+              BOOL said := FALSE; INT n = same_in_range (sym);
+              FOR k TO n WHILE NOT said DO
+                Decl d = decls[stack[same_buf[k]]];
+                IF (kind OF d = dk_operator | operators_related (mode OF d, mode) | FALSE) THEN
                   error (node, "E-ID-7", "operator " + symbols[sym] + " is declared twice in the same range for operands that are firmly related: a formula could mean either");
                   said := TRUE
                 FI
@@ -197,15 +223,15 @@ DEF
             decls[ndecl +:= 1] := (kind, sym, node, mode, depth);
             IF ndecl > flag_cap THEN REF [] INT f2 = HEAP [1 : 2 * flag_cap] INT; FOR q TO ndecl - 1 DO f2[q] := decl_flag[q] OD; decl_flag := f2; flag_cap *:= 2 FI;
             decl_flag[ndecl] := 0;
-            IF sp = UPB stack THEN [1 : 2 * UPB stack + 256] INT bigger; bigger[1 : sp] := stack[1 : sp]; stack := bigger FI;
-            stack[sp +:= 1] := ndecl;
+            push_decl (ndecl);
             ndecl
       END;
-    PROC lookup = (INT sym, BOOL want_label) INT:   # innermost declaration of sym, 0 when none #
-      BEGIN INT found := 0;
-            FOR q FROM sp BY -1 TO 1 WHILE found = 0 DO
+    PROC lookup = (INT sym, BOOL want_label) INT:   # innermost declaration of sym, 0 when none (X173e: down its chain) #
+      BEGIN INT found := 0, q := sym_top[sym];
+            WHILE (q /= 0 | found = 0 | FALSE) DO
               Decl d = decls[stack[q]];
-              IF sym OF d = sym AND kind OF d /= dk_operator AND (kind OF d = dk_label) = want_label THEN (seen (stack[q]) | found := stack[q]) FI
+              IF kind OF d /= dk_operator AND (kind OF d = dk_label) = want_label THEN (seen (stack[q]) | found := stack[q]) FI;
+              q := below_same[q]
             OD;
             found
       END;
@@ -437,10 +463,7 @@ DEF
                 FI
               FI
             OD;
-            IF NOT have THEN
-              IF sp = UPB stack THEN [1 : 2 * UPB stack + 256] INT bigger; bigger[1 : sp] := stack[1 : sp]; stack := bigger FI;
-              stack[sp +:= 1] := d
-            FI
+            IF NOT have THEN push_decl (d) FI
       END;
     PROC import = (INT access, BOOL of_module_text) VOID:
       IF (access = 0 | FALSE | kind OF nodes[access] = nk_access) THEN
@@ -505,10 +528,12 @@ DEF
       # visible operator declarations with this symbol, innermost first #
       BEGIN INT sy = sym OF nodes[n]; cand_first[n] := ncand + 1; INT n_cands := 0;
             INT at := depth;   # the depth of the range the stack position q lies in #
-            FOR q FROM sp BY -1 TO 1 DO
+            INT q := sym_top[sy];   # (X173e) the declarations of sy, innermost first #
+            WHILE q /= 0 DO
               WHILE (at > 1 | range_mark[at] >= q | FALSE) DO at -:= 1 OD;
               Decl d = decls[stack[q]];
-              IF (kind OF d = dk_operator AND sym OF d = sy | seen (stack[q]) | FALSE) THEN add_candidate (stack[q], at); n_cands +:= 1 FI
+              IF (kind OF d = dk_operator | seen (stack[q]) | FALSE) THEN add_candidate (stack[q], at); n_cands +:= 1 FI;
+              q := below_same[q]
             OD;
             cand_count[n] := n_cands;
             walk_children (n)
