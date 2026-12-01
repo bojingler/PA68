@@ -47,7 +47,6 @@ decision D105; the packages of 0.1.0 to 0.3.0 need x86-64-v3, the level the buil
 - `REAL` values kept in vector registers by the native emitter where it pays.
 - The `VEC` layer: the collector's domains, allocation with the table of sites, attaching (`--vec`, `PA68_VEC`),
   `pa68devices`, `--vec-memory`, simulated devices, the library's offers. No real device in 0.4.0.
-- The front end's lookups by index (the cost hunt: a third of a compilation's time on the prelude).
 - The pages that `establish` is given wait for the owner's reading (`spec/manifest.md` names them until then).
 
 ### `VEC` towards Beta 1 (decisions D87 to D90; `spec/vec.md`)
@@ -104,6 +103,13 @@ One to three lines each, what is open and where its details are. What has been d
   applied inside, is refused (`E-EFF-4`: it needs a copy of the bound's routine inside the body); a `DPAR` unit that is
   a routine text, rowed where rows of pure routines are wanted, is `E-MODE-110`.
 - A chain of two hundred structure modes, each holding a name of the next, costs a native compilation 11 GB.
+- The front end's scans that X173 left (`doc/validation.md`): the lexer compares a bold word with every reserved
+  word, and the identification every two operators of one symbol in a range (`E-ID-7`: one operator declared
+  for 12 000 operand modes takes the bootstrap stage's front end 8.5 s, for 3 000 0.6 s).
+- A brief conformity clause whose out part is a conformity alternative (`(u | (REAL r): ROUND r | (INT i): i)`) passes
+  the front end and ends in the lowering's `E-IR-3`. Behind `E-MODE-2` for a mode not well formed through a flexible
+  row (`STRUCT (M0 f0, FLEX [1 : 0] M0 f1)`) the lowering runs on for gigabytes and aborts; `OP ( )` ends the skeleton
+  on an index guarded by `AND`.
 
 ### Modules (`spec/modules.md` section 10 has the list)
 

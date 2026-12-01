@@ -1,0 +1,4 @@
+indicant_thrice.a68:8:12: error E-SYN-39: THRICE is declared as a mode indication and as an operator in the same range
+indicant_thrice.a68:9:14: error E-SYN-39: mode indication THRICE is declared twice in the same range
+indicant_thrice.a68:14:14: error E-SYN-39: AGAIN is declared as a mode indication and as an operator in the same range
+indicant_thrice.a68:15:14: error E-SYN-39: the priority of AGAIN is declared twice in the same range

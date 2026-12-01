@@ -232,10 +232,18 @@ DEF
     COMMENT a bold word is declared once in a range as a mode indication, and its priority once; a mode indication is not an
       operator of the same range too (RR 4.8.1.a with 7.1.1.c, d and the remarks behind them: a mode indication is
       independent of no other property with its word).  Operators may be declared several times (they overload).
-      The first of two declarations was taken and nothing said COMMENT
-    FOR i FROM 2 TO ninds DO
+      The first of two declarations was taken and nothing said.  (X173g) An indicant is compared with the indicants
+      before it of its own symbol and range: they are chained by a hash of the pair in the order of the table
+      (pair_head, pair_next), and an indicant enters its chain behind its own walk COMMENT
+    INT npair = (INT n := 64; WHILE n < 2 * ninds DO n *:= 2 OD; n);
+    [0 : npair - 1] INT pair_head, pair_last; [1 : ninds] INT pair_next;
+    FOR h FROM 0 TO npair - 1 DO pair_head[h] := pair_last[h] := 0 OD;
+    INT q := 0;   # (the walk's place: a variable declared in the loop's body costs the bootstrap stage a frame's worth of stack every turn) #
+    FOR i TO ninds DO
       Indicant a = inds[i]; BOOL said := FALSE;
-      FOR q TO i - 1 WHILE NOT said DO
+      INT h = ((ABS (sym OF a) MOD npair) * 31 + ABS (range OF a)) MOD npair;
+      q := pair_head[h];
+      WHILE (q /= 0 | NOT said | FALSE) DO
         Indicant b = inds[q];
         IF sym OF b = sym OF a AND range OF b = range OF a THEN
           IF role OF a = role_mode AND role OF b = role_mode THEN
@@ -245,8 +253,12 @@ DEF
           ELIF prio OF a > 0 AND prio OF b > 0 THEN
             error (tok OF a, "E-SYN-39", "the priority of " + symbols[sym OF a] + " is declared twice in the same range"); said := TRUE
           FI
-        FI
-      OD
+        FI;
+        q := pair_next[q]
+      OD;
+      pair_next[i] := 0;
+      IF pair_last[h] = 0 THEN pair_head[h] := i ELSE pair_next[pair_last[h]] := i FI;
+      pair_last[h] := i
     OD;
     (match, range_of, ranges[1 : nranges], inds[1 : ninds], diags[1 : ndiag])
   END;

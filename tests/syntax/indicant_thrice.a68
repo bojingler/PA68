@@ -1,0 +1,18 @@
+COMMENT
+  A bold word declared three times in one range, as a mode, as an operator and as a mode again: each later
+  declaration is told against the first earlier one of its range that it clashes with, in the order of the text
+  (the skeleton's E-SYN-39 check, X173g).
+COMMENT
+BEGIN
+  BEGIN MODE Thrice = INT;
+        OP Thrice = (INT a) INT: a;
+        MODE Thrice = REAL;
+        SKIP
+  END;
+  BEGIN PRIO Again = 5;
+        OP Again = (INT a, b) INT: a + b;
+        MODE Again = BOOL;
+        PRIO Again = 6;
+        SKIP
+  END
+END

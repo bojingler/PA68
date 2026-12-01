@@ -7,6 +7,20 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-01
 
+- **X173a**: the parser's `role_of` and `prio_of` find the indicants of a bold word in a range by a chain per symbol and
+  range, in the order of the table, where they scanned every indicant of the compilation for every range around it.
+- **X173b**: the coercer's carriers of a balance are chained per balance (`settle_carriers`, the sinking pass).
+- **X173c**: the mode pass looks up `re` and `im` once, keeps `standard_indicant`'s answer per symbol, chains the keys
+  of a round of `refine` by a hash of their parts and marks `cycle_avoiding` by generation.
+- **X173d**: `find_or_add` and `intern_row` walk chains by the head and the fields' selectors (and, behind the mode
+  pass, the children's canonical modes) where they scanned every mode.
+- **X173e**: the identification's stack keeps a chain per symbol: `identify_formula`, `lookup` and the checks of
+  `declare_new` walk it.
+- **X173f**: `find_declared` walks a chain of the mode declarations of its symbol and range.
+- **X173g**: the skeleton compares an indicant with the earlier ones of its symbol and range only (`E-SYN-39`), where
+  it compared every two indicants of the compilation. Together with X173a to f: every pass's dump is what it was, the
+  compiler on itself at stage 1 34 to 36 % faster, a compilation of one line at stage 0 29 to 31 %;
+  `tests/tools/lookupcost-check.py` (in `make check-limits`) bounds how the front end's time grows with a program.
 - **X171a** `4570b1e`: maps packed by the native emitter (change V3 of 0.4.0). `OPT.map_classes` marks the `FOR` loops whose turns
   are independent; the new module `AMDMAPS` writes a fast path in front of each, in SSE2, AVX2 or AVX-512 by the
   level (`--cpu`: `x86-64`, `x86-64-v3`, `x86-64-v4`, `generic-v4`, `zen5`; `generic` is the build's level), with the

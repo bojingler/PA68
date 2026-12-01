@@ -1,0 +1,43 @@
+packet @6:1
+  serial @6:1
+    closed @6:1
+      serial #2 @7:3
+        closed @7:3
+          serial #2 @7:9
+            declarations @7:9
+              mode-decl THRICE @7:14
+                INT @7:23
+            declarations @8:9
+              op-decl THRICE @8:12
+                routine #1 @8:21
+                  param a @8:26
+                    INT @8:22
+                  INT @8:29
+                  id a @8:34
+                - @8:35
+            declarations @9:9
+              mode-decl THRICE @9:14
+                REAL @9:23
+            SKIP @10:9
+        closed @12:3
+          serial #2 @12:9
+            declarations @12:9
+              prio-decl AGAIN #5 @12:14
+            declarations @13:9
+              op-decl AGAIN @13:12
+                routine #2 @13:20
+                  param a @13:25
+                    INT @13:21
+                  param b @13:28
+                    INT @13:21
+                  INT @13:31
+                  dyadic + #6 @13:38
+                    id a @13:36
+                    id b @13:40
+                - @13:41
+            declarations @14:9
+              mode-decl AGAIN @14:14
+                BOOL @14:22
+            declarations @15:9
+              prio-decl AGAIN #6 @15:14
+            SKIP @16:9

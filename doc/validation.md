@@ -270,6 +270,43 @@ How the checks themselves behave (the rules a new check keeps, 2026-11-11):
 
   What a compilation still asks is in the roadmap ("What X99 leaves"): the largest part is the linked program and
   the results of the passes, given as values to every pass.
+- What the front end's lookups cost as a program grows (X173). The parser, the mode pass, the identification and the
+  coercer answered their questions by scans of every entry of the compilation, the standard prelude's included: the
+  indicants of a bold word for every range around it, the mode declarations of an indication likewise, every two
+  indicants for a word declared twice in a range, every mode at every interning, every key of a round of the mode
+  equivalence, the marks of every mode before each test of well-formedness, every declaration in force for a formula's
+  operator or an identifier, every carrier for a balance. They follow chains of their key now, kept in the order of
+  the tables, so that a walk meets the entries the scan met, in the order it met them, and makes the scan's tests: the
+  answers are the same, and every pass's dump is byte for byte what it was over the corpora, the tests, generated
+  programs, their mutants and broken texts, and so are the compiler's own texts. The key is what one lookup asks: a
+  bold word's indicants and an indication's mode declarations are chained by the pair of the symbol and the range (by
+  the symbol alone, a word declared in many sibling ranges cost more than the scan). A chain whose key could change
+  while the table changes is keyed by what does not: the interning's chains hold a mode's head (a union's without its
+  number of children, which changes as unions are flattened) and its fields' selectors during the mode pass, and the
+  canonical modes of all its children as well behind it, when no canonical mode changes any more (with the first
+  child's alone, every routine whose first parameter is an `INT` lay in one chain); `refine`'s keys are hashed by
+  their parts, every field's selector among them, not by their text (the bootstrap stage would copy the text to read
+  it, a tenth of a megabyte more of every compilation). Which keys share a chain of a hash decides nothing, for a walk
+  tests the key of every entry. In the text the bootstrap compiler compiles, a variable declared in the body of a loop
+  costs a frame's worth of stack at every turn until the routine returns: a walk's place is declared before its loop.
+
+  Times of the front end's work as the bootstrap stage and stage 1 do it (user and system seconds, the least of five
+  runs (three for the compiler on itself), the range over placements of the tools' text: X173's table in its commit
+  message): a program of one line at stage 0 29 to 31 % faster through C (0.26 s to 0.18 s) and 22 % natively; the
+  reference interpreter on it 35 to 36 % at stage 0 and 52 to 54 % at stage 1; the compiler on itself 23 to 27 % at
+  stage 0 (6.40 s to 4.84 s) and 34 to 36 % at stage 1 (12.64 s to 8.20 s); a program with eight modules found 20 % at
+  stage 0 and 37 to 38 % at stage 1; the sessions on twelve inputs, which compile the whole session for every input,
+  21 to 32 % interpreting and 19 to 26 % compiled.
+
+  `tests/tools/lookupcost-check.py` (in `make check-limits`) keeps it so. It generates programs of eight shapes
+  (operators with their priorities and formulas deep in ranges, balances in operands, structures that refer to
+  themselves, routines of distinct modes, a mode, a priority and an operator declared and applied in each of many
+  sibling ranges, a local mode of one name in each of many routines, routines whose first parameter is one mode, at 3
+  000 and at 12 000 lines; an identifier applied deep inside again and again, at 12 000 and 48 000: the walks of the
+  identification met the standard prelude's declarations too, which hide the square until the program's own are many
+  more) and runs the front end of the bootstrap stage on them: beyond the time of a program of one line, four times
+  the text must take less than eight times the time and a fifth of a second (a scan grows sixteen times, a chain
+  four). The build before X173 fails all eight, with ratios of 8.6 to 12.2.
 - The checks run under that limit, and a user's shell gives 8 MiB: what holds under the first says nothing about
   the second. The compiled session, the second line the README shows a reader, ended with `the stack is
   exhausted` before its first input from the day its prelude needed more than 8 MiB (64 MiB when the owner
