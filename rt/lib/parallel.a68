@@ -262,8 +262,19 @@ DEF
   PUB PURE PROC int_plus = (INT x, y) INT: x + y;
   PUB PURE PROC int_max = (INT x, y) INT: (x > y | x | y);
   PUB PURE PROC int_min = (INT x, y) INT: (x < y | x | y);
-  PUB PURE PROC sum_real = ([] REAL a) REAL: (UPB a < LWB a | 0.0 | sum_tree_real (a, LWB a, UPB a));
-  PUB PURE PROC sum_int = ([] INT a) INT: (UPB a < LWB a | 0 | sum_tree_int (a, LWB a, UPB a));
+  { (X172d) a device of the layer of devices is offered the whole sum first where one is ready (rt/c/pa68vec.c): it adds by
+    this tree, or yields a row without elements and the tree is done here (a sum the device would not finish, under a
+    check, is done here whole and fails where it fails).  The row is handed on as it is, and read where it stands (X83).
+    The offer stands in a routine of its own: what it declares is no slot of the sum's frame, which is made at every call
+    (a row declared there was given its zero pattern by a call at every entry, offered or not) }
+  PURE PROC offered_sum_real = ([] REAL a) REAL:
+    IF [] REAL v = pa68_vec_offer_real (21, a, a, 0.0); ELEMS v = 1 THEN v[LWB v] ELSE sum_tree_real (a, LWB a, UPB a) FI;
+  PURE PROC offered_sum_int = ([] INT a) INT:
+    IF [] INT v = pa68_vec_offer_int (21, a, a, 0); ELEMS v = 1 THEN v[LWB v] ELSE sum_tree_int (a, LWB a, UPB a) FI;
+  PUB PURE PROC sum_real = ([] REAL a) REAL:
+    IF UPB a < LWB a THEN 0.0 ELIF pa68_vec_ready (ELEMS a) THEN offered_sum_real (a) ELSE sum_tree_real (a, LWB a, UPB a) FI;
+  PUB PURE PROC sum_int = ([] INT a) INT:
+    IF UPB a < LWB a THEN 0 ELIF pa68_vec_ready (ELEMS a) THEN offered_sum_int (a) ELSE sum_tree_int (a, LWB a, UPB a) FI;
 
   COMMENT ---- scan: the inclusive prefixes of f, over the tree of a reduction ----
     The tree of n elements has the first (n + 1) OVER 2 of them on the left.  The prefixes of a tree are those of

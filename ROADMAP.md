@@ -43,7 +43,6 @@ decision D105; the packages of 0.1.0 to 0.3.0 need x86-64-v3, the level the buil
 
 ### Release 0.4.0 (in work)
 
-- The `VEC` layer's offers: the library's whole-row operations on the simulated devices. No real device in 0.4.0.
 - The pages that `establish` is given wait for the owner's reading (`spec/manifest.md` names them until then).
 
 ### `VEC` towards Beta 1 (decisions D87 to D90; `spec/vec.md`)
@@ -160,6 +159,9 @@ One to three lines each, what is open and where its details are. What has been d
   load (a loop of calls with a 40-byte structure 21 % faster with a masked copy).
 - Each instruction's comment in the native text is put together from strings with the unit's path (up to 7 % of a
   compilation); the emitter's `line` costs about 150 instructions a character copied.
+- A row declared in a routine gets its zero pattern by a call of `pa_init_d` at every entry, reached or not: one store
+  per dimension in place would do. `ROWS`'s operators under `--opt` pay it since X172d (the offer's routine put in
+  place: an operation on rows of one element 39 ns where it took 32.8; `tests/tools/readycost-check.py`).
 - Zeroing by `xor` makes the text 1 % smaller and nothing faster here: to fold into the next change that touches those
   handlers, with a check that no zeroing `xor` stands between a flag's writer and its reader.
 - Maps (`doc/native.md`, "Packed loops"): other element modes, a subscript of the control plus a constant, wider
@@ -181,11 +183,16 @@ One to three lines each, what is open and where its details are. What has been d
   system time); `doc/native.md`, "The collector's domains".
 - Through C, `pa_x_register_unit` calls `pa_x_pool_collects` though the C path registers no frames: that flag is no
   witness of a collecting program there (the layer of devices must not lean on it).
-- `VEC` storage that lies on a device comes home only by a fault of the host's: a foreign call given it, a run of
-  transput out of it and a system call on it (`write`) must bring it home first (with the offers).
+- The offers of `VEC` (X172d) leave: the host's rates come from a record's `[host]` section only (nothing measures the
+  host, so `offload=model` offers nothing to a device without it); a computation goes whole to one side; the
+  simulated device cannot show a C function given storage that another thread's computation moves to a device at the
+  same time (`doc/vec.md`).
 - The runtime's test for an exhausted stack takes any fault within a mebibyte above a thread's stack pointer for its
   stack's end (a large frame's first store lies so far above); a protected mapping just above a thread's stack would
   be taken for one. The test should ask where the thread's stack ends (`stack_fault` in `rt/c/pa68par.c`).
+- Under `PA68_GC=stress` a thread that parks beside a worker collecting at every allocation can wait in `park_end` for
+  the worker's whole loop: the mutex goes back to the collector before the woken thread; no fairness there (found by
+  X172d's test of the wait: `rt/c/pa68par.c`).
 - A future that something reaches but nobody will await still takes idle workers before younger children; a frame slot
   that holds a future keeps it until the routine returns.
 - The collector's stress mode on the native engine takes minutes for task programs the C path runs in a tenth of a
@@ -233,6 +240,9 @@ One to three lines each, what is open and where its details are. What has been d
   padding costs 1 to 3 ns an element; an unassigned `CHAR` is a blank in compiled programs and a null on the reference
   engines; an assignation to a C object looks at every run of its padding; the reference engine writes a C object back
   at a call only; a row copied for a `BLOCKING` call is lost where a jump leaves the constituent inside the call.
+- Through C, a hole onto C as the body of a routine text (`PROC labs = (INT x) INT: NEST C "labs"`) does not link: the
+  C text references the function in a way a PIE cannot relocate (`R_X86_64_PC32`); declared with its mode
+  (`PROC (INT) INT labs = NEST C "labs"`) it links. Old (0.3.0); found by the review of X172d.
 
 ### Library (the Standard Library Corpus, decided 2026-11-10)
 

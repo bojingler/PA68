@@ -1,0 +1,30 @@
+COMMENT home_offer - (X172d) rows that a computation on a device left there are read by code that is not ours: the operand of a
+  sum given to write(2) through a C function (its storage comes home first: a system call given a page that is away
+  would fail), and a row of characters beside it in the same granule printed by print, put and the GNU layer's puts
+  (the runtime reads it into buffers of its own, where a fault brings the granule home).  Under a device that keeps
+  rows (shared memory) tests/tools/vec-check.py reads from the report that granules came home COMMENT
+ACCESS PARALLEL
+BEGIN
+  PROC (REF [] INT32) INT32 c_pipe = NEST C "pipe";
+  PROC (INT32, REF [] INT) INT c_write = NEST C "write";               # ssize_t write (int, const void *, size_t): the first n bytes #
+  PROC (INT32, REF [] BITS8) INT c_read = NEST C "read";
+  PROC (INT32) INT32 c_close = NEST C "close";
+  [1 : 2] INT32 ends;
+  INT32 made = c_pipe (ends);
+  REF [] CHAR text = VEC [1 : 1200] CHAR;
+  REF [] INT k = VEC [1 : 600] INT;
+  FOR i TO 1200 DO text[i] := REPR (ABS "a" + (i - 1) MOD 26) OD;
+  k[1] := ABS 16r73776f7220434556; FOR i FROM 2 TO 600 DO k[i] := i OD;
+  INT s = sum_int (k);
+  INT written = c_write (ends[2], k[1 : 8]);
+  [1 : 8] BITS8 got;
+  INT taken = c_read (ends[1], got);
+  print ((whole (made, 0), " ", whole (written, 0), " ", whole (taken, 0), " "));
+  FOR i TO 8 DO print (REPR LENG LENG LENG ABS got[i]) OD;
+  print ((" ", whole (s, 0), newline));
+  print ((text[1 : 26], newline));
+  put (stand_out, (text[27 : 52], newline));
+  puts (text[53 : 78]); puts (REPR 10);
+  VOID (c_close (ends[1]));
+  VOID (c_close (ends[2]))
+END

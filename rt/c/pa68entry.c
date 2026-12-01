@@ -205,6 +205,11 @@ pa_row1 pa_x_h_vec_real_to_int(pa_int op, pa_row1 a, pa_ref d) { return pa_h_vec
 pa_int pa_x_h_vec_find_char(pa_row1 s, pa_char c, pa_ref ok) { return pa_h_vec_find_char(s, c, ok); }
 pa_int pa_x_h_vec_find_last_char(pa_row1 s, pa_char c, pa_ref ok) { return pa_h_vec_find_last_char(s, c, ok); }
 pa_int pa_x_h_vec_count_char(pa_row1 s, pa_char c, pa_ref ok) { return pa_h_vec_count_char(s, c, ok); }
+pa_row1 pa_x_vec_offered(int kind, int op, pa_row1 a, pa_row1 b, double s, int64_t si) { return pa_vec_offered(kind, op, a, b, s, si); }
+pa_row1 pa_x_h_vec_offer_real(pa_int op, pa_row1 a, pa_row1 b, pa_real s) { return pa_h_vec_offer_real(op, a, b, s); }
+pa_row1 pa_x_h_vec_offer_int(pa_int op, pa_row1 a, pa_row1 b, pa_int s) { return pa_h_vec_offer_int(op, a, b, s); }
+pa_row1 pa_x_h_vec_offer_widen(pa_row1 a) { return pa_h_vec_offer_widen(a); }
+pa_row1 pa_x_h_vec_offer_entier(pa_int op, pa_row1 a) { return pa_h_vec_offer_entier(op, a); }
 pa_ref pa_x_sema_level(pa_int n) { return pa_sema_level(n); }
 void pa_x_sema_up(pa_ref f, int64_t node) { pa_sema_up(f, node); }
 void pa_x_sema_down(pa_ref f, int64_t node) { pa_sema_down(f, node); }

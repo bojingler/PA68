@@ -1,0 +1,26 @@
+pa68 device record 1
+# an exact device with memory of its own only (M0): copies around every computation
+[device]
+name = sim copies
+uuid = 5049a000-0015-0000-0000-000000000001
+memory.kinds = M0
+memory.total = 256M
+shared.min_shared = 4096
+binary64 = native
+binary32.denormals = yes
+binary32.div = correct
+rate.launch_lat = 1e-5
+rate.copy_in_bw = 1e10
+rate.copy_out_bw = 1e10
+rate.device_bw = 1e12
+rate.binary64 = 1e12
+rate.int64 = 1e12
+rate.conversion = 1e12
+shared.fault_in_bw = 1e11
+shared.fault_out_bw = 1e11
+shared.fault_lat = 1e-6
+[host]
+rate.device_bw = 1e10
+rate.binary64 = 1e9
+rate.int64 = 1e9
+rate.conversion = 1e9

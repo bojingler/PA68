@@ -1,0 +1,15 @@
+COMMENT noreal - (X172d) without the real check (the .flags): results that are infinite, NaN or zeros of either sign, on rows in
+  VEC storage.  A device gives infinities as the host does; a NaN it does not give (its bits may depend on the order of
+  two NaN operands), so the host does that computation.  The signs of the zeros are seen through 1 / x COMMENT
+ACCESS ROWS, PARALLEL
+BEGIN
+  REF [] REAL a = VEC [1 : 7] REAL, b = VEC [1 : 7] REAL;
+  REAL zero = 0.0;
+  FOR i TO 7 DO a[i] := CASE i IN 1.0, -1.0, zero, - zero, 1.0, 2.0, zero ESAC; b[i] := CASE i IN zero, zero, -1.0, 1.0, - zero, 1.0, zero ESAC OD;
+  [] REAL q = a / b, p = a * b, d = a - a;
+  FOR i TO 7 DO
+    print ((i, " ", (q[i] /= q[i] | "nan" |: q[i] > max_real | "+inf" |: q[i] < - max_real | "-inf" | fixed (q[i], 0, 3)),
+            " ", (1.0 / p[i] > 0.0 | "+" | "-"), " ", (1.0 / d[i] > 0.0 | "+" | "-"), newline))
+  OD;
+  print ((fixed (sum_real (b), 0, 3), newline))
+END

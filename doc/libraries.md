@@ -338,8 +338,11 @@ of the other: a node summed one element too long, read behind the row).
 | `WIDEN`, `ENTIER`, `ROUND` | `[] INT → [] REAL`, `[] REAL → [] INT` | elementwise conversions |
 
 Effects: none beyond the element operations' own (integral overflow under the check, real exceptions).
-Failure classes: `bounds` when the right operand is shorter than the left. Every operation is first given to the
-runtime's vector kernel (above), and the parallel loop does the work where the kernel declines.
+Failure classes: `bounds` when the right operand is shorter than the left. Every operation is first offered to a
+device of the layer of devices where one is ready (X172d; `doc/vec.md`, "The offer of whole-row work"), then given to
+the runtime's vector kernel (above), and the parallel loop does the work where the kernel declines. A row variable
+reaches an operator as it lies (X172d: lent, as X83 lends it to a routine that reads it in place), so that an
+operation on rows in `VEC` storage can go to a device without a copy.
 
 ## `PARALLEL` (`rt/lib/parallel.a68`): deterministic parallel algorithms
 

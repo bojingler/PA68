@@ -1,0 +1,10 @@
+COMMENT notvec - (X172d) rows that do not lie in VEC storage (on the heap, and a copy of a VEC row) are offered to no device,
+  even under offload=always; the VEC row beside them is (tests/tools/vec-check.py reads the report) COMMENT
+ACCESS ROWS
+BEGIN
+  [1 : 6000] REAL a, b; FOR i TO 6000 DO a[i] := i; b[i] := 1.0 OD;
+  REF [] REAL v = VEC [1 : 6000] REAL; FOR i TO 6000 DO v[i] := 2.0 OD;
+  [] REAL copy = v;
+  [] REAL h = a + b, c = copy * 2.0, w = v * 3.0;
+  print ((fixed (h[6000], 0, 1), " ", fixed (c[1], 0, 1), " ", fixed (w[1], 0, 1), newline))
+END

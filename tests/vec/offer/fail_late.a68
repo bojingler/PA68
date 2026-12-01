@@ -1,0 +1,12 @@
+COMMENT fail_late - (X172d) a quotient of reals whose 9000th element divides by zero, on rows in VEC storage of 10 000
+  elements: a device given the work would not give that element, so the kernel does what it can (two chunks of 4096
+  elements, up to the chunk that holds the failing one) and the library's own text does the rest from there and fails
+  at that element, as without a device.  Only the elements the kernel has done are taken from its row (a row taken whole
+  would hold elements nobody computed, and the program would end without its failure) COMMENT
+ACCESS ROWS
+BEGIN
+  REF [] REAL x = VEC [1 : 10000] REAL, y = VEC [1 : 10000] REAL;
+  FOR i TO 10000 DO x[i] := i / 4; y[i] := (i = 9000 | 0.0 | i - 10.5) OD;
+  [] REAL q = x / y;
+  print ((fixed (q[1], 0, 6), newline))
+END

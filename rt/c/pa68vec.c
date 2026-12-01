@@ -42,6 +42,7 @@
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
+#include <math.h>
 #include "pa68rt.h"
 #include "pa68vec.h"
 _Static_assert(sizeof(pa_vecsite) == 128, "the record of a site is the 128 bytes the emitters write");
@@ -67,6 +68,16 @@ static pthread_t attach_thread; static int attach_started;
 static int verbose, wait_attach, sites_off; static int64_t tune_min_shared = -1; static double probe_limit = 20.0;
 static char list_text[4096]; static size_t list_too_long;   /* (F5) a list the layer cannot hold is refused, never cut */
 static char notes[24][240]; static int nnotes;  /* what the layer has to say (the report) */
+
+/* (X172d) the offer's settings, the host's rates, and what the layer holds during a computation (a root of the collector,
+   a row of four words for each thread that offers) */
+static int offload;                                   /* 0 model, 1 always, 2 never */
+static double margin = 1.5, launch_limit = 10.0;
+static pa_vec_record host_rates; static int have_host;
+#define VEC_SLOTS 1024
+static void *held_refs[VEC_SLOTS][4];
+#define VEC_PENDING 1024
+static void *pending_refs[VEC_PENDING][3];   /* (review of X172d, F2) the blocks of launches an offer stopped waiting for (below) */
 
 /* the adoption */
 static pthread_mutex_t adopt_mu = PTHREAD_MUTEX_INITIALIZER;
@@ -252,6 +263,11 @@ static void *attach_main(void *arg) {
     if (has_sel(it, "hmm")) note("%s: the selector hmm is recognised; this release reaches no host pages from a device", it->word, NULL);
     pa_vec_device found[VEC_DEVICES]; int nf = 0;
     int r = be->attach(it->file, found, VEC_DEVICES, &nf);
+    if (r == PA_VEC_OK && !have_host && it->file[0]) {   /* (X172d) the host's rates: the first record with a [host] section (no host is measured in this release) */
+      pa_vec_record recs[4], h; int k = pa_vec_read_records(it->file, recs, 4, &h, 1, NULL);
+      for (int q = 0; k >= 0 && q < pa_vec_nkeys; q++) if (h.state[q] != PA_VF_ABSENT) have_host = 1;
+      if (have_host) host_rates = h;
+    }
     if (r != PA_VEC_OK || nf == 0) { note("%s:%s: no device (the record cannot be read, or its library does not load)", it->word, it->file); continue; }
     for (int k = 0; k < nf; k++) {
       pa_vec_device *d = &found[k];
@@ -332,6 +348,7 @@ static void adopt(int collecting) {   /* collecting: a native program (the C pat
       if (placing < 0) placing = i;
       pa_vec_home_hook = bring_home;
     }
+    if (collecting) { pa68_gc_root_range(held_refs, sizeof held_refs); pa68_gc_root_range(pending_refs, sizeof pending_refs); }   /* (X172d) what the layer holds during a computation and behind one */
     atomic_store(&adopted, 1);
   }
   pthread_mutex_unlock(&adopt_mu);
@@ -379,9 +396,13 @@ void *pa_x_vec_c(size_t n, const pa_vecsite *site) {
   return pa68_gc_alloc_in(1, n, 2, 0);
 }
 
+static void note_collection(void);   /* (X172d) below, with the offer */
+static void reap(void);
 /* the end of every collection: the blocks it freed in a shared domain go to the backend's discard */
 void pa_x_vec_after_collection(void) {
   if (!atomic_load(&adopted)) return;
+  note_collection();
+  reap();
   uintptr_t b[256][2]; size_t m;
   for (int i = 0; i < ndevices; i++) {
     if (!shared_domain[i]) continue;
@@ -391,10 +412,259 @@ void pa_x_vec_after_collection(void) {
   }
 }
 
-/* the runtime's fault handler asks first (a signal handler: no lock, no allocation) */
+/* ---- (X172d) the offer (plan/x172_design.md 7) ----
+   The library's routines (rt/lib/rows.a68 and parallel.a68, through the holes `vec offer ...` and pa68rt.h's helpers) offer
+   a computation over whole rows.  It goes to a device only where an operand lies in VEC storage, no function that may
+   wait runs beside the program (it may hold any of the program's storage), a device can do it exactly by what its
+   facts verify (binary64 native, denormals kept, division correctly rounded where the operation divides; an integral
+   operation always), the working set fits the device's budget, and the device can reach the operands: in its shared
+   memory, on the host's memory where it is unified, or by copies into memory of its own (M0) where that is verified.
+   Then PA68_VEC_TUNE=offload decides: never, always (the device the model finds fastest, the first where it knows no
+   rate), or model (the default): the device's time t(d) = latency + moves or copies + n max (bytes / bandwidth, 1 / rate)
+   against the host's n max (bytes / bandwidth, 1 / rate), from the record's [host] section (no host is measured in this
+   release: without it the model offers nothing), with t(d) * margin < t(host).  One side does the whole computation.
+   The launching thread waits for the device as a computation (pa_x_wait_begin: it leaves the active workers, so that
+   another worker's collection goes on), with what the layer holds in a root of its own.  What goes wrong: an element
+   the device would not give (an integer that leaves the integers, a real not finite under the check, a NaN) is no
+   failure here: the library's text does the computation whole and fails where it does; memory refused: not done, the
+   device stays; a launch that fails, or does not end within launch_limit: not done, the device set aside; a device lost
+   (D89): it is set aside, a collection runs, and where a block in use held values only the lost device had, the program
+   ends with F-resource-exhaustion; otherwise the host goes on.  A domain that holds more than its devices' budgets asks
+   for a collection at an offer (trigger 2, 4.7) */
+extern _Atomic int pa_calls_beside;
+extern void pa_x_collect(void) __attribute__((weak));
+extern void pa68_sys_exit_now(int32_t code, const uint8_t *message, size_t length) __attribute__((noreturn));
+enum { O_DONE, O_NOT_VEC, O_BESIDE, O_NEVER, O_INEXACT, O_UNREACHABLE, O_BUDGET, O_UNKNOWN, O_HOST, O_ELEMENT, O_REFUSED, O_BROKEN, O_LATE, O_ASIDE, O_LOST, O_N };
+static const char *const outcome_names[O_N] = {
+  "done on a device", "no operand in VEC storage", "a call that may wait ran beside", "offload=never", "no device does it exactly",
+  "no device reaches the operands", "beyond the budget", "a rate not known", "the model chose the host", "an element the device would not give",
+  "memory refused", "a device failed", "a device did not end in time", "its device was set aside while it waited", "a device was lost" };
+static _Atomic long outcomes[O_N], done_on[VEC_DEVICES], waited_collections, waiting, over_budget;
+static _Atomic int nslots; static __thread int my_slot = -1;
+static pthread_mutex_t aside_mu = PTHREAD_MUTEX_INITIALIZER;
+static int64_t outcome(int o) { atomic_fetch_add(&outcomes[o], 1); return 0; }
+/* (review of X172d, F1, F2) what an offer that stopped waiting leaves with its device: the launch's record (the device reads
+   and writes it), the device's buffers, and the program's blocks the launch reads and writes (the operands, the result:
+   in a root, so that no collection frees a block the device will still write).  Taken back when the device has ended the
+   launch (its queue up to it, or everything queued where no launch was queued), or at the device's detach.  A result
+   that a collection freed meanwhile is counted: it must never be */
+typedef struct { pa_vec_launch *l; int dev, launched; void *ba, *bb, *br; } pending_launch;
+static pending_launch pending[VEC_PENDING];
+static pthread_mutex_t pending_mu = PTHREAD_MUTEX_INITIALIZER; static _Atomic int npending; static _Atomic long kept_late, given_back, freed_early;
+static void give_back(int k) {   /* (under pending_mu) */
+  pending_launch *e = &pending[k]; const pa_vec_backend *be = backend_of[e->dev]; pa_vec_device *d = &devices[e->dev];
+  if (pending_refs[k][0] && !pa68_gc_in_use(pending_refs[k][0])) atomic_fetch_add(&freed_early, 1);
+  be->dev_free(d, e->ba); be->dev_free(d, e->bb); be->dev_free(d, e->br); free(e->l);
+  memset(e, 0, sizeof *e); pending_refs[k][0] = pending_refs[k][1] = pending_refs[k][2] = NULL; atomic_fetch_sub(&npending, 1); atomic_fetch_add(&given_back, 1);
+}
+static void reap(void) {   /* what the devices have ended is given back: at every offer and behind every collection */
+  if (atomic_load(&npending) == 0) return;
+  pthread_mutex_lock(&pending_mu);
+  for (int k = 0; k < VEC_PENDING; k++) {
+    pending_launch *e = &pending[k];
+    if (!e->l && !e->ba && !e->bb && !e->br) continue;
+    if (backend_of[e->dev]->wait(&devices[e->dev], 1e-9, e->launched ? e->l : NULL) != PA_VEC_LATE) give_back(k);
+  }
+  pthread_mutex_unlock(&pending_mu);
+}
+static int keep_pending(int dev, pa_vec_launch *l, int launched, void *ba, void *bb, void *br, void *res, const void *a, const void *b) {
+  pthread_mutex_lock(&pending_mu);
+  int k = 0; while (k < VEC_PENDING && (pending[k].l || pending[k].ba || pending[k].bb || pending[k].br)) k++;
+  if (k < VEC_PENDING) {
+    pending[k] = (pending_launch){ l, dev, launched, ba, bb, br };
+    pending_refs[k][0] = res; pending_refs[k][1] = (void *)a; pending_refs[k][2] = (void *)b;
+    atomic_fetch_add(&npending, 1); atomic_fetch_add(&kept_late, 1);
+  }
+  pthread_mutex_unlock(&pending_mu);
+  return k < VEC_PENDING;
+}
+static int usable(void) { for (int i = 0; i < ndevices; i++) if (!devices[i].set_aside) return 1; return 0; }
+static void set_aside(int i, const char *why) {
+  pthread_mutex_lock(&aside_mu);
+  pa_vec_device *d = &devices[i];
+  if (!d->set_aside) {
+    d->set_aside = 1; d->aside_in_run = 1; snprintf(d->why, sizeof d->why, "%s", why);
+    if (placing == i) { placing = -1; for (int k = 0; k < ndevices; k++) if (!devices[k].set_aside && shared_domain[k]) { placing = k; break; } }
+    if (!usable()) pa_vec_on = 0;   /* (every device set aside: VEC is HEAP, and the library asks no more) */
+  }
+  pthread_mutex_unlock(&aside_mu);
+}
+static int exact_for(const pa_vec_device *d, int kind, int op) {   /* by what is verified (or given) */
+  if (kind == PA_VEC_INT) return 1;
+  int native = pa_vec_get_state(&d->rec, "binary64") >= PA_VF_VERIFIED && !strcmp(pa_vec_get_text(&d->rec, "binary64", ""), "native");
+  int denormals = pa_vec_get_state(&d->rec, "binary32.denormals") >= PA_VF_VERIFIED && pa_vec_get_bool(&d->rec, "binary32.denormals", 0);
+  int div = pa_vec_get_state(&d->rec, "binary32.div") >= PA_VF_VERIFIED && !strcmp(pa_vec_get_text(&d->rec, "binary32.div", ""), "correct");
+  if (kind == PA_VEC_WIDEN) return native;                  /* (an integer widened is never below the normal range) */
+  return native && denormals && ((op != 4 && op != 9) || div);
+}
+static double rate_of(const pa_vec_record *r, const char *key) { return pa_vec_get_number(r, key, -1.0); }
+static double work_time(const pa_vec_record *r, int kind, int per, int64_t n) {   /* n max (bytes / bandwidth, 1 / rate); -1 unknown */
+  double bw = rate_of(r, "rate.device_bw"), rate = rate_of(r, kind == PA_VEC_REAL ? "rate.binary64" : kind == PA_VEC_INT ? "rate.int64" : "rate.conversion");
+  if (bw <= 0 || rate <= 0) return -1.0;
+  return (double)n * fmax((double)per / bw, 1.0 / rate);
+}
+/* how a device takes the operand p (n bytes): 1 where it lies, 2 by a copy; 0 it cannot */
+static int reach(int i, const void *p) {
+  pa_vec_device *d = &devices[i];
+  if (shared_domain[i] && pa68_gc_domain_of(p) == shared_domain[i]) return 1;
+  if (d->unified) return 1;
+  return (d->kinds & PA_VEC_M0) ? 2 : 0;
+}
+static double device_time(int i, int kind, int skeleton, int64_t n, const char *a, int ra, const char *b, int rb, int rr) {
+  pa_vec_device *d = &devices[i]; const pa_vec_record *r = &d->rec;
+  int per = skeleton == PA_VEC_MAP2 ? 24 : skeleton == PA_VEC_TREE_SUM ? 8 : 16;
+  double work = work_time(r, kind, per, n), lat = rate_of(r, "rate.launch_lat");
+  if (work < 0 || lat < 0) return -1.0;
+  double t = lat + work, bytes = (double)n * 8, rbytes = skeleton == PA_VEC_TREE_SUM ? 8.0 : bytes, moved = 0, copied_in = 0, copied_out = 0;
+  if (ra == 1 && shared_domain[i]) moved += bytes - (double)backend_of[i]->resident(d, a, (size_t)bytes); else if (ra == 2) copied_in += bytes;
+  if (b) { if (rb == 1 && shared_domain[i]) moved += bytes - (double)backend_of[i]->resident(d, b, (size_t)bytes); else if (rb == 2) copied_in += bytes; }
+  if (rr == 1 && shared_domain[i]) { moved += rbytes; double out = rate_of(r, "shared.fault_out_bw"); if (out <= 0) return -1.0; t += rbytes / out; }   /* (its return when the host reads it) */
+  else if (rr == 2) copied_out += rbytes;
+  if (moved > 0) { double in = rate_of(r, "shared.fault_in_bw"), fl = rate_of(r, "shared.fault_lat"); if (in <= 0 || fl < 0) return -1.0; t += fl + moved / in; }
+  if (copied_in > 0) { double in = rate_of(r, "rate.copy_in_bw"); if (in <= 0) return -1.0; t += copied_in / in; }
+  if (copied_out > 0) { double out = rate_of(r, "rate.copy_out_bw"); if (out <= 0) return -1.0; t += copied_out / out; }
+  return t;
+}
+static int my_slot_index(void) {
+  if (my_slot < 0) { int k = atomic_fetch_add(&nslots, 1); my_slot = k < VEC_SLOTS ? k : VEC_SLOTS; }
+  return my_slot < VEC_SLOTS ? my_slot : -1;
+}
+static void die_lost(void) {
+  static const char m[] = "pa68: error F-resource-exhaustion: the device that held these values was lost\n";
+  pa68_sys_exit_now(71, (const uint8_t *)m, sizeof m - 1);
+}
+static int live_within(const void *p, size_t n) { return pa68_gc_live_within(p, n); }
+/* a lost device (D89): set aside; a collection, so that what no block in use holds any more is freed; then what the device
+   alone held of a block in use is gone: the program ends */
+static void met_loss(int i, int slot) {
+  set_aside(i, "it was lost during a computation (D89)");
+  held_refs[slot][0] = NULL;   /* (the result is no block in use: the operands are) */
+  if (pa_x_collect) { pa68_gc_want(); pa_x_collect(); }
+  if (backend_of[i]->lost && backend_of[i]->lost(&devices[i], live_within)) die_lost();
+}
+static void trigger2(void) {   /* (4.7 rule 2) a domain over its devices' budgets that has taken since the last collection */
+  for (int i = 0; i < ndevices; i++) {
+    if (!shared_domain[i]) continue;
+    int64_t st[10]; pa68_gc_domain_stats(shared_domain[i], st);
+    if (st[0] > devices[i].budget && st[1] > 0) { atomic_fetch_add(&over_budget, 1); pa68_gc_want(); return; }
+  }
+}
+/* (4.9) under PA68_GC=stress a collection at every moment of an offer where the layer holds something across the
+   collector's view: before it decides, between the result's allocation and the launch, behind the wait, behind the
+   outcome (natively: the C path collects nothing).  A reference the layer holds in no root is lost at one of them */
+static int stress;
+static void stress_point(void) { if (stress && pa_x_collect) { pa68_gc_want(); pa_x_collect(); } }
+static int64_t offer_on(int slot, int kind, int op, int skeleton, int checks, const char *a, const char *b, double s, int64_t si, int64_t n, char **out) {
+  trigger2();
+  if (offload == 2) return outcome(O_NEVER);
+  size_t bytes = (size_t)n * 8, rbytes = skeleton == PA_VEC_TREE_SUM ? 8 : bytes;
+  int best = -1, why = O_INEXACT, best_ra = 0, best_rb = 0, best_rr = 0; double tb = -1;
+  for (int i = 0; i < ndevices; i++) {
+    pa_vec_device *d = &devices[i];
+    if (d->set_aside) continue;
+    if (!exact_for(d, kind, op)) continue;
+    int ra = reach(i, a), rb = b ? reach(i, b) : 1, rr = shared_domain[i] ? 1 : d->unified ? 1 : (d->kinds & PA_VEC_M0) ? 2 : 0;
+    if (!ra || !rb || !rr) { if (why < O_UNREACHABLE) why = O_UNREACHABLE; continue; }
+    if ((int64_t)(bytes * (b ? 2 : 1) + rbytes) > d->budget) { if (why < O_BUDGET) why = O_BUDGET; continue; }
+    double t = device_time(i, kind, skeleton, n, a, ra, b, rb, rr);
+    if (offload == 0 && t < 0) { if (why < O_UNKNOWN) why = O_UNKNOWN; continue; }
+    if (best < 0 || (t >= 0 && (tb < 0 || t < tb))) { best = i; tb = t; best_ra = ra; best_rb = rb; best_rr = rr; }
+  }
+  if (best < 0) return outcome(why);
+  if (offload == 0) {
+    int per = skeleton == PA_VEC_MAP2 ? 24 : skeleton == PA_VEC_TREE_SUM ? 8 : 16;
+    double th = have_host ? work_time(&host_rates, kind, per, n) : -1.0;
+    if (th < 0) return outcome(O_UNKNOWN);
+    if (!(tb * margin < th)) return outcome(O_HOST);
+  }
+  pa_vec_device *d = &devices[best]; const pa_vec_backend *be = backend_of[best];
+  /* the result: where the device writes it (its shared memory), else VEC storage on the host (domain 1) */
+  char *res = best_rr == 1 && shared_domain[best] ? pa68_gc_alloc_in(shared_domain[best], rbytes, 1, 0) : NULL;
+  if (!res && best_rr == 1 && shared_domain[best]) { if (!(d->kinds & PA_VEC_M0)) return outcome(O_REFUSED); best_rr = 2; }
+  if (!res) res = pa68_gc_alloc_in(1, rbytes, 1, 0);
+  if (!res) return outcome(O_REFUSED);
+  held_refs[slot][0] = res;
+  stress_point();
+  void *ba = NULL, *bb = NULL, *br = NULL; int code = PA_VEC_OK;
+  if (best_ra == 2 && !(ba = be->dev_alloc(d, bytes))) code = PA_VEC_REFUSED;
+  if (code == PA_VEC_OK && b && best_rb == 2 && !(bb = be->dev_alloc(d, bytes))) code = PA_VEC_REFUSED;
+  if (code == PA_VEC_OK && best_rr == 2 && !(br = be->dev_alloc(d, rbytes))) code = PA_VEC_REFUSED;
+  /* (review of X172d, F1, F2) the record on the heap; the result's copy home (memory of its own) is the launch's last step */
+  pa_vec_launch *l = calloc(1, sizeof *l);
+  if (!l && code == PA_VEC_OK) code = PA_VEC_REFUSED;
+  if (l) *l = (pa_vec_launch){ .skeleton = skeleton, .kind = kind, .op = op, .checks = checks, .a = ba ? ba : a, .b = bb ? bb : b,
+                               .r = br ? br : res, .s = s, .si = si, .from = 0, .to = n, .out = br ? res : NULL, .out_src = br,
+                               .out_n = br ? rbytes : 0, .failed = -1, .state = 0 };
+  int queued = 0, launched = 0, w = PA_VEC_OK, behind = 0;
+  if (code == PA_VEC_OK && ba) queued |= (code = be->copy(d, ba, a, bytes, 1)) == PA_VEC_OK;
+  if (code == PA_VEC_OK && bb) queued |= (code = be->copy(d, bb, b, bytes, 1)) == PA_VEC_OK;
+  if (code == PA_VEC_OK) queued |= launched = (code = be->launch(d, l)) == PA_VEC_OK;
+  if (launched) {
+    /* (F3) the limit counts the launch's own work: from when the device begins it; while it waits behind other work it
+       waits, unless the device is set aside meanwhile (another offer's work did not end) */
+    atomic_fetch_add(&waiting, 1); pa_x_wait_begin();
+    double began = -1;
+    for (;;) {
+      w = be->wait(d, 0.05, l);
+      if (w != PA_VEC_LATE) break;
+      if (began < 0 && __atomic_load_n(&l->state, __ATOMIC_ACQUIRE) >= 1) began = now_s();
+      if (began >= 0 ? now_s() - began > launch_limit : __atomic_load_n(&d->set_aside, __ATOMIC_ACQUIRE) != 0) { behind = began < 0; break; }
+    }
+    pa_x_wait_end(); atomic_fetch_sub(&waiting, 1);
+    code = w;
+  }
+  /* what the device has not been seen to end (a late launch, copies queued before a refusal or a failure) keeps its record,
+     buffers and blocks until it has (F1, F2); everything else is given back now */
+  int ended = !queued || (launched && w == PA_VEC_OK);
+  if (!ended && keep_pending(best, l, launched, ba, bb, br, res, a, b)) { l = NULL; ba = bb = br = NULL; }
+  else if (!ended) { be->wait(d, 0, launched ? l : NULL); }   /* (no room to keep them: wait for the device, without a limit) */
+  int64_t r = 0, failed = l ? l->failed : -1;
+  if (l) free(l);
+  be->dev_free(d, ba); be->dev_free(d, bb); be->dev_free(d, br);
+  if (code != PA_VEC_LOST) stress_point();   /* (a lost device collects by itself: met_loss) */
+  switch (code) {
+    case PA_VEC_OK:
+      if (failed >= 0) { outcome(O_ELEMENT); break; }
+      atomic_fetch_add(&outcomes[O_DONE], 1); atomic_fetch_add(&done_on[best], 1); *out = res; r = 1; break;
+    case PA_VEC_REFUSED: outcome(O_REFUSED); break;
+    case PA_VEC_BROKEN: set_aside(best, "a computation failed on it"); outcome(O_BROKEN); break;
+    case PA_VEC_LATE:
+      if (behind) { outcome(O_ASIDE); break; }   /* (another offer's work did not end; this one's had not begun) */
+      { char why[160]; snprintf(why, sizeof why, "a computation of %lld elements did not end within %g s of its beginning (launch_limit)", (long long)n, launch_limit);
+        set_aside(best, why); outcome(O_LATE); break; }
+    case PA_VEC_LOST: default: outcome(O_LOST); met_loss(best, slot); break;
+  }
+  return r;
+}
+int64_t pa_x_vec_offer(int kind, int op, int checks, const char *a, const char *b, double s, int64_t si, int64_t n, char **out) {
+  if (!atomic_load(&adopted) || n <= 0) return 0;
+  reap();
+  int skeleton = op == PA_VEC_SUM ? PA_VEC_TREE_SUM : (kind == PA_VEC_REAL || kind == PA_VEC_INT) && op >= 1 && op <= 4 ? PA_VEC_MAP2
+                 : (kind == PA_VEC_REAL || kind == PA_VEC_INT) && op >= 5 && op <= 9 ? PA_VEC_MAP_SCALAR : PA_VEC_MAP1;
+  if (skeleton != PA_VEC_MAP2) b = NULL;
+  if (pa68_gc_domain_of(a) < 1 && (!b || pa68_gc_domain_of(b) < 1)) return outcome(O_NOT_VEC);
+  if (atomic_load(&pa_calls_beside) > 0) return outcome(O_BESIDE);
+  int slot = my_slot_index(); if (slot < 0) return outcome(O_REFUSED);
+  held_refs[slot][1] = (void *)a; held_refs[slot][2] = (void *)b;   /* (the operands, held from here: a collection may come at the stress points) */
+  stress_point();
+  int64_t r = offer_on(slot, kind, op, skeleton, checks, a, b, s, si, n, out);
+  stress_point();
+  held_refs[slot][0] = held_refs[slot][1] = held_refs[slot][2] = NULL;
+  return r;
+}
+/* the end of every collection, also while an offer waits (counted: tests/tools/vec-check.py reads that the waiting thread
+   did not hold a collection up) */
+static void note_collection(void) { if (atomic_load(&waiting) > 0) atomic_fetch_add(&waited_collections, 1); }
+
+/* the runtime's fault handler asks first (a signal handler: no lock, no allocation); (X172d) a granule that a lost device
+   held, read by the host before the layer met the loss, ends the program as the layer would */
 int pa_x_vec_fault(void *address) {
   if (!atomic_load(&published)) return 0;
-  for (int i = 0; i < ndevices; i++) if (backend_of[i]->fault && backend_of[i]->fault(address)) return 1;
+  for (int i = 0; i < ndevices; i++) {
+    int r = backend_of[i]->fault ? backend_of[i]->fault(address) : 0;
+    if (r == 2) die_lost();
+    if (r) return 1;
+  }
   return 0;
 }
 
@@ -417,7 +687,7 @@ static void report(void) {
              pa_vec_get_text(&d->rec, "kind", "?"), pa_vec_get_text(&d->rec, "uuid", "none"), d->item, d->set_aside ? "set aside: " : "attached",
              d->set_aside ? d->why : ""); say(b);
     snprintf(b, sizeof b, "pa68 vec:   facts: %s", d->facts[0] ? d->facts : "none"); say(b);
-    if (d->set_aside) continue;
+    if (d->set_aside && !d->aside_in_run) continue;
     snprintf(b, sizeof b, "pa68 vec:   memory: %lld bytes, %lld free; kinds announced %s, usable %s; fresh shared memory zero: %s; unified: %s",
              (long long)d->memory_total, (long long)d->memory_free, kinds_text(d->kinds_announced, k1),
              kinds_text(d->kinds, k2), d->shared_zero ? "yes" : "not known (filled)", d->unified ? "yes" : "no"); say(b);
@@ -433,6 +703,26 @@ static void report(void) {
   snprintf(b, sizeof b, "pa68 vec: granules that lie on a device (the word asked before a C function): %d", (int)atomic_load(&pa_vec_away)); say(b);
   if (!pa_vec_on) say("pa68 vec: no device is used (none was attached, or every one was set aside): VEC is HEAP");
   else if (!atomic_load(&adopted)) say("pa68 vec: not adopted: no vector generator ran while the devices were attached");
+  /* (X172d) what became of the offers */
+  long all = 0; for (int o = 0; o < O_N; o++) all += atomic_load(&outcomes[o]);
+  if (all > 0) {
+    int k = snprintf(b, sizeof b, "pa68 vec: offers %ld:", all);
+    for (int o = 0; o < O_N && k < (int)sizeof b; o++) if (atomic_load(&outcomes[o])) k += snprintf(b + k, sizeof b - (size_t)k, " %ld %s;", atomic_load(&outcomes[o]), outcome_names[o]);
+    say(b);
+    for (int i = 0; i < ndevices; i++) if (atomic_load(&done_on[i])) {
+      snprintf(b, sizeof b, "pa68 vec:   done on device %s %d: %ld", devices[i].library, devices[i].ordinal, atomic_load(&done_on[i])); say(b);
+    }
+  }
+  if (atomic_load(&kept_late)) {
+    snprintf(b, sizeof b, "pa68 vec: launches kept with their storage after the offer stopped waiting: %ld, given back: %ld%s", atomic_load(&kept_late),
+             atomic_load(&given_back), atomic_load(&freed_early) ? "; A RESULT FREED BEFORE ITS DEVICE ENDED IT" : ""); say(b);
+  }
+  if (atomic_load(&waited_collections) || atomic_load(&over_budget)) {
+    snprintf(b, sizeof b, "pa68 vec: collections while an offer waited: %ld; asked for by a domain over its budgets: %ld",
+             atomic_load(&waited_collections), atomic_load(&over_budget)); say(b);
+  }
+  snprintf(b, sizeof b, "pa68 vec: the offer's settings: offload=%s, margin %g, launch_limit %g s, the host's rates %s", offload == 0 ? "model" : offload == 1 ? "always" : "never",
+           margin, launch_limit, have_host ? "from the record's [host] section" : "not known"); say(b);
   const char *which[3] = { "domain 1", "shared", "domain 1 (refused by the shared domain)" };
   for (int k = 0; k < ncounts; k++) for (int w = 0; w < 3; w++) if (counts[k].blocks[w]) {
     const char *at = pa_pos_hook ? pa_pos_hook(counts[k].site->node) : NULL;
@@ -459,6 +749,9 @@ static void at_end(void) {
   if (verbose) { fflush(stdout); report(); }
   if (!joined || !atomic_load(&published)) return;   /* the attach thread is still at work: nothing of its is touched */
   for (int i = 0; i < ndevices; i++) if (backend_of[i]->detach) backend_of[i]->detach(&devices[i]);
+  pthread_mutex_lock(&pending_mu);   /* (the devices' threads have ended: what was kept for them goes) */
+  for (int k = 0; k < VEC_PENDING; k++) if (pending[k].l || pending[k].ba || pending[k].bb || pending[k].br) { free(pending[k].l); memset(&pending[k], 0, sizeof pending[k]); }
+  pthread_mutex_unlock(&pending_mu);
 }
 
 /* PA68_VEC_TUNE=ITEM=VALUE,... (6.7): attach=wait|async, min_shared=N, probe_limit=SECONDS; anything else is said in the
@@ -473,6 +766,11 @@ static void tune(const char *t) {
       else if (!strcmp(b, "attach=async")) wait_attach = 0;
       else if (!strncmp(b, "min_shared=", 11) && pa_vec_size_of(b + 11) >= 0) tune_min_shared = pa_vec_size_of(b + 11);
       else if (!strncmp(b, "probe_limit=", 12) && atof(b + 12) > 0) probe_limit = atof(b + 12);
+      else if (!strcmp(b, "offload=model")) offload = 0;   /* (X172d) */
+      else if (!strcmp(b, "offload=always")) offload = 1;
+      else if (!strcmp(b, "offload=never")) offload = 2;
+      else if (!strncmp(b, "margin=", 7) && atof(b + 7) > 0) margin = atof(b + 7);
+      else if (!strncmp(b, "launch_limit=", 13) && atof(b + 13) > 0) launch_limit = atof(b + 13);
       else note("PA68_VEC_TUNE: %s is no item of this release; it is ignored", b, NULL);
     }
     t = e ? e + 1 : t + len;
@@ -484,6 +782,8 @@ __attribute__((constructor)) static void pa_vec_start(void) {
   if (!list && &pa_vec_default) list = pa_vec_default;
   const char *v = getenv("PA68_VEC_VERBOSE"); verbose = v && *v && strcmp(v, "0") != 0;
   const char *so = getenv("PA68_VEC_SITES"); sites_off = so && strcmp(so, "off") == 0;
+  { const char *g = getenv("PA68_GC"); char w[64]; size_t k = 0;   /* (X172d) the collector's stress mode: a word of PA68_GC */
+    for (const char *p = g; p; p++) { if (*p == ',' || !*p) { w[k] = 0; if (!strcmp(w, "stress")) stress = 1; k = 0; if (!*p) break; } else if (k < sizeof w - 1) w[k++] = *p; } }
   tune(getenv("PA68_VEC_TUNE"));
   atexit(at_end);
   if (!list || !*list || strcmp(list, "none") == 0) return;   /* (spec 6.2: no library, no thread) */

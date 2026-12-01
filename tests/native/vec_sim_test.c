@@ -146,7 +146,7 @@ static void part_shared(void) {
   static unsigned char host[300000]; for (int k = 0; k < 300000; k++) host[k] = (unsigned char)(k * 7);
   pa_vec_sim_backend.copy(&m0[0], x1, host, sizeof host, 1);
   pa_vec_sim_backend.copy(&m0[0], x2, x1, sizeof host, 1);
-  pa_vec_sim_backend.wait(&m0[0], 10);
+  pa_vec_sim_backend.wait(&m0[0], 10, NULL);
   CHECK(x2 && memcmp(x2, host, sizeof host) == 0, "two copies queued and waited for");
   pa_vec_sim_backend.dev_free(&m0[0], x1); pa_vec_sim_backend.dev_free(&m0[0], x2);
   void *x5 = pa_vec_sim_backend.dev_alloc(&m0[0], 600000);
@@ -165,7 +165,7 @@ static void part_residency(void) {
   volatile unsigned char *va = a;   /* the touches that are counted go through a volatile view: at -O2 a plain read was
                                        moved before the store that clears faults_seen, and a write may sink past its read */
   pa_vec_sim_backend.prefetch(&d[0], a + (64 << 10), 3 * (64 << 10), 1);   /* granules 1, 2, 3 to the device */
-  pa_vec_sim_backend.wait(&d[0], 10);
+  pa_vec_sim_backend.wait(&d[0], 10, NULL);
   CHECK(read_count(&d[0], "moves to the device ") == 3, "three granules moved to the device: %d", read_count(&d[0], "moves to the device "));
   faults_seen = 0;
   volatile unsigned char got = va[(64 << 10) + 5];   /* a host read of granule 1 */
@@ -175,7 +175,7 @@ static void part_residency(void) {
   CHECK(faults_seen == 2 && va[(2 << 16) + 9] == 99, "a host write of a granule on the device: %ld faults", faults_seen);
   volatile unsigned char again = va[(64 << 10) + 6];   /* granule 1 is home: no fault */
   CHECK(faults_seen == 2 && again == (unsigned char)(((64 << 10) + 6) % 251), "a granule brought home faults again: %ld", faults_seen);
-  pa_vec_sim_backend.prefetch(&d[0], a, 1 << 20, 1); pa_vec_sim_backend.wait(&d[0], 10);
+  pa_vec_sim_backend.prefetch(&d[0], a, 1 << 20, 1); pa_vec_sim_backend.wait(&d[0], 10, NULL);
   pa_vec_sim_backend.discard(&d[0], a + 100, (4 << 16) - 100);   /* granules 1, 2, 3 wholly inside; 0 and 4 not */
   long before = faults_seen;
   volatile unsigned char g0 = va[5], g2 = va[(2 << 16) + 1], g4 = va[(4 << 16) + 1];
@@ -183,7 +183,7 @@ static void part_residency(void) {
   CHECK(faults_seen - before == 2, "a discard brings home the granules wholly inside the block only: %ld faults for granules 0, 2, 4", faults_seen - before);
   CHECK(g2 == 0x5d && g0 == (unsigned char)(5 % 251) && va[(4 << 16) + 1] == (unsigned char)(((4 << 16) + 1) % 251),
         "a discard writes a pattern over the block and nothing beside it: %02x %02x", g2, g0);
-  pa_vec_sim_backend.prefetch(&d[0], a + (8 << 16), 1 << 16, 0); pa_vec_sim_backend.wait(&d[0], 10);
+  pa_vec_sim_backend.prefetch(&d[0], a + (8 << 16), 1 << 16, 0); pa_vec_sim_backend.wait(&d[0], 10, NULL);
   before = faults_seen; volatile unsigned char g8 = va[(8 << 16) + 3]; (void)g8;
   CHECK(faults_seen == before && read_count(&d[0], ", home ") >= 1, "a prefetch home: %ld faults, %d moves home", faults_seen - before, read_count(&d[0], ", home "));
   static unsigned char outside[100];
@@ -217,7 +217,7 @@ static void part_word(void) {
   pa_vec_sim_backend.attach(record("word.rec", "pa68 device record 1\n[device]\nmemory.kinds = M2\nmemory.total = 64M\n"), d, 1, &found);
   unsigned char *a = pa_vec_sim_backend.shared_map(&d[0], 4 << 20);   /* 64 granules */
   CHECK(a != NULL, "an arena"); if (!a) return;
-  pa_vec_sim_backend.prefetch(&d[0], a, 4 << 20, 1); pa_vec_sim_backend.wait(&d[0], 10);
+  pa_vec_sim_backend.prefetch(&d[0], a, 4 << 20, 1); pa_vec_sim_backend.wait(&d[0], 10, NULL);
   CHECK(pa_vec_away == 64 && on_device(&d[0]) == 64, "moves to the device are counted: %d away, %d on the device", (int)pa_vec_away, on_device(&d[0]));
   volatile unsigned char *va = a;   /* (the touches that are counted go through a volatile view, as in part 3) */
   long before = faults_seen; volatile unsigned char x = va[3]; (void)x;
@@ -228,8 +228,8 @@ static void part_word(void) {
         (int)pa_vec_away, read_count(&d[0], ", home ") - homes);
   before = faults_seen; x = va[(5 << 16) + 1];
   CHECK(faults_seen == before, "a granule brought home by home faults no more");
-  pa_vec_sim_backend.prefetch(&d[0], a, 8 << 16, 1); pa_vec_sim_backend.wait(&d[0], 10);
-  pa_vec_sim_backend.prefetch(&d[0], a + (2 << 16), 2 << 16, 0); pa_vec_sim_backend.wait(&d[0], 10);
+  pa_vec_sim_backend.prefetch(&d[0], a, 8 << 16, 1); pa_vec_sim_backend.wait(&d[0], 10, NULL);
+  pa_vec_sim_backend.prefetch(&d[0], a + (2 << 16), 2 << 16, 0); pa_vec_sim_backend.wait(&d[0], 10, NULL);
   CHECK(pa_vec_away == 6, "a prefetch home is counted: %d away", (int)pa_vec_away);
   pa_vec_sim_backend.discard(&d[0], a + (4 << 16), 2 << 16);   /* granules 4 and 5 wholly inside */
   CHECK(pa_vec_away == 4 && on_device(&d[0]) == 4, "a discard is counted: %d away, %d on the device", (int)pa_vec_away, on_device(&d[0]));
@@ -250,7 +250,7 @@ static void part_word(void) {
   memset(c, 7, 2 << 16); racing = c; atomic_store(&stop_racing, 0);
   pthread_t th[4];
   for (long k = 0; k < 4; k++) pthread_create(&th[k], NULL, racer, (void *)k);
-  for (int round = 0; round < 3000; round++) { pa_vec_sim_backend.prefetch(&d[0], c, 2 << 16, 1); pa_vec_sim_backend.wait(&d[0], 10); }
+  for (int round = 0; round < 3000; round++) { pa_vec_sim_backend.prefetch(&d[0], c, 2 << 16, 1); pa_vec_sim_backend.wait(&d[0], 10, NULL); }
   atomic_store(&stop_racing, 1);
   for (int k = 0; k < 4; k++) pthread_join(th[k], NULL);
   int in = read_count(&d[0], "moves to the device "), out = read_count(&d[0], ", home "), faults = read_count(&d[0], "host faults "), left = on_device(&d[0]);

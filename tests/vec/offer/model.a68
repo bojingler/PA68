@@ -1,0 +1,11 @@
+COMMENT model - (X172d) two sums of rows in VEC storage, of 64 and of 20000 elements: under offload=model a device whose rates
+  make the short one cheaper on the host and the long one cheaper on itself takes the long one only; a slower device
+  takes neither; one whose rates are not known takes neither (tests/tools/vec-check.py reads the decisions) COMMENT
+ACCESS ROWS
+BEGIN
+  REF [] REAL a = VEC [1 : 64] REAL, b = VEC [1 : 64] REAL, c = VEC [1 : 20000] REAL, d = VEC [1 : 20000] REAL;
+  FOR i TO 64 DO a[i] := i; b[i] := 0.5 OD;
+  FOR i TO 20000 DO c[i] := i; d[i] := 0.25 OD;
+  [] REAL short = a + b, long = c + d;
+  print ((fixed (short[64], 0, 2), " ", fixed (long[20000], 0, 2), newline))
+END

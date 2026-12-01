@@ -1,0 +1,10 @@
+COMMENT par - (X172d) the constituents of a parallel clause offer sums of rows in VEC storage: a constituent that waits for a
+  device holds the others (they are fibers of the main thread), and every sum is the tree's COMMENT
+ACCESS ROWS, PARALLEL
+BEGIN
+  REF [] REAL a = VEC [1 : 20000] REAL, b = VEC [1 : 20000] REAL;
+  FOR i TO 20000 DO a[i] := i; b[i] := 1.0 / i OD;
+  REAL x := 0.0, y := 0.0, z := 0.0;
+  PAR (x := sum_real (a), y := sum_real (b), z := sum_real (a + b));
+  print ((float (x, 25, 17, 4), " ", float (y, 25, 17, 4), " ", float (z, 25, 17, 4), newline))
+END

@@ -172,6 +172,11 @@ or a clause with a body of its own is refused (`tests/effects/bounds*.a68`, `tes
 | `pa68_vec_find_char` | `([] CHAR s, CHAR c, REF INT ok) INT` | eligible | the runtime's vector kernels (X170c: whole-row work of the library; a REF INT is the caller's private name) |
 | `pa68_vec_find_last_char` | `([] CHAR s, CHAR c, REF INT ok) INT` | eligible | the runtime's vector kernels (X170c: whole-row work of the library; a REF INT is the caller's private name) |
 | `pa68_vec_count_char` | `([] CHAR s, CHAR c, REF INT ok) INT` | eligible | the runtime's vector kernels (X170c: whole-row work of the library; a REF INT is the caller's private name) |
+| `pa68_vec_ready` | `(INT n) BOOL` | eligible | the offer to a device (X172d: the library's whole-row work; its effect is time) |
+| `pa68_vec_offer_real` | `(INT op, [] REAL a, b, REAL s) [] REAL` | eligible | the offer to a device (X172d: the library's whole-row work; its effect is time) |
+| `pa68_vec_offer_int` | `(INT op, [] INT a, b, INT s) [] INT` | eligible | the offer to a device (X172d: the library's whole-row work; its effect is time) |
+| `pa68_vec_offer_widen` | `([] INT a) [] REAL` | eligible | the offer to a device (X172d: the library's whole-row work; its effect is time) |
+| `pa68_vec_offer_entier` | `(INT op, [] REAL a) [] INT` | eligible | the offer to a device (X172d: the library's whole-row work; its effect is time) |
 | `assert` | `(BOOL condition) VOID` | eligible | failure only |
 
 Routine names are matched by the compiler with spaces and underscores dropped, as the lexer folds them.
@@ -1755,4 +1760,4 @@ Routine names are matched by the compiler with spaces and underscores dropped, a
 | `CLEAR` | `(LONG LONG BITS a, INT n) LONG LONG BITS` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
 | `TEST` | `(LONG LONG BITS a, INT n) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
 
-1702 declarations: 1621 eligible, 81 ineligible.
+1707 declarations: 1626 eligible, 81 ineligible.

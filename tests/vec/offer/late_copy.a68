@@ -1,0 +1,17 @@
+COMMENT late_copy - (X172d, the review's F2) a device with memory of its own only, whose launches take a second and a half more
+  behind their work, under launch_limit=0.5: the offer gives the sum up and the host computes it, while the device's
+  copy of its result home comes a second later, into the block that was kept for it.  The program meanwhile makes rows
+  of one element in VEC storage, each -1, and looks at them after two seconds: none may have changed.  The same without
+  a device: 21 0 COMMENT
+ACCESS PARALLEL
+BEGIN
+  PROC (BITS32) INT32 c_usleep = NEST C "usleep";
+  REF [] REAL a = VEC [1 : 6] REAL; FOR i TO 6 DO a[i] := i OD;
+  REAL total = sum_real (a);
+  [1 : 2000] REF [] REAL kept;
+  FOR k TO 2000 DO REF [] REAL r = VEC [1 : 1] REAL; r[1] := -1.0; kept[k] := r OD;
+  TO 20 DO VOID (c_usleep (SHORTEN BIN 100000)) OD;
+  INT changed := 0;
+  FOR k TO 2000 DO (kept[k][1] /= -1.0 | changed +:= 1) OD;
+  print ((fixed (total, 0, 0), " ", whole (changed, 0), newline))
+END

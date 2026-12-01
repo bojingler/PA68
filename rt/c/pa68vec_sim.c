@@ -34,6 +34,8 @@
 #include <string.h>
 #include <sys/mman.h>
 #include <stddef.h>
+#include <math.h>
+#include <time.h>
 #include <unistd.h>
 #include "pa68vec.h"
 
@@ -43,12 +45,13 @@
 #define SIM_HOST 0
 #define SIM_ON_DEVICE 1
 #define SIM_MOVING 2      /* (X172d) its protection is being changed: wait */
+#define SIM_LOST 3        /* (X172d) it lay on a device that is lost: its values are gone (protected; a host access ends the program) */
 /* (X172d) the granules of shared memory that lie on a device now: the runtime's word (pa68par.c), which every program has;
    pa68devices and the sim's own test link no runtime and take this one */
 __attribute__((weak)) _Atomic int32_t pa_vec_away = 0;
 
 typedef struct { unsigned char *prog, *dev; size_t bytes; int fd; _Atomic int alive; _Atomic(unsigned char *) where; } sim_arena;
-typedef struct sim_job { int kind; void *dst; const void *src; size_t n; struct sim_job *next; } sim_job;   /* kind 1 copy, 2 prefetch in, 3 prefetch out */
+typedef struct sim_job { int kind; void *dst; const void *src; size_t n; pa_vec_launch *l; struct sim_job *next; } sim_job;   /* kind 1 copy, 2 prefetch in, 3 prefetch out, 4 a launch, 5 a launch that does not end */
 typedef struct {
   pa_vec_device *rec;           /* (the first word: the layer moves records and says so here) */
   _Atomic int used;             /* 0 free, 2 being made, 1 in use: a slot is free again behind a detach with no arena left */
@@ -56,8 +59,15 @@ typedef struct {
   int kinds, unified, zero, resident;
   int64_t granule, total;
   long map_fail, alloc_fail, copy_fail;
+  int b64_none, flush, div_approx, sleeps;   /* (X172d) how it computes: binary32 for binary64, denormals flushed, division by a reciprocal; time slept */
+  long launch_fail, lost_at, late;           /* (X172d) faults injected at the k-th launch */
+  double busy_s;                             /* (X172d) every launch takes so long more, behind its work */
+  double lat, fault_in_bw, fault_lat, bw, rate64, rate_int, rate_conv;   /* (X172d) its rates, for the modelled time */
+  _Atomic int lost;                          /* (X172d) the device is gone */
   int64_t shared_limit, mapped, dev_used;
   _Atomic long maps, map_calls, unmaps, fills, discards, allocs, alloc_calls, copies, copy_calls, moves_in, moves_out, faults;
+  _Atomic long launches, launch_calls, declined_launches;   /* (X172d) */
+  double clock;                                             /* (X172d) the modelled time of its work, seconds (its thread's) */
   _Atomic int64_t bytes_in, bytes_out;
   sim_arena arenas[SIM_ARENAS]; _Atomic int narenas;
   pthread_t thread; int started; pthread_mutex_t mu; pthread_cond_t cv, idle; sim_job *head, *tail; int busy, stop;
@@ -108,7 +118,7 @@ static int sim_attach(const char *file, pa_vec_device *out, int max, int *found)
       pa_vec_set(&d->rec, pa_vec_key_index("uuid"), u, PA_VF_ASKED);
     }
     pa_vec_set(&d->rec, pa_vec_key_index("driver.version"), version, PA_VF_ASKED);
-    pa_vec_set(&d->rec, pa_vec_key_index("backend.version"), "sim 1", PA_VF_ASKED);
+    pa_vec_set(&d->rec, pa_vec_key_index("backend.version"), "sim 2", PA_VF_ASKED);   /* (X172d: 2, its verification finds the formats: older facts are not taken) */
     /* how it behaves */
     s->kinds = pa_vec_kinds_of(pa_vec_get_text(t, "memory.kinds", "M0"));
     s->unified = pa_vec_get_bool(t, "memory.unified", 0);
@@ -121,6 +131,18 @@ static int sim_attach(const char *file, pa_vec_device *out, int max, int *found)
     s->map_fail = (long)pa_vec_get_number(t, "sim.map_fail", 0);
     s->alloc_fail = (long)pa_vec_get_number(t, "sim.alloc_fail", 0);
     s->copy_fail = (long)pa_vec_get_number(t, "sim.copy_fail", 0);
+    /* (X172d) how it computes, and its faults at a launch */
+    s->b64_none = strcmp(pa_vec_get_text(t, "binary64", "native"), "none") == 0;
+    s->flush = !pa_vec_get_bool(t, "binary32.denormals", 1);
+    s->div_approx = strcmp(pa_vec_get_text(t, "binary32.div", "correct"), "approximate") == 0;
+    s->sleeps = pa_vec_get_bool(t, "sim.sleep", 0);
+    s->launch_fail = (long)pa_vec_get_number(t, "sim.launch_fail", 0);
+    s->lost_at = (long)pa_vec_get_number(t, "sim.lost_at", 0);
+    s->late = (long)pa_vec_get_number(t, "sim.late", 0);
+    s->busy_s = pa_vec_get_number(t, "sim.busy", 0);
+    s->lat = pa_vec_get_number(t, "rate.launch_lat", 0); s->bw = pa_vec_get_number(t, "rate.device_bw", 0);
+    s->fault_in_bw = pa_vec_get_number(t, "shared.fault_in_bw", 0); s->fault_lat = pa_vec_get_number(t, "shared.fault_lat", 0);
+    s->rate64 = pa_vec_get_number(t, "rate.binary64", 0); s->rate_int = pa_vec_get_number(t, "rate.int64", 0); s->rate_conv = pa_vec_get_number(t, "rate.conversion", 0);
     (*found)++;
     atomic_store(&s->used, 1);
     if (strcmp(pa_vec_get_text(t, "sim.attach", "ok"), "fail") == 0) { d->set_aside = 1; snprintf(d->why, sizeof d->why, "the attach failed (its record's sim.attach)"); continue; }
@@ -246,6 +268,7 @@ static void sim_discard(pa_vec_device *d, void *p, size_t n) {
   if (off + n <= r->bytes) memset(r->dev + off, 0x5d, n);
   size_t g0 = (off + gran - 1) / gran, g1 = (off + n) / gran;
   if (g1 > g0) home(s, r, g0, g1, 0);
+  for (size_t g = g0; g < g1; g++) shift(r, gran, g, SIM_LOST, SIM_HOST);   /* (X172d) what a lost device held of a freed block */
   atomic_fetch_add(&s->discards, 1);
 }
 /* entry 7, 8: memory of its own */
@@ -267,15 +290,17 @@ static void sim_dev_free(pa_vec_device *d, void *p) {
 /* the device's queue */
 static int enqueue(sim_dev *s, int kind, void *dst, const void *src, size_t n) {
   sim_job *j = malloc(sizeof *j); if (!j) return PA_VEC_REFUSED;
-  j->kind = kind; j->dst = dst; j->src = src; j->n = n; j->next = NULL;
+  j->kind = kind; j->dst = dst; j->src = src; j->n = n; j->l = (pa_vec_launch *)dst; j->next = NULL;
   pthread_mutex_lock(&s->mu);
   if (s->tail) s->tail->next = j; else s->head = j;
   s->tail = j; pthread_cond_signal(&s->cv);
   pthread_mutex_unlock(&s->mu);
   return PA_VEC_OK;
 }
+static void run_launch(sim_dev *s, pa_vec_launch *l);   /* (X172d) below */
 static void run_job(sim_dev *s, sim_job *j) {
   if (j->kind == 1) { memcpy(j->dst, j->src, j->n); atomic_fetch_add(&s->copies, 1); return; }
+  if (j->kind == 4) { run_launch(s, j->l); return; }
   sim_dev *o; sim_arena *r = arena_at(j->dst, &o);
   if (!r || o != s) return;
   size_t gran = (size_t)s->granule, off = (size_t)((unsigned char *)j->dst - r->prog);
@@ -287,6 +312,143 @@ static void run_job(sim_dev *s, sim_job *j) {
       atomic_fetch_add(&s->moves_in, 1); atomic_fetch_add(&s->bytes_in, (int64_t)len);
     }
 }
+/* ---- (X172d) the kernels.  Where the record makes the device exact, x170's (rt/c/pa68simd.c: they yield what the library's
+   loop yields, and decline where it would or might fail: a result that is not finite under the real check, a NaN, an
+   integer that leaves the integers under the check of overflow); otherwise plain loops that compute as the record says
+   (binary32 for binary64, denormals flushed, division by a reciprocal), so that a layer that offers such a device work
+   gives other bits.  A sum is PARALLEL's tree (rt/lib/parallel.a68: four elements written out, halves to sixteen, then
+   halves of leaves of at most 16384, a leaf by x170's kernel, which adds by the library's leaf tree) ---- */
+extern int pa_x_vec_real_op_c(int level, int checks, int op, const double *a, const double *b, double s, double *r, size_t n);
+extern int pa_x_vec_int_op_c(int level, int checks, int op, const int64_t *a, const int64_t *b, int64_t s, int64_t *r, size_t n);
+extern double pa_x_vec_sum_real_c(int level, int checks, const double *x, int64_t st, size_t n, int *ok);
+extern int64_t pa_x_vec_sum_int_c(int level, int checks, const int64_t *x, int64_t st, size_t n, int *ok);
+extern int pa_x_vec_convert(int level, int op, const void *a, void *r, size_t n);
+extern int64_t pa_x_vec_convert_d(int level, int op, const double *a, int64_t *r, size_t n);
+enum { TREE_SHORT = 16, TREE_LEAF = 16384, CHECK_OVERFLOW = 2, CHECK_REAL = 4 };   /* PARALLEL's short_tree and reduction_leaf */
+static int real_bad(double v, int checks) { return isnan(v) || ((checks & CHECK_REAL) && !isfinite(v)); }
+static double tree_long(const double *x, int64_t n, int checks, int *ok) {
+  if (n - 1 < TREE_LEAF) { int good = 0; double v = pa_x_vec_sum_real_c(-1, checks, x, 1, (size_t)n, &good); if (!good) *ok = 0; return v; }
+  int64_t left = (n - 1) / 2 + 1; double v = tree_long(x, left, checks, ok) + tree_long(x + left, n - left, checks, ok);
+  if (real_bad(v, checks)) *ok = 0;
+  return v;
+}
+static double tree_real(const double *x, int64_t n, int checks, int *ok) {
+  double v;
+  switch (n) {
+    case 1: v = x[0]; break;
+    case 2: v = x[0] + x[1]; break;
+    case 3: v = (x[0] + x[1]) + x[2]; break;
+    case 4: v = (x[0] + x[1]) + (x[2] + x[3]); break;
+    default:
+      if (n - 1 < TREE_SHORT) { int64_t left = (n - 1) / 2 + 1; v = tree_real(x, left, checks, ok) + tree_real(x + left, n - left, checks, ok); }
+      else v = tree_long(x, n, checks, ok);
+  }
+  if (real_bad(v, checks)) *ok = 0;
+  return v;
+}
+static int64_t tree_int(const int64_t *x, int64_t n, int checks, int *ok) {   /* the tree with every addition checked where the check is on */
+  int64_t v = 0;
+  if (n - 1 < TREE_LEAF) {
+    int good = 0; v = pa_x_vec_sum_int_c(-1, checks, x, 1, (size_t)n, &good); if (!good) *ok = 0;
+  } else {
+    int64_t left = (n - 1) / 2 + 1, l = tree_int(x, left, checks, ok), r = tree_int(x + left, n - left, checks, ok);
+    if (__builtin_add_overflow(l, r, &v) && (checks & CHECK_OVERFLOW)) *ok = 0;
+  }
+  return v;
+}
+/* a value as the device holds it: binary32 where it has no binary64, flushed below the normal range where it keeps no denormals */
+static double held(const sim_dev *s, double x) {
+  if (s->b64_none) x = (double)(float)x;
+  double least = s->b64_none ? 0x1p-126 : 0x1p-1022;
+  if (s->flush && x != 0 && fabs(x) < least) x = copysign(0.0, x);
+  return x;
+}
+static int restricted_real(const sim_dev *s, int op, int checks, const double *a, const double *b, double sc, double *r, size_t n) {
+  double c = held(s, sc);
+  for (size_t i = 0; i < n; i++) {
+    double x = held(s, a[i]), y = b ? held(s, b[i]) : 0.0, v;
+    switch (op) {
+      case 1: v = x + y; break;
+      case 2: v = x - y; break;
+      case 3: v = x * y; break;
+      case 4: v = s->div_approx ? x * held(s, 1.0 / y) : x / y; break;
+      case 5: v = x + c; break;
+      case 6: v = x - c; break;
+      case 7: v = c - x; break;
+      case 8: v = x * c; break;
+      case 9: v = s->div_approx ? x * held(s, 1.0 / c) : x / c; break;
+      case 11: v = -x; break;
+      case 12: v = fabs(x); break;
+      default: return 0;
+    }
+    v = held(s, v);
+    if (real_bad(v, checks)) return 0;
+    r[i] = v;
+  }
+  return 1;
+}
+/* what a launch does on the device: the moves of the granules it touches (counted, modelled), the work, the modelled time */
+static void *device_view(sim_dev *s, const void *p, size_t n, int64_t *moved) {   /* the device's address of program memory, moving it there */
+  sim_dev *o; sim_arena *r = arena_at(p, &o);
+  if (!r || o != s || n == 0) return (void *)p;   /* a buffer of its own (M0), or memory of the host the device reaches (unified) */
+  size_t gran = (size_t)s->granule, off = (size_t)((const unsigned char *)p - r->prog);
+  for (size_t g = off / gran; g < (off + n + gran - 1) / gran; g++)
+    if (shift(r, gran, g, SIM_HOST, SIM_ON_DEVICE)) {
+      size_t goff = g * gran, len = goff + gran > r->bytes ? r->bytes - goff : gran;
+      atomic_fetch_add(&s->moves_in, 1); atomic_fetch_add(&s->bytes_in, (int64_t)len); *moved += (int64_t)len;
+    }
+  return r->dev + off;
+}
+static void run_launch(sim_dev *s, pa_vec_launch *l) {
+  size_t n = (size_t)(l->to - l->from), es = 8;
+  int64_t moved = 0;
+  int two = l->skeleton == PA_VEC_MAP2, sum = l->skeleton == PA_VEC_TREE_SUM;
+  const char *a = device_view(s, (const char *)l->a + l->from * es, n * es, &moved);
+  const char *b = two ? device_view(s, (const char *)l->b + l->from * es, n * es, &moved) : NULL;
+  char *r = device_view(s, sum ? (char *)l->r : (char *)l->r + l->from * es, sum ? es : n * es, &moved);
+  /* exact where the record makes this work exact: binary64 kept, denormals kept, a quotient correctly rounded where it
+     divides (a sum does not; an integer widened is never below the normal range); integral work always */
+  int divides = l->kind == PA_VEC_REAL && (l->op == 4 || l->op == 9);
+  int exact = !s->b64_none && (l->kind == PA_VEC_WIDEN || !s->flush) && (!divides || !s->div_approx), ok = 1;
+  l->failed = -1;
+  switch (l->kind) {
+    case PA_VEC_REAL:
+      if (sum) {
+        if (exact) { double v = tree_real((const double *)a, (int64_t)n, l->checks, &ok); memcpy(r, &v, 8); }
+        else { double v = 0.0; for (size_t i = 0; i < n; i++) v = held(s, v + held(s, ((const double *)a)[i])); ok = !real_bad(v, l->checks); memcpy(r, &v, 8); }
+      } else if (exact) ok = pa_x_vec_real_op_c(-1, l->checks, l->op, (const double *)a, (const double *)b, l->s, (double *)r, n);
+      else ok = restricted_real(s, l->op, l->checks, (const double *)a, (const double *)b, l->s, (double *)r, n);
+      break;
+    case PA_VEC_INT:
+      if (sum) { int64_t v = tree_int((const int64_t *)a, (int64_t)n, l->checks, &ok); memcpy(r, &v, 8); }
+      else ok = pa_x_vec_int_op_c(-1, l->checks, l->op, (const int64_t *)a, (const int64_t *)b, l->si, (int64_t *)r, n);
+      break;
+    case PA_VEC_WIDEN:
+      if (exact) pa_x_vec_convert(-1, 1, a, r, n);
+      else for (size_t i = 0; i < n; i++) ((double *)r)[i] = held(s, (double)((const int64_t *)a)[i]);
+      break;
+    case PA_VEC_ENTIER:
+      if (exact) ok = pa_x_vec_convert_d(-1, l->op + 1, (const double *)a, (int64_t *)r, n) == (int64_t)n;
+      else for (size_t i = 0; i < n && ok; i++) {
+        double x = held(s, ((const double *)a)[i]), v = l->op == 1 ? floor(x) : round(x);
+        if (!(v >= -0x1p63 && v < 0x1p63)) ok = 0; else ((int64_t *)r)[i] = (int64_t)v;
+      }
+      break;
+    default: ok = 0;
+  }
+  if (!ok) { l->failed = l->from; atomic_fetch_add(&s->declined_launches, 1); }
+  else if (l->out) { memcpy(l->out, l->out_src, l->out_n); atomic_fetch_add(&s->copies, 1); }   /* (review of X172d, F2) the result's copy home is the launch's own last step */
+  /* the modelled time: the moves at fault_in_bw behind one fault's latency, the work at the device's bandwidth or rate */
+  double rate = l->kind == PA_VEC_REAL ? s->rate64 : l->kind == PA_VEC_INT ? s->rate_int : s->rate_conv;
+  double per = (two ? 24.0 : sum ? 8.0 : 16.0), work = (double)n * fmax(s->bw > 0 ? per / s->bw : 0.0, rate > 0 ? 1.0 / rate : 0.0);
+  double t = s->lat + work + (moved > 0 ? s->fault_lat + (s->fault_in_bw > 0 ? (double)moved / s->fault_in_bw : 0.0) : 0.0);
+  s->clock += t;
+  if (s->sleeps && t > 0) { struct timespec ts = { (time_t)t, (long)((t - (double)(time_t)t) * 1e9) }; nanosleep(&ts, NULL); }
+  /* sim.busy: the launch takes that long more, behind its work: what the device wrote lies in memory while the host waits
+     (a layer that holds no root for its result loses it to a collection meanwhile) */
+  if (s->busy_s > 0) { struct timespec ts = { (time_t)s->busy_s, (long)((s->busy_s - (double)(time_t)s->busy_s) * 1e9) }; nanosleep(&ts, NULL); }
+  atomic_fetch_add(&s->launches, 1);
+}
 static void *sim_thread(void *arg) {
   sim_dev *s = arg;
   pthread_mutex_lock(&s->mu);
@@ -294,10 +456,17 @@ static void *sim_thread(void *arg) {
     while (!s->head && !s->stop) pthread_cond_wait(&s->cv, &s->mu);
     if (!s->head && s->stop) break;
     sim_job *j = s->head; s->head = j->next; if (!s->head) s->tail = NULL; s->busy = 1;
+    if (j->kind == 4 || j->kind == 5) __atomic_store_n(&j->l->state, 1, __ATOMIC_RELEASE);   /* (X172d) running */
+    if (j->kind == 5) {   /* (X172d) sim.late: it ends with the device's thread, having done nothing */
+      while (!s->stop) pthread_cond_wait(&s->cv, &s->mu);
+      __atomic_store_n(&j->l->state, 2, __ATOMIC_RELEASE); free(j); s->busy = 0; pthread_cond_broadcast(&s->idle); continue;
+    }
     pthread_mutex_unlock(&s->mu);
-    run_job(s, j); free(j);
+    run_job(s, j);
     pthread_mutex_lock(&s->mu); s->busy = 0;
-    if (!s->head) pthread_cond_broadcast(&s->idle);
+    if (j->kind == 4) __atomic_store_n(&j->l->state, 2, __ATOMIC_RELEASE);   /* (ended: its result and its copy-out are there) */
+    free(j);
+    pthread_cond_broadcast(&s->idle);   /* (X172d: every job's end, so that a wait for one launch sees it) */
   }
   pthread_mutex_unlock(&s->mu);
   return NULL;
@@ -311,12 +480,65 @@ static int sim_copy(pa_vec_device *d, void *dst, const void *src, size_t n, int 
 /* entry 10: a move of shared memory to the device or home, queued */
 static int sim_prefetch(pa_vec_device *d, void *p, size_t n, int to_device) { return enqueue(sim_of(d), to_device ? 2 : 3, p, NULL, n); }
 /* entry 12: what was queued has run */
-static int sim_wait(pa_vec_device *d, double limit) {
-  sim_dev *s = sim_of(d); (void)limit;
+static int sim_wait(pa_vec_device *d, double limit, pa_vec_launch *l) {
+  sim_dev *s = sim_of(d); int late = 0;
+  struct timespec until; clock_gettime(CLOCK_REALTIME, &until);
+  double end = (double)until.tv_sec + (double)until.tv_nsec * 1e-9 + (limit > 0 ? limit : 1e9);
+  until.tv_sec = (time_t)end; until.tv_nsec = (long)((end - (double)(time_t)end) * 1e9);
   pthread_mutex_lock(&s->mu);
-  while (s->head || s->busy) pthread_cond_wait(&s->idle, &s->mu);
+  if (l)   /* (review of X172d, F3) the launch l and what stands before it in the queue, not what came behind it */
+    while (__atomic_load_n(&l->state, __ATOMIC_ACQUIRE) != 2 && !atomic_load(&s->lost) && !late)
+      late = pthread_cond_timedwait(&s->idle, &s->mu, &until) != 0 && __atomic_load_n(&l->state, __ATOMIC_ACQUIRE) != 2;
+  else
+    while ((s->head || s->busy) && !late) late = pthread_cond_timedwait(&s->idle, &s->mu, &until) != 0 && (s->head || s->busy);   /* (X172d) the limit */
   pthread_mutex_unlock(&s->mu);
-  return PA_VEC_OK;
+  return atomic_load(&s->lost) && !(l && __atomic_load_n(&l->state, __ATOMIC_ACQUIRE) == 2) ? PA_VEC_LOST : late ? PA_VEC_LATE : PA_VEC_OK;
+}
+/* (X172d) entry 11: a launch, queued; the injected faults at the k-th: refused by a broken device, the device lost with what
+   it holds (every granule on it), a launch that does not end */
+static void lose(sim_dev *s) {
+  int na = atomic_load(&s->narenas); size_t gran = (size_t)s->granule;
+  atomic_store(&s->lost, 1);
+  for (int i = 0; i < na; i++) {
+    sim_arena *r = &s->arenas[i];
+    if (!atomic_load(&r->alive) || !atomic_load(&r->where)) continue;
+    size_t ng = (r->bytes + gran - 1) / gran;
+    for (size_t g = 0; g < ng; g++) if (shift(r, gran, g, SIM_ON_DEVICE, SIM_LOST)) memset(r->dev + g * gran, 0x6c, g * gran + gran > r->bytes ? r->bytes - g * gran : gran);
+  }
+}
+static int sim_launch(pa_vec_device *d, pa_vec_launch *l) {
+  sim_dev *s = sim_of(d); long call = atomic_fetch_add(&s->launch_calls, 1) + 1;
+  if (atomic_load(&s->lost)) return PA_VEC_LOST;
+  if (s->launch_fail && call == s->launch_fail) return PA_VEC_BROKEN;
+  if (s->lost_at && call == s->lost_at) { lose(s); return PA_VEC_LOST; }
+  if (s->late && call == s->late) return enqueue(s, 5, l, NULL, 0);
+  return enqueue(s, 4, l, NULL, 0);
+}
+/* (X172d) entry 16: the bytes of [p, p + n) that lie on the device */
+static int64_t sim_resident(pa_vec_device *d, const void *p, size_t n) {
+  sim_dev *s = sim_of(d), *o; sim_arena *r = arena_at(p, &o);
+  if (!r || o != s) return 0;
+  unsigned char *w = atomic_load(&r->where); if (!w) return 0;
+  size_t gran = (size_t)s->granule, off = (size_t)((const unsigned char *)p - r->prog); int64_t on = 0;
+  for (size_t g = off / gran; g < (off + n + gran - 1) / gran && g * gran < r->bytes; g++)
+    if (__atomic_load_n(&w[g], __ATOMIC_ACQUIRE) == SIM_ON_DEVICE) on += (int64_t)gran;
+  return on > (int64_t)n ? (int64_t)n : on;
+}
+/* (X172d) entry 17: behind a collection after the loss: a granule the lost device held that no block in use overlaps is the
+   host's again (it holds the pattern the loss wrote); 1 where a block in use lost its values */
+static int sim_lost(pa_vec_device *d, int (*live)(const void *p, size_t n)) {
+  sim_dev *s = sim_of(d); int na = atomic_load(&s->narenas), dead = 0; size_t gran = (size_t)s->granule;
+  for (int i = 0; i < na; i++) {
+    sim_arena *r = &s->arenas[i]; unsigned char *w = atomic_load(&r->where);
+    if (!atomic_load(&r->alive) || !w) continue;
+    size_t ng = (r->bytes + gran - 1) / gran;
+    for (size_t g = 0; g < ng; g++) {
+      if (__atomic_load_n(&w[g], __ATOMIC_ACQUIRE) != SIM_LOST) continue;
+      size_t len = g * gran + gran > r->bytes ? r->bytes - g * gran : gran;
+      if (live(r->prog + g * gran, len)) dead = 1; else shift(r, gran, g, SIM_LOST, SIM_HOST);
+    }
+  }
+  return dead;
 }
 /* entry 13: asked by the runtime's fault handler (a signal handler: no lock, no allocation); 1 where the address is a
    granule of a sim's arena that lies on its device: brought home, counted, and the instruction runs again */
@@ -329,7 +551,8 @@ static int sim_fault(void *address) {
      between the access and this look (or was moving it: shift waits), the page is open again and the instruction simply
      runs again */
   if (shift(r, gran, g, SIM_ON_DEVICE, SIM_HOST)) { atomic_fetch_add(&s->faults, 1); atomic_fetch_add(&s->bytes_out, (int64_t)len); }
-  return 1;
+  unsigned char *w = atomic_load(&r->where);
+  return w && __atomic_load_n(&w[g], __ATOMIC_ACQUIRE) == SIM_LOST ? 2 : 1;   /* (X172d) a granule of a lost device: its values are gone */
 }
 /* (X172d) entry 15: every granule that lies on the device, brought home now by the calling thread (counted as moves home):
    what the layer does before memory goes to code that is not ours */
@@ -362,6 +585,8 @@ static void sim_report(pa_vec_device *d, void (*say)(const char *line)) {
   snprintf(b, sizeof b, "pa68 vec:   sim: moves to the device %ld (%lld bytes), home %ld, host faults %ld (%lld bytes home); granules on the device %ld; buffers %ld, copies %ld",
            atomic_load(&s->moves_in), (long long)atomic_load(&s->bytes_in), atomic_load(&s->moves_out), atomic_load(&s->faults),
            (long long)atomic_load(&s->bytes_out), away, atomic_load(&s->allocs), atomic_load(&s->copies)); say(b);
+  snprintf(b, sizeof b, "pa68 vec:   sim: launches %ld (%ld with an element it would not give), modelled time %.6g s%s",
+           atomic_load(&s->launches), atomic_load(&s->declined_launches), s->clock, atomic_load(&s->lost) ? "; lost" : ""); say(b);
 }
 /* entry 2 (pa68devices only, in a child of the program): what the device does, found by trying it.  `found` gets the
    facts with the state verified; a capability that does not behave as announced is recorded as it behaves */
@@ -378,7 +603,7 @@ static int sim_verify(pa_vec_device *d, pa_vec_record *found, double limit) {
   void *buf = sim_dev_alloc(d, sizeof host);
   if (buf) {
     memset(back, 0, sizeof back);
-    if (sim_copy(d, buf, host, sizeof host, 1) == PA_VEC_OK && sim_copy(d, back, buf, sizeof back, 0) == PA_VEC_OK) { sim_wait(d, limit); if (memcmp(host, back, sizeof host) == 0) kinds |= PA_VEC_M0; }
+    if (sim_copy(d, buf, host, sizeof host, 1) == PA_VEC_OK && sim_copy(d, back, buf, sizeof back, 0) == PA_VEC_OK) { sim_wait(d, limit, NULL); if (memcmp(host, back, sizeof host) == 0) kinds |= PA_VEC_M0; }
     sim_dev_free(d, buf);
   }
   /* M2: an arena shared, written by the host, moved to the device and read back; whether fresh memory is zero */
@@ -388,11 +613,11 @@ static int sim_verify(pa_vec_device *d, pa_vec_record *found, double limit) {
     sim_arena *r = arena_at(a, NULL);
     int zero = 1; for (size_t i = 0; i < bytes; i += 997) if (r->dev[i] != 0) { zero = 0; break; }   /* through the device's view: no move */
     pa_vec_set(found, pa_vec_key_index("shared.zero"), zero ? "yes" : "no", PA_VF_VERIFIED);
-    sim_prefetch(d, a, bytes, 0); sim_wait(d, limit);   /* home, wherever it lay */
+    sim_prefetch(d, a, bytes, 0); sim_wait(d, limit, NULL);   /* home, wherever it lay */
     for (size_t i = 0; i < bytes; i++) a[i] = (unsigned char)(i * 7);
-    sim_prefetch(d, a, bytes, 1); sim_wait(d, limit);
+    sim_prefetch(d, a, bytes, 1); sim_wait(d, limit, NULL);
     int same = 1; for (size_t i = 0; i < bytes; i += 1009) if (r->dev[i] != (unsigned char)(i * 7)) { same = 0; break; }
-    sim_prefetch(d, a, bytes, 0); sim_wait(d, limit);
+    sim_prefetch(d, a, bytes, 0); sim_wait(d, limit, NULL);
     if (same) kinds |= PA_VEC_M2;
     sim_shared_unmap(d, a, bytes);
     atomic_store(&s->maps, 0); atomic_store(&s->unmaps, 0); atomic_store(&s->moves_in, 0); atomic_store(&s->moves_out, 0);
@@ -401,11 +626,27 @@ static int sim_verify(pa_vec_device *d, pa_vec_record *found, double limit) {
   char k[16] = ""; if (kinds & PA_VEC_M0) strcat(k, "M0"); if (kinds & PA_VEC_M2) strcat(k, k[0] ? ",M2" : "M2");
   pa_vec_set(found, pa_vec_key_index("memory.kinds"), k, PA_VF_VERIFIED);
   pa_vec_set(found, pa_vec_key_index("memory.unified"), s->unified ? "yes" : "no", PA_VF_VERIFIED);
+  /* (X172d) the formats, found by computing on the device as a launch does, over memory of the host: whether a sum keeps
+     binary64's bits, whether a product below the normal range of its format keeps its value, whether a quotient is the
+     correctly rounded one (3 / 5 in binary64 and 3 / 7 in binary32 differ from a product by the reciprocal) */
+  s->busy_s = 0; s->sleeps = 0;
+  double one[1] = { 1.0 }, tiny[1] = { 0x1p-30 }, got[1];
+  pa_vec_launch l = { .skeleton = PA_VEC_MAP2, .kind = PA_VEC_REAL, .op = 1, .checks = 0, .a = one, .b = tiny, .r = got, .from = 0, .to = 1 };
+  run_launch(s, &l); int native = got[0] == 1.0 + 0x1p-30;
+  double least[1] = { native ? 0x1p-1022 : 0x1p-126 };
+  l.skeleton = PA_VEC_MAP_SCALAR; l.op = 8; l.a = least; l.b = NULL; l.s = 0.5; run_launch(s, &l);
+  int denormals = got[0] != 0.0;
+  double three[1] = { 3.0 };
+  l.op = 9; l.a = three; l.s = native ? 5.0 : 7.0; run_launch(s, &l);
+  int correct = got[0] == (native ? 3.0 / 5.0 : (double)(float)(3.0 / 7.0));
+  pa_vec_set(found, pa_vec_key_index("binary64"), native ? "native" : "none", PA_VF_VERIFIED);
+  pa_vec_set(found, pa_vec_key_index("binary32.denormals"), denormals ? "yes" : "no", PA_VF_VERIFIED);
+  pa_vec_set(found, pa_vec_key_index("binary32.div"), correct ? "correct" : "approximate", PA_VF_VERIFIED);
   pa_vec_set(found, pa_vec_key_index("state.verification"), "passed", PA_VF_VERIFIED);
   return PA_VEC_OK;
 }
 
 const pa_vec_backend pa_vec_sim_backend = {
   "sim", sim_attach, sim_verify, sim_shared_map, sim_shared_unmap, sim_fill, sim_discard, sim_dev_alloc, sim_dev_free,
-  sim_copy, sim_prefetch, sim_wait, sim_fault, sim_detach, sim_report, sim_home,
+  sim_copy, sim_prefetch, sim_wait, sim_fault, sim_detach, sim_report, sim_home, sim_launch, sim_resident, sim_lost,
 };

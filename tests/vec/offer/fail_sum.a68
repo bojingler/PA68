@@ -1,0 +1,8 @@
+COMMENT fail_sum - (X172d) a sum of integers in VEC storage whose tree leaves the integers: a device given the sum would not give
+  it, so PARALLEL's own tree does it and fails where it fails, as without a device (the check of overflow: the .flags) COMMENT
+ACCESS PARALLEL
+BEGIN
+  REF [] INT k = VEC [1 : 40] INT;
+  FOR i TO 40 DO k[i] := (i = 20 OR i = 21 | max_int OVER 2 + 1 | 1) OD;
+  print ((whole (sum_int (k), 0), newline))
+END

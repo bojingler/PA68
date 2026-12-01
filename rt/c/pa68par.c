@@ -319,6 +319,13 @@ void pa_x_block_begin(void) {
   if (!threads_started) return;
   lock(); park_begin(); unlock(); parked_for_call = 1;
 }
+/* (X172d) a wait for a device as a computation (the layer of devices, plan/x172_design.md 7.4): the thread leaves the active
+   workers, its roots published, so that a collection another worker starts goes on; coming back it waits out a collection
+   that runs.  Between the two the layer touches nothing of the collector's and runs no compiled code.  A constituent of a
+   parallel clause that waits holds the other constituents (no fiber is switched: they are the main thread's) */
+static __thread int parked_for_wait = 0;
+void pa_x_wait_begin(void) { if (!threads_started) return; lock(); park_begin(); unlock(); parked_for_wait = 1; }
+void pa_x_wait_end(void) { if (!parked_for_wait) return; parked_for_wait = 0; lock(); park_end(); unlock(); }
 void pa_x_block_end(void) {
   if (fiber_call_home()) return;
   if (!parked_for_call) return;

@@ -2202,7 +2202,8 @@ DEF
     hole_grp1 ("platform item", 180);
     hole_grp (("event base", "event storage", "event alive"), 181);
     hole_grp1 ("fflush", 182);
-    hole_grp (("vec sum real", "vec sum int", "vec real rows", "vec real scalar", "vec real monadic", "vec int rows", "vec int scalar", "vec int monadic", "vec widen", "vec real to int", "vec find char", "vec find last char", "vec count char"), 183);
+    hole_grp (("vec sum real", "vec sum int", "vec real rows", "vec real scalar", "vec real monadic", "vec int rows", "vec int scalar", "vec int monadic", "vec widen", "vec real to int", "vec find char", "vec find last char", "vec count char", "vec offer real", "vec offer int", "vec offer widen", "vec offer entier"), 183);
+    hole_grp1 ("vec ready", 184);
     PROC mk_string = (REF Act act, STRING s) Value: string_value (s, char_mode, current_env (act));
     PROC compl_parts = (Value v, REF LONG REAL re, REF LONG REAL im) VOID:
       BEGIN REF StructVal s = struct_of (v); IF s ISNT REF StructVal (NIL) THEN re := real_of (v OF (fields OF s)[1]); im := real_of (v OF (fields OF s)[2]) ELSE re := real_of (v); im := LONG 0.0 FI END;
@@ -2823,11 +2824,14 @@ DEF
         INT said = CASE variant IN 4, 4, 4, 4, 3, 4, 4, 3, 0, 3, 3, 3, 3 OUT 0 ESAC;
         IF said > 0 THEN REF Cell cell = cell_of (args[said]); IF cell ISNT nil_cell THEN v OF cell := LENG 0 FI FI;
         IF variant = 1 THEN r := LENG 0.0
-        ELIF variant = 2 OR variant >= 11 THEN r := LENG 0
-        ELSE [1 : 2] INT b; b[1] := 1; b[2] := 0;
-             r := new_row (1, b, (variant <= 5 OR variant = 9 | real_mode | int_mode), current_env (act))
+        ELIF variant = 2 OR (variant >= 11 AND variant <= 13) THEN r := LENG 0
+        ELSE [1 : 2] INT b; b[1] := 1; b[2] := 0;   { (X172d: 14 to 17 are the offers to a device, which this engine never makes) }
+             r := new_row (1, b, (variant <= 5 OR variant = 9 OR variant = 14 OR variant = 16 | real_mode | int_mode), current_env (act))
         FI
       END;
+    { (X172d) vec ready: no device does the work of this engine }
+    PROC hole_vec_ready = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      r := FALSE;
     PROC hole_fsize = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN INT k = file_of (a1); IF k = 0 THEN posix_errno := 9; r := LENG (-1) ELSE r := file_size (k) FI END;
     PROC hole_lseek = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
@@ -2994,7 +2998,7 @@ DEF
     # an item of the platform record: the routine of the runtime that the compiled engines ask too (rt/c/pa68platform.c, X96) #
     PROC hole_platform_item = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       r := long_of_tint (foreign_platform_item (tint_of (int_of (a1))));
-    [1 : 183] PROC (REF Task, REF Act, INT, REF [] Value, INT, INT, INT, INT, INT, BOOL, Value, Value, REF Value, REF BOOL) VOID hole_op;
+    [1 : 184] PROC (REF Task, REF Act, INT, REF [] Value, INT, INT, INT, INT, INT, BOOL, Value, Value, REF Value, REF BOOL) VOID hole_op;
     # (X106) the failures of hole, by a number: their messages were places in the frame of hole #
     PROC hole_failed = (REF Task task, INT node, INT why, STRING name) VOID:
       CASE why IN
@@ -3346,6 +3350,7 @@ DEF
     hole_op[181] := hole_event_base;
     hole_op[182] := hole_fflush;
     hole_op[183] := hole_vec_sum_real;
+    hole_op[184] := hole_vec_ready;
     # ---- the program: prelude modules first, their frames stay as the globals ---- #
     WHILE ncalls_away > 0 DO call_home (calls_away[1]) OD;   # (F6b-2) what a run before this one left out, a failed input of a session: its functions have returned before this run begins #
     REF Frame outer := NIL; REF Task main_task := NIL;

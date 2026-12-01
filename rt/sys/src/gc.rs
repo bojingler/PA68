@@ -1577,6 +1577,27 @@ pub extern "C" fn pa68_gc_in_use(p: *const u8) -> i32 {
     (i < s.nblocks && s.in_use[i] == IN_USE) as i32
 }
 
+/// (X172d) 1 where a block in use overlaps [p, p + n): the layer of devices asks it, behind a collection, of a granule that a
+/// lost device held (plan/x172_design.md 7.6; D89).
+#[no_mangle]
+pub extern "C" fn pa68_gc_live_within(p: *const u8, n: usize) -> i32 {
+    let g = gc();
+    let _g = if MULTI.load(Ordering::Relaxed) { Some(LOCK.lock().unwrap()) } else { None };
+    let (mut a, end) = (p as usize, p as usize + n);
+    while a < end {
+        let sp = g.lookup(a);
+        if sp.is_null() { a = (a | (SPAN_SIZE - 1)) + 1; continue; }
+        let s = unsafe { &*sp };
+        // (a granule of a large block's run beyond the block's pages: no block lies there)
+        if s.base + s.bytes <= a { a = (a | (SPAN_SIZE - 1)) + 1; continue; }
+        let hi = end.min(s.base + s.bytes);
+        let (mut i, last) = (index(s, a - s.base), index(s, hi - 1 - s.base));
+        while i <= last && i < s.nblocks { if s.in_use[i] == IN_USE { return 1; } i += 1; }
+        a = hi;
+    }
+    0
+}
+
 /// The collector's memory, three numbers: the bytes of arenas mapped, the bytes of used granules that are kept free
 /// now, and the bytes given back to the system in all (tests/native/fresh_test.c).  The heap's source only.
 #[no_mangle]

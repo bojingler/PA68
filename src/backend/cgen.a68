@@ -623,7 +623,8 @@ DEF
     hole_grp1 ("event alive", 201);
     hole_grp1 ("scope error", 202);
     hole_grp1 ("fflush", 203);
-    hole_grp (("vec sum real", "vec sum int", "vec real rows", "vec real scalar", "vec real monadic", "vec int rows", "vec int scalar", "vec int monadic", "vec widen", "vec real to int", "vec find char", "vec find last char", "vec count char"), 204);
+    hole_grp (("vec sum real", "vec sum int", "vec real rows", "vec real scalar", "vec real monadic", "vec int rows", "vec int scalar", "vec int monadic", "vec widen", "vec real to int", "vec find char", "vec find last char", "vec count char", "vec offer real", "vec offer int", "vec offer widen", "vec offer entier"), 204);
+    hole_grp1 ("vec ready", 205);
     # (X123) the routines whose frames a closure of non-primal scope is made over (the parent of the routine it makes) #
     [] BOOL home_of_closure =
       BEGIN [1 : nr + 1] BOOL h; FOR k TO nr + 1 DO h[k] := FALSE OD;
@@ -1142,9 +1143,14 @@ DEF
                  "pa_h_vec_int_scalar(" + a1 + ", " + a2 + ", " + a3 + ", " + reg (args[4]) + ")", "pa_h_vec_int_monadic(" + a1 + ", " + a2 + ", " + a3 + ")",
                  "pa_h_vec_widen(" + a1 + ")", "pa_h_vec_real_to_int(" + a1 + ", " + a2 + ", " + a3 + ")",
                  "pa_h_vec_find_char(" + a1 + ", " + a2 + ", " + a3 + ")", "pa_h_vec_find_last_char(" + a1 + ", " + a2 + ", " + a3 + ")",
-                 "pa_h_vec_count_char(" + a1 + ", " + a2 + ", " + a3 + ")"
+                 "pa_h_vec_count_char(" + a1 + ", " + a2 + ", " + a3 + ")",
+                 # (X172d) the offer to a device #
+                 "pa_h_vec_offer_real(" + a1 + ", " + a2 + ", " + a3 + ", " + reg (args[4]) + ")", "pa_h_vec_offer_int(" + a1 + ", " + a2 + ", " + a3 + ", " + reg (args[4]) + ")",
+                 "pa_h_vec_offer_widen(" + a1 + ")", "pa_h_vec_offer_entier(" + a1 + ", " + a2 + ")"
                OUT fail_expr ("implementation", nd, "hole " + name + " is not implemented by the C backend", ct)
-               ESAC)
+               ESAC),
+              # (X172d) vec ready: a device is ready and the row has elements #
+              ("((pa_bool)(pa_vec_on && " + a1 + " > 0))")
             OUT fail_expr ("implementation", nd, "hole " + name + " is not implemented by the C backend", ct)
             ESAC
       END;

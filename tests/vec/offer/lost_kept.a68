@@ -1,0 +1,13 @@
+COMMENT lost_kept - (X172d, D89) under a record whose device is lost at its second launch: the first sum leaves its row on the
+  device, and the program still holds the row (it asks only for its bounds afterwards, which lie elsewhere) when the
+  device is lost: its values are gone, so the program ends with F-resource-exhaustion at the second sum, natively,
+  though it never reads them again.  Without a device (and through C, which keeps no row on a device) it prints both
+  sums and the bound COMMENT
+ACCESS PARALLEL
+BEGIN
+  REF [] REAL a = VEC [1 : 20000] REAL, b = VEC [1 : 20000] REAL;
+  FOR i TO 20000 DO a[i] := i; b[i] := 2 * i OD;
+  REAL first = sum_real (a);
+  REAL second = sum_real (b);
+  print ((fixed (first, 0, 1), " ", fixed (second, 0, 1), " ", whole (UPB a, 0), newline))
+END

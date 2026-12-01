@@ -1,0 +1,20 @@
+COMMENT beside - (X172d) a constituent of a parallel clause waits in read(2) through a C function that may wait (it runs beside
+  the program on a helper thread and may hold any of the program's storage) while the other constituent sums a row in
+  VEC storage (a row value: a row variable lent meanwhile is copied, X82) and then writes what the first one waits for:
+  the sum is not offered while the call is out (tests/tools/vec-check.py reads it from the report), and the host gives
+  it COMMENT
+ACCESS ROWS, PARALLEL
+BEGIN
+  PROC (REF [] INT32) INT32 c_pipe = NEST C "pipe";
+  PROC (INT32, [] BITS8) INT c_write = NEST C "write";
+  PROC (INT32, REF [] BITS8) INT c_read = NEST BLOCKING C "read";
+  PROC (INT32) INT32 c_close = NEST C "close";
+  [1 : 2] INT32 ends; INT32 made = c_pipe (ends);
+  REF [] REAL a = VEC [1 : 20000] REAL; FOR i TO 20000 DO a[i] := i OD;
+  [] REAL c = a * 1.0;
+  [1 : 4] BITS8 got; INT taken := 0; REAL s := 0.0;
+  PAR (taken := c_read (ends[1], got),
+       (s := sum_real (c); VOID (c_write (ends[2], (SHORT SHORT SHORT 16r6f, SHORT SHORT SHORT 16r6b)))));
+  print ((whole (made, 0), " ", whole (taken, 0), " ", REPR LENG LENG LENG ABS got[1], REPR LENG LENG LENG ABS got[2], " ", fixed (s, 0, 1), newline));
+  VOID (c_close (ends[1])); VOID (c_close (ends[2]))
+END

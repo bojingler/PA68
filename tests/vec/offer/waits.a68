@@ -1,0 +1,14 @@
+COMMENT waits - (X172d) the main thread waits for a device (a record whose launches take a second more) while a future
+  allocates rows of 4.8 MB, so that collections come of themselves during the wait: the waiting thread is no active
+  worker, so they go on (tests/tools/vec-check.py reads their count from the report), and the result the device wrote is
+  held by the layer through them (under the poison mode a freed result would be overwritten).  Not under the stress
+  mode, where a worker that collects at every allocation keeps another out of its park for as long as it allocates
+  (the cause of a run with no collection during the wait, found in X172d).  Without a device the same; natively only
+  (through C nothing is freed, and the reference interpreter keeps what it allocates) COMMENT
+ACCESS PARALLEL
+BEGIN
+  REF [] REAL a = VEC [1 : 20000] REAL; FOR i TO 20000 DO a[i] := i / 4 OD;
+  FUT INT spent = ASYNC (INT s := 0; FOR i TO 400 DO REF [] INT r = HEAP [1 : 600000] INT; r[i] := i; s +:= r[i] + UPB r MOD 7 OD; s);
+  REAL total = sum_real (a);
+  print ((fixed (total, 0, 2), " ", whole (AWAIT spent, 0), newline))
+END

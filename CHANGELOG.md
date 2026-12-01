@@ -7,6 +7,15 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-01
 
+- **X172d**: the offer of whole-row work to the layer's devices (change V4 of 0.4.0; `doc/vec.md`, "The offer of whole-row
+  work"). `ROWS`'s operations and `PARALLEL`'s sums offer a device the whole computation first (the holes `vec ready`
+  and `vec offer ...`); the layer gives it to a device where an operand lies in `VEC` storage, the device's verified
+  formats make it exact, the working set fits its budget and `offload` (`model` by default, from the record's rates,
+  `always`, `never`) says so, and every failure goes back to the host: an element the device would not give, memory
+  refused, a launch that fails or does not end, a lost device (D89: `F-resource-exhaustion` where values in use were
+  lost). The waiting thread leaves the active workers. A row variable is lent to an operator as to a routine (X83), so
+  that a `VEC` row reaches `ROWS` as it lies; storage that lies on a device comes home before a C function is called.
+  The simulated device computes as its record says, and its verification finds the formats.
 - **X171c** `759769c`: `REAL` variables in vector registers in the native text (`%xmm16` to `%xmm31` at x86-64-v4, `%xmm8` to
   `%xmm14` below), stored before every call and taken again behind it, where they are read and written at least twice
   as often as the routine calls, also in every loop with a call that uses them; the real division in place (it was a

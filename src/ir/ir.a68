@@ -348,7 +348,9 @@ DEF
                             "jit init", "jit load", "jit args", "blocking begin", "blocking end", "platform item",
                             "event base", "event storage", "event alive", "scope error", "fflush",
                             # (X170c) the runtime's vector kernels (rt/c/pa68simd.c), the library's whole-row work #
-                            "vec sum real", "vec sum int", "vec real rows", "vec real scalar", "vec real monadic", "vec int rows", "vec int scalar", "vec int monadic", "vec widen", "vec real to int", "vec find char", "vec find last char", "vec count char");
+                            "vec sum real", "vec sum int", "vec real rows", "vec real scalar", "vec real monadic", "vec int rows", "vec int scalar", "vec int monadic", "vec widen", "vec real to int", "vec find char", "vec find last char", "vec count char",
+                            # (X172d) the offer to a device (rt/c/pa68vec.c): whether one is ready, the library's whole-row work #
+                            "vec ready", "vec offer real", "vec offer int", "vec offer widen", "vec offer entier");
   PUB PURE PROC hole_index = (STRING base) INT:
     BEGIN INT found := 0; FOR i TO UPB hole_names WHILE found = 0 DO IF hole_names[i] = base THEN found := i FI OD; found END;
   PUB PURE PROC strip_sizes = (STRING s) STRING:

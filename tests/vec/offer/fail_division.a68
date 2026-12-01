@@ -1,0 +1,10 @@
+COMMENT fail_division - (X172d) a quotient of reals whose thirteenth element divides by zero, on rows in VEC storage: a device
+  given the work would not give that element, so the library's own text does the whole quotient and fails there, as
+  without a device (the real check is on: the compilers' default) COMMENT
+ACCESS ROWS
+BEGIN
+  REF [] REAL x = VEC [1 : 20] REAL, y = VEC [1 : 20] REAL;
+  FOR i TO 20 DO x[i] := i / 4; y[i] := (i = 13 | 0.0 | i - 10.5) OD;
+  [] REAL q = x / y;
+  print ((fixed (q[1], 0, 6), newline))
+END

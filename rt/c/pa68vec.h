@@ -57,6 +57,34 @@ extern void pa68_gc_domain_stats(int32_t d, int64_t *out);
 #define PA_VEC_LOST 3      /* the device is gone, with what it held */
 #define PA_VEC_LATE 4      /* what was queued has not ended within the limit */
 
+/* (X172d) a launch (plan/x172_design.md 2.3): a skeleton over the elements [from, to) with an element function of the
+   catalogue, the library's operation, over operands where the device reads them (program addresses of its shared memory,
+   or its own buffers), the check set, and what the device says back: the first element whose result it would not give
+   (an integer that leaves the integers under the check, a real that is not finite under the check, a NaN: the host's
+   text then does the computation whole and fails, or not, where it does) */
+#define PA_VEC_MAP1 1         /* r[i] = f (a[i]) */
+#define PA_VEC_MAP2 2         /* r[i] = f (a[i], b[i]) */
+#define PA_VEC_MAP_SCALAR 3   /* r[i] = f (a[i], s), f (s, a[i]) */
+#define PA_VEC_TREE_SUM 4     /* r[0] = the sum of a by PARALLEL's tree */
+#define PA_VEC_REAL 1         /* the kinds of element functions: REAL to REAL */
+#define PA_VEC_INT 2          /* INT to INT */
+#define PA_VEC_WIDEN 3        /* INT to REAL */
+#define PA_VEC_ENTIER 4       /* REAL to INT (op 1 ENTIER, 2 ROUND) */
+#define PA_VEC_SUM 21         /* the op of a sum (ROWS's codes are 1 to 12: rt/lib/rows.a68) */
+typedef struct pa_vec_launch {
+  int skeleton, kind, op, checks;   /* checks: pa_native_checks (bit 2 overflow, bit 4 the real check) */
+  const void *a, *b; void *r;
+  double s; int64_t si;
+  int64_t from, to;
+  void *out; const void *out_src; size_t out_n;   /* (memory of its own) where the result goes behind the work, and from where */
+  int64_t failed;                   /* (the device's) the first element it would not give, -1 none */
+  int state;                        /* (the device's) 0 queued, 1 running, 2 ended: read with __atomic_load_n */
+} pa_vec_launch;
+/* (review of X172d, F1, F2) a launch's record and every block it reads or writes live until the device has ended it: the
+   layer makes the record on the heap and, where it gives up waiting (a late launch, a copy refused behind a queued one),
+   keeps the record, the device's buffers and the program's blocks (in a root) until the device's queue has run out or the
+   device is detached */
+
 /* the state of a field of a device's record (2.2): a field that is absent is never leaned on */
 #define PA_VF_ABSENT 0
 #define PA_VF_ASKED 1      /* announced by the backend at attach */
@@ -118,6 +146,7 @@ typedef struct pa_vec_device {
   int64_t memory_total, memory_free, granule, min_shared;
   int64_t budget;                   /* bytes the program's VEC storage may hold on it (6.4); 0 until the adoption */
   int32_t set_aside;                /* not used for the run */
+  int32_t aside_in_run;             /* (X172d) set aside by what happened to a computation (the report still shows its counts) */
   char why[160];                    /* why it was set aside, or why it has no shared memory, for the report */
   char facts[320];                  /* where its facts came from, for the report */
   void *backend_device;             /* the backend's own: its first word names this record (the layer moves records) */
@@ -136,11 +165,15 @@ typedef struct pa_vec_backend {
   void (*dev_free)(pa_vec_device *d, void *p);
   int (*copy)(pa_vec_device *d, void *dst, const void *src, size_t n, int to_device);
   int (*prefetch)(pa_vec_device *d, void *p, size_t n, int to_device);     /* a move of shared memory, queued */
-  int (*wait)(pa_vec_device *d, double limit);                             /* waits for what was queued */
-  int (*fault)(void *address);                                             /* the runtime's fault handler asks: 1 if handled */
+  int (*wait)(pa_vec_device *d, double limit, pa_vec_launch *l);          /* waits for the launch l to end (NULL: for everything queued), at most limit seconds */
+  int (*fault)(void *address);                                             /* the runtime's fault handler asks: 1 if handled, 2 a granule of a lost device */
   void (*detach)(pa_vec_device *d);
   void (*report)(pa_vec_device *d, void (*say)(const char *line));        /* the counts and clocks, for PA68_VEC_VERBOSE */
   void (*home)(pa_vec_device *d);                                          /* (X172d) every granule that lies on the device, home now */
+  int (*launch)(pa_vec_device *d, pa_vec_launch *l);                       /* (X172d) queued; the result and l->failed are there behind a wait that yields OK */
+  int64_t (*resident)(pa_vec_device *d, const void *p, size_t n);          /* (X172d) the bytes of [p, p + n) that lie on the device (the cost model's belief) */
+  int (*lost)(pa_vec_device *d, int (*live)(const void *p, size_t n));     /* (X172d) behind a collection after a loss: what the lost device held and no
+                                                                              block in use overlaps is the host's again (a pattern); 1 where a block in use lost its values */
 } pa_vec_backend;
 
 extern const pa_vec_backend pa_vec_sim_backend;
@@ -156,5 +189,15 @@ int pa_vec_parse_amounts(const char *text, pa_vec_item *items, int max); /* the 
 int pa_vec_selects(const pa_vec_item *it, const pa_vec_device *d);       /* the item's selectors hold for the device */
 int64_t pa_vec_amount_bytes(const char *a, int64_t free_bytes, int64_t total);   /* an AMOUNT's bytes for a device; -1: none */
 int pa_x_vec_fault(void *address);                                     /* asked by the runtime's fault handler first (pa68par.c) */
+/* (X172d) the offer (plan/x172_design.md 7): the library's routines (rt/lib/rows.a68, parallel.a68) through the holes `vec
+   offer ...` (pa68rt.h's helpers): kind and op as in a launch, the program's check set, the operands' first elements (8 bytes apart), b where the
+   operation has it, the scalar, the number of elements; 1 where the work was done, with *out the result's elements (n of
+   them, one for a sum) in VEC storage the layer made; 0 where it was not (the library's text does it) */
+int64_t pa_x_vec_offer(int kind, int op, int checks, const char *a, const char *b, double s, int64_t si, int64_t n, char **out);
+/* (X172d) a wait for a device as a computation (pa68par.c): the thread leaves the active workers, so that another worker's
+   collection does not wait for the device */
+void pa_x_wait_begin(void);
+void pa_x_wait_end(void);
+extern int32_t pa68_gc_live_within(const void *p, size_t n);   /* (X172d) a block in use overlaps [p, p + n) (rt/sys/src/gc.rs) */
 void pa_x_vec_after_collection(void);                                  /* the end of every collection (pa68main.c) */
 #endif

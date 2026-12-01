@@ -1,0 +1,14 @@
+COMMENT vec_offer - (X172d) computations offered from many tasks at once: the result of an offer is a row in VEC storage that
+  every body of a parallel loop and a future hold as a value; each scales it and sums the product (both offered), while
+  the products of the other bodies are freed.  Under the collector's stress and poison at 1, 4 and 128 workers with a
+  device that keeps rows (check-vec) every sum is what the host gives COMMENT
+ACCESS ROWS, PARALLEL
+BEGIN
+  REF [] REAL a = VEC [1 : 6000] REAL, b = VEC [1 : 6000] REAL;
+  FOR i TO 6000 DO a[i] := i; b[i] := 0.5 OD;
+  [] REAL c = a + b;
+  FUT REAL later = ASYNC (sum_real (c * 3.0));
+  [] REAL sums = DPAR FOR k TO 16 DO sum_real (c * (k * 1.0)) OD;
+  REAL t := 0.0; FOR k TO 16 DO t +:= sums[k] OD;
+  print ((float (t, 25, 17, 4), " ", float (AWAIT later, 25, 17, 4), newline))
+END

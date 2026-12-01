@@ -354,7 +354,7 @@ For a compiled program when it runs (the interactive engine's compiled mode read
 | `PA68_OUT_LINES=1` | every finished line of output is written at once, not held until a block is full or the program waits (`doc/transput.md`) |
 | `PA68_VEC=LIST` | the devices a program with vector generators attaches, over the executable's `--vec` (`none`: nothing; `doc/vec.md`) |
 | `PA68_VEC_MEMORY=AMOUNT` | the budgets of the devices, over the executable's `--vec-memory` |
-| `PA68_VEC_TUNE=ITEM=VALUE,...` | `attach=wait` (attach before the program runs) or `async`, `min_shared=BYTES`, `probe_limit=SECONDS` |
+| `PA68_VEC_TUNE=ITEM=VALUE,...` | `attach=wait` (attach before the program runs) or `async`, `min_shared=BYTES`, `probe_limit=SECONDS`, `offload=model` (the default), `always` or `never` (whether the library's whole-row work goes to a device), `margin=X` (1.5), `launch_limit=SECONDS` (10) |
 | `PA68_VEC_VERBOSE=1` | the layer of devices reports at the end what it attached, the facts, budgets and placement |
 | `PA68_VEC_SITES=off` | the layer does not count blocks by the sites of the vector generators |
 | `PA68_VEC_CACHE=off` | no device's facts' file is read or written (`$XDG_CACHE_HOME/pa68/devices`) |

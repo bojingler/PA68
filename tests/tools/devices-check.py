@@ -287,7 +287,7 @@ def run_case(c, exe, expected, s0, scratch):
         hand = os.path.join(env["XDG_CACHE_HOME"], "pa68", "devices", "5049a000000400000000000000000001.record")
         os.makedirs(os.path.dirname(hand), exist_ok=True)
         open(hand, "w").write("pa68 device record 1\n[device]\nuuid = 5049a000000400000000000000000001 [asked]\n"
-                              "driver.version = sim 1 record %016x [asked]\nbackend.version = sim 1 [asked]\npa68.version = %s [verified]\n"
+                              "driver.version = sim 1 record %016x [asked]\nbackend.version = sim 2 [asked]\npa68.version = %s [verified]\n"
                               "memory.kinds = M0,M2 [verified]\n" % (h, version))
     run_dir = tempfile.mkdtemp(dir=scratch)
     if c.program: exe, expected = PROGRAMS[c.program]

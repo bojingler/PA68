@@ -1,0 +1,11 @@
+COMMENT queued - (X172d, the review's F3) two futures each offer a sum of rows of their own to one device whose launches take
+  0.4 s more behind their work, under launch_limit=0.6: the second launch waits in the device's queue behind the first,
+  and each ends within the limit counted from its own beginning, so both are done on the device.  The same without a
+  device: 3000 3000 COMMENT
+ACCESS ROWS
+BEGIN
+  INT n = 1000;
+  PURE PROC sum_of = REAL: (REF [] REAL x = VEC [1 : n] REAL, y = VEC [1 : n] REAL; FOR i TO n DO x[i] := i; y[i] := 2 * i OD; [] REAL s = x + y; s[n]);
+  FUT REAL f1 = ASYNC (sum_of), f2 = ASYNC (sum_of);
+  print ((fixed (AWAIT f1, 0, 0), " ", fixed (AWAIT f2, 0, 0), newline))
+END

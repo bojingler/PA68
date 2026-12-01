@@ -8,7 +8,10 @@ COMMENT ROWS - elementwise operations on rows and scalar broadcasting (Foundatio
   the loop must do (a result that is not finite under the real check, a NaN, an integer that leaves the integers
   under the check of overflow, a conversion beyond the integers) and declines at once a row whose elements do not lie
   side by side, a right operand with fewer elements, a long row at many workers; the parallel loop then does the
-  rest, taking the kernel's elements, and fails as it did where it fails, at its element. COMMENT
+  rest, taking the kernel's elements, and fails as it did where it fails, at its element.
+  (X172d) Before the kernel, a device of the layer of devices is offered the whole operation where one is ready (an
+  operand in VEC storage, a device that does it exactly, the cost model's choice: rt/c/pa68vec.c); a computation the
+  device would not finish (a failure of the language at an element) is done here whole and fails where it fails. COMMENT
 
 MODULE ROWS =
 DEF
@@ -27,114 +30,195 @@ DEF
   [] REAL no_reals = HEAP [1 : 0] REAL;
   [] INT no_ints = HEAP [1 : 0] INT;
   PURE PROC kernel_widen = ([] INT a) [] REAL: IF ELEMS a = 0 THEN no_reals ELSE pa68_vec_widen (a) FI;
+  { (X172d) the offer to a device comes first: where one is ready for a row with elements (pa68_vec_ready, a load of a word)
+    the layer of devices is offered the whole operation (rt/c/pa68vec.c; plan/x172_design.md 7.2).  The offer and, where it
+    is declined, the kernel stand in routines of their own, each yielding the device's whole result or the elements the
+    kernel has done (a row of as many elements as are done, at the operand's bounds; none where it has done none): what
+    they declare is no slot of the operators, whose frames are made at every operation (a row declared in an operator was
+    given its zero pattern by a call at every entry, offered or not: a fifth of an operation on a row of one element) }
+  PURE PROC done_of_real = ([] REAL r, INT done) [] REAL: (done = 0 | no_reals | r[LWB r : LWB r + (done - 1) @ LWB r]);
+  PURE PROC done_of_int = ([] INT r, INT done) [] INT: (done = 0 | no_ints | r[LWB r : LWB r + (done - 1) @ LWB r]);
+  PURE PROC offered_real_rows = (INT op, [] REAL a, b) [] REAL:
+    IF [] REAL v = pa68_vec_offer_real (op, a, b, 0.0); ELEMS v > 0 THEN v
+    ELSE INT done := 0; [] REAL r = pa68_vec_real_rows (op, a, b, done); done_of_real (r, done) FI;
+  PURE PROC offered_real_scalar = (INT op, [] REAL a, REAL s) [] REAL:
+    IF [] REAL v = pa68_vec_offer_real (op, a, a, s); ELEMS v > 0 THEN v
+    ELSE INT done := 0; [] REAL r = pa68_vec_real_scalar (op, a, s, done); done_of_real (r, done) FI;
+  PURE PROC offered_real_monadic = (INT op, [] REAL a) [] REAL:
+    IF [] REAL v = pa68_vec_offer_real (op, a, a, 0.0); ELEMS v > 0 THEN v
+    ELSE INT done := 0; [] REAL r = pa68_vec_real_monadic (op, a, done); done_of_real (r, done) FI;
+  PURE PROC offered_int_rows = (INT op, [] INT a, b) [] INT:
+    IF [] INT v = pa68_vec_offer_int (op, a, b, 0); ELEMS v > 0 THEN v
+    ELSE INT done := 0; [] INT r = pa68_vec_int_rows (op, a, b, done); done_of_int (r, done) FI;
+  PURE PROC offered_int_scalar = (INT op, [] INT a, INT s) [] INT:
+    IF [] INT v = pa68_vec_offer_int (op, a, a, s); ELEMS v > 0 THEN v
+    ELSE INT done := 0; [] INT r = pa68_vec_int_scalar (op, a, s, done); done_of_int (r, done) FI;
+  PURE PROC offered_int_monadic = (INT op, [] INT a) [] INT:
+    IF [] INT v = pa68_vec_offer_int (op, a, a, 0); ELEMS v > 0 THEN v
+    ELSE INT done := 0; [] INT r = pa68_vec_int_monadic (op, a, done); done_of_int (r, done) FI;
+  PURE PROC offered_real_to_int = (INT op, [] REAL a) [] INT:
+    IF [] INT v = pa68_vec_offer_entier (op, a); ELEMS v > 0 THEN v
+    ELSE INT done := 0; [] INT r = pa68_vec_real_to_int (op, a, done); done_of_int (r, done) FI;
+  PURE PROC offered_widen = ([] INT a) [] REAL: IF [] REAL v = pa68_vec_offer_widen (a); ELEMS v > 0 THEN v ELSE kernel_widen (a) FI;
 
   { ---- [] REAL ---- }
   PUB PURE OP + = ([] REAL a, b) [] REAL:
-    IF INT done := 0; [] REAL r = (ELEMS a = 0 | no_reals | pa68_vec_real_rows (1, a, b, done)); ELEMS a > 0 AND done = ELEMS a THEN r
+    IF INT done := 0;
+       [] REAL r = (ELEMS a = 0 | no_reals |: pa68_vec_ready (ELEMS a) | done := -1; offered_real_rows (1, a, b) | pa68_vec_real_rows (1, a, b, done));
+       (done < 0 | done := ELEMS r); ELEMS a > 0 AND done = ELEMS a THEN r
     ELIF done = 0 THEN at_real (DPAR FOR i FROM LWB a TO UPB a DO a[i] + b[i - LWB a + LWB b] OD, LWB a)
     ELSE at_real (DPAR FOR i FROM LWB a TO UPB a DO (i - LWB a < done | r[i] | a[i] + b[i - LWB a + LWB b]) OD, LWB a) FI;
   PUB PURE OP - = ([] REAL a, b) [] REAL:
-    IF INT done := 0; [] REAL r = (ELEMS a = 0 | no_reals | pa68_vec_real_rows (2, a, b, done)); ELEMS a > 0 AND done = ELEMS a THEN r
+    IF INT done := 0;
+       [] REAL r = (ELEMS a = 0 | no_reals |: pa68_vec_ready (ELEMS a) | done := -1; offered_real_rows (2, a, b) | pa68_vec_real_rows (2, a, b, done));
+       (done < 0 | done := ELEMS r); ELEMS a > 0 AND done = ELEMS a THEN r
     ELIF done = 0 THEN at_real (DPAR FOR i FROM LWB a TO UPB a DO a[i] - b[i - LWB a + LWB b] OD, LWB a)
     ELSE at_real (DPAR FOR i FROM LWB a TO UPB a DO (i - LWB a < done | r[i] | a[i] - b[i - LWB a + LWB b]) OD, LWB a) FI;
   PUB PURE OP * = ([] REAL a, b) [] REAL:
-    IF INT done := 0; [] REAL r = (ELEMS a = 0 | no_reals | pa68_vec_real_rows (3, a, b, done)); ELEMS a > 0 AND done = ELEMS a THEN r
+    IF INT done := 0;
+       [] REAL r = (ELEMS a = 0 | no_reals |: pa68_vec_ready (ELEMS a) | done := -1; offered_real_rows (3, a, b) | pa68_vec_real_rows (3, a, b, done));
+       (done < 0 | done := ELEMS r); ELEMS a > 0 AND done = ELEMS a THEN r
     ELIF done = 0 THEN at_real (DPAR FOR i FROM LWB a TO UPB a DO a[i] * b[i - LWB a + LWB b] OD, LWB a)
     ELSE at_real (DPAR FOR i FROM LWB a TO UPB a DO (i - LWB a < done | r[i] | a[i] * b[i - LWB a + LWB b]) OD, LWB a) FI;
   PUB PURE OP / = ([] REAL a, b) [] REAL:
-    IF INT done := 0; [] REAL r = (ELEMS a = 0 | no_reals | pa68_vec_real_rows (4, a, b, done)); ELEMS a > 0 AND done = ELEMS a THEN r
+    IF INT done := 0;
+       [] REAL r = (ELEMS a = 0 | no_reals |: pa68_vec_ready (ELEMS a) | done := -1; offered_real_rows (4, a, b) | pa68_vec_real_rows (4, a, b, done));
+       (done < 0 | done := ELEMS r); ELEMS a > 0 AND done = ELEMS a THEN r
     ELIF done = 0 THEN at_real (DPAR FOR i FROM LWB a TO UPB a DO a[i] / b[i - LWB a + LWB b] OD, LWB a)
     ELSE at_real (DPAR FOR i FROM LWB a TO UPB a DO (i - LWB a < done | r[i] | a[i] / b[i - LWB a + LWB b]) OD, LWB a) FI;
   PUB PURE OP - = ([] REAL a) [] REAL:
-    IF INT done := 0; [] REAL r = (ELEMS a = 0 | no_reals | pa68_vec_real_monadic (11, a, done)); ELEMS a > 0 AND done = ELEMS a THEN r
+    IF INT done := 0;
+       [] REAL r = (ELEMS a = 0 | no_reals |: pa68_vec_ready (ELEMS a) | done := -1; offered_real_monadic (11, a) | pa68_vec_real_monadic (11, a, done));
+       (done < 0 | done := ELEMS r); ELEMS a > 0 AND done = ELEMS a THEN r
     ELIF done = 0 THEN at_real (DPAR FOR i FROM LWB a TO UPB a DO - a[i] OD, LWB a)
     ELSE at_real (DPAR FOR i FROM LWB a TO UPB a DO (i - LWB a < done | r[i] | - a[i]) OD, LWB a) FI;
   { scalar broadcasting (s + a[i] and s * a[i] are a[i] + s and a[i] * s bit for bit where the kernel takes them: it
     takes no result that is not finite, and only a NaN would tell the operands' order) }
   PUB PURE OP + = ([] REAL a, REAL s) [] REAL:
-    IF INT done := 0; [] REAL r = (ELEMS a = 0 | no_reals | pa68_vec_real_scalar (5, a, s, done)); ELEMS a > 0 AND done = ELEMS a THEN r
+    IF INT done := 0;
+       [] REAL r = (ELEMS a = 0 | no_reals |: pa68_vec_ready (ELEMS a) | done := -1; offered_real_scalar (5, a, s) | pa68_vec_real_scalar (5, a, s, done));
+       (done < 0 | done := ELEMS r); ELEMS a > 0 AND done = ELEMS a THEN r
     ELIF done = 0 THEN at_real (DPAR FOR i FROM LWB a TO UPB a DO a[i] + s OD, LWB a)
     ELSE at_real (DPAR FOR i FROM LWB a TO UPB a DO (i - LWB a < done | r[i] | a[i] + s) OD, LWB a) FI;
   PUB PURE OP + = (REAL s, [] REAL a) [] REAL:
-    IF INT done := 0; [] REAL r = (ELEMS a = 0 | no_reals | pa68_vec_real_scalar (5, a, s, done)); ELEMS a > 0 AND done = ELEMS a THEN r
+    IF INT done := 0;
+       [] REAL r = (ELEMS a = 0 | no_reals |: pa68_vec_ready (ELEMS a) | done := -1; offered_real_scalar (5, a, s) | pa68_vec_real_scalar (5, a, s, done));
+       (done < 0 | done := ELEMS r); ELEMS a > 0 AND done = ELEMS a THEN r
     ELIF done = 0 THEN at_real (DPAR FOR i FROM LWB a TO UPB a DO s + a[i] OD, LWB a)
     ELSE at_real (DPAR FOR i FROM LWB a TO UPB a DO (i - LWB a < done | r[i] | s + a[i]) OD, LWB a) FI;
   PUB PURE OP - = ([] REAL a, REAL s) [] REAL:
-    IF INT done := 0; [] REAL r = (ELEMS a = 0 | no_reals | pa68_vec_real_scalar (6, a, s, done)); ELEMS a > 0 AND done = ELEMS a THEN r
+    IF INT done := 0;
+       [] REAL r = (ELEMS a = 0 | no_reals |: pa68_vec_ready (ELEMS a) | done := -1; offered_real_scalar (6, a, s) | pa68_vec_real_scalar (6, a, s, done));
+       (done < 0 | done := ELEMS r); ELEMS a > 0 AND done = ELEMS a THEN r
     ELIF done = 0 THEN at_real (DPAR FOR i FROM LWB a TO UPB a DO a[i] - s OD, LWB a)
     ELSE at_real (DPAR FOR i FROM LWB a TO UPB a DO (i - LWB a < done | r[i] | a[i] - s) OD, LWB a) FI;
   PUB PURE OP - = (REAL s, [] REAL a) [] REAL:
-    IF INT done := 0; [] REAL r = (ELEMS a = 0 | no_reals | pa68_vec_real_scalar (7, a, s, done)); ELEMS a > 0 AND done = ELEMS a THEN r
+    IF INT done := 0;
+       [] REAL r = (ELEMS a = 0 | no_reals |: pa68_vec_ready (ELEMS a) | done := -1; offered_real_scalar (7, a, s) | pa68_vec_real_scalar (7, a, s, done));
+       (done < 0 | done := ELEMS r); ELEMS a > 0 AND done = ELEMS a THEN r
     ELIF done = 0 THEN at_real (DPAR FOR i FROM LWB a TO UPB a DO s - a[i] OD, LWB a)
     ELSE at_real (DPAR FOR i FROM LWB a TO UPB a DO (i - LWB a < done | r[i] | s - a[i]) OD, LWB a) FI;
   PUB PURE OP * = ([] REAL a, REAL s) [] REAL:
-    IF INT done := 0; [] REAL r = (ELEMS a = 0 | no_reals | pa68_vec_real_scalar (8, a, s, done)); ELEMS a > 0 AND done = ELEMS a THEN r
+    IF INT done := 0;
+       [] REAL r = (ELEMS a = 0 | no_reals |: pa68_vec_ready (ELEMS a) | done := -1; offered_real_scalar (8, a, s) | pa68_vec_real_scalar (8, a, s, done));
+       (done < 0 | done := ELEMS r); ELEMS a > 0 AND done = ELEMS a THEN r
     ELIF done = 0 THEN at_real (DPAR FOR i FROM LWB a TO UPB a DO a[i] * s OD, LWB a)
     ELSE at_real (DPAR FOR i FROM LWB a TO UPB a DO (i - LWB a < done | r[i] | a[i] * s) OD, LWB a) FI;
   PUB PURE OP * = (REAL s, [] REAL a) [] REAL:
-    IF INT done := 0; [] REAL r = (ELEMS a = 0 | no_reals | pa68_vec_real_scalar (8, a, s, done)); ELEMS a > 0 AND done = ELEMS a THEN r
+    IF INT done := 0;
+       [] REAL r = (ELEMS a = 0 | no_reals |: pa68_vec_ready (ELEMS a) | done := -1; offered_real_scalar (8, a, s) | pa68_vec_real_scalar (8, a, s, done));
+       (done < 0 | done := ELEMS r); ELEMS a > 0 AND done = ELEMS a THEN r
     ELIF done = 0 THEN at_real (DPAR FOR i FROM LWB a TO UPB a DO s * a[i] OD, LWB a)
     ELSE at_real (DPAR FOR i FROM LWB a TO UPB a DO (i - LWB a < done | r[i] | s * a[i]) OD, LWB a) FI;
   PUB PURE OP / = ([] REAL a, REAL s) [] REAL:
-    IF INT done := 0; [] REAL r = (ELEMS a = 0 | no_reals | pa68_vec_real_scalar (9, a, s, done)); ELEMS a > 0 AND done = ELEMS a THEN r
+    IF INT done := 0;
+       [] REAL r = (ELEMS a = 0 | no_reals |: pa68_vec_ready (ELEMS a) | done := -1; offered_real_scalar (9, a, s) | pa68_vec_real_scalar (9, a, s, done));
+       (done < 0 | done := ELEMS r); ELEMS a > 0 AND done = ELEMS a THEN r
     ELIF done = 0 THEN at_real (DPAR FOR i FROM LWB a TO UPB a DO a[i] / s OD, LWB a)
     ELSE at_real (DPAR FOR i FROM LWB a TO UPB a DO (i - LWB a < done | r[i] | a[i] / s) OD, LWB a) FI;
 
   { ---- [] INT ---- }
   PUB PURE OP + = ([] INT a, b) [] INT:
-    IF INT done := 0; [] INT r = (ELEMS a = 0 | no_ints | pa68_vec_int_rows (1, a, b, done)); ELEMS a > 0 AND done = ELEMS a THEN r
+    IF INT done := 0;
+       [] INT r = (ELEMS a = 0 | no_ints |: pa68_vec_ready (ELEMS a) | done := -1; offered_int_rows (1, a, b) | pa68_vec_int_rows (1, a, b, done));
+       (done < 0 | done := ELEMS r); ELEMS a > 0 AND done = ELEMS a THEN r
     ELIF done = 0 THEN at_int (DPAR FOR i FROM LWB a TO UPB a DO a[i] + b[i - LWB a + LWB b] OD, LWB a)
     ELSE at_int (DPAR FOR i FROM LWB a TO UPB a DO (i - LWB a < done | r[i] | a[i] + b[i - LWB a + LWB b]) OD, LWB a) FI;
   PUB PURE OP - = ([] INT a, b) [] INT:
-    IF INT done := 0; [] INT r = (ELEMS a = 0 | no_ints | pa68_vec_int_rows (2, a, b, done)); ELEMS a > 0 AND done = ELEMS a THEN r
+    IF INT done := 0;
+       [] INT r = (ELEMS a = 0 | no_ints |: pa68_vec_ready (ELEMS a) | done := -1; offered_int_rows (2, a, b) | pa68_vec_int_rows (2, a, b, done));
+       (done < 0 | done := ELEMS r); ELEMS a > 0 AND done = ELEMS a THEN r
     ELIF done = 0 THEN at_int (DPAR FOR i FROM LWB a TO UPB a DO a[i] - b[i - LWB a + LWB b] OD, LWB a)
     ELSE at_int (DPAR FOR i FROM LWB a TO UPB a DO (i - LWB a < done | r[i] | a[i] - b[i - LWB a + LWB b]) OD, LWB a) FI;
   PUB PURE OP * = ([] INT a, b) [] INT:
-    IF INT done := 0; [] INT r = (ELEMS a = 0 | no_ints | pa68_vec_int_rows (3, a, b, done)); ELEMS a > 0 AND done = ELEMS a THEN r
+    IF INT done := 0;
+       [] INT r = (ELEMS a = 0 | no_ints |: pa68_vec_ready (ELEMS a) | done := -1; offered_int_rows (3, a, b) | pa68_vec_int_rows (3, a, b, done));
+       (done < 0 | done := ELEMS r); ELEMS a > 0 AND done = ELEMS a THEN r
     ELIF done = 0 THEN at_int (DPAR FOR i FROM LWB a TO UPB a DO a[i] * b[i - LWB a + LWB b] OD, LWB a)
     ELSE at_int (DPAR FOR i FROM LWB a TO UPB a DO (i - LWB a < done | r[i] | a[i] * b[i - LWB a + LWB b]) OD, LWB a) FI;
   PUB PURE OP - = ([] INT a) [] INT:
-    IF INT done := 0; [] INT r = (ELEMS a = 0 | no_ints | pa68_vec_int_monadic (11, a, done)); ELEMS a > 0 AND done = ELEMS a THEN r
+    IF INT done := 0;
+       [] INT r = (ELEMS a = 0 | no_ints |: pa68_vec_ready (ELEMS a) | done := -1; offered_int_monadic (11, a) | pa68_vec_int_monadic (11, a, done));
+       (done < 0 | done := ELEMS r); ELEMS a > 0 AND done = ELEMS a THEN r
     ELIF done = 0 THEN at_int (DPAR FOR i FROM LWB a TO UPB a DO - a[i] OD, LWB a)
     ELSE at_int (DPAR FOR i FROM LWB a TO UPB a DO (i - LWB a < done | r[i] | - a[i]) OD, LWB a) FI;
   PUB PURE OP + = ([] INT a, INT s) [] INT:
-    IF INT done := 0; [] INT r = (ELEMS a = 0 | no_ints | pa68_vec_int_scalar (5, a, s, done)); ELEMS a > 0 AND done = ELEMS a THEN r
+    IF INT done := 0;
+       [] INT r = (ELEMS a = 0 | no_ints |: pa68_vec_ready (ELEMS a) | done := -1; offered_int_scalar (5, a, s) | pa68_vec_int_scalar (5, a, s, done));
+       (done < 0 | done := ELEMS r); ELEMS a > 0 AND done = ELEMS a THEN r
     ELIF done = 0 THEN at_int (DPAR FOR i FROM LWB a TO UPB a DO a[i] + s OD, LWB a)
     ELSE at_int (DPAR FOR i FROM LWB a TO UPB a DO (i - LWB a < done | r[i] | a[i] + s) OD, LWB a) FI;
   PUB PURE OP + = (INT s, [] INT a) [] INT:
-    IF INT done := 0; [] INT r = (ELEMS a = 0 | no_ints | pa68_vec_int_scalar (5, a, s, done)); ELEMS a > 0 AND done = ELEMS a THEN r
+    IF INT done := 0;
+       [] INT r = (ELEMS a = 0 | no_ints |: pa68_vec_ready (ELEMS a) | done := -1; offered_int_scalar (5, a, s) | pa68_vec_int_scalar (5, a, s, done));
+       (done < 0 | done := ELEMS r); ELEMS a > 0 AND done = ELEMS a THEN r
     ELIF done = 0 THEN at_int (DPAR FOR i FROM LWB a TO UPB a DO s + a[i] OD, LWB a)
     ELSE at_int (DPAR FOR i FROM LWB a TO UPB a DO (i - LWB a < done | r[i] | s + a[i]) OD, LWB a) FI;
   PUB PURE OP - = ([] INT a, INT s) [] INT:
-    IF INT done := 0; [] INT r = (ELEMS a = 0 | no_ints | pa68_vec_int_scalar (6, a, s, done)); ELEMS a > 0 AND done = ELEMS a THEN r
+    IF INT done := 0;
+       [] INT r = (ELEMS a = 0 | no_ints |: pa68_vec_ready (ELEMS a) | done := -1; offered_int_scalar (6, a, s) | pa68_vec_int_scalar (6, a, s, done));
+       (done < 0 | done := ELEMS r); ELEMS a > 0 AND done = ELEMS a THEN r
     ELIF done = 0 THEN at_int (DPAR FOR i FROM LWB a TO UPB a DO a[i] - s OD, LWB a)
     ELSE at_int (DPAR FOR i FROM LWB a TO UPB a DO (i - LWB a < done | r[i] | a[i] - s) OD, LWB a) FI;
   PUB PURE OP * = ([] INT a, INT s) [] INT:
-    IF INT done := 0; [] INT r = (ELEMS a = 0 | no_ints | pa68_vec_int_scalar (8, a, s, done)); ELEMS a > 0 AND done = ELEMS a THEN r
+    IF INT done := 0;
+       [] INT r = (ELEMS a = 0 | no_ints |: pa68_vec_ready (ELEMS a) | done := -1; offered_int_scalar (8, a, s) | pa68_vec_int_scalar (8, a, s, done));
+       (done < 0 | done := ELEMS r); ELEMS a > 0 AND done = ELEMS a THEN r
     ELIF done = 0 THEN at_int (DPAR FOR i FROM LWB a TO UPB a DO a[i] * s OD, LWB a)
     ELSE at_int (DPAR FOR i FROM LWB a TO UPB a DO (i - LWB a < done | r[i] | a[i] * s) OD, LWB a) FI;
   PUB PURE OP * = (INT s, [] INT a) [] INT:
-    IF INT done := 0; [] INT r = (ELEMS a = 0 | no_ints | pa68_vec_int_scalar (8, a, s, done)); ELEMS a > 0 AND done = ELEMS a THEN r
+    IF INT done := 0;
+       [] INT r = (ELEMS a = 0 | no_ints |: pa68_vec_ready (ELEMS a) | done := -1; offered_int_scalar (8, a, s) | pa68_vec_int_scalar (8, a, s, done));
+       (done < 0 | done := ELEMS r); ELEMS a > 0 AND done = ELEMS a THEN r
     ELIF done = 0 THEN at_int (DPAR FOR i FROM LWB a TO UPB a DO s * a[i] OD, LWB a)
     ELSE at_int (DPAR FOR i FROM LWB a TO UPB a DO (i - LWB a < done | r[i] | s * a[i]) OD, LWB a) FI;
 
   { ---- conversions between the two, and a few whole-row enquiries ---- }
   PUB PURE OP WIDEN = ([] INT a) [] REAL:
-    IF [] REAL r = kernel_widen (a); ELEMS r > 0 THEN r ELSE at_real (DPAR FOR i FROM LWB a TO UPB a DO a[i] OD, LWB a) FI;
+    IF [] REAL r = (pa68_vec_ready (ELEMS a) | offered_widen (a) | kernel_widen (a)); ELEMS r > 0 THEN r
+    ELSE at_real (DPAR FOR i FROM LWB a TO UPB a DO a[i] OD, LWB a) FI;
   PUB PURE OP ENTIER = ([] REAL a) [] INT:
-    IF INT done := 0; [] INT r = (ELEMS a = 0 | no_ints | pa68_vec_real_to_int (1, a, done)); ELEMS a > 0 AND done = ELEMS a THEN r
+    IF INT done := 0;
+       [] INT r = (ELEMS a = 0 | no_ints |: pa68_vec_ready (ELEMS a) | done := -1; offered_real_to_int (1, a) | pa68_vec_real_to_int (1, a, done));
+       (done < 0 | done := ELEMS r); ELEMS a > 0 AND done = ELEMS a THEN r
     ELIF done = 0 THEN at_int (DPAR FOR i FROM LWB a TO UPB a DO ENTIER a[i] OD, LWB a)
     ELSE at_int (DPAR FOR i FROM LWB a TO UPB a DO (i - LWB a < done | r[i] | ENTIER a[i]) OD, LWB a) FI;
   PUB PURE OP ROUND = ([] REAL a) [] INT:
-    IF INT done := 0; [] INT r = (ELEMS a = 0 | no_ints | pa68_vec_real_to_int (2, a, done)); ELEMS a > 0 AND done = ELEMS a THEN r
+    IF INT done := 0;
+       [] INT r = (ELEMS a = 0 | no_ints |: pa68_vec_ready (ELEMS a) | done := -1; offered_real_to_int (2, a) | pa68_vec_real_to_int (2, a, done));
+       (done < 0 | done := ELEMS r); ELEMS a > 0 AND done = ELEMS a THEN r
     ELIF done = 0 THEN at_int (DPAR FOR i FROM LWB a TO UPB a DO ROUND a[i] OD, LWB a)
     ELSE at_int (DPAR FOR i FROM LWB a TO UPB a DO (i - LWB a < done | r[i] | ROUND a[i]) OD, LWB a) FI;
   PUB PURE OP ABS = ([] REAL a) [] REAL:
-    IF INT done := 0; [] REAL r = (ELEMS a = 0 | no_reals | pa68_vec_real_monadic (12, a, done)); ELEMS a > 0 AND done = ELEMS a THEN r
+    IF INT done := 0;
+       [] REAL r = (ELEMS a = 0 | no_reals |: pa68_vec_ready (ELEMS a) | done := -1; offered_real_monadic (12, a) | pa68_vec_real_monadic (12, a, done));
+       (done < 0 | done := ELEMS r); ELEMS a > 0 AND done = ELEMS a THEN r
     ELIF done = 0 THEN at_real (DPAR FOR i FROM LWB a TO UPB a DO ABS a[i] OD, LWB a)
     ELSE at_real (DPAR FOR i FROM LWB a TO UPB a DO (i - LWB a < done | r[i] | ABS a[i]) OD, LWB a) FI;
   PUB PURE OP ABS = ([] INT a) [] INT:
-    IF INT done := 0; [] INT r = (ELEMS a = 0 | no_ints | pa68_vec_int_monadic (12, a, done)); ELEMS a > 0 AND done = ELEMS a THEN r
+    IF INT done := 0;
+       [] INT r = (ELEMS a = 0 | no_ints |: pa68_vec_ready (ELEMS a) | done := -1; offered_int_monadic (12, a) | pa68_vec_int_monadic (12, a, done));
+       (done < 0 | done := ELEMS r); ELEMS a > 0 AND done = ELEMS a THEN r
     ELIF done = 0 THEN at_int (DPAR FOR i FROM LWB a TO UPB a DO ABS a[i] OD, LWB a)
     ELSE at_int (DPAR FOR i FROM LWB a TO UPB a DO (i - LWB a < done | r[i] | ABS a[i]) OD, LWB a) FI;
 

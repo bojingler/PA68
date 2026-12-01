@@ -79,7 +79,7 @@ ELIGIBLE_ROUTINES = {"sqrt", "exp", "ln", "log", "cos", "arccos", "sin", "arcsin
                      "charinstring", "stringinstring", "bitspack", "bytespack", "complparts", "assert", "stringtoint", "stringtoreal", "nextrandom",
                      "pa68vecsumreal", "pa68vecsumint", "pa68vecrealrows", "pa68vecrealscalar", "pa68vecrealmonadic", "pa68vecintrows",
                      "pa68vecintscalar", "pa68vecintmonadic", "pa68vecwiden", "pa68vecrealtoint", "pa68vecfindchar", "pa68vecfindlastchar",
-                     "pa68veccountchar"}
+                     "pa68veccountchar", "pa68vecready", "pa68vecofferreal", "pa68vecofferint", "pa68vecofferwiden", "pa68vecofferentier"}
 GROUP = {"sqrt": "mathematical function (RR 10.2.3.12)", "exp": "mathematical function", "ln": "mathematical function", "log": "mathematical function (GNU)",
          "cos": "mathematical function", "arccos": "mathematical function", "sin": "mathematical function", "arcsin": "mathematical function",
          "tan": "mathematical function", "arctan": "mathematical function", "whole": "conversion (RR 10.3.2.1)", "fixed": "conversion",
@@ -90,7 +90,9 @@ GROUP = {"sqrt": "mathematical function (RR 10.2.3.12)", "exp": "mathematical fu
          **{k: "the runtime's vector kernels (X170c: whole-row work of the library; a REF INT is the caller's private name)" for k in (
              "pa68vecsumreal", "pa68vecsumint", "pa68vecrealrows", "pa68vecrealscalar", "pa68vecrealmonadic", "pa68vecintrows",
              "pa68vecintscalar", "pa68vecintmonadic", "pa68vecwiden", "pa68vecrealtoint", "pa68vecfindchar", "pa68vecfindlastchar",
-             "pa68veccountchar")}}
+             "pa68veccountchar")},
+         **{k: "the offer to a device (X172d: the library's whole-row work; its effect is time)" for k in (
+             "pa68vecready", "pa68vecofferreal", "pa68vecofferint", "pa68vecofferwiden", "pa68vecofferentier")}}
 SHARED = {"random": "shared read / write: the generator's state (RR 10.5.1)", "lastrandom": "shared read / write (RR 10.5.1)",
           "errno": "shared read: the process's error number"}
 

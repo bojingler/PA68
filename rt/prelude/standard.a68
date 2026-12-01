@@ -3120,6 +3120,16 @@ DEF
   PUB PROC pa68_vec_find_char = ([] CHAR s, CHAR c, REF INT ok) INT: NEST PA68 "vec find char";
   PUB PROC pa68_vec_find_last_char = ([] CHAR s, CHAR c, REF INT ok) INT: NEST PA68 "vec find last char";
   PUB PROC pa68_vec_count_char = ([] CHAR s, CHAR c, REF INT ok) INT: NEST PA68 "vec count char";
+  COMMENT (X172d) the offer to a device (rt/c/pa68vec.c; plan/x172_design.md 7): pa68_vec_ready says whether a device is ready
+    for a row of n elements (natively a load of the layer's word, no call); an offer yields the result with the bounds of a
+    (of a sum: a row of one element) where a device did the work, a row without elements where none did (the library's
+    text does it then: the reference interpreter never offers).  The codes are ROWS's; 21 a sum; ENTIER 1, ROUND 2.  The
+    library's, as the kernels are (E-FFI-13) COMMENT
+  PUB PROC pa68_vec_ready = (INT n) BOOL: NEST PA68 "vec ready";
+  PUB PROC pa68_vec_offer_real = (INT op, [] REAL a, b, REAL s) [] REAL: NEST PA68 "vec offer real";
+  PUB PROC pa68_vec_offer_int = (INT op, [] INT a, b, INT s) [] INT: NEST PA68 "vec offer int";
+  PUB PROC pa68_vec_offer_widen = ([] INT a) [] REAL: NEST PA68 "vec offer widen";
+  PUB PROC pa68_vec_offer_entier = (INT op, [] REAL a) [] INT: NEST PA68 "vec offer entier";
   COMMENT ---- the postludes pending (Companion M 3.4): of the modules that an access clause has invoked and not yet
     revoked those that have a postlude, the innermost last.  The text of the program keeps this list, by the calls
     the lowering writes: after the prelude of such a module its postlude is noted; at the revocation it is taken off

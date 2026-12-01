@@ -1,0 +1,15 @@
+COMMENT lost_dead - (X172d, D89) under a record whose device is lost at its second launch: what the first computation left on
+  the device is held by nothing when the device is lost (rows of a routine that has returned, which the collection
+  behind the loss frees), and what the host still holds it has read back (it came home), so the program goes on with
+  the host, which does the lost computation and every one after it COMMENT
+ACCESS ROWS, PARALLEL
+BEGIN
+  REF [] REAL a = VEC [1 : 20000] REAL, b = VEC [1 : 20000] REAL;
+  FOR i TO 20000 DO a[i] := i; b[i] := 1.0 OD;
+  PROC partial = REAL: (REF [] REAL t = VEC [1 : 20000] REAL; FOR i TO 20000 DO t[i] := 0.5 OD; [] REAL r = t * 2.0; r[1] + r[20000]);
+  REAL dropped = partial;
+  FOR i TO 20000 DO a[i] := a[i] + 1.0 OD;
+  REAL second = sum_real (b);
+  REAL third = sum_real (a);
+  print ((fixed (dropped, 0, 1), " ", fixed (second, 0, 1), " ", fixed (third, 0, 1), newline))
+END

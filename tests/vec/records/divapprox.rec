@@ -1,0 +1,26 @@
+pa68 device record 1
+# it divides by a reciprocal: no quotient goes to it, a sum does
+[device]
+name = sim divapprox
+uuid = 5049a000-0014-0000-0000-000000000001
+memory.kinds = M0,M2
+memory.total = 256M
+shared.min_shared = 4096
+binary64 = native
+binary32.denormals = yes
+rate.launch_lat = 1e-5
+rate.copy_in_bw = 1e10
+rate.copy_out_bw = 1e10
+rate.device_bw = 1e12
+rate.binary64 = 1e12
+rate.int64 = 1e12
+rate.conversion = 1e12
+shared.fault_in_bw = 1e11
+shared.fault_out_bw = 1e11
+shared.fault_lat = 1e-6
+binary32.div = approximate
+[host]
+rate.device_bw = 1e10
+rate.binary64 = 1e9
+rate.int64 = 1e9
+rate.conversion = 1e9

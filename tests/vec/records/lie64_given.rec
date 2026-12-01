@@ -1,0 +1,28 @@
+pa68 device record 1
+# it computes binary64 in binary32 and announces binary64; its other formats are given (the user's word), so that the
+# announcement of binary64 alone stands between it and the computations of reals when nothing is verified (it is
+# reached by copies, also given)
+[device]
+name = sim lie64 given
+uuid = 5049a000-0012-0000-0000-000000000002
+memory.kinds = M0 [given]
+memory.total = 256M
+binary32.denormals = yes [given]
+binary32.div = correct [given]
+rate.launch_lat = 1e-5
+rate.copy_in_bw = 1e10
+rate.copy_out_bw = 1e10
+rate.device_bw = 1e12
+rate.binary64 = 1e12
+rate.int64 = 1e12
+rate.conversion = 1e12
+shared.fault_in_bw = 1e11
+shared.fault_out_bw = 1e11
+shared.fault_lat = 1e-6
+binary64 = none
+sim.lie.binary64 = native
+[host]
+rate.device_bw = 1e10
+rate.binary64 = 1e9
+rate.int64 = 1e9
+rate.conversion = 1e9

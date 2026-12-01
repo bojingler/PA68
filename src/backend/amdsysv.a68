@@ -208,6 +208,7 @@ DEF
             OR head = "arcsin" OR head = "arctan" OR head = "infinity" OR head = "minus" OR head = "small" OR head = "random" OR head = "errno" OR head = "posix"
             OR head = "blank" OR head = "flip" OR head = "flop" OR head = "eof" OR head = "errorchar" OR head = "null" OR head = "replacement" OR head = "stop" OR head = "assert"
             OR head = "blocking"   { (F6b) no safepoint between `blocking begin` and `blocking end`: the thread is not counted as active there }
+            OR name = "vec ready"   { (X172d) a load of the layer's word }
       END;
     { the integral operations whose expansion starts by loading the first argument into rax and ends with the result in rax }
     PURE PROC rax_hole = (STRING name) BOOL:
@@ -350,7 +351,8 @@ DEF
     hole_grp (("transput error", "scope error"), 106);
     hole_grp1 ("assert", 107);
     hole_grp (("sema up", "sema down"), 108);
-    hole_grp (("fgets", "fgetc", "fopen", "fcreate", "fclose", "fsize", "lseek", "fback", "fputs", "fputc", "strerror", "perror", "argc", "argv", "getenv", "puts", "putchar", "posix exit", "jit init", "jit load", "jit args", "text to real", "blocking begin", "blocking end", "platform item", "event base", "event storage", "event alive", "fflush", "vec sum real", "vec sum int", "vec real rows", "vec real scalar", "vec real monadic", "vec int rows", "vec int scalar", "vec int monadic", "vec widen", "vec real to int", "vec find char", "vec find last char", "vec count char"), 109);
+    hole_grp (("fgets", "fgetc", "fopen", "fcreate", "fclose", "fsize", "lseek", "fback", "fputs", "fputc", "strerror", "perror", "argc", "argv", "getenv", "puts", "putchar", "posix exit", "jit init", "jit load", "jit args", "text to real", "blocking begin", "blocking end", "platform item", "event base", "event storage", "event alive", "fflush", "vec sum real", "vec sum int", "vec real rows", "vec real scalar", "vec real monadic", "vec int rows", "vec int scalar", "vec int monadic", "vec widen", "vec real to int", "vec find char", "vec find last char", "vec count char", "vec offer real", "vec offer int", "vec offer widen", "vec offer entier"), 109);
+    hole_grp1 ("vec ready", 110);
     FOR i TO ni DO IF op OF instrs[i] = io_dpar THEN FOR k TO b OF instrs[i] DO INT sp = extra[a OF instrs[i] + k - 1]; IF sp >= 1 AND sp <= ni THEN spawn_index_n[sp] := k; spawn_group_n[sp] := i FI OD FI OD;
     { the type of every declaration slot comes from the loads and stores that use it, as in the C backend }
     [1 : nr] INT slot_base_n; INT total_slots := 0;
@@ -4076,6 +4078,12 @@ DEF
                 BOOL wide_result = kd (m) = mk_int AND size = 16;
                 emit_call_at ("pa_x_h_" + underscored (name), FALSE, "", srcs_of (args), ms, (v <= 2 | node | -1), (wide_result | int_mode | m), (wide_result | "" | dst));
                 IF wide_result AND dst /= "" THEN line (("        movq %rax, 0", dst)); line ("        sarq $63, %rax"); line (("        movq %rax, 8", dst)) FI
+              END,
+              BEGIN { (X172d) vec ready: a device is ready (the layer's word, rt/c/pa68vec.h) and the row has elements; no call, no poll }
+                STRING no = const_label;
+                line ("        xorl %eax, %eax"); line (("        cmpq $0, ", val (a1))); line (("        jle ", no));
+                IF pic THEN lea_runtime ("pa_vec_on", "%rax"); line ("        movzbl (%rax), %eax") ELSE line ("        movzbl pa_vec_on(%rip), %eax") FI;
+                line ((no, ":")); IF dst /= "" THEN line (("        movb %al, 0", dst)) FI
               END
             OUT fail_call ("implementation", i, "hole " + raw + " is not generated natively yet")
             ESAC

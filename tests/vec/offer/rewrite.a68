@@ -1,0 +1,11 @@
+COMMENT rewrite - (X172d) a device with memory of its own (copies around every computation) is given a sum, the host writes into
+  an operand, and the sum is given again: the second computation sees what the host wrote (no copy of the first is kept) COMMENT
+ACCESS ROWS
+BEGIN
+  REF [] REAL a = VEC [1 : 6000] REAL, b = VEC [1 : 6000] REAL;
+  FOR i TO 6000 DO a[i] := i; b[i] := 1.0 OD;
+  [] REAL first = a + b;
+  a[3] := 100.0; b[6000] := 0.5;
+  [] REAL second = a + b;
+  print ((fixed (first[3], 0, 1), " ", fixed (second[3], 0, 1), " ", fixed (first[6000], 0, 1), " ", fixed (second[6000], 0, 1), newline))
+END

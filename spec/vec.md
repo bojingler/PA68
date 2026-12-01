@@ -112,7 +112,9 @@ The following hold for every configuration, every number of devices and every nu
 
 ## 5. Execution on devices
 
-**Not yet implemented** (release 0.3.0 has §1 to §4 with no library attached, §9 and §10: a vector generator is a heap generator in every respect, plan of the releases in `ROADMAP.md`).
+**Built for the library's whole-row work with simulated devices** (release 0.4.0, `doc/vec.md`, "The offer of whole-row
+work"): item 1 (a) for the operations of `ROWS` and the sums of `PARALLEL`, each done whole on one side; items 2 to 5.
+Items 1 (b) and (c), and the division of a computation between devices and the host, come with later releases.
 
 1. **Eligible work.** An implementation may perform on a device: (a) operations of extension libraries on whole rows,
    (b) the bodies of `DPAR FOR` clauses that satisfy §5.0's conservative eligibility and additionally contain only
@@ -134,7 +136,8 @@ The following hold for every configuration, every number of devices and every nu
 ## 6. Attaching libraries
 
 **Built with simulated devices** (release 0.4.0, `doc/vec.md`): the list and its selectors, the facts and their files
-(`pa68devices`), the budgets, the tuning items `attach`, `min_shared` and `probe_limit`, `PA68_VEC_SITES`; the words
+(`pa68devices`), the budgets, the tuning items `attach`, `min_shared`, `probe_limit`, `offload`, `margin` and
+`launch_limit`, `PA68_VEC_SITES`; the words
 `cuda` and `opencl` are recognised and load nothing, `any` and `verify` are recognised and do nothing, until 0.5.0.
 
 1. A library is attached by the command line of the tool that compiles or runs the program (`--vec=LIST`) or by the

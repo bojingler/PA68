@@ -245,7 +245,7 @@ $(RT)/pa68platform.o: rt/c/pa68platform.c rt/c/pa68isa.h $(RT)/flags | $(RT)
 # (X172c) the installation's tool for devices (plan/x172_design.md 6.3): a C program with the record's and the sim's
 # objects, which the libpa68rt.a recipe makes, at the build's level with the start check last (X170b)
 $(S0)/pa68devices: rt/c/pa68devices.c rt/c/pa68vec.h $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68start.o | $(S0)
-> $(CC) $(PA68_RT_CFLAGS) -I rt/c -DPA68_VERSION='"$(VERSION)"' -DPA68_SPECIFICATION='"$(SPECIFICATION)"' rt/c/pa68devices.c $(RT)/pa68vecrec.o $(RT)/pa68vec_sim.o $(RT)/libpa68sys.a $(RT)/pa68start.o -lpthread -ldl -lm -o $@
+> $(CC) $(PA68_RT_CFLAGS) -I rt/c -DPA68_VERSION='"$(VERSION)"' -DPA68_SPECIFICATION='"$(SPECIFICATION)"' rt/c/pa68devices.c $(RT)/pa68vecrec.o $(RT)/pa68vec_sim.o $(RT)/pa68simd.o $(RT)/pa68platform.o $(RT)/libpa68sys.a $(RT)/pa68start.o -lpthread -ldl -lm -o $@
 $(RT)/pa68start.o: rt/c/pa68start.c rt/c/pa68isa.h $(RT)/flags | $(RT)
 > $(CC) $(PA68_RT_CFLAGS) -march=x86-64 -mtune=generic -DPA68_FLOOR=$(PA68_FLOOR) -DPA68_MARCH_NAME='"$(PA68_MARCH)"' -c $< -o $@
 # the generic caller of C functions for the reference interpreter (WP F): no dependency on the runtime, so the stage-0
@@ -876,7 +876,7 @@ print-checks:
 STYLED_SOURCES := $(wildcard src/*/*.a68 rt/prelude/transput.a68 rt/prelude/formats.a68 rt/prelude/binary.a68 rt/prelude/platform.a68 rt/prelude/modules.a68 rt/prelude/ga68compat.a68 rt/prelude/jit_pa68.a68 rt/core/*.a68 rt/lib/*.a68 tests/lib/*.a68 tests/lib/compiled/*.a68 tests/mod/*.a68 tests/mod/inc/*.a68 tests/mod/inc/*.a68.md tests/core/*.a68 tests/fp/*.a68 tests/opt/*.a68 tests/tune/*.a68 \
                   tests/boot/*.a68 tests/boot/*.a68.md tests/syntax/*.a68 tests/modes/*.a68 tests/ident/*.a68 tests/coerce/*.a68 tests/scope/*.a68 \
                   tests/effects/*.a68 tests/ir/*.a68 tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68 tests/c/*.a68 tests/limits/*.a68 \
-                  tests/sep/*/*.a68 tests/septime/*/*.a68 tests/vec/*.a68 tests/vec/mod/*.a68 tests/vec/devices/*.a68)
+                  tests/sep/*/*.a68 tests/septime/*/*.a68 tests/vec/*.a68 tests/vec/mod/*.a68 tests/vec/devices/*.a68 tests/vec/offer/*.a68)
 check-style: $(S0)/pa68restyle
 > $(S0)/pa68restyle --modes tools/restyle-modes.txt --check $(STYLED_SOURCES)
 restyle: $(S0)/pa68restyle
@@ -1211,12 +1211,28 @@ check-vec: runtime $(S0)/pa68run $(S0)/pa68i
 # with a device whose fresh shared memory is not zero and one whose memory lies on the device until the host touches it,
 # and the shared domain bounded by its budget.  The tests never write the user's facts' files (PA68_VEC_CACHE=off, or a
 # cache of their own)
-> $(CC) $(PA68_RT_CFLAGS) -I rt/c tests/native/vec_sim_test.c $(RT)/pa68vec_sim.o $(RT)/pa68vecrec.o $(RT)/libpa68sys.a -lpthread -ldl -lm -o $(RT)/vec_sim_test
+> $(CC) $(PA68_RT_CFLAGS) -I rt/c tests/native/vec_sim_test.c $(RT)/pa68vec_sim.o $(RT)/pa68vecrec.o $(RT)/pa68simd.o $(RT)/pa68platform.o $(RT)/libpa68sys.a -lpthread -ldl -lm -o $(RT)/vec_sim_test
 > $(RT)/vec_sim_test
 # (the review of X172c) the runtime's handler asks the layer first at a fault: a device's arena just above a thread's small stack
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c tests/native/vechook_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/vechook_test
 > PA68_VEC=sim:tests/vec/records/resident.rec PA68_VEC_TUNE=attach=wait PA68_VEC_CACHE=off PA68_DEVICES=/nonexistent $(RT)/vechook_test
 > python3 tests/tools/devices-check.py --build $(S0) --jobs 8
+# (X172d) the offers: the programs of tests/vec/offer on every engine with nothing attached (their outputs are the
+# reference engine's), then natively and through C, with and without the optimiser, under the records of the offer and
+# the tuning items, read from the layer's report (tests/tools/vec-check.py); computations offered from many tasks under
+# the collector's stress and poison at 1, 4 and 128 workers
+# (waits.a68 allocates 1.9 GB of rows in a future: natively only, where they are collected)
+> for e in pa68run pa68crun pa68nrun pa68jrun; do case $$e in pa68nrun|pa68jrun) f="$(wildcard tests/vec/offer/*.a68)";; *) f="$(filter-out tests/vec/offer/waits.a68,$(wildcard tests/vec/offer/*.a68))";; esac; \
+>   python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" \
+>   --gnu-prelude rt/prelude/ga68compat.a68 --own $$f --jobs 8 --timeout 900 || exit 1; done
+> python3 tests/tools/vec-check.py --build $(S0) --jobs 8
+# (what an operation of ROWS and a sum of PARALLEL cost with nothing attached: a call in elements of a plain loop, natively,
+# plainly and with the optimiser: tests/tools/readycost-check.py)
+> python3 tests/tools/readycost-check.py --nc $(S0)/pa68nc
+> for w in 1 4 128; do PA68_WORKERS=$$w PA68_GC=stress,poison PA68_VEC=sim:tests/vec/records/exact.rec PA68_VEC_MEMORY=64M \
+>   PA68_VEC_TUNE=attach=wait,offload=always PA68_VEC_CACHE=off PA68_DEVICES=$(S0)/pa68devices python3 tests/tools/run-check.py --engine $(S0)/pa68nrun \
+>   --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/gc/vec_offer.a68 \
+>   --jobs 1 --timeout 900 || exit 1; done
 # (X172d) a fresh VEC row that lies on the device given to read(2): brought home before the C function is called, on every engine
 > for w in 1 4; do for e in pa68run pa68crun pa68nrun pa68jrun; do PA68_WORKERS=$$w PA68_VEC=sim:tests/vec/records/resident.rec PA68_VEC_MEMORY=16M \
 >   PA68_VEC_TUNE=attach=wait PA68_VEC_CACHE=off PA68_DEVICES=$(S0)/pa68devices python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) \

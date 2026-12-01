@@ -1,0 +1,10 @@
+COMMENT fail_overflow - (X172d) a product of integers that leaves the integers at an element in the middle of a row in VEC
+  storage: a device given the work would not give that element, so the library's own text does the whole product and
+  fails there, as without a device (the check of overflow is on: the .flags) COMMENT
+ACCESS ROWS
+BEGIN
+  REF [] INT k = VEC [1 : 64] INT, m = VEC [1 : 64] INT;
+  FOR i TO 64 DO k[i] := i; m[i] := (i = 33 | max_int | 2) OD;
+  [] INT p = k * m;
+  print ((whole (p[1], 0), newline))
+END

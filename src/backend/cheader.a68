@@ -896,6 +896,25 @@ DEF
     "  if (n <= 0 || s.st[0] % 4 != 0) { *(pa_int *)ok.p = 0; return 0; }",
     "  *(pa_int *)ok.p = 1; return pa_x_vec_count_char(-1, (const uint32_t *)(s.data + s.off), s.st[0] / 4, (size_t)n, c);",
     "}",
+    "/* (X172d) the offer to a device (rt/c/pa68vec.c, pa_x_vec_offer; plan/x172_design.md 7): the library''s whole-row work given to",
+    "   the layer of devices where one is ready, a row without elements where none did it (the library''s text does it).  The",
+    "   layer is named weakly: it is in a program only with a table of sites, and only it raises pa_vec_on (vec ready: a device",
+    "   is ready and the row has elements, an expression of the emitters).  kind 1 REAL, 2 INT, 3 WIDEN, 4 ENTIER and ROUND;",
+    "   op ROWS''s code, 21 a sum (a row of one element) */",
+    "extern int64_t pa_x_vec_offer(int kind, int op, int checks, const char *a, const char *b, double s, int64_t si, int64_t n, char **out) __attribute__((weak));",
+    "extern uint8_t pa_vec_on;",
+    "static pa_row1 pa_vec_offered(int kind, int op, pa_row1 a, pa_row1 b, double s, int64_t si) {",
+    "  int64_t n = pa_elems(a.lw[0], a.up[0]); char *out = 0;",
+    "  int two = (kind == 1 || kind == 2) && op >= 1 && op <= 4;",
+    "  if (!pa_vec_on || !pa_x_vec_offer || n <= 0 || a.st[0] != 8 || (two && (pa_elems(b.lw[0], b.up[0]) < n || b.st[0] != 8))) return pa_vec_empty(8);",
+    "  if (!pa_x_vec_offer(kind, op, PA_VEC_CHECKS, a.data + a.off, two ? b.data + b.off : 0, s, si, n, &out)) return pa_vec_empty(8);",
+    "  if (op == 21) { pa_row1 r; r.data = out; r.off = 0; r.lw[0] = 1; r.up[0] = 1; r.st[0] = 8; return r; }",
+    "  return pa_vec_made(out, a, 8);",
+    "}",
+    "static pa_row1 pa_h_vec_offer_real(pa_int op, pa_row1 a, pa_row1 b, pa_real s) { return pa_vec_offered(1, (int)op, a, b, s, 0); }",
+    "static pa_row1 pa_h_vec_offer_int(pa_int op, pa_row1 a, pa_row1 b, pa_int s) { return pa_vec_offered(2, (int)op, a, b, 0.0, s); }",
+    "static pa_row1 pa_h_vec_offer_widen(pa_row1 a) { return pa_vec_offered(3, 0, a, a, 0.0, 0); }",
+    "static pa_row1 pa_h_vec_offer_entier(pa_int op, pa_row1 a) { return pa_vec_offered(4, (int)op, a, a, 0.0, 0); }",
     "extern void pa_x_par(int64_t n, void (*const *routines)(pa_frame *), pa_frame *link, int64_t node);   /* the clause: n constituents run as fibers, in index order at blocking points */",
     "extern void pa_x_jump(void *jb, void *frame, int label);   /* a jump to a label of the routine owning frame: terminates the constituents it leaves (RR 5.4.4), then longjmp */",
     "extern int pa_x_fiber_roots(int k, void **frame_top, char **ds_base, char **ds_top);   /* the kth suspended fiber''s frame chain and data stack for the collector; 0 beyond */",
@@ -945,6 +964,6 @@ DEF
     "}"
   );
   # (M3) a hash of the header, a part of an interface's abi (src/driver/pa68c.a68): objects made under another runtime header are refused #
-  PUB STRING c_header_hash = "58a34c23f2170ae4";
+  PUB STRING c_header_hash = "4cda5d17e4ad24a1";
   SKIP
 FED
