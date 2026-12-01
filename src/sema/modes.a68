@@ -28,6 +28,9 @@ DEF
                                REF FLEX [] BOOL well_formed, REF FLEX [] BOOL shareable,
                                REF FLEX [] INT deflex_memo,         # per mode: its deflexed mode once asked (deflex), 0 before #
                                REF FLEX [] INT bounds_memo,         # per mode: what compares_bounds answered, 0 before #
+                               REF [] INT fa_head, REF [] INT fa_tail,   # (X173d) per chain of the interning: its first and last mode #
+                               REF FLEX [] INT fa_next, REF INT fa_done,  # per mode: the next of its chain; how many modes are in a chain #
+                               REF INT fa_level,                    # 0 while the mode pass runs, 1 behind it: what the key of a chain holds #
                                REF FLEX [] DIAGNOSTIC diags, REF INT nd,
                                INT error_mode, INT int_mode, INT real_mode, INT bool_mode, INT char_mode,
                                INT bits_mode, INT bytes_mode, INT void_mode, INT format_mode, INT file_mode,
@@ -42,7 +45,8 @@ DEF
       well_formed OF t := b1; shareable OF t := b2;
       [1 : 2 * UPB deflex_memo OF t + 128] INT d1, d2;
       d1[1 : nm OF t] := (deflex_memo OF t)[1 : nm OF t]; d2[1 : nm OF t] := (bounds_memo OF t)[1 : nm OF t];
-      deflex_memo OF t := d1; bounds_memo OF t := d2
+      deflex_memo OF t := d1; bounds_memo OF t := d2;
+      [1 : UPB modes OF t] INT d3; FOR q TO nm OF t DO d3[q] := (fa_next OF t)[q] OD; fa_next OF t := d3
     FI;
   PUB PROC new_mode = (ModeTable t, INT kind, INT size, INT first, INT count, INT flags) INT:
     BEGIN grow_entries (t);
@@ -122,10 +126,57 @@ DEF
   PUB PROC equivalent = (ModeTable t, INT a, INT b) BOOL: canonical (t, a) = canonical (t, b);
 
   # ---- interning of non-recursive modes built from existing ones ---- #
-  # find an entry with this head and these canonical children, else create one #
+  COMMENT (X173d) the chain of the interning that a mode of this head belongs to; kidhash is what its children add to the
+    key (fa_kid).  A union's number of children and a row's size are no part of the key: the first changes during the
+    pass, the second is not asked for by intern_row COMMENT
+  PROC fa_chain = (INT kind, INT size, INT flags, INT count, INT kidhash) INT:
+    BEGIN INT h := ABS kind;
+          h := (h * 31 + (kind = mk_row | 0 | ABS size)) MOD 65536;
+          h := (h * 31 + ABS flags) MOD 65536;
+          h := (h * 31 + (kind = mk_union | 0 | ABS count)) MOD 65536;
+          h := (h * 31 + kidhash) MOD 65536;
+          h MOD 1024
+    END;
+  COMMENT what a child adds to the key h of a mode of this kind: behind the mode pass (fa_level 1) its canonical mode;
+    its selector but in a row and a union (intern_row asks for none, and a union's children are made with none, in a
+    number that changes during the pass: no child of a union counts there) COMMENT
+  PROC fa_kid = (ModeTable t, INT kind, INT h, INT canon_kid, INT sym) INT:
+    BEGIN INT h1 = (kind = mk_row OR kind = mk_union | h | (h * 31 + ABS sym) MOD 65536);
+          (fa_level OF t = 1 | (h1 * 31 + ABS canon_kid) MOD 65536 | h1)
+    END;
+  # what the children of the entry m add to the key of its chain (the children the tests of a lookup read) #
+  PROC fa_kids_of = (ModeTable t, INT m) INT:
+    BEGIN ModeEntry e = (modes OF t)[m]; INT k = kind OF e;
+          INT n = (k = mk_row | (count OF e > 0 | 1 | 0) | count OF e);
+          INT kh := 0;
+          IF (n > 0 | first OF e >= 1 AND first OF e + n - 1 <= nk OF t | FALSE) THEN
+            FOR i TO n DO
+              INT c = first OF e + i - 1;
+              kh := fa_kid (t, k, kh, (fa_level OF t = 1 | canonical (t, (kids OF t)[c]) | 0), (kid_syms OF t)[c])
+            OD
+          FI;
+          kh
+    END;
+  # every mode made since the last call enters its chain, in increasing number #
+  PROC fa_index = (ModeTable t) VOID:
+    WHILE fa_done OF t < nm OF t DO
+      INT m = fa_done OF t +:= 1;
+      ModeEntry e = (modes OF t)[m];
+      INT c = fa_chain (kind OF e, size OF e, flags OF e, count OF e, fa_kids_of (t, m));
+      (fa_next OF t)[m] := 0;
+      IF (fa_tail OF t)[c] = 0 THEN (fa_head OF t)[c] := m ELSE (fa_next OF t)[(fa_tail OF t)[c]] := m FI;
+      (fa_tail OF t)[c] := m
+    OD;
+  # find an entry with this head and these canonical children, else create one (X173d: among the modes of its chain) #
   PROC find_or_add = (ModeTable t, INT kind, INT size, INT flags, [] INT children, [] INT syms) INT:
     BEGIN INT n = UPB children; INT found := 0;
-          FOR m TO nm OF t WHILE found = 0 DO
+          fa_index (t);
+          INT kh := 0;
+          FOR i TO (kind = mk_row | (n > 0 | 1 | 0) | n) DO
+            kh := fa_kid (t, kind, kh, (fa_level OF t = 1 | canonical (t, children[i]) | 0), syms[i])
+          OD;
+          INT m := (fa_head OF t)[fa_chain (kind, size, flags, n, kh)];
+          WHILE (m /= 0 | found = 0 | FALSE) DO
             ModeEntry e = (modes OF t)[m];
             IF kind OF e = kind AND size OF e = size AND flags OF e = flags AND count OF e = n AND canon OF e = m THEN
               BOOL same := TRUE;
@@ -133,7 +184,8 @@ DEF
                 same := canonical (t, (kids OF t)[first OF e + i - 1]) = canonical (t, children[i]) AND (kid_syms OF t)[first OF e + i - 1] = syms[i]
               OD;
               IF same THEN found := m FI
-            FI
+            FI;
+            m := (fa_next OF t)[m]
           OD;
           IF found = 0 THEN
             INT first = nk OF t + 1;
@@ -152,11 +204,14 @@ DEF
   PUB PROC intern_fut = (ModeTable t, INT m) INT: BEGIN [1 : 1] INT c, s; c[1] := m; s[1] := 0; find_or_add (t, mk_fut, 0, 0, c, s) END;
   PUB PROC intern_row = (ModeTable t, INT m, INT dims, BOOL flex) INT:
     BEGIN INT cm = canonical (t, m); INT fl = (flex | 1 | 0); INT found := 0;
-          FOR q TO nm OF t WHILE found = 0 DO
+          fa_index (t);
+          INT q := (fa_head OF t)[fa_chain (mk_row, 0, fl, dims, (dims > 0 | fa_kid (t, mk_row, 0, cm, 0) | 0))];
+          WHILE (q /= 0 | found = 0 | FALSE) DO
             ModeEntry e = (modes OF t)[q];
             IF kind OF e = mk_row AND flags OF e = fl AND count OF e = dims AND canon OF e = q THEN
               IF canonical (t, (kids OF t)[first OF e]) = cm THEN found := q FI
-            FI
+            FI;
+            q := (fa_next OF t)[q]
           OD;
           IF found = 0 THEN
             INT first = nk OF t + 1; add_kid (t, cm, 0);
@@ -433,8 +488,11 @@ DEF
     [] INT range_of = range_of OF p; [] Range ranges = ranges OF p;
 
     ModeTable t = (HEAP FLEX [1 : 0] ModeEntry, HEAP INT := 0, HEAP FLEX [1 : 0] INT, HEAP FLEX [1 : 0] INT, HEAP INT := 0,
-                   HEAP FLEX [1 : 0] INT, HEAP FLEX [1 : 0] BOOL, HEAP FLEX [1 : 0] BOOL, HEAP FLEX [1 : 0] INT, HEAP FLEX [1 : 0] INT, HEAP FLEX [1 : 0] DIAGNOSTIC, HEAP INT := 0,
+                   HEAP FLEX [1 : 0] INT, HEAP FLEX [1 : 0] BOOL, HEAP FLEX [1 : 0] BOOL, HEAP FLEX [1 : 0] INT, HEAP FLEX [1 : 0] INT,
+                   HEAP [0 : 1023] INT, HEAP [0 : 1023] INT, HEAP FLEX [1 : 0] INT, HEAP INT := 0, HEAP INT := 0,
+                   HEAP FLEX [1 : 0] DIAGNOSTIC, HEAP INT := 0,
                    1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15);
+    FOR c FROM 0 TO 1023 DO (fa_head OF t)[c] := 0; (fa_tail OF t)[c] := 0 OD;   # (X173d: a row from the heap is not cleared at the bootstrap stage) #
     mode_of_node OF t := HEAP [1 : nn] INT; FOR q TO nn DO (mode_of_node OF t)[q] := 0 OD;
     REF FLEX [] INT mode_of_node = mode_of_node OF t;
 
@@ -925,6 +983,9 @@ DEF
         FI
       FI
     OD;
+    # (X173d) behind the mode pass no entry changes its canonical mode or its children: the chains of the interning are
+      made anew with the canonical modes of the children in their key #
+    fa_level OF t := 1; fa_done OF t := 0; FOR c FROM 0 TO 1023 DO (fa_head OF t)[c] := 0; (fa_tail OF t)[c] := 0 OD;
     t
   END;
 
