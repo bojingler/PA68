@@ -26,6 +26,14 @@ typedef struct pa_vecsite {
 } pa_vecsite;
 extern uint8_t pa_vec_on;   /* a device is attached and ready (X172c); 0: VEC is HEAP.  Defined in pa68par.c, which every
                                program links on both paths (the layer's object comes in only with a table of sites) */
+/* (X172d) the granules of shared memory that lie on a device now, counted by the backends; 0: everything is at home.  Native
+   code asks it before a C function is called (src/backend/amdsysv.a68, op_foreign; pa_x_block_begin for a call that may
+   wait), and where it is not 0 calls pa_x_vec_home, which brings every granule home through the layer's hook: a system call
+   given a page that lies on a device fails (EFAULT) where a real device's driver would move the page.  Through C nothing is
+   ever away: such a program has no shared memory (it does not collect) */
+extern _Atomic int32_t pa_vec_away;
+extern void (*pa_vec_home_hook)(void);
+void pa_x_vec_home(void);
 extern const char pa_vec_layer[];   /* what the header of a table of sites names: it brings this object into the link */
 void *pa_x_vec_d(const void *desc, size_t count, size_t elem_size, const pa_vecsite *site);   /* the native backend's */
 void *pa_x_vec_c(size_t n, const pa_vecsite *site);                                         /* the C backend's, behind pa_vec_on */
@@ -132,6 +140,7 @@ typedef struct pa_vec_backend {
   int (*fault)(void *address);                                             /* the runtime's fault handler asks: 1 if handled */
   void (*detach)(pa_vec_device *d);
   void (*report)(pa_vec_device *d, void (*say)(const char *line));        /* the counts and clocks, for PA68_VEC_VERBOSE */
+  void (*home)(pa_vec_device *d);                                          /* (X172d) every granule that lies on the device, home now */
 } pa_vec_backend;
 
 extern const pa_vec_backend pa_vec_sim_backend;

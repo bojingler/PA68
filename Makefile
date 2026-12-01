@@ -1217,6 +1217,11 @@ check-vec: runtime $(S0)/pa68run $(S0)/pa68i
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c tests/native/vechook_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/vechook_test
 > PA68_VEC=sim:tests/vec/records/resident.rec PA68_VEC_TUNE=attach=wait PA68_VEC_CACHE=off PA68_DEVICES=/nonexistent $(RT)/vechook_test
 > python3 tests/tools/devices-check.py --build $(S0) --jobs 8
+# (X172d) a fresh VEC row that lies on the device given to read(2): brought home before the C function is called, on every engine
+> for w in 1 4; do for e in pa68run pa68crun pa68nrun pa68jrun; do PA68_WORKERS=$$w PA68_VEC=sim:tests/vec/records/resident.rec PA68_VEC_MEMORY=16M \
+>   PA68_VEC_TUNE=attach=wait PA68_VEC_CACHE=off PA68_DEVICES=$(S0)/pa68devices python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) \
+>   --no-corpus --flags "--standard rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/vec/devices/home.a68 \
+>   tests/vec/devices/home_waits.a68 --jobs 2 --timeout 600 || exit 1; done; done
 > for w in 1 4 128; do for r in m2 zero_no resident; do PA68_WORKERS=$$w PA68_GC=stress,poison PA68_VEC=sim:tests/vec/records/$$r.rec PA68_VEC_MEMORY=2M \
 >   PA68_VEC_TUNE=attach=wait PA68_VEC_CACHE=off PA68_DEVICES=$(S0)/pa68devices python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) \
 >   --no-corpus --flags "--standard rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/gc/vec_shared.a68 tests/gc/vec_rows.a68 \

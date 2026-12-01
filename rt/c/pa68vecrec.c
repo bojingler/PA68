@@ -231,11 +231,13 @@ static int split_item(const char *text, size_t len, pa_vec_item *it, int with_fi
 }
 /* (review of X172c, F5) what the layer can hold, the drivers' rule too (vec_list_ok, vec_amount_ok in src/driver/driver.a68):
    a list of at most PA_VEC_LIST_BYTES bytes and PA_VEC_ITEMS items, an amount of at most PA_VEC_AMOUNT_BYTES and
-   PA_VEC_ITEMS items; lengths in bytes.  A value beyond them is refused, never cut */
+   PA_VEC_ITEMS items; lengths in bytes.  A value beyond them is refused, never cut.  (X172d) A list's bytes need no test of
+   their own: items of at most 511 bytes (split_item) and PA_VEC_ITEMS of them with the commas between are at most
+   PA_VEC_LIST_BYTES (the planted defect that took the test out changed nothing a list could show) */
+_Static_assert(PA_VEC_ITEMS * 511 + PA_VEC_ITEMS - 1 <= PA_VEC_LIST_BYTES, "the items of a list cannot pass its limit");
 int pa_vec_parse_list(const char *list, pa_vec_item *items, int max) {
   int n = 0; const char *p = list;
   if (!list || !*list || strcmp(list, "none") == 0) return 0;
-  if (strlen(list) > PA_VEC_LIST_BYTES) return -1;
   for (;;) {
     const char *e = strchr(p, ','); size_t len = e ? (size_t)(e - p) : strlen(p);
     pa_vec_item it;

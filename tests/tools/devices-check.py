@@ -65,7 +65,7 @@ def check_tool(s0, records, update, scratch):
         shown += 1
     # a line longer than any buffer is read whole: a comment's tail is no key (F7)
     longline = os.path.join(scratch, "longline.rec")
-    open(longline, "w").write("pa68 device record 1\n[device]\nname = long\n# " + "x" * 700 + " memory.kinds = M0,M2 [given]\nmemory.total = 8M\n")
+    open(longline, "w").write("pa68 device record 1\n[device]\nname = long\n# " + "x" * 700 + " memory.kinds = M0,M2 [given]\nmemory.total" + " " * 700 + "= 8M\n")   # (and a key's line is not cut)
     p = tool(["--show", longline], s0)
     if p.returncode != 0 or "[given]" in p.stdout or "memory.total = 8388608" not in p.stdout: fail(f"pa68devices --show of a record with a long line: {p.stdout!r}")
     # --set into a facts' file: a value given, a key of the sim refused, a value not of its key refused
@@ -147,6 +147,12 @@ def cases(records):
              want=(r"set aside: the program ended before its verification", r"no device is used"), never=(r"site \d+ at", r"in shared")),
         Case("wait", lst=sim("delay"), env={"PA68_VEC_MEMORY": "8M"}, want=(r"1048576 bytes in shared",)),
         Case("resident", lst=sim("resident"), env={"PA68_VEC_MEMORY": "16M"}, want=(r"host faults [1-9]", r"in shared", r"granules on the device [1-9]"), resident=True),
+        # (X172d) what lies on a device comes home before a C function is called (a system call given it would fail)
+        Case("home before a C function", lst=sim("resident"), env={"PA68_VEC_MEMORY": "16M"}, program="home", want=(r"home [1-9]", r"4096 bytes in shared"), resident=True),
+        Case("home before a C function that may wait", lst=sim("resident"), env={"PA68_VEC_MEMORY": "16M"}, program="home_waits",
+             want=(r"home [1-9]", r"4096 bytes in shared"), resident=True),
+        Case("arenas given back on the device", lst=sim("resident"), env={"PA68_VEC_MEMORY": "64M"}, program="large",
+             want=(r"given back [1-9]", r"granules on the device [1-9]", r"granules that lie on a device"), resident=True),
         Case("collections", lst=sim("m2"), env={"PA68_VEC_MEMORY": "8M", "PA68_GC": "stress,verbose"},
              want=(r"discards [1-9]", r"pa68 gc: domain 2: .*, 0 collections found its list not taken")),
         Case("cuda", lst="cuda", want=(r"cuda: not built in this release; nothing of it is loaded",), never=(r"device sim",)),
@@ -292,6 +298,10 @@ def run_case(c, exe, expected, s0, scratch):
     if p.stdout != expected: fail(f"{where}: the output differs from the .out file: {p.stdout!r}")
     for w in c.want:
         if not re.search(w, report): fail(f"{where}: the report has no line like {w!r}:\n{report}")
+    # (X172d) the word native code asks before a C function counts what the backends say lies on their devices
+    on = [int(x) for x in re.findall(r"granules on the device (\d+)", report)]
+    away = re.search(r"granules that lie on a device \(the word asked before a C function\): (-?\d+)", report)
+    if away and int(away.group(1)) != sum(on): fail(f"{where}: {away.group(1)} granules away by the word, {sum(on)} by the devices:\n{report}")
     never = tuple(c.never) + (() if c.resident else (r"granules on the device [1-9]", r"host faults [1-9]", r"moves to the device [1-9]"))
     for w in never:
         if re.search(w, report): fail(f"{where}: the report has a line like {w!r}:\n{report}")
@@ -348,6 +358,11 @@ def check_hangs(s0, records, scratch):
     run("a tool stuck at its exit, attach=wait", soon, {"PA68_VEC": m2, "PA68_DEVICES": fake, "PA68_VEC_TUNE": "attach=wait,probe_limit=1", "PA68_VEC_VERBOSE": "1"}, 15,
         want=(r"set aside: its verification did not end within 1 s",))
     run("a tool stuck at its exit, the report", soon, {"PA68_VEC": m2, "PA68_DEVICES": fake, "PA68_VEC_TUNE": "probe_limit=1", "PA68_VEC_VERBOSE": "1"}, 15)
+    closed = os.path.join(scratch, "closed_devices.sh")   # a tool that writes its record, closes its output, and does not end (F2: its end is waited for until the limit)
+    open(closed, "w").write("#!/bin/sh\nprintf 'pa68 device record 1\\n[device]\\nmemory.kinds = M0,M2 [verified]\\n'\nexec >/dev/null\nexec sleep 40\n")
+    os.chmod(closed, 0o755)
+    run("a tool that closes its output and does not end, attach=wait", soon, {"PA68_VEC": m2, "PA68_DEVICES": closed, "PA68_VEC_TUNE": "attach=wait,probe_limit=1", "PA68_VEC_VERBOSE": "1"}, 15,
+        want=(r"set aside: its verification did not end within 1 s",))
     run("an attach of 30 s, the report", soon, {"PA68_VEC": "sim:" + slow, "PA68_VEC_TUNE": "probe_limit=1", "PA68_VEC_VERBOSE": "1"}, 15,
         want=(r"the devices were not attached when the program ended",))
     for k in range(5):
@@ -457,7 +472,8 @@ def main():
         exes[path] = exe
     devices_dir = os.path.join(os.path.dirname(os.path.abspath(a.program)), "devices")
     for name, src in (("files", os.path.join(devices_dir, "files.a68")), ("large", os.path.join(devices_dir, "large.a68")),
-                      ("soon", os.path.join(devices_dir, "soon.a68")), ("recursion", a.recursion)):
+                      ("soon", os.path.join(devices_dir, "soon.a68")), ("recursion", a.recursion),
+                      ("home", os.path.join(devices_dir, "home.a68")), ("home_waits", os.path.join(devices_dir, "home_waits.a68"))):
         exe = os.path.join(scratch, name)
         p = run_limited([os.path.join(s0, "pa68nc")] + a.flags.split() + [src, "-o", exe], 600)
         if p.returncode != 0: fail(f"pa68nc {src}: status {p.returncode}: {p.stderr[-300:]!r}")

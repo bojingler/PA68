@@ -1,0 +1,25 @@
+COMMENT home_waits - (X172d) storage of a VEC row that lies on a device is brought home before a C function that may
+  wait is called (pa_x_block_begin, where the thread leaves the active workers): a system call given a page that is away
+  would fail (EFAULT) where a real device's driver would move the page.  Under a record with sim.resident = device fresh
+  shared memory lies on the device until the host touches it: the row read into here is fresh, and read(2) fills it.  No
+  VEC row is made before the pipe and the write (each is a call of a C function, which brings home what lies on a device
+  then); tests/tools/devices-check.py reads from the report that granules came home.  Without devices, through C and in
+  the reference interpreter the same. COMMENT
+BEGIN
+  PROC (REF [] INT32) INT32 c_pipe = NEST C "pipe";                    # int pipe (int [2]): the row's first element #
+  PROC (INT32, [] BITS8) INT c_write = NEST C "write";                 # ssize_t write (int, const void *, size_t) #
+  PROC (INT32, REF [] BITS8) INT c_read = NEST BLOCKING C "read";      # ssize_t read (int, void *, size_t), a call that may wait #
+  PROC (INT32) INT32 c_close = NEST C "close";
+  [1 : 2] INT32 ends;
+  INT32 made = c_pipe (ends);
+  [] BITS8 sent = (SHORT SHORT SHORT 16r56, SHORT SHORT SHORT 16r45, SHORT SHORT SHORT 16r43, SHORT SHORT SHORT 16r20,
+                   SHORT SHORT SHORT 16r72, SHORT SHORT SHORT 16r6f, SHORT SHORT SHORT 16r77, SHORT SHORT SHORT 16r73);
+  INT written = c_write (ends[2], sent);
+  REF [] BITS8 fresh = VEC [1 : 4096] BITS8;
+  INT taken = c_read (ends[1], fresh);
+  print ((whole (made, 0), " ", whole (written, 0), " ", whole (taken, 0), " "));
+  FOR k TO (taken > 0 | taken | 0) DO print (REPR LENG LENG LENG ABS fresh[k]) OD;
+  print (new_line);
+  VOID (c_close (ends[1]));
+  VOID (c_close (ends[2]))
+END

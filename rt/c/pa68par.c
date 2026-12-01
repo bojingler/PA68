@@ -308,10 +308,13 @@ void pa_x_cancel_poll(void) { cancellation_point(); }   /* the C backend's poll 
    that holds what is lent to the function is in the published chain (a routine with a foreign call is never
    bare), and the collector moves nothing. */
 static int fiber_call_out(void);    /* below: 1 when the calling constituent was handed to a helper thread, on which this returns (F6b-2) */
+extern _Atomic int32_t pa_vec_away;  /* below (X172d) */
+void pa_x_vec_home(void);
 static int fiber_call_home(void);   /* below: 1 on a helper thread: the constituent goes back to the main thread, on which this returns */
 static int parked_for_call = 0;     /* the main thread has left the count for a call it makes in place (main thread only) */
 void pa_x_block_begin(void) {
   if (pa68_out_held) pa68_sys_flush_done();   /* (X76) what the program wrote before the function writes or waits: here, since nothing stands between this and the function */
+  if (pa_vec_away) pa_x_vec_home();           /* (X172d) what lies on a device comes home before the function may give it to the system */
   if (fiber_call_out()) return;
   if (!threads_started) return;
   lock(); park_begin(); unlock(); parked_for_call = 1;
@@ -1719,6 +1722,9 @@ static __thread pa_helper *my_helper = NULL;    /* in a helper thread: its recor
 static pa_helper *free_helpers = NULL;          /* helpers with no call (under mu) */
 uint8_t pa_vec_on = 0;   /* (X172b) a device is attached and ready (rt/c/pa68vec.h): here, in an object every program links on
                             both paths, so that the native helpers and the C text ask it without bringing in the layer */
+_Atomic int32_t pa_vec_away = 0;          /* (X172d) granules of shared memory that lie on a device (the backends count them) */
+void (*pa_vec_home_hook)(void) = NULL;    /* (X172d) the layer's: every granule home (set where a device's shared memory is adopted) */
+void pa_x_vec_home(void) { void (*h)(void) = pa_vec_home_hook; if (h) h(); }   /* asked by native code before a C function is called, where pa_vec_away is not 0 */
 _Atomic int pa_calls_beside = 0;   /* calling constituents the main thread will run again (changed under mu): their functions run beside the program.
                                        Compiled code asks it before it lends a row to a parallel loop (X82: such a function may write into the row) */
 static pthread_cond_t home_cv = PTHREAD_COND_INITIALIZER;   /* a call has come home (under mu): the main thread may wait for it in the idle context */

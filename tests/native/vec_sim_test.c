@@ -10,8 +10,12 @@
       such a granule fault, the backend's fault entry brings the granule home (counted) and the access goes on with the
       values the device's view holds; a prefetch home and a discard bring granules home (a discard only those wholly
       inside the block, without a move counted); a fault outside every arena is not the sim's;
-   4. memory of its own: buffers within memory.total, the injected refusal, copies queued and waited for.
-   Run by `make check-native`. */
+   4. memory of its own: buffers within memory.total, the injected refusal, copies queued and waited for;
+   5. (X172d) the word pa_vec_away: it counts what lies on the device through moves there and home, faults, discards,
+      memory that lies on the device when it is mapped and arenas given back; the entry `home` brings every granule
+      home; and under threads that fault on the granules the device's thread moves to it again and again, every move
+      is counted once (what went to the device came home by a move, by a fault, or lies there still).
+   Run by `make check-vec`. */
 #define _GNU_SOURCE
 #include <signal.h>
 #include <stdio.h>
@@ -21,6 +25,8 @@
 #include <unistd.h>
 #include "pa68vec.h"
 #include <time.h>
+#include <pthread.h>
+#include <stdatomic.h>
 
 static int failures;
 #define CHECK(c, ...) do { if (!(c)) { printf("vec_sim_test: FAIL (line %d) ", __LINE__); printf(__VA_ARGS__); printf("\n"); failures++; } } while (0)
@@ -196,6 +202,65 @@ static void part_residency(void) {
   printf("vec_sim_test: residency: moves to the device protect, host reads and writes fault and come home with the device's values, discards and prefetches home\n");
 }
 
+/* (X172d) the word, against the backend's own scan of where each granule lies */
+static int on_device(pa_vec_device *d) { return read_count(d, "granules on the device "); }
+static unsigned char *volatile racing;   /* the threads' granules (two of them), 0 when they are to stop */
+static _Atomic int stop_racing;
+static void *racer(void *arg) {
+  long k = (long)arg; unsigned long sum = 0;
+  while (!atomic_load(&stop_racing)) { volatile unsigned char *a = racing; sum += a[(k & 1) << 16]; }   /* a read of granule 0 or 1 (through a volatile view: none is left out): a fault where it lies on the device */
+  return (void *)sum;
+}
+static void part_word(void) {
+  pa_vec_device d[1]; int found = 0;
+  CHECK(pa_vec_away == 0, "nothing is away before a device: %d", (int)pa_vec_away);
+  pa_vec_sim_backend.attach(record("word.rec", "pa68 device record 1\n[device]\nmemory.kinds = M2\nmemory.total = 64M\n"), d, 1, &found);
+  unsigned char *a = pa_vec_sim_backend.shared_map(&d[0], 4 << 20);   /* 64 granules */
+  CHECK(a != NULL, "an arena"); if (!a) return;
+  pa_vec_sim_backend.prefetch(&d[0], a, 4 << 20, 1); pa_vec_sim_backend.wait(&d[0], 10);
+  CHECK(pa_vec_away == 64 && on_device(&d[0]) == 64, "moves to the device are counted: %d away, %d on the device", (int)pa_vec_away, on_device(&d[0]));
+  volatile unsigned char *va = a;   /* (the touches that are counted go through a volatile view, as in part 3) */
+  long before = faults_seen; volatile unsigned char x = va[3]; (void)x;
+  CHECK(pa_vec_away == 63 && faults_seen - before == 1, "a fault brings one granule home: %d away", (int)pa_vec_away);
+  int homes = read_count(&d[0], ", home ");
+  pa_vec_sim_backend.home(&d[0]);
+  CHECK(pa_vec_away == 0 && on_device(&d[0]) == 0 && read_count(&d[0], ", home ") - homes == 63, "home brings every granule home: %d away, %d moves home",
+        (int)pa_vec_away, read_count(&d[0], ", home ") - homes);
+  before = faults_seen; x = va[(5 << 16) + 1];
+  CHECK(faults_seen == before, "a granule brought home by home faults no more");
+  pa_vec_sim_backend.prefetch(&d[0], a, 8 << 16, 1); pa_vec_sim_backend.wait(&d[0], 10);
+  pa_vec_sim_backend.prefetch(&d[0], a + (2 << 16), 2 << 16, 0); pa_vec_sim_backend.wait(&d[0], 10);
+  CHECK(pa_vec_away == 6, "a prefetch home is counted: %d away", (int)pa_vec_away);
+  pa_vec_sim_backend.discard(&d[0], a + (4 << 16), 2 << 16);   /* granules 4 and 5 wholly inside */
+  CHECK(pa_vec_away == 4 && on_device(&d[0]) == 4, "a discard is counted: %d away, %d on the device", (int)pa_vec_away, on_device(&d[0]));
+  pa_vec_sim_backend.shared_unmap(&d[0], a, 4 << 20);
+  CHECK(pa_vec_away == 0, "an arena given back with granules on the device: %d away", (int)pa_vec_away);
+  /* memory that lies on the device when it is mapped */
+  found = 0; pa_vec_sim_backend.detach(&d[0]);
+  pa_vec_sim_backend.attach(record("wordres.rec", "pa68 device record 1\n[device]\nmemory.kinds = M2\nmemory.total = 64M\nsim.resident = device\n"), d, 1, &found);
+  unsigned char *b = pa_vec_sim_backend.shared_map(&d[0], 1 << 20);
+  CHECK(b != NULL && pa_vec_away == 16 && on_device(&d[0]) == 16, "an arena that lies on the device: %d away", (int)pa_vec_away);
+  pa_vec_sim_backend.shared_unmap(&d[0], b, 1 << 20); pa_vec_sim_backend.detach(&d[0]);
+  CHECK(pa_vec_away == 0, "given back: %d away", (int)pa_vec_away);
+  /* the threads: four read two granules while the device's thread moves the two there again and again; each move is
+     counted once (the granule's mark: two threads that find it on the device count one fault) */
+  found = 0; pa_vec_sim_backend.attach(record("race.rec", "pa68 device record 1\n[device]\nmemory.kinds = M2\nmemory.total = 64M\n"), d, 1, &found);
+  unsigned char *c = pa_vec_sim_backend.shared_map(&d[0], 1 << 20);
+  CHECK(c != NULL, "an arena"); if (!c) return;
+  memset(c, 7, 2 << 16); racing = c; atomic_store(&stop_racing, 0);
+  pthread_t th[4];
+  for (long k = 0; k < 4; k++) pthread_create(&th[k], NULL, racer, (void *)k);
+  for (int round = 0; round < 3000; round++) { pa_vec_sim_backend.prefetch(&d[0], c, 2 << 16, 1); pa_vec_sim_backend.wait(&d[0], 10); }
+  atomic_store(&stop_racing, 1);
+  for (int k = 0; k < 4; k++) pthread_join(th[k], NULL);
+  int in = read_count(&d[0], "moves to the device "), out = read_count(&d[0], ", home "), faults = read_count(&d[0], "host faults "), left = on_device(&d[0]);
+  CHECK(in == out + faults + left && pa_vec_away == left, "under threads every move is counted once: %d to the device, %d home, %d by faults, %d there, %d away",
+        in, out, faults, left, (int)pa_vec_away);
+  CHECK(faults > 100, "the threads met the granules on the device: %d faults", faults);
+  pa_vec_sim_backend.shared_unmap(&d[0], c, 1 << 20); pa_vec_sim_backend.detach(&d[0]);
+  printf("vec_sim_test: the word: moves, faults, home, discards, resident memory and arenas given back counted; under threads %d moves to the device, each counted once\n", in);
+}
+
 int main(void) {
   snprintf(dir, sizeof dir, "%s/vec_sim_test.XXXXXX", getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp");
   if (!mkdtemp(dir)) { perror("mkdtemp"); return 2; }
@@ -203,6 +268,7 @@ int main(void) {
   part_records();
   part_shared();
   part_residency();
+  part_word();
   char cmd[600]; snprintf(cmd, sizeof cmd, "rm -r '%s'", dir); if (system(cmd) != 0) printf("vec_sim_test: %s was not removed\n", dir);
   if (failures) { printf("vec_sim_test: %d FAILURES\n", failures); return 1; }
   printf("vec_sim_test ok\n");

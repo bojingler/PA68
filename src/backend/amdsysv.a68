@@ -2574,6 +2574,11 @@ DEF
               STRING none_held = const_label;
               IF pic THEN lea_runtime ("pa68_out_held", "%rax"); line ("        cmpl $0, (%rax)") ELSE line ("        cmpl $0, pa68_out_held(%rip)") FI;
               line (("        je ", none_held)); line ("        call pa68_sys_flush_done"); line ((none_held, ":"));
+              { (X172d) storage of the program's that lies on a device is brought home before the function may give it to the
+                system (a system call given a page that is away fails: rt/c/pa68vec.h); one word is tested, rax is still free }
+              STRING none_away = const_label;
+              IF pic THEN lea_runtime ("pa_vec_away", "%rax"); line ("        cmpl $0, (%rax)") ELSE line ("        cmpl $0, pa_vec_away(%rip)") FI;
+              line (("        je ", none_away)); line ("        call pa_x_vec_home"); line ((none_away, ":"));
               pad_lent (i)   { (X100; behind `blocking begin` it stands before that) }
             FI;
             { the C arguments: a value by its mode; a name lends what it refers to, its pointer word; a row lends its elements,

@@ -114,9 +114,15 @@ one memory mapped twice, the program's view and the device's, with a table that 
 the host touches it, the runtime's handler for faults asks the layer first, the sim brings the granule home and the
 instruction runs again. Both views are one memory, so no value goes stale: what the sim models is where a granule lies
 and what moving it costs. One thing protection cannot model: a system call given a granule that lies on the device
-fails (`EFAULT`) where a real driver would move the page. In this release nothing but `sim.resident = device` leaves a
-granule on a device (no work is offered yet); the paths that bring storage home before code that is not the
-program's (a foreign call given it, a run of transput out of it, a system call on it) come with the offers.
+fails (`EFAULT`) where a real driver would move the page. So storage goes home before code that is not the program's
+may give it to the system: the backends count the granules that lie on a device (`pa_vec_away`), native code asks that
+word before it calls a C function (and `pa_x_block_begin` before a call that may wait), and where it is not 0 every
+granule comes home (the backend's entry `home`). The runtime's own transput gives the system no storage of the
+program's (it encodes and copies into buffers of its own, where a fault brings a granule home), and a program compiled
+through C has no shared memory. What the sim still cannot model: a C function given storage while another thread's
+computation moves it to a device (the order of the two is the threads' own). A granule changes where it lies by one
+rule (`shift`: a mark while its pages are protected or opened), so that its state and its protection agree and no move
+is counted twice.
 
 Its verification (run by `pa68devices` in a child of the program) finds by trying what the device does: a buffer and
 copies there and back, an arena moved to the device and read back, whether fresh shared memory is zero.
@@ -163,4 +169,5 @@ and no library of a driver is opened (`strace`); that a program without `VEC` at
 judged alike by the drivers and the layer. `tests/gc/vec_shared.a68` runs under the collector's stress and poison
 modes at 1, 4 and 128 workers with devices whose memory is not zero or lies on the device, and `gc-check.py` bounds the
 shared domain by its budget; `tests/limits/recursion_vec.a68` shows that a fault at the end of the stack is still the
-runtime's; `tests/repl/vecsim` keeps `VEC` rows across the inputs of a session.
+runtime's; `tests/repl/vecsim` keeps `VEC` rows across the inputs of a session; `tests/vec/devices/home.a68` and
+`home_waits.a68` give a fresh row that lies on the device to `read(2)`, on every engine.

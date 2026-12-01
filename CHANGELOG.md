@@ -7,13 +7,13 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-01
 
-- **X171c**: `REAL` variables in vector registers in the native text (`%xmm16` to `%xmm31` at x86-64-v4, `%xmm8` to
+- **X171c** `759769c`: `REAL` variables in vector registers in the native text (`%xmm16` to `%xmm31` at x86-64-v4, `%xmm8` to
   `%xmm14` below), stored before every call and taken again behind it, where they are read and written at least twice
   as often as the routine calls, also in every loop with a call that uses them; the real division in place (it was a
   call of the runtime for its zero test); the scalar SSE instructions in VEX forms where homes need them (from
   x86-64-v4 on, and at x86-64-v3 in a routine with homes). Loops over `REAL` with `--opt` take 1.16 to 1.40 times less
   (newton, whose steps divide, most). `tests/tools/homes-check.py` reads the rule from the native text.
-- **X170d**: the C that the build compiles (the runtime, the stage-0 tools' C objects, the programs of the C path) is
+- **X170d** `a4cb7cf`: the C that the build compiles (the runtime, the stage-0 tools' C objects, the programs of the C path) is
   optimised at `-O2` where it was `-O1`, the semantic flags as they were; the native backend makes the first element of
   a new row whose elements hold no rows and copies it over the rest, where it made every element by a call of its own (a
   row of 4096 characters took 51 times a row of integers, now 1.35). Natively a row of 4096 characters is made 33 times

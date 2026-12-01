@@ -16,7 +16,15 @@
    home (counted) and the instruction runs again.  Both views are one memory, so no value goes stale: what is modelled is
    where a page lies and what moving it costs.  The device's thread (256 KiB of stack) runs what is queued (copies,
    prefetches) and never touches the collector or the pool.  A system call given a protected granule fails with EFAULT
-   where a real driver would move the page: the layer brings granules home before memory goes to code that is not ours. */
+   where a real driver would move the page: the layer brings granules home before memory goes to code that is not ours
+   (X172d: `home`, which the layer calls before a C function is called while any granule is away).
+
+   (X172d) Where a granule lies changes by one rule, `shift`: its byte goes from the state it had to MOVING (a compare and
+   exchange), the program's view is protected or opened, and the byte takes the new state; whoever finds a granule
+   MOVING waits until it is not (the fault handler too: the thread that moves it is not the one that faults, since it
+   touches only the device's view).  So a granule's state and the protection of its pages agree whenever it is not
+   MOVING, and two threads never both count one move.  The granules that lie on a device are counted in pa_vec_away
+   (pa68par.c), which compiled code asks before it calls a C function. */
 #define _GNU_SOURCE
 #include <errno.h>
 #include <pthread.h>
@@ -34,6 +42,10 @@
 #define SIM_DEVICES 32
 #define SIM_HOST 0
 #define SIM_ON_DEVICE 1
+#define SIM_MOVING 2      /* (X172d) its protection is being changed: wait */
+/* (X172d) the granules of shared memory that lie on a device now: the runtime's word (pa68par.c), which every program has;
+   pa68devices and the sim's own test link no runtime and take this one */
+__attribute__((weak)) _Atomic int32_t pa_vec_away = 0;
 
 typedef struct { unsigned char *prog, *dev; size_t bytes; int fd; _Atomic int alive; _Atomic(unsigned char *) where; } sim_arena;
 typedef struct sim_job { int kind; void *dst; const void *src; size_t n; struct sim_job *next; } sim_job;   /* kind 1 copy, 2 prefetch in, 3 prefetch out */
@@ -162,7 +174,7 @@ static void *sim_shared_map(pa_vec_device *d, size_t bytes) {
     pthread_mutex_unlock(&s->mu); return NULL;
   }
   if (!s->zero) memset(dev, 0x5c, bytes);   /* fresh shared memory that is not zero (shared.zero = no, sim.zero = no) */
-  if (s->resident) { memset(where, SIM_ON_DEVICE, ng); mprotect(prog, bytes, PROT_NONE); }   /* sim.resident = device: it lies on the device */
+  if (s->resident) { memset(where, SIM_ON_DEVICE, ng); atomic_fetch_add(&pa_vec_away, (int32_t)ng); mprotect(prog, bytes, PROT_NONE); }   /* sim.resident = device: it lies on the device */
   sim_arena *ar = &s->arenas[i]; ar->prog = prog; ar->dev = dev; ar->bytes = bytes; ar->fd = fd; atomic_store(&ar->where, where); atomic_store(&ar->alive, 1);
   if (i == n) atomic_store(&s->narenas, i + 1);   /* (the fields are written before the slot is alive or counted: arena_at reads without the lock) */
   s->mapped += (int64_t)bytes; atomic_fetch_add(&s->maps, 1);
@@ -178,8 +190,12 @@ static int sim_shared_unmap(pa_vec_device *d, void *p, size_t bytes) {
     sim_arena *r = &s->arenas[i];
     if (atomic_load(&r->alive) && r->prog == p && r->bytes == bytes) {
       atomic_store(&r->alive, 0);
+      size_t ng = (bytes + (size_t)s->granule - 1) / (size_t)s->granule; int32_t away = 0;
+      unsigned char *w = atomic_exchange(&r->where, NULL);
+      for (size_t g = 0; g < ng && w; g++) away += w[g] == SIM_ON_DEVICE;   /* (the collector gives back an arena nothing is in: no granule moves) */
+      atomic_fetch_sub(&pa_vec_away, away);
       munmap(r->prog, bytes); munmap(r->dev, bytes); close(r->fd);
-      unsigned char *w = atomic_exchange(&r->where, NULL); free(w);
+      free(w);
       s->mapped -= (int64_t)bytes; atomic_fetch_add(&s->unmaps, 1);
       pthread_mutex_unlock(&s->mu); return PA_VEC_OK;
     }
@@ -193,15 +209,32 @@ static void sim_fill(pa_vec_device *d, void *p, int byte, size_t n) {
   if (!r || s->rec != d) return;
   memset(r->dev + ((unsigned char *)p - r->prog), byte, n); atomic_fetch_add(&s->fills, 1);
 }
+/* (X172d) the granule g of an arena from the state `from` to `to` (the host or the device), its pages protected or opened
+   between: 1 where it was in `from` and is moved now, 0 where it was in another state (a granule being moved is waited
+   for).  No lock and no allocation: the fault handler calls it */
+static int shift(sim_arena *r, size_t gran, size_t g, unsigned char from, unsigned char to) {
+  unsigned char *w = atomic_load(&r->where); if (!w) return 0;
+  for (;;) {
+    unsigned char e = from;
+    if (__atomic_compare_exchange_n(&w[g], &e, SIM_MOVING, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) break;
+    if (e != SIM_MOVING) return 0;
+    __builtin_ia32_pause();
+  }
+  size_t off = g * gran, len = off + gran > r->bytes ? r->bytes - off : gran;
+  if (to == SIM_ON_DEVICE) atomic_fetch_add(&pa_vec_away, 1);   /* (counted before the pages are protected: a word that says 0 never hides one) */
+  mprotect(r->prog + off, len, to == SIM_HOST ? PROT_READ | PROT_WRITE : PROT_NONE);
+  __atomic_store_n(&w[g], to, __ATOMIC_RELEASE);
+  if (from == SIM_ON_DEVICE) atomic_fetch_sub(&pa_vec_away, 1);
+  return 1;
+}
 /* the granules from g0 to g1 (exclusive) of an arena: brought home (the program's view open again), counted or not */
 static void home(sim_dev *s, sim_arena *r, size_t g0, size_t g1, int counted) {
-  unsigned char *w = atomic_load(&r->where); size_t gran = (size_t)s->granule;
-  for (size_t g = g0; g < g1 && w; g++) {
-    if (w[g] != SIM_ON_DEVICE) continue;
-    size_t off = g * gran, len = off + gran > r->bytes ? r->bytes - off : gran;
-    mprotect(r->prog + off, len, PROT_READ | PROT_WRITE); w[g] = SIM_HOST;
-    if (counted) { atomic_fetch_add(&s->moves_out, 1); atomic_fetch_add(&s->bytes_out, (int64_t)len); }
-  }
+  size_t gran = (size_t)s->granule;
+  for (size_t g = g0; g < g1; g++)
+    if (shift(r, gran, g, SIM_ON_DEVICE, SIM_HOST) && counted) {
+      size_t off = g * gran, len = off + gran > r->bytes ? r->bytes - off : gran;
+      atomic_fetch_add(&s->moves_out, 1); atomic_fetch_add(&s->bytes_out, (int64_t)len);
+    }
 }
 /* entry 6: the contents of a freed block are not needed: the sim writes a pattern over them through the device's view (as
    a device may lose them: a layer that discarded a block still in use is seen by its values; review of X172c, F9), and
@@ -247,14 +280,12 @@ static void run_job(sim_dev *s, sim_job *j) {
   if (!r || o != s) return;
   size_t gran = (size_t)s->granule, off = (size_t)((unsigned char *)j->dst - r->prog);
   size_t g0 = off / gran, g1 = (off + j->n + gran - 1) / gran;
-  unsigned char *w = atomic_load(&r->where);
   if (j->kind == 3) { home(s, r, g0, g1, 1); return; }
-  for (size_t g = g0; g < g1 && w; g++) {
-    if (w[g] == SIM_ON_DEVICE) continue;
-    size_t goff = g * gran, len = goff + gran > r->bytes ? r->bytes - goff : gran;
-    w[g] = SIM_ON_DEVICE; mprotect(r->prog + goff, len, PROT_NONE);
-    atomic_fetch_add(&s->moves_in, 1); atomic_fetch_add(&s->bytes_in, (int64_t)len);
-  }
+  for (size_t g = g0; g < g1; g++)
+    if (shift(r, gran, g, SIM_HOST, SIM_ON_DEVICE)) {
+      size_t goff = g * gran, len = goff + gran > r->bytes ? r->bytes - goff : gran;
+      atomic_fetch_add(&s->moves_in, 1); atomic_fetch_add(&s->bytes_in, (int64_t)len);
+    }
 }
 static void *sim_thread(void *arg) {
   sim_dev *s = arg;
@@ -292,14 +323,22 @@ static int sim_wait(pa_vec_device *d, double limit) {
 static int sim_fault(void *address) {
   sim_dev *s; sim_arena *r = arena_at(address, &s);
   if (!r) return 0;
-  unsigned char *w = atomic_load(&r->where); if (!w) return 0;
   size_t gran = (size_t)s->granule, g = (size_t)((unsigned char *)address - r->prog) / gran;
   size_t off = g * gran, len = off + gran > r->bytes ? r->bytes - off : gran;
   /* only the sim protects its arenas: a fault inside one is the sim's.  Where another thread brought the granule home
-     between the access and this look, the page is open again and the instruction simply runs again */
-  if (w[g] == SIM_ON_DEVICE) { w[g] = SIM_HOST; atomic_fetch_add(&s->faults, 1); atomic_fetch_add(&s->bytes_out, (int64_t)len); }
-  mprotect(r->prog + off, len, PROT_READ | PROT_WRITE);
+     between the access and this look (or was moving it: shift waits), the page is open again and the instruction simply
+     runs again */
+  if (shift(r, gran, g, SIM_ON_DEVICE, SIM_HOST)) { atomic_fetch_add(&s->faults, 1); atomic_fetch_add(&s->bytes_out, (int64_t)len); }
   return 1;
+}
+/* (X172d) entry 15: every granule that lies on the device, brought home now by the calling thread (counted as moves home):
+   what the layer does before memory goes to code that is not ours */
+static void sim_home(pa_vec_device *d) {
+  sim_dev *s = sim_of(d); size_t gran = (size_t)s->granule; int na = atomic_load(&s->narenas);
+  for (int i = 0; i < na; i++) {
+    sim_arena *r = &s->arenas[i];
+    if (atomic_load(&r->alive) && atomic_load(&r->where)) home(s, r, 0, (r->bytes + gran - 1) / gran, 1);
+  }
 }
 /* entry 14 */
 static void sim_detach(pa_vec_device *d) {
@@ -368,5 +407,5 @@ static int sim_verify(pa_vec_device *d, pa_vec_record *found, double limit) {
 
 const pa_vec_backend pa_vec_sim_backend = {
   "sim", sim_attach, sim_verify, sim_shared_map, sim_shared_unmap, sim_fill, sim_discard, sim_dev_alloc, sim_dev_free,
-  sim_copy, sim_prefetch, sim_wait, sim_fault, sim_detach, sim_report,
+  sim_copy, sim_prefetch, sim_wait, sim_fault, sim_detach, sim_report, sim_home,
 };

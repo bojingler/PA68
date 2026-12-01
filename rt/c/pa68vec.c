@@ -286,6 +286,12 @@ static void *attach_main(void *arg) {
   return NULL;
 }
 
+/* (X172d) every granule that lies on a device, home: before a C function is called (pa_x_vec_home, while pa_vec_away is not
+   0), so that what the program lends it can be given to the system */
+static void bring_home(void) {
+  if (!atomic_load(&adopted)) return;
+  for (int i = 0; i < ndevices; i++) if (shared_domain[i] && backend_of[i]->home) backend_of[i]->home(&devices[i]);
+}
 /* the collector's entries for a device's shared memory: the backend's, with the device as the context */
 static void *dom_map(void *ctx, size_t bytes) { pa_vec_device *d = ctx; return backend_of[d - devices]->shared_map(d, bytes); }
 static int dom_unmap(void *ctx, void *p, size_t bytes) { pa_vec_device *d = ctx; return backend_of[d - devices]->shared_unmap(d, p, bytes) == PA_VEC_OK ? 0 : -1; }
@@ -324,6 +330,7 @@ static void adopt(int collecting) {   /* collecting: a native program (the C pat
       if (dom < 2) { snprintf(d->why, sizeof d->why, "no shared memory: the collector has no domain left"); continue; }
       shared_domain[i] = dom;
       if (placing < 0) placing = i;
+      pa_vec_home_hook = bring_home;
     }
     atomic_store(&adopted, 1);
   }
@@ -421,6 +428,9 @@ static void report(void) {
     }
     if (backend_of[i]->report) backend_of[i]->report(d, say);
   }
+  /* (X172d) the word native code asks before a C function: the granules that lie on a device, which the backends' own
+     counts above add up to (tests/tools/devices-check.py holds the two together) */
+  snprintf(b, sizeof b, "pa68 vec: granules that lie on a device (the word asked before a C function): %d", (int)atomic_load(&pa_vec_away)); say(b);
   if (!pa_vec_on) say("pa68 vec: no device is used (none was attached, or every one was set aside): VEC is HEAP");
   else if (!atomic_load(&adopted)) say("pa68 vec: not adopted: no vector generator ran while the devices were attached");
   const char *which[3] = { "domain 1", "shared", "domain 1 (refused by the shared domain)" };
