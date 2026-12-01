@@ -52,7 +52,14 @@ static int64_t pa_n_slots_of(const pa_desc *d) {   /* the bound slots a mode's g
 }
 static __thread int64_t pa_n_node;   /* the node of the generator at work: a row that cannot be had is refused there (X86; kept here,
                                          not handed down: as a seventh parameter beside the six it cost the routine 2 ns a row) */
-static void pa_n_init_at(const pa_desc *d, char *p, const int64_t *b, int64_t nb, int64_t *pos, int on_heap) {
+/* where: 0 the data stack, 1 the heap, otherwise the record of a vector generator's site (X172b; rt/c/pa68vec.h): while a
+   device is attached a block of plain elements goes to the layer with it, any other block to the heap (with nothing
+   attached a vector generator's rows cost what a heap generator's do: the test of pa_vec_on is the whole difference) */
+extern uint8_t pa_vec_on;   /* (X172b) a device is attached and ready (pa68par.c); the layer's entry is named weakly, so that
+                               a program that writes no VEC links no object of the layer: pa68vec.o comes in with a table of
+                               sites, whose header names pa_vec_layer, and only the layer raises the flag */
+extern void *pa_x_vec_d(const void *desc, size_t count, size_t elem_size, const void *site) __attribute__((weak));
+static void pa_n_init_at(const pa_desc *d, char *p, const int64_t *b, int64_t nb, int64_t *pos, intptr_t where) {
   if (d->kind == PA_K_ROW) {
     int nd = d->n; int64_t es = d->elem->size; int64_t *lw = pa_rd_lw(p, nd), *up = pa_rd_up(p, nd), *st = pa_rd_st(p, nd);
     /* the bounds from their slots and, on the way, the number of elements of an ordinary row (pa_row_dim in rt/c/pa68rt.h); any
@@ -68,20 +75,22 @@ static void pa_n_init_at(const pa_desc *d, char *p, const int64_t *b, int64_t nb
     /* a flexible row without elements whose elements would have bounds: the place of its ghost, which gets them (RR 2.1.3.4.c; pa68desc.c) */
     int64_t places = (n == 0 && (d->flags & PA_F_FLEX) && (d->elem->flags & PA_F_BOUNDED)) ? 1 : n;
     /* a local row of elements that hold no pointer lies at the far end of the data stack, which no collection reads (X81) */
-    *pa_rd_off(p) = 0; *pa_rd_data(p) = (char *)(on_heap ? pa_heap_d(d->elem, (size_t)places, (size_t)es)
+    *pa_rd_off(p) = 0; *pa_rd_data(p) = (char *)(where == 1 ? pa_heap_d(d->elem, (size_t)places, (size_t)es)
+                                              : where != 0 ? (pa_vec_on && pa68_gc_plain(d->elem) ? pa_x_vec_d(d->elem, (size_t)places, (size_t)es, (const void *)where)
+                                                                                    : pa_heap_d(d->elem, (size_t)places, (size_t)es))
                                               : places > 0 && pa68_gc_plain(d->elem) ? pa_ds_alloc_plain((size_t)places * (size_t)es + 1, p)
                                               : pa_ds_alloc((size_t)places * (size_t)es + 1));
     if (pa_n_needs_init(d->elem)) {
       int64_t save = *pos;
-      for (int64_t k = 0; k < places; k++) { *pos = save; pa_n_init_at(d->elem, *pa_rd_data(p) + k * es, b, nb, pos, on_heap); }
+      for (int64_t k = 0; k < places; k++) { *pos = save; pa_n_init_at(d->elem, *pa_rd_data(p) + k * es, b, nb, pos, where); }
       *pos = save + pa_n_slots_of(d->elem);
     }
   } else if (d->kind == PA_K_STRUCT) {
-    for (int i = 0; i < d->n; i++) if (pa_n_needs_init(d->fields[i])) pa_n_init_at(d->fields[i], p + d->offsets[i], b, nb, pos, on_heap);
+    for (int i = 0; i < d->n; i++) if (pa_n_needs_init(d->fields[i])) pa_n_init_at(d->fields[i], p + d->offsets[i], b, nb, pos, where);
   } else if (d->kind == PA_K_CHAR) *(pa_char *)p = 32;
 }
-void pa_n_init_storage(const pa_desc *d, void *p, const int64_t *bounds, int64_t nb, int on_heap, int64_t node) {
-  int64_t pos = 0; pa_n_node = node; pa_n_init_at(d, (char *)p, bounds, nb, &pos, on_heap);
+void pa_n_init_storage(const pa_desc *d, void *p, const int64_t *bounds, int64_t nb, intptr_t where, int64_t node) {
+  int64_t pos = 0; pa_n_node = node; pa_n_init_at(d, (char *)p, bounds, nb, &pos, where);
 }
 
 /* ---- futures, 128-bit words and the fields of a row of structures ---- */

@@ -45,7 +45,7 @@ decision D105; the packages of 0.1.0 to 0.3.0 need x86-64-v3, the level the buil
 
 - The runtime's C at `-O2` and the blanking of character rows (measured by the cost hunt of 2026-11-29).
 - `REAL` values kept in vector registers by the native emitter where it pays.
-- The `VEC` layer: allocation with the table of sites, attaching (`--vec`, `PA68_VEC`),
+- The `VEC` layer: attaching (`--vec`, `PA68_VEC`),
   `pa68devices`, `--vec-memory`, simulated devices, the library's offers. No real device in 0.4.0.
 - The pages that `establish` is given wait for the owner's reading (`spec/manifest.md` names them until then).
 

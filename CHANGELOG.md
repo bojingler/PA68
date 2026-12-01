@@ -7,6 +7,11 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-01
 
+- **X172b**: the allocation of vector generators and the table of sites (change V4 of 0.4.0; `doc/native.md`, "Vector
+  generators and the table of sites"). Every unit with vector generators has a table of their sites (format 1: position,
+  element bytes, dimensions, constant bounds, loop depth), natively and through C; a vector generator allocates with its
+  site (`pa_x_vec_d`, `pa_n_init_storage`'s `where`, `pa_x_vec_c`), and with nothing attached its storage is the heap's.
+  A program that writes no `VEC` has the texts it had and links nothing of the layer (`tests/tools/veclink-check.py`).
 - **X172a**: the collector's domains (change V4 of 0.4.0, its first item; `doc/native.md`, "The collector's domains"). A
   block's memory comes from the heap, from the heap's arenas as `VEC` storage on the host (domain 1), or from a
   library's shared memory (domains 2 and up), each with its own lists, account, allowance and report; a library domain

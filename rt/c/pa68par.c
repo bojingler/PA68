@@ -1715,6 +1715,8 @@ static void deadlock(void) {   /* no fiber can run: the halted DOWNs, in creatio
 typedef struct pa_helper { pthread_cond_t cv; pa_fiber *job; void *sp; struct pa_helper *next; } pa_helper;
 static __thread pa_helper *my_helper = NULL;    /* in a helper thread: its record */
 static pa_helper *free_helpers = NULL;          /* helpers with no call (under mu) */
+uint8_t pa_vec_on = 0;   /* (X172b) a device is attached and ready (rt/c/pa68vec.h): here, in an object every program links on
+                            both paths, so that the native helpers and the C text ask it without bringing in the layer */
 _Atomic int pa_calls_beside = 0;   /* calling constituents the main thread will run again (changed under mu): their functions run beside the program.
                                        Compiled code asks it before it lends a row to a parallel loop (X82: such a function may write into the row) */
 static pthread_cond_t home_cv = PTHREAD_COND_INITIALIZER;   /* a call has come home (under mu): the main thread may wait for it in the idle context */

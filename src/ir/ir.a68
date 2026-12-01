@@ -228,6 +228,27 @@ DEF
     session, whose later inputs use what an earlier one declares).  The runtime core is called from outside: the C
     emitter, which alone writes one, takes every load as a load here and decides from the exports of the core
     which of its routines and units are needed (X96, the liveness of cgen.a68) ---- COMMENT
+  COMMENT (X172b) the loop depth of instruction `at` in the routine of instructions first .. last: the backward branches whose
+    stretch holds it (the IR's loops all branch back to a label before them), and one more where the routine is the body of a
+    DPAR FOR (it runs once a turn).  Asked by the emitters of the table of sites (plan/x172_design.md 5.1), only for the
+    instructions of vector generators: a row given here is copied at the call by the bootstrap compiler ---- COMMENT
+  PUB PROC loop_depth_at = ([] Instr instrs, [] INT extra, INT first, INT last, INT kind, INT at) INT:
+    BEGIN INT depth := (kind = rk_dpar_for_body | 1 | 0);
+          PROC label_at = (INT l) INT:   # the position of label l in the routine, 0 for none #
+            BEGIN INT found := 0;
+                  FOR q FROM first TO last WHILE found = 0 DO IF op OF instrs[q] = io_label AND a OF instrs[q] = l THEN found := q FI OD;
+                  found
+            END;
+          PROC back = (INT l, INT j) VOID: BEGIN INT p = label_at (l); IF p > 0 AND p <= at AND at <= j THEN depth +:= 1 FI END;
+          FOR j FROM first TO last DO
+            Instr in = instrs[j]; INT op = op OF in;
+            IF op = io_br THEN back (a OF in, j)
+            ELIF op = io_brfalse THEN back (b OF in, j)
+            ELIF op = io_brcase THEN FOR q FROM b OF in TO b OF in + c OF in - 1 DO back (extra[q], j) OD
+            FI
+          OD;
+          depth
+    END;
   PUB PROC needed_routines = ([] Instr instrs, [] Routine routines, [] INT extra, BOOL every, [] INT kept) [] BOOL:
     BEGIN INT nr = UPB routines, ni = UPB instrs;
           [1 : nr] INT slot_base; INT total := 0;

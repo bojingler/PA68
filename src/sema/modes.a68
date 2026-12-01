@@ -88,25 +88,43 @@ DEF
     FUT and PROC hold pointers, a structure or a union of plain modes is plain, anything else is), stricter for FILE,
     CHANNEL and FORMAT, which are never placed.  A recursion over the kids of a mode: a memo and an in-work mark, so that
     it ends on a mode that is not well formed (MODE A = STRUCT (A x): no part) COMMENT
+  COMMENT (X172b) the plain modes: a value of the mode holds nothing a device cannot have (the static mirror of the collector's
+    pointer_free, stricter for FILE, CHANNEL and FORMAT).  One walk for vec_plain and vec_placeable, with the memo the caller
+    gives: 0 not asked, 1 in work, 2 yes, 3 no (it ends on a mode that is not well formed) COMMENT
+  PROC plain_in = (ModeTable t, REF [] INT plain_memo, INT m0) BOOL:
+    BEGIN REF FLEX [] ModeEntry modes = modes OF t; REF FLEX [] INT kids = kids OF t;
+          INT format = canon OF modes[resolve (t, format_mode OF t)];
+          INT r = canon OF modes[resolve (t, m0)];
+          IF plain_memo[r] = 0 THEN
+            plain_memo[r] := 1;
+            INT k = kind OF modes[r];
+            BOOL yes := k = mk_int OR k = mk_real OR k = mk_bool OR k = mk_char OR k = mk_bits OR k = mk_void;
+            IF (k = mk_struct AND r /= format) OR k = mk_union THEN
+              yes := TRUE;
+              FOR c FROM first OF modes[r] TO first OF modes[r] + count OF modes[r] - 1 WHILE yes DO yes := plain_in (t, plain_memo, kids[c]) OD
+            FI;
+            plain_memo[r] := (yes | 2 | 3)
+          FI;
+          plain_memo[r] = 2
+    END;
+  COMMENT (X172b) whether a block of values of mode m may lie in storage a device reaches: the emitters ask it of what a
+    vector generator makes, block by block (plan/x172_design.md 5.2) COMMENT
+  PUB PROC vec_plain = (ModeTable t, INT m) BOOL:
+    BEGIN INT n = nm OF t;
+          [1 : (n > 0 | n | 1)] INT plain_memo; FOR q TO UPB plain_memo DO plain_memo[q] := 0 OD;
+          (m > 0 AND m <= n | plain_in (t, plain_memo, m) | FALSE)
+    END;
+  PUB PROC vec_plain_modes = (ModeTable t) [] BOOL:   # (X172b) vec_plain of every mode, by one walk #
+    BEGIN INT n = nm OF t;
+          [1 : (n > 0 | n | 1)] INT plain_memo; FOR q TO UPB plain_memo DO plain_memo[q] := 0 OD;
+          [1 : (n > 0 | n | 1)] BOOL v; FOR m TO n DO v[m] := plain_in (t, plain_memo, m) OD; v
+    END;
   PUB PROC vec_placeable = (ModeTable t, INT m) BOOL:
     BEGIN INT n = nm OF t; REF FLEX [] ModeEntry modes = modes OF t; REF FLEX [] INT kids = kids OF t;
           [1 : (n > 0 | n | 1)] INT plain_memo, part_memo;   # 0 not asked, 1 in work, 2 yes, 3 no #
           FOR q TO n DO plain_memo[q] := part_memo[q] := 0 OD;
           INT format = canon OF modes[resolve (t, format_mode OF t)];
-          PROC plain = (INT m0) BOOL:   # a value of the mode holds nothing a device cannot have #
-            BEGIN INT r = canon OF modes[resolve (t, m0)];
-                  IF plain_memo[r] = 0 THEN
-                    plain_memo[r] := 1;
-                    INT k = kind OF modes[r];
-                    BOOL yes := k = mk_int OR k = mk_real OR k = mk_bool OR k = mk_char OR k = mk_bits OR k = mk_void;
-                    IF (k = mk_struct AND r /= format) OR k = mk_union THEN
-                      yes := TRUE;
-                      FOR c FROM first OF modes[r] TO first OF modes[r] + count OF modes[r] - 1 WHILE yes DO yes := plain (kids[c]) OD
-                    FI;
-                    plain_memo[r] := (yes | 2 | 3)
-                  FI;
-                  plain_memo[r] = 2
-            END;
+          PROC plain = (INT m0) BOOL: plain_in (t, plain_memo, m0);   # a value of the mode holds nothing a device cannot have #
           PROC part = (INT m0) BOOL:   # some part of a value of the mode is plain #
             BEGIN INT r = canon OF modes[resolve (t, m0)];
                   IF part_memo[r] = 0 THEN

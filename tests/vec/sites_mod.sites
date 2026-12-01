@@ -1,0 +1,8 @@
+site 1 at 6:26: dims 1 bounds [1:?] loop 0 elem 8 mode [] INT
+site 1 at 5:19: dims 1 bounds [1:3] loop 0 elem 8 mode [] REAL
+site 2 at 6:11: dims 0 bounds - loop 0 elem 8 mode INT
+site 1 calls: referent heap, storage site
+site 1 calls: referent heap, storage site
+site 2 calls: referent vec, storage none
+site 1 C calls: referent heap, rows 2
+site 2 C calls: referent vec, rows 0

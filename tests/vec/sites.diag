@@ -1,0 +1,2 @@
+sites.a68:23:16: warning W-vec: VEC REF REAL: no part of a value of this mode can lie where a device computes (a name, a routine, a row descriptor, a format, a file, a channel), so it is HEAP in effect
+sites.a68:24:20: warning W-vec: VEC [] FILE: no part of a value of this mode can lie where a device computes (a name, a routine, a row descriptor, a format, a file, a channel), so it is HEAP in effect

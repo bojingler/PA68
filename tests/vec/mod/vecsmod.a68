@@ -1,0 +1,11 @@
+COMMENT a module whose prelude has a vector generator, for tests/vec/sites_mod.a68 (X172b): its unit has a table of
+  sites of its own beside the program's. COMMENT
+MODULE Vecsmod =
+DEF
+  PUB PROC sum_of_squares = (INT n) INT:
+    BEGIN REF [] INT v = VEC [1 : n] INT;
+          FOR k TO n DO v[k] := k * k OD;
+          INT s := 0; FOR k TO n DO s +:= v[k] OD; s
+    END;
+  SKIP
+FED

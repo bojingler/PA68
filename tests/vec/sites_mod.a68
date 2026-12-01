@@ -1,0 +1,9 @@
+COMMENT the tables of sites of two units (X172b): a module with a vector generator (tests/vec/mod/vecsmod.a68) and the
+  program with two; each unit has its own table, whose records tests/tools/vecsites-check.py reads (sites_mod.sites). COMMENT
+ACCESS Vecsmod
+BEGIN
+  REF [] REAL r = VEC [1 : 3] REAL;
+  VEC INT k := 7;
+  r[2] := 1.5;
+  print ((whole (sum_of_squares (10) + k, 0), " ", fixed (r[2], 0, 1), newline))
+END

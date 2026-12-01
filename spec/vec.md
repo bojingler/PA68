@@ -165,7 +165,9 @@ The following hold for every configuration, every number of devices and every nu
    it is elaborated). Whether the storage a vector generator makes lies in shared memory or on the heap is decided at
    run time from that description and the device's facts, never at compile time (decision D90). The table is a hint:
    a missing, unknown or wrong description changes time only. `PA68_VEC_SITES=off` makes the implementation ignore the
-   table (an aid for tests).
+   table (an aid for tests). (Its first form is built: each site's position, the bytes of an element of the part
+   that may lie in device storage, its dimensions, the bounds that are constants and the loops around it; the
+   operations over it, the host's writes and where it is elaborated are unknown in it until a later release.)
 5. A compiler given `--vec` may place in the executable device code as text in a portable intermediate form (PTX,
    OpenCL C) for eligible work, compiled by the device's driver at run time. An executable compiled without it uses
    devices only for the work of extension libraries.

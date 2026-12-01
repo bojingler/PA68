@@ -1364,6 +1364,38 @@ DEF
     line ("");
 
     # ---- source positions ---- #
+    # ---- (X172b) the vector generators (plan/x172_design.md 5.1, 5.3): as in the native emitter, a table per unit with sites
+           (pa_vecsites_U, a static const array of pa_vecsite), written in the text of a program that has them, with the
+           record's type and the runtime's entry; a plain block a vector generator makes is pa_x_vec_c's behind a test of
+           pa_vec_on (nothing attached: the heap, as pa_heap) ---- #
+    PURE PROC site_unit = (INT i) INT: BEGIN INT nd = node OF instrs[i]; (nd >= 1 AND nd <= nn | unit_at (tok OF nodes[nd]) | 0) END;
+    PROC vec_sites = [] INT:
+      BEGIN INT n := 0; FOR i TO ni DO IF op OF instrs[i] = io_heap AND c OF instrs[i] > 0 THEN n +:= 1 FI OD;
+            REF [] INT found = HEAP [1 : n] INT; INT k := 0;
+            FOR i TO ni DO
+              IF op OF instrs[i] = io_heap AND c OF instrs[i] > 0 THEN
+                INT un = site_unit (i); BOOL seen := FALSE;
+                FOR q TO k WHILE NOT seen DO seen := site_unit (found[q]) = un AND c OF instrs[found[q]] = c OF instrs[i] OD;
+                IF NOT seen THEN found[k +:= 1] := i FI
+              FI
+            OD;
+            [1 : k] INT sites; FOR q TO k DO sites[q] := found[q] OD; sites
+      END;
+    [] INT vsite = vec_sites;
+    PROC vec_referents = (BOOL whole) [] BOOL:
+      BEGIN [1 : UPB vsite] BOOL v;
+            FOR s TO UPB vsite DO INT rm = referent (mode OF instrs[vsite[s]]); v[s] := (whole | vec_plain (t, rm) | vec_placeable (t, rm)) OD;
+            v
+      END;
+    [] BOOL vsite_plain = vec_referents (TRUE), vsite_placed = vec_referents (FALSE);
+    # per mode: whether a block of it may lie in storage a device reaches (one walk of MODES over every mode, where there are sites) #
+    [] BOOL plain_n = (UPB vsite > 0 | vec_plain_modes (t) | []BOOL ());
+    PURE PROC vsite_of = (INT i) INT:
+      BEGIN INT found := 0; INT un = site_unit (i);
+            FOR s TO UPB vsite WHILE found = 0 DO IF site_unit (vsite[s]) = un AND c OF instrs[vsite[s]] = c OF instrs[i] THEN found := s FI OD;
+            found
+      END;
+    PURE PROC site_ref = (INT i) STRING: "&pa_vecsites_" + w (site_unit (i)) + "[" + w (c OF instrs[i]) + "]";
     line ("/* ---- source positions ---- */");
     # (M3) the names of a module compiled separately, its own and those of the modules it accesses, are the program's (pa68n_KEY) #
     PROC named_by_program = (INT k) BOOL: linking AND (ext_unit (k) OR k = UPB units);
@@ -1392,6 +1424,47 @@ DEF
     line (("  if (found < 0) return ", (with_externals | "pa_x_pos(node)" | q ("?")), ";"));   # (M3) the positions of the other objects #
     line (("  b[0] = 0; pa_append_cstr(b, sizeof b, pa_unit_name[pa_npos[found][1]]); pa_append_cstr(b, sizeof b, ", q (":"), "); pa_append_int(b, sizeof b, pa_npos[found][2]); pa_append_cstr(b, sizeof b, ", q (":"), "); pa_append_int(b, sizeof b, pa_npos[found][3]);"));
     line ("  return b;"); line ("}"); line ("");
+    # (X172b) the tables of sites, in the text of a program that has vector generators only #
+    IF UPB vsite > 0 THEN
+      line ("/* ---- the vector generators: a table of sites a unit (plan/x172_design.md 5.1; rt/c/pa68vec.h) ---- */");
+      line ("typedef struct { int32_t format, site; int64_t node; const void *desc; int64_t elem_bytes; int32_t dims, loop_depth; int64_t bounds[8]; int32_t consumers, host_writes, escapes, spare; const void *consumer; } pa_vecsite;");
+      line ("extern uint8_t pa_vec_on; extern const char pa_vec_layer[]; extern void *pa_x_vec_c(size_t n, const pa_vecsite *site);");
+      INT units_n = UPB units;
+      [0 : (units_n > 0 | units_n | 0)] INT site_max; FOR q FROM 0 TO UPB site_max DO site_max[q] := 0 OD;
+      FOR s TO UPB vsite DO INT un = site_unit (vsite[s]); IF un >= 0 AND un <= UPB site_max THEN IF c OF instrs[vsite[s]] > site_max[un] THEN site_max[un] := c OF instrs[vsite[s]] FI FI OD;
+      STRING none = "(int64_t)(-9223372036854775807 - 1)";
+      PROC bound_text = (INT x, BOOL upper) STRING:
+        IF x = 0 THEN (upper | "0" | "1")
+        ELIF op OF instrs[x] /= io_const OR kd (mode OF instrs[x]) /= mk_int OR b OF instrs[x] /= 0 OR a OF instrs[x] = 0 THEN none
+        ELSE STRING d = (a OF instrs[x] <= UPB symbols | symbols[a OF instrs[x]] | ""); BOOL digits := UPB d >= LWB d AND UPB d - LWB d < 18;
+             FOR q FROM LWB d TO UPB d DO IF d[q] < "0" OR d[q] > "9" THEN digits := FALSE FI OD;
+             (digits | d | none)
+        FI;
+      PROC routine_of = (INT i) INT: BEGIN INT found := 0; FOR r TO nr WHILE found = 0 DO IF i >= first OF routines[r] AND i < first OF routines[r] + count OF routines[r] THEN found := r FI OD; found END;
+      FOR un FROM 0 TO UPB site_max DO
+        IF site_max[un] > 0 THEN
+          line (("static const pa_vecsite pa_vecsites_", w (un), "[] = {"));
+          line (("  { 1, 0, ", w (site_max[un]), ", pa_vec_layer, 0, 0, 0, { 0, 0, 0, 0, 0, 0, 0, 0 }, -1, -1, -1, 0, 0 },"));
+          FOR k TO site_max[un] DO
+            INT s := 0; FOR q TO UPB vsite WHILE s = 0 DO IF site_unit (vsite[q]) = un AND c OF instrs[vsite[q]] = k THEN s := q FI OD;
+            IF s = 0 THEN line (("  { 1, ", w (k), ", 0, 0, -1, -1, -1, { ", none, ", ", none, ", ", none, ", ", none, ", ", none, ", ", none, ", ", none, ", ", none, " }, -1, -1, -1, 0, 0 },"))
+            ELSE
+              INT i = vsite[s]; Instr in = instrs[i]; INT rm = referent (mode OF in);
+              INT nd = dims (rm); INT e = (nd > 0 | kid (rm, 1) | rm);
+              INT elem = (vsite_placed[s] | (vec_plain (t, e) | c_size_of (t, e) | 0) | 0);   # (the C type's size by CABI, as natively) #
+              INT r = routine_of (i);
+              INT depth = (r > 0 | loop_depth_at (instrs, extra, first OF routines[r], first OF routines[r] + count OF routines[r] - 1, kind OF routines[r], i) | -1);
+              [1 : 8] STRING bd; FOR q TO 8 DO bd[q] := none OD;
+              FOR q TO 2 * (nd < 4 | nd | 4) DO bd[q] := (q <= b OF in | bound_text (extra[a OF in + q - 1], NOT ODD q) | (ODD q | "1" | "0")) OD;
+              line (("  { 1, ", w (k), ", ", w (node OF in + (node OF in > 0 | node_key | 0)), ", 0, ", w (elem), ", ", w (nd), ", ", w (depth),
+                     ", { ", bd[1], ", ", bd[2], ", ", bd[3], ", ", bd[4], ", ", bd[5], ", ", bd[6], ", ", bd[7], ", ", bd[8], " }, -1, -1, -1, 0, 0 },"))
+            FI
+          OD;
+          line ("};")
+        FI
+      OD;
+      line ("")
+    FI;
 
     # ---- the runtime core's exported functions this unit calls ---- #
     line ("/* ---- runtime core ---- */");
@@ -1684,7 +1757,7 @@ DEF
               FI
         END;
       # storage initialisation of a generator: bounds from the extra list (lo, hi per dimension, 0 = default); at: the generator's node #
-      PROC emit_init_storage = (STRING ptr, INT m, REF INT pos, INT stop, BOOL on_heap, STRING at) VOID:
+      PROC emit_init_storage = (STRING ptr, INT m, REF INT pos, INT stop, BOOL on_heap, STRING at, STRING site) VOID:   # (X172b) site: a vector generator's record ("" none) #
         BEGIN INT k = kd (m);
               IF k = mk_row THEN
                 INT nd = dims (m); INT e = kid (m, 1); STRING ct = ctype (m), es = csize (e); STRING dn = temp;
@@ -1704,17 +1777,20 @@ DEF
                 FOR i FROM nd - 1 BY -1 TO 1 DO line (("    ", dn, "->st[", w (i - 1), "] = ", dn, "->st[", w (i), "] * pa_elems(", dn, "->lw[", w (i), "], ", dn, "->up[", w (i), "]);")) OD;
                 # a flexible row without elements whose elements would have bounds: the place of its ghost, which gets them (RR 2.1.3.4.c) #
                 STRING places = (ghosted (m) | "(n > 0 ? n : 1)" | "n");
-                line (("    ", dn, "->off = 0; ", dn, "->data = (char *)", (on_heap | "pa_heap" | "pa_ds_alloc"), "((size_t)", places, " * ", es, " + 1);"));
+                STRING room = "(size_t)" + places + " * " + es + " + 1";
+                line (("    ", dn, "->off = 0; ", dn, "->data = (char *)",
+                       (site /= "" AND (e >= 1 AND e <= UPB plain_n | plain_n[e] | FALSE) | "(pa_vec_on ? pa_x_vec_c(" + room + ", " + site + ") : pa_heap(" + room + "))"
+                       | (on_heap | "pa_heap" | "pa_ds_alloc") + "(" + room + ")"), ";"));
                 IF needs_init (e) THEN   # (the element's slots follow the row's: every element gets the same bounds) #
                   line (("    for (int64_t k = 0; k < ", places, "; k++) { char *e = ", dn, "->data + k * ", es, ";"));
-                  emit_init_storage ("e", e, pos, stop, on_heap, at);
+                  emit_init_storage ("e", e, pos, stop, on_heap, at, site);
                   line ("    }")
                 FI;
                 line ("  }")
               ELIF k = mk_struct THEN
                 FOR i TO nkids (m) DO
                   INT f = kid (m, i);
-                  IF needs_init (f) THEN emit_init_storage ("&((" + ctype (m) + " *)(" + ptr + "))->f" + w (i), f, pos, stop, on_heap, at) FI
+                  IF needs_init (f) THEN emit_init_storage ("&((" + ctype (m) + " *)(" + ptr + "))->f" + w (i), f, pos, stop, on_heap, at, site) FI
                 OD
               ELIF k = mk_char THEN line (("  *(pa_char *)(", ptr, ") = 32;"))
               ELSE SKIP
@@ -1773,8 +1849,12 @@ DEF
       PROC op_loc_heap = (INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
           INT rm = referent (m); BOOL on_heap = op = io_heap;
-          line (("  ", held (i), "pa_ref ", reg (i), "; ", reg (i), ".env = ", (on_heap | "0" | "PA_CURENV"), "; ", reg (i), ".p = ", (on_heap | "pa_heap" | "pa_ds_alloc"), "(", csize (rm), ");"));
-          INT pos := a; emit_init_storage (reg (i) + ".p", rm, pos, a + b, on_heap, wn (node OF in));
+          INT vs = (on_heap AND c > 0 | vsite_of (i) | 0);   # (X172b) a vector generator: its site's record, where some part may be placed #
+          STRING site = (vs > 0 | (vsite_placed[vs] | site_ref (i) | "") | "");
+          STRING make = ((site /= "" | vsite_plain[vs] | FALSE) | "(pa_vec_on ? pa_x_vec_c(" + csize (rm) + ", " + site + ") : pa_heap(" + csize (rm) + "))"
+                        | (on_heap | "pa_heap" | "pa_ds_alloc") + "(" + csize (rm) + ")");
+          line (("  ", held (i), "pa_ref ", reg (i), "; ", reg (i), ".env = ", (on_heap | "0" | "PA_CURENV"), "; ", reg (i), ".p = ", make, ";"));
+          INT pos := a; emit_init_storage (reg (i) + ".p", rm, pos, a + b, on_heap, wn (node OF in), site);
           IF NOT on_heap AND jump_target[r] = 1 THEN line ((" ", own_noted)) FI
         END;
       # a row taken from a name only to be assigned by the next instruction is not copied here (X15): the assignation takes

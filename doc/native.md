@@ -1293,6 +1293,66 @@ workers: every collection stops every worker and empties every cache), and 0.42 
 MiB of arenas mapped where 4 workers need 32 MiB: each worker's cache takes the rest of a span of every class it uses);
 `build/validation/x172/poll_a8/verbose_workers.txt`. That is for the roadmap, not for this change.
 
+### Vector generators and the table of sites (X172b)
+
+A vector generator (`VEC`, `spec/vec.md`) has a *site*, its number in its unit, and every unit with sites has a *table
+of sites*, `pa_vecsites_U` (`plan/x172_design.md`, section 5): natively in `.data.rel.ro` beside the descriptors,
+through C a `static const` array. A record (`pa_vecsite` in `rt/c/pa68vec.h`, 128 bytes, format 1) says where the
+generator stands, the bytes of an element of its outermost row (of the referent where it is no row) where those may lie
+in device storage, else 0 (a row of rows, a structure holding a row: their inner rows' elements may still lie there),
+the dimensions of its outermost row, the bounds that are denotations (also where the optimiser has carried one there;
+any other constant counts as unknown), and how many loops are around it in its routine (one more inside the body of a
+`DPAR FOR`: `loop_depth_at` in `src/ir/ir.a68`, asked by both emitters); what operations read it, whether host code
+writes it and where it escapes are unknown (-1) until a later release fills them. The header (record 0) gives the
+format, the number of sites and the name of the layer. Which parts of a value may lie in device storage is one rule for
+both emitters, `vec_plain` in `MODES` (a value with no name, row, routine, future or file in it; a row's elements by the
+rule of their mode).
+
+A vector generator allocates where a heap generator does, with its site: natively a plain referent by `pa_x_vec_d` (the
+descriptor, the count, the size, the record) where `HEAP` calls `pa_x_heap_d`, a row's elements by `pa_n_init_storage`
+with the record in its fifth parameter (`where`: 0 the data stack, 1 the heap, otherwise a site; the emitter passes 0
+and 1 as before, so the text of a `LOC` or `HEAP` generator does not change); through C the plain blocks of a vector
+generator by `pa_x_vec_c` behind a test of `pa_vec_on`, written only in programs with sites. With nothing attached every
+block of a vector generator goes to the heap: `pa_vec_on` is 0 until the layer (X172c) has a device ready, and is asked
+before anything else.
+
+Which objects a program links: the flag `pa_vec_on` is defined in the pool's object, which every program links on both
+paths; the native helpers name `pa_x_vec_d` weakly; the layer's object (`pa68vec.o` in `libpa68rt.a`) defines
+`pa_vec_layer`, which the header of every table of sites names. So the layer comes into a program only with a table of
+sites, and a program that writes no `VEC` links nothing of it, natively and through C (where the flag lay beside the
+layer, every native program linked the layer, and an object put before the runtime's text moves its code: x170 measured
+8 % for 1.3 KB). `tests/tools/veclink-check.py` (in `make check-vec`) reads the executables with `nm`: a program without
+`VEC` defines none of the layer's symbols, one with defines them all.
+
+`make check-vec` runs the vector tests on the four engines (the native one with the optimiser too), reads the tables and
+the calls of every site out of the native, the optimised native and the C text of `tests/vec/sites.a68` and of
+`tests/vec/sites_mod.a68` (a module's unit and the program's, each with its table; `tests/tools/vecsites-check.py`,
+against the `.sites` goldens beside them), and the link check above; `tests/gc/vec_rows.a68` (rows of every size class
+made and dropped, in a loop and in a `DPAR FOR`, and one made in a routine that outlives it) runs in the stress line of
+`make check-gc`. The texts of every other program are the same as before, byte for byte (the native text with and
+without the optimiser and the C text of the 761 tests that write no `VEC` and of the compiler itself:
+`plan/scratch/x172/texts_b.py`, `compiler_texts_b.sh`).
+
+What a generator costs (`plan/scratch/x172/bench/table_b2.py`, `build/validation/x172/table_b3.txt`: a row of K reals
+made in a loop; each program compiled by the build before and by this one, natively linked with 0, 16, 32 and 48 bytes
+before its first text section, which moves its code and the runtime's behind it, through C once; the least of seven runs
+in turns, pinned; measured on X172a before the cost hunt's two repairs, which change the heap's allocation of both sides
+alike; `table_b4.txt`, the same on the final trees beside a run of planted defects, agrees within 2.5 %):
+
+| Elements of the row (times) | Engine | `LOC` before / after | `HEAP` before / after | `VEC` (after) |
+|---|---|---|---|---|
+| 1 (2 000 000) | native | 32.6 / 32.7 ms (+0.5 %) | 54.5 / 54.6 ms (+0.2 %) | 55.2 ms (+1.1 % against `HEAP`) |
+| 1 (2 000 000) | C | 16.0 / 15.9 ms (-0.3 %) | 68.8 / 69.2 ms (+0.6 %) | 68.9 ms (-0.5 % against `HEAP`) |
+| 16 (2 000 000) | native | 33.1 / 32.9 ms (-0.4 %) | 57.5 / 57.9 ms (+0.8 %) | 58.4 ms (+0.7 % against `HEAP`) |
+| 16 (2 000 000) | C | 16.2 / 16.4 ms (+1.3 %) | 123.6 / 123.6 ms (+0.0 %) | 124.8 ms (+1.0 % against `HEAP`) |
+| 1024 (200 000) | native | 9.6 / 9.5 ms (-1.0 %) | 25.7 / 25.8 ms (+0.3 %) | 25.8 ms (-0.1 % against `HEAP`) |
+| 1024 (200 000) | C | 8.1 / 8.2 ms (+0.7 %) | 490.2 / 484.1 ms (-1.2 %) | 495.8 ms (+2.4 % against `HEAP`) |
+| 10^6 (300) | native | 22.1 / 21.6 ms (-2.2 %) | 10.4 / 10.2 ms (-1.4 %) | 10.4 ms (+2.0 % against `HEAP`) |
+| 10^6 (300) | C | 22.1 / 22.1 ms (-0.1 %) | 32.9 / 33.2 ms (+0.7 %) | 33.1 ms (-0.1 % against `HEAP`) |
+
+The one difference a vector generator makes with nothing attached is the test of `pa_vec_on` in `pa_n_init_at`, natively
+a load and a branch for every row.
+
 ## Names in the emitted texts, and what writing them cost (X79)
 
 The emitters write names into a program's text: of its files (for the positions of failures and for the

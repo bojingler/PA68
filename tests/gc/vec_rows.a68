@@ -1,0 +1,24 @@
+COMMENT VEC rows of many sizes made and dropped in loops and in the bodies of a parallel loop, beside HEAP rows (X172b):
+  with nothing attached every block a vector generator makes is the heap's; under PA68_GC=stress,poison (check-gc) a
+  block lost or freed while it is held shows in the sums; a row made in a routine outlives it, and the routines called
+  behind it write over the stacks.  The sums: 522600, 16640, 42925 (worked out apart) and -200. COMMENT
+BEGIN
+  PROC made = (INT n) REF [] INT: (REF [] INT v = VEC [1 : n] INT; FOR k TO n DO v[k] := k * k OD; v);
+  PROC churn = (INT n) INT: ([1 : n] INT t; FOR k TO n DO t[k] := -k OD; t[n]);
+  REF [] INT kept = made (50);
+  INT junk = churn (200);
+  INT total := 0;
+  FOR round TO 30 DO
+    FOR size TO 40 DO
+      REF [] INT v = VEC [1 : size * 37 MOD 900 + 1] INT;
+      REF [] INT h = HEAP [1 : size + round] INT;
+      FOR k FROM LWB v TO UPB v DO v[k] := k + round OD;
+      h[1] := size;
+      total +:= v[UPB v] + h[1]
+    OD
+  OD;
+  [] INT parts = DPAR FOR i TO 64 DO REF [] REAL w = VEC [1 : i * 8] REAL; FOR k TO i * 8 DO w[k] := k OD; ENTIER w[i * 8] OD;
+  INT s := 0; FOR i TO 64 DO s +:= parts[i] OD;
+  INT kept_sum := 0; FOR k TO 50 DO kept_sum +:= kept[k] OD;
+  print ((whole (total, 0), " ", whole (s, 0), " ", whole (kept_sum, 0), " ", whole (junk, 0), newline))
+END

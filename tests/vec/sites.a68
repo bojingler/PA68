@@ -1,0 +1,37 @@
+COMMENT the table of sites (X172b, plan/x172_design.md 5.1): a vector generator of every kind, whose record in its unit's
+  table tests/tools/vecsites-check.py reads out of the native and the C text and compares with sites.sites (the positions,
+  the dimensions, the constant bounds, the loop depth, the bytes of a placeable element, the mode).  With nothing
+  attached every block is the heap's, and the values are those of HEAP on every engine. COMMENT
+BEGIN
+  MODE Point = STRUCT (REAL x, y), Holder = STRUCT ([1 : 4] REAL a, INT n);
+  INT n = 6;
+  { plain referents: a number, a structure of numbers }
+  VEC REAL x := 2.5;
+  VEC Point p := (1.0, 2.0);
+  { rows of one to five dimensions with constant bounds, and one with bounds known only when it is made }
+  VEC [1 : 3] INT r1;
+  VEC [0 : 1, 2 : 3] REAL r2;
+  VEC [1 : 2, 1 : 2, 1 : 2] BOOL r3;
+  VEC [1 : 1, 1 : 1, 1 : 1, 1 : 2] CHAR r4;
+  VEC [1 : 1, 1 : 1, 1 : 1, 1 : 1, 1 : 3] SHORT INT r5;
+  VEC [1 : n] REAL rn;
+  { a row of rows, a row inside a structure, a flexible row, a row of characters, modes no part of which can be placed }
+  VEC [1 : 2] [1 : 3] INT rr;
+  VEC Holder h;
+  VEC FLEX [1 : 0] REAL f;
+  VEC [1 : 4] CHAR c;
+  VEC REF REAL link := x;
+  VEC [1 : 2] FILE files;   { no part of a file is placed (MODES.vec_plain): W-vec, and the heap's calls }
+  { in loops two deep, and in the body of a parallel loop }
+  REAL s := 0.0;
+  FOR i TO 2 DO
+    FOR j TO 3 DO REF [] REAL q = VEC [1 : 8] REAL; q[1] := i * j; s +:= q[1] OD
+  OD;
+  [] INT in_body = DPAR FOR i TO 4 DO REF [] INT w = VEC [1 : 2] INT; w[1] := i; w[1] * 10 OD;
+  x := 3.5; r1 := (1, 2, 3); r2[0, 2] := 0.5; r3[2, 2, 2] := TRUE; r4[1, 1, 1, 2] := "z"; r5[1, 1, 1, 1, 3] := SHORTEN 9;
+  rn[n] := 6.5; rr[2][3] := 23; a OF h := (1.0, 2.0, 3.0, 4.0); n OF h := 4; f := (1.0, 2.0); c := "vecs";
+  print ((fixed (link, 0, 1), " ", fixed (x OF p + y OF p, 0, 1), " ", whole (r1[1] + r1[3], 0), " ", fixed (r2[0, 2], 0, 1), " ",
+          (r3[2, 2, 2] | "T" | "F"), " ", r4[1, 1, 1, 2], " ", whole (r5[1, 1, 1, 1, 3], 0), newline));
+  print ((fixed (rn[n], 0, 1), " ", whole (rr[2][3], 0), " ", fixed ((a OF h)[4], 0, 1), " ", whole (n OF h, 0), " ",
+          whole (UPB f, 0), " ", c, " ", fixed (s, 0, 1), " ", whole (in_body[4], 0), newline))
+END

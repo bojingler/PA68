@@ -1044,6 +1044,37 @@ DEF
     { a name for the speller of modes: the row as a value is copied whole, strings and all, at every call under the bootstrap
       compiler (X79: 167 MB for the 686 modes of a small program) }
     REF [] STRING symr = HEAP [1 : UPB symbols] STRING := symbols;
+    { ---- (X172b) the vector generators (plan/x172_design.md 5.1, 5.2): each unit's sites get a table, pa_vecsites_U below the
+           descriptors, a record of 128 bytes each (rt/c/pa68vec.h, pa_vecsite), the record k at 128 * k (0 is the header).  A
+           site is a unit's k-th VEC generator (the lowering's c of io_heap, X156); the optimiser may copy its instruction,
+           and the first one stands for the site.  The facts are values here, before the chunks, which are pure ---- }
+    PURE PROC site_unit = (INT i) INT: BEGIN INT nd = node OF instrs[i]; (nd >= 1 AND nd <= nn | unit_at (tok OF nodes[nd]) | 0) END;
+    PROC vec_sites = [] INT:
+      BEGIN INT n := 0; FOR i TO ni DO IF op OF instrs[i] = io_heap AND c OF instrs[i] > 0 THEN n +:= 1 FI OD;
+            REF [] INT found = HEAP [1 : n] INT; INT k := 0;
+            FOR i TO ni DO
+              IF op OF instrs[i] = io_heap AND c OF instrs[i] > 0 THEN
+                INT un = site_unit (i); BOOL seen := FALSE;
+                FOR q TO k WHILE NOT seen DO seen := site_unit (found[q]) = un AND c OF instrs[found[q]] = c OF instrs[i] OD;
+                IF NOT seen THEN found[k +:= 1] := i FI
+              FI
+            OD;
+            [1 : k] INT sites; FOR q TO k DO sites[q] := found[q] OD; sites
+      END;
+    [] INT vsite = vec_sites;
+    PROC vec_referents = (BOOL whole) [] BOOL:   { per site: its referent is plain (whole), or some part of it is }
+      BEGIN [1 : UPB vsite] BOOL v;
+            FOR s TO UPB vsite DO INT rm = kid_of (cm (mode OF instrs[vsite[s]]), 1); v[s] := (whole | vec_plain (t, rm) | vec_placeable (t, rm)) OD;
+            v
+      END;
+    [] BOOL vsite_plain = vec_referents (TRUE), vsite_placed = vec_referents (FALSE);
+    { the record of the site of instruction i, and whether what it makes may be placed at all (0: no site) }
+    PURE PROC vsite_of = (INT i) INT:
+      BEGIN INT found := 0; INT un = site_unit (i);
+            FOR s TO UPB vsite WHILE found = 0 DO IF site_unit (vsite[s]) = un AND c OF instrs[vsite[s]] = c OF instrs[i] THEN found := s FI OD;
+            found
+      END;
+    PURE PROC site_label = (INT i) STRING: "pa_vecsites_" + w (site_unit (i)) + "+" + w (128 * c OF instrs[i]);
     ro (("        .section ", relro_section OF tg));   { constants and the descriptors, whose pointers are relocated }
     { (M3) where each mode's descriptor stands in the read-only data: compiled for linking, only those named are kept }
     [1 : nm + 1] INT desc_at, desc_end; FOR q TO nm + 1 DO desc_at[q] := desc_end[q] := 0 OD;
@@ -1074,6 +1105,49 @@ DEF
       FI
     OD;
     IF nm OF t /= nm THEN ro (("        .error ", REPR 34, "pa68: modes_n interned during descriptor emission", REPR 34)) FI;
+    { (X172b) the tables of sites: per unit with sites a header (format 1, site 0, the number of sites in the node's place) and
+      a record per site; a site the optimiser removed has a record whose fields are unknown }
+    BEGIN INT units_n = UPB units;
+          [0 : (units_n > 0 | units_n | 0)] INT site_max; FOR q FROM 0 TO UPB site_max DO site_max[q] := 0 OD;
+          FOR s TO UPB vsite DO INT un = site_unit (vsite[s]); IF un >= 0 AND un <= UPB site_max THEN IF c OF instrs[vsite[s]] > site_max[un] THEN site_max[un] := c OF instrs[vsite[s]] FI FI OD;
+          STRING unknown = "-1, -1";
+          PROC bound_text = (INT x, BOOL upper) STRING:   { a bound slot: absent (1 or 0), a denotation's value, or unknown }
+            IF x = 0 THEN (upper | "0" | "1")
+            ELIF op OF instrs[x] /= io_const OR kd (mode OF instrs[x]) /= mk_int OR b OF instrs[x] /= 0 OR a OF instrs[x] = 0 THEN "-9223372036854775808"
+            ELSE STRING d = (a OF instrs[x] <= UPB symbols | symbols[a OF instrs[x]] | ""); BOOL digits := UPB d >= LWB d AND UPB d - LWB d < 18;
+                 FOR q FROM LWB d TO UPB d DO IF d[q] < "0" OR d[q] > "9" THEN digits := FALSE FI OD;
+                 (digits | d | "-9223372036854775808")
+            FI;
+          PROC routine_of = (INT i) INT: BEGIN INT found := 0; FOR r TO nr WHILE found = 0 DO IF i >= first OF routines[r] AND i < first OF routines[r] + count OF routines[r] THEN found := r FI OD; found END;
+          FOR un FROM 0 TO UPB site_max DO
+            IF site_max[un] > 0 THEN
+              ro ("        .balign 16"); ro (("pa_vecsites_", w (un), ":"));
+              ro ("        .long 1, 0"); ro (("        .quad ", w (site_max[un]), ", pa_vec_layer, 0")); ro ("        .long 0, 0");   { (the layer comes into the link with it) }
+              ro ("        .quad 0, 0, 0, 0, 0, 0, 0, 0"); ro ("        .long -1, -1, -1, 0"); ro ("        .quad 0");
+              FOR k TO site_max[un] DO
+                INT s := 0; FOR q TO UPB vsite WHILE s = 0 DO IF site_unit (vsite[q]) = un AND c OF instrs[vsite[q]] = k THEN s := q FI OD;
+                IF s = 0 THEN
+                  ro (("        .long 1, ", w (k))); ro ("        .quad 0, 0, -1"); ro (("        .long ", unknown));
+                  ro ("        .quad -9223372036854775808, -9223372036854775808, -9223372036854775808, -9223372036854775808, -9223372036854775808, -9223372036854775808, -9223372036854775808, -9223372036854775808");
+                  ro ("        .long -1, -1, -1, 0"); ro ("        .quad 0")
+                ELSE
+                  INT i = vsite[s]; Instr in = instrs[i]; INT rm = kid_of (cm (mode OF in), 1);
+                  INT dims = (kd (rm) = mk_row | count OF modes_n[cm (rm)] | 0);
+                  INT e = (dims > 0 | kid_of (cm (rm), 1) | rm);
+                  INT elem = (vsite_placed[s] | (vec_plain (t, e) | csize (e) | 0) | 0);
+                  INT r = routine_of (i);
+                  INT depth = (r > 0 | loop_depth_at (instrs, extra, first OF routines[r], first OF routines[r] + count OF routines[r] - 1, kind OF routines[r], i) | -1);
+                  [1 : 8] STRING bd; FOR q TO 8 DO bd[q] := "-9223372036854775808" OD;
+                  FOR q TO 2 * (dims < 4 | dims | 4) DO bd[q] := (q <= b OF in | bound_text (extra[a OF in + q - 1], NOT ODD q) | (ODD q | "1" | "0")) OD;
+                  ro (("        .long 1, ", w (k))); ro (("        .quad ", w (node OF in + (node OF in > 0 | node_key | 0)), ", ", desc (rm), ", ", w (elem)));
+                  ro (("        .long ", w (dims), ", ", w (depth)));
+                  ro (("        .quad ", bd[1], ", ", bd[2], ", ", bd[3], ", ", bd[4], ", ", bd[5], ", ", bd[6], ", ", bd[7], ", ", bd[8]));
+                  ro ("        .long -1, -1, -1, 0"); ro ("        .quad 0")
+                FI
+              OD
+            FI
+          OD
+    END;
 
     { ---- the text: prologue and epilogue of a routine ---- }
 
@@ -2414,8 +2488,13 @@ DEF
     PROC op_loc_heap = (INT r, INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in; INT a = a OF in, b = b OF in, c = c OF in;
               INT rm = kid_of (cm (m), 1); BOOL on_heap = op = io_heap; INT size = csize (rm);
+              { (X172b) a vector generator whose referent has a plain part hands its site's record to the runtime: pa_x_vec_d for a
+                plain referent, pa_n_init_storage for the elements of its rows (the record in place of the heap's 1) }
+              INT vs = (on_heap AND c > 0 | vsite_of (i) | 0);
+              BOOL placed = (vs > 0 | vsite_placed[vs] | FALSE);
               { the name: p the storage, env the current environ (0 on the heap) }
-              IF on_heap THEN line (("        leaq ", desc (rm), "(%rip), %rdi")); line ("        movq $1, %rsi"); line (("        movq $", w ((size = 0 | 1 | size)), ", %rdx")); line ("        call pa_x_heap_d")
+              IF on_heap THEN line (("        leaq ", desc (rm), "(%rip), %rdi")); line ("        movq $1, %rsi"); line (("        movq $", w ((size = 0 | 1 | size)), ", %rdx"));
+                IF (placed | vsite_plain[vs] | FALSE) THEN line (("        leaq ", site_label (i), "(%rip), %rcx")); line ("        call pa_x_vec_d") ELSE line ("        call pa_x_heap_d") FI
               ELSE line (("        movq $", w ((size = 0 | 1 | size)), ", %rdi")); line ("        call pa_x_ds_alloc") FI;
               line (("        movq %rax, ", val (i)));
               IF on_heap THEN line (("        movq $0, ", addr (i, 8))) ELSE curenv_into ("%rax"); line (("        movq %rax, ", addr (i, 8))) FI;
@@ -2427,7 +2506,8 @@ DEF
                   IF x = 0 THEN line (("        movq $", (ODD k | "1" | "0"), ", ", w (8 * (k - 1)), "(%rsp)"))
                   ELSE line (("        movq ", val (x), ", %rax")); line (("        movq %rax, ", w (8 * (k - 1)), "(%rsp)")) FI
                 OD;
-                line (("        leaq ", desc (rm), "(%rip), %rdi")); line (("        movq ", val (i), ", %rsi")); line ("        movq %rsp, %rdx"); line (("        movq $", w (nb), ", %rcx")); line (("        movl $", (on_heap | "1" | "0"), ", %r8d"));
+                line (("        leaq ", desc (rm), "(%rip), %rdi")); line (("        movq ", val (i), ", %rsi")); line ("        movq %rsp, %rdx"); line (("        movq $", w (nb), ", %rcx"));
+                IF placed THEN line (("        leaq ", site_label (i), "(%rip), %r8")) ELSE line (("        movl $", (on_heap | "1" | "0"), ", %r8d")) FI;
                 line (("        movq ", nd_of (i), ", %r9"));   { (the node: a row that cannot be had is refused there, X86) }
                 line ("        call pa_n_init_storage"); line (("        addq $", w (bytes), ", %rsp"))
               FI;
