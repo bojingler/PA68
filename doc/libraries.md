@@ -134,6 +134,13 @@ prelude (`rt/prelude/platform.a68`): a `PURE` routine and a deterministic body m
 it (`cache_line OF pa68_platform`). The names are the implementation's and no part of the Report's environment; no
 result of a program may depend on these values, only its time.
 
+Beside the record the runtime says the processor's vector level (`pa_x_isa_level` in `rt/c/pa68platform.c`, X170):
+0 for the x86-64 baseline (SSE2), 1 for x86-64-v2, 2 for x86-64-v3 (AVX2), 3 for x86-64-v4 (AVX-512 F, BW, CD, DQ,
+VL), the levels of the x86-64 psABI, each only where `cpuid` announces every feature of the level and the system has
+enabled the state of its registers (`xgetbv`'s XCR0: SSE and AVX for 2, the opmask and the upper ZMM registers for
+3). It is read once a process; `PA68_ISA` (`sse2`, `sse4`, `avx2`, `avx512`) lowers it for a test and never raises
+it. The runtime's vector kernels choose their form by it, and a program compiled for a level asks it at its start.
+
 ## `ROWS` (`rt/lib/rows.a68`): elementwise operations and scalar broadcasting
 
 | Export | Modes | Meaning |

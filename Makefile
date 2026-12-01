@@ -33,7 +33,7 @@ SEMA_DEPS    := $(S0)/modes.o $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.
 
 vpath %.a68 src/sysio src/lex src/boot src/syntax src/sema src/ir src/engine src/backend src/driver rt/core
 
-.PHONY: all stage0 runtime check-operators check-install chartables realconsts version check-version check check-one check-two print-checks check-generated check-dispatch check-limits check-start check-options check-skill check-codes check-writes check-repl check-sep check-septime check-jit check-jit-corpus check-math check-ffi fuzz-ffi check-workers check-par fuzz-par check-modgen fuzz-mod check-modlife fuzz-modlife fuzz-trims check-mcts check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf classification check-purity check-fp check-fp-stage1 check-lib clean
+.PHONY: all stage0 runtime check-simd check-operators check-install chartables realconsts version check-version check check-one check-two print-checks check-generated check-dispatch check-limits check-start check-options check-skill check-codes check-writes check-repl check-sep check-septime check-jit check-jit-corpus check-math check-ffi fuzz-ffi check-workers check-par fuzz-par check-modgen fuzz-mod check-modlife fuzz-modlife fuzz-trims check-mcts check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf classification check-purity check-fp check-fp-stage1 check-lib clean
 all: stage0 runtime
 stage0: $(addprefix $(S0)/,$(PROGRAMS)) | $(O)/share/pa68/prelude $(O)/share/pa68/lib
 # (X134) the build directory has an installation's layout where its tools look for their standard prelude: from
@@ -195,7 +195,7 @@ $(RT)/rtcore.c: rt/core/rtcore.a68 rt/core/numtext.a68 rt/core/bignum.a68 rt/cor
 > mv $@.new $@
 # the reader of the platform record (X96): no dependency on the runtime either, the stage-0 interpreter links the object alone
 $(RT)/pa68platform.o: rt/c/pa68platform.c $(RT)/flags | $(RT)
-> $(CC) $(PA68_RT_CFLAGS) -c $< -o $@
+> $(CC) $(PA68_RT_CFLAGS) -march=x86-64 -mtune=generic -c $< -o $@   # (X170: it says what the processor is, so it runs on any)
 # the generic caller of C functions for the reference interpreter (WP F): no dependency on the runtime, so the stage-0
 # interpreter links the object alone
 $(RT)/pa68ffi.o: rt/c/pa68ffi.c $(RT)/flags | $(RT)
@@ -769,7 +769,7 @@ check-version: stage0 runtime
 # (`make fuzz`), which write beside it, follow that half in its lane.  The halves are to take about the same time: a
 # target is placed by what the halves take (V11: in a validation the first took 12 minutes and the second 6 until
 # check-lib went to the second).
-CHECKS_ONE := check-style check-version check-prelude check-generated check-dispatch check-limits check-start check-options check-skill check-codes check-writes check-ffi check-repl check-jit check-mcts check-dwarf check-purity check-fuzz
+CHECKS_ONE := check-style check-version check-prelude check-generated check-dispatch check-limits check-start check-simd check-options check-skill check-codes check-writes check-ffi check-repl check-jit check-mcts check-dwarf check-purity check-fuzz
 CHECKS_TWO := check-install check-lex check-boot check-syntax check-modes check-ident check-coerce check-operators check-scope check-effects check-ir check-run check-self check-c check-native check-native-run check-par check-modgen check-modlife check-sep check-gc check-fp check-opt check-lib
 check: $(CHECKS_ONE) $(CHECKS_TWO)
 check-one: $(CHECKS_ONE)
@@ -950,6 +950,13 @@ check-limits: stage0 runtime
 > python3 tests/tools/positions-check.py --compiler "$(S0)/pa68c --standard rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68
 # (X92) the overview of the switches (doc/options.md) against the drivers: which tool takes which switch, the names of
 # the checks, the tuning items, the processors and targets, both ways; and the document's command lines run as they stand
+# (X170) the runtime's vector kernels: the processor's vector level (the decision from cpuid's words and XCR0, this
+# machine against /proc/cpuinfo, PA68_ISA lowering it), and the instructions of the objects that must run on any x86-64
+# processor (tests/tools/baseline-check.py, first on objects compiled here)
+check-simd: runtime
+> $(CC) $(PA68_CFLAGS) tests/native/isa_test.c -o $(RT)/isa_test
+> $(RT)/isa_test
+> python3 tests/tools/baseline-check.py --self-test --cc "$(CC)" --object $(RT)/pa68platform.o
 check-options: stage0 runtime
 > python3 tests/tools/options-check.py --build $(O) --doc doc/options.md
 # (X133, D84) the published skill for Claude sessions that write ALGOL 68 with PA/68 (skills/pa68, skills/README.md): its

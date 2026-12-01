@@ -5,9 +5,15 @@ sentences, those of the days before a line, older work a line for a work package
 the message of its commit (`git show <hash>`; a subject begins with the slice's name, so `git log --grep='^X34:'`
 finds one), and what stays true is in `doc/` and `spec/`. What comes next is in `ROADMAP.md`.
 
+## 2026-11-30
+
+- **X170a**: the processor's vector level in the platform record (`pa_x_isa_level` in `rt/c/pa68platform.c`: the
+  x86-64 baseline, v2, v3 or v4, a level only where `cpuid` announces it and XCR0 says the system saves its
+  registers; `PA68_ISA` lowers it for tests), the interface between the runtime's vector kernels and the programs
+  compiled for a level. The object is compiled for the baseline, and `make check-simd` reads its instructions.
 ## 2026-11-29
 
-- **0.3.0**: release `0.3.0` (`pa68_version` in `src/sysio/sysio.a68`): separate compilation with interface files
+- **0.3.0** `559bf27`: release `0.3.0` (`pa68_version` in `src/sysio/sysio.a68`): separate compilation with interface files
   (M3a to M3c below), the Report profile, POINT stropping and `VEC` as `HEAP` (X155, X163, X156 on 2026-11-28), and the
   corrections since `0.2.0` below. Made from a commit that passed the whole matrix (`make nightly`); this commit
   changes the number and the documents only. Tagged `v0.3.0`; the release on GitHub is prepared as a draft.
