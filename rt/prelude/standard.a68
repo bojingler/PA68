@@ -3091,6 +3091,35 @@ DEF
   PROC pa68_platform_item = (INT k) INT: NEST PA68 "platform item";
   PUB Pa68Platform pa68_platform = (pa68_platform_item (1), (pa68_platform_item (2), pa68_platform_item (3), pa68_platform_item (4)),
                                     (pa68_platform_item (5), pa68_platform_item (6), pa68_platform_item (7)), pa68_platform_item (8));
+  COMMENT ---- the runtime's vector kernels (X170c, rt/c/pa68simd.c): the whole-row work of the library ----
+    The library's routines on long rows (PARALLEL's sum_real and sum_int, ROWS's element-wise operations, TEXTS's
+    searches and counts of one character) give the elements to these and take what they yield, or run their own loop
+    where one declines: an element-wise operation says through its name done how many of its first elements it has
+    done (the loop takes them and does the rest), a sum (of the elements lo to hi: the row is handed as it is, so that a caller's row variable
+    is lent to PARALLEL's sum through it), a search or a count says so through its name (1 taken, 0 declined), an element-wise
+    operation by a row without elements where the operand has some.  A kernel yields exactly what the loop would
+    (doc/libraries.md, "The runtime's vector kernels") and declines where the loop would fail or might (a real that is
+    not finite, an integer that leaves the integers), so that the loop fails at its element as before.  The compiled
+    engines take the kernels of the processor's level (pa_x_isa_level: AVX2 or AVX-512, or the build's own); the
+    reference interpreter declines every call, so that it runs the library's own loops.  The codes of an operation:
+    rows 1 +, 2 -, 3 *, 4 /; with a scalar s 5 a + s, 6 a - s, 7 s - a, 8 a * s, 9 a / s; monadic 11 -, 12 ABS
+    (INT has no 4 and no 9); of a conversion of reals to integers 1 ENTIER, 2 ROUND.  The names are the
+    implementation's (pa68), not the Report's (Foundation 9.4).  They are the library's: what a kernel yields depends on
+    the processor, the check set and the workers, so that a unit that is no module of the installation's library may
+    not apply them (E-FFI-13; COMPILATION.kernel_hole). COMMENT
+  PUB PROC pa68_vec_sum_real = ([] REAL a, INT lo, hi, REF INT ok) REAL: NEST PA68 "vec sum real";
+  PUB PROC pa68_vec_sum_int = ([] INT a, INT lo, hi, REF INT ok) INT: NEST PA68 "vec sum int";
+  PUB PROC pa68_vec_real_rows = (INT op, [] REAL a, b, REF INT done) [] REAL: NEST PA68 "vec real rows";
+  PUB PROC pa68_vec_real_scalar = (INT op, [] REAL a, REAL s, REF INT done) [] REAL: NEST PA68 "vec real scalar";
+  PUB PROC pa68_vec_real_monadic = (INT op, [] REAL a, REF INT done) [] REAL: NEST PA68 "vec real monadic";
+  PUB PROC pa68_vec_int_rows = (INT op, [] INT a, b, REF INT done) [] INT: NEST PA68 "vec int rows";
+  PUB PROC pa68_vec_int_scalar = (INT op, [] INT a, INT s, REF INT done) [] INT: NEST PA68 "vec int scalar";
+  PUB PROC pa68_vec_int_monadic = (INT op, [] INT a, REF INT done) [] INT: NEST PA68 "vec int monadic";
+  PUB PROC pa68_vec_widen = ([] INT a) [] REAL: NEST PA68 "vec widen";
+  PUB PROC pa68_vec_real_to_int = (INT op, [] REAL a, REF INT done) [] INT: NEST PA68 "vec real to int";
+  PUB PROC pa68_vec_find_char = ([] CHAR s, CHAR c, REF INT ok) INT: NEST PA68 "vec find char";
+  PUB PROC pa68_vec_find_last_char = ([] CHAR s, CHAR c, REF INT ok) INT: NEST PA68 "vec find last char";
+  PUB PROC pa68_vec_count_char = ([] CHAR s, CHAR c, REF INT ok) INT: NEST PA68 "vec count char";
   COMMENT ---- the postludes pending (Companion M 3.4): of the modules that an access clause has invoked and not yet
     revoked those that have a postlude, the innermost last.  The text of the program keeps this list, by the calls
     the lowering writes: after the prelude of such a module its postlude is noted; at the revocation it is taken off

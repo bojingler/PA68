@@ -335,6 +335,7 @@ For a compiled program when it runs (the interactive engine's compiled mode read
 | `PA68_WORKERS=N` | the workers of the parallel runtime; 1 unless set (`doc/native.md`) |
 | `PA68_GC=WORD,...` | the collector, words separated by commas: `verbose` reports at the end, `stress` collects at every opportunity, `off` never collects, `poison` fills what a collection frees and what it gives back to the system and checks its account of the free memory (a mode for tests), `growth=N` sets how many live heaps may be allocated between collections (2), `sites` reports what was allocated by layout |
 | `PA68_ISA=LEVEL` | the processor's vector level the runtime uses, lowered to `sse2`, `sse4`, `avx2` or `avx512` (never raised; another value leaves it as found): for tests (`doc/libraries.md`, the platform record). Every program and tool takes it at its start too: below the build's level (in a build for x86-64-v4: `sse2`, `sse4`, `avx2`) it ends there with status 70, as an older processor would (`doc/native.md`, "The processor level of a build") |
+| `PA68_VEC_VERBOSE=1` | the runtime says at its end how many calls its vector kernels took and declined (`doc/libraries.md`, "The runtime's vector kernels") |
 | `PA68_OUT_LINES=1` | every finished line of output is written at once, not held until a block is full or the program waits (`doc/transput.md`) |
 
 The runtime reads further variables that report or force single mechanisms for its tests

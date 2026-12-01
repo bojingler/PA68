@@ -168,7 +168,10 @@ comparing, cutting and making texts (`TEXTS`: `ACCESS TEXTS BEGIN print (find_te
 of all of Unicode (`CHARS`: `is_alpha`, `to_upper`, `upper`, `lower`), whose routines
 search a short text where it stands and a long one with every worker; UTF-8 both ways (`ENCODINGS`: `utf8_of`,
 `text_of_utf8`, `is_utf8`) and texts as a C function takes and gives them (`CTEXTS`:
-`text_at (c_getenv (c_string ("HOME")[1]))`).
+`text_at (c_getenv (c_string ("HOME")[1]))`). The whole-row work of `ROWS`, the sums of `PARALLEL` and the
+searches and counts of one character in `TEXTS` are done by vector kernels of the runtime, in AVX2 or AVX-512 as
+the processor has them, with the library's own results bit for bit (a sum of a million reals in a ninth of the time, a search of a million characters in a sixtieth; `doc/libraries.md`, "The runtime's
+vector kernels").
 
 Build artefacts never go into the source tree. Sources follow one house style (`doc/bootstrap.md`,
 decision D30 in the manifest's companions): `make check-style` verifies it, `make restyle` restores it.

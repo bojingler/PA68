@@ -1,0 +1,11 @@
+COMMENT the sums of PARALLEL lend a row variable (X83) through the vector kernels of the runtime (X170c): the leaves
+  hand the row as it is and an index range to the kernel, which reads the row where it stands, during the call, and
+  keeps nothing (the review of X170, F2: a trim handed to the kernel made every call copy the variable) COMMENT
+ACCESS PARALLEL
+BEGIN
+  [1 : 1000] REAL x; [1 : 1000] INT k;
+  FOR i TO 1000 DO x[i] := i; k[i] := i OD;
+  REAL total = sum_real (x);
+  INT itotal = sum_int (k);
+  print ((fixed (total, 0, 1), " ", whole (itotal, 0), new_line))
+END

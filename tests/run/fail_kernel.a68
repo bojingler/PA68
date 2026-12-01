@@ -1,0 +1,9 @@
+COMMENT the vector kernels of the runtime (X170c) are the library's: what one yields depends on the processor, the
+  check set and the workers, so that a unit that is no module of the installation's library may not apply them
+  (E-FFI-13; the review of X170, F5: called by a program they answered otherwise on every engine) COMMENT
+BEGIN
+  INT ok := 0;
+  print ((whole (pa68_vec_count_char ("abcb", "b", ok), 0), " ", whole (ok, 0), new_line));
+  PROC ([] CHAR, CHAR, REF INT) INT find = pa68_vec_find_char;
+  print ((whole (find ("abcb", "b", ok), 0), new_line))
+END

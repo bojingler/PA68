@@ -2,46 +2,137 @@ COMMENT ROWS - elementwise operations on rows and scalar broadcasting (Foundatio
   deterministic by construction on DPAR FOR.  A result keeps the bounds of its row operand (the left one of two);
   rows of different lengths fail with class bounds at the first missing element.  Every operator here takes a row
   operand, so no Report operator identification changes (9.4).  Reached as a prelude: pa68c --prelude rt/lib/rows.a68
-  and ACCESS ROWS in the program. COMMENT
+  and ACCESS ROWS in the program.
+  (X170c) An operation is first given to the runtime's vector kernel (the standard prelude's pa68_vec_..., in the
+  codes it names), which yields the result row as the loop would, as far as it goes: it stops at the first chunk
+  the loop must do (a result that is not finite under the real check, a NaN, an integer that leaves the integers
+  under the check of overflow, a conversion beyond the integers) and declines at once a row whose elements do not lie
+  side by side, a right operand with fewer elements, a long row at many workers; the parallel loop then does the
+  rest, taking the kernel's elements, and fails as it did where it fails, at its element. COMMENT
 
 MODULE ROWS =
 DEF
 
   PURE PROC at_real = ([] REAL r, INT lwb) [] REAL: r[@ lwb];   { the bounds of the operand for a DPAR FOR result }
   PURE PROC at_int = ([] INT r, INT lwb) [] INT: r[@ lwb];
+  { (X170c) what the kernel has done: the result row with its first done elements (all where done = ELEMS a), and done
+    0 where it declined at once, which leaves the loop as it was.  Where the kernel stopped on the way, the loop runs
+    over the whole row as it did, so that a failure is where it was and named as it was (the number of the iteration
+    in its task path), and takes the elements the kernel has done from its row: a kernel stops at the first chunk of
+    4096 elements that the loop must do (the review of X170, F7: it did the whole work and the loop did it again), so
+    that the work done twice is at most a chunk.  A row without elements takes the loop's way, which gives it the
+    bounds it always had }
+  PURE PROC kernel_widen = ([] INT a) [] REAL: IF ELEMS a = 0 THEN [1 : 0] REAL none; none ELSE pa68_vec_widen (a) FI;
 
   { ---- [] REAL ---- }
-  PUB PURE OP + = ([] REAL a, b) [] REAL: at_real (DPAR FOR i FROM LWB a TO UPB a DO a[i] + b[i - LWB a + LWB b] OD, LWB a);
-  PUB PURE OP - = ([] REAL a, b) [] REAL: at_real (DPAR FOR i FROM LWB a TO UPB a DO a[i] - b[i - LWB a + LWB b] OD, LWB a);
-  PUB PURE OP * = ([] REAL a, b) [] REAL: at_real (DPAR FOR i FROM LWB a TO UPB a DO a[i] * b[i - LWB a + LWB b] OD, LWB a);
-  PUB PURE OP / = ([] REAL a, b) [] REAL: at_real (DPAR FOR i FROM LWB a TO UPB a DO a[i] / b[i - LWB a + LWB b] OD, LWB a);
-  PUB PURE OP - = ([] REAL a) [] REAL: at_real (DPAR FOR i FROM LWB a TO UPB a DO - a[i] OD, LWB a);
-  { scalar broadcasting }
-  PUB PURE OP + = ([] REAL a, REAL s) [] REAL: at_real (DPAR FOR i FROM LWB a TO UPB a DO a[i] + s OD, LWB a);
-  PUB PURE OP + = (REAL s, [] REAL a) [] REAL: at_real (DPAR FOR i FROM LWB a TO UPB a DO s + a[i] OD, LWB a);
-  PUB PURE OP - = ([] REAL a, REAL s) [] REAL: at_real (DPAR FOR i FROM LWB a TO UPB a DO a[i] - s OD, LWB a);
-  PUB PURE OP - = (REAL s, [] REAL a) [] REAL: at_real (DPAR FOR i FROM LWB a TO UPB a DO s - a[i] OD, LWB a);
-  PUB PURE OP * = ([] REAL a, REAL s) [] REAL: at_real (DPAR FOR i FROM LWB a TO UPB a DO a[i] * s OD, LWB a);
-  PUB PURE OP * = (REAL s, [] REAL a) [] REAL: at_real (DPAR FOR i FROM LWB a TO UPB a DO s * a[i] OD, LWB a);
-  PUB PURE OP / = ([] REAL a, REAL s) [] REAL: at_real (DPAR FOR i FROM LWB a TO UPB a DO a[i] / s OD, LWB a);
+  PUB PURE OP + = ([] REAL a, b) [] REAL:
+    IF INT done := 0; [] REAL r = (ELEMS a = 0 | a | pa68_vec_real_rows (1, a, b, done)); ELEMS a > 0 AND done = ELEMS a THEN r
+    ELIF done = 0 THEN at_real (DPAR FOR i FROM LWB a TO UPB a DO a[i] + b[i - LWB a + LWB b] OD, LWB a)
+    ELSE at_real (DPAR FOR i FROM LWB a TO UPB a DO (i - LWB a < done | r[i] | a[i] + b[i - LWB a + LWB b]) OD, LWB a) FI;
+  PUB PURE OP - = ([] REAL a, b) [] REAL:
+    IF INT done := 0; [] REAL r = (ELEMS a = 0 | a | pa68_vec_real_rows (2, a, b, done)); ELEMS a > 0 AND done = ELEMS a THEN r
+    ELIF done = 0 THEN at_real (DPAR FOR i FROM LWB a TO UPB a DO a[i] - b[i - LWB a + LWB b] OD, LWB a)
+    ELSE at_real (DPAR FOR i FROM LWB a TO UPB a DO (i - LWB a < done | r[i] | a[i] - b[i - LWB a + LWB b]) OD, LWB a) FI;
+  PUB PURE OP * = ([] REAL a, b) [] REAL:
+    IF INT done := 0; [] REAL r = (ELEMS a = 0 | a | pa68_vec_real_rows (3, a, b, done)); ELEMS a > 0 AND done = ELEMS a THEN r
+    ELIF done = 0 THEN at_real (DPAR FOR i FROM LWB a TO UPB a DO a[i] * b[i - LWB a + LWB b] OD, LWB a)
+    ELSE at_real (DPAR FOR i FROM LWB a TO UPB a DO (i - LWB a < done | r[i] | a[i] * b[i - LWB a + LWB b]) OD, LWB a) FI;
+  PUB PURE OP / = ([] REAL a, b) [] REAL:
+    IF INT done := 0; [] REAL r = (ELEMS a = 0 | a | pa68_vec_real_rows (4, a, b, done)); ELEMS a > 0 AND done = ELEMS a THEN r
+    ELIF done = 0 THEN at_real (DPAR FOR i FROM LWB a TO UPB a DO a[i] / b[i - LWB a + LWB b] OD, LWB a)
+    ELSE at_real (DPAR FOR i FROM LWB a TO UPB a DO (i - LWB a < done | r[i] | a[i] / b[i - LWB a + LWB b]) OD, LWB a) FI;
+  PUB PURE OP - = ([] REAL a) [] REAL:
+    IF INT done := 0; [] REAL r = (ELEMS a = 0 | a | pa68_vec_real_monadic (11, a, done)); ELEMS a > 0 AND done = ELEMS a THEN r
+    ELIF done = 0 THEN at_real (DPAR FOR i FROM LWB a TO UPB a DO - a[i] OD, LWB a)
+    ELSE at_real (DPAR FOR i FROM LWB a TO UPB a DO (i - LWB a < done | r[i] | - a[i]) OD, LWB a) FI;
+  { scalar broadcasting (s + a[i] and s * a[i] are a[i] + s and a[i] * s bit for bit where the kernel takes them: it
+    takes no result that is not finite, and only a NaN would tell the operands' order) }
+  PUB PURE OP + = ([] REAL a, REAL s) [] REAL:
+    IF INT done := 0; [] REAL r = (ELEMS a = 0 | a | pa68_vec_real_scalar (5, a, s, done)); ELEMS a > 0 AND done = ELEMS a THEN r
+    ELIF done = 0 THEN at_real (DPAR FOR i FROM LWB a TO UPB a DO a[i] + s OD, LWB a)
+    ELSE at_real (DPAR FOR i FROM LWB a TO UPB a DO (i - LWB a < done | r[i] | a[i] + s) OD, LWB a) FI;
+  PUB PURE OP + = (REAL s, [] REAL a) [] REAL:
+    IF INT done := 0; [] REAL r = (ELEMS a = 0 | a | pa68_vec_real_scalar (5, a, s, done)); ELEMS a > 0 AND done = ELEMS a THEN r
+    ELIF done = 0 THEN at_real (DPAR FOR i FROM LWB a TO UPB a DO s + a[i] OD, LWB a)
+    ELSE at_real (DPAR FOR i FROM LWB a TO UPB a DO (i - LWB a < done | r[i] | s + a[i]) OD, LWB a) FI;
+  PUB PURE OP - = ([] REAL a, REAL s) [] REAL:
+    IF INT done := 0; [] REAL r = (ELEMS a = 0 | a | pa68_vec_real_scalar (6, a, s, done)); ELEMS a > 0 AND done = ELEMS a THEN r
+    ELIF done = 0 THEN at_real (DPAR FOR i FROM LWB a TO UPB a DO a[i] - s OD, LWB a)
+    ELSE at_real (DPAR FOR i FROM LWB a TO UPB a DO (i - LWB a < done | r[i] | a[i] - s) OD, LWB a) FI;
+  PUB PURE OP - = (REAL s, [] REAL a) [] REAL:
+    IF INT done := 0; [] REAL r = (ELEMS a = 0 | a | pa68_vec_real_scalar (7, a, s, done)); ELEMS a > 0 AND done = ELEMS a THEN r
+    ELIF done = 0 THEN at_real (DPAR FOR i FROM LWB a TO UPB a DO s - a[i] OD, LWB a)
+    ELSE at_real (DPAR FOR i FROM LWB a TO UPB a DO (i - LWB a < done | r[i] | s - a[i]) OD, LWB a) FI;
+  PUB PURE OP * = ([] REAL a, REAL s) [] REAL:
+    IF INT done := 0; [] REAL r = (ELEMS a = 0 | a | pa68_vec_real_scalar (8, a, s, done)); ELEMS a > 0 AND done = ELEMS a THEN r
+    ELIF done = 0 THEN at_real (DPAR FOR i FROM LWB a TO UPB a DO a[i] * s OD, LWB a)
+    ELSE at_real (DPAR FOR i FROM LWB a TO UPB a DO (i - LWB a < done | r[i] | a[i] * s) OD, LWB a) FI;
+  PUB PURE OP * = (REAL s, [] REAL a) [] REAL:
+    IF INT done := 0; [] REAL r = (ELEMS a = 0 | a | pa68_vec_real_scalar (8, a, s, done)); ELEMS a > 0 AND done = ELEMS a THEN r
+    ELIF done = 0 THEN at_real (DPAR FOR i FROM LWB a TO UPB a DO s * a[i] OD, LWB a)
+    ELSE at_real (DPAR FOR i FROM LWB a TO UPB a DO (i - LWB a < done | r[i] | s * a[i]) OD, LWB a) FI;
+  PUB PURE OP / = ([] REAL a, REAL s) [] REAL:
+    IF INT done := 0; [] REAL r = (ELEMS a = 0 | a | pa68_vec_real_scalar (9, a, s, done)); ELEMS a > 0 AND done = ELEMS a THEN r
+    ELIF done = 0 THEN at_real (DPAR FOR i FROM LWB a TO UPB a DO a[i] / s OD, LWB a)
+    ELSE at_real (DPAR FOR i FROM LWB a TO UPB a DO (i - LWB a < done | r[i] | a[i] / s) OD, LWB a) FI;
 
   { ---- [] INT ---- }
-  PUB PURE OP + = ([] INT a, b) [] INT: at_int (DPAR FOR i FROM LWB a TO UPB a DO a[i] + b[i - LWB a + LWB b] OD, LWB a);
-  PUB PURE OP - = ([] INT a, b) [] INT: at_int (DPAR FOR i FROM LWB a TO UPB a DO a[i] - b[i - LWB a + LWB b] OD, LWB a);
-  PUB PURE OP * = ([] INT a, b) [] INT: at_int (DPAR FOR i FROM LWB a TO UPB a DO a[i] * b[i - LWB a + LWB b] OD, LWB a);
-  PUB PURE OP - = ([] INT a) [] INT: at_int (DPAR FOR i FROM LWB a TO UPB a DO - a[i] OD, LWB a);
-  PUB PURE OP + = ([] INT a, INT s) [] INT: at_int (DPAR FOR i FROM LWB a TO UPB a DO a[i] + s OD, LWB a);
-  PUB PURE OP + = (INT s, [] INT a) [] INT: at_int (DPAR FOR i FROM LWB a TO UPB a DO s + a[i] OD, LWB a);
-  PUB PURE OP - = ([] INT a, INT s) [] INT: at_int (DPAR FOR i FROM LWB a TO UPB a DO a[i] - s OD, LWB a);
-  PUB PURE OP * = ([] INT a, INT s) [] INT: at_int (DPAR FOR i FROM LWB a TO UPB a DO a[i] * s OD, LWB a);
-  PUB PURE OP * = (INT s, [] INT a) [] INT: at_int (DPAR FOR i FROM LWB a TO UPB a DO s * a[i] OD, LWB a);
+  PUB PURE OP + = ([] INT a, b) [] INT:
+    IF INT done := 0; [] INT r = (ELEMS a = 0 | a | pa68_vec_int_rows (1, a, b, done)); ELEMS a > 0 AND done = ELEMS a THEN r
+    ELIF done = 0 THEN at_int (DPAR FOR i FROM LWB a TO UPB a DO a[i] + b[i - LWB a + LWB b] OD, LWB a)
+    ELSE at_int (DPAR FOR i FROM LWB a TO UPB a DO (i - LWB a < done | r[i] | a[i] + b[i - LWB a + LWB b]) OD, LWB a) FI;
+  PUB PURE OP - = ([] INT a, b) [] INT:
+    IF INT done := 0; [] INT r = (ELEMS a = 0 | a | pa68_vec_int_rows (2, a, b, done)); ELEMS a > 0 AND done = ELEMS a THEN r
+    ELIF done = 0 THEN at_int (DPAR FOR i FROM LWB a TO UPB a DO a[i] - b[i - LWB a + LWB b] OD, LWB a)
+    ELSE at_int (DPAR FOR i FROM LWB a TO UPB a DO (i - LWB a < done | r[i] | a[i] - b[i - LWB a + LWB b]) OD, LWB a) FI;
+  PUB PURE OP * = ([] INT a, b) [] INT:
+    IF INT done := 0; [] INT r = (ELEMS a = 0 | a | pa68_vec_int_rows (3, a, b, done)); ELEMS a > 0 AND done = ELEMS a THEN r
+    ELIF done = 0 THEN at_int (DPAR FOR i FROM LWB a TO UPB a DO a[i] * b[i - LWB a + LWB b] OD, LWB a)
+    ELSE at_int (DPAR FOR i FROM LWB a TO UPB a DO (i - LWB a < done | r[i] | a[i] * b[i - LWB a + LWB b]) OD, LWB a) FI;
+  PUB PURE OP - = ([] INT a) [] INT:
+    IF INT done := 0; [] INT r = (ELEMS a = 0 | a | pa68_vec_int_monadic (11, a, done)); ELEMS a > 0 AND done = ELEMS a THEN r
+    ELIF done = 0 THEN at_int (DPAR FOR i FROM LWB a TO UPB a DO - a[i] OD, LWB a)
+    ELSE at_int (DPAR FOR i FROM LWB a TO UPB a DO (i - LWB a < done | r[i] | - a[i]) OD, LWB a) FI;
+  PUB PURE OP + = ([] INT a, INT s) [] INT:
+    IF INT done := 0; [] INT r = (ELEMS a = 0 | a | pa68_vec_int_scalar (5, a, s, done)); ELEMS a > 0 AND done = ELEMS a THEN r
+    ELIF done = 0 THEN at_int (DPAR FOR i FROM LWB a TO UPB a DO a[i] + s OD, LWB a)
+    ELSE at_int (DPAR FOR i FROM LWB a TO UPB a DO (i - LWB a < done | r[i] | a[i] + s) OD, LWB a) FI;
+  PUB PURE OP + = (INT s, [] INT a) [] INT:
+    IF INT done := 0; [] INT r = (ELEMS a = 0 | a | pa68_vec_int_scalar (5, a, s, done)); ELEMS a > 0 AND done = ELEMS a THEN r
+    ELIF done = 0 THEN at_int (DPAR FOR i FROM LWB a TO UPB a DO s + a[i] OD, LWB a)
+    ELSE at_int (DPAR FOR i FROM LWB a TO UPB a DO (i - LWB a < done | r[i] | s + a[i]) OD, LWB a) FI;
+  PUB PURE OP - = ([] INT a, INT s) [] INT:
+    IF INT done := 0; [] INT r = (ELEMS a = 0 | a | pa68_vec_int_scalar (6, a, s, done)); ELEMS a > 0 AND done = ELEMS a THEN r
+    ELIF done = 0 THEN at_int (DPAR FOR i FROM LWB a TO UPB a DO a[i] - s OD, LWB a)
+    ELSE at_int (DPAR FOR i FROM LWB a TO UPB a DO (i - LWB a < done | r[i] | a[i] - s) OD, LWB a) FI;
+  PUB PURE OP * = ([] INT a, INT s) [] INT:
+    IF INT done := 0; [] INT r = (ELEMS a = 0 | a | pa68_vec_int_scalar (8, a, s, done)); ELEMS a > 0 AND done = ELEMS a THEN r
+    ELIF done = 0 THEN at_int (DPAR FOR i FROM LWB a TO UPB a DO a[i] * s OD, LWB a)
+    ELSE at_int (DPAR FOR i FROM LWB a TO UPB a DO (i - LWB a < done | r[i] | a[i] * s) OD, LWB a) FI;
+  PUB PURE OP * = (INT s, [] INT a) [] INT:
+    IF INT done := 0; [] INT r = (ELEMS a = 0 | a | pa68_vec_int_scalar (8, a, s, done)); ELEMS a > 0 AND done = ELEMS a THEN r
+    ELIF done = 0 THEN at_int (DPAR FOR i FROM LWB a TO UPB a DO s * a[i] OD, LWB a)
+    ELSE at_int (DPAR FOR i FROM LWB a TO UPB a DO (i - LWB a < done | r[i] | s * a[i]) OD, LWB a) FI;
 
   { ---- conversions between the two, and a few whole-row enquiries ---- }
-  PUB PURE OP WIDEN = ([] INT a) [] REAL: at_real (DPAR FOR i FROM LWB a TO UPB a DO a[i] OD, LWB a);
-  PUB PURE OP ENTIER = ([] REAL a) [] INT: at_int (DPAR FOR i FROM LWB a TO UPB a DO ENTIER a[i] OD, LWB a);
-  PUB PURE OP ROUND = ([] REAL a) [] INT: at_int (DPAR FOR i FROM LWB a TO UPB a DO ROUND a[i] OD, LWB a);
-  PUB PURE OP ABS = ([] REAL a) [] REAL: at_real (DPAR FOR i FROM LWB a TO UPB a DO ABS a[i] OD, LWB a);
-  PUB PURE OP ABS = ([] INT a) [] INT: at_int (DPAR FOR i FROM LWB a TO UPB a DO ABS a[i] OD, LWB a);
+  PUB PURE OP WIDEN = ([] INT a) [] REAL:
+    IF [] REAL r = kernel_widen (a); ELEMS r > 0 THEN r ELSE at_real (DPAR FOR i FROM LWB a TO UPB a DO a[i] OD, LWB a) FI;
+  PUB PURE OP ENTIER = ([] REAL a) [] INT:
+    IF INT done := 0; [] INT r = (ELEMS a = 0 | LOC [1 : 0] INT | pa68_vec_real_to_int (1, a, done)); ELEMS a > 0 AND done = ELEMS a THEN r
+    ELIF done = 0 THEN at_int (DPAR FOR i FROM LWB a TO UPB a DO ENTIER a[i] OD, LWB a)
+    ELSE at_int (DPAR FOR i FROM LWB a TO UPB a DO (i - LWB a < done | r[i] | ENTIER a[i]) OD, LWB a) FI;
+  PUB PURE OP ROUND = ([] REAL a) [] INT:
+    IF INT done := 0; [] INT r = (ELEMS a = 0 | LOC [1 : 0] INT | pa68_vec_real_to_int (2, a, done)); ELEMS a > 0 AND done = ELEMS a THEN r
+    ELIF done = 0 THEN at_int (DPAR FOR i FROM LWB a TO UPB a DO ROUND a[i] OD, LWB a)
+    ELSE at_int (DPAR FOR i FROM LWB a TO UPB a DO (i - LWB a < done | r[i] | ROUND a[i]) OD, LWB a) FI;
+  PUB PURE OP ABS = ([] REAL a) [] REAL:
+    IF INT done := 0; [] REAL r = (ELEMS a = 0 | a | pa68_vec_real_monadic (12, a, done)); ELEMS a > 0 AND done = ELEMS a THEN r
+    ELIF done = 0 THEN at_real (DPAR FOR i FROM LWB a TO UPB a DO ABS a[i] OD, LWB a)
+    ELSE at_real (DPAR FOR i FROM LWB a TO UPB a DO (i - LWB a < done | r[i] | ABS a[i]) OD, LWB a) FI;
+  PUB PURE OP ABS = ([] INT a) [] INT:
+    IF INT done := 0; [] INT r = (ELEMS a = 0 | a | pa68_vec_int_monadic (12, a, done)); ELEMS a > 0 AND done = ELEMS a THEN r
+    ELIF done = 0 THEN at_int (DPAR FOR i FROM LWB a TO UPB a DO ABS a[i] OD, LWB a)
+    ELSE at_int (DPAR FOR i FROM LWB a TO UPB a DO (i - LWB a < done | r[i] | ABS a[i]) OD, LWB a) FI;
 
   SKIP
 FED

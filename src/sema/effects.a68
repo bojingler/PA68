@@ -626,13 +626,25 @@ DEF
     [1 : ndecls] INT text_of_param, param_ok;   # a parameter that may be lent a row: its routine text; 1 read in place so far, 2 not #
     FOR d TO ndecls DO text_of_param[d] := param_ok[d] := 0 OD;
     PROC is_text = (INT u) BOOL: (u > 0 | kind OF nodes[u] = nk_routine_text | FALSE);
+    # (X170c) a routine text of the standard prelude whose body is a vector kernel of the runtime (COMPILATION.kernel_hole)
+      reads the rows it is given where they stand, during the call, and keeps nothing of them: a row variable is lent
+      through it as through a pure text (the review of X170, F2: the leaves of PARALLEL hand their rows to the kernels) #
+    PROC kernel_text = (INT u) BOOL:
+      BEGIN INT b := first OF nodes[u]; BOOL k := FALSE;
+            WHILE (b > 0 | next OF nodes[b] /= 0 | FALSE) DO b := next OF nodes[b] OD;
+            IF (b > 0 | kind OF nodes[b] = nk_hole | FALSE) THEN
+              INT ch = first OF nodes[b];
+              k := (ch > 0 | (sym OF nodes[ch] > 0 | kernel_hole (symbols[sym OF nodes[ch]]) | FALSE) | FALSE)
+            FI;
+            k
+      END;
     FOR d TO ndecls DO
       INT dn = decl_node_of (d);
       IF dn > 0 THEN
         decl_of_node[dn] := d;
         IF kind OF nodes[dn] = nk_param THEN
           INT u = parent[dn];
-          IF (is_text (u) | body_kind[u] = body_pure AND NOT in_prelude (d) | FALSE) THEN
+          IF (is_text (u) | body_kind[u] = body_pure AND NOT in_prelude (d) OR (in_prelude (d) | kernel_text (u) | FALSE) | FALSE) THEN
             IF row_of_plain (mode OF decls[d]) THEN text_of_param[d] := u; param_ok[d] := 1 FI
           FI
         FI

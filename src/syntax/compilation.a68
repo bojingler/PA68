@@ -63,6 +63,31 @@ DEF
           OD;
           session
     END;
+  COMMENT (X170c) The vector kernels of the runtime (rt/c/pa68simd.c) are the bodies of routines of the standard prelude,
+    holes NEST PA68 whose names begin with vec, and they are the library's: what they yield depends on the processor,
+    the check set and the workers (a kernel declines where the library's loop must run), so that only the modules of
+    the installation's library may apply them, which run the loop where one declines (E-FFI-13 in the coercion
+    pass).  A unit is of the library where its file lies in the directory lib beside a unit of the standard
+    environment (DRIVER.link_texts names those directories here).  A kernel reads the rows it is given where they
+    stand, during the call, and keeps nothing of them: the effects pass lends a row variable through it (X83) COMMENT
+  PUB PROC kernel_hole = (STRING text) BOOL:   # the text of a hole NEST PA68 that is a kernel of the runtime #
+    (UPB text - LWB text < 3 | FALSE | text[LWB text] = "v" AND text[LWB text + 1] = "e" AND text[LWB text + 2] = "c" AND text[LWB text + 3] = " ");
+  PUB FLEX [1 : 0] STRING library_dirs;   # (PUB: under ga68 a module-level row reached by a routine of another module must be) #
+  PUB PROC set_library_dirs = ([] STRING dirs) VOID: library_dirs := dirs;
+  # whether the node n lies in a unit whose file lies in a directory of the library #
+  PUB PROC library_node = ([] Unit units, INT n) BOOL:
+    BEGIN BOOL found := FALSE;
+          FOR u FROM LWB units TO UPB units DO
+            IF n > node_base OF units[u] AND n <= node_base OF units[u] + node_count OF units[u] THEN
+              STRING name = name OF units[u];
+              FOR q FROM LWB library_dirs TO UPB library_dirs DO
+                STRING dir = library_dirs[q] + "/"; INT k = UPB dir - LWB dir;
+                IF (UPB name - LWB name > k | name[LWB name : LWB name + k] = dir | FALSE) THEN found := TRUE FI
+              OD
+            FI
+          OD;
+          found
+    END;
   # whether the node of a declaration (0: a declaration that has none) lies in a unit of the standard environment #
   PUB PROC in_environment = ([] Unit units, [] BOOL env, INT dn) BOOL:
     BEGIN BOOL found := dn <= 0;

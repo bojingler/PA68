@@ -1,0 +1,11 @@
+COMMENT the runtime's vector kernels (X170c) are not given a right operand of ROWS shorter than the left: the helper
+  declines it before a kernel reads behind its last element, and the parallel loop of ROWS fails at the first element
+  the right operand does not have, as it did before the kernels.  Ten integers and five COMMENT
+ACCESS ROWS
+BEGIN
+  [1 : 10] INT a; [1 : 5] INT b; FOR i TO 10 DO a[i] := i OD; FOR i TO 5 DO b[i] := 10 * i OD;
+  [] INT s = a[1 : 5] + b;
+  print ((whole (s[5], 0), new_line));
+  [] INT r = a + b;
+  print ((whole (r[1], 0), new_line))
+END

@@ -1,38 +1,38 @@
-routine 1922 program at 7:1: 0 parameters, 5 slots, parent 1
-  34941: enter
-  34942: closure PROC (INT) INT routine 1923 scope primal
-  34943: st [0:1] %34942
-  34944: closure PROC (INT) INT routine 1924 scope primal
-  34945: st [0:2] %34944
-  34946: loc REF PROC (INT) INT
-  34947: st [0:3] %34946
-  34948: ld PROC (INT) INT [0:1]
-  34949: assign REF PROC (INT) INT %34946 %34948
-  34950: const INT 4
-  34951: foreign INT labs (%34950)
-  34952: hole VOID blocking begin ()
-  34953: foreign INT labs (%34951)
-  34954: hole VOID blocking end ()
-  34955: st [0:4] %34953
-  34956: ld REF PROC (INT) INT [0:3]
-  34957: ld PROC (INT) INT [0:2]
-  34958: assign REF PROC (INT) INT %34956 %34957
-  34959: void %34958
-  34960: ld REF PROC (INT) INT [0:3]
-  34961: deref PROC (INT) INT %34960
-  34962: ld INT [0:4]
-  34963: call INT %34961 (%34962)
-  34964: st [0:5] %34963
-  34965: skip VOID
-  34966: leave
-  34967: ret
-routine 1923 routine at 8:28: 1 parameters, 1 slots, parent 1922, PROC (INT) INT
-  34968: ld INT [0:1]
-  34969: hole VOID blocking begin ()
-  34970: foreign INT labs (%34968)
-  34971: hole VOID blocking end ()
-  34972: ret %34970
-routine 1924 routine at 8:60: 1 parameters, 1 slots, parent 1922, PROC (INT) INT
-  34973: ld INT [0:1]
-  34974: foreign INT labs (%34973)
-  34975: ret %34974
+routine 1935 program at 7:1: 0 parameters, 5 slots, parent 1
+  35036: enter
+  35037: closure PROC (INT) INT routine 1936 scope primal
+  35038: st [0:1] %35037
+  35039: closure PROC (INT) INT routine 1937 scope primal
+  35040: st [0:2] %35039
+  35041: loc REF PROC (INT) INT
+  35042: st [0:3] %35041
+  35043: ld PROC (INT) INT [0:1]
+  35044: assign REF PROC (INT) INT %35041 %35043
+  35045: const INT 4
+  35046: foreign INT labs (%35045)
+  35047: hole VOID blocking begin ()
+  35048: foreign INT labs (%35046)
+  35049: hole VOID blocking end ()
+  35050: st [0:4] %35048
+  35051: ld REF PROC (INT) INT [0:3]
+  35052: ld PROC (INT) INT [0:2]
+  35053: assign REF PROC (INT) INT %35051 %35052
+  35054: void %35053
+  35055: ld REF PROC (INT) INT [0:3]
+  35056: deref PROC (INT) INT %35055
+  35057: ld INT [0:4]
+  35058: call INT %35056 (%35057)
+  35059: st [0:5] %35058
+  35060: skip VOID
+  35061: leave
+  35062: ret
+routine 1936 routine at 8:28: 1 parameters, 1 slots, parent 1935, PROC (INT) INT
+  35063: ld INT [0:1]
+  35064: hole VOID blocking begin ()
+  35065: foreign INT labs (%35063)
+  35066: hole VOID blocking end ()
+  35067: ret %35065
+routine 1937 routine at 8:60: 1 parameters, 1 slots, parent 1935, PROC (INT) INT
+  35068: ld INT [0:1]
+  35069: foreign INT labs (%35068)
+  35070: ret %35069

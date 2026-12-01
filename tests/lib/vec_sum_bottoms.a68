@@ -1,0 +1,15 @@
+COMMENT the runtime's vector kernels (X170c) keep the bottoms of the trees of sums a thread made last.  Four sums of
+  one thread fill them; the fifth, of 1201 elements, has nodes of 600 and 601 elements, whose bottoms must both be
+  looked up before either is made: the review of X170 (F1) found the bottom of 601 made into the slot that the
+  bottom of 600 still stood in, so that the nodes of 600 were summed as 601, and the last read the element behind
+  the row (here 1.0e300).  The sums are those of the library's tree on every engine COMMENT
+ACCESS PARALLEL
+BEGIN
+  [1 : 2000] REAL big;
+  FOR i TO 2000 DO big[i] := (i MOD 7 + 1) * 2.0 ** (i MOD 61 - 30) * (ODD i | -1.0 | 1.0) OD;
+  big[1202] := 1.0e300;
+  [] INT lengths = (600, 700, 800, 900, 1201, 1201, 600, 1500, 1025, 1100);
+  FOR k TO UPB lengths DO
+    print ((whole (lengths[k], 0), " ", float (sum_real (big[1 : lengths[k]]), 25, 17, 4), new_line))
+  OD
+END

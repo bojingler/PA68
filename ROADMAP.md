@@ -43,9 +43,7 @@ decision D105; the packages of 0.1.0 to 0.3.0 need x86-64-v3, the level the buil
 
 ### Release 0.4.0 (in work)
 
-- The runtime's vector kernels, chosen by the processor at run time and giving the bits of the scalar routines
-  (`ROWS`, `PARALLEL`'s sums, `KERNELS`); the runtime's C at `-O2` and the blanking of character rows (measured by
-  the cost hunt of 2026-11-29).
+- The runtime's C at `-O2` and the blanking of character rows (measured by the cost hunt of 2026-11-29).
 - Packed forms of map loops in the native emitter (SSE2, AVX2, AVX-512 by `--cpu`; `zen5` at full width), `REAL`
   values kept in vector registers where it pays.
 - The `VEC` layer: the collector's domains, allocation with the table of sites, attaching (`--vec`, `PA68_VEC`),
@@ -179,7 +177,14 @@ One to three lines each, what is open and where its details are. What has been d
 - A compiled session does not give the data stack back after an input that failed (six inputs with a local row of
   200 MB exhaust it); a row too large for the data stack or the system is the allocator's refusal, without a position.
 - The library and the prelude at the ends of the integers, for rows with elements: places beside a row's bounds
-  (`UPB s + 1`) are no integers for a row that ends at `max int`, so such a text cannot be written, read or associated.
+  (`UPB s + 1`) are no integers for a row that ends at `max int`, so such a text cannot be written, read or associated;
+  `KERNELS`'s `first_where` and `last_where` form `hi + 1` and `lo - 1` at such ends.
+- `ROUND` and `ENTIER` of a real beyond the integers fail on the stage-1 reference interpreter alone
+  (`F-integral-overflow`); elsewhere they yield the least integer, but the stage-0 reference interpreter's `ROUND` of
+  a large positive real the least but one, and the C path's `ENTIER` of a constant the value modulo 2^64.
+- The vector kernels (`doc/libraries.md`, "The runtime's vector kernels"): none for products of integers, `SHORT REAL`
+  rows and the AVX2 tree's bottom level; copies and fills stay the C library's; a long row at several workers goes to
+  the library's loop, natively too, where a kernel alone would be faster up to 2^19 elements at sixteen workers.
 - A program's start: the loader and the C library for an executable of 10 MB (0.4 ms where a C program takes 0.2), the
   program's own copy of the prelude (0.17 ms).
 - The runtime core's text routines: a comparison takes 52 ns where a C routine takes 25, a concatenation a quarter
@@ -198,6 +203,8 @@ One to three lines each, what is open and where its details are. What has been d
   tests with long rows are sized for it.
 - A build for x86-64-v3 or the baseline made here links the C toolchain's static helpers at x86-64-v3 (Ubuntu 26.04's
   `libgcc.a` and `libc`): such a build is made on a system of its level (the README, `doc/native.md`).
+- The stage-0 reference interpreter rounds `-0.49999999999999994` to -1; the compiled engines and the stage-1
+  interpreter give 0.
 
 ### Foreign interface (`spec/foreign_interface.md` section 12)
 

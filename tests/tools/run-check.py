@@ -91,6 +91,8 @@ def main():
         err_cmp = err.replace(path, os.path.basename(path))
         # a position inside a prelude is compared by the file alone: the generated prelude's lines move with every change to it
         err_cmp = re.sub(r"\S*/prelude/(\w+\.a68):\d+:\d+", r"\1", err_cmp)
+        # (X170c) and one inside a module of the library likewise (a failure the library's loop raises where a kernel declined)
+        err_cmp = re.sub(r"[^\s@]*/lib/(\w+\.a68):\d+:\d+", r"\1", err_cmp)
         bad_err = (err_cmp != want_err) if want_err is not None else any(": warning " not in l for l in err.splitlines())
         bad_left = want_left is not None and left != want_left
         failed = rc != want_rc or bad_err or (expected is not None and out != expected) or bad_left

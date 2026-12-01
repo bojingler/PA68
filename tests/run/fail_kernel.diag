@@ -1,0 +1,2 @@
+fail_kernel.a68:6:18: error E-FFI-13: pa68veccountchar is a vector kernel of the runtime, which only the modules of the library may apply
+fail_kernel.a68:7:44: error E-FFI-13: pa68vecfindchar is a vector kernel of the runtime, which only the modules of the library may apply

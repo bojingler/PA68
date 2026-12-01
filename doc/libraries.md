@@ -142,6 +142,179 @@ enabled the state of its registers (`xgetbv`'s XCR0: SSE and AVX for 2, the opma
 it. The runtime's vector kernels choose their form by it; the start check of a build (`rt/c/pa68start.c`) takes the
 same decision in (`rt/c/pa68isa.h`) and ends a program on a processor below the build's level (`doc/native.md`).
 
+## The runtime's vector kernels (X170)
+
+The library's routines that go over whole rows of plain values give that work to kernels of the runtime
+(`rt/c/pa68simd.c`), written in C over the C compiler's vector types: the leaves of the tree of `sum_real` and
+`sum_int` (`PARALLEL`), the element-wise operations and conversions of `ROWS`, and the pieces of `find_char`,
+`find_last_char` and `count_char` (`TEXTS`). Each kernel has three forms, the baseline's (SSE2), AVX2 and AVX-512,
+and the runtime takes the form of the processor's level once a process (`pa_x_isa_level` above; `PA68_ISA` lowers
+it). The routines reach them through holes of the runtime, which the standard prelude names `pa68_vec_...`
+(`rt/prelude/platform.a68`): the compiled engines call the kernels, the reference interpreter declines every call
+and so runs the library's own loops, which makes it the judge of the kernels.
+
+What a kernel yields is what the library's loop yields, bit for bit, at every level:
+
+- an element-wise operation of IEEE arithmetic gives the same bits in every lane width; no fused multiply-add is
+  formed and nothing sets flush-to-zero; a scalar operand is broadcast as it is (never as `s + 0`, which turns
+  `-0` into `+0`);
+- a sum of reals is the library's tree (of `n` elements the first `(n + 1) OVER 2` on the left): the nodes of
+  depth `D - 1` of a tree of `n` elements (`2^(D-1) < n <= 2^D`) hold one or two elements, node `t` two where the
+  reverse of `t`'s `D - 1` bits is below `n - 2^(D-1)`, and above them the tree is complete, so the kernel adds the
+  pairs of that level (AVX-512: eight nodes by two permutations of a window of sixteen elements, P6's form) and
+  then adjacent pairs level by level, the left operand left; never a sum across lanes in the order of the lanes;
+- a sum of integers is exact in any order where no addition of the tree can leave the integers (the magnitudes
+  bounded so); otherwise the tree is followed with every addition checked;
+- where the library's loop would fail under the program's check set (a real result that is not finite under the
+  real check, an integer that leaves the integers under `--check=overflow`), where a result's bits might not be the
+  loop's (a NaN, whose bits may depend on the order of two NaN operands), where a conversion's result is no integer,
+  and where an element-wise operation meets a row whose
+  elements do not lie side by side, the kernel declines: the loop then runs as before and fails, or not, at its
+  element, as the check set says; `ROWS` keeps its parallel loop for a long row at several workers (more than 2^15 elements at five workers and more, more than 2^19 at two to four: through C, at eight and sixteen workers, the loop's tasks did a row of 2^16 elements and more up to 1.6 times faster than a kernel alone (the C path gives no storage back, so that every result there is fresh storage, which the tasks take side by side), and at four workers a row of a million elements about as fast natively (a kernel's time 0.94 and 1.06 of the loop's in two tables); `plan/scratch/x170/bench/table_pol.py` against a build that gives every row to a kernel),
+  where the loop is the faster, and a leaf of `sum_real` of fewer than 32 elements is the library's loop
+  (`kernel_leaf` in `PARALLEL`: the kernel's call costs more than it saves there through C);
+- `ROUND` is half away from zero (D26) in every form: the part behind the point, `x - trunc x`, is exact, and the
+  integer next to `x` away from zero is taken where that part is a half or more; a result is converted only where
+  it lies in the integers;
+- the tasks are the same: `PARALLEL`'s halves above a leaf and `KERNELS`' blocks and leaves are as they were, and
+  a kernel works inside one of them. `ROWS` gives a row to one kernel where it gave it to a parallel loop, up to
+  the lengths above: its operations call nothing of the program's, so no program can tell the tasks it no
+  longer makes.
+
+`PA68_VEC_VERBOSE=1` makes the runtime say at its end how many calls its kernels took and declined
+and in which form (`pa68: vector kernels (form v4): N taken, M declined`); the reference interpreter says nothing. The figures, nanoseconds
+a call on this machine (Zen 5, AVX-512), natively with the optimiser (n) and through C (c), rows on the data
+stack's far end unless said, the least of two runs of three turns each, the build before X170 against X170c
+(`plan/scratch/x170/bench/table_c.py`):
+
+| routine | elements | n, 1 worker | n, 4 | n, 16 | C, 1 | C, 16 | heap, n, 1 | 16 bytes off, n, 1 |
+|---|---|---|---|---|---|---|---|---|
+| `sum_real` | 1 | 11 ns / 7 ns (0.59) | 7 ns / 7 ns (1.06) | 7 ns / 7 ns (1.06) | 11 ns / 11 ns (1.00) | 11 ns / 12 ns (1.10) | 6 ns / 6 ns (1.02) | 7 ns / 7 ns (1.00) |
+| `sum_real` | 16 | 110 ns / 72 ns (0.66) | 72 ns / 73 ns (1.01) | 72 ns / 77 ns (1.06) | 55 ns / 55 ns (1.00) | 56 ns / 52 ns (0.93) | 72 ns / 71 ns (0.99) | 72 ns / 72 ns (1.01) |
+| `sum_real` | 17 | 108 ns / 91 ns (0.84) | 89 ns / 93 ns (1.05) | 85 ns / 87 ns (1.02) | 49 ns / 50 ns (1.01) | 47 ns / 47 ns (1.00) | 90 ns / 92 ns (1.02) | 90 ns / 92 ns (1.02) |
+| `sum_real` | 31 | 108 ns / 111 ns (1.02) | 115 ns / 110 ns (0.96) | 105 ns / 105 ns (0.99) | 62 ns / 62 ns (0.99) | 59 ns / 59 ns (1.00) | 111 ns / 111 ns (1.00) | 109 ns / 111 ns (1.02) |
+| `sum_real` | 32 | 110 ns / 57 ns (0.52) | 117 ns / 56 ns (0.48) | 107 ns / 55 ns (0.52) | 63 ns / 46 ns (0.74) | 61 ns / 44 ns (0.72) | 111 ns / 57 ns (0.51) | 110 ns / 60 ns (0.54) |
+| `sum_real` | 64 | 168 ns / 64 ns (0.38) | 179 ns / 61 ns (0.34) | 160 ns / 61 ns (0.38) | 98 ns / 56 ns (0.57) | 96 ns / 52 ns (0.55) | 169 ns / 62 ns (0.37) | 168 ns / 63 ns (0.37) |
+| `sum_real` | 1024 | 1938 ns / 202 ns (0.10) | 2043 ns / 200 ns (0.10) | 1840 ns / 188 ns (0.10) | 1089 ns / 192 ns (0.18) | 1127 ns / 183 ns (0.16) | 1948 ns / 199 ns (0.10) | 1928 ns / 201 ns (0.10) |
+| `sum_real` | 16384 | 30 µs / 2546 ns (0.08) | 31 µs / 2537 ns (0.08) | 29 µs / 2421 ns (0.08) | 17 µs / 2529 ns (0.15) | 18 µs / 2419 ns (0.14) | 30 µs / 2536 ns (0.08) | 30 µs / 2627 ns (0.09) |
+| `sum_real` | 16385 | 34 µs / 3302 ns (0.10) | 21 µs / 5571 ns (0.27) | 20 µs / 5172 ns (0.26) | 20 µs / 3143 ns (0.16) | 11 µs / 2527 ns (0.22) | 34 µs / 3233 ns (0.10) | 34 µs / 3163 ns (0.09) |
+| `sum_real` | 1048576 | 1958 µs / 214 µs (0.11) | 591 µs / 109 µs (0.18) | 215 µs / 87 µs (0.40) | 1903 µs / 212 µs (0.11) | 218 µs / 78 µs (0.36) | 1963 µs / 216 µs (0.11) | 1964 µs / 216 µs (0.11) |
+| `sum_int` | 1 | 6 ns / 7 ns (1.08) | 7 ns / 7 ns (1.01) | 7 ns / 7 ns (1.00) | 8 ns / 8 ns (0.97) | 8 ns / 8 ns (1.00) | 7 ns / 7 ns (1.02) | 6 ns / 6 ns (1.02) |
+| `sum_int` | 16 | 49 ns / 50 ns (1.03) | 50 ns / 52 ns (1.04) | 52 ns / 52 ns (1.00) | 40 ns / 39 ns (0.99) | 40 ns / 39 ns (1.00) | 52 ns / 51 ns (0.98) | 49 ns / 49 ns (1.00) |
+| `sum_int` | 17 | 75 ns / 22 ns (0.30) | 74 ns / 24 ns (0.32) | 78 ns / 24 ns (0.31) | 44 ns / 24 ns (0.56) | 44 ns / 24 ns (0.54) | 80 ns / 24 ns (0.30) | 74 ns / 22 ns (0.30) |
+| `sum_int` | 31 | 88 ns / 23 ns (0.26) | 87 ns / 23 ns (0.27) | 94 ns / 25 ns (0.27) | 51 ns / 26 ns (0.52) | 51 ns / 26 ns (0.51) | 93 ns / 24 ns (0.26) | 88 ns / 23 ns (0.26) |
+| `sum_int` | 32 | 89 ns / 23 ns (0.26) | 88 ns / 23 ns (0.26) | 95 ns / 25 ns (0.26) | 51 ns / 26 ns (0.51) | 51 ns / 25 ns (0.49) | 89 ns / 24 ns (0.27) | 89 ns / 22 ns (0.25) |
+| `sum_int` | 64 | 136 ns / 25 ns (0.18) | 136 ns / 26 ns (0.19) | 146 ns / 27 ns (0.18) | 78 ns / 27 ns (0.35) | 76 ns / 27 ns (0.36) | 138 ns / 24 ns (0.17) | 136 ns / 24 ns (0.17) |
+| `sum_int` | 1024 | 1553 ns / 92 ns (0.06) | 1543 ns / 99 ns (0.06) | 1657 ns / 98 ns (0.06) | 811 ns / 100 ns (0.12) | 792 ns / 99 ns (0.12) | 1540 ns / 92 ns (0.06) | 1533 ns / 91 ns (0.06) |
+| `sum_int` | 16384 | 24 µs / 1210 ns (0.05) | 24 µs / 1304 ns (0.05) | 26 µs / 1320 ns (0.05) | 13 µs / 1304 ns (0.10) | 12 µs / 1298 ns (0.10) | 24 µs / 1214 ns (0.05) | 24 µs / 1212 ns (0.05) |
+| `sum_int` | 16385 | 28 µs / 1752 ns (0.06) | 19 µs / 1940 ns (0.10) | 18 µs / 4522 ns (0.26) | 16 µs / 1829 ns (0.12) | 11 µs / 3918 ns (0.35) | 28 µs / 1785 ns (0.06) | 28 µs / 1770 ns (0.06) |
+| `sum_int` | 1048576 | 1556 µs / 122 µs (0.08) | 469 µs / 69 µs (0.15) | 176 µs / 75 µs (0.42) | 1875 µs / 123 µs (0.07) | 186 µs / 69 µs (0.37) | 1671 µs / 110 µs (0.07) | 1555 µs / 112 µs (0.07) |
+| `add_real` | 1 | 221 ns / 31 ns (0.14) | 257 ns / 32 ns (0.12) | 259 ns / 32 ns (0.12) | 282 ns / 24 ns (0.08) | 320 ns / 25 ns (0.08) | 236 ns / 29 ns (0.12) | 228 ns / 29 ns (0.13) |
+| `add_real` | 16 | 287 ns / 36 ns (0.13) | 351 ns / 36 ns (0.10) | 346 ns / 37 ns (0.11) | 423 ns / 55 ns (0.13) | 503 ns / 55 ns (0.11) | 275 ns / 34 ns (0.12) | 291 ns / 34 ns (0.12) |
+| `add_real` | 17 | 292 ns / 37 ns (0.13) | 351 ns / 37 ns (0.10) | 349 ns / 37 ns (0.11) | 429 ns / 56 ns (0.13) | 495 ns / 56 ns (0.11) | 272 ns / 34 ns (0.13) | 272 ns / 34 ns (0.13) |
+| `add_real` | 1024 | 3587 ns / 200 ns (0.06) | 4087 ns / 201 ns (0.05) | 4139 ns / 206 ns (0.05) | 9468 ns / 2082 ns (0.22) | 9959 ns / 1912 ns (0.19) | 3298 ns / 183 ns (0.06) | 3293 ns / 185 ns (0.06) |
+| `add_real` | 16384 | 55 µs / 3266 ns (0.06) | 59 µs / 3246 ns (0.06) | 58 µs / 3163 ns (0.05) | 138 µs / 24 µs (0.17) | 45 µs / 21 µs (0.48) | 52 µs / 2824 ns (0.05) | 53 µs / 2901 ns (0.05) |
+| `add_real` | 65536 | 217 µs / 21 µs (0.10) | 84 µs / 21 µs (0.25) | 76 µs / 74 µs (0.98) | 551 µs / 93 µs (0.17) | 115 µs / 100 µs (0.87) | 197 µs / 18 µs (0.09) | 199 µs / 18 µs (0.09) |
+| `add_real` | 1048576 | 3853 µs / 790 µs (0.21) | 1127 µs / 1121 µs (0.99) | 646 µs / 513 µs (0.79) | 7835 µs / 696 µs (0.09) | 784 µs / 761 µs (0.97) | 3552 µs / 646 µs (0.18) | 3521 µs / 676 µs (0.19) |
+| `scale_real` | 1 | 214 ns / 29 ns (0.13) | 257 ns / 30 ns (0.12) | 260 ns / 30 ns (0.12) | 275 ns / 23 ns (0.08) | 275 ns / 22 ns (0.08) | 214 ns / 28 ns (0.13) | 215 ns / 28 ns (0.13) |
+| `scale_real` | 16 | 232 ns / 34 ns (0.14) | 316 ns / 36 ns (0.11) | 321 ns / 36 ns (0.11) | 408 ns / 52 ns (0.13) | 426 ns / 51 ns (0.12) | 234 ns / 33 ns (0.14) | 238 ns / 33 ns (0.14) |
+| `scale_real` | 17 | 233 ns / 34 ns (0.15) | 320 ns / 37 ns (0.12) | 326 ns / 37 ns (0.11) | 412 ns / 50 ns (0.12) | 447 ns / 46 ns (0.10) | 235 ns / 34 ns (0.15) | 239 ns / 34 ns (0.14) |
+| `scale_real` | 1024 | 2145 ns / 177 ns (0.08) | 2715 ns / 208 ns (0.08) | 2589 ns / 196 ns (0.08) | 9007 ns / 1839 ns (0.20) | 8883 ns / 1851 ns (0.21) | 2038 ns / 177 ns (0.09) | 2149 ns / 175 ns (0.08) |
+| `scale_real` | 16384 | 31 µs / 2503 ns (0.08) | 37 µs / 3139 ns (0.09) | 37 µs / 2802 ns (0.08) | 131 µs / 23 µs (0.17) | 40 µs / 23 µs (0.58) | 29 µs / 2521 ns (0.09) | 31 µs / 2478 ns (0.08) |
+| `scale_real` | 65536 | 124 µs / 13 µs (0.11) | 71 µs / 16 µs (0.22) | 57 µs / 63 µs (1.10) | 510 µs / 90 µs (0.18) | 103 µs / 112 µs (1.08) | 118 µs / 11 µs (0.10) | 124 µs / 14 µs (0.11) |
+| `scale_real` | 1048576 | 2283 µs / 564 µs (0.25) | 858 µs / 787 µs (0.92) | 771 µs / 513 µs (0.67) | 7346 µs / 546 µs (0.07) | 747 µs / 755 µs (1.01) | 2190 µs / 557 µs (0.25) | 2284 µs / 520 µs (0.23) |
+| `mul_real` | 1 | 222 ns / 29 ns (0.13) | 224 ns / 29 ns (0.13) | 238 ns / 31 ns (0.13) | 283 ns / 24 ns (0.09) | 324 ns / 23 ns (0.07) | 234 ns / 32 ns (0.14) | 248 ns / 31 ns (0.12) |
+| `mul_real` | 16 | 267 ns / 34 ns (0.13) | 302 ns / 32 ns (0.11) | 303 ns / 36 ns (0.12) | 421 ns / 54 ns (0.13) | 493 ns / 51 ns (0.10) | 283 ns / 36 ns (0.13) | 290 ns / 36 ns (0.12) |
+| `mul_real` | 17 | 270 ns / 34 ns (0.13) | 306 ns / 33 ns (0.11) | 307 ns / 37 ns (0.12) | 424 ns / 52 ns (0.12) | 502 ns / 59 ns (0.12) | 288 ns / 37 ns (0.13) | 293 ns / 37 ns (0.13) |
+| `mul_real` | 1024 | 3294 ns / 179 ns (0.05) | 3566 ns / 180 ns (0.05) | 3546 ns / 191 ns (0.05) | 9634 ns / 1919 ns (0.20) | 10 µs / 2042 ns (0.20) | 3564 ns / 193 ns (0.05) | 3787 ns / 192 ns (0.05) |
+| `mul_real` | 16384 | 49 µs / 2797 ns (0.06) | 51 µs / 3431 ns (0.07) | 52 µs / 3082 ns (0.06) | 141 µs / 22 µs (0.16) | 47 µs / 24 µs (0.51) | 54 µs / 3153 ns (0.06) | 56 µs / 2810 ns (0.05) |
+| `mul_real` | 65536 | 196 µs / 17 µs (0.09) | 79 µs / 18 µs (0.23) | 94 µs / 70 µs (0.74) | 559 µs / 89 µs (0.16) | 111 µs / 104 µs (0.93) | 218 µs / 18 µs (0.08) | 212 µs / 18 µs (0.09) |
+| `mul_real` | 1048576 | 3496 µs / 679 µs (0.19) | 1026 µs / 992 µs (0.97) | 521 µs / 569 µs (1.09) | 8081 µs / 806 µs (0.10) | 766 µs / 755 µs (0.99) | 3731 µs / 742 µs (0.20) | 3734 µs / 730 µs (0.20) |
+| `neg_real` | 1 | 216 ns / 28 ns (0.13) | 224 ns / 28 ns (0.12) | 222 ns / 30 ns (0.13) | 244 ns / 23 ns (0.09) | 299 ns / 23 ns (0.08) | 212 ns / 30 ns (0.14) | 211 ns / 27 ns (0.13) |
+| `neg_real` | 16 | 236 ns / 33 ns (0.14) | 275 ns / 31 ns (0.11) | 276 ns / 32 ns (0.11) | 370 ns / 52 ns (0.14) | 476 ns / 52 ns (0.11) | 236 ns / 33 ns (0.14) | 233 ns / 33 ns (0.14) |
+| `neg_real` | 17 | 236 ns / 34 ns (0.14) | 277 ns / 32 ns (0.11) | 278 ns / 32 ns (0.12) | 383 ns / 52 ns (0.13) | 479 ns / 50 ns (0.11) | 236 ns / 34 ns (0.14) | 236 ns / 34 ns (0.14) |
+| `neg_real` | 1024 | 1994 ns / 170 ns (0.09) | 2213 ns / 167 ns (0.08) | 2137 ns / 168 ns (0.08) | 8463 ns / 1967 ns (0.23) | 9564 ns / 2080 ns (0.22) | 1993 ns / 174 ns (0.09) | 1996 ns / 173 ns (0.09) |
+| `neg_real` | 16384 | 29 µs / 2502 ns (0.09) | 31 µs / 2836 ns (0.09) | 32 µs / 2502 ns (0.08) | 125 µs / 21 µs (0.17) | 40 µs / 20 µs (0.51) | 29 µs / 2384 ns (0.08) | 29 µs / 2402 ns (0.08) |
+| `neg_real` | 65536 | 116 µs / 13 µs (0.11) | 54 µs / 13 µs (0.23) | 63 µs / 60 µs (0.95) | 490 µs / 82 µs (0.17) | 104 µs / 102 µs (0.98) | 122 µs / 11 µs (0.09) | 115 µs / 13 µs (0.11) |
+| `neg_real` | 1048576 | 2249 µs / 537 µs (0.24) | 741 µs / 858 µs (1.16) | 498 µs / 574 µs (1.15) | 7112 µs / 578 µs (0.08) | 764 µs / 735 µs (0.96) | 2137 µs / 562 µs (0.26) | 2116 µs / 529 µs (0.25) |
+| `add_int` | 1 | 218 ns / 29 ns (0.13) | 225 ns / 28 ns (0.13) | 229 ns / 28 ns (0.12) | 274 ns / 22 ns (0.08) | 338 ns / 24 ns (0.07) | 220 ns / 31 ns (0.14) | 238 ns / 32 ns (0.13) |
+| `add_int` | 16 | 262 ns / 32 ns (0.12) | 305 ns / 30 ns (0.10) | 304 ns / 30 ns (0.10) | 400 ns / 47 ns (0.12) | 508 ns / 53 ns (0.10) | 281 ns / 34 ns (0.12) | 283 ns / 34 ns (0.12) |
+| `add_int` | 17 | 266 ns / 33 ns (0.12) | 307 ns / 31 ns (0.10) | 307 ns / 31 ns (0.10) | 406 ns / 47 ns (0.12) | 520 ns / 51 ns (0.10) | 284 ns / 35 ns (0.12) | 285 ns / 36 ns (0.12) |
+| `add_int` | 1024 | 3128 ns / 193 ns (0.06) | 3452 ns / 186 ns (0.05) | 3304 ns / 185 ns (0.06) | 8696 ns / 1852 ns (0.21) | 9734 ns / 2087 ns (0.21) | 3420 ns / 210 ns (0.06) | 3354 ns / 214 ns (0.06) |
+| `add_int` | 16384 | 46 µs / 2792 ns (0.06) | 48 µs / 3335 ns (0.07) | 48 µs / 3309 ns (0.07) | 126 µs / 21 µs (0.17) | 43 µs / 23 µs (0.55) | 51 µs / 3062 ns (0.06) | 51 µs / 3121 ns (0.06) |
+| `add_int` | 65536 | 183 µs / 18 µs (0.10) | 92 µs / 19 µs (0.20) | 78 µs / 79 µs (1.01) | 504 µs / 80 µs (0.16) | 110 µs / 105 µs (0.95) | 205 µs / 18 µs (0.09) | 208 µs / 20 µs (0.10) |
+| `add_int` | 1048576 | 3264 µs / 684 µs (0.21) | 969 µs / 1038 µs (1.07) | 584 µs / 655 µs (1.12) | 7294 µs / 673 µs (0.09) | 752 µs / 797 µs (1.06) | 3511 µs / 705 µs (0.20) | 3530 µs / 753 µs (0.21) |
+| `mul_int` | 1 | 234 ns / 30 ns (0.13) | 256 ns / 29 ns (0.11) | 226 ns / 34 ns (0.15) | 262 ns / 23 ns (0.09) | 285 ns / 24 ns (0.09) | 238 ns / 30 ns (0.13) | 234 ns / 28 ns (0.12) |
+| `mul_int` | 16 | 285 ns / 37 ns (0.13) | 344 ns / 32 ns (0.09) | 301 ns / 34 ns (0.11) | 388 ns / 51 ns (0.13) | 428 ns / 57 ns (0.13) | 289 ns / 37 ns (0.13) | 264 ns / 34 ns (0.13) |
+| `mul_int` | 17 | 288 ns / 37 ns (0.13) | 345 ns / 33 ns (0.09) | 308 ns / 35 ns (0.11) | 408 ns / 51 ns (0.13) | 439 ns / 61 ns (0.14) | 290 ns / 38 ns (0.13) | 266 ns / 35 ns (0.13) |
+| `mul_int` | 1024 | 3636 ns / 679 ns (0.19) | 3662 ns / 508 ns (0.14) | 3429 ns / 645 ns (0.19) | 8738 ns / 2369 ns (0.27) | 8313 ns / 2596 ns (0.31) | 3704 ns / 723 ns (0.20) | 3132 ns / 630 ns (0.20) |
+| `mul_int` | 16384 | 53 µs / 11 µs (0.20) | 49 µs / 7779 ns (0.16) | 49 µs / 9639 ns (0.19) | 127 µs / 30 µs (0.23) | 47 µs / 29 µs (0.62) | 54 µs / 11 µs (0.20) | 47 µs / 9656 ns (0.21) |
+| `mul_int` | 65536 | 202 µs / 46 µs (0.23) | 74 µs / 32 µs (0.44) | 72 µs / 71 µs (0.99) | 510 µs / 117 µs (0.23) | 111 µs / 106 µs (0.95) | 208 µs / 43 µs (0.21) | 187 µs / 40 µs (0.21) |
+| `mul_int` | 1048576 | 3606 µs / 1042 µs (0.29) | 981 µs / 986 µs (1.01) | 485 µs / 510 µs (1.05) | 7316 µs / 973 µs (0.13) | 764 µs / 781 µs (1.02) | 3620 µs / 1150 µs (0.32) | 3415 µs / 1029 µs (0.30) |
+| `widen` | 1 | 212 ns / 25 ns (0.12) | 218 ns / 25 ns (0.12) | 221 ns / 27 ns (0.12) | 240 ns / 20 ns (0.08) | 266 ns / 19 ns (0.07) | 210 ns / 25 ns (0.12) | 213 ns / 25 ns (0.12) |
+| `widen` | 16 | 232 ns / 27 ns (0.12) | 273 ns / 27 ns (0.10) | 274 ns / 26 ns (0.09) | 360 ns / 44 ns (0.12) | 403 ns / 42 ns (0.11) | 231 ns / 27 ns (0.12) | 234 ns / 28 ns (0.12) |
+| `widen` | 17 | 232 ns / 28 ns (0.12) | 274 ns / 27 ns (0.10) | 278 ns / 26 ns (0.09) | 367 ns / 43 ns (0.12) | 409 ns / 44 ns (0.11) | 233 ns / 28 ns (0.12) | 235 ns / 28 ns (0.12) |
+| `widen` | 1024 | 1815 ns / 162 ns (0.09) | 1892 ns / 152 ns (0.08) | 1946 ns / 155 ns (0.08) | 8178 ns / 1710 ns (0.21) | 8178 ns / 1833 ns (0.22) | 1816 ns / 162 ns (0.09) | 1816 ns / 165 ns (0.09) |
+| `widen` | 16384 | 26 µs / 2373 ns (0.09) | 26 µs / 2438 ns (0.09) | 26 µs / 2672 ns (0.10) | 118 µs / 19 µs (0.16) | 43 µs / 22 µs (0.52) | 26 µs / 2352 ns (0.09) | 26 µs / 2356 ns (0.09) |
+| `widen` | 65536 | 103 µs / 12 µs (0.12) | 64 µs / 12 µs (0.19) | 65 µs / 65 µs (1.00) | 472 µs / 74 µs (0.16) | 89 µs / 104 µs (1.17) | 103 µs / 12 µs (0.11) | 103 µs / 12 µs (0.12) |
+| `widen` | 1048576 | 1929 µs / 551 µs (0.29) | 608 µs / 705 µs (1.16) | 622 µs / 549 µs (0.88) | 6885 µs / 537 µs (0.08) | 744 µs / 744 µs (1.00) | 1948 µs / 579 µs (0.30) | 1943 µs / 588 µs (0.30) |
+| `round` | 1 | 211 ns / 26 ns (0.12) | 235 ns / 26 ns (0.11) | 224 ns / 28 ns (0.12) | 242 ns / 22 ns (0.09) | 277 ns / 21 ns (0.08) | 210 ns / 26 ns (0.12) | 213 ns / 26 ns (0.12) |
+| `round` | 16 | 247 ns / 28 ns (0.11) | 288 ns / 27 ns (0.09) | 288 ns / 27 ns (0.09) | 385 ns / 46 ns (0.12) | 434 ns / 45 ns (0.10) | 247 ns / 29 ns (0.12) | 244 ns / 29 ns (0.12) |
+| `round` | 17 | 249 ns / 31 ns (0.12) | 291 ns / 28 ns (0.10) | 290 ns / 29 ns (0.10) | 391 ns / 49 ns (0.12) | 440 ns / 46 ns (0.10) | 249 ns / 31 ns (0.12) | 246 ns / 31 ns (0.12) |
+| `round` | 1024 | 2948 ns / 258 ns (0.09) | 2993 ns / 229 ns (0.08) | 2995 ns / 230 ns (0.08) | 9287 ns / 1945 ns (0.21) | 9352 ns / 2158 ns (0.23) | 3002 ns / 257 ns (0.09) | 2954 ns / 260 ns (0.09) |
+| `round` | 16384 | 44 µs / 3664 ns (0.08) | 43 µs / 3378 ns (0.08) | 43 µs / 3351 ns (0.08) | 134 µs / 23 µs (0.17) | 46 µs / 24 µs (0.53) | 45 µs / 3602 ns (0.08) | 44 µs / 3602 ns (0.08) |
+| `round` | 65536 | 176 µs / 15 µs (0.08) | 88 µs / 15 µs (0.17) | 77 µs / 77 µs (1.01) | 538 µs / 89 µs (0.16) | 103 µs / 113 µs (1.10) | 176 µs / 14 µs (0.08) | 177 µs / 15 µs (0.08) |
+| `round` | 1048576 | 3107 µs / 617 µs (0.20) | 931 µs / 953 µs (1.02) | 553 µs / 616 µs (1.11) | 7706 µs / 582 µs (0.08) | 810 µs / 854 µs (1.05) | 3108 µs / 599 µs (0.19) | 3108 µs / 572 µs (0.18) |
+| `find_char` | 1 | 32 ns / 8 ns (0.24) | 33 ns / 8 ns (0.24) | 35 ns / 8 ns (0.22) | 62 ns / 3 ns (0.04) | 68 ns / 3 ns (0.04) | 35 ns / 8 ns (0.23) | 32 ns / 8 ns (0.24) |
+| `find_char` | 16 | 62 ns / 41 ns (0.66) | 61 ns / 39 ns (0.64) | 59 ns / 38 ns (0.65) | 182 ns / 63 ns (0.34) | 170 ns / 64 ns (0.38) | 63 ns / 41 ns (0.65) | 62 ns / 40 ns (0.65) |
+| `find_char` | 17 | 64 ns / 41 ns (0.64) | 62 ns / 39 ns (0.62) | 60 ns / 38 ns (0.63) | 189 ns / 64 ns (0.34) | 171 ns / 64 ns (0.38) | 65 ns / 43 ns (0.66) | 64 ns / 41 ns (0.63) |
+| `find_char` | 1024 | 2038 ns / 58 ns (0.03) | 1907 ns / 54 ns (0.03) | 1918 ns / 52 ns (0.03) | 6378 ns / 76 ns (0.01) | 5991 ns / 76 ns (0.01) | 2038 ns / 60 ns (0.03) | 2036 ns / 56 ns (0.03) |
+| `find_char` | 12288 | 24 µs / 334 ns (0.01) | 23 µs / 306 ns (0.01) | 23 µs / 318 ns (0.01) | 76 µs / 314 ns (0.00) | 71 µs / 321 ns (0.00) | 26 µs / 346 ns (0.01) | 24 µs / 303 ns (0.01) |
+| `find_char` | 12289 | 24 µs / 365 ns (0.02) | 23 µs / 338 ns (0.01) | 23 µs / 340 ns (0.02) | 76 µs / 328 ns (0.00) | 79 µs / 332 ns (0.00) | 26 µs / 377 ns (0.01) | 24 µs / 328 ns (0.01) |
+| `find_char` | 16384 | 32 µs / 460 ns (0.01) | 30 µs / 456 ns (0.02) | 30 µs / 448 ns (0.01) | 101 µs / 418 ns (0.00) | 96 µs / 430 ns (0.00) | 32 µs / 451 ns (0.01) | 32 µs / 427 ns (0.01) |
+| `find_char` | 1048576 | 2048 µs / 33 µs (0.02) | 764 µs / 35 µs (0.05) | 503 µs / 35 µs (0.07) | 6658 µs / 32 µs (0.00) | 1142 µs / 33 µs (0.03) | 2194 µs / 34 µs (0.02) | 2046 µs / 33 µs (0.02) |
+| `find_last_char` | 1 | 32 ns / 9 ns (0.27) | 35 ns / 8 ns (0.23) | 35 ns / 8 ns (0.23) | 62 ns / 3 ns (0.05) | 79 ns / 4 ns (0.05) | 39 ns / 10 ns (0.25) | 32 ns / 8 ns (0.25) |
+| `find_last_char` | 16 | 64 ns / 42 ns (0.65) | 69 ns / 42 ns (0.61) | 61 ns / 39 ns (0.64) | 178 ns / 61 ns (0.34) | 168 ns / 74 ns (0.44) | 79 ns / 48 ns (0.61) | 64 ns / 39 ns (0.61) |
+| `find_last_char` | 17 | 71 ns / 42 ns (0.60) | 72 ns / 42 ns (0.58) | 63 ns / 39 ns (0.62) | 184 ns / 61 ns (0.33) | 174 ns / 75 ns (0.43) | 81 ns / 48 ns (0.59) | 66 ns / 39 ns (0.59) |
+| `find_last_char` | 1024 | 2401 ns / 55 ns (0.02) | 2409 ns / 57 ns (0.02) | 2100 ns / 54 ns (0.03) | 6369 ns / 78 ns (0.01) | 5957 ns / 91 ns (0.02) | 2746 ns / 65 ns (0.02) | 2242 ns / 54 ns (0.02) |
+| `find_last_char` | 12288 | 28 µs / 323 ns (0.01) | 28 µs / 323 ns (0.01) | 25 µs / 296 ns (0.01) | 76 µs / 340 ns (0.00) | 71 µs / 396 ns (0.01) | 32 µs / 389 ns (0.01) | 26 µs / 327 ns (0.01) |
+| `find_last_char` | 12289 | 28 µs / 363 ns (0.01) | 27 µs / 360 ns (0.01) | 25 µs / 334 ns (0.01) | 76 µs / 354 ns (0.00) | 71 µs / 417 ns (0.01) | 32 µs / 436 ns (0.01) | 26 µs / 363 ns (0.01) |
+| `find_last_char` | 16384 | 38 µs / 451 ns (0.01) | 37 µs / 447 ns (0.01) | 33 µs / 437 ns (0.01) | 101 µs / 454 ns (0.00) | 94 µs / 537 ns (0.01) | 43 µs / 516 ns (0.01) | 35 µs / 455 ns (0.01) |
+| `find_last_char` | 1048576 | 2419 µs / 35 µs (0.01) | 816 µs / 38 µs (0.05) | 543 µs / 34 µs (0.06) | 6655 µs / 33 µs (0.00) | 1181 µs / 42 µs (0.04) | 2760 µs / 39 µs (0.01) | 2255 µs / 33 µs (0.01) |
+| `count_char` | 1 | 28 ns / 7 ns (0.25) | 28 ns / 7 ns (0.25) | 28 ns / 7 ns (0.25) | 54 ns / 4 ns (0.07) | 57 ns / 5 ns (0.08) | 30 ns / 9 ns (0.28) | 28 ns / 7 ns (0.25) |
+| `count_char` | 16 | 60 ns / 38 ns (0.64) | 56 ns / 36 ns (0.65) | 56 ns / 36 ns (0.64) | 165 ns / 55 ns (0.33) | 155 ns / 56 ns (0.36) | 65 ns / 47 ns (0.73) | 59 ns / 39 ns (0.66) |
+| `count_char` | 17 | 62 ns / 38 ns (0.62) | 58 ns / 37 ns (0.63) | 59 ns / 36 ns (0.62) | 171 ns / 55 ns (0.32) | 162 ns / 59 ns (0.36) | 67 ns / 47 ns (0.70) | 61 ns / 39 ns (0.64) |
+| `count_char` | 1024 | 2092 ns / 58 ns (0.03) | 1965 ns / 55 ns (0.03) | 1969 ns / 55 ns (0.03) | 6352 ns / 79 ns (0.01) | 5960 ns / 75 ns (0.01) | 2573 ns / 71 ns (0.03) | 2087 ns / 58 ns (0.03) |
+| `count_char` | 12288 | 25 µs / 363 ns (0.01) | 23 µs / 341 ns (0.01) | 23 µs / 345 ns (0.01) | 76 µs / 423 ns (0.01) | 71 µs / 418 ns (0.01) | 30 µs / 448 ns (0.01) | 25 µs / 364 ns (0.01) |
+| `count_char` | 12289 | 25 µs / 682 ns (0.03) | 24 µs / 720 ns (0.03) | 24 µs / 726 ns (0.03) | 78 µs / 733 ns (0.01) | 73 µs / 813 ns (0.01) | 31 µs / 741 ns (0.02) | 25 µs / 682 ns (0.03) |
+| `count_char` | 16384 | 33 µs / 703 ns (0.02) | 31 µs / 723 ns (0.02) | 31 µs / 738 ns (0.02) | 104 µs / 831 ns (0.01) | 94 µs / 927 ns (0.01) | 44 µs / 918 ns (0.02) | 33 µs / 704 ns (0.02) |
+| `count_char` | 1048576 | 2100 µs / 32 µs (0.02) | 563 µs / 32 µs (0.06) | 214 µs / 32 µs (0.15) | 6660 µs / 34 µs (0.01) | 571 µs / 36 µs (0.06) | 2573 µs / 38 µs (0.01) | 2101 µs / 32 µs (0.02) |
+
+At one worker natively a sum of a million reals takes 0.21 ms for 1.96 and one of a million integers 0.12 ms for 1.56,
+`x + y` of two rows of a million reals 0.79 ms for 3.85 and of 1024 elements 0.20 µs for 3.6, a search or a count of one
+character in a million characters 32 to 35 µs for 2.0 to 2.4 ms; one element of `ROWS` costs 25 to 31 ns where the
+parallel loop cost 210 to 290, and through C 20 to 24 for 240 to 280. Where no kernel is called (the sums of at most 16
+elements, the leaves of `sum_real` from 17 to 31 elements, the rows the rule gives to the loop) the cells show the
+spread of such tables on this machine: the same code placed otherwise in another program (a sum of one element took 7
+or 11 ns on the build before, by the other text of its program) and, at four and sixteen workers, runs on other
+processors (the loop's own cells between 0.67 and 1.17).
+What was left out, with its figure: the copies and fills of the runtime (the long copy's slab loop with SSE2's streaming stores, the C library's memcpy and memset elsewhere: SSE2's, AVX2's and AVX-512's streaming stores copy slabs of 1 and 4 MiB within 2 % of each other at one, four and sixteen threads, 51, 200 and 220 GB/s summed, and only slabs of 16 MiB at sixteen threads gain with AVX-512, 189 GB/s for 163: `plan/scratch/x170/bench/slab.c`); natively, a kernel alone for the longer rows at many workers (it is faster there up to 2^19 elements at sixteen workers, but the helpers serve both paths alike, and through C the loop is the faster from 2^16 on); a vector form of the products of integers (each is checked by `__builtin_mul_overflow`, 0.6 ns an element at one worker); operations on SHORT REAL rows (ROWS has none); a vector form of the AVX2 tree's bottom level (its scalar form adds a leaf at 0.4 ns an element, the AVX-512 one at 0.15).
+
+Where a check is off, what the loop would not fail on is the loop's own result, and the kernel's is the same: a
+wrapped integer (two's complement in every lane and in the loop; a sum of integers in any order wraps to the
+tree's) and an infinity (IEEE's): such a call is taken (the review of X170 timed a wrapping product of a million
+elements, declined and done again by the loop, at 1.43 times the loop's time). Where the kernel declines, an
+element-wise kernel stops at the first chunk of 4096 elements the loop must do and says how far it went; the loop
+of `ROWS` runs over the whole row as it did, so that a failure is named by the same iteration, and takes the
+elements the kernel has done. The kernels are the library's: a
+program that applies `pa68_vec_...` itself is refused (`E-FFI-13`), because what a kernel yields depends on the
+processor, the check set and the workers; the modules of the library are the units whose files lie in the
+directory `lib` beside the standard environment's. A sum is given the row as it is and an index range, so that a
+row variable handed to `sum_real` or `sum_int` is lent its row (X83) through the kernel, which reads it where it
+stands, during the call, and keeps nothing. A thread keeps the bottoms of the trees it made last (four), and a
+tree of two node sizes looks both up before it makes either (the review found the bottom of one made into the slot
+of the other: a node summed one element too long, read behind the row).
+
 ## `ROWS` (`rt/lib/rows.a68`): elementwise operations and scalar broadcasting
 
 | Export | Modes | Meaning |
@@ -154,7 +327,8 @@ same decision in (`rt/c/pa68isa.h`) and ends a program on a processor below the 
 | `WIDEN`, `ENTIER`, `ROUND` | `[] INT → [] REAL`, `[] REAL → [] INT` | elementwise conversions |
 
 Effects: none beyond the element operations' own (integral overflow under the check, real exceptions).
-Failure classes: `bounds` when the right operand is shorter than the left.
+Failure classes: `bounds` when the right operand is shorter than the left. Every operation is first given to the
+runtime's vector kernel (above), and the parallel loop does the work where the kernel declines.
 
 ## `PARALLEL` (`rt/lib/parallel.a68`): deterministic parallel algorithms
 

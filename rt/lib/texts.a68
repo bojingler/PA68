@@ -15,19 +15,48 @@ DEF
   INT leaf = leaf_of (4);   { a character is four bytes }
 
   { ---- one character ---- }
-  { the least index of s at which c stands (memchr, strchr) }
+  { the least index of s at which c stands (memchr, strchr).  (X170c) A text of eight characters or more is searched
+    piece by piece by the runtime's vector kernel (pa68_vec_find_char of the standard prelude), and by the loop where
+    the kernel declines (in the reference interpreter); a shorter one by the loop where it stands, without a piece:
+    a call of the kernel, or of a piece, took longer than the loop over so few (a character: the loop 30 ns, through
+    a piece 38).  Likewise find_last_char and count_char }
   PUB PURE PROC find_char = ([] CHAR s, CHAR c) INT:
-    BEGIN INT at = first_where (LWB s, UPB s, leaf,
-                                (INT lo, hi) INT: BEGIN INT found := hi + 1; FOR i FROM lo TO hi WHILE found > hi DO (s[i] = c | found := i) OD; found END);
-          (at > UPB s | LWB s - 1 | at)
-    END;
+    IF ELEMS s < 8 THEN   { (no number formed beside the bounds: a text may begin at the least integer; the review of X170, F3) }
+      INT found := 0; BOOL seen := FALSE;
+      FOR k FROM 0 TO ELEMS s - 1 WHILE NOT seen DO (s[LWB s + k] = c | found := LWB s + k; seen := TRUE) OD;
+      (seen | found | LWB s - 1)
+    ELSE INT at = first_where (LWB s, UPB s, leaf,
+                               (INT lo, hi) INT:
+                                 BEGIN INT ok; INT k = pa68_vec_find_char (s[lo : hi @ lo], c, ok);
+                                       IF ok = 1 THEN k
+                                       ELSE INT found := hi + 1; FOR i FROM lo TO hi WHILE found > hi DO (s[i] = c | found := i) OD; found
+                                       FI
+                                 END);
+         (at > UPB s | LWB s - 1 | at)
+    FI;
   { the greatest index of s at which c stands (memrchr, strrchr) }
   PUB PURE PROC find_last_char = ([] CHAR s, CHAR c) INT:
-    last_where (LWB s, UPB s, leaf,
-                (INT lo, hi) INT: BEGIN INT found := lo - 1; FOR i FROM hi BY -1 TO lo WHILE found < lo DO (s[i] = c | found := i) OD; found END);
+    IF ELEMS s < 8 THEN
+      INT found := 0; BOOL seen := FALSE;
+      FOR k FROM ELEMS s - 1 BY -1 TO 0 WHILE NOT seen DO (s[LWB s + k] = c | found := LWB s + k; seen := TRUE) OD;
+      (seen | found | LWB s - 1)
+    ELSE last_where (LWB s, UPB s, leaf,
+                     (INT lo, hi) INT:
+                       BEGIN INT ok; INT k = pa68_vec_find_last_char (s[lo : hi @ lo], c, ok);
+                             IF ok = 1 THEN k
+                             ELSE INT found := lo - 1; FOR i FROM hi BY -1 TO lo WHILE found < lo DO (s[i] = c | found := i) OD; found
+                             FI
+                       END)
+    FI;
   { how often c stands in s }
   PUB PURE PROC count_char = ([] CHAR s, CHAR c) INT:
-    count_where (LWB s, UPB s, leaf, (INT lo, hi) INT: BEGIN INT n := 0; FOR i FROM lo TO hi DO (s[i] = c | n +:= 1) OD; n END);
+    IF ELEMS s < 8 THEN INT n := 0; FOR k FROM 0 TO ELEMS s - 1 DO (s[LWB s + k] = c | n +:= 1) OD; n
+    ELSE count_where (LWB s, UPB s, leaf,
+                      (INT lo, hi) INT:
+                        BEGIN INT ok; INT k = pa68_vec_count_char (s[lo : hi @ lo], c, ok);
+                              IF ok = 1 THEN k ELSE INT n := 0; FOR i FROM lo TO hi DO (s[i] = c | n +:= 1) OD; n FI
+                        END)
+    FI;
 
   { ---- a set of characters ---- }
   { A set is a text; its characters below 256 are held as a table for the search, so that the common sets cost one

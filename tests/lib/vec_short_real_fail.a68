@@ -1,0 +1,11 @@
+COMMENT the runtime's vector kernels (X170c) are not given a right operand of ROWS shorter than the left: the helper
+  declines it before a kernel reads behind its last element, and the parallel loop of ROWS fails at the first element
+  the right operand does not have, as it did before the kernels.  Twelve reals and seven COMMENT
+ACCESS ROWS
+BEGIN
+  [1 : 12] REAL a; [1 : 7] REAL b; FOR i TO 12 DO a[i] := i / 4 OD; FOR i TO 7 DO b[i] := i * 1.5 OD;
+  [] REAL s = a[1 : 7] * b;
+  print ((fixed (s[7], 0, 6), new_line));
+  [] REAL r = a * b;
+  print ((fixed (r[1], 0, 6), new_line))
+END

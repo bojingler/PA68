@@ -1,0 +1,10 @@
+COMMENT the runtime's vector kernels (X170c) decline an integer that leaves the integers: the products of ROWS whose
+  thirteenth element overflows, with the check of overflow on (vec_int_fail.flags); the parallel loop of ROWS then
+  fails at that element on every engine.  The products before it are taken by the kernel COMMENT
+ACCESS ROWS, PARALLEL
+BEGIN
+  [1 : 20] INT k, m; FOR i TO 20 DO k[i] := i * 1000; m[i] := (i = 13 | max_int OVER 1000 | i - 7) OD;
+  print ((whole (sum_int (k * k), 0), new_line));
+  [] INT p = k * m;
+  print ((whole (p[1], 0), new_line))
+END

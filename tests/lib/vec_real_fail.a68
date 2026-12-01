@@ -1,0 +1,12 @@
+COMMENT the runtime's vector kernels (X170c) decline what the library's loop would fail on: a quotient of ROWS whose
+  thirteenth element divides by zero.  The sums and the quotients before it are taken by the kernels on the compiled
+  engines, the failing quotient is given back to the parallel loop of ROWS, which fails at its element as it did
+  before the kernels (the check of reals is on: the compilers' default) COMMENT
+ACCESS ROWS, PARALLEL
+BEGIN
+  [1 : 20] REAL x, y; FOR i TO 20 DO x[i] := i / 4; y[i] := (i = 13 | 0.0 | i - 10.5) OD;
+  print ((fixed (sum_real (x / (y + 1.0)), 0, 12), new_line));
+  print ((fixed (sum_real (x), 0, 12), new_line));
+  [] REAL q = x / y;
+  print ((fixed (q[1], 0, 6), new_line))
+END

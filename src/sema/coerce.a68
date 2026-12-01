@@ -934,8 +934,30 @@ DEF
             ELSE a
             FI
       END;
+    # (X170c) a routine of the standard prelude whose body is a vector kernel of the runtime (COMPILATION.kernel_hole) #
+    PROC kernel_routine = (INT d) BOOL:
+      BEGIN INT dn = node OF decls[d]; BOOL k := FALSE;
+            IF (dn > 0 | kind OF nodes[dn] = nk_identity_decl | FALSE) THEN
+              INT u = first OF nodes[dn];
+              IF (u > 0 | kind OF nodes[u] = nk_routine_text | FALSE) THEN
+                INT b := first OF nodes[u]; WHILE (b > 0 | next OF nodes[b] /= 0 | FALSE) DO b := next OF nodes[b] OD;
+                IF (b > 0 | kind OF nodes[b] = nk_hole | FALSE) THEN
+                  INT ch = first OF nodes[b];
+                  k := (ch > 0 | (sym OF nodes[ch] > 0 | kernel_hole (symbols[sym OF nodes[ch]]) | FALSE) | FALSE)
+                FI
+              FI
+            FI;
+            (k | in_environment (units, env_unit, dn) | FALSE)
+      END;
     PROC apriori_identifier = (INT n, INT s, INT m) Yield:
       BEGIN INT d = binding[n];
+            # (X170c, the review of X170: F5) what a kernel yields depends on the processor, the check set and the
+              workers: only the modules of the library apply them, which run their loop where a kernel declines #
+            IF (d > 0 | kernel_routine (d) | FALSE) THEN
+              IF NOT library_node (units, n) THEN
+                error (n, "E-FFI-13", symbols[sym OF nodes[n]] + " is a vector kernel of the runtime, which only the modules of the library may apply")
+              FI
+            FI;
             (d = 0 | error_mode |: kind OF decls[d] = dk_label | hip (n, s, m, "a jump") | mode_in_body (n, d, mode_of_decl (d)))
       END;
     PROC apriori_format = (INT n, INT s, INT m) Yield: BEGIN fmt_units (n); format_mode END;

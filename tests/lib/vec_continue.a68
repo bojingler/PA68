@@ -1,0 +1,23 @@
+COMMENT the runtime's vector kernels (X170c) stop at the first chunk of 4096 elements that the library's loop must do,
+  and the loop of ROWS goes on from there (the review of X170, F7: the kernel did the whole work and the loop did it
+  again).  Under --check=no-real (vec_continue.flags) an infinity is the loop's own result and is taken; a NaN, the
+  sum of the two infinities in the 6001st element, is not: the kernel does the elements 1 to 4096, the loop the rest,
+  and the result is what the loop alone gives, element by element COMMENT
+ACCESS ROWS
+BEGIN
+  INT n = 10000; REAL zero := 0.0;
+  [1 : n] REAL x, y; FOR i TO n DO x[i] := i / 8.0; y[i] := (i MOD 3 - 1) * 0.375 OD;
+  x[6001] := 1.0 / zero; y[6001] := - 1.0 / zero;
+  x[500] := 1.0 / zero;
+  [] REAL s = x + y;
+  INT nans := 0, infs := 0, wrong := 0;
+  FOR i TO n DO
+    REAL want = x[i] + y[i];
+    IF want /= want THEN (s[i] = s[i] | wrong +:= 1); nans +:= 1
+    ELIF want - want /= 0.0 THEN (s[i] /= want | wrong +:= 1); infs +:= 1
+    ELSE (s[i] /= want | wrong +:= 1)
+    FI
+  OD;
+  print (("bounds ", whole (LWB s, 0), " ", whole (UPB s, 0), new_line));
+  print (("NaNs ", whole (nans, 0), ", infinities ", whole (infs, 0), ", elements unlike the loop ", whole (wrong, 0), new_line))
+END

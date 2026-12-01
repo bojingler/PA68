@@ -1,0 +1,11 @@
+COMMENT the runtime's vector kernels (X170c) decline a sum of integers in which an addition of the library's tree
+  would leave the integers, with the check of overflow on (vec_sum_fail.flags): the kernel adds in any order only
+  where no partial sum can leave the integers, and the library's loop then fails at that addition on every engine.
+  Forty elements: the first two are max int OVER 2 + 1, which the tree adds to each other first; the thirtieth is
+  - max int, so that the sum of all forty, taken in any order, would be an integer (38) COMMENT
+ACCESS PARALLEL
+BEGIN
+  [1 : 40] INT a; FOR i TO 40 DO a[i] := (i = 1 OR i = 2 | max_int OVER 2 + 1 |: i = 30 | - max_int | 1) OD;
+  print ((whole (sum_int (a[2 : 40]), 0), new_line));
+  print ((whole (sum_int (a), 0), new_line))
+END

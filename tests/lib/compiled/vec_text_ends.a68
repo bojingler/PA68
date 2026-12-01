@@ -1,0 +1,25 @@
+COMMENT the searches and counts of one character of TEXTS (X170c) at both ends of the integers: a text that begins at
+  the least integer and one that ends at the greatest, short ones (the loop where it stands) and longer ones (the
+  pieces of the runtime's kernel).  No number is formed beside a text's bounds (the review of X170, F3: the short
+  search began at LWB s - 1, which for the least integer is no integer).  A character that stands nowhere in a text
+  that begins at the least integer has no index to say so (LWB s - 1) and is not asked for here; the longer texts
+  are asked only what KERNELS answers at both ends (first_where's none, hi + 1, and last_where's, lo - 1, are no
+  integers at the greatest and the least: open) COMMENT
+ACCESS TEXTS
+BEGIN
+  INT least = - max_int - 1;
+  PROC show = (STRING what, INT n) VOID: print ((what, " ", whole (n, 0), new_line));
+  [] STRING texts = ("abc", "abcabca", "xbxxxxxxxxxxxxxxxxbx");
+  FOR k TO UPB texts DO
+    STRING s = texts[k]; INT n = UPB s;
+    [] CHAR low = s[@ least], high = s[@ max_int - (n - 1)];
+    IF n < 8 THEN
+      show ("find low", find_char (low, "b")); show ("last low", find_last_char (low, "b"));
+      show ("find high", find_char (high, "b")); show ("last high", find_last_char (high, "b"));
+      show ("find high, none", find_char (high, "z")); show ("last high, none", find_last_char (high, "z"))
+    ELSE
+      show ("find low", find_char (low, "b")); show ("last high", find_last_char (high, "b"))
+    FI;
+    show ("count low", count_char (low, "b")); show ("count high", count_char (high, "b"))
+  OD
+END

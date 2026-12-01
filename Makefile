@@ -57,7 +57,7 @@ SEMA_DEPS    := $(S0)/modes.o $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.
 
 vpath %.a68 src/sysio src/lex src/boot src/syntax src/sema src/ir src/engine src/backend src/driver rt/core
 
-.PHONY: all stage0 runtime check-level check-baseline check-operators check-install chartables realconsts version check-version check check-one check-two print-checks check-generated check-dispatch check-limits check-start check-options check-skill check-codes check-writes check-repl check-sep check-septime check-jit check-jit-corpus check-math check-ffi fuzz-ffi check-workers check-par fuzz-par check-modgen fuzz-mod check-modlife fuzz-modlife fuzz-trims check-mcts check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf classification check-purity check-fp check-fp-stage1 check-lib clean
+.PHONY: all stage0 runtime check-level check-baseline check-simd check-operators check-install chartables realconsts version check-version check check-one check-two print-checks check-generated check-dispatch check-limits check-start check-options check-skill check-codes check-writes check-repl check-sep check-septime check-jit check-jit-corpus check-math check-ffi fuzz-ffi check-workers check-par fuzz-par check-modgen fuzz-mod check-modlife fuzz-modlife fuzz-trims check-mcts check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf classification check-purity check-fp check-fp-stage1 check-lib clean
 all: stage0 runtime
 stage0: $(addprefix $(S0)/,$(PROGRAMS)) $(O)/share/pa68/level | $(O)/share/pa68/prelude $(O)/share/pa68/lib
 # (X134) the build directory has an installation's layout where its tools look for their standard prelude: from
@@ -243,7 +243,13 @@ $(RT)/pa68start.o: rt/c/pa68start.c rt/c/pa68isa.h $(RT)/flags | $(RT)
 # interpreter links the object alone
 $(RT)/pa68ffi.o: rt/c/pa68ffi.c $(RT)/flags | $(RT)
 > $(CC) $(PA68_RT_CFLAGS) -c $< -o $@
-$(RT)/libpa68rt.a: $(RT)/rtcore.c rt/c/pa68desc.c rt/c/pa68entry.c rt/c/pa68native.c rt/c/pa68par.c rt/c/pa68jit.c rt/c/pa68rt.h rt/c/pa68desc.h $(RT)/pa68ffi.o $(RT)/pa68platform.o $(RT)/flags
+# (X170c) the runtime's vector kernels: compiled at -O2 (their loops are the C compiler's to unroll; no flag changes a
+# value: no fused multiply-add, no reassociation without -ffast-math, which PA/68 never gives) and for the baseline in
+# every build, the forms for AVX2 and AVX-512 by target attributes: the C compiler takes the intrinsics of a lower
+# level into a function of a higher one, never the other way round (rt/c/pa68simd.c)
+$(RT)/pa68simd.o: rt/c/pa68simd.c $(RT)/flags | $(RT)
+> $(CC) $(PA68_RT_CFLAGS) -O2 -march=x86-64 -mtune=generic -c $< -o $@
+$(RT)/libpa68rt.a: $(RT)/rtcore.c rt/c/pa68desc.c rt/c/pa68entry.c rt/c/pa68native.c rt/c/pa68par.c rt/c/pa68jit.c rt/c/pa68rt.h rt/c/pa68desc.h $(RT)/pa68ffi.o $(RT)/pa68platform.o $(RT)/pa68simd.o $(RT)/flags
 > $(CC) $(PA68_RT_CFLAGS) -c $< -o $(RT)/rtcore.o
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68desc.c -o $(RT)/pa68desc.o
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68entry.c -o $(RT)/pa68entry.o
@@ -253,11 +259,11 @@ $(RT)/libpa68rt.a: $(RT)/rtcore.c rt/c/pa68desc.c rt/c/pa68entry.c rt/c/pa68nati
 # what the C text of the runtime calls of the core, the core exports (X96): pa68entry.o has every helper of the ABI text
 # as a function, so a helper that calls a routine the core does not hold stops the build here and not the link of
 # the first program; and the text of the core names no routine or frame that it left out
-> nm -u $(RT)/pa68desc.o $(RT)/pa68entry.o $(RT)/pa68native.o $(RT)/pa68par.o $(RT)/pa68jit.o $(RT)/pa68ffi.o $(RT)/pa68platform.o | grep -o 'pa68rt_[A-Za-z0-9_]*' | sort -u > $(RT)/core.asked
+> nm -u $(RT)/pa68desc.o $(RT)/pa68entry.o $(RT)/pa68native.o $(RT)/pa68par.o $(RT)/pa68jit.o $(RT)/pa68ffi.o $(RT)/pa68platform.o $(RT)/pa68simd.o | grep -o 'pa68rt_[A-Za-z0-9_]*' | sort -u > $(RT)/core.asked
 > nm --defined-only $(RT)/rtcore.o | grep -o 'pa68rt_[A-Za-z0-9_]*' | sort -u > $(RT)/core.exported
 > lacking=$$(comm -23 $(RT)/core.asked $(RT)/core.exported | tr '\n' ' '); [ -z "$$lacking" ] || { echo "the runtime's C text calls what the runtime core does not export: $$lacking"; exit 1; }
 > left=$$(nm -u $(RT)/rtcore.o | grep -E ' (r|g|th|str)[0-9]+$$' | tr '\n' ' '); [ -z "$$left" ] || { echo "the text of the runtime core names what it does not hold: $$left"; exit 1; }
-> ar rcs $@ $(RT)/rtcore.o $(RT)/pa68desc.o $(RT)/pa68entry.o $(RT)/pa68native.o $(RT)/pa68par.o $(RT)/pa68jit.o $(RT)/pa68ffi.o $(RT)/pa68platform.o
+> ar rcs $@ $(RT)/rtcore.o $(RT)/pa68desc.o $(RT)/pa68entry.o $(RT)/pa68native.o $(RT)/pa68par.o $(RT)/pa68jit.o $(RT)/pa68ffi.o $(RT)/pa68platform.o $(RT)/pa68simd.o
 # the program unit of a native program (state, positions, main): linked by pa68nc
 $(RT)/pa68main.o: rt/c/pa68main.c rt/c/pa68rt.h $(RT)/flags | $(RT)
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c $< -o $@
@@ -817,7 +823,7 @@ check-version: stage0 runtime
 # (`make fuzz`), which write beside it, follow that half in its lane.  The halves are to take about the same time: a
 # target is placed by what the halves take (V11: in a validation the first took 12 minutes and the second 6 until
 # check-lib went to the second).
-CHECKS_ONE := check-style check-version check-prelude check-generated check-dispatch check-limits check-start check-level check-baseline check-options check-skill check-codes check-writes check-ffi check-repl check-jit check-mcts check-dwarf check-purity check-fuzz
+CHECKS_ONE := check-style check-version check-prelude check-generated check-dispatch check-limits check-start check-level check-baseline check-simd check-options check-skill check-codes check-writes check-ffi check-repl check-jit check-mcts check-dwarf check-purity check-fuzz
 CHECKS_TWO := check-install check-lex check-boot check-syntax check-modes check-ident check-coerce check-operators check-scope check-effects check-ir check-run check-self check-c check-native check-native-run check-par check-modgen check-modlife check-sep check-gc check-fp check-opt check-lib
 check: $(CHECKS_ONE) $(CHECKS_TWO)
 check-one: $(CHECKS_ONE)
@@ -1018,11 +1024,17 @@ check-limits: stage0 runtime
 #   XGETBV (x86-64-v3's: the system's word OSXSAVE) in the functions that test the processor with cpuid before they
 #     ask it, in every build: the start check, the decision of the platform record (rt/c/pa68isa.h, inlined into
 #     pa_isa_fill) and Rust's _xgetbv, which std_detect calls only behind its own test (the review of X170, F4)
-BASELINE_RULES := --level '0=^pa_start_' --level '4=compiler_builtins.*fmaf?_with_fma4$$'
+#   pa_vec_..._v4 (and pa_vec_..._v3 in a baseline build): the forms of the runtime's vector kernels for AVX-512 and
+#     AVX2 (rt/c/pa68simd.c), taken only where pa_x_isa_level says the processor has them;
+# the levels below this processor's at which check-simd runs the library's tests natively (a build refuses to start
+# below its own level: none in a build for x86-64-v4)
+SIMD_ISAS := $(if $(filter 2,$(PA68_FLOOR)),avx2,)
+BASELINE_RULES := --level '0=^pa_start_' --level '4=compiler_builtins.*fmaf?_with_fma4$$' --level '3=^pa_vec_\w*_v4\b'
 BASELINE_RULES += --guard '^pa_start_check$$' --guard '^pa_isa_fill$$' --guard 'core_arch3x865xsave7__xgetbv'
 BASELINE_TOOLCHAIN := --toolchain "$(CC)" --toolchain "$(GA68)"
 ifeq ($(PA68_FLOOR),0)
-BASELINE_RULES += --level '2=6memchr4arch6x86_644avx2' --level '2=compiler_builtins.*fmaf?_with_fma$$'
+SIMD_ISAS := sse2 sse4 avx2
+BASELINE_RULES += --level '2=6memchr4arch6x86_644avx2' --level '2=compiler_builtins.*fmaf?_with_fma$$' --level '2=^pa_vec_\w*_v3\b'
 endif
 check-level: runtime stage0 $(RT)/libpa68ffitest.so
 > $(CC) $(PA68_CFLAGS) tests/native/isa_test.c -o $(RT)/isa_test
@@ -1036,6 +1048,21 @@ check-level: runtime stage0 $(RT)/libpa68ffitest.so
 > grep -qxF '$(PA68_MARCH)' $(O)/share/pa68/level || { echo "$(O)/share/pa68/level does not say $(PA68_MARCH)"; exit 1; }
 > python3 tests/tools/floor-check.py --build $(O) --floor $(PA68_FLOOR) --programs "$(PROGRAMS)" --keep $(RT)/floor --remake "$(MAKE)"
 > python3 tests/tools/baseline-check.py --floor $(PA68_FLOOR) $(BASELINE_RULES) $(BASELINE_TOOLCHAIN) --object $(RT)/floor/hello.n --object $(RT)/floor/hello.c
+# (X170c) the runtime's vector kernels: every form against plain loops (tests/native/simd_test.c), nothing read
+# behind a row (tests/native/simd_guard_test.c: rows that end at a page that cannot be read), the library's
+# routines as programs see them, on every engine and at every level the build can run, against the reference
+# interpreter's loops (tests/tools/simd-check.py), what the kernels must save (tests/tools/simdcost-check.py), and
+# the library's tests natively at the levels below this processor's that the build can run (SIMD_ISAS)
+check-simd: runtime stage0
+> $(CC) $(PA68_CFLAGS) tests/native/simd_test.c $(RT)/pa68simd.o $(RT)/pa68platform.o -lm -lpthread -o $(RT)/simd_test
+> $(RT)/simd_test
+> $(CC) $(PA68_CFLAGS) tests/native/simd_guard_test.c $(RT)/pa68simd.o $(RT)/pa68platform.o -lm -lpthread -o $(RT)/simd_guard_test
+> $(RT)/simd_guard_test
+> n=$$($(S0)/pa68effects --standard rt/prelude/standard.a68 tests/lib/vec_lend.a68 | grep -c 'a row lent to the call'); \
+>   [ "$$n" = 2 ] || { echo "SIMD FAIL tests/lib/vec_lend.a68: $$n row variables lent to the sums of PARALLEL, not 2 (the effects pass)"; exit 1; }
+> python3 tests/tools/simd-check.py --build $(O) --floor $(PA68_FLOOR) --jobs 8
+> python3 tests/tools/simdcost-check.py --nc $(S0)/pa68nc
+> for isa in $(SIMD_ISAS); do PA68_ISA=$$isa python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/lib/*.a68 --jobs 8 --timeout 600 || exit 1; done
 # (X170b) a build of the tree for every level below this one's, beside it (PA68_MARCH=x86-64-v3 in $(O)/x86-64-v3,
 # x86-64 in $(O)/x86-64), side by side, and its check-level: no instruction beyond its level but where BASELINE_RULES
 # says why, its start check passes its own level.  Programs run here say nothing of an older processor: the scan is

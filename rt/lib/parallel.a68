@@ -20,6 +20,7 @@ DEF
   PUB INT parallel_leaf = 1024;   { a tree with a routine continues serially below this many elements; a performance parameter only, and 15 at the least: the loop of a reduction is for eight elements or more, which the halves of sixteen are the first to have (a block of a scan or a sort needs two, the halves of four) }
   INT reduction_leaf = 16384;   { the halves of sum_real and sum_int are tasks from more than this many elements on; likewise }
   INT short_tree = 16;   { a tree of at most this many elements is a recursion with its small trees written out, a longer one a loop; likewise, and 7 at the least }
+  INT kernel_leaf = 32;   { (X170c) a leaf of sum_real of fewer elements is the library's loop (serial_sum_real), not the runtime's kernel, whose call cost more than it saved there through C; a performance parameter only }
 
   { ---- map ---- }
   PUB PURE PROC map_real = ([] REAL a, PURE PROC (REAL) REAL f) [] REAL: at_real (DPAR FOR i FROM LWB a TO UPB a DO f (a[i]) OD, LWB a);
@@ -150,7 +151,13 @@ DEF
         ELSE long_tree_int (a, lo, hi, f)
         FI
     ESAC;
-  { the sums: the same tree with the operator in place }
+  { the sums: the same tree with the operator in place.  (X170c) A leaf of the tree is first given to the runtime's
+    vector kernel, which adds by the same tree (pa68_vec_sum_real and pa68_vec_sum_int of the standard prelude, in
+    long_sum_real and long_sum_int, so that a leaf costs no call more), and the loop below runs where it declines: a
+    sum that is not finite, an addition of integers that would leave the integers (the loop then fails there under
+    the check of overflow, or wraps without it, as before), every leaf in the reference interpreter.  A leaf of
+    fewer than kernel_leaf reals is the loop at once.  The bits are the tree's either way, and the tasks above the
+    leaves are the same }
   PURE PROC serial_sum_real = ([] REAL a, INT lo, hi) REAL:
     BEGIN INT m = hi - lo + 1; INT part = (m - 1) OVER 16;
           INT width := 1, depth := 0; WHILE width <= part DO width *:= 2; depth +:= 1 OD;
@@ -182,7 +189,11 @@ DEF
           v
     END;
   PURE PROC long_sum_real = ([] REAL a, INT lo, hi) REAL:
-    IF hi - lo < reduction_leaf THEN serial_sum_real (a, lo, hi)
+    IF hi - lo < reduction_leaf THEN
+      IF hi - lo + 1 < kernel_leaf THEN serial_sum_real (a, lo, hi)
+      ELIF INT ok := 0; REAL s = pa68_vec_sum_real (a, lo, hi, ok); ok = 1 THEN s   { (the row as it is and an index range: a trim would not be lent) }
+      ELSE serial_sum_real (a, lo, hi)
+      FI
     ELSE INT mid = lo + (hi - lo) OVER 2;
          [] REAL halves = DPAR (long_sum_real (a, lo, mid), long_sum_real (a, mid + 1, hi)); halves[1] + halves[2]
     FI;
@@ -227,7 +238,8 @@ DEF
           v
     END;
   PURE PROC long_sum_int = ([] INT a, INT lo, hi) INT:
-    IF hi - lo < reduction_leaf THEN serial_sum_int (a, lo, hi)
+    IF hi - lo < reduction_leaf THEN
+      IF INT ok := 0; INT s = pa68_vec_sum_int (a, lo, hi, ok); ok = 1 THEN s ELSE serial_sum_int (a, lo, hi) FI
     ELSE INT mid = lo + (hi - lo) OVER 2;
          [] INT halves = DPAR (long_sum_int (a, lo, mid), long_sum_int (a, mid + 1, hi)); halves[1] + halves[2]
     FI;

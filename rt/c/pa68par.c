@@ -165,6 +165,7 @@ static int64_t env_int(const char *name, int64_t dflt) {
   buf[n] = 0; char *end; long v = strtol((char *)buf, &end, 10);
   return *end == 0 && end != (char *)buf ? v : dflt;
 }
+int pa_x_pool_workers(void) { return nworkers; }   /* (X170c) the helpers of the vector kernels: long rows at many workers */
 void pa_x_pool_init(void) {
   { extern void pa_x_c_primal_stack(char *, char *); pa_x_c_primal_stack(pa_ds_base, pa_ds_limit); }   /* (X100) the main thread's data stack: the modules elaborated once */
   int64_t n = env_int("PA68_WORKERS", 1);

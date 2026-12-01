@@ -623,6 +623,7 @@ DEF
     hole_grp1 ("event alive", 201);
     hole_grp1 ("scope error", 202);
     hole_grp1 ("fflush", 203);
+    hole_grp (("vec sum real", "vec sum int", "vec real rows", "vec real scalar", "vec real monadic", "vec int rows", "vec int scalar", "vec int monadic", "vec widen", "vec real to int", "vec find char", "vec find last char", "vec count char"), 204);
     # (X123) the routines whose frames a closure of non-primal scope is made over (the parent of the routine it makes) #
     [] BOOL home_of_closure =
       BEGIN [1 : nr + 1] BOOL h; FOR k TO nr + 1 DO h[k] := FALSE OD;
@@ -1132,7 +1133,18 @@ DEF
               ("pa_h_event_alive(" + a1 + ", " + a2 + ", " + a3 + ")"),
               ("pa_fail_string(" + q ("scope") + ", " + nd + ", " + a1 + ")"),
               # (X145, D77) flush #
-              ("pa_h_fflush(" + a1 + ")")
+              ("pa_h_fflush(" + a1 + ")"),
+              # (X170c) the runtime's vector kernels: a sum, a search or a count says through its name whether it was taken #
+              (CASE v IN
+                 "pa_h_vec_sum_real(" + a1 + ", " + a2 + ", " + a3 + ", " + reg (args[4]) + ")", "pa_h_vec_sum_int(" + a1 + ", " + a2 + ", " + a3 + ", " + reg (args[4]) + ")",
+                 "pa_h_vec_real_rows(" + a1 + ", " + a2 + ", " + a3 + ", " + reg (args[4]) + ")", "pa_h_vec_real_scalar(" + a1 + ", " + a2 + ", " + a3 + ", " + reg (args[4]) + ")",
+                 "pa_h_vec_real_monadic(" + a1 + ", " + a2 + ", " + a3 + ")", "pa_h_vec_int_rows(" + a1 + ", " + a2 + ", " + a3 + ", " + reg (args[4]) + ")",
+                 "pa_h_vec_int_scalar(" + a1 + ", " + a2 + ", " + a3 + ", " + reg (args[4]) + ")", "pa_h_vec_int_monadic(" + a1 + ", " + a2 + ", " + a3 + ")",
+                 "pa_h_vec_widen(" + a1 + ")", "pa_h_vec_real_to_int(" + a1 + ", " + a2 + ", " + a3 + ")",
+                 "pa_h_vec_find_char(" + a1 + ", " + a2 + ", " + a3 + ")", "pa_h_vec_find_last_char(" + a1 + ", " + a2 + ", " + a3 + ")",
+                 "pa_h_vec_count_char(" + a1 + ", " + a2 + ", " + a3 + ")"
+               OUT fail_expr ("implementation", nd, "hole " + name + " is not implemented by the C backend", ct)
+               ESAC)
             OUT fail_expr ("implementation", nd, "hole " + name + " is not implemented by the C backend", ct)
             ESAC
       END;

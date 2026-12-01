@@ -293,6 +293,7 @@ WHILE NOT cas (level, 0, 1) DO SKIP OD;    # acquire #
 | `E-FFI-10` | a `link` pragmat that names no library in the form of §7 |
 | `E-FFI-11` | `BLOCKING` where the standard prelude given has not the two routines the call is made between (`pa68_blocking_begin`, `pa68_blocking_end`): the mark cannot be kept, and the call is not made without it |
 | `E-FFI-12` | `BLOCKING` on a hole that is no C function required as a routine (an intrinsic, an object) |
+| `E-FFI-13` | a vector kernel of the runtime (`pa68_vec_...`, an intrinsic of the standard prelude whose name begins with `vec`) applied in a unit that is no module of the installation's library |
 | `E-SYN-51` | a hole mark given twice (`NEST BLOCKING BLOCKING C`): a formal hole has one mark (§2.1) |
 
 ---

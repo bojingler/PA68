@@ -76,14 +76,21 @@ def base_name(name):
             if name.startswith(w): name = name[len(w):]
     return name
 ELIGIBLE_ROUTINES = {"sqrt", "exp", "ln", "log", "cos", "arccos", "sin", "arcsin", "tan", "arctan", "whole", "fixed", "float",
-                     "charinstring", "stringinstring", "bitspack", "bytespack", "complparts", "assert", "stringtoint", "stringtoreal", "nextrandom"}
+                     "charinstring", "stringinstring", "bitspack", "bytespack", "complparts", "assert", "stringtoint", "stringtoreal", "nextrandom",
+                     "pa68vecsumreal", "pa68vecsumint", "pa68vecrealrows", "pa68vecrealscalar", "pa68vecrealmonadic", "pa68vecintrows",
+                     "pa68vecintscalar", "pa68vecintmonadic", "pa68vecwiden", "pa68vecrealtoint", "pa68vecfindchar", "pa68vecfindlastchar",
+                     "pa68veccountchar"}
 GROUP = {"sqrt": "mathematical function (RR 10.2.3.12)", "exp": "mathematical function", "ln": "mathematical function", "log": "mathematical function (GNU)",
          "cos": "mathematical function", "arccos": "mathematical function", "sin": "mathematical function", "arcsin": "mathematical function",
          "tan": "mathematical function", "arctan": "mathematical function", "whole": "conversion (RR 10.3.2.1)", "fixed": "conversion",
          "float": "conversion", "charinstring": "conversion (its REF INT is a private name)", "stringinstring": "conversion",
          "bitspack": "packing (RR 10.2.3.8)", "bytespack": "packing", "complparts": "complex parts", "assert": "failure only",
          "stringtoint": "conversion (GNU)", "stringtoreal": "conversion (GNU)",
-         "nextrandom": "the step of the generator (RR 10.2.3.12.k: its REF INT is the caller's name)"}
+         "nextrandom": "the step of the generator (RR 10.2.3.12.k: its REF INT is the caller's name)",
+         **{k: "the runtime's vector kernels (X170c: whole-row work of the library; a REF INT is the caller's private name)" for k in (
+             "pa68vecsumreal", "pa68vecsumint", "pa68vecrealrows", "pa68vecrealscalar", "pa68vecrealmonadic", "pa68vecintrows",
+             "pa68vecintscalar", "pa68vecintmonadic", "pa68vecwiden", "pa68vecrealtoint", "pa68vecfindchar", "pa68vecfindlastchar",
+             "pa68veccountchar")}}
 SHARED = {"random": "shared read / write: the generator's state (RR 10.5.1)", "lastrandom": "shared read / write (RR 10.5.1)",
           "errno": "shared read: the process's error number"}
 
@@ -220,7 +227,9 @@ def main():
         def program(items, void_result):
             body = ";\n    ".join(f"VOID ({it})" for it in items)
             return "BEGIN\n  FUT INT f = ASYNC (\n    " + body + ";\n    0);\n  SKIP\nEND\n"
-        good = [call(n, s) if k == "PROC" else op_call(n, s) for _, k, n, s, ok, _ in rows if ok]
+        # (X170c) the vector kernels of the runtime are the library's (E-FFI-13): no program may apply them, and the
+        # library's pure texts that call them are their test
+        good = [call(n, s) if k == "PROC" else op_call(n, s) for _, k, n, s, ok, _ in rows if ok and not n.replace("_", "").startswith("pa68vec")]
         bad = [call(n, s) if k == "PROC" else op_call(n, s) for _, k, n, s, ok, _ in rows if not ok]
         os.makedirs(tests_dir, exist_ok=True)
         open(os.path.join(tests_dir, "eligible_calls.a68"), "w").write(program(good, False))

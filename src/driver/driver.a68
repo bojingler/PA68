@@ -189,6 +189,17 @@ DEF
             add (env[a : b - 1]); a := b + 1
           OD;
           FOR q TO np DO add (library_beside (directory_of (names[LWB names + q - 1]))) OD;
+          # (X170c) the library of the installation, the directory lib beside each unit of the standard environment: its
+            modules alone may apply the vector kernels of the runtime (COMPILATION.library_dirs) #
+          INT nlib := 0;
+          FOR q TO np DO IF (LWB standard + q - 1 <= UPB standard | standard[LWB standard + q - 1] | FALSE) THEN nlib +:= 1 FI OD;
+          [1 : nlib] STRING libs; INT kl := 0;
+          FOR q TO np DO
+            IF (LWB standard + q - 1 <= UPB standard | standard[LWB standard + q - 1] | FALSE) THEN
+              kl +:= 1; libs[kl] := library_beside (directory_of (names[LWB names + q - 1]))
+            FI
+          OD;
+          set_library_dirs (libs);
           PROC file_of_module = (STRING module, INT nth) STRING:   # the nth file of the module's base name there, empty when there are fewer #
             BEGIN STRING base = base_name (module) + ".a68"; STRING found := ""; INT count := 0;
                   PROC try = (STRING path) VOID:

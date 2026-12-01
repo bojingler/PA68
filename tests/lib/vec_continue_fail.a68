@@ -1,0 +1,13 @@
+COMMENT the runtime's vector kernels (X170c) stop at the first chunk of 4096 elements that the library's loop must do:
+  here the 4097th sum, the first of the second chunk, which leaves the integers under --check=overflow
+  (vec_continue_fail.flags).  The kernel does the elements 1 to 4096, the loop of ROWS takes them, computes the
+  4097th itself and fails there, as it failed there before the kernels (the review of X170, F7; a loop that took one
+  element more from the kernel would not fail at all) COMMENT
+ACCESS ROWS
+BEGIN
+  INT n = 10000;
+  [1 : n] INT k; FOR i TO n DO k[i] := i * 3 OD; k[4097] := max_int;
+  print (("before", new_line));
+  [] INT s = k + 1;
+  print ((whole (s[1], 0), new_line))
+END

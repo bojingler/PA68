@@ -7,6 +7,11 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-30
 
+- **X170c**: the runtime's vector kernels (`rt/c/pa68simd.c`): the leaves of `sum_real` and `sum_int` by the
+  library's tree, the element-wise operations and conversions of `ROWS`, the pieces of `find_char`,
+  `find_last_char` and `count_char`, each in SSE2, AVX2 and AVX-512 forms by the processor's level, through
+  thirteen holes the prelude names `pa68_vec_...`; a kernel yields the library's bits or declines where the
+  library's loop would fail, and the reference interpreter declines every call. At one worker a sum of a million reals takes a ninth of the time, `x + y` of two rows of a million reals a fifth, `count_char` of a million characters a sixtieth, one element of `ROWS` 30 ns for 220.
 - **X170b**: the processor level of a build (D105 and its addenda): `PA68_MARCH` (`x86-64-v4` by default and for
   every release package, `x86-64-v3` and `x86-64` for a bootstrap on an older processor) sets the level of every C
   object, of the programs of the C path, of `GA68FLAGS` and of Rust's `target-cpu`, and stands in `share/pa68/level`;

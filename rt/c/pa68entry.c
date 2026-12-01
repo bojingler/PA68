@@ -186,6 +186,25 @@ pa_int pa_x_h_jit_load(pa_row1 text, pa_int serial, pa_row1 entry) { return pa_h
 void pa_x_h_blocking_begin(void) { pa_h_blocking_begin(); }
 void pa_x_h_blocking_end(void) { pa_h_blocking_end(); }
 pa_int pa_x_h_platform_item(pa_int k) { return pa_h_platform_item(k); }
+int pa_x_vec_alone(int64_t n) { return pa_vec_alone(n); }
+pa_row1 pa_x_vec_empty(size_t es) { return pa_vec_empty(es); }
+pa_row1 pa_x_vec_none(size_t es) { return pa_vec_none(es); }
+pa_row1 pa_x_vec_made(char *data, pa_row1 a, size_t es) { return pa_vec_made(data, a, es); }
+int pa_x_vec_range(pa_row1 a, pa_int lo, pa_int hi, int64_t *n, const char **at) { return pa_vec_range(a, lo, hi, n, at); }
+pa_real pa_x_h_vec_sum_real(pa_row1 a, pa_int lo, pa_int hi, pa_ref ok) { return pa_h_vec_sum_real(a, lo, hi, ok); }
+pa_int pa_x_h_vec_sum_int(pa_row1 a, pa_int lo, pa_int hi, pa_ref ok) { return pa_h_vec_sum_int(a, lo, hi, ok); }
+pa_row1 pa_x_vec_part(char *out, pa_row1 a, int64_t done, pa_ref d) { return pa_vec_part(out, a, done, d); }
+pa_row1 pa_x_h_vec_real_rows(pa_int op, pa_row1 a, pa_row1 b, pa_ref d) { return pa_h_vec_real_rows(op, a, b, d); }
+pa_row1 pa_x_h_vec_real_scalar(pa_int op, pa_row1 a, pa_real s, pa_ref d) { return pa_h_vec_real_scalar(op, a, s, d); }
+pa_row1 pa_x_h_vec_real_monadic(pa_int op, pa_row1 a, pa_ref d) { return pa_h_vec_real_monadic(op, a, d); }
+pa_row1 pa_x_h_vec_int_rows(pa_int op, pa_row1 a, pa_row1 b, pa_ref d) { return pa_h_vec_int_rows(op, a, b, d); }
+pa_row1 pa_x_h_vec_int_scalar(pa_int op, pa_row1 a, pa_int s, pa_ref d) { return pa_h_vec_int_scalar(op, a, s, d); }
+pa_row1 pa_x_h_vec_int_monadic(pa_int op, pa_row1 a, pa_ref d) { return pa_h_vec_int_monadic(op, a, d); }
+pa_row1 pa_x_h_vec_widen(pa_row1 a) { return pa_h_vec_widen(a); }
+pa_row1 pa_x_h_vec_real_to_int(pa_int op, pa_row1 a, pa_ref d) { return pa_h_vec_real_to_int(op, a, d); }
+pa_int pa_x_h_vec_find_char(pa_row1 s, pa_char c, pa_ref ok) { return pa_h_vec_find_char(s, c, ok); }
+pa_int pa_x_h_vec_find_last_char(pa_row1 s, pa_char c, pa_ref ok) { return pa_h_vec_find_last_char(s, c, ok); }
+pa_int pa_x_h_vec_count_char(pa_row1 s, pa_char c, pa_ref ok) { return pa_h_vec_count_char(s, c, ok); }
 pa_ref pa_x_sema_level(pa_int n) { return pa_sema_level(n); }
 void pa_x_sema_up(pa_ref f, int64_t node) { pa_sema_up(f, node); }
 void pa_x_sema_down(pa_ref f, int64_t node) { pa_sema_down(f, node); }

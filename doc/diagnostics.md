@@ -264,6 +264,7 @@ spec/foreign_interface.md section 10 lists the codes; a hole is `NEST C "symbol"
 | `E-FFI-10` | a link pragmat that names no library in the form of section 7 (`PR link "name" PR`) | coercion | `tests/run/fail_foreign.a68` |
 | `E-FFI-11` | `BLOCKING` where the standard prelude given has not the two routines the call is made between (`pa68_blocking_begin`, `pa68_blocking_end`) | lowering | `tests/ir/foreign_blocking.a68` |
 | `E-FFI-12` | `BLOCKING` on a hole that is no C function required as a routine: an intrinsic, an object | coercion | `tests/run/fail_foreign.a68` |
+| `E-FFI-13` | a vector kernel of the runtime (`pa68_vec_...`) applied outside the modules of the library | coercion | `tests/run/fail_kernel.a68` |
 
 ## The intermediate representation (`E-IR`)
 

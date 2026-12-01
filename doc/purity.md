@@ -159,6 +159,19 @@ or a clause with a body of its own is refused (`tests/effects/bounds*.a68`, `tes
 | `get_bin` | `(REF FILE f, [] SIMPLIN x) VOID` | ineligible | transput |
 | `write_bin` | `([] SIMPLOUT x) VOID` | ineligible | transput |
 | `read_bin` | `([] SIMPLIN x) VOID` | ineligible | transput |
+| `pa68_vec_sum_real` | `([] REAL a, INT lo, hi, REF INT ok) REAL` | eligible | the runtime's vector kernels (X170c: whole-row work of the library; a REF INT is the caller's private name) |
+| `pa68_vec_sum_int` | `([] INT a, INT lo, hi, REF INT ok) INT` | eligible | the runtime's vector kernels (X170c: whole-row work of the library; a REF INT is the caller's private name) |
+| `pa68_vec_real_rows` | `(INT op, [] REAL a, b, REF INT done) [] REAL` | eligible | the runtime's vector kernels (X170c: whole-row work of the library; a REF INT is the caller's private name) |
+| `pa68_vec_real_scalar` | `(INT op, [] REAL a, REAL s, REF INT done) [] REAL` | eligible | the runtime's vector kernels (X170c: whole-row work of the library; a REF INT is the caller's private name) |
+| `pa68_vec_real_monadic` | `(INT op, [] REAL a, REF INT done) [] REAL` | eligible | the runtime's vector kernels (X170c: whole-row work of the library; a REF INT is the caller's private name) |
+| `pa68_vec_int_rows` | `(INT op, [] INT a, b, REF INT done) [] INT` | eligible | the runtime's vector kernels (X170c: whole-row work of the library; a REF INT is the caller's private name) |
+| `pa68_vec_int_scalar` | `(INT op, [] INT a, INT s, REF INT done) [] INT` | eligible | the runtime's vector kernels (X170c: whole-row work of the library; a REF INT is the caller's private name) |
+| `pa68_vec_int_monadic` | `(INT op, [] INT a, REF INT done) [] INT` | eligible | the runtime's vector kernels (X170c: whole-row work of the library; a REF INT is the caller's private name) |
+| `pa68_vec_widen` | `([] INT a) [] REAL` | eligible | the runtime's vector kernels (X170c: whole-row work of the library; a REF INT is the caller's private name) |
+| `pa68_vec_real_to_int` | `(INT op, [] REAL a, REF INT done) [] INT` | eligible | the runtime's vector kernels (X170c: whole-row work of the library; a REF INT is the caller's private name) |
+| `pa68_vec_find_char` | `([] CHAR s, CHAR c, REF INT ok) INT` | eligible | the runtime's vector kernels (X170c: whole-row work of the library; a REF INT is the caller's private name) |
+| `pa68_vec_find_last_char` | `([] CHAR s, CHAR c, REF INT ok) INT` | eligible | the runtime's vector kernels (X170c: whole-row work of the library; a REF INT is the caller's private name) |
+| `pa68_vec_count_char` | `([] CHAR s, CHAR c, REF INT ok) INT` | eligible | the runtime's vector kernels (X170c: whole-row work of the library; a REF INT is the caller's private name) |
 | `assert` | `(BOOL condition) VOID` | eligible | failure only |
 
 Routine names are matched by the compiler with spaces and underscores dropped, as the lexer folds them.
@@ -1742,4 +1755,4 @@ Routine names are matched by the compiler with spaces and underscores dropped, a
 | `CLEAR` | `(LONG LONG BITS a, INT n) LONG LONG BITS` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
 | `TEST` | `(LONG LONG BITS a, INT n) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
 
-1689 declarations: 1608 eligible, 81 ineligible.
+1702 declarations: 1621 eligible, 81 ineligible.
