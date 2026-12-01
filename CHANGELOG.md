@@ -7,17 +7,26 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-01
 
-- **X173a**: the parser's `role_of` and `prio_of` find the indicants of a bold word in a range by a chain per symbol and
+- **X172a**: the collector's domains (change V4 of 0.4.0, its first item; `doc/native.md`, "The collector's domains"). A
+  block's memory comes from the heap, from the heap's arenas as `VEC` storage on the host (domain 1), or from a
+  library's shared memory (domains 2 and up), each with its own lists, account, allowance and report; a library domain
+  holds plain blocks without headers, which the collector reads and writes only through the library's `fill`, and gives
+  whole idle arenas back; a collection is due at any domain's allowance, at a library domain's reserve and at a request.
+  Nothing uses the domains yet (X172b routes `VEC` storage to them); `tests/native/domain_test.c` drives them against
+  libraries of its own. Its early review's ten findings are repaired (a listed block is put to no other use until the
+  layer or the next collection takes its entry), and two costs of the cost hunt went with it: the polled flag and the
+  lock on lines of their own, and no division at an allocation; the heap is 1 to 26 % faster than before.
+- **X173a** `8d1e05b`: the parser's `role_of` and `prio_of` find the indicants of a bold word in a range by a chain per symbol and
   range, in the order of the table, where they scanned every indicant of the compilation for every range around it.
-- **X173b**: the coercer's carriers of a balance are chained per balance (`settle_carriers`, the sinking pass).
-- **X173c**: the mode pass looks up `re` and `im` once, keeps `standard_indicant`'s answer per symbol, chains the keys
+- **X173b** `8406f5f`: the coercer's carriers of a balance are chained per balance (`settle_carriers`, the sinking pass).
+- **X173c** `2ca600f`: the mode pass looks up `re` and `im` once, keeps `standard_indicant`'s answer per symbol, chains the keys
   of a round of `refine` by a hash of their parts and marks `cycle_avoiding` by generation.
-- **X173d**: `find_or_add` and `intern_row` walk chains by the head and the fields' selectors (and, behind the mode
+- **X173d** `f7893ed`: `find_or_add` and `intern_row` walk chains by the head and the fields' selectors (and, behind the mode
   pass, the children's canonical modes) where they scanned every mode.
-- **X173e**: the identification's stack keeps a chain per symbol: `identify_formula`, `lookup` and the checks of
+- **X173e** `a6b86f4`: the identification's stack keeps a chain per symbol: `identify_formula`, `lookup` and the checks of
   `declare_new` walk it.
-- **X173f**: `find_declared` walks a chain of the mode declarations of its symbol and range.
-- **X173g**: the skeleton compares an indicant with the earlier ones of its symbol and range only (`E-SYN-39`), where
+- **X173f** `017e5ee`: `find_declared` walks a chain of the mode declarations of its symbol and range.
+- **X173g** `d4c92f0`: the skeleton compares an indicant with the earlier ones of its symbol and range only (`E-SYN-39`), where
   it compared every two indicants of the compilation. Together with X173a to f: every pass's dump is what it was, the
   compiler on itself at stage 1 34 to 36 % faster, a compilation of one line at stage 0 29 to 31 %;
   `tests/tools/lookupcost-check.py` (in `make check-limits`) bounds how the front end's time grows with a program.

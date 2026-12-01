@@ -285,6 +285,12 @@ check-native: $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68main.o $(RT)/pa68ho
 > $(CC) $(PA68_CFLAGS) -I rt/c tests/native/pad_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/pad_test && $(RT)/pad_test
 > $(CC) $(PA68_CFLAGS) -I rt/c tests/native/pad_around_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/pad_around_test && $(RT)/pad_around_test
 > $(CC) $(PA68_CFLAGS) tests/native/fresh_test.c $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/fresh_test && $(RT)/fresh_test && $(RT)/fresh_test rule && $(RT)/fresh_test pieces && PA68_GC=poison $(RT)/fresh_test && PA68_GC=poison $(RT)/fresh_test pieces
+# (X172a) the collector's domains, against libraries of the test's own whose memory is guarded while the collector runs:
+# the zero contract, models of four domains, the allowance and the reserve, whole arenas given back, the list of what is
+# freed, a library that refuses, eight threads; with what is freed filled, and in stress mode; and in a process of their
+# own (a process has 30 library domains) the parts for what the review of X172a found, plain and with what is freed filled
+> $(CC) $(PA68_CFLAGS) tests/native/domain_test.c $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/domain_test && $(RT)/domain_test && PA68_GC=poison $(RT)/domain_test && PA68_GC=stress $(RT)/domain_test stress
+> $(RT)/domain_test review && PA68_GC=poison $(RT)/domain_test review
 # (X151) the reader of the system layer against the layer alone: lines, characters, pipes, files made anew, one descriptor read and written, fopen's modes
 > $(CC) $(PA68_CFLAGS) tests/native/reader_test.c $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/reader_test && $(RT)/reader_test
 > $(CC) $(PA68_CFLAGS) -I rt/c tests/native/rows_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/rows_test && $(RT)/rows_test

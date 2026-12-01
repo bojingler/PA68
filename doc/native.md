@@ -1134,6 +1134,165 @@ The report of `PA68_GC=verbose` says at its end how many KiB of arenas are mappe
 many were given back to the system in all. Of the programs of the bootstrap stage only `pa68i` holds this collector
 (for the programs it runs); the others take their storage from the bootstrap compiler's library.
 
+### The collector's domains (X172a)
+
+A block's memory comes from one of several *domains* (`plan/x172_design.md`, section 4). Domain 0 is the heap as the
+sections above describe it. Domain 1 is `VEC` storage on the host: spans of its own whose granules come from the heap's
+arenas and go back to them, so that "does this row lie in `VEC` storage" is answered by `lookup` for a row in host
+memory too (the C path, a device with memory of its own, a small block); its bytes count toward the heap's account and
+allowance (its own account says how much of the heap's is its, and its allowance is the heap's). Domains 2 and up are
+the shared memory of a library of devices, registered by the layer (`pa68_gc_domain_new` with three entries of the
+library's: `map`, `unmap`, `fill`). Each domain has its own free lists, account, allowance and report, and a *source* of
+granules (the free runs, the arenas: the heap's for domains 0 and 1, the library's for the others); a span knows its
+domain, and the span map and `lookup` are the ones they were. The heap's own paths keep their form: a library domain's
+block is handed out by a routine of its own, which `alloc` calls only for such a domain.
+
+A library domain holds blocks whose layout holds no pointer, and the collector neither reads nor writes inside them: no
+header is written (nobody reads it: such a block is never scanned), `mark_ptr` marks it without queueing it, its free
+blocks are kept on stacks of the collector's (no link in the block), and what is cleared at the handing out or filled in
+the mode that fills is written by the library's `fill`, which moves no page (in shared memory the host's first touch
+decides where a page lies). Where a library's fresh memory is not zero, every granule it gives counts as used and is
+cleared. A library's arenas double from the size the layer gives to 1 GiB and no further; where the library refuses one,
+half the size is asked for, in whole granules, down to what the block needs. A library domain gives no granule back; it
+gives a whole arena back through `unmap` once nothing has lain on it through eight collections, and never asks again for
+one the library refused until something has lain on it (where the pattern was written into it before it was offered,
+every granule of it is a used one from then on); its free runs are never joined across two arenas (a library's arenas
+may lie side by side). It keeps its first arena and its newest one whatever lies free in them, by decision: the newest
+is where the next blocks are cut from, and giving it back would have the library map one again at the next allocation,
+with a collection called for before it (the reserve); the price is up to the newest arena's size a library (32 MiB with
+the layer's first size of 32 MiB and nothing grown, more where the arenas have grown). A mapping of its own that the
+library refuses to take back is kept, counted as mapped, and taken again (cleared) by the next block of its own that it
+holds. An arena or a block mapped by itself that the library refuses makes the allocation yield null (the layer then
+takes domain 1); the domain goes on when the library gives again. The library's entries are called while the collector
+changes its tables (under the allocator's lock once there are worker threads, and during a collection): an entry must
+not call the collector, and the collector's entries for the layer end the program with the reason where one does.
+
+A collection is due at the first of: the heap's allowance (D44's rule, over the heap's and domain 1's live bytes); a
+library domain's allowance (the smaller of `growth` times its live bytes and half of what its devices' budgets leave
+beside them, at least the smaller of 16 MiB and a quarter of the budgets, and at least a granule, 256 KiB, so that a
+budget below a megabyte does not call for a collection at every block; without a budget D44's rule); the mapping of
+anything beyond a library domain's first arena, an arena or a block of its own (its reserve: the next poll collects
+before the library is asked for more); a request of the layer (`pa68_gc_want`). The allocator itself never collects
+(X21). A collection marks and sweeps every domain, and each takes its allowance from its live bytes afterwards. A new
+budget lowers a library domain's allowance at once (and calls for a collection where the domain has taken as much since
+the last one) and raises it at the end of the next collection: the poll's flag is shared with the pool, which raises it
+for cancellations of its own and lowers it only where nothing wants it, and the collector lowers it only where a
+collection ends, so the flag and `pa68_gc_due` agree after a new budget either way. `PA68_GC=stress` collects after
+every allocation in any domain; `PA68_GC=poison` fills what a collection frees in every domain (through `fill` in a
+library's) and checks every source's account at every collection, the marks against the contents too (a granule marked
+zero pages is not cleared when a block is handed out there: the heap's is read, a library's must not lie in an arena the
+pattern was written into); `PA68_GC=verbose` reports every domain at each collection (live, allowance, mapped, the
+cause: the heap's allowance or a domain's, a reserve, a request of the layer, and "requested" for a collection the
+collector did not call for: the watcher, a cancellation's poll, a driver) and at the end (peak, allocated, given back,
+refused mappings kept, collections by its allowance and by its reserve, the library's refusals, the collections
+requested). What a collection frees in a library domain is listed for the layer (`pa68_gc_take_freed`) and put to no
+other use until its entry is taken: an entry never names a block in use nor memory the library has been given back (a
+block of a class is free again when its entry is taken, a block of its own and its mapping at the next collection, an
+arena whose blocks are listed is not given back). The entries are the layer's until the next collection; what the layer
+has not taken by then the collector takes itself, frees the blocks and sets the list's mark ("everything may have been
+freed": the layer forgets what it believes of the whole domain), so a block's memory is held from the collection that
+frees it to the next one at the most, whatever the layer does: a layer that does not take its lists cannot exhaust a
+device. The list holds 65 536 entries; a block freed beyond them is not listed, is free at once, and the mark is set.
+Domain 0 keeps its thread caches; the others allocate under the allocator's lock.
+
+`tests/native/domain_test.c` (`make check-native`, as it is, with `PA68_GC=poison`, `domain_test stress` with
+`PA68_GC=stress`, and `domain_test review` plain and with `PA68_GC=poison`) drives the domains against libraries of its
+own, whose memory is a memfd mapped twice: the view the collector hands out, which the test protects while the collector
+runs (any byte the collector reads or writes there itself is a fault the test counts; the guard is shown to count a byte
+read on purpose), and the view `fill` writes through. Its parts: the zero contract in four domains (72 sizes at the
+classes' edges, large blocks and blocks mapped by themselves, three rounds, in a library whose fresh memory is a pattern
+too); models of four domains side by side, 28 rounds, every account exactly what its model holds; the allowance against
+the rule written a second time for twelve budgets and live sizes, the reserve and a request; whole arenas given back
+(and kept: the first, the one a block lies on; a block of two arenas' free runs lies in one; a refused arena asked
+once); the list of what is freed (and the blocks beyond a full list, free at once); a library that refuses; eight
+threads in three domains. Its collections take every library's list afterwards, as the layer does. Its `review` parts,
+in a process of their own (a process has 30 library domains), are what the review of X172a found: the sizes asked of a
+library that refuses large arenas from a first arena that is no power of two, and the largest arena; an arena refused
+back after the pattern; listed blocks put to no other use until the list is taken (a block of a class, one of its own)
+and what the next collection takes of them when the layer has not (blocks, an arena, a mapping of its own); a new budget
+and the poll's flag; refused mappings of their own taken again; the reserve of a block of its own; domain 1's account; a
+library whose `map` calls the collector (in a child); the causes in the report (in a child with `PA68_GC=verbose`).
+`plan/scratch/x172/defects_x172a.py` planted 54 defects in copies of the system layer (35 before the review, 16 that
+take a repair out again, 3 for the rule that the next collection takes what the layer left), each run against this test,
+X97's unit test, the older unit tests, the stress and workers runs of `tests/gc` and the cost bounds: every one is
+caught, all of them by this test (the lock left out, by a crash of the part with threads: a race). Its first run had six
+misses: two conditions of the collector that nothing can reach went (a free run of a library whose fresh memory is not
+zero taken as wholly used, which every free granule of it is already; the arena the tail is cut from kept, which is
+never wholly free), three were gaps of the test (the eight idle collections, the accounts between collections, domain
+1's bytes in the heap's allowance), one an edit that did not build. The review's own harness
+(`build/validation/x172/review/work_a`: probes, two models, a judge of threads, its eight defects) passes on the
+repaired collector but for one probe that waits for a hang which is now the guard's message; its probes that never take
+the list of freed blocks were also run in a copy that takes it, as the layer does
+(`build/validation/x172/review_a/drain`).
+
+What the heap costs now (`plan/scratch/x172/bench/table_a.py`, `build/validation/x172/table_a_a8.txt`: each program
+compiled once by the build before, its object linked with the runtime of the build before and with the system layer of
+either build, the least of nine runs of each taken in turns under the heavy lock, pinned):
+
+| Program | Engine | Workers | Before | X172a |
+|---|---|---|---|---|
+| a row of 1 element made 2 000 000 times (`HEAP [1 : 1] REAL`) | native | 1 | 59.7 ms | 52.2 ms |
+|  | C | 1 | 73.0 ms | 66.5 ms |
+| a row of 16 elements, 2 000 000 times | native | 1 | 64.3 ms | 57.1 ms |
+|  | C | 1 | 136.5 ms | 127.2 ms |
+| a row of 1024 elements, 200 000 times | native | 1 | 26.3 ms | 26.1 ms |
+|  | C | 1 | 452.5 ms | 449.8 ms |
+| lists of 100 000 cells made and dropped 120 times, ten kept | native | 1 | 283.7 ms | 255.1 ms |
+|  | C | 1 | 228.8 ms | 211.0 ms |
+| a row of 8 elements an iteration of a `DPAR FOR` of 4 000 000 | native | 1 | 140.9 ms | 117.5 ms |
+|  | native | 4 | 57.1 ms | 55.1 ms |
+|  | native | 16 | 52.4 ms | 38.9 ms |
+|  | native | 128 | 98.2 ms | 87.4 ms |
+|  | C | 1 | 240.0 ms | 227.3 ms |
+
+The entry itself (`build/validation/x172/mb/mb.c`: 20 million blocks of 48 bytes, the collections timed apart) takes
+6.27 ns where it took 7.52 in one thread, 6.59 where it took 7.76 on the multi-threaded path (`mb/mbtable_a8.txt`). What
+the split first cost, and why the heap is faster now: (1) `hand_out` as a call of its own (half a nanosecond an
+allocation, at every placement of the library's text: `padtable.txt`): it is always in place. (2) The accessor `gc()`
+was one routine with the collector's making: every allocation saved six registers and set up the making's frame before
+it found the collector made (88 bytes in the base, 1592 with the domains: the multi-threaded entry 0.3 ns slower, the
+same at every placement of the text and of the collector's own tables, `padtable_m.txt`, `pretable.txt`); the accessor
+is in place now and the making a routine of its own, which the base did not have either. (3) Every allocation read the
+field `sites` (`PA68_GC=sites`), which in the base lay on the cache line of the heap's total, which every thread adds to
+at its refills: a parallel loop of small rows was a seventh slower for it at 16 and 128 workers. The base with nothing
+changed but that flag read from a static of its own takes 39.2 ms at 16 workers where it took 47.7, and 81.4 at 128
+where it took 91.7 (`fstable.txt`); the flag is a static now. The collections are the same in both: their number, the
+live and allocated bytes at each, the elements walked and the words of data stacks read
+(`build/validation/x172/par_rows_verbose.txt`, the program at 1, 4, 16 and 128 workers): the heap's rule of D44 is
+computed as before. The collection of a heap of two million blocks that point at each other (the review's
+`bench_mark.c`, eight placements of the text) takes 19.94 to 21.04 ms where the base takes 21.66 to 21.90, a ratio of
+0.915 to 0.964 at the eight placements (`review_a/bench_a8/table.txt`).
+
+Two costs that the cost hunt of 2026-11-29 found in the collector (`build/validation/costhunt/REPORT.md`, its #6 and #7)
+went with X172a, measured on its tree. (6) The byte that every poll of every worker reads, `pa_gc_pending`, lay on the
+cache line of the allocator's lock, which every thread writes at every refill of its cache: every refill made the next
+poll of every other thread a miss. It, the lock, the read flags (`MULTI`, `SITES_ON`, `NDOMS`) and the collector's
+pointer each lie on 128 bytes of their own now (`Line`; the processors fetch lines in pairs). (7) The index of a block
+in its span was a division at every allocation and every marked word: a span of a class keeps a reciprocal, and the
+index is a multiplication and a shift, exact for every class and every offset below a granule (checked for all of them:
+`build/validation/x172/recip_proof.txt`); and the thread's cache is a `const` thread-local (no lazy state asked at every
+allocation). The processor time of allocating parallel loops (`plan/scratch/x172/bench/poll_table.sh`, the cost hunt's
+method: each program compiled once and linked with the system layer of the base, of X172a before the two and of X172a,
+at three placements, the least of five; the range over the placements):
+
+| Program (a `DPAR FOR`) | Workers | Base | X172a before | X172a |
+|---|---|---|---|---|
+| 50 rows of 4 elements a body, 400 000 bodies | 4 | 0.709 to 0.741 s | 0.645 to 0.677 s | 0.614 to 0.636 s |
+|  | 16 | 1.438 to 1.518 s | 1.129 to 1.153 s | 1.036 to 1.038 s |
+|  | 64 | 2.515 to 2.573 s | 2.303 to 2.421 s | 2.115 to 2.174 s |
+| a row of 8 elements a body, 4 000 000 bodies | 4 | 0.162 to 0.165 s | 0.142 to 0.147 s | 0.139 to 0.148 s |
+|  | 16 | 0.288 to 0.317 s | 0.213 to 0.219 s | 0.205 to 0.209 s |
+|  | 64 | 0.620 to 0.669 s | 0.425 to 0.442 s | 0.362 to 0.379 s |
+| the same as the first with `LOC` rows (the polls alone) | 4 | 0.441 to 0.446 s | 0.417 to 0.435 s | 0.415 to 0.428 s |
+|  | 16 | 0.455 to 0.461 s | 0.460 to 0.464 s | 0.462 to 0.467 s |
+|  | 64 | 0.542 to 0.609 s | 0.541 to 0.568 s | 0.556 to 0.571 s |
+
+The entry and the heap's programs above are measured with both. The time of such loops still grows with the workers: at
+64 workers the 145 collections of the first loop take 177 ms of its 0.56 s (1.2 ms each, where they take 0.27 ms at 4
+workers: every collection stops every worker and empties every cache), and 0.42 s of system time go to fresh pages (98
+MiB of arenas mapped where 4 workers need 32 MiB: each worker's cache takes the rest of a span of every class it uses);
+`build/validation/x172/poll_a8/verbose_workers.txt`. That is for the roadmap, not for this change.
+
 ## Names in the emitted texts, and what writing them cost (X79)
 
 The emitters write names into a program's text: of its files (for the positions of failures and for the
