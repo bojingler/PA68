@@ -1,0 +1,13 @@
+COMMENT
+  The priority of a dyadic operator is the one declared in a range around the formula, else the standard one: a
+  priority declared in a sibling range is no priority here (the parser's prio_of, X173a).
+COMMENT
+BEGIN
+  BEGIN PRIO PLUS = 9;
+        OP PLUS = (INT a, b) INT: a + b;
+        print ((whole (1 + 2 PLUS 3 * 4, 0), newline))
+  END;
+  BEGIN OP PLUS = (INT a, b) INT: a - b;
+        print ((whole (1 + 2 PLUS 3 * 4, 0), newline))
+  END
+END

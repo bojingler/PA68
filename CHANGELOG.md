@@ -7,7 +7,7 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-01
 
-- **X171a**: maps packed by the native emitter (change V3 of 0.4.0). `OPT.map_classes` marks the `FOR` loops whose turns
+- **X171a** `4570b1e`: maps packed by the native emitter (change V3 of 0.4.0). `OPT.map_classes` marks the `FOR` loops whose turns
   are independent; the new module `AMDMAPS` writes a fast path in front of each, in SSE2, AVX2 or AVX-512 by the
   level (`--cpu`: `x86-64`, `x86-64-v3`, `x86-64-v4`, `generic-v4`, `zen5`; `generic` is the build's level), with the
   scalar loop's values, failures and elements written. `y[i] := a * x[i] + b` takes 0.16 ns a turn at 1024 elements
@@ -18,19 +18,19 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-11-30
 
-- **X170c**: the runtime's vector kernels (`rt/c/pa68simd.c`): the leaves of `sum_real` and `sum_int` by the
+- **X170c** `dc7924d`: the runtime's vector kernels (`rt/c/pa68simd.c`): the leaves of `sum_real` and `sum_int` by the
   library's tree, the element-wise operations and conversions of `ROWS`, the pieces of `find_char`,
   `find_last_char` and `count_char`, each in SSE2, AVX2 and AVX-512 forms by the processor's level, through
   thirteen holes the prelude names `pa68_vec_...`; a kernel yields the library's bits or declines where the
   library's loop would fail, and the reference interpreter declines every call. At one worker a sum of a million reals takes a ninth of the time, `x + y` of two rows of a million reals a fifth, `count_char` of a million characters a sixtieth, one element of `ROWS` 30 ns for 220.
-- **X170b**: the processor level of a build (D105 and its addenda): `PA68_MARCH` (`x86-64-v4` by default and for
+- **X170b** `1722638`: the processor level of a build (D105 and its addenda): `PA68_MARCH` (`x86-64-v4` by default and for
   every release package, `x86-64-v3` and `x86-64` for a bootstrap on an older processor) sets the level of every C
   object, of the programs of the C path, of `GA68FLAGS` and of Rust's `target-cpu`, and stands in `share/pa68/level`;
   every program the build makes or compiles links a start check compiled for the baseline, which ends a run on an
   older processor with status 70 and an `F-implementation` line; `make check-level` (X170a's `check-simd`) reads
   every object and program of the build and of an installation for instructions beyond its level, `make
   check-baseline` makes and reads the builds for the lower levels beside it, and the nightly matrix checks them whole.
-- **X170a**: the processor's vector level in the platform record (`pa_x_isa_level` in `rt/c/pa68platform.c`: the
+- **X170a** `9834b8b`: the processor's vector level in the platform record (`pa_x_isa_level` in `rt/c/pa68platform.c`: the
   x86-64 baseline, v2, v3 or v4, a level only where `cpuid` announces it and XCR0 says the system saves its
   registers; `PA68_ISA` lowers it for tests), the interface between the runtime's vector kernels and the programs
   compiled for a level (`make check-level`).

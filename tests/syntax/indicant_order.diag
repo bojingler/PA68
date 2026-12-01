@@ -1,0 +1,3 @@
+indicant_order.a68:7:24: error E-SYN-39: SWAP is declared as a mode indication and as an operator in the same range
+indicant_order.a68:9:53: error E-SYN-39: TURN is declared as a mode indication and as an operator in the same range
+indicant_order.a68:11:20: error E-SYN-39: the priority of OFTEN is declared twice in the same range

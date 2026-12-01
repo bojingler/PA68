@@ -1,0 +1,21 @@
+COMMENT which declaration of a bold word the parser goes by (X173a): the first of the nearest range that answers.  A
+  word declared as a mode indication and as an operator in one range, a priority declared twice in one range, an
+  operator declared again inside without a priority of its own (the priority of the outer range, or the standard one),
+  and a mode indication of an inner range over an operator of the outer range COMMENT
+BEGIN
+  # a mode indication before an operator of the same word: a mode indication in the range #
+  (MODE Swap = INT; OP SWAP = (INT a, b) INT: b; Swap k := 1; SKIP);
+  # an operator before a mode indication of the same word: an operator in the range #
+  (PRIO TURN = 5; OP TURN = (INT a, b) INT: a; MODE Turn = INT; INT j = 2 TURN 3; SKIP);
+  # two priorities of one operator in one range: the first counts, 6 below the 7 of the product #
+  (PRIO OFTEN = 6, OFTEN = 8; OP OFTEN = (INT a, b) INT: a + b; INT m = 1 OFTEN 2 * 3; SKIP);
+  # the priority of the outer range for an operator declared again inside without one #
+  PRIO MIX = 9;
+  OP MIX = (INT a, b) INT: a - b;
+  (OP MIX = (REAL a, b) REAL: a - b; INT n = 7 MIX 2 + 1; SKIP);
+  # a mode indication of an inner range over the operator of the outer range #
+  (MODE Mix = INT; Mix p := 4; SKIP);
+  # a standard operator declared again without a priority: the standard one, 3 below the 6 of the sum #
+  (OP AND = (INT a, b) INT: a * b; INT q = 2 AND 3 + 1; SKIP);
+  SKIP
+END

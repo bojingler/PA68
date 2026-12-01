@@ -129,6 +129,20 @@ DEF
     [] INT match = match OF skel, range_of = range_of OF skel;
     [] Range ranges = ranges OF skel;
     [] Indicant inds = indicants OF skel;
+    # (X173a) the indicants of every pair of a symbol and a range as a chain in the order of the table: ind_head of the
+      pair's hash, then ind_next (pairs of one hash share a chain, and a walk tests the symbol and the range) #
+    INT nhash = (INT n := 64; WHILE n < 2 * UPB inds DO n *:= 2 OD; n);
+    PROC ind_hash = (INT s, INT r) INT: ((ABS s MOD nhash) * 31 + ABS r) MOD nhash;
+    [0 : nhash - 1] INT ind_head; [1 : UPB inds] INT ind_next;
+    BEGIN [0 : nhash - 1] INT ind_last;
+          FOR h FROM 0 TO nhash - 1 DO ind_head[h] := 0; ind_last[h] := 0 OD;
+          FOR q TO UPB inds DO
+            INT h = ind_hash (sym OF inds[q], range OF inds[q]);
+            ind_next[q] := 0;
+            IF ind_last[h] = 0 THEN ind_head[h] := q ELSE ind_next[ind_last[h]] := q FI;
+            ind_last[h] := q
+          OD
+    END;
 
     # ---- parse stream: token indices without pragmats ---- #
     [1 : ntok] INT at_tok; INT np := 0;
@@ -186,33 +200,43 @@ DEF
       FI;
 
     # ---- indicant classification (nearest range first, standard environment last) ---- #
+    COMMENT (X173a) a lookup in a range walks the chain of its symbol and that range (ind_head, ind_next): the chain holds
+      the indicants of the pair in the order of the table, so the walk meets what a scan of every indicant met for the
+      range, in the same order, and the first that answers is the one it was.  The scan was a seventh of every
+      compilation COMMENT
+    PROC role_in = (INT s, INT r) INT:   # the role of the first indicant of s declared in range r, 0 for none #
+      BEGIN INT found := 0, q := ind_head[ind_hash (s, r)];
+            WHILE (q /= 0 | found = 0 | FALSE) DO
+              IF sym OF inds[q] = s AND range OF inds[q] = r THEN found := role OF inds[q] FI;
+              q := ind_next[q]
+            OD;
+            found
+      END;
     PROC role_of = (INT s, INT at) INT:
       BEGIN INT found := 0; INT r := range_of[at];
             WHILE found = 0 AND r /= 0 DO
-              FOR q TO UPB inds WHILE found = 0 DO
-                IF sym OF inds[q] = s AND range OF inds[q] = r THEN found := role OF inds[q] FI
-              OD;
+              found := role_in (s, r);
               r := parent OF ranges[r]
             OD;
-            IF found = 0 THEN
-              FOR q TO UPB inds WHILE found = 0 DO
-                IF sym OF inds[q] = s AND range OF inds[q] = 0 THEN found := role OF inds[q] FI
-              OD
-            FI;
+            IF found = 0 THEN found := role_in (s, 0) FI;
             found
       END;
     PROC prio_of = (INT s, INT at) INT:
       BEGIN INT found := 0; INT r := range_of[at];
             WHILE found = 0 AND r /= 0 DO
-              FOR q TO UPB inds WHILE found = 0 DO
+              INT q := ind_head[ind_hash (s, r)];
+              WHILE (q /= 0 | found = 0 | FALSE) DO
                 Indicant d = inds[q];
-                IF sym OF d = s AND range OF d = r AND role OF d = role_operator AND prio OF d > 0 THEN found := prio OF d FI
+                IF sym OF d = s AND range OF d = r AND role OF d = role_operator AND prio OF d > 0 THEN found := prio OF d FI;
+                q := ind_next[q]
               OD;
               r := parent OF ranges[r]
             OD;
             IF found = 0 THEN
-              FOR q TO UPB inds WHILE found = 0 DO
-                IF sym OF inds[q] = s AND range OF inds[q] = 0 AND prio OF inds[q] > 0 THEN found := prio OF inds[q] FI
+              INT q := ind_head[ind_hash (s, 0)];
+              WHILE (q /= 0 | found = 0 | FALSE) DO
+                IF sym OF inds[q] = s AND range OF inds[q] = 0 AND prio OF inds[q] > 0 THEN found := prio OF inds[q] FI;
+                q := ind_next[q]
               OD
             FI;
             IF found = 0 THEN found := standard_priority (symbols[s]) FI;

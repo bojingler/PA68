@@ -1,0 +1,62 @@
+packet @5:1
+  serial @5:1
+    closed @5:1
+      serial #2 @6:3
+        closed @6:3
+          serial #2 @6:9
+            declarations @6:9
+              prio-decl PLUS #9 @6:14
+            declarations @7:9
+              op-decl PLUS @7:12
+                routine #2 @7:19
+                  param a @7:24
+                    INT @7:20
+                  param b @7:27
+                    INT @7:20
+                  INT @7:30
+                  dyadic + #6 @7:37
+                    id a @7:35
+                    id b @7:39
+                - @7:40
+            apply #1 @8:15
+              id print @8:9
+              collateral @8:17
+                apply #2 @8:23
+                  id whole @8:17
+                  dyadic + #6 @8:26
+                    int 1 @8:24
+                    dyadic * #7 @8:37
+                      dyadic PLUS #9 @8:30
+                        int 2 @8:28
+                        int 3 @8:35
+                      int 4 @8:39
+                  int 0 @8:42
+                id newline @8:46
+        closed @10:3
+          serial #2 @10:9
+            declarations @10:9
+              op-decl PLUS @10:12
+                routine #2 @10:19
+                  param a @10:24
+                    INT @10:20
+                  param b @10:27
+                    INT @10:20
+                  INT @10:30
+                  dyadic - #6 @10:37
+                    id a @10:35
+                    id b @10:39
+                - @10:40
+            apply #1 @11:15
+              id print @11:9
+              collateral @11:17
+                apply #2 @11:23
+                  id whole @11:17
+                  dyadic PLUS #1 @11:30
+                    dyadic + #6 @11:26
+                      int 1 @11:24
+                      int 2 @11:28
+                    dyadic * #7 @11:37
+                      int 3 @11:35
+                      int 4 @11:39
+                  int 0 @11:42
+                id newline @11:46

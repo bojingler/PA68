@@ -1,0 +1,145 @@
+packet @5:1
+  serial @5:1
+    closed @5:1
+      serial #2 @7:3
+        closed @7:3
+          serial #2 @7:4
+            declarations @7:4
+              mode-decl SWAP @7:9
+                INT @7:16
+            declarations @7:21
+              op-decl SWAP @7:24
+                routine #2 @7:31
+                  param a @7:36
+                    INT @7:32
+                  param b @7:39
+                    INT @7:32
+                  INT @7:42
+                  id b @7:47
+                - @7:48
+            declarations @7:50
+              variable-decl k @7:55
+                int 1 @7:60
+                indicant SWAP @7:50
+            SKIP @7:63
+        closed @9:3
+          serial #2 @9:4
+            declarations @9:4
+              prio-decl TURN #5 @9:9
+            declarations @9:19
+              op-decl TURN @9:22
+                routine #2 @9:29
+                  param a @9:34
+                    INT @9:30
+                  param b @9:37
+                    INT @9:30
+                  INT @9:40
+                  id a @9:45
+                - @9:46
+            declarations @9:48
+              mode-decl TURN @9:53
+                INT @9:60
+            declarations @9:65
+              identity-decl j @9:69
+                dyadic TURN #5 @9:75
+                  int 2 @9:73
+                  int 3 @9:80
+                INT @9:65
+            SKIP @9:83
+        closed @11:3
+          serial #2 @11:4
+            declarations @11:4
+              prio-decl OFTEN #6 @11:9
+              prio-decl OFTEN #8 @11:20
+            declarations @11:31
+              op-decl OFTEN @11:34
+                routine #2 @11:42
+                  param a @11:47
+                    INT @11:43
+                  param b @11:50
+                    INT @11:43
+                  INT @11:53
+                  dyadic + #6 @11:60
+                    id a @11:58
+                    id b @11:62
+                - @11:63
+            declarations @11:65
+              identity-decl m @11:69
+                dyadic OFTEN #6 @11:75
+                  int 1 @11:73
+                  dyadic * #7 @11:83
+                    int 2 @11:81
+                    int 3 @11:85
+                INT @11:65
+            SKIP @11:88
+        declarations @13:3
+          prio-decl MIX #9 @13:8
+        declarations @14:3
+          op-decl MIX @14:6
+            routine #2 @14:12
+              param a @14:17
+                INT @14:13
+              param b @14:20
+                INT @14:13
+              INT @14:23
+              dyadic - #6 @14:30
+                id a @14:28
+                id b @14:32
+            - @14:33
+        closed @15:3
+          serial #2 @15:4
+            declarations @15:4
+              op-decl MIX @15:7
+                routine #2 @15:13
+                  param a @15:19
+                    REAL @15:14
+                  param b @15:22
+                    REAL @15:14
+                  REAL @15:25
+                  dyadic - #6 @15:33
+                    id a @15:31
+                    id b @15:35
+                - @15:36
+            declarations @15:38
+              identity-decl n @15:42
+                dyadic + #6 @15:54
+                  dyadic MIX #9 @15:48
+                    int 7 @15:46
+                    int 2 @15:52
+                  int 1 @15:56
+                INT @15:38
+            SKIP @15:59
+        closed @17:3
+          serial #2 @17:4
+            declarations @17:4
+              mode-decl MIX @17:9
+                INT @17:15
+            declarations @17:20
+              variable-decl p @17:24
+                int 4 @17:29
+                indicant MIX @17:20
+            SKIP @17:32
+        closed @19:3
+          serial #2 @19:4
+            declarations @19:4
+              op-decl AND @19:7
+                routine #2 @19:13
+                  param a @19:18
+                    INT @19:14
+                  param b @19:21
+                    INT @19:14
+                  INT @19:24
+                  dyadic * #7 @19:31
+                    id a @19:29
+                    id b @19:33
+                - @19:34
+            declarations @19:36
+              identity-decl q @19:40
+                dyadic AND #3 @19:46
+                  int 2 @19:44
+                  dyadic + #6 @19:52
+                    int 3 @19:50
+                    int 1 @19:54
+                INT @19:36
+            SKIP @19:57
+        SKIP @20:3
