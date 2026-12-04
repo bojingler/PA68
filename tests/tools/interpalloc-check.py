@@ -10,7 +10,16 @@ collector's account does: under PA68_GC=verbose the runtime says at the end how 
 and that count is the same in every run of a program.  So each program below is run at two sizes (N and 2N turns of
 its loop) and the difference, divided by N, is what one turn allocates:
 
-  calls       a call of a routine with a parameter a turn:                              at most 768 bytes (960 before)
+  operators   a subscript of a row, MOD, +:=, a comparison and a real operator a turn: at most  16 bytes (832 before)
+  calls       a call of a routine with a parameter a turn:                              at most 480 bytes (960 before)
+
+And what a distinct hole instruction costs for the run, once executed: a program of straight-line code (4000 lines of
+`x := - x`, each a hole instruction of its own) run with the lines executed and with them passed over (the same text:
+a variable decides), the difference divided by the lines:
+
+  straight    a hole instruction executed once:                                       at most   4 bytes (the first
+              form of X179c kept a structure a hole in a row that doubled, about 85 bytes; the build before X179c
+              took a block for its arguments, 80)
 
 The interpreters are given with their switches, e.g. "build/stage1/pa68run --standard rt/prelude/standard.a68"; each
 must print the expected result.  Run where a stage 1 is built (check-shipped)."""
@@ -19,7 +28,14 @@ import limited
 from limited import run_limited
 
 SHAPES = [
-    ("calls", 768, """BEGIN
+    ("operators", 16, """BEGIN
+  [1 : 100] INT a; FOR i TO 100 DO a[i] := i OD;
+  INT s := 0; REAL r := 0.0;
+  TO %d DO FOR i TO 100 DO s +:= a[i] MOD 7; IF s > 1000000 THEN s := 0 FI; r := r * 0.5 + 1.0 OD OD;
+  print ((whole (s, 0), " ", fixed (r, 0, 3), new_line))
+END
+""", lambda n: expected_operators(n)),
+    ("calls", 480, """BEGIN
   PROC next = (INT x) INT: x + 1;
   INT s := 0;
   TO %d DO FOR i TO 100 DO s := next (s) OD OD;
@@ -36,6 +52,13 @@ def expected_operators(n):
             s += i % 7
             if s > 1000000: s = 0
     return "%d 2.000" % s
+
+STRAIGHT_LINES = 4000
+STRAIGHT_BOUND = 4
+def straight(go, n):
+    """n lines of a negation, executed where go is 1, passed over where it is 0 (the same instructions either way)"""
+    return "\n".join(["BEGIN", "  INT go := %d; INT x := 1;" % go, "  IF go > 0 THEN"] + ["    x := - x;"] * n
+                     + ["    SKIP", "  FI;", "  print ((whole (x, 0), new_line))", "END"]) + "\n"
 
 def allocated(interp, path, tmp):
     """(KiB allocated in all, the output, the status, the error) of one run under PA68_GC=verbose"""
@@ -69,6 +92,21 @@ def main():
                 print("interpalloc: %s: %s: %d KiB at %d turns, %d KiB at %d: %.1f bytes a turn (at most %d)" % (what, name, kib[0], a.turns * 100, kib[1], 2 * a.turns * 100, per, bound))
                 if per > bound:
                     print("INTERPALLOC FAIL %s: %s allocates %.1f bytes a turn of the interpreted loop; at most %d are expected" % (what, name, per, bound)); bad += 1
+            # what a hole instruction executed once costs for the run (the review of X179: storage per distinct instruction)
+            kib = []
+            for go in (0, 1):
+                path = os.path.join(tmp, "straight%d.a68" % go)
+                with open(path, "w") as f: f.write(straight(go, STRAIGHT_LINES))
+                k, out, st, err = allocated(interp, path, tmp)
+                if st != 0 or out != "1" or k is None:
+                    print("INTERPALLOC FAIL %s: straight (go %d): status %s, %r where '1' is expected; %s" % (what, go, st, out[:40], err)); bad += 1
+                    break
+                kib.append(k)
+            if len(kib) == 2:
+                per = (kib[1] - kib[0]) * 1024.0 / STRAIGHT_LINES
+                print("interpalloc: %s: straight: %d KiB with %d lines passed over, %d KiB with them executed: %.1f bytes a hole instruction (at most %d)" % (what, kib[0], STRAIGHT_LINES, kib[1], per, STRAIGHT_BOUND))
+                if per > STRAIGHT_BOUND:
+                    print("INTERPALLOC FAIL %s: a hole instruction executed once costs the run %.1f bytes; at most %d are expected" % (what, per, STRAIGHT_BOUND)); bad += 1
     limited.report_flakes()
     sys.exit(1 if bad else 0)
 

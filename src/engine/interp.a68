@@ -783,7 +783,7 @@ DEF
       END;
     PROC op_deproc = (REF Task task, REF Act act, INT pc) VOID:
       BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
-            call_value (task, act, pc, reg (act, a), HEAP [1 : 0] Value, node OF in)
+            [1 : 0] Value none; call_value (task, act, pc, reg (act, a), none, node OF in)   # (X179c: no block of the heap for no arguments) #
       END;
     PROC op_widen = (REF Task task, REF Act act, INT pc) VOID:
       BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
@@ -850,11 +850,15 @@ DEF
       END;
     PROC op_call = (REF Task task, REF Act act, INT pc) VOID:
       BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
-            call_value (task, act, pc, reg (act, a), arguments (act, b, c), node OF in)
+            # (X179c) the arguments in a local row: call_value copies them into the new frame and keeps no row #
+            [1 : c] Value args; FOR i TO c DO args[i] := reg (act, extra[b + i - 1]) OD;
+            call_value (task, act, pc, reg (act, a), args, node OF in)
       END;
     PROC op_hole = (REF Task task, REF Act act, INT pc) VOID:
       BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
-            hole (task, act, pc, a, arguments (act, b, c), m, node OF in)
+            # (X179c) the arguments in a local row: no handler keeps the row (they read its elements) #
+            [1 : c] Value args; FOR i TO c DO args[i] := reg (act, extra[b + i - 1]) OD;
+            hole (task, act, pc, a, args, m, node OF in)
       END;
     COMMENT a call of a C function (spec/foreign_interface.md 2.2, 3.1).  The function is found by its name among the symbols
       of the process, once; every argument is handed to the generic caller as the C type of its mode, and the result is
@@ -3073,31 +3077,52 @@ DEF
             IF ovf THEN overflowed := TRUE FI;
             res
       END;
+    COMMENT (X179c) the facts of a hole instruction that its symbol and its mode decide, made at its first execution and kept
+      in its word of const_at (the row of an integer an instruction that X104 keeps for constants: an instruction is a
+      constant or a hole, never both), so that a hole costs no storage of its own.  The word is odd (set in its lowest
+      bit); bits 1 to 8 hold the hole's variant (the position of its name in its group: at most 17), bit 9 whether its
+      result computes in the host's LONG REAL, bit 10 whether it is fitted (the instruction has a mode), bits 11 to 16
+      the kind it is fitted to (below 19) and bits 17 to 22 the size plus 32 (a size is -3 to 2): 23 bits, which the
+      integers of the first stage hold.  The symbol and the mode of an instruction never change, and an entry of the
+      mode table keeps its canonical mode, kind and size, so the word of one execution is the next one's.  The hole's
+      code and size prefix are kept by the symbol already (code_of_hole, size_of_hole: read here without a call) COMMENT
+    PROC hole_word = (INT pc, INT code, INT m) INT:
+      IF const_at[pc] > 0 THEN const_at[pc]
+      ELSE INT cm = (m < 1 | 0 | canonical_of (m)); INT raw = (m < 1 | 0 | size OF modes[cm]);
+           INT kind = (m < 1 | 0 | kind_of_mode (t, cm)); INT fsz = (raw = 100 | 0 | raw);   # (ga68's WORD is the 64-bit machine word, as fit takes it) #
+           INT variant = (code > 0 | hole_variant[code] | 0);
+           BITS w = 2r1 OR BIN variant SHL 1 OR (long_hole (m) | 2r1 SHL 9 | 2r0) OR (m >= 1 | 2r1 SHL 10 | 2r0)
+                    OR BIN kind SHL 11 OR BIN (fsz + 32) SHL 17;
+           const_at[pc] := ABS w
+      FI;
+    PROC hole_name = (INT code) STRING: (code > 0 | hole_names[code] | "");
     PROC hole = (REF Task task, REF Act act, INT pc, INT sym, REF [] Value args, INT m, INT node) VOID:
-      BEGIN INT code = code_of_hole (sym); STRING name = (code > 0 | hole_names[code] | ""); INT psize = size_of_hole (sym);
-            INT variant = (code > 0 | hole_variant[code] | 0);   # the position of the name in its group: the handlers select on it, never on the text #
-            BOOL lr = long_hole (m);   # a LONG result computes in the host's LONG REAL, the other sizes in binary64 #
+      BEGIN INT code = (hole_code[sym] >= 0 | hole_code[sym] | code_of_hole (sym));
+            INT psize = (hole_size[sym] /= -99 | hole_size[sym] | size_of_hole (sym));
+            BITS w = BIN hole_word (pc, code, m);
+            INT variant = ABS ((w SHR 1) AND 16rff);   # the position of the name in its group: the handlers select on it, never on the text #
+            BOOL lr = ((w SHR 9) AND 2r1) /= 2r0;   # a LONG result computes in the host's LONG REAL, the other sizes in binary64 #
             INT na = UPB args; Value a1 = (na >= 1 | args[1] | Value (undefined)); Value a2 = (na >= 2 | args[2] | Value (undefined));
             BOOL undefined_arg := FALSE;
             FOR i TO na DO IF is_undefined (args[i]) THEN undefined_arg := TRUE FI OD;
             IF code = 0 AND kind OF routines[routine OF act] = rk_module THEN set_reg (act, pc, undefined)   # a prelude value nobody may use #
             ELIF code = 0 THEN hole_failed (task, node, 1, symbols[sym])
-            ELIF (undefined_arg | name /= "assert" | FALSE) THEN hole_failed (task, node, 2, name)
+            ELIF (undefined_arg | hole_name (code) /= "assert" | FALSE) THEN hole_failed (task, node, 2, hole_name (code))
             ELSE Value r := undefined; BOOL set := TRUE;
                  # integral #
                  IF (psize > 0 | wide_index[code] > 0 | FALSE) THEN r := hole_wide (task, node, code, a1, a2, set)
                  ELSE
                    INT group = hole_group[code];
-                   IF group < 1 OR group > UPB hole_op THEN hole_failed (task, node, 1, name); set := FALSE
+                   IF group < 1 OR group > UPB hole_op THEN hole_failed (task, node, 1, hole_name (code)); set := FALSE
                    ELSE hole_op[group] (task, act, pc, args, m, node, code, psize, variant, lr, a1, a2, r, set)
                    FI
                  FI;
-                 IF overflowed THEN overflowed := FALSE; IF check_overflow THEN hole_failed (task, node, 3, name); set := FALSE FI FI;
+                 IF overflowed THEN overflowed := FALSE; IF check_overflow THEN hole_failed (task, node, 3, hole_name (code)); set := FALSE FI FI;
                  IF set AND state OF task = ts_running THEN
-                   Value fitted = fit (m, r);
+                   Value fitted = (((w SHR 10) AND 2r1) /= 2r0 | fit_as (ABS ((w SHR 11) AND 16r3f), ABS ((w SHR 17) AND 16r3f) - 32, r) | r);   # (fit, with the word kept) #
                    IF real_overflowed THEN real_overflowed := FALSE; IF check_real THEN hole_failed (task, node, 4, "") ELSE narrowed := FALSE; set_reg (act, pc, fitted) FI
                    ELIF (check_real | NOT finite_real (fitted) | FALSE) THEN hole_failed (task, node, (nan_real (fitted) | 5 | 6), "")
-                   ELIF (narrowed | check_overflow AND NOT bits_abs (name) | FALSE) THEN narrowed := FALSE; hole_failed (task, node, 7, name)
+                   ELIF (narrowed | check_overflow AND NOT bits_abs (hole_name (code)) | FALSE) THEN narrowed := FALSE; hole_failed (task, node, 7, hole_name (code))
                    ELSE narrowed := FALSE; set_reg (act, pc, fitted)
                    FI
                  FI

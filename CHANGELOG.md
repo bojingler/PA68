@@ -7,6 +7,12 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-04
 
+- **X179c**: the reference interpreter keeps the facts of a hole instruction from its first execution (its variant and
+  the kind and size of its result), packed into the instruction's word of the row that X104 keeps for constants (no
+  storage of its own), and puts the arguments of an operator and of a call in local rows: an interpreted loop of
+  operators allocates nothing at either stage (832 bytes a turn at stage 1 before), a call 432 bytes (960). The
+  interpreter of the bootstrap stage, which keeps what it allocates, holds 301 MB for an interpreted loop of two
+  million turns where it held 912, and takes 0.47 s where it took 0.84.
 - **X179b**: the reference interpreter's registers are indexed by the instructions' own numbers (no routine's record
   looked up for an operand), `ld` and `st` of a routine's own frame take it without a walk, one subscript of a row of
   one dimension makes no local rows, and an activation's environs are made at its first one. An interpreted loop of a
