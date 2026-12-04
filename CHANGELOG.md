@@ -7,6 +7,11 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-04
 
+- **X182**: `listcost-check` (in `check-ir`) no longer fails under a validation's load: it took the least time of a
+  compilation with the listing and the least of one without it, each over its rounds, so the two were measured at other
+  moments (the module case read 1.13 s against 0.70, 1.63 against a bound of 1.5, in a repository validation, and passed
+  alone three times of three). The time's ratio is now formed within each round, the two runs side by side, and judged
+  by its median over three rounds; the page faults and the resident set keep the least.
 - **X181**: `SHORTEN` of an integer that the shorter size cannot hold (RR 10.2.3.3.r leaves it undefined) is one
   thing on every engine: the low bits of its two's complement (D27), and under `--check=overflow` the failure
   `F-integral-overflow`, "the result does not fit its size", at the formula. `LONG INT` to `INT` wrapped silently

@@ -5,7 +5,9 @@ What the IR listing (X175, D109; doc/ir.md, "The listing") costs a compilation o
 the same compilation without it.  The listing is made in one pass behind the code: the dump's text of the routines it
 shows (whose modes are spelt in full, as the dump spells them), the texts of the units read again with an index of
 their lines, and a line for every routine the compilation needs.  Three cases, each run without the switch and with
-it, ROUNDS times each (2) in turn, the least of each figure taken:
+it, ROUNDS times each (3) in turn: the least of the page faults and of the resident set over the rounds, and for the
+time the ratio of the two runs of a round, its median over the rounds (X182: the least time of either kind, taken at
+other moments, read 1.63 under a validation's lanes against a bound of 1.5, and passed alone three times of three):
 
   native      the compiler on itself natively (src/driver/pa68c.a68 with every module, as the fixpoints give it):
               pa68c --native against pa68c --native --ir-listing=FILE (the driver's routines and a line for each of
@@ -20,7 +22,7 @@ faults are the storage it asked for) and its processor time (user and system).  
 listing takes more than its bound times what the run without it takes (BOUNDS: page faults, resident set, processor
 time).  The page faults of a run repeat within a part in two thousand; the time scatters by some per cent, and by
 more under load: its bound is the loosest.  --show prints the figures."""
-import argparse, ctypes, os, resource, subprocess, sys, tempfile
+import statistics, argparse, ctypes, os, resource, subprocess, sys, tempfile
 import limited
 from limited import run_limited
 
@@ -52,7 +54,7 @@ def main():
     if len(sys.argv) > 2 and sys.argv[1] == "--measure":
         measure(sys.argv[2], sys.argv[3:]); return
     ap = argparse.ArgumentParser()
-    ap.add_argument("--build", required=True); ap.add_argument("--tree", default="."); ap.add_argument("--rounds", type=int, default=2)
+    ap.add_argument("--build", required=True); ap.add_argument("--tree", default="."); ap.add_argument("--rounds", type=int, default=3)
     ap.add_argument("--show", action="store_true")
     a = ap.parse_args()
     tree = os.path.abspath(a.tree); s0 = os.path.join(os.path.abspath(a.build), "stage0")
@@ -79,8 +81,10 @@ def main():
             if not figures[False] or not figures[True] or len(figures[True]) < a.rounds: continue
             plain = [min(f[i] for f in figures[False]) for i in range(3)]; listed = [min(f[i] for f in figures[True]) for i in range(3)]
             ratio = [l / p if p else 0 for l, p in zip(listed, plain)]
+            # (X182) the time: the ratio of the two runs of a round, side by side under one load, its median over the rounds
+            ratio[2] = statistics.median(t / q if q else 0 for t, q in zip((f[2] for f in figures[True]), (f[2] for f in figures[False])))
             line = "%s: %d page faults against %d (%.3f), %d KB against %d (%.3f), %.2f s against %.2f (%.3f)" % (
-                key, listed[0], plain[0], ratio[0], listed[1], plain[1], ratio[1], listed[2], plain[2], ratio[2])
+                key, listed[0], plain[0], ratio[0], listed[1], plain[1], ratio[1], listed[2], plain[2], ratio[2])   # (the times the least, their ratio the median of a round's)
             over = [n for n, r, b in zip(("page faults", "resident set", "time"), ratio, BOUNDS[key]) if r > b]
             if over: print("listcost FAIL " + line + ": beyond the bound of " + ", ".join(over) + " " + str(BOUNDS[key])); bad += 1
             elif a.show: print("listcost " + line)

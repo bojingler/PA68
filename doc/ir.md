@@ -476,7 +476,8 @@ texts are the same byte for byte); without it nothing is made or written.
   --source` against `pa68ir --all` (every routine of the compiler) takes 1.7 % more page faults (5.82 against 5.73 million; 23.3 against 22.9 GB) and 3 % more time (6.96 against 6.75 s), for a listing of 494 909 lines against the dump's 391 880. A dumped line costs the
   bootstrap stage 50 KB (its modes spelt), so a listing of the whole compiler is the dump's price; the source lines
   add little. `tests/tools/listcost-check.py` bounds the compilation natively, with and without the optimiser, and the
-  listing of one module (`src/ir/opt.a68`, 3.6 % over its dump).
+  listing of one module (`src/ir/opt.a68`, 3.6 % over its dump): its page faults and resident set by the least over
+  three rounds, its time by the median of each round's ratio of the two runs (X182).
 
 `tests/ir/listing` holds goldens of the listing, as the lowering made the IR (`.lst`) and after the optimiser
 (`.opt.lst`): a loop with comments and blank lines, a routine put in place, one put in place on the line of its own
