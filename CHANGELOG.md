@@ -7,6 +7,13 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-04
 
+- **X180**: `lookupcost-check` (in `check-limits`) no longer fails under a validation's load: it measured the program of
+  one line once, at the start, and subtracted that figure from every text's time, so a baseline read under the load of
+  other lanes (0.14 s for 0.07) shrank a small text's difference and its bound with it; it failed X177a's validation and
+  X179's whole check and passed alone eleven times of eleven. Each shape is now measured in five rounds, the program of
+  one line and both texts in turn, the differences formed within a round and the bound applied to their medians, as
+  X178b did for `simdcost` and `readycost`. Release 0.3.0's build, before the indexed lookups of X173, still fails every
+  shape (ratios 9.1 to 12.0, main 4.0 to 4.6).
 - **X179d**: the lexer compares a bold word with the reserved words of its length and first letter only (it compared
   it with every one). Together, X179a to X179d: the interpreter an installation ships takes 0.72 of its time over the
   run tests and the corpora (the median of 1092 programs; 1.16 times the stage-0 interpreter's, where it took 1.53),

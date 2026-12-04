@@ -14,10 +14,13 @@ costs is its time less that of a program of one line (the standard prelude, whic
 times the text must cost less than RATIO (8) times the smaller one, and a little (SLACK, 0.2 s).  A scan of every
 entry grows with the square of the text (sixteen times), a chain with the text (four).  The build before X173 is
 beyond the bound in every shape (its figures are in the slice's commit message).  The texts are written into a
-directory of the check's own; a run that ends with a diagnostic fails, and each time is the least of three runs.
+directory of the check's own; a run that ends with a diagnostic fails.  Each shape is measured in ROUNDS rounds (five):
+the program of one line, the small text and the large one in turn, each time the least of two runs, the differences
+formed within the round, and the bound applied to the medians of the differences over the rounds (X180: a baseline
+measured once at the start, under the load of a validation's lanes, read twice its time and failed the check).
 
 --show prints the figures of every run."""
-import argparse, os, resource, sys, tempfile
+import argparse, statistics, os, resource, sys, tempfile
 import limited   # (the watcher on the memory in use of the programs this tool starts)
 
 RATIO, SLACK, SMALL = 8.0, 0.2, 3000
@@ -67,10 +70,12 @@ SHAPES = [("indicants", indicants, SMALL), ("carriers", carriers, SMALL), ("mode
           ("interning", interning, SMALL), ("identifiers", identifiers, 4 * SMALL),
           ("siblings", siblings, SMALL), ("routines", routines, SMALL), ("firsts", firsts, SMALL)]
 
+ROUNDS = 5
+
 def run(cmd, cwd):
-    """the least time of three runs of cmd, and its status and diagnostics"""
+    """the least time of two runs of cmd, and its status and diagnostics"""
     best = None
-    for _ in range(3):
+    for _ in range(2):
         before = resource.getrusage(resource.RUSAGE_CHILDREN)
         p = limited.run_limited(cmd, 600, cwd=cwd)
         after = resource.getrusage(resource.RUSAGE_CHILDREN)
@@ -89,25 +94,33 @@ def main():
     failures = 0
     with tempfile.TemporaryDirectory(prefix="lookupcost-") as d:
         one = os.path.join(d, "one.a68"); open(one, "w").write("BEGIN SKIP END\n")
-        t0, status, err = run([tool, "--standard", std, one], d)
+        _, status, err = run([tool, "--standard", std, one], d)
         if status != 0 or err.strip(): sys.exit("lookupcost-check: a program of one line is refused: " + err.strip()[:200])
         for name, make, small in SHAPES:
-            times = []
+            paths = []
             for n in (small, 4 * small):
                 path = os.path.join(d, "%s_%d.a68" % (name, n))
-                open(path, "w").write(make(n))
-                t, status, err = run([tool, "--standard", std, path], d)
-                if status != 0 or err.strip():
-                    print("LOOKUP COST FAIL %s at %d: status %s, %s" % (name, n, status, (err.strip().splitlines() or ["no diagnostic"])[0]))
-                    failures += 1; break
-                times.append(t - t0)
-            if len(times) < 2: continue
-            bound = RATIO * times[0] + SLACK
-            ok = times[1] <= bound
+                open(path, "w").write(make(n)); paths.append(path)
+            smalls, larges, ones, refused = [], [], [], False
+            for _ in range(ROUNDS):   # (the baseline and both texts in turn: what a round reads, it reads under one load)
+                t0, _, _ = run([tool, "--standard", std, one], d)
+                round_times = []
+                for n, path in zip((small, 4 * small), paths):
+                    t, status, err = run([tool, "--standard", std, path], d)
+                    if status != 0 or err.strip():
+                        print("LOOKUP COST FAIL %s at %d: status %s, %s" % (name, n, status, (err.strip().splitlines() or ["no diagnostic"])[0]))
+                        refused = True; break
+                    round_times.append(t - t0)
+                if refused: break
+                ones.append(t0); smalls.append(round_times[0]); larges.append(round_times[1])
+            if refused: failures += 1; continue
+            t_small, t_large, t_one = statistics.median(smalls), statistics.median(larges), statistics.median(ones)
+            bound = RATIO * t_small + SLACK
+            ok = t_large <= bound
             if not ok: failures += 1
             if a.show or not ok:
-                print("%s %s: %.2f s for %d, %.2f s for %d beyond a program of one line (%.2f s); bound %.2f s, ratio %.1f"
-                      % ("PASS" if ok else "LOOKUP COST FAIL", name, times[0], small, times[1], 4 * small, t0, bound, times[1] / max(times[0], 1e-6)))
+                print("%s %s: %.2f s for %d, %.2f s for %d beyond a program of one line (%.2f s; medians of %d rounds); bound %.2f s, ratio %.1f"
+                      % ("PASS" if ok else "LOOKUP COST FAIL", name, t_small, small, t_large, 4 * small, t_one, ROUNDS, bound, t_large / max(t_small, 1e-6)))
     print("lookupcost-check: %d shapes, %d beyond the bound" % (len(SHAPES), failures))
     sys.exit(1 if failures else 0)
 

@@ -307,7 +307,11 @@ How the checks themselves behave (the rules a new check keeps, 2026-11-11):
   identification met the standard prelude's declarations too, which hide the square until the program's own are many
   more) and runs the front end of the bootstrap stage on them: beyond the time of a program of one line, four times
   the text must take less than eight times the time and a fifth of a second (a scan grows sixteen times, a chain
-  four). The build before X173 fails all eight, with ratios of 8.6 to 12.2.
+  four). The build before X173 fails all eight, with ratios of 8.6 to 12.2. Since X180 each shape is measured in five
+  rounds, the program of one line, the small text and the large one in turn, the differences formed within a round and
+  the bound applied to their medians: a baseline measured once at the start had read twice its time under a
+  validation's lanes and failed two runs that passed alone. Release 0.3.0's build (before X173) fails all eight shapes
+  so too, with ratios of 9.1 to 12.0; main's reads 4.0 to 4.6.
 - The checks run under that limit, and a user's shell gives 8 MiB: what holds under the first says nothing about
   the second. The compiled session, the second line the README shows a reader, ended with `the stack is
   exhausted` before its first input from the day its prelude needed more than 8 MiB (64 MiB when the owner
