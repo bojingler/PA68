@@ -1,0 +1,14 @@
+PROC add = (INT x) INT: x + 1
+PROC addl = (LONG INT x) LONG INT: x + LONG 1
+PROC adds = (SHORT INT x) SHORT INT: x + SHORT 1
+PROC sh = (LONG INT x) INT: SHORTEN x
+PRIO PLUS = 6; OP PLUS = (INT a, b) INT: a + b
+PROC (INT) INT kept := add
+PR check no-overflow PR
+whole (max_int + 1, 0)
+whole (add (max_int), 0)
+whole (addl (long_max_int), 0)
+whole (adds (short_max_int), 0)
+whole (sh (LENG max_int + LONG 1), 0)
+whole (max_int PLUS 1, 0)
+whole (kept (max_int), 0)

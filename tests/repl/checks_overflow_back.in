@@ -1,0 +1,17 @@
+PROC add = (INT x) INT: x + 1
+PR check no-overflow PR
+PROC add2 = (INT x) INT: x + 1
+PROC addl2 = (LONG INT x) LONG INT: x + LONG 1
+PROC adds2 = (SHORT INT x) SHORT INT: x + SHORT 1
+PROC sh2 = (LONG INT x) INT: SHORTEN x
+PRIO TIMES = 7; OP TIMES = (INT a, b) INT: a * b
+PROC (INT) INT kept := add2
+PR check overflow PR
+whole (max_int + 1, 0)
+whole (add2 (max_int), 0)
+whole (addl2 (long_max_int), 0)
+whole (adds2 (short_max_int), 0)
+whole (sh2 (LENG max_int + LONG 1), 0)
+whole (max_int TIMES 2, 0)
+whole (kept (max_int), 0)
+whole (add (max_int), 0)

@@ -1,0 +1,5 @@
+ACCESS CHECKFOUND (whole (bump (1), 0))
+PR check overflow PR
+ACCESS CHECKFOUND (whole (bump (max_int), 0))
+ACCESS CHECKGIVEN (whole (given_add (max_int), 0))
+whole (max_int + 1, 0)

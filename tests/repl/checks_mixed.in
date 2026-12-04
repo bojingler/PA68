@@ -1,0 +1,9 @@
+PR check no-overflow PR
+PROC wrap_add = (INT x) INT: x + 1
+PR check overflow PR
+PROC chk_add = (INT x) INT: x + 1
+(INT a = wrap_add (max_int); INT b = max_int + 1; whole (a, 0) + " " + whole (b, 0))
+(INT a = wrap_add (max_int); INT b = chk_add (max_int); whole (a, 0) + " " + whole (b, 0))
+PR check no-overflow PR
+(INT a = max_int + 1; INT b = chk_add (max_int); whole (a, 0) + " " + whole (b, 0))
+(INT a = max_int + 1; INT b = wrap_add (max_int); whole (a, 0) + " " + whole (b, 0))

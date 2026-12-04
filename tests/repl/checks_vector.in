@@ -1,0 +1,6 @@
+[] INT small = (1, 2, 3)
+ACCESS ROWS (small + small)
+PR check no-overflow PR
+[] INT big = (max_int, 1, 2)
+ACCESS ROWS (big + big)
+big[1] + big[1]

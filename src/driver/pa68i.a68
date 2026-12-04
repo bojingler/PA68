@@ -65,11 +65,38 @@ BEGIN
     BEGIN IF u > UPB unit_prefix THEN [1 : u] STRING more; more[1 : UPB unit_prefix] := unit_prefix; FOR q FROM UPB unit_prefix + 1 TO u DO more[q] := "" OD; unit_prefix := more FI;
           unit_prefix[u] := pfx
     END;
-  PROC check_bits = INT: (bounds OF checks | 1 | 0) + (overflow OF checks | 2 | 0) + (real OF checks | 4 | 0);   { the shared runtime's check set }
+  PROC bits_of_checks = (CheckSet s) INT: (bounds OF s | 1 | 0) + (overflow OF s | 2 | 0) + (real OF s | 4 | 0);
+  PROC check_bits = INT: bits_of_checks (checks);   { the shared runtime's check set }
+  { (X183) an operation takes the checks in force where its text stands: the code of an input keeps the checks it was
+    compiled under, and an operation of an earlier input that a later input's code holds (a bound of a mode declared
+    there) keeps them too.  Both engines are given the checks of every unit (the compiled session's emitter decides the
+    inline checks by them, its runtime notes the checks of the units it loads by node; the interpreting session asks
+    them where an operation fails): kept_checks are those of the units the session keeps, last_checks those of the last
+    run.  The preludes (the standard environment, the units given and the modules found for them) are one compilation,
+    as a program's units are: they take the command line's checks with their own pragmats applied (initial_checks), and
+    the inputs begin with the checks that result }
+  CheckSet given_checks = checks;
+  INT initial_checks := check_bits;
+  FLEX [1 : 0] INT kept_checks, last_checks;
+  { the units up to the last prelude given, at the first input of a session (0 for every other run) }
+  PROC preludes_end_of = ([] Unit us) INT:
+    BEGIN INT pe := 0;
+          IF kept_units = 0 AND file = "" AND np > 0 THEN FOR q TO UPB us DO IF name OF us[q] = preludes[np] THEN pe := q FI OD FI;
+          pe
+    END;
+  { the checks of every unit of a run: a unit an earlier input brought keeps those it was run under, the units new in this
+    run take the checks now in force, the preludes at the first input initial_checks.  A FILE is one compilation: one set }
+  PROC units_checks = ([] Unit us) [] INT:
+    BEGIN INT n = UPB us; INT now = check_bits; INT pe = preludes_end_of (us);
+          [1 : n] INT c;
+          FOR q TO n DO c[q] := (q <= UPB kept_checks | kept_checks[q] |: q <= pe | initial_checks | now) OD;
+          last_checks := c;
+          c
+    END;
   { the units from first_unit on of a compiled session emitted under a fresh prefix, built, loaded and run: the input's status }
   PROC run_native = (Program p, ModeTable t, IrUnit u, INT first_unit) INT:
     BEGIN attempt +:= 1; STRING pfx = attempt_prefix (attempt);
-          STRING text = text_of_held (generate_native_pic (tg, p, t, u, FALSE, checks, TRUE, pfx, first_unit, unit_prefix));
+          STRING text = text_of_held (generate_native_pic (tg, p, t, u, FALSE, checks, units_checks (units OF p), TRUE, pfx, first_unit, unit_prefix));
           { (F6b-2) a program run on the engine is the process's last entry, and the host is told so with its number: a failure or
             a stop then ends the process where it stands, and waits for no function that has not returned (rt/c/pa68par.c) }
           INT status = jit_load (text, (file /= "" | attempt + 1000000 | attempt), pfx + "entry");
@@ -79,13 +106,18 @@ BEGIN
           status
     END;
   PROC run = (Program p, ModeTable t, IrUnit u, INT first_unit, [] STRING argv) INT:   { the new units of a compiled session on the chosen engine }
-    BEGIN apply_pragmats (nodes OF p, symbols OF p, checks);   { PR real exceptions ieee PR and the like, for the program or an input }
+    BEGIN IF kept_units = 0 AND file = "" THEN   { (X183) the first input of the interpreting session: the preludes' checks }
+            INT pe = preludes_end_of (units OF p); CheckSet base := given_checks;
+            IF pe > 0 THEN Unit last = (units OF p)[pe]; apply_pragmats ((nodes OF p)[1 : node_base OF last + node_count OF last], symbols OF p, base) FI;
+            initial_checks := bits_of_checks (base)
+          FI;
+          apply_pragmats (nodes OF p, symbols OF p, checks);   { PR real exceptions ieee PR and the like, for the program or an input }
           { the libraries of link pragmats, loaded before the input runs or its object is loaded (spec/foreign_interface.md 7) }
           STRING missing = load_foreign_libraries (link_libraries (nodes OF p, symbols OF p), lib_dirs);
           IF missing /= "" THEN
             write_stderr ("pa68i: the library " + missing + " of a link pragmat is not found (lib" + missing + ".so, in the -L directories or those of the system)" + newline_char); 3
           ELIF native THEN VOID (jit_init (check_bits)); run_native (p, t, u, first_unit)
-          ELSE run_program (p, t, u, FALSE, overflow OF checks, real OF checks, argv, session)
+          ELSE run_program (p, t, u, FALSE, units_checks (units OF p), argv, session)
           FI
     END;
   PROC module_text = (INT n, STRING body) STRING:   { the input as a module: its text starts on line 2 }
@@ -246,8 +278,10 @@ BEGIN
     IF file = "" THEN
       Compiled base = compile ("", 0, every_diagnostic);
       IF NOT ok OF base THEN terminate (2) FI;
+      { (X183) the preludes are one compilation: their own pragmats apply, and the inputs begin with the checks that result }
+      apply_pragmats (nodes OF (p OF base), symbols OF (p OF base), checks); initial_checks := check_bits; VOID (jit_init (check_bits));
       IF run_native (p OF base, t OF base, u OF base, 1) /= 0 THEN write_stderr ("pa68i: the preludes failed" + newline_char); terminate (2) FI;
-      kept_units := UPB units OF (p OF base) - 1
+      kept_units := UPB units OF (p OF base) - 1; kept_checks := last_checks[1 : kept_units]
     FI
   FI;
   { ---- one input: compiled, run, kept when it succeeded; yields its status ---- }
@@ -280,7 +314,8 @@ BEGIN
             FI
           FI;
           IF status = 0 THEN
-            session_texts := appended (session_texts, plain); accepted +:= 1; kept_units := units_now - 1
+            session_texts := appended (session_texts, plain); accepted +:= 1; kept_units := units_now - 1;
+            kept_checks := last_checks[1 : kept_units]   { (X183) }
           FI;
           status
     END;

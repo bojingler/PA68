@@ -1,0 +1,16 @@
+PROC dv = (REAL x) REAL: x / 0.0
+PROC sq = (REAL x) REAL: sqrt (x)
+PROC lg = (REAL x) REAL: ln (x)
+PROC dvl = (LONG REAL x) LONG REAL: x / LONG 0.0
+PROC sql = (LONG REAL x) LONG REAL: long_sqrt (x)
+PROC big = (REAL x) REAL: x * max_real
+PROC narrow = (REAL x) SHORT REAL: SHORTEN x
+PR check no-real PR
+dv (1.0)
+sq (-1.0)
+lg (0.0)
+dvl (LONG 1.0)
+sql (-LONG 1.0)
+big (2.0)
+narrow (max_real)
+1.0 / 0.0

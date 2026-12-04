@@ -1,0 +1,10 @@
+COMMENT modebound - a module for tests/repl/bound_module*.in: modes whose plain bounds overflow, one through a runtime
+  helper (the power) and one inline (+); a bound keeps the checks of the input the module is found for (X183), and
+  a value an access applies without generating a mode COMMENT
+MODULE MODEBOUND =
+DEF
+  PUB MODE MRow = [1 : (2 ** 64 = 0 | 3 | 4)] INT;
+  PUB MODE MRowa = [1 : (max_int + 1 < 0 | 3 | 4)] INT;
+  PUB INT mbound_base = 3;
+  SKIP
+FED

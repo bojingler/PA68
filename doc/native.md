@@ -154,9 +154,18 @@ operand passes its low limb, a 128-bit result is sign extended). A hole without 
 when elaborated, as under E2.
 
 **The check set** (`--check=…`) reaches the shared runtime through `pa_native_checks` (bit 1 bounds,
-bit 2 overflow), a data symbol the program defines and that `pa68entry.c`, `pa68desc.c` and
-`pa68native.c` consult in place of the compile-time `PA_CHECK_…` of a C unit (a weak default serves
-E2's programs). `rt/c/pa68main.c` is the program unit of every native program: the shared state
+bit 2 overflow, bit 4 the real check), a data symbol the program defines and that `pa68entry.c` and
+`pa68desc.c` consult in place of the compile-time `PA_CHECK_…` of a C unit (a weak default serves
+E2's programs). In a compiled session (X183) an operation takes the checks of the unit its text stands
+in, which the code of every input keeps as it was compiled: the emitter is given the checks of every
+unit and decides an operation's inline checks by its node (a plain bound of a mode an earlier input
+declared is lowered where a later input applies the mode, with the declaration's nodes), and a helper of
+the runtime asks the checks of the node it is given (`pa_checks_of`, the hook `pa_x_checks_at` that the
+session's host sets), which every attempt's object noted when it registered its unit (a byte a node: the
+newest attempt whose first node is not above it); a helper given no node (the vector kernels' offers) is
+answered every check, so that a kernel declines whatever a check may decide and the library's loop
+decides by its own checks. Without the hook a helper reads `pa_native_checks`.
+`rt/c/pa68main.c` is the program unit of every native program: the shared state
 (`PA_PROGRAM`), `pa_pos` from the emitted position table (`pa_npos`, `pa_unit_name`) and `main`,
 which calls the emitted `pa_native_entry` (the modules, then the program) under `pa_stop_jb`.
 

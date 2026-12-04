@@ -1,0 +1,7 @@
+> > 
+> > input 1:1:32: error F-integral-overflow: integral overflow in + in task main/DPAR FOR@input 4:1:17[3]
+> > input 1:1:32: error F-integral-overflow: integral overflow in + in task main/ASYNC@input 4:1:13
+input 5:1:8: note: propagated through AWAIT
+> > 
+> >                   +2                   +3 -9223372036854775808
+> 

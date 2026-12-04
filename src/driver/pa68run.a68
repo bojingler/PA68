@@ -49,5 +49,7 @@ BEGIN
   STRING missing = load_foreign_libraries (link_libraries (nodes OF p, symbols OF p), lib_dirs);
   IF missing /= "" THEN write_stderr ("pa68run: the library " + missing + " of a link pragmat is not found (lib" + missing + ".so, in the -L directories or those of the system)" + newline_char); terminate (3) FI;
   REF SessionFrames session = new_session;
-  terminate (run_program (p, t, u, trace, overflow OF checks, real OF checks, command_line, session))
+  [] INT unit_checks =   { (X183) the checks of every unit: one compilation, one set }
+    BEGIN [1 : UPB units OF p] INT c; FOR q TO UPB c DO c[q] := (bounds OF checks | 1 | 0) + (overflow OF checks | 2 | 0) + (real OF checks | 4 | 0) OD; c END;
+  terminate (run_program (p, t, u, trace, unit_checks, command_line, session))
 END

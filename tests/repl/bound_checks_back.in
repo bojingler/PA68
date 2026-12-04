@@ -1,0 +1,16 @@
+MODE Ra = [1 : (max_int + 1 < 0 | 3 | 4)] INT
+MODE Rp = [1 : (2 ** 64 = 0 | 3 | 4)] INT
+MODE Rl = [1 : (long_max_int + LONG 1 < LONG 0 | 3 | 4)] INT
+MODE Rd = [1 : (1.0 / 0.0 > max_real | 3 | 4)] INT
+MODE Rx = [1 : (LONG 1.0 / LONG 0.0 > long_max_real | 3 | 4)] INT
+MODE Rs = [1 : (sqrt (-1.0) /= sqrt (-1.0) | 3 | 4)] INT
+[3] INT r := (1, 2, 3)
+MODE Ri = [1 : r[4]] INT
+PR check no-overflow, no-real, no-bounds PR
+whole (UPB LOC Ra, 0)
+whole (UPB HEAP Rp, 0)
+(Rl v; whole (UPB v, 0))
+(STRUCT (Rd f) s; whole (UPB f OF s, 0))
+(PROC mk = INT: UPB LOC Rx; whole (mk, 0))
+whole (UPB LOC Rs, 0)
+whole (UPB LOC Ri, 0)

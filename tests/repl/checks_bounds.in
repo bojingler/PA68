@@ -1,0 +1,9 @@
+PROC put = (REF [] INT a, INT i) VOID: a[i] := 7
+PROC asg = (REF [] INT a) VOID: a := (1, 2)
+PROC trim = ([] INT a) INT: UPB a[2 : 5]
+[1 : 3] INT r := (1, 2, 3)
+PR check no-bounds PR
+asg (r)
+put (r, 4)
+trim (r)
+r

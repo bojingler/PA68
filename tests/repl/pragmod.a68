@@ -1,0 +1,11 @@
+PR check overflow PR
+COMMENT pragmod - a module given with --prelude that names its own checks (tests/repl/prelude_pragmat.in): the
+  preludes are one compilation, so its pragmat holds for its own code, the bound of its mode too, and the inputs
+  begin with it (X183) COMMENT
+MODULE PRAGMOD =
+DEF
+  PUB PROC pinc = (INT x) INT: x + 1;
+  PUB PROC ppow = (INT x) INT: x ** 2;
+  PUB MODE GivenRow = [1 : (max_int + 1 < 0 | 3 | 4)] INT;
+  SKIP
+FED

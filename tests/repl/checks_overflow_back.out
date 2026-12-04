@@ -1,0 +1,11 @@
+> > 
+> > > > > > > 
+> input 10:1:16: error F-integral-overflow: integral overflow in + in task main
+> -9223372036854775808
+> -170141183460469231731687303715884105728
+> -2147483648
+> -9223372036854775808
+> -2
+> -9223372036854775808
+> input 1:1:27: error F-integral-overflow: integral overflow in + in task main
+> 

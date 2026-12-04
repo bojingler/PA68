@@ -1,0 +1,8 @@
+> tests/repl/pragmod.a68:7:34: error F-integral-overflow: integral overflow in + in task main
+> tests/repl/pragmod.a68:8:34: error F-integral-overflow: integral overflow in * in task main
+> input 1:1:16: error F-integral-overflow: integral overflow in + in task main
+> 
+> tests/repl/pragmod.a68:7:34: error F-integral-overflow: integral overflow in + in task main
+> tests/repl/pragmod.a68:9:37: error F-integral-overflow: integral overflow in + in task main
+> -9223372036854775808
+> 

@@ -1,0 +1,11 @@
+PR check no-overflow PR
+MODE Rb = [1 : (INT k = max_int; k + 1 < 0 | 3 | 4)] INT
+MODE St = STRUCT ([1 : (2 ** 64 = 0 | 5 | 6)] INT f)
+MODE Rh = [1 : (2 ** 64 = 0 | 7 | 8)] INT
+PR check overflow PR
+whole (UPB LOC Rb, 0)
+whole (UPB f OF LOC St, 0)
+whole (UPB HEAP Rh, 0)
+PROC mk = REF Rh: HEAP Rh
+whole (UPB mk, 0)
+(Rh vr; whole (UPB vr, 0))

@@ -11,9 +11,11 @@ DEF
     the attempts that defined them; the entry prefix + "entry".  (One routine for both: a routine that only handed the program
     on had it copied once more by a compiler of the bootstrap stage, X99.) }
   PUB STRING whole_prefix = "pa_";
-  PUB PROC generate_native_pic = (Target tg, Program p, ModeTable t, IrUnit u, BOOL runtime_unit, CheckSet checks, BOOL pic, STRING prefix, INT first_unit, [] STRING unit_prefix) HELDTEXT:
+  { (X183) unit_checks: the checks of every unit (bit 1 bounds, bit 2 overflow, bit 4 the real check), which a session gives
+    (an operation takes those of the unit its text stands in); a program gives none: every node has the compilation's }
+  PUB PROC generate_native_pic = (Target tg, Program p, ModeTable t, IrUnit u, BOOL runtime_unit, CheckSet checks, [] INT unit_checks, BOOL pic, STRING prefix, INT first_unit, [] STRING unit_prefix) HELDTEXT:
     CASE emitter OF tg IN
-      generate_amd64_sysv (tg, p, t, u, runtime_unit, checks, pic, prefix, first_unit, unit_prefix)
+      generate_amd64_sysv (tg, p, t, u, runtime_unit, checks, unit_checks, pic, prefix, first_unit, unit_prefix)
     OUT (HEAP [1 : 0] CHAR, 0)
     ESAC;
 

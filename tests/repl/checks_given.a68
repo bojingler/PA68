@@ -1,0 +1,8 @@
+COMMENT A module that a session is given with --prelude (tests/repl/checks_module.in, checks_module_off.in; X183): its
+code is compiled with the preludes, under the checks the session begins with, and keeps them whatever an input switches
+later, on both session engines. COMMENT
+MODULE CHECKGIVEN =
+DEF
+  PUB PROC given_add = (INT x) INT: x + 1;
+  SKIP
+FED

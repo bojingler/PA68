@@ -49,7 +49,7 @@ DEF
   PURE PROC w = (INT i) STRING: whole (i, 0);
 
   { ---- the generator ---- }
-  PUB PROC generate_amd64_sysv = (Target tg, Program p, ModeTable t, IrUnit u, BOOL runtime_unit, CheckSet checks, BOOL pic, STRING prefix, INT first_unit, [] STRING unit_prefix) HELDTEXT:
+  PUB PROC generate_amd64_sysv = (Target tg, Program p, ModeTable t, IrUnit u, BOOL runtime_unit, CheckSet checks, [] INT unit_checks, BOOL pic, STRING prefix, INT first_unit, [] STRING unit_prefix) HELDTEXT:
   BEGIN
     [] Instr instrs = instrs OF u; [] Routine routines = routines OF u; [] INT extra = extra OF u;
     [] Node nodes = nodes OF p; [] TOKEN toks = tokens OF p; [] STRING symbols = symbols OF p; [] Unit units = units OF p;
@@ -67,6 +67,20 @@ DEF
             found
       END;
     PURE PROC unit_of_routine = (INT r) INT: BEGIN INT nd = node OF routines[r]; (nd >= 1 AND nd <= nn | unit_at (tok OF nodes[nd]) | 0) END;
+    { (X183) the checks of an operation: those in force where its text stands, the unit its node lies in.  A session gives
+      the checks of every unit (unit_checks: bit 1 bounds, bit 2 overflow, bit 4 the real check); an attempt emits the
+      routines of its own units, but a bound of a mode declared by an earlier input is lowered where a later input applies
+      the mode, with the declaration's nodes (bound_value in the lowering), and keeps the declaring input's checks, as the
+      runtime's helpers do, which are asked by node.  A program gives none and every node has the compilation's checks
+      (its text is the text it was); a node in no unit has those of the emission }
+    BOOL checks_alike = BEGIN BOOL a := TRUE; FOR q FROM 2 TO UPB unit_checks DO IF unit_checks[q] /= unit_checks[1] THEN a := FALSE FI OD; a END;
+    PURE PROC checks_at = (INT node) CheckSet:
+      IF UPB unit_checks < 1 OR checks_alike THEN checks
+      ELSE INT un = (node >= 1 AND node <= nn | unit_at (tok OF nodes[node]) | 0);
+           IF un < 1 OR un > UPB unit_checks THEN checks
+           ELSE INT b = unit_checks[un]; CheckSet s = (ODD b, ODD (b OVER 2), ODD (b OVER 4)); s
+           FI
+      FI;
     { (M3) an object that is not the whole program: a packet compiled for linking writes its own unit only (the standard
       environment and the units read from interfaces are other objects'); a program with external units names theirs.
       A routine behind those the lowering made is the optimiser's copy (X84): the object that made it has it }
@@ -1785,7 +1799,7 @@ DEF
       and taken again around every call, so the homes' rule kept them out of such loops (mandel's points, newton's steps) }
     PROC div_real_xmm = (INT node) VOID:
       BEGIN
-        IF real OF checks THEN
+        IF real OF checks_at (node) THEN
           STRING ok = const_label;
           sse ("        movq %xmm1, %rax"); line ("        shlq $1, %rax"); line (("        jnz ", ok));   { a zero of either sign }
           STRING l = const_label; ro ((l, ":")); ro (("        .string ", REPR 34, "division by zero", REPR 34));
@@ -1801,7 +1815,7 @@ DEF
       be empty across a call, and a session goes on behind the failure); the quotient is the processor's }
     PROC div_real_x87 = (INT node) VOID:
       BEGIN
-        IF real OF checks THEN
+        IF real OF checks_at (node) THEN
           STRING ok = const_label;
           line ("        fldz"); line ("        fucomip %st(1), %st"); line (("        jne ", ok)); line (("        jp ", ok));
           line ("        fstp %st(0)"); line ("        fstp %st(0)");
@@ -2385,6 +2399,9 @@ DEF
               [] STRING made = write_map (label (r, a OF instrs[h]), label (r, ex), pfx, capture (poll_flag), w (temp_off[r]) + "(%r12)", (nxh > 0 | capture (VOID: xh_moves (FALSE)) | ""),
                                           lsetup[1 : nl], lat[1 : nl], lkind[1 : nl], steps, subs[1 : nsub], ctl, to_ref, by_ref,
                                           isa OF cpu, vector_bits OF cpu, pack_from OF cpu, real OF checks, overflow OF checks);
+              { (X183: the emission's checks are those of every step: a packed loop's steps are the loop's own text, in the
+                attempt's own unit; another unit's operations come into an attempt only as a plain bound, which is lowered
+                where its generator is, and a generator is no step of a packed loop) }
               why := made[3];
               IF why = "" THEN IF nxh > 0 THEN xh_moves (TRUE) FI; raw_into (text, made[1]); raw_into (rodata, made[2]) FI
             FI;
@@ -2789,7 +2806,7 @@ DEF
               FOR j TO dd DO   { the checks: pa_check_index (i, lw, up, node), pa_check_trim (lo, hi, lw, up, node) }
                 rowd;
                 IF kindof[j] = 1 THEN
-                  IF bounds OF checks THEN   { pa_check_index inline: lw <= i <= up }
+                  IF bounds OF checks_at (node OF in) THEN   { pa_check_index inline: lw <= i <= up }
                     STRING bad = const_label; STRING ok = const_label;
                     line (("        movq ", val (sub[j]), ", %rax")); line (("        cmpq ", lw_at (j), ", %rax")); line (("        jl ", bad));
                     line (("        cmpq ", up_at (j), ", %rax")); line (("        jle ", ok)); line ((bad, ":")); fail_call ("bounds", i, "index outside the bounds of the row"); line ((ok, ":"))
@@ -3522,6 +3539,7 @@ DEF
             STRING name = (code > 0 | hole_names[code] | strip_sizes (raw)); INT psize = (code > 0 | hole_psize[a OF in] | prefix_size (raw));
             INT v = (code > 0 | hole_variant[code] | 0);   { the position of the name in its group's list: the alternatives select on it, never on the text }
             REF [] INT args = args_of (in); INT na = UPB args; INT node = node OF in;
+            CheckSet checks_here = checks_at (node);   { (X183) the checks of the unit the operation's text stands in }
             INT a1 = (na >= 1 | args[1] | 0), a2 = (na >= 2 | args[2] | 0), a3 = (na >= 3 | args[3] | 0);
             INT m1 = (a1 > 0 | mode OF instrs[a1] | 0), m2 = (a2 > 0 | mode OF instrs[a2] | 0);
             INT size = csize (m), s1 = (a1 > 0 | csize (m1) | 0), s2 = (a2 > 0 | csize (m2) | 0);
@@ -3530,7 +3548,7 @@ DEF
             PROC helper_to = (STRING fn, BOOL with_node, STRING dst0) VOID: emit_call_at (fn, FALSE, "", srcs_of (args), modes_of (args), (with_node | node | -1), m, dst0);
             PROC helper = (STRING fn, BOOL with_node) VOID: helper_to (fn, with_node, dst);
             PROC checked_lreal_dst = VOID:   { the x87 result a helper stored into dst, through the real check (D37) }
-              IF real OF checks AND dst /= "" THEN
+              IF real OF checks_here AND dst /= "" THEN
                 line (("        fldt 0", dst)); line ("        subq $16, %rsp"); line ("        fstpt (%rsp)"); line (("        movq $", w (node), ", %rdi"));
                 line ("        call pa_x_lrchk"); line ("        addq $16, %rsp"); line (("        fstpt 0", dst))
               FI;
@@ -3572,11 +3590,11 @@ DEF
             PROC real_eff = INT: BEGIN INT rm = (kd (m) = mk_real | m | m1); INT sz = size OF modes[cm (rm)]; (sz = 100 | 0 | sz) END;
             PROC store_real_result = VOID:   { xmm0 (a double) into the result's format; under the real check an infinite or NaN result fails }
               BEGIN INT eff = real_eff;
-                    IF real OF checks THEN check_real_xmm0 (node) FI;
+                    IF real OF checks_here THEN check_real_xmm0 (node) FI;
                     round_fmt_xmm0 (eff, node);
                     IF dst /= "" THEN
                       IF size = 4 THEN
-                        IF real OF checks THEN line (("        movq $", w (node), ", %rdi")); line ("        call pa_x_fit_f") ELSE sse ("        cvtsd2ss %xmm0, %xmm0") FI;
+                        IF real OF checks_here THEN line (("        movq $", w (node), ", %rdi")); line ("        call pa_x_fit_f") ELSE sse ("        cvtsd2ss %xmm0, %xmm0") FI;
                         sse (("        movss %xmm0, 0", dst))
                       ELIF size = 16 THEN sse (("        movsd %xmm0, 0", t1)); line (("        fldl 0", t1)); line (("        fstpt 0", dst))
                       ELSE sse (("        movsd %xmm0, ", mem ("0", dst))) FI   { (X171c) dst may be a REAL home }
@@ -3594,7 +3612,7 @@ DEF
               END;
             PROC x87_store = VOID:   { st0 into the result; under the real check through pa_x_lrchk (the long double travels in memory) }
               IF dst /= "" THEN
-                IF real OF checks THEN
+                IF real OF checks_here THEN
                   line ("        subq $16, %rsp"); line ("        fstpt (%rsp)"); line (("        movq $", w (node), ", %rdi")); line ("        call pa_x_lrchk"); line ("        addq $16, %rsp")
                 FI;
                 line (("        fstpt 0", dst))
@@ -3701,11 +3719,11 @@ DEF
                     IF dst /= "" THEN line (("        movb %al, 0", dst)) FI
               END;
             PROC overflow_fail = (STRING msg) VOID:   { after an operation that sets OF: a failure under the overflow check, wrap-around otherwise }
-              IF overflow OF checks THEN STRING ok = const_label; line (("        jno ", ok)); fail_call ("integral overflow", i, msg); line ((ok, ":")) FI;
+              IF overflow OF checks_here THEN STRING ok = const_label; line (("        jno ", ok)); fail_call ("integral overflow", i, msg); line ((ok, ":")) FI;
             PROC fit_rax = VOID:   { a 64-bit result into a shorter size: wrap-around, or under the check the proof that it fits (as pa_fit_i) }
               IF size < 8 THEN
                 line (("        ", (size = 1 | "movsbq %al, %rcx" |: size = 2 | "movswq %ax, %rcx" | "movslq %eax, %rcx")));
-                IF overflow OF checks THEN STRING ok = const_label; line ("        cmpq %rcx, %rax"); line (("        je ", ok)); fail_call ("integral overflow", i, "the result does not fit its size"); line ((ok, ":")) FI;
+                IF overflow OF checks_here THEN STRING ok = const_label; line ("        cmpq %rcx, %rax"); line (("        je ", ok)); fail_call ("integral overflow", i, "the result does not fit its size"); line ((ok, ":")) FI;
                 line ("        movq %rcx, %rax")
               FI;
             PROC shorten_checked = VOID:   { (X181) SHORTEN of an integer under the overflow check: the low bytes, and the proof that they hold the value (as pa_fit_i, pa_wfit_i) }
@@ -3815,7 +3833,7 @@ DEF
               BEGIN helper ((s1 = 16 | "pa_x_wsign_i" | "pa_x_sign_i"), FALSE) END,
               BEGIN line (("        movq ", val (a1), ", %rax")); line ("        andq $1, %rax"); IF dst /= "" THEN line (("        movb %al, 0", dst)) FI END,
               BEGIN { int leng, shorten, bits leng, shorten }
-                IF size < s1 AND kd (m) = mk_int AND overflow OF checks THEN shorten_checked   { (X181) the value must fit the shorter size }
+                IF size < s1 AND kd (m) = mk_int AND overflow OF checks_here THEN shorten_checked   { (X181) the value must fit the shorter size }
                 ELIF dst /= "" THEN
                   IF size <= s1 THEN move (size, at_val (a1), dst)   { narrowing: the low bytes (wrap) }
                   ELIF kd (m) = mk_bits THEN load_uint (a1, "%rax"); store_sized ("%rax", (size = 16 | 8 | size), dst); IF size = 16 THEN line (("        movq $0, 8", dst)) FI
@@ -3878,17 +3896,17 @@ DEF
                 IF rs = 16 THEN   { the x87 forms of the binary operators: the name's value, then the operand }
                   line ("        fldt (%rsi)"); x87_load (a2);
                   IF k = 4 THEN div_real_x87 (node) ELSE line (("        ", CASE k IN "faddp %st, %st(1)", "fsubrp %st, %st(1)", "fmulp %st, %st(1)" ESAC)) FI;
-                  IF real OF checks THEN line ("        subq $16, %rsp"); line ("        fstpt (%rsp)"); line (("        movq $", w (node), ", %rdi")); line ("        call pa_x_lrchk"); line ("        addq $16, %rsp") FI;
+                  IF real OF checks_here THEN line ("        subq $16, %rsp"); line ("        fstpt (%rsp)"); line (("        movq $", w (node), ", %rdi")); line ("        call pa_x_lrchk"); line ("        addq $16, %rsp") FI;
                   line (("        movq ", val (a1), ", %rsi")); line ("        fstpt (%rsi)"); yield_name
                 ELSE IF rs = 4 THEN sse ("        cvtss2sd (%rsi), %xmm0") ELSE sse ("        movsd (%rsi), %xmm0") FI; load_real (a2, "%xmm1");
                      CASE k IN
                        sse ("        addsd %xmm1, %xmm0"), sse ("        subsd %xmm1, %xmm0"), sse ("        mulsd %xmm1, %xmm0"),
                        div_real_xmm (node)
                      ESAC;
-                     IF real OF checks THEN check_real_xmm0 (node) FI;
+                     IF real OF checks_here THEN check_real_xmm0 (node) FI;
                      round_fmt_xmm0 (eff_of (ref1), node); line (("        movq ", val (a1), ", %rsi"));
                      IF rs = 4 THEN
-                       IF real OF checks THEN line (("        movq $", w (node), ", %rdi")); line ("        call pa_x_fit_f") ELSE sse ("        cvtsd2ss %xmm0, %xmm0") FI;
+                       IF real OF checks_here THEN line (("        movq $", w (node), ", %rdi")); line ("        call pa_x_fit_f") ELSE sse ("        cvtsd2ss %xmm0, %xmm0") FI;
                        sse ("        movss %xmm0, (%rsi)")
                      ELSE sse ("        movsd %xmm0, (%rsi)") FI; yield_name
                 FI

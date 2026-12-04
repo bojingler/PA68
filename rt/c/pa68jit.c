@@ -11,6 +11,8 @@
 #include <unistd.h>
 extern void pa68rt_init(void);
 extern int64_t pa_native_checks;
+extern int64_t (*pa_checks_hook)(int64_t);   /* (X183) the checks of the code by its node (rt/c/pa68native.c) */
+extern int64_t pa_x_checks_at(int64_t node);
 extern void pa_x_session_begin(void);
 extern void pa_x_session_reset(void *frame_top, int path_len);
 static char jit_dir[300]; static int jit_ready = 0; static int64_t jit_last = -1;
@@ -64,6 +66,7 @@ int64_t pa_x_jit_init(int64_t checks) {
     pa_x_session_begin(); jit_ready = 1; atexit(jit_cleanup);
     host_away();
   }
+  pa_checks_hook = pa_x_checks_at;   /* (X183) every input's code keeps its checks: the objects registered from now on note them */
   pa_native_checks = checks;
   return 0;
 }

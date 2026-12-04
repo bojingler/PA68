@@ -196,6 +196,10 @@ One to three lines each, what is open and where its details are. What has been d
 
 ### Runtime and collector
 
+- A complex division by zero fails on every engine also without the real check (`spec/manifest.md`: `ieee`
+  propagates), and a complex result that is not finite is no failure under it.
+- Through C (`pa68crun`, with and without `--opt`) a `SHORT REAL` `0.0 ** -1` under the real check is an infinity, on
+  every other engine "real overflow".
 - A compactor for the heap is earmarked by the owner; it would take a long copy of its own (the pool's workers are
   stopped during a collection).
 - The heap's memory (`doc/native.md`, "Where the heap's memory comes from"): no huge pages; a large block of plain
@@ -249,11 +253,21 @@ One to three lines each, what is open and where its details are. What has been d
   different times by the compiled and the interpreting session.
 - The stage-0 reference interpreter's sum of a NaN and a signalling NaN differs from the compiled engines' (the review
   of X171a).
-- A later input that switches a check changes it in the interpreting session for the routines of earlier inputs too, in
-  the compiled one not (both stages; X181's review: `PROC sh = (LONG INT x) INT: SHORTEN x`, `PR check no-overflow PR`,
-  `sh (LENG max_int + LONG 1)` wraps in `pa68i`, fails in `pa68i --native`; `+` likewise). Leaning: a routine keeps
-  the checks of the input that declared it, as in a compiled program; the interpreting session changes, and
-  `doc/options.md`'s "holds from its input on" is made exact with it.
+- A session's input that fails at run time is dropped, but a `PR check` it holds stays in force for the inputs behind
+  it (both session engines; `pa68i`'s check set is changed where an input is run).
+- The checks of a module compiled for itself (M3) are those of its compilation in its own code, and the program's in the
+  runtime's helpers it calls (`pa_native_checks`) and in a routine of it that the optimiser puts into the program; the
+  stage-1 `pa68i --native`'s own helpers take the checks of the session's code whose nodes they share (X183 answers
+  the checks by node).
+- In the interpreting session a routine that an input stores into an earlier input's variable before the input fails
+  runs away when a later input calls it (92 GB in a minute and a half at stage 1, the cap at stage 0): the session's
+  cells keep a routine of a run whose code is lowered no more. The compiled session runs it with mixed checks (its
+  inline ones of the dropped attempt, its helpers' of the next attempt, which reuses its nodes and positions a
+  failure there: `input 4:0:1`).
+- An input `ACCESS M (whole (UPB LOC R, 0))` whose module reveals the mode `R` is shown by no session engine (the parse
+  of the input alone does not know the mode; the late path takes the clause's mode as void); the postludes of the
+  modules given to a session or found for it never run; the stage-0 interpreting session runs past 24 GiB on an input
+  with a display of 30 000 elements.
 - The first-stage reference interpreter keeps what it allocates (a quarter of a kilobyte a call of an interpreted
   routine; a loop of operators and subscripts nothing since X179), so the tests with long rows are sized for it (an
   installation ships the stage-1 one, which collects: D108).

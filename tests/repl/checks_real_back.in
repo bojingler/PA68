@@ -1,0 +1,13 @@
+PROC dv = (REAL x) REAL: x / 0.0
+PR check no-real PR
+PROC dv2 = (REAL x) REAL: x / 0.0
+PROC sql2 = (LONG REAL x) LONG REAL: long_sqrt (x)
+PROC narrow2 = (REAL x) SHORT REAL: SHORTEN x
+PROC quot2 = (INT n) REAL: n / 0
+PR check real PR
+dv2 (1.0)
+sql2 (-LONG 1.0)
+narrow2 (max_real)
+quot2 (7)
+1.0 / 0.0
+dv (1.0)

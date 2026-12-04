@@ -7,6 +7,16 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-04
 
+- **X183c**: in a session an operation takes the checks in force where its text stands (`doc/options.md`: a pragmat
+  "holds from its input on"), on both session engines: a routine, an operator or a module that an earlier input
+  declared keeps them where a later input switches a check and applies it, and so does a plain bound of a mode an
+  earlier input declared, whose code is made where a later input applies the mode. The preludes are one compilation:
+  their own pragmats apply to them, and the inputs begin with the checks that result. The interpreting session ran
+  everything under the checks in force; the compiled one kept an input's inline checks, but the runtime's helpers
+  (`LONG INT` arithmetic, the shorter sizes, `sqrt`, the x87 results, trims, assignations of rows) read the check set
+  the host set for the newest input. Now both engines are given the checks of every unit: the reference interpreter
+  takes those of the unit the failing operation's node lies in, the native emitter decides an operation's inline
+  checks so, and a helper asks the checks of the code that calls it by its node.
 - **X183b**: a `LONG REAL` divided by zero (`/` of the `LONG` reals or of two `LONG INT`s, `/:=`) fails under the real
   check with "real division by zero", class `division by zero`, on the native engine and in the compiled session too:
   their x87 quotient did not test the divisor, and the infinity it made was the real check's "real overflow", class

@@ -1,0 +1,10 @@
+PURE PROC add = (INT x) INT: x + 1
+PR check no-overflow PR
+[] INT r = (1, 2, max_int)
+[] INT s = DPAR FOR i TO 3 DO add (r[i]) OD
+FUT INT f = ASYNC (add (max_int))
+whole (AWAIT f, 0)
+PURE PROC add2 = (INT x) INT: x + 1
+PR check overflow PR
+[] INT s2 = DPAR FOR i TO 3 DO add2 (r[i]) OD
+s2

@@ -28,6 +28,18 @@ declaration for the inputs that follow (WP X6, `plan/x6_design.md`).
   structure) shows its mode instead (`: PROC (INT) INT`).
   Whether an input is one unit is decided with the session's declarations: an input that begins with an operator
   or a mode which an earlier input declared (`TWICE 21`, `Wide (LONG 7) * LONG 3`) is shown like any other.
+- The checks (`--check=LIST`, `PR check LIST PR`; `doc/options.md`) hold from the input that sets them on, and an
+  operation takes the checks in force where its text stands: a routine, an operator or a module that an earlier
+  input declared or brought keeps that input's checks where a later input applies it, and so does a plain bound of a
+  mode an earlier input declared, whose code is made where a later input applies the mode. So
+  `PROC sh = (LONG INT x) INT: SHORTEN x`, then `PR check no-overflow PR`, then `sh (LENG max_int + LONG 1)` fails
+  in `sh`, on both engines (X183). The preludes (the standard environment, the modules given and those found for
+  them) are one compilation: they take the command line's checks with their own pragmats applied, and the inputs
+  begin with the checks that result. The compiled engine compiles every input once; its emitter decides an
+  operation's inline checks by the unit its node lies in, and the runtime's helpers ask the checks of the code that
+  calls them by its node. The interpreting engine, which runs the whole session again, is given the checks of every
+  unit and takes those of the unit the failing operation's node lies in. The reference interpreter checks the bounds
+  always.
 - Diagnostics are reported with the unit `input k` and the input's own line and column; an input with
   diagnostics, or whose elaboration fails, is dropped from the session, and the session continues (the side
   effects it had on earlier declarations before failing remain, as in any interactive system).

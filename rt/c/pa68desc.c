@@ -6,9 +6,12 @@
    straightening per RR 10.3.2.3. */
 #include <stdint.h>
 extern int64_t pa_native_checks;   /* the native program's check set: bit 1 bounds, bit 2 overflow (rt/c/pa68entry.c) */
-#define PA_CHECK_BOUNDS ((pa_native_checks & 1) != 0)
-#define PA_CHECK_OVERFLOW ((pa_native_checks & 2) != 0)
-#define PA_CHECK_REAL ((pa_native_checks & 4) != 0)
+extern int64_t (*pa_checks_hook)(int64_t);   /* (X183) the checks of the code that called, by its node, in a compiled session (rt/c/pa68entry.c) */
+static inline int64_t pa_checks_of(int64_t n) { return pa_checks_hook ? pa_checks_hook(n) : pa_native_checks; }
+static const int64_t node = INT64_MIN;   /* (as in rt/c/pa68entry.c: a helper's parameter node takes its place) */
+#define PA_CHECK_BOUNDS ((pa_checks_of(node) & 1) != 0)
+#define PA_CHECK_OVERFLOW ((pa_checks_of(node) & 2) != 0)
+#define PA_CHECK_REAL ((pa_checks_of(node) & 4) != 0)
 #include "pa68rt.h"
 #include "pa68desc.h"
 static const char *pa_pos(int64_t node) { return pa_pos_hook ? pa_pos_hook(node) : "?"; }   /* the program's positions */

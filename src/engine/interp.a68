@@ -77,12 +77,38 @@ DEF
   MODE Era = STRUCT (ModeTable t, REF [] STRING symbols, REF [] INT now, INT now_era);
   REF [] Era eras := NIL; INT neras := 0, eras_cap := 0;
 
-  PUB PROC run_program = (Program p, ModeTable t, IrUnit u, BOOL trace, BOOL check_overflow, BOOL check_real, [] STRING program_args, REF SessionFrames session) INT:   # the exit status #
+  PUB PROC run_program = (Program p, ModeTable t, IrUnit u, BOOL trace, [] INT unit_checks, [] STRING program_args, REF SessionFrames session) INT:   # the exit status #
   # program args: the command line of the interpreted program, element 1 its name; session: the frames of the module routines
-    an earlier run of the same session left (the first UPB frames modules are not run again), extended by this run's #
+    an earlier run of the same session left (the first UPB frames modules are not run again), extended by this run's;
+    unit checks: the checks of every unit (X183: bit 2 the overflow check, bit 4 the real check; the bounds are always
+    checked here), those a session's input was compiled under #
   BEGIN
     [] Instr instrs = instrs OF u; [] Routine routines = routines OF u; [] INT extra = extra OF u;
     [] Node nodes = nodes OF p; [] TOKEN toks = tokens OF p; [] STRING symbols = symbols OF p; [] Unit units = units OF p;
+    COMMENT (X183) the checks of an operation: those in force where its text stands, the unit its node lies in (an input of
+      a session, a given prelude), wherever the lowering put its code.  So a routine of an earlier input keeps the checks
+      that input was compiled under, and so does a bound of a mode declared there, which is lowered where a later input
+      applies the mode (a plain bound: bound_value in the lowering), as the compiled session keeps its code and asks the
+      checks of a node.  An operation whose node lies in no unit takes those of the run's newest unit, the checks now in
+      force, as the compiled session's attempt does.  Asked only where an operation has overflowed, divided by zero or
+      left the reals; where every unit has the same checks (a program) no unit is looked up, elsewhere the unit of the
+      node asked before is tried first COMMENT
+    INT nu_checks = UPB unit_checks;
+    BOOL checks_alike = BEGIN BOOL a := TRUE; FOR q FROM 2 TO nu_checks DO IF unit_checks[q] /= unit_checks[1] THEN a := FALSE FI OD; a END;
+    INT checks_unit := 0;   { the unit of the node asked before: 0, none }
+    PROC holds_node = (INT q, INT node) BOOL: (node > node_base OF units[q] | node <= node_base OF units[q] + node_count OF units[q] | FALSE);
+    PROC checks_of = (INT node) INT:
+      IF nu_checks < 1 THEN 6
+      ELIF checks_alike THEN unit_checks[1]
+      ELSE
+        IF (checks_unit > 0 | NOT holds_node (checks_unit, node) | TRUE) THEN
+          INT found := 0; FOR q TO nu_checks WHILE found = 0 DO IF holds_node (q, node) THEN found := q FI OD;
+          checks_unit := found
+        FI;
+        unit_checks[(checks_unit > 0 | checks_unit | nu_checks)]
+      FI;
+    { whether any unit checks the reals: the test of every hole's result is skipped where none does }
+    BOOL real_somewhere = BEGIN BOOL s := FALSE; FOR q FROM LWB unit_checks TO UPB unit_checks DO IF ODD (unit_checks[q] OVER 4) THEN s := TRUE FI OD; s END;
     REF FLEX [] ModeEntry modes = modes OF t;
     INT int_mode = int_mode OF t, real_mode = real_mode OF t, bool_mode = bool_mode OF t, char_mode = char_mode OF t;
     INT bits_mode = bits_mode OF t, void_mode = void_mode OF t, string_mode = string_mode OF t, compl_mode = compl_mode OF t;
@@ -2264,8 +2290,8 @@ DEF
     BOOL overflowed := FALSE;
     { (X183) whether the overflow check and the real check hold for the code that runs: a failing operation of an
       assigning operator then leaves its name as it was (the failure is raised by hole, from the flags) }
-    PROC overflow_on = (INT node) BOOL: check_overflow;
-    PROC real_on = (INT node) BOOL: check_real;
+    PROC overflow_on = (INT node) BOOL: ODD (checks_of (node) OVER 2);
+    PROC real_on = (INT node) BOOL: ODD (checks_of (node) OVER 4);
     COMMENT OVER and MOD by -1 never reach the host's division: min int OVER -1 wraps to min int (D27) and
       the machine instruction would trap.  (X183) That quotient is the one that overflows: under the check it is the
       failure "integral overflow in OVER" (hole raises it from the flag), as on the compiled engines COMMENT
@@ -2465,7 +2491,7 @@ DEF
       BEGIN r := r_mul (lr, real_of (a1), real_of (a2)) END;
     PROC hole_real_div = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN
-        IF check_real AND real_of (a2) = LONG 0.0 THEN fail (task, "division by zero", node, "real division by zero"); set := FALSE ELSE r := r_div (lr, real_of (a1), real_of (a2)) FI
+        IF (real_of (a2) = LONG 0.0 | real_on (node) | FALSE) THEN fail (task, "division by zero", node, "real division by zero"); set := FALSE ELSE r := r_div (lr, real_of (a1), real_of (a2)) FI
       END;
     PROC hole_real_pow = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN IF int_of (a2) >= LENG 0 THEN LONG REAL q := LONG 1.0; TO SHORTEN int_of (a2) DO q := r_mul (lr, q, real_of (a1)) OD; r := q ELSE LONG REAL q := LONG 1.0; TO SHORTEN (-int_of (a2)) DO q := r_mul (lr, q, real_of (a1)) OD; r := r_div (lr, LONG 1.0, q) FI END;
@@ -2503,9 +2529,9 @@ DEF
         IF cell IS nil_cell THEN fail (task, "nil dereference", node, "assignation to NIL"); set := FALSE
         ELSE LONG REAL x = real_of (v OF cell), y = real_of (a2); INT k = (variant + 1) OVER 2;   # plusab, minusab, timesab, divab, each with its real int form #
              INT rm = child (t, canonical_of (m), 1);   # the referent's size rounds the stored value #
-             IF k = 4 AND check_real AND y = LONG 0.0 THEN fail (task, "division by zero", node, "real division by zero"); set := FALSE
+             IF (k = 4 AND y = LONG 0.0 | real_on (node) | FALSE) THEN fail (task, "division by zero", node, "real division by zero"); set := FALSE
              ELSE BOOL lm = long_hole (rm); LONG REAL res = CASE k IN r_add (lm, x, y), r_sub (lm, x, y), r_mul (lm, x, y), r_div (lm, x, y) ESAC;
-                  IF check_real AND res - res /= LONG 0.0 THEN fail (task, "real exception", node, (res /= res | "invalid real operation" | "real overflow")); set := FALSE
+                  IF (res - res /= LONG 0.0 | real_on (node) | FALSE) THEN fail (task, "real exception", node, (res /= res | "invalid real operation" | "real overflow")); set := FALSE
                   ELSE Value rounded = fit (rm, res);   { (X183) a short real the value overflows: under the check the failure, and the name keeps its value }
                        IF (real_overflowed | NOT real_on (node) | TRUE) THEN v OF cell := rounded FI
                   FI
@@ -2695,11 +2721,11 @@ DEF
       END;
     # mathematical #
     PROC hole_sqrt = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
-      BEGIN IF check_real AND real_of (a1) < LONG 0.0 THEN fail (task, "real exception", node, "sqrt of a negative number"); set := FALSE ELSE r := r_fun (lr, rf_sqrt, real_of (a1)) FI END;
+      BEGIN IF (real_of (a1) < LONG 0.0 | real_on (node) | FALSE) THEN fail (task, "real exception", node, "sqrt of a negative number"); set := FALSE ELSE r := r_fun (lr, rf_sqrt, real_of (a1)) FI END;
     PROC hole_exp = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN r := r_fun (lr, rf_exp, real_of (a1)) END;
     PROC hole_ln = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
-      BEGIN IF check_real AND real_of (a1) <= LONG 0.0 THEN fail (task, "real exception", node, "logarithm of a nonpositive number"); set := FALSE ELSE r := r_fun (lr, (variant = 1 | rf_ln | rf_log), real_of (a1)) FI END;
+      BEGIN IF (real_of (a1) <= LONG 0.0 | real_on (node) | FALSE) THEN fail (task, "real exception", node, "logarithm of a nonpositive number"); set := FALSE ELSE r := r_fun (lr, (variant = 1 | rf_ln | rf_log), real_of (a1)) FI END;
     PROC hole_cos = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN r := r_fun (lr, CASE variant IN rf_cos, rf_sin, rf_tan, rf_arccos, rf_arcsin, rf_arctan ESAC, real_of (a1)) END;
     PROC hole_pi = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
@@ -3143,12 +3169,12 @@ DEF
                    ELSE hole_op[group] (task, act, pc, args, m, node, code, psize, variant, lr, a1, a2, r, set)
                    FI
                  FI;
-                 IF overflowed THEN overflowed := FALSE; IF check_overflow THEN hole_failed (task, node, 3, hole_name (code)); set := FALSE FI FI;
+                 IF overflowed THEN overflowed := FALSE; IF overflow_on (node) THEN hole_failed (task, node, 3, hole_name (code)); set := FALSE FI FI;
                  IF set AND state OF task = ts_running THEN
                    Value fitted = (((w SHR 10) AND 2r1) /= 2r0 | fit_as (ABS ((w SHR 11) AND 16r3f), ABS ((w SHR 17) AND 16r3f) - 32, r) | r);   # (fit, with the word kept) #
-                   IF real_overflowed THEN real_overflowed := FALSE; IF check_real THEN hole_failed (task, node, 4, "") ELSE narrowed := FALSE; set_reg (act, pc, fitted) FI
-                   ELIF (check_real | NOT finite_real (fitted) | FALSE) THEN hole_failed (task, node, (nan_real (fitted) | 5 | 6), "")
-                   ELIF (narrowed | check_overflow AND NOT bits_abs (hole_name (code)) | FALSE) THEN narrowed := FALSE; hole_failed (task, node, 7, hole_name (code))
+                   IF real_overflowed THEN real_overflowed := FALSE; IF real_on (node) THEN hole_failed (task, node, 4, "") ELSE narrowed := FALSE; set_reg (act, pc, fitted) FI
+                   ELIF (real_somewhere | (NOT finite_real (fitted) | real_on (node) | FALSE) | FALSE) THEN hole_failed (task, node, (nan_real (fitted) | 5 | 6), "")
+                   ELIF (narrowed | overflow_on (node) AND NOT bits_abs (hole_name (code)) | FALSE) THEN narrowed := FALSE; hole_failed (task, node, 7, hole_name (code))
                    ELSE narrowed := FALSE; set_reg (act, pc, fitted)
                    FI
                  FI

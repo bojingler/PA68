@@ -1,0 +1,5 @@
+> 3
+> 
+> tests/repl/modebound.a68:6:27: error F-integral-overflow: integral overflow in * in task main
+> tests/repl/modebound.a68:7:34: error F-integral-overflow: integral overflow in + in task main
+> 

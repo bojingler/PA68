@@ -1,0 +1,10 @@
+> > > > > > > > 
+> input 1:1:28: error F-division-by-zero: real division by zero in task main
+> input 2:1:31: error F-real-exception: sqrt of a negative number in task main
+> input 3:1:29: error F-real-exception: logarithm of a nonpositive number in task main
+> input 4:1:39: error F-division-by-zero: real division by zero in task main
+> input 5:1:47: error F-real-exception: sqrt of a negative number in task main
+> input 6:1:29: error F-real-exception: real overflow in task main
+> input 7:1:36: error F-real-exception: real overflow in a short real in task main
+> **********************
+> 

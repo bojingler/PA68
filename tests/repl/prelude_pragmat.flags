@@ -1,0 +1,1 @@
+--check=no-overflow --prelude tests/repl/pragmod.a68

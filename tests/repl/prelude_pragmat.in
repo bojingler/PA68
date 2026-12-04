@@ -1,0 +1,7 @@
+ACCESS PRAGMOD (whole (pinc (max_int), 0))
+ACCESS PRAGMOD (whole (ppow (2 ** 40), 0))
+whole (max_int + 1, 0)
+PR check no-overflow PR
+ACCESS PRAGMOD (whole (pinc (max_int), 0))
+ACCESS PRAGMOD (print ((whole (UPB LOC GivenRow, 0), newline)))
+whole (max_int + 1, 0)

@@ -1,0 +1,6 @@
+> > > > > 
+> input 2:1:35: error F-bounds: the bounds of the assigned row differ from those of the name in task main
+> input 1:1:41: error F-bounds: index outside the bounds of the row in task main
+> input 3:1:34: error F-bounds: index outside the bounds of the row in task main
+>                   +1                   +2                   +3
+> 

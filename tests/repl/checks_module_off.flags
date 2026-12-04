@@ -1,0 +1,1 @@
+--check=no-overflow --prelude tests/repl/checks_given.a68 -I tests/repl

@@ -1,0 +1,9 @@
+> > > > > > > > > 
+> input 1:1:25: error F-integral-overflow: integral overflow in + in task main
+> input 2:1:19: error F-integral-overflow: integral overflow in * in task main
+> input 3:1:30: error F-integral-overflow: integral overflow in + in task main
+> input 4:1:21: error F-division-by-zero: real division by zero in task main
+> input 5:1:26: error F-division-by-zero: real division by zero in task main
+> input 6:1:22: error F-real-exception: sqrt of a negative number in task main
+> input 8:1:17: error F-bounds: index outside the bounds of the row in task main
+> 

@@ -1,0 +1,9 @@
+> tests/repl/checks_given.a68:6:39: error F-integral-overflow: integral overflow in + in task main
+> 
+> -9223372036854775808
+> 2
+> 
+> tests/repl/checkfound.a68:6:34: error F-integral-overflow: integral overflow in + in task main
+> tests/repl/checks_given.a68:6:39: error F-integral-overflow: integral overflow in + in task main
+> -9223372036854775808
+> 

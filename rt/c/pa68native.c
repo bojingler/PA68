@@ -143,11 +143,41 @@ void pa_n_lcpow(pa_lreal cr, pa_lreal ci, pa_int e, pa_lreal *out) {
         registers one per attempt and never unregisters (an attempt that failed keeps the closures stored into
         earlier frames valid).  pa_x_pos searches the newest table first; pa_x_collect scans every table ---- */
 typedef struct { const void *const *globals; int64_t nglobals; const int32_t (*npos)[4]; int64_t npos_count; const char *const *unit_name; } pa_unit_rec;
+/* (X183) the checks of a compiled session's code, by node.  Every attempt's object registers its unit at its entry, after
+   the host has set pa_native_checks to the checks the attempt was compiled under; an attempt's own units follow the units
+   the session keeps, so a node takes the checks of the newest attempt whose first node is not above it (an attempt that
+   failed and the next one begin at the same node: the next one's).  A byte a node; the table is made anew where it must
+   grow and the old one is never freed (a worker may be reading it).  A node beyond it has the checks the host set last,
+   which are the newest attempt's.  Written by the main thread alone (the loads of the session) */
+typedef struct { int64_t cap; uint8_t b[]; } pa_checks_table;
+static pa_checks_table *pa_checks_now = NULL;
+extern int64_t (*pa_checks_hook)(int64_t);
+static void pa_note_checks(int64_t lo, int64_t hi, int64_t bits) {
+  pa_checks_table *t = __atomic_load_n(&pa_checks_now, __ATOMIC_ACQUIRE);
+  if (lo < 1) lo = 1;
+  if (t == NULL || hi >= t->cap) {
+    int64_t cap = t ? t->cap : 0, ncap = cap ? cap : 65536; while (ncap <= hi) ncap *= 2;
+    pa_checks_table *n = (pa_checks_table *)malloc(sizeof *n + (size_t)ncap);
+    if (n == NULL) return;   /* (no storage: the nodes keep the checks noted before, those beyond the table the newest) */
+    n->cap = ncap;
+    if (t) memcpy(n->b, t->b, (size_t)cap);
+    memset(n->b + cap, (int)(uint8_t)bits, (size_t)(ncap - cap));
+    __atomic_store_n(&pa_checks_now, n, __ATOMIC_RELEASE);
+    t = n;
+  }
+  if (lo < t->cap) memset(t->b + lo, (int)(uint8_t)bits, (size_t)(t->cap - lo));
+}
+int64_t pa_x_checks_at(int64_t node) {   /* the hook a compiled session's host sets (rt/c/pa68jit.c) */
+  if (node == INT64_MIN) return 7;   /* a helper given no node (rt/c/gen_entry.py): every check */
+  pa_checks_table *t = __atomic_load_n(&pa_checks_now, __ATOMIC_ACQUIRE);
+  return node <= 0 || t == NULL || node >= t->cap ? pa_native_checks : t->b[node];
+}
 static pa_unit_rec *pa_units = NULL; static int pa_nunits = 0, pa_units_cap = 0;
 void pa_x_register_unit(const void *const *globals, int64_t nglobals, const int32_t (*npos)[4], int64_t npos_count, const char *const *unit_name) {
   pa_x_pool_collects();   /* (X158) native code collects: the pool may ask for collections */
   if (pa_nunits == pa_units_cap) { pa_units_cap = pa_units_cap ? 2 * pa_units_cap : 16; pa_units = (pa_unit_rec *)realloc(pa_units, (size_t)pa_units_cap * sizeof *pa_units); }
   pa_unit_rec r = { globals, nglobals, npos, npos_count, unit_name }; pa_units[pa_nunits++] = r;
+  if (pa_checks_hook != NULL && npos_count > 0) pa_note_checks(npos[0][0], npos[npos_count - 1][0], pa_native_checks);   /* (X183) */
 }
 const char *pa_x_pos(int64_t node) {   /* "unit:line:column" of a source node, "?" for none */
   static __thread char b[600];   /* per worker: tasks format their paths */

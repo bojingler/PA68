@@ -1,0 +1,9 @@
+> > > > > > > 
+> -9223372036854775808
+> input 1:1:27: error F-integral-overflow: integral overflow in + in task main
+> input 2:1:38: error F-integral-overflow: integral overflow in + in task main
+> input 3:1:40: error F-integral-overflow: the result does not fit its size in task main
+> input 4:1:29: error F-integral-overflow: the result does not fit its size in task main
+> input 5:1:44: error F-integral-overflow: integral overflow in + in task main
+> input 1:1:27: error F-integral-overflow: integral overflow in + in task main
+> 

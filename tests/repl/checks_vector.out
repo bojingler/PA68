@@ -1,0 +1,5 @@
+> >                   +2                   +4                   +6
+> 
+> > rt/lib/rows.a68:145:71: error F-integral-overflow: integral overflow in + in task main/DPAR FOR@rt/lib/rows.a68:145:37[1]
+>                   -2
+> 

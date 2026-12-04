@@ -1,0 +1,8 @@
+COMMENT A module that a session finds for an input (-I tests/repl: tests/repl/checks_module.in, checks_module_off.in;
+X183): its code is compiled with the input that first accesses it, under that input's checks, and keeps them whatever a
+later input switches, on both session engines. COMMENT
+MODULE CHECKFOUND =
+DEF
+  PUB PROC bump = (INT x) INT: x + 1;
+  SKIP
+FED
