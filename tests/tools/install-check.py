@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""install-check.py --build BUILD --programs "NAME ..." [--make MAKE]
+"""install-check.py --build BUILD --programs "NAME ..." [--shipped "NAME ..."] [--make MAKE]
 
 make install, and the installation used where the build and the tree are not (X135).  From the tree (the working
 directory), `make install PREFIX=A` into a scratch directory outside the build and the tree; A is copied to B, in a directory whose name
@@ -9,7 +9,8 @@ the PATH:
   1. no text file of B names the build directory or the tree (the programs of the bootstrap stage and the runtime's
      archives are left out: their debugging information names the sources they were compiled from), nor does a
      wrapper of the build directory; B holds the programs of the stage (PROGRAMS) and the wrappers, the runtime, and
-     the standard environment, the library, the skill and the documents as the tree has them;
+     the standard environment, the library, the skill and the documents as the tree has them; the programs SHIPPED are
+     the build's stage-1 ones (D108: the interpreter and the interactive engine PA/68 builds), byte for byte;
   2. the first program of the README by every way a user has: pa68nc and pa68cc (then the program), pa68nrun,
      pa68crun, pa68run, pa68jrun, an input to pa68i --native; a program that accesses a module of the library; a
      program written for GNU Algol 68 with --gnu; a wrapper through a link from elsewhere; --version of a tool
@@ -31,6 +32,7 @@ RECORD = 'pa68 device record 1\n[device]\nname = sim installed\nmemory.kinds = M
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--build", required=True); ap.add_argument("--make", default="make"); ap.add_argument("--programs", required=True)
+    ap.add_argument("--shipped", default="", help="the programs of stage 1 that an installation ships (D108)")
     a = ap.parse_args()
     build, tree = os.path.abspath(a.build), os.path.abspath(".")
     scratch = tempfile.mkdtemp(prefix="install-check-")   # (outside the build and the tree: what is opened there is the finding)
@@ -55,6 +57,10 @@ def main():
         for name in a.programs.split() + wrappers + ["pa68devices"]:
             path = os.path.join(moved, "bin", name)
             if not os.access(path, os.X_OK): bad.append("bin/%s is not there, or cannot be run" % name)
+        for name in a.shipped.split():   # (D108) the stage-1 program, not the bootstrap stage's of the same name
+            path, built = os.path.join(moved, "bin", name), os.path.join(build, "stage1", name)
+            if not (os.path.isfile(path) and os.path.isfile(built) and open(path, "rb").read() == open(built, "rb").read()):
+                bad.append("bin/%s is not the build's stage1/%s" % (name, name))
         for name in ("libpa68rt.a", "libpa68sys.a", "pa68main.o", "pa68start.o"):
             if not os.path.isfile(os.path.join(moved, "lib", "pa68", name)): bad.append("lib/pa68/%s is not there" % name)
         # (X170b) the build's level beside the preludes, as the build has it (one line: x86-64-v4, x86-64-v3 or x86-64)

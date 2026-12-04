@@ -188,6 +188,25 @@ AMOUNTS = (("8M", 1), ("1.5G", 1), ("50%", 1), ("100%", 1), ("100.0%", 1), ("100
            ("1e3", 0), ("inf", 0), ("8M,sim:1=4M", 1), ("sim:1=", 0), ("=4M", 0), ("any=4M", 0), ("8X", 0), (" 8M", 0), ("8m", 1), ("0x10", 0),
            ("4096", 1), ("cuda:gpu=2G,default", 1), ("", 0), ("2T", 1), ("8M,", 0))
 
+def check_session(session_tool, s0, records, program, flags):
+    """the session: its switches, checked and handed to the layer (SESSION_TOOL: the stage-0 pa68i, or the stage-1 one
+    that an installation ships, D108, whose switches reach the layer through src/sysio/vecsession.c as stage 0's do)"""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("PA68_VEC")}
+    env.update({"PA68_VEC_VERBOSE": "1", "PA68_VEC_TUNE": "attach=wait", "PA68_VEC_CACHE": "off", "PA68_DEVICES": os.path.join(s0, "pa68devices")})
+    session = flags.split() + ["--vec=sim:" + os.path.join(records, "m2.rec"), "--vec-memory=8M"]
+    p = run_limited([session_tool, "--native"] + session, 300, env=env, input="REF [] INT v = VEC [1 : 20000] INT\nv[20000] := 5\nv[20000] + 1\n")
+    if p.returncode != 0 or "+6" not in p.stdout or not re.search(r"\(from --vec\)", p.stderr) or not re.search(r"budget 8388608 \(8M, from --vec-memory\)", p.stderr) \
+       or not re.search(r"160000 bytes in shared", p.stderr):
+        fail(f"pa68i --native --vec: status {p.returncode}: {p.stdout[-200:]!r} {p.stderr[-600:]!r}")
+    # the session's --vec without --vec-memory: the default budget (an empty amount of its own is none)
+    p = run_limited([session_tool, "--native"] + flags.split() + ["--vec=sim:" + os.path.join(records, "m2.rec")], 300, env=env,
+                    input="REF [] INT v = VEC [1 : 20000] INT\nv[1] := 1\n")
+    if p.returncode != 0 or "is not understood" in p.stderr or not re.search(r"budget 0 \(default, from the default\)", p.stderr):
+        fail(f"pa68i --native --vec without --vec-memory: status {p.returncode}: {p.stderr[-400:]!r}")
+    # a --vec behind the program's file is the program's own argument, not the session's switch
+    p = run_limited([session_tool, "--native"] + flags.split() + [program, "--vec=sim:" + os.path.join(records, "m2.rec")], 300, env=env)
+    if p.returncode != 0 or "nothing attached" not in p.stderr: fail(f"pa68i FILE --vec=...: status {p.returncode}, the program's argument taken for the session's switch: {p.stderr[-300:]!r}")
+
 def check_switches(s0, records, program, flags, exes, scratch, jobs):
     """the values the drivers take, against the layer's rule; the texts with and without the switches; the session and the
     reference interpreter; the wrapper's tool"""
@@ -220,22 +239,9 @@ def check_switches(s0, records, program, flags, exes, scratch, jobs):
             if p.returncode != 0 or has != given:
                 fail(f"pa68c {'--native ' if native else ''}{' '.join(args)}: status {p.returncode}, the recorded defaults {'there' if has else 'not there'}")
             if not given and ("pa_vec_default" in text or "pa_vec_memory_default" in text): fail(f"a text compiled without --vec names the defaults ({ext})")
-    # the session: its switches, checked and handed to the layer
-    env = {k: v for k, v in os.environ.items() if not k.startswith("PA68_VEC")}
+    check_session(os.path.join(s0, "pa68i"), s0, records, program, flags)
+    env = {k: v for k, v in os.environ.items() if not k.startswith("PA68_VEC")}   # (the environment of the session's runs, which those below take too)
     env.update({"PA68_VEC_VERBOSE": "1", "PA68_VEC_TUNE": "attach=wait", "PA68_VEC_CACHE": "off", "PA68_DEVICES": os.path.join(s0, "pa68devices")})
-    session = flags.split() + ["--vec=sim:" + os.path.join(records, "m2.rec"), "--vec-memory=8M"]
-    p = run_limited([os.path.join(s0, "pa68i"), "--native"] + session, 300, env=env, input="REF [] INT v = VEC [1 : 20000] INT\nv[20000] := 5\nv[20000] + 1\n")
-    if p.returncode != 0 or "+6" not in p.stdout or not re.search(r"\(from --vec\)", p.stderr) or not re.search(r"budget 8388608 \(8M, from --vec-memory\)", p.stderr) \
-       or not re.search(r"160000 bytes in shared", p.stderr):
-        fail(f"pa68i --native --vec: status {p.returncode}: {p.stdout[-200:]!r} {p.stderr[-600:]!r}")
-    # the session's --vec without --vec-memory: the default budget (an empty amount of its own is none)
-    p = run_limited([os.path.join(s0, "pa68i"), "--native"] + flags.split() + ["--vec=sim:" + os.path.join(records, "m2.rec")], 300, env=env,
-                    input="REF [] INT v = VEC [1 : 20000] INT\nv[1] := 1\n")
-    if p.returncode != 0 or "is not understood" in p.stderr or not re.search(r"budget 0 \(default, from the default\)", p.stderr):
-        fail(f"pa68i --native --vec without --vec-memory: status {p.returncode}: {p.stderr[-400:]!r}")
-    # a --vec behind the program's file is the program's own argument, not the session's switch
-    p = run_limited([os.path.join(s0, "pa68i"), "--native"] + flags.split() + [program, "--vec=sim:" + os.path.join(records, "m2.rec")], 300, env=env)
-    if p.returncode != 0 or "nothing attached" not in p.stderr: fail(f"pa68i FILE --vec=...: status {p.returncode}, the program's argument taken for the session's switch: {p.stderr[-300:]!r}")
     # a list whose file has a blank, a quote and a backslash in its name, recorded in the text and read back exactly
     odd = os.path.join(scratch, 'm 2"q\\\u00e9\u20ac.rec'); shutil.copyfile(os.path.join(records, "m2.rec"), odd)   # (F4: beyond ASCII too)
     for wrapper, tag in (("pa68nc", "n"), ("pa68cc", "c")):
@@ -459,8 +465,14 @@ def main():
     ap.add_argument("--nolayer", default="tests/vec/nolayer.a68"); ap.add_argument("--flags", default="--standard rt/prelude/standard.a68")
     ap.add_argument("--update", action="store_true"); ap.add_argument("--jobs", type=int, default=8)
     ap.add_argument("--recursion", default="tests/limits/recursion_vec.a68")
+    ap.add_argument("--session", default=None, help="the session whose switches are judged (the stage-0 pa68i of --build by default)")
+    ap.add_argument("--session-only", action="store_true", help="judge the session's switches alone (D108: the stage-1 session)")
     a = ap.parse_args()
     s0 = os.path.abspath(a.build); records = os.path.abspath(a.records)
+    if a.session_only:
+        check_session(os.path.abspath(a.session or os.path.join(s0, "pa68i")), s0, records, a.program, a.flags)
+        if failures: print("\n".join(failures)); print(f"devices: {len(failures)} failures"); return 1
+        print(f"devices: the switches of the session {a.session or 'pa68i'} reach the layer"); return 0
     scratch = tempfile.mkdtemp(prefix="devices-check.", dir=os.environ.get("TMPDIR"))
     shown = check_tool(s0, records, a.update, scratch)
     exes = {}

@@ -5,78 +5,35 @@ sentences, those of the days before a line, older work a line for a work package
 the message of its commit (`git show <hash>`; a subject begins with the slice's name, so `git log --grep='^X34:'`
 finds one), and what stays true is in `doc/` and `spec/`. What comes next is in `ROADMAP.md`.
 
+## 2026-12-04
+
+- **X174**: the reference interpreter and the interactive engine that an installation ships are the ones PA/68 builds
+  (stage 1, decision D108): they give back the storage a program no longer uses, where the bootstrap stage's keep all
+  they allocate (a benchmark run on the interpreter of the 0.4.0 package took the machine's memory). `make` builds
+  both, the stage-1 `pa68i` linked as a host of the JIT as stage 0's is; every stage-1 program asks for its stack as the
+  tools of the bootstrap stage do (its parser recurses on the machine stack); `make install` installs them, and
+  `check-shipped` runs the run tests, the corpora and the transcripts on them. Over 1087 programs the stage-1
+  interpreter takes 1.6 times stage 0's time (the median; four times on a long interpreted loop) and holds 82 MB where
+  stage 0's holds 308 (211 MB at most, where stage 0's took 11.8 GB). Its checked `+`, `-` and `*` wrap a result
+  beyond 64 bits themselves (its `LONG INT` has 128), so an overflow says what it says on the other engines.
+
 ## 2026-12-01
 
-- **0.4.0**: release `0.4.0` (`pa68_version` in `src/sysio/sysio.a68`): the runtime's vector kernels and a build's
-  processor level, x86-64-v4 for the packages (X170a to X170d), packed loops and `REAL` homes in the native code
-  (X171a, X171c), the front end's lookups by index (X173a to X173g), and the `VEC` layer with simulated devices and the
-  library's whole-row work offered to them (X172a to X172d). Made from a commit that passed the whole matrix
-  (`make nightly`); this commit changes the number and the documents only. Tagged `v0.4.0`; the release on GitHub is
-  prepared as a draft.
-- **X172d** `6061d73`: the offer of whole-row work to the layer's devices (change V4 of 0.4.0; `doc/vec.md`, "The offer of whole-row
-  work"). `ROWS`'s operations and `PARALLEL`'s sums offer a device the whole computation first (the holes `vec ready`
-  and `vec offer ...`); the layer gives it to a device where an operand lies in `VEC` storage, the device's verified
-  formats make it exact, the working set fits its budget and `offload` (`model` by default, from the record's rates,
-  `always`, `never`) says so, and every failure goes back to the host: an element the device would not give, memory
-  refused, a launch that fails or does not end, a lost device (D89: `F-resource-exhaustion` where values in use were
-  lost). The waiting thread leaves the active workers. A row variable is lent to an operator as to a routine (X83), so
-  that a `VEC` row reaches `ROWS` as it lies; storage that lies on a device comes home before a C function is called.
-  The simulated device computes as its record says, and its verification finds the formats.
-- **X171c** `759769c`: `REAL` variables in vector registers in the native text (`%xmm16` to `%xmm31` at x86-64-v4, `%xmm8` to
-  `%xmm14` below), stored before every call and taken again behind it, where they are read and written at least twice
-  as often as the routine calls, also in every loop with a call that uses them; the real division in place (it was a
-  call of the runtime for its zero test); the scalar SSE instructions in VEX forms where homes need them (from
-  x86-64-v4 on, and at x86-64-v3 in a routine with homes). Loops over `REAL` with `--opt` take 1.16 to 1.40 times less
-  (newton, whose steps divide, most). `tests/tools/homes-check.py` reads the rule from the native text.
-- **X170d** `a4cb7cf`: the C that the build compiles (the runtime, the stage-0 tools' C objects, the programs of the C path) is
-  optimised at `-O2` where it was `-O1`, the semantic flags as they were; the native backend makes the first element of
-  a new row whose elements hold no rows and copies it over the rest, where it made every element by a call of its own (a
-  row of 4096 characters took 51 times a row of integers, now 1.35). Natively a row of 4096 characters is made 33 times
-  faster, 200 000 printed lines take 6 % less and through C 22 % less, the stage-1 compiler on itself 7 % less.
-- **X172c** `7682f9f`: the layer of devices and the simulated device (change V4 of 0.4.0; `doc/vec.md`). A program with vector
-  generators attaches the devices `PA68_VEC` or the executable's `--vec` names (in a thread of its own; `attach=wait`
-  before the program), verifies them in a child running `pa68devices` (a new tool; a device that fails or does not end
-  is set aside, the facts kept in a file per device), gives each its budget (`--vec-memory`, `PA68_VEC_MEMORY`) and
-  places plain `VEC` blocks in a verified device's shared memory, a domain of the collector, or on the host;
-  `PA68_VEC_VERBOSE=1` reports it all. The simulated device (records in `tests/vec/records`) has memory of its own,
-  shared memory mapped twice whose granules the runtime's fault handler brings home, injected faults and lies. `pa68i`
-  takes the switches for the session, `pa68run` takes and ignores them.
-- **X172b** `fc35b57`: the allocation of vector generators and the table of sites (change V4 of 0.4.0; `doc/native.md`, "Vector
-  generators and the table of sites"). Every unit with vector generators has a table of their sites (format 1: position,
-  element bytes, dimensions, constant bounds, loop depth), natively and through C; a vector generator allocates with its
-  site (`pa_x_vec_d`, `pa_n_init_storage`'s `where`, `pa_x_vec_c`), and with nothing attached its storage is the heap's.
-  A program that writes no `VEC` has the texts it had and links nothing of the layer (`tests/tools/veclink-check.py`).
-- **X172a** `1f007f4`: the collector's domains (change V4 of 0.4.0, its first item; `doc/native.md`, "The collector's domains"). A
-  block's memory comes from the heap, from the heap's arenas as `VEC` storage on the host (domain 1), or from a
-  library's shared memory (domains 2 and up), each with its own lists, account, allowance and report; a library domain
-  holds plain blocks without headers, which the collector reads and writes only through the library's `fill`, and gives
-  whole idle arenas back; a collection is due at any domain's allowance, at a library domain's reserve and at a request.
-  Nothing uses the domains yet (X172b routes `VEC` storage to them); `tests/native/domain_test.c` drives them against
-  libraries of its own. Its early review's ten findings are repaired (a listed block is put to no other use until the
-  layer or the next collection takes its entry), and two costs of the cost hunt went with it: the polled flag and the
-  lock on lines of their own, and no division at an allocation; the heap is 1 to 26 % faster than before.
-- **X173a** `8d1e05b`: the parser's `role_of` and `prio_of` find the indicants of a bold word in a range by a chain per symbol and
-  range, in the order of the table, where they scanned every indicant of the compilation for every range around it.
-- **X173b** `8406f5f`: the coercer's carriers of a balance are chained per balance (`settle_carriers`, the sinking pass).
-- **X173c** `2ca600f`: the mode pass looks up `re` and `im` once, keeps `standard_indicant`'s answer per symbol, chains the keys
-  of a round of `refine` by a hash of their parts and marks `cycle_avoiding` by generation.
-- **X173d** `f7893ed`: `find_or_add` and `intern_row` walk chains by the head and the fields' selectors (and, behind the mode
-  pass, the children's canonical modes) where they scanned every mode.
-- **X173e** `a6b86f4`: the identification's stack keeps a chain per symbol: `identify_formula`, `lookup` and the checks of
-  `declare_new` walk it.
-- **X173f** `017e5ee`: `find_declared` walks a chain of the mode declarations of its symbol and range.
-- **X173g** `d4c92f0`: the skeleton compares an indicant with the earlier ones of its symbol and range only (`E-SYN-39`), where
-  it compared every two indicants of the compilation. Together with X173a to f: every pass's dump is what it was, the
-  compiler on itself at stage 1 34 to 36 % faster, a compilation of one line at stage 0 29 to 31 %;
-  `tests/tools/lookupcost-check.py` (in `make check-limits`) bounds how the front end's time grows with a program.
-- **X171a** `4570b1e`: maps packed by the native emitter (change V3 of 0.4.0). `OPT.map_classes` marks the `FOR` loops whose turns
-  are independent; the new module `AMDMAPS` writes a fast path in front of each, in SSE2, AVX2 or AVX-512 by the
-  level (`--cpu`: `x86-64`, `x86-64-v3`, `x86-64-v4`, `generic-v4`, `zen5`; `generic` is the build's level), with the
-  scalar loop's values, failures and elements written. `y[i] := a * x[i] + b` takes 0.16 ns a turn at 1024 elements
-  in AVX2 where it took 3.9, and 3.4 where it took 4.7 at one. A compilation above the build's level checks the
-  processor at its start (status 70). An element stored and read again in a turn takes the stored value; a variable
-  read once is tested against the stored elements at the entry (a name rowed, in any compilation); a poll lets a chunk
-  run between two collections; no turns leave first; rows whose stride the mode decides are no maps. `make check-maps`.
+- **0.4.0** `470c54f`: 0.4.0: release 0.4.0
+- **X172d** `6061d73`: the offer of whole-row work to the layer's devices
+- **X171c** `759769c`: REAL homes in vector registers, the real division in place
+- **X170d** `a4cb7cf`: the C at -O2, and the blanks of a new row
+- **X172c** `7682f9f`: the switches --vec and --vec-memory, the review's repairs
+- **X172b** `fc35b57`: the allocation of vector generators and the table of sites
+- **X172a** `1f007f4`: the collector's domains
+- **X173a** `8d1e05b`: the parser's indicant lookups by a chain per symbol and range
+- **X173b** `8406f5f`: the coercer's carriers by a chain per balance
+- **X173c** `2ca600f`: the mode pass's lookups by index
+- **X173d** `f7893ed`: the interning of modes by chains
+- **X173e** `a6b86f4`: the identification's stack by a chain per symbol
+- **X173f** `017e5ee`: the mode pass's find_declared by a chain per symbol and range
+- **X173g** `d4c92f0`: the skeleton's E-SYN-39 check by a chain per symbol and range
+- **X171a** `4570b1e`: maps packed by the native emitter (SSE2, AVX2, AVX-512)
 
 ## 2026-11-30
 

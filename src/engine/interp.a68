@@ -2337,12 +2337,23 @@ DEF
       BEGIN LONG INT t = ENTIER x; LONG REAL f = x - t;
             (f > LONG 0.5 | t + LENG 1 |: f < LONG 0.5 | t |: x >= LONG 0.0 | t + LENG 1 | t)
       END;
+    { (D108) a result beyond 64 bits on a host whose LONG INT is wider (the interpreter PA/68 builds: 128 bits) is
+      wrapped to 64 bits here, as a 64-bit host's operation wraps it by itself (the bootstrap compiler's interpreter):
+      the tests behind it then see the overflow as they see it there (the signs of a sum or a difference, the
+      quotient of a product), where the narrowing behind the hole would report it as a result that does not fit its
+      size.  The wrap itself counts nothing: those tests do (a mark here was a second way to the same end, and a
+      planted defect that took it out changed nothing) }
+    PROC wrapped = (LONG INT r) LONG INT:
+      IF r > max_long THEN (r - max_long - LENG 1) - max_long - LENG 1
+      ELIF r < -max_long - LENG 1 THEN (r + max_long + LENG 1) + max_long + LENG 1
+      ELSE r
+      FI;
     PROC add_checked = (LONG INT a, LONG INT b) LONG INT:
-      BEGIN LONG INT r = a + b; IF (a >= LENG 0) = (b >= LENG 0) THEN IF (r >= LENG 0) /= (a >= LENG 0) THEN overflowed := TRUE FI FI; r END;
+      BEGIN LONG INT r = wrapped (a + b); IF (a >= LENG 0) = (b >= LENG 0) THEN IF (r >= LENG 0) /= (a >= LENG 0) THEN overflowed := TRUE FI FI; r END;
     PROC sub_checked = (LONG INT a, LONG INT b) LONG INT:
-      BEGIN LONG INT r = a - b; IF (a >= LENG 0) /= (b >= LENG 0) THEN IF (r >= LENG 0) /= (a >= LENG 0) THEN overflowed := TRUE FI FI; r END;
+      BEGIN LONG INT r = wrapped (a - b); IF (a >= LENG 0) /= (b >= LENG 0) THEN IF (r >= LENG 0) /= (a >= LENG 0) THEN overflowed := TRUE FI FI; r END;
     PROC mul_checked = (LONG INT a, LONG INT b) LONG INT:
-      BEGIN LONG INT r = a * b;
+      BEGIN LONG INT r = wrapped (a * b);
             IF a /= LENG 0 AND b /= LENG 0 THEN
               IF (a = LENG (-1) AND b = -max_long - LENG 1) OR (b = LENG (-1) AND a = -max_long - LENG 1) THEN overflowed := TRUE
               ELIF r OVER b /= a THEN overflowed := TRUE

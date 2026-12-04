@@ -6,7 +6,9 @@ own options, FILE.env its own environment (NAME=value a line: a number of worker
 N at a time (a session compiles everything again for every input: a transcript of twenty inputs takes ten seconds
 and, at the first stage, up to 18 GiB); the verdicts come in the order of the file names whatever the order
 in which the transcripts end.
-Usage: repl-check.py --tool BIN [--flags "..."] [--jobs N] [--update] TESTDIR"""
+--drop-env NAME (again for more) leaves a variable of FILE.env out: the stage-1 session (D108) is itself a program the
+collector serves, and a transcript's PA68_GC=stress made it collect at every allocation of its own.
+Usage: repl-check.py --tool BIN [--flags "..."] [--jobs N] [--drop-env NAME]... [--update] TESTDIR"""
 import argparse, difflib, glob, os, shutil, subprocess, sys, tempfile, threading
 import limited   # (the watcher on the memory in use of the programs this tool starts)
 threading.stack_size(4 << 20)   # (the pool's threads start programs and wait; under a stack limit the system would give each of them the whole limit as its stack: tools/limits.sh)
@@ -16,6 +18,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--tool", required=True); ap.add_argument("--flags", default=""); ap.add_argument("--update", action="store_true"); ap.add_argument("testdir")
     ap.add_argument("--jobs", type=int, default=1)
+    ap.add_argument("--drop-env", action="append", default=[], help="a variable of FILE.env not given to the tool")
     a = ap.parse_args()
     def one(src):
         """a transcript run: the lines to print for it, and whether it failed"""
@@ -23,6 +26,7 @@ def main():
         tmp = tempfile.mkdtemp(prefix="pa68repl.")
         flags = open(base + ".flags").read().split() if os.path.exists(base + ".flags") else []   # (a transcript's own options, as a program's)
         own = dict(l.split("=", 1) for l in open(base + ".env").read().split()) if os.path.exists(base + ".env") else {}
+        own = {k: v for k, v in own.items() if k not in a.drop_env}
         try: p = subprocess.run([a.tool] + a.flags.split() + flags, stdin=open(src), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=600, env=dict(os.environ, TMPDIR=tmp, **own))
         except subprocess.TimeoutExpired: return [f"FAIL {os.path.basename(src)}: no end after 600 s"], True
         finally: shutil.rmtree(tmp, ignore_errors=True)

@@ -17,8 +17,10 @@
    recursion without an end would take the machine's memory, doc/validation.md) is set in place.  Nothing here
    fails: where the system refuses, the tool runs with what it has.
 
-   This object is linked into every program of the bootstrap stage (the Makefile's PROGRAMS).  A program that PA/68
-   compiles needs none: its local rows lie on the data stack of the runtime.  The C library hands a constructor the
+   This object is linked into every program of the bootstrap stage (the Makefile's PROGRAMS), and into the tools that
+   PA/68 builds of the compiler's sources (stage 1, D108).  Their local rows lie on the data stack of the runtime, but
+   their parser recurses on the machine stack: brackets nested a thousand deep took the interpreter of stage 1 past
+   the 8 MiB of a shell (E-SYN-1's test, tests/run/fail_nesting.a68).  A user's program that PA/68 compiles has none.  The C library hands a constructor the
    arguments of the program (the GNU C library does; the target is x86_64-linux-gnu). */
 #define _GNU_SOURCE
 #include <stdlib.h>

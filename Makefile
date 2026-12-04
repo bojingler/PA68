@@ -760,8 +760,8 @@ ALL_MODULES := rt/prelude/standard.a68 rt/prelude/ga68compat.a68 src/sysio/hostt
 STANDARD_UNITS := rt/prelude/standard.a68 rt/prelude/ga68compat.a68 rt/prelude/jit_pa68.a68
 ALL_PRELUDES := $(foreach m,$(ALL_MODULES),$(if $(filter $(m),$(STANDARD_UNITS)),--standard,--prelude) $(m))
 # the one list of the compiler's modules: scripts and check tools ask for it instead of keeping a copy
-# (X135) make install PREFIX=DIR: the tools under DIR/bin (the programs of the bootstrap stage and the wrappers, made for
-# an installation: the runtime at ../lib/pa68 from them), the runtime under DIR/lib/pa68, the standard environment and
+# (X135) make install PREFIX=DIR: the tools under DIR/bin (the programs of the bootstrap stage, the interpreter and the
+# interactive engine PA/68 builds (D108), and the wrappers, made for an installation: the runtime at ../lib/pa68 from them), the runtime under DIR/lib/pa68, the standard environment and
 # the library under DIR/share/pa68 (where a tool looks for its standard prelude: ../share/pa68/prelude beside its
 # directory), the skill under DIR/share/pa68/skills, the documents under DIR/share/doc/pa68.  Nothing in it names the
 # build directory or the tree: the installation may move as a whole (make check-install moves one).  cpu.tune, where
@@ -769,11 +769,11 @@ ALL_PRELUDES := $(foreach m,$(ALL_MODULES),$(if $(filter $(m),$(STANDARD_UNITS))
 PREFIX ?= /usr/local
 INSTALL_WRAPPERS := pa68nc pa68cc pa68nrun pa68crun pa68jrun pa68tune
 .PHONY: install
-install: all
+install: all $(addprefix $(S1)/,$(SHIPPED_S1))
 > @test -n "$(PREFIX)" || { echo "make install: PREFIX names no directory"; exit 2; }
 > install -d $(PREFIX)/bin $(PREFIX)/lib/pa68 $(PREFIX)/share/pa68/prelude $(PREFIX)/share/pa68/lib $(PREFIX)/share/pa68/skills/pa68/reference \
 >   $(PREFIX)/share/doc/pa68/doc $(PREFIX)/share/doc/pa68/spec
-> install -m 755 $(addprefix $(S0)/,$(PROGRAMS)) $(S0)/pa68devices $(PREFIX)/bin/
+> install -m 755 $(addprefix $(S0)/,$(filter-out $(SHIPPED_S1),$(PROGRAMS))) $(addprefix $(S1)/,$(SHIPPED_S1)) $(S0)/pa68devices $(PREFIX)/bin/
 > for w in $(INSTALL_WRAPPERS); do \
 >   sed -e 's|@RTREL@|../lib/pa68|g' -e 's|@CC@|$(CC)|g' -e 's|@TARGET@|$(PA68_TARGET)|g' -e 's|@CFLAGS@|$(PA68_CFLAGS)|g' tools/$$w.in > $(PREFIX)/bin/$$w.new \
 >   && chmod 755 $(PREFIX)/bin/$$w.new && mv $(PREFIX)/bin/$$w.new $(PREFIX)/bin/$$w || exit 1; done
@@ -801,14 +801,27 @@ print-march:
 # sources compiled at once by a fixpoint check (six compiles each, the largest about 30 GiB)
 FIXPOINT_JOBS ?= 5
 STAGE1_PROGRAMS := pa68c pa68run pa68lex pa68ir
+# (D108) the reference interpreter and the interactive engine that an installation ships are the ones PA/68 builds: they
+# collect their storage (the bootstrap compiler's never give anything back: a kilobyte a turn of an interpreted loop).
+# `make` builds them, `make install` installs them, check-shipped runs the run tests and the transcripts on them
+SHIPPED_S1 := pa68run pa68i
 # the stage-1 builds take the optimised IR (four clean differential runs and the fixpoints, 2026-11-07); PA68_OPT= turns it off
 PA68_OPT ?= --opt
 .PHONY: stage1 check-fixpoint stage1-c check-fixpoint-c
 stage1: $(addprefix $(S1)/,$(STAGE1_PROGRAMS))
 $(S1):
 > mkdir -p $@
-$(S1)/%: src/driver/%.a68 $(ALL_MODULES) $(S0)/pa68c $(S0)/pa68nc $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68main.o $(RT)/pa68start.o | $(S1)
-> $(S0)/pa68nc $(ALL_PRELUDES) $(PA68_OPT) $< -o $@
+# (D108) a stage-1 program asks for its stack as a tool of the bootstrap stage does (src/sysio/ownstack.c): its parser
+# recurses on the machine stack, and brackets nested a thousand deep take more than the 8 MiB of a shell
+$(S1)/%: src/driver/%.a68 $(ALL_MODULES) $(S0)/pa68c $(S0)/pa68nc $(S0)/ownstack.o $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68main.o $(RT)/pa68start.o | $(S1)
+> $(S0)/pa68nc $(ALL_PRELUDES) $(PA68_OPT) $< $(S0)/ownstack.o -o $@
+# (D108) the interactive engine PA/68 builds hosts the JIT as the bootstrap one does: the runtime linked in whole and its
+# symbols exported to the objects it loads (pa68nc links it first as any program; the second link makes the host from
+# the object pa68nc keeps); the session's --vec switches as at stage 0 (src/sysio/vecsession.c)
+$(S1)/pa68i: src/driver/pa68i.a68 $(ALL_MODULES) $(S0)/pa68c $(S0)/pa68nc $(S0)/ownstack.o $(S0)/vecsession.o $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68main.o $(RT)/pa68start.o | $(S1)
+> $(S0)/pa68nc $(ALL_PRELUDES) $(PA68_OPT) $< $(S0)/ownstack.o $(S0)/vecsession.o -o $@
+> $(CC) $@.o $(S0)/ownstack.o $(S0)/vecsession.o $(RT)/pa68main.o -Wl,--whole-archive $(RT)/libpa68rt.a -Wl,--no-whole-archive $(RT)/libpa68sys.a $(RT)/pa68start.o -lm -lpthread -ldl -rdynamic -o $@
+all: $(addprefix $(S1)/,$(SHIPPED_S1))
 check-fixpoint: $(S1)/pa68c $(S1)/pa68ir
 > python3 tests/tools/fixpoint-check.py --stage0 $(S0) --stage1 $(S1) --out $(S1)/fixpoint --jobs $(FIXPOINT_JOBS) --modules $(ALL_MODULES)
 # the C path (the second compiled engine of the differential, needs a C compiler): the same programs through pa68cc,
@@ -863,7 +876,7 @@ check-version: stage0 runtime
 # (`make fuzz`), which write beside it, follow that half in its lane.  The halves are to take about the same time: a
 # target is placed by what the halves take (V11: in a validation the first took 12 minutes and the second 6 until
 # check-lib went to the second).
-CHECKS_ONE := check-style check-version check-prelude check-generated check-dispatch check-limits check-start check-level check-baseline check-simd check-options check-skill check-codes check-writes check-ffi check-repl check-jit check-mcts check-dwarf check-purity check-fuzz
+CHECKS_ONE := check-style check-version check-prelude check-generated check-dispatch check-limits check-start check-level check-baseline check-simd check-options check-skill check-codes check-writes check-ffi check-repl check-shipped check-jit check-mcts check-dwarf check-purity check-fuzz
 CHECKS_TWO := check-vec check-install check-lex check-boot check-syntax check-modes check-ident check-coerce check-operators check-scope check-effects check-ir check-run check-self check-c check-native check-native-run check-maps check-par check-modgen check-modlife check-sep check-gc check-fp check-opt check-lib
 check: $(CHECKS_ONE) $(CHECKS_TWO)
 check-one: $(CHECKS_ONE)
@@ -1029,9 +1042,9 @@ check-start: runtime $(S0)/pa68run
 > python3 tests/tools/startcost-check.py --nc "$(S0)/pa68nc --standard rt/prelude/standard.a68" --cc "$(S0)/pa68cc --standard rt/prelude/standard.a68" --trivial-cc "$(CC)"
 # (X135) make install into a scratch prefix, the installation moved, the README's first program by every tool from
 # there; nothing of the build or the tree opened (tests/tools/install-check.py; its scratch lies outside both)
-check-install: stage0 runtime
-> python3 tests/tools/install-check.py --build $(O) --make $(MAKE) --programs "$(PROGRAMS)"
-check-limits: stage0 runtime
+check-install: stage0 runtime $(addprefix $(S1)/,$(SHIPPED_S1))
+> python3 tests/tools/install-check.py --build $(O) --make $(MAKE) --programs "$(PROGRAMS)" --shipped "$(SHIPPED_S1)"
+check-limits: stage0 runtime $(addprefix $(S1)/,$(SHIPPED_S1))
 > python3 tests/tools/limited.py --self-test
 # (X137) the matrix ends a step with its whole group at its limit (the nightly once left a checker running)
 > python3 tests/tools/matrix.py --self-test
@@ -1067,7 +1080,7 @@ check-limits: stage0 runtime
 # src/sysio/ownstack.c on a program linked with that object, the object in every program of the stage, the compiler
 # alone on native text, and the lines of the README's first program as they stand there
 > $(CC) $(PA68_CFLAGS) tests/native/ownstack_test.c $(S0)/ownstack.o -o $(RT)/ownstack_test
-> python3 tests/tools/byhand-check.py --build $(O) --programs "$(PROGRAMS)" --unit $(RT)/ownstack_test --readme README.md
+> python3 tests/tools/byhand-check.py --build $(O) --programs "$(PROGRAMS)" --shipped "$(SHIPPED_S1)" --unit $(RT)/ownstack_test --readme README.md
 # (X134) the standard environment beside the tool: none there, a directory beyond ASCII, a link, the library, --gnu
 > python3 tests/tools/installed-check.py --tool $(S0)/pa68run --repo .
 # (X98) how the tools of the stage read their texts: the module HOSTTEXT against the bootstrap compiler's library on
@@ -1258,6 +1271,17 @@ check-septime: runtime
 check-repl: $(S0)/pa68i runtime
 > PA68_DEVICES=$(S0)/pa68devices python3 tests/tools/repl-check.py --jobs 6 --tool $(S0)/pa68i --flags "--standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" tests/repl
 > PA68_DEVICES=$(S0)/pa68devices python3 tests/tools/repl-check.py --jobs 6 --tool $(S0)/pa68i --flags "--native --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" tests/repl
+# (D108) the interpreter and the interactive engine that an installation ships (PA/68 builds them): the run tests and the
+# corpora as check-run runs them, the transcripts in both modes as check-repl (without a transcript's mode of the
+# collector: the stress mode collects at every allocation of a session that PA/68 built itself, which then does not end
+# in ten minutes; check-repl stresses the loaded programs on the bootstrap stage's session), the session's --vec
+# switches as check-vec
+check-shipped: $(addprefix $(S1)/,$(SHIPPED_S1)) runtime
+> python3 tests/tools/run-check.py --engine $(S1)/pa68run --prereq $(PREREQ) --flags "--standard rt/prelude/standard.a68" \
+>   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/run/corpus-allow.txt --own tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68 --jobs $(CHECK_JOBS) --timeout 300
+> PA68_DEVICES=$(S0)/pa68devices python3 tests/tools/repl-check.py --jobs 6 --drop-env PA68_GC --tool $(S1)/pa68i --flags "--standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" tests/repl
+> PA68_DEVICES=$(S0)/pa68devices python3 tests/tools/repl-check.py --jobs 6 --drop-env PA68_GC --tool $(S1)/pa68i --flags "--native --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" tests/repl
+> python3 tests/tools/devices-check.py --build $(S0) --session $(S1)/pa68i --session-only
 # the JIT as an engine (X6b): every own test as one input of pa68i --native, against the goldens of the other engines
 check-jit: $(S0)/pa68i $(S0)/pa68jrun runtime
 > python3 tests/tools/run-check.py --engine $(S0)/pa68jrun --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" \

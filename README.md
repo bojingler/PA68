@@ -123,7 +123,7 @@ A first program, compiled natively or typed into the interactive engine (from th
 ```
 echo 'BEGIN print (("Hello, world", newline)) END' > hello.a68
 ../build/stage0/pa68nc hello.a68 -o hello && ./hello
-../build/stage0/pa68i --native
+../build/stage1/pa68i --native
 ```
 
 A tool takes the standard environment from where it stands: `../share/pa68/prelude/standard.a68` beside its own
@@ -132,15 +132,20 @@ names of GNU Algol 68 too (`ga68compat.a68` there). `--standard FILE` gives the 
 `--prelude FILE` a module that the program uses (`doc/options.md`).
 
 The session takes declarations and units behind its prompt and shows the value of a unit (`6 * 7` answers `+42`);
-the end of its input ends it (`doc/repl.md`). A tool of the bootstrap stage asks for the stack it needs when it
-starts (8 GiB of address space unless `PA68_STACK_KB` names a number of kilobytes), so these lines run from an
-ordinary shell; `make check-limits` runs them as they stand here.
+the end of its input ends it (`doc/repl.md`). The session (`stage1/pa68i`) and the reference interpreter
+(`stage1/pa68run`) that `make` builds last are the ones PA/68 builds of its own sources, and the ones an installation
+ships (decision D108): they give back the storage a program no longer uses, where those of the bootstrap stage keep all
+they allocate (a kilobyte a turn of an interpreted loop), and take about 1.6 times their time (four times on a long
+interpreted loop; `doc/bootstrap.md`). Every tool asks for the stack it needs when it starts (8 GiB of address space
+unless `PA68_STACK_KB` names a number of kilobytes), so these lines run from an ordinary shell; `make check-limits`
+runs them as they stand here.
 
 To install, `make install PREFIX=DIR`: the tools under `DIR/bin`, the runtime under `DIR/lib/pa68`, the standard
 environment and the library under `DIR/share/pa68` (the skill for Claude sessions under `DIR/share/pa68/skills`), the
 documents under `DIR/share/doc/pa68`. An installed tool finds its files from where it is and nothing in an
-installation names the build or the tree, so an installation may be moved as a whole. The tools need a C compiler
-(`cc`) and, being the tools of the bootstrap stage, the runtime library of the compiler that built them. With
+installation names the build or the tree, so an installation may be moved as a whole. Its `pa68run` and `pa68i` are
+those of stage 1, the other tools those of the bootstrap stage (which contain the run-time library of the compiler that
+built them); the tools need a C compiler (`cc`). With
 `DIR/bin` on the `PATH` the first program is `pa68nc hello.a68 -o hello && ./hello`; `make check-install` installs into
 a scratch directory, moves the installation and runs the first program by every tool from there.
 

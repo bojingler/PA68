@@ -370,7 +370,7 @@ So:
 - A number or a text that a loop changes hundreds of times is not made anew at each step: its owner declares a
   row, routines work on an index range of it and yield what leaves the range (a carry, a new length).
 - An exponent or a count read from a text is not accumulated without a bound (`e := e * 10 + digit` wraps).
-- Measure on a compiled program (the reference interpreter gives nothing back), with `PA68_GC=verbose` and
+- Measure on a compiled program (not on the reference interpreter, whose time and storage are its own), with `PA68_GC=verbose` and
   `PA68_GC=sites` for the heap and `/usr/bin/time` for the largest resident set; compare within one table measured
   in one go.
 

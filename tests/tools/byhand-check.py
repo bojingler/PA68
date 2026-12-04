@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""byhand-check.py --build BUILD --programs "NAME ..." --unit EXE --readme README.md
+"""byhand-check.py --build BUILD --programs "NAME ..." [--shipped "NAME ..."] --unit EXE --readme README.md
 
 The tools as a user starts them (X91).  Every other check runs its programs under the stack limit of the Makefile's
 recipes (tools/limits.sh, 8 GiB); a user's shell gives 8 MiB, and under that `pa68i --native`, the second line the
@@ -10,7 +10,9 @@ check runs what a user types under a soft limit of 8 MiB, as a shell has it:
      the soft limit becomes PA68_STACK_KB (8 GiB unless set) or the hard limit where that is lower, a limit that
      grows holds for a stack of a gigabyte (the program has executed itself again; with the address space not
      randomised, where a limit raised in place ends at 128 MiB for certain), the arguments are kept;
-  2. every program of the bootstrap stage has the object (its routine is among the program's symbols);
+  2. every program of the bootstrap stage has the object (its routine is among the program's symbols), and so has every
+     program of stage 1 that an installation ships (SHIPPED: D108), whose parser recurses on the machine stack: the
+     interpreter of stage 1 parses brackets nested a thousand deep under the limit of a shell;
   3. the compiler alone writes native text for a program of one line, and the lines of the README's first program
      run as they stand there, in their order and in one directory: the paths of the build and of the prelude put
      in the place of `../build/` and `rt/`, an input of one line for the session (a line that starts a tool of the
@@ -34,8 +36,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--build", required=True); ap.add_argument("--programs", required=True)
     ap.add_argument("--unit", required=True); ap.add_argument("--readme", required=True)
+    ap.add_argument("--shipped", default="", help="the programs of stage 1 that an installation ships (D108)")
     a = ap.parse_args()
     s0 = os.path.join(os.path.abspath(a.build), "stage0"); repo = os.path.dirname(os.path.abspath(a.readme))
+    s1 = os.path.join(os.path.abspath(a.build), "stage1")
     ours = resource.getrlimit(resource.RLIMIT_STACK)[1]
     ours_kb = None if ours == resource.RLIM_INFINITY else ours // 1024
     def capped(kb): return kb if ours_kb is None else min(kb, ours_kb)
@@ -89,11 +93,18 @@ def main():
             if p.returncode != 0 or got != want:
                 bad.append("the rule, %s: status %s, %r where %r is expected %s" % (name, p.returncode, got, want, p.stderr.strip()[:200]))
         # ---- 2. every program has the object ----
-        for name in a.programs.split():
+        for name in [os.path.join(s0, n) for n in a.programs.split()] + [os.path.join(s1, n) for n in a.shipped.split()]:
             tried += 1
-            p = run(["nm", os.path.join(s0, name)], limit=120)
+            p = run(["nm", name], limit=120)
             if p.returncode != 0 or not re.search(r"\bpa68_own_stack$", p.stdout, re.M):
-                bad.append("%s is linked without src/sysio/ownstack.c (no pa68_own_stack among its symbols)" % name)
+                bad.append("%s is linked without src/sysio/ownstack.c (no pa68_own_stack among its symbols)" % os.path.relpath(name, a.build))
+        if "pa68run" in a.shipped.split():   # (D108) what the object is there for in a program of stage 1
+            tried += 1
+            deep = os.path.join(scratch, "deep.a68")
+            open(deep, "w").write("BEGIN INT x = " + "(" * 1000 + "6 * 7" + ")" * 1000 + ";\n  print ((whole (x, 0), newline))\nEND\n")
+            p = run(under(SHELL_KB, None, "%s/pa68run --standard %s deep.a68" % (s1, os.path.join(repo, "rt/prelude/standard.a68"))))
+            if p.returncode != 0 or p.stdout.strip() != "42":
+                bad.append("the interpreter of stage 1 on brackets nested 1000 deep: status %s, output %r %s" % (p.returncode, p.stdout[:80], p.stderr.strip()[:200]))
         # ---- 3. what a user types ----
         for name in ("alone.a68", "hello.a68"): open(os.path.join(scratch, name), "w").write(HELLO)
         prelude = os.path.join(repo, "rt/prelude/standard.a68")
@@ -104,13 +115,13 @@ def main():
             bad.append("pa68c --native by hand: status %s %s" % (p.returncode, p.stderr.strip()[:200]))
         block = re.search(r"A first program[^\n]*\n\s*```\n(.*?)```", open(a.readme).read(), re.S)
         lines = [l for l in (block.group(1).splitlines() if block else []) if l.strip()]
-        if len([l for l in lines if l.startswith("../build/stage0/")]) < 2:
-            bad.append("the README's first program is not found (two lines that begin with ../build/stage0/ in the block behind \"A first program\")")
+        if len([l for l in lines if l.startswith(("../build/stage0/", "../build/stage1/"))]) < 2:
+            bad.append("the README's first program is not found (two lines that begin with ../build/stage0/ or ../build/stage1/ in the block behind \"A first program\")")
         for line in lines:   # (in their order, in one directory: a line may write the program the next one compiles)
             tried += 1
             typed = line.replace("../build/", os.path.abspath(a.build) + "/").replace(" rt/", " " + repo + "/rt/")
             p = run(under(SHELL_KB, None, typed), stdin=INPUT)
-            tool = line.startswith("../build/stage0/")
+            tool = line.startswith(("../build/stage0/", "../build/stage1/"))
             if p.returncode != 0 or (tool and not p.stdout.strip()) or ("pa68i" in line and "42" not in p.stdout):
                 bad.append("the README's line `%s`: status %s, output %r %s" % (line, p.returncode, p.stdout[:80], p.stderr.strip()[:200]))
     finally:

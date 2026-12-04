@@ -45,14 +45,12 @@ decision D105; the packages of 0.1.0 to 0.3.0 need x86-64-v3, the level the buil
 
 ### Release 0.5.0 (next)
 
-- Release 0.4.0 is made (2026-12-01; `CHANGELOG.md` has its changes): the processor's vector level and a build's level,
-  x86-64-v4 for the packages (X170a, X170b, D105), the runtime's vector kernels (X170c), its C at `-O2` and rows made
-  by copying their first element (X170d), packed loops in the native code at the level `--cpu` names, 512 bits only
-  for `zen5` (X171a, D106), `REAL` values in vector registers and the real division in place (X171c), the front end's
-  lookups by index (X173a to X173g), and the `VEC` layer: the collector's domains, the allocation of vector generators
-  with a table of sites, attaching devices with `pa68devices`, `--vec` and `--vec-memory`, simulated devices, and the
-  library's whole-row work offered to them (X172a to X172d). Next is 0.5.0: the OpenCL and CUDA backends and the
-  scheduler for one device (the item of `VEC` below).
+- Release 0.4.0 is made and published (2026-12-01; `CHANGELOG.md` has its changes). 0.5.0 ships the reference
+  interpreter and the interactive engine that PA/68 builds (X174, D108); still to come: the IR listing (below), the
+  OpenCL and CUDA backends and the scheduler for one device (the item of `VEC` below).
+- The IR listing (D109): `pa68c --ir-listing=FILE` writes, beside what the compilation writes, the IR it compiles (after
+  the optimiser with `--opt`) routine by routine, every source line before the instructions made from it; `pa68ir
+  --source` prints it. Nothing is written without the switch; the preludes' routines a line each; modes in full.
 - The pages that `establish` is given wait for the owner's reading (`spec/manifest.md` names them until then).
 - The cost checks `simdcost` and `readycost` time a pinned program against bounds close to their quiet figures and
   fail under a validation's other lanes (a validation is then completed by running them alone and the rest of their
@@ -172,6 +170,8 @@ One to three lines each, what is open and where its details are. What has been d
   declaration slots of ranges that exclude each other do not share a place.
 - Frames still large: the interpreter's `step`, `hole` and handlers, the coercer's `derive`, the emitters' `emit_hole`
   and `raw_hole` (`doc/native.md`, "What a frame costs").
+- The interpreter an installation ships (stage 1, D108) takes 1.6 times the stage-0 interpreter's time over the run
+  tests (the median, most of it the front end) and four times on a long interpreted loop (`doc/bootstrap.md`).
 - The prologue: candidates for frames of four kilobytes and more (a branch on the stack's depth), routine entries not
   aligned (a prologue's length moves the code behind it).
 - A short loop takes 4 to 9 % more where the program's frame lands on the same low twelve bits as the rows it walks
@@ -223,8 +223,8 @@ One to three lines each, what is open and where its details are. What has been d
 - The library and the prelude at the ends of the integers, for rows with elements: places beside a row's bounds
   (`UPB s + 1`) are no integers for a row that ends at `max int`, so such a text cannot be written, read or associated;
   `KERNELS`'s `first_where` and `last_where` form `hi + 1` and `lo - 1` at such ends.
-- `ROUND` and `ENTIER` of a real beyond the integers fail on the stage-1 reference interpreter alone
-  (`F-integral-overflow`); elsewhere they yield the least integer, but the stage-0 reference interpreter's `ROUND` of
+- `ROUND` and `ENTIER` of a real beyond the integers fail on the stage-1 reference interpreter alone, the one an
+  installation ships (`F-integral-overflow`); elsewhere they yield the least integer, but the stage-0 reference interpreter's `ROUND` of
   a large positive real the least but one, and the C path's `ENTIER` of a constant the value modulo 2^64.
 - The vector kernels (`doc/libraries.md`, "The runtime's vector kernels"): none for products of integers, `SHORT REAL`
   rows and the AVX2 tree's bottom level; copies and fills stay the C library's; a long row at several workers goes to
@@ -246,7 +246,7 @@ One to three lines each, what is open and where its details are. What has been d
 - The interpreting session stores the wrapped value of `p[i] +:= 1` before its overflow failure; the stage-0 reference
   interpreter's sum of a NaN and a signalling NaN differs from the compiled engines' (the review of X171a).
 - The first-stage reference interpreter keeps what it allocates (a kilobyte a turn of a loop with a subscript), so the
-  tests with long rows are sized for it.
+  tests with long rows are sized for it (an installation ships the stage-1 one, which collects: D108).
 - A build for x86-64-v3 or the baseline made here links the C toolchain's static helpers at x86-64-v3 (Ubuntu 26.04's
   `libgcc.a` and `libc`): such a build is made on a system of its level (the README, `doc/native.md`).
 - The stage-0 reference interpreter rounds `-0.49999999999999994` to -1; the compiled engines and the stage-1

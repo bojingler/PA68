@@ -1,0 +1,9 @@
+COMMENT fail_overflow_minus - under the overflow check a difference beyond the integers is a failure of the class
+  integral overflow on every engine, also on the interpreter that PA/68 builds, which computes in a LONG INT of 128
+  bits where the difference does not wrap by itself (D108) COMMENT
+BEGIN
+  INT x := - max_int;
+  print (("before", new_line));
+  x := x - 2;
+  print (("after", new_line))
+END
