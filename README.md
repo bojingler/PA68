@@ -135,8 +135,8 @@ The session takes declarations and units behind its prompt and shows the value o
 the end of its input ends it (`doc/repl.md`). The session (`stage1/pa68i`) and the reference interpreter
 (`stage1/pa68run`) that `make` builds last are the ones PA/68 builds of its own sources, and the ones an installation
 ships (decision D108): they give back the storage a program no longer uses, where those of the bootstrap stage keep all
-they allocate (a kilobyte a turn of an interpreted loop), and take about 1.6 times their time (four times on a long
-interpreted loop; `doc/bootstrap.md`). Every tool asks for the stack it needs when it starts (8 GiB of address space
+they allocate (a quarter of a kilobyte a call of an interpreted routine), and take about 1.2 times their time (five times
+on a long interpreted loop; `doc/bootstrap.md`). Every tool asks for the stack it needs when it starts (8 GiB of address space
 unless `PA68_STACK_KB` names a number of kilobytes), so these lines run from an ordinary shell; `make check-limits`
 runs them as they stand here.
 

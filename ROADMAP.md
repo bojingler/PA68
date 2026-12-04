@@ -110,9 +110,9 @@ One to three lines each, what is open and where its details are. What has been d
   applied inside, is refused (`E-EFF-4`: it needs a copy of the bound's routine inside the body); a `DPAR` unit that is
   a routine text, rowed where rows of pure routines are wanted, is `E-MODE-110`.
 - A chain of two hundred structure modes, each holding a name of the next, costs a native compilation 11 GB.
-- The front end's scans that X173 left (`doc/validation.md`): the lexer compares a bold word with every reserved
-  word, and the identification every two operators of one symbol in a range (`E-ID-7`: one operator declared
-  for 12 000 operand modes takes the bootstrap stage's front end 8.5 s, for 3 000 0.6 s).
+- The front end's scan that X173 left (`doc/validation.md`): the identification compares every two operators of one
+  symbol in a range (`E-ID-7`: one operator declared for 12 000 operand modes takes the bootstrap stage's front end
+  8.5 s, for 3 000 0.6 s).
 - A brief conformity clause whose out part is a conformity alternative (`(u | (REAL r): ROUND r | (INT i): i)`) passes
   the front end and ends in the lowering's `E-IR-3`. Behind `E-MODE-2` for a mode not well formed through a flexible
   row (`STRUCT (M0 f0, FLEX [1 : 0] M0 f1)`) the lowering runs on for gigabytes and aborts; `OP ( )` ends the skeleton
@@ -162,8 +162,19 @@ One to three lines each, what is open and where its details are. What has been d
   declaration slots of ranges that exclude each other do not share a place.
 - Frames still large: the interpreter's `step`, `hole` and handlers, the coercer's `derive`, the emitters' `emit_hole`
   and `raw_hole` (`doc/native.md`, "What a frame costs").
-- The interpreter an installation ships (stage 1, D108) takes 1.6 times the stage-0 interpreter's time over the run
-  tests (the median, most of it the front end) and four times on a long interpreted loop (`doc/bootstrap.md`).
+- The interpreter an installation ships (stage 1, D108) takes 1.16 times the stage-0 interpreter's time over the run
+  tests (the median) and five times on a long interpreted loop, about 54 ns an interpreted instruction where stage 0's
+  takes 8; through C it takes 0.6 of the native time (`doc/native.md`, "What the interpreter an installation ships
+  pays"): what is left is the code PA/68 writes, the next four items.
+- A routine entered clears the cells of its frame that may point (most temporaries are names: a selection through a
+  name, a row's descriptor), links the collector's chain and counts an environ's age: a sixth of the samples of an
+  interpreted loop are prologues.
+- A structure given as a value parameter is copied twice, onto the caller's stack and into the callee's frame (two
+  values of 32 bytes for every handler of a hole of the interpreter; the mode table, 384 bytes, until X179a).
+- A field of an element of a row value copies the whole element first (`op OF instrs[pc]` in the interpreter's `step`:
+  48 bytes); a row of an enclosing routine that is read copies its 40-byte descriptor into the frame.
+- Small routines called from many places are put in place only within `inline-growth` (the interpreter's `int_of`
+  stays a call in its handlers).
 - The prologue: candidates for frames of four kilobytes and more (a branch on the stack's depth), routine entries not
   aligned (a prologue's length moves the code behind it).
 - A short loop takes 4 to 9 % more where the program's frame lands on the same low twelve bits as the rows it walks
@@ -238,8 +249,9 @@ One to three lines each, what is open and where its details are. What has been d
   different times by the compiled and the interpreting session.
 - The interpreting session stores the wrapped value of `p[i] +:= 1` before its overflow failure; the stage-0 reference
   interpreter's sum of a NaN and a signalling NaN differs from the compiled engines' (the review of X171a).
-- The first-stage reference interpreter keeps what it allocates (a kilobyte a turn of a loop with a subscript), so the
-  tests with long rows are sized for it (an installation ships the stage-1 one, which collects: D108).
+- The first-stage reference interpreter keeps what it allocates (a quarter of a kilobyte a call of an interpreted
+  routine; a loop of operators and subscripts nothing since X179), so the tests with long rows are sized for it (an
+  installation ships the stage-1 one, which collects: D108).
 - A build for x86-64-v3 or the baseline made here links the C toolchain's static helpers at x86-64-v3 (Ubuntu 26.04's
   `libgcc.a` and `libc`): such a build is made on a system of its level (the README, `doc/native.md`).
 - The stage-0 reference interpreter rounds `-0.49999999999999994` to -1; the compiled engines and the stage-1

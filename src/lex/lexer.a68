@@ -337,10 +337,20 @@ DEF
     PROC copy_range = (INT a, INT b) STRING:
       BEGIN [1 : b - a + 1] CHAR t; FOR j FROM a TO b DO t[j - a + 1] := src[j] OD; t END;
 
+    # (X179d) the length and the first letter of every reserved word, for classify_range: a bold word spells a reserved
+      word only where its letters (underscores dropped) are as many and its first one folded is the same #
+    [1 : UPB reserved_table] INT reserved_len; [1 : UPB reserved_table] CHAR reserved_first;
+    FOR k TO UPB reserved_table DO
+      STRING w = word OF reserved_table[k]; reserved_len[k] := UPB w; reserved_first[k] := w[1]
+    OD;
     PROC classify_range = (INT from, INT to) INT:   # reserved kind, or tk bold tag #
       BEGIN INT kind := tk_bold_tag;
+            INT len := 0; CHAR first := " ";
+            FOR j FROM from TO to - 1 DO
+              IF src[j] /= "_" THEN IF len = 0 THEN first := fold_upper (src[j]) FI; len +:= 1 FI
+            OD;
             FOR k TO UPB reserved_table WHILE kind = tk_bold_tag DO
-              IF range_is (from, to, 1, k) THEN
+              IF (reserved_len[k] /= len | FALSE |: reserved_first[k] /= first | FALSE | range_is (from, to, 1, k)) THEN
                 INT gate = gate OF reserved_table[k];
                 IF gate = 0 OR (gate = 1 AND modules OF options) OR (gate = 2 AND extended OF options)
                    OR (gate = 3 AND gnu OF options)

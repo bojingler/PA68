@@ -1,0 +1,13 @@
+COMMENT (X179d) reserved words in the spellings the lexer folds (underscores dropped, the letters after the first
+  small), and bold words of the length and the first letter of a reserved word that are no reserved word COMMENT
+B_EGIN
+  MODE Skipx = I_N_T, Shor = REAL, Begi = BOOL, Prag = CHAR;
+  Skipx counter := 0;
+  Begi flag = T_R_U_E;
+  F_OR i T_O 3 D_O counter +:= i O_D;
+  I_F flag T_HEN counter := counter + 1 E_LSE S_KIP F_I;
+  Shor r := 1.5;
+  Prag c = "a";
+  P_ROC p = (Skipx k) Skipx: k + 1;
+  print ((counter, p (2), new_line))
+E_ND

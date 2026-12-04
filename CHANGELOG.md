@@ -7,6 +7,12 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-04
 
+- **X179d**: the lexer compares a bold word with the reserved words of its length and first letter only (it compared
+  it with every one). Together, X179a to X179d: the interpreter an installation ships takes 0.72 of its time over the
+  run tests and the corpora (the median of 1092 programs; 1.16 times the stage-0 interpreter's, where it took 1.53),
+  0.69 on a long interpreted loop and 0.70 on a session; the stage-0 interpreter 0.57 to 0.94, and it keeps 301 MB
+  where it kept 912 for an interpreted loop of two million turns. What is left is the native code in general
+  (`doc/native.md`, "What the interpreter an installation ships pays"; the roadmap, "Native emitter and optimiser").
 - **X179c**: the reference interpreter keeps the facts of a hole instruction from its first execution (its variant and
   the kind and size of its result), packed into the instruction's word of the row that X104 keeps for constants (no
   storage of its own), and puts the arguments of an operator and of a call in local rows: an interpreted loop of

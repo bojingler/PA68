@@ -33,11 +33,13 @@ what the level changes for them is in the table there.
 What an installation ships (decision D108, X174): the reference interpreter `pa68run` and the interactive engine
 `pa68i` of stage 1, which PA/68 builds of these sources (`make` builds both: `SHIPPED_S1` in the Makefile), and the
 other tools of the bootstrap stage. A tool that ga68 builds keeps everything it allocates (its library never frees:
-a kilobyte a turn of an interpreted loop with a subscript, so a benchmark run on the interpreter of the 0.4.0 package
-took the machine's memory); the tools of stage 1 collect. Over the run tests and the corpora (1087 programs) the
-interpreter of stage 1 takes 1.6 times the time of stage 0's (the median of the programs, most of it the front end on
-the prelude; 1.44 to 1.79 for four fifths of them) and four times on a long interpreted loop, and holds 82 MB where
-stage 0's holds 308 (the median; 211 MB at most, where stage 0's took 11.8 GB). The interactive engine of stage 1 is
+a quarter of a kilobyte a call of an interpreted routine, and before X179 a kilobyte a turn of an interpreted loop with a
+subscript, so a benchmark run on the interpreter of the 0.4.0 package took the machine's memory); the tools of stage 1
+collect. Over the run tests and the corpora (1092 programs) the interpreter of stage 1 takes 1.16 times the time of
+stage 0's (the median of the programs, most of it the front end on the prelude; 1.06 to 1.29 for four fifths of them;
+1.53 before X179) and five times on a long interpreted loop, and holds 80 MB where stage 0's holds 307 (the median;
+201 MB at most, where stage 0's took 11.8 GB). What it pays for an instruction is the native code's in general
+(`doc/native.md`, "What the interpreter an installation ships pays"). The interactive engine of stage 1 is
 linked as a host of the JIT, the runtime whole and its symbols exported to the objects it loads, as stage 0's is. Every
 program of stage 1 links `src/sysio/ownstack.c` too: its local rows lie on the runtime's data stack, but its parser
 recurses on the machine stack, and brackets nested a thousand deep took it past the 8 MiB of a shell. The interpreter's

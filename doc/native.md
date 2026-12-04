@@ -45,6 +45,7 @@ lead of a few lines. The long accounts (how a rule was found, the tables that de
    - [What an instruction asks of the reference interpreter: denotations and modes (X104)](#what-an-instruction-asks-of-the-reference-interpreter-denotations-and-modes-x104)
    - [What a value of the reference interpreter is (X105)](#what-a-value-of-the-reference-interpreter-is-x105)
    - [What step and hole do rarely (X106)](#what-step-and-hole-do-rarely-x106)
+   - [What the interpreter an installation ships pays (X179)](#what-the-interpreter-an-installation-ships-pays-x179)
 
 
 ## Part 1: How the backend is built and checked
@@ -2485,3 +2486,127 @@ has neither), `tests/run/fail_invalid_real.a68` asks a message of `hole` that no
 `tests/run/fail_wide_overflow.a68` an overflow of the 128-bit path under the overflow check, which no test asked (a
 planted defect lost it unseen). What is done and in which order is the same: the A/B of the interpreters over
 everything, and the traces of five programs at both stages byte for byte.
+
+### What the interpreter an installation ships pays (X179)
+
+**In short.** The interpreter and the session that PA/68 builds (what an installation ships, D108) handed the mode table
+over by value, looked up a routine's record for every register, made blocks of the heap for the arguments of every
+operator and call, and decided again at every operator what kind of hole it was; and the lexer compared every bold
+word with every reserved word. The table is handed on by its name now, the rest is kept or made once: a program of one
+line takes 0.72 of its time, a loop of operators 0.69, a session 0.70. What is left is the native code in
+general (the last part of this section).
+
+The interpreter that PA/68 builds runs every program of the checks as the bootstrap stage's does, and took
+1.8 times its time on a program of one line and 4.4 times on a loop of two million turns
+(`build/validation/x179/m`). A profile by samples (`plan/scratch/x179/samp.sh`, `prof.py`: gdb stops the program every
+few milliseconds, the samples are placed in their routines, in a routine's prologue or body, and on source lines) named
+what it pays:
+
+- The mode table (`ModeTable` of `src/sema/modes.a68`) was a structure of seventeen names and fourteen integers, 384
+  bytes in the code PA/68 compiles, and every routine of the front end, the lowering, the emitters and the interpreter
+  took it as a value parameter, the smallest accessors too (`resolve`, `canonical`, `kind_of_mode`, `child`, `arity`,
+  `deflex`): a call copied it onto the stack, the callee copied it into its frame, and the frame, which held its names,
+  was cleared at the entry. `resolve`, five instructions of work, had 11.7 % of the samples of a program of one line,
+  58 % of them in its prologue, and the interpreter asks the table at every operator. X179a: `ModeTable` is a name of a
+  record `ModeStore`, made once by `build_modes`; selected through the name, a row of the record is a name of a
+  flexible row and an integer a name of an integer, as the fields were, so no text that reads or changes the table
+  changed. The fields were names before: what a routine interned into its copy of the table the caller saw already,
+  and no routine built a second table. `canonical` answers a mode that is no alias from its own entry without calling
+  `resolve`.
+- The interpreter's registers were a row from 1 per activation, and `reg` and `set_reg` looked up the routine's record
+  for its first instruction at every operand (a tenth of an interpreted loop's samples); `ld` and `st` walked the static
+  links through `frame_up` for the routine's own frame; `slice` made five local rows for `a[i]`; and every activation
+  got a block of sixteen integers for its environs, also one that declares nothing. X179b: the registers are indexed by
+  the instructions of the routine (the value of instruction i lies at i), `ld` and `st` of depth 0 take the
+  activation's frame, one subscript of a row of one dimension is taken by itself (what it yields and how it fails are
+  the general path's), and the environs are made at the first environ.
+- Every operator of the interpreted program made a block of the heap for its arguments (`arguments`), and `hole` asked
+  for the hole's code and size, its name as a string, whether its result is LONG and, behind the handler, the mode's
+  canonical entry, kind and size (`fit`): at every execution. X179c: the facts of a hole instruction that its symbol
+  and mode decide are made at its first execution and kept, packed into its word of `const_at`, the row of an integer
+  an instruction that X104 keeps for constants (an instruction is a constant or a hole, never both): a hole costs no
+  storage of its own (its code and size prefix are read from the memos by the symbol); the arguments of an operator
+  and of a call are local rows; the name is asked where it is said or tested. The first form kept a structure for
+  every hole instruction executed in a row that doubled, about 85 bytes each for the whole run, which the review of
+  X179 found.
+- The lexer's `classify_range` called `range_is` for every reserved word, up to 68 times for a bold word that is none.
+  X179d: a reserved word is compared only where the bold word has as many letters (underscores dropped) and the same
+  first letter folded.
+
+The least of five runs taken in turns, each pinned to one processor (`plan/scratch/x179/table.py`,
+`table_items.sh`; 2026-12-04, 09:27 to 09:40, under the heavy lock, on the base 00a20c0, whose interpreter is the one of b9f8c05b), the interpreters of stage 1 of the build before and behind each item, and those of stage 0
+before and behind all four:
+
+| interpreted program | `--opt` | stage 1 before | behind X179a | X179b | X179c | X179d | behind / before | stage 0 before | behind |
+|---|---|---|---|---|---|---|---|---|---|
+| a program of one line |  | 0.230 s | 0.177 s | 0.174 s | 0.176 s | 0.165 s | 0.72 | 0.126 s | 0.111 s |
+| a program of one line | with | 0.283 s | 0.230 s | 0.229 s | 0.228 s | 0.215 s | 0.76 | 0.163 s | 0.151 s |
+| a subscript and `MOD` in a loop (2 million turns) |  | 3.67 s | 3.43 s | 2.50 s | 2.43 s | 2.53 s | 0.69 | 0.839 s | 0.475 s |
+| a subscript and `MOD` in a loop (2 million turns) | with | 3.02 s | 2.88 s | 2.10 s | 2.05 s | 2.06 s | 0.68 | 0.785 s | 0.450 s |
+| integer operators in a loop |  | 1.06 s | 0.958 s | 0.832 s | 0.800 s | 0.799 s | 0.75 | 0.344 s | 0.208 s |
+| integer operators in a loop | with | 0.902 s | 0.830 s | 0.751 s | 0.709 s | 0.699 s | 0.77 | 0.352 s | 0.231 s |
+| real operators and functions |  | 0.721 s | 0.628 s | 0.545 s | 0.533 s | 0.525 s | 0.73 | 0.240 s | 0.170 s |
+| real operators and functions | with | 0.632 s | 0.565 s | 0.508 s | 0.492 s | 0.488 s | 0.77 | 0.263 s | 0.197 s |
+| `LONG INT` and `LONG REAL` operators |  | 0.799 s | 0.740 s | 0.713 s | 0.695 s | 0.687 s | 0.86 | 0.324 s | 0.282 s |
+| `LONG INT` and `LONG REAL` operators | with | 0.790 s | 0.737 s | 0.726 s | 0.708 s | 0.701 s | 0.89 | 0.361 s | 0.318 s |
+| strings and rows |  | 1.33 s | 1.21 s | 1.06 s | 1.04 s | 1.04 s | 0.78 | 0.481 s | 0.354 s |
+| strings and rows | with | 1.31 s | 1.19 s | 1.07 s | 1.05 s | 1.05 s | 0.81 | 0.521 s | 0.392 s |
+| a row of strings |  | 0.435 s | 0.369 s | 0.318 s | 0.315 s | 0.306 s | 0.70 | 0.178 s | 0.149 s |
+| a row of strings | with | 0.452 s | 0.391 s | 0.350 s | 0.348 s | 0.339 s | 0.75 | 0.213 s | 0.184 s |
+| a row of structures |  | 0.640 s | 0.545 s | 0.464 s | 0.447 s | 0.443 s | 0.69 | 0.220 s | 0.162 s |
+| a row of structures | with | 0.609 s | 0.523 s | 0.450 s | 0.449 s | 0.434 s | 0.71 | 0.253 s | 0.196 s |
+| `put`, `whole`, `fixed`, a format |  | 1.09 s | 0.983 s | 0.831 s | 0.822 s | 0.817 s | 0.75 | 0.402 s | 0.323 s |
+| `put`, `whole`, `fixed`, a format | with | 0.999 s | 0.898 s | 0.787 s | 0.773 s | 0.777 s | 0.78 | 0.414 s | 0.343 s |
+| a recursion (`fib (26)`) |  | 0.764 s | 0.696 s | 0.622 s | 0.612 s | 0.597 s | 0.78 | 0.332 s | 0.235 s |
+| a recursion (`fib (26)`) | with | 0.816 s | 0.743 s | 0.674 s | 0.656 s | 0.650 s | 0.80 | 0.379 s | 0.275 s |
+| calls of the program's own routines |  | 2.01 s | 1.90 s | 1.52 s | 1.53 s | 1.53 s | 0.76 | 0.892 s | 0.626 s |
+| calls of the program's own routines | with | 0.735 s | 0.673 s | 0.560 s | 0.573 s | 0.556 s | 0.76 | 0.317 s | 0.256 s |
+| a `DPAR FOR` over a row |  | 1.74 s | 1.65 s | 1.41 s | 1.40 s | 1.40 s | 0.81 | 0.824 s | 0.777 s |
+| a `DPAR FOR` over a row | with | 1.71 s | 1.61 s | 1.42 s | 1.39 s | 1.40 s | 0.82 | 0.917 s | 0.716 s |
+| a session of 13 inputs (`pa68i`) |  | 4.21 s | 3.21 s | 3.20 s | 3.19 s | 2.95 s | 0.70 | 2.90 s | 2.62 s |
+
+Over the run tests and the corpora (1092 programs, `plan/scratch/x179/measure_run.sh`, `table_run.py`) the
+interpreter of stage 1 takes 0.72 times its time before (the median of the programs), 1.16 times the
+stage-0 interpreter's (1.53 before), and its largest resident set is 80 MB at the median
+(82 before; at most 201 MB, 210 before; one run's figure moves by three megabytes
+from run to run). The stage-0 interpreter, which keeps what it allocates, gained too: a loop of operators and
+subscripts allocates nothing a turn there now (735 bytes before), a call 250 bytes (610), and the median program takes
+0.94 of its time.
+
+What the collector says (`PA68_GC=verbose`: a program's peak heap and what it allocated in all, the same in every run;
+`plan/scratch/x179/account.py`, the 461 programs of `tests/run` and `tests/transput` at stage 1, plain and with `--opt`
+given to the interpreted program): no program allocates more in all behind any item. In all they allocate 0.00 % less
+behind X179a, 0.34 % less behind X179b (0.19 % with `--opt`), 14.0 % less behind X179c (10.0 %), and nothing more
+changes behind X179d; the sum of their peaks falls by 2.3 % (0.8 % with `--opt`). A peak is the heap at a collection,
+and the collections fall elsewhere where less is allocated: some peaks rise. Behind X179a, 31 programs with `--opt`
+reach a peak about 9 KiB higher (`abandon_cancel.a68` 526 KiB); behind X179b, `jump_releases.a68` with `--opt` 7.8 MB
+higher (4.8 %); behind all four, plain, `format_kept.a68` 353 KiB and `pictures.a68` 299 KiB higher (0.4 %), with
+`--opt` `library_hint_taken.a68` 79 KiB and the 9 KiB of X179a. The review measured the stage-1 session's transcripts
+too: `foreign.in` 959 KiB higher with a collection more, `bodies_m2e.in` 660 KiB (X179a). A hole instruction costs no
+storage of its own: a program of 8000 lines of `x := - x` allocates 954 KiB less in all than before X179 (the first
+form of X179c 613 KiB more).
+
+What is checked. `tests/tools/interpframes-check.py` (in `make check-fp-stage1`) reads from the native text that the
+accessors of the mode table copy at most four words from the stack in their prologues (48 before), and reads the size
+of a value from `copy_value` (`set_reg` is one subscript now and the optimiser puts it in place everywhere).
+`tests/tools/interpalloc-check.py` (in `make check-shipped`) takes the collector's account of the stage-1 interpreter
+(`PA68_GC=verbose`: what a program allocated in all, the same in every run) at two sizes of a loop: an interpreted
+operator allocates at most 16 bytes a turn (nothing now, 832 before), a call at most 480 (432 now, 960 before), and
+a hole instruction executed once costs the run at most 4 bytes (nothing now; 112 bytes on the build before and 197 in
+X179c's first form, on 4000 lines of straight-line code).
+`tests/run/subscript_one.a68` and `fail_subscript_above.a68`, `fail_subscript_below.a68` ask one subscript in the
+shapes that tell its place; `tests/repl/later_modes.in` names in later inputs the modes earlier ones made. That nothing
+else changed was judged by the dumps of the front end's passes (pa68coerce, pa68scope, pa68ir) over the corpora, the
+tests, generated programs and mutants, the texts the compiler writes natively and through C for every run test and for
+itself, the interpreters' A/B over everything at both stages, both fixpoints, the lexer's tokens of every text in six
+profiles, and planted defects (`plan/scratch/x179/defects_x179.py`).
+
+What is left is the native code in general, and it is the emitter's (the roadmap, "Native emitter and optimiser"). An
+interpreted instruction costs about 54 (78 before) ns at stage 1 and 8 (16 before) ns at stage 0, whose code GNU Algol 68 compiles
+through GCC. In the interpreted loop behind X179 a sixth of the samples are prologues and a fifth the dispatch in
+`step`. A routine entered clears the cells of its frame that may point (most temporaries are names: a selection through
+a name, a row's descriptor), links the collector's chain and counts an environ's age; a structure given as a value
+parameter is copied twice, onto the stack and into the callee's frame (two `Value`s for every hole handler); a field of
+an element of a row value copies the whole element first (`op OF instrs[pc]` in `step` copies 48 bytes); a row of an
+enclosing routine that is read copies its descriptor into the frame; and a small routine called from many places is
+put in place only within `inline-growth`.
