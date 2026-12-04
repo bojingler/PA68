@@ -2311,12 +2311,19 @@ DEF
     BOOL narrowed := FALSE, real_overflowed := FALSE;
     PROC eff_size = (INT size) INT: (size = 100 | 0 | size);   # ga68's WORD is the 64-bit machine word #
     PROC width_of_size = (INT size) INT: (size = -1 | 32 |: size = -2 | 16 |: size = -3 | 8 |: size > 0 AND size /= 100 | 128 | 64);
+    { (X183) the 64-bit word of an integer on a host wider than 64 bits: the integer modulo 2^64, in two's complement.  A
+      product of two words is up to 2^126 there, and one subtraction of 2^64 (as it was) left it beyond the word: the
+      stage-1 interpreter's x * x for x = 2^40 was 2^80 - 2^65 under no-overflow.  Only such a host calls it: 2^63 and
+      2^64 are formed inside, which a 64-bit host (the bootstrap compiler's interpreter, whose words never leave the
+      range) never reaches }
+    PROC low64 = (LONG INT v) LONG INT:
+      BEGIN LONG INT half = max_long + LENG 1; LONG INT whole = half + half;   { 2^63, 2^64 }
+            LONG INT u = v MOD whole;   { 0 <= u < 2^64 }
+            (u >= half | u - whole | u)
+      END;
     { a 64-bit result on a wider host wraps to 64 bits (on a 64-bit host the tests never hold) }
     PROC wrap64 = (LONG INT v) LONG INT:
-      IF v > max_long THEN narrowed := TRUE; (v - max_long - LENG 1) - max_long - LENG 1
-      ELIF v < -max_long - LENG 1 THEN narrowed := TRUE; (v + max_long + LENG 1) + max_long + LENG 1
-      ELSE v
-      FI;
+      IF v > max_long OR v < -max_long - LENG 1 THEN narrowed := TRUE; low64 (v) ELSE v FI;
     PROC two_to = (INT bits) LONG INT: BEGIN LONG INT p := LENG 1; TO bits DO p := p * LENG 2 OD; p END;
     PROC wrap_int = (LONG INT v, INT bits) LONG INT:
       IF bits >= 64 THEN v
@@ -2398,11 +2405,7 @@ DEF
       quotient of a product), where the narrowing behind the hole would report it as a result that does not fit its
       size.  The wrap itself counts nothing: those tests do (a mark here was a second way to the same end, and a
       planted defect that took it out changed nothing) }
-    PROC wrapped = (LONG INT r) LONG INT:
-      IF r > max_long THEN (r - max_long - LENG 1) - max_long - LENG 1
-      ELIF r < -max_long - LENG 1 THEN (r + max_long + LENG 1) + max_long + LENG 1
-      ELSE r
-      FI;
+    PROC wrapped = (LONG INT r) LONG INT: (r > max_long OR r < -max_long - LENG 1 | low64 (r) | r);   { (X183: modulo 2^64) }
     PROC add_checked = (LONG INT a, LONG INT b) LONG INT:
       BEGIN LONG INT r = wrapped (a + b); IF (a >= LENG 0) = (b >= LENG 0) THEN IF (r >= LENG 0) /= (a >= LENG 0) THEN overflowed := TRUE FI FI; r END;
     PROC sub_checked = (LONG INT a, LONG INT b) LONG INT:

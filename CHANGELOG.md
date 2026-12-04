@@ -7,6 +7,10 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-04
 
+- **X183d**: the reference interpreter PA/68 builds (shipped) wraps a product to 64 bits by D27 without the overflow
+  check: its host word has 128 bits, and it took 2^64 off a result beyond the word once, which is the word for a sum
+  but not for a product (`INT x := 2 ** 40; x * x` printed 2^80 - 2^65 where every other engine prints 0). It takes
+  the residue modulo 2^64 now.
 - **X183c**: in a session an operation takes the checks in force where its text stands (`doc/options.md`: a pragmat
   "holds from its input on"), on both session engines: a routine, an operator or a module that an earlier input
   declared keeps them where a later input switches a check and applies it, and so does a plain bound of a mode an
@@ -31,12 +35,12 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   zero" under the real check and an infinity without it (the interpreter failed whatever the checks). The least `INT`
   or `LONG INT` `OVER -1` (and `%:=` by -1) under the overflow check is "integral overflow in OVER" on every engine
   (the interpreters wrapped it, or said that the result does not fit its size).
-- **X182**: `listcost-check` (in `check-ir`) no longer fails under a validation's load: it took the least time of a
+- **X182** `ff64dec`: `listcost-check` (in `check-ir`) no longer fails under a validation's load: it took the least time of a
   compilation with the listing and the least of one without it, each over its rounds, so the two were measured at other
   moments (the module case read 1.13 s against 0.70, 1.63 against a bound of 1.5, in a repository validation, and passed
   alone three times of three). The time's ratio is now formed within each round, the two runs side by side, and judged
   by its median over three rounds; the page faults and the resident set keep the least.
-- **X181**: `SHORTEN` of an integer that the shorter size cannot hold (RR 10.2.3.3.r leaves it undefined) is one
+- **X181** `5743985`: `SHORTEN` of an integer that the shorter size cannot hold (RR 10.2.3.3.r leaves it undefined) is one
   thing on every engine: the low bits of its two's complement (D27), and under `--check=overflow` the failure
   `F-integral-overflow`, "the result does not fit its size", at the formula. `LONG INT` to `INT` wrapped silently
   everywhere, also under the check (the reference interpreter took the low word of its 128-bit word, the C path

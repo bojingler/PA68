@@ -1,0 +1,16 @@
+COMMENT int_wrap_products - without the overflow check a product of integers wraps to its size (D27, two's
+  complement): the residue modulo 2^64 for INT and modulo 2^128 for LONG INT, also where the product lies far beyond
+  the word (the reference interpreter PA/68 builds, whose host word has 128 bits, took 2^64 off once: X183).  The
+  expected values are worked out apart, by Python's integers reduced into the word COMMENT
+PR check no-overflow PR
+BEGIN
+  INT x := 2 ** 40 + 1, big := max_int, least := -max_int - 1;
+  print ((whole (x * x, 0), new_line));
+  print ((whole (x ** 2, 0), " ", whole (x ** 3, 0), new_line));
+  print ((whole (3 ** 41, 0), new_line));
+  print ((whole (big * big, 0), " ", whole (least * least, 0), " ", whole (big * least, 0), new_line));
+  big *:= max_int; print ((whole (big, 0), new_line));
+  LONG INT y := LONG 2 ** 70 + LONG 1, lbig := long_max_int;
+  print ((whole (y * y, 0), new_line));
+  print ((whole (lbig * lbig, 0), " ", whole (LONG 3 ** 81, 0), new_line))
+END
