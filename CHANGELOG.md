@@ -7,6 +7,14 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-04
 
+- **X178b**: the cost checks `simdcost` (in `check-simd`) and `readycost` (in `check-vec`) no longer fail beside a
+  validation's lanes. Their programs ran pinned to a fixed processor, which the lanes shared, and timed each case
+  apart from the loop it is measured against: a sum of one element read 1.86 of what it reads alone, an operation of
+  `ROWS` 20.66 elements of the loop for 15. Now they run where the tool runs, the cases of a call are timed in
+  rounds, each once a round beside the loop and the others, a ratio is formed within one run of the program, and the
+  check takes its median over five runs. Their bounds were measured again beside a validation and with the defects
+  they are for: `readycost`'s plain `plus1` 15.2 (the first form of X172d's offer 15.8 and more), `simdcost`'s row
+  variable of one element 1.6 (its copy at every call reads 2.4 now, under the old bound of 2.5).
 - **X178a**: the timing judge of separate compilation (`check-septime`) moves all the code through C: every routine
   and thunk of the program's text by 16 bytes a step, behind the head of the text and every alignment of 32 or 64
   bytes the C compiler made, the modules' code likewise, and it checks that every routine of the program has moved.

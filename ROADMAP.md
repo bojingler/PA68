@@ -49,9 +49,6 @@ decision D105; the packages of 0.1.0 to 0.3.0 need x86-64-v3, the level the buil
   interpreter and the interactive engine that PA/68 builds (X174, D108) and the IR listing (X175a, D109); still to
   come: the OpenCL and CUDA backends and the scheduler for one device (the item of `VEC` below).
 - The pages that `establish` is given wait for the owner's reading (`spec/manifest.md` names them until then).
-- The cost checks `simdcost` and `readycost` time a pinned program against bounds close to their quiet figures and
-  fail under a validation's other lanes (a validation is then completed by running them alone and the rest of their
-  half with `make -k`): their bounds and the processor they pin are to be chosen so that load cannot fail them.
 - The pool check of `tests/run/abandon_cancel.a68` at four workers needs a group left before its join in one of three
   runs, and a run has one to five: now and then none comes (the nightly of 2026-12-01). Its program or its runs are to
   make the path certain.
