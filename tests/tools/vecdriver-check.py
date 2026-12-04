@@ -22,7 +22,7 @@ pa68devices finds none.  Only the configurations without injection run there.
 `both` (X176b) attaches `opencl,cuda`: one device reached through both libraries counts once, and CUDA's record is kept
 (C10).  With cuda, the offers natively lie in the device's managed memory (M2, where verified) and through C in copies.
 """
-import argparse, os, re, shutil, subprocess, sys, tempfile, threading
+import argparse, os, re, shutil, subprocess, sys, tempfile, threading, time
 from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from limited import run_limited
@@ -55,6 +55,15 @@ def configs(lib):
         return [
         Config("always", ALL, want={"any": [DONE, used], "native": [r"shared domain \d+, takes VEC storage"]}, never={"any": [r"a device failed", r"set aside: ", r"memory refused"]}),
         Config("never", ["ops", "model"], tune="never", want={"any": [r"\d+ offload=never"]}, never={"any": [r"done on a device"]}),
+        Config("the model, the host's rates kept", ["ops", "model"], tune="model", want={"any": [r"the host's rates from \S*/host\.record"]}),
+        Config("the model, the host's rates measured", ["ops"], tune="model", facts=False, want={"any": [r"the host's rates measured now \("]}, paths=("native",)),
+        Config("the model, another processor's host.record", ["ops"], tune="model", env={"XDG_CACHE_HOME": "@FACTS:brand@"}, want={"any": [r"the host's rates measured now \("]}, paths=("native",)),
+        Config("the model, another version's host.record", ["ops"], tune="model", env={"XDG_CACHE_HOME": "@FACTS:version@"}, want={"any": [r"the host's rates measured now \("]}, paths=("native",)),
+        Config("the model, a key of host.record twice", ["ops"], tune="model", env={"XDG_CACHE_HOME": "@FACTS:twice@"}, want={"any": [r"the host's rates measured now \("]}, paths=("native",)),
+        Config("the model, two sections in host.record", ["ops"], tune="model", env={"XDG_CACHE_HOME": "@FACTS:sections@"}, want={"any": [r"the host's rates measured now \("]}, paths=("native",)),
+        Config("the model, a rate of host.record given", ["ops"], tune="model", env={"XDG_CACHE_HOME": "@FACTS:given@"}, want={"any": [r"the host's rates measured now \("]}, paths=("native",)),
+        Config("the model, a rate of host.record missing", ["ops"], tune="model", env={"XDG_CACHE_HOME": "@FACTS:cut@"}, want={"any": [r"the host's rates measured now \("]}, paths=("native",)),
+        Config("the model, a rate of host.record out of range", ["ops"], tune="model", env={"XDG_CACHE_HOME": "@FACTS:range@"}, want={"any": [r"the host's rates measured now \("]}, paths=("native",)),
         Config("copies", ["ops", "rewrite", "tree"], lst="cuda:copies", want={"any": [DONE], "native": [r"no shared memory: the list asks for copies"]},
                never={"any": [r"set aside: "]}),
         Config("always, under stress, 4 workers", ["ops", "par", "rewrite", "fail_division", "tree", "home_offer"], env={"PA68_GC": "stress,poison", "PA68_WORKERS": "4"},
@@ -99,6 +108,15 @@ def configs(lib):
     return [
         Config("always", ALL, want={"any": [DONE, used]}, never={"any": [r"a device failed", r"set aside: ", r"memory refused"]}),
         Config("never", ["ops", "model"], tune="never", want={"any": [r"\d+ offload=never"]}, never={"any": [r"done on a device"]}),
+        Config("the model, the host's rates kept", ["ops", "model"], tune="model", want={"any": [r"the host's rates from \S*/host\.record"]}),
+        Config("the model, the host's rates measured", ["ops"], tune="model", facts=False, want={"any": [r"the host's rates measured now \("]}, paths=("native",)),
+        Config("the model, another processor's host.record", ["ops"], tune="model", env={"XDG_CACHE_HOME": "@FACTS:brand@"}, want={"any": [r"the host's rates measured now \("]}, paths=("native",)),
+        Config("the model, another version's host.record", ["ops"], tune="model", env={"XDG_CACHE_HOME": "@FACTS:version@"}, want={"any": [r"the host's rates measured now \("]}, paths=("native",)),
+        Config("the model, a key of host.record twice", ["ops"], tune="model", env={"XDG_CACHE_HOME": "@FACTS:twice@"}, want={"any": [r"the host's rates measured now \("]}, paths=("native",)),
+        Config("the model, two sections in host.record", ["ops"], tune="model", env={"XDG_CACHE_HOME": "@FACTS:sections@"}, want={"any": [r"the host's rates measured now \("]}, paths=("native",)),
+        Config("the model, a rate of host.record given", ["ops"], tune="model", env={"XDG_CACHE_HOME": "@FACTS:given@"}, want={"any": [r"the host's rates measured now \("]}, paths=("native",)),
+        Config("the model, a rate of host.record missing", ["ops"], tune="model", env={"XDG_CACHE_HOME": "@FACTS:cut@"}, want={"any": [r"the host's rates measured now \("]}, paths=("native",)),
+        Config("the model, a rate of host.record out of range", ["ops"], tune="model", env={"XDG_CACHE_HOME": "@FACTS:range@"}, want={"any": [r"the host's rates measured now \("]}, paths=("native",)),
         Config("always, under stress, 4 workers", ["ops", "par", "rewrite", "fail_division", "tree"], env={"PA68_GC": "stress,poison", "PA68_WORKERS": "4"},
                want={"any": [DONE]}, never={"any": [r"set aside: ", r"a device failed"]}),
         Config("always, 128 workers", ["par", "tree"], env={"PA68_WORKERS": "128"}, want={"any": [DONE]}, paths=("native",)),
@@ -197,6 +215,37 @@ def main():
             open(p, "w").write(text)
     facts_variant("unified", [(r"^memory\.unified = .*$", "memory.unified = yes [given]")])
     facts_variant("kinds", [(r"^memory\.kinds = .*$", "memory.kinds = M0,M2 [given]")])
+    # (X176c) the host's rates: a [host] section with its four rates at the counts of threads measured, kept as host.record
+    # beside the devices' facts; copies of the facts' directory whose host.record is wrong in one way each (C2)
+    h = run_limited([devices, "--measure", "host"], 300, env=dict(base, XDG_CACHE_HOME=facts))
+    if h.returncode != 0 or not h.stdout.startswith("pa68 device record 1\n[host]\n"): fail(f"pa68devices --measure host: status {h.returncode}: {h.stdout[:300]!r} {h.stderr[-300:]!r}")
+    m = re.search(r"^limits\.compute_units = (\d+) ", h.stdout, re.M); units = int(m.group(1)) if m else 0
+    counts = [1]
+    while counts[-1] < units: counts.append(min(units, counts[-1] * 2))
+    for key in ("rate.binary64_at", "rate.int64_at", "rate.conversion_at", "rate.tree_at"):
+        m = re.search(rf"^{re.escape(key)} = ([0-9 ]+) \[measured\]$", h.stdout, re.M)
+        if not m: fail(f"pa68devices --measure host: no {key} measured: {h.stdout[-600:]!r}"); continue
+        rates = [int(x) for x in m.group(1).split()]
+        if len(rates) != len(counts) or not all(1 <= r <= 10000 for r in rates): fail(f"pa68devices --measure host: {key} = {m.group(1)}: not a rate at each of {counts} threads (tens of millions of elements a second)")
+    kept = os.path.join(facts, "pa68", "devices", "host.record")
+    if not os.path.exists(kept): fail("pa68devices --measure host: no host.record in the facts' directory")
+    else:
+        text = open(kept).read()
+        for tag, edited in (("brand", re.sub(r"^name = .*$", "name = another processor [asked]", text, flags=re.M)),
+                            ("version", re.sub(r"^pa68\.version = .*$", "pa68.version = 0.0.1 [verified]", text, flags=re.M)),
+                            # (a key twice with the same value, a second section with nothing in it: each refused for that alone)
+                            ("twice", re.sub(r"^(rate\.tree_at = .*\n)", r"\1\1", text, count=1, flags=re.M)),
+                            ("sections", text + ("" if text.endswith("\n") else "\n") + "[host]\n"),
+                            ("given", re.sub(r"^(rate\.tree_at = [0-9 ]+) \[measured\]$", r"\1 [given]", text, flags=re.M)),
+                            ("cut", re.sub(r"^rate\.tree_at = .*\n", "", text, flags=re.M)),
+                            ("range", re.sub(r"^rate\.tree_at = [0-9 ]+ ", "rate.tree_at = " + " ".join(["0"] * len(counts)) + " ", text, flags=re.M))):
+            if edited == text: fail(f"host.record: the edit {tag} changes nothing"); continue
+            d = os.path.join(scratch, "facts_" + tag); shutil.copytree(facts, d)
+            open(os.path.join(d, "pa68", "devices", "host.record"), "w").write(edited)
+    # (C4) the processors of the affinity mask: two
+    t = run_limited(["taskset", "-c", "0,1", devices, "--measure", "host"], 300, env=dict(base, PA68_VEC_CACHE="off"))
+    if t.returncode != 0 or not re.search(r"^limits\.compute_units = 2 ", t.stdout, re.M) or not re.search(r"^rate\.tree_at = \d+ \d+ \[measured\]$", t.stdout, re.M):
+        fail(f"pa68devices --measure host under two processors: status {t.returncode}: {t.stdout[-400:]!r}")
     names = sorted(f[:-4] for f in os.listdir(progs) if f.endswith(".a68"))
     exes = {}
     def compile_one(job):
@@ -208,7 +257,7 @@ def main():
         if q.returncode != 0: fail(f"{n} ({path}{' --opt' if opt else ''}): the compilation ended with {q.returncode}: {q.stderr[-300:]!r}")
         else: exes[job] = exe
     cs = [c for c in configs(lib) if (not a.only or a.only in c.name) and (a.fake or c.device)]
-    wanted = sorted({n for c in cs for n in c.programs})
+    wanted = sorted({n for c in cs for n in c.programs} | ({"ops", "big_host"} if a.fake else set()))   # (X176c: the runs of their own)
     jobs = [(n, path, opt) for n in wanted for path in ("native", "c") for opt in (False, True)]
     with ThreadPoolExecutor(max_workers=a.jobs) as pool: list(pool.map(compile_one, jobs))
     runs = [(c, n, path, opt) for c in cs for n in c.programs for path in c.paths for opt in (False, True)]
@@ -254,6 +303,58 @@ def main():
             if re.search(w, report): fail(f"{where}: the report has a line like {w!r}:\n{report}")
         shutil.rmtree(run_dir, ignore_errors=True)
     with ThreadPoolExecutor(max_workers=a.jobs) as pool: list(pool.map(run_one, runs))
+    # (X176c, C5, C6, C1) runs of their own, one after the other
+    exe = exes.get(("ops", "native", False))
+    if exe and a.fake and os.path.isdir(os.path.join(facts, "pa68", "devices")):   # (no facts' directory: its measurement failed, said above)
+        senv = dict(base); senv.update({"PA68_VEC": listed, "PA68_VEC_VERBOSE": "1", "PA68_DEVICES": devices})
+        # C5: a program that ends while its measurement of the host runs (ended here by a signal once the measuring child
+        # has begun: a program of its own ends before or after the measurement by the machine's speed): the child writes
+        # host.record all the same, and the next run takes it
+        d5 = os.path.join(scratch, "facts_short"); shutil.copytree(facts, d5); os.remove(os.path.join(d5, "pa68", "devices", "host.record"))
+        e5 = dict(senv, XDG_CACHE_HOME=d5, PA68_VEC_TUNE="attach=wait,probe_limit=0.05,offload=model")
+        p5 = subprocess.Popen([exe], env=dict(e5, PA68_VEC_TUNE="attach=wait,probe_limit=10,offload=model"), cwd=tempfile.mkdtemp(dir=scratch),
+                              stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        def measuring(pid):   # the program's child that measures the host, if one runs
+            for c in os.listdir("/proc"):
+                try:
+                    if c.isdigit() and int(open(f"/proc/{c}/stat").read().rsplit(")", 1)[1].split()[1]) == pid and b"--measure\0host" in open(f"/proc/{c}/cmdline", "rb").read(): return int(c)
+                except (OSError, ValueError, IndexError): pass
+            return 0
+        child = 0
+        for _ in range(1000):
+            child = measuring(p5.pid)
+            if child or p5.poll() is not None: break
+            time.sleep(0.01)
+        p5.kill(); p5.wait()
+        if not child: fail("the host's measurement beyond its program: no measuring child was seen while the program ran")
+        hr = os.path.join(d5, "pa68", "devices", "host.record")
+        for _ in range(300):
+            if os.path.exists(hr): break
+            time.sleep(0.1)
+        q = run_limited([exe], 120, env=e5, cwd=tempfile.mkdtemp(dir=scratch))
+        if q.returncode != 0 or not re.search(r"the host's rates from \S*/host\.record", q.stderr): fail(f"the host's measurement beyond a short program: the second run: status {q.returncode}: {q.stderr[-400:]!r}")
+        # C6: a host.record that is a named pipe holds no program
+        d6 = os.path.join(scratch, "facts_fifo"); shutil.copytree(facts, d6); h6 = os.path.join(d6, "pa68", "devices", "host.record"); os.remove(h6); os.mkfifo(h6)
+        q = run_limited([exe], 60, env=dict(senv, XDG_CACHE_HOME=d6, PA68_VEC_TUNE="attach=wait,probe_limit=2,offload=model"), cwd=tempfile.mkdtemp(dir=scratch))
+        if q.returncode != 0 or "the host's rates measured now" not in q.stderr: fail(f"a host.record that is a named pipe: status {q.returncode}: {q.stderr[-400:]!r}")
+        if os.path.exists(h6) and not os.path.isfile(h6): os.remove(h6)
+        # C6: a device's facts' file that is a named pipe: refused, the device verified now
+        d7 = os.path.join(scratch, "facts_fifo_device"); shutil.copytree(facts, d7); dev7 = os.path.join(d7, "pa68", "devices")
+        pipes = [f for f in os.listdir(dev7) if re.fullmatch(r"[0-9a-f]{32}(-\w+)?\.record", f)]
+        for f in pipes: os.remove(os.path.join(dev7, f)); os.mkfifo(os.path.join(dev7, f))
+        q = run_limited([exe], 60, env=dict(senv, XDG_CACHE_HOME=d7, PA68_VEC_TUNE="attach=wait,probe_limit=20,offload=always"), cwd=tempfile.mkdtemp(dir=scratch))
+        if q.returncode != 0 or "refused (no regular file)" not in q.stderr: fail(f"a device's facts' file that is a named pipe: status {q.returncode}: {q.stderr[-400:]!r}")
+        for f in pipes:
+            if os.path.exists(os.path.join(dev7, f)) and not os.path.isfile(os.path.join(dev7, f)): os.remove(os.path.join(dev7, f))
+        # C1: a program of 700 MB under a memory limit of 1 GiB, offload=model, no host.record
+        big = exes.get(("big_host", "native", False))
+        probe = subprocess.run(["systemd-run", "--user", "--scope", "--quiet", "-p", "MemoryMax=1G", "true"], capture_output=True, timeout=60) if shutil.which("systemd-run") else None
+        if big and probe is not None and probe.returncode == 0:
+            d1 = os.path.join(scratch, "facts_mem"); shutil.copytree(facts, d1); os.remove(os.path.join(d1, "pa68", "devices", "host.record"))
+            q = run_limited(["systemd-run", "--user", "--scope", "--quiet", "-p", "MemoryMax=1G", "-p", "MemorySwapMax=0", big], 600,
+                            env=dict(senv, XDG_CACHE_HOME=d1, PA68_VEC_TUNE="offload=model"), cwd=tempfile.mkdtemp(dir=scratch))
+            if q.returncode != 0 or q.stdout != open(os.path.join(progs, "big_host.out")).read(): fail(f"a program of 700 MB in 1 GiB with offload=model: status {q.returncode}: {q.stderr[-300:]!r}")
+        else: print("vecdriver: a program of 700 MB in 1 GiB: not tried (no scope with a memory limit can be made here)")
     shutil.rmtree(scratch, ignore_errors=True)
     if failures:
         print("\n".join(sorted(failures))); print(f"vecdriver: {len(failures)} failures"); return 1

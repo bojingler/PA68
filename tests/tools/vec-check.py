@@ -38,6 +38,16 @@ def configs():
         Config("exact, model", "exact", ["model"], tune="model",
                want={"native": [r"offers 2: 1 done on a device; 1 the model chose the host;"], "c": [r"offers 2: 2 the model chose the host;"]}),
         Config("slow, model", "slow", ["model"], tune="model", want={"any": [r"offers 2: 2 the model chose the host;"]}),
+        # (X176c) the host's rates at counts of threads: the pool's workers count (as the pool reads PA68_WORKERS: "2x" is one,
+        # C3), a count between two measured takes the rate between them, the bytes an element scale the rate (the records'
+        # comments work the decisions out)
+        Config("the host's rates, one worker", "hostrates", ["model"], tune="model", env={"PA68_WORKERS": "1"},
+               want={"native": [r"offers 2: 1 done on a device; 1 the model chose the host;"], "c": [r"offers 2: 2 the model chose the host;"]}),
+        Config("the host's rates, four workers", "hostrates", ["model"], tune="model", env={"PA68_WORKERS": "4"}, want={"any": [r"offers 2: 2 the model chose the host;"]}),
+        Config("the host's rates, the pool's own count", "hostrates", ["model"], tune="model", env={"PA68_WORKERS": "2x"},
+               want={"native": [r"offers 2: 1 done on a device; 1 the model chose the host;"], "c": [r"offers 2: 2 the model chose the host;"]}),
+        Config("the host's rates between two counts", "hostcount", ["model"], tune="model", env={"PA68_WORKERS": "3"}, want={"any": [r"offers 2: 2 the model chose the host;"]}),
+        Config("the host's rate by the bytes an element", "hostscale", ["model_scale"], tune="model", want={"any": [r"offers 1: 1 the model chose the host;"]}),
         Config("no rates, model", "m2", ["model"], tune="model", env={"PA68_VEC_MEMORY": "32M"}, want={"any": [r"offers 2: 2 a rate not known;"]}),
         Config("binary32", "binary32", ["ops"], want={"any": [r"\d+ no device does it exactly", DONE]}),
         Config("binary32, reals only", "binary32", ["noreal"], want={"any": [r"\d+ no device does it exactly"]}, never={"any": [r"done on a device"]}),

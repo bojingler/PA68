@@ -1,0 +1,29 @@
+pa68 device record 1
+# (X176c) binary64 at 1, 2, 4 threads 2e8, 4e8, 1.6e9 elements a second: at three workers the rate between those of two and
+# four, 1e9: 20000 elements 2e-5 s, less than the device's 2.7e-5 natively (the host); the rate of two threads alone
+# would give 5e-5 (the device); through C the host
+[device]
+name = sim hostcount
+uuid = 5049a000-0176-0000-0000-000000000002
+memory.kinds = M0,M2
+memory.total = 256M
+shared.min_shared = 4096
+binary64 = native
+binary32.denormals = yes
+binary32.div = correct
+rate.launch_lat = 1e-5
+rate.copy_in_bw = 1e10
+rate.copy_out_bw = 1e10
+rate.device_bw = 1e12
+rate.binary64 = 1e12
+rate.int64 = 1e12
+rate.conversion = 1e12
+shared.fault_in_bw = 1e11
+shared.fault_out_bw = 1e11
+shared.fault_lat = 1e-6
+[host]
+rate.binary64_at = 20 40 160
+rate.int64_at = 20 40 160
+rate.conversion_at = 20 40 160
+rate.tree_at = 20 40 160
+limits.compute_units = 4

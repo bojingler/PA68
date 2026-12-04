@@ -52,8 +52,8 @@ that has not been verified gets no shared memory. A fact of time (sizes, rates) 
 
 The facts of a device are kept in a file, `$XDG_CACHE_HOME/pa68/devices/UUID-LIBRARY.record` for a device a library of
 a driver reaches (each library keeps its own view: X176b), `UUID.record` for the sim's (`$HOME/.cache/...` without the
-variable), and taken only where the driver's, the backend's and PA/68's versions in it are those of the device and
-the runtime. Where there is no such file, the layer starts `pa68devices --measure ITEM --uuid UUID` as a child (found
+variable), and taken only where it is a regular file (X176c) and the driver's, the backend's and PA/68's versions in it
+are those of the device and the runtime. Where there is no such file, the layer starts `pa68devices --measure ITEM --uuid UUID` as a child (found
 through `PA68_DEVICES`, which the run wrappers set to the tool beside them, else on the `PATH`), reads the record from
 its output and waits at most `probe_limit` seconds (20; `PA68_VEC_TUNE=probe_limit=S`). A child that has not ended
 then is killed, and the device is set aside for the run; so is a device whose verification fails, and one whose
@@ -128,9 +128,18 @@ The layer (`rt/c/pa68vec.c`, `pa_x_vec_offer`) gives a computation to a device o
 - and `PA68_VEC_TUNE=offload` says so: `never`; `always` (the device the model finds fastest); or `model`, the default:
   the device's time, its latency, the moves of what does not lie on it yet (or the copies), the work at its bandwidth
   or its rate, and the return of the result, times `margin` (1.5) must be less than the host's time for the work at
-  the host's bandwidth and rate. The host's rates are the record's `[host]` section in this release (nothing measures
-  the host yet, and no real device exists in 0.4.0): without it `model` offers nothing, and the report counts such
-  offers as "a rate not known". A rate of the device that the model needs and its record lacks is counted so too.
+  the host's bandwidth and rate. The host's rates are a record's `[host]` section where one gives them (one thread's
+  bandwidth and rates, as written for the tests); else, where a device of a real library is attached and `model`
+  decides, the facts' file `host.record`. It is taken where it is a regular file of one `[host]` section that names this
+  processor and this version of PA/68 in their states, has every rate the model reads measured, in range and once, and
+  nothing else;
+  else, where the memory limit of the program's control group leaves room, `pa68devices --measure host` makes it in a
+  child that the program's end does not end (a program shorter than the measurement leaves the file for the next one).
+  The host's time for n elements is n over the rate measured at the pool's count of workers (as the pool reads
+  `PA68_WORKERS`; between two counts measured, on the line between their rates), scaled by the bytes an element where the
+  computation moves other than the measured kernel. Without the host's rates `model` offers nothing, and the report counts
+  such offers as "a rate not known". A rate of the device that the model needs and its record lacks is counted so too.
+  The report names where the host's rates came from.
 
 One side does the whole computation (a division between devices and the host comes with the scheduler). The thread
 that offers waits for the device as a computation: it leaves the active workers for the wait (`pa_x_wait_begin`), so
@@ -445,7 +454,22 @@ further than the backend announced it, so that no value a user gives hands a dev
 `--verify ITEM` verifies every
 device of an item of a real library at a larger operand set (2^20 elements an operation, the tree three times over)
 and writes the comparison op by op and the facts it found; it ends with 0 where every device passed with binary64 and
-nothing differed. `--help`, `--version`, a lone
+nothing differed. `--measure host` measures the processor for the cost model with the runtime's own vector kernels, per
+class: binary64 (`a + b`, 24 bytes an element), integers (`a + b` with its overflow test, 24), conversions (`ROUND`, 16)
+and the sum's tree (8), at 1, 2, 4, ... threads up to the processors it may run on (its affinity mask; at most 64; where a
+thread is refused, the counts before), the least time of three rounds, each timed from before its threads are let go to
+the end of the last. The rows take a small
+fixed storage (2 Mi elements, 48 MB in all), so that the measurement takes little beside the program that starts it;
+they lie in the processors' caches when many threads share them, so the rates overstate the host for longer rows, which
+keeps work on the host where the two are close. It writes the rates at every count measured (`rate.binary64_at` and the
+others: tens of millions of elements a second at 1, 2, 4, ... threads, the last at `limits.compute_units`) as a `[host]`
+section, first to `host.record` in the facts' directory (unless `PA68_VEC_CACHE=off`), then to the standard output; one
+measurement at a time (a second finds the file's lock taken and measures nothing). binary32 has no kernel of the runtime
+and no offer in this release and is not measured. What it finds depends on what else the machine does while it runs,
+and is kept: remove the file to measure again. On the machine of 0.5.0 (64 cores; beside other work, a load average of
+28; 0.07 s and 50 MB): binary64 at one thread 1.9 to 2.3 billion elements a second, 0.5 to 2.2 at 8 and 1.4 to 2.1 at
+16, less at 64 where each thread's part is small; the sum's tree 3 to 5 billion at one thread, 15 to 37 at 8 to 32.
+`--help`, `--version`, a lone
 `--`; any other switch, a switch without its value and a list that is none end it with status 2. It is installed
 beside the other tools.
 

@@ -29,7 +29,8 @@ static const char help[] =
   "\n"
   "Switches:\n"
   "  --measure ITEM      verify and measure the device of ITEM (one item of LIST) that --uuid names; write its record\n"
-  "                      to the standard output and, unless PA68_VEC_CACHE=off, to its facts' file\n"
+  "                      to the standard output and, unless PA68_VEC_CACHE=off, to its facts' file; --measure host\n"
+  "                      measures the processor's rates for the layer's cost model (host.record)\n"
   "  --uuid UUID         the device --measure verifies\n"
   "  --limit SECONDS     the time the runtime gives --measure (a verification is ended there)\n"
   "  --show FILE         write the record file FILE in its canonical form\n"
@@ -142,6 +143,150 @@ static int verify_all(const char *item) {
   return bad;
 }
 
+/* (X176c) --measure host: the host's rates for the cost model (plan/x177_design.md 5.1, without the terms of
+   co-execution): per class, the elements a second of the runtime's vector kernels (pa68simd.c) at 1, 2, 4, ... threads up
+   to the processors this process may run on (its affinity mask; at most 64), the least time of three rounds each, every
+   thread timed from one start before the threads are let go: binary64 (a + b, 24 bytes an element), int64 (a + b with its
+   overflow test, 24), conversion (ROUND, 16) and the sum's tree (the kernel over pieces, 8).  The rows take a small fixed
+   storage (2 Mi elements, 48 MB in all: the review of X176c, C1), so the rates are those of rows that the processors'
+   caches hold among many threads: they overstate the host for rows beyond the caches, which keeps work on the host where
+   the two are close.  The record keeps the rates at every thread count measured (rate.binary64_at ...: tens of millions
+   of elements a second at 1, 2, 4, ... threads, the last at limits.compute_units), and binary32, which has no kernel of the
+   runtime and no offer in this release, is not measured.
+   It is written to host.record in the facts' directory first (unless PA68_VEC_CACHE=off), then to the standard output: a
+   child whose program has ended goes on, writes the file and ends (C5).  One measurement at a time: a second finds the
+   lock of host.record taken and measures nothing (status 3), so no figure is taken under another measurement's load. */
+#include <fcntl.h>
+#include <math.h>
+#include <pthread.h>
+#include <sched.h>
+#include <signal.h>
+#include <sys/file.h>
+#include <time.h>
+#include <cpuid.h>
+extern int pa_x_vec_real_op(int level, int op, const double *a, const double *b, double s, double *r, size_t n);
+extern int pa_x_vec_int_op(int level, int op, const int64_t *a, const int64_t *b, int64_t s, int64_t *r, size_t n);
+extern int pa_x_vec_convert(int level, int op, const void *a, void *r, size_t n);
+extern double pa_x_vec_sum_real(int level, const double *x, int64_t st, size_t n, int *ok);
+static double host_now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec + (double)t.tv_nsec * 1e-9; }
+static void cpu_brand(char *out, size_t cap) {
+  unsigned r[12] = { 0 }, a, b, c, d;
+  if (__get_cpuid(0x80000000u, &a, &b, &c, &d) && a >= 0x80000004u)
+    for (unsigned k = 0; k < 3; k++) __get_cpuid(0x80000002u + k, &r[4 * k], &r[4 * k + 1], &r[4 * k + 2], &r[4 * k + 3]);
+  char s[49]; memcpy(s, r, 48); s[48] = 0;
+  char *p = s; while (*p == ' ') p++;
+  snprintf(out, cap, "%s", *p ? p : "a processor");
+  size_t l = strlen(out); while (l > 0 && out[l - 1] == ' ') out[--l] = 0;
+}
+/* the threads wait at a gate until every one is made (state 1: run; 2: one was refused, give up), then run three rounds,
+   each between two barriers: the threads are made outside the time */
+typedef struct { pthread_mutex_t mu; pthread_cond_t cv; int state; pthread_barrier_t go; } host_gate;
+typedef struct { int cls; const char *a, *b; char *r; size_t n; host_gate *g; } host_part;
+static volatile double host_sink;
+static void host_kernel(host_part *q) {
+  int ok = 1;
+  switch (q->cls) {
+    case 0: pa_x_vec_real_op(-1, 1, (const double *)q->a, (const double *)q->b, 0, (double *)q->r, q->n); break;
+    case 1: pa_x_vec_int_op(-1, 1, (const int64_t *)q->a, (const int64_t *)q->b, 0, (int64_t *)q->r, q->n); break;
+    case 2: pa_x_vec_convert(-1, 3, q->a, q->r, q->n); break;
+    default:   /* (the kernel takes a bounded number of elements, the library's tree above it: pieces of 256 Ki) */
+      for (size_t at = 0; at < q->n; at += (size_t)1 << 18) {
+        size_t m = q->n - at < ((size_t)1 << 18) ? q->n - at : (size_t)1 << 18;
+        host_sink = pa_x_vec_sum_real(-1, (const double *)q->a + at, 1, m, &ok);
+      }
+      break;
+  }
+}
+static void *host_run(void *p) {
+  host_part *q = p; host_gate *g = q->g;
+  pthread_mutex_lock(&g->mu); while (g->state == 0) pthread_cond_wait(&g->cv, &g->mu); int run = g->state == 1; pthread_mutex_unlock(&g->mu);
+  if (!run) return NULL;
+  for (int round = 0; round < 3; round++) { pthread_barrier_wait(&g->go); host_kernel(q); pthread_barrier_wait(&g->go); }
+  return NULL;
+}
+static void host_open(host_gate *g, int state) { pthread_mutex_lock(&g->mu); g->state = state; pthread_cond_broadcast(&g->cv); pthread_mutex_unlock(&g->mu); }
+/* elements a second of class cls over n elements cut into w parts, one thread each, the least time of three rounds, each
+   timed from before its threads are let go to when the last has ended (C4; -1 where a thread could not be made) */
+static double host_rate(int cls, const char *a, const char *b, char *r, size_t n, int w) {
+  pthread_t t[64]; host_part parts[64]; double best = 1e9; host_gate g;
+  pthread_mutex_init(&g.mu, NULL); pthread_cond_init(&g.cv, NULL); g.state = 0;
+  if (pthread_barrier_init(&g.go, NULL, (unsigned)w + 1) != 0) return -1.0;
+  int made = 0;
+  for (int k = 0; k < w; k++) {
+    size_t lo = n * (size_t)k / (size_t)w, hi = n * (size_t)(k + 1) / (size_t)w;
+    parts[k] = (host_part){ cls, a + 8 * lo, b + 8 * lo, r + 8 * lo, hi - lo, &g };
+    if (pthread_create(&t[k], NULL, host_run, &parts[k]) != 0) break;
+    made++;
+  }
+  host_open(&g, made == w ? 1 : 2);
+  if (made == w)
+    for (int round = 0; round < 3; round++) {
+      double t0 = host_now();
+      pthread_barrier_wait(&g.go);
+      pthread_barrier_wait(&g.go); double dt = host_now() - t0; if (dt < best) best = dt;
+    }
+  for (int k = 0; k < made; k++) pthread_join(t[k], NULL);
+  pthread_barrier_destroy(&g.go); pthread_cond_destroy(&g.cv); pthread_mutex_destroy(&g.mu);
+  return made == w ? (double)n / best : -1.0;
+}
+static int measure_host(void) {
+  signal(SIGPIPE, SIG_IGN);   /* (C5: the program that started it may have ended: the file is written all the same) */
+  pa_vec_record r; memset(&r, 0, sizeof r);
+  char brand[96], v[PA_VEC_VALUE], path[600] = "", lock[640]; cpu_brand(brand, sizeof brand);
+  const char *c = getenv("PA68_VEC_CACHE"); int keep = !(c && !strcmp(c, "off")), lfd = -1;
+  if (keep && facts_file("host", path, sizeof path, 1)) {
+    snprintf(lock, sizeof lock, "%s.lock", path);
+    lfd = open(lock, O_RDWR | O_CREAT | O_CLOEXEC, 0644);
+    if (lfd >= 0 && flock(lfd, LOCK_EX | LOCK_NB) != 0) { fprintf(stderr, "pa68devices: the host is being measured by another program\n"); return 3; }
+  }
+  cpu_set_t set; int most = 1;
+  if (sched_getaffinity(0, sizeof set, &set) == 0) most = CPU_COUNT(&set);
+  if (most < 1) most = 1; if (most > 64) most = 64;
+  size_t n = (size_t)2 << 20;
+  double *a = malloc(n * 8), *b = malloc(n * 8); int64_t *ia = (int64_t *)a, *ib = (int64_t *)b; char *res = malloc(n * 8);
+  if (!a || !b || !res) { fprintf(stderr, "pa68devices: no storage to measure the host\n"); return 1; }
+  static const char *keys[] = { "rate.binary64_at", "rate.int64_at", "rate.conversion_at", "rate.tree_at" };
+  int failed = 0, made = most;   /* (made: the counts of threads every class was measured at; fewer where a thread was refused) */
+  for (int cls = 0; cls < 4 && !failed; cls++) {
+    if (cls == 1) for (size_t i = 0; i < n; i++) { ia[i] = (int64_t)i; ib[i] = 7; }
+    else for (size_t i = 0; i < n; i++) { a[i] = (double)i * 0.25; b[i] = 0.5; }
+    memset(res, 0, n * 8);
+    char list[PA_VEC_VALUE] = ""; size_t at = 0;
+    for (int w = 1, prev = 0; !failed; ) {   /* 1, 2, 4, ..., and the processors, as far as threads are given (a limit of tasks) */
+      if (w > made) break;
+      double rw = host_rate(cls, (const char *)a, (const char *)b, res, n, w);
+      if (rw < 0 && cls == 0 && prev > 0) { made = prev; break; }   /* (the first class sets the counts: those before the refusal) */
+      long units = rw > 0 ? lround(rw / 1e7) : 0;
+      prev = w;
+      if (rw < 0 || units < 1 || at + 8 >= sizeof list) { failed = 1; break; }
+      at += (size_t)snprintf(list + at, sizeof list - at, "%s%ld", at ? " " : "", units);
+      if (w == most) break;
+      w = w * 2 > most ? most : w * 2;
+    }
+    if (!failed) pa_vec_set(&r, pa_vec_key_index(keys[cls]), list, PA_VF_MEASURED);
+  }
+  free(a); free(b); free(res);
+  if (failed) { fprintf(stderr, "pa68devices: the host's threads could not be made\n"); return 1; }
+  pa_vec_set(&r, pa_vec_key_index("name"), brand, PA_VF_ASKED);
+  pa_vec_set(&r, pa_vec_key_index("kind"), "cpu", PA_VF_ASKED);
+  pa_vec_set(&r, pa_vec_key_index("backend.version"), "host 2", PA_VF_ASKED);
+  pa_vec_set(&r, pa_vec_key_index("pa68.version"), PA68_VERSION, PA_VF_VERIFIED);
+  snprintf(v, sizeof v, "%d", made); pa_vec_set(&r, pa_vec_key_index("limits.compute_units"), v, PA_VF_MEASURED);
+  char with[PA_VEC_VALUE]; snprintf(with, sizeof with, "pa68devices %s", PA68_VERSION);
+  pa_vec_set(&r, pa_vec_key_index("state.measured_with"), with, PA_VF_MEASURED);
+  pa_vec_set(&r, pa_vec_key_index("state.verification"), "passed", PA_VF_VERIFIED);
+  if (keep && path[0]) {
+    char tmp[640]; snprintf(tmp, sizeof tmp, "%s.%d.tmp", path, (int)getpid());
+    FILE *f = fopen(tmp, "w");
+    int ok = f && fprintf(f, "pa68 device record 1\n") > 0;
+    if (f) { pa_vec_write_record(f, &r, "[host]"); ok = fclose(f) == 0 && ok && rename(tmp, path) == 0; }
+    if (!ok) { unlink(tmp); fprintf(stderr, "pa68devices: cannot write %s\n", path); }
+  }
+  if (lfd >= 0) close(lfd);
+  printf("pa68 device record 1\n"); pa_vec_write_record(stdout, &r, "[host]"); fflush(stdout);
+  return 0;
+}
+
 static int show(const char *file) {
   pa_vec_record recs[4], host; int unknown = 0;
   int n = pa_vec_read_records(file, recs, 4, &host, 1, &unknown);
@@ -230,18 +375,19 @@ int main(int argc, char **argv) {
   }
   signal(SIGPIPE, SIG_IGN);
   if (measure_item) {
-    if (!uuid) return refuse("--measure %s needs --uuid", measure_item);
+    if (!uuid && strcmp(measure_item, "host") != 0) return refuse("--measure %s needs --uuid", measure_item);
     /* (review of X172c, F1, F2) a verification never outlives the program that asked for it: it ends with the thread
        that started it (PR_SET_PDEATHSIG; and where that program has already gone, at once: PA68_VEC_PARENT names it), and
        it ends itself at its --limit */
     const char *parent = getenv("PA68_VEC_PARENT");
-    if (parent) { prctl(PR_SET_PDEATHSIG, SIGKILL); if ((long)getppid() != atol(parent)) return 1; }
+    int host = strcmp(measure_item, "host") == 0;   /* (X176c, C5: the host's measurement goes on and keeps what it found) */
+    if (parent && !host) { prctl(PR_SET_PDEATHSIG, SIGKILL); if ((long)getppid() != atol(parent)) return 1; }
     if (limit) {
       char *end; double s = strtod(limit, &end);
       if (end == limit || *end || !(s > 0)) return refuse("--limit %s is no number of seconds", limit);
       alarm(s >= 4e9 ? 4000000000u : (unsigned)(s + 0.999999));
     }
-    return measure(measure_item, uuid);
+    return strcmp(measure_item, "host") == 0 ? measure_host() : measure(measure_item, uuid);
   }
   if (uuid) return refuse("--uuid %s goes with --measure", uuid);
   if (limit) return refuse("--limit %s goes with --measure", limit);

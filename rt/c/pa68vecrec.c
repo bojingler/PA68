@@ -35,6 +35,9 @@ const pa_vec_key pa_vec_keys[] = {
   { "rate.launch_lat", PA_VK_NUMBER, NULL }, { "rate.copy_in_bw", PA_VK_NUMBER, NULL }, { "rate.copy_out_bw", PA_VK_NUMBER, NULL },
   { "rate.device_bw", PA_VK_NUMBER, NULL }, { "rate.binary32", PA_VK_NUMBER, NULL }, { "rate.binary64", PA_VK_NUMBER, NULL },
   { "rate.int64", PA_VK_NUMBER, NULL }, { "rate.conversion", PA_VK_NUMBER, NULL },
+  /* (X176c) the host's: tens of millions of elements a second at 1, 2, 4, ... threads, the last at limits.compute_units */
+  { "rate.binary64_at", PA_VK_TEXT, NULL }, { "rate.int64_at", PA_VK_TEXT, NULL }, { "rate.conversion_at", PA_VK_TEXT, NULL },
+  { "rate.tree_at", PA_VK_TEXT, NULL },
   /* shared memory */
   { "shared.move_in_bw", PA_VK_NUMBER, NULL }, { "shared.move_out_bw", PA_VK_NUMBER, NULL }, { "shared.move_lat", PA_VK_NUMBER, NULL },
   { "shared.fault_in_bw", PA_VK_NUMBER, NULL }, { "shared.fault_out_bw", PA_VK_NUMBER, NULL }, { "shared.fault_lat", PA_VK_NUMBER, NULL },

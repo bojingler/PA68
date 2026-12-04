@@ -1,0 +1,10 @@
+COMMENT model_scale - (X176c) a product of a row of 20000 elements in VEC storage by a number: under offload=model with
+  the host's rates of tests/vec/records/hostscale.rec the host's time is scaled by the bytes an element the product moves
+  (16 against the 24 of the measured a + b), which keeps it on the host (tests/tools/vec-check.py reads the decision) COMMENT
+ACCESS ROWS
+BEGIN
+  REF [] REAL c = VEC [1 : 20000] REAL;
+  FOR i TO 20000 DO c[i] := i OD;
+  [] REAL long = c * 2.0;
+  print ((fixed (long[20000], 0, 2), newline))
+END

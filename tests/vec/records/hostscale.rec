@@ -1,0 +1,29 @@
+pa68 device record 1
+# (X176c) binary64 at one thread 6.2e8 elements a second, measured with a + b (24 bytes an element): a product by a number
+# moves 16, so the host's rate is 6.2e8 * 24 / 16 = 9.3e8: 20000 elements 2.15e-5 s against the device's 1.6e-5 to
+# 1.8e-5 (times 1.5: 2.4e-5 to 2.7e-5): the host; unscaled 3.2e-5 would be the device's
+[device]
+name = sim hostscale
+uuid = 5049a000-0176-0000-0000-000000000003
+memory.kinds = M0,M2
+memory.total = 256M
+shared.min_shared = 4096
+binary64 = native
+binary32.denormals = yes
+binary32.div = correct
+rate.launch_lat = 1e-5
+rate.copy_in_bw = 1e10
+rate.copy_out_bw = 1e10
+rate.device_bw = 1e12
+rate.binary64 = 1e12
+rate.int64 = 1e12
+rate.conversion = 1e12
+shared.fault_in_bw = 1e11
+shared.fault_out_bw = 1e11
+shared.fault_lat = 1e-6
+[host]
+rate.binary64_at = 62
+rate.int64_at = 62
+rate.conversion_at = 62
+rate.tree_at = 62
+limits.compute_units = 1

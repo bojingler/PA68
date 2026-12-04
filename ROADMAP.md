@@ -64,7 +64,9 @@ decision D105; the packages of 0.1.0 to 0.3.0 need x86-64-v3, the level the buil
   Beta 1; the reference interpreter never uses a device. The scheduler divides one computation between the devices and
   the processor's idle workers so that they finish together, at nodes of the library's trees for reductions.
 - 0.5.0: the scheduler for one device (the OpenCL and CUDA backends are built). OpenCL's fine-grained shared memory as
-  a domain waits for a device that offers it here (POCL, X176d). CUDA's backend knows no residency: a lost device counts
+  a domain waits for a device that offers it here: POCL has no checksummed item in `contrib/download_prerequisites`, and
+  conda-forge's packages of it do not load as fetched (X176d: `libturbojpeg` missing, a prefix the installer relocates);
+  a build of POCL of our own is a slice. CUDA's backend knows no residency: a lost device counts
   every block in use of its managed memory as lost, `resident` answers 0, `fill` is the host's `memset` and a free
   discards nothing (measured: `doc/vec.md`); the scheduler's beliefs are to refine them. The full table of sites the scheduler reads
   is built (X177a). 0.6.0: the device emitters, the precision of every mode on devices, several devices and their scheduler;
@@ -194,8 +196,9 @@ One to three lines each, what is open and where its details are. What has been d
   system time); `doc/native.md`, "The collector's domains".
 - Through C, `pa_x_register_unit` calls `pa_x_pool_collects` though the C path registers no frames: that flag is no
   witness of a collecting program there (the layer of devices must not lean on it).
-- The offers of `VEC` (X172d) leave: the host's rates come from a record's `[host]` section only (nothing measures the
-  host, so `offload=model` offers nothing to a device without it); a computation goes whole to one side; the
+- The offers of `VEC` (X172d) leave: the host's rates are measured once a machine and version, possibly beside other
+  work (X176c: `host.record`), and the model knows no residency of CUDA's managed memory (every call moves the
+  operands in its eyes, so it keeps whole-row work on the host); a computation goes whole to one side; the
   simulated device cannot show a C function given storage that another thread's computation moves to a device at the
   same time (`doc/vec.md`).
 - The runtime's test for an exhausted stack takes any fault within a mebibyte above a thread's stack pointer for its

@@ -77,6 +77,9 @@ static char notes[24][240]; static int nnotes;  /* what the layer has to say (th
 static int offload;                                   /* 0 model, 1 always, 2 never */
 static double margin = 1.5, launch_limit = 10.0;
 static pa_vec_record host_rates; static int have_host;
+static char host_from[400];                           /* (X176c) where the host's rates came from, for the report */
+#include <sys/stat.h>
+static int regular_file(const char *p) { struct stat st; return stat(p, &st) == 0 && S_ISREG(st.st_mode); }   /* (X176c, C6) */
 #define VEC_SLOTS 1024
 static void *held_refs[VEC_SLOTS][4];
 #define VEC_PENDING 1024
@@ -159,7 +162,9 @@ static int measure(pa_vec_device *d, const char *tool, pa_vec_record *got, char 
   posix_spawn_file_actions_adddup2(&fa, pfd[1], 1);
   if (!verbose) posix_spawn_file_actions_addopen(&fa, 2, "/dev/null", O_WRONLY, 0);
   char limit[32]; snprintf(limit, sizeof limit, "%g", probe_limit + 2);   /* (the child's own end, behind this side's: a backstop where this program has gone) */
-  char *argv[] = { (char *)tool, "--measure", d->item, "--uuid", d->rec.value[pa_vec_key_index("uuid")], "--limit", limit, NULL };
+  char *dargv[] = { (char *)tool, "--measure", d ? d->item : (char *)"", "--uuid", d ? d->rec.value[pa_vec_key_index("uuid")] : (char *)"", "--limit", limit, NULL };
+  char *hargv[] = { (char *)tool, "--measure", (char *)"host", "--limit", limit, NULL };   /* (X176c) d NULL: the host */
+  char **argv = d ? dargv : hargv;
   /* its environment: this process's, and PA68_VEC_PARENT naming this process */
   size_t ne = 0; while (environ[ne]) ne++;
   char **env = malloc((ne + 2) * sizeof *env); char parent[48];
@@ -168,7 +173,7 @@ static int measure(pa_vec_device *d, const char *tool, pa_vec_record *got, char 
   snprintf(parent, sizeof parent, "PA68_VEC_PARENT=%d", (int)getpid()); env[k++] = parent; env[k] = NULL;
   pid_t pid = 0; int r = -1;
   pthread_mutex_lock(&probe_mu);
-  if (!ending) { r = posix_spawn(&pid, tool, &fa, NULL, argv, env); if (r == 0) probing = pid; }
+  if (!ending) { r = posix_spawn(&pid, tool, &fa, NULL, argv, env); if (r == 0 && d) probing = pid; }   /* (X176c, C5: the host's goes on) */
   int was_ending = ending;
   pthread_mutex_unlock(&probe_mu);
   free(env); posix_spawn_file_actions_destroy(&fa); close(pfd[1]);
@@ -211,10 +216,10 @@ static int measure(pa_vec_device *d, const char *tool, pa_vec_record *got, char 
   int fd = mkstemp(path), ok = 0;
   if (fd >= 0) {
     ok = write(fd, text, len) == (ssize_t)len; close(fd);
-    pa_vec_record recs[1]; int n = ok ? pa_vec_read_records(path, recs, 1, NULL, 0, NULL) : -1;
+    pa_vec_record recs[1]; int n = ok ? pa_vec_read_records(path, recs, 1, d ? NULL : got, 0, NULL) : -1;
     unlink(path);
-    ok = n == 1;
-    if (ok) *got = recs[0];
+    ok = d ? n == 1 : n == 0 && pa_vec_has(got, pa_vec_key_index("rate.tree_at"));   /* (the host's record is a [host] section) */
+    if (ok && d) *got = recs[0];
   }
   free(text);
   if (!ok) { snprintf(why, cap, "its verification wrote no record (status %d)", WIFEXITED(st) ? WEXITSTATUS(st) : -1); return 0; }
@@ -225,7 +230,8 @@ static int measure(pa_vec_device *d, const char *tool, pa_vec_record *got, char 
 }
 static void find_facts(pa_vec_device *d) {
   char path[600]; int have_path = facts_path(d, path, sizeof path);
-  if (have_path && !cache_off() && access(path, F_OK) == 0) {
+  if (have_path && !cache_off() && access(path, F_OK) == 0 && !regular_file(path)) snprintf(d->facts, sizeof d->facts, "%s refused (no regular file); ", path);
+  else if (have_path && !cache_off() && access(path, F_OK) == 0) {
     pa_vec_record f[1]; int n = pa_vec_read_records(path, f, 1, NULL, 0, NULL);
     if (n == 1 && same_versions(&f[0], d)) { take_facts(d, &f[0]); snprintf(d->facts, sizeof d->facts, "from %s", path); return; }
     snprintf(d->facts, sizeof d->facts, "%s refused (%s); ", path, n == 1 ? "another version" : "no record of this format");
@@ -266,6 +272,87 @@ static void derive(pa_vec_device *d) {
   if (d->memory_free > d->memory_total) d->memory_free = d->memory_total;
   d->granule = pa_vec_get_size(&d->rec, "shared.granule", (int64_t)64 << 10);
   d->min_shared = pa_vec_get_size(&d->rec, "shared.min_shared", d->granule);
+}
+
+/* (X176c, C2) host.record is taken only where it is a regular file of one [host] section in which every key is one the
+   measurement writes, none twice, the four rates measured lists of 1 to 8 numbers in range, the count of threads matching
+   them, and it names this processor and this version of PA/68; anything else is measured again */
+static const char *const host_keys[] = { "name", "kind", "backend.version", "pa68.version", "limits.compute_units", "state.verification",
+                                         "state.measured_with", "rate.binary64_at", "rate.int64_at", "rate.conversion_at", "rate.tree_at" };
+static int rates_of(const char *list, double *at, int cap) {   /* elements a second at 1, 2, 4, ... threads; -1 not a list in range */
+  int k = 0; const char *p = list;
+  while (*p) {
+    char *e; long v = strtol(p, &e, 10);
+    if (e == p || v < 1 || v > 10000 || k == cap) return -1;
+    at[k++] = (double)v * 1e7; p = e;
+    if (*p == ' ') p++; else if (*p) return -1;
+  }
+  return k;
+}
+static int host_record_ok(const char *path, const char *brand) {
+  if (!regular_file(path)) return 0;
+  FILE *f = fopen(path, "r"); if (!f) return 0;
+  char line[512]; int ok = 1, sections = 0, seen[sizeof host_keys / sizeof host_keys[0]] = { 0 }, nline = 0, units = 0, lens[4] = { 0 };
+  while (ok && fgets(line, sizeof line, f)) {
+    size_t l = strlen(line); if (l == 0 || line[l - 1] != '\n') { ok = 0; break; }
+    line[--l] = 0; nline++;
+    if (nline == 1) { ok = !strcmp(line, "pa68 device record 1"); continue; }
+    if (line[0] == '[') { ok = !strcmp(line, "[host]") && ++sections == 1; continue; }
+    if (!sections) { ok = 0; break; }
+    char *eq = strstr(line, " = "), *st = strrchr(line, '['); if (!eq || !st || st < eq) { ok = 0; break; }
+    *eq = 0; char *val = eq + 3; st[-1] = 0;
+    size_t k = 0; while (k < sizeof host_keys / sizeof host_keys[0] && strcmp(host_keys[k], line)) k++;
+    if (k == sizeof host_keys / sizeof host_keys[0] || seen[k]++) { ok = 0; break; }
+    if (!strcmp(line, "name")) ok = !strcmp(val, brand) && !strcmp(st, "[asked]");
+    else if (!strcmp(line, "pa68.version")) ok = !strcmp(val, PA68_VERSION) && !strcmp(st, "[verified]");
+    else if (!strcmp(line, "limits.compute_units")) { char *e; long u = strtol(val, &e, 10); ok = !*e && u >= 1 && u <= 64 && !strcmp(st, "[measured]"); units = (int)u; }
+    else if (k >= 7) { double at[8]; int n = rates_of(val, at, 8); ok = n >= 1 && !strcmp(st, "[measured]"); lens[k - 7] = n; }
+  }
+  fclose(f);
+  if (!ok || sections != 1 || !seen[0] || !seen[3] || !seen[4]) return 0;
+  int want = 1; for (int w = 1; w < units; w = w * 2 > units ? units : w * 2) want++;
+  for (int i = 0; i < 4; i++) if (lens[i] != want) return 0;
+  return 1;
+}
+/* (X176c, C1) room for the measurement under the memory limit of the program's control group (cgroup v2): the child takes
+   48 MB of rows and its own program; where the limit leaves less than 160 MB above what is in use, nothing is started */
+static int room_to_measure(void) {
+  FILE *f = fopen("/proc/self/cgroup", "r"); if (!f) return 1;
+  char line[512], dir[600] = ""; while (fgets(line, sizeof line, f)) if (!strncmp(line, "0::", 3)) { line[strcspn(line, "\n")] = 0; snprintf(dir, sizeof dir, "/sys/fs/cgroup%s", line + 3); }
+  fclose(f);
+  for (char *end = dir + strlen(dir); dir[0] && end > dir; ) {   /* (the tightest limit of the group and those above it) */
+    char p[700], v[64]; double maxv = -1, cur = -1;
+    snprintf(p, sizeof p, "%s/memory.max", dir); FILE *m = fopen(p, "r");
+    if (m) { if (fgets(v, sizeof v, m) && strncmp(v, "max", 3)) maxv = atof(v); fclose(m); }
+    snprintf(p, sizeof p, "%s/memory.current", dir); m = fopen(p, "r");
+    if (m) { if (fgets(v, sizeof v, m)) cur = atof(v); fclose(m); }
+    if (maxv > 0 && cur >= 0 && maxv - cur < 160e6) return 0;
+    end = strrchr(dir, '/'); if (!end || end == dir || !strcmp(dir, "/sys/fs/cgroup")) break; *end = 0;
+  }
+  return 1;
+}
+/* (X176c) the host's rates: host.record in the facts' directory where host_record_ok takes it, else measured by
+   `pa68devices --measure host` in a child as a device's facts are (which writes it anew) */
+#include <cpuid.h>
+static void find_host(void) {
+  unsigned r[12] = { 0 }, a, b, c, dd; char brand[96];
+  if (__get_cpuid(0x80000000u, &a, &b, &c, &dd) && a >= 0x80000004u)
+    for (unsigned k = 0; k < 3; k++) __get_cpuid(0x80000002u + k, &r[4 * k], &r[4 * k + 1], &r[4 * k + 2], &r[4 * k + 3]);
+  { char s[49]; memcpy(s, r, 48); s[48] = 0; char *p = s; while (*p == ' ') p++; snprintf(brand, sizeof brand, "%s", *p ? p : "a processor");
+    size_t l = strlen(brand); while (l > 0 && brand[l - 1] == ' ') brand[--l] = 0; }
+  char path[600] = ""; const char *x = getenv("XDG_CACHE_HOME"), *h = getenv("HOME");
+  if (x && *x) snprintf(path, sizeof path, "%s/pa68/devices/host.record", x);
+  else if (h && *h) snprintf(path, sizeof path, "%s/.cache/pa68/devices/host.record", h);
+  if (path[0] && !cache_off() && host_record_ok(path, brand)) {
+    pa_vec_record none[1], hr; memset(&hr, 0, sizeof hr);
+    if (pa_vec_read_records(path, none, 1, &hr, 0, NULL) == 0) { host_rates = hr; have_host = 1; snprintf(host_from, sizeof host_from, "from %s", path); return; }
+  }
+  if (!room_to_measure()) { snprintf(host_from, sizeof host_from, "not known (the memory limit leaves no room to measure them)"); return; }
+  char buf[600]; const char *tool = tool_path(buf, sizeof buf);
+  if (!tool) { snprintf(host_from, sizeof host_from, "not known (no pa68devices to measure them)"); return; }
+  pa_vec_record got; memset(&got, 0, sizeof got); char why[200];
+  if (measure(NULL, tool, &got, why, sizeof why) > 0) { host_rates = got; have_host = 1; snprintf(host_from, sizeof host_from, "measured now (%s)", brand); }
+  else snprintf(host_from, sizeof host_from, "not known (%s)", why);
 }
 
 static const pa_vec_backend *backend_named(const char *word) {
@@ -337,6 +424,9 @@ static void *attach_main(void *arg) {
       backend_of[at] = be; if (at == ndevices) ndevices++;
     }
   }
+  /* (X176c) the host's rates where the offers are decided by the model, a device of a real library is attached and no
+     record's [host] section gave them */
+  if (!have_host && offload == 0) { int real = 0; for (int i = 0; i < ndevices; i++) if (strcmp(devices[i].library, "sim") != 0 && !devices[i].set_aside) real = 1; if (real) find_host(); }
   atomic_store(&published, devices);
   for (int i = 0; i < ndevices; i++) if (!devices[i].set_aside) { pa_vec_on = 1; break; }   /* (the adoption comes with the next vector generator) */
   return NULL;
@@ -582,6 +672,28 @@ static double device_time(int i, int kind, int skeleton, int64_t n, const char *
   if (copied_out > 0) { double out = rate_of(r, "rate.copy_out_bw"); if (out <= 0) return -1.0; t += copied_out / out; }
   return t;
 }
+/* (X176c) the host's time for n elements of a computation the library does with the pool's workers (C3: the pool's own
+   count): n over the rate measured at that count of threads (between two counts measured, on the line between them;
+   beyond the last, the last), scaled by the bytes an element where the skeleton moves other than the measured kernel (24
+   for a + b, 16 for a conversion, 8 for the sum's tree); a record's [host] section without the _at facts is one thread's
+   bandwidth and rate as in X172d */
+static double host_time(int kind, int skeleton, int per, int64_t n) {
+  const char *key = skeleton == PA_VEC_TREE_SUM ? "rate.tree_at" : kind == PA_VEC_REAL ? "rate.binary64_at" : kind == PA_VEC_INT ? "rate.int64_at" : "rate.conversion_at";
+  int measured = skeleton == PA_VEC_TREE_SUM ? 8 : kind == PA_VEC_REAL || kind == PA_VEC_INT ? 24 : 16;
+  const char *list = pa_vec_get_text(&host_rates, key, NULL);
+  if (!list) return work_time(&host_rates, kind, per, n);
+  double at[8]; int k = rates_of(list, at, 8);
+  if (k < 1) return -1.0;
+  int units = (int)pa_vec_get_number(&host_rates, "limits.compute_units", 1.0), counts[8], c = 1;
+  for (int i = 0; i < k; i++) { counts[i] = c; c = c * 2 > units ? units : c * 2; }
+  int w = pa_x_pool_workers(); if (w < 1) w = 1;
+  double r = at[k - 1];
+  for (int i = 0; i < k; i++) {
+    if (w == counts[i]) { r = at[i]; break; }
+    if (i + 1 < k && w > counts[i] && w < counts[i + 1]) { r = at[i] + (at[i + 1] - at[i]) * (double)(w - counts[i]) / (double)(counts[i + 1] - counts[i]); break; }
+  }
+  return (double)n / (r * measured / per);
+}
 static int my_slot_index(void) {
   if (my_slot < 0) { int k = atomic_fetch_add(&nslots, 1); my_slot = k < VEC_SLOTS ? k : VEC_SLOTS; }
   return my_slot < VEC_SLOTS ? my_slot : -1;
@@ -640,7 +752,7 @@ static int64_t offer_on(int slot, int kind, int op, int skeleton, int checks, co
   if (best < 0) return outcome(why);
   if (offload == 0) {
     int per = skeleton == PA_VEC_MAP2 ? 24 : skeleton == PA_VEC_TREE_SUM ? 8 : 16;
-    double th = have_host ? work_time(&host_rates, kind, per, n) : -1.0;
+    double th = have_host ? host_time(kind, skeleton, per, n) : -1.0;
     if (th < 0) return outcome(O_UNKNOWN);
     if (!(tb * margin < th)) return outcome(O_HOST);
   }
@@ -789,7 +901,7 @@ static void report(void) {
              atomic_load(&waited_collections), atomic_load(&over_budget)); say(b);
   }
   snprintf(b, sizeof b, "pa68 vec: the offer's settings: offload=%s, margin %g, launch_limit %g s, the host's rates %s", offload == 0 ? "model" : offload == 1 ? "always" : "never",
-           margin, launch_limit, have_host ? "from the record's [host] section" : "not known"); say(b);
+           margin, launch_limit, host_from[0] ? host_from : have_host ? "from the record's [host] section" : "not known"); say(b);
   const char *which[3] = { "domain 1", "shared", "domain 1 (refused by the shared domain)" };
   for (int k = 0; k < ncounts; k++) for (int w = 0; w < 3; w++) if (counts[k].blocks[w]) {
     const char *at = pa_pos_hook ? pa_pos_hook(counts[k].site->node) : NULL;

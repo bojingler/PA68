@@ -1,0 +1,14 @@
+COMMENT big_host - (review of X176c) a program that holds a row of 700 MB of its own on the heap, fills it and sums it from
+  left to right, beside a row of 1000 elements in VEC storage whose sum is offered (so the layer of devices is linked and,
+  under offload=model, wants the host's rates).  It prints both sums.  Under a memory limit of 1 GiB it runs alone COMMENT
+ACCESS PARALLEL
+BEGIN
+  REF [] REAL v = VEC [1 : 1000] REAL;
+  FOR i TO 1000 DO v[i] := i OD;
+  INT n = 87500000;
+  REF [] REAL big = HEAP [1 : n] REAL;
+  FOR i TO n DO big[i] := i MOD 1000 OD;
+  REAL s := 0.0;
+  FOR i TO n DO s := s + big[i] OD;
+  print ((fixed (s, 0, 1), " ", fixed (sum_real (v), 0, 1), newline))
+END
