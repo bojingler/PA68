@@ -22,16 +22,22 @@ DEF
           mk_alias = 17,      # an indicant: first is the mode it stands for (0 while unresolved) #
           mk_error = 18;      # the mode of an erroneous declarer #
 
-  PUB MODE ModeTable = STRUCT (REF FLEX [] ModeEntry modes, REF INT nm,
-                               REF FLEX [] INT kids, REF FLEX [] INT kid_syms, REF INT nk,
-                               REF FLEX [] INT mode_of_node,        # per global node: declarers, mode declarations #
-                               REF FLEX [] BOOL well_formed, REF FLEX [] BOOL shareable,
-                               REF FLEX [] INT deflex_memo,         # per mode: its deflexed mode once asked (deflex), 0 before #
-                               REF FLEX [] INT bounds_memo,         # per mode: what compares_bounds answered, 0 before #
-                               REF [] INT fa_head, REF [] INT fa_tail,   # (X173d) per chain of the interning: its first and last mode #
-                               REF FLEX [] INT fa_next, REF INT fa_done,  # per mode: the next of its chain; how many modes are in a chain #
-                               REF INT fa_level,                    # 0 while the mode pass runs, 1 behind it: what the key of a chain holds #
-                               REF FLEX [] DIAGNOSTIC diags, REF INT nd,
+  COMMENT (X179a) the table is handed on by its name: a record of 384 bytes was copied twice at every call of every
+    accessor (onto the stack and into the callee's frame, which was cleared at its entry as it held names), in the
+    front end, the lowering, the emitters and the reference interpreter alike.  Selected through the name, a row of
+    the record is a name of a flexible row and an integer a name of an integer, as the fields were before; the standard
+    mode numbers are set where the table is made and never changed COMMENT
+  PUB MODE ModeTable = REF ModeStore;
+  PUB MODE ModeStore = STRUCT (FLEX [1 : 0] ModeEntry modes, INT nm,
+                               FLEX [1 : 0] INT kids, FLEX [1 : 0] INT kid_syms, INT nk,
+                               FLEX [1 : 0] INT mode_of_node,        # per global node: declarers, mode declarations #
+                               FLEX [1 : 0] BOOL well_formed, FLEX [1 : 0] BOOL shareable,
+                               FLEX [1 : 0] INT deflex_memo,         # per mode: its deflexed mode once asked (deflex), 0 before #
+                               FLEX [1 : 0] INT bounds_memo,         # per mode: what compares_bounds answered, 0 before #
+                               [0 : 1023] INT fa_head, [0 : 1023] INT fa_tail,   # (X173d) per chain of the interning: its first and last mode #
+                               FLEX [1 : 0] INT fa_next, INT fa_done,  # per mode: the next of its chain; how many modes are in a chain #
+                               INT fa_level,                    # 0 while the mode pass runs, 1 behind it: what the key of a chain holds #
+                               FLEX [1 : 0] DIAGNOSTIC diags, INT nd,
                                INT error_mode, INT int_mode, INT real_mode, INT bool_mode, INT char_mode,
                                INT bits_mode, INT bytes_mode, INT void_mode, INT format_mode, INT file_mode,
                                INT channel_mode, INT string_mode, INT compl_mode, INT sema_mode);
@@ -80,7 +86,9 @@ DEF
           WHILE (r /= 0 | kind OF (modes OF t)[r] = mk_alias AND steps < nm OF t | FALSE) DO r := first OF (modes OF t)[r]; steps +:= 1 OD;
           (r = 0 | error_mode OF t |: kind OF (modes OF t)[r] = mk_alias | error_mode OF t | r)
     END;
-  PUB PROC canonical = (ModeTable t, INT m) INT: canon OF (modes OF t)[resolve (t, m)];
+  PUB PROC canonical = (ModeTable t, INT m) INT:   # (X179a: a mode that is no alias is the one resolve yields, without the call) #
+    (m >= 1 AND m <= nm OF t | (kind OF (modes OF t)[m] /= mk_alias | canon OF (modes OF t)[m] | canon OF (modes OF t)[resolve (t, m)])
+     | canon OF (modes OF t)[resolve (t, m)]);
   COMMENT (X156; spec/vec.md 3) whether some part of a value of mode m may lie in storage that a device reaches: a part
     that holds no name, routine, format, file, channel, semaphore (a name) or row descriptor.  A plain mode, a row of
     elements with such a part, a structure with a field that has one; a union only where every constituent is plain
@@ -505,11 +513,11 @@ DEF
     [] TOKEN toks = tokens OF p; [] STRING symbols = symbols OF p;
     [] INT range_of = range_of OF p; [] Range ranges = ranges OF p;
 
-    ModeTable t = (HEAP FLEX [1 : 0] ModeEntry, HEAP INT := 0, HEAP FLEX [1 : 0] INT, HEAP FLEX [1 : 0] INT, HEAP INT := 0,
-                   HEAP FLEX [1 : 0] INT, HEAP FLEX [1 : 0] BOOL, HEAP FLEX [1 : 0] BOOL, HEAP FLEX [1 : 0] INT, HEAP FLEX [1 : 0] INT,
-                   HEAP [0 : 1023] INT, HEAP [0 : 1023] INT, HEAP FLEX [1 : 0] INT, HEAP INT := 0, HEAP INT := 0,
-                   HEAP FLEX [1 : 0] DIAGNOSTIC, HEAP INT := 0,
-                   1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15);
+    ModeTable t = HEAP ModeStore;
+    nm OF t := 0; nk OF t := 0; fa_done OF t := 0; fa_level OF t := 0; nd OF t := 0;
+    error_mode OF t := 1; int_mode OF t := 2; real_mode OF t := 3; bool_mode OF t := 4; char_mode OF t := 5;
+    bits_mode OF t := 6; bytes_mode OF t := 7; void_mode OF t := 8; format_mode OF t := 9; file_mode OF t := 10;
+    channel_mode OF t := 11; string_mode OF t := 12; compl_mode OF t := 13; sema_mode OF t := 15;
     FOR c FROM 0 TO 1023 DO (fa_head OF t)[c] := 0; (fa_tail OF t)[c] := 0 OD;   # (X173d: a row from the heap is not cleared at the bootstrap stage) #
     mode_of_node OF t := HEAP [1 : nn] INT; FOR q TO nn DO (mode_of_node OF t)[q] := 0 OD;
     REF FLEX [] INT mode_of_node = mode_of_node OF t;

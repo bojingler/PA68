@@ -18,6 +18,7 @@ PROGRAM Program
 # src/sema
 MODEENTRY ModeEntry
 MODETABLE ModeTable
+MODESTORE ModeStore
 IDENTRESULT IdentResult
 DECL Decl
 COERCERESULT CoerceResult

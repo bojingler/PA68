@@ -13,6 +13,10 @@ interpreter (pa68c --native writes `# routine N: routine NAME at FILE:LINE:COLUM
   a hole handler   every routine that the source gives to hole_op:  at most 6144 bytes
   a value          what set_reg (the result of every instruction) is given as its Value and its prologue copies
                    from the stack word by word: at most 4 words (X105)
+  the mode table   what the accessors of src/sema/modes.a68 (resolve, canonical, kind_of_mode, child, arity, deflex:
+                   the interpreter asks them for every operator, the front end everywhere) copy from the stack in
+                   their prologues: at most 4 words (X179a: the table is handed on by its name; it was a structure
+                   of 384 bytes, 48 words, copied onto the stack and into the callee's frame at every call)
 
 The value is the size of everything the interpreter copies: a register, a slot, a cell, an argument, a result.  Its
 largest constituent was the structure of a 128-bit word (eight limbs of the host's LONG INT, 128 bytes here), and
@@ -30,11 +34,13 @@ for an instruction, and there is nothing to bound for step.  Run where a stage 1
 Usage: interpframes-check.py --text STAGE1/pa68run.s [--source src/engine/interp.a68] [--table]"""
 import argparse, re, sys
 
-EVERY = 2048; COMMON = 3072; HANDLER = 6144; VALUE_WORDS = 4
+EVERY = 2048; COMMON = 3072; HANDLER = 6144; VALUE_WORDS = 4; TABLE_WORDS = 4
+TABLE_ACCESSORS = ("resolve", "canonical", "kindofmode", "child", "arity", "deflex")
 
-def value_words(path, source):
-    """the words the prologue of the routine set_reg of `source` copies from its stack arguments (its third
-    parameter is a Value; the first two come in registers): None where the routine has no body in the text"""
+def value_words(path, source, name="setreg"):
+    """the words the prologue of the routine `name` (set_reg unless named) of `source` copies from its stack
+    arguments (set_reg's third parameter is a Value; the first two come in registers): None where the routine has no
+    body in the text"""
     label = re.compile(r"^pa_r(\d+)_(\w*):$"); com = re.compile(r"^# routine (\d+): routine (\w+) at (\S+?):\d+:\d+")
     place = {}; cur = None; body = False; words = 0
     with open(path, errors="replace") as f:
@@ -43,7 +49,7 @@ def value_words(path, source):
             if m: place[int(m.group(1))] = m.group(3); continue
             m = label.match(line)
             if m:
-                cur = (int(m.group(1)), m.group(2)) if m.group(2) == "setreg" else None; body = False; words = 0; continue
+                cur = (int(m.group(1)), m.group(2)) if m.group(2) == name else None; body = False; words = 0; continue
             if cur is None or place.get(cur[0]) != source: continue
             s = line.strip()
             if s == ".cfi_startproc": body = True; continue
@@ -107,6 +113,12 @@ def main():
     if words is None: fail(f"the routine set_reg of {a.source} (the result of every instruction) has no body in {a.text}")
     elif words == 0: fail(f"the prologue of set_reg copies no word from the stack: a Value was looked for as `movq N+16(%rbp), %rax` lines")
     elif words > VALUE_WORDS: fail(f"a value of the interpreter is {words} words (set_reg's prologue copies so many from the stack); at most {VALUE_WORDS} are expected")
+    # (X179a) the mode table by its name: every accessor of it that has a body copies at most TABLE_WORDS from the stack
+    table = {n: value_words(a.text, "src/sema/modes.a68", n) for n in TABLE_ACCESSORS}
+    if all(w is None for w in table.values()): fail(f"none of the accessors of the mode table ({', '.join(TABLE_ACCESSORS)}) of src/sema/modes.a68 has a body in {a.text}")
+    for n, w in table.items():
+        if w is not None and w > TABLE_WORDS:
+            fail(f"the accessor {n} of the mode table copies {w} words from the stack in its prologue; at most {TABLE_WORDS} are expected (the table is handed on by its name, X179a)")
     absent = [h for h in handlers if h not in got]
     if absent: fail(f"{len(absent)} of {len(handlers)} hole handlers have no body in {a.text}: {', '.join(absent[:6])}")
     for h in handlers:
@@ -114,9 +126,9 @@ def main():
     sizes = sorted((got[h] for h in handlers if h in got), reverse=True)
     if a.table:
         for h in sorted((h for h in handlers if h in got), key=lambda h: -got[h]): print(f"{got[h]:8d}  {h}")
-    print("interpframes: step %s, op_hole %s, hole %s bytes; %d hole handlers, the largest %s, the median %s bytes; a value %s words: %s"
+    print("interpframes: step %s, op_hole %s, hole %s bytes; %d hole handlers, the largest %s, the median %s bytes; a value %s words; the mode table %s words: %s"
           % ("in place" if in_place else got.get("step", "?"), got.get("ophole", "?"), got.get("hole", "?"), len(sizes), sizes[0] if sizes else "?", sizes[len(sizes) // 2] if sizes else "?",
-             words if words is not None else "?", "ok" if not bad else f"{bad} failures"))
+             words if words is not None else "?", max((w for w in table.values() if w is not None), default="?"), "ok" if not bad else f"{bad} failures"))
     sys.exit(1 if bad else 0)
 
 if __name__ == "__main__": main()

@@ -7,19 +7,25 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-04
 
-- **X176c**: the host's rates for the cost model: `pa68devices --measure host` measures the runtime's vector kernels per
+- **X179a**: the mode table is handed on by its name (`ModeTable` is `REF ModeStore`, a record made once): every
+  routine of the front end, the lowering, the emitters and the reference interpreter took a structure of 384 bytes by
+  value, also the smallest accessors (`resolve`, `kind_of_mode`, `child`), copied onto the stack and into a frame
+  cleared at every call; `canonical` answers a mode that is no alias without calling `resolve`. On the interpreter an
+  installation ships a program of one line takes 0.177 s where it took 0.230, a session of 13 inputs 3.21 s where it
+  took 4.21.
+- **X176c** `4bf422a`: the host's rates for the cost model: `pa68devices --measure host` measures the runtime's vector kernels per
   class (binary64, integers, conversions, the sum's tree) at 1, 2, 4, ... threads up to the processors of its affinity
   mask, in 48 MB, and keeps them as `host.record` beside the devices' facts; the layer takes a file that holds what the
   model reads and nothing else, or has it made once in a child that outlives a short program, where `offload=model`
   decides for a device of a real library and the memory limit leaves room, and takes the rate at the pool's count of
   workers.
-- **X176b**: the CUDA backend of the layer of devices (V6; `doc/vec.md`, "The CUDA backend"). `--vec=cuda` attaches CUDA's
+- **X176b** `2962267`: the CUDA backend of the layer of devices (V6; `doc/vec.md`, "The CUDA backend"). `--vec=cuda` attaches CUDA's
   devices through the driver's own library (loaded at run time; nothing of the CUDA Toolkit), with the kernels in PTX's
   `.rn` forms verified bit for bit by `pa68devices`, and `VEC` storage in their managed memory where it is verified
   (D89's default; its moves and faults measured as the scheduler's terms), `cuda:copies` for copies; the host's pages
   are never reached by the device (HMM stays off). A device reached through both libraries counts once (the view that
   works, CUDA's where both do). A driver double (`tests/native/fakecuda.c`) tests the backend's dealings with the driver on every machine.
-- **X176a**: the OpenCL backend of the layer of devices (V5; `doc/vec.md`, "The OpenCL backend"). `--vec=opencl` attaches
+- **X176a** `8ea1006`: the OpenCL backend of the layer of devices (V5; `doc/vec.md`, "The OpenCL backend"). `--vec=opencl` attaches
   the devices of every OpenCL platform (the ICD loader loaded at run time, never linked), with buffers and copies (M0),
   kernels in OpenCL C for the operations of `ROWS` and the sums of `PARALLEL` by the library's tree, and every
   kernel verified bit for bit against the host's by `pa68devices` in a child of the program before it is used

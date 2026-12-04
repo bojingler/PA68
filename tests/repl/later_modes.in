@@ -1,0 +1,16 @@
+MODE Cell2 = STRUCT (INT v, FLEX [1 : 0] INT row)
+Cell2 c := (1, (2, 3))
+[1 : 2] Cell2 pair := ((4, (5, 6, 7)), c)
+MODE Wrap = STRUCT (Cell2 inner, STRING label)
+Wrap w := (c, "w")
+UPB row OF pair[1] + v OF inner OF w
+REF Cell2 rc = pair[2]
+row OF rc := (8, 9, 10, 11)
+UPB row OF pair[2]
+MODE Shape = UNION (Cell2, Wrap, INT)
+Shape s := w
+CASE s IN (Wrap x): label OF x, (Cell2 y): "cell" OUT "int" ESAC
+[] Cell2 copy = pair
+v OF copy[1] + UPB row OF copy[2]
+PROC sum = (Cell2 q) INT: BEGIN INT t := v OF q; FOR i FROM LWB row OF q TO UPB row OF q DO t +:= (row OF q)[i] OD; t END
+sum (pair[1]) + sum (inner OF w)
