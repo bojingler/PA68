@@ -1,0 +1,6 @@
+COMMENT The IR listing (X175): the bound of a mode declared in a module (tests/mod/inc/extents.a68) is lowered where the
+  program applies the mode, under the module's line, which has the number of the program's line around it COMMENT
+ACCESS EXTENTS
+BEGIN Row r; r[1] := 5;
+  print ((whole (r[1] + UPB r, 0), new_line))
+END

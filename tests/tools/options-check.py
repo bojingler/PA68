@@ -136,6 +136,20 @@ def main():
         for tool, switch in sorted(valued.items()):
             p = ask(tool, switch)
             if not refused(p, "the switch %s needs a value" % switch): bad.append("%s %s: status %s, %r (status 2 and \"needs a value\" are expected)" % (tool, switch, p.returncode, p.stderr[:120]))
+        # (X175) a switch that carries its value behind = (--ir-listing=FILE, --cpu=NAME) needs a value where it stands without
+        # the =, in every tool that reads its arguments through parse_options; the listing's switch needs one behind the = too
+        for tool in sorted(takes):
+            s = read("src/driver/%s.a68" % tool)
+            if "parse_options (" not in s: continue
+            for name in re.findall(r'\("(-{1,2}[a-z-]+)=", opt_prefix', s):
+                p = ask(tool, name)
+                if not refused(p, "the switch %s needs a value" % name): bad.append("%s %s: status %s, %r (status 2 and \"needs a value\" are expected)" % (tool, name, p.returncode, p.stderr[:120]))
+        p = ask("pa68c", "--standard", prelude, "--ir-listing=", "-o", "probe.s", "probe.a68")
+        if not refused(p, "the switch --ir-listing= needs a value") or os.path.exists(os.path.join(scratch, "probe.s")):
+            bad.append("pa68c --ir-listing= with no file: status %s, %r (status 2, \"needs a value\" and no text are expected)" % (p.returncode, p.stderr[:120]))
+        p = ask("pa68c", "--standard", prelude, "--ir-listing=probe.s", "-o", "probe.s", "probe.a68")
+        if not refused(p, "--ir-listing and -o name one file") or os.path.exists(os.path.join(scratch, "probe.s")):
+            bad.append("pa68c --ir-listing=probe.s -o probe.s: status %s, %r (status 2, one line and no text are expected)" % (p.returncode, p.stderr[:120]))
         # (X172c) pa68devices, a C tool beside the drivers: its help names its switches, and it refuses as they do
         p = ask("pa68devices", "--help")
         listed = p.stdout.split("Switches:", 1)[-1] if "Switches:" in p.stdout else ""

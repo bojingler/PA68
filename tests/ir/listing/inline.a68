@@ -1,0 +1,12 @@
+COMMENT The IR listing (X175) after the optimiser: a short routine put in place of its call inside a loop.  The
+  instructions it brings stand under the line of its own text, marked from the routine whose text that is, and the
+  loop's line follows again COMMENT
+BEGIN
+  PROC square = (INT v) INT:
+    v * v;
+  INT sum := 0;
+  FOR k TO 4 DO
+    sum +:= square (k)
+  OD;
+  print ((whole (sum, 0), new_line))
+END

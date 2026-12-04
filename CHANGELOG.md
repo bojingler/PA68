@@ -7,7 +7,15 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-04
 
-- **X174**: the reference interpreter and the interactive engine that an installation ships are the ones PA/68 builds
+- **X175a**: the IR listing (decision D109; `doc/ir.md`, "The listing"). `pa68c --ir-listing=FILE` writes the IR a
+  compilation compiles into FILE beside its text (after the optimiser with `--opt`; the wrappers hand the switch on),
+  `pa68ir --source` prints it: the dump of `pa68ir` line for line with every source line before the instructions made
+  from it, a line shown before marked `again`, a line of another routine's text that the optimiser put there marked
+  `from routine N`, and a line for every routine of the units before the program that the compilation needs. Nothing is
+  made or written without the switch, and nothing else of a compilation changes with it. A switch that carries its
+  value behind `=` and stands without it (`pa68c --cpu`) is refused as one that needs a value.
+  `tests/tools/listing-check.py` reads the rule a second time over the run tests and the compiler.
+- **X174** `00a20c0`: the reference interpreter and the interactive engine that an installation ships are the ones PA/68 builds
   (stage 1, decision D108): they give back the storage a program no longer uses, where the bootstrap stage's keep all
   they allocate (a benchmark run on the interpreter of the 0.4.0 package took the machine's memory). `make` builds
   both, the stage-1 `pa68i` linked as a host of the JIT as stage 0's is; every stage-1 program asks for its stack as the

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Generic golden test runner: for every TESTDIR/*.a68, run TOOL [flags from .flags] FILE and
-compare stdout with FILE<ext> and stderr with FILE.diag (absent means no diagnostics).
-Usage: golden-check.py --tool BIN --ext .modes [--update] TESTDIR"""
+"""Generic golden test runner: for every TESTDIR/*.a68 (with --markdown also every TESTDIR/*.a68.md, a program in
+Markdown form: FILE is then its name without .a68.md), run TOOL [flags from .flags] FILE and compare stdout with
+FILE<ext> and stderr with FILE.diag (absent means no diagnostics).
+Usage: golden-check.py --tool BIN --ext .modes [--update] [--markdown] TESTDIR"""
 import argparse, difflib, glob, os, subprocess, sys
 import limited   # (the watcher on the memory in use of the programs this tool starts)
 
@@ -9,9 +10,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--tool", required=True); ap.add_argument("--ext", required=True)
     ap.add_argument("--update", action="store_true"); ap.add_argument("--flags", default=""); ap.add_argument("testdir")
+    ap.add_argument("--markdown", action="store_true")
     a = ap.parse_args(); failures = 0
-    for src in sorted(glob.glob(os.path.join(a.testdir, "*.a68"))):
-        base = os.path.splitext(src)[0]
+    for src in sorted(glob.glob(os.path.join(a.testdir, "*.a68")) + (glob.glob(os.path.join(a.testdir, "*.a68.md")) if a.markdown else [])):
+        base = src[:-7] if src.endswith(".a68.md") else os.path.splitext(src)[0]
         flags = open(base + ".flags").read().split() if os.path.exists(base + ".flags") else []
         p = subprocess.run([a.tool] + a.flags.split() + flags + [src], capture_output=True, text=True, timeout=120)
         out, err = p.stdout, p.stderr.replace(src, os.path.basename(src))

@@ -1,0 +1,6 @@
+COMMENT The IR listing (X175) after the optimiser: a routine declared and called on one line.  What the optimiser puts
+  in place of the call stands under that line again, marked from the routine, between the call's own instructions COMMENT
+BEGIN
+  PROC twice = (INT v) INT: 2 * v + k0; INT k0 := 1; INT k := twice (20);
+  print ((whole (k, 0), new_line))
+END

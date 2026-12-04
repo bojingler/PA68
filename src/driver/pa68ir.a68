@@ -1,11 +1,13 @@
 COMMENT pa68ir - lowers a program to the typed IR, verifies it and dumps it: one block per routine
   of the last unit's packet (preludes are summarised), one line per instruction.
-  Usage: pa68ir [--standard F]... [--prelude F]... [-I DIR]... [--count] [--all] [--gnu] [--supper] [--opt] file ...
-  --opt: dump the IR after the optimiser (OPT). COMMENT
+  Usage: pa68ir [--standard F]... [--prelude F]... [-I DIR]... [--count] [--all] [--gnu] [--supper] [--opt] [--source] file ...
+  --opt: dump the IR after the optimiser (OPT).  --source: the listing (LISTING, X175): the dump with every source line
+  before the instructions made from it. COMMENT
 
-ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE, SCOPE, EFFECTS, IR, LOWER, OPT, TARGETS, DRIVER
+ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE, SCOPE, EFFECTS, IR, LOWER, OPT, TARGETS, DRIVER, LISTING
 BEGIN
   [] STRING args = arguments; INT status := 0; BOOL counts_only := FALSE; BOOL all := FALSE; INT opt_level := 0;
+  BOOL source := FALSE;   # (X175) the listing in the place of the dump #
   STRING cpu_name := ""; FLEX [1 : 0] STRING tunes;
   LEXOPTIONS options := (regime_upper, TRUE, TRUE, FALSE, FALSE, FALSE);
   Dump out := new_dump;
@@ -23,50 +25,29 @@ BEGIN
           BOOL optimising = opt_level > 0 AND UPB faults0 = 0;
           IrUnit u = (optimising | optimise (u0, t, symbols OF p, opt_level, inline_budget OF cpu, inline_depth OF cpu, inline_growth OF cpu) | u0);
           [] DIAGNOSTIC faults = (optimising | verify (u, t, (INT k) STRING: (symbols OF p)[k]) | faults0);
-          [] STRING symbols = symbols OF p; [] Node nodes = nodes OF p; [] TOKEN toks = tokens OF p;
-          [] Routine routines = routines OF u; [] Instr instrs = instrs OF u;
-          # names for the dumper: value parameters would be copied per instruction #
-          REF [] Instr instr_name = HEAP [1 : UPB instrs] Instr := instrs; REF [] INT extra_name = HEAP [1 : UPB extra OF u] INT := extra OF u;
-          REF [] STRING symr = HEAP [1 : UPB symbols] STRING := symbols;
-          INT user_base = node_base OF (units OF p)[UPB units OF p]; INT shown := 0;   # (the program is the last unit: modules found stand before it) #
-          INT lowered = UPB routines OF u0;   # (X84) the routines behind these are copies the optimiser made for calls: of no unit #
-          PROC pos = (INT node) STRING: (node > 0 | BEGIN TOKEN tt = toks[tok OF nodes[node]]; whole (line OF tt, 0) + ":" + whole (column OF tt, 0) END | "?");
-          COMMENT (X90) a copy is shown where a routine that is shown calls it or makes it (a closure, the body of a loop or a
-            unit), and so on from the copies: the copies made for the calls of modules among each other (the
-            library's scan for its own sum) are no part of a program's dump COMMENT
-          REF [] BOOL show = HEAP [1 : UPB routines] BOOL;
-          FOR r TO UPB routines DO show[r] := (r > lowered | all | all OR node OF routines[r] > user_base) OD;
-          BEGIN BOOL more := TRUE;
-                WHILE more DO
-                  more := FALSE;
-                  FOR r TO UPB routines DO
-                    IF show[r] THEN
-                      Routine rt = routines[r];
-                      FOR i FROM first OF rt TO first OF rt + count OF rt - 1 DO
-                        INT op = op OF instr_name[i];
-                        IF (op = io_closure OR op = io_dpar_for OR op = io_spawn | a OF instr_name[i] > lowered | FALSE) THEN
-                          IF NOT show[a OF instr_name[i]] THEN show[a OF instr_name[i]] := more := TRUE FI
-                        FI
-                      OD
-                    FI
-                  OD
-                OD
-          END;
-          FOR r TO UPB routines DO
-            Routine rt = routines[r];
-            IF show[r] THEN
-              shown +:= 1;
-              IF NOT counts_only THEN
-                put_line (out, ("routine ", whole (r, 0), " ", routine_kind_name[kind OF rt], (sym OF rt > 0 | " " + symbols[sym OF rt] | ""), (r > lowered | " copied from" | " at"), " ", pos (node OF rt),
-                                ": ", whole (nparams OF rt, 0), " parameters, ", whole (nslots OF rt, 0), " slots, parent ", whole (parent OF rt, 0),
-                                (mode OF rt > 0 | ", " + spell_named (t, symr, mode OF rt) | ""), (age_from OF rt > 0 | ", the age of routine " + whole (age_from OF rt, 0) | "")));
-                FOR i FROM first OF rt TO first OF rt + count OF rt - 1 DO put_line (out, ("  ", dump_instr (instr_name, extra_name, t, symr, i))) OD
-              FI
-            FI
-          OD;
+          IF counts_only THEN SKIP
+          ELIF source THEN put_listing (out, p, t, u0, u, all, optimising)   # (X175) the dump with the source between #
+          ELSE [] STRING symbols = symbols OF p; [] Node nodes = nodes OF p; [] TOKEN toks = tokens OF p;
+               [] Routine routines = routines OF u; [] Instr instrs = instrs OF u;
+               # names for the dumper: value parameters would be copied per instruction #
+               REF [] Instr instr_name = HEAP [1 : UPB instrs] Instr := instrs; REF [] INT extra_name = HEAP [1 : UPB extra OF u] INT := extra OF u;
+               REF [] STRING symr = HEAP [1 : UPB symbols] STRING := symbols;
+               INT user_base = node_base OF (units OF p)[UPB units OF p];   # (the program is the last unit: modules found stand before it) #
+               INT lowered = UPB routines OF u0;   # (X84) the routines behind these are copies the optimiser made for calls: of no unit #
+               PROC pos = (INT node) STRING: (node > 0 | BEGIN TOKEN tt = toks[tok OF nodes[node]]; whole (line OF tt, 0) + ":" + whole (column OF tt, 0) END | "?");
+               # (X90) the routines of the last unit, and a copy where a routine that is shown makes it: LISTING.shown_routines #
+               [] BOOL show = shown_routines (instr_name, routines, lowered, user_base, all);
+               FOR r TO UPB routines DO
+                 IF show[r] THEN
+                   Routine rt = routines[r];
+                   put_routine_head (out, r, rt, lowered, pos (node OF rt), t, symr);
+                   FOR i FROM first OF rt TO first OF rt + count OF rt - 1 DO put_line (out, ("  ", dump_instr (instr_name, extra_name, t, symr, i))) OD
+                 FI
+               OD
+          FI;
           INT errors = errors_in (diagnostics OF p) + nd OF t + errors_in (diagnostics OF id) + errors_in (diagnostics OF c) + errors_in (diagnostics OF e) + errors_in (diagnostics OF u) + UPB faults;
           IF counts_only THEN
-            put_line (out, (name, ": ", whole (UPB routines, 0), " routines, ", whole (UPB instrs, 0), " instructions, ", whole (UPB faults, 0), " faults, ", whole (errors, 0), " diagnostics"))
+            put_line (out, (name, ": ", whole (UPB routines OF u, 0), " routines, ", whole (UPB instrs OF u, 0), " instructions, ", whole (UPB faults, 0), " faults, ", whole (errors, 0), " diagnostics"))
           FI;
           flush (out);
           report (units OF p, diagnostics OF p); report (units OF p, (diags OF t)[1 : nd OF t]); report (units OF p, diagnostics OF id); report (units OF p, diagnostics OF c);
@@ -81,6 +62,7 @@ BEGIN
      ("--count", opt_flag, "", "one line of counts in the place of the dump", (STRING v) VOID: counts_only := TRUE),
      ("--all", opt_flag, "", "dump the routines of the preludes too", (STRING v) VOID: all := TRUE),
      ("--opt", opt_flag, "", "dump what the optimiser yields", (STRING v) VOID: opt_level := 1),
+     ("--source", opt_flag, "", "the listing: the dump with every source line before the instructions made from it (doc/ir.md)", (STRING v) VOID: source := TRUE),
      ("--cpu=", opt_prefix, "NAME", "the processor whose facts tune the code (generic, zen5)", (STRING v) VOID: cpu_name := v),
      ("--tune=", opt_prefix, "ITEM,...", "change facts of that processor (inline-budget=N, loop-align=N, ...)", (STRING v) VOID: tunes := appended (tunes, v)),
      ("--standard", opt_value, "FILE", standard_help, (STRING v) VOID: give_unit (v, TRUE)),

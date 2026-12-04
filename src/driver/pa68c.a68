@@ -8,9 +8,10 @@ COMMENT pa68c - the C backend driver (engine E2): analyses a program, lowers it 
   --target=T: a GNU triple (x86_64-linux-gnu, the default: the host).
   --runtime: the file is a module of the runtime core; its top-level routines are exported.
   --check=LIST: the check set (observability O-4.1): all, none, bounds, overflow, no-bounds, ...;
-  the default is every check but overflow (compiled arithmetic wraps, D27). COMMENT
+  the default is every check but overflow (compiled arithmetic wraps, D27).
+  --ir-listing=FILE: the listing of the IR compiled into FILE beside the text (LISTING, X175, D109). COMMENT
 
-ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE, SCOPE, EFFECTS, IR, LOWER, OPT, CGEN, CHEADER, TARGETS, NATIVE, INTERFACES, DRIVER
+ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE, SCOPE, EFFECTS, IR, LOWER, OPT, CGEN, CHEADER, TARGETS, NATIVE, INTERFACES, DRIVER, LISTING
 BEGIN
   [] STRING args = arguments;
   LEXOPTIONS options := (regime_upper, TRUE, TRUE, FALSE, FALSE, FALSE);
@@ -20,6 +21,7 @@ BEGIN
   STRING cpu_name := ""; FLEX [1 : 0] STRING tunes;
   CheckSet checks := compiler_default_checks; STRING target_name := name OF host_target;
   STRING vec_list := "", vec_memory := ""; BOOL vec_given := FALSE, vec_memory_given := FALSE;   { (X172c) recorded as the executable's defaults }
+  STRING listing := "";   { (X175, D109) the file of the listing; none is made without the switch }
   STRING usage_text = "pa68c [switch]... -o OUTPUT FILE";
   parse_options (args, usage_text, "Compiles a PA/68 program into one text: C, or assembly for the native backend (pa68nc and pa68cc make a program of it).",
     (("--gnu", opt_flag, "", "also take what texts written for GNU Algol 68 use beyond the Report", (STRING v) VOID: gnu OF options := TRUE),
@@ -36,6 +38,8 @@ BEGIN
      ("--vec=", opt_prefix, "LIST", vec_help, (STRING v) VOID: IF vec_list_ok (v) THEN BEGIN vec_list := (v = "" | "none" | v); vec_given := TRUE END ELSE vec_refuse ("pa68c", "--vec", v) FI),
      ("--vec-memory=", opt_prefix, "AMOUNT", vec_memory_help, (STRING v) VOID: IF vec_amount_ok (v) THEN BEGIN vec_memory := v; vec_memory_given := TRUE END ELSE vec_refuse ("pa68c", "--vec-memory", v) FI),
      ("-o", opt_value, "FILE", "the text to write; a name that ends in .s selects the native backend", (STRING v) VOID: output := v),
+     ("--ir-listing=", opt_prefix, "FILE", "write the IR compiled into FILE too, every source line before the instructions made from it (doc/ir.md)",
+      (STRING v) VOID: IF v = "" THEN refuse_valueless ("pa68c", "--ir-listing=") ELSE listing := v FI),
      ("--standard", opt_value, "FILE", standard_help, (STRING v) VOID: give_unit (v, TRUE)),
      ("--prelude", opt_value, "FILE", prelude_help, (STRING v) VOID: give_unit (v, FALSE))),
     # the operand is the program: one a compilation (the last of several was taken and nothing said of the others) #
@@ -45,6 +49,7 @@ BEGIN
       END);
   IF NOT native AND (UPB output >= 2 | output[UPB output - 1 : UPB output] = ".s" | FALSE) THEN native := TRUE FI;   # the output's extension chooses the backend (L1) #
   IF program = "" OR output = "" THEN usage (usage_text, 2) FI;
+  IF listing = output THEN write_stderr ("pa68c: --ir-listing and -o name one file, " + output + newline_char); terminate (2) FI;
   Target tg := target_named (target_name);
   IF name OF tg = "" THEN write_stderr ("pa68c: unknown target " + target_name + " (known: " + known_target_names + ")" + newline_char); terminate (2) FI;
   cpu OF tg := processor ("pa68c", tg, cpu_name, tunes);
@@ -121,6 +126,10 @@ BEGIN
   report (units OF p, diagnostics OF p); report (units OF p, (diags OF t)[1 : nd OF t]); report (units OF p, diagnostics OF id); report (units OF p, diagnostics OF c);
   report (units OF p, diagnostics OF e); report (units OF p, diagnostics OF sc); report (units OF p, diagnostics OF u); report_faults_alone (program, faults, errors - UPB faults);
   IF errors > 0 THEN terminate (compile_status (errors, UPB faults)) FI;
+  COMMENT (X175, D109) the listing of the IR compiled, made before the text (it reads what the text is made of and
+    changes nothing of it) and written behind it: only where the switch is given COMMENT
+  Dump listed := (listing = "" | Dump (HEAP [1 : 0] CHAR, 0, 0) | new_dump);
+  IF listing /= "" THEN put_listing (listed, p, t, u0, u, FALSE, optimising) FI;
   STRING interface_text = (module_unit | write_interface (p, t, u, id, sc, lend_facts OF e, program, read_or_die (program, 2), output, native, name OF tg, gnu OF options) | "");
   apply_pragmats (nodes OF p, symbols OF p, checks);
   [1 : 0] STRING no_unit_prefixes;   # (a whole program: every routine under the one prefix) #
@@ -169,6 +178,9 @@ BEGIN
     FI
   OD;
   IF NOT write_held_text_file (output, head, generated) THEN write_stderr ("cannot write " + output + newline_char); terminate (2) FI;
+  IF listing /= "" THEN
+    IF NOT write_held_text_file (listing, "", HELDTEXT (buf OF listed, n OF listed)) THEN write_stderr ("cannot write " + listing + newline_char); terminate (2) FI
+  FI;
   IF module_unit THEN
     STRING where = directory_part (output) + head_key_of (units OF p, nodes OF p, symbols OF p, UPB units OF p) + ".pa68i";
     IF NOT write_text_file (where, interface_text) THEN write_stderr ("cannot write " + where + newline_char); terminate (2) FI

@@ -431,3 +431,92 @@ value, a routine copied for the routines a call gives it with what the copy weig
 the copies of its routine had reached their bound (X84), and per routine the loads forwarded or promoted, the
 stores and pure values deleted, the branches split and the environ brackets elided. The notes come from the passes in the order they ran (`OPT`'s `optimise_explained`); the last
 line counts them. The account is the observability item of Milestone E (`plan/x5b_design.md`).
+
+## The listing: `pa68c --ir-listing=FILE`, `pa68ir --source`
+
+The listing (X175, decision D109) is the IR a compilation compiles with its source between: `pa68c --ir-listing=FILE`
+writes it beside the text of `-o` (the wrappers hand the switch on), after the optimiser where `--opt` is given, as
+the lowering made it otherwise; `pa68ir [--opt] --source FILE` prints the same on the standard output. It is made by
+`LISTING` (`src/ir/listing.a68`) in one pass behind the code, and nothing of a compilation changes with the switch (the
+texts are the same byte for byte); without it nothing is made or written.
+
+- It is the dump of `pa68ir`, line for line: the routines the dump shows (the last unit's, and the optimiser's copies
+  that a shown routine makes or runs; with `--all` every routine), each under the dump's head line, their instructions
+  in their order and in the dump's text, modes written out in full. Between them stand three kinds of line: a line of
+  the source, a comment (a line that begins with `#`) and an empty line.
+- A line of the source is `FILE:LINE | TEXT`, the line numbers of a file padded to one width. It stands before the
+  instructions made from it: the place of an instruction is that of its node's token in the unit `unit_of_token`
+  finds for it, the rule of the native emitter's line table. Before an instruction whose place (file, line, and the
+  routine whose text it is) differs from that of the last line shown, the listing shows the code lines behind the
+  furthest line of that file and text shown in this routine up to the instruction's line, or the line alone where it
+  is not behind that one (a loop's head tested again, a jump back, the lines of a routine put in place). The head of a
+  routine counts as shown up to the line before it, so the lines from a routine's head to its first instruction are
+  shown. Instructions without a place stand under the line before them. A Markdown document's prose lines are no code
+  lines and are not shown.
+- `again` marks a line shown before anywhere in the listing. `from routine N` marks a line of the text of routine N
+  that the optimiser put into the routine listed: a routine put in place of its call (X90), a routine given to a
+  copy (X84), a routine of the standard prelude or of a module; a copy's own lines (those of the routine it copies)
+  are not marked. Whose text a line is the lowered IR says: the routine that alone has instructions made from the
+  node before the optimiser (a node lowered in several routines, the bounds of a mode declaration, gets no mark).
+- At the end, a comment line for each routine of the units given before the last one that the compilation needs (X78)
+  and the dump does not show: its number, kind, name, place and number of instructions (`pa68ir --source --all` lists
+  them whole). A routine that another object holds (a module compiled separately, the standard environment of a
+  packet compiled for linking) has its line too.
+- What it costs: the dump's cost for the routines it shows (a dumped instruction spells its modes), the texts of the
+  units read again and an index of their lines. On the compiler at stage 0, `pa68c --native --ir-listing` (the
+  driver's routines and a line for each of the compiler's routines it needs) takes 1.8 % more page faults and storage than the plain compilation (2.51 against 2.47 million, 10.0 against 9.9 GB) and some 2 % more time (4.73 against 4.61 s), 1.6 % with the optimiser; the listing has 4 634 lines; `pa68ir --all
+  --source` against `pa68ir --all` (every routine of the compiler) takes 1.7 % more page faults (5.82 against 5.73 million; 23.3 against 22.9 GB) and 3 % more time (6.96 against 6.75 s), for a listing of 494 909 lines against the dump's 391 880. A dumped line costs the
+  bootstrap stage 50 KB (its modes spelt), so a listing of the whole compiler is the dump's price; the source lines
+  add little. `tests/tools/listcost-check.py` bounds the compilation natively, with and without the optimiser, and the
+  listing of one module (`src/ir/opt.a68`, 3.6 % over its dump).
+
+`tests/ir/listing` holds goldens of the listing, as the lowering made the IR (`.lst`) and after the optimiser
+(`.opt.lst`): a loop with comments and blank lines, a routine put in place, one put in place on the line of its own
+text, a routine copied for the routine it is given, a jump back, a program with a module given with `--prelude`, a mode of a module whose bound is lowered in the
+program, a Markdown document. `tests/tools/listing-check.py`
+reads the rule a second time, with the places of the instructions from the native emitter's comments, over the run
+tests and two sources of the compiler, with and without the optimiser, after twelve defects planted into right
+listings. An example, the start of `tests/ir/listing/inline.a68`'s listing after the optimiser (the numbers are those
+of one build, the mode of the `unite` cut):
+
+```
+# the IR of tests/ir/listing/inline.a68 after the optimiser, each source line before the instructions made from it (doc/ir.md, The listing)
+# a source line is FILE:LINE | TEXT; again: the line was shown before; from routine N: the text of routine N, which the optimiser put here
+
+routine 1940 program at 4:1: 0 parameters, 8 slots, parent 1
+tests/ir/listing/inline.a68:4  | BEGIN
+tests/ir/listing/inline.a68:5  |   PROC square = (INT v) INT:
+  34781: enter
+tests/ir/listing/inline.a68:6  |     v * v;
+tests/ir/listing/inline.a68:7  |   INT sum := 0;
+  34782: const INT 0
+  34783: st [0:6] %34782
+tests/ir/listing/inline.a68:8  |   FOR k TO 4 DO
+  34784: const INT 4
+  34785: const INT 1
+  34786: st [0:3] %34785
+  34787: const INT 1
+  34788: label L1814
+  34789: ld INT [0:3]
+  34790: loop-test BOOL %34789 %34787 %34784
+  34791: brfalse %34790 L1815
+tests/ir/listing/inline.a68:9  |     sum +:= square (k)
+  34792: ld INT [0:3]
+tests/ir/listing/inline.a68:6  again from routine 1941 |     v * v;
+  34793: hole INT int times (%34792 %34792)
+tests/ir/listing/inline.a68:9  again |     sum +:= square (k)
+  34794: ld INT [0:6]
+  34795: hole INT int plus (%34794 %34793)
+  34796: st [0:6] %34795
+tests/ir/listing/inline.a68:8  again |   FOR k TO 4 DO
+  34797: loop-more BOOL %34792 %34787 %34784
+  34798: brfalse %34797 L1815
+  34799: loop-step INT %34792 %34787
+  34800: st [0:3] %34799
+  34801: br L1814
+  34802: label L1815
+tests/ir/listing/inline.a68:10 |   OD;
+tests/ir/listing/inline.a68:11 |   print ((whole (sum, 0), new_line))
+  34803: ld INT [0:6]
+  34804: unite UNION (SHORT SHORT SHORT INT, ...) %34803
+```

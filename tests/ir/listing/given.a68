@@ -1,0 +1,15 @@
+COMMENT The IR listing (X175) after the optimiser: a routine copied for the routine a call gives it (X84).  The copy
+  is listed under its head "copied from", with the lines of the text it copies, and the routine it was given stands
+  in its body under the lines of that routine's text, marked from that routine COMMENT
+BEGIN
+  [1 : 4] INT a; FOR i TO 4 DO a[i] := i OD;
+  PURE PROC total = ([] INT r) INT:
+    BEGIN INT s := 0;
+          FOR i FROM LWB r TO UPB r DO s +:= r[i] OD;
+          s
+    END;
+  PURE PROC inc = (INT v) INT: v + 1;
+  PURE PROC mapped = ([] INT r, PURE PROC (INT) INT f) INT:
+    total (DPAR FOR i FROM LWB r TO UPB r DO f (r[i]) OD);
+  print ((whole (mapped (a, inc), 0), new_line))
+END

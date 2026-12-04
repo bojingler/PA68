@@ -1,0 +1,254 @@
+COMMENT LISTING - the IR of a compilation with the source it was made from (X175, decision D109; doc/ir.md, "The
+  listing").  pa68c --ir-listing=FILE writes it beside the text it compiles, pa68ir --source prints it.  It is the dump of
+  pa68ir line for line (the routines the dump shows, their head lines, their instructions in their order) with three
+  kinds of line between: a line of the source before the instructions made from it, comments (a line that begins with
+  #), and empty lines.  Before an instruction whose place (unit, line, and the routine whose text it is) differs from
+  that of the last line shown, the listing shows the source: the code lines behind the furthest line shown of that
+  unit and text in this routine up to the instruction's line, or where the instruction's line is not behind that
+  one, the line alone.  A line shown before anywhere in the listing is marked again; a line of the text of another
+  routine, which the optimiser put in place of a call or into a copy of a routine (X84, X90), is marked from routine
+  N.  The routines of the units before the last one that the compilation needs (X78) and the dump does not show have
+  a line each at the end.
+
+  The place of an instruction is that of its node's token, in the unit unit_of_token (COMPILATION) finds for it: the
+  rule of the native emitter's line table (emit_loc in amdsysv.a68).  The texts are read again from the files the
+  units are named by; a Markdown document's prose lines are no code lines (D25: the lexer's rule, written here for
+  lines).  The routine whose text an instruction is: the one routine of the lowered IR that has an instruction made
+  from that node (none, or more than one: no mark).  Nothing here changes the IR, the modes or the program. COMMENT
+MODULE LISTING =
+ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IR, DRIVER
+DEF
+  COMMENT the routines a dump shows whole: those of the last unit (the program, or the module compiled), with all every
+    routine, and the copies of the optimiser (the routines behind the lowered ones, X90) that a shown routine makes or
+    runs (a closure, the body of a loop, a task), and so on from the copies: the copies made for the calls of modules
+    among each other are no part of a program's dump COMMENT
+  PUB PROC shown_routines = (REF [] Instr instrs, [] Routine routines, INT lowered, INT user_base, BOOL all) [] BOOL:
+    BEGIN INT nr = UPB routines; [1 : nr] BOOL show;
+          FOR r TO nr DO show[r] := (r > lowered | all | all OR node OF routines[r] > user_base) OD;
+          BOOL more := TRUE;
+          WHILE more DO
+            more := FALSE;
+            FOR r TO nr DO
+              IF show[r] THEN
+                Routine rt = routines[r];
+                FOR i FROM first OF rt TO first OF rt + count OF rt - 1 DO
+                  INT op = op OF instrs[i];
+                  IF (op = io_closure OR op = io_dpar_for OR op = io_spawn | a OF instrs[i] > lowered | FALSE) THEN
+                    IF NOT show[a OF instrs[i]] THEN show[a OF instrs[i]] := more := TRUE FI
+                  FI
+                OD
+              FI
+            OD
+          OD;
+          show
+    END;
+  # the head line of routine r in a dump: its number, kind, name, place (pos: line:column), frame, parent, mode and age #
+  PUB PROC put_routine_head = (REF Dump out, INT r, Routine rt, INT lowered, STRING pos, ModeTable t, REF [] STRING symbols) VOID:
+    put_line (out, ("routine ", whole (r, 0), " ", routine_kind_name[kind OF rt], (sym OF rt > 0 | " " + symbols[sym OF rt] | ""), (r > lowered | " copied from" | " at"), " ", pos,
+                    ": ", whole (nparams OF rt, 0), " parameters, ", whole (nslots OF rt, 0), " slots, parent ", whole (parent OF rt, 0),
+                    (mode OF rt > 0 | ", " + spell_named (t, symbols, mode OF rt) | ""), (age_from OF rt > 0 | ", the age of routine " + whole (age_from OF rt, 0) | "")));
+  # a name for a line of the listing: a line end in it would end the line #
+  PROC one_line_name = (STRING s) STRING:
+    BEGIN [1 : (UPB s < LWB s | 0 | UPB s - LWB s + 1)] CHAR r; INT n := 0;
+          FOR k FROM LWB s TO UPB s DO r[n +:= 1] := (s[k] = REPR 10 OR s[k] = REPR 13 | " " | s[k]) OD;
+          r
+    END;
+
+  COMMENT the listing of the IR u, which the lowering made as u0 (u is u0 where optimised is FALSE), onto out.  all: every
+    routine whole, as pa68ir --all dumps them COMMENT
+  PUB PROC put_listing = (REF Dump out, Program p, ModeTable t, IrUnit u0, IrUnit u, BOOL all, BOOL optimised) VOID:
+    BEGIN [] Unit units = units OF p; [] TOKEN toks = tokens OF p; [] Node nodes = nodes OF p;
+          [] Routine routines = routines OF u; [] Routine routines0 = routines OF u0;
+          INT nu = UPB units, nn = UPB nodes, nt = UPB toks, nr = UPB routines, lowered = UPB routines0;
+          # (names for the dumper, made once: a value parameter is copied whole at every call of a program of the bootstrap compiler) #
+          REF [] Instr instr_name = HEAP [1 : UPB instrs OF u] Instr := instrs OF u;
+          REF [] INT extra_name = HEAP [1 : UPB extra OF u] INT := extra OF u;
+          REF [] STRING symr = HEAP [1 : UPB symbols OF p] STRING := symbols OF p;
+          INT user_base = (nu >= 1 | node_base OF units[nu] | 0);
+          [] BOOL show = shown_routines (instr_name, routines, lowered, user_base, all);
+
+          # ---- places: the unit and the line of a node, 0 where it has none ---- #
+          INT cached := 0;   # the unit of the token asked last: a token in its range is of it (unit_of_token's rule) #
+          PROC token_of = (INT node) INT: (node >= 1 AND node <= nn | BEGIN INT tk = tok OF nodes[node]; (tk >= 1 AND tk <= nt | tk | 0) END | 0);
+          PROC unit_of_node = (INT node) INT:
+            BEGIN INT tk = token_of (node);
+                  IF tk = 0 THEN 0
+                  ELIF (cached >= 1 | tk > token_base OF units[cached] AND tk <= token_base OF units[cached] + token_count OF units[cached] | FALSE) THEN cached
+                  ELSE INT k = unit_of_token (units, tk); (k >= 1 AND k <= nu | cached := k | 0)
+                  FI
+            END;
+          PROC line_of_node = (INT node) INT: (token_of (node) = 0 | 0 | line OF toks[token_of (node)]);
+          # line:column of a node, as the dump's head lines give it #
+          PROC pos = (INT node) STRING:
+            (token_of (node) = 0 | "?" | BEGIN TOKEN tt = toks[token_of (node)]; whole (line OF tt, 0) + ":" + whole (column OF tt, 0) END);
+
+          # ---- the texts of the units, read again where a line of one is shown first ---- #
+          [1 : nu] BOOL indexed; FOR k TO nu DO indexed[k] := FALSE OD;
+          [1 : nu] REF [] CHAR texts; [1 : nu] REF [] INT starts; [1 : nu] INT nlines, widths; [1 : nu] REF [] BOOL code, seen;
+          COMMENT the code lines of a Markdown document (D25), as the lexer reads it (fence_at, code_fence and skip_prose in
+            lexer.a68): a first line of three backquotes and markdown is prose; outside code a fence whose first word is
+            none, a68, algol68 or pa68 opens code from the next line, any other fence a block of another language up to
+            and with the next fence; inside code a fence closes it.  (The lexer passes over a fence inside a comment of
+            the code; a line of a forward run is shown by this rule, the line of an instruction always.) COMMENT
+          PROC classify = (INT k) VOID:
+            BEGIN REF [] CHAR tx = texts[k]; REF [] INT st = starts[k]; INT n = nlines[k]; REF [] BOOL c = code[k];
+                  PROC last_of = (INT l) INT: st[l + 1] - 2;
+                  PROC fence = (INT l) INT:   # the index behind the three backquotes of a fence line, 0 for none #
+                    BEGIN INT j := st[l], blanks := 0; INT e = last_of (l);
+                          WHILE (j <= e | tx[j] = " " AND blanks < 3 | FALSE) DO j +:= 1; blanks +:= 1 OD;
+                          (j + 2 <= e | (tx[j] = "`" AND tx[j + 1] = "`" AND tx[j + 2] = "`" | j + 3 | 0) | 0)
+                    END;
+                  PROC info = (INT l, INT f) STRING:   # the first word behind the backquotes #
+                    BEGIN INT e = last_of (l); INT a := f;
+                          WHILE (a <= e | tx[a] = " " OR tx[a] = REPR 9 OR tx[a] = REPR 13 | FALSE) DO a +:= 1 OD;
+                          INT b := a;
+                          WHILE (b <= e | (tx[b] >= "a" AND tx[b] <= "z") OR (tx[b] >= "A" AND tx[b] <= "Z") OR (tx[b] >= "0" AND tx[b] <= "9") | FALSE) DO b +:= 1 OD;
+                          [1 : b - a] CHAR w; FOR q FROM a TO b - 1 DO w[q - a + 1] := tx[q] OD;
+                          w
+                    END;
+                  PROC code_info = (STRING w) BOOL: w = "" OR w = "a68" OR w = "algol68" OR w = "pa68";
+                  FOR l TO n DO c[l] := FALSE OD;
+                  INT l := 1; BOOL inside := FALSE;
+                  IF n >= 1 THEN
+                    INT f = fence (1);
+                    IF f /= 0 THEN IF info (1, f) = "markdown" THEN l := 2 FI FI
+                  FI;
+                  WHILE l <= n DO
+                    INT f = fence (l);
+                    IF inside THEN (f /= 0 | inside := FALSE | c[l] := TRUE); l +:= 1
+                    ELIF f = 0 THEN l +:= 1
+                    ELIF code_info (info (l, f)) THEN inside := TRUE; l +:= 1
+                    ELSE l +:= 1; WHILE (l <= n | fence (l) = 0 | FALSE) DO l +:= 1 OD; l +:= 1
+                    FI
+                  OD
+            END;
+          PROC index_unit = (INT k) VOID:
+            IF NOT indexed[k] THEN
+              indexed[k] := TRUE;
+              STRING s = CASE read_text_file (name OF units[k]) IN (STRING x): x, (IOERROR e): "" ESAC;
+              INT n = (UPB s < LWB s | 0 | UPB s - LWB s + 1);
+              REF [] CHAR tx = HEAP [1 : n] CHAR; FOR q TO n DO tx[q] := s[LWB s + q - 1] OD;
+              INT newlines := 0; FOR q TO n DO IF tx[q] = REPR 10 THEN newlines +:= 1 FI OD;
+              INT lines = (n = 0 | 0 |: tx[n] = REPR 10 | newlines | newlines + 1);
+              REF [] INT st = HEAP [1 : lines + 1] INT; st[1] := 1; INT l := 1;
+              FOR q TO n DO IF tx[q] = REPR 10 THEN st[l +:= 1] := q + 1 FI OD;
+              IF l = lines THEN st[lines + 1] := n + 2 FI;   # (a last line without its line end) #
+              texts[k] := tx; starts[k] := st; nlines[k] := lines;
+              INT w := 1, m := lines; WHILE m >= 10 DO w +:= 1; m := m OVER 10 OD; widths[k] := w;
+              REF [] BOOL c = HEAP [1 : lines] BOOL, sn = HEAP [1 : lines] BOOL;
+              FOR q TO lines DO c[q] := TRUE; sn[q] := FALSE OD;
+              code[k] := c; seen[k] := sn;
+              STRING head = (k <= UPB heads OF p | (heads OF p)[k] | "");   # (a unit read from an interface: its header says whether its source was Markdown) #
+              IF (head = "" | FALSE | external_head (head)) THEN
+                IF head_field (head, "markdown") = "yes" THEN classify (k) FI
+              ELIF markdown_source (name OF units[k], tx) THEN classify (k)
+              FI
+            FI;
+          PROC is_code = (INT k, INT l) BOOL: (l >= 1 AND l <= nlines[k] | code[k][l] | FALSE);
+          # FILE:LINE[ again][ from routine N] | TEXT: line l of unit k, of the text of routine origin (0: the routine's own) #
+          PROC show_line = (INT k, INT l, INT origin) VOID:
+            BEGIN BOOL there = l >= 1 AND l <= nlines[k];
+                  put (out, (one_line_name (name OF units[k]), ":", whole (l, 0)));
+                  INT d := 1, m := l; WHILE m >= 10 DO d +:= 1; m := m OVER 10 OD;
+                  FOR q FROM d + 1 TO widths[k] DO put_char (out, " ") OD;
+                  IF (there | seen[k][l] | FALSE) THEN put (out, " again") FI;
+                  IF origin > 0 THEN put (out, (" from routine ", whole (origin, 0))) FI;
+                  put (out, " |");
+                  IF there THEN
+                    seen[k][l] := TRUE;
+                    REF [] CHAR tx = texts[k]; INT a = starts[k][l]; INT e := starts[k][l + 1] - 2;
+                    IF (e >= a | tx[e] = REPR 13 | FALSE) THEN e -:= 1 FI;   # (a line end of two characters) #
+                    IF e >= a THEN put_char (out, " "); FOR q FROM a TO e DO put_char (out, tx[q]) OD FI
+                  FI;
+                  put_char (out, newline_char)
+            END;
+
+          # ---- whose text: the routine of the lowered IR that alone has an instruction of the node (optimised only) ---- #
+          REF [] INT home = HEAP [1 : (optimised | nn | 0)] INT;
+          IF optimised THEN
+            FOR n TO nn DO home[n] := 0 OD;
+            [] Instr instrs0 = instrs OF u0;
+            FOR r TO lowered DO
+              Routine rt = routines0[r];
+              FOR i FROM first OF rt TO first OF rt + count OF rt - 1 DO
+                INT n = node OF instrs0[i];
+                IF n >= 1 AND n <= nn THEN home[n] := (home[n] = 0 OR home[n] = r | r | -1) FI
+              OD
+            OD
+          FI;
+          # the routine whose text routine r is: itself, or for a copy (X84) the lowered routine of its node #
+          PROC text_routine = (INT r) INT:
+            IF r <= lowered THEN r
+            ELSE INT nd = node OF routines[r]; INT found := 0;
+                 FOR q TO lowered WHILE found = 0 DO IF nd > 0 AND node OF routines0[q] = nd THEN found := q FI OD;
+                 found
+            FI;
+          PROC origin_of = (INT node, INT own) INT:
+            (NOT optimised | 0 |: node < 1 OR node > nn | 0 | BEGIN INT h = home[node]; (h > 0 AND h /= own | h | 0) END);
+
+          # ---- per routine: the furthest line shown of a unit and a text ---- #
+          INT fcap := 8, nf := 0; REF [] INT f_unit := HEAP [1 : fcap] INT, f_origin := HEAP [1 : fcap] INT, f_far := HEAP [1 : fcap] INT;
+          PROC far_index = (INT k, INT origin) INT:
+            BEGIN INT found := 0; FOR q TO nf WHILE found = 0 DO IF f_unit[q] = k AND f_origin[q] = origin THEN found := q FI OD; found END;
+          PROC set_far = (INT k, INT origin, INT l) VOID:
+            BEGIN INT q = far_index (k, origin);
+                  IF q > 0 THEN (l > f_far[q] | f_far[q] := l)
+                  ELSE IF nf = fcap THEN
+                         REF [] INT a = HEAP [1 : 2 * fcap] INT, b = HEAP [1 : 2 * fcap] INT, c = HEAP [1 : 2 * fcap] INT;
+                         FOR x TO nf DO a[x] := f_unit[x]; b[x] := f_origin[x]; c[x] := f_far[x] OD;
+                         f_unit := a; f_origin := b; f_far := c; fcap *:= 2
+                       FI;
+                       nf +:= 1; f_unit[nf] := k; f_origin[nf] := origin; f_far[nf] := l
+                  FI
+            END;
+
+          STRING program = (nu >= 1 | one_line_name (name OF units[nu]) | "?");
+          put_line (out, ("# the IR of ", program, (optimised | " after the optimiser" | " as the lowering made it"), ", each source line before the instructions made from it (doc/ir.md, The listing)"));
+          put_line (out, "# a source line is FILE:LINE | TEXT; again: the line was shown before; from routine N: the text of routine N, which the optimiser put here");
+          FOR r TO nr DO
+            IF show[r] THEN
+              Routine rt = routines[r];
+              put_char (out, newline_char);
+              put_routine_head (out, r, rt, lowered, pos (node OF rt), t, symr);
+              INT own = text_routine (r);
+              nf := 0; INT last_unit := 0, last_line := 0, last_origin := -1;
+              BEGIN INT k = unit_of_node (node OF rt);   # the head of the routine's text leads to its first line #
+                    IF k > 0 THEN set_far (k, 0, line_of_node (node OF rt) - 1) FI
+              END;
+              FOR i FROM first OF rt TO first OF rt + count OF rt - 1 DO
+                INT n = node OF instr_name[i]; INT k = unit_of_node (n);
+                IF k > 0 THEN
+                  INT l = line_of_node (n), o = origin_of (n, own);
+                  IF k /= last_unit OR l /= last_line OR o /= last_origin THEN
+                    index_unit (k);
+                    INT q = far_index (k, o);
+                    IF (q > 0 | l > f_far[q] | FALSE) THEN
+                      FOR m FROM f_far[q] + 1 TO l DO IF is_code (k, m) OR m = l THEN show_line (k, m, o) FI OD
+                    ELSE show_line (k, l, o)
+                    FI;
+                    set_far (k, o, l);
+                    last_unit := k; last_line := l; last_origin := o
+                  FI
+                FI;
+                put_line (out, ("  ", dump_instr (instr_name, extra_name, t, symr, i)))
+              OD
+            FI
+          OD;
+
+          # ---- the routines the compilation needs that the dump does not show: a line each ---- #
+          [] BOOL needed = needed_routines (instrs OF u, routines, extra OF u, FALSE, kept OF u);
+          INT left := 0; FOR r TO nr DO IF needed[r] AND NOT show[r] THEN left +:= 1 FI OD;
+          IF left > 0 THEN
+            put_char (out, newline_char);
+            put_line (out, ("# ", whole (left, 0), " routines of the units before it that the compilation needs, a line each (pa68ir --source --all lists them whole):"));
+            FOR r TO nr DO
+              IF needed[r] AND NOT show[r] THEN
+                Routine rt = routines[r]; INT k = unit_of_node (node OF rt);
+                put_line (out, ("# routine ", whole (r, 0), " ", routine_kind_name[kind OF rt], (sym OF rt > 0 | " " + symr[sym OF rt] | ""), (r > lowered | " copied from " | " at "),
+                                (k > 0 | one_line_name (name OF units[k]) + ":" | ""), pos (node OF rt), ": ", whole (count OF rt, 0), " instructions"))
+              FI
+            OD
+          FI
+    END;
+  SKIP
+FED

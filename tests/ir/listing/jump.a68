@@ -1,0 +1,11 @@
+COMMENT The IR listing (X175): a jump back to a label.  What the label's clause makes stands under its lines in the
+  order of the IR; the jump's line is followed by the lines behind it COMMENT
+BEGIN
+  INT n := 0;
+  BEGIN
+  top:
+    n +:= 1;
+    IF n < 3 THEN GOTO top FI
+  END;
+  print ((whole (n, 0), new_line))
+END

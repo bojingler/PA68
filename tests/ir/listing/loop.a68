@@ -1,0 +1,18 @@
+COMMENT The IR listing (X175): a loop, a routine with a routine inside, comments and blank lines between the
+  statements.  Every source line stands before the instructions made from it; a line shown before is marked
+  again (the loop's head, where its control is tested once more) COMMENT
+BEGIN
+  # the sum of the squares #
+  INT total := 0;
+
+  FOR i TO 5 DO
+    total +:= i * i
+  OD;
+
+  # a routine with a routine inside #
+  PROC scaled = (INT x) INT:
+    BEGIN PROC twice = (INT y) INT: 2 * y;
+          twice (x) + 1
+    END;
+  print ((whole (scaled (total), 0), new_line))
+END

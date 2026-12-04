@@ -354,7 +354,13 @@ DEF
                   IF (UPB a >= UPB nm | a[1 : UPB nm] = nm | FALSE) THEN taken := TRUE; (act OF o) (a[UPB nm + 1 : UPB a]) FI
                 ESAC
               OD;
-              IF NOT taken THEN IF switch_like (a) THEN refuse_switch (tool, a) FI FI
+              # (X175) a switch that carries its value behind = (--ir-listing=FILE), written without the =, needs a value #
+              BOOL bare := FALSE;
+              FOR q FROM LWB table TO UPB table WHILE NOT taken AND NOT bare DO
+                Option o = table[q]; STRING nm = name OF o;
+                IF kind OF o = opt_prefix THEN bare := (UPB nm >= 2 | nm[UPB nm] = "=" AND a = nm[1 : UPB nm - 1] | FALSE) FI
+              OD;
+              IF NOT taken THEN IF switch_like (a) THEN (bare | refuse_valueless (tool, a) | refuse_switch (tool, a)) FI FI
             FI;
             IF NOT taken THEN IF operand (a) THEN ended := TRUE FI FI;
             k +:= 1

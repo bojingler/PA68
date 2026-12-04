@@ -46,11 +46,8 @@ decision D105; the packages of 0.1.0 to 0.3.0 need x86-64-v3, the level the buil
 ### Release 0.5.0 (next)
 
 - Release 0.4.0 is made and published (2026-12-01; `CHANGELOG.md` has its changes). 0.5.0 ships the reference
-  interpreter and the interactive engine that PA/68 builds (X174, D108); still to come: the IR listing (below), the
-  OpenCL and CUDA backends and the scheduler for one device (the item of `VEC` below).
-- The IR listing (D109): `pa68c --ir-listing=FILE` writes, beside what the compilation writes, the IR it compiles (after
-  the optimiser with `--opt`) routine by routine, every source line before the instructions made from it; `pa68ir
-  --source` prints it. Nothing is written without the switch; the preludes' routines a line each; modes in full.
+  interpreter and the interactive engine that PA/68 builds (X174, D108) and the IR listing (X175a, D109); still to
+  come: the OpenCL and CUDA backends and the scheduler for one device (the item of `VEC` below).
 - The pages that `establish` is given wait for the owner's reading (`spec/manifest.md` names them until then).
 - The cost checks `simdcost` and `readycost` time a pinned program against bounds close to their quiet figures and
   fail under a validation's other lanes (a validation is then completed by running them alone and the rest of their
@@ -279,6 +276,8 @@ One to three lines each, what is open and where its details are. What has been d
   passes in a check can end with `resource exhaustion` by hand; whether a compiled program should ask for its stack is
   open. Only the README's and `doc/options.md`'s command lines are run by the checks.
 - `tests/tools/repl-check.py` given one `.in` file where it wants a directory runs nothing and ends with 0.
+- The IR listing (`--ir-listing`, D109) is not offered by a session (`pa68i`), which compiles every input with the
+  whole session again.
 - `check-lib` and `check-opt` have not been read line by line for their time.
 - The skill (`skills/pa68`): what it shows is held to the engines by `make check-skill`, what it says in prose is not;
   it reaches a program's command line through the GNU compatibility prelude.

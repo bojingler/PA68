@@ -78,6 +78,18 @@ refused with status 2; `doc/options.md` has them all):
 - `--prelude FILE`, any number of times: a module the program uses, given (then it is not looked for).
 - `--standard FILE`: the standard environment, where it is not the installation's; a packet of the standard
   environment given with `--prelude` is refused (`E-MOD-16`).
+- `--ir-listing=FILE` (the compiler and its wrappers): the intermediate representation the compilation compiles,
+  written to FILE with every source line before the instructions made from it, after the optimiser where `--opt` is
+  given; a line the optimiser brought from another routine (a routine put in place of its call) is marked `from
+  routine N`. `pa68ir --source FILE` prints the same.
+
+```sh run
+"$PA68"/pa68nc --opt --ir-listing=hello.lst hello.a68 -o hello
+grep '^hello.a68:2 ' hello.lst
+```
+```output
+hello.a68:2 |   print (("Hello, world", newline))
+```
 
 A session keeps what earlier inputs declared and shows the value of a unit:
 

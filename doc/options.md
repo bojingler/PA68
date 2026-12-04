@@ -21,8 +21,9 @@ last section are run there as they stand: when a driver gains a switch, this fil
   the tool behind them.
 - An argument written as a switch (a dash and more) that the tool does not take is refused: one line on the
   standard error that names it, status 2 (`pa68c: unknown switch --optimise (pa68c --help lists the
-  switches)`). So is a switch that needs a value and stands last. A lone `--` ends the switches: what follows
-  is a file, also where its name begins with a dash.
+  switches)`). So is a switch that needs a value and stands last, and one that carries its value behind an
+  equals sign written without it (`pa68c --cpu`, `pa68c --ir-listing`: "the switch --cpu needs a value"; X175). A
+  lone `--` ends the switches: what follows is a file, also where its name begins with a dash.
 - Any other argument is an operand: the program for `pa68c` (one a compilation: a second one is refused), a
   file to dump for each of the dumping tools, the program and then its arguments for the engines. A tool that
   needs a file and is given none prints its usage line and ends with status 2.
@@ -59,6 +60,8 @@ The compiler is `pa68c`; `pa68run` is the reference interpreter (engine E1), `pa
 | `--more=TEXT` | | | x | | | | | | | | |
 | `--count` | | | | x | x | x | x | x | | x | x |
 | `--all` | | | | x | | | | | | | |
+| `--ir-listing=FILE` | x | | | | | | | | | | |
+| `--source` | | | | x | | | | | | | |
 | `--version` | x | x | x | x | x | x | x | x | x | x | x |
 | `--help` | x | x | x | x | x | x | x | x | x | x | x |
 
@@ -157,6 +160,14 @@ The three tools of the bootstrap base read their arguments themselves:
 - `--target=TRIPLE` names the target of native text. Known: `x86_64-linux-gnu`, which is the default.
 - The dumping tools write their dump to the standard output; `--count` writes one line of counts instead, and
   `--all` (`pa68ir`) dumps the routines of the preludes too, which are otherwise only counted.
+- `--ir-listing=FILE` (the compiler, and the wrappers `pa68nc` and `pa68cc`, which hand it on) writes the listing of
+  the intermediate representation the compilation compiles into FILE, beside the text of `-o`: after the optimiser
+  where `--opt` is given (with the tuning of `cpu.tune` where a wrapper reads one), as the lowering made it otherwise
+  (decision D109; `doc/ir.md`, "The listing"). It is the dump of `pa68ir` with every source line before the
+  instructions made from it, the routines of the units given before the program that the compilation needs a line
+  each. No listing is written without the switch, nor where the compilation is refused; the switch needs a file,
+  and one that is not the text of `-o`. `pa68ir --source FILE` prints the same listing on the standard output
+  (`--all`: every routine whole; `--count` wins over it).
 
 ## The checks
 
@@ -385,5 +396,9 @@ echo 'BEGIN print (("Hello, world", newline)) END' > hello.a68
 ../build/stage0/pa68nrun --opt hello.a68
 ../build/stage0/pa68jrun hello.a68
 ../build/stage0/pa68ir --opt --count hello.a68
+../build/stage0/pa68c --opt --ir-listing=hello.lst hello.a68 -o hello.s
+../build/stage0/pa68nc --ir-listing=hello.lst hello.a68 -o hello && grep -c '^hello.a68:1 ' hello.lst
+../build/stage0/pa68cc --ir-listing=hello_c.lst hello.a68 -o hello_c && cmp hello.lst hello_c.lst
+../build/stage0/pa68ir --source --opt hello.a68
 PA68_WORKERS=4 PA68_GC=verbose ./hello
 ```

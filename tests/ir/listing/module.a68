@@ -1,0 +1,8 @@
+COMMENT The IR listing (X175) of a program that uses a module given with --prelude (tests/mod/inc/distant.a68): the
+  module's routine is a summary line, and after the optimiser its text stands in the program, under the line of
+  the module's file, marked from its routine COMMENT
+ACCESS DISTANT
+BEGIN
+  INT k := far (20);
+  print ((whole (far (k), 0), new_line))
+END

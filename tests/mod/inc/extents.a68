@@ -1,0 +1,6 @@
+COMMENT a module of the test tests/ir/listing/bounds.a68: a mode whose bound is lowered where the mode is applied,
+  on the fourth line as the program's application is COMMENT
+MODULE EXTENTS =
+DEF PUB INT n = 3; PUB MODE Row = [1 : n + 1] INT;
+  SKIP
+FED
