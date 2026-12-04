@@ -7,6 +7,15 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-04
 
+- **X178a**: the timing judge of separate compilation (`check-septime`) moves all the code through C: every routine
+  and thunk of the program's text by 16 bytes a step, behind the head of the text and every alignment of 32 or 64
+  bytes the C compiler made, the modules' code likewise, and it checks that every routine of the program has moved.
+  The 3.8 % by which `mapper` compiled whole ran faster through C with `--opt` (D107) was where its hottest code lay,
+  the same code whole and separately: the grid before moved the program's routine alone, and the thunk of the
+  parallel loop, which the C compiler puts in front of it, stayed at one place in each program. Now the eight
+  workloads through C are within 1.1 % either way, with `--opt` and without (`mapper` 0.998). Link-time optimisation
+  of the separately compiled objects was measured and is not taken: no workload ran faster than compiled whole, two
+  ran 2.9 and 3.6 % slower, and `pa68cc` took half again as long.
 - **X175a**: the IR listing (decision D109; `doc/ir.md`, "The listing"). `pa68c --ir-listing=FILE` writes the IR a
   compilation compiles into FILE beside its text (after the optimiser with `--opt`; the wrappers hand the switch on),
   `pa68ir --source` prints it: the dump of `pa68ir` line for line with every source line before the instructions made
