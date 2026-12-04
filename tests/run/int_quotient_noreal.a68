@@ -1,0 +1,7 @@
+COMMENT int_quotient_noreal - without the real check the real quotient of two integers by zero is an infinity of the
+  dividend sign (doc/floating.md), on every engine; the reference interpreter failed whatever the checks (X183) COMMENT
+PR check no-real PR
+BEGIN INT n := 7, m := -7, z := 0;
+      REAL p = n / z, q = m / z;
+      print ((p > max_real, " ", q < -max_real, new_line))
+END

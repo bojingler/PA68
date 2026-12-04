@@ -1,0 +1,8 @@
+COMMENT fail_long_over_least - the least LONG INT OVER -1 under the overflow check: "integral overflow in OVER" on
+  every engine (both reference interpreters wrapped it without a word: X183) COMMENT
+PR check overflow PR
+BEGIN
+  LONG INT least := -long_max_int - LONG 1, d := -LONG 1;
+  print ((whole (least OVER LONG 2, 0), " ", whole (least MOD d, 0), new_line));
+  print ((whole (least OVER d, 0), new_line))
+END

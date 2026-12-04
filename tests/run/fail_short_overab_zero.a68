@@ -1,0 +1,6 @@
+COMMENT fail_short_overab_zero - %:= of a SHORT SHORT SHORT INT by zero, "integral division by zero", on every engine
+  (X183) COMMENT
+BEGIN SHORT SHORT SHORT INT i := SHORT SHORT SHORT 7;
+      i %:= SHORT SHORT SHORT 2; print ((whole (i, 0), new_line));
+      i %:= SHORT SHORT SHORT 0; print ((whole (i, 0), new_line))
+END

@@ -1,0 +1,1 @@
+fail_long_mod_zero.a68:5:24: error F-division-by-zero: modulo by zero in task main

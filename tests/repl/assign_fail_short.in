@@ -1,0 +1,13 @@
+SHORT INT a := short_max_int
+a +:= SHORT 1
+a
+SHORT SHORT INT b := -short_short_max_int - SHORT SHORT 1
+b -:= SHORT SHORT 1
+b
+SHORT SHORT SHORT INT c := short_short_short_max_int
+c *:= SHORT SHORT SHORT 2
+c
+c %:= SHORT SHORT SHORT 0
+c
+c %*:= SHORT SHORT SHORT 0
+c

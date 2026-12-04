@@ -1,0 +1,19 @@
+COMMENT over_least_wrap - without the overflow check the least value of every integral size OVER -1 wraps to itself
+  and MOD -1 is 0 (D27), also through %:= and %*:= (X183: the reference interpreter's first stage, the only one that
+  had no word for it under the check, wrapped so too) COMMENT
+PR check no-overflow PR
+BEGIN
+  INT i := -max_int - 1;
+  print ((whole (i OVER -1, 0), " ", whole (i MOD -1, 0), new_line));
+  i %:= -1; print ((whole (i, 0), " ")); i %*:= -1; print ((whole (i, 0), new_line));
+  LONG INT l := -long_max_int - LONG 1;
+  print ((whole (l OVER -LONG 1, 0), " ", whole (l MOD -LONG 1, 0), new_line));
+  l %:= -LONG 1; print ((whole (l, 0), " ")); l %*:= -LONG 1; print ((whole (l, 0), new_line));
+  SHORT INT s := -short_max_int - SHORT 1;
+  print ((whole (s OVER -SHORT 1, 0), " ", whole (s MOD -SHORT 1, 0), new_line));
+  s %:= -SHORT 1; print ((whole (s, 0), new_line));
+  SHORT SHORT INT ss := -short_short_max_int - SHORT SHORT 1;
+  print ((whole (ss OVER -SHORT SHORT 1, 0), new_line));
+  SHORT SHORT SHORT INT sss := -short_short_short_max_int - SHORT SHORT SHORT 1;
+  print ((whole (sss OVER -SHORT SHORT SHORT 1, 0), new_line))
+END

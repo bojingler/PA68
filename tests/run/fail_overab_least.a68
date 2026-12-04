@@ -1,0 +1,10 @@
+COMMENT fail_overab_least - %:= by -1 of the least INT under the overflow check: the failure of its OVER, "integral
+  overflow in OVER", on every engine, and the name is not assigned (X183) COMMENT
+PR check overflow PR
+BEGIN
+  INT least := -max_int - 1;
+  least %*:= -1; print ((whole (least, 0), new_line));
+  least := -max_int - 1;
+  least %:= -1;
+  print ((whole (least, 0), new_line))
+END

@@ -1,0 +1,19 @@
+PR check no-overflow, no-real PR
+INT i := max_int
+i +:= 1
+i
+SHORT INT a := short_max_int
+a +:= SHORT 1
+a
+SHORT SHORT SHORT INT c := short_short_short_max_int
+c *:= SHORT SHORT SHORT 2
+c
+LONG INT d := long_max_int
+d +:= LONG 1
+d
+SHORT REAL y := short_max_real
+y *:= SHORT 2.0
+y
+REAL x := 1.0
+x /:= 0.0
+x

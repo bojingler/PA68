@@ -1,0 +1,6 @@
+COMMENT fail_int_quotient_zero - the real quotient of two integers (RR 10.2.3.3.j) by zero under the real check is a real
+  division by zero on every engine; the reference interpreter said "division by zero" (X183) COMMENT
+BEGIN INT n := 7, z := 0;
+      print ((fixed (n / 2, 0, 1), new_line));
+      print ((fixed (n / z, 0, 1), new_line))
+END

@@ -7,6 +7,15 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-04
 
+- **X183a**: a failing assigning operator leaves its name as it was on the reference interpreter too (`i +:= 1` beyond
+  `max int` under the overflow check, a narrowed `+:=` of a `SHORT` size, `*:=` of a `SHORT REAL` that overflows, of
+  every integral size and through a subscript or a field): the interpreter assigned the wrapped or rounded value
+  before the failure, which a session's next input then read, where the compiled engines keep the old value. And its
+  words for a division by zero are the compiled engines': `%:=` "integral division by zero", `%*:=` and `MOD` of a
+  `LONG INT` "modulo by zero"; the real quotient of two integers (`/`) by zero is a real division, "real division by
+  zero" under the real check and an infinity without it (the interpreter failed whatever the checks). The least `INT`
+  or `LONG INT` `OVER -1` (and `%:=` by -1) under the overflow check is "integral overflow in OVER" on every engine
+  (the interpreters wrapped it, or said that the result does not fit its size).
 - **X182**: `listcost-check` (in `check-ir`) no longer fails under a validation's load: it took the least time of a
   compilation with the listing and the least of one without it, each over its rounds, so the two were measured at other
   moments (the module case read 1.13 s against 0.70, 1.63 against a bound of 1.5, in a repository validation, and passed

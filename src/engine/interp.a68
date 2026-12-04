@@ -2262,9 +2262,18 @@ DEF
     COMMENT integral arithmetic: the host's LONG INT wraps (D27 holds for PA/68 hosts, ga68 wraps too), so the
       wrapped result is the value; the overflow check (O-4.1) reports the wrap as a failure COMMENT
     BOOL overflowed := FALSE;
+    { (X183) whether the overflow check and the real check hold for the code that runs: a failing operation of an
+      assigning operator then leaves its name as it was (the failure is raised by hole, from the flags) }
+    PROC overflow_on = (INT node) BOOL: check_overflow;
+    PROC real_on = (INT node) BOOL: check_real;
     COMMENT OVER and MOD by -1 never reach the host's division: min int OVER -1 wraps to min int (D27) and
-      the machine instruction would trap COMMENT
-    PROC over_wrapped = (LONG INT a, LONG INT b) LONG INT: (b = LENG (-1) | -a | a OVER b);
+      the machine instruction would trap.  (X183) That quotient is the one that overflows: under the check it is the
+      failure "integral overflow in OVER" (hole raises it from the flag), as on the compiled engines COMMENT
+    PROC over_wrapped = (LONG INT a, LONG INT b) LONG INT:
+      IF b /= LENG (-1) THEN a OVER b
+      ELIF a = -max_long - LENG 1 THEN overflowed := TRUE; a
+      ELSE -a
+      FI;
     PROC mod_wrapped = (LONG INT a, LONG INT b) LONG INT: (b = LENG (-1) | LENG 0 | a MOD b);
     # the operator a failing integral hole stands for, spelled as the C backend spells it #
     PROC overflow_symbol = (STRING name) STRING:
@@ -2399,7 +2408,7 @@ DEF
     PROC hole_int_mod = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN IF int_of (a2) = LENG 0 THEN fail (task, "division by zero", node, "modulo by zero"); set := FALSE ELSE r := mod_wrapped (int_of (a1), int_of (a2)) FI END;
     PROC hole_int_div = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
-      BEGIN IF int_of (a2) = LENG 0 THEN fail (task, "division by zero", node, "division by zero"); set := FALSE ELSE r := r_div (lr, real_of (a1), real_of (a2)) FI END;
+      BEGIN IF (int_of (a2) = LENG 0 | real_on (node) | FALSE) THEN fail (task, "division by zero", node, "real division by zero"); set := FALSE ELSE r := r_div (lr, real_of (a1), real_of (a2)) FI END;   # (X183) #
     PROC hole_int_pow = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN
         IF int_of (a2) < LENG 0 THEN fail (task, "integral overflow", node, "negative exponent"); set := FALSE
@@ -2438,8 +2447,12 @@ DEF
         REF Cell cell = cell_of (a1);
         IF cell IS nil_cell THEN fail (task, "nil dereference", node, "assignation to NIL"); set := FALSE
         ELSE LONG INT x = int_of (v OF cell), y = int_of (a2);
-             IF variant >= 4 AND y = LENG 0 THEN fail (task, "division by zero", node, "division by zero"); set := FALSE   # overab, modab #
-             ELSE v OF cell := fit (child (t, canonical_of (m), 1), CASE variant IN add_checked (x, y), sub_checked (x, y), mul_checked (x, y), over_wrapped (x, y), mod_wrapped (x, y) ESAC); r := a1
+             IF variant >= 4 AND y = LENG 0 THEN   # overab, modab: the words of the compiled engines (X183) #
+               fail (task, "division by zero", node, (variant = 4 | "integral division by zero" | "modulo by zero")); set := FALSE
+             ELSE Value sum = fit (child (t, canonical_of (m), 1), CASE variant IN add_checked (x, y), sub_checked (x, y), mul_checked (x, y), over_wrapped (x, y), mod_wrapped (x, y) ESAC);
+                  { (X183) a wrap or a narrowing under the check is the failure: the name keeps its value }
+                  IF (overflowed OR narrowed | NOT overflow_on (node) | TRUE) THEN v OF cell := sum FI;
+                  r := a1
              FI
         FI
       END;
@@ -2493,7 +2506,9 @@ DEF
              IF k = 4 AND check_real AND y = LONG 0.0 THEN fail (task, "division by zero", node, "real division by zero"); set := FALSE
              ELSE BOOL lm = long_hole (rm); LONG REAL res = CASE k IN r_add (lm, x, y), r_sub (lm, x, y), r_mul (lm, x, y), r_div (lm, x, y) ESAC;
                   IF check_real AND res - res /= LONG 0.0 THEN fail (task, "real exception", node, (res /= res | "invalid real operation" | "real overflow")); set := FALSE
-                  ELSE v OF cell := fit (rm, res) FI
+                  ELSE Value rounded = fit (rm, res);   { (X183) a short real the value overflows: under the check the failure, and the name keeps its value }
+                       IF (real_overflowed | NOT real_on (node) | TRUE) THEN v OF cell := rounded FI
+                  FI
              FI;
              r := a1
         FI
@@ -3046,16 +3061,23 @@ DEF
     PROC hole_wide = (REF Task task, INT node, INT code, Value a1, Value a2, REF BOOL set) Value:
       BEGIN Wide x = wide_of (a1), y = wide_of (a2); BOOL ovf := FALSE;
             PROC failed = (STRING class, STRING msg) Value: BEGIN fail (task, class, node, msg); set := FALSE; undefined END;
-            PROC wide_assign = (PROC (Wide, Wide) Wide f, BOOL division) Value:   # the name a1 f:= y, yielding the name #
+            { (X183) the least value OVER -1 wraps to itself and overflows: wide_neg marks it (the failure under the check) }
+            PROC over_by = (Wide p, Wide q) Wide: (wide_compare (q, wide_of_long (LENG (-1))) = 0 | wide_neg (p, ovf) | wide_over (p, q));
+            { the name a1 f:= y, yielding the name; division: 0 none, 1 OVER, 2 MOD (whose zero divisor is a failure with the
+              compiled engines' words, X183).  A wrap under the check is the failure (hole raises it): the name keeps its value }
+            PROC wide_assign = (PROC (Wide, Wide) Wide f, INT division) Value:
               BEGIN REF Cell cell = cell_of (a1);
                     IF cell IS nil_cell THEN failed ("nil dereference", "assignation to NIL")
-                    ELIF division AND wide_is_zero (y) THEN failed ("division by zero", "division by zero")
-                    ELSE v OF cell := boxed_wide (f (wide_of (v OF cell), y)); a1 FI
+                    ELIF (division = 0 | FALSE | wide_is_zero (y)) THEN failed ("division by zero", (division = 1 | "integral division by zero" | "modulo by zero"))
+                    ELSE Wide w = f (wide_of (v OF cell), y);
+                         IF (ovf | NOT overflow_on (node) | TRUE) THEN v OF cell := boxed_wide (w) FI;
+                         a1
+                    FI
               END;
             Value res = CASE wide_index[code] IN
               boxed_wide (wide_add (x, y, ovf)), boxed_wide (wide_sub (x, y, ovf)), boxed_wide (wide_mul (x, y, ovf)),   # int plus minus times #
-              (wide_is_zero (y) | failed ("division by zero", "integral division by zero") | boxed_wide (wide_over (x, y))),  # int over #
-              (wide_is_zero (y) | failed ("division by zero", "integral division by zero") | boxed_wide (wide_mod (x, y))),   # int mod #
+              (wide_is_zero (y) | failed ("division by zero", "integral division by zero") | boxed_wide (over_by (x, y))),    # int over #
+              (wide_is_zero (y) | failed ("division by zero", "modulo by zero") | boxed_wide (wide_mod (x, y))),              # int mod (X183: the compiled engines' words) #
               IF int_of (a2) < LENG 0 THEN failed ("integral overflow", "negative exponent")                  # int pow #
               ELSE Wide pw := wide_of_long (LENG 1); TO SHORTEN int_of (a2) DO pw := wide_mul (pw, x, ovf) OD; boxed_wide (pw) FI,
               wide_compare (x, y) = 0, wide_compare (x, y) /= 0, wide_compare (x, y) < 0,                     # int eq ne lt #
@@ -3063,10 +3085,10 @@ DEF
               boxed_wide (wide_neg (x, ovf)), boxed_wide (wide_abs (x, ovf)),                                   # int neg abs #
               boxed_wide (x), boxed_wide (x), boxed_wide (x), boxed_wide (x),                                 # int id bin leng shorten #
               LENG wide_sign (x), wide_odd (x),                                                               # int sign odd #
-              wide_assign ((Wide p, Wide q) Wide: wide_add (p, q, ovf), FALSE),                               # int plusab #
-              wide_assign ((Wide p, Wide q) Wide: wide_sub (p, q, ovf), FALSE),                               # int minusab #
-              wide_assign ((Wide p, Wide q) Wide: wide_mul (p, q, ovf), FALSE),                               # int timesab #
-              wide_assign (wide_over, TRUE), wide_assign (wide_mod, TRUE),                                    # int overab modab #
+              wide_assign ((Wide p, Wide q) Wide: wide_add (p, q, ovf), 0),                                   # int plusab #
+              wide_assign ((Wide p, Wide q) Wide: wide_sub (p, q, ovf), 0),                                   # int minusab #
+              wide_assign ((Wide p, Wide q) Wide: wide_mul (p, q, ovf), 0),                                   # int timesab #
+              wide_assign (over_by, 1), wide_assign (wide_mod, 2),                                            # int overab modab #
               boxed_wide (wide_and (x, y)), boxed_wide (wide_or (x, y)), boxed_wide (wide_xor (x, y)), boxed_wide (wide_not (x)),   # bits and or xor not #
               wide_compare_unsigned (x, y) = 0, wide_compare_unsigned (x, y) /= 0,                            # bits eq ne #
               wide_compare_unsigned (wide_or (x, y), y) = 0,                                                  # bits le: the subset relation of RR 10.2.3.8 #

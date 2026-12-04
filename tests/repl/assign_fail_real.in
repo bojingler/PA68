@@ -1,0 +1,12 @@
+REAL x := 1.0
+x /:= 0.0
+x
+SHORT REAL y := short_max_real
+y *:= SHORT 2.0
+y
+LONG REAL z := LONG 1.0
+z /:= LONG 0.0
+z
+COMPL w := 1.0 I 1.0
+w /:= 0.0 I 0.0
+w

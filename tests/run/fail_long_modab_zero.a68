@@ -1,0 +1,5 @@
+COMMENT fail_long_modab_zero - %*:= of a LONG INT by zero, "modulo by zero", on every engine (X183) COMMENT
+BEGIN LONG INT i := LONG 7;
+      i %*:= LONG 4; print ((whole (i, 0), new_line));
+      i %*:= LONG 0; print ((whole (i, 0), new_line))
+END

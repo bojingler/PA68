@@ -1,0 +1,12 @@
+LONG INT d := long_max_int
+d +:= LONG 1
+d
+d *:= LONG 2
+d
+d %:= LONG 0
+d
+d %*:= LONG 0
+d
+LONG LONG INT e := long_long_max_int
+e +:= LONG LONG 1
+e

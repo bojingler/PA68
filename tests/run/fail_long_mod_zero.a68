@@ -1,0 +1,6 @@
+COMMENT fail_long_mod_zero - MOD of a LONG INT by zero, "modulo by zero", on every engine; the reference interpreter said
+  "integral division by zero" (X183) COMMENT
+BEGIN LONG INT i := LONG 7, z := LONG 0;
+      print ((whole (i MOD LONG 4, 0), new_line));
+      print ((whole (i MOD z, 0), new_line))
+END

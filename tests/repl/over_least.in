@@ -1,0 +1,14 @@
+INT i := -max_int - 1
+i %:= -1
+i
+i OVER -1
+LONG INT d := -long_max_int - LONG 1
+d %:= -LONG 1
+d
+d OVER -LONG 1
+PR check no-overflow PR
+i %:= -1
+i
+d %:= -LONG 1
+d
+i OVER -1

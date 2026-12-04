@@ -1,0 +1,1 @@
+fail_long_overab_zero.a68:4:9: error F-division-by-zero: integral division by zero in task main

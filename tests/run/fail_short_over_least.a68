@@ -1,0 +1,8 @@
+COMMENT fail_short_over_least - the least SHORT INT OVER -1 under the overflow check: the quotient does not fit its size,
+  on every engine (X183: the sizes of the platform word and the long one fail in OVER itself) COMMENT
+PR check overflow PR
+BEGIN
+  SHORT INT least := -short_max_int - SHORT 1, d := -SHORT 1;
+  print ((whole (least OVER SHORT 2, 0), " ", whole (least MOD d, 0), new_line));
+  print ((whole (least OVER d, 0), new_line))
+END

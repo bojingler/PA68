@@ -1,0 +1,10 @@
+COMMENT fail_over_least - the least INT OVER -1 is the one quotient beyond INT: under the overflow check, which the
+  pragmat switches on for every engine, it is "integral overflow in OVER" on every engine (D27; the reference
+  interpreter wrapped without a word at the first stage and said "the result does not fit its size" at the
+  second: X183) COMMENT
+PR check overflow PR
+BEGIN
+  INT least := -max_int - 1, d := -1;
+  print ((whole (least OVER 2, 0), " ", whole (least MOD d, 0), new_line));
+  print ((whole (least OVER d, 0), new_line))
+END

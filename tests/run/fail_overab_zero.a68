@@ -1,0 +1,6 @@
+COMMENT fail_overab_zero - %:= by zero is the failure of OVER by zero, "integral division by zero", on every engine; the
+  reference interpreter said "division by zero" (X183) COMMENT
+BEGIN INT i := 7;
+      i %:= 2; print ((whole (i, 0), new_line));
+      i %:= 0; print ((whole (i, 0), new_line))
+END

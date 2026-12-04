@@ -1,0 +1,15 @@
+> > input 2:1:3: error F-integral-overflow: integral overflow in + in task main
+> +9223372036854775807
+> > input 4:1:3: error F-integral-overflow: integral overflow in - in task main
+> -9223372036854775808
+> > input 6:1:3: error F-integral-overflow: integral overflow in * in task main
+> +9223372036854775807
+> input 7:1:3: error F-division-by-zero: integral division by zero in task main
+> +9223372036854775807
+> input 8:1:3: error F-division-by-zero: modulo by zero in task main
+> +9223372036854775807
+> > input 10:1:6: error F-integral-overflow: integral overflow in + in task main
+>                   +1 +9223372036854775807                   +3
+> > input 12:1:8: error F-integral-overflow: integral overflow in + in task main
+> +9223372036854775807
+> 
