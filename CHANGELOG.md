@@ -7,6 +7,12 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-04
 
+- **X178c**: the pool check of `tests/run/abandon_cancel.a68` (`check-workers`: groups left before their join) no
+  longer misses now and then: at four workers the idle workers took the next round's future (they take the oldest
+  task) and the failing group's units were dropped unrun, so one run in five left no group. The program's user task
+  now naps behind every future, its failing unit naps before it fails, and the second unit of every pair copies a
+  row at its initiation, between the spawns: 26 to 45 groups left a run at four workers, 37 to 52 at 128, at least
+  one on a single processor. Its output is unchanged.
 - **X178b**: the cost checks `simdcost` (in `check-simd`) and `readycost` (in `check-vec`) no longer fail beside a
   validation's lanes. Their programs ran pinned to a fixed processor, which the lanes shared, and timed each case
   apart from the loop it is measured against: a sum of one element read 1.86 of what it reads alone, an operation of
