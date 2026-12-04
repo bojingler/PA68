@@ -1,0 +1,8 @@
+COMMENT (X179b) one subscript above the upper bound of a row of one dimension whose lower bound is not one COMMENT
+BEGIN
+  [-1 : 3] INT a; FOR i FROM -1 TO 3 DO a[i] := i OD;
+  INT k := 3;
+  print ((whole (a[k], 0), new_line));
+  k +:= 1;
+  print ((whole (a[k], 0), new_line))
+END

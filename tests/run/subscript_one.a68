@@ -1,0 +1,32 @@
+COMMENT (X179b) one subscript of a row of one dimension, which the reference interpreter takes by itself: rows whose
+  lower bound is not one, a column of a row of two dimensions (its elements lie apart), a trim (its elements lie behind
+  an offset), a name of a row and a row value, a row of strings, a flexible row given a longer one, an element that
+  nothing was assigned to, of a name and of a row value COMMENT
+BEGIN
+  [-2 : 2] INT a; FOR i FROM -2 TO 2 DO a[i] := 10 * i OD;
+  print ((whole (a[-2], 0), " ", whole (a[0], 0), " ", whole (a[2], 0), new_line));
+  [1 : 3, 1 : 4] INT m; FOR i TO 3 DO FOR j TO 4 DO m[i, j] := 10 * i + j OD OD;
+  [] INT column = m[, 3];
+  print ((whole (column[1], 0), " ", whole (column[2], 0), " ", whole (column[3], 0), new_line));
+  REF [] INT second = m[2, ];
+  second[4] := 99;
+  print ((whole (m[2, 4], 0), " ", whole (second[1], 0), new_line));
+  [] INT tail = a[0 : 2];
+  print ((whole (LWB tail, 0), " ", whole (tail[1], 0), " ", whole (tail[3], 0), new_line));
+  REF [] INT r = a;
+  r[1] := 5;
+  print ((whole (a[1], 0), new_line));
+  PROC make = (INT n) [] INT: (n, n + 1, n + 2);
+  print ((whole (make (5)[3], 0), new_line));
+  [] STRING words = ("ab", "cde", "f");
+  print ((words[2], " ", words[2][3], new_line));
+  FLEX [1 : 0] INT f; f := (1, 2); f := (3, 4, 5, 6);
+  print ((whole (f[4], 0), " ", whole (UPB f, 0), new_line));
+  [1 : 3] INT u; u[1] := 7;
+  print ((whole (u[2], 0), new_line));
+  [] INT snapshot = u;
+  print ((whole (snapshot[2] + snapshot[1], 0), new_line));
+  [0 : 3] REAL x; FOR i FROM 0 TO 3 DO x[i] := i / 2 OD;
+  INT k := 1;
+  print ((fixed (x[k + 2], 0, 2), new_line))
+END

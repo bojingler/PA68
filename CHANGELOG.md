@@ -7,6 +7,10 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-04
 
+- **X179b**: the reference interpreter's registers are indexed by the instructions' own numbers (no routine's record
+  looked up for an operand), `ld` and `st` of a routine's own frame take it without a walk, one subscript of a row of
+  one dimension makes no local rows, and an activation's environs are made at its first one. An interpreted loop of a
+  subscript and `MOD` takes 2.50 s at stage 1 where it took 3.43 behind X179a, calls 1.52 s where they took 1.90.
 - **X179a**: the mode table is handed on by its name (`ModeTable` is `REF ModeStore`, a record made once): every
   routine of the front end, the lowering, the emitters and the reference interpreter took a structure of 384 bytes by
   value, also the smallest accessors (`resolve`, `kind_of_mode`, `child`), copied onto the stack and into a frame

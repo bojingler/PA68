@@ -507,12 +507,17 @@ DEF
            FI;
            module_frame[r]
       FI;
+    # (X179b) the registers of an activation are indexed by the instructions of its routine (first to first + count - 1):
+      the place of an instruction's value is its own number, and no record is looked up for it at every operand.  The
+      row of its environs is made at the first environ (push_env): the empty row is shared until then #
+    REF [] INT no_envs = HEAP [1 : 0] INT;
     PROC push_act = (REF Task task, INT r, REF Frame frame, INT caller_instr) VOID:
       BEGIN IF depth OF task = UPB stack OF task THEN
               REF [] Act bigger = HEAP [1 : 2 * depth OF task + 8] Act; FOR i TO depth OF task DO bigger[i] := (stack OF task)[i] OD; stack OF task := bigger
             FI;
-            INT n = count OF routines[r]; REF [] Value regs = HEAP [1 : (n > 0 | n | 1)] Value; FOR i TO n DO regs[i] := undefined OD;
-            (stack OF task)[depth OF task +:= 1] := (r, frame, first OF routines[r], regs, HEAP [1 : 16] INT, 0, caller_instr)
+            INT n = count OF routines[r]; INT f = first OF routines[r];
+            REF [] Value regs = HEAP [f : f + (n > 0 | n | 1) - 1] Value; FOR i FROM f TO f + n - 1 DO regs[i] := undefined OD;
+            (stack OF task)[depth OF task +:= 1] := (r, frame, f, regs, no_envs, 0, caller_instr)
       END;
     PROC new_task = (INT r, REF Frame link, REF [] Value args, REF Task parent, STRING path) REF Task:
       BEGIN REF Task task = HEAP Task := (HEAP [1 : 8] Act, 0, ts_new, nil_cell, NIL, path, parent, r, args, 0, 0, nil_cell, 0, NIL, NIL, 0, FALSE);
@@ -527,8 +532,8 @@ DEF
       END;
 
     # ---- values ---- #
-    PROC reg = (REF Act act, INT i) Value: (regs OF act)[i - first OF routines[routine OF act] + 1];
-    PROC set_reg = (REF Act act, INT i, Value v) VOID: (regs OF act)[i - first OF routines[routine OF act] + 1] := v;
+    PROC reg = (REF Act act, INT i) Value: (regs OF act)[i];
+    PROC set_reg = (REF Act act, INT i, Value v) VOID: (regs OF act)[i] := v;
     COMMENT the frame so many static links up.  (M3b) The walk goes over the activations; a frame that is no activation
       (the program's, a module's) is taken by its routine, from the frames made for them (module_frame, program_frame),
       and its own link is not read: above a static frame are static frames only COMMENT
@@ -753,13 +758,13 @@ DEF
       END;
     PROC op_ld = (REF Task task, REF Act act, INT pc) VOID:
       BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
-              REF Frame f = frame_up (act, a);
+              REF Frame f = (a = 0 | frame OF act | frame_up (act, a));   # (X179b: the frame of the routine itself without a walk) #
               Value v = (f ISNT REF Frame (NIL) | (slots OF f)[b] | Value (undefined));
               set_reg (act, pc, (is_undefined (v) | skip_value (m) | v))   # storage starts as the zero pattern of its mode #
       END;
     PROC op_st = (REF Task task, REF Act act, INT pc) VOID:
       BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
-            REF Frame f = frame_up (act, a); IF f ISNT REF Frame (NIL) THEN (slots OF f)[b] := reg (act, c) FI
+            REF Frame f = (a = 0 | frame OF act | frame_up (act, a)); IF f ISNT REF Frame (NIL) THEN (slots OF f)[b] := reg (act, c) FI
       END;
     PROC op_loc_heap = (REF Task task, REF Act act, INT pc) VOID:
       BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
@@ -1801,6 +1806,13 @@ DEF
       BEGIN Value pv = reg (act, a OF in); BOOL named = CASE pv IN (REF Cell c): TRUE OUT FALSE ESAC;
             REF RowVal r = row_of (pv);
             IF r IS REF RowVal (NIL) THEN fail (task, "nil dereference", node OF in, "slicing NIL")
+            ELIF (dims OF r = 1 AND c OF in = 2 | extra[b OF in] = 1 | FALSE) THEN
+              # (X179b) one subscript of a row of one dimension, as the general path below takes it, without its local rows #
+              LONG INT sub = int_of (reg (act, extra[b OF in + 1])); INT lw = (lwb OF r)[1];
+              IF sub < LENG lw OR sub > LENG (upb OF r)[1] THEN fail (task, "bounds", node OF in, "index outside the bounds of the row")
+              ELSE REF Cell cell = (cells OF r)[offset OF r + (SHORTEN sub - lw) * (stride OF r)[1] + 1];
+                   set_reg (act, pc, (named | Value (cell) |: is_undefined (v OF cell) | skip_value (mode OF in) | v OF cell))
+              FI
             ELSE # read the indexers #
                  # (in the language's integers, X86: what lies outside the row is said by the row's bounds.  An index beyond the host's
                    integers was taken for 0 here, which lies outside the row only where 0 does) #

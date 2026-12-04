@@ -1347,6 +1347,8 @@ check-shipped: $(addprefix $(S1)/,$(SHIPPED_S1)) runtime
 > PA68_DEVICES=$(S0)/pa68devices python3 tests/tools/repl-check.py --jobs 6 --drop-env PA68_GC --tool $(S1)/pa68i --flags "--standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" tests/repl
 > PA68_DEVICES=$(S0)/pa68devices python3 tests/tools/repl-check.py --jobs 6 --drop-env PA68_GC --tool $(S1)/pa68i --flags "--native --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" tests/repl
 > python3 tests/tools/devices-check.py --build $(S0) --session $(S1)/pa68i --session-only
+# (X179) what that interpreter allocates for an interpreted operator and an interpreted call (the collector's account)
+> python3 tests/tools/interpalloc-check.py "$(S1)/pa68run --standard $(CURDIR)/rt/prelude/standard.a68"
 # the JIT as an engine (X6b): every own test as one input of pa68i --native, against the goldens of the other engines
 check-jit: $(S0)/pa68i $(S0)/pa68jrun runtime
 > python3 tests/tools/run-check.py --engine $(S0)/pa68jrun --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" \

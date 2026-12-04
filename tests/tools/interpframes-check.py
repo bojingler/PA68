@@ -11,8 +11,9 @@ interpreter (pa68c --native writes `# routine N: routine NAME at FILE:LINE:COLUM
   step, op_hole    entered for every instruction, for every hole:   at most 2048 bytes
   hole             entered for every hole (what is common to them): at most 3072 bytes
   a hole handler   every routine that the source gives to hole_op:  at most 6144 bytes
-  a value          what set_reg (the result of every instruction) is given as its Value and its prologue copies
-                   from the stack word by word: at most 4 words (X105)
+  a value          what copy_value of src/engine/values.a68 (a recursion, never put in place) is given as its Value
+                   and its prologue copies from the stack word by word: at most 4 words (X105; set_reg was read
+                   until X179b made it one subscript, which the optimiser puts in place everywhere)
   the mode table   what the accessors of src/sema/modes.a68 (resolve, canonical, kind_of_mode, child, arity, deflex:
                    the interpreter asks them for every operator, the front end everywhere) copy from the stack in
                    their prologues: at most 4 words (X179a: the table is handed on by its name; it was a structure
@@ -109,10 +110,10 @@ def main():
     for name, bound, what in every:
         if name not in got: fail(f"the routine {name} of {a.source} ({what}) has no body in {a.text}")
         elif got[name] > bound: fail(f"the routine {name} ({what}) has a frame of {got[name]} bytes; at most {bound} are expected")
-    words = value_words(a.text, a.source)
-    if words is None: fail(f"the routine set_reg of {a.source} (the result of every instruction) has no body in {a.text}")
-    elif words == 0: fail(f"the prologue of set_reg copies no word from the stack: a Value was looked for as `movq N+16(%rbp), %rax` lines")
-    elif words > VALUE_WORDS: fail(f"a value of the interpreter is {words} words (set_reg's prologue copies so many from the stack); at most {VALUE_WORDS} are expected")
+    words = value_words(a.text, "src/engine/values.a68", "copyvalue")
+    if words is None: fail(f"the routine copy_value of src/engine/values.a68 (a value copied) has no body in {a.text}")
+    elif words == 0: fail(f"the prologue of copy_value copies no word from the stack: a Value was looked for as `movq N+16(%rbp), %rax` lines")
+    elif words > VALUE_WORDS: fail(f"a value of the interpreter is {words} words (copy_value's prologue copies so many from the stack); at most {VALUE_WORDS} are expected")
     # (X179a) the mode table by its name: every accessor of it that has a body copies at most TABLE_WORDS from the stack
     table = {n: value_words(a.text, "src/sema/modes.a68", n) for n in TABLE_ACCESSORS}
     if all(w is None for w in table.values()): fail(f"none of the accessors of the mode table ({', '.join(TABLE_ACCESSORS)}) of src/sema/modes.a68 has a body in {a.text}")
