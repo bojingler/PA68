@@ -1665,9 +1665,53 @@ through C a `static const` array.
   element of its outermost row (of the referent where it is no row) where those may lie in device storage, else 0 (a
   row of rows, a structure holding a row: their inner rows' elements may still lie there), the dimensions of its
   outermost row, the bounds that are denotations (also where the optimiser has carried one there; any other constant
-  counts as unknown), and how many loops are around it in its routine (one more inside the body of a `DPAR FOR`:
-  `loop_depth_at` in `src/ir/ir.a68`, asked by both emitters); what operations read it, whether host code writes it
-  and where it escapes are unknown (-1) until a later release fills them.
+  counts as unknown), and how many loops are around it in its routine (one more inside the body of a `DPAR FOR`).
+- (X177a) Format 2 says what the program does with the storage: its *consumers* (a record `pa_vecuse` each, 32 bytes, in
+  a table `pa_vecuses_U` beside the unit's table, the record pointing at its first: an offer of the library's whole-row
+  work that takes the row lent, with the operation's code where it is a constant there, or the body of a `DPAR FOR` or
+  of a `DPAR` unit that reads it in place; for each the loops of the generator's routine that hold it and the
+  generator, and its loop depth), its *host writes* and *host reads* (0 none, 1 only before the first consumer, 2 after
+  a consumer, -1 unknown) and its *escapes* (bits: 1 stored where it is lost from sight, 2 given to a routine whose text
+  is not followed, 4 given to C, 8 yielded or made part of another value, 16 a use the pass does not know, 32 kept in a
+  slot of the program or a module that code compiled apart may read: a later input of a session, or another object
+  where the unit is compiled for linking). The runtime reads formats 1 and 2 and takes any
+  other for no data.
+
+The facts come from the pass `VECSITES` (`src/ir/vecsites.a68`), which both emitters (and so the compiled session) ask
+on the IR after the optimiser, only where there is a site, and which `pa68ir --vec-sites` dumps (with `--module`, the
+table of a packet compiled for linking; `tests/ir/vecsites*.a68` are its goldens: a consumer seen or missed shows in no
+value). Every heap instruction of a site makes its storage (the optimiser's copies of a routine put in place, a bound of
+a mode lowered at each of its applications), and the site's facts are the union of theirs, its loop depth the deepest.
+From each it follows the name the generator yields as values: through a store into a slot (to every load of the slot,
+in any routine), through a dereferencing that lends the row (X82, X83), through a slice or a selection, and into the
+parameter of a routine whose text it knows (a closure, or a slot stored once with a closure, as the optimiser knows a
+callee) by a summary of what that routine does with the parameter. A summary asked for while it is being made (a
+recursion) yields what it holds so far, and what was made with it is made again until nothing grows (the facts only
+grow, so a ring of routines reaches its fixpoint). Anything it does not know is an escape: the rule names what is fine.
+
+Order is the control flow's: an access comes after a consumer where a way leads from the consumer to it that does not
+pass the generator (which makes the block anew); the ways are the branches and jumps of the routine, and from every
+instruction that may call compiled code to each label of the routine that a jump of another routine comes to. A call
+keeps its own order: its summary says of each access whether it can follow a consumer within the call, and of each
+consumer whether it comes round within the call (one loop more than the call's own). A consumer's loop depth counts the
+loops of its routine (a loop a label, to the farthest branch back to it, the calls that a jump of another routine comes
+back from included: every cycle of the control flow lies in such stretches) that hold it, and the number of them that
+hold the generator too. Its position in the table is one the object holds (a consumer put in place from another unit's text in an
+object compiled for linking has none: unknown). The pass is linear in the records of a site and the instructions of its
+routine (`tests/tools/vecsitescost-check.py`). Two of its rules correct the concept
+(`plan/vec/concept.md` 4.8; `plan/x177_design.md`, section 9):
+
+- *Host reads are described beside host writes* (the record's former spare word): a read on the host of a page that
+  lies on a device moves it home as a write does (P7: faults at 4.4 to 4.7 GB/s), so the scheduler's rule that sends a
+  unit home behind a computation takes either.
+- *A position is an instruction of the generator's routine*: an access inside a routine that the walk followed from a
+  call stands at the call, and one reached through the static chain from another routine has none (its fields say
+  "unknown" then, as the concept wants of a field that is not known). The host side of an offer is not counted: the
+  library's fallback for the same computation, whose placement is the scheduler's (else every row a library routine
+  offers in a loop would look read back and forth). It is the reads and bodies of a call of another unit whose summary
+  holds the offer (a routine of the caller's own unit keeps them: they are the program's), and, where the optimiser has
+  put the library's text in place, those in the part of its conditional that runs where the layer says no (behind a
+  branch on the offer's yield or on `vec ready`). The reads and bodies of the library's other calls are counted.
 - The header (record 0) gives the format, the number of sites and the name of the layer. Which parts of a value may
   lie in device storage is one rule for both emitters, `vec_plain` in `MODES` (a value with no name, row, routine,
   future or file in it; a row's elements by the rule of their mode).

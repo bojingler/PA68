@@ -1,0 +1,18 @@
+COMMENT vecsites_copies - (the review of X177a, F4) every heap instruction of a site makes its storage: a routine that
+  makes a row and hands it to the routine it is given, put in place by the optimiser at two calls (one gives the row to a
+  routine that reads it, the other to one that offers it), and a row made in a bound of a mode at each application of the
+  mode, one of them in a loop.  A site's facts are the union of its instructions', its loop depth the deepest COMMENT
+ACCESS PARALLEL
+BEGIN
+  INT n = 8, k = 4;
+  PROC on_host = (REF [] REAL r) REAL: r[1];
+  PROC on_device = (REF [] REAL r) REAL: sum_real (r);
+  PROC make = (PROC (REF [] REAL) REAL f) REAL: BEGIN VEC [1 : n] REAL v; FOR i TO n DO v[i] := i OD; f (v) END;
+  REAL a = make (on_host);
+  REAL b = make (on_device);
+  MODE Bounded = [1 : ROUND sum_real (VEC [1 : k] REAL)] REAL;
+  Bounded first;
+  REAL s := 0.0;
+  TO 2 DO Bounded again; s +:= UPB again OD;
+  print ((fixed (a + b + s + UPB first, 0, 2), newline))
+END

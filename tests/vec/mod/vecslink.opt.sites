@@ -1,0 +1,4 @@
+site 1 at 8:49: dims 1 bounds [1:4] loop 0 elem 8 mode [] REAL; consumers 1, writes 1, reads 0, escapes 2
+site 1 consumer offer real op 21 at 8:90: depth 0, shared 0
+site 1 calls: referent heap, storage site
+site 1 C calls: referent heap, rows 1

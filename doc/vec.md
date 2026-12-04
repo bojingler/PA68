@@ -85,8 +85,10 @@ channel or a format among its fields: its site's element bytes are 0) is never p
 a file and a channel for plain values. A device gets a domain of the collector where its shared memory is verified, it is not unified (a
 device that works on the host's memory needs none), the list does not ask for copies, and its budget is not 0. A
 program compiled through C collects nothing and gets no shared domain. The table of sites is not used to place
-storage in 0.4.0: each block is counted by its site and domain, and the report says the counts (`PA68_VEC_SITES=off`
-counts every block as one site's).
+storage yet: each block is counted by its site and domain, and the report says the counts (`PA68_VEC_SITES=off`
+counts every block as one site's). Since X177a the table is in its full form (format 2: what each site's storage is
+used for, `doc/native.md`, "Vector generators and the table of sites"), which the scheduler of shared memory (V11) is
+to read.
 
 At the end of every collection the layer takes the blocks it freed in a device's shared memory and tells the device
 that their contents are not needed (a device then need not move them home; the sim writes a pattern over them, so
@@ -222,8 +224,9 @@ copies, launches and the modelled time); the word that counts the granules on de
 (done on a device, and why not: no operand in `VEC` storage, no device does it exactly, beyond the budget, the model
 chose the host, a rate not known, an element the device would not give, memory refused, a device failed, did not end,
 was lost) and how many each device did; the collections that ran while an offer waited and those a domain over its
-budgets asked for; the offer's settings; and for each site of a vector generator the blocks and bytes it made in each
-domain. `PA68_GC=verbose` reports each domain of the collector (`doc/native.md`).
+budgets asked for; the offer's settings; for each site of a vector generator the blocks and bytes it made in each
+domain, and what its table says of it (X177a: its consumers with their positions, host writes and reads, escapes).
+`PA68_GC=verbose` reports each domain of the collector (`doc/native.md`).
 
 ## The switches, in short
 

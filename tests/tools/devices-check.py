@@ -139,6 +139,15 @@ def cases(records):
         Case("refused", lst=sim("limit"), env={"PA68_VEC_MEMORY": "8M"}, want=(r"bytes in domain 1 \(refused by the shared domain\)", r"in shared")),
         Case("map fail", lst=sim("map_fail"), env={"PA68_VEC_MEMORY": "8M"}, want=(r"in shared",)),
         Case("attach fail", lst=sim("attach_fail"), want=(r"set aside: the attach failed", r"no device is used \(none was attached, or every one was set aside\): VEC is HEAP"), never=(r"in shared", r"not adopted")),
+        # (X177a) the report describes each site counted from its table (format 2: what VECSITES found)
+        Case("sites described", lst=sim("m2"), env={"PA68_VEC_MEMORY": "32M"}, program="used",
+             want=(r"site 1 at \S*sites_used\.a68:9:20: consumers 4, host writes only before the first consumer, host reads none, escapes none",
+                   r"consumer offer real op -1 at \S*sites_used\.a68:12:17: loop depth 0, in loops with the generator 0",
+                   r"consumer offer real op 21 at \S*sites_used\.a68:14:26: loop depth 1, in loops with the generator 0",
+                   r"consumer offer entier op -1 at \S*sites_used\.a68:16:14", r"consumer body at \S*sites_used\.a68:18:20",
+                   r"site 2 at \S*sites_used\.a68:9:23: consumers 1, host writes after a consumer, host reads none, escapes none",
+                   r"site 3 at \S*sites_used\.a68:10:19: consumers 2, host writes only before the first consumer",
+                   r"consumer offer widen op 0 at \S*sites_used\.a68:15:15", r"consumer offer int op 21 at \S*sites_used\.a68:17:19")),
         Case("rows never placed", lst=sim("m2"), env={"PA68_VEC_MEMORY": "8M"}, program="files",
              want=(r": 1 blocks, 32000 bytes in shared", r": 1 blocks, 9600 bytes in domain 1"), never=(r"9600 bytes in shared",)),
         Case("arenas taken again", lst=sim("m2"), env={"PA68_VEC_MEMORY": "64M"}, program="large",
@@ -196,7 +205,7 @@ def check_session(session_tool, s0, records, program, flags):
     session = flags.split() + ["--vec=sim:" + os.path.join(records, "m2.rec"), "--vec-memory=8M"]
     p = run_limited([session_tool, "--native"] + session, 300, env=env, input="REF [] INT v = VEC [1 : 20000] INT\nv[20000] := 5\nv[20000] + 1\n")
     if p.returncode != 0 or "+6" not in p.stdout or not re.search(r"\(from --vec\)", p.stderr) or not re.search(r"budget 8388608 \(8M, from --vec-memory\)", p.stderr) \
-       or not re.search(r"160000 bytes in shared", p.stderr):
+       or not re.search(r"160000 bytes in shared", p.stderr) or not re.search(r"consumers 0, host writes none, host reads none, escapes code compiled apart", p.stderr):
         fail(f"pa68i --native --vec: status {p.returncode}: {p.stdout[-200:]!r} {p.stderr[-600:]!r}")
     # the session's --vec without --vec-memory: the default budget (an empty amount of its own is none)
     p = run_limited([session_tool, "--native"] + flags.split() + ["--vec=sim:" + os.path.join(records, "m2.rec")], 300, env=env,
@@ -485,7 +494,8 @@ def main():
     devices_dir = os.path.join(os.path.dirname(os.path.abspath(a.program)), "devices")
     for name, src in (("files", os.path.join(devices_dir, "files.a68")), ("large", os.path.join(devices_dir, "large.a68")),
                       ("soon", os.path.join(devices_dir, "soon.a68")), ("recursion", a.recursion),
-                      ("home", os.path.join(devices_dir, "home.a68")), ("home_waits", os.path.join(devices_dir, "home_waits.a68"))):
+                      ("home", os.path.join(devices_dir, "home.a68")), ("home_waits", os.path.join(devices_dir, "home_waits.a68")),
+                      ("used", os.path.join(os.path.dirname(devices_dir), "sites_used.a68"))):
         exe = os.path.join(scratch, name)
         p = run_limited([os.path.join(s0, "pa68nc")] + a.flags.split() + [src, "-o", exe], 600)
         if p.returncode != 0: fail(f"pa68nc {src}: status {p.returncode}: {p.stderr[-300:]!r}")

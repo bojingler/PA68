@@ -1,0 +1,58 @@
+COMMENT vecsites_order - (the review of X177a, F1, F3, F5) order is the control flow's, and a call keeps its own: a routine
+  that offers its parameter and then writes it, one that offers it and then reads it; a write that two chained backward
+  jumps bring round behind the offer, and one that a jump out of a routine of the program brings round; a row summed by
+  the library and read afterwards by other routines of the library (a reduction, a map: their reads and bodies count,
+  the sum's own host side does not), a row given only to those two, and a row given to a routine that offers it in a
+  loop of its own (the consumer comes round within the call: a loop deeper than the call's), and one offered behind a
+  label that two jumps go back to (one loop, not two), and one given twice to a routine that offers both parameters (one
+  consumer: the two records stand at one call and say the same) COMMENT
+ACCESS PARALLEL
+BEGIN
+  INT n = 8;
+  REAL s := 0.0;
+  PROC work = (REF [] REAL x) VOID: BEGIN s +:= sum_real (x); x[1] := s END;
+  PROC look = (REF [] REAL x) REAL: BEGIN REAL t = sum_real (x); t + x[2] END;
+  PURE PROC twice = (REAL x) REAL: 2.0 * x;
+  VEC [1 : n] REAL a; FOR i TO n DO a[i] := i OD; work (a);
+  VEC [1 : n] REAL b; FOR i TO n DO b[i] := i OD; s +:= look (b);
+  BEGIN
+    INT turn := 0;
+    VEC [1 : n] REAL c; FOR i TO n DO c[i] := i OD;
+    again: c[1] := s;
+    IF turn = 2 THEN GOTO done FI;
+    GOTO offer;
+    back: GOTO again;
+    offer: s +:= sum_real (c); turn +:= 1;
+    GOTO back;
+    done: s +:= c[1]
+  END;
+  BEGIN
+    INT turn := 0;
+    VEC [1 : n] REAL d; FOR i TO n DO d[i] := i OD;
+    PROC come_round = VOID: GOTO top;
+    top: d[1] := s;
+    IF turn = 2 THEN GOTO out FI;
+    s +:= sum_real (d); turn +:= 1;
+    come_round;
+    out: s +:= d[2]
+  END;
+  VEC [1 : n] REAL e; FOR i TO n DO e[i] := i OD;
+  s +:= sum_real (e);
+  s +:= reduce_real (e, real_max, 0.0);
+  [] REAL m = map_real (e, twice);
+  VEC [1 : n] REAL f; FOR i TO n DO f[i] := i OD;
+  s +:= reduce_real (f, real_max, 0.0);
+  [] REAL m2 = map_real (f, twice);
+  PROC thrice = (REF [] REAL x) VOID: TO 3 DO s +:= sum_real (x) OD;
+  VEC [1 : n] REAL g; FOR i TO n DO g[i] := i OD; thrice (g);
+  BEGIN
+    INT turn := 0;
+    VEC [1 : n] REAL h; FOR i TO n DO h[i] := i OD;
+    top_again: s +:= sum_real (h); turn +:= 1;
+    IF turn = 1 THEN GOTO top_again FI;
+    IF turn = 2 THEN GOTO top_again FI
+  END;
+  PROC both = (REF [] REAL x, y) REAL: sum_real (x) + sum_real (y);
+  VEC [1 : n] REAL j; FOR i TO n DO j[i] := i OD; s +:= both (j, j);
+  print ((fixed (s + m[2] + m2[2], 0, 2), newline))
+END

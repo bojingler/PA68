@@ -47,6 +47,9 @@
 #include "pa68vec.h"
 _Static_assert(sizeof(pa_vecsite) == 128, "the record of a site is the 128 bytes the emitters write");
 _Static_assert(offsetof(pa_vecsite, bounds) == 40 && offsetof(pa_vecsite, consumer) == 120, "the record's fields stand where the emitters write them");
+_Static_assert(sizeof(pa_vecuse) == 32 && offsetof(pa_vecuse, node) == 24, "a consumer's record is the 32 bytes the emitters write (X177a)");
+/* (X177a) a table of a format the layer knows: 1 (X172b) or 2 (VECSITES); any other is no data (concept 4.8) */
+static int site_known(const pa_vecsite *s) { return s && (s->format == 1 || s->format == PA_VECSITE_FORMAT); }
 /* the layer's name: the header of every table of sites points at it (its desc), so that a program with vector generators
    links this object and a program without links none of it */
 const char pa_vec_layer[] = "the layer of devices";
@@ -375,7 +378,8 @@ void *pa_x_vec_d(const void *desc, size_t count_, size_t elem_size, const pa_vec
   size_t n; if (__builtin_mul_overflow(count_, elem_size, &n)) n = ~(size_t)0;
   /* a site whose elements the compiler found no part to place (its elem_bytes 0: a row of structures with a FILE, a
      CHANNEL or a FORMAT, which the collector takes for plain values, MODES.vec_plain does not) is never placed (F8) */
-  int placeable = !site || site->elem_bytes != 0;
+  int placeable = !site_known (site) || site->elem_bytes != 0;   /* (the review of X177a, F9) a table of a format this runtime does not
+                                                                     know is no data: its block is placed as one without a table */
   if (placing >= 0 && placeable) {
     pa_vec_device *d = &devices[placing];
     int64_t least = tune_min_shared >= 0 ? tune_min_shared : d->min_shared;
@@ -726,8 +730,27 @@ static void report(void) {
   const char *which[3] = { "domain 1", "shared", "domain 1 (refused by the shared domain)" };
   for (int k = 0; k < ncounts; k++) for (int w = 0; w < 3; w++) if (counts[k].blocks[w]) {
     const char *at = pa_pos_hook ? pa_pos_hook(counts[k].site->node) : NULL;
-    snprintf(b, sizeof b, "pa68 vec: site %d at %s: %lld blocks, %lld bytes in %s", counts[k].site->site, at ? at : "?",
+    snprintf(b, sizeof b, "pa68 vec: site %d at %s: %lld blocks, %lld bytes in %s", site_known(counts[k].site) ? counts[k].site->site : 0, at ? at : "?",
              (long long)counts[k].blocks[w], (long long)counts[k].bytes[w], which[w]); say(b);
+  }
+  /* (X177a) what the table says of each site counted: format 2's description, as the compiler's pass found it */
+  static const char *const access[4] = { "unknown", "none", "only before the first consumer", "after a consumer" };
+  static const char *const offers[5] = { "?", "real", "int", "widen", "entier" };
+  for (int k = 0; k < ncounts; k++) {
+    const pa_vecsite *s = counts[k].site; const char *at = pa_pos_hook ? pa_pos_hook(s->node) : NULL;
+    if (!site_known(s)) { snprintf(b, sizeof b, "pa68 vec: site at %s: a table of format %d, read as no data", at ? at : "?", s ? s->format : 0); say(b); continue; }
+    if (s->format < 2) continue;
+    char esc[160]; esc[0] = 0;
+    static const char *const bits[6] = { "stored", "an unknown routine", "C", "yielded", "an unknown use", "code compiled apart" };
+    for (int q = 0; q < 6; q++) if (s->escapes > 0 && (s->escapes >> q & 1)) snprintf(esc + strlen(esc), sizeof esc - strlen(esc), "%s%s", esc[0] ? ", " : "", bits[q]);
+    snprintf(b, sizeof b, "pa68 vec: site %d at %s: consumers %d, host writes %s, host reads %s, escapes %s", s->site, at ? at : "?", s->consumers,
+             s->host_writes >= -1 && s->host_writes <= 2 ? access[s->host_writes + 1] : "?", s->host_reads >= -1 && s->host_reads <= 2 ? access[s->host_reads + 1] : "?",
+             s->escapes < 0 ? "unknown" : esc[0] ? esc : "none"); say(b);
+    for (int q = 0; q < s->consumers && s->consumer; q++) {
+      const pa_vecuse *c = &s->consumer[q]; const char *cat = pa_pos_hook && c->node ? pa_pos_hook(c->node) : NULL;
+      char what[40]; if (c->kind == 2) snprintf(what, sizeof what, "body"); else snprintf(what, sizeof what, "offer %s op %d", offers[c->what >= 1 && c->what <= 4 ? c->what : 0], c->op);
+      snprintf(b, sizeof b, "pa68 vec:   consumer %s at %s: loop depth %d, in loops with the generator %d", what, cat ? cat : "?", c->depth, c->shared); say(b);
+    }
   }
   for (int w = 0; w < 3; w++) if (other_blocks[w]) {
     snprintf(b, sizeof b, "pa68 vec: sites not counted: %lld blocks, %lld bytes in %s", (long long)other_blocks[w], (long long)other_bytes[w], which[w]); say(b);

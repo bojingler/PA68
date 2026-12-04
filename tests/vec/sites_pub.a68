@@ -1,0 +1,10 @@
+COMMENT sites_pub - (X177a) a program that offers a module's public vector variable (tests/vec/mod/vecspub.a68): the
+  table of the module's site, compiled with the program, names the program's consumer (its position unknown: it is
+  reached from another routine); tests/tools/vecsites-check.py reads it (sites_pub.sites) and the table of the module
+  compiled for linking, which escapes to code compiled apart (tests/vec/mod/vecspub.sites).  The values are those of
+  HEAP on every engine: 18.00. COMMENT
+ACCESS Vecspub, ROWS
+BEGIN
+  [] REAL twice = shared_row + shared_row;
+  print ((fixed (total + twice[4], 0, 2), newline))
+END

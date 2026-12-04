@@ -1,0 +1,58 @@
+COMMENT vecsites_opt - (X177a) the shapes of vecsites.a68 after the optimiser, dumped by pa68ir --opt --vec-sites: the
+  library's routines are put in place, so the offers stand in the program's routine (at the library's positions, of
+  its unit), a routine variable is still not followed, and the recursion is put in place once; the choice of two
+  generators and the rowed name stay as they were.  No instruction of the program runs for this test (the C function
+  is never called). COMMENT
+ACCESS ROWS, PARALLEL
+BEGIN
+  INT n = 8;
+  PURE PROC half = ([] REAL r) REAL: sum_real (r) / 2.0;
+  PROC twice = (REF [] REAL r) VOID: FOR i FROM LWB r TO UPB r DO r[i] := 2.0 * r[i] OD;
+  PROC (REF [] REAL) VOID by_variable := twice;
+  PROC (REF [] REAL) VOID c_hand = NEST C "pa68_x177_never_called";
+  PURE PROC deep = ([] REAL r, INT k) REAL: (k = 0 | sum_real (r) | deep (r, k - 1));
+  VEC [1 : n] REAL host_only;
+  FOR i TO n DO host_only[i] := i OD;
+  REAL s := 0.0;
+  FOR i TO n DO s +:= host_only[i] OD;
+  VEC [1 : n] REAL a, b;
+  FOR i TO n DO a[i] := i; b[i] := 0.5 OD;
+  [] REAL c = a + b;
+  VEC [1 : n] REAL d;
+  FOR i TO n DO d[i] := i OD;
+  TO 3 DO s +:= sum_real (d); d[1] := s OD;
+  TO 2 DO VEC [1 : n] REAL e; FOR i TO n DO e[i] := i OD; s +:= sum_real (e) OD;
+  VEC [1 : n] REAL f;
+  FOR i TO n DO f[i] := 1.0 OD;
+  s +:= half (f);
+  s +:= f[2];
+  VEC [1 : n] REAL g;
+  FOR i TO n DO g[i] := i OD;
+  s +:= sum_real (g);
+  twice (g);
+  VEC [1 : n] REAL k;
+  by_variable (k);
+  VEC [1 : n] REAL m;
+  PROC peek = REAL: m[1];
+  s +:= sum_real (m) + peek;
+  REF [] REAL keep := HEAP [1 : n] REAL;
+  keep := VEC [1 : n] REAL;
+  VEC [1 : n] REAL p;
+  FOR i TO n DO p[i] := i OD;
+  [] REAL q = DPAR FOR i TO n DO p[i] * 2.0 OD;
+  VEC [1 : n] REAL r;
+  FOR i TO n DO r[i] := i OD;
+  [] REAL t = DPAR FOR i TO n DO REAL x = sum_real (r); x + i OD;
+  PROC fresh = REF [] REAL: VEC [1 : n] REAL;
+  VEC [1 : n] REAL u;
+  IF s < 0.0 THEN c_hand (u) FI;
+  VEC [1 : n] REAL w;
+  FOR i TO n DO w[i] := i OD;
+  s +:= deep (w, 3);
+  REF [] REAL either = (s > 0.0 | VEC [1 : n] REAL | VEC [1 : 2 * n] REAL);
+  either[1] := 2.0;
+  VEC REAL single := 2.0;
+  REF [] REAL as_row = single;
+  s +:= sum_real (either) + sum_real (as_row);
+  print ((fixed (s + c[1] + q[1] + t[1] + fresh[1] + keep[1], 0, 2), newline))
+END

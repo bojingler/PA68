@@ -1,0 +1,27 @@
+COMMENT vecsites_rec - (the review of X177a, F2) summaries made in a recursion: two routines that call each other, three
+  in a ring and one that calls itself, each given the row on the near side and offering it on the far side; and a
+  recursion that writes the row behind the offer an inner call has made, in a routine that calls itself and in a ring of
+  two whose other routine is given the row (its summary is made again behind the first pass of the ring: what the
+  inner routine made with the first pass is stale).  Every site has its consumer (offer real op 21: the library's sum),
+  and the last two host writes after it COMMENT
+ACCESS PARALLEL
+BEGIN
+  INT n = 8;
+  REAL s := 0.0;
+  PROC ping = (REF [] REAL x, INT k) REAL: (k = 0 | sum_real (x) | pong (x, k - 1));
+  PROC pong = (REF [] REAL x, INT k) REAL: ping (x, k);
+  PROC one = (REF [] REAL x, INT k) REAL: two (x, k);
+  PROC two = (REF [] REAL x, INT k) REAL: three (x, k);
+  PROC three = (REF [] REAL x, INT k) REAL: (k = 0 | sum_real (x) | one (x, k - 1));
+  PROC self = (REF [] REAL x, INT k) REAL: (k = 0 | sum_real (x) | self (x, k - 1));
+  PROC later = (REF [] REAL x, INT k) VOID: IF k > 0 THEN later (x, k - 1); x[1] := 0.5 ELSE s +:= sum_real (x) FI;
+  PROC there = (REF [] REAL x, INT k) VOID: back_again (x, k);
+  PROC back_again = (REF [] REAL x, INT k) VOID: IF k > 0 THEN there (x, k - 1); x[1] := 0.25 ELSE s +:= sum_real (x) FI;
+  VEC [1 : n] REAL a; FOR i TO n DO a[i] := i OD; s +:= pong (a, 2);
+  VEC [1 : n] REAL b; FOR i TO n DO b[i] := i OD; s +:= one (b, 2);
+  VEC [1 : n] REAL c; FOR i TO n DO c[i] := i OD; s +:= two (c, 1);
+  VEC [1 : n] REAL d; FOR i TO n DO d[i] := i OD; s +:= self (d, 3);
+  VEC [1 : n] REAL e; FOR i TO n DO e[i] := i OD; later (e, 2);
+  VEC [1 : n] REAL f; FOR i TO n DO f[i] := i OD; there (f, 2);
+  print ((fixed (s + e[1] + f[1], 0, 2), newline))
+END

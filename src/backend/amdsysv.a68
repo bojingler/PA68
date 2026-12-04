@@ -8,7 +8,7 @@ COMMENT AMDSYSV - the emitter of the native backend (engine E3, plan/e3_design.m
   that E2 and E3 frames and values agree; mode descriptors (pa68desc.h) go to .rodata. COMMENT
 
 MODULE AMDSYSV =
-ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IR, OPT, NUMTEXT, WIDENUM, TARGETS, CABI, AMDMAPS
+ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IR, OPT, VECSITES, NUMTEXT, WIDENUM, TARGETS, CABI, AMDMAPS
 DEF
 
   { ---- the text ---- }
@@ -1049,21 +1049,14 @@ DEF
     { ---- (X172b) the vector generators (plan/x172_design.md 5.1, 5.2): each unit's sites get a table, pa_vecsites_U below the
            descriptors, a record of 128 bytes each (rt/c/pa68vec.h, pa_vecsite), the record k at 128 * k (0 is the header).  A
            site is a unit's k-th VEC generator (the lowering's c of io_heap, X156); the optimiser may copy its instruction,
-           and the first one stands for the site.  The facts are values here, before the chunks, which are pure ---- }
+           and the first one stands for the site.  The facts are values here, before the chunks, which are pure.  (X177a) The
+           sites, their loop depths and what the program does with each are VECSITES's (src/ir/vecsites.a68), asked only where
+           there is a site (its rows are copied at the call by the bootstrap compiler) ---- }
     PURE PROC site_unit = (INT i) INT: BEGIN INT nd = node OF instrs[i]; (nd >= 1 AND nd <= nn | unit_at (tok OF nodes[nd]) | 0) END;
-    PROC vec_sites = [] INT:
-      BEGIN INT n := 0; FOR i TO ni DO IF op OF instrs[i] = io_heap AND c OF instrs[i] > 0 THEN n +:= 1 FI OD;
-            REF [] INT found = HEAP [1 : n] INT; INT k := 0;
-            FOR i TO ni DO
-              IF op OF instrs[i] = io_heap AND c OF instrs[i] > 0 THEN
-                INT un = site_unit (i); BOOL seen := FALSE;
-                FOR q TO k WHILE NOT seen DO seen := site_unit (found[q]) = un AND c OF instrs[found[q]] = c OF instrs[i] OD;
-                IF NOT seen THEN found[k +:= 1] := i FI
-              FI
-            OD;
-            [1 : k] INT sites; FOR q TO k DO sites[q] := found[q] OD; sites
-      END;
-    [] INT vsite = vec_sites;
+    BOOL any_site = BEGIN BOOL any := FALSE; FOR i TO ni WHILE NOT any DO any := op OF instrs[i] = io_heap AND c OF instrs[i] > 0 OD; any END;
+    PROC held_position = (INT i) BOOL: BEGIN INT un = site_unit (i); (linking | un = UPB units |: pic | un >= first_unit | TRUE) END;   # (F8: the positions this text writes) #
+    [] VecSite vfacts = (any_site | vec_sites_of (instrs, routines, extra, symbols, pic OR linking, site_unit, held_position) | BEGIN [1 : 0] VecSite none; none END);
+    [] INT vsite = BEGIN [1 : UPB vfacts] INT v; FOR s TO UPB vfacts DO v[s] := instr OF vfacts[s] OD; v END;
     PROC vec_referents = (BOOL whole) [] BOOL:   { per site: its referent is plain (whole), or some part of it is }
       BEGIN [1 : UPB vsite] BOOL v;
             FOR s TO UPB vsite DO INT rm = kid_of (cm (mode OF instrs[vsite[s]]), 1); v[s] := (whole | vec_plain (t, rm) | vec_placeable (t, rm)) OD;
@@ -1107,8 +1100,10 @@ DEF
       FI
     OD;
     IF nm OF t /= nm THEN ro (("        .error ", REPR 34, "pa68: modes_n interned during descriptor emission", REPR 34)) FI;
-    { (X172b) the tables of sites: per unit with sites a header (format 1, site 0, the number of sites in the node's place) and
-      a record per site; a site the optimiser removed has a record whose fields are unknown }
+    { (X172b) the tables of sites: per unit with sites a header (format 2 since X177a, site 0, the number of sites in the node's
+      place) and a record per site; a site the optimiser removed has a record whose fields are unknown.  (X177a) The consumers of a
+      unit's sites stand behind its table as pa_vecuses_U, 32 bytes each (rt/c/pa68vec.h, pa_vecuse), and a record points at the
+      first of its own }
     BEGIN INT units_n = UPB units;
           [0 : (units_n > 0 | units_n | 0)] INT site_max; FOR q FROM 0 TO UPB site_max DO site_max[q] := 0 OD;
           FOR s TO UPB vsite DO INT un = site_unit (vsite[s]); IF un >= 0 AND un <= UPB site_max THEN IF c OF instrs[vsite[s]] > site_max[un] THEN site_max[un] := c OF instrs[vsite[s]] FI FI OD;
@@ -1120,33 +1115,51 @@ DEF
                  FOR q FROM LWB d TO UPB d DO IF d[q] < "0" OR d[q] > "9" THEN digits := FALSE FI OD;
                  (digits | d | "-9223372036854775808")
             FI;
-          PROC routine_of = (INT i) INT: BEGIN INT found := 0; FOR r TO nr WHILE found = 0 DO IF i >= first OF routines[r] AND i < first OF routines[r] + count OF routines[r] THEN found := r FI OD; found END;
+          PROC site_at = (INT un, INT k) INT: BEGIN INT s := 0; FOR q TO UPB vsite WHILE s = 0 DO IF site_unit (vsite[q]) = un AND c OF instrs[vsite[q]] = k THEN s := q FI OD; s END;
+          PROC use_node = (VecUse vu) INT:   { (F8) the node of the instruction VECSITES shows: one whose position this object writes, or 0 }
+            BEGIN INT sh = shown OF vu; INT nd = (sh > 0 | node OF instrs[sh] | 0); nd + (nd > 0 | node_key | 0) END;
           FOR un FROM 0 TO UPB site_max DO
             IF site_max[un] > 0 THEN
               ro ("        .balign 16"); ro (("pa_vecsites_", w (un), ":"));
-              ro ("        .long 1, 0"); ro (("        .quad ", w (site_max[un]), ", pa_vec_layer, 0")); ro ("        .long 0, 0");   { (the layer comes into the link with it) }
-              ro ("        .quad 0, 0, 0, 0, 0, 0, 0, 0"); ro ("        .long -1, -1, -1, 0"); ro ("        .quad 0");
+              ro ("        .long 2, 0"); ro (("        .quad ", w (site_max[un]), ", pa_vec_layer, 0")); ro ("        .long 0, 0");   { (the layer comes into the link with it) }
+              ro ("        .quad 0, 0, 0, 0, 0, 0, 0, 0"); ro ("        .long -1, -1, -1, -1"); ro ("        .quad 0");
+              INT uses_before := 0;
               FOR k TO site_max[un] DO
-                INT s := 0; FOR q TO UPB vsite WHILE s = 0 DO IF site_unit (vsite[q]) = un AND c OF instrs[vsite[q]] = k THEN s := q FI OD;
+                INT s = site_at (un, k);
                 IF s = 0 THEN
-                  ro (("        .long 1, ", w (k))); ro ("        .quad 0, 0, -1"); ro (("        .long ", unknown));
+                  ro (("        .long 2, ", w (k))); ro ("        .quad 0, 0, -1"); ro (("        .long ", unknown));
                   ro ("        .quad -9223372036854775808, -9223372036854775808, -9223372036854775808, -9223372036854775808, -9223372036854775808, -9223372036854775808, -9223372036854775808, -9223372036854775808");
-                  ro ("        .long -1, -1, -1, 0"); ro ("        .quad 0")
+                  ro ("        .long -1, -1, -1, -1"); ro ("        .quad 0")
                 ELSE
                   INT i = vsite[s]; Instr in = instrs[i]; INT rm = kid_of (cm (mode OF in), 1);
                   INT dims = (kd (rm) = mk_row | count OF modes_n[cm (rm)] | 0);
                   INT e = (dims > 0 | kid_of (cm (rm), 1) | rm);
                   INT elem = (vsite_placed[s] | (vec_plain (t, e) | csize (e) | 0) | 0);
-                  INT r = routine_of (i);
-                  INT depth = (r > 0 | loop_depth_at (instrs, extra, first OF routines[r], first OF routines[r] + count OF routines[r] - 1, kind OF routines[r], i) | -1);
+                  VecSite vf = vfacts[s]; INT nuse = UPB uses OF vf;
                   [1 : 8] STRING bd; FOR q TO 8 DO bd[q] := "-9223372036854775808" OD;
                   FOR q TO 2 * (dims < 4 | dims | 4) DO bd[q] := (q <= b OF in | bound_text (extra[a OF in + q - 1], NOT ODD q) | (ODD q | "1" | "0")) OD;
-                  ro (("        .long 1, ", w (k))); ro (("        .quad ", w (node OF in + (node OF in > 0 | node_key | 0)), ", ", desc (rm), ", ", w (elem)));
-                  ro (("        .long ", w (dims), ", ", w (depth)));
+                  ro (("        .long 2, ", w (k))); ro (("        .quad ", w (node OF in + (node OF in > 0 | node_key | 0)), ", ", desc (rm), ", ", w (elem)));
+                  ro (("        .long ", w (dims), ", ", w (loop_depth OF vf)));
                   ro (("        .quad ", bd[1], ", ", bd[2], ", ", bd[3], ", ", bd[4], ", ", bd[5], ", ", bd[6], ", ", bd[7], ", ", bd[8]));
-                  ro ("        .long -1, -1, -1, 0"); ro ("        .quad 0")
+                  ro (("        .long ", w (nuse), ", ", w (host_writes OF vf), ", ", w (escapes OF vf), ", ", w (host_reads OF vf)));
+                  ro ((nuse > 0 | "        .quad pa_vecuses_" + w (un) + "+" + w (32 * uses_before) | "        .quad 0"));
+                  uses_before +:= nuse
                 FI
-              OD
+              OD;
+              IF uses_before > 0 THEN
+                ro ("        .balign 8"); ro (("pa_vecuses_", w (un), ":"));
+                FOR k TO site_max[un] DO
+                  INT s = site_at (un, k);
+                  IF s > 0 THEN
+                    REF [] VecUse us = uses OF vfacts[s];
+                    FOR q TO UPB us DO
+                      VecUse vu = us[q];
+                      ro (("        .long ", w (kind OF vu), ", ", w (what OF vu), ", ", w (op OF vu), ", ", w (access OF vu), ", ", w (shared OF vu), ", ", w (depth OF vu)));
+                      ro (("        .quad ", w (use_node (vu))))
+                    OD
+                  FI
+                OD
+              FI
             FI
           OD
     END;

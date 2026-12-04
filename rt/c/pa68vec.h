@@ -8,10 +8,20 @@
 #include <stdio.h>
 /* the record of a vector generator in its unit's table of sites (format 1; plan/x172_design.md 5.1).  A table is
    pa_vecsites_U of its object: record 0 is the header (site 0, the number of sites in `node`), record k the site k.  A
-   field that is not known is PA_VEC_UNKNOWN (a bound PA_VEC_UNKNOWN_BOUND); consumers, host_writes, escapes and consumer
-   are V11's (VECSITES) and unknown until then.  Both emitters write it: natively in the read-only data, through C as
-   a static const array (src/backend/amdsysv.a68, cgen.a68; the layout is asserted in pa68vec.c) */
-#define PA_VECSITE_FORMAT 1
+   field that is not known is PA_VEC_UNKNOWN (a bound PA_VEC_UNKNOWN_BOUND).  Both emitters write it: natively in the
+   read-only data, through C as a static const array (src/backend/amdsysv.a68, cgen.a68; the layout is asserted in
+   pa68vec.c).  (X177a) Format 2: the pass VECSITES (src/ir/vecsites.a68) fills consumers (the number of consumer records,
+   pa_vecuse, at `consumer`), host_writes and host_reads (0 none, 1 only before the first consumer, 2 after a consumer,
+   -1 unknown) and escapes (bits: 1 stored, 2 an unknown routine, 4 C, 8 yielded, 16 a use the pass does not know,
+   32 a slot that code compiled apart may read: a later input of a session, another object); format 1 has them unknown, any other format is read as no data */
+#define PA_VECSITE_FORMAT 2
+typedef struct pa_vecuse {
+  int32_t kind, what, op, access;   /* 1 an offer of the library's whole-row work, 2 the body of a DPAR FOR; the offer's hole (1 real, 2 int,
+                                       3 widen, 4 entier); its operation's code (-1 not a constant there); 1 read */
+  int32_t shared, depth;            /* the loops of the generator's routine that hold the consumer and the generator, and the
+                                       consumer's loop depth (-1 unknown: no position) */
+  int64_t node;                     /* its position (pa_x_pos), 0 none */
+} pa_vecuse;
 #define PA_VEC_UNKNOWN (-1)
 #define PA_VEC_UNKNOWN_BOUND INT64_MIN
 typedef struct pa_vecsite {
@@ -21,8 +31,8 @@ typedef struct pa_vecsite {
   int64_t elem_bytes;       /* the bytes of an element of the outermost row, or of the referent, where they may be placed; 0: none */
   int32_t dims, loop_depth; /* the dimensions of the outermost row (0: no row); the backward branches around it in its routine */
   int64_t bounds[8];        /* lower and upper bound of dimensions 1 to 4 where constant */
-  int32_t consumers, host_writes, escapes, spare;
-  const void *consumer;
+  int32_t consumers, host_writes, escapes, host_reads;
+  const pa_vecuse *consumer;
 } pa_vecsite;
 extern uint8_t pa_vec_on;   /* a device is attached and ready (X172c); 0: VEC is HEAP.  Defined in pa68par.c, which every
                                program links on both paths (the layer's object comes in only with a table of sites) */

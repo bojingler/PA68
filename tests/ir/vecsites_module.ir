@@ -1,0 +1,2 @@
+site 1 of unit 2 at 6:24: loop depth 0, consumers 0, host writes only before the first consumer, host reads only before the first consumer, escapes code compiled apart
+site 2 of unit 2 at 8:49: loop depth 0, consumers 0, host writes only before the first consumer, host reads only before the first consumer, escapes none

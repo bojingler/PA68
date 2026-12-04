@@ -1,0 +1,10 @@
+COMMENT vecspub - (X177a) a module whose prelude declares a vector variable it publicizes, for tests/vec/sites_pub.a68:
+  compiled with the program, the table of its site names the program's consumer; compiled for linking (pa68c --module),
+  the program is not seen, and the site escapes to code compiled apart. COMMENT
+MODULE Vecspub =
+DEF
+  PUB VEC [1 : 4] REAL shared_row;
+  FOR i TO 4 DO shared_row[i] := i OD;
+  PUB PROC total = REAL: BEGIN REAL t := 0.0; FOR i TO 4 DO t +:= shared_row[i] OD; t END;
+  SKIP
+FED

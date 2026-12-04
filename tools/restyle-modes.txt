@@ -27,6 +27,8 @@ EFFECTSRESULT EffectsResult
 INSTR Instr
 ROUTINE Routine
 IRUNIT IrUnit
+VECSITE VecSite
+VECUSE VecUse
 # src/engine
 WIDE Wide
 VALUE Value

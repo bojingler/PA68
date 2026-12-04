@@ -1,0 +1,16 @@
+site 1 at 9:20: dims 1 bounds [1:?] loop 0 elem 8 mode [] REAL; consumers 4, writes 1, reads 0, escapes 0
+site 1 consumer offer real op -1 at 12:17: depth 0, shared 0
+site 1 consumer offer real op 21 at 14:26: depth 1, shared 0
+site 1 consumer offer entier op -1 at 16:14: depth 0, shared 0
+site 1 consumer body op 0 at 18:20: depth 0, shared 0
+site 2 at 9:23: dims 1 bounds [1:?] loop 0 elem 8 mode [] REAL; consumers 1, writes 2, reads 0, escapes 0
+site 2 consumer offer real op -1 at 12:17: depth 0, shared 0
+site 3 at 10:19: dims 1 bounds [1:?] loop 0 elem 8 mode [] INT; consumers 2, writes 1, reads 0, escapes 0
+site 3 consumer offer widen op 0 at 15:15: depth 0, shared 0
+site 3 consumer offer int op 21 at 17:19: depth 0, shared 0
+site 1 calls: referent heap, storage site
+site 2 calls: referent heap, storage site
+site 3 calls: referent heap, storage site
+site 1 C calls: referent heap, rows 1
+site 2 C calls: referent heap, rows 1
+site 3 C calls: referent heap, rows 1

@@ -47,7 +47,7 @@ The compiler is `pa68c`; `pa68run` is the reference interpreter (engine E1), `pa
 | `--native` | x | | x | | | | | | | | |
 | `--target=TRIPLE` | x | | | | | | | | | | |
 | `--runtime` | x | | | | | | | | | | |
-| `--module` | x | | | | | | | | | | |
+| `--module` | x | | | x | | | | | | | |
 | `--check=LIST` | x | x | x | | | | | | | | |
 | `--vec=LIST` | x | x | x | | | | | | | | |
 | `--vec-memory=AMOUNT` | x | x | x | | | | | | | | |
@@ -60,6 +60,7 @@ The compiler is `pa68c`; `pa68run` is the reference interpreter (engine E1), `pa
 | `--more=TEXT` | | | x | | | | | | | | |
 | `--count` | | | | x | x | x | x | x | | x | x |
 | `--all` | | | | x | | | | | | | |
+| `--vec-sites` | | | | x | | | | | | | |
 | `--ir-listing=FILE` | x | | | | | | | | | | |
 | `--source` | | | | x | | | | | | | |
 | `--version` | x | x | x | x | x | x | x | x | x | x | x |
@@ -103,7 +104,7 @@ The three tools of the bootstrap base read their arguments themselves:
   for the libraries that a program names in a link pragmat.
 - The file is a program, or a module to be checked or dumped for itself. A file named `.a68.md`, or one whose
   first line says so, is a Markdown document whose code blocks are the program.
-- `--module` (the compiler only) compiles a prelude packet for linking (separate compilation, spec/modules.md
+- `--module` (the compiler; for `pa68ir`, below) compiles a prelude packet for linking (separate compilation, spec/modules.md
   section 10): the text named by `-o` is the packet's object, and its interface `base.pa68i` is written beside it
   (`base` the module's indication in small letters).  Whether the file is a module text is read as the compiler
   reads the source (the code blocks of a Markdown document too); a file that is no module text is compiled as a
@@ -159,7 +160,10 @@ The three tools of the bootstrap base read their arguments themselves:
   interprets).
 - `--target=TRIPLE` names the target of native text. Known: `x86_64-linux-gnu`, which is the default.
 - The dumping tools write their dump to the standard output; `--count` writes one line of counts instead, and
-  `--all` (`pa68ir`) dumps the routines of the preludes too, which are otherwise only counted.
+  `--all` (`pa68ir`) dumps the routines of the preludes too, which are otherwise only counted; `--vec-sites`
+  (`pa68ir`) prints in the place of the dump what the compiler finds of each vector generator for the table of sites
+  (its consumers, host reads and writes, escapes: `doc/native.md`), and with `--module` the table of a packet compiled
+  for linking (code compiled apart may read what its module keeps).
 - `--ir-listing=FILE` (the compiler, and the wrappers `pa68nc` and `pa68cc`, which hand it on) writes the listing of
   the intermediate representation the compilation compiles into FILE, beside the text of `-o`: after the optimiser
   where `--opt` is given (with the tuning of `cpu.tune` where a wrapper reads one), as the lowering made it otherwise

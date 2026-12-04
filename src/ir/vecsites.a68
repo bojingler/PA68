@@ -1,0 +1,739 @@
+COMMENT VECSITES - the table of sites, full form (X177a, plan/x177_design.md 2; concept 4.8; spec/vec.md 6 4c): what a
+  program does with the storage each of its vector generators makes, worked out from the IR after the optimiser, for
+  both emitters (which write it into the table of sites, format 2) and for `pa68ir --vec-sites`.  Nothing here decides
+  a placement: the runtime's scheduler reads the table as a hint, and a wrong, missing or unknown field changes time
+  only.
+
+  A site is a unit's k-th vector generator (the lowering's c of io_heap, X156).  Every heap instruction of that unit
+  and k makes its storage (the optimiser's copies of a routine put in place, a mode's bound lowered at each of its
+  applications), and the site's facts are the union of what each one's storage meets; its loop depth is the deepest.
+  From each heap instruction the pass follows the name it yields, as values: through a store into a slot (to every
+  load of the slot, in any routine, by the slot's owner on the static chain: a load may yield this block whatever else
+  is stored there, as in the slot through which a choice clause yields its value), through a dereferencing that lends
+  the row (X82, X83: `deref ... lent`), through a slice or a selection (the name of a part), and into the parameter of
+  a routine whose text it knows (a closure, or a slot stored once with a closure: the optimiser's rule) by a summary of
+  what that routine does with the parameter.  It records:
+
+  - consumers: a hole `vec offer real | int | widen | entier` with the lent row among its operands (kind offer: the
+    library's whole-row work, which the layer may give a device), and a `dpar-for` or a unit of a `DPAR` (`spawn`)
+    that captures the lent row (kind body: no device runs a body before V7, so the scheduler counts it as host work in
+    this release);
+  - host accesses: an element or the whole row written (an assignation to the name or to a part of it, a hole given
+    the name), read (a dereferencing that copies, an element of the lent row, a hole given the row);
+  - escapes (bits): 1 stored where the walk loses it (a name assigned into a name), 2 given to a routine the pass
+    cannot name, 4 given to C, 8 yielded or made part of another value, 16 a use the pass does not know (the default:
+    the rule names what is fine, never what is not; no instruction of today's lowering reaches it, the one a later
+    construct adds will), 32 kept in a slot of the program or of a module that code compiled apart may read (`apart`:
+    a later input of a session; the units of other objects, where a unit is compiled for linking).  A task holds no
+    name (names are not shareable) and a row only as a copy (a read) or lent to a body (a consumer): a future, a PAR
+    unit or a DPAR that names the value is the default's.
+
+  Positions and order.  An access or a consumer is placed at an instruction of the routine being walked: where the walk
+  is in that routine, the instruction itself; where it followed a call into a routine, the call.  An access reached by
+  the static chain from another routine has no position (0).  Order is reachability over the routine's control flow
+  (the review of X177a, F3): an access comes after a consumer where a way leads from the consumer to it that does not
+  pass the heap instruction (which makes the block anew); the ways are the branches, local jumps, and from every
+  instruction that calls compiled code to each label of the routine that a jump of another routine comes to.  What a
+  call does keeps its own order (F1): a summary says of each access whether it can follow a consumer within the call
+  (1, 0, or -1 unknown), and of each consumer whether it comes round within the call (a loop of the callee: one level
+  deeper than the call).  So host writes and reads are 0 none, 1 only before the first consumer, 2 after a consumer,
+  -1 unknown (a write, a read or a consumer without a position, or a call that cannot tell).  A consumer's loop depth
+  is the number of the routine's loops that hold it, `shared` the number that hold the heap instruction too; a loop is a
+  label with the stretch to the farthest branch back to it (the branches and local jumps of the routine, and the calls
+  that a jump of another routine comes back from), and every cycle of the control flow lies in such stretches.
+
+  The host side of an offer is not counted (F5): the library's fallback for the same computation, whose placement is the
+  scheduler's.  Where the program calls a routine of another unit whose summary holds an offer, the reads and bodies of
+  that call are its host side and are left out (the summary marks them; a routine of the caller's own unit keeps them:
+  its reads are the program's).  Where the optimiser has put the library's text in place, the reads and bodies in the
+  part of its conditional that runs where the layer says no are left out (the part a brfalse on the offer's yield,
+  through its ELEMS and a comparison, jumps to, up to the branch that ends the other part; likewise behind a test `vec
+  ready`).  The reads and bodies of other calls of the library are counted, of the same unit or not.
+
+  Summaries.  A summary is made once a routine, parameter and kind.  One asked for while it is being made (a
+  recursion) yields what it holds so far; whatever was made with an incomplete one is made again until nothing grows
+  (the facts only grow: a strongly connected set of routines is iterated to its fixpoint, F2), and a summary that
+  leaned on one still being made further up is kept only for as long as nothing it leaned on has changed.  A site
+  has a budget of steps (beyond it: escape 16).  The use lists and the control flow of each routine are built once;
+  everything a site asks is linear in its records and in the instructions of its routine (F6). COMMENT
+MODULE VECSITES =
+ACCESS IR
+DEF
+  PUB MODE VecUse = STRUCT (INT kind, INT what, INT op, INT access, INT shared, INT depth, INT at, INT shown);
+  PUB MODE VecSite = STRUCT (INT instr, INT k, INT unit, INT routine, INT loop_depth, INT host_writes, INT host_reads, INT escapes, REF [] VecUse uses);
+  PUB INT vu_offer = 1, vu_body = 2;   # the kinds of a consumer #
+  PUB INT vw_real = 1, vw_int = 2, vw_widen = 3, vw_entier = 4;   # what an offer is (the hole) #
+  PUB INT ve_stored = 1, ve_routine = 2, ve_c = 4, ve_yielded = 8, ve_use = 16, ve_apart = 32;
+
+  # the words of a set of escapes, for the dumps #
+  PUB PROC vec_escape_text = (INT bits) STRING:
+    IF bits = 0 THEN "none"
+    ELSE [] STRING names = ("stored", "an unknown routine", "C", "yielded", "an unknown use", "code compiled apart");
+         STRING s := ""; INT b := bits;
+         FOR q TO UPB names DO IF ODD b THEN s := (s = "" | names[q] | s + ", " + names[q]) FI; b := b OVER 2 OD;
+         s
+    FI;
+  PUB PROC vec_use_text = (VecUse use) STRING:
+    IF kind OF use = vu_body THEN "body"
+    ELSE "offer " + CASE what OF use IN "real", "int", "widen", "entier" OUT "?" ESAC
+    FI;
+
+  COMMENT `held` says whether the object being made holds the position of an instruction (the review of X177a, F8): a
+    consumer's `shown` is the instruction whose position its table shows, itself where it is held, else the nearest
+    instruction before it in its routine that is held (where the optimiser has put another unit's text in place, the call
+    stood there: its operands are the caller's), 0 where there is none (unknown) COMMENT
+  PUB PROC vec_sites_of = ([] Instr instrs, [] Routine routines, [] INT extra, [] STRING symbols, BOOL apart, PROC (INT) INT unit_of,
+                           PROC (INT) BOOL held) [] VecSite:
+  BEGIN
+    INT ni = UPB instrs, nr = UPB routines;
+    INT nheap = BEGIN INT n := 0; FOR i TO ni DO IF op OF instrs[i] = io_heap AND c OF instrs[i] > 0 THEN n +:= 1 FI OD; n END;
+    IF nheap = 0 THEN [1 : 0] VecSite none; none
+    ELSE
+      # ---- the facts of the unit, once ---- #
+      REF [] INT rof = HEAP [1 : ni] INT; FOR i TO ni DO rof[i] := 0 OD;
+      REF [] INT slot_base = HEAP [1 : nr + 1] INT; INT total := 0;
+      FOR r TO nr DO
+        slot_base[r] := total; total +:= nslots OF routines[r];
+        FOR i FROM first OF routines[r] TO first OF routines[r] + count OF routines[r] - 1 DO rof[i] := r OD
+      OD;
+      PROC owner = (INT r, INT depth) INT: BEGIN INT x := r; TO depth WHILE x > 0 DO x := parent OF routines[x] OD; x END;
+      # the place among all slots of slot `slot` of the frame `depth` static links above routine r; 0 none #
+      PROC key_of = (INT r, INT depth, INT slot) INT:
+        BEGIN INT o = owner (r, depth); (o > 0 | (slot >= 1 AND slot <= nslots OF routines[o] | slot_base[o] + slot | 0) | 0) END;
+      REF [] INT stores = HEAP [1 : total + 1] INT, stored = HEAP [1 : total + 1] INT, nloads = HEAP [1 : total + 1] INT;
+      FOR q TO total + 1 DO stores[q] := stored[q] := nloads[q] := 0 OD;
+      FOR i TO ni DO
+        Instr in = instrs[i]; INT op = op OF in;
+        IF op = io_st OR op = io_ld THEN
+          INT k = (rof[i] > 0 | key_of (rof[i], a OF in, b OF in) | 0);
+          IF k > 0 THEN (op = io_st | stores[k] +:= 1; stored[k] := c OF in | nloads[k] +:= 1) FI
+        FI
+      OD;
+      REF [] INT load_first = HEAP [1 : total + 1] INT; INT nl := 0;
+      FOR q TO total + 1 DO load_first[q] := nl + 1; nl +:= nloads[q] OD;
+      REF [] INT loads = HEAP [1 : nl + 1] INT; FOR q TO total + 1 DO nloads[q] := 0 OD;
+      FOR i TO ni DO
+        IF op OF instrs[i] = io_ld AND rof[i] > 0 THEN
+          INT k = key_of (rof[i], a OF instrs[i], b OF instrs[i]);
+          IF k > 0 THEN loads[load_first[k] + nloads[k]] := i; nloads[k] +:= 1 FI
+        FI
+      OD;
+      # the users of every value: an instruction once a value, however often it names it #
+      PROC ext_at = (INT q) INT: (q >= LWB extra AND q <= UPB extra | extra[q] | 0);
+      REF [] INT nusers = HEAP [1 : ni + 1] INT, last_user = HEAP [1 : ni + 1] INT;
+      FOR i TO ni + 1 DO nusers[i] := last_user[i] := 0 OD;
+      FOR i TO ni DO
+        visit_operands (instrs[i], ext_at, (INT x) INT: BEGIN IF (x >= 1 AND x <= ni | last_user[x] /= i | FALSE) THEN last_user[x] := i; nusers[x] +:= 1 FI; x END)
+      OD;
+      REF [] INT user_first = HEAP [1 : ni + 1] INT; INT nu := 0;
+      FOR i TO ni + 1 DO user_first[i] := nu + 1; nu +:= nusers[i]; nusers[i] := last_user[i] := 0 OD;
+      REF [] INT users = HEAP [1 : nu + 1] INT;
+      FOR i TO ni DO
+        visit_operands (instrs[i], ext_at, (INT x) INT:
+          BEGIN IF (x >= 1 AND x <= ni | last_user[x] /= i | FALSE) THEN last_user[x] := i; users[user_first[x] + nusers[x]] := i; nusers[x] +:= 1 FI; x END)
+      OD;
+      # the routine a call names: a closure, or a load of a slot that only a closure is stored into (opt.a68's callee_of) #
+      PROC callee_of = (INT r, INT x) INT:
+        IF x < 1 OR x > ni THEN 0
+        ELSE Instr cv = instrs[x];
+             IF op OF cv = io_closure THEN a OF cv
+             ELIF op OF cv = io_ld THEN
+               INT k = key_of (r, a OF cv, b OF cv);
+               IF (k > 0 | stores[k] = 1 | FALSE) THEN
+                 INT s = stored[k]; ((s >= 1 AND s <= ni | op OF instrs[s] = io_closure | FALSE) | a OF instrs[s] | 0)
+               ELSE 0 FI
+             ELSE 0 FI
+        FI;
+      # the value of an integral denotation, -1 for anything else #
+      PROC const_value = (INT x) INT:
+        IF (x >= 1 AND x <= ni | op OF instrs[x] /= io_const | TRUE) THEN -1
+        ELIF a OF instrs[x] = 0 THEN c OF instrs[x]
+        ELIF a OF instrs[x] > UPB symbols THEN -1
+        ELSE STRING d = symbols[a OF instrs[x]]; INT v := 0; BOOL digits := UPB d >= LWB d AND UPB d - LWB d < 9;
+             FOR q FROM LWB d TO UPB d DO IF d[q] >= "0" AND d[q] <= "9" THEN v := v * 10 + (ABS d[q] - ABS "0") ELSE digits := FALSE FI OD;
+             (digits | v | -1)
+        FI;
+      PROC begins = (STRING s, STRING p) BOOL: (UPB s - LWB s >= UPB p - LWB p | s[LWB s : LWB s + (UPB p - LWB p)] = p | FALSE);
+      PROC hole_name = (INT u) STRING: (a OF instrs[u] >= 1 AND a OF instrs[u] <= UPB symbols | symbols[a OF instrs[u]] | "");
+      PROC or_bits = (INT x, INT y) INT:
+        BEGIN INT e := x, b := y, sum := 0, place := 1;
+              WHILE e > 0 OR b > 0 DO
+                IF ODD e OR ODD b THEN sum +:= place FI;
+                e := e OVER 2; b := b OVER 2; place := place * 2
+              OD;
+              sum
+        END;
+
+      # ---- the control flow of a routine, made once a routine: successors and predecessors by an instruction's index in it ---- #
+      INT max_label = BEGIN INT m := 0; FOR i TO ni DO IF op OF instrs[i] = io_label THEN (a OF instrs[i] > m | m := a OF instrs[i]) FI OD; m END;
+      # the labels a jump of another routine comes to (its routine: the one the jump unwinds to) #
+      INT nnl = BEGIN INT n := 0;
+                      FOR i TO ni DO IF op OF instrs[i] = io_jump THEN (rof[i] > 0 | (owner (rof[i], a OF instrs[i]) /= rof[i] | n +:= 1)) FI OD;
+                      n
+                END;
+      REF [] INT nl_routine = HEAP [1 : nnl + 1] INT, nl_label = HEAP [1 : nnl + 1] INT, nl_from = HEAP [1 : nnl + 1] INT;
+      BEGIN INT q := 0;
+            FOR i TO ni DO
+              IF op OF instrs[i] = io_jump THEN
+                INT t = (rof[i] > 0 | owner (rof[i], a OF instrs[i]) | 0);
+                IF t > 0 AND t /= rof[i] THEN q +:= 1; nl_routine[q] := t; nl_label[q] := b OF instrs[i]; nl_from[q] := rof[i] FI
+              FI
+            OD
+      END;
+      REF [] INT lab_pos = HEAP [1 : max_label + 2] INT, lab_st = HEAP [1 : max_label + 2] INT;
+      FOR q TO max_label + 2 DO lab_pos[q] := lab_st[q] := 0 OD;
+      INT fstamp := 0;
+      MODE Flow = STRUCT (INT lo, INT hi, REF [] INT sfirst, REF [] INT succ, REF [] INT pfirst, REF [] INT pred);
+      REF [] Flow flows = HEAP [1 : nr + 1] Flow; REF [] BOOL have_flow = HEAP [1 : nr + 1] BOOL;
+      FOR r TO nr + 1 DO have_flow[r] := FALSE OD;
+      # what may call compiled code, which may jump to a label of the routine #
+      PROC calls = (INT op) BOOL:
+        op = io_call OR op = io_deproc OR op = io_hole OR op = io_spawn OR op = io_dpar OR op = io_dpar_for OR op = io_par OR op = io_async
+        OR op = io_await OR op = io_foreign;
+      PROC flow_of = (INT r) Flow:
+        IF have_flow[r] THEN flows[r]
+        ELSE
+          INT lo = first OF routines[r], hi = first OF routines[r] + count OF routines[r] - 1;
+          INT n = (hi >= lo | hi - lo + 1 | 0);
+          fstamp +:= 1;
+          FOR q FROM lo TO hi DO
+            IF op OF instrs[q] = io_label THEN
+              INT l = a OF instrs[q]; IF l >= 0 AND l <= max_label THEN lab_pos[l + 1] := q; lab_st[l + 1] := fstamp FI
+            FI
+          OD;
+          PROC label = (INT l) INT: (l >= 0 AND l <= max_label | (lab_st[l + 1] = fstamp | lab_pos[l + 1] | 0) | 0);
+          # a label of r that a jump of routine J comes to is reached from the calls of r that may run J: where the routine of
+            r's nest that holds J is only called (its closure, or a slot that holds it, is the callee of calls and nothing else),
+            from those calls; else from every instruction that may call compiled code behind its closure (a value given away
+            may be called by anything); where no closure of it is made in r, from every such instruction #
+          REF [] INT far = HEAP [1 : nnl + 1] INT, far_after = HEAP [1 : nnl + 1] INT; INT nfar := 0;
+          REF [] INT ex_src := HEAP [1 : 4] INT, ex_dst := HEAP [1 : 4] INT; INT nex := 0;
+          PROC extra_edge = (INT v, INT p) VOID:
+            BEGIN IF nex = UPB ex_src THEN
+                    REF [] INT s2 = HEAP [1 : 2 * nex] INT, d2 = HEAP [1 : 2 * nex] INT;
+                    FOR q TO nex DO s2[q] := ex_src[q]; d2[q] := ex_dst[q] OD; ex_src := s2; ex_dst := d2
+                  FI;
+                  nex +:= 1; ex_src[nex] := v; ex_dst[nex] := p
+            END;
+          FOR q TO nnl DO
+            IF nl_routine[q] = r THEN
+              INT p = label (nl_label[q]);
+              IF p > 0 THEN
+                INT k := nl_from[q]; WHILE (k > 0 | parent OF routines[k] /= r | FALSE) DO k := parent OF routines[k] OD;
+                INT after := hi + 1; BOOL made := FALSE;
+                PROC called = (INT v) VOID:   # the users of the routine value v: calls that take it as their callee #
+                  FOR j FROM user_first[v] TO user_first[v] + nusers[v] - 1 DO
+                    INT u = users[j]; Instr iu = instrs[u];
+                    IF (op OF iu = io_call | a OF iu = v | FALSE) AND rof[u] = r THEN extra_edge (u, p)
+                    ELIF op OF iu = io_deproc AND rof[u] = r THEN extra_edge (u, p)
+                    ELIF op OF iu = io_st AND rof[u] = r AND c OF iu = v THEN
+                      INT key = key_of (r, a OF iu, b OF iu);
+                      IF key = 0 THEN (v < after | after := v)
+                      ELSE FOR l FROM load_first[key] TO load_first[key] + nloads[key] - 1 DO
+                             INT ld = loads[l];
+                             IF rof[ld] /= r THEN (v < after | after := v)
+                             ELSE FOR j2 FROM user_first[ld] TO user_first[ld] + nusers[ld] - 1 DO
+                                    INT u2 = users[j2]; Instr i2 = instrs[u2];
+                                    IF (op OF i2 = io_call | a OF i2 = ld | FALSE) OR op OF i2 = io_deproc THEN extra_edge (u2, p)
+                                    ELSE (v < after | after := v)
+                                    FI
+                                  OD
+                             FI
+                           OD
+                      FI
+                    ELSE (v < after | after := v)
+                    FI
+                  OD;
+                IF k > 0 THEN
+                  FOR i FROM lo TO hi DO IF (op OF instrs[i] = io_closure | a OF instrs[i] = k | FALSE) THEN made := TRUE; called (i) FI OD
+                FI;
+                nfar +:= 1; far[nfar] := p; far_after[nfar] := (made | after | lo)
+              FI
+            FI
+          OD;
+          REF [] INT has_extra = HEAP [1 : (hi >= lo | hi - lo + 2 | 1)] INT; FOR q TO UPB has_extra DO has_extra[q] := 0 OD;
+          FOR q TO nex DO has_extra[ex_src[q] - lo + 1] := 1 OD;
+          PROC each = (INT v, PROC (INT) VOID f) VOID:
+            BEGIN Instr in = instrs[v]; INT op = op OF in;
+                  PROC to = (INT l) VOID: BEGIN INT p = label (l); IF p > 0 THEN f (p) FI END;
+                  PROC next = VOID: IF v < hi THEN f (v + 1) FI;
+                  IF op = io_br THEN to (a OF in)
+                  ELIF op = io_brfalse THEN next; to (b OF in)
+                  ELIF op = io_brcase THEN next; FOR q FROM b OF in TO b OF in + c OF in - 1 DO to (ext_at (q)) OD
+                  ELIF op = io_jump THEN (owner (r, a OF in) = r | to (b OF in))   # (a jump that leaves the routine has no successor in it) #
+                  ELIF op = io_ret OR op = io_stop THEN SKIP
+                  ELSE next;
+                       IF calls (op) THEN FOR q TO nfar DO IF v >= far_after[q] THEN f (far[q]) FI OD FI;
+                       IF has_extra[v - lo + 1] = 1 THEN FOR q TO nex DO IF ex_src[q] = v THEN f (ex_dst[q]) FI OD FI
+                  FI
+            END;
+          REF [] INT sfirst = HEAP [1 : n + 1] INT, scnt = HEAP [1 : n + 1] INT, pfirst = HEAP [1 : n + 1] INT, pcnt = HEAP [1 : n + 1] INT;
+          FOR k TO n + 1 DO sfirst[k] := scnt[k] := pfirst[k] := pcnt[k] := 0 OD;
+          FOR v FROM lo TO hi DO INT kv = v - lo + 1; each (v, (INT w) VOID: BEGIN scnt[kv] +:= 1; pcnt[w - lo + 1] +:= 1 END) OD;
+          INT ts := 0, tp := 0;
+          FOR k TO n DO sfirst[k] := ts + 1; ts +:= scnt[k]; pfirst[k] := tp + 1; tp +:= pcnt[k]; scnt[k] := pcnt[k] := 0 OD;
+          sfirst[n + 1] := ts + 1; pfirst[n + 1] := tp + 1;
+          REF [] INT succ = HEAP [1 : ts + 1] INT, pred = HEAP [1 : tp + 1] INT;
+          FOR v FROM lo TO hi DO
+            INT kv = v - lo + 1;
+            each (v, (INT w) VOID:
+              BEGIN INT kw = w - lo + 1;
+                    succ[sfirst[kv] + scnt[kv]] := kw; scnt[kv] +:= 1; pred[pfirst[kw] + pcnt[kw]] := kv; pcnt[kw] +:= 1
+              END)
+          OD;
+          Flow fl = (lo, hi, sfirst, succ, pfirst, pred);
+          flows[r] := fl; have_flow[r] := TRUE;
+          fl
+        FI;
+      # scratch rows for the questions asked of a flow, told apart by stamps (an index in a routine is at most ni) #
+      REF [] INT queue = HEAP [1 : ni + 2] INT;
+      REF [] INT mk_after = HEAP [1 : ni + 2] INT, mk_cyc = HEAP [1 : ni + 2] INT;
+      REF [] INT t_st = HEAP [1 : ni + 2] INT, t_index = HEAP [1 : ni + 2] INT, t_low = HEAP [1 : ni + 2] INT, t_stk = HEAP [1 : ni + 2] INT;
+      REF [] INT cs_v = HEAP [1 : ni + 2] INT, cs_it = HEAP [1 : ni + 2] INT; REF [] BOOL t_on = HEAP [1 : ni + 2] BOOL;
+      REF [] INT d_all = HEAP [1 : ni + 3] INT, d_gen = HEAP [1 : ni + 3] INT, lp_end = HEAP [1 : ni + 3] INT;
+      FOR q TO ni + 2 DO mk_after[q] := mk_cyc[q] := t_st[q] := 0; t_on[q] := FALSE OD;
+      INT qstamp := 0;
+      # the instructions (by index) reached by a way of at least one step from the sources, not through `avoid` (0: none);
+        backward: the ways to the sources.  The marks are mk[k] = the stamp yielded #
+      PROC reach = (Flow fl, [] INT from, INT nfrom, INT avoid, BOOL backward, REF [] INT mk) INT:
+        BEGIN qstamp +:= 1; INT st = qstamp; INT head := 1, tail := 0;
+              REF [] INT fst = (backward | pfirst OF fl | sfirst OF fl), lst = (backward | pred OF fl | succ OF fl);
+              PROC push = (INT k) VOID: IF k /= avoid THEN IF mk[k] /= st THEN mk[k] := st; queue[tail +:= 1] := k FI FI;
+              PROC expand = (INT k) VOID: FOR q FROM fst[k] TO fst[k + 1] - 1 DO push (lst[q]) OD;
+              FOR q TO nfrom DO expand (from[q]) OD;
+              WHILE head <= tail DO INT k = queue[head]; head +:= 1; expand (k) OD;
+              st
+        END;
+      # the instructions (by index) on a cycle that does not pass `avoid`: the strongly connected components of the flow
+        without it (Tarjan's, with its stacks written out), a component of two or more, or one with a branch to itself #
+      PROC cycles = (Flow fl, INT avoid) INT:
+        BEGIN INT n = hi OF fl - lo OF fl + 1; qstamp +:= 1; INT st = qstamp;
+              REF [] INT sf = sfirst OF fl, sc = succ OF fl;
+              INT idx := 0, sp := 0, csp := 0;
+              PROC begin = (INT v) VOID:
+                BEGIN idx +:= 1; t_st[v] := st; t_index[v] := t_low[v] := idx; sp +:= 1; t_stk[sp] := v; t_on[v] := TRUE;
+                      csp +:= 1; cs_v[csp] := v; cs_it[csp] := sf[v]
+                END;
+              FOR root TO n DO
+                IF (root = avoid | FALSE | t_st[root] /= st) THEN
+                  begin (root);
+                  WHILE csp > 0 DO
+                    INT v = cs_v[csp];
+                    IF cs_it[csp] < sf[v + 1] THEN
+                      INT w = sc[cs_it[csp]]; cs_it[csp] +:= 1;
+                      IF w = v THEN mk_cyc[v] := st FI;
+                      IF w = avoid THEN SKIP
+                      ELIF t_st[w] /= st THEN begin (w)
+                      ELIF t_on[w] THEN (t_index[w] < t_low[v] | t_low[v] := t_index[w])
+                      FI
+                    ELSE
+                      csp -:= 1;
+                      IF t_low[v] = t_index[v] THEN
+                        INT bottom := sp; WHILE t_stk[bottom] /= v DO bottom -:= 1 OD;
+                        BOOL several = sp > bottom;
+                        FOR q FROM bottom TO sp DO t_on[t_stk[q]] := FALSE; IF several THEN mk_cyc[t_stk[q]] := st FI OD;
+                        sp := bottom - 1
+                      FI;
+                      IF csp > 0 THEN INT u = cs_v[csp]; (t_low[v] < t_low[u] | t_low[u] := t_low[v]) FI
+                    FI
+                  OD
+                FI
+              OD;
+              st
+        END;
+
+      # ---- what is found: records, gathered in buffers that double ---- #
+      # after: of a read or a write, 1 where it can follow a consumer of the call it was found in, 0 not, -1 unknown; round: of
+        a consumer, 1 where it comes round in a loop of the call it was found in, 0 not, -1 unknown (0 for what the walk meets
+        in the routine itself); host: of a read or a body, 1 where it belongs to a call whose summary holds an offer (the
+        call's host side, dropped where a routine of another unit made the call) #
+      MODE Rec = STRUCT (INT kind, INT what, INT op, INT at, INT after, INT round, INT host);
+      INT rc_offer = 1, rc_body = 2, rc_read = 3, rc_write = 4, rc_escape = 5;
+      PROC consumer = (Rec x) BOOL: kind OF x = rc_offer OR kind OF x = rc_body;
+      PROC access_rec = (Rec x) BOOL: kind OF x = rc_read OR kind OF x = rc_write;
+      MODE Buf = STRUCT (REF [] Rec recs, INT n, INT cap);
+      PROC new_buf = REF Buf: HEAP Buf := (HEAP [1 : 16] Rec, 0, 16);
+      PROC put = (REF Buf b, Rec x) VOID:
+        BEGIN IF n OF b = cap OF b THEN
+                REF [] Rec bigger = HEAP [1 : 2 * cap OF b] Rec;
+                FOR q TO n OF b DO bigger[q] := (recs OF b)[q] OD;
+                recs OF b := bigger; cap OF b := 2 * cap OF b
+              FI;
+              (recs OF b)[n OF b +:= 1] := x
+        END;
+      PROC add = (REF Buf b, INT kind, INT what, INT op, INT at) VOID: BEGIN Rec x = (kind, what, op, at, 0, 0, 0); put (b, x) END;
+      PROC same_rec = (Rec x, Rec y) BOOL:
+        kind OF x = kind OF y AND what OF x = what OF y AND op OF x = op OF y AND at OF x = at OF y AND after OF x = after OF y AND round OF x = round OF y
+        AND host OF x = host OF y;
+      PROC holds_rec = (REF Buf b, Rec x) BOOL: BEGIN BOOL found := FALSE; FOR q TO n OF b WHILE NOT found DO found := same_rec ((recs OF b)[q], x) OD; found END;
+      INT k_name = 1, k_row = 2;   # what is followed: a name of the block or of a part of it (an element, a field, a trim), the lent row #
+      REF [] INT vmark = HEAP [1 : 2 * ni + 2] INT, smark = HEAP [1 : 2 * total + 2] INT;
+      FOR q TO 2 * ni + 2 DO vmark[q] := 0 OD; FOR q TO 2 * total + 2 DO smark[q] := 0 OD;
+      INT stamp := 0, stamps := 0, steps := 0, g := 0;   # g: the routine whose instructions are positions (a generator's, or a summarised one) #
+      INT budget = 200000;
+
+      # the order of what a walk found in routine r (its positions), avoiding the heap instruction gen (0 none): the after of
+        every read and write.  1 where the walk's own consumers lead to it, or a call's summary said so #
+      PROC order = (INT r, INT gen, REF Buf b) VOID:
+        IF r > 0 THEN
+          Flow fl = flow_of (r); INT lo = lo OF fl;
+          INT nc := 0; BOOL unknown := FALSE;
+          FOR q TO n OF b DO Rec x = (recs OF b)[q]; IF consumer (x) THEN (at OF x = 0 | unknown := TRUE | nc +:= 1) FI OD;
+          [1 : nc + 1] INT from; INT k := 0;
+          FOR q TO n OF b DO Rec x = (recs OF b)[q]; IF (consumer (x) | at OF x > 0 | FALSE) THEN from[k +:= 1] := at OF x - lo + 1 FI OD;
+          INT st = reach (fl, from, nc, (gen > 0 | gen - lo + 1 | 0), FALSE, mk_after);
+          FOR q TO n OF b DO
+            REF Rec x = (recs OF b)[q];
+            IF access_rec (x) THEN
+              after OF x := (after OF x = -1 OR at OF x = 0 OR unknown | -1 |: after OF x = 1 | 1 |: mk_after[at OF x - lo + 1] = st | 1 | 0)
+            FI
+          OD
+        FI;
+
+      # the host part of an offer (F5): the reads and bodies of the same call that the library makes where the layer says no
+        are not counted.  The part a conditional on x takes where x says no: the brfalse a few uses from x (through the slot
+        of an identity, its ELEMS and a comparison, where x is an offer's yield; directly, where x is the hole `vec ready`),
+        from its label to the branch before that label (the end of the other part) #
+      REF [] INT mk_fall = HEAP [1 : ni + 2] INT; FOR q TO ni + 2 DO mk_fall[q] := 0 OD;
+      PROC no_part = (INT x, BOOL is_test, REF INT from, REF INT upto) BOOL:
+        IF x < 1 OR x > ni THEN FALSE
+        ELIF rof[x] = 0 THEN FALSE
+        ELSE INT r = rof[x]; INT bf := 0;
+             PROC look = (INT v, INT d, BOOL counted) VOID:
+               FOR q FROM user_first[v] TO user_first[v] + nusers[v] - 1 WHILE bf = 0 DO
+                 INT u = users[q]; INT o = op OF instrs[u];
+                 IF rof[u] /= r OR d > 4 THEN SKIP
+                 ELIF o = io_brfalse THEN (counted | bf := u)
+                 ELIF o = io_st THEN
+                   INT k = key_of (r, a OF instrs[u], b OF instrs[u]);
+                   IF k > 0 THEN
+                     FOR p FROM load_first[k] TO load_first[k] + nloads[k] - 1 WHILE bf = 0 DO (rof[loads[p]] = r | look (loads[p], d + 1, counted)) OD
+                   FI
+                 ELIF o = io_elems THEN look (u, d + 1, TRUE)
+                 ELIF counted AND (o = io_hole OR o = io_call) THEN look (u, d + 1, TRUE)
+                 FI
+               OD;
+             look (x, 1, is_test);
+             IF bf = 0 THEN FALSE
+             ELSE Flow fl = flow_of (r); INT lo = lo OF fl; INT kb = bf - lo + 1; INT l := 0;
+                  FOR q FROM (sfirst OF fl)[kb] TO (sfirst OF fl)[kb + 1] - 1 DO IF (succ OF fl)[q] /= kb + 1 THEN l := (succ OF fl)[q] FI OD;
+                  IF l <= 1 THEN FALSE
+                  ELIF op OF instrs[lo + l - 2] /= io_br THEN FALSE
+                  ELSE INT m := 0; INT kbr = l - 1;
+                       FOR q FROM (sfirst OF fl)[kbr] TO (sfirst OF fl)[kbr + 1] - 1 DO m := (succ OF fl)[q] OD;
+                       IF m > l THEN from := lo + l - 1; upto := lo + m - 1; TRUE ELSE FALSE FI
+                  FI
+             FI
+        FI;
+      INT fall_stamp := 0;
+      # the reads and bodies of b (positions in routine r) that lie in the host part of an offer b holds or of a test
+        `vec ready` of r go: the same call's host side #
+      PROC drop_host_parts = (INT r, REF Buf b) VOID:
+        IF r > 0 THEN
+          fall_stamp +:= 1; INT st = fall_stamp; BOOL any := FALSE;
+          PROC mark = (INT x, BOOL is_test) VOID:
+            BEGIN INT from := 0, upto := 0;
+                  IF no_part (x, is_test, from, upto) THEN any := TRUE; FOR q FROM from TO upto - 1 DO mk_fall[q] := st OD FI
+            END;
+          FOR q TO n OF b DO Rec x = (recs OF b)[q]; IF kind OF x = rc_offer AND at OF x > 0 THEN mark (at OF x, FALSE) FI OD;
+          FOR i FROM first OF routines[r] TO first OF routines[r] + count OF routines[r] - 1 DO
+            IF op OF instrs[i] = io_hole THEN (hole_name (i) = "vec ready" | mark (i, TRUE)) FI
+          OD;
+          IF any THEN
+            INT kept := 0;
+            FOR q TO n OF b DO
+              Rec x = (recs OF b)[q];
+              IF NOT ((kind OF x = rc_read OR kind OF x = rc_body) AND (at OF x > 0 | mk_fall[at OF x] = st | FALSE)) THEN (recs OF b)[kept +:= 1] := x FI
+            OD;
+            n OF b := kept
+          FI
+        FI;
+
+      # the summaries of routines' parameters: (routine, parameter, kind) to their records, without positions #
+      INT nm = 2 * total + 2;
+      REF [] INT m_state = HEAP [1 : nm] INT, m_level = HEAP [1 : nm] INT, m_gen = HEAP [1 : nm] INT, m_low = HEAP [1 : nm] INT;
+      REF [] REF Buf m_set = HEAP [1 : nm] REF Buf;
+      FOR q TO nm DO m_state[q] := m_level[q] := m_gen[q] := m_low[q] := 0; m_set[q] := NIL OD;
+      INT s_none = 0, s_making = 1, s_final = 2, s_leaning = 3;   # leaning: made with one still being made further up #
+      INT making := 0, low := 0, generation := 0;
+      INT no_level = 1000000000;
+
+      PROC walk = (INT v, INT kind, INT pos, REF Buf out) VOID:
+        IF steps > budget THEN add (out, rc_escape, ve_use, 0, 0)
+        ELIF vmark[2 * (v - 1) + kind] /= stamp THEN
+          vmark[2 * (v - 1) + kind] := stamp; steps +:= 1;
+          FOR q FROM user_first[v] TO user_first[v] + nusers[v] - 1 DO use (users[q], v, kind, pos, out) OD
+        FI;
+      # the loads of slot `key` as values of the kind; pos as walk's (-1: where it is in routine g) #
+      PROC follow_slot = (INT key, INT kind, INT pos, REF Buf out) VOID:
+        IF smark[2 * (key - 1) + kind] /= stamp THEN
+          smark[2 * (key - 1) + kind] := stamp;
+          FOR q FROM load_first[key] TO load_first[key] + nloads[key] - 1 DO
+            INT l = loads[q]; walk (l, kind, (pos = -1 | (rof[l] = g | -1 | 0) | pos), out)
+          OD
+        FI;
+      # one pass over what routine r does with its parameter j given as `kind`: the records of the call, without its host
+        parts, in r's order; then the set of them without positions #
+      PROC summary_pass = (INT r, INT j, INT kind) REF Buf:
+        BEGIN INT key = slot_base[r] + j;
+              INT saved_stamp = stamp, saved_g = g; stamp := stamps +:= 1; g := r;
+              REF Buf b = new_buf;
+              follow_slot (key, kind, -1, b);
+              stamp := saved_stamp; g := saved_g;
+              drop_host_parts (r, b);
+              order (r, 0, b);
+              Flow fl = flow_of (r); INT st = cycles (fl, 0);
+              BOOL offers := FALSE; FOR q TO n OF b DO IF kind OF (recs OF b)[q] = rc_offer THEN offers := TRUE FI OD;
+              REF Buf set = new_buf;
+              FOR q TO n OF b DO
+                Rec x = (recs OF b)[q];
+                INT round = (NOT consumer (x) | 0 |: round OF x = -1 OR at OF x = 0 | -1 |: round OF x = 1 | 1 |: mk_cyc[at OF x - lo OF fl + 1] = st | 1 | 0);
+                INT host = (kind OF x = rc_read OR kind OF x = rc_body | (offers | 1 | host OF x) | 0);
+                Rec y = (kind OF x, what OF x, op OF x, 0, (access_rec (x) | after OF x | 0), round, host);
+                IF NOT holds_rec (set, y) THEN put (set, y) FI
+              OD;
+              set
+        END;
+      PROC same_set = (REF Buf x, REF Buf y) BOOL:
+        IF x IS NIL THEN y IS NIL
+        ELIF y IS NIL THEN FALSE
+        ELIF n OF x /= n OF y THEN FALSE
+        ELSE BOOL all := TRUE; FOR q TO n OF x WHILE all DO all := holds_rec (y, (recs OF x)[q]) OD; all
+        FI;
+      # the summary's index: made, or being made (what it holds so far), or made again where what it leaned on has changed #
+      PROC summary = (INT r, INT j, INT kind) INT:
+        BEGIN INT m = 2 * (slot_base[r] + j - 1) + kind;
+              IF m_state[m] = s_final THEN SKIP
+              ELIF m_state[m] = s_making THEN (m_level[m] < low | low := m_level[m])
+              ELIF (m_state[m] = s_leaning | m_gen[m] = generation | FALSE) THEN (m_low[m] < low | low := m_low[m])
+              ELSE
+                INT saved_low = low;
+                making +:= 1; INT level = making;
+                m_state[m] := s_making; m_level[m] := level; m_set[m] := new_buf;
+                BOOL again := TRUE; INT leaned := no_level, passes := 0;
+                WHILE again DO
+                  low := no_level; passes +:= 1;
+                  REF Buf now = summary_pass (r, j, kind);
+                  leaned := low;
+                  again := (leaned = level | NOT same_set (now, m_set[m]) | FALSE);
+                  IF again THEN generation +:= 1 FI;   # (what leaned on the old set is stale) #
+                  IF again AND passes >= 64 THEN   # (a guard: the facts only grow, so this is not reached; were it, the call is an unknown use) #
+                    Rec x = (rc_escape, ve_use, 0, 0, 0, 0, 0); put (now, x); again := FALSE
+                  FI;
+                  m_set[m] := now
+                OD;
+                making -:= 1;
+                IF leaned < level THEN m_state[m] := s_leaning; m_gen[m] := generation; m_low[m] := leaned; low := (leaned < saved_low | leaned | saved_low)
+                ELSE m_state[m] := s_final; low := saved_low
+                FI
+              FI;
+              m
+        END;
+      # what a call does, at the call's position; the host side of a call that offers left out where a routine of another unit
+        makes the call (the program's call of the library: the same call's other side) #
+      REF [] INT unit_of_r = HEAP [1 : nr + 1] INT; FOR r TO nr + 1 DO unit_of_r[r] := -1 OD;
+      PROC routine_unit = (INT r) INT:
+        IF r < 1 OR r > nr THEN 0
+        ELIF unit_of_r[r] >= 0 THEN unit_of_r[r]
+        ELSE INT un := 0;
+             FOR i FROM first OF routines[r] TO first OF routines[r] + count OF routines[r] - 1 WHILE un = 0 DO un := unit_of (i) OD;
+             unit_of_r[r] := un
+        FI;
+      PROC apply = (INT m, INT at, BOOL across, REF Buf out) VOID:
+        BEGIN REF Buf set = m_set[m];
+              IF NOT (set IS NIL) THEN
+                FOR q TO n OF set DO
+                  Rec x = (recs OF set)[q];
+                  IF NOT (across AND host OF x = 1) THEN Rec y = (kind OF x, what OF x, op OF x, at, after OF x, round OF x, host OF x); put (out, y) FI
+                OD
+              FI
+        END;
+      # one use u of the value v of the kind #
+      PROC use = (INT u, INT v, INT kind, INT pos, REF Buf out) VOID:
+        BEGIN Instr in = instrs[u]; INT op = op OF in;
+              INT at = (pos = -1 | (rof[u] = g | u | 0) | pos);
+              PROC escaped = (INT bits) VOID: add (out, rc_escape, bits, 0, at);
+              PROC host_read = VOID: add (out, rc_read, 0, 0, at);
+              PROC host_write = VOID: add (out, rc_write, 0, 0, at);
+              PROC args_have = (INT first, INT n, INT from) BOOL:
+                BEGIN BOOL found := FALSE; FOR q FROM first + from - 1 TO first + n - 1 DO IF ext_at (q) = v THEN found := TRUE FI OD; found END;
+              IF op = io_lwb OR op = io_upb OR op = io_elems OR op = io_identity OR op = io_check_scope OR op = io_check_yield OR op = io_void THEN
+                SKIP   # (no access: bounds, an identity relation, a scope check, a voiding) #
+              ELIF op = io_st THEN
+                INT k = (rof[u] > 0 | key_of (rof[u], a OF in, b OF in) | 0);
+                IF k = 0 THEN escaped (ve_stored)   # (a slot that is no slot of a routine: a guard, the lowering makes none) #
+                ELSE INT o = owner (rof[u], a OF in);
+                     IF apart AND (kind OF routines[o] = rk_program OR kind OF routines[o] = rk_module) THEN escaped (ve_apart) FI;
+                     follow_slot (k, kind, pos, out)
+                FI
+              ELIF op = io_deref THEN
+                IF kind = k_name AND b OF in = 1 THEN walk (u, k_row, pos, out) ELSE host_read FI
+              ELIF op = io_slice THEN
+                # (an element of the lent row is read; a trim of it is not lent, X83: it is never a slice of the row here) #
+                (kind = k_row | host_read | walk (u, k_name, pos, out))   # (the name of an element, or of a trim: of a row of rows, a row again) #
+              ELIF op = io_select OR op = io_relax THEN
+                (kind = k_row | host_read | walk (u, kind, pos, out))
+              ELIF op = io_rowed THEN
+                (kind = k_row | host_read | walk (u, k_name, pos, out))
+              ELIF op = io_assign THEN
+                IF a OF in = v THEN host_write FI;
+                IF b OF in = v THEN (kind = k_row | host_read | escaped (ve_stored)) FI
+              ELIF op = io_snapshot OR op = io_straighten THEN
+                host_read
+              ELIF op = io_call THEN
+                INT callee = (rof[u] > 0 | callee_of (rof[u], a OF in) | 0);
+                IF callee = 0 THEN escaped (ve_routine)
+                ELSE FOR j TO c OF in DO
+                       IF ext_at (b OF in + j - 1) = v THEN
+                         (j > nparams OF routines[callee] | escaped (ve_routine)
+                          | apply (summary (callee, j, kind), at, routine_unit (callee) /= routine_unit (rof[u]), out))
+                       FI
+                     OD
+                FI
+              ELIF op = io_hole THEN
+                STRING name = hole_name (u);
+                IF begins (name, "vec offer ") THEN
+                  IF kind = k_row THEN
+                    INT what = (name = "vec offer real" | vw_real |: name = "vec offer int" | vw_int |: name = "vec offer widen" | vw_widen | vw_entier);
+                    INT code = (what = vw_widen | 0 | const_value (ext_at (b OF in)));
+                    add (out, rc_offer, what, code, at)
+                  ELSE host_read; host_write
+                  FI
+                ELSE (kind = k_row | host_read | (host_read; host_write))
+                FI
+              ELIF op = io_dpar_for THEN
+                IF kind = k_row AND args_have (b OF in, c OF in, 4) THEN add (out, rc_body, 0, 0, at) ELSE escaped (ve_use) FI
+              ELIF op = io_spawn THEN   # (a unit of a DPAR: its creator waits for it, as for the body of a DPAR FOR) #
+                IF kind = k_row THEN add (out, rc_body, 0, 0, at) ELSE escaped (ve_use) FI
+              ELIF op = io_foreign OR op = io_lend_row OR op = io_c_clean THEN
+                escaped (ve_c)
+              ELIF op = io_ret OR op = io_unite OR op = io_widen OR op = io_display OR op = io_splice OR op = io_elem_put THEN
+                escaped (ve_yielded)
+              ELSE escaped (ve_use)
+              FI
+        END;
+
+      # ---- the sites: the heap instructions of each unit and k, in instruction order (the first stands for the site) ---- #
+      INT max_unit = BEGIN INT m := 0; FOR i TO ni DO IF op OF instrs[i] = io_heap AND c OF instrs[i] > 0 THEN (unit_of (i) > m | m := unit_of (i)) FI OD; m END;
+      INT max_k = BEGIN INT m := 0; FOR i TO ni DO IF op OF instrs[i] = io_heap THEN (c OF instrs[i] > m | m := c OF instrs[i]) FI OD; m END;
+      REF [] INT site_of_key = HEAP [1 : (max_unit + 1) * (max_k + 1) + 1] INT; FOR q TO (max_unit + 1) * (max_k + 1) + 1 DO site_of_key[q] := 0 OD;
+      REF [] INT site_first = HEAP [1 : nheap] INT, site_last = HEAP [1 : nheap] INT, next_copy = HEAP [1 : ni] INT;
+      INT ns := 0;
+      FOR i TO ni DO
+        next_copy[i] := 0;
+        IF op OF instrs[i] = io_heap AND c OF instrs[i] > 0 THEN
+          INT un = unit_of (i); INT key = (un < 0 | 0 | un) * (max_k + 1) + c OF instrs[i] + 1;
+          IF site_of_key[key] = 0 THEN ns +:= 1; site_of_key[key] := ns; site_first[ns] := site_last[ns] := i
+          ELSE INT s = site_of_key[key]; next_copy[site_last[s]] := i; site_last[s] := i
+          FI
+        FI
+      OD;
+      # a site's consumers: a chain per position, so that one met again is not listed twice #
+      REF [] INT u_head = HEAP [1 : ni + 2] INT, u_st = HEAP [1 : ni + 2] INT; FOR q TO ni + 2 DO u_st[q] := 0 OD;
+      INT ustamp := 0;
+      PROC shown_of = (INT at) INT:
+        IF at < 1 OR at > ni THEN 0
+        ELIF held (at) THEN at
+        ELSE INT lo = (rof[at] > 0 | first OF routines[rof[at]] | at); INT found := 0;
+             FOR i FROM at - 1 BY -1 TO lo WHILE found = 0 DO IF (node OF instrs[i] > 0 | held (i) | FALSE) THEN found := i FI OD;
+             found
+        FI;
+      PROC merge_access = (INT x, INT y) INT: (x = 2 OR y = 2 | 2 |: x = -1 OR y = -1 | -1 | (x > y | x | y));
+      [1 : ns] VecSite result;
+      FOR s TO ns DO
+        INT first_gen = site_first[s]; INT gen_unit = unit_of (first_gen);
+        REF [] VecUse uses := HEAP [1 : 8] VecUse; REF [] INT unext := HEAP [1 : 8] INT; INT nuse := 0;
+        ustamp +:= 1;
+        INT escapes := 0, writes := 0, reads := 0, loop_depth := -1;
+        INT gen := first_gen;
+        WHILE gen > 0 DO
+          g := rof[gen];
+          REF Buf out = new_buf; stamp := stamps +:= 1; steps := 0;
+          walk (gen, k_name, -1, out);
+          drop_host_parts (g, out);
+          order (g, gen, out);
+          INT nrec = n OF out; REF [] Rec recs = recs OF out;
+          # the loops of the generator's routine: a loop a label, from it to the farthest branch back to it (the branches and
+            jumps of the routine, the calls that a jump of another routine comes back from), counted by differences; and its
+            cycles #
+          INT lo = (g > 0 | first OF routines[g] | 1), hi = (g > 0 | first OF routines[g] + count OF routines[g] - 1 | 0);
+          INT n = (hi >= lo | hi - lo + 1 | 0); INT kg = gen - lo + 1;
+          BOOL body = (g > 0 | kind OF routines[g] = rk_dpar_for_body | FALSE);
+          FOR q TO n + 2 DO d_all[q] := d_gen[q] := lp_end[q] := 0 OD;
+          IF g > 0 THEN
+            Flow fl = flow_of (g);
+            FOR v FROM lo TO hi DO
+              INT kv = v - lo + 1;
+              FOR q FROM (sfirst OF fl)[kv] TO (sfirst OF fl)[kv + 1] - 1 DO
+                INT kw = (succ OF fl)[q];
+                IF kw <= kv AND op OF instrs[lo + kw - 1] = io_label THEN (kv > lp_end[kw] | lp_end[kw] := kv) FI
+              OD
+            OD;
+            FOR kw TO n DO
+              IF lp_end[kw] > 0 THEN
+                INT kv = lp_end[kw];
+                d_all[kw] +:= 1; d_all[kv + 1] -:= 1;
+                IF kw <= kg AND kg <= kv THEN d_gen[kw] +:= 1; d_gen[kv + 1] -:= 1 FI
+              FI
+            OD;
+            FOR q FROM 2 TO n + 1 DO d_all[q] +:= d_all[q - 1]; d_gen[q] +:= d_gen[q - 1] OD
+          FI;
+          INT b1 = (body | 1 | 0);
+          INT gd = (g > 0 | d_all[kg] + b1 | -1);
+          (gd > loop_depth | loop_depth := gd);
+          # consumers, once each #
+          INT nc := 0;
+          FOR q TO nrec DO
+            Rec x = recs[q];
+            IF consumer (x) THEN
+              nc +:= 1;
+              INT ck = (kind OF x = rc_offer | vu_offer | vu_body); INT at = at OF x;
+              INT sh := -1, d := -1;
+              IF at > 0 AND g > 0 AND round OF x /= -1 THEN
+                INT kc = at - lo + 1;
+                sh := d_gen[kc] + b1; d := d_all[kc] + b1 + (round OF x = 1 | 1 | 0)
+              FI;
+              INT slot = at + 1;
+              IF u_st[slot] /= ustamp THEN u_st[slot] := ustamp; u_head[slot] := 0 FI;
+              BOOL dup := FALSE;
+              INT p := u_head[slot];
+              WHILE p > 0 AND NOT dup DO
+                VecUse e = uses[p];
+                dup := kind OF e = ck AND what OF e = what OF x AND op OF e = op OF x AND shared OF e = sh AND depth OF e = d;
+                p := unext[p]
+              OD;
+              IF NOT dup THEN
+                IF nuse = UPB uses THEN
+                  REF [] VecUse bigger = HEAP [1 : 2 * UPB uses] VecUse; REF [] INT nbigger = HEAP [1 : 2 * UPB uses] INT;
+                  FOR q2 TO nuse DO bigger[q2] := uses[q2]; nbigger[q2] := unext[q2] OD;
+                  uses := bigger; unext := nbigger
+                FI;
+                VecUse vu = (ck, what OF x, op OF x, 1, sh, d, at, shown_of (at));
+                nuse +:= 1; uses[nuse] := vu; unext[nuse] := u_head[slot]; u_head[slot] := nuse
+              FI
+            ELIF kind OF x = rc_escape THEN escapes := or_bits (escapes, what OF x)
+            FI
+          OD;
+          PROC access = (INT which) INT:   # host writes (rc_write) or reads (rc_read) of this heap instruction's blocks: 0, 1, 2, -1 #
+            BEGIN BOOL any := FALSE, unknown := FALSE, after := FALSE;
+                  FOR q TO nrec DO
+                    Rec x = recs[q];
+                    IF kind OF x = which THEN
+                      any := TRUE;
+                      IF after OF x = -1 THEN unknown := TRUE ELIF after OF x = 1 THEN after := TRUE FI
+                    FI
+                  OD;
+                  (NOT any | 0 |: nc = 0 | 1 |: after | 2 |: unknown | -1 | 1)
+            END;
+          writes := merge_access (writes, access (rc_write)); reads := merge_access (reads, access (rc_read));
+          gen := next_copy[gen]
+        OD;
+        REF [] VecUse kept = HEAP [1 : nuse] VecUse; FOR q TO nuse DO kept[q] := uses[q] OD;
+        VecSite vs = (first_gen, c OF instrs[first_gen], gen_unit, rof[first_gen], loop_depth, writes, reads, escapes, kept);
+        result[s] := vs
+      OD;
+      result
+    FI
+  END;
+  SKIP
+FED

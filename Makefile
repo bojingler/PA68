@@ -118,9 +118,10 @@ $(S0)/pa68effects.o: $(DRIVER_DEPS) $(S0)/effects.o $(S0)/primitives.o $(S0)/coe
 $(S0)/ir.o: $(SEMA_DEPS)
 $(S0)/lower.o: $(S0)/cabi.o $(S0)/ir.o $(S0)/effects.o $(S0)/primitives.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS)
 $(S0)/opt.o: $(S0)/ir.o $(SEMA_DEPS)
+$(S0)/vecsites.o: $(S0)/ir.o $(SEMA_DEPS)
 # (X175) the listing of the IR with its source, for pa68c and pa68ir
 $(S0)/listing.o: $(DRIVER_DEPS) $(S0)/ir.o $(SEMA_DEPS) $(S0)/sysio.o
-$(S0)/pa68ir.o: $(DRIVER_DEPS) $(S0)/listing.o $(S0)/targets.o $(S0)/opt.o $(S0)/cabi.o $(S0)/lower.o $(S0)/ir.o $(S0)/effects.o $(S0)/primitives.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
+$(S0)/pa68ir.o: $(DRIVER_DEPS) $(S0)/listing.o $(S0)/targets.o $(S0)/vecsites.o $(S0)/opt.o $(S0)/cabi.o $(S0)/lower.o $(S0)/ir.o $(S0)/effects.o $(S0)/primitives.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
 $(S0)/platform.o:
 $(S0)/foreigncalls.o: $(S0)/platform.o
 $(S0)/bignum.o:
@@ -128,14 +129,14 @@ $(S0)/numtext.o: $(S0)/platform.o $(S0)/bignum.o
 $(S0)/widenum.o:
 $(S0)/values.o: $(S0)/lexer.o $(S0)/modes.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/widenum.o
 $(S0)/cheader.o:
-$(S0)/cgen.o: $(S0)/cabi.o $(S0)/ir.o $(SEMA_DEPS) $(S0)/numtext.o $(S0)/bignum.o $(S0)/widenum.o $(S0)/cheader.o $(S0)/sysio.o
+$(S0)/cgen.o: $(S0)/vecsites.o $(S0)/cabi.o $(S0)/ir.o $(SEMA_DEPS) $(S0)/numtext.o $(S0)/bignum.o $(S0)/widenum.o $(S0)/cheader.o $(S0)/sysio.o
 $(S0)/targets.o:
 $(S0)/cabi.o: $(SEMA_DEPS)
 $(S0)/amdmaps.o:
-$(S0)/amdsysv.o: $(S0)/amdmaps.o $(S0)/cabi.o $(S0)/targets.o $(S0)/ir.o $(SEMA_DEPS) $(S0)/numtext.o $(S0)/bignum.o $(S0)/widenum.o $(S0)/opt.o $(S0)/sysio.o
+$(S0)/amdsysv.o: $(S0)/vecsites.o $(S0)/amdmaps.o $(S0)/cabi.o $(S0)/targets.o $(S0)/ir.o $(SEMA_DEPS) $(S0)/numtext.o $(S0)/bignum.o $(S0)/widenum.o $(S0)/opt.o $(S0)/sysio.o
 $(S0)/native.o: $(S0)/amdsysv.o $(S0)/cabi.o $(S0)/targets.o $(S0)/ir.o $(SEMA_DEPS) $(S0)/sysio.o
 $(S0)/interp.o: $(S0)/cabi.o $(S0)/values.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/platform.o $(S0)/foreigncalls.o $(S0)/widenum.o $(S0)/ir.o $(SEMA_DEPS) $(S0)/sysio.o $(S0)/realmath.o
-FRONT_OBJS := $(S0)/opt.o $(S0)/lower.o $(S0)/ir.o $(S0)/effects.o $(S0)/primitives.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS)
+FRONT_OBJS := $(S0)/vecsites.o $(S0)/opt.o $(S0)/lower.o $(S0)/ir.o $(S0)/effects.o $(S0)/primitives.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS)
 $(S0)/realmath.o: $(S0)/platform.o $(S0)/bignum.o
 $(S0)/pa68run.o: $(DRIVER_DEPS) $(S0)/targets.o $(S0)/cabi.o $(S0)/interp.o $(S0)/values.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/realmath.o $(FRONT_OBJS) $(S0)/sysio.o
 $(S0)/pa68i.o: $(DRIVER_DEPS) $(S0)/native.o $(S0)/amdsysv.o $(S0)/cabi.o $(S0)/targets.o $(S0)/interp.o $(S0)/values.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/realmath.o $(FRONT_OBJS) $(S0)/jit.o $(S0)/sysio.o
@@ -163,7 +164,7 @@ $(S0)/pa68scope: $(S0)/pa68scope.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(
 > $(GA68) $(GA68FLAGS) $^ -o $@
 $(S0)/pa68effects: $(S0)/pa68effects.o $(S0)/effects.o $(S0)/primitives.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/driver.o $(S0)/targets.o $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
-$(S0)/pa68ir: $(S0)/pa68ir.o $(S0)/listing.o $(S0)/targets.o $(S0)/opt.o $(S0)/cabi.o $(S0)/lower.o $(S0)/ir.o $(S0)/effects.o $(S0)/primitives.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/driver.o $(S0)/sysio.o
+$(S0)/pa68ir: $(S0)/pa68ir.o $(S0)/listing.o $(S0)/targets.o $(S0)/vecsites.o $(S0)/opt.o $(S0)/cabi.o $(S0)/lower.o $(S0)/ir.o $(S0)/effects.o $(S0)/primitives.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/driver.o $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
 # the reference interpreter calls C functions through the generic caller (rt/c/pa68ffi.c, WP F): it finds them among the
 # symbols of the process, its own included; and it asks the runtime's reader of the platform record
@@ -755,7 +756,7 @@ check-diff-engines: runtime $(S0)/pa68run
 S1          := $(O)/stage1
 ALL_MODULES := rt/prelude/standard.a68 rt/prelude/ga68compat.a68 src/sysio/hosttext_pa68.a68 src/sysio/sysio.a68 src/lex/lexer.a68 src/boot/neutralize.a68 \
                src/backend/targets.a68 src/syntax/skeleton.a68 src/syntax/parser.a68 src/syntax/compilation.a68 src/sema/modes.a68 src/sema/ident.a68 \
-               src/sema/coerce.a68 src/sema/scope.a68 src/sema/primitives.a68 src/sema/effects.a68 src/ir/ir.a68 src/backend/cabi.a68 src/ir/lower.a68 src/ir/opt.a68 src/sysio/platform_pa68.a68 src/sysio/foreigncalls.a68 rt/prelude/jit_pa68.a68 rt/core/bignum.a68 rt/core/realmath.a68 rt/core/realmathl.a68 rt/core/numtext.a68 \
+               src/sema/coerce.a68 src/sema/scope.a68 src/sema/primitives.a68 src/sema/effects.a68 src/ir/ir.a68 src/backend/cabi.a68 src/ir/lower.a68 src/ir/opt.a68 src/ir/vecsites.a68 src/sysio/platform_pa68.a68 src/sysio/foreigncalls.a68 rt/prelude/jit_pa68.a68 rt/core/bignum.a68 rt/core/realmath.a68 rt/core/realmathl.a68 rt/core/numtext.a68 \
                src/engine/widenum.a68 src/engine/values.a68 src/engine/interp.a68 src/backend/cheader.a68 src/backend/cgen.a68 \
                src/backend/amdmaps.a68 src/backend/amdsysv.a68 src/backend/native.a68 src/backend/interfaces.a68 src/driver/driver.a68 src/ir/listing.a68
 # (X134) the units of the standard environment among them, given with --standard where they stand
@@ -1219,6 +1220,20 @@ check-vec: runtime $(S0)/pa68run $(S0)/pa68i
 > python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68 --opt" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/vec/*.a68 --jobs 8 --timeout 600
 > python3 tests/tools/vecsites-check.py --compiler "$(S0)/pa68c --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" --opt-expect tests/vec/sites.opt.sites tests/vec/sites.a68
 > python3 tests/tools/vecsites-check.py --compiler "$(S0)/pa68c --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68 -I tests/vec/mod" tests/vec/sites_mod.a68
+> python3 tests/tools/vecsites-check.py --compiler "$(S0)/pa68c --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" --opt-expect tests/vec/sites_used.opt.sites tests/vec/sites_used.a68
+> python3 tests/tools/vecsites-check.py --compiler "$(S0)/pa68c --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68 -I tests/vec/mod" --opt-expect tests/vec/sites_pub.opt.sites tests/vec/sites_pub.a68
+> python3 tests/tools/vecsites-check.py --compiler "$(S0)/pa68c --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68 --module" tests/vec/mod/vecspub.a68
+# (the review of X177a, F8) a module compiled for linking against the interfaces of PARALLEL that each engine made: the
+# consumer the optimiser puts in place from the interface stands at a position this object holds (the call's operand);
+# (F6) what the pass costs a compilation, against the same program without sites
+> mkdir -p $(S0)/vecslink/native $(S0)/vecslink/c
+> cd $(S0)/vecslink/native && $(S0)/pa68nc -c $(O)/share/pa68/lib/parallel.a68 -o parallel.o
+> cd $(S0)/vecslink/c && $(S0)/pa68cc -c $(O)/share/pa68/lib/parallel.a68 -o parallel.o
+> python3 tests/tools/vecsites-check.py --compiler "$(S0)/pa68c --module -I $(S0)/vecslink/native" --c-compiler "$(S0)/pa68c --module --opt -I $(S0)/vecslink/c" \
+>   --opt-expect tests/vec/mod/vecslink.opt.sites --c-expect tests/vec/mod/vecslink.opt.sites tests/vec/mod/vecslink.a68
+> python3 tests/tools/vecsitescost-check.py --build $(S0)
+# (F9) a table of a format the runtime does not know is no data: its block is placed as one without a table
+> python3 tests/tools/vecformat-check.py --build $(O) --record tests/vec/records/m2.rec
 # (the layer's object comes into a program only with a table of sites: a program that writes no VEC links none of it)
 > python3 tests/tools/veclink-check.py --nc "$(S0)/pa68nc --standard rt/prelude/standard.a68" --cc "$(S0)/pa68cc --standard rt/prelude/standard.a68" --without tests/vec/nolayer.a68 --with tests/vec/sites.a68
 # (X172c) the simulated device by itself; then pa68devices, attaching, the facts' files, budgets and placement read from the

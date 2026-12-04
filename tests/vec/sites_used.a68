@@ -1,0 +1,20 @@
+COMMENT sites_used - (X177a) the table of sites where the library takes the rows: an operator of ROWS on two sites, a sum
+  of PARALLEL in a loop that writes one of the rows between the sums, WIDEN, ENTIER, an integral sum, and the body of a
+  parallel loop that reads a row in place.  tests/tools/vecsites-check.py reads the consumers out of the native and the C
+  text (sites_used.sites, sites_used.opt.sites): what VECSITES found of each site.  With nothing attached the values are
+  those of HEAP on every engine: 51.50 92. COMMENT
+ACCESS ROWS, PARALLEL
+BEGIN
+  INT n = 6;
+  VEC [1 : n] REAL a, b;
+  VEC [1 : n] INT k;
+  FOR i TO n DO a[i] := i / 4; b[i] := 0.5; k[i] := i * i OD;
+  [] REAL c = a + b;
+  REAL s := 0.0;
+  TO 2 DO s +:= sum_real (a); b[1] := s OD;
+  [] REAL w = WIDEN k;
+  [] INT e = ENTIER a;
+  INT t = sum_int (k);
+  [] REAL d = DPAR FOR i TO n DO a[i] * 2.0 OD;
+  print ((fixed (c[n] + s + w[n] + d[n], 0, 2), " ", whole (e[n] + t, 0), newline))
+END

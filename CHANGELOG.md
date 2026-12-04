@@ -7,6 +7,13 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-04
 
+- **X177a**: the table of sites in its full form (V11's first part; `doc/native.md`, "Vector generators and the table of
+  sites"). A pass after the optimiser, `VECSITES` (`src/ir/vecsites.a68`), follows the name each vector generator yields
+  through slots, lent rows and known routines (summaries iterated to their fixpoint in a recursion), and finds its
+  consumers (the library's offers that take the row lent, bodies of parallel loops that read it in place), its host
+  writes and reads before and after them in the order of the control flow (a call keeps its own), and its escapes, over
+  every copy of the site's generator; both emitters write it as format 2 of the table, `pa68ir --vec-sites` dumps it
+  (`--module` too), and the layer's report describes each site from it. It places nothing yet.
 - **X178c**: the pool check of `tests/run/abandon_cancel.a68` (`check-workers`: groups left before their join) no
   longer misses now and then: at four workers the idle workers took the next round's future (they take the oldest
   task) and the failing group's units were dropped unrun, so one run in five left no group. The program's user task

@@ -2,11 +2,15 @@ COMMENT pa68ir - lowers a program to the typed IR, verifies it and dumps it: one
   of the last unit's packet (preludes are summarised), one line per instruction.
   Usage: pa68ir [--standard F]... [--prelude F]... [-I DIR]... [--count] [--all] [--gnu] [--supper] [--opt] [--source] file ...
   --opt: dump the IR after the optimiser (OPT).  --source: the listing (LISTING, X175): the dump with every source line
-  before the instructions made from it. COMMENT
+  before the instructions made from it.
+  --vec-sites: in the place of the dump, the table of sites as VECSITES works it out (X177a).
+  --module: the file is a packet compiled for linking, as pa68c --module compiles it (the review of X177a, F7): the dump
+  shows the table of that object (escape 32 where code compiled apart may read the block; a consumer's position in
+  another unit unknown).  A session's attempt adds escape 32 likewise for what its program and modules keep. COMMENT
 
-ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE, SCOPE, EFFECTS, IR, LOWER, OPT, TARGETS, DRIVER, LISTING
+ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE, SCOPE, EFFECTS, IR, LOWER, OPT, VECSITES, TARGETS, DRIVER, LISTING
 BEGIN
-  [] STRING args = arguments; INT status := 0; BOOL counts_only := FALSE; BOOL all := FALSE; INT opt_level := 0;
+  [] STRING args = arguments; INT status := 0; BOOL counts_only := FALSE; BOOL all := FALSE; BOOL vec_sites := FALSE; BOOL module_unit := FALSE; INT opt_level := 0;
   BOOL source := FALSE;   # (X175) the listing in the place of the dump #
   STRING cpu_name := ""; FLEX [1 : 0] STRING tunes;
   LEXOPTIONS options := (regime_upper, TRUE, TRUE, FALSE, FALSE, FALSE);
@@ -25,7 +29,7 @@ BEGIN
           BOOL optimising = opt_level > 0 AND UPB faults0 = 0;
           IrUnit u = (optimising | optimise (u0, t, symbols OF p, opt_level, inline_budget OF cpu, inline_depth OF cpu, inline_growth OF cpu) | u0);
           [] DIAGNOSTIC faults = (optimising | verify (u, t, (INT k) STRING: (symbols OF p)[k]) | faults0);
-          IF counts_only THEN SKIP
+          IF counts_only OR vec_sites THEN SKIP   # (X177a) the table of sites in the place of the dump, below #
           ELIF source THEN put_listing (out, p, t, u0, u, all, optimising)   # (X175) the dump with the source between #
           ELSE [] STRING symbols = symbols OF p; [] Node nodes = nodes OF p; [] TOKEN toks = tokens OF p;
                [] Routine routines = routines OF u; [] Instr instrs = instrs OF u;
@@ -45,6 +49,40 @@ BEGIN
                  FI
                OD
           FI;
+          COMMENT (X177a) the table of sites as VECSITES works it out (src/ir/vecsites.a68): a line a site (its unit by number,
+            its position, its loop depth, and what the program does with it), a line a consumer COMMENT
+          IF vec_sites AND NOT counts_only THEN
+            [] STRING symbols = symbols OF p; [] Node nodes = nodes OF p; [] TOKEN toks = tokens OF p;
+            [] Routine routines = routines OF u; [] Instr instrs = instrs OF u;
+            PROC pos = (INT node) STRING: (node > 0 | BEGIN TOKEN tt = toks[tok OF nodes[node]]; whole (line OF tt, 0) + ":" + whole (column OF tt, 0) END | "?");
+            [] Unit units = units OF p;
+            PROC unit_at = (INT i) INT:
+              BEGIN INT nd = node OF instrs[i]; INT found := 0;
+                    IF nd >= 1 AND nd <= UPB nodes THEN
+                      INT tk = tok OF nodes[nd];
+                      FOR k FROM LWB units TO UPB units WHILE found = 0 DO
+                        IF tk > token_base OF units[k] AND tk <= token_base OF units[k] + token_count OF units[k] THEN found := k FI
+                      OD
+                    FI;
+                    found
+              END;
+            PROC access_text = (INT a) STRING: CASE a + 2 IN "unknown", "none", "only before the first consumer", "after a consumer" OUT "?" ESAC;
+            # (F8) a position the object holds: of its own unit, where it is compiled for linking #
+            PROC in_object = (INT i) BOOL: NOT module_unit OR unit_at (i) = UPB units;
+            [] VecSite vs = vec_sites_of (instrs, routines, extra OF u, symbols, module_unit, unit_at, in_object);
+            FOR s TO UPB vs DO
+              VecSite v = vs[s];
+              put_line (out, ("site ", whole (k OF v, 0), " of unit ", whole (unit OF v, 0), " at ", pos (node OF instrs[instr OF v]), ": loop depth ", whole (loop_depth OF v, 0),
+                              ", consumers ", whole (UPB uses OF v, 0), ", host writes ", access_text (host_writes OF v), ", host reads ", access_text (host_reads OF v),
+                              ", escapes ", vec_escape_text (escapes OF v)));
+              FOR q TO UPB uses OF v DO
+                VecUse c = (uses OF v)[q];
+                put_line (out, ("  consumer ", vec_use_text (c), (kind OF c = vu_body | "" | " op " + whole (op OF c, 0)), " at ",
+                                (shown OF c > 0 | pos (node OF instrs[shown OF c]) + (unit_at (shown OF c) /= unit OF v | " of unit " + whole (unit_at (shown OF c), 0) | "") | "?"),
+                                ": loop depth ", whole (depth OF c, 0), ", in loops with the generator ", whole (shared OF c, 0)))
+              OD
+            OD
+          FI;
           INT errors = errors_in (diagnostics OF p) + nd OF t + errors_in (diagnostics OF id) + errors_in (diagnostics OF c) + errors_in (diagnostics OF e) + errors_in (diagnostics OF u) + UPB faults;
           IF counts_only THEN
             put_line (out, (name, ": ", whole (UPB routines OF u, 0), " routines, ", whole (UPB instrs OF u, 0), " instructions, ", whole (UPB faults, 0), " faults, ", whole (errors, 0), " diagnostics"))
@@ -61,6 +99,8 @@ BEGIN
      ("--supper", opt_flag, "", "reserved words in small letters (supper stropping)", (STRING v) VOID: regime OF options := regime_supper),
      ("--count", opt_flag, "", "one line of counts in the place of the dump", (STRING v) VOID: counts_only := TRUE),
      ("--all", opt_flag, "", "dump the routines of the preludes too", (STRING v) VOID: all := TRUE),
+     ("--vec-sites", opt_flag, "", "the table of sites in the place of the dump: what VECSITES finds of each vector generator", (STRING v) VOID: vec_sites := TRUE),
+     ("--module", opt_flag, "", "the file is a packet compiled for linking (as pa68c --module): the table of that object", (STRING v) VOID: BEGIN module_unit := TRUE; for_linking := TRUE END),
      ("--opt", opt_flag, "", "dump what the optimiser yields", (STRING v) VOID: opt_level := 1),
      ("--source", opt_flag, "", "the listing: the dump with every source line before the instructions made from it (doc/ir.md)", (STRING v) VOID: source := TRUE),
      ("--cpu=", opt_prefix, "NAME", "the processor whose facts tune the code (generic, zen5)", (STRING v) VOID: cpu_name := v),

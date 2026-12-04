@@ -1,19 +1,19 @@
-site 1 at 9:12: dims 0 bounds - loop 0 elem 8 mode REAL
-site 2 at 10:13: dims 0 bounds - loop 0 elem 16 mode STRUCT (REAL x, REAL y)
-site 3 at 12:19: dims 1 bounds [1:3] loop 0 elem 8 mode [] INT
-site 4 at 13:27: dims 2 bounds [0:1, 2:3] loop 0 elem 8 mode [,] REAL
-site 5 at 14:34: dims 3 bounds [1:2, 1:2, 1:2] loop 0 elem 1 mode [,,] BOOL
-site 6 at 15:41: dims 4 bounds [1:1, 1:1, 1:1, 1:2] loop 0 elem 4 mode [,,,] CHAR
-site 7 at 16:53: dims 5 bounds [1:1, 1:1, 1:1, 1:1] and 1 more loop 0 elem 4 mode [,,,,] SHORT INT
-site 8 at 17:20: dims 1 bounds [1:?] loop 0 elem 8 mode [] REAL
-site 9 at 19:27: dims 1 bounds [1:2] loop 0 elem 0 mode [] [] INT
-site 10 at 20:14: dims 0 bounds - loop 0 elem 0 mode STRUCT ([] REAL a, INT n)
-site 11 at 21:25: dims 1 bounds [1:0] loop 0 elem 8 mode FLEX [] REAL
-site 12 at 22:20: dims 1 bounds [1:4] loop 0 elem 4 mode [] CHAR
-site 13 at 23:16: dims 0 bounds - loop 0 elem 0 mode REF REAL
-site 14 at 24:20: dims 1 bounds [1:2] loop 0 elem 0 mode [] FILE
-site 15 at 28:35: dims 1 bounds [1:8] loop 2 elem 8 mode [] REAL
-site 16 at 30:54: dims 1 bounds [1:2] loop 2 elem 8 mode [] INT
+site 1 at 9:12: dims 0 bounds - loop 0 elem 8 mode REAL; consumers 0, writes 1, reads 0, escapes 1
+site 2 at 10:13: dims 0 bounds - loop 0 elem 16 mode STRUCT (REAL x, REAL y); consumers 0, writes 1, reads 1, escapes 0
+site 3 at 12:19: dims 1 bounds [1:3] loop 0 elem 8 mode [] INT; consumers 0, writes 1, reads 1, escapes 0
+site 4 at 13:27: dims 2 bounds [0:1, 2:3] loop 0 elem 8 mode [,] REAL; consumers 0, writes 1, reads 1, escapes 0
+site 5 at 14:34: dims 3 bounds [1:2, 1:2, 1:2] loop 0 elem 1 mode [,,] BOOL; consumers 0, writes 1, reads 1, escapes 0
+site 6 at 15:41: dims 4 bounds [1:1, 1:1, 1:1, 1:2] loop 0 elem 4 mode [,,,] CHAR; consumers 0, writes 1, reads 1, escapes 0
+site 7 at 16:53: dims 5 bounds [1:1, 1:1, 1:1, 1:1] and 1 more loop 0 elem 4 mode [,,,,] SHORT INT; consumers 0, writes 1, reads 1, escapes 0
+site 8 at 17:20: dims 1 bounds [1:?] loop 0 elem 8 mode [] REAL; consumers 0, writes 1, reads 1, escapes 0
+site 9 at 19:27: dims 1 bounds [1:2] loop 0 elem 0 mode [] [] INT; consumers 0, writes 1, reads 1, escapes 0
+site 10 at 20:14: dims 0 bounds - loop 0 elem 0 mode STRUCT ([] REAL a, INT n); consumers 0, writes 1, reads 1, escapes 0
+site 11 at 21:25: dims 1 bounds [1:0] loop 0 elem 8 mode FLEX [] REAL; consumers 0, writes 1, reads 0, escapes 0
+site 12 at 22:20: dims 1 bounds [1:4] loop 0 elem 4 mode [] CHAR; consumers 0, writes 1, reads 1, escapes 0
+site 13 at 23:16: dims 0 bounds - loop 0 elem 0 mode REF REAL; consumers 0, writes 1, reads 1, escapes 0
+site 14 at 24:20: dims 1 bounds [1:2] loop 0 elem 0 mode [] FILE; consumers 0, writes 0, reads 0, escapes 0
+site 15 at 28:35: dims 1 bounds [1:8] loop 2 elem 8 mode [] REAL; consumers 0, writes 1, reads 1, escapes 0
+site 16 at 30:54: dims 1 bounds [1:2] loop 2 elem 8 mode [] INT; consumers 0, writes 1, reads 1, escapes 0
 site 1 calls: referent vec, storage none
 site 2 calls: referent vec, storage none
 site 3 calls: referent heap, storage site

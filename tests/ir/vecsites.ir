@@ -1,0 +1,30 @@
+site 1 of unit 4 at 19:20: loop depth 0, consumers 0, host writes only before the first consumer, host reads only before the first consumer, escapes none
+site 2 of unit 4 at 23:20: loop depth 0, consumers 1, host writes only before the first consumer, host reads none, escapes none
+  consumer offer real op -1 at 25:17: loop depth 0, in loops with the generator 0
+site 3 of unit 4 at 23:23: loop depth 0, consumers 1, host writes only before the first consumer, host reads none, escapes none
+  consumer offer real op -1 at 25:17: loop depth 0, in loops with the generator 0
+site 4 of unit 4 at 26:20: loop depth 0, consumers 1, host writes after a consumer, host reads none, escapes none
+  consumer offer real op 21 at 28:26: loop depth 1, in loops with the generator 0
+site 5 of unit 4 at 29:28: loop depth 1, consumers 1, host writes only before the first consumer, host reads none, escapes none
+  consumer offer real op 21 at 29:74: loop depth 1, in loops with the generator 1
+site 6 of unit 4 at 30:20: loop depth 0, consumers 1, host writes only before the first consumer, host reads after a consumer, escapes none
+  consumer offer real op 21 at 32:14: loop depth 0, in loops with the generator 0
+site 7 of unit 4 at 34:20: loop depth 0, consumers 1, host writes after a consumer, host reads after a consumer, escapes none
+  consumer offer real op 21 at 36:18: loop depth 0, in loops with the generator 0
+site 8 of unit 4 at 38:20: loop depth 0, consumers 0, host writes none, host reads none, escapes an unknown routine
+site 9 of unit 4 at 40:20: loop depth 0, consumers 1, host writes none, host reads unknown, escapes none
+  consumer offer real op 21 at 42:18: loop depth 0, in loops with the generator 0
+site 10 of unit 4 at 44:11: loop depth 0, consumers 0, host writes none, host reads none, escapes stored
+site 11 of unit 4 at 45:20: loop depth 0, consumers 1, host writes only before the first consumer, host reads none, escapes none
+  consumer body at 47:20: loop depth 0, in loops with the generator 0
+site 12 of unit 4 at 48:20: loop depth 0, consumers 0, host writes only before the first consumer, host reads only before the first consumer, escapes none
+site 14 of unit 4 at 52:20: loop depth 0, consumers 0, host writes none, host reads none, escapes C
+site 15 of unit 4 at 54:20: loop depth 0, consumers 1, host writes only before the first consumer, host reads none, escapes none
+  consumer offer real op 21 at 56:14: loop depth 0, in loops with the generator 0
+site 16 of unit 4 at 57:35: loop depth 0, consumers 1, host writes only before the first consumer, host reads none, escapes none
+  consumer offer real op 21 at 61:18: loop depth 0, in loops with the generator 0
+site 17 of unit 4 at 57:54: loop depth 0, consumers 1, host writes only before the first consumer, host reads none, escapes none
+  consumer offer real op 21 at 61:18: loop depth 0, in loops with the generator 0
+site 18 of unit 4 at 59:12: loop depth 0, consumers 1, host writes only before the first consumer, host reads none, escapes none
+  consumer offer real op 21 at 61:38: loop depth 0, in loops with the generator 0
+site 13 of unit 4 at 51:29: loop depth 0, consumers 0, host writes none, host reads none, escapes yielded

@@ -423,6 +423,14 @@ elaborated* (undefined by the Report; a call of a routine value that is not ther
 `F-undefined-value`) runs under the optimiser where a copy is made, as an early call of a declared
 routine does on the native engine (`doc/validation.md`, `check-self`).
 
+## The table of sites: `VECSITES`
+
+`src/ir/vecsites.a68` (X177a) works out, on the IR the emitters are given (after the optimiser where `--opt` is given),
+what a program does with the storage of each vector generator: the consumers that take the row lent, its host reads and
+writes before and after them, and where it escapes. The emitters write it into the table of sites (format 2,
+`doc/native.md`, "Vector generators and the table of sites"); `pa68ir --vec-sites` prints it in the place of the dump.
+It changes no instruction: the table is a hint for the scheduler of shared memory.
+
 ## The optimiser's account: `--explain-opt`
 
 `pa68c --explain-opt` runs the optimiser as `--opt` does and writes its account to standard error, one line per note
