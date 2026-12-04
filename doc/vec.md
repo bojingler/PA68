@@ -5,7 +5,7 @@
 devices, the simulated devices it is tested with, the tool `pa68devices`, and where a program's `VEC` storage lies. The
 collector's side (its domains) is in `doc/native.md`, "The collector's domains"; the table of sites the compiler writes
 for every vector generator in `doc/native.md`, "Vector generators and the table of sites". Release 0.5.0 attaches
-real devices: OpenCL's (X176a, "The OpenCL backend"); the word `cuda` is recognised and loads nothing yet.
+real devices: OpenCL's (X176a, "The OpenCL backend") and CUDA's (X176b, "The CUDA backend").
 
 ## What a program sees
 
@@ -20,12 +20,13 @@ whatever `PA68_VEC` says, and starts no thread for devices. The reference interp
 ## Attaching
 
 A list of devices is `none`, or items separated by commas: `sim:FILE` (the simulated devices of a record file),
-`opencl` (OpenCL's devices), `cuda` (recognised; nothing is loaded), each with selectors behind colons, and the words `any` and `verify` (recognised; they do nothing in
+`opencl` (OpenCL's devices), `cuda` (CUDA's devices), each with selectors behind colons, and the words `any` and `verify` (recognised; they do nothing in
 this release). A selector is an ordinal (digits: the device's place in its library, for the sim in its file), `gpu`,
 `cpu` or `accelerator` (its kind), eight hex digits or more (a prefix of its UUID, dashes not counted), `copies` (its
 own memory only, no shared memory), `hmm` (recognised; this release reaches no host pages from a device), or anything
 else (its name, letters in either case). Every selector of an item must hold. A sim's file ends at the first colon
-behind `sim:`. A device reached twice (its UUID) counts once. A list holds at most eight items and 4095 bytes (of
+behind `sim:`. A device reached twice (its UUID) counts once; where OpenCL and CUDA reach one device, the view that
+works is kept, CUDA's where both do. A list holds at most eight items and 4095 bytes (of
 UTF-8: lengths are counted in bytes everywhere); a longer one is refused, by a tool with status 2 and at run time by a
 line of the report, never cut.
 
@@ -49,7 +50,8 @@ rates, shared memory, limits, state), each with its state: *asked* (announced by
 zero) only where it is verified or given: a device that announces what it does not do is found out, and a device
 that has not been verified gets no shared memory. A fact of time (sizes, rates) is taken in any state.
 
-The facts of a device are kept in a file, `$XDG_CACHE_HOME/pa68/devices/UUID.record` (`$HOME/.cache/...` without the
+The facts of a device are kept in a file, `$XDG_CACHE_HOME/pa68/devices/UUID-LIBRARY.record` for a device a library of
+a driver reaches (each library keeps its own view: X176b), `UUID.record` for the sim's (`$HOME/.cache/...` without the
 variable), and taken only where the driver's, the backend's and PA/68's versions in it are those of the device and
 the runtime. Where there is no such file, the layer starts `pa68devices --measure ITEM --uuid UUID` as a child (found
 through `PA68_DEVICES`, which the run wrappers set to the tool beside them, else on the `PATH`), reads the record from
@@ -266,6 +268,126 @@ commands, wrong arithmetic for the verification to find). It also does what NVID
 option (fused, divided by a reciprocal). So the backend's dealings with a driver are tested on every machine; the
 kernels' own text only on a device.
 
+## The CUDA backend
+
+`cuda` attaches CUDA's devices (`rt/c/pa68vec_cuda.c`, release 0.5.0). The backend loads `libcuda.so.1`, the driver's own
+library, through the system layer, only where the list names the word; nothing of the CUDA Toolkit is used (no header,
+no compiler, no library of it): the entries it calls are declared in the file from the driver API's documented
+interface, and its kernels are PTX text (`rt/c/pa68vec_kernels.c`, behind the OpenCL C) that the driver compiles. Attaching
+asks every device for its record (its name, UUID, PCI address, `sm`, the managed memory it announces, the memory free when
+it is attached, its limits), retains its primary context, makes two streams of its own (the launches', run in the order
+they are queued, and the copies', which a launch waits for by an event), has the driver take the PTX (36 ms the first time, a fraction of a millisecond with the driver's cache) and
+takes a pool of flag words in pinned host memory. No kernel runs at attach. The device's `pageable_memory_access` (the
+host's own pages reached by the device, HMM) is read and never used: the first kernel over such pages deadlocked this
+driver's fault handler (P2, Q5); the selector `hmm` stays recognised and does nothing. Every entry runs between
+`cuCtxPushCurrent` and `cuCtxPopCurrent`, so that a program's own use of CUDA through `NEST C` on the same thread finds
+its current context as it left it.
+
+Memory: CUDA's managed memory (M2) where `pa68devices` verifies it: a managed row the host writes and a kernel reads and
+writes, the host writing and reading another while a kernel runs, fresh managed memory zero where the host and where
+the device touch it first, and `write(2)` and `read(2)` on managed pages that lie on the device. Then the device's
+domain of the collector takes its arenas from `cuMemAllocManaged` (each at a multiple of 256 KiB, as the driver gives
+them; a managed arena costs 5 to 9 microseconds, its pages taken where they are first touched), and `VEC` storage lies
+there by D89's default. The driver moves managed pages under host faults and system calls by itself, so nothing is
+protected and nothing is brought home before a C function (the sim's `home` and the word `pa_vec_away` are the sim's).
+What the collector asks of the device's memory, measured on the 4090:
+
+| | the host's `memset` | the device's |
+|---|---|---|
+| clearing 32 MiB that lie on the host | 1.6 ms | 4.4 ms (the pages go to the device) |
+| clearing 32 MiB that lie on the device | 6.4 to 7.2 ms (they come home by faults) | 0.026 ms |
+| the next first touch of 32 MiB discarded (`cuMemDiscardBatchAsync`), and without the discard | 18.7 ms where 7.2 | a kernel's write 11.9 ms where 0.02 |
+
+So the collector's clearing and poison (`fill`) is the host's `memset` (a freed block's pages lie where their last user
+left them, for a program's rows and the results it read the host), and a block that a collection frees is not
+discarded (a freed granule is handed out again first, and a discarded one costs a fresh fault at its next first touch
+on either side). Where pages lie is not asked of the driver (`resident` answers 0: that belief is the scheduler's to
+keep). `cuda:copies` takes the device's own memory with copies around each computation (M0), and so does a program
+compiled through C, which has no collector.
+
+The kernels are the OpenCL kernels' twins in PTX for `sm_60` (PTX ISA 6.0, which every driver since CUDA 9 takes; the
+backend needs a driver of CUDA 9.2 or later: it takes each entry by the newest name it knows and by the older name where
+that is missing, and `cuMemPrefetchAsync_v2` of 12.2 only to measure the moves of managed memory; a driver without an
+entry the backend needs is no device, and the report says which), one entry an operation: arithmetic only in the `.rn` forms (a plain `mul` followed by an `add` is fused by the driver's
+compiler, P4), never `.ftz`, `.approx` or `div.full`; integers in two's complement with the host kernels' tests of
+overflow; the tree as P5's with its node's levels in shared memory behind a `bar.sync` each. A launch records an event
+before and an event behind the kernels on the device's stream; the flag word is a slot of pinned memory the kernels
+write. The wait polls the end's event as the OpenCL backend's does, then copies a result of memory of its own home on the
+legacy stream, which waits for no other kernel (measured). On the 4090 a launch of one
+element and its wait take 5 microseconds. What the driver answers: `CUDA_ERROR_OUT_OF_MEMORY` is memory refused (the
+device stays); an uncorrectable error (`CUDA_ERROR_ECC_UNCORRECTABLE`) or a device no longer there
+(`CUDA_ERROR_DEVICE_UNAVAILABLE`) is the device lost, and since no residency is known without the scheduler, every block
+the program still holds in its managed memory counts as one whose values were lost (D89: `F-resource-exhaustion`,
+status 71): the results of the device's own launches that the layer keeps are let go first, and a loss seen behind a
+launch that was given up as late is met behind the next collection; any other error is a device failed and set aside, a
+sticky error of its context included: after a kernel that traps (719) the host read and wrote every word of a managed
+row the device had written, managed memory outliving its context.
+
+Nothing waits for the device where the layer must not wait. Measured on the 4090: `cuMemFree` of device or managed
+memory waits for every kernel that runs (6.99 s behind a kernel of 7 s), and a copy into the device from pageable
+memory on a stream waits for the kernels queued there (6.9 s; on another stream 5 ms for 64 MiB, and a copy home on the
+legacy stream waits for none). So the device's own memory, a tree's scratch, managed arenas the collector gives back
+and flag slots behind queued kernels are given back only when both streams have been seen idle, at the next launch or
+allocation and under the queue's lock (nothing is queued between the look and the free); the copies to the device go on
+the copies' stream; and a detach releases the context and what was made for it only where the device never ran,
+copied nor mapped anything (a device not selected, or reached twice): at the program's end what the process holds goes
+with it (spec 8.9).
+
+Its verification is the OpenCL backend's (`rt/c/pa68vecverify.c`: every kernel exact, the flags, binary32, the rates),
+then managed memory as above, then its terms, measured on rows of 64 MiB (P7 scaled down): the moves by prefetch each
+way and their fixed part, the moves by the device's and by the host's faults and the first fault's cost, and
+`min_shared` (the fault's fixed part times the faults' bandwidth, the terms the cost model charges an operand in
+shared memory: below it a block's move never pays). On the 4090 it takes 0.6 s and
+finds every kernel exact and managed memory as described:
+
+| term | measured | P7 |
+|---|---|---|
+| `rate.launch_lat` | 5.1 µs | 4.7 µs |
+| `shared.move_in_bw`, `move_out_bw` | 12.9, 13.0 GB/s | 13.2, 13.1 |
+| `shared.move_lat` | 8 µs | about 25 µs |
+| `shared.fault_in_bw`, `fault_out_bw` | 6.1, 5.6 GB/s | 5.1 to 5.5, 4.4 to 4.7 |
+| `shared.fault_lat` | 0.15 ms | about 0.3 ms |
+| `shared.min_shared` | 0.57 to 0.9 MB in two measurements (the fault terms; 107 KB by the moves' terms before) | |
+| `rate.device_bw` | 915 GB/s | 973 |
+
+What an offer costs through CUDA on the 4090 (as for OpenCL: natively, `offload=always`, one worker, microseconds a
+call; the `VEC` rows in managed memory, on the device after the first call; plan/scratch/x176/bench.py):
+
+| n | `sum_real`, host | through CUDA | `a + b`, host | through CUDA |
+|---|---|---|---|---|
+| 1 000 | 0.2 | 118 | 0.04 | 443 |
+| 100 000 | 24 | 113 | 29 | 3 074 |
+| 1 000 000 | 198 | 112 | 785 | 677 |
+| 10 000 000 | 5 801 | 212 | 6 634 | 6 726 |
+
+A sum of a row that lies on the device pays from about a million elements (27 times the host's one worker at ten
+million); below that its cost is its result of eight bytes, which lies in managed memory and is faulted to the device
+and back (about 110 µs). An element-wise operation pays little or nothing on its own, and its cost is where its result
+block lies: a block below the collector's 4 MiB comes from granules the host has filled (`fill` is the host's `memset`),
+which the device faults in before it writes (1.2 to 13 ms a call at 0.8 to 4.2 MB, scattered), while a larger block is
+mapped fresh and the device touches it first (0.7 to 0.8 ms at 4.8 and 8 MB; `build/validation/x176/b1/sizes.txt`).
+Where results are made and cleared is the scheduler's (V11): a fill on the device for blocks whose pages lie there is
+its first candidate.
+
+A device reached through both libraries counts once (its UUID; the 4090's is the same through CUDA and OpenCL): the
+view that works, CUDA's where both do (it has managed memory), whichever library the list names first; a view set aside
+in one library (no binary64, a program or PTX not taken, a verification failed) does not hide the other's. A view is
+asked for its facts only where it may be taken, and each library keeps its own facts' file of the device
+(`UUID-LIBRARY.record`; the sim's `UUID.record`), so neither verifies the other's view again at every run.
+
+`tests/native/fakecuda.c` is the driver double of CUDA, a `libcuda.so.1` of the tests' own (its device's UUID is the
+OpenCL double's: one device reached through both): managed memory is the host's, the kernels are computed by a model on
+a thread of each stream's own, behind the call, and it waits where the 4090 was measured to wait (a free until no stream
+runs anything, a copy from pageable memory behind its stream, a context's release behind every stream; a stream's
+destruction and a copy home wait for nothing); it keeps a stack of current contexts a thread, refuses an entry without
+one and takes a stack of eight for a context an entry pushed and did not pop ("STRICT"). Strict memory: every pointer a kernel is given, every copy's device side and every prefetch must lie in a
+block the driver handed out, else "STRICT" and an abort (a device given the program's own memory: HMM). It does what a
+real driver does now and then (`PA68_FAKE_DRIVER`: no device, no managed memory, PTX not taken, refused memory, refused
+device memory at first, a launch refused for memory or without resources (701), a sticky error and an uncorrectable
+one reported by the event behind the kernel, one 1.5 s late, a launch that never ends, wrong arithmetic), fuses a
+binary32 product followed by a sum where the PTX has a form without `.rn`, and is built twice more without the newer
+names of entries (`cuda_old`) and without `cuDeviceGetUuid` (`cuda_ancient`).
+
 ## The simulated device
 
 The sim (`rt/c/pa68vec_sim.c`) is the test device of every release. Its rule:
@@ -316,8 +438,8 @@ otherwise). The sim's version is 2: facts kept by version 1 lack the formats and
 `pa68devices [switch]... [LIST]` lists the devices of a list (`PA68_VEC` without one) with their records and the facts
 of their files. `--measure ITEM --uuid UUID [--limit SECONDS]` verifies a device for the runtime and writes its record
 to the standard output and to its facts' file (not under `PA68_VEC_CACHE=off`); it ends with 1 where the verification
-fails. `--show FILE` writes a record file in its canonical form. `--set UUID KEY=VALUE...` writes values into a
-device's facts' file as given (`shared.min_shared=1M`; the sim's own keys are refused): the layer takes a given
+fails. `--show FILE` writes a record file in its canonical form. `--set UUID KEY=VALUE...` writes values into
+every facts' file of the device (the sim's, each library's) as given (`shared.min_shared=1M`; the sim's own keys are refused): the layer takes a given
 capability (the memory kinds, unified memory, binary64, binary32's denormals and quotient, fresh shared memory zero) no
 further than the backend announced it, so that no value a user gives hands a device the program's own memory (X176a).
 `--verify ITEM` verifies every
@@ -335,7 +457,8 @@ not selected, a device reached twice); for each device whether it was attached o
 came from, its memory and the kinds it announced and that may be used, its budget and its domain or why it has none,
 and the backend's counts (the sim's: arenas, fills, discards, moves, host faults, the granules on the device at the
 end, buffers, copies, launches and the modelled time; OpenCL's: the program's build, launches, those with an element
-the device would not give, copies, refusals, failures, late launches); the word that counts the granules on devices; what became of the offers
+the device would not give, copies, refusals, failures, late launches; CUDA's: the same, the PTX's load, and the managed
+arenas mapped and given back); the word that counts the granules on devices; what became of the offers
 (done on a device, and why not: no operand in `VEC` storage, no device does it exactly, beyond the budget, the model
 chose the host, a rate not known, an element the device would not give, memory refused, a device failed, did not end,
 was lost) and how many each device did; the collections that ran while an offer waited and those a domain over its
@@ -371,11 +494,13 @@ runtime's; `tests/repl/vecsim` keeps `VEC` rows across the inputs of a session; 
 programs of `tests/vec/offer` natively and through C, with and without `--opt`, under the records of the offer and the
 tuning items: every output (and every failure) is the reference interpreter's, and the report says where the work went.
 `tests/gc/vec_offer.a68` offers from the bodies of a parallel loop and a future under the collector's stress and poison
-at 1, 4 and 128 workers; `tests/tools/vecdriver-check.py` runs the offer programs with `opencl` attached through the
-driver double (in `make check-vec`, on every machine: `pa68devices --verify` passes, and finds `binary64 = none` where the
+at 1, 4 and 128 workers; `tests/tools/vecdriver-check.py` runs the offer programs with `opencl`, `cuda` (managed memory
+natively, copies through C, and with `cuda:copies`) and both attached through the driver doubles (in `make check-vec`, on every machine: `pa68devices --verify` passes, and finds `binary64 = none` where the
 double's arithmetic is wrong; every output the reference interpreter's under each injection, and the report says where
 the work went) and on the machine's devices (`make check-vec-device`, on demand and in the nightly, never in a
 validation: a check must not depend on a GPU driver that one bad call can hang; "not tried" where nothing attaches),
 and `devices-check.py` runs with the doubles first on `LD_LIBRARY_PATH`, so that no check of the repository opens a
-real driver's library; `tests/effects/lend_formula.a68` pins which operands are lent to an operator;
+real driver's library; `tests/gc/vec_shared.a68`, `vec_rows.a68` and `tests/vec/place.a68` run with their rows in CUDA's
+managed memory under the collector's stress and poison at 1 and 4 workers, through the double in `make check-vec` and
+on the device in `make check-vec-device`; `tests/effects/lend_formula.a68` pins which operands are lent to an operator;
 `tests/tools/readycost-check.py` bounds what an operation and a sum cost with nothing attached.

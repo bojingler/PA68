@@ -55,7 +55,7 @@ own, their number measured in while the copy runs; `--opt` selects the IR optimi
 processor's settings in, and `PA68_GC=sites` reports a run's allocation by mode and size. Output into a file or a
 pipe is written in blocks, on a terminal line by line (`PA68_OUT_LINES=1`: every line as it ends; `doc/transput.md`).
 A program with vector generators attaches the devices that `--vec=LIST` or `PA68_VEC` names, verified by the tool
-`pa68devices`; OpenCL's devices (`--vec=opencl`) and simulated ones, a program's `VEC` storage lies in a device's
+`pa68devices`; OpenCL's and CUDA's devices (`--vec=opencl`, `--vec=cuda`) and simulated ones, a program's `VEC` storage lies in a device's
 shared memory or on the heap, and the whole-row operations of `ROWS` and `PARALLEL`'s sums are offered to them where a device does them
 exactly and its rates say it pays (`doc/vec.md`).
 The compiler is the first customer of its own parallel extensions: its optimiser and emitters are `DPAR FOR` maps.

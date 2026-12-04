@@ -1,0 +1,10 @@
+COMMENT leak_launch - (from the review of X176b) 5000 sums of a VEC row of 64 elements: under a driver that refuses the first 4096 launches
+  (memory, REFUSED: the device stays) the later sums are done on the device again COMMENT
+ACCESS ROWS, PARALLEL
+BEGIN
+  REF [] REAL a = VEC [1 : 64] REAL;
+  FOR i TO 64 DO a[i] := i OD;
+  REAL t := 0.0;
+  TO 5000 DO t +:= sum_real (a) OD;
+  print ((fixed (t, 0, 1), newline))
+END

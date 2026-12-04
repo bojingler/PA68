@@ -12,7 +12,7 @@ Usage: veclink-check.py --nc "PA68NC ..." --cc "PA68CC ..." [--nm NM] --without 
 import argparse, os, sys, tempfile
 from limited import run_limited
 
-LAYER = ("pa_vec_layer", "pa_x_vec_d", "pa_x_vec_c", "pa_vec_opencl_backend")   # (X176a: the backends come in with the layer only)
+LAYER = ("pa_vec_layer", "pa_x_vec_d", "pa_x_vec_c", "pa_vec_opencl_backend", "pa_vec_cuda_backend")   # (X176a: the backends come in with the layer only)
 
 def defined(nm, exe):
     """the symbols an executable defines (a weak reference that is not defined has the type w or v and no address)"""

@@ -1,0 +1,19 @@
+COMMENT late_unmap - (from the review of X176b) a computation offered to a device does not end in time (the device is set aside, the host does
+  it); then a VEC row the device never saw is dropped and the collector gives its storage back to the device's
+  managed memory.  The program must end as with nothing attached: "the program's end is not held by a device that was
+  late" COMMENT
+ACCESS ROWS
+BEGIN
+  REF [] REAL a = VEC [1 : 1000] REAL, b = VEC [1 : 1000] REAL;
+  FOR i TO 1000 DO a[i] := i; b[i] := 0.5 OD;
+  PROC work = REAL:
+    BEGIN REF [] REAL big = VEC [1 : 2000000] REAL;
+          big[1] := 2.0;
+          [] REAL c = a + b;
+          big[1] + c[1000]
+    END;
+  REAL x = work;
+  REAL s := 0.0;
+  FOR k TO 400 DO REF [] REAL h = HEAP [1 : 100000] REAL; h[1] := k; s +:= h[1] OD;
+  print ((fixed (x, 0, 1), " ", fixed (s, 0, 1), newline))
+END

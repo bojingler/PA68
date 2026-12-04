@@ -7,6 +7,12 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-04
 
+- **X176b**: the CUDA backend of the layer of devices (V6; `doc/vec.md`, "The CUDA backend"). `--vec=cuda` attaches CUDA's
+  devices through the driver's own library (loaded at run time; nothing of the CUDA Toolkit), with the kernels in PTX's
+  `.rn` forms verified bit for bit by `pa68devices`, and `VEC` storage in their managed memory where it is verified
+  (D89's default; its moves and faults measured as the scheduler's terms), `cuda:copies` for copies; the host's pages
+  are never reached by the device (HMM stays off). A device reached through both libraries counts once (the view that
+  works, CUDA's where both do). A driver double (`tests/native/fakecuda.c`) tests the backend's dealings with the driver on every machine.
 - **X176a**: the OpenCL backend of the layer of devices (V5; `doc/vec.md`, "The OpenCL backend"). `--vec=opencl` attaches
   the devices of every OpenCL platform (the ICD loader loaded at run time, never linked), with buffers and copies (M0),
   kernels in OpenCL C for the operations of `ROWS` and the sums of `PARALLEL` by the library's tree, and every

@@ -1,0 +1,10 @@
+COMMENT lost_host - (from the review of X176b) every VEC row of the program lies on the host (min_shared above their size): the device is lost at its
+  first launch, whose result alone lay in its managed memory and is dropped.  No block in use of the program lies in the
+  lost device's memory: the host goes on COMMENT
+ACCESS ROWS, PARALLEL
+BEGIN
+  REF [] REAL a = VEC [1 : 20000] REAL, b = VEC [1 : 20000] REAL;
+  FOR i TO 20000 DO a[i] := i; b[i] := 1.0 OD;
+  [] REAL c = a + b;
+  print ((fixed (c[20000], 0, 1), " ", fixed (sum_real (c), 0, 1), newline))
+END

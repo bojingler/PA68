@@ -1,0 +1,10 @@
+COMMENT leak_alloc - (from the review of X176b) 5000 sums of a VEC row of 1000 elements (the tree needs a scratch buffer of the device): under a
+  driver that refuses the first 4096 allocations of device memory the later sums are done on the device again COMMENT
+ACCESS ROWS, PARALLEL
+BEGIN
+  REF [] REAL a = VEC [1 : 1000] REAL;
+  FOR i TO 1000 DO a[i] := i OD;
+  REAL t := 0.0;
+  TO 5000 DO t +:= sum_real (a) OD;
+  print ((fixed (t, 0, 1), newline))
+END

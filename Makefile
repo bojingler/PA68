@@ -248,7 +248,7 @@ $(RT)/pa68platform.o: rt/c/pa68platform.c rt/c/pa68isa.h $(RT)/flags | $(RT)
 # (X172c) the installation's tool for devices (plan/x172_design.md 6.3): a C program with the record's and the sim's
 # objects, which the libpa68rt.a recipe makes, at the build's level with the start check last (X170b)
 $(S0)/pa68devices: rt/c/pa68devices.c rt/c/pa68vec.h $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68start.o | $(S0)
-> $(CC) $(PA68_RT_CFLAGS) -I rt/c -DPA68_VERSION='"$(VERSION)"' -DPA68_SPECIFICATION='"$(SPECIFICATION)"' rt/c/pa68devices.c $(RT)/pa68vecrec.o $(RT)/pa68vec_sim.o $(RT)/pa68vec_opencl.o $(RT)/pa68vec_kernels.o $(RT)/pa68vecverify.o $(RT)/pa68simd.o $(RT)/pa68platform.o $(RT)/libpa68sys.a $(RT)/pa68start.o -lpthread -ldl -lm -o $@
+> $(CC) $(PA68_RT_CFLAGS) -I rt/c -DPA68_VERSION='"$(VERSION)"' -DPA68_SPECIFICATION='"$(SPECIFICATION)"' rt/c/pa68devices.c $(RT)/pa68vecrec.o $(RT)/pa68vec_sim.o $(RT)/pa68vec_opencl.o $(RT)/pa68vec_cuda.o $(RT)/pa68vec_kernels.o $(RT)/pa68vecverify.o $(RT)/pa68simd.o $(RT)/pa68platform.o $(RT)/libpa68sys.a $(RT)/pa68start.o -lpthread -ldl -lm -o $@
 $(RT)/pa68start.o: rt/c/pa68start.c rt/c/pa68isa.h $(RT)/flags | $(RT)
 > $(CC) $(PA68_RT_CFLAGS) -march=x86-64 -mtune=generic -DPA68_FLOOR=$(PA68_FLOOR) -DPA68_MARCH_NAME='"$(PA68_MARCH)"' -c $< -o $@
 # the generic caller of C functions for the reference interpreter (WP F): no dependency on the runtime, so the stage-0
@@ -261,7 +261,7 @@ $(RT)/pa68ffi.o: rt/c/pa68ffi.c $(RT)/flags | $(RT)
 # level into a function of a higher one, never the other way round (rt/c/pa68simd.c)
 $(RT)/pa68simd.o: rt/c/pa68simd.c $(RT)/flags | $(RT)
 > $(CC) $(PA68_RT_CFLAGS) -O2 -march=x86-64 -mtune=generic -c $< -o $@
-$(RT)/libpa68rt.a: $(RT)/rtcore.c rt/c/pa68desc.c rt/c/pa68entry.c rt/c/pa68native.c rt/c/pa68par.c rt/c/pa68jit.c rt/c/pa68vec.c rt/c/pa68vec_sim.c rt/c/pa68vecrec.c rt/c/pa68vec_opencl.c rt/c/pa68vec_kernels.c rt/c/pa68vecverify.c rt/c/pa68rt.h rt/c/pa68desc.h rt/c/pa68vec.h $(RT)/pa68ffi.o $(RT)/pa68platform.o $(RT)/pa68simd.o $(RT)/flags
+$(RT)/libpa68rt.a: $(RT)/rtcore.c rt/c/pa68desc.c rt/c/pa68entry.c rt/c/pa68native.c rt/c/pa68par.c rt/c/pa68jit.c rt/c/pa68vec.c rt/c/pa68vec_sim.c rt/c/pa68vecrec.c rt/c/pa68vec_opencl.c rt/c/pa68vec_cuda.c rt/c/pa68vec_kernels.c rt/c/pa68vecverify.c rt/c/pa68rt.h rt/c/pa68desc.h rt/c/pa68vec.h $(RT)/pa68ffi.o $(RT)/pa68platform.o $(RT)/pa68simd.o $(RT)/flags
 > $(CC) $(PA68_RT_CFLAGS) -c $< -o $(RT)/rtcore.o
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68desc.c -o $(RT)/pa68desc.o
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68entry.c -o $(RT)/pa68entry.o
@@ -272,16 +272,17 @@ $(RT)/libpa68rt.a: $(RT)/rtcore.c rt/c/pa68desc.c rt/c/pa68entry.c rt/c/pa68nati
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68vec_sim.c -o $(RT)/pa68vec_sim.o
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68vecrec.c -o $(RT)/pa68vecrec.o
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68vec_opencl.c -o $(RT)/pa68vec_opencl.o
+> $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68vec_cuda.c -o $(RT)/pa68vec_cuda.o
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68vec_kernels.c -o $(RT)/pa68vec_kernels.o
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68vecverify.c -o $(RT)/pa68vecverify.o
 # what the C text of the runtime calls of the core, the core exports (X96): pa68entry.o has every helper of the ABI text
 # as a function, so a helper that calls a routine the core does not hold stops the build here and not the link of
 # the first program; and the text of the core names no routine or frame that it left out
-> nm -u $(RT)/pa68desc.o $(RT)/pa68entry.o $(RT)/pa68native.o $(RT)/pa68par.o $(RT)/pa68jit.o $(RT)/pa68vec.o $(RT)/pa68vec_sim.o $(RT)/pa68vecrec.o $(RT)/pa68vec_opencl.o $(RT)/pa68vec_kernels.o $(RT)/pa68vecverify.o $(RT)/pa68ffi.o $(RT)/pa68platform.o $(RT)/pa68simd.o | grep -o 'pa68rt_[A-Za-z0-9_]*' | sort -u > $(RT)/core.asked
+> nm -u $(RT)/pa68desc.o $(RT)/pa68entry.o $(RT)/pa68native.o $(RT)/pa68par.o $(RT)/pa68jit.o $(RT)/pa68vec.o $(RT)/pa68vec_sim.o $(RT)/pa68vecrec.o $(RT)/pa68vec_opencl.o $(RT)/pa68vec_cuda.o $(RT)/pa68vec_kernels.o $(RT)/pa68vecverify.o $(RT)/pa68ffi.o $(RT)/pa68platform.o $(RT)/pa68simd.o | grep -o 'pa68rt_[A-Za-z0-9_]*' | sort -u > $(RT)/core.asked
 > nm --defined-only $(RT)/rtcore.o | grep -o 'pa68rt_[A-Za-z0-9_]*' | sort -u > $(RT)/core.exported
 > lacking=$$(comm -23 $(RT)/core.asked $(RT)/core.exported | tr '\n' ' '); [ -z "$$lacking" ] || { echo "the runtime's C text calls what the runtime core does not export: $$lacking"; exit 1; }
 > left=$$(nm -u $(RT)/rtcore.o | grep -E ' (r|g|th|str)[0-9]+$$' | tr '\n' ' '); [ -z "$$left" ] || { echo "the text of the runtime core names what it does not hold: $$left"; exit 1; }
-> ar rcs $@ $(RT)/rtcore.o $(RT)/pa68desc.o $(RT)/pa68entry.o $(RT)/pa68native.o $(RT)/pa68par.o $(RT)/pa68jit.o $(RT)/pa68ffi.o $(RT)/pa68platform.o $(RT)/pa68simd.o $(RT)/pa68vec.o $(RT)/pa68vec_sim.o $(RT)/pa68vecrec.o $(RT)/pa68vec_opencl.o $(RT)/pa68vec_kernels.o $(RT)/pa68vecverify.o
+> ar rcs $@ $(RT)/rtcore.o $(RT)/pa68desc.o $(RT)/pa68entry.o $(RT)/pa68native.o $(RT)/pa68par.o $(RT)/pa68jit.o $(RT)/pa68ffi.o $(RT)/pa68platform.o $(RT)/pa68simd.o $(RT)/pa68vec.o $(RT)/pa68vec_sim.o $(RT)/pa68vecrec.o $(RT)/pa68vec_opencl.o $(RT)/pa68vec_cuda.o $(RT)/pa68vec_kernels.o $(RT)/pa68vecverify.o
 # the program unit of a native program (state, positions, main): linked by pa68nc
 $(RT)/pa68main.o: rt/c/pa68main.c rt/c/pa68rt.h $(RT)/flags | $(RT)
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c $< -o $@
@@ -1217,7 +1218,7 @@ check-codes:
 # compilation does against interfaces against what it does against the sources (the optimiser's account, the diagnostics)
 # (X172) the layer of devices (plan/x172_design.md): the vec tests on the four engines (the native one with the optimiser too)
 # and the tables of sites of tests/vec/sites.a68 read out of the native and the C text (no run shows a table)
-check-vec: runtime $(S0)/pa68run $(S0)/pa68i $(RT)/fake/opencl/libOpenCL.so.1
+check-vec: runtime $(S0)/pa68run $(S0)/pa68i $(RT)/fake/opencl/libOpenCL.so.1 $(RT)/fake/cuda/libcuda.so.1 $(RT)/fake/cuda_old/libcuda.so.1 $(RT)/fake/cuda_ancient/libcuda.so.1
 > for e in pa68run pa68crun pa68nrun pa68jrun; do python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --own tests/vec/*.a68 --jobs 8 --timeout 600 || exit 1; done
 > python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68 --opt" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/vec/*.a68 --jobs 8 --timeout 600
@@ -1249,18 +1250,30 @@ check-vec: runtime $(S0)/pa68run $(S0)/pa68i $(RT)/fake/opencl/libOpenCL.so.1
 # (the review of X172c) the runtime's handler asks the layer first at a fault: a device's arena just above a thread's small stack
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c tests/native/vechook_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/vechook_test
 > PA68_VEC=sim:tests/vec/records/resident.rec PA68_VEC_TUNE=attach=wait PA68_VEC_CACHE=off PA68_DEVICES=/nonexistent $(RT)/vechook_test
-> python3 tests/tools/devices-check.py --build $(S0) --fake $(RT)/fake/opencl --jobs 8
+> python3 tests/tools/devices-check.py --build $(S0) --fake $(RT)/fake/opencl:$(RT)/fake/cuda --jobs 8
 # (X176a) the OpenCL backend through the driver double (tests/native/fakeocl.c, found before the system's ICD loader):
 # every offer program natively and through C, with and without the optimiser, and what a driver does now and then
 # (no device, no binary64, a program that does not build, refused memory, a broken launch, one that never ends, wrong
 # arithmetic the verification finds); no GPU is needed, none is touched
 > python3 tests/tools/vecdriver-check.py --build $(S0) --library opencl --fake $(RT)/fake/opencl --jobs 8
+# (X176b) the CUDA backend through its double (tests/native/fakecuda.c): managed memory verified and measured, the offers
+# in it natively and in copies through C, the injections, a lost device; one device reached through both libraries; and
+# the collector's managed domain (the double's managed memory is the host's) under stress and poison at 1 and 4 workers
+> python3 tests/tools/vecdriver-check.py --build $(S0) --library cuda --fake $(RT)/fake/cuda --jobs 8
+> python3 tests/tools/vecdriver-check.py --build $(S0) --library both --fake $(RT)/fake/opencl:$(RT)/fake/cuda --jobs 8
+> for w in 1 4; do LD_LIBRARY_PATH=$(RT)/fake/cuda PA68_WORKERS=$$w PA68_GC=stress,poison PA68_VEC=cuda PA68_VEC_MEMORY=2M \
+>   PA68_VEC_TUNE=attach=wait,min_shared=0 PA68_VEC_CACHE=off PA68_DEVICES=$(S0)/pa68devices python3 tests/tools/run-check.py --engine $(S0)/pa68nrun \
+>   --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/gc/vec_shared.a68 \
+>   tests/gc/vec_rows.a68 tests/vec/place.a68 --jobs 3 --timeout 600 || exit 1; done
 # (X172d) the offers: the programs of tests/vec/offer on every engine with nothing attached (their outputs are the
 # reference engine's), then natively and through C, with and without the optimiser, under the records of the offer and
 # the tuning items, read from the layer's report (tests/tools/vec-check.py); computations offered from many tasks under
 # the collector's stress and poison at 1, 4 and 128 workers
-# (waits.a68 allocates 1.9 GB of rows in a future: natively only, where they are collected)
-> for e in pa68run pa68crun pa68nrun pa68jrun; do case $$e in pa68nrun|pa68jrun) f="$(wildcard tests/vec/offer/*.a68)";; *) f="$(filter-out tests/vec/offer/waits.a68,$(wildcard tests/vec/offer/*.a68))";; esac; \
+# (waits.a68 allocates 1.9 GB of rows in a future: natively only, where they are collected; lost_late.a68 turns 10^9 times
+# through a loop to give a device's loss time to come: not on the reference interpreter, which keeps what every turn allocates)
+> for e in pa68run pa68crun pa68nrun pa68jrun; do case $$e in pa68nrun|pa68jrun) f="$(wildcard tests/vec/offer/*.a68)";; \
+>   pa68crun) f="$(filter-out tests/vec/offer/waits.a68,$(wildcard tests/vec/offer/*.a68))";; \
+>   *) f="$(filter-out tests/vec/offer/waits.a68 tests/vec/offer/lost_late.a68,$(wildcard tests/vec/offer/*.a68))";; esac; \
 >   python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --own $$f --jobs 8 --timeout 900 || exit 1; done
 > python3 tests/tools/vec-check.py --build $(S0) --jobs 8
@@ -1287,6 +1300,24 @@ check-vec: runtime $(S0)/pa68run $(S0)/pa68i $(RT)/fake/opencl/libOpenCL.so.1
 # nightly, never in a validation: a check must not depend on a GPU driver that one bad call can hang until a restart
 check-vec-device: runtime $(S0)/pa68run
 > python3 tests/tools/vecdriver-check.py --build $(S0) --library opencl --device --jobs 8
+> python3 tests/tools/vecdriver-check.py --build $(S0) --library cuda --device --jobs 8
+> python3 tests/tools/vecdriver-check.py --build $(S0) --library both --device --jobs 8
+# (X176b) the collector's managed domain on the device: VEC rows in CUDA's managed memory under stress and poison
+> if $(S0)/pa68devices cuda | grep -q '^uuid = '; then for w in 1 4; do PA68_WORKERS=$$w PA68_GC=stress,poison PA68_VEC=cuda PA68_VEC_MEMORY=64M \
+>   PA68_VEC_TUNE=attach=wait,min_shared=0 PA68_VEC_CACHE=off PA68_DEVICES=$(S0)/pa68devices python3 tests/tools/run-check.py --engine $(S0)/pa68nrun \
+>   --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/gc/vec_shared.a68 \
+>   tests/gc/vec_rows.a68 tests/vec/place.a68 --jobs 3 --timeout 600 || exit 1; done; else echo "vecdriver: the managed domain on a device: not tried (no CUDA device)"; fi
+# (X176b) the driver double of CUDA: a libcuda.so.1 of its own for the checks
+$(RT)/fake/cuda/libcuda.so.1: tests/native/fakecuda.c $(RT)/flags | $(RT)
+> mkdir -p $(RT)/fake/cuda
+> $(CC) $(PA68_RT_CFLAGS) -fPIC -shared $< -o $@ -lm -lpthread
+# (the review of X176b, finding 9) a driver with only the older entries of CUDA 11 and 12, and one without cuDeviceGetUuid
+$(RT)/fake/cuda_old/libcuda.so.1: tests/native/fakecuda.c $(RT)/flags | $(RT)
+> mkdir -p $(RT)/fake/cuda_old
+> $(CC) $(PA68_RT_CFLAGS) -DPA68_FAKE_OLD -fPIC -shared $< -o $@ -lm -lpthread
+$(RT)/fake/cuda_ancient/libcuda.so.1: tests/native/fakecuda.c $(RT)/flags | $(RT)
+> mkdir -p $(RT)/fake/cuda_ancient
+> $(CC) $(PA68_RT_CFLAGS) -DPA68_FAKE_ANCIENT -fPIC -shared $< -o $@ -lm -lpthread
 # (X176a) the driver double of OpenCL: a libOpenCL.so.1 of its own for the checks (vecdriver-check.py, devices-check.py)
 $(RT)/fake/opencl/libOpenCL.so.1: tests/native/fakeocl.c $(RT)/flags | $(RT)
 > mkdir -p $(RT)/fake/opencl

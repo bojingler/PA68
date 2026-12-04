@@ -48,9 +48,15 @@ static const char help[] =
 /* a command line it does not take: one line on the standard error and the status 2, as every tool (X93) */
 static int refuse(const char *fmt, const char *a) { fprintf(stderr, "pa68devices: "); fprintf(stderr, fmt, a); fprintf(stderr, " (pa68devices --help lists the switches)\n"); return 2; }
 static const pa_vec_backend *backend_named(const char *word) {
-  return !strcmp(word, "sim") ? &pa_vec_sim_backend : !strcmp(word, "opencl") ? &pa_vec_opencl_backend : NULL;   /* (X176a) */
+  return !strcmp(word, "sim") ? &pa_vec_sim_backend : !strcmp(word, "opencl") ? &pa_vec_opencl_backend
+       : !strcmp(word, "cuda") ? &pa_vec_cuda_backend : NULL;   /* (X176a, X176b) */
 }
 
+/* (X176b) a device's facts as one library sees it: UUID-LIBRARY.record, the sim's UUID.record */
+static const char *facts_id(const char *uuid, const char *library) {
+  static char id[96]; snprintf(id, sizeof id, "%s%s%s", uuid, strcmp(library, "sim") ? "-" : "", strcmp(library, "sim") ? library : "");
+  return id;
+}
 static int facts_file(const char *uuid, char *out, size_t cap, int make_dirs) {
   const char *x = getenv("XDG_CACHE_HOME"), *h = getenv("HOME"); char dir[512];
   if (x && *x) snprintf(dir, sizeof dir, "%s/pa68/devices", x);
@@ -107,7 +113,7 @@ static int measure(const char *item, const char *uuid) {
   const char *c = getenv("PA68_VEC_CACHE");
   if (st == PA_VEC_OK && !(c && !strcmp(c, "off"))) {
     char path[600];
-    if (facts_file(uuid, path, sizeof path, 1) && !write_facts(path, &out)) fprintf(stderr, "pa68devices: cannot write %s\n", path);
+    if (facts_file(facts_id(uuid, d->library), path, sizeof path, 1) && !write_facts(path, &out)) fprintf(stderr, "pa68devices: cannot write %s\n", path);
   }
   for (int i = 0; i < nf; i++) if (be->detach) be->detach(&ds[i]);
   return st == PA_VEC_OK ? 0 : 1;
@@ -151,7 +157,11 @@ static int show(const char *file) {
 static int set_values(const char *uuid, char **kv, int n) {
   char path[600];
   if (n == 0) return refuse("--set %s needs values KEY=VALUE", uuid);
-  if (!facts_file(uuid, path, sizeof path, 0)) { fprintf(stderr, "pa68devices: neither XDG_CACHE_HOME nor HOME is set\n"); return 1; }
+  /* (X176b) every facts' file of the UUID: the sim's, and each library's view */
+  static const char *const libs[] = { "sim", "opencl", "cuda" }; int done = 0;
+  for (int l = 0; l < 3; l++) {
+  if (!facts_file(facts_id(uuid, libs[l]), path, sizeof path, 0)) { fprintf(stderr, "pa68devices: neither XDG_CACHE_HOME nor HOME is set\n"); return 1; }
+  if (access(path, F_OK) != 0) continue;
   pa_vec_record r[1];
   if (pa_vec_read_records(path, r, 1, NULL, 0, NULL) != 1) { fprintf(stderr, "pa68devices: %s is no facts' file (verify the device first)\n", path); return 1; }
   for (int i = 0; i < n; i++) {
@@ -163,6 +173,9 @@ static int set_values(const char *uuid, char **kv, int n) {
     if (!pa_vec_set(&r[0], k, eq + 1, PA_VF_GIVEN)) return refuse("%s is not a value of its key", kv[i]);
   }
   if (!write_facts(path, &r[0])) { fprintf(stderr, "pa68devices: cannot write %s\n", path); return 1; }
+  done++;
+  }
+  if (!done) { fprintf(stderr, "pa68devices: the device %s has no facts' file (verify it first)\n", uuid); return 1; }
   return 0;
 }
 
@@ -174,13 +187,13 @@ static int list(const char *text) {
     const pa_vec_backend *be = backend_named(items[i].word);
     if (!be) { printf("%s: %s\n", items[i].word, strcmp(items[i].word, "any") && strcmp(items[i].word, "verify") ? "not built in this release" : "recognised; it does nothing in this release"); continue; }
     pa_vec_device ds[8]; int nf = 0; be->attach(items[i].file, ds, 8, &nf);
-    if (nf == 0) { printf("%s:%s: no device\n", items[i].word, items[i].file); continue; }
+    if (nf == 0) { const char *why = be->why_none ? be->why_none() : NULL; printf("%s:%s: no device%s%s%s\n", items[i].word, items[i].file, why ? " (" : "", why ? why : "", why ? ")" : ""); continue; }
     for (int k = 0; k < nf; k++) {
       if (!pa_vec_selects(&items[i], &ds[k])) continue;
       char section[400]; snprintf(section, sizeof section, "[device] %s %d%s%s", ds[k].library, ds[k].ordinal, ds[k].set_aside ? ": set aside: " : "", ds[k].set_aside ? ds[k].why : "");
       pa_vec_record r = ds[k].rec;
       char path[600];
-      if (facts_file(pa_vec_get_text(&r, "uuid", "-"), path, sizeof path, 0)) {
+      if (facts_file(facts_id(pa_vec_get_text(&r, "uuid", "-"), ds[k].library), path, sizeof path, 0)) {
         pa_vec_record f[1];
         if (access(path, F_OK) == 0 && pa_vec_read_records(path, f, 1, NULL, 0, NULL) == 1)
           for (int j = 0; j < pa_vec_nkeys; j++) if (f[0].state[j] >= PA_VF_VERIFIED) { strcpy(r.value[j], f[0].value[j]); r.state[j] = f[0].state[j]; }

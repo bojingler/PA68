@@ -194,10 +194,12 @@ typedef struct pa_vec_backend {
   int64_t (*resident)(pa_vec_device *d, const void *p, size_t n);          /* (X172d) the bytes of [p, p + n) that lie on the device (the cost model's belief) */
   int (*lost)(pa_vec_device *d, int (*live)(const void *p, size_t n));     /* (X172d) behind a collection after a loss: what the lost device held and no
                                                                               block in use overlaps is the host's again (a pattern); 1 where a block in use lost its values */
+  const char *(*why_none)(void);                                           /* (X176b) optional: why the library gave no device (the report) */
 } pa_vec_backend;
 
 extern const pa_vec_backend pa_vec_sim_backend;
 extern const pa_vec_backend pa_vec_opencl_backend;   /* (X176a) pa68vec_opencl.c */
+extern const pa_vec_backend pa_vec_cuda_backend;     /* (X176b) pa68vec_cuda.c */
 /* (X176a) the verification and the measurement of a real device through the backend's own entries (pa68vecverify.c):
    found gets the verified and measured keys; `detail` (or NULL) the comparison op by op, `big` a larger operand set and
    the tree three times over (pa68devices --verify); PA_VEC_OK where it passed */

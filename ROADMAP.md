@@ -63,8 +63,10 @@ decision D105; the packages of 0.1.0 to 0.3.0 need x86-64-v3, the level the buil
   bodies of pure `DPAR FOR` loops, as PTX and OpenCL C written at run time; `LONG REAL` stays on the processor before
   Beta 1; the reference interpreter never uses a device. The scheduler divides one computation between the devices and
   the processor's idle workers so that they finish together, at nodes of the library's trees for reductions.
-- 0.5.0: the CUDA backend and the scheduler for one device (the OpenCL backend is built). OpenCL's fine-grained shared
-  memory as a domain waits for a device that offers it here (POCL, X176d). The full table of sites the scheduler reads
+- 0.5.0: the scheduler for one device (the OpenCL and CUDA backends are built). OpenCL's fine-grained shared memory as
+  a domain waits for a device that offers it here (POCL, X176d). CUDA's backend knows no residency: a lost device counts
+  every block in use of its managed memory as lost, `resident` answers 0, `fill` is the host's `memset` and a free
+  discards nothing (measured: `doc/vec.md`); the scheduler's beliefs are to refine them. The full table of sites the scheduler reads
   is built (X177a). 0.6.0: the device emitters, the precision of every mode on devices, several devices and their scheduler;
   then Beta 1. After 1.0.0: HIP, Level Zero, Metal; ports
   to Windows and macOS are earmarks, not scheduled.

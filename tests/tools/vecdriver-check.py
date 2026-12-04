@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """vecdriver-check.py: the layer's real backends (X176; plan/x176_design.md 7), through a driver double or on a device.
 
-Usage: vecdriver-check.py --build S0 --library opencl (--fake DIR | --device) [--programs DIR] [--jobs N] [--only TEXT]
+Usage: vecdriver-check.py --build S0 --library opencl|cuda|both (--fake DIR | --device) [--programs DIR] [--jobs N] [--only TEXT]
 
 Every program of DIR (tests/vec/offer) is compiled natively and through C, each with and without --opt, and run with
 PA68_VEC=LIBRARY under the configurations below, attached before the program runs (attach=wait); every run must give
@@ -9,8 +9,8 @@ the program's .out (and .diag and .status where it has them): a device gives wha
 host does the work.  The layer's report (PA68_VEC_VERBOSE=1) must say where the work went (the lines a configuration
 names, not the lines it forbids), and name the device the configuration means.
 
---fake DIR: the driver double of the library (tests/native/fakeocl.c built as DIR/libOpenCL.so.1), found first through
-LD_LIBRARY_PATH; the configurations inject what a real driver does now and then (PA68_FAKE_DRIVER: no device, no
+--fake DIRS: the driver doubles (tests/native/fakeocl.c built as a libOpenCL.so.1, fakecuda.c as a libcuda.so.1; DIRS
+their directories, separated by colons), found first through LD_LIBRARY_PATH; the configurations inject what a real driver does now and then (PA68_FAKE_DRIVER: no device, no
 binary64, a program that does not build, refused memory, the -4 at a first kernel, a broken launch, a launch that never
 ends, wrong arithmetic that the verification must find).  A configuration whose injection is meant for the program's
 calls reads the device's facts from a facts' directory verified before without it (as a program reads them after its
@@ -19,6 +19,8 @@ verification has no facts' file (PA68_VEC_CACHE=off).  Also: pa68devices --verif
 `arith` finds binary64 = none.
 --device: the library on the machine's devices (check-vec-device, on demand and in the nightly); "not tried" where
 pa68devices finds none.  Only the configurations without injection run there.
+`both` (X176b) attaches `opencl,cuda`: one device reached through both libraries counts once, and CUDA's record is kept
+(C10).  With cuda, the offers natively lie in the device's managed memory (M2, where verified) and through C in copies.
 """
 import argparse, os, re, shutil, subprocess, sys, tempfile, threading
 from concurrent.futures import ThreadPoolExecutor
@@ -31,15 +33,69 @@ def fail(what):
     with lock: failures.append(what)
 
 class Config:
-    def __init__(self, name, programs, tune="always", fake=None, facts=True, env=None, want=None, never=None, paths=("native", "c"), device=True, named=True):
+    def __init__(self, name, programs, tune="always", fake=None, facts=True, env=None, want=None, never=None, paths=("native", "c"), device=True, lst=None, expect=None, named=True):
         self.name, self.programs, self.tune, self.fake, self.facts, self.env, self.named = name, programs, tune, fake, facts, env or {}, named
-        self.want, self.never, self.paths, self.device = want or {}, never or {}, paths, device
+        self.want, self.never, self.paths, self.device, self.lst, self.expect = want or {}, never or {}, paths, device, lst, expect or {}
 
 DONE = r"offers \d+:.* [1-9]\d* done on a device"
 TASKS = "../../gc/vec_offer"   # (tests/gc/vec_offer.a68: offers from the bodies of a parallel loop and a future at once)
 ALL = ["ops", "noreal", "fail_overflow", "fail_division", "fail_sum", "fail_late", "model", "notvec", "rewrite", "par", "home_offer", "tree"]
+LOST = (71, r"error F-resource-exhaustion: the device that held these values was lost")
 def configs(lib):
-    used = rf"pa68 vec:   {lib}: program built in [0-9.]+ ms; launches [1-9]"
+    if lib == "both":
+        return [Config("both libraries", ["ops", "tree"], want={"any": [DONE, r"a device reached twice counts once; this view is taken", r"device cuda 0 ", r"facts: from \S*-cuda\.record"]},
+                       never={"any": [r"device opencl 0 ", r"set aside: ", r"verified now"]}),
+                # (the review of X176b, findings 7, 8) the view that works, in either order of the list
+                Config("both libraries, OpenCL's view set aside", ["ops"], fake="no_fp64", want={"any": [DONE, r"device cuda 0 "]}, device=False),
+                Config("both libraries, CUDA's view set aside", ["ops"], fake="ptx_fail", want={"any": [DONE, r"device opencl 0 "]}, device=False),
+                Config("CUDA's view first and set aside", ["ops"], lst="cuda,opencl", fake="ptx_fail", want={"any": [DONE, r"device opencl 0 "]}, device=False, named=False),
+                Config("CUDA's view first", ["ops"], lst="cuda,opencl", want={"any": [DONE, r"device cuda 0 ", r"the view already attached is kept"]}, never={"any": [r"verified now"]})]
+    used = rf"pa68 vec:   {lib}: (program built|PTX loaded) in [0-9.]+ ms; launches [1-9]"
+    if lib == "cuda":
+        return [
+        Config("always", ALL, want={"any": [DONE, used], "native": [r"shared domain \d+, takes VEC storage"]}, never={"any": [r"a device failed", r"set aside: ", r"memory refused"]}),
+        Config("never", ["ops", "model"], tune="never", want={"any": [r"\d+ offload=never"]}, never={"any": [r"done on a device"]}),
+        Config("copies", ["ops", "rewrite", "tree"], lst="cuda:copies", want={"any": [DONE], "native": [r"no shared memory: the list asks for copies"]},
+               never={"any": [r"set aside: "]}),
+        Config("always, under stress, 4 workers", ["ops", "par", "rewrite", "fail_division", "tree", "home_offer"], env={"PA68_GC": "stress,poison", "PA68_WORKERS": "4"},
+               want={"any": [DONE]}, never={"any": [r"set aside: ", r"a device failed"]}),
+        Config("always, 128 workers", ["par", "tree"], env={"PA68_WORKERS": "128"}, want={"any": [DONE]}, paths=("native",)),
+        Config("offers from many tasks, 4 workers", [TASKS], env={"PA68_GC": "stress,poison", "PA68_WORKERS": "4"}, want={"any": [DONE]}, paths=("native",)),
+        Config("offers from many tasks, 128 workers", [TASKS], env={"PA68_GC": "stress,poison", "PA68_WORKERS": "128"}, want={"any": [DONE]}, paths=("native",)),
+        Config("no device", ["ops"], fake="no_device", facts=False, want={"any": [rf"{lib}:: no device"]}, never={"any": [r"done on a device"]}, device=False),
+        Config("no managed memory", ["ops"], fake="no_managed", facts=False, want={"any": [DONE], "native": [r"no shared memory verified"]}, device=False),
+        Config("its PTX is not taken", ["ops"], fake="ptx_fail", facts=False, want={"any": [r"set aside: its PTX was not taken"]},
+               never={"any": [r"done on a device"]}, device=False),
+        Config("wrong arithmetic, verified", ["ops"], fake="arith", facts=False, want={"any": [r"\d+ no device does it exactly", DONE]}, device=False),
+        Config("memory refused", ["ops"], fake="alloc:5", lst="cuda:copies", want={"any": [r"1 memory refused;", DONE]}, never={"any": [r"set aside: "]}, device=False),
+        Config("a launch refused (memory)", ["ops"], fake="launch_first:1", want={"any": [r"1 memory refused;", DONE]}, never={"any": [r"set aside: "]}, device=False),
+        Config("a launch without resources", ["ops"], fake="launch:2", want={"any": [r"1 a device failed;", r"set aside: a computation failed on it"]}, device=False),
+        Config("a launch broken", ["ops"], fake="sticky:2", want={"any": [r"1 a device failed;", r"set aside: a computation failed on it"]}, device=False),
+        Config("a launch that never ends", ["ops", "par"], tune="always,launch_limit=0.5", fake="late:2", env={"PA68_WORKERS": "4"},
+               want={"any": [r"1 a device did not end in time;", r"set aside: a computation of \d+ elements did not end within 0.5 s"]}, device=False),
+        Config("a verification that never ends", ["ops"], tune="always,probe_limit=2", fake="late:1", facts=False,
+               want={"any": [r"set aside: its verification did not end within 2 s"]}, never={"any": [r"done on a device"]}, device=False),
+        Config("the device's memory wrong (lost)", ["lost", "lost_dead"], tune="always,min_shared=0", fake="ecc:2", want={"any": [r"1 a device was lost;", r"set aside: it was lost during a computation"]},
+               expect={("lost", "native"): LOST, ("lost_dead", "native"): LOST}, device=False),
+        # (the review of X176b) nothing waits for the device where the layer must not wait (findings 2, 3): an arena given back
+        # behind a launch that never ends, the program's end behind one; the loss met behind a late launch and counted by what
+        # the program holds (4, 5); refused launches and allocations give their flag slots back (6); copies behind a launch
+        # that never ends (the copies' own stream); the older entries of a driver (9); facts given beyond the device's (1)
+        Config("late, an arena given back", ["late_unmap"], tune="always,launch_limit=0.5,min_shared=0", fake="late:1",
+               want={"any": [r"set aside: a computation of \d+ elements did not end"]}, device=False),
+        Config("late, the program's end", ["exit_offer"], tune="always,min_shared=0", fake="late:2", device=False),
+        Config("lost behind a late launch", ["lost_late"], tune="always,launch_limit=0.5,min_shared=0", fake="slow_ecc:1", expect={("lost_late", "native"): LOST}, device=False),
+        Config("lost, the program's rows on the host", ["lost_host"], tune="always,min_shared=1M", fake="ecc:1", want={"any": [r"1 a device was lost;"]}, device=False),
+        Config("launches refused, then done", ["leak_launch"], fake="launch_first:4096", want={"any": [DONE]}, device=False, paths=("native",)),
+        Config("the device's memory full, then free", ["leak_alloc"], fake="alloc_first:4096", want={"any": [DONE]}, device=False, paths=("native",)),
+        Config("copies behind a launch that never ends, many offers", ["many_offers"], lst="cuda:copies", tune="always,launch_limit=0.5", fake="late:3",
+               env={"PA68_WORKERS": "4"}, want={"any": [r"set aside: a computation of \d+ elements did not end"]}, device=False),
+        Config("a driver with the older entries", ["ops"], env={"LD_LIBRARY_PATH": "@FAKE@/cuda_old"}, want={"any": [DONE]}, device=False),
+        Config("a driver without cuDeviceGetUuid", ["ops"], env={"LD_LIBRARY_PATH": "@FAKE@/cuda_ancient"}, facts=False, named=False,
+               want={"any": [r"cuda:: no device \(the driver has neither cuDeviceGetUuid_v2 nor cuDeviceGetUuid"]}, never={"any": [r"done on a device"]}, device=False),
+        Config("a given memory.unified", ["ops"], env={"XDG_CACHE_HOME": "@FACTS:unified@"}, want={"any": [DONE, r"unified: no"]}, device=False),
+        Config("given memory kinds beyond the device's", ["ops"], fake="no_managed", env={"XDG_CACHE_HOME": "@FACTS:kinds@"}, want={"any": [r"usable M0;"]}, device=False),
+        ]
     return [
         Config("always", ALL, want={"any": [DONE, used]}, never={"any": [r"a device failed", r"set aside: ", r"memory refused"]}),
         Config("never", ["ops", "model"], tune="never", want={"any": [r"\d+ offload=never"]}, never={"any": [r"done on a device"]}),
@@ -83,7 +139,7 @@ def configs(lib):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--build", required=True); ap.add_argument("--library", required=True, choices=("opencl",))
+    ap.add_argument("--build", required=True); ap.add_argument("--library", required=True, choices=("opencl", "cuda", "both"))
     g = ap.add_mutually_exclusive_group(required=True); g.add_argument("--fake"); g.add_argument("--device", action="store_true")
     ap.add_argument("--programs", default="tests/vec/offer")
     ap.add_argument("--flags", default="--standard rt/prelude/standard.a68"); ap.add_argument("--gnu", default="rt/prelude/ga68compat.a68")
@@ -93,31 +149,39 @@ def main():
     devices = os.path.join(s0, "pa68devices")
     scratch = tempfile.mkdtemp(prefix="vecdriver-check.", dir=os.environ.get("TMPDIR"))
     base = {k: v for k, v in os.environ.items() if not k.startswith("PA68_") and k != "LD_LIBRARY_PATH"}
+    want_lib = {"opencl": ["libOpenCL.so.1"], "cuda": ["libcuda.so.1"], "both": ["libOpenCL.so.1", "libcuda.so.1"]}[lib]
     if a.fake:
-        fake = os.path.abspath(a.fake)
-        base["LD_LIBRARY_PATH"] = fake
-        if not os.path.exists(os.path.join(fake, "libOpenCL.so.1")): print(f"vecdriver: no double in {fake}"); return 1
+        fakes = [os.path.abspath(d) for d in a.fake.split(":")]
+        base["LD_LIBRARY_PATH"] = ":".join(fakes)
+        for w in want_lib:
+            if not any(os.path.exists(os.path.join(d, w)) for d in fakes): print(f"vecdriver: no double {w} in {a.fake}"); return 1
+    listed = "opencl,cuda" if lib == "both" else lib
     # the devices: their names and UUIDs (none on a machine without them: not tried)
-    p = run_limited([devices, lib], 120, env=base)
+    p = run_limited([devices, "cuda" if lib == "both" else lib], 120, env=base)
     uuids = re.findall(r"^uuid = ([0-9a-f]{32})", p.stdout, re.M); name = re.search(r"^name = (.*) \[", p.stdout, re.M)
     if a.device and not uuids:
         print(f"vecdriver: {lib}: not tried (no device attaches here: {p.stdout.strip()[:200]!r})"); shutil.rmtree(scratch, ignore_errors=True); return 0
     if not uuids: print(f"vecdriver: the double finds no device: {p.stdout[-300:]!r} {p.stderr[-300:]!r}"); return 1
     device_name = name.group(1) if name else "?"
-    if a.fake and device_name != "a fake OpenCL device": fail(f"the device is {device_name!r}, not the double's")
+    if a.fake and device_name not in ("a fake OpenCL device", "a fake CUDA device"): fail(f"the device is {device_name!r}, not the double's")
     # the verification op by op: passes; under `arith` it finds binary64 = none
-    v = run_limited([devices, "--verify", lib], 900, env=base)
+    vlib = "cuda" if lib == "both" else lib
+    v = run_limited([devices, "--verify", vlib], 900, env=base)
     if v.returncode != 0 or "the verification passed: binary64 native" not in v.stdout or re.search(r": [1-9]\d* of \d+ (lengths )?.*differ", v.stdout):
-        fail(f"pa68devices --verify {lib}: status {v.returncode}: {v.stdout[-600:]!r}")
+        fail(f"pa68devices --verify {vlib}: status {v.returncode}: {v.stdout[-600:]!r}")
     for key in ("binary64 = native", "binary32.div = correct", "binary32.contract = no", "binary32.denormals = yes", "memory.kinds = M0"):
-        if f"{key} [verified]" not in v.stdout: fail(f"pa68devices --verify {lib}: no {key} [verified]")
+        if f"{key} [verified]" not in v.stdout: fail(f"pa68devices --verify {vlib}: no {key} [verified]")
     if a.fake:
-        v = run_limited([devices, "--verify", lib], 900, env=dict(base, PA68_FAKE_DRIVER="arith"))
-        if v.returncode == 0 or "binary64 = none [verified]" not in v.stdout: fail(f"pa68devices --verify {lib} under arith: status {v.returncode}: {v.stdout[-400:]!r}")
-    # the facts, verified once without injection
+        v = run_limited([devices, "--verify", vlib], 900, env=dict(base, PA68_FAKE_DRIVER="arith"))
+        if v.returncode == 0 or "binary64 = none [verified]" not in v.stdout: fail(f"pa68devices --verify {vlib} under arith: status {v.returncode}: {v.stdout[-400:]!r}")
+    # the facts, verified once without injection (with cuda: managed memory verified and measured)
     facts = os.path.join(scratch, "facts")
-    m = run_limited([devices, "--measure", lib, "--uuid", uuids[0], "--limit", "60"], 120, env=dict(base, XDG_CACHE_HOME=facts))
-    if m.returncode != 0: fail(f"pa68devices --measure {lib}: status {m.returncode}: {m.stdout[-300:]!r} {m.stderr[-300:]!r}")
+    for one in (["opencl", "cuda"] if lib == "both" else [lib]):
+        q = run_limited([devices, one], 120, env=base); u1 = re.findall(r"^uuid = ([0-9a-f]{32})", q.stdout, re.M)
+        m = run_limited([devices, "--measure", one, "--uuid", u1[0] if u1 else "-", "--limit", "60"], 120, env=dict(base, XDG_CACHE_HOME=facts))
+        if m.returncode != 0: fail(f"pa68devices --measure {one}: status {m.returncode}: {m.stdout[-300:]!r} {m.stderr[-300:]!r}")
+        if one == "cuda" and not re.search(r"^memory.kinds = M0,M2 \[verified\]", m.stdout, re.M): fail(f"pa68devices --measure cuda: managed memory not verified: {m.stdout[-600:]!r}")
+        if one == "cuda" and not re.search(r"^shared.move_in_bw = .* \[measured\]", m.stdout, re.M): fail(f"pa68devices --measure cuda: no shared.move_in_bw measured")
     # (the reviews of X176a and X176b, finding 1) facts' directories whose files give what the device never announced; each run
     # of a configuration that names one takes a copy of its own (@FACTS:tag@)
     def facts_variant(tag, pairs):
@@ -156,7 +220,7 @@ def main():
         if not exe: return
         where = f"{c.name}: {n} ({path}{' --opt' if opt else ''})"
         env = dict(base)
-        env.update({"PA68_VEC": lib, "PA68_VEC_TUNE": "attach=wait,offload=" + c.tune, "PA68_VEC_VERBOSE": "1", "PA68_DEVICES": devices})
+        env.update({"PA68_VEC": c.lst or listed, "PA68_VEC_TUNE": "attach=wait,offload=" + c.tune, "PA68_VEC_VERBOSE": "1", "PA68_DEVICES": devices})
         if c.facts: env["XDG_CACHE_HOME"] = facts
         else: env["PA68_VEC_CACHE"] = "off"
         if c.fake: env["PA68_FAKE_DRIVER"] = c.fake
@@ -175,6 +239,10 @@ def main():
         said_cmp = said.replace(os.path.join(progs, n + ".a68"), n + ".a68")
         said_cmp = re.sub(r"\S*/prelude/(\w+\.a68):\d+:\d+", r"\1", said_cmp)
         said_cmp = re.sub(r"[^\s@]*/lib/(\w+\.a68):\d+:\d+", r"\1", said_cmp)
+        special = c.expect.get((n, path))
+        if special:
+            if q.returncode != special[0] or not re.search(special[1], said): fail(f"{where}: status {q.returncode}, {special[0]} expected with {special[1]!r}: {said[-300:]!r}")
+            shutil.rmtree(run_dir, ignore_errors=True); return   # (a program that ends by the loss writes no report)
         if q.returncode != status: fail(f"{where}: status {q.returncode}, {status} expected: {said[-300:]!r}")
         if q.stdout != out: fail(f"{where}: the output differs from {n}.out: {q.stdout[:300]!r}")
         if said_cmp != diag: fail(f"{where}: the error stream is not {n}.diag's: {said_cmp[-300:]!r}")
@@ -189,7 +257,7 @@ def main():
     shutil.rmtree(scratch, ignore_errors=True)
     if failures:
         print("\n".join(sorted(failures))); print(f"vecdriver: {len(failures)} failures"); return 1
-    print(f"vecdriver: {lib} {'through the double' if a.fake else 'on ' + repr(device_name)}: verified op by op; {len(wanted)} programs, {len(runs)} runs "
+    print(f"vecdriver: {listed} {'through the double' if a.fake else 'on ' + repr(device_name)}: verified op by op; {len(wanted)} programs, {len(runs)} runs "
           f"natively and through C, with and without --opt, under {len(cs)} configurations: every output the host's, the work where the driver let it go")
     return 0
 

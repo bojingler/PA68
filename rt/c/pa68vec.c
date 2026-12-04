@@ -105,8 +105,9 @@ static int facts_path(const pa_vec_device *d, char *out, size_t cap) {
   const char *u = pa_vec_get_text(&d->rec, "uuid", NULL);
   if (!u) return 0;
   const char *x = getenv("XDG_CACHE_HOME"), *h = getenv("HOME");
-  if (x && *x) snprintf(out, cap, "%s/pa68/devices/%s.record", x, u);
-  else if (h && *h) snprintf(out, cap, "%s/.cache/pa68/devices/%s.record", h, u);
+  char id[96]; snprintf(id, sizeof id, "%s%s%s", u, strcmp(d->library, "sim") ? "-" : "", strcmp(d->library, "sim") ? d->library : "");   /* (X176b) */
+  if (x && *x) snprintf(out, cap, "%s/pa68/devices/%s.record", x, id);
+  else if (h && *h) snprintf(out, cap, "%s/.cache/pa68/devices/%s.record", h, id);
   else return 0;
   return 1;
 }
@@ -268,7 +269,8 @@ static void derive(pa_vec_device *d) {
 }
 
 static const pa_vec_backend *backend_named(const char *word) {
-  return !strcmp(word, "sim") ? &pa_vec_sim_backend : !strcmp(word, "opencl") ? &pa_vec_opencl_backend : NULL;   /* (X176a) */
+  return !strcmp(word, "sim") ? &pa_vec_sim_backend : !strcmp(word, "opencl") ? &pa_vec_opencl_backend
+       : !strcmp(word, "cuda") ? &pa_vec_cuda_backend : NULL;   /* (X176a, X176b) */
 }
 static void *attach_main(void *arg) {
   (void)arg;
@@ -287,7 +289,13 @@ static void *attach_main(void *arg) {
       for (int q = 0; k >= 0 && q < pa_vec_nkeys; q++) if (h.state[q] != PA_VF_ABSENT) have_host = 1;
       if (have_host) host_rates = h;
     }
-    if (r != PA_VEC_OK || nf == 0) { note("%s:%s: no device (the record cannot be read, or its library does not load)", it->word, it->file); continue; }
+    if (r != PA_VEC_OK || nf == 0) {
+      const char *why = be->why_none ? be->why_none() : NULL;   /* (X176b) */
+      char f[400]; snprintf(f, sizeof f, "%s: no device (%s)", it->file, why ? why : "");
+      if (why) note("%s:%s", it->word, f);
+      else note("%s:%s: no device (the record cannot be read, or its library does not load)", it->word, it->file);
+      continue;
+    }
     for (int k = 0; k < nf; k++) {
       pa_vec_device *d = &found[k];
       char item[256]; snprintf(item, sizeof item, "%s%s%s", it->word, it->file[0] ? ":" : "", it->file);
@@ -297,24 +305,36 @@ static void *attach_main(void *arg) {
         if (be->detach) be->detach(d);
         continue;
       }
-      int twice = 0;   /* one device reached twice (its UUID) counts once (C10) */
-      for (int j = 0; j < ndevices; j++) if (!strcmp(pa_vec_get_text(&devices[j].rec, "uuid", "-"), pa_vec_get_text(&d->rec, "uuid", "+"))) twice = 1;
-      if (twice || ndevices == VEC_DEVICES) {
-        if (be->detach) be->detach(d);
-        if (twice) note("%s: a device reached twice counts once (\"%s\")", item, pa_vec_get_text(&d->rec, "name", "?"));
-        continue;
+      int twice = 0, at = ndevices;   /* one device reached twice (its UUID) counts once (C10) */
+      for (int j = 0; j < ndevices; j++) if (!strcmp(pa_vec_get_text(&devices[j].rec, "uuid", "-"), pa_vec_get_text(&d->rec, "uuid", "+"))) twice = 1, at = j;
+      if (!twice && ndevices == VEC_DEVICES) { if (be->detach) be->detach(d); continue; }
+      snprintf(d->item, sizeof d->item, "%s", item);
+      pa_vec_set(&d->rec, pa_vec_key_index("pa68.version"), PA68_VERSION, PA_VF_ASKED);
+      d->copies = has_sel(it, "copies");
+      d->kinds_announced = pa_vec_kinds_of(pa_vec_get_text(&d->rec, "memory.kinds", ""));
+      announce(d);
+      /* (X176b; the review's findings 7, 8) the view that works: where the device was reached already, the new view is
+         asked for its facts only where it may be taken (the old one set aside, or the new one CUDA's, which has managed
+         memory: C10), and taken only where its facts leave it usable; each library keeps its own facts' file */
+      if (twice) {
+        pa_vec_device *o = &devices[at];
+        int cuda_new = !strcmp(d->library, "cuda") && strcmp(o->library, "cuda") != 0;
+        if (o->set_aside || cuda_new) { if (!d->set_aside) find_facts(d); derive(d); }
+        if (d->set_aside || (!o->set_aside && !cuda_new)) {
+          if (be->detach) be->detach(d);
+          note("%s: a device reached twice counts once; the view already attached is kept (\"%s\")", item, pa_vec_get_text(&d->rec, "name", "?"));
+          continue;
+        }
+        if (backend_of[at]->detach) backend_of[at]->detach(o);
+        note("%s: a device reached twice counts once; this view is taken (\"%s\")", item, pa_vec_get_text(&d->rec, "name", "?"));
+      } else {
+        if (!d->set_aside) find_facts(d);
+        derive(d);
       }
-      pa_vec_device *t = &devices[ndevices];
+      pa_vec_device *t = &devices[at];
       *t = *d;
-      snprintf(t->item, sizeof t->item, "%s", item);
       *(pa_vec_device **)t->backend_device = t;   /* the backend's state names the record that moved */
-      pa_vec_set(&t->rec, pa_vec_key_index("pa68.version"), PA68_VERSION, PA_VF_ASKED);
-      t->copies = has_sel(it, "copies");
-      t->kinds_announced = pa_vec_kinds_of(pa_vec_get_text(&t->rec, "memory.kinds", ""));
-      announce(t);
-      backend_of[ndevices++] = be;
-      if (!t->set_aside) find_facts(t);
-      derive(t);
+      backend_of[at] = be; if (at == ndevices) ndevices++;
     }
   }
   atomic_store(&published, devices);
@@ -420,9 +440,17 @@ void *pa_x_vec_c(size_t n, const pa_vecsite *site) {
 static void note_collection(void);   /* (X172d) below, with the offer */
 static void reap(void);
 /* the end of every collection: the blocks it freed in a shared domain go to the backend's discard */
+static void die_lost(void);
+static int live_within(const void *p, size_t n);
+static void set_aside(int i, const char *why);
+static _Atomic int loss_owed[VEC_DEVICES];   /* (X176b, finding 4) a loss seen behind a collection: met behind the next one */
 void pa_x_vec_after_collection(void) {
   if (!atomic_load(&adopted)) return;
   note_collection();
+  /* (X176b, finding 4) a loss seen behind the collection before: its results were let go there, this collection has freed
+     them; what the program still holds in the lost device's memory ends it (D89) */
+  for (int i = 0; i < ndevices; i++)
+    if (atomic_exchange(&loss_owed[i], 0) && backend_of[i]->lost && backend_of[i]->lost(&devices[i], live_within)) die_lost();
   reap();
   uintptr_t b[256][2]; size_t m;
   for (int i = 0; i < ndevices; i++) {
@@ -484,7 +512,12 @@ static void reap(void) {   /* what the devices have ended is given back: at ever
   for (int k = 0; k < VEC_PENDING; k++) {
     pending_launch *e = &pending[k];
     if (!e->l && !e->ba && !e->bb && !e->br) continue;
-    if (backend_of[e->dev]->wait(&devices[e->dev], 1e-9, e->launched ? e->l : NULL) != PA_VEC_LATE) give_back(k);
+    int w = backend_of[e->dev]->wait(&devices[e->dev], 1e-9, e->launched ? e->l : NULL);
+    if (w == PA_VEC_LOST) {   /* (finding 4) a device lost after it was set aside as late: D89's rule, behind the next collection */
+      set_aside(e->dev, "it was lost during a computation (D89)");
+      pending_refs[k][0] = NULL; atomic_store(&loss_owed[e->dev], 1); pa68_gc_want();
+    }
+    if (w != PA_VEC_LATE) give_back(k);
   }
   pthread_mutex_unlock(&pending_mu);
 }
@@ -555,14 +588,24 @@ static int my_slot_index(void) {
 }
 static void die_lost(void) {
   static const char m[] = "pa68: error F-resource-exhaustion: the device that held these values was lost\n";
+  static _Atomic int dying;
+  if (atomic_exchange(&dying, 1)) for (;;) pause();   /* (X176b, finding 10: one thread says it and ends the program) */
   pa68_sys_exit_now(71, (const uint8_t *)m, sizeof m - 1);
 }
 static int live_within(const void *p, size_t n) { return pa68_gc_live_within(p, n); }
 /* a lost device (D89): set aside; a collection, so that what no block in use holds any more is freed; then what the device
    alone held of a block in use is gone: the program ends */
+/* (X176b, finding 5) the results of the lost device's launches that the layer keeps are no blocks the program holds: their
+   roots are let go, so that the collection frees them and D89's rule counts only what the program still holds */
+static void drop_results_of(int i) {
+  pthread_mutex_lock(&pending_mu);
+  for (int k = 0; k < VEC_PENDING; k++) if ((pending[k].l || pending[k].ba || pending[k].bb || pending[k].br) && pending[k].dev == i) pending_refs[k][0] = NULL;
+  pthread_mutex_unlock(&pending_mu);
+}
 static void met_loss(int i, int slot) {
   set_aside(i, "it was lost during a computation (D89)");
-  held_refs[slot][0] = NULL;   /* (the result is no block in use: the operands are) */
+  if (slot >= 0) held_refs[slot][0] = NULL;   /* (the result is no block in use: the operands are) */
+  drop_results_of(i);
   if (pa_x_collect) { pa68_gc_want(); pa_x_collect(); }
   if (backend_of[i]->lost && backend_of[i]->lost(&devices[i], live_within)) die_lost();
 }

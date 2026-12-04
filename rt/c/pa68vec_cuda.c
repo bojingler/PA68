@@ -1,0 +1,671 @@
+/* pa68vec_cuda.c - the CUDA backend of the layer of devices (V6; plan/x176_design.md 2, 6; the interface is pa68vec.h's,
+   the model the simulated device, pa68vec_sim.c).
+
+   Loading: `libcuda.so.1` (the driver's own library, part of NVIDIA's driver; nothing of the CUDA Toolkit is used) through
+   the system layer's pa68_sys_load_library, only where the list names `cuda`; the entries it calls are declared here,
+   from the driver API's documented interface.  Attaching: every device with its asked record (name, UUID, PCI address,
+   `sm`, the managed memory it announces, the memory free when it is attached, limits), its primary context, a stream
+   of its own (in order: what the layer queues runs in that order), the module of PTX (pa68vec_kernels.c, pa_vec_ptx_text)
+   loaded by the driver, and a pool of flag words in pinned host memory.  No kernel runs at attach: the kernels run first
+   in pa68devices, in a child of the program with a time limit (pa68vecverify.c, and the managed memory's verification
+   below).  `pageable_memory_access` (HMM) is read and never used (Q5; P2 deadlocked the driver's fault handler).
+
+   Memory: M2, managed memory, where pa68devices verifies it (a managed row the host writes and a kernel reads and writes,
+   the host writing another while a kernel runs, fresh managed memory zero on both sides, write(2) and read(2) on managed
+   pages that lie on the device): the collector's domain for the device takes its arenas from cuMemAllocManaged (each at
+   a multiple of 256 KiB, as cuMemAllocManaged gives them; asserted), and VEC storage lies there by D89's default.  The
+   driver moves its pages under host faults and system calls itself: nothing is protected, nothing is counted away
+   (pa_vec_away), no `home`.  `fill` is the host's memset (a freed block's pages lie where their last user left them,
+   which for a program's rows is the host: measured, 1.6 ms a 32 MiB on the host, 7.2 where they lie on the device and
+   come home by faults; the device's own memset 4.4 there and 0.026 where they lie on it).  `discard` does nothing at a
+   free: a discarded page is faulted in again at its next first touch on either side, 2.6 times slower on the host and
+   hundreds of times on the device (measured), and a freed granule is handed out again first; a scheduler that evicts
+   may want it (V11).  `resident` answers 0: where the pages lie is the scheduler's belief to keep.  M0 (buffers of the
+   device's own with copies) for `cuda:copies` and for a program compiled through C.
+
+   A launch: an event before (its beginning), the kernels, an event behind (its end), queued on the device's stream; the
+   flag word is a slot of pinned memory the kernels write; the launch's own state hangs at l->be.  The wait polls the end's
+   event as the OpenCL backend's does (spinning 300 microseconds, then sleeps doubling from 20 microseconds to a
+   millisecond, never beyond the limit), then reads the flag and copies a result of memory of its own home (a copy into
+   pageable memory waits for everything queued before it on the stream: queued at the launch, it would hold the launch's
+   call as long as a kernel that never ends).  What the driver says: success is OK; CUDA_ERROR_OUT_OF_MEMORY is REFUSED;
+   CUDA_ERROR_ECC_UNCORRECTABLE and CUDA_ERROR_DEVICE_UNAVAILABLE are LOST (the device's memory may be gone: D89); any other
+   error is BROKEN, a sticky error of the context included (measured: after a trap, 719, the host read and wrote every
+   word of a managed row the device had written: managed memory outlives its context).  A device that was late or broke
+   releases nothing at the end (its context may never end).
+
+   Every entry runs between cuCtxPushCurrent and cuCtxPopCurrent, so that a program's own use of CUDA through NEST C on the
+   same thread finds its current context as it left it.
+
+   Nothing waits for the device where the layer must not wait (the review of X176b, findings 2, 3, 6; measured on the 4090:
+   cuMemFree of device or managed memory waits for every kernel that runs, 6.99 s behind a kernel of 7 s; a copy into the
+   device from pageable memory on the stream waits for the kernels queued there, 6.9 s, and on another stream does not,
+   5 ms for 64 MiB): memory of its own, the tree's scratch, managed arenas the collector gives back and flag slots behind
+   queued kernels are given back only when the device's stream has been seen idle, at the next launch or allocation, under
+   the queue's lock (so that nothing is queued between the look and the free); the copies to the device go on a stream of
+   their own, which the launch's stream waits for by an event; the copy home is on the legacy stream, behind the launch's
+   end, and does not wait for other kernels (measured).  A detach releases the context and what was made for it only
+   where the device never ran nor mapped anything: at the program's end what the process holds goes with it (spec 8.9).
+   The driver's entries are taken where they are (the _v2 forms of CUDA 11.4 and 12.2 have older forms, taken where the
+   newer are missing); a driver without an entry this release calls is no device, with the reason. */
+#define _GNU_SOURCE
+#include <dlfcn.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <limits.h>
+#include <math.h>
+#include <pthread.h>
+#include <stdatomic.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include <unistd.h>
+#include "pa68vec.h"
+
+extern void *pa68_sys_load_library(const uint8_t *name, size_t len);
+extern void *pa68_sys_library_symbol(void *handle, const uint8_t *name, size_t len);
+extern const char pa_vec_ptx_text[];
+
+/* ---- the entries of the driver API it calls, and the numbers of the interface ---- */
+typedef int CUresult; typedef uint64_t CUdeviceptr; typedef int CUdevice;
+typedef struct { int type, id; } CUmemLocation;
+static CUresult (*cuInit)(unsigned), (*cuDriverGetVersion)(int *), (*cuDeviceGetCount)(int *), (*cuDeviceGet)(CUdevice *, int);
+static CUresult (*cuDeviceGetName)(char *, int, CUdevice), (*cuDeviceTotalMem)(size_t *, CUdevice), (*cuDeviceGetUuid)(unsigned char *, CUdevice);
+static CUresult (*cuDeviceGetAttribute)(int *, int, CUdevice), (*cuDeviceGetPCIBusId)(char *, int, CUdevice);
+static CUresult (*cuDevicePrimaryCtxRetain)(void **, CUdevice), (*cuDevicePrimaryCtxRelease)(CUdevice);
+static CUresult (*cuCtxPushCurrent)(void *), (*cuCtxPopCurrent)(void **), (*cuStreamWaitEvent)(void *, void *, unsigned);
+static CUresult (*cuModuleLoadDataEx)(void **, const void *, unsigned, int *, void **), (*cuModuleGetFunction)(void **, void *, const char *), (*cuModuleUnload)(void *);
+static CUresult (*cuLaunchKernel)(void *, unsigned, unsigned, unsigned, unsigned, unsigned, unsigned, unsigned, void *, void **, void **);
+static CUresult (*cuStreamCreate)(void **, unsigned), (*cuStreamQuery)(void *), (*cuStreamDestroy)(void *), (*cuStreamSynchronize)(void *);
+static CUresult (*cuEventCreate)(void **, unsigned), (*cuEventRecord)(void *, void *), (*cuEventQuery)(void *), (*cuEventDestroy)(void *);
+static CUresult (*cuMemAlloc)(CUdeviceptr *, size_t), (*cuMemFree)(CUdeviceptr), (*cuMemAllocManaged)(CUdeviceptr *, size_t, unsigned);
+static CUresult (*cuMemAllocHost)(void **, size_t), (*cuMemFreeHost)(void *), (*cuMemGetInfo)(size_t *, size_t *);
+static CUresult (*cuMemcpyHtoDAsync)(CUdeviceptr, const void *, size_t, void *), (*cuMemcpyDtoH)(void *, CUdeviceptr, size_t);
+static CUresult (*cuMemPrefetchAsync)(CUdeviceptr, size_t, CUmemLocation, unsigned, void *);
+enum { CUDA_SUCCESS = 0, CUDA_ERROR_OUT_OF_MEMORY = 2, CUDA_ERROR_DEVICE_UNAVAILABLE = 46, CUDA_ERROR_ECC_UNCORRECTABLE = 214,
+       CUDA_ERROR_NOT_READY = 600, CUDA_ERROR_NOT_SUPPORTED = 801,
+       A_MAX_THREADS = 1, A_WARP = 10, A_MULTIPROCESSORS = 16, A_INTEGRATED = 18, A_CC_MAJOR = 75, A_CC_MINOR = 76,
+       A_MANAGED = 83, A_CONCURRENT_MANAGED = 89, A_PAGEABLE = 88,
+       CU_MEM_ATTACH_GLOBAL = 1, CU_STREAM_NON_BLOCKING = 1, CU_EVENT_DISABLE_TIMING = 2, LOC_DEVICE = 1, LOC_HOST = 2 };
+#define WG 256           /* the threads of a block; the tree's nodes hold at most 2 WG elements */
+#define NODE (2 * WG)
+#define GRID_MAX 65536u
+#define FLAGS 4096       /* flag words in pinned memory a device (a launch holds one until its wait has seen it end) */
+
+static void *lib; static pthread_mutex_t lib_mu = PTHREAD_MUTEX_INITIALIZER; static int lib_state;
+static char lib_why[200];   /* why there is no device: the library, an entry it lacks, cuInit's answer (the report) */
+static void *sym(const char *n) { return pa68_sys_library_symbol(lib, (const uint8_t *)n, strlen(n)); }
+/* the entries this release calls: each by its newest name this backend knows, else by the older name with the same
+   parameters (cuDeviceGetUuid_v2 of CUDA 11.4, cuDevicePrimaryCtxRelease_v2 of 11.0); cuMemPrefetchAsync_v2 (12.2) is
+   asked for only by the measurement of managed memory's moves, which a driver without it does not make */
+static int load(void) {
+  pthread_mutex_lock(&lib_mu);
+  if (lib_state == 0) {
+    lib = pa68_sys_load_library((const uint8_t *)"libcuda.so.1", 12);
+    lib_state = -1;
+    if (!lib) snprintf(lib_why, sizeof lib_why, "libcuda.so.1 does not load");
+    else {
+#define S(v, n) if (!(*(void **)&v = sym(n))) { snprintf(lib_why, sizeof lib_why, "the driver has no %s (CUDA 9.2 or later is needed)", n); goto missing; }
+#define S2(v, n, older) if (!(*(void **)&v = sym(n)) && !(*(void **)&v = sym(older))) { snprintf(lib_why, sizeof lib_why, "the driver has neither %s nor %s (CUDA 9.2 or later is needed)", n, older); goto missing; }
+      S(cuInit, "cuInit") S(cuDriverGetVersion, "cuDriverGetVersion") S(cuDeviceGetCount, "cuDeviceGetCount") S(cuDeviceGet, "cuDeviceGet")
+      S(cuDeviceGetName, "cuDeviceGetName") S(cuDeviceTotalMem, "cuDeviceTotalMem_v2") S2(cuDeviceGetUuid, "cuDeviceGetUuid_v2", "cuDeviceGetUuid")
+      S(cuDeviceGetAttribute, "cuDeviceGetAttribute") S(cuDeviceGetPCIBusId, "cuDeviceGetPCIBusId")
+      S(cuDevicePrimaryCtxRetain, "cuDevicePrimaryCtxRetain") S2(cuDevicePrimaryCtxRelease, "cuDevicePrimaryCtxRelease_v2", "cuDevicePrimaryCtxRelease")
+      S(cuCtxPushCurrent, "cuCtxPushCurrent_v2") S(cuCtxPopCurrent, "cuCtxPopCurrent_v2")
+      S(cuModuleLoadDataEx, "cuModuleLoadDataEx") S(cuModuleGetFunction, "cuModuleGetFunction") S(cuModuleUnload, "cuModuleUnload")
+      S(cuLaunchKernel, "cuLaunchKernel") S(cuStreamCreate, "cuStreamCreate") S(cuStreamQuery, "cuStreamQuery")
+      S(cuStreamDestroy, "cuStreamDestroy_v2") S(cuStreamSynchronize, "cuStreamSynchronize") S(cuStreamWaitEvent, "cuStreamWaitEvent")
+      S(cuEventCreate, "cuEventCreate") S(cuEventRecord, "cuEventRecord") S(cuEventQuery, "cuEventQuery") S(cuEventDestroy, "cuEventDestroy_v2")
+      S(cuMemAlloc, "cuMemAlloc_v2") S(cuMemFree, "cuMemFree_v2") S(cuMemAllocManaged, "cuMemAllocManaged")
+      S(cuMemAllocHost, "cuMemAllocHost_v2") S(cuMemFreeHost, "cuMemFreeHost") S(cuMemGetInfo, "cuMemGetInfo_v2")
+      S(cuMemcpyHtoDAsync, "cuMemcpyHtoDAsync_v2") S(cuMemcpyDtoH, "cuMemcpyDtoH_v2")
+#undef S
+#undef S2
+      *(void **)&cuMemPrefetchAsync = sym("cuMemPrefetchAsync_v2");   /* (optional) */
+      CUresult e = cuInit(0);
+      lib_state = e == CUDA_SUCCESS ? 1 : -1;
+      if (e != CUDA_SUCCESS) snprintf(lib_why, sizeof lib_why, "cuInit answers %d%s", e, e == 100 ? " (no device)" : "");
+    }
+  }
+missing:
+  pthread_mutex_unlock(&lib_mu);
+  return lib_state == 1;
+}
+static const char *cu_why_none(void) { return lib_why[0] ? lib_why : NULL; }
+
+/* ---- a device ---- */
+enum { R_OPS = 13 };
+typedef struct { void *p; size_t bytes; } cu_arena;
+#define CU_ARENAS 256
+typedef struct {
+  pa_vec_device *rec;            /* (the first word: the layer moves records and says so here) */
+  _Atomic int used;
+  CUdevice dev; void *ctx, *stream, *xstream, *copied, *module;   /* xstream: the copies to the device; copied: the event of the last */
+  void *real[R_OPS], *intk[R_OPS], *widen, *entier[3], *tree_real, *tree_int, *v32[4], *rounds[5];
+  int32_t *flags; uint8_t flag_used[FLAGS]; pthread_mutex_t mu;
+  pthread_mutex_t qmu;           /* held while something is queued and while idle memory is given back: nothing comes between */
+  CUdeviceptr *later; int nlater, caplater; int *later_flags; int nlater_flags, caplater_flags;   /* given back when idle (under mu) */
+  cu_arena arenas[CU_ARENAS]; int narenas;
+  _Atomic int troubled, lost;    /* a launch was late or the device broke: nothing is released at its detach */
+  double loaded_ms;
+  _Atomic long launches, flagged, copies, refused, broken, late_seen, maps, unmaps;
+} cu_dev;
+#define CU_DEVICES 16
+static cu_dev devs[CU_DEVICES];
+static cu_dev *dev_of(pa_vec_device *d) { return (cu_dev *)d->backend_device; }
+typedef struct { void *begin, *end; int slot, queued; CUdeviceptr scratch; } cu_launch;   /* a launch's own state, at l->be */
+
+static double now_s(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec + (double)t.tv_nsec * 1e-9; }
+static int answer(CUresult e) {   /* what the driver's error tells the layer */
+  if (e == CUDA_SUCCESS) return PA_VEC_OK;
+  if (e == CUDA_ERROR_OUT_OF_MEMORY || e == CUDA_ERROR_NOT_SUPPORTED) return PA_VEC_REFUSED;
+  if (e == CUDA_ERROR_ECC_UNCORRECTABLE || e == CUDA_ERROR_DEVICE_UNAVAILABLE) return PA_VEC_LOST;
+  return PA_VEC_BROKEN;
+}
+static void push(cu_dev *c) { cuCtxPushCurrent(c->ctx); }
+static void pop(void) { void *x; cuCtxPopCurrent(&x); }
+static uint64_t fnv(const char *s, uint64_t h) { for (; *s; s++) { h ^= (unsigned char)*s; h *= 1099511628211ull; } return h; }
+static void set(pa_vec_record *r, const char *key, const char *v) { char c[PA_VEC_VALUE]; snprintf(c, sizeof c, "%s", v); pa_vec_set(r, pa_vec_key_index(key), c, PA_VF_ASKED); }
+static void set_num(pa_vec_record *r, const char *key, double v) { char b[40]; snprintf(b, sizeof b, "%.9g", v); set(r, key, b); }
+static void set_size(pa_vec_record *r, const char *key, uint64_t v) { char b[40]; snprintf(b, sizeof b, "%llu", (unsigned long long)v); set(r, key, b); }
+static int attr(CUdevice d, int a) { int v = 0; return cuDeviceGetAttribute(&v, a, d) == CUDA_SUCCESS ? v : 0; }
+/* the backend's version: its own number and a hash of its PTX, so that facts verified with other kernels are never taken */
+static const char *backend_version(void) {
+  static char v[40];
+  if (!v[0]) snprintf(v, sizeof v, "cuda 1 %016llx", (unsigned long long)fnv(pa_vec_ptx_text, 1469598103934665603ull));
+  return v;
+}
+/* the driver's version: the API's number and the release its library's file names (libcuda.so.595.91.07), so that
+   facts of another driver are not taken */
+static void driver_version(char *out, size_t cap) {
+  int api = 0; cuDriverGetVersion(&api);
+  Dl_info info; char real[PATH_MAX] = "";
+  const char *rel = "";
+  if (dladdr((void *)cuInit, &info) && info.dli_fname && realpath(info.dli_fname, real)) {
+    const char *b = strrchr(real, '/'); b = b ? b + 1 : real;
+    if (!strncmp(b, "libcuda.so.", 11)) rel = b + 11;
+  }
+  snprintf(out, cap, "%s%sapi %d", rel, rel[0] ? " " : "", api);
+}
+static void ask(cu_dev *c, pa_vec_device *d) {
+  pa_vec_record *r = &d->rec; char b[256]; unsigned char u[16]; size_t total = 0, fr = 0, tot = 0;
+  cuDeviceGetName(b, sizeof b, c->dev); set(r, "name", b[0] ? b : "a CUDA device");
+  set(r, "vendor", "NVIDIA Corporation"); set(r, "kind", "gpu");
+  set(r, "integrated", attr(c->dev, A_INTEGRATED) ? "yes" : "no");
+  if (cuDeviceGetUuid(u, c->dev) == CUDA_SUCCESS) { char hex[40]; for (int i = 0; i < 16; i++) snprintf(hex + 2 * i, 3, "%02x", u[i]); set(r, "uuid", hex); }
+  if (cuDeviceGetPCIBusId(b, sizeof b, c->dev) == CUDA_SUCCESS) { for (char *p = b; *p; p++) if (*p >= 'A' && *p <= 'F') *p += 'a' - 'A'; set(r, "pci", b); }
+  driver_version(b, sizeof b); set(r, "driver.version", b);
+  set(r, "backend.version", backend_version());
+  set(r, "code.ptx", "6.0");
+  snprintf(b, sizeof b, "sm_%d%d", attr(c->dev, A_CC_MAJOR), attr(c->dev, A_CC_MINOR)); set(r, "code.sm", b);
+  set(r, "binary32.denormals", "yes"); set(r, "binary32.round", "nearest"); set(r, "binary32.div", "correct"); set(r, "binary32.sqrt", "correct");
+  set(r, "binary32.contract", "no"); set(r, "binary64", "native"); set(r, "int128", "none"); set(r, "fp8", "no"); set(r, "fp4", "no");
+  cuDeviceTotalMem(&total, c->dev); set_size(r, "memory.total", total); set_size(r, "memory.largest", total);
+  if (cuMemGetInfo(&fr, &tot) == CUDA_SUCCESS) set_size(r, "memory.free", fr);   /* (the context is current: attach pushes it) */
+  int managed = attr(c->dev, A_MANAGED) && attr(c->dev, A_CONCURRENT_MANAGED);
+  set(r, "memory.kinds", managed ? "M0,M2" : "M0");
+  set(r, "memory.unified", "no");
+  set(r, "shared.zero", "yes"); set_size(r, "shared.granule", (uint64_t)64 << 10);   /* (a fault moves 64 KiB on this driver: P7) */
+  set_size(r, "memory.align", 256);
+  set_num(r, "limits.compute_units", attr(c->dev, A_MULTIPROCESSORS)); set_num(r, "limits.work_group", attr(c->dev, A_MAX_THREADS));
+  set_num(r, "limits.sub_group", attr(c->dev, A_WARP));
+}
+/* memory and flag slots given back only when the stream has been seen idle (cuMemFree waits for every running kernel) */
+static void later_free(cu_dev *c, CUdeviceptr p) {
+  if (!p) return;
+  pthread_mutex_lock(&c->mu);
+  if (c->nlater == c->caplater) { int cap = c->caplater ? 2 * c->caplater : 64; CUdeviceptr *t = realloc(c->later, (size_t)cap * sizeof *t); if (t) { c->later = t; c->caplater = cap; } }
+  if (c->nlater < c->caplater) c->later[c->nlater++] = p;   /* (no room: kept for the run) */
+  pthread_mutex_unlock(&c->mu);
+}
+static void later_flag(cu_dev *c, int k) {
+  pthread_mutex_lock(&c->mu);
+  if (c->nlater_flags == c->caplater_flags) { int cap = c->caplater_flags ? 2 * c->caplater_flags : 64; int *t = realloc(c->later_flags, (size_t)cap * sizeof *t); if (t) { c->later_flags = t; c->caplater_flags = cap; } }
+  if (c->nlater_flags < c->caplater_flags) c->later_flags[c->nlater_flags++] = k;
+  pthread_mutex_unlock(&c->mu);
+}
+/* (the context current, qmu held) where both streams are idle: what waited is given back; cuMemFree then waits for nothing */
+static void give_back_idle(cu_dev *c) {
+  if (!c->nlater && !c->nlater_flags) return;
+  if (cuStreamQuery(c->stream) != CUDA_SUCCESS || cuStreamQuery(c->xstream) != CUDA_SUCCESS) return;
+  pthread_mutex_lock(&c->mu);
+  CUdeviceptr *l = c->later; int n = c->nlater; c->later = NULL; c->nlater = c->caplater = 0;
+  for (int i = 0; i < c->nlater_flags; i++) c->flag_used[c->later_flags[i]] = 0;
+  c->nlater_flags = 0;
+  pthread_mutex_unlock(&c->mu);
+  for (int i = 0; i < n; i++) cuMemFree(l[i]);
+  free(l);
+}
+static cu_dev *slot_take(void) {
+  for (int k = 0; k < CU_DEVICES; k++) { int z = 0; if (atomic_compare_exchange_strong(&devs[k].used, &z, 2)) return &devs[k]; }
+  return NULL;
+}
+/* the stream, the module and its kernels, the flag words; a reason where one of them could not be had (the context current) */
+static const char *make(cu_dev *c) {
+  static char why[200];
+  if (cuStreamCreate(&c->stream, CU_STREAM_NON_BLOCKING) != CUDA_SUCCESS || cuStreamCreate(&c->xstream, CU_STREAM_NON_BLOCKING) != CUDA_SUCCESS
+      || cuEventCreate(&c->copied, CU_EVENT_DISABLE_TIMING) != CUDA_SUCCESS) return "no stream could be made";
+  char log[4096] = ""; int opt[2] = { 5, 6 }; void *val[2] = { log, (void *)(uintptr_t)sizeof log };   /* CU_JIT_ERROR_LOG_BUFFER, its size */
+  double t0 = now_s();
+  CUresult e = cuModuleLoadDataEx(&c->module, pa_vec_ptx_text, 2, opt, val);
+  c->loaded_ms = (now_s() - t0) * 1e3;
+  if (e != CUDA_SUCCESS) { for (char *p = log; *p; p++) if (*p == '\n') *p = ' '; snprintf(why, sizeof why, "its PTX was not taken (%d): %.120s", e, log); return why; }
+  char n[32];
+  for (int op = 1; op < R_OPS; op++) {
+    if (op == 10) continue;
+    snprintf(n, sizeof n, "pa_real_%d", op); if (cuModuleGetFunction(&c->real[op], c->module, n)) return "a kernel of its PTX is missing";
+    if (op == 4 || op == 9) continue;
+    snprintf(n, sizeof n, "pa_int_%d", op); if (cuModuleGetFunction(&c->intk[op], c->module, n)) return "a kernel of its PTX is missing";
+  }
+  if (cuModuleGetFunction(&c->widen, c->module, "pa_widen") || cuModuleGetFunction(&c->entier[1], c->module, "pa_entier_1")
+      || cuModuleGetFunction(&c->entier[2], c->module, "pa_entier_2") || cuModuleGetFunction(&c->tree_real, c->module, "pa_tree_real")
+      || cuModuleGetFunction(&c->tree_int, c->module, "pa_tree_int")) return "a kernel of its PTX is missing";
+  for (int op = 1; op <= 3; op++) { snprintf(n, sizeof n, "pa_v32_%d", op); if (cuModuleGetFunction(&c->v32[op], c->module, n)) return "a kernel of its PTX is missing"; }
+  for (int op = 1; op <= 4; op++) { snprintf(n, sizeof n, "pa_rounds_%d", op); if (cuModuleGetFunction(&c->rounds[op], c->module, n)) return "a kernel of its PTX is missing"; }
+  void *f = NULL;
+  if (cuMemAllocHost(&f, FLAGS * sizeof(int32_t)) != CUDA_SUCCESS) return "no pinned memory for its flag words";
+  c->flags = f;
+  return NULL;
+}
+static void unmake(cu_dev *c) {   /* (only where nothing ran: cu_detach) */
+  if (c->flags) cuMemFreeHost(c->flags);
+  if (c->module) cuModuleUnload(c->module);
+  if (c->copied) cuEventDestroy(c->copied);
+  if (c->stream) cuStreamDestroy(c->stream);
+  if (c->xstream) cuStreamDestroy(c->xstream);
+  c->flags = NULL; c->module = c->stream = c->xstream = c->copied = NULL;
+}
+static int cu_attach(const char *selector, pa_vec_device *out, int max, int *found) {
+  (void)selector; *found = 0;
+  if (!load()) return PA_VEC_BROKEN;   /* (C0b: the library does not load, or the driver finds no device) */
+  int n = 0; if (cuDeviceGetCount(&n) != CUDA_SUCCESS || n == 0) return PA_VEC_BROKEN;
+  for (int i = 0; i < n && *found < max; i++) {
+    cu_dev *c = slot_take(); if (!c) break;
+    memset((char *)c + offsetof(cu_dev, dev), 0, sizeof *c - offsetof(cu_dev, dev));
+    pthread_mutex_init(&c->mu, NULL); pthread_mutex_init(&c->qmu, NULL);
+    pa_vec_device *d = &out[*found]; memset(d, 0, sizeof *d);
+    strcpy(d->library, "cuda"); d->ordinal = i; d->backend_device = c; c->rec = d;
+    atomic_store(&c->used, 1); (*found)++;
+    if (cuDeviceGet(&c->dev, i) != CUDA_SUCCESS || cuDevicePrimaryCtxRetain(&c->ctx, c->dev) != CUDA_SUCCESS) {
+      set(&d->rec, "name", "a CUDA device"); d->set_aside = 1; snprintf(d->why, sizeof d->why, "its context could not be had"); c->ctx = NULL; continue;
+    }
+    push(c);
+    ask(c, d);
+    const char *why = make(c);
+    if (why) { d->set_aside = 1; snprintf(d->why, sizeof d->why, "%s", why); unmake(c); }
+    pop();
+  }
+  return *found > 0 ? PA_VEC_OK : PA_VEC_BROKEN;
+}
+
+/* ---- managed memory: the collector's arenas (entries 3 to 6) ---- */
+static void *cu_shared_map(pa_vec_device *d, size_t bytes) {
+  cu_dev *c = dev_of(d); CUdeviceptr p = 0;
+  push(c); CUresult e = cuMemAllocManaged(&p, bytes, CU_MEM_ATTACH_GLOBAL); pop();
+  if (e != CUDA_SUCCESS || !p) return NULL;
+  if (p % ((uintptr_t)256 << 10) != 0) { later_free(c, p); return NULL; }   /* (the collector's granule: cuMemAllocManaged gives at least it) */
+  pthread_mutex_lock(&c->mu);
+  int k = 0; while (k < c->narenas && c->arenas[k].p) k++;
+  if (k == CU_ARENAS) { pthread_mutex_unlock(&c->mu); later_free(c, p); return NULL; }
+  c->arenas[k].p = (void *)(uintptr_t)p; c->arenas[k].bytes = bytes; if (k == c->narenas) c->narenas++;
+  pthread_mutex_unlock(&c->mu);
+  atomic_fetch_add(&c->maps, 1);
+  return (void *)(uintptr_t)p;
+}
+static int cu_shared_unmap(pa_vec_device *d, void *p, size_t bytes) {
+  cu_dev *c = dev_of(d);
+  pthread_mutex_lock(&c->mu);
+  int k = 0; while (k < c->narenas && !(c->arenas[k].p == p && c->arenas[k].bytes == bytes)) k++;
+  if (k == c->narenas) { pthread_mutex_unlock(&c->mu); return PA_VEC_REFUSED; }
+  c->arenas[k].p = NULL;
+  pthread_mutex_unlock(&c->mu);
+  later_free(c, (CUdeviceptr)(uintptr_t)p);   /* (the collector gives arenas back with the world stopped: nothing waits here) */
+  atomic_fetch_add(&c->unmaps, 1);
+  return PA_VEC_OK;
+}
+static void cu_fill(pa_vec_device *d, void *p, int byte, size_t n) { (void)d; memset(p, byte, n); }   /* (the driver moves the pages: section 0) */
+static void cu_discard(pa_vec_device *d, void *p, size_t n) { (void)d; (void)p; (void)n; }       /* (a loss at a free: measured) */
+static int cu_prefetch(pa_vec_device *d, void *p, size_t n, int to_device) {
+  cu_dev *c = dev_of(d); CUmemLocation loc = { to_device ? LOC_DEVICE : LOC_HOST, to_device ? c->dev : 0 };
+  if (!cuMemPrefetchAsync) return PA_VEC_REFUSED;   /* (a driver before CUDA 12.2) */
+  push(c); pthread_mutex_lock(&c->qmu); CUresult e = cuMemPrefetchAsync((CUdeviceptr)(uintptr_t)p, n, loc, 0, c->stream); pthread_mutex_unlock(&c->qmu); pop();
+  return answer(e);
+}
+static int64_t cu_resident(pa_vec_device *d, const void *p, size_t n) { (void)d; (void)p; (void)n; return 0; }
+
+/* ---- memory of its own (entries 7 to 9) ---- */
+static void *cu_dev_alloc(pa_vec_device *d, size_t bytes) {
+  cu_dev *c = dev_of(d); CUdeviceptr p = 0;
+  push(c);
+  pthread_mutex_lock(&c->qmu); give_back_idle(c); pthread_mutex_unlock(&c->qmu);
+  CUresult e = cuMemAlloc(&p, bytes ? bytes : 8); pop();
+  if (e != CUDA_SUCCESS) { atomic_fetch_add(&c->refused, 1); return NULL; }
+  return (void *)(uintptr_t)p;
+}
+static void cu_dev_free(pa_vec_device *d, void *p) { if (p) later_free(dev_of(d), (CUdeviceptr)(uintptr_t)p); }   /* (the layer frees behind collections too) */
+static int cu_copy(pa_vec_device *d, void *dst, const void *src, size_t n, int to_device) {
+  cu_dev *c = dev_of(d); CUresult e;
+  push(c);
+  if (to_device) {   /* (from pageable memory, staged by the driver, on the copy stream: measured, it waits for no kernel there) */
+    pthread_mutex_lock(&c->qmu);
+    e = cuMemcpyHtoDAsync((CUdeviceptr)(uintptr_t)dst, src, n, c->xstream);
+    if (e == CUDA_SUCCESS) e = cuEventRecord(c->copied, c->xstream);   /* (the next launch's stream waits for it) */
+    pthread_mutex_unlock(&c->qmu);
+  } else {   /* (the layer copies home only through a launch; pa68vecverify.c here, alone on the device) */
+    e = cuStreamSynchronize(c->stream);
+    if (e == CUDA_SUCCESS) e = cuMemcpyDtoH(dst, (CUdeviceptr)(uintptr_t)src, n);
+  }
+  pop();
+  int r = answer(e);
+  if (r == PA_VEC_OK) atomic_fetch_add(&c->copies, 1); else if (r == PA_VEC_REFUSED) atomic_fetch_add(&c->refused, 1); else atomic_store(&c->troubled, 1);
+  return r;
+}
+
+/* ---- a launch (entry 16) ---- */
+static unsigned blocks_for(int64_t n) { int64_t b = (n + WG - 1) / WG; return b < 1 ? 1 : b > GRID_MAX ? GRID_MAX : (unsigned)b; }
+static CUresult run(cu_dev *c, cu_launch *st, void *fn, int64_t items, void **args) {
+  CUresult e = cuLaunchKernel(fn, blocks_for(items), 1, 1, WG, 1, 1, 0, c->stream, args, NULL);
+  if (e == CUDA_SUCCESS) st->queued++;
+  return e;
+}
+static int depth_of(int64_t n) { int L = 0; while (((n - 1) >> L) + 1 > NODE) L++; return L; }
+/* the passes of the tree: over x (from off on, n elements) into the roots of depth L in scratch, then over the roots,
+   until the final pass's root goes to r */
+static CUresult tree(cu_dev *c, cu_launch *st, int integral, CUdeviceptr x, int64_t off, int64_t n, CUdeviceptr r, int checks, CUdeviceptr flag) {
+  void *fn = integral ? c->tree_int : c->tree_real;
+  int L1 = depth_of(n);
+  if (L1 > 0) {   /* scratch: the roots of every pass but the last, side by side (2^L1 + 2^L2 + ... < 2^(L1 + 1)) */
+    CUresult e = cuMemAlloc(&st->scratch, (size_t)16 << L1);
+    if (e != CUDA_SUCCESS) return e;
+  }
+  CUdeviceptr in = x, at_roots = st->scratch; int64_t at = off;
+  for (;;) {
+    int L = depth_of(n); unsigned L32 = (unsigned)L, final = L == 0, ch = (unsigned)checks;
+    CUdeviceptr roots = final ? r : at_roots;
+    void *args[] = { &in, &at, &n, &L32, &roots, &final, &ch, &flag };
+    CUresult e = cuLaunchKernel(fn, 1u << L, 1, 1, WG, 1, 1, 0, c->stream, args, NULL);
+    if (e == CUDA_SUCCESS) st->queued++;
+    if (e != CUDA_SUCCESS || final) return e;
+    in = roots; at = 0; n = (int64_t)1 << L; at_roots = roots + ((CUdeviceptr)8 << L);
+  }
+}
+static CUresult kernels(cu_dev *c, cu_launch *st, pa_vec_launch *l, CUdeviceptr flag) {
+  CUdeviceptr a = (CUdeviceptr)(uintptr_t)l->a, b = (CUdeviceptr)(uintptr_t)l->b, r = (CUdeviceptr)(uintptr_t)l->r;
+  int64_t from = l->from, to = l->to; unsigned checks = (unsigned)l->checks; double s = l->s; int64_t si = l->si;
+  switch (l->kind) {
+    case PA_VEC_REAL: case PA_VEC_INT: {
+      if (l->skeleton == PA_VEC_TREE_SUM) return tree(c, st, l->kind == PA_VEC_INT, a, from, to - from, r, l->checks, flag);
+      if (l->op < 1 || l->op >= R_OPS) return -1;
+      void *fn = l->kind == PA_VEC_REAL ? c->real[l->op] : c->intk[l->op];
+      if (!fn) return -1;   /* (an operation this backend has no kernel for: broken, never silently not done) */
+      if (l->skeleton != PA_VEC_MAP2) b = 0;
+      void *args[] = { &a, &b, l->kind == PA_VEC_REAL ? (void *)&s : (void *)&si, &r, &from, &to, &checks, &flag };
+      return run(c, st, fn, to - from, args);
+    }
+    case PA_VEC_WIDEN: { void *args[] = { &a, &r, &from, &to }; return run(c, st, c->widen, to - from, args); }
+    case PA_VEC_ENTIER: {
+      if (l->op != 1 && l->op != 2) return -1;
+      void *args[] = { &a, &r, &from, &to, &flag }; return run(c, st, c->entier[l->op], to - from, args);
+    }
+    case PA_VEC_VERIFY32: {   /* (pa68devices only) binary32 over n = to elements */
+      if (l->op < 1 || l->op > 3) return -1;
+      void *args[] = { &a, &b, &r, &to }; return run(c, st, c->v32[l->op], to, args);
+    }
+    case PA_VEC_ROUNDS: {   /* (pa68devices only) si rounds an element over n = to elements */
+      if (l->op < 1 || l->op > 4) return -1;
+      unsigned k = (unsigned)l->si; void *args[] = { &r, &to, &k }; return run(c, st, c->rounds[l->op], to, args);
+    }
+    default: return -1;
+  }
+}
+static int take_flag(cu_dev *c) {
+  pthread_mutex_lock(&c->mu);
+  int k = 0; while (k < FLAGS && c->flag_used[k]) k++;
+  if (k < FLAGS) c->flag_used[k] = 1;
+  pthread_mutex_unlock(&c->mu);
+  return k < FLAGS ? k : -1;
+}
+static void give_flag(cu_dev *c, int k) { pthread_mutex_lock(&c->mu); c->flag_used[k] = 0; pthread_mutex_unlock(&c->mu); }
+static void forget(cu_dev *c, cu_launch *st) {   /* (the context current; the launch's end seen: its kernels wrote what they write) */
+  if (st->begin) cuEventDestroy(st->begin);
+  if (st->end) cuEventDestroy(st->end);
+  later_free(c, st->scratch);
+  if (st->slot >= 0) give_flag(c, st->slot);
+  free(st);
+}
+static int cu_launch_(pa_vec_device *d, pa_vec_launch *l) {
+  cu_dev *c = dev_of(d);
+  cu_launch *st = calloc(1, sizeof *st);
+  if (!st) return PA_VEC_REFUSED;
+  st->slot = take_flag(c);
+  if (st->slot < 0) { free(st); atomic_fetch_add(&c->refused, 1); return PA_VEC_REFUSED; }
+  c->flags[st->slot] = 0;
+  CUdeviceptr flag = (CUdeviceptr)(uintptr_t)&c->flags[st->slot];   /* (pinned host memory: its address is the device's too) */
+  push(c);
+  pthread_mutex_lock(&c->qmu);
+  give_back_idle(c);
+  CUresult e = cuEventCreate(&st->begin, CU_EVENT_DISABLE_TIMING);
+  if (!e) e = cuEventCreate(&st->end, CU_EVENT_DISABLE_TIMING);
+  if (!e) e = cuStreamWaitEvent(c->stream, c->copied, 0);   /* (the copies of its operands, queued before it on the copy stream) */
+  if (!e) e = cuEventRecord(st->begin, c->stream);
+  if (!e) e = kernels(c, st, l, flag);
+  if (!e) e = cuEventRecord(st->end, c->stream);
+  pthread_mutex_unlock(&c->qmu);
+  if (e) {
+    /* what was queued writes only into the flag word, the scratch and the result (kept by the layer until the queue has
+       run): the slot and the scratch go back when the stream is idle where a kernel was queued, at once where none was */
+    int r = e == (CUresult)-1 ? PA_VEC_BROKEN : answer(e);
+    if (st->end) { cuEventDestroy(st->end); st->end = NULL; }
+    if (st->begin) { cuEventDestroy(st->begin); st->begin = NULL; }
+    if (st->queued) later_flag(c, st->slot); else give_flag(c, st->slot);
+    st->slot = -1;
+    later_free(c, st->scratch); st->scratch = 0;
+    pop(); free(st);
+    if (r == PA_VEC_REFUSED) atomic_fetch_add(&c->refused, 1); else { atomic_fetch_add(&c->broken, 1); atomic_store(&c->troubled, 1); }
+    if (r == PA_VEC_LOST) atomic_store(&c->lost, 1);
+    return r;
+  }
+  pop();
+  l->be = st; __atomic_store_n(&l->state, 0, __ATOMIC_RELEASE);
+  atomic_fetch_add(&c->launches, 1);
+  return PA_VEC_OK;
+}
+
+/* ---- the wait (entry 12) ---- */
+/* polls until query yields something but CUDA_ERROR_NOT_READY (yields it) or the limit has passed (yields -2) */
+static CUresult poll_until(CUresult (*query)(void *), void *what, void *begin_ev, pa_vec_launch *l, double limit) {
+  double t0 = now_s(), sleep_s = 20e-6;
+  for (;;) {
+    CUresult s = query(what);
+    if (s != CUDA_ERROR_NOT_READY) return s;
+    if (l && begin_ev && __atomic_load_n(&l->state, __ATOMIC_ACQUIRE) == 0 && cuEventQuery(begin_ev) == CUDA_SUCCESS) __atomic_store_n(&l->state, 1, __ATOMIC_RELEASE);
+    double spent = now_s() - t0;
+    if (spent >= limit) return -2;
+    if (spent < 300e-6) continue;   /* (spinning: a short launch ends within some microseconds; a sleep costs fifty, the timer's slack) */
+    double left = limit - spent, s2 = sleep_s < left ? sleep_s : left;
+    struct timespec ts = { (time_t)s2, (long)((s2 - (double)(time_t)s2) * 1e9) }; nanosleep(&ts, NULL);
+    if (sleep_s < 1e-3) sleep_s *= 2;
+  }
+}
+static CUresult both_streams(void *x) {   /* (the queue as a whole: the launches' stream and the copies') */
+  cu_dev *c = x; CUresult s = cuStreamQuery(c->stream);
+  return s == CUDA_SUCCESS ? cuStreamQuery(c->xstream) : s;
+}
+static int cu_wait(pa_vec_device *d, double limit, pa_vec_launch *l) {
+  cu_dev *c = dev_of(d);
+  int poll = limit > 0 && limit < 1e-6;   /* (the layer's reap looks without waiting: not late, only not yet) */
+  if (limit <= 0) limit = 1e9;
+  push(c);
+  if (!l) {
+    CUresult s = poll_until(both_streams, c, NULL, NULL, limit);
+    pop();
+    if (s == -2) { if (!poll) { atomic_fetch_add(&c->late_seen, 1); atomic_store(&c->troubled, 1); } return PA_VEC_LATE; }
+    int r = answer(s); if (r == PA_VEC_LOST) atomic_store(&c->lost, 1); else if (r == PA_VEC_BROKEN) atomic_store(&c->troubled, 1);
+    return r;
+  }
+  cu_launch *st = l->be;
+  if (!st) { pop(); return PA_VEC_OK; }   /* (seen ended before: its state went with it) */
+  CUresult s = poll_until(cuEventQuery, st->end, st->begin, l, limit);
+  if (s == -2) { pop(); if (!poll) { atomic_fetch_add(&c->late_seen, 1); atomic_store(&c->troubled, 1); } return PA_VEC_LATE; }
+  /* the kernels have ended: the flag word, and a result of memory of its own home by a copy that waits (behind nothing
+     but what has ended) */
+  if (s == CUDA_SUCCESS && l->out) s = cuMemcpyDtoH(l->out, (CUdeviceptr)(uintptr_t)l->out_src, l->out_n);
+  int r = answer(s);
+  if (r == PA_VEC_OK) { l->failed = c->flags[st->slot] ? l->from : -1; if (c->flags[st->slot]) atomic_fetch_add(&c->flagged, 1); }
+  else if (r == PA_VEC_REFUSED) atomic_fetch_add(&c->refused, 1);
+  else { atomic_fetch_add(&c->broken, 1); atomic_store(&c->troubled, 1); if (r == PA_VEC_LOST) atomic_store(&c->lost, 1); }
+  forget(c, st); l->be = NULL;
+  pop();
+  __atomic_store_n(&l->state, 2, __ATOMIC_RELEASE);
+  return r;
+}
+
+/* ---- a lost device (D89): no residency is known without the scheduler, so a block in use anywhere in its managed
+   memory counts as one whose values were lost ---- */
+static int cu_lost(pa_vec_device *d, int (*live)(const void *p, size_t n)) {
+  cu_dev *c = dev_of(d); int dead = 0, n = 0; cu_arena a[CU_ARENAS];
+  pthread_mutex_lock(&c->mu);
+  for (int k = 0; k < c->narenas; k++) if (c->arenas[k].p) a[n++] = c->arenas[k];
+  pthread_mutex_unlock(&c->mu);
+  for (int k = 0; k < n && !dead; k++) if (live(a[k].p, a[k].bytes)) dead = 1;   /* (the collector's lock is never taken under c->mu) */
+  return dead;
+}
+static void cu_detach(pa_vec_device *d) {
+  cu_dev *c = dev_of(d);
+  /* (findings 2, 3) only a device that never ran nor mapped anything is released (a device not selected, or reached
+     twice): anything else may still run, and every release can wait for it; at the program's end the process's end takes
+     it all */
+  int untouched = !atomic_load(&c->launches) && !atomic_load(&c->maps) && !atomic_load(&c->copies) && !atomic_load(&c->troubled);
+  if (c->ctx && untouched) { push(c); unmake(c); pop(); cuDevicePrimaryCtxRelease(c->dev); }
+  atomic_store(&c->used, 0);
+}
+static void cu_report(pa_vec_device *d, void (*say)(const char *line)) {
+  cu_dev *c = dev_of(d); char b[400];
+  snprintf(b, sizeof b, "pa68 vec:   cuda: PTX loaded in %.1f ms; launches %ld (%ld with an element it would not give), copies %ld, refused %ld, failed %ld, late %ld; managed arenas %ld, given back %ld%s",
+           c->loaded_ms, atomic_load(&c->launches), atomic_load(&c->flagged), atomic_load(&c->copies), atomic_load(&c->refused),
+           atomic_load(&c->broken), atomic_load(&c->late_seen), atomic_load(&c->maps), atomic_load(&c->unmaps), atomic_load(&c->lost) ? "; lost" : "");
+  say(b);
+}
+
+/* ---- the verification (pa68devices only): the kernels through pa68vecverify.c, then managed memory, verified and measured ---- */
+static void put(pa_vec_record *r, const char *key, double x, int state) {
+  if (!(x > 0)) return; char b[40]; snprintf(b, sizeof b, "%.6g", x); pa_vec_set(r, pa_vec_key_index(key), b, state);
+}
+static int managed_launch(pa_vec_device *d, int kind, int op, void *a, void *b, void *r, int64_t n, double limit) {
+  pa_vec_launch l = { .skeleton = op <= 4 ? PA_VEC_MAP2 : PA_VEC_MAP1, .kind = kind, .op = op, .a = a, .b = b, .r = r, .from = 0, .to = n, .failed = -1 };
+  if (kind == PA_VEC_ROUNDS) { l.si = 256; l.skeleton = PA_VEC_MAP1; }
+  int c = cu_launch_(d, &l);
+  return c == PA_VEC_OK ? cu_wait(d, limit, &l) : c;
+}
+static int verify_managed(pa_vec_device *d, pa_vec_record *found, double limit) {
+  cu_dev *c = dev_of(d); size_t n = (size_t)1 << 19, bytes = n * 8; CUdeviceptr x = 0, y = 0, z = 0; int ok = 0;
+  push(c);
+  int got = cuMemAllocManaged(&x, bytes, CU_MEM_ATTACH_GLOBAL) == CUDA_SUCCESS && cuMemAllocManaged(&y, bytes, CU_MEM_ATTACH_GLOBAL) == CUDA_SUCCESS
+            && cuMemAllocManaged(&z, bytes, CU_MEM_ATTACH_GLOBAL) == CUDA_SUCCESS;
+  pop();
+  double *X = (double *)(uintptr_t)x, *Y = (double *)(uintptr_t)y, *Z = (double *)(uintptr_t)z;
+  if (!got) goto out;
+  /* fresh managed memory zero where the host touches it first, and where the device does (- of every element: -0) */
+  for (size_t i = 0; i < n; i += 509) if (X[i] != 0.0 || signbit(X[i])) goto out;
+  if (managed_launch(d, PA_VEC_REAL, 11, Y, NULL, Z, (int64_t)n, limit) != PA_VEC_OK) goto out;
+  for (size_t i = 0; i < n; i++) { uint64_t w; memcpy(&w, &Z[i], 8); if (w != 0x8000000000000000ull) goto out; }
+  pa_vec_set(found, pa_vec_key_index("shared.zero"), "yes", PA_VF_VERIFIED);
+  /* the host writes a row, a kernel reads it and writes another, the host reads that */
+  for (size_t i = 0; i < n; i++) X[i] = (double)i * 0.75 - 3.0;
+  if (managed_launch(d, PA_VEC_REAL, 1, X, X, Y, (int64_t)n, limit) != PA_VEC_OK) goto out;
+  for (size_t i = 0; i < n; i++) if (Y[i] != X[i] + X[i]) goto out;
+  /* the host writes and reads one row while a kernel works on another (concurrent access) */
+  {
+    pa_vec_launch l = { .skeleton = PA_VEC_MAP1, .kind = PA_VEC_ROUNDS, .op = 1, .r = Z, .si = 4096, .from = 0, .to = (int64_t)n, .failed = -1 };
+    if (cu_launch_(d, &l) != PA_VEC_OK) goto out;
+    for (size_t i = 0; i < n; i++) X[i] = (double)(n - i);
+    double sum = 0; for (size_t i = 0; i < n; i++) sum += Y[i];
+    if (cu_wait(d, limit, &l) != PA_VEC_OK || !(sum == sum)) goto out;
+  }
+  /* system calls on managed pages that lie on the device: write(2) of a row a kernel wrote, read(2) into one that lies there */
+  {
+    if (managed_launch(d, PA_VEC_REAL, 11, X, NULL, Y, (int64_t)n, limit) != PA_VEC_OK) goto out;
+    const char *td = getenv("TMPDIR"); char path[512]; snprintf(path, sizeof path, "%s/pa68cudaXXXXXX", td && *td ? td : "/tmp");
+    int fd = mkstemp(path); if (fd < 0) goto out;
+    unlink(path);
+    int good = write(fd, Y, bytes) == (ssize_t)bytes;
+    if (good) good = managed_launch(d, PA_VEC_REAL, 12, X, NULL, Z, (int64_t)n, limit) == PA_VEC_OK;   /* (Z on the device again) */
+    if (good) good = lseek(fd, 0, SEEK_SET) == 0 && read(fd, Z, bytes) == (ssize_t)bytes;
+    close(fd);
+    if (!good) goto out;
+    for (size_t i = 0; i < n; i++) if (Z[i] != -X[i]) goto out;
+  }
+  ok = 1;
+out:
+  push(c); if (x) cuMemFree(x); if (y) cuMemFree(y); if (z) cuMemFree(z); pop();
+  return ok;
+}
+/* the terms of shared memory (P7 scaled down to rows of 64 MiB): moves by prefetch and their fixed part, moves by faults
+   and the first fault's, the device's bandwidth over resident rows */
+static void measure_managed(pa_vec_device *d, pa_vec_record *found, double limit) {
+  cu_dev *c = dev_of(d); size_t bytes = (size_t)64 << 20, n = bytes / 8; CUdeviceptr x = 0, y = 0;
+  push(c);
+  int got = cuMemAllocManaged(&x, bytes, CU_MEM_ATTACH_GLOBAL) == CUDA_SUCCESS && cuMemAllocManaged(&y, bytes, CU_MEM_ATTACH_GLOBAL) == CUDA_SUCCESS;
+  pop();
+  if (!got) goto out;
+  double *X = (double *)(uintptr_t)x, *Y = (double *)(uintptr_t)y, t0, t1;
+  memset(X, 1, bytes); memset(Y, 2, bytes);
+  /* by prefetch, each way, and a prefetch of 64 KiB (its fixed part); a driver without cuMemPrefetchAsync_v2 skips them */
+  double in_bw = 0, out_bw = 0, lat = 1e9;
+  if (!cuMemPrefetchAsync) goto faults;
+  t0 = now_s(); if (cu_prefetch(d, X, bytes, 1) != PA_VEC_OK || cu_wait(d, limit, NULL) != PA_VEC_OK) goto out; t1 = now_s();
+  in_bw = (double)bytes / (t1 - t0);
+  t0 = now_s(); if (cu_prefetch(d, X, bytes, 0) != PA_VEC_OK || cu_wait(d, limit, NULL) != PA_VEC_OK) goto out; t1 = now_s();
+  out_bw = (double)bytes / (t1 - t0);
+  for (int k = 0; k < 5; k++) {
+    size_t at = (size_t)k << 20; X[at / 8] = 1.0;
+    t0 = now_s(); if (cu_prefetch(d, (char *)X + at, 65536, 1) != PA_VEC_OK || cu_wait(d, limit, NULL) != PA_VEC_OK) goto out; t1 = now_s();
+    double f = (t1 - t0) - 65536.0 / in_bw; if (f < lat) lat = f;
+  }
+  /* by faults: a kernel over a row that lies on the host (x home, y on the device after a first pass), again resident */
+  if (cu_prefetch(d, X, bytes, 0) != PA_VEC_OK || cu_prefetch(d, Y, bytes, 1) != PA_VEC_OK || cu_wait(d, limit, NULL) != PA_VEC_OK) goto out;
+faults:
+  if (!cuMemPrefetchAsync) {   /* (x written last by the host lies there; y is put on the device by a kernel that writes it) */
+    if (managed_launch(d, PA_VEC_REAL, 11, Y, NULL, Y, (int64_t)n, limit) != PA_VEC_OK) goto out;
+  }
+  t0 = now_s(); if (managed_launch(d, PA_VEC_REAL, 11, X, NULL, Y, (int64_t)n, limit) != PA_VEC_OK) goto out; t1 = now_s();
+  double faulted = t1 - t0;
+  t0 = now_s(); if (managed_launch(d, PA_VEC_REAL, 11, X, NULL, Y, (int64_t)n, limit) != PA_VEC_OK) goto out; t1 = now_s();
+  double resident = t1 - t0, fault_in = faulted > resident ? (double)bytes / (faulted - resident) : 0;
+  /* the host's faults: it reads y, which lies on the device */
+  volatile double s = 0; t0 = now_s(); for (size_t i = 0; i < n; i += 8) s += Y[i]; t1 = now_s(); (void)s;
+  double fault_out = (double)bytes / (t1 - t0);
+  /* a first fault: a kernel over 64 KiB that lie on the host */
+  double flat = 1e9;
+  for (int k = 0; k < 5; k++) {
+    char *p = (char *)X + ((size_t)(10 + k) << 20); memset(p, 3, 65536);
+    t0 = now_s(); if (managed_launch(d, PA_VEC_REAL, 11, p, NULL, (char *)Y + ((size_t)(10 + k) << 20), 8192, limit) != PA_VEC_OK) goto out; t1 = now_s();
+    double f = (t1 - t0) - pa_vec_get_number(found, "rate.launch_lat", 0); if (f < flat) flat = f;
+  }
+  put(found, "shared.move_in_bw", in_bw, PA_VF_MEASURED); put(found, "shared.move_out_bw", out_bw, PA_VF_MEASURED);
+  if (lat < 1e9) put(found, "shared.move_lat", lat, PA_VF_MEASURED); put(found, "shared.fault_in_bw", fault_in, PA_VF_MEASURED);
+  put(found, "shared.fault_out_bw", fault_out, PA_VF_MEASURED); put(found, "shared.fault_lat", flat, PA_VF_MEASURED);
+  /* (finding 12) where the fault's fixed cost equals the bytes it moves: the terms the cost model charges shared operands */
+  if (flat > 0 && fault_in > 0) { char b[40]; snprintf(b, sizeof b, "%lld", (long long)(flat * fault_in)); pa_vec_set(found, pa_vec_key_index("shared.min_shared"), b, PA_VF_MEASURED); }
+out:
+  push(c); if (x) cuMemFree(x); if (y) cuMemFree(y); pop();
+}
+static int cu_verify(pa_vec_device *d, pa_vec_record *found, double limit) {
+  int st = pa_vec_verify_device(&pa_vec_cuda_backend, d, found, limit, NULL, 0);
+  if (st != PA_VEC_OK) return st;
+  double lim = limit > 0 ? limit : 60;
+  int announced = pa_vec_kinds_of(pa_vec_get_text(&d->rec, "memory.kinds", "")) & PA_VEC_M2;
+  if (announced && verify_managed(d, found, lim)) {
+    pa_vec_set(found, pa_vec_key_index("memory.kinds"), "M0,M2", PA_VF_VERIFIED);
+    measure_managed(d, found, lim);
+  } else pa_vec_set(found, pa_vec_key_index("shared.zero"), "no", PA_VF_VERIFIED);
+  return PA_VEC_OK;
+}
+
+const pa_vec_backend pa_vec_cuda_backend = {
+  "cuda", cu_attach, cu_verify, cu_shared_map, cu_shared_unmap, cu_fill, cu_discard, cu_dev_alloc, cu_dev_free,
+  cu_copy, cu_prefetch, cu_wait, NULL, cu_detach, cu_report, NULL, cu_launch_, cu_resident, cu_lost,
+  .why_none = cu_why_none,
+};

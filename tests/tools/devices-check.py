@@ -166,10 +166,13 @@ def cases(records):
              want=(r"given back [1-9]", r"granules on the device [1-9]", r"granules that lie on a device"), resident=True),
         Case("collections", lst=sim("m2"), env={"PA68_VEC_MEMORY": "8M", "PA68_GC": "stress,verbose"},
              want=(r"discards [1-9]", r"pa68 gc: domain 2: .*, 0 collections found its list not taken")),
-        Case("cuda", lst="cuda", want=(r"cuda: not built in this release; nothing of it is loaded",), never=(r"device sim",)),
+        Case("cuda", lst="cuda", want=(r"device cuda 0 \"a fake CUDA device\" \(gpu, uuid fafbfcfdfeff00010203040506070809, by cuda\): attached",),
+             never=(r"device sim",)),
+        Case("opencl, then cuda: one device", lst="opencl,cuda", want=(r"a device reached twice counts once; this view is taken \(\"a fake CUDA device\"\)",
+             r"device cuda 0 \"a fake CUDA device\""), never=(r"device opencl 0 ",)),
         Case("opencl and more", lst="cuda,opencl:gpu," + sim("m2"), env={"PA68_VEC_MEMORY": "8M"},
-             want=(r"device opencl 0 \"a fake OpenCL device\" \(gpu, uuid fafbfcfdfeff00010203040506070809, by opencl\): attached",
-                   r"cuda: not built in this release", r"device sim 0 \"sim m2\"")),
+             want=(r"device cuda 0 \"a fake CUDA device\" \(gpu, uuid fafbfcfdfeff00010203040506070809, by cuda\): attached",
+                   r"opencl: a device reached twice counts once; the view already attached is kept \(\"a fake OpenCL device\"\)", r"device sim 0 \"sim m2\""), never=(r"device opencl 0 ",)),
         Case("opencl, not selected", lst="opencl:cpu", want=(r"opencl 0 \"a fake OpenCL device\": not selected by the list's selectors",),
              never=(r"device opencl",)),
         Case("any and verify", lst="any,verify", want=(r"any: recognised; it does nothing in this release", r"verify: recognised")),
@@ -337,8 +340,8 @@ def strace_judge(exe, records, s0, scratch):
     out = os.path.join(scratch, "strace.txt")
     # (X176a) the list names a library: its library (the double's, found first) is opened and no other; else none is
     fakes = os.environ.get("LD_LIBRARY_PATH", "")
-    for lst, opened in (("cuda", ()), ("opencl", ("libOpenCL",)), ("sim:" + os.path.join(records, "m2.rec"), ()), ("none", ()),
-                        ("cuda:0,opencl:gpu,sim:" + os.path.join(records, "m2.rec"), ("libOpenCL",))):
+    for lst, opened in (("cuda", ("libcuda",)), ("opencl", ("libOpenCL",)), ("sim:" + os.path.join(records, "m2.rec"), ()), ("none", ()),
+                        ("cuda:0,opencl:gpu,sim:" + os.path.join(records, "m2.rec"), ("libOpenCL", "libcuda"))):
         env = dict(os.environ, PA68_VEC=lst, PA68_DEVICES=os.path.join(s0, "pa68devices"), PA68_VEC_CACHE="off", PA68_VEC_TUNE="attach=wait")
         p = run_limited([strace, "-f", "-e", "trace=open,openat,execve", "-o", out, exe], 120, env=env, cwd=scratch)
         trace = open(out).read() if os.path.exists(out) else ""

@@ -258,6 +258,18 @@ static void verify_flags(verifier *v, bufs *f) {
       if (flagged != (checks != 0) || (!checks && K[N / 2] != want_v)) { v->flag_bad++; fail(v, "the overflow of the integral operation %s %lld is wrong", "op", ovs[c].op); }
       if (v->detail) fprintf(v->detail, "flag of an integral overflow, op %d, checks %d: %s\n", ovs[c].op, checks, flagged == (checks != 0) ? "as it must be" : "WRONG");
     }
+  /* every real operation with a NaN operand: its NaN result raises the flag whatever the checks (the PTX has an entry an
+     operation: the NaN of one says nothing of another's) */
+  static const int rops[] = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12 };
+  for (size_t c = 0; c < sizeof rops / sizeof rops[0] && !v->failed; c++)
+    for (int checks = 0; checks <= 4 && !v->failed; checks += 4) {
+      for (int i = 0; i < N; i++) { A[i] = 1.0 + i; B[i] = 2.0; }
+      A[N / 2] = NAN;
+      int flagged = 0;
+      if (device_map(v, f, PA_VEC_REAL, rops[c], checks, A, B, 2.0, 0, D, N, &flagged) != PA_VEC_OK) { fail(v, "a launch of the flag's %s failed (%lld)", "NaN", (int64_t)c); break; }
+      if (!flagged) { v->flag_bad++; fail(v, "the NaN of the real operation %s %lld raises no flag", "op", rops[c]); }
+      if (v->detail) fprintf(v->detail, "flag of a NaN, op %d, checks %d: %s\n", rops[c], checks, flagged ? "as it must be" : "WRONG");
+    }
   /* a sum: an infinity under the real check, a NaN always; an overflow of the tree under its check */
   for (int c = 0; c < 4 && !v->failed; c++) {
     int64_t n = 3000; double X[3000]; int64_t XI[3000]; double got; int64_t goti; int flagged = 0, want;

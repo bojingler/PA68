@@ -1,0 +1,13 @@
+COMMENT exit_offer - (from the review of X176b) a future nobody awaits offers a sum to the device and the program ends a few milliseconds later,
+  while the device still works on it (spec 8.9: such a future never holds the program).  The contract: the program's
+  end is not held by a device; it ends as with nothing attached COMMENT
+ACCESS ROWS, PARALLEL
+BEGIN
+  REF [] REAL a = VEC [1 : 20000] REAL;
+  FOR i TO 20000 DO a[i] := i OD;
+  [] REAL c = a * 1.0;
+  FUT REAL f = ASYNC (sum_real (c));
+  INT acc := 0;
+  FOR k TO 3000000 DO acc := (acc + k) MOD 1009 OD;
+  print (("main ends ", whole (acc, 0), newline))
+END

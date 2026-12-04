@@ -1,0 +1,16 @@
+COMMENT lost_late - (from the review of X176b) a computation offered to the device does not end within launch_limit (the device is set aside as
+  late, the host does the computation); a moment later the device reports its memory wrong (lost, D89) while the
+  program still holds VEC rows in its managed memory.  The contract: a device lost with blocks in use of its managed
+  memory ends the program with F-resource-exhaustion (status 71) COMMENT
+ACCESS ROWS, PARALLEL
+BEGIN
+  REF [] REAL a = VEC [1 : 20000] REAL, b = VEC [1 : 20000] REAL;
+  FOR i TO 20000 DO a[i] := i; b[i] := 1.0 OD;
+  [] REAL c = a + b;
+  INT acc := 0; REAL s := 0.0;
+  FOR k TO 100 DO
+    FOR j TO 10000000 DO acc := (acc + j) MOD 1009 OD;
+    REF [] REAL h = HEAP [1 : 1000000] REAL; h[1] := k; s +:= h[1]
+  OD;
+  print ((fixed (c[20000], 0, 1), " ", fixed (a[20000] + b[1], 0, 1), " ", fixed (s, 0, 1), " ", whole (acc, 0), newline))
+END
