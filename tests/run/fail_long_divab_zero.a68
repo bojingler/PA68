@@ -1,0 +1,6 @@
+COMMENT fail_long_divab_zero - the assigning operator of a LONG REAL fails as its quotient does: "real division by zero"
+  on every engine (X183) COMMENT
+BEGIN LONG REAL a := LONG 3.0;
+      a /:= LONG 2.0; print ((fixed (a, 0, 1), new_line));
+      a /:= LONG 0.0; print ((fixed (a, 0, 1), new_line))
+END

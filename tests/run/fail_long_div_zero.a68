@@ -1,0 +1,7 @@
+COMMENT fail_long_div_zero - a LONG REAL divided by a zero (here of the negative sign) under the real check is the failure
+  of the binary64 quotient, "real division by zero", on every engine; the native engine's x87 quotient said "real overflow"
+  of the infinity it made (X183) COMMENT
+BEGIN LONG REAL a := LONG 3.0, z := - LONG 0.0;
+      print ((fixed (a / LONG 2.0, 0, 1), new_line));
+      print ((fixed (a / z, 0, 1), new_line))
+END

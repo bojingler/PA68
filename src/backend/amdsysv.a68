@@ -1796,6 +1796,23 @@ DEF
         FI;
         sse ("        divsd %xmm1, %xmm0")
       END;
+    { (X183) a long real quotient on the x87 stack, the divisor in st0 and the dividend in st1: where the real check is on, a
+      zero divisor (of either sign; a NaN is unordered and none) fails as pa_ldiv fails, the stack emptied first (it must
+      be empty across a call, and a session goes on behind the failure); the quotient is the processor's }
+    PROC div_real_x87 = (INT node) VOID:
+      BEGIN
+        IF real OF checks THEN
+          STRING ok = const_label;
+          line ("        fldz"); line ("        fucomip %st(1), %st"); line (("        jne ", ok)); line (("        jp ", ok));
+          line ("        fstp %st(0)"); line ("        fstp %st(0)");
+          STRING l = const_label; ro ((l, ":")); ro (("        .string ", REPR 34, "division by zero", REPR 34));
+          STRING m = const_label; ro ((m, ":")); ro (("        .string ", REPR 34, "real division by zero", REPR 34));
+          line (("        leaq ", l, "(%rip), %rdi")); line (("        movq $", w (node), ", %rsi")); line (("        leaq ", m, "(%rip), %rdx"));
+          line ("        call pa_x_fail");
+          line ((ok, ":"))
+        FI;
+        line ("        fdivrp %st, %st(1)")
+      END;
     PROC check_real_xmm0 = (INT node) VOID:
       BEGIN STRING finite = const_label;
             sse ("        movq %xmm0, %rax"); line ("        shlq $1, %rax"); line ("        movabsq $0xFFE0000000000000, %r11");
@@ -3780,7 +3797,7 @@ DEF
               END,
               BEGIN int_helper ((size = 16 | "pa_x_wipow" | "pa_x_ipow"), TRUE) END,
               BEGIN { int div: a real quotient }
-                IF lreal THEN x87_load (a1); x87_load (a2); line ("        fdivrp %st, %st(1)"); x87_store
+                IF lreal THEN x87_load (a1); x87_load (a2); div_real_x87 (node); x87_store
                 ELSE load_real (a1, "%xmm0"); load_real (a2, "%xmm1"); div_real_xmm (node); store_real_result FI
               END,
               BEGIN int_cmp ("e") END,
@@ -3826,7 +3843,7 @@ DEF
                 ELSE load_real (a1, "%xmm0"); load_real (a2, "%xmm1"); sse (("        ", op, "sd %xmm1, %xmm0")); store_real_result FI
               END,
               BEGIN { real div (3 forms) }
-                IF lreal THEN x87_load (a1); x87_load (a2); line ("        fdivrp %st, %st(1)"); x87_store
+                IF lreal THEN x87_load (a1); x87_load (a2); div_real_x87 (node); x87_store
                 ELSE load_real (a1, "%xmm0"); load_real (a2, "%xmm1"); div_real_xmm (node); store_real_result FI
               END,
               BEGIN { real pow: an integral exponent }
@@ -3860,7 +3877,7 @@ DEF
                 through_name;
                 IF rs = 16 THEN   { the x87 forms of the binary operators: the name's value, then the operand }
                   line ("        fldt (%rsi)"); x87_load (a2);
-                  line (("        ", CASE k IN "faddp %st, %st(1)", "fsubrp %st, %st(1)", "fmulp %st, %st(1)", "fdivrp %st, %st(1)" ESAC));
+                  IF k = 4 THEN div_real_x87 (node) ELSE line (("        ", CASE k IN "faddp %st, %st(1)", "fsubrp %st, %st(1)", "fmulp %st, %st(1)" ESAC)) FI;
                   IF real OF checks THEN line ("        subq $16, %rsp"); line ("        fstpt (%rsp)"); line (("        movq $", w (node), ", %rdi")); line ("        call pa_x_lrchk"); line ("        addq $16, %rsp") FI;
                   line (("        movq ", val (a1), ", %rsi")); line ("        fstpt (%rsi)"); yield_name
                 ELSE IF rs = 4 THEN sse ("        cvtss2sd (%rsi), %xmm0") ELSE sse ("        movsd (%rsi), %xmm0") FI; load_real (a2, "%xmm1");

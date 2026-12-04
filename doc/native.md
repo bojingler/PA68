@@ -2265,7 +2265,9 @@ prologue), and `tests/tools/homes-check.py` reads the rule from the native text 
 - A real division is written in place (`div_real_xmm`): its zero test on the divisor's bits fails as the runtime's
   division fails (`division by zero`, `real division by zero`) where the real check is on. It was a call of
   `pa_x_div`, which put a call into every loop that divides: the Mandelbrot iteration's loop over the points, Newton's
-  steps.
+  steps. The x87 quotient of the `LONG` sizes (`div_real_x87`, X183) compares its divisor with zero on the x87 stack
+  where the real check is on, empties the stack and fails alike (it made an infinity that the check called a real
+  overflow).
 - Homes come with `--opt` for variables (without it a variable is a name, not a slot); a `REAL` parameter or identity is
   a slot and may get a home without `--opt` too, and so in the compiled session, which has no `--opt`.
 - From x86-64-v4 on, where the homes live in `%xmm16` and above, the scalar SSE instructions are written in their VEX

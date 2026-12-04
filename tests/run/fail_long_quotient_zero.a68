@@ -1,0 +1,6 @@
+COMMENT fail_long_quotient_zero - the real quotient of two LONG INTs (RR 10.2.3.3.j) by zero is a real division by zero
+  on every engine (X183) COMMENT
+BEGIN LONG INT n := LONG 7, z := LONG 0;
+      print ((fixed (n / LONG 2, 0, 1), new_line));
+      print ((fixed (n / z, 0, 1), new_line))
+END

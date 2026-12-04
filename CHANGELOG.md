@@ -7,6 +7,11 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-04
 
+- **X183b**: a `LONG REAL` divided by zero (`/` of the `LONG` reals or of two `LONG INT`s, `/:=`) fails under the real
+  check with "real division by zero", class `division by zero`, on the native engine and in the compiled session too:
+  their x87 quotient did not test the divisor, and the infinity it made was the real check's "real overflow", class
+  `real exception`, where the reference interpreter and the C path said the division by zero. The test empties the x87
+  stack before it fails (a session goes on behind the failure).
 - **X183a**: a failing assigning operator leaves its name as it was on the reference interpreter too (`i +:= 1` beyond
   `max int` under the overflow check, a narrowed `+:=` of a `SHORT` size, `*:=` of a `SHORT REAL` that overflows, of
   every integral size and through a subscript or a field): the interpreter assigned the wrapped or rounded value

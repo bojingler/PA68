@@ -1,0 +1,12 @@
+> > input 2:1:10: error F-division-by-zero: real division by zero in task main
+> input 2:1:10: error F-division-by-zero: real division by zero in task main
+> input 2:1:10: error F-division-by-zero: real division by zero in task main
+> input 2:1:3: error F-division-by-zero: real division by zero in task main
+> input 2:1:10: error F-division-by-zero: real division by zero in task main
+> 1.250
+> 
+> > *
+> 
+> input 7:1:10: error F-real-exception: invalid real operation in task main
+> .125
+> 
