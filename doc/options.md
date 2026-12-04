@@ -182,7 +182,7 @@ with `no-` before it; `all` and `none` set every one. The list is read from left
 | Check | A program that fails it ends with | Switched by |
 |---|---|---|
 | `bounds` | `F-bounds`: a subscript or a trim outside its row, rows of other bounds in an assignation | the compiled engines; the reference interpreter always checks |
-| `overflow` | `F-integral-overflow`: without the check integral arithmetic wraps, which is its meaning in PA/68 | every engine |
+| `overflow` | `F-integral-overflow`: without the check integral arithmetic and `SHORTEN` of an integer wrap, which is their meaning in PA/68 | every engine |
 | `real` | `F-division-by-zero` and the other real exceptions; without it they propagate as IEEE 754 has them (`doc/floating.md`) | every engine |
 | `all`, `none` | every check of this table on, or off | |
 

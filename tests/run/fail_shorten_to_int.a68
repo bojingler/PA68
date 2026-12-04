@@ -1,0 +1,11 @@
+COMMENT fail_shorten_to_int - SHORTEN of a LONG INT under the overflow check, which the pragmat below switches on for every
+  engine: the greatest and the least INT are held, and one beyond the greatest is a failure of class integral
+  overflow at the formula on every engine (RR 10.2.3.3.r leaves it undefined; D27 makes it a wrap and the check a
+  failure; X181: it wrapped silently on every engine) COMMENT
+PR check overflow PR
+BEGIN
+  LONG INT top = LENG max_int, bottom = - LENG max_int - LONG 1;
+  print ((whole (SHORTEN top, 0), " ", whole (SHORTEN bottom, 0), new_line));
+  INT s := SHORTEN (top + LONG 1);
+  print (("after ", whole (s, 0), new_line))
+END

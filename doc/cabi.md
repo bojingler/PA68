@@ -15,7 +15,7 @@ native backend (E3) must agree with it bit for bit where values cross between en
 |---|---|---|
 | `INT` | `pa_int` = `int64_t` | the platform word (D29) |
 | `LONG INT`, `LONG LONG INT` | `pa_wide` = `__int128` | one mode's values; results through `pa_wadd` … `pa_wmod` (wrap-around, D27); a denotation wider than 64 bits is emitted as `pa_wide_lit(hi, lo)` |
-| `SHORT INT`, `SHORT SHORT INT`, `SHORT SHORT SHORT INT` | `int32_t`, `int16_t`, `int8_t` | results are computed in `pa_int` and narrowed by `pa_fit_i` (wrap-around, D27; a failure under the `overflow` check) |
+| `SHORT INT`, `SHORT SHORT INT`, `SHORT SHORT SHORT INT` | `int32_t`, `int16_t`, `int8_t` | results are computed in `pa_int` and narrowed by `pa_fit_i` (wrap-around, D27; a failure under the `overflow` check); `SHORTEN` of a `LONG INT` is narrowed so by `pa_wfit_i` (X181) |
 | `REAL` | `pa_real` = `double` | the platform format (D29) |
 | `LONG REAL`, `LONG LONG REAL` | `pa_lreal` = `long double` | the x87 extended format; `pa_ldiv`, `pa_lsqrt` … and the `l` variants of the C mathematical functions; denotations carry the `L` suffix |
 | `SHORT REAL` | `float` | binary32; computed in `pa_real` and rounded by `pa_fit_f`, which fails where a finite result has no binary32 value (`doc/floating.md`; until X107 C computed with the floats themselves and an overflow became an infinity unseen) |
@@ -505,8 +505,9 @@ and the interactive engine load `libname.so` before the program runs (`load_fore
 The unit defines its check set (observability O-4.1) before the ABI text: `PA_CHECK_BOUNDS`
 (subscripts, trims and the bounds comparison of a row assignation, default 1) and
 `PA_CHECK_OVERFLOW` (default 0: `pa_add`, `pa_sub`, `pa_mul`, `pa_neg_i`, `pa_abs_i` and
-`pa_over` yield the two's complement wrap-around, D27; under the check a wrap is a failure of
-class `integral overflow`) and `PA_CHECK_REAL` (default 1, the manifest's `trap`: `pa_rchk`, `pa_lrchk` and
+`pa_over` yield the two's complement wrap-around, D27, and `pa_fit_i`, `pa_wfit_i` the low bits of a
+value narrowed to a shorter size; under the check a wrap is a failure of class
+`integral overflow`) and `PA_CHECK_REAL` (default 1, the manifest's `trap`: `pa_rchk`, `pa_lrchk` and
 `pa_fit_f` wrap every real result and fail with class `real exception` when it is infinite or NaN,
 `pa_div` and the checked functions fail on their invalid arguments; 0 propagates infinities and NaNs,
 D37; `doc/floating.md`). `pa68c --check=LIST` sets them, the pragmat `PR real exceptions ieee PR` clears

@@ -7,30 +7,38 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-04
 
-- **X180**: `lookupcost-check` (in `check-limits`) no longer fails under a validation's load: it measured the program of
+- **X181**: `SHORTEN` of an integer that the shorter size cannot hold (RR 10.2.3.3.r leaves it undefined) is one
+  thing on every engine: the low bits of its two's complement (D27), and under `--check=overflow` the failure
+  `F-integral-overflow`, "the result does not fit its size", at the formula. `LONG INT` to `INT` wrapped silently
+  everywhere, also under the check (the reference interpreter took the low word of its 128-bit word, the C path
+  and the native engine the low bytes), and `INT` to the `SHORT` sizes failed under the check on the reference
+  interpreter and through C but not natively nor in the JIT; the reference interpreter's message of every narrowing
+  is now the compiled engines' (an operation whose word overflows before any narrowing, `**` of a `SHORT` size, keeps
+  its own). Bits and the reals were alike everywhere already and have tests at their ends now.
+- **X180** `4e5f73b`: `lookupcost-check` (in `check-limits`) no longer fails under a validation's load: it measured the program of
   one line once, at the start, and subtracted that figure from every text's time, so a baseline read under the load of
   other lanes (0.14 s for 0.07) shrank a small text's difference and its bound with it; it failed X177a's validation and
   X179's whole check and passed alone eleven times of eleven. Each shape is now measured in five rounds, the program of
   one line and both texts in turn, the differences formed within a round and the bound applied to their medians, as
   X178b did for `simdcost` and `readycost`. Release 0.3.0's build, before the indexed lookups of X173, still fails every
   shape (ratios 9.1 to 12.0, main 4.0 to 4.6).
-- **X179d**: the lexer compares a bold word with the reserved words of its length and first letter only (it compared
+- **X179d** `19b05d4`: the lexer compares a bold word with the reserved words of its length and first letter only (it compared
   it with every one). Together, X179a to X179d: the interpreter an installation ships takes 0.72 of its time over the
   run tests and the corpora (the median of 1092 programs; 1.16 times the stage-0 interpreter's, where it took 1.53),
   0.69 on a long interpreted loop and 0.70 on a session; the stage-0 interpreter 0.57 to 0.94, and it keeps 301 MB
   where it kept 912 for an interpreted loop of two million turns. What is left is the native code in general
   (`doc/native.md`, "What the interpreter an installation ships pays"; the roadmap, "Native emitter and optimiser").
-- **X179c**: the reference interpreter keeps the facts of a hole instruction from its first execution (its variant and
+- **X179c** `81630ab`: the reference interpreter keeps the facts of a hole instruction from its first execution (its variant and
   the kind and size of its result), packed into the instruction's word of the row that X104 keeps for constants (no
   storage of its own), and puts the arguments of an operator and of a call in local rows: an interpreted loop of
   operators allocates nothing at either stage (832 bytes a turn at stage 1 before), a call 432 bytes (960). The
   interpreter of the bootstrap stage, which keeps what it allocates, holds 301 MB for an interpreted loop of two
   million turns where it held 912, and takes 0.47 s where it took 0.84.
-- **X179b**: the reference interpreter's registers are indexed by the instructions' own numbers (no routine's record
+- **X179b** `522531a`: the reference interpreter's registers are indexed by the instructions' own numbers (no routine's record
   looked up for an operand), `ld` and `st` of a routine's own frame take it without a walk, one subscript of a row of
   one dimension makes no local rows, and an activation's environs are made at its first one. An interpreted loop of a
   subscript and `MOD` takes 2.50 s at stage 1 where it took 3.43 behind X179a, calls 1.52 s where they took 1.90.
-- **X179a**: the mode table is handed on by its name (`ModeTable` is `REF ModeStore`, a record made once): every
+- **X179a** `09ecb55`: the mode table is handed on by its name (`ModeTable` is `REF ModeStore`, a record made once): every
   routine of the front end, the lowering, the emitters and the reference interpreter took a structure of 384 bytes by
   value, also the smallest accessors (`resolve`, `kind_of_mode`, `child`), copied onto the stack and into a frame
   cleared at every call; `canonical` answers a mode that is no alias without calling `resolve`. On the interpreter an

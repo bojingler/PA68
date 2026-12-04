@@ -1,0 +1,1 @@
+fail_shorten_real.a68:7:19: error F-real-exception: real overflow in a short real in task main

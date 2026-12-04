@@ -1,0 +1,27 @@
+PR real exceptions ieee PR
+COMMENT shorten_reals - SHORTEN of a real at the ends of every size (RR 10.2.3.4.o; X181): the greatest value of the
+  shorter format and its negative are held, a value above it that rounds to it (round to nearest, ties to even) is
+  that value, and the least value beyond is a real overflow.  Under ieee, which the pragmat above selects for the
+  whole program, the overflow is an infinity of the value's sign; under the real check it is a failure
+  (fail_shorten_real and its neighbours).  The stage-0 reference interpreter computes LONG REAL in binary64
+  (manifest 12): there the sum beyond is an infinity before SHORTEN sees it, with the same answers COMMENT
+BEGIN
+  # LONG REAL to REAL: binary64, whose last place at the top is 2 ** 971 #
+  LONG REAL l = LENG max_real, lh = LONG 2.0 ** 970;
+  print (("LONG to REAL: ", SHORTEN l = max_real, SHORTEN - l = - max_real, SHORTEN (l + lh / LONG 2.0) = max_real,
+          SHORTEN (l + lh) > max_real, SHORTEN (- l - lh) < - max_real, new_line));
+  # REAL to SHORT REAL: binary32, whose last place at the top is 2 ** 104 #
+  REAL r = LENG short_max_real, rh = 2.0 ** 103;
+  print (("REAL to SHORT: ", SHORTEN r = short_max_real, SHORTEN - r = - short_max_real, SHORTEN (r + rh / 2.0) = short_max_real,
+          SHORTEN (r + rh) > short_max_real, SHORTEN (- r - rh) < - short_max_real, new_line));
+  # SHORT REAL to SHORT SHORT REAL: FP8 E4M3, whose greatest value 448 has the last place 32 and an even significand:
+    the tie 464 rounds to it, anything above the tie is beyond #
+  SHORT REAL s = LENG short_short_max_real, sh = SHORTEN 16.0, above = SHORTEN (464.0 + 2.0 ** -15);
+  print (("SHORT to SHORT SHORT: ", SHORTEN s = short_short_max_real, SHORTEN - s = - short_short_max_real,
+          SHORTEN (s + sh) = short_short_max_real, SHORTEN above > short_short_max_real, SHORTEN - above < - short_short_max_real, new_line));
+  # SHORT SHORT REAL to SHORT SHORT SHORT REAL: FP4 E2M1, whose greatest value 6 has the last place 2 and an odd
+    significand: 6.5 rounds to it, the tie 7 is beyond #
+  SHORT SHORT REAL t = LENG short_short_short_max_real, th = SHORTEN SHORTEN 0.5, tie = SHORTEN SHORTEN 7.0;
+  print (("SHORT SHORT to SHORT SHORT SHORT: ", SHORTEN t = short_short_short_max_real, SHORTEN - t = - short_short_short_max_real,
+          SHORTEN (t + th) = short_short_short_max_real, SHORTEN tie > short_short_short_max_real, SHORTEN - tie < - short_short_short_max_real, new_line))
+END

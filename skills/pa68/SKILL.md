@@ -205,8 +205,9 @@ wrong and names the rule of the Report.
   `REAL64`, `REAL80` are the same modes. `CHAR` is a Unicode scalar value (`max_abs_char` is 1114111); sources are
   UTF-8.
 - Integral arithmetic wraps (two's complement) unless `--check=overflow`, under which a wrap is
-  `F-integral-overflow`. The reference interpreter checks it by default, so a program that overflows fails there
-  and runs on compiled.
+  `F-integral-overflow`; so does `SHORTEN` of an integer that the shorter size cannot hold (it keeps the low
+  bits; `SHORTEN` of bits always keeps the last bits). The reference interpreter checks it by default, so a
+  program that overflows fails there and runs on compiled.
 - `ROUND` rounds half away from zero: `ROUND 2.5` is 3, `ROUND -2.5` is -3.
 - A real operation whose result is infinite or no number fails (`F-real-exception`, `F-division-by-zero`);
   `--check=no-real` or the pragmat `PR real exceptions ieee PR` lets such values propagate. The elementary

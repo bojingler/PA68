@@ -1,0 +1,10 @@
+COMMENT fail_shorten_voided - a SHORTEN whose value nobody uses is elaborated all the same, and under the overflow
+  check (switched on below for every engine) a value that the shorter size cannot hold fails there: a failure is an
+  effect, which no engine and no optimiser may drop with the unused value (X181) COMMENT
+PR check overflow PR
+BEGIN
+  LONG INT big = LENG max_int + LONG 1;
+  print (("before", new_line));
+  SHORTEN big;
+  print (("after", new_line))
+END

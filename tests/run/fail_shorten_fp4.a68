@@ -1,0 +1,10 @@
+COMMENT fail_shorten_fp4 - SHORTEN of a SHORT SHORT REAL beyond the greatest SHORT SHORT SHORT REAL (FP4 E2M1: 6, which
+  has no infinity) is a real overflow: under the real check, on by default, a failure of class real exception at the
+  formula on every engine.  The greatest value itself and 6.5, which rounds to it, are held; the tie 7 rounds away
+  from it (6 has an odd significand) (X181) COMMENT
+BEGIN
+  SHORT SHORT REAL t = LENG short_short_short_max_real, tie = SHORTEN SHORTEN 7.0;
+  print ((SHORTEN t = short_short_short_max_real, SHORTEN (t + SHORTEN SHORTEN 0.5) = short_short_short_max_real, new_line));
+  SHORT SHORT SHORT REAL u := SHORTEN tie;
+  print (("after", new_line))
+END

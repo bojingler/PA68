@@ -1,0 +1,35 @@
+COMMENT shorten_ends - SHORTEN of an integer at the ends of every size (RR 10.2.3.3.r; X181).  The least and the
+  greatest value of the shorter size are held; one beyond either end, the ends of the longer size and a value far
+  beyond are not, and without the overflow check such a value wraps to the low bits of its two's complement (D27),
+  the same bits on every engine.  The check is switched off for the whole program by the pragmat below, so that the
+  reference interpreter, which checks by default, wraps as the compiled engines do.  LONG LONG INT holds the values
+  of LONG INT (D29): its SHORTEN is the identity on the value COMMENT
+PR check no-overflow PR
+BEGIN
+  LONG LONG INT llmax = long_long_max_int, llmin = - long_long_max_int - LONG LONG 1;
+  print (("LONG LONG to LONG: ", whole (SHORTEN llmax, 0), " ", whole (SHORTEN llmin, 0), new_line));
+  LONG INT lmax = LENG max_int, lmin = - LENG max_int - LONG 1, l64 = (LENG max_int + LONG 1) * LONG 2;
+  print (("LONG to INT: ", whole (SHORTEN lmax, 0), " ", whole (SHORTEN lmin, 0), new_line,
+          "  beyond: ", whole (SHORTEN (lmax + LONG 1), 0), " ", whole (SHORTEN (lmin - LONG 1), 0), new_line,
+          "  the ends of LONG: ", whole (SHORTEN long_max_int, 0), " ", whole (SHORTEN (- long_max_int - LONG 1), 0), new_line,
+          "  far: ", whole (SHORTEN (LONG 3 * l64 + LONG 12345), 0), " ", whole (SHORTEN (- LONG 3 * l64 - LONG 12345), 0), new_line));
+  INT imax = LENG short_max_int, imin = - LENG short_max_int - 1, i32 = (LENG short_max_int + 1) * 2;
+  print (("INT to SHORT: ", whole (SHORTEN imax, 0), " ", whole (SHORTEN imin, 0), new_line,
+          "  beyond: ", whole (SHORTEN (imax + 1), 0), " ", whole (SHORTEN (imin - 1), 0), new_line,
+          "  the ends of INT: ", whole (SHORTEN max_int, 0), " ", whole (SHORTEN (- max_int - 1), 0), new_line,
+          "  far: ", whole (SHORTEN (5 * i32 + 77), 0), " ", whole (SHORTEN (- 5 * i32 - 77), 0), new_line));
+  SHORT INT smax = LENG short_short_max_int, smin = - LENG short_short_max_int - SHORT 1,
+            s16 = (LENG short_short_max_int + SHORT 1) * SHORT 2;
+  print (("SHORT to SHORT SHORT: ", whole (SHORTEN smax, 0), " ", whole (SHORTEN smin, 0), new_line,
+          "  beyond: ", whole (SHORTEN (smax + SHORT 1), 0), " ", whole (SHORTEN (smin - SHORT 1), 0), new_line,
+          "  the ends of SHORT: ", whole (SHORTEN short_max_int, 0), " ", whole (SHORTEN (- short_max_int - SHORT 1), 0), new_line,
+          "  far: ", whole (SHORTEN (SHORT 5 * s16 + SHORT 77), 0), " ", whole (SHORTEN (- SHORT 5 * s16 - SHORT 77), 0), new_line));
+  SHORT SHORT INT ssmax = LENG short_short_short_max_int, ssmin = - LENG short_short_short_max_int - SHORT SHORT 1,
+                  ss8 = (LENG short_short_short_max_int + SHORT SHORT 1) * SHORT SHORT 2;
+  print (("SHORT SHORT to SHORT SHORT SHORT: ", whole (SHORTEN ssmax, 0), " ", whole (SHORTEN ssmin, 0), new_line,
+          "  beyond: ", whole (SHORTEN (ssmax + SHORT SHORT 1), 0), " ", whole (SHORTEN (ssmin - SHORT SHORT 1), 0), new_line,
+          "  the ends of SHORT SHORT: ", whole (SHORTEN short_short_max_int, 0), " ",
+          whole (SHORTEN (- short_short_max_int - SHORT SHORT 1), 0), new_line,
+          "  far: ", whole (SHORTEN (SHORT SHORT 5 * ss8 + SHORT SHORT 77), 0), " ",
+          whole (SHORTEN (- SHORT SHORT 5 * ss8 - SHORT SHORT 77), 0), new_line))
+END

@@ -247,8 +247,15 @@ One to three lines each, what is open and where its details are. What has been d
 - A unit in a file named `input ...` with a module `SESSION...` given with `--prelude`, or a program in a file named
   `pa68i session`, is taken for a session's input; a module given to a session with `--prelude` is elaborated at
   different times by the compiled and the interpreting session.
-- The interpreting session stores the wrapped value of `p[i] +:= 1` before its overflow failure; the stage-0 reference
-  interpreter's sum of a NaN and a signalling NaN differs from the compiled engines' (the review of X171a).
+- The interpreting session stores the wrapped value of `p[i] +:= 1` before its overflow failure, of a variable's
+  `i +:= 1` too and of a narrowed `+:=` of a `SHORT` size (the compiled session keeps the old value), and its `%:=` by
+  zero says "division by zero" where the compiled engines say "integral division by zero" (X181); the stage-0
+  reference interpreter's sum of a NaN and a signalling NaN differs from the compiled engines' (the review of X171a).
+- A later input that switches a check changes it in the interpreting session for the routines of earlier inputs too, in
+  the compiled one not (both stages; X181's review: `PROC sh = (LONG INT x) INT: SHORTEN x`, `PR check no-overflow PR`,
+  `sh (LENG max_int + LONG 1)` wraps in `pa68i`, fails in `pa68i --native`; `+` likewise). Leaning: a routine keeps
+  the checks of the input that declared it, as in a compiled program; the interpreting session changes, and
+  `doc/options.md`'s "holds from its input on" is made exact with it.
 - The first-stage reference interpreter keeps what it allocates (a quarter of a kilobyte a call of an interpreted
   routine; a loop of operators and subscripts nothing since X179), so the tests with long rows are sized for it (an
   installation ships the stage-1 one, which collects: D108).

@@ -1,0 +1,2 @@
+fail_shorten_slot_two.a68:12:36: warning W-before: b (declared at 13:33) may be applied before its declaration is elaborated, through the routine early (RR 4.8.2.b)
+fail_shorten_slot_two.a68:9:47: error F-undefined-value: the identifier b is applied before its declaration is elaborated in task main

@@ -78,6 +78,7 @@ pa_int pa_x_entier(pa_real x) { return pa_entier(x); }
 pa_int pa_x_round(pa_real x) { return pa_round(x); }
 pa_int pa_x_fit_i(pa_int v, int bits, int64_t node) { return pa_fit_i(v, bits, node); }
 pa_bits pa_x_fit_b(pa_bits b, int bits) { return pa_fit_b(b, bits); }
+pa_int pa_x_wfit_i(pa_wide v, int64_t node) { return pa_wfit_i(v, node); }
 pa_wide pa_x_wadd(pa_wide a, pa_wide b, int64_t node) { return pa_wadd(a, b, node); }
 pa_wide pa_x_wsub(pa_wide a, pa_wide b, int64_t node) { return pa_wsub(a, b, node); }
 pa_wide pa_x_wmul(pa_wide a, pa_wide b, int64_t node) { return pa_wmul(a, b, node); }

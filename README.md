@@ -59,7 +59,7 @@ A program with vector generators attaches the devices that `--vec=LIST` or `PA68
 shared memory or on the heap, and the whole-row operations of `ROWS` and `PARALLEL`'s sums are offered to them where a device does them
 exactly and its rates say it pays (`doc/vec.md`).
 The compiler is the first customer of its own parallel extensions: its optimiser and emitters are `DPAR FOR` maps.
-Integral arithmetic wraps unless `--check=overflow`; `INT`, `REAL`, `BITS` are the 64-bit word, with three `SHORT`
+Integral arithmetic and `SHORTEN` wrap unless `--check=overflow`; `INT`, `REAL`, `BITS` are the 64-bit word, with three `SHORT`
 sizes (8, 16, 32) and `LONG` = 128 bits for integers and bits, binary32 / binary64 / FP80 and the FP8 and FP4
 formats for reals; `BYTES` is the Report's structure of 32 characters, in five lengths from 8 to 128; the elementary functions of every format are PA/68 text, correctly rounded and identical on every machine (`doc/floating.md`).
 A C function is called through a formal hole, `PROC (REAL, INT32) REAL c_ldexp = NEST C "ldexp"`, on every engine: so far

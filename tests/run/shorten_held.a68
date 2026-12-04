@@ -1,0 +1,31 @@
+COMMENT shorten_held - what SHORTEN holds under the overflow check, which the pragmat below switches on for the whole
+  program (X181: the check of an integral SHORTEN must reach neither of these).  Bits keep the last bits of the
+  longer size, whatever the bits before them are (RR 10.2.3.8.o): never a failure; ABS of bits whose first bit is
+  set is the negative integer of that pattern (D27).  LONG LONG INT holds the values of LONG INT (D29): its SHORTEN
+  is the identity on the value, at both ends.  And SHORTENs that fit, assigned to variables of the shorter size side
+  by side, keep their values (the native engine's checked SHORTEN stores the value itself) COMMENT
+PR check overflow PR
+BEGIN
+  LONG LONG BITS llb = LONG LONG 16rffffffffffffffff0000000000001234;
+  LONG BITS lb = SHORTEN llb;
+  BITS b1 = SHORTEN LONG 16rffffffffffffffff8000000000001234, b2 = SHORTEN LONG 16rf0000000000000000000000000000007;
+  SHORT BITS sb1 = SHORTEN 16rffffffff80001234, sb2 = SHORTEN 16rf000000000000007;
+  SHORT SHORT BITS ssb1 = SHORTEN SHORT 16rffff8034, ssb2 = SHORTEN SHORT 16rf0000007;
+  SHORT SHORT SHORT BITS sssb1 = SHORTEN SHORT SHORT 16rff81, sssb2 = SHORTEN SHORT SHORT 16rf007;
+  print (("LONG LONG to LONG: ", whole (ABS lb, 0), new_line));
+  print (("LONG to BITS: ", whole (ABS b1, 0), " ", whole (ABS b2, 0), new_line));
+  print (("BITS to SHORT: ", whole (ABS sb1, 0), " ", whole (ABS sb2, 0), new_line));
+  print (("SHORT to SHORT SHORT: ", whole (ABS ssb1, 0), " ", whole (ABS ssb2, 0), new_line));
+  print (("SHORT SHORT to SHORT SHORT SHORT: ", whole (ABS sssb1, 0), " ", whole (ABS sssb2, 0), new_line));
+  LONG LONG INT llmax = long_long_max_int, llmin = - long_long_max_int - LONG LONG 1;
+  LONG INT lmax = SHORTEN llmax, lmin = SHORTEN llmin;
+  print (("LONG LONG INT to LONG INT: ", whole (lmax, 0), " ", whole (lmin, 0), new_line));
+  # values that fit, stored into variables side by side, the middle one, negative, last #
+  INT i1 = 1000, i2 = -2000, i3 = 3000;
+  SHORT INT s1, s2, s3; s1 := SHORTEN i1; s3 := SHORTEN i3; s2 := SHORTEN i2;
+  SHORT SHORT INT ss1, ss2, ss3; ss1 := SHORTEN s1; ss3 := SHORTEN s3; ss2 := SHORTEN s2;
+  SHORT SHORT SHORT INT sss1, sss2, sss3; sss1 := SHORTEN SHORT SHORT 100; sss3 := SHORTEN SHORT SHORT 120; sss2 := SHORTEN - SHORT SHORT 110;
+  LONG INT l1 = LENG i1, l2 = LENG i2, l3 = LENG i3; INT n1, n2, n3; n1 := SHORTEN l1; n3 := SHORTEN l3; n2 := SHORTEN l2;
+  print (("side by side: ", whole (n1, 0), " ", whole (n2, 0), " ", whole (n3, 0), "; ", whole (s1, 0), " ", whole (s2, 0), " ", whole (s3, 0), "; ",
+          whole (ss1, 0), " ", whole (ss2, 0), " ", whole (ss3, 0), "; ", whole (sss1, 0), " ", whole (sss2, 0), " ", whole (sss3, 0), new_line))
+END

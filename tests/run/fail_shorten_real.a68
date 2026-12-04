@@ -1,0 +1,9 @@
+COMMENT fail_shorten_real - SHORTEN of a REAL beyond the greatest SHORT REAL (binary32) is a real overflow, which RR
+  10.2.3.4.o leaves undefined: under the real check, on by default, a failure of class real exception at the formula
+  on every engine.  The greatest value itself and a value above it that rounds to it are held (X181) COMMENT
+BEGIN
+  REAL r = LENG short_max_real, rh = 2.0 ** 103;
+  print ((SHORTEN r = short_max_real, SHORTEN (r + rh / 2.0) = short_max_real, new_line));
+  SHORT REAL s := SHORTEN (r + rh);
+  print (("after", new_line))
+END

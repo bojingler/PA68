@@ -519,6 +519,8 @@ static inline pa_int pa_fit_i(pa_int v, int bits, int64_t node) {
   return r;
 }
 static inline pa_bits pa_fit_b(pa_bits b, int bits) { return bits >= 64 ? b : (b & ((((pa_bits)1) << bits) - 1)); }
+/* (X181) SHORTEN of a 128-bit integer into the platform word: the low 64 bits (D27), and under the check the proof that they hold the value */
+static inline pa_int pa_wfit_i(pa_wide v, int64_t node) { pa_int r = (pa_int)v; if (PA_CHECK_OVERFLOW && (pa_wide)r != v) pa_fail("integral overflow", node, "the result does not fit its size"); return r; }
 /* ---- the 128-bit sizes: the same operations on pa_wide (wrap-around; the check reports a signed overflow) ---- */
 static inline pa_wide pa_wadd(pa_wide a, pa_wide b, int64_t node) { pa_wide r; if (__builtin_add_overflow(a, b, &r) && PA_CHECK_OVERFLOW) pa_fail("integral overflow", node, "integral overflow in +"); return r; }
 static inline pa_wide pa_wsub(pa_wide a, pa_wide b, int64_t node) { pa_wide r; if (__builtin_sub_overflow(a, b, &r) && PA_CHECK_OVERFLOW) pa_fail("integral overflow", node, "integral overflow in -"); return r; }

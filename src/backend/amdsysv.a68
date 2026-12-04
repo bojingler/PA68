@@ -3691,6 +3691,16 @@ DEF
                 IF overflow OF checks THEN STRING ok = const_label; line ("        cmpq %rcx, %rax"); line (("        je ", ok)); fail_call ("integral overflow", i, "the result does not fit its size"); line ((ok, ":")) FI;
                 line ("        movq %rcx, %rax")
               FI;
+            PROC shorten_checked = VOID:   { (X181) SHORTEN of an integer under the overflow check: the low bytes, and the proof that they hold the value (as pa_fit_i, pa_wfit_i) }
+              BEGIN STRING ok = const_label;
+                    IF s1 = 16 THEN   { the high word is the sign extension of the low one }
+                      line (("        movq ", val (a1), ", %rax")); line (("        movq ", addr (a1, 8), ", %rcx"));
+                      line ("        movq %rax, %rdx"); line ("        sarq $63, %rdx"); line ("        cmpq %rdx, %rcx")
+                    ELSE load_int (a1, "%rax"); line (("        ", (size = 1 | "movsbq %al, %rcx" |: size = 2 | "movswq %ax, %rcx" | "movslq %eax, %rcx"))); line ("        cmpq %rcx, %rax")
+                    FI;
+                    line (("        je ", ok)); fail_call ("integral overflow", i, "the result does not fit its size"); line ((ok, ":"));
+                    IF dst /= "" THEN store_sized ("%rax", size, dst) FI   { (the check stands whether the value has a place or not) }
+              END;
             PROC inline_arith = (STRING opc, STRING sym) VOID:   { + - * of up to 64 bits in registers; the operands arrive sign extended }
               BEGIN load_int (a1, "%rax"); STRING im = imm_of (a2);
                     IF im /= "" THEN line (("        ", opc, "q ", im, ", %rax")) ELSE load_int (a2, "%rcx"); line (("        ", opc, "q %rcx, %rax")) FI;
@@ -3788,7 +3798,8 @@ DEF
               BEGIN helper ((s1 = 16 | "pa_x_wsign_i" | "pa_x_sign_i"), FALSE) END,
               BEGIN line (("        movq ", val (a1), ", %rax")); line ("        andq $1, %rax"); IF dst /= "" THEN line (("        movb %al, 0", dst)) FI END,
               BEGIN { int leng, shorten, bits leng, shorten }
-                IF dst /= "" THEN
+                IF size < s1 AND kd (m) = mk_int AND overflow OF checks THEN shorten_checked   { (X181) the value must fit the shorter size }
+                ELIF dst /= "" THEN
                   IF size <= s1 THEN move (size, at_val (a1), dst)   { narrowing: the low bytes (wrap) }
                   ELIF kd (m) = mk_bits THEN load_uint (a1, "%rax"); store_sized ("%rax", (size = 16 | 8 | size), dst); IF size = 16 THEN line (("        movq $0, 8", dst)) FI
                   ELSE load_int (a1, "%rax"); store_sized ("%rax", (size = 16 | 8 | size), dst); IF size = 16 THEN line ("        sarq $63, %rax"); line (("        movq %rax, 8", dst)) FI

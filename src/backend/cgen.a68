@@ -923,7 +923,7 @@ DEF
               ((sz (m1) > 0 | "pa_wsign_i(" | "pa_sign_i(") + a1 + ")"),
               ("((pa_bool)(" + a1 + " & 1))"),
               ("((" + ct + ")" + a1 + ")"),
-              (a1),
+              ((v = 2 AND sz (m1) > 0 AND sz (m) = 0 | "pa_wfit_i(" + a1 + ", " + nd + ")" | a1)),   # int leng, shorten: a 128-bit integer into the word (X181) #
               (store ("pa_int", wps + "add(" + xi + ", " + a2 + ", " + nd + ")")),
               (store ("pa_int", wps + "sub(" + xi + ", " + a2 + ", " + nd + ")")),
               (store ("pa_int", wps + "mul(" + xi + ", " + a2 + ", " + nd + ")")),

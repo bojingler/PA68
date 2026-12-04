@@ -1798,7 +1798,8 @@ check-opt-corpus`) checks the rewrites against all three at once; `verify` runs 
 
 **The native code** (slices X2 and X3, `AMDSYSV`): integral `+ - *`, `OVER`, `MOD`, monadic `-` and
 `ABS` of up to 64 bits are inline (`jo` to a failure only under the overflow check, otherwise
-wrap-around; shorter sizes sign extend and, under the check, prove the fit as `pa_fit_i` does;
+wrap-around; shorter sizes sign extend and, under the check, prove the fit as `pa_fit_i` does, and so does an
+integral `SHORTEN` (from 128 bits the high word against the sign of the low one: X181);
 `OVER`/`MOD` keep `pa_over`/`pa_mod`'s zero and -1 cases and skip them for a constant divisor);
 constants are immediates; comparisons, `loop-test` and `loop-more` whose only use is the following
 `brfalse` become compare-and-branch pairs, a constant `by` reduces the loop test to one comparison;

@@ -149,7 +149,11 @@ class Gen:
             rows = self.visible(lambda dd: isinstance(dd.mode, tuple) and dd.mode[0] == "ROW")
             if rows:
                 row = self.pick(rows); return "rowsum (%s[2 : %d])" % (row.name, row.mode[1]) if row.mode[1] >= 2 else "rowsum (%s)" % row.name
-        if k == 21 and self.wide: return "SHORTEN (%s MOD LENG 1000000)" % self.longint_expr(d)
+        if k == 21 and self.wide:   # (X181) at the greatest or the least INT as well, chosen by the line (no further draw)
+            e, end = self.longint_expr(d), len(self.lines) % 3
+            if end == 1: return "(SHORTEN (%s MOD LENG 1000000 + LENG (max int - 999999)) - (max int - 999999))" % e
+            if end == 2: return "(SHORTEN (%s MOD LENG 1000000 - LENG max int - LONG 1) + max int + 1)" % e
+            return "SHORTEN (%s MOD LENG 1000000)" % e
         if k == 31 and not self.no_calls:   # a C function through a formal hole (WP F): never where only deterministic routines may be called
             if self.chance(0.5): return "c_labs (%s)" % self.int_expr(d)
             return "LENG c_abs (SHORTEN (%s MOD 100000))" % self.int_expr(d)

@@ -1,0 +1,10 @@
+LONG INT big := LENG max_int + LONG 1
+INT i := 5
+i := SHORTEN big
+print ((whole (i, 0), new_line))
+big := big - LONG 1
+i := SHORTEN big
+print ((whole (i, 0), new_line))
+SHORT INT s := SHORTEN 7
+s := SHORTEN (LENG short_max_int + 1)
+print ((whole (s, 0), new_line))

@@ -2318,11 +2318,15 @@ DEF
        |: size = -2 | round_fmt (x, 4, -6, LONG 448.0)                   # FP8 E4M3 #
        |: size = -3 | round_fmt (x, 2, 0, LONG 6.0)                      # FP4 E2M1 #
        | x);
+    { (X181) an integral result in the platform word: a 128-bit word (the yield of SHORTEN of a LONG INT) is its low
+      half, and where it is not that half's value the result is narrowed, as wrap64 narrows a wider host's integer }
+    PROC word_narrowed = (Value r) LONG INT:
+      CASE r IN (LONG INT i): i, (REF Wide w): BEGIN IF NOT wide_fits_long (w) THEN narrowed := TRUE FI; long_of_wide (w) END OUT int_of (r) ESAC;
     PROC fit_as = (INT k, INT size, Value r) Value:   # a value of that kind in the representation of that size #
       IF size > 0 THEN   # 128 bits: the software word, a word that is one already as it is (it is never changed) #
         (k = mk_int OR k = mk_bits | CASE r IN (REF Wide w): r OUT boxed_wide (wide_of (r)) ESAC | r)
       ELIF size = 0 THEN   # 64-bit results on a wider host wrap; a REAL on a host with wider reals rounds to binary64 #
-        (k = mk_int | Value (wrap64 (int_of (r))) |: k = mk_bits | Value (mask_bits (bits_of (r), 64)) |: k = mk_real | Value (long_of_treal (treal_of (real_of (r)))) | r)
+        (k = mk_int | Value (wrap64 (word_narrowed (r))) |: k = mk_bits | Value (mask_bits (bits_of (r), 64)) |: k = mk_real | Value (long_of_treal (treal_of (real_of (r)))) | r)
       ELIF k = mk_int THEN Value (wrap_int (int_of (r), width_of_size (size)))
       ELIF k = mk_bits THEN Value (mask_bits (bits_of (r), width_of_size (size)))
       ELIF k = mk_real THEN Value (round_real (real_of (r), size))
@@ -3035,7 +3039,7 @@ DEF
         fail (task, "real exception", node, "real overflow in a short real"),
         fail (task, "real exception", node, "invalid real operation"),
         fail (task, "real exception", node, "real overflow"),
-        fail (task, "integral overflow", node, "the result of " + name + " does not fit its size")
+        fail (task, "integral overflow", node, "the result does not fit its size")   # (X181) the words of the compiled engines: one message for every narrowing #
       ESAC;
     # (X106) the 128-bit sizes: the software word of WIDENUM for every integral and word operation, by the position in
       wide_ops; it was a routine inside hole, whose frame held its places for every operator #

@@ -1,0 +1,17 @@
+COMMENT fail_shorten_slot_four - a checked SHORTEN computed into the slot of an identity of four bytes writes those bytes
+  alone (X181, found by its review): the slot behind it is the truth slot that D80 keeps for b, which early applies
+  before its declaration and which is FALSE until b is elaborated.  A wider store of the negative value would set
+  it, and the application that must fail would read garbage instead.  Every engine prints a -5 and fails at the
+  application of b (with --opt as well, where the identity is a value of its own) COMMENT
+PR check overflow PR
+BEGIN
+  PROC run = (INT x) VOID:
+    BEGIN PROC early = SHORT SHORT SHORT INT: b;
+          SHORT INT a = SHORTEN x;
+          print (("a ", whole (a, 0), new_line));
+          print (("early ", whole (early, 0), new_line));
+          SHORT SHORT SHORT INT b = SHORT SHORT SHORT 1;
+          print (("b ", whole (b, 0), new_line))
+    END;
+  run (- 5)
+END
