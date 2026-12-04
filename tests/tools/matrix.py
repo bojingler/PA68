@@ -20,10 +20,11 @@ import argparse, datetime, os, re, shutil, signal, subprocess, sys, time
 
 SUMMARY = [re.compile(p) for p in (r"^run: .*", r"^corpus: .*", r"^fixpoint: .*", r"^fuzz: .*", r"^math: .*", r"^golden.*", r"^opt: .*",
                                     r"^\d+ programs.*", r"^PASS .*fixpoint.*", r"^style: .*", r"^purity: .*", r"^dispatch: .*", r"^gc: .*", r"^dwarf: .*", r"^repl: .*", r"^jit: .*", r"^ffi-gen: .*", r"^ffi: .*",
-                                    r"^mod-gen: .*", r"^mod-life: .*", r"^rerun: .*", r"^septime-check: .*", r"^floor: .*")]   # (V12: the generators of module programs and the rerun check)
+                                    r"^mod-gen: .*", r"^mod-life: .*", r"^rerun: .*", r"^septime-check: .*", r"^floor: .*", r"^vecdriver: .*")]   # (V12: the generators of module programs and the rerun check)
 EXTRA = ["check-math", "check-workers", "check-diff-engines", "check-diff-native", "check-opt-corpus", "check-native-corpus",
          "check-jit-corpus", "check-fixpoint", "check-fixpoint-c", "check-fp-stage1",
-         "check-septime"]   # (M3, D99: the timing judge of separate compilation, about an hour)
+         "check-septime",   # (M3, D99: the timing judge of separate compilation, about an hour)
+         "check-vec-device"]   # (X176: the layer's backends on the machine's devices; "not tried" where none attaches)
 
 def check_targets(makefile):
     """the sub-targets of the Makefile's check target; a prerequisite written $(NAME) stands for the list `NAME := ...` gives"""

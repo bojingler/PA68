@@ -12,8 +12,10 @@ Usage: devices-check.py --build S0 [--records DIR] [--program FILE] [--nolayer F
    may leave a granule on a device: every other run's report says 0 moves, 0 host faults and 0 granules on the device.
 3. No process is left behind: every run carries a mark in its environment, and no process with the mark may live
    after it (a verification that does not end is ended at its limit).
-4. No library of a driver is opened for the words cuda and opencl (strace, where it can trace its child), and a
-   program that writes no VEC (--nolayer) attaches nothing whatever PA68_VEC says: no report, no pa68devices started.
+4. No library of a driver is opened where the list does not name its word, and the one it names is opened (strace,
+   where it can trace its child; X176a: the check runs with the drivers' doubles first on LD_LIBRARY_PATH, --fake, so
+   that no check of the repository opens a real driver), and a program that writes no VEC (--nolayer) attaches nothing
+   whatever PA68_VEC says: no report, no pa68devices started.
 5. The switches (the second part of X172c): pa68c --vec and --vec-memory refuse what the layer does not understand,
    by one table of lists (against pa68devices) and one of amounts (against the layer's report); recorded in the
    program's text, natively and through C, and only where given; the recorded default and the environment over it; the
@@ -166,7 +168,10 @@ def cases(records):
              want=(r"discards [1-9]", r"pa68 gc: domain 2: .*, 0 collections found its list not taken")),
         Case("cuda", lst="cuda", want=(r"cuda: not built in this release; nothing of it is loaded",), never=(r"device sim",)),
         Case("opencl and more", lst="cuda,opencl:gpu," + sim("m2"), env={"PA68_VEC_MEMORY": "8M"},
-             want=(r"opencl: not built in this release", r"cuda: not built in this release", r"device sim 0 \"sim m2\"")),
+             want=(r"device opencl 0 \"a fake OpenCL device\" \(gpu, uuid fafbfcfdfeff00010203040506070809, by opencl\): attached",
+                   r"cuda: not built in this release", r"device sim 0 \"sim m2\"")),
+        Case("opencl, not selected", lst="opencl:cpu", want=(r"opencl 0 \"a fake OpenCL device\": not selected by the list's selectors",),
+             never=(r"device opencl",)),
         Case("any and verify", lst="any,verify", want=(r"any: recognised; it does nothing in this release", r"verify: recognised")),
         Case("bad list", lst="frobnicate", want=(r"the list frobnicate is not understood: nothing is attached",), never=(r"device sim",)),
         Case("bad tune", lst=sim("m2"), env={"PA68_VEC_TUNE": "attach=wait,frobnicate=1"}, want=(r"PA68_VEC_TUNE: frobnicate=1 is no item of this release",)),
@@ -330,14 +335,19 @@ def strace_judge(exe, records, s0, scratch):
     probe = subprocess.run([strace, "-f", "-o", os.devnull, "true"], capture_output=True)
     if probe.returncode != 0: return "not tried (strace cannot trace its child here)"
     out = os.path.join(scratch, "strace.txt")
-    for lst in ("cuda", "opencl", "cuda:0,opencl:gpu,sim:" + os.path.join(records, "m2.rec")):
+    # (X176a) the list names a library: its library (the double's, found first) is opened and no other; else none is
+    fakes = os.environ.get("LD_LIBRARY_PATH", "")
+    for lst, opened in (("cuda", ()), ("opencl", ("libOpenCL",)), ("sim:" + os.path.join(records, "m2.rec"), ()), ("none", ()),
+                        ("cuda:0,opencl:gpu,sim:" + os.path.join(records, "m2.rec"), ("libOpenCL",))):
         env = dict(os.environ, PA68_VEC=lst, PA68_DEVICES=os.path.join(s0, "pa68devices"), PA68_VEC_CACHE="off", PA68_VEC_TUNE="attach=wait")
         p = run_limited([strace, "-f", "-e", "trace=open,openat,execve", "-o", out, exe], 120, env=env, cwd=scratch)
         trace = open(out).read() if os.path.exists(out) else ""
         if p.returncode != 0 or not trace: fail(f"strace with PA68_VEC={lst}: status {p.returncode}")
         for lib in ("libcuda", "libOpenCL", "libnvidia", "/dev/nvidia"):
-            if lib in trace: fail(f"PA68_VEC={lst}: {lib} was opened")
-    return "no library of a driver opened"
+            lines = [l for l in trace.split("\n") if lib in l and "ENOENT" not in l]
+            if lib not in opened and lines: fail(f"PA68_VEC={lst}: {lib} was opened: {lines[0][:200]!r}")
+            if lib in opened and not any(d and d in l for l in lines for d in fakes.split(":")): fail(f"PA68_VEC={lst}: the double's {lib} was not opened")
+    return "a driver's library opened (the double's) where the list names its word and only there"
 
 PROGRAMS = {}   # name: (executable, expected output), the programs of tests/vec/devices and the recursion of tests/limits
 
@@ -476,7 +486,10 @@ def main():
     ap.add_argument("--recursion", default="tests/limits/recursion_vec.a68")
     ap.add_argument("--session", default=None, help="the session whose switches are judged (the stage-0 pa68i of --build by default)")
     ap.add_argument("--session-only", action="store_true", help="judge the session's switches alone (D108: the stage-1 session)")
+    ap.add_argument("--fake", default=None, help="the drivers' doubles (LD_LIBRARY_PATH): no check opens a real driver's library")
     a = ap.parse_args()
+    if not a.fake and not a.session_only: ap.error("--fake is needed (the session's switches alone attach the sim only)")
+    if a.fake: os.environ["LD_LIBRARY_PATH"] = ":".join(os.path.abspath(d) for d in a.fake.split(":"))
     s0 = os.path.abspath(a.build); records = os.path.abspath(a.records)
     if a.session_only:
         check_session(os.path.abspath(a.session or os.path.join(s0, "pa68i")), s0, records, a.program, a.flags)

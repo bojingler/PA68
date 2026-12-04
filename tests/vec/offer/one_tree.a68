@@ -1,0 +1,11 @@
+COMMENT one_tree - (review of X176a) one sum of a row of 3000 elements in VEC storage, offered alone: the device sums it in
+  two passes of its tree (eight nodes of 375, then their roots).  It prints the sum and the sum of a copy on the heap,
+  which no device is offered: the two are the same bits COMMENT
+ACCESS ROWS, PARALLEL
+BEGIN
+  REF [] REAL a = VEC [1 : 3000] REAL;
+  FOR i TO 3000 DO a[i] := i / 7.0 OD;
+  [] REAL h = a;
+  REAL s = sum_real (a), t = sum_real (h);
+  print ((float (s, 25, 17, 4), " ", float (t, 25, 17, 4), " ", (s = t | "same" | "DIFFER"), newline))
+END

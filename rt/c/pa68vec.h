@@ -81,6 +81,12 @@ extern void pa68_gc_domain_stats(int32_t d, int64_t *out);
 #define PA_VEC_WIDEN 3        /* INT to REAL */
 #define PA_VEC_ENTIER 4       /* REAL to INT (op 1 ENTIER, 2 ROUND) */
 #define PA_VEC_SUM 21         /* the op of a sum (ROWS's codes are 1 to 12: rt/lib/rows.a68) */
+#define PA_VEC_CAP_B64 1      /* (X176a) caps_announced: binary64 native */
+#define PA_VEC_CAP_DENORMALS 2
+#define PA_VEC_CAP_DIV 4      /* binary32's quotient correctly rounded */
+#define PA_VEC_CAP_ZERO 8     /* fresh shared memory zero */
+#define PA_VEC_VERIFY32 30    /* (X176a; pa68vecverify.c only, never the layer) binary32 over [0, to): op 1 a / b, 2 a * b, 3 a * b + c, c being b read from its end */
+#define PA_VEC_ROUNDS 31      /* (X176a; pa68vecverify.c only) si rounds an element of a chain over [0, to) into r: op 1 binary64, 2 int64, 3 conversions, 4 binary32 */
 typedef struct pa_vec_launch {
   int skeleton, kind, op, checks;   /* checks: pa_native_checks (bit 2 overflow, bit 4 the real check) */
   const void *a, *b; void *r;
@@ -89,6 +95,8 @@ typedef struct pa_vec_launch {
   void *out; const void *out_src; size_t out_n;   /* (memory of its own) where the result goes behind the work, and from where */
   int64_t failed;                   /* (the device's) the first element it would not give, -1 none */
   int state;                        /* (the device's) 0 queued, 1 running, 2 ended: read with __atomic_load_n */
+  void *be;                         /* (X176a) the backend's own: a real device's events, flag word and buffers of the launch,
+                                       from the launch to the wait that sees it end (or the device's detach); the sim's none */
 } pa_vec_launch;
 /* (review of X172d, F1, F2) a launch's record and every block it reads or writes live until the device has ended it: the
    layer makes the record on the heap and, where it gives up waiting (a late launch, a copy refused behind a queued one),
@@ -150,7 +158,9 @@ typedef struct pa_vec_device {
   char item[256];                   /* the item of LIST it was attached by */
   pa_vec_record rec;
   int32_t kinds;                    /* the memory kinds that may be used: verified (or given) */
-  int32_t kinds_announced;          /* the memory kinds the backend announced at attach (the report) */
+  int32_t kinds_announced;          /* the memory kinds the backend announced at attach (the report; and no given fact exceeds them) */
+  int32_t unified_announced;        /* (X176a) memory.unified as the backend announced it at attach */
+  int32_t caps_announced;           /* (X176a) PA_VEC_CAP_*: what the backend announced at attach; a given fact never exceeds it */
   int32_t shared_zero;              /* fresh shared memory is zero: verified (or given) */
   int32_t unified, copies;          /* the device works on the host's memory; the item asked for copies (no shared memory) */
   int64_t memory_total, memory_free, granule, min_shared;
@@ -187,6 +197,11 @@ typedef struct pa_vec_backend {
 } pa_vec_backend;
 
 extern const pa_vec_backend pa_vec_sim_backend;
+extern const pa_vec_backend pa_vec_opencl_backend;   /* (X176a) pa68vec_opencl.c */
+/* (X176a) the verification and the measurement of a real device through the backend's own entries (pa68vecverify.c):
+   found gets the verified and measured keys; `detail` (or NULL) the comparison op by op, `big` a larger operand set and
+   the tree three times over (pa68devices --verify); PA_VEC_OK where it passed */
+int pa_vec_verify_device(const pa_vec_backend *be, pa_vec_device *d, pa_vec_record *found, double limit, FILE *detail, int big);
 
 /* (X172c) the layer's entries beside the allocation */
 #define PA_VEC_ITEMS 8

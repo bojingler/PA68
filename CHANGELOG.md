@@ -7,20 +7,27 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-04
 
-- **X177a**: the table of sites in its full form (V11's first part; `doc/native.md`, "Vector generators and the table of
+- **X176a**: the OpenCL backend of the layer of devices (V5; `doc/vec.md`, "The OpenCL backend"). `--vec=opencl` attaches
+  the devices of every OpenCL platform (the ICD loader loaded at run time, never linked), with buffers and copies (M0),
+  kernels in OpenCL C for the operations of `ROWS` and the sums of `PARALLEL` by the library's tree, and every
+  kernel verified bit for bit against the host's by `pa68devices` in a child of the program before it is used
+  (`pa68devices --verify ITEM` shows the comparison). A driver double (`tests/native/fakeocl.c`) tests the backend's
+  dealings with a driver on every machine; `make check-vec-device` runs the offers on the machine's devices, on demand
+  and in the nightly.
+- **X177a** `6506ceb`: the table of sites in its full form (V11's first part; `doc/native.md`, "Vector generators and the table of
   sites"). A pass after the optimiser, `VECSITES` (`src/ir/vecsites.a68`), follows the name each vector generator yields
   through slots, lent rows and known routines (summaries iterated to their fixpoint in a recursion), and finds its
   consumers (the library's offers that take the row lent, bodies of parallel loops that read it in place), its host
   writes and reads before and after them in the order of the control flow (a call keeps its own), and its escapes, over
   every copy of the site's generator; both emitters write it as format 2 of the table, `pa68ir --vec-sites` dumps it
   (`--module` too), and the layer's report describes each site from it. It places nothing yet.
-- **X178c**: the pool check of `tests/run/abandon_cancel.a68` (`check-workers`: groups left before their join) no
+- **X178c** `b9f8c05`: the pool check of `tests/run/abandon_cancel.a68` (`check-workers`: groups left before their join) no
   longer misses now and then: at four workers the idle workers took the next round's future (they take the oldest
   task) and the failing group's units were dropped unrun, so one run in five left no group. The program's user task
   now naps behind every future, its failing unit naps before it fails, and the second unit of every pair copies a
   row at its initiation, between the spawns: 26 to 45 groups left a run at four workers, 37 to 52 at 128, at least
   one on a single processor. Its output is unchanged.
-- **X178b**: the cost checks `simdcost` (in `check-simd`) and `readycost` (in `check-vec`) no longer fail beside a
+- **X178b** `f1778fe`: the cost checks `simdcost` (in `check-simd`) and `readycost` (in `check-vec`) no longer fail beside a
   validation's lanes. Their programs ran pinned to a fixed processor, which the lanes shared, and timed each case
   apart from the loop it is measured against: a sum of one element read 1.86 of what it reads alone, an operation of
   `ROWS` 20.66 elements of the loop for 15. Now they run where the tool runs, the cases of a call are timed in
@@ -28,7 +35,7 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   check takes its median over five runs. Their bounds were measured again beside a validation and with the defects
   they are for: `readycost`'s plain `plus1` 15.2 (the first form of X172d's offer 15.8 and more), `simdcost`'s row
   variable of one element 1.6 (its copy at every call reads 2.4 now, under the old bound of 2.5).
-- **X178a**: the timing judge of separate compilation (`check-septime`) moves all the code through C: every routine
+- **X178a** `45422bd`: the timing judge of separate compilation (`check-septime`) moves all the code through C: every routine
   and thunk of the program's text by 16 bytes a step, behind the head of the text and every alignment of 32 or 64
   bytes the C compiler made, the modules' code likewise, and it checks that every routine of the program has moved.
   The 3.8 % by which `mapper` compiled whole ran faster through C with `--opt` (D107) was where its hottest code lay,
@@ -37,7 +44,7 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   workloads through C are within 1.1 % either way, with `--opt` and without (`mapper` 0.998). Link-time optimisation
   of the separately compiled objects was measured and is not taken: no workload ran faster than compiled whole, two
   ran 2.9 and 3.6 % slower, and `pa68cc` took half again as long.
-- **X175a**: the IR listing (decision D109; `doc/ir.md`, "The listing"). `pa68c --ir-listing=FILE` writes the IR a
+- **X175a** `da101a2`: the IR listing (decision D109; `doc/ir.md`, "The listing"). `pa68c --ir-listing=FILE` writes the IR a
   compilation compiles into FILE beside its text (after the optimiser with `--opt`; the wrappers hand the switch on),
   `pa68ir --source` prints it: the dump of `pa68ir` line for line with every source line before the instructions made
   from it, a line shown before marked `again`, a line of another routine's text that the optimiser put there marked

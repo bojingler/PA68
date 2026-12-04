@@ -33,6 +33,9 @@ static const char help[] =
   "  --uuid UUID         the device --measure verifies\n"
   "  --limit SECONDS     the time the runtime gives --measure (a verification is ended there)\n"
   "  --show FILE         write the record file FILE in its canonical form\n"
+  "  --verify ITEM       verify every device of ITEM (one item of LIST) at a larger operand set and say op by op what\n"
+  "                      differs from the host; the status is 0 where every device passed with binary64 and nothing\n"
+  "                      differed\n"
   "  --set UUID          write the values KEY=VALUE that follow into the facts' file of that device, as given\n"
   "  --help              show this text and end\n"
   "  --version           show the version and end\n"
@@ -44,7 +47,9 @@ static const char help[] =
 
 /* a command line it does not take: one line on the standard error and the status 2, as every tool (X93) */
 static int refuse(const char *fmt, const char *a) { fprintf(stderr, "pa68devices: "); fprintf(stderr, fmt, a); fprintf(stderr, " (pa68devices --help lists the switches)\n"); return 2; }
-static const pa_vec_backend *backend_named(const char *word) { return !strcmp(word, "sim") ? &pa_vec_sim_backend : NULL; }
+static const pa_vec_backend *backend_named(const char *word) {
+  return !strcmp(word, "sim") ? &pa_vec_sim_backend : !strcmp(word, "opencl") ? &pa_vec_opencl_backend : NULL;   /* (X176a) */
+}
 
 static int facts_file(const char *uuid, char *out, size_t cap, int make_dirs) {
   const char *x = getenv("XDG_CACHE_HOME"), *h = getenv("HOME"); char dir[512];
@@ -108,6 +113,29 @@ static int measure(const char *item, const char *uuid) {
   return st == PA_VEC_OK ? 0 : 1;
 }
 
+/* (X176a) --verify ITEM: pa68vecverify.c's comparison of every device of ITEM, op by op on the standard output
+   (tests/vec/exact-check.py reads it) */
+static int verify_all(const char *item) {
+  pa_vec_device ds[8]; int nf = 0; const pa_vec_backend *be = NULL;
+  int r = attach_item(item, ds, 8, &nf, &be);
+  if (r < 0) return refuse("--verify takes one item of a list, not %s", item);
+  if (!be) { fprintf(stderr, "pa68devices: %s: not built in this release\n", item); return 1; }
+  if (nf == 0) { printf("%s: no device\n", item); return 1; }
+  int bad = 0;
+  for (int i = 0; i < nf; i++) {
+    pa_vec_device *d = &ds[i];
+    printf("[device] %s %d \"%s\"\n", d->library, d->ordinal, pa_vec_get_text(&d->rec, "name", "?")); fflush(stdout);
+    if (d->set_aside) { printf("set aside: %s\n", d->why); bad = 1; continue; }
+    pa_vec_record found;
+    int st = pa_vec_verify_device(be, d, &found, 60, stdout, 1);
+    pa_vec_write_record(stdout, &found, "[found]");
+    if (st != PA_VEC_OK || strcmp(pa_vec_get_text(&found, "binary64", ""), "native") != 0) bad = 1;
+    fflush(stdout);
+  }
+  for (int i = 0; i < nf; i++) if (be->detach) be->detach(&ds[i]);
+  return bad;
+}
+
 static int show(const char *file) {
   pa_vec_record recs[4], host; int unknown = 0;
   int n = pa_vec_read_records(file, recs, 4, &host, 1, &unknown);
@@ -165,7 +193,7 @@ static int list(const char *text) {
 }
 
 int main(int argc, char **argv) {
-  const char *measure_item = NULL, *uuid = NULL, *show_file = NULL, *set_uuid = NULL, *rest = NULL, *limit = NULL; int ended = 0;
+  const char *measure_item = NULL, *uuid = NULL, *show_file = NULL, *set_uuid = NULL, *rest = NULL, *limit = NULL, *verify_item = NULL; int ended = 0;
   char *kv[64]; int nkv = 0;
   for (int i = 1; i < argc; i++) {   /* --help and --version wherever they stand before the operands (X93) */
     if (!strcmp(argv[i], "--")) break;
@@ -177,7 +205,7 @@ int main(int argc, char **argv) {
     if (!ended && !strcmp(a, "--")) { ended = 1; continue; }
     if (!ended && a[0] == '-' && a[1]) {
       const char **slot = !strcmp(a, "--measure") ? &measure_item : !strcmp(a, "--uuid") ? &uuid : !strcmp(a, "--show") ? &show_file
-                        : !strcmp(a, "--set") ? &set_uuid : !strcmp(a, "--limit") ? &limit : NULL;
+                        : !strcmp(a, "--set") ? &set_uuid : !strcmp(a, "--limit") ? &limit : !strcmp(a, "--verify") ? &verify_item : NULL;
       if (!slot) return refuse("unknown switch %s", a);
       if (i + 1 >= argc) return refuse("the switch %s needs a value", a);
       *slot = argv[++i];
@@ -205,6 +233,7 @@ int main(int argc, char **argv) {
   if (uuid) return refuse("--uuid %s goes with --measure", uuid);
   if (limit) return refuse("--limit %s goes with --measure", limit);
   if (show_file) return show(show_file);
+  if (verify_item) return verify_all(verify_item);
   if (set_uuid) return set_values(set_uuid, kv, nkv);
   const char *l = rest ? rest : getenv("PA68_VEC");
   return list(l ? l : "none");

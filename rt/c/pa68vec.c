@@ -240,12 +240,26 @@ static void find_facts(pa_vec_device *d) {
   else if (have_path) snprintf(d->facts + l, sizeof d->facts - l, "verified now, kept in %s", path);
   else snprintf(d->facts + l, sizeof d->facts - l, "verified now, not kept (neither XDG_CACHE_HOME nor HOME)");
 }
-/* what the layer may lean on: a capability verified or given, a fact of time in any state (it changes time only) */
+/* (X176a; the review of X176b, finding 1) what the backend announced at attach, before any facts: the record as the
+   backend (or the sim's record file) gave it */
+static void announce(pa_vec_device *d) {
+  d->unified_announced = pa_vec_get_bool(&d->rec, "memory.unified", 0);
+  d->caps_announced = (!strcmp(pa_vec_get_text(&d->rec, "binary64", ""), "native") ? PA_VEC_CAP_B64 : 0)
+                    | (pa_vec_get_bool(&d->rec, "binary32.denormals", 0) ? PA_VEC_CAP_DENORMALS : 0)
+                    | (!strcmp(pa_vec_get_text(&d->rec, "binary32.div", ""), "correct") ? PA_VEC_CAP_DIV : 0)
+                    | (pa_vec_get_bool(&d->rec, "shared.zero", 0) ? PA_VEC_CAP_ZERO : 0);
+}
+/* a capability given (pa68devices --set, a record's [given]) that the backend did not announce: not taken (X176a) */
+static int given_beyond(const pa_vec_device *d, const char *key, int cap) { return pa_vec_get_state(&d->rec, key) == PA_VF_GIVEN && !(d->caps_announced & cap); }
+/* what the layer may lean on: a capability verified or given, a fact of time in any state (it changes time only); the
+   memory kinds and unified memory no further than the backend announced them, and a capability given no further either
+   (a given fact never exceeds the backend's own answer; what the verification finds stands: X176a) */
 static void derive(pa_vec_device *d) {
   int st = pa_vec_get_state(&d->rec, "memory.kinds");
-  d->kinds = st >= PA_VF_VERIFIED ? pa_vec_kinds_of(pa_vec_get_text(&d->rec, "memory.kinds", "")) : 0;
-  d->shared_zero = pa_vec_get_state(&d->rec, "shared.zero") >= PA_VF_VERIFIED && pa_vec_get_bool(&d->rec, "shared.zero", 0);
-  d->unified = pa_vec_get_bool(&d->rec, "memory.unified", 0);
+  d->kinds = (st >= PA_VF_VERIFIED ? pa_vec_kinds_of(pa_vec_get_text(&d->rec, "memory.kinds", "")) : 0) & d->kinds_announced;
+  d->shared_zero = pa_vec_get_state(&d->rec, "shared.zero") >= PA_VF_VERIFIED && pa_vec_get_bool(&d->rec, "shared.zero", 0)
+                   && !given_beyond(d, "shared.zero", PA_VEC_CAP_ZERO);
+  d->unified = pa_vec_get_bool(&d->rec, "memory.unified", 0) && d->unified_announced;
   d->memory_total = pa_vec_get_size(&d->rec, "memory.total", 0);
   d->memory_free = pa_vec_get_size(&d->rec, "memory.free", d->memory_total);
   if (d->memory_free > d->memory_total) d->memory_free = d->memory_total;
@@ -253,7 +267,9 @@ static void derive(pa_vec_device *d) {
   d->min_shared = pa_vec_get_size(&d->rec, "shared.min_shared", d->granule);
 }
 
-static const pa_vec_backend *backend_named(const char *word) { return !strcmp(word, "sim") ? &pa_vec_sim_backend : NULL; }
+static const pa_vec_backend *backend_named(const char *word) {
+  return !strcmp(word, "sim") ? &pa_vec_sim_backend : !strcmp(word, "opencl") ? &pa_vec_opencl_backend : NULL;   /* (X176a) */
+}
 static void *attach_main(void *arg) {
   (void)arg;
   pa_vec_item items[PA_VEC_ITEMS]; int n = pa_vec_parse_list(list_text, items, PA_VEC_ITEMS);
@@ -295,6 +311,7 @@ static void *attach_main(void *arg) {
       pa_vec_set(&t->rec, pa_vec_key_index("pa68.version"), PA68_VERSION, PA_VF_ASKED);
       t->copies = has_sel(it, "copies");
       t->kinds_announced = pa_vec_kinds_of(pa_vec_get_text(&t->rec, "memory.kinds", ""));
+      announce(t);
       backend_of[ndevices++] = be;
       if (!t->set_aside) find_facts(t);
       derive(t);
@@ -495,9 +512,12 @@ static void set_aside(int i, const char *why) {
 }
 static int exact_for(const pa_vec_device *d, int kind, int op) {   /* by what is verified (or given) */
   if (kind == PA_VEC_INT) return 1;
-  int native = pa_vec_get_state(&d->rec, "binary64") >= PA_VF_VERIFIED && !strcmp(pa_vec_get_text(&d->rec, "binary64", ""), "native");
-  int denormals = pa_vec_get_state(&d->rec, "binary32.denormals") >= PA_VF_VERIFIED && pa_vec_get_bool(&d->rec, "binary32.denormals", 0);
-  int div = pa_vec_get_state(&d->rec, "binary32.div") >= PA_VF_VERIFIED && !strcmp(pa_vec_get_text(&d->rec, "binary32.div", ""), "correct");
+  int native = pa_vec_get_state(&d->rec, "binary64") >= PA_VF_VERIFIED && !strcmp(pa_vec_get_text(&d->rec, "binary64", ""), "native")
+               && !given_beyond(d, "binary64", PA_VEC_CAP_B64);   /* (X176a: a given fact no further than announced) */
+  int denormals = pa_vec_get_state(&d->rec, "binary32.denormals") >= PA_VF_VERIFIED && pa_vec_get_bool(&d->rec, "binary32.denormals", 0)
+                  && !given_beyond(d, "binary32.denormals", PA_VEC_CAP_DENORMALS);
+  int div = pa_vec_get_state(&d->rec, "binary32.div") >= PA_VF_VERIFIED && !strcmp(pa_vec_get_text(&d->rec, "binary32.div", ""), "correct")
+            && !given_beyond(d, "binary32.div", PA_VEC_CAP_DIV);
   if (kind == PA_VEC_WIDEN) return native;                  /* (an integer widened is never below the normal range) */
   return native && denormals && ((op != 4 && op != 9) || div);
 }

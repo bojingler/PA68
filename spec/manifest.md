@@ -542,6 +542,7 @@ fails with `implementation`.
 | GNU Algol 68 (GCC ≥ 17) | compiles stage 0 only | bootstrap only |
 | Algol 68 Genie | test oracle for transput, formats and `PAR` | development only, never a runtime dependency |
 | external devices | standard input, output and error as text channels; files by path; no other devices | fixed |
+| the drivers' libraries of attached devices (`libOpenCL.so.1` and the vendors' installable client drivers; companion V, `spec/vec.md` §8) | loaded at run time where a list of devices names them (`--vec`, `PA68_VEC`), never linked | from 0.5.0 |
 
 A compiled program depends at run time only on `libc` (with `libm`) and the PA/68 runtime.
 

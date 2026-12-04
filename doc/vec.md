@@ -4,8 +4,8 @@
 `HEAP` means. What a device adds changes time only. This document says what release 0.4.0 builds of it: the layer of
 devices, the simulated devices it is tested with, the tool `pa68devices`, and where a program's `VEC` storage lies. The
 collector's side (its domains) is in `doc/native.md`, "The collector's domains"; the table of sites the compiler writes
-for every vector generator in `doc/native.md`, "Vector generators and the table of sites". No real device is attached
-in 0.4.0: the words `cuda` and `opencl` are recognised and load nothing.
+for every vector generator in `doc/native.md`, "Vector generators and the table of sites". Release 0.5.0 attaches
+real devices: OpenCL's (X176a, "The OpenCL backend"); the word `cuda` is recognised and loads nothing yet.
 
 ## What a program sees
 
@@ -20,7 +20,7 @@ whatever `PA68_VEC` says, and starts no thread for devices. The reference interp
 ## Attaching
 
 A list of devices is `none`, or items separated by commas: `sim:FILE` (the simulated devices of a record file),
-`cuda`, `opencl`, each with selectors behind colons, and the words `any` and `verify` (recognised; they do nothing in
+`opencl` (OpenCL's devices), `cuda` (recognised; nothing is loaded), each with selectors behind colons, and the words `any` and `verify` (recognised; they do nothing in
 this release). A selector is an ordinal (digits: the device's place in its library, for the sim in its file), `gpu`,
 `cpu` or `accelerator` (its kind), eight hex digits or more (a prefix of its UUID, dashes not counted), `copies` (its
 own memory only, no shared memory), `hmm` (recognised; this release reaches no host pages from a device), or anything
@@ -158,9 +158,117 @@ device's shared memory that holds more than its budget and has taken a block sin
 collection (the collector's trigger 2). Storage that lies on a device comes home before a C function is called (see
 the simulated device): native code asks the word `pa_vec_away` before the call.
 
+## The OpenCL backend
+
+`opencl` attaches OpenCL's devices (`rt/c/pa68vec_opencl.c`, release 0.5.0). The backend loads `libOpenCL.so.1` (the ICD
+loader, which finds every vendor's library by its `.icd` file) through the system layer, only where the list names the
+word; the entries it calls are declared in the file from the OpenCL specification (no header of Khronos's or of a
+vendor's). Attaching asks every device of every platform for its record: its name, vendor and kind, its UUID
+(`cl_khr_device_uuid`; a device without one gets one made of its name, its driver and its place), the PCI address
+(NVIDIA's query), the OpenCL C version, the formats as their configuration bits announce them, its memory and its
+limits; it makes a context and two in-order queues of its own (the launches' and the transfers') and builds the program (the kernels' text of
+`rt/c/pa68vec_kernels.c` with its options). No kernel runs at attach: the kernels run first in `pa68devices`, in a
+child of the program with a time limit (below). A device without `cl_khr_fp64`, or whose program does not build, is
+set aside. Building the program took 131 ms the first time on the machine and 3 to 9 ms later (NVIDIA's OpenCL keeps
+its own cache: the layer keeps none).
+
+Memory: the device's own (M0), buffers with copies around each computation; NVIDIA's OpenCL offers nothing else (its
+coarse buffers are copies the library keeps). OpenCL tells no free memory: the budget's default is taken from the
+total. A buffer the driver refuses (at `clCreateBuffer`, beyond the largest allocation, or at the first kernel that
+uses it, as NVIDIA's does beyond the device's memory) is memory refused: the work goes to the host and the device
+stays.
+
+The kernels (`rt/c/pa68vec_kernels.c`, OpenCL C 1.2) compute what the runtime's host kernels compute, bit for bit:
+`ROWS`'s operations on `REAL` and `INT` rows, `WIDEN`, `ENTIER`, `ROUND`, and `PARALLEL`'s sums by the library's tree.
+The rules that make them so, each named in the file where a defect would break it: `#pragma OPENCL FP_CONTRACT OFF` in
+every text (no product followed by a sum is fused), the option `-cl-fp32-correctly-rounded-divide-sqrt` and no other,
+integers in unsigned forms (they wrap) with the host kernels' tests of overflow, and the tree formed by no other
+association (a work-group sums a node of at most 512 elements, its bottom one element or two an entry, its levels
+pairwise in local memory, every value read before a barrier and written behind it; the roots, a complete tree, by the
+same kernel again). An element the device would not give (a NaN always, whose bits are the device's; a result that is
+not finite under the real check; an integer that leaves the integers under the check of overflow; an `ENTIER` or a
+`ROUND` beyond the integers) raises the launch's flag word, and the library's own text does the computation.
+
+A launch fills the flag word (behind the last copy to the device, by its event), queues the kernels and behind them, on
+its queue, reads of the flag word and of a result of memory of its own into pinned staging (buffers of
+`CL_MEM_ALLOC_HOST_PTR` the device maps once and keeps; one is in use from its launch to the wait that has seen its reads
+end). The wait polls the last read's event (spinning for 300 microseconds, then sleeping, the sleeps doubling from 20
+microseconds to a millisecond, never beyond the limit the layer gives), reads the status of every command of the launch
+(an error of a pass that is not the last is the launch's: OpenCL leaves what follows a failed command to the
+implementation), and takes the flag and the result from the staging. NVIDIA's OpenCL does a transfer between a buffer and
+the program's (pageable) memory within its call, behind everything its queue holds: such a read queued with the launch
+would hold the launch's call, and one queued at the wait on the launches' queue would wait for another offer's kernel
+queued behind it; a read into pinned memory is queued and returns. Where no staging can be had (64 buffers in use, or the
+driver refuses one), the reads go on a second queue of the device's own, the transfer queue, once the launch's end has been
+seen, by reads that do not block, whose last event the wait polls within what is left of the limit. The copies to the
+device go on the transfer queue too (on the 4090 a copy of 64 MiB from the program's memory returns from its call in a
+millisecond there while another offer's kernel runs). NVIDIA's release of a buffer waits for every kernel the context
+runs, from whatever queue (on the 4090 a launch's flag word released at its wait took all of another offer's 0.84 s
+kernel): the buffers the backend no longer needs (a launch's flag word, a tree's roots, memory of its own the layer frees)
+wait in a list and are released when the last kernel, copy and read queued have been seen ended, at the next allocation,
+launch or look at the whole queue. A look at the whole queue (the layer's reap) asks the events of the last kernel, copy
+and read queued, never a new marker (NVIDIA's markers are not seen ended for a long while), and is not counted late. On
+the RTX 4090 a launch over one element and its wait, a result's copy included, take 18 microseconds (45 where the reads
+go behind the end on the transfer queue). What the driver answers: success; memory refused (`-4`, `-5`, `-6`,
+`-61`), and the device stays; any other error, and the device is set aside (nothing is lost: the host holds every
+value); a launch not ended within `launch_limit`, and the device is set aside. A device releases its queues, program
+and context only where it never ran nor copied anything (one not selected, or reached twice): a release waits for its
+queue, and at the program's end what the process holds goes with it (spec 8.9). The arguments of a launch and its enqueue are held together by a lock of the device's
+(`clSetKernelArg` is not safe between threads on one kernel).
+
+Its verification (`rt/c/pa68vecverify.c`, one routine for every real backend, run by `pa68devices` through the
+backend's own entries, so that what is verified is what the layer will use): a copy there and back (M0); every element
+function over 65 536 elements of every class of value (zeros of both signs, subnormal and normal values, the ends of
+the ranges, infinities, NaNs, halfway cases, the integers' ends) against the host kernels, bit for bit (a NaN as a
+NaN); the tree at 95 lengths around every boundary of its nodes with values of unlike magnitude, where another tree
+gives other bits; the flag (an infinity under the real check and without it, a NaN, an overflow under its check and
+without it, each integral operation's overflow, the first overflow of a sum in each pass of trees of two and three
+passes, an infinity in a sum's last pass, `ENTIER` beyond the integers); and binary32 (a quotient, a product below the normal range, a product
+followed by a sum), which is how a dropped option or contraction shows, no element function of this release being
+binary32. `pa68devices --verify` adds a map beyond the grid's limit (2^24 + 3 elements, every
+thread taking a second turn) and a tree of four passes (2^27 + 1 elements), 0.4 and 2 GB: not in the verification of
+the program's child, which keeps to a small storage. It finds `binary64 = native` where every real kernel agreed, the binary32 keys, M0, and passes or fails (an
+integral kernel or a flag that disagrees fails the device). It measures the launch's latency (one element), the
+copies, the device's bandwidth and the rates of binary64, int64, conversions and binary32 by rounds of a chain. On
+the 4090 it takes 0.6 s and finds every kernel exact; it measured 18 µs a launch, 12.6 GB/s each way, 812 GB/s on the
+device. The backend's version names its program (a hash of the text and its options): facts verified with other
+kernels are not taken.
+
+What an offer costs through OpenCL on the 4090 (natively, `offload=always`, a call of `sum_real` or of `a + b` on `VEC`
+rows of n elements, microseconds a call against the host's kernels with nothing attached, one worker;
+plan/scratch/x176/bench.py):
+
+| n | `sum_real`, host | through OpenCL | `a + b`, host | through OpenCL |
+|---|---|---|---|---|
+| 1 000 | 0.3 | 83 | 0.3 | 100 |
+| 100 000 | 21 | 177 | 29 | 451 |
+| 1 000 000 | 207 | 1 023 | 757 | 2 997 |
+| 10 000 000 | 6 543 | 8 366 | 6 827 | 26 432 |
+
+No offer of this release pays on this machine through OpenCL: the operands cross the bus at 12.6 GB/s for one
+operation an element, where one of the host's cores alone reads its memory at about 47 GB/s (the concept's table 2
+said so, P3). The
+cost model (`offload=model`), given the host's rates, sends none of them there; what pays on such a device is work of
+many operations an element (the device emitters' bodies, 0.6.0) or rows that stay in a device's memory (CUDA's managed
+memory with the scheduler).
+
+`tests/native/fakeocl.c` is a driver double of OpenCL, a `libOpenCL.so.1` of the tests' own found first through
+`LD_LIBRARY_PATH`: it answers as the specification says, with one device whose memory is the host's, computes each
+kernel by name with a model of it, does a transfer of the program's memory within its call behind what its queue holds
+and queues one into pinned memory (as NVIDIA's OpenCL does), keeps every buffer it handed out and aborts with "STRICT"
+where a kernel is given anything else, a buffer is made over the host's own memory (a device given the program's own
+memory: HMM), a buffer is released while a command of the context has not been seen ended (NVIDIA's release waits for
+every kernel the context runs) or the program's memory is transferred on a queue whose kernel has not (NVIDIA's transfer
+waits for it within the call), and does what a real
+driver does now and then (`PA68_FAKE_DRIVER`: no device, no binary64, a program that does not build, refused memory,
+the `-4` at a first kernel, one command that fails alone, one that never ends, events seen ended only 2 ms after their
+commands, wrong arithmetic for the verification to find). It also does what NVIDIA's OpenCL does without the pragma or the
+option (fused, divided by a reciprocal). So the backend's dealings with a driver are tested on every machine; the
+kernels' own text only on a device.
+
 ## The simulated device
 
-The sim (`rt/c/pa68vec_sim.c`) is the only device of this release and the test device of every later one. Its rule:
+The sim (`rt/c/pa68vec_sim.c`) is the test device of every release. Its rule:
 wherever its record says that a real device would behave otherwise than the host, it does, so that a layer that
 ignores the record gives wrong values, loses them or waits.
 
@@ -209,7 +317,13 @@ otherwise). The sim's version is 2: facts kept by version 1 lack the formats and
 of their files. `--measure ITEM --uuid UUID [--limit SECONDS]` verifies a device for the runtime and writes its record
 to the standard output and to its facts' file (not under `PA68_VEC_CACHE=off`); it ends with 1 where the verification
 fails. `--show FILE` writes a record file in its canonical form. `--set UUID KEY=VALUE...` writes values into a
-device's facts' file as given (`shared.min_shared=1M`; the sim's own keys are refused). `--help`, `--version`, a lone
+device's facts' file as given (`shared.min_shared=1M`; the sim's own keys are refused): the layer takes a given
+capability (the memory kinds, unified memory, binary64, binary32's denormals and quotient, fresh shared memory zero) no
+further than the backend announced it, so that no value a user gives hands a device the program's own memory (X176a).
+`--verify ITEM` verifies every
+device of an item of a real library at a larger operand set (2^20 elements an operation, the tree three times over)
+and writes the comparison op by op and the facts it found; it ends with 0 where every device passed with binary64 and
+nothing differed. `--help`, `--version`, a lone
 `--`; any other switch, a switch without its value and a list that is none end it with status 2. It is installed
 beside the other tools.
 
@@ -219,8 +333,9 @@ beside the other tools.
 output): the list and where it came from; what was noted (words not built, selectors, items not understood, devices
 not selected, a device reached twice); for each device whether it was attached or set aside and why, where its facts
 came from, its memory and the kinds it announced and that may be used, its budget and its domain or why it has none,
-and the sim's counts (arenas, fills, discards, moves, host faults, the granules on the device at the end, buffers,
-copies, launches and the modelled time); the word that counts the granules on devices; what became of the offers
+and the backend's counts (the sim's: arenas, fills, discards, moves, host faults, the granules on the device at the
+end, buffers, copies, launches and the modelled time; OpenCL's: the program's build, launches, those with an element
+the device would not give, copies, refusals, failures, late launches); the word that counts the granules on devices; what became of the offers
 (done on a device, and why not: no operand in `VEC` storage, no device does it exactly, beyond the budget, the model
 chose the host, a rate not known, an element the device would not give, memory refused, a device failed, did not end,
 was lost) and how many each device did; the collections that ran while an offer waited and those a domain over its
@@ -256,5 +371,11 @@ runtime's; `tests/repl/vecsim` keeps `VEC` rows across the inputs of a session; 
 programs of `tests/vec/offer` natively and through C, with and without `--opt`, under the records of the offer and the
 tuning items: every output (and every failure) is the reference interpreter's, and the report says where the work went.
 `tests/gc/vec_offer.a68` offers from the bodies of a parallel loop and a future under the collector's stress and poison
-at 1, 4 and 128 workers; `tests/effects/lend_formula.a68` pins which operands are lent to an operator;
+at 1, 4 and 128 workers; `tests/tools/vecdriver-check.py` runs the offer programs with `opencl` attached through the
+driver double (in `make check-vec`, on every machine: `pa68devices --verify` passes, and finds `binary64 = none` where the
+double's arithmetic is wrong; every output the reference interpreter's under each injection, and the report says where
+the work went) and on the machine's devices (`make check-vec-device`, on demand and in the nightly, never in a
+validation: a check must not depend on a GPU driver that one bad call can hang; "not tried" where nothing attaches),
+and `devices-check.py` runs with the doubles first on `LD_LIBRARY_PATH`, so that no check of the repository opens a
+real driver's library; `tests/effects/lend_formula.a68` pins which operands are lent to an operator;
 `tests/tools/readycost-check.py` bounds what an operation and a sum cost with nothing attached.

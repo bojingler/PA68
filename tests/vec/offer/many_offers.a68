@@ -1,0 +1,16 @@
+COMMENT many_offers - (review of X176a) offers from 24 bodies of a parallel loop and two futures at once, each a map and a
+  sum of rows in VEC storage: the bodies' work goes to one device at the same moments.  What it prints is the host's,
+  whatever the device does COMMENT
+ACCESS ROWS, PARALLEL
+BEGIN
+  INT n = 3000;
+  REF [] REAL p = VEC [1 : n] REAL, q = VEC [1 : n] REAL;
+  FOR i TO n DO p[i] := i / 3.0; q[i] := 1.0 / (i + 2) OD;
+  [] REAL base = p + q;
+  FUT REAL early = ASYNC (sum_real (base * 2.0));
+  FUT REAL late = ASYNC (sum_real (base - 1.0));
+  [] REAL got = DPAR FOR j TO 24 DO sum_real (base * (j / 4.0)) OD;
+  REAL total := 0.0;
+  FOR j TO 24 DO total := total + got[j] OD;
+  print ((float (total, 25, 17, 4), " ", float (AWAIT early, 25, 17, 4), " ", float (AWAIT late, 25, 17, 4), newline))
+END

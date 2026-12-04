@@ -1,0 +1,10 @@
+COMMENT end_late - (review of X176a) a future makes a row in VEC storage and offers its sum, and the program ends soon after
+  without awaiting it: where the device does not end that launch, the program's end must not wait for it.  It prints
+  one line and ends with status 0 COMMENT
+ACCESS PARALLEL
+BEGIN
+  FUT REAL never = ASYNC (REF [] REAL q = VEC [1 : 3000] REAL; FOR i TO 3000 DO q[i] := i OD; sum_real (q));
+  INT t := 0;
+  FOR i TO 3000000 DO t := t + i MOD 7 OD;
+  print ((whole (t, 0), newline))
+END

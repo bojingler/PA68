@@ -1,0 +1,197 @@
+#!/usr/bin/env python3
+"""vecdriver-check.py: the layer's real backends (X176; plan/x176_design.md 7), through a driver double or on a device.
+
+Usage: vecdriver-check.py --build S0 --library opencl (--fake DIR | --device) [--programs DIR] [--jobs N] [--only TEXT]
+
+Every program of DIR (tests/vec/offer) is compiled natively and through C, each with and without --opt, and run with
+PA68_VEC=LIBRARY under the configurations below, attached before the program runs (attach=wait); every run must give
+the program's .out (and .diag and .status where it has them): a device gives what the host gives, bit for bit, or the
+host does the work.  The layer's report (PA68_VEC_VERBOSE=1) must say where the work went (the lines a configuration
+names, not the lines it forbids), and name the device the configuration means.
+
+--fake DIR: the driver double of the library (tests/native/fakeocl.c built as DIR/libOpenCL.so.1), found first through
+LD_LIBRARY_PATH; the configurations inject what a real driver does now and then (PA68_FAKE_DRIVER: no device, no
+binary64, a program that does not build, refused memory, the -4 at a first kernel, a broken launch, a launch that never
+ends, wrong arithmetic that the verification must find).  A configuration whose injection is meant for the program's
+calls reads the device's facts from a facts' directory verified before without it (as a program reads them after its
+first run), so that the verification in the child does not meet the injection; one whose injection is meant for the
+verification has no facts' file (PA68_VEC_CACHE=off).  Also: pa68devices --verify through the double passes, and under
+`arith` finds binary64 = none.
+--device: the library on the machine's devices (check-vec-device, on demand and in the nightly); "not tried" where
+pa68devices finds none.  Only the configurations without injection run there.
+"""
+import argparse, os, re, shutil, subprocess, sys, tempfile, threading
+from concurrent.futures import ThreadPoolExecutor
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from limited import run_limited
+
+threading.stack_size(1 << 20)
+failures = []; lock = threading.Lock()
+def fail(what):
+    with lock: failures.append(what)
+
+class Config:
+    def __init__(self, name, programs, tune="always", fake=None, facts=True, env=None, want=None, never=None, paths=("native", "c"), device=True, named=True):
+        self.name, self.programs, self.tune, self.fake, self.facts, self.env, self.named = name, programs, tune, fake, facts, env or {}, named
+        self.want, self.never, self.paths, self.device = want or {}, never or {}, paths, device
+
+DONE = r"offers \d+:.* [1-9]\d* done on a device"
+TASKS = "../../gc/vec_offer"   # (tests/gc/vec_offer.a68: offers from the bodies of a parallel loop and a future at once)
+ALL = ["ops", "noreal", "fail_overflow", "fail_division", "fail_sum", "fail_late", "model", "notvec", "rewrite", "par", "home_offer", "tree"]
+def configs(lib):
+    used = rf"pa68 vec:   {lib}: program built in [0-9.]+ ms; launches [1-9]"
+    return [
+        Config("always", ALL, want={"any": [DONE, used]}, never={"any": [r"a device failed", r"set aside: ", r"memory refused"]}),
+        Config("never", ["ops", "model"], tune="never", want={"any": [r"\d+ offload=never"]}, never={"any": [r"done on a device"]}),
+        Config("always, under stress, 4 workers", ["ops", "par", "rewrite", "fail_division", "tree"], env={"PA68_GC": "stress,poison", "PA68_WORKERS": "4"},
+               want={"any": [DONE]}, never={"any": [r"set aside: ", r"a device failed"]}),
+        Config("always, 128 workers", ["par", "tree"], env={"PA68_WORKERS": "128"}, want={"any": [DONE]}, paths=("native",)),
+        Config("offers from many tasks, 4 workers", [TASKS], env={"PA68_GC": "stress,poison", "PA68_WORKERS": "4"}, want={"any": [DONE]}, paths=("native",)),
+        Config("offers from many tasks, 128 workers", [TASKS], env={"PA68_GC": "stress,poison", "PA68_WORKERS": "128"}, want={"any": [DONE]}, paths=("native",)),
+        # (the driver double's injections: what a real driver does now and then)
+        Config("no device", ["ops"], fake="no_device", facts=False, want={"any": [rf"{lib}:: no device"]}, never={"any": [r"done on a device"]}, device=False),
+        Config("no binary64", ["ops"], fake="no_fp64", facts=False, want={"any": [r"set aside: it has no binary64"]}, never={"any": [r"done on a device"]}, device=False),
+        Config("its program does not build", ["ops"], fake="build_fail", facts=False, want={"any": [r"set aside: its program did not build"]},
+               never={"any": [r"done on a device"]}, device=False),
+        Config("wrong arithmetic, verified", ["ops"], fake="arith", facts=False, want={"any": [r"\d+ no device does it exactly", DONE]}, device=False),
+        Config("memory refused", ["ops"], fake="alloc:3", want={"any": [r"1 memory refused;", DONE]}, never={"any": [r"set aside: "]}, device=False),
+        Config("the first kernel refused", ["ops"], fake="first_kernel:2", want={"any": [r"1 memory refused;", DONE]}, never={"any": [r"set aside: "]}, device=False),
+        Config("a launch broken", ["ops"], fake="broken:2", want={"any": [r"1 a device failed;", r"set aside: a computation failed on it"]}, device=False),
+        Config("a launch that never ends", ["ops", "par"], tune="always,launch_limit=0.5", fake="late:2", env={"PA68_WORKERS": "4"},
+               want={"any": [r"1 a device did not end in time;", r"set aside: a computation of \d+ elements did not end within 0.5 s"]}, device=False),
+        Config("a verification that never ends", ["ops"], tune="always,probe_limit=2", fake="late:1", facts=False,
+               want={"any": [r"set aside: its verification did not end within 2 s"]}, never={"any": [r"done on a device"]}, device=False),
+        # (the review of X176a) concurrent offers behind a launch that never ends (F1), a pass of a tree that fails alone (F2), the
+        # program's end behind a busy device (F3), events seen ended late (F5); (of X176b, finding 1) facts given beyond the device's
+        Config("many offers behind a launch that never ends, 4 workers", ["many_offers"], tune="always,launch_limit=0.5", fake="late:3", env={"PA68_WORKERS": "4"},
+               want={"any": [r"set aside: a computation of \d+ elements did not end"]}, device=False),
+        Config("many offers behind a launch that never ends, 128 workers", ["many_offers"], tune="always,launch_limit=0.5", fake="late:3", env={"PA68_WORKERS": "128"},
+               want={"any": [r"set aside: a computation of \d+ elements did not end"]}, device=False, paths=("native",)),
+        Config("a pass of a tree fails alone", ["one_tree"], fake="broken:1", want={"any": [r"1 a device failed;", r"set aside: a computation failed on it"]}, device=False),
+        Config("the program ends behind a launch that never ends", ["end_late"], fake="late:1", device=False),
+        Config("events seen ended late", ["reap_late"], fake="lazy,first_kernel:1", want={"any": [r"launches kept with their storage after the offer stopped waiting: 1, given back: 1\b"]}, device=False),
+        # (the rerun of the review of X176a, F1) a buffer released while a command of the context is not seen ended, and a
+        # transfer of the program's memory on a queue whose kernel is not (the double's lazy events: NVIDIA's release and such
+        # a transfer wait for the kernels), are violations of the double
+        Config("releases behind commands seen ended late, 4 workers", ["many_offers", "one_tree", "par", "tree"], fake="lazy", env={"PA68_WORKERS": "4"},
+               want={"any": [DONE]}, never={"any": [r"set aside: ", r"a device failed"]}, device=False),
+        Config("offers from many tasks behind commands seen ended late, 4 workers", [TASKS], fake="lazy", env={"PA68_WORKERS": "4"},
+               want={"any": [DONE]}, never={"any": [r"set aside: ", r"a device failed"]}, device=False, paths=("native",)),
+        Config("a given memory.unified", ["ops"], env={"XDG_CACHE_HOME": "@FACTS:unified@"}, want={"any": [DONE, r"unified: no"]}, device=False),
+        Config("given memory kinds beyond the device's", ["ops"], env={"XDG_CACHE_HOME": "@FACTS:kinds@"}, want={"any": [r"usable M0;"]}, device=False),
+    ]
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--build", required=True); ap.add_argument("--library", required=True, choices=("opencl",))
+    g = ap.add_mutually_exclusive_group(required=True); g.add_argument("--fake"); g.add_argument("--device", action="store_true")
+    ap.add_argument("--programs", default="tests/vec/offer")
+    ap.add_argument("--flags", default="--standard rt/prelude/standard.a68"); ap.add_argument("--gnu", default="rt/prelude/ga68compat.a68")
+    ap.add_argument("--jobs", type=int, default=8); ap.add_argument("--only", default=None)
+    a = ap.parse_args()
+    s0 = os.path.abspath(a.build); progs = os.path.abspath(a.programs); lib = a.library
+    devices = os.path.join(s0, "pa68devices")
+    scratch = tempfile.mkdtemp(prefix="vecdriver-check.", dir=os.environ.get("TMPDIR"))
+    base = {k: v for k, v in os.environ.items() if not k.startswith("PA68_") and k != "LD_LIBRARY_PATH"}
+    if a.fake:
+        fake = os.path.abspath(a.fake)
+        base["LD_LIBRARY_PATH"] = fake
+        if not os.path.exists(os.path.join(fake, "libOpenCL.so.1")): print(f"vecdriver: no double in {fake}"); return 1
+    # the devices: their names and UUIDs (none on a machine without them: not tried)
+    p = run_limited([devices, lib], 120, env=base)
+    uuids = re.findall(r"^uuid = ([0-9a-f]{32})", p.stdout, re.M); name = re.search(r"^name = (.*) \[", p.stdout, re.M)
+    if a.device and not uuids:
+        print(f"vecdriver: {lib}: not tried (no device attaches here: {p.stdout.strip()[:200]!r})"); shutil.rmtree(scratch, ignore_errors=True); return 0
+    if not uuids: print(f"vecdriver: the double finds no device: {p.stdout[-300:]!r} {p.stderr[-300:]!r}"); return 1
+    device_name = name.group(1) if name else "?"
+    if a.fake and device_name != "a fake OpenCL device": fail(f"the device is {device_name!r}, not the double's")
+    # the verification op by op: passes; under `arith` it finds binary64 = none
+    v = run_limited([devices, "--verify", lib], 900, env=base)
+    if v.returncode != 0 or "the verification passed: binary64 native" not in v.stdout or re.search(r": [1-9]\d* of \d+ (lengths )?.*differ", v.stdout):
+        fail(f"pa68devices --verify {lib}: status {v.returncode}: {v.stdout[-600:]!r}")
+    for key in ("binary64 = native", "binary32.div = correct", "binary32.contract = no", "binary32.denormals = yes", "memory.kinds = M0"):
+        if f"{key} [verified]" not in v.stdout: fail(f"pa68devices --verify {lib}: no {key} [verified]")
+    if a.fake:
+        v = run_limited([devices, "--verify", lib], 900, env=dict(base, PA68_FAKE_DRIVER="arith"))
+        if v.returncode == 0 or "binary64 = none [verified]" not in v.stdout: fail(f"pa68devices --verify {lib} under arith: status {v.returncode}: {v.stdout[-400:]!r}")
+    # the facts, verified once without injection
+    facts = os.path.join(scratch, "facts")
+    m = run_limited([devices, "--measure", lib, "--uuid", uuids[0], "--limit", "60"], 120, env=dict(base, XDG_CACHE_HOME=facts))
+    if m.returncode != 0: fail(f"pa68devices --measure {lib}: status {m.returncode}: {m.stdout[-300:]!r} {m.stderr[-300:]!r}")
+    # (the reviews of X176a and X176b, finding 1) facts' directories whose files give what the device never announced; each run
+    # of a configuration that names one takes a copy of its own (@FACTS:tag@)
+    def facts_variant(tag, pairs):
+        if not os.path.isdir(facts): fail(f"facts_{tag}: no facts' directory to copy (its measurement failed)"); return
+        dst = os.path.join(scratch, "facts_" + tag); shutil.copytree(facts, dst)
+        dev = os.path.join(dst, "pa68", "devices")
+        for f in os.listdir(dev):
+            if not re.fullmatch(r"[0-9a-f]{32}(-\w+)?\.record", f): continue
+            p = os.path.join(dev, f); text = open(p).read()
+            for pattern, repl in pairs:
+                text, k = re.subn(pattern, repl, text, flags=re.M)
+                if k != 1: fail(f"facts_{tag}: no line {pattern!r} in {f}")
+            open(p, "w").write(text)
+    facts_variant("unified", [(r"^memory\.unified = .*$", "memory.unified = yes [given]")])
+    facts_variant("kinds", [(r"^memory\.kinds = .*$", "memory.kinds = M0,M2 [given]")])
+    names = sorted(f[:-4] for f in os.listdir(progs) if f.endswith(".a68"))
+    exes = {}
+    def compile_one(job):
+        n, path, opt = job
+        src = os.path.join(progs, n + ".a68")
+        extra = open(os.path.join(progs, n + ".flags")).read().split() if os.path.exists(os.path.join(progs, n + ".flags")) else []
+        exe = os.path.join(scratch, f"{os.path.basename(n)}.{path}{'.opt' if opt else ''}")
+        q = run_limited([os.path.join(s0, "pa68nc" if path == "native" else "pa68cc")] + a.flags.split() + ["--gnu", "--standard", a.gnu] + extra + (["--opt"] if opt else []) + [src, "-o", exe], 900)
+        if q.returncode != 0: fail(f"{n} ({path}{' --opt' if opt else ''}): the compilation ended with {q.returncode}: {q.stderr[-300:]!r}")
+        else: exes[job] = exe
+    cs = [c for c in configs(lib) if (not a.only or a.only in c.name) and (a.fake or c.device)]
+    wanted = sorted({n for c in cs for n in c.programs})
+    jobs = [(n, path, opt) for n in wanted for path in ("native", "c") for opt in (False, True)]
+    with ThreadPoolExecutor(max_workers=a.jobs) as pool: list(pool.map(compile_one, jobs))
+    runs = [(c, n, path, opt) for c in cs for n in c.programs for path in c.paths for opt in (False, True)]
+    for c in cs:
+        for n in c.programs: assert n in names or "/" in n, n
+    def run_one(r):
+        c, n, path, opt = r
+        exe = exes.get((n, path, opt))
+        if not exe: return
+        where = f"{c.name}: {n} ({path}{' --opt' if opt else ''})"
+        env = dict(base)
+        env.update({"PA68_VEC": lib, "PA68_VEC_TUNE": "attach=wait,offload=" + c.tune, "PA68_VEC_VERBOSE": "1", "PA68_DEVICES": devices})
+        if c.facts: env["XDG_CACHE_HOME"] = facts
+        else: env["PA68_VEC_CACHE"] = "off"
+        if c.fake: env["PA68_FAKE_DRIVER"] = c.fake
+        env.update(c.env)
+        run_dir = tempfile.mkdtemp(dir=scratch)
+        for k, v in c.env.items():   # (a facts' directory of the run's own, copied from a prepared one; another double beside --fake's)
+            m = re.fullmatch(r"@FACTS:(\w+)@", v)
+            if m: shutil.copytree(os.path.join(scratch, "facts_" + m.group(1)), os.path.join(run_dir, "facts")); env[k] = os.path.join(run_dir, "facts")
+            elif "@FAKE@" in v: env[k] = v.replace("@FAKE@", os.path.dirname(os.path.abspath(a.fake.split(":")[0])))
+        q = run_limited([exe], 300, env=env, cwd=run_dir)
+        out = open(os.path.join(progs, n + ".out")).read()
+        status = int(open(os.path.join(progs, n + ".status")).read()) if os.path.exists(os.path.join(progs, n + ".status")) else 0
+        diag = open(os.path.join(progs, n + ".diag")).read() if os.path.exists(os.path.join(progs, n + ".diag")) else ""
+        report = "\n".join(l for l in q.stderr.splitlines() if l.startswith("pa68 vec:"))
+        said = "".join(l + "\n" for l in q.stderr.splitlines() if not l.startswith("pa68 vec:") and not l.startswith("pa68: vector kernels"))
+        said_cmp = said.replace(os.path.join(progs, n + ".a68"), n + ".a68")
+        said_cmp = re.sub(r"\S*/prelude/(\w+\.a68):\d+:\d+", r"\1", said_cmp)
+        said_cmp = re.sub(r"[^\s@]*/lib/(\w+\.a68):\d+:\d+", r"\1", said_cmp)
+        if q.returncode != status: fail(f"{where}: status {q.returncode}, {status} expected: {said[-300:]!r}")
+        if q.stdout != out: fail(f"{where}: the output differs from {n}.out: {q.stdout[:300]!r}")
+        if said_cmp != diag: fail(f"{where}: the error stream is not {n}.diag's: {said_cmp[-300:]!r}")
+        if c.named and f'"{device_name}"' not in report and not (c.fake == "no_device"): fail(f"{where}: the report names no {device_name!r}:\n{report}")
+        for w in c.want.get("any", []) + c.want.get(path, []):
+            if n in ("fail_overflow", "fail_division", "fail_sum", "fail_late") and w == DONE: continue
+            if not re.search(w, report): fail(f"{where}: the report has no line like {w!r}:\n{report}")
+        for w in c.never.get("any", []) + c.never.get(path, []):
+            if re.search(w, report): fail(f"{where}: the report has a line like {w!r}:\n{report}")
+        shutil.rmtree(run_dir, ignore_errors=True)
+    with ThreadPoolExecutor(max_workers=a.jobs) as pool: list(pool.map(run_one, runs))
+    shutil.rmtree(scratch, ignore_errors=True)
+    if failures:
+        print("\n".join(sorted(failures))); print(f"vecdriver: {len(failures)} failures"); return 1
+    print(f"vecdriver: {lib} {'through the double' if a.fake else 'on ' + repr(device_name)}: verified op by op; {len(wanted)} programs, {len(runs)} runs "
+          f"natively and through C, with and without --opt, under {len(cs)} configurations: every output the host's, the work where the driver let it go")
+    return 0
+
+if __name__ == "__main__":
+    sys.exit(main())

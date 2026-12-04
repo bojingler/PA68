@@ -153,7 +153,7 @@ def main():
         # (X172c) pa68devices, a C tool beside the drivers: its help names its switches, and it refuses as they do
         p = ask("pa68devices", "--help")
         listed = p.stdout.split("Switches:", 1)[-1] if "Switches:" in p.stdout else ""
-        lacks = [n for n in ("--measure", "--uuid", "--limit", "--show", "--set", "--help", "--version", "--") if n not in listed]
+        lacks = [n for n in ("--measure", "--uuid", "--limit", "--show", "--verify", "--set", "--help", "--version", "--") if n not in listed]
         if p.returncode != 0 or p.stderr != "" or not p.stdout.startswith("Usage: pa68devices ") or lacks:
             bad.append("pa68devices --help: status %s, %r%s" % (p.returncode, p.stdout[:50], "; it does not name " + ", ".join(lacks) if lacks else ""))
         for word in ("--frobnicate", "-x"):

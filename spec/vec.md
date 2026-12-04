@@ -10,8 +10,9 @@ compiler describes). The Foundation's §1.7 lists `VEC` among the reserved words
 (§3) and what a program may observe (§4) with no library attached, and the diagnostics (§9): `VEC` is `HEAP` on every
 engine, and the compiler numbers every vector generator of a unit as its *site* for the table of §6.4c. The sections
 5 to 8 say what the libraries of devices add; release 0.4.0 builds sections 5 and 6 with simulated devices (the
-collector's domains, the table of sites, attaching, the library's whole-row work offered to a device), the backends of
-real devices are to come (`ROADMAP.md`, the item of `VEC`).
+collector's domains, the table of sites, attaching, the library's whole-row work offered to a device); release 0.5.0
+adds the backend of OpenCL (X176a: sections 5 to 7 for its devices); the CUDA backend is to come (`ROADMAP.md`, the item
+of `VEC`).
 
 ### Reading conventions
 
@@ -140,7 +141,9 @@ Items 1 (b) and (c), and the division of a computation between devices and the h
 **Built with simulated devices** (release 0.4.0, `doc/vec.md`): the list and its selectors, the facts and their files
 (`pa68devices`), the budgets, the tuning items `attach`, `min_shared`, `probe_limit`, `offload`, `margin` and
 `launch_limit`, `PA68_VEC_SITES`; the words
-`cuda` and `opencl` are recognised and load nothing, `any` and `verify` are recognised and do nothing, until 0.5.0.
+`any` and `verify` are recognised and do nothing. **Built for OpenCL** (release 0.5.0, X176a, `doc/vec.md`, "The
+OpenCL backend"): `opencl` attaches the devices of every OpenCL platform, verified and measured by `pa68devices`; the
+word `cuda` is recognised and loads nothing yet.
 
 1. A library is attached by the command line of the tool that compiles or runs the program (`--vec=LIST`) or by the
    environment of the run (`PA68_VEC=LIST`, which overrides the default recorded in an executable). LIST is `none` or a
@@ -184,7 +187,11 @@ Items 1 (b) and (c), and the division of a computation between devices and the h
 
 ## 7. Floating-point and integral policy on devices
 
-**Not yet implemented** for a device of a real library (release 0.4.0 has §1 to §6 with simulated devices, §9 and §10; the backends of real devices come with 0.5.0, plan of the releases in `ROADMAP.md`).
+**Built for OpenCL** (release 0.5.0, X176a): the element functions of `ROWS` on `REAL` and `INT` rows and the sums of
+`PARALLEL` on OpenCL's devices keep this section (no contraction, the correctly rounded binary32 division asked of the
+driver, integers in unsigned forms, the library's tree), and every device's kernels are verified against the host's
+bit for bit before they are used; a NaN is never taken from a device (its work goes to the host), so §4 item 1's NaN
+rule needs no replacement yet. CUDA's devices come later (`ROADMAP.md`).
 
 Foundation §5.12.3 applies to work on devices without change; in particular: no contraction into fused multiply-add
 unless written, no flush to zero, correctly rounded division and square root, no approximate functions, round to
@@ -194,7 +201,8 @@ to their format after every operation, `LONG REAL` only where the device's forma
 
 ## 8. Manifest additions
 
-**Not yet implemented** for a device of a real library (release 0.4.0 has §1 to §6 with simulated devices, §9 and §10; the backends of real devices come with 0.5.0, plan of the releases in `ROADMAP.md`).
+**In the manifest** for OpenCL (release 0.5.0, X176a: §11, the drivers' libraries); the lines of §9 and §10 come with
+CUDA's devices and the scheduler (`ROADMAP.md`).
 
 - §11 Dependencies: "the drivers' libraries of attached devices (`libcuda.so.1`, `libOpenCL.so.1` and the vendors'
   installable client drivers): loaded at run time when attached, never linked".

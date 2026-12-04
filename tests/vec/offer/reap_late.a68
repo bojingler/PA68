@@ -1,0 +1,11 @@
+COMMENT reap_late - (X176a, the review's F5) 200 sums of a row of 64 elements in VEC storage: under a driver whose first
+  kernel is refused after the operand's copy was queued (memory: the device stays) and whose events are seen ended only
+  2 ms after their commands were queued, the launch kept with its storage is given back at a later offer COMMENT
+ACCESS ROWS, PARALLEL
+BEGIN
+  REF [] REAL a = VEC [1 : 64] REAL;
+  FOR i TO 64 DO a[i] := i OD;
+  REAL t := 0.0;
+  TO 200 DO t +:= sum_real (a) OD;
+  print ((fixed (t, 0, 1), newline))
+END

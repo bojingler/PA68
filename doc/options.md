@@ -250,7 +250,7 @@ assertion) is checked always, and those are no names of the list: the tools took
   when it runs; `pa68i` takes them for the session; `pa68run` takes them and attaches nothing. A value that is no list
   or no amount ends the tool with status 2. The run wrappers give a program the `pa68devices` beside them
   (`PA68_DEVICES`), which verifies a device in a child of the program; `pa68devices [LIST]` lists devices and their
-  records, `--measure`, `--show FILE` and `--set` are its other switches (`doc/vec.md`).
+  records, `--measure`, `--show FILE`, `--verify ITEM` and `--set` are its other switches (`doc/vec.md`).
 
 ## The wrappers
 
