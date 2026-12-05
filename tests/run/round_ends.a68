@@ -1,0 +1,230 @@
+COMMENT round_ends - ROUND and ENTIER of a real at the ends of every size (RR 10.2.3.4.p, r; X187).  ENTIER is the
+  greatest integer not above the real and ROUND the integer next to it, halfway cases away from zero (D26), worked out
+  exactly; where that integer lies beyond the integers of the result's size, or the real is an infinity or a NaN, the
+  result without the overflow check is the low bits of the integer's two's complement, 0 for an infinity and a NaN (D27,
+  as SHORTEN gives them since X181).  The pragmat switches the overflow check off for the whole program, so that the
+  reference interpreter, which checks by default, does as the compiled engines do, and the real check, so that the
+  infinities and a NaN can be made.  Every line shows a case as a constant (what a compiler may fold) and read from a
+  variable that a routine writes (what nothing folds): ENTIER twice, then ROUND twice.  The values are those binary64
+  holds, at every size: the stage-0 reference interpreter holds LONG REAL in binary64 (manifest 12;
+  tests/fp/round_extended.a68 has the values only the x87 format holds) COMMENT
+PR check no-overflow, no-real PR
+BEGIN
+  SHORT SHORT SHORT REAL v_sss := SHORT SHORT SHORT 0.0; PROC touch_sss = VOID: v_sss := v_sss;
+  PROC show_sss = (STRING what, SHORT SHORT SHORT INT folded_entier, folded_round, SHORT SHORT SHORT REAL x) VOID:
+    BEGIN v_sss := x; touch_sss;
+          print ((what, ": ", whole (folded_entier, 0), " ", whole (ENTIER v_sss, 0), " ",
+                  whole (folded_round, 0), " ", whole (ROUND v_sss, 0), new_line))
+    END;
+  SHORT SHORT REAL v_ss := SHORT SHORT 0.0; PROC touch_ss = VOID: v_ss := v_ss;
+  PROC show_ss = (STRING what, SHORT SHORT INT folded_entier, folded_round, SHORT SHORT REAL x) VOID:
+    BEGIN v_ss := x; touch_ss;
+          print ((what, ": ", whole (folded_entier, 0), " ", whole (ENTIER v_ss, 0), " ",
+                  whole (folded_round, 0), " ", whole (ROUND v_ss, 0), new_line))
+    END;
+  SHORT REAL v_s := SHORT 0.0; PROC touch_s = VOID: v_s := v_s;
+  PROC show_s = (STRING what, SHORT INT folded_entier, folded_round, SHORT REAL x) VOID:
+    BEGIN v_s := x; touch_s;
+          print ((what, ": ", whole (folded_entier, 0), " ", whole (ENTIER v_s, 0), " ",
+                  whole (folded_round, 0), " ", whole (ROUND v_s, 0), new_line))
+    END;
+  REAL v := 0.0; PROC touch = VOID: v := v;
+  PROC show = (STRING what, INT folded_entier, folded_round, REAL x) VOID:
+    BEGIN v := x; touch;
+          print ((what, ": ", whole (folded_entier, 0), " ", whole (ENTIER v, 0), " ",
+                  whole (folded_round, 0), " ", whole (ROUND v, 0), new_line))
+    END;
+  LONG REAL v_l := LONG 0.0; PROC touch_l = VOID: v_l := v_l;
+  PROC show_l = (STRING what, LONG INT folded_entier, folded_round, LONG REAL x) VOID:
+    BEGIN v_l := x; touch_l;
+          print ((what, ": ", whole (folded_entier, 0), " ", whole (ENTIER v_l, 0), " ",
+                  whole (folded_round, 0), " ", whole (ROUND v_l, 0), new_line))
+    END;
+  LONG LONG REAL v_ll := LONG LONG 0.0; PROC touch_ll = VOID: v_ll := v_ll;
+  PROC show_ll = (STRING what, LONG LONG INT folded_entier, folded_round, LONG LONG REAL x) VOID:
+    BEGIN v_ll := x; touch_ll;
+          print ((what, ": ", whole (folded_entier, 0), " ", whole (ENTIER v_ll, 0), " ",
+                  whole (folded_round, 0), " ", whole (ROUND v_ll, 0), new_line))
+    END;
+  print (("SHORT SHORT SHORT REAL", new_line));
+  show_sss ("6.0", ENTIER SHORT SHORT SHORT 6.0, ROUND SHORT SHORT SHORT 6.0, SHORT SHORT SHORT 6.0);
+  show_sss ("-6.0", ENTIER - SHORT SHORT SHORT 6.0, ROUND - SHORT SHORT SHORT 6.0, - SHORT SHORT SHORT 6.0);
+  show_sss ("4.0", ENTIER SHORT SHORT SHORT 4.0, ROUND SHORT SHORT SHORT 4.0, SHORT SHORT SHORT 4.0);
+  show_sss ("1.5", ENTIER SHORT SHORT SHORT 1.5, ROUND SHORT SHORT SHORT 1.5, SHORT SHORT SHORT 1.5);
+  show_sss ("-1.5", ENTIER - SHORT SHORT SHORT 1.5, ROUND - SHORT SHORT SHORT 1.5, - SHORT SHORT SHORT 1.5);
+  show_sss ("0.5", ENTIER SHORT SHORT SHORT 0.5, ROUND SHORT SHORT SHORT 0.5, SHORT SHORT SHORT 0.5);
+  show_sss ("-0.5", ENTIER - SHORT SHORT SHORT 0.5, ROUND - SHORT SHORT SHORT 0.5, - SHORT SHORT SHORT 0.5);
+  print (("SHORT SHORT REAL", new_line));
+  show_ss ("448.0", ENTIER SHORT SHORT 448.0, ROUND SHORT SHORT 448.0, SHORT SHORT 448.0);
+  show_ss ("-448.0", ENTIER - SHORT SHORT 448.0, ROUND - SHORT SHORT 448.0, - SHORT SHORT 448.0);
+  show_ss ("2.5", ENTIER SHORT SHORT 2.5, ROUND SHORT SHORT 2.5, SHORT SHORT 2.5);
+  show_ss ("-2.5", ENTIER - SHORT SHORT 2.5, ROUND - SHORT SHORT 2.5, - SHORT SHORT 2.5);
+  show_ss ("0.5", ENTIER SHORT SHORT 0.5, ROUND SHORT SHORT 0.5, SHORT SHORT 0.5);
+  show_ss ("-0.5", ENTIER - SHORT SHORT 0.5, ROUND - SHORT SHORT 0.5, - SHORT SHORT 0.5);
+  show_ss ("0.46875", ENTIER SHORT SHORT 0.46875, ROUND SHORT SHORT 0.46875, SHORT SHORT 0.46875);
+  show_ss ("-0.46875", ENTIER - SHORT SHORT 0.46875, ROUND - SHORT SHORT 0.46875, - SHORT SHORT 0.46875);
+  show_ss ("NaN",
+           ENTIER (SHORTEN SHORTEN (1.0e300 * 1.0e300) - SHORTEN SHORTEN (1.0e300 * 1.0e300)),
+           ROUND (SHORTEN SHORTEN (1.0e300 * 1.0e300) - SHORTEN SHORTEN (1.0e300 * 1.0e300)),
+           (SHORTEN SHORTEN (1.0e300 * 1.0e300) - SHORTEN SHORTEN (1.0e300 * 1.0e300)));
+  print (("SHORT REAL", new_line));
+  show_s ("2.5", ENTIER SHORT 2.5, ROUND SHORT 2.5, SHORT 2.5);
+  show_s ("-2.5", ENTIER - SHORT 2.5, ROUND - SHORT 2.5, - SHORT 2.5);
+  show_s ("0.49999997", ENTIER SHORT 0.49999997, ROUND SHORT 0.49999997, SHORT 0.49999997);
+  show_s ("-0.49999997", ENTIER - SHORT 0.49999997, ROUND - SHORT 0.49999997, - SHORT 0.49999997);
+  show_s ("8388607.5", ENTIER SHORT 8388607.5, ROUND SHORT 8388607.5, SHORT 8388607.5);
+  show_s ("-8388607.5", ENTIER - SHORT 8388607.5, ROUND - SHORT 8388607.5, - SHORT 8388607.5);
+  show_s ("2147483520.0", ENTIER SHORT 2147483520.0, ROUND SHORT 2147483520.0, SHORT 2147483520.0);
+  show_s ("-2147483648.0", ENTIER - SHORT 2147483648.0, ROUND - SHORT 2147483648.0, - SHORT 2147483648.0);
+  show_s ("2147483648.0", ENTIER SHORT 2147483648.0, ROUND SHORT 2147483648.0, SHORT 2147483648.0);
+  show_s ("-2147483904.0", ENTIER - SHORT 2147483904.0, ROUND - SHORT 2147483904.0, - SHORT 2147483904.0);
+  show_s ("1.0e10", ENTIER SHORT 1.0e10, ROUND SHORT 1.0e10, SHORT 1.0e10);
+  show_s ("-1.0e10", ENTIER - SHORT 1.0e10, ROUND - SHORT 1.0e10, - SHORT 1.0e10);
+  show_s ("1.0e30", ENTIER SHORT 1.0e30, ROUND SHORT 1.0e30, SHORT 1.0e30);
+  show_s ("infinity",
+          ENTIER SHORTEN (1.0e300 * 1.0e300),
+          ROUND SHORTEN (1.0e300 * 1.0e300),
+          SHORTEN (1.0e300 * 1.0e300));
+  show_s ("- infinity",
+          ENTIER (- SHORTEN (1.0e300 * 1.0e300)),
+          ROUND (- SHORTEN (1.0e300 * 1.0e300)),
+          (- SHORTEN (1.0e300 * 1.0e300)));
+  show_s ("NaN",
+          ENTIER (SHORTEN (1.0e300 * 1.0e300) - SHORTEN (1.0e300 * 1.0e300)),
+          ROUND (SHORTEN (1.0e300 * 1.0e300) - SHORTEN (1.0e300 * 1.0e300)),
+          (SHORTEN (1.0e300 * 1.0e300) - SHORTEN (1.0e300 * 1.0e300)));
+  print (("REAL", new_line));
+  show ("2.5", ENTIER 2.5, ROUND 2.5, 2.5);
+  show ("-2.5", ENTIER - 2.5, ROUND - 2.5, - 2.5);
+  show ("0.5", ENTIER 0.5, ROUND 0.5, 0.5);
+  show ("-0.5", ENTIER - 0.5, ROUND - 0.5, - 0.5);
+  show ("1.5", ENTIER 1.5, ROUND 1.5, 1.5);
+  show ("-1.5", ENTIER - 1.5, ROUND - 1.5, - 1.5);
+  show ("0.49999999999999994", ENTIER 0.49999999999999994, ROUND 0.49999999999999994, 0.49999999999999994);
+  show ("-0.49999999999999994", ENTIER - 0.49999999999999994, ROUND - 0.49999999999999994, - 0.49999999999999994);
+  show ("0.9999999999999999", ENTIER 0.9999999999999999, ROUND 0.9999999999999999, 0.9999999999999999);
+  show ("-0.9999999999999999", ENTIER - 0.9999999999999999, ROUND - 0.9999999999999999, - 0.9999999999999999);
+  show ("1.4999999999999998", ENTIER 1.4999999999999998, ROUND 1.4999999999999998, 1.4999999999999998);
+  show ("-1.4999999999999998", ENTIER - 1.4999999999999998, ROUND - 1.4999999999999998, - 1.4999999999999998);
+  show ("4503599627370495.5", ENTIER 4503599627370495.5, ROUND 4503599627370495.5, 4503599627370495.5);
+  show ("-4503599627370495.5", ENTIER - 4503599627370495.5, ROUND - 4503599627370495.5, - 4503599627370495.5);
+  show ("4503599627370497.0", ENTIER 4503599627370497.0, ROUND 4503599627370497.0, 4503599627370497.0);
+  show ("-4503599627370497.0", ENTIER - 4503599627370497.0, ROUND - 4503599627370497.0, - 4503599627370497.0);
+  show ("9223372036854774784.0", ENTIER 9223372036854774784.0, ROUND 9223372036854774784.0, 9223372036854774784.0);
+  show ("-9223372036854775808.0",
+        ENTIER - 9223372036854775808.0,
+        ROUND - 9223372036854775808.0,
+        - 9223372036854775808.0);
+  show ("9223372036854775808.0", ENTIER 9223372036854775808.0, ROUND 9223372036854775808.0, 9223372036854775808.0);
+  show ("-9223372036854777856.0",
+        ENTIER - 9223372036854777856.0,
+        ROUND - 9223372036854777856.0,
+        - 9223372036854777856.0);
+  show ("18446744073709551616.0",
+        ENTIER 18446744073709551616.0,
+        ROUND 18446744073709551616.0,
+        18446744073709551616.0);
+  show ("18446744073709555712.0",
+        ENTIER 18446744073709555712.0,
+        ROUND 18446744073709555712.0,
+        18446744073709555712.0);
+  show ("-18446744073709555712.0",
+        ENTIER - 18446744073709555712.0,
+        ROUND - 18446744073709555712.0,
+        - 18446744073709555712.0);
+  show ("1.0e19", ENTIER 1.0e19, ROUND 1.0e19, 1.0e19);
+  show ("-1.0e19", ENTIER - 1.0e19, ROUND - 1.0e19, - 1.0e19);
+  show ("1.0e30", ENTIER 1.0e30, ROUND 1.0e30, 1.0e30);
+  show ("-1.0e300", ENTIER - 1.0e300, ROUND - 1.0e300, - 1.0e300);
+  show ("infinity", ENTIER (1.0e300 * 1.0e300), ROUND (1.0e300 * 1.0e300), (1.0e300 * 1.0e300));
+  show ("- infinity", ENTIER (- (1.0e300 * 1.0e300)), ROUND (- (1.0e300 * 1.0e300)), (- (1.0e300 * 1.0e300)));
+  show ("NaN",
+        ENTIER ((1.0e300 * 1.0e300) - (1.0e300 * 1.0e300)),
+        ROUND ((1.0e300 * 1.0e300) - (1.0e300 * 1.0e300)),
+        ((1.0e300 * 1.0e300) - (1.0e300 * 1.0e300)));
+  print (("LONG REAL", new_line));
+  show_l ("2.5", ENTIER LONG 2.5, ROUND LONG 2.5, LONG 2.5);
+  show_l ("-2.5", ENTIER - LONG 2.5, ROUND - LONG 2.5, - LONG 2.5);
+  show_l ("0.49999999999999994",
+          ENTIER LONG 0.49999999999999994,
+          ROUND LONG 0.49999999999999994,
+          LONG 0.49999999999999994);
+  show_l ("-0.49999999999999994",
+          ENTIER - LONG 0.49999999999999994,
+          ROUND - LONG 0.49999999999999994,
+          - LONG 0.49999999999999994);
+  show_l ("4503599627370495.5",
+          ENTIER LONG 4503599627370495.5,
+          ROUND LONG 4503599627370495.5,
+          LONG 4503599627370495.5);
+  show_l ("-4503599627370495.5",
+          ENTIER - LONG 4503599627370495.5,
+          ROUND - LONG 4503599627370495.5,
+          - LONG 4503599627370495.5);
+  show_l ("9223372036854775808.0",
+          ENTIER LONG 9223372036854775808.0,
+          ROUND LONG 9223372036854775808.0,
+          LONG 9223372036854775808.0);
+  show_l ("-9223372036854777856.0",
+          ENTIER - LONG 9223372036854777856.0,
+          ROUND - LONG 9223372036854777856.0,
+          - LONG 9223372036854777856.0);
+  show_l ("170141183460469212842221372237303250944.0",
+          ENTIER LONG 170141183460469212842221372237303250944.0,
+          ROUND LONG 170141183460469212842221372237303250944.0,
+          LONG 170141183460469212842221372237303250944.0);
+  show_l ("-170141183460469231731687303715884105728.0",
+          ENTIER - LONG 170141183460469231731687303715884105728.0,
+          ROUND - LONG 170141183460469231731687303715884105728.0,
+          - LONG 170141183460469231731687303715884105728.0);
+  show_l ("170141183460469231731687303715884105728.0",
+          ENTIER LONG 170141183460469231731687303715884105728.0,
+          ROUND LONG 170141183460469231731687303715884105728.0,
+          LONG 170141183460469231731687303715884105728.0);
+  show_l ("-170141183460469269510619166673045815296.0",
+          ENTIER - LONG 170141183460469269510619166673045815296.0,
+          ROUND - LONG 170141183460469269510619166673045815296.0,
+          - LONG 170141183460469269510619166673045815296.0);
+  show_l ("340282368188589063691604008928471416832.0",
+          ENTIER LONG 340282368188589063691604008928471416832.0,
+          ROUND LONG 340282368188589063691604008928471416832.0,
+          LONG 340282368188589063691604008928471416832.0);
+  show_l ("-340282368188589063691604008928471416832.0",
+          ENTIER - LONG 340282368188589063691604008928471416832.0,
+          ROUND - LONG 340282368188589063691604008928471416832.0,
+          - LONG 340282368188589063691604008928471416832.0);
+  show_l ("infinity",
+          ENTIER (LONG 1.0e4000 * LONG 1.0e4000),
+          ROUND (LONG 1.0e4000 * LONG 1.0e4000),
+          (LONG 1.0e4000 * LONG 1.0e4000));
+  show_l ("- infinity",
+          ENTIER (- (LONG 1.0e4000 * LONG 1.0e4000)),
+          ROUND (- (LONG 1.0e4000 * LONG 1.0e4000)),
+          (- (LONG 1.0e4000 * LONG 1.0e4000)));
+  show_l ("NaN",
+          ENTIER ((LONG 1.0e4000 * LONG 1.0e4000) - (LONG 1.0e4000 * LONG 1.0e4000)),
+          ROUND ((LONG 1.0e4000 * LONG 1.0e4000) - (LONG 1.0e4000 * LONG 1.0e4000)),
+          ((LONG 1.0e4000 * LONG 1.0e4000) - (LONG 1.0e4000 * LONG 1.0e4000)));
+  print (("LONG LONG REAL", new_line));
+  show_ll ("2.5", ENTIER LONG LONG 2.5, ROUND LONG LONG 2.5, LONG LONG 2.5);
+  show_ll ("-0.49999999999999994",
+           ENTIER - LONG LONG 0.49999999999999994,
+           ROUND - LONG LONG 0.49999999999999994,
+           - LONG LONG 0.49999999999999994);
+  show_ll ("-170141183460469231731687303715884105728.0",
+           ENTIER - LONG LONG 170141183460469231731687303715884105728.0,
+           ROUND - LONG LONG 170141183460469231731687303715884105728.0,
+           - LONG LONG 170141183460469231731687303715884105728.0);
+  show_ll ("170141183460469231731687303715884105728.0",
+           ENTIER LONG LONG 170141183460469231731687303715884105728.0,
+           ROUND LONG LONG 170141183460469231731687303715884105728.0,
+           LONG LONG 170141183460469231731687303715884105728.0);
+  show_ll ("infinity",
+           ENTIER (LONG LONG 1.0e4000 * LONG LONG 1.0e4000),
+           ROUND (LONG LONG 1.0e4000 * LONG LONG 1.0e4000),
+           (LONG LONG 1.0e4000 * LONG LONG 1.0e4000));
+  show_ll ("NaN",
+           ENTIER ((LONG LONG 1.0e4000 * LONG LONG 1.0e4000) - (LONG LONG 1.0e4000 * LONG LONG 1.0e4000)),
+           ROUND ((LONG LONG 1.0e4000 * LONG LONG 1.0e4000) - (LONG LONG 1.0e4000 * LONG LONG 1.0e4000)),
+           ((LONG LONG 1.0e4000 * LONG LONG 1.0e4000) - (LONG LONG 1.0e4000 * LONG LONG 1.0e4000)))
+END

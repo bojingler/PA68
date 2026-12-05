@@ -1,0 +1,28 @@
+COMMENT homes_whole - ENTIER and ROUND of a REAL are expanded in place and call nothing that returns (X187): a routine
+  whose loop takes them of its binary64 variables keeps those variables in vector registers, with the overflow check
+  (a failure leaves the routine for good) and without it.  Each part is a routine of its own, called through a
+  variable.  tests/tools/homes-check.py holds that the parts have homes (homes.homes) COMMENT
+BEGIN
+  # ENTIER of two variables the loop changes at every turn #
+  PROC part_entier = (INT n) INT:
+    BEGIN REAL x := 0.3, y := 1.7; INT s := 0;
+          FOR k TO n DO
+            x := x * 1.0001 + 0.25; y := y * 0.9999 + 0.5;
+            s +:= ENTIER x - ENTIER y;
+            x := x - REAL (ENTIER x) * 0.5; y := y - REAL (ENTIER y) * 0.25
+          OD;
+          s
+    END;
+  PROC (INT) INT part_entier_var := part_entier;
+  # ROUND likewise, the halves among the values #
+  PROC part_round = (INT n) INT:
+    BEGIN REAL x := 0.5, y := -2.5; INT s := 0;
+          FOR k TO n DO
+            s +:= ROUND x * 3 + ROUND y;
+            x := x * 1.5 - REAL (ROUND x); y := y * 0.75 + 0.125
+          OD;
+          s
+    END;
+  PROC (INT) INT part_round_var := part_round;
+  print ((whole (part_entier_var (1000), 0), " ", whole (part_round_var (1000), 0), newline))
+END

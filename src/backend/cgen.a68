@@ -946,8 +946,8 @@ DEF
               (a1),
               ("fabs" + fl + "(" + a1 + ")"),
               ((sz (m1) > 0 | "pa_lsign_r(" | "pa_sign_r(") + a1 + ")"),
-              (wp + "entier(" + a1 + ")"),
-              (wp + "round(" + a1 + ")"),
+              (wp + "entier(" + a1 + ", " + nd + ")"),   { (X187) beyond the integers the node's failure or the low bits }
+              (wp + "round(" + a1 + ", " + nd + ")"),
               (a1),
               (store ("pa_real", xr + " + " + r2)),
               (store ("pa_real", xr + " - " + r2)),

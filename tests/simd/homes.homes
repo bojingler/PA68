@@ -20,3 +20,6 @@ homes_rare.a68 routine onceused <=1
 homes_rare.a68 routine keeptwo 2
 homes_rare.a68 routine apart 2
 homes_rare.a68 routine divides 2
+homes_whole.a68 routine partentier 2
+homes_whole.a68 routine partround 2
+homes_beyond.a68 routine partbeyond 2

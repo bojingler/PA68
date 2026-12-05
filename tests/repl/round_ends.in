@@ -1,0 +1,8 @@
+REAL x := 1.0e19
+print ((whole (ENTIER x, 0), new_line))
+print ((whole (ROUND -0.49999999999999994, 0), new_line))
+LONG REAL y := LONG 340282368188589063691604008928471416832.0
+print ((whole (ENTIER y, 0), new_line))
+SHORT REAL s := SHORT 3.0e9
+print ((whole (ROUND s, 0), new_line))
+PR check no-overflow PR print ((whole (ENTIER x, 0), " ", whole (ROUND y, 0), " ", whole (ROUND s, 0), new_line))

@@ -1,0 +1,11 @@
+COMMENT fail_round_beyond - ROUND of a real beyond the integers under the overflow check, which the pragmat below
+  switches on for every engine: the greatest real below 2^63 and -2^63 are held; 2^63 itself, read from a variable
+  that a routine writes, is a failure of class integral overflow at the formula, with the words X181 gives a SHORTEN
+  (X187: the compiled engines yielded the least integer, the stage-0 interpreter the least but one) COMMENT
+PR check overflow PR
+BEGIN
+  REAL x := 9223372036854774784.0; PROC touch = VOID: x := x;
+  print ((whole (ROUND x, 0), new_line));
+  print ((whole (ROUND - 9223372036854775808.0, 0), new_line));
+  x := 9223372036854775808.0; touch; print ((whole (ROUND x, 0), new_line))
+END

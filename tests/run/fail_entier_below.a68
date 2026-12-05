@@ -1,0 +1,9 @@
+COMMENT fail_entier_below - ENTIER of a real below the integers under the overflow check, written as a constant (what
+  the C compiler may fold: it took the value modulo 2^64 before X187, and nothing failed on any engine but the stage-1
+  interpreter): the least integer is held, the real next below it is a failure of class integral overflow at the
+  formula COMMENT
+PR check overflow PR
+BEGIN
+  print ((whole (ENTIER - 9223372036854775808.0, 0), new_line));
+  print ((whole (ENTIER - 9223372036854777856.0, 0), new_line))
+END

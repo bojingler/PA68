@@ -58,7 +58,20 @@ directly and through the prelude's functions) and their tables were computed wit
 ## Conversions
 
 Widening, `ENTIER`, `ROUND` (half away from zero, D26), denotations and `whole`, `fixed`, `float` are
-correctly rounded. The text conversions are the `NUMTEXT` module, shared by the engines, over the exact
+correctly rounded. `ENTIER` and `ROUND` are exact at every size and on every engine. `ENTIER` is the floor
+(`vroundsd` natively from x86-64-v3 on, the C compiler's builtin through C; at the baseline natively the integer
+toward zero, less one where it lies above the real), `ROUND` the real plus the real below a half with the real's
+sign, converted toward zero: a halfway case reaches the next integer, a value below one does not (for the x87
+format the integer toward zero and the integer toward zero of twice the part behind the point, -1, 0 or 1).
+Beyond the integers of the result's size, and for an infinity or a NaN, the result is the low bits of the
+integer, 0 for the infinities and a NaN, and under the `overflow` check the failure "the result does not fit
+its size" (`spec/manifest.md` section 7, X187). The processor's conversion toward zero yields the least integer
+for every real it cannot convert, and one comparison of the result leads out of line, natively to the routine's
+cold part and through C to a routine of the runtime that is never put in line: there the failure is raised or
+the low bits are worked out from the exponent and the significand. No C cast of a real beyond the integers is
+left: the C text converts through an `asm` statement, which the C compiler neither folds nor moves. What the
+forms cost is in `doc/native.md` ("`ENTIER` and `ROUND` in place, and a routine's cold part").
+The text conversions are the `NUMTEXT` module, shared by the engines, over the exact
 natural numbers of `BIGNUM` (`rt/core/bignum.a68`, 15-bit limbs so that the module compiles with a 32-bit
 `INT` at stage 0). The Report's `fixed` and `float` round on the digits of the exact decimal expansion
 of a real, half away from zero on the first digit they drop, and those digits are made as far as that

@@ -1,0 +1,58 @@
+COMMENT round_extended - ROUND and ENTIER of LONG REAL values that only the x87 format holds (X187): the halves and the
+  near-halves next to 2^63, the near-halves with 64 significant bits, the integers next to 2^64 (an x87 real from 2^63
+  on is an integer; a tie there is left out: the native text's denotations are the assembler's, ROADMAP), the greatest
+  real below 2^127 and the reals beyond the 128-bit integers on either side, whose low 128 bits are the result without
+  the overflow check.  The stage-0 reference engine holds LONG REAL in binary64 (manifest 12) and is not run on this
+  program; the compiled engines run it in check-fp, the stage-1 reference interpreter in check-fp-stage1 (whose 128-bit
+  ROUND stopped at binary64's 2^52 before X187).  Every case as a constant and read from a variable that a routine
+  writes COMMENT
+BEGIN
+  LONG REAL v := LONG 0.0; PROC touch = VOID: v := v;
+  PROC show = (STRING what, LONG INT folded_entier, folded_round, LONG REAL x) VOID:
+    BEGIN v := x; touch;
+          print ((what, ": ", whole (folded_entier, 0), " ", whole (ENTIER v, 0), " ",
+                  whole (folded_round, 0), " ", whole (ROUND v, 0), new_line))
+    END;
+  show ("9223372036854775807.5",
+        ENTIER LONG 9223372036854775807.5,
+        ROUND LONG 9223372036854775807.5,
+        LONG 9223372036854775807.5);
+  show ("-9223372036854775807.5",
+        ENTIER - LONG 9223372036854775807.5,
+        ROUND - LONG 9223372036854775807.5,
+        - LONG 9223372036854775807.5);
+  show ("0.49999999999999999997",
+        ENTIER LONG 0.49999999999999999997,
+        ROUND LONG 0.49999999999999999997,
+        LONG 0.49999999999999999997);
+  show ("-0.49999999999999999997",
+        ENTIER - LONG 0.49999999999999999997,
+        ROUND - LONG 0.49999999999999999997,
+        - LONG 0.49999999999999999997);
+  show ("1.4999999999999999999",
+        ENTIER LONG 1.4999999999999999999,
+        ROUND LONG 1.4999999999999999999,
+        LONG 1.4999999999999999999);
+  show ("-1.4999999999999999999",
+        ENTIER - LONG 1.4999999999999999999,
+        ROUND - LONG 1.4999999999999999999,
+        - LONG 1.4999999999999999999);
+  show ("18446744073709551615.0",
+        ENTIER LONG 18446744073709551615.0,
+        ROUND LONG 18446744073709551615.0,
+        LONG 18446744073709551615.0);
+  show ("-18446744073709551615.0",
+        ENTIER - LONG 18446744073709551615.0,
+        ROUND - LONG 18446744073709551615.0,
+        - LONG 18446744073709551615.0);
+  show ("170141183460469231722463931679029329920.0",
+        ENTIER LONG 170141183460469231722463931679029329920.0,
+        ROUND LONG 170141183460469231722463931679029329920.0,
+        LONG 170141183460469231722463931679029329920.0);
+  show ("-170141183460469231750134047789593657344.0",
+        ENTIER - LONG 170141183460469231750134047789593657344.0,
+        ROUND - LONG 170141183460469231750134047789593657344.0,
+        - LONG 170141183460469231750134047789593657344.0);
+  show ("1.0e39", ENTIER LONG 1.0e39, ROUND LONG 1.0e39, LONG 1.0e39);
+  show ("-1.0e39", ENTIER - LONG 1.0e39, ROUND - LONG 1.0e39, - LONG 1.0e39)
+END

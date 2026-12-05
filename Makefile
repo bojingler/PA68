@@ -308,6 +308,13 @@ check-native: $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68main.o $(RT)/pa68ho
 > $(CC) $(PA68_CFLAGS) -I rt/c tests/native/watch_order_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/watch_order_test && $(RT)/watch_order_test
 > $(CC) $(PA68_CFLAGS) -I rt/c tests/native/pad_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/pad_test && $(RT)/pad_test
 > $(CC) $(PA68_CFLAGS) -I rt/c tests/native/pad_around_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/pad_around_test && $(RT)/pad_around_test
+# (X187) ENTIER and ROUND as the C path does them, against a model in long double: with the processor's conversion, with the
+# portable one (what other machines take), and -2^63 under the check; at -march=x86-64 the conversion's legacy form
+# (below AVX: pa68cc --cpu=x86-64 compiles its C at the build's level, so only a build for the baseline takes it)
+> $(CC) $(PA68_CFLAGS) -I rt/c tests/native/whole_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/whole_test && $(RT)/whole_test
+> $(CC) $(PA68_CFLAGS) -march=x86-64 -I rt/c tests/native/whole_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/whole_test_sse && $(RT)/whole_test_sse
+> $(CC) $(PA68_CFLAGS) -DPA_PORTABLE_CVT -I rt/c tests/native/whole_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/whole_test_portable && $(RT)/whole_test_portable
+> $(CC) $(PA68_CFLAGS) -DWHOLE_CHECKED -I rt/c tests/native/whole_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/whole_test_checked && $(RT)/whole_test_checked
 > $(CC) $(PA68_CFLAGS) tests/native/fresh_test.c $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/fresh_test && $(RT)/fresh_test && $(RT)/fresh_test rule && $(RT)/fresh_test pieces && PA68_GC=poison $(RT)/fresh_test && PA68_GC=poison $(RT)/fresh_test pieces
 # (X172a) the collector's domains, against libraries of the test's own whose memory is guarded while the collector runs:
 # the zero contract, models of four domains, the allowance and the reserve, whole arenas given back, the list of what is
@@ -499,7 +506,7 @@ check-lib: runtime $(S0)/pa68run $(S0)/pa68restyle
 # the determinism suite under the stage-1 reference engine (compiled by PA/68: the x87 host): the one configuration of
 # Foundation 10.7 that stage 0 cannot represent (on demand: builds stage 1)
 check-fp-stage1: stage1 $(RT)/libpa68ffitest.so
-> python3 tests/tools/run-check.py --engine $(S1)/pa68run --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/fp/binary64.a68 tests/fp/binary32.a68 tests/fp/extended.a68 tests/fp/conversions.a68 tests/fp/slowconsts.a68 tests/fp/fail_shorten_long_real.a68 --jobs 4 --timeout 900
+> python3 tests/tools/run-check.py --engine $(S1)/pa68run --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/fp/binary64.a68 tests/fp/binary32.a68 tests/fp/extended.a68 tests/fp/conversions.a68 tests/fp/slowconsts.a68 tests/fp/fail_shorten_long_real.a68 tests/fp/round_extended.a68 --jobs 4 --timeout 900
 > python3 tests/tools/run-check.py --engine $(S1)/pa68run --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own tests/ffi/library.a68 tests/ffi/borrowed.a68 tests/ffi/structs.a68 tests/ffi/objects.a68 tests/ffi/constants.a68 tests/ffi/shared.a68 tests/ffi/pure.a68 tests/ffi/extended.a68 tests/ffi/padding.a68 tests/ffi/padding_rows.a68 tests/ffi/padding_owner.a68 tests/ffi/written.a68 --jobs 4 --timeout 900
 # (F6b-2) the calls of constituents that may wait: at stage 1 the interpreter is a PA/68 program that starts C threads for them
 > python3 tests/tools/run-check.py --engine $(S1)/pa68run --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/run/foreign_blocking.a68 tests/run/foreign_blocking_par.a68 tests/run/foreign_blocking_left.a68 tests/run/fail_blocking_par.a68 tests/run/fail_blocking_deadlock.a68 --jobs 4 --timeout 900
@@ -1001,7 +1008,11 @@ check-maps: $(S0)/pa68c $(S0)/pa68run $(S0)/pa68i runtime
 >   --compiler "$(S0)/pa68c --native --gnu --standard rt/prelude/standard.a68 --standard rt/prelude/ga68compat.a68 --cpu=$$c $$o" \
 >   tests/simd/*.a68 tests/run/*.a68 || exit 1; done; done
 > for c in generic x86-64-v3; do python3 tests/tools/homes-check.py --expect tests/simd/homes.homes \
->   --compiler "$(S0)/pa68c --native --standard rt/prelude/standard.a68 --cpu=$$c --opt" tests/simd/homes.a68 tests/simd/homes_calls.a68 tests/simd/homes_rare.a68 || exit 1; done
+>   --compiler "$(S0)/pa68c --native --standard rt/prelude/standard.a68 --cpu=$$c --opt" tests/simd/homes.a68 tests/simd/homes_calls.a68 tests/simd/homes_rare.a68 tests/simd/homes_beyond.a68 || exit 1; done
+# (X187) ENTIER and ROUND in place call nothing that returns: the loops of homes_whole.a68 keep their variables in homes,
+# with the overflow check (its failure leaves the routine for good) and without it
+> for c in generic x86-64-v3; do for k in none,bounds none,bounds,overflow; do python3 tests/tools/homes-check.py --expect tests/simd/homes.homes \
+>   --compiler "$(S0)/pa68c --native --standard rt/prelude/standard.a68 --cpu=$$c --opt --check=$$k" tests/simd/homes_whole.a68 || exit 1; done; done
 # uses that do not run at every turn of a loop with a call at every turn (a rare branch, an inner loop of no turns, one
 # read a turn) get no home, with the optimiser and without it (parameters are slots there): the review's F1 and F2
 > for c in generic x86-64-v3; do python3 tests/tools/homes-check.py --expect tests/simd/homes_noopt.homes \

@@ -1,0 +1,1 @@
+fail_entier_below.a68:8:18: error F-integral-overflow: the result does not fit its size in task main

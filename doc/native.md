@@ -40,6 +40,7 @@ lead of a few lines. The long accounts (how a rule was found, the tables that de
    - [The upper halves of the vector registers (X87)](#the-upper-halves-of-the-vector-registers-x87)
    - [Packed loops: maps (X171)](#packed-loops-maps-x171)
    - [REAL homes (X171c)](#real-homes-x171c)
+   - [`ENTIER` and `ROUND` in place, and a routine's cold part (X187)](#entier-and-round-in-place-and-a-routines-cold-part-x187)
 5. [The reference interpreter as a native program](#part-5-the-reference-interpreter-as-a-native-program)
    - [What a frame costs: the interpreter's `hole` (X101)](#what-a-frame-costs-the-interpreters-hole-x101)
    - [What an instruction asks of the reference interpreter: denotations and modes (X104)](#what-an-instruction-asks-of-the-reference-interpreter-denotations-and-modes-x104)
@@ -2296,6 +2297,62 @@ over a row) 1.01 to 0.87, `mandel` 0.37 to 0.31, `newton` (twelve steps of a squ
 x86-64-v4 and x86-64-v3 alike (`build/validation/x171/time_final`). The shapes of the rule (a rare branch, an inner loop
 of no turns, parameters in a rare branch) and the programs without homes are within the spread of placement; without
 `--opt` the variables are names and only parameters and identities may have homes.
+
+### `ENTIER` and `ROUND` in place, and a routine's cold part (X187)
+
+**In short.** `ENTIER` and `ROUND` of a `REAL` and the shorter sizes are a few instructions and one comparison in
+place; a real beyond the integers, an infinity or a NaN jumps to the routine's cold part, which lies in
+`.text.unlikely`. Within the integers they cost no more than the call they replaced; beyond them, and where such
+reals mix with others, a mispredicted branch.
+
+The rule is `spec/manifest.md` section 7 (beside D26): the exact floor, or the integer next to the real with halves
+away from zero; beyond the result's integers the low bits of that integer, 0 for an infinity and a NaN, and under the
+overflow check `F-integral-overflow`.
+
+- In place (`amdsysv.a68`, the alternative `real entier, floor, round` of the generic group): `ENTIER` is `vroundsd $9`
+  and `vcvttsd2siq` from x86-64-v3 on; at the baseline `cvttsd2siq`, `cvtsi2sdq`, `ucomisd` and `sbbq` (the integer
+  toward zero, less one where it lies above the real). `ROUND` is the real plus the real below a half with the real's
+  sign (`andpd`, `orpd`, `addsd`), converted toward zero. The conversion yields the least integer for every real it
+  cannot convert; `cmpq $1` overflows for that value alone, and `jo` goes to the cold part.
+- The cold part: lines written through `cold_line` go into a buffer of their own, which `emit_routine` writes behind
+  the routine into `.text.unlikely`, with a frame description of its own that gives the body's frame (a debugger's
+  backtrace goes through it). Under the overflow check it tells -2^63, which is in range, from the rest and calls the
+  failure; without it it works out the low bits from the exponent and the significand and jumps back behind the
+  conversion. Any path that a loop never takes may go there.
+- Nothing is called that returns, so `xh_calls_at` counts no call and a loop's `REAL` homes stay in their registers
+  (`tests/simd/homes_whole.a68`).
+- Through C the same form (`pa_entier`, `pa_round` in `rt/c/pa68rt.h`): the C compiler's floor, an `asm` statement for
+  the conversion (C's cast is undefined beyond the integers, and gcc folded such a constant modulo 2^64; the
+  conversion builtin made gcc move the operand through a vector first), and one comparison, behind which
+  `pa_low_of` or `pa_beyond_ints` are called, never put in line.
+
+What it costs (the review's cells, `build/validation/x187/repair/timing_final/`: rows of a million reals and a chain in
+which the result feeds the next operand, nine rounds, the median of the ratios within a round to the build before,
+which called the runtime for every operation; the in-range cells also at seven placements of the native text and
+eight of the C object):
+
+- Within the integers natively: `ENTIER` of a `REAL` 0.88 in a row (0.91 to 1.02 over the placements, 0.94 with
+  `--opt`), 0.85 to 0.88 in a chain; `ROUND` 0.69 to 0.72; the shorter sizes 0.64 to 0.70 (fitted in place). At the
+  baseline (`--cpu=x86-64`, no `vroundsd`) 1.00 to 1.03 in a row and 1.08 to 1.09 in a chain, where the conversion back
+  to a real and its comparison lie on the chain (the fraction told from the real's bits by integer instructions instead
+  was as long and took twice the time in a row). Through C 1.02 to 1.03 for `REAL` and 1.05 to 1.06 for `SHORT REAL`,
+  1.00 to 1.05 in a chain; with `--opt` a tight loop takes 1.16 to 1.26 at every placement: gcc vectorizes neither
+  build's loop, and the loop's text differs by the comparison and its branch.
+- Beyond the integers natively `ENTIER` of a `REAL` 1.16 to 1.23 (random signs 1.22), on mixed data 1.6 to 1.7 with one
+  real in ten beyond and 3.8 to 4.1 with one in two (the branch is mispredicted half the time); `SHORT REAL` 0.91 to
+  1.03, 1.09 to 1.16 and 2.6 to 2.8. `ROUND` stays below the build before (0.77 to 0.99), which called libm's `round`.
+  Through C `ENTIER` beyond 2.0 to 2.3, mixed 2.0 to 2.3 and 5.8 to 7.4 (a call out of line); `ROUND` beyond 1.13 to
+  1.57.
+- A routine of 200 operations grows by 9.8 % in line (12.2 % with `--opt`, 11.1 % at the baseline), and its cold part
+  (10.6 to 15 KB) lies apart.
+
+Three forms were measured in X187's repair round (`build/validation/x187/repair/forms_table.txt`): the low bits worked
+out beside the conversion and taken by `cmovo`, as integers (A) or by reals (B), and the branch to the cold part (W, as
+built). A and B branch on nothing: on mixed data they cost 1.09 to 1.43 times the build before where W costs 3.9, but
+within the integers 1.05 to 1.45 natively where W costs 0.91, through C twice the build before (the mask became a
+branch), and a routine of 200 operations grew by a fifth to a third in line. The build before was a floor and a
+conversion that gave a wrong value beyond the integers; a correct form without a branch adds the low bits' work to
+every operation, which in range nothing pays back.
 
 
 ## Part 5: The reference interpreter as a native program

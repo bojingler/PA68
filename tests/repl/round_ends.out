@@ -1,0 +1,6 @@
+> > input 2:1:16: error F-integral-overflow: the result does not fit its size in task main
+> 0
+> > input 4:1:16: error F-integral-overflow: the result does not fit its size in task main
+> > input 5:1:16: error F-integral-overflow: the result does not fit its size in task main
+> -8446744073709551616 1267650600228229401496703205376 -1294967296
+> 

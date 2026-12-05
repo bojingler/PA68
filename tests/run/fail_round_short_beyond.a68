@@ -1,0 +1,11 @@
+COMMENT fail_round_short_beyond - ROUND of a SHORT REAL whose integer lies within 64 bits and beyond the 32-bit
+  integers, under the overflow check: the greatest real below 2^31 and -2^31 are held, 2^31 is a failure of class
+  integral overflow at the formula, the narrowing of X181 (the compiled engines fit the 64-bit result to the size,
+  natively in place since X187) COMMENT
+PR check overflow PR
+BEGIN
+  SHORT REAL x := SHORT 2147483520.0; PROC touch = VOID: x := x;
+  print ((whole (ROUND x, 0), new_line));
+  print ((whole (ROUND - SHORT 2147483648.0, 0), new_line));
+  x := SHORT 2147483648.0; touch; print ((whole (ROUND x, 0), new_line))
+END

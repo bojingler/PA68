@@ -1,0 +1,9 @@
+COMMENT fail_entier_short_inf - ENTIER of a SHORT REAL infinity under the overflow check (the real check off to make
+  it): the failure of class integral overflow, with the words of every other size (X187: the stage-1 interpreter
+  yielded 0) COMMENT
+PR check overflow, no-real PR
+BEGIN
+  SHORT REAL x := SHORT 2147483520.0; PROC touch = VOID: x := x;
+  print ((whole (ENTIER x, 0), new_line));
+  x := SHORTEN (1.0e300 * 1.0e300); touch; print ((whole (ENTIER x, 0), new_line))
+END

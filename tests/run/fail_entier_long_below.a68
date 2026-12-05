@@ -1,0 +1,9 @@
+COMMENT fail_entier_long_below - ENTIER of a LONG REAL below the 128-bit integers under the overflow check, written as
+  a constant: -2^127 is held, the real that binary64 holds next below it, -(2^127 + 2^75), is a failure of class
+  integral overflow at the formula (X187: no engine failed; the C path's constant was the least LONG INT, the compiled
+  engines' value 0) COMMENT
+PR check overflow PR
+BEGIN
+  print ((whole (ENTIER - LONG 170141183460469231731687303715884105728.0, 0), new_line));
+  print ((whole (ENTIER - LONG 170141183460469269510619166673045815296.0, 0), new_line))
+END

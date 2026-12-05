@@ -1,0 +1,18 @@
+COMMENT homes_beyond - ENTIER and ROUND of REAL variables that live in vector registers (homes, with the optimiser) and
+  lie beyond the integers (X187): the routine's cold part takes such a real's bits from the register, as it takes them
+  from the frame where the real has a place there.  The pragmat switches the overflow check off for the program, so that
+  every engine gives the low bits of the integer (the reference interpreter checks by default) and the sum wraps (D27).
+  tests/simd/homes.homes holds that the part has its homes COMMENT
+PR check no-overflow PR
+BEGIN
+  PROC part_beyond = (INT n) INT:
+    BEGIN REAL x := 1.0e20, y := -3.0e19; INT s := 0;
+          FOR k TO n DO
+            s := s * 3 + ENTIER x - ROUND y;
+            x := (x > 1.0e300 | 1.0e20 | x * 1.75); y := (y < -1.0e300 | -3.0e19 | y * 1.5)
+          OD;
+          s
+    END;
+  PROC (INT) INT part_beyond_var := part_beyond;
+  print ((whole (part_beyond_var (2000), 0), newline))
+END

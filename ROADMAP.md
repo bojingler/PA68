@@ -206,6 +206,13 @@ One to three lines each, what is open and where its details are. What has been d
   eleven vector values, so such a map is missed.
 - `REAL` homes (`doc/native.md`, "REAL homes"): integral values, and values that another routine reaches, stay in
   memory.
+- A `LONG REAL` denotation is written into the native text as its digits (`.tfloat`), which the assembler converts,
+  and at a tie of the x87 format not to the even neighbour: `LONG 18446744073709551615.5` is 2^64 - 1 natively, 2^64
+  through C and on the stage-1 interpreter (found by X187).
+- `ENTIER` and `ROUND` of a real beyond the integers branch to the routine's cold part: a loop over such reals with
+  random signs, or mixed with reals in range, pays the mispredicted branch (natively up to 4 times the build before X187,
+  through C up to 7: `doc/native.md`, "`ENTIER` and `ROUND` in place"); through C with `--opt` a tight loop within the
+  integers takes 1.2 times. No correct form without the branch was found that costs nothing in range.
 
 ### Runtime and collector
 
@@ -244,9 +251,6 @@ One to three lines each, what is open and where its details are. What has been d
 - The library and the prelude at the ends of the integers, for rows with elements: places beside a row's bounds
   (`UPB s + 1`) are no integers for a row that ends at `max int`, so such a text cannot be written, read or associated;
   `KERNELS`'s `first_where` and `last_where` form `hi + 1` and `lo - 1` at such ends.
-- `ROUND` and `ENTIER` of a real beyond the integers fail on the stage-1 reference interpreter alone, the one an
-  installation ships (`F-integral-overflow`); elsewhere they yield the least integer, but the stage-0 reference interpreter's `ROUND` of
-  a large positive real the least but one, and the C path's `ENTIER` of a constant the value modulo 2^64.
 - The vector kernels (`doc/libraries.md`, "The runtime's vector kernels"): none for products of integers, `SHORT REAL`
   rows and the AVX2 tree's bottom level; copies and fills stay the C library's; a long row at several workers goes to
   the library's loop, natively too, where a kernel alone would be faster up to 2^19 elements at sixteen workers.
@@ -286,8 +290,6 @@ One to three lines each, what is open and where its details are. What has been d
   installation ships the stage-1 one, which collects: D108).
 - A build for x86-64-v3 or the baseline made here links the C toolchain's static helpers at x86-64-v3 (Ubuntu 26.04's
   `libgcc.a` and `libc`): such a build is made on a system of its level (the README, `doc/native.md`).
-- The stage-0 reference interpreter rounds `-0.49999999999999994` to -1; the compiled engines and the stage-1
-  interpreter give 0.
 
 ### Foreign interface (`spec/foreign_interface.md` section 12)
 

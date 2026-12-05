@@ -1,0 +1,10 @@
+COMMENT fail_round_long_beyond - ROUND of a LONG REAL beyond the 128-bit integers under the overflow check: the
+  greatest real that binary64 holds below 2^127 and -2^127 are held, 2^127 is a failure of class integral overflow
+  (X187: no engine failed, the compiled ones yielded 0) COMMENT
+PR check overflow PR
+BEGIN
+  LONG REAL x := LONG 170141183460469212842221372237303250944.0; PROC touch = VOID: x := x;
+  print ((whole (ROUND x, 0), new_line));
+  print ((whole (ROUND - LONG 170141183460469231731687303715884105728.0, 0), new_line));
+  x := LONG 170141183460469231731687303715884105728.0; touch; print ((whole (ROUND x, 0), new_line))
+END

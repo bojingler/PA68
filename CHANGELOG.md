@@ -7,7 +7,19 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-05
 
-- **X186c**: D80 follows a declaration applied through the declarer of a mode. A bound is elaborated where the mode
+- **X187**: `ROUND` and `ENTIER` of a real give the same value or the same failure on every engine, at every size, with
+  the overflow check and without it. Within the integers the result is exact everywhere (the stage-0 reference
+  interpreter rounded `-0.49999999999999994` to -1, the stage-1 one `-(0.5 - 2^-65)` to -1 and `2^63 - 0.5` to
+  `2^63 - 1`). Beyond the integers of the result's size, and for an infinity or a NaN, it is X181's rule for `SHORTEN`:
+  the low bits of the integer, 0 for an infinity and a NaN, and under the overflow check `F-integral-overflow`, "the
+  result does not fit its size", where the engines gave the least integer, the least but one, 0, 1 or (the C path's
+  constants) the value modulo 2^64, and only the stage-1 interpreter failed. Natively `ENTIER` and `ROUND` of `REAL`
+  and the shorter sizes are a few instructions in place and one comparison; a real beyond the integers, an infinity
+  or a NaN jumps to the routine's cold part (`.text.unlikely`), through C to a routine out of line. Within the
+  integers natively no slower than the call they replace, through C with `--opt` a tight loop 1.25 times; beyond
+  them and on mixed data the price is in `doc/native.md`. The
+  `LONG` sizes no longer call `floorl` or libgcc's conversion.
+- **X186c** `632e522`: D80 follows a declaration applied through the declarer of a mode. A bound is elaborated where the mode
   is applied (RR 4.6.2.c), and the mode is there from the beginning of its range (RR 3.2.2.b): `PROC keep = INT: (Line
   l; UPB l)` called before `INT width = 4; MODE Line = [1 : width] CHAR` printed 0 on every engine and in both
   sessions, a routine or an operator in the bound met an empty routine, a variable a nil name. A mode declaration's
@@ -21,13 +33,13 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   seen wherever the mode is declared, a jump warns only where the declaration is applied behind the clause's first
   label (it warned of an application between the declaration and the labels), and a mode of a module on the stack
   applied in the clause that accesses the module was `E-IR-4` and runs.
-- **X186b**: the in part of a case clause is units separated by commas, two at least (RR 3.4.1.g, 3.3.1.b): a series
+- **X186b** `7a31b12`: the in part of a case clause is units separated by commas, two at least (RR 3.4.1.g, 3.3.1.b): a series
   there (a semicolon, a declaration, a label, `EXIT`) and a single unit are `E-SYN-55`, also behind `OUSE`; under
   `--gnu` a program may have a single unit, as Algol 68 Genie and GNU Algol 68 take it (D110). `CASE k IN a; b ESAC`
   was taken as one alternative, the series elaborated whole for 1 and not at all otherwise (with a label the lowering
   said `E-IR-3`). A semicolon behind a specified unit of a conformity clause is `E-SYN-55` too, told once (five
   consequences followed `E-SYN-10`). The compiler's own dispatch on the target's emitter was a case clause of one unit.
-- **X186a**: an operation with a plan and an identifier where its operator belongs (`OP (INT) INT p := SKIP`) ended
+- **X186a** `fd4c453`: an operation with a plan and an identifier where its operator belongs (`OP (INT) INT p := SKIP`) ended
   every tool in the skeleton, an index beyond the last token, at the end of a program, of a module's prelude or of an
   input of a session (the session ended); in the middle of a program the skeleton took the next declaration's mode
   indication for its operator (`E-SYN-39`). A mode, priority or operation defined with `:=` is `E-SYN-10` with the

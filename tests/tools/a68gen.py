@@ -21,6 +21,12 @@ INT, BOOL, CHAR, STRING, REAL, LONGINT, BITS = "INT", "BOOL", "CHAR", "STRING", 
 SCALARS = [INT, BOOL, CHAR, STRING, REAL]
 STRUCTS = {"PAIR": [("x", INT), ("y", INT)], "NAMED": [("name", STRING), ("value", INT)]}
 MATRIX = ("MATRIX", 2, 3)   # [1 : 2, 1 : 3] INT
+# (X187) reals at the ends of ROUND and ENTIER: ties, near-ties, the greatest reals below an integer; results of 2^52 are
+# taken MOD 1009.  Algol 68 Genie rounds +-0.49999999999999994 to +-1 (half added, then the floor): the pa68 profile only,
+# where they are a third of the ends (the stage-0 reference interpreter rounded the negative one to -1 before X187)
+REAL_ENDS = ["2.5", "(-2.5)", "0.5", "(-0.5)", "1.4999999999999998", "(-1.4999999999999998)", "0.9999999999999999",
+             "(-0.9999999999999999)", "2.4999999999999996", "(-3.5000000000000004)", "4503599627370495.5", "(-4503599627370495.5)"]
+PA68_REAL_ENDS = ["0.49999999999999994", "(-0.49999999999999994)"]
 UNION_ALTS = [INT, BOOL, STRING]   # MODE CHOICE = UNION (INT, BOOL, STRING), with VOID where the profile has it (union_alts)
 
 class Decl:
@@ -102,7 +108,13 @@ class Gen:
                 s = self.pick(ss); fields = [f for f, m in STRUCTS[s.mode] if m == INT]
                 return "%s OF %s" % (self.pick(fields), s.name)
         if k == 16: return "UPB %s" % self.string_expr(d)
-        if k == 17 and self.reals: return "%s %s" % (self.pick(["ENTIER", "ROUND"]), self.real_expr(d))
+        if k == 17 and self.reals:
+            op, x = self.pick(["ENTIER", "ROUND"]), self.real_expr(d)
+            if len(self.lines) % (3 if self.profile == "pa68" else 7) == 1:   # (X187) a real at an end, chosen by the lines written so far: no further draw
+                ends = (PA68_REAL_ENDS * 6 if self.profile == "pa68" else []) + REAL_ENDS   # (the near-ties half of them)
+                end = ends[(len(self.lines) // 7 + self.counter) % len(ends)]
+                return ("(%s %s MOD 1009)" if "4503599627370495" in end else "%s %s") % (op, end)
+            return "%s %s" % (op, x)
         if k == 18 and not self.no_calls:
             procs = self.visible(lambda dd: dd.extra is not None and dd.extra[1] == INT)
             if procs: return self.call(self.pick(procs), d)

@@ -1232,11 +1232,12 @@ DEF
     BEGIN
     Text text := new_text; Text rodata := new_text; Text thunks := new_text; BOOL in_thunk := FALSE;
     BOOL capturing := FALSE; Text captured := new_text_sized (256);   { (X171) the lines a call writes, kept apart: capture }
+    BOOL colding := FALSE; Text cold := new_text_sized (256);   { (X187) the lines for the routine's end: cold_line }
     BOOL to_c := FALSE;   { (X100) the call being written is a C function's: the bytes of its arguments that are no value are zeros }
     { the pieces of a line: a display at the call (X11).  They are written from here, as emit writes them: handed on to emit, the
       row would be copied once more by a compiler of the bootstrap stage, a quarter of a million times a compilation (X99) }
     PROC put_line = ([] STRING s) VOID:
-      BEGIN REF Text tx = (capturing | captured |: in_thunk | thunks | text); INT need := n OF tx + 1; FOR p FROM LWB s TO UPB s DO need +:= UPB s[p] - LWB s[p] + 1 OD;
+      BEGIN REF Text tx = (capturing | captured |: colding | cold |: in_thunk | thunks | text); INT need := n OF tx + 1; FOR p FROM LWB s TO UPB s DO need +:= UPB s[p] - LWB s[p] + 1 OD;
             IF need > cap OF tx THEN grow (tx, 2 * need) FI;
             FOR p FROM LWB s TO UPB s DO FOR q FROM LWB s[p] TO UPB s[p] DO (buf OF tx)[n OF tx +:= 1] := s[p][q] OD OD;
             (buf OF tx)[n OF tx +:= 1] := REPR 10
@@ -1339,7 +1340,7 @@ DEF
         IF how = 2 THEN vex_line (s)
         ELSE
           IF (how = 1 | NOT xh_spilled | FALSE) THEN xh_moves (TRUE) FI;
-          REF Text tx = (capturing | captured |: in_thunk | thunks | text); INT need := n OF tx + 1;
+          REF Text tx = (capturing | captured |: colding | cold |: in_thunk | thunks | text); INT need := n OF tx + 1;
           FOR p FROM LWB s TO UPB s DO need +:= UPB s[p] - LWB s[p] + 1 OD;
           IF need > cap OF tx THEN grow (tx, 2 * need) FI;
           FOR p FROM LWB s TO UPB s DO FOR q FROM LWB s[p] TO UPB s[p] DO (buf OF tx)[n OF tx +:= 1] := s[p][q] OD OD;
@@ -1378,7 +1379,7 @@ DEF
                      OR op = "sqrtsd" OR op = "sqrtss" OR op = "cvtsd2ss";
         BOOL fresh = op = "cvtsi2sdq" OR op = "cvtsi2sd" OR op = "cvtsi2ssq" OR op = "cvtsi2ss" OR op = "cvtss2sd";
         BOOL move = op = "movsd" OR op = "movss" OR op = "movapd" OR op = "movaps" OR op = "movups" OR op = "movupd" OR op = "ucomisd"
-                    OR op = "ucomiss" OR op = "comisd" OR op = "comiss" OR op = "movmskpd"
+                    OR op = "ucomiss" OR op = "comisd" OR op = "comiss" OR op = "movmskpd" OR op = "cvttsd2siq"   { (X187) ENTIER and ROUND in place }
                     OR ((op = "movq" OR op = "movd") AND (is_xmm (src) OR is_xmm (dst)));
         IF dst = "" THEN line (pieces)
         ELIF three THEN line (("        v", op, " ", src, ", ", dst, ", ", dst))
@@ -1985,7 +1986,17 @@ DEF
             FI;
             r_current := r;
             FOR i FROM first OF rt TO first OF rt + count OF rt - 1 DO emit_instr (r, i) OD;
-            emit_return (r, 0); line ("        .cfi_endproc")
+            emit_return (r, 0); line ("        .cfi_endproc");
+            IF n OF cold > 0 THEN   { (X187) the paths that nothing takes in a loop: in .text.unlikely behind the routine, with a frame
+                                      description of their own that gives the body's call frame (the prologue's) }
+              line (("        .pushsection .text.unlikely,", REPR 34, "ax", REPR 34, ",@progbits")); line ((rname (r), ".cold:"));
+              line ("        .cfi_startproc"); line ("        .cfi_def_cfa %rbp, 16"); line ("        .cfi_offset %rbp, -16");
+              line ("        .cfi_offset %r12, -24"); line ("        .cfi_offset %rbx, -32");
+              IF uses_bases[r] OR homes_in_bases THEN line ("        .cfi_offset %r13, -40"); line ("        .cfi_offset %r14, -48") FI;
+              REF Text tx = (in_thunk | thunks | text); reserve (tx, n OF cold);
+              FOR q TO n OF cold DO (buf OF tx)[n OF tx +:= 1] := (buf OF cold)[q] OD;   { (cold is the chunk's own) }
+              line ("        .cfi_endproc"); line ("        .popsection")
+            FI
       END;
     PROC emit_return = (INT r, INT v) VOID:   { the result of instruction v (0: none) in the convention, the data stack released, the epilogue }
       BEGIN INT rm = ret_mode (r); ArgClass rc = class_of_mode (rm);
@@ -2016,6 +2027,10 @@ DEF
       END;
     { ---- helpers of the expansions ---- }
     PROC nd_of = (INT i) STRING: "$" + w (node OF instrs[i] + (node OF instrs[i] > 0 | node_key | 0));
+    { (X187) lines for the routine's cold part (written behind it into .text.unlikely by emit_routine), so that a path
+      nothing takes in a loop is out of the way of the instructions that run and of the routine's size; the call frame
+      there is the body's, which its own frame description gives }
+    PROC cold_line = ([] STRING s) VOID: BEGIN colding := TRUE; line (s); colding := FALSE END;
     PROC fail_call = (STRING class, INT i, STRING msg) VOID:
       BEGIN STRING l = const_label; ro ((l, ":")); ro (("        .string ", REPR 34, quoted (class), REPR 34));
             STRING m = const_label; ro ((m, ":")); ro (("        .string ", REPR 34, quoted (msg), REPR 34));
@@ -3878,9 +3893,66 @@ DEF
               BEGIN IF lreal THEN x87_load (a1); line ("        fabs"); x87_store ELSE load_real (a1, "%xmm0"); STRING l = const_label; ro ((l, ":")); ro ("        .quad 0x7fffffffffffffff"); line (("        movq ", l, "(%rip), %rax")); sse ("        movq %rax, %xmm1"); sse ("        andpd %xmm1, %xmm0"); store_real_result FI END,
               BEGIN IF dst /= "" THEN move (size, at_val (a1), dst) FI END,
               BEGIN helper ((s1 = 16 | "pa_x_lsign_r" | "pa_x_sign_r"), FALSE) END,
-              BEGIN { real entier, floor, round }
-                IF size = 16 THEN helper ((v = 3 | "pa_x_wround" | "pa_x_wentier"), FALSE)
-                ELSE load_real (a1, "%xmm0"); line (("        call pa_x_", (v = 3 | "round" | "entier"))); store_int_result FI
+              BEGIN { real entier, floor, round (X187: the rule of spec/manifest.md beside D26) }
+                IF size = 16 THEN helper ((v = 3 | "pa_x_wround" | "pa_x_wentier"), TRUE)
+                ELSE { in place, with no call.  The integer is converted toward zero by cvttsd2si, which yields the integer
+                       indefinite (the least one) beyond the integers and on a NaN; the least integer is the one value
+                       whose comparison with 1 overflows, and behind it x is -2^63, an integer beyond the 64-bit integers
+                       (ENTIER and ROUND are x itself there), an infinity or a NaN.  ENTIER: floor by vroundsd $9 from
+                       x86-64-v3 on (SSE4.1 in its VEX form; --cpu names no v2), at the baseline the integer toward zero
+                       t less one where t lies above x (the comparison on t itself).  ROUND: x plus the real below a half
+                       with x's sign, converted toward zero (a halfway case reaches the next integer, a value below one
+                       does not).  The comparison jumps to the routine's cold part (cold_line: .text.unlikely, behind
+                       the routine), which under the overflow check tells -2^63 from the rest (the failure X181 gives a
+                       SHORTEN) and without it works out the low bits of x (its significand shifted by its exponent, 0
+                       for an exponent from 64 on, an infinity and a NaN among them; negated for a negative x), and comes
+                       back behind the conversion.  X187's repair round measured it against two forms that branch on
+                       nothing (the low bits worked out beside the conversion and taken by cmovo): in range it alone is
+                       not slower than the build before's call, beyond the integers it pays a branch that is mispredicted
+                       where the signs are random, and it adds a tenth to a routine where they added a fifth to a third
+                       (doc/native.md has the figures).  The shorter sizes are fitted in place too (fit_rax, the check by
+                       the node's unit as pa_fit_i's).  Registers: rax, xmm0 to xmm2, and on the cold path rcx, rdx, r9 }
+                  BOOL checked = overflow OF checks_here, vex = isa OF cpu >= 2;   { (x86-64-v3 on: AVX, BMI2; no --cpu names v2) }
+                  STRING place = val (a1);
+                  BOOL at_place = csize (mode OF instrs[a1]) = 8 AND kd (mode OF instrs[a1]) /= mk_int AND (UPB place >= 4 | place[1 : 4] /= "%xmm" | TRUE);
+                  { the real's bits for the cold part: from its place where it has eight bytes there, else from xmm0, which
+                    holds x until the end of the expansion }
+                  STRING back = const_label, cold = const_label;
+                  PROC cold_bits = VOID: IF at_place THEN cold_line (("        movq ", place, ", %rdx")) ELSE cold_line ((vex | "        vmovq %xmm0, %rdx" | "        movq %xmm0, %rdx")) FI;
+                  PROC cold_fail = VOID: BEGIN colding := TRUE; fail_call ("integral overflow", i, "the result does not fit its size"); colding := FALSE END;
+                  PROC beyond = (STRING tested) VOID:   { where the conversion yielded the least integer: the cold part }
+                    BEGIN line (("        cmpq $1, ", tested)); line (("        jo ", cold));
+                          cold_line ((cold, ":")); cold_bits;
+                          IF checked THEN   { -2^63 comes back with its value, the rest fails }
+                            cold_line ("        movabsq $-4332462841530417152, %rcx"); cold_line ("        cmpq %rcx, %rdx"); cold_line (("        je ", back));
+                            cold_fail
+                          ELSE   { the low bits into rax, and back }
+                            cold_line ("        movq %rdx, %rcx"); cold_line ("        shrq $52, %rcx"); cold_line ("        andl $2047, %ecx"); cold_line ("        subl $1075, %ecx");
+                            cold_line ("        movabsq $4503599627370495, %rax"); cold_line ("        andq %rdx, %rax"); cold_line ("        btsq $52, %rax");
+                            cold_line ((vex | "        shlxq %rcx, %rax, %rax" | "        shlq %cl, %rax"));
+                            cold_line ("        xorl %r9d, %r9d"); cold_line ("        cmpl $63, %ecx"); cold_line ("        cmovaq %r9, %rax");
+                            cold_line ("        sarq $63, %rdx"); cold_line ("        xorq %rdx, %rax"); cold_line ("        subq %rdx, %rax");
+                            cold_line (("        jmp ", back))
+                          FI
+                    END;
+                  load_real (a1, "%xmm0");
+                  IF v = 3 THEN   { ROUND }
+                    STRING half = const_label, sign = const_label;
+                    ro ((half, ":")); ro ("        .quad 0x3fdfffffffffffff");   { 0.49999999999999994, the real below a half }
+                    ro ((sign, ":")); ro ("        .quad 0x8000000000000000");
+                    sse (("        movsd ", half, "(%rip), %xmm1")); sse (("        movsd ", sign, "(%rip), %xmm2"));
+                    sse ("        andpd %xmm0, %xmm2"); sse ("        orpd %xmm2, %xmm1"); sse ("        addsd %xmm0, %xmm1");
+                    sse ("        cvttsd2siq %xmm1, %rax"); beyond ("%rax")
+                  ELIF vex THEN   { ENTIER: floor, then the conversion }
+                    line ("        vroundsd $9, %xmm0, %xmm0, %xmm1"); sse ("        cvttsd2siq %xmm1, %rax"); beyond ("%rax")
+                  ELSE   { ENTIER at the baseline: t, less one where t lies above x; the comparison on t itself }
+                    sse ("        cvttsd2siq %xmm0, %rax"); beyond ("%rax");
+                    sse ("        cvtsi2sdq %rax, %xmm1"); sse ("        ucomisd %xmm1, %xmm0"); line ("        sbbq $0, %rax")
+                  FI;
+                  line ((back, ":"));   { (where -2^63 comes back under the check, and the low bits without it) }
+                  fit_rax;
+                  IF forwarded THEN rax_value := i ELIF dst /= "" THEN store_sized ("%rax", size, dst) FI
+                FI
               END,
               BEGIN { real leng, shorten }
                 IF dst /= "" THEN
@@ -4285,7 +4357,7 @@ DEF
                     ELIF op = io_hole THEN
                       INT g = xh_group (i);
                       IF g = 17 THEN csize (mode OF instrs[i]) > 8   { the real division in place (div_real_xmm); LONG REAL's checks call }
-                      ELSE NOT (g = 1 OR (g >= 4 AND g <= 10) OR g = 13 OR g = 16 OR (g >= 20 AND g <= 28)) FI
+                      ELSE NOT (g = 1 OR (g >= 4 AND g <= 10) OR g = 13 OR g = 16 OR (g >= 20 AND g <= 28) OR (g = 30 AND csize (mode OF instrs[i]) <= 8)) FI   { (X187) ENTIER, ROUND in place: no call but the failure's, which does not return }
                     ELSE FALSE
                     FI
               END;

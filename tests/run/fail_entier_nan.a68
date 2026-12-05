@@ -1,0 +1,9 @@
+COMMENT fail_entier_nan - ENTIER of a NaN under the overflow check, with the real check off so that the NaN can be
+  made: no integer is the result, and it is the failure of class integral overflow, not a real exception (X187: the
+  real check plays no part; the compiled engines yielded the least integer) COMMENT
+PR check overflow, no-real PR
+BEGIN
+  REAL inf = 1.0e300 * 1.0e300;
+  print ((whole (ENTIER - 0.49999999999999994, 0), new_line));
+  print ((whole (ENTIER (inf - inf), 0), new_line))
+END

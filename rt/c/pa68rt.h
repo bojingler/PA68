@@ -509,8 +509,61 @@ static inline pa_real pa_rchk(pa_real x, int64_t node) { if (PA_CHECK_REAL && !(
 static inline float pa_fit_f(pa_real x, int64_t node) { float f = (float)x; if (PA_CHECK_REAL && !(f - f == 0.0f) && x - x == 0.0) pa_fail("real exception", node, "real overflow in a short real"); return f; }
 static inline pa_int pa_ipow(pa_int a, pa_int b, int64_t node) { if (b < 0) pa_fail("integral overflow", node, "negative exponent"); pa_int p = 1; for (pa_int i = 0; i < b; i++) p = pa_mul(p, a, node); return p; }
 static inline pa_real pa_rpow(pa_real a, pa_int b) { pa_real q = 1.0; pa_int n = b < 0 ? -b : b; for (pa_int i = 0; i < n; i++) q *= a; return b < 0 ? 1.0 / q : q; }
-static inline pa_int pa_entier(pa_real x) { return (pa_int)floor(x); }
-static inline pa_int pa_round(pa_real x) { return (pa_int)round(x); }   /* halfway cases away from zero (D26) */
+/* (X187) ENTIER and ROUND of a real (RR 10.2.3.4.p, r): the greatest integer not above x, and the integer next to x with
+   halfway cases away from zero (D26), worked out exactly: floor (the builtin, which the C compiler expands in line from
+   x86-64-v2 on), and for ROUND x plus the real below a half with x's sign, converted toward zero (exact: a sum that
+   reaches the next integer is a halfway case or beyond it; for the FP80 sizes the integer toward zero t and the integer
+   toward zero of twice x - t, -1, 0 or 1, both steps exact: the library's roundl and floorl are calls).  Where the
+   integer lies beyond the result's size, or x is an infinity or a NaN, it is the failure X181 gives a SHORTEN under the
+   overflow check, and without the check the low bits of the integer in two's complement, 0 for an infinity and a NaN
+   (spec/manifest.md, beside D26), taken from the exponent and the significand.  No real is converted to an integer
+   that cannot hold it: C leaves that undefined (the processor gave the least integer, the C compiler's folding of a
+   constant the value modulo 2^64).  One comparison of the conversion leads out of line where it has no value (pa_low_of,
+   pa_beyond_ints: cold, never in line).  The forms that branch on nothing (the low bits worked out beside the conversion
+   and taken by a mask) took twice the build before's in range, a loop over reals of random signs beyond the integers
+   pays a mispredicted branch and a call here instead (X187's repair round; doc/native.md has the figures) */
+static __attribute__((noinline, cold, unused)) pa_int pa_low_of(pa_real f) {   /* f an integer not below 2^63 in magnitude, an infinity or a NaN: its low 64 bits */
+  uint64_t b; memcpy(&b, &f, sizeof b);
+  int64_t e = (int64_t)((b >> 52) & 0x7ff) - 1075;   /* |f| = m 2^e, m the significand with its leading one: e >= 11 here, 972 for an infinity and a NaN */
+  uint64_t m = (b & 0xfffffffffffffULL) | 0x10000000000000ULL;
+  uint64_t u = (m << (e & 63)) & (0 - (uint64_t)((uint64_t)e < 64));   /* (e from 64 on: the low 64 bits are 0) */
+  uint64_t s = 0 - (b >> 63);
+  return (pa_int)((u ^ s) - s);
+}
+/* the processor's conversion toward zero, which yields the least integer for every real it cannot convert (the integer
+   indefinite): one comparison of the result tells an integral real in range from the rest (-2^63 among them), as the
+   native expansion does.  On x86-64 an asm statement (defined for every real, where C's cast is not; the C compiler
+   neither folds it nor moves the operand through a vector of two: X187's review); elsewhere the cast behind a test */
+static inline pa_int pa_cvt_or_least(pa_real f) {
+#if defined(__x86_64__) && !defined(PA_PORTABLE_CVT)
+  pa_int i;
+#ifdef __AVX__
+  __asm__ ("vcvttsd2si %1, %0" : "=r"(i) : "x"(f));
+#else
+  __asm__ ("cvttsd2si %1, %0" : "=r"(i) : "x"(f));
+#endif
+  return i;
+#else
+  return (f >= -0x1p63 && f < 0x1p63) ? (pa_int)f : INT64_MIN;
+#endif
+}
+static __attribute__((noinline, cold, unused)) void pa_beyond_ints(pa_real f, int64_t node) {   /* f integral: -2^63 is in range */
+  if (f != -0x1p63) pa_fail("integral overflow", node, "the result does not fit its size");
+}
+static inline pa_int pa_entier(pa_real x, int64_t node) {
+  pa_real f = __builtin_floor(x); pa_int i = pa_cvt_or_least(f);
+  if (PA_CHECK_OVERFLOW) { if (__builtin_expect(i == INT64_MIN, 0)) pa_beyond_ints(f, node); return i; }
+  if (__builtin_expect(i == INT64_MIN, 0)) return pa_low_of(f);
+  return i;
+}
+static inline pa_int pa_round(pa_real x, int64_t node) {
+  /* x + (the real below a half, with x's sign), converted toward zero: a halfway case reaches the next integer, a value
+     below it does not (the sum's rounding cannot carry one below a half over an integer); beyond the integers x is one */
+  pa_int i = pa_cvt_or_least(x + __builtin_copysign(0x1.fffffffffffffp-2, x));
+  if (PA_CHECK_OVERFLOW) { if (__builtin_expect(i == INT64_MIN, 0)) pa_beyond_ints(x, node); return i; }
+  if (__builtin_expect(i == INT64_MIN, 0)) return pa_low_of(x);
+  return i;
+}
 /* ---- the shorter sizes of the numeric ladder (manifest 2, decision D29): a result wraps to its width (D27) ---- */
 static inline pa_int pa_fit_i(pa_int v, int bits, int64_t node) {
   uint64_t m = ((uint64_t)1 << bits) - 1, top = (uint64_t)1 << (bits - 1);
@@ -534,8 +587,25 @@ static inline pa_int pa_wsign_i(pa_wide a) { return a > 0 ? 1 : a < 0 ? -1 : 0; 
 static inline pa_uwide pa_wshl(pa_uwide b, pa_int n) { return n >= 128 ? 0 : n <= -128 ? 0 : n >= 0 ? b << n : b >> (-n); }
 static inline pa_uwide pa_wshr(pa_uwide b, pa_int n) { return pa_wshl(b, -n); }
 static inline pa_bool pa_welem(pa_int i, pa_uwide b) { return (i >= 1 && i <= 128) ? (pa_bool)((b >> (128 - i)) & 1) : 0; }
-static inline pa_wide pa_wentier(pa_lreal x) { return (pa_wide)floorl(x); }
-static inline pa_wide pa_wround(pa_lreal x) { return (pa_wide)roundl(x); }
+/* (X187) the same for the FP80 sizes into 128 bits: below 2^63 in magnitude through the 64-bit conversion toward zero; an
+   FP80 at or beyond 2^63 in magnitude is an integer already (its significand has 64 bits, the leading one among them),
+   whose low 128 bits are its significand shifted by its exponent: the value itself within the 128-bit integers */
+static inline pa_wide pa_wide_of_whole(pa_lreal f) {   /* f an integer not below 2^63 in magnitude, an infinity or a NaN */
+  struct { uint64_t m; uint16_t se; } b; memcpy(&b, &f, 10);
+  int e = (int)(b.se & 0x7fff) - 16446;              /* |f| = m 2^e: e >= 0 here, 16321 for an infinity and a NaN */
+  pa_uwide u = e >= 128 ? 0 : (pa_uwide)b.m << e;
+  return (pa_wide)((b.se & 0x8000) ? 0 - u : u);
+}
+static inline pa_wide pa_wentier(pa_lreal x, int64_t node) {
+  if (__builtin_expect(x > -0x1p63L && x < 0x1p63L, 1)) { int64_t t = (int64_t)x; return (pa_wide)t - ((pa_lreal)t > x); }
+  if (PA_CHECK_OVERFLOW && !(x >= -0x1p127L && x < 0x1p127L)) pa_fail("integral overflow", node, "the result does not fit its size");
+  return pa_wide_of_whole(x);
+}
+static inline pa_wide pa_wround(pa_lreal x, int64_t node) {
+  if (__builtin_expect(x > -0x1p63L && x < 0x1p63L, 1)) { int64_t t = (int64_t)x; return (pa_wide)t + (int64_t)(2.0L * (x - (pa_lreal)t)); }
+  if (PA_CHECK_OVERFLOW && !(x >= -0x1p127L && x < 0x1p127L)) pa_fail("integral overflow", node, "the result does not fit its size");
+  return pa_wide_of_whole(x);
+}
 /* ---- LONG REAL: the same helpers on the x87 format ---- */
 /* the x87 forms of the elementary functions: REALMATHL through the runtime core (L2f); the status becomes the format's value here */
 extern pa_lreal pa68rt_lrealexp(pa_lreal x, pa_ref status), pa68rt_lrealln(pa_lreal x, pa_ref status), pa68rt_lreallog(pa_lreal x, pa_ref status),

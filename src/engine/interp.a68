@@ -2388,17 +2388,36 @@ DEF
                           "bits shorten", "bits shl", "bits shr", "bits elem", "real entier", "real floor", "real round");
     [0 : UPB hole_names] INT wide_index; FOR k FROM 0 TO UPB hole_names DO wide_index[k] := 0 OD;   # by hole code: the position in wide_ops, 0 for the others #
     FOR k TO UPB wide_ops DO INT c = hole_index (wide_ops[k]); IF c > 0 THEN wide_index[c] := k FI OD;
-    # ROUND in the reals: halfway cases away from zero (D26), as a real, for the 128-bit results #
-    PROC round_away_real = (LONG REAL x) LONG REAL:
-      IF ABS x >= LONG 4503599627370496.0 THEN x   # 2^52: a binary64 this large is an integer already (ENTIER would overflow the host) #
-      ELSE LONG REAL tr = ENTIER x; LONG REAL f = x - tr;
-           (f > LONG 0.5 | tr + LONG 1.0 |: f < LONG 0.5 | tr |: x >= LONG 0.0 | tr + LONG 1.0 | tr)
+    { (X187) ENTIER and ROUND of a real (RR 10.2.3.4.p, r; the rule of spec/manifest.md beside D26), on any host.  whole_of
+      yields the greatest integer not above x, or the integer next to x with halfway cases away from zero (D26), as a real
+      and exactly: |x| from integral_from on (2^p, p the bits of the host's LONG REAL) is an integer already, and below it
+      ENTIER |x| fits the host's LONG INT and |x| - ENTIER |x| is exact.  (The old ROUND took x - ENTIER x, which is not
+      exact for a negative x: -0.49999999999999994 rounded to -1; and the 128-bit one stopped at binary64's 2^52, on a
+      host whose LONG REAL has 64 bits.)  An infinity and a NaN pass through }
+    LONG REAL integral_from = BEGIN LONG REAL t := LONG 1.0; WHILE t + LONG 1.0 /= t DO t := t * LONG 2.0 OD; t END;
+    PROC whole_of = (LONG REAL x, BOOL round) LONG REAL:
+      IF NOT (x - x = LONG 0.0) THEN x
+      ELSE LONG REAL a = ABS x;
+           IF a >= integral_from THEN x
+           ELSE LONG REAL t = ENTIER a; LONG REAL f = a - t;
+                LONG REAL m = (round | (f >= LONG 0.5 | t + LONG 1.0 | t) |: x < LONG 0.0 AND f > LONG 0.0 | t + LONG 1.0 | t);
+                (x < LONG 0.0 | -m | m)
+           FI
       FI;
-    # ROUND: halfway cases away from zero (D26), by ENTIER and the fraction, never the host's ROUND #
-    PROC round_away = (LONG REAL x) LONG INT:
-      BEGIN LONG INT t = ENTIER x; LONG REAL f = x - t;
-            (f > LONG 0.5 | t + LENG 1 |: f < LONG 0.5 | t |: x >= LONG 0.0 | t + LENG 1 | t)
-      END;
+    { the integer y (whole_of's) as a result of w bits, half = 2^(w - 1): y where it lies within the size, else the low w
+      bits of y in two's complement, 0 for an infinity and a NaN, and narrowed: hole makes that X181's failure under the
+      overflow check.  The remainder modulo 2^w is exact: a real at or beyond 2^(w - 1) in magnitude is a multiple of
+      2^(w - p) }
+    LONG REAL two_to_63 = BEGIN LONG REAL q := LONG 1.0; TO 63 DO q := q * LONG 2.0 OD; q END;
+    LONG REAL two_to_127 = two_to_63 * two_to_63 * LONG 2.0;
+    PROC low_bits_of = (LONG REAL y, LONG REAL half) LONG REAL:
+      IF NOT (y - y = LONG 0.0) THEN narrowed := TRUE; LONG 0.0
+      ELIF y >= -half AND y < half THEN y
+      ELSE narrowed := TRUE;
+           LONG REAL whole = half + half;
+           LONG REAL u = y - whole_of (y / whole, FALSE) * whole;   { 0 <= u < 2^w }
+           (u >= half | u - whole | u)
+      FI;
     { (D108) a result beyond 64 bits on a host whose LONG INT is wider (the interpreter PA/68 builds: 128 bits) is
       wrapped to 64 bits here, as a 64-bit host's operation wraps it by itself (the bootstrap compiler's interpreter):
       the tests behind it then see the overflow as they see it there (the signs of a sum or a difference, the
@@ -2521,9 +2540,9 @@ DEF
     PROC hole_real_sign = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN r := LENG SIGN real_of (a1) END;
     PROC hole_real_entier = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
-      BEGIN r := ENTIER real_of (a1) END;
+      BEGIN r := ENTIER low_bits_of (whole_of (real_of (a1), FALSE), two_to_63) END;
     PROC hole_real_round = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
-      BEGIN r := round_away (real_of (a1)) END;
+      BEGIN r := ENTIER low_bits_of (whole_of (real_of (a1), TRUE), two_to_63) END;
     PROC hole_real_leng = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN r := real_of (a1) END;
     PROC hole_real_plusab = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
@@ -3125,8 +3144,9 @@ DEF
               boxed_wide (x), boxed_wide (x), boxed_wide (x),                                                 # bits abs leng shorten #
               boxed_wide (wide_shl (x, SHORTEN int_of (a2))), boxed_wide (wide_shr (x, SHORTEN int_of (a2))),   # bits shl shr #
               wide_elem (SHORTEN int_of (a1), y),                                                             # bits elem #
-              boxed_wide (wide_of_real (real_of (a1))), boxed_wide (wide_of_real (real_of (a1))),               # real entier floor #
-              boxed_wide (wide_of_real (round_away_real (real_of (a1))))                                       # real round #
+              boxed_wide (wide_of_real (low_bits_of (whole_of (real_of (a1), FALSE), two_to_127))),          # real entier #
+              boxed_wide (wide_of_real (low_bits_of (whole_of (real_of (a1), FALSE), two_to_127))),          # real floor #
+              boxed_wide (wide_of_real (low_bits_of (whole_of (real_of (a1), TRUE), two_to_127)))            # real round #
             OUT failed ("implementation", "hole " + hole_names[code] + " is not implemented for the 128-bit sizes")
             ESAC;
             IF ovf THEN overflowed := TRUE FI;
