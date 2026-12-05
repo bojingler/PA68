@@ -1,0 +1,19 @@
+COMMENT dropres - (X177c, the second review of X177b+c: N1) a map's result below `return` goes home behind its computation and
+  stays a unit: the program sums it on the device later, and a loss counts its granules (a loss swept at every move and
+  launch: the belief against the exact sim in tests/tools/vec-check.py) COMMENT
+ACCESS ROWS, PARALLEL
+BEGIN
+  INT n = 65536;
+  PROC mk = [] REAL: BEGIN VEC [1 : n] REAL a, b; FOR i TO n DO a[i] := i; b[i] := 0.5 OD; a + b END;
+  PROC noise = INT: BEGIN INT k := 0; FOR j TO 200 DO [1 : 1000] INT z; z[1] := j; k +:= z[1] OD; k END;
+  [] REAL c = mk;
+  INT nz = noise;
+  REAL s1 = sum_real (c);
+  print ((fixed (s1, 0, 1), newline));
+  VEC [1 : n] REAL e; FOR i TO n DO e[i] := 2 * i OD;
+  REAL s2 = sum_real (e);
+  print ((fixed (s2, 0, 1), newline));
+  REAL s3 = sum_real (e * 3.0);
+  print ((fixed (s3, 0, 1), newline));
+  print ((fixed (c[1] + c[n], 0, 1), whole (nz, 0), newline))
+END

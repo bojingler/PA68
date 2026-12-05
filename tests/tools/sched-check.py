@@ -1,0 +1,905 @@
+#!/usr/bin/env python3
+"""sched-check.py LOG...: the second implementation of the scheduler of shared memory (X177c; plan/x177_design.md 4;
+rt/c/pa68vec_sched.c).  A placement shows in no value, so the scheduler's decisions are read from its log
+(PA68_VEC_VERBOSE=2, PA68_VEC_LOG=FILE: a line an event or a decision, with its inputs) and made again here by the rules
+the design writes, from the inputs of the log alone: the device's facts at the adoption, the arenas, the units made and
+freed, the granules a freed block gives back (those wholly inside the storage it owns), the working sets of the
+computations and whether they ended well, the collector's count of what a domain took since the last collection, the
+status of every move, and the sim's own lines (`pa68 sim:`): its answers to `where`, which are the only source of a
+refresh here (the scheduler's refresh lines are judged by them, never taken as input), the advice it took (a read copy is
+never believed where the sim's advice is withdrawn: the second review's N2; every withdrawal the scheduler reports follows
+the sim's own line of it, where the adoption names the sim as the backend: the third review's M1), and what a loss took,
+against which the belief of a lost device is judged.  At a plan that finds no room after every candidate the scheduler asks `where` of the
+whole device (beyond-check) and the belief is held against those answers: a granule believed on the device, pinned by no
+computation, whose move has run and that lies at home is invariant 3 broken (the second review's N3), judged apart from
+the rules of the lists that the replay mirrors.  It fails where the log decides otherwise in either direction, on a line
+it cannot read, and where the inputs contradict each other.  One input is taken on trust: the collector's answer at a
+loss whether a block is live (`live=` of a lost-check line); no log line can say otherwise, and an altered flag passes.
+
+The rules (as built after the second review of X177b+c): placement (4.3); the plan (4.4: W's units asked where they lie,
+every one, in chunks; a granule whose last move is not settled keeps its belief; beyond the budget beside the granules
+pinned, each once; dead granules first, home in runs; a collection where the domain took at least the shortfall, then
+the candidates in the order of their eight lists, each asked where it lies when it comes up and sent home only while the
+room is still short behind that answer (the third review's E1); no pinned granule moves home; the moves of what is not on the device, a read copy where the advice is in force and W writes the granule not, the
+units on the granules a move takes listed by their last use; the pins per granule); behind it (pins, with advice nobody
+asks for withdrawn at a granule's last unpin; last uses, the moves settled, what it wrote exclusive on the device; a
+result below `return` home, a map's unit kept, a sum's dropped; the return rule by the granules the host took in the last pass, else those
+returned the last time, the whole unit where they are more than half, nothing where nothing is known (but a unit of at
+most 16 granules whole at its first return); read-mostly advice
+on a value the host has taken home, ended where its unit is freed or its copies are dropped, withdrawn from the granules
+no other advised unit lies on and nothing pins; a stale entry of the collector's goes as a freed unit does, its advice
+ended first: the third review's R1); the host's work; a loss (4.9: the units believed on the device alone,
+each asked where once more, and the live ones end the program; with the sim's answers the belief must be what the loss
+took).
+
+  --self-test LOG [KIND]   the log is altered (a placement turned, an eviction dropped, a move added, an eviction's unit
+                    changed, a return dropped, a sim's answer turned, the sim's line of a withdrawal deleted) and each
+                    must fail; the log itself must pass (with KIND only the alterations whose name begins so, which
+                    the log must allow)"""
+import bisect, re, sys
+
+class Fail(Exception): pass
+LOST = 3   # (PA_VEC_LOST: a move refused by a lost device ends the batch it belongs to)
+READ_MOSTLY = 1   # (PA_VEC_ADV_READ_MOSTLY)
+RETURN_FIRST = 16 # (a unit of at most this many granules goes home whole at its first return where nothing is known)
+
+def fields(line):
+    return dict(m.groups() for m in re.finditer(r"(\w+)=(\S+)", line))
+
+class Checker:
+    def __init__(self):
+        self.devs = {}; self.arenas = {}; self.units = {}; self.bases = []; self.base_unit = {}
+        self.sites = {}; self.clock = 0; self.line_no = 0
+        self.pending = []      # the moves the rules expect next: (base, bytes, to, why[, as])
+        self.plan = None; self.after = None; self.host_w = None; self.lost = None
+        self.answers = []      # the sim's answers to `where` since they were last taken: (base, map)
+        self.refused = 0       # where refused since then
+        self.lost_set = {}     # what a loss took: arena base -> set of granules
+        self.placing = None
+        self.withdrawn = set() # granules whose advice the sim withdrew since the last line of the scheduler: (arena base, granule)
+        self.beyond_due = None # a plan beyond the room: its beyond-check is the next line of the scheduler
+    def fail(self, what): raise Fail("line %d: %s" % (self.line_no, what))
+    # ---- arenas, granules, units ----
+    def arena_of(self, p):
+        for b, a in self.arenas.items():
+            if b <= p < b + a["bytes"]: return b, a
+        return None, None
+    def granules(self, dev, p, n):
+        b, a = self.arena_of(p)
+        if a is None or a["dev"] != dev or n == 0: return None, None, 0, 0
+        g = self.devs[dev]["granule"]; off = p - b
+        g0, g1 = off // g, min((off + n + g - 1) // g, a["ng"])
+        return (b, a, g0, g1) if g1 > g0 else (None, None, 0, 0)
+    def believe(self, dev, a, g, to):
+        d = self.devs[dev]
+        if to == 2 and not (a["sim_adv"][g] & READ_MOSTLY): self.fail("a read copy believed on granule %d where the sim's advice is not read-mostly" % g)
+        if not a["belief"][g] and to: d["on_g"] += 1
+        if a["belief"][g] and not to: d["on_g"] -= 1
+        a["belief"][g] = to
+    def unit_at(self, p):
+        i = bisect.bisect_right(self.bases, p) - 1
+        if i < 0: return None
+        u = self.base_unit[self.bases[i]]
+        return u if p < u["base"] + max(u["bytes"], 1) else None
+    def unit_on(self, u):
+        if u["dev"] < 0: return 0
+        b, a, g0, g1 = self.granules(u["dev"], u["base"], u["bytes"])
+        return 0 if a is None else sum(1 for g in range(g0, g1) if a["belief"][g])
+    def count_granules(self, u, by):
+        if u["dev"] < 0: return
+        b, a, g0, g1 = self.granules(u["dev"], u["base"], u["bytes"])
+        if a is None: return
+        for g in range(g0, g1): a["nunits"][g] += by
+    def add_unit(self, u):
+        old = self.base_unit.get(u["base"])
+        if old is not None: self.fail("unit %d where unit %d is, with no stale line" % (u["id"], old["id"]))
+        self.units[u["id"]] = u; bisect.insort(self.bases, u["base"]); self.base_unit[u["base"]] = u
+        self.count_granules(u, 1)
+    def drop_unit(self, u):
+        self.lru_remove(u); self.count_granules(u, -1)
+        del self.units[u["id"]]; i = bisect.bisect_left(self.bases, u["base"]); del self.bases[i]; del self.base_unit[u["base"]]
+    def site(self, s, make=True):
+        if s in ("0", "(nil)"): return None
+        if not make: return self.sites.get(s)
+        return self.sites.setdefault(s, {"blocks": 0, "offered": 0, "freed_unoffered": 0, "host_offered": 0, "back_and_forth": 0,
+                                         "known": 0, "offers": 0, "escapes": 0, "writes": 0, "reads": 0, "repeats": 0})
+    # ---- the lists of candidates ----
+    def lru_class(self, u):
+        s = self.site(u["site"], make=False)
+        return (4 if s and s["known"] and s["repeats"] else 0) + (2 if u["kind"] == "name" else 0) + (1 if u["last"] > 0 else 0)
+    def lru_remove(self, u):
+        if u.get("lru") is None: return
+        self.devs[u["dev"]]["lru"][u["lru"]].remove(u["id"]); u["lru"] = None
+    def lru_append(self, u):   # into its list by its last use, then its number: least recently used first (N3)
+        self.lru_remove(u)
+        if u["dev"] < 0: return
+        c = self.lru_class(u); L = self.devs[u["dev"]]["lru"][c]; key = (u["last"], u["id"])
+        i = len(L)
+        while i > 0 and (self.units[L[i - 1]]["last"], L[i - 1]) > key: i -= 1
+        L.insert(i, u["id"]); u["lru"] = c
+    def list_units_on(self, dev, b, g0, g1, to_device=True):   # (N3) to the device: the units in no list listed; home: those with nothing there unlisted
+        gs = self.devs[dev]["granule"]; lo, hi = b + g0 * gs, b + g1 * gs; cand = []
+        u = self.unit_at(lo)
+        if u is not None: cand.append(u)
+        j = bisect.bisect_right(self.bases, lo)
+        while j < len(self.bases) and self.bases[j] < hi: cand.append(self.base_unit[self.bases[j]]); j += 1
+        for u in cand:
+            if u["dev"] == dev and to_device and u.get("lru") is None: self.lru_append(u)
+            elif u["dev"] == dev and not to_device and u.get("lru") is not None and not self.unit_on(u): self.lru_remove(u)
+    # ---- ranges ----
+    @staticmethod
+    def ranges(text):
+        out = []
+        for part in text.split(","):
+            p, n, wr = part.split(":"); out.append((int(p, 16), int(n), int(wr)))
+        return out
+    @staticmethod
+    def in_w_unit(u, w):
+        return any(p and n and p < u["base"] + u["bytes"] and p + n > u["base"] for p, n, wr in w)
+    def in_w_granule(self, dev, base, g, w, upto=None):
+        gs = self.devs[dev]["granule"]; lo = base + g * gs; hi = lo + gs
+        return any(p and n and p < hi and p + n > lo for p, n, wr in (w if upto is None else w[:upto]))
+    def w_units(self, dev, w):   # W's units of the device, each once, in the order of W
+        out = []
+        for p, n, wr in w:
+            u = self.unit_at(p) if p else None
+            if u is not None and u["dev"] == dev and u not in out: out.append(u)
+        return out
+    def no_pending(self, at):
+        self.expand()
+        if self.pending: self.fail("%s: the rules expect the moves %s first" % (at, [("%#x:%d:%s" % m[:3]) if m[0] != "unadvise" else ("unadvise %#x:%d" % m[1:3]) for m in self.pending[:3]]))
+    # ---- a refresh, from the sim's answers alone ----
+    def take_answers(self, dev, a, base, g0, g1):
+        """the sim's answers for the granules [g0, g1) of the arena at `base`, asked in chunks: None where the sim refused"""
+        if self.refused: self.refused -= 1; return None
+        gs = self.devs[dev]["granule"]; out = []
+        while len(out) < g1 - g0:
+            if not self.answers: self.fail("a refresh of granules %d to %d of %#x without the sim's answers" % (g0, g1, base))
+            p, m = self.answers.pop(0)
+            if p != base + (g0 + len(out)) * gs: self.fail("the sim answered for %#x, the rules ask for %#x" % (p, base + (g0 + len(out)) * gs))
+            out.extend(int(c) for c in m)
+        if len(out) != g1 - g0: self.fail("the sim's answers cover %d granules, the rules ask for %d" % (len(out), g1 - g0))
+        return out
+    def refresh(self, u, f):
+        """the scheduler's refresh of u (its line f, or None where the sim refused): the belief from the sim's answers"""
+        dev = u["dev"]; d = self.devs[dev]
+        b, a, g0, g1 = self.granules(dev, u["base"], u["bytes"])
+        if a is None: return
+        ans = self.take_answers(dev, a, b, g0, g1)
+        if ans is None:
+            if f is not None: self.fail("refresh u=%d: the sim refused to answer" % u["id"])
+            return
+        if f is None: self.fail("refresh of unit %d: the sim answered and no refresh is logged" % u["id"])
+        was = now = kept = took = 0
+        for k, g in enumerate(range(g0, g1)):
+            if a["qseq"][g] >= d["settled"]: kept += 1; was += a["belief"][g] != 0; now += a["belief"][g] != 0; continue
+            to = (2 if a["belief"][g] == 2 else 1) if ans[k] else 0
+            if a["belief"][g] and not to and a["nunits"][g] == 1 and u["on_device_once"]:
+                took += 1; u["touched"].add(k)
+            was += a["belief"][g] != 0; now += to != 0; self.believe(dev, a, g, to)
+        if took and not u["host_touched"]:
+            u["host_touched"] = 1; s = self.site(u["site"], make=False)
+            if s is not None: s["back_and_forth"] += 1
+        if (int(f["u"]), int(f["was"]), int(f["now"]), int(f["kept"]), int(f["took"])) != (u["id"], was, now, kept, took):
+            self.fail("refresh u=%s was=%s now=%s kept=%s took=%s: the rules (from the sim's answers) %d %d %d %d" % (f["u"], f["was"], f["now"], f["kept"], f["took"], was, now, kept, took))
+        if not self.unit_on(u): self.lru_remove(u)
+    # ---- moves ----
+    def runs(self, dev, base, g0, g1, take, to, why):
+        gs = self.devs[dev]["granule"]; out = []; run = None
+        for g in range(g0, g1 + 1):
+            t = g < g1 and take(g)
+            if t and run is None: run = g
+            if not t and run is not None: out.append((base + run * gs, (g - run) * gs, to, why)); run = None
+        return out
+    # ---- read-mostly advice (N2): in force per granule (adv), asked for by the live units on it (advn) ----
+    def end_advice(self, u, why):
+        """a unit's advice ends: the withdrawals the rules make, ("unadvise", base, bytes, why, unit), granules no other advised
+        unit lies on and nothing pins, in runs"""
+        if not u["read_mostly"]: return []
+        u["read_mostly"] = 0
+        b, a, g0, g1 = self.granules(u["dev"], u["base"], u["bytes"])
+        if a is None: return []
+        for g in range(g0, g1):
+            if a["advn"][g]: a["advn"][g] -= 1
+        gs = self.devs[u["dev"]]["granule"]
+        return [("unadvise",) + m[:2] + (why, u["id"]) for m in self.runs(u["dev"], b, g0, g1, lambda g: a["adv"][g] and not a["advn"][g] and not a["pins"][g], "-", why)]
+    def send_plan(self, u, g0, g1, w, why):
+        """send_granules: a unit with a read copy among the granules sent ends its advice first; then every granule still
+        believed on the device goes home in runs, but those pinned and those W needs (the runs are made when reached)"""
+        b, a = self.arena_of(u["base"]); dev = u["dev"]
+        out = []
+        if any(a["belief"][g] == 2 and not a["pins"][g] and not (w and self.in_w_granule(dev, b, g, w)) for g in range(g0, g1)): out += self.end_advice(u, why)
+        out.append(("sendmoves", u, g0, g1, w, why))
+        return out
+    def unit_home(self, u, w, why):
+        b, a, g0, g1 = self.granules(u["dev"], u["base"], u["bytes"])
+        return [] if a is None else self.send_plan(u, g0, g1, w, why)
+    def expand(self):
+        while self.pending and self.pending[0][0] == "sendmoves":
+            _, u, g0, g1, w, why = self.pending.pop(0)
+            b, a = self.arena_of(u["base"]); dev = u["dev"]
+            def takes(g): return a["belief"][g] and not a["pins"][g] and not (w and self.in_w_granule(dev, b, g, w))
+            self.pending[0:0] = self.runs(dev, b, g0, g1, takes, "host", why)
+    def take_move(self, f, why_kind):
+        self.expand()
+        if not self.pending: self.fail("a move the rules do not make: %s %s bytes to %s (%s)" % (f["base"], f["bytes"], f["to"], f["why"]))
+        m = self.pending.pop(0)
+        if m[0] == "unadvise": self.fail("a move %s:%s (%s) where the rules withdraw advice from %#x:%d first" % (f["base"], f["bytes"], f["why"], m[1], m[2]))
+        if (m[0], m[1], m[2], m[3]) != (int(f["base"], 16), int(f["bytes"]), f["to"], f["why"]):
+            self.fail("a move %s:%s to %s (%s), the rules %#x:%d to %s (%s)" % (f["base"], f["bytes"], f["to"], f["why"], m[0], m[1], m[2], m[3]))
+        return m
+    def belief_at(self, p):
+        b, a = self.arena_of(p); gs = self.devs[a["dev"]]["granule"]; return a["belief"][(p - b) // gs]
+    def prefetch(self, f):
+        p = self.plan
+        if f["why"] == "dead": return self.dead_move(f)
+        if not self.pending and p is not None and p.get("phase") in ("evict", "operands") and f["why"] == "operand": self.next_operand_moves()
+        m = self.take_move(f, None)
+        dev = self.arena_of(m[0])[1]["dev"]; d = self.devs[dev]
+        d["qseq"] += 1
+        if int(f["seq"]) != d["qseq"]: self.fail("prefetch seq=%s: the rules number it %d" % (f["seq"], d["qseq"]))
+        st = int(f["status"])
+        if st == 0:
+            b, a = self.arena_of(m[0]); gs = d["granule"]; g0 = (m[0] - b) // gs
+            for g in range(g0, g0 + m[1] // gs):
+                self.believe(dev, a, g, (m[4] if len(m) > 4 else 1) if m[2] == "device" else 0); a["qseq"][g] = d["qseq"]
+            self.list_units_on(dev, b, g0, g0 + m[1] // gs, m[2] == "device")
+        elif st == LOST:
+            self.pending = []
+            if p is not None: self.plan = None
+    def unadvise(self, f):
+        if not self.pending or self.pending[0][0] != "unadvise": self.fail("an unadvise the rules do not give: %s:%s (%s)" % (f["base"], f["bytes"], f["why"]))
+        m = self.pending.pop(0)
+        b0, a0 = self.arena_of(int(f["base"], 16))
+        if a0 is not None and self.devs[a0["dev"]].get("backend") == "sim":   # (the third review's M1) the sim's own line of the withdrawal, a pairing
+            gs = self.devs[a0["dev"]]["granule"]; g0 = (int(f["base"], 16) - b0) // gs
+            want = {(b0, g) for g in range(g0, g0 + int(f["bytes"]) // gs)}
+            if not want <= self.withdrawn: self.fail("unadvise %s:%s: the sim did not withdraw the advice there" % (f["base"], f["bytes"]))
+        if (m[1], m[2], m[3], m[4]) != (int(f["base"], 16), int(f["bytes"]), f["why"], int(f["u"])):
+            self.fail("unadvise u=%s %s:%s (%s), the rules u=%d %#x:%d (%s)" % (f["u"], f["base"], f["bytes"], f["why"], m[4], m[1], m[2], m[3]))
+        b, a = self.arena_of(int(f["base"], 16)); dev = a["dev"]; gs = self.devs[dev]["granule"]; g0 = (int(f["base"], 16) - b) // gs
+        for g in range(g0, g0 + int(f["bytes"]) // gs):
+            a["adv"][g] = 0
+            if a["belief"][g] == 2: self.believe(dev, a, g, 0)
+    def sim_advise(self, f):   # (the sim's own line: the advice it took, set or withdrawn)
+        p = int(f["base"], 16); b, a = self.arena_of(p)
+        if a is None: return
+        gs = self.devs[a["dev"]]["granule"]; g0 = (p - b) // gs; bits = int(f["bits"])
+        for g in range(g0, min(g0 + int(f["granules"]), a["ng"])):
+            if int(f["unset"]):
+                a["sim_adv"][g] &= ~bits
+                if bits & READ_MOSTLY: self.withdrawn.add((b, g))
+            else: a["sim_adv"][g] |= bits
+    # ---- the events ----
+    def adopt(self, f):
+        d = {}
+        for k, v in f.items():
+            try: d[k] = int(v)
+            except ValueError:
+                try: d[k] = float(v)
+                except ValueError: d[k] = v
+        d.update(on_g=0, pinned_g=0, qseq=0, settled=1, lru=[[] for _ in range(8)], flights={})
+        self.devs[d["dev"]] = d
+        if d["places"]: self.placing = d["dev"]
+    def arena(self, f):
+        b = int(f["base"], 16); n = int(f["bytes"]); dev = int(f["dev"]); g = self.devs[dev]["granule"]; ng = (n + g - 1) // g
+        self.arenas[b] = {"bytes": n, "ng": ng, "dev": dev, "belief": [0] * ng, "pins": [0] * ng, "nunits": [0] * ng, "qseq": [0] * ng,
+                          "adv": [0] * ng, "advn": [0] * ng, "sim_adv": [0] * ng}
+    def arena_gone(self, f):
+        a = self.arenas.pop(int(f["base"], 16), None)
+        if a is None: self.fail("an arena given back that was not mapped")
+        d = self.devs[a["dev"]]
+        d["on_g"] -= sum(1 for x in a["belief"] if x); d["pinned_g"] -= sum(1 for x in a["pins"] if x)
+    def place(self, f, line):
+        if self.placing is None: self.fail("a placement with no device that takes VEC storage")
+        s = self.site(f["site"])
+        if s is not None:
+            s["blocks"] += 1
+            for k in ("known", "offers", "escapes", "writes", "reads", "repeats"): s[k] = int(f[k])
+            for k in ("blocks", "offered", "freed_unoffered", "host_offered"):
+                if int(f[k]) != s[k]: self.fail("place: the site's %s is %s, the rules count %d" % (k, f[k], s[k]))
+        dev = self.devs[self.placing]; n = int(f["bytes"])
+        if n < dev["min_shared"]: want, why = "host", "small"
+        elif s and s["known"] and s["escapes"] == 0 and s["offers"] == 0: want, why = "host", "host only"
+        elif s and s["known"] and s["offers"] > 0: want, why = ("host", "never pays") if self.never_pays(dev, n) else ("shared", "offered")
+        elif s and s["offered"] > 0: want, why = "shared", "history offered"
+        elif s and s["freed_unoffered"] > 0 and s["host_offered"] == 0: want, why = "host", "history unoffered"
+        elif s and s["host_offered"] > 0: want, why = ("host", "history offered on the host, nothing offloaded") if dev["offload"] == 2 else ("shared", "history offered on the host")
+        else: want, why = "shared", "default"
+        got = re.search(r"-> (\w+) why=(.*)$", line)
+        if not got or got.group(1) != want or got.group(2) != why:
+            self.fail("place: the log says %r, the rules %s (%s)" % (got.group(0) if got else line, want, why))
+    @staticmethod
+    def never_pays(d, n):
+        if d["offload"] == 2: return True
+        if d["offload"] != 0 or not d["host"]: return False
+        def t(bw, b64): return None if bw <= 0 or b64 <= 0 else (n // 8) * max(24.0 / bw, 1.0 / b64)
+        td, th = t(d["dev_bw"], d["dev_b64"]), t(d["host_bw"], d["host_b64"])
+        if td is None or th is None: return False
+        return not ((d["launch"] + td) * d["margin"] < th)
+    def unit(self, f):
+        uid = int(f["u"]); base = int(f["base"], 16); n = int(f["bytes"]); dev = int(f["dev"])
+        if dev < 0:   # (a block on the host is a unit only where its site learns: no table that says what it is for)
+            s = self.site(f["site"], make=False)
+            if s is None or (s["known"] and (s["offers"] > 0 or s["escapes"] == 0)):
+                self.fail("unit %d on the host of a site that does not learn" % uid)
+        u = {"id": uid, "base": base, "bytes": n, "site": f["site"], "kind": f["kind"], "dev": dev, "pins": 0, "last": 0,
+             "offered": 0, "on_device_once": 0, "host_touched": 0, "read_mostly": 0, "touched": set(), "retset": set(), "returned": 0, "lru": None}
+        self.add_unit(u)
+        if dev >= 0:
+            d = self.devs[dev]; b, a, g0, g1 = self.granules(dev, base, n)
+            if a is not None:
+                ans = self.take_answers(dev, a, b, g0, g1)
+                if ans is not None:
+                    for k, g in enumerate(range(g0, g1)):
+                        if a["qseq"][g] < d["settled"]: self.believe(dev, a, g, (2 if a["belief"][g] == 2 else 1) if ans[k] else 0)
+                if self.unit_on(u): self.lru_append(u)
+            want = self.map_text(dev, base, n)
+            if f["map"] != want: self.fail("unit %d: map %s, the rules %s" % (uid, f["map"], want))
+    def map_text(self, dev, base, n):
+        b, a, g0, g1 = self.granules(dev, base, n)
+        if a is None: return ""
+        t = "".join(str(a["belief"][g]) for g in range(g0, g1))
+        return t if len(t) <= 296 else t[:296] + "+"
+    def stale(self, f):   # (R1) a stale entry goes as a freed unit does, its advice ended first; its unit line follows
+        u = self.units.get(int(f["u"]))
+        if u is None: self.fail("stale: no unit %s" % f["u"])
+        self.no_pending("stale")
+        self.pending.extend(self.end_advice(u, "stale")); self.drop_unit(u)
+    def freed(self, f):
+        uid = int(f["u"]); u = self.units.get(uid)
+        if u is None: self.fail("freed: no unit %d" % uid)
+        if u["pins"]: self.fail("freed: unit %d is pinned" % uid)
+        if int(f["offered"]) != u["offered"]: self.fail("freed: unit %d offered %s, the rules %d" % (uid, f["offered"], u["offered"]))
+        s = self.site(u["site"], make=False)
+        if s is not None and not u["offered"]: s["freed_unoffered"] += 1
+        self.no_pending("freed")
+        self.pending.extend(self.end_advice(u, "freed"))   # (F2, N2) withdrawn where no other advised unit lies and nothing pins
+        self.drop_unit(u)
+    def release(self, f):
+        self.no_pending("release")
+        p, n = int(f["base"], 16), int(f["bytes"]); st, sn = f["storage"].split(":"); st, sn = int(st, 16), int(sn)
+        if not (st <= p and p + n <= st + sn): self.fail("release %#x: the storage %#x:%d does not hold the block" % (p, st, sn))
+        b, a = self.arena_of(st)
+        if a is None: self.fail("release outside every arena")
+        g = self.devs[a["dev"]]["granule"]; g0, g1 = (st - b + g - 1) // g, min((st - b + sn) // g, a["ng"])
+        if int(f["discarded"]) != max(0, g1 - g0): self.fail("release %#x: %s granules discarded, the storage holds %d" % (p, f["discarded"], max(0, g1 - g0)))
+        for k in range(g0, g1): self.believe(a["dev"], a, k, 0)
+    # ---- the plan ----
+    def plan_begin(self, f):
+        self.no_pending("plan-begin")
+        dev = int(f["dev"]); w = self.ranges(f["w"])
+        todo = [u for u in self.w_units(dev, w) if u.get("seen_plan") != f["k"]]   # (a plan made again behind a collection asks no unit twice)
+        for u in todo: u["seen_plan"] = f["k"]
+        self.plan = {"k": f["k"], "dev": dev, "w": w, "phase": "refresh", "todo": todo}
+    def plan_refresh(self, f):
+        p = self.plan
+        while p["todo"]:
+            u = p["todo"].pop(0)
+            if f is not None and u["id"] == int(f["u"]): self.refresh(u, f); return
+            self.refresh(u, None)   # (no line: the sim refused, else this fails)
+        if f is not None: self.fail("refresh u=%s: the rules refresh no such unit here" % f["u"])
+    def plan_line(self, f):
+        p = self.plan
+        if p is None or p["k"] != f["k"] or p["phase"] != "refresh": self.fail("plan k=%s without its plan-begin" % f["k"])
+        self.plan_refresh(None)
+        dev = p["dev"]; d = self.devs[dev]; w = p["w"]; gs = d["granule"]
+        wset = need = wfree = 0
+        for j, (q, n, wr) in enumerate(w):
+            b, a, g0, g1 = self.granules(dev, q, n) if q else (None, None, 0, 0)
+            if a is None: continue
+            for g in range(g0, g1):
+                if self.in_w_granule(dev, b, g, w, j): continue
+                wset += 1; wfree += a["pins"][g] == 0; need += a["belief"][g] == 0
+        room = d["budget"] // gs - d["on_g"]
+        for k, v in (("wset", wset * gs), ("need", need * gs), ("room", room * gs), ("pinned", d["pinned_g"] * gs)):
+            if int(f[k]) != v: self.fail("plan %s: the log says %s=%s, the rules %d" % (f["k"], k, f[k], v))
+        p.update(need=need, collected=int(f["collected"]), since=int(f["allocated_since"]))
+        if (d["pinned_g"] + wfree) * gs > d["budget"]: p["case"] = "beyond"
+        elif need > room: p["case"] = "short"
+        else: p["case"] = "fits"
+        p["phase"] = "case"
+    def room(self, p):
+        d = self.devs[p["dev"]]; return d["budget"] // d["granule"] - d["on_g"]
+    def dead_granules(self, p):
+        dev = p["dev"]; out = []
+        for b, a in self.arenas.items():
+            if a["dev"] != dev: continue
+            for g in range(a["ng"]):
+                if a["belief"][g] and not a["nunits"][g] and not a["pins"][g] and not self.in_w_granule(dev, b, g, p["w"]): out.append((b, g))
+        return out
+    def dead_move(self, f):
+        p = self.plan
+        if p is None or p.get("phase") != "dead": self.fail("a dead granule's move outside a plan's dead phase")
+        if p["need"] <= self.room(p): self.fail("a dead granule moved where the plan has room")
+        b, a = self.arena_of(int(f["base"], 16)); dev = p["dev"]; gs = self.devs[dev]["granule"]; g0 = (int(f["base"], 16) - b) // gs
+        n = int(f["bytes"]) // gs; dead = set(self.dead_granules(p))   # (a run of dead granules, a prefetch a run: the second review)
+        if n < 1 or int(f["bytes"]) % gs or f["to"] != "host" or any((b, g) not in dead for g in range(g0, g0 + n)):
+            self.fail("prefetch %s:%s (dead): no run of dead granules by the rules" % (f["base"], f["bytes"]))
+        for pb, p0, p1 in p.setdefault("dead_runs", []):   # (runs as long as they go: two of one plan never touch)
+            if pb == b and (p1 == g0 or g0 + n == p0): self.fail("prefetch %s (dead): a run that %#x granules %d to %d continue" % (f["base"], b, p0, p1))
+        p["dead_runs"].append((b, g0, g0 + n))
+        d = self.devs[dev]; d["qseq"] += 1
+        if int(f["seq"]) != d["qseq"]: self.fail("prefetch seq=%s: the rules number it %d" % (f["seq"], d["qseq"]))
+        if int(f["status"]) == 0:
+            for g in range(g0, g0 + n): self.believe(dev, a, g, 0); a["qseq"][g] = d["qseq"]
+        elif int(f["status"]) == LOST: self.plan = None
+    def beyond_check(self, f):
+        """(N3, invariant 3) the sim's answers for every granule of the device, asked where a plan found no room after every
+        candidate: a granule believed on the device that nothing pins, whose move has run and that lies at home fills the
+        budget with nothing"""
+        dev = int(f["dev"]); d = self.devs[dev]
+        if self.beyond_due != dev: self.fail("a beyond-check where no plan found no room")
+        self.beyond_due = None
+        if not int(f["answered"]):
+            if d["where"] and self.refused: self.refused -= 1
+            return
+        for b, a in list(self.arenas.items()):
+            if a["dev"] != dev: continue
+            ans = self.take_answers(dev, a, b, 0, a["ng"])
+            if ans is None: self.fail("beyond-check: the sim refused to answer")
+            bad = [g for g in range(a["ng"]) if a["belief"][g] and not ans[g] and not a["pins"][g] and a["qseq"][g] < d["settled"]]
+            if bad: self.fail("invariant 3: a plan beyond the room where %d granules of %#x believed on the device lie at home (%s)" % (len(bad), b, bad[:8]))
+    def end_dead(self, p):
+        if p.get("phase") == "dead":
+            if p["need"] > self.room(p) and self.dead_granules(p): self.fail("plan k=%s: the dead granules stopped while the plan lacks room and some are left" % p["k"])
+            p["phase"] = "after-dead"
+    def case_line(self, f, line):
+        p = self.plan
+        if p is None or p["k"] != f["k"]: self.fail("case outside its plan")
+        got = line.split()[2]
+        if got == "beyond" and p["phase"] == "evict":
+            self.finish_evictions(beyond=True); self.plan = None; self.beyond_due = p["dev"]; return   # (its beyond-check next)
+        if p["phase"] != "case" and p["phase"] != "dead": self.fail("case k=%s %s where the rules have decided the case" % (f["k"], got))
+        if got == "dead":
+            if p["case"] != "short" or p["phase"] != "case": self.fail("case k=%s dead: the rules have no shortfall here" % f["k"])
+            if not self.dead_granules(p): self.fail("case k=%s dead: no dead granule by the rules" % f["k"])
+            p["phase"] = "dead"; return
+        if p["case"] == "short": p["phase"] = "dead"   # (no dead granule moved: there must be none to move)
+        self.end_dead(p)
+        want = p["case"]
+        if want == "short":
+            if self.room(p) >= p["need"]: want = "fits"
+            else:
+                short = (p["need"] - self.room(p)) * self.devs[p["dev"]]["granule"]
+                want = "collect" if not p["collected"] and p["since"] >= short else "evict"
+        if got != want: self.fail("case k=%s: the log says %s, the rules %s" % (f["k"], got, want))
+        if got in ("collect", "beyond"): self.plan = None; return
+        if got == "evict":
+            sh = (p["need"] - self.room(p)) * self.devs[p["dev"]]["granule"]
+            if int(f["shortfall"]) != sh: self.fail("case k=%s evict: shortfall %s, the rules %d" % (f["k"], f["shortfall"], sh))
+            d = self.devs[p["dev"]]
+            p["phase"] = "evict"; p["cursor"] = [(c, list(d["lru"][c])) for c in range(8)]; p["current"] = None
+        else: p["phase"] = "operands"
+    def next_candidate(self, p):
+        """the next unit of the lists that is no unit in flight and not W's"""
+        while p["cursor"]:
+            c, ids = p["cursor"][0]
+            if not ids: p["cursor"].pop(0); continue
+            uid = ids.pop(0); u = self.units.get(uid)
+            if u is None or u.get("lru") is None: continue
+            if u["pins"] or self.in_w_unit(u, p["w"]): continue
+            return u
+        return None
+    def evict_refresh(self, f):
+        """a refresh during the evictions: the candidates before it that the sim refused, then it"""
+        p = self.plan
+        while True:
+            if p["need"] <= self.room(p): self.fail("refresh during the evictions where the plan has room")
+            u = self.next_candidate(p)
+            if u is None: self.fail("refresh u=%s: no candidate is left by the rules" % (f["u"] if f else "?"))
+            if f is not None and u["id"] == int(f["u"]): self.refresh(u, f); p["current"] = u; return
+            self.refresh(u, None)
+            if u.get("lru") is not None and self.unit_on(u) and p["need"] > self.room(p): self.fail("evict of unit %d expected (the sim refused its answer)" % u["id"])
+    def evict(self, f):
+        p = self.plan
+        if p is None or p.get("phase") != "evict" or p["k"] != f["k"]: self.fail("evict outside an eviction")
+        self.no_pending("evict")
+        u = p.get("current")
+        if u is None:   # (the sim refused to answer: no refresh line; the candidate as the lists give it)
+            u = self.next_candidate(p)
+            if u is None: self.fail("evict k=%s: no candidate is left by the rules" % f["k"])
+            self.refresh(u, None)
+        if u["id"] != int(f["u"]): self.fail("evict k=%s: unit %s, the rules unit %d" % (f["k"], f["u"], u["id"]))
+        if u.get("lru") is None or not self.unit_on(u): self.fail("evict k=%s u=%s: nothing of it lies on the device" % (f["k"], f["u"]))
+        if p["need"] <= self.room(p): self.fail("evict k=%s: the moves have room already" % f["k"])
+        p["current"] = None; p["evicting"] = u
+        self.pending.extend(self.unit_home(u, p["w"], "evict"))
+    def after_eviction(self):
+        p = self.plan; u = p.pop("evicting", None)
+        if u is not None and not self.unit_on(u): self.lru_remove(u)
+        c = p.get("current")
+        if c is not None:   # (a refreshed candidate with nothing on the device, or behind whose answer the room is there: no eviction, E1)
+            p["current"] = None
+            if c.get("lru") is not None and self.unit_on(c) and p["need"] > self.room(p): self.fail("evict of unit %d expected behind its refresh" % c["id"])
+    def finish_evictions(self, beyond):
+        p = self.plan
+        self.no_pending("the end of the evictions"); self.after_eviction()
+        if beyond:
+            if p["need"] <= self.room(p): self.fail("beyond k=%s: the plan has room" % p["k"])
+            # (invariant 3, apart from the rules of the lists) every candidate tried, what the device holds by the belief is the
+            # pinned granules and W's: a granule beside them is room no rule can make (the second review's N3)
+            d = self.devs[p["dev"]]; wg = set()
+            for q, n, wr in p["w"]:
+                b, ar, g0, g1 = self.granules(p["dev"], q, n) if q else (None, None, 0, 0)
+                if ar is not None: wg.update((b, g) for g in range(g0, g1) if ar["belief"][g] and not ar["pins"][g])
+            other = d["on_g"] - d["pinned_g"] - len(wg)
+            if other > 0: self.fail("invariant 3: plan k=%s beyond the room where %d granules on the device are neither pinned nor W's" % (p["k"], other))
+            while True:   # (every candidate tried: the rest the sim refused, with nothing on the device)
+                u = self.next_candidate(p)
+                if u is None: break
+                self.refresh(u, None)
+                if u.get("lru") is not None and self.unit_on(u): self.fail("beyond k=%s: the rules evict unit %d" % (p["k"], u["id"]))
+        elif p["need"] > self.room(p): self.fail("k=%s: the evictions stopped before the moves had room" % p["k"])
+    def next_operand_moves(self):
+        p = self.plan
+        if p.get("phase") == "evict": self.finish_evictions(beyond=False)
+        if p.get("phase") not in ("evict", "operands"): self.fail("plan k=%s: moves of operands before the case is decided" % p["k"])
+        p["phase"] = "operands"; p.setdefault("next", 0)
+        dev = p["dev"]
+        while p["next"] < len(p["w"]):
+            q, n, wr = p["w"][p["next"]]; p["next"] += 1
+            b, a, g0, g1 = self.granules(dev, q, n) if q else (None, None, 0, 0)
+            if a is None: continue
+            u = self.unit_at(q)
+            as_ = 2 if (u is not None and u["read_mostly"] and not wr) else 1
+            moves = self.runs(dev, b, g0, g1, lambda g: not a["belief"][g], "device", "operand")
+            if moves: self.pending.extend(m + (as_,) for m in moves); return True
+        return False
+    def demote_written(self, p):   # (N2) a granule a range of W writes is no read copy behind the launch
+        for q, n, wr in p["w"]:
+            b, a, g0, g1 = self.granules(p["dev"], q, n) if (q and wr) else (None, None, 0, 0)
+            if a is None: continue
+            for g in range(g0, g1):
+                if a["belief"][g] == 2: self.believe(p["dev"], a, g, 1)
+    def pin(self, f):
+        p = self.plan
+        if p is None or p["k"] != f["k"]: self.fail("pin outside its plan")
+        self.no_pending("pin")
+        if p.get("pins_todo") is None:
+            if self.next_operand_moves(): self.fail("pin k=%s: the rules move %#x:%d to the device first" % (f["k"], self.pending[0][0], self.pending[0][1]))
+            self.demote_written(p); self.pin_w(p["dev"], p["w"], 1)
+            p["pins_todo"] = [u for u in (self.unit_at(q) if q else None for q, n, wr in p["w"]) if u is not None and u["dev"] == p["dev"]]
+        if not p["pins_todo"] or p["pins_todo"][0]["id"] != int(f["u"]): self.fail("pin k=%s u=%s: the rules pin %s" % (f["k"], f["u"], p["pins_todo"][0]["id"] if p["pins_todo"] else "nothing more"))
+        u = p["pins_todo"].pop(0); u["pins"] += 1
+    def pin_w(self, dev, w, by):
+        d = self.devs[dev]
+        for q, n, wr in w:
+            b, a, g0, g1 = self.granules(dev, q, n) if q else (None, None, 0, 0)
+            if a is None: continue
+            for g in range(g0, g1):
+                if by > 0:
+                    if a["pins"][g] == 0: d["pinned_g"] += 1
+                    a["pins"][g] += 1
+                elif a["pins"][g]:
+                    a["pins"][g] -= 1
+                    if a["pins"][g] == 0:
+                        d["pinned_g"] -= 1
+                        if a["adv"][g] and not a["advn"][g]: self.pending.append(("unadvise", b + g * d["granule"], d["granule"], "unpinned", 0))   # (N2)
+    def pinned(self, f):
+        p = self.plan
+        if p is None or p["k"] != f["k"]: self.fail("pinned outside its plan")
+        self.no_pending("pinned")
+        if p.get("pins_todo") is None:   # (a working set of no unit: the moves, then the pins of its granules)
+            if self.next_operand_moves(): self.fail("pinned k=%s: the rules move %#x:%d first" % (f["k"], self.pending[0][0], self.pending[0][1]))
+            self.demote_written(p); self.pin_w(p["dev"], p["w"], 1); p["pins_todo"] = []
+        if p["pins_todo"]: self.fail("pinned k=%s: the rules pin unit %d too" % (f["k"], p["pins_todo"][0]["id"]))
+        d = self.devs[p["dev"]]
+        if int(f["granules"]) != d["pinned_g"]: self.fail("pinned k=%s: %s granules, the rules %d" % (f["k"], f["granules"], d["pinned_g"]))
+        d["flights"][f["k"]] = d["qseq"] + 1
+        self.last_w[f["k"]] = (p["dev"], p["w"])
+        self.plan = None
+    # ---- behind the computation ----
+    def after_line(self, f):
+        self.no_pending("after")
+        if f["k"] not in self.last_w: self.fail("after k=%s: no plan of that computation" % f["k"])
+        self.clock += 1
+        dev, w = self.last_w[f["k"]]; ok = int(f["ok"])
+        self.pin_w(dev, w, -1)
+        self.after = {"k": f["k"], "ok": ok, "dev": dev, "w": w, "unpins": [], "phase": "unpin"}
+        seen = set()
+        for q, n, wr in w:
+            u = self.unit_at(q) if q else None
+            if u is None or u["dev"] != dev: continue
+            if u["pins"] > 0: u["pins"] -= 1
+            if u["id"] in seen: continue
+            seen.add(u["id"]); self.after["unpins"].append(u)
+    def unpin(self, f):
+        a = self.after
+        if a is None or a["k"] != f["k"] or a["phase"] != "unpin": self.fail("unpin outside its after-phase")
+        self.no_pending("unpin")
+        if not a["unpins"] or a["unpins"][0]["id"] != int(f["u"]): self.fail("unpin k=%s u=%s: the rules unpin %s" % (f["k"], f["u"], a["unpins"][0]["id"] if a["unpins"] else "nothing"))
+        u = a["unpins"].pop(0); self.lru_remove(u); u["last"] = self.clock
+        if not a["ok"]:
+            if self.unit_on(u): self.lru_append(u)
+            return
+        u["offered"] = 1; u["on_device_once"] = 1
+        s = self.site(u["site"], make=False)
+        if s is not None: s["offered"] += 1
+        self.lru_append(u)
+    def settled(self, f):
+        a = self.after
+        if a is None or a["k"] != f["k"] or a["phase"] != "unpin": self.fail("settled outside its after-phase")
+        self.no_pending("settled")
+        if a["unpins"]: self.fail("settled k=%s: the rules unpin unit %d first" % (f["k"], a["unpins"][0]["id"]))
+        d = self.devs[a["dev"]]; seq = d["flights"].pop(a["k"], None)
+        if a["ok"] and seq is not None and seq > d["settled"]: d["settled"] = seq
+        if int(f["seq"]) != d["settled"]: self.fail("settled k=%s seq=%s: the rules %d" % (f["k"], f["seq"], d["settled"]))
+        if a["ok"]:   # (what it wrote lies on the device alone)
+            for q, n, wr in a["w"]:
+                b, ar, g0, g1 = self.granules(a["dev"], q, n) if (q and wr) else (None, None, 0, 0)
+                if ar is None: continue
+                for g in range(g0, g1):
+                    if ar["belief"][g] != 1: self.believe(a["dev"], ar, g, 1)
+        a["phase"] = "rest"; a["rest"] = None
+    def after_rest(self):
+        a = self.after
+        if a["rest"] is not None: return
+        rest = []; seen = set()
+        for (q, n, wr) in a["w"]:
+            if not a["ok"]: break
+            u = self.unit_at(q) if q else None
+            if u is None or u["dev"] != a["dev"] or u["id"] in seen: continue
+            seen.add(u["id"])
+            s = self.site(u["site"], make=False); d = self.devs[u["dev"]]
+            if wr and u["kind"] != "name" and u["bytes"] < d["return"]: rest.append(("return", u, "result"))
+            elif u["kind"] == "name" and s and ((s["known"] and (s["writes"] == 2 or s["reads"] == 2)) or s["back_and_forth"] > 0):
+                rest.append(("return", u, "history" if s["back_and_forth"] > 0 else "site"))
+            elif not wr and u["kind"] == "value" and u["host_touched"] and d["advise"] and not u["read_mostly"]: rest.append(("advise", u, "read-mostly"))
+        a["rest"] = rest
+    def after_event(self, ev, f):
+        a = self.after
+        if a is None or a["k"] != f["k"] or a["phase"] != "rest": self.fail("%s outside its after-phase" % ev)
+        self.after_rest(); self.no_pending(ev); self.end_after_unit()
+        if not a["rest"]: self.fail("%s k=%s u=%s: the rules give nothing more" % (ev, f["k"], f["u"]))
+        kind, u, why = a["rest"].pop(0)
+        if kind != ev or u["id"] != int(f["u"]) or why != f.get("why", f.get("advice")):
+            self.fail("%s k=%s u=%s (%s): the rules %s of unit %d (%s)" % (ev, f["k"], f["u"], f.get("why", f.get("advice")), kind, u["id"], why))
+        if kind == "advise":   # (N2) the unit's granules: the advice in force, the unit among those that ask for it
+            u["read_mostly"] = 1
+            b, ar, g0, g1 = self.granules(u["dev"], u["base"], u["bytes"])
+            for g in range(g0, g1): ar["advn"][g] += 1; ar["adv"][g] = 1
+            return
+        a["current"] = (u, why)
+        if why == "result":   # (N1: a map's result stays a unit; a sum's value goes, the program never holds it)
+            self.pending.extend(self.unit_home(u, None, "result")); a["expect"] = "handed" if u["kind"] == "sum" else None; return
+        # the return rule (F7, N4, N5): the granules the host took in the last pass, else those returned the last time; those
+        # alone where at most half of the unit, the whole unit where more; nothing where nothing is known
+        b, ar, g0, g1 = self.granules(u["dev"], u["base"], u["bytes"])
+        ng = g1 - g0 if ar is not None else 0
+        if u["touched"]: u["retset"] = set(u["touched"]); u["touched"] = set()
+        nt = len([k for k in u["retset"] if k < ng])
+        if not nt and not u["returned"] and ng <= RETURN_FIRST: u["returned"] = 1; self.pending.extend(self.unit_home(u, None, "return")); a["expect"] = None; return
+        if not nt: a["expect"] = ("return-none", ng); return
+        u["returned"] = 1
+        if 2 * nt <= ng:
+            for k in sorted(u["retset"]):
+                if k < ng: self.pending.extend(self.send_plan(u, g0 + k, g0 + k + 1, None, "return"))
+            a["expect"] = ("return-part", nt, ng)
+        else: self.pending.extend(self.unit_home(u, None, "return")); a["expect"] = None
+    def end_after_unit(self):
+        a = self.after
+        if a is None or a.get("current") is None: return
+        u, why = a["current"]
+        if a.get("expect") not in (None,): self.fail("after k=%s: the rules expect %s of unit %d" % (a["k"], a["expect"], u["id"]))
+        if not self.unit_on(u): self.lru_remove(u)
+        a["current"] = None
+    def handed(self, f):
+        a = self.after
+        if a is None or a.get("expect") != "handed": self.fail("handed outside the return of a sum's value")
+        self.no_pending("handed")
+        u, why = a["current"]
+        if u["id"] != int(f["u"]): self.fail("handed u=%s: the rules unit %d" % (f["u"], u["id"]))
+        self.drop_unit(u); a["current"] = None; a["expect"] = None
+    def return_part(self, f):
+        a = self.after
+        if a is None or not isinstance(a.get("expect"), tuple) or a["expect"][0] != "return-part": self.fail("return-part outside a partial return")
+        self.no_pending("return-part")
+        if (int(f["granules"]), int(f["of"])) != a["expect"][1:]: self.fail("return-part: %s of %s, the rules %s" % (f["granules"], f["of"], a["expect"][1:]))
+        a["expect"] = None
+    def return_none(self, f):
+        a = self.after
+        if a is None or not isinstance(a.get("expect"), tuple) or a["expect"][0] != "return-none": self.fail("return-none where the rules return")
+        if int(f["granules"]) != a["expect"][1]: self.fail("return-none: %s granules, the rules %d" % (f["granules"], a["expect"][1]))
+        a["expect"] = None
+    def done(self, f):
+        a = self.after
+        if a is None or a["k"] != f["k"]: self.fail("done outside its after-phase")
+        if a["phase"] != "rest": self.fail("done k=%s before its settled line" % f["k"])
+        self.after_rest(); self.no_pending("done"); self.end_after_unit()
+        if a["rest"]: kind, u, why = a["rest"][0]; self.fail("done k=%s: the rules %s unit %d (%s) first" % (f["k"], kind, u["id"], why))
+        if int(f["ok"]) != a["ok"]: self.fail("done k=%s: ok %s after %d" % (f["k"], f["ok"], a["ok"]))
+        self.after = None
+    # ---- the host's work ----
+    def host(self, f):
+        self.no_pending("host")
+        self.host_w = {"k": f["k"], "w": self.ranges(f["w"]), "next": 0, "seen": set()}
+    def next_home(self):
+        h = self.host_w
+        while h["next"] < len(h["w"]):
+            q = h["w"][h["next"]][0]; h["next"] += 1
+            u = self.unit_at(q) if q else None
+            if u is None or u["dev"] < 0 or u["id"] in h["seen"]: continue
+            h["seen"].add(u["id"])
+            if self.unit_on(u): return u
+        return None
+    def home(self, f):
+        h = self.host_w
+        if h is None or h["k"] != f["k"]: self.fail("home outside the host's work")
+        self.no_pending("home"); self.end_home_unit()
+        u = self.next_home()
+        if u is None: self.fail("home k=%s u=%s: the rules bring nothing more home" % (f["k"], f["u"]))
+        if u["id"] != int(f["u"]): self.fail("home k=%s u=%s: the rules unit %d" % (f["k"], f["u"], u["id"]))
+        self.pending.extend(self.unit_home(u, None, "host_work")); h["current"] = u
+    def end_home_unit(self):
+        h = self.host_w
+        if h and h.get("current") is not None:
+            if not self.unit_on(h["current"]): self.lru_remove(h["current"])
+            h["current"] = None
+    def end_host(self):
+        if self.host_w is None: return
+        self.no_pending("the end of the host's work"); self.end_home_unit()
+        u = self.next_home()
+        if u is not None: self.fail("host k=%s: the rules bring unit %d home too" % (self.host_w["k"], u["id"]))
+        self.host_w = None
+    def offered_on_host(self, f):
+        u = self.units.get(int(f["u"]))
+        if u is None or u["dev"] >= 0 or u["offered"]: self.fail("offered-on-host of unit %s, which is no unoffered unit on the host" % f["u"])
+        u["offered"] = 1
+        s = self.site(u["site"], make=False)
+        if s is not None: s["host_offered"] += 1
+    # ---- a loss (4.9) ----
+    def lose_line(self, f):
+        b = int(f["base"], 16); self.lost_set.setdefault(b, set()).update(int(x) for x in f["lost"].split(",") if x)
+    def lost_begin(self, f):
+        dev = int(f["dev"]); d = self.devs[dev]; d["settled"] = d["qseq"] + 1
+        todo = [self.base_unit[b] for b in self.bases if self.base_unit[b]["dev"] == dev and self.granules(dev, b, self.base_unit[b]["bytes"])[1] is not None]
+        self.lost = {"dev": dev, "todo": todo, "answered": False, "checks": []}
+    def lost_refresh(self, f):
+        L = self.lost
+        while L["todo"]:
+            u = L["todo"].pop(0)
+            if f is not None and u["id"] == int(f["u"]): self.refresh(u, f); L["answered"] = True; return
+            self.refresh(u, None)
+        if f is not None: self.fail("refresh u=%s: no unit of the lost device is left" % f["u"])
+    def lost_check(self, f):
+        L = self.lost
+        if L is None: self.fail("lost-check outside a loss")
+        if L["todo"]: self.lost_refresh(None)
+        L["checks"].append((int(f["u"]), int(f["live"])))
+    def lost_end(self, f):
+        L = self.lost
+        if L is None: self.fail("lost-end outside a loss")
+        if L["todo"]: self.lost_refresh(None)
+        dev = L["dev"]
+        cands = [self.base_unit[b] for b in self.bases if self.base_unit[b]["dev"] == dev and self.only_there(self.base_unit[b])]
+        if [u["id"] for u in cands] != [c[0] for c in L["checks"]]:
+            self.fail("lost: the units believed on the device alone are %s, the log asks for %s" % ([u["id"] for u in cands], [c[0] for c in L["checks"]]))
+        dead = 1 if any(live for uid, live in L["checks"]) else 0
+        if int(f["dead"]) != dead: self.fail("lost-end dead=%s: the rules %d" % (f["dead"], dead))
+        if L["answered"] and self.lost_set is not None:   # (with the sim's answers the belief is what the loss took)
+            for b, a in self.arenas.items():
+                if a["dev"] != dev: continue
+                took = self.lost_set.get(b, set())
+                for g in range(a["ng"]):
+                    if (a["belief"][g] == 1) != (g in took) and a["nunits"][g]:
+                        self.fail("lost: granule %d of %#x: the belief %d, the loss %s it" % (g, b, a["belief"][g], "took" if g in took else "did not take"))
+        self.lost = None
+    def only_there(self, u):
+        b, a, g0, g1 = self.granules(u["dev"], u["base"], u["bytes"])
+        return a is not None and any(a["belief"][g] == 1 for g in range(g0, g1))
+
+def check_lines(lines):
+    c = Checker(); n = 0; c.last_w = {}
+    for line in lines:
+        if line.startswith("pa68 sim: "):
+            body = line[len("pa68 sim: "):].rstrip("\n"); f = fields(body); ev = body.split(" ", 1)[0]
+            if ev == "where" and body.startswith("where refused"): c.refused += 1
+            elif ev == "where": c.answers.append((int(f["base"], 16), f["map"]))
+            elif ev == "lose": c.lose_line(f)
+            elif ev == "advise": c.sim_advise(f)
+            continue
+        if not line.startswith("pa68 sched: "): continue
+        c.line_no += 1; n += 1; body = line[len("pa68 sched: "):].rstrip("\n"); ev = body.split(" ", 1)[0]; f = fields(body)
+        try:
+            c.expand()   # (the moves of a unit sent home are made when the withdrawals before them have been read)
+            if c.beyond_due is not None and ev != "beyond-check": c.fail("a plan beyond the room without its beyond-check")
+            if c.plan is not None and c.plan.get("phase") == "evict" and ev not in ("prefetch", "evict", "refresh", "case", "unadvise"): c.after_eviction()
+            if c.plan is not None and c.plan.get("phase") == "evict" and ev in ("refresh", "case") and not c.pending: c.after_eviction()
+            if c.host_w is not None and ev not in ("home", "prefetch", "unadvise"): c.end_host()
+            if ev == "adopt": c.adopt(f)
+            elif ev == "arena": c.arena(f)
+            elif ev == "arena-gone": c.arena_gone(f)
+            elif ev == "place": c.place(f, body)
+            elif ev == "unit": c.unit(f)
+            elif ev == "freed": c.freed(f)
+            elif ev == "unadvise": c.unadvise(f)
+            elif ev == "release": c.release(f)
+            elif ev == "plan-begin": c.plan_begin(f)
+            elif ev == "refresh":
+                if c.lost is not None: c.lost_refresh(f)
+                elif c.plan is not None and c.plan["phase"] == "refresh": c.plan_refresh(f)
+                elif c.plan is not None and c.plan["phase"] == "evict": c.evict_refresh(f)
+                else: c.fail("a refresh outside a plan, an eviction and a loss")
+            elif ev == "plan": c.plan_line(f)
+            elif ev == "case": c.case_line(f, body)
+            elif ev == "evict": c.evict(f)
+            elif ev == "prefetch": c.prefetch(f)
+            elif ev == "pin": c.pin(f)
+            elif ev == "pinned": c.pinned(f)
+            elif ev == "after": c.after_line(f)
+            elif ev == "unpin": c.unpin(f)
+            elif ev == "settled": c.settled(f)
+            elif ev in ("return", "advise"): c.after_event(ev, f)
+            elif ev == "beyond-check": c.beyond_check(f)
+            elif ev == "stale": c.stale(f)
+            elif ev == "handed": c.handed(f)
+            elif ev == "dead-kept": c.fail("a dead granule a computation pins or W needs: a pinned granule with no unit on it (N1)")
+            elif ev == "return-part": c.return_part(f)
+            elif ev == "return-none": c.return_none(f)
+            elif ev == "done": c.done(f)
+            elif ev == "host": c.host(f)
+            elif ev == "home": c.home(f)
+            elif ev == "offered-on-host": c.offered_on_host(f)
+            elif ev == "lost-begin": c.lost_begin(f)
+            elif ev == "lost-check": c.lost_check(f)
+            elif ev == "lost-end": c.lost_end(f)
+            else: raise Fail("line %d: an event the rules do not know: %r" % (c.line_no, body[:120]))
+        except (KeyError, ValueError, IndexError, TypeError, AttributeError) as e:
+            raise Fail("line %d: cannot read %r (%s %s)" % (c.line_no, body[:160], type(e).__name__, e))
+        for b, g in c.withdrawn:   # (N2) behind the line that answers the sim's withdrawal, no read copy believed there
+            a = c.arenas.get(b)
+            if a is not None and g < a["ng"] and a["belief"][g] == 2: c.fail("a read copy believed on granule %d of %#x where the sim's advice is withdrawn" % (g, b))
+        c.withdrawn = set()
+    if c.plan is not None: raise Fail("the log ends inside the plan of computation %s" % c.plan["k"])
+    if c.beyond_due is not None: raise Fail("the log ends behind a plan beyond the room without its beyond-check")
+    c.end_host(); c.no_pending("the end of the log")
+    if c.after is not None: raise Fail("the log ends inside the after-phase of computation %s" % c.after["k"])
+    return n
+
+def self_test(path, only=None):   # (only: the alterations whose name begins so, which must be there; no minimum of kinds)
+    lines = open(path, errors="replace").read().split("\n")
+    check_lines(lines)
+    sched = [i for i, l in enumerate(lines) if l.startswith("pa68 sched: ")]
+    def first(pred):
+        for i in sched:
+            if pred(lines[i][len("pa68 sched: "):]): return i
+        return None
+    variants = []
+    i = first(lambda l: l.startswith("place ") and "-> shared" in l)
+    if i is not None: variants.append(("a placement turned", lines[:i] + [lines[i].replace("-> shared", "-> host")] + lines[i + 1:]))
+    i = first(lambda l: l.startswith("evict "))
+    if i is not None: variants.append(("an eviction dropped", lines[:i] + lines[i + 1:]))
+    i = first(lambda l: l.startswith("prefetch "))
+    if i is not None: variants.append(("a move added", lines[:i + 1] + [lines[i]] + lines[i + 1:]))
+    i = first(lambda l: l.startswith("evict "))
+    if i is not None:
+        u = re.search(r"u=(\d+)", lines[i]).group(1)
+        variants.append(("an eviction of another unit", lines[:i] + [lines[i].replace("u=" + u, "u=" + str(int(u) + 1), 1)] + lines[i + 1:]))
+    i = first(lambda l: l.startswith("return "))
+    if i is not None: variants.append(("a return dropped", lines[:i] + lines[i + 1:]))
+    j = [k for k, l in enumerate(lines) if l.startswith("pa68 sim: where ") and "refused" not in l and re.search(r"map=\d*0", l)]
+    if j:
+        k = j[0]; variants.append(("a sim's answer turned", lines[:k] + [re.sub(r"map=(\d*?)0", lambda m: "map=" + m.group(1) + "1", lines[k], count=1)] + lines[k + 1:]))
+    j = [k for k, l in enumerate(lines) if l.startswith("pa68 sim: advise ") and re.search(r"\bunset=1\b", l)]
+    if j: k = j[0]; variants.append(("the sim's line of a withdrawal deleted (M1)", lines[:k] + lines[k + 1:]))
+    if only is not None:
+        variants = [v for v in variants if v[0].startswith(only)]
+        if not variants: print("sched-check: --self-test: %s has no decision to alter as %r" % (path, only)); return 1
+    elif len(variants) < 5: print("sched-check: --self-test: %s has too few kinds of decision to alter (%d of 5)" % (path, len(variants))); return 1
+    bad = 0
+    for what, v in variants:
+        try: check_lines(v); print("sched-check: --self-test: %s passed: the checker sees nothing" % what); bad += 1
+        except Fail: pass
+    print("sched-check: --self-test: %d alterations of %s, %s" % (len(variants), path, "every one refused" if not bad else "%d passed" % bad))
+    return 1 if bad else 0
+
+def main():
+    if len(sys.argv) > 2 and sys.argv[1] == "--self-test": sys.exit(self_test(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else None))
+    fails = 0
+    for p in sys.argv[1:]:
+        try: n = check_lines(open(p, errors="replace").read().split("\n")); print("sched-check: %s: %d events and decisions as the rules make them" % (p, n))
+        except Fail as e: fails += 1; print("sched-check: %s: %s" % (p, e))
+    sys.exit(1 if fails else 0)
+
+if __name__ == "__main__": main()

@@ -1,0 +1,17 @@
+COMMENT learn - (X177c) a site whose table says nothing (PA68_VEC_SITES=off, or a name given to a routine the compiler cannot
+  name) is placed by its history: its first block by D89's default in the device's shared memory; freed without having
+  been offered, the next ones on the host; one of those offered on the host, the next one in shared memory again (run
+  under PA68_GC=stress, so that each turn's row is freed before the next one is placed) COMMENT
+ACCESS PARALLEL
+BEGIN
+  INT n = 2048;
+  PROC (REF [] REAL) REAL look := (REF [] REAL r) REAL: r[1];
+  REAL s := 0.0;
+  FOR k TO 5 DO
+    STRING tag = whole (k, 0);   { (under the collector's stress mode this collects first: the last turn's row is freed) }
+    VEC [1 : n] REAL t; FOR i TO n DO t[i] := i * k OD;
+    s +:= look (t);
+    IF k = 3 THEN s +:= sum_real (t) FI
+  OD;
+  print ((fixed (s, 0, 1), newline))
+END

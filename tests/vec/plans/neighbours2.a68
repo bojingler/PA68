@@ -1,0 +1,22 @@
+COMMENT neighbours2 - (X177c, the second review: N3) forty pairs of rows of 2048 reals (24 KiB blocks: two or three in a granule of
+  64 KiB) made before any computation; the first of each pair summed on the device and dropped, its neighbour kept and
+  never used there.  The summed rows' moves take the neighbours' granules along: a neighbour is a candidate from that
+  moment, and its refresh learns when the host has taken them home, so the budget is never filled by granules nobody
+  uses (every offer on the device, as the driver alone does; sched-check's beyond-check) COMMENT
+ACCESS ROWS, PARALLEL
+BEGIN
+  INT n = 2048, m = 40;
+  [1 : m] REF [] REAL as, keep;
+  FOR i TO m DO
+    as[i] := VEC [1 : n] REAL; FOR j TO n DO as[i][j] := j OD;
+    keep[i] := VEC [1 : n] REAL; FOR j TO n DO keep[i][j] := i OD
+  OD;
+  REAL s := 0.0;
+  FOR i TO m DO REF [] REAL ai = as[i]; s +:= sum_real (ai); as[i] := HEAP [1 : 1] REAL OD;
+  FOR k TO 3 DO STRING tag = whole (k, 0); SKIP OD;
+  VEC [1 : 65536] REAL big; FOR j TO 65536 DO big[j] := j OD;
+  REAL t1 = sum_real (big);
+  REAL t2 = sum_real (big);
+  REAL u := 0.0; FOR i TO m DO u +:= keep[i][n] OD;
+  print ((fixed (s, 0, 1), " ", fixed (t1, 0, 1), " ", fixed (t2, 0, 1), " ", fixed (u, 0, 1), newline))
+END

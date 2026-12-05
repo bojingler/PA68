@@ -1,7 +1,9 @@
-COMMENT lost - (X172d, D89) under a record whose device is lost at its second launch: the first sum leaves its rows on the
-  device, and the program still holds them when the second sum is offered and the device is lost with them, so the
-  program ends with F-resource-exhaustion at that computation.  Without a device (and on a device that is not lost) it
-  prints both sums COMMENT
+COMMENT lost - (X172d, D89) under a record whose device is lost at its second launch: the scheduler (X177c) sent the
+  first row home behind its sum (the program reads it afterwards: the return rule), and moved the second row to the device
+  for its sum, which the program still holds when the device is lost with it: the program ends with
+  F-resource-exhaustion at that computation.  Under a loss met by the move of the second row (lost_move.rec) nothing
+  live lies only on the device, and the host does the second sum: the return rule saves the run (not so without the
+  table, PA68_VEC_SITES=off).  Without a device (and on a device that is not lost) it prints both sums COMMENT
 ACCESS ROWS, PARALLEL
 BEGIN
   REF [] REAL a = VEC [1 : 20000] REAL, b = VEC [1 : 20000] REAL;

@@ -1429,6 +1429,26 @@ pub extern "C" fn pa68_gc_take_freed(d: i32, out: *mut usize, max: usize) -> usi
     }
     n
 }
+/// (X177c) The storage a block of a library domain owns, for a freed block before anything else is put there: a block of a
+/// size class its block (from its header on), a large block the run of granules or the mapping that is its span, which
+/// no other block shares (the slack behind the block included).  The layer gives a freed block's storage to the scheduler
+/// and to the backend's discard, so that the granules of a device's memory that held only a header or that slack go too.
+/// 0 where p is no block's.
+#[no_mangle]
+pub extern "C" fn pa68_gc_block_storage(p: usize, out: *mut usize) -> i32 {
+    from_library("pa68_gc_block_storage");
+    let g = gc();
+    let _g = if MULTI.load(Ordering::Relaxed) { Some(LOCK.lock().unwrap()) } else { None };
+    if p < HEADER { return 0; }
+    let sp = g.lookup(p - HEADER);
+    if sp.is_null() { return 0; }
+    let s = unsafe { &*sp };
+    let (start, n) = if s.class == LARGE {
+        (s.base, if s.mapped && s.extent > 0 { s.extent } else { (s.bytes + SPAN_SIZE - 1) & !(SPAN_SIZE - 1) })
+    } else { (s.base + (p - HEADER - s.base) / s.block * s.block, s.block) };
+    unsafe { *out = start; *out.add(1) = n; }
+    1
+}
 #[no_mangle]
 pub extern "C" fn pa68_gc_freed_overflowed(d: i32) -> i32 {
     from_library("pa68_gc_freed_overflowed");

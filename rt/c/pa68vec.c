@@ -69,6 +69,7 @@ static int ndevices;
 static _Atomic(pa_vec_device *) published;      /* the devices, once the attach thread has done */
 static pthread_t attach_thread; static int attach_started;
 static int verbose, wait_attach, sites_off; static int64_t tune_min_shared = -1; static double probe_limit = 20.0;
+static int verbose_level, sites_scramble; static int64_t tune_return = (int64_t)1 << 20;   /* (X177c) PA68_VEC_VERBOSE=2: the scheduler's log; PA68_VEC_SITES=scramble; PA68_VEC_TUNE=return= */
 static char list_text[4096]; static size_t list_too_long;   /* (F5) a list the layer cannot hold is refused, never cut */
 static char notes[24][240]; static int nnotes;  /* what the layer has to say (the report) */
 
@@ -442,8 +443,16 @@ static void bring_home(void) {
   for (int i = 0; i < ndevices; i++) if (shared_domain[i] && backend_of[i]->home) backend_of[i]->home(&devices[i]);
 }
 /* the collector's entries for a device's shared memory: the backend's, with the device as the context */
-static void *dom_map(void *ctx, size_t bytes) { pa_vec_device *d = ctx; return backend_of[d - devices]->shared_map(d, bytes); }
-static int dom_unmap(void *ctx, void *p, size_t bytes) { pa_vec_device *d = ctx; return backend_of[d - devices]->shared_unmap(d, p, bytes) == PA_VEC_OK ? 0 : -1; }
+static void *dom_map(void *ctx, size_t bytes) {
+  pa_vec_device *d = ctx; void *p = backend_of[d - devices]->shared_map(d, bytes);
+  if (p && !plan_driver) pa_sched_arena(d, p, bytes, 1);   /* (X177c) the scheduler's belief of its granules (the collector's lock is held: the scheduler calls nothing of it) */
+  return p;
+}
+static int dom_unmap(void *ctx, void *p, size_t bytes) {
+  pa_vec_device *d = ctx; int st = backend_of[d - devices]->shared_unmap(d, p, bytes) == PA_VEC_OK ? 0 : -1;
+  if (st == 0 && !plan_driver) pa_sched_arena(d, p, bytes, 0);
+  return st;
+}
 static void dom_fill(void *ctx, void *p, int byte, size_t n) { pa_vec_device *d = ctx; backend_of[d - devices]->fill(d, p, byte, n); }
 static const pa_gc_domain_ops dom_ops = { dom_map, dom_unmap, dom_fill };
 
@@ -482,6 +491,10 @@ static void adopt(int collecting) {   /* collecting: a native program (the C pat
       pa_vec_home_hook = bring_home;
     }
     if (collecting) { pa68_gc_root_range(held_refs, sizeof held_refs); pa68_gc_root_range(pending_refs, sizeof pending_refs); }   /* (X172d) what the layer holds during a computation and behind one */
+    /* (X177c) the scheduler: the devices with a shared domain, their facts read once, the table's mode, the log */
+    for (int i = 0; i < ndevices; i++) if (tune_min_shared >= 0) devices[i].min_shared = tune_min_shared;
+    { const pa_vec_backend *be[VEC_DEVICES]; for (int i = 0; i < ndevices; i++) be[i] = backend_of[i];
+      if (!plan_driver) pa_sched_adopt(ndevices, devices, be, shared_domain, placing, sites_off ? 1 : sites_scramble ? 2 : 0, offload, margin, &host_rates, have_host, verbose_level, tune_return); }
     atomic_store(&adopted, 1);
   }
   pthread_mutex_unlock(&adopt_mu);
@@ -513,14 +526,16 @@ void *pa_x_vec_d(const void *desc, size_t count_, size_t elem_size, const pa_vec
   if (placing >= 0 && placeable) {
     pa_vec_device *d = &devices[placing];
     int64_t least = tune_min_shared >= 0 ? tune_min_shared : d->min_shared;
-    if ((int64_t)n >= least) {
+    if (plan_driver ? (int64_t)n >= least : pa_sched_place(site, n)) {   /* (X177c) the scheduler decides (PA68_VEC_SITES=off: from its history) */
       void *p = pa68_gc_alloc_in(shared_domain[placing], n, (uintptr_t)desc, count_);
-      if (p) { count(site, 1, n); return p; }
+      if (p) { count(site, 1, n); if (!plan_driver) pa_sched_block(p, n, site, d, 1); return p; }   /* (F10: the driver alone runs nothing of the scheduler) */
       count(site, 2, n);   /* refused by the shared domain: domain 1 takes it */
     }
   }
   count(site, 0, n);
-  return pa68_gc_alloc_in(1, n, (uintptr_t)desc, count_);
+  void *h = pa68_gc_alloc_in(1, n, (uintptr_t)desc, count_);
+  if (placing >= 0 && placeable && h && !plan_driver) pa_sched_block(h, n, site, NULL, 1);   /* (a unit on the host where the site learns) */
+  return h;
 }
 /* the same through C (a program that does not collect: domain 1, as words) */
 void *pa_x_vec_c(size_t n, const pa_vecsite *site) {
@@ -535,6 +550,7 @@ static void reap(void);
 /* the end of every collection: the blocks it freed in a shared domain go to the backend's discard */
 static void die_lost(void);
 static int live_within(const void *p, size_t n);
+static int held_only_there(int i);
 static void set_aside(int i, const char *why);
 static _Atomic int loss_owed[VEC_DEVICES];   /* (X176b, finding 4) a loss seen behind a collection: met behind the next one */
 void pa_x_vec_after_collection(void) {
@@ -543,15 +559,23 @@ void pa_x_vec_after_collection(void) {
   /* (X176b, finding 4) a loss seen behind the collection before: its results were let go there, this collection has freed
      them; what the program still holds in the lost device's memory ends it (D89) */
   for (int i = 0; i < ndevices; i++)
-    if (atomic_exchange(&loss_owed[i], 0) && backend_of[i]->lost && backend_of[i]->lost(&devices[i], live_within)) die_lost();
+    if (atomic_exchange(&loss_owed[i], 0) && held_only_there(i)) die_lost();
   reap();
   uintptr_t b[256][2]; size_t m;
   for (int i = 0; i < ndevices; i++) {
     if (!shared_domain[i]) continue;
     while ((m = pa68_gc_take_freed(shared_domain[i], &b[0][0], 256)) > 0)
-      for (size_t k = 0; k < m; k++) backend_of[i]->discard(&devices[i], (void *)b[k][0], (size_t)b[k][1]);
+      for (size_t k = 0; k < m; k++) {
+        /* (X177c) the storage the block owns: a large block's whole run (its header and the slack behind it), so that a
+           device's granules that held only those go with it */
+        uintptr_t st[2];
+        if (!pa68_gc_block_storage(b[k][0], st)) { st[0] = b[k][0]; st[1] = b[k][1]; }
+        if (!plan_driver) pa_sched_freed((void *)b[k][0], (size_t)b[k][1], (void *)st[0], (size_t)st[1]);
+        backend_of[i]->discard(&devices[i], (void *)st[0], (size_t)st[1]);
+      }
     (void)pa68_gc_freed_overflowed(shared_domain[i]);   /* (none comes: the list is taken at every collection) */
   }
+  if (!plan_driver) pa_sched_after_collection();   /* (X177c) units on the host whose blocks are free */
 }
 
 /* ---- (X172d) the offer (plan/x172_design.md 7) ----
@@ -697,6 +721,25 @@ static double host_time(int kind, int skeleton, int per, int64_t n) {
   }
   return (double)n / (r * measured / per);
 }
+/* (X177c) the device's time where its operands and the result lie in its shared memory: the scheduler's moves (a prefetch of
+   what of the operands does not lie on the device, the result's granules there, and home again below `return`) in the
+   place of the device's faults */
+static double device_time(int i, int kind, int skeleton, int64_t n, const char *a, int ra, const char *b, int rb, int rr);
+static double sched_time(int i, int kind, int skeleton, int64_t n, const char *a, const char *b) {
+  pa_vec_device *d = &devices[i]; const pa_vec_record *r = &d->rec;
+  int per = skeleton == PA_VEC_MAP2 ? 24 : skeleton == PA_VEC_TREE_SUM ? 8 : 16;
+  double work = work_time(r, kind, per, n), lat = rate_of(r, "rate.launch_lat");
+  if (work < 0 || lat < 0) return -1.0;
+  pa_sched_range w[2] = { { a, (size_t)n * 8, 0 }, { b, b ? (size_t)n * 8 : 0, 0 } };
+  double home, mv = pa_sched_moves(d, w, b ? 2 : 1, &home);
+  if (mv < 0) return device_time(i, kind, skeleton, n, a, 1, b, 1, 1);   /* (no rate of a prefetch: the device's faults are the cost) */
+  double in = rate_of(r, "shared.move_in_bw"), out = rate_of(r, "shared.move_out_bw"), ml = rate_of(r, "shared.move_lat");
+  double rb = skeleton == PA_VEC_TREE_SUM ? 8.0 : (double)n * 8;
+  if (ml < 0) ml = 0;
+  double t = lat + work + mv + ml + rb / in;
+  if (rb < (double)tune_return) t += ml + rb / out;
+  return t;
+}
 static int my_slot_index(void) {
   if (my_slot < 0) { int k = atomic_fetch_add(&nslots, 1); my_slot = k < VEC_SLOTS ? k : VEC_SLOTS; }
   return my_slot < VEC_SLOTS ? my_slot : -1;
@@ -708,6 +751,13 @@ static void die_lost(void) {
   pa68_sys_exit_now(71, (const uint8_t *)m, sizeof m - 1);
 }
 static int live_within(const void *p, size_t n) { return pa68_gc_live_within(p, n); }
+/* (D89) whether a block in use lay only on the lost device i: the backend's answer where it has one, else (-1: it cannot tell)
+   the scheduler's belief; the driver alone (plan=driver) has no belief and counts everything as lost there */
+static int held_only_there(int i) {
+  int h = backend_of[i]->lost ? backend_of[i]->lost(&devices[i], live_within) : -1;
+  if (h < 0) h = plan_driver ? (backend_of[i]->lost ? 1 : 0) : pa_sched_lost(&devices[i], live_within);
+  return h;
+}
 /* a lost device (D89): set aside; a collection, so that what no block in use holds any more is freed; then what the device
    alone held of a block in use is gone: the program ends */
 /* (X176b, finding 5) the results of the lost device's launches that the layer keeps are no blocks the program holds: their
@@ -722,13 +772,17 @@ static void met_loss(int i, int slot) {
   if (slot >= 0) held_refs[slot][0] = NULL;   /* (the result is no block in use: the operands are) */
   drop_results_of(i);
   if (pa_x_collect) { pa68_gc_want(); pa_x_collect(); }
-  if (backend_of[i]->lost && backend_of[i]->lost(&devices[i], live_within)) die_lost();
+  if (held_only_there(i)) die_lost();
 }
-static void trigger2(void) {   /* (4.7 rule 2) a domain over its devices' budgets that has taken since the last collection */
+/* (4.7 rule 2) a domain over its devices' budgets that has taken, since the last collection, at least the excess: a collection
+   gives back at most what was taken since the last one (X177c, the plan's rule too; rule 2 asked wherever anything had been
+   taken, so a row beyond the budget that the program holds made every offer collect for nothing).  Otherwise the offer goes
+   on as it goes where a collection gives nothing: the plan evicts, or the host does the work */
+static void trigger2(void) {
   for (int i = 0; i < ndevices; i++) {
     if (!shared_domain[i]) continue;
     int64_t st[10]; pa68_gc_domain_stats(shared_domain[i], st);
-    if (st[0] > devices[i].budget && st[1] > 0) { atomic_fetch_add(&over_budget, 1); pa68_gc_want(); return; }
+    if (st[0] > devices[i].budget && st[1] >= st[0] - devices[i].budget) { atomic_fetch_add(&over_budget, 1); pa68_gc_want(); return; }
   }
 }
 /* (4.9) under PA68_GC=stress a collection at every moment of an offer where the layer holds something across the
@@ -748,7 +802,8 @@ static int64_t offer_on(int slot, int kind, int op, int skeleton, int checks, co
     int ra = reach(i, a), rb = b ? reach(i, b) : 1, rr = shared_domain[i] ? 1 : d->unified ? 1 : (d->kinds & PA_VEC_M0) ? 2 : 0;
     if (!ra || !rb || !rr) { if (why < O_UNREACHABLE) why = O_UNREACHABLE; continue; }
     if (!plan_driver && (int64_t)(bytes * (b ? 2 : 1) + rbytes) > d->budget) { if (why < O_BUDGET) why = O_BUDGET; continue; }
-    double t = device_time(i, kind, skeleton, n, a, ra, b, rb, rr);
+    double t = shared_domain[i] && !plan_driver && ra == 1 && rb == 1 && rr == 1 ? sched_time(i, kind, skeleton, n, a, b)   /* (X177c) */
+                                                                                  : device_time(i, kind, skeleton, n, a, ra, b, rb, rr);
     if (offload == 0 && t < 0) { if (why < O_UNKNOWN) why = O_UNKNOWN; continue; }
     if (best < 0 || (t >= 0 && (tb < 0 || t < tb))) { best = i; tb = t; best_ra = ra; best_rb = rb; best_rr = rr; }
   }
@@ -757,7 +812,14 @@ static int64_t offer_on(int slot, int kind, int op, int skeleton, int checks, co
     int per = skeleton == PA_VEC_MAP2 ? 24 : skeleton == PA_VEC_TREE_SUM ? 8 : 16;
     double th = have_host ? host_time(kind, skeleton, per, n) : -1.0;
     if (th < 0) return outcome(O_UNKNOWN);
-    if (!(tb * margin < th)) return outcome(O_HOST);
+    pa_sched_range hw[2] = { { a, bytes, 0 }, { b, b ? bytes : 0, 0 } };
+    if (shared_domain[best] && !plan_driver) { double home = 0; (void)pa_sched_moves(&devices[best], hw, b ? 2 : 1, &home); if (home > 0) th += home; }   /* (X177c: the host's part brought home first) */
+    if (!(tb * margin < th)) {
+      if (!plan_driver) { long k = 0; int hr = pa_sched_home(hw, b ? 2 : 1, &k);
+        if (hr == 1) { pa_x_wait_begin(); if (backend_of[best]->wait(&devices[best], launch_limit, NULL) == PA_VEC_LOST) hr = PA_SCHED_LOST; pa_x_wait_end(); }
+        if (hr == PA_SCHED_LOST) met_loss(best, -1); }   /* (X177c) what lies on the device comes home by prefetches, not by the host's faults */
+      return outcome(O_HOST);
+    }
   }
   pa_vec_device *d = &devices[best]; const pa_vec_backend *be = backend_of[best];
   /* the result: where the device writes it (its shared memory), else VEC storage on the host (domain 1) */
@@ -767,6 +829,25 @@ static int64_t offer_on(int slot, int kind, int op, int skeleton, int checks, co
   if (!res) return outcome(O_REFUSED);
   held_refs[slot][0] = res;
   stress_point();
+  /* (X177c) the plan: the result a unit of its own; evictions, prefetches and pins before the launch; a collection first
+     where the device is full and the domain has taken memory since the last one (the offer is a safepoint) */
+  long comp = 0; int planned = 0;
+  pa_sched_range sw[3] = { { a, bytes, 0 }, { b, b ? bytes : 0, 0 }, { res, rbytes, 1 } };
+  if (shared_domain[best] && !plan_driver && best_rr == 1 && pa68_gc_domain_of(res) == shared_domain[best]) {
+    pa_sched_block(res, rbytes, NULL, d, skeleton == PA_VEC_TREE_SUM ? 3 : 2);   /* (3: a sum's value, which the layer reads once and the
+                                                                                  program never holds: the second review of X177b+c, N1) */
+    int collected = 0, pr;
+    while ((pr = pa_sched_plan(d, sw, 3, collected, &comp)) == PA_SCHED_COLLECT) { collected = 1; if (pa_x_collect) { pa68_gc_want(); pa_x_collect(); } }
+    if (pr == PA_SCHED_BEYOND) {   /* (the host does it: what of the operands lies on the device comes home first) */
+      held_refs[slot][0] = NULL;
+      int hr = pa_sched_home(sw, 2, &comp);
+      if (hr == 1) { pa_x_wait_begin(); if (be->wait(d, launch_limit, NULL) == PA_VEC_LOST) hr = PA_SCHED_LOST; pa_x_wait_end(); }
+      if (hr == PA_SCHED_LOST) met_loss(best, slot);
+      return outcome(O_BUDGET);
+    }
+    if (pr == PA_SCHED_LOST) { outcome(O_LOST); met_loss(best, slot); return 0; }
+    planned = 1;
+  }
   void *ba = NULL, *bb = NULL, *br = NULL; int code = PA_VEC_OK;
   if (best_ra == 2 && !(ba = be->dev_alloc(d, bytes))) code = PA_VEC_REFUSED;
   if (code == PA_VEC_OK && b && best_rb == 2 && !(bb = be->dev_alloc(d, bytes))) code = PA_VEC_REFUSED;
@@ -803,6 +884,9 @@ static int64_t offer_on(int slot, int kind, int op, int skeleton, int checks, co
   int64_t r = 0, failed = l ? l->failed : -1;
   if (l) free(l);
   be->dev_free(d, ba); be->dev_free(d, bb); be->dev_free(d, br);
+  int dr = planned ? pa_sched_done(d, sw, 3, comp, code == PA_VEC_OK && failed < 0) : 0;   /* (X177c) unpinned; returns, advice: the moves home waited for */
+  if (dr == 1) { pa_x_wait_begin(); if (be->wait(d, launch_limit, NULL) == PA_VEC_LOST) dr = PA_SCHED_LOST; pa_x_wait_end(); }
+  if (dr == PA_SCHED_LOST) code = PA_VEC_LOST;   /* (a move home met the lost device: D89, and the host does the work) */
   if (code != PA_VEC_LOST) stress_point();   /* (a lost device collects by itself: met_loss) */
   switch (code) {
     case PA_VEC_OK:
@@ -825,6 +909,8 @@ int64_t pa_x_vec_offer(int kind, int op, int checks, const char *a, const char *
                  : (kind == PA_VEC_REAL || kind == PA_VEC_INT) && op >= 5 && op <= 9 ? PA_VEC_MAP_SCALAR : PA_VEC_MAP1;
   if (skeleton != PA_VEC_MAP2) b = NULL;
   if (pa68_gc_domain_of(a) < 1 && (!b || pa68_gc_domain_of(b) < 1)) return outcome(O_NOT_VEC);
+  if (!plan_driver && pa68_gc_domain_of(a) == 1) pa_sched_offered_on_host(a);   /* (X177c) a site that learns: its block on the host offered */
+  if (!plan_driver && b && pa68_gc_domain_of(b) == 1) pa_sched_offered_on_host(b);
   if (atomic_load(&pa_calls_beside) > 0) return outcome(O_BESIDE);
   int slot = my_slot_index(); if (slot < 0) return outcome(O_REFUSED);
   held_refs[slot][1] = (void *)a; held_refs[slot][2] = (void *)b;   /* (the operands, held from here: a collection may come at the stress points) */
@@ -899,6 +985,7 @@ static void report(void) {
     snprintf(b, sizeof b, "pa68 vec: launches kept with their storage after the offer stopped waiting: %ld, given back: %ld%s", atomic_load(&kept_late),
              atomic_load(&given_back), atomic_load(&freed_early) ? "; A RESULT FREED BEFORE ITS DEVICE ENDED IT" : ""); say(b);
   }
+  if (atomic_load(&adopted)) pa_sched_report(say);   /* (the scheduler's work, counted: the cost checks; under plan=driver too, where it is nothing) */
   if (atomic_load(&waited_collections) || atomic_load(&over_budget)) {
     snprintf(b, sizeof b, "pa68 vec: collections while an offer waited: %ld; asked for by a domain over its budgets: %ld",
              atomic_load(&waited_collections), atomic_load(&over_budget)); say(b);
@@ -972,6 +1059,7 @@ static void tune(const char *t) {
       else if (!strcmp(b, "offload=never")) offload = 2;
       else if (!strcmp(b, "plan=model")) plan_driver = 0;   /* (X177b) */
       else if (!strcmp(b, "plan=driver")) plan_driver = 1;
+      else if (!strncmp(b, "return=", 7) && pa_vec_size_of(b + 7) >= 0) tune_return = pa_vec_size_of(b + 7);   /* (X177c) */
       else if (!strncmp(b, "margin=", 7) && atof(b + 7) > 0) margin = atof(b + 7);
       else if (!strncmp(b, "launch_limit=", 13) && atof(b + 13) > 0) launch_limit = atof(b + 13);
       else note("PA68_VEC_TUNE: %s is no item of this release; it is ignored", b, NULL);
@@ -983,8 +1071,8 @@ static void tune(const char *t) {
 __attribute__((constructor)) static void pa_vec_start(void) {
   const char *list = getenv("PA68_VEC");
   if (!list && &pa_vec_default) list = pa_vec_default;
-  const char *v = getenv("PA68_VEC_VERBOSE"); verbose = v && *v && strcmp(v, "0") != 0;
-  const char *so = getenv("PA68_VEC_SITES"); sites_off = so && strcmp(so, "off") == 0;
+  const char *v = getenv("PA68_VEC_VERBOSE"); verbose = v && *v && strcmp(v, "0") != 0; verbose_level = !verbose ? 0 : atoi(v) >= 2 ? 2 : 1;
+  const char *so = getenv("PA68_VEC_SITES"); sites_off = so && strcmp(so, "off") == 0; sites_scramble = so && strcmp(so, "scramble") == 0;
   { const char *g = getenv("PA68_GC"); char w[64]; size_t k = 0;   /* (X172d) the collector's stress mode: a word of PA68_GC */
     for (const char *p = g; p; p++) { if (*p == ',' || !*p) { w[k] = 0; if (!strcmp(w, "stress")) stress = 1; k = 0; if (!*p) break; } else if (k < sizeof w - 1) w[k++] = *p; } }
   tune(getenv("PA68_VEC_TUNE"));

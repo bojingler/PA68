@@ -1,0 +1,12 @@
+COMMENT lost_fresh - (X177c, the review's F1) on a device whose fresh shared memory lies on the device (sim.resident =
+  device) a row of 123 granules is made and only its first elements written by the host: the rest lies on the device,
+  as the scheduler learns at the block's birth (asked where every granule lies); a loss then takes what the program
+  holds, by the belief as by the exact sim COMMENT
+ACCESS PARALLEL
+BEGIN
+  INT n = 1000000;
+  VEC [1 : n] REAL big; FOR i TO 1000 DO big[i] := i OD;
+  VEC [1 : 8192] REAL e; FOR i TO 8192 DO e[i] := i OD;
+  REAL s3 = sum_real (e);
+  print ((fixed (big[1000], 0, 1), " ", fixed (s3, 0, 1), newline))
+END

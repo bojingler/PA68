@@ -1,0 +1,16 @@
+COMMENT lost_written_read - (X177c, the review's F3) lost_written.a68 that reads y at its end: where the loss took y, the
+  program ends by D89 (status 71) on the belief as on the exact answer COMMENT
+ACCESS ROWS, PARALLEL
+BEGIN
+  INT n = 2048;
+  VEC [1 : n] REAL a, b; FOR i TO n DO a[i] := i; b[i] := 1.0 OD;
+  [] REAL x = a + b;
+  REAL h := x[1] + x[n];
+  REAL s1 = sum_real (x);
+  h +:= x[1] + x[n];
+  [] REAL y = x * 2.0;
+  VEC [1 : 8192] REAL e; FOR i TO 8192 DO e[i] := i OD;
+  REAL s3 = sum_real (e);
+  print ((fixed (h, 0, 1), " ", fixed (s1, 0, 1), " ", fixed (s3, 0, 1), newline));
+  print ((fixed (y[n], 0, 1), newline))
+END

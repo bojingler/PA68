@@ -1,0 +1,13 @@
+COMMENT evict - (X177c) three rows summed in turn, twice, on a device whose budget holds two of them: the plan of the third
+  finds no room and sends home the row used least recently at once (the domain has taken since the last collection only a
+  few bytes of results, less than the plan lacks, so a collection could not make the room); each sum moves its row by a
+  prefetch, and the values are the host's COMMENT
+ACCESS PARALLEL
+BEGIN
+  INT n = 32768;
+  VEC [1 : n] REAL a, b, c;
+  FOR i TO n DO a[i] := i; b[i] := 2 * i; c[i] := 3 * i OD;
+  REAL s := 0.0;
+  TO 2 DO s +:= sum_real (a); s +:= sum_real (b); s +:= sum_real (c) OD;
+  print ((fixed (s, 0, 1), newline))
+END

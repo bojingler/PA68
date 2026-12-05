@@ -12,10 +12,12 @@ the native path, which keeps rows on the device; the C path keeps none).  And th
 must say where the work went: the lines a configuration names for a path, and not the lines it forbids.  The outputs
 are what the reference engine gives (check-vec runs the programs on every engine with nothing attached).
 """
-import argparse, os, re, shutil, sys, tempfile, threading
+import argparse, contextlib, importlib.util, io, os, re, shutil, sys, tempfile, threading
 from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from limited import run_limited
+_spec = importlib.util.spec_from_file_location("sched_check", os.path.join(os.path.dirname(os.path.abspath(__file__)), "sched-check.py"))
+sched = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(sched)   # (X177c) the judge of the scheduler's log
 
 threading.stack_size(1 << 20)
 failures = []; lock = threading.Lock()
@@ -23,9 +25,11 @@ def fail(what):
     with lock: failures.append(what)
 
 class Config:
-    def __init__(self, name, record, programs, tune="always", env=None, want=None, never=None, expect=None, tool=True, paths=("native", "c")):
+    def __init__(self, name, record, programs, tune="always", env=None, want=None, never=None, expect=None, tool=True, paths=("native", "c"),
+                 log_want=None, log_never=None, self_test=False, log_count=None):
         self.name, self.record, self.programs, self.tune, self.env = name, record, programs, tune, env or {}
         self.want, self.never, self.expect, self.tool, self.paths = want or {}, never or {}, expect or {}, tool, paths
+        self.log_want, self.log_never, self.self_test, self.log_count = log_want or {}, log_never or {}, self_test, log_count or {}
 
 DONE = r"offers \d+:.* [1-9]\d* done on a device"
 ALL = ["ops", "noreal", "fail_overflow", "fail_division", "fail_sum", "fail_late", "model", "notvec", "rewrite", "par", "home_offer", "tree"]
@@ -77,14 +81,32 @@ def configs():
         # (lost_kept: the program holds a row the device held and never reads it again: the layer's judgement at the loss
         # ends it, not a fault of the host's read)
         Config("lost", "lost", ["lost", "lost_dead", "lost_kept"], want={"any": [r"1 a device was lost;", r"set aside: it was lost during a computation"]},
-               expect={("lost", "native"): LOST, ("lost_kept", "native"): LOST}),   # (a program that ends by the loss writes no report)
+               expect={("lost", "native"): LOST, ("lost_kept", "native"): LOST, ("lost_dead", "native"): LOST}),   # (a program that ends by the loss writes no report)
+        # (X177c) a loss met by the third move to the device, behind what was queued before it: lost.a68's first row came home
+        # behind its sum by the return rule (the host reads it afterwards), so nothing live lay only there; without the table
+        # (PA68_VEC_SITES=off: no history yet) it stays and the loss ends the program; lost_kept's row stays (no host access
+        # behind its sum); what lost_dead left there is dead
+        Config("lost at a move", "lost_move", ["lost"], want={"native": [r"1 a device was lost;"]},
+               log_want={"native": [r"^pa68 sched: return k=\d+ u=1 why=site$"]}),
+        Config("lost at a move, the rest", "lost_move", ["lost_dead", "lost_kept"], want={"native": [r"1 a device was lost;"]},
+               expect={("lost_kept", "native"): LOST}, log_never={"native": [r"^pa68 sched: return k=\d+ u=1 "]}),
+        Config("lost at a move, no table", "lost_move", ["lost"], env={"PA68_VEC_SITES": "off"}, expect={("lost", "native"): LOST}),
+        # (the scheduler's belief decides where the backend cannot tell what the lost device held: CUDA's path, on the sim)
+        Config("lost at a move, by the belief", "lost_belief", ["lost", "lost_dead", "lost_kept"], want={"native": [r"1 a device was lost;"]},
+               expect={("lost_kept", "native"): LOST}),
         Config("a copy fails", "copy_fail", ["ops"], want={"any": [r"1 a device failed;"]}),
         Config("a buffer refused", "alloc_fail", ["ops"], want={"any": [r"1 memory refused;", DONE]}, never={"any": [r"set aside: "]}),
         Config("the wait", "busy", ["waits"], env={"PA68_WORKERS": "4", "PA68_GC": "poison"}, paths=("native",),
                want={"native": [DONE, r"collections while an offer waited: [1-9]"]}),
         Config("beyond the budget", "exact", ["model"], env={"PA68_VEC_MEMORY": "64K"}, want={"any": [r"\d+ beyond the budget;"]}),
-        Config("over the budgets", "exact", ["overbudget"], env={"PA68_VEC_MEMORY": "256K"}, want={"native": [r"asked for by a domain over its budgets: [1-9]"]}),
-        Config("storage home", "exact", ["home_offer"], want={"native": [DONE, r"host faults [1-9]", r", home [1-9]"]}),
+        Config("over the budgets, a row the program holds", "exact", ["overbudget"], env={"PA68_VEC_MEMORY": "256K", "PA68_VEC_SITES": "off"},
+               never={"native": [r"asked for by a domain over its budgets: [1-9]"]}),   # (taken since the last collection: less than the excess)
+        Config("over the budgets, rows made since the last collection", "exact", ["overbudget_asks"], env={"PA68_VEC_MEMORY": "256K", "PA68_VEC_SITES": "off"},
+               paths=("native",), want={"native": [r"asked for by a domain over its budgets: [1-9]"]}),
+        Config("over the budgets, the table", "exact", ["overbudget"], env={"PA68_VEC_MEMORY": "256K"}, paths=("native",),
+               log_want={"native": [r"bytes=320000 -> host why=host only$"]}, never={"native": [r"asked for by a domain over its budgets: [1-9]"]}),
+        Config("storage home", "exact", ["home_offer"], want={"native": [DONE, r"host faults 0 ", r"prefetches [1-9]\d* in, [1-9]\d* home"]}),
+        Config("storage home, the driver alone", "exact", ["home_offer"], tune="always,plan=driver", want={"native": [DONE, r"host faults [1-9]", r", home [1-9]"]}),
         Config("not in VEC storage", "exact", ["notvec"], want={"any": [r"offers \d+: 1 done on a device; 2 no operand in VEC storage;"]}),
         Config("beside a call that may wait", "exact", ["beside"], want={"any": [r"1 a call that may wait ran beside;"]}),
         # (plan/x172_design.md 4.9) the collector's stress mode collects at every moment of an offer (before it decides,
@@ -95,8 +117,121 @@ def configs():
         Config("copies, under stress", "copies", ["ops", "rewrite"], env={"PA68_GC": "stress,poison"}, want={"any": [DONE, r"copies [1-9]"]}),
         Config("a launch fails, under stress", "launch_fail", ["ops"], env={"PA68_GC": "stress,poison"}, want={"any": [r"1 a device failed;"]}),
         Config("lost, under stress", "lost", ["lost", "lost_dead", "lost_kept"], env={"PA68_GC": "stress,poison"}, want={"any": [r"1 a device was lost;"]},
-               expect={("lost", "native"): LOST, ("lost_kept", "native"): LOST}),
+               expect={("lost", "native"): LOST, ("lost_kept", "native"): LOST, ("lost_dead", "native"): LOST}),
+        Config("lost at a move, under stress", "lost_move", ["lost", "lost_dead", "lost_kept"], env={"PA68_GC": "stress,poison"},
+               want={"native": [r"1 a device was lost;"]}, expect={("lost_kept", "native"): LOST}),
+        # ---- (X177c) the scheduler of shared memory (plan/x177_design.md 4): placement, the plan, behind it; the log judged
+        # by sched-check.py in every run, and the lines that show each rule at work here
+        Config("sched: a row only host code uses", "sched", ["hostonly"], env={"PA68_VEC_MEMORY": "4M"}, paths=("native",),
+               log_want={"any": [r"place .* -> host why=host only$"]}, log_never={"any": [r"-> shared"]},
+               want={"any": [r"524288 bytes in domain 1"]}, never={"any": [r"bytes in shared"]}),
+        Config("sched: three rows on a device that holds two", "sched", ["evict"], env={"PA68_VEC_MEMORY": "768K"}, paths=("native",), self_test=True,
+               log_want={"any": [r"^pa68 sched: case k=3 evict shortfall=262144 taken=\d+$", r"^pa68 sched: evict k=3 u=1 ", r"^pa68 sched: evict k=4 u=2 ", r"^pa68 sched: evict k=6 u=1 "]},
+               log_never={"any": [r"^pa68 sched: case k=\d+ collect "]},   # (the domain took a few bytes since the last collection: less than any plan lacks)
+               want={"any": [r"offers 6: 6 done on a device;", r"host faults 0 ", r"prefetches [1-9]\d* in, [1-9]\d* home"]}),
+        Config("sched: a value goes home before names", "sched", ["values"], tune="always,return=0", env={"PA68_VEC_MEMORY": "768K"}, paths=("native",),
+               log_want={"any": [r"^pa68 sched: case k=2 evict [^\n]*\n(?:pa68 sim: [^\n]*\n|pa68 sched: refresh [^\n]*\n)*pa68 sched: evict k=2 u=\d+ last=1 kind=value$"]}),
+        # (the review of X177b+c) F4: a late launch and a loss: no wait under the scheduler's lock, no hang; F5: tasks at once on
+        # granules they share (sched-check judges every move by the pins per granule); F6: dead storage goes home first
+        Config("sched: a late launch and a loss at a move (F4)", "late_move", ["late_twofut"], tune="always,launch_limit=2",
+               env={"PA68_VEC_MEMORY": "64M", "PA68_WORKERS": "4"}, paths=("native",), expect={("late_twofut", "native"): LOST}),
+        Config("sched: a late launch and a loss at a launch (F4)", "late_launch", ["late_twofut"], tune="always,launch_limit=2",
+               env={"PA68_VEC_MEMORY": "64M", "PA68_WORKERS": "4"}, paths=("native",), expect={("late_twofut", "native"): LOST}),
+        Config("sched: tasks on granules they share, launches that take long (F5)", "sched_busy", ["granshare"],
+               env={"PA68_VEC_MEMORY": "256K", "PA68_WORKERS": "4"}, paths=("native",)),
+        Config("sched: eight tasks on granules they share, sixteen workers (F5)", "sched_big", ["granshare8"],
+               env={"PA68_VEC_MEMORY": "4M", "PA68_WORKERS": "16"}, paths=("native",)),
+        Config("sched: dead storage of small blocks goes home first (F6)", "sched", ["deadsmall"], env={"PA68_VEC_MEMORY": "1M"}, paths=("native",),
+               log_want={"any": [r"^pa68 sched: case k=\d+ dead$", r" why=dead status=0 "]}, want={"any": [r"offers 42: 42 done on a device;"]}),
+        # (the repairs' own) a read copy evicted is dropped by withdrawing its advice; the return rule sends home what the host
+        # took where the unit is large (nothing the first time); a learned site under offload=never stays on the host
+        Config("sched: a read copy evicted", "sched_big", ["readcopy_evicted"], env={"PA68_VEC_MEMORY": "8M"}, paths=("native",),
+               log_want={"any": [r"^pa68 sched: advise k=2 u=\d+ advice=read-mostly$", r"^pa68 sched: unadvise u=\d+ base=\S+ bytes=\d+ why=evict$"]}),
+        Config("sched: sparse returns of a large row", "sched_big", ["sparse_returns"], env={"PA68_VEC_MEMORY": "64M"}, paths=("native",),
+               log_want={"any": [r"^pa68 sched: return-none k=1 u=1 granules=129$", r"^pa68 sched: return-part k=3 u=1 granules=1 of=129$"]},
+               log_never={"any": [r"^pa68 sched: prefetch k=\d+ base=\S+ bytes=(?!65536 )\d+ to=host why=return "]}),   # (a granule at a time, never the row)
+        Config("sched: learning under offload=never", "sched", ["learn"], tune="never", env={"PA68_VEC_MEMORY": "4M", "PA68_VEC_SITES": "off", "PA68_GC": "stress"},
+               paths=("native",), log_want={"any": [r" -> host why=history offered on the host, nothing offloaded$"]},
+               log_never={"any": [r" -> shared why=history offered on the host$"]}),
+        # (the second review of X177b+c) N1: a result below `return` stays a unit and comes back by prefetches, not by the
+        # launches' faults; N3: a neighbour's granules taken along by a move make it a candidate (every offer on the device,
+        # the beyond-check of sched-check holds the belief against the truth wherever a plan finds no room)
+        Config("sched: a result summed again and again (N1)", "sched_big", ["dropread"], env={"PA68_VEC_MEMORY": "64M", "PA68_VEC_SITES": "off"}, paths=("native",),
+               want={"any": [r"offers 51: 51 done on a device;", r"launches' faults 0[,;]"]}),
+        Config("sched: neighbours taken along to the device (N3)", "sched_big", ["neighbours2"], env={"PA68_VEC_MEMORY": "1M", "PA68_VEC_SITES": "off"}, paths=("native",),
+               want={"any": [r"offers 42: 42 done on a device;"]}),
+        Config("sched: neighbours taken along, four workers under stress (N3)", "sched_big", ["neighbours2"],
+               env={"PA68_VEC_MEMORY": "1M", "PA68_VEC_SITES": "off", "PA68_WORKERS": "4", "PA68_GC": "stress,poison"}, paths=("native",),
+               want={"any": [r"offers 42: 42 done on a device;"]}),
+        # (N2) two advised values on a granule they share, one freed: the granule keeps the other's advice; (N3) a unit taken
+        # along by its neighbour's move goes into its list by its last use, and the next eviction takes it first
+        Config("sched: two advised values share a granule (N2)", "sched_big", ["advshare"], env={"PA68_VEC_MEMORY": "64M", "PA68_VEC_SITES": "off"}, paths=("native",),
+               log_want={"any": [r"^pa68 sched: advise k=\d+ u=3 advice=read-mostly$", r"^pa68 sched: advise k=\d+ u=9 advice=read-mostly$",
+                                 r"^pa68 sched: unadvise u=9 base=\S+ bytes=65536 why=freed$"]},
+               self_test="the sim's line of a withdrawal"),   # (the third review's M1: the scheduler's withdrawal needs the sim's)
+        # (the third review of X177b+c, E1) a candidate of the eviction walk whose refresh finds a granule at home: the room is
+        # there behind its answer, and nothing is evicted at that plan; at 1, 4 (under stress) and 128 workers
+        Config("sched: a refresh that makes the room evicts nothing (E1)", "sched_big", ["evictroom"], env={"PA68_VEC_MEMORY": "1M"}, paths=("native",),
+               log_want={"any": [r"^pa68 sched: case k=3 evict shortfall=65536 taken=\d+$", r"^pa68 sched: refresh u=2 was=2 now=1 kept=0 took=1 map=01$"]},
+               log_never={"any": [r"^pa68 sched: evict k=3 "]}, self_test=True),
+        Config("sched: a refresh that makes the room, four workers under stress (E1)", "sched_big", ["evictroom"],
+               env={"PA68_VEC_MEMORY": "1M", "PA68_WORKERS": "4", "PA68_GC": "stress,poison"}, paths=("native",)),
+        Config("sched: a refresh that makes the room, 128 workers (E1)", "sched_big", ["evictroom"], env={"PA68_VEC_MEMORY": "1M", "PA68_WORKERS": "128"}, paths=("native",)),
+        Config("sched: a neighbour by its last use (N3)", "sched_big", ["neighbour_order"], env={"PA68_VEC_MEMORY": "192K", "PA68_VEC_SITES": "off"}, paths=("native",),
+               log_want={"any": [r"^pa68 sched: evict k=6 u=1 last=1 kind=name$"]}),
+        # the layer waits for the moves home behind a computation before the host reads a result or writes a returned row:
+        # with moves that take their time (sched_slowmove.rec) a host that did not wait would fault
+        Config("sched: results behind slow moves", "sched_slowmove", ["results"], env={"PA68_VEC_MEMORY": "4M"}, paths=("native",), want={"any": [r"host faults 0 "]}),
+        Config("sched: returns behind slow moves", "sched_slowmove", ["returns"], env={"PA68_VEC_MEMORY": "4M"}, paths=("native",), want={"any": [r"host faults 1 "]}),
+        Config("sched: the history of more than 1024 sites", "sched", ["manysites"], tune="always,min_shared=512", env={"PA68_VEC_SITES": "off"}, paths=("native",),
+               log_count={"native": [(r" -> host why=history unoffered$", 1100)]}),
+        Config("sched: rows that died on a full device, a collection that gives the room back", "sched", ["collect"], env={"PA68_VEC_MEMORY": "1M"}, paths=("native",),
+               log_want={"any": [r"^pa68 sched: case k=\d+ collect shortfall=\d+ taken=\d+$", r"^pa68 sched: release base=\S+ bytes=\d+ storage=\S+:262144 discarded=4$"]},
+               log_never={"any": [r"^pa68 sched: evict k=", r"^pa68 sched: case k=\d+ beyond"]},
+               want={"any": [r"offers 10: 10 done on a device;"]}),
+        Config("sched: a row that comes round goes home last", "sched", ["evict_loop"], env={"PA68_VEC_MEMORY": "768K"}, paths=("native",),
+               log_want={"any": [r"^pa68 sched: evict k=4 u=2 "]}, log_never={"any": [r"^pa68 sched: evict k=4 u=1 "]}),
+        Config("sched: beyond the budget, the host's work", "sched", ["beyond"], env={"PA68_VEC_MEMORY": "512K"}, paths=("native",),
+               log_want={"any": [r"^pa68 sched: case k=2 beyond$", r"^pa68 sched: home k=2 u=1$"]}, want={"any": [r"host faults 0 ", r"1 beyond the budget;"]}),
+        # (the history and the advice: without the table the first pass's host faults are seen by the refresh, the site's
+        # history sends the row home behind the later passes, and the advice is given to values only)
+        Config("sched: rows written between, without the table", "sched", ["returns"], env={"PA68_VEC_MEMORY": "4M", "PA68_VEC_SITES": "off"},
+               paths=("native",), log_want={"any": [r"^pa68 sched: refresh u=1 ", r"^pa68 sched: return k=\d+ u=1 why=history$"]}),
+        Config("sched: three rows that fit", "sched", ["evict"], env={"PA68_VEC_MEMORY": "64M"}, paths=("native",),
+               log_never={"any": [r"^pa68 sched: evict ", r"case k=\d+ (collect|beyond)"]}, want={"any": [r"host faults 0 "]}),
+        # (the second review: N5) the table's first return sends the small row home whole, a guess made once; the next return
+        # sends nothing, the host's write faults once and teaches the granule; from then on that granule alone, every pass
+        Config("sched: rows the host writes between device uses", "sched", ["returns"], env={"PA68_VEC_MEMORY": "4M"}, paths=("native",),
+               log_want={"any": [r"^pa68 sched: return k=\d+ u=1 why=site$", r"^pa68 sched: return-none k=3 u=1 granules=5$",
+                                 r"^pa68 sched: return-part k=5 u=1 granules=1 of=5$"]}, log_never={"any": [r"return k=\d+ u=2 "]},
+               want={"any": [r"host faults 1 "]}),
+        Config("sched: results", "sched", ["results"], env={"PA68_VEC_MEMORY": "4M"}, paths=("native",),
+               log_want={"any": [r"^pa68 sched: return k=\d+ u=\d+ why=result$"]}, want={"any": [r"host faults 0 "]}),
+        Config("sched: under stress", "sched", ["evict", "returns", "results"], env={"PA68_VEC_MEMORY": "768K", "PA68_GC": "stress,poison"}, paths=("native",)),
+        # (4.5) tasks plan one after the other; a plan never evicts what another computation in flight holds (sched-check
+        # refuses a log that evicts a pinned unit), and a working set beyond what the pins leave is the host's
+        # (4.3, decision 3 of the design) a site without data placed by its history
+        Config("sched: learning", "sched", ["learn"], env={"PA68_VEC_MEMORY": "4M", "PA68_VEC_SITES": "off", "PA68_GC": "stress"}, paths=("native",),
+               log_want={"native": [r"blocks=1 .* -> shared why=default$", r" -> host why=history unoffered$", r"^pa68 sched: offered-on-host ",
+                                    r" -> shared why=history offered on the host$"]}),
+        Config("sched: tasks at once", "sched", ["twotasks"], env={"PA68_VEC_MEMORY": "768K", "PA68_WORKERS": "4"}, paths=("native",),
+               want={"native": [r"offers 9: [1-9]"]}),
+        Config("sched: tasks at once, 128 workers, under stress", "sched", ["twotasks"],
+               env={"PA68_VEC_MEMORY": "768K", "PA68_WORKERS": "128", "PA68_GC": "stress,poison"}, paths=("native",)),
+        Config("sched: the table scrambled", "exact", ALL + ["evict", "returns", "results", "hostonly"], env={"PA68_VEC_SITES": "scramble"}, paths=("native",)),
+        Config("sched: no table", "exact", ALL + ["evict", "returns", "results", "hostonly"], env={"PA68_VEC_SITES": "off"}, paths=("native",)),
     ]
+
+# (the review of X177b+c) the losses swept: (program, record, k up to, environment, offload and tuning, also without the
+# sim's answers to `where`); the programs and what they show are in tests/vec/plans and tests/vec/offer
+SWEEPS = [("lost_big", "sched_big", 3, {"PA68_VEC_SITES": "off"}, "always", False),
+          ("lost_fresh", "sched_resident", 2, {"PA68_VEC_SITES": "off"}, "always", False),
+          ("lost_advice", "sched_big", 10, {"PA68_VEC_SITES": "off", "PA68_GC": "stress"}, "always", True),
+          ("lost_written", "sched_big", 9, {}, "always,return=0", True),
+          ("lost_written_read", "sched_big", 9, {}, "always,return=0", True),
+          ("lost", "sched", 4, {}, "always", True), ("lost_kept", "sched", 4, {}, "always", True),
+          ("dropres", "sched_big", 8, {"PA68_VEC_SITES": "off"}, "always", True),                    # (the second review: N1)
+          ("advkeep", "sched_big", 14, {"PA68_GC": "stress", "PA68_VEC_MEMORY": "3456K"}, "always", True)]   # (N2)
 
 # what the sim's verification finds of each record's formats (pa68devices --measure): the facts the layer leans on
 VERIFIED = {"exact": ("native", "yes", "correct"), "binary32": ("none", "yes", "correct"), "lie64": ("none", "yes", "correct"),
@@ -111,19 +246,23 @@ def check_verified(s0, records):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--build", required=True); ap.add_argument("--programs", default="tests/vec/offer"); ap.add_argument("--records", default="tests/vec/records")
+    ap.add_argument("--build", required=True); ap.add_argument("--programs", default="tests/vec/offer,tests/vec/sched,tests/vec/plans"); ap.add_argument("--records", default="tests/vec/records")
     ap.add_argument("--flags", default="--standard rt/prelude/standard.a68"); ap.add_argument("--gnu", default="rt/prelude/ga68compat.a68")
     ap.add_argument("--jobs", type=int, default=8)
     ap.add_argument("--only", default=None, help="the configurations whose name has this text")
     a = ap.parse_args()
-    s0 = os.path.abspath(a.build); progs = os.path.abspath(a.programs); records = os.path.abspath(a.records)
+    s0 = os.path.abspath(a.build); records = os.path.abspath(a.records)
+    where_of = {}   # (X177c) a program's directory, by its name: the names of all directories are one set
+    for d in a.programs.split(","):
+        for f in os.listdir(os.path.abspath(d)):
+            if f.endswith(".a68"): assert f[:-4] not in where_of, "two programs named " + f; where_of[f[:-4]] = os.path.abspath(d)
     scratch = tempfile.mkdtemp(prefix="vec-check.", dir=os.environ.get("TMPDIR"))
     check_verified(s0, records)
-    names = sorted(f[:-4] for f in os.listdir(progs) if f.endswith(".a68"))
+    names = sorted(where_of)
     exes = {}
     def compile_one(job):
         name, path, opt = job
-        src = os.path.join(progs, name + ".a68")
+        progs = where_of[name]; src = os.path.join(progs, name + ".a68")
         extra = open(os.path.join(progs, name + ".flags")).read().split() if os.path.exists(os.path.join(progs, name + ".flags")) else []
         exe = os.path.join(scratch, f"{name}.{path}{'.opt' if opt else ''}")
         p = run_limited([os.path.join(s0, "pa68nc" if path == "native" else "pa68cc")] + a.flags.split() + ["--gnu", "--standard", a.gnu] + extra + (["--opt"] if opt else []) + [src, "-o", exe], 900)
@@ -144,13 +283,28 @@ def main():
         if not exe: return
         where = f"{c.name}: {n} ({path}{' --opt' if opt else ''})"
         env = {k: v for k, v in os.environ.items() if not k.startswith("PA68_")}
+        run_dir = tempfile.mkdtemp(dir=scratch); log = os.path.join(run_dir, "sched.log")
         env.update({"PA68_VEC": "sim:" + os.path.join(records, c.record + ".rec"), "PA68_VEC_TUNE": "attach=wait,offload=" + c.tune,
-                    "PA68_VEC_CACHE": "off", "PA68_VEC_VERBOSE": "1", "PA68_VEC_MEMORY": "64M",
+                    "PA68_VEC_CACHE": "off", "PA68_VEC_VERBOSE": "2", "PA68_VEC_LOG": log, "PA68_VEC_MEMORY": "64M",
                     "PA68_DEVICES": os.path.join(s0, "pa68devices") if c.tool else "/nonexistent/pa68devices"})
         env.update(c.env)
-        run_dir = tempfile.mkdtemp(dir=scratch)
         p = run_limited([exe], 300, env=env, cwd=run_dir)
-        out = open(os.path.join(progs, n + ".out")).read()
+        progs = where_of[n]; out = open(os.path.join(progs, n + ".out")).read()
+        # (X177c) the scheduler's log, made again by the rules of tests/tools/sched-check.py; the lines a configuration names
+        text = open(log, errors="replace").read() if os.path.exists(log) else ""
+        try: sched.check_lines(text.split("\n"))
+        except sched.Fail as e: fail(f"{where}: sched-check: {e}")
+        for w in c.log_want.get("any", []) + c.log_want.get(path, []):
+            if not re.search(w, text, re.M): fail(f"{where}: the scheduler's log has no line like {w!r}")
+        for w in c.log_never.get("any", []) + c.log_never.get(path, []):
+            if re.search(w, text, re.M): fail(f"{where}: the scheduler's log has a line like {w!r}")
+        for w, many in c.log_count.get("any", []) + c.log_count.get(path, []):
+            got = len(re.findall(w, text, re.M))
+            if got != many: fail(f"{where}: the scheduler's log has {got} lines like {w!r}, not {many}")
+        if c.self_test and path == "native" and not opt:
+            st = io.StringIO()
+            with contextlib.redirect_stdout(st): bad = sched.self_test(log, c.self_test if isinstance(c.self_test, str) else None)
+            if bad: fail(f"{where}: sched-check --self-test on its log: {st.getvalue()[-300:]!r}")
         status = int(open(os.path.join(progs, n + ".status")).read()) if os.path.exists(os.path.join(progs, n + ".status")) else 0
         diag = open(os.path.join(progs, n + ".diag")).read() if os.path.exists(os.path.join(progs, n + ".diag")) else ""
         report = "\n".join(l for l in p.stderr.splitlines() if l.startswith("pa68 vec:"))
@@ -179,6 +333,43 @@ def main():
         if away and int(away.group(1)) != sum(on): fail(f"{where}: {away.group(1)} granules away by the word, {sum(on)} by the devices")
         shutil.rmtree(run_dir, ignore_errors=True)
     with ThreadPoolExecutor(max_workers=a.jobs) as pool: list(pool.map(run_one, runs))
+    # (the review of X177b+c, F1 to F3: 4.9) a loss at the k-th move and at the k-th launch, the sim exact (sim.lost_exact =
+    # yes: the truth) against the scheduler's belief (= no), with the sim's answers to `where` (the same status and output)
+    # and, where the case asks it, without them (sim.where = no: the belief alone, which never goes on where the truth
+    # ends the run); every log through sched-check, which judges the belief by what the loss took where the sim answered
+    sweep_runs = []
+    for prog, rec, kmax, env_s, tune, bare in SWEEPS:
+        if a.only and a.only not in "sweep " + prog: continue
+        for kind in ("lost_at_move", "lost_at"):
+            for k in range(1, kmax + 1):
+                for where in ((1, 0) if bare else (1,)): sweep_runs.append((prog, rec, kind, k, env_s, tune, where))
+    def sweep_one(r):
+        prog, rec, kind, k, env_s, tune, where = r
+        exe = exes.get((prog, "native", False))
+        if not exe: return
+        got = {}
+        for exact in ("yes", "no"):
+            run_dir = tempfile.mkdtemp(dir=scratch); log = os.path.join(run_dir, "sched.log")
+            text = open(os.path.join(records, rec + ".rec")).read()
+            text = text.replace("[host]", "sim.%s = %d\nsim.lost_exact = %s\n%s[host]" % (kind, k, exact, "" if where else "sim.where = no\n"), 1)
+            rp = os.path.join(run_dir, "sweep.rec"); open(rp, "w").write(text)
+            env = {k2: v for k2, v in os.environ.items() if not k2.startswith("PA68_")}
+            env.update({"PA68_VEC": "sim:" + rp, "PA68_VEC_TUNE": "attach=wait,offload=" + tune, "PA68_VEC_CACHE": "off", "PA68_VEC_VERBOSE": "2",
+                        "PA68_VEC_LOG": log, "PA68_VEC_MEMORY": "64M", "PA68_DEVICES": os.path.join(s0, "pa68devices")})
+            env.update(env_s)
+            p = run_limited([exe], 300, env=env, cwd=run_dir)
+            got[exact] = (p.returncode, p.stdout)
+            where_s = "sweep %s %s=%d exact=%s%s" % (prog, kind, k, exact, "" if where else " sim.where=no")
+            ltext = open(log, errors="replace").read() if os.path.exists(log) else ""
+            try: sched.check_lines(ltext.split("\n"))
+            except sched.Fail as e: fail("%s: sched-check: %s" % (where_s, e))
+            shutil.rmtree(run_dir, ignore_errors=True)
+        # with the sim's answers the belief is the truth; without them (the host's faults unseen) it may end a run the truth lets
+        # go on (it is conservative), never the other way: a run that goes on where the truth ends it would have lost values
+        ok = got["yes"] == got["no"] if where else (got["no"] == got["yes"] or (got["no"][0] == LOST[0] and got["yes"][0] != LOST[0]))
+        if not ok:
+            fail("sweep %s %s=%d%s: the exact sim %s %r, the belief %s %r" % (prog, kind, k, "" if where else " sim.where=no", got["yes"][0], got["yes"][1][:80], got["no"][0], got["no"][1][:80]))
+    with ThreadPoolExecutor(max_workers=a.jobs) as pool: list(pool.map(sweep_one, sweep_runs))
     shutil.rmtree(scratch, ignore_errors=True)
     if failures:
         print("\n".join(sorted(failures))); print(f"vec: {len(failures)} failures"); return 1

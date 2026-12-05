@@ -1,0 +1,17 @@
+COMMENT evictroom - (the third review of X177b+c, E1; its program) a candidate of the eviction walk whose own refresh makes
+  the room: a value of two granules on the device, one of them taken home by the host's read, then a row of twelve
+  granules summed on a budget of sixteen (PA68_VEC_MEMORY=1M), one granule short.  The walk asks the value where it lies,
+  the granule at home comes off the belief and the room is there: nothing is evicted (sched-check: "the moves have room
+  already" where the walk sends it home all the same) COMMENT
+ACCESS ROWS, PARALLEL
+BEGIN
+  INT n = 12000, m = 98302;
+  VEC [1 : n] REAL x1; FOR i TO n DO x1[i] := i OD;
+  [] REAL y1 = x1 * 2.0;
+  REAL s := sum_real (y1);
+  s +:= y1[1];
+  VEC [1 : m] REAL big; FOR i TO m DO big[i] := 1.0 OD;
+  s +:= sum_real (big);
+  s +:= sum_real (y1);
+  print ((fixed (s, 0, 1), newline))
+END

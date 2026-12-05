@@ -87,10 +87,113 @@ channel or a format among its fields: its site's element bytes are 0) is never p
 a file and a channel for plain values. A device gets a domain of the collector where its shared memory is verified, it is not unified (a
 device that works on the host's memory needs none), the list does not ask for copies, and its budget is not 0. A
 program compiled through C collects nothing and gets no shared domain. The table of sites is not used to place
-storage yet: each block is counted by its site and domain, and the report says the counts (`PA68_VEC_SITES=off`
-counts every block as one site's). Since X177a the table is in its full form (format 2: what each site's storage is
-used for, `doc/native.md`, "Vector generators and the table of sites"), which the scheduler of shared memory (V11) is
-to read.
+storage by itself: the scheduler of shared memory decides (below), each block is counted by its site and domain, and
+the report says the counts.
+
+## The scheduler of shared memory
+
+`rt/c/pa68vec_sched.c` (X177c; `plan/x177_design.md` 4) decides where `VEC` storage lies and what moves when, for one
+device: what lies where in shared memory is a matter of time only (it is coherent, and a move changes no value), so it
+decides by cost, from the device's facts read once at the adoption, the table of sites (format 2, `doc/native.md`) and
+what it has seen in the run, and keeps a belief of where every granule lies, asked of the backend where it can tell
+(the entry `where`).  It has no thread and one lock, never held across a wait, a collection or compiled code, nor
+while the collector is asked anything that takes the collector's lock (which is taken before the scheduler's where the
+collector maps an arena): a thread that asks while it holds it ends the program at once, so the order is checked in
+every run that plans, not left to a deadlock that comes once in many runs.  Under `PA68_VEC_TUNE=plan=driver` the layer
+calls none of it.
+
+Its tables (as rebuilt after the reviews of X177b+c): the units (a block of a vector generator in the shared domain, a
+result, a block on the host whose site learns) in a treap by their bases, so that finding the unit that holds an address,
+making one and dropping one cost the logarithm of their number; for every granule of an arena the belief (home, on the
+device, a read copy), the pins of the computations in flight, the live units on it, the number of the last move queued
+on it, whether read-mostly advice is in force on it and how many live units ask for it there; for every device the
+granules believed on it, the granules pinned (each once), the moves queued and those known to have run (settled: a
+computation's end settles every move queued before its plan ended, the device having one ordered stream), eight lists
+of eviction candidates (a site whose consumers come round in a loop or not, a value or a name, never used or used),
+each in the order of the units' last uses with a treap beside it that finds where a unit goes, and the granules on the
+device that no live unit lies on (dead).  A unit lives until the collector frees its block, a map's result too (the
+program holds the row: a loss must count it, and its next use is planned like any other), but for a sum's value, which
+the layer reads behind its computation and the program never holds.  Every unit with a granule believed on the device
+is in a list or in a computation's working set: a move to the device lists the units on the granules it takes (a
+neighbour taken along is a candidate from then on, and its refresh learns when the host takes it home), a move home
+takes out of the lists the units it leaves with nothing there, a unit at home is in no list.  All of it grows by
+doubling in C memory, under the lock, and nothing of it is the collector's.  A plan and its after-phase touch the units
+the computation names, the candidates they take, the units on the granules they move and the granules of all of them,
+nothing else; the report (`PA68_VEC_VERBOSE=1`) counts that work, the walk of the dead granules included, and
+`tests/tools/schedscale-check.py` holds it to the logarithm of what the scheduler holds.
+
+- **Placement**, at every allocation of a vector generator: fewer bytes than `min_shared`: the host (domain 1); a site
+  whose table says that only host code uses it (no consumer, no escape): the host; one that the library offers: the
+  device's shared memory, unless even a computation on the whole block there would not pay (`offload=model` with the
+  host's rates); a site whose table says nothing (format 1, an escape without an offer, `PA68_VEC_SITES=off`): its
+  history in the run (a block of it offered: shared; a block freed unoffered and none offered: the host; a block of it
+  on the host that is offered later sends the next ones back; not under `offload=never`, where nothing is offered);
+  else D89's default, shared.
+- **The plan**, before every computation the layer gives the device: the units of its working set W (the granules of the
+  operands and the result) are asked where they lie (`where`, in chunks of 256 granules, every granule of a unit of any
+  size; a granule whose last queued move has not settled keeps its belief, so that an answer from before another
+  thread's move ran does not undo it); W beyond the budget beside the granules other computations pin: the host does it
+  (its operands brought home by prefetches first; pieces come with X177d); W's bytes not on the device beyond the room:
+  dead granules go home first, in runs (a prefetch a run), then a collection where the domain has taken, since the last
+  one, at least as much as the plan still lacks (a collection gives back at most that), then the candidates go home by
+  a prefetch in the order of their lists, each asked where it lies when it comes up and sent home only while the plan
+  still lacks room behind that answer (what already went home makes room without a move); a granule a computation in flight pins never goes home, and a unit with read copies among the
+  granules it sends ends its advice first (the copies dropped, no move).  Then what of W is not on the device moves
+  there by a prefetch: a read copy only for a unit advised so, on a granule where the advice is in force and that no
+  range of W writes, so that the belief never holds a copy where the device holds the granule alone (a loss would
+  take it); W's granules are pinned.  A plan that still finds no room has met something no rule covers: under
+  `PA68_VEC_VERBOSE=2` it asks `where` of the device's every granule (it changes nothing) so that sched-check can hold
+  the belief against the truth.
+- **Behind it**: the computation's pins go; the moves queued before its plan ended have run; the granules it wrote lie
+  on the device alone (a read copy the device writes is no copy any more); a result below `return` (1 MiB) comes home by
+  a prefetch (the layer reads it at once); a name whose site the host writes or reads after a device use (the table),
+  or that the host has taken home after one (the history), comes home by the return rule: the granules the host took in
+  the last pass (the faults the refreshes saw since the last return; a pass in which it took none keeps those returned
+  the last time, which the host found at home), those alone where they are at most half of the unit, the whole unit
+  where they are more, nothing where nothing is known yet: the host's faults teach it.  One guess is made: a unit of at
+  most 16 granules goes home whole at its first return where nothing is known.  (A unit sent home whole at every return
+  never learned the host's part, the host finding it home and never faulting; the granules the host ever took sent
+  home at every return grew to the whole row: the second review's N4 and N5.)  A host write to another block in a
+  granule the unit shares is no touch of the unit.  A value read by both sides is advised read-mostly; its advice ends
+  when its unit is freed or its copies are dropped, and is withdrawn from a granule when no live unit with the advice
+  lies on it, not while a computation in flight pins it (then at its last unpin).  Where the model gives the work to
+  the host, its operands come home by prefetches first, not by the host's faults.
+- **A lost device** (D89): the backend's answer where it has one (the sim: exact), else, or where it answers that it
+  cannot tell (-1; the sim with `sim.lost_exact = no`), the scheduler's belief, each unit asked where it lies once more
+  where the backend can tell (everything queued before the loss has run): a live unit with a granule only on the device
+  ends the program (status 71).  The driver alone (`plan=driver`) has no belief and counts everything there as lost.  A
+  move home that meets the lost device, and a wait behind moves home that reports the loss, are met by the same rule.  A loss at a launch meets the operands the plan
+  has moved there, which the computation holds; a loss met by a move finds there only what earlier computations left
+  (the return rule may have sent it home: `tests/vec/offer/lost.a68` under `lost_move.rec`).
+- **A freed block** gives back every granule wholly inside the storage it owns (`pa68_gc_block_storage`: a large block's
+  whole run, the header before its elements and the slack behind them included), to the scheduler's belief and to the
+  backend's discard alike: by its elements alone the first and the last granule of every freed row stayed on the device
+  held by nothing, and a collection gave back less room than the rows it freed had taken.
+
+Corrections of the concept (`plan/vec/concept.md` 4.8; `plan/x177_design.md`, section 9) that this builds: the "heap" of
+placement is domain 1 (VEC storage on the host, which a device with memory of its own can still be offered); a site goes
+to the host when a block of it was freed unoffered and none was offered, and comes back when a block of it on the host
+is offered (the concept's "none offered yet" would misplace every program that makes its rows before it computes); a
+lost device is judged by the backend's exact answer where it has one; one ordered stream a device (overlap is the
+backend's freedom); results lie in the device's shared memory and those below `return` come home behind the work; and a
+full device asks for a collection only where the domain has taken, since the last one, at least as much as the plan
+lacks, where the concept asked for one whenever it had taken anything (a result of eight bytes since the last made every
+plan on a full device collect; blocks that were live at the last collection and have died since are not counted, a
+collection that misses them costs less than one at every plan).  The layer's trigger 2 (below) keeps the same rule: a
+collection gives back at most what was taken since the last one.
+
+`PA68_VEC_VERBOSE=2` writes every event and decision of the scheduler with its inputs, a line each, to the standard error
+or to `PA68_VEC_LOG`, and the sim writes its own lines there (`pa68 sim:`: its answers to `where`, the advice it took,
+what a loss took); `tests/tools/sched-check.py` makes every decision again by the rules above from the inputs of the log,
+takes every refresh from the sim's answers alone, refuses a read copy believed where the sim's advice is withdrawn and a
+withdrawal the scheduler reports that the sim's own line does not show,
+judges the belief at a loss by what the loss took and, at a plan that found no room, against the sim's answers for the
+whole device (a granule believed there that lies at home fills the budget with nothing); it fails where the log decides
+otherwise in either direction.  One input is taken on trust: the collector's answer whether a block is live.  `tests/tools/vec-check.py` sweeps losses at every move and launch of the review's
+programs (`tests/vec/plans`) with the sim exact and with the belief, with and without `where`, and asks the same outcome.  `PA68_VEC_TUNE=plan=driver` launches a computation
+whole with no plan (the driver alone: the baseline the cost checks compare with); `PA68_VEC_SITES=off` makes the table
+say nothing, `scramble` reads it through a fixed garbling (a test aid: the table is a hint, and every output stays the
+host's).
 
 At the end of every collection the layer takes the blocks it freed in a device's shared memory and tells the device
 that their contents are not needed (a device then need not move them home; the sim writes a pattern over them, so
@@ -165,8 +268,11 @@ them, or until it is detached at the program's end; the report says how many wer
 
 A host access to storage a lost device held, before the layer has met the loss, ends the program in the same way
 (the runtime's fault handler asks the layer). Where every device is set aside, `VEC` is `HEAP` again. At an offer a
-device's shared memory that holds more than its budget and has taken a block since the last collection asks for a
-collection (the collector's trigger 2). Storage that lies on a device comes home before a C function is called (see
+device's shared memory that holds more than its budget asks for a collection where it has taken, since the last
+collection, at least as much as it holds beyond the budget (the collector's trigger 2; since X177c, as the scheduler's
+plan: a collection gives back at most what was taken since the last one, and a row beyond the budget that the program
+holds made every offer collect for nothing; otherwise the offer goes on, and its plan evicts or gives the work to the
+host). Storage that lies on a device comes home before a C function is called (see
 the simulated device): native code asks the word `pa_vec_away` before the call.
 
 ## The OpenCL backend
@@ -415,8 +521,17 @@ in its canonical form, which is what the tests hold as goldens. For the offers (
 (`binary64 = none`: binary32 for binary64; `binary32.denormals = no`: values below the normal range flushed;
 `binary32.div = approximate`: a quotient by a reciprocal), its rates (`rate.*`, `shared.fault_*`: its modelled time,
 which `sim.sleep = yes` sleeps), and its faults at the k-th launch (`sim.launch_fail`, `sim.lost_at`: lost with every
-granule on it, `sim.late`: it never ends) or at every one (`sim.busy = SECONDS`: it takes so much longer, behind its
-work). A launch runs on the device's thread: where the record makes the work exact, with the runtime's vector kernels
+granule on it, as a job of its queue behind what was queued before it: the call that meets the loss waits for
+nothing, `sim.late`: it never ends, unless a loss is asked for), at the k-th move to the device (`sim.lost_at_move`) or
+at every launch (`sim.busy = SECONDS`: it takes so much longer, behind its work).  Since X177b it
+models what the scheduler decides against: its own memory (at most `memory.total` of granules on it; a move beyond that
+sends home the granule it touched least recently, at `shared.thrash_bw`), the moves' own costs (a prefetch at
+`shared.move_lat` and `move_in_bw` or `move_out_bw`, a launch's faults at `fault_lat` and `fault_in_bw`, the host's
+faults at `fault_out_bw` on the host's clock, a read where the granule lies at `mapped_bw`, a host write to a read copy
+at `dup_invalidate`), two engines (a move and a launch overlap where their granules do not), advice (read-mostly: a
+granule the device reads becomes a read copy, the host keeps reading it; mapped: the device reads it where it lies) and
+the entry `where` (exact; `sim.where = no` refuses it, the scheduler then keeps its belief alone).  Its report counts each
+kind of move. A launch runs on the device's thread: where the record makes the work exact, with the runtime's vector kernels
 (which yield what the library's loops yield, and decline where those would fail), a sum by `PARALLEL`'s tree; otherwise
 plain loops that compute as the record says, so that a layer that offers such a device work gives other bits. It
 touches the operands through the device's view and moves their granules to the device (counted, modelled).
@@ -497,7 +612,7 @@ domain, and what its table says of it (X177a: its consumers with their positions
 | `--vec=LIST` | `pa68c` records it (the wrappers hand it on); `pa68i` takes it for the session; `pa68run` ignores it |
 | `--vec-memory=AMOUNT` | likewise for the budgets |
 | `PA68_VEC=LIST`, `PA68_VEC_MEMORY=AMOUNT` | override the recorded defaults (`none` too) |
-| `PA68_VEC_TUNE=ITEM=VALUE,...` | `attach=wait` or `async`, `min_shared=BYTES`, `probe_limit=SECONDS`, `offload=model`, `always` or `never`, `margin=X`, `launch_limit=SECONDS`; another item is said in the report and ignored |
+| `PA68_VEC_TUNE=ITEM=VALUE,...` | `attach=wait` or `async`, `min_shared=BYTES`, `probe_limit=SECONDS`, `offload=model`, `always` or `never`, `margin=X`, `launch_limit=SECONDS`, `return=BYTES` (1M: results below it come home behind the work), `plan=model` or `driver` (no plan: the baseline); another item is said in the report and ignored |
 | `PA68_VEC_VERBOSE=1` | the report |
 | `PA68_VEC_SITES=off` | blocks are not counted by site |
 | `PA68_VEC_CACHE=off` | no facts' file is read or written |

@@ -261,7 +261,7 @@ $(RT)/pa68ffi.o: rt/c/pa68ffi.c $(RT)/flags | $(RT)
 # level into a function of a higher one, never the other way round (rt/c/pa68simd.c)
 $(RT)/pa68simd.o: rt/c/pa68simd.c $(RT)/flags | $(RT)
 > $(CC) $(PA68_RT_CFLAGS) -O2 -march=x86-64 -mtune=generic -c $< -o $@
-$(RT)/libpa68rt.a: $(RT)/rtcore.c rt/c/pa68desc.c rt/c/pa68entry.c rt/c/pa68native.c rt/c/pa68par.c rt/c/pa68jit.c rt/c/pa68vec.c rt/c/pa68vec_sim.c rt/c/pa68vecrec.c rt/c/pa68vec_opencl.c rt/c/pa68vec_cuda.c rt/c/pa68vec_kernels.c rt/c/pa68vecverify.c rt/c/pa68rt.h rt/c/pa68desc.h rt/c/pa68vec.h $(RT)/pa68ffi.o $(RT)/pa68platform.o $(RT)/pa68simd.o $(RT)/flags
+$(RT)/libpa68rt.a: $(RT)/rtcore.c rt/c/pa68desc.c rt/c/pa68entry.c rt/c/pa68native.c rt/c/pa68par.c rt/c/pa68jit.c rt/c/pa68vec.c rt/c/pa68vec_sim.c rt/c/pa68vec_sched.c rt/c/pa68vecrec.c rt/c/pa68vec_opencl.c rt/c/pa68vec_cuda.c rt/c/pa68vec_kernels.c rt/c/pa68vecverify.c rt/c/pa68rt.h rt/c/pa68desc.h rt/c/pa68vec.h $(RT)/pa68ffi.o $(RT)/pa68platform.o $(RT)/pa68simd.o $(RT)/flags
 > $(CC) $(PA68_RT_CFLAGS) -c $< -o $(RT)/rtcore.o
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68desc.c -o $(RT)/pa68desc.o
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68entry.c -o $(RT)/pa68entry.o
@@ -270,6 +270,7 @@ $(RT)/libpa68rt.a: $(RT)/rtcore.c rt/c/pa68desc.c rt/c/pa68entry.c rt/c/pa68nati
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68jit.c -o $(RT)/pa68jit.o
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -DPA68_VERSION='"$(VERSION)"' -c rt/c/pa68vec.c -o $(RT)/pa68vec.o
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68vec_sim.c -o $(RT)/pa68vec_sim.o
+> $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68vec_sched.c -o $(RT)/pa68vec_sched.o
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68vecrec.c -o $(RT)/pa68vecrec.o
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68vec_opencl.c -o $(RT)/pa68vec_opencl.o
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68vec_cuda.c -o $(RT)/pa68vec_cuda.o
@@ -278,11 +279,11 @@ $(RT)/libpa68rt.a: $(RT)/rtcore.c rt/c/pa68desc.c rt/c/pa68entry.c rt/c/pa68nati
 # what the C text of the runtime calls of the core, the core exports (X96): pa68entry.o has every helper of the ABI text
 # as a function, so a helper that calls a routine the core does not hold stops the build here and not the link of
 # the first program; and the text of the core names no routine or frame that it left out
-> nm -u $(RT)/pa68desc.o $(RT)/pa68entry.o $(RT)/pa68native.o $(RT)/pa68par.o $(RT)/pa68jit.o $(RT)/pa68vec.o $(RT)/pa68vec_sim.o $(RT)/pa68vecrec.o $(RT)/pa68vec_opencl.o $(RT)/pa68vec_cuda.o $(RT)/pa68vec_kernels.o $(RT)/pa68vecverify.o $(RT)/pa68ffi.o $(RT)/pa68platform.o $(RT)/pa68simd.o | grep -o 'pa68rt_[A-Za-z0-9_]*' | sort -u > $(RT)/core.asked
+> nm -u $(RT)/pa68desc.o $(RT)/pa68entry.o $(RT)/pa68native.o $(RT)/pa68par.o $(RT)/pa68jit.o $(RT)/pa68vec.o $(RT)/pa68vec_sim.o $(RT)/pa68vec_sched.o $(RT)/pa68vecrec.o $(RT)/pa68vec_opencl.o $(RT)/pa68vec_cuda.o $(RT)/pa68vec_kernels.o $(RT)/pa68vecverify.o $(RT)/pa68ffi.o $(RT)/pa68platform.o $(RT)/pa68simd.o | grep -o 'pa68rt_[A-Za-z0-9_]*' | sort -u > $(RT)/core.asked
 > nm --defined-only $(RT)/rtcore.o | grep -o 'pa68rt_[A-Za-z0-9_]*' | sort -u > $(RT)/core.exported
 > lacking=$$(comm -23 $(RT)/core.asked $(RT)/core.exported | tr '\n' ' '); [ -z "$$lacking" ] || { echo "the runtime's C text calls what the runtime core does not export: $$lacking"; exit 1; }
 > left=$$(nm -u $(RT)/rtcore.o | grep -E ' (r|g|th|str)[0-9]+$$' | tr '\n' ' '); [ -z "$$left" ] || { echo "the text of the runtime core names what it does not hold: $$left"; exit 1; }
-> ar rcs $@ $(RT)/rtcore.o $(RT)/pa68desc.o $(RT)/pa68entry.o $(RT)/pa68native.o $(RT)/pa68par.o $(RT)/pa68jit.o $(RT)/pa68ffi.o $(RT)/pa68platform.o $(RT)/pa68simd.o $(RT)/pa68vec.o $(RT)/pa68vec_sim.o $(RT)/pa68vecrec.o $(RT)/pa68vec_opencl.o $(RT)/pa68vec_cuda.o $(RT)/pa68vec_kernels.o $(RT)/pa68vecverify.o
+> ar rcs $@ $(RT)/rtcore.o $(RT)/pa68desc.o $(RT)/pa68entry.o $(RT)/pa68native.o $(RT)/pa68par.o $(RT)/pa68jit.o $(RT)/pa68ffi.o $(RT)/pa68platform.o $(RT)/pa68simd.o $(RT)/pa68vec.o $(RT)/pa68vec_sim.o $(RT)/pa68vec_sched.o $(RT)/pa68vecrec.o $(RT)/pa68vec_opencl.o $(RT)/pa68vec_cuda.o $(RT)/pa68vec_kernels.o $(RT)/pa68vecverify.o
 # the program unit of a native program (state, positions, main): linked by pa68nc
 $(RT)/pa68main.o: rt/c/pa68main.c rt/c/pa68rt.h $(RT)/flags | $(RT)
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c $< -o $@
@@ -1276,7 +1277,13 @@ check-vec: runtime $(S0)/pa68run $(S0)/pa68i $(RT)/fake/opencl/libOpenCL.so.1 $(
 >   *) f="$(filter-out tests/vec/offer/waits.a68 tests/vec/offer/lost_late.a68,$(wildcard tests/vec/offer/*.a68))";; esac; \
 >   python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --own $$f --jobs 8 --timeout 900 || exit 1; done
+> for e in pa68run pa68crun pa68nrun pa68jrun; do python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" \
+>   --gnu-prelude rt/prelude/ga68compat.a68 --own tests/vec/sched/*.a68 --jobs 8 --timeout 900 || exit 1; done
 > python3 tests/tools/vec-check.py --build $(S0) --jobs 8
+# (X177c) what the scheduler saves on the sim's modelled clock, against the driver alone (plan=driver)
+> python3 tests/tools/schedcost-check.py --build $(S0)
+# (the review of X177b+c) what the scheduler's work costs grows with the work, not with the units it holds
+> python3 tests/tools/schedscale-check.py --build $(S0)
 # (what an operation of ROWS and a sum of PARALLEL cost with nothing attached: a call in elements of a plain loop, natively,
 # plainly and with the optimiser: tests/tools/readycost-check.py)
 > python3 tests/tools/readycost-check.py --nc $(S0)/pa68nc
@@ -1290,10 +1297,10 @@ check-vec: runtime $(S0)/pa68run $(S0)/pa68i $(RT)/fake/opencl/libOpenCL.so.1 $(
 >   --no-corpus --flags "--standard rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/vec/devices/home.a68 \
 >   tests/vec/devices/home_waits.a68 --jobs 2 --timeout 600 || exit 1; done; done
 > for w in 1 4 128; do for r in m2 zero_no resident; do PA68_WORKERS=$$w PA68_GC=stress,poison PA68_VEC=sim:tests/vec/records/$$r.rec PA68_VEC_MEMORY=2M \
->   PA68_VEC_TUNE=attach=wait PA68_VEC_CACHE=off PA68_DEVICES=$(S0)/pa68devices python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) \
+>   PA68_VEC_TUNE=attach=wait,plan=driver PA68_VEC_CACHE=off PA68_DEVICES=$(S0)/pa68devices python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) \
 >   --no-corpus --flags "--standard rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/gc/vec_shared.a68 tests/gc/vec_rows.a68 \
 >   tests/vec/place.a68 --jobs 3 --timeout 600 || exit 1; done; done
-> PA68_VEC=sim:tests/vec/records/m2.rec PA68_VEC_MEMORY=1M PA68_VEC_TUNE=attach=wait PA68_VEC_CACHE=off PA68_DEVICES=$(S0)/pa68devices \
+> PA68_VEC=sim:tests/vec/records/m2.rec PA68_VEC_MEMORY=1M PA68_VEC_TUNE=attach=wait,plan=driver PA68_VEC_CACHE=off PA68_DEVICES=$(S0)/pa68devices \
 >   python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "--standard rt/prelude/standard.a68" --max-domain-kib 2=1024 tests/gc/vec_shared.a68
 # (X176) the layer's backends on the machine's devices (tests/tools/vecdriver-check.py --device: the verification op by op,
 # then the offer programs with each library attached); "not tried" where nothing attaches.  On demand and in the

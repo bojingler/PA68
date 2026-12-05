@@ -1,0 +1,10 @@
+COMMENT retmove_60 - (X177c, the second review: N4) retmove_100 with sixty passes (tests/tools/schedcost-check.py) COMMENT
+ACCESS PARALLEL
+BEGIN
+  INT n = 1048576, g = 8192;
+  VEC [1 : n] REAL d;
+  FOR i TO n DO d[i] := 1.0 OD;
+  REAL s := 0.0;
+  FOR k TO 60 DO s +:= sum_real (d); d[((k - 1) MOD 128) * g + 1] := 2.0 OD;
+  print ((fixed (s, 0, 1), newline))
+END

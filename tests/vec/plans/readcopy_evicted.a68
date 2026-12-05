@@ -1,0 +1,17 @@
+COMMENT readcopy_evicted - (X177c, the review of X177b+c) a result the host reads between two sums gets read-mostly advice
+  behind the first; the host reads it again, and the second sum takes those granules back as read copies; two rows made
+  behind it fill the device, and the result, the least recently used value, is evicted: its read copies are dropped by
+  withdrawing their advice (no move), its other granules go home by a prefetch (sched-check judges each) COMMENT
+ACCESS ROWS, PARALLEL
+BEGIN
+  INT n = 196608;
+  VEC [1 : n] REAL a, b; FOR i TO n DO a[i] := i; b[i] := 1.0 OD;
+  [] REAL c = a + b;
+  REAL t := c[1] + c[n];
+  t +:= sum_real (c);
+  t +:= c[3] + c[n - 2];
+  t +:= sum_real (c);
+  VEC [1 : 4 * n] REAL d, e; FOR i TO 4 * n DO d[i] := i; e[i] := 2.0 OD;
+  t +:= sum_real (d); t +:= sum_real (e);
+  print ((fixed (t, 0, 1), " ", fixed (c[2], 0, 1), newline))
+END

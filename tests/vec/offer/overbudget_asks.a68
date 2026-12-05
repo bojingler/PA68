@@ -1,0 +1,18 @@
+COMMENT overbudget_asks - (X177c, trigger 2 of plan/x172_design.md 4.7 by the rule of X177c) a device's shared memory comes
+  to hold more than its budget (256 KiB under PA68_VEC_MEMORY=256K) by a row made since the last collection, which is
+  more than the domain holds beyond the budget: a collection could give the excess back, so the next offer asks for one
+  before it decides (tests/tools/vec-check.py reads it from the report; overbudget.a68 is the other side).  The row
+  lies in an arena that an earlier row, dropped and freed by two collections of the heap, had the domain map: a new
+  arena would have its own collection asked for before the offer, and so would a row the allowance does not allow COMMENT
+ACCESS PARALLEL
+BEGIN
+  PROC churn = VOID: BEGIN HEAP [1 : 2500000] REAL j; j[1] := 0.0 END;   { twenty megabytes of heap, dropped: the next poll collects }
+  PROC beyond = INT: BEGIN REF [] REAL w = VEC [1 : 40000] REAL; FOR i TO 40000 DO w[i] := 1.0 OD; UPB w END;
+  REF [] REAL keep = VEC [1 : 12800] REAL; FOR i TO 12800 DO keep[i] := i OD;   { a hundred kibibytes the program holds }
+  INT e = beyond;   { a row beyond the first arena: the domain maps more for it, and the row is dropped }
+  churn; FOR i TO 2 DO SKIP OD;
+  churn; FOR i TO 2 DO SKIP OD;
+  REF [] REAL big = VEC [1 : 25600] REAL;   { 200 KiB where the domain has mapped: 44 KiB beyond the budget, all taken since }
+  REAL s = sum_real (keep);
+  print ((fixed (s, 0, 1), " ", whole (e + UPB big, 0), newline))
+END

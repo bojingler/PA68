@@ -69,7 +69,11 @@ decision D105; the packages of 0.1.0 to 0.3.0 need x86-64-v3, the level the buil
   a build of POCL of our own is a slice. CUDA's backend knows no residency: a lost device counts
   every block in use of its managed memory as lost, `resident` answers 0, `fill` is the host's `memset` and a free
   discards nothing (measured: `doc/vec.md`); the scheduler's beliefs are to refine them. The full table of sites the scheduler reads
-  is built (X177a). 0.6.0: the device emitters, the precision of every mode on devices, several devices and their scheduler;
+  is built (X177a), and the scheduler for working sets that fit (X177b, X177c); pieces and the kept part (X177d) and
+  co-execution with the host follow, and CUDA's optional entries `where` and `advise` (`cuMemAdvise`) for the
+  scheduler are a small item behind X177b. The return rule never learns that the host stopped taking a row: it sends
+  home what was returned the last time on every pass (300 maps of a row the host writes three granules of once: 27.9 ms
+  on the sim's clock where a host that never writes gives 19.3); a probe is in X177d. 0.6.0: the device emitters, the precision of every mode on devices, several devices and their scheduler;
   then Beta 1. After 1.0.0: HIP, Level Zero, Metal; ports
   to Windows and macOS are earmarks, not scheduled.
 

@@ -1,7 +1,8 @@
-COMMENT lost_dead - (X172d, D89) under a record whose device is lost at its second launch: what the first computation left on
-  the device is held by nothing when the device is lost (rows of a routine that has returned, which the collection
-  behind the loss frees), and what the host still holds it has read back (it came home), so the program goes on with
-  the host, which does the lost computation and every one after it COMMENT
+COMMENT lost_dead - (X172d, D89) under a record whose device is lost at the move of the second sum's row to it (lost_move.rec):
+  what the first computation left on the device is held by nothing when the device is lost (rows of a routine that has
+  returned, which the collection behind the loss frees), and what the host still holds lies at home, so the program goes
+  on with the host, which does the lost computation and every one after it.  (A loss at the launch, lost.rec, meets the
+  row the scheduler has moved there for it, which the program holds: X177c) COMMENT
 ACCESS ROWS, PARALLEL
 BEGIN
   REF [] REAL a = VEC [1 : 20000] REAL, b = VEC [1 : 20000] REAL;

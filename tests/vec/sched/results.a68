@@ -1,0 +1,12 @@
+COMMENT results - (X177c) results below `return` come home behind the computation by a prefetch: the host reads them
+  without a fault; a result above it stays on the device until the host reads it COMMENT
+ACCESS ROWS, PARALLEL
+BEGIN
+  INT n = 8192;
+  VEC [1 : n] REAL a, b;
+  FOR i TO n DO a[i] := i; b[i] := 0.5 OD;
+  [] REAL c = a + b;
+  REAL s := 0.0;
+  FOR i TO n DO s +:= c[i] OD;
+  print ((fixed (s, 0, 1), " ", fixed (sum_real (a * 2.0), 0, 1), newline))
+END

@@ -1,0 +1,12 @@
+COMMENT retmove_100 - (X177c, the second review: N4) the return rule across host writes that move: a row of 128 granules summed 100
+  times, the host writing one element between, in another granule each pass; the rule sends home what the host took in
+  the last pass, not every granule it ever took (tests/tools/schedcost-check.py: against the driver alone) COMMENT
+ACCESS PARALLEL
+BEGIN
+  INT n = 1048576, g = 8192;
+  VEC [1 : n] REAL d;
+  FOR i TO n DO d[i] := 1.0 OD;
+  REAL s := 0.0;
+  FOR k TO 100 DO s +:= sum_real (d); d[((k - 1) MOD 128) * g + 1] := 2.0 OD;
+  print ((fixed (s, 0, 1), newline))
+END

@@ -1,0 +1,14 @@
+COMMENT evict_loop - (X177c) on a device that holds two of three rows, the row summed in a loop of its own and the row summed
+  once are on the device when the third is offered: the row whose consumer comes round in a loop goes home last, although
+  it was used before the other COMMENT
+ACCESS PARALLEL
+BEGIN
+  INT n = 32768;
+  VEC [1 : n] REAL a, b, c;
+  FOR i TO n DO a[i] := i; b[i] := 2 * i; c[i] := 3 * i OD;
+  REAL s := 0.0;
+  TO 2 DO s +:= sum_real (a) OD;
+  s +:= sum_real (b);
+  s +:= sum_real (c);
+  print ((fixed (s, 0, 1), newline))
+END

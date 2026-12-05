@@ -1,0 +1,13 @@
+COMMENT twotasks - (X177c) three futures make rows of their own and offer computations on them to one device whose budget
+  holds about one task's working set: the plans are made one after the other, and a plan that needs room asks for a
+  collection or sends home what another task has left behind, never what another computation in flight holds (its
+  units are pinned); a working set beyond what the pins leave is the host's.  The values are the host's: 1610760192.0 COMMENT
+ACCESS ROWS, PARALLEL
+BEGIN
+  INT n = 16384;
+  PURE PROC work = (REAL k) REAL:
+    (REF [] REAL x = VEC [1 : n] REAL, y = VEC [1 : n] REAL; FOR i TO n DO x[i] := i * k; y[i] := 1.0 OD; [] REAL s = x + y; sum_real (s) + sum_real (x));
+  FUT REAL f1 = ASYNC (work (1.0)), f2 = ASYNC (work (2.0)), f3 = ASYNC (work (3.0));
+  REAL r1 = AWAIT f1, r2 = AWAIT f2, r3 = AWAIT f3;
+  print ((fixed (r1 + r2 + r3, 0, 1), newline))
+END

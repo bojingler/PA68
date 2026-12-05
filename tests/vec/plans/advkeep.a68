@@ -1,0 +1,22 @@
+COMMENT advkeep - (X177c, the second review: N2) a value with read-mostly advice whose read copies an eviction drops: its advice
+  ends there, and when it comes back its granules are believed the device's alone, as the sim makes them; a loss then takes
+  a live value, and the belief says so (a loss swept at every move and launch, under the collector's stress mode) COMMENT
+ACCESS ROWS, PARALLEL
+BEGIN
+  INT n = 196608;
+  PROC mk = [] REAL: BEGIN VEC [1 : n] REAL a; FOR i TO n DO a[i] := i OD; a * 2.0 END;
+  [] REAL c = mk;
+  FOR k TO 3 DO STRING tag = whole (k, 0); SKIP OD;
+  REAL h := c[1] + c[n];
+  REAL s1 = sum_real (c);
+  h +:= c[1] + c[n];
+  REAL s2 = sum_real (c);
+  VEC [1 : 2 * n] REAL e; FOR i TO 2 * n DO e[i] := 3 * i OD;
+  REAL s3 = sum_real (e);
+  REAL s4 = sum_real (c);
+  print ((fixed (h, 0, 1), " ", fixed (s1, 0, 1), " ", fixed (s2, 0, 1), " ", fixed (s3, 0, 1), " ", fixed (s4, 0, 1), newline));
+  VEC [1 : 8192] REAL f; FOR i TO 8192 DO f[i] := i OD;
+  REAL s5 = sum_real (f);
+  print ((fixed (s5, 0, 1), newline));
+  print ((fixed (c[1] + c[n] + c[n OVER 2], 0, 1), newline))
+END

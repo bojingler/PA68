@@ -55,6 +55,7 @@ extern void pa68_gc_domain_budget(int32_t d, size_t bytes);
 extern void *pa68_gc_alloc_in(int32_t d, size_t size, uintptr_t layout, size_t count);
 extern int32_t pa68_gc_domain_of(const void *p);
 extern size_t pa68_gc_take_freed(int32_t d, uintptr_t *out, size_t max);
+extern int32_t pa68_gc_block_storage(uintptr_t p, uintptr_t *out);   /* (X177c) the storage a block owns, out[0] and out[1]: 0 where p is no block's */
 extern int32_t pa68_gc_freed_overflowed(int32_t d);
 extern void pa68_gc_want(void);
 extern void pa68_gc_domain_stats(int32_t d, int64_t *out);
@@ -240,5 +241,25 @@ int64_t pa_x_vec_offer(int kind, int op, int checks, const char *a, const char *
 void pa_x_wait_begin(void);
 void pa_x_wait_end(void);
 extern int32_t pa68_gc_live_within(const void *p, size_t n);   /* (X172d) a block in use overlaps [p, p + n) (rt/sys/src/gc.rs) */
+/* ---- (X177c) the scheduler of shared memory (rt/c/pa68vec_sched.c; plan/x177_design.md 4): the layer's calls ---- */
+typedef struct { const void *p; size_t n; int writes; } pa_sched_range;   /* a range of a computation's working set */
+#define PA_SCHED_GO 0        /* the moves are queued and the units pinned: launch */
+#define PA_SCHED_COLLECT 1   /* a collection first (once a computation): plan again behind it */
+#define PA_SCHED_BEYOND 2    /* the working set does not fit beside what is pinned */
+#define PA_SCHED_LOST 3      /* a move met a lost device */
+void pa_sched_adopt(int ndevice, pa_vec_device *d, const pa_vec_backend *const *be, const int32_t *domain, int placing_device,
+                    int sites_how, int offload, double margin, const pa_vec_record *host_rates, int have_host, int verbose, int64_t ret);
+void pa_sched_arena(const pa_vec_device *d, void *p, size_t bytes, int mapped);
+int pa_sched_place(const pa_vecsite *site, size_t bytes);
+void pa_sched_block(void *p, size_t bytes, const pa_vecsite *site, const pa_vec_device *d, int kind);
+void pa_sched_freed(void *p, size_t bytes, void *start, size_t storage);
+void pa_sched_after_collection(void);
+double pa_sched_moves(const pa_vec_device *d, const pa_sched_range *w, int nw, double *home);
+int pa_sched_plan(const pa_vec_device *d, const pa_sched_range *w, int nw, int collected, long *comp);
+int pa_sched_done(const pa_vec_device *d, const pa_sched_range *w, int nw, long comp, int ok);
+int pa_sched_home(const pa_sched_range *w, int nw, long *comp);
+void pa_sched_offered_on_host(const void *p);
+int pa_sched_lost(const pa_vec_device *d, int (*live)(const void *p, size_t n));
+void pa_sched_report(void (*out)(const char *line));   /* (the counts of its work: PA68_VEC_VERBOSE=1) */
 void pa_x_vec_after_collection(void);                                  /* the end of every collection (pa68main.c) */
 #endif

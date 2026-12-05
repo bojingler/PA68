@@ -1,0 +1,14 @@
+COMMENT lost_big - (X177c, the review's F1) a row of 269 granules summed on the device and read whole by the host (it comes
+  home by the host's faults), then a short row summed; the loss at a move or a launch (tests/tools/vec-check.py sweeps
+  them) finds nothing of the big row only on the device: the scheduler asks where a unit of any size lies, in chunks
+  of 256 granules, and the belief agrees with the exact sim COMMENT
+ACCESS PARALLEL
+BEGIN
+  INT n = 2200000;
+  VEC [1 : n] REAL d; FOR i TO n DO d[i] := i OD;
+  REAL s = sum_real (d);
+  REAL h := 0.0; FOR i TO n DO h +:= d[i] OD;
+  VEC [1 : 8192] REAL e; FOR i TO 8192 DO e[i] := i OD;
+  REAL t = sum_real (e);
+  print ((fixed (s, 0, 1), " ", fixed (h, 0, 1), " ", fixed (t, 0, 1), " ", fixed (d[n], 0, 1), newline))
+END

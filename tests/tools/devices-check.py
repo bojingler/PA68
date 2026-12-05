@@ -8,7 +8,9 @@ Usage: devices-check.py --build S0 [--records DIR] [--program FILE] [--nolayer F
 2. The program (tests/vec/place.a68), compiled natively and through C, run with each case below: the list (PA68_VEC),
    the amount (PA68_VEC_MEMORY), the tuning items, the facts' files (a cache of the check's own), the tool found or
    not.  Every run's output must be the program's .out (VEC changes time only); the layer's report (PA68_VEC_VERBOSE=1)
-   must have the lines each case names and not the lines it forbids.  Nothing but a record with sim.resident = device
+   must have the lines each case names and not the lines it forbids.  (X177c) Under the driver alone (plan=driver: the
+   layer's placement by min_shared): the scheduler of shared memory places by the table of sites, which here says that
+   host code alone uses the rows, so it would put them on the host; its placement is tests/tools/vec-check.py's.  Nothing but a record with sim.resident = device
    may leave a granule on a device: every other run's report says 0 moves, 0 host faults and 0 granules on the device.
 3. No process is left behind: every run carries a mark in its environment, and no process with the mark may live
    after it (a verification that does not end is ended at its limit).
@@ -209,7 +211,7 @@ def check_session(session_tool, s0, records, program, flags):
     """the session: its switches, checked and handed to the layer (SESSION_TOOL: the stage-0 pa68i, or the stage-1 one
     that an installation ships, D108, whose switches reach the layer through src/sysio/vecsession.c as stage 0's do)"""
     env = {k: v for k, v in os.environ.items() if not k.startswith("PA68_VEC")}
-    env.update({"PA68_VEC_VERBOSE": "1", "PA68_VEC_TUNE": "attach=wait", "PA68_VEC_CACHE": "off", "PA68_DEVICES": os.path.join(s0, "pa68devices")})
+    env.update({"PA68_VEC_VERBOSE": "1", "PA68_VEC_TUNE": "attach=wait,plan=driver", "PA68_VEC_CACHE": "off", "PA68_DEVICES": os.path.join(s0, "pa68devices")})
     session = flags.split() + ["--vec=sim:" + os.path.join(records, "m2.rec"), "--vec-memory=8M"]
     p = run_limited([session_tool, "--native"] + session, 300, env=env, input="REF [] INT v = VEC [1 : 20000] INT\nv[20000] := 5\nv[20000] + 1\n")
     if p.returncode != 0 or "+6" not in p.stdout or not re.search(r"\(from --vec\)", p.stderr) or not re.search(r"budget 8388608 \(8M, from --vec-memory\)", p.stderr) \
@@ -238,7 +240,7 @@ def check_switches(s0, records, program, flags, exes, scratch, jobs):
         value, ok = item
         c = run_limited([os.path.join(s0, "pa68c")] + flags.split() + ["--vec-memory=" + value, tiny, "-o", os.path.join(scratch, "tiny.c")], 300)
         env = {k: v for k, v in os.environ.items() if not k.startswith("PA68_VEC")}
-        env.update({"PA68_VEC": "sim:" + os.path.join(records, "m2.rec"), "PA68_VEC_MEMORY": value, "PA68_VEC_VERBOSE": "1", "PA68_VEC_TUNE": "attach=wait",
+        env.update({"PA68_VEC": "sim:" + os.path.join(records, "m2.rec"), "PA68_VEC_MEMORY": value, "PA68_VEC_VERBOSE": "1", "PA68_VEC_TUNE": "attach=wait,plan=driver",
                     "PA68_VEC_CACHE": "off", "PA68_DEVICES": os.path.join(s0, "pa68devices")})
         p = run_limited([exes["native"]], 120, env=env, cwd=scratch)
         refused = "is not understood" in p.stderr
@@ -258,7 +260,7 @@ def check_switches(s0, records, program, flags, exes, scratch, jobs):
             if not given and ("pa_vec_default" in text or "pa_vec_memory_default" in text): fail(f"a text compiled without --vec names the defaults ({ext})")
     check_session(os.path.join(s0, "pa68i"), s0, records, program, flags)
     env = {k: v for k, v in os.environ.items() if not k.startswith("PA68_VEC")}   # (the environment of the session's runs, which those below take too)
-    env.update({"PA68_VEC_VERBOSE": "1", "PA68_VEC_TUNE": "attach=wait", "PA68_VEC_CACHE": "off", "PA68_DEVICES": os.path.join(s0, "pa68devices")})
+    env.update({"PA68_VEC_VERBOSE": "1", "PA68_VEC_TUNE": "attach=wait,plan=driver", "PA68_VEC_CACHE": "off", "PA68_DEVICES": os.path.join(s0, "pa68devices")})
     # a list whose file has a blank, a quote and a backslash in its name, recorded in the text and read back exactly
     odd = os.path.join(scratch, 'm 2"q\\\u00e9\u20ac.rec'); shutil.copyfile(os.path.join(records, "m2.rec"), odd)   # (F4: beyond ASCII too)
     for wrapper, tag in (("pa68nc", "n"), ("pa68cc", "c")):
@@ -274,7 +276,7 @@ def check_switches(s0, records, program, flags, exes, scratch, jobs):
     if p.returncode != 0 or p.stdout != open(program[:-4] + ".out").read() or "pa68 vec" in p.stderr: fail(f"pa68run --vec: status {p.returncode}: {p.stderr[-300:]!r}")
     # the run wrappers: the pa68devices beside them, where PA68_DEVICES names none
     env = {k: v for k, v in os.environ.items() if not k.startswith("PA68_VEC") and k != "PA68_DEVICES"}
-    env.update({"PA68_VEC": "sim:" + os.path.join(records, "m2.rec"), "PA68_VEC_MEMORY": "8M", "PA68_VEC_VERBOSE": "1", "PA68_VEC_TUNE": "attach=wait",
+    env.update({"PA68_VEC": "sim:" + os.path.join(records, "m2.rec"), "PA68_VEC_MEMORY": "8M", "PA68_VEC_VERBOSE": "1", "PA68_VEC_TUNE": "attach=wait,plan=driver",
                 "PA68_VEC_CACHE": "off", "PATH": "/usr/bin:/bin"})
     for wrapper in ("pa68nrun", "pa68crun", "pa68jrun"):
         p = run_limited([os.path.join(s0, wrapper)] + flags.split() + [program], 600, env=env)
@@ -292,7 +294,7 @@ def processes_marked(mark):
 def run_case(c, exe, expected, s0, scratch):
     mark = "PA68_VEC_CHECK_MARK=" + uuid.uuid4().hex
     env = {k: v for k, v in os.environ.items() if not k.startswith("PA68_VEC")}
-    env.update({"PA68_DEVICES": os.path.join(s0, "pa68devices"), "PA68_VEC_CACHE": "off", "PA68_VEC_VERBOSE": "1", "PA68_VEC_TUNE": "attach=wait",
+    env.update({"PA68_DEVICES": os.path.join(s0, "pa68devices"), "PA68_VEC_CACHE": "off", "PA68_VEC_VERBOSE": "1", "PA68_VEC_TUNE": "attach=wait,plan=driver",
                 "XDG_CACHE_HOME": os.path.join(scratch, "cache-" + (c.cache or "none")), "PA68_VEC_CHECK_MARK": mark.split("=")[1]})
     if c.lst is not None and c.lst != "": env["PA68_VEC"] = c.lst
     env.update(c.env)
@@ -342,7 +344,7 @@ def strace_judge(exe, records, s0, scratch):
     fakes = os.environ.get("LD_LIBRARY_PATH", "")
     for lst, opened in (("cuda", ("libcuda",)), ("opencl", ("libOpenCL",)), ("sim:" + os.path.join(records, "m2.rec"), ()), ("none", ()),
                         ("cuda:0,opencl:gpu,sim:" + os.path.join(records, "m2.rec"), ("libOpenCL", "libcuda"))):
-        env = dict(os.environ, PA68_VEC=lst, PA68_DEVICES=os.path.join(s0, "pa68devices"), PA68_VEC_CACHE="off", PA68_VEC_TUNE="attach=wait")
+        env = dict(os.environ, PA68_VEC=lst, PA68_DEVICES=os.path.join(s0, "pa68devices"), PA68_VEC_CACHE="off", PA68_VEC_TUNE="attach=wait,plan=driver")
         p = run_limited([strace, "-f", "-e", "trace=open,openat,execve", "-o", out, exe], 120, env=env, cwd=scratch)
         trace = open(out).read() if os.path.exists(out) else ""
         if p.returncode != 0 or not trace: fail(f"strace with PA68_VEC={lst}: status {p.returncode}")

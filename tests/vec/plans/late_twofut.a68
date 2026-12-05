@@ -1,0 +1,12 @@
+COMMENT late_twofut - (X177c, the review's F4) two futures sum a row each on the device; under sim.late the first launch
+  never ends (late behind launch_limit) and the device is lost at the other's move or launch: the sim's loss is a job of
+  its queue and nothing waits for it under the scheduler's lock, so the program ends instead of hanging COMMENT
+ACCESS PARALLEL
+BEGIN
+  INT n = 16384;
+  PURE PROC work = (REAL k) REAL:
+    (REF [] REAL x = VEC [1 : n] REAL; FOR i TO n DO x[i] := i * k OD; sum_real (x));
+  FUT REAL f1 = ASYNC (work (1.0)), f2 = ASYNC (work (2.0));
+  REAL r1 = AWAIT f1, r2 = AWAIT f2;
+  print ((fixed (r1 + r2, 0, 1), newline))
+END

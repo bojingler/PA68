@@ -105,7 +105,8 @@ def main():
                  ("pa68run library.a68", "", "3"), ("pa68nc library.a68 -o library && ./library", "", "3"),
                  ("pa68nc --gnu gnu.a68 -o gnu && ./gnu", "", "gnu"),
                  # (X172c) the installed run wrapper gives a program the pa68devices beside it, which verifies the device
-                 ("PA68_VEC=sim:sim.rec PA68_VEC_MEMORY=8M PA68_VEC_TUNE=attach=wait PA68_VEC_CACHE=off PA68_VEC_VERBOSE=1 pa68nrun vec.a68 2>&1 | "
+                 # (X177c: under the driver alone, whose placement is by min_shared; the scheduler puts a row only host code uses on the host)
+                 ("PA68_VEC=sim:sim.rec PA68_VEC_MEMORY=8M PA68_VEC_TUNE=attach=wait,plan=driver PA68_VEC_CACHE=off PA68_VEC_VERBOSE=1 pa68nrun vec.a68 2>&1 | "
                   "grep -c -e 'facts: verified now' -e 'bytes in shared' -e '^ *+7$'", "", "3"),
                  ("pa68devices --version | cut -d' ' -f1-2", "", "pa68devices (PA/68)"),
                  # a wrapper through a link from elsewhere: it finds the compiler and the runtime beside its own file

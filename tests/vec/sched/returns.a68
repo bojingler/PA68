@@ -1,0 +1,12 @@
+COMMENT returns - (X177c) a row that the host writes between device uses (its table: host writes after a consumer) is sent
+  home behind each computation by a prefetch, so the host's writes fault nothing; a row that the host only reads before
+  stays on the device COMMENT
+ACCESS PARALLEL
+BEGIN
+  INT n = 32768;
+  VEC [1 : n] REAL d, e;
+  FOR i TO n DO d[i] := i; e[i] := 1.0 OD;
+  REAL s := 0.0;
+  TO 3 DO s +:= sum_real (d); d[1] := s / 1000.0; s +:= sum_real (e) OD;
+  print ((fixed (s, 0, 3), newline))
+END

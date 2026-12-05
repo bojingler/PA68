@@ -1,0 +1,16 @@
+COMMENT neighbour_order - (X177c, the second review of X177b+c: N3) a unit taken along to the device by its neighbour's move goes into
+  its list by its last use: rows a and d share a granule; a is used first and goes home with d's granule, which an
+  eviction takes; rows b, c and e are used after it; when d's move takes the granule back, a is a candidate again, and
+  the next plan that lacks a granule evicts it before b, c and e, which were used after it (at the tail of its list, b
+  would go instead) COMMENT
+ACCESS PARALLEL
+BEGIN
+  INT n = 3000, m = 4000;
+  VEC [1 : n] REAL a, d;
+  VEC [1 : m] REAL b, c, e, f;
+  FOR i TO n DO a[i] := i; d[i] := 2 * i OD;
+  FOR i TO m DO b[i] := 3 * i; c[i] := 4 * i; e[i] := 5 * i; f[i] := 6 * i OD;
+  REAL s := sum_real (a);
+  s +:= sum_real (b); s +:= sum_real (c); s +:= sum_real (e); s +:= sum_real (d); s +:= sum_real (f);
+  print ((fixed (s, 0, 1), newline))
+END

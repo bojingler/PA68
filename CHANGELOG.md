@@ -5,13 +5,30 @@ sentences, those of the days before a line, older work a line for a work package
 the message of its commit (`git show <hash>`; a subject begins with the slice's name, so `git log --grep='^X34:'`
 finds one), and what stays true is in `doc/` and `spec/`. What comes next is in `ROADMAP.md`.
 
+## 2026-12-05
+
+- **X177b, X177c**: the scheduler of shared memory for one device (V11; `doc/vec.md`, "The scheduler of shared memory").
+  The sim models what it decides against (its own memory, the moves' costs, two engines, advice, where granules lie), and
+  the backend interface gets `where` and `advise`. `rt/c/pa68vec_sched.c` places each block of a vector generator by its
+  table of sites or its history, plans every computation a device is given (where the device is full, a collection
+  first where the domain has taken since the last one at least what the plan lacks, else evictions by least recent use;
+  prefetches, pins; the layer's trigger 2 asks for a collection by the same rule), and brings results and rows the host
+  uses next home by prefetches (the return rule learns from the host's faults which granules it takes); a freed block
+  gives back the granules of all the storage it owns (`pa68_gc_block_storage`). Its tables (units in a treap, per granule
+  the belief, the pins, the live units, the last move and the advice in force, per device the lists of candidates by
+  last use and the dead granules) keep a plan to what the computation names: its work, counted, grows with the logarithm
+  of what it holds (`tests/tools/schedscale-check.py`). A read copy is believed only where read-mostly advice is in
+  force, and every unit with a granule on the device is a candidate or in use. `PA68_VEC_VERBOSE=2` logs every
+  decision with the sim's own answers, and `tests/tools/sched-check.py` makes each again by the rules; losses swept at
+  every move and launch give the same outcome by the belief as by the exact sim (`tests/vec/plans`).
+
 ## 2026-12-04
 
-- **X183d**: the reference interpreter PA/68 builds (shipped) wraps a product to 64 bits by D27 without the overflow
+- **X183d** `7aaf555`: the reference interpreter PA/68 builds (shipped) wraps a product to 64 bits by D27 without the overflow
   check: its host word has 128 bits, and it took 2^64 off a result beyond the word once, which is the word for a sum
   but not for a product (`INT x := 2 ** 40; x * x` printed 2^80 - 2^65 where every other engine prints 0). It takes
   the residue modulo 2^64 now.
-- **X183c**: in a session an operation takes the checks in force where its text stands (`doc/options.md`: a pragmat
+- **X183c** `3a9bc4f`: in a session an operation takes the checks in force where its text stands (`doc/options.md`: a pragmat
   "holds from its input on"), on both session engines: a routine, an operator or a module that an earlier input
   declared keeps them where a later input switches a check and applies it, and so does a plain bound of a mode an
   earlier input declared, whose code is made where a later input applies the mode. The preludes are one compilation:
@@ -21,12 +38,12 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   the host set for the newest input. Now both engines are given the checks of every unit: the reference interpreter
   takes those of the unit the failing operation's node lies in, the native emitter decides an operation's inline
   checks so, and a helper asks the checks of the code that calls it by its node.
-- **X183b**: a `LONG REAL` divided by zero (`/` of the `LONG` reals or of two `LONG INT`s, `/:=`) fails under the real
+- **X183b** `9951da0`: a `LONG REAL` divided by zero (`/` of the `LONG` reals or of two `LONG INT`s, `/:=`) fails under the real
   check with "real division by zero", class `division by zero`, on the native engine and in the compiled session too:
   their x87 quotient did not test the divisor, and the infinity it made was the real check's "real overflow", class
   `real exception`, where the reference interpreter and the C path said the division by zero. The test empties the x87
   stack before it fails (a session goes on behind the failure).
-- **X183a**: a failing assigning operator leaves its name as it was on the reference interpreter too (`i +:= 1` beyond
+- **X183a** `3939399`: a failing assigning operator leaves its name as it was on the reference interpreter too (`i +:= 1` beyond
   `max int` under the overflow check, a narrowed `+:=` of a `SHORT` size, `*:=` of a `SHORT REAL` that overflows, of
   every integral size and through a subscript or a field): the interpreter assigned the wrapped or rounded value
   before the failure, which a session's next input then read, where the compiled engines keep the old value. And its

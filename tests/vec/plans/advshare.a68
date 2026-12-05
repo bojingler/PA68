@@ -1,0 +1,33 @@
+COMMENT advshare - (X177c, the second review of X177b+c: N2) two values that share a granule, each read by the host and by the
+  device, both advised read-mostly (rows of the same size made one behind the other: each lies across a boundary of
+  granules, the first's second granule is the second's first, and each has a granule of its own that the host takes
+  home).  The second is made and dropped inside a routine, and the heap's garbage makes the collections that free it: its
+  advice ends, and is withdrawn from its own granule alone; the granule it shares keeps the advice the first asks for.
+  Where it were withdrawn there too, the first's next move of that granule would be believed a read copy where the sim
+  makes it the device's alone (sched-check judges every read copy believed against the sim's own advice) COMMENT
+ACCESS ROWS, PARALLEL
+BEGIN
+  INT n = 3000;
+  VEC [1 : n] REAL ad, f1; FOR i TO n DO ad[i] := 2 * i; f1[i] := i OD;
+  [] REAL d = ad * 2.0;
+  REAL h := d[n];
+  REAL s := sum_real (d);
+  h +:= d[n];
+  s +:= sum_real (d);
+  h +:= d[n - 1];
+  s +:= sum_real (d);
+  PROC first = REAL: BEGIN
+    VEC [1 : n] REAL ac, f2; FOR i TO n DO ac[i] := 3 * i; f2[i] := i OD;
+    [] REAL c = ac * 2.0;
+    REAL t := c[n];
+    t +:= sum_real (c); t +:= c[n]; t +:= sum_real (c); t +:= c[n - 1]; t +:= sum_real (c);
+    t + f2[1]
+  END;
+  s +:= first;
+  FOR k TO 60 DO REF [] REAL x = HEAP [1 : 100000] REAL; x[1] := k; s +:= x[1] OD;
+  h +:= d[n];
+  s +:= sum_real (d);
+  h +:= d[n - 2];
+  s +:= sum_real (d);
+  print ((fixed (h, 0, 1), " ", fixed (s, 0, 1), " ", fixed (f1[n], 0, 1), newline))
+END

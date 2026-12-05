@@ -1,0 +1,12 @@
+COMMENT dropread - (X177c, the second review: N1) a map's result below `return` summed on the device fifty times, the host
+  reading one element between: its unit lives on, every plan asks where it lies, and it comes to the device by
+  prefetches, not by the launches' faults (tests/tools/vec-check.py counts them) COMMENT
+ACCESS ROWS, PARALLEL
+BEGIN
+  INT n = 65536;
+  PROC mk = [] REAL: BEGIN VEC [1 : n] REAL a, b; FOR i TO n DO a[i] := i; b[i] := 0.5 OD; a + b END;
+  [] REAL c = mk;
+  REAL s := 0.0;
+  FOR k TO 50 DO s +:= sum_real (c); s +:= c[1 + k] OD;
+  print ((fixed (s, 0, 1), newline))
+END

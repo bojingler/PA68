@@ -1,0 +1,18 @@
+COMMENT lost_advice - (X177c, the review's F2) a result above `return` gets read-mostly advice and dies; a row of its
+  size made afterwards takes its storage: the advice is withdrawn when the result is freed (before the storage is used
+  again), so the new row is no read copy, and the belief agrees with the exact sim at a loss (run under the collector's
+  stress mode, the table off) COMMENT
+ACCESS ROWS, PARALLEL
+BEGIN
+  INT n = 196608;
+  VEC [1 : n] REAL a, b; FOR i TO n DO a[i] := i; b[i] := 1.0 OD;
+  PROC first = REAL: ([] REAL c = a + b; REAL t := c[1] + c[n]; t +:= sum_real (c); t);
+  REAL s1 = first;
+  REAL h := 0.0; FOR i TO n DO h +:= a[i] + b[i] OD;
+  FOR k TO 3 DO STRING tag = whole (k, 0); SKIP OD;   { (under the collector's stress mode: collections, the result freed) }
+  VEC [1 : n] REAL v; FOR i TO n DO v[i] := 2 * i OD;
+  REAL s2 = sum_real (v);
+  VEC [1 : 8192] REAL e; FOR i TO 8192 DO e[i] := i OD;
+  REAL s3 = sum_real (e);
+  print ((fixed (s1, 0, 1), " ", fixed (h, 0, 1), " ", fixed (s2, 0, 1), " ", fixed (s3, 0, 1), " ", fixed (v[n], 0, 1), newline))
+END

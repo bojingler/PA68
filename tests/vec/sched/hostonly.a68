@@ -1,0 +1,10 @@
+COMMENT hostonly - (X177c) a row that only host code uses: its table says so (no consumer, no escape), and the scheduler
+  places its block on the host whatever room the device has COMMENT
+BEGIN
+  INT n = 65536;
+  VEC [1 : n] REAL a;
+  FOR i TO n DO a[i] := i OD;
+  REAL s := 0.0;
+  FOR i TO n DO s +:= a[i] OD;
+  print ((fixed (s, 0, 1), newline))
+END

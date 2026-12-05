@@ -1,0 +1,20 @@
+COMMENT deadsmall - (X177c, the review's F6) forty rows of 2048 reals (16 KiB: a granule of 64 KiB holds parts of several)
+  summed on the device, then dead with the routine that made them; a row of 512 KiB summed twice finds the budget (1M)
+  taken by dead storage: the granules no live unit lies on go home first, and nothing goes to the host for want of room COMMENT
+ACCESS PARALLEL
+BEGIN
+  INT n = 2048, long = 65536, m = 40;
+  PROC go = (REF [] REAL r) REAL: sum_real (r);
+  PROC phase1 = REAL:
+    BEGIN
+      [1 : m] REF [] REAL keep;
+      FOR k TO m DO keep[k] := VEC [1 : n] REAL; FOR i TO n DO keep[k][i] := i + k OD OD;
+      REAL t := 0.0; FOR k TO m DO t +:= go (keep[k]) OD; t
+    END;
+  REAL s := phase1;
+  FOR k TO 3 DO STRING tag = whole (k, 0); SKIP OD;
+  VEC [1 : long] REAL a; FOR i TO long DO a[i] := i OD;
+  s +:= sum_real (a);
+  s +:= sum_real (a);
+  print ((fixed (s, 0, 1), newline))
+END

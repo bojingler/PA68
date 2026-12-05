@@ -1,0 +1,11 @@
+COMMENT beyond - (X177c) a row summed on the device, then a computation over it whose working set (the row and a result as
+  long) is beyond the device's budget: the host does it, and the row comes home first by a prefetch, not by the host's
+  faults COMMENT
+ACCESS ROWS, PARALLEL
+BEGIN
+  INT n = 32768;
+  VEC [1 : n] REAL a; FOR i TO n DO a[i] := i OD;
+  REAL s = sum_real (a);
+  [] REAL d = a * 2.0;
+  print ((fixed (s + d[n], 0, 1), newline))
+END

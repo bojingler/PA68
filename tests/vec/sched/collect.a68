@@ -1,0 +1,20 @@
+COMMENT collect - (X177c) a long row summed on a device and kept there, then in every turn of a loop a short row made, given
+  the values of a row made once and summed: the short rows of the turns before die on the device, too few to make a
+  collection due by the domain's allowance, and when the plan of a turn finds the device full the domain has taken since
+  the last collection more than the plan lacks, so the plan asks for a collection, which gives the room back: the long
+  row stays on the device (nothing goes home), and its second sum moves nothing COMMENT
+ACCESS PARALLEL
+BEGIN
+  INT long = 81920, short = 8193;
+  VEC [1 : long] REAL a;
+  FOR i TO long DO a[i] := i OD;
+  [] REAL values = BEGIN [1 : short] REAL v; FOR i TO short DO v[i] := i OD; v END;
+  REAL s := sum_real (a);
+  FOR k TO 8 DO
+    VEC [1 : short] REAL t;
+    t := values;
+    s +:= sum_real (t)
+  OD;
+  s +:= sum_real (a);
+  print ((fixed (s, 0, 1), newline))
+END

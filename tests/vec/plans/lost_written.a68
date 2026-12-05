@@ -1,0 +1,17 @@
+COMMENT lost_written - (X177c, the review's F3) under return=0 a result x of 2048 reals gets read-mostly advice; the
+  result y of x * 2.0 is written by the device into a granule of x's that lay there as a read copy: behind the launch
+  the scheduler believes the granules a computation wrote to lie on the device alone, and a loss takes x and y by the
+  belief as by the exact sim COMMENT
+ACCESS ROWS, PARALLEL
+BEGIN
+  INT n = 2048;
+  VEC [1 : n] REAL a, b; FOR i TO n DO a[i] := i; b[i] := 1.0 OD;
+  [] REAL x = a + b;
+  REAL h := x[1] + x[n];
+  REAL s1 = sum_real (x);
+  h +:= x[1] + x[n];
+  [] REAL y = x * 2.0;
+  VEC [1 : 8192] REAL e; FOR i TO 8192 DO e[i] := i OD;
+  REAL s3 = sum_real (e);
+  print ((fixed (h, 0, 1), " ", fixed (s1, 0, 1), " ", fixed (s3, 0, 1), newline))
+END

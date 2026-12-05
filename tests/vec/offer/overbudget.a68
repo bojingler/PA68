@@ -1,7 +1,8 @@
-COMMENT overbudget - (X172d, trigger 2 of plan/x172_design.md 4.7) a device's shared memory holds more than its budget (rows
-  that are still held, beyond 256 KiB under PA68_VEC_MEMORY=256K) and has taken a row since the last collection (one
-  that fits the arena already there, so that no reserve asks for a collection first): the next offer asks for a
-  collection before it decides (tests/tools/vec-check.py reads it from the report) COMMENT
+COMMENT overbudget - (X172d, trigger 2 of plan/x172_design.md 4.7, by the rule of X177c) a device's shared memory holds more
+  than its budget (rows that are still held, beyond 256 KiB under PA68_VEC_MEMORY=256K, the big one since a collection
+  its loop made) and has taken a row since the last collection, far less than it holds beyond the budget: a collection
+  could not give the excess back, so the next offer asks for none (tests/tools/vec-check.py reads it from the report;
+  until X177c it asked, and every offer behind it would have; overbudget_asks.a68 is the other side) COMMENT
 ACCESS PARALLEL
 BEGIN
   REF [] REAL a = VEC [1 : 600] REAL; FOR i TO 600 DO a[i] := i OD;
