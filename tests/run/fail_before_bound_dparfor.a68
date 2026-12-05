@@ -1,0 +1,12 @@
+COMMENT fail_before_bound_dparfor - (X186; D80) the bodies of a parallel loop hold the identifier of a mode's bound only
+  through the mode they apply, behind a jump over the identifier's declaration: F-undefined-value where the bodies
+  are made, on every engine.  Every engine printed 0 (the bodies around the application were looked for, not those
+  that apply the mode: the review of X186c) COMMENT
+BEGIN
+  MODE Line = [1 : width] CHAR;
+  GOTO there;
+  INT width = 4;
+there:
+  ([] INT r = [] INT DPAR FOR i TO 2 DO (Line l; UPB l) OD;
+   print ((whole (r[1], 0), new_line)))
+END

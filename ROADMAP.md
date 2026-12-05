@@ -94,10 +94,6 @@ One to three lines each, what is open and where its details are. What has been d
 
 ### Language and front end
 
-- D80 misses an identifier applied through a plain bound of a mode declaration (`MODE R = [1 : n] INT` applied where
-  `INT n = 4` is not elaborated yet): the bound reads 0, in programs as in sessions, where a bound elaborated as a
-  routine and a direct application are `F-undefined-value`. The effects pass's affair (the review of X184, its
-  `prog/modebound.a68`).
 - The Report profile is a switch for a whole compilation: a unit's own profile (the pragmat `PR profile ... PR`), a
   session in the Report profile and the module facility in it are not there; `E-LEX-1` and `E-MOD-5` (imports across
   profiles) stay unissued until a unit's own profile exists (`spec/manifest.md` section 5).
@@ -114,10 +110,11 @@ One to three lines each, what is open and where its details are. What has been d
   comment behind it.
 - Companion M's codes for a label or completer in a module's prelude, a declaration in its postlude (`E-MOD-6`) and a
   particular program given with `--prelude` (`E-MOD-11`) are not checked.
-- D80: a mode whose bound is a routine of its own, applied through the declarer of another mode declaration before it
-  is declared, is not looked at; at an access clause every call is tested before anything is invoked, where LB 3.6.2.b
-  takes a later call's indication only behind the earlier calls' invocations. With the optimiser, an identifier
-  applied before its declaration in a loop can read the previous elaboration's value where its routine is put in place.
+- D80: at an access clause every call is tested before anything is invoked, where LB 3.6.2.b takes a later call's
+  indication only behind the earlier calls' invocations. With the optimiser, an identifier applied before its
+  declaration in a loop can read the previous elaboration's value where its routine is put in place. A jump in a
+  module's prelude over a declaration that the module publicizes is not seen where the clause that accesses the module
+  applies it: it reads 0 (both forms of a module; the review of X186c).
 - A mode whose bound declares, loops or holds a routine text, declared outside an `ASYNC` body or a pure text and
   applied inside, is refused (`E-EFF-4`: it needs a copy of the bound's routine inside the body); a `DPAR` unit that is
   a routine text, rowed where rows of pure routines are wanted, is `E-MODE-110`.

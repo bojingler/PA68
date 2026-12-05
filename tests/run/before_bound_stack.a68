@@ -1,0 +1,28 @@
+COMMENT before_bound_stack - (X186; D80) modes of modules declared in a range (on the stack), whose own texts have a
+  site that may apply them before a declaration their bounds apply (a branch not taken), applied in the clauses that
+  access the modules, behind their preludes: no failure, 4, 3 and 4.  Every engine refused the program (E-IR-4: the
+  mark of the declaration lies in the frame of the module's routine, which is not on the static chain of the clause
+  that accesses the module; the review of X186c) COMMENT
+BEGIN
+  MODULE Lines =
+  DEF
+    PROC early = INT: (Line l; UPB l);
+    BOOL never = FALSE;
+    INT x = (never | early | 0);
+    PUB INT width = 4;
+    PUB MODE Line = [1 : width] CHAR;
+    SKIP
+  FED;
+  MODULE Tables =
+  DEF
+    PUB MODE Table = [1 : 2] Arr;
+    PROC early = INT: (Table t; UPB t[1]);
+    BOOL never = FALSE;
+    INT x = (never | early | 0);
+    PUB MODE Arr = [1 : (INT k := 2; k + 1)] INT;
+    SKIP
+  FED;
+  ACCESS Lines (Line l; print ((whole (UPB l, 0), new_line)));
+  ACCESS Tables (Table t; print ((whole (UPB t[1], 0), new_line)));
+  ACCESS Lines (PROC len = INT: (Line l; UPB l); print ((whole (len, 0), new_line)))
+END

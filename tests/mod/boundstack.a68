@@ -1,0 +1,11 @@
+COMMENT boundstack - a module for tests/mod/before_bound_packet.a68: the bound of Line applies width, declared behind
+  it, and a call that may come before width (a branch not taken) makes the bound tested COMMENT
+MODULE Boundstack =
+DEF
+  PUB MODE Line = [1 : width] CHAR;
+  PROC early = INT: (Line l; UPB l);
+  BOOL never = FALSE;
+  INT x = (never | early | 0);
+  PUB INT width = 4;
+  SKIP
+FED

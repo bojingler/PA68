@@ -2,9 +2,9 @@ COMMENT before_kinds - (X153; D80 as the owner extended it) which applications o
   whose bound is a routine of its own the effects pass tests for the elaboration of their declarations (the dump's
   "tested" lines; the warnings in before_kinds.diag): a module's name in an access clause; a mode indication of a
   variable declaration, of a generator, of a structure and a row in such a declarer; a mode declared as a structure
-  or a row of rows with the bound inside.  Not tested: a mode with plain
-  bounds, a formal declarer, a mode applied through another mode declaration (not looked at: ROADMAP), anything
-  applied behind its declaration.  Not run (the calls before the declarations would fail). COMMENT
+  or a row of rows with the bound inside; (X186) a mode applied through another mode declaration (Outer).  Not
+  tested: a mode with plain bounds that apply nothing declared, a formal declarer, anything applied behind its
+  declaration.  Not run (the calls before the declarations would fail). COMMENT
 BEGIN
   PROC m1 = INT: ACCESS Later (v);
   PROC r1 = INT: (Arr x; UPB x);

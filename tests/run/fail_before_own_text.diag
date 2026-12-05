@@ -1,0 +1,2 @@
+fail_before_own_text.a68:5:36: warning W-before: n (declared at 5:7) may be applied before its declaration is elaborated, through the routine next (RR 4.8.2.b)
+fail_before_own_text.a68:5:29: error F-undefined-value: the identifier n is applied before its declaration is elaborated in task main

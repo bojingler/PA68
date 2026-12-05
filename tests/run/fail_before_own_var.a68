@@ -1,0 +1,9 @@
+COMMENT fail_before_own_var - (X186; D80) a routine text inside the source of a variable declaration, called there,
+  applies the variable being declared: F-undefined-value on every engine, and the warning once (the review of X186c
+  saw it twice; the variable's own routine text beside it is not tested: nothing calls it before its declaration's
+  end) COMMENT
+BEGIN
+  PROC (INT) INT down := (INT k) INT: (k > 0 | down (k - 1) | 0);
+  INT q := (PROC f = INT: q + 1; f);
+  print ((whole (down (3) + q, 0), new_line))
+END

@@ -1,0 +1,17 @@
+COMMENT fail_before_bound_stack - (X186; D80) the prelude of a module declared in a range (on the stack) calls a routine
+  that applies a mode of the module before the identifier of its bound is declared: F-undefined-value naming the
+  identifier where the access clause invokes the module, on every engine.  The mode applied in the clause behind the
+  prelude is not tested there (the prelude is done).  Every engine refused the program (E-IR-4: the review of
+  X186c) COMMENT
+BEGIN
+  MODULE Lines =
+  DEF
+    PUB MODE Line = [1 : width] CHAR;
+    PROC early = INT: (Line l; UPB l);
+    INT x = early;
+    PUB INT width = 4;
+    SKIP
+  FED;
+  print (("start", new_line));
+  ACCESS Lines (Line l; print ((whole (UPB l, 0), new_line)))
+END

@@ -758,10 +758,27 @@ DEF
     COMMENT (X140, D80) at an application n of declaration d that may come before d is elaborated: the test of the mark, and
       F-undefined-value where it is not set.  Made by slot_load and (X153) by a call of a hole onto C in place, which reads
       no slot COMMENT
+    COMMENT (X186, the review's F1) whether an application is lowered outside the text of module u on the stack, which
+      declares what it applies: in the enclosed clause of an access clause (the last continuation) or in the text of a
+      module invoked behind u.  There the prelude of u is done (LB 3.6.2.a: the enclosed clause is elaborated when the
+      modules of the revelation are invoked, each in turn; spec/modules.md section 1), and it is not tested, as the
+      identifiers the clause applies directly are not: the mark lies in the frame of u's routine, which is not on the
+      static chain there COMMENT
+    PROC behind_prelude = (INT u) BOOL:
+      IF u = 0 THEN FALSE
+      ELSE INT r = module_routine[u]; INT x := cur;
+           WHILE (x = 0 | FALSE | x /= r) DO x := parent OF routines[x] OD;
+           r /= 0 AND x = 0
+      FI;
+    PROC stack_mode_unit = (INT md) INT:   # (X186) the module on the stack in whose text mode declaration md stands, else 0 #
+      IF NOT any_stack OR md <= 0 THEN 0
+      ELSE INT u = unit_of_node[md]; (u = 0 | 0 |: stack_unit[u] | u | 0)
+      FI;
     PROC early_test = (INT n, INT d) VOID:
       IF (early_of_node[n] = 0 | FALSE | early_decl[d] = 1) THEN
         # (X140) the declaration may not be elaborated yet: F-undefined-value at the application #
-        IF elab_slot[d] = 0 THEN
+        IF behind_prelude (stack_decl (d)) THEN SKIP   # (X186) #
+        ELIF elab_slot[d] = 0 THEN
           IF NOT refused_before THEN error (n, "E-IR-8", "identifier " + symbols[sym OF decls[d]] + " is tested for its elaboration before its clause is lowered") FI
         ELSE INT done = emit (io_ld, bool_mode, depth_to (elab_routine[d]), elab_slot[d], 0, n); INT bad = new_label, fine = new_label;
              VOID (emit (io_brfalse, 0, done, bad, 0, n));
@@ -775,7 +792,8 @@ DEF
       bounds' routines are made where md is elaborated COMMENT
     PROC early_mode_test = (INT n, INT md) VOID:
       IF (early_of_node[n] = 0 | FALSE | early_mode[md] = 1) THEN
-        IF elab_slot_md[md] = 0 THEN
+        IF behind_prelude (stack_mode_unit (md)) THEN SKIP   # (X186) #
+        ELIF elab_slot_md[md] = 0 THEN
           IF NOT refused_before THEN error (n, "E-IR-8", "a mode is tested for its elaboration before its clause is lowered") FI
         ELSE INT done = emit (io_ld, bool_mode, depth_to (elab_routine_md[md]), elab_slot_md[md], 0, n); INT bad = new_label, fine = new_label;
              VOID (emit (io_brfalse, 0, done, bad, 0, n));

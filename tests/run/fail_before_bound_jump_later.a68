@@ -1,0 +1,13 @@
+COMMENT fail_before_bound_jump_later - (X186; D80) a jump in the bound of a mode declared behind an identifier, run by
+  a routine called before the identifier is declared, passes over the declaration: F-undefined-value where the
+  identifier is applied behind the label, on every engine.  Every engine printed 0 (a jump was looked for before the
+  declaration only, and the mode is there from the beginning of the clause: the review of X186c) COMMENT
+BEGIN
+  BOOL go = TRUE;
+  PROC f = INT: (Later a; UPB a);
+  INT x = f;
+  INT width = 4;
+  MODE Later = [1 : (go | GOTO there | 3)] INT;
+there:
+  print ((whole (width, 0), new_line))
+END

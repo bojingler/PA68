@@ -1,0 +1,2 @@
+fail_before_jump_back.a68:7:9: warning W-before: a (declared at 8:7) may be applied before its declaration is elaborated: the jump to l1 passes over it (RR 4.8.2.b)
+fail_before_jump_back.a68:9:20: error F-undefined-value: the identifier a is applied before its declaration is elaborated in task main

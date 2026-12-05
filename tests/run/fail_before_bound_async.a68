@@ -1,0 +1,12 @@
+COMMENT fail_before_bound_async - (X186; D80) a future holds the identifier of a mode's bound only through the mode it
+  applies, behind a jump over the identifier's declaration that a routine makes: F-undefined-value where the future is
+  made, on every engine.  Every engine printed 0 (the review of X186c) COMMENT
+BEGIN
+  MODE Line = [1 : width] CHAR;
+  PROC leave = VOID: GOTO there;
+  leave;
+  INT width = 4;
+there:
+  (FUT INT f = ASYNC (Line l; UPB l);
+   print ((whole (AWAIT f, 0), new_line)))
+END

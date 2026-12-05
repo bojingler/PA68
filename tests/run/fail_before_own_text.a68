@@ -1,0 +1,7 @@
+COMMENT fail_before_own_text - (X186; D80) a routine text inside the source of an identity declaration, called there,
+  applies the identifier being declared: F-undefined-value on every engine, and the warning.  Every engine printed 1
+  (an application inside a routine text of the declaration's own source was no candidate) COMMENT
+BEGIN
+  INT n = (PROC next = INT: n + 1; next);
+  print ((whole (n, 0), new_line))
+END

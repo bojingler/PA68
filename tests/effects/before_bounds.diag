@@ -1,0 +1,5 @@
+before_bounds.a68:16:16: warning W-before: width (declared at 17:7) may be applied before its declaration is elaborated, through the routine r2 (RR 4.8.2.b)
+before_bounds.a68:16:11: warning W-before: width (declared at 17:7) may be applied before its declaration is elaborated, through the routine r1 (RR 4.8.2.b)
+before_bounds.a68:16:21: warning W-before: width (declared at 17:7) may be applied before its declaration is elaborated, through the routine r3 (RR 4.8.2.b)
+before_bounds.a68:19:40: warning W-before: own (declared at 19:7) may be applied before its declaration is elaborated, through the mode OWN (RR 4.8.2.b)
+before_bounds.a68:16:26: warning W-before: ROW (declared at 22:29) may be applied before its declaration is elaborated, through the routine r4 (RR 4.8.2.b)

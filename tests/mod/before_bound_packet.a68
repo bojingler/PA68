@@ -1,0 +1,9 @@
+COMMENT before_bound_packet - (X186; D80) the module of a packet (boundstack.a68), invoked by an access clause in a
+  routine that is called twice (so on the stack), whose own text has a site that may apply a mode before the
+  identifier of its bound is declared: the mode applied in the clause behind the prelude, 4 twice.  Every engine
+  refused the program (E-IR-4: the review of X186c) COMMENT
+BEGIN
+  PROC show = VOID: ACCESS Boundstack (Line l; print ((whole (UPB l, 0), new_line)));
+  show;
+  show
+END

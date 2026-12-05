@@ -1,0 +1,12 @@
+COMMENT fail_before_bound_jump - (X186; X169; D80) a mode declared before the identifier of its bound, applied behind a
+  label that a jump reaches over the identifier's declaration: F-undefined-value on every engine and the jump's
+  warning.  The mode is there from the beginning of its range (RR 3.2.2.b Case A), its bound is elaborated behind the
+  label COMMENT
+BEGIN
+  MODE Line = [1 : width] CHAR;
+  GOTO there;
+  INT width = 4;
+there:
+  (Line l;
+   print ((whole (UPB l, 0), new_line)))
+END

@@ -1,0 +1,2 @@
+fail_before_bound_routine.a68:8:18: warning W-before: LINE (declared at 9:8) may be applied before its declaration is elaborated, through the routine length (RR 4.8.2.b)
+fail_before_bound_routine.a68:6:24: error F-undefined-value: the mode LINE is applied before its declaration is elaborated in task main

@@ -1,0 +1,11 @@
+COMMENT fail_before_jump_between - (X186; D80) a jump over two declarations to a label behind them: the second is applied
+  behind the label (F-undefined-value naming b, on every engine, and the warning), the first only between the
+  declarations and the label, where the jump never comes (no warning and no test: every engine warned of a, also
+  before X186) COMMENT
+BEGIN
+  BOOL go = TRUE;
+  (go | GOTO l | SKIP);
+  INT a = 1;
+  INT b = a;
+l: print ((whole (b, 0), new_line))
+END

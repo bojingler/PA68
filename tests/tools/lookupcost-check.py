@@ -13,7 +13,9 @@ of the bootstrap stage (pa68coerce: lexer, parser, modes, identification, coerci
 costs is its time less that of a program of one line (the standard prelude, which every compilation pays); four
 times the text must cost less than RATIO (8) times the smaller one, and a little (SLACK, 0.2 s).  A scan of every
 entry grows with the square of the text (sixteen times), a chain with the text (four).  The build before X173 is
-beyond the bound in every shape (its figures are in the slice's commit message).  The texts are written into a
+beyond the bound in every shape (its figures are in the slice's commit message).  (X186) One shape is the effects
+pass's (pa68effects): the walk of D80's candidates along a chain of texts, once for every candidate until the review
+of X186c (a bound of the walk made once is the remedy).  The texts are written into a
 directory of the check's own; a run that ends with a diagnostic fails.  Each shape is measured in ROUNDS rounds (five):
 the program of one line, the small text and the large one in turn, each time the least of two runs, the differences
 formed within the round, and the bound applied to the medians of the differences over the rounds (X180: a baseline
@@ -60,15 +62,23 @@ def routines(n):    # a local mode of one name in each of many routines, as prog
              " v OF a := x; v OF r));" % k for k in range(n)]
     return "BEGIN\n" + "\n".join(decls) + "\nSKIP\nEND\n"
 
+def chains(n):      # (X186) the effects pass's walk of D80's candidates: an identifier declared before a mode whose bound
+                    # applies it (a candidate: the mode is there from the beginning of its range), the mode applied in a
+                    # routine that calls the routine before it, so that every candidate's text leads along the whole chain
+    lines = ["PROC p0 = INT: 0;"] + ["INT n%d = %d;\nMODE M%dX = [1 : n%d] INT;\nPROC p%d = INT: (M%dX a; UPB a + p%d);"
+                                     % (k, k % 7 + 1, k, k, k, k, k - 1) for k in range(1, n + 1)]
+    return "BEGIN\n" + "\n".join(lines) + "\nprint ((whole (p%d, 0), newline))\nEND\n" % n
+
 def firsts(n):      # routine modes whose first parameter is one mode: the interning behind the mode pass keys every child
     decls = ["PROC p%d = (INT i, STRUCT (INT a%d, REAL b) s) INT: a%d OF s + i;" % (k, k, k) for k in range(n)]
     return "BEGIN\n" + "\n".join(decls) + "\nSKIP\nEND\n"
 
-# (the shape and the smaller of its two sizes: the identification's walks are diluted by the standard prelude's
-#  declarations, which every walk met too, until the program's own are many more)
+# (the shape, the smaller of its two sizes and the tool: the identification's walks are diluted by the standard
+#  prelude's declarations, which every walk met too, until the program's own are many more)
 SHAPES = [("indicants", indicants, SMALL), ("carriers", carriers, SMALL), ("modes", modes, SMALL),
           ("interning", interning, SMALL), ("identifiers", identifiers, 4 * SMALL),
-          ("siblings", siblings, SMALL), ("routines", routines, SMALL), ("firsts", firsts, SMALL)]
+          ("siblings", siblings, SMALL), ("routines", routines, SMALL), ("firsts", firsts, SMALL),
+          ("chains", chains, SMALL, "pa68effects")]
 
 ROUNDS = 5
 
@@ -89,14 +99,16 @@ def main():
     ap.add_argument("--build", required=True); ap.add_argument("--tree", default=".")
     ap.add_argument("--show", action="store_true")
     a = ap.parse_args()
-    tool = os.path.join(os.path.abspath(a.build), "stage0", "pa68coerce")
+    def tool_of(shape): return os.path.join(os.path.abspath(a.build), "stage0", shape[3] if len(shape) > 3 else "pa68coerce")
+    tool = tool_of(("one", None, 0))
     std = os.path.join(os.path.abspath(a.tree), "rt", "prelude", "standard.a68")
     failures = 0
     with tempfile.TemporaryDirectory(prefix="lookupcost-") as d:
         one = os.path.join(d, "one.a68"); open(one, "w").write("BEGIN SKIP END\n")
         _, status, err = run([tool, "--standard", std, one], d)
         if status != 0 or err.strip(): sys.exit("lookupcost-check: a program of one line is refused: " + err.strip()[:200])
-        for name, make, small in SHAPES:
+        for shape in SHAPES:
+            name, make, small = shape[:3]; tool = tool_of(shape)
             paths = []
             for n in (small, 4 * small):
                 path = os.path.join(d, "%s_%d.a68" % (name, n))

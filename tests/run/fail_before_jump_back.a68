@@ -1,0 +1,11 @@
+COMMENT fail_before_jump_back - (X186; D80) a jump over a declaration to the second label of the clause, and a jump
+  from there back to the first: what stands between the two labels is elaborated behind the jump too
+  (F-undefined-value naming a, on every engine, and the warning) COMMENT
+BEGIN
+  BOOL go = TRUE;
+  INT n := 0;
+  (go | GOTO l1 | SKIP);
+  INT a = 1;
+l0: print ((whole (a, 0), new_line));
+l1: (n = 0 | n := 1; GOTO l0 | SKIP)
+END

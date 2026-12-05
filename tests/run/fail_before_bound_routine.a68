@@ -1,0 +1,11 @@
+COMMENT fail_before_bound_routine - (X186; X153; D80) a mode whose bound is a routine of its own (it declares: X42) is
+  made where its declaration is elaborated; applied through the declarer of another mode, a row of it, in a routine
+  called before that declaration: F-undefined-value naming the mode on every engine (the applications of a mode were
+  only those of generators and variable declarations, and every engine printed 3) COMMENT
+BEGIN
+  MODE Table = [1 : 2] Line;
+  PROC length = INT: (Table t; UPB t[1]);
+  print ((whole (length, 0), new_line));
+  MODE Line = [1 : (INT k := 2; k + 1)] CHAR;
+  print ((whole (length, 0), new_line))
+END

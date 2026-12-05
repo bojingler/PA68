@@ -1,0 +1,11 @@
+COMMENT fail_before_bound_mode - (X186; D80) the bound of a mode applied through another mode's declarer, a field of a
+  structure, by a heap generator in a routine called before the bound's identifier is declared: F-undefined-value on
+  every engine (every engine printed 0) COMMENT
+BEGIN
+  MODE Entry = STRUCT (Line text, INT count);
+  PROC length = INT: (REF Entry e = HEAP Entry; UPB text OF e);
+  print ((whole (length, 0), new_line));
+  INT width = 4;
+  MODE Line = [1 : width] CHAR;
+  print ((whole (length, 0), new_line))
+END

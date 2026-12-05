@@ -1,0 +1,1 @@
+tests/mod/boundstack.a68:8:20: warning W-before: width (declared at 9:11) may be applied before its declaration is elaborated, through the routine early (RR 4.8.2.b)

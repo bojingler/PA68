@@ -1,0 +1,11 @@
+COMMENT fail_before_bound_deep - (X186; D80) the bound of a mode applied three modes deep, through the fields of two
+  structures, by a routine called before the bound's identifier is declared: F-undefined-value naming it, on every
+  engine.  The bound below every early site that the effects pass makes once (the review of X186c, F6) must follow
+  the modes all the way down, or the walk is spared where it is needed COMMENT
+BEGIN
+  PROC r = INT: (Outer o; UPB c OF b OF o);
+  INT x = r;
+  INT width = 4;
+  MODE Outer = STRUCT (Middle b), Middle = STRUCT (Inner c), Inner = [1 : width] INT;
+  print ((whole (x, 0), new_line))
+END

@@ -1,0 +1,10 @@
+COMMENT fail_before_bound_call - (X186; D80) a routine called in the bound of a mode, the mode applied by a variable
+  declaration in a routine that is called before the routine of the bound is declared: F-undefined-value naming the
+  routine on every engine (every engine said "calling an undefined routine") COMMENT
+BEGIN
+  PROC length = INT: (Line l; UPB l);
+  print ((whole (length, 0), new_line));
+  PROC width = INT: 4;
+  MODE Line = [1 : width] CHAR;
+  print ((whole (length, 0), new_line))
+END

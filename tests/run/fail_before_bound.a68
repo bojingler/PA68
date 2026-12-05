@@ -1,0 +1,11 @@
+COMMENT fail_before_bound - (X186; D80) a bound of a mode declaration is elaborated where the mode is applied (RR 4.6.2.a,
+  c), here by a generator in a routine called before the identifier of the bound is declared: F-undefined-value on
+  every engine, and the warning.  Every engine printed 0 and 4: the effects pass looked at the bound where it stands,
+  behind the identifier's declaration COMMENT
+BEGIN
+  PROC length = INT: (Line l; UPB l);
+  print ((whole (length, 0), new_line));
+  INT width = 4;
+  MODE Line = [1 : width] CHAR;
+  print ((whole (length, 0), new_line))
+END

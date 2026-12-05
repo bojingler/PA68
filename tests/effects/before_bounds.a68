@@ -1,0 +1,27 @@
+COMMENT before_bounds - (X186; D80) which applications in the declarer of a mode the effects pass tests for the elaboration
+  of their declarations (the dump's "tested" lines; the warnings in before_bounds.diag): the identifier of a plain bound
+  applied by a variable declaration, a heap generator and a field of another mode, in routines called before the
+  identifier is declared; a mode whose bound is a routine of its own, applied through the row of another mode; a mode
+  declared in the source of the identity declaration of its bound (Own).  Not tested: a formal declarer of the mode
+  (nothing is elaborated), the bound of a mode declared before its identifier and applied only behind it, the bound
+  of a mode declared in a clause behind the identifier (Inner: the identifier is tested elsewhere), a procedure
+  variable whose routine text calls it (down: the text is made last).  Not run (the calls before the declarations
+  would fail) COMMENT
+BEGIN
+  PROC r1 = INT: (Line l; UPB l);
+  PROC r2 = INT: UPB HEAP Line;
+  PROC r3 = INT: (Entry e; UPB text OF e);
+  PROC r4 = INT: (Table t; UPB t[1]);
+  PROC r5 = (Line v) INT: UPB v;
+  INT a = r1 + r2 + r3 + r4 + r5 ("abcd");
+  INT width = 4;
+  INT inner = (MODE Inner = [1 : width] CHAR; Inner i; UPB i);
+  INT own = (MODE Own = [1 : own] INT; Own o; UPB o);
+  PROC (INT) INT down := (INT k) INT: (k > 0 | down (k - 1) | 0);
+  MODE Line = [1 : width] CHAR, Entry = STRUCT (Line text, INT count);
+  MODE Table = [1 : 2] Row, Row = [1 : (INT k := 2; k + 1)] INT;
+  MODE Late = [1 : later] INT;
+  INT later = 3;
+  Late x;
+  print ((whole (a + UPB x + inner + own + down (2), 0), new_line))
+END

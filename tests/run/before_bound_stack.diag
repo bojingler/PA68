@@ -1,0 +1,2 @@
+before_bound_stack.a68:11:22: warning W-before: width (declared at 12:13) may be applied before its declaration is elaborated, through the routine early (RR 4.8.2.b)
+before_bound_stack.a68:21:22: warning W-before: ARR (declared at 22:14) may be applied before its declaration is elaborated, through the routine early (RR 4.8.2.b)

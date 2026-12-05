@@ -1,0 +1,15 @@
+COMMENT before_bound_later - (X186; D80) a mode whose bound applies an identifier declared behind the mode, applied only
+  behind that declaration (by a routine called there, by a variable declaration, through another mode), and a mode
+  whose bound is a routine of its own declared before the identifier it reads: no warning, no failure, on every engine
+  (the bound's identifier was told "is applied before its declaration is elaborated" where it stood before the
+  declaration, whatever applied the mode) COMMENT
+BEGIN
+  MODE Line = [1 : width] CHAR, Pair = STRUCT (Line a, INT b);
+  MODE Arr = [1 : (INT k := width; k + 1)] INT;
+  PROC length = INT: (Line l; UPB l);
+  PROC pair_length = INT: (Pair p; UPB a OF p);
+  PROC arr_length = INT: (Arr v; UPB v);
+  INT width = 4;
+  Line here;
+  print ((whole (length, 0), " ", whole (UPB here, 0), " ", whole (pair_length, 0), " ", whole (arr_length, 0), new_line))
+END

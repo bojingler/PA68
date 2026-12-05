@@ -1,0 +1,30 @@
+COMMENT before_texts - (X186; D80) more decisions of the effects pass on applications through the declarer of a mode
+  (the dump's "tested" lines and the captures of the bodies; the warnings in before_texts.diag): the bodies of a
+  parallel loop, of a parallel clause and of a future hold width only through the mode Line they apply, behind a jump
+  over width's declaration, and are tested where they are made; a jump in the bound of a mode declared behind depth
+  (Later), run by a routine called before depth, passes over it.  Not tested: routines whose sources yield routine
+  texts through a closed clause, a cast and the last unit of a serial clause (fact, cast, last: nothing calls them
+  before their declarations' ends); the mode whose own bound holds a jump (Rmode: what the jump passes over is not
+  that mode).  Not run COMMENT
+BEGIN
+  BOOL go = TRUE;
+  PROC (INT) INT fact = ((INT k) INT: (k <= 1 | 1 | k * fact (k - 1)));
+  PROC (INT) INT cast := PROC (INT) INT ((INT k) INT: (k <= 1 | 1 | cast (k - 1)));
+  PROC (INT) INT last = (INT one = 1; (INT k) INT: (k <= one | one | last (k - 1)));
+  MODE Line = [1 : width] CHAR;
+  PROC f = INT: (Later a; UPB a);
+  INT x = f;
+  PROC g = INT: (Rmode r; UPB r);
+  INT y = g;
+  INT depth = 5;
+  GOTO there;
+  INT width = 4;
+  MODE Later = [1 : (go | GOTO there | 3)] INT;
+  MODE Rmode = [1 : (INT k := 2; (go | GOTO there | k))] INT;
+there:
+  ([] INT r = [] INT DPAR FOR i TO 2 DO (Line l; UPB l) OD;
+   [] INT s = DPAR ((Line a; UPB a), (Line b; UPB b));
+   FUT INT t = ASYNC (Line c; UPB c);
+   Rmode m;
+   print ((width + depth + r[1] + s[1] + AWAIT t + UPB m + fact (3) + cast (2) + last (2), new_line)))
+END

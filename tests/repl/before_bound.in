@@ -1,0 +1,11 @@
+PROC INT length := INT: 0
+length := INT: (Line l; UPB l); INT stop_here = 1 OVER 0; INT width = 4; MODE Line = [1 : width] CHAR; SKIP
+whole (length, 0)
+UPB LOC Line
+PROC INT deep := INT: 0
+deep := INT: (Table t; UPB t[1]); INT stop_there = 1 OVER 0; MODE Table = [1 : 2] Row, Row = [1 : (INT k := 2; k + 1)] INT; SKIP
+whole (deep, 0)
+MODE First = [1 : first_n] INT; INT first_n = 2
+UPB LOC First
+INT wide = 7; MODE Wide = [1 : wide] INT
+UPB LOC Wide

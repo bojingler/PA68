@@ -7,6 +7,20 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-05
 
+- **X186c**: D80 follows a declaration applied through the declarer of a mode. A bound is elaborated where the mode
+  is applied (RR 4.6.2.c), and the mode is there from the beginning of its range (RR 3.2.2.b): `PROC keep = INT: (Line
+  l; UPB l)` called before `INT width = 4; MODE Line = [1 : width] CHAR` printed 0 on every engine and in both
+  sessions, a routine or an operator in the bound met an empty routine, a variable a nil name. A mode declaration's
+  declarer is a text of D80's walk now, mentioned by every actual declarer that applies the mode and by the declarer of
+  another mode that does: such an application is `F-undefined-value` and `W-before` "through the mode", also behind a
+  jump, and a mode whose bound is a routine of its own applied through another mode's declarer before its declaration
+  (X153's other half) is tested too. A bound before its identifier's declaration is no longer warned where the mode is
+  applied only behind it. And an application inside a routine text of the declaration's own source (`INT n = (PROC
+  next = INT: n + 1; next)`, which printed 1) is one too. After its review: the bodies of parallel clauses and futures
+  that hold an identifier only through a mode are tested where they are made behind a jump, a jump in a mode's bound is
+  seen wherever the mode is declared, a jump warns only where the declaration is applied behind the clause's first
+  label (it warned of an application between the declaration and the labels), and a mode of a module on the stack
+  applied in the clause that accesses the module was `E-IR-4` and runs.
 - **X186b**: the in part of a case clause is units separated by commas, two at least (RR 3.4.1.g, 3.3.1.b): a series
   there (a semicolon, a declaration, a label, `EXIT`) and a single unit are `E-SYN-55`, also behind `OUSE`; under
   `--gnu` a program may have a single unit, as Algol 68 Genie and GNU Algol 68 take it (D110). `CASE k IN a; b ESAC`
@@ -20,7 +34,7 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   reason (RR 4.2.1.b, 4.3.1.b, 4.5.1.c), an identifier where the indication or operator belongs `E-SYN-14` or
   `E-SYN-15`; both are passed over, also behind the comma of a joined definition, and the declaration is read on as
   meant (four consequences followed before).
-- **X177d**: computations beyond the budget in pieces, with a kept part (`doc/vec.md`, "Pieces and the kept part"). A
+- **X177d** `6140a80`: computations beyond the budget in pieces, with a kept part (`doc/vec.md`, "Pieces and the kept part"). A
   map is cut into ranges and a sum into nodes of PARALLEL's tree, two pieces in flight; a sum's nodes are added in the
   tree's order with the library's checks, so the bits are the whole's. The leading granules of the working set up to
   the budget less two pieces stay on the device, so a working set that comes round again finds them there; the rest
@@ -29,7 +43,7 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   The return rule sends home only what the host took in two passes in a row, and only where the device's facts say the
   moves cost less than the host's faults they spare; it probes, at most every eighth return, and so learns that the host
   stopped taking a row (the third look at X177b+c, C1).
-- **X185**: the checks that bound a time judge the ratio of the runs of one round, its median over the rounds, as
+- **X185** `ff59a30`: the checks that bound a time judge the ratio of the runs of one round, its median over the rounds, as
   `listcost` does since X182 (`doc/validation.md`): `constcost`, `blankcost`, `piccost`, `watchcost`, `vecsitescost`,
   `mapcost`, `startcost`, `rowpass` and `schedscale` compared least times taken at other moments, which a validation's
   lanes moved apart (`constcost` 1.43 under load against 1.25). Their programs, targets and bounds stay (`startcost`'s is

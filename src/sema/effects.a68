@@ -832,7 +832,11 @@ DEF
       clause's own activation excepted.  An early site is a candidate in the clause's activation, or a mention there of
       a text that reaches the declaration, before the declaration's end.  A declaration with an early site is tested at
       every candidate (early_of_node, and the bodies around one, whose captures read the slot), and each site is
-      W-before.  The units of the standard environment are not looked at; operators are not followed COMMENT
+      W-before.  The units of the standard environment are not looked at; operators are not followed.
+      (X186) A mode declaration's declarer is a text too: it is elaborated where the mode is applied (RR 4.6.2.c), and
+      the mode is there from the beginning of its range (RR 3.2.2.b Case A).  Its mentions are the mode indications that
+      elaborate it, of actual declarers and in actual positions of other mode declarations; what stands in it may be
+      elaborated before a declaration of the mode's own clause wherever the two stand (early_place) COMMENT
     [1 : nn] BOOL env_node; FOR q TO nn DO env_node[q] := FALSE OD;
     FOR u FROM LWB units TO UPB units DO
       IF env_unit[u] THEN FOR q FROM node_base OF units[u] + 1 TO node_base OF units[u] + node_count OF units[u] DO IF q >= 1 AND q <= nn THEN env_node[q] := TRUE FI OD FI
@@ -842,7 +846,8 @@ DEF
     COMMENT (X153; D80 as the owner extended it) a mode declaration whose declarer has a bound that is a routine of its own
       (X42: the routines are made where the declaration is elaborated) takes part as a declaration of its own, numbered
       behind the identifiers' (ndecls + k); its applications are the mode indications of actual declarers.  A bound is
-      looked for through rows and structures, not through other mode indications COMMENT
+      looked for through rows and structures, not through other mode indications (X186: an application through another
+      mode's declarer is an application of the mode, in that mode's text) COMMENT
     [] BOOL bound_is_routine = routine_bounds (nodes);
     PROC routine_bound_in = (INT dn) BOOL:
       IF dn = 0 THEN FALSE
@@ -868,8 +873,8 @@ DEF
     PROC early_node = (INT d) INT: (d > ndecls | md_of_pseudo[d - ndecls] | decl_node_of (d));   # the declaration's node #
     PROC early_name = (INT d) STRING:   # what the declaration declares #
       (d > ndecls | (sym OF nodes[md_of_pseudo[d - ndecls]] > 0 | symbols[sym OF nodes[md_of_pseudo[d - ndecls]]] | "?") | symbols[sym OF decls[d]]);
-    COMMENT the mode indications of actual declarers: of a generator and of a variable declaration, through rows (not their
-      bounds) and structures, not through mode declarations COMMENT
+    COMMENT the mode indications of actual declarers: of a generator, of a variable declaration and (X186) of a mode
+      declaration, through rows (not their bounds) and structures COMMENT
     [1 : nn] BOOL in_actual; FOR q TO nn DO in_actual[q] := FALSE OD;
     PROC mark_actual = (INT dn) VOID:
       IF dn /= 0 THEN
@@ -882,12 +887,15 @@ DEF
     FOR q TO nn DO
       IF kind OF nodes[q] = nk_generator THEN mark_actual (first OF nodes[q])
       ELIF kind OF nodes[q] = nk_variable_decl THEN INT u = first OF nodes[q]; IF u /= 0 THEN mark_actual (next OF nodes[u]) FI
+      ELIF kind OF nodes[q] = nk_mode_decl THEN mark_actual (first OF nodes[q])
       FI
     OD;
     [1 : nall + 1] INT occ_first, early_decl, all_first; FOR q TO nall + 1 DO occ_first[q] := early_decl[q] := all_first[q] := 0 OD;
     [1 : nn] INT all_next; FOR q TO nn DO all_next[q] := 0 OD;   # every applied occurrence of a declaration of a serial clause #
-    # a routine text, a format unit and a module (whose prelude an access clause elaborates where it invokes it) #
-    PROC boundary = (INT n) BOOL: kind OF nodes[n] = nk_routine_text OR kind OF nodes[n] = nk_fmt_unit OR kind OF nodes[n] = nk_module_def;
+    # a routine text, a format unit, a module (whose prelude an access clause elaborates where it invokes it) and (X186) a
+      mode declaration (whose declarer an actual declarer elaborates where it applies the mode) #
+    PROC boundary = (INT n) BOOL:
+      kind OF nodes[n] = nk_routine_text OR kind OF nodes[n] = nk_fmt_unit OR kind OF nodes[n] = nk_module_def OR kind OF nodes[n] = nk_mode_decl;
     [] INT named_module = named OF facts;   # (per node of a module's name in a call: the module) #
     COMMENT (X167; LB 3.6.2.b, d, AB 43 pp. 33, 34) a module's name in an access clause, or in the head of a module's
       text, applies the module's declaration only where an access clause invokes the module through it (`calls` of
@@ -935,6 +943,40 @@ DEF
             ELSE 0
             FI
       END;
+    # (X186) the mode declaration of a mode indication in an actual position, else 0 #
+    PROC applied_mode_decl = (INT x) INT:
+      IF NOT in_actual[x] THEN 0
+      ELSE INT m = (mode_of_node OF t)[x]; INT md = (m > 0 | decl OF modes[m] | 0);
+           (md < 1 OR md > nn | 0 | md)
+      FI;
+    PROC mode_text = (INT x) INT: (INT w = text_of_node[x]; (w = 0 | 0 |: kind OF nodes[w] = nk_mode_decl | w | 0));
+    COMMENT (X186) whether x, an application of declaration dn of clause s, may be elaborated before dn: it stands before
+      dn in s, or it stands in the text of a mode declared in s itself, directly or through mode texts (the mode is
+      there from the beginning of s, RR 3.2.2.b Case A).  Not a mode with a bound that is a routine of its own (X42):
+      its routines are made where its declaration is elaborated, and an application before that fails on the mode
+      itself (X153), so its text is there from its declaration on, as a routine text is COMMENT
+    PROC early_place = (INT x, INT dn, INT s) BOOL:
+      IF NOT inside (s, x) THEN FALSE
+      ELIF dfs_in[x] < dfs_in[dn] THEN TRUE
+      ELSE BOOL found := FALSE; INT y := mode_text (x);
+           WHILE (found | FALSE | y /= 0) DO found := serial_of (y) = s AND pseudo_of_md[y] = 0; y := mode_text (y) OD;
+           found
+      FI;
+    COMMENT (X186) the routine text that the source of a declaration yields as it stands: the source itself, or the text
+      that a closed clause, a cast or the last unit of a serial clause yields, which do not change the yield (`PROC (INT)
+      INT fact = ((INT k) INT: ... fact ...)`, the review's F4).  Nothing in it runs before the declaration's end (the
+      routine is made last: `PROC (INT) INT fact := (INT k) INT: ... fact ...` calls itself once it is declared), so it
+      is no own place of the declaration COMMENT
+    PROC yield_text = (INT u) INT:
+      IF u <= 0 THEN 0
+      ELIF is_text (u) THEN u
+      ELIF kind OF nodes[u] = nk_closed OR kind OF nodes[u] = nk_cast OR kind OF nodes[u] = nk_serial THEN
+        INT c := first OF nodes[u]; INT last := 0;
+        WHILE c /= 0 DO last := c; c := next OF nodes[c] OD;
+        yield_text (last)
+      ELSE 0
+      FI;
+    PROC source_text = (INT dn) INT: yield_text (first OF nodes[dn]);
     BOOL any_candidate := FALSE;
     FOR x TO nn DO
       INT k = kind OF nodes[x];
@@ -948,10 +990,13 @@ DEF
           IF slot_decl (d) THEN
             all_next[x] := all_first[d]; all_first[d] := x;
             INT s = serial_of (dn);
-            BOOL before = (dfs_in[x] < dfs_in[dn] | inside (s, x) | FALSE);
-            BOOL own = (inside (dn, x) | text_of_node[x] = text_of_node[s] | FALSE);
+            BOOL before = early_place (x, dn, s);
+            BOOL own = (inside (dn, x) | NOT inside (source_text (dn), x) | FALSE);   # (X186: wherever its texts stand; the walk decides) #
             IF before OR own THEN occ_next[x] := occ_first[d]; occ_first[d] := x; any_candidate := TRUE FI
           FI
+        FI;
+        IF k = nk_d_indicant THEN   # (X186) and it mentions the text of its mode's declaration #
+          INT md = applied_mode_decl (x); IF md /= 0 THEN mention_text[x] := md FI
         FI
       ELIF (k = nk_module_name | invoking[x] | FALSE) THEN   # a call of a module that invokes it: its prelude is elaborated there (X167) #
         INT md = (named_module[x] < 1 OR named_module[x] > UPB module_def | 0 | module_def[named_module[x]]);
@@ -970,8 +1015,8 @@ DEF
       FI;
       IF mention_text[x] /= 0 THEN INT u = mention_text[x]; mention_next[x] := mention_first[u]; mention_first[u] := x FI
     OD;
-    PROC is_call = (INT x) BOOL:   # an identifier that is called where it stands: deprocedured, or the primary of a call; a module's name in a call; a formula #
-      IF kind OF nodes[x] = nk_module_name OR kind OF nodes[x] = nk_dyadic OR kind OF nodes[x] = nk_monadic THEN TRUE
+    PROC is_call = (INT x) BOOL:   # an identifier that is called where it stands: deprocedured, or the primary of a call; a module's name in a call; a formula; (X186) a mode indication that elaborates its declarer #
+      IF kind OF nodes[x] = nk_module_name OR kind OF nodes[x] = nk_dyadic OR kind OF nodes[x] = nk_monadic OR kind OF nodes[x] = nk_d_indicant THEN TRUE
       ELIF kind OF nodes[x] /= nk_identifier THEN FALSE
       ELSE BOOL called := FALSE;
            FOR q FROM step_first[x] TO step_first[x] + step_count[x] - 1 DO IF steps[q] = cs_deproc THEN called := TRUE FI OD;
@@ -984,12 +1029,71 @@ DEF
             IF via = 0 THEN warn (x, "W-before", name + at + " is applied before its declaration is elaborated: its value is undefined (RR 4.8.2.b)")
             ELSE STRING routine = (kind OF nodes[x] = nk_identifier | "the routine " + symbols[sym OF nodes[x]]
                                    |: kind OF nodes[x] = nk_dyadic OR kind OF nodes[x] = nk_monadic | "the operator " + symbols[sym OF decls[operator_of[x]]]
-                                   |: kind OF nodes[x] = nk_module_name | "the module " + symbols[sym OF nodes[x]] | "a routine text");
+                                   |: kind OF nodes[x] = nk_module_name | "the module " + symbols[sym OF nodes[x]]
+                                   |: kind OF nodes[x] = nk_d_indicant | (sym OF nodes[x] > 0 | "the mode " + symbols[sym OF nodes[x]] | "a mode")   # (sym > 0 behind the parser, X71) #
+                                   | "a routine text");
                  warn (x, "W-before", name + at + " may be applied before its declaration is elaborated, through " + routine + " (RR 4.8.2.b)")
             FI
       END;
+    COMMENT (X186, the review's F2) the bodies that hold each declaration, by declaration: where a jump passes over a
+      declaration, it is tested where such a body inside its clause is made, also where the body holds it only through
+      the declarer of a mode that it applies (the bound of a mode declared outside a body is the body's text, X27), in
+      which no application of the declaration lies.  (Without a jump no body can be made before the declaration's end:
+      E-CAP-5 refuses one that stands before it.  A body outside the clause holds the declaration only through a
+      module's exports, where the mark is set, or not in reach behind a module on the stack: it is not marked.) COMMENT
+    [1 : nall + 1] INT held_first; FOR q TO nall + 1 DO held_first[q] := 0 OD;
+    [1 : ncaps + 1] INT held_next, held_body; FOR q TO ncaps + 1 DO held_next[q] := held_body[q] := 0 OD;
+    FOR b TO nn DO
+      IF body_kind[b] /= 0 THEN
+        FOR q FROM cap_first[b] TO cap_first[b] + cap_count[b] - 1 DO
+          INT d = cap_decl[q];
+          IF d >= 1 AND d <= nall THEN held_body[q] := b; held_next[q] := held_first[d]; held_first[d] := q FI
+        OD
+      FI
+    OD;
+    PROC mark_holders = (INT d, INT s) VOID:
+      BEGIN INT q := held_first[d];
+            WHILE q /= 0 DO (inside (s, held_body[q]) | early_of_node[held_body[q]] := 1); q := held_next[q] OD
+      END;
     IF any_candidate THEN
       [1 : nn] INT queue; INT gen := 0;
+      COMMENT (X186, the review's F6) a bound below every early site that the walk can find: the least place of a mention
+        that a text reaches through the mentions of texts, in any text (the walk's own conditions only take mentions
+        away).  Made once, by places in their order: a text takes the first place that reaches it.  Where it lies behind a
+        declaration's end the walk is spared, so a chain of texts along which every candidate would walk costs once COMMENT
+      INT no_place = (INT top := 0; FOR q TO nn DO (dfs_out[q] > top | top := dfs_out[q]) OD; top + 1);
+      [1 : no_place] INT at_place; FOR q TO no_place DO at_place[q] := 0 OD;
+      [1 : nn] INT inner_first, inner_next, reach_least;
+      FOR q TO nn DO inner_first[q] := inner_next[q] := 0; reach_least[q] := no_place OD;
+      FOR x TO nn DO
+        IF mention_text[x] /= 0 THEN
+          INT w = text_of_node[x]; IF w /= 0 THEN inner_next[x] := inner_first[w]; inner_first[w] := x FI;
+          IF dfs_in[x] >= 1 AND dfs_in[x] < no_place THEN at_place[dfs_in[x]] := x FI
+        FI
+      OD;
+      INT lhead := 0, ltail := 0;
+      FOR p TO no_place - 1 DO
+        INT u = (at_place[p] = 0 | 0 | mention_text[at_place[p]]);
+        IF (u = 0 | FALSE | reach_least[u] = no_place) THEN
+          reach_least[u] := p; lhead := ltail := 0; queue[ltail +:= 1] := u;
+          WHILE lhead < ltail DO
+            INT m := inner_first[queue[lhead +:= 1]];
+            WHILE m /= 0 DO
+              INT v = mention_text[m]; IF reach_least[v] = no_place THEN reach_least[v] := p; queue[ltail +:= 1] := v FI;
+              m := inner_next[m]
+            OD
+          OD
+        FI
+      OD;
+      PROC least_of = (INT d, INT act) INT:   # the least place the texts of d's candidates reach, 0 where one stands in the activation #
+        BEGIN INT lo := no_place; INT c := occ_first[d];
+              WHILE c /= 0 DO
+                INT w = text_of_node[c];
+                IF w = act THEN lo := 0 ELIF w /= 0 THEN (reach_least[w] < lo | lo := reach_least[w]) FI;
+                c := occ_next[c]
+              OD;
+              lo
+        END;
       FOR d TO nall DO
         IF occ_first[d] /= 0 THEN
           INT dn = early_node (d); INT s = serial_of (dn); INT act = text_of_node[s]; INT last = dfs_out[dn];
@@ -1024,7 +1128,7 @@ DEF
             END;
           # seen: a phrase reaches the application through calls (W-before); may: through any mention, a routine value
             stored or handed on before the declaration included, whose calls cannot be followed (the test alone) #
-          BOOL early = early_by (TRUE, TRUE) OR early_by (FALSE, FALSE);
+          BOOL early = (least_of (d, act) > last | FALSE | early_by (TRUE, TRUE) OR early_by (FALSE, FALSE));
           IF early THEN
             early_decl[d] := 1; INT m := occ_first[d];
             WHILE m /= 0 DO
@@ -1053,24 +1157,39 @@ DEF
                 INT b := parent[x]; WHILE (b = 0 | FALSE | b /= s) DO IF body_kind[b] /= 0 THEN early_of_node[b] := 1 FI; b := parent[b] OD
               FI;
               x := all_next[x]
-            OD
+            OD;
+            mark_holders (d, s)
       END;
     [1 : nn] INT jreach, jqueue; FOR q TO nn DO jreach[q] := 0 OD; INT jgen := 0;
     COMMENT (X169) beyond every place of the numbering: nn + 1 was not, since a node that two parents list (the parser
       leaves such nodes behind) is numbered twice, and a jump inside a text reached from the clause was never seen COMMENT
     INT never = (INT top := 0; FOR q TO nn DO (dfs_out[q] > top | top := dfs_out[q]) OD; top + 1);
+    COMMENT (X186) where the series behind the labels of a serial clause begins: its first label.  The labels follow the
+      clause's declarations (RR 3.2.1.b); a jump to any of them, and every jump between them, comes behind the first, and
+      what stands between the declarations and the first label is elaborated only where the declarations have been
+      (applied_behind) COMMENT
+    [1 : nn] INT first_label; FOR q TO nn DO first_label[q] := 0 OD;
+    FOR q TO nn DO
+      IF kind OF nodes[q] = nk_label THEN
+        INT ls = parent[q];
+        IF (ls = 0 | FALSE | first_label[ls] = 0 OR dfs_in[q] < first_label[ls]) THEN first_label[ls] := dfs_in[q] FI
+      FI
+    OD;
     COMMENT (X169) whether declaration d (node dn) of clause s is applied behind it in the clause's activation: an
       application behind it, or one in a text (a routine text, a module, a format unit) that a mention behind it reaches,
       through the mentions of the texts in between as far as they lie in s: through calls alone (the warning) or any
-      mention (the test) COMMENT
+      mention (the test).  (X186) Behind the clause's first label, where a jump comes: an application between the
+      declaration and the labels was told and tested for every jump over the declaration, and a jump in a mode's text
+      passes over every declaration behind the place that applies the mode COMMENT
     PROC applied_behind = (INT d, INT dn, INT s, BOOL calls_only) BOOL:
       BEGIN INT act = text_of_node[s]; BOOL found := FALSE;
+            INT behind = (first_label[s] = 0 | dfs_out[dn] | first_label[s]);
             jgen +:= 1; INT head := 0, tail := 0;
             PROC reach = (INT u) VOID: IF jreach[u] /= jgen THEN jreach[u] := jgen; jqueue[tail +:= 1] := u FI;
             INT x := all_first[d];
             WHILE x /= 0 DO
               IF inside (s, x) THEN
-                IF dfs_in[x] > dfs_out[dn] THEN found := TRUE
+                IF dfs_in[x] > behind THEN found := TRUE
                 ELIF text_of_node[x] /= act AND text_of_node[x] /= 0 THEN reach (text_of_node[x])
                 FI
               FI;
@@ -1081,7 +1200,7 @@ DEF
               WHILE m /= 0 DO
                 IF (calls_only | is_call (m) | TRUE) THEN
                   INT w = text_of_node[m];
-                  IF w = act THEN (inside (s, m) AND dfs_in[m] > dfs_out[dn] | found := TRUE)
+                  IF w = act THEN (inside (s, m) AND dfs_in[m] > behind | found := TRUE)
                   ELIF (w = 0 | FALSE | inside (s, w)) THEN reach (w)
                   FI
                 FI;
@@ -1123,7 +1242,7 @@ DEF
               INT dn := first OF nodes[g];
               WHILE dn /= 0 DO
                 INT d = (kind OF nodes[dn] = nk_mode_decl | pseudo_of_md[dn] | decl_of_node[dn]);   # (X153: a mode declaration too) #
-                IF (d < 1 | FALSE | slot_decl (d) AND dfs_in[j] < dfs_in[dn] AND may <= dfs_out[dn]) THEN
+                IF (d < 1 | FALSE | slot_decl (d) AND early_place (j, dn, s) AND may <= dfs_out[dn]) THEN   # (X186: a jump in a mode's text, the review's F3) #
                   IF applied_behind (d, dn, s, FALSE) THEN   # (X169: also through a text reached behind it) #
                     mark_all (d, s);
                     IF (seen <= dfs_out[dn] AND body_of_node[j] = 0 AND body_kind[j] = 0 | applied_behind (d, dn, s, TRUE) | FALSE) THEN

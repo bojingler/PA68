@@ -323,7 +323,8 @@ BEGIN CHAR c = REPR 55296; print ((whole (ABS c, 0), newline)) END
   it calls) is declared before that statement; an identifier applied before its declaration is elaborated is
   warned (`W-before`) where the compiler sees it and fails with `F-undefined-value`, which names it, where it is
   elaborated. A statement added to a long body goes behind the last declaration it
-  reaches.
+  reaches. The declarer of a mode is elaborated where the mode is applied: an identifier in its bound is applied
+  there, so `MODE Line = [1 : width] CHAR` may stand before `INT width = 4`, and the mode is applied behind it.
 - The units of a collateral clause and the elements of a display are elaborated in an order the Report leaves
   open (PA/68 takes them in the order written; another implementation may not): a piece with a side effect is
   computed into an identity first.

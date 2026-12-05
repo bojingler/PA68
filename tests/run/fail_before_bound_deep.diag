@@ -1,0 +1,2 @@
+fail_before_bound_deep.a68:7:11: warning W-before: width (declared at 8:7) may be applied before its declaration is elaborated, through the routine r (RR 4.8.2.b)
+fail_before_bound_deep.a68:9:75: error F-undefined-value: the identifier width is applied before its declaration is elaborated in task main

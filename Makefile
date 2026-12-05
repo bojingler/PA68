@@ -443,6 +443,9 @@ MOD_TESTS += tests/mod/fail_hint_own.a68 tests/mod/fail_hint_shadowed.a68 tests/
 MOD_TESTS += tests/mod/maps_rowed.a68
 # (X171c) a module's variable its elaboration works on in a loop and a routine of the module reads later: no home
 MOD_TESTS += tests/mod/homes_module.a68
+# (X186, the review of X186c) a mode of a packet's module on the stack, which its own text may apply early, applied
+# behind the module's prelude
+MOD_TESTS += tests/mod/before_bound_packet.a68
 # the tables of the characters (rt/lib/chartables.a68, the module CHARTABLES) are generated from the Unicode Character
 # Database of the version UCD_VERSION in the prerequisite cache (contrib/download_prerequisites --only ucd);
 # check-lib verifies the text is the generated one and compares what the modules say of every code point with the

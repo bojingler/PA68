@@ -1,0 +1,13 @@
+14:20 tested for the elaboration of its declaration: width
+17:18 tested for the elaboration of its declaration: RMODE
+25:41 DPAR FOR body: captures width (C1 value)
+25:41 tested for the elaboration of its declaration: the captures of a body
+26:21 DPAR unit: captures width (C1 value)
+26:21 tested for the elaboration of its declaration: the captures of a body
+26:38 DPAR unit: captures width (C1 value)
+26:38 tested for the elaboration of its declaration: the captures of a body
+27:22 ASYNC clause: captures width (C1 value)
+27:22 tested for the elaboration of its declaration: the captures of a body
+28:4 tested for the elaboration of its declaration: RMODE
+29:12 tested for the elaboration of its declaration: width
+29:20 tested for the elaboration of its declaration: depth

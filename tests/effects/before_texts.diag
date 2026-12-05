@@ -1,0 +1,6 @@
+before_texts.a68:18:11: warning W-before: RMODE (declared at 23:8) may be applied before its declaration is elaborated, through the routine g (RR 4.8.2.b)
+before_texts.a68:20:3: warning W-before: width (declared at 21:7) may be applied before its declaration is elaborated: the jump to there passes over it (RR 4.8.2.b)
+before_texts.a68:20:3: warning W-before: RMODE (declared at 23:8) may be applied before its declaration is elaborated: the jump to there passes over it (RR 4.8.2.b)
+before_texts.a68:22:27: warning W-before: depth (declared at 19:7) may be applied before its declaration is elaborated: the jump to there passes over it (RR 4.8.2.b)
+before_texts.a68:22:27: warning W-before: width (declared at 21:7) may be applied before its declaration is elaborated: the jump to there passes over it (RR 4.8.2.b)
+before_texts.a68:22:27: warning W-before: RMODE (declared at 23:8) may be applied before its declaration is elaborated: the jump to there passes over it (RR 4.8.2.b)
