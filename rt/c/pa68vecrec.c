@@ -51,7 +51,7 @@ const pa_vec_key pa_vec_keys[] = {
   /* the sim's own (3.6): no real backend reads them */
   { "sim.attach", PA_VK_ENUM, "ok fail" }, { "sim.library", PA_VK_TEXT, NULL }, { "sim.verify", PA_VK_ENUM, "ok fail hang" },
   { "sim.attach_delay", PA_VK_NUMBER, NULL }, { "sim.launch_fail", PA_VK_NUMBER, NULL }, { "sim.copy_fail", PA_VK_NUMBER, NULL },
-  { "sim.alloc_fail", PA_VK_NUMBER, NULL }, { "sim.map_fail", PA_VK_NUMBER, NULL }, { "sim.lost_at", PA_VK_NUMBER, NULL },
+  { "sim.alloc_fail", PA_VK_NUMBER, NULL }, { "sim.map_fail", PA_VK_NUMBER, NULL }, { "sim.lost_at", PA_VK_NUMBER, NULL }, { "sim.lost_at_move", PA_VK_NUMBER, NULL }, { "sim.lost_exact", PA_VK_BOOL, NULL }, { "sim.where", PA_VK_BOOL, NULL },
   { "sim.late", PA_VK_NUMBER, NULL }, { "sim.zero", PA_VK_BOOL, NULL }, { "sim.busy", PA_VK_NUMBER, NULL },
   { "sim.sleep", PA_VK_BOOL, NULL }, { "sim.resident", PA_VK_ENUM, "host device" }, { "sim.shared_limit", PA_VK_SIZE, NULL },
 };

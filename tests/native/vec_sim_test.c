@@ -15,6 +15,8 @@
       memory that lies on the device when it is mapped and arenas given back; the entry `home` brings every granule
       home; and under threads that fault on the granules the device's thread moves to it again and again, every move
       is counted once (what went to the device came home by a move, by a fault, or lies there still).
+   6. (X177b) the model the scheduler is judged by: its own memory, the moves' costs, the two engines, read copies and
+      mapped reads, the entry `where` (part_model).
    Run by `make check-vec`. */
 #define _GNU_SOURCE
 #include <signal.h>
@@ -261,6 +263,102 @@ static void part_word(void) {
   printf("vec_sim_test: the word: moves, faults, home, discards, resident memory and arenas given back counted; under threads %d moves to the device, each counted once\n", in);
 }
 
+/* (X177b) 6. the model the scheduler is judged by: its own memory (memory.total) with the least recently touched granule sent
+   home first, the moves' own costs, the two engines of the modelled clock, read copies and mapped reads, the entry
+   `where`.  The record's rates make a granule of 64 KiB 1 ms by a prefetch to the device, 2 ms by one home, 4 ms by the
+   device's faults behind 0.5 ms, 5 ms by host faults, 8 ms by the device's own eviction, 0.5 ms read mapped; a prefetch's
+   fixed part 0.1 ms, a launch's 1 ms; no rate of work (a launch's work counts nothing).  The figures below are worked out
+   by hand from those rates */
+static char mlines[8][600]; static int nmlines;
+static void keep_mline(const char *l) { if (nmlines < 8) snprintf(mlines[nmlines++], sizeof mlines[0], "%s", l); }
+static double model_number(pa_vec_device *d, const char *what) {   /* a number behind `what` in the sim's report */
+  nmlines = 0; pa_vec_sim_backend.report(d, keep_mline);
+  for (int i = 0; i < nmlines; i++) { char *p = strstr(mlines[i], what); if (p) return atof(p + strlen(what)); }
+  return -1;
+}
+static int near(double a, double b) { return a > b - 1e-9 && a < b + 1e-9; }
+static void neg_launch(pa_vec_device *d, double *a, double *r, int64_t n) {   /* r[i] = -a[i] on the device, waited for */
+  pa_vec_launch l = { .skeleton = PA_VEC_MAP1, .kind = PA_VEC_REAL, .op = 11, .checks = 0, .a = a, .r = r, .from = 0, .to = n, .failed = -1 };
+  CHECK(pa_vec_sim_backend.launch(d, &l) == PA_VEC_OK && pa_vec_sim_backend.wait(d, 10, &l) == PA_VEC_OK && l.failed < 0, "a launch of %lld elements", (long long)n);
+}
+static void part_model(void) {
+  pa_vec_device d[1]; int found = 0;
+  pa_vec_sim_backend.attach(record("model.rec", "pa68 device record 1\n[device]\nname = model\nmemory.kinds = M0,M2\nmemory.total = 256K\n"
+    "shared.granule = 64K\nshared.zero = yes\nrate.launch_lat = 0.001\nshared.move_in_bw = 6.5536e7\nshared.move_out_bw = 3.2768e7\n"
+    "shared.move_lat = 0.0001\nshared.fault_in_bw = 1.6384e7\nshared.fault_lat = 0.0005\nshared.fault_out_bw = 1.31072e7\n"
+    "shared.thrash_bw = 8.192e6\nshared.mapped_bw = 1.31072e8\nshared.dup_invalidate = 0.0001\n"), d, 1, &found);
+  CHECK(found == 1, "the model's record: %d devices", found);
+  if (found != 1) return;
+  const size_t G = 64 << 10; const int64_t E = (int64_t)(G / 8);   /* a granule, and the reals in one */
+  unsigned char *m = pa_vec_sim_backend.shared_map(&d[0], 16 * G);
+  CHECK(m != NULL, "an arena of 16 granules");
+  if (!m) return;
+  double *x = (double *)m;
+  for (int64_t k = 0; k < 16 * E; k++) x[k] = (double)k;
+  /* the two engines: granules 0 and 1 prefetched (1 ms each behind 0.1 ms: the move engine ends at 2.1 ms); a launch reads them
+     and writes granules 2 and 3, which come by faults (0.5 ms and 4 ms each, behind the launch's 1 ms: 9.5 ms), starting when
+     its granules are there, at 2.1 ms: the compute engine ends at 11.6 ms; granules 2 and 3 home by a prefetch (2 ms each and
+     0.1 ms), behind the launch that wrote them: the move engine ends at 15.7 ms, the device's time */
+  pa_vec_sim_backend.prefetch(&d[0], m, 2 * G, 1);
+  neg_launch(&d[0], x, x + 2 * E, 2 * E);
+  pa_vec_sim_backend.prefetch(&d[0], m + 2 * G, 2 * G, 0);
+  pa_vec_sim_backend.wait(&d[0], 10, NULL);
+  double moving = model_number(&d[0], "engines "), computing = model_number(&d[0], " s moving, "), modelled = model_number(&d[0], "modelled time ");
+  CHECK(near(moving, 0.0157) && near(computing, 0.0116) && near(modelled, 0.0157), "two engines: moving %.6g s (0.0157), computing %.6g s (0.0116), the device %.6g s (0.0157)",
+        moving, computing, modelled);
+  CHECK(x[2 * E + 5] == -5.0 && x[3 * E + E - 1] == -(double)(2 * E - 1), "the launch's values: %g %g", x[2 * E + 5], x[3 * E + E - 1]);
+  unsigned char map[16];
+  CHECK(pa_vec_sim_backend.where(&d[0], m, 16 * G, map) == PA_VEC_OK && map[0] == 1 && map[1] == 1 && map[2] == 0 && map[3] == 0 && map[4] == 0,
+        "where: %d %d %d %d %d", map[0], map[1], map[2], map[3], map[4]);
+  /* its own memory, four granules: granules 4 to 7 prefetched; 0 and 1 lie there, so 6 and 7 send 0 and 1 home (touched least
+     recently): two evictions of its own (8 ms each); four granules in (4 ms) and 0.1 ms: 20.1 ms more on the move engine */
+  pa_vec_sim_backend.prefetch(&d[0], m + 4 * G, 4 * G, 1);
+  pa_vec_sim_backend.wait(&d[0], 10, NULL);
+  CHECK(pa_vec_sim_backend.where(&d[0], m, 16 * G, map) == PA_VEC_OK && !map[0] && !map[1] && map[4] && map[5] && map[6] && map[7],
+        "the device's own eviction took the least recently touched: %d %d %d %d %d %d", map[0], map[1], map[4], map[5], map[6], map[7]);
+  CHECK(near(model_number(&d[0], "its own evictions "), 2) && near(model_number(&d[0], "engines "), 0.0358),
+        "two evictions of its own (%g), the move engine at %.6g s (0.0358)", model_number(&d[0], "its own evictions "), model_number(&d[0], "engines "));
+  /* a read copy: granule 8 advised read-mostly and read by a launch that writes granule 9 (two faults in, two evictions of its
+     own: 4 and 5 go); the host reads granule 8 without a fault and writes it with one, which drops the copy */
+  CHECK(pa_vec_sim_backend.advise(&d[0], m + 8 * G, G, PA_VEC_ADV_READ_MOSTLY) == PA_VEC_OK, "advice given");
+  neg_launch(&d[0], x + 8 * E, x + 9 * E, E);
+  volatile double *vx = x;
+  faults_seen = 0;
+  double r8 = vx[8 * E + 3];
+  CHECK(r8 == (double)(8 * E + 3) && faults_seen == 0, "a host read of a read copy: %g, %ld faults", r8, faults_seen);
+  vx[8 * E + 3] = 7.0;
+  CHECK(faults_seen == 1 && vx[8 * E + 3] == 7.0 && near(model_number(&d[0], "dropped by host writes "), 1) && near(model_number(&d[0], "read copies "), 1),
+        "a host write to a read copy: %ld faults, copies %g, dropped %g", faults_seen, model_number(&d[0], "read copies "), model_number(&d[0], "dropped by host writes "));
+  CHECK(pa_vec_sim_backend.where(&d[0], m + 8 * G, G, map) == PA_VEC_OK && map[0] == 0, "the dropped copy lies at home");
+  CHECK(near(model_number(&d[0], "its own evictions "), 4), "two more evictions of its own: %g", model_number(&d[0], "its own evictions "));
+  /* mapped: granule 10 read where it lies by a launch that writes granule 11: no move for it, 64 KiB read mapped */
+  CHECK(pa_vec_sim_backend.advise(&d[0], m + 10 * G, G, PA_VEC_ADV_MAPPED) == PA_VEC_OK, "advice given");
+  double before = model_number(&d[0], "moves to the device ");
+  neg_launch(&d[0], x + 10 * E, x + 11 * E, E);
+  CHECK(near(model_number(&d[0], "mapped reads "), 65536) && near(model_number(&d[0], "moves to the device ") - before, 1),
+        "a mapped read: %g bytes, %g moves", model_number(&d[0], "mapped reads "), model_number(&d[0], "moves to the device ") - before);
+  CHECK(pa_vec_sim_backend.where(&d[0], m + 10 * G, 2 * G, map) == PA_VEC_OK && map[0] == 0 && map[1] == 1, "the mapped granule stays at home");
+  CHECK(pa_vec_sim_backend.advise(&d[0], m + 10 * G, G, PA_VEC_ADV_MAPPED | PA_VEC_ADV_UNSET) == PA_VEC_OK, "advice withdrawn");
+  neg_launch(&d[0], x + 10 * E, x + 12 * E, E);
+  CHECK(pa_vec_sim_backend.where(&d[0], m + 10 * G, G, map) == PA_VEC_OK && map[0] == 1, "withdrawn, the granule moves");
+  CHECK(x[11 * E] == -(double)(10 * E) && x[12 * E + 1] == -(double)(10 * E + 1), "the values: %g %g", x[11 * E], x[12 * E + 1]);
+  /* (the review of X177b+c, F2) a read copy whose advice is withdrawn is dropped: granule 14 advised read-mostly and read by a
+     launch that writes granule 15 is a read copy; withdrawn, it lies at home (no move) and the host writes it without a fault */
+  CHECK(pa_vec_sim_backend.advise(&d[0], m + 14 * G, G, PA_VEC_ADV_READ_MOSTLY) == PA_VEC_OK, "advice given");
+  neg_launch(&d[0], x + 14 * E, x + 15 * E, E);
+  CHECK(pa_vec_sim_backend.where(&d[0], m + 14 * G, G, map) == PA_VEC_OK && map[0] == 1, "a read copy lies on the device too");
+  CHECK(pa_vec_sim_backend.advise(&d[0], m + 14 * G, G, PA_VEC_ADV_READ_MOSTLY | PA_VEC_ADV_UNSET) == PA_VEC_OK, "advice withdrawn");
+  CHECK(pa_vec_sim_backend.where(&d[0], m + 14 * G, G, map) == PA_VEC_OK && map[0] == 0, "the advice withdrawn, the read copy is dropped");
+  faults_seen = 0;
+  vx[14 * E + 1] = 3.0;
+  CHECK(faults_seen == 0 && vx[14 * E + 1] == 3.0 && x[15 * E + 2] == -(double)(14 * E + 2), "a host write behind it: %ld faults, the values %g %g",
+        faults_seen, vx[14 * E + 1], x[15 * E + 2]);
+  CHECK(pa_vec_sim_backend.where(&d[0], (void *)&found, 8, map) == PA_VEC_REFUSED, "where of memory that is no arena's: refused");
+  pa_vec_sim_backend.home(&d[0]);
+  pa_vec_sim_backend.shared_unmap(&d[0], m, 16 * G); pa_vec_sim_backend.detach(&d[0]);
+  printf("vec_sim_test: the model: two engines, its own memory sending home the least recently touched, read copies and mapped reads, where\n");
+}
+
 int main(void) {
   snprintf(dir, sizeof dir, "%s/vec_sim_test.XXXXXX", getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp");
   if (!mkdtemp(dir)) { perror("mkdtemp"); return 2; }
@@ -269,6 +367,7 @@ int main(void) {
   part_shared();
   part_residency();
   part_word();
+  part_model();
   char cmd[600]; snprintf(cmd, sizeof cmd, "rm -r '%s'", dir); if (system(cmd) != 0) printf("vec_sim_test: %s was not removed\n", dir);
   if (failures) { printf("vec_sim_test: %d FAILURES\n", failures); return 1; }
   printf("vec_sim_test ok\n");

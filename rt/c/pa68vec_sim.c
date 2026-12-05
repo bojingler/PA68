@@ -35,6 +35,7 @@
 #include <sys/mman.h>
 #include <stddef.h>
 #include <math.h>
+#include <stdarg.h>
 #include <time.h>
 #include <unistd.h>
 #include "pa68vec.h"
@@ -46,12 +47,16 @@
 #define SIM_ON_DEVICE 1
 #define SIM_MOVING 2      /* (X172d) its protection is being changed: wait */
 #define SIM_LOST 3        /* (X172d) it lay on a device that is lost: its values are gone (protected; a host access ends the program) */
+#define SIM_DUP 4         /* (X177b) a read copy: it lies on the device and the host has it too (the program's view read-only) */
 /* (X172d) the granules of shared memory that lie on a device now: the runtime's word (pa68par.c), which every program has;
    pa68devices and the sim's own test link no runtime and take this one */
 __attribute__((weak)) _Atomic int32_t pa_vec_away = 0;
 
-typedef struct { unsigned char *prog, *dev; size_t bytes; int fd; _Atomic int alive; _Atomic(unsigned char *) where; } sim_arena;
-typedef struct sim_job { int kind; void *dst; const void *src; size_t n; pa_vec_launch *l; struct sim_job *next; } sim_job;   /* kind 1 copy, 2 prefetch in, 3 prefetch out, 4 a launch, 5 a launch that does not end */
+/* (X177b) beside where a granule lies: the device's last touch of it (its own eviction takes the least), when the move that
+   brought it there ends and when the last launch that used it ends (the two engines of the modelled clock), its advice */
+typedef struct { unsigned char *prog, *dev; size_t bytes; int fd; _Atomic int alive; _Atomic(unsigned char *) where;
+                 uint64_t *last; double *ready, *used; unsigned char *advice; } sim_arena;
+typedef struct sim_job { int kind; void *dst; const void *src; size_t n; pa_vec_launch *l; struct sim_job *next; } sim_job;   /* kind 1 copy to the device, 6 a copy home, 2 prefetch in, 3 prefetch out, 4 a launch, 5 a launch that does not end */
 typedef struct {
   pa_vec_device *rec;           /* (the first word: the layer moves records and says so here) */
   _Atomic int used;             /* 0 free, 2 being made, 1 in use: a slot is free again behind a detach with no arena left */
@@ -61,14 +66,27 @@ typedef struct {
   long map_fail, alloc_fail, copy_fail;
   int b64_none, flush, div_approx, sleeps;   /* (X172d) how it computes: binary32 for binary64, denormals flushed, division by a reciprocal; time slept */
   long launch_fail, lost_at, late;           /* (X172d) faults injected at the k-th launch */
+  long lost_at_move; _Atomic long move_calls;   /* (X177b) the device lost at the k-th move to it */
+  int lost_exact;                               /* (X177c) its `lost` answers exactly (else -1: the scheduler's belief decides) */
+  _Atomic int lose_asked;                       /* (the review of X177b+c, F4) a loss asked for at a move or a launch: a job of the queue */
+  _Atomic int lose_done;                        /* the loss has taken what lay on the device (lost is set as it begins) */
+  int where_off;                                /* sim.where = no: it answers no `where` (the scheduler's belief alone) */
   double busy_s;                             /* (X172d) every launch takes so long more, behind its work */
   double lat, fault_in_bw, fault_lat, bw, rate64, rate_int, rate_conv;   /* (X172d) its rates, for the modelled time */
   _Atomic int lost;                          /* (X172d) the device is gone */
   int64_t shared_limit, mapped, dev_used;
   _Atomic long maps, map_calls, unmaps, fills, discards, allocs, alloc_calls, copies, copy_calls, moves_in, moves_out, faults;
   _Atomic long launches, launch_calls, declined_launches;   /* (X172d) */
-  double clock;                                             /* (X172d) the modelled time of its work, seconds (its thread's) */
+  double clock;                                             /* (X172d) the modelled time of its work, seconds (its thread's): since X177b the later end of its engines */
   _Atomic int64_t bytes_in, bytes_out;
+  /* (X177b) the moves' own rates, its own memory, the two engines and the host's clock (host faults, read copies dropped) */
+  double move_in_bw, move_out_bw, move_lat, fault_out_bw, thrash_bw, mapped_bw, dup_inval, copy_in_bw, copy_out_bw;
+  _Atomic int64_t on_device;                                /* bytes of granules on the device (read copies too) */
+  _Atomic uint64_t touch;
+  double clock_move, clock_compute, last_copy_end, last_launch_end;
+  _Atomic int64_t host_clock_ns;                            /* (the fault handler adds to it: an integer) */
+  _Atomic long prefetches_in, prefetches_out, thrash_moves, dup_copies, dup_invalidations, launch_faults;
+  _Atomic int64_t thrash_bytes, mapped_bytes;
   sim_arena arenas[SIM_ARENAS]; _Atomic int narenas;
   pthread_t thread; int started; pthread_mutex_t mu; pthread_cond_t cv, idle; sim_job *head, *tail; int busy, stop;
 } sim_dev;
@@ -138,11 +156,19 @@ static int sim_attach(const char *file, pa_vec_device *out, int max, int *found)
     s->sleeps = pa_vec_get_bool(t, "sim.sleep", 0);
     s->launch_fail = (long)pa_vec_get_number(t, "sim.launch_fail", 0);
     s->lost_at = (long)pa_vec_get_number(t, "sim.lost_at", 0);
+    s->lost_at_move = (long)pa_vec_get_number(t, "sim.lost_at_move", 0);   /* (X177b) */
+    s->lost_exact = pa_vec_get_bool(t, "sim.lost_exact", 1);
+    s->where_off = !pa_vec_get_bool(t, "sim.where", 1);
     s->late = (long)pa_vec_get_number(t, "sim.late", 0);
     s->busy_s = pa_vec_get_number(t, "sim.busy", 0);
     s->lat = pa_vec_get_number(t, "rate.launch_lat", 0); s->bw = pa_vec_get_number(t, "rate.device_bw", 0);
     s->fault_in_bw = pa_vec_get_number(t, "shared.fault_in_bw", 0); s->fault_lat = pa_vec_get_number(t, "shared.fault_lat", 0);
     s->rate64 = pa_vec_get_number(t, "rate.binary64", 0); s->rate_int = pa_vec_get_number(t, "rate.int64", 0); s->rate_conv = pa_vec_get_number(t, "rate.conversion", 0);
+    s->move_in_bw = pa_vec_get_number(t, "shared.move_in_bw", 0); s->move_out_bw = pa_vec_get_number(t, "shared.move_out_bw", 0);   /* (X177b) */
+    s->move_lat = pa_vec_get_number(t, "shared.move_lat", 0); s->fault_out_bw = pa_vec_get_number(t, "shared.fault_out_bw", 0);
+    s->thrash_bw = pa_vec_get_number(t, "shared.thrash_bw", 0); s->mapped_bw = pa_vec_get_number(t, "shared.mapped_bw", 0);
+    s->dup_inval = pa_vec_get_number(t, "shared.dup_invalidate", 0);
+    s->copy_in_bw = pa_vec_get_number(t, "rate.copy_in_bw", 0); s->copy_out_bw = pa_vec_get_number(t, "rate.copy_out_bw", 0);
     (*found)++;
     atomic_store(&s->used, 1);
     if (strcmp(pa_vec_get_text(t, "sim.attach", "ok"), "fail") == 0) { d->set_aside = 1; snprintf(d->why, sizeof d->why, "the attach failed (its record's sim.attach)"); continue; }
@@ -188,16 +214,20 @@ static void *sim_shared_map(pa_vec_device *d, size_t bytes) {
   unsigned char *prog = mmap(at, bytes, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_FIXED, fd, 0);
   unsigned char *dev = mmap(NULL, bytes, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
   size_t ng = (bytes + (size_t)s->granule - 1) / (size_t)s->granule;
-  unsigned char *where = calloc(ng, 1);
-  if (prog == MAP_FAILED || dev == MAP_FAILED || where == NULL) {
+  unsigned char *where = calloc(ng, 1), *advice = calloc(ng, 1);
+  uint64_t *last = calloc(ng, sizeof *last); double *ready = calloc(ng, sizeof *ready), *used = calloc(ng, sizeof *used);
+  if (prog == MAP_FAILED || dev == MAP_FAILED || !where || !advice || !last || !ready || !used) {
     if (prog != MAP_FAILED) munmap(prog, bytes);
     if (dev != MAP_FAILED) munmap(dev, bytes);
-    free(where); close(fd);
+    free(where); free(advice); free(last); free(ready); free(used); close(fd);
     pthread_mutex_unlock(&s->mu); return NULL;
   }
   if (!s->zero) memset(dev, 0x5c, bytes);   /* fresh shared memory that is not zero (shared.zero = no, sim.zero = no) */
-  if (s->resident) { memset(where, SIM_ON_DEVICE, ng); atomic_fetch_add(&pa_vec_away, (int32_t)ng); mprotect(prog, bytes, PROT_NONE); }   /* sim.resident = device: it lies on the device */
-  sim_arena *ar = &s->arenas[i]; ar->prog = prog; ar->dev = dev; ar->bytes = bytes; ar->fd = fd; atomic_store(&ar->where, where); atomic_store(&ar->alive, 1);
+  if (s->resident) { memset(where, SIM_ON_DEVICE, ng); atomic_fetch_add(&pa_vec_away, (int32_t)ng); atomic_fetch_add(&s->on_device, (int64_t)ng * s->granule); mprotect(prog, bytes, PROT_NONE); }   /* sim.resident = device: it lies on the device */
+  sim_arena *ar = &s->arenas[i]; ar->prog = prog; ar->dev = dev; ar->bytes = bytes; ar->fd = fd;
+  free(ar->last); free(ar->ready); free(ar->used); free(ar->advice);   /* (a slot taken again: what its arena had) */
+  ar->last = last; ar->ready = ready; ar->used = used; ar->advice = advice;
+  atomic_store(&ar->where, where); atomic_store(&ar->alive, 1);
   if (i == n) atomic_store(&s->narenas, i + 1);   /* (the fields are written before the slot is alive or counted: arena_at reads without the lock) */
   s->mapped += (int64_t)bytes; atomic_fetch_add(&s->maps, 1);
   pthread_mutex_unlock(&s->mu);
@@ -214,10 +244,10 @@ static int sim_shared_unmap(pa_vec_device *d, void *p, size_t bytes) {
       atomic_store(&r->alive, 0);
       size_t ng = (bytes + (size_t)s->granule - 1) / (size_t)s->granule; int32_t away = 0;
       unsigned char *w = atomic_exchange(&r->where, NULL);
-      for (size_t g = 0; g < ng && w; g++) away += w[g] == SIM_ON_DEVICE;   /* (the collector gives back an arena nothing is in: no granule moves) */
-      atomic_fetch_sub(&pa_vec_away, away);
+      for (size_t g = 0; g < ng && w; g++) away += w[g] == SIM_ON_DEVICE || w[g] == SIM_DUP;   /* (the collector gives back an arena nothing is in: no granule moves) */
+      atomic_fetch_sub(&pa_vec_away, away); atomic_fetch_sub(&s->on_device, (int64_t)away * s->granule);
       munmap(r->prog, bytes); munmap(r->dev, bytes); close(r->fd);
-      free(w);
+      free(w);   /* (X177b: the granules' other tables are kept until the slot is taken again: the device's thread may still read them) */
       s->mapped -= (int64_t)bytes; atomic_fetch_add(&s->unmaps, 1);
       pthread_mutex_unlock(&s->mu); return PA_VEC_OK;
     }
@@ -231,10 +261,14 @@ static void sim_fill(pa_vec_device *d, void *p, int byte, size_t n) {
   if (!r || s->rec != d) return;
   memset(r->dev + ((unsigned char *)p - r->prog), byte, n); atomic_fetch_add(&s->fills, 1);
 }
-/* (X172d) the granule g of an arena from the state `from` to `to` (the host or the device), its pages protected or opened
-   between: 1 where it was in `from` and is moved now, 0 where it was in another state (a granule being moved is waited
-   for).  No lock and no allocation: the fault handler calls it */
-static int shift(sim_arena *r, size_t gran, size_t g, unsigned char from, unsigned char to) {
+/* (X172d) the granule g of an arena from the state `from` to `to`, its pages protected or opened between: 1 where it was in
+   `from` and is moved now, 0 where it was in another state (a granule being moved is waited for).  No lock and no
+   allocation: the fault handler calls it.  (X177b) The program's view is open on the host, read-only for a read copy,
+   closed on the device and for a lost granule; a granule on the device or a read copy counts in pa_vec_away and in the
+   device's resident bytes */
+static int away_state(unsigned char st) { return st == SIM_ON_DEVICE || st == SIM_DUP; }
+static int shift(sim_dev *s, sim_arena *r, size_t g, unsigned char from, unsigned char to) {
+  size_t gran = (size_t)s->granule;
   unsigned char *w = atomic_load(&r->where); if (!w) return 0;
   for (;;) {
     unsigned char e = from;
@@ -243,20 +277,55 @@ static int shift(sim_arena *r, size_t gran, size_t g, unsigned char from, unsign
     __builtin_ia32_pause();
   }
   size_t off = g * gran, len = off + gran > r->bytes ? r->bytes - off : gran;
-  if (to == SIM_ON_DEVICE) atomic_fetch_add(&pa_vec_away, 1);   /* (counted before the pages are protected: a word that says 0 never hides one) */
-  mprotect(r->prog + off, len, to == SIM_HOST ? PROT_READ | PROT_WRITE : PROT_NONE);
+  if (away_state(to) && !away_state(from)) { atomic_fetch_add(&pa_vec_away, 1); atomic_fetch_add(&s->on_device, (int64_t)gran); }   /* (counted before the pages are protected: a word that says 0 never hides one) */
+  mprotect(r->prog + off, len, to == SIM_HOST ? PROT_READ | PROT_WRITE : to == SIM_DUP ? PROT_READ : PROT_NONE);
   __atomic_store_n(&w[g], to, __ATOMIC_RELEASE);
-  if (from == SIM_ON_DEVICE) atomic_fetch_sub(&pa_vec_away, 1);
+  if (away_state(from) && !away_state(to)) { atomic_fetch_sub(&pa_vec_away, 1); atomic_fetch_sub(&s->on_device, (int64_t)gran); }
   return 1;
 }
-/* the granules from g0 to g1 (exclusive) of an arena: brought home (the program's view open again), counted or not */
+static size_t glen(sim_dev *s, sim_arena *r, size_t g) { size_t gran = (size_t)s->granule, off = g * gran; return off + gran > r->bytes ? r->bytes - off : gran; }
+/* the granules from g0 to g1 (exclusive) of an arena: brought home (the program's view open again), counted or not; a read
+   copy is dropped (the host has the granule), never counted as a move */
 static void home(sim_dev *s, sim_arena *r, size_t g0, size_t g1, int counted) {
-  size_t gran = (size_t)s->granule;
-  for (size_t g = g0; g < g1; g++)
-    if (shift(r, gran, g, SIM_ON_DEVICE, SIM_HOST) && counted) {
-      size_t off = g * gran, len = off + gran > r->bytes ? r->bytes - off : gran;
-      atomic_fetch_add(&s->moves_out, 1); atomic_fetch_add(&s->bytes_out, (int64_t)len);
+  for (size_t g = g0; g < g1; g++) {
+    if (shift(s, r, g, SIM_ON_DEVICE, SIM_HOST) && counted) { atomic_fetch_add(&s->moves_out, 1); atomic_fetch_add(&s->bytes_out, (int64_t)glen(s, r, g)); }
+    shift(s, r, g, SIM_DUP, SIM_HOST);
+  }
+}
+/* (X177b) the modelled time: a job of `dt` seconds on the move or the compute engine, starting no sooner than `after`; the
+   device's time is the later end of the two; sim.sleep sleeps what it adds.  The device's thread only */
+static double engine(sim_dev *s, int move, double after, double dt) {
+  double before = s->clock_move > s->clock_compute ? s->clock_move : s->clock_compute;
+  double *c = move ? &s->clock_move : &s->clock_compute;
+  double start = *c > after ? *c : after, end = start + dt; *c = end;
+  double now = s->clock_move > s->clock_compute ? s->clock_move : s->clock_compute;
+  s->clock = now;
+  if (s->sleeps && now > before) { double t = now - before; struct timespec ts = { (time_t)t, (long)((t - (double)(time_t)t) * 1e9) }; nanosleep(&ts, NULL); }
+  return end;
+}
+static double per(double bytes, double bw) { return bw > 0 ? bytes / bw : 0.0; }
+/* (X177b) room for `need` more bytes on the device: what it touched least recently goes home first (the driver's own eviction,
+   counted at thrash_bw; a read copy is dropped); 0 where nothing is left to send.  The device's thread only, under the
+   device's lock (no arena is made or given back meanwhile) */
+static int64_t make_room(sim_dev *s, int64_t need, int64_t *thrashed) {
+  pthread_mutex_lock(&s->mu);
+  int64_t left = 1;
+  while (atomic_load(&s->on_device) + need > s->total) {
+    sim_arena *best = NULL; size_t bg = 0; uint64_t bl = UINT64_MAX; int n = atomic_load(&s->narenas);
+    for (int i = 0; i < n; i++) {
+      sim_arena *r = &s->arenas[i]; unsigned char *w = atomic_load(&r->where);
+      if (!atomic_load(&r->alive) || !w) continue;
+      size_t ng = (r->bytes + (size_t)s->granule - 1) / (size_t)s->granule;
+      for (size_t g = 0; g < ng; g++) if (away_state(__atomic_load_n(&w[g], __ATOMIC_ACQUIRE)) && r->last[g] < bl) { bl = r->last[g]; best = r; bg = g; }
     }
+    if (!best) { left = 0; break; }
+    if (shift(s, best, bg, SIM_ON_DEVICE, SIM_HOST)) {
+      int64_t len = (int64_t)glen(s, best, bg); *thrashed += len;
+      atomic_fetch_add(&s->thrash_moves, 1); atomic_fetch_add(&s->thrash_bytes, len);
+    } else shift(s, best, bg, SIM_DUP, SIM_HOST);
+  }
+  pthread_mutex_unlock(&s->mu);
+  return left;
 }
 /* entry 6: the contents of a freed block are not needed: the sim writes a pattern over them through the device's view (as
    a device may lose them: a layer that discarded a block still in use is seen by its values; review of X172c, F9), and
@@ -268,7 +337,7 @@ static void sim_discard(pa_vec_device *d, void *p, size_t n) {
   if (off + n <= r->bytes) memset(r->dev + off, 0x5d, n);
   size_t g0 = (off + gran - 1) / gran, g1 = (off + n) / gran;
   if (g1 > g0) home(s, r, g0, g1, 0);
-  for (size_t g = g0; g < g1; g++) shift(r, gran, g, SIM_LOST, SIM_HOST);   /* (X172d) what a lost device held of a freed block */
+  for (size_t g = g0; g < g1; g++) shift(s, r, g, SIM_LOST, SIM_HOST);   /* (X172d) what a lost device held of a freed block */
   atomic_fetch_add(&s->discards, 1);
 }
 /* entry 7, 8: memory of its own */
@@ -288,7 +357,7 @@ static void sim_dev_free(pa_vec_device *d, void *p) {
   free(b);
 }
 /* the device's queue */
-static int enqueue(sim_dev *s, int kind, void *dst, const void *src, size_t n) {
+static int enqueue(sim_dev *s, int kind, void *dst, const void *src, size_t n) {   /* (the queue is the device's one ordered stream) */
   sim_job *j = malloc(sizeof *j); if (!j) return PA_VEC_REFUSED;
   j->kind = kind; j->dst = dst; j->src = src; j->n = n; j->l = (pa_vec_launch *)dst; j->next = NULL;
   pthread_mutex_lock(&s->mu);
@@ -299,18 +368,51 @@ static int enqueue(sim_dev *s, int kind, void *dst, const void *src, size_t n) {
 }
 static void run_launch(sim_dev *s, pa_vec_launch *l);   /* (X172d) below */
 static void run_job(sim_dev *s, sim_job *j) {
-  if (j->kind == 1) { memcpy(j->dst, j->src, j->n); atomic_fetch_add(&s->copies, 1); return; }
+  if (j->kind == 1 || j->kind == 6) {   /* (X177b) a copy: on the move engine, home behind the last launch */
+    memcpy(j->dst, j->src, j->n); atomic_fetch_add(&s->copies, 1);
+    double end = engine(s, 1, j->kind == 6 ? s->last_launch_end : 0.0, per((double)j->n, j->kind == 6 ? s->copy_out_bw : s->copy_in_bw));
+    if (j->kind == 1) s->last_copy_end = end;
+    return;
+  }
   if (j->kind == 4) { run_launch(s, j->l); return; }
   sim_dev *o; sim_arena *r = arena_at(j->dst, &o);
   if (!r || o != s) return;
   size_t gran = (size_t)s->granule, off = (size_t)((unsigned char *)j->dst - r->prog);
   size_t g0 = off / gran, g1 = (off + j->n + gran - 1) / gran;
-  if (j->kind == 3) { home(s, r, g0, g1, 1); return; }
-  for (size_t g = g0; g < g1; g++)
-    if (shift(r, gran, g, SIM_HOST, SIM_ON_DEVICE)) {
-      size_t goff = g * gran, len = goff + gran > r->bytes ? r->bytes - goff : gran;
-      atomic_fetch_add(&s->moves_in, 1); atomic_fetch_add(&s->bytes_in, (int64_t)len);
+  int64_t moved = 0, thrashed = 0;
+  if (j->kind == 3) {   /* (X177b) a prefetch home: behind the launches that used the granules */
+    double after = 0; int64_t on = 0; unsigned char *wh = atomic_load(&r->where);
+    for (size_t g = g0; g < g1; g++) {
+      if (r->used[g] > after) after = r->used[g];
+      if (wh && __atomic_load_n(&wh[g], __ATOMIC_ACQUIRE) == SIM_ON_DEVICE) on += (int64_t)glen(s, r, g);
     }
+    /* (the second review of X177b+c) under sim.sleep the move takes its time before the granules are the host's: a host that
+       touches them without waiting for the move faults them, so a layer that does not wait for its moves home is seen */
+    if (s->sleeps) engine(s, 1, after, s->move_lat + per((double)on, s->move_out_bw));
+    for (size_t g = g0; g < g1; g++) {
+      if (shift(s, r, g, SIM_ON_DEVICE, SIM_HOST)) { int64_t len = (int64_t)glen(s, r, g); moved += len; atomic_fetch_add(&s->moves_out, 1); atomic_fetch_add(&s->bytes_out, len); }
+      else shift(s, r, g, SIM_DUP, SIM_HOST);   /* (a read copy is dropped: no move) */
+    }
+    atomic_fetch_add(&s->prefetches_out, 1);
+    if (!s->sleeps) engine(s, 1, after, s->move_lat + per((double)moved, s->move_out_bw));
+    return;
+  }
+  if (atomic_load(&s->lost)) return;   /* (a prefetch queued before the device was lost: nothing comes to it) */
+  for (size_t g = g0; g < g1; g++) {   /* a prefetch to the device: a read copy where the granule's advice is read-mostly */
+    unsigned char to = (r->advice[g] & PA_VEC_ADV_READ_MOSTLY) ? SIM_DUP : SIM_ON_DEVICE;
+    unsigned char *w = atomic_load(&r->where);
+    if (__atomic_load_n(&w[g], __ATOMIC_ACQUIRE) != SIM_HOST) { r->last[g] = atomic_fetch_add(&s->touch, 1) + 1; continue; }
+    make_room(s, (int64_t)gran, &thrashed);
+    if (shift(s, r, g, SIM_HOST, to)) {
+      int64_t len = (int64_t)glen(s, r, g); moved += len;
+      atomic_fetch_add(&s->moves_in, 1); atomic_fetch_add(&s->bytes_in, len);
+      if (to == SIM_DUP) atomic_fetch_add(&s->dup_copies, 1);
+    }
+    r->last[g] = atomic_fetch_add(&s->touch, 1) + 1;
+  }
+  atomic_fetch_add(&s->prefetches_in, 1);
+  double end = engine(s, 1, 0.0, s->move_lat + per((double)moved, s->move_in_bw) + per((double)thrashed, s->thrash_bw));
+  for (size_t g = g0; g < g1; g++) r->ready[g] = end;
 }
 /* ---- (X172d) the kernels.  Where the record makes the device exact, x170's (rt/c/pa68simd.c: they yield what the library's
    loop yields, and decline where it would or might fail: a result that is not finite under the real check, a NaN, an
@@ -388,24 +490,46 @@ static int restricted_real(const sim_dev *s, int op, int checks, const double *a
   return 1;
 }
 /* what a launch does on the device: the moves of the granules it touches (counted, modelled), the work, the modelled time */
-static void *device_view(sim_dev *s, const void *p, size_t n, int64_t *moved) {   /* the device's address of program memory, moving it there */
+typedef struct { int64_t moved, mapped, thrashed; double after; } sim_touch;   /* (X177b) a launch's account of its granules */
+static void *device_view(sim_dev *s, const void *p, size_t n, int writes, sim_touch *t) {   /* the device's address of program memory, moving it there */
   sim_dev *o; sim_arena *r = arena_at(p, &o);
   if (!r || o != s || n == 0) return (void *)p;   /* a buffer of its own (M0), or memory of the host the device reaches (unified) */
   size_t gran = (size_t)s->granule, off = (size_t)((const unsigned char *)p - r->prog);
-  for (size_t g = off / gran; g < (off + n + gran - 1) / gran; g++)
-    if (shift(r, gran, g, SIM_HOST, SIM_ON_DEVICE)) {
-      size_t goff = g * gran, len = goff + gran > r->bytes ? r->bytes - goff : gran;
-      atomic_fetch_add(&s->moves_in, 1); atomic_fetch_add(&s->bytes_in, (int64_t)len); *moved += (int64_t)len;
+  unsigned char *w = atomic_load(&r->where);
+  for (size_t g = off / gran; g < (off + n + gran - 1) / gran; g++) {
+    /* (X177b) where it lies: a read copy that the device writes becomes the device's (the host's copy is dropped); a
+       granule on the host that the device only reads and that is advised mapped is read where it lies; a granule on the
+       host comes to the device (a read copy where it is advised read-mostly and only read), room made first */
+    unsigned char st = w ? __atomic_load_n(&w[g], __ATOMIC_ACQUIRE) : SIM_HOST;
+    int64_t len = (int64_t)glen(s, r, g);
+    if (st == SIM_DUP && writes) shift(s, r, g, SIM_DUP, SIM_ON_DEVICE);
+    else if (st == SIM_HOST && !writes && (r->advice[g] & PA_VEC_ADV_MAPPED)) { t->mapped += len; atomic_fetch_add(&s->mapped_bytes, len); }
+    else if (st == SIM_HOST) {
+      unsigned char to = !writes && (r->advice[g] & PA_VEC_ADV_READ_MOSTLY) ? SIM_DUP : SIM_ON_DEVICE;
+      make_room(s, (int64_t)gran, &t->thrashed);
+      if (shift(s, r, g, SIM_HOST, to)) {
+        atomic_fetch_add(&s->moves_in, 1); atomic_fetch_add(&s->bytes_in, len); t->moved += len; atomic_fetch_add(&s->launch_faults, 1);
+        if (to == SIM_DUP) atomic_fetch_add(&s->dup_copies, 1);
+      }
     }
+    if (r->ready[g] > t->after) t->after = r->ready[g];
+    r->last[g] = atomic_fetch_add(&s->touch, 1) + 1;
+  }
   return r->dev + off;
+}
+static void mark_used(sim_dev *s, const void *p, size_t n, double end) {   /* (X177b) the granules a launch used, until its end */
+  sim_dev *o; sim_arena *r = arena_at(p, &o);
+  if (!r || o != s || n == 0) return;
+  size_t gran = (size_t)s->granule, off = (size_t)((const unsigned char *)p - r->prog);
+  for (size_t g = off / gran; g < (off + n + gran - 1) / gran; g++) r->used[g] = end;
 }
 static void run_launch(sim_dev *s, pa_vec_launch *l) {
   size_t n = (size_t)(l->to - l->from), es = 8;
-  int64_t moved = 0;
+  sim_touch tc = { 0, 0, 0, 0.0 };
   int two = l->skeleton == PA_VEC_MAP2, sum = l->skeleton == PA_VEC_TREE_SUM;
-  const char *a = device_view(s, (const char *)l->a + l->from * es, n * es, &moved);
-  const char *b = two ? device_view(s, (const char *)l->b + l->from * es, n * es, &moved) : NULL;
-  char *r = device_view(s, sum ? (char *)l->r : (char *)l->r + l->from * es, sum ? es : n * es, &moved);
+  const char *a = device_view(s, (const char *)l->a + l->from * es, n * es, 0, &tc);
+  const char *b = two ? device_view(s, (const char *)l->b + l->from * es, n * es, 0, &tc) : NULL;
+  char *r = device_view(s, sum ? (char *)l->r : (char *)l->r + l->from * es, sum ? es : n * es, 1, &tc);
   /* exact where the record makes this work exact: binary64 kept, denormals kept, a quotient correctly rounded where it
      divides (a sum does not; an integer widened is never below the normal range); integral work always */
   int divides = l->kind == PA_VEC_REAL && (l->op == 4 || l->op == 9);
@@ -438,17 +562,24 @@ static void run_launch(sim_dev *s, pa_vec_launch *l) {
   }
   if (!ok) { l->failed = l->from; atomic_fetch_add(&s->declined_launches, 1); }
   else if (l->out) { memcpy(l->out, l->out_src, l->out_n); atomic_fetch_add(&s->copies, 1); }   /* (review of X172d, F2) the result's copy home is the launch's own last step */
-  /* the modelled time: the moves at fault_in_bw behind one fault's latency, the work at the device's bandwidth or rate */
+  /* the modelled time: the moves at fault_in_bw behind one fault's latency, the work at the device's bandwidth or rate;
+     (X177b) the driver's own evictions at thrash_bw, the granules read where they lie at mapped_bw, a result copied home
+     at copy_out_bw, on the compute engine behind the moves of its granules and the copies queued before it */
   double rate = l->kind == PA_VEC_REAL ? s->rate64 : l->kind == PA_VEC_INT ? s->rate_int : s->rate_conv;
-  double per = (two ? 24.0 : sum ? 8.0 : 16.0), work = (double)n * fmax(s->bw > 0 ? per / s->bw : 0.0, rate > 0 ? 1.0 / rate : 0.0);
-  double t = s->lat + work + (moved > 0 ? s->fault_lat + (s->fault_in_bw > 0 ? (double)moved / s->fault_in_bw : 0.0) : 0.0);
-  s->clock += t;
-  if (s->sleeps && t > 0) { struct timespec ts = { (time_t)t, (long)((t - (double)(time_t)t) * 1e9) }; nanosleep(&ts, NULL); }
+  double bytes_each = (two ? 24.0 : sum ? 8.0 : 16.0), work = (double)n * fmax(s->bw > 0 ? bytes_each / s->bw : 0.0, rate > 0 ? 1.0 / rate : 0.0);
+  double t = s->lat + work + (tc.moved > 0 ? s->fault_lat + per((double)tc.moved, s->fault_in_bw) : 0.0) + per((double)tc.thrashed, s->thrash_bw)
+             + per((double)tc.mapped, s->mapped_bw) + (l->out ? per((double)l->out_n, s->copy_out_bw) : 0.0);
+  double after = tc.after > s->last_copy_end ? tc.after : s->last_copy_end;
+  double end = engine(s, 0, after, t); s->last_launch_end = end;
+  mark_used(s, (const char *)l->a + l->from * es, n * es, end);
+  if (two) mark_used(s, (const char *)l->b + l->from * es, n * es, end);
+  mark_used(s, sum ? (char *)l->r : (char *)l->r + l->from * es, sum ? es : n * es, end);
   /* sim.busy: the launch takes that long more, behind its work: what the device wrote lies in memory while the host waits
      (a layer that holds no root for its result loses it to a collection meanwhile) */
   if (s->busy_s > 0) { struct timespec ts = { (time_t)s->busy_s, (long)((s->busy_s - (double)(time_t)s->busy_s) * 1e9) }; nanosleep(&ts, NULL); }
   atomic_fetch_add(&s->launches, 1);
 }
+static void lose(sim_dev *s);   /* (below: the loss) */
 static void *sim_thread(void *arg) {
   sim_dev *s = arg;
   pthread_mutex_lock(&s->mu);
@@ -457,9 +588,15 @@ static void *sim_thread(void *arg) {
     if (!s->head && s->stop) break;
     sim_job *j = s->head; s->head = j->next; if (!s->head) s->tail = NULL; s->busy = 1;
     if (j->kind == 4 || j->kind == 5) __atomic_store_n(&j->l->state, 1, __ATOMIC_RELEASE);   /* (X172d) running */
-    if (j->kind == 5) {   /* (X172d) sim.late: it ends with the device's thread, having done nothing */
-      while (!s->stop) pthread_cond_wait(&s->cv, &s->mu);
-      __atomic_store_n(&j->l->state, 2, __ATOMIC_RELEASE); free(j); s->busy = 0; pthread_cond_broadcast(&s->idle); continue;
+    if (j->kind == 5) {   /* (X172d) sim.late: it ends with the device's thread, having done nothing; (the review of X177b+c, F4) a loss
+                             asked for ends it unended: its wait sees the loss */
+      while (!s->stop && !atomic_load(&s->lose_asked)) pthread_cond_wait(&s->cv, &s->mu);
+      if (s->stop) __atomic_store_n(&j->l->state, 2, __ATOMIC_RELEASE);
+      free(j); s->busy = 0; pthread_cond_broadcast(&s->idle); continue;
+    }
+    if (j->kind == 7) {   /* (F4) the loss, behind what was queued before it */
+      pthread_mutex_unlock(&s->mu); lose(s); pthread_mutex_lock(&s->mu);
+      free(j); s->busy = 0; pthread_cond_broadcast(&s->idle); continue;
     }
     pthread_mutex_unlock(&s->mu);
     run_job(s, j);
@@ -473,12 +610,21 @@ static void *sim_thread(void *arg) {
 }
 /* entry 9: a copy between the host and the device's own memory, queued */
 static int sim_copy(pa_vec_device *d, void *dst, const void *src, size_t n, int to_device) {
-  sim_dev *s = sim_of(d); long call = atomic_fetch_add(&s->copy_calls, 1) + 1; (void)to_device;
+  sim_dev *s = sim_of(d); long call = atomic_fetch_add(&s->copy_calls, 1) + 1;
   if (s->copy_fail && call == s->copy_fail) return PA_VEC_BROKEN;
-  return enqueue(s, 1, dst, src, n);
+  return enqueue(s, to_device ? 1 : 6, dst, src, n);
 }
-/* entry 10: a move of shared memory to the device or home, queued */
-static int sim_prefetch(pa_vec_device *d, void *p, size_t n, int to_device) { return enqueue(sim_of(d), to_device ? 2 : 3, p, NULL, n); }
+/* entry 10: a move of shared memory to the device or home, queued; (X177b) a lost device takes none; the device is lost at
+   the k-th move to it (sim.lost_at_move), after what was queued before it has run */
+static int sim_wait(pa_vec_device *d, double limit, pa_vec_launch *l);
+static void lose(sim_dev *s);
+static void ask_lose(sim_dev *s);
+static int sim_prefetch(pa_vec_device *d, void *p, size_t n, int to_device) {
+  sim_dev *s = sim_of(d);
+  if (atomic_load(&s->lost) || atomic_load(&s->lose_asked)) return PA_VEC_LOST;
+  if (to_device && s->lost_at_move && atomic_fetch_add(&s->move_calls, 1) + 1 == s->lost_at_move) { ask_lose(s); return PA_VEC_LOST; }
+  return enqueue(s, to_device ? 2 : 3, p, NULL, n);
+}
 /* entry 12: what was queued has run */
 static int sim_wait(pa_vec_device *d, double limit, pa_vec_launch *l) {
   sim_dev *s = sim_of(d); int late = 0;
@@ -496,6 +642,15 @@ static int sim_wait(pa_vec_device *d, double limit, pa_vec_launch *l) {
 }
 /* (X172d) entry 11: a launch, queued; the injected faults at the k-th: refused by a broken device, the device lost with what
    it holds (every granule on it), a launch that does not end */
+/* the sim's own lines where the scheduler logs */
+void (*pa_vec_sim_say)(const char *line);
+static void sim_say(const char *fmt, ...) {
+  if (!pa_vec_sim_say) return;
+  char b[1400]; va_list ap; va_start(ap, fmt); int k = snprintf(b, sizeof b, "pa68 sim: ");
+  k += vsnprintf(b + k, sizeof b - (size_t)k, fmt, ap); va_end(ap);
+  if (k > (int)sizeof b - 2) k = (int)sizeof b - 2;
+  b[k] = '\n'; b[k + 1] = 0; pa_vec_sim_say(b);
+}
 static void lose(sim_dev *s) {
   int na = atomic_load(&s->narenas); size_t gran = (size_t)s->granule;
   atomic_store(&s->lost, 1);
@@ -503,14 +658,33 @@ static void lose(sim_dev *s) {
     sim_arena *r = &s->arenas[i];
     if (!atomic_load(&r->alive) || !atomic_load(&r->where)) continue;
     size_t ng = (r->bytes + gran - 1) / gran;
-    for (size_t g = 0; g < ng; g++) if (shift(r, gran, g, SIM_ON_DEVICE, SIM_LOST)) memset(r->dev + g * gran, 0x6c, g * gran + gran > r->bytes ? r->bytes - g * gran : gran);
+    char list[1200]; size_t o = 0; list[0] = 0;   /* (F9) what the loss took, granule by granule: the checker's exact state */
+    for (size_t g = 0; g < ng; g++) {
+      if (shift(s, r, g, SIM_ON_DEVICE, SIM_LOST)) {
+        memset(r->dev + g * gran, 0x6c, g * gran + gran > r->bytes ? r->bytes - g * gran : gran);
+        o += (size_t)snprintf(list + o, sizeof list - o, "%s%zu", o ? "," : "", g);
+        if (o > sizeof list - 40) { sim_say("lose base=%#lx lost=%s", (unsigned long)(uintptr_t)r->prog, list); o = 0; list[0] = 0; }
+      }
+      shift(s, r, g, SIM_DUP, SIM_HOST);   /* (X177b) a read copy: the host has the granule */
+    }
+    if (o) sim_say("lose base=%#lx lost=%s", (unsigned long)(uintptr_t)r->prog, list);
   }
+  sim_say("lost");
+  pthread_mutex_lock(&s->mu); atomic_store(&s->lose_done, 1); pthread_cond_broadcast(&s->idle); pthread_mutex_unlock(&s->mu);
+}
+/* (the review of X177b+c, F4) the loss asked for at the k-th move or launch: a job behind what was queued before it, so that
+   nothing waits at the call (the scheduler's lock may be held there); a launch that does not end (sim.late) ends unended
+   when a loss is asked for, so that the queue reaches the loss */
+static void ask_lose(sim_dev *s) {
+  atomic_store(&s->lose_asked, 1);
+  if (enqueue(s, 7, NULL, NULL, 0) != PA_VEC_OK) lose(s);
+  pthread_mutex_lock(&s->mu); pthread_cond_broadcast(&s->cv); pthread_mutex_unlock(&s->mu);
 }
 static int sim_launch(pa_vec_device *d, pa_vec_launch *l) {
   sim_dev *s = sim_of(d); long call = atomic_fetch_add(&s->launch_calls, 1) + 1;
-  if (atomic_load(&s->lost)) return PA_VEC_LOST;
+  if (atomic_load(&s->lost) || atomic_load(&s->lose_asked)) return PA_VEC_LOST;
   if (s->launch_fail && call == s->launch_fail) return PA_VEC_BROKEN;
-  if (s->lost_at && call == s->lost_at) { lose(s); return PA_VEC_LOST; }
+  if (s->lost_at && call == s->lost_at) { ask_lose(s); return PA_VEC_LOST; }   /* (X177b: behind what was queued before it) */
   if (s->late && call == s->late) return enqueue(s, 5, l, NULL, 0);
   return enqueue(s, 4, l, NULL, 0);
 }
@@ -521,13 +695,18 @@ static int64_t sim_resident(pa_vec_device *d, const void *p, size_t n) {
   unsigned char *w = atomic_load(&r->where); if (!w) return 0;
   size_t gran = (size_t)s->granule, off = (size_t)((const unsigned char *)p - r->prog); int64_t on = 0;
   for (size_t g = off / gran; g < (off + n + gran - 1) / gran && g * gran < r->bytes; g++)
-    if (__atomic_load_n(&w[g], __ATOMIC_ACQUIRE) == SIM_ON_DEVICE) on += (int64_t)gran;
+    if (away_state(__atomic_load_n(&w[g], __ATOMIC_ACQUIRE))) on += (int64_t)gran;
   return on > (int64_t)n ? (int64_t)n : on;
 }
 /* (X172d) entry 17: behind a collection after the loss: a granule the lost device held that no block in use overlaps is the
    host's again (it holds the pattern the loss wrote); 1 where a block in use lost its values */
 static int sim_lost(pa_vec_device *d, int (*live)(const void *p, size_t n)) {
-  sim_dev *s = sim_of(d); int na = atomic_load(&s->narenas), dead = 0; size_t gran = (size_t)s->granule;
+  sim_dev *s = sim_of(d);
+  pthread_mutex_lock(&s->mu);   /* (F4) a loss asked for has run (a late launch ahead of it has ended: the wait is bounded) */
+  while ((atomic_load(&s->lose_asked) || atomic_load(&s->lost)) && !atomic_load(&s->lose_done)) pthread_cond_wait(&s->idle, &s->mu);
+  pthread_mutex_unlock(&s->mu);
+  int na = atomic_load(&s->narenas), dead = 0; size_t gran = (size_t)s->granule;
+  if (!s->lost_exact) return -1;   /* (X177c: sim.lost_exact = no, as a backend that cannot tell) */
   for (int i = 0; i < na; i++) {
     sim_arena *r = &s->arenas[i]; unsigned char *w = atomic_load(&r->where);
     if (!atomic_load(&r->alive) || !w) continue;
@@ -535,7 +714,7 @@ static int sim_lost(pa_vec_device *d, int (*live)(const void *p, size_t n)) {
     for (size_t g = 0; g < ng; g++) {
       if (__atomic_load_n(&w[g], __ATOMIC_ACQUIRE) != SIM_LOST) continue;
       size_t len = g * gran + gran > r->bytes ? r->bytes - g * gran : gran;
-      if (live(r->prog + g * gran, len)) dead = 1; else shift(r, gran, g, SIM_LOST, SIM_HOST);
+      if (live(r->prog + g * gran, len)) dead = 1; else shift(s, r, g, SIM_LOST, SIM_HOST);
     }
   }
   return dead;
@@ -550,7 +729,13 @@ static int sim_fault(void *address) {
   /* only the sim protects its arenas: a fault inside one is the sim's.  Where another thread brought the granule home
      between the access and this look (or was moving it: shift waits), the page is open again and the instruction simply
      runs again */
-  if (shift(r, gran, g, SIM_ON_DEVICE, SIM_HOST)) { atomic_fetch_add(&s->faults, 1); atomic_fetch_add(&s->bytes_out, (int64_t)len); }
+  if (shift(s, r, g, SIM_ON_DEVICE, SIM_HOST)) {
+    atomic_fetch_add(&s->faults, 1); atomic_fetch_add(&s->bytes_out, (int64_t)len);
+    if (s->fault_out_bw > 0) atomic_fetch_add(&s->host_clock_ns, (int64_t)((double)len / s->fault_out_bw * 1e9));   /* (X177b) */
+  } else if (shift(s, r, g, SIM_DUP, SIM_HOST)) {   /* (X177b) a write to a read copy (a read takes nothing): the copy is dropped */
+    atomic_fetch_add(&s->dup_invalidations, 1);
+    atomic_fetch_add(&s->host_clock_ns, (int64_t)(s->dup_inval * (double)((len + 4095) / 4096) * 1e9));
+  }
   unsigned char *w = atomic_load(&r->where);
   return w && __atomic_load_n(&w[g], __ATOMIC_ACQUIRE) == SIM_LOST ? 2 : 1;   /* (X172d) a granule of a lost device: its values are gone */
 }
@@ -580,13 +765,52 @@ static void sim_report(pa_vec_device *d, void (*say)(const char *line)) {
     sim_arena *r = &s->arenas[i]; unsigned char *w = atomic_load(&r->where);
     if (!atomic_load(&r->alive) || !w) continue;
     size_t ng = (r->bytes + (size_t)s->granule - 1) / (size_t)s->granule;
-    for (size_t g = 0; g < ng; g++) away += w[g] == SIM_ON_DEVICE;
+    for (size_t g = 0; g < ng; g++) away += away_state(w[g]);
   }
   snprintf(b, sizeof b, "pa68 vec:   sim: moves to the device %ld (%lld bytes), home %ld, host faults %ld (%lld bytes home); granules on the device %ld; buffers %ld, copies %ld",
            atomic_load(&s->moves_in), (long long)atomic_load(&s->bytes_in), atomic_load(&s->moves_out), atomic_load(&s->faults),
            (long long)atomic_load(&s->bytes_out), away, atomic_load(&s->allocs), atomic_load(&s->copies)); say(b);
   snprintf(b, sizeof b, "pa68 vec:   sim: launches %ld (%ld with an element it would not give), modelled time %.6g s%s",
            atomic_load(&s->launches), atomic_load(&s->declined_launches), s->clock, atomic_load(&s->lost) ? "; lost" : ""); say(b);
+  snprintf(b, sizeof b, "pa68 vec:   sim: prefetches %ld in, %ld home; launches' faults %ld; its own evictions %ld (%lld bytes); read copies %ld, dropped by host writes %ld; "
+           "mapped reads %lld bytes; engines %.6g s moving, %.6g s computing; the host's faults %.6g s",
+           atomic_load(&s->prefetches_in), atomic_load(&s->prefetches_out), atomic_load(&s->launch_faults), atomic_load(&s->thrash_moves), (long long)atomic_load(&s->thrash_bytes),
+           atomic_load(&s->dup_copies), atomic_load(&s->dup_invalidations), (long long)atomic_load(&s->mapped_bytes), s->clock_move, s->clock_compute,
+           (double)atomic_load(&s->host_clock_ns) * 1e-9); say(b);
+}
+/* (X177b) entry 18: where each granule of [p, p + n) lies, exact */
+static void sim_say(const char *fmt, ...);
+static int sim_where(pa_vec_device *d, const void *p, size_t n, unsigned char *map) {
+  sim_dev *s = sim_of(d), *o; sim_arena *r = arena_at(p, &o);
+  if (r && o == s && s->where_off) { sim_say("where refused base=%#lx", (unsigned long)(uintptr_t)p); return PA_VEC_REFUSED; }   /* (sim.where = no) */
+  if (!r || o != s) return PA_VEC_REFUSED;
+  unsigned char *w = atomic_load(&r->where); if (!w) return PA_VEC_REFUSED;
+  size_t gran = (size_t)s->granule, off = (size_t)((const unsigned char *)p - r->prog), k = 0;
+  char text[300];   /* (the review of X177b+c, F9) the answer in the log, as the sim's own line: the checker's input */
+  for (size_t g = off / gran; g < (off + n + gran - 1) / gran && g * gran < r->bytes; g++, k++) {
+    unsigned char st = __atomic_load_n(&w[g], __ATOMIC_ACQUIRE);
+    map[k] = away_state(st) || st == SIM_LOST;   /* (a granule a lost device took lies there: what the belief of a loss asks) */
+    if (k < sizeof text - 2) text[k] = (char)('0' + map[k]);
+  }
+  text[k < sizeof text - 1 ? k : sizeof text - 1] = 0;
+  sim_say("where base=%#lx granules=%zu map=%s", (unsigned long)(uintptr_t)p, k, text);
+  return PA_VEC_OK;
+}
+/* (X177b) entry 19: advice on the granules of [p, p + n), set or (PA_VEC_ADV_UNSET) withdrawn; taken at the next move */
+static int sim_advise(pa_vec_device *d, void *p, size_t n, int advice) {
+  sim_dev *s = sim_of(d), *o; sim_arena *r = arena_at(p, &o);
+  if (!r || o != s) return PA_VEC_REFUSED;
+  size_t gran = (size_t)s->granule, off = (size_t)((unsigned char *)p - r->prog);
+  unsigned char bits = (unsigned char)(advice & 0xff);
+  size_t g0 = off / gran, g = g0;
+  for (; g < (off + n + gran - 1) / gran && g * gran < r->bytes; g++) {
+    r->advice[g] = (advice & PA_VEC_ADV_UNSET) ? (unsigned char)(r->advice[g] & ~bits) : (unsigned char)(r->advice[g] | bits);
+    if ((advice & PA_VEC_ADV_UNSET) && (bits & PA_VEC_ADV_READ_MOSTLY)) shift(s, r, g, SIM_DUP, SIM_HOST);   /* (F2) the read copies collapse: the host keeps its own */
+  }
+  /* (the second review of X177b+c, N2) the advice in the log, as the sim's own line: the checker judges by it that a read copy
+     is believed only where the advice is in force */
+  sim_say("advise base=%#lx granules=%zu bits=%u unset=%d", (unsigned long)(uintptr_t)(r->prog + g0 * gran), g - g0, (unsigned)bits, (advice & PA_VEC_ADV_UNSET) != 0);
+  return PA_VEC_OK;
 }
 /* entry 2 (pa68devices only, in a child of the program): what the device does, found by trying it.  `found` gets the
    facts with the state verified; a capability that does not behave as announced is recorded as it behaves */
@@ -649,4 +873,5 @@ static int sim_verify(pa_vec_device *d, pa_vec_record *found, double limit) {
 const pa_vec_backend pa_vec_sim_backend = {
   "sim", sim_attach, sim_verify, sim_shared_map, sim_shared_unmap, sim_fill, sim_discard, sim_dev_alloc, sim_dev_free,
   sim_copy, sim_prefetch, sim_wait, sim_fault, sim_detach, sim_report, sim_home, sim_launch, sim_resident, sim_lost,
+  .where = sim_where, .advise = sim_advise,
 };

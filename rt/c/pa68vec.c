@@ -75,6 +75,9 @@ static char notes[24][240]; static int nnotes;  /* what the layer has to say (th
 /* (X172d) the offer's settings, the host's rates, and what the layer holds during a computation (a root of the collector,
    a row of four words for each thread that offers) */
 static int offload;                                   /* 0 model, 1 always, 2 never */
+static int plan_driver;                               /* (X177b) PA68_VEC_TUNE=plan=driver: a computation is launched whole, also beyond the
+                                                         budget, and its moves are left to the device (the driver alone: the baseline of
+                                                         the scheduler's cost checks) */
 static double margin = 1.5, launch_limit = 10.0;
 static pa_vec_record host_rates; static int have_host;
 static char host_from[400];                           /* (X176c) where the host's rates came from, for the report */
@@ -744,7 +747,7 @@ static int64_t offer_on(int slot, int kind, int op, int skeleton, int checks, co
     if (!exact_for(d, kind, op)) continue;
     int ra = reach(i, a), rb = b ? reach(i, b) : 1, rr = shared_domain[i] ? 1 : d->unified ? 1 : (d->kinds & PA_VEC_M0) ? 2 : 0;
     if (!ra || !rb || !rr) { if (why < O_UNREACHABLE) why = O_UNREACHABLE; continue; }
-    if ((int64_t)(bytes * (b ? 2 : 1) + rbytes) > d->budget) { if (why < O_BUDGET) why = O_BUDGET; continue; }
+    if (!plan_driver && (int64_t)(bytes * (b ? 2 : 1) + rbytes) > d->budget) { if (why < O_BUDGET) why = O_BUDGET; continue; }
     double t = device_time(i, kind, skeleton, n, a, ra, b, rb, rr);
     if (offload == 0 && t < 0) { if (why < O_UNKNOWN) why = O_UNKNOWN; continue; }
     if (best < 0 || (t >= 0 && (tb < 0 || t < tb))) { best = i; tb = t; best_ra = ra; best_rb = rb; best_rr = rr; }
@@ -900,8 +903,8 @@ static void report(void) {
     snprintf(b, sizeof b, "pa68 vec: collections while an offer waited: %ld; asked for by a domain over its budgets: %ld",
              atomic_load(&waited_collections), atomic_load(&over_budget)); say(b);
   }
-  snprintf(b, sizeof b, "pa68 vec: the offer's settings: offload=%s, margin %g, launch_limit %g s, the host's rates %s", offload == 0 ? "model" : offload == 1 ? "always" : "never",
-           margin, launch_limit, host_from[0] ? host_from : have_host ? "from the record's [host] section" : "not known"); say(b);
+  snprintf(b, sizeof b, "pa68 vec: the offer's settings: offload=%s, margin %g, launch_limit %g s, the host's rates %s%s", offload == 0 ? "model" : offload == 1 ? "always" : "never",
+           margin, launch_limit, host_from[0] ? host_from : have_host ? "from the record's [host] section" : "not known", plan_driver ? ", plan=driver" : ""); say(b);
   const char *which[3] = { "domain 1", "shared", "domain 1 (refused by the shared domain)" };
   for (int k = 0; k < ncounts; k++) for (int w = 0; w < 3; w++) if (counts[k].blocks[w]) {
     const char *at = pa_pos_hook ? pa_pos_hook(counts[k].site->node) : NULL;
@@ -967,6 +970,8 @@ static void tune(const char *t) {
       else if (!strcmp(b, "offload=model")) offload = 0;   /* (X172d) */
       else if (!strcmp(b, "offload=always")) offload = 1;
       else if (!strcmp(b, "offload=never")) offload = 2;
+      else if (!strcmp(b, "plan=model")) plan_driver = 0;   /* (X177b) */
+      else if (!strcmp(b, "plan=driver")) plan_driver = 1;
       else if (!strncmp(b, "margin=", 7) && atof(b + 7) > 0) margin = atof(b + 7);
       else if (!strncmp(b, "launch_limit=", 13) && atof(b + 13) > 0) launch_limit = atof(b + 13);
       else note("PA68_VEC_TUNE: %s is no item of this release; it is ignored", b, NULL);

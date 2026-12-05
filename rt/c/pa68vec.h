@@ -192,12 +192,26 @@ typedef struct pa_vec_backend {
   void (*home)(pa_vec_device *d);                                          /* (X172d) every granule that lies on the device, home now */
   int (*launch)(pa_vec_device *d, pa_vec_launch *l);                       /* (X172d) queued; the result and l->failed are there behind a wait that yields OK */
   int64_t (*resident)(pa_vec_device *d, const void *p, size_t n);          /* (X172d) the bytes of [p, p + n) that lie on the device (the cost model's belief) */
-  int (*lost)(pa_vec_device *d, int (*live)(const void *p, size_t n));     /* (X172d) behind a collection after a loss: what the lost device held and no
+  int (*lost)(pa_vec_device *d, int (*live)(const void *p, size_t n));     /* (X172d; -1 since X177c: it cannot tell, the scheduler's belief decides) behind a collection after a loss: what the lost device held and no
                                                                               block in use overlaps is the host's again (a pattern); 1 where a block in use lost its values */
   const char *(*why_none)(void);                                           /* (X176b) optional: why the library gave no device (the report) */
+  /* (X177b; plan/x177_design.md 7) optional, null or PA_VEC_REFUSED where the backend has none: the scheduler keeps its
+     belief, or moves instead of advising */
+  int (*where)(pa_vec_device *d, const void *p, size_t n, unsigned char *map);   /* a byte a granule of [p, p + n): 1 where it lies on the device (a read copy too) */
+  int (*advise)(pa_vec_device *d, void *p, size_t n, int advice);               /* PA_VEC_ADV_..., with PA_VEC_ADV_UNSET or'ed to withdraw it */
 } pa_vec_backend;
+/* (X177b) advice on shared memory: read-mostly (the device reads a read copy; nobody writes the block), mapped (the device
+   reads the granules where they lie, without moving them), the device preferred (not given before device code writes
+   names, V7) */
+#define PA_VEC_ADV_READ_MOSTLY 1
+#define PA_VEC_ADV_MAPPED 2
+#define PA_VEC_ADV_PREFER_DEVICE 4
+#define PA_VEC_ADV_UNSET 0x100
 
 extern const pa_vec_backend pa_vec_sim_backend;
+/* (X177b) the sim's own lines (its answers to `where`, what a loss took) where the scheduler logs (PA68_VEC_VERBOSE=2): a
+   line each, "pa68 sim: ..."; null where nothing logs */
+extern void (*pa_vec_sim_say)(const char *line);
 extern const pa_vec_backend pa_vec_opencl_backend;   /* (X176a) pa68vec_opencl.c */
 extern const pa_vec_backend pa_vec_cuda_backend;     /* (X176b) pa68vec_cuda.c */
 /* (X176a) the verification and the measurement of a real device through the backend's own entries (pa68vecverify.c):
