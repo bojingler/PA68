@@ -1,0 +1,2 @@
+ACCESS POSTFOUND (print ((whole (found_value, 0), newline)))
+ACCESS POSTFAIL (print ((whole (fail_value, 0), newline)))

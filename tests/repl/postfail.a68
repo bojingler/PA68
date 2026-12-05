@@ -1,0 +1,9 @@
+COMMENT postfail - a module whose postlude fails at the session's end (tests/repl/session_postlude_fails.in): told as an
+  input's failure is, the postludes behind it not elaborated, the session's status 0 (X184) COMMENT
+MODULE POSTFAIL =
+DEF
+  PUB INT fail_value = 0;
+  SKIP
+POSTLUDE
+  print (("postfail postlude", newline)); print ((1 OVER fail_value, newline))
+FED

@@ -358,7 +358,23 @@ BEGIN
       IF NOT ok OF base THEN terminate (2) FI;
       { (X183) the preludes are one compilation: their own pragmats apply, and the inputs begin with the checks that result }
       apply_pragmats (nodes OF (p OF base), symbols OF (p OF base), checks); initial_checks := check_bits; VOID (jit_init (check_bits));
-      IF run_native (p OF base, t OF base, u OF base, 1) /= 0 THEN write_stderr ("pa68i: the preludes failed" + newline_char); terminate (2) FI;
+      IF run_native (p OF base, t OF base, u OF base, 1) /= 0 THEN write_stderr ("pa68i: the preludes failed" + newline_char); terminate (2)
+      ELIF NOT ran_through THEN write_stderr ("pa68i: the preludes did not run to their end" + newline_char); terminate (2)   { (X184) a stop or a fin in them }
+      FI;
+      kept_units := UPB units OF (p OF base) - 1; kept_checks := last_checks[1 : kept_units]
+    FI
+  FI;
+  { (X184) the interpreting session elaborates the preludes before the first prompt too, as the compiled one does in its
+    attempt 0, where a prelude is given that is not of the standard environment (whose own elaboration shows nothing) }
+  IF NOT native AND file = "" THEN
+    BOOL given := FALSE; FOR q TO np DO IF NOT standard_units[q] THEN given := TRUE FI OD;
+    IF given THEN
+      Compiled base = compile ("", 0, every_diagnostic);
+      IF NOT ok OF base THEN terminate (2) FI;
+      INT status = run (p OF base, t OF base, u OF base, 1, ("pa68i"));
+      IF status /= 0 THEN write_stderr ("pa68i: the preludes failed" + newline_char); terminate (2)
+      ELIF NOT ran_through THEN write_stderr ("pa68i: the preludes did not run to their end" + newline_char); terminate (2)
+      FI;
       kept_units := UPB units OF (p OF base) - 1; kept_checks := last_checks[1 : kept_units]
     FI
   FI;
@@ -437,5 +453,13 @@ BEGIN
     FI
   OD;
   write_stdout (newline_char);
+  { (X184) the end of the standard input is the session's normal end: it revokes the modules the session elaborated,
+    newest first (their postludes, each in the environ of its elaboration), as a particular program's end revokes what it
+    invoked.  One more compilation of the session, run as an input is: a postlude that fails is told as an input's
+    failure is, and the session's status stays 0.  Only where a module of the session has a postlude }
+  IF session_has_postludes THEN
+    session_revokes := TRUE; Compiled last = compile ("", 0, every_diagnostic); session_revokes := FALSE;
+    IF ok OF last THEN VOID (run (p OF last, t OF last, u OF last, kept_units + 1, ("pa68i"))) FI
+  FI;
   terminate (0)
 END

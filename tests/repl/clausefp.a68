@@ -1,0 +1,9 @@
+COMMENT clausefp - a module given to tests/repl/failed_clause_labels.in and found_clause_labels.in with --prelude: an input
+  accesses it around a clause with a label, and its postlude shows where the session's end revokes it (X184) COMMENT
+MODULE CLAUSEFP =
+DEF
+  PUB INT fv = 4;
+  print (("clausefp elaborated", newline))
+POSTLUDE
+  print (("clausefp postlude", newline))
+FED

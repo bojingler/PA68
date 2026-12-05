@@ -1,0 +1,5 @@
+INT x := 1
+x := 1 OVER 0 POSTLUDE ([] INT (1, 2))[3]
+x := 2 POSTLUDE print (("never", newline))
+SKIP POSTLUDE x := 3
+whole (x, 0)

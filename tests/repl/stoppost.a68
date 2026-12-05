@@ -1,0 +1,11 @@
+COMMENT stoppost - a module found for an input of tests/repl/session_end_fin.in: its postlude jumps to stop, which at the
+  session's end ends the revocation, as at a program's end (D70; X184) COMMENT
+MODULE STOPPOST =
+DEF
+  PUB INT stv = 3;
+  print (("stoppost elaborated", newline))
+POSTLUDE
+  print (("stoppost postlude", newline));
+  GOTO stop;
+  print (("stoppost not here", newline))
+FED

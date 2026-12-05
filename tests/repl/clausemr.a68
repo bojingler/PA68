@@ -1,0 +1,14 @@
+COMMENT clausemr - a module found for an input of tests/repl/found_clause_labels.in: its prelude reads the given file to its
+  end, where an event routine of a dropped input jumps to a label of a clause of that input (F-scope: the module's
+  elaboration is cut, and the input with it) (X184) COMMENT
+MODULE CLAUSEMR =
+ACCESS CLAUSEGF
+DEF
+  print (("clausemr before", newline));
+  CHAR c;
+  get (cgf, (c, c, c));
+  print (("clausemr after", newline));
+  PUB INT mrv = 1
+POSTLUDE
+  print (("clausemr postlude", newline))
+FED

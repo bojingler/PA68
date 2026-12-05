@@ -1,0 +1,15 @@
+COMMENT clausegf - a module given to tests/repl/found_clause_labels.in with --prelude: a file over a string, which an input
+  gives an event routine that jumps to a label of a clause of the input, a module found for a later input reads in its
+  prelude, and this module's postlude reads at the session's end (X184) COMMENT
+MODULE CLAUSEGF =
+DEF
+  PUB FILE cgf;
+  STRING cgs := "ab";
+  associate (cgf, cgs);
+  SKIP
+POSTLUDE
+  print (("clausegf postlude", newline));
+  CHAR c;
+  get (cgf, (c, c, c));
+  print (("clausegf after", newline))
+FED

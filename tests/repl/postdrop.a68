@@ -1,0 +1,10 @@
+COMMENT postdrop - a module found for an input that fails after its own module began (tests/repl/session_postludes.in):
+  the session keeps it and revokes it at its end, first (X184) COMMENT
+MODULE POSTDROP =
+ACCESS POSTFOUND
+DEF
+  PUB INT drop_value = found_value + 1;
+  print (("postdrop elaborated", newline))
+POSTLUDE
+  print (("postdrop postlude ", whole (drop_value, 0), newline))
+FED

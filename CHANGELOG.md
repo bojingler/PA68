@@ -7,6 +7,14 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-05
 
+- **X184c**: the end of a session's standard input is the session's normal end and revokes the modules it elaborated,
+  newest first, as a particular program's end revokes what it invoked: the postludes of the modules given to it and of
+  those found for its inputs never ran on either engine. `GOTO stop`, `GOTO fin` and a failure end only their input; a
+  postlude that fails at the end is told as an input's failure is. And the interpreting session elaborates the modules
+  given with `--prelude` before the first prompt, as the compiled one does (it elaborated them with the first input);
+  where their elaboration does not complete, the session does not begin. A `GOTO fin` in a postlude at the end goes on
+  with the postludes left, as a program's does. An input with a `POSTLUDE`, which would be the postlude of the module
+  the session makes of it, is refused (`E-MOD-22`).
 - **X184b**: an input of a session that is an access clause is shown by what its enclosed clause yields, also where it
   applies a mode the module reveals (`ACCESS M (whole (UPB LOC R, 0))` was shown by no session engine) or an operator an
   earlier input declared; an access clause or a closed clause that yields a routine is shown by its mode, one whose last
@@ -27,7 +35,7 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   back into the prelude. An input that a stop ended was accepted, its declarations behind the stop seen; and a module
   found for an input that a stop cut was kept (the interpreting session elaborated the input with the next one): it is
   found and elaborated again now.
-- **X176e**: CUDA's backend gives the scheduler no `where` and no `advise` (`doc/vec.md`, "The CUDA backend"). Measured on
+- **X176e** `ce04207`: CUDA's backend gives the scheduler no `where` and no `advise` (`doc/vec.md`, "The CUDA backend"). Measured on
   the RTX 4090: the driver tells no residency, the host's page table tells one side only, a prefetch home keeps a
   read-mostly copy where a withdrawal drops it, and under advice a granule is split between the sides; a `where` built on
   that was wrong under advice and while moves were queued, and cost up to 2.9 times the scheduler without it. The driver

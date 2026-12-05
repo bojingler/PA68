@@ -1,0 +1,14 @@
+clausefp elaborated
+> > > input 3:1:80: error F-division-by-zero: integral division by zero in task main
+> input 3:1:66: error F-scope: a jump to a label of the prelude of a module that is no longer being elaborated in task main
+> > input 4:1:93: error F-division-by-zero: integral division by zero in task main
+> input 4:1:79: error F-scope: a jump to a label of the prelude of a module that is no longer being elaborated in task main
+> > input 5:1:92: error F-division-by-zero: integral division by zero in task main
+> input 5:1:78: error F-scope: a jump to a label of the prelude of a module that is no longer being elaborated in task main
+> > input 6:1:96: error F-division-by-zero: integral division by zero in task main
+> input 6:1:82: error F-scope: a jump to a label of the prelude of a module that is no longer being elaborated in task main
+> > input 7:1:94: error F-division-by-zero: integral division by zero in task main
+> input 7:1:65: error F-scope: a jump to a label of the prelude of a module that is no longer being elaborated in task main
+> end
+> 
+clausefp postlude

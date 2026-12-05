@@ -1,0 +1,12 @@
+COMMENT prestop - a module given to tests/repl/prelude_stops.in with --prelude: its prelude ends the run with a stop.  A
+  given module that is not elaborated to its end leaves the session nothing to begin with: it ends before its first
+  prompt, on both engines (X184) COMMENT
+MODULE PRESTOP =
+DEF
+  PUB INT pv = 1;
+  print (("prestop before", newline));
+  GOTO stop;
+  SKIP
+POSTLUDE
+  print (("prestop postlude", newline))
+FED

@@ -1,0 +1,1 @@
+--prelude tests/repl/postgiven.a68 -I tests/repl

@@ -1,0 +1,17 @@
+CHAR c
+FILE f1; STRING s1 := "ab"
+associate (f1, s1); (on logical file end (f1, (REF FILE g) BOOL: GOTO back); 1 OVER 0; back: print (("at back", newline))); SKIP
+get (f1, (c, c, c))
+FILE f2; STRING s2 := "ab"
+associate (f2, s2); FOR i TO 1 DO on logical file end (f2, (REF FILE g) BOOL: GOTO back); 1 OVER 0; back: print (("at back", newline)) OD; SKIP
+get (f2, (c, c, c))
+FILE f3; STRING s3 := "ab"
+associate (f3, s3); IF TRUE THEN on logical file end (f3, (REF FILE g) BOOL: GOTO back); 1 OVER 0; back: print (("at back", newline)) FI; SKIP
+get (f3, (c, c, c))
+FILE f4; STRING s4 := "ab"
+associate (f4, s4); ACCESS CLAUSEFP (on logical file end (f4, (REF FILE g) BOOL: GOTO back); 1 OVER 0; back: print (("at back", newline))); SKIP
+get (f4, (c, c, c))
+FILE f5; STRING s5; INT cnt := 0
+associate (f5, s5); (putf (f5, ($ d, n (IF (cnt +:= 1) > 1 THEN GOTO back FI; 1) d $, 1)); 1 OVER 0; back: print (("at back", newline))); SKIP
+putf (f5, (2, 3, 4, 5)); print (("after", newline))
+print (("end", newline))

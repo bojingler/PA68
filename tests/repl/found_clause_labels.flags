@@ -1,0 +1,1 @@
+--prelude tests/repl/clausefp.a68 --prelude tests/repl/clausegf.a68 -I tests/repl

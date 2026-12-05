@@ -1,0 +1,8 @@
+clausefp elaborated
+> input 1:1:78: error F-division-by-zero: integral division by zero in task main
+> clausemr before
+input 1:1:64: error F-scope: a jump to a label of the prelude of a module that is no longer being elaborated in task main
+> x
+> 
+clausegf postlude
+input 1:1:64: error F-scope: a jump to a label of the prelude of a module that is no longer being elaborated in task main

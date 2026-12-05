@@ -1,0 +1,6 @@
+> postfound elaborated
+7
+> 0
+> 
+postfail postlude
+tests/repl/postfail.a68:8:53: error F-division-by-zero: integral division by zero in task main

@@ -1,0 +1,9 @@
+COMMENT postfound - a module found for an input of a session (tests/repl/session_postludes.in): revoked at the
+  session's end (X184) COMMENT
+MODULE POSTFOUND =
+DEF
+  PUB INT found_value = 7;
+  print (("postfound elaborated", newline))
+POSTLUDE
+  print (("postfound postlude", newline))
+FED

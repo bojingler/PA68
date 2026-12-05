@@ -7,6 +7,11 @@ COMMENT LOWER - from the analysed tree to the typed IR (doc/ir.md).  Every routi
 MODULE LOWER =
 ACCESS LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE, SCOPE, EFFECTS, IR, CABI
 DEF
+  COMMENT (X184) the end of a session: the interactive engine's last compilation, made where its standard input ends, revokes
+    the modules the session elaborated, newest first (their postludes, each over the frame of its module), as a particular
+    program's end revokes what it invoked (Companion M 3.4).  session_revokes: the driver asks for it; session_has_postludes:
+    the latest lowering of a session's compilation found a module of a unit with a postlude COMMENT
+  PUB BOOL session_revokes := FALSE, session_has_postludes := FALSE;
   PUB PROC lower = (Program p, ModeTable t, IdentResult id, CoerceResult c, ScopeResult sc, EffectsResult e) IrUnit:
   BEGIN
     [] Node nodes = nodes OF p; INT nn = UPB nodes;
@@ -305,6 +310,10 @@ DEF
     { (X184) a session's compilation (its program unit is session_program): by unit, the routine of its module }
     BOOL in_session = (UPB units OF p >= 1 | name OF (units OF p)[UPB units OF p] = session_program | FALSE);
     [1 : nm + 1] INT session_module; FOR q TO nm + 1 DO session_module[q] := 0 OD;
+    { (X184) the postlude of the module of a unit of a session is a routine, which the session's end calls; by unit, 0 for none }
+    [1 : nm + 1] INT session_postlude; FOR q TO nm + 1 DO session_postlude[q] := 0 OD;
+    session_has_postludes := FALSE;
+    BOOL session_fin := FALSE;   { (X184) a session's end notes its postludes pending, and a jump to fin goes through pa68_fin }
     [1 : nn] INT postlude_of; FOR q TO nn DO postlude_of[q] := 0 OD;   # per postlude (its serial clause): its routine #
     INT main_routine := 0;       # the routine of the particular program #
     INT pending_here := 0;       # the postludes pending at the place being lowered in the program's routine #
@@ -1817,7 +1826,7 @@ DEF
         BOOL revoking = (sym OF decls[d] > 0 | symbols[sym OF decls[d]] = "fin" | FALSE) OR stop_revoking;
         IF body_of_node[n] = 0 AND body_kind[n] = 0 THEN
           IF in_environment (all_units, of_environment, n) THEN SKIP   # (the prelude's own routine ends with the jump) #
-          ELIF revoking AND (postludes_used OR (linking AND fin_decl /= 0)) THEN prelude_call (n, fin_decl, proc_void_mode, 0)   # (it writes the books too; M3: in a packet compiled for linking always) #
+          ELIF revoking AND (postludes_used OR (linking AND fin_decl /= 0) OR session_fin) THEN prelude_call (n, fin_decl, proc_void_mode, 0)   # (it writes the books too; M3: in a packet compiled for linking always) #
           ELIF linking AND stop_decl /= 0 THEN prelude_call (n, stop_decl, proc_void_mode, 0)   # (M3) the program says whether it revokes #
           ELIF books_used THEN prelude_call (n, books_decl, proc_void_mode, 0)
           FI
@@ -2639,6 +2648,27 @@ DEF
                 FI
               FI;
               INT v = unit (n);
+              { (X184) the end of a session: the postludes of its modules, newest first, each over the frame of its module }
+              IF (k = rk_program | in_session AND session_revokes | FALSE) THEN
+                { noted pending, oldest first; then taken off and elaborated, newest first: a fin in one of them goes on with those
+                  left (pa68_fin), a stop ends the revocation, as at a program's end }
+                IF session_fin THEN
+                  FOR q TO UPB session_postlude DO
+                    INT pr = session_postlude[q];
+                    IF pr /= 0 THEN
+                      prelude_call (n, pending_decl, proc_proc_void_mode, emit (io_closure, proc_void_mode, pr, 0, 4 * depth_to (parent OF routines[pr]) + 2, n))
+                    FI
+                  OD
+                FI;
+                FOR q FROM UPB session_postlude BY -1 TO 1 DO
+                  INT pr = session_postlude[q];
+                  IF pr /= 0 THEN
+                    IF session_fin THEN prelude_call (n, taken_decl, proc_void_mode, 0) FI;
+                    INT post = emit (io_closure, proc_void_mode, pr, 0, 4 * depth_to (parent OF routines[pr]) + 2, n);
+                    VOID (emit (io_deproc, void_mode, post, 0, 0, n))
+                  FI
+                OD
+              FI;
               IF k = rk_module THEN mark_prelude (r, n, FALSE) FI;
               IF books_used AND r = main_routine THEN prelude_call (n, books_decl, proc_void_mode, 0) FI;
               VOID (emit (io_ret, 0, 0, 0, 0, n))
@@ -2755,6 +2785,18 @@ DEF
         postludes_used := stack_postludes := FALSE
       FI
     FI;
+    COMMENT (X184) a session: its end revokes as a program's end does (D70), a fin in a postlude goes on with the postludes
+      left, newest first, and a stop ends the revocation.  The end notes its postludes pending and takes each off before
+      it elaborates it, as an access clause does, and a jump to fin goes through pa68_fin in every compilation of a
+      session (the compiled session emits a module's postlude long before the end): during an input nothing is pending,
+      and it ends the input as before.  Where the standard prelude given lacks the routines, the end calls the postludes
+      as they stand and fin is a stop COMMENT
+    IF in_session THEN
+      pending_decl := prelude_decl ("pa68_postlude_pending"); taken_decl := prelude_decl ("pa68_postlude_taken");
+      fin_decl := prelude_decl ("pa68_fin");
+      session_fin := pending_decl /= 0 AND taken_decl /= 0 AND fin_decl /= 0;
+      IF session_fin THEN routine_modes FI
+    FI;
     FOR u TO UPB units DO
       INT root = root OF units[u];
       IF u = UPB units AND NOT linking THEN
@@ -2786,8 +2828,16 @@ DEF
                 IF (postlude = 0 | FALSE | kind OF nodes[postlude] /= nk_omitted) THEN
                   postlude_routine[u] := define_routine_in (outer, rk_routine, 0, postlude, proc_void_mode); postlude_of[postlude] := postlude_routine[u]
                 FI
-              ELIF in_session THEN   { (X184) a module of a session }
-                session_module[u] := outer
+              ELIF in_session THEN   { (X184) a module of a session: its postlude a routine for the session's end }
+                session_module[u] := outer;
+                INT postlude = (body = 0 | 0 | next OF nodes[body]);
+                { (a dropped input's module did not complete its elaboration: it has none.  No input has a postlude, IDENT
+                  refuses one: E-MOD-22; the rule stands here all the same, where the postludes the end calls are made) }
+                IF (postlude = 0 | FALSE | kind OF nodes[postlude] /= nk_omitted) AND NOT dropped OF units[u] THEN
+                  routine_modes;   { (PROC VOID: interned where an access clause invokes, and here) }
+                  session_postlude[u] := define_routine_in (outer, rk_routine, 0, postlude, proc_void_mode); postlude_of[postlude] := session_postlude[u];
+                  session_has_postludes := TRUE
+                FI
               FI
             FI
           FI;

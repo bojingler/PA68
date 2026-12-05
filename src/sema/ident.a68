@@ -621,7 +621,15 @@ DEF
         IF kind OF nodes[c] = nk_module_def AND (in_standard OR session_unit[u]) THEN   # (an input of a session: COMPILATION) #
           INT access = first OF nodes[c]; INT body = next OF nodes[access];
           # (X184) a dropped input sees the inputs before it; its own range is closed behind it, and nothing sees what it declares #
-          IF dropped OF units[u] THEN walk_serial (body, FALSE) ELSE walk_serial (body, TRUE); open_ranges +:= 1 FI
+          IF dropped OF units[u] THEN walk_serial (body, FALSE) ELSE walk_serial (body, TRUE); open_ranges +:= 1 FI;
+          # (X184) an input of a session is a declaration or a unit (doc/repl.md): a POSTLUDE in it would be the postlude of the
+            module the session makes of it.  Refused, and the clause behind it walked as a module's postlude, in the prelude's
+            range, so that nothing else is said of it #
+          INT post = (body = 0 | 0 | next OF nodes[body]);
+          IF session_unit[u] AND (post = 0 | FALSE | kind OF nodes[post] /= nk_omitted) THEN
+            error (post, "E-MOD-22", "a POSTLUDE in an input of a session: an input is a declaration or a unit, and this clause would be the postlude of the module the session makes of it");
+            walk (post)
+          FI
         ELSE walk (root OF units[u])
         FI
       FI

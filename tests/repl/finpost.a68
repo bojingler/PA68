@@ -1,0 +1,11 @@
+COMMENT finpost - a module found for an input of tests/repl/session_end_fin.in: its postlude jumps to fin, which at the
+  session's end goes on with the postludes left, newest first, as at a program's end (D70; X184) COMMENT
+MODULE FINPOST =
+DEF
+  PUB INT finv = 2;
+  print (("finpost elaborated", newline))
+POSTLUDE
+  print (("finpost postlude", newline));
+  GOTO fin;
+  print (("finpost not here", newline))
+FED

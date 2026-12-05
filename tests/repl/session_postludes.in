@@ -1,0 +1,7 @@
+ACCESS POSTGIVEN (print ((whole (given_value, 0), newline)))
+ACCESS POSTFOUND (print ((whole (found_value, 0), newline)))
+ACCESS POSTDROP (print ((whole (drop_value, 0), newline))); INT z = 1 OVER 0; SKIP
+ACCESS POSTDROP (print ((whole (drop_value, 0), newline)))
+GOTO stop
+GOTO fin
+print (("after fin", newline))

@@ -1,0 +1,3 @@
+ACCESS CLAUSEGF ((on logical file end (cgf, (REF FILE g) BOOL: GOTO back); 1 OVER 0; back: print (("at back", newline)))); SKIP
+ACCESS CLAUSEMR (whole (mrv, 0))
+print (("x", newline))

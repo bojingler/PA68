@@ -1,0 +1,9 @@
+COMMENT postgiven - a module given to a session with --prelude (tests/repl/session_postludes.in): elaborated before the
+  first prompt on both engines, revoked at the session's end, last (X184) COMMENT
+MODULE POSTGIVEN =
+DEF
+  PUB INT given_value = 5;
+  print (("postgiven elaborated", newline))
+POSTLUDE
+  print (("postgiven postlude", newline))
+FED

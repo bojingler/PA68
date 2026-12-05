@@ -1,0 +1,4 @@
+ACCESS STOPPOST (whole (stv, 0))
+ACCESS FINPOST (whole (finv, 0))
+GOTO fin
+print (("end", newline))

@@ -266,8 +266,7 @@ One to three lines each, what is open and where its details are. What has been d
   as values (copied under the bootstrap compiler) and the prelude compiled again in every compilation; a prelude kept in
   compiled form is a design of its own, and the owner's.
 - A unit in a file named `input ...` with a module `SESSION...` given with `--prelude`, or a program in a file named
-  `pa68i session`, is taken for a session's input; a module given to a session with `--prelude` is elaborated at
-  different times by the compiled and the interpreting session.
+  `pa68i session`, is taken for a session's input.
 - The stage-0 reference interpreter's sum of a NaN and a signalling NaN differs from the compiled engines' (the review
   of X171a).
 - The checks of a module compiled for itself (M3) are those of its compilation in its own code, and the program's in the
@@ -283,8 +282,7 @@ One to three lines each, what is open and where its details are. What has been d
   second review of X184, its `q06b`, `q16`).
 - `posix_exit (n)` in an input: the interpreting session drops the input silently, the compiled one ends the whole
   session with status 0.
-- The postludes of the modules given to a session or found for it never run; the stage-0 interpreting session runs past
-  24 GiB on an input with a display of 30 000 elements.
+- The stage-0 interpreting session runs past 24 GiB on an input with a display of 30 000 elements.
 - A session under `--supper` reads its inputs in upper stropping, as it compiles them (`int x := 3` is the identifier
   `intx`): only the program unit, a FILE, takes the switch.
 - The first-stage reference interpreter keeps what it allocates (a quarter of a kilobyte a call of an interpreted

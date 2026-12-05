@@ -1,11 +1,11 @@
 COMMENT A module that a session is given with --prelude (tests/repl/prelude_module.in; X99).  A session's modules are
 elaborated at its start, in the order of their units, whatever its inputs access: an input that accesses this
-module finds its variable set and elaborates nothing, and the postlude is not elaborated.  (The compiler takes
+module finds its variable set and elaborates nothing, and the postlude is elaborated where the session ends (X184).  (The compiler takes
 "the modules of this compilation are invoked by access clauses" from three things, of which a session is known
 by two: the name of its program and the units that are inputs.  At the first attempt of the compiled session,
 before any input, the name alone tells it; were it not asked, this module would not be elaborated at all and the
-first input would find a variable that is not there.)  The module writes nothing while it is elaborated: the
-compiled session elaborates it before its first prompt, the interpreting one with its first input. COMMENT
+first input would find a variable that is not there.)  The module writes nothing while it is elaborated; both session
+engines elaborate it before their first prompt (X184: the interpreting one did with its first input). COMMENT
 MODULE GIVEN =
 DEF
   PUB INT kept := 5;

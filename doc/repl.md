@@ -65,6 +65,18 @@ declaration for the inputs that follow (WP X6, `plan/x6_design.md`).
   module found for an input goes with the input, and the next input that accesses it finds it and elaborates it
   again. The modules found for an input that is kept as dropped completed theirs, and stay as the session's: the next
   input does not elaborate them again.
+- An input is a declaration or a unit: a `POSTLUDE` in one is refused (`E-MOD-22`; it would be the postlude of the
+  module the session makes of the input).
+- The modules given with `--prelude` are elaborated before the first prompt, on both engines; where their elaboration
+  does not complete (a failure, a stop or a fin) the session does not begin (status 2). The end of the standard
+  input is the session's normal end: it revokes the modules the session elaborated, as a particular program's end
+  revokes what it invoked (Companion M 3.4; X184): their postludes are elaborated newest first, each in the environ
+  of its elaboration, those given, those found for an input and those found for an input that was kept as dropped
+  alike; a module whose elaboration did not complete has none. `GOTO stop`, `GOTO fin` and a failure end only their
+  input (D70). At the end, as at a program's end, a `GOTO fin` in a postlude goes on with the postludes left, newest
+  first, and a `GOTO stop` ends the revocation (a fin also writes the books left open on the stand back channel, as a
+  program's fin does). A postlude that fails at the end is told as an input's failure is, the postludes behind it are
+  not elaborated, and the session's status stays 0.
 
 ## The compiled mode: `--native` (the JIT, engine E4)
 
