@@ -1,0 +1,15 @@
+defined_bad.a68:8:16: error E-SYN-15: operator expected
+defined_bad.a68:8:18: error E-SYN-10: expected = but found := (an operation is defined by =, RR 4.2.1.b, 4.3.1.b, 4.5.1.c; := declares a variable)
+defined_bad.a68:10:40: error E-SYN-10: expected = but found := (an operation is defined by =, RR 4.2.1.b, 4.3.1.b, 4.5.1.c; := declares a variable)
+defined_bad.a68:11:34: error E-SYN-15: operator expected
+defined_bad.a68:11:36: error E-SYN-10: expected = but found := (an operation is defined by =, RR 4.2.1.b, 4.3.1.b, 4.5.1.c; := declares a variable)
+defined_bad.a68:12:13: error E-SYN-10: expected = but found := (a mode is defined by =, RR 4.2.1.b, 4.3.1.b, 4.5.1.c; := declares a variable)
+defined_bad.a68:13:8: error E-SYN-14: mode indication expected
+defined_bad.a68:14:12: error E-SYN-10: expected = but found := (a priority is defined by =, RR 4.2.1.b, 4.3.1.b, 4.5.1.c; := declares a variable)
+defined_bad.a68:15:8: error E-SYN-15: operator expected
+defined_bad.a68:16:19: error E-SYN-14: mode indication expected
+defined_bad.a68:17:19: error E-SYN-15: operator expected
+defined_bad.a68:17:21: error E-SYN-10: expected = but found := (a priority is defined by =, RR 4.2.1.b, 4.3.1.b, 4.5.1.c; := declares a variable)
+defined_bad.a68:18:8: error E-SYN-10: expected = but found := (an operation is defined by =, RR 4.2.1.b, 4.3.1.b, 4.5.1.c; := declares a variable)
+defined_bad.a68:19:18: error E-SYN-15: operator expected
+defined_bad.a68:19:18: error E-SYN-10: expected = but found tag

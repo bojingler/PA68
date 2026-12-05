@@ -1,0 +1,2 @@
+defined_end.a68:3:14: error E-SYN-15: operator expected
+defined_end.a68:3:16: error E-SYN-10: expected = but found := (an operation is defined by =, RR 4.2.1.b, 4.3.1.b, 4.5.1.c; := declares a variable)

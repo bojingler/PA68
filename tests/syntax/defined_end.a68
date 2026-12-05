@@ -1,0 +1,3 @@
+COMMENT defined_end - (X186) an operation with a plan and an identifier for its operator as the last thing of a packet:
+  the search of the skeleton for its operator read beyond the last token COMMENT
+OP (INT) INT p := SKIP

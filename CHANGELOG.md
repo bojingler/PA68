@@ -7,6 +7,13 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-05
 
+- **X186a**: an operation with a plan and an identifier where its operator belongs (`OP (INT) INT p := SKIP`) ended
+  every tool in the skeleton, an index beyond the last token, at the end of a program, of a module's prelude or of an
+  input of a session (the session ended); in the middle of a program the skeleton took the next declaration's mode
+  indication for its operator (`E-SYN-39`). A mode, priority or operation defined with `:=` is `E-SYN-10` with the
+  reason (RR 4.2.1.b, 4.3.1.b, 4.5.1.c), an identifier where the indication or operator belongs `E-SYN-14` or
+  `E-SYN-15`; both are passed over, also behind the comma of a joined definition, and the declaration is read on as
+  meant (four consequences followed before).
 - **X177d**: computations beyond the budget in pieces, with a kept part (`doc/vec.md`, "Pieces and the kept part"). A
   map is cut into ranges and a sum into nodes of PARALLEL's tree, two pieces in flight; a sum's nodes are added in the
   tree's order with the library's checks, so the bits are the whole's. The leading granules of the working set up to

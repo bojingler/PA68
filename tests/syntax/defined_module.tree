@@ -1,0 +1,11 @@
+packet @2:1
+  module OPS @2:1
+    - @2:14
+    serial #2 @2:18
+      declarations #1 @2:18
+        op-decl halved @2:37
+          SKIP @2:47
+          PROC #1 @2:25
+            REAL @2:26
+            REAL @2:32
+    - @2:52

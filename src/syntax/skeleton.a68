@@ -193,12 +193,14 @@ DEF
         # (PUB MODE, PUB PRIO, PUB OP, PUB PURE OP: one PUB for the declaration with its joined definitions) #
         BOOL pub = (k < 2 | FALSE |: kind OF toks[k - 1] = tk_pub | TRUE |: k < 3 | FALSE | kind OF toks[k - 1] = tk_pure AND kind OF toks[k - 2] = tk_pub);
         # an operation declaration with a plan, OP (modes) moid op = ..., declares the first
-          operator token that is followed by = #
+          operator token that is followed by =, within its first definition (X186: `OP (INT) INT p := SKIP` declares
+          nothing here, and the parser says what is wrong) #
         IF kind = tk_op AND kind OF toks[j] = tk_open THEN
           INT m = match[j];
           IF m /= 0 THEN
+            INT limit = skip_definition (m + 1);
             j := m + 1;
-            WHILE j < ntok AND NOT (is_operator_token (kind OF toks[j]) AND kind OF toks[j + 1] = tk_equals) DO j +:= 1 OD
+            WHILE (j < limit | NOT (is_operator_token (kind OF toks[j]) AND kind OF toks[j + 1] = tk_equals) | FALSE) DO j +:= 1 OD
           FI
         FI;
         WHILE more DO

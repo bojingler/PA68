@@ -84,7 +84,7 @@ broken text may draw codes of several passes; those behind the first are often c
 | `E-SYN-2` | a closing bracket without its opener | skeleton | `tests/run/fail_closer.a68` |
 | `E-SYN-3` | a closing bracket that does not match its opener; the message names both | skeleton | `tests/modes/unnamed.a68` |
 | `E-SYN-4` | a bracket that is not closed at the end of the text | skeleton | `tests/run/fail_loop_unfinished.a68` |
-| `E-SYN-10` | one symbol was expected and another found; the message names both | parser | `tests/run/fail_loop_headless.a68` |
+| `E-SYN-10` | one symbol was expected and another found; the message names both (`:=` where a mode, a priority or an operation is defined by `=` gives the reason, and is passed over: X186) | parser | `tests/run/fail_loop_headless.a68` |
 | `E-SYN-11` | `PURE` before a declarer that is no `PROC` | parser | `tests/run/fail_mode_reserved.a68` |
 | `E-SYN-12` | a declarer is expected | parser | `tests/run/fail_mode_reserved.a68` |
 | `E-SYN-13` | a field selector is expected in a structure declarer | parser | `tests/run/fail_union_broken.a68` |

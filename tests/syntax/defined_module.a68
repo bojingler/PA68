@@ -1,0 +1,2 @@
+COMMENT defined_module - (X186) the same at the end of a module's prelude COMMENT
+MODULE Ops = DEF PUB OP (REAL) REAL halved := SKIP FED

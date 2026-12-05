@@ -94,8 +94,6 @@ One to three lines each, what is open and where its details are. What has been d
 
 ### Language and front end
 
-- `OP (INT) INT p := SKIP` (an operator declared as a variable: a wrong program) ends the parser in the skeleton
-  (`skeleton.a68:201`, an index beyond the unit's tokens) where a diagnostic belongs.
 - `CASE 1 IN a; b ESAC` is taken (a serial clause where a unit of the choice belongs), and `b` is never elaborated: a
   refusal is missing; with a label there the lowering says `E-IR-3`.
 - D80 misses an identifier applied through a plain bound of a mode declaration (`MODE R = [1 : n] INT` applied where

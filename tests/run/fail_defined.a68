@@ -1,0 +1,6 @@
+COMMENT fail_defined - (X186) an operation declared as a variable (an identifier for its operator, := for =): told once
+  on every engine; the skeleton ended every tool there (an index beyond the last token) COMMENT
+BEGIN
+  OP (INT) INT twice := (INT a) INT: 2 * a;
+  print ((whole (3, 0), new_line))
+END

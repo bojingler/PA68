@@ -1,0 +1,21 @@
+COMMENT defined_bad - (X186) a mode, a priority or an operation is defined by = (RR 4.2.1.b, 4.3.1.b, 4.5.1.c): := in its
+  place, and an identifier where the mode indication or the operator belongs, are told once each, and the declaration
+  is read on as meant (an identifier is passed over where = or := follows it: half is read as a unit).  An operation
+  with a plan and an identifier for its operator ended the skeleton (an index beyond the last token, X186), also in the
+  middle of a program, where the search for its operator went on to the next declaration and took a mode indication
+  for the operator COMMENT
+BEGIN
+  OP (INT) INT p := SKIP;
+  MODE Shape = STRUCT (INT a, b);
+  OP (INT, INT) STRUCT (INT a, b) PLUS := SKIP;
+  OP TWICE = (INT a) INT: 2 * a, q := (INT a) INT: a;
+  MODE Line := [1 : 3] CHAR;
+  MODE m = INT, Pair = STRUCT (INT a, b);
+  PRIO MAX := 6, MIN = 6;
+  PRIO r = 5;
+  MODE Bag = INT, b = REAL;
+  PRIO LEAST = 6, s := 5;
+  OP P := (INT a) INT: a;
+  OP (REAL) REAL half;
+  SKIP
+END

@@ -1,0 +1,89 @@
+packet @7:1
+  serial @7:1
+    closed @7:1
+      serial #2 @8:3
+        declarations @8:3
+          op-decl p @8:16
+            SKIP @8:21
+            PROC #1 @8:6
+              INT @8:7
+              INT @8:12
+        declarations @9:3
+          mode-decl SHAPE @9:8
+            STRUCT @9:16
+              field a @9:28
+                INT @9:24
+              field b @9:31
+                INT @9:24
+        declarations @10:3
+          op-decl PLUS @10:35
+            SKIP @10:43
+            PROC #2 @10:6
+              INT @10:7
+              INT @10:12
+              STRUCT @10:17
+                field a @10:29
+                  INT @10:25
+                field b @10:32
+                  INT @10:25
+        declarations @11:3
+          op-decl TWICE @11:6
+            routine #1 @11:14
+              param a @11:19
+                INT @11:15
+              INT @11:22
+              dyadic * #7 @11:29
+                int 2 @11:27
+                id a @11:31
+            - @11:32
+          op-decl q @11:34
+            routine #1 @11:39
+              param a @11:44
+                INT @11:40
+              INT @11:47
+              id a @11:52
+            - @11:53
+        declarations @12:3
+          mode-decl LINE @12:8
+            ROW #1 @12:16
+              bound #3 @12:17
+                int 1 @12:17
+                int 3 @12:21
+              CHAR @12:24
+        declarations @13:3
+          mode-decl m @13:8
+            INT @13:12
+          mode-decl PAIR @13:17
+            STRUCT @13:24
+              field a @13:36
+                INT @13:32
+              field b @13:39
+                INT @13:32
+        declarations @14:3
+          prio-decl MAX #6 @14:8
+          prio-decl MIN #6 @14:18
+        declarations @15:3
+          prio-decl r #5 @15:8
+        declarations @16:3
+          mode-decl BAG @16:8
+            INT @16:14
+          mode-decl b @16:19
+            REAL @16:23
+        declarations @17:3
+          prio-decl LEAST #6 @17:8
+          prio-decl s #5 @17:19
+        declarations @18:3
+          op-decl P @18:6
+            routine #1 @18:11
+              param a @18:16
+                INT @18:12
+              INT @18:19
+              id a @18:24
+            - @18:25
+        declarations @19:3
+          op-decl half @19:18
+            id half @19:18
+            PROC #1 @19:6
+              REAL @19:7
+              REAL @19:13
+        SKIP @20:3
