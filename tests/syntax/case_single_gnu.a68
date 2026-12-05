@@ -1,0 +1,10 @@
+COMMENT case_single_gnu - (X186, D110) under --gnu a single unit in the in part of a case clause, also behind OUSE, is
+  taken, as Algol 68 Genie and GNU Algol 68 take it (case_parts_bad.a68 has the refusal of the default dialect); a
+  series there stays refused (the last line) COMMENT
+BEGIN
+  INT k := 2;
+  CASE k IN k := 1 ESAC;
+  CASE k IN k := 1, k := 2 OUSE k - 1 IN k := 3 OUT k := 4 ESAC;
+  k := CASE k IN 7 OUT 0 ESAC;
+  CASE k IN k := 1; k := 2 ESAC
+END

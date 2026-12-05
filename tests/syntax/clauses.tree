@@ -65,14 +65,17 @@ packet @1:1
               dyadic + #6 @5:35
                 id i @5:33
                 int 1 @5:37
-            serial @5:42
+            serial #1 @5:42
               assign @5:44
                 id i @5:42
                 int 9 @5:47
-            serial @5:53
-              assign @5:55
-                id i @5:53
-                int 10 @5:58
+              assign @5:52
+                id i @5:50
+                int 9 @5:55
+            serial @5:61
+              assign @5:63
+                id i @5:61
+                int 10 @5:66
         choice #2 @6:3
           serial @6:4
             id i @6:4

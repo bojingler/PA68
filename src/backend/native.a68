@@ -14,10 +14,9 @@ DEF
   { (X183) unit_checks: the checks of every unit (bit 1 bounds, bit 2 overflow, bit 4 the real check), which a session gives
     (an operation takes those of the unit its text stands in); a program gives none: every node has the compilation's }
   PUB PROC generate_native_pic = (Target tg, Program p, ModeTable t, IrUnit u, BOOL runtime_unit, CheckSet checks, [] INT unit_checks, BOOL pic, STRING prefix, INT first_unit, [] STRING unit_prefix) HELDTEXT:
-    CASE emitter OF tg IN
-      generate_amd64_sysv (tg, p, t, u, runtime_unit, checks, unit_checks, pic, prefix, first_unit, unit_prefix)
-    OUT (HEAP [1 : 0] CHAR, 0)
-    ESAC;
+    IF emitter OF tg = emitter_amd64_sysv THEN generate_amd64_sysv (tg, p, t, u, runtime_unit, checks, unit_checks, pic, prefix, first_unit, unit_prefix)
+    ELSE (HEAP [1 : 0] CHAR, 0)   { (X186) one emitter: a case clause chooses among two units or more (RR 3.4.1.g) }
+    FI;
 
   SKIP
 FED

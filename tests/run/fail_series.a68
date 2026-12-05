@@ -6,7 +6,7 @@ BEGIN
   TO 3 DO OD;
   IF i = 0 THEN FI;
   IF i = 0 THEN SKIP ELSE FI;
-  CASE i IN SKIP OUT ESAC;
+  CASE i IN SKIP, SKIP OUT ESAC;
   [] INT v = (1, 2, );
   BEGIN i := 1; last: END;
   BEGIN i := 1 EXIT other: i := 2 EXIT END;

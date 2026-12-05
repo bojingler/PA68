@@ -1,0 +1,1 @@
+fail_case_series.a68:6:13: error E-SYN-55: the in part of a case clause is units separated by commas (RR 3.4.1.g, 3.3.1.b): no semicolon, declaration, label or EXIT among them; a series there is enclosed, as in (a; b)

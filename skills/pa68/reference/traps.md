@@ -251,6 +251,14 @@ A brief choice clause is of one kind all through: an integral enquiry chooses am
 BEGIN INT k = 1; print (((k | "one" | "other"), newline)) END
 ```
 
+The same holds for `CASE`: its in part is two units or more, separated by commas. A series there goes into a
+closed clause (`CASE k IN (a; b), c ESAC`), and a single unit is a conditional clause (`--gnu` takes a single unit,
+as GNU Algol 68 does). A specified unit of a conformity clause is followed by a comma, not a semicolon.
+
+```algol68 refused E-SYN-55
+BEGIN INT k = 1; CASE k IN print ("one"); print (newline) ESAC END
+```
+
 ## Rows
 
 A row may have no elements, with any bounds; the number of elements is `ELEMS a`, never `UPB a - LWB a + 1`

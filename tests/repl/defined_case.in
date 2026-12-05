@@ -1,0 +1,9 @@
+INT k = 3
+OP (INT) INT p := SKIP
+MODE Mx := INT
+PRIO MAX := 6
+OP (INT) INT TWICE = (INT a) INT: 2 * a, q := (INT a) INT: a
+CASE k IN print ("a"); print ("b") ESAC
+CASE k IN print ("a") ESAC
+CASE k IN print ("a"), print ("b"), print (("c", new_line)) ESAC
+TWICE k + 1

@@ -123,9 +123,9 @@ The three tools of the bootstrap base read their arguments themselves:
 - The default is upper stropping: reserved words and mode indications in capitals, PA/68's extensions and
   modules reserved.
 - `--gnu` takes what texts written for GNU Algol 68 use beyond the Report as well, among them `NOTE ... ETON`
-  comments and tags that end in an underscore; without `--standard` it also takes the installation's
-  `ga68compat.a68`, for what that compiler's standard environment has and the Report's has not (with `--standard`,
-  `--standard rt/prelude/ga68compat.a68` names it).
+  comments, tags that end in an underscore and, in a program, a case clause with a single unit in its in part
+  (D110); without `--standard` it also takes the installation's `ga68compat.a68`, for what that compiler's standard
+  environment has and the Report's has not (with `--standard`, `--standard rt/prelude/ga68compat.a68` names it).
 - `--supper` reads reserved words in small letters (`begin print (x) end`), as GNU Algol 68's supper stropping;
   it takes those conveniences too.
 - `--report` reads the program in the Report profile (Foundation §0.3, `spec/manifest.md` section 5; X155): no bold

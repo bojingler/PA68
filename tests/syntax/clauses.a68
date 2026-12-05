@@ -2,7 +2,7 @@ BEGIN
   INT i := 0; BOOL b := TRUE;
   IF b THEN i := 1 ELIF i = 0 THEN i := 2 ELSE i := 3 FI;
   (b | i := 4 |: i > 0 | i := 5 | i := 6);
-  CASE i IN i := 7, i := 8 OUSE i + 1 IN i := 9 OUT i := 10 ESAC;
+  CASE i IN i := 7, i := 8 OUSE i + 1 IN i := 9, i := 9 OUT i := 10 ESAC;
   (i | i := 11, i := 12 | i := 13);
   MODE U = UNION (INT, REAL, VOID); U u := 1;
   CASE u IN (INT n): i := n, (REAL): i := 0, (VOID): SKIP OUT SKIP ESAC;

@@ -1,0 +1,57 @@
+packet @4:1
+  serial @4:1
+    closed @4:1
+      serial #2 @5:3
+        declarations @5:3
+          variable-decl k @5:7
+            int 2 @5:12
+            INT @5:3
+        choice #2 @6:3
+          serial @6:8
+            id k @6:8
+          serial @6:13
+            assign @6:15
+              id k @6:13
+              int 1 @6:18
+        choice #2 @7:3
+          serial @7:8
+            id k @7:8
+          serial #1 @7:13
+            assign @7:15
+              id k @7:13
+              int 1 @7:18
+            assign @7:23
+              id k @7:21
+              int 2 @7:26
+          choice #2 @7:28
+            serial @7:33
+              dyadic - #6 @7:35
+                id k @7:33
+                int 1 @7:37
+            serial @7:42
+              assign @7:44
+                id k @7:42
+                int 3 @7:47
+            serial @7:53
+              assign @7:55
+                id k @7:53
+                int 4 @7:58
+        assign @8:5
+          id k @8:3
+          choice #2 @8:8
+            serial @8:13
+              id k @8:13
+            serial @8:18
+              int 7 @8:18
+            serial @8:24
+              int 0 @8:24
+        choice #2 @9:3
+          serial @9:8
+            id k @9:8
+          serial #2 @9:13
+            assign @9:15
+              id k @9:13
+              int 1 @9:18
+            assign @9:23
+              id k @9:21
+              int 2 @9:26

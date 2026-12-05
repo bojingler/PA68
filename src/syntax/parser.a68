@@ -716,7 +716,18 @@ DEF
               IF kind = tk_tag THEN sym OF nodes[a] := sym; advance FI;
               VOID (expect (tk_close, ")")); VOID (expect (tk_colon, ":"));
               add_child (a, al, parse_unit); add_child (s, last, a);
-              IF kind = tk_comma THEN advance ELSE more := FALSE FI
+              IF kind = tk_comma THEN advance
+              ELIF kind = tk_semicolon THEN
+                # (X186) RR 3.4.1.h, i: specified units separated by commas; what follows a semicolon is passed over to
+                  the next specification or the end of the part #
+                error (pos, "E-SYN-55", "the in part of a conformity clause is specified units separated by commas (RR 3.4.1.h, i): no semicolon among them; a series behind a specification is enclosed, as in (INT i): (a; b)");
+                BOOL found := FALSE;
+                WHILE (found | FALSE | kind = tk_semicolon OR kind = tk_comma) DO
+                  advance; IF starts_conformity_alternative THEN found := TRUE ELSE recover FI
+                OD;
+                more := found
+              ELSE more := FALSE
+              FI
             OD;
             s
       END;
@@ -728,9 +739,19 @@ DEF
             INT c = new_node (nk_choice, t, 0, kind_of_clause); INT last := 0;
             add_child (c, last, parse_serial);
             IF kind_of_clause = choice_conditional THEN VOID (expect (tk_then, "THEN")) ELSE VOID (expect (tk_in, "IN")) FI;
+            INT part_at = pos, errors_before = nerrors;
             INT part = parse_part;
             IF kind OF nodes[part] = nk_serial AND first OF nodes[part] /= 0 THEN
-              IF kind OF nodes[first OF nodes[part]] = nk_conf_alt THEN aux OF nodes[c] := choice_conformity FI
+              IF kind OF nodes[first OF nodes[part]] = nk_conf_alt THEN aux OF nodes[c] := choice_conformity
+              ELIF kind_of_clause = choice_case AND nerrors = errors_before THEN
+                # (X186) RR 3.4.1.g with 3.3.1.b: the in part of a case clause is a joined portrait, units separated by
+                  commas, two at least (the in part of a conditional clause and every out part are series) #
+                IF has_bit (aux OF nodes[part], serial_semicolons) THEN
+                  error (part_at, "E-SYN-55", "the in part of a case clause is units separated by commas (RR 3.4.1.g, 3.3.1.b): no semicolon, declaration, label or EXIT among them; a series there is enclosed, as in (a; b)")
+                ELIF NOT has_bit (aux OF nodes[part], serial_commas) AND NOT gnu THEN   # (D110: --gnu takes a single unit) #
+                  error (part_at, "E-SYN-55", "the in part of a case clause is two units or more, separated by commas (RR 3.4.1.g, 3.3.1.b): a single unit is chosen by a conditional clause (a program read with --gnu may have one)")
+                FI
+              FI
             FI;
             add_child (c, last, part);
             IF kind = tk_elif OR kind = tk_ouse THEN add_child (c, last, parse_bold_choice (kind_of_clause))   # the nested clause consumes the FI/ESAC #

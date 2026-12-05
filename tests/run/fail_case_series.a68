@@ -1,0 +1,8 @@
+COMMENT fail_case_series - (X186) a series where the units of a case clause belong (RR 3.4.1.g): E-SYN-55 on every
+  engine.  It was taken as a single alternative, the series elaborated whole for 1 and not at all for 2, and with a
+  label in it the lowering said E-IR-3 COMMENT
+BEGIN
+  INT k := 2;
+  CASE k IN print (("one", new_line)); again: print (("two", new_line)) ESAC;
+  print ((whole (k, 0), new_line))
+END

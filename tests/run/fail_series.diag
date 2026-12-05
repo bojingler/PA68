@@ -1,7 +1,7 @@
 fail_series.a68:6:11: error E-SYN-41: a unit is expected before OD: a clause is not empty (SKIP is the unit that does nothing)
 fail_series.a68:7:17: error E-SYN-41: a unit is expected before FI: a clause is not empty (SKIP is the unit that does nothing)
 fail_series.a68:8:27: error E-SYN-41: a unit is expected before FI: a clause is not empty (SKIP is the unit that does nothing)
-fail_series.a68:9:22: error E-SYN-41: a unit is expected before ESAC: a clause is not empty (SKIP is the unit that does nothing)
+fail_series.a68:9:28: error E-SYN-41: a unit is expected before ESAC: a clause is not empty (SKIP is the unit that does nothing)
 fail_series.a68:10:19: error E-SYN-41: a unit is expected behind this comma
 fail_series.a68:11:21: error E-SYN-41: a unit is expected behind the label
 fail_series.a68:12:35: error E-SYN-41: a labelled unit is expected behind EXIT

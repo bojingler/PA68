@@ -1,0 +1,23 @@
+COMMENT case_parts_bad - (X186) the in part of a case clause is units separated by commas, two at least (RR 3.4.1.g,
+  3.3.1.b); the in part of a conformity clause is specified units separated by commas (RR 3.4.1.h, i).  A series there
+  (a semicolon, a declaration, a label, EXIT) and a single unit are E-SYN-55, also behind OUSE, and units mixed with
+  semicolons are told once (E-SYN-34); a semicolon behind a specified unit is told once, bold and brief.  The in part
+  of a conditional clause and every out part are series, and a series enclosed as a unit stands anywhere: those lines
+  draw nothing COMMENT
+BEGIN
+  INT k := 2; UNION (INT, REAL) u := 1;
+  CASE k IN k := 1; k := 2 ESAC;
+  CASE k IN k := 1; last: k := 2 ESAC;
+  CASE k IN INT j = 3; k := j ESAC;
+  CASE k IN k := 1 EXIT out: k := 2 ESAC;
+  CASE k IN k := 1 ESAC;
+  CASE k IN k := 1, k := 2; k := 3 ESAC;
+  CASE k IN k := 1, k := 2 OUSE k - 1 IN k := 3; k := 4 OUT k := 5 ESAC;
+  CASE k IN k := 1, k := 2 OUSE k - 1 IN k := 3 OUT k := 5 ESAC;
+  CASE u IN (INT i): k := i; (REAL r): k := 0 ESAC;
+  CASE u IN (INT i): k := i; k := 7, (REAL r): k := 0 ESAC;
+  (u | (INT i): k := i; k := 7 | k := 8);
+  CASE k IN (k := 1; k := 2), k := 3 OUT k := 4; k := 5 ESAC;
+  IF k = 2 THEN k := 1; k := 2 ELSE INT j = 3; k := j FI;
+  CASE u IN (INT i): (k := i; k := 7), (REAL r): k := 0 OUT k := 1; k := 2 ESAC
+END

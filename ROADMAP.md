@@ -94,8 +94,6 @@ One to three lines each, what is open and where its details are. What has been d
 
 ### Language and front end
 
-- `CASE 1 IN a; b ESAC` is taken (a serial clause where a unit of the choice belongs), and `b` is never elaborated: a
-  refusal is missing; with a label there the lowering says `E-IR-3`.
 - D80 misses an identifier applied through a plain bound of a mode declaration (`MODE R = [1 : n] INT` applied where
   `INT n = 4` is not elaborated yet): the bound reads 0, in programs as in sessions, where a bound elaborated as a
   routine and a direct application are `F-undefined-value`. The effects pass's affair (the review of X184, its

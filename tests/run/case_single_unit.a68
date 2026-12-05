@@ -1,0 +1,12 @@
+COMMENT case_single_unit - (X186, D110) a case clause with one unit in its in part, taken under --gnu (which the harness
+  gives every own test; tests/syntax/case_parts_bad.a68 has the refusal of the default dialect): chosen by 1, the out
+  part or nothing otherwise, behind OUSE too COMMENT
+BEGIN
+  INT k := 1;
+  CASE k IN print (("one", new_line)) ESAC;
+  k := 2;
+  CASE k IN print (("one", new_line)) OUT print (("other", new_line)) ESAC;
+  CASE k IN print (("one", new_line)) ESAC;
+  print ((whole (CASE k - 1 IN 7 OUT 0 ESAC, 0), new_line));
+  CASE k + 1 IN print ("x"), print ("y") OUSE k - 1 IN print (("ouse", new_line)) ESAC
+END

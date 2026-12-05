@@ -7,6 +7,12 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-05
 
+- **X186b**: the in part of a case clause is units separated by commas, two at least (RR 3.4.1.g, 3.3.1.b): a series
+  there (a semicolon, a declaration, a label, `EXIT`) and a single unit are `E-SYN-55`, also behind `OUSE`; under
+  `--gnu` a program may have a single unit, as Algol 68 Genie and GNU Algol 68 take it (D110). `CASE k IN a; b ESAC`
+  was taken as one alternative, the series elaborated whole for 1 and not at all otherwise (with a label the lowering
+  said `E-IR-3`). A semicolon behind a specified unit of a conformity clause is `E-SYN-55` too, told once (five
+  consequences followed `E-SYN-10`). The compiler's own dispatch on the target's emitter was a case clause of one unit.
 - **X186a**: an operation with a plan and an identifier where its operator belongs (`OP (INT) INT p := SKIP`) ended
   every tool in the skeleton, an index beyond the last token, at the end of a program, of a module's prelude or of an
   input of a session (the session ended); in the middle of a program the skeleton took the next declaration's mode

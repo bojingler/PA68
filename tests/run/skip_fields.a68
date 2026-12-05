@@ -6,7 +6,7 @@ BEGIN
   MODE Nested = STRUCT (Pair p, CHAR d, STRUCT (CHAR e, BITS f) g);
   PROC skipped_pair = (INT n) Pair: SKIP;
   PROC half_pair = (INT n) Pair: (n > 100 | ("x", n, TRUE, 2.5));
-  PROC case_nest = (INT n) Nested: CASE n IN SKIP ESAC;
+  PROC case_nest = (INT n) Nested: CASE n IN SKIP, SKIP ESAC;
   PROC shown = (Pair p) STRING: whole (ABS c OF p, 0) + " " + whole (i OF p, 0) + " " + (b OF p | "T" | "F") + " " + fixed (x OF p, 0, 1);
   Pair made; LOC Nested made_nest;
   FOR n TO 3 DO

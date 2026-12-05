@@ -1,0 +1,12 @@
+> > input 2:1:14: error E-SYN-15: operator expected
+input 2:1:16: error E-SYN-10: expected = but found := (an operation is defined by =, RR 4.2.1.b, 4.3.1.b, 4.5.1.c; := declares a variable)
+> input 2:1:9: error E-SYN-10: expected = but found := (a mode is defined by =, RR 4.2.1.b, 4.3.1.b, 4.5.1.c; := declares a variable)
+> input 2:1:10: error E-SYN-10: expected = but found := (a priority is defined by =, RR 4.2.1.b, 4.3.1.b, 4.5.1.c; := declares a variable)
+> input 2:1:42: error E-SYN-15: operator expected
+input 2:1:44: error E-SYN-10: expected = but found := (an operation is defined by =, RR 4.2.1.b, 4.3.1.b, 4.5.1.c; := declares a variable)
+> input 2:1:11: error E-SYN-55: the in part of a case clause is units separated by commas (RR 3.4.1.g, 3.3.1.b): no semicolon, declaration, label or EXIT among them; a series there is enclosed, as in (a; b)
+> input 2:1:11: error E-SYN-55: the in part of a case clause is two units or more, separated by commas (RR 3.4.1.g, 3.3.1.b): a single unit is chosen by a conditional clause (a program read with --gnu may have one)
+> c
+> input 3:1:9: error E-SYN-20: unexpected operator after a unit
+input 3:1:1: error E-ID-1: mode indication TWICE is not declared
+> 
