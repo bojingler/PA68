@@ -1,0 +1,9 @@
+> > input 2:1:38: error F-division-by-zero: integral division by zero in task main
+> >                  +11                  +22                  +33
+> > 55
+> > par
+input 7:1:74: error F-division-by-zero: integral division by zero in task main
+> 1001
+> > input 9:1:121: error F-division-by-zero: integral division by zero in task main
+> 59998
+> 

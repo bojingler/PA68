@@ -166,6 +166,21 @@ int64_t pa_x_jit_line(int64_t unused) {
 }
 int64_t pa_x_jit_line_char(int64_t i) { return i >= 0 && i < jit_chars_n ? (int64_t)jit_chars[i] : 0; }
 
+/* (X184) whether a module of an attempt has begun its elaboration: the first word of its frame, the static link its
+   prologue stores, is set (frames are zero storage of the object until then).  The frame's symbol is given a character
+   at a time (pa_x_jit_name_char: a negative code starts it anew), so that the text crosses alike from the bootstrap
+   compiler's host and from PA/68's; pa_x_jit_frame_linked answers 1 or 0, 0 also where no loaded object defines it */
+static char jit_name[256]; static size_t jit_name_n = 0;
+int64_t pa_x_jit_name_char(int64_t c) {
+  if (c < 0) jit_name_n = 0; else if (jit_name_n + 1 < sizeof jit_name) jit_name[jit_name_n++] = (char)c;
+  jit_name[jit_name_n] = 0;
+  return 0;
+}
+int64_t pa_x_jit_frame_linked(int64_t unused) {
+  (void)unused;
+  const int64_t *frame = (const int64_t *)dlsym(RTLD_DEFAULT, jit_name);
+  return frame != NULL && frame[0] != 0;
+}
 /* the arguments the loaded program sees through argc and argv (rt/sys/src/lib.rs): the strings of one text separated by
    the null character, the first the program's name; an empty text restores the process's own */
 extern void pa68_sys_set_args(int64_t n, const uint8_t *const *ptrs, const size_t *lens);

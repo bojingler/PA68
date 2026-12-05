@@ -1,0 +1,19 @@
+print (("a", newline)); GOTO stop; INT y = 5; print (("not here", newline))
+whole (y, 0)
+INT y = 6; print (("b", newline)); GOTO fin; INT w = 7
+whole (y, 0)
+INT y = 8
+whole (y, 0)
+PROC (INT) INT keep := (INT x) INT: x
+keep := (INT x) INT: x + 1; GOTO stop; SKIP
+whole (keep (1), 0)
+PROC stopper = VOID: GOTO stop
+INT v := 1
+v := 2; stopper; v := 3
+whole (v, 0)
+PR check no-overflow PR print (("c", newline)); stopper; SKIP
+whole (max_int + 1, 0)
+(stopper; keep)
+ACCESS STOPMOD (whole (sv, 0))
+ACCESS STOPMOD (whole (sv + 1, 0))
+print (("after", newline))

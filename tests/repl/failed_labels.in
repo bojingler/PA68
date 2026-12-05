@@ -1,0 +1,12 @@
+PROC VOID jump := VOID: SKIP
+PROC call = (PROC VOID p) VOID: p
+jump := VOID: GOTO here; INT z = 1 OVER 0; here: print (("at here", newline)); SKIP
+call (jump)
+jump := VOID: GOTO there; there: print (("at there", newline)); 1 OVER 0; SKIP
+call (jump)
+FILE f; STRING s := "ab"
+associate (f, s); on logical file end (f, (REF FILE g) BOOL: GOTO back); 1 OVER 0; back: print (("at back", newline)); SKIP
+CHAR c; get (f, (c, c, c))
+jump := VOID: GOTO ahead; GOTO stop; ahead: print (("at ahead", newline)); SKIP
+call (jump)
+print (("after", newline))

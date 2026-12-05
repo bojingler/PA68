@@ -1,0 +1,16 @@
+INT x := 5; PROC get = INT: x; PURE PROC triple = (INT n) INT: 3 * n; PROC (INT) INT keep := (INT n) INT: n
+keep := (INT n) INT: get + n; INT z = 1 OVER 0; SKIP
+x := 6
+whole (get + keep (1), 0)
+PURE PROC f = (INT n) INT: n + triple (2)
+whole (f (1), 0)
+[] INT r = DPAR FOR i TO 4 DO triple (i) OD
+whole (r[4], 0)
+FUT INT g = ASYNC (triple (x))
+whole (AWAIT g, 0)
+MODE Pt = STRUCT (INT a, b); PROC (INT) Pt mk := (INT n) Pt: (n, n)
+mk := (INT n) Pt: (n, 2 * n); INT z = 1 OVER 0; SKIP
+b OF mk (21)
+OP DBL = (INT n) INT: 2 * n; PROC (INT) INT dk := (INT n) INT: n
+dk := (INT n) INT: DBL n + 1; INT z = 1 OVER 0; SKIP
+whole (dk (20), 0)

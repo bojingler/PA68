@@ -1,0 +1,10 @@
+> > > input 3:1:36: error F-division-by-zero: integral division by zero in task main
+> input 3:1:15: error F-scope: a jump to a label of the prelude of a module that is no longer being elaborated in task main
+> at there
+input 3:1:67: error F-division-by-zero: integral division by zero in task main
+> input 3:1:15: error F-scope: a jump to a label of the prelude of a module that is no longer being elaborated in task main
+> > input 4:1:76: error F-division-by-zero: integral division by zero in task main
+> input 4:1:62: error F-scope: a jump to a label of the prelude of a module that is no longer being elaborated in task main
+> > input 4:1:15: error F-scope: a jump to a label of the prelude of a module that is no longer being elaborated in task main
+> after
+> 

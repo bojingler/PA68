@@ -1,0 +1,12 @@
+COMMENT stopmod - a module for tests/repl/failed_stops.in: its prelude ends the run with a stop, so its elaboration does
+  not complete.  The session throws it away with the input that accessed it, the next input that accesses it finds and
+  elaborates it again, and its postlude is never elaborated (X184) COMMENT
+MODULE STOPMOD =
+DEF
+  PUB INT sv = 1;
+  print (("stopmod before", newline));
+  GOTO stop;
+  print (("stopmod after", newline))
+POSTLUDE
+  print (("stopmod postlude", newline))
+FED

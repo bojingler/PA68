@@ -1,0 +1,7 @@
+> > > > input 2:1:44: error F-division-by-zero: integral division by zero in task main
+> input 4:1:34: error F-nil-dereference: dereferencing NIL in task main
+> > input 2:1:44: error F-division-by-zero: integral division by zero in task main
+> input 5:1:11: error F-division-by-zero: integral division by zero in task main
+> input 5:1:34: error F-nil-dereference: dereferencing NIL in task main
+> input 4:1:34: error F-nil-dereference: dereferencing NIL in task main
+> 

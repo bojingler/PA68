@@ -1,0 +1,12 @@
+PURE PROC (INT) INT pk := (INT x) INT: x
+pk := (INT x) INT: x * 11; INT z = 1 OVER 0; SKIP
+[] INT r = DPAR FOR i TO 3 DO pk (i) OD
+r
+FUT INT g = ASYNC (pk (5))
+whole (AWAIT g, 0)
+PROC (INT) INT keep := (INT x) INT: x
+PAR (keep := (INT x) INT: x + 1000, print (("par", newline))); INT z = 1 OVER 0; SKIP
+whole (keep (1), 0)
+FUT INT later := ASYNC (0)
+PURE PROC slow = (INT n) INT: (INT s := 0; FOR i TO n DO s +:= i MOD 7 OD; s); later := ASYNC (slow (20000)); INT z = 1 OVER 0; SKIP
+whole (AWAIT later, 0)

@@ -1,0 +1,13 @@
+> a
+> input 1:1:8: error E-ID-2: identifier y is not declared
+> b
+> input 1:1:8: error E-ID-2: identifier y is not declared
+> > 8
+> > > 2
+> > > > 2
+> c
+> input 8:1:16: error F-integral-overflow: integral overflow in + in task main
+> > stopmod before
+> stopmod before
+> after
+> 

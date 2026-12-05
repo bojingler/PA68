@@ -1,0 +1,10 @@
+REF INT nr = NIL
+PROC fail_with = (PROC (INT) INT x) INT: 1 OVER 0
+PROC (INT) INT p := (INT n) INT: n
+fail_with (p := (INT n) INT: n + nr)
+p (1)
+PROC (INT) INT q := (INT n) INT: n
+fail_with (q := (INT n) INT: n * nr)
+INT z = 1 OVER 0; SKIP
+q (2)
+whole (p (0) + q (0), 0)

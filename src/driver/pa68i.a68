@@ -50,8 +50,22 @@ BEGIN
   INT np = UPB preludes;
   [1 : np] STRING prelude_texts; FOR q TO np DO prelude_texts[q] := read_or_die (preludes[q], 2) OD;
 
-  { ---- the session: the accepted inputs as module texts, the frames their modules left ---- }
-  FLEX [1 : 0] STRING session_texts; INT accepted := 0;
+  { ---- the session: the inputs that stay as module texts, the frames their modules left ---- }
+  { (X184) an input stays when it is accepted (it ran to its end), or as a dropped unit when it did not run to its end (it
+    failed, or a stop or a fin ended it) after its own module began (COMPILATION's dropped_given): its code and its frame
+    stay, nothing sees what it declares.  Each stays as the text that ran (shown through print, or as it stands), under the
+    name and with the shift of its lines it had: a dropped input's code is its attempt's, and the runtime answers the
+    positions and the checks of a compiled session's code by node, the newest attempt first (pa_x_pos, pa_note_checks), so
+    a later attempt must not take its node numbers (the input shown has three nodes before it and one behind it more).  An
+    input's text has a module name of its own (module_serial), so that a dropped input and the input behind it, which the
+    user numbers alike, are no two packets of one module }
+  FLEX [1 : 0] STRING session_texts, session_names; FLEX [1 : 0] INT session_deltas; FLEX [1 : 0] BOOL session_dropped;
+  INT accepted := 0, module_serial := 0;
+  BOOL last_began := FALSE;   { (X184) the last run ended before its end after its input's own module began }
+  BOOL ran_through := FALSE;   { (X184) the last run went through: it reached the program's routine, every module of it elaborated to its end }
+  { (X184) the checks before the input: where an input fails, the session goes back to them (the interpreting session's
+    first run sets them to the preludes' checks, which it applies with its first input) }
+  CheckSet checks_before := checks;
   REF SessionFrames session = new_session;
   { the units of the session that have run and stay: the preludes, the accepted inputs and the modules found for them (X22);
     an input's new units are those after them, the modules found for it first }
@@ -102,22 +116,47 @@ BEGIN
           INT status = jit_load (text, (file /= "" | attempt + 1000000 | attempt), pfx + "entry");
           IF status = -1 THEN write_stderr ("pa68i: the object of input " + whole (attempt, 0) + " could not be built" + newline_char)
           ELIF status = -2 THEN write_stderr ("pa68i: the object of input " + whole (attempt, 0) + " could not be loaded" + newline_char) FI;
-          IF status = 0 THEN FOR q FROM first_unit TO UPB units OF p DO note_unit (q, pfx) OD FI;
+          { (X184) the run went through where the program's routine began (its frame's static link is set): every module of it
+            was elaborated to its end (a stop or a fin in a module ends the run there with the status 0).  An input that did not
+            run through stays as a dropped unit where its own module began: its units are this attempt's }
+          last_began := ran_through := FALSE;
+          IF status /= -1 AND status /= -2 AND file = "" THEN
+            ran_through := (status = 0 | jit_frame_linked (pfx + "g" + whole (main OF u, 0)) | FALSE);
+            IF NOT ran_through THEN
+              [] Unit us = units OF p; [] Routine rs = routines OF u; INT cu = UPB us - 1; INT r := 0;
+              IF cu >= first_unit THEN
+                INT nb = node_base OF us[cu], nc = node_count OF us[cu];
+                FOR k TO UPB rs DO IF kind OF rs[k] = rk_module AND node OF rs[k] > nb AND node OF rs[k] <= nb + nc THEN r := k FI OD
+              FI;
+              last_began := (r > 0 | jit_frame_linked (pfx + "g" + whole (r, 0)) | FALSE)
+            FI
+          FI;
+          IF (status = 0 AND file /= "") OR ran_through OR last_began THEN FOR q FROM first_unit TO UPB units OF p DO note_unit (q, pfx) OD FI;
           status
     END;
   PROC run = (Program p, ModeTable t, IrUnit u, INT first_unit, [] STRING argv) INT:   { the new units of a compiled session on the chosen engine }
     BEGIN IF kept_units = 0 AND file = "" THEN   { (X183) the first input of the interpreting session: the preludes' checks }
             INT pe = preludes_end_of (units OF p); CheckSet base := given_checks;
             IF pe > 0 THEN Unit last = (units OF p)[pe]; apply_pragmats ((nodes OF p)[1 : node_base OF last + node_count OF last], symbols OF p, base) FI;
-            initial_checks := bits_of_checks (base)
+            initial_checks := bits_of_checks (base); checks_before := base   { (X184) }
           FI;
-          apply_pragmats (nodes OF p, symbols OF p, checks);   { PR real exceptions ieee PR and the like, for the program or an input }
+          { PR real exceptions ieee PR and the like, for the program or an input: (X184) the pragmats of the new units, applied
+            to the checks of the inputs before (a dropped input's are not among them: the checks it switched end with it) }
+          BEGIN [] Unit us = units OF p; INT lo = (first_unit >= 1 AND first_unit <= UPB us | node_base OF us[first_unit] | 0);
+                apply_pragmats ((nodes OF p)[lo + 1 : UPB nodes OF p], symbols OF p, checks)
+          END;
           { the libraries of link pragmats, loaded before the input runs or its object is loaded (spec/foreign_interface.md 7) }
           STRING missing = load_foreign_libraries (link_libraries (nodes OF p, symbols OF p), lib_dirs);
           IF missing /= "" THEN
             write_stderr ("pa68i: the library " + missing + " of a link pragmat is not found (lib" + missing + ".so, in the -L directories or those of the system)" + newline_char); 3
           ELIF native THEN VOID (jit_init (check_bits)); run_native (p, t, u, first_unit)
-          ELSE run_program (p, t, u, FALSE, units_checks (units OF p), argv, session)
+          ELSE INT before = UPB frames OF session;
+               INT status = run_program (p, t, u, FALSE, units_checks (units OF p), argv, session);
+               { (X184) the run went through where it reached the program's routine; the interpreter keeps the frames of a run
+                 that ended before its end in its input's own module (a failure, a stop or a fin) }
+               ran_through := status = 0 AND completed OF session;
+               last_began := NOT ran_through AND file = "" AND UPB frames OF session > before;
+               status
           FI
     END;
   PROC module_text = (INT n, STRING body) STRING:   { the input as a module: its text starts on line 2 }
@@ -192,18 +231,22 @@ BEGIN
   MODE Compiled = STRUCT (BOOL ok, Program p, ModeTable t, IrUnit u, INT expr_node, INT expr_mode);
   INT refused_status := 3;   { (X157) what the last compilation would end a FILE with where it is not run }
   PROC compile = (STRING candidate, INT shift, INT shown) Compiled:   { shift: the input's lines below the wrapper's; "" for no candidate }
-    BEGIN BOOL with_candidate = candidate /= ""; INT n = np + accepted + (with_candidate | 2 | 1);
+    BEGIN BOOL with_candidate = candidate /= ""; INT ns = UPB session_texts; INT n = np + ns + (with_candidate | 2 | 1);
           [1 : n] STRING names, texts; [1 : n] INT deltas; FOR q TO n DO deltas[q] := 0 OD;
           [1 : n] BOOL std_flags; FOR q TO n DO std_flags[q] := (q <= np | standard_units[q] | FALSE) OD;
           FOR q TO np DO names[q] := preludes[q]; texts[q] := prelude_texts[q] OD;
           { an input that was kept is kept as its module text, which begins on line 2: its lines are the user's in every
             later compilation too (the interpreting session, which lowers the whole session for every input, positioned a
             failure inside an earlier input on the line after it; the compiled session keeps the code of the attempt) }
-          FOR q TO accepted DO names[np + q] := "input " + whole (q, 0); texts[np + q] := session_texts[q]; deltas[np + q] := -1 OD;
+          FOR q TO ns DO names[np + q] := session_names[q]; texts[np + q] := session_texts[q]; deltas[np + q] := session_deltas[q] OD;
+          { (X184) the inputs kept as dropped: a unit kind of the link (COMPILATION's dropped_given), set around the link alone }
+          [1 : n] BOOL dropped; FOR q TO n DO dropped[q] := (q > np AND q <= np + ns | session_dropped[q - np] | FALSE) OD;
           IF with_candidate THEN names[n - 1] := "input " + whole (accepted + 1, 0); texts[n - 1] := candidate; deltas[n - 1] := shift FI;
           names[n] := program_name; texts[n] := program_text;
           interface_sources := TRUE;   { (M3) an interface stands for the source it holds }
+          dropped_given := dropped;
           Program p = link_texts (names, texts, std_flags, np, options, deltas, 2);   { the modules accessed are looked for (X22) }
+          dropped_given := HEAP [1 : 0] BOOL;
           ModeTable t = build_modes (p);
           IdentResult id = identify (p, t);
           CoerceResult c = analyse (p, t, id);
@@ -284,14 +327,26 @@ BEGIN
       kept_units := UPB units OF (p OF base) - 1; kept_checks := last_checks[1 : kept_units]
     FI
   FI;
+  { (X184) an input that stays: its text, its name as the user numbers the inputs, the shift of its lines, dropped or not }
+  PROC keep_input = (STRING text, INT delta, BOOL dropped) VOID:
+    BEGIN INT ns = UPB session_texts;
+          [1 : ns + 1] STRING tx, nm; [1 : ns + 1] INT dl; [1 : ns + 1] BOOL dr;
+          tx[1 : ns] := session_texts; nm[1 : ns] := session_names; dl[1 : ns] := session_deltas; dr[1 : ns] := session_dropped;
+          tx[ns + 1] := text; nm[ns + 1] := "input " + whole (accepted + 1, 0); dl[ns + 1] := delta; dr[ns + 1] := dropped;
+          session_texts := tx; session_names := nm; session_deltas := dl; session_dropped := dr
+    END;
   { ---- one input: compiled, run, kept when it succeeded; yields its status ---- }
   PROC one_input = (STRING input, BOOL show) INT:
-    BEGIN STRING plain = module_text (accepted + 1, input);
+    BEGIN module_serial +:= 1; STRING plain = module_text (module_serial, input);
+          { (X184) the text that runs (the input shown through print, or as it stands) and the shift of its lines; the checks
+            before it }
+          STRING ran_text := plain; INT ran_delta := -1; checks_before := checks; last_began := ran_through := FALSE;
           BOOL expression = show AND looks_like_expression (plain);
           BOOL ran := FALSE; INT status := 0; INT first_unit = kept_units + 1; INT units_now := 0;
           IF expression THEN   { shown through print when its mode allows: the wrapped text is tried first, quietly }
-            Compiled shown = compile (shown_text (accepted + 1, input), -2, warnings_when_it_compiles);
-            IF ok OF shown THEN status := run (p OF shown, t OF shown, u OF shown, first_unit, ("pa68i")); ran := TRUE; units_now := UPB units OF (p OF shown) FI
+            STRING text = shown_text (module_serial, input);
+            Compiled shown = compile (text, -2, warnings_when_it_compiles);
+            IF ok OF shown THEN status := run (p OF shown, t OF shown, u OF shown, first_unit, ("pa68i")); ran := TRUE; units_now := UPB units OF (p OF shown); ran_text := text; ran_delta := -2 FI
           FI;
           IF NOT ran THEN
             Compiled first = compile (plain, -1, every_diagnostic);
@@ -301,21 +356,26 @@ BEGIN
                 the input is shown like any other unit }
               BOOL late = (show AND NOT expression | (expr_node OF first /= 0 | NOT is_void (t OF first, expr_mode OF first) | FALSE) | FALSE);
               IF late THEN
-                Compiled shown = compile (shown_text (accepted + 1, input), -2, no_diagnostic);   { (the plain compilation has said its warnings) }
-                IF ok OF shown THEN status := run (p OF shown, t OF shown, u OF shown, first_unit, ("pa68i")); ran := TRUE; units_now := UPB units OF (p OF shown) FI
+                STRING text = shown_text (module_serial, input);
+                Compiled shown = compile (text, -2, no_diagnostic);   { (the plain compilation has said its warnings) }
+                IF ok OF shown THEN status := run (p OF shown, t OF shown, u OF shown, first_unit, ("pa68i")); ran := TRUE; units_now := UPB units OF (p OF shown); ran_text := text; ran_delta := -2 FI
               FI;
               IF NOT ran THEN
                 status := run (p OF first, t OF first, u OF first, first_unit, ("pa68i")); units_now := UPB units OF (p OF first);
-                IF status = 0 AND (expression OR late) AND NOT is_void (t OF first, expr_mode OF first) THEN   { a value print cannot show: its mode }
+                IF status = 0 AND ran_through AND (expression OR late) AND NOT is_void (t OF first, expr_mode OF first) THEN   { a value print cannot show: its mode }
                   write_stdout (": " + spell (t OF first, symbols OF (p OF first), expr_mode OF first) + newline_char)
                 FI
               FI
             ELSE status := 1
             FI
           FI;
-          IF status = 0 THEN
-            session_texts := appended (session_texts, plain); accepted +:= 1; kept_units := units_now - 1;
+          IF status = 0 AND ran_through THEN   { (X184) accepted where it ran to its end }
+            keep_input (plain, -1, FALSE); accepted +:= 1; kept_units := units_now - 1;
             kept_checks := last_checks[1 : kept_units]   { (X183) }
+          ELIF last_began THEN   { (X184) a dropped input: its code and its frame stay, under the number the next input takes }
+            keep_input (ran_text, ran_delta, TRUE); kept_units := units_now - 1; kept_checks := last_checks[1 : kept_units]
+          FI;
+          IF status /= 0 OR NOT ran_through THEN checks := checks_before   { (X184) the checks an input switched end with it where it did not run to its end }
           FI;
           status
     END;

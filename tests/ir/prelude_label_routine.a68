@@ -1,0 +1,16 @@
+COMMENT prelude_label_routine - (X184) a label of a routine text, a format text or an ASYNC clause in a module's prelude
+  is that routine's: the prelude gets no slot for it (the slot of X138 is made where the prelude holds a label outside
+  routine texts, format texts, ASYNC clauses and module definitions), and its jumps are no jumps into the prelude
+  (pa68ir --module) COMMENT
+MODULE Routinelabels =
+DEF
+  PUB PROC loop_once = VOID:
+    BEGIN INT k := 0;
+          again: k +:= 1;
+          (k < 2 | GOTO again)
+    END;
+  FORMAT fm = $ n (INT j := 0; again: j +:= 1; (j < 2 | GOTO again); j) d $;
+  FUT INT fu = ASYNC (INT j := 0; again: j +:= 1; (j < 2 | GOTO again); j);
+  loop_once;
+  SKIP
+FED

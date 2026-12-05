@@ -1,1 +1,1 @@
-fail_prelude_jump_postlude.a68:11:40: error F-scope: a jump to a label of the prelude of a module, which has been elaborated in task main
+fail_prelude_jump_postlude.a68:11:40: error F-scope: a jump to a label of the prelude of a module that is no longer being elaborated in task main

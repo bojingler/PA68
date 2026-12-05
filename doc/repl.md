@@ -41,8 +41,25 @@ declaration for the inputs that follow (WP X6, `plan/x6_design.md`).
   unit and takes those of the unit the failing operation's node lies in. The reference interpreter checks the bounds
   always.
 - Diagnostics are reported with the unit `input k` and the input's own line and column; an input with
-  diagnostics, or whose elaboration fails, is dropped from the session, and the session continues (the side
-  effects it had on earlier declarations before failing remain, as in any interactive system).
+  diagnostics is dropped from the session, and the session continues.
+- An input is accepted where it runs to its end. One whose elaboration fails, or that a `GOTO stop` or a `GOTO fin`
+  ends (they end only their input, D70; a stop or a fin is no failure, and nothing is said), is dropped too, and the
+  next input takes its number; what it did before it ended remains, as in any interactive system (X184). A value it
+  stored into an earlier declaration keeps working: a routine, a routine of an operator it declared, a format, an
+  event routine, a routine of a module found for it, with the code, the frame and the checks of the dropped input
+  (a value of it that it had not elaborated yet is `F-undefined-value` where it is applied, D80; a jump to a label
+  of its prelude, wherever the label stands there, is `F-scope`, as for an accepted input whose prelude is done).
+  Nothing sees what the dropped input
+  declares (identifiers, modes, operators, priorities, labels), and the checks it switched end with it: the session
+  goes on with the checks it had before. Both engines keep such an input as a *dropped* unit of the session (a unit
+  kind of the link) where its own module began: it stands where it stood in every later compilation, as the text
+  that ran (shown through print where it ran so), so its routines keep their numbers and the inputs behind it get
+  node numbers of their own, by which the compiled engine's checks and positions are asked. An input that ends
+  before its own module begins (in a module found for it) is thrown away.
+- A module whose elaboration did not complete (a failure, a stop or a fin in its prelude) has not been elaborated: a
+  module found for an input goes with the input, and the next input that accesses it finds it and elaborates it
+  again. The modules found for an input that is kept as dropped completed theirs, and stay as the session's: the next
+  input does not elaborate them again.
 
 ## The compiled mode: `--native` (the JIT, engine E4)
 

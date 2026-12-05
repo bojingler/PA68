@@ -24,5 +24,13 @@ DEF
   # the arguments the loaded program sees (argc, argv): the strings of one text separated by null characters, the first its name; "" restores the process's own #
   PUB PROC jit_args = (STRING joined) INT: NEST PA68 "jit args";
 
+  # (X184) whether the module whose frame has that symbol has begun its elaboration (its static link is set) #
+  PROC (INT) INT c_jit_name_char = NEST C "pa_x_jit_name_char", c_jit_frame_linked = NEST C "pa_x_jit_frame_linked";
+  PUB PROC jit_frame_linked = (STRING symbol) BOOL:
+    BEGIN VOID (c_jit_name_char (-1));
+          FOR i FROM LWB symbol TO UPB symbol DO VOID (c_jit_name_char (ABS symbol[i])) OD;
+          c_jit_frame_linked (0) /= 0
+    END;
+
   SKIP
 FED

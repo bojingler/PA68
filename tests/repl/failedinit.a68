@@ -1,0 +1,9 @@
+COMMENT failedinit - a module whose own elaboration fails (tests/repl/failed_found.in): the input it was found for is
+  thrown away with it (its own module never began), and the next input finds and elaborates it again (X184) COMMENT
+MODULE FAILEDINIT =
+DEF
+  PUB INT init_value = 4;
+  print (("failedinit elaborated", newline));
+  INT broken = init_value OVER (init_value - 4);
+  SKIP
+FED

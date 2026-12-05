@@ -7,6 +7,19 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-05
 
+- **X184a**: an input of a session that does not run to its end (it fails, or a stop or a fin ends it) after its own
+  module began leaves what it did, on both session engines: a routine (an operator's, a format, an event routine, a
+  routine of a module found for it) that it stored into an earlier declaration keeps working with its code, its frame
+  and its checks, a jump to a label of its prelude is `F-scope`, and the modules found for it are not elaborated again;
+  nothing sees what it declares, and the checks it switched end with it. The interpreting session called another routine
+  (or ran away: 92 GB at stage 1) where a later input called such a routine, the compiled one ran it with the checks and
+  positions of the next input, which took its node numbers, and a jump back into the prelude went into the frame of an
+  attempt that had returned. Both keep the input as a dropped unit of the session (a unit kind of the link), where it
+  stood. A jump to a label inside a clause of a module's prelude (an event routine's or a kept format's, which leave the
+  clause) is `F-scope` too where the prelude is done or was cut, in programs as in sessions; the compiled engines went
+  back into the prelude. An input that a stop ended was accepted, its declarations behind the stop seen; and a module
+  found for an input that a stop cut was kept (the interpreting session elaborated the input with the next one): it is
+  found and elaborated again now.
 - **X176e**: CUDA's backend gives the scheduler no `where` and no `advise` (`doc/vec.md`, "The CUDA backend"). Measured on
   the RTX 4090: the driver tells no residency, the host's page table tells one side only, a prefetch home keeps a
   read-mostly copy where a withdrawal drops it, and under advice a granule is split between the sides; a `where` built on

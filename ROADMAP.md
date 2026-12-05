@@ -91,6 +91,14 @@ One to three lines each, what is open and where its details are. What has been d
 
 ### Language and front end
 
+- `OP (INT) INT p := SKIP` (an operator declared as a variable: a wrong program) ends the parser in the skeleton
+  (`skeleton.a68:201`, an index beyond the unit's tokens) where a diagnostic belongs.
+- `CASE 1 IN a; b ESAC` is taken (a serial clause where a unit of the choice belongs), and `b` is never elaborated: a
+  refusal is missing; with a label there the lowering says `E-IR-3`.
+- D80 misses an identifier applied through a plain bound of a mode declaration (`MODE R = [1 : n] INT` applied where
+  `INT n = 4` is not elaborated yet): the bound reads 0, in programs as in sessions, where a bound elaborated as a
+  routine and a direct application are `F-undefined-value`. The effects pass's affair (the review of X184, its
+  `prog/modebound.a68`).
 - The Report profile is a switch for a whole compilation: a unit's own profile (the pragmat `PR profile ... PR`), a
   session in the Report profile and the module facility in it are not there; `E-LEX-1` and `E-MOD-5` (imports across
   profiles) stay unissued until a unit's own profile exists (`spec/manifest.md` section 5).
@@ -153,6 +161,10 @@ One to three lines each, what is open and where its details are. What has been d
 - The size given to `establish` bounds lines and characters, not pages.
 - The reference interpreter's reads of a pipe or a terminal hold the other constituents of a parallel clause; at the
   first stage it reads a byte a system call.
+- An event routine or a format a file keeps that jumps to a label of a clause of labels that has ended, while the code
+  around it still runs, goes back into the clause (`pa68run`, `pa68nrun`): the clause has no bracket, and the witness of
+  D74 takes it as alive (the second review of X184: `prog/clause_event.a68`; in a session `q09d`, `q26b`). A label in a
+  module's prelude whose elaboration is done or was cut is `F-scope` (X184).
 - The prelude's tables of files and views never shrink (a `FILE` is an index the collector does not follow).
 - A line that a stream fetches is made twice (about 3 % of a line read); the runtime core's limb loops take 3 ns a limb.
 
@@ -258,17 +270,19 @@ One to three lines each, what is open and where its details are. What has been d
   different times by the compiled and the interpreting session.
 - The stage-0 reference interpreter's sum of a NaN and a signalling NaN differs from the compiled engines' (the review
   of X171a).
-- A session's input that fails at run time is dropped, but a `PR check` it holds stays in force for the inputs behind
-  it (both session engines; `pa68i`'s check set is changed where an input is run).
 - The checks of a module compiled for itself (M3) are those of its compilation in its own code, and the program's in the
   runtime's helpers it calls (`pa_native_checks`) and in a routine of it that the optimiser puts into the program; the
   stage-1 `pa68i --native`'s own helpers take the checks of the session's code whose nodes they share (X183 answers
   the checks by node).
-- In the interpreting session a routine that an input stores into an earlier input's variable before the input fails
-  runs away when a later input calls it (92 GB in a minute and a half at stage 1, the cap at stage 0): the session's
-  cells keep a routine of a run whose code is lowered no more. The compiled session runs it with mixed checks (its
-  inline ones of the dropped attempt, its helpers' of the next attempt, which reuses its nodes and positions a
-  failure there: `input 4:0:1`).
+- A session's input that ends in a module found for it, before its own module began, is thrown away with that module
+  (X184 keeps an input whose own module began): a routine that module stored into a variable of a given prelude
+  before its elaboration was cut still runs away in the interpreting session when a later input calls it.
+- A `GOTO stop` in a future that runs on a worker after its input has ended kills the compiled session (at four
+  workers: a segmentation fault, an exhausted stack, or a silent end), where the interpreting session runs the future at
+  its `AWAIT` and drops the awaiting input; the rule is still to decide: which input a stop or a fin in a task ends (the
+  second review of X184, its `q06b`, `q16`).
+- `posix_exit (n)` in an input: the interpreting session drops the input silently, the compiled one ends the whole
+  session with status 0.
 - An input `ACCESS M (whole (UPB LOC R, 0))` whose module reveals the mode `R` is shown by no session engine (the parse
   of the input alone does not know the mode; the late path takes the clause's mode as void); the postludes of the
   modules given to a session or found for it never run; the stage-0 interpreting session runs past 24 GiB on an input

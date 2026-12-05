@@ -1551,7 +1551,7 @@ DEF
       END;
     PROC op_fail = (REF Task task, REF Act act, INT pc) VOID:
       BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
-            IF a = 1 THEN fail (task, "scope", node OF in, "a jump to a label of the prelude of a module, which has been elaborated")   { (X138) }
+            IF a = 1 THEN fail (task, "scope", node OF in, "a jump to a label of the prelude of a module that is no longer being elaborated")   { (X138) }
             ELIF a = 2 THEN fail (task, "undefined value", node OF in, applied_early_text (symbols[b], c))   { (X140, D80; X153: named) }
             ELSE fail (task, "implementation", node OF in, "fail")
             FI
@@ -3459,7 +3459,9 @@ DEF
     REF Frame outer := NIL; REF Task main_task := NIL;
     main_task := new_task (main OF u, NIL, HEAP [1 : 0] Value, NIL, "main");
     # modules run in the main task, each framed on the previous one #
+    completed OF session := FALSE;   # (X184) until the program's routine begins #
     INT mi := 0; INT frames_before = UPB frames OF session;
+    INT nmodules = BEGIN INT k := 0; FOR r TO UPB routines DO IF kind OF routines[r] = rk_module THEN k +:= 1 FI OD; k END;
     FOR r TO UPB routines DO
       IF kind OF routines[r] = rk_module THEN
         mi +:= 1;
@@ -3470,9 +3472,19 @@ DEF
           IF mode OF routines[r] = 0 THEN depth OF main_task := 0; push_act (main_task, r, f, 0); run (main_task) FI;
           outer := f;
           IF state OF main_task = ts_failed THEN
-            report (failure OF main_task); status := status_of_class (class OF failure OF main_task); finished := TRUE;
-            # the modules this run added go with the failed one: a module found for the input is found again with the next (X22) #
-            IF UPB frames OF session > frames_before THEN
+            report (failure OF main_task); status := status_of_class (class OF failure OF main_task); finished := TRUE
+          ELIF state OF main_task = ts_jumped THEN   # (X184) a jump to a label that no activation holds: never passed over #
+            err ("?: error F-implementation: a jump left a module in task main" + newline_char); status := 70; finished := TRUE
+          FI;
+          IF finished THEN
+            COMMENT (X184) the module did not run to its end: it failed, or a stop or a fin ended the run in it.  The last
+              module of the run (an input of a session: its own module) leaves its frame with the frames before it: the
+              session keeps the input as a dropped unit, whose values may outlive it (a routine stored into an earlier
+              variable reaches its frame and its code).  An earlier module (one found for the input) has not been
+              elaborated: the modules this run added go with it, and a module found for the input is found again with the
+              next (X22) COMMENT
+            IF mi = nmodules THEN [1 : mi] REF Frame more; FOR q TO mi - 1 DO more[q] := (frames OF session)[q] OD; more[mi] := f; frames OF session := more
+            ELIF UPB frames OF session > frames_before THEN
               [1 : frames_before] REF Frame kept; FOR q TO frames_before DO kept[q] := (frames OF session)[q] OD; frames OF session := kept
             FI
           ELSE [1 : mi] REF Frame more; FOR q TO mi - 1 DO more[q] := (frames OF session)[q] OD; more[mi] := f; frames OF session := more
@@ -3481,7 +3493,7 @@ DEF
       FI
     OD;
     IF NOT finished THEN
-      REF Frame f = new_frame (main OF u, outer); program_frame := f; depth OF main_task := 0; push_act (main_task, main OF u, f, 0);
+      REF Frame f = new_frame (main OF u, outer); program_frame := f; completed OF session := TRUE; depth OF main_task := 0; push_act (main_task, main OF u, f, 0);
       run (main_task);
       IF state OF main_task = ts_failed THEN report (failure OF main_task); status := status_of_class (class OF failure OF main_task)
       ELIF state OF main_task = ts_blocked THEN err ("?: error F-deadlock: the user task is halted at DOWN in task main" + newline_char); status := 72

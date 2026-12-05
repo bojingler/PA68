@@ -1,0 +1,14 @@
+> failedfound elaborated
+first 7
+input 1:1:85: error F-division-by-zero: integral division by zero in task main
+> second 7
+> > input 3:1:53: error F-division-by-zero: integral division by zero in task main
+> 42
+> > input 5:1:103: error F-division-by-zero: integral division by zero in task main
+> end of a book
+end of a book
+> failedinit elaborated
+tests/repl/failedinit.a68:7:27: error F-division-by-zero: integral division by zero in task main
+> failedinit elaborated
+tests/repl/failedinit.a68:7:27: error F-division-by-zero: integral division by zero in task main
+> 

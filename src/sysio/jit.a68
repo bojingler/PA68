@@ -28,6 +28,14 @@ DEF
           FI
     END;
 
+  # (X184) whether the module whose frame has that symbol has begun its elaboration (its static link is set) #
+  PROC (LONG INT) LONG INT c_jit_name_char = NEST C "pa_x_jit_name_char", c_jit_frame_linked = NEST C "pa_x_jit_frame_linked";
+  PUB PROC jit_frame_linked = (STRING symbol) BOOL:
+    BEGIN VOID (c_jit_name_char (- LONG 1));
+          FOR i FROM LWB symbol TO UPB symbol DO VOID (c_jit_name_char (LENG ABS symbol[i])) OD;
+          c_jit_frame_linked (LONG 0) /= LONG 0
+    END;
+
   PROC (STRING) LONG INT c_jit_args = NEST C "pa_x_jit_args_chars";
   # the arguments the loaded program sees (argc, argv): the strings of one text separated by null characters, the first its name; "" restores the process's own #
   PUB PROC jit_args = (STRING joined) INT: SHORTEN c_jit_args (joined);

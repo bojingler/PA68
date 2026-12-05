@@ -1,0 +1,16 @@
+> > > > > input 5:1:190: error F-division-by-zero: integral division by zero in task main
+> 27
+> 42
+> <                  +42>
+> hook of a failed input
+: REF PROC VOID
+> > input 10:1:39: error F-division-by-zero: integral division by zero in task main
+> 101
+> input 11:1:41: error F-division-by-zero: integral division by zero in task main
+>                   +1
+> input 11:1:25: error F-division-by-zero: integral division by zero in task main
+> input 12:1:57: error F-division-by-zero: integral division by zero in task main
+> 0
+> > input 13:1:44: error F-division-by-zero: integral division by zero in task main
+> 0
+> 

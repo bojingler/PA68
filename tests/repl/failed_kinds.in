@@ -1,0 +1,20 @@
+PROC (INT) INT keep := (INT x) INT: x
+PROC (INT, INT) INT combine := (INT a, b) INT: a + b
+FORMAT fmt := $g$
+PROC VOID hook := VOID: SKIP
+OP TIMES9 = (INT a) INT: a * 9; keep := (INT x) INT: TIMES9 x; combine := (INT a, b) INT: a * 10 + b; fmt := $"<"g">"$; hook := VOID: print (("hook of a failed input", newline)); INT z = 1 OVER 0; SKIP
+whole (keep (3), 0)
+whole (combine (4, 2), 0)
+printf ((fmt, 42)); print (newline)
+hook
+PROC set = (PROC (INT) INT p) VOID: keep := p
+set ((INT x) INT: x + 100); INT z = 1 OVER 0; SKIP
+whole (keep (1), 0)
+(keep := (INT x) INT: x OVER (x - 2); 1 OVER 0)
+keep (5)
+keep (2)
+(PR check no-overflow PR keep := (INT x) INT: x ** 2; 1 OVER 0)
+whole (keep (2 ** 40), 0)
+PROC fail_with = (PROC (INT) INT p) INT: 1 OVER 0
+(PR check no-overflow PR fail_with (keep := (INT x) INT: x ** 2))
+whole (keep (2 ** 40), 0)

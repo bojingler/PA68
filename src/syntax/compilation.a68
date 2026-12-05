@@ -8,7 +8,7 @@ ACCESS LEXER, SKELETON, PARSER
 DEF
 
   PUB MODE Unit = STRUCT (STRING name, INT token_base, INT token_count, INT node_base, INT node_count,
-                          INT range_base, INT range_count, INT root);   # root: global node index #
+                          INT range_base, INT range_count, INT root, BOOL dropped);   # root: global node index; dropped: below #
   PUB MODE Program = STRUCT (FLEX [1 : 0] Unit units,
                              FLEX [1 : 0] STRING symbols,
                              FLEX [1 : 0] TOKEN tokens,
@@ -659,6 +659,14 @@ DEF
     x86_64-linux-gnu", "c x86_64-linux-gnu"; "" for a tool that runs sources); the abi the compiler's (its version)
     COMMENT
   PUB BOOL for_linking := FALSE, interface_sources := FALSE;
+  COMMENT (X184) the inputs of a session that the interactive engine keeps as dropped: an input that failed after its own
+    module began keeps its code and its frame (a value it made, a routine stored into an earlier variable, may outlive
+    it), and stands in every later compilation where it stood, so that its routines keep their numbers and the inputs
+    behind it get node numbers of their own.  It sees what the inputs before it declare, as when it ran, and nothing
+    sees what it declares: no later unit's range is enclosed by its own, and no later unit takes its indicants (the
+    identification closes its range behind it: IDENT).  A flag for every unit given to the link (by its place in the
+    given row), set by the driver around its link and empty otherwise; a unit carries it as `dropped OF` COMMENT
+  PUB FLEX [1 : 0] BOOL dropped_given;
   PUB STRING interface_engine := "", interface_abi := "";
   PUB STRING interface_format = "PA68 INTERFACE 1";
   # (M3) what the writer decides for the emitter of a packet compiled for linking: the place of every slot of the packet's
@@ -1038,7 +1046,8 @@ DEF
     [] Skel skels = DPAR FOR u TO n DO
         BEGIN SkeletonResult s = skeleton (tokens OF lexed[u], symbols); Skel (match OF s, range_of OF s, ranges OF s, indicants OF s, diagnostics OF s) END OD;
     # the units: 1 of the standard environment, 2 an input of a session, 0 a module to access or the program; the module a unit declares, its DEF range, its first token #
-    INT of_standard = 1, of_session = 2;
+    INT of_standard = 1, of_session = 2, of_dropped = 3;   # (X184: an input of a session kept as dropped: COMPILATION's dropped_given) #
+    PROC given_dropped = (INT u) BOOL: (order[u] <= ng | (order[u] <= UPB dropped_given | dropped_given[order[u]] | FALSE) | FALSE);
     [1 : n] INT unit_kind, unit_module, module_tok, def_range, tok_base, pub_first;   # (pub_first: the token PUB before MODULE at the head of the text, 0: none) #
     INT tokens_before := 0;
     FOR u TO n DO
@@ -1059,7 +1068,7 @@ DEF
         FI
       OD;
       STRING word = (unit_module[u] > 0 | symbols[unit_module[u]] | "");
-      unit_kind[u] := (standard_module (word) | of_standard |: session_module (word, names[u]) | of_session | 0)
+      unit_kind[u] := (standard_module (word) | of_standard |: session_module (word, names[u]) | (given_dropped (u) | of_dropped | of_session) | 0)
     OD;
     COMMENT (M2d) the modules by their tokens: every module definition of every unit (a bold tag, `=`, then DEF or the
       revelation of its head), with its unit, its indication, its DEF range, the range that declares it (0: the
@@ -1420,7 +1429,7 @@ DEF
     [] INT kind_of_unit = unit_kind, def_range_of = def_range;
     [] INT import_of = imp_of[1 : nimp], import_range = imp_range[1 : nimp], import_unit = imp_unit[1 : nimp], import_ind = imp_ind[1 : nimp];
     PURE PROC imported_indicants = (INT u) [] Indicant:   # the unit's own indicants, what its revelations reveal, and what it sees as declarations of range 0 #
-      BEGIN BOOL standard = kind_of_unit[u] = of_standard, sees_session = kind_of_unit[u] = of_session OR u = n;
+      BEGIN BOOL standard = kind_of_unit[u] = of_standard, sees_session = kind_of_unit[u] = of_session OR kind_of_unit[u] = of_dropped OR u = n;
             PROC taken = (INT v, Indicant d) BOOL:   # the indicant d of the unit v is a declaration of range 0 for the unit u #
               (kind_of_unit[v] = of_standard | (standard | TRUE | pub OF d AND range OF d = def_range_of[v]) |: kind_of_unit[v] = of_session | sees_session | FALSE);
             INT total := UPB indicants OF skels[u];
@@ -1486,10 +1495,11 @@ DEF
         ranges[rb + k] := ((opener OF g = 0 | 0 | opener OF g + tb), parent)
       OD;
       nrange +:= rc;
-      IF u < n AND unit_kind[u] /= 0 THEN
+      IF u < n AND unit_kind[u] /= 0 AND unit_kind[u] /= of_dropped THEN
         COMMENT a prelude of the standard environment or an input of a session: the range opened by its first DEF token
           (the range of the token after DEF) encloses the top range of every later unit.  A module is no range
-          around anything: what it reveals comes by revelations (the indicants below) COMMENT
+          around anything: what it reveals comes by revelations (the indicants below).  A dropped input encloses
+          nothing (X184): the units behind it are enclosed by the input before it COMMENT
         BOOL found := FALSE;
         FOR k TO tc - 1 WHILE NOT found DO
           IF kind OF (tokens OF lexed[u])[k] = tk_def THEN found := TRUE; enclosing := (range_of OF parsed[u])[k + 1] + rb FI
@@ -1523,7 +1533,7 @@ DEF
                           (first OF d = 0 | 0 | first OF d + nb), (next OF d = 0 | 0 | next OF d + nb), aux OF d)
       OD;
       nnode +:= nc;
-      units[u] := (names[u], tb, tc, nb, nc, rb, rc, root OF parsed[u] + nb);
+      units[u] := (names[u], tb, tc, nb, nc, rb, rc, root OF parsed[u] + nb, unit_kind[u] = of_dropped);
       # diagnostics, with global token indices #
       PROC take = ([] DIAGNOSTIC ds) VOID:
         FOR k FROM LWB ds TO UPB ds DO
@@ -1656,7 +1666,11 @@ DEF
           FOR unit FROM LWB names TO UPB names DO
             INT delta = deltas[LWB deltas + unit - LWB names];
             IF delta /= 0 THEN
-              INT at := 0; FOR q TO UPB units OF p WHILE at = 0 DO IF name OF (units OF p)[q] = names[unit] THEN at := q FI OD;
+              { (X184) the unit given at this place: two given units may have one name (a dropped input of a session and the
+                input behind it, which the user numbers alike), and the link keeps the order of the units given }
+              INT nth := 0; FOR v FROM LWB names TO unit - 1 DO IF names[v] = names[unit] THEN nth +:= 1 FI OD;
+              INT at := 0, seen := 0;
+              FOR q TO UPB units OF p WHILE at = 0 DO IF name OF (units OF p)[q] = names[unit] THEN (seen = nth | at := q | seen +:= 1) FI OD;
               shift_unit_lines (p, at, delta)
             FI
           OD;

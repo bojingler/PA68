@@ -273,10 +273,23 @@ DEF
       its labels may be called when the prelude is done, and the engines took that jump three ways (the reference
       engine failed, the native one went back into the prelude, the C path aborted) COMMENT
     [1 : nn] INT prelude_slot; FOR q TO nn DO prelude_slot[q] := 0 OD;
-    # (a label of a clause inside the prelude is left out: a routine over it cannot leave that clause, X30) #
+    COMMENT (X184) whether the prelude q holds a label anywhere outside a routine text, a format text, an ASYNC clause or a
+      module definition (a label there is another routine's).  X138 took the labels of the prelude's own serial clause
+      alone: a routine value stored cannot leave the clause of a label inside (X30); an event routine (D74: set over any
+      environ) and a format a file keeps (D76) do, and come back to the label when the prelude is done or was cut COMMENT
     PROC holds_label = (INT q) BOOL:
-      BEGIN BOOL found := FALSE; INT ch := first OF nodes[q];
-            WHILE ch /= 0 AND NOT found DO found := kind OF nodes[ch] = nk_label; ch := next OF nodes[ch] OD;
+      BEGIN BOOL found := FALSE;
+            PROC within = (INT m) VOID:
+              BEGIN INT ch := first OF nodes[m];
+                    WHILE ch /= 0 AND NOT found DO
+                      INT k = kind OF nodes[ch];
+                      IF k = nk_label THEN found := TRUE
+                      ELIF k /= nk_routine_text AND k /= nk_format AND k /= nk_async AND k /= nk_module_def THEN within (ch)
+                      FI;
+                      ch := next OF nodes[ch]
+                    OD
+              END;
+            within (q);
             found
       END;
     # the prelude n of the module routine r begins (running TRUE) or is done (FALSE): where it holds a label #
@@ -289,6 +302,9 @@ DEF
     [1 : nn] INT cont_home, cont_result;   # by access clause: the routine it stands in, and the slot there for what it yields #
     FOR q TO nn DO cont_home[q] := cont_result[q] := 0 OD;
     [1 : nm + 1] INT module_routine, postlude_routine; FOR q TO nm + 1 DO module_routine[q] := postlude_routine[q] := 0 OD;
+    { (X184) a session's compilation (its program unit is session_program): by unit, the routine of its module }
+    BOOL in_session = (UPB units OF p >= 1 | name OF (units OF p)[UPB units OF p] = session_program | FALSE);
+    [1 : nm + 1] INT session_module; FOR q TO nm + 1 DO session_module[q] := 0 OD;
     [1 : nn] INT postlude_of; FOR q TO nn DO postlude_of[q] := 0 OD;   # per postlude (its serial clause): its routine #
     INT main_routine := 0;       # the routine of the particular program #
     INT pending_here := 0;       # the postludes pending at the place being lowered in the program's routine #
@@ -2464,6 +2480,18 @@ DEF
           FI
         FI
       FI;
+    COMMENT (X184) the prelude of an input that a session keeps as dropped is done: it failed, or a stop or a fin ended the
+      run in it, and its slot (X138) still says that it is being elaborated.  A routine it stored may jump to one of its
+      labels later (called by a later input, as an event routine): before anything of a later unit of the session runs,
+      every module routine of the session behind it and the program's routine say that it is done, so that such a jump is
+      F-scope, as for an accepted input.  The dropped units before unit `before` COMMENT
+    PROC dropped_done = (INT before, INT n) VOID:
+      FOR v TO before - 1 DO
+        INT r = (v <= nm + 1 | session_module[v] | 0);
+        IF (r = 0 | FALSE | dropped OF (units OF p)[v]) THEN
+          IF prelude_slot[r] /= 0 THEN VOID (emit (io_st, 0, depth_to (r), prelude_slot[r], lower_false (n), n)) FI
+        FI
+      OD;
     # lowering one queued routine #
     PROC lower_routine = (INT r) VOID:
       BEGIN Routine rt = routines[r]; INT n = node OF rt; INT k = kind OF rt;
@@ -2597,6 +2625,10 @@ DEF
             ELSE # program or module: the clause; (MC29) where the particular program ends, the books left open are written #
               prepare_slots_body (n);
               IF k = rk_module THEN mark_prelude (r, n, TRUE) FI;   # (X138) #
+              IF in_session THEN   { (X184) the preludes of the dropped inputs before this unit are done before anything of it runs }
+                INT before := UPB units OF p; FOR v TO nm + 1 DO IF session_module[v] = r THEN before := v FI OD;
+                dropped_done (before, n)
+              FI;
               # (M3) a program that says PR stop: revoke PR and reads interfaces notes it before any module is invoked #
               IF r = main_routine AND stop_revoking AND NOT linking THEN
                 BOOL any := FALSE; FOR q TO UPB external DO IF external[q] THEN any := TRUE FI OD;
@@ -2754,6 +2786,8 @@ DEF
                 IF (postlude = 0 | FALSE | kind OF nodes[postlude] /= nk_omitted) THEN
                   postlude_routine[u] := define_routine_in (outer, rk_routine, 0, postlude, proc_void_mode); postlude_of[postlude] := postlude_routine[u]
                 FI
+              ELIF in_session THEN   { (X184) a module of a session }
+                session_module[u] := outer
               FI
             FI
           FI;

@@ -1,0 +1,86 @@
+routine 1940 module ROUTINELABELS at 7:3: 0 parameters, 3 slots, parent 1, PROC VOID
+  35068: closure PROC VOID routine 1941 scope primal
+  35069: st [0:1] %35068
+  35070: const FLEX [] CHAR nd
+  35071: closure PROC INT routine 1942 scope primal
+  35072: display FLEX [] PROC INT (%35071)
+  35073: display FLEX [] PROC FORMAT ()
+  35074: display FORMAT (%35070 %35072 %35073)
+  35075: st [0:2] %35074
+  35076: async FUT INT routine 1943 ()
+  35077: st [0:3] %35076
+  35078: ld PROC VOID [0:1]
+  35079: deproc VOID %35078
+  35080: void %35079
+  35081: skip VOID
+  35082: ret
+routine 1941 routine looponce at 7:24: 0 parameters, 1 slots, parent 1940, PROC VOID
+  35083: enter
+  35084: loc REF INT
+  35085: st [0:1] %35084
+  35086: const INT 0
+  35087: assign REF INT %35084 %35086
+  35088: label L1814
+  35089: ld REF INT [0:1]
+  35090: const INT 1
+  35091: hole REF INT int plusab (%35089 %35090)
+  35092: void %35091
+  35093: ld REF INT [0:1]
+  35094: deref INT %35093
+  35095: const INT 2
+  35096: hole BOOL int lt (%35094 %35095)
+  35097: brfalse %35096 L1816
+  35098: br L1814
+  35099: br L1815
+  35100: label L1816
+  35101: label L1815
+  35102: leave
+  35103: ret
+routine 1942 format-unit at 12:19: 0 parameters, 1 slots, parent 1940, PROC INT
+  35104: enter
+  35105: loc REF INT
+  35106: st [0:1] %35105
+  35107: const INT 0
+  35108: assign REF INT %35105 %35107
+  35109: label L1817
+  35110: ld REF INT [0:1]
+  35111: const INT 1
+  35112: hole REF INT int plusab (%35110 %35111)
+  35113: void %35112
+  35114: ld REF INT [0:1]
+  35115: deref INT %35114
+  35116: const INT 2
+  35117: hole BOOL int lt (%35115 %35116)
+  35118: brfalse %35117 L1819
+  35119: br L1817
+  35120: br L1818
+  35121: label L1819
+  35122: label L1818
+  35123: ld REF INT [0:1]
+  35124: deref INT %35123
+  35125: leave
+  35126: ret %35124
+routine 1943 async at 13:22: 0 parameters, 1 slots, parent 1940, INT
+  35127: enter
+  35128: loc REF INT
+  35129: st [0:1] %35128
+  35130: const INT 0
+  35131: assign REF INT %35128 %35130
+  35132: label L1820
+  35133: ld REF INT [0:1]
+  35134: const INT 1
+  35135: hole REF INT int plusab (%35133 %35134)
+  35136: void %35135
+  35137: ld REF INT [0:1]
+  35138: deref INT %35137
+  35139: const INT 2
+  35140: hole BOOL int lt (%35138 %35139)
+  35141: brfalse %35140 L1822
+  35142: br L1820
+  35143: br L1821
+  35144: label L1822
+  35145: label L1821
+  35146: ld REF INT [0:1]
+  35147: deref INT %35146
+  35148: leave
+  35149: ret %35147

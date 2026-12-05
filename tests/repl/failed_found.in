@@ -1,0 +1,10 @@
+ACCESS FAILEDFOUND (print (("first ", whole (found_value, 0), newline))); INT z = 1 OVER 0; SKIP
+ACCESS FAILEDFOUND (print (("second ", whole (found_value, 0), newline)))
+PROC (INT) INT keep := (INT x) INT: x
+ACCESS FAILEDFOUND (keep := found_twice); INT z = 1 OVER 0; SKIP
+whole (keep (21), 0)
+FILE book; STRING text := "abc"; associate (book, text)
+on_logical_file_end (book, (REF FILE f) BOOL: (print (("end of a book", newline)); FALSE)); INT z = 1 OVER 0; SKIP
+STRING s; get (book, s); get (book, s)
+ACCESS FAILEDINIT (print ((whole (init_value, 0), newline)))
+ACCESS FAILEDINIT (print ((whole (init_value, 0), newline)))

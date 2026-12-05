@@ -2476,7 +2476,7 @@ DEF
       END;
     PROC op_fail = (INT r, INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in; INT a = a OF in, b = b OF in, c = c OF in;
-            IF a = 1 THEN fail_call ("scope", i, "a jump to a label of the prelude of a module, which has been elaborated")   { (X138) }
+            IF a = 1 THEN fail_call ("scope", i, "a jump to a label of the prelude of a module that is no longer being elaborated")   { (X138) }
             ELIF a = 2 THEN fail_call ("undefined value", i, applied_early_text (symbols[b], c))   { (X140, D80; X153: named) }
             ELSE fail_call ("implementation", i, "fail")
             FI

@@ -1,0 +1,11 @@
+PR check no-overflow PR INT z = 1 OVER 0; SKIP
+whole (max_int + 1, 0)
+PROC (INT) INT keep := (INT x) INT: x
+PR check no-overflow PR keep := (INT x) INT: x + 1; INT z = 1 OVER 0; SKIP
+whole (keep (max_int), 0)
+whole (max_int + 1, 0)
+PR check no-overflow PR
+keep := (INT x) INT: x * 2; INT z = 1 OVER 0; SKIP
+PR check overflow PR keep := (INT x) INT: x * 3; INT w = 2 OVER 0; SKIP
+whole (keep (max_int), 0)
+whole (max_int + 1, 0)

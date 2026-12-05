@@ -620,7 +620,8 @@ DEF
       IF c /= 0 THEN
         IF kind OF nodes[c] = nk_module_def AND (in_standard OR session_unit[u]) THEN   # (an input of a session: COMPILATION) #
           INT access = first OF nodes[c]; INT body = next OF nodes[access];
-          walk_serial (body, TRUE); open_ranges +:= 1
+          # (X184) a dropped input sees the inputs before it; its own range is closed behind it, and nothing sees what it declares #
+          IF dropped OF units[u] THEN walk_serial (body, FALSE) ELSE walk_serial (body, TRUE); open_ranges +:= 1 FI
         ELSE walk (root OF units[u])
         FI
       FI

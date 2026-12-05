@@ -1,0 +1,15 @@
+COMMENT prelude_label_clause - (X184, the second review) a label of a module's prelude that stands in a clause of it: the
+  prelude has the slot of X138 that says whether it is being elaborated, set where it begins and where it is done, and
+  the event routine that jumps to the label tests the slot first (F-scope where the prelude is done or was cut).  The
+  file keeps the event routine beyond the clause (D74), so it can come back when the clause and the prelude have
+  ended; X138 made the slot for the labels of the prelude's own serial clause alone (pa68ir --module dumps the
+  packet's routines) COMMENT
+MODULE Clauselabels =
+DEF
+  PUB FILE cf;
+  STRING cs := "ab";
+  associate (cf, cs);
+  (on_logical_file_end (cf, (REF FILE g) BOOL: GOTO back);
+   back: print (("at back", newline)));
+  SKIP
+FED

@@ -1,0 +1,8 @@
+COMMENT failedfound - a module found for an input that fails after its own module began (tests/repl/failed_found.in):
+  the session keeps the input as a dropped unit, and the module as a unit it keeps: it is elaborated once (X184) COMMENT
+MODULE FAILEDFOUND =
+DEF
+  PUB INT found_value = 7;
+  PUB PROC found_twice = (INT x) INT: 2 * x;
+  print (("failedfound elaborated", newline))
+FED

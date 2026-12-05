@@ -1,0 +1,16 @@
+PROC (INT) INT keep := (INT x) INT: x
+PR check no-overflow PR keep := (INT x) INT: x + 1; print ((1 OVER 0, new_line))
+whole (keep (max_int), 0)
+whole (keep (1), 0)
+PR check no-overflow PR
+keep := (INT x) INT: x ** 2; INT z = 1 OVER 0; SKIP
+PR check overflow PR
+whole (keep (2 ** 40), 0)
+PROC (INT) INT twice := (INT x) INT: x
+twice := (INT x) INT: x * 3; INT z = 1 OVER 0; SKIP
+twice := (INT x) INT: x * 5; INT w = 2 OVER 0; SKIP
+whole (twice (2), 0)
+INT base = 10; twice := (INT x) INT: x + base; INT z = 1 OVER 0; SKIP
+whole (twice (1), 0)
+INT base = 20
+whole (twice (1) + base, 0)

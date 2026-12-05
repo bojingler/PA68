@@ -1,0 +1,11 @@
+> input 1:1:35: error F-division-by-zero: integral division by zero in task main
+> input 1:1:16: error F-integral-overflow: integral overflow in + in task main
+> > input 2:1:63: error F-division-by-zero: integral division by zero in task main
+> -9223372036854775808
+> input 3:1:16: error F-integral-overflow: integral overflow in + in task main
+> 
+> input 4:1:39: error F-division-by-zero: integral division by zero in task main
+> input 4:1:60: error F-division-by-zero: integral division by zero in task main
+> input 4:1:45: error F-integral-overflow: integral overflow in * in task main
+> -9223372036854775808
+> 

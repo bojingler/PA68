@@ -1,0 +1,13 @@
+INT x := 5
+MODE Pair = STRUCT (INT a, b); PRIO TWICE = 7; OP TWICE = (INT n) INT: 2 * n; INT y := 3; PROC hidden = INT: x; INT z = 1 OVER 0; SKIP
+whole (y, 0)
+Pair p := (1, 2)
+whole (TWICE 4, 0)
+whole (hidden, 0)
+INT y := 8
+whole (y + x, 0)
+PROC INT keep := INT: 0
+keep := INT: late + 1; INT w = 1 OVER 0; INT late = 5; SKIP
+whole (keep, 0)
+INT late = 9
+whole (late, 0)
