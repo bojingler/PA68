@@ -1,0 +1,9 @@
+COMMENT accshown - a module for tests/repl/access_shown.in: a mode whose name the GNU dialect would read otherwise
+  (MRow: MR and ow there; a session reads its inputs as PA/68 text), a value and a routine (X184) COMMENT
+MODULE ACCSHOWN =
+DEF
+  PUB MODE MRow = [1 : 3] INT;
+  PUB INT base_value = 3;
+  PUB PROC show_twice = (INT n) INT: 2 * n;
+  SKIP
+FED

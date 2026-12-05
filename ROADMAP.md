@@ -283,10 +283,10 @@ One to three lines each, what is open and where its details are. What has been d
   second review of X184, its `q06b`, `q16`).
 - `posix_exit (n)` in an input: the interpreting session drops the input silently, the compiled one ends the whole
   session with status 0.
-- An input `ACCESS M (whole (UPB LOC R, 0))` whose module reveals the mode `R` is shown by no session engine (the parse
-  of the input alone does not know the mode; the late path takes the clause's mode as void); the postludes of the
-  modules given to a session or found for it never run; the stage-0 interpreting session runs past 24 GiB on an input
-  with a display of 30 000 elements.
+- The postludes of the modules given to a session or found for it never run; the stage-0 interpreting session runs past
+  24 GiB on an input with a display of 30 000 elements.
+- A session under `--supper` reads its inputs in upper stropping, as it compiles them (`int x := 3` is the identifier
+  `intx`): only the program unit, a FILE, takes the switch.
 - The first-stage reference interpreter keeps what it allocates (a quarter of a kilobyte a call of an interpreted
   routine; a loop of operators and subscripts nothing since X179), so the tests with long rows are sized for it (an
   installation ships the stage-1 one, which collects: D108).

@@ -1,0 +1,13 @@
+> 3
+>                   +3
+> >                   +6
+>                   +0                   +0                   +0
+>                   +4
+>                   +8
+> printed
+> > >                   +4
+> : PROC (INT) INT
+> > : PROC (INT) INT
+> : PROC (INT) INT
+>                  +42
+> 

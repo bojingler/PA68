@@ -167,8 +167,11 @@ BEGIN
   STRING program_text := (regime OF options = regime_supper | "begin skip end" | "BEGIN SKIP END") + newline_char, program_name := session_program;   { (the name says which it is: a session elaborates every module when it first appears, a program by its access clauses; a FILE gives its own name below) }
 
   { ---- reading an input: lines until the brackets balance and no comment, pragmat or format text is open ---- }
+  { (X184) an input is lexed as the compilation lexes it: a unit before the program is PA/68 text, whatever the dialect
+    options say (COMPILATION's lex_units); the reader and the parse of an input alone read it so too }
+  LEXOPTIONS input_options = LEXOPTIONS (regime_upper, TRUE, TRUE, FALSE, FALSE, FALSE);
   PROC balance = (STRING text) INT:   { open brackets minus closed ones, by the lexer's tokens }
-    BEGIN LEXRESULT lr = lex (text, options); INT depth := 0;
+    BEGIN LEXRESULT lr = lex (text, input_options); INT depth := 0;
           FOR q FROM LWB tokens OF lr TO UPB tokens OF lr DO
             INT kd = kind OF (tokens OF lr)[q];
             IF kd = tk_begin OR kd = tk_if OR kd = tk_case OR kd = tk_do OR kd = tk_open OR kd = tk_sub THEN depth +:= 1
@@ -178,12 +181,12 @@ BEGIN
           depth
     END;
   { (X164) the text ends inside a comment, a pragmat or a format text (the lexer's ends_inside) }
-  PROC left_open = (STRING text) BOOL: ends_inside (lex (text, options));
+  PROC left_open = (STRING text) BOOL: ends_inside (lex (text, input_options));
   { the input goes on on the next line: a bracket is open, or a comment, a pragmat or a format text (X164) }
   PROC goes_on = (STRING text) BOOL: (left_open (text) | TRUE | balance (text) > 0);
   { (X164) what an input holds, by the lexer's tokens: 0 no token (white space and comments), 1 pragmats alone, 2 more }
   PROC input_holds = (STRING text) INT:
-    BEGIN LEXRESULT lr = lex (text, options); INT holds := 0;
+    BEGIN LEXRESULT lr = lex (text, input_options); INT holds := 0;
           FOR q FROM LWB tokens OF lr TO UPB tokens OF lr DO
             INT kd = kind OF (tokens OF lr)[q];
             IF kd = tk_pragmat THEN holds := (holds < 1 | 1 | holds) ELIF kd /= tk_eof THEN holds := 2 FI
@@ -283,7 +286,23 @@ BEGIN
                   INT kd = kind OF nodes[ph];
                   { the a priori mode: as a phrase before the SKIP the unit itself is voided }
                   IF kd /= nk_declaration_group AND kd /= nk_assign AND kd /= nk_pragmat THEN
-                    expr_node := ph; expr_mode := (apriori OF c)[ph]; IF expr_mode = 0 THEN expr_mode := (mode_of_unit OF c)[ph] FI
+                    { (X184) an access clause or a closed clause yields what its enclosed clause yields (LB 3.6.2.a): the mode is
+                      that of the unit that yields, the last of the enclosed serial clause; as a phrase before the SKIP the clause
+                      itself is voided.  Where that unit has no mode (a pragmat), the clause's own }
+                    INT y := ph; BOOL deeper := TRUE;
+                    WHILE deeper DO
+                      INT inner := 0; INT ky = kind OF nodes[y];
+                      IF ky = nk_access THEN
+                        INT q := first OF nodes[y]; WHILE q /= 0 DO IF kind OF nodes[q] /= nk_module_name THEN inner := q FI; q := next OF nodes[q] OD
+                      ELIF ky = nk_closed THEN
+                        INT s = first OF nodes[y]; INT q := (s = 0 | 0 | first OF nodes[s]); WHILE q /= 0 DO inner := q; q := next OF nodes[q] OD
+                      FI;
+                      IF inner = 0 THEN deeper := FALSE ELSE y := inner FI
+                    OD;
+                    IF kind OF nodes[y] /= nk_assign THEN   { (an assignation is shown as one standing alone is: not at all) }
+                      INT ym = ((apriori OF c)[y] /= 0 | (apriori OF c)[y] | (mode_of_unit OF c)[y]);
+                      expr_node := ph; expr_mode := (ym /= 0 | ym |: (apriori OF c)[ph] /= 0 | (apriori OF c)[ph] | (mode_of_unit OF c)[ph])
+                    FI
                   FI
                 FI
               FI
@@ -293,7 +312,8 @@ BEGIN
     END;
   PROC is_void = (ModeTable t, INT m) BOOL: (m = 0 | TRUE | canonical (t, m) = canonical (t, void_mode OF t));
   PROC looks_like_expression = (STRING plain) BOOL:   { one phrase before the SKIP, no declaration, assignation or pragmat: a parse of the module alone }
-    BEGIN Program q = link (("input"), (plain), options); BOOL yes := FALSE;
+    BEGIN { (X184) the input as a unit before the program, lexed as the compilation lexes it (input_options) }
+          Program q = link (("input", program_name), (plain, program_text), options); BOOL yes := FALSE;
           IF UPB diagnostics OF q = 0 THEN
             [] Node nodes = nodes OF q; INT root = root OF (units OF q)[1];
             INT md := 0; INT ch := first OF nodes[root]; WHILE ch /= 0 DO IF kind OF nodes[ch] = nk_module_def THEN md := ch FI; ch := next OF nodes[ch] OD;
@@ -301,7 +321,22 @@ BEGIN
               INT serial = next OF nodes[first OF nodes[md]];
               IF kind OF nodes[serial] = nk_serial THEN
                 INT ph = first OF nodes[serial]; INT count := 0; INT w := ph; WHILE w /= 0 DO count +:= 1; w := next OF nodes[w] OD;
-                IF count = 2 AND ph /= 0 THEN INT kd = kind OF nodes[ph]; yes := kd /= nk_declaration_group AND kd /= nk_assign AND kd /= nk_pragmat FI
+                IF count = 2 AND ph /= 0 THEN
+                  INT kd = kind OF nodes[ph];
+                  { (X184) through access clauses and closed clauses to the unit that yields (as the session's compilation goes):
+                    an assignation there is shown as one standing alone is, not at all }
+                  INT y := ph; BOOL deeper := TRUE;
+                  WHILE deeper DO
+                    INT inner := 0; INT ky = kind OF nodes[y];
+                    IF ky = nk_access THEN
+                      INT r := first OF nodes[y]; WHILE r /= 0 DO IF kind OF nodes[r] /= nk_module_name THEN inner := r FI; r := next OF nodes[r] OD
+                    ELIF ky = nk_closed THEN
+                      INT sc = first OF nodes[y]; INT r := (sc = 0 | 0 | first OF nodes[sc]); WHILE r /= 0 DO inner := r; r := next OF nodes[r] OD
+                    FI;
+                    IF inner = 0 THEN deeper := FALSE ELSE y := inner FI
+                  OD;
+                  yes := kd /= nk_declaration_group AND kd /= nk_assign AND kd /= nk_pragmat AND kind OF nodes[y] /= nk_assign
+                FI
               FI
             FI
           FI;

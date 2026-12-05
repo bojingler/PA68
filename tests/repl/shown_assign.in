@@ -1,0 +1,10 @@
+INT xs := 1
+(xs := 6)
+ACCESS ACCSHOWN (xs := 7)
+whole (xs, 0)
+PROC VOID pv := VOID: SKIP
+(pv := VOID: SKIP)
+ACCESS ACCSHOWN (pv := VOID: print (("pv", newline)))
+(INT k = 2; xs := k)
+whole (xs, 0)
+(xs := 5; xs)

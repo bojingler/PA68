@@ -1,0 +1,16 @@
+ACCESS ACCSHOWN (whole (UPB LOC MRow, 0))
+ACCESS ACCSHOWN (UPB LOC MRow)
+OP TWICE = (INT n) INT: 2 * n
+ACCESS ACCSHOWN (TWICE UPB LOC MRow)
+ACCESS ACCSHOWN (LOC MRow)
+ACCESS ACCSHOWN (base_value + 1)
+ACCESS ACCSHOWN (MRow r := (1, 2, 3); r[2] + TWICE base_value)
+ACCESS ACCSHOWN (print (("printed", newline)))
+MODE PRow = INT
+PRow pr := 4
+pr
+ACCESS ACCSHOWN (show_twice)
+PROC sp = (INT n) INT: n
+(sp)
+(INT k = 1; sp)
+ACCESS ACCSHOWN (show_twice (21))

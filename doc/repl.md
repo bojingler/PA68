@@ -27,7 +27,12 @@ declaration for the inputs that follow (WP X6, `plan/x6_design.md`).
   (`x + 4`, `f (5)`, `r`, `(x > 5 | "big" | "small")`); a value that `print` cannot show (a routine, a name of a
   structure) shows its mode instead (`: PROC (INT) INT`).
   Whether an input is one unit is decided with the session's declarations: an input that begins with an operator
-  or a mode which an earlier input declared (`TWICE 21`, `Wide (LONG 7) * LONG 3`) is shown like any other.
+  or a mode which an earlier input declared (`TWICE 21`, `Wide (LONG 7) * LONG 3`) is shown like any other. An
+  access clause or a closed clause is shown by what its enclosed clause yields (`ACCESS M (whole (UPB LOC R, 0))`;
+  a routine by its mode, `ACCESS M (twice)` and `(sp)` as `: PROC (INT) INT`; X184); an assignation there is shown
+  as one standing alone is, not at all (`(x := 6)`).
+- An input is read as PA/68 text in upper stropping, as the session compiles it, whatever the dialect switches say
+  (`--gnu`: `MRow` is one bold word and `PRow` no pragmat in an input); they apply to the program unit, a FILE.
 - The checks (`--check=LIST`, `PR check LIST PR`; `doc/options.md`) hold from the input that sets them on, and an
   operation takes the checks in force where its text stands: a routine, an operator or a module that an earlier
   input declared or brought keeps that input's checks where a later input applies it, and so does a plain bound of a

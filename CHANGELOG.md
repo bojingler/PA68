@@ -7,6 +7,13 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-05
 
+- **X184b**: an input of a session that is an access clause is shown by what its enclosed clause yields, also where it
+  applies a mode the module reveals (`ACCESS M (whole (UPB LOC R, 0))` was shown by no session engine) or an operator an
+  earlier input declared; an access clause or a closed clause that yields a routine is shown by its mode, one whose last
+  unit is an assignation not at all, as the assignation alone is not. The session read its inputs as the last unit of a
+  program, under the dialect switches, where it compiles them as PA/68 text: under `--gnu` `MRow` was two words to its
+  test of one unit, and `PRow` opened a pragmat to its reader, so that the input never ended. It reads them as it
+  compiles them now.
 - **X184a**: an input of a session that does not run to its end (it fails, or a stop or a fin ends it) after its own
   module began leaves what it did, on both session engines: a routine (an operator's, a format, an event routine, a
   routine of a module found for it) that it stored into an earlier declaration keeps working with its code, its frame
