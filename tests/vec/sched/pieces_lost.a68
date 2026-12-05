@@ -1,0 +1,12 @@
+COMMENT pieces_lost - (X177d) a sum over a row beyond the budget (PA68_VEC_MEMORY=1M: ten nodes of 16384 elements), twice:
+  tests/tools/vec-check.py loses the device at every move and every launch in turn while the pieces are in flight, with
+  the sim exact and with the scheduler's belief, and asks the same outcome (D89: the row lies on the device alone in the
+  kept part and in the pieces in flight; the host's values or status 71) COMMENT
+ACCESS PARALLEL
+BEGIN
+  INT n = 163840;
+  VEC [1 : n] REAL a; FOR i TO n DO a[i] := (i MOD 7) * 0.25 OD;
+  REAL s := sum_real (a);
+  s +:= sum_real (a);
+  print ((fixed (s, 0, 2), newline))
+END

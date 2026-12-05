@@ -1,0 +1,15 @@
+COMMENT pieces_sum - (X177d) sums whose rows the device cannot hold whole, cut into nodes of PARALLEL's tree (PA68_VEC_MEMORY=1M):
+  rows of lengths around the budget, a node and a leaf of the library's kernel, with values of unlike magnitude (2^53 among
+  small ones, both signs), so that another tree or another order would give other bits; reals and integers; every sum is
+  the host's, bit for bit (printed with seventeen digits) COMMENT
+ACCESS ROWS, PARALLEL
+BEGIN
+  PROC one = (INT n) VOID: BEGIN
+    VEC [1 : n] REAL a; VEC [1 : n] INT p;
+    FOR i TO n DO a[i] := (i MOD 97 = 0 | 9007199254740992.0 |: i MOD 89 = 0 | -9007199254740992.0 | 0.1 * (i MOD 13) - 0.6); p[i] := i * (i MOD 7 - 3) OD;
+    REAL s = sum_real (a); INT t = sum_int (p);
+    print ((whole (n, 0), " ", float (s, 26, 17, 3), " ", whole (t, 0), newline))
+  END;
+  [] INT ns = (131071, 131072, 131073, 163840, 163841, 196607, 229376, 262143, 300001);
+  FOR k TO UPB ns DO one (ns[k]) OD
+END

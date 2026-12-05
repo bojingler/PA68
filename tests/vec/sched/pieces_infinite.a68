@@ -1,0 +1,10 @@
+COMMENT pieces_infinite - (X177d) a sum of reals in VEC storage cut into nodes (PA68_VEC_MEMORY=1M) whose every node is finite,
+  but whose root is not: the layer adds the nodes with the library's check at every node, finds it, and the host's tree
+  does the whole and fails where it fails, as without a device (the check of reals: the .flags) COMMENT
+ACCESS PARALLEL
+BEGIN
+  INT n = 300001;
+  VEC [1 : n] REAL a;
+  FOR i TO n DO a[i] := (i = 1 OR i = n | 1.5e308 | 1.0) OD;
+  print ((float (sum_real (a), 26, 17, 3), newline))
+END

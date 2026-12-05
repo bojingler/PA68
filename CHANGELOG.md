@@ -7,6 +7,15 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-05
 
+- **X177d**: computations beyond the budget in pieces, with a kept part (`doc/vec.md`, "Pieces and the kept part"). A
+  map is cut into ranges and a sum into nodes of PARALLEL's tree, two pieces in flight; a sum's nodes are added in the
+  tree's order with the library's checks, so the bits are the whole's. The leading granules of the working set up to
+  the budget less two pieces stay on the device, so a working set that comes round again finds them there; the rest
+  streams home. The default piece is an eighth of the budget, chosen by a table on the sim's clock (`piece=` tunes it).
+  A piece that does not end sets its device aside at once, and one refused on memory of its own gives its storage back.
+  The return rule sends home only what the host took in two passes in a row, and only where the device's facts say the
+  moves cost less than the host's faults they spare; it probes, at most every eighth return, and so learns that the host
+  stopped taking a row (the third look at X177b+c, C1).
 - **X185**: the checks that bound a time judge the ratio of the runs of one round, its median over the rounds, as
   `listcost` does since X182 (`doc/validation.md`): `constcost`, `blankcost`, `piccost`, `watchcost`, `vecsitescost`,
   `mapcost`, `startcost`, `rowpass` and `schedscale` compared least times taken at other moments, which a validation's

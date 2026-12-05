@@ -1,0 +1,34 @@
+pa68 device record 1
+# (the review of X177d, G1) sched_big.rec whose second launch never ends: the piece behind it, or another task's work,
+# is queued behind it and never begins
+[device]
+name = sim sched late 2
+uuid = 5049a000-0177-0000-0000-000000000002
+memory.kinds = M0,M2
+memory.total = 256M
+shared.min_shared = 4096
+binary64 = native
+binary32.denormals = yes
+binary32.div = correct
+rate.launch_lat = 1e-5
+rate.copy_in_bw = 1e10
+rate.copy_out_bw = 1e10
+rate.device_bw = 1e12
+rate.binary64 = 1e12
+rate.int64 = 1e12
+rate.conversion = 1e12
+shared.fault_in_bw = 5e9
+shared.fault_out_bw = 5e9
+shared.fault_lat = 2e-5
+shared.move_in_bw = 2e10
+shared.move_out_bw = 2e10
+shared.move_lat = 5e-6
+shared.thrash_bw = 4e9
+shared.mapped_bw = 1e10
+shared.dup_invalidate = 1e-6
+sim.late = 2
+[host]
+rate.device_bw = 1e10
+rate.binary64 = 1e9
+rate.int64 = 1e9
+rate.conversion = 1e9

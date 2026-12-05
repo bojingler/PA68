@@ -1,0 +1,10 @@
+COMMENT retstop_never - (X177d) retstop.a68 with a host that never writes the row: nothing to return, the measure for retstop COMMENT
+ACCESS ROWS
+BEGIN
+  INT g = 8192, n = 17 * g;
+  VEC [1 : n] REAL d;
+  FOR i TO n DO d[i] := 1.0 OD;
+  REAL s := 0.0;
+  FOR k TO 300 DO [] REAL e = d * 2.0; IF k <= 0 THEN d[1] := 2.0 FI; IF k = 300 THEN s := e[n] FI OD;
+  print ((fixed (s, 0, 1), newline))
+END

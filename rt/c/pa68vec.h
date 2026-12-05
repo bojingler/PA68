@@ -248,7 +248,8 @@ typedef struct { const void *p; size_t n; int writes; } pa_sched_range;   /* a r
 #define PA_SCHED_BEYOND 2    /* the working set does not fit beside what is pinned */
 #define PA_SCHED_LOST 3      /* a move met a lost device */
 void pa_sched_adopt(int ndevice, pa_vec_device *d, const pa_vec_backend *const *be, const int32_t *domain, int placing_device,
-                    int sites_how, int offload, double margin, const pa_vec_record *host_rates, int have_host, int verbose, int64_t ret);
+                    int sites_how, int offload, double margin, const pa_vec_record *host_rates, int have_host, int verbose, int64_t ret,
+                    int64_t piece);   /* (X177d: piece, PA68_VEC_TUNE=piece=, 0 where not given: for the log) */
 void pa_sched_arena(const pa_vec_device *d, void *p, size_t bytes, int mapped);
 int pa_sched_place(const pa_vecsite *site, size_t bytes);
 void pa_sched_block(void *p, size_t bytes, const pa_vecsite *site, const pa_vec_device *d, int kind);
@@ -257,9 +258,20 @@ void pa_sched_after_collection(void);
 double pa_sched_moves(const pa_vec_device *d, const pa_sched_range *w, int nw, double *home);
 int pa_sched_plan(const pa_vec_device *d, const pa_sched_range *w, int nw, int collected, long *comp);
 int pa_sched_done(const pa_vec_device *d, const pa_sched_range *w, int nw, long comp, int ok);
+/* (X177d) the end of a piece of a computation cut into pieces: 1 its granules stay (the kept part), 2 they go home behind it
+   (streamed), 4 the piece across the kept part's bound: of the granules it adds, range by range, the first `keep` stay, and
+   where `shared` (a piece before it) the granule each range shares with that piece, the rest go home (the review of X177d,
+   C3); 3 the end of the whole computation (comp 0: a number of its own): the rules behind it, once, where ok (every
+   computation cut into pieces has one: S1); cut names the computation (its first piece's number) and piece the piece's
+   bytes, for the log (sched-check judges the kept part by them) */
+int pa_sched_done_mode(const pa_vec_device *d, const pa_sched_range *w, int nw, long comp, int ok, int mode, long cut, int64_t piece,
+                       int64_t keep, int shared);
 int pa_sched_home(const pa_sched_range *w, int nw, long *comp);
 void pa_sched_offered_on_host(const void *p);
 int pa_sched_lost(const pa_vec_device *d, int (*live)(const void *p, size_t n));
+/* (the review of X177d, O2) the answer of a backend that tells what a lost device held (dead: a block in use lay there alone,
+   and the program ends with status 71), written into the log */
+void pa_sched_lost_answered(const pa_vec_device *d, int dead);
 void pa_sched_report(void (*out)(const char *line));   /* (the counts of its work: PA68_VEC_VERBOSE=1) */
 void pa_x_vec_after_collection(void);                                  /* the end of every collection (pa68main.c) */
 #endif

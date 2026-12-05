@@ -1,0 +1,11 @@
+COMMENT pieces_late_sum - (the review of X177d, G1; the reviewer's program) a sum over a row beyond the budget
+  (PA68_VEC_MEMORY=1M), cut into pieces, on a device whose first or second launch never ends (sched_late1.rec,
+  sched_late2.rec, launch_limit=1): the piece behind the late one was launched and never begins.  The device is set aside
+  where the late piece is waited for, the wait for the piece behind it gives up, and the host does the whole COMMENT
+ACCESS PARALLEL
+BEGIN
+  INT n = 163840;
+  VEC [1 : n] REAL a; FOR i TO n DO a[i] := (i MOD 7) * 0.25 OD;
+  REAL s := sum_real (a);
+  print ((fixed (s, 0, 2), newline))
+END

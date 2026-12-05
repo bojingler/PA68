@@ -19,13 +19,16 @@ loss whether a block is live (`live=` of a lost-check line); no log line can say
 The rules (as built after the second review of X177b+c): placement (4.3); the plan (4.4: W's units asked where they lie,
 every one, in chunks; a granule whose last move is not settled keeps its belief; beyond the budget beside the granules
 pinned, each once; dead granules first, home in runs; a collection where the domain took at least the shortfall, then
-the candidates in the order of their eight lists, each asked where it lies when it comes up and sent home only while the
-room is still short behind that answer (the third review's E1); no pinned granule moves home; the moves of what is not on the device, a read copy where the advice is in force and W writes the granule not, the
+the candidates in the order of their eight lists (a unit with a granule believed on the device that no pin holds and W does
+not need: X177d), each asked where it lies when it comes up and sent home only while the room is still short behind that
+answer (the third review's E1); no pinned granule moves home; the moves of what is not on the device, a read copy where the advice is in force and W writes the granule not, the
 units on the granules a move takes listed by their last use; the pins per granule); behind it (pins, with advice nobody
 asks for withdrawn at a granule's last unpin; last uses, the moves settled, what it wrote exclusive on the device; a
 result below `return` home, a map's unit kept, a sum's dropped; the return rule by the granules the host took in the last pass, else those
 returned the last time, the whole unit where they are more than half, nothing where nothing is known (but a unit of at
-most 16 granules whole at its first return); read-mostly advice
+most 16 granules whole at its first return; X177d: what goes home is what the host took in two passes in a row, a probe
+at intervals judges each granule sent home, and a return is made only where it pays by the device's facts against the
+host's faults it spares); read-mostly advice
 on a value the host has taken home, ended where its unit is freed or its copies are dropped, withdrawn from the granules
 no other advised unit lies on and nothing pins; a stale entry of the collector's goes as a freed unit does, its advice
 ended first: the third review's R1); the host's work; a loss (4.9: the units believed on the device alone,
@@ -42,6 +45,8 @@ class Fail(Exception): pass
 LOST = 3   # (PA_VEC_LOST: a move refused by a lost device ends the batch it belongs to)
 READ_MOSTLY = 1   # (PA_VEC_ADV_READ_MOSTLY)
 RETURN_FIRST = 16 # (a unit of at most this many granules goes home whole at its first return where nothing is known)
+PROBE_CAP = 8     # (the review of X177d, C1) the return rule's probe interval doubles up to this many returns
+PIECE_LEAF = 16384 # (X177d) a leaf of the library's kernel: a sum's piece holds one and its slot
 
 def fields(line):
     return dict(m.groups() for m in re.finditer(r"(\w+)=(\S+)", line))
@@ -57,6 +62,9 @@ class Checker:
         self.lost_set = {}     # what a loss took: arena base -> set of granules
         self.placing = None
         self.withdrawn = set() # granules whose advice the sim withdrew since the last line of the scheduler: (arena base, granule)
+        self.cuts = {}         # (X177d) the computations cut into pieces in progress, by their first piece: granules so far, the
+                               # whole their pieces cover, their piece's size (the review of X177d, S1, S1b)
+        self.died = False      # (the review of X177d, O2) a loss ended the program (status 71): the others' work is cut where it stood
         self.beyond_due = None # a plan beyond the room: its beyond-check is the next line of the scheduler
     def fail(self, what): raise Fail("line %d: %s" % (self.line_no, what))
     # ---- arenas, granules, units ----
@@ -133,9 +141,6 @@ class Checker:
         for part in text.split(","):
             p, n, wr = part.split(":"); out.append((int(p, 16), int(n), int(wr)))
         return out
-    @staticmethod
-    def in_w_unit(u, w):
-        return any(p and n and p < u["base"] + u["bytes"] and p + n > u["base"] for p, n, wr in w)
     def in_w_granule(self, dev, base, g, w, upto=None):
         gs = self.devs[dev]["granule"]; lo = base + g * gs; hi = lo + gs
         return any(p and n and p < hi and p + n > lo for p, n, wr in (w if upto is None else w[:upto]))
@@ -246,7 +251,7 @@ class Checker:
                 self.believe(dev, a, g, (m[4] if len(m) > 4 else 1) if m[2] == "device" else 0); a["qseq"][g] = d["qseq"]
             self.list_units_on(dev, b, g0, g0 + m[1] // gs, m[2] == "device")
         elif st == LOST:
-            self.pending = []
+            self.pending = []; d["lost_move"] = True   # (the review of X177d, S1: a reason for a computation cut into pieces to stop)
             if p is not None: self.plan = None
     def unadvise(self, f):
         if not self.pending or self.pending[0][0] != "unadvise": self.fail("an unadvise the rules do not give: %s:%s (%s)" % (f["base"], f["bytes"], f["why"]))
@@ -325,7 +330,8 @@ class Checker:
             if s is None or (s["known"] and (s["offers"] > 0 or s["escapes"] == 0)):
                 self.fail("unit %d on the host of a site that does not learn" % uid)
         u = {"id": uid, "base": base, "bytes": n, "site": f["site"], "kind": f["kind"], "dev": dev, "pins": 0, "last": 0,
-             "offered": 0, "on_device_once": 0, "host_touched": 0, "read_mostly": 0, "touched": set(), "retset": set(), "returned": 0, "lru": None}
+             "offered": 0, "on_device_once": 0, "host_touched": 0, "read_mostly": 0, "touched": set(), "retset": set(), "returned": 0, "lru": None,
+             "probing": 0, "probe_every": 0, "since_probe": 0, "prevtook": set()}
         self.add_unit(u)
         if dev >= 0:
             d = self.devs[dev]; b, a, g0, g1 = self.granules(dev, base, n)
@@ -479,9 +485,12 @@ class Checker:
             if not ids: p["cursor"].pop(0); continue
             uid = ids.pop(0); u = self.units.get(uid)
             if u is None or u.get("lru") is None: continue
-            if u["pins"] or self.in_w_unit(u, p["w"]): continue
+            if not self.evictable(u, p["w"]): continue   # (X177d: a unit pinned in part, or W's in part, is a candidate for the rest)
             return u
         return None
+    def evictable(self, u, w):   # (X177d) a granule of u believed on the device that no computation in flight pins and W does not need
+        b, ar, g0, g1 = self.granules(u["dev"], u["base"], u["bytes"])
+        return ar is not None and any(ar["belief"][g] and not ar["pins"][g] and not self.in_w_granule(u["dev"], b, g, w) for g in range(g0, g1))
     def evict_refresh(self, f):
         """a refresh during the evictions: the candidates before it that the sim refused, then it"""
         p = self.plan
@@ -491,7 +500,7 @@ class Checker:
             if u is None: self.fail("refresh u=%s: no candidate is left by the rules" % (f["u"] if f else "?"))
             if f is not None and u["id"] == int(f["u"]): self.refresh(u, f); p["current"] = u; return
             self.refresh(u, None)
-            if u.get("lru") is not None and self.unit_on(u) and p["need"] > self.room(p): self.fail("evict of unit %d expected (the sim refused its answer)" % u["id"])
+            if u.get("lru") is not None and self.evictable(u, p["w"]) and p["need"] > self.room(p): self.fail("evict of unit %d expected (the sim refused its answer)" % u["id"])
     def evict(self, f):
         p = self.plan
         if p is None or p.get("phase") != "evict" or p["k"] != f["k"]: self.fail("evict outside an eviction")
@@ -502,7 +511,7 @@ class Checker:
             if u is None: self.fail("evict k=%s: no candidate is left by the rules" % f["k"])
             self.refresh(u, None)
         if u["id"] != int(f["u"]): self.fail("evict k=%s: unit %s, the rules unit %d" % (f["k"], f["u"], u["id"]))
-        if u.get("lru") is None or not self.unit_on(u): self.fail("evict k=%s u=%s: nothing of it lies on the device" % (f["k"], f["u"]))
+        if u.get("lru") is None or not self.evictable(u, p["w"]): self.fail("evict k=%s u=%s: nothing of it the walk may send home" % (f["k"], f["u"]))
         if p["need"] <= self.room(p): self.fail("evict k=%s: the moves have room already" % f["k"])
         p["current"] = None; p["evicting"] = u
         self.pending.extend(self.unit_home(u, p["w"], "evict"))
@@ -512,7 +521,7 @@ class Checker:
         c = p.get("current")
         if c is not None:   # (a refreshed candidate with nothing on the device, or behind whose answer the room is there: no eviction, E1)
             p["current"] = None
-            if c.get("lru") is not None and self.unit_on(c) and p["need"] > self.room(p): self.fail("evict of unit %d expected behind its refresh" % c["id"])
+            if c.get("lru") is not None and self.evictable(c, p["w"]) and p["need"] > self.room(p): self.fail("evict of unit %d expected behind its refresh" % c["id"])
     def finish_evictions(self, beyond):
         p = self.plan
         self.no_pending("the end of the evictions"); self.after_eviction()
@@ -530,7 +539,7 @@ class Checker:
                 u = self.next_candidate(p)
                 if u is None: break
                 self.refresh(u, None)
-                if u.get("lru") is not None and self.unit_on(u): self.fail("beyond k=%s: the rules evict unit %d" % (p["k"], u["id"]))
+                if u.get("lru") is not None and self.evictable(u, p["w"]): self.fail("beyond k=%s: the rules evict unit %d" % (p["k"], u["id"]))
         elif p["need"] > self.room(p): self.fail("k=%s: the evictions stopped before the moves had room" % p["k"])
     def next_operand_moves(self):
         p = self.plan
@@ -591,13 +600,79 @@ class Checker:
         self.last_w[f["k"]] = (p["dev"], p["w"])
         self.plan = None
     # ---- behind the computation ----
+    def piece_seen(self, f, dev, w):
+        """(the review of X177d, S1, S1b) a piece of the computation `cut`: its working set joins the whole its pieces cover,
+        range by range; its size is the one size of the computation's pieces"""
+        c = self.cuts.setdefault(f["cut"], {"last": {}, "cum": 0, "n": 0, "dev": dev, "lo": {}, "hi": {}, "wr": {}, "piece": f["piece"], "bad": False})
+        if not int(f["ok"]): c["bad"] = True   # (a piece that ended not ok: the computation stopped)
+        if c["dev"] != dev: self.fail("after k=%s: a piece of computation %s on device %d, its pieces on %d" % (f["k"], f["cut"], dev, c["dev"]))
+        if f["piece"] != c["piece"]: self.fail("after k=%s: a piece of %s bytes in computation %s, whose pieces have %s" % (f["k"], f["piece"], f["cut"], c["piece"]))
+        for q, (p, n, wr) in enumerate(w):
+            if not p or not n: continue
+            c["lo"][q] = min(c["lo"].get(q, p), p); c["hi"][q] = max(c["hi"].get(q, p + n), p + n); c["wr"][q] = wr
+    def finish_whole(self, f):
+        """(the review of X177d, S1, S1b) the end of a computation cut into pieces, which every one has: its pieces are in the log,
+        and the rules behind it run over the whole they cover, range by range (not over the line's own).  It ends well (ok=1)
+        only where every piece did, and its line then names that whole; it stops (ok=0) only for a reason the log shows: a
+        piece that ended not ok, pieces that do not cover the whole (a plan beyond the room, a stop), a move that met a lost
+        device.  Its pieces have the size the tune gives (whole granules), or the default: an eighth of the budget in granules,
+        raised to the least a computation needs (two granules a range for a map, a leaf of the kernel and its slot for a sum)"""
+        cut = f["cut"]
+        if cut not in self.cuts: self.fail("after k=%s: the end of computation %s, of which the log has no piece" % (f["k"], cut))
+        c = self.cuts.pop(cut); line = self.ranges(f["w"]); dev = int(f["dev"])
+        if dev != c["dev"]: self.fail("after k=%s: the end of computation %s on device %d, its pieces on %d" % (f["k"], cut, dev, c["dev"]))
+        whole = [(c["lo"][q], c["hi"][q] - c["lo"][q], c["wr"][q]) if q in c["lo"] else ((0, 0, line[q][2]) if q < len(line) else (0, 0, 0)) for q in range(max(3, len(line)))]
+        covers = [(p, n if p else 0, wr) for p, n, wr in line] == whole
+        if int(f["ok"]) and c["bad"]: self.fail("after k=%s: computation %s ends well, but a piece of it ended not ok" % (f["k"], cut))
+        if int(f["ok"]) and not covers:   # (the line of one that ended well names the whole its pieces cover, the result's range too)
+            self.fail("after k=%s: the end of computation %s names %s, its pieces cover %s" % (f["k"], cut, f["w"], whole))
+        if not int(f["ok"]) and not (c["bad"] or not covers or self.devs[dev].get("lost_move")):
+            self.fail("after k=%s: computation %s stops, but every piece ended ok, they cover the whole, and no move met a lost device" % (f["k"], cut))
+        d = self.devs[dev]; gs = d["granule"]; tune = int(d.get("piece", 0))
+        total = line[0][1] if line else 0; sum_ = len(line) > 2 and line[2][1] != total   # (a sum's result is its nodes, a map's as long as its operands)
+        k = (2 if len(line) > 1 and line[1][0] and line[1][1] else 1) + (0 if sum_ else 1)
+        if tune > 0: want = tune - tune % gs
+        else:
+            want = d["budget"] // 8; want -= want % gs
+            want = max(want, (2 + (PIECE_LEAF * 8 + gs - 1) // gs) * gs if sum_ else 2 * k * gs)
+        want = max(want, gs)
+        if int(c["piece"]) != want: self.fail("after k=%s: the pieces of computation %s have %s bytes, the rule %d (%s)" % (f["k"], cut, c["piece"], want, "the tune" if tune > 0 else "the default"))
+        return whole
+    def piece_rule(self, f, dev, w, mode):
+        """(X177d, Q2; the review of X177d, C3) the kept part of a computation cut into pieces: the leading granules of its working
+        set (range by range, a granule two pieces share counted once) up to budget - 2 * piece stay; the piece across that bound
+        keeps the granules it adds below it and the granule it shares with the piece before (edge, keep= the granules below);
+        the rest stream; a piece holds at most `piece` granules.  Gives an edge's (keep, shared)"""
+        d = self.devs[dev]; gs = d["granule"]; pg = int(f["piece"]) // gs
+        c = self.cuts[f["cut"]]
+        own = add = 0
+        for q, (p, n, wr) in enumerate(w):
+            if not p or not n: continue
+            g0, g1 = p // gs, (p + n - 1) // gs
+            own += g1 - g0 + 1
+            last = c["last"].get(q, -1); frm = max(g0, last + 1)
+            if g1 >= frm: add += g1 - frm + 1
+            c["last"][q] = max(last, g1)
+        if own > pg: self.fail("after k=%s: a piece of %d granules where a piece holds %d" % (f["k"], own, pg))
+        before = c["cum"]; c["cum"] += add; keep = d["budget"] // gs - 2 * pg; shared = c["n"] > 0; c["n"] += 1
+        want = "keep" if c["cum"] <= keep else "edge" if before <= keep and (before < keep or shared) else "stream"
+        if mode != want: self.fail("after k=%s: %s, the kept part's rule %s (%d granules so far, the kept part %d)" % (f["k"], mode, want, c["cum"], keep))
+        if mode != "edge": return None
+        if int(f.get("keep", -1)) != keep - before: self.fail("after k=%s: edge keep=%s, the kept part's rule %d below its bound" % (f["k"], f.get("keep"), keep - before))
+        return (keep - before, shared)
     def after_line(self, f):
         self.no_pending("after")
-        if f["k"] not in self.last_w: self.fail("after k=%s: no plan of that computation" % f["k"])
         self.clock += 1
+        mode = f.get("mode")
+        if mode == "finish":   # (X177d) the end of a computation cut into pieces: the rules behind it, once, over the whole its pieces cover (S1)
+            self.after = {"k": f["k"], "ok": int(f["ok"]), "dev": int(f["dev"]), "w": self.finish_whole(f), "unpins": [], "phase": "rest", "rest": None, "mode": mode}
+            return
+        if f["k"] not in self.last_w: self.fail("after k=%s: no plan of that computation" % f["k"])
         dev, w = self.last_w[f["k"]]; ok = int(f["ok"])
+        if mode in ("keep", "edge", "stream"): self.piece_seen(f, dev, w)
+        edge = self.piece_rule(f, dev, w, mode) if mode in ("keep", "edge", "stream") and ok else None
         self.pin_w(dev, w, -1)
-        self.after = {"k": f["k"], "ok": ok, "dev": dev, "w": w, "unpins": [], "phase": "unpin"}
+        self.after = {"k": f["k"], "ok": ok, "dev": dev, "w": w, "unpins": [], "phase": "unpin", "mode": mode, "edge": edge}
         seen = set()
         for q, n, wr in w:
             u = self.unit_at(q) if q else None
@@ -632,13 +707,23 @@ class Checker:
                 if ar is None: continue
                 for g in range(g0, g1):
                     if ar["belief"][g] != 1: self.believe(a["dev"], ar, g, 1)
+        if a.get("mode") in ("stream", "edge") and a["ok"]:   # (X177d) a piece behind the kept part: its granules home, but those pinned
+            edge = a.get("edge") or (0, False); left = edge[0]
+            for q, n, wr in a["w"]:
+                u = self.unit_at(q) if q else None
+                b, ar, g0, g1 = self.granules(a["dev"], q, n) if (u is not None and u["dev"] == a["dev"]) else (None, None, 0, 0)
+                if ar is None: continue
+                if a["mode"] == "edge" and edge[1] and q % self.devs[a["dev"]]["granule"]: g0 += 1   # (the granule the piece before shares stays)
+                if a["mode"] == "edge": kk = min(left, g1 - g0); g0 += kk; left -= kk   # (C3: up to the kept part's bound)
+                if g0 >= g1: continue
+                self.pending.extend(self.send_plan(u, g0, g1, None, "stream"))
         a["phase"] = "rest"; a["rest"] = None
     def after_rest(self):
         a = self.after
         if a["rest"] is not None: return
         rest = []; seen = set()
         for (q, n, wr) in a["w"]:
-            if not a["ok"]: break
+            if not a["ok"] or a.get("mode") in ("keep", "stream", "edge"): break   # (X177d: a piece; the rules wait for the end of the whole)
             u = self.unit_at(q) if q else None
             if u is None or u["dev"] != a["dev"] or u["id"] in seen: continue
             seen.add(u["id"])
@@ -659,6 +744,8 @@ class Checker:
         if kind == "advise":   # (N2) the unit's granules: the advice in force, the unit among those that ask for it
             u["read_mostly"] = 1
             b, ar, g0, g1 = self.granules(u["dev"], u["base"], u["bytes"])
+            if self.devs[u["dev"]].get("backend") == "sim" and any(not (ar["sim_adv"][g] & READ_MOSTLY) for g in range(g0, g1)):   # (X177d) the sim's own line
+                self.fail("advise k=%s u=%d: the sim took no read-mostly advice there" % (f["k"], u["id"]))
             for g in range(g0, g1): ar["advn"][g] += 1; ar["adv"][g] = 1
             return
         a["current"] = (u, why)
@@ -668,11 +755,19 @@ class Checker:
         # alone where at most half of the unit, the whole unit where more; nothing where nothing is known
         b, ar, g0, g1 = self.granules(u["dev"], u["base"], u["bytes"])
         ng = g1 - g0 if ar is not None else 0
-        if u["touched"]: u["retset"] = set(u["touched"]); u["touched"] = set()
+        touched = set(u["touched"]); u["touched"] = set()
+        if u["probing"]:   # (X177d) the pass behind a probe: of what was sent home before, what the host took meanwhile stays
+            u["probing"] = 0; u["retset"] = u["retset"] & touched
+            u["probe_every"] = 0 if not u["retset"] else min(2 * u["probe_every"], PROBE_CAP) if u["probe_every"] else 4
+        u["retset"] = u["retset"] | (touched & u["prevtook"]); u["prevtook"] = touched   # (X177d) what the host took in two passes in a row
         nt = len([k for k in u["retset"] if k < ng])
         if not nt and not u["returned"] and ng <= RETURN_FIRST: u["returned"] = 1; self.pending.extend(self.unit_home(u, None, "return")); a["expect"] = None; return
         if not nt: a["expect"] = ("return-none", ng); return
         u["returned"] = 1
+        part = 2 * nt <= ng
+        if not self.return_pays(u["dev"], nt if part else ng, nt if part else 1, nt): a["expect"] = ("return-dear", nt, ng); return   # (X177d) the facts' weighing
+        u["since_probe"] += 1
+        if u["since_probe"] >= (u["probe_every"] or 2): u["since_probe"] = 0; u["probing"] = 1; a["expect"] = ("return-probe", nt, ng); return   # (X177d) a probe
         if 2 * nt <= ng:
             for k in sorted(u["retset"]):
                 if k < ng: self.pending.extend(self.send_plan(u, g0 + k, g0 + k + 1, None, "return"))
@@ -697,6 +792,20 @@ class Checker:
         if a is None or not isinstance(a.get("expect"), tuple) or a["expect"][0] != "return-part": self.fail("return-part outside a partial return")
         self.no_pending("return-part")
         if (int(f["granules"]), int(f["of"])) != a["expect"][1:]: self.fail("return-part: %s of %s, the rules %s" % (f["granules"], f["of"], a["expect"][1:]))
+        a["expect"] = None
+    def return_pays(self, dev, moved, runs, spared):   # (X177d) the scheduler's weighing, the same arithmetic in the same order
+        d = self.devs[dev]; g = float(d["granule"])
+        if d["move_out"] <= 0 or d["fault_out"] <= 0: return True
+        return float(runs) * d["move_lat"] + float(moved) * g / d["move_out"] < float(spared) * g / d["fault_out"]
+    def return_dear(self, f):
+        a = self.after
+        if a is None or not isinstance(a.get("expect"), tuple) or a["expect"][0] != "return-dear": self.fail("return-dear where the rules return")
+        if (int(f["granules"]), int(f["of"])) != a["expect"][1:]: self.fail("return-dear: %s of %s, the rules %s" % (f["granules"], f["of"], a["expect"][1:]))
+        a["expect"] = None
+    def return_probe(self, f):
+        a = self.after
+        if a is None or not isinstance(a.get("expect"), tuple) or a["expect"][0] != "return-probe": self.fail("return-probe where the rules return")
+        if (int(f["granules"]), int(f["of"])) != a["expect"][1:]: self.fail("return-probe: %s of %s, the rules %s" % (f["granules"], f["of"], a["expect"][1:]))
         a["expect"] = None
     def return_none(self, f):
         a = self.after
@@ -778,6 +887,7 @@ class Checker:
             self.fail("lost: the units believed on the device alone are %s, the log asks for %s" % ([u["id"] for u in cands], [c[0] for c in L["checks"]]))
         dead = 1 if any(live for uid, live in L["checks"]) else 0
         if int(f["dead"]) != dead: self.fail("lost-end dead=%s: the rules %d" % (f["dead"], dead))
+        if dead: self.died = True   # (O2: the program ends here with status 71; whatever another task had begun is cut)
         if L["answered"] and self.lost_set is not None:   # (with the sim's answers the belief is what the loss took)
             for b, a in self.arenas.items():
                 if a["dev"] != dev: continue
@@ -838,6 +948,8 @@ def check_lines(lines):
             elif ev == "dead-kept": c.fail("a dead granule a computation pins or W needs: a pinned granule with no unit on it (N1)")
             elif ev == "return-part": c.return_part(f)
             elif ev == "return-none": c.return_none(f)
+            elif ev == "return-probe": c.return_probe(f)
+            elif ev == "return-dear": c.return_dear(f)
             elif ev == "done": c.done(f)
             elif ev == "host": c.host(f)
             elif ev == "home": c.home(f)
@@ -845,6 +957,9 @@ def check_lines(lines):
             elif ev == "lost-begin": c.lost_begin(f)
             elif ev == "lost-check": c.lost_check(f)
             elif ev == "lost-end": c.lost_end(f)
+            elif ev == "lost-answer":   # (the review of X177d, O2) a loss the backend answered itself: where dead, the program ends here (71)
+                if c.lost is not None: c.fail("lost-answer inside a loss of the scheduler's")
+                if int(f["dead"]): c.died = True
             else: raise Fail("line %d: an event the rules do not know: %r" % (c.line_no, body[:120]))
         except (KeyError, ValueError, IndexError, TypeError, AttributeError) as e:
             raise Fail("line %d: cannot read %r (%s %s)" % (c.line_no, body[:160], type(e).__name__, e))
@@ -852,10 +967,12 @@ def check_lines(lines):
             a = c.arenas.get(b)
             if a is not None and g < a["ng"] and a["belief"][g] == 2: c.fail("a read copy believed on granule %d of %#x where the sim's advice is withdrawn" % (g, b))
         c.withdrawn = set()
+    if c.died: return n   # (the review of X177d, O2) a loss ended the program (71): another task's plan, after-phase or computation is cut there
     if c.plan is not None: raise Fail("the log ends inside the plan of computation %s" % c.plan["k"])
     if c.beyond_due is not None: raise Fail("the log ends behind a plan beyond the room without its beyond-check")
     c.end_host(); c.no_pending("the end of the log")
     if c.after is not None: raise Fail("the log ends inside the after-phase of computation %s" % c.after["k"])
+    if c.cuts: raise Fail("the log ends with computation %s cut into pieces and not ended (no finish)" % sorted(c.cuts)[0])   # (S1)
     return n
 
 def self_test(path, only=None):   # (only: the alterations whose name begins so, which must be there; no minimum of kinds)
@@ -884,6 +1001,47 @@ def self_test(path, only=None):   # (only: the alterations whose name begins so,
         k = j[0]; variants.append(("a sim's answer turned", lines[:k] + [re.sub(r"map=(\d*?)0", lambda m: "map=" + m.group(1) + "1", lines[k], count=1)] + lines[k + 1:]))
     j = [k for k, l in enumerate(lines) if l.startswith("pa68 sim: advise ") and re.search(r"\bunset=1\b", l)]
     if j: k = j[0]; variants.append(("the sim's line of a withdrawal deleted (M1)", lines[:k] + lines[k + 1:]))
+    j = [k for k, l in enumerate(lines) if l.startswith("pa68 sim: advise ") and re.search(r"\bunset=0\b", l)]
+    if j: k = j[-1]; variants.append(("the sim's line of advice turned into a withdrawal (X177d)", lines[:k] + [lines[k].replace("unset=0", "unset=1")] + lines[k + 1:]))
+    # (the review of X177d, S1) the finish of a computation cut into pieces dropped with its after-phase, made not ok, its
+    # result's range taken out of its working set; a piece of another size (S1b)
+    j = [k for k, l in enumerate(lines) if l.startswith("pa68 sched: after ") and "mode=finish" in l and " ok=1 " in l]
+    if j:   # (the last finish: nothing behind it can tell an alteration but the rule each one is for)
+        k = j[-1]; kk = re.search(r" k=(\d+)", lines[k]).group(1)
+        e = next((i for i in range(k, len(lines)) if lines[i].startswith("pa68 sched: done k=%s " % kk)), None)
+        if e is not None:
+            variants.append(("the finish of a computation cut into pieces dropped (S1)", lines[:k] + lines[e + 1:]))
+            mine = lambda l: l.startswith("pa68 sched: ") and re.search(r" k=%s( |$)" % kk, l)
+            rules = [l for l in lines[k + 1:e] if not mine(l)]   # (the finish's own lines taken out, the sim's and others' kept)
+            variants.append(("the finish of a computation cut into pieces made not ok, its rules taken out (S1)",
+                             lines[:k] + [lines[k].replace(" ok=1 ", " ok=0 ")] + rules + [lines[e].replace(" ok=1", " ok=0")] + lines[e + 1:]))
+            rid = None
+            for l in lines[k + 1:e]:
+                m = re.match(r"pa68 sched: return k=%s u=(\d+) why=result$" % kk, l)
+                if m: rid = m.group(1)
+            if re.search(r",0x[0-9a-f]*[1-9a-f][0-9a-f]*:[1-9]\d*:1$", lines[k]):   # (the result's range; its return, the moves home behind it, its handing over where the rules make them; the rest kept)
+                kept, skipping = [], False
+                for l in lines[k + 1:e]:
+                    if mine(l) and (l.startswith("pa68 sched: return k=%s u=%s " % (kk, rid)) or l.startswith("pa68 sched: handed k=%s u=%s" % (kk, rid))): skipping = True; continue
+                    if skipping and mine(l) and l.startswith("pa68 sched: prefetch "): continue
+                    if l.startswith("pa68 sched: "): skipping = False
+                    kept.append(l)
+                variants.append(("the result's range and its lines taken out of a finish (S1)",
+                                 lines[:k] + [re.sub(r",(0x[0-9a-f]+):(\d+):1$", r",0x0:0:1", lines[k])] + kept + lines[e:]))
+    j = [k for k, l in enumerate(lines) if l.startswith("pa68 sched: after ") and "mode=finish" in l and " ok=0 " in l]
+    if j:   # (a stopped computation's finish made ok: behind a piece that ended not ok it cannot be)
+        k = j[-1]; kk = re.search(r" k=(\d+)", lines[k]).group(1)
+        e = next((i for i in range(k, len(lines)) if lines[i].startswith("pa68 sched: done k=%s " % kk)), None)
+        if e is not None:
+            variants.append(("the finish of a stopped computation made ok (S1)",
+                             lines[:k] + [lines[k].replace(" ok=0 ", " ok=1 ")] + lines[k + 1:e] + [lines[e].replace(" ok=0", " ok=1")] + lines[e + 1:]))
+    j = [k for k, l in enumerate(lines) if l.startswith("pa68 sched: after ") and " piece=" in l]
+    if j:
+        k = j[len(j) // 2]; pc = int(re.search(r" piece=(\d+)", lines[k]).group(1))
+        variants.append(("a piece of another size (S1b)", lines[:k] + [lines[k].replace(" piece=%d" % pc, " piece=%d" % (pc + 65536))] + lines[k + 1:]))
+        cut0 = re.search(r" cut=(\d+)", lines[j[0]]).group(1); pc0 = int(re.search(r" piece=(\d+)", lines[j[0]]).group(1))
+        variants.append(("every piece of a computation a granule larger (S1b)",
+                         [l.replace(" piece=%d" % pc0, " piece=%d" % (pc0 + 65536)) if l.startswith("pa68 sched: after ") and " cut=%s " % cut0 in l else l for l in lines]))
     if only is not None:
         variants = [v for v in variants if v[0].startswith(only)]
         if not variants: print("sched-check: --self-test: %s has no decision to alter as %r" % (path, only)); return 1

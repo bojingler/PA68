@@ -1,0 +1,15 @@
+COMMENT pieces_map - (X177d) maps whose working set the device cannot hold whole, cut into pieces (PA68_VEC_MEMORY=2M:
+  pieces of a quarter of it, in granules): rows of lengths around a piece's elements and its multiples, reals and
+  integers, two operands and one with a scalar; every element is the host's (the output is compared with the host's) COMMENT
+ACCESS ROWS, PARALLEL
+BEGIN
+  PROC one = (INT n) VOID: BEGIN
+    VEC [1 : n] REAL a, b; VEC [1 : n] INT p, q;
+    FOR i TO n DO a[i] := i * 0.37 - 1000.0; b[i] := 1.0 / i; p[i] := i * 3 - 7; q[i] := 11 - i OD;
+    [] REAL c = a * b, d = a + 2.5; [] INT r = p + q, t = p * 4;
+    REAL sc := 0.0, sd := 0.0; INT sr := 0, st := 0;
+    FOR i TO n DO sc +:= c[i] * i; sd +:= d[i]; sr +:= r[i] * (i MOD 5); st +:= t[i] OD;
+    print ((whole (n, 0), " ", fixed (sc, 0, 9), " ", fixed (sd, 0, 9), " ", whole (sr, 0), " ", whole (st, 0), newline))
+  END;
+  FOR k FROM 1 TO 3 DO one (k * 8192 * 5 - 1); one (k * 8192 * 5); one (k * 8192 * 5 + 1) OD
+END

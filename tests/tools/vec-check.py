@@ -26,10 +26,11 @@ def fail(what):
 
 class Config:
     def __init__(self, name, record, programs, tune="always", env=None, want=None, never=None, expect=None, tool=True, paths=("native", "c"),
-                 log_want=None, log_never=None, self_test=False, log_count=None):
+                 log_want=None, log_never=None, self_test=False, log_count=None, limit=300):
         self.name, self.record, self.programs, self.tune, self.env = name, record, programs, tune, env or {}
         self.want, self.never, self.expect, self.tool, self.paths = want or {}, never or {}, expect or {}, tool, paths
         self.log_want, self.log_never, self.self_test, self.log_count = log_want or {}, log_never or {}, self_test, log_count or {}
+        self.limit = limit   # (the review of X177d, G1: seconds a run may take; a program that may hang gets a short one)
 
 DONE = r"offers \d+:.* [1-9]\d* done on a device"
 ALL = ["ops", "noreal", "fail_overflow", "fail_division", "fail_sum", "fail_late", "model", "notvec", "rewrite", "par", "home_offer", "tree"]
@@ -148,7 +149,8 @@ def configs():
         Config("sched: a read copy evicted", "sched_big", ["readcopy_evicted"], env={"PA68_VEC_MEMORY": "8M"}, paths=("native",),
                log_want={"any": [r"^pa68 sched: advise k=2 u=\d+ advice=read-mostly$", r"^pa68 sched: unadvise u=\d+ base=\S+ bytes=\d+ why=evict$"]}),
         Config("sched: sparse returns of a large row", "sched_big", ["sparse_returns"], env={"PA68_VEC_MEMORY": "64M"}, paths=("native",),
-               log_want={"any": [r"^pa68 sched: return-none k=1 u=1 granules=129$", r"^pa68 sched: return-part k=3 u=1 granules=1 of=129$"]},
+               log_want={"any": [r"^pa68 sched: return-none k=1 u=1 granules=129$", r"^pa68 sched: return-none k=3 u=1 granules=129$",
+                                 r"^pa68 sched: return-part k=5 u=1 granules=1 of=129$"]},
                log_never={"any": [r"^pa68 sched: prefetch k=\d+ base=\S+ bytes=(?!65536 )\d+ to=host why=return "]}),   # (a granule at a time, never the row)
         Config("sched: learning under offload=never", "sched", ["learn"], tune="never", env={"PA68_VEC_MEMORY": "4M", "PA68_VEC_SITES": "off", "PA68_GC": "stress"},
                paths=("native",), log_want={"any": [r" -> host why=history offered on the host, nothing offloaded$"]},
@@ -168,7 +170,7 @@ def configs():
         Config("sched: two advised values share a granule (N2)", "sched_big", ["advshare"], env={"PA68_VEC_MEMORY": "64M", "PA68_VEC_SITES": "off"}, paths=("native",),
                log_want={"any": [r"^pa68 sched: advise k=\d+ u=3 advice=read-mostly$", r"^pa68 sched: advise k=\d+ u=9 advice=read-mostly$",
                                  r"^pa68 sched: unadvise u=9 base=\S+ bytes=65536 why=freed$"]},
-               self_test="the sim's line of a withdrawal"),   # (the third review's M1: the scheduler's withdrawal needs the sim's)
+               self_test="the sim's line of "),   # (the third review's M1 and X177d: the scheduler's withdrawal and advice need the sim's)
         # (the third review of X177b+c, E1) a candidate of the eviction walk whose refresh finds a granule at home: the room is
         # there behind its answer, and nothing is evicted at that plan; at 1, 4 (under stress) and 128 workers
         Config("sched: a refresh that makes the room evicts nothing (E1)", "sched_big", ["evictroom"], env={"PA68_VEC_MEMORY": "1M"}, paths=("native",),
@@ -177,12 +179,97 @@ def configs():
         Config("sched: a refresh that makes the room, four workers under stress (E1)", "sched_big", ["evictroom"],
                env={"PA68_VEC_MEMORY": "1M", "PA68_WORKERS": "4", "PA68_GC": "stress,poison"}, paths=("native",)),
         Config("sched: a refresh that makes the room, 128 workers (E1)", "sched_big", ["evictroom"], env={"PA68_VEC_MEMORY": "1M", "PA68_WORKERS": "128"}, paths=("native",)),
+        # (X177d) computations whose working set the device cannot hold whole, cut into pieces: maps by ranges, sums by nodes of
+        # PARALLEL's tree; every value the host's, bit for bit (the sums' rows have values of unlike magnitude), every offer done
+        # on the device, two pieces in flight (the report counts a piece launched while the one before ran); sched-check judges
+        # on every log which piece stays (the kept part's rule, Q2) and that no piece is larger than the piece
+        Config("pieces: maps beyond the budget", "sched_big", ["pieces_map"], env={"PA68_VEC_MEMORY": "2M"},
+               want={"any": [r"offers (\d+): \1 done on a device;", r"computations cut into pieces: 12, in 154 pieces, 142 of them launched while the one before ran"]}),
+        Config("pieces: sums beyond the budget, bit for bit", "sched_big", ["pieces_sum"], env={"PA68_VEC_MEMORY": "1M"}, paths=("native",),
+               want={"any": [r"offers (\d+): \1 done on a device;", r"computations cut into pieces: 18, in 274 pieces, 256 of them launched while the one before ran"]}, self_test=True),
+        Config("pieces: the library's checks at the nodes", "sched_big", ["pieces_overflow", "pieces_infinite"], env={"PA68_VEC_MEMORY": "1M"}, paths=("native",),
+               want={"any": [r"computations cut into pieces: 1, in \d+ pieces"]}),
+        Config("pieces: maps, four workers under stress", "sched_big", ["pieces_map"], env={"PA68_VEC_MEMORY": "2M", "PA68_WORKERS": "4", "PA68_GC": "stress,poison"},
+               paths=("native",), want={"any": [r"offers (\d+): \1 done on a device;"]}),
+        Config("pieces: sums, 128 workers", "sched_big", ["pieces_sum"], env={"PA68_VEC_MEMORY": "1M", "PA68_WORKERS": "128"}, paths=("native",), want={"any": [r"offers (\d+): \1 done on a device;"]}),
+        Config("pieces: a piece too large for two beside each other", "sched_big", ["pieces_sum"], tune="always,piece=768K", env={"PA68_VEC_MEMORY": "1M"},
+               paths=("native",), want={"any": [r"beyond the budget"]}, never={"any": [r"cut into pieces"]}),
+        # a piece of half the budget: two fit beside each other and the kept part is empty, every piece streams
+        Config("pieces: a piece of half the budget keeps nothing", "sched_big", ["pieces_sum"], tune="always,piece=512K", env={"PA68_VEC_MEMORY": "1M"},
+               paths=("native",), log_count={"native": [(r"^pa68 sched: after k=\d+ ok=1 mode=keep ", 0), (r"^pa68 sched: after k=\d+ ok=1 mode=edge ", 0),
+                                                         (r"^pa68 sched: after k=\d+ ok=1 mode=stream ", 96)]},
+               want={"any": [r"offers (\d+): \1 done on a device;"]}, self_test=True),
+        # computations cut into pieces side by side: each one's kept part is room the others' plans, and its own pieces beside
+        # the others' pins, need (the walk by granules; sched-check's invariant 3 refuses a plan beyond the room beside a kept part)
+        # one task, no timing: a row on the device whole, then a map of it and another row cut into pieces; behind two pieces the
+        # only room is the first row's granules no piece needs (a unit W's in part: the walk by granules, deterministically)
+        Config("pieces: a unit W's in part gives its other granules", "sched_big", ["pieces_inw"], env={"PA68_VEC_MEMORY": "1M"}, paths=("native",),
+               want={"any": [r"offers (\d+): \1 done on a device;", r"computations cut into pieces: 1, in 12 pieces"]}, never={"any": [r"beyond the budget"]},
+               log_want={"any": [r"^pa68 sched: evict k=3 u=1 last=1 kind=name$"]}),
+        Config("pieces: two side by side, four workers", "sched_big", ["pieces_beside"], env={"PA68_VEC_MEMORY": "1M", "PA68_WORKERS": "4"},
+               paths=("native",), want={"any": [r"offers (\d+): \1 done on a device;"]}),
+        Config("pieces: three side by side, four workers", "sched_big", ["pieces_beside3"], env={"PA68_VEC_MEMORY": "4M", "PA68_WORKERS": "4"},
+               paths=("native",), want={"any": [r"offers (\d+): \1 done on a device;"]}),
+        Config("pieces: three side by side, 128 workers under stress", "sched_big", ["pieces_beside3"],
+               env={"PA68_VEC_MEMORY": "4M", "PA68_WORKERS": "128", "PA68_GC": "stress,poison"}, paths=("native",), want={"any": [r"offers (\d+): \1 done on a device;"]}),
+        Config("pieces: a device with memory of its own", "pieces_m0", ["pieces_map", "pieces_sum"], env={"PA68_VEC_MEMORY": "2M"}, paths=("native",),
+               want={"any": [r"offers (\d+): \1 done on a device;", r"computations cut into pieces: [1-9]"]}),
+        # (Q2) the kept part at the default piece, three passes: nine nodes of the sum's twenty-granule nodes stay, the tenth
+        # crosses the edge and keeps the granule it shares
+        Config("pieces: three passes keep a part", "sched_pieces", ["pieces_passes"], env={"PA68_VEC_MEMORY": "16M"}, paths=("native",),
+               log_count={"native": [(r"^pa68 sched: after k=\d+ ok=1 mode=keep ", 27), (r"^pa68 sched: after k=\d+ ok=1 mode=edge ", 3),
+                                     (r"^pa68 sched: after k=\d+ ok=1 mode=stream ", 18)]}),
+        Config("pieces: three maps keep a part", "sched_pieces", ["pieces_passes_map"], env={"PA68_VEC_MEMORY": "16M"}, paths=("native",), want={"any": [r"offers (\d+): \1 done on a device;"]},
+               self_test="the result's range"),
+        # (C1) the return rule's probe: the host writes the row behind the first three maps only; the granule it took in two
+        # maps in a row goes home once, then a probe finds that the host stopped taking it, and nothing more goes home
+        # (X177d) the return rule weighs a return against the host's faults it spares, by the device's facts: where a host's fault
+        # costs next to nothing, nothing is returned and the host takes the granule it writes by a fault
+        Config("sched: a return dearer than the host's faults", "sched_cheapfault", ["sparse_returns"], env={"PA68_VEC_MEMORY": "64M"}, paths=("native",),
+               log_want={"any": [r"^pa68 sched: return-dear k=5 u=1 granules=1 of=129$"]}, log_never={"any": [r" to=host why=return "]}),
+        Config("sched: the return rule learns that the host stopped (C1)", "sched_big", ["retstop"], env={"PA68_VEC_MEMORY": "64M"}, paths=("native",),
+               log_count={"native": [(r"^pa68 sched: return-probe ", 1), (r" to=host why=return ", 1)]}),
+        # (the review of X177d, G1) a piece that does not end (the record's first or second launch): the device is set aside
+        # where the late piece is waited for, the piece in flight behind it (queued, never begun) gives up, and the host does
+        # the whole; another task's work queued behind the late piece gives up there too.  It hung for good: a short limit
+        Config("pieces: a piece that does not end (G1)", "sched_late1", ["pieces_late_sum", "pieces_late_map"], tune="always,launch_limit=1",
+               env={"PA68_VEC_MEMORY": "1M"}, limit=60,
+               want={"any": [r"offers 1: 1 a device did not end in time;", r"set aside: a piece of \d+ elements of a computation did not end within 1 s of its beginning"]}),
+        Config("pieces: the piece behind a late one never begins (G1)", "sched_late2", ["pieces_late_sum", "pieces_late_map"], tune="always,launch_limit=1",
+               env={"PA68_VEC_MEMORY": "1M"}, limit=60, paths=("native",),
+               want={"any": [r"offers 1: 1 a device did not end in time;", r"launches kept with their storage after the offer stopped waiting: 2,"]}),
+        Config("pieces: another task's work behind a late piece (G1)", "sched_late2", ["pieces_late_two"], tune="always,launch_limit=1",
+               env={"PA68_VEC_MEMORY": "1M", "PA68_WORKERS": "4"}, limit=60, paths=("native",),
+               want={"any": [r"offers 2: 1 a device did not end in time; 1 its device was set aside while it waited;"]}),
+        # (the review of X177d, G2) memory of its own: a piece refused at an allocation or a copy gives its buffers back once
+        # what it queued has run, and nothing is in use at the report; four tasks at once on 1 MiB, where the pieces in flight
+        # of several computations need more than the device holds: the refused ones leave it whole for the maps behind them
+        Config("pieces: memory of its own, the fifth allocation refused (G2)", "pieces_m0_af5", ["pieces_m0_leak"], env={"PA68_VEC_MEMORY": "1M"}, paths=("native",),
+               want={"any": [r"offers 12: 11 done on a device; 1 memory refused;", r"sim: memory of its own in use at the report: 0 bytes"]}),
+        Config("pieces: memory of its own, the sixth allocation refused (G2)", "pieces_m0_af6", ["pieces_m0_leak"], env={"PA68_VEC_MEMORY": "1M"}, paths=("native",),
+               want={"any": [r"offers 12: 11 done on a device; 1 memory refused;", r"sim: memory of its own in use at the report: 0 bytes"]}),
+        Config("pieces: memory of its own, the third copy failed (G2)", "pieces_m0_cf3", ["pieces_m0_leak"], env={"PA68_VEC_MEMORY": "1M"}, paths=("native",),
+               want={"any": [r"offers 1: 1 a device failed;", r"sim: memory of its own in use at the report: 0 bytes"]}),
+        Config("pieces: memory of its own, four tasks at once (G2)", "pieces_m0_1m", ["pieces_m0_conc"], env={"PA68_VEC_MEMORY": "1M", "PA68_WORKERS": "4"},
+               paths=("native",), want={"any": [r"offers 140: \d+ done on a device;", r"sim: memory of its own in use at the report: 0 bytes"]}),
+        # (the review of X177d, S1) the rules behind a computation cut into pieces run at its finish, which every one has (sched-check
+        # asks for it at the end of the log): forty sums of a row cut into nodes hand every sum's value over (no unit is left but
+        # the row's) and the return rule learns the granule the host writes between them
+        Config("pieces: the rules behind each of forty cut sums (S1)", "sched_big", ["pieces_cutret"], env={"PA68_VEC_MEMORY": "1M"}, paths=("native",),
+               want={"any": [r"scheduler: units 1 \(at most 2\)", r"offers 40: 40 done on a device;"]}, log_count={"native": [(r"^pa68 sched: handed ", 40)]},
+               log_want={"any": [r" to=host why=return "]}, self_test=True),
+        # (S1) a piece that ends with an element the device would not give stops the computation: its finish is not ok, the
+        # reason is in the log (sched-check refuses a finish that ends well behind such a piece), and the host fails
+        # (pieces_fail_last: the last piece fails, so the pieces cover the whole and only that piece says why the computation stops)
+        Config("pieces: a piece with an element the device would not give (S1)", "sched_big", ["pieces_fail_map", "pieces_fail_last"], env={"PA68_VEC_MEMORY": "1M"},
+               paths=("native",), want={"any": [r"1 an element the device would not give;", r"computations cut into pieces: 1,"]},
+               log_want={"any": [r"^pa68 sched: after k=\d+ ok=0 mode=finish "]}, self_test="the finish of a stopped"),
         Config("sched: a neighbour by its last use (N3)", "sched_big", ["neighbour_order"], env={"PA68_VEC_MEMORY": "192K", "PA68_VEC_SITES": "off"}, paths=("native",),
                log_want={"any": [r"^pa68 sched: evict k=6 u=1 last=1 kind=name$"]}),
         # the layer waits for the moves home behind a computation before the host reads a result or writes a returned row:
         # with moves that take their time (sched_slowmove.rec) a host that did not wait would fault
         Config("sched: results behind slow moves", "sched_slowmove", ["results"], env={"PA68_VEC_MEMORY": "4M"}, paths=("native",), want={"any": [r"host faults 0 "]}),
-        Config("sched: returns behind slow moves", "sched_slowmove", ["returns"], env={"PA68_VEC_MEMORY": "4M"}, paths=("native",), want={"any": [r"host faults 1 "]}),
+        Config("sched: returns behind slow moves", "sched_slowmove", ["returns"], env={"PA68_VEC_MEMORY": "4M"}, paths=("native",), want={"any": [r"host faults 2 "]}),
         Config("sched: the history of more than 1024 sites", "sched", ["manysites"], tune="always,min_shared=512", env={"PA68_VEC_SITES": "off"}, paths=("native",),
                log_count={"native": [(r" -> host why=history unoffered$", 1100)]}),
         Config("sched: rows that died on a full device, a collection that gives the room back", "sched", ["collect"], env={"PA68_VEC_MEMORY": "1M"}, paths=("native",),
@@ -191,7 +278,12 @@ def configs():
                want={"any": [r"offers 10: 10 done on a device;"]}),
         Config("sched: a row that comes round goes home last", "sched", ["evict_loop"], env={"PA68_VEC_MEMORY": "768K"}, paths=("native",),
                log_want={"any": [r"^pa68 sched: evict k=4 u=2 "]}, log_never={"any": [r"^pa68 sched: evict k=4 u=1 "]}),
-        Config("sched: beyond the budget, the host's work", "sched", ["beyond"], env={"PA68_VEC_MEMORY": "512K"}, paths=("native",),
+        Config("sched: beyond the budget in granules, in pieces (X177d)", "sched", ["beyond"], env={"PA68_VEC_MEMORY": "512K"}, paths=("native",),
+               want={"any": [r"host faults 0 ", r"offers (\d+): \1 done on a device;", r"computations cut into pieces: 1, in 4 pieces"]}),
+        # where no two pieces fit (a piece too large for two), the plan of the whole finds no room: the row comes home first by
+        # a prefetch and the host does the work, not by the host's faults (X177c's test of the plan's beyond)
+        Config("sched: beyond the budget where no two pieces fit, the host's work", "sched", ["beyond"], tune="always,piece=384K",
+               env={"PA68_VEC_MEMORY": "512K"}, paths=("native",),
                log_want={"any": [r"^pa68 sched: case k=2 beyond$", r"^pa68 sched: home k=2 u=1$"]}, want={"any": [r"host faults 0 ", r"1 beyond the budget;"]}),
         # (the history and the advice: without the table the first pass's host faults are seen by the refresh, the site's
         # history sends the row home behind the later passes, and the advice is given to values only)
@@ -199,12 +291,13 @@ def configs():
                paths=("native",), log_want={"any": [r"^pa68 sched: refresh u=1 ", r"^pa68 sched: return k=\d+ u=1 why=history$"]}),
         Config("sched: three rows that fit", "sched", ["evict"], env={"PA68_VEC_MEMORY": "64M"}, paths=("native",),
                log_never={"any": [r"^pa68 sched: evict ", r"case k=\d+ (collect|beyond)"]}, want={"any": [r"host faults 0 "]}),
-        # (the second review: N5) the table's first return sends the small row home whole, a guess made once; the next return
-        # sends nothing, the host's write faults once and teaches the granule; from then on that granule alone, every pass
+        # (the second review: N5; X177d) the table's first return sends the small row home whole, a guess made once; the next
+        # returns send nothing while the host's writes fault in two passes in a row and teach the granule (three passes here:
+        # taught behind the last); from then on that granule alone, every pass but the probes'
         Config("sched: rows the host writes between device uses", "sched", ["returns"], env={"PA68_VEC_MEMORY": "4M"}, paths=("native",),
                log_want={"any": [r"^pa68 sched: return k=\d+ u=1 why=site$", r"^pa68 sched: return-none k=3 u=1 granules=5$",
-                                 r"^pa68 sched: return-part k=5 u=1 granules=1 of=5$"]}, log_never={"any": [r"return k=\d+ u=2 "]},
-               want={"any": [r"host faults 1 "]}),
+                                 r"^pa68 sched: return-none k=5 u=1 granules=5$"]}, log_never={"any": [r"return k=\d+ u=2 "]},
+               want={"any": [r"host faults 2 "]}),
         Config("sched: results", "sched", ["results"], env={"PA68_VEC_MEMORY": "4M"}, paths=("native",),
                log_want={"any": [r"^pa68 sched: return k=\d+ u=\d+ why=result$"]}, want={"any": [r"host faults 0 "]}),
         Config("sched: under stress", "sched", ["evict", "returns", "results"], env={"PA68_VEC_MEMORY": "768K", "PA68_GC": "stress,poison"}, paths=("native",)),
@@ -231,7 +324,10 @@ SWEEPS = [("lost_big", "sched_big", 3, {"PA68_VEC_SITES": "off"}, "always", Fals
           ("lost_written_read", "sched_big", 9, {}, "always,return=0", True),
           ("lost", "sched", 4, {}, "always", True), ("lost_kept", "sched", 4, {}, "always", True),
           ("dropres", "sched_big", 8, {"PA68_VEC_SITES": "off"}, "always", True),                    # (the second review: N1)
-          ("advkeep", "sched_big", 14, {"PA68_GC": "stress", "PA68_VEC_MEMORY": "3456K"}, "always", True)]   # (N2)
+          ("advkeep", "sched_big", 14, {"PA68_GC": "stress", "PA68_VEC_MEMORY": "3456K"}, "always", True),   # (N2)
+          ("pieces_lost", "sched_big", 16, {"PA68_VEC_MEMORY": "1M"}, "always", True),   # (X177d: losses while pieces are in flight)
+          ("pieces_lost", "pieces_m0", 8, {"PA68_VEC_MEMORY": "1M"}, "always", True),    # (the review of X177d, O1: memory of its own)
+          ("pieces_beside", "sched_big", 10, {"PA68_VEC_MEMORY": "1M", "PA68_WORKERS": "4"}, "always", True)]   # (O2: two tasks meet the loss)
 
 # what the sim's verification finds of each record's formats (pa68devices --measure): the facts the layer leans on
 VERIFIED = {"exact": ("native", "yes", "correct"), "binary32": ("none", "yes", "correct"), "lie64": ("none", "yes", "correct"),
@@ -288,7 +384,7 @@ def main():
                     "PA68_VEC_CACHE": "off", "PA68_VEC_VERBOSE": "2", "PA68_VEC_LOG": log, "PA68_VEC_MEMORY": "64M",
                     "PA68_DEVICES": os.path.join(s0, "pa68devices") if c.tool else "/nonexistent/pa68devices"})
         env.update(c.env)
-        p = run_limited([exe], 300, env=env, cwd=run_dir)
+        p = run_limited([exe], c.limit, env=env, cwd=run_dir)
         progs = where_of[n]; out = open(os.path.join(progs, n + ".out")).read()
         # (X177c) the scheduler's log, made again by the rules of tests/tools/sched-check.py; the lines a configuration names
         text = open(log, errors="replace").read() if os.path.exists(log) else ""
@@ -303,7 +399,9 @@ def main():
             if got != many: fail(f"{where}: the scheduler's log has {got} lines like {w!r}, not {many}")
         if c.self_test and path == "native" and not opt:
             st = io.StringIO()
-            with contextlib.redirect_stdout(st): bad = sched.self_test(log, c.self_test if isinstance(c.self_test, str) else None)
+            try:
+                with contextlib.redirect_stdout(st): bad = sched.self_test(log, c.self_test if isinstance(c.self_test, str) else None)
+            except sched.Fail: bad = 0   # (the log itself is refused: said above)
             if bad: fail(f"{where}: sched-check --self-test on its log: {st.getvalue()[-300:]!r}")
         status = int(open(os.path.join(progs, n + ".status")).read()) if os.path.exists(os.path.join(progs, n + ".status")) else 0
         diag = open(os.path.join(progs, n + ".diag")).read() if os.path.exists(os.path.join(progs, n + ".diag")) else ""

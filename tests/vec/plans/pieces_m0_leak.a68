@@ -1,0 +1,12 @@
+COMMENT pieces_m0_leak - (the review of X177d, G2; the reviewer's program) twelve maps over rows beyond the budget
+  (PA68_VEC_MEMORY=1M) on a device with memory of its own of 1 MiB, every map cut into pieces; one allocation refused or one
+  copy failed (pieces_m0_af5.rec, _af6, _cf3) makes one map the host's: the refused piece's buffers, and what its copies
+  queued, are given back, and the sim's report has no memory of its own in use COMMENT
+ACCESS ROWS
+BEGIN
+  INT n = 163841;
+  VEC [1 : n] REAL a, b; FOR i TO n DO a[i] := i * 0.5; b[i] := 1.0 / i OD;
+  REAL s := 0.0;
+  TO 12 DO [] REAL c = a + b; s +:= c[n] + c[1] OD;
+  print ((float (s, 26, 17, 3), newline))
+END

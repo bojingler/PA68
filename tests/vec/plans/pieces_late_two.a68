@@ -1,0 +1,13 @@
+COMMENT pieces_late_two - (the review of X177d, G1) two tasks, each a sum over a row of its own beyond the budget
+  (PA68_VEC_MEMORY=1M), cut into pieces, on a device whose second launch never ends (sched_late2.rec): one task waits for
+  the late piece and sets the device aside, the other's work is queued behind it and gives up there; the host does both
+  sums COMMENT
+ACCESS PARALLEL
+BEGIN
+  INT n = 163840;
+  PURE PROC total = (INT k) REAL:
+    BEGIN VEC [1 : n] REAL a; FOR i TO n DO a[i] := ((i + k) MOD 7) * 0.25 OD; sum_real (a) END;
+  MODE Two = STRUCT (REAL x, y);
+  Two t = DPAR (total (1), total (2));
+  print ((fixed (x OF t, 0, 2), " ", fixed (y OF t, 0, 2), newline))
+END

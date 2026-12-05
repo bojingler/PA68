@@ -772,6 +772,10 @@ static void sim_report(pa_vec_device *d, void (*say)(const char *line)) {
            (long long)atomic_load(&s->bytes_out), away, atomic_load(&s->allocs), atomic_load(&s->copies)); say(b);
   snprintf(b, sizeof b, "pa68 vec:   sim: launches %ld (%ld with an element it would not give), modelled time %.6g s%s",
            atomic_load(&s->launches), atomic_load(&s->declined_launches), s->clock, atomic_load(&s->lost) ? "; lost" : ""); say(b);
+  if (s->kinds & PA_VEC_M0) {   /* (the review of X177d, G2) what the layer left allocated (a launch kept for a device that has not ended it: its buffers) */
+    pthread_mutex_lock(&s->mu); long long used = (long long)s->dev_used; pthread_mutex_unlock(&s->mu);
+    snprintf(b, sizeof b, "pa68 vec:   sim: memory of its own in use at the report: %lld bytes", used); say(b);
+  }
   snprintf(b, sizeof b, "pa68 vec:   sim: prefetches %ld in, %ld home; launches' faults %ld; its own evictions %ld (%lld bytes); read copies %ld, dropped by host writes %ld; "
            "mapped reads %lld bytes; engines %.6g s moving, %.6g s computing; the host's faults %.6g s",
            atomic_load(&s->prefetches_in), atomic_load(&s->prefetches_out), atomic_load(&s->launch_faults), atomic_load(&s->thrash_moves), (long long)atomic_load(&s->thrash_bytes),

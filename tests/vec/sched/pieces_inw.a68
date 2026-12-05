@@ -1,0 +1,15 @@
+COMMENT pieces_inw - (X177d) one task, no timing: a row of twelve granules that fits the budget (PA68_VEC_MEMORY=1M:
+  sixteen) is summed whole and stays on the device; then a map of it and a second row as long is cut into pieces, whose
+  working sets hold the first row in part.  Behind the first two pieces the room is gone: the first row's granules no
+  piece in flight needs are the only room left.  A unit W's in part is a candidate for its other granules; passed over
+  whole, the plan finds no room (sched-check: invariant 3) and the host does the map COMMENT
+ACCESS ROWS, PARALLEL
+BEGIN
+  INT n = 12 * 8192 - 2;
+  VEC [1 : n] REAL r, t;
+  FOR i TO n DO r[i] := (i MOD 7) * 0.5; t[i] := i MOD 3 OD;
+  REAL s := sum_real (r);
+  [] REAL c = r + t;
+  s +:= c[1] + c[n];
+  print ((fixed (s, 0, 1), newline))
+END

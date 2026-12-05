@@ -1,6 +1,7 @@
-COMMENT beyond - (X177c) a row summed on the device, then a computation over it whose working set (the row and a result as
-  long) is beyond the device's budget: the host does it, and the row comes home first by a prefetch, not by the host's
-  faults COMMENT
+COMMENT beyond - (X177c, X177d) a row summed on the device, then a computation over it whose working set (the row and a result
+  as long) is beyond the device's budget in granules, each row lying across one granule more than it fills, though not in
+  bytes: until X177d the plan found no room and the host did the work, its row brought home first by a prefetch; since
+  X177d the work is cut into pieces on the device, and the host faults nothing COMMENT
 ACCESS ROWS, PARALLEL
 BEGIN
   INT n = 32768;

@@ -1,0 +1,16 @@
+COMMENT retlong - (the review of X177d, C1; the reviewer's rettab shape) the return rule once the host stops after a long stretch:
+  a row of 64 granules summed 300 times, the host writing one element in each of its first 40 granules behind the first 150
+  sums only.  The probe's interval doubles up to its cap (8 returns), so the stop is learned within that many returns
+  whatever the host wrote before (tests/tools/schedcost-check.py: against the driver alone on the sim's clock; without the
+  cap the rule went on sending the row home for about a hundred returns after the stop) COMMENT
+ACCESS PARALLEL
+BEGIN
+  INT n = 64 * 8192 - 2;
+  VEC [1 : n] REAL d; FOR i TO n DO d[i] := 1.0 OD;
+  REAL s := 0.0;
+  FOR k TO 300 DO
+    s +:= sum_real (d);
+    IF k <= 150 THEN FOR j FROM 0 TO 39 DO d[1 + j * 8192 + k MOD 100] := 2.0 + k OD FI
+  OD;
+  print ((fixed (s, 0, 1), newline))
+END

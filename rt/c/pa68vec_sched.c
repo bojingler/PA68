@@ -76,6 +76,7 @@ extern int32_t pa68_gc_in_use(const void *p);
 #define SCHED_DEVICES 8
 #define WHERE_CHUNK 256          /* granules asked of `where` at a time */
 #define RETURN_FIRST 16          /* a unit of at most this many granules goes home whole at its first return where nothing is known */
+#define PROBE_CAP 8              /* (the review of X177d, C1) the return rule's probe interval doubles up to this many returns */
 typedef struct sunit sunit;
 typedef struct { int a; size_t g; } sdead;
 typedef struct { long k; uint64_t seq; } sflight;
@@ -83,6 +84,7 @@ typedef struct {                    /* a device with a shared domain */
   pa_vec_device *d; const pa_vec_backend *be; int32_t domain; int index;
   int64_t budget, granule, min_shared, ret;
   double move_in_bw, move_out_bw, move_lat, launch_lat, mapped_bw;
+  double fault_out_bw;   /* (X177d) shared.fault_out_bw: what the host's faults on what the device holds cost */
   double dev_bw, dev_rate;          /* (rate.device_bw, rate.binary64: read once, for never_pays) */
   int64_t on_g;                     /* granules believed on it (read copies too) */
   int64_t pinned_g;                 /* granules a computation in flight pins */
@@ -99,10 +101,11 @@ struct sunit {
   uintptr_t base; size_t bytes; const pa_vecsite *site;
   int dev, domain, kind, id, pins; uint64_t last;
   long seen_plan, seen_after, seen_returns, seen_home;   /* the computation that last took it in each pass (a unit two ranges of W hold: once) */
-  uint8_t offered, on_device_once, host_touched, advice, lclass, in_lru, returned;
+  uint8_t offered, on_device_once, host_touched, advice, lclass, in_lru, returned, probing;
+  uint16_t probe_every, since_probe;   /* (X177d) returns since the return rule's last probe, and the interval between probes */
   sunit *left, *right; uint32_t prio;        /* the treap */
   sunit *prev, *next, *ll, *lr;              /* its list of candidates, and that list's treap by last use */
-  uint8_t *touched, *retset; size_t ntouched;   /* (F7, N4) the granules the host took home since the last return, and those the
+  uint8_t *touched, *retset, *prevtook; size_t ntouched;   /* (X177d: prevtook, the granules the host took in the pass before) */   /* (F7, N4) the granules the host took home since the last return, and those the
                                                   return rule sent home the last time: a bit each from its first */
 };
 typedef struct {
@@ -385,12 +388,13 @@ static sunit *add_unit(uintptr_t base, size_t bytes, const pa_vecsite *site, int
 static void drop_unit(sunit *u) {   /* (its pins are gone: a pinned unit is never freed, the layer holds its block) */
   lru_remove(u); count_granules(u, -1);
   root = t_erase(root, u); nunits_all--;
-  free(u->touched); free(u->retset); free(u);
+  free(u->touched); free(u->retset); free(u->prevtook); free(u);
 }
 
 /* ---- the adoption, and the arenas the collector maps through the device ---- */
 void pa_sched_adopt(int ndevice, pa_vec_device *d, const pa_vec_backend *const *be, const int32_t *domain, int placing_device,
-                    int sites_how, int offload, double margin, const pa_vec_record *host_rates, int have_host, int verbose, int64_t ret) {
+                    int sites_how, int offload, double margin, const pa_vec_record *host_rates, int have_host, int verbose, int64_t ret,
+                    int64_t piece) {
   lock_mu();
   sites_mode = sites_how; offload_mode = offload; margin_v = margin; have_host_rates = have_host;
   if (have_host) { host_bw = pa_vec_get_number(host_rates, "rate.device_bw", -1.0); host_rate = pa_vec_get_number(host_rates, "rate.binary64", -1.0); }
@@ -407,13 +411,14 @@ void pa_sched_adopt(int ndevice, pa_vec_device *d, const pa_vec_backend *const *
     s->move_in_bw = pa_vec_get_number(&d[i].rec, "shared.move_in_bw", 0); s->move_out_bw = pa_vec_get_number(&d[i].rec, "shared.move_out_bw", 0);
     s->move_lat = pa_vec_get_number(&d[i].rec, "shared.move_lat", 0); s->launch_lat = pa_vec_get_number(&d[i].rec, "rate.launch_lat", 0);
     s->mapped_bw = pa_vec_get_number(&d[i].rec, "shared.mapped_bw", 0);
+    s->fault_out_bw = pa_vec_get_number(&d[i].rec, "shared.fault_out_bw", 0);
     s->dev_bw = pa_vec_get_number(&d[i].rec, "rate.device_bw", -1.0); s->dev_rate = pa_vec_get_number(&d[i].rec, "rate.binary64", -1.0);
     s->settled = 1;
     if (i == placing_device) placing = ndevs;
-    say("adopt dev=%d backend=%s places=%d budget=%lld granule=%lld min_shared=%lld return=%lld move_in=%.17g move_out=%.17g move_lat=%.17g launch=%.17g mapped=%.17g where=%d "
-        "advise=%d sites=%s offload=%d margin=%.17g host=%d dev_bw=%.17g dev_b64=%.17g host_bw=%.17g host_b64=%.17g",
-        ndevs, s->be->word, i == placing_device, (long long)s->budget, (long long)s->granule, (long long)s->min_shared, (long long)s->ret, s->move_in_bw, s->move_out_bw, s->move_lat, s->launch_lat,
-        s->mapped_bw, s->be->where != NULL, s->be->advise != NULL, sites_how == 0 ? "table" : sites_how == 1 ? "off" : "scramble", offload, margin, have_host,
+    say("adopt dev=%d backend=%s places=%d budget=%lld granule=%lld min_shared=%lld return=%lld piece=%lld move_in=%.17g move_out=%.17g move_lat=%.17g launch=%.17g mapped=%.17g fault_out=%.17g "
+        "where=%d advise=%d sites=%s offload=%d margin=%.17g host=%d dev_bw=%.17g dev_b64=%.17g host_bw=%.17g host_b64=%.17g",
+        ndevs, s->be->word, i == placing_device, (long long)s->budget, (long long)s->granule, (long long)s->min_shared, (long long)s->ret, (long long)piece, s->move_in_bw, s->move_out_bw, s->move_lat, s->launch_lat,
+        s->mapped_bw, s->fault_out_bw, s->be->where != NULL, s->be->advise != NULL, sites_how == 0 ? "table" : sites_how == 1 ? "off" : "scramble", offload, margin, have_host,
         s->dev_bw, s->dev_rate, have_host ? host_bw : -1.0, have_host ? host_rate : -1.0);
     ndevs++;
   }
@@ -611,8 +616,16 @@ static int in_w_granule(int dev, sarena *r, size_t g, const pa_sched_range *w, i
   for (int k = 0; k < nw; k++) if (w[k].p && w[k].n && (uintptr_t)w[k].p < hi && (uintptr_t)w[k].p + w[k].n > lo) return 1;
   return 0;
 }
-static int in_w_unit(const sunit *u, const pa_sched_range *w, int nw) {
-  for (int k = 0; k < nw; k++) if (w[k].p && w[k].n && (uintptr_t)w[k].p < u->base + u->bytes && (uintptr_t)w[k].p + w[k].n > u->base) return 1;
+static int in_w_granule(int dev, sarena *r, size_t g, const pa_sched_range *w, int nw);
+/* (X177d) whether the walk may send anything of u home: a granule believed on the device that no computation in flight pins
+   and W does not need.  A unit pinned in part or W's in part (a row of a computation cut into pieces: pinned in the granules
+   of its piece in flight, W in those of the piece being planned) is a candidate for the rest: passed over whole, its kept
+   part was beyond the reach of every plan, its own pieces' included, and a plan beside other computations' pins found no
+   room where the kept part could have made it (invariant 3, the conc3 and dpar3 programs of the third look's harness) */
+static int evictable(int dev, const sunit *u, const pa_sched_range *w, int nw) {
+  sarena *r; size_t g0, g1;
+  if (!granules(dev, u->base, u->bytes, &r, &g0, &g1)) return 0;
+  for (size_t g = g0; g < g1; g++) if (r->belief[g] && !r->pins[g] && !in_w_granule(dev, r, g, w, nw)) return 1;
   return 0;
 }
 /* a run of granules [g0, g1) of an arena moved by a prefetch, the belief following it, the move numbered */
@@ -775,11 +788,11 @@ int pa_sched_plan(const pa_vec_device *d, const pa_sched_range *w, int nw, int c
       sunit *u = s->lru_head[c];
       while (u && need > s->budget / gb - s->on_g) {   /* (the next by the key: a move home may take its neighbours out of the list) */
         n_lists++;
-        if (u->pins || in_w_unit(u, w, nw)) { u = lt_after(s->lru_tree[c], u); continue; }
+        if (!evictable(dev, u, w, nw)) { u = lt_after(s->lru_tree[c], u); continue; }   /* (X177d: by granules) */
         refresh(dev, u);
         /* (the third review of X177b+c, E1) what the refresh found already home has made room without a move: the walk
            asks again whether the plan still lacks room before it sends the candidate home */
-        if (u->in_lru && unit_on_device(u) && need > s->budget / gb - s->on_g) {
+        if (u->in_lru && evictable(dev, u, w, nw) && need > s->budget / gb - s->on_g) {
           say("evict k=%ld u=%d last=%llu kind=%s", k, u->id, (unsigned long long)u->last, u->kind == 1 ? "name" : u->kind == 3 ? "sum" : "value");
           if (send_home(dev, u, w, nw, k, "evict") == PA_VEC_LOST) { unlock_mu(); return PA_SCHED_LOST; }
         }
@@ -835,16 +848,41 @@ int pa_sched_plan(const pa_vec_device *d, const pa_sched_range *w, int nw, int c
    where they are more; nothing where nothing is known yet: the host's faults teach it.  One guess is made: a unit of at most
    RETURN_FIRST granules goes home whole at its first return where nothing is known (a name the table says the host uses
    next is small more often than not); after that, nothing until the faults have taught (a unit sent home whole at every
-   return never learned the host's part: the host found it home and never faulted) */
+   return never learned the host's part: the host found it home and never faulted).
+   (X177d) What goes home is what the host took in two passes in a row (both seen as faults): a host that takes other
+   granules each pass (a different one, a different quarter: retmove, retquarter, rethalf of X176e's review) would find
+   what was sent home untouched, and the device would take it back at its next plan, for nothing.  A granule sent home
+   stays in the set while the host takes it, and that is invisible (it finds it at home): so the rule probes (the third
+   look's C1): at the second return since the last probe, then twice as many after each probe the host answered, it sends
+   nothing home (return-probe) and the unit stays on the device; at the next return, of the granules sent home before
+   those the host took meanwhile (faults) stay in the set and the others are forgotten, and the interval doubles where any
+   stays, up to PROBE_CAP returns, else starts again (the review of X177d, C1: without a cap a host that wrote for K passes
+   was learned to have stopped up to K returns late; the cap is chosen by the table in doc/vec.md).  A host that takes the
+   same granules every pass meets a probe every PROBE_CAP returns. */
+/* (X177d) whether a return pays, by the device's facts: its prefetches home (`runs` of them, each move_lat, the `moved`
+   granules at move_out_bw) against the host's faults it spares (`spared` granules at fault_out_bw: so the sim charges a
+   host's fault, and a device's measure of fault_out_bw is the host reading what lies on the device, the faults' latency
+   inside; shared.fault_lat is the device's first fault on what lies on the host, no figure of the host's).  The move back
+   to the device is the same either way: a host's fault takes the granule home too (the sim's model; a device whose host
+   fault takes less than a granule home would need that figure in its facts).  Facts missing: it pays, as before */
+static int return_pays(int dev, size_t moved, size_t runs, size_t spared) {
+  sdev *s = &devs[dev]; double g = (double)gran_of(dev);
+  if (s->move_out_bw <= 0 || s->fault_out_bw <= 0) return 1;
+  return (double)runs * s->move_lat + (double)moved * g / s->move_out_bw < (double)spared * g / s->fault_out_bw;
+}
 static int return_unit(int dev, sunit *u, long comp, const char *why) {
   sarena *r; size_t g0, g1;
   if (!granules(dev, u->base, u->bytes, &r, &g0, &g1)) return PA_VEC_OK;
-  size_t ng = g1 - g0, nt = 0, nb = (u->ntouched + 7) / 8, took = 0;
-  if (u->touched) for (size_t b = 0; b < nb; b++) took |= u->touched[b];
-  if (took) {   /* (the last pass's) */
-    if (!u->retset) u->retset = calloc(nb, 1);
-    if (u->retset) memcpy(u->retset, u->touched, nb);
-    memset(u->touched, 0, nb);
+  size_t ng = g1 - g0, nt = 0, nb = (u->ntouched + 7) / 8;
+  if (u->touched && !u->retset) u->retset = calloc(nb, 1);
+  if (u->touched && !u->prevtook) u->prevtook = calloc(nb, 1);
+  if (u->touched && u->retset && u->prevtook) {
+    if (u->probing) {   /* (X177d) the pass behind a probe: of what was sent home before, what the host took meanwhile stays */
+      uint8_t kept = 0; u->probing = 0;
+      for (size_t b = 0; b < nb; b++) { u->retset[b] &= u->touched[b]; kept |= u->retset[b]; }
+      u->probe_every = !kept ? 0 : !u->probe_every ? 4 : 2u * u->probe_every < PROBE_CAP ? (uint16_t)(2 * u->probe_every) : PROBE_CAP;
+    }
+    for (size_t b = 0; b < nb; b++) { u->retset[b] |= u->touched[b] & u->prevtook[b]; u->prevtook[b] = u->touched[b]; u->touched[b] = 0; }   /* (two passes in a row) */
   }
   if (u->retset) for (size_t g = 0; g < ng && g < u->ntouched; g++) nt += (u->retset[g / 8] >> (g % 8)) & 1;
   if (!nt) {
@@ -852,6 +890,13 @@ static int return_unit(int dev, sunit *u, long comp, const char *why) {
     say("return-none k=%ld u=%d granules=%zu", comp, u->id, ng); return PA_VEC_OK;
   }
   u->returned = 1;
+  if (!return_pays(dev, 2 * nt <= ng ? nt : ng, 2 * nt <= ng ? nt : 1, nt)) {   /* (X177d) the host's faults cost less than the moves */
+    say("return-dear k=%ld u=%d granules=%zu of=%zu", comp, u->id, nt, ng); return PA_VEC_OK;
+  }
+  if (++u->since_probe >= (u->probe_every ? u->probe_every : 2)) {   /* (X177d) a probe: nothing goes home this time */
+    u->since_probe = 0; u->probing = 1;
+    say("return-probe k=%ld u=%d granules=%zu of=%zu", comp, u->id, nt, ng); return PA_VEC_OK;
+  }
   if (2 * nt <= ng) {   /* the host's part: those granules alone */
     int st = PA_VEC_OK;
     for (size_t g = 0; g < ng && st != PA_VEC_LOST; g++)
@@ -862,12 +907,23 @@ static int return_unit(int dev, sunit *u, long comp, const char *why) {
   }
   return send_home(dev, u, NULL, 0, comp, why);
 }
-int pa_sched_done(const pa_vec_device *d, const pa_sched_range *w, int nw, long comp, int ok) {
+/* (X177d) a piece of a computation cut into pieces ends: its pins go, its units' last uses, the moves settled and what it
+   wrote as for a whole computation; then its granules stay (mode 1, the kept part) or go home (mode 2, streamed: a piece
+   behind the kept part is the most recently used, and the next pieces need the room; a granule the next piece pins stays;
+   mode 4, the first piece behind the kept part: a range's first granule that the piece before shares stays with it);
+   the rules behind a computation (results, the return rule, advice) wait for the end of the whole (mode 3, comp 0: its own
+   number, its working set the whole's in the log) */
+static const char *const mode_name[5] = { "", "keep", "stream", "finish", "edge" };
+int pa_sched_done(const pa_vec_device *d, const pa_sched_range *w, int nw, long comp, int ok) { return pa_sched_done_mode(d, w, nw, comp, ok, 0, 0, 0, 0, 0); }
+int pa_sched_done_mode(const pa_vec_device *d, const pa_sched_range *w, int nw, long comp, int ok, int mode, long cut, int64_t piece,
+                       int64_t keep, int shared) {
   lock_mu();
   int dev = sched_dev_of(d), moved = 0, lost = 0;
   if (dev < 0) { unlock_mu(); return 0; }
   sdev *s = &devs[dev]; uint64_t now = ++clock_uses;
-  say("after k=%ld ok=%d", comp, ok);
+  if (mode == 3) { comp = next_comp++; char ws[300]; w_text(ws, sizeof ws, w, nw); say("after k=%ld ok=%d mode=finish cut=%ld dev=%d w=%s", comp, ok, cut, dev, ws); goto rules; }
+  if (mode == 4) say("after k=%ld ok=%d mode=%s cut=%ld piece=%lld keep=%lld", comp, ok, mode_name[mode], cut, (long long)piece, (long long)keep);
+  else if (mode) say("after k=%ld ok=%d mode=%s cut=%ld piece=%lld", comp, ok, mode_name[mode], cut, (long long)piece); else say("after k=%ld ok=%d", comp, ok);
   pin_w(dev, w, nw, -1);
   for (int j = 0; j < nw; j++) {
     sunit *u = w[j].p ? unit_at((uintptr_t)w[j].p) : NULL;
@@ -893,6 +949,17 @@ int pa_sched_done(const pa_vec_device *d, const pa_sched_range *w, int nw, long 
     for (size_t g = g0; g < g1; g++) if (r->belief[g] != 1) believe(dev, r, g, 1);
   }
   say("settled k=%ld seq=%llu", comp, (unsigned long long)s->settled);
+  int64_t left = mode == 4 ? keep : 0;   /* (the review of X177d, C3: the granules of the piece across the bound that it keeps) */
+  if ((mode == 2 || mode == 4) && ok) for (int j = 0; j < nw && !lost; j++) {   /* (X177d) streamed: the piece's granules home, but those pinned */
+    sunit *u = w[j].p ? unit_at((uintptr_t)w[j].p) : NULL; sarena *r; size_t g0, g1;
+    if (!u || u->dev != dev || !granules(dev, (uintptr_t)w[j].p, w[j].n, &r, &g0, &g1)) continue;
+    if (mode == 4 && shared && (uintptr_t)w[j].p % gran_of(dev)) g0++;   /* (the granule the piece before shares stays) */
+    if (mode == 4) { size_t k = left < (int64_t)(g1 - g0) ? (size_t)left : g1 - g0; g0 += k; left -= (int64_t)k; }   /* (up to the bound) */
+    if (g0 < g1) lost = send_granules(dev, u, r, g0, g1, NULL, 0, comp, "stream") == PA_VEC_LOST;   /* (a unit left with nothing on the
+                                                   device leaves its list in the move: list_units_on) */
+  }
+  if (mode == 1 || mode == 2 || mode == 4) goto end;
+rules:
   for (int j = 0; ok && j < nw && !lost; j++) {
     sunit *u = w[j].p ? unit_at((uintptr_t)w[j].p) : NULL;
     if (!u || u->dev != dev || u->seen_returns == comp) continue;
@@ -917,6 +984,7 @@ int pa_sched_done(const pa_vec_device *d, const pa_sched_range *w, int nw, long 
     if (!w[j].writes && u->kind == 2 && u->host_touched && s->be->advise && !(u->advice & PA_VEC_ADV_READ_MOSTLY) && advise_unit(u))
       say("advise k=%ld u=%d advice=read-mostly", comp, u->id);
   }
+end:
   say("done k=%ld ok=%d", comp, ok);
   unlock_mu();
   return lost ? PA_SCHED_LOST : moved;
@@ -958,29 +1026,54 @@ void pa_sched_report(void (*out)(const char *line)) {
   unlock_mu();
   out(b);
 }
+/* (the review of X177d, O1, O2) A loss's lines are one block under our lock: the units of the device are listed and the
+   collector asked which of their blocks are in use first (not under our lock: the lock order), then, at once under it, the
+   settling, the refreshes, the checks and the end, so that nothing of another thread's comes between (two tasks that met
+   the loss at once wrote their lines into each other).  A unit listed after the question is counted live: it could not be
+   asked, and D89 errs on the side of the end.  A device the scheduler does not plan (memory of its own) writes nothing and
+   holds nothing of the program alone: its buffers are copies (it wrote an end with no beginning) */
+void pa_sched_lost_answered(const pa_vec_device *d, int dead) {
+  lock_mu(); int dev = sched_dev_of(d);
+  if (dev >= 0) say("lost-answer dev=%d dead=%d", dev, dead);
+  unlock_mu();
+}
+struct asked { uintptr_t base; size_t bytes; int id, live; };
+static int asked_order(const void *x, const void *y) {
+  const struct asked *a = x, *b = y;
+  return a->base != b->base ? (a->base < b->base ? -1 : 1) : (a->id > b->id) - (a->id < b->id);
+}
 int pa_sched_lost(const pa_vec_device *d, int (*live)(const void *p, size_t n)) {
   lock_mu();
-  int dev = sched_dev_of(d), dead = 0, n = 0;
-  long nall = 0; sunit **all = dev >= 0 ? all_units(&nall) : NULL;
-  struct only_there { uintptr_t base; size_t bytes; int id; } *only = malloc((size_t)(nall > 0 ? nall : 1) * sizeof *only);
-  if (dev >= 0) { devs[dev].settled = devs[dev].qseq + 1; say("lost-begin dev=%d", dev); }
-  for (long i = 0; only && all && i < nall; i++) {
+  int dev = sched_dev_of(d), dead = 0;
+  if (dev < 0) { unlock_mu(); return 0; }
+  long nall = 0, na = 0; sunit **all = all_units(&nall);
+  struct asked *ask = malloc((size_t)(nall > 0 ? nall : 1) * sizeof *ask);
+  for (long i = 0; ask && all && i < nall; i++) if (all[i]->dev == dev) ask[na++] = (struct asked){ all[i]->base, all[i]->bytes, all[i]->id, 1 };
+  free(all);
+  unlock_mu();
+  if (!ask) return 1;   /* (no room to look: a unit may be live) */
+  asking_the_collector("whether a block is live");
+  for (long k = 0; k < na; k++) ask[k].live = live((const void *)ask[k].base, ask[k].bytes) != 0;
+  qsort(ask, (size_t)na, sizeof *ask, asked_order);
+  lock_mu();
+  devs[dev].settled = devs[dev].qseq + 1; say("lost-begin dev=%d", dev);
+  all = all_units(&nall);
+  long *there = all ? malloc((size_t)(nall > 0 ? nall : 1) * sizeof *there) : NULL, nt = 0;
+  if (!there) dead = 1;   /* (no room to look: a unit may be live) */
+  for (long i = 0; there && i < nall; i++) {
     sunit *u = all[i]; sarena *r; size_t g0, g1;
     if (u->dev != dev || !granules(dev, u->base, u->bytes, &r, &g0, &g1)) continue;
     refresh(dev, u);
-    int there = 0; for (size_t g = g0; g < g1; g++) there |= r->belief[g] == 1;
-    if (there) { only[n].base = u->base; only[n].bytes = u->bytes; only[n].id = u->id; n++; }
+    int on = 0; for (size_t g = g0; g < g1; g++) on |= r->belief[g] == 1;
+    if (on) there[nt++] = i;
   }
-  free(all);
-  unlock_mu();
-  if (!only) return dev >= 0;   /* (no room to look: a unit may be live) */
-  asking_the_collector("whether a block is live");
-  unsigned char *alive = calloc((size_t)(n > 0 ? n : 1), 1);
-  for (int k = 0; k < n; k++) if (live((const void *)only[k].base, only[k].bytes)) { dead = 1; if (alive) alive[k] = 1; }
-  lock_mu();
-  for (int k = 0; k < n; k++) say("lost-check u=%d live=%d", only[k].id, alive ? alive[k] : 1);
+  for (long t = 0; t < nt; t++) {
+    sunit *u = all[there[t]]; struct asked key = { u->base, 0, u->id, 0 }, *f = bsearch(&key, ask, (size_t)na, sizeof *ask, asked_order);
+    int lv = f ? f->live : 1;
+    say("lost-check u=%d live=%d", u->id, lv); dead |= lv;
+  }
   say("lost-end dev=%d dead=%d", dev, dead);
   unlock_mu();
-  free(alive); free(only);
+  free(all); free(there); free(ask);
   return dead;
 }

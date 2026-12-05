@@ -1,0 +1,12 @@
+COMMENT pieces_passes_map - (X177d) three maps over a row whose working set (the row and the result) is 1.25 times the budget
+  (sched_pieces.rec, PA68_VEC_MEMORY=16M), cut into ranges at the default piece: the leading granules of the row and of
+  each result up to the budget less two pieces stay on the device, so the second and the third map move only the rest
+  (tests/tools/schedcost-check.py: on the sim's clock against the driver alone, a bound the kept part planted out fails) COMMENT
+ACCESS ROWS
+BEGIN
+  INT n = 1310720;
+  VEC [1 : n] REAL a; FOR i TO n DO a[i] := (i MOD 1000) * 0.5 OD;
+  REAL s := 0.0;
+  TO 3 DO [] REAL c = a * 2.0; s +:= c[n] OD;
+  print ((fixed (s, 0, 1), newline))
+END

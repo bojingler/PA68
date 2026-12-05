@@ -1,0 +1,10 @@
+COMMENT pieces_overflow - (X177d) a sum of integers in VEC storage cut into nodes (PA68_VEC_MEMORY=1M) whose every node holds,
+  but whose root leaves the integers: the layer adds the nodes with the library's check at every node, finds it, and the
+  host's tree does the whole and fails where it fails, as without a device (the check of overflow: the .flags) COMMENT
+ACCESS PARALLEL
+BEGIN
+  INT n = 300001;
+  VEC [1 : n] INT k;
+  FOR i TO n DO k[i] := (i = 1 OR i = n | max_int OVER 2 + 1 | 1) OD;
+  print ((whole (sum_int (k), 0), newline))
+END

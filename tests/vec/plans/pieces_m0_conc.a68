@@ -1,0 +1,18 @@
+COMMENT pieces_m0_conc - (the review of X177d, G2; the reviewer's m0_conc30) four units of a DPAR, each thirty maps over rows of
+  its own beyond the budget (PA68_VEC_MEMORY=1M), on a device with memory of its own of 1 MiB (pieces_m0_1m.rec): the pieces
+  in flight of several computations need more than it holds, so allocations are refused now and then; then, alone, twenty
+  maps more, which find the device's memory whole again COMMENT
+ACCESS ROWS, PARALLEL
+BEGIN
+  INT n = 163841;
+  PURE PROC ten = (INT k) REAL:
+    BEGIN VEC [1 : n] REAL a, b; FOR i TO n DO a[i] := i * 0.5 + k; b[i] := 1.0 / i OD;
+      REAL s := 0.0; TO 30 DO [] REAL c = a + b; s +:= c[n] + c[1] OD; s
+    END;
+  MODE Four = STRUCT (REAL a, b, c, d);
+  Four p = DPAR (ten (1), ten (2), ten (3), ten (4));
+  REAL t := 0.0;
+  VEC [1 : n] REAL x, y; FOR i TO n DO x[i] := i * 0.25; y[i] := 2.0 OD;
+  TO 20 DO [] REAL c = x * y; t +:= c[n] OD;
+  print ((float (a OF p + b OF p + c OF p + d OF p, 26, 17, 3), " ", float (t, 26, 17, 3), newline))
+END

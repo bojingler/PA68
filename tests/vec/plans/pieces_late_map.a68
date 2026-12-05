@@ -1,0 +1,11 @@
+COMMENT pieces_late_map - (the review of X177d, G1; the reviewer's program) a map over rows beyond the budget
+  (PA68_VEC_MEMORY=1M), cut into pieces, on a device one of whose launches never ends: the device is set aside at once and
+  the host does the whole COMMENT
+ACCESS ROWS, PARALLEL
+BEGIN
+  INT n = 163840;
+  VEC [1 : n] REAL a, b; FOR i TO n DO a[i] := (i MOD 7) * 0.25; b[i] := i * 0.5 OD;
+  [] REAL c = a + b;
+  REAL s := 0.0; FOR i TO n DO s +:= c[i] OD;
+  print ((fixed (s, 0, 2), newline))
+END

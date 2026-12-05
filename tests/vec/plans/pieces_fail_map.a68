@@ -1,0 +1,11 @@
+COMMENT pieces_fail_map - (the review of X177d, S1; the reviewer's fail_map_real) a map over rows beyond the budget
+  (PA68_VEC_MEMORY=1M), cut into pieces, whose element 100000, in a middle piece, overflows: the piece ends with an element
+  the device would not give, the computation stops (its finish not ok, sched-check asks for the reason: the piece), and
+  under the real check the host does the whole and fails with its own message and status COMMENT
+ACCESS ROWS
+BEGIN
+  INT n = 163841;
+  VEC [1 : n] REAL a, b; FOR i TO n DO a[i] := (i = 100000 | 1.5e308 | i * 0.5); b[i] := (i = 100000 | 1.5e308 | 1.0) OD;
+  [] REAL c = a + b;
+  print ((float (c[1], 26, 17, 3), newline))
+END

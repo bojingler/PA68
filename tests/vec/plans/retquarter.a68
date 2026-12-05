@@ -1,0 +1,17 @@
+COMMENT retquarter - (X177d; the shape of X176e's review) a row of 128 granules summed 60 times, the host writing one element in
+  a quarter of its granules between the sums, another quarter each pass: what the host took in the last pass is not what
+  it takes next, and a granule sent home would come back untouched at the next plan.  The return rule sends home only
+  what the host took in two passes in a row: nothing here (tests/tools/schedcost-check.py: on the sim's clock below the
+  driver alone, which the rule of X177c is not) COMMENT
+ACCESS PARALLEL
+BEGIN
+  INT n = 1048576, g = 8192;
+  VEC [1 : n] REAL d;
+  FOR i TO n DO d[i] := 1.0 OD;
+  REAL s := 0.0;
+  FOR k TO 60 DO
+    s +:= sum_real (d);
+    FOR j FROM k MOD 4 BY 4 TO 127 DO d[j * g + 1] := 1.0 OD
+  OD;
+  print ((fixed (s, 0, 1), newline))
+END

@@ -91,13 +91,13 @@ def main():
             bound("evict %s: the driver alone has no fault of a launch (the bound tells nothing)" % memory, d["launch_faults"] > 0)
     s, o, d = run("returns", "4M"), run("returns", "4M", sites="off"), run("returns", "4M", "always,plan=driver")
     if s and o and d:
-        bound("returns: %s host faults (%s s) with the scheduler and the table, one expected" % (s["host_faults"], s["host_time"]), s["host_faults"] == 1)
+        bound("returns: %s host faults (%s s) with the scheduler and the table, two expected (X177d: what the host took in two passes in a row goes home)" % (s["host_faults"], s["host_time"]), s["host_faults"] == 2)
         bound("returns: the scheduler's %s s with the host's faults, not below the driver alone's %s s" % (s["time"] + s["host_time"], d["time"] + d["host_time"]),
               s["time"] + s["host_time"] < d["time"] + d["host_time"])
         bound("returns: no host fault without the table (its first pass is before any history: the bound tells nothing)", o["host_faults"] > 0)
         # (without the table the history learns from the first pass: the refresh sees that the host took the row home, the
         # return rule sends it home behind the later passes, and the row's next move to the device is a prefetch)
-        bound("returns without the table: %s host faults, the history did not learn after the first pass" % o["host_faults"], o["host_faults"] == 1)
+        bound("returns without the table: %s host faults, the history did not learn after the second pass" % o["host_faults"], o["host_faults"] == 2)
         bound("returns without the table: %s faults of a launch: the refresh did not see the host take the row home" % o["launch_faults"], o["launch_faults"] == 0)
         bound("returns: no host fault by the driver alone (the bound tells nothing)", d["host_faults"] > 0)
     s, d = run("results", "4M"), run("results", "4M", "always,plan=driver")
@@ -125,11 +125,42 @@ def main():
         s = run(name, "64M", where=gen, record=big, want=False); d = run(name, "64M", "always,plan=driver", where=gen, record=big, want=False)
         if s and d:
             if s["stdout"] != d["stdout"]: failures.append("%s: the scheduler printed %r, the driver alone %r" % (name, s["stdout"], d["stdout"])); continue
+            # (C1; the review of X177d) a host that takes the row every pass meets the return rule's probe every eighth return,
+            # its cap (100 passes: 15 host faults as built; with a cap of 4 about 27; without a cap, about log2 of the passes, 9)
+            bound("%s: %s host faults with the scheduler, more than sixteen" % (name, s["host_faults"]), s["host_faults"] <= 16)
             ratios.append((((s["time"] + s["host_time"]) / (d["time"] + d["host_time"])), name))
     if ratios:
         worst, name = max(ratios)
         print("schedcost: the rows of 1 to 32 granules written sparsely: at worst %.3f times the driver alone (%s)" % (worst, name))
         bound("%s: the scheduler at %.3f times the driver alone, more than 0.8" % (name, worst), worst <= 0.8)
+    # (X177d, Q1) three passes over a working set of 1.25 budgets at the default piece: the kept part makes the second and the
+    # third pass cheap (as built 0.14 for the sums and 0.31 for the maps since the review of X177d's C3; with the kept part
+    # planted out 0.28 and 0.52)
+    pieces_rec = os.path.join(os.path.abspath(a.records), "sched_pieces.rec")
+    for name, worst in (("pieces_passes", 0.2), ("pieces_passes_map", 0.4)):
+        s, d = run(name, "16M", record=pieces_rec), run(name, "16M", "always,plan=driver", record=pieces_rec)
+        if s and d:
+            st, dt = s["time"] + s["host_time"], d["time"] + d["host_time"]
+            bound("%s: the scheduler %s s with the host's faults, more than %.1f times the driver's %s s" % (name, st, worst, dt), st <= worst * dt)
+    # (X177d; X176e's review) a host that writes a different quarter or half of the row each pass: nothing goes home (what it
+    # took in the last pass is not what it takes next), below the driver alone on the sim's clock (as built 0.78 and 0.80;
+    # the rule of X177c, which sent the last pass's granules home, 1.17 and 1.04)
+    for name, worst in (("retquarter", 0.9), ("rethalf", 0.9)):
+        s, d = run(name, "64M", where=plans, record=big), run(name, "64M", "always,plan=driver", where=plans, record=big)
+        if s and d:
+            st, dt = s["time"] + s["host_time"], d["time"] + d["host_time"]
+            bound("%s: the scheduler %s s with the host's faults, more than %.1f times the driver's %s s" % (name, st, worst, dt), st <= worst * dt)
+    # (the review of X177d, C1) a host that wrote 40 granules of a row of 64 behind the first 150 of 300 sums: the probe's cap
+    # learns the stop within 8 returns (as built 0.45 of the driver alone; without the cap 0.69, about a hundred returns late)
+    s, d = run("retlong", "64M", where=plans, record=big), run("retlong", "64M", "always,plan=driver", where=plans, record=big)
+    if s and d:
+        st, dt = s["time"] + s["host_time"], d["time"] + d["host_time"]
+        bound("retlong: the scheduler %s s with the host's faults, more than 0.55 times the driver's %s s" % (st, dt), st <= 0.55 * dt)
+    # (C1) a host that stopped writing a row costs within a tenth of one that never wrote it (as built 1.004; 1.45 before)
+    s, d = run("retstop", "64M", where=plans, record=big), run("retstop_never", "64M", where=plans, record=big)
+    if s and d:
+        st, dt = s["time"] + s["host_time"], d["time"] + d["host_time"]
+        bound("retstop: the scheduler %s s with the host's faults, more than 1.1 times %s s where the host never writes" % (st, dt), st <= 1.1 * dt)
     s = run("hostonly", "4M")
     if s: bound("hostonly: the block is not in domain 1, or something moved", s["domain1"] and not s["shared"] and s["moves"] == 0)
     shutil.rmtree(scratch, ignore_errors=True)

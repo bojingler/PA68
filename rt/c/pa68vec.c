@@ -69,6 +69,8 @@ static int ndevices;
 static _Atomic(pa_vec_device *) published;      /* the devices, once the attach thread has done */
 static pthread_t attach_thread; static int attach_started;
 static int verbose, wait_attach, sites_off; static int64_t tune_min_shared = -1; static double probe_limit = 20.0;
+static int64_t tune_piece;   /* (X177d) PA68_VEC_TUNE=piece=BYTES: a piece's working set (0: an eighth of the budget, at least what one needs) */
+static _Atomic long cut_offers, cut_pieces, cut_beside;   /* (X177d) computations cut into pieces, their pieces, those launched beside the one before */
 static int verbose_level, sites_scramble; static int64_t tune_return = (int64_t)1 << 20;   /* (X177c) PA68_VEC_VERBOSE=2: the scheduler's log; PA68_VEC_SITES=scramble; PA68_VEC_TUNE=return= */
 static char list_text[4096]; static size_t list_too_long;   /* (F5) a list the layer cannot hold is refused, never cut */
 static char notes[24][240]; static int nnotes;  /* what the layer has to say (the report) */
@@ -494,7 +496,7 @@ static void adopt(int collecting) {   /* collecting: a native program (the C pat
     /* (X177c) the scheduler: the devices with a shared domain, their facts read once, the table's mode, the log */
     for (int i = 0; i < ndevices; i++) if (tune_min_shared >= 0) devices[i].min_shared = tune_min_shared;
     { const pa_vec_backend *be[VEC_DEVICES]; for (int i = 0; i < ndevices; i++) be[i] = backend_of[i];
-      if (!plan_driver) pa_sched_adopt(ndevices, devices, be, shared_domain, placing, sites_off ? 1 : sites_scramble ? 2 : 0, offload, margin, &host_rates, have_host, verbose_level, tune_return); }
+      if (!plan_driver) pa_sched_adopt(ndevices, devices, be, shared_domain, placing, sites_off ? 1 : sites_scramble ? 2 : 0, offload, margin, &host_rates, have_host, verbose_level, tune_return, tune_piece); }
     atomic_store(&adopted, 1);
   }
   pthread_mutex_unlock(&adopt_mu);
@@ -755,6 +757,7 @@ static int live_within(const void *p, size_t n) { return pa68_gc_live_within(p, 
    the scheduler's belief; the driver alone (plan=driver) has no belief and counts everything as lost there */
 static int held_only_there(int i) {
   int h = backend_of[i]->lost ? backend_of[i]->lost(&devices[i], live_within) : -1;
+  if (h >= 0) pa_sched_lost_answered(&devices[i], h);   /* (the review of X177d, O2: the answer in the log, also where it ends the program) */
   if (h < 0) h = plan_driver ? (backend_of[i]->lost ? 1 : 0) : pa_sched_lost(&devices[i], live_within);
   return h;
 }
@@ -790,22 +793,264 @@ static void trigger2(void) {
    outcome (natively: the C path collects nothing).  A reference the layer holds in no root is lost at one of them */
 static int stress;
 static void stress_point(void) { if (stress && pa_x_collect) { pa68_gc_want(); pa_x_collect(); } }
+
+/* ---- (X177d) pieces (plan/x177_design.md 4.6): a computation whose working set the device cannot hold whole ----
+   A map is cut into ranges of elements, a sum into nodes of PARALLEL's tree; each piece's working set is at most `piece`
+   (an eighth of the budget by default, in granules, at least what the computation's ranges need), and two are in flight: piece j + 1 is planned and launched before
+   piece j is waited for.  The nodes of a sum are the tree's own (halves, PARALLEL's rule): a node that fits a piece is
+   summed by the device as the whole would be, a leaf of the library's kernel (fewer than 16385 elements) is never cut
+   (its order is the kernel's), and the layer adds the nodes above in the tree's order with the library's checks: the bits
+   are the whole's.  On a device with a shared domain the scheduler plans every piece; the leading pieces up to
+   `budget - 2 * piece` stay there behind the computation (the kept part: a working set that comes round again finds it),
+   the rest go home behind their launch.  On a device with memory of its own each piece has buffers of its own. */
+enum { PIECE_LEAF = 16384 };   /* PARALLEL's reduction_leaf: a leaf is summed by the kernel whole */
+/* the piece, in bytes (whole granules): PA68_VEC_TUNE=piece=, else an eighth of the budget (the table in doc/vec.md: best over
+   rows of 1.01 to 8 budgets on the sim's clock), raised to the least piece the computation's k ranges need (two granules a
+   range for a map, a leaf of the kernel and its slot for a sum) */
+static int64_t piece_least(const pa_vec_device *d, int skeleton, int k) {
+  int64_t g = d->granule > 0 ? d->granule : 65536;
+  return skeleton == PA_VEC_TREE_SUM ? (2 + ((int64_t)PIECE_LEAF * 8 + g - 1) / g) * g : 2 * k * g;
+}
+static int64_t piece_of(const pa_vec_device *d, int skeleton, int k) {
+  int64_t g = d->granule > 0 ? d->granule : 65536, p = tune_piece > 0 ? tune_piece : d->budget / 8;
+  p -= p % g;
+  if (tune_piece <= 0 && p < piece_least(d, skeleton, k)) p = piece_least(d, skeleton, k);
+  return p < g ? g : p;
+}
+/* the elements of a piece: its ranges (k of them: the operands and a map's result; a sum's node slot besides) lie across
+   at most one granule more than their bytes fill, so a piece holds at most `piece` granules: a map's ranges e elements
+   each, a sum's node at most e elements (a leaf of the kernel, never cut, must fit: two granules for the range and its
+   slot beside it); 0: no piece fits */
+static int64_t piece_elements(const pa_vec_device *d, int skeleton, int k) {
+  int64_t g = d->granule > 0 ? d->granule : 65536, pg = piece_of(d, skeleton, k) / g, e;
+  if (2 * pg * g > d->budget) return 0;   /* (two in flight) */
+  if (skeleton == PA_VEC_TREE_SUM) { e = (pg - 2) * (g / 8); return e >= PIECE_LEAF ? e : 0; }
+  e = (pg / k - 1) * (g / 8);
+  return e > 0 ? e : 0;
+}
+static int piece_fits(const pa_vec_device *d, int skeleton, int k) { return piece_elements(d, skeleton, k) > 0; }
+static int64_t granules_of(const pa_vec_device *d, const void *p, size_t n) {
+  uintptr_t g = (uintptr_t)(d->granule > 0 ? d->granule : 65536);
+  return p && n ? (int64_t)(((uintptr_t)p + n - 1) / g - (uintptr_t)p / g + 1) : 0;
+}
+static int is_node(int64_t len, int64_t e) { return len <= e; }   /* (e holds a leaf of the kernel: no leaf is cut) */
+static int64_t tree_nodes(int64_t x, int64_t len, int64_t e, int64_t *at, int64_t *ln, int64_t k) {
+  if (is_node(len, e)) { if (at) { at[k] = x; ln[k] = len; } return k + 1; }
+  int64_t left = (len - 1) / 2 + 1;
+  k = tree_nodes(x, left, e, at, ln, k);
+  return tree_nodes(x + left, len - left, e, at, ln, k);
+}
+static int combine_real(int64_t len, int64_t e, const double *v, int64_t *k, int checks, double *out) {
+  if (is_node(len, e)) { *out = v[(*k)++]; return 1; }
+  int64_t left = (len - 1) / 2 + 1; double l = 0, r = 0;
+  int ok = combine_real(left, e, v, k, checks, &l);
+  ok &= combine_real(len - left, e, v, k, checks, &r);
+  *out = l + r;
+  return ok && !(isnan(*out) || ((checks & 4) && !isfinite(*out)));   /* (the library's check at every node: tree_long) */
+}
+static int combine_int(int64_t len, int64_t e, const int64_t *v, int64_t *k, int checks, int64_t *out) {
+  if (is_node(len, e)) { *out = v[(*k)++]; return 1; }
+  int64_t left = (len - 1) / 2 + 1, l = 0, r = 0;
+  int ok = combine_int(left, e, v, k, checks, &l);
+  ok &= combine_int(len - left, e, v, k, checks, &r);
+  if (__builtin_add_overflow(l, r, out) && (checks & 2)) ok = 0;
+  return ok;
+}
+typedef struct { pa_vec_launch *l; void *ba, *bb, *br; long comp; int planned, launched, queued, waited, late; pa_sched_range w[3]; int64_t bytes; } piece_run;
+/* waits for a piece's launch as offer_on waits for a whole one: OK, or the code it ended with.  (The review of X177d, G1) A
+   launch that began and did not end within launch_limit sets its device aside at once: the other piece in flight is queued
+   behind it and never begins, and its wait gives up where the device is set aside, as every other offer's wait on that
+   device does (late: the launch is this piece's own, not work behind another's).  (G2) What the device has not been seen to
+   end (the launch, copies queued before a refusal) keeps its record, buffers and blocks until it has, as the whole's path
+   keeps them (keep_pending); the rest piece_free frees */
+static int piece_wait(int best, piece_run *p, int64_t len, const char *res, const char *a, const char *b) {
+  pa_vec_device *d = &devices[best]; const pa_vec_backend *be = backend_of[best];
+  int w = PA_VEC_OK; p->waited = 1;
+  if (p->launched) {
+    atomic_fetch_add(&waiting, 1); pa_x_wait_begin();
+    double began = -1;
+    for (;;) {
+      w = be->wait(d, 0.05, p->l);
+      if (w != PA_VEC_LATE) break;
+      if (began < 0 && __atomic_load_n(&p->l->state, __ATOMIC_ACQUIRE) >= 1) began = now_s();
+      if (began >= 0 ? now_s() - began > launch_limit : __atomic_load_n(&d->set_aside, __ATOMIC_ACQUIRE) != 0) { p->late = began >= 0; break; }
+    }
+    pa_x_wait_end(); atomic_fetch_sub(&waiting, 1);
+  }
+  if (p->late) {
+    char why[200];
+    snprintf(why, sizeof why, "a piece of %lld elements of a computation did not end within %g s of its beginning (launch_limit)", (long long)len, launch_limit);
+    set_aside(best, why);
+  }
+  int ended = !p->queued || (p->launched && w == PA_VEC_OK);
+  if (!ended && keep_pending(best, p->l, p->launched, p->ba, p->bb, p->br, (void *)res, a, b)) { p->l = NULL; p->ba = p->bb = p->br = NULL; }
+  else if (!ended) be->wait(d, 0, p->launched ? p->l : NULL);   /* (no room to keep them: wait for the device, without a limit) */
+  return w;
+}
+static void piece_free(int best, piece_run *p) {
+  const pa_vec_backend *be = backend_of[best]; pa_vec_device *d = &devices[best];
+  if (p->l) free(p->l);
+  be->dev_free(d, p->ba); be->dev_free(d, p->bb); be->dev_free(d, p->br);
+  memset(p, 0, sizeof *p);
+}
+static int64_t offer_pieces(int slot, int best, int kind, int op, int skeleton, int checks, const char *a, const char *b, double s, int64_t si,
+                            int64_t n, char **out, int ra, int rb, int rr) {
+  pa_vec_device *d = &devices[best]; const pa_vec_backend *be = backend_of[best];
+  int sum = skeleton == PA_VEC_TREE_SUM;
+  int k3 = (b ? 2 : 1) + (sum ? 0 : 1);
+  int64_t g = d->granule > 0 ? d->granule : 65536, pg = piece_of(d, skeleton, k3) / g, e = piece_elements(d, skeleton, k3);
+  if (e <= 0) return outcome(O_BUDGET);
+  int64_t np = sum ? tree_nodes(0, n, e, NULL, NULL, 0) : (n + e - 1) / e;
+  int64_t *at = malloc((size_t)np * sizeof *at), *ln = malloc((size_t)np * sizeof *ln);
+  if (!at || !ln) { free(at); free(ln); return outcome(O_REFUSED); }
+  if (sum) (void)tree_nodes(0, n, e, at, ln, 0);
+  else for (int64_t j = 0; j < np; j++) { at[j] = j * e; ln[j] = n - j * e < e ? n - j * e : e; }
+  size_t rbytes = sum ? (size_t)np * 8 : (size_t)n * 8, whole = (size_t)n * 8;
+  int inplace = ra == 1 && (!b || rb == 1) && rr == 1;
+  char *res = inplace && shared_domain[best] ? pa68_gc_alloc_in(shared_domain[best], rbytes, 1, 0) : NULL;
+  if (!res && inplace && shared_domain[best] && !(d->kinds & PA_VEC_M0)) { free(at); free(ln); return outcome(O_REFUSED); }
+  if (!res) { inplace = inplace && !shared_domain[best]; res = pa68_gc_alloc_in(1, rbytes, 1, 0); }   /* (unified: in place; else copies) */
+  if (!res) { free(at); free(ln); return outcome(O_REFUSED); }
+  held_refs[slot][0] = res;
+  stress_point();
+  int sched = inplace && shared_domain[best] && pa68_gc_domain_of(res) == shared_domain[best];
+  if (sched) pa_sched_block(res, rbytes, NULL, d, sum ? 3 : 2);
+  atomic_fetch_add(&cut_offers, 1);
+  piece_run run[2]; memset(run, 0, sizeof run); int64_t last[3] = { -1, -1, -1 };
+  int code = PA_VEC_OK, beyond = 0, own_late = 0; int64_t failed = -1, keep = d->budget / g - 2 * pg, cum = 0;   /* (the kept part, in granules) */
+  long cut_id = -1;   /* (the first piece's number: names the computation in the scheduler's log) */
+  for (int64_t j = 0; j <= np && code == PA_VEC_OK && failed < 0 && !beyond; j++) {
+    if (j < np) {   /* piece j: planned (or its buffers filled), launched */
+      piece_run *p = &run[j % 2]; int64_t f = at[j], len = ln[j];
+      p->w[0] = (pa_sched_range){ a + f * 8, (size_t)len * 8, 0 };
+      p->w[1] = (pa_sched_range){ b ? b + f * 8 : NULL, b ? (size_t)len * 8 : 0, 0 };
+      p->w[2] = (pa_sched_range){ res + (sum ? j * 8 : f * 8), sum ? 8 : (size_t)len * 8, 1 };
+      p->bytes = 0;   /* (the granules the piece adds to those before it: pieces lie in the order of their addresses, range by range) */
+      for (int q = 0; q < 3; q++) if (p->w[q].p && p->w[q].n) {
+        int64_t g0 = (int64_t)((uintptr_t)p->w[q].p / (uintptr_t)g), g1 = (int64_t)(((uintptr_t)p->w[q].p + p->w[q].n - 1) / (uintptr_t)g);
+        int64_t from = g0 > last[q] ? g0 : last[q] + 1;
+        if (g1 >= from) p->bytes += g1 - from + 1;
+        if (g1 > last[q]) last[q] = g1;
+      }
+      if (sched) {
+        int collected = 0, pr;
+        while ((pr = pa_sched_plan(d, p->w, 3, collected, &p->comp)) == PA_SCHED_COLLECT) { collected = 1; if (pa_x_collect) { pa68_gc_want(); pa_x_collect(); } }
+        if (pr == PA_SCHED_BEYOND) beyond = 1;
+        else if (pr == PA_SCHED_LOST) code = PA_VEC_LOST;
+        else { p->planned = 1; if (cut_id < 0) cut_id = p->comp; }
+      }
+      if (!beyond && code == PA_VEC_OK) {
+        p->l = calloc(1, sizeof *p->l);
+        if (!p->l) code = PA_VEC_REFUSED;
+        else if (inplace) *p->l = (pa_vec_launch){ .skeleton = skeleton, .kind = kind, .op = op, .checks = checks, .a = a, .b = b,
+                                                    .r = sum ? res + j * 8 : res, .s = s, .si = si, .from = f, .to = f + len, .failed = -1 };
+        else {   /* memory of its own: the piece's buffers, its operands copied in, its result copied home by the launch */
+          size_t pb = (size_t)len * 8, pr8 = sum ? 8 : pb;
+          if (!(p->ba = be->dev_alloc(d, pb)) || (b && !(p->bb = be->dev_alloc(d, pb))) || !(p->br = be->dev_alloc(d, pr8))) code = PA_VEC_REFUSED;
+          if (code == PA_VEC_OK) p->queued |= (code = be->copy(d, p->ba, a + f * 8, pb, 1)) == PA_VEC_OK;
+          if (code == PA_VEC_OK && b) p->queued |= (code = be->copy(d, p->bb, b + f * 8, pb, 1)) == PA_VEC_OK;
+          *p->l = (pa_vec_launch){ .skeleton = skeleton, .kind = kind, .op = op, .checks = checks, .a = p->ba, .b = p->bb, .r = p->br, .s = s, .si = si,
+                                   .from = 0, .to = len, .out = res + (sum ? j * 8 : f * 8), .out_src = p->br, .out_n = pr8, .failed = -1 };
+        }
+        if (code == PA_VEC_OK) p->queued |= p->launched = (code = be->launch(d, p->l)) == PA_VEC_OK;
+        atomic_fetch_add(&cut_pieces, 1);
+        if (j >= 1 && p->launched && run[(j - 1) % 2].launched && !run[(j - 1) % 2].waited) atomic_fetch_add(&cut_beside, 1);   /* (two in flight) */
+      }
+    }
+    if (j >= 1) {   /* piece j - 1: waited for, ended */
+      piece_run *p = &run[(j - 1) % 2];
+      int w = piece_wait(best, p, ln[j - 1], res, a, b);
+      if (w != PA_VEC_OK && code == PA_VEC_OK) code = w;
+      own_late |= p->late;
+      int ok = w == PA_VEC_OK && p->l && p->l->failed < 0;
+      if (w == PA_VEC_OK && p->l && p->l->failed >= 0) failed = at[j - 1] + p->l->failed;
+      /* the kept part (Q2; by granules, the review of X177d, C3): a piece within its bound stays (1); the piece across the bound
+         keeps, range by range, the granules it adds up to the bound and the granule it shares with the piece before, and sends
+         the rest home (4); the pieces behind it stream (2) */
+      int64_t before = cum; cum += p->bytes;
+      int mode = cum <= keep ? 1 : before <= keep && (before < keep || j - 1 > 0) ? 4 : 2;
+      if (p->planned) {
+        int dr = pa_sched_done_mode(d, p->w, 3, p->comp, ok, mode, cut_id, pg * g, mode == 4 ? keep - before : 0, j - 1 > 0);
+        if (dr == PA_SCHED_LOST) code = PA_VEC_LOST;
+      }
+      piece_free(best, p);
+    }
+  }
+  /* a piece left in flight behind a stop (the other of the two), or refused at its buffers, its copies or its launch (the
+     review of X177d, G2): waited for, what the device has not ended kept for it, the rest freed, its pins given back */
+  for (int k = 0; k < 2; k++) if (run[k].l || run[k].ba || run[k].bb || run[k].br || run[k].planned) {
+    piece_run *p = &run[k];
+    int w = piece_wait(best, p, (int64_t)(p->w[0].n / 8), res, a, b);
+    if (w != PA_VEC_OK && code == PA_VEC_OK) code = w;
+    own_late |= p->late;
+    if (p->planned) (void)pa_sched_done_mode(d, p->w, 3, p->comp, 0, 1, cut_id, pg * g, 0, 0);
+    piece_free(best, p);
+  }
+  int64_t r = 0; int whole_ok = code == PA_VEC_OK && !beyond && failed < 0;
+  if (sched && cut_id >= 0) {   /* the end of the whole computation, which every computation cut into pieces has (the review of
+                                    X177d, S1): the rules behind it, once, where the device did it all (a sum's nodes home: the
+                                    layer adds them); its line alone where it stopped */
+    pa_sched_range sw[3] = { { a, whole, 0 }, { b, b ? whole : 0, 0 }, { res, rbytes, 1 } };
+    int dr = pa_sched_done_mode(d, sw, 3, 0, whole_ok, 3, cut_id, pg * g, 0, 0);
+    if (dr == 1) { pa_x_wait_begin(); if (be->wait(d, launch_limit, NULL) == PA_VEC_LOST) dr = PA_SCHED_LOST; pa_x_wait_end(); }
+    if (dr == PA_SCHED_LOST) code = PA_VEC_LOST;
+  }
+  if (whole_ok) {
+    if (code == PA_VEC_OK && sum) {
+      int64_t k = 0; int ok;
+      if (kind == PA_VEC_INT) { int64_t v = 0; ok = combine_int(n, e, (const int64_t *)res, &k, checks, &v); memcpy(res, &v, 8); }
+      else { double v = 0; ok = combine_real(n, e, (const double *)res, &k, checks, &v); memcpy(res, &v, 8); }
+      if (!ok) failed = 0;
+    }
+  }
+  free(at); free(ln);
+  if (code != PA_VEC_LOST) stress_point();
+  if (beyond) {   /* a piece found no room beside what other computations pin: the host does the whole */
+    held_refs[slot][0] = NULL;
+    pa_sched_range hw[2] = { { a, whole, 0 }, { b, b ? whole : 0, 0 } }; long hk = 0;
+    int hr = pa_sched_home(hw, b ? 2 : 1, &hk);
+    if (hr == 1) { pa_x_wait_begin(); if (be->wait(d, launch_limit, NULL) == PA_VEC_LOST) hr = PA_SCHED_LOST; pa_x_wait_end(); }
+    if (hr == PA_SCHED_LOST) { outcome(O_LOST); met_loss(best, slot); return 0; }
+    return outcome(O_BUDGET);
+  }
+  switch (code) {
+    case PA_VEC_OK:
+      if (failed >= 0) { outcome(O_ELEMENT); break; }
+      atomic_fetch_add(&outcomes[O_DONE], 1); atomic_fetch_add(&done_on[best], 1); *out = res; r = 1; break;
+    case PA_VEC_REFUSED: outcome(O_REFUSED); break;
+    case PA_VEC_BROKEN: set_aside(best, "a computation failed on it"); outcome(O_BROKEN); break;
+    case PA_VEC_LATE: outcome(own_late ? O_LATE : O_ASIDE); break;   /* (G1: a late piece set its device aside where it was waited for;
+                                                                         work queued behind another offer's late launch gave up) */
+    case PA_VEC_LOST: default: outcome(O_LOST); met_loss(best, slot); break;
+  }
+  return r;
+}
 static int64_t offer_on(int slot, int kind, int op, int skeleton, int checks, const char *a, const char *b, double s, int64_t si, int64_t n, char **out) {
   trigger2();
   if (offload == 2) return outcome(O_NEVER);
   size_t bytes = (size_t)n * 8, rbytes = skeleton == PA_VEC_TREE_SUM ? 8 : bytes;
-  int best = -1, why = O_INEXACT, best_ra = 0, best_rb = 0, best_rr = 0; double tb = -1;
+  int best = -1, why = O_INEXACT, best_ra = 0, best_rb = 0, best_rr = 0, best_cut = 0; double tb = -1;
   for (int i = 0; i < ndevices; i++) {
     pa_vec_device *d = &devices[i];
     if (d->set_aside) continue;
     if (!exact_for(d, kind, op)) continue;
     int ra = reach(i, a), rb = b ? reach(i, b) : 1, rr = shared_domain[i] ? 1 : d->unified ? 1 : (d->kinds & PA_VEC_M0) ? 2 : 0;
     if (!ra || !rb || !rr) { if (why < O_UNREACHABLE) why = O_UNREACHABLE; continue; }
-    if (!plan_driver && (int64_t)(bytes * (b ? 2 : 1) + rbytes) > d->budget) { if (why < O_BUDGET) why = O_BUDGET; continue; }
+    /* (X177d) by granules, as the scheduler counts them: the operands where they lie, the result (not made yet) as a block
+       of the collector lies, its elements behind a header of 16 bytes from where its run begins (a result in a size class
+       that does not divide a granule may lie across one more: its plan then finds no room, and the host does the work) */
+    int64_t gr = d->granule > 0 ? d->granule : 65536;
+    int cut = !plan_driver && (granules_of(d, a, bytes) + granules_of(d, b, b ? bytes : 0) + ((int64_t)rbytes + 16 + gr - 1) / gr) * gr > d->budget;
+    /* (X177d: else it is cut into pieces) where no two pieces fit, a device the scheduler plans is given the whole: its plan
+       finds no room and sends the operands home first, and the host does the work (X177c's way: not by the host's faults) */
+    if (cut && !piece_fits(d, skeleton, (b ? 2 : 1) + (skeleton == PA_VEC_TREE_SUM ? 0 : 1))) {
+      if (!shared_domain[i]) { if (why < O_BUDGET) why = O_BUDGET; continue; }
+      cut = 0;
+    }
     double t = shared_domain[i] && !plan_driver && ra == 1 && rb == 1 && rr == 1 ? sched_time(i, kind, skeleton, n, a, b)   /* (X177c) */
                                                                                   : device_time(i, kind, skeleton, n, a, ra, b, rb, rr);
     if (offload == 0 && t < 0) { if (why < O_UNKNOWN) why = O_UNKNOWN; continue; }
-    if (best < 0 || (t >= 0 && (tb < 0 || t < tb))) { best = i; tb = t; best_ra = ra; best_rb = rb; best_rr = rr; }
+    if (best < 0 || (t >= 0 && (tb < 0 || t < tb))) { best = i; tb = t; best_ra = ra; best_rb = rb; best_rr = rr; best_cut = cut; }
   }
   if (best < 0) return outcome(why);
   if (offload == 0) {
@@ -821,6 +1066,7 @@ static int64_t offer_on(int slot, int kind, int op, int skeleton, int checks, co
       return outcome(O_HOST);
     }
   }
+  if (best_cut) return offer_pieces(slot, best, kind, op, skeleton, checks, a, b, s, si, n, out, best_ra, best_rb, best_rr);   /* (X177d) */
   pa_vec_device *d = &devices[best]; const pa_vec_backend *be = backend_of[best];
   /* the result: where the device writes it (its shared memory), else VEC storage on the host (domain 1) */
   char *res = best_rr == 1 && shared_domain[best] ? pa68_gc_alloc_in(shared_domain[best], rbytes, 1, 0) : NULL;
@@ -981,6 +1227,10 @@ static void report(void) {
       snprintf(b, sizeof b, "pa68 vec:   done on device %s %d: %ld", devices[i].library, devices[i].ordinal, atomic_load(&done_on[i])); say(b);
     }
   }
+  if (atomic_load(&cut_offers)) {
+    snprintf(b, sizeof b, "pa68 vec: computations cut into pieces: %ld, in %ld pieces, %ld of them launched while the one before ran", atomic_load(&cut_offers),
+             atomic_load(&cut_pieces), atomic_load(&cut_beside)); say(b);
+  }
   if (atomic_load(&kept_late)) {
     snprintf(b, sizeof b, "pa68 vec: launches kept with their storage after the offer stopped waiting: %ld, given back: %ld%s", atomic_load(&kept_late),
              atomic_load(&given_back), atomic_load(&freed_early) ? "; A RESULT FREED BEFORE ITS DEVICE ENDED IT" : ""); say(b);
@@ -1060,6 +1310,7 @@ static void tune(const char *t) {
       else if (!strcmp(b, "plan=model")) plan_driver = 0;   /* (X177b) */
       else if (!strcmp(b, "plan=driver")) plan_driver = 1;
       else if (!strncmp(b, "return=", 7) && pa_vec_size_of(b + 7) >= 0) tune_return = pa_vec_size_of(b + 7);   /* (X177c) */
+      else if (!strncmp(b, "piece=", 6) && pa_vec_size_of(b + 6) > 0) tune_piece = pa_vec_size_of(b + 6);   /* (X177d) */
       else if (!strncmp(b, "margin=", 7) && atof(b + 7) > 0) margin = atof(b + 7);
       else if (!strncmp(b, "launch_limit=", 13) && atof(b + 13) > 0) launch_limit = atof(b + 13);
       else note("PA68_VEC_TUNE: %s is no item of this release; it is ignored", b, NULL);

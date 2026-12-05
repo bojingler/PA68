@@ -1,0 +1,13 @@
+COMMENT pieces_passes - (X177d) three sums over a row of 1.25 times the budget (sched_pieces.rec, PA68_VEC_MEMORY=16M: a row of
+  20 MiB), cut into nodes of PARALLEL's tree at the default piece (an eighth of the budget): the leading nodes up to the
+  budget less two pieces stay on the device behind each sum (the kept part), so the second and the third sum move only the
+  rest (tests/tools/schedcost-check.py: on the sim's clock against the driver alone, a bound the kept part planted out
+  fails; sched-check judges which node stays) COMMENT
+ACCESS PARALLEL
+BEGIN
+  INT n = 2621440;
+  VEC [1 : n] REAL a; FOR i TO n DO a[i] := (i MOD 1000) * 0.5 OD;
+  REAL s := 0.0;
+  TO 3 DO s +:= sum_real (a) OD;
+  print ((fixed (s, 0, 1), newline))
+END

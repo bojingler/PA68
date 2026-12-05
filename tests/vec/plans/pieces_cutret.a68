@@ -1,0 +1,12 @@
+COMMENT pieces_cutret - (the review of X177d, S1; the reviewer's program) a row beyond the budget (PA68_VEC_MEMORY=1M) summed
+  forty times, cut into nodes; the host writes an element in one granule of the kept part between the sums.  The rules
+  behind a computation run at its finish: every sum's value goes (handed), and the return rule learns the granule the host
+  takes; without the finish forty sums' units stay and nothing goes home COMMENT
+ACCESS PARALLEL
+BEGIN
+  INT n = 163840;
+  VEC [1 : n] REAL a; FOR i TO n DO a[i] := (i MOD 7) * 0.25 OD;
+  REAL s := 0.0;
+  FOR k TO 40 DO s +:= sum_real (a); a[8192 * 3 + k] := 1.0 + k OD;
+  print ((fixed (s, 0, 2), newline))
+END

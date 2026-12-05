@@ -133,11 +133,15 @@ nothing else; the report (`PA68_VEC_VERBOSE=1`) counts that work, the walk of th
   operands and the result) are asked where they lie (`where`, in chunks of 256 granules, every granule of a unit of any
   size; a granule whose last queued move has not settled keeps its belief, so that an answer from before another
   thread's move ran does not undo it); W beyond the budget beside the granules other computations pin: the host does it
-  (its operands brought home by prefetches first; pieces come with X177d); W's bytes not on the device beyond the room:
+  (its operands brought home by prefetches first; a W beyond the budget itself is cut into pieces before any plan where
+  two pieces fit: below, "Pieces and the kept part"); W's bytes not on the device beyond the room:
   dead granules go home first, in runs (a prefetch a run), then a collection where the domain has taken, since the last
   one, at least as much as the plan still lacks (a collection gives back at most that), then the candidates go home by
   a prefetch in the order of their lists, each asked where it lies when it comes up and sent home only while the plan
-  still lacks room behind that answer (what already went home makes room without a move); a granule a computation in flight pins never goes home, and a unit with read copies among the
+  still lacks room behind that answer (what already went home makes room without a move); a candidate is a unit with a
+  granule believed on the device that no computation in flight pins and W does not need, and those granules alone go
+  home (since X177d: a unit pinned or W's in part, as a row of a computation cut into pieces is for as long as the
+  computation runs, is a candidate for the rest, and its kept part can make room for another plan or for its own pieces); a granule a computation in flight pins never goes home, and a unit with read copies among the
   granules it sends ends its advice first (the copies dropped, no move).  Then what of W is not on the device moves
   there by a prefetch: a read copy only for a unit advised so, on a granule where the advice is in force and that no
   range of W writes, so that the belief never holds a copy where the device holds the granule alone (a loss would
@@ -153,7 +157,46 @@ nothing else; the report (`PA68_VEC_VERBOSE=1`) counts that work, the walk of th
   where they are more, nothing where nothing is known yet: the host's faults teach it.  One guess is made: a unit of at
   most 16 granules goes home whole at its first return where nothing is known.  (A unit sent home whole at every return
   never learned the host's part, the host finding it home and never faulting; the granules the host ever took sent
-  home at every return grew to the whole row: the second review's N4 and N5.)  A host write to another block in a
+  home at every return grew to the whole row: the second review's N4 and N5.)  Since X177d what goes home is what the
+  host took in two passes in a row, both seen as faults: a host that takes other granules each pass (a different one, a
+  different quarter or half of the row) would find what went home untouched, and the next plan would bring it back for
+  nothing (X176e's review on a real device: 1948 moves home and 1963 back in 60 passes; on the sim's clock a row whose
+  quarter the host writes, another each pass, cost 1.17 times the driver alone, its half 1.04; now 0.78 and 0.80, nothing
+  going home).  A granule sent home stays in the set while the host takes it, which it does invisibly (it finds the
+  granule at home), so the rule probes (the third look's C1): at the second return since the last probe, then twice as
+  many after each probe the host answered, up to eight, nothing goes home (`return-probe`) and the unit stays on the
+  device; at the next return, of the granules sent home before, those the host took meanwhile (faults) stay and the
+  others are forgotten.  A row of 17 granules mapped 300 times, the host writing it behind the first three maps only:
+  19.4 ms on the sim's clock where a host that never writes gives 19.3 and the rule of X177c 27.9; a host that takes the
+  same granule every pass meets a probe every eighth return (a row of 16 granules at 300 passes: 38 probes, 13.59 ms
+  against X177c's 13.40), and a host that writes a different granule each pass gets none (a row of 128 granules, 300
+  passes: 17.32 ms against 20.78).  The interval's cap (the review of X177d, C1: without one, a host that wrote for K
+  passes was learned to have stopped only about K returns later, and every such return of a row mostly written moved it
+  home and back) was chosen by a table of 300 sums on the sim's clock, ms, with the returns home made after the host
+  stopped in parentheses: a row of G granules, W of them written behind each of the first K sums or behind every sum
+  (`plan/scratch/x177/table/cap_table.py`):
+
+  | G, W, K       | cap 4      | cap 8      | cap 16     | no cap       | never written | the driver alone |
+  |---------------|------------|------------|------------|--------------|---------------|------------------|
+  | 64, 40, 30    | 24.83 (0)  | 24.14 (0)  | 23.91 (0)  | 23.91 (0)    | 9.44          | 50.42            |
+  | 64, 40, 100   | 59.91 (2)  | 57.13 (2)  | 59.42 (10) | 65.59 (26)   | 9.44          | 123.82           |
+  | 64, 40, 150   | 83.29 (0)  | 79.13 (0)  | 80.72 (8)  | 120.79 (104) | 9.44          | 176.25           |
+  | 17, 1, 150    | 11.05 (0)  | 10.96 (0)  | 11.06 (8)  | 12.62 (104)  | 8.36          | 21.35            |
+  | 64, 40, every | 155.91     | 147.29     | 143.13     | 140.13       | 9.44          | 333.01           |
+  | 17, 1, every  | 13.69      | 13.51      | 13.43      | 13.36        | 8.36          | 25.27            |
+
+  With the 4090's measured facts (X176's records r2 and review_b) the order is the same: a cap of 8 is the least, or within
+  one per cent of it, where the host stopped (r2 at K = 100 and 150: 82.58 and 114.89 ms against 98.30 and 183.87 without
+  a cap; review_b: 89.76 and 124.75 against 102.64 and 189.64), and costs up to six per cent against no cap where the host
+  writes every pass (review_b: 233.17 against 220.16).  So, measured: a host that stopped is learned within eight returns
+  whatever it wrote before (in these shapes at most two returns home behind the stop, where without a cap there were up
+  to 104), and the time behind the stop is then that of a row never written; a host that keeps writing meets a probe
+  every eighth return (38 in 300 passes, 7 without a cap).
+  And a return is made only where it pays by the device's facts: its prefetches home (`shared.move_lat` each, the bytes
+  at `shared.move_out_bw`) against the host's faults it spares (a granule each at `shared.fault_out_bw`, which is how the
+  sim charges a host's fault and how a device's measure takes it: the host reading what lies on the device); the move
+  back to the device comes either way.  A device whose host faults cost next to nothing gets no returns
+  (`return-dear`).  A host write to another block in a
   granule the unit shares is no touch of the unit.  A value read by both sides is advised read-mostly; its advice ends
   when its unit is freed or its copies are dropped, and is withdrawn from a granule when no live unit with the advice
   lies on it, not while a computation in flight pins it (then at its last unpin).  Where the model gives the work to
@@ -165,6 +208,69 @@ nothing else; the report (`PA68_VEC_VERBOSE=1`) counts that work, the walk of th
   move home that meets the lost device, and a wait behind moves home that reports the loss, are met by the same rule.  A loss at a launch meets the operands the plan
   has moved there, which the computation holds; a loss met by a move finds there only what earlier computations left
   (the return rule may have sent it home: `tests/vec/offer/lost.a68` under `lost_move.rec`).
+- **Pieces and the kept part** (X177d): a computation whose working set, counted in granules as the plan counts it, is
+  beyond the budget is cut by the layer where two pieces fit beside each other: a map into ranges of elements, a sum
+  into nodes of PARALLEL's tree (halves, the library's rule; a node holds at most a piece, so no leaf of the kernel is
+  ever cut: the device sums a node as the whole would, and the layer adds the nodes in the tree's order with the
+  library's checks at every node, so the bits are the whole's and an overflow or a value that is not finite is met
+  where the library meets it).  Two pieces are in flight: piece j + 1 is planned and launched before piece j is waited
+  for.  Each piece is planned as a computation; behind it, the leading granules of W (range by range, a granule two
+  pieces share counted once) up to `budget - 2 * piece` stay on the device (the kept part: a working set that comes round
+  again finds them there), the piece across that bound keeps the granules it adds below it and the granule it shares
+  with the piece before (by granules: the kept part reaches its bound whatever the sizes of the nodes or ranges, the
+  review of X177d's C3), and the rest go home behind their launch (streamed); the rules behind a computation (results,
+  the return rule, advice) run once, behind the whole, at its finish, which every computation cut into pieces has: with
+  the rules where the device did it all, its line alone where it stopped (the review of X177d, S1).
+  The piece is `PA68_VEC_TUNE=piece=BYTES`, else an eighth of the budget in granules, raised to
+  the least a computation needs (two granules a range for a map, a leaf of the kernel and its slot for a sum).  Where
+  no two pieces fit (a piece too large for two beside each other, or a budget below two of the least), nothing is cut:
+  the plan of the whole finds no room, its operands come home first by prefetches, and the host does the work.  On a device with memory of its own each
+  piece has buffers of its own, its operands copied in before its launch and its result copied home by the launch; a
+  piece refused at its buffers, a copy or its launch gives back what it holds, and what it queued once the device has run
+  it, as the whole's path does (the review of X177d, G2: the sim's report says what of its own memory is in use).  A
+  piece that does not end within `launch_limit` sets its device aside where it is waited for: the other piece in flight
+  is queued behind it and never begins, and its wait, like any other offer's on that device, gives up there (G1); the
+  host does the whole.
+  The default comes from a table of three passes on the sim's clock, a device of 16 MiB whose budget is its memory,
+  against the driver alone, which meets what the device holds (W in budgets: a map's operand and result, a sum's
+  operand):
+
+  | W    | maps: B/4 | B/8  | B/16 | B/32 | B/8, kept part planted out | sums: B/4 | B/8  | B/16 | B/32 | B/8, planted out |
+  |------|-----------|------|------|------|----------------------------|-----------|------|------|------|------------------|
+  | fits | 0.26      | 0.26 | 0.26 | 0.26 | 0.26                       | 0.27      | 0.27 | 0.27 | 0.27 | 0.27             |
+  | 1.01 | 0.50      | 0.40 | 0.37 | 0.41 | 0.78                       | 0.17      | 0.12 | 0.12 | 0.15 | 0.30             |
+  | 1.25 | 0.36      | 0.31 | 0.31 | 0.36 | 0.52                       | 0.18      | 0.14 | 0.14 | 0.17 | 0.28             |
+  | 2    | 0.27      | 0.25 | 0.27 | 0.32 | 0.34                       | 0.20      | 0.19 | 0.20 | 0.24 | 0.27             |
+  | 2.5  | 0.26      | 0.25 | 0.27 | 0.32 | 0.31                       |           |      |      |      |                  |
+  | 4    | 0.25      | 0.25 | 0.27 | 0.33 | 0.28                       | 0.22      | 0.22 | 0.23 | 0.27 | 0.25             |
+  | 8    | 0.24      | 0.25 | 0.27 | 0.33 | 0.26                       |           |      |      |      |                  |
+
+  (the scheduler's time as a share of the driver's alone; `plan/scratch/x177/table/piece_table.py`).  An eighth is best
+  or within six per cent of the best on every row (a sixteenth is better by six per cent at 1.01 budgets of maps, by
+  three at 1.01 of sums and by one at 1.25 of either; a quarter by three per cent at eight budgets of maps): a larger
+  piece keeps less (the kept part is the budget less two pieces) and a smaller one pays a plan and a launch more often.
+  The kept part is what makes the second and the third pass cheap: at 1.25 budgets three passes cost 0.31 (maps) and
+  0.14 (sums) of the driver alone, 0.52 and 0.28 with the kept part planted out (`tests/tools/schedcost-check.py` bounds
+  them at 0.4 and 0.2).  The design had estimated three times faster than the driver from a real device's rates; on the
+  sim's rates it is 3.2 times (maps) and 6.9 times (sums) at 1.25 budgets.  There is no cliff at the edge: from a W that
+  just fits (three granules short) to one of 1.01 budgets the scheduler's three passes go from 1.75 to 2.89 ms (maps)
+  and from 0.97 to 2.36 ms (sums), the driver alone's from 6.84 to 7.30 and from 3.55 to 18.96 ms; what moves at every
+  pass is the two pieces in flight and the hundredth beyond them.  A sum's nodes are smaller than a piece (a row of 1.25
+  budgets at B/8: sixteen nodes of 20 granules); nine lie wholly in the kept granules and stay, the tenth crosses the
+  bound and keeps its ten granules below it, the rest stream.  At the sizes the contract does not name, the same table
+  against the kept part bounded at a node's or a range's boundary as before the review of X177d's C3
+  (`plan/scratch/x177/table/c3_table.py`):
+
+  | W            | maps 1.0 | 1.01 | 1.02 | 1.03 | 1.05 | sums 3 | 4    | 5    | 6    | 8    |
+  |--------------|----------|------|------|------|------|--------|------|------|------|------|
+  | by granules  | 0.40     | 0.40 | 0.39 | 0.39 | 0.37 | 0.20   | 0.22 | 0.22 | 0.22 | 0.23 |
+  | at a boundary| 0.43     | 0.42 | 0.41 | 0.41 | 0.39 | 0.21   | 0.22 | 0.22 | 0.22 | 0.23 |
+
+  (the bound by granules is the cheaper on every row, by 0.3 to 5.6 per cent).  The kept part holds a map's result's
+  leading granules too, which the host's reads of the result then fault home: a map whose result the host reads whole
+  (`a * 2.0`, three passes) costs 6.44, 7.78 and 11.97 ms at 1.01, 1.25 and 2 budgets against 5.65, 6.99 and 11.19 with
+  the kept part planted out, within the driver alone's 12.37, 19.90 and 43.15 (the review of X177d, C2, accepted as a
+  cost of the design; sums, maps whose result the host does not read whole and rows summed in turn gain from it).
 - **A freed block** gives back every granule wholly inside the storage it owns (`pa68_gc_block_storage`: a large block's
   whole run, the header before its elements and the slack behind them included), to the scheduler's belief and to the
   backend's discard alike: by its elements alone the first and the last granule of every freed row stayed on the device
@@ -187,7 +293,13 @@ or to `PA68_VEC_LOG`, and the sim writes its own lines there (`pa68 sim:`: its a
 what a loss took); `tests/tools/sched-check.py` makes every decision again by the rules above from the inputs of the log,
 takes every refresh from the sim's answers alone (a backend without `where`, CUDA's, is asked nothing: the belief
 stands), refuses a read copy believed where the sim's advice is withdrawn and a
-withdrawal the scheduler reports that the sim's own line does not show,
+withdrawal the scheduler reports that the sim's own line does not show, judges which piece of a computation cut into
+pieces stays by the kept part's rule and that no piece is larger than the piece, asks at the end of the log that every
+computation cut into pieces had its finish, whose rules run over the whole its pieces cover (the line of one that ended
+well names that whole, one that stopped has a reason in the log), and that its pieces had one
+size, the tune's or the default (the review of X177d, S1, S1b), reads a loss's lines as one block (the scheduler writes
+them so, a backend's own answer as `lost-answer`, and nothing for a device it does not plan: O2, O1) and a log cut by the
+end of a program at a loss that ended it,
 judges the belief at a loss by what the loss took and, at a plan that found no room, against the sim's answers for the
 whole device (a granule believed there that lies at home fills the budget with nothing); it fails where the log decides
 otherwise in either direction.  One input is taken on trust: the collector's answer whether a block is live.  `tests/tools/vec-check.py` sweeps losses at every move and launch of the review's

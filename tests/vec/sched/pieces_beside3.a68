@@ -1,0 +1,19 @@
+COMMENT pieces_beside3 - (X177d) pieces_beside with three sums side by side over rows of 1.25 budgets each
+  (PA68_VEC_MEMORY=4M: a piece is an eighth of the budget), three passes each: each computation, cut into pieces, keeps
+  a part of its row and pins its piece in flight, and the others' plans, and its own pieces beside the others' pins,
+  need that kept part's room.  A unit pinned or W's in part is a candidate for its other granules; passed over whole, a
+  plan found no room beside a kept part (sched-check: invariant 3) COMMENT
+ACCESS PARALLEL
+BEGIN
+  INT n = 655360;
+  PURE PROC three = (INT k) REAL:
+    BEGIN
+      VEC [1 : n] REAL x; FOR i TO n DO x[i] := (i MOD 11) * k OD;
+      REAL s := 0.0;
+      TO 3 DO s +:= sum_real (x) OD;
+      s
+    END;
+  MODE Three = STRUCT (REAL a, b, c);
+  Three p = DPAR (three (1), three (2), three (3));
+  print ((fixed (a OF p + b OF p + c OF p, 0, 1), newline))
+END
