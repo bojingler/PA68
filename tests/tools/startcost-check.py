@@ -16,8 +16,9 @@ compiled natively and through C and started many times, in turns with a C progra
 of this file that waits for each and asks the system what it took.  Bounded are, for every program:
 - the page faults of a start above those of the C program: the least of all starts (which says what the start
   needs) and the largest (a start that needs more now and then);
-- the least time of a start, as a multiple of the C program's least time: a wide margin, since time depends on
-  what else the machine does, and the faults are the tight bound.
+- the time of a start, as a multiple of the C program's start in the same turn, the median over the turns (X185:
+  the least time of either, taken at other moments, moves with the load beside the check where the ratio of a turn
+  does not): a wide margin, since time depends on what else the machine does, and the faults are the tight bound.
 Page faults are counted exactly by the system and scatter by seven to ten between a thousand starts of one
 executable (where the stack and the mappings lie decides how many pages their first use touches).
 
@@ -29,7 +30,7 @@ from limited import run_limited
 
 FAULTS_LEAST = 220     # page faults of a start above the C program's, the least of the starts (as measured: 98 to 160; before X97: 792 to 813; before X96: 1632 to 1701)
 FAULTS_SPREAD = 30     # the largest above the least (as measured over a thousand starts: 7 to 10)
-TIMES = 3.5            # the least time of a start in least times of the C program (as measured: 2.1 to 2.8; before X97: 3.9 to 4.4; before X96: 11 to 12)
+TIMES = 3.0            # the time of a start in times of the C program's start of the same turn, the median over the turns (as measured 2026-12-05 beside a validation and two whole checks: 2.0 to 2.4, where the least times gave 2.1 to 2.6; a start 0.3 ms longer, as before X97: 3.6 to 3.8, where the least times gave 3.9 to 4.0 against their bound of 3.5; 2 ms longer, as before X96: 10.4 to 10.6)
 
 PROGRAMS = (("nothing", "BEGIN SKIP END\n", ""),
             ("a line", 'BEGIN print (("a line of a program", new_line)) END\n', "a line of a program\n"),
@@ -76,13 +77,15 @@ def main():
     if a.show: print("  the C program that does nothing: %d us at the least, %d page faults" % (base_t // 1000, base_f))
     for what, (t, faults, statuses) in zip(names, rows[1:]):
         least, most, tl = min(faults) - base_f, max(faults), min(t)
-        worst_f = max(worst_f, least); worst_t = max(worst_t, tl / base_t)
-        if a.show: print("  %-22s %5d us at the least (%.1f times), median %5d us; page faults above the C program's %d, of all starts %d to %d" % (what + ":", tl // 1000, tl / base_t, statistics.median(t) // 1000, least, min(faults), most))
+        ratio = statistics.median(x / max(b, 1) for x, b in zip(t, rows[0][0]))   # (a start against the C program's of its turn)
+        worst_f = max(worst_f, least); worst_t = max(worst_t, ratio)
+        if a.show: print("  %-22s %.2f times the C program's start of a turn, the median of %d turns; %5d us at the least (%.1f times its least), median %5d us; page faults above the C program's %d, of all starts %d to %d"
+                         % (what + ":", ratio, len(t), tl // 1000, tl / base_t, statistics.median(t) // 1000, least, min(faults), most))
         if any(statuses): bad += 1; print("STARTCOST FAIL %s: %d of %d starts did not end with status 0" % (what, sum(1 for s in statuses if s), len(statuses)))
         if least > FAULTS_LEAST: bad += 1; print("STARTCOST FAIL %s: a start takes %d page faults above the C program's %d, the bound is %d" % (what, least, base_f, FAULTS_LEAST))
         if most - min(faults) > FAULTS_SPREAD: bad += 1; print("STARTCOST FAIL %s: the page faults of %d starts go from %d to %d, the bound on the spread is %d" % (what, len(faults), min(faults), most, FAULTS_SPREAD))
-        if tl > TIMES * base_t: bad += 1; print("STARTCOST FAIL %s: the least time of a start is %d us, %.1f times the C program's %d us; the bound is %.1f times" % (what, tl // 1000, tl / base_t, base_t // 1000, TIMES))
-    print("startcost: %d programs started %d times each beside a C program that does nothing (at the most %d page faults above its, %.1f times its least time), %d beyond the bounds or wrong" % (len(names), a.runs, worst_f, worst_t, bad))
+        if ratio > TIMES: bad += 1; print("STARTCOST FAIL %s: a start takes %.2f times the C program's start of its turn, the median of %d turns; the bound is %.1f times" % (what, ratio, len(t), TIMES))
+    print("startcost: %d programs started %d times each beside a C program that does nothing (at the most %d page faults above its, %.1f times its start of a turn), %d beyond the bounds or wrong" % (len(names), a.runs, worst_f, worst_t, bad))
     sys.exit(1 if bad else 0)
 
 if __name__ == "__main__":

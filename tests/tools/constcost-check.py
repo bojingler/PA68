@@ -7,11 +7,12 @@ of the instruction's mode on the way.  A program does not show that; only its ti
 alike but in one thing: the first adds three real and two integer denotations a turn of a loop, the second the same
 values through identities declared before the loop.  The time of the first is at most R (1.25) times that of the
 second: a denotation costs what an identity costs, once its instruction has been executed.  The build before X104
-takes 1.3 to 1.6 times.  Each interpreter runs both programs N (3) times in turns, and the least times are compared
-(one program is compared with another on one machine at one moment, which load moves alike; a failure under a very
-heavy load is read before it is believed).  The interpreters are given with their switches, the standard prelude
+takes 1.3 to 1.6 times.  Each interpreter runs both programs in N (3) rounds, one after the other in a round (the order
+turned every round), and the ratio of the two times of a round is formed, its median over the rounds bounded (X185: the
+least time of either program, taken at other moments, read 1.43 under a validation's lanes and 0.99 to 1.09 alone; the
+two runs of a round see one load; a failure under a very heavy load is read before it is believed).  The interpreters are given with their switches, the standard prelude
 among them, e.g. "build/stage0/pa68run --standard rt/prelude/standard.a68"."""
-import argparse, os, sys, tempfile, time
+import argparse, os, statistics, sys, tempfile, time
 import limited
 from limited import run_limited
 
@@ -44,20 +45,23 @@ def main():
             with open(path, "w") as f: f.write(text)
             progs.append((name, path))
         for interp in a.interpreters:
-            least = {}; wrong = None
-            for _ in range(a.runs):
-                for name, path in progs:
+            least = {}; wrong = None; rounds = []
+            for k in range(a.runs):
+                spent = {}
+                for name, path in (progs if k % 2 == 0 else progs[::-1]):
                     t = time.perf_counter()
                     r = run_limited(interp.split() + [path], 600, cwd=tmp, env=env)
                     dt = time.perf_counter() - t
                     if r.returncode != 0 or r.stdout.strip() != WANT:
                         wrong = "%s: status %s, %r where %r is expected %s" % (name, r.returncode, r.stdout.strip()[:40], WANT, r.stderr.strip()[-200:])
-                    least[name] = min(least.get(name, dt), dt)
+                    least[name] = min(least.get(name, dt), dt); spent[name] = dt
+                rounds.append(spent["denotations"] / spent["identities"])
             what = interp.split()[0]
             if wrong:
                 print("CONSTCOST FAIL %s: %s" % (what, wrong)); bad += 1; continue
-            ratio = least["denotations"] / least["identities"]
-            print("constcost: %s: %.3f s with denotations, %.3f s with identities, %.2f times (at most %.2f)" % (what, least["denotations"], least["identities"], ratio, a.bound))
+            ratio = statistics.median(rounds)
+            print("constcost: %s: %.2f times, the median of %d rounds (%s; the least times %.3f s with denotations, %.3f s with identities), at most %.2f"
+                  % (what, ratio, len(rounds), " ".join("%.2f" % x for x in rounds), least["denotations"], least["identities"], a.bound))
             if ratio > a.bound:
                 print("CONSTCOST FAIL %s: a denotation costs %.2f times what an identity costs (at most %.2f)" % (what, ratio, a.bound)); bad += 1
     limited.report_flakes()

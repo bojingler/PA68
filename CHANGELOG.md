@@ -7,7 +7,13 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-05
 
-- **X184c**: the end of a session's standard input is the session's normal end and revokes the modules it elaborated,
+- **X185**: the checks that bound a time judge the ratio of the runs of one round, its median over the rounds, as
+  `listcost` does since X182 (`doc/validation.md`): `constcost`, `blankcost`, `piccost`, `watchcost`, `vecsitescost`,
+  `mapcost`, `startcost`, `rowpass` and `schedscale` compared least times taken at other moments, which a validation's
+  lanes moved apart (`constcost` 1.43 under load against 1.25). Their programs, targets and bounds stay (`startcost`'s is
+  3 times by the median where it was 3.5 by the least times); each still fails on the cost its docstring names, put back
+  into a copy.
+- **X184c** `faa90f6`: the end of a session's standard input is the session's normal end and revokes the modules it elaborated,
   newest first, as a particular program's end revokes what it invoked: the postludes of the modules given to it and of
   those found for its inputs never ran on either engine. `GOTO stop`, `GOTO fin` and a failure end only their input; a
   postlude that fails at the end is told as an input's failure is. And the interpreting session elaborates the modules
@@ -15,14 +21,14 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   where their elaboration does not complete, the session does not begin. A `GOTO fin` in a postlude at the end goes on
   with the postludes left, as a program's does. An input with a `POSTLUDE`, which would be the postlude of the module
   the session makes of it, is refused (`E-MOD-22`).
-- **X184b**: an input of a session that is an access clause is shown by what its enclosed clause yields, also where it
+- **X184b** `1b3f017`: an input of a session that is an access clause is shown by what its enclosed clause yields, also where it
   applies a mode the module reveals (`ACCESS M (whole (UPB LOC R, 0))` was shown by no session engine) or an operator an
   earlier input declared; an access clause or a closed clause that yields a routine is shown by its mode, one whose last
   unit is an assignation not at all, as the assignation alone is not. The session read its inputs as the last unit of a
   program, under the dialect switches, where it compiles them as PA/68 text: under `--gnu` `MRow` was two words to its
   test of one unit, and `PRow` opened a pragmat to its reader, so that the input never ended. It reads them as it
   compiles them now.
-- **X184a**: an input of a session that does not run to its end (it fails, or a stop or a fin ends it) after its own
+- **X184a** `02ec8a3`: an input of a session that does not run to its end (it fails, or a stop or a fin ends it) after its own
   module began leaves what it did, on both session engines: a routine (an operator's, a format, an event routine, a
   routine of a module found for it) that it stored into an earlier declaration keeps working with its code, its frame
   and its checks, a jump to a label of its prelude is `F-scope`, and the modules found for it are not elaborated again;

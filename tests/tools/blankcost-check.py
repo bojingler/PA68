@@ -6,11 +6,12 @@ with a call of its storage routine for every element: the cost hunt of 2026-11-2
 row of 4096 characters at every turn 6.2 times slower for it.  Since X170d an element without rows inside is made once
 and copied over the rest.  A program compiled natively (--nc: pa68nc with its prelude) times, the least of five turns
 of 2000 rows each, making a local row of 4096 integers (only cleared), of 4096 characters and of 4096 structures of an
-integer and a character; it runs three times, and the least times are compared.  A row of characters may take at most
+integer and a character; it runs three times, the ratios are formed within a run and their medians over the runs are
+compared (X185: the least time of each kind over the runs may come from different runs).  A row of characters may take at most
 CHARS times a row of integers, a row of the structures at most CELLS times: the build before X170d took
 51 and 169 times, X170d 1.35 and 4.9, so the build before fails both.
 --table prints the ratios and passes."""
-import argparse, os, re, shutil, sys, tempfile
+import argparse, os, re, shutil, statistics, sys, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from limited import run_limited
 
@@ -37,16 +38,19 @@ def main():
         src = os.path.join(d, "blank.a68"); open(src, "w").write(PROGRAM); exe = os.path.join(d, "blank")
         r = run_limited(a.nc.split() + [src, "-o", exe], 600)   # from the working directory: --nc may name files relatively
         if r.returncode != 0: print("BLANKCOST FAIL the program does not compile: " + r.stderr[-400:]); return 1
-        times = {}
+        times = {}; ratios = {"chars": [], "cells": []}
         for _ in range(3):
             r = run_limited([exe], 300, cwd=d)
             m = re.match(r"ints (\d+) chars (\d+) cells (\d+) ", r.stdout)
             if r.returncode != 0 or not m: print("BLANKCOST FAIL the program: %s %s" % (r.returncode, (r.stdout + r.stderr)[-300:])); return 1
-            for k, v in zip(("ints", "chars", "cells"), map(int, m.groups())): times[k] = min(times.get(k, v), v)
+            run = dict(zip(("ints", "chars", "cells"), map(int, m.groups())))
+            for k, v in run.items(): times[k] = min(times.get(k, v), v)
+            for k in ratios: ratios[k].append(run[k] / max(run["ints"], 1))
         bad = 0
         for k, bound in (("chars", CHARS), ("cells", CELLS)):
-            ratio = times[k] / times["ints"]
-            print("blankcost: a row of 4096 %-5s %8.3f ms, %.2f times a row of integers (%.3f ms; bound %.2f)" % (k, times[k] / 1e6, ratio, times["ints"] / 1e6, bound))
+            ratio = statistics.median(ratios[k])
+            print("blankcost: a row of 4096 %-5s %8.3f ms at the least, %.2f times a row of integers, the median of %d runs (%s; integers %.3f ms; bound %.2f)"
+                  % (k, times[k] / 1e6, ratio, len(ratios[k]), " ".join("%.2f" % x for x in ratios[k]), times["ints"] / 1e6, bound))
             if ratio > bound and not a.table: bad += 1; print("BLANKCOST FAIL a row of %s takes %.2f times a row of integers, more than %.2f" % (k, ratio, bound))
         print("blankcost: %d failures" % bad)
         return 1 if bad else 0

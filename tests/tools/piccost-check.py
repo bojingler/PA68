@@ -17,8 +17,10 @@ format given once (the build before X127 took 3.5 times, X127 1.03), 1.8 for the
 is compared where it is begun, and hashed where it is not the one the state had), 1.6 for the two hundred in turn
 (X127 1.14; a text not found behind others in its chain is kept again and read again at every turn, 2.4 times; the
 build before X127 took 1.01, as it read every picture again in both programs).  Both are compiled natively (--nc:
-pa68nc with its prelude), each runs N (3) times in turns, and the least processor times are compared."""
-import argparse, os, sys, tempfile
+pa68nc with its prelude) and run in N (3) rounds, one after the other in a round (the order turned every round); the
+ratio of the processor times of a round is formed and its median over the rounds is bounded (X185: the least time of
+either program, taken at other moments, moves with the load beside the check where the ratio of a round does not)."""
+import argparse, os, statistics, sys, tempfile
 import limited
 from limited import run_limited
 
@@ -68,17 +70,20 @@ def main():
                     print("PICCOST FAIL %s: the %s program is not compiled (status %s)\n%s" % (what, name, r.returncode, r.stderr[-400:])); bad += 1; break
                 exes[name] = exe
             if len(exes) < 2: continue
-            least = {}; wrong = None
-            for _ in range(a.runs):
-                for name in ("short", "long"):
+            least = {}; wrong = None; rounds = []
+            for j in range(a.runs):
+                took = {}
+                for name in (("short", "long") if j % 2 == 0 else ("long", "short")):
                     spent = os.path.join(tmp, "spent")
                     r = run_limited([sys.executable, os.path.abspath(__file__), "--time", spent, exes[name]], 120, env=env, cwd=tmp)
                     if r.returncode != 0 or r.stdout != want:
                         wrong = "the %s program: status %s, the output is %s" % (name, r.returncode, "right" if r.stdout == want else "wrong")
-                    else: least[name] = min(least.get(name, 1e9), float(open(spent).read()))
+                    else: took[name] = float(open(spent).read()); least[name] = min(least.get(name, 1e9), took[name])
+                if len(took) == 2: rounds.append(took["long"] / max(took["short"], 1e-6))
             if wrong: print("PICCOST FAIL %s: %s" % (what, wrong)); bad += 1; continue
-            ratio = least["long"] / least["short"]
-            print("piccost: %s: %.3f s under the short picture, %.3f s under the long one, %.2f times (at most %.2f)" % (what, least["short"], least["long"], ratio, bound))
+            ratio = statistics.median(rounds)
+            print("piccost: %s: %.2f times, the median of %d rounds (%s; the least times %.3f s under the short picture, %.3f s under the long one), at most %.2f"
+                  % (what, ratio, len(rounds), " ".join("%.2f" % x for x in rounds), least["short"], least["long"], bound))
             if ratio > bound:
                 print("PICCOST FAIL %s: the text of a picture is read again for every value (%.2f times, at most %.2f)" % (what, ratio, bound)); bad += 1
     sys.exit(1 if bad else 0)

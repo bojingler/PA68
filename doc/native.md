@@ -1464,8 +1464,9 @@ come). The bytes between what was asked for and a block's capacity are not promi
   arenas); rows of names made first and filled later (29 100 page faults; 37 800 left as the system gave them, 25
   800 before); and the largest resident set of six shapes of free storage in pieces (`tests/native/pieces.c`, linked
   with the system layer: the collector as first built is beyond all six bounds, the build before X97 beyond four).
-  `tests/tools/startcost-check.py` bounds a start at 220 page faults above a C program's and at 3.5 times its least
-  time; the build before fails all twelve bounds.
+  `tests/tools/startcost-check.py` bounds a start at 220 page faults above a C program's and at 3 times the C
+  program's start of the same turn (the median over the turns, since X185: 2.0 to 2.4; until then 3.5 times by the least
+  times); the build before fails all twelve bounds.
 - `plan/scratch/x97/defects_x97.py` plants 79 defects in copies of the system layer, each run against these checks:
   76 are caught (75 by the unit test, 33 by a run), every "not cleared when taken again" and every "taken for zero
   pages where the system did not take it" among them by a run under the stress mode (`tests/gc/reused.a68`,

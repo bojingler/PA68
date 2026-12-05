@@ -18,11 +18,13 @@ sched-check refuses it.
 
 For each the scheduler's own count of its work (PA68_VEC_VERBOSE=1: "scheduler: ... steps N"), per offer (per row for
 manyunits), may grow from the smaller size to the larger by at most STEP_LOG times the ratio of their logarithms (a
-treap's depth grows so; the scheduler before the review grew by the ratio of the sizes, linear work an item), and the wall time with the scheduler, the least of three, may exceed
-the driver alone's (PA68_VEC_TUNE=plan=driver: nothing of the scheduler runs) by at most TIME_FACTOR plus TIME_SLACK
-seconds at the larger size.  The count is exact and judges the growth; the time is a coarse guard (load moves it).  Under
+treap's depth grows so; the scheduler before the review grew by the ratio of the sizes, linear work an item), and the wall time with the scheduler
+may exceed TIME_FACTOR times the driver alone's (PA68_VEC_TUNE=plan=driver: nothing of the scheduler runs) by at most
+TIME_SLACK seconds at the larger size: the two run one after the other in each of three rounds (the order turned every
+round), and the median over the rounds of the excess of a round is bounded (X185: the least of three of either, taken at
+other moments, moved with the load beside the check).  The count is exact and judges the growth; the time is a coarse guard (load moves it).  Under
 plan=driver the count must be nothing at all (the layer calls nothing of the scheduler there: the review's F10)."""
-import argparse, math, os, re, shutil, sys, tempfile, time
+import argparse, math, os, re, shutil, statistics, sys, tempfile, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from limited import run_limited
 
@@ -73,15 +75,22 @@ def main():
     a = ap.parse_args()
     s0 = os.path.abspath(a.build); rec = os.path.abspath(os.path.join(a.records, "sched_big.rec"))
     scratch = tempfile.mkdtemp(prefix="schedscale.", dir=os.environ.get("TMPDIR")); bad = []
-    def run(exe, mem, tune):
+    def once(exe, mem, tune):
         env = {k: v for k, v in os.environ.items() if not k.startswith("PA68_")}
         env.update({"PA68_VEC": "sim:" + rec, "PA68_VEC_TUNE": "attach=wait,offload=" + tune, "PA68_VEC_CACHE": "off", "PA68_VEC_VERBOSE": "1",
                     "PA68_VEC_MEMORY": mem, "PA68_DEVICES": os.path.join(s0, "pa68devices")})
-        best = None; p = None
-        for _ in range(3):
-            t0 = time.monotonic(); p = run_limited([exe], 300, env=env, cwd=scratch); t = time.monotonic() - t0
-            best = t if best is None or t < best else best
-        return p, best
+        t0 = time.monotonic(); p = run_limited([exe], 300, env=env, cwd=scratch); return p, time.monotonic() - t0
+    def rounds_of(exe, mem):
+        """three rounds of a run with the scheduler and one with the driver alone, the order turned every round: the last
+        runs of either, the medians of their times, the median of the rounds' excess over TIME_FACTOR times the driver's"""
+        ts, tds, excess = [], [], []
+        for j in range(3):
+            for tune in (("always", "always,plan=driver") if j % 2 == 0 else ("always,plan=driver", "always")):
+                q, t = once(exe, mem, tune)
+                if tune == "always": p = q; ts.append(t)
+                else: pd = q; tds.append(t)
+            excess.append(ts[-1] - TIME_FACTOR * tds[-1])
+        return p, pd, statistics.median(ts), statistics.median(tds), statistics.median(excess)
     for shape, (sizes, mem, text) in SHAPES.items():
         text = text or SHAPES["evictsort"][2]
         per = []
@@ -91,8 +100,7 @@ def main():
             c = run_limited([os.path.join(s0, "pa68nc"), src, "-o", exe], 300, cwd=scratch)
             if c.returncode: bad.append("%s %d: the compilation failed: %s" % (shape, n, c.stderr[-300:])); continue
             m = mem or "%dK" % (n * 4 + 64)   # (evictsort: a budget the rows fill: every plan evicts)
-            p, t = run(exe, m, "always")
-            q, td = run(exe, m, "always,plan=driver")
+            p, q, t, td, over = rounds_of(exe, m)
             if p.returncode or q.returncode: bad.append("%s %d: status %d, the driver alone %d" % (shape, n, p.returncode, q.returncode)); continue
             if p.stdout != q.stdout: bad.append("%s %d: the scheduler printed %r, the driver alone %r" % (shape, n, p.stdout[:60], q.stdout[:60])); continue
             st = re.search(r"scheduler: units \d+ \(at most \d+\), listed at most (\d+), steps (\d+)", p.stderr)
@@ -104,8 +112,9 @@ def main():
                 bad.append("%s %d: under plan=driver the scheduler worked: %r" % (shape, n, (re.search(r"scheduler: [^\n]*", q.stderr) or re.search("", "")).group(0)))
             if shape in ("fewunits", "results") and int(st.group(1)) > 4:   # (F11, N1: a result at home is in no list)
                 bad.append("%s %d: %s units listed at most, the row and a result or two expected" % (shape, n, st.group(1)))
-            print("schedscale: %-9s %6d  %8.1f steps a %s; %.3f s, the driver alone %.3f s" % (shape, n, per[-1], "row" if shape == "manyunits" else "offer", t, td))
-            if n == sizes[-1] and t > TIME_FACTOR * td + TIME_SLACK: bad.append("%s %d: %.3f s against the driver alone's %.3f s" % (shape, n, t, td))
+            print("schedscale: %-9s %6d  %8.1f steps a %s; %.3f s, the driver alone %.3f s (medians of 3 rounds; the excess over %.1f times the driver's %.3f s)"
+                  % (shape, n, per[-1], "row" if shape == "manyunits" else "offer", t, td, TIME_FACTOR, over))
+            if n == sizes[-1] and over > TIME_SLACK: bad.append("%s %d: %.3f s against the driver alone's %.3f s, an excess of %.3f s over %.1f times it (the median of 3 rounds; at most %.2f s)" % (shape, n, t, td, over, TIME_FACTOR, TIME_SLACK))
         allowed = STEP_LOG * math.log2(sizes[1]) / math.log2(sizes[0])
         if len(per) == 2 and per[1] > allowed * per[0]:
             bad.append("%s: %.1f steps an item at %d, %.1f at %d: more than %.2f times" % (shape, per[0], sizes[0], per[1], sizes[1], allowed))

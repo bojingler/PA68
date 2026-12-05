@@ -21,8 +21,9 @@
 3. Whose the storage is, asked without a lock (tests/ffi/padworkers.a68).  A name of the heap is asked for, a name
    of a local variable is not; the bodies of a parallel loop call a C function with the one and with the other.
    At 1, 4, 16 and 64 workers the loop with the heap's name takes at most FACTOR times the loop with the
-   variable's, by the least of five turns each (asked of the loader, which has one lock for every thread, it took
-   three times as long with one worker and sixty times from four on).
+   variable's, by the median over five turns of the ratio of the two loops of a turn (X185: the least of either over the
+   turns may come from another moment; asked of the loader, which has one lock for every thread, it took three times as
+   long with one worker and sixty times from four on).
 4. The copies of row values are given back (X139, X153; tests/ffi/rowcopies.a68).  A row value whose elements are not
    the program's own (a string denotation) is handed over as a copy, freed behind the call, and behind the bracket
    of a call marked BLOCKING, whose copies are made before it: two hundred thousand calls with a denotation of 500
@@ -33,7 +34,7 @@ program, so the engines are the two compilers.
 Usage: rowpass-check.py --compile "COMMAND ..." [--compile "COMMAND ..."]... [--text "COMMAND ..."] [--tree DIR] [--show]
 (--compile: the commands that compile a program, pa68nc and pa68cc with the prelude and -L; --text: pa68c --native
 with the prelude; the test library is found at run time through LD_LIBRARY_PATH)"""
-import argparse, os, re, resource, sys, tempfile
+import argparse, os, re, resource, statistics, sys, tempfile
 import cost
 from limited import run_limited
 
@@ -98,10 +99,12 @@ def main():
                 if r.returncode != 0 or len(turns) != 5:
                     bad += 1; print("ROWPASS FAIL: padworkers.a68 at %d workers: status %s, %d turns\n%s" % (workers, r.returncode, len(turns), r.stderr[:300])); continue
                 heap, variable = min(t[0] for t in turns), min(t[1] for t in turns)
-                if a.show: print("  %s, %d workers: the heap's name %.2f ns a call, a variable's %.2f" % (" ".join(command.split()[:2]), workers, heap / 4000000, variable / 4000000))
-                if heap > FACTOR * variable:
-                    bad += 1; print("ROWPASS FAIL: at %d workers a call with a name of the heap takes %.2f ns and one with a variable's %.2f: more than %d times (is a lock taken to ask whose the storage is?)"
-                                    % (workers, heap / 4000000, variable / 4000000, FACTOR))
+                ratio = statistics.median(t[0] / max(t[1], 1) for t in turns)
+                if a.show: print("  %s, %d workers: the heap's name %.2f times a variable's, the median of %d turns (at the least %.2f ns a call and %.2f)"
+                                 % (" ".join(command.split()[:2]), workers, ratio, len(turns), heap / 4000000, variable / 4000000))
+                if ratio > FACTOR:
+                    bad += 1; print("ROWPASS FAIL: at %d workers a call with a name of the heap takes %.2f times one with a variable's, the median of %d turns (at the least %.2f ns and %.2f): more than %d times (is a lock taken to ask whose the storage is?)"
+                                    % (workers, ratio, len(turns), heap / 4000000, variable / 4000000, FACTOR))
     print("rowpass: %d runs (the pass over a row behind a name and its way out, counted and bounded; the copies given back; the frames of such calls; whose the storage is at 1 to 64 workers), %d wrong or beyond a bound" % (runs, bad))
     sys.exit(1 if bad else 0)
 

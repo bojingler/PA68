@@ -12,8 +12,10 @@ level, 8000 levels deep in the first program and 32000 in the second: the second
 pair 300000 values are written under the format of the deepest level of a recursion, 20 levels deep in the first
 program and 20000 in the second (every value asks whether the routine's environ lives): at most 1.6 times as long
 (the build before 1.1, the first form 9 to 11, X132 1.1).  Both are compiled natively (--nc: pa68nc with its prelude),
-each runs N (3) times in turns, and the least processor times are compared."""
-import argparse, os, sys, tempfile
+each runs in N (3) rounds, one after the other in a round (the order turned every round); the ratio of the processor
+times of a round is formed and its median over the rounds is bounded (X185: the least time of either program, taken at
+other moments, moves with the load beside the check where the ratio of a round does not)."""
+import argparse, os, statistics, sys, tempfile
 import limited
 from limited import run_limited
 
@@ -72,18 +74,21 @@ def main():
                     print("WATCHCOST FAIL %s: the %s program is not compiled (status %s)\n%s" % (what, name, r.returncode, r.stderr[-400:])); bad += 1; break
                 exes[name] = exe
             if len(exes) < 2: continue
-            least = {}; wrong = None
+            least = {}; wrong = None; rounds = []
             want = {"short": want_short, "long": want_long}
-            for _ in range(a.runs):
-                for name in ("short", "long"):
+            for j in range(a.runs):
+                took = {}
+                for name in (("short", "long") if j % 2 == 0 else ("long", "short")):
                     spent = os.path.join(tmp, "spent")
                     r = run_limited([sys.executable, os.path.abspath(__file__), "--time", spent, exes[name]], 300, env=env, cwd=tmp)
                     if r.returncode != 0 or r.stdout != want[name]:
                         wrong = "the %s program: status %s, the output is %s" % (name, r.returncode, "right" if r.stdout == want[name] else "wrong: %r" % r.stdout[:80])
-                    else: least[name] = min(least.get(name, 1e9), float(open(spent).read()))
+                    else: took[name] = float(open(spent).read()); least[name] = min(least.get(name, 1e9), took[name])
+                if len(took) == 2: rounds.append(took["long"] / max(took["short"], 1e-6))
             if wrong: print("WATCHCOST FAIL %s: %s" % (what, wrong)); bad += 1; continue
-            ratio = least["long"] / least["short"]
-            print("watchcost: %s: %.3f s and %.3f s, %.2f times (at most %.2f)" % (what, least["short"], least["long"], ratio, bound))
+            ratio = statistics.median(rounds)
+            print("watchcost: %s: %.2f times, the median of %d rounds (%s; the least times %.3f s and %.3f s), at most %.2f"
+                  % (what, ratio, len(rounds), " ".join("%.2f" % x for x in rounds), least["short"], least["long"], bound))
             if ratio > bound:
                 print("WATCHCOST FAIL %s: the registry of watched frames is scanned whole (%.2f times, at most %.2f)" % (what, ratio, bound)); bad += 1
     sys.exit(1 if bad else 0)

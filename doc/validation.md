@@ -312,6 +312,19 @@ How the checks themselves behave (the rules a new check keeps, 2026-11-11):
   the bound applied to their medians: a baseline measured once at the start had read twice its time under a
   validation's lanes and failed two runs that passed alone. Release 0.3.0's build (before X173) fails all eight shapes
   so too, with ratios of 9.1 to 12.0; main's reads 4.0 to 4.6.
+- A check that bounds a time compares runs that see one load. Since X185 every such check of the tree forms its figure
+  within a round (the runs it compares one after the other, the order turned every round where there are two
+  programs) and bounds the median of that figure over the rounds: `constcost`, `blankcost` (the ratios of one run of
+  its program), `piccost`, `watchcost`, `vecsitescost`, `mapcost` (the setup's time of the round taken off),
+  `startcost` (a start against the C program's start of the same turn), `rowpass` (the turns of one run) and
+  `schedscale` (the excess of a round over three times the driver's time), as `listcost` (X182), `lookupcost` (X180),
+  `readycost` and `simdcost` did before. The least time of either side, taken at other moments, moved with a
+  validation's lanes beside the check and not the other: `constcost` read 1.43 against its bound of 1.25 under load
+  and 0.99 to 1.09 alone. Page faults, resident sets and counts are not times and stay as they are. Not changed:
+  `septime` (on demand under the heavy lock; its rule is the least over a grid of placements, pinned to a processor on
+  purpose), the time limits of `realcost`, `putcost` and `getcost`, and `sessionwait`'s processor time of two sessions.
+  `plan/scratch/x185/defects_x185.py` puts the cost each of them names back into a copy and shows that both forms fail
+  (`vecsites_old.sh` runs `vecsitescost` against the build its docstring names).
 - The checks run under that limit, and a user's shell gives 8 MiB: what holds under the first says nothing about
   the second. The compiled session, the second line the README shows a reader, ended with `the stack is
   exhausted` before its first input from the day its prelude needed more than 8 MiB (64 MiB when the owner
