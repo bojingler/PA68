@@ -1261,6 +1261,11 @@ check-vec: runtime $(S0)/pa68run $(S0)/pa68i $(RT)/fake/opencl/libOpenCL.so.1 $(
 # in it natively and in copies through C, the injections, a lost device; one device reached through both libraries; and
 # the collector's managed domain (the double's managed memory is the host's) under stress and poison at 1 and 4 workers
 > python3 tests/tools/vecdriver-check.py --build $(S0) --library cuda --fake $(RT)/fake/cuda --jobs 8
+# (X176e) the double's managed memory against what the 4090 was measured to do (doc/vec.md, "The CUDA backend")
+> $(CC) $(PA68_RT_CFLAGS) -I rt/c tests/native/fakecuda_test.c $(RT)/pa68vec_cuda.o $(RT)/pa68vec_opencl.o $(RT)/pa68vec_kernels.o $(RT)/pa68vecverify.o \
+>   $(RT)/pa68vec_sim.o $(RT)/pa68vecrec.o $(RT)/pa68simd.o $(RT)/pa68platform.o $(RT)/libpa68sys.a -lpthread -ldl -lm -o $(RT)/fakecuda_test
+> LD_LIBRARY_PATH=$(RT)/fake/cuda PA68_VEC_CACHE=off $(RT)/fakecuda_test
+> LD_LIBRARY_PATH=$(RT)/fake/cuda PA68_VEC_CACHE=off PA68_FAKE_DRIVER=advise:2 $(RT)/fakecuda_test
 > python3 tests/tools/vecdriver-check.py --build $(S0) --library both --fake $(RT)/fake/opencl:$(RT)/fake/cuda --jobs 8
 > for w in 1 4; do LD_LIBRARY_PATH=$(RT)/fake/cuda PA68_WORKERS=$$w PA68_GC=stress,poison PA68_VEC=cuda PA68_VEC_MEMORY=2M \
 >   PA68_VEC_TUNE=attach=wait,min_shared=0 PA68_VEC_CACHE=off PA68_DEVICES=$(S0)/pa68devices python3 tests/tools/run-check.py --engine $(S0)/pa68nrun \

@@ -37,11 +37,26 @@
      slow_ecc:K       the K-th kernel runs 1.5 s and fails with CUDA_ERROR_ECC_UNCORRECTABLE
      late:K           the K-th kernel never ends (what is queued behind it neither; whatever waits for its stream never returns)
      arith            a binary64 quotient is one unit in the last place off for every eighth element
+     advise:K         cuMemAdvise refuses (CUDA_ERROR_NOT_SUPPORTED)
+   (X176e) Managed memory as the 4090 keeps it (doc/vec.md, "The CUDA backend"): a managed block is a shared memory object
+   seen twice, the program's view (the address handed out) and the device's (where the kernels read and write).  A granule
+   of 64 KiB the device takes (a prefetch to it, a kernel's operand) leaves the program's page table (MADV_DONTNEED: the
+   data stays in the object, and the host's next touch maps it again, as the driver's fault brings a page home); with
+   read-mostly advice a device's read makes a read copy (the granule stays mapped); a prefetch home maps the pages and keeps
+   a read copy (measured); the withdrawal of read-mostly drops the copies, the host keeping its own; a device write
+   collapses a copy to the device; a host's touch of one page brings the whole granule home (measured: the truth takes a
+   granule of which the host maps a page for at home).  Not modelled: the driver's faults that take the dense part of a
+   2 MiB block along, and under read-mostly copies a device write that collapses only the page written (the 4090 then
+   splits the granule between the sides: X176e's review, F3; here the device takes the whole granule).
+   pa68fake_cuda_truth says per granule whether the device holds it (for tests/native/fakecuda_test.c);
+   every range of cuMemAdvise must lie in a managed block (STRICT).
    Built with -DPA68_FAKE_OLD it has only the older names of the entries of CUDA 11.0 to 12.2 (cuDeviceGetUuid,
    cuDevicePrimaryCtxRelease, no cuMemPrefetchAsync_v2); with -DPA68_FAKE_ANCIENT no cuDeviceGetUuid at all. */
 #define _GNU_SOURCE
+#include <fcntl.h>
 #include <math.h>
 #include <pthread.h>
+#include <sys/mman.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -58,9 +73,9 @@ static pthread_cond_t idle_cv = PTHREAD_COND_INITIALIZER;   /* broadcast wheneve
 #define LOCK pthread_mutex_lock(&mu)
 #define UNLOCK pthread_mutex_unlock(&mu)
 
-static int ready; static long at_alloc = -1, at_launch = -1, at_sticky = -1, at_ecc = -1, at_late = -1, at_slow = -1, alloc_first = -1, launch_first = -1;
+static int ready; static long at_alloc = -1, at_launch = -1, at_sticky = -1, at_ecc = -1, at_late = -1, at_slow = -1, alloc_first = -1, launch_first = -1, at_advise = -1;
 static int no_device, no_managed, ptx_fail, arith;
-static long n_alloc, n_alloc_dev, n_launch, n_kernel;
+static long n_alloc, n_alloc_dev, n_launch, n_kernel, n_advise;
 static CUresult sticky;   /* an error of the context: every call answers it from then on */
 static CUresult pending;  /* an error of a kernel that has failed: the next event run behind it says it, then everything */
 static void read_env(void) {
@@ -76,6 +91,7 @@ static void read_env(void) {
     else if (!strcmp(w, "alloc")) at_alloc = k; else if (!strcmp(w, "launch")) at_launch = k; else if (!strcmp(w, "sticky")) at_sticky = k;
     else if (!strcmp(w, "ecc")) at_ecc = k; else if (!strcmp(w, "late")) at_late = k; else if (!strcmp(w, "slow_ecc")) at_slow = k;
     else if (!strcmp(w, "alloc_first")) alloc_first = k; else if (!strcmp(w, "launch_first")) launch_first = k;
+    else if (!strcmp(w, "advise")) at_advise = k;
   }
 }
 static int hit(long at, long count) { return at == 0 || (at > 0 && at == count); }
@@ -109,6 +125,70 @@ static int lies_in(uintptr_t p, size_t n, int kinds) {
 }
 static void inside(const char *what, const char *name, int arg, uintptr_t p, size_t n, int kinds) { if (n && !lies_in(p, n, kinds)) violation(what, name, arg, p, n); }
 
+/* ---- (X176e) managed memory: two views of a shared memory object, a byte a granule of its state ---- */
+#define GRAN ((uintptr_t)64 << 10)
+typedef struct { uintptr_t prog; char *dev; size_t n; int fd; uint8_t *rm, *dup, *took; } mblk;   /* took: the device took it once */
+static mblk **mblks; static size_t nmblks, capmblks;
+static mblk *mblk_of(uintptr_t p) { for (size_t i = 0; i < nmblks; i++) if (p >= mblks[i]->prog && p < mblks[i]->prog + mblks[i]->n) return mblks[i]; return NULL; }   /* (under LOCK) */
+static void *managed_new(size_t bytes) {   /* (under no lock) the program's view at 2 MiB, fresh (no page mapped, zero) */
+  size_t align = (size_t)2 << 20, n = (bytes + 4095) & ~(size_t)4095;
+  int fd = memfd_create("fakecuda", MFD_CLOEXEC);
+  if (fd < 0 || ftruncate(fd, (off_t)n) != 0) { if (fd >= 0) close(fd); return NULL; }
+  char *res = mmap(NULL, n + align, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
+  if (res == MAP_FAILED) { close(fd); return NULL; }
+  char *at = (char *)(((uintptr_t)res + align - 1) & ~(uintptr_t)(align - 1));
+  if (at > res) munmap(res, (size_t)(at - res));
+  if (at + n < res + n + align) munmap(at + n, (size_t)(res + n + align - (at + n)));
+  char *prog = mmap(at, n, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_FIXED, fd, 0), *dev = mmap(NULL, n, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+  mblk *m = calloc(1, sizeof *m); size_t ng = (n + GRAN - 1) / GRAN;
+  if (prog == MAP_FAILED || dev == MAP_FAILED || !m || !(m->rm = calloc(ng, 1)) || !(m->dup = calloc(ng, 1)) || !(m->took = calloc(ng, 1))) abort();
+  m->prog = (uintptr_t)prog; m->dev = dev; m->n = n; m->fd = fd;
+  LOCK;
+  if (nmblks == capmblks) { capmblks = capmblks ? 2 * capmblks : 64; mblks = realloc(mblks, capmblks * sizeof *mblks); if (!mblks) abort(); }
+  mblks[nmblks++] = m;
+  UNLOCK;
+  return prog;
+}
+static int managed_free(void *p) {   /* (under LOCK) */
+  for (size_t i = 0; i < nmblks; i++) if (mblks[i]->prog == (uintptr_t)p) {
+    mblk *m = mblks[i]; mblks[i] = mblks[--nmblks];
+    munmap((void *)m->prog, m->n); munmap(m->dev, m->n); close(m->fd); free(m->rm); free(m->dup); free(m->took); free(m);
+    return 1;
+  }
+  return 0;
+}
+/* [p, p + n) taken by the device (under LOCK): a granule leaves the program's page table, or (read with read-mostly advice) is copied */
+static void device_takes(uintptr_t p, size_t n, int writes) {
+  mblk *m = n ? mblk_of(p) : NULL; if (!m) return;
+  for (uintptr_t g = (p - m->prog) / GRAN; g * GRAN < p + n - m->prog && g * GRAN < m->n; g++) {
+    if (m->rm[g] && !writes) { m->dup[g] = 1; continue; }
+    m->dup[g] = 0; m->took[g] = 1;
+    madvise((void *)(m->prog + g * GRAN), m->n - g * GRAN < GRAN ? m->n - g * GRAN : GRAN, MADV_DONTNEED);
+  }
+}
+static void host_takes(uintptr_t p, size_t n) {   /* (no lock) a prefetch home: the pages mapped again (a read copy stays: measured) */
+  for (uintptr_t q = p & ~(uintptr_t)4095; q < p + n; q += 4096) { volatile char c = *(volatile char *)q; (void)c; }
+}
+static uintptr_t device_view(uintptr_t p) { mblk *m = mblk_of(p); return m ? (uintptr_t)m->dev + (p - m->prog) : p; }   /* (under LOCK) */
+static int pm_fd = -2;
+static int any_mapped(uintptr_t q, size_t len) {
+  if (pm_fd == -2) pm_fd = open("/proc/self/pagemap", O_RDONLY | O_CLOEXEC);
+  size_t np = (len + 4095) / 4096; uint64_t e[16];
+  if (pm_fd < 0 || np > 16 || pread(pm_fd, e, np * 8, (off_t)((q >> 12) * 8)) != (ssize_t)(np * 8)) return 0;
+  for (size_t i = 0; i < np; i++) if (e[i] >> 63) return 1;
+  return 0;
+}
+/* (for the tests) a byte a granule of [p, p + n) of a managed block: 1 where the device holds it (a read copy, or taken and not
+   mapped by the host since); -1 where the range is no managed block's */
+int pa68fake_cuda_truth(const void *p, size_t n, unsigned char *map) {
+  LOCK; mblk *m = mblk_of((uintptr_t)p);
+  if (!m || (uintptr_t)p + n > m->prog + m->n) { UNLOCK; return -1; }
+  size_t k = 0;
+  for (uintptr_t g = ((uintptr_t)p - m->prog) / GRAN; g * GRAN < (uintptr_t)p + n - m->prog; g++, k++)
+    map[k] = m->dup[g] || (m->took[g] && !any_mapped(m->prog + g * GRAN, GRAN));   /* (a host's touch of a page brings the granule home: measured) */
+  UNLOCK; return 0;
+}
+
 /* ---- the context: a stack a thread ---- */
 static int ctx_obj; static __thread void *cur[16]; static __thread int ncur;
 static int current(void) { return ncur > 0 && cur[ncur - 1] == &ctx_obj; }
@@ -116,7 +196,7 @@ static int current(void) { return ncur > 0 && cur[ncur - 1] == &ctx_obj; }
 
 /* ---- streams, run by threads of their own ---- */
 typedef struct event { long gen, done_gen; CUresult err; } event;
-enum { OP_KERNEL, OP_RECORD, OP_COPY, OP_WAIT };
+enum { OP_KERNEL, OP_RECORD, OP_COPY, OP_WAIT, OP_PREFETCH };
 typedef struct function function;
 typedef struct op {
   struct op *next; int kind;
@@ -131,6 +211,9 @@ static int any_busy(void) { for (int i = 0; i < nstreams; i++) if (streams[i] &&
 static int stream_busy(stream *s) { return s->head || s->busy; }
 static void wait_all_idle(void) { while (any_busy()) pthread_cond_wait(&idle_cv, &mu); }   /* (under LOCK) */
 static void execute(function *f, void **args);
+static int operands(const char *n, const uint64_t *v, uintptr_t *p, size_t *len, int *writes);
+static int pointer_args(const char *n, int *idx);
+static const char *fname(const function *f);
 static void *run_stream(void *x) {
   stream *s = x;
   LOCK;
@@ -144,13 +227,23 @@ static void *run_stream(void *x) {
       if (o->fate == FATE_STICKY) pending = LAUNCH_FAILED;
       else if (o->fate == FATE_ECC) pending = ECC;
       else if (o->fate == FATE_SLOW_ECC) { UNLOCK; usleep(1500000); LOCK; pending = ECC; }
-      else if (!sticky && !pending) { void *args[8]; for (int i = 0; i < 8; i++) args[i] = &o->vals[i]; UNLOCK; execute(o->f, args); LOCK; }
+      else if (!sticky && !pending) {
+        /* (X176e) the kernel works in the device's view; behind it the device holds its operands as the driver keeps them */
+        uint64_t dv[8]; void *args[8]; int pi[8], np = pointer_args(fname(o->f), pi);
+        memcpy(dv, o->vals, sizeof dv); for (int i = 0; i < np; i++) dv[pi[i]] = device_view(dv[pi[i]]);
+        for (int i = 0; i < 8; i++) args[i] = &dv[i];
+        UNLOCK; execute(o->f, args); LOCK;
+        uintptr_t op_p[4]; size_t op_n[4]; int op_w[4], no = operands(fname(o->f), o->vals, op_p, op_n, op_w);
+        for (int i = 0; i < no; i++) device_takes(op_p[i], op_n[i], op_w[i]);
+      }
     } else if (o->kind == OP_RECORD) {
       if (pending) { o->e->err = pending; sticky = pending; pending = 0; }
       if (o->gen > o->e->done_gen) o->e->done_gen = o->gen;
     } else if (o->kind == OP_COPY) {
       if (!sticky) { UNLOCK; memcpy(o->dst, o->src, o->n); LOCK; }
       free(o->src);
+    } else if (o->kind == OP_PREFETCH) {   /* (X176e) */
+      if (!sticky) { if (o->fate) device_takes((uintptr_t)o->dst, o->n, 0); else { UNLOCK; host_takes((uintptr_t)o->dst, o->n); LOCK; } }
     } else if (o->kind == OP_WAIT) {
       while (o->e->done_gen < o->gen && !o->e->err) pthread_cond_wait(&idle_cv, &mu);
     }
@@ -260,8 +353,10 @@ static CUresult take(CUdeviceptr *p, size_t bytes, size_t align, int kind) {
   if (s) return s;
   if (kind == K_MANAGED && no_managed) return NOT_SUPPORTED;
   if (hit(at_alloc, k) || bytes > ((size_t)4 << 30) || (alloc_first > 0 && kind == K_DEV && kd <= alloc_first)) return OOM;
-  void *q = NULL; if (posix_memalign(&q, align, bytes ? bytes : 8) != 0) return OOM;
-  memset(q, 0, bytes); *p = (CUdeviceptr)(uintptr_t)q;
+  void *q = NULL;
+  if (kind == K_MANAGED) { if (!(q = managed_new(bytes ? bytes : 8))) return OOM; }   /* (X176e: fresh, nothing mapped) */
+  else { if (posix_memalign(&q, align, bytes ? bytes : 8) != 0) return OOM; memset(q, 0, bytes); }
+  *p = (CUdeviceptr)(uintptr_t)q;
   LOCK; reg(q, bytes ? bytes : 8, kind); UNLOCK;
   return OK;
 }
@@ -269,9 +364,10 @@ CUresult cuMemAlloc_v2(CUdeviceptr *p, size_t bytes) { return take(p, bytes, 256
 CUresult cuMemAllocManaged(CUdeviceptr *p, size_t bytes, unsigned f) { (void)f; return take(p, bytes, (size_t)2 << 20, K_MANAGED); }
 static CUresult give(void *p, int kinds) {   /* (measured: a free waits until no stream runs anything) */
   NEEDS_CONTEXT;
-  LOCK; wait_all_idle(); int known = unreg(p, kinds); UNLOCK;
+  LOCK; wait_all_idle(); int known = unreg(p, kinds), shared = known && managed_free(p); UNLOCK;
   if (!known) return INVALID_VALUE;
-  free(p); return OK;
+  if (!shared) free(p);
+  return OK;
 }
 CUresult cuMemFree_v2(CUdeviceptr p) { return give((void *)(uintptr_t)p, K_DEV | K_MANAGED); }
 CUresult cuMemAllocHost_v2(void **p, size_t bytes) { NEEDS_CONTEXT; *p = calloc(1, bytes); if (!*p) return OOM; LOCK; reg(*p, bytes, K_HOST); UNLOCK; return OK; }
@@ -293,9 +389,33 @@ CUresult cuMemcpyDtoH_v2(void *d, CUdeviceptr s, size_t n) {   /* (the legacy st
 }
 #if !defined(PA68_FAKE_OLD)
 CUresult cuMemPrefetchAsync_v2(CUdeviceptr p, size_t n, CUmemLocation l, unsigned f, void *s) {
-  (void)l; (void)f; (void)s; NEEDS_CONTEXT;
-  LOCK; inside("prefetch", "prefetch", 0, (uintptr_t)p, n, K_MANAGED); CUresult r = sticky; UNLOCK; return r;
+  (void)f; NEEDS_CONTEXT;
+  LOCK; inside("prefetch", "prefetch", 0, (uintptr_t)p, n, K_MANAGED); CUresult r = sticky;
+  if (!r) { op *o = calloc(1, sizeof *o); o->kind = OP_PREFETCH; o->dst = (void *)(uintptr_t)p; o->n = n; o->fate = l.type == 1; enqueue(s, o); }   /* (X176e) */
+  UNLOCK; return r;
 }
+#endif
+/* (X176e) read-mostly advice: set, or withdrawn (the device's read copies dropped, the host keeping its own: measured);
+   set on a granule the device holds alone, the device keeps a copy where the host reads it (measured: M8; a host's write
+   would drop it, which the double does not see: it takes every touch for a read); preferred location and accessed-by
+   taken and not modelled (the backend gives neither) */
+static CUresult advise(CUdeviceptr p, size_t n, int advice) {
+  NEEDS_CONTEXT;
+  LOCK; read_env(); inside("advice", "cuMemAdvise", 0, (uintptr_t)p, n, K_MANAGED); CUresult r = sticky; long k = ++n_advise;
+  if (!r && hit(at_advise, k)) r = NOT_SUPPORTED;
+  if (!r && (advice < 1 || advice > 6)) r = INVALID_VALUE;
+  mblk *m = mblk_of((uintptr_t)p);
+  if (!r && m && (advice == 1 || advice == 2))
+    for (uintptr_t g = ((uintptr_t)p - m->prog) / GRAN; g * GRAN < (uintptr_t)p + n - m->prog && g * GRAN < m->n; g++) {
+      if (advice == 1 && !m->rm[g] && m->took[g] && !any_mapped(m->prog + g * GRAN, GRAN)) m->dup[g] = 1;
+      m->rm[g] = advice == 1;
+      if (advice == 2) m->dup[g] = 0;
+    }
+  UNLOCK; return r;
+}
+CUresult cuMemAdvise(CUdeviceptr p, size_t n, int advice, CUdevice d) { (void)d; return advise(p, n, advice); }
+#if !defined(PA68_FAKE_OLD) && !defined(PA68_FAKE_ANCIENT)
+CUresult cuMemAdvise_v2(CUdeviceptr p, size_t n, int advice, CUmemLocation l) { (void)l; return advise(p, n, advice); }
 #endif
 
 /* ---- the kernels, as the host computes them ---- */
@@ -341,6 +461,33 @@ static void check_args(function *f, void **args) {
   } else if (sscanf(n, "pa_rounds_%d", &op) == 1) {
     inside("kernel", n, 0, P(CUdeviceptr, 0), (size_t)P(int64_t, 1) * 8, D);
   }
+}
+/* (X176e) the arguments that are pointers, and the managed operands a kernel reads or writes (by the values at its launch) */
+static const char *fname(const function *f) { return f->name; }
+static int pointer_args(const char *n, int *idx) {
+  int op, k = 0;
+  if (sscanf(n, "pa_real_%d", &op) == 1 || sscanf(n, "pa_int_%d", &op) == 1) { idx[k++] = 0; idx[k++] = 1; idx[k++] = 3; idx[k++] = 7; }
+  else if (!strcmp(n, "pa_widen")) { idx[k++] = 0; idx[k++] = 1; }
+  else if (sscanf(n, "pa_entier_%d", &op) == 1) { idx[k++] = 0; idx[k++] = 1; idx[k++] = 4; }
+  else if (!strcmp(n, "pa_tree_real") || !strcmp(n, "pa_tree_int")) { idx[k++] = 0; idx[k++] = 4; idx[k++] = 7; }
+  else if (sscanf(n, "pa_v32_%d", &op) == 1) { idx[k++] = 0; idx[k++] = 1; idx[k++] = 2; }
+  else if (sscanf(n, "pa_rounds_%d", &op) == 1) idx[k++] = 0;
+  return k;
+}
+static int operands(const char *n, const uint64_t *v, uintptr_t *p, size_t *len, int *writes) {
+  int op, k = 0; int64_t from, to;
+  #define OPND(x, l, w) do { p[k] = (uintptr_t)(x); len[k] = (size_t)(l); writes[k] = (w); k++; } while (0)
+  if (sscanf(n, "pa_real_%d", &op) == 1 || sscanf(n, "pa_int_%d", &op) == 1) {
+    from = (int64_t)v[4]; to = (int64_t)v[5]; if (to <= from) return 0;
+    OPND(v[0] + (uint64_t)from * 8, (to - from) * 8, 0); if (v[1]) OPND(v[1] + (uint64_t)from * 8, (to - from) * 8, 0); OPND(v[3] + (uint64_t)from * 8, (to - from) * 8, 1);
+  } else if (!strcmp(n, "pa_widen") || sscanf(n, "pa_entier_%d", &op) == 1) {
+    from = (int64_t)v[2]; to = (int64_t)v[3]; if (to <= from) return 0;
+    OPND(v[0] + (uint64_t)from * 8, (to - from) * 8, 0); OPND(v[1] + (uint64_t)from * 8, (to - from) * 8, 1);
+  } else if (!strcmp(n, "pa_tree_real") || !strcmp(n, "pa_tree_int")) {
+    OPND(v[0] + v[1] * 8, v[2] * 8, 0); OPND(v[4], (uint32_t)v[5] ? 8 : (size_t)8 << (uint32_t)v[3], 1);
+  }
+  #undef OPND
+  return k;
 }
 static void execute(function *f, void **args) {
   const char *n = f->name; int op = 0;

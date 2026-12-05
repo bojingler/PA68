@@ -7,6 +7,12 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-05
 
+- **X176e**: CUDA's backend gives the scheduler no `where` and no `advise` (`doc/vec.md`, "The CUDA backend"). Measured on
+  the RTX 4090: the driver tells no residency, the host's page table tells one side only, a prefetch home keeps a
+  read-mostly copy where a withdrawal drops it, and under advice a granule is split between the sides; a `where` built on
+  that was wrong under advice and while moves were queued, and cost up to 2.9 times the scheduler without it. The driver
+  double keeps managed memory as the 4090 does (`tests/native/fakecuda_test.c` holds it to the measurements), and the
+  scheduler's programs run on it with `sched-check.py` judging the log.
 - **X177b, X177c**: the scheduler of shared memory for one device (V11; `doc/vec.md`, "The scheduler of shared memory").
   The sim models what it decides against (its own memory, the moves' costs, two engines, advice, where granules lie), and
   the backend interface gets `where` and `advise`. `rt/c/pa68vec_sched.c` places each block of a vector generator by its

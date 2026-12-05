@@ -151,6 +151,7 @@ class Checker:
     # ---- a refresh, from the sim's answers alone ----
     def take_answers(self, dev, a, base, g0, g1):
         """the sim's answers for the granules [g0, g1) of the arena at `base`, asked in chunks: None where the sim refused"""
+        if not self.devs[dev]["where"]: return None   # (X176e) a backend without `where` (CUDA) is asked nothing (ask_where)
         if self.refused: self.refused -= 1; return None
         gs = self.devs[dev]["granule"]; out = []
         while len(out) < g1 - g0:

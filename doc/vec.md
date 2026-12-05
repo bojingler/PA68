@@ -185,7 +185,8 @@ collection gives back at most what was taken since the last one.
 `PA68_VEC_VERBOSE=2` writes every event and decision of the scheduler with its inputs, a line each, to the standard error
 or to `PA68_VEC_LOG`, and the sim writes its own lines there (`pa68 sim:`: its answers to `where`, the advice it took,
 what a loss took); `tests/tools/sched-check.py` makes every decision again by the rules above from the inputs of the log,
-takes every refresh from the sim's answers alone, refuses a read copy believed where the sim's advice is withdrawn and a
+takes every refresh from the sim's answers alone (a backend without `where`, CUDA's, is asked nothing: the belief
+stands), refuses a read copy believed where the sim's advice is withdrawn and a
 withdrawal the scheduler reports that the sim's own line does not show,
 judges the belief at a loss by what the loss took and, at a plan that found no room, against the sim's answers for the
 whole device (a granule believed there that lies at home fills the budget with nothing); it fails where the log decides
@@ -417,7 +418,7 @@ So the collector's clearing and poison (`fill`) is the host's `memset` (a freed 
 left them, for a program's rows and the results it read the host), and a block that a collection frees is not
 discarded (a freed granule is handed out again first, and a discarded one costs a fresh fault at its next first touch
 on either side). Where pages lie is not asked of the driver (`resident` answers 0: that belief is the scheduler's to
-keep). `cuda:copies` takes the device's own memory with copies around each computation (M0), and so does a program
+keep), and the scheduler's entries `where` and `advise` are not given (below). `cuda:copies` takes the device's own memory with copies around each computation (M0), and so does a program
 compiled through C, which has no collector.
 
 The kernels are the OpenCL kernels' twins in PTX for `sm_60` (PTX ISA 6.0, which every driver since CUDA 9 takes; the
@@ -490,6 +491,55 @@ in one library (no binary64, a program or PTX not taken, a verification failed) 
 asked for its facts only where it may be taken, and each library keeps its own facts' file of the device
 (`UUID-LIBRARY.record`; the sim's `UUID.record`), so neither verifies the other's view again at every run.
 
+Why CUDA gives the scheduler no `where` and no `advise` (X176e). The driver does not say where a managed page lies:
+`cuMemRangeGetAttribute` gives the advice in force, the preferred location and the target of the last prefetch, which
+stayed the device after the host's faults had taken half the range home, and the free memory `cuMemGetInfo` reports does
+not follow the pages. What can be told was measured on the 4090 over ranges of 64 MiB (`plan/scratch/x176e/probes`; a
+kernel reading a word a page: 0.035 ms where the range lies on the device, 7.1 ms where it is faulted in from the host):
+
+| | measured |
+|---|---|
+| no advice | a page the host's page table maps (`/proc/self/pagemap`) lies at home and nowhere else, at every step tried; a page it does not map lies on the device, or nowhere yet (fresh memory) |
+| a host's touch of one word of a granule on the device | the whole granule (64 KiB) comes home, its 16 pages mapped |
+| a device's read or write of one word, a prefetch of a granule | exactly that granule moves; a prefetch moves exactly its range |
+| a kernel's faults | take the dense part of their 2 MiB block along, fresh pages too: a read of 4 MiB from granule 37 moved granules 32 to 103 |
+| read-mostly advice, a device's read or a prefetch to the device | the device gets a read copy, the host keeps its pages mapped |
+| read-mostly, a prefetch to the host (R2 of X177's review) | the device's copy stays (a read of it 0.011 ms) |
+| read-mostly given while the device holds the range, then the host reads (M8) | the host maps the pages and the device keeps its copy (0.027 ms); a host's write drops it (4.4 ms) |
+| read-mostly withdrawn after a device's read or a host's write | the copies are dropped, the host keeps its pages |
+| withdrawn where the device holds granules alone (M3) | they stay there; where the device wrote part of a range after copies were made, the rest was left mapped by neither side (a read of it 3.4 ms) |
+| a device's write of one page of a granule with read copies (the review's F3) | that page alone collapses to the device: the host keeps the other 15 pages mapped, also after the withdrawal, while the device holds the page written alone |
+| withdrawn and given again (64 MiB) | 0.053 + 0.007 ms, the copies dropped (the next device read 6.5 ms) |
+| what advice costs | 0.028 ms for 64 KiB, 0.49 ms for 16 MiB; a withdrawal 0.006 to 0.016 ms |
+| the page table read for 256 granules | 24.5 µs (`PAGEMAP_SCAN` and `mincore` agree page for page, and are no cheaper where the pages lie on the device) |
+
+So an answer can be read on one side only: a page the host maps, where no advice was ever given, lies at home. A form
+of `where` built on that and on a record of what the backend gave the device (X176e as first built) was wrong in three
+ways the review found: behind a move home the device kept read copies the record had dropped (advice given while the
+device held a granule, or a kernel's write under advice, then the withdrawal and the advice given again: M3, M8, R2
+together); an answer read while a prefetch or a launch over the granule was queued took the host's mapping for the last
+word, and the queued move then took the granule (at a lost device a granule only the device holds would count as at home:
+a value silently lost, against D89); and under advice a granule is split between the sides (F3), so "a page mapped" is
+no answer there. And what it costs, where it was right (the review's table, natively, `offload=always`, one worker, the
+least of five; the scheduler as on main, and with the two entries):
+
+| shape | the driver alone | the scheduler | with the entries | with / without |
+|---|---|---|---|---|
+| a sum of a row of 8 MiB, 20 times | 8.19 ms | 1.13 ms | 1.23 ms | 1.09 |
+| the same, 128 MiB | 9.95 ms | 4.35 ms | 5.87 ms | 1.35 |
+| the same, 512 MiB | 18.10 ms | 17.94 ms | 24.84 ms | 1.38 |
+| a row of 8 MiB summed 60 times, the host writing an element in half its granules between the sums, the other half each pass | 120.4 ms | 111.4 ms | 146.5 ms | 1.32 |
+| the same, in a quarter of its granules, the next quarter each pass | 65.4 ms | 54.6 ms | 159.4 ms | 2.92 |
+
+Every plan asks `where` of every granule of its units (about 0.34 ms a sum at 512 MiB, 2.6 ns a page), and where the
+host takes granules between the passes the return rule sends each home by a prefetch of its own and the next plan brings
+it back (1948 prefetches home and 1963 to the device in the 60 passes of the last shape, where the scheduler without the
+entries leaves both to the faults). One shape gained: ten sums of a row of 8 MiB with one element written between them,
+8.4 ms against 13.6 (the host takes one granule, and only that one goes home). A sound `where` would read the page table
+only where no advice was ever given, ask for every page mapped, and answer under the record's lock with the moves queued
+counted, and would still have to show a net gain on these shapes: it is not built. The scheduler keeps its own belief
+on CUDA's devices, and a lost device counts every block in use of its managed memory as lost.
+
 `tests/native/fakecuda.c` is the driver double of CUDA, a `libcuda.so.1` of the tests' own (its device's UUID is the
 OpenCL double's: one device reached through both): managed memory is the host's, the kernels are computed by a model on
 a thread of each stream's own, behind the call, and it waits where the 4090 was measured to wait (a free until no stream
@@ -501,7 +551,15 @@ real driver does now and then (`PA68_FAKE_DRIVER`: no device, no managed memory,
 device memory at first, a launch refused for memory or without resources (701), a sticky error and an uncorrectable
 one reported by the event behind the kernel, one 1.5 s late, a launch that never ends, wrong arithmetic), fuses a
 binary32 product followed by a sum where the PTX has a form without `.rn`, and is built twice more without the newer
-names of entries (`cuda_old`) and without `cuDeviceGetUuid` (`cuda_ancient`).
+names of entries (`cuda_old`) and without `cuDeviceGetUuid` (`cuda_ancient`). Its managed memory (X176e) is kept as the
+4090 keeps it: a memory object mapped twice, the program's view and the device's; a kernel computes over the device's
+view, and the granules of its operands leave the program's page table (the host's next touch faults them back), or, read
+with read-mostly advice, are copied; a prefetch home keeps a copy, a withdrawal drops it, and advice given while the
+device holds a granule keeps the device's copy where the host reads it (M8). Where it differs: a device's write under
+read-mostly advice takes the whole granule (the 4090 collapses only the page written, F3), and a kernel's faults take
+nothing of the rest of a block along. `pa68fake_cuda_truth` says per granule what the device holds, and
+`tests/native/fakecuda_test.c` holds the double to the measurements step by step. Every advice must lie in a block the
+driver handed out, like every prefetch ("STRICT"); `PA68_FAKE_DRIVER=advise:K` refuses the K-th advice.
 
 ## The simulated device
 
@@ -639,7 +697,9 @@ double's arithmetic is wrong; every output the reference interpreter's under eac
 the work went) and on the machine's devices (`make check-vec-device`, on demand and in the nightly, never in a
 validation: a check must not depend on a GPU driver that one bad call can hang; "not tried" where nothing attaches),
 and `devices-check.py` runs with the doubles first on `LD_LIBRARY_PATH`, so that no check of the repository opens a
-real driver's library; `tests/gc/vec_shared.a68`, `vec_rows.a68` and `tests/vec/place.a68` run with their rows in CUDA's
+real driver's library (the configurations named `sched:` run the scheduler's programs with CUDA through the double and
+judge its log by `sched-check.py`, and `tests/native/fakecuda_test.c` holds the double's managed memory to the 4090's
+measurements, both in `make check-vec`); `tests/gc/vec_shared.a68`, `vec_rows.a68` and `tests/vec/place.a68` run with their rows in CUDA's
 managed memory under the collector's stress and poison at 1 and 4 workers, through the double in `make check-vec` and
 on the device in `make check-vec-device`; `tests/effects/lend_formula.a68` pins which operands are lent to an operator;
 `tests/tools/readycost-check.py` bounds what an operation and a sum cost with nothing attached.

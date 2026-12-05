@@ -21,11 +21,16 @@ verification has no facts' file (PA68_VEC_CACHE=off).  Also: pa68devices --verif
 pa68devices finds none.  Only the configurations without injection run there.
 `both` (X176b) attaches `opencl,cuda`: one device reached through both libraries counts once, and CUDA's record is kept
 (C10).  With cuda, the offers natively lie in the device's managed memory (M2, where verified) and through C in copies.
+The configurations named `sched:` (X176e) run the scheduler's programs (tests/vec/sched, tests/vec/plans) with cuda through
+the double and its log written (PA68_VEC_VERBOSE=2), judged by sched-check's rules; CUDA gives the scheduler no `where`
+and no `advise`, so it decides from its own belief.  Their wants and nevers are lines of that log.
 """
-import argparse, os, re, shutil, subprocess, sys, tempfile, threading, time
+import argparse, importlib.util, os, re, shutil, subprocess, sys, tempfile, threading, time
 from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from limited import run_limited
+_spec = importlib.util.spec_from_file_location("sched_check", os.path.join(os.path.dirname(os.path.abspath(__file__)), "sched-check.py"))
+sched = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(sched)   # (X176e) the judge of the scheduler's log
 
 threading.stack_size(1 << 20)
 failures = []; lock = threading.Lock()
@@ -33,8 +38,10 @@ def fail(what):
     with lock: failures.append(what)
 
 class Config:
-    def __init__(self, name, programs, tune="always", fake=None, facts=True, env=None, want=None, never=None, paths=("native", "c"), device=True, lst=None, expect=None, named=True):
+    def __init__(self, name, programs, tune="always", fake=None, facts=True, env=None, want=None, never=None, paths=("native", "c"), device=True, lst=None, expect=None, named=True,
+                 sched=False, log_want=None, log_never=None):
         self.name, self.programs, self.tune, self.fake, self.facts, self.env, self.named = name, programs, tune, fake, facts, env or {}, named
+        self.sched, self.log_want, self.log_never = sched, log_want or {}, log_never or {}   # (X176e) the scheduler's log, judged
         self.want, self.never, self.paths, self.device, self.lst, self.expect = want or {}, never or {}, paths, device, lst, expect or {}
 
 DONE = r"offers \d+:.* [1-9]\d* done on a device"
@@ -100,6 +107,20 @@ def configs(lib):
         Config("copies behind a launch that never ends, many offers", ["many_offers"], lst="cuda:copies", tune="always,launch_limit=0.5", fake="late:3",
                env={"PA68_WORKERS": "4"}, want={"any": [r"set aside: a computation of \d+ elements did not end"]}, device=False),
         Config("a driver with the older entries", ["ops"], env={"LD_LIBRARY_PATH": "@FAKE@/cuda_old"}, want={"any": [DONE]}, device=False),
+        # (X176e) the scheduler of shared memory on the double: its programs with the scheduler's log judged by sched-check; the
+        # backend gives no `where` and no `advise`, and the scheduler decides from its own belief
+        Config("sched: three rows on a device that holds two", ["../sched/evict"], env={"PA68_VEC_MEMORY": "768K"}, tune="always,min_shared=0",
+               paths=("native",), sched=True, log_want={"any": [r"^pa68 sched: adopt dev=0 backend=cuda [^\n]* where=0 advise=0 ", r"^pa68 sched: evict k=\d+ u=\d+ ",
+                                                                r"^pa68 sched: prefetch k=\d+ [^\n]* to=host why=evict "]}, device=False),
+        # (no advice: the result the host reads between the sums gets none, and is evicted by a move home)
+        Config("sched: a read copy evicted", ["../plans/readcopy_evicted"], env={"PA68_VEC_MEMORY": "8M"}, tune="always,min_shared=0", paths=("native",), sched=True,
+               log_want={"any": [r"^pa68 sched: evict k=\d+ u=\d+ last=\d+ kind=value$"]}, log_never={"any": [r"^pa68 sched: (un)?advise "]}, device=False),
+        # (no `where`: the return rule never learns which granule the host takes, and sends nothing home where nothing is known)
+        Config("sched: sparse returns of a large row", ["../plans/sparse_returns"], env={"PA68_VEC_MEMORY": "64M"}, tune="always,min_shared=0", paths=("native",),
+               sched=True, log_want={"any": [r"^pa68 sched: return-none k=\d+ u=\d+ "]}, log_never={"any": [r"^pa68 sched: refresh "]}, device=False),
+        Config("sched: values, names and returns", ["../sched/values", "../sched/returns", "../plans/advkeep", "../plans/advshare", "../plans/dropread",
+                                                    "../plans/neighbours2", "../plans/granshare"],
+               env={"PA68_VEC_MEMORY": "1M", "PA68_WORKERS": "4"}, tune="always,min_shared=0", paths=("native",), sched=True, device=False),
         Config("a driver without cuDeviceGetUuid", ["ops"], env={"LD_LIBRARY_PATH": "@FAKE@/cuda_ancient"}, facts=False, named=False,
                want={"any": [r"cuda:: no device \(the driver has neither cuDeviceGetUuid_v2 nor cuDeviceGetUuid"]}, never={"any": [r"done on a device"]}, device=False),
         Config("a given memory.unified", ["ops"], env={"XDG_CACHE_HOME": "@FACTS:unified@"}, want={"any": [DONE, r"unified: no"]}, device=False),
@@ -275,6 +296,7 @@ def main():
         if c.fake: env["PA68_FAKE_DRIVER"] = c.fake
         env.update(c.env)
         run_dir = tempfile.mkdtemp(dir=scratch)
+        if c.sched: env.update({"PA68_VEC_VERBOSE": "2", "PA68_VEC_LOG": os.path.join(run_dir, "sched.log")})
         for k, v in c.env.items():   # (a facts' directory of the run's own, copied from a prepared one; another double beside --fake's)
             m = re.fullmatch(r"@FACTS:(\w+)@", v)
             if m: shutil.copytree(os.path.join(scratch, "facts_" + m.group(1)), os.path.join(run_dir, "facts")); env[k] = os.path.join(run_dir, "facts")
@@ -301,6 +323,15 @@ def main():
             if not re.search(w, report): fail(f"{where}: the report has no line like {w!r}:\n{report}")
         for w in c.never.get("any", []) + c.never.get(path, []):
             if re.search(w, report): fail(f"{where}: the report has a line like {w!r}:\n{report}")
+        if c.sched:   # (X176e) the scheduler's log made again by sched-check's rules
+            log = os.path.join(run_dir, "sched.log"); text = open(log, errors="replace").read() if os.path.exists(log) else ""
+            if not text: fail(f"{where}: the scheduler wrote no log")
+            try: sched.check_lines(text.split("\n"))
+            except sched.Fail as e: fail(f"{where}: sched-check: {e}")
+            for w in c.log_want.get("any", []) + c.log_want.get(path, []):
+                if not re.search(w, text, re.M): fail(f"{where}: the scheduler's log has no line like {w!r}")
+            for w in c.log_never.get("any", []) + c.log_never.get(path, []):
+                if re.search(w, text, re.M): fail(f"{where}: the scheduler's log has a line like {w!r}")
         shutil.rmtree(run_dir, ignore_errors=True)
     with ThreadPoolExecutor(max_workers=a.jobs) as pool: list(pool.map(run_one, runs))
     # (X176c, C5, C6, C1) runs of their own, one after the other

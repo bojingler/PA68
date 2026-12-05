@@ -20,8 +20,11 @@
    come home by faults; the device's own memset 4.4 there and 0.026 where they lie on it).  `discard` does nothing at a
    free: a discarded page is faulted in again at its next first touch on either side, 2.6 times slower on the host and
    hundreds of times on the device (measured), and a freed granule is handed out again first; a scheduler that evicts
-   may want it (V11).  `resident` answers 0: where the pages lie is the scheduler's belief to keep.  M0 (buffers of the
-   device's own with copies) for `cuda:copies` and for a program compiled through C.
+   may want it (V11).  `resident` answers 0: where the pages lie is the scheduler's belief to keep.  (X176e) The entries
+   `where` and `advise` are not given: the driver tells no residency, and an answer read from the host's page table is
+   wrong under read-mostly advice (the device keeps copies through a move home, a granule is split between the sides) and
+   while moves are queued, and costs more than it gains on the shapes measured (doc/vec.md, "The CUDA backend").  M0
+   (buffers of the device's own with copies) for `cuda:copies` and for a program compiled through C.
 
    A launch: an event before (its beginning), the kernels, an event behind (its end), queued on the device's stream; the
    flag word is a slot of pinned memory the kernels write; the launch's own state hangs at l->be.  The wait polls the end's
