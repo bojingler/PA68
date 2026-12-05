@@ -1,6 +1,6 @@
 ---
 name: pa68
-description: Writing, reviewing and running ALGOL 68 programs and tools with PA/68, an implementation of the Revised Report with deterministic parallel extensions, modules and calls of C. Covers the tools and their switches, the house style, the Report's idioms, the traps the compiler refuses or a run reveals, what costs time and storage on PA/68's engines, and where the specification and the documents say more. Load it before writing, reviewing or running .a68 or .a68.md files with PA/68.
+description: Writing, reviewing and running ALGOL 68 programs and tools with PA/68, an implementation of the Revised Report with deterministic parallel extensions, modules, calls of C and vector storage for graphics processors. Covers the tools and their switches, the house style, the Report's idioms, the traps the compiler refuses or a run reveals, what costs time and storage on PA/68's engines, and where the specification and the documents say more. Load it before writing, reviewing or running .a68 or .a68.md files with PA/68.
 ---
 
 # Writing ALGOL 68 with PA/68
@@ -8,7 +8,8 @@ description: Writing, reviewing and running ALGOL 68 programs and tools with PA/
 PA/68 implements ALGOL 68 as the Revised Report defines it (cited here as RR and a section, `RR 3.4.2`), with a few
 meanings fixed where the Report leaves a choice, and with extensions: deterministic parallel clauses (`DPAR`,
 `DPAR FOR`), futures (`ASYNC`, `FUT`, `AWAIT`), pure routines (`PURE PROC`), the module facility of Lindsey and
-Boom (`MODULE`, `ACCESS`, `PUB`) and calls of C functions (`NEST C`). Write it the way the Report writes its own
+Boom (`MODULE`, `ACCESS`, `PUB`), calls of C functions (`NEST C`) and vector storage that a graphics processor
+may compute on (`VEC`). Write it the way the Report writes its own
 standard prelude: small routines, predicates with names, choice clauses that follow the shape of the data.
 
 This file is the core. Read the others of this skill when the program needs them:
@@ -21,6 +22,7 @@ This file is the core. Read the others of this skill when the program needs them
 | `reference/modules.md` | modules, access clauses, postludes, files found by their names, the library modules (`TEXTS`, `PARALLEL`, `CHARS`, ...) |
 | `reference/foreign.md` | calling C: holes, modes that map, names and rows lent to a call, texts for C, libraries |
 | `reference/transput.md` | files, books, channels, events, formats, numbers as text, the lines of an output |
+| `reference/vec.md` | `VEC`: what a device computes, how a row stays in `VEC` storage, attaching devices, testing |
 
 Every complete program in this skill is compiled and run on two of PA/68's engines by `make check-skill`, and its
 output is the one shown; a text shown as refused is refused with the code named; a command line is run as it
@@ -100,18 +102,27 @@ printf 'INT x := 3\nPROC f = (INT n) INT: n * x\nf (5)\n' | "$PA68"/pa68i --prom
 +15
 ```
 
+In a session an input is kept where it runs to its end. One that fails, or that `GOTO stop` or `GOTO fin` ends, is
+dropped: what it stored into earlier declarations keeps working, nothing sees what it declares, and the checks it
+switched end with it. `PR check LIST PR` holds from its input on, and an operation keeps the checks of the input
+whose text it is; a `POSTLUDE` in an input is refused (`E-MOD-22`). `doc/repl.md` has the rest.
+
 The status a tool or a program ends with: 0 done; 1 the program failed (a line `error F-...` on the standard error);
 2 the command line (an unknown switch, a file that cannot be opened); 3 the text is refused (lines `error E-...`);
-70 a limit or a fault of the implementation (`F-implementation`); 71 out of stack or memory
-(`F-resource-exhaustion`); 72 every constituent of a parallel clause halted (`F-deadlock`). A warning
-(`warning W-...`) never changes the status.
+70 a limit or a fault of the implementation (`F-implementation`; also a build for x86-64-v4, the default, started
+on an older processor, which says so); 71 out of stack or memory (`F-resource-exhaustion`); 72 every constituent of
+a parallel clause halted (`F-deadlock`). A warning (`warning W-...`) never changes the status.
+
+A compiled program has the stack its shell gives it (8 MiB by default): a recursion a million calls deep ends there
+with `the stack is exhausted`. Raise the limit before the run (`ulimit -s 1048576`); the tools ask for their own.
 
 A compiled program runs its parallel constructs on `PA68_WORKERS` threads, 1 unless the environment says otherwise.
 `PA68_GC=verbose` reports what the collector did at the end of a run, `PA68_GC=sites` what was allocated, by
 layout. A program made by `pa68nc` has line tables: `gdb ./prog` stops at `break prog.a68:12` (it names no variables
-yet). The reference interpreter
-of a build's `stage0` keeps all it allocates until it ends (about 0.3 KB a turn of a loop, 1 KB a call): give it
-small inputs, and run long computations compiled.
+yet). The reference interpreter of an installation (`pa68run`, also a build's `stage1/pa68run`) gives back what a
+program no longer uses and takes about 1.2 times the time of a build's `stage0/pa68run`, which keeps all it
+allocates until it ends (a quarter of a kilobyte a call of a routine): give that one small inputs, and run long
+computations compiled.
 
 ### The command line, the environment and the status of a program
 
@@ -172,9 +183,10 @@ printf 'alpha\nbeta\ngamma\n' | ./lines
 
 In the repository: `spec/foundation_specification.md` (the normative basis: the Report, the extensions, their
 checks), `spec/manifest.md` (sizes, representations, what PA/68 does where the Report says "undefined"),
-`spec/modules.md` (the module facility), `spec/foreign_interface.md` (calling C), `spec/observability.md`
+`spec/modules.md` (the module facility), `spec/foreign_interface.md` (calling C), `spec/vec.md` (vector storage),
+`spec/observability.md`
 (diagnostics, failures, checks); `doc/options.md` (every switch), `doc/libraries.md` (the library modules),
-`doc/transput.md` (files and formats), `doc/floating.md` (reals), `doc/repl.md` (the session). The Report itself
+`doc/transput.md` (files and formats), `doc/floating.md` (reals), `doc/repl.md` (the session), `doc/vec.md` (devices). The Report itself
 is not in the repository.
 
 ## Diagnostics
@@ -285,14 +297,16 @@ Each of these has its example, with what PA/68 says, in `reference/traps.md`.
   `(i <= UPB a | a[i] = 3 | FALSE)`, not with `AND` (`F-bounds`).
 - A `#` inside a `#` comment ends it, the word `COMMENT` inside a bold comment ends that one (`E-LEX-102` follows).
 - An apostrophe in a string denotation is a string break (`E-LEX-105`): write messages without them. A string
-  denotation stays on one line.
+  denotation stays on one line and has no escapes: `"a\nb"` is four characters. A quote in it is written twice
+  (`"say ""hi"""`); a new line is `newline` in a transput list, `REPR 10` in a text.
 - A program written for the Report or another compiler that declares one of PA/68's own words (`PURE`, `ASYNC`,
   `VEC`, `ACCESS`, `MODULE` ...) as a mode or an operator is read in the Report profile: give the tools `--report`.
 - Bold words fold: a mode or a module named `In`, `Out`, `Fi`, `If`, `Long`, `Pure`, `Vec` or `Nest` is a reserved word
   (`E-SYN-14`; `E-SYN-53` for a word of PA/68's extensions, `E-MOD-1` for one of the module facility).
 - No declaration behind a label of the same serial clause (`E-SYN-35`): what follows the label goes into a clause of
   its own.
-- A clause is never empty: write `SKIP` (`E-SYN-41`). `SKIP` is a unit and no operand: `x + SKIP` is `E-SYN-45`.
+- A clause is never empty: write `SKIP` (`E-SYN-41`); it ends with a unit, not with a declaration (`BEGIN INT k = 1
+  END` is `E-SYN-42`). `SKIP` is a unit and no operand: `x + SKIP` is `E-SYN-45`.
 - A structure of one field has no display (`E-MODE-110`): give it a maker routine.
 - A variable and a generator take an actual declarer with bounds (`[1 : n] INT a`; `[] INT c;` is `E-MODE-136`); an
   identity, a parameter, a yield, a cast and a union's constituent a formal one without (`[1 : 3] INT x = ...` is
@@ -394,15 +408,29 @@ So:
   its value. A body sees what it applies from outside as values, calls only pure routines, does no transput, and
   fails deterministically: the same failure on every run and at every number of workers. `reference/parallel.md`.
 - `PURE PROC f = (REAL x) REAL: ...` is a routine whose text the compiler checks: no free variable, no effect.
-- `VEC [1 : n] REAL` is a generator like `HEAP`, for values that a graphics processor may one day compute on
-  (`spec/vec.md`); with no library of devices attached, which is every run today, it is `HEAP`.
-- `MODULE M = DEF ... FED` and `ACCESS M BEGIN ... END`; a module `M` of its own file `m.a68` is found by its name.
+- `VEC [1 : n] REAL` is a generator like `HEAP` whose rows a graphics processor may compute on: the whole-row
+  operations of `ROWS` and the sums of `PARALLEL` are offered to an attached device (`--vec=cuda`, `opencl`;
+  `PA68_VEC`) where it computes them exactly and it pays. Values, failures and output never depend on it; with no
+  device attached it is `HEAP`. A row stays in `VEC` storage only as long as it is not copied (a trim, a value
+  parameter of a routine that is not pure). `reference/vec.md`.
+- `MODULE M = DEF ... FED` and `ACCESS M BEGIN ... END`; a module `M` of its own file `m.a68` is found by its name,
+  and may be compiled by itself (`pa68nc -c m.a68 -o m.o` writes the object and the interface `m.pa68i`).
   `reference/modules.md`, with the library: `ROWS`, `PARALLEL`, `RANDOM`, `KERNELS`, `TEXTS`, `CHARS`, `ENCODINGS`,
   `CTEXTS`.
 - `PROC (REAL, INT32) REAL c_ldexp = NEST C "ldexp"` calls C; `PR link "m" PR` names a library.
   `reference/foreign.md`.
 - The Report's parallel clause `PAR (a, b)` with semaphores runs its constituents as fibers of one thread, taking
   turns where one waits. `reference/parallel.md`.
+
+## Programs written for another implementation
+
+- A program for GNU Algol 68 takes its names (`puts`, `posix_exit`, the descriptors) with `--gnu`; one for the Report
+  that uses a word of PA/68's own as a mode or an operator is read with `--report`.
+- Algol 68 Genie stops at an integral overflow where PA/68 wraps: run such a program once with `--check=overflow`.
+  Genie writes numbers in other widths: lay output out through `whole`, `fixed` and `float`, not plain `print`.
+- PA/68 refuses what the Report does not allow and other implementations take: operands of mixed lengths
+  (`E-MODE-127`: write `LENG`), a declaration behind a label (`E-SYN-35`), pictures without a comma between them
+  (`E-SYN-46`), a size beyond the platform's (`E-SYN-54`; `--fold-sizes` reads it as the nearest).
 
 ## Testing a program
 

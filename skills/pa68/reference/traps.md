@@ -38,6 +38,22 @@ denotation stays on one line.
 BEGIN print (("it's", newline)) END
 ```
 
+## Strings have no escapes
+
+A backslash in a string denotation is a character like any other; a quote is written twice. A new line is `newline`
+in a transput list and `REPR 10` in a text.
+
+```algol68 program
+BEGIN
+  print (("say ""hi""", newline));
+  print (("a\nb", " has ", whole (ELEMS "a\nb", 0), " characters", newline))
+END
+```
+```output
+say "hi"
+a\nb has 4 characters
+```
+
 ## Bold words fold
 
 A mode or a module may not be named by a reserved word, and bold words fold: `In`, `Out`, `Fi`, `If`, `Long`,
@@ -79,6 +95,10 @@ END
 
 ```algol68 refused E-SYN-45
 BEGIN INT x := 1; print ((x + SKIP, newline)) END
+```
+
+```algol68 refused E-SYN-42
+BEGIN INT k = 1 END
 ```
 
 A semicolon before a closing symbol is no part of the Report's syntax either; PA/68 takes it as absent and warns.

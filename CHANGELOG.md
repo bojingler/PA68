@@ -7,6 +7,11 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-05
 
+- **X189**: documents. The README says what PA/68 is, where it stands, how it is built, installed and run, and
+  points to `doc/` and `spec/` for the rest (216 lines to 122). The skill for Claude sessions has a file on `VEC`
+  (`reference/vec.md`) and says what users met that it lacked: strings without escapes, `E-SYN-42`, `E-MOD-18` and
+  `E-MOD-19`, a module compiled by itself, the stack of a compiled program, a session's dropped inputs, programs
+  written for Genie or GNU Algol 68. The roadmap's history and closed facts are taken out of its open items.
 - **X187**: `ROUND` and `ENTIER` of a real give the same value or the same failure on every engine, at every size, with
   the overflow check and without it. Within the integers the result is exact everywhere (the stage-0 reference
   interpreter rounded `-0.49999999999999994` to -1, the stage-1 one `-(0.5 - 2^-65)` to -1 and `2^63 - 0.5` to

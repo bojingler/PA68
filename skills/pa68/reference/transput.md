@@ -114,7 +114,8 @@ The installers are the Report's: `on_logical_file_end`, `on_physical_file_end`, 
   Set another before.
 - An event routine may be set over any environ; where the file calls it after its environ has ended, the program
   fails there (`F-scope`). A routine that jumps to a label of the program's own range, as the reading loop of
-  `SKILL.md` does, is always alive.
+  `SKILL.md` does, is always alive. A format a file keeps is judged the same way where the file calls one of its
+  routines (a replicator, a general pattern's parameter).
 - Event routines run in the program's own task: a deterministic body does no transput at all.
 
 ```algol68 fails F-scope

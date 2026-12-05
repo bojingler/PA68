@@ -1,0 +1,118 @@
+# Vector storage and devices (`VEC`)
+
+`VEC` is PA/68's third generator, beside `LOC` and `HEAP`: it yields a name with the scope of a heap name and means
+what `HEAP` means. It says that the rows of the value may profitably be computed on a graphics processor or another
+device. A device changes the time a program takes and nothing else: its values (bit for bit, the sign of a zero and
+the bits of a NaN included), its failures and its output are those of the same program with every `VEC` written
+`HEAP`. The normative text is `spec/vec.md`; what is built and how it decides is `doc/vec.md`; the switches are in
+`doc/options.md`.
+
+## Writing it
+
+- A vector generator takes any actual declarer, as a heap generator does: `VEC [1 : n] REAL a, b` declares two row
+  variables, `REF [] REAL r = VEC [1 : n] REAL` a name of a fresh row. Write it where long rows of `REAL` or `INT`
+  are made that the library's whole-row operations will work on.
+- No text names a device: which devices are used is chosen when the program is compiled or run (below).
+- Without a device attached, which is the default and always the case on the reference interpreter, `VEC` is `HEAP`,
+  at its cost. A program that writes no `VEC` attaches nothing, whatever the environment says.
+- Only parts of a value that hold no name, routine, format, file, channel, semaphore or row descriptor are ever placed
+  where a device computes. Where a mode has no such part, the compiler warns with `W-vec`, and the generator is a heap
+  generator in effect.
+- `VEC` is a reserved word, and bold words fold: a mode named `Vec` is `VEC` and is refused (`E-SYN-53`). A program
+  written for the Report that uses the word as a mode or an operator is compiled with `--report`.
+
+```algol68 program vec_rows.a68
+ACCESS ROWS, PARALLEL
+BEGIN
+  INT n = 1000;
+  VEC [1 : n] REAL a, b;
+  FOR i TO n DO a[i] := i; b[i] := 0.5 OD;
+  [] REAL c = a * 2.0 + b;   { offered to a device where one is ready }
+  print ((fixed (sum_real (c), 0, 1), newline))
+END
+```
+
+```output
+1001500.0
+```
+
+```algol68 warns W-vec
+BEGIN
+  VEC [1 : 3] REF INT cells;
+  FOR i TO 3 DO cells[i] := HEAP INT := i * i OD;
+  print ((whole (cells[3], 0), newline))
+END
+```
+
+```output
+9
+```
+
+## What a device computes
+
+- The whole-row operations of `ROWS` (the elementwise arithmetic on `[] REAL` and `[] INT`, a scalar with a row,
+  monadic `-` and `ABS`, `WIDEN`, `ENTIER`, `ROUND`) and the sums `sum_real` and `sum_int` of `PARALLEL`. Each such
+  operation offers the computation to the layer of devices first and does it itself where the offer is declined.
+  The bodies of a `DPAR FOR`, `LONG REAL` rows and the program's own loops stay on the processor.
+- An offer is taken only where an operand lies in `VEC` storage, a device does the operation exactly (as its
+  verification found), the device reaches the operands and the work fits the memory the program may take there, and
+  the cost model says that moving the rows and computing there is faster than the processor: short rows stay on the
+  processor. No offer is taken while a C function marked `BLOCKING` runs beside the program.
+- Whatever goes wrong on a device (memory refused, a launch that fails or does not end, a device that fails its
+  verification) is done again on the processor, and the program sees nothing of it. An element that fails (an
+  overflow under `--check=overflow`, a real that is not finite under the real check) fails where and as it fails
+  without devices. The one exception: a device lost while it held the only copy of values the program still holds
+  ends the program with `F-resource-exhaustion` (status 71).
+
+## Keeping a row in `VEC` storage
+
+A row reaches the library as it lies, and so may go to a device, where it is given by its name or by an identity:
+a `VEC` variable, an identity of a vector generator, a row value made from one, the result of an operation a device
+did, or a parameter of a `PURE PROC` that only reads it in place and hands it on. A copy lies on the heap, and an
+operation on it runs on the processor:
+
+```algol68 fragment
+VEC [1 : n] REAL a, b;
+[] REAL c = a + b;                          { may go to a device }
+REAL s = sum_real (a);                      { may go to a device }
+PURE PROC total = ([] REAL x) REAL: sum_real (x);
+REAL t = total (a);                         { may go to a device: x is read in place }
+PROC added = ([] REAL x, y) [] REAL: x + y;
+[] REAL d = added (a, b);                   { the processor: x and y are copies }
+[] REAL e = a[1 : n] + b[1 : n]             { the processor: a trim is a copy }
+```
+
+`VEC` storage lies in memory a device shares with the program only in a program compiled natively (`pa68nc`); through
+C (`pa68cc`) a device reaches the rows only by copies, and the reference interpreter attaches no device.
+
+## Attaching devices
+
+- A list of devices is `none` or items separated by commas: `cuda`, `opencl`, `sim:FILE` (simulated devices of a
+  record file, for tests), each with selectors behind colons: an ordinal, `gpu`, `cpu`, a prefix of the device's UUID,
+  or its name (`cuda:0`, `opencl:gpu`).
+- `pa68c --vec=LIST` (and the wrappers `pa68nc`, `pa68cc`, which hand it on) records the list in the executable;
+  `PA68_VEC=LIST` overrides it when the program runs, `PA68_VEC=none` attaches nothing. The session takes `--vec` on
+  its own command line (`pa68i --native --vec=cuda`).
+- `--vec-memory=AMOUNT` and `PA68_VEC_MEMORY` bound the memory of a device that a program's `VEC` storage may hold:
+  a size (`512M`, `2G`), a share of what was free (`75%`), or `default`.
+- A device is verified before the layer leans on what it announces: the first program that meets it starts
+  `pa68devices` to measure it and keeps the facts in `$XDG_CACHE_HOME/pa68/devices`. `pa68devices` lists the devices
+  of a list with their facts; `pa68devices --verify cuda` compares them with the processor on large operands.
+- `PA68_VEC_VERBOSE=1` writes a report to the standard error when the program ends: what was attached, why a device
+  was not used, and what became of every offer (done on a device, or why not: no operand in `VEC` storage, the model
+  chose the processor, beyond the budget, ...).
+
+```sh fragment
+pa68nc --vec=cuda prog.a68 -o prog            # CUDA's devices by default
+PA68_VEC_VERBOSE=1 ./prog                       # the report on the standard error
+PA68_VEC=none ./prog                            # the same program on the processor alone
+```
+
+## Testing a program that uses `VEC`
+
+- Run it with `PA68_VEC=none` and with the devices: the outputs must agree byte for byte. A difference is a defect of
+  PA/68, never a property of the device.
+- Whether a device did the work shows only in the time and in the report (`offers N: K done on a device`): a test that
+  something runs on a device reads the report, with rows long enough that the model gives them to the device.
+- With nothing attached an operation of `ROWS` pays a load and a branch for the offer; time a program with and
+  without `VEC` on the processor alone before believing a difference.

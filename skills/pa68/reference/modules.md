@@ -35,12 +35,24 @@ END
 - Ranges are the Report's, for modules too: what an enquiry clause declares is seen in the parts of its choice,
   what a `WHILE` part declares in the `DO` part, what a prelude declares in the postlude.
 - Names of modules are bold words: no reserved words (`NEST`, `PURE`, `LONG`, `FI` ...), and in one range a bold
-  word is a module, a mode or an operator, one of them.
+  word is a module, a mode or an operator, one of them. A mode, an operator or a priority declared in a range hides
+  a module of that word around it (`E-MOD-19`).
+- The standard environment is no module: `ACCESS STANDARD` is `E-MOD-18`; what it declares is seen everywhere.
 
 ```algol68 refused E-ID-2
 BEGIN
   MODULE Pair = DEF PUB INT a = 1, INT b = 2 FED;
   ACCESS Pair (print ((whole (a + b, 0), newline)))
+END
+```
+
+```algol68 refused E-MOD-19
+BEGIN
+  MODULE Shapes = DEF PUB REAL unit = 1.0 FED;
+  BEGIN
+    MODE Shapes = INT;
+    ACCESS Shapes (print ((unit, newline)))
+  END
 END
 ```
 
@@ -186,6 +198,34 @@ mkdir -p lib && mv shapes.a68 lib/
 ```
 ```output
 7.1416
+```
+
+A module in a file of its own may be compiled by itself: `pa68nc -c` writes its object and its interface
+(`scale.pa68i`). A program compiled where the interface is found takes it in place of the source, and the wrapper
+links the object; the program runs as fast as one compiled whole, and its access clause invokes the module once.
+What is not built yet for such modules is in `spec/modules.md`, section 10.
+
+```algol68 module scale.a68
+MODULE Scale =
+DEF
+  PUB PROC twice = (INT x) INT: 2 * x
+FED
+```
+
+```algol68 program use_scale.a68
+ACCESS Scale BEGIN print ((whole (twice (21), 0), newline)) END
+```
+```output
+42
+```
+
+```sh run
+"$PA68"/pa68nc -c scale.a68 -o scale.o
+mkdir -p src && mv scale.a68 src/
+"$PA68"/pa68nc use_scale.a68 -o use_scale && ./use_scale
+```
+```output
+42
 ```
 
 A module may also be given as a prelude (`--prelude lib/shapes.a68`); what is given is not looked for. Given or

@@ -2,7 +2,7 @@
 
 *ALGOL 68 is dead. And we have killed it, with our compilers that were never finished.*
 
-What comes next, and by what the releases are reached (last update 2026-12-01). What has landed is in
+What comes next, and by what the releases are reached (last update 2026-12-05). What has landed is in
 `CHANGELOG.md`, the long account of each change in its commit message. The normative basis is the Foundation
 Specification in `spec/`; the implementation documents are in `doc/`; the checks that gate every commit are in
 `doc/validation.md`.
@@ -15,7 +15,7 @@ and agree on every test program and corpus, and with Algol 68 Genie and GNU Algo
 programs of the MC ALGOL 68 Test Set are checked against a table of outcomes (`tests/mcts/expect.txt`). Modules are
 compiled separately with interface files (0.3.0); the runtime and the native code use the processor's vector
 units, and `VEC` storage can lie with simulated devices that compute whole rows (0.4.0). The whole check takes about
-seventeen minutes, a validation about twenty (`doc/validation.md`).
+seventeen minutes, a validation about half an hour (`doc/validation.md`).
 
 ## Releases and version numbers
 
@@ -39,15 +39,18 @@ made only from a commit that has passed the whole matrix, is tagged `vX.Y.Z` on 
 and is prepared on GitHub as a draft with its notes and a package of `make install` for x86-64 GNU/Linux, built from
 the tag in a fresh build that passed the whole check; publishing it is the owner's step. From 0.4.0 on the packages are
 built for x86-64-v4 (AVX-512), and the sources also bootstrap for x86-64-v3 and the plain x86-64 (`PA68_MARCH`,
-decision D105; the packages of 0.1.0 to 0.3.0 need x86-64-v3, the level the build machine's C compiler chose).
+decision D105).
 
 ## Next
 
 ### Release 0.5.0 (next)
 
-- Release 0.4.0 is made and published (2026-12-01; `CHANGELOG.md` has its changes). 0.5.0 ships the reference
-  interpreter and the interactive engine that PA/68 builds (X174, D108) and the IR listing (X175a, D109); still to
-  come: the OpenCL and CUDA backends and the scheduler for one device (the item of `VEC` below).
+- Release 0.5.0 (D112) closes with what is in work: co-execution of a device and the host's workers (X177f; X177g, the
+  checks on the RTX 4090, if it lands in time), the front end's error paths, bounds that apply their own mode and the
+  reference interpreter's depth of calls (X188), the pages `establish` gives (D111, X150). Then the release steps: the
+  nightly on the final main, every open item below read against the code, the README and the change log, the package
+  from the tag, a draft pre-release for the owner to publish. Not in 0.5.0: a build of POCL of our own, CUDA's `where`
+  and `advise`, the device emitters, several devices (0.6.0).
 - The pages that `establish` is given wait for the owner's reading (`spec/manifest.md` names them until then).
 
 ### `VEC` towards Beta 1 (decisions D87 to D90; `spec/vec.md`)
@@ -114,14 +117,13 @@ One to three lines each, what is open and where its details are. What has been d
   indication only behind the earlier calls' invocations. With the optimiser, an identifier applied before its
   declaration in a loop can read the previous elaboration's value where its routine is put in place. A jump in a
   module's prelude over a declaration that the module publicizes is not seen where the clause that accesses the module
-  applies it: it reads 0 (both forms of a module; the review of X186c).
+  applies it: it reads 0 (both forms of a module).
 - A mode whose bound declares, loops or holds a routine text, declared outside an `ASYNC` body or a pure text and
   applied inside, is refused (`E-EFF-4`: it needs a copy of the bound's routine inside the body); a `DPAR` unit that is
   a routine text, rowed where rows of pure routines are wanted, is `E-MODE-110`.
 - A chain of two hundred structure modes, each holding a name of the next, costs a native compilation 11 GB.
-- The front end's scan that X173 left (`doc/validation.md`): the identification compares every two operators of one
-  symbol in a range (`E-ID-7`: one operator declared for 12 000 operand modes takes the bootstrap stage's front end
-  8.5 s, for 3 000 0.6 s).
+- The identification compares every two operators of one symbol in a range (`E-ID-7`: one operator declared for 12 000
+  operand modes takes the bootstrap stage's front end 8.5 s, for 3 000 0.6 s; `doc/validation.md`).
 - A brief conformity clause whose out part is a conformity alternative (`(u | (REAL r): ROUND r | (INT i): i)`) passes
   the front end and ends in the lowering's `E-IR-3`. Behind `E-MODE-2` for a mode not well formed through a flexible
   row (`STRUCT (M0 f0, FLEX [1 : 0] M0 f1)`) the lowering runs on for gigabytes and aborts; `OP ( )` ends the skeleton
@@ -158,9 +160,8 @@ One to three lines each, what is open and where its details are. What has been d
 - The reference interpreter's reads of a pipe or a terminal hold the other constituents of a parallel clause; at the
   first stage it reads a byte a system call.
 - An event routine or a format a file keeps that jumps to a label of a clause of labels that has ended, while the code
-  around it still runs, goes back into the clause (`pa68run`, `pa68nrun`): the clause has no bracket, and the witness of
-  D74 takes it as alive (the second review of X184: `prog/clause_event.a68`; in a session `q09d`, `q26b`). A label in a
-  module's prelude whose elaboration is done or was cut is `F-scope` (X184).
+  around it still runs, goes back into the clause (`pa68run`, `pa68nrun`): the clause has no bracket, and the witness
+  of D74 takes it as alive.
 - The prelude's tables of files and views never shrink (a `FILE` is an index the collector does not follow).
 - A line that a stream fetches is made twice (about 3 % of a line read); the runtime core's limb loops take 3 ns a limb.
 
@@ -183,7 +184,7 @@ One to three lines each, what is open and where its details are. What has been d
   name, a row's descriptor), links the collector's chain and counts an environ's age: a sixth of the samples of an
   interpreted loop are prologues.
 - A structure given as a value parameter is copied twice, onto the caller's stack and into the callee's frame (two
-  values of 32 bytes for every handler of a hole of the interpreter; the mode table, 384 bytes, until X179a).
+  values of 32 bytes for every handler of a hole of the interpreter).
 - A field of an element of a row value copies the whole element first (`op OF instrs[pc]` in the interpreter's `step`:
   48 bytes); a row of an enclosing routine that is read copies its 40-byte descriptor into the frame.
 - Small routines called from many places are put in place only within `inline-growth` (the interpreter's `int_of`
@@ -197,8 +198,7 @@ One to three lines each, what is open and where its details are. What has been d
 - Each instruction's comment in the native text is put together from strings with the unit's path (up to 7 % of a
   compilation); the emitter's `line` costs about 150 instructions a character copied.
 - A row declared in a routine gets its zero pattern by a call of `pa_init_d` at every entry, reached or not: one store
-  per dimension in place would do. `ROWS`'s operators under `--opt` pay it since X172d (the offer's routine put in
-  place: an operation on rows of one element 39 ns where it took 32.8; `tests/tools/readycost-check.py`).
+  per dimension in place would do. `ROWS`'s operators under `--opt` pay it (`tests/tools/readycost-check.py`).
 - Zeroing by `xor` makes the text 1 % smaller and nothing faster here: to fold into the next change that touches those
   handlers, with a check that no zeroing `xor` stands between a flag's writer and its reader.
 - Maps (`doc/native.md`, "Packed loops"): other element modes, a subscript of the control plus a constant, wider
@@ -208,11 +208,11 @@ One to three lines each, what is open and where its details are. What has been d
   memory.
 - A `LONG REAL` denotation is written into the native text as its digits (`.tfloat`), which the assembler converts,
   and at a tie of the x87 format not to the even neighbour: `LONG 18446744073709551615.5` is 2^64 - 1 natively, 2^64
-  through C and on the stage-1 interpreter (found by X187).
+  through C and on the stage-1 interpreter.
 - `ENTIER` and `ROUND` of a real beyond the integers branch to the routine's cold part: a loop over such reals with
-  random signs, or mixed with reals in range, pays the mispredicted branch (natively up to 4 times the build before X187,
-  through C up to 7: `doc/native.md`, "`ENTIER` and `ROUND` in place"); through C with `--opt` a tight loop within the
-  integers takes 1.2 times. No correct form without the branch was found that costs nothing in range.
+  random signs, or mixed with reals in range, pays the mispredicted branch (natively up to 4 times 0.4.0's, through C
+  up to 7: `doc/native.md`, "`ENTIER` and `ROUND` in place"); through C with `--opt` a tight loop within the integers
+  takes 1.2 times. No correct form without the branch was found that costs nothing in range.
 
 ### Runtime and collector
 
@@ -231,17 +231,16 @@ One to three lines each, what is open and where its details are. What has been d
   system time); `doc/native.md`, "The collector's domains".
 - Through C, `pa_x_register_unit` calls `pa_x_pool_collects` though the C path registers no frames: that flag is no
   witness of a collecting program there (the layer of devices must not lean on it).
-- The offers of `VEC` (X172d) leave: the host's rates are measured once a machine and version, possibly beside other
-  work (X176c: `host.record`), and the model knows no residency of CUDA's managed memory (every call moves the
-  operands in its eyes, so it keeps whole-row work on the host); a computation goes whole to one side; the
-  simulated device cannot show a C function given storage that another thread's computation moves to a device at the
-  same time (`doc/vec.md`).
+- The offers of `VEC`: the host's rates are measured once a machine and version, possibly beside other work
+  (`host.record`), and the model knows no residency of CUDA's managed memory (every call moves the operands in its
+  eyes, so it keeps whole-row work on the host); a computation goes whole to one side; the simulated device cannot
+  show a C function given storage that another thread's computation moves to a device at the same time (`doc/vec.md`).
 - The runtime's test for an exhausted stack takes any fault within a mebibyte above a thread's stack pointer for its
   stack's end (a large frame's first store lies so far above); a protected mapping just above a thread's stack would
   be taken for one. The test should ask where the thread's stack ends (`stack_fault` in `rt/c/pa68par.c`).
 - Under `PA68_GC=stress` a thread that parks beside a worker collecting at every allocation can wait in `park_end` for
-  the worker's whole loop: the mutex goes back to the collector before the woken thread; no fairness there (found by
-  X172d's test of the wait: `rt/c/pa68par.c`).
+  the worker's whole loop: the mutex goes back to the collector before the woken thread; no fairness there
+  (`rt/c/pa68par.c`).
 - A future that something reaches but nobody will await still takes idle workers before younger children; a frame slot
   that holds a future keeps it until the routine returns.
 - The collector's stress mode on the native engine takes minutes for task programs the C path runs in a tenth of a
@@ -267,27 +266,25 @@ One to three lines each, what is open and where its details are. What has been d
   compiled form is a design of its own, and the owner's.
 - A unit in a file named `input ...` with a module `SESSION...` given with `--prelude`, or a program in a file named
   `pa68i session`, is taken for a session's input.
-- The stage-0 reference interpreter's sum of a NaN and a signalling NaN differs from the compiled engines' (the review
-  of X171a).
-- The checks of a module compiled for itself (M3) are those of its compilation in its own code, and the program's in the
-  runtime's helpers it calls (`pa_native_checks`) and in a routine of it that the optimiser puts into the program; the
-  stage-1 `pa68i --native`'s own helpers take the checks of the session's code whose nodes they share (X183 answers
-  the checks by node).
-- A session's input that ends in a module found for it, before its own module began, is thrown away with that module
-  (X184 keeps an input whose own module began): a routine that module stored into a variable of a given prelude
-  before its elaboration was cut still runs away in the interpreting session when a later input calls it.
+- The stage-0 reference interpreter's sum of a NaN and a signalling NaN differs from the compiled engines'.
+- The checks of a module compiled for itself (M3) are those of its compilation in its own code, and the program's in
+  the runtime's helpers it calls (`pa_native_checks`) and in a routine of it that the optimiser puts into the program;
+  the stage-1 `pa68i --native`'s own helpers take the checks of the session's code whose nodes they share.
+- A session's input that ends in a module found for it, before its own module began, is thrown away with that module:
+  a routine that module stored into a variable of a given prelude before its elaboration was cut still runs away in
+  the interpreting session when a later input calls it.
 - A `GOTO stop` in a future that runs on a worker after its input has ended kills the compiled session (at four
-  workers: a segmentation fault, an exhausted stack, or a silent end), where the interpreting session runs the future at
-  its `AWAIT` and drops the awaiting input; the rule is still to decide: which input a stop or a fin in a task ends (the
-  second review of X184, its `q06b`, `q16`).
+  workers: a segmentation fault, an exhausted stack, or a silent end), where the interpreting session runs the future
+  at its `AWAIT` and drops the awaiting input; the rule is still to decide: which input a stop or a fin in a task
+  ends.
 - `posix_exit (n)` in an input: the interpreting session drops the input silently, the compiled one ends the whole
   session with status 0.
 - The stage-0 interpreting session runs past 24 GiB on an input with a display of 30 000 elements.
 - A session under `--supper` reads its inputs in upper stropping, as it compiles them (`int x := 3` is the identifier
   `intx`): only the program unit, a FILE, takes the switch.
 - The first-stage reference interpreter keeps what it allocates (a quarter of a kilobyte a call of an interpreted
-  routine; a loop of operators and subscripts nothing since X179), so the tests with long rows are sized for it (an
-  installation ships the stage-1 one, which collects: D108).
+  routine; a loop of operators and subscripts nothing), so the tests with long rows are sized for it (an installation
+  ships the stage-1 one, which collects: D108).
 - A build for x86-64-v3 or the baseline made here links the C toolchain's static helpers at x86-64-v3 (Ubuntu 26.04's
   `libgcc.a` and `libc`): such a build is made on a system of its level (the README, `doc/native.md`).
 
@@ -301,8 +298,8 @@ One to three lines each, what is open and where its details are. What has been d
   engines; an assignation to a C object looks at every run of its padding; the reference engine writes a C object back
   at a call only; a row copied for a `BLOCKING` call is lost where a jump leaves the constituent inside the call.
 - Through C, a hole onto C as the body of a routine text (`PROC labs = (INT x) INT: NEST C "labs"`) does not link: the
-  C text references the function in a way a PIE cannot relocate (`R_X86_64_PC32`); declared with its mode
-  (`PROC (INT) INT labs = NEST C "labs"`) it links. Old (0.3.0); found by the review of X172d.
+  C text references the function in a way a PIE cannot relocate (`R_X86_64_PC32`); declared with its mode (`PROC (INT)
+  INT labs = NEST C "labs"`) it links.
 
 ### Library (the Standard Library Corpus, decided 2026-11-10)
 
@@ -323,9 +320,8 @@ One to three lines each, what is open and where its details are. What has been d
 - `check-lib` and `check-opt` have not been read line by line for their time.
 - The skill (`skills/pa68`): what it shows is held to the engines by `make check-skill`, what it says in prose is not;
   it reaches a program's command line through the GNU compatibility prelude.
-- The editor package (`language-algol-68`): a first load in Pulsar or Atom. ALGOL 68 on GitHub is being added by
-  github-linguist/linguist#8326, with another grammar; our pull request #8368 was closed in its favour, and our
-  heuristic for the shared extension `.a68` is offered there.
+- The editor package (`language-algol-68`): a first load in Pulsar or Atom. ALGOL 68 on GitHub comes with
+  github-linguist/linguist#8326 (another grammar); our heuristic for the shared extension `.a68` is offered there.
 
 ## How a change lands
 

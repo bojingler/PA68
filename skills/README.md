@@ -15,7 +15,7 @@ What it covers: `SKILL.md` is the core (compiling and running, the command line 
 and the tools are written down, the diagnostics, what PA/68 fixes where the Report leaves a choice, the house
 style, the Report's idioms, the traps, what costs time and storage); `reference/` has a file each for the idioms
 with programs, the traps with what PA/68 says, the parallel extensions and pure routines, modules and the library,
-calling C, and transput with formats. The examples are our own.
+calling C, transput with formats, and vector storage with devices. The examples are our own.
 
 `make check-skill` holds the skill to what PA/68 does (`tests/tools/skill-check.py`): every complete program is run
 on the reference interpreter and natively and must write the output shown, every text shown as refused must be
