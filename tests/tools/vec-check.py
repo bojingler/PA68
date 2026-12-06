@@ -33,10 +33,59 @@ class Config:
         self.limit = limit   # (the review of X177d, G1: seconds a run may take; a program that may hang gets a short one)
 
 DONE = r"offers \d+:.* [1-9]\d* done on a device"
+DIVIDED = r"offers \d+:.* [1-9]\d* divided between a device and the host"   # (X177f)
+SPLIT_OK = ["split_maps", "split_sums", "split_tasks", "split_history"]; SPLIT_FAIL = ["fail_split_head", "fail_split_tail", "fail_split_both", "fail_split_sum"]
+ELEMENT = r"offers \d+:.* [1-9]\d* an element the device would not give"   # (X177f)
 ALL = ["ops", "noreal", "fail_overflow", "fail_division", "fail_sum", "fail_late", "model", "notvec", "rewrite", "par", "home_offer", "tree"]
 LOST = (71, r"error F-resource-exhaustion: the device that held these values was lost")
 def configs():
     return [
+        # (X177f) co-execution: the programs of tests/vec/split divided at the share given (split=SHARE) and by the model of
+        # the records (split.rec: the scheduler's shared memory; split_unified.rec: the host's memory, also through C), at 1,
+        # 4 and 128 workers and under the collector's stress; never with split=never, nor where the division's own cost is
+        # dear (split_dear.rec); the values, failures and messages are the reference engine's, every division's line in the
+        # scheduler's log is judged from the model (sched-check), and the log of one is altered and must be refused
+        Config("split, the share given", "split", SPLIT_OK + ["ops"], tune="always,split=0.5", want={"native": [DIVIDED, r"computations divided between a device and the host: [1-9]"]},
+               never={"c": [DIVIDED]}, log_want={"native": [r"^pa68 sched: split-run ", r"^pa68 sched: moves tag="]}, self_test="a division's"),
+        Config("split, failures, the share given", "split", SPLIT_FAIL, tune="always,split=0.5", want={"any": [ELEMENT]}, never={"any": [DIVIDED]},
+               log_want={"native": [r"^pa68 sched: split-end .* ok=0 "]}),
+        Config("split, the share given, the host's memory", "split_unified", SPLIT_OK + ["ops"], tune="always,split=0.5", want={"any": [DIVIDED]}),
+        Config("split, failures, the host's memory", "split_unified", SPLIT_FAIL, tune="always,split=0.5", want={"any": [ELEMENT]}, never={"any": [DIVIDED]}),
+        Config("split, the model, one worker", "split", SPLIT_OK, tune="model", env={"PA68_WORKERS": "1"}, want={"native": [DIVIDED]},
+               log_want={"native": [r"^pa68 sched: split-end .* history=1 "]}, self_test="a correction"),
+        Config("split, failures, the model", "split", SPLIT_FAIL, tune="model", env={"PA68_WORKERS": "1"}, want={"any": [ELEMENT]}),
+        # (every claim of the pool's helped computation ends: at two workers, with no other helped computation or long copy,
+        # the pool is free at every decision of split_history, whole and divided; a claim kept would show as one busy;
+        # the claim itself is taken behind the moves home and the plan, which sched-check holds)
+        Config("split, the model, two workers: every claim ended", "split", ["split_history"], tune="model", env={"PA68_WORKERS": "2"}, paths=("native",),
+               log_want={"native": [r"^pa68 sched: split .* -> whole$", r"^pa68 sched: split .* -> divide$", r"^pa68 sched: split-claim "]},
+               log_never={"native": [r"^pa68 sched: split .* free=0 "]}),
+        # (the review of X177f, F3) a map is cut where the granules of both operands and the result begin, or not divided:
+        # trims of rows (an operand beginning 1, 3 or 5 elements into its block) are done whole and fault nothing; rows
+        # alike in their granules are divided and fault nothing either
+        Config("split, trims whole, no fault", "split", ["split_trim_1_1", "split_trim_1_0", "split_trim_0_1", "split_trim_3_5"], tune="always,split=0.5",
+               paths=("native",), want={"native": [r"host faults 0 ", r"launches' faults 0;"]}, never={"native": [DIVIDED, r"host faults [1-9]", r"launches' faults [1-9]"]}),
+        Config("split, rows alike in their granules divided, no fault", "split", ["split_trim_0_0"], tune="always,split=0.5", paths=("native",),
+               want={"native": [DIVIDED, r"host faults 0 ", r"launches' faults 0;"]}, never={"native": [r"host faults [1-9]", r"launches' faults [1-9]"]}),
+        Config("split, the model, the host's memory, four workers", "split_unified", SPLIT_OK, tune="model", env={"PA68_WORKERS": "4"}, want={"any": [DIVIDED]}),
+        Config("split, the share given, 4 workers, stress", "split", SPLIT_OK, tune="always,split=0.3", env={"PA68_WORKERS": "4", "PA68_GC": "stress,poison"},
+               want={"native": [DIVIDED]}, paths=("native",), limit=600),
+        Config("split, the share given, 128 workers", "split", SPLIT_OK + SPLIT_FAIL, tune="always,split=0.7", env={"PA68_WORKERS": "128"}, paths=("native",)),
+        # (the host's part that lies on the device comes home by the scheduler's moves before the host computes, not by its
+        # faults: split_home's map is divided behind a sum that left its operand on the device whole)
+        Config("split, the host's part home first", "split", ["split_home"], tune="always,split=0.5", paths=("native",),
+               want={"native": [DIVIDED, r"host faults 0 "]}, never={"native": [r"host faults [1-9]"]}),
+        # (contract 1 and 3 where the device fails, is late or is lost during a division: as a whole computation's)
+        Config("split, a device lost, shared memory", "split_lost", ["split_maps"], tune="always,split=0.5", want={"c": [r"1 a device was lost;"]},
+               expect={("split_maps", "native"): LOST}),
+        Config("split, a device lost, the host's memory", "split_lost_unified", SPLIT_OK, tune="always,split=0.5", want={"any": [r"1 a device was lost;"]}),
+        Config("split, a device lost, the host's memory, 4 workers", "split_lost_unified", SPLIT_OK, tune="always,split=0.5", env={"PA68_WORKERS": "4"},
+               want={"any": [r" [1-9]\d* a device was lost;"]}),   # (offers of two tasks may meet the loss at once)
+        Config("split, a launch does not end", "split_late", ["split_maps"], tune="always,split=0.5,launch_limit=1", want={"any": [r"1 a device did not end in time;"]}),
+        Config("split, a launch fails", "split_broken", ["split_maps", "split_sums"], tune="always,split=0.5", want={"any": [r"1 a device failed;"]}),
+        Config("split=never", "split", SPLIT_OK + SPLIT_FAIL, tune="always,split=never", never={"any": [DIVIDED]}, log_never={"any": [r"^pa68 sched: split "]}),
+        Config("split, its own cost too dear", "split_dear", SPLIT_OK, tune="model", env={"PA68_WORKERS": "1"}, never={"any": [DIVIDED]},
+               log_want={"native": [r"^pa68 sched: split .* -> whole$"]}),
         Config("exact, always", "exact", ALL, want={"native": [DONE, r"moves to the device [1-9]"], "c": [DONE, r"copies [1-9]"]},
                never={"any": [r"a device failed", r"set aside: "]}),
         Config("exact, never", "exact", ["ops", "model"], tune="never", want={"any": [r"\d+ offload=never"]}, never={"any": [r"done on a device"]}),
@@ -342,7 +391,7 @@ def check_verified(s0, records):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--build", required=True); ap.add_argument("--programs", default="tests/vec/offer,tests/vec/sched,tests/vec/plans"); ap.add_argument("--records", default="tests/vec/records")
+    ap.add_argument("--build", required=True); ap.add_argument("--programs", default="tests/vec/offer,tests/vec/sched,tests/vec/plans,tests/vec/split"); ap.add_argument("--records", default="tests/vec/records")
     ap.add_argument("--flags", default="--standard rt/prelude/standard.a68"); ap.add_argument("--gnu", default="rt/prelude/ga68compat.a68")
     ap.add_argument("--jobs", type=int, default=8)
     ap.add_argument("--only", default=None, help="the configurations whose name has this text")

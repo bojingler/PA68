@@ -84,6 +84,7 @@ typedef struct {
   _Atomic int64_t on_device;                                /* bytes of granules on the device (read copies too) */
   _Atomic uint64_t touch;
   double clock_move, clock_compute, last_copy_end, last_launch_end;
+  double job_mark;   /* (X177f) under sim.sleep: when the job (or its last sleep) began, by the monotonic clock */
   _Atomic int64_t host_clock_ns;                            /* (the fault handler adds to it: an integer) */
   _Atomic long prefetches_in, prefetches_out, thrash_moves, dup_copies, dup_invalidations, launch_faults;
   _Atomic int64_t thrash_bytes, mapped_bytes;
@@ -300,7 +301,11 @@ static double engine(sim_dev *s, int move, double after, double dt) {
   double start = *c > after ? *c : after, end = start + dt; *c = end;
   double now = s->clock_move > s->clock_compute ? s->clock_move : s->clock_compute;
   s->clock = now;
-  if (s->sleeps && now > before) { double t = now - before; struct timespec ts = { (time_t)t, (long)((t - (double)(time_t)t) * 1e9) }; nanosleep(&ts, NULL); }
+  if (s->sleeps && now > before) {   /* (X177f) what the model adds, less what the job has taken by itself since it began */
+    struct timespec m; clock_gettime(CLOCK_MONOTONIC, &m); double t = now - before - ((double)m.tv_sec + (double)m.tv_nsec * 1e-9 - s->job_mark);
+    if (t > 0) { struct timespec ts = { (time_t)t, (long)((t - (double)(time_t)t) * 1e9) }; nanosleep(&ts, NULL); }
+    clock_gettime(CLOCK_MONOTONIC, &m); s->job_mark = (double)m.tv_sec + (double)m.tv_nsec * 1e-9;
+  }
   return end;
 }
 static double per(double bytes, double bw) { return bw > 0 ? bytes / bw : 0.0; }
@@ -458,6 +463,9 @@ static int64_t tree_int(const int64_t *x, int64_t n, int checks, int *ok) {   /*
   }
   return v;
 }
+/* (X177f) the same sums for the layer's host part of a divided computation: what the library's tree gives */
+double pa_vec_tree_real(const double *x, int64_t n, int checks, int *ok) { return tree_real(x, n, checks, ok); }
+int64_t pa_vec_tree_int(const int64_t *x, int64_t n, int checks, int *ok) { return tree_int(x, n, checks, ok); }
 /* a value as the device holds it: binary32 where it has no binary64, flushed below the normal range where it keeps no denormals */
 static double held(const sim_dev *s, double x) {
   if (s->b64_none) x = (double)(float)x;
@@ -587,6 +595,7 @@ static void *sim_thread(void *arg) {
     while (!s->head && !s->stop) pthread_cond_wait(&s->cv, &s->mu);
     if (!s->head && s->stop) break;
     sim_job *j = s->head; s->head = j->next; if (!s->head) s->tail = NULL; s->busy = 1;
+    { struct timespec m; clock_gettime(CLOCK_MONOTONIC, &m); s->job_mark = (double)m.tv_sec + (double)m.tv_nsec * 1e-9; }
     if (j->kind == 4 || j->kind == 5) __atomic_store_n(&j->l->state, 1, __ATOMIC_RELEASE);   /* (X172d) running */
     if (j->kind == 5) {   /* (X172d) sim.late: it ends with the device's thread, having done nothing; (the review of X177b+c, F4) a loss
                              asked for ends it unended: its wait sees the loss */

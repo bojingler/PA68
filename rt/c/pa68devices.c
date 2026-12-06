@@ -143,8 +143,7 @@ static int verify_all(const char *item) {
   return bad;
 }
 
-/* (X176c) --measure host: the host's rates for the cost model (plan/x177_design.md 5.1, without the terms of
-   co-execution): per class, the elements a second of the runtime's vector kernels (pa68simd.c) at 1, 2, 4, ... threads up
+/* (X176c) --measure host: the host's rates for the cost model (plan/x177_design.md 5.1): per class, the elements a second of the runtime's vector kernels (pa68simd.c) at 1, 2, 4, ... threads up
    to the processors this process may run on (its affinity mask; at most 64), the least time of three rounds each, every
    thread timed from one start before the threads are let go: binary64 (a + b, 24 bytes an element), int64 (a + b with its
    overflow test, 24), conversion (ROUND, 16) and the sum's tree (the kernel over pieces, 8).  The rows take a small fixed
@@ -152,7 +151,9 @@ static int verify_all(const char *item) {
    caches hold among many threads: they overstate the host for rows beyond the caches, which keeps work on the host where
    the two are close.  The record keeps the rates at every thread count measured (rate.binary64_at ...: tens of millions
    of elements a second at 1, 2, 4, ... threads, the last at limits.compute_units), and binary32, which has no kernel of the
-   runtime and no offer in this release, is not measured.
+   runtime and no offer in this release, is not measured.  (X177f) Then the two terms of co-execution (rt/c/pa68devhelp.c):
+   what calling idle workers of the pool costs (rate.help_at, at the same counts of threads) and the division's own cost on
+   the simulated device (rate.split_lat).
    It is written to host.record in the facts' directory first (unless PA68_VEC_CACHE=off), then to the standard output: a
    child whose program has ended goes on, writes the file and ends (C5).  One measurement at a time: a second finds the
    lock of host.record taken and measures nothing (status 3), so no figure is taken under another measurement's load. */
@@ -168,6 +169,8 @@ extern int pa_x_vec_real_op(int level, int op, const double *a, const double *b,
 extern int pa_x_vec_int_op(int level, int op, const int64_t *a, const int64_t *b, int64_t s, int64_t *r, size_t n);
 extern int pa_x_vec_convert(int level, int op, const void *a, void *r, size_t n);
 extern double pa_x_vec_sum_real(int level, const double *x, int64_t st, size_t n, int *ok);
+extern int pa_devices_help_at(int units, char *list, size_t cap);   /* (X177f) rt/c/pa68devhelp.c */
+extern double pa_devices_split_lat(void);
 static double host_now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec + (double)t.tv_nsec * 1e-9; }
 static void cpu_brand(char *out, size_t cap) {
   unsigned r[12] = { 0 }, a, b, c, d;
@@ -267,6 +270,10 @@ static int measure_host(void) {
   }
   free(a); free(b); free(res);
   if (failed) { fprintf(stderr, "pa68devices: the host's threads could not be made\n"); return 1; }
+  { char hl[PA_VEC_VALUE]; double sl;   /* (X177f) the co-execution terms, behind the rates (the pool's threads are made here) */
+    if (pa_devices_help_at(made, hl, sizeof hl) < 0 || (sl = pa_devices_split_lat()) < 0) { fprintf(stderr, "pa68devices: the co-execution terms could not be measured\n"); return 1; }
+    pa_vec_set(&r, pa_vec_key_index("rate.help_at"), hl, PA_VF_MEASURED);
+    snprintf(v, sizeof v, "%.6g", sl); pa_vec_set(&r, pa_vec_key_index("rate.split_lat"), v, PA_VF_MEASURED); }
   pa_vec_set(&r, pa_vec_key_index("name"), brand, PA_VF_ASKED);
   pa_vec_set(&r, pa_vec_key_index("kind"), "cpu", PA_VF_ASKED);
   pa_vec_set(&r, pa_vec_key_index("backend.version"), "host 2", PA_VF_ASKED);

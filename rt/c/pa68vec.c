@@ -70,6 +70,7 @@ static _Atomic(pa_vec_device *) published;      /* the devices, once the attach 
 static pthread_t attach_thread; static int attach_started;
 static int verbose, wait_attach, sites_off; static int64_t tune_min_shared = -1; static double probe_limit = 20.0;
 static int64_t tune_piece;   /* (X177d) PA68_VEC_TUNE=piece=BYTES: a piece's working set (0: an eighth of the budget, at least what one needs) */
+static int split_mode; static double split_share = 0.5;   /* (X177f) PA68_VEC_TUNE=split=model|never|SHARE: 0 the model, 1 never, 2 the share SHARE (0 < SHARE < 1) wherever a computation may be divided */
 static _Atomic long cut_offers, cut_pieces, cut_beside;   /* (X177d) computations cut into pieces, their pieces, those launched beside the one before */
 static int verbose_level, sites_scramble; static int64_t tune_return = (int64_t)1 << 20;   /* (X177c) PA68_VEC_VERBOSE=2: the scheduler's log; PA68_VEC_SITES=scramble; PA68_VEC_TUNE=return= */
 static char list_text[4096]; static size_t list_too_long;   /* (F5) a list the layer cannot hold is refused, never cut */
@@ -284,7 +285,18 @@ static void derive(pa_vec_device *d) {
    measurement writes, none twice, the four rates measured lists of 1 to 8 numbers in range, the count of threads matching
    them, and it names this processor and this version of PA/68; anything else is measured again */
 static const char *const host_keys[] = { "name", "kind", "backend.version", "pa68.version", "limits.compute_units", "state.verification",
-                                         "state.measured_with", "rate.binary64_at", "rate.int64_at", "rate.conversion_at", "rate.tree_at" };
+                                         "state.measured_with", "rate.binary64_at", "rate.int64_at", "rate.conversion_at", "rate.tree_at",
+                                         "rate.help_at", "rate.split_lat" };
+static int us_list(const char *list, double *at, int cap) {   /* (X177f) seconds at 1, 2, 4, ... threads, from microseconds (0 to 10^6); -1 not such a list */
+  int k = 0; const char *p = list;
+  while (*p) {
+    char *e; long v = strtol(p, &e, 10);
+    if (e == p || v < 0 || v > 1000000 || k == cap) return -1;
+    at[k++] = (double)v * 1e-6; p = e;
+    if (*p == ' ') p++; else if (*p) return -1;
+  }
+  return k;
+}
 static int rates_of(const char *list, double *at, int cap) {   /* elements a second at 1, 2, 4, ... threads; -1 not a list in range */
   int k = 0; const char *p = list;
   while (*p) {
@@ -298,7 +310,7 @@ static int rates_of(const char *list, double *at, int cap) {   /* elements a sec
 static int host_record_ok(const char *path, const char *brand) {
   if (!regular_file(path)) return 0;
   FILE *f = fopen(path, "r"); if (!f) return 0;
-  char line[512]; int ok = 1, sections = 0, seen[sizeof host_keys / sizeof host_keys[0]] = { 0 }, nline = 0, units = 0, lens[4] = { 0 };
+  char line[512]; int ok = 1, sections = 0, seen[sizeof host_keys / sizeof host_keys[0]] = { 0 }, nline = 0, units = 0, lens[5] = { 0 };
   while (ok && fgets(line, sizeof line, f)) {
     size_t l = strlen(line); if (l == 0 || line[l - 1] != '\n') { ok = 0; break; }
     line[--l] = 0; nline++;
@@ -312,12 +324,14 @@ static int host_record_ok(const char *path, const char *brand) {
     if (!strcmp(line, "name")) ok = !strcmp(val, brand) && !strcmp(st, "[asked]");
     else if (!strcmp(line, "pa68.version")) ok = !strcmp(val, PA68_VERSION) && !strcmp(st, "[verified]");
     else if (!strcmp(line, "limits.compute_units")) { char *e; long u = strtol(val, &e, 10); ok = !*e && u >= 1 && u <= 64 && !strcmp(st, "[measured]"); units = (int)u; }
-    else if (k >= 7) { double at[8]; int n = rates_of(val, at, 8); ok = n >= 1 && !strcmp(st, "[measured]"); lens[k - 7] = n; }
+    else if (k >= 7 && k <= 10) { double at[8]; int n = rates_of(val, at, 8); ok = n >= 1 && !strcmp(st, "[measured]"); lens[k - 7] = n; }
+    else if (k == 11) { double at[8]; int n = us_list(val, at, 8); ok = n >= 1 && at[0] == 0 && !strcmp(st, "[measured]"); lens[4] = n; }   /* (X177f) */
+    else if (k == 12) { char *e; double s = strtod(val, &e); ok = e != val && !*e && s >= 0 && s < 1 && !strcmp(st, "[measured]"); }
   }
   fclose(f);
-  if (!ok || sections != 1 || !seen[0] || !seen[3] || !seen[4]) return 0;
+  if (!ok || sections != 1 || !seen[0] || !seen[3] || !seen[4] || !seen[11] || !seen[12]) return 0;
   int want = 1; for (int w = 1; w < units; w = w * 2 > units ? units : w * 2) want++;
-  for (int i = 0; i < 4; i++) if (lens[i] != want) return 0;
+  for (int i = 0; i < 5; i++) if (lens[i] != want) return 0;
   return 1;
 }
 /* (X176c, C1) room for the measurement under the memory limit of the program's control group (cgroup v2): the child takes
@@ -496,7 +510,27 @@ static void adopt(int collecting) {   /* collecting: a native program (the C pat
     /* (X177c) the scheduler: the devices with a shared domain, their facts read once, the table's mode, the log */
     for (int i = 0; i < ndevices; i++) if (tune_min_shared >= 0) devices[i].min_shared = tune_min_shared;
     { const pa_vec_backend *be[VEC_DEVICES]; for (int i = 0; i < ndevices; i++) be[i] = backend_of[i];
-      if (!plan_driver) pa_sched_adopt(ndevices, devices, be, shared_domain, placing, sites_off ? 1 : sites_scramble ? 2 : 0, offload, margin, &host_rates, have_host, verbose_level, tune_return, tune_piece); }
+      if (!plan_driver) {
+        pa_sched_adopt(ndevices, devices, be, shared_domain, placing, sites_off ? 1 : sites_scramble ? 2 : 0, offload, margin, &host_rates, have_host, verbose_level, tune_return, tune_piece);
+        /* (X177f) the host's facts the division reads, for sched-check */
+        for (int i = 0; i < ndevices; i++) if (!devices[i].set_aside) {   /* (every device's facts the division reads, by the layer's numbers) */
+          const pa_vec_record *r = &devices[i].rec; int si = -1;
+          for (int j = 0, k = 0; j < ndevices; j++) if (shared_domain[j]) { if (j == i) si = k; k++; }
+          pa_sched_note("devfacts dev=%d sched=%d unified=%d launch=%.17g bw=%.17g b64=%.17g int=%.17g conv=%.17g ml=%.17g move_in=%.17g move_out=%.17g ret=%lld split=%.17g granule=%lld",
+                        i, si, devices[i].unified, pa_vec_get_number(r, "rate.launch_lat", -1.0), pa_vec_get_number(r, "rate.device_bw", -1.0), pa_vec_get_number(r, "rate.binary64", -1.0),
+                        pa_vec_get_number(r, "rate.int64", -1.0), pa_vec_get_number(r, "rate.conversion", -1.0), pa_vec_get_number(r, "shared.move_lat", 0.0),
+                        pa_vec_get_number(r, "shared.move_in_bw", 0.0), pa_vec_get_number(r, "shared.move_out_bw", 0.0), (long long)tune_return,
+                        pa_vec_get_number(r, "rate.split_lat", -1.0), (long long)(devices[i].granule > 0 ? devices[i].granule : 65536));
+        }
+        static const char *const lk[5] = { "rate.binary64_at", "rate.int64_at", "rate.conversion_at", "rate.tree_at", "rate.help_at" };
+        char ls[5][PA_VEC_VALUE];   /* (the lists with commas: a field of the log is one word) */
+        for (int q = 0; q < 5; q++) { snprintf(ls[q], sizeof ls[q], "%s", pa_vec_get_text(&host_rates, lk[q], "-")); for (char *c = ls[q]; *c; c++) if (*c == ' ') *c = ','; }
+        pa_sched_note("hostfacts have=%d units=%lld b64=%s int=%s conv=%s tree=%s b64_1=%.17g bw_1=%.17g int_1=%.17g conv_1=%.17g help=%s split=%.17g split_mode=%d",
+                      have_host, (long long)pa_vec_get_number(&host_rates, "limits.compute_units", 1.0), ls[0], ls[1], ls[2], ls[3],
+                      pa_vec_get_number(&host_rates, "rate.binary64", -1.0), pa_vec_get_number(&host_rates, "rate.device_bw", -1.0),
+                      pa_vec_get_number(&host_rates, "rate.int64", -1.0), pa_vec_get_number(&host_rates, "rate.conversion", -1.0),
+                      ls[4], have_host ? pa_vec_get_number(&host_rates, "rate.split_lat", -1.0) : -1.0, split_mode);
+      } }
     atomic_store(&adopted, 1);
   }
   pthread_mutex_unlock(&adopt_mu);
@@ -601,12 +635,15 @@ void pa_x_vec_after_collection(void) {
    for a collection at an offer (trigger 2, 4.7) */
 extern _Atomic int pa_calls_beside;
 extern void pa_x_collect(void) __attribute__((weak));
+extern void pa_x_collect_quiet(void) __attribute__((weak));   /* (X177f, F5: rt/c/pa68native.c) */
+static void layer_collect(void) { pa68_gc_want(); if (pa_x_collect_quiet) pa_x_collect_quiet(); else pa_x_collect(); }   /* (callers ask pa_x_collect first) */
 extern void pa68_sys_exit_now(int32_t code, const uint8_t *message, size_t length) __attribute__((noreturn));
-enum { O_DONE, O_NOT_VEC, O_BESIDE, O_NEVER, O_INEXACT, O_UNREACHABLE, O_BUDGET, O_UNKNOWN, O_HOST, O_ELEMENT, O_REFUSED, O_BROKEN, O_LATE, O_ASIDE, O_LOST, O_N };
+enum { O_DONE, O_NOT_VEC, O_BESIDE, O_NEVER, O_INEXACT, O_UNREACHABLE, O_BUDGET, O_UNKNOWN, O_HOST, O_ELEMENT, O_REFUSED, O_BROKEN, O_LATE, O_ASIDE, O_LOST, O_DIVIDED, O_N };
 static const char *const outcome_names[O_N] = {
   "done on a device", "no operand in VEC storage", "a call that may wait ran beside", "offload=never", "no device does it exactly",
   "no device reaches the operands", "beyond the budget", "a rate not known", "the model chose the host", "an element the device would not give",
-  "memory refused", "a device failed", "a device did not end in time", "its device was set aside while it waited", "a device was lost" };
+  "memory refused", "a device failed", "a device did not end in time", "its device was set aside while it waited", "a device was lost",
+  "divided between a device and the host" };
 static _Atomic long outcomes[O_N], done_on[VEC_DEVICES], waited_collections, waiting, over_budget;
 static _Atomic int nslots; static __thread int my_slot = -1;
 static pthread_mutex_t aside_mu = PTHREAD_MUTEX_INITIALIZER;
@@ -706,35 +743,59 @@ static double device_time(int i, int kind, int skeleton, int64_t n, const char *
    beyond the last, the last), scaled by the bytes an element where the skeleton moves other than the measured kernel (24
    for a + b, 16 for a conversion, 8 for the sum's tree); a record's [host] section without the _at facts is one thread's
    bandwidth and rate as in X172d */
-static double host_time(int kind, int skeleton, int per, int64_t n) {
+/* (X177f) a value of a list measured at 1, 2, 4, ... units threads, at w threads: between two counts on the line between
+   them, beyond the last the last */
+static double at_threads(const double *at, int k, int w) {
+  int units = (int)pa_vec_get_number(&host_rates, "limits.compute_units", 1.0), counts[8], c = 1;
+  for (int i = 0; i < k; i++) { counts[i] = c; c = c * 2 > units ? units : c * 2; }
+  if (w < 1) w = 1;
+  double r = at[k - 1];
+  for (int i = 0; i < k; i++) {
+    if (w == counts[i]) { r = at[i]; break; }
+    if (i + 1 < k && w > counts[i] && w < counts[i + 1]) { r = at[i] + (at[i + 1] - at[i]) * (double)(w - counts[i]) / (double)(counts[i + 1] - counts[i]); break; }
+  }
+  return r;
+}
+static double host_time_w(int kind, int skeleton, int per, int64_t n, int w) {   /* (X177f) at w threads */
   const char *key = skeleton == PA_VEC_TREE_SUM ? "rate.tree_at" : kind == PA_VEC_REAL ? "rate.binary64_at" : kind == PA_VEC_INT ? "rate.int64_at" : "rate.conversion_at";
   int measured = skeleton == PA_VEC_TREE_SUM ? 8 : kind == PA_VEC_REAL || kind == PA_VEC_INT ? 24 : 16;
   const char *list = pa_vec_get_text(&host_rates, key, NULL);
   if (!list) return work_time(&host_rates, kind, per, n);
   double at[8]; int k = rates_of(list, at, 8);
   if (k < 1) return -1.0;
-  int units = (int)pa_vec_get_number(&host_rates, "limits.compute_units", 1.0), counts[8], c = 1;
-  for (int i = 0; i < k; i++) { counts[i] = c; c = c * 2 > units ? units : c * 2; }
-  int w = pa_x_pool_workers(); if (w < 1) w = 1;
-  double r = at[k - 1];
-  for (int i = 0; i < k; i++) {
-    if (w == counts[i]) { r = at[i]; break; }
-    if (i + 1 < k && w > counts[i] && w < counts[i + 1]) { r = at[i] + (at[i + 1] - at[i]) * (double)(w - counts[i]) / (double)(counts[i + 1] - counts[i]); break; }
-  }
+  double r = at_threads(at, k, w);
   return (double)n / (r * measured / per);
+}
+static double host_time(int kind, int skeleton, int per, int64_t n) { return host_time_w(kind, skeleton, per, n, pa_x_pool_workers()); }
+/* (X177f) what calling w idle workers costs (rate.help_at at w + 1 threads; 0 for none), and the division's own cost
+   (rate.split_lat of the device's record, else the host's); -1 not known */
+static double help_cost(int w) {
+  if (w <= 0) return 0.0;
+  const char *list = have_host ? pa_vec_get_text(&host_rates, "rate.help_at", NULL) : NULL;
+  double at[8]; int k = list ? us_list(list, at, 8) : -1;
+  return k < 1 ? -1.0 : at_threads(at, k, w + 1);
+}
+static double split_cost(int i) {
+  double s = pa_vec_get_number(&devices[i].rec, "rate.split_lat", -1.0);
+  return s >= 0 ? s : have_host ? pa_vec_get_number(&host_rates, "rate.split_lat", -1.0) : -1.0;
 }
 /* (X177c) the device's time where its operands and the result lie in its shared memory: the scheduler's moves (a prefetch of
    what of the operands does not lie on the device, the result's granules there, and home again below `return`) in the
    place of the device's faults */
 static double device_time(int i, int kind, int skeleton, int64_t n, const char *a, int ra, const char *b, int rb, int rr);
+static double sched_time_mv(int i, int kind, int skeleton, int64_t n, double mv);
 static double sched_time(int i, int kind, int skeleton, int64_t n, const char *a, const char *b) {
+  pa_vec_device *d = &devices[i];
+  pa_sched_range w[2] = { { a, (size_t)n * 8, 0 }, { b, b ? (size_t)n * 8 : 0, 0 } };
+  double home, mv = pa_sched_moves(d, w, b ? 2 : 1, &home);
+  if (mv < 0) return device_time(i, kind, skeleton, n, a, 1, b, 1, 1);   /* (no rate of a prefetch: the device's faults are the cost) */
+  return sched_time_mv(i, kind, skeleton, n, mv);
+}
+static double sched_time_mv(int i, int kind, int skeleton, int64_t n, double mv) {   /* (X177f) with the moves' time given */
   pa_vec_device *d = &devices[i]; const pa_vec_record *r = &d->rec;
   int per = skeleton == PA_VEC_MAP2 ? 24 : skeleton == PA_VEC_TREE_SUM ? 8 : 16;
   double work = work_time(r, kind, per, n), lat = rate_of(r, "rate.launch_lat");
   if (work < 0 || lat < 0) return -1.0;
-  pa_sched_range w[2] = { { a, (size_t)n * 8, 0 }, { b, b ? (size_t)n * 8 : 0, 0 } };
-  double home, mv = pa_sched_moves(d, w, b ? 2 : 1, &home);
-  if (mv < 0) return device_time(i, kind, skeleton, n, a, 1, b, 1, 1);   /* (no rate of a prefetch: the device's faults are the cost) */
   double in = rate_of(r, "shared.move_in_bw"), out = rate_of(r, "shared.move_out_bw"), ml = rate_of(r, "shared.move_lat");
   double rb = skeleton == PA_VEC_TREE_SUM ? 8.0 : (double)n * 8;
   if (ml < 0) ml = 0;
@@ -774,7 +835,7 @@ static void met_loss(int i, int slot) {
   set_aside(i, "it was lost during a computation (D89)");
   if (slot >= 0) held_refs[slot][0] = NULL;   /* (the result is no block in use: the operands are) */
   drop_results_of(i);
-  if (pa_x_collect) { pa68_gc_want(); pa_x_collect(); }
+  if (pa_x_collect) { layer_collect(); }
   if (held_only_there(i)) die_lost();
 }
 /* (4.7 rule 2) a domain over its devices' budgets that has taken, since the last collection, at least the excess: a collection
@@ -792,7 +853,7 @@ static void trigger2(void) {
    collector's view: before it decides, between the result's allocation and the launch, behind the wait, behind the
    outcome (natively: the C path collects nothing).  A reference the layer holds in no root is lost at one of them */
 static int stress;
-static void stress_point(void) { if (stress && pa_x_collect) { pa68_gc_want(); pa_x_collect(); } }
+static void stress_point(void) { if (stress && pa_x_collect) { layer_collect(); } }
 
 /* ---- (X177d) pieces (plan/x177_design.md 4.6): a computation whose working set the device cannot hold whole ----
    A map is cut into ranges of elements, a sum into nodes of PARALLEL's tree; each piece's working set is at most `piece`
@@ -934,7 +995,7 @@ static int64_t offer_pieces(int slot, int best, int kind, int op, int skeleton, 
       }
       if (sched) {
         int collected = 0, pr;
-        while ((pr = pa_sched_plan(d, p->w, 3, collected, &p->comp)) == PA_SCHED_COLLECT) { collected = 1; if (pa_x_collect) { pa68_gc_want(); pa_x_collect(); } }
+        while ((pr = pa_sched_plan(d, p->w, 3, collected, &p->comp)) == PA_SCHED_COLLECT) { collected = 1; if (pa_x_collect) { layer_collect(); } }
         if (pr == PA_SCHED_BEYOND) beyond = 1;
         else if (pr == PA_SCHED_LOST) code = PA_VEC_LOST;
         else { p->planned = 1; if (cut_id < 0) cut_id = p->comp; }
@@ -1025,6 +1086,316 @@ static int64_t offer_pieces(int slot, int best, int kind, int op, int skeleton, 
   }
   return r;
 }
+/* ---- (X177f) co-execution (plan/x177_design.md 5.2): one computation divided between a device and the host ----
+   Where the scheduler plans the device (its shared memory holds the operands and the result: a native program), or the
+   device works on the host's memory (memory.unified: nothing moves), and the model chose the device, or
+   PA68_VEC_TUNE=split=SHARE asks, a computation that the device may do whole may be divided:
+   the device takes the head [0, k) of a map, or the nodes of PARALLEL's tree left of a node boundary k of a sum; the host
+   the rest, on the offering thread and the pool's idle workers called singly (pa_x_help_run: rt/c/pa68par.c).  The share
+   is the concept's closed form (5.3): with the device's fixed part F_d (a launch and a move's latency) and its cost an
+   element c_d (its whole time less F_d, over n), the host's F_h (calling the w idle workers: rate.help_at) and c_h (its
+   rate at w + 1 threads and what of the operands it brings home first, over n), the device takes
+   nd = (c_h n + F_h - F_d) / (c_d + c_h) elements, cut where the first operand's granules begin (a map: the element
+   nearest nd; the result has the operand's alignment in the collector's runs, and is cut at its own where not) or at a
+   node boundary of the tree (a sum: the starts of the nodes of at most max (16384, n / 64) elements, the nearest).  It is
+   divided where 0 < k < n and T + F_split < min (whole on the device, whole on the host): T the later end of the two at
+   that cut (a sum's device part is one launch a subtree left of k), F_split the division's own cost (rate.split_lat of the
+   device's record, else the host's); otherwise as before (whole to the faster side).  c_d and c_h of a class (skeleton and
+   kind) are scaled by what the last division of the class measured over what was predicted (the run's history, 4.8):
+   the host's side is timed exactly; the device's only where it ended after the host's (else only bounded from above).
+   A decision of the class that keeps the whole (known, not forced) moves both corrections a quarter of the way back to
+   1: what keeps a class whole measures nothing more of the side it leaves out, and a division that one passing delay
+   made slow would keep the class whole for the rest of the run.  The operands' tail that lies on the device comes home first (the scheduler's moves, waited for), then the head is
+   planned and launched, the host's part runs while the device computes, the helpers are let go, and only then does the
+   caller park for the device.  The host's part is the runtime's kernels, which give what the library's text gives
+   element by element (a map) and node by node (a sum's nodes; all nodes are added in the tree's order with the library's
+   checks): the bits are the whole's.  An element either side would not give ends the computation as a whole one's does
+   (the library's text does it, the least failing index its own); a device that fails, is late or is lost ends it as
+   offer_on's does. */
+extern int pa_x_vec_real_op_c(int level, int checks, int op, const double *a, const double *b, double s, double *r, size_t n);
+extern int pa_x_vec_int_op_c(int level, int checks, int op, const int64_t *a, const int64_t *b, int64_t s, int64_t *r, size_t n);
+extern int pa_x_vec_convert(int level, int op, const void *a, void *r, size_t n);
+extern int64_t pa_x_vec_convert_d(int level, int op, const double *a, int64_t *r, size_t n);
+static _Atomic long split_runs, split_called, split_came; static _Atomic int64_t split_dev_elems, split_host_elems;
+static pthread_mutex_t split_mu = PTHREAD_MUTEX_INITIALIZER;
+static double split_corr[2][4][4];   /* (under split_mu) [0 the device, 1 the host][skeleton - 1][kind - 1]: measured over predicted, 0 for 1 */
+static double corr_of(int side, int skeleton, int kind) { double c = split_corr[side][skeleton - 1][kind - 1]; return c > 0 ? c : 1.0; }   /* (under split_mu) */
+/* the element nearest nd (0 <= nd <= n) at which the granules of base begin, or 0 or n */
+static int64_t map_cut(const char *base, int64_t g, int64_t n, double nd) {
+  int64_t ge = g / 8, first = (int64_t)((((uintptr_t)g - (uintptr_t)base % (uintptr_t)g) % (uintptr_t)g) / 8);
+  if (nd <= 0) return 0;
+  if (nd >= (double)n) return n;
+  int64_t j = (int64_t)floor((nd - (double)first) / (double)ge), lo = j * ge + first, hi = lo + ge;
+  if (lo < 0) lo = 0;
+  if (lo > n) lo = n;
+  if (hi > n) hi = n;
+  return nd - (double)lo <= (double)hi - nd ? lo : hi;
+}
+static int64_t sum_grain(int64_t n) { int64_t e = (n + 63) / 64; return e > PIECE_LEAF ? e : PIECE_LEAF; }
+/* the node boundary nearest nd: the starts of the tree's nodes of at most e elements, and n */
+static int64_t sum_cut(int64_t n, double nd) {
+  int64_t e = sum_grain(n), np = tree_nodes(0, n, e, NULL, NULL, 0), best = 0;
+  int64_t *at = malloc((size_t)np * sizeof *at), *ln = malloc((size_t)np * sizeof *ln);
+  if (!at || !ln) { free(at); free(ln); return 0; }
+  (void)tree_nodes(0, n, e, at, ln, 0);
+  for (int64_t j = 0; j <= np; j++) { int64_t c = j < np ? at[j] : n; if (fabs((double)c - nd) < fabs((double)best - nd)) best = c; }
+  free(at); free(ln);
+  return best;
+}
+/* the tree over [x, x + len) cut at p: the subtrees wholly left of p (the device's launches, as large as they come) and the
+   nodes right of it of at most eh elements (the host's slabs), each in the tree's order; counted where the rows are NULL */
+static void split_nodes(int64_t x, int64_t len, int64_t p, int64_t eh, int64_t *dat, int64_t *dln, int64_t *nd, int64_t *hat, int64_t *hln, int64_t *nh) {
+  if (x + len <= p) { if (dat) { dat[*nd] = x; dln[*nd] = len; } (*nd)++; return; }
+  if (x >= p && is_node(len, eh)) { if (hat) { hat[*nh] = x; hln[*nh] = len; } (*nh)++; return; }
+  int64_t left = (len - 1) / 2 + 1;
+  split_nodes(x, left, p, eh, dat, dln, nd, hat, hln, nh);
+  split_nodes(x + left, len - left, p, eh, dat, dln, nd, hat, hln, nh);
+}
+static int split_combine_real(int64_t x, int64_t len, int64_t p, int64_t eh, const double *dv, int64_t *kd, const double *hv, int64_t *kh, int checks, double *out) {
+  if (x + len <= p) { *out = dv[(*kd)++]; return 1; }
+  if (x >= p && is_node(len, eh)) { *out = hv[(*kh)++]; return 1; }
+  int64_t left = (len - 1) / 2 + 1; double l = 0, r = 0;
+  int ok = split_combine_real(x, left, p, eh, dv, kd, hv, kh, checks, &l);
+  ok &= split_combine_real(x + left, len - left, p, eh, dv, kd, hv, kh, checks, &r);
+  *out = l + r;
+  return ok && !(isnan(*out) || ((checks & 4) && !isfinite(*out)));   /* (the library's check at every node: tree_long) */
+}
+static int split_combine_int(int64_t x, int64_t len, int64_t p, int64_t eh, const int64_t *dv, int64_t *kd, const int64_t *hv, int64_t *kh, int checks, int64_t *out) {
+  if (x + len <= p) { *out = dv[(*kd)++]; return 1; }
+  if (x >= p && is_node(len, eh)) { *out = hv[(*kh)++]; return 1; }
+  int64_t left = (len - 1) / 2 + 1, l = 0, r = 0;
+  int ok = split_combine_int(x, left, p, eh, dv, kd, hv, kh, checks, &l);
+  ok &= split_combine_int(x + left, len - left, p, eh, dv, kd, hv, kh, checks, &r);
+  if (__builtin_add_overflow(l, r, out) && (checks & 2)) ok = 0;
+  return ok;
+}
+extern double pa_vec_tree_real(const double *x, int64_t n, int checks, int *ok);    /* (the sim's exact sum: PARALLEL's tree; pa68vec_sim.c) */
+extern int64_t pa_vec_tree_int(const int64_t *x, int64_t n, int checks, int *ok);
+/* the host's part: slabs of a map's elements [from, to), or the host's nodes of a sum; what the runtime's kernels give is
+   the library's (they decline where the library's loop would or might fail: 0, and no slab is taken after it) */
+typedef struct {
+  int kind, op, skeleton, checks; const char *a, *b; double s; int64_t si; char *r;
+  int64_t from, slab, to;
+  const int64_t *hat, *hln; int64_t *hv;
+} host_job;
+static int host_slab(void *ctx, int64_t i) {
+  host_job *j = ctx; int ok = 1;
+  if (j->skeleton == PA_VEC_TREE_SUM) {
+    if (j->kind == PA_VEC_INT) j->hv[i] = pa_vec_tree_int((const int64_t *)j->a + j->hat[i], j->hln[i], j->checks, &ok);
+    else { double v = pa_vec_tree_real((const double *)j->a + j->hat[i], j->hln[i], j->checks, &ok); memcpy(&j->hv[i], &v, 8); }
+    return ok;
+  }
+  int64_t f = j->from + i * j->slab, t = f + j->slab < j->to ? f + j->slab : j->to; size_t m = (size_t)(t - f);
+  const char *a = j->a + f * 8, *b = j->b ? j->b + f * 8 : NULL; char *r = j->r + f * 8;
+  switch (j->kind) {
+    case PA_VEC_REAL: return pa_x_vec_real_op_c(-1, j->checks, j->op, (const double *)a, (const double *)b, j->s, (double *)r, m);
+    case PA_VEC_INT: return pa_x_vec_int_op_c(-1, j->checks, j->op, (const int64_t *)a, (const int64_t *)b, j->si, (int64_t *)r, m);
+    case PA_VEC_WIDEN: pa_x_vec_convert(-1, 1, a, r, m); return 1;
+    case PA_VEC_ENTIER: return pa_x_vec_convert_d(-1, j->op + 1, (const double *)a, (int64_t *)r, m) == (int64_t)m;
+  }
+  return 0;
+}
+/* the model's division (5.2) of a computation the device would do whole in tb (the host whole in th; -1 not known), or
+   the share split=SHARE gives; asks the pool what a claim would yield now (the claim itself is taken at the run: F4) */
+typedef struct { int divide, w, freep, forced; long tag; int64_t k, nsub; double nd, fd, cd, fh, ch, fs, t, tb, th, mv, home, hr, kd, kh; } split_t;
+enum { SPLIT_WHOLE = -1 };
+static long split_tags;   /* (under split_mu) the tag of a decision's moves in the scheduler's log */
+static void split_plan(int i, int kind, int skeleton, const char *a, const char *b, int64_t n, double tb, double th, split_t *sp) {
+  pa_vec_device *d = &devices[i]; memset(sp, 0, sizeof *sp);
+  sp->forced = split_mode == 2;
+  int sum = skeleton == PA_VEC_TREE_SUM, per = skeleton == PA_VEC_MAP2 ? 24 : sum ? 8 : 16;
+  int64_t g = d->granule > 0 ? d->granule : 65536;
+  /* (the decision and its line under split_mu, and the history read there: sched-check reads the decisions and the
+     measured ends of divisions in the order they were made) */
+  pthread_mutex_lock(&split_mu); long tag = ++split_tags; sp->tag = tag;
+  int c = pa_x_help_idle(); sp->freep = c >= 0; sp->w = c > 0 ? c : 0;
+  /* the facts: the device's (its launch, a move's latency; its whole time tb), the host's at w + 1 threads and what of the
+     operands lies on the device (it comes home first), the division's own cost; the class's history */
+  double lat = pa_vec_get_number(&d->rec, "rate.launch_lat", -1.0), ml = shared_domain[i] ? pa_vec_get_number(&d->rec, "shared.move_lat", 0.0) : 0.0;
+  pa_sched_range hw[2] = { { a, (size_t)n * 8, 0 }, { b, b ? (size_t)n * 8 : 0, 0 } };
+  /* the moves where the scheduler plans the device: its own line, under its lock, tagged (unified: nothing moves); the
+     whole times on either side made again from them, as offer_on makes them */
+  if (shared_domain[i]) { sp->mv = pa_sched_moves_tagged(d, hw, b ? 2 : 1, &sp->home, tag); if (sp->home < 0) sp->home = 0; }
+  sp->tb = tb < 0 ? -1.0 : shared_domain[i] ? (sp->mv >= 0 ? sched_time_mv(i, kind, skeleton, n, sp->mv) : -1.0) : tb;
+  sp->th = th < 0 ? -1.0 : host_time(kind, skeleton, per, n) + sp->home;
+  tb = sp->tb; th = sp->th;
+  double tw = have_host ? host_time_w(kind, skeleton, per, n, sp->w + 1) : -1.0;
+  sp->fd = lat + (ml > 0 ? ml : 0); sp->fh = help_cost(sp->w); sp->fs = split_cost(i);
+  int known = tb >= 0 && th >= 0 && tw >= 0 && lat >= 0 && sp->fh >= 0 && sp->fs >= 0 && sp->mv >= 0;
+  sp->kd = corr_of(0, skeleton, kind); sp->kh = corr_of(1, skeleton, kind);
+  if (known) {
+    /* (the review of X177f, F2) what of the tail lies on the device comes home before the device's part is launched: its
+       time an element of the tail (hr) is waited for first, apart from the host's rate */
+    sp->cd = (tb - sp->fd) / (double)n * sp->kd;
+    sp->ch = tw / (double)n * sp->kh;
+    sp->hr = sp->home / (double)n;
+    if (sp->cd <= 0 || sp->ch <= 0) known = 0;
+  }
+  if (sp->forced) sp->nd = split_share * (double)n;
+  else if (known) { sp->nd = (sp->ch * (double)n + sp->fh - sp->fd) / (sp->cd + sp->ch); if (sp->nd < 0) sp->nd = 0; if (sp->nd > (double)n) sp->nd = (double)n; }
+  if (sp->forced || known) {
+    sp->k = sum ? (n > 2 * PIECE_LEAF ? sum_cut(n, sp->nd) : 0) : map_cut(a, g, n, sp->nd);
+    /* (the review of X177f, F3) in shared memory a map is cut where the granules of every operand begin (and the result's,
+       made with the operand's alignment: offer_divided checks it); where the second operand's granules lie otherwise
+       (a trim) there is no such place, and the computation is not divided */
+    if (!sum && shared_domain[i] && b && (uintptr_t)b % (uintptr_t)g != (uintptr_t)a % (uintptr_t)g) sp->k = 0;
+    if (sum && sp->k > 0 && sp->k < n) split_nodes(0, n, sp->k, n, NULL, NULL, &sp->nsub, NULL, NULL, &(int64_t){ 0 });
+    double fd = sum ? (double)sp->nsub * lat + (ml > 0 ? ml : 0) : sp->fd;
+    if (known) { double td = fd + sp->cd * (double)sp->k, th2 = sp->fh + sp->ch * (double)(n - sp->k); sp->t = sp->hr * (double)(n - sp->k) + (td > th2 ? td : th2); }
+    /* (against the whole on either side by the same corrected rates: the device's whole F_d + c_d n, the host's whole th
+       scaled as the host's c_h is) */
+    double tbc = sp->fd + (tb - sp->fd) * sp->kd, thc = th * sp->kh;
+    sp->divide = sp->k > 0 && sp->k < n && (sp->forced || (known && sp->t + sp->fs < (tbc < thc ? tbc : thc)));
+  }
+  pa_sched_note("split tag=%ld dev=%d kind=%d skel=%d n=%lld per=%d w=%d free=%d pool=%d forced=%d share=%.17g a=%#lx b=%#lx g=%lld tb=%.17g th=%.17g tw=%.17g mv=%.17g home=%.17g "
+                "lat=%.17g ml=%.17g fh=%.17g fs=%.17g kd=%.17g kh=%.17g cd=%.17g ch=%.17g nd=%.17g k=%lld nsub=%lld t=%.17g known=%d -> %s",
+                tag, i, kind, skeleton, (long long)n, per, sp->w, sp->freep, pa_x_pool_workers(), sp->forced, split_share, (unsigned long)(uintptr_t)a, (unsigned long)(uintptr_t)b, (long long)g,
+                tb, th, tw, sp->mv, sp->home, lat, ml, sp->fh, sp->fs, sp->kd, sp->kh, sp->cd, sp->ch, sp->nd, (long long)sp->k, (long long)sp->nsub, sp->t, known, sp->divide ? "divide" : "whole");
+  /* (a decision that keeps the whole: the class's corrections a quarter of the way back to 1, behind the line that read them) */
+  if (known && !sp->forced && !sp->divide)
+    for (int side = 0; side < 2; side++) { double *c = &split_corr[side][skeleton - 1][kind - 1]; if (*c > 0) *c = 1.0 + (*c - 1.0) * 0.75; }
+  pthread_mutex_unlock(&split_mu);
+}
+/* waits for the device's launches of a divided computation as offer_on and the pieces wait (piece_wait: a late launch sets
+   its device aside, what the device has not ended is kept until it has) */
+static int64_t offer_divided(int slot, int best, int kind, int op, int skeleton, int checks, const char *a, const char *b, double s, int64_t si,
+                             int64_t n, char **out, split_t *sp) {
+  pa_vec_device *d = &devices[best]; const pa_vec_backend *be = backend_of[best];
+  int sum = skeleton == PA_VEC_TREE_SUM;
+  int64_t g = d->granule > 0 ? d->granule : 65536, k = sp->k, nsub = 0, nh = 0, eh = 0;
+  int64_t *dat = NULL, *dln = NULL, *hat = NULL, *hln = NULL, *hv = NULL;
+  if (sum) {
+    eh = (n - k + 8 * (int64_t)(sp->w + 1) - 1) / (8 * (int64_t)(sp->w + 1)); if (eh < PIECE_LEAF) eh = PIECE_LEAF;   /* (eight slabs a participant) */
+    split_nodes(0, n, k, eh, NULL, NULL, &nsub, NULL, NULL, &nh);
+    dat = malloc((size_t)nsub * 8); dln = malloc((size_t)nsub * 8); hat = malloc((size_t)nh * 8); hln = malloc((size_t)nh * 8); hv = malloc((size_t)nh * 8);
+    if (!dat || !dln || !hat || !hln || !hv) { free(dat); free(dln); free(hat); free(hln); free(hv); return SPLIT_WHOLE; }
+    nsub = nh = 0; split_nodes(0, n, k, eh, dat, dln, &nsub, hat, hln, &nh);
+  }
+  size_t rbytes = sum ? (size_t)nsub * 8 : (size_t)n * 8; int sched = shared_domain[best] != 0;
+  char *res = pa68_gc_alloc_in(sched ? shared_domain[best] : 1, rbytes, 1, 0);   /* (unified: VEC storage on the host, where the device reaches it) */
+  /* (the review of X177f, F3) the result's granules: in shared memory a map whose result lies otherwise than its operands
+     in its granules has no cut where the granules of all begin, and is not divided; on the host's memory (unified)
+     nothing moves, and the cut is the result's own */
+  if (res && !sum && (uintptr_t)res % (uintptr_t)g != (uintptr_t)a % (uintptr_t)g) k = sched ? 0 : map_cut(res, g, n, sp->nd);
+  pa_sched_note("split-run tag=%ld res=%#lx k=%lld nsub=%lld nh=%lld eh=%lld", sp->tag, (unsigned long)(uintptr_t)res, (long long)k, (long long)nsub, (long long)nh, (long long)eh);
+  if (!res || k <= 0 || k >= n) { free(dat); free(dln); free(hat); free(hln); free(hv); return SPLIT_WHOLE; }
+  held_refs[slot][0] = res;
+  if (sched) pa_sched_block(res, rbytes, NULL, d, sum ? 3 : 2);
+  int code = PA_VEC_OK; int64_t failed = -1; int beyond = 0, own_late = 0, ok_all = 1, lost_home = 0;
+  /* the host's part, home first: of what of its operands (and a map's result there) lies on the device, only the tail's
+     own granules (the review of X177f, F2: the whole unit went home, and the plan below brought the head back) */
+  pa_sched_range hw[3] = { { a + k * 8, (size_t)(n - k) * 8, 0 }, { b ? b + k * 8 : NULL, b ? (size_t)(n - k) * 8 : 0, 0 },
+                           { sum ? NULL : res + k * 8, sum ? 0 : (size_t)(n - k) * 8, 1 } };
+  long hcomp = 0; int hr = sched ? pa_sched_home_part(hw, 3, &hcomp) : 0;
+  if (hr == 1) { pa_x_wait_begin(); if (be->wait(d, launch_limit, NULL) == PA_VEC_LOST) hr = PA_SCHED_LOST; pa_x_wait_end(); }
+  if (hr == PA_SCHED_LOST) lost_home = 1;
+  /* the device's part: planned (its moves, pins), launched.  A sum's cut is a node boundary of PARALLEL's tree, inside a
+     granule of the row (the collector's block begins 16 bytes into its granule): that granule is the host's part's (it
+     came home with the tail), the plan takes the head's granules below it, and the device's last node reads the few
+     elements it has there as the driver moves them */
+  size_t head_a = (size_t)k * 8;
+  if (sum) { uintptr_t e = ((uintptr_t)a + head_a) / (uintptr_t)g * (uintptr_t)g; head_a = e > (uintptr_t)a ? (size_t)(e - (uintptr_t)a) : 0; }
+  pa_sched_range sw[3] = { { head_a ? a : NULL, head_a, 0 }, { b, b ? (size_t)k * 8 : 0, 0 }, { res, sum ? rbytes : (size_t)k * 8, 1 } };
+  long comp = 0; int planned = 0, pr = 0;
+  if (!lost_home && sched) {
+    int collected = 0;
+    while ((pr = pa_sched_plan(d, sw, 3, collected, &comp)) == PA_SCHED_COLLECT) { collected = 1; if (pa_x_collect) layer_collect(); }
+    if (pr == PA_SCHED_BEYOND) beyond = 1; else if (pr == PA_SCHED_LOST) code = PA_VEC_LOST; else planned = 1;
+  } else if (lost_home) code = PA_VEC_LOST;
+  int64_t nl = sum ? nsub : 1;
+  piece_run *run = calloc((size_t)nl, sizeof *run);
+  if (!run) code = code == PA_VEC_OK ? PA_VEC_REFUSED : code;
+  double t0 = now_s();
+  for (int64_t j = 0; j < nl && code == PA_VEC_OK && !beyond; j++) {
+    piece_run *p = &run[j];
+    p->l = calloc(1, sizeof *p->l);
+    if (!p->l) { code = PA_VEC_REFUSED; break; }
+    *p->l = (pa_vec_launch){ .skeleton = skeleton, .kind = kind, .op = op, .checks = checks, .a = a, .b = b, .r = sum ? res + j * 8 : res, .s = s, .si = si,
+                             .from = sum ? dat[j] : 0, .to = sum ? dat[j] + dln[j] : k, .failed = -1 };
+    p->queued |= p->launched = (code = be->launch(d, p->l)) == PA_VEC_OK;
+  }
+  /* the host's part while the device computes: the caller and the idle workers it calls.  The pool's helped computation is
+     claimed here, behind the moves home, the plan and its collection (the review of X177f, F4): between the claim and
+     the end of its run nothing parks, collects or jumps, and the run ends the claim on every way */
+  double h0 = now_s(), h1 = h0; int refused = 0, came = 0;
+  if (code == PA_VEC_OK && !beyond) {
+    host_job job = { kind, skeleton == PA_VEC_MAP2 ? op : op, skeleton, checks, a, skeleton == PA_VEC_MAP2 ? b : NULL, s, si, res,
+                     k, g / 8, n, hat, hln, hv };
+    int64_t nslabs = sum ? nh : (n - k + g / 8 - 1) / (g / 8);
+    int c = pa_x_help_claim();
+    pa_sched_note("split-claim tag=%ld hk=%ld pk=%ld c=%d", sp->tag, hcomp, comp, c);   /* (sched-check: behind its moves home and its plan) */
+    int want = sp->w < (c > 0 ? c : 0) ? sp->w : (c > 0 ? c : 0); if (want > nslabs - 1) want = (int)(nslabs - 1);
+    came = pa_x_help_run(host_slab, &job, nslabs, want, &refused, c >= 0) - 1;
+    h1 = now_s();
+    atomic_fetch_add(&split_called, want); atomic_fetch_add(&split_came, came);
+  }
+  int dev_before = 1;
+  for (int64_t j = 0; j < nl; j++) if (run && run[j].launched && __atomic_load_n(&run[j].l->state, __ATOMIC_ACQUIRE) != 2) dev_before = 0;
+  /* then the device: waited for (parked), what it has not ended kept for it */
+  for (int64_t j = 0; run && j < nl; j++) if (run[j].l || run[j].queued) {
+    piece_run *p = &run[j];
+    int w = piece_wait(best, p, sum ? dln[j] : k, res, a, b);
+    if (w != PA_VEC_OK && code == PA_VEC_OK) code = w;
+    own_late |= p->late;
+    if (w == PA_VEC_OK && p->l && p->l->failed >= 0 && failed < 0) failed = (sum ? dat[j] : 0) + p->l->failed;
+    if (!(w == PA_VEC_OK && p->l && p->l->failed < 0)) ok_all = 0;
+    piece_free(best, p);
+  }
+  double t1 = now_s();
+  free(run);
+  if (refused && failed < 0) failed = k;   /* (the host's part would not give an element: the library's text does the whole) */
+  int whole_ok = code == PA_VEC_OK && !beyond && ok_all && failed < 0;
+  if (planned) {
+    int dr = pa_sched_done(d, sw, 3, comp, whole_ok);
+    if (dr == 1) { pa_x_wait_begin(); if (be->wait(d, launch_limit, NULL) == PA_VEC_LOST) dr = PA_SCHED_LOST; pa_x_wait_end(); }
+    if (dr == PA_SCHED_LOST) code = PA_VEC_LOST;
+  }
+  if (whole_ok && code == PA_VEC_OK && sum) {
+    int64_t kd = 0, kh = 0; int ok;
+    if (kind == PA_VEC_INT) { int64_t v = 0; ok = split_combine_int(0, n, k, eh, (const int64_t *)res, &kd, hv, &kh, checks, &v); memcpy(res, &v, 8); }
+    else { double v = 0; ok = split_combine_real(0, n, k, eh, (const double *)res, &kd, (const double *)hv, &kh, checks, &v); memcpy(res, &v, 8); }
+    if (!ok) failed = 0;
+  }
+  free(dat); free(dln); free(hat); free(hln); free(hv);
+  /* the history of the class: the host's side measured, the device's where it ended after the host's (else bounded) */
+  if (whole_ok && code == PA_VEC_OK && failed < 0 && !sp->forced && sp->cd > 0 && sp->ch > 0) {
+    double lat = pa_vec_get_number(&d->rec, "rate.launch_lat", 0.0), ml = sched ? pa_vec_get_number(&d->rec, "shared.move_lat", 0.0) : 0.0;
+    double fd = sum ? (double)nsub * lat + (ml > 0 ? ml : 0) : sp->fd;
+    double ph = sp->fh + sp->ch * (double)(n - k), pd = fd + sp->cd * (double)k, mh = h1 - h0, md = t1 - t0;
+    pthread_mutex_lock(&split_mu);   /* (held over the line too: the next decision of the class follows it in the log) */
+    double *ch = &split_corr[1][skeleton - 1][kind - 1], *cd = &split_corr[0][skeleton - 1][kind - 1];
+    double oh = *ch > 0 ? *ch : 1.0, od = *cd > 0 ? *cd : 1.0, nh2 = oh * mh / ph, nd2 = od;
+    if (!dev_before) nd2 = od * md / pd; else if (h1 - t0 < pd) nd2 = od * (h1 - t0) / pd;
+    nh2 = nh2 < 0.125 ? 0.125 : nh2 > 8 ? 8 : nh2; nd2 = nd2 < 0.125 ? 0.125 : nd2 > 8 ? 8 : nd2;
+    *ch = nh2; *cd = nd2;
+    pa_sched_note("split-end tag=%ld kind=%d skel=%d n=%lld k=%lld ok=1 history=1 host=%.17g dev=%.17g dev_before=%d bound=%.17g ph=%.17g pd=%.17g corr_h=%.17g corr_d=%.17g came=%d hk=%ld pk=%ld",
+                  sp->tag, kind, skeleton, (long long)n, (long long)k, mh, dev_before ? -1.0 : md, dev_before, h1 - t0, ph, pd, nh2, nd2, came, hcomp, comp);
+    pthread_mutex_unlock(&split_mu);
+  } else pa_sched_note("split-end tag=%ld kind=%d skel=%d n=%lld k=%lld ok=%d history=0 host=%.17g dev=%.17g came=%d hk=%ld pk=%ld", sp->tag, kind, skeleton, (long long)n, (long long)k,
+                       whole_ok && code == PA_VEC_OK && failed < 0, h1 - h0, t1 - t0, came, hcomp, comp);
+  if (code != PA_VEC_LOST) stress_point();
+  if (beyond) {   /* the head found no room beside what other computations pin: the host does the whole (the scheduler's device only) */
+    held_refs[slot][0] = NULL;
+    pa_sched_range ow[2] = { { a, (size_t)n * 8, 0 }, { b, b ? (size_t)n * 8 : 0, 0 } }; long ok2 = 0;
+    int hr2 = pa_sched_home(ow, b ? 2 : 1, &ok2);
+    if (hr2 == 1) { pa_x_wait_begin(); if (be->wait(d, launch_limit, NULL) == PA_VEC_LOST) hr2 = PA_SCHED_LOST; pa_x_wait_end(); }
+    if (hr2 == PA_SCHED_LOST) { outcome(O_LOST); met_loss(best, slot); return 0; }
+    return outcome(O_BUDGET);
+  }
+  int64_t r = 0;
+  switch (code) {
+    case PA_VEC_OK:
+      if (failed >= 0) { outcome(O_ELEMENT); break; }
+      atomic_fetch_add(&outcomes[O_DIVIDED], 1); atomic_fetch_add(&done_on[best], 1); atomic_fetch_add(&split_runs, 1);
+      atomic_fetch_add(&split_dev_elems, k); atomic_fetch_add(&split_host_elems, n - k);
+      *out = res; r = 1; break;
+    case PA_VEC_REFUSED: outcome(O_REFUSED); break;
+    case PA_VEC_BROKEN: set_aside(best, "a computation failed on it"); outcome(O_BROKEN); break;
+    case PA_VEC_LATE: outcome(own_late ? O_LATE : O_ASIDE); break;
+    case PA_VEC_LOST: default: outcome(O_LOST); met_loss(best, slot); break;
+  }
+  return r;
+}
 static int64_t offer_on(int slot, int kind, int op, int skeleton, int checks, const char *a, const char *b, double s, int64_t si, int64_t n, char **out) {
   trigger2();
   if (offload == 2) return outcome(O_NEVER);
@@ -1053,18 +1424,29 @@ static int64_t offer_on(int slot, int kind, int op, int skeleton, int checks, co
     if (best < 0 || (t >= 0 && (tb < 0 || t < tb))) { best = i; tb = t; best_ra = ra; best_rb = rb; best_rr = rr; best_cut = cut; }
   }
   if (best < 0) return outcome(why);
+  /* (X177f) a computation the scheduler plans whole on the device may be divided with the host */
+  int divisible = split_mode != 1 && !best_cut && !plan_driver && best_ra == 1 && best_rb == 1 && best_rr == 1 && (shared_domain[best] || devices[best].unified);
   if (offload == 0) {
     int per = skeleton == PA_VEC_MAP2 ? 24 : skeleton == PA_VEC_TREE_SUM ? 8 : 16;
     double th = have_host ? host_time(kind, skeleton, per, n) : -1.0;
-    if (th < 0) return outcome(O_UNKNOWN);
+    if (th < 0 && !(divisible && split_mode == 2)) return outcome(O_UNKNOWN);
     pa_sched_range hw[2] = { { a, bytes, 0 }, { b, b ? bytes : 0, 0 } };
-    if (shared_domain[best] && !plan_driver) { double home = 0; (void)pa_sched_moves(&devices[best], hw, b ? 2 : 1, &home); if (home > 0) th += home; }   /* (X177c: the host's part brought home first) */
+    if (th >= 0 && shared_domain[best] && !plan_driver) { double home = 0; (void)pa_sched_moves(&devices[best], hw, b ? 2 : 1, &home); if (home > 0) th += home; }   /* (X177c: the host's part brought home first) */
+    if (divisible && (split_mode == 2 || (tb >= 0 && th >= 0))) {
+      split_t sp; split_plan(best, kind, skeleton, a, b, n, tb, th, &sp);
+      if (sp.divide) { int64_t r = offer_divided(slot, best, kind, op, skeleton, checks, a, b, s, si, n, out, &sp); if (r != SPLIT_WHOLE) return r; }
+    }
+    if (th < 0) return outcome(O_UNKNOWN);
     if (!(tb * margin < th)) {
       if (!plan_driver) { long k = 0; int hr = pa_sched_home(hw, b ? 2 : 1, &k);
         if (hr == 1) { pa_x_wait_begin(); if (backend_of[best]->wait(&devices[best], launch_limit, NULL) == PA_VEC_LOST) hr = PA_SCHED_LOST; pa_x_wait_end(); }
         if (hr == PA_SCHED_LOST) met_loss(best, -1); }   /* (X177c) what lies on the device comes home by prefetches, not by the host's faults */
       return outcome(O_HOST);
     }
+  }
+  if (offload == 1 && divisible && split_mode == 2) {   /* (X177f) split=SHARE: divided whatever the model says */
+    split_t sp; split_plan(best, kind, skeleton, a, b, n, tb, -1.0, &sp);
+    if (sp.divide) { int64_t r = offer_divided(slot, best, kind, op, skeleton, checks, a, b, s, si, n, out, &sp); if (r != SPLIT_WHOLE) return r; }
   }
   if (best_cut) return offer_pieces(slot, best, kind, op, skeleton, checks, a, b, s, si, n, out, best_ra, best_rb, best_rr);   /* (X177d) */
   pa_vec_device *d = &devices[best]; const pa_vec_backend *be = backend_of[best];
@@ -1083,7 +1465,7 @@ static int64_t offer_on(int slot, int kind, int op, int skeleton, int checks, co
     pa_sched_block(res, rbytes, NULL, d, skeleton == PA_VEC_TREE_SUM ? 3 : 2);   /* (3: a sum's value, which the layer reads once and the
                                                                                   program never holds: the second review of X177b+c, N1) */
     int collected = 0, pr;
-    while ((pr = pa_sched_plan(d, sw, 3, collected, &comp)) == PA_SCHED_COLLECT) { collected = 1; if (pa_x_collect) { pa68_gc_want(); pa_x_collect(); } }
+    while ((pr = pa_sched_plan(d, sw, 3, collected, &comp)) == PA_SCHED_COLLECT) { collected = 1; if (pa_x_collect) { layer_collect(); } }
     if (pr == PA_SCHED_BEYOND) {   /* (the host does it: what of the operands lies on the device comes home first) */
       held_refs[slot][0] = NULL;
       int hr = pa_sched_home(sw, 2, &comp);
@@ -1227,6 +1609,10 @@ static void report(void) {
       snprintf(b, sizeof b, "pa68 vec:   done on device %s %d: %ld", devices[i].library, devices[i].ordinal, atomic_load(&done_on[i])); say(b);
     }
   }
+  if (atomic_load(&split_runs)) {   /* (X177f) */
+    snprintf(b, sizeof b, "pa68 vec: computations divided between a device and the host: %ld; elements on a device %lld, on the host %lld; helpers called %ld, came %ld",
+             atomic_load(&split_runs), (long long)atomic_load(&split_dev_elems), (long long)atomic_load(&split_host_elems), atomic_load(&split_called), atomic_load(&split_came)); say(b);
+  }
   if (atomic_load(&cut_offers)) {
     snprintf(b, sizeof b, "pa68 vec: computations cut into pieces: %ld, in %ld pieces, %ld of them launched while the one before ran", atomic_load(&cut_offers),
              atomic_load(&cut_pieces), atomic_load(&cut_beside)); say(b);
@@ -1311,6 +1697,9 @@ static void tune(const char *t) {
       else if (!strcmp(b, "plan=driver")) plan_driver = 1;
       else if (!strncmp(b, "return=", 7) && pa_vec_size_of(b + 7) >= 0) tune_return = pa_vec_size_of(b + 7);   /* (X177c) */
       else if (!strncmp(b, "piece=", 6) && pa_vec_size_of(b + 6) > 0) tune_piece = pa_vec_size_of(b + 6);   /* (X177d) */
+      else if (!strcmp(b, "split=model")) split_mode = 0;   /* (X177f) */
+      else if (!strcmp(b, "split=never")) split_mode = 1;
+      else if (!strncmp(b, "split=", 6) && atof(b + 6) > 0 && atof(b + 6) < 1) { split_mode = 2; split_share = atof(b + 6); }
       else if (!strncmp(b, "margin=", 7) && atof(b + 7) > 0) margin = atof(b + 7);
       else if (!strncmp(b, "launch_limit=", 13) && atof(b + 13) > 0) launch_limit = atof(b + 13);
       else note("PA68_VEC_TUNE: %s is no item of this release; it is ignored", b, NULL);

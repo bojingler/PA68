@@ -1,0 +1,18 @@
+COMMENT split_history - (X177f) one class of computations (a + b on rows of reals in VEC storage) divided between a device
+  and the host, then kept whole three times (rows of 600 elements: the device's latency alone is more than the host's whole
+  time), then divided again.  tests/tools/vec-check.py runs it by the model of split.rec, and sched-check.py makes every
+  decision again from the scheduler's log, the corrections of the class's history included: a decision that keeps the
+  whole moves them a quarter of the way back to 1, and the last decision reads them so.  Each length prints how many
+  results differ from the loop's COMMENT
+ACCESS ROWS
+BEGIN
+  PROC offer = (INT n) VOID:
+    BEGIN INT differ := 0;
+          REF [] REAL a = VEC [1 : n] REAL, b = VEC [1 : n] REAL;
+          FOR i TO n DO a[i] := i / 3.0; b[i] := 1.0 / (i + 1) OD;
+          [] REAL r = a + b;
+          FOR i TO n DO (r[i] /= a[i] + b[i] | differ +:= 1) OD;
+          print (("length ", whole (n, 0), ": ", whole (differ, 0), " differ", newline))
+    END;
+  offer (40000); offer (600); offer (600); offer (600); offer (40000)
+END

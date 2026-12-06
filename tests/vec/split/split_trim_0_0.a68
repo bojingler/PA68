@@ -1,0 +1,12 @@
+COMMENT split_trim_0_0 - (X177f; the review's F3) a + b over trims of two rows in VEC storage that begin where their
+  blocks begin: the operands and the result lie alike in their granules, and a map of them is divided at a granule
+  boundary of all three with no granule both sides use; the bits are the host's COMMENT
+ACCESS ROWS
+BEGIN
+  INT n = 40000, da = 0, db = 0;
+  REF [] REAL a = VEC [1 : n + 8] REAL, b = VEC [1 : n + 8] REAL;
+  FOR i TO n + 8 DO a[i] := i / 3.0; b[i] := 1.0 / (i + 1) OD;
+  REF [] REAL at = a[1 + da : n + da @ 1], bt = b[1 + db : n + db @ 1];
+  [] REAL r = at + bt;
+  print ((float (r[1], 25, 17, 4), " ", float (r[n], 25, 17, 4), newline))
+END

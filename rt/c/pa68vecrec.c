@@ -38,6 +38,9 @@ const pa_vec_key pa_vec_keys[] = {
   /* (X176c) the host's: tens of millions of elements a second at 1, 2, 4, ... threads, the last at limits.compute_units */
   { "rate.binary64_at", PA_VK_TEXT, NULL }, { "rate.int64_at", PA_VK_TEXT, NULL }, { "rate.conversion_at", PA_VK_TEXT, NULL },
   { "rate.tree_at", PA_VK_TEXT, NULL },
+  /* (X177f) co-execution: what calling w idle workers costs, microseconds at 1, 2, 4, ... threads (w + 1; the first 0), and
+     the division's own cost in seconds (a device's record may give its own) */
+  { "rate.help_at", PA_VK_TEXT, NULL }, { "rate.split_lat", PA_VK_NUMBER, NULL },
   /* shared memory */
   { "shared.move_in_bw", PA_VK_NUMBER, NULL }, { "shared.move_out_bw", PA_VK_NUMBER, NULL }, { "shared.move_lat", PA_VK_NUMBER, NULL },
   { "shared.fault_in_bw", PA_VK_NUMBER, NULL }, { "shared.fault_out_bw", PA_VK_NUMBER, NULL }, { "shared.fault_lat", PA_VK_NUMBER, NULL },

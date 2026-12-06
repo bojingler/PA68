@@ -45,12 +45,12 @@ decision D105).
 
 ### Release 0.5.0 (next)
 
-- Release 0.5.0 (D112) closes with what is in work: co-execution of a device and the host's workers (X177f; X177g, the
-  checks on the RTX 4090, if it lands in time), the front end's error paths, bounds that apply their own mode and the
-  reference interpreter's depth of calls (X188), the pages `establish` gives (D111, X150). Then the release steps: the
-  nightly on the final main, every open item below read against the code, the README and the change log, the package
-  from the tag, a draft pre-release for the owner to publish. Not in 0.5.0: a build of POCL of our own, CUDA's `where`
-  and `advise`, the device emitters, several devices (0.6.0).
+- Release 0.5.0 (D112) closes with what is in work: the checks of co-execution on the RTX 4090 (X177g, if it lands in
+  time), the front end's error paths, bounds that apply their own mode and the reference interpreter's depth of calls
+  (X188), the pages `establish` gives (D111, X150). Then the release steps: the nightly on the final main, every open
+  item below read against the code, the README and the change log, the package from the tag, a draft pre-release for
+  the owner to publish. Not in 0.5.0: a build of POCL of our own, CUDA's `where` and `advise`, the device emitters,
+  several devices (0.6.0).
 
 ### `VEC` towards Beta 1 (decisions D87 to D90; `spec/vec.md`)
 
@@ -73,7 +73,11 @@ decision D105).
   review's cost shapes. CUDA's managed memory keeps the conservative loss rule (every block in use counts as lost),
   `resident` answers 0, `fill` is the host's `memset` and a free discards nothing (measured: `doc/vec.md`). The full table of sites the scheduler reads
   is built (X177a), the scheduler for working sets that fit (X177b, X177c) and for those beyond the budget, in pieces
-  with a kept part (X177d); co-execution with the host follows. The return rule weighs a move home against the host's
+  with a kept part (X177d). Co-execution with the host's workers divides no computation cut into pieces and none for
+  a device with memory of its own (M0), nor, in shared memory, a map over a trim of a row (no granule boundary common to
+  its operands and result); the division's own cost on a real device is not measured; with every processor taken a
+  division of an offer of about a millisecond loses to the host alone, and nothing bounds that. The return
+  rule weighs a move home against the host's
   faults by the device facts, which lack what a host's fault on a granule the device holds costs (its latency and the
   bytes it takes home: `shared.host_fault_lat`, `shared.host_fault_bytes`); they are measured with the item that gives
   CUDA advice, which also models in the sim that the device keeps a copy advised while it held it alone (M8). The kept

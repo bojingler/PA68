@@ -140,9 +140,11 @@ Items 1 (b) and (c), and the division of a computation between devices and the h
 
 **Built with simulated devices** (release 0.4.0, `doc/vec.md`): the list and its selectors, the facts and their files
 (`pa68devices`), the budgets, the tuning items `attach`, `min_shared`, `probe_limit`, `offload`, `margin` and
-`launch_limit` (and since X177c `return` and `plan`, since X177d `piece`), `PA68_VEC_SITES`, and the scheduler of shared
-memory for one device (X177b, X177c: placement by the table of sites and the history, the plan of every computation, the
-return rule; X177d: a computation beyond the budget in pieces, with a kept part); the words
+`launch_limit` (and since X177c `return` and `plan`, since X177d `piece`, since X177f `split`), `PA68_VEC_SITES`, and the
+scheduler of shared memory for one device (X177b, X177c: placement by the table of sites and the history, the plan of
+every computation, the return rule; X177d: a computation beyond the budget in pieces, with a kept part; X177f: one
+computation divided between the device and the host's idle workers where the model says it pays, at the granule of a
+map and at a node of a sum's tree, the bits the whole's); the words
 `any` and `verify` are recognised and do nothing. **Built for OpenCL** (release 0.5.0, X176a, `doc/vec.md`, "The
 OpenCL backend"): `opencl` attaches the devices of every OpenCL platform, verified and measured by `pa68devices`;
 **built for CUDA** (X176b, "The CUDA backend"): `cuda` attaches CUDA's devices, their managed memory verified and its

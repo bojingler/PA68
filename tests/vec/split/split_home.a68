@@ -1,0 +1,13 @@
+COMMENT split_home - (X177f) a row the device holds whole (a sum of 30000 elements is not divided: no node boundary of the
+  tree lies inside it) is then the operand of a map that is divided: the host's part of it lies on the device and comes
+  home by the scheduler's moves before the host computes, not by the host's faults (tests/tools/vec-check.py reads the
+  sim's counts); the values are the host's COMMENT
+ACCESS ROWS, PARALLEL
+BEGIN
+  INT n = 30000;
+  REF [] REAL a = VEC [1 : n] REAL, b = VEC [1 : n] REAL;
+  FOR i TO n DO a[i] := i / 4.0; b[i] := 1.0 / i OD;
+  REAL s = sum_real (a);
+  [] REAL c = a + b;
+  print ((float (s, 25, 17, 4), " ", float (c[1], 25, 17, 4), " ", float (c[n], 25, 17, 4), newline))
+END

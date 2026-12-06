@@ -247,8 +247,8 @@ $(RT)/pa68platform.o: rt/c/pa68platform.c rt/c/pa68isa.h $(RT)/flags | $(RT)
 # x86-64-v3, 0 for a baseline build, where it passes every processor)
 # (X172c) the installation's tool for devices (plan/x172_design.md 6.3): a C program with the record's and the sim's
 # objects, which the libpa68rt.a recipe makes, at the build's level with the start check last (X170b)
-$(S0)/pa68devices: rt/c/pa68devices.c rt/c/pa68vec.h $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68start.o | $(S0)
-> $(CC) $(PA68_RT_CFLAGS) -I rt/c -DPA68_VERSION='"$(VERSION)"' -DPA68_SPECIFICATION='"$(SPECIFICATION)"' rt/c/pa68devices.c $(RT)/pa68vecrec.o $(RT)/pa68vec_sim.o $(RT)/pa68vec_opencl.o $(RT)/pa68vec_cuda.o $(RT)/pa68vec_kernels.o $(RT)/pa68vecverify.o $(RT)/pa68simd.o $(RT)/pa68platform.o $(RT)/libpa68sys.a $(RT)/pa68start.o -lpthread -ldl -lm -o $@
+$(S0)/pa68devices: rt/c/pa68devices.c rt/c/pa68devhelp.c rt/c/pa68vec.h rt/c/pa68rt.h $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68start.o | $(S0)
+> $(CC) $(PA68_RT_CFLAGS) -I rt/c -DPA68_VERSION='"$(VERSION)"' -DPA68_SPECIFICATION='"$(SPECIFICATION)"' rt/c/pa68devices.c rt/c/pa68devhelp.c $(RT)/pa68vecrec.o $(RT)/pa68vec_sim.o $(RT)/pa68vec_opencl.o $(RT)/pa68vec_cuda.o $(RT)/pa68vec_kernels.o $(RT)/pa68vecverify.o $(RT)/pa68simd.o $(RT)/pa68platform.o $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68start.o -lpthread -ldl -lm -o $@
 $(RT)/pa68start.o: rt/c/pa68start.c rt/c/pa68isa.h $(RT)/flags | $(RT)
 > $(CC) $(PA68_RT_CFLAGS) -march=x86-64 -mtune=generic -DPA68_FLOOR=$(PA68_FLOOR) -DPA68_MARCH_NAME='"$(PA68_MARCH)"' -c $< -o $@
 # the generic caller of C functions for the reference interpreter (WP F): no dependency on the runtime, so the stage-0
@@ -691,6 +691,19 @@ check-workers: runtime
 > for w in 2 4 16; do PA68_WORKERS=$$w PA68_GC=stress timeout 600 $(RT)/pool_test 9 8 > $(RT)/pool_test.out 2>&1 && grep -q "^pool_test ok" $(RT)/pool_test.out || { echo "POOL TEST FAIL: $$w workers, the collector's stress mode"; tail -n 3 $(RT)/pool_test.out; exit 1; }; done
 # (X158) with no collection asked for: a future nothing reaches that the worker which collects runs stops all the same
 > for w in 2 4; do PA68_WORKERS=$$w PA68_REACH_NS=0 timeout 300 $(RT)/pool_test 4 50 > $(RT)/pool_test.out 2>&1 && grep -q "^pool_test ok" $(RT)/pool_test.out || { echo "POOL TEST FAIL: $$w workers, PA68_REACH_NS=0"; tail -n 3 $(RT)/pool_test.out; exit 1; }; done
+# (X177f) the pool's helped computation (tests/native/help_test.c): every slab once, a refusal, one at a time, a collection
+# waiting for the caller when it calls (the time limit is the failure) and one asked for while helpers work; a worker
+# still looking for a task called and come (help_test ROUNDS looking: its search two seconds long); a task pushed while
+# a looking worker is called taken during the run (swallow); a task a called worker finds first run unbound (bound); then the
+# programs of a division with a record attached at 1, 4 and 128 workers, the share given
+> $(CC) $(PA68_CFLAGS) -I rt/c tests/native/help_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/help_test
+> for w in 2 3 4 16 128; do PA68_WORKERS=$$w timeout 300 $(RT)/help_test 60 > $(RT)/help_test.out 2>&1 && grep -q "^help_test ok" $(RT)/help_test.out || { echo "HELP TEST FAIL: $$w workers"; tail -n 3 $(RT)/help_test.out; exit 1; }; done
+> for w in 2 4; do PA68_WORKERS=$$w timeout 120 $(RT)/help_test 20 looking > $(RT)/help_test.out 2>&1 && grep -q "^help_test ok" $(RT)/help_test.out || { echo "HELP TEST FAIL: a worker looking for a task, $$w workers"; tail -n 3 $(RT)/help_test.out; exit 1; }; done
+> PA68_WORKERS=5 timeout 300 $(RT)/help_test 200 swallow > $(RT)/help_test.out 2>&1 && grep -q "^help_test ok" $(RT)/help_test.out || { echo "HELP TEST FAIL: a task pushed while a looking worker is called, 5 workers"; tail -n 3 $(RT)/help_test.out; exit 1; }
+> PA68_WORKERS=5 timeout 300 $(RT)/help_test 300 bound > $(RT)/help_test.out 2>&1 && grep -q "^help_test ok" $(RT)/help_test.out || { echo "HELP TEST FAIL: a task a worker called to the long copy found first, 5 workers"; tail -n 3 $(RT)/help_test.out; exit 1; }
+> for w in 1 4 128; do PA68_WORKERS=$$w PA68_VEC=sim:tests/vec/records/split.rec PA68_VEC_MEMORY=128M PA68_VEC_TUNE=attach=wait,offload=always,split=0.5 PA68_VEC_CACHE=off \
+>   PA68_DEVICES=$(S0)/pa68devices python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" \
+>   --gnu-prelude rt/prelude/ga68compat.a68 --own tests/vec/split/*.a68 --jobs 2 --timeout 600 || exit 1; done
 # a call that may wait and a collection beside it (tests/native/block_test.c, F6b): the time limit is the failure
 > $(CC) $(PA68_CFLAGS) -I rt/c tests/native/block_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/block_test
 > for w in 2 4 128; do for g in verbose stress; do PA68_WORKERS=$$w PA68_GC=$$g timeout 120 $(RT)/block_test 20 > $(RT)/block_test.out 2>&1 && grep -q "^block_test ok" $(RT)/block_test.out || { echo "BLOCK TEST FAIL: $$w workers, PA68_GC=$$g"; tail -n 3 $(RT)/block_test.out; exit 1; }; done; done
@@ -898,7 +911,7 @@ check-version: stage0 runtime
 # target is placed by what the halves take (V11: in a validation the first took 12 minutes and the second 6 until
 # check-lib went to the second).
 CHECKS_ONE := check-style check-version check-prelude check-generated check-dispatch check-limits check-start check-level check-baseline check-simd check-options check-skill check-codes check-writes check-ffi check-repl check-shipped check-jit check-mcts check-dwarf check-purity check-fuzz
-CHECKS_TWO := check-vec check-install check-lex check-boot check-syntax check-modes check-ident check-coerce check-operators check-scope check-effects check-ir check-run check-self check-c check-native check-native-run check-maps check-par check-modgen check-modlife check-sep check-gc check-fp check-opt check-lib
+CHECKS_TWO := check-vec check-coexec check-install check-lex check-boot check-syntax check-modes check-ident check-coerce check-operators check-scope check-effects check-ir check-run check-self check-c check-native check-native-run check-maps check-par check-modgen check-modlife check-sep check-gc check-fp check-opt check-lib
 check: $(CHECKS_ONE) $(CHECKS_TWO)
 check-one: $(CHECKS_ONE)
 check-two: $(CHECKS_TWO)
@@ -1308,8 +1321,14 @@ check-vec: runtime $(S0)/pa68run $(S0)/pa68i $(RT)/fake/opencl/libOpenCL.so.1 $(
 >   python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --own $$f --jobs 8 --timeout 900 || exit 1; done
 > for e in pa68run pa68crun pa68nrun pa68jrun; do python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" \
->   --gnu-prelude rt/prelude/ga68compat.a68 --own tests/vec/sched/*.a68 --jobs 8 --timeout 900 || exit 1; done
+>   --gnu-prelude rt/prelude/ga68compat.a68 --own tests/vec/sched/*.a68 tests/vec/split/*.a68 --jobs 8 --timeout 900 || exit 1; done
 > python3 tests/tools/vec-check.py --build $(S0) --jobs 8
+# (X177f) co-execution: what no program can time read from the source (the claim of the pool's helped computation behind
+# a division's moves home and plan, the layer's collections no cancellation points: tests/tools/claims-check.py, with
+# its planted defects), then by the wall clock on records calibrated on this machine (tests/tools/coexec-check.py)
+check-coexec: runtime
+> python3 tests/tools/claims-check.py --self-test
+> python3 tests/tools/coexec-check.py --build $(S0)
 # (X177c) what the scheduler saves on the sim's modelled clock, against the driver alone (plan=driver)
 > python3 tests/tools/schedcost-check.py --build $(S0)
 # (the review of X177b+c) what the scheduler's work costs grows with the work, not with the units it holds

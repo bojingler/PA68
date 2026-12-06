@@ -1,0 +1,11 @@
+COMMENT fail_split_both - (X177f) a product of integers that leaves the integers at element 100 and at element 49950 of 50001
+  in VEC storage: both parts of a division would not give an element, and the library's own text does the whole and
+  fails at the least index, as without a device (the check of overflow is on: the .flags) COMMENT
+ACCESS ROWS
+BEGIN
+  INT n = 50001;
+  REF [] INT k = VEC [1 : n] INT, m = VEC [1 : n] INT;
+  FOR i TO n DO k[i] := i; m[i] := (i = 100 OR i = 49950 | max_int | 2) OD;
+  [] INT p = k * m;
+  print ((whole (p[1], 0), newline))
+END

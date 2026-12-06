@@ -1,0 +1,22 @@
+COMMENT split_sums - (X177f) both sums of PARALLEL on rows in VEC storage long enough to be divided between a device and the
+  host at a node of the library's tree (100003 and 300000 elements: nodes of max (16384, n / 64) elements), against the
+  sum of a copy on the heap (no device is offered it): whatever nodes a device sums and whatever nodes the host's kernels
+  sum, the nodes above are added in the tree's order and the sum is the whole one's, bit for bit.  The reals are of
+  unlike magnitude (2^53 among ones, zeros of both signs, values below zero), so that another tree, a node split off or
+  nodes added out of order give other bits; the integers lie beyond 32 bits COMMENT
+ACCESS PARALLEL
+BEGIN
+  PROC run = (INT n) VOID:
+    BEGIN REF [] REAL a = VEC [1 : n] REAL; REF [] INT k = VEC [1 : n] INT;
+          REAL big := 1.0; TO 53 DO big *:= 2.0 OD;
+          FOR i TO n DO
+            a[i] := CASE i MOD 7 + 1 IN 1.0, big, - 0.0, 1.0 / 3.0, - big, 0.0, - 0.75 * i ESAC;
+            k[i] := i * 10000007 - 5
+          OD;
+          [] REAL ca = a; [] INT ck = k;
+          REAL sa = sum_real (a), sc = sum_real (ca); INT sk = sum_int (k), sd = sum_int (ck);
+          print (("length ", whole (n, 0), ": ", (sa = sc | "equal" | "DIFFER"), " ", float (sa, 25, 17, 4), " ",
+                  (sk = sd | "equal" | "DIFFER"), " ", whole (sk, 0), newline))
+    END;
+  run (100003); run (300000)
+END

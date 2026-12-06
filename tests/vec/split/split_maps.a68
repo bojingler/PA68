@@ -1,0 +1,47 @@
+COMMENT split_maps - (X177f) every operation of ROWS on rows in VEC storage long enough to be divided between a device and
+  the host (20000 and 24577 elements: a cut at a granule of 8192 elements lies inside them), against a plain loop of the
+  same arithmetic in the program: whatever part a device does, and whatever part the host's kernels do, the whole is
+  what the host does, bit for bit.  tests/tools/vec-check.py runs it under the records of a division (split.rec: the
+  scheduler's shared memory; split_unified.rec: the host's memory) with the share given and by the model, at 1, 4 and
+  128 workers, and reads from the report and the scheduler's log where the work went.  The values tell binary32 from
+  binary64 (1 + 2^-30), a flushed denormal (2^-1022 halved), the rounding of conversions (halves) and integers beyond 32
+  bits; each length prints how many results differ from the loop's, and the last two results of a few in full COMMENT
+ACCESS ROWS
+BEGIN
+  REAL tiny := 1.0, least := 1.0; TO 30 DO tiny /:= 2.0 OD; TO 1022 DO least /:= 2.0 OD;
+  INT differ := 0;
+  PROC reals = ([] REAL got, want) VOID: FOR i FROM LWB want TO UPB want DO (got[i] /= want[i] | differ +:= 1) OD;
+  PROC ints = ([] INT got, want) VOID: FOR i FROM LWB want TO UPB want DO (got[i] /= want[i] | differ +:= 1) OD;
+  PROC run = (INT n) VOID:
+    BEGIN differ := 0;
+          REF [] REAL a = VEC [1 : n] REAL, b = VEC [1 : n] REAL; REF [] INT k = VEC [1 : n] INT, m = VEC [1 : n] INT;
+          FOR i TO n DO
+            a[i] := CASE i MOD 5 + 1 IN 1.0 + tiny * i, least * i, 3.0, - i / 7.0, 2.5 * i ESAC;
+            b[i] := CASE i MOD 4 + 1 IN 5.0, 0.5, 1.0 + tiny / 2.0, - 3.0 ESAC;
+            k[i] := i * 3000000000 - 7; m[i] := i MOD 7 - 3
+          OD;
+          REAL s = 0.5; INT t = 3;
+          [1 : n] REAL w; [1 : n] INT v;
+          FOR i TO n DO w[i] := a[i] + b[i] OD; reals (a + b, w);
+          FOR i TO n DO w[i] := a[i] - b[i] OD; reals (a - b, w);
+          FOR i TO n DO w[i] := a[i] * b[i] OD; reals (a * b, w);
+          FOR i TO n DO w[i] := a[i] / b[i] OD; reals (a / b, w);
+          FOR i TO n DO w[i] := - a[i] OD; reals (- a, w);
+          FOR i TO n DO w[i] := ABS a[i] OD; reals (ABS a, w);
+          FOR i TO n DO w[i] := a[i] * s OD; reals (a * s, w);
+          FOR i TO n DO w[i] := s - a[i] OD; reals (s - a, w);
+          FOR i TO n DO w[i] := a[i] / 5.0 OD; reals (a / 5.0, w);
+          FOR i TO n DO v[i] := k[i] + m[i] OD; ints (k + m, v);
+          FOR i TO n DO v[i] := k[i] * m[i] OD; ints (k * m, v);
+          FOR i TO n DO v[i] := - k[i] OD; ints (- k, v);
+          FOR i TO n DO v[i] := k[i] - t OD; ints (k - t, v);
+          FOR i TO n DO w[i] := k[i] OD; reals (WIDEN k, w);
+          FOR i TO n DO v[i] := ENTIER a[i] OD; ints (ENTIER a, v);
+          FOR i TO n DO v[i] := ROUND a[i] OD; ints (ROUND a, v);
+          print (("length ", whole (n, 0), ": ", whole (differ, 0), " differ", newline));
+          [] REAL ab = a + b, ad = a / b; [] INT km = k * m, ra = ROUND a;
+          print ((float (ab[n - 1], 25, 17, 4), " ", float (ab[n], 25, 17, 4), " ", float (ad[n], 25, 17, 4), newline));
+          print ((whole (km[n - 1], 0), " ", whole (km[n], 0), " ", whole (ra[n - 1], 0), " ", whole (ra[n], 0), newline))
+    END;
+  run (20000); run (24577)
+END

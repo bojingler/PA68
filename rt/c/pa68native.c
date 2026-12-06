@@ -215,8 +215,12 @@ static void pa_scan_chain(const char *from, const char *to) {   /* the frames of
   for (const char *fp = from; fp && fp != to; fp = *(const char *const *)(fp + 24)) pa_scan_frame(fp, *(const pa_map *const *)(fp + 32));
 }
 extern void pa_x_vec_after_collection(void) __attribute__((weak));   /* (X172c) the layer takes the blocks freed in shared memory */
-void pa_x_collect(void) {
-  if (!pa_x_stop_world()) return;   /* another worker collected while this one stopped, or the request is over */
+static void collect_with(int (*stop)(void));
+void pa_x_collect(void) { collect_with(pa_x_stop_world); }
+extern int pa_x_stop_world_quiet(void);   /* (X177f, F5: rt/c/pa68par.c) */
+void pa_x_collect_quiet(void) { collect_with(pa_x_stop_world_quiet); }   /* the layer's: no cancellation point */
+static void collect_with(int (*stop)(void)) {
+  if (!stop()) return;   /* another worker collected while this one stopped, or the request is over */
   pa68_gc_begin();
   void *ft; char *db, *dt;
   for (int k = 0; pa_x_fiber_roots(k, &ft, &db, &dt); k++) {   /* the suspended constituents of parallel clauses (R1): the user task's */

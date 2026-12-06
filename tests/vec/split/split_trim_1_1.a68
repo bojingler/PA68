@@ -1,0 +1,13 @@
+COMMENT split_trim_1_1 - (X177f; the review's F3) a + b over trims of two rows in VEC storage that begin 1 and 1
+  elements into their blocks: no granule boundary is one of both operands and of the result, so in the scheduler's
+  shared memory the map is not divided (a granule both sides used would move under both); the bits are the host's
+  COMMENT
+ACCESS ROWS
+BEGIN
+  INT n = 40000, da = 1, db = 1;
+  REF [] REAL a = VEC [1 : n + 8] REAL, b = VEC [1 : n + 8] REAL;
+  FOR i TO n + 8 DO a[i] := i / 3.0; b[i] := 1.0 / (i + 1) OD;
+  REF [] REAL at = a[1 + da : n + da @ 1], bt = b[1 + db : n + db @ 1];
+  [] REAL r = at + bt;
+  print ((float (r[1], 25, 17, 4), " ", float (r[n], 25, 17, 4), newline))
+END

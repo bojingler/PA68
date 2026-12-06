@@ -1,0 +1,10 @@
+COMMENT fail_split_sum - (X177f) a sum of 100003 integers in VEC storage whose tree leaves the integers in a node near the end
+  (the host's part of a division): PARALLEL's own tree does it and fails where it fails, as without a device (the check of
+  overflow: the .flags) COMMENT
+ACCESS PARALLEL
+BEGIN
+  INT n = 100003;
+  REF [] INT k = VEC [1 : n] INT;
+  FOR i TO n DO k[i] := (i = n - 10 OR i = n - 9 | max_int OVER 2 + 1 | 1) OD;
+  print ((whole (sum_int (k), 0), newline))
+END

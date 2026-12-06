@@ -1,0 +1,35 @@
+pa68 device record 1
+# (X177f) split_unified.rec whose second launch fails: set aside, the host does the whole
+[device]
+name = sim split_broken
+uuid = 5049a000-0177-f000-0000-000000000024
+memory.kinds = M0
+memory.unified = yes
+memory.total = 256M
+shared.granule = 64K
+shared.min_shared = 4096
+binary64 = native
+binary32.denormals = yes
+binary32.div = correct
+rate.launch_lat = 1e-5
+rate.copy_in_bw = 1e10
+rate.copy_out_bw = 1e10
+rate.device_bw = 1e12
+rate.binary64 = 1.6e8
+rate.int64 = 1.6e8
+rate.conversion = 1.6e8
+shared.move_in_bw = 1e11
+shared.move_out_bw = 1e11
+shared.move_lat = 1e-5
+shared.fault_in_bw = 1e10
+shared.fault_out_bw = 1e10
+shared.fault_lat = 1e-5
+sim.launch_fail = 2
+[host]
+rate.binary64_at = 4 8 16
+rate.int64_at = 4 8 16
+rate.conversion_at = 4 8 16
+rate.tree_at = 4 8 16
+rate.help_at = 0 20 30
+rate.split_lat = 1e-5
+limits.compute_units = 4

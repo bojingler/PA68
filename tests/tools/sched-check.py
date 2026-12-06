@@ -35,11 +35,20 @@ ended first: the third review's R1); the host's work; a loss (4.9: the units bel
 each asked where once more, and the live ones end the program; with the sim's answers the belief must be what the loss
 took).
 
+  (X177f) A division between a device and the host (plan/x177_design.md 5.2) is made again from the model: the facts of
+  the adoption (devfacts, hostfacts), the moves the model read (moves tag=T: made again from the beliefs at that line),
+  the history of a class (made again from the measured ends of its last division, which are facts of the run, as are
+  the workers idle at the decision and the pool's count); the whole times, the terms, the share, the cut (a map at a
+  granule boundary of every operand and of the result in shared memory, else not divided; a sum at a node of the
+  tree), the decision, the run's nodes and the corrections must be what the lines say, and every division decided must
+  end.  Of a division's host part only the granules of its ranges come home (host-part, home-part), none of them goes
+  back to the device by the division's plan, and the pool's helped computation is claimed behind both (split-claim).
+
   --self-test LOG [KIND]   the log is altered (a placement turned, an eviction dropped, a move added, an eviction's unit
                     changed, a return dropped, a sim's answer turned, the sim's line of a withdrawal deleted) and each
                     must fail; the log itself must pass (with KIND only the alterations whose name begins so, which
                     the log must allow)"""
-import bisect, re, sys
+import bisect, math, re, sys
 
 class Fail(Exception): pass
 LOST = 3   # (PA_VEC_LOST: a move refused by a lost device ends the batch it belongs to)
@@ -47,6 +56,9 @@ READ_MOSTLY = 1   # (PA_VEC_ADV_READ_MOSTLY)
 RETURN_FIRST = 16 # (a unit of at most this many granules goes home whole at its first return where nothing is known)
 PROBE_CAP = 8     # (the review of X177d, C1) the return rule's probe interval doubles up to this many returns
 PIECE_LEAF = 16384 # (X177d) a leaf of the library's kernel: a sum's piece holds one and its slot
+
+def close(x, y):   # (X177f) two doubles of the same arithmetic in C and here, printed with 17 digits
+    return x == y or abs(x - y) <= 1e-9 * max(abs(x), abs(y))
 
 def fields(line):
     return dict(m.groups() for m in re.finditer(r"(\w+)=(\S+)", line))
@@ -66,7 +78,255 @@ class Checker:
                                # whole their pieces cover, their piece's size (the review of X177d, S1, S1b)
         self.died = False      # (the review of X177d, O2) a loss ended the program (status 71): the others' work is cut where it stood
         self.beyond_due = None # a plan beyond the room: its beyond-check is the next line of the scheduler
+        self.split_devs = {}; self.hostf = None   # (X177f) the facts a division's model reads, by the layer's device numbers
+        self.moves_tag = {}    # (X177f) the moves a division's model read: tag -> (moves in, moves home) as the beliefs make them
+        self.splits = {}       # (X177f) the divisions decided and not ended: tag -> what their run and end are judged by
+        self.split_corr = {}   # (X177f) the history: (0 device / 1 host, skeleton, kind) -> the correction of the class
+        self.comp_moves = {}   # (X177f; the review's F2) the moves made, by the number of their computation
+        self.comp_seen = set() # (X177f; the review's F4) the numbers of the host parts' moves home and of the plans seen
+        self.comp_w = {}       # (X177f; the review's F2) the ranges of the host parts' moves home and of the plans, by number
     def fail(self, what): raise Fail("line %d: %s" % (self.line_no, what))
+    # ---- (X177f) co-execution: a division's model made again from the facts of the log (plan/x177_design.md 5.2) ----
+    # The facts: every device's (devfacts, by the layer's numbers) and the host's (hostfacts) at the adoption; the moves the
+    # model read, made again here from the beliefs at the scheduler's line (moves tag=T); the history of a class (the
+    # corrections the measured ends of its last division made, from the split-end lines, made again here).  Taken from the
+    # log as facts of the run: the idle workers at the claim (w), the pool's workers, the operand's address, the times a
+    # division measured.  Everything else is made again and must be what the line says: the whole times, the terms, the
+    # share, the cut, the decision; the run's cut and nodes; the history's corrections.
+    def devfacts(self, f):
+        d = {}
+        for k, v in f.items():
+            try: d[k] = int(v)
+            except ValueError: d[k] = float(v)
+        self.split_devs[d["dev"]] = d
+    def hostfacts(self, f):
+        def lst(v): return None if v == "-" else [int(x) for x in v.split(",")]
+        self.hostf = {"have": int(f["have"]), "units": int(f["units"]), "b64": lst(f["b64"]), "int": lst(f["int"]), "conv": lst(f["conv"]),
+                      "tree": lst(f["tree"]), "b64_1": float(f["b64_1"]), "bw_1": float(f["bw_1"]), "int_1": float(f["int_1"]),
+                      "conv_1": float(f["conv_1"]), "help": lst(f["help"]), "split": float(f["split"]), "split_mode": int(f["split_mode"])}
+    def moves_line(self, f, body):
+        tag = int(f["tag"])
+        if " none" in body: self.moves_tag[tag] = (-1.0, -1.0); return
+        dev = int(f["dev"]); d = self.devs[dev]; g = d["granule"]; t = h = 0.0
+        for part in f["w"].split(","):
+            p, n, _ = part.split(":"); p = int(p, 16); n = int(n)
+            if p == 0 or n == 0: continue
+            b, a, g0, g1 = self.granules(dev, p, n)
+            if a is None: continue
+            on = sum(1 for x in range(g0, g1) if a["belief"][x]) * g; off = (g1 - g0) * g - on
+            if off: t += d["move_lat"] + float(off) / d["move_in"]
+            if on: h += d["move_lat"] + float(on) / d["move_out"]
+        if not (close(t, float(f["t"])) and close(h, float(f["home"]))):
+            self.fail("moves tag=%d: the beliefs say %r and %r, the line %s and %s" % (tag, t, h, f["t"], f["home"]))
+        self.moves_tag[tag] = (t, h)
+    @staticmethod
+    def at_threads(at, units, w):
+        counts, c = [], 1
+        for _ in at: counts.append(c); c = units if c * 2 > units else c * 2
+        w = max(w, 1); r = at[-1]
+        for i in range(len(at)):
+            if w == counts[i]: r = at[i]; break
+            if i + 1 < len(at) and counts[i] < w < counts[i + 1]: r = at[i] + (at[i + 1] - at[i]) * float(w - counts[i]) / float(counts[i + 1] - counts[i]); break
+        return r
+    def host_time_w(self, kind, skel, per, n, w):
+        h = self.hostf; key = "tree" if skel == 4 else "b64" if kind == 1 else "int" if kind == 2 else "conv"
+        measured = 8 if skel == 4 else 24 if kind in (1, 2) else 16
+        lst = h[key]
+        if lst is None:
+            bw, rate = h["bw_1"], h["b64_1"] if kind == 1 else h["int_1"] if kind == 2 else h["conv_1"]
+            return -1.0 if bw <= 0 or rate <= 0 else float(n) * max(float(per) / bw, 1.0 / rate)
+        if any(v < 1 or v > 10000 for v in lst): return -1.0
+        r = self.at_threads([float(v) * 1e7 for v in lst], h["units"], w)
+        return float(n) / (r * measured / per)
+    def help_cost(self, w):
+        if w <= 0: return 0.0
+        lst = self.hostf["help"] if self.hostf["have"] else None
+        if not lst or any(v < 0 or v > 1000000 for v in lst): return -1.0
+        return self.at_threads([float(v) * 1e-6 for v in lst], self.hostf["units"], w + 1)
+    @staticmethod
+    def map_cut(base, g, n, nd):
+        ge = g // 8; first = ((g - base % g) % g) // 8
+        if nd <= 0: return 0
+        if nd >= n: return n
+        j = math.floor((nd - float(first)) / float(ge)); lo = j * ge + first; hi = lo + ge
+        lo = min(max(lo, 0), n); hi = min(hi, n)
+        return lo if nd - float(lo) <= float(hi) - nd else hi
+    @staticmethod
+    def tree_starts(x, ln, e, out):
+        if ln <= e: out.append(x); return
+        left = (ln - 1) // 2 + 1
+        Checker.tree_starts(x, left, e, out); Checker.tree_starts(x + left, ln - left, e, out)
+    @staticmethod
+    def sum_cut(n, nd):
+        e = max((n + 63) // 64, PIECE_LEAF); starts = []; Checker.tree_starts(0, n, e, starts); best = 0
+        for c in starts + [n]:
+            if abs(float(c) - nd) < abs(float(best) - nd): best = c
+        return best
+    @staticmethod
+    def split_count(x, ln, p, eh, cnt):   # cnt = [device subtrees, host nodes]
+        if x + ln <= p: cnt[0] += 1; return
+        if x >= p and ln <= eh: cnt[1] += 1; return
+        left = (ln - 1) // 2 + 1
+        Checker.split_count(x, left, p, eh, cnt); Checker.split_count(x + left, ln - left, p, eh, cnt)
+    def split(self, f, body):
+        tag = int(f["tag"]); dev = int(f["dev"]); kind = int(f["kind"]); skel = int(f["skel"]); n = int(f["n"]); per = int(f["per"])
+        w = int(f["w"]); freep = int(f["free"]); pool = int(f["pool"]); forced = int(f["forced"]); share = float(f["share"])
+        a = int(f["a"], 16); bq = int(f["b"], 16); g = int(f["g"]); h = self.hostf; d = self.split_devs.get(dev)
+        if h is None or d is None: self.fail("a division without the facts of the adoption (hostfacts, devfacts)")
+        if g != d["granule"]: self.fail("split: the granule %d is not the device's %d" % (g, d["granule"]))
+        if per != (24 if skel == 2 else 8 if skel == 4 else 16): self.fail("split: %d bytes an element for skeleton %d" % (per, skel))
+        if forced != (h["split_mode"] == 2): self.fail("split: forced=%d under split mode %d" % (forced, h["split_mode"]))
+        if w < 0 or w > max(pool - 1, 0) or (not freep and w): self.fail("split: %d idle workers counted %s (the pool has %d)" % (w, "with the pool free" if freep else "with the pool busy", pool))
+        shared = d["sched"] >= 0; sumk = skel == 4
+        lat = d["launch"]; ml = d["ml"] if shared else 0.0
+        mv, home = 0.0, 0.0
+        if shared:
+            if tag not in self.moves_tag: self.fail("split tag=%d: no moves line of the scheduler before it" % tag)
+            mv, home = self.moves_tag.pop(tag)
+            if home < 0: home = 0.0
+        rate = d["b64"] if kind == 1 else d["int"] if kind == 2 else d["conv"]
+        work = -1.0 if d["bw"] <= 0 or rate <= 0 else float(n) * max(float(per) / d["bw"], 1.0 / rate)
+        tb_log, th_log = float(f["tb"]), float(f["th"])
+        if tb_log < 0: tb = -1.0
+        elif shared:
+            if mv < 0 or work < 0 or lat < 0: tb = -1.0
+            else:
+                ml2 = ml if ml >= 0 else 0.0; rb = 8.0 if sumk else float(n) * 8
+                tb = lat + work + mv + ml2 + rb / d["move_in"]
+                if rb < float(d["ret"]): tb += ml2 + rb / d["move_out"]
+        else: tb = -1.0 if work < 0 or lat < 0 else lat + work
+        th = -1.0 if th_log < 0 else self.host_time_w(kind, skel, per, n, pool) + home
+        tw = self.host_time_w(kind, skel, per, n, w + 1) if h["have"] else -1.0
+        fd = lat + (ml if ml > 0 else 0.0); fh = self.help_cost(w)
+        fs = d["split"] if d["split"] >= 0 else h["split"] if h["have"] else -1.0
+        known = tb >= 0 and th >= 0 and tw >= 0 and lat >= 0 and fh >= 0 and fs >= 0 and mv >= 0
+        kd = self.split_corr.get((0, skel, kind), 1.0); kh = self.split_corr.get((1, skel, kind), 1.0)
+        cd = ch = nd = t = 0.0; k = nsub = 0; divide = False
+        hr = 0.0
+        if known:   # (the review's F2: the tail's moves home are waited for before the launch, apart from the host's rate)
+            cd = (tb - fd) / float(n) * kd; ch = tw / float(n) * kh; hr = home / float(n)
+            if cd <= 0 or ch <= 0: known = False
+        if forced: nd = share * float(n)
+        elif known: nd = min(max((ch * float(n) + fh - fd) / (cd + ch), 0.0), float(n))
+        if forced or known:
+            k = (self.sum_cut(n, nd) if n > 2 * PIECE_LEAF else 0) if sumk else self.map_cut(a, g, n, nd)
+            if not sumk and shared and bq and bq % g != a % g: k = 0   # (the review's F3: no cut where the granules of every operand begin)
+            if sumk and 0 < k < n: cnt = [0, 0]; self.split_count(0, n, k, n, cnt); nsub = cnt[0]
+            fd2 = float(nsub) * lat + (ml if ml > 0 else 0.0) if sumk else fd
+            if known: t = hr * float(n - k) + max(fd2 + cd * float(k), fh + ch * float(n - k))
+            tbc, thc = fd + (tb - fd) * kd, th * kh
+            divide = 0 < k < n and (bool(forced) or (known and t + fs < min(tbc, thc)))
+        want = {"tb": tb, "th": th, "tw": tw, "mv": mv if shared else 0.0, "home": home, "lat": lat, "ml": ml, "fh": fh, "fs": fs, "kd": kd, "kh": kh,
+                "cd": cd, "ch": ch, "nd": nd, "t": t}
+        for key, v in want.items():
+            if not close(v, float(f[key])): self.fail("split tag=%d: %s is %s, the model makes %r" % (tag, key, f[key], v))
+        if int(f["k"]) != k or int(f["nsub"]) != nsub or int(f["known"]) != int(known):
+            self.fail("split tag=%d: k=%s nsub=%s known=%s, the model makes %d, %d, %d" % (tag, f["k"], f["nsub"], f["known"], k, nsub, known))
+        if body.endswith("-> divide") != divide or not (body.endswith("-> divide") or body.endswith("-> whole")):
+            self.fail("split tag=%d: the line decides %r, the model %s" % (tag, body[-8:], "divide" if divide else "whole"))
+        if divide: self.splits[tag] = {"n": n, "k": k, "nd": nd, "kind": kind, "skel": skel, "w": w, "a": a, "g": g, "forced": forced,
+                                       "cd": cd, "ch": ch, "fd": fd, "fh": fh, "lat": lat, "ml": ml, "run": False, "shared": shared, "b": bq}
+        elif known and not forced:   # (a decision that keeps the whole: the class's corrections a quarter of the way back to 1)
+            for side in (0, 1):
+                if (side, skel, kind) in self.split_corr: self.split_corr[(side, skel, kind)] = 1.0 + (self.split_corr[(side, skel, kind)] - 1.0) * 0.75
+    def split_run(self, f):
+        tag = int(f["tag"]); s = self.splits.get(tag)
+        if s is None or s["run"]: self.fail("split-run tag=%d without a decision to divide" % tag)
+        res = int(f["res"], 16); n, g = s["n"], s["g"]; k = s["k"]
+        if res and s["skel"] != 4 and res % g != s["a"] % g: k = 0 if s["shared"] else self.map_cut(res, g, n, s["nd"])   # (F3: shared memory: no division; unified: the result's own cut)
+        eh = nsub = nh = 0
+        if s["skel"] == 4:
+            eh = max((n - k + 8 * (s["w"] + 1) - 1) // (8 * (s["w"] + 1)), PIECE_LEAF); cnt = [0, 0]; self.split_count(0, n, k, eh, cnt); nsub, nh = cnt
+        if (int(f["k"]), int(f["nsub"]), int(f["nh"]), int(f["eh"])) != (k, nsub, nh, eh):
+            self.fail("split-run tag=%d: k=%s nsub=%s nh=%s eh=%s, the rules make %d, %d, %d, %d" % (tag, f["k"], f["nsub"], f["nh"], f["eh"], k, nsub, nh, eh))
+        if s["skel"] != 4 and res and (res + 8 * k) % g != 0 and 0 < k < n: self.fail("split-run tag=%d: the result's cut %d is not where its granules begin" % (tag, k))
+        if s["skel"] != 4 and s["shared"] and 0 < k < n and any(q and (q + 8 * k) % g != 0 for q in (s["a"], s["b"], res)):   # (F3: every operand's cut)
+            self.fail("split-run tag=%d: the cut %d is not where the granules of every operand and the result begin" % (tag, k))
+        s["run"] = True; s["k"] = k; s["nsub"] = nsub; s["nh"] = nh; s["res"] = res
+        if not res or k <= 0 or k >= n: del self.splits[tag]   # (the whole goes on as before: no end of the division)
+    # (the review of X177f, F2) a division's host part: of each range only its own granules come home (host-part, then
+    # a home-part line a range with a granule to move: the moves of send_granules over those granules, why host_part);
+    # the moves of each computation are noted by its number, and at a division's end no granule its host part sent home
+    # may have gone back to the device by its plan
+    def host_part(self, f):
+        self.no_pending("host-part"); self.comp_seen.add(f["k"]); self.comp_w[int(f["k"])] = self.ranges(f["w"])
+        self.host_w = {"k": f["k"], "w": self.ranges(f["w"]), "next": 0, "seen": set(), "part": True}
+    def next_home_part(self):
+        h = self.host_w
+        while h["next"] < len(h["w"]):
+            q, nq, wr = h["w"][h["next"]]; h["next"] += 1
+            u = self.unit_at(q) if q and nq else None
+            if u is None or u["dev"] < 0: continue
+            b, a, g0, g1 = self.granules(u["dev"], q, nq)
+            if a is None: continue
+            if any(a["belief"][gg] and not a["pins"][gg] for gg in range(g0, g1)): return (u, g0, g1, q, nq)
+        return None
+    def home_part(self, f):
+        h = self.host_w
+        if h is None or not h.get("part") or h["k"] != f["k"]: self.fail("home-part outside a division's host part")
+        self.no_pending("home-part"); self.end_home_unit()
+        nx = self.next_home_part()
+        if nx is None: self.fail("home-part k=%s u=%s: the rules bring nothing more home" % (f["k"], f["u"]))
+        u, g0, g1, q, nq = nx
+        if (u["id"], q, nq) != (int(f["u"]), int(f["base"], 16), int(f["bytes"])):
+            self.fail("home-part k=%s u=%s %s:%s: the rules unit %d %#x:%d" % (f["k"], f["u"], f["base"], f["bytes"], u["id"], q, nq))
+        self.pending.extend(self.send_plan(u, g0, g1, None, "host_part")); h["current"] = u
+    def split_claim(self, f):   # (the review's F4) the pool's helped computation claimed behind the moves home and the plan
+        tag = int(f["tag"]); s = self.splits.get(tag)
+        if s is None or not s["run"]: self.fail("split-claim tag=%d without its run" % tag)
+        hk, pk = f["hk"], f["pk"]
+        if hk != "0" and hk not in self.comp_seen: self.fail("split-claim tag=%d: claimed before the moves home of its host part (k=%s)" % (tag, hk))
+        if pk != "0" and pk not in self.comp_seen: self.fail("split-claim tag=%d: claimed before its plan (k=%s)" % (tag, pk))
+        s["claim"] = (int(hk), int(pk))
+    def note_move(self, k, m):   # a move judged and made: noted by its computation's number
+        self.comp_moves.setdefault(k, []).append((m[0], m[1], m[2]))
+    # (the review of X177f, F2) the ranges of a division, as the layer gives them to the host part's moves home (part 0:
+    # every range's tail, a sum's result none) and to the device part's plan (part 1: every range's head, a sum's operand
+    # only up to the granule its cut lies in, which is the host part's, and a sum's result whole)
+    def division_ranges(self, s, part):
+        n, k, g, a, b, res, sumk = s["n"], s["k"], s["g"], s["a"], s["b"] or 0, s["res"], s["skel"] == 4
+        if part == 0:
+            return [(a + 8 * k, 8 * (n - k), 0), (b + 8 * k if b else 0, 8 * (n - k) if b else 0, 0), (0 if sumk else res + 8 * k, 0 if sumk else 8 * (n - k), 1)]
+        head = 8 * k
+        if sumk: e = (a + head) // g * g; head = e - a if e > a else 0
+        return [(a if head else 0, head, 0), (b, 8 * k if b else 0, 0), (res, 8 * s["nsub"] if sumk else 8 * k, 1)]
+    @staticmethod
+    def ranges_text(w): return ",".join("%#x:%d:%d" % r for r in w)
+    def split_end(self, f):
+        tag = int(f["tag"]); s = self.splits.pop(tag, None)
+        if s is None or not s["run"]: self.fail("split-end tag=%d without its run" % tag)
+        hk, pk = int(f.get("hk", "0")), int(f.get("pk", "0"))
+        if "claim" in s and s["claim"] != (hk, pk): self.fail("split-end tag=%d: its moves home and plan (k=%d, %d) are not those its claim came behind %s (F4)" % (tag, hk, pk, s["claim"]))
+        gone = [(p0, nb) for p0, nb, to in self.comp_moves.pop(hk, []) if to == "host"] if hk else []
+        back = [(p0, nb) for p0, nb, to in self.comp_moves.pop(pk, []) if to == "device"] if pk else []
+        for p0, nb in gone:
+            for p1, nc in back:
+                if p0 < p1 + nc and p1 < p0 + nb: self.fail("split-end tag=%d: %#x:%d went home for the host's part and back to the device by the plan (F2)" % (tag, max(p0, p1), min(p0 + nb, p1 + nc) - max(p0, p1)))
+        for part, kk in ((0, hk), (1, pk)):   # (F2) the ranges of the host part's moves home and of the plan, by the rules
+            if not kk: continue
+            got = self.comp_w.pop(kk, None); want = self.division_ranges(s, part)
+            if got is None: self.fail("split-end tag=%d: no line of its %s (k=%d)" % (tag, ("host part", "plan")[part], kk))
+            if got != want: self.fail("split-end tag=%d: its %s took %s, the rules %s" % (tag, ("host part", "plan")[part], self.ranges_text(got), self.ranges_text(want)))
+        n, k = s["n"], s["k"]
+        if int(f["k"]) != k: self.fail("split-end tag=%d: k=%s, the run's %d" % (tag, f["k"], k))
+        ok, hist = int(f["ok"]), int(f["history"])
+        want_w = min(s["w"], (s["nh"] if s["skel"] == 4 else (n - k + s["g"] // 8 - 1) // (s["g"] // 8)) - 1)
+        if int(f["came"]) > max(want_w, 0): self.fail("split-end tag=%d: %s helpers came where %d were called" % (tag, f["came"], want_w))
+        if ok and not s["forced"] and s["cd"] > 0 and s["ch"] > 0 and not hist: self.fail("split-end tag=%d: a division that ended well kept no history" % tag)
+        if hist and (not ok or s["forced"]): self.fail("split-end tag=%d: a history of a division that %s" % (tag, "was forced" if s["forced"] else "did not end well"))
+        if not hist: return
+        fd = float(s["nsub"]) * s["lat"] + (s["ml"] if s["ml"] > 0 else 0.0) if s["skel"] == 4 else s["fd"]
+        ph, pd = s["fh"] + s["ch"] * float(n - k), fd + s["cd"] * float(k)
+        if not (close(ph, float(f["ph"])) and close(pd, float(f["pd"]))): self.fail("split-end tag=%d: predicted %s and %s, the model %r and %r" % (tag, f["ph"], f["pd"], ph, pd))
+        mh, md, before, bound = float(f["host"]), float(f["dev"]), int(f["dev_before"]), float(f["bound"])
+        cls = (s["skel"], s["kind"]); oh = self.split_corr.get((1,) + cls, 1.0); od = self.split_corr.get((0,) + cls, 1.0)
+        nh2 = oh * mh / ph; nd2 = od
+        if not before: nd2 = od * md / pd
+        elif bound < pd: nd2 = od * bound / pd
+        nh2 = min(max(nh2, 0.125), 8.0); nd2 = min(max(nd2, 0.125), 8.0)
+        if not (close(nh2, float(f["corr_h"])) and close(nd2, float(f["corr_d"]))): self.fail("split-end tag=%d: corrections %s and %s, the history makes %r and %r" % (tag, f["corr_h"], f["corr_d"], nh2, nd2))
+        self.split_corr[(1,) + cls] = nh2; self.split_corr[(0,) + cls] = nd2
+
     # ---- arenas, granules, units ----
     def arena_of(self, p):
         for b, a in self.arenas.items():
@@ -245,6 +505,7 @@ class Checker:
         d["qseq"] += 1
         if int(f["seq"]) != d["qseq"]: self.fail("prefetch seq=%s: the rules number it %d" % (f["seq"], d["qseq"]))
         st = int(f["status"])
+        if st == 0: self.note_move(int(f["k"]), m)
         if st == 0:
             b, a = self.arena_of(m[0]); gs = d["granule"]; g0 = (m[0] - b) // gs
             for g in range(g0, g0 + m[1] // gs):
@@ -849,7 +1110,7 @@ class Checker:
     def end_host(self):
         if self.host_w is None: return
         self.no_pending("the end of the host's work"); self.end_home_unit()
-        u = self.next_home()
+        nx = self.next_home_part() if self.host_w.get("part") else self.next_home(); u = nx[0] if isinstance(nx, tuple) else nx
         if u is not None: self.fail("host k=%s: the rules bring unit %d home too" % (self.host_w["k"], u["id"]))
         self.host_w = None
     def offered_on_host(self, f):
@@ -917,7 +1178,7 @@ def check_lines(lines):
             if c.beyond_due is not None and ev != "beyond-check": c.fail("a plan beyond the room without its beyond-check")
             if c.plan is not None and c.plan.get("phase") == "evict" and ev not in ("prefetch", "evict", "refresh", "case", "unadvise"): c.after_eviction()
             if c.plan is not None and c.plan.get("phase") == "evict" and ev in ("refresh", "case") and not c.pending: c.after_eviction()
-            if c.host_w is not None and ev not in ("home", "prefetch", "unadvise"): c.end_host()
+            if c.host_w is not None and ev not in ("home", "home-part", "prefetch", "unadvise"): c.end_host()
             if ev == "adopt": c.adopt(f)
             elif ev == "arena": c.arena(f)
             elif ev == "arena-gone": c.arena_gone(f)
@@ -926,7 +1187,7 @@ def check_lines(lines):
             elif ev == "freed": c.freed(f)
             elif ev == "unadvise": c.unadvise(f)
             elif ev == "release": c.release(f)
-            elif ev == "plan-begin": c.plan_begin(f)
+            elif ev == "plan-begin": c.comp_seen.add(f["k"]); c.comp_w[int(f["k"])] = c.ranges(f["w"]); c.plan_begin(f)
             elif ev == "refresh":
                 if c.lost is not None: c.lost_refresh(f)
                 elif c.plan is not None and c.plan["phase"] == "refresh": c.plan_refresh(f)
@@ -957,6 +1218,15 @@ def check_lines(lines):
             elif ev == "lost-begin": c.lost_begin(f)
             elif ev == "lost-check": c.lost_check(f)
             elif ev == "lost-end": c.lost_end(f)
+            elif ev == "devfacts": c.devfacts(f)   # (X177f)
+            elif ev == "hostfacts": c.hostfacts(f)
+            elif ev == "moves": c.moves_line(f, body)
+            elif ev == "split": c.split(f, body)
+            elif ev == "split-run": c.split_run(f)
+            elif ev == "split-end": c.split_end(f)
+            elif ev == "host-part": c.host_part(f)
+            elif ev == "home-part": c.home_part(f)
+            elif ev == "split-claim": c.split_claim(f)
             elif ev == "lost-answer":   # (the review of X177d, O2) a loss the backend answered itself: where dead, the program ends here (71)
                 if c.lost is not None: c.fail("lost-answer inside a loss of the scheduler's")
                 if int(f["dead"]): c.died = True
@@ -973,6 +1243,7 @@ def check_lines(lines):
     c.end_host(); c.no_pending("the end of the log")
     if c.after is not None: raise Fail("the log ends inside the after-phase of computation %s" % c.after["k"])
     if c.cuts: raise Fail("the log ends with computation %s cut into pieces and not ended (no finish)" % sorted(c.cuts)[0])   # (S1)
+    if c.splits: raise Fail("the log ends with division %s decided and not ended" % sorted(c.splits)[0])   # (X177f)
     return n
 
 def self_test(path, only=None):   # (only: the alterations whose name begins so, which must be there; no minimum of kinds)
@@ -1042,6 +1313,19 @@ def self_test(path, only=None):   # (only: the alterations whose name begins so,
         cut0 = re.search(r" cut=(\d+)", lines[j[0]]).group(1); pc0 = int(re.search(r" piece=(\d+)", lines[j[0]]).group(1))
         variants.append(("every piece of a computation a granule larger (S1b)",
                          [l.replace(" piece=%d" % pc0, " piece=%d" % (pc0 + 65536)) if l.startswith("pa68 sched: after ") and " cut=%s " % cut0 in l else l for l in lines]))
+    # (X177f) a division's decision turned, its cut moved by a granule, a correction of its history altered
+    j = [k for k, l in enumerate(lines) if l.startswith("pa68 sched: split ") and (l.endswith("-> divide") or l.endswith("-> whole"))]
+    if j:
+        k = j[-1]; turned = lines[k][:-len("divide")] + "whole" if lines[k].endswith("-> divide") else lines[k][:-len("whole")] + "divide"
+        variants.append(("a division's decision turned (X177f)", lines[:k] + [turned] + lines[k + 1:]))
+    j = [k for k, l in enumerate(lines) if l.startswith("pa68 sched: split ") and l.endswith("-> divide") and " skel=4 " not in l]
+    if j:
+        k = j[0]; kk = int(re.search(r" k=(\d+)", lines[k]).group(1))
+        variants.append(("a division's cut moved by a granule (X177f)", lines[:k] + [re.sub(r" k=\d+", " k=%d" % (kk + 8192), lines[k], count=1)] + lines[k + 1:]))
+    j = [k for k, l in enumerate(lines) if l.startswith("pa68 sched: split-end ") and " history=1 " in l]
+    if j:
+        k = j[0]; ch = float(re.search(r" corr_h=(\S+)", lines[k]).group(1))
+        variants.append(("a correction of a division's history altered (X177f)", lines[:k] + [re.sub(r" corr_h=\S+", " corr_h=%.17g" % (ch * 1.5), lines[k], count=1)] + lines[k + 1:]))
     if only is not None:
         variants = [v for v in variants if v[0].startswith(only)]
         if not variants: print("sched-check: --self-test: %s has no decision to alter as %r" % (path, only)); return 1

@@ -7,6 +7,15 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-06
 
+- **X177f**: co-execution (`doc/vec.md`, "Co-execution"): where the model says it pays, one computation is divided
+  between a device and the host's idle workers, by the concept's closed form with the cost of calling helpers and the
+  division's own cost (`rate.help_at`, `rate.split_lat`, which `pa68devices --measure host` now measures), cut at a
+  granule of a map and at a node of a sum's tree, the rates of a class corrected by its last division. The host's part
+  is the pool's helped computation, the long copy's protocol generalised (`pa_x_help_claim`, `pa_x_help_run`): one at a
+  time, the caller never parks while a helper works, a helper not yet come is revoked; workers looking for a task may be
+  called. The bits and failures are the whole's; sched-check makes every division again from the model,
+  `coexec-check.py` times it on the sim, `help_test.c` holds the pool to its contract, `claims-check.py` reads the
+  claim's window and the layer's collections that are no cancellation points from the source.
 - **X150**: the sizes `establish` gives bound the book, as the Report has it (D111): a stream on the stand out channel
   and a named book on the stand back channel have `p` pages of `l` lines (a named book's lines were not bounded
   either); writing behind page `p` calls `on physical file end`, `F-transput` without a routine; a size not above 0 is

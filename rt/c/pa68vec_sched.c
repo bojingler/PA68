@@ -145,6 +145,12 @@ static void say(const char *fmt, ...) {
   char b[1200]; va_list ap; va_start(ap, fmt); vsnprintf(b, sizeof b, fmt, ap); va_end(ap);
   fprintf(log_file, "pa68 sched: %s\n", b); fflush(log_file);
 }
+/* (X177f) the layer's lines (a division's model and its run) go to the same log, in order with the scheduler's */
+void pa_sched_note(const char *fmt, ...) {
+  if (!logging) return;
+  char b[1600]; va_list ap; va_start(ap, fmt); vsnprintf(b, sizeof b, fmt, ap); va_end(ap);
+  lock_mu(); fprintf(log_file, "pa68 sched: %s\n", b); fflush(log_file); unlock_mu();
+}
 /* the sim's own lines (its answers to `where`, what a loss took) go to the same log, written by the sim */
 static void sim_line(const char *line) { if (logging) { fputs(line, log_file); fflush(log_file); } }
 
@@ -416,10 +422,11 @@ void pa_sched_adopt(int ndevice, pa_vec_device *d, const pa_vec_backend *const *
     s->settled = 1;
     if (i == placing_device) placing = ndevs;
     say("adopt dev=%d backend=%s places=%d budget=%lld granule=%lld min_shared=%lld return=%lld piece=%lld move_in=%.17g move_out=%.17g move_lat=%.17g launch=%.17g mapped=%.17g fault_out=%.17g "
-        "where=%d advise=%d sites=%s offload=%d margin=%.17g host=%d dev_bw=%.17g dev_b64=%.17g host_bw=%.17g host_b64=%.17g",
+        "where=%d advise=%d sites=%s offload=%d margin=%.17g host=%d dev_bw=%.17g dev_b64=%.17g host_bw=%.17g host_b64=%.17g dev_int=%.17g dev_conv=%.17g dev_split=%.17g",
         ndevs, s->be->word, i == placing_device, (long long)s->budget, (long long)s->granule, (long long)s->min_shared, (long long)s->ret, (long long)piece, s->move_in_bw, s->move_out_bw, s->move_lat, s->launch_lat,
         s->mapped_bw, s->fault_out_bw, s->be->where != NULL, s->be->advise != NULL, sites_how == 0 ? "table" : sites_how == 1 ? "off" : "scramble", offload, margin, have_host,
-        s->dev_bw, s->dev_rate, have_host ? host_bw : -1.0, have_host ? host_rate : -1.0);
+        s->dev_bw, s->dev_rate, have_host ? host_bw : -1.0, have_host ? host_rate : -1.0, pa_vec_get_number(&d[i].rec, "rate.int64", -1.0),
+        pa_vec_get_number(&d[i].rec, "rate.conversion", -1.0), pa_vec_get_number(&d[i].rec, "rate.split_lat", -1.0));
     ndevs++;
   }
   unlock_mu();
@@ -662,10 +669,18 @@ static int send_home(int dev, sunit *u, const pa_sched_range *w, int nw, long co
 }
 /* the device's time for the moves of a computation's working set as the plan would make them, and the host's for bringing
    home what lies on the device (prefetches, not faults); -1 where a rate is not known */
-double pa_sched_moves(const pa_vec_device *d, const pa_sched_range *w, int nw, double *home) {
+static void w_text(char *ws, size_t cap, const pa_sched_range *w, int nw);
+static double moves_of(const pa_vec_device *d, const pa_sched_range *w, int nw, double *home, long tag);
+double pa_sched_moves(const pa_vec_device *d, const pa_sched_range *w, int nw, double *home) { return moves_of(d, w, nw, home, 0); }
+/* (X177f) the same, and its line (moves tag=T): a division's model reads it, and sched-check makes it again from the beliefs */
+double pa_sched_moves_tagged(const pa_vec_device *d, const pa_sched_range *w, int nw, double *home, long tag) { return moves_of(d, w, nw, home, tag); }
+static double moves_of(const pa_vec_device *d, const pa_sched_range *w, int nw, double *home, long tag) {
   lock_mu();
   int dev = sched_dev_of(d); double t = 0, h = 0;
-  if (dev < 0 || devs[dev].move_in_bw <= 0 || devs[dev].move_out_bw <= 0) { unlock_mu(); *home = -1; return -1; }
+  if (dev < 0 || devs[dev].move_in_bw <= 0 || devs[dev].move_out_bw <= 0) {
+    if (tag) say("moves tag=%ld dev=%d none", tag, dev);
+    unlock_mu(); *home = -1; return -1;
+  }
   for (int k = 0; k < nw; k++) {
     sarena *r; size_t g0, g1;
     if (!w[k].p || !granules(dev, (uintptr_t)w[k].p, w[k].n, &r, &g0, &g1)) continue;
@@ -674,6 +689,7 @@ double pa_sched_moves(const pa_vec_device *d, const pa_sched_range *w, int nw, d
     if (off) t += devs[dev].move_lat + (double)off / devs[dev].move_in_bw;
     if (on) h += devs[dev].move_lat + (double)on / devs[dev].move_out_bw;
   }
+  if (tag) { char ws[400]; w_text(ws, sizeof ws, w, nw); say("moves tag=%ld dev=%d w=%s t=%.17g home=%.17g", tag, dev, ws, t, h); }
   unlock_mu();
   *home = h; return t;
 }
@@ -1000,6 +1016,26 @@ int pa_sched_home(const pa_sched_range *w, int nw, long *comp) {
     if (!u || u->dev < 0 || u->seen_home == k) continue;
     u->seen_home = k;
     if (unit_on_device(u)) { say("home k=%ld u=%d", k, u->id); lost = send_home(u->dev, u, NULL, 0, k, "host_work") == PA_VEC_LOST; moved = 1; }
+  }
+  unlock_mu();
+  return lost ? PA_SCHED_LOST : moved;
+}
+/* (X177f; the review's F2) a division's host part: of each range only the granules it covers come home (the unit's
+   others stay where they lie: the device's part, planned behind, needs them there); 1 where a move was queued */
+int pa_sched_home_part(const pa_sched_range *w, int nw, long *comp) {
+  lock_mu();
+  long k = *comp ? *comp : next_comp++; *comp = k; int moved = 0, lost = 0;
+  { char ws[300]; w_text(ws, sizeof ws, w, nw); say("host-part k=%ld w=%s", k, ws); }
+  for (int j = 0; j < nw && !lost; j++) {
+    sunit *u = w[j].p && w[j].n ? unit_at((uintptr_t)w[j].p) : NULL;
+    sarena *r; size_t g0, g1;
+    if (!u || u->dev < 0 || !granules(u->dev, (uintptr_t)w[j].p, w[j].n, &r, &g0, &g1)) continue;
+    int any = 0;
+    for (size_t g = g0; g < g1 && !any; g++) any = r->belief[g] && !r->pins[g];
+    if (!any) continue;
+    say("home-part k=%ld u=%d base=%#lx bytes=%zu", k, u->id, (unsigned long)(uintptr_t)w[j].p, w[j].n);
+    lost = send_granules(u->dev, u, r, g0, g1, NULL, 0, k, "host_part") == PA_VEC_LOST; moved = 1;
+    if (!unit_on_device(u)) lru_remove(u);
   }
   unlock_mu();
   return lost ? PA_SCHED_LOST : moved;

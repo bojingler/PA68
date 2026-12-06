@@ -357,7 +357,7 @@ The layer (`rt/c/pa68vec.c`, `pa_x_vec_offer`) gives a computation to a device o
   such offers as "a rate not known". A rate of the device that the model needs and its record lacks is counted so too.
   The report names where the host's rates came from.
 
-One side does the whole computation (a division between devices and the host comes with the scheduler). The thread
+One side does the whole computation, or, since X177f, a device and the host divide it (the next section). The thread
 that offers waits for the device as a computation: it leaves the active workers for the wait (`pa_x_wait_begin`), so
 that another worker's collection goes on, and the layer holds the operands and the result in a root of its own. Under
 `PA68_GC=stress` the layer collects at every moment of an offer where it holds something (before it decides, between
@@ -387,6 +387,124 @@ plan: a collection gives back at most what was taken since the last one, and a r
 holds made every offer collect for nothing; otherwise the offer goes on, and its plan evicts or gives the work to the
 host). Storage that lies on a device comes home before a C function is called (see
 the simulated device): native code asks the word `pa_vec_away` before the call.
+
+## Co-execution: one computation divided between a device and the host (X177f)
+
+Where the model chose a device for a computation it may do whole (no pieces), and that device either is the scheduler's
+(its shared memory holds the operands and the result: a native program) or works on the host's memory
+(`memory.unified`: natively and through C), the layer weighs dividing it: the device takes the head of a map (the
+elements `[0, k)`), or the nodes of PARALLEL's tree left of a node boundary `k` of a sum, and the host the rest, on the
+offering thread and the pool's workers that are idle or looking for a task at that moment (`w` of them, asked of the
+pool without claiming it). The terms are the concept's (5.3): the device's fixed part `F_d` (its launch and a move's
+latency) and its cost an element `c_d` (its whole time, as the offer computes it, less `F_d`, over n); the host's `F_h`
+(calling `w` helpers, `rate.help_at` at `w + 1` threads) and `c_h` (its rate at `w + 1` threads, over n); and the
+moves home of what of the host's part lies on the device, `h` an element of it, which come before the device's launch.
+The device takes `(c_h n + F_h - F_d) / (c_d + c_h)` elements, cut where the granules of every operand and of the
+result begin (a map: the element nearest; in the scheduler's shared memory a map whose second operand or result lies
+otherwise in its granules than the first, a trim of a row, has no such place and is not divided, since a granule both
+sides use would move under both; on the host's memory nothing moves, and the cut is the result's), or at the nearest
+start of the tree's nodes of at most `max (16384, n / 64)` elements (a sum). It is divided where `0 < k < n` and
+`T + F_split < min (F_d + c_d n, the host's whole)`, `T = h (n - k)` and the later end of the two sides at that cut (a
+sum's device part is one launch for each whole subtree left of `k`) and `F_split` the division's own cost
+(`rate.split_lat` of the device's record, else the host's); otherwise the computation goes whole to the faster side as
+before. Each class of computation (its skeleton and kind) keeps the run's history: what its last division measured
+over what the model predicted scales `c_d` and `c_h` (and the whole times they are weighed against) for the next one,
+between an eighth and eight times; the host's side is timed exactly, the device's only where it ended after the
+host's (else only bounded from above). A decision that keeps a class whole moves its corrections a quarter of the
+way back to 1: what keeps it whole measures nothing more of the side left out, and a division that a passing delay
+made slow would otherwise keep the class whole for the rest of the run. `PA68_VEC_TUNE=split=never` divides nothing;
+`split=SHARE` (0 < SHARE < 1) divides wherever a computation may be divided, at that share, whatever the model says
+(the tests); `split=model` is the default.
+
+The order: what of the host's part lies on the device comes home first, its own granules only (the scheduler's moves,
+waited for); the head is planned (its moves, pins, and the collection a full device asks for) and launched; then the
+pool's helped computation is claimed and the host's part runs while the device computes; the helpers are let go; only
+then does the caller park for the device, and the scheduler's rules run behind the head as behind a whole computation.
+Between the claim and the end of the run nothing parks, collects or jumps, and the layer's collections are no
+cancellation points (a cancelled task stops at its next poll behind the offer), so the layer gives back what it holds
+on every way out; no program can time either (a cancellation owed in the microseconds the layer collects), so
+`tests/tools/claims-check.py` reads both from the source (`make check-coexec`). A sum's cut, a node boundary, lies 16
+bytes into a granule of the row (where the collector's block begins), as every node boundary does: that granule is the
+host's part's (it comes home with the tail, the plan takes the head's granules below it), and the device's last node
+reads its few elements there as the driver moves them, once. That is one fault of the device a divided sum, which the
+model does not count apart: its fixed time and a granule at the faults' bandwidth (`shared.fault_lat` and
+`fault_in_bw`, on the RTX 4090 0.15 ms and 64 KiB at 6.1 GB/s, 11 µs).
+The host's part is the runtime's kernels (`rt/c/pa68simd.c`; a sum's nodes by the sim's exact tree, which is
+PARALLEL's), which give what the library's text gives element by element and node by node; a sum's nodes are added in
+the tree's order with the library's checks, so the bits are the whole's whatever the cut (`tests/vec/split/split_sums`:
+rows of unlike magnitude, zeros of both signs). An element either side would not give ends the computation as a whole
+one's does: the library's text does it, and fails at its own least index (`fail_split_head`, `_tail`, `_both`, `_sum`).
+A device that fails, is late or is lost ends it as an offer's whole computation does.
+
+The host's part is the pool's helped computation (`rt/c/pa68par.c`): X13's long copy generalised into one routine of the
+pool for any computation of slabs, of which the long copy is the other client. `pa_x_help_claim` makes the one helped
+computation the caller's and yields the workers idle or looking for a task (a worker in its search for `search_ns`
+after its last task may be called: it sees the call and comes; without it a loop of offers whose host side is the
+library's own finds its workers still looking at every next offer, and none idle), or -1 where another helped
+computation is under way or the pool has one worker; the share is then computed for the caller alone, and its slabs are
+its own. `pa_x_help_run` calls up to `w` of them singly, and the caller and those that come take slabs by a counter;
+the caller never parks while a helper works, so no collection starts meanwhile; a helper called and not yet come is
+revoked, never waited for (it may be held at its wake-up by a collection that waits for the caller); a slab whose work
+refuses ends the taking, and a slab taken behind the refusal is not begun. A worker that comes leaves the count of the
+workers searching for tasks, and where a push counted on it while it looked another worker is woken, so that a task
+pushed during a run is taken by an idle worker; a computation bound by memory binds a helper to its chiplet where it
+comes, not where it is called. The helpers run no compiled code and touch only their ranges. `tests/native/help_test.c` holds
+it to that at 2, 3, 4, 16 and 128 workers (`make check-workers`): every slab once, a refusal, one helped computation at a
+time from two futures (and a long copy beside a claim done alone), a collection waiting for the caller when it calls
+(the helpers cannot come and are not waited for), one asked for while helpers work (it runs only after the run), and
+helped computations again and again beside trees of `DPAR` groups (the workers called are idle or looking between the
+trees' tasks); `help_test ROUNDS looking` calls a worker still looking for a task and has it come, `help_test
+ROUNDS swallow` pushes a task the moment a looking worker is called and has an idle worker take it during the run, and
+`help_test ROUNDS bound` has the long copy call a looking worker that finds a task first, and the task run on every
+processor the program may use.
+
+The two terms are facts of the host's record, measured by `pa68devices --measure host` behind the rates
+(`rt/c/pa68devhelp.c`, with the runtime's own pool and sim): `rate.help_at`, what a helped computation of 64 slabs of
+5 microseconds a participant takes beyond its slabs' time shared by `w + 1`, the median of nine with the workers
+asleep at each call, in microseconds at 1, 2, 4, ... threads (0 at one); and `rate.split_lat`, a computation of 2^20
+elements divided between the sim's thread and this one at the share of their measured rates, the median of fifteen
+runs less the later of the two parts alone, in seconds. On the machine of 0.5.0, beside other work: calling helpers
+9 to 14 microseconds at two threads, 21 at four, 25 to 27 at eight, 39 to 41 at sixteen, 72 to 89 at 32 and 200 to
+280 at 64 (they come one after the other); the division's own cost on the sim 0 to 3 microseconds (the meeting; from
+2^21 elements on, two threads on the same memory slow each other, which is no fixed cost and which a device with
+memory of its own does not have). These fixed costs do not keep the division from paying on the library's shapes:
+balanced sides gain about `c n / 2` less them, from about 6 x 10^4 elements with the caller alone and 8 x 10^5 with
+eight threads. What keeps it from paying on this machine's GPU is P9's: for one operation an element the two sides lie
+13 to 60 times apart (a row on the host is the cores', a row on the device the device's), so the model gives the whole
+to one side there; the division pays where the sides are close (a host of few cores, a faster link, an integrated
+device).
+
+`tests/tools/sched-check.py` makes every division again from the model (the facts of the adoption: `devfacts`,
+`hostfacts`; the moves the model read: the scheduler's line `moves tag=T`, made again from the beliefs; the history
+from the measured ends of the class's last division; taken from the log as facts of the run: the workers at the claim,
+the pool's count, the operand's address, the times measured): the whole times, the terms, the share, the cut, the
+decision, the run's nodes and the corrections must be what the lines say. `tests/tools/coexec-check.py` (`make
+check-coexec`) is P9's table on the sim by the wall clock: the record's `[host]` section calibrated from what the
+programs take on the host alone at one and two workers, the device a record on the host's memory that sleeps its
+modelled time (`sim.sleep`: since X177f a job sleeps what its model says less what it took by itself); where the
+device takes one and a half (one worker) or two (two workers) times the host's time, the model divides and the
+divided run must take at most 0.9 of the faster side alone (the median of seven rounds, each variant run three times
+a round and its least taken: programs beside the check slow a single run by up to two fifths; the map of 2^22 elements
+and the sum of 2^24, rows beyond the caches: a sum of 2^22 read one row as large as a chiplet's L3 and its time went
+with what else ran there; on a quiet machine the map took 0.69 and the sum 0.59 at one worker, 0.31 and 0.68 at two,
+beside 64 spinning processes 0.81, 0.60, 0.16 and 0.64;
+the model's own figure at one worker is 0.6: two threads stream the same memory, and a map's result is fresh pages),
+and three offers in four at least must be divided over all the model's runs, and the device alone must take at most
+1.2 of what its record says (the sim's sleep is what the cases stand on; 0.99 to 1.06 measured, a sim that sleeps its
+model's time on top of its own computing took 1.25 to 2.2); where the device is a thousand times
+slower, the model gives the whole to the host and the run must be within 1.08 of it (1.02 and 1.01 there quiet, 1.02
+and 1.03 beside the spinning processes). With every processor taken neither the division of a sum (an offer of 0.6
+ms waits for two more threads to be woken) nor its absence gains much. It does not see `F_split` (a few microseconds on
+the sim; P9's 0.25 ms is a real device's, X177g's), which sched-check judges instead. `tests/tools/vec-check.py` runs
+`tests/vec/split` divided at a share given and by the model of `split.rec` (shared memory), `split_unified.rec` (the
+host's memory, also through C) and `split_dear.rec` (a division's own cost of a second: never divided), at 1, 4 and 128
+workers and under the collector's stress, with a device lost, late and broken at its second launch, and a map whose
+host part lies on the device (`split_home`: it comes home by moves, the host takes no fault); every run's log goes
+through sched-check.
+
+Not divided in this release: a computation cut into pieces (beyond the budget), a device with memory of its own (M0
+copies), and a computation offered from a thread while another helped computation runs (its host part is the caller's
+alone, its share computed so). The first offer of a program whose pool has not started finds no worker idle.
 
 ## The OpenCL backend
 
@@ -690,7 +808,8 @@ pattern; `sim.resident = device`: fresh shared memory lies on the device until t
 in its canonical form, which is what the tests hold as goldens. For the offers (X172d) it reads how it computes
 (`binary64 = none`: binary32 for binary64; `binary32.denormals = no`: values below the normal range flushed;
 `binary32.div = approximate`: a quotient by a reciprocal), its rates (`rate.*`, `shared.fault_*`: its modelled time,
-which `sim.sleep = yes` sleeps), and its faults at the k-th launch (`sim.launch_fail`, `sim.lost_at`: lost with every
+which `sim.sleep = yes` sleeps: since X177f what the model adds less what the
+job took by itself), and its faults at the k-th launch (`sim.launch_fail`, `sim.lost_at`: lost with every
 granule on it, as a job of its queue behind what was queued before it: the call that meets the loss waits for
 nothing, `sim.late`: it never ends, unless a loss is asked for), at the k-th move to the device (`sim.lost_at_move`) or
 at every launch (`sim.busy = SECONDS`: it takes so much longer, behind its work).  Since X177b it
@@ -748,7 +867,9 @@ fixed storage (2 Mi elements, 48 MB in all), so that the measurement takes littl
 they lie in the processors' caches when many threads share them, so the rates overstate the host for longer rows, which
 keeps work on the host where the two are close. It writes the rates at every count measured (`rate.binary64_at` and the
 others: tens of millions of elements a second at 1, 2, 4, ... threads, the last at `limits.compute_units`) as a `[host]`
-section, first to `host.record` in the facts' directory (unless `PA68_VEC_CACHE=off`), then to the standard output; one
+section, with the two terms of co-execution (`rate.help_at`, `rate.split_lat`: the section "Co-execution"; a
+`host.record` without them is measured again), first to `host.record` in the facts' directory (unless
+`PA68_VEC_CACHE=off`), then to the standard output; one
 measurement at a time (a second finds the file's lock taken and measures nothing). binary32 has no kernel of the runtime
 and no offer in this release and is not measured. What it finds depends on what else the machine does while it runs,
 and is kept: remove the file to measure again. On the machine of 0.5.0 (64 cores; beside other work, a load average of
@@ -771,7 +892,8 @@ arenas mapped and given back); the word that counts the granules on devices; wha
 (done on a device, and why not: no operand in `VEC` storage, no device does it exactly, beyond the budget, the model
 chose the host, a rate not known, an element the device would not give, memory refused, a device failed, did not end,
 was lost) and how many each device did; the collections that ran while an offer waited and those a domain over its
-budgets asked for; the offer's settings; for each site of a vector generator the blocks and bytes it made in each
+budgets asked for; the computations divided between a device and the host (X177f), the elements each side did and the
+helpers called and come; the offer's settings; for each site of a vector generator the blocks and bytes it made in each
 domain, and what its table says of it (X177a: its consumers with their positions, host writes and reads, escapes).
 `PA68_GC=verbose` reports each domain of the collector (`doc/native.md`).
 
@@ -782,7 +904,7 @@ domain, and what its table says of it (X177a: its consumers with their positions
 | `--vec=LIST` | `pa68c` records it (the wrappers hand it on); `pa68i` takes it for the session; `pa68run` ignores it |
 | `--vec-memory=AMOUNT` | likewise for the budgets |
 | `PA68_VEC=LIST`, `PA68_VEC_MEMORY=AMOUNT` | override the recorded defaults (`none` too) |
-| `PA68_VEC_TUNE=ITEM=VALUE,...` | `attach=wait` or `async`, `min_shared=BYTES`, `probe_limit=SECONDS`, `offload=model`, `always` or `never`, `margin=X`, `launch_limit=SECONDS`, `return=BYTES` (1M: results below it come home behind the work), `plan=model` or `driver` (no plan: the baseline); another item is said in the report and ignored |
+| `PA68_VEC_TUNE=ITEM=VALUE,...` | `attach=wait` or `async`, `min_shared=BYTES`, `probe_limit=SECONDS`, `offload=model`, `always` or `never`, `margin=X`, `launch_limit=SECONDS`, `return=BYTES` (1M: results below it come home behind the work), `plan=model` or `driver` (no plan: the baseline), `piece=BYTES`, `split=model`, `never` or `SHARE` (co-execution); another item is said in the report and ignored |
 | `PA68_VEC_VERBOSE=1` | the report |
 | `PA68_VEC_SITES=off` | blocks are not counted by site |
 | `PA68_VEC_CACHE=off` | no facts' file is read or written |

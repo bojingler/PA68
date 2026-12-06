@@ -1,0 +1,21 @@
+COMMENT split_tasks - (X177f) three futures offer computations at once, each long enough to be divided: one helped
+  computation of the pool at a time (another's host part is its caller's alone, its share computed so), and every value
+  the host's COMMENT
+ACCESS ROWS, PARALLEL
+BEGIN
+  INT n = 40000;
+  PURE PROC part = (INT j) INT:
+    (REF [] REAL a = VEC [1 : n] REAL, b = VEC [1 : n] REAL;
+     FOR i TO n DO a[i] := i / 3.0 + j; b[i] := 1.0 / i OD;
+     [] REAL ca = a, cb = b;
+     INT differ := 0;
+     TO 4 DO
+       [] REAL r = (j = 1 | a + b | a * b);
+       FOR i TO n DO (r[i] /= (j = 1 | ca[i] + cb[i] | ca[i] * cb[i]) | differ +:= 1) OD
+     OD;
+     (sum_real (a) /= sum_real (ca) | differ +:= 1);
+     differ);
+  FUT INT f1 = ASYNC (part (1)), f2 = ASYNC (part (2)), f3 = ASYNC (part (3));
+  INT d1 = AWAIT f1, d2 = AWAIT f2, d3 = AWAIT f3;
+  print (("differ ", whole (d1 + d2 + d3, 0), newline))
+END

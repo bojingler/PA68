@@ -125,7 +125,7 @@ typedef struct pa_vec_launch {
 #define PA_VK_UUID 5
 #define PA_VK_KINDS 6
 typedef struct { const char *name; int kind; const char *values; } pa_vec_key;
-#define PA_VEC_KEYS 80
+#define PA_VEC_KEYS 84
 #define PA_VEC_VALUE 48
 #define PA_VEC_LIES 8
 extern const pa_vec_key pa_vec_keys[];
@@ -240,6 +240,13 @@ int64_t pa_x_vec_offer(int kind, int op, int checks, const char *a, const char *
    collection does not wait for the device */
 void pa_x_wait_begin(void);
 void pa_x_wait_end(void);
+/* (X177f) the pool's helped computation (rt/c/pa68par.c): claim it (the idle workers now, -1 where another is under way or
+   the pool has one worker), run it (slabs by the caller and up to `helpers` idle workers called singly; 1 + the helpers
+   that came; *refused where a slab's work refused; unclaimed: the caller alone), or drop a claim not run */
+int pa_x_help_claim(void);
+int pa_x_help_idle(void);   /* (the review of X177f, F4) what a claim would yield now, without claiming */
+int pa_x_help_run(int (*work)(void *ctx, int64_t slab), void *ctx, int64_t nslabs, int helpers, int *refused, int claimed);
+void pa_x_help_drop(void);
 extern int32_t pa68_gc_live_within(const void *p, size_t n);   /* (X172d) a block in use overlaps [p, p + n) (rt/sys/src/gc.rs) */
 /* ---- (X177c) the scheduler of shared memory (rt/c/pa68vec_sched.c; plan/x177_design.md 4): the layer's calls ---- */
 typedef struct { const void *p; size_t n; int writes; } pa_sched_range;   /* a range of a computation's working set */
@@ -267,11 +274,14 @@ int pa_sched_done(const pa_vec_device *d, const pa_sched_range *w, int nw, long 
 int pa_sched_done_mode(const pa_vec_device *d, const pa_sched_range *w, int nw, long comp, int ok, int mode, long cut, int64_t piece,
                        int64_t keep, int shared);
 int pa_sched_home(const pa_sched_range *w, int nw, long *comp);
+int pa_sched_home_part(const pa_sched_range *w, int nw, long *comp);   /* (X177f) of each range only its own granules (a division's host part) */
 void pa_sched_offered_on_host(const void *p);
 int pa_sched_lost(const pa_vec_device *d, int (*live)(const void *p, size_t n));
 /* (the review of X177d, O2) the answer of a backend that tells what a lost device held (dead: a block in use lay there alone,
    and the program ends with status 71), written into the log */
 void pa_sched_lost_answered(const pa_vec_device *d, int dead);
 void pa_sched_report(void (*out)(const char *line));   /* (the counts of its work: PA68_VEC_VERBOSE=1) */
+void pa_sched_note(const char *fmt, ...) __attribute__((format(printf, 1, 2)));   /* (X177f) a line of the layer's in the scheduler's log */
+double pa_sched_moves_tagged(const pa_vec_device *d, const pa_sched_range *w, int nw, double *home, long tag);   /* (X177f) pa_sched_moves, and its line */
 void pa_x_vec_after_collection(void);                                  /* the end of every collection (pa68main.c) */
 #endif

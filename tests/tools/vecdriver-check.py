@@ -71,6 +71,8 @@ def configs(lib):
         Config("the model, a rate of host.record given", ["ops"], tune="model", env={"XDG_CACHE_HOME": "@FACTS:given@"}, want={"any": [r"the host's rates measured now \("]}, paths=("native",)),
         Config("the model, a rate of host.record missing", ["ops"], tune="model", env={"XDG_CACHE_HOME": "@FACTS:cut@"}, want={"any": [r"the host's rates measured now \("]}, paths=("native",)),
         Config("the model, a rate of host.record out of range", ["ops"], tune="model", env={"XDG_CACHE_HOME": "@FACTS:range@"}, want={"any": [r"the host's rates measured now \("]}, paths=("native",)),
+        Config("the model, host.record without the cost of calling helpers", ["ops"], tune="model", env={"XDG_CACHE_HOME": "@FACTS:helpcut@"}, want={"any": [r"the host's rates measured now \("]}, paths=("native",)),
+        Config("the model, host.record with a division's cost out of range", ["ops"], tune="model", env={"XDG_CACHE_HOME": "@FACTS:splitrange@"}, want={"any": [r"the host's rates measured now \("]}, paths=("native",)),
         Config("copies", ["ops", "rewrite", "tree"], lst="cuda:copies", want={"any": [DONE], "native": [r"no shared memory: the list asks for copies"]},
                never={"any": [r"set aside: "]}),
         Config("always, under stress, 4 workers", ["ops", "par", "rewrite", "fail_division", "tree", "home_offer"], env={"PA68_GC": "stress,poison", "PA68_WORKERS": "4"},
@@ -138,6 +140,8 @@ def configs(lib):
         Config("the model, a rate of host.record given", ["ops"], tune="model", env={"XDG_CACHE_HOME": "@FACTS:given@"}, want={"any": [r"the host's rates measured now \("]}, paths=("native",)),
         Config("the model, a rate of host.record missing", ["ops"], tune="model", env={"XDG_CACHE_HOME": "@FACTS:cut@"}, want={"any": [r"the host's rates measured now \("]}, paths=("native",)),
         Config("the model, a rate of host.record out of range", ["ops"], tune="model", env={"XDG_CACHE_HOME": "@FACTS:range@"}, want={"any": [r"the host's rates measured now \("]}, paths=("native",)),
+        Config("the model, host.record without the cost of calling helpers", ["ops"], tune="model", env={"XDG_CACHE_HOME": "@FACTS:helpcut@"}, want={"any": [r"the host's rates measured now \("]}, paths=("native",)),
+        Config("the model, host.record with a division's cost out of range", ["ops"], tune="model", env={"XDG_CACHE_HOME": "@FACTS:splitrange@"}, want={"any": [r"the host's rates measured now \("]}, paths=("native",)),
         Config("always, under stress, 4 workers", ["ops", "par", "rewrite", "fail_division", "tree"], env={"PA68_GC": "stress,poison", "PA68_WORKERS": "4"},
                want={"any": [DONE]}, never={"any": [r"set aside: ", r"a device failed"]}),
         Config("always, 128 workers", ["par", "tree"], env={"PA68_WORKERS": "128"}, want={"any": [DONE]}, paths=("native",)),
@@ -248,6 +252,12 @@ def main():
         if not m: fail(f"pa68devices --measure host: no {key} measured: {h.stdout[-600:]!r}"); continue
         rates = [int(x) for x in m.group(1).split()]
         if len(rates) != len(counts) or not all(1 <= r <= 10000 for r in rates): fail(f"pa68devices --measure host: {key} = {m.group(1)}: not a rate at each of {counts} threads (tens of millions of elements a second)")
+    # (X177f) the two terms of co-execution: microseconds of calling helpers at each count of threads (0 at one), the division's own cost
+    m = re.search(r"^rate\.help_at = ([0-9 ]+) \[measured\]$", h.stdout, re.M)
+    if not m or len(m.group(1).split()) != len(counts) or m.group(1).split()[0] != "0" or not all(0 <= int(x) <= 1000000 for x in m.group(1).split()):
+        fail(f"pa68devices --measure host: no rate.help_at in microseconds at each of {counts} threads: {h.stdout[-600:]!r}")
+    m = re.search(r"^rate\.split_lat = (\S+) \[measured\]$", h.stdout, re.M)
+    if not m or not (0 <= float(m.group(1)) < 1): fail(f"pa68devices --measure host: no rate.split_lat in seconds: {h.stdout[-600:]!r}")
     kept = os.path.join(facts, "pa68", "devices", "host.record")
     if not os.path.exists(kept): fail("pa68devices --measure host: no host.record in the facts' directory")
     else:
@@ -259,7 +269,10 @@ def main():
                             ("sections", text + ("" if text.endswith("\n") else "\n") + "[host]\n"),
                             ("given", re.sub(r"^(rate\.tree_at = [0-9 ]+) \[measured\]$", r"\1 [given]", text, flags=re.M)),
                             ("cut", re.sub(r"^rate\.tree_at = .*\n", "", text, flags=re.M)),
-                            ("range", re.sub(r"^rate\.tree_at = [0-9 ]+ ", "rate.tree_at = " + " ".join(["0"] * len(counts)) + " ", text, flags=re.M))):
+                            ("range", re.sub(r"^rate\.tree_at = [0-9 ]+ ", "rate.tree_at = " + " ".join(["0"] * len(counts)) + " ", text, flags=re.M)),
+                            # (X177f) a record of an older release (without the cost of calling helpers), a division's cost out of range
+                            ("helpcut", re.sub(r"^rate\.help_at = .*\n", "", text, flags=re.M)),
+                            ("splitrange", re.sub(r"^rate\.split_lat = \S+ ", "rate.split_lat = 2 ", text, flags=re.M))):
             if edited == text: fail(f"host.record: the edit {tag} changes nothing"); continue
             d = os.path.join(scratch, "facts_" + tag); shutil.copytree(facts, d)
             open(os.path.join(d, "pa68", "devices", "host.record"), "w").write(edited)
