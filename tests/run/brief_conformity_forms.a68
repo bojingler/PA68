@@ -1,0 +1,9 @@
+COMMENT brief_conformity_forms - (X188) the forms a brief conformity clause has for a second alternative: behind a comma
+  in the in part, and behind |: and an enquiry of the same kind (RR 3.4.1.h, l); every line prints 3 COMMENT
+BEGIN
+  UNION (INT, REAL) u := 2.5, v := 3;
+  print ((whole ((u | (REAL r): ROUND r, (INT i): i), 0), new_line));
+  print ((whole ((v | (REAL r): ROUND r, (INT i): i), 0), new_line));
+  print ((whole ((u | (INT i): i |: u | (REAL r): ROUND r), 0), new_line));
+  print ((whole ((v | (INT i): i |: v | (REAL r): ROUND r), 0), new_line))
+END

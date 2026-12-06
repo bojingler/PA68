@@ -273,7 +273,9 @@ BEGIN INT k = 1; print (((k | "one" | "other"), newline)) END
 
 The same holds for `CASE`: its in part is two units or more, separated by commas. A series there goes into a
 closed clause (`CASE k IN (a; b), c ESAC`), and a single unit is a conditional clause (`--gnu` takes a single unit,
-as GNU Algol 68 does). A specified unit of a conformity clause is followed by a comma, not a semicolon.
+as GNU Algol 68 does). A specified unit of a conformity clause is followed by a comma, not a
+semicolon, and stands in the in part: the out part (`OUT`, the second `|`) is a serial clause, and a further alternative
+goes behind a comma or behind `|:` and an enquiry.
 
 ```algol68 refused E-SYN-55
 BEGIN INT k = 1; CASE k IN print ("one"); print (newline) ESAC END

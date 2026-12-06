@@ -1,0 +1,5 @@
+> > input 2:1:34: error E-SYN-56: a specified unit stands in the in part of a conformity clause, not in its out part (RR 3.4.1.h, l): put it behind a comma in the in part, or behind |: and an enquiry
+> input 2:2:1: error E-SYN-15: operator expected
+> input 2:1:6: error E-SYN-14: mode indication expected
+> 3
+> 

@@ -1,0 +1,27 @@
+packet @4:1
+  module OUTS @4:1
+    - @5:1
+    serial #2 @6:3
+      declarations @6:3
+        variable-decl u @6:21
+          real 2.5 @6:26
+          UNION @6:3
+            INT @6:10
+            REAL @6:15
+      declarations #1 @7:3
+        identity-decl k @7:11
+          choice #3 @7:15
+            serial @7:16
+              id u @7:16
+            serial #1 @7:20
+              conformity-alt r @7:20
+                REAL @7:21
+                monadic ROUND @7:30
+                  id r @7:36
+            serial #1 @7:40
+              conformity-alt i @7:40
+                INT @7:41
+                id i @7:49
+          INT @7:7
+      declarations #1 @8:3
+    - @9:1

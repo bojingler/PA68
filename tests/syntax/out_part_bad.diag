@@ -1,0 +1,5 @@
+out_part_bad.a68:7:33: error E-SYN-56: a specified unit stands in the in part of a conformity clause, not in its out part (RR 3.4.1.h, l): put it behind a comma in the in part, or behind |: and an enquiry
+out_part_bad.a68:8:40: error E-SYN-56: a specified unit stands in the in part of a conformity clause, not in its out part (RR 3.4.1.h, l): put it behind a comma in the in part, or behind |: and an enquiry
+out_part_bad.a68:9:25: error E-SYN-56: a specified unit stands in the in part of a conformity clause, not in its out part (RR 3.4.1.h, l): put it behind a comma in the in part, or behind |: and an enquiry
+out_part_bad.a68:10:20: error E-SYN-56: a specified unit stands in the in part of a conformity clause, not in its out part (RR 3.4.1.h, l): put it behind a comma in the in part, or behind |: and an enquiry
+out_part_bad.a68:11:17: error E-SYN-56: a specified unit stands in the in part of a conformity clause, not in its out part (RR 3.4.1.h, l): put it behind a comma in the in part, or behind |: and an enquiry

@@ -1,0 +1,5 @@
+UNION (INT, REAL) u := 2.5
+INT k = (u | (REAL r): ROUND r | (INT i): i)
+OP (INT) INT
+MODE ; = CHAR
+print ((whole ((u | (REAL r): ROUND r, (INT i): i), 0), newline))

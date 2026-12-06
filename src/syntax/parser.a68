@@ -743,6 +743,14 @@ DEF
             s
       END;
     PROC parse_part = INT: (starts_conformity_alternative | parse_conformity_alternatives | parse_serial);
+    COMMENT (X188) the out part of a choice clause is a serial clause (RR 3.4.1.l): a specified unit there is told, and the
+      part is read as specified units all the same, so that the clause ends where it ends COMMENT
+    PROC parse_out_part = INT:
+      IF starts_conformity_alternative THEN
+        error (pos, "E-SYN-56", "a specified unit stands in the in part of a conformity clause, not in its out part (RR 3.4.1.h, l): put it behind a comma in the in part, or behind |: and an enquiry");
+        parse_conformity_alternatives
+      ELSE parse_serial
+      FI;
 
     # IF .. THEN .. [ELIF ..] [ELSE ..] FI and CASE .. IN .. [OUSE ..] [OUT ..] ESAC #
     PROC parse_bold_choice = (INT kind_of_clause) INT:   # at IF / CASE / ELIF / OUSE #
@@ -767,7 +775,7 @@ DEF
             add_child (c, last, part);
             IF kind = tk_elif OR kind = tk_ouse THEN add_child (c, last, parse_bold_choice (kind_of_clause))   # the nested clause consumes the FI/ESAC #
             ELSE
-              IF kind = tk_else OR kind = tk_out THEN advance; add_child (c, last, parse_serial) FI;
+              IF kind = tk_else OR kind = tk_out THEN advance; add_child (c, last, parse_out_part) FI;
               IF kind_of_clause = choice_conditional THEN VOID (expect (tk_fi, "FI")) ELSE VOID (expect (tk_esac, "ESAC")) FI
             FI;
             c
@@ -791,7 +799,7 @@ DEF
               advance; INT e2 = parse_serial;
               add_child (c, last, parse_brief_choice_to (tok, e2, close))   # nested clause consumes the ) #
             ELSE
-              IF kind = tk_bar THEN advance; add_child (c, last, parse_part) FI;
+              IF kind = tk_bar THEN advance; add_child (c, last, parse_out_part) FI;
               VOID (expect (close, ")"))
             FI;
             c

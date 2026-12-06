@@ -1,0 +1,14 @@
+COMMENT out_part_bad - (X188) the out part of a choice clause is a serial clause (RR 3.4.1.l): a specified unit there is
+  E-SYN-56, in a brief conformity clause, behind OUT, behind ELSE and in the out part of a brief integral or truth
+  clause; the alternative belongs behind a comma in the in part, or behind |: and an enquiry, and those forms (the last
+  two lines) draw nothing COMMENT
+BEGIN
+  UNION (INT, REAL) u := 2.5; INT n := 3; BOOL b := FALSE; INT k;
+  k := (u | (REAL r): ROUND r | (INT i): i);
+  k := CASE u IN (REAL r): ROUND r OUT (INT i): i ESAC;
+  k := IF b THEN 1 ELSE (INT i): i FI;
+  k := (n | 1, 2 | (INT i): i);
+  k := (b | 1 | (INT i): i);
+  k := (u | (REAL r): ROUND r, (INT i): i);
+  k := (u | (INT i): i |: u | (REAL r): ROUND r)
+END

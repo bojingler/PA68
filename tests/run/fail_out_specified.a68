@@ -1,0 +1,7 @@
+COMMENT fail_out_specified - (X188) a brief conformity clause whose out part is a specified unit: E-SYN-56 on every
+  engine; it passed the front end and the lowering said E-IR-3 COMMENT
+BEGIN
+  UNION (INT, REAL) u := 2.5;
+  INT k = (u | (REAL r): ROUND r | (INT i): i);
+  print ((whole (k, 0), new_line))
+END

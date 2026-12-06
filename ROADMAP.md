@@ -124,8 +124,7 @@ One to three lines each, what is open and where its details are. What has been d
 - A chain of two hundred structure modes, each holding a name of the next, costs a native compilation 11 GB.
 - The identification compares every two operators of one symbol in a range (`E-ID-7`: one operator declared for 12 000
   operand modes takes the bootstrap stage's front end 8.5 s, for 3 000 0.6 s; `doc/validation.md`).
-- A brief conformity clause whose out part is a conformity alternative (`(u | (REAL r): ROUND r | (INT i): i)`) passes
-  the front end and ends in the lowering's `E-IR-3`. Behind `E-MODE-2` for a mode not well formed through a flexible
+- Behind `E-MODE-2` for a mode not well formed through a flexible
   row (`STRUCT (M0 f0, FLEX [1 : 0] M0 f1)`) the lowering runs on for gigabytes and aborts.
 
 ### Modules (`spec/modules.md` section 10 has the list)

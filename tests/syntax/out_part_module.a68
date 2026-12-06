@@ -1,0 +1,9 @@
+COMMENT out_part_module - (X188) the shapes of X188 at the end of a module's prelude: a specified unit in the out part
+  of a brief conformity clause (E-SYN-56) and an operation declaration with nothing of a definition behind its plan
+  (E-SYN-15), one diagnostic each COMMENT
+MODULE Outs =
+DEF
+  UNION (INT, REAL) u := 2.5;
+  PUB INT k = (u | (REAL r): ROUND r | (INT i): i);
+  PUB OP (REAL) REAL
+FED

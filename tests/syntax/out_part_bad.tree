@@ -1,0 +1,114 @@
+packet @5:1
+  serial @5:1
+    closed @5:1
+      serial #2 @6:3
+        declarations @6:3
+          variable-decl u @6:21
+            real 2.5 @6:26
+            UNION @6:3
+              INT @6:10
+              REAL @6:15
+        declarations @6:31
+          variable-decl n @6:35
+            int 3 @6:40
+            INT @6:31
+        declarations @6:43
+          variable-decl b @6:48
+            FALSE @6:53
+            BOOL @6:43
+        declarations @6:60
+          variable-decl k @6:64
+            - @6:65
+            INT @6:60
+        assign @7:5
+          id k @7:3
+          choice #3 @7:8
+            serial @7:9
+              id u @7:9
+            serial #1 @7:13
+              conformity-alt r @7:13
+                REAL @7:14
+                monadic ROUND @7:23
+                  id r @7:29
+            serial #1 @7:33
+              conformity-alt i @7:33
+                INT @7:34
+                id i @7:42
+        assign @8:5
+          id k @8:3
+          choice #3 @8:8
+            serial @8:13
+              id u @8:13
+            serial #1 @8:18
+              conformity-alt r @8:18
+                REAL @8:19
+                monadic ROUND @8:28
+                  id r @8:34
+            serial #1 @8:40
+              conformity-alt i @8:40
+                INT @8:41
+                id i @8:49
+        assign @9:5
+          id k @9:3
+          choice #1 @9:8
+            serial @9:11
+              id b @9:11
+            serial @9:18
+              int 1 @9:18
+            serial #1 @9:25
+              conformity-alt i @9:25
+                INT @9:26
+                id i @9:34
+        assign @10:5
+          id k @10:3
+          choice #2 @10:8
+            serial @10:9
+              id n @10:9
+            serial #1 @10:13
+              int 1 @10:13
+              int 2 @10:16
+            serial #1 @10:20
+              conformity-alt i @10:20
+                INT @10:21
+                id i @10:29
+        assign @11:5
+          id k @11:3
+          choice @11:8
+            serial @11:9
+              id b @11:9
+            serial @11:13
+              int 1 @11:13
+            serial #1 @11:17
+              conformity-alt i @11:17
+                INT @11:18
+                id i @11:26
+        assign @12:5
+          id k @12:3
+          choice #3 @12:8
+            serial @12:9
+              id u @12:9
+            serial #1 @12:13
+              conformity-alt r @12:13
+                REAL @12:14
+                monadic ROUND @12:23
+                  id r @12:29
+              conformity-alt i @12:32
+                INT @12:33
+                id i @12:41
+        assign @13:5
+          id k @13:3
+          choice #3 @13:8
+            serial @13:9
+              id u @13:9
+            serial #1 @13:13
+              conformity-alt i @13:13
+                INT @13:14
+                id i @13:22
+            choice #3 @13:29
+              serial @13:27
+                id u @13:27
+              serial #1 @13:31
+                conformity-alt r @13:31
+                  REAL @13:32
+                  monadic ROUND @13:41
+                    id r @13:47

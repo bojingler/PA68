@@ -7,6 +7,11 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-06
 
+- **X188b**: a specified unit in the out part of a choice clause is `E-SYN-56` (RR 3.4.1.l: the out part is a serial
+  clause, RR 3.4.1.h, i: specified units stand in the in part of a conformity clause): `(u | (REAL r): ROUND r | (INT
+  i): i)` passed the front end and ended in the lowering's `E-IR-3`; also behind `OUT`, `ELSE` and the out part of a
+  brief integral or truth clause. The message names the two forms that are legal: behind a comma in the in part, or
+  behind `|:` and an enquiry.
 - **X188a**: behind an operation's plan the skeleton looked for the operator beyond the last token where nothing ended
   the definition (`OP (INT) DO INT p := SKIP` at the end of a file: every tool ended on an index). A mode, priority or
   operation declaration whose indication or operator is missing ends where nothing of a definition follows (`OP (INT)

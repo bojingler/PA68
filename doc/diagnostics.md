@@ -130,6 +130,7 @@ broken text may draw codes of several passes; those behind the first are often c
 | `E-SYN-53` | a reserved word of the extensions (`DPAR`, `ASYNC`, `AWAIT`, `SNAPSHOT`, `FUT`, `PURE`, `VEC`; Foundation §1.7) where a mode indication, an operator or a priority is declared: a program of the Report is read with `--report` (`spec/vec.md` 9). The declaration behind the word is read on | parser | `tests/run/fail_vec_reserved.a68` |
 | `E-SYN-54` | a declarer or a denotation with a size beyond those PA/68 provides: more `LONG`s than `LONG LONG`, more `SHORT`s than `SHORT SHORT SHORT` (`BYTES`: than `SHORT SHORT`); the sizes are the target's, and `--fold-sizes` reads such a size as the longest or the shortest (decision D103; `spec/manifest.md` 2.6) | parser | `tests/run/fail_sizes_beyond.a68` |
 | `E-SYN-55` | the in part of a case clause that is not units separated by commas, two at least: a series (a semicolon, a declaration, a label, `EXIT`) or a single unit (taken under `--gnu`, D110), also behind `OUSE` (RR 3.4.1.g, 3.3.1.b; the brief form is `E-MODE-143`); a semicolon behind a specified unit of a conformity clause (RR 3.4.1.h, i) | parser | `tests/run/fail_case_series.a68` |
+| `E-SYN-56` | a specified unit in the out part of a choice clause (`(u \| (REAL r): ROUND r \| (INT i): i)`, behind `OUT` or `ELSE`): the out part is a serial clause (RR 3.4.1.l), and a further specified unit stands behind a comma in the in part or behind `\|:` and an enquiry (RR 3.4.1.h, i; X188) | parser | `tests/run/fail_out_specified.a68` |
 
 ## Identification (`E-ID`)
 
