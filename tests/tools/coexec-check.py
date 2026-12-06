@@ -40,6 +40,9 @@ quiet, beside 64 spinning processes and beside a whole check, and 1.13 to 1.31 a
 whose device's offer was a millisecond; with the sum's rows of 2^24, 0.99 to 1.06 for all four; a sim that sleeps its
 model's time on top of its own computing took 1.25 to 2.2, and no other bound here saw it).
 
+With --cuda (X177g) the same programs run on the machine's CUDA device instead, by the device's and the host's facts
+as pa68devices measures them (cuda_main below: P9's table there, at 16 workers, the rows home or still).
+
 What this does not see: F_split (the division's own cost) on the sim is a few microseconds, so a rule that leaves it out
 loses nothing here; sched-check.py judges every division's decision from the model instead (P9's 1.54 times is a figure
 of a real device, X177g's).  The scheduler's shared memory is judged for bits and decisions by vec-check.py, not for time:
@@ -73,16 +76,118 @@ def record(name, uuid, dev_rate, host):
         "rate.launch_lat = 1e-5", "rate.device_bw = 1e14", "rate.binary64 = %.6g" % dev_rate, "rate.int64 = %.6g" % dev_rate,
         "rate.conversion = %.6g" % dev_rate, "[host]"] + host) + "\n"
 
+
+# ---- (X177g) on the machine's CUDA device: --cuda ----
+CUDA_PLACES = ("home", "still")
+
+def program_cuda(kind, place, rounds):
+    """as program (), timed inside (a clock through C behind the filling and before the end: a start on this driver
+    scatters by 50 ms); `home`: the host writes one element in every 8192 of each operand between two offers (a
+    granule's pages each: what lies on the device comes home by the host's faults, every offer finds its rows home)"""
+    body = {"map": "[] REAL r = a + b; x +:= r[n]", "sum": "x +:= sum_real (a)"}[kind]
+    touch = "FOR i FROM 1 BY 8192 TO n DO a[i] := a[i] + 0.0; b[i] := b[i] + 0.0 OD; " if place == "home" else ""
+    return "\n".join([
+        "COMMENT coexec-check.py --cuda: %s, rows %s, %d offers of rows of %d elements in VEC storage COMMENT" % (kind, place, rounds, N_OF[kind]),
+        "ACCESS ROWS, PARALLEL", "BEGIN",
+        "  PROC (SHORT INT, REF [] INT) SHORT INT clock_gettime = NEST C \"clock_gettime\";",
+        "  PROC now = INT: BEGIN [1 : 2] INT t; VOID (clock_gettime (SHORT 1, t)); t[1] * 1000000000 + t[2] END;",
+        "  INT n = %d, rounds = %d;" % (N_OF[kind], rounds),
+        "  REF [] REAL a = VEC [1 : n] REAL, b = VEC [1 : n] REAL;",
+        "  FOR i TO n DO a[i] := i / 3.0; b[i] := 0.5 OD;",
+        "  REAL x := 0.0;", "  INT t0 = now;",
+        "  TO rounds DO %s%s OD;" % (touch, body), "  INT t1 = now;",
+        "  print ((float (x, 25, 17, 4), newline));", "  print ((\"pa68-elapsed \", whole (t1 - t0, 0), newline))", "END"]) + "\n"
+
+def cuda_main(a, s0, tree, scratch):
+    """P9's table on the machine's CUDA device (plan/x177_design.md 6.4): at --cuda-workers (16) workers, the map and the
+    sum with their rows home (the host touches every granule between two offers) and still (nothing touches them):
+    the host alone (offload=never), the device alone (split=never), the model and a division forced at half
+    (offload=always,split=0.5), each program timing its offers itself (a clock read before the first and behind the
+    last: nothing fixed to take off); the variants one after the other in a round, the order turned every round, each
+    --each times and its least taken.  Held: every variant prints the same (the forced division
+    gives the whole's bits on the device, and the report says it divided every offer); with the rows home the model's
+    run takes at most --cuda-whole (1.15) of the faster side alone (the median over the rounds of the within-round
+    ratio; measured: the sum 1.017 and the map 1.062 on driver 620.73.04, 1.009 and 1.035, 1.065 and 1.105 on 595.91.07,
+    where the model gives the host every offer: the
+    host alone has the rows on the heap, the table of sites seeing no consumer on a device, the model's run has them in
+    CUDA's managed memory, where the host's map takes that much longer; a model that sends such offers to the device
+    takes twelve times as long).  Rows
+    that stay where they are (still) are measured and not held: the model decides each offer alone, and a row the host
+    does not touch is not moved for the offers to come where one offer does not pay its move (on the RTX 4090 the
+    device alone took 0.63 to 0.70 of the model's run there: ROADMAP, the VEC item).  Not tried where no CUDA device
+    attaches.  Only on demand (make check-vec-device), never in a validation."""
+    devs = run_limited([os.path.join(s0, "pa68devices"), "cuda"], 120)
+    u = re.search(r"^uuid = ([0-9a-f]{32})", devs.stdout, re.M)
+    if devs.returncode != 0 or not u: print("coexec-check: --cuda: not tried (no CUDA device attaches)"); return 0
+    facts = os.path.join(scratch, "facts"); os.makedirs(facts, exist_ok=True)
+    fenv = {k: v for k, v in os.environ.items() if not k.startswith("PA68_")}; fenv["XDG_CACHE_HOME"] = facts
+    for what in (["--measure", "cuda", "--uuid", u.group(1), "--limit", "120"], ["--measure", "host"]):
+        p = run_limited([os.path.join(s0, "pa68devices")] + what, 600, env=fenv)
+        if p.returncode != 0: print("coexec-check: --cuda: pa68devices %s: status %s: %s" % (" ".join(what[:2]), p.returncode, p.stderr[-400:])); return 1
+    failures = []
+    def fail(m): failures.append(m); print("FAIL " + m, flush=True)
+    exes = {}
+    for kind in ("map", "sum"):
+        for place in CUDA_PLACES:
+            src = os.path.join(scratch, "cuda_%s_%s.a68" % (kind, place)); open(src, "w").write(program_cuda(kind, place, ROUNDS_IN[kind]))
+            p = run_limited([os.path.join(s0, "pa68nc"), "--standard", "rt/prelude/standard.a68", src, "-o", src[:-4]], 900, cwd=tree)
+            if p.returncode != 0: print("coexec-check: %s does not compile: %s" % (src, p.stderr[-400:])); return 1
+            exes[(kind, place)] = src[:-4]
+    tunes = {"never": "offload=never", "always": "offload=always,split=never", "model": "offload=model", "half": "offload=always,split=0.5"}
+    def run(kind, place, v):
+        env = {k: v2 for k, v2 in os.environ.items() if not k.startswith("PA68_") and k != "XDG_CACHE_HOME"}
+        env.update({"PA68_VEC": "cuda", "PA68_VEC_TUNE": "attach=wait," + tunes[v], "PA68_VEC_VERBOSE": "1", "PA68_VEC_MEMORY": "4G",
+                    "PA68_DEVICES": os.path.join(s0, "pa68devices"), "XDG_CACHE_HOME": facts, "PA68_WORKERS": str(a.cuda_workers)})
+        d = tempfile.mkdtemp(dir=scratch)
+        p = run_limited([exes[(kind, place)]], 300, env=env, cwd=d)
+        shutil.rmtree(d, ignore_errors=True)
+        el = [l for l in p.stdout.splitlines() if l.startswith("pa68-elapsed ")]
+        if p.returncode != 0 or len(el) != 1: fail("--cuda %s %s %s: status %s: %s" % (kind, place, v, p.returncode, p.stderr[-400:])); return None, "", ""
+        return (int(el[0].split()[1]) * 1e-9, "\n".join(l for l in p.stdout.splitlines() if not l.startswith("pa68-elapsed ")),
+                "\n".join(l for l in p.stderr.splitlines() if l.startswith("pa68 vec:")))
+    for kind in ("map", "sum"):
+        for place in CUDA_PLACES:
+            ratios = []; outputs = set(); forced = 0
+            for turn in range(a.rounds):
+                order = ["never", "always", "model", "half"]
+                if turn % 2: order.reverse()
+                t = {}
+                for each in range(a.each):
+                    for v in order:
+                        tv, out, rep = run(kind, place, v)
+                        if tv is None: return 1
+                        t[v] = min(t.get(v, tv), tv)
+                        outputs.add(out)
+                        if v == "half" and re.search(r"offers %d: %d divided between a device and the host;" % (ROUNDS_IN[kind], ROUNDS_IN[kind]), rep): forced += 1
+                ratios.append(t["model"] / max(min(t["never"], t["always"]), 1e-6))
+                print("coexec-check: --cuda %s %s round %d: host %.1f ms, device %.1f ms, model %.1f ms, half %.1f ms: ratio %.3f" %
+                      (kind, place, turn + 1, t["never"] * 1e3, t["always"] * 1e3, t["model"] * 1e3, t["half"] * 1e3, ratios[-1]), flush=True)
+            if len(outputs) != 1: fail("--cuda %s %s: the variants print differently: %r" % (kind, place, sorted(outputs)))
+            if forced != a.rounds * a.each: fail("--cuda %s %s: the forced division divided every offer in %d runs of %d" % (kind, place, forced, a.rounds * a.each))
+            med = statistics.median(ratios)
+            if place == "home":
+                print("coexec-check: --cuda %s %s: the model's run over the faster side alone, the median %.3f (bound %.2f)" % (kind, place, med, a.cuda_whole), flush=True)
+                if med > a.cuda_whole: fail("--cuda %s %s: the model's run takes %.3f of the faster side alone (bound %.2f)" % (kind, place, med, a.cuda_whole))
+            else:
+                print("coexec-check: --cuda %s %s: the model's run over the faster side alone, the median %.3f (not held: the model decides each offer alone)" % (kind, place, med), flush=True)
+    if failures: print("coexec-check: --cuda: %d failures" % len(failures)); return 1
+    print("coexec-check: --cuda: ok"); return 0
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--build", required=True); ap.add_argument("--rounds", type=int, default=7)
     ap.add_argument("--divided", type=float, default=0.9); ap.add_argument("--whole", type=float, default=1.08)
     ap.add_argument("--case", default=None); ap.add_argument("--keep", action="store_true"); ap.add_argument("--each", type=int, default=3)
     ap.add_argument("--device", type=float, default=1.2)
+    ap.add_argument("--cuda", action="store_true"); ap.add_argument("--cuda-workers", type=int, default=16); ap.add_argument("--cuda-whole", type=float, default=1.15)
     a = ap.parse_args()
     s0 = os.path.abspath(a.build); root = os.path.abspath(os.path.join(s0, "..", ".."))
     tree = os.getcwd()
     scratch = tempfile.mkdtemp(prefix="coexec.", dir=os.environ.get("TMPDIR"))
+    if a.cuda:
+        try: return cuda_main(a, s0, tree, scratch)
+        finally:
+            if not a.keep: shutil.rmtree(scratch, ignore_errors=True)
     failures = []
     def fail(m): failures.append(m); print("FAIL " + m, flush=True)
     exes = {}

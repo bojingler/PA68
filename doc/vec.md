@@ -937,3 +937,23 @@ measurements, both in `make check-vec`); `tests/gc/vec_shared.a68`, `vec_rows.a6
 managed memory under the collector's stress and poison at 1 and 4 workers, through the double in `make check-vec` and
 on the device in `make check-vec-device`; `tests/effects/lend_formula.a68` pins which operands are lent to an operator;
 `tests/tools/readycost-check.py` bounds what an operation and a sum cost with nothing attached.
+
+On the machine's CUDA device `make check-vec-device` also holds the scheduler and co-execution to the wall clock (X177g;
+each program times itself, a bound holds the median of within-round ratios). `tests/tools/devcost-check.py` runs rows of
+64 MiB at one worker with every offer on the device, against the driver alone (`plan=driver`): a row summed five times
+takes at most 0.75 of the driver alone's time (0.48 to 0.53 with the driver 620.73.04: one prefetch where the device
+faulted), `a + b` with the host reading every 64th element of each result at most 0.88 (0.72 to 0.75: the operands and
+each fresh result moved to the device by prefetch; a result of 64 MiB is beyond `return` and comes home by the host's
+faults either way), and a `VEC` row the host alone uses at most 1.10 of the same row on the heap (0.95 to 1.02); a row
+the host writes between two sums is measured and not held (the return by moves and the driver's faults take 0.92 to 0.96
+of each other's time on this device). `coexec-check.py --cuda` is P9's table there, at 16 workers: the map and the sum
+with their rows home (the host touching every granule between two offers) and still (nothing touching them); every
+variant prints the same, a division forced at half among them; with the rows home the model's run takes at most 1.15 of
+the faster side alone (the sum 1.02; the map 1.06, for the model's rows lie in CUDA's managed memory where the host
+alone has them on the heap, and the host's map over managed memory takes that much longer); with the rows still the
+model's run takes 1.42 (the map) and 1.59 (the sum) of the device alone's, which is not held: the model decides each
+offer alone, and a row no offer pays to move stays on the host for every offer that follows. `gc-check.py
+--max-domain-kib` bounds the collector's domain in CUDA's managed memory by its budget (`tests/gc/vec_shared.a68` with
+the table of sites off, which would give its rows to the heap: no device consumes them). By the rules for the device a
+working set beyond its memory stays on the sim (`schedcost-check.py`'s evict), and so does the table of sites, which
+changes nothing measurable on the device in these shapes (with `PA68_VEC_SITES=off` every ratio within 0.01).

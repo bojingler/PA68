@@ -45,10 +45,9 @@ decision D105).
 
 ### Release 0.5.0 (next)
 
-- Release 0.5.0 (D112) closes with the checks of co-execution on the RTX 4090 (X177g, if it lands in time); then the
-  release steps: the nightly on the final main, every open item below read against the code, the README and the change
-  log, the package from the tag, a draft pre-release for the owner to publish. Not in 0.5.0: a build of POCL of our
-  own, CUDA's `where` and `advise`, the device emitters, several devices (0.6.0).
+- Release 0.5.0 (D112): the release steps: the nightly on the final main, every open item below read against the code,
+  the README and the change log, the package from the tag, a draft pre-release for the owner to publish. Not in 0.5.0:
+  a build of POCL of our own, CUDA's `where` and `advise`, the device emitters, several devices (0.6.0).
 
 ### `VEC` towards Beta 1 (decisions D87 to D90; `spec/vec.md`)
 
@@ -72,8 +71,15 @@ decision D105).
   `memset` and a free discards nothing.
 - Co-execution with the host's workers divides no computation cut into pieces and none for a device with memory of
   its own, nor, in shared memory, a map over a trim of a row (no granule boundary common to its operands and result);
-  its own cost on a real device is not measured; with every processor taken a division of an offer of about a
-  millisecond loses to the host alone, and nothing bounds that.
+  with every processor taken a division of an offer of about a millisecond loses to the host alone, and nothing
+  bounds that.
+- The division's own cost on a device is not among the facts: `rate.split_lat` is the host's (0 to 7 µs measured
+  here), where P9 measured about 0.25 ms on the RTX 4090.
+- The offer's model decides each offer alone: a row that nothing touches between offers stays on the host where one
+  offer does not pay its move, and on the RTX 4090 the device alone then takes two thirds of the model's run (the map
+  and the sum of `coexec-check.py --cuda`, rows still); the table of sites knows the consumer's loop.
+- A row of a site with a consumer on a device lies in CUDA's managed memory also where the model gives the host the
+  work: the host's map over it takes 5 to 10 per cent longer than over the heap.
 - The return rule weighs a move home against the host's faults by the device facts, which lack what a host's fault on
   a granule the device holds costs (`shared.host_fault_lat`, `shared.host_fault_bytes`); they are measured with the
   item that gives CUDA advice, which also models in the sim that the device keeps a copy advised while it held it

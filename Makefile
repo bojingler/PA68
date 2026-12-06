@@ -1363,6 +1363,14 @@ check-vec-device: runtime $(S0)/pa68run
 >   PA68_VEC_TUNE=attach=wait,min_shared=0 PA68_VEC_CACHE=off PA68_DEVICES=$(S0)/pa68devices python3 tests/tools/run-check.py --engine $(S0)/pa68nrun \
 >   --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/gc/vec_shared.a68 \
 >   tests/gc/vec_rows.a68 tests/vec/place.a68 --jobs 3 --timeout 600 || exit 1; done; else echo "vecdriver: the managed domain on a device: not tried (no CUDA device)"; fi
+# (X177g) the collector's budget on the device: VEC rows in CUDA's managed memory, the domain's peak bounded by its budget (the
+# table of sites off: it gives this program's rows, which no device consumes, to the heap)
+> if $(S0)/pa68devices cuda | grep -q '^uuid = '; then PA68_VEC=cuda PA68_VEC_SITES=off PA68_VEC_MEMORY=1M PA68_VEC_TUNE=attach=wait,min_shared=0 PA68_VEC_CACHE=off \
+>   PA68_DEVICES=$(S0)/pa68devices python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "--standard rt/prelude/standard.a68" \
+>   --max-domain-kib 2=1024 tests/gc/vec_shared.a68 || exit 1; else echo "gc-check: the collector's budget on a device: not tried (no CUDA device)"; fi
+# (X177g) the scheduler on the device by the wall clock against the driver alone, and P9's table there (co-execution)
+> python3 tests/tools/devcost-check.py --build $(S0)
+> python3 tests/tools/coexec-check.py --build $(S0) --cuda
 # (X176b) the driver double of CUDA: a libcuda.so.1 of its own for the checks
 $(RT)/fake/cuda/libcuda.so.1: tests/native/fakecuda.c $(RT)/flags | $(RT)
 > mkdir -p $(RT)/fake/cuda

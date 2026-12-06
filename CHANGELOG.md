@@ -7,6 +7,12 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-06
 
+- **X177g**: the checks on the machine's CUDA device (`make check-vec-device`, `doc/vec.md`, "Tests"):
+  `devcost-check.py` holds the scheduler against the driver alone by the wall clock (a row moved by one prefetch, the
+  operands and results of a map moved before their launches, a host-only row as on the heap), `coexec-check.py --cuda`
+  runs P9's table on the device (the model within 1.15 of the faster side with the rows home, every variant the whole's
+  bits, a forced division among them), and `gc-check.py` bounds the collector's domain in managed memory by its budget.
+  A working set beyond the device's memory and the table of sites stay on the sim, by the rules for the device.
 - **X191**: `check-septime`'s grid through C moves a function exactly by its step: a function's own alignment
   (`.p2align 4`) is made one of 64 as a loop's of 32 is. The no-operations behind a loop's alignment changed the
   distances of jumps across them, the assembler encoded some of them longer, and the functions behind stood 4 to
