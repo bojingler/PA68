@@ -142,7 +142,12 @@ case. The check is made of the yield as it is yielded, before the coercions of t
 that is dereferenced at once, a routine that is called at once, is used behind the call, and
 what is local to the call or to the routine called is gone then (RR 5.4.3.2.a requires it of
 the yield; only a yield that is voided is not checked). A bound of a mode declaration with a local generator is a routine of its own, as one that
-declares or loops (RR 4.6.2.a): its frame is that environ.
+declares or loops (RR 4.6.2.a): its frame is that environ. So is a bound whose generators lead
+back to its own mode declaration (X188: through what generating elaborates, a row's bounds and
+element and a structure's fields, to the modes of the same range and their plain bounds; a formal
+position elaborates no bound): the mode is applied inside its own bound, and the recursion is the
+run's. No more bounds than these: a routine bound is made where its declaration is elaborated, and
+an application before that fails (D80) where the Report elaborates a plain bound.
 
 **Modules on the stack (M2c-2).** A module that an access clause invokes where it cannot be
 elaborated once (in a routine, a loop, behind a label, in a module's text, a second time), a

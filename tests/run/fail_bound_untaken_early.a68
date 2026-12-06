@@ -1,0 +1,9 @@
+COMMENT fail_bound_untaken_early - (X188) a bound that names its own mode in a generator of a branch never taken is a
+  routine of its own all the same (whether a branch is taken is not decidable): the mode applied before its declaration
+  is elaborated fails (D80), where the Report runs the plain bound and yields 3 (the review of X188, its d01) COMMENT
+BEGIN
+  PROC early = INT: (A a; UPB a);
+  INT e = early;
+  MODE A = [1 : (FALSE | UPB HEAP A | 3)] INT;
+  print ((whole (e, 0), new_line))
+END

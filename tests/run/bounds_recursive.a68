@@ -1,0 +1,27 @@
+COMMENT bounds_recursive - (X188) a bound that generates its own mode again, two bounds that generate each other's mode,
+  a bound that generates a structure with a field of its mode, one that generates a row of rows of its mode, and three
+  bounds that generate each other's in a ring, until a count stops them: the recursion is the run's (RR 4.6.2.c), UPB 4
+  five times on every engine.  The lowering cut it
+  where it met the mode again and gave the inner row no bounds COMMENT
+BEGIN
+  INT k := 0;
+  MODE Tower = [1 : (k > 3 | 0 | k +:= 1; UPB HEAP Tower + 1)] INT;
+  Tower n;
+  print ((whole (UPB n, 0), new_line));
+  INT j := 0;
+  MODE Ping = [1 : (j > 3 | 0 | j +:= 1; UPB HEAP Pong + 1)] INT, Pong = [1 : (j > 3 | 0 | j +:= 1; UPB HEAP Ping + 1)] INT;
+  Ping p;
+  print ((whole (UPB p, 0), new_line));
+  INT i := 0;
+  MODE Pod = [1 : (i > 3 | 0 | i +:= 1; UPB f OF HEAP Shell + 1)] INT, Shell = STRUCT (Pod f);
+  Pod q;
+  print ((whole (UPB q, 0), new_line));
+  INT h := 0;
+  MODE Rung = [1 : (h > 3 | 0 | h +:= 1; UPB (HEAP Ladder)[1] + 1)] INT, Ladder = [1 : 1] Rung;
+  Rung r;
+  print ((whole (UPB r, 0), new_line));
+  INT g := 0;
+  MODE Ra = [1 : (g > 3 | 0 | g +:= 1; UPB HEAP Rb + 1)] INT, Rb = [1 : UPB HEAP Rc] INT, Rc = [1 : UPB HEAP Ra] INT;
+  Ra ring;
+  print ((whole (UPB ring, 0), new_line))
+END

@@ -7,6 +7,13 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-06
 
+- **X188f**: a bound whose generators lead back to its own mode declaration (through what generating elaborates: a row's
+  bounds and element, a structure's fields, the modes of the same range and their plain bounds) is a routine of its own,
+  so that its recursion is the run's (RR 4.6.2.c): `MODE M = [1 : UPB HEAP N] INT, N = [1 : UPB HEAP M] INT` printed 0
+  on every engine where the Report recurses without end (the stack is exhausted now), and a bound whose recursion ends
+  (`MODE Tower = [1 : (k > 3 | 0 | k +:= 1; UPB HEAP Tower + 1)] INT`) yielded 1 for 4: the lowering, which lowers a
+  plain bound in place, cut the walk where it met the declaration again. A mode named in a formal position (`REF`,
+  `PROC`, `UNION`) or declared in another range leads nowhere, and such a bound stays plain.
 - **X188e**: walks over modes have no fixed depth. Below 32 structures the lowering made no bounds for a row (`UPB` 0
   for 4, and the test of D80 there was lost), below 64 the reference interpreter's slots of a generator's bounds moved
   (`UPB` 10 for 4), and the compilers ended on an index where they spelt a mode deeper than 64 (on main too); the C

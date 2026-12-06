@@ -13,7 +13,9 @@ of the bootstrap stage (pa68coerce: lexer, parser, modes, identification, coerci
 costs is its time less that of a program of one line (the standard prelude, which every compilation pays); four
 times the text must cost less than RATIO (8) times the smaller one, and a little (SLACK, 0.2 s).  A scan of every
 entry grows with the square of the text (sixteen times), a chain with the text (four).  The build before X173 is
-beyond the bound in every shape (its figures are in the slice's commit message).  (X186) One shape is the effects
+beyond the bound in every shape (its figures are in the slice's commit message).  (X188) The shape "ranges" is the
+pass of the effects too (it reads the parser's routine_bounds): blocks that declare the same spellings, the first form of
+X188f's rule walked every declaration of a spelling for every lookup.  (X186) One shape is the effects
 pass's (pa68effects): the walk of D80's candidates along a chain of texts, once for every candidate until the review
 of X186c (a bound of the walk made once is the remedy).  The texts are written into a
 directory of the check's own; a run that ends with a diagnostic fails.  Each shape is measured in ROUNDS rounds (five):
@@ -25,7 +27,7 @@ measured once at the start, under the load of a validation's lanes, read twice i
 import argparse, statistics, os, resource, sys, tempfile
 import limited   # (the watcher on the memory in use of the programs this tool starts)
 
-RATIO, SLACK, SMALL = 8.0, 0.2, 3000
+RATIO, SLACK, SMALL, RANGES = 8.0, 0.2, 3000, 16000
 
 def indicants(n):   # the parser's role_of and prio_of: operators with priorities in the outer range, formulas deep inside
     head = ["PRIO OP%dX = 5;\nOP OP%dX = (INT a, b) INT: a + b;" % (k, k) for k in range(n)]
@@ -69,6 +71,11 @@ def chains(n):      # (X186) the effects pass's walk of D80's candidates: an ide
                                      % (k, k % 7 + 1, k, k, k, k, k - 1) for k in range(1, n + 1)]
     return "BEGIN\n" + "\n".join(lines) + "\nprint ((whole (p%d, 0), newline))\nEND\n" % n
 
+def ranges(n):      # (X188) many blocks that declare the same spellings, each bound naming its own mode in a branch never
+                    # taken: routine_bounds looked a mode up among every declaration of its spelling, in every range
+    blocks = ["BEGIN MODE A = [1 : (FALSE | UPB HEAP A | %d)] INT; A a; total +:= UPB a END;" % (k % 7 + 1) for k in range(n)]
+    return "BEGIN\nINT total := 0;\n" + "\n".join(blocks) + "\nprint ((whole (total, 0), newline))\nEND\n"
+
 def firsts(n):      # routine modes whose first parameter is one mode: the interning behind the mode pass keys every child
     decls = ["PROC p%d = (INT i, STRUCT (INT a%d, REAL b) s) INT: a%d OF s + i;" % (k, k, k) for k in range(n)]
     return "BEGIN\n" + "\n".join(decls) + "\nSKIP\nEND\n"
@@ -78,7 +85,7 @@ def firsts(n):      # routine modes whose first parameter is one mode: the inter
 SHAPES = [("indicants", indicants, SMALL), ("carriers", carriers, SMALL), ("modes", modes, SMALL),
           ("interning", interning, SMALL), ("identifiers", identifiers, 4 * SMALL),
           ("siblings", siblings, SMALL), ("routines", routines, SMALL), ("firsts", firsts, SMALL),
-          ("chains", chains, SMALL, "pa68effects")]
+          ("chains", chains, SMALL, "pa68effects"), ("ranges", ranges, RANGES, "pa68effects")]
 
 ROUNDS = 5
 

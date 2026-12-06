@@ -1,0 +1,2 @@
+fail_bounds_through_routine.a68:7:18: warning W-before: RT (declared at 8:36) may be applied before its declaration is elaborated, through the routine early (RR 4.8.2.b)
+fail_bounds_through_routine.a68:8:27: error F-undefined-value: the mode RT is applied before its declaration is elaborated in task main

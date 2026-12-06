@@ -87,9 +87,117 @@ DEF
     called; such a bound is lowered so, a routine over that environ called where the mode is applied. A plain bound
     is elaborated in place by whoever applies the mode, which comes to the same. One rule for the passes that must
     agree on it: the scope pass (what a routine text needs), the effects pass (what a body may elaborate) and the
-    lowering. Called once a pass: the row of nodes is a parameter. COMMENT
+    lowering. Called once a pass: the row of nodes is a parameter.
+    (X188) A bound whose generators lead back to the bound's own mode declaration (through what generating elaborates)
+    is one too: applying the mode applies it again, and the recursion is the run's (a plain bound, lowered in place,
+    would be lowered inside itself without end). COMMENT
   PUB PROC routine_bounds = ([] Node nodes) [] BOOL:
     BEGIN INT nn = UPB nodes; [1 : nn] BOOL routine; FOR q TO nn DO routine[q] := FALSE OD;
+          COMMENT (X188) whether a plain bound applies its own mode again: what elaborating a mode declaration's declarer
+            elaborates is followed through the actual positions (a row's bounds and element, a structure's fields: what
+            generating elaborates), the generators of its plain bounds, and the mode declarations named there in the
+            declaration's own range (a cycle of mode declarations lies in one range: an outer declarer cannot name an
+            inner mode); a bound that is a routine already is called where its mode is applied, and the recursion
+            through it is the run's.  A formal position (REF, PROC, UNION, FUT, a cast) elaborates no bound.  The mode
+            declarations and what each one's declarer names are a graph, its strongly connected parts found once
+            (Tarjan's walk), the declarations looked up by symbol and range together (the first form walked every
+            declaration of a spelling, in every range: 64 000 blocks took four times as long as 16 000 blocks did ten
+            times over).  A plain bound of D applies D again where a mode its generators name lies in D's part.
+            Nothing more: a routine bound is made where its declaration is elaborated, and an application before that
+            fails (D80) where a plain bound runs COMMENT
+          INT top_sym := 0; FOR q TO nn DO IF sym OF nodes[q] > top_sym THEN top_sym := sym OF nodes[q] FI OD;
+          [0 : top_sym] INT seen_at; FOR s FROM 0 TO top_sym DO seen_at[s] := 0 OD;
+          [1 : top_sym + 1] INT named; INT nnamed := 0, stamp := 0;   # the symbols one walk names, each once #
+          [1 : nn] INT parent, decl_range, decl_next;
+          FOR q TO nn DO parent[q] := 0; decl_range[q] := 0; decl_next[q] := 0 OD;
+          FOR q TO nn DO INT ch := first OF nodes[q]; WHILE ch /= 0 DO parent[ch] := q; ch := next OF nodes[ch] OD OD;
+          # (a declaration the parser refused stands in no group, X188a: it is no part of the graph) #
+          PROC in_graph = (INT q) BOOL: (kind OF nodes[q] /= nk_mode_decl | FALSE |: sym OF nodes[q] < 1 | FALSE | parent[q] /= 0);
+          INT nmd := 0; FOR q TO nn DO IF in_graph (q) THEN nmd +:= 1 FI OD;
+          INT nb := 16; WHILE nb < 2 * nmd DO nb *:= 2 OD;
+          [0 : nb - 1] INT bucket; FOR b FROM 0 TO nb - 1 DO bucket[b] := 0 OD;
+          PROC slot = (INT s, INT r) INT: (s * 977 + r) MOD nb;
+          FOR q TO nn DO
+            IF in_graph (q) THEN   # a declaration's range: the serial clause of its group #
+              decl_range[q] := parent[parent[q]]; INT b = slot (sym OF nodes[q], decl_range[q]);
+              decl_next[q] := bucket[b]; bucket[b] := q
+            FI
+          OD;
+          PROC decl_of = (INT s, INT r) INT:   # the mode declaration of the symbol s in the range r, or 0 #
+            BEGIN INT q := bucket[slot (s, r)];
+                  WHILE (q = 0 | FALSE |: sym OF nodes[q] /= s | TRUE | decl_range[q] /= r) DO q := decl_next[q] OD;
+                  q
+            END;
+          PROC name = (INT s) VOID: IF (s < 1 OR s > top_sym | FALSE | seen_at[s] /= stamp) THEN seen_at[s] := stamp; named[nnamed +:= 1] := s FI;
+          PROC in_actual = (INT n) VOID:   # an actual declarer: what elaborating it elaborates #
+            IF n /= 0 THEN
+              INT k = kind OF nodes[n];
+              IF k = nk_d_indicant THEN name (sym OF nodes[n])
+              ELIF k = nk_d_row THEN
+                INT ch := first OF nodes[n];
+                WHILE ch /= 0 DO
+                  IF kind OF nodes[ch] = nk_d_bound THEN
+                    INT b := first OF nodes[ch]; WHILE b /= 0 DO (needs_frame (b) | SKIP | in_bound (b)); b := next OF nodes[b] OD
+                  ELSE in_actual (ch)
+                  FI;
+                  ch := next OF nodes[ch]
+                OD
+              ELIF k = nk_d_struct THEN
+                INT f := first OF nodes[n]; WHILE f /= 0 DO in_actual ((kind OF nodes[f] = nk_d_field | first OF nodes[f] | f)); f := next OF nodes[f] OD
+              FI   # (REF, PROC, UNION, FUT: formal positions, no bound) #
+            FI;
+          PROC in_bound = (INT n) VOID:   # a plain bound: the generators in it (a cast's declarer, the only other one there, has none) #
+            IF n /= 0 THEN
+              IF kind OF nodes[n] = nk_generator THEN in_actual (first OF nodes[n])
+              ELSE INT ch := first OF nodes[n]; WHILE ch /= 0 DO in_bound (ch); ch := next OF nodes[ch] OD
+              FI
+            FI;
+          # the graph: for every declaration the declarations its declarer names in its range; and its strongly
+            connected parts (Tarjan): part[q] for every declaration of the graph.  Made by build_graph, called behind
+            the declaration of needs_frame, which the walks apply #
+          [1 : nn] INT edge_first, edge_count; FOR q TO nn DO edge_first[q] := 0; edge_count[q] := 0 OD;
+          REF [] INT edges := HEAP [1 : 64] INT; INT nedges := 0, edge_room := 64;   # (the room in an INT: UPB of the name copies the row at stage 0) #
+          [1 : nn] INT index, low, part; [1 : nn] BOOL held; FOR q TO nn DO index[q] := 0; low[q] := 0; part[q] := 0; held[q] := FALSE OD;
+          [1 : nmd + 1] INT pending; INT npending := 0, counter := 0, nparts := 0;
+          PROC strong = (INT v) VOID:
+            BEGIN counter +:= 1; index[v] := counter; low[v] := counter; pending[npending +:= 1] := v; held[v] := TRUE;
+                  FOR e FROM edge_first[v] TO edge_first[v] + edge_count[v] - 1 DO
+                    INT w = edges[e];
+                    IF index[w] = 0 THEN strong (w); (low[w] < low[v] | low[v] := low[w])
+                    ELIF held[w] THEN (index[w] < low[v] | low[v] := index[w])
+                    FI
+                  OD;
+                  IF low[v] = index[v] THEN
+                    nparts +:= 1; INT w := 0;
+                    WHILE w /= v DO w := pending[npending]; npending -:= 1; held[w] := FALSE; part[w] := nparts OD
+                  FI
+            END;
+          PROC build_graph = VOID:
+            BEGIN FOR q TO nn DO
+                    IF in_graph (q) THEN
+                      stamp +:= 1; nnamed := 0; in_actual (first OF nodes[q]); edge_first[q] := nedges + 1;
+                      FOR k TO nnamed DO
+                        INT e = decl_of (named[k], decl_range[q]);
+                        IF e /= 0 THEN
+                          IF nedges = edge_room THEN
+                            edge_room *:= 2; REF [] INT more = HEAP [1 : edge_room] INT; FOR i TO nedges DO more[i] := edges[i] OD; edges := more
+                          FI;
+                          edges[nedges +:= 1] := e
+                        FI
+                      OD;
+                      edge_count[q] := nedges + 1 - edge_first[q]
+                    FI
+                  OD;
+                  FOR q TO nn DO IF (in_graph (q) | index[q] = 0 | FALSE) THEN strong (q) FI OD
+            END;
+          PROC leads_back = (INT u, INT target) BOOL:   # target: the mode declaration whose plain bound u is #
+            IF part[target] = 0 THEN FALSE
+            ELSE stamp +:= 1; nnamed := 0; in_bound (u); BOOL found := FALSE;
+                 FOR k TO nnamed WHILE NOT found DO
+                   INT e = decl_of (named[k], decl_range[target]); found := (e = 0 | FALSE | part[e] = part[target])
+                 OD;
+                 found
+            FI;
           PROC needs_frame = (INT u) BOOL:
             IF u = 0 THEN FALSE
             ELSE INT k = kind OF nodes[u];
@@ -101,23 +209,25 @@ DEF
                       found
                  FI
             FI;
-          PROC mark_bounds = (INT dn) VOID:   # dn: a declarer inside a mode declaration #
+          PROC mark_bounds = (INT dn, INT target) VOID:   # dn: a declarer inside the mode declaration target #
             IF dn /= 0 THEN
               INT k = kind OF nodes[dn];
               IF k = nk_d_row THEN
                 INT ch := first OF nodes[dn];
                 WHILE ch /= 0 DO
-                  IF kind OF nodes[ch] = nk_d_bound THEN INT u := first OF nodes[ch]; WHILE u /= 0 DO routine[u] := needs_frame (u); u := next OF nodes[u] OD
-                  ELSE mark_bounds (ch)
+                  IF kind OF nodes[ch] = nk_d_bound THEN
+                    INT u := first OF nodes[ch]; WHILE u /= 0 DO routine[u] := (needs_frame (u) | TRUE | leads_back (u, target)); u := next OF nodes[u] OD
+                  ELSE mark_bounds (ch, target)
                   FI;
                   ch := next OF nodes[ch]
                 OD
               ELIF k = nk_d_struct THEN
                 INT f := first OF nodes[dn];
-                WHILE f /= 0 DO mark_bounds ((kind OF nodes[f] = nk_d_field | first OF nodes[f] | f)); f := next OF nodes[f] OD
+                WHILE f /= 0 DO mark_bounds ((kind OF nodes[f] = nk_d_field | first OF nodes[f] | f), target); f := next OF nodes[f] OD
               FI
             FI;
-          FOR q TO nn DO IF kind OF nodes[q] = nk_mode_decl THEN mark_bounds (first OF nodes[q]) FI OD;
+          build_graph;
+          FOR q TO nn DO IF kind OF nodes[q] = nk_mode_decl THEN mark_bounds (first OF nodes[q], q) FI OD;
           routine
     END;
 

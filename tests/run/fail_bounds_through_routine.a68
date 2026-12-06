@@ -1,0 +1,10 @@
+COMMENT fail_bounds_through_routine - (X188) a plain bound that leads back to its own mode only through a bound that is a
+  routine already (it declares) stays plain: applied before the declarations are elaborated, it is elaborated in place,
+  and the routine bound it reaches is not made yet: F-undefined-value names that mode, Rt, not the plain one COMMENT
+BEGIN
+  INT k := 0;
+  PROC early = INT: (Pl a; UPB a);
+  print ((whole (early, 0), new_line));
+  MODE Pl = [1 : UPB HEAP Rt] INT, Rt = [1 : (INT d = k; k +:= 1; (d > 2 | 0 | UPB HEAP Pl + 1))] INT;
+  SKIP
+END

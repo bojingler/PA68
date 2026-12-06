@@ -1,0 +1,9 @@
+COMMENT (X188) a packet module with a mode whose bound generates the mode again and two that generate each other's: their
+  bounds are routines of their own, which an interface cannot describe yet (E-MOD-21); the review of X188, its towers COMMENT
+MODULE Towers =
+DEF
+  PUB INT k := 0;
+  PUB MODE Tower = [1 : (k > 3 | 0 | k +:= 1; UPB HEAP Tower + 1)] INT;
+  PUB MODE Ping = [1 : (k > 3 | 0 | k +:= 1; UPB HEAP Pong + 1)] INT, Pong = [1 : (k > 3 | 0 | k +:= 1; UPB HEAP Ping + 1)] INT;
+  SKIP
+FED

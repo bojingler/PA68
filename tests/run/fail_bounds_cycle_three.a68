@@ -1,0 +1,10 @@
+COMMENT fail_bounds_cycle_three - (X188) three modes whose bounds generate each other's in a ring: every bound of the
+  ring is a routine of its own (the ring is one strongly connected part), so the first mode applied before the
+  declarations are elaborated fails naming it, Ra; were only some of the ring routines, the failure would name another COMMENT
+BEGIN
+  INT g := 0;
+  PROC early = INT: (Ra a; UPB a);
+  print ((whole (early, 0), new_line));
+  MODE Ra = [1 : (g > 3 | 0 | g +:= 1; UPB HEAP Rb + 1)] INT, Rb = [1 : UPB HEAP Rc] INT, Rc = [1 : UPB HEAP Ra] INT;
+  SKIP
+END

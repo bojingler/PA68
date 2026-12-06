@@ -1,0 +1,8 @@
+COMMENT (X188) a packet module whose publicized mode names itself in a generator of a branch never taken: the bound is a
+  routine of its own all the same (it applies its own mode again), which an interface cannot describe yet (E-MOD-21);
+  the review of X188, its shelf COMMENT
+MODULE Shelf =
+DEF
+  PUB MODE Row = [1 : (FALSE | UPB HEAP Row | 3)] INT;
+  SKIP
+FED

@@ -1,0 +1,4 @@
+fail_bounds_cycle_three.a68:7:18: warning W-before: RA (declared at 8:8) may be applied before its declaration is elaborated, through the routine early (RR 4.8.2.b)
+fail_bounds_cycle_three.a68:7:18: warning W-before: RB (declared at 8:63) may be applied before its declaration is elaborated, through the routine early (RR 4.8.2.b)
+fail_bounds_cycle_three.a68:7:18: warning W-before: RC (declared at 8:91) may be applied before its declaration is elaborated, through the routine early (RR 4.8.2.b)
+fail_bounds_cycle_three.a68:6:22: error F-undefined-value: the mode RA is applied before its declaration is elaborated in task main

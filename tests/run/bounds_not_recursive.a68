@@ -1,0 +1,36 @@
+COMMENT bounds_not_recursive - (X188) a bound whose generator names its own mode only in a formal position (REF, PROC,
+  UNION) does not apply the mode again, nor does one that names a mode declared in another range with the spelling of
+  a mode that leads back: such a bound is no routine of its own, and a mode applied before its declaration is
+  elaborated runs, as the Report says (RR 4.6.2.c, 3.2.2.b), with no warning: 9, 5, 6, 6 and 5 on every engine.  In the
+  last block the latest declarations of the spellings A and B (in two sibling blocks) would make a ring if the ranges
+  were not told apart: A's bound applies the outer B COMMENT
+BEGIN
+  PROC early = INT: (Mr a; Mp b; Mu c; UPB a + UPB b + UPB c);
+  INT k = early;
+  MODE Mr = [1 : (HEAP Nr; 2)] INT, Nr = REF Mr;
+  MODE Mp = [1 : UPB HEAP Np] INT, Np = [1 : 3] PROC (Mp) INT;
+  MODE Mu = [1 : (HEAP Nu; 4)] INT, Nu = UNION (Mu, REAL);
+  print ((whole (k, 0), new_line));
+  BEGIN
+    MODE B = [1 : 5] INT;
+    PROC early = INT: (A a; UPB a);
+    INT j = early;
+    MODE A = [1 : UPB HEAP B] INT;
+    print ((whole (j, 0), new_line))
+  END;
+  BEGIN
+    MODE A = [1 : 6] INT, B = [1 : UPB HEAP A] INT;
+    B b;
+    print ((whole (UPB b, 0), new_line))
+  END;
+  BEGIN
+    MODE B = [1 : 5] INT;
+    BEGIN MODE A = [1 : 6] INT, B = [1 : UPB HEAP A] INT; B b; print ((whole (UPB b, 0), new_line)) END;
+    BEGIN
+      PROC early = INT: (A a; UPB a);
+      INT j = early;
+      MODE A = [1 : UPB HEAP B] INT;
+      print ((whole (j, 0), new_line))
+    END
+  END
+END

@@ -91,8 +91,8 @@ module's names and routines do not leave the clause (`F-scope`). What the implem
 access clause that invokes and stands in the text of a constituent of a parallel clause, or directly in a format
 text or a bound (`E-MOD-14`; write an access clause around that, or a routine with the clause and call it there;
 in a format text or a bound a routine text, a loop or a label between is enough), and a mode of a module whose
-bound declares, loops or holds a routine text, applied in the text of another module that is invoked anew
-wherever it is accessed. Between two invocations the run watches
+bound declares, loops, generates locally, holds a routine text or applies its own mode again, applied in the
+text of another module that is invoked anew wherever it is accessed. Between two invocations the run watches
 the lifetimes: a routine or a name of a module invoked later (the second of one access clause; a module
 that accesses another) cannot be kept by a variable of the one invoked before it (`F-scope`). A routine text
 that you write in the access clause and hand to the module itself has the lifetime of the newest invocation whose

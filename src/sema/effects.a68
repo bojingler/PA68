@@ -491,7 +491,7 @@ DEF
                   foreign_unit := u; walk (u); foreign_unit := 0   # (M2e) called over the creator's frame #
                 ELSE INT b = (foreign_md = 0 OR foreign_unit /= 0 | body_top | unwaited_between (foreign_md));
                      error (foreign_at, "E-EFF-4", "a bound of a mode declared outside " + body_name (b)
-                            + " is elaborated inside it, and it declares, loops, generates locally or holds a routine text: declare the mode inside, or name the value of the bound before the mode declaration")
+                            + " is elaborated inside it, and it declares, loops, generates locally, holds a routine text or applies its own mode again: declare the mode inside, or name the value of the bound before the mode declaration")
                 FI;
                 u := next OF nodes[u]
               OD

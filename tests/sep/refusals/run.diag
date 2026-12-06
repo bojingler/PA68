@@ -11,7 +11,13 @@ status 3
 user.a68:4:5: error E-MOD-14: the access clause would invoke module PLAIN, which is compiled separately, elsewhere than once in the particular program (a packet compiled for linking invokes no module of another object: the access clause of the program does): only an access clause of the particular program that is elaborated once invokes such a module, and invokes it alone or with other static ones
 status 3
 -- bounded
-bounded.a68:4:25: error E-MOD-21: mode ROW has a bound that is elaborated as a routine of its own (it declares, loops or holds a routine text): not yet in an interface
+bounded.a68:4:25: error E-MOD-21: mode ROW has a bound that is elaborated as a routine of its own (it declares, loops, generates locally, holds a routine text or applies its own mode again): not yet in an interface
+status 3
+-- shelf (a bound that names its mode in a branch never taken)
+shelf.a68:6:23: error E-MOD-21: mode ROW has a bound that is elaborated as a routine of its own (it declares, loops, generates locally, holds a routine text or applies its own mode again): not yet in an interface
+status 3
+-- towers (bounds that generate their own modes again)
+towers.a68:6:25: error E-MOD-21: mode TOWER has a bound that is elaborated as a routine of its own (it declares, loops, generates locally, holds a routine text or applies its own mode again): not yet in an interface
 status 3
 -- outer
 outer.a68:3:9: error E-MOD-21: module OUTER publicizes a module declared in its prelude: not yet in an interface (spec/modules.md 10)

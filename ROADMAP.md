@@ -87,7 +87,8 @@ decision D105).
 ### What else Beta 1 needs
 
 - No soundness defect of the deterministic extensions known, confirmed by an independent review of the front end's
-  rules (not begun).
+  rules (not begun). Known: a unit of a `DPAR` that applies a mode whose plain bound generates a mode whose bound
+  assigns a variable of the creator races, because `E-EFF-1` is not given through the bounds of modes.
 - The diagnostic codes frozen (`doc/diagnostics.md`; not yet).
 - Fourteen clean nights in a row of the nightly matrix (it runs behind each day's landings, D82).
 
@@ -118,9 +119,13 @@ One to three lines each, what is open and where its details are. What has been d
   declaration in a loop can read the previous elaboration's value where its routine is put in place. A jump in a
   module's prelude over a declaration that the module publicizes is not seen where the clause that accesses the module
   applies it: it reads 0 (both forms of a module).
-- A mode whose bound declares, loops or holds a routine text, declared outside an `ASYNC` body or a pure text and
-  applied inside, is refused (`E-EFF-4`: it needs a copy of the bound's routine inside the body); a `DPAR` unit that is
-  a routine text, rowed where rows of pure routines are wanted, is `E-MODE-110`.
+- A mode whose bound applies the mode again is a routine whatever branch is taken: refused in bodies (`E-EFF-4`) and
+  in separately compiled modules (`E-MOD-21`), and applied before its declaration it fails (D80); making routine bounds
+  at the beginning of their range would lift the last.
+- A mode whose bound declares, loops, generates locally, holds a routine text or applies its own mode again, declared
+  outside an `ASYNC` body or a pure text and applied inside, is refused (`E-EFF-4`: it needs a copy of the bound's
+  routine inside the body); a `DPAR` unit that is a routine text, rowed where rows of pure routines are wanted, is
+  `E-MODE-110`.
 - A chain of two hundred structure modes, each holding a name of the next, costs a native compilation 11 GB.
 - The identification compares every two operators of one symbol in a range (`E-ID-7`: one operator declared for 12 000
   operand modes takes the bootstrap stage's front end 8.5 s, for 3 000 0.6 s; `doc/validation.md`).

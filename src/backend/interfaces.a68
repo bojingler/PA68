@@ -205,7 +205,7 @@ DEF
                 IF bound_routine[n] THEN
                   INT q = tok OF nodes[n];
                   IF q >= d_from[i] AND q <= d_to[i] THEN
-                    refuse_at (q, "mode " + syms[d_sym[i]] + " has a bound that is elaborated as a routine of its own (it declares, loops or holds a routine text): not yet in an interface")
+                    refuse_at (q, "mode " + syms[d_sym[i]] + " has a bound that is elaborated as a routine of its own (it declares, loops, generates locally, holds a routine text or applies its own mode again): not yet in an interface")
                   FI
                 FI
               OD

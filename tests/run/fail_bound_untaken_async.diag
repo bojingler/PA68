@@ -1,0 +1,1 @@
+fail_bound_untaken_async.a68:6:31: error E-EFF-4: a bound of a mode declared outside ASYNC is elaborated inside it, and it declares, loops, generates locally, holds a routine text or applies its own mode again: declare the mode inside, or name the value of the bound before the mode declaration

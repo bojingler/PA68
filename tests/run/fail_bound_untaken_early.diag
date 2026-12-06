@@ -1,0 +1,2 @@
+fail_bound_untaken_early.a68:6:11: warning W-before: A (declared at 7:8) may be applied before its declaration is elaborated, through the routine early (RR 4.8.2.b)
+fail_bound_untaken_early.a68:5:22: error F-undefined-value: the mode A is applied before its declaration is elaborated in task main

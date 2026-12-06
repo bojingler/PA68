@@ -232,7 +232,7 @@ DEF
             cont_mode_of[u]
       END;
     COMMENT (M2e) The bounds a module on the stack hands on.  A bound of a mode declared in the outermost range of such a
-      module that is a routine of its own (it declares, loops or holds a routine text: `routine_bounds`, X42) is a child
+      module that is a routine of its own (it declares, loops, generates locally, holds a routine text or applies its own mode again: `routine_bounds`) is a child
       of the module's routine, made where the mode declaration is lowered.  Where an actual declarer outside the
       module's text applies the mode (through modes that name it too), that routine is not on the static chain: the
       module hands its value to the continuation behind the declarations it exports, and the application calls the
@@ -1062,7 +1062,7 @@ DEF
              OD;
              IF (found = 0 OR slot = 0) AND foreign_body /= 0 THEN emit (io_skip, int_mode, 0, 0, 0, u)   # (refused: E-EFF-4) #
              ELIF found = 0 OR slot = 0 THEN
-               error (bounds_at, "E-MOD-14", "a bound of mode " + symbols[sym OF nodes[bounds_md]] + " is elaborated as a routine of its module (it declares, loops or holds a routine text), and here, in the text of another module that is invoked anew wherever it is accessed, that routine is not at hand: not implemented; apply the mode in the clause that accesses its module");
+               error (bounds_at, "E-MOD-14", "a bound of mode " + symbols[sym OF nodes[bounds_md]] + " is elaborated as a routine of its module (it declares, loops, generates locally, holds a routine text or applies its own mode again), and here, in the text of another module that is invoked anew wherever it is accessed, that routine is not at hand: not implemented; apply the mode in the clause that accesses its module");
                emit (io_skip, int_mode, 0, 0, 0, u)
              ELSE INT v = emit (io_ld, proc_int_mode, depth_to (found), slot, 0, u);
                   emit (io_deproc, int_mode, v, 0, 0, u)

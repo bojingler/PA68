@@ -1,0 +1,8 @@
+COMMENT fail_bound_untaken_pure - (X188) a mode whose bound names the mode again in a branch never taken, declared
+  outside a pure routine text and applied inside it: the bound is a routine of its own, and such a bound inside a pure
+  text is refused (E-EFF-4, the reason given); the Report yields 5 (the review of X188, its d04) COMMENT
+BEGIN
+  MODE A = [1 : (FALSE | UPB HEAP A | 3)] INT;
+  PURE PROC g = (INT x) INT: (A a; UPB a + x);
+  print ((whole (g (2), 0), new_line))
+END

@@ -1,0 +1,8 @@
+COMMENT fail_bound_untaken_async - (X188) an ASYNC clause applies A, whose plain bound generates B, whose bound generates
+  A again in a branch never taken: A's and B's bounds are routines of their own, refused inside the body (E-EFF-4, the
+  reason given); the Report yields 3 (the review of X188, its e06) COMMENT
+BEGIN
+  MODE A = [1 : UPB HEAP B] INT, B = [1 : (FALSE | UPB HEAP A | 3)] INT;
+  FUT INT x = ASYNC (UPB HEAP A);
+  print ((whole (AWAIT x, 0), new_line))
+END
