@@ -1,0 +1,16 @@
+COMMENT defined_missing - (X188) a mode declaration, a priority declaration and an operation declaration with nothing of
+  a definition behind the word: E-SYN-14 or E-SYN-15 alone, the declaration ends there; whatever stands in the place of
+  the mode indication or the operator, followed by = (a reserved word, a separator, also behind the comma of a joined
+  definition), is passed over as an identifier is (X186a); an operation definition without its operator declares
+  nothing, so its unit draws no diagnostic of its own COMMENT
+BEGIN
+  OP (INT) INT;
+  MODE;
+  PRIO, MODE Bag = INT;
+  MODE IN = INT;
+  MODE ; = CHAR;
+  MODE Three = INT, ; = REAL;
+  MODE Pair = STRUCT (INT a, b), OUT = REAL;
+  OP + = (INT a) INT: a, q := SKIP;
+  OP (REAL) REAL
+END

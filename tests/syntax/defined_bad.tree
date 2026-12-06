@@ -3,11 +3,6 @@ packet @7:1
     closed @7:1
       serial #2 @8:3
         declarations @8:3
-          op-decl p @8:16
-            SKIP @8:21
-            PROC #1 @8:6
-              INT @8:7
-              INT @8:12
         declarations @9:3
           mode-decl SHAPE @9:8
             STRUCT @9:16
@@ -36,13 +31,6 @@ packet @7:1
                 int 2 @11:27
                 id a @11:31
             - @11:32
-          op-decl q @11:34
-            routine #1 @11:39
-              param a @11:44
-                INT @11:40
-              INT @11:47
-              id a @11:52
-            - @11:53
         declarations @12:3
           mode-decl LINE @12:8
             ROW #1 @12:16
@@ -81,9 +69,4 @@ packet @7:1
               id a @18:24
             - @18:25
         declarations @19:3
-          op-decl half @19:18
-            id half @19:18
-            PROC #1 @19:6
-              REAL @19:7
-              REAL @19:13
         SKIP @20:3

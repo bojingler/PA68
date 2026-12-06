@@ -1,0 +1,8 @@
+packet @2:1
+  serial @2:1
+    closed @2:1
+      serial #2 @3:3
+        declarations @3:3
+          mode-decl HOLLOW @3:8
+            - @3:17
+        SKIP @4:3

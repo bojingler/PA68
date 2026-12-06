@@ -1,0 +1,6 @@
+defined_open.a68:4:10: error E-SYN-4: bracket DO is not closed
+defined_open.a68:4:10: error E-SYN-12: declarer expected but found DO
+defined_open.a68:4:10: error E-SYN-15: operator expected
+defined_open.a68:4:10: error E-SYN-10: expected = but found DO
+defined_open.a68:4:13: error E-SYN-42: a clause ends with a unit, not with a declaration (RR 3.2.1.b)
+defined_open.a68:5:1: error E-SYN-10: expected OD but found eof

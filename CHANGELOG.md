@@ -5,6 +5,16 @@ sentences, those of the days before a line, older work a line for a work package
 the message of its commit (`git show <hash>`; a subject begins with the slice's name, so `git log --grep='^X34:'`
 finds one), and what stays true is in `doc/` and `spec/`. What comes next is in `ROADMAP.md`.
 
+## 2026-12-06
+
+- **X188a**: behind an operation's plan the skeleton looked for the operator beyond the last token where nothing ended
+  the definition (`OP (INT) DO INT p := SKIP` at the end of a file: every tool ended on an index). A mode, priority or
+  operation declaration whose indication or operator is missing ends where nothing of a definition follows (`OP (INT)
+  INT` before `END` drew three diagnostics), an operation without its operator is not added to its declaration (its unit
+  drew `E-MODE-111`), and whatever stands where the indication belongs and is followed by `=` is passed over as an
+  identifier is (`MODE IN = INT`, `MODE ; = CHAR`: `E-SYN-14` alone, where four diagnostics followed). `E-MODE-146` for
+  a declaration without a symbol ended the coercer.
+
 ## 2026-12-05
 
 - **X189**: documents. The README says what PA/68 is, where it stands, how it is built, installed and run, and

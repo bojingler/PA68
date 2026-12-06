@@ -1,0 +1,5 @@
+COMMENT declarer_expected - a mode definition whose declarer is missing: E-SYN-12 alone COMMENT
+BEGIN
+  MODE Hollow = ;
+  SKIP
+END

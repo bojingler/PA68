@@ -198,7 +198,7 @@ DEF
         IF kind = tk_op AND kind OF toks[j] = tk_open THEN
           INT m = match[j];
           IF m /= 0 THEN
-            INT limit = skip_definition (m + 1);
+            INT limit = (INT s = skip_definition (m + 1); (s > ntok | ntok | s));   # (X188: behind the last token where nothing ends it) #
             j := m + 1;
             WHILE (j < limit | NOT (is_operator_token (kind OF toks[j]) AND kind OF toks[j + 1] = tk_equals) | FALSE) DO j +:= 1 OD
           FI

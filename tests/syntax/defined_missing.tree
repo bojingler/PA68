@@ -1,0 +1,39 @@
+packet @6:1
+  serial @6:1
+    closed @6:1
+      serial #2 @7:3
+        declarations @7:3
+        declarations @8:3
+        declarations @9:3
+        declarations @9:9
+          mode-decl BAG @9:14
+            INT @9:20
+        declarations @10:3
+          mode-decl @10:8
+            INT @10:13
+        declarations @11:3
+          mode-decl @11:8
+            CHAR @11:12
+        declarations @12:3
+          mode-decl THREE @12:8
+            INT @12:16
+          mode-decl @12:21
+            REAL @12:25
+        declarations @13:3
+          mode-decl PAIR @13:8
+            STRUCT @13:15
+              field a @13:27
+                INT @13:23
+              field b @13:30
+                INT @13:23
+          mode-decl @13:34
+            REAL @13:40
+        declarations @14:3
+          op-decl + @14:6
+            routine #1 @14:10
+              param a @14:15
+                INT @14:11
+              INT @14:18
+              id a @14:23
+            - @14:24
+        declarations @15:3

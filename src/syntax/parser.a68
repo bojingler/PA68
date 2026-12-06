@@ -204,9 +204,12 @@ DEF
       IF kind = tk_becomes THEN error (pos, "E-SYN-10", "expected = but found := (" + what + " is defined by =, RR 4.2.1.b, 4.3.1.b, 4.5.1.c; := declares a variable)"); advance
       ELSE VOID (expect (tk_equals, "="))
       FI;
-    # (X186) an identifier where a mode indication or an operator is defined (`OP (INT) INT p := SKIP`): it is told, and
-      passed over where = or := follows it, also behind the comma of a joined definition #
-    PROC misplaced_tag_at = (INT q) BOOL: (kind_at (q) /= tk_tag | FALSE | kind_at (q + 1) = tk_equals OR kind_at (q + 1) = tk_becomes);
+    # (X186) what stands where a mode indication or an operator is defined (`OP (INT) INT p := SKIP`; X188: a reserved word
+      `MODE IN = INT`, a separator `MODE ; = INT`, anything): it is told, and passed over where = or := follows it, also
+      behind the comma of a joined definition, so that the definition is read as meant #
+    PROC misplaced_at = (INT q) BOOL: kind_at (q + 1) = tk_equals OR kind_at (q + 1) = tk_becomes;
+    # (X188) behind a missing mode indication or operator: nothing of a definition follows, the declaration ends here #
+    PROC no_definition = BOOL: is_closer_kind (kind) OR is_separator_kind (kind);
 
     # ---- indicant classification (nearest range first, standard environment last) ---- #
     COMMENT (X173a) a lookup in a range walks the chain of its symbol and that range (ind_head, ind_next): the chain holds
@@ -527,27 +530,31 @@ DEF
             ELIF k = tk_mode THEN
               advance; BOOL more := TRUE;
               WHILE more DO
-                INT d = new_node (nk_mode_decl, tok, sym, 0); INT dl := 0;
-                IF kind = tk_bold_tag THEN advance ELIF profile_word (kind) /= 0 THEN declared_reserved
-                ELSE error (pos, "E-SYN-14", "mode indication expected"); (misplaced_tag_at (pos) | advance)
+                INT d = new_node (nk_mode_decl, tok, sym, 0); INT dl := 0; BOOL told := FALSE;
+                IF kind = tk_bold_tag THEN advance ELIF (profile_word (kind) /= 0 | NOT no_definition | FALSE) THEN declared_reserved
+                ELSE error (pos, "E-SYN-14", "mode indication expected"); told := TRUE; (misplaced_at (pos) | advance)
                 FI;
-                expect_defined_as ("a mode");
-                add_child (d, dl, parse_declarer); add_child (g, last, d);
-                IF kind = tk_comma AND (kind_at (pos + 1) = tk_bold_tag OR declared_word_at (pos + 1) OR misplaced_tag_at (pos + 1)) THEN advance ELSE more := FALSE FI
+                IF (told | no_definition | FALSE) THEN more := FALSE
+                ELSE expect_defined_as ("a mode");
+                     add_child (d, dl, parse_declarer); add_child (g, last, d);
+                     IF kind = tk_comma AND (kind_at (pos + 1) = tk_bold_tag OR declared_word_at (pos + 1) OR misplaced_at (pos + 1)) THEN advance ELSE more := FALSE FI
+                FI
               OD
             ELIF k = tk_prio THEN
               advance; BOOL more := TRUE;
               WHILE more DO
-                INT d = new_node (nk_prio_decl, tok, sym, 0);
-                IF kind = tk_operator OR kind = tk_bold_tag OR kind = tk_equals THEN advance ELIF profile_word (kind) /= 0 THEN declared_reserved
-                ELSE error (pos, "E-SYN-15", "operator expected"); (misplaced_tag_at (pos) | advance)
+                INT d = new_node (nk_prio_decl, tok, sym, 0); BOOL told := FALSE;
+                IF kind = tk_operator OR kind = tk_bold_tag OR kind = tk_equals THEN advance ELIF (profile_word (kind) /= 0 | NOT no_definition | FALSE) THEN declared_reserved
+                ELSE error (pos, "E-SYN-15", "operator expected"); told := TRUE; (misplaced_at (pos) | advance)
                 FI;
-                expect_defined_as ("a priority");
-                IF kind = tk_int_denotation THEN aux OF nodes[d] := ABS symbols[sym][1] - ABS "0"; advance
-                ELSE error (pos, "E-SYN-16", "priority digit expected")
-                FI;
-                add_child (g, last, d);
-                IF kind = tk_comma AND (is_operator_token_at (pos + 1) OR declared_word_at (pos + 1) OR misplaced_tag_at (pos + 1)) THEN advance ELSE more := FALSE FI
+                IF (told | no_definition | FALSE) THEN more := FALSE
+                ELSE expect_defined_as ("a priority");
+                     IF kind = tk_int_denotation THEN aux OF nodes[d] := ABS symbols[sym][1] - ABS "0"; advance
+                     ELSE error (pos, "E-SYN-16", "priority digit expected")
+                     FI;
+                     add_child (g, last, d);
+                     IF kind = tk_comma AND (is_operator_token_at (pos + 1) OR declared_word_at (pos + 1) OR misplaced_at (pos + 1)) THEN advance ELSE more := FALSE FI
+                FI
               OD
             ELIF k = tk_op OR (k = tk_pure AND kind_at (pos + 1) = tk_op) THEN
               BOOL pure = k = tk_pure; IF pure THEN advance FI; advance;
@@ -560,13 +567,17 @@ DEF
               FI;
               BOOL more := TRUE;
               WHILE more DO
-                INT d = new_node (nk_op_decl, tok, sym, (pure | 1 | 0)); INT dl := 0;
-                IF kind = tk_operator OR kind = tk_bold_tag OR kind = tk_equals THEN advance ELIF profile_word (kind) /= 0 THEN declared_reserved
-                ELSE error (pos, "E-SYN-15", "operator expected"); (misplaced_tag_at (pos) | advance)
+                INT d = new_node (nk_op_decl, tok, sym, (pure | 1 | 0)); INT dl := 0; BOOL told := FALSE;
+                IF kind = tk_operator OR kind = tk_bold_tag OR kind = tk_equals THEN advance ELIF (profile_word (kind) /= 0 | NOT no_definition | FALSE) THEN declared_reserved
+                ELSE error (pos, "E-SYN-15", "operator expected"); told := TRUE; (misplaced_at (pos) | advance)
                 FI;
-                expect_defined_as ("an operation");
-                add_child (d, dl, parse_unit); add_child (d, dl, (plan = 0 | omitted | plan)); add_child (g, last, d);
-                IF kind = tk_comma AND (is_operator_token_at (pos + 1) OR declared_word_at (pos + 1) OR misplaced_tag_at (pos + 1)) THEN advance ELSE more := FALSE FI
+                IF (told | no_definition | FALSE) THEN more := FALSE
+                ELSE expect_defined_as ("an operation");
+                     add_child (d, dl, parse_unit); add_child (d, dl, (plan = 0 | omitted | plan));
+                     # (X188) a definition without its operator declares nothing: what its unit would be told is a consequence #
+                     IF NOT told THEN add_child (g, last, d) FI;
+                     IF kind = tk_comma AND (is_operator_token_at (pos + 1) OR declared_word_at (pos + 1) OR misplaced_at (pos + 1)) THEN advance ELSE more := FALSE FI
+                FI
               OD
             ELIF (k = tk_proc AND kind_at (pos + 1) = tk_tag) OR (k = tk_pure AND kind_at (pos + 1) = tk_proc AND kind_at (pos + 2) = tk_tag) THEN
               # PROC f = ..., g := ...; PURE PROC f = ... qualifies its routine text (aux 1 of the identity declaration) #

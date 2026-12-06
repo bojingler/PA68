@@ -1,0 +1,10 @@
+defined_missing.a68:7:15: error E-SYN-15: operator expected
+defined_missing.a68:8:7: error E-SYN-14: mode indication expected
+defined_missing.a68:9:7: error E-SYN-15: operator expected
+defined_missing.a68:10:8: error E-SYN-14: mode indication expected
+defined_missing.a68:11:8: error E-SYN-14: mode indication expected
+defined_missing.a68:12:21: error E-SYN-14: mode indication expected
+defined_missing.a68:13:34: error E-SYN-14: mode indication expected
+defined_missing.a68:14:26: error E-SYN-15: operator expected
+defined_missing.a68:14:28: error E-SYN-10: expected = but found := (an operation is defined by =, RR 4.2.1.b, 4.3.1.b, 4.5.1.c; := declares a variable)
+defined_missing.a68:16:1: error E-SYN-15: operator expected

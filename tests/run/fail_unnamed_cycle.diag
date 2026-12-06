@@ -1,0 +1,13 @@
+fail_unnamed_cycle.a68:4:12: error E-SYN-4: bracket ( is not closed
+fail_unnamed_cycle.a68:4:4: error E-SYN-53: ASYNC is a reserved word of the extensions: a program that declares it is read in the Report profile (--report)
+fail_unnamed_cycle.a68:4:15: error E-SYN-28: unit expected but found PURE
+fail_unnamed_cycle.a68:4:15: error E-SYN-19: cannot parse PURE
+fail_unnamed_cycle.a68:4:20: error E-SYN-20: unexpected tag after a unit
+fail_unnamed_cycle.a68:4:26: error E-SYN-20: unexpected PURE after a unit
+fail_unnamed_cycle.a68:6:1: error E-SYN-10: expected ) but found eof
+fail_unnamed_cycle.a68:4:23: error E-ID-2: identifier q is not declared
+fail_unnamed_cycle.a68:5:19: error E-ID-2: identifier r is not declared
+fail_unnamed_cycle.a68:5:45: error E-ID-2: identifier r is not declared
+fail_unnamed_cycle.a68:4:4: error E-MODE-146: the mode of a declaration depends on itself: declared without a declarer, its unit needs the mode it would give (write the declarer)
+fail_unnamed_cycle.a68:5:66: error E-MODE-126: AWAIT of INT, which is not a future
+fail_unnamed_cycle.a68:5:66: error E-MODE-126: AWAIT of INT, which is not a future

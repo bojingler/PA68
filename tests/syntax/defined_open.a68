@@ -1,0 +1,4 @@
+COMMENT defined_open - (X188) an operation with a plan whose first definition is never ended (an opener that is not
+  closed) as the last thing of a packet: the skeleton's search for the operator read beyond the last token (found by a
+  mutant of defined_end.a68) COMMENT
+OP (INT) DO INT p := SKIP

@@ -781,7 +781,7 @@ DEF
             ELIF node = 0 THEN error_mode
             ELIF decl_mode[node] /= 0 THEN decl_mode[node]
             ELIF in_progress[node] THEN   # (X157) a code of its own: E-MODE-113 is the balance's #
-              error (node, "E-MODE-146", "the mode of " + symbols[sym OF dc] + " depends on itself: declared without a declarer, its unit needs the mode it would give (write the declarer)"); error_mode
+              error (node, "E-MODE-146", "the mode of " + (sym OF dc > 0 | symbols[sym OF dc] | "a declaration") + " depends on itself: declared without a declarer, its unit needs the mode it would give (write the declarer)"); error_mode
             ELSE in_progress[node] := TRUE;
                  INT k = kind OF nodes[node];
                  IF k = nk_identity_decl OR k = nk_variable_decl OR k = nk_op_decl THEN

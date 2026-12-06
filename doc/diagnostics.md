@@ -86,10 +86,10 @@ broken text may draw codes of several passes; those behind the first are often c
 | `E-SYN-4` | a bracket that is not closed at the end of the text | skeleton | `tests/run/fail_loop_unfinished.a68` |
 | `E-SYN-10` | one symbol was expected and another found; the message names both (`:=` where a mode, a priority or an operation is defined by `=` gives the reason, and is passed over: X186) | parser | `tests/run/fail_loop_headless.a68` |
 | `E-SYN-11` | `PURE` before a declarer that is no `PROC` | parser | `tests/run/fail_mode_reserved.a68` |
-| `E-SYN-12` | a declarer is expected | parser | `tests/run/fail_mode_reserved.a68` |
+| `E-SYN-12` | a declarer is expected | parser | `tests/syntax/declarer_expected.a68` |
 | `E-SYN-13` | a field selector is expected in a structure declarer | parser | `tests/run/fail_union_broken.a68` |
-| `E-SYN-14` | a mode indication is expected behind `MODE`, or behind the comma of its list | parser | `tests/run/fail_mode_reserved.a68` |
-| `E-SYN-15` | an operator is expected behind `OP` or `PRIO` | parser | `tests/run/fail_operator_expected.a68` |
+| `E-SYN-14` | a mode indication is expected behind `MODE`, or behind the comma of its list (whatever stands there and is followed by `=` is passed over as an identifier is; where nothing of a definition follows, the declaration ends: X188) | parser | `tests/run/fail_mode_reserved.a68` |
+| `E-SYN-15` | an operator is expected behind `OP` or `PRIO` (where nothing of a definition follows, the declaration ends, and an operation without its operator is not added: X188) | parser | `tests/run/fail_operator_expected.a68` |
 | `E-SYN-16` | the digit of a priority is expected (`PRIO PLUS = ;`) | parser | `tests/run/fail_priority_digit.a68` |
 | `E-SYN-17` | an identifier is expected behind `PROC`. A guard: the parser reads `PROC` as the head of such a declaration only where an identifier follows, and behind its comma only where another one does | parser | unreachable |
 | `E-SYN-18` | an identifier is expected behind the declarer of a declaration (`PUB INT = 1`) | parser | `tests/run/fail_declaration_identifier.a68` |

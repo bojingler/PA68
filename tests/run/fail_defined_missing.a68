@@ -1,0 +1,7 @@
+COMMENT fail_defined_missing - (X188) an operation declaration whose definition is missing behind its plan: E-SYN-15 alone
+  on every engine (E-SYN-10 and E-SYN-28 followed it) COMMENT
+BEGIN
+  INT k := 3;
+  OP (INT) INT;
+  print ((whole (k, 0), new_line))
+END

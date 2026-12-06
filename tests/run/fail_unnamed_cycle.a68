@@ -1,0 +1,5 @@
+COMMENT fail_unnamed_cycle - (X188) an operation declaration whose operator is a reserved word of the extensions
+  (E-SYN-53) and whose unit is left open: behind the parser's errors the coercer told E-MODE-146 for a declaration
+  that has no symbol, read symbols[0] and ended the tool (a mutant of tests/boot/boot_report.a68) COMMENT
+OP ASYNC = ( (Pure p, q) Pure: (a OF p + a OF q, b OF p * b OF q);
+puts (whole (a OF r, 0) + " " + whole (b OF r, 0) + " " + whole (AWAIT 21, 0))
