@@ -7,6 +7,8 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-06
 
+- **X197**: `vecsites-check.py` removes its scratch directory whatever the outcome; it left one in `TMPDIR` at every
+  run (six a `check-vec`).
 - **X194**: the library is recognised by the files its units were read from: a unit is of the library (the units that
   alone may apply the runtime's vector kernels, `E-FFI-13`) where the file its text was read from lies in the directory
   `lib` beside the directory of a file of the standard environment, both as the kernel names them through the
@@ -15,12 +17,12 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   build: the 0.5.0 package's check, built through `/tmp/pa68-0.5.0`, refused `parallel.a68` so) is the library now, and
   a file outside it is not, whatever names it; an input of a session never is. `tests/tools/liblink-check.py` and
   `tests/native/library_test.c` (check-install) hold both at both stages.
-- **X195**: the verbose report of the `VEC` layer reads its two counts at one moment: the sim's report lets what was
+- **X195** `5598557`: the verbose report of the `VEC` layer reads its two counts at one moment: the sim's report lets what was
   queued run before it counts the granules on its device, so that a move home still in flight at the program's end no
   longer lands between that count and the word `pa_vec_away` the layer reads behind it (a repository validation saw 197
   by the word and 199 by the devices once). The counts themselves were right; `vec_sim_test` holds the report to the
   word with four slow moves home queued.
-- **X193**: `pa68crun` removes the program's object as well. Since M3c `pa68cc` keeps a program's object beside it
+- **X193** `4077538`: `pa68crun` removes the program's object as well. Since M3c `pa68cc` keeps a program's object beside it
   (for a later link alone), and `pa68crun` removed only the program and its C text: every run left
   `pa68crun.XXXXXX.o`, about 2 MB, in `TMPDIR` or `/tmp` (in 0.3.0 to 0.5.0). `make check-options` runs every run
   wrapper with a `TMPDIR` of its own for a program that runs, one refused, one that fails and a refused command

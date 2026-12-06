@@ -17,7 +17,7 @@ pass VECSITES (src/ir/vecsites.a68) found them.  A site that the optimiser remov
 the header's count are checked as well.  --opt-expect FILE gives the optimised native text a golden of its own;
 --c-compiler gives the C text a compiler of its own (a module compiled for linking needs the interfaces its engine made),
 --c-expect a golden of its own."""
-import argparse, os, re, subprocess, sys, tempfile, threading
+import argparse, os, re, shutil, subprocess, sys, tempfile, threading
 threading.stack_size(16 << 20)
 import limited   # the check tools' limits (V3): every program run through it
 
@@ -212,7 +212,7 @@ def main():
     want = open(expect).read().rstrip("\n").split("\n") if os.path.exists(expect) else None
     want_opt = open(a.opt_expect).read().rstrip("\n").split("\n") if a.opt_expect else want
     want_c = open(a.c_expect).read().rstrip("\n").split("\n") if a.c_expect else want
-    tmp = tempfile.mkdtemp(prefix="vecsites-", dir=os.environ.get("TMPDIR"))
+    tmp = tempfile.mkdtemp(prefix="vecsites-", dir=os.environ.get("TMPDIR")); made.append(tmp)
     comp = a.compiler.split(); ccomp = (a.c_compiler or a.compiler).split(); failures = 0
     for kind, extra, native, w in (("native", ["--native"], True, want), ("native --opt", ["--native", "--opt"], True, want_opt), ("C", [], False, want_c)):
         out = os.path.join(tmp, "text"); st, err = run((comp if native else ccomp) + extra + [a.program], out)
@@ -233,7 +233,15 @@ def main():
                 if x not in got: print("  expected: " + x)
             for x in got:
                 if x not in cmp_w: print("  got:      " + x)
-    if failures: print("vecsites: %s: %d failures" % (a.program, failures)); sys.exit(1)
+    if failures: print("vecsites: %s: %d failures" % (a.program, failures)); return 1
     print("vecsites: %s: the tables of the native text, the optimised one and the C text are the expected ones" % a.program)
+    return 0
 
-main()
+made = []   # (X197) the scratch directory main makes
+def checked():   # (X197) the scratch directory goes whatever the outcome
+    try:
+        return main()
+    finally:
+        for d in made: shutil.rmtree(d, ignore_errors=True)
+
+sys.exit(checked())
