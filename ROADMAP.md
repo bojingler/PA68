@@ -217,6 +217,12 @@ One to three lines each, what is open and where its details are. What has been d
 
 ### Runtime and collector
 
+- The compiled session (`pa68i --native`) ends the whole session where an input exhausts its stack; the interpreting
+  one fails the input and goes on.
+- A future nobody awaits that recurses without end ends the program natively at four workers, not at one worker nor on
+  the reference interpreter.
+- A recursion without an end through `PAR` fills the memory on the native engine (24 GiB in 17 s: every constituent
+  has a stack of its own), where the end of a stack should end it.
 - A complex division by zero fails on every engine also without the real check (`spec/manifest.md`: `ieee`
   propagates), and a complex result that is not finite is no failure under it.
 - Through C (`pa68crun`, with and without `--opt`) a `SHORT REAL` `0.0 ** -1` under the real check is an infinity, on

@@ -1,0 +1,7 @@
+COMMENT depth - a recursion two hundred calls deep, for tests/tools/calldepth-check.py: the reference interpreter runs it
+  under its default depth of calls and under PA68_CALL_DEPTH=300, and fails it under PA68_CALL_DEPTH=150 with the
+  compiled engines' line for the end of a stack COMMENT
+BEGIN
+  PROC down = (INT n) INT: (n = 0 | 0 | 1 + down (n - 1));
+  print ((whole (down (200), 0), newline))
+END

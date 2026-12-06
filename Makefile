@@ -1080,7 +1080,10 @@ check-limits: stage0 runtime $(addprefix $(S1)/,$(SHIPPED_S1))
 >   --engine e3="$(S0)/pa68nrun --standard rt/prelude/standard.a68" --engine e3opt="$(S0)/pa68nrun --opt --standard rt/prelude/standard.a68" \
 >   --engine e4="$(S0)/pa68jrun --standard rt/prelude/standard.a68" --watch tests/limits/allocation.a68 --watch-gib 2 \
 >   --exhaustion e2,e3,e3opt,e4 --tasks tests/limits/recursion_par.a68 --tasks tests/limits/recursion_task.a68 \
+>   --exhaustion-on e1=tests/limits/recursion.a68 --exhaustion-on e1=tests/limits/recursion_vec.a68 --exhaustion-on e1=tests/limits/recursion_par.a68 \
 >   tests/limits/recursion.a68 tests/limits/allocation.a68 tests/limits/recursion_vec.a68
+# (X188) the reference interpreter's depth of calls: PA68_CALL_DEPTH, a constituent's line, an input of a session that fails
+> python3 tests/tools/calldepth-check.py --interp $(S0)/pa68run --session $(S0)/pa68i --standard rt/prelude/standard.a68
 # (X172c) the layer of devices asks first at a fault, and must leave the end of the stack to the runtime also with a device attached
 > PA68_VEC=sim:tests/vec/records/m2.rec PA68_VEC_MEMORY=8M PA68_VEC_TUNE=attach=wait PA68_VEC_CACHE=off PA68_DEVICES=$(S0)/pa68devices \
 >   python3 tests/tools/limits-check.py --engine e3="$(S0)/pa68nrun --standard rt/prelude/standard.a68" --engine e3opt="$(S0)/pa68nrun --opt --standard rt/prelude/standard.a68" \
@@ -1380,6 +1383,8 @@ check-shipped: $(addprefix $(S1)/,$(SHIPPED_S1)) runtime
 > python3 tests/tools/devices-check.py --build $(S0) --session $(S1)/pa68i --session-only
 # (X179) what that interpreter allocates for an interpreted operator and an interpreted call (the collector's account)
 > python3 tests/tools/interpalloc-check.py "$(S1)/pa68run --standard $(CURDIR)/rt/prelude/standard.a68"
+# (X188) the depth of calls of that interpreter and its session
+> python3 tests/tools/calldepth-check.py --interp $(S1)/pa68run --session $(S1)/pa68i --standard rt/prelude/standard.a68
 # the JIT as an engine (X6b): every own test as one input of pa68i --native, against the goldens of the other engines
 check-jit: $(S0)/pa68i $(S0)/pa68jrun runtime
 > python3 tests/tools/run-check.py --engine $(S0)/pa68jrun --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" \

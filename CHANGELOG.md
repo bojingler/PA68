@@ -7,6 +7,17 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-06
 
+- **X188g**: the reference interpreter's calls have a depth: a call that would make the chain of calls and creations
+  deeper than 100 000 (a task starts at its creator's depth; `PA68_CALL_DEPTH` sets the limit) fails as the compiled
+  engines fail at the end of their stack, with their line `pa68: error F-resource-exhaustion: the stack is exhausted`
+  ("the stack of a parallel constituent is exhausted" where the task is a constituent of a `PAR` or was made inside
+  one), status 71, at both stages; in a session the input fails. An endless recursion ran there until the machine's
+  memory ended it, also through `DPAR`, `ASYNC`, `PAR` and `DPAR FOR`. The deepest chain of the tests, the corpora, the
+  MC Test Set and the generators' programs is 4003 calls; every endless shape of the review ends at the default before 8
+  GiB (4.2 at stage 0; a local row of a thousand integers costs 40 to 85 KB a call), and so does the MC Test Set's
+  oper05, which the reference interpreter did not run before (its mark in the table is lifted). A task keeps its own
+  segment of its path, and the end of a stack passes AWAIT as it is (both were copied at every level). `make
+  check-limits` asks the failure of the reference interpreter for its recursions.
 - **X188f**: a bound whose generators lead back to its own mode declaration (through what generating elaborates: a row's
   bounds and element, a structure's fields, the modes of the same range and their plain bounds) is a routine of its own,
   so that its recursion is the run's (RR 4.6.2.c): `MODE M = [1 : UPB HEAP N] INT, N = [1 : UPB HEAP M] INT` printed 0
@@ -45,12 +56,12 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-05
 
-- **X189**: documents. The README says what PA/68 is, where it stands, how it is built, installed and run, and
+- **X189** `4e8155d`: documents. The README says what PA/68 is, where it stands, how it is built, installed and run, and
   points to `doc/` and `spec/` for the rest (216 lines to 122). The skill for Claude sessions has a file on `VEC`
   (`reference/vec.md`) and says what users met that it lacked: strings without escapes, `E-SYN-42`, `E-MOD-18` and
   `E-MOD-19`, a module compiled by itself, the stack of a compiled program, a session's dropped inputs, programs
   written for Genie or GNU Algol 68. The roadmap's history and closed facts are taken out of its open items.
-- **X187**: `ROUND` and `ENTIER` of a real give the same value or the same failure on every engine, at every size, with
+- **X187** `3467cba`: `ROUND` and `ENTIER` of a real give the same value or the same failure on every engine, at every size, with
   the overflow check and without it. Within the integers the result is exact everywhere (the stage-0 reference
   interpreter rounded `-0.49999999999999994` to -1, the stage-1 one `-(0.5 - 2^-65)` to -1 and `2^63 - 0.5` to
   `2^63 - 1`). Beyond the integers of the result's size, and for an infinity or a NaN, it is X181's rule for `SHORTEN`:
@@ -155,142 +166,26 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-04
 
-- **X183d** `7aaf555`: the reference interpreter PA/68 builds (shipped) wraps a product to 64 bits by D27 without the overflow
-  check: its host word has 128 bits, and it took 2^64 off a result beyond the word once, which is the word for a sum
-  but not for a product (`INT x := 2 ** 40; x * x` printed 2^80 - 2^65 where every other engine prints 0). It takes
-  the residue modulo 2^64 now.
-- **X183c** `3a9bc4f`: in a session an operation takes the checks in force where its text stands (`doc/options.md`: a pragmat
-  "holds from its input on"), on both session engines: a routine, an operator or a module that an earlier input
-  declared keeps them where a later input switches a check and applies it, and so does a plain bound of a mode an
-  earlier input declared, whose code is made where a later input applies the mode. The preludes are one compilation:
-  their own pragmats apply to them, and the inputs begin with the checks that result. The interpreting session ran
-  everything under the checks in force; the compiled one kept an input's inline checks, but the runtime's helpers
-  (`LONG INT` arithmetic, the shorter sizes, `sqrt`, the x87 results, trims, assignations of rows) read the check set
-  the host set for the newest input. Now both engines are given the checks of every unit: the reference interpreter
-  takes those of the unit the failing operation's node lies in, the native emitter decides an operation's inline
-  checks so, and a helper asks the checks of the code that calls it by its node.
-- **X183b** `9951da0`: a `LONG REAL` divided by zero (`/` of the `LONG` reals or of two `LONG INT`s, `/:=`) fails under the real
-  check with "real division by zero", class `division by zero`, on the native engine and in the compiled session too:
-  their x87 quotient did not test the divisor, and the infinity it made was the real check's "real overflow", class
-  `real exception`, where the reference interpreter and the C path said the division by zero. The test empties the x87
-  stack before it fails (a session goes on behind the failure).
-- **X183a** `3939399`: a failing assigning operator leaves its name as it was on the reference interpreter too (`i +:= 1` beyond
-  `max int` under the overflow check, a narrowed `+:=` of a `SHORT` size, `*:=` of a `SHORT REAL` that overflows, of
-  every integral size and through a subscript or a field): the interpreter assigned the wrapped or rounded value
-  before the failure, which a session's next input then read, where the compiled engines keep the old value. And its
-  words for a division by zero are the compiled engines': `%:=` "integral division by zero", `%*:=` and `MOD` of a
-  `LONG INT` "modulo by zero"; the real quotient of two integers (`/`) by zero is a real division, "real division by
-  zero" under the real check and an infinity without it (the interpreter failed whatever the checks). The least `INT`
-  or `LONG INT` `OVER -1` (and `%:=` by -1) under the overflow check is "integral overflow in OVER" on every engine
-  (the interpreters wrapped it, or said that the result does not fit its size).
-- **X182** `ff64dec`: `listcost-check` (in `check-ir`) no longer fails under a validation's load: it took the least time of a
-  compilation with the listing and the least of one without it, each over its rounds, so the two were measured at other
-  moments (the module case read 1.13 s against 0.70, 1.63 against a bound of 1.5, in a repository validation, and passed
-  alone three times of three). The time's ratio is now formed within each round, the two runs side by side, and judged
-  by its median over three rounds; the page faults and the resident set keep the least.
-- **X181** `5743985`: `SHORTEN` of an integer that the shorter size cannot hold (RR 10.2.3.3.r leaves it undefined) is one
-  thing on every engine: the low bits of its two's complement (D27), and under `--check=overflow` the failure
-  `F-integral-overflow`, "the result does not fit its size", at the formula. `LONG INT` to `INT` wrapped silently
-  everywhere, also under the check (the reference interpreter took the low word of its 128-bit word, the C path
-  and the native engine the low bytes), and `INT` to the `SHORT` sizes failed under the check on the reference
-  interpreter and through C but not natively nor in the JIT; the reference interpreter's message of every narrowing
-  is now the compiled engines' (an operation whose word overflows before any narrowing, `**` of a `SHORT` size, keeps
-  its own). Bits and the reals were alike everywhere already and have tests at their ends now.
-- **X180** `4e5f73b`: `lookupcost-check` (in `check-limits`) no longer fails under a validation's load: it measured the program of
-  one line once, at the start, and subtracted that figure from every text's time, so a baseline read under the load of
-  other lanes (0.14 s for 0.07) shrank a small text's difference and its bound with it; it failed X177a's validation and
-  X179's whole check and passed alone eleven times of eleven. Each shape is now measured in five rounds, the program of
-  one line and both texts in turn, the differences formed within a round and the bound applied to their medians, as
-  X178b did for `simdcost` and `readycost`. Release 0.3.0's build, before the indexed lookups of X173, still fails every
-  shape (ratios 9.1 to 12.0, main 4.0 to 4.6).
-- **X179d** `19b05d4`: the lexer compares a bold word with the reserved words of its length and first letter only (it compared
-  it with every one). Together, X179a to X179d: the interpreter an installation ships takes 0.72 of its time over the
-  run tests and the corpora (the median of 1092 programs; 1.16 times the stage-0 interpreter's, where it took 1.53),
-  0.69 on a long interpreted loop and 0.70 on a session; the stage-0 interpreter 0.57 to 0.94, and it keeps 301 MB
-  where it kept 912 for an interpreted loop of two million turns. What is left is the native code in general
-  (`doc/native.md`, "What the interpreter an installation ships pays"; the roadmap, "Native emitter and optimiser").
-- **X179c** `81630ab`: the reference interpreter keeps the facts of a hole instruction from its first execution (its variant and
-  the kind and size of its result), packed into the instruction's word of the row that X104 keeps for constants (no
-  storage of its own), and puts the arguments of an operator and of a call in local rows: an interpreted loop of
-  operators allocates nothing at either stage (832 bytes a turn at stage 1 before), a call 432 bytes (960). The
-  interpreter of the bootstrap stage, which keeps what it allocates, holds 301 MB for an interpreted loop of two
-  million turns where it held 912, and takes 0.47 s where it took 0.84.
-- **X179b** `522531a`: the reference interpreter's registers are indexed by the instructions' own numbers (no routine's record
-  looked up for an operand), `ld` and `st` of a routine's own frame take it without a walk, one subscript of a row of
-  one dimension makes no local rows, and an activation's environs are made at its first one. An interpreted loop of a
-  subscript and `MOD` takes 2.50 s at stage 1 where it took 3.43 behind X179a, calls 1.52 s where they took 1.90.
-- **X179a** `09ecb55`: the mode table is handed on by its name (`ModeTable` is `REF ModeStore`, a record made once): every
-  routine of the front end, the lowering, the emitters and the reference interpreter took a structure of 384 bytes by
-  value, also the smallest accessors (`resolve`, `kind_of_mode`, `child`), copied onto the stack and into a frame
-  cleared at every call; `canonical` answers a mode that is no alias without calling `resolve`. On the interpreter an
-  installation ships a program of one line takes 0.177 s where it took 0.230, a session of 13 inputs 3.21 s where it
-  took 4.21.
-- **X176c** `4bf422a`: the host's rates for the cost model: `pa68devices --measure host` measures the runtime's vector kernels per
-  class (binary64, integers, conversions, the sum's tree) at 1, 2, 4, ... threads up to the processors of its affinity
-  mask, in 48 MB, and keeps them as `host.record` beside the devices' facts; the layer takes a file that holds what the
-  model reads and nothing else, or has it made once in a child that outlives a short program, where `offload=model`
-  decides for a device of a real library and the memory limit leaves room, and takes the rate at the pool's count of
-  workers.
-- **X176b** `2962267`: the CUDA backend of the layer of devices (V6; `doc/vec.md`, "The CUDA backend"). `--vec=cuda` attaches CUDA's
-  devices through the driver's own library (loaded at run time; nothing of the CUDA Toolkit), with the kernels in PTX's
-  `.rn` forms verified bit for bit by `pa68devices`, and `VEC` storage in their managed memory where it is verified
-  (D89's default; its moves and faults measured as the scheduler's terms), `cuda:copies` for copies; the host's pages
-  are never reached by the device (HMM stays off). A device reached through both libraries counts once (the view that
-  works, CUDA's where both do). A driver double (`tests/native/fakecuda.c`) tests the backend's dealings with the driver on every machine.
-- **X176a** `8ea1006`: the OpenCL backend of the layer of devices (V5; `doc/vec.md`, "The OpenCL backend"). `--vec=opencl` attaches
-  the devices of every OpenCL platform (the ICD loader loaded at run time, never linked), with buffers and copies (M0),
-  kernels in OpenCL C for the operations of `ROWS` and the sums of `PARALLEL` by the library's tree, and every
-  kernel verified bit for bit against the host's by `pa68devices` in a child of the program before it is used
-  (`pa68devices --verify ITEM` shows the comparison). A driver double (`tests/native/fakeocl.c`) tests the backend's
-  dealings with a driver on every machine; `make check-vec-device` runs the offers on the machine's devices, on demand
-  and in the nightly.
-- **X177a** `6506ceb`: the table of sites in its full form (V11's first part; `doc/native.md`, "Vector generators and the table of
-  sites"). A pass after the optimiser, `VECSITES` (`src/ir/vecsites.a68`), follows the name each vector generator yields
-  through slots, lent rows and known routines (summaries iterated to their fixpoint in a recursion), and finds its
-  consumers (the library's offers that take the row lent, bodies of parallel loops that read it in place), its host
-  writes and reads before and after them in the order of the control flow (a call keeps its own), and its escapes, over
-  every copy of the site's generator; both emitters write it as format 2 of the table, `pa68ir --vec-sites` dumps it
-  (`--module` too), and the layer's report describes each site from it. It places nothing yet.
-- **X178c** `b9f8c05`: the pool check of `tests/run/abandon_cancel.a68` (`check-workers`: groups left before their join) no
-  longer misses now and then: at four workers the idle workers took the next round's future (they take the oldest
-  task) and the failing group's units were dropped unrun, so one run in five left no group. The program's user task
-  now naps behind every future, its failing unit naps before it fails, and the second unit of every pair copies a
-  row at its initiation, between the spawns: 26 to 45 groups left a run at four workers, 37 to 52 at 128, at least
-  one on a single processor. Its output is unchanged.
-- **X178b** `f1778fe`: the cost checks `simdcost` (in `check-simd`) and `readycost` (in `check-vec`) no longer fail beside a
-  validation's lanes. Their programs ran pinned to a fixed processor, which the lanes shared, and timed each case
-  apart from the loop it is measured against: a sum of one element read 1.86 of what it reads alone, an operation of
-  `ROWS` 20.66 elements of the loop for 15. Now they run where the tool runs, the cases of a call are timed in
-  rounds, each once a round beside the loop and the others, a ratio is formed within one run of the program, and the
-  check takes its median over five runs. Their bounds were measured again beside a validation and with the defects
-  they are for: `readycost`'s plain `plus1` 15.2 (the first form of X172d's offer 15.8 and more), `simdcost`'s row
-  variable of one element 1.6 (its copy at every call reads 2.4 now, under the old bound of 2.5).
-- **X178a** `45422bd`: the timing judge of separate compilation (`check-septime`) moves all the code through C: every routine
-  and thunk of the program's text by 16 bytes a step, behind the head of the text and every alignment of 32 or 64
-  bytes the C compiler made, the modules' code likewise, and it checks that every routine of the program has moved.
-  The 3.8 % by which `mapper` compiled whole ran faster through C with `--opt` (D107) was where its hottest code lay,
-  the same code whole and separately: the grid before moved the program's routine alone, and the thunk of the
-  parallel loop, which the C compiler puts in front of it, stayed at one place in each program. Now the eight
-  workloads through C are within 1.1 % either way, with `--opt` and without (`mapper` 0.998). Link-time optimisation
-  of the separately compiled objects was measured and is not taken: no workload ran faster than compiled whole, two
-  ran 2.9 and 3.6 % slower, and `pa68cc` took half again as long.
-- **X175a** `da101a2`: the IR listing (decision D109; `doc/ir.md`, "The listing"). `pa68c --ir-listing=FILE` writes the IR a
-  compilation compiles into FILE beside its text (after the optimiser with `--opt`; the wrappers hand the switch on),
-  `pa68ir --source` prints it: the dump of `pa68ir` line for line with every source line before the instructions made
-  from it, a line shown before marked `again`, a line of another routine's text that the optimiser put there marked
-  `from routine N`, and a line for every routine of the units before the program that the compilation needs. Nothing is
-  made or written without the switch, and nothing else of a compilation changes with it. A switch that carries its
-  value behind `=` and stands without it (`pa68c --cpu`) is refused as one that needs a value.
-  `tests/tools/listing-check.py` reads the rule a second time over the run tests and the compiler.
-- **X174** `00a20c0`: the reference interpreter and the interactive engine that an installation ships are the ones PA/68 builds
-  (stage 1, decision D108): they give back the storage a program no longer uses, where the bootstrap stage's keep all
-  they allocate (a benchmark run on the interpreter of the 0.4.0 package took the machine's memory). `make` builds
-  both, the stage-1 `pa68i` linked as a host of the JIT as stage 0's is; every stage-1 program asks for its stack as the
-  tools of the bootstrap stage do (its parser recurses on the machine stack); `make install` installs them, and
-  `check-shipped` runs the run tests, the corpora and the transcripts on them. Over 1087 programs the stage-1
-  interpreter takes 1.6 times stage 0's time (the median; four times on a long interpreted loop) and holds 82 MB where
-  stage 0's holds 308 (211 MB at most, where stage 0's took 11.8 GB). Its checked `+`, `-` and `*` wrap a result
-  beyond 64 bits themselves (its `LONG INT` has 128), so an overflow says what it says on the other engines.
+- **X183d** `7aaf555`: the stage-1 interpreter wraps a product to 64 bits by the rule
+- **X183c** `3a9bc4f`: an operation takes the checks of the input its text stands in
+- **X183b** `9951da0`: a LONG REAL divided by zero is a division by zero natively
+- **X183a** `3939399`: a failing assigning operator leaves its name as it was
+- **X182** `ff64dec`: listcost-check's time by the median of a round's ratio
+- **X181** `5743985`: SHORTEN of an integer beyond the shorter size on every engine
+- **X180** `4e5f73b`: lookupcost-check in rounds, medians of differences
+- **X179d** `19b05d4`: the lexer's reserved words by length and first letter
+- **X179c** `81630ab`: a hole's facts in its word, arguments in local rows
+- **X179b** `522531a`: the interpreter's registers by number, one subscript by itself
+- **X179a** `09ecb55`: the mode table handed on by its name
+- **X176c** `4bf422a`: the host's rates for the cost model (pa68devices --measure host)
+- **X176b** `2962267`: the CUDA backend of the layer of devices (V6 of 0.5.0)
+- **X176a** `8ea1006`: the OpenCL backend of the layer of devices (V5 of 0.5.0)
+- **X177a** `6506ceb`: the table of sites in its full form (VECSITES)
+- **X178c** `b9f8c05`: abandon_cancel's pool check made certain by its shape
+- **X178b** `f1778fe`: simdcost and readycost where the tool runs, in rounds
+- **X178a** `45422bd`: the timing judge of separate compilation moves all the code
+- **X175a** `da101a2`: the IR listing, pa68c --ir-listing=FILE and pa68ir --source
+- **X174** `00a20c0`: the interpreter and the session PA/68 builds ship
 
 ## 2026-12-01
 

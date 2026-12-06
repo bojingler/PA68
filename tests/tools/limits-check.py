@@ -11,10 +11,11 @@ adds up the memory a program has in use: the programs given with --watch run on 
 no limit of the system on their data, and each must come back as ended by the watcher at a small limit.
 The engines named with --exhaustion (those with the runtime: the compiled ones) must end such a program with the
 failure of the class `resource exhaustion` (manifest 10): status 71 and the failure on the standard error, not a
-fault or an abort. The programs given with --tasks recurse inside a parallel constituent or a task; they run on
+fault or an abort; --exhaustion-on NAME=FILE asks it of one engine for one program (X188: the reference interpreter's
+depth of calls ends a recursion so, an allocation only the data limit ends there). The programs given with --tasks recurse inside a parallel constituent or a task; they run on
 those engines only, with four workers and the small stack limit, and must end the same way.
 Usage: limits-check.py --engine NAME=COMMAND ... [--stack-mib N] [--data-gib N] [--watch FILE ... --watch-gib N]
-       [--exhaustion NAME,... [--tasks FILE ...]] [--timeout S] [--jobs N] FILE..."""
+       [--exhaustion NAME,... [--tasks FILE ...]] [--exhaustion-on NAME=FILE ...] [--timeout S] [--jobs N] FILE..."""
 import argparse, os, resource, shutil, sys, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
 import limited
@@ -32,9 +33,12 @@ def main():
     ap.add_argument("--watch-gib", type=float, default=2, help="the watcher's limit for those programs")
     ap.add_argument("--exhaustion", default="", help="NAME,...: the engines that must report the failure `resource exhaustion`")
     ap.add_argument("--tasks", action="append", default=[], help="a program that recurses without an end in a constituent or a task, for those engines")
+    ap.add_argument("--exhaustion-on", action="append", default=[], help="NAME=FILE: that engine must report the failure for that program (a FILE or a --tasks program)")
     ap.add_argument("files", nargs="+")
     a = ap.parse_args()
     reporting = set(filter(None, a.exhaustion.split(",")))
+    reporting_on = {tuple(x.split("=", 1)) for x in a.exhaustion_on}   # (engine, program)
+    def reports(name, path): return name in reporting or (name, path) in reporting_on
     limited.WATCH.quiet = True   # (the programs the watcher ends here are the ones that must be ended: the lines below say so)
     def limit(what, size):
         soft, hard = resource.getrlimit(what)
@@ -73,17 +77,17 @@ def main():
             return False, f"LIMITS FAIL {path} on {name}: no end after {a.timeout} s under a stack of {a.stack_mib} MiB and {a.data_gib} GiB of data"
         if p.returncode == "memory": return False, f"LIMITS FAIL {path} on {name}: ended by the watcher, not by itself: {p.stderr.strip().splitlines()[-1]}"
         if p.returncode == 0: return False, f"LIMITS FAIL {path} on {name}: ended with status 0"
-        if name in reporting:
+        if reports(name, path):
             if not exhausted(p, path): return False, f"LIMITS FAIL {path} on {name}: ended without the failure `resource exhaustion`: status {p.returncode}, {last_line(p)}"
             printed = os.path.splitext(path)[0] + ".out"   # (what the program prints before it fails, beside it)
             if os.path.exists(printed) and p.stdout != open(printed).read():
                 return False, f"LIMITS FAIL {path} on {name}: the failure `resource exhaustion`, but the standard output is {p.stdout!r}"
             return True, f"limits: {path} on {name}: the failure `resource exhaustion`, {took:.1f} s"
         return True, f"limits: {path} on {name}: ended by itself, status {p.returncode}, {took:.1f} s"
-    unknown = reporting - {spec.partition("=")[0] for spec in a.engine}
+    unknown = (reporting | {e for e, _ in reporting_on}) - {spec.partition("=")[0] for spec in a.engine}
     if unknown: sys.exit(f"limits-check: --exhaustion names no engine: {', '.join(sorted(unknown))}")
     jobs = ([(path, spec, "system") for path in a.files for spec in a.engine] + [(path, spec, "watch") for path in a.watch for spec in a.engine]
-            + [(path, spec, "tasks") for path in a.tasks for spec in a.engine if spec.partition("=")[0] in reporting])
+            + [(path, spec, "tasks") for path in a.tasks for spec in a.engine if reports(spec.partition("=")[0], path)])
     with ThreadPoolExecutor(max_workers=max(1, a.jobs)) as pool: results = list(pool.map(one, jobs))   # (in the order of the jobs)
     bad = 0
     for ok, line in results:

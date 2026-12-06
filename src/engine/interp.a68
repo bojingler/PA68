@@ -400,15 +400,29 @@ DEF
            (un > 0 | name OF units[un] | "?") + ":" + whole (line OF tt, 0) + ":" + whole (column OF tt, 0)
       FI;
     PROC hyphenated = (STRING s) STRING: BEGIN STRING r := s; FOR q FROM LWB r TO UPB r DO IF r[q] = " " THEN r[q] := "-" FI OD; r END;
+    COMMENT (X188) a task keeps its own segment of its path (its kind and position), and the whole path is made where a
+      message needs it, from the segments of its parents: made at every creation, a recursion through tasks held the
+      paths of every level, each as long as the level is deep (sixteen gigabytes before 50 000 levels) COMMENT
+    PROC task_path = (REF Task task) STRING:
+      BEGIN INT len := 0; REF Task t := task;
+            WHILE t ISNT REF Task (NIL) DO len +:= UPB path OF t - LWB path OF t + 1; t := parent OF t OD;
+            [1 : len] CHAR s; INT at := len; t := task;
+            WHILE t ISNT REF Task (NIL) DO
+              STRING p = path OF t; FOR q FROM UPB p BY -1 TO LWB p DO s[at] := p[q]; at -:= 1 OD; t := parent OF t
+            OD;
+            s
+      END;
     PROC fail = (REF Task task, STRING class, INT node, STRING message) VOID:
       IF state OF task /= ts_failed THEN
-        failure OF task := HEAP Failure := (class, node, path OF task, message, HEAP [1 : 0] INT);
+        failure OF task := HEAP Failure := (class, node, task_path (task), message, HEAP [1 : 0] INT);
         state OF task := ts_failed
       FI;
     PROC report = (REF Failure f) VOID:
-      BEGIN err (position (node OF f) + ": error F-" + hyphenated (class OF f) + ": " + message OF f + " in task " + path OF f + newline_char);
-            FOR q TO UPB trace OF f DO err (position ((trace OF f)[q]) + ": note: propagated through AWAIT" + newline_char) OD
-      END;
+      IF node OF f < 0 THEN   # (X188) the compiled engines' own line for the end of a stack: no position, no task #
+        err ("pa68: error F-" + hyphenated (class OF f) + ": " + message OF f + newline_char)
+      ELSE err (position (node OF f) + ": error F-" + hyphenated (class OF f) + ": " + message OF f + " in task " + path OF f + newline_char);
+           FOR q TO UPB trace OF f DO err (position ((trace OF f)[q]) + ": note: propagated through AWAIT" + newline_char) OD
+      FI;
     PROC status_of_class = (STRING class) INT: (class = "deadlock" | 72 |: class = "resource exhaustion" | 71 |: class = "implementation" | 70 | 1);
 
     COMMENT a bound or a subscript as an integer of the host.  Under the first compiler the host's integers have 32 bits
@@ -546,7 +560,8 @@ DEF
             (stack OF task)[depth OF task +:= 1] := (r, frame, f, regs, no_envs, 0, caller_instr)
       END;
     PROC new_task = (INT r, REF Frame link, REF [] Value args, REF Task parent, STRING path) REF Task:
-      BEGIN REF Task task = HEAP Task := (HEAP [1 : 8] Act, 0, ts_new, nil_cell, NIL, path, parent, r, args, 0, 0, nil_cell, 0, NIL, NIL, 0, FALSE);
+      BEGIN INT base = (parent IS REF Task (NIL) | 0 | base OF parent + depth OF parent);   # (X188: the creator's depth) #
+            REF Task task = HEAP Task := (HEAP [1 : 8] Act, 0, ts_new, nil_cell, NIL, path, parent, r, args, 0, 0, nil_cell, 0, NIL, NIL, 0, FALSE, base);
             REF Frame frame = new_frame (r, link);
             FOR i TO UPB args DO IF i <= UPB slots OF frame THEN (slots OF frame)[i] := args[i] FI OD;
             push_act (task, r, frame, 0); scope OF task := env OF frame; task
@@ -688,12 +703,12 @@ DEF
             FOR k FROM base + 1 TO nfibers DO
               REF Task f = fibers[k];
               IF state OF f = ts_blocked THEN
-                where +:= ((first IS REF Task (NIL)) | "" | ", ") + path OF f + " at " + position (node OF instrs[pc OF (stack OF f)[depth OF f]]);
+                where +:= ((first IS REF Task (NIL)) | "" | ", ") + task_path (f) + " at " + position (node OF instrs[pc OF (stack OF f)[depth OF f]]);
                 IF first IS REF Task (NIL) THEN first := f FI
               FI
             OD;
             REF Task owner = ((first IS REF Task (NIL)) | root | parent OF first);
-            failure OF root := HEAP Failure := ("deadlock", clause_node OF owner, path OF owner, "every constituent of the parallel clause is halted at DOWN (" + where + ")", HEAP [1 : 0] INT);
+            failure OF root := HEAP Failure := ("deadlock", clause_node OF owner, task_path (owner), "every constituent of the parallel clause is halted at DOWN (" + where + ")", HEAP [1 : 0] INT);
             state OF root := ts_failed
       END;
     COMMENT a jump has left the constituent f: the task that owns the target frame is the nearest one above f whose stack
@@ -1500,7 +1515,7 @@ DEF
       END;
     PROC op_spawn = (REF Task task, REF Act act, INT pc) VOID:
       BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
-            set_reg (act, pc, new_task (a, frame OF act, arguments (act, b, c), task, path OF task + "/DPAR@" + position (node OF in)))
+            set_reg (act, pc, new_task (a, frame OF act, arguments (act, b, c), task, "/DPAR@" + position (node OF in)))
       END;
     PROC op_dpar = (REF Task task, REF Act act, INT pc) VOID:
       BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
@@ -1518,7 +1533,7 @@ DEF
               WHILE x /= parent AND x > 0 DO x := parent OF routines[x]; up +:= 1 OD;
               REF [] Value args = arguments (act, b, c); INT sc := 0;
               FOR k TO UPB args DO INT s = scope_of (args[k]); IF s > sc THEN sc := s FI OD;
-              REF Task child = new_task (a, frame_up (act, up), args, task, path OF task + "/ASYNC@" + position (node OF in));
+              REF Task child = new_task (a, frame_up (act, up), args, task, "/ASYNC@" + position (node OF in));
               set_reg (act, pc, HEAP Future := (fs_pending, nil_cell, NIL, child, sc))
       END;
     PROC op_await = (REF Task task, REF Act act, INT pc) VOID:
@@ -1535,7 +1550,7 @@ DEF
               IF no_clause (task) THEN   # the clause starts: its constituents, behind every one there is #
                 REF [] REF Task children = HEAP [1 : b] REF Task;
                 FOR i TO b DO
-                  REF Task child = new_task (extra[a + i - 1], frame OF act, HEAP [1 : 0] Value, task, path OF task + "/PAR@" + position (node OF in) + "[" + whole (i, 0) + "]");
+                  REF Task child = new_task (extra[a + i - 1], frame OF act, HEAP [1 : 0] Value, task, "/PAR@" + position (node OF in) + "[" + whole (i, 0) + "]");
                   constituent OF child := TRUE; children[i] := child; add_fiber (child)
                 OD;
                 clause OF task := children; clause_node OF task := node OF in
@@ -1946,12 +1961,37 @@ DEF
       END;
 
     # ---- calls ---- #
+    COMMENT (X188) how deep the calls may go, counted along the chain of calls and creations (a task starts at its
+      creator's depth, `base`): the interpreter's activations lie on the heap, and an endless recursion took the
+      machine's memory.  Beyond the limit a call fails as the compiled engines fail at the end of
+      their stack (F-resource-exhaustion, status 71, no position; a constituent of a parallel clause has a stack of its
+      own there).  PA68_CALL_DEPTH sets the limit (a number above 0, at most max_int); the default lies far above the
+      deepest recursion of the tests, the corpora, the MC Test Set and the generated programs, and is reached at stage 0
+      before an endless recursion holds 16 GiB (build/validation/x188/depth/) COMMENT
+    INT call_depth = BEGIN STRING s = environment ("PA68_CALL_DEPTH"); INT v := 0; BOOL ok := UPB s >= LWB s;
+                           FOR q FROM LWB s TO UPB s WHILE ok DO
+                             INT d = ABS s[q] - ABS "0";
+                             IF d < 0 OR d > 9 THEN ok := FALSE
+                             ELIF v > (max_int - d) OVER 10 THEN v := max_int
+                             ELSE v := 10 * v + d
+                             FI
+                           OD;
+                           (ok AND v > 0 | v | 100000)
+                     END;
+    COMMENT the line follows the native engine at one worker, which runs every task on the stack of what created it: a
+      constituent of a PAR has a stack of its own, and so has every task made inside one, at any depth (the parents) COMMENT
+    PROC exhausted = (REF Task task) VOID:
+      BEGIN BOOL inside := FALSE; REF Task t := task;
+            WHILE (inside | FALSE | t ISNT REF Task (NIL)) DO inside := constituent OF t; t := parent OF t OD;
+            fail (task, "resource exhaustion", -1, (inside | "the stack of a parallel constituent is exhausted" | "the stack is exhausted"))
+      END;
     PROC call_value = (REF Task task, REF Act act, INT pc, Value f, REF [] Value args, INT node) VOID:
       CASE f IN
-        (REF Closure cl): BEGIN INT r = routine OF cl; REF Frame frame = frame_for (r, env OF cl);
-                                FOR i TO UPB args DO IF i <= UPB slots OF frame THEN (slots OF frame)[i] := args[i] FI OD;
-                                push_act (task, r, frame, pc)
-                          END,
+        (REF Closure cl): IF base OF task + depth OF task >= call_depth THEN exhausted (task)
+                          ELSE INT r = routine OF cl; REF Frame frame = frame_for (r, env OF cl);
+                               FOR i TO UPB args DO IF i <= UPB slots OF frame THEN (slots OF frame)[i] := args[i] FI OD;
+                               push_act (task, r, frame, pc)
+                          FI,
         (Undef u): fail (task, "undefined value", node, "calling an undefined routine")   # (a routine variable nobody assigned to: the compiled engines' failure) #
       OUT fail (task, "implementation", node, "calling a value that is not a routine")
       ESAC;
@@ -2003,7 +2043,7 @@ DEF
                    # the body is a chunk routine: control, the captures, then the iterations k to k, the step, no result storage #
                    REF [] Value args = HEAP [1 : ncap + 5] Value; args[1] := control; FOR i TO ncap DO args[i + 1] := caps[i] OD;
                    args[ncap + 2] := LENG k; args[ncap + 3] := LENG k; args[ncap + 4] := by; args[ncap + 5] := LENG 0;
-                   REF Task child = new_task (r, frame OF act, args, task, path OF task + "/DPAR FOR@" + position (node OF in) + "[" + whole (k, 0) + "]");
+                   REF Task child = new_task (r, frame OF act, args, task, "/DPAR FOR@" + position (node OF in) + "[" + whole (k, 0) + "]");
                    run_child (child);
                    IF stopped_with (task) THEN SKIP
                    ELIF state OF child = ts_failed THEN failed := TRUE; failure OF task := failure OF child; state OF task := ts_failed
@@ -2034,8 +2074,13 @@ DEF
           ELIF state OF fut = fs_value THEN set_reg (act, pc, copy_value (v OF result OF fut, current_env (act)))
           ELIF state OF fut = fs_failed THEN
             REF Failure f = failure OF fut;
-            REF [] INT tr = HEAP [1 : UPB trace OF f + 1] INT; FOR q TO UPB trace OF f DO tr[q] := (trace OF f)[q] OD; tr[UPB tr] := node;
-            failure OF task := HEAP Failure := (class OF f, node OF f, path OF f, message OF f, tr); state OF task := ts_failed
+            IF node OF f < 0 THEN   # (X188) the end of a stack: no path, no notes; passed on as it is (copied at every AWAIT of a
+                                      recursion through futures, its trace and path took gigabytes) #
+              failure OF task := f; state OF task := ts_failed
+            ELSE
+              REF [] INT tr = HEAP [1 : UPB trace OF f + 1] INT; FOR q TO UPB trace OF f DO tr[q] := (trace OF f)[q] OD; tr[UPB tr] := node;
+              failure OF task := HEAP Failure := (class OF f, node OF f, path OF f, message OF f, tr); state OF task := ts_failed
+            FI
           ELSE fail (task, "implementation", node, "awaiting a running future")
           FI
         END

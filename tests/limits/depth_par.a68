@@ -1,0 +1,9 @@
+COMMENT depth_par - a recursion two hundred calls deep inside a constituent of a parallel clause, for
+  tests/tools/calldepth-check.py: under PA68_CALL_DEPTH=150 the reference interpreter fails it with the compiled
+  engines' line for the end of a constituent's stack COMMENT
+BEGIN
+  PROC down = (INT n) INT: (n = 0 | 0 | 1 + down (n - 1));
+  INT deep := 0, flat := 0;
+  PAR (deep := down (200), flat := 2);
+  print ((whole (deep + flat, 0), newline))
+END

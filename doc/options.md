@@ -356,6 +356,7 @@ For the tools:
 |---|---|
 | `PA68_LIB` | directories, separated by colons, in which modules are looked for behind those of `-I` and `-L` |
 | `PA68_STACK_KB` | the stack a tool of the bootstrap stage asks for when it starts, and the wrappers before they start the compiler: 8 GiB of address space unless set (`doc/validation.md`) |
+| `PA68_CALL_DEPTH=N` | the reference interpreter (`pa68run`, the session `pa68i`): how deep calls may go, 100 000 unless set to a number above 0. It counts calls along the chain of calls and creations: a task (a unit of `DPAR`, a body of `DPAR FOR`, an `ASYNC` clause, a constituent of `PAR`) starts at its creator's depth. A call beyond it fails as the compiled engines fail at the end of their stack (`F-resource-exhaustion`, status 71, no position): "the stack of a parallel constituent is exhausted" where the task is a constituent of a `PAR` or was made inside one, at any depth, as the native engine at one worker says (it runs every task on the stack of what created it; with more workers the compiled engines may name the other stack), else "the stack is exhausted". Activations are not all small: a recursion whose every call holds a local row of a thousand integers takes 40 KB a call at stage 0 and 85 KB at stage 1, 8 GiB at the default, where a plain one takes a few hundred bytes |
 | `PA68_TOOL_WRAP` | a program through which the wrappers start the compiler (a memory checker, a backtrace handler) |
 
 For a compiled program when it runs (the interactive engine's compiled mode reads them too):

@@ -129,7 +129,7 @@ oper01  run                        692dfddbc979
 oper02  run                        e3b3bb93f728
 oper03  run                        aeb92a76e02f
 oper04  run                        7c707fc14ddc
-oper05  fail F-resource-exhaustion -             known: e1=skip e4=memory   # a recursion without an end; the first-stage reference engine fills the memory instead
+oper05  fail F-resource-exhaustion -             known: e4=memory   # a recursion without an end; the interactive engine fills the memory instead (the reference interpreter's depth of calls ends it, X188)
 oper06  refuse                     -             # two firmly related operators in one range (refused since MC14, RR 7.1.1)
 oper07  run                        9dadc1be50bd
 oper08  run                        3e4d32a4f9bd

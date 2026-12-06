@@ -498,6 +498,7 @@ All values are design targets to be replaced by measured limits before the first
 |---|---|---|
 | stack of the user task | operating-system limit (8 MiB default on Linux) | failure, class `resource exhaustion` |
 | stack of a `PAR` constituent, and of a worker that runs deterministic children and futures | 256 MiB, taken as it is used, with a guard of 1 MiB below it | failure, class `resource exhaustion` |
+| depth of the calls in the reference interpreter (whose activations lie on the heap), counted along the chain of calls and creations (a task starts at its creator's depth) | 100 000, `PA68_CALL_DEPTH`; a recursion with large activations takes more memory before it (85 KB a call at stage 1 with a local row of a thousand integers) | failure, class `resource exhaustion` (X188) |
 | heap | available virtual memory | failure, class `resource exhaustion` |
 | simultaneously existing logical tasks | 1 048 576 | failure, class `resource exhaustion` |
 | worker threads | 1 to number of processors, default number of processors | option, not a failure |
@@ -511,8 +512,11 @@ All values are design targets to be replaced by measured limits before the first
 As built (2026-11-12): a program compiled natively or through C, and one run by the interactive engine, ends an
 exhausted stack and memory the system refuses (to the program or to the runtime's own tables) with the failure
 `resource exhaustion` and status 71; for the stack the position is not reported, and what the program had written
-to its standard output is written first. The reference interpreter built by the bootstrap compiler runs on that
-compiler's runtime and ends such a program with an abort.
+to its standard output is written first. The reference interpreter ends a recursion deeper than its depth of calls
+with the same failure and line, at both stages (since 2026-12-05; before, an endless recursion ran until the memory
+was refused), the line chosen as the native engine at one worker chooses it (a task made inside a constituent of a
+`PAR`, at any depth, has the constituent's line); memory the system refuses to the one built by the bootstrap
+compiler ends it with that compiler's runtime's abort.
 
 As built (2026-11-18). The bounds of a row are any integers, as the Report has them (RR 2.1.3.4.b, c): a dimension
 whose upper bound is less than its lower one has no elements, however far apart the two lie, and the row is made

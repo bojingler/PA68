@@ -423,7 +423,8 @@ How the checks themselves behave (the rules a new check keeps, 2026-11-11):
   `tests/ffi/ends.a68` and `ends_far.a68` (rows of truth values that end at `max int`, lent by their names).
 - `make check-limits` runs a recursion without an end under a small stack and an allocation without an end under a
   small data limit, with one worker, on every engine: each must end by itself, and on the engines with the runtime
-  (the compiled ones and the interactive engine) with the failure `resource exhaustion`, status 71, after what the
+  (the compiled ones and the interactive engine), and for the recursions on the reference interpreter (its depth of
+  calls, X188), with the failure `resource exhaustion`, status 71, after what the
   program had printed and with the text that lies beside the program (`FILE.diag`). The same holds for a recursion
   inside a parallel constituent, whose failure names the constituent's stack, and inside the units of a `DPAR` with
   four workers (a constituent's stack and a worker's have a guard below them; the handler of the fault runs on a
