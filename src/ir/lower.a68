@@ -2815,6 +2815,10 @@ DEF
       session_fin := pending_decl /= 0 AND taken_decl /= 0 AND fin_decl /= 0;
       IF session_fin THEN routine_modes FI
     FI;
+    COMMENT (X188) behind an error of the front end nothing is lowered: what it left (a mode that is not well formed, a
+      declarer of 2 ** 28 rows behind a mistake) took the lowering through gigabytes, and nothing of what the lowering
+      makes there is used (the drivers end with the front end's diagnostics; the IR dump of a refused program is empty) COMMENT
+    IF NOT front_end_refused THEN
     FOR u TO UPB units DO
       INT root = root OF units[u];
       IF u = UPB units AND NOT linking THEN
@@ -2868,7 +2872,8 @@ DEF
       WHILE next_work < nwork DO next_work +:= 1; lower_routine (work[next_work]) OD
     OD;
     cur := 0;
-    WHILE next_work < nwork DO next_work +:= 1; lower_routine (work[next_work]) OD;
+    WHILE next_work < nwork DO next_work +:= 1; lower_routine (work[next_work]) OD
+    FI;
     COMMENT (M3) what other objects read: in a compilation for linking every slot of the packet's module routine (its
       places among them) and its postlude; in a compilation with external units what their objects use of the standard
       environment, from the interfaces' uses (routines rN, slots sR:S; the books are taken above) COMMENT

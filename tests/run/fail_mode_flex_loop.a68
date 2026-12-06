@@ -1,0 +1,8 @@
+COMMENT fail_mode_flex_loop - (X188) a mode that contains itself through a flexible row and a field: E-MODE-2 alone on
+  every engine.  Behind it the lowering collected the bounds of the variable's declarer down the mode's parts, two ways
+  at every level, for 21 s and 8.7 GB until an index ended the tool, and nothing was told COMMENT
+BEGIN
+  MODE Ma = STRUCT (Ma fa, FLEX [1 : 0] Ma fb);
+  Ma x;
+  print (("never", new_line))
+END

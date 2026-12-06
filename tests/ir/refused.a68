@@ -1,0 +1,8 @@
+COMMENT refused - (X188) the IR dump of a program the front end refuses is empty: nothing is lowered behind an error of the
+  front end (a mode that is not well formed, and a declarer of 2 ** 28 rows behind a mistake, took the lowering
+  through gigabytes), and nothing of it would be used COMMENT
+BEGIN
+  PROC twice = (INT a) INT: 2 * a;
+  INT wrong = "a";
+  print ((whole (twice (21), 0), new_line))
+END

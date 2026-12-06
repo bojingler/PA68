@@ -273,9 +273,9 @@ spec/foreign_interface.md section 10 lists the codes; a hole is `NEST C "symbol"
 
 Most of these are faults of the compiler: a program that draws one where the front end said nothing has met a
 defect, and the line is worth a report. `E-IR-6` is a refusal of what is not built (`E-IR-5` was one until it was
-built, and is retired). Behind an error of the front end the lowering says `E-IR-2`, `E-IR-7` and `E-IR-8` no more
-(they would be consequences); `E-IR-3` it still says there (`print (p (1 : 2))` draws `E-MODE-123` and then "cannot
-lower trimmer").
+built, and is retired). Behind an error of the front end nothing is lowered
+(X188; before, the lowering ran on with what the error left, and said `E-IR-3` behind `E-MODE-123` until X157): none
+of these is said there, and the dump of a refused program's IR is empty (`tests/ir/refused.a68`).
 
 | Code | Meaning | Said by | Shown by |
 |---|---|---|---|
