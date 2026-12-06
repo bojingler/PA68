@@ -7,6 +7,18 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-06
 
+- **0.5.0**: release `0.5.0` (`pa68_version` in `src/sysio/sysio.a68`): OpenCL's and CUDA's devices for `VEC` storage
+  (X176a to X176e), the scheduler of shared memory for one device, computations beyond the budget in pieces and one
+  computation divided with the host's workers (X177a to X177f, X177g the checks on the RTX 4090), the interpreter and
+  the session PA/68 builds in an installation (X174, D108), the IR listing (X175a, D109), what the stage-1 interpreter
+  costs (X179a to X179d), timing checks by rounds (X178a to X178c, X180, X182, X185, X191), `SHORTEN`, `ROUND` and
+  `ENTIER` at the ends (X181, X187), the checks of an operation and a failed input in a session (X183, X184), a case
+  clause's in part and D80 through modes (X186, D110), the front end's error paths and the reference interpreter's
+  depth of calls (X188), the pages `establish` gives (X150, D111), and the documents (X189, X190;
+  `THIRD-PARTY-NOTICES` names `pa68run` and `pa68i` as PA/68's own). The whole matrix (`make nightly`) passed on
+  23c60993 but for `check-septime`'s grid, a defect of the tool that X191 repairs (the step's C lines pass with it);
+  behind 23c60993 X191 and X177g change checks only. This commit changes the number and the documents only. Tagged
+  `v0.5.0`; the release on GitHub is prepared as a draft.
 - **X177g**: the checks on the machine's CUDA device (`make check-vec-device`, `doc/vec.md`, "Tests"):
   `devcost-check.py` holds the scheduler against the driver alone by the wall clock (a row moved by one prefetch, the
   operands and results of a map moved before their launches, a host-only row as on the heap), `coexec-check.py --cuda`
@@ -19,8 +31,8 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   16 bytes further on than the step: the nightly of 23c60993 failed the step's C lines with "the grid does not
   move" (X187's `ENTIER` and `ROUND` through C met it). With the repaired tool the C lines pass, 8 of 8 as fast
   with `--opt` and without.
-- **X190**: the roadmap's release item and its `VEC` item say what is open, not what was built.
-- **X177f**: co-execution (`doc/vec.md`, "Co-execution"): where the model says it pays, one computation is divided
+- **X190** `23c6099`: the roadmap's release item and its `VEC` item say what is open, not what was built.
+- **X177f** `90090d8`: co-execution (`doc/vec.md`, "Co-execution"): where the model says it pays, one computation is divided
   between a device and the host's idle workers, by the concept's closed form with the cost of calling helpers and the
   division's own cost (`rate.help_at`, `rate.split_lat`, which `pa68devices --measure host` now measures), cut at a
   granule of a map and at a node of a sum's tree, the rates of a class corrected by its last division. The host's part
@@ -29,7 +41,7 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   called. The bits and failures are the whole's; sched-check makes every division again from the model,
   `coexec-check.py` times it on the sim, `help_test.c` holds the pool to its contract, `claims-check.py` reads the
   claim's window and the layer's collections that are no cancellation points from the source.
-- **X150**: the sizes `establish` gives bound the book, as the Report has it (D111): a stream on the stand out channel
+- **X150** `2dce535`: the sizes `establish` gives bound the book, as the Report has it (D111): a stream on the stand out channel
   and a named book on the stand back channel have `p` pages of `l` lines (a named book's lines were not bounded
   either); writing behind page `p` calls `on physical file end`, `F-transput` without a routine; a size not above 0 is
   no bound (an extension). `check pos` is the Report's (RR 10.3.3.2.c): a good page with `newpage` by default, then

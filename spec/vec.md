@@ -12,7 +12,8 @@ engine, and the compiler numbers every vector generator of a unit as its *site* 
 5 to 8 say what the libraries of devices add; release 0.4.0 builds sections 5 and 6 with simulated devices (the
 collector's domains, the table of sites, attaching, the library's whole-row work offered to a device); release 0.5.0
 adds the backends of OpenCL and CUDA (X176a, X176b: sections 5 to 7 for their devices, CUDA's managed memory as D89's
-default); the scheduler of shared memory is to come (`ROADMAP.md`, the item of `VEC`).
+default), and the scheduler of shared memory for one device with computations beyond the budget in pieces and
+co-execution with the processor's idle workers (X177b to X177f, `doc/vec.md`).
 
 ### Reading conventions
 
@@ -186,7 +187,7 @@ a device reached through both counts once, the view that works kept (CUDA's wher
    operations of an extension library and the bodies of `DPAR FOR` that take its value in place, with their places
    against its loops, whether host code writes or reads it before or after them, and whether its name escapes where
    the compiler cannot follow it; reads are described beside writes, because a read moves storage as a write does.
-   The scheduler that decides by it comes with a later change of release 0.5.0.)
+   The scheduler of shared memory decides by it: X177b to X177d, `doc/vec.md`.)
 5. A compiler given `--vec` may place in the executable device code as text in a portable intermediate form (PTX,
    OpenCL C) for eligible work, compiled by the device's driver at run time. An executable compiled without it uses
    devices only for the work of extension libraries.

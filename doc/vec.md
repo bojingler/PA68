@@ -1,11 +1,11 @@
 # Vector storage and devices
 
 `VEC` is the third generator of PA/68 (`spec/vec.md`): it yields a name with the scope of a heap name and means what
-`HEAP` means. What a device adds changes time only. This document says what release 0.4.0 builds of it: the layer of
-devices, the simulated devices it is tested with, the tool `pa68devices`, and where a program's `VEC` storage lies. The
-collector's side (its domains) is in `doc/native.md`, "The collector's domains"; the table of sites the compiler writes
-for every vector generator in `doc/native.md`, "Vector generators and the table of sites". Release 0.5.0 attaches
-real devices: OpenCL's (X176a, "The OpenCL backend") and CUDA's (X176b, "The CUDA backend").
+`HEAP` means. What a device adds changes time only. This document says what release 0.5.0 builds of it: the layer of
+devices, the simulated devices it is tested with, OpenCL's and CUDA's devices ("The OpenCL backend", "The CUDA
+backend"), the tool `pa68devices`, where a program's `VEC` storage lies and how the scheduler of shared memory places
+it. The collector's side (its domains) is in `doc/native.md`, "The collector's domains"; the table of sites the
+compiler writes for every vector generator in `doc/native.md`, "Vector generators and the table of sites".
 
 ## What a program sees
 

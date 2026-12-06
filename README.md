@@ -14,7 +14,7 @@ implemented, construct by construct, is the conformance statement `spec/conforma
 
 ## Status
 
-Alpha, `0.4.0` (2026-12-01), self-hosting: the compiler is bootstrapped through GNU Algol 68 (`ga68`, part of GCC 17
+Alpha, `0.5.0` (2026-12-06), self-hosting: the compiler is bootstrapped through GNU Algol 68 (`ga68`, part of GCC 17
 and later); stage 0 is compiled by ga68, stage 1 by stage 0, and stage 1 reproduces itself natively and through C.
 What each release brought is in `CHANGELOG.md`; the stages to `1.0.0` and what closes each are in `ROADMAP.md`.
 

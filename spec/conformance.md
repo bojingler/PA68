@@ -39,7 +39,7 @@ and the whole check (`make check`) runs it on every change.
 | pragmats `PR PR`, `PRAGMAT PRAGMAT` | yes | four are read (`check`, `link`, `real exceptions`, `stop: revoke`; `doc/options.md`), any other is passed over and told by `W-pragmat` (manifest 4.4, D96; `tests/run/pragmat_unknown.a68`, X162) |
 | tags with blanks and underscores in them (`rec db query` is `recdbquery`) | yes | manifest 4.3 |
 | worthy characters, the cent sign and `⏨` | yes | an unworthy one is `E-LEX-100` |
-| UTF-8 sources; a malformed sequence refused (manifest 3.3) | yes | refused, status 3; the message is about what the decoder made of the bytes: an unworthy character (code 65533), or a string or a comment that is not closed where the decoder took the bytes behind a malformed one with it (`# \xff #`) |
+| UTF-8 sources; a malformed sequence refused (manifest 3.3) | partly | refused outside strings and comments, status 3 (`E-LEX-100`, an unworthy character, code 65533); in a comment taken; in a string the tools of the bootstrap stage report a string not closed (`E-LEX-101`) and the stage-1 tools an installation ships read U+FFFD (ROADMAP) |
 | string breaks `''`, `'n`, `'t`, `'r`, `'f`, `'(u0041)` | chosen | manifest 3.4; a wrong one is `E-LEX-105` |
 | Markdown units (`.a68.md`, D25) | chosen | the fenced blocks are the program (manifest 4.8; `tests/run/*.a68.md`) |
 
@@ -255,7 +255,8 @@ of section 11 (`oper05`, `simp06`, `smio10`, `stow08`).
 Writing this draft, a program was run for every row. Where the run and a document disagreed, the row says what the run
 does, and these are the disagreements, for the documents or the implementation to follow (ROADMAP):
 
-* a malformed UTF-8 sequence in a source is refused, but the decoder takes the bytes behind it with it, so the
-  message may be about a string or a comment that is not closed (manifest 3.3);
+* a malformed UTF-8 sequence in a source is refused only outside strings and comments: in a comment it is taken, in
+  a string the tools of the bootstrap stage report the string not closed and the stage-1 tools read U+FFFD
+  (manifest 3.3);
 * rows of seven dimensions run through C (manifest 12 says six);
 * (`E-MODE-1`, `E-EFF-8` and `F-loop-step` had no test in the repository: they have since X157.)

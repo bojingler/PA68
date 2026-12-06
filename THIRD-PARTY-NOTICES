@@ -20,10 +20,11 @@ share/pa68/lib/UNICODE-LICENSE.txt in an installation.
 ===============================================================================
 
 The tools of the bootstrap stage (bin/ of an installation or of a binary
-package) are compiled by GCC and contain, linked statically, GCC's run-time
-library for Algol 68 (libga68) and parts of libgcc. These libraries are
-licensed under the GNU General Public License, version 3, with the GCC Runtime
-Library Exception, version 3.1:
+package, all but pa68run and pa68i, which PA/68 builds itself) are compiled by
+GCC and contain, linked statically, GCC's run-time library for Algol 68
+(libga68) and parts of libgcc. These libraries are licensed under the GNU
+General Public License, version 3, with the GCC Runtime Library Exception,
+version 3.1:
 
     https://www.gnu.org/licenses/gcc-exception-3.1.html
 
@@ -46,10 +47,11 @@ those programs without any restriction coming from its use.
 ===============================================================================
 
 The system layer of the runtime is written in Rust. Its archive
-(lib/pa68/libpa68sys.a), the session tool pa68i, which links it, and every
-program that PA/68 compiles contain parts of Rust's standard library and of
-the crates it is built from. Whoever passes such a program on passes these
-parts on with it, and with them the notices of this section.
+(lib/pa68/libpa68sys.a), the tools pa68run and pa68i, which PA/68 builds and
+which link it, and every program that PA/68 compiles contain parts of Rust's
+standard library and of the crates it is built from. Whoever passes such a
+program on passes these parts on with it, and with them the notices of this
+section.
 
 Every part offers the MIT License, alone or as one of several licences, and
 PA/68 uses each under it. The MIT License asks that the copyright notice and
