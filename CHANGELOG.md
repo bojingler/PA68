@@ -7,6 +7,13 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-06
 
+- **X188e**: walks over modes have no fixed depth. Below 32 structures the lowering made no bounds for a row (`UPB` 0
+  for 4, and the test of D80 there was lost), below 64 the reference interpreter's slots of a generator's bounds moved
+  (`UPB` 10 for 4), and the compilers ended on an index where they spelt a mode deeper than 64 (on main too); the C
+  emitter's walk to the truth values of a structure lent to C stopped at 64. Rows and structures make no cycle of a
+  well-formed mode; the spelling, which follows references and procedures, keeps its path as the mark and lets it grow.
+  The System V classification of a structure classified its fields twice over: a chain of structures of one field took
+  the native compiler 2 ** n steps (24 levels 28 s; on main too).
 - **X188d**: a mode is spelled in 2000 characters at most (its parts behind them as `...`): a mode built of a mode twice
   over, 28 times (`tests/run/fail_deflex_wide.a68`), has 2 ** 28 parts, and the dumps of `pa68coerce` and `pa68ir` and a
   diagnostic that names it took 4 GB a second until a limit ended the tool; the parts of a structure are spelled while

@@ -1343,8 +1343,12 @@ DEF
            COMMENT the bound slots of a value follow its mode: two per dimension of a row, then its element's, those of
              a structure's fields in order; the declarer supplies actual bounds where it has them (through mode
              declarations too), a slot is 0 elsewhere (lower bound 1, upper bound 0).  Both engines read this layout. COMMENT
-           PROC collect = (INT dn, INT m, INT depth) VOID:
-             IF m > 0 AND depth < 64 THEN
+           COMMENT (X188) as deep as the modes go: a walk through mode declarations is marked (bounds_busy), one through the
+             mode table follows rows and structures, which no well-formed mode makes a cycle of (RR 7.4), and a mode
+             that is not well formed is not lowered (E-MODE-2, X188c).  A cut at 64 steps lost the bounds below 32
+             structures COMMENT
+           PROC collect = (INT dn, INT m) VOID:
+             IF m > 0 THEN
                INT cm = canonical (t, m); INT k = kind OF modes[cm]; INT dk = (dn = 0 | 0 | kind OF nodes[dn]);
                IF dk = nk_d_indicant THEN   # through its mode declaration, with that declarer #
                  INT md = (mode_of_node[dn] > 0 | decl OF modes[mode_of_node[dn]] | 0);
@@ -1359,9 +1363,9 @@ DEF
                      IF b = 0 THEN foreign_body := here FI
                    FI;
                    INT saved_md = bounds_md; bounds_md := md;
-                   bounds_busy[md] := TRUE; collect (first OF nodes[md], m, depth + 1); bounds_busy[md] := FALSE;
+                   bounds_busy[md] := TRUE; collect (first OF nodes[md], m); bounds_busy[md] := FALSE;
                    foreign_body := saved; bounds_md := saved_md
-                 ELSE collect (0, m, depth + 1)
+                 ELSE collect (0, m)
                  FI
                ELIF k = mk_row THEN
                  INT dims = count OF modes[cm]; INT elem := 0; INT nd := 0;
@@ -1378,20 +1382,20 @@ DEF
                    OD
                  FI;
                  TO dims - nd DO add_val (0); add_val (0) OD;
-                 collect (elem, child (t, cm, 1), depth + 1)
+                 collect (elem, child (t, cm, 1))
                ELIF is_bytes (t, cm) THEN   # the one field of L BYTES is [1 : L bytes width] CHAR (RR 10.2.2.h) #
                  add_val (emit (io_const, int_mode, 0, 0, 1, declarer)); add_val (emit (io_const, int_mode, 0, 0, bytes_width_of_size (bytes_size_of (t, cm)), declarer))
                ELIF k = mk_struct THEN
                  INT f := (dk = nk_d_struct | first OF nodes[dn] | 0);
                  FOR i TO count OF modes[cm] DO
                    INT fd = (f = 0 | 0 |: kind OF nodes[f] = nk_d_field | first OF nodes[f] | f);
-                   collect (fd, child (t, cm, i), depth + 1);
+                   collect (fd, child (t, cm, i));
                    IF f /= 0 THEN f := next OF nodes[f] FI
                  OD
                FI
              FI;
            INT saved_at = bounds_at; bounds_at := declarer;
-           collect (declarer, mode_of_node[declarer], 0);
+           collect (declarer, mode_of_node[declarer]);
            bounds_at := saved_at;
            first := nx + 1; FOR q TO nv DO VOID (push_extra (vals[q])) OD; count := nv;
            IF nv > 0 THEN bounds_first[declarer] := first; bounds_count[declarer] := nv FI

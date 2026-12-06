@@ -105,10 +105,13 @@ DEF
                    ELSE c := class_sse
                    FI;
                  PROC place = (INT fm, INT off) VOID:
-                   BEGIN INT fk = kind_of_mode (t, canonical (t, fm)); ArgClass fc = classify (t, fm); INT fs = c_size_of (t, fm);
+                   BEGIN INT fk = kind_of_mode (t, canonical (t, fm)); INT fs = c_size_of (t, fm);
+                         { (X188) a field's own class only where it is no structure or union: classified for every field
+                           and then field by field again, a chain of structures of one field took 2 ** n steps }
                          IF fk = mk_struct THEN FOR i TO arity (t, canonical (t, fm)) DO place (child (t, canonical (t, fm), i), off + field_offset (t, fm, i)) OD
                          ELIF fk = mk_union THEN FOR i TO arity (t, canonical (t, fm)) DO place (child (t, canonical (t, fm), i), off + union_payload (t, fm)) OD; merge ((off < 8 | c1 | c2), class_integer)
-                         ELSE IF off < 8 THEN merge (c1, c1 OF fc) ELSE merge (c2, c1 OF fc) FI;
+                         ELSE ArgClass fc = classify (t, fm);
+                              IF off < 8 THEN merge (c1, c1 OF fc) ELSE merge (c2, c1 OF fc) FI;
                               IF off + fs > 8 AND off < 8 THEN merge (c2, (c2 OF fc = class_none | c1 OF fc | c2 OF fc)) FI
                          FI
                    END;

@@ -1,0 +1,80 @@
+COMMENT bounds_deep - (X188) a mode seventy structures deep with a row at every level: every bound is elaborated where
+  the outermost mode is applied, on every engine.  Below 32 structures the lowering stopped looking (UPB 0 for 4),
+  below 64 the reference interpreter's slots moved (10 for 4), and the compilers ended on an index where they spelt
+  the mode (the review of X186c, its probe/deep32.a68) COMMENT
+BEGIN
+  INT width = 4;
+  MODE Deepb = STRUCT (Deepc next, [1 : width + 0] INT r);
+  MODE Deepc = STRUCT (Deepd next, [1 : width + 1] INT r);
+  MODE Deepd = STRUCT (Deepe next, [1 : width + 2] INT r);
+  MODE Deepe = STRUCT (Deepf next, [1 : width + 3] INT r);
+  MODE Deepf = STRUCT (Deepg next, [1 : width + 4] INT r);
+  MODE Deepg = STRUCT (Deeph next, [1 : width + 5] INT r);
+  MODE Deeph = STRUCT (Deepi next, [1 : width + 6] INT r);
+  MODE Deepi = STRUCT (Deepj next, [1 : width + 7] INT r);
+  MODE Deepj = STRUCT (Deepba next, [1 : width + 8] INT r);
+  MODE Deepba = STRUCT (Deepbb next, [1 : width + 9] INT r);
+  MODE Deepbb = STRUCT (Deepbc next, [1 : width + 10] INT r);
+  MODE Deepbc = STRUCT (Deepbd next, [1 : width + 11] INT r);
+  MODE Deepbd = STRUCT (Deepbe next, [1 : width + 12] INT r);
+  MODE Deepbe = STRUCT (Deepbf next, [1 : width + 13] INT r);
+  MODE Deepbf = STRUCT (Deepbg next, [1 : width + 14] INT r);
+  MODE Deepbg = STRUCT (Deepbh next, [1 : width + 15] INT r);
+  MODE Deepbh = STRUCT (Deepbi next, [1 : width + 16] INT r);
+  MODE Deepbi = STRUCT (Deepbj next, [1 : width + 17] INT r);
+  MODE Deepbj = STRUCT (Deepca next, [1 : width + 18] INT r);
+  MODE Deepca = STRUCT (Deepcb next, [1 : width + 19] INT r);
+  MODE Deepcb = STRUCT (Deepcc next, [1 : width + 20] INT r);
+  MODE Deepcc = STRUCT (Deepcd next, [1 : width + 21] INT r);
+  MODE Deepcd = STRUCT (Deepce next, [1 : width + 22] INT r);
+  MODE Deepce = STRUCT (Deepcf next, [1 : width + 23] INT r);
+  MODE Deepcf = STRUCT (Deepcg next, [1 : width + 24] INT r);
+  MODE Deepcg = STRUCT (Deepch next, [1 : width + 25] INT r);
+  MODE Deepch = STRUCT (Deepci next, [1 : width + 26] INT r);
+  MODE Deepci = STRUCT (Deepcj next, [1 : width + 27] INT r);
+  MODE Deepcj = STRUCT (Deepda next, [1 : width + 28] INT r);
+  MODE Deepda = STRUCT (Deepdb next, [1 : width + 29] INT r);
+  MODE Deepdb = STRUCT (Deepdc next, [1 : width + 30] INT r);
+  MODE Deepdc = STRUCT (Deepdd next, [1 : width + 31] INT r);
+  MODE Deepdd = STRUCT (Deepde next, [1 : width + 32] INT r);
+  MODE Deepde = STRUCT (Deepdf next, [1 : width + 33] INT r);
+  MODE Deepdf = STRUCT (Deepdg next, [1 : width + 34] INT r);
+  MODE Deepdg = STRUCT (Deepdh next, [1 : width + 35] INT r);
+  MODE Deepdh = STRUCT (Deepdi next, [1 : width + 36] INT r);
+  MODE Deepdi = STRUCT (Deepdj next, [1 : width + 37] INT r);
+  MODE Deepdj = STRUCT (Deepea next, [1 : width + 38] INT r);
+  MODE Deepea = STRUCT (Deepeb next, [1 : width + 39] INT r);
+  MODE Deepeb = STRUCT (Deepec next, [1 : width + 40] INT r);
+  MODE Deepec = STRUCT (Deeped next, [1 : width + 41] INT r);
+  MODE Deeped = STRUCT (Deepee next, [1 : width + 42] INT r);
+  MODE Deepee = STRUCT (Deepef next, [1 : width + 43] INT r);
+  MODE Deepef = STRUCT (Deepeg next, [1 : width + 44] INT r);
+  MODE Deepeg = STRUCT (Deepeh next, [1 : width + 45] INT r);
+  MODE Deepeh = STRUCT (Deepei next, [1 : width + 46] INT r);
+  MODE Deepei = STRUCT (Deepej next, [1 : width + 47] INT r);
+  MODE Deepej = STRUCT (Deepfa next, [1 : width + 48] INT r);
+  MODE Deepfa = STRUCT (Deepfb next, [1 : width + 49] INT r);
+  MODE Deepfb = STRUCT (Deepfc next, [1 : width + 50] INT r);
+  MODE Deepfc = STRUCT (Deepfd next, [1 : width + 51] INT r);
+  MODE Deepfd = STRUCT (Deepfe next, [1 : width + 52] INT r);
+  MODE Deepfe = STRUCT (Deepff next, [1 : width + 53] INT r);
+  MODE Deepff = STRUCT (Deepfg next, [1 : width + 54] INT r);
+  MODE Deepfg = STRUCT (Deepfh next, [1 : width + 55] INT r);
+  MODE Deepfh = STRUCT (Deepfi next, [1 : width + 56] INT r);
+  MODE Deepfi = STRUCT (Deepfj next, [1 : width + 57] INT r);
+  MODE Deepfj = STRUCT (Deepga next, [1 : width + 58] INT r);
+  MODE Deepga = STRUCT (Deepgb next, [1 : width + 59] INT r);
+  MODE Deepgb = STRUCT (Deepgc next, [1 : width + 60] INT r);
+  MODE Deepgc = STRUCT (Deepgd next, [1 : width + 61] INT r);
+  MODE Deepgd = STRUCT (Deepge next, [1 : width + 62] INT r);
+  MODE Deepge = STRUCT (Deepgf next, [1 : width + 63] INT r);
+  MODE Deepgf = STRUCT (Deepgg next, [1 : width + 64] INT r);
+  MODE Deepgg = STRUCT (Deepgh next, [1 : width + 65] INT r);
+  MODE Deepgh = STRUCT (Deepgi next, [1 : width + 66] INT r);
+  MODE Deepgi = STRUCT (Deepgj next, [1 : width + 67] INT r);
+  MODE Deepgj = STRUCT (Deepha next, [1 : width + 68] INT r);
+  MODE Deepha = STRUCT (Line next, [1 : width + 69] INT r);
+  MODE Line = [1 : width] CHAR;
+  Deepb d;
+  print ((whole (UPB (next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF d), 0), " ", whole (UPB (r OF d), 0), " ", whole (UPB (r OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF next OF d), 0), new_line))
+END

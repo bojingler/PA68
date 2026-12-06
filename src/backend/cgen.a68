@@ -190,13 +190,12 @@ DEF
             FOR i TO ni DO
               IF (op OF instrs[i] = io_lend_row | c OF instrs[i] = 1 | FALSE) THEN
                 STRING s := ""; INT n := 0;
-                PROC walk = (INT fm, INT base, INT depth) VOID:
-                  IF depth > 64 THEN SKIP
-                  ELIF kind_of_mode (t, canonical (t, fm)) = mk_bool THEN n +:= 1; s +:= ", " + whole (base, 0)
+                PROC walk = (INT fm, INT base) VOID:   # (X188: structures make no cycle of a well-formed mode; no cut at 64 levels) #
+                  IF kind_of_mode (t, canonical (t, fm)) = mk_bool THEN n +:= 1; s +:= ", " + whole (base, 0)
                   ELIF kind_of_mode (t, canonical (t, fm)) = mk_struct THEN
-                    INT cs = canonical (t, fm); FOR fi TO arity (t, cs) DO walk (child (t, cs, fi), base + field_offset (t, fm, fi), depth + 1) OD
+                    INT cs = canonical (t, fm); FOR fi TO arity (t, cs) DO walk (child (t, cs, fi), base + field_offset (t, fm, fi)) OD
                   FI;
-                walk (mode OF instrs[i], 0, 0);
+                walk (mode OF instrs[i], 0);
                 tab[i] := (n = 0 | "" | "(const int32_t[]){" + whole (n, 0) + s + "}")
               FI
             OD;

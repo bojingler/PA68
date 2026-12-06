@@ -191,12 +191,12 @@ DEF
     PROC is_flex = (INT m) BOOL: BEGIN INT cm = canonical_of (m); kind OF modes[cm] = mk_row AND flags OF modes[cm] = 1 END;
     PROC dims_of_mode = (INT m) INT: BEGIN INT cm = canonical_of (m); (kind OF modes[cm] = mk_row | count OF modes[cm] | 0) END;
     # the bound slots a generator carries for a mode: two per dimension of a row then its element's, a structure's fields in order #
-    PROC slots_of_mode = (INT m) INT: slots_of_mode_at (m, 0);
-    PROC slots_of_mode_at = (INT m, INT depth) INT:
+    COMMENT (X188) as deep as the mode goes: rows and structures make no cycle of a well-formed mode (RR 7.4), and the
+      lowering refuses one that is not; a cut at 64 levels moved every slot below it COMMENT
+    PROC slots_of_mode = (INT m) INT:
       BEGIN INT cm = canonical_of (m); INT k = kind OF modes[cm];
-            IF depth > 64 THEN 0
-            ELIF k = mk_row THEN 2 * count OF modes[cm] + slots_of_mode_at (child (t, cm, 1), depth + 1)
-            ELIF k = mk_struct THEN INT s := 0; FOR i TO count OF modes[cm] DO s +:= slots_of_mode_at (child (t, cm, i), depth + 1) OD; s
+            IF k = mk_row THEN 2 * count OF modes[cm] + slots_of_mode (child (t, cm, 1))
+            ELIF k = mk_struct THEN INT s := 0; FOR i TO count OF modes[cm] DO s +:= slots_of_mode (child (t, cm, i)) OD; s
             ELSE 0
             FI
       END;

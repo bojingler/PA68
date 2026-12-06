@@ -1,0 +1,88 @@
+COMMENT foreign_deep_truth - (X188) a row of structures seventy deep with a truth value at the bottom, lent whole to a C
+  function that writes 2 into every byte of it: the truth value is TRUE afterwards and NOT of it FALSE, on every
+  engine (`TF1`). The C emitter's walk to the truth values of an element that is lent stopped at 64 levels: below them
+  the byte stayed 2 COMMENT
+BEGIN
+  MODE Lvaa = STRUCT (BOOL b),
+       Lvab = STRUCT (Lvaa x),
+       Lvac = STRUCT (Lvab x),
+       Lvad = STRUCT (Lvac x),
+       Lvae = STRUCT (Lvad x),
+       Lvaf = STRUCT (Lvae x),
+       Lvag = STRUCT (Lvaf x),
+       Lvah = STRUCT (Lvag x),
+       Lvai = STRUCT (Lvah x),
+       Lvaj = STRUCT (Lvai x),
+       Lvak = STRUCT (Lvaj x),
+       Lval = STRUCT (Lvak x),
+       Lvam = STRUCT (Lval x),
+       Lvan = STRUCT (Lvam x),
+       Lvao = STRUCT (Lvan x),
+       Lvap = STRUCT (Lvao x),
+       Lvaq = STRUCT (Lvap x),
+       Lvar = STRUCT (Lvaq x),
+       Lvas = STRUCT (Lvar x),
+       Lvat = STRUCT (Lvas x),
+       Lvau = STRUCT (Lvat x),
+       Lvav = STRUCT (Lvau x),
+       Lvaw = STRUCT (Lvav x),
+       Lvax = STRUCT (Lvaw x),
+       Lvay = STRUCT (Lvax x),
+       Lvaz = STRUCT (Lvay x),
+       Lvba = STRUCT (Lvaz x),
+       Lvbb = STRUCT (Lvba x),
+       Lvbc = STRUCT (Lvbb x),
+       Lvbd = STRUCT (Lvbc x),
+       Lvbe = STRUCT (Lvbd x),
+       Lvbf = STRUCT (Lvbe x),
+       Lvbg = STRUCT (Lvbf x),
+       Lvbh = STRUCT (Lvbg x),
+       Lvbi = STRUCT (Lvbh x),
+       Lvbj = STRUCT (Lvbi x),
+       Lvbk = STRUCT (Lvbj x),
+       Lvbl = STRUCT (Lvbk x),
+       Lvbm = STRUCT (Lvbl x),
+       Lvbn = STRUCT (Lvbm x),
+       Lvbo = STRUCT (Lvbn x),
+       Lvbp = STRUCT (Lvbo x),
+       Lvbq = STRUCT (Lvbp x),
+       Lvbr = STRUCT (Lvbq x),
+       Lvbs = STRUCT (Lvbr x),
+       Lvbt = STRUCT (Lvbs x),
+       Lvbu = STRUCT (Lvbt x),
+       Lvbv = STRUCT (Lvbu x),
+       Lvbw = STRUCT (Lvbv x),
+       Lvbx = STRUCT (Lvbw x),
+       Lvby = STRUCT (Lvbx x),
+       Lvbz = STRUCT (Lvby x),
+       Lvca = STRUCT (Lvbz x),
+       Lvcb = STRUCT (Lvca x),
+       Lvcc = STRUCT (Lvcb x),
+       Lvcd = STRUCT (Lvcc x),
+       Lvce = STRUCT (Lvcd x),
+       Lvcf = STRUCT (Lvce x),
+       Lvcg = STRUCT (Lvcf x),
+       Lvch = STRUCT (Lvcg x),
+       Lvci = STRUCT (Lvch x),
+       Lvcj = STRUCT (Lvci x),
+       Lvck = STRUCT (Lvcj x),
+       Lvcl = STRUCT (Lvck x),
+       Lvcm = STRUCT (Lvcl x),
+       Lvcn = STRUCT (Lvcm x),
+       Lvco = STRUCT (Lvcn x),
+       Lvcp = STRUCT (Lvco x),
+       Lvcq = STRUCT (Lvcp x),
+       Lvcr = STRUCT (Lvcq x),
+       Lvcs = STRUCT (Lvcr x);
+  # void *memset (void *, int, size_t): the pointer it yields is left #
+  PROC (REF Lvcs, INT32, INT) VOID c_memset = NEST C "memset";
+  [1 : 2] Lvcs r;
+  c_memset (r[1], SHORT 2, 2);   # (an element of the row given: the whole row is lent, two bytes) #
+  BOOL t = b OF
+    x OF x OF x OF x OF x OF x OF x OF x OF x OF x OF x OF x OF x OF x OF
+    x OF x OF x OF x OF x OF x OF x OF x OF x OF x OF x OF x OF x OF x OF
+    x OF x OF x OF x OF x OF x OF x OF x OF x OF x OF x OF x OF x OF x OF
+    x OF x OF x OF x OF x OF x OF x OF x OF x OF x OF x OF x OF x OF x OF
+    x OF x OF x OF x OF x OF x OF x OF x OF x OF x OF x OF x OF x OF x OF r[2];
+  print (((t | "T" | "F"), (NOT t | "T" | "F"), whole (ABS t, 0), new_line))
+END

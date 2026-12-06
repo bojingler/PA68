@@ -1042,7 +1042,7 @@ DEF
   INT spell_room = 2000;
   PROC spell_with = (ModeTable t, PROC (INT) STRING symbol, INT mode) STRING:
   BEGIN REF FLEX [] ModeEntry modes = modes OF t; REF FLEX [] INT kids = kids OF t, kid_syms = kid_syms OF t;
-        [1 : 64] INT path; INT depth := 0; INT room := spell_room;
+        REF [] INT path := HEAP [1 : 64] INT; INT depth := 0; INT room := spell_room;   # (X188: the path grows; it was 64 entries) #
         PROC sizety = (INT size) STRING:
           (size = 100 | "WORD " |: size > 0 | "LONG " * size |: size < 0 | "SHORT " * (- size) | "");
         PROC sp = (INT m0) STRING:
@@ -1060,7 +1060,8 @@ DEF
                 ELIF k = mk_error THEN s := "?"
                 ELSE
                   parts := TRUE; room -:= 8;   # (X188: the words and marks of a mode made of parts) #
-                  IF depth < 64 THEN path[depth +:= 1] := m FI;
+                  IF depth = UPB path THEN REF [] INT more = HEAP [1 : 2 * depth] INT; FOR q TO depth DO more[q] := path[q] OD; path := more FI;
+                  path[depth +:= 1] := m;
                   INT f = first OF modes[m], n = count OF modes[m];
                   IF k = mk_ref THEN s := "REF " + sp (kids[f])
                   ELIF k = mk_fut THEN s := "FUT " + sp (kids[f])
