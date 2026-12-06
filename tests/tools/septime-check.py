@@ -56,11 +56,14 @@ def shift_c(asm, s, inner=(), r=0):
     its parallel loop, which the C compiler put in front of that routine, lay at one place in each program: the 3.8 % of
     D107 was where it lay).  So every alignment of 32 bytes is made one of 64, and behind every alignment of 64 bytes and
     the head of the section .text stand s bytes of no-operations (r more inside a function of inner, and r less behind
-    its end, so that what follows it is moved by s alone).  Only the code moves: the data's alignments are .align"""
+    its end, so that what follows it is moved by s alone).  (X191) A function's own alignment (`.p2align 4`) is made
+    one of 64 as well: no-operations behind a loop's alignment change the distances of the jumps across them, the
+    assembler encodes some of them longer, and the functions behind moved by 4 to 16 bytes more than s.  Only the
+    code moves: the data's alignments are .align"""
     out, here, head = [], False, True
     for line in asm.split("\n"):
         m = re.match(r"\t\.p2align (\d+)(?:,,\d+)?$", line)
-        if m and int(m.group(1)) >= 5:
+        if m and (int(m.group(1)) >= 5 or line == "\t.p2align 4"):   # (X191: a function's own alignment too)
             out.append("\t.p2align 6")
             if (s + (r if here else 0)) % 64: out.append(f"\t.nops {(s + (r if here else 0)) % 64}")
             continue

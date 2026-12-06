@@ -7,6 +7,12 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-06
 
+- **X191**: `check-septime`'s grid through C moves a function exactly by its step: a function's own alignment
+  (`.p2align 4`) is made one of 64 as a loop's of 32 is. The no-operations behind a loop's alignment changed the
+  distances of jumps across them, the assembler encoded some of them longer, and the functions behind stood 4 to
+  16 bytes further on than the step: the nightly of 23c60993 failed the step's C lines with "the grid does not
+  move" (X187's `ENTIER` and `ROUND` through C met it). With the repaired tool the C lines pass, 8 of 8 as fast
+  with `--opt` and without.
 - **X190**: the roadmap's release item and its `VEC` item say what is open, not what was built.
 - **X177f**: co-execution (`doc/vec.md`, "Co-execution"): where the model says it pays, one computation is divided
   between a device and the host's idle workers, by the concept's closed form with the cost of calling helpers and the
