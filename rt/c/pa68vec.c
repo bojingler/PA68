@@ -1595,7 +1595,8 @@ static void report(void) {
     if (backend_of[i]->report) backend_of[i]->report(d, say);
   }
   /* (X172d) the word native code asks before a C function: the granules that lie on a device, which the backends' own
-     counts above add up to (tests/tools/devices-check.py holds the two together) */
+     counts above add up to (tests/tools/devices-check.py and vec-check.py hold the two together); (X195) read at the
+     moment of the counts: the sim's report has let what was queued run (its moves home would land between the two) */
   snprintf(b, sizeof b, "pa68 vec: granules that lie on a device (the word asked before a C function): %d", (int)atomic_load(&pa_vec_away)); say(b);
   if (!pa_vec_on) say("pa68 vec: no device is used (none was attached, or every one was set aside): VEC is HEAP");
   else if (!atomic_load(&adopted)) say("pa68 vec: not adopted: no vector generator ran while the devices were attached");

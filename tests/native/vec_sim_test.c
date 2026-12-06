@@ -14,7 +14,9 @@
    5. (X172d) the word pa_vec_away: it counts what lies on the device through moves there and home, faults, discards,
       memory that lies on the device when it is mapped and arenas given back; the entry `home` brings every granule
       home; and under threads that fault on the granules the device's thread moves to it again and again, every move
-      is counted once (what went to the device came home by a move, by a fault, or lies there still).
+      is counted once (what went to the device came home by a move, by a fault, or lies there still); (X195) the report
+      counts the granules on the device once what was queued before it has run, so that the word the layer reads behind
+      it is of the same moment (moves home queued and slow: the count is the word's after they have run).
    6. (X177b) the model the scheduler is judged by: its own memory, the moves' costs, the two engines, read copies and
       mapped reads, the entry `where` (part_model).
    Run by `make check-vec`. */
@@ -206,6 +208,8 @@ static void part_residency(void) {
 
 /* (X172d) the word, against the backend's own scan of where each granule lies */
 static int on_device(pa_vec_device *d) { return read_count(d, "granules on the device "); }
+static volatile int counted_late;   /* (X195) the report's count, asked in a thread of its own */
+static void *report_late(void *arg) { counted_late = on_device((pa_vec_device *)arg); return NULL; }
 static unsigned char *volatile racing;   /* the threads' granules (two of them), 0 when they are to stop */
 static _Atomic int stop_racing;
 static void *racer(void *arg) {
@@ -260,7 +264,59 @@ static void part_word(void) {
         in, out, faults, left, (int)pa_vec_away);
   CHECK(faults > 100, "the threads met the granules on the device: %d faults", faults);
   pa_vec_sim_backend.shared_unmap(&d[0], c, 1 << 20); pa_vec_sim_backend.detach(&d[0]);
-  printf("vec_sim_test: the word: moves, faults, home, discards, resident memory and arenas given back counted; under threads %d moves to the device, each counted once\n", in);
+  /* (X195) the report and the word at one moment: four granules on a device that sleeps its modelled time, their four moves
+     home queued (a granule 65 ms home) and not waited for; the report's count is the word's once the moves have run (the
+     report before X195 counted the four while they were queued, the word said 0 behind them) */
+  found = 0; pa_vec_sim_backend.attach(record("slowhome.rec", "pa68 device record 1\n[device]\nmemory.kinds = M2\nmemory.total = 64M\nsim.sleep = yes\n"
+                                              "shared.move_in_bw = 1e12\nshared.move_out_bw = 1e6\n"), d, 1, &found);
+  unsigned char *e = pa_vec_sim_backend.shared_map(&d[0], 1 << 20);
+  CHECK(e != NULL, "an arena"); if (!e) return;
+  pa_vec_sim_backend.prefetch(&d[0], e, 4 << 16, 1); pa_vec_sim_backend.wait(&d[0], 10, NULL);
+  CHECK(pa_vec_away == 4, "four granules on the device: %d away", (int)pa_vec_away);
+  pa_vec_sim_backend.prefetch(&d[0], e, 4 << 16, 0);   /* (queued: the device's thread sleeps a quarter of a second before they are home) */
+  int counted = on_device(&d[0]);
+  pa_vec_sim_backend.wait(&d[0], 10, NULL);
+  CHECK(counted == (int)pa_vec_away && pa_vec_away == 0, "the report counts what the word says once the queue has run: %d on the device, %d away",
+        counted, (int)pa_vec_away);
+  pa_vec_sim_backend.shared_unmap(&d[0], e, 1 << 20); pa_vec_sim_backend.detach(&d[0]);
+  /* (X195) the report does not wait behind a launch that does not end (sim.late): a slow move home, then such a launch,
+     are queued; the report, asked while the move runs, ends once the move has (the device's thread is then held by the
+     launch, and nothing behind it runs before the detach) and counts the granule home; it is asked in a thread of its
+     own and given five seconds */
+  found = 0; pa_vec_sim_backend.attach(record("slowlate.rec", "pa68 device record 1\n[device]\nmemory.kinds = M2\nmemory.total = 64M\nsim.sleep = yes\n"
+                                              "shared.move_in_bw = 1e12\nshared.move_out_bw = 1e6\nsim.late = 1\n"), d, 1, &found);
+  unsigned char *f = pa_vec_sim_backend.shared_map(&d[0], 1 << 20);
+  CHECK(f != NULL, "an arena"); if (!f) return;
+  pa_vec_sim_backend.prefetch(&d[0], f, 1 << 16, 1); pa_vec_sim_backend.wait(&d[0], 10, NULL);
+  pa_vec_sim_backend.prefetch(&d[0], f, 1 << 16, 0);
+  pa_vec_launch late = { .skeleton = PA_VEC_MAP1, .kind = PA_VEC_REAL, .op = 11, .checks = 0, .a = (double *)(f + (2 << 16)),
+                         .r = (double *)(f + (3 << 16)), .from = 0, .to = 8, .failed = -1 };
+  CHECK(pa_vec_sim_backend.launch(&d[0], &late) == PA_VEC_OK, "a launch that does not end, queued");
+  pthread_t rt; counted_late = -1; pthread_create(&rt, NULL, report_late, &d[0]);
+  struct timespec limit; clock_gettime(CLOCK_REALTIME, &limit); limit.tv_sec += 5;
+  int joined = pthread_timedjoin_np(rt, NULL, &limit) == 0;
+  CHECK(joined, "the report ends behind a launch that does not end (it waited five seconds)");
+  pa_vec_sim_backend.detach(&d[0]);   /* (ends the launch: a report still waiting ends with it) */
+  if (!joined) pthread_join(rt, NULL);
+  CHECK(!joined || (counted_late == 0 && pa_vec_away == 0), "the report counts the granule home behind the move: %d on the device, %d away",
+        counted_late, (int)pa_vec_away);
+  pa_vec_sim_backend.shared_unmap(&d[0], f, 1 << 20);
+  /* (X195) such a launch alone, queued and asked for the report at once: most runs find it at the head of the queue not
+     yet taken (the device's thread is still waking), and the report does not wait for it there either */
+  found = 0; pa_vec_sim_backend.attach(record("onlylate.rec", "pa68 device record 1\n[device]\nmemory.kinds = M2\nmemory.total = 64M\nsim.late = 1\n"), d, 1, &found);
+  unsigned char *g = pa_vec_sim_backend.shared_map(&d[0], 1 << 20);
+  CHECK(g != NULL, "an arena"); if (!g) return;
+  pa_vec_launch alone = { .skeleton = PA_VEC_MAP1, .kind = PA_VEC_REAL, .op = 11, .checks = 0, .a = (double *)g, .r = (double *)(g + (1 << 16)),
+                          .from = 0, .to = 8, .failed = -1 };
+  CHECK(pa_vec_sim_backend.launch(&d[0], &alone) == PA_VEC_OK, "a launch that does not end, queued alone");
+  counted_late = -1; pthread_create(&rt, NULL, report_late, &d[0]);
+  clock_gettime(CLOCK_REALTIME, &limit); limit.tv_sec += 5;
+  joined = pthread_timedjoin_np(rt, NULL, &limit) == 0;
+  CHECK(joined && counted_late == 0, "the report ends with such a launch queued: %s, %d on the device", joined ? "ended" : "it waited five seconds", counted_late);
+  pa_vec_sim_backend.detach(&d[0]);
+  if (!joined) pthread_join(rt, NULL);
+  pa_vec_sim_backend.shared_unmap(&d[0], g, 1 << 20);
+  printf("vec_sim_test: the word: moves, faults, home, discards, resident memory and arenas given back counted; under threads %d moves to the device, each counted once; the report counts behind what was queued, not behind a launch that does not end\n", in);
 }
 
 /* (X177b) 6. the model the scheduler is judged by: its own memory (memory.total) with the least recently touched granule sent

@@ -7,6 +7,11 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-06
 
+- **X195**: the verbose report of the `VEC` layer reads its two counts at one moment: the sim's report lets what was
+  queued run before it counts the granules on its device, so that a move home still in flight at the program's end no
+  longer lands between that count and the word `pa_vec_away` the layer reads behind it (a repository validation saw 197
+  by the word and 199 by the devices once). The counts themselves were right; `vec_sim_test` holds the report to the
+  word with four slow moves home queued.
 - **X193**: `pa68crun` removes the program's object as well. Since M3c `pa68cc` keeps a program's object beside it
   (for a later link alone), and `pa68crun` removed only the program and its C text: every run left
   `pa68crun.XXXXXX.o`, about 2 MB, in `TMPDIR` or `/tmp` (in 0.3.0 to 0.5.0). `make check-options` runs every run

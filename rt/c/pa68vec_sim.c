@@ -90,6 +90,8 @@ typedef struct {
   _Atomic int64_t thrash_bytes, mapped_bytes;
   sim_arena arenas[SIM_ARENAS]; _Atomic int narenas;
   pthread_t thread; int started; pthread_mutex_t mu; pthread_cond_t cv, idle; sim_job *head, *tail; int busy, stop;
+  int late_held;                /* (X195) the device's thread is held by a launch that does not end (sim.late): nothing runs behind it
+                                   until the detach or a loss ends it */
 } sim_dev;
 static sim_dev sims[SIM_DEVICES];
 static _Atomic int top;         /* the slots ever used: arena_at looks no further */
@@ -599,7 +601,9 @@ static void *sim_thread(void *arg) {
     if (j->kind == 4 || j->kind == 5) __atomic_store_n(&j->l->state, 1, __ATOMIC_RELEASE);   /* (X172d) running */
     if (j->kind == 5) {   /* (X172d) sim.late: it ends with the device's thread, having done nothing; (the review of X177b+c, F4) a loss
                              asked for ends it unended: its wait sees the loss */
+      s->late_held = 1;   /* (X195: the report does not wait behind it; set under the lock the job was taken under) */
       while (!s->stop && !atomic_load(&s->lose_asked)) pthread_cond_wait(&s->cv, &s->mu);
+      s->late_held = 0;
       if (s->stop) __atomic_store_n(&j->l->state, 2, __ATOMIC_RELEASE);
       free(j); s->busy = 0; pthread_cond_broadcast(&s->idle); continue;
     }
@@ -767,6 +771,18 @@ static void sim_detach(pa_vec_device *d) {
 }
 static void sim_report(pa_vec_device *d, void (*say)(const char *line)) {
   sim_dev *s = sim_of(d); char b[400];
+  /* (X195) what was queued has run before anything is counted: the layer reads the word pa_vec_away behind this report,
+     and a move home still queued (the moves home of a computation cut into pieces are not waited for) would land between
+     the two reads and make them two moments.  Only the sim waits, and only here (the verbose report alone calls a
+     backend's report); a launch that does not end (sim.late) is not waited for: its thread runs nothing until the detach.
+     The thread keeps the lock from the end of one job to the start of the next and broadcasts at every job's end, so the
+     report finds it idle, running a job, held by a launch that does not end, or idle with such a launch at the head of the
+     queue (behind which nothing runs either): it waits in the second state only */
+  if (s->started) {
+    pthread_mutex_lock(&s->mu);
+    while (!s->late_held && (s->busy || (s->head && s->head->kind != 5))) pthread_cond_wait(&s->idle, &s->mu);
+    pthread_mutex_unlock(&s->mu);
+  }
   snprintf(b, sizeof b, "pa68 vec:   sim: shared arenas mapped %ld, given back %ld, %lld bytes mapped; fills %ld, discards %ld",
            atomic_load(&s->maps), atomic_load(&s->unmaps), (long long)s->mapped, atomic_load(&s->fills), atomic_load(&s->discards)); say(b);
   long away = 0; int n = atomic_load(&s->narenas);   /* the granules that lie on the device now (the end of the run) */

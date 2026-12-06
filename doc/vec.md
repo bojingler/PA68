@@ -839,7 +839,11 @@ program's (it encodes and copies into buffers of its own, where a fault brings a
 through C has no shared memory. What the sim still cannot model: a C function given storage while another thread's
 computation moves it to a device (the order of the two is the threads' own). A granule changes where it lies by one
 rule (`shift`: a mark while its pages are protected or opened), so that its state and its protection agree and no move
-is counted twice.
+is counted twice. The report (`PA68_VEC_VERBOSE`) is made at the program's end while the devices are attached, and the
+sim's device thread may still be running what was queued (the moves home of a computation cut into pieces are not
+waited for): the sim's report lets the queue run before it counts, so that its count and the word the layer reads behind
+it are of one moment (a launch that does not end, `sim.late`, is not waited for: nothing runs behind it). Only the sim
+waits there, and only for the report.
 
 Its verification (run by `pa68devices` in a child of the program) finds by trying what the device does: a buffer and
 copies there and back, an arena moved to the device and read back, whether fresh shared memory is zero, and its
