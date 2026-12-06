@@ -1082,6 +1082,15 @@ check-start: runtime $(S0)/pa68run
 # there; nothing of the build or the tree opened (tests/tools/install-check.py; its scratch lies outside both)
 check-install: stage0 runtime $(addprefix $(S1)/,$(SHIPPED_S1))
 > python3 tests/tools/install-check.py --build $(O) --make $(MAKE) --programs "$(PROGRAMS)" --shipped "$(SHIPPED_S1)"
+# (X194) the library where it is named through links: compiled through a link to the build's library, found with -I,
+# PA68_LIB and in a session through one, in the build reached through a link, beside a prelude given through a link,
+# under a name that is no UTF-8; a module outside it that applies a kernel refused through a link, through a path that
+# begins with the library's directory, in a session among links named like its inputs, and through a link swapped when
+# its text is closed (tests/native/swaplink.c); both stages' HOSTTEXT
+> $(CC) -std=gnu11 -O1 $(PA68_ARCH) -shared -fPIC tests/native/swaplink.c -o $(RT)/libswaplink.so
+> python3 tests/tools/liblink-check.py --build $(O) --stage1 $(S1) --shim $(RT)/libswaplink.so
+# (X194) how the bootstrap stage decides it over bytes (wholefile.c), every block of the C library filled
+> rm -rf $(S0)/library_test.d && mkdir -p $(S0)/library_test.d && $(CC) $(PA68_CFLAGS) tests/native/library_test.c $(S0)/wholefile.o -o $(S0)/library_test && $(S0)/library_test $(S0)/library_test.d
 check-limits: stage0 runtime $(addprefix $(S1)/,$(SHIPPED_S1))
 > python3 tests/tools/limited.py --self-test
 # (X137) the matrix ends a step with its whole group at its limit (the nightly once left a checker running)

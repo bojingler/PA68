@@ -48,7 +48,11 @@ BEGIN
   FI;
   [] STRING preludes = given_units (options); [] BOOL standard_units = given_standard (options);   { (X134) the standard environment first where none is given }
   INT np = UPB preludes;
-  [1 : np] STRING prelude_texts; FOR q TO np DO prelude_texts[q] := read_or_die (preludes[q], 2) OD;
+  { (X194) the files of the standard environment name the library before any unit is read; a prelude is the library's
+    where the reader says its file is, the inputs never are (they are read from no file) }
+  FOR q TO np DO IF standard_units[q] THEN note_library_beside (preludes[q]) FI OD;
+  [1 : np] STRING prelude_texts; [1 : np] BOOL prelude_library;
+  FOR q TO np DO prelude_texts[q] := read_unit_or_die (preludes[q], 2, prelude_library[q]) OD;
 
   { ---- the session: the inputs that stay as module texts, the frames their modules left ---- }
   { (X184) an input stays when it is accepted (it ran to its end), or as a dropped unit when it did not run to its end (it
@@ -165,6 +169,7 @@ BEGIN
     "MODULE Session" + whole (n, 0) + " = DEF" + newline_char + "print ((" + newline_char + body + newline_char + ", newline));" + newline_char + "SKIP" + newline_char + "FED" + newline_char;
   { the program unit: trivial (in the dialect of the options: the last unit takes them), or the FILE }
   STRING program_text := (regime OF options = regime_supper | "begin skip end" | "BEGIN SKIP END") + newline_char, program_name := session_program;   { (the name says which it is: a session elaborates every module when it first appears, a program by its access clauses; a FILE gives its own name below) }
+  BOOL program_library := FALSE;   { (X194) the program read from a file of the library (a FILE given), never a session's }
 
   { ---- reading an input: lines until the brackets balance and no comment, pragmat or format text is open ---- }
   { (X184) an input is lexed as the compilation lexes it: a unit before the program is PA/68 text, whatever the dialect
@@ -237,6 +242,7 @@ BEGIN
     BEGIN BOOL with_candidate = candidate /= ""; INT ns = UPB session_texts; INT n = np + ns + (with_candidate | 2 | 1);
           [1 : n] STRING names, texts; [1 : n] INT deltas; FOR q TO n DO deltas[q] := 0 OD;
           [1 : n] BOOL std_flags; FOR q TO n DO std_flags[q] := (q <= np | standard_units[q] | FALSE) OD;
+          [1 : n] BOOL libs; FOR q TO n DO libs[q] := (q <= np | prelude_library[q] |: q = n | program_library | FALSE) OD;
           FOR q TO np DO names[q] := preludes[q]; texts[q] := prelude_texts[q] OD;
           { an input that was kept is kept as its module text, which begins on line 2: its lines are the user's in every
             later compilation too (the interpreting session, which lowers the whole session for every input, positioned a
@@ -248,7 +254,7 @@ BEGIN
           names[n] := program_name; texts[n] := program_text;
           interface_sources := TRUE;   { (M3) an interface stands for the source it holds }
           dropped_given := dropped;
-          Program p = link_texts (names, texts, std_flags, np, options, deltas, 2);   { the modules accessed are looked for (X22) }
+          Program p = link_texts (names, texts, std_flags, libs, np, options, deltas, 2);   { the modules accessed are looked for (X22) }
           dropped_given := HEAP [1 : 0] BOOL;
           ModeTable t = build_modes (p);
           IdentResult id = identify (p, t);
@@ -431,7 +437,7 @@ BEGIN
           status
     END;
   IF file /= "" THEN   { the file as the program unit: a program run on the engine }
-    not_a_text (file, ""); program_text := read_or_die (file, 2); not_a_text (file, program_text); program_name := file;
+    not_a_text (file, ""); program_text := read_unit_or_die (file, 2, program_library); not_a_text (file, program_text); program_name := file;
     Compiled whole = compile ("", 0, every_diagnostic);
     [1 : UPB program_args + 1] STRING argv; argv[1] := file; argv[2 : UPB program_args + 1] := program_args;
     # (a program that does not compile ends with status 3, as on the other engines: it was 1 here until a test with a

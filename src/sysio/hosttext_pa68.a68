@@ -120,8 +120,8 @@ DEF
           found
     END;
 
-  PROC (REF [] INT8) INT32 c_unlink = NEST C "unlink";
-  PUB PROC remove_file = (STRING path) BOOL:
+  # (X194) a name as the C library takes it: its bytes in UTF-8 with a null byte behind them #
+  PROC c_name = (STRING path) REF [] INT8:
     BEGIN REF [] INT8 bytes = HEAP [1 : 4 * ELEMS path + 1] INT8; INT n := 0;
           PROC byte = (INT b) VOID: bytes[n +:= 1] := SHORTEN SHORTEN SHORTEN (b > 127 | b - 256 | b);
           FOR i FROM LWB path TO UPB path DO
@@ -133,7 +133,79 @@ DEF
             FI
           OD;
           byte (0);
+          bytes
+    END;
+  PROC (REF [] INT8) INT32 c_unlink = NEST C "unlink";
+  PUB PROC remove_file = (STRING path) BOOL:
+    BEGIN REF [] INT8 bytes = c_name (path);
           c_unlink (bytes) = SHORTEN 0
+    END;
+
+  COMMENT (X194) The library: the directory lib beside the directory of a file of the standard environment, and whether a
+    file lies in it, both by the descriptor the file is open on (as wholefile.c answers for the bootstrap variant).  A
+    file is named by the path the kernel has for it while it is open (readlink of /proc/self/fd/N: links resolved), the
+    directory lib as realpath names it where it can (lib may be a link; realpath writes into a row of PATH_MAX, 4096,
+    bytes) and else by that path with lib behind it; names are rows of bytes and compared so, never decoded.  A
+    descriptor whose file the kernel names by no path (a pipe) notes nothing and lies in no library. COMMENT
+  INT8 slash = SHORTEN SHORTEN SHORTEN 47, null_byte = SHORTEN SHORTEN SHORTEN 0;
+  PROC (REF INT8, REF INT8) FOREIGN c_realpath = NEST C "realpath";
+  REF [] REF [] INT8 libraries := HEAP [1 : 4] REF [] INT8; INT nlibraries := 0;
+  # the path the kernel has for the file open on fd, its bytes; none where it names the file by no path #
+  PROC path_of = (INT fd) [] INT8:
+    BEGIN REF [] INT8 name = c_name ("/proc/self/fd/" + whole (fd, 0));
+          INT cap := 256, got := -1; REF [] INT8 buf := HEAP [1 : 0] INT8;
+          WHILE got < 0 DO
+            buf := HEAP [1 : cap] INT8;
+            INT n = c_readlink (name[1], buf[1], cap);
+            IF n < 0 THEN got := 0
+            ELIF n < cap THEN got := n
+            ELIF cap >= 1048576 THEN got := 0
+            ELSE cap *:= 2
+            FI
+          OD;
+          (got > 0 | (buf[1] = slash | buf[1 : got] | buf[1 : 0]) | buf[1 : 0])
+    END;
+  PUB PROC library_beside_descriptor = (INT fd) VOID:
+    BEGIN [] INT8 p = path_of (fd);
+          INT last := 0, above := 0;   # the places of the last two slashes: behind them the file's and its directory's names #
+          FOR i FROM LWB p TO UPB p DO IF p[i] = slash THEN above := last; last := i FI OD;
+          IF above > 0 THEN
+            [1 : above + 4] INT8 lib;   # the directory above with lib behind it, and a null byte #
+            FOR i TO above DO lib[i] := p[LWB p + i - 1] OD;
+            lib[above + 1] := SHORTEN SHORTEN SHORTEN ABS "l"; lib[above + 2] := SHORTEN SHORTEN SHORTEN ABS "i";
+            lib[above + 3] := SHORTEN SHORTEN SHORTEN ABS "b"; lib[above + 4] := null_byte;
+            REF [] INT8 buf = HEAP [1 : 4096] INT8;
+            [] INT8 dir = IF address OF c_realpath (lib[1], buf[1]) = 16r0 THEN lib[1 : above + 3]
+                          ELSE INT n := 0; WHILE (n < 4096 | buf[n + 1] /= null_byte | FALSE) DO n +:= 1 OD; buf[1 : n]
+                          FI;
+            BOOL known := FALSE;
+            FOR q TO nlibraries WHILE NOT known DO
+              REF [] INT8 d = libraries[q];
+              IF UPB d = UPB dir - LWB dir + 1 THEN
+                BOOL same := TRUE; FOR j TO UPB d WHILE same DO same := d[j] = dir[LWB dir + j - 1] OD; known := same
+              FI
+            OD;
+            IF NOT known THEN
+              IF nlibraries = UPB libraries THEN
+                REF [] REF [] INT8 more = HEAP [1 : 2 * nlibraries] REF [] INT8;
+                FOR q TO nlibraries DO more[q] := libraries[q] OD; libraries := more
+              FI;
+              REF [] INT8 kept = HEAP [1 : UPB dir - LWB dir + 1] INT8; FOR j TO UPB kept DO kept[j] := dir[LWB dir + j - 1] OD;
+              libraries[nlibraries +:= 1] := kept
+            FI
+          FI
+    END;
+  PUB PROC descriptor_in_library = (INT fd) BOOL:
+    BEGIN [] INT8 p = path_of (fd); INT np = UPB p - LWB p + 1; BOOL yes := FALSE;
+          FOR q TO nlibraries WHILE NOT yes DO
+            REF [] INT8 d = libraries[q]; INT k = UPB d;
+            IF np > k THEN
+              BOOL same := p[LWB p + k] = slash;
+              FOR j TO k WHILE same DO same := p[LWB p + j - 1] = d[j] OD;
+              yes := same
+            FI
+          OD;
+          yes
     END;
 
   SKIP

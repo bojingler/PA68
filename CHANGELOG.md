@@ -7,6 +7,14 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-06
 
+- **X194**: the library is recognised by the files its units were read from: a unit is of the library (the units that
+  alone may apply the runtime's vector kernels, `E-FFI-13`) where the file its text was read from lies in the directory
+  `lib` beside the directory of a file of the standard environment, both as the kernel names them through the
+  descriptors they were read by (links resolved), compared as bytes (`wholefile.c` at the bootstrap stage, HOSTTEXT's
+  PA/68 variant at stage 1). The library named through a link (`-c`, `-I`, `PA68_LIB`, a link to the installation or the
+  build: the 0.5.0 package's check, built through `/tmp/pa68-0.5.0`, refused `parallel.a68` so) is the library now, and
+  a file outside it is not, whatever names it; an input of a session never is. `tests/tools/liblink-check.py` and
+  `tests/native/library_test.c` (check-install) hold both at both stages.
 - **X195**: the verbose report of the `VEC` layer reads its two counts at one moment: the sim's report lets what was
   queued run before it counts the granules on its device, so that a move home still in flight at the program's end no
   longer lands between that count and the word `pa_vec_away` the layer reads behind it (a repository validation saw 197

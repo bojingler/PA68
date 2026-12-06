@@ -33,6 +33,35 @@ DEF
           FI
     END;
 
+  COMMENT (X194) The text of a unit's file, as read_text_file reads it, and whether the file lies in the library (the
+    directory lib beside the directory of a file of the standard environment, which note_library_beside notes): both
+    from the descriptor the text is read through (HOSTTEXT), so that what is judged is the file read, whatever name
+    it was read by and whatever that name comes to name afterwards.  A file that cannot be read lies in no library. COMMENT
+  PUB PROC read_unit_text = (STRING path, REF BOOL library) TEXTRESULT:
+    BEGIN INT fd = fopen (path, file_o_rdonly);
+          library := FALSE;
+          IF fd < 0 THEN IOERROR (errno, "cannot open " + path + ": " + strerror (errno))
+          ELIF descriptor_is_directory (fd) THEN
+               fclose (fd);
+               IOERROR (error_is_directory, "cannot read " + path + ": " + strerror (error_is_directory))
+          ELSE INT size = SHORTEN SHORTEN fsize (fd);
+               STRING text = text_of_descriptor (fd, (size > 0 | size | 0));
+               library := descriptor_in_library (fd);
+               fclose (fd);
+               text
+          FI
+    END;
+  # (X194) the directory lib beside the directory of the file of that name noted as the library's (nothing where the
+    file cannot be opened: its read says so); whether the file of that name lies in the library #
+  PUB PROC note_library_beside = (STRING path) VOID:
+    BEGIN INT fd = fopen (path, file_o_rdonly);
+          IF fd >= 0 THEN library_beside_descriptor (fd); fclose (fd) FI
+    END;
+  PUB PROC file_in_library = (STRING path) BOOL:
+    BEGIN INT fd = fopen (path, file_o_rdonly);
+          IF fd < 0 THEN FALSE ELSE BOOL yes = descriptor_in_library (fd); fclose (fd); yes FI
+    END;
+
   # Whether a file of that name can be opened for reading and holds a text (X114: a directory holds none). #
   PUB PROC file_readable = (STRING path) BOOL:
     BEGIN INT fd = fopen (path, file_o_rdonly);

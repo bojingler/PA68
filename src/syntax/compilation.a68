@@ -8,7 +8,7 @@ ACCESS LEXER, SKELETON, PARSER
 DEF
 
   PUB MODE Unit = STRUCT (STRING name, INT token_base, INT token_count, INT node_base, INT node_count,
-                          INT range_base, INT range_count, INT root, BOOL dropped);   # root: global node index; dropped: below #
+                          INT range_base, INT range_count, INT root, BOOL dropped, BOOL library);   # root: global node index; dropped: below; library: read from a file of the library (X194) #
   PUB MODE Program = STRUCT (FLEX [1 : 0] Unit units,
                              FLEX [1 : 0] STRING symbols,
                              FLEX [1 : 0] TOKEN tokens,
@@ -67,24 +67,18 @@ DEF
     holes NEST PA68 whose names begin with vec, and they are the library's: what they yield depends on the processor,
     the check set and the workers (a kernel declines where the library's loop must run), so that only the modules of
     the installation's library may apply them, which run the loop where one declines (E-FFI-13 in the coercion
-    pass).  A unit is of the library where its file lies in the directory lib beside a unit of the standard
-    environment (DRIVER.link_texts names those directories here).  A kernel reads the rows it is given where they
+    pass).  A unit is of the library where the file its text was read from lies in the directory lib beside the
+    directory of a file of the standard environment (X194: a fact of the unit, set where it is made from what the
+    reader said of the file, SYSIO.read_unit_text; a unit that was not read from a file, an input of a session or the
+    session's program, never is; a unit taken from an interface is where the module's file it names is).  A kernel reads the rows it is given where they
     stand, during the call, and keeps nothing of them: the effects pass lends a row variable through it (X83) COMMENT
   PUB PROC kernel_hole = (STRING text) BOOL:   # the text of a hole NEST PA68 that is a kernel of the runtime #
     (UPB text - LWB text < 3 | FALSE | text[LWB text] = "v" AND text[LWB text + 1] = "e" AND text[LWB text + 2] = "c" AND text[LWB text + 3] = " ");
-  PUB FLEX [1 : 0] STRING library_dirs;   # (PUB: under ga68 a module-level row reached by a routine of another module must be) #
-  PUB PROC set_library_dirs = ([] STRING dirs) VOID: library_dirs := dirs;
-  # whether the node n lies in a unit whose file lies in a directory of the library #
+  # whether the node n lies in a unit read from a file of the library #
   PUB PROC library_node = ([] Unit units, INT n) BOOL:
     BEGIN BOOL found := FALSE;
           FOR u FROM LWB units TO UPB units DO
-            IF n > node_base OF units[u] AND n <= node_base OF units[u] + node_count OF units[u] THEN
-              STRING name = name OF units[u];
-              FOR q FROM LWB library_dirs TO UPB library_dirs DO
-                STRING dir = library_dirs[q] + "/"; INT k = UPB dir - LWB dir;
-                IF (UPB name - LWB name > k | name[LWB name : LWB name + k] = dir | FALSE) THEN found := TRUE FI
-              OD
-            FI
+            IF n > node_base OF units[u] AND n <= node_base OF units[u] + node_count OF units[u] THEN found := library OF units[u] FI
           OD;
           found
     END;
@@ -815,9 +809,11 @@ DEF
     it; the units given keep their order and the program stays last.  A module that no unit defines and no file found
     defines is E-MOD-2 at its access; an access that closes a cycle among the modules found is E-MOD-8.  Of the units
     given, given standard says which are the standard environment's (X134: given with --standard; the program never
-    is one). COMMENT
-  PROC link_units = ([] STRING given_names, [] STRING given_texts, [] BOOL given_standard, LEXOPTIONS options, BOOL finding,
-                     PROC (STRING, INT) STRING file_of_module, PROC (STRING) STRING text_of_file, PROC STRING places) REF Program:
+    is one), and given library which were read from a file of the library (X194: what the reader said of the file; the
+    finder's reader says it of each file it reads, library_file of a module's file that an interface names). COMMENT
+  PROC link_units = ([] STRING given_names, [] STRING given_texts, [] BOOL given_standard, [] BOOL given_library, LEXOPTIONS options, BOOL finding,
+                     PROC (STRING, INT) STRING file_of_module, PROC (STRING, REF BOOL) STRING text_of_file, PROC (STRING) BOOL library_file,
+                     PROC STRING places) REF Program:
   BEGIN
     FLEX [1 : 0] STRING symbol_table;
     [] Lexed given = lex_units (given_names, given_texts, options, symbol_table);
@@ -886,6 +882,7 @@ DEF
       BEGIN BOOL found := FALSE; FOR q TO nd_mod WHILE NOT found DO found := def_sym[q] = sy AND def_local[q] OD; found END;
     # the modules found, in the order of their finding; the faults: an access and what is wrong with it #
     INT found_cap := 8, nfound := 0; REF [] Lexed found := HEAP [1 : found_cap] Lexed; REF [] STRING found_names := HEAP [1 : found_cap] STRING;
+    REF [] BOOL found_library := HEAP [1 : found_cap] BOOL;   # (X194) read from a file of the library #
     INT fault_cap := 8, nfault := 0; REF [] INT fault_access := HEAP [1 : fault_cap] INT, fault_kind := HEAP [1 : fault_cap] INT;
     INT not_found = 1, in_cycle = 2;
     PROC note_fault = (INT access, INT kind) VOID:
@@ -935,7 +932,8 @@ DEF
     IF for_linking THEN standard_fingerprint := standard_print FI;
     PROC is_interface = (STRING file) BOOL: (UPB file > 6 | file[UPB file - 5 : UPB file] = ".pa68i" | FALSE);
     PROC take_file = (STRING file) VOID:   # the file lexed like a prelude and looked through: the next unit found #
-      BEGIN STRING raw = text_of_file (file);
+      BEGIN BOOL library := FALSE;
+            STRING raw = text_of_file (file, library);
             STRING head := "", name := file;
             STRING text = IF NOT is_interface (file) THEN raw
                           ELSE [] STRING lines = text_lines (raw); INT nl = UPB lines;
@@ -964,7 +962,8 @@ DEF
                                  # the unit is named by the packet's file and its lines are the source's (the writer keeps them), in both forms #
                                  BEGIN INT cut := 0; FOR q FROM LWB file TO UPB file DO IF file[q] = "/" THEN cut := q FI OD;
                                        STRING dir = (cut = 0 | "." | file[LWB file : cut]);
-                                       name := (dir = "." | head_field (h, "file") | path_from (dir, head_field (h, "file")))   # (M3) as the whole program names it #
+                                       name := (dir = "." | head_field (h, "file") | path_from (dir, head_field (h, "file")));   # (M3) as the whole program names it #
+                                       library := library_file (name)   # (X194) an interface is the library's where the module's file it names is #
                                  END;
                                  head := h + "interface " + file + REPR 10 + (interface_sources | "sources yes" + REPR 10 | "");
                                  (interface_sources | lines_text (lines, src_at + 1, src_at + src_n, 0) | lines_text (lines, decl_at + 1, decl_at + decl_n, 0))
@@ -977,13 +976,15 @@ DEF
             symbol_table := symbols OF r;
             IF nfound = found_cap THEN
               REF [] Lexed f2 = HEAP [1 : 2 * found_cap] Lexed; REF [] STRING n2 = HEAP [1 : 2 * found_cap] STRING;
-              FOR q TO nfound DO f2[q] := found[q]; n2[q] := found_names[q] OD;
-              found := f2; found_names := n2; found_cap *:= 2
+              REF [] BOOL l2 = HEAP [1 : 2 * found_cap] BOOL;
+              FOR q TO nfound DO f2[q] := found[q]; n2[q] := found_names[q]; l2[q] := found_library[q] OD;
+              found := f2; found_names := n2; found_library := l2; found_cap *:= 2
             FI;
             IF nfound = head_cap THEN
               REF [] STRING h2 = HEAP [1 : 2 * head_cap] STRING; FOR q TO nfound DO h2[q] := found_heads[q] OD; found_heads := h2; head_cap *:= 2
             FI;
             nfound +:= 1; found[nfound] := (tokens OF r, diagnostics OF r); found_names[nfound] := name; found_heads[nfound] := head;
+            found_library[nfound] := library;
             scan_modules (ng + nfound, tokens OF r)
       END;
     IF finding THEN
@@ -1034,6 +1035,7 @@ DEF
     [] STRING names = (nfound = 0 | given_names | BEGIN [1 : n] STRING all; FOR i TO n DO all[i] := (order[i] <= ng | given_names[order[i]] | found_names[order[i] - ng]) OD; all END);
     [] Lexed lexed = (nfound = 0 | given | BEGIN [1 : n] Lexed all; FOR i TO n DO all[i] := (order[i] <= ng | given[order[i]] | found[order[i] - ng]) OD; all END);
     [1 : n] STRING heads; FOR i TO n DO heads[i] := (order[i] <= ng | "" | found_heads[order[i] - ng]) OD;
+    [1 : n] BOOL library; FOR i TO n DO library[i] := (order[i] <= ng | given_library[LWB given_library + order[i] - 1] | found_library[order[i] - ng]) OD;
     [1 : n] Unit units;
     [] STRING symbols = symbol_table;   # the final table: symbol indices are stable, so every unit may use it #
     COMMENT skeleton and parse are pure and the units are independent once lexed: they go in parallel.  A unit's parse knows the
@@ -1533,7 +1535,7 @@ DEF
                           (first OF d = 0 | 0 | first OF d + nb), (next OF d = 0 | 0 | next OF d + nb), aux OF d)
       OD;
       nnode +:= nc;
-      units[u] := (names[u], tb, tc, nb, nc, rb, rc, root OF parsed[u] + nb, unit_kind[u] = of_dropped);
+      units[u] := (names[u], tb, tc, nb, nc, rb, rc, root OF parsed[u] + nb, unit_kind[u] = of_dropped, library[u]);
       # diagnostics, with global token indices #
       PROC take = ([] DIAGNOSTIC ds) VOID:
         FOR k FROM LWB ds TO UPB ds DO
@@ -1638,12 +1640,14 @@ DEF
   # the units linked as they are given: the modules they access are not looked for (a tool that reads one text) #
   PUB PROC link = ([] STRING names, [] STRING texts, LEXOPTIONS options) REF Program:
     BEGIN [LWB names : UPB names] BOOL none; FOR q FROM LWB names TO UPB names DO none[q] := FALSE OD;
-          link_units (names, texts, none, options, FALSE, (STRING module, INT nth) STRING: "", (STRING file) STRING: "", STRING: "")
+          link_units (names, texts, none, none, options, FALSE, (STRING module, INT nth) STRING: "", (STRING file, REF BOOL library) STRING: "",
+                      (STRING file) BOOL: FALSE, STRING: "")
     END;
   # the units linked and the modules they access looked for through the finder (see link units) #
-  PUB PROC link_finding = ([] STRING names, [] STRING texts, [] BOOL standard, LEXOPTIONS options,
-                           PROC (STRING, INT) STRING file_of_module, PROC (STRING) STRING text_of_file, PROC STRING places) REF Program:
-    link_units (names, texts, standard, options, TRUE, file_of_module, text_of_file, places);
+  PUB PROC link_finding = ([] STRING names, [] STRING texts, [] BOOL standard, [] BOOL library, LEXOPTIONS options,
+                           PROC (STRING, INT) STRING file_of_module, PROC (STRING, REF BOOL) STRING text_of_file,
+                           PROC (STRING) BOOL library_file, PROC STRING places) REF Program:
+    link_units (names, texts, standard, library, options, TRUE, file_of_module, text_of_file, library_file, places);
   PUB PROC shift_unit_lines = (REF Program p, INT unit, INT delta) VOID:
     IF unit >= 1 AND unit <= UPB units OF p THEN
       Unit un = (units OF p)[unit];
@@ -1660,9 +1664,10 @@ DEF
   COMMENT link finding, then the lines of every unit given moved by its delta (0: not moved); a unit stands wherever the
     modules found before it put it, so it is found by its name (built here: ga68 crashes on a variable of mode Program
     in another module).  The lines are moved in the program that link_units made, which nobody else holds yet COMMENT
-  PUB PROC link_finding_shifted = ([] STRING names, [] STRING texts, [] BOOL standard, LEXOPTIONS options, PROC (STRING, INT) STRING file_of_module,
-                                   PROC (STRING) STRING text_of_file, PROC STRING places, [] INT deltas) REF Program:
-    BEGIN REF Program p = link_finding (names, texts, standard, options, file_of_module, text_of_file, places);
+  PUB PROC link_finding_shifted = ([] STRING names, [] STRING texts, [] BOOL standard, [] BOOL library, LEXOPTIONS options,
+                                   PROC (STRING, INT) STRING file_of_module, PROC (STRING, REF BOOL) STRING text_of_file,
+                                   PROC (STRING) BOOL library_file, PROC STRING places, [] INT deltas) REF Program:
+    BEGIN REF Program p = link_finding (names, texts, standard, library, options, file_of_module, text_of_file, library_file, places);
           FOR unit FROM LWB names TO UPB names DO
             INT delta = deltas[LWB deltas + unit - LWB names];
             IF delta /= 0 THEN

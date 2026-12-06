@@ -320,7 +320,18 @@ of `ROWS` runs over the whole row as it did, so that a failure is named by the s
 elements the kernel has done. The kernels are the library's: a
 program that applies `pa68_vec_...` itself is refused (`E-FFI-13`), because what a kernel yields depends on the
 processor, the check set and the workers; the modules of the library are the units whose files lie in the
-directory `lib` beside the standard environment's. A sum is given the row as it is and an index range, so that a
+directory `lib` beside the standard environment's (X194: the units read from a file that lies in the directory `lib`
+beside the directory of a file of the standard environment). Both files are named as the kernel names them through the
+descriptors they were read by (links resolved, whatever names they were opened by) and compared as bytes; `lib` is
+taken as the system resolves it where it can (it may be a link), else as the directory beside. So the library named
+through a link (`-I`, `PA68_LIB`, a link to the installation, a standard prelude given through a link) is the library,
+and a file outside it is not, whatever names it (a path that begins with the library's directory and leads out of it,
+a link in it to a file elsewhere, a directory beside it whose name begins with `lib`). A unit read from no file (an
+input of a session) never is; a program read from the standard input is the file the input is redirected from; a unit
+taken from the interface of a module compiled separately is where the module's file it names is. A hard link is a name
+of its own: a file reached by a hard link inside the library is the library's, one reached by a hard link outside is
+not. A file the kernel names by no path within PATH_MAX (4096 bytes) lies in no library. A sum is given the row as it
+is and an index range, so that a
 row variable handed to `sum_real` or `sum_int` is lent its row (X83) through the kernel, which reads it where it
 stands, during the call, and keeps nothing. A thread keeps the bottoms of the trees it made last (four), and a
 tree of two node sizes looks both up before it makes either (the review found the bottom of one made into the slot

@@ -11,6 +11,12 @@ DEF
       (IOERROR e): BEGIN write_stderr (message OF e + newline_char); terminate (status); "" END,
       (STRING text): text
     ESAC;
+  # (X194) the text of a unit's file, as read_or_die reads it, and whether the file lies in the library (SYSIO) #
+  PUB PROC read_unit_or_die = (STRING name, INT status, REF BOOL library) STRING:
+    CASE read_unit_text (name, library) IN
+      (IOERROR e): BEGIN write_stderr (message OF e + newline_char); terminate (status); "" END,
+      (STRING text): text
+    ESAC;
   COMMENT ---- the library path (X22, modules 6): where a module is looked for that a unit accesses and no unit given
     defines.  The module NAME is a file name.a68 or name.a68.md (its base name, modules 6.1) that defines it, the first
     one in these directories: the working directory, the directory of the program, the directories of the -I and -L
@@ -167,10 +173,11 @@ DEF
     END;
   COMMENT the units given as texts linked, with the modules they access looked for.  The first np names are the files of
     the preludes, the last one is the program (a file, or the name of an input); standard says which are the standard
-    environment's.  The lines of every unit given are
+    environment's, library which were read from a file of the library (X194: as the reader said; FALSE for a text that
+    was read from no file).  The lines of every unit given are
     moved by its delta (0: not moved).  A file found that cannot be read ends the tool with that status.  The program
     comes by its name, as COMPILATION made it: the tool takes its value (Program p = link_files (...)). COMMENT
-  PUB PROC link_texts = ([] STRING names, [] STRING texts, [] BOOL standard, INT np, LEXOPTIONS options, [] INT deltas, INT status) REF Program:
+  PUB PROC link_texts = ([] STRING names, [] STRING texts, [] BOOL standard, [] BOOL library, INT np, LEXOPTIONS options, [] INT deltas, INT status) REF Program:
     BEGIN # the directories, each once, in the order of the search #
           INT cap := 8, ndirs := 0; REF [] STRING dirs := HEAP [1 : cap] STRING;
           PROC add = (STRING dir) VOID:
@@ -189,17 +196,6 @@ DEF
             add (env[a : b - 1]); a := b + 1
           OD;
           FOR q TO np DO add (library_beside (directory_of (names[LWB names + q - 1]))) OD;
-          # (X170c) the library of the installation, the directory lib beside each unit of the standard environment: its
-            modules alone may apply the vector kernels of the runtime (COMPILATION.library_dirs) #
-          INT nlib := 0;
-          FOR q TO np DO IF (LWB standard + q - 1 <= UPB standard | standard[LWB standard + q - 1] | FALSE) THEN nlib +:= 1 FI OD;
-          [1 : nlib] STRING libs; INT kl := 0;
-          FOR q TO np DO
-            IF (LWB standard + q - 1 <= UPB standard | standard[LWB standard + q - 1] | FALSE) THEN
-              kl +:= 1; libs[kl] := library_beside (directory_of (names[LWB names + q - 1]))
-            FI
-          OD;
-          set_library_dirs (libs);
           PROC file_of_module = (STRING module, INT nth) STRING:   # the nth file of the module's base name there, empty when there are fewer #
             BEGIN STRING base = base_name (module) + ".a68"; STRING found := ""; INT count := 0;
                   PROC try = (STRING path) VOID:
@@ -217,7 +213,8 @@ DEF
             END;
           PROC places = STRING: BEGIN STRING s := ""; FOR q TO ndirs DO s +:= (q > 1 | ", " | "") + dirs[q] OD; s END;
           search_dirs := dirs[1 : ndirs]; library_hint := hint_of_library;   # (X165) where the hint of an undeclared tag looks #
-          link_finding_shifted (names, texts, standard, program_options (options), file_of_module, (STRING file) STRING: read_or_die (file, status), places, deltas)
+          link_finding_shifted (names, texts, standard, library, program_options (options), file_of_module,
+                                (STRING file, REF BOOL lib) STRING: read_unit_or_die (file, status, lib), (STRING file) BOOL: file_in_library (file), places, deltas)
     END;
   COMMENT (M3) an object or the interface of a module compiled separately given where a program text is wanted: one line,
     status 2 (it was lexed as a text).  By its name before it is read, by its first bytes (an ELF object) after COMMENT
@@ -236,13 +233,15 @@ DEF
   PUB PROC link_files = (STRING program, LEXOPTIONS options, INT status) REF Program:
     BEGIN [] STRING units = given_units (options); [] BOOL standard = given_standard (options);
           INT np = UPB units;
-          [1 : np + 1] STRING names, texts; [1 : np + 1] BOOL flags;
-          FOR q TO np DO names[q] := units[q]; texts[q] := read_or_die (names[q], status); flags[q] := standard[q] OD;
+          [1 : np + 1] STRING names, texts; [1 : np + 1] BOOL flags, library;
+          # (X194) the files of the standard environment name the library before any unit is read, which is judged by it #
+          FOR q TO np DO IF standard[q] THEN note_library_beside (units[q]) FI OD;
+          FOR q TO np DO names[q] := units[q]; texts[q] := read_unit_or_die (names[q], status, library[q]); flags[q] := standard[q] OD;
           not_a_text (program, "");
-          names[np + 1] := program; texts[np + 1] := read_or_die (program, status); flags[np + 1] := FALSE;
+          names[np + 1] := program; texts[np + 1] := read_unit_or_die (program, status, library[np + 1]); flags[np + 1] := FALSE;
           not_a_text (program, texts[np + 1]);
           [1 : np + 1] INT as_written; FOR q TO np + 1 DO as_written[q] := 0 OD;
-          link_texts (names, texts, flags, np, options, as_written, status)
+          link_texts (names, texts, flags, library, np, options, as_written, status)
     END;
   # the row with x after the elements of xs #
   PUB PROC appended = ([] STRING xs, STRING x) [] STRING:

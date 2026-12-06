@@ -36,6 +36,15 @@
    says how many there are; -1 where the system does not say (no block is held then).  A tool finds the
    installation's standard prelude from there.
 
+   And (X194) the library: pa68_whole_library_beside notes the directory lib beside the directory of the file open on
+   a descriptor (a unit of the standard environment), and pa68_whole_in_library says whether the file open on a
+   descriptor lies in a directory noted.  A file is named by the path the kernel has for it while it is open
+   (/proc/self/fd/N: links resolved, whatever name it was opened by), the directory lib as realpath names it where it
+   can (lib may be a link) and else by that path with lib behind it (a directory above that may not be searched);
+   the names are compared as bytes.  A descriptor whose file the kernel names by no path (a pipe), or by none it can
+   give (beyond PATH_MAX), notes nothing and lies in no library.  COMPILATION decides by it which units may apply the
+   runtime's vector kernels.
+
    This object is linked into every program of the bootstrap stage (the Makefile's PROGRAMS), beside ownstack.o.
    A program that PA/68 compiles needs none: its runtime reads in blocks.  The integers are the C long, which is
    what the bootstrap compiler's LONG INT is. */
@@ -43,7 +52,9 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <signal.h>
+#include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <time.h>
 #include <unistd.h>
 #include <sys/stat.h>
@@ -161,6 +172,72 @@ long pa68_whole_remove (long remove)
   else if (remove && unlink ((const char *) given) != 0) result = errno;
   free (given); given = NULL; given_n = given_cap = 0;
   return result;
+}
+
+static char **libraries;   /* (X194) the directories noted, as bytes with a null byte behind */
+static size_t nlibraries;
+
+/* the path the kernel has for the file open on fd, with a null byte behind it, in storage of its own; NULL where it
+   names the file by no path */
+static char *path_of (long fd)
+{
+  char link[64];
+  size_t cap = 256;
+  snprintf (link, sizeof link, "/proc/self/fd/%ld", fd);
+  for (;;) {
+    char *p = malloc (cap);
+    ssize_t n;
+    if (p == NULL) return NULL;
+    n = readlink (link, p, cap);
+    if (n < 0) { free (p); return NULL; }
+    if ((size_t) n < cap) {
+      p[n] = 0;
+      if (p[0] == '/') return p;
+      free (p); return NULL;   /* (a pipe, a socket: "pipe:[N]") */
+    }
+    free (p);
+    if (cap >= ((size_t) 1 << 20)) return NULL;
+    cap *= 2;
+  }
+}
+
+long pa68_whole_library_beside (long fd)
+{
+  char *p = path_of (fd), *slash, *lib, *found;
+  size_t k, i;
+  if (p == NULL) return -1;
+  slash = strrchr (p, '/');                  /* behind it the file's name */
+  if (slash == p) { free (p); return -1; }
+  *slash = 0;
+  slash = strrchr (p, '/');                  /* behind it the name of the file's directory */
+  k = (size_t) (slash - p);                  /* the directory above: p[0..k), empty below the root */
+  lib = malloc (k + 5);
+  if (lib == NULL) { free (p); return -1; }
+  memcpy (lib, p, k); memcpy (lib + k, "/lib", 5);
+  free (p);
+  found = realpath (lib, NULL);
+  if (found != NULL) { free (lib); lib = found; }
+  for (i = 0; i < nlibraries; i++) if (strcmp (libraries[i], lib) == 0) { free (lib); return 0; }
+  {
+    char **more = realloc (libraries, (nlibraries + 1) * sizeof *more);
+    if (more == NULL) { free (lib); return -1; }
+    libraries = more; libraries[nlibraries++] = lib;
+  }
+  return 0;
+}
+
+long pa68_whole_in_library (long fd)
+{
+  char *p = path_of (fd);
+  long yes = 0;
+  size_t i;
+  if (p == NULL) return 0;
+  for (i = 0; i < nlibraries && !yes; i++) {
+    size_t k = strlen (libraries[i]);
+    if (strncmp (p, libraries[i], k) == 0 && p[k] == '/') yes = 1;
+  }
+  free (p);
+  return yes;
 }
 
 long pa68_whole_write (long fd)

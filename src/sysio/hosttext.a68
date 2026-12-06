@@ -22,6 +22,8 @@ COMMENT HOSTTEXT - how a tool takes the text of a file it has opened (GNU Algol 
   descriptor is a directory is asked in C as well.
   And (X134) the file of the running program, as the system names it: its bytes in the block (wholefile.c), decoded
   here.  A tool finds the installation's standard prelude from there.
+  And (X194) the library (wholefile.c): the directory lib beside the directory of a file of the standard environment,
+  and whether a file lies in it, both by the descriptor the file is open on, compared as bytes in C.
   The PA/68 variant is hosttext_pa68.a68, same interface: the runtime of PA/68 reads in blocks itself. COMMENT
 
 MODULE HOSTTEXT =
@@ -40,6 +42,9 @@ DEF
   PROC (LONG INT) LONG INT c_remove = NEST C "pa68_whole_remove";
   # (X134) the bytes of the running program's file in the block: how many, or -1 where the system does not say #
   PROC (LONG INT) LONG INT c_self = NEST C "pa68_whole_self";
+  # (X194) the directory lib beside the directory of the file open on a descriptor noted as the library's (0; -1 where
+    the file has no path); whether the file open on a descriptor lies in a directory noted (1, else 0) #
+  PROC (LONG INT) LONG INT c_library_beside = NEST C "pa68_whole_library_beside", c_in_library = NEST C "pa68_whole_in_library";
   # (X151) which file a descriptor is: 1 its device, 2 its inode, 3 its access; -1 where the system does not say #
   PROC (LONG INT, LONG INT) LONG INT c_identity = NEST C "pa68_whole_identity";
 
@@ -133,6 +138,12 @@ DEF
                text_of_bytes (bytes)
           FI
     END;
+
+  # (X194) the library: the directory lib beside the directory of the file open on fd (a unit of the standard
+    environment), as the system names it; and whether the file open on fd lies in such a directory.  A file is named
+    by the path the kernel has for it while it is open (links resolved); the names are compared as bytes. #
+  PUB PROC library_beside_descriptor = (INT fd) VOID: VOID (c_library_beside (LENG fd));
+  PUB PROC descriptor_in_library = (INT fd) BOOL: c_in_library (LENG fd) = LONG 1;
 
   # (X103) the file of that name removed: whether it is (not where a character has no place in the block) #
   PUB PROC remove_file = (STRING path) BOOL:
