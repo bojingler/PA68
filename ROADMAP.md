@@ -281,6 +281,8 @@ One to three lines each, what is open and where its details are. What has been d
 - The first-stage reference interpreter keeps what it allocates (a quarter of a kilobyte a call of an interpreted
   routine; a loop of operators and subscripts nothing), so the tests with long rows are sized for it (an installation
   ships the stage-1 one, which collects: D108).
+- The stage-0 mode pass holds about 4 MB a level of a mode nested deep (a name of a name ... of an integer 200 deep:
+  0.96 GB for `pa68modes`).
 - A build for x86-64-v3 or the baseline made here links the C toolchain's static helpers at x86-64-v3 (Ubuntu 26.04's
   `libgcc.a` and `libc`): such a build is made on a system of its level (the README, `doc/native.md`).
 

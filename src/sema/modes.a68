@@ -1036,13 +1036,18 @@ DEF
     handed over as a value parameter is copied at the call when the caller holds a name (and at every call under
     GNU Algol 68), and the IR dump spelled the mode of each of the compiler's 224 000 instructions that way, 47 s
     and 167 GiB for 23 MB of text (X38) COMMENT
+  COMMENT (X188) the characters a spelling may have: a mode of 2 ** 28 parts (two of a mode, 28 times over) spelled by
+    its parts took 4 GB a second, in a dump, in a diagnostic and in the name the native emitter writes for a mode; what
+    goes beyond is "...", and a part that finds no room left is not spelled COMMENT
+  INT spell_room = 2000;
   PROC spell_with = (ModeTable t, PROC (INT) STRING symbol, INT mode) STRING:
   BEGIN REF FLEX [] ModeEntry modes = modes OF t; REF FLEX [] INT kids = kids OF t, kid_syms = kid_syms OF t;
-        [1 : 64] INT path; INT depth := 0;
+        [1 : 64] INT path; INT depth := 0; INT room := spell_room;
         PROC sizety = (INT size) STRING:
           (size = 100 | "WORD " |: size > 0 | "LONG " * size |: size < 0 | "SHORT " * (- size) | "");
         PROC sp = (INT m0) STRING:
-          BEGIN INT m = canon OF modes[resolve (t, m0)]; INT k = kind OF modes[m]; STRING s := "";
+          IF room <= 0 THEN "..."
+          ELSE INT m = canon OF modes[resolve (t, m0)]; INT k = kind OF modes[m]; STRING s := ""; BOOL parts := FALSE;
                 BOOL on_path := FALSE; FOR q TO depth DO IF path[q] = m THEN on_path := TRUE FI OD;
                 IF on_path THEN s := "#" + whole (m, 0)
                 ELIF k = mk_int THEN s := sizety (size OF modes[m]) + "INT"
@@ -1054,28 +1059,41 @@ DEF
                 ELIF k = mk_file THEN s := "FILE" ELIF k = mk_channel THEN s := "CHANNEL"
                 ELIF k = mk_error THEN s := "?"
                 ELSE
+                  parts := TRUE; room -:= 8;   # (X188: the words and marks of a mode made of parts) #
                   IF depth < 64 THEN path[depth +:= 1] := m FI;
                   INT f = first OF modes[m], n = count OF modes[m];
                   IF k = mk_ref THEN s := "REF " + sp (kids[f])
                   ELIF k = mk_fut THEN s := "FUT " + sp (kids[f])
-                  ELIF k = mk_row THEN s := (flags OF modes[m] = 1 | "FLEX " | "") + "[" + "," * (n - 1) + "] " + sp (kids[f])
+                  ELIF k = mk_row THEN   # (X188: a row's own words charged too: its commas, FLEX) #
+                    room -:= n - 1 + (flags OF modes[m] = 1 | 5 | 0);
+                    s := (flags OF modes[m] = 1 | "FLEX " | "") + "[" + "," * (n - 1) + "] " + sp (kids[f])
                   ELIF k = mk_struct THEN
-                    s := "STRUCT (";
-                    FOR c FROM f TO f + n - 1 DO
-                      s +:= (c > f | ", " | "") + sp (kids[c]) + " " + (kid_syms[c] > 0 | symbol (kid_syms[c]) | "F")
+                    # (X188: the parts of a structure, a union and a procedure's parameters while there is room, the
+                      field names and the commas charged too; a structure of 600 fields took 6000 characters) #
+                    s := "STRUCT ("; INT spelt := f - 1;
+                    FOR c FROM f TO f + n - 1 WHILE room > 0 DO
+                      STRING name = (kid_syms[c] > 0 | symbol (kid_syms[c]) | "F");
+                      s +:= (c > f | ", " | "") + sp (kids[c]) + " " + name; room -:= 3 + UPB name; spelt := c
                     OD;
-                    s +:= ")"
+                    s +:= (spelt < f + n - 1 | ", ...)" | ")")
                   ELIF k = mk_union THEN
-                    s := "UNION ("; FOR c FROM f TO f + n - 1 DO s +:= (c > f | ", " | "") + sp (kids[c]) OD; s +:= ")"
+                    s := "UNION ("; INT spelt := f - 1;
+                    FOR c FROM f TO f + n - 1 WHILE room > 0 DO s +:= (c > f | ", " | "") + sp (kids[c]); room -:= 2; spelt := c OD;
+                    s +:= (spelt < f + n - 1 | ", ...)" | ")")
                   ELIF k = mk_proc THEN
                     s := (flags OF modes[m] = 1 | "PURE PROC" | "PROC");
-                    IF n > 1 THEN s +:= " ("; FOR c FROM f TO f + n - 2 DO s +:= (c > f | ", " | "") + sp (kids[c]) OD; s +:= ")" FI;
+                    IF n > 1 THEN
+                      s +:= " ("; INT spelt := f - 1;
+                      FOR c FROM f TO f + n - 2 WHILE room > 0 DO s +:= (c > f | ", " | "") + sp (kids[c]); room -:= 2; spelt := c OD;
+                      s +:= (spelt < f + n - 2 | ", ...)" | ")")
+                    FI;
                     s +:= " " + sp (kids[f + n - 1])
                   FI;
                   depth -:= 1
                 FI;
+                (parts | SKIP | room -:= UPB s);
                 s
-          END;
+          FI;
         sp (mode)
   END;
   PUB PROC spell = (ModeTable t, [] STRING symbols, INT mode) STRING: spell_with (t, (INT k) STRING: symbols[k], mode);

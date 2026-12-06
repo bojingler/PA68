@@ -1135,6 +1135,8 @@ check-limits: stage0 runtime $(addprefix $(S1)/,$(SHIPPED_S1))
 # (X173) what the front end's lookups cost as a program grows: four times the text in less than eight times the time
 # (tests/tools/lookupcost-check.py; a scan of every entry, as the lookups were until X173, grows with its square)
 > python3 tests/tools/lookupcost-check.py --build $(O)
+# (X188) what a mode built of 2 ** 28 parts costs where it is spelled, and what a refused program costs behind its error
+> python3 tests/tools/spellcost-check.py --build $(O) --tree $(CURDIR)
 > $(CC) -std=gnu11 -O1 $(PA68_ARCH) -shared -fPIC tests/native/shapewrites.c -o $(RT)/libshapewrites.so
 > $(CC) -std=gnu11 -O1 tests/native/wholefile_test.c $(S0)/wholefile.o -o $(RT)/wholefile_test
 > mkdir -p $(RT)/wholefile_test.d && $(RT)/wholefile_test $(RT)/wholefile_test.d

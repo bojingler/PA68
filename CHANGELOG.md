@@ -7,6 +7,11 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-06
 
+- **X188d**: a mode is spelled in 2000 characters at most (its parts behind them as `...`): a mode built of a mode twice
+  over, 28 times (`tests/run/fail_deflex_wide.a68`), has 2 ** 28 parts, and the dumps of `pa68coerce` and `pa68ir` and a
+  diagnostic that names it took 4 GB a second until a limit ended the tool; the parts of a structure are spelled while
+  there is room (600 fields took 6000 characters), a row's commas charged too. `make check-limits` bounds six such runs
+  (`tests/tools/spellcost-check.py`; the build before fails all six).
 - **X188c**: the lowering lowers nothing behind an error of the front end. Behind `E-MODE-2` for a mode not well formed
   through a flexible row (`MODE Ma = STRUCT (Ma fa, FLEX [1 : 0] Ma fb); Ma x`) it collected the declarer's bounds for
   21 s and 8.7 GB until an index ended the tool, and behind a mistake beside a declarer of 2 ** 28 rows it made their
