@@ -242,7 +242,8 @@ assertion) is checked always, and those are no names of the list: the tools took
   `. ` for its continuation). `pa68i [switches] FILE [argument]...` runs the file as one program and ends with
   its status.
 - The engines that compile first take the compiler's switches and then the file: `pa68nrun` (natively) and
-  `pa68crun` (through C) compile into a temporary file, run it and remove it; `pa68jrun` is `pa68i --native`
+  `pa68crun` (through C) compile into a temporary file in `TMPDIR` (else `/tmp`), run it and remove it with
+  everything the compilation made there (`make check-options` asks); `pa68jrun` is `pa68i --native`
   on a file. Behind the file, every word is the program's argument, as for `pa68run` and `pa68i`.
 - Devices (`doc/vec.md`): `--vec=LIST` names the devices a program with vector generators attaches, and
   `--vec-memory=AMOUNT` how much of each device's memory its `VEC` storage may hold. `pa68c` records both in the

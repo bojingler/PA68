@@ -203,6 +203,20 @@ def main():
                 bad.append("%s -o probe.kept probe.a68: status %s, %r %r (the wrapper runs and removes the program: -o is refused)" % (tool, p.returncode, p.stdout[:40], p.stderr[:160]))
             p = ask(tool, "--standard", prelude, "--", "probe.a68")
             if p.returncode != 0 or p.stdout != "42\n": bad.append("%s -- probe.a68: status %s, %r %r (the program runs)" % (tool, p.returncode, p.stdout[:40], p.stderr[:160]))
+        # (X193) a run wrapper leaves nothing in its TMPDIR: a program that runs, one refused, one that fails, a refused
+        # command line, each with a TMPDIR of its own (pa68crun left the program's object, 2 MB a run, since M3c)
+        open(os.path.join(scratch, "refused.a68"), "w").write("BEGIN INT x := ; SKIP END\n")
+        open(os.path.join(scratch, "fails.a68"), "w").write("BEGIN [1 : 2] INT a := (1, 2); INT i := 3; print (a[i]) END\n")
+        for tool in ("pa68nrun", "pa68crun", "pa68jrun"):
+            for prog, want in (("probe.a68", 0), ("refused.a68", 3), ("fails.a68", 1), ("-q", 2)):
+                own = tempfile.mkdtemp(prefix="tmpdir-", dir=scratch)
+                args = ["--standard", prelude, prog] if prog != "-q" else ["-q", "probe.a68"]
+                asked += 1
+                p = run_limited([os.path.join(s0, tool)] + args, 300, cwd=scratch, env=dict(os.environ, TMPDIR=own))
+                left = sorted(os.listdir(own))
+                if p.returncode != want or left:
+                    bad.append("%s %s: status %s (%s expected), left in its TMPDIR: %s" % (tool, prog, p.returncode, want, ", ".join(left) or "nothing"))
+                shutil.rmtree(own, ignore_errors=True)
         for tool in ("pa68nc", "pa68cc"):
             made = os.path.join(scratch, "probe." + tool)
             p = ask(tool, "-o", made, "--standard", prelude, "--", "probe.a68")

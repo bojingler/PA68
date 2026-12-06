@@ -7,7 +7,12 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-06
 
-- **X192**: the README gives an overview of the documentation (a section "Documentation": every document of
+- **X193**: `pa68crun` removes the program's object as well. Since M3c `pa68cc` keeps a program's object beside it
+  (for a later link alone), and `pa68crun` removed only the program and its C text: every run left
+  `pa68crun.XXXXXX.o`, about 2 MB, in `TMPDIR` or `/tmp` (in 0.3.0 to 0.5.0). `make check-options` runs every run
+  wrapper with a `TMPDIR` of its own for a program that runs, one refused, one that fails and a refused command
+  line, and asks that nothing be left there.
+- **X192** `dcce9f6`: the README gives an overview of the documentation (a section "Documentation": every document of
   `spec/` and `doc/`, the skill and the project's files, each with a line on what it says, grouped by the
   language, using the tools, inside the implementation, the project); `spec/conformance.md`'s status line no
   longer names release 0.2.0. The tag `v0.5.0` stands on this commit.
