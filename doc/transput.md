@@ -108,10 +108,42 @@ page in a form feed, which is the text an output stream writes for the same call
 (`tests/transput/pages.a68`). Until 2026-11-10 a memory book had one page, and writing after
 `newpage` began again at its first line.
 
+The sizes `establish` gives (RR 10.3.1.4.b, cc; D111, X150) bound the book it makes, a stream on the stand out channel
+as a named book on the stand back channel: `p` pages (`maxp`) of `l` lines (`maxl`) of `c` characters (`maxc`). A page
+ends behind its line `l` (the page-end event, whose default is `newpage`), and a position on a page behind page `p` is
+the physical file end (RR 10.3.1.5.h): the event `on physical file end`, whose default is the failure "the book has no
+page left (the physical file end)", as for a book of fixed size. Behind the last page every page has ended (the
+Report's book bounds give it no line, RR 10.3.1.5.e), so a character written there after a `newpage` on the last page
+is asked for by itself and meets the physical end. Writing never extends the book (put char writes into the text,
+RR 10.3.3.1.b). A size not above 0 is no bound, for the pages as for the lines and the characters: an
+extension of PA/68's (the Report's book of no pages has no position at all). `create` has no bound (the channels'
+largest position is unbounded), nor have `open` and `associate` with a string; a named book opened again after its
+`close` has none either (the file keeps the text, not the sizes). Until X150 the pages were not kept, and a named
+book's lines were not bounded either (`tests/transput/establish_pages.a68`, `fail_pages_*.a68`).
+
 The Report's distinction between a line's content and its room matters for memory books:
-reading stops at the content, writing may fill the room (`maxc`). `check pos` performs the
-event routines and nothing else (no default newline: the Report's `next pos` is what
-formatless transput uses to move on). Event routines and associated names are stored in the
+reading stops at the content, writing may fill the room (`maxc`). `check pos` is the Report's
+(RR 10.3.3.2.c, spread 087; X150): a good page first, which asks the logical end of a reader, the
+physical end of a writer and the end of the page, with `newpage` where the page-end routine yields
+false; then the line-end routine, again while it yields true and the line has still ended; no
+default newline (the Report's `next pos` is what formatless transput uses to move on). A routine
+that yields true and leaves the position where it was, on its line or its page, gives up there and
+the transput goes on, once in a call of `check pos`, as PA/68 did before X150: the Report asks it
+for ever, and X150's first form asked it a hundred times for every character (its review: nine
+million calls where ninety thousand were made). One that takes the position to another line or
+page that has ended is asked again. At the physical end such a routine is as none: when the guard
+of a hundred calls runs out with the end still there, the transput fails as without a routine,
+since writing never extends the book (`tests/transput/fail_pages_true.a68`,
+`event_true_once.a68`). The default line-end routine is not called: it yields false and changes
+nothing, and the tests before it have asked what a good page would ask behind it (a line read as
+a string paid a tenth more for those, X150's review). So a
+string that is read where a newline has taken the position behind the last line of a page goes
+on at the next page (`tests/transput/read_page_end.a68`), and a format that writes behind the
+last line of a page writes on the next. Until X150 `check pos` called one event routine and
+nothing else. A character under a format is written where `check pos` leaves the position,
+whatever came of it, except at the physical end, which is the failure there (the Report's
+`put char` finds no line beyond the book); where the line has ended and its routine did not
+mend it, the Report's `put char` is undefined and PA/68 writes on (ROADMAP). Event routines and associated names are stored in the
 file table through the holes `primal routine`/`primal name`, which count them as primal. The
 scope of an associated name is checked where the file is associated (above). An event routine may
 be set over any environ and is checked where the file calls it (X123, decision D74: the Report

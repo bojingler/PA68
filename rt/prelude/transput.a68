@@ -67,13 +67,15 @@
     in page order; page_first holds the index of the first line of each page (a stream has one page).  The row of
     a line may be longer than the line (it grows by doubling): used holds how many characters each line has.  A book of
     fixed size has no lines here: its text is rows, the associated name, and npages the number of its pages.
-    written tells that the file has been in write mood, so that the text of its book may have changed COMMENT
+    written tells that the file has been in write mood, so that the text of its book may have changed.  maxp, maxl and
+    maxc are the pages, lines and characters establish gave (RR 10.3.1.4.cc: p pages of l lines of c characters; max
+    int where none was given, or a number not above 0: no bound, an extension; D111) COMMENT
   # (X123, D74) the witness of the environ an event routine was set over: the age of its frame and of the bracket that
     holds its storage (0, 0: a routine of primal scope, or over a frame that is no activation's: always alive) #
   MODE Pa68Witness = STRUCT (INT base, storage);
   MODE Pa68File = STRUCT (BOOL opened, INT chan, STRING idf, INT kind, INT fd, REF STRING assoc, REF [] [] [] CHAR rows,
                           FLEX [1 : 0] STRING lines, INT nlines, FLEX [1 : 0] INT used, FLEX [1 : 0] INT page_first, INT npages, BOOL ended, BOOL written,
-                          Pa68Pos cpos, Pa68Pos lpos, INT maxl, INT maxc,
+                          Pa68Pos cpos, Pa68Pos lpos, INT maxp, INT maxl, INT maxc,
                           BOOL read_mood, BOOL write_mood, BOOL char_mood, BOOL bin_mood,
                           BOOL get_possible, BOOL put_possible, BOOL bin_possible, BOOL set_possible,
                           BOOL reset_possible, BOOL reidf_possible, BOOL compressible,
@@ -105,7 +107,7 @@
           INT h = pa68_nfiles + 1;   # (the place named once: the destination of an assignation may be elaborated before its source) #
           pa68_formattings[h] := HEAP Pa68Formatting := (NIL, HEAP [1 : 2] REF Pa68Picture);
           pa68_files[h] := HEAP Pa68File :=
-            (TRUE, chan, idf, kind, fd, assoc, NIL, (), 0, (), 1, 1, kind /= pa68_stream_in, FALSE, (1, 1, 1), (1, 1, 1), max_int, max_int,
+            (TRUE, chan, idf, kind, fd, assoc, NIL, (), 0, (), 1, 1, kind /= pa68_stream_in, FALSE, (1, 1, 1), (1, 1, 1), max_int, max_int, max_int,
              FALSE, FALSE, TRUE, FALSE, get, put, idf /= "" OR kind = pa68_memory, random, random, FALSE, put,
              0, 0, 0, 0, 0, h);
           pa68_nfiles := h; h
@@ -120,7 +122,8 @@
   MODE Pa68View = STRUCT (REF Pa68File file, STRING term,
                           PROC (REF FILE) BOOL on_lfe, on_pfe, on_page, on_line, on_format, on_value,
                           PROC (REF FILE, REF CHAR) BOOL on_char,
-                          Pa68Witness lfe_w, pfe_w, page_w, line_w, format_w, value_w, char_w);   # (X123) the witnesses of the event routines #
+                          Pa68Witness lfe_w, pfe_w, page_w, line_w, format_w, value_w, char_w,   # (X123) the witnesses of the event routines #
+                          BOOL line_own);   # (X150) the line-end routine is the program's (the default yields FALSE and changes nothing) #
   REF [] REF Pa68View pa68_views := HEAP [1 : 8] REF Pa68View; INT pa68_nviews := 0;
   PROC pa68_add_view = (Pa68View v) INT:
     BEGIN IF pa68_nviews = UPB pa68_views THEN
@@ -131,7 +134,7 @@
     END;
   PROC pa68_default_view = (INT h) INT:   # a view of the record h with the values a file has when it is opened #
     pa68_add_view ((pa68_files[h], "", pa68_false, pa68_false, pa68_false, pa68_false, pa68_false, pa68_false, pa68_false_char,
-                    (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0)));
+                    (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), FALSE));
   PROC pa68_give_view = (REF FILE f, INT h) VOID: pa68_set_file_handle (f, pa68_default_view (h));
   PROC pa68_view = (REF FILE f) REF Pa68View:   # the view of an opened file #
     BEGIN INT h = pa68_file_handle (f);
@@ -201,7 +204,7 @@
            on_page_end = (REF FILE f, PROC (REF FILE) BOOL p) VOID:
              (REF Pa68View v = pa68_own_view (f); on_page OF v := pa68_primal_event (p); page_w OF v := pa68_witness (p)),
            on_line_end = (REF FILE f, PROC (REF FILE) BOOL p) VOID:
-             (REF Pa68View v = pa68_own_view (f); on_line OF v := pa68_primal_event (p); line_w OF v := pa68_witness (p)),
+             (REF Pa68View v = pa68_own_view (f); on_line OF v := pa68_primal_event (p); line_w OF v := pa68_witness (p); line_own OF v := TRUE),
            on_format_end = (REF FILE f, PROC (REF FILE) BOOL p) VOID:
              (REF Pa68View v = pa68_own_view (f); on_format OF v := pa68_primal_event (p); format_w OF v := pa68_witness (p)),
            on_value_error = (REF FILE f, PROC (REF FILE) BOOL p) VOID:
@@ -307,12 +310,18 @@
           OD;
           found
     END;
-  PROC pa68_establish_book = (REF FILE f, STRING idf, INT l, INT c) INT:
+  # (D111) the pages, lines and characters of an established book: p, l, c, where above 0, else no bound #
+  PROC pa68_bound_book = (INT h, INT p, INT l, INT c) VOID:
+    BEGIN maxp OF pa68_files[h] := (p > 0 | p | max_int);
+          maxl OF pa68_files[h] := (l > 0 | l | max_int);
+          maxc OF pa68_files[h] := (c > 0 | c | max_int)
+    END;
+  PROC pa68_establish_book = (REF FILE f, STRING idf, INT p, INT l, INT c) INT:
     BEGIN INT fd = pa68_fcreate (idf, 8r644);
           IF fd < 0 THEN pa68_errno
           ELSE VOID (pa68_fclose (fd));
                INT h = pa68_new_file (3, idf, pa68_memory, -1, NIL, TRUE, TRUE, TRUE);
-               maxl OF pa68_files[h] := (l > 0 | l | max_int); maxc OF pa68_files[h] := (c > 0 | c | max_int);
+               pa68_bound_book (h, p, l, c);
                pa68_link (f, h); 0
           FI
     END;
@@ -320,11 +329,11 @@
     BEGIN INT n = pa68_channel_number (chan);
           IF NOT estab_possible (chan) THEN 1
           ELIF pa68_book_in_use (idf, FALSE) THEN pa68_busy
-          ELIF n = 3 THEN pa68_establish_book (f, idf, l, c)
+          ELIF n = 3 THEN pa68_establish_book (f, idf, p, l, c)
           ELSE INT fd = pa68_fcreate (idf, 8r644);
                IF fd < 0 THEN pa68_errno
                ELSE INT h = pa68_new_file (n, idf, pa68_stream_out, fd, NIL, FALSE, TRUE, FALSE);
-                    maxl OF pa68_files[h] := (l > 0 | l | max_int); maxc OF pa68_files[h] := (c > 0 | c | max_int);
+                    pa68_bound_book (h, p, l, c);
                     pa68_link (f, h); 0
                FI
           FI
@@ -503,20 +512,29 @@
     CASE kind OF r IN maxc OF r, pa68_line_length (r, at), maxc OF r, pa68_fixed_chars (r, at) ESAC;
   PROC pa68_line_ended = (REF Pa68File r) BOOL:
     c OF cpos OF r > (read_mood OF r | pa68_line_length (r, cpos OF r) | pa68_line_room (r, cpos OF r));
-  # a page inside the text of a memory book ends behind its last line; the last page ends where the book does #
+  # a page inside the text of a memory book ends behind its last line; the last page ends where the book does; a page of
+    an established book ends behind its line l, and behind its last page every page has ended (D111: RR 10.3.1.4.cc
+    gives it p pages of l lines, and its book bounds, 10.3.1.5.e, give a page behind them no line; other books have no
+    bound): a character there is asked for by itself, and the physical end is asked #
   PROC pa68_page_ended = (REF Pa68File r) BOOL:
     CASE kind OF r IN
-      l OF cpos OF r > maxl OF r,
+      (l OF cpos OF r > maxl OF r | TRUE | p OF cpos OF r > maxp OF r),
       NOT pa68_have_line (r, l OF cpos OF r),
-      (p OF cpos OF r < npages OF r | pa68_line_index (r, cpos OF r) > pa68_page_last (r, p OF cpos OF r) | FALSE),
+      (l OF cpos OF r > maxl OF r | TRUE
+       |: p OF cpos OF r > maxp OF r | TRUE
+       |: p OF cpos OF r < npages OF r | pa68_line_index (r, cpos OF r) > pa68_page_last (r, p OF cpos OF r)
+       | FALSE),
       l OF cpos OF r > pa68_fixed_lines (r, p OF cpos OF r)
     ESAC;
   PROC pa68_logical_file_ended = (REF Pa68File r) BOOL:   # RR 10.3.1.5.i for a book in memory #
     CASE kind OF r IN
       FALSE, NOT pa68_have_line (r, l OF cpos OF r), NOT (lpos OF r BEYOND cpos OF r), NOT (lpos OF r BEYOND cpos OF r)
     ESAC;
-  # RR 10.3.1.5.h: only a book of fixed size has a last page; the others take what is written #
-  PROC pa68_physical_file_ended = (REF Pa68File r) BOOL: (kind OF r = pa68_fixed | p OF cpos OF r > npages OF r | FALSE);
+  COMMENT RR 10.3.1.5.h (spread 078): the position lies beyond the book's last page.  A book of fixed size has the pages
+    of the associated text; an established book the p pages establish gave (D111: put char never extends the text,
+    RR 10.3.3.1.b; a stream on the stand out channel and a named book on the stand back channel alike); the other books
+    in memory (create, open, associate) have no bound, nor has a stream that is read (maxp is max int there) COMMENT
+  PROC pa68_physical_file_ended = (REF Pa68File r) BOOL: (kind OF r = pa68_fixed | p OF cpos OF r > npages OF r | p OF cpos OF r > maxp OF r);
   COMMENT (X122) The record of a file is looked up where a routine of the transput is entered and handed on to the
     routines it calls.  Behind every call of a routine of the program (an event routine, a routine of a list), which
     may close, open or associate the file anew, it is looked up again where it is next needed: the Report's routines
@@ -588,6 +606,9 @@
                 (good | (reading | pa68_logical_file_ended (r) | pa68_physical_file_ended (r)) AND guard < 100 | FALSE) DO
             guard +:= 1; good := (reading | pa68_mended_of (pa68_lfe_event, f, r) | pa68_mended_of (pa68_pfe_event, f, r))
           OD;
+          IF guard = 100 THEN   # (the guard has run out: a routine that yields TRUE and does not mend the physical end is as none, D111) #
+            IF good AND NOT reading AND pa68_physical_file_ended (r) THEN pa68_undefined ("the book has no page left (the physical file end)") FI
+          FI;
           good
     END;
   PROC pa68_good_page = (REF FILE f, REF REF Pa68File r, BOOL reading) BOOL:
@@ -595,6 +616,19 @@
           WHILE good := pa68_good_file (f, r, reading); (good | pa68_page_ended (r) AND guard < 100 | FALSE) DO
             guard +:= 1;
             IF NOT pa68_mended_of (pa68_page_event, f, r) THEN pa68_mood_of (r, reading); pa68_newpage_of (f, r) FI
+          OD;
+          good
+    END;
+  # get good page for check pos: a page-end routine that yields TRUE and leaves the position on its page gives up there,
+    and the transput goes on, once in a call of check pos (the Report calls it for ever; the guard of 100 made each
+    character call it a hundred times) #
+  PROC pa68_good_page_once = (REF FILE f, REF REF Pa68File r, BOOL reading) BOOL:
+    BEGIN BOOL good := TRUE, stays := FALSE; INT guard := 0;
+          WHILE good := pa68_good_file (f, r, reading); (good AND NOT stays | pa68_page_ended (r) AND guard < 100 | FALSE) DO
+            guard +:= 1; REF Pa68File was = r; INT p = p OF cpos OF r;
+            IF NOT pa68_mended_of (pa68_page_event, f, r) THEN pa68_mood_of (r, reading); pa68_newpage_of (f, r)
+            ELSE stays := (r IS was | p OF cpos OF r = p | FALSE)
+            FI
           OD;
           good
     END;
@@ -720,13 +754,62 @@
       FI
     FI;
   PROC pa68_next_pos = (REF FILE f) VOID: (REF Pa68File r := pa68_rec (f); pa68_next_pos_of (f, r));
-  # the position is good, or an event routine has mended it; unlike next pos, no default newline (RR 10.3.3.2) #
-  PROC pa68_check_pos_of = (REF FILE f, REF REF Pa68File r) BOOL:   # (the record in r as it stands behind the event routine: X125) #
+  COMMENT RR 10.3.3.2.c (spread 087): a good page first (get good page: the logical end for a reader, the physical end for
+    a writer, the page end with newpage where its routine yields FALSE), then the line-end routine while it yields TRUE
+    and the line has ended; no default newline.  It yields whether the position is good.  The loop is entered at the
+    first test that fails: where nothing has ended (or the line has a character at the position: pa68_ahead) get good
+    page calls nothing and the position is good, which three tests tell as they did before X150; where only the line
+    has ended the page is good and the line-end routine comes first.  Behind a line-end routine a good page is asked
+    again, whatever the routine yields (both operands of the Report's and), with the mood set as get good file sets
+    it; get good page itself is called only where the file or the page has ended (pa68_page_quiet).
+    The default line-end routine is not called: it yields FALSE and changes nothing, and the dispatch has asked what
+    get good page would ask behind it but the mood, which every caller of check pos sets behind it (the review of
+    X150: a line read as a string paid a tenth more for the call layers and the looks behind the default routine).
+    Where only a line has ended and nothing mended it, what check pos yields is read by none of PA/68's callers (a
+    reader takes the next character and fails at a line end; a writer writes on, and fails only at the physical end)
+    A routine that yields TRUE and leaves the position on its line (a page-end routine on its page: pa68_good_page_once)
+    gives up there, and the transput goes on, once in a call of check pos as PA/68 did before X150: the Report calls
+    it for ever, and the guards of 100 made every character call it a hundred times (the review: 9 000 000 calls for a
+    format that wrote 90 000 characters behind the ends of its lines).  One that takes the position to another line or
+    page that has ended is asked again, up to the guard COMMENT
+  PROC pa68_page_quiet = (REF Pa68File r, BOOL reading) BOOL:
+    BEGIN pa68_mood_of (r, reading);
+          ((reading | pa68_logical_file_ended (r) | FALSE) | FALSE | NOT pa68_page_ended (r))   # (behind the last page the page has ended) #
+    END;
+  COMMENT one turn of check pos's loop at a line end: the line-end routine and a good page behind it (the Report asks it
+    whatever the routine yields).  It yields 0 where the position is not good, 1 where it is good and the loop ends
+    there (the routine yielded TRUE and left the position on its line, in the record it found: it may open or
+    associate f anew), 2 where it is good and the line is asked again.  The default routine is not called: 0 COMMENT
+  PROC pa68_line_turn = (REF FILE f, REF REF Pa68File r, BOOL reading) INT:
+    BEGIN REF Pa68View v = pa68_view (f);
+          IF NOT line_own OF v THEN 0
+          ELSE REF Pa68File was = r; INT p = p OF cpos OF r, l = l OF cpos OF r;
+               PROC (REF FILE) BOOL routine = on_line OF v; Pa68Witness w = line_w OF v;
+               BOOL mended = (pa68_event_alive (routine, base OF w, storage OF w) | routine (f) | pa68_event_ended; FALSE);
+               r := pa68_rec (f);
+               IF NOT (mended AND (pa68_page_quiet (r, reading) | TRUE | pa68_good_page_once (f, r, reading))) THEN 0
+               ELIF (r IS was | p OF cpos OF r = p AND l OF cpos OF r = l | FALSE) THEN 1
+               ELSE 2
+               FI
+          FI
+    END;
+  PROC pa68_check_pos_asked = (REF FILE f, REF REF Pa68File r, BOOL reading, BOOL page_good) BOOL:
+    BEGIN BOOL not_ended := (page_good | TRUE | pa68_good_page_once (f, r, reading)); INT guard := 0, turn := 2;
+          WHILE (not_ended AND turn = 2 | pa68_line_ended (r) AND guard < 100 | FALSE) DO
+            guard +:= 1; turn := pa68_line_turn (f, r, reading); not_ended := turn > 0
+          OD;
+          not_ended
+    END;
+  PROC pa68_check_pos_of = (REF FILE f, REF REF Pa68File r) BOOL:   # (the record in r as it stands behind the event routines: X125) #
     IF pa68_ahead (r) > 0 THEN TRUE
-    ELIF (pa68_reading_of (r) | pa68_logical_file_ended (r) | FALSE) THEN pa68_mended_of (pa68_lfe_event, f, r)
-    ELIF pa68_page_ended (r) THEN pa68_mended_of (pa68_page_event, f, r)
-    ELIF pa68_line_ended (r) THEN pa68_mended_of (pa68_line_event, f, r)
-    ELSE TRUE
+    ELSE BOOL reading = pa68_reading_of (r);
+         IF (reading | pa68_logical_file_ended (r) | FALSE) THEN pa68_check_pos_asked (f, r, reading, FALSE)   # (behind the last page the page has ended) #
+         ELIF pa68_page_ended (r) THEN pa68_check_pos_asked (f, r, reading, FALSE)
+         ELIF NOT pa68_line_ended (r) THEN TRUE
+         ELIF NOT line_own OF pa68_view (f) THEN FALSE   # (the default line-end routine: not called) #
+         ELSE INT turn = pa68_line_turn (f, r, reading);   # (the page is good: the line-end routine first) #
+              (turn = 2 | (pa68_line_ended (r) | pa68_check_pos_asked (f, r, reading, TRUE) | TRUE) | turn = 1)
+         FI
     FI;
   PROC pa68_check_pos = (REF FILE f) BOOL: (REF Pa68File r := pa68_rec (f); pa68_check_pos_of (f, r));
   # the characters of s, each at the next good position (RR 10.3.3.1.a): a run of those the line takes #

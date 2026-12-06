@@ -1,0 +1,6 @@
+after a newline: 0
+after two characters of a format: 2, at 1 2 3
+the string abc: 1
+the string : 2
+the format reads def: 2
+a format behind the ends of its lines: 2000

@@ -1,0 +1,34 @@
+== pa68-pages-behind.txt
+abcde
+fghij
+klmno
+(the last line has no end)
+== pa68-pages-book.txt
+THIRD
+second
+
+(the last line has no end)
+== pa68-pages-format.txt
+abcdefg
+hijklmn
+op
+(the last line has no end)
+== pa68-pages-minus.txt
+book 1
+book 2
+book 3
+== pa68-pages-newpage.txt
+y
+
+(the last line has no end)
+== pa68-pages-two.txt
+one
+two
+three
+four
+(the last line has no end)
+== pa68-pages-zero.txt
+page 1
+page 2
+page 3
+page 4

@@ -34,10 +34,16 @@ lookups now also counted in pa68_get_char, pa68_check_pos, backspace and pa68_vi
   expect_char         1   behind the routine for character errors (the Report's op !, which sets the read mood)
   pa68_mended_of      1   behind the event routine check pos has called
   peek, peek_one,     0   they are handed the record (through get's name of it)
-  checked, skip_initial_spaces, skip_spaces, read_digits, pa68_check_pos_of, pa68_get_char_of, pa68_backspace_of
+  checked, skip_initial_spaces, skip_spaces, read_digits, pa68_get_char_of, pa68_backspace_of (and pa68_check_pos_of
+                          until X150, below)
 
 and neither get nor these call pa68_get_char, pa68_check_pos, pa68_next_pos, pa68_set_read_mood or backspace.  The
 build before fails it (get held one lookup, and its routines called those that look the record up).
+
+(X150) Check pos looks the view up where a line has ended, to tell the program's line-end routine from the default,
+which it does not call (it yields FALSE and changes nothing): pa68_check_pos_of 1 there, where it called pa68_mended_of
+(the view, and the record behind the routine); pa68_line_turn 2 (the view, the record behind the routine);
+pa68_good_page_once 0 (its routines are called by pa68_mended_of).
 
 (X126) The formatted transput the same way (pa68_opened, space, newline, newpage and set_char_number counted too):
 
@@ -77,7 +83,8 @@ WANT = {"put": 2, "newline": 1, "newpage": 1, "space": 1, "pa68goodfile": 0, "pa
         "pa68putitemof": 0, "pa68nextposof": 0, "pa68putstringof": 0, "pa68putcharof": 0, "pa68writemoodof": 0,
         "pa68readingof": 0,
         "get": 4, "expectchar": 1, "pa68mendedof": 1, "peek": 0, "peekone": 0, "checked": 0, "skipinitialspaces": 0,
-        "skipspaces": 0, "readdigits": 0, "pa68checkposof": 0, "pa68getcharof": 0, "pa68backspaceof": 0,
+        "skipspaces": 0, "readdigits": 0, "pa68checkposof": 1, "pa68lineturn": 2, "pa68goodpageonce": 0, "pa68getcharof": 0,
+        "pa68backspaceof": 0,
         "putf": 4, "getf": 4, "pa68putformatted": 2, "pa68getformatted": 3, "pa68putgeneral": 1, "pa68doformatpattern": 1,
         "pa68alignmentof": 1, "pa68getinsertionof": 1, "expect": 1, "pa68editstring": 0, "pa68copyrunof": 0,
         "pa68copycharof": 0, "pa68putinsertionof": 0, "pa68putchoice": 1, "pa68indit": 0, "pa68getchoice": 1,

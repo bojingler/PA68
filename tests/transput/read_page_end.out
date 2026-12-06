@@ -1,0 +1,6 @@
+[alpha] [beta] [gamma] [delta]
+[alpha] [beta] [gamma] [delta] 1 page ends
+[alpha] [beta] [omega] 1 page end
+a routine that yields TRUE: unread
+a routine that yields FALSE: unread
+logical [unread]

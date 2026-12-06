@@ -1,0 +1,11 @@
+COMMENT fail_pages_book - a named book on the stand back channel that establish gave one page of one line: writing on
+  the second line ends the page, the default action takes the position beyond the last page, the event routine is
+  called and does not mend, and that is a failure (D111).  The book is not written at a failure: its file stays as
+  establish made it, empty COMMENT
+BEGIN
+  STRING tmp = getenv ("TMPDIR"); STRING dir = (tmp = "" | "/tmp" | tmp);
+  FILE g; establish (g, dir + "/pa68-pages-fail.txt", stand_back_channel, 1, 1, 20);
+  on_physical_file_end (g, (REF FILE f) BOOL: (print (("the end of the book", new_line)); FALSE));
+  put (g, ("one", new_line, "two"));
+  print (("not reached", new_line))
+END

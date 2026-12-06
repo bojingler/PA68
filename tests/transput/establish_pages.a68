@@ -1,0 +1,58 @@
+COMMENT establish_pages - the pages establish gives bound the book (RR 10.3.1.4.cc, 10.3.1.5.h; D111): a stream on the stand out
+  channel and a named book on the stand back channel take as many pages as establish gave, and writing beyond the
+  last one calls on physical file end; a number of pages not above 0 is no bound (an extension of PA/68's, as for
+  the lines and the characters); create gives no bound.  The failures where nothing mends the end are tests of their
+  own (fail_pages_stream.a68, fail_pages_book.a68, fail_pages_formatted.a68).  The harness compares what the books
+  leave behind COMMENT
+BEGIN
+  STRING tmp = getenv ("TMPDIR"); STRING dir = (tmp = "" | "/tmp" | tmp);
+  INT ends := 0;
+  # a stream of two pages of two lines: both pages are written to their ends #
+  FILE a; establish (a, dir + "/pa68-pages-two.txt", stand_out_channel, 2, 2, 20);
+  put (a, ("one", new_line, "two", new_line, "three", new_line, "four"));
+  close (a);
+  # no bound: no pages given, or a number below 0 #
+  FILE b; establish (b, dir + "/pa68-pages-zero.txt", stand_out_channel, 0, 1, 20);
+  FOR i TO 4 DO put (b, ("page ", whole (i, 0), new_line)) OD;
+  close (b);
+  FILE c; establish (c, dir + "/pa68-pages-minus.txt", stand_back_channel, -1, 1, 20);
+  FOR i TO 3 DO put (c, ("book ", whole (i, 0), new_line)) OD;
+  close (c);
+  # a named book of one page of two lines: at its end the event routine starts the page again #
+  FILE d; establish (d, dir + "/pa68-pages-book.txt", stand_back_channel, 1, 2, 10);
+  on_physical_file_end (d, (REF FILE f) BOOL: (ends +:= 1; reset (f); TRUE));
+  put (d, ("first", new_line, "second", new_line, "THIRD"));
+  close (d);
+  print (("the end of the book ", whole (ends, 0), " times", new_line));
+  # under a format, a line-end routine that yields TRUE and leaves the position on its line gives up there, and the
+    character goes behind the end of the line (once in a call of check pos, as PA/68 did before X150; the Report would
+    ask it again, for ever where it never mends): a routine that says it mended on its odd calls and mends on its even
+    ones breaks a line after its seventh character #
+  INT calls := 0;
+  FILE g; establish (g, dir + "/pa68-pages-format.txt", stand_out_channel, 0, 0, 6);
+  on_line_end (g, (REF FILE f) BOOL: (calls +:= 1; (ODD calls | SKIP | newline (f)); TRUE));
+  putf (g, ($ "abcdefghijklmnop" $));
+  close (g);
+  print (("the end of a line ", whole (calls, 0), " times", new_line));
+  # a format at a place behind the last page that no page end has led to (newpage on the last page): the physical end
+    is asked first, and its routine starts the book again #
+  INT physical := 0;
+  FILE h; establish (h, dir + "/pa68-pages-newpage.txt", stand_back_channel, 1, 0, 20);
+  on_physical_file_end (h, (REF FILE f) BOOL: (physical +:= 1; reset (f); TRUE));
+  put (h, "x"); new_page (h);
+  putf (h, ($ "y" $));
+  close (h);
+  print (("the end of the book behind a newpage ", whole (physical, 0), " times", new_line));
+  # a line-end routine under a format that takes the position behind the last line of a page: behind the routine check
+    pos asks for a good page, and newpage is the default action at the end of the page #
+  FILE k; establish (k, dir + "/pa68-pages-behind.txt", stand_out_channel, 0, 2, 5);
+  on_line_end (k, (REF FILE f) BOOL: (newline (f); TRUE));
+  putf (k, ($ "abcdefghijklmno" $));
+  close (k);
+  # a book that create makes has no bound #
+  FILE e; create (e, stand_back_channel);
+  FOR i TO 5 DO put (e, ("p", whole (i, 0))); new_page (e) OD;
+  reset (e);
+  STRING s; get (e, s);
+  print (("created: ", s, new_line))
+END

@@ -1,0 +1,13 @@
+COMMENT fail_pages_true_formatted - the same under a format, on a named book on the stand back channel of one page of one
+  line: the routine for the physical end yields TRUE a hundred times, the transput fails, and the book is not written
+  (a failure writes no book: its file stays as establish made it, empty) COMMENT
+BEGIN
+  STRING tmp = getenv ("TMPDIR"); STRING dir = (tmp = "" | "/tmp" | tmp);
+  INT calls := 0;
+  FILE f; establish (f, dir + "/pa68-pages-true-formatted.txt", stand_back_channel, 1, 1, 4);
+  on_physical_file_end (f, (REF FILE g) BOOL: (calls +:= 1; (calls = 100 | print (("a hundred calls", new_line))); TRUE));
+  putf (f, ($ "abcd" $));
+  print (("one line written", new_line));
+  putf (f, ($ l "efgh" $));
+  print (("not reached", new_line))
+END

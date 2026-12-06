@@ -7,7 +7,15 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-06
 
-- **X188g**: the reference interpreter's calls have a depth: a call that would make the chain of calls and creations
+- **X150**: the sizes `establish` gives bound the book, as the Report has it (D111): a stream on the stand out channel
+  and a named book on the stand back channel have `p` pages of `l` lines (a named book's lines were not bounded
+  either); writing behind page `p` calls `on physical file end`, `F-transput` without a routine; a size not above 0 is
+  no bound (an extension). `check pos` is the Report's (RR 10.3.3.2.c): a good page with `newpage` by default, then
+  the line-end routine while it yields true, so a format writes behind a page's last line on the next page and a string
+  read behind it goes on there; a character under a format at the physical end is the failure. An event routine that
+  yields true and mends nothing gives up once in a call of `check pos`, as before, and at the physical end it fails as
+  no routine does.
+- **X188g** `94e6942`: the reference interpreter's calls have a depth: a call that would make the chain of calls and creations
   deeper than 100 000 (a task starts at its creator's depth; `PA68_CALL_DEPTH` sets the limit) fails as the compiled
   engines fail at the end of their stack, with their line `pa68: error F-resource-exhaustion: the stack is exhausted`
   ("the stack of a parallel constituent is exhausted" where the task is a constituent of a `PAR` or was made inside
@@ -18,35 +26,35 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   oper05, which the reference interpreter did not run before (its mark in the table is lifted). A task keeps its own
   segment of its path, and the end of a stack passes AWAIT as it is (both were copied at every level). `make
   check-limits` asks the failure of the reference interpreter for its recursions.
-- **X188f**: a bound whose generators lead back to its own mode declaration (through what generating elaborates: a row's
+- **X188f** `191368a`: a bound whose generators lead back to its own mode declaration (through what generating elaborates: a row's
   bounds and element, a structure's fields, the modes of the same range and their plain bounds) is a routine of its own,
   so that its recursion is the run's (RR 4.6.2.c): `MODE M = [1 : UPB HEAP N] INT, N = [1 : UPB HEAP M] INT` printed 0
   on every engine where the Report recurses without end (the stack is exhausted now), and a bound whose recursion ends
   (`MODE Tower = [1 : (k > 3 | 0 | k +:= 1; UPB HEAP Tower + 1)] INT`) yielded 1 for 4: the lowering, which lowers a
   plain bound in place, cut the walk where it met the declaration again. A mode named in a formal position (`REF`,
   `PROC`, `UNION`) or declared in another range leads nowhere, and such a bound stays plain.
-- **X188e**: walks over modes have no fixed depth. Below 32 structures the lowering made no bounds for a row (`UPB` 0
+- **X188e** `ce60d71`: walks over modes have no fixed depth. Below 32 structures the lowering made no bounds for a row (`UPB` 0
   for 4, and the test of D80 there was lost), below 64 the reference interpreter's slots of a generator's bounds moved
   (`UPB` 10 for 4), and the compilers ended on an index where they spelt a mode deeper than 64 (on main too); the C
   emitter's walk to the truth values of a structure lent to C stopped at 64. Rows and structures make no cycle of a
   well-formed mode; the spelling, which follows references and procedures, keeps its path as the mark and lets it grow.
   The System V classification of a structure classified its fields twice over: a chain of structures of one field took
   the native compiler 2 ** n steps (24 levels 28 s; on main too).
-- **X188d**: a mode is spelled in 2000 characters at most (its parts behind them as `...`): a mode built of a mode twice
+- **X188d** `fb3cdde`: a mode is spelled in 2000 characters at most (its parts behind them as `...`): a mode built of a mode twice
   over, 28 times (`tests/run/fail_deflex_wide.a68`), has 2 ** 28 parts, and the dumps of `pa68coerce` and `pa68ir` and a
   diagnostic that names it took 4 GB a second until a limit ended the tool; the parts of a structure are spelled while
   there is room (600 fields took 6000 characters), a row's commas charged too. `make check-limits` bounds six such runs
   (`tests/tools/spellcost-check.py`; the build before fails all six).
-- **X188c**: the lowering lowers nothing behind an error of the front end. Behind `E-MODE-2` for a mode not well formed
+- **X188c** `0bfef90`: the lowering lowers nothing behind an error of the front end. Behind `E-MODE-2` for a mode not well formed
   through a flexible row (`MODE Ma = STRUCT (Ma fa, FLEX [1 : 0] Ma fb); Ma x`) it collected the declarer's bounds for
   21 s and 8.7 GB until an index ended the tool, and behind a mistake beside a declarer of 2 ** 28 rows it made their
   bounds; the dump of a refused program's IR is empty now.
-- **X188b**: a specified unit in the out part of a choice clause is `E-SYN-56` (RR 3.4.1.l: the out part is a serial
+- **X188b** `1e6a6c3`: a specified unit in the out part of a choice clause is `E-SYN-56` (RR 3.4.1.l: the out part is a serial
   clause, RR 3.4.1.h, i: specified units stand in the in part of a conformity clause): `(u | (REAL r): ROUND r | (INT
   i): i)` passed the front end and ended in the lowering's `E-IR-3`; also behind `OUT`, `ELSE` and the out part of a
   brief integral or truth clause. The message names the two forms that are legal: behind a comma in the in part, or
   behind `|:` and an enquiry.
-- **X188a**: behind an operation's plan the skeleton looked for the operator beyond the last token where nothing ended
+- **X188a** `ec46178`: behind an operation's plan the skeleton looked for the operator beyond the last token where nothing ended
   the definition (`OP (INT) DO INT p := SKIP` at the end of a file: every tool ended on an index). A mode, priority or
   operation declaration whose indication or operator is missing ends where nothing of a definition follows (`OP (INT)
   INT` before `END` drew three diagnostics), an operation without its operator is not added to its declaration (its unit

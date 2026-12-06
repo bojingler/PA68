@@ -1,0 +1,10 @@
+COMMENT fail_pages_formatted - the formatted output meets the end of an established book as the formatless one does: a
+  stream of one page of one line, a picture that writes on a second line (D111) COMMENT
+BEGIN
+  STRING tmp = getenv ("TMPDIR"); STRING dir = (tmp = "" | "/tmp" | tmp);
+  FILE h; establish (h, dir + "/pa68-pages-formatted.txt", stand_out_channel, 1, 1, 20);
+  putf (h, ($ "one" $));
+  print (("one line written", new_line));
+  putf (h, ($ l "two" $));
+  print (("not reached", new_line))
+END

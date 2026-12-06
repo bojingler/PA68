@@ -1,0 +1,48 @@
+COMMENT read_page_end - a string read where the position stands behind the last line of a page goes on at the next page:
+  check pos asks for a good page first, and newpage is the default action at the end of a page (RR 10.3.3.2.c, spread
+  087); only the end of a line ends a string (no default newline).  The same under a format.  Until X150 check pos
+  called the page-end routine and nothing else, and the string read there was empty; behind a line-end routine it
+  asked nothing more, and the string was given its value before the logical-end routine was called COMMENT
+BEGIN
+  INT pages := 0;
+  FILE e; create (e, stand_back_channel);
+  put (e, ("alpha", new_line, "beta")); new_page (e); put (e, ("gamma", new_line, "delta")); new_page (e); put (e, "omega");
+  reset (e);
+  STRING s1, s2, s3, s4; get (e, (s1, new_line, s2, new_line, s3, new_line, s4));
+  print (("[", s1, "] [", s2, "] [", s3, "] [", s4, "]", new_line));
+  # under a format, with a page-end routine that is called and lets the default action follow #
+  reset (e);
+  on_page_end (e, (REF FILE f) BOOL: (pages +:= 1; FALSE));
+  STRING t1, t2, t3, t4; getf (e, ($ g, l g, l g, l g $, t1, t2, t3, t4));
+  print (("[", t1, "] [", t2, "] [", t3, "] [", t4, "] ", whole (pages, 0), " page ends", new_line));
+  # a page-end routine that mends the position itself: the reader goes on where it puts it #
+  reset (e); pages := 0;
+  on_page_end (e, (REF FILE f) BOOL: (pages +:= 1; new_page (f); new_page (f); TRUE));
+  STRING u1, u2, u3; get (e, (u1, new_line, u2, new_line, u3));
+  print (("[", u1, "] [", u2, "] [", u3, "] ", whole (pages, 0), " page end", new_line));
+  # a line-end routine that sets the position to the logical end (its own moves ask nothing): check pos asks for a good
+    page again whatever the routine yields (both operands of the Report's and), and the logical-end routine leaves the
+    read by a jump before the string is given its value #
+  FOR yield TO 2 DO
+    STRING s := "unread";
+    BEGIN
+      FILE b; create (b, stand_back_channel); put (b, ("one", new_line, "two")); reset (b);
+      on_line_end (b, (REF FILE g) BOOL: (set (g, 1, 2, 4); yield = 1));
+      on_logical_file_end (b, (REF FILE g) BOOL: GOTO unread);
+      get (b, s);
+      print (("the string was read", new_line))
+    END;
+    unread: print (("a routine that yields ", (yield = 1 | "TRUE" | "FALSE"), ": ", s, new_line))
+  OD;
+  # at the logical end, where the line has ended too, check pos asks the logical-end routine first (get good page) #
+  BEGIN STRING s := "unread";
+    BEGIN
+      FILE b; create (b, stand_back_channel); put (b, "one"); reset (b);
+      on_line_end (b, (REF FILE g) BOOL: (print ("line "); FALSE));
+      on_logical_file_end (b, (REF FILE g) BOOL: (print ("logical "); GOTO first_logical));
+      get (b, s);
+      print (("the string was read", new_line))
+    END;
+    first_logical: print (("[", s, "]", new_line))
+  END
+END

@@ -688,13 +688,18 @@
     IF frestarts OF r > restarts + 1 THEN pa68_undefined ("the format has no picture for a value") FI;
 
   # ---- insertions and alignments (RR 10.3.5.g, h, i) ---- #
-  COMMENT a character under the control of a format: the position is checked, where an event routine may mend it, and
-    the character is written there whatever came of that (RR 10.3.5.1: check pos has no default action).  A run of
-    characters is written at once as far as the line takes them (pa68_room), since nothing is asked at such places COMMENT
+  COMMENT a character under the control of a format: the position is checked (check pos: the event routines, newpage
+    at the end of a page), and the character is written there whatever came of that, but at the physical end, where
+    put char finds no line (RR 10.3.3.1.b, D111): that is the failure.  A run of characters is written at once as far
+    as the line takes them (pa68_room), since nothing is asked at such places COMMENT
   COMMENT (X126) The routines below take the caller's name of the record and leave in it the record as it stands behind
     the event routines they call (X122): check pos, the routine for character errors, space, newline, newpage COMMENT
   PROC pa68_copy_char_of = (REF FILE f, REF REF Pa68File r, CHAR c) VOID:   # (put char sets the write mood: RR 10.3.3.1.b) #
-    BEGIN VOID (pa68_check_pos_of (f, r)); pa68_write_mood_of (r); pa68_put_char_of (r, c) END;
+    BEGIN IF pa68_check_pos_of (f, r) THEN SKIP
+          ELIF pa68_physical_file_ended (r) THEN pa68_undefined ("the book has no page left (the physical file end)")
+          FI;
+          pa68_write_mood_of (r); pa68_put_char_of (r, c)
+    END;
   PROC pa68_copy_run_of = (REF FILE f, REF REF Pa68File r, REF [] CHAR b, INT from, INT n) VOID:   # n characters of b from the place `from` on #
     BEGIN INT k := from; INT last = from + n - 1;
           WHILE k <= last DO

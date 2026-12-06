@@ -1,0 +1,44 @@
+COMMENT check_pos_turns - check pos asks a routine again where it took the position to another line or page that has
+  ended too (RR 10.3.3.2.c), and gives it up only where it left the position on its line or page: a line-end routine
+  that writes on a line of one character (three times, then not), a line-end routine that associates the file with a
+  book whose line has no room (the same line and page number, another book: its own routine is asked), a line-end
+  routine that starts a page and writes on its first line (the same line number, another page), and a page-end
+  routine that starts a page and leaves its first line (twice, then not) COMMENT
+BEGIN
+  STRING tmp = getenv ("TMPDIR"); STRING dir = (tmp = "" | "/tmp" | tmp);
+  # lines of one character: the routine breaks the line and writes on the next, which has ended again #
+  INT lines := 0;
+  FILE a; establish (a, dir + "/pa68-turns-lines.txt", stand_back_channel, 0, 0, 1);
+  on_line_end (a, (REF FILE g) BOOL: (lines +:= 1; new_line (g); (lines <= 3 | put (g, ">")); TRUE));
+  putf (a, ($ "ab" $));
+  print (("line-end calls: ", whole (lines, 0), new_line));
+  close (a);
+  # a string read across books: the routine of the first associates a book whose line has no room, and its own routine
+    associates a third #
+  [1 : 1] [1 : 1] [1 : 2] CHAR first; first[1][1] := "ab";
+  [1 : 1] [1 : 1] [1 : 0] CHAR none;
+  [1 : 1] [1 : 1] [1 : 2] CHAR third; third[1][1] := "cd";
+  INT books := 0;
+  FILE b; associate (b, first);
+  PROC to_third = (REF FILE g) BOOL: (books +:= 1; associate (g, third); TRUE);
+  on_line_end (b, (REF FILE g) BOOL: (books +:= 1; associate (g, none); on_line_end (g, to_third); TRUE));
+  STRING s; get (b, s);
+  print (("read across three books: ", s, ", ", whole (books, 0), " calls", new_line));
+  # lines of one character: the line-end routine starts a page and writes on its first line, which has the number of
+    the line it left and has ended too (the page is compared as well as the line) #
+  INT turns := 0;
+  FILE d; establish (d, dir + "/pa68-turns-same-line.txt", stand_back_channel, 0, 0, 1);
+  on_line_end (d, (REF FILE g) BOOL: (turns +:= 1; new_page (g); (turns <= 2 | put (g, ">")); TRUE));
+  putf (d, ($ "ab" $));
+  print (("page-turning line-end calls: ", whole (turns, 0), ", at ", whole (page_number (d), 0), " ",
+          whole (line_number (d), 0), " ", whole (char_number (d), 0), new_line));
+  scratch (d);
+  # pages of one line: the routine starts a page and goes to its second line, which ends that page too #
+  INT pages := 0;
+  FILE c; establish (c, dir + "/pa68-turns-pages.txt", stand_back_channel, 0, 1, 5);
+  on_page_end (c, (REF FILE g) BOOL: (pages +:= 1; new_page (g); (pages <= 2 | new_line (g)); TRUE));
+  putf (c, ($ "ab" l "c" $));
+  print (("page-end calls: ", whole (pages, 0), ", at ", whole (page_number (c), 0), " ", whole (line_number (c), 0), " ",
+          whole (char_number (c), 0), new_line));
+  scratch (c)
+END

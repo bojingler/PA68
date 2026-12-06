@@ -1,0 +1,11 @@
+COMMENT fail_pages_newpage - a stream that establish gave one page: newpage on it takes the position behind the last
+  page, where no line has room (the Report's book bounds give a line of no characters there), so the next character is
+  asked for by itself and meets the physical end; with no routine on physical file end that is a failure (D111) COMMENT
+BEGIN
+  STRING tmp = getenv ("TMPDIR"); STRING dir = (tmp = "" | "/tmp" | tmp);
+  FILE f; establish (f, dir + "/pa68-pages-newpage-stream.txt", stand_out_channel, 1, 0, 20);
+  put (f, "x"); new_page (f);
+  print (("behind the last page", new_line));
+  put (f, "yz");
+  print (("not reached", new_line))
+END

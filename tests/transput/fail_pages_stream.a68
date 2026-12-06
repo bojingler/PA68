@@ -1,0 +1,11 @@
+COMMENT fail_pages_stream - a stream that establish gave one page of two lines: the default action at the end of the
+  page takes the position to the second page, which the book has not, and with no routine on physical file end that
+  is a failure (RR 10.3.1.5.h, 10.3.1.6.dd; D111: until X150 the stream took every page that was written) COMMENT
+BEGIN
+  STRING tmp = getenv ("TMPDIR"); STRING dir = (tmp = "" | "/tmp" | tmp);
+  FILE f; establish (f, dir + "/pa68-pages-stream.txt", stand_out_channel, 1, 2, 20);
+  put (f, ("a", new_line, "b", new_line));
+  print (("two lines written", new_line));
+  put (f, "c");
+  print (("not reached", new_line))
+END

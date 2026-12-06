@@ -51,7 +51,6 @@ decision D105).
   nightly on the final main, every open item below read against the code, the README and the change log, the package
   from the tag, a draft pre-release for the owner to publish. Not in 0.5.0: a build of POCL of our own, CUDA's `where`
   and `advise`, the device emitters, several devices (0.6.0).
-- The pages that `establish` is given wait for the owner's reading (`spec/manifest.md` names them until then).
 
 ### `VEC` towards Beta 1 (decisions D87 to D90; `spec/vec.md`)
 
@@ -157,7 +156,16 @@ One to three lines each, what is open and where its details are. What has been d
   written as a format text over a routine's value is `F-scope`; a picture a flush takes ahead calls its routines at
   the end of the call, not with the next value; a choice picture's own insertion and a format pattern's trailing
   insertion are staticized earlier than the Report does (`doc/transput.md`).
-- The size given to `establish` bounds lines and characters, not pages.
+- Under a format a character is written where its line has ended and the line-end routine did not mend it, and the
+  formatless `put` writes a number wider than a line behind a hundred newlines: the Report's `put char` and `put` are
+  undefined there (RR 10.3.3.1.a, b; spread 084).
+- An event routine that yields true without mending: the Report never ends; PA/68 gives up (after one call in a call of
+  `check pos`, after 100 elsewhere) and goes on at a line, page or logical end, and fails at the physical end. Whether
+  giving up should fail everywhere is the owner's question.
+- Three differences from the Report's routines, the same before X150 (its review): `pa68_ahead` takes a position of a
+  memory book behind a line written past its end as good; `space`, `newline` or `newpage` right after `reset` or `open`
+  with no mood treat the file as written; in read mood `newline` or `newpage` on the logical end's line or page calls
+  the logical-file-end routine only at the next read.
 - The reference interpreter's reads of a pipe or a terminal hold the other constituents of a parallel clause; at the
   first stage it reads a byte a system call.
 - An event routine or a format a file keeps that jumps to a label of a clause of labels that has ended, while the code

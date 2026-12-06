@@ -548,11 +548,14 @@ check-gc: runtime
 > python3 tests/tools/byname-check.py --native "$(S0)/pa68c --native --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" \
 >   --c "$(S0)/pa68c --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" --by-name deep,jumper,@23:26 --walks sum tests/run/frames_by_name.a68
 # (X95) what every prologue clears, read from the native text and compared with the frame maps of the same text; the
-# counts are those the texts have (a routine that the tool cannot read is a failure, and so is one that is gone)
+# counts are those the texts have (a routine that the tool cannot read is a failure, and so is one that is gone).
+# (X150) A view has a field more (whether its line-end routine is the program's): pa68_add_view's frame is a cell
+# longer, and in each of the five texts one cell is written out behind its loop (198 before); with the optimiser
+# pa68_good_file's frame is a cell longer (the failure where the guard of the physical end runs out: 169 before)
 > python3 tests/tools/clears-check.py --compiler "$(S0)/pa68c --native --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" \
->   --routines 426 --bare 104 --loops 255 --left 198 --strings 2 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
+>   --routines 426 --bare 104 --loops 255 --left 203 --strings 2 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
 > python3 tests/tools/clears-check.py --compiler "$(S0)/pa68c --native --opt --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" \
->   --routines 277 --bare 34 --loops 215 --left 169 --strings 1 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
+>   --routines 277 --bare 34 --loops 215 --left 174 --strings 1 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
 > for o in "" "--opt"; do python3 tests/tools/waits-check.py --compiler "$(S0)/pa68c --native $$o --standard rt/prelude/standard.a68 --gnu" \
 >   --waits usleep,labs,frexp,read --plain pipe,write,close --min 9 tests/run/foreign_blocking.a68 || exit 1; done
 > for o in "" "--opt"; do python3 tests/tools/waits-check.py --compiler "$(S0)/pa68c --native $$o --standard rt/prelude/standard.a68 --gnu" \

@@ -1,0 +1,39 @@
+COMMENT event_true_once - event routines that yield TRUE and mend nothing, at the end of a page and at the end of a
+  line: check pos calls such a routine once for a character, gives up there and goes on (where the routine leaves the
+  position on its page or line), as PA/68 did before X150.  The Report calls it for ever; X150's first form called it a
+  hundred times for every character (its review: 9 000 000 calls for a format that wrote 90 000 characters behind the
+  ends of its lines).  The books are not written (scratch, a book of create): each file stays as establish made it COMMENT
+BEGIN
+  STRING tmp = getenv ("TMPDIR"); STRING dir = (tmp = "" | "/tmp" | tmp);
+  # a page-end routine: a book of two pages of one line; a second line ends the first page #
+  INT pages := 0;
+  FILE a; establish (a, dir + "/pa68-true-page.txt", stand_back_channel, 2, 1, 10);
+  on_page_end (a, (REF FILE g) BOOL: (pages +:= 1; TRUE));
+  put (a, ("ab", new_line));
+  print (("after a newline: ", whole (pages, 0), new_line));
+  putf (a, ($ "cd" $));
+  print (("after two characters of a format: ", whole (pages, 0), ", at ", whole (page_number (a), 0), " ",
+          whole (line_number (a), 0), " ", whole (char_number (a), 0), new_line));
+  scratch (a);
+  # a line-end routine read: strings, and a format that starts on a line #
+  INT lines := 0;
+  FILE b; create (b, stand_back_channel);
+  put (b, ("abc", new_line, "def", new_line, "ghi"));
+  reset (b);
+  on_line_end (b, (REF FILE g) BOOL: (lines +:= 1; TRUE));
+  STRING s; get (b, s);
+  print (("the string ", s, ": ", whole (lines, 0), new_line));
+  get (b, s);
+  print (("the string ", s, ": ", whole (lines, 0), new_line));
+  get (b, new_line);
+  STRING t; getf (b, ($ 3a $, t));
+  print (("the format reads ", t, ": ", whole (lines, 0), new_line));
+  close (b);
+  # a line-end routine written: a format of thirty characters on lines of ten, a hundred times #
+  INT ends := 0;
+  FILE c; establish (c, dir + "/pa68-true-lines.txt", stand_back_channel, 0, 0, 10);
+  on_line_end (c, (REF FILE g) BOOL: (ends +:= 1; TRUE));
+  TO 100 DO putf (c, ($ 3 "abcdefghij" l $)) OD;
+  print (("a format behind the ends of its lines: ", whole (ends, 0), new_line));
+  scratch (c)
+END
