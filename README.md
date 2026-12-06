@@ -8,9 +8,8 @@ PROC`/`PURE OP`), and a third generator `VEC` for the libraries of graphics proc
 Report that uses one of these words as a mode or an operator is read with `--report`. The compiler and most of the
 runtime are written in PA/68 itself.
 
-The normative basis is the Foundation Specification in `spec/`; what of it, of the Report and of the companions is
-implemented, construct by construct, is the conformance statement `spec/conformance.md`. What comes next is in
-`ROADMAP.md`, what has landed in `CHANGELOG.md`; how to report a problem or propose a change in `CONTRIBUTING.md`.
+The normative basis is the Foundation Specification in `spec/`, and `spec/conformance.md` says what of it is
+implemented; "Documentation" below lists every document.
 
 ## Status
 
@@ -92,6 +91,53 @@ Every switch, pragmat, status and environment variable of the tools is in `doc/o
 `--help`. A program reaches a library module, or a module of its own in a file beside it, by naming it in an `ACCESS`
 clause (`ACCESS TEXTS BEGIN print (find_text (line, "needle")) END`; `doc/libraries.md`). For Claude sessions that
 write, review or run programs with PA/68 there is a skill to import, `skills/pa68` (`skills/README.md` says how).
+
+## Documentation
+
+The documents are files of the repository, in Markdown but for the licence and the notices. An installation has the
+README, the licence, the notices, the change log, the roadmap, `doc/` and `spec/` under `share/doc/pa68`, and the
+skill under `share/pa68/skills`.
+
+The language, as PA/68 defines it:
+
+| Document | What it says |
+|---|---|
+| `spec/foundation_specification.md` | the Foundation Specification: the Revised Report implemented faithfully, parallelism that keeps its meaning, and the extensions with their deterministic meaning |
+| `spec/manifest.md` | every choice the Report leaves to an implementation, as PA/68 makes it: sizes, precisions, characters |
+| `spec/modules.md` | modules and separate compilation, after Lindsey and Boom, with what is not built yet |
+| `spec/foreign_interface.md` | how programs call code outside the language (C functions and objects, through formal holes) and how the runtime reaches the operating system |
+| `spec/vec.md` | the generator `VEC` and the devices its storage may lie with |
+| `spec/observability.md` | diagnostics, tracing and debugging |
+| `spec/assessments.md` | three places where the Report leaves behaviour undefined or its model no longer fits: the options and PA/68's choice |
+| `spec/conformance.md` | what of all this is implemented, construct by construct |
+
+Using the tools:
+
+| Document | What it says |
+|---|---|
+| `doc/options.md` | every switch, pragmat, status and environment variable of every tool |
+| `doc/diagnostics.md` | every code a tool says (`E-`, `W-`, `F-`), with a test that shows it |
+| `doc/repl.md` | the interactive engine `pa68i` and its sessions |
+| `doc/transput.md` | the Report's transput and formats as PA/68 implements them, and what it adds |
+| `doc/libraries.md` | the library modules: rows, parallel maps, reductions, scans and sorts, random numbers, texts, characters, encodings |
+| `doc/floating.md` | the floating-point policy and how the engines keep it |
+| `doc/vec.md` | `VEC` storage on OpenCL's, CUDA's and simulated devices, `pa68devices`, and the scheduler of shared memory |
+| `doc/purity.md` | which routines of the standard environment a deterministic body or a pure routine text may call (generated) |
+| `skills/pa68` | a skill for Claude sessions that write, review or run programs with PA/68 (`skills/README.md` says how to import it) |
+
+Inside the implementation:
+
+| Document | What it says |
+|---|---|
+| `doc/ir.md` | the typed intermediate representation that the four engines run |
+| `doc/cabi.md` | the C backend: how values are represented, the runtime's interface, storage |
+| `doc/native.md` | the native backend, the optimiser, the collector, and what things cost |
+| `doc/bootstrap.md` | how PA/68 is bootstrapped through GNU Algol 68 and then compiles itself |
+| `doc/validation.md` | every check, generator and oracle, and what a change must pass |
+
+The project: `ROADMAP.md` (what comes next, the releases up to `1.0.0` and what closes each), `CHANGELOG.md` (what
+has landed, day by day), `CONTRIBUTING.md` (how to report a problem or propose a change, and the house style),
+`LICENSE` and `THIRD-PARTY-NOTICES` (the licence, and the notices of others' work that builds contain).
 
 ## Layout
 

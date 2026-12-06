@@ -7,7 +7,11 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-06
 
-- **0.5.0**: release `0.5.0` (`pa68_version` in `src/sysio/sysio.a68`): OpenCL's and CUDA's devices for `VEC` storage
+- **X192**: the README gives an overview of the documentation (a section "Documentation": every document of
+  `spec/` and `doc/`, the skill and the project's files, each with a line on what it says, grouped by the
+  language, using the tools, inside the implementation, the project); `spec/conformance.md`'s status line no
+  longer names release 0.2.0. The tag `v0.5.0` stands on this commit.
+- **0.5.0** `e5add36`: release `0.5.0` (`pa68_version` in `src/sysio/sysio.a68`): OpenCL's and CUDA's devices for `VEC` storage
   (X176a to X176e), the scheduler of shared memory for one device, computations beyond the budget in pieces and one
   computation divided with the host's workers (X177a to X177f, X177g the checks on the RTX 4090), the interpreter and
   the session PA/68 builds in an installation (X174, D108), the IR listing (X175a, D109), what the stage-1 interpreter
@@ -19,13 +23,13 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   23c60993 but for `check-septime`'s grid, a defect of the tool that X191 repairs (the step's C lines pass with it);
   behind 23c60993 X191 and X177g change checks only. This commit changes the number and the documents only. Tagged
   `v0.5.0`; the release on GitHub is prepared as a draft.
-- **X177g**: the checks on the machine's CUDA device (`make check-vec-device`, `doc/vec.md`, "Tests"):
+- **X177g** `9549565`: the checks on the machine's CUDA device (`make check-vec-device`, `doc/vec.md`, "Tests"):
   `devcost-check.py` holds the scheduler against the driver alone by the wall clock (a row moved by one prefetch, the
   operands and results of a map moved before their launches, a host-only row as on the heap), `coexec-check.py --cuda`
   runs P9's table on the device (the model within 1.15 of the faster side with the rows home, every variant the whole's
   bits, a forced division among them), and `gc-check.py` bounds the collector's domain in managed memory by its budget.
   A working set beyond the device's memory and the table of sites stay on the sim, by the rules for the device.
-- **X191**: `check-septime`'s grid through C moves a function exactly by its step: a function's own alignment
+- **X191** `0e074da`: `check-septime`'s grid through C moves a function exactly by its step: a function's own alignment
   (`.p2align 4`) is made one of 64 as a loop's of 32 is. The no-operations behind a loop's alignment changed the
   distances of jumps across them, the assembler encoded some of them longer, and the functions behind stood 4 to
   16 bytes further on than the step: the nightly of 23c60993 failed the step's C lines with "the grid does not

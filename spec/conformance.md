@@ -2,7 +2,7 @@
 
 ## Companion document C, Draft 1 (2026-11-27)
 
-**Status:** Draft for release 0.2.0, true of the implementation it is released with; it becomes final, and the
+**Status:** Draft, true of the implementation it is released with; it becomes final, and the
 diagnostic codes frozen, at Beta 1 (`ROADMAP.md`, the table of releases). It says, construct by construct, what of the
 Foundation Specification (Release 1.3.1), of the Revised Report it builds on, of Companion M (`spec/modules.md`) and
 of Companion F (`spec/foreign_interface.md`) the implementation does: implemented, or excluded by name with the reason
