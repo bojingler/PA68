@@ -45,12 +45,10 @@ decision D105).
 
 ### Release 0.5.0 (next)
 
-- Release 0.5.0 (D112) closes with what is in work: the checks of co-execution on the RTX 4090 (X177g, if it lands in
-  time), the front end's error paths, bounds that apply their own mode and the reference interpreter's depth of calls
-  (X188), the pages `establish` gives (D111, X150). Then the release steps: the nightly on the final main, every open
-  item below read against the code, the README and the change log, the package from the tag, a draft pre-release for
-  the owner to publish. Not in 0.5.0: a build of POCL of our own, CUDA's `where` and `advise`, the device emitters,
-  several devices (0.6.0).
+- Release 0.5.0 (D112) closes with the checks of co-execution on the RTX 4090 (X177g, if it lands in time); then the
+  release steps: the nightly on the final main, every open item below read against the code, the README and the change
+  log, the package from the tag, a draft pre-release for the owner to publish. Not in 0.5.0: a build of POCL of our
+  own, CUDA's `where` and `advise`, the device emitters, several devices (0.6.0).
 
 ### `VEC` towards Beta 1 (decisions D87 to D90; `spec/vec.md`)
 
@@ -65,27 +63,25 @@ decision D105).
   bodies of pure `DPAR FOR` loops, as PTX and OpenCL C written at run time; `LONG REAL` stays on the processor before
   Beta 1; the reference interpreter never uses a device. The scheduler divides one computation between the devices and
   the processor's idle workers so that they finish together, at nodes of the library's trees for reductions.
-- 0.5.0: the scheduler for one device (the OpenCL and CUDA backends are built). OpenCL's fine-grained shared memory as
-  a domain waits for a device that offers it here: POCL has no checksummed item in `contrib/download_prerequisites`, and
-  conda-forge's packages of it do not load as fetched (X176d: `libturbojpeg` missing, a prefix the installer relocates);
-  a build of POCL of our own is a slice. CUDA's `where` and `advise` are not given: the driver tells no residency, and a
-  one-sided answer fails under advice and races (X176e's review); a sound minimal `where` would need a net gain on the
-  review's cost shapes. CUDA's managed memory keeps the conservative loss rule (every block in use counts as lost),
-  `resident` answers 0, `fill` is the host's `memset` and a free discards nothing (measured: `doc/vec.md`). The full table of sites the scheduler reads
-  is built (X177a), the scheduler for working sets that fit (X177b, X177c) and for those beyond the budget, in pieces
-  with a kept part (X177d). Co-execution with the host's workers divides no computation cut into pieces and none for
-  a device with memory of its own (M0), nor, in shared memory, a map over a trim of a row (no granule boundary common to
-  its operands and result); the division's own cost on a real device is not measured; with every processor taken a
-  division of an offer of about a millisecond loses to the host alone, and nothing bounds that. The return
-  rule weighs a move home against the host's
-  faults by the device facts, which lack what a host's fault on a granule the device holds costs (its latency and the
-  bytes it takes home: `shared.host_fault_lat`, `shared.host_fault_bytes`); they are measured with the item that gives
-  CUDA advice, which also models in the sim that the device keeps a copy advised while it held it alone (M8). The kept
-  part holds a map's result's leading granules, which the host's reads of the result fault home (a map read whole at 1.25
-  budgets: 7.78 ms on the sim's clock against 6.99 with the kept part planted out): a rule that keeps operands before
-  results is to be weighed. 0.6.0: the device emitters, the precision of every mode on devices, several devices and their scheduler;
-  then Beta 1. After 1.0.0: HIP, Level Zero, Metal; ports
-  to Windows and macOS are earmarks, not scheduled.
+- OpenCL's fine-grained shared memory as a domain waits for a device that offers it here: POCL has no checksummed item
+  in `contrib/download_prerequisites`, and conda-forge's packages of it do not load as fetched; a build of POCL of our
+  own is a slice.
+- CUDA's `where` and `advise` are not given: the driver tells no residency, and a one-sided answer fails under advice
+  and races; a sound minimal `where` would need a net gain on the cost shapes in `doc/vec.md`. CUDA's managed memory
+  keeps the conservative loss rule (every block in use counts as lost), `resident` answers 0, `fill` is the host's
+  `memset` and a free discards nothing.
+- Co-execution with the host's workers divides no computation cut into pieces and none for a device with memory of
+  its own, nor, in shared memory, a map over a trim of a row (no granule boundary common to its operands and result);
+  its own cost on a real device is not measured; with every processor taken a division of an offer of about a
+  millisecond loses to the host alone, and nothing bounds that.
+- The return rule weighs a move home against the host's faults by the device facts, which lack what a host's fault on
+  a granule the device holds costs (`shared.host_fault_lat`, `shared.host_fault_bytes`); they are measured with the
+  item that gives CUDA advice, which also models in the sim that the device keeps a copy advised while it held it
+  alone. The kept part of a computation beyond the budget holds a map's result's leading granules, which the host's
+  reads of the result fault home: a rule that keeps operands before results is to be weighed (`doc/vec.md` has the
+  figures).
+- 0.6.0: the device emitters, the precision of every mode on devices, several devices and their scheduler; then Beta
+  1. After 1.0.0: HIP, Level Zero, Metal; ports to Windows and macOS are earmarks, not scheduled.
 
 ### What else Beta 1 needs
 

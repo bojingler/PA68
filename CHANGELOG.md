@@ -7,6 +7,7 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-06
 
+- **X190**: the roadmap's release item and its `VEC` item say what is open, not what was built.
 - **X177f**: co-execution (`doc/vec.md`, "Co-execution"): where the model says it pays, one computation is divided
   between a device and the host's idle workers, by the concept's closed form with the cost of calling helpers and the
   division's own cost (`rate.help_at`, `rate.split_lat`, which `pa68devices --measure host` now measures), cut at a
