@@ -290,7 +290,19 @@ collection gives back at most what was taken since the last one.
 
 `PA68_VEC_VERBOSE=2` writes every event and decision of the scheduler with its inputs, a line each, to the standard error
 or to `PA68_VEC_LOG`, and the sim writes its own lines there (`pa68 sim:`: its answers to `where`, the advice it took,
-what a loss took); `tests/tools/sched-check.py` makes every decision again by the rules above from the inputs of the log,
+what a loss took).  Every line is written whole, by one write under one lock, and every end of the run that the layer or
+the runtime makes on purpose ends the log: the exit (as the last act of the layer's own end), the end by a lost device's
+values (also from the fault handler, where it takes no lock that could be held), the collector's aborts at a fault of its
+own and the scheduler's abort at a broken lock order.  The end waits a second at most for the line in progress, writes the
+log's last line, `log-end why=exit|lost|abort offers=N` (N the offers in flight then), and nothing is written behind it: a
+later line is lost, never cut (before X196 about one run in 2100 under load ended its log in the middle of a line where a
+lost device ended it).  Where the line in progress does not end within the second (a pipe nobody reads, a full device) the
+end goes on without its line, so that no end waits for ever on the log.  What does not end the log and may cut its last
+line: a panic of the system layer (an unwrap or an index of Rust's that fails: it is built to abort), a signal's default
+action (a fault that is not the layer's, a kill).  Whole lines are promised for `PA68_VEC_LOG=FILE`; on the standard error
+the log's lines are whole against each other, but the collector's verbose lines are written there in pieces and may come
+between them.  `tests/native/vec_log_test.c` holds a line of each writer half written while each end comes.
+`tests/tools/sched-check.py` makes every decision again by the rules above from the inputs of the log,
 takes every refresh from the sim's answers alone (a backend without `where`, CUDA's, is asked nothing: the belief
 stands), refuses a read copy believed where the sim's advice is withdrawn and a
 withdrawal the scheduler reports that the sim's own line does not show, judges which piece of a computation cut into
@@ -299,7 +311,8 @@ computation cut into pieces had its finish, whose rules run over the whole its p
 well names that whole, one that stopped has a reason in the log), and that its pieces had one
 size, the tune's or the default (the review of X177d, S1, S1b), reads a loss's lines as one block (the scheduler writes
 them so, a backend's own answer as `lost-answer`, and nothing for a device it does not plan: O2, O1) and a log cut by the
-end of a program at a loss that ended it,
+end of a program at a loss that ended it, asks for the end's line as the last line of every log, and accepts computations
+left unfinished behind it where offers were in flight at the end (futures nobody awaits) or the end was no exit (X196),
 judges the belief at a loss by what the loss took and, at a plan that found no room, against the sim's answers for the
 whole device (a granule believed there that lies at home fills the budget with nothing); it fails where the log decides
 otherwise in either direction.  One input is taken on trust: the collector's answer whether a block is live.  `tests/tools/vec-check.py` sweeps losses at every move and launch of the review's

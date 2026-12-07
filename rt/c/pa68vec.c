@@ -811,8 +811,10 @@ static void die_lost(void) {
   static const char m[] = "pa68: error F-resource-exhaustion: the device that held these values was lost\n";
   static _Atomic int dying;
   if (atomic_exchange(&dying, 1)) for (;;) pause();   /* (X176b, finding 10: one thread says it and ends the program) */
+  pa_sched_log_end("lost");   /* (X196) no line of the scheduler's log half written behind the end (no lock: also from the fault handler) */
   pa68_sys_exit_now(71, (const uint8_t *)m, sizeof m - 1);
 }
+void pa_x_vec_die_lost(void) { die_lost(); }   /* (X196) the same end, for tests/native/vec_log_test.c */
 static int live_within(const void *p, size_t n) { return pa68_gc_live_within(p, n); }
 /* (D89) whether a block in use lay only on the lost device i: the backend's answer where it has one, else (-1: it cannot tell)
    the scheduler's belief; the driver alone (plan=driver) has no belief and counts everything as lost there */
@@ -1530,7 +1532,20 @@ static int64_t offer_on(int slot, int kind, int op, int skeleton, int checks, co
   }
   return r;
 }
+/* (X196) the offers begun and not returned: the scheduler's log says at its end how many were in flight, where sched-check
+   accepts computations that the end left unfinished (a future nobody awaits computes on); where none was, every one ended.
+   Counted only where the log is written (PA68_VEC_VERBOSE=2): no cost elsewhere */
+static _Atomic long in_flight;
+long pa_vec_offers_in_flight(void) { return atomic_load(&in_flight); }
+static int64_t offer_counted(int kind, int op, int checks, const char *a, const char *b, double s, int64_t si, int64_t n, char **out);
 int64_t pa_x_vec_offer(int kind, int op, int checks, const char *a, const char *b, double s, int64_t si, int64_t n, char **out) {
+  if (verbose_level < 2) return offer_counted(kind, op, checks, a, b, s, si, n, out);
+  atomic_fetch_add(&in_flight, 1);
+  int64_t r = offer_counted(kind, op, checks, a, b, s, si, n, out);
+  atomic_fetch_sub(&in_flight, 1);
+  return r;
+}
+static int64_t offer_counted(int kind, int op, int checks, const char *a, const char *b, double s, int64_t si, int64_t n, char **out) {
   if (!atomic_load(&adopted) || n <= 0) return 0;
   reap();
   int skeleton = op == PA_VEC_SUM ? PA_VEC_TREE_SUM : (kind == PA_VEC_REAL || kind == PA_VEC_INT) && op >= 1 && op <= 4 ? PA_VEC_MAP2
@@ -1658,7 +1673,7 @@ static void report(void) {
     snprintf(b, sizeof b, "pa68 vec: sites not counted: %lld blocks, %lld bytes in %s", (long long)other_blocks[w], (long long)other_bytes[w], which[w]); say(b);
   }
 }
-static void at_end(void) {
+static void at_end_work(void) {
   pthread_mutex_lock(&probe_mu);   /* no verification starts from now on, and one running ends with the program */
   ending = 1;
   if (probing > 0) kill(probing, SIGKILL);
@@ -1678,6 +1693,11 @@ static void at_end(void) {
   for (int k = 0; k < VEC_PENDING; k++) if (pending[k].l || pending[k].ba || pending[k].bb || pending[k].br) { free(pending[k].l); memset(&pending[k], 0, sizeof pending[k]); }
   pthread_mutex_unlock(&pending_mu);
 }
+/* (X196) The layer's end is the exit's last handler that writes the scheduler's log (registered by pa_vec_start, the
+   layer's constructor, before anything that logs): behind its work, whatever that returned from, it ends the log, so that
+   the exit cuts no line of another thread's (pa_sched_log_end; nothing where no log is written).  At its end, not before:
+   the devices' threads it waits for may still write lines */
+static void at_end(void) { at_end_work(); pa_sched_log_end("exit"); }
 
 /* PA68_VEC_TUNE=ITEM=VALUE,... (6.7): attach=wait|async, min_shared=N, probe_limit=SECONDS; anything else is said in the
    report and ignored (the items of the offer come with it) */

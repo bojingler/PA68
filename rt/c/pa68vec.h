@@ -282,6 +282,7 @@ int pa_sched_lost(const pa_vec_device *d, int (*live)(const void *p, size_t n));
 void pa_sched_lost_answered(const pa_vec_device *d, int dead);
 void pa_sched_report(void (*out)(const char *line));   /* (the counts of its work: PA68_VEC_VERBOSE=1) */
 void pa_sched_note(const char *fmt, ...) __attribute__((format(printf, 1, 2)));   /* (X177f) a line of the layer's in the scheduler's log */
+void pa_sched_log_end(const char *why);   /* (X196) an end of the run (why: exit, lost, abort): the log's last line, nothing behind it */
 double pa_sched_moves_tagged(const pa_vec_device *d, const pa_sched_range *w, int nw, double *home, long tag);   /* (X177f) pa_sched_moves, and its line */
 void pa_x_vec_after_collection(void);                                  /* the end of every collection (pa68main.c) */
 #endif

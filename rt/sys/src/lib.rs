@@ -408,6 +408,18 @@ pub extern "C" fn pa68_sys_exit_now(code: i32, p: *const u8, n: usize) -> ! {
     unsafe { let _ = write(2, p as *const std::ffi::c_void, n); _exit(code) }
 }
 
+/// (X196) What the runtime's aborts at a fault of its own call first (abort_at_fault): the scheduler of shared memory sets it
+/// where it writes a log (log_end_abort in rt/c/pa68vec_sched.c: the log ends behind the line being written, so that the
+/// abort cuts no line).  None: nothing.  Never called from a signal handler.
+static BEFORE_ABORT: AtomicU64 = AtomicU64::new(0);
+#[no_mangle]
+pub extern "C" fn pa68_sys_before_abort(f: Option<extern "C" fn()>) { BEFORE_ABORT.store(f.map_or(0, |f| f as usize as u64), Ordering::SeqCst); }
+pub(crate) fn abort_at_fault() -> ! {
+    let f = BEFORE_ABORT.load(Ordering::SeqCst);
+    if f != 0 { let f: extern "C" fn() = unsafe { std::mem::transmute(f as usize) }; f(); }
+    std::process::abort()
+}
+
 // ---- input ----
 
 // (X151) The reader of a descriptor that the program reads.  It is made at the first read of the descriptor, and it

@@ -77,6 +77,7 @@ class Checker:
         self.cuts = {}         # (X177d) the computations cut into pieces in progress, by their first piece: granules so far, the
                                # whole their pieces cover, their piece's size (the review of X177d, S1, S1b)
         self.died = False      # (the review of X177d, O2) a loss ended the program (status 71): the others' work is cut where it stood
+        self.ended = None      # (X196) the log's last line: why the run ended and the offers in flight then
         self.beyond_due = None # a plan beyond the room: its beyond-check is the next line of the scheduler
         self.split_devs = {}; self.hostf = None   # (X177f) the facts a division's model reads, by the layer's device numbers
         self.moves_tag = {}    # (X177f) the moves a division's model read: tag -> (moves in, moves home) as the beliefs make them
@@ -1164,6 +1165,8 @@ class Checker:
 def check_lines(lines):
     c = Checker(); n = 0; c.last_w = {}
     for line in lines:
+        if c.ended is not None and (line.startswith("pa68 sim: ") or line.startswith("pa68 sched: ")):   # (X196) nothing is written behind it
+            raise Fail("line %d: a line behind the end of the log: %r" % (c.line_no + 1, line[:120]))
         if line.startswith("pa68 sim: "):
             body = line[len("pa68 sim: "):].rstrip("\n"); f = fields(body); ev = body.split(" ", 1)[0]
             if ev == "where" and body.startswith("where refused"): c.refused += 1
@@ -1227,6 +1230,9 @@ def check_lines(lines):
             elif ev == "host-part": c.host_part(f)
             elif ev == "home-part": c.home_part(f)
             elif ev == "split-claim": c.split_claim(f)
+            elif ev == "log-end":   # (X196) the log's last line, written by the run's end: why, and the offers in flight then
+                if f["why"] not in ("exit", "lost", "abort"): c.fail("log-end: why=%s" % f["why"])
+                c.ended = (f["why"], int(f["offers"]))
             elif ev == "lost-answer":   # (the review of X177d, O2) a loss the backend answered itself: where dead, the program ends here (71)
                 if c.lost is not None: c.fail("lost-answer inside a loss of the scheduler's")
                 if int(f["dead"]): c.died = True
@@ -1237,7 +1243,9 @@ def check_lines(lines):
             a = c.arenas.get(b)
             if a is not None and g < a["ng"] and a["belief"][g] == 2: c.fail("a read copy believed on granule %d of %#x where the sim's advice is withdrawn" % (g, b))
         c.withdrawn = set()
+    if n > 0 and c.ended is None: raise Fail("the log has no end (log-end): the run's end did not end it, or a line behind it was cut")   # (X196)
     if c.died: return n   # (the review of X177d, O2) a loss ended the program (71): another task's plan, after-phase or computation is cut there
+    if c.ended is not None and (c.ended[0] != "exit" or c.ended[1] > 0): return n   # (X196) an end with offers in flight, or no exit: their work is cut there
     if c.plan is not None: raise Fail("the log ends inside the plan of computation %s" % c.plan["k"])
     if c.beyond_due is not None: raise Fail("the log ends behind a plan beyond the room without its beyond-check")
     c.end_host(); c.no_pending("the end of the log")
@@ -1326,6 +1334,12 @@ def self_test(path, only=None):   # (only: the alterations whose name begins so,
     if j:
         k = j[0]; ch = float(re.search(r" corr_h=(\S+)", lines[k]).group(1))
         variants.append(("a correction of a division's history altered (X177f)", lines[:k] + [re.sub(r" corr_h=\S+", " corr_h=%.17g" % (ch * 1.5), lines[k], count=1)] + lines[k + 1:]))
+    # (X196) the log's end: its line dropped (the run's end did not end the log), a line moved behind it
+    j = [k for k, l in enumerate(lines) if l.startswith("pa68 sched: log-end ")]
+    if j:
+        k = j[-1]; variants.append(("the log's end dropped (X196)", lines[:k] + lines[k + 1:]))
+        b = max((i for i in sched if i < k), default=None)
+        if b is not None: variants.append(("a line behind the log's end (X196)", lines[:b] + lines[b + 1:k + 1] + [lines[b]] + lines[k + 1:]))
     if only is not None:
         variants = [v for v in variants if v[0].startswith(only)]
         if not variants: print("sched-check: --self-test: %s has no decision to alter as %r" % (path, only)); return 1

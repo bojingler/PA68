@@ -1,0 +1,10 @@
+COMMENT ends_computing - (X196) a future nobody awaits offers a sum whose launch never ends (sim.late = 1), and the program
+  ends while that offer is in flight: the log's last line says one offer was in flight, behind which sched-check accepts
+  the computation the end left unfinished.  It prints one line and ends with status 0 COMMENT
+ACCESS PARALLEL
+BEGIN
+  FUT REAL never = ASYNC (REF [] REAL q = VEC [1 : 3000] REAL; FOR i TO 3000 DO q[i] := i OD; sum_real (q));
+  INT t := 0;
+  FOR i TO 200000000 DO t := (t + i) MOD 1009 OD;
+  print ((whole (t, 0), newline))
+END

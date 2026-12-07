@@ -90,6 +90,10 @@ decision D105).
   device checks (every access of a kernel within its buffers), `ptxas` and `nvdisasm` on the kernels' PTX without a
   device (valid PTX, no product contracted), `nsys` for managed memory's moves and the host's faults (the facts
   `shared.host_fault_*`), our declarations of the driver's entries against `cuda.h`; skipped where it is absent.
+- The scheduler's log (the review of X196): a writer that blocks inside the scheduler's lock (a log on a pipe nobody
+  reads) holds the layer's verbose report at the program's end, which waits for that lock, on the build before too; and
+  sched-check disagrees with the scheduler's rules about once in a thousand runs of losses and stops (`settled k=...:
+  the rules unpin unit ... first`), before X196 as well: not narrowed yet.
 - 0.6.0: the device emitters, the precision of every mode on devices, several devices and their scheduler; then Beta
   1. After 1.0.0: HIP, Level Zero, Metal; ports to Windows and macOS are earmarks, not scheduled.
 

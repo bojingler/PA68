@@ -5,11 +5,25 @@ sentences, those of the days before a line, older work a line for a work package
 the message of its commit (`git show <hash>`; a subject begins with the slice's name, so `git log --grep='^X34:'`
 finds one), and what stays true is in `doc/` and `spec/`. What comes next is in `ROADMAP.md`.
 
+## 2026-12-07
+
+- **X196**: the scheduler's log is whole. Every line of `PA68_VEC_VERBOSE=2` (the scheduler's, the layer's, the sim's)
+  is written by one write under one lock, and every end of the run that the layer or the runtime makes on purpose ends the
+  log: the exit (the last act of the layer's end), the end by a lost device's values (`die_lost`, an immediate exit, also
+  from the fault handler, where no lock is taken that could be held), the collector's aborts at a fault of its own, the
+  scheduler's own abort. The end waits a second at most for the line in progress, writes the log's last line
+  (`log-end why=exit|lost|abort offers=N`), and nothing is written behind it; `sched-check` asks for that line and accepts
+  unfinished computations behind it where offers were in flight (a program that ends while futures compute). A run ended
+  by a lost device while another task wrote a line left its log cut in the middle of that line about once in 2100 runs
+  under load. Not ended by it: the system layer's panics and a signal's default action. Whole lines are promised for
+  `PA68_VEC_LOG=FILE`; on the standard error others write between them. The log is created as `fopen` did (0666 and the
+  umask). `tests/native/vec_log_test.c` holds a line of each writer half written while each end comes.
+
 ## 2026-12-06
 
-- **X197**: `vecsites-check.py` removes its scratch directory whatever the outcome; it left one in `TMPDIR` at every
+- **X197** `1534ea4`: `vecsites-check.py` removes its scratch directory whatever the outcome; it left one in `TMPDIR` at every
   run (six a `check-vec`).
-- **X194**: the library is recognised by the files its units were read from: a unit is of the library (the units that
+- **X194** `d7c4dc1`: the library is recognised by the files its units were read from: a unit is of the library (the units that
   alone may apply the runtime's vector kernels, `E-FFI-13`) where the file its text was read from lies in the directory
   `lib` beside the directory of a file of the standard environment, both as the kernel names them through the
   descriptors they were read by (links resolved), compared as bytes (`wholefile.c` at the bootstrap stage, HOSTTEXT's
@@ -122,99 +136,17 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-05
 
-- **X189** `4e8155d`: documents. The README says what PA/68 is, where it stands, how it is built, installed and run, and
-  points to `doc/` and `spec/` for the rest (216 lines to 122). The skill for Claude sessions has a file on `VEC`
-  (`reference/vec.md`) and says what users met that it lacked: strings without escapes, `E-SYN-42`, `E-MOD-18` and
-  `E-MOD-19`, a module compiled by itself, the stack of a compiled program, a session's dropped inputs, programs
-  written for Genie or GNU Algol 68. The roadmap's history and closed facts are taken out of its open items.
-- **X187** `3467cba`: `ROUND` and `ENTIER` of a real give the same value or the same failure on every engine, at every size, with
-  the overflow check and without it. Within the integers the result is exact everywhere (the stage-0 reference
-  interpreter rounded `-0.49999999999999994` to -1, the stage-1 one `-(0.5 - 2^-65)` to -1 and `2^63 - 0.5` to
-  `2^63 - 1`). Beyond the integers of the result's size, and for an infinity or a NaN, it is X181's rule for `SHORTEN`:
-  the low bits of the integer, 0 for an infinity and a NaN, and under the overflow check `F-integral-overflow`, "the
-  result does not fit its size", where the engines gave the least integer, the least but one, 0, 1 or (the C path's
-  constants) the value modulo 2^64, and only the stage-1 interpreter failed. Natively `ENTIER` and `ROUND` of `REAL`
-  and the shorter sizes are a few instructions in place and one comparison; a real beyond the integers, an infinity
-  or a NaN jumps to the routine's cold part (`.text.unlikely`), through C to a routine out of line. Within the
-  integers natively no slower than the call they replace, through C with `--opt` a tight loop 1.25 times; beyond
-  them and on mixed data the price is in `doc/native.md`. The
-  `LONG` sizes no longer call `floorl` or libgcc's conversion.
-- **X186c** `632e522`: D80 follows a declaration applied through the declarer of a mode. A bound is elaborated where the mode
-  is applied (RR 4.6.2.c), and the mode is there from the beginning of its range (RR 3.2.2.b): `PROC keep = INT: (Line
-  l; UPB l)` called before `INT width = 4; MODE Line = [1 : width] CHAR` printed 0 on every engine and in both
-  sessions, a routine or an operator in the bound met an empty routine, a variable a nil name. A mode declaration's
-  declarer is a text of D80's walk now, mentioned by every actual declarer that applies the mode and by the declarer of
-  another mode that does: such an application is `F-undefined-value` and `W-before` "through the mode", also behind a
-  jump, and a mode whose bound is a routine of its own applied through another mode's declarer before its declaration
-  (X153's other half) is tested too. A bound before its identifier's declaration is no longer warned where the mode is
-  applied only behind it. And an application inside a routine text of the declaration's own source (`INT n = (PROC
-  next = INT: n + 1; next)`, which printed 1) is one too. After its review: the bodies of parallel clauses and futures
-  that hold an identifier only through a mode are tested where they are made behind a jump, a jump in a mode's bound is
-  seen wherever the mode is declared, a jump warns only where the declaration is applied behind the clause's first
-  label (it warned of an application between the declaration and the labels), and a mode of a module on the stack
-  applied in the clause that accesses the module was `E-IR-4` and runs.
-- **X186b** `7a31b12`: the in part of a case clause is units separated by commas, two at least (RR 3.4.1.g, 3.3.1.b): a series
-  there (a semicolon, a declaration, a label, `EXIT`) and a single unit are `E-SYN-55`, also behind `OUSE`; under
-  `--gnu` a program may have a single unit, as Algol 68 Genie and GNU Algol 68 take it (D110). `CASE k IN a; b ESAC`
-  was taken as one alternative, the series elaborated whole for 1 and not at all otherwise (with a label the lowering
-  said `E-IR-3`). A semicolon behind a specified unit of a conformity clause is `E-SYN-55` too, told once (five
-  consequences followed `E-SYN-10`). The compiler's own dispatch on the target's emitter was a case clause of one unit.
-- **X186a** `fd4c453`: an operation with a plan and an identifier where its operator belongs (`OP (INT) INT p := SKIP`) ended
-  every tool in the skeleton, an index beyond the last token, at the end of a program, of a module's prelude or of an
-  input of a session (the session ended); in the middle of a program the skeleton took the next declaration's mode
-  indication for its operator (`E-SYN-39`). A mode, priority or operation defined with `:=` is `E-SYN-10` with the
-  reason (RR 4.2.1.b, 4.3.1.b, 4.5.1.c), an identifier where the indication or operator belongs `E-SYN-14` or
-  `E-SYN-15`; both are passed over, also behind the comma of a joined definition, and the declaration is read on as
-  meant (four consequences followed before).
-- **X177d** `6140a80`: computations beyond the budget in pieces, with a kept part (`doc/vec.md`, "Pieces and the kept part"). A
-  map is cut into ranges and a sum into nodes of PARALLEL's tree, two pieces in flight; a sum's nodes are added in the
-  tree's order with the library's checks, so the bits are the whole's. The leading granules of the working set up to
-  the budget less two pieces stay on the device, so a working set that comes round again finds them there; the rest
-  streams home. The default piece is an eighth of the budget, chosen by a table on the sim's clock (`piece=` tunes it).
-  A piece that does not end sets its device aside at once, and one refused on memory of its own gives its storage back.
-  The return rule sends home only what the host took in two passes in a row, and only where the device's facts say the
-  moves cost less than the host's faults they spare; it probes, at most every eighth return, and so learns that the host
-  stopped taking a row (the third look at X177b+c, C1).
-- **X185** `ff59a30`: the checks that bound a time judge the ratio of the runs of one round, its median over the rounds, as
-  `listcost` does since X182 (`doc/validation.md`): `constcost`, `blankcost`, `piccost`, `watchcost`, `vecsitescost`,
-  `mapcost`, `startcost`, `rowpass` and `schedscale` compared least times taken at other moments, which a validation's
-  lanes moved apart (`constcost` 1.43 under load against 1.25). Their programs, targets and bounds stay (`startcost`'s is
-  3 times by the median where it was 3.5 by the least times); each still fails on the cost its docstring names, put back
-  into a copy.
-- **X184c** `faa90f6`: the end of a session's standard input is the session's normal end and revokes the modules it elaborated,
-  newest first, as a particular program's end revokes what it invoked: the postludes of the modules given to it and of
-  those found for its inputs never ran on either engine. `GOTO stop`, `GOTO fin` and a failure end only their input; a
-  postlude that fails at the end is told as an input's failure is. And the interpreting session elaborates the modules
-  given with `--prelude` before the first prompt, as the compiled one does (it elaborated them with the first input);
-  where their elaboration does not complete, the session does not begin. A `GOTO fin` in a postlude at the end goes on
-  with the postludes left, as a program's does. An input with a `POSTLUDE`, which would be the postlude of the module
-  the session makes of it, is refused (`E-MOD-22`).
-- **X184b** `1b3f017`: an input of a session that is an access clause is shown by what its enclosed clause yields, also where it
-  applies a mode the module reveals (`ACCESS M (whole (UPB LOC R, 0))` was shown by no session engine) or an operator an
-  earlier input declared; an access clause or a closed clause that yields a routine is shown by its mode, one whose last
-  unit is an assignation not at all, as the assignation alone is not. The session read its inputs as the last unit of a
-  program, under the dialect switches, where it compiles them as PA/68 text: under `--gnu` `MRow` was two words to its
-  test of one unit, and `PRow` opened a pragmat to its reader, so that the input never ended. It reads them as it
-  compiles them now.
-- **X184a** `02ec8a3`: an input of a session that does not run to its end (it fails, or a stop or a fin ends it) after its own
-  module began leaves what it did, on both session engines: a routine (an operator's, a format, an event routine, a
-  routine of a module found for it) that it stored into an earlier declaration keeps working with its code, its frame
-  and its checks, a jump to a label of its prelude is `F-scope`, and the modules found for it are not elaborated again;
-  nothing sees what it declares, and the checks it switched end with it. The interpreting session called another routine
-  (or ran away: 92 GB at stage 1) where a later input called such a routine, the compiled one ran it with the checks and
-  positions of the next input, which took its node numbers, and a jump back into the prelude went into the frame of an
-  attempt that had returned. Both keep the input as a dropped unit of the session (a unit kind of the link), where it
-  stood. A jump to a label inside a clause of a module's prelude (an event routine's or a kept format's, which leave the
-  clause) is `F-scope` too where the prelude is done or was cut, in programs as in sessions; the compiled engines went
-  back into the prelude. An input that a stop ended was accepted, its declarations behind the stop seen; and a module
-  found for an input that a stop cut was kept (the interpreting session elaborated the input with the next one): it is
-  found and elaborated again now.
-- **X176e** `ce04207`: CUDA's backend gives the scheduler no `where` and no `advise` (`doc/vec.md`, "The CUDA backend"). Measured on
-  the RTX 4090: the driver tells no residency, the host's page table tells one side only, a prefetch home keeps a
-  read-mostly copy where a withdrawal drops it, and under advice a granule is split between the sides; a `where` built on
-  that was wrong under advice and while moves were queued, and cost up to 2.9 times the scheduler without it. The driver
-  double keeps managed memory as the 4090 does (`tests/native/fakecuda_test.c` holds it to the measurements), and the
-  scheduler's programs run on it with `sched-check.py` judging the log.
+- **X189** `4e8155d`: the README points to the documents; the skill learns VEC
+- **X187** `3467cba`: ROUND and ENTIER of a real at the ends, the same on every engine
+- **X186c** `632e522`: D80 follows a declaration applied through the declarer of a mode
+- **X186b** `7a31b12`: the in part of a case clause is two units or more
+- **X186a** `fd4c453`: a definition written with := ends the skeleton no more
+- **X177d** `6140a80`: computations beyond the budget cut into pieces, a part kept
+- **X185** `ff59a30`: the timing checks judged by the ratio of one round
+- **X184c** `faa90f6`: the end of a session revokes the modules it elaborated
+- **X184b** `1b3f017`: an access clause input is shown; inputs read as compiled
+- **X184a** `02ec8a3`: an input that does not run to its end stays as a dropped unit
+- **X176e** `ce04207`: CUDA gives the scheduler no where and no advise
 - **X177b, X177c**: the scheduler of shared memory for one device (V11; `doc/vec.md`, "The scheduler of shared memory").
   The sim models what it decides against (its own memory, the moves' costs, two engines, advice, where granules lie), and
   the backend interface gets `where` and `advise`. `rt/c/pa68vec_sched.c` places each block of a vector generator by its

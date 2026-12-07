@@ -62,7 +62,9 @@
    nothing), so that the checker can hold the belief against the truth (invariant 3).  PA68_VEC_SITES=scramble reads every field of a
    record through a fixed garbling (a test aid: the table is a hint). */
 #define _GNU_SOURCE
+#include <fcntl.h>
 #include <math.h>
+#include <poll.h>
 #include <pthread.h>
 #include <stdarg.h>
 #include <stdatomic.h>
@@ -70,6 +72,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
+#include <unistd.h>
 #include "pa68vec.h"
 extern int32_t pa68_gc_in_use(const void *p);
 
@@ -125,6 +129,7 @@ static void unlock_mu(void) { holding_mu = 0; pthread_mutex_unlock(&mu); }
 static void asking_the_collector(const char *what) {
   if (!holding_mu) return;
   fprintf(stderr, "pa68: the scheduler of shared memory asked the collector %s while it held its own lock (the lock order)\n", what);
+  pa_sched_log_end("abort");   /* (X196) no line of the log half written behind the abort */
   abort();
 }
 static sdev devs[SCHED_DEVICES]; static int ndevs, placing = -1;
@@ -135,24 +140,92 @@ static ssite **sites; static int csites, nsites;                /* open addressi
 static uint64_t clock_uses; static long next_comp = 1;
 static int sites_mode;                                           /* 0 the table, 1 off, 2 scrambled */
 static int offload_mode; static double margin_v = 1.5; static int have_host_rates; static double host_bw, host_rate;
-static FILE *log_file; static int logging;
+/* (X196) The log (PA68_VEC_VERBOSE=2: to PA68_VEC_LOG, or the standard error).  Every line is made whole in a buffer and
+   written by one write(2) under log_lock, the innermost lock (a writer holds nothing else it waits for there: the
+   scheduler's mu may be held around it, never taken inside).  The lock is an atomic word, not a mutex, so that an end may
+   take it inside the fault handler.  A run's end must not stop a line half written: the system ends the process inside a
+   write where it stands, at a page of the file, and the log is cut mid-line, which sched-check refuses (before X196, 1 run
+   in 2100 under load where a device was lost while another task wrote).  So every end of the run that the layer or the
+   runtime makes on purpose calls pa_sched_log_end: it takes the lock, waiting a second at most for the line in progress,
+   writes the log's last line (log-end, with why the run ends and how many offers were in flight: sched-check accepts
+   computations left unfinished behind it where some were) and marks the log ended; nothing is written behind the end (a
+   later line is lost, never cut).  Where the line in progress does not end within the second (a pipe nobody reads, a full
+   device) the end marks the log ended without its line and goes on: an end never waits for ever on the log.  The ends:
+   - an exit of the runtime (pa68_sys_exit, the system layer's std::process::exit): the C library's exit runs the layer's
+     end, at_end in pa68vec.c, which the layer's constructor registers before anything that logs, so that it runs behind
+     every other handler; its last act ends the log, behind its own lines and those of the devices' threads it waits for;
+   - the end by a lost device's values (die_lost in pa68vec.c, an immediate exit), also from the fault handler
+     (stack_fault, pa_x_vec_fault): what pa_sched_log_end does there is atomic words, nanosleep, poll and write;
+   - the collector's aborts at a fault of its own (rt/sys/src/gc.rs: a library's entry that calls it, a broken account),
+     through pa68_sys_before_abort, and the scheduler's abort at a broken lock order (asking_the_collector).
+   What does not end the log, and may cut its last line: the system layer's panics (built with panic=abort: an unwrap or
+   an index of Rust's that fails), a signal's default action (a fault that is not the layer's, a kill), and the stage-0
+   start's _exit before anything runs.  Whole lines are promised for PA68_VEC_LOG=FILE: on the standard error the lines of
+   the log are whole against each other, but others write there too (the collector's verbose lines, written in pieces)
+   and may come between them.  Where no log is written (logging 0) nothing of this is taken. */
+static int log_fd = -1; static int logging;
+static _Atomic int log_lock;    /* 0 free, 1 a line (or the end) is being written */
+static _Atomic int log_ended;   /* an end of the run has come: nothing more is written */
+long pa_vec_offers_in_flight(void) __attribute__((weak));   /* the layer's (pa68vec.c): the offers begun and not returned */
+static void log_take(void) {
+  for (int k = 0; atomic_exchange_explicit(&log_lock, 1, memory_order_acquire); k++) {
+    struct timespec t = { 0, k < 16 ? 2000 : 50000 }; nanosleep(&t, NULL);
+  }
+}
+static void log_give(void) { atomic_store_explicit(&log_lock, 0, memory_order_release); }
+/* one line, whole, under the log's lock: by one write (a line is shorter than a pipe's atomic size, and a file takes it
+   whole unless the process ends inside the write, which the ends keep from happening) */
+static void log_write(const char *b, size_t n) {
+  log_take();
+  if (!atomic_load(&log_ended)) { ssize_t w = write(log_fd, b, n); (void)w; }
+  log_give();
+}
+static size_t put_text(char *b, size_t k, const char *s) { while (*s) b[k++] = *s++; return k; }   /* (no snprintf: a signal handler) */
+static size_t put_long(char *b, size_t k, long v) {
+  char d[24]; int n = 0; unsigned long u = v < 0 ? 0 : (unsigned long)v;
+  do d[n++] = (char)('0' + u % 10); while ((u /= 10) > 0);
+  while (n > 0) b[k++] = d[--n];
+  return k;
+}
+void pa_sched_log_end(const char *why) {
+  if (!logging) return;
+  int got = 0;
+  for (int k = 0; k < 1000; k++) {   /* a second at most for the line in progress */
+    if (!atomic_exchange_explicit(&log_lock, 1, memory_order_acquire)) { got = 1; break; }
+    struct timespec t = { 0, 1000000 }; nanosleep(&t, NULL);
+  }
+  if (atomic_exchange(&log_ended, 1)) { if (got) log_give(); return; }   /* (an end before this one: its line is there) */
+  if (got) {
+    char b[128]; size_t k = put_text(b, 0, "pa68 sched: log-end why="); k = put_text(b, k, why);
+    k = put_text(b, k, " offers="); k = put_long(b, k, pa_vec_offers_in_flight ? pa_vec_offers_in_flight() : 0); b[k++] = '\n';
+    struct pollfd p = { log_fd, POLLOUT, 0 };   /* (where the log takes no line now, the end goes on without it) */
+    if (poll(&p, 1, 0) == 1 && (p.revents & POLLOUT)) { ssize_t w = write(log_fd, b, k); (void)w; }
+    log_give();
+  }
+}
+static void log_end_abort(void) { pa_sched_log_end("abort"); }
+extern void pa68_sys_before_abort(void (*f)(void)) __attribute__((weak));   /* the system layer's (absent where a test links the scheduler alone) */
 static unsigned char *map_buf; static size_t map_cap;           /* the answers of `where`, grown by doubling */
 static long long n_steps, n_tree, n_lists, n_gran, n_dead; static long n_units_max;   /* (F8, F10, F11) the work, counted: the cost checks bound it */
 static long n_listed, n_listed_max;                                            /* (N1) the units in the lists of candidates */
 
 static void say(const char *fmt, ...) {
   if (!logging) return;
-  char b[1200]; va_list ap; va_start(ap, fmt); vsnprintf(b, sizeof b, fmt, ap); va_end(ap);
-  fprintf(log_file, "pa68 sched: %s\n", b); fflush(log_file);
+  char b[1216]; memcpy(b, "pa68 sched: ", 12);
+  va_list ap; va_start(ap, fmt); int k = vsnprintf(b + 12, 1200, fmt, ap); va_end(ap);
+  k = 12 + (k < 0 ? 0 : k > 1199 ? 1199 : k); b[k++] = '\n';
+  log_write(b, (size_t)k);
 }
 /* (X177f) the layer's lines (a division's model and its run) go to the same log, in order with the scheduler's */
 void pa_sched_note(const char *fmt, ...) {
   if (!logging) return;
-  char b[1600]; va_list ap; va_start(ap, fmt); vsnprintf(b, sizeof b, fmt, ap); va_end(ap);
-  lock_mu(); fprintf(log_file, "pa68 sched: %s\n", b); fflush(log_file); unlock_mu();
+  char b[1616]; memcpy(b, "pa68 sched: ", 12);
+  va_list ap; va_start(ap, fmt); int k = vsnprintf(b + 12, 1600, fmt, ap); va_end(ap);
+  k = 12 + (k < 0 ? 0 : k > 1599 ? 1599 : k); b[k++] = '\n';
+  lock_mu(); log_write(b, (size_t)k); unlock_mu();
 }
 /* the sim's own lines (its answers to `where`, what a loss took) go to the same log, written by the sim */
-static void sim_line(const char *line) { if (logging) { fputs(line, log_file); fflush(log_file); } }
+static void sim_line(const char *line) { if (logging) log_write(line, strlen(line)); }
 
 /* ---- sites: the record read once (format 2 only, not off; scrambled where asked), and the history ---- */
 static uint64_t mix(uint64_t x) { x ^= x >> 33; x *= 0xff51afd7ed558ccdull; x ^= x >> 33; x *= 0xc4ceb9fe1a85ec53ull; x ^= x >> 33; return x; }
@@ -406,7 +479,8 @@ void pa_sched_adopt(int ndevice, pa_vec_device *d, const pa_vec_backend *const *
   if (have_host) { host_bw = pa_vec_get_number(host_rates, "rate.device_bw", -1.0); host_rate = pa_vec_get_number(host_rates, "rate.binary64", -1.0); }
   if (verbose >= 2) {
     const char *path = getenv("PA68_VEC_LOG");
-    log_file = path && *path ? fopen(path, "w") : NULL; if (!log_file) log_file = stderr;
+    log_fd = path && *path ? open(path, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0666) : -1; if (log_fd < 0) log_fd = 2;   /* (the mode by the umask, as fopen's) */
+    if (pa68_sys_before_abort) pa68_sys_before_abort(log_end_abort);
     logging = 1; pa_vec_sim_say = sim_line;
   }
   for (int i = 0; i < ndevice && ndevs < SCHED_DEVICES; i++) {

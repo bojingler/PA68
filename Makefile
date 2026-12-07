@@ -1295,6 +1295,10 @@ check-vec: runtime $(S0)/pa68run $(S0)/pa68i $(RT)/fake/opencl/libOpenCL.so.1 $(
 # (the review of X177d, O1, O2) the scheduler's lines of a loss: two losses at once, one block each; none for a device it does not plan
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c tests/native/sched_lost_test.c $(RT)/pa68vec_sched.o $(RT)/pa68vecrec.o -lpthread -lm -o $(RT)/sched_lost_test
 > $(RT)/sched_lost_test $(RT)/sched_lost_test.log
+# (X196) the scheduler's log is whole: an end of the run (the runtime's exit, the layer's end by a lost device's values, the
+# collector's abort, the scheduler's) while a line is held half written waits for it and writes the log's last line behind it
+> $(CC) $(PA68_RT_CFLAGS) -I rt/c tests/native/vec_log_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/vec_log_test
+> mkdir -p $(RT)/vec_log_test.d && $(RT)/vec_log_test $(RT)/vec_log_test.d
 # (the review of X172c) the runtime's handler asks the layer first at a fault: a device's arena just above a thread's small stack
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c tests/native/vechook_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/vechook_test
 > PA68_VEC=sim:tests/vec/records/resident.rec PA68_VEC_TUNE=attach=wait PA68_VEC_CACHE=off PA68_DEVICES=/nonexistent $(RT)/vechook_test

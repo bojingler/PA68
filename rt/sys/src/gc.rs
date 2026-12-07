@@ -355,7 +355,7 @@ fn in_library<T>(f: impl FnOnce() -> T) -> T { IN_LIBRARY.with(|c| c.set(true));
 fn from_library(entry: &str) {
     if IN_LIBRARY.with(|c| c.get()) {
         let _ = writeln!(std::io::stderr(), "pa68: a library's entry (map, unmap or fill) called the collector ({}): the library's entries run under the collector's lock and must not call it", entry);
-        std::process::abort();
+        crate::abort_at_fault();
     }
 }
 
@@ -746,7 +746,7 @@ impl Gc {
     }
     fn broken(what: &str) -> ! {
         let _ = writeln!(std::io::stderr(), "pa68: the collector's account of its free memory is wrong: {}", what);
-        std::process::abort();
+        crate::abort_at_fault();
     }
 
     /// A span of class c of domain d on a granule, or a large block's span: on a run of granules, or for MAP_MIN bytes

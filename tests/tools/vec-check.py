@@ -20,7 +20,7 @@ _spec = importlib.util.spec_from_file_location("sched_check", os.path.join(os.pa
 sched = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(sched)   # (X177c) the judge of the scheduler's log
 
 threading.stack_size(1 << 20)
-failures = []; lock = threading.Lock()
+failures = []; lock = threading.Lock(); self_test_lock = threading.Lock()
 def fail(what):
     with lock: failures.append(what)
 
@@ -281,6 +281,10 @@ def configs():
         # (the review of X177d, G1) a piece that does not end (the record's first or second launch): the device is set aside
         # where the late piece is waited for, the piece in flight behind it (queued, never begun) gives up, and the host does
         # the whole; another task's work queued behind the late piece gives up there too.  It hung for good: a short limit
+        # (X196) the program ends while an offer computes (a launch that never ends): the log's last line says one offer
+        # was in flight, and sched-check accepts the computation left unfinished behind it
+        Config("sched: the program ends while an offer computes (X196)", "sched_late1", ["ends_computing"], env={"PA68_VEC_MEMORY": "64M", "PA68_WORKERS": "4"},
+               paths=("native",), log_want={"native": [r"^pa68 sched: log-end why=exit offers=1$"]}),
         Config("pieces: a piece that does not end (G1)", "sched_late1", ["pieces_late_sum", "pieces_late_map"], tune="always,launch_limit=1",
                env={"PA68_VEC_MEMORY": "1M"}, limit=60,
                want={"any": [r"offers 1: 1 a device did not end in time;", r"set aside: a piece of \d+ elements of a computation did not end within 1 s of its beginning"]}),
@@ -449,7 +453,7 @@ def main():
         if c.self_test and path == "native" and not opt:
             st = io.StringIO()
             try:
-                with contextlib.redirect_stdout(st): bad = sched.self_test(log, c.self_test if isinstance(c.self_test, str) else None)
+                with self_test_lock, contextlib.redirect_stdout(st): bad = sched.self_test(log, c.self_test if isinstance(c.self_test, str) else None)   # (one at a time: the redirection is the process's)
             except sched.Fail: bad = 0   # (the log itself is refused: said above)
             if bad: fail(f"{where}: sched-check --self-test on its log: {st.getvalue()[-300:]!r}")
         status = int(open(os.path.join(progs, n + ".status")).read()) if os.path.exists(os.path.join(progs, n + ".status")) else 0
