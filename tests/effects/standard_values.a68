@@ -1,0 +1,17 @@
+COMMENT standard_values - (X204) routines of the standard environment applied as values inside bodies: an eligible one (sqrt,
+  whole) is no capture and no error; random (E-EFF-4) and newline (E-EFF-2) are judged as their calls would be, also where the
+  value goes to a routine of the body, a pure routine's parameter or a pure routine's result; outside every body nothing
+  changes COMMENT
+BEGIN
+  PURE PROC inc = (INT y) INT: y + 1;
+  PURE PROC app = (PROC REAL f) REAL: f;
+  [] REAL ok = DPAR FOR i TO 4 DO PROC (REAL) REAL f = sqrt; f (i * 1.0) + inc (i) OD;
+  [] STRING ok2 = DPAR FOR i TO 2 DO PROC (NUMBER, INT) STRING w = whole; w (i, 0) OD;
+  [] REAL bad1 = DPAR FOR i TO 4 DO PROC REAL g = random; g OD;
+  [] REAL bad2 = DPAR FOR i TO 4 DO app (random) OD;
+  FUT REAL bad3 = ASYNC (PROC call = (PROC REAL f) REAL: f; call (random));
+  PURE PROC bad4 = PROC REAL: random;
+  [] INT bad5 = DPAR FOR i TO 2 DO PROC (REF FILE) VOID nl = newline; i OD;
+  PROC REAL outside = random;
+  print ((ok[1] + bad1[1] + bad2[1] + AWAIT bad3 + bad4 + outside, ok2[1], bad5[1], newline))
+END

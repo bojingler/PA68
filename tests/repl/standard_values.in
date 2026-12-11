@@ -1,0 +1,6 @@
+PROC REAL g = random
+[] REAL r = DPAR FOR i TO 4 DO PROC REAL h = random; h OD
+[] REAL s = DPAR FOR i TO 4 DO g OD
+[] INT t = DPAR FOR i TO 4 DO PROC (REAL) REAL f = sqrt; ROUND f (i * i * 1.0) OD
+t[4]
+ROUND (g * 0.0)

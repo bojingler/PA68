@@ -1,0 +1,9 @@
+COMMENT fail_capture_empty - (X204) behind a syntax error a choice clause may have a part with no unit: the search for a
+  captured variable among its alternatives (finding 3) must pass over it (a planted defect that did not ended the compiler).
+  E-SYN-41, then the generic E-MODE-116 for the clause that yields nothing, and E-EFF-1 for the captured k behind it COMMENT
+BEGIN
+  INT k := 0;
+  [] INT r1 = DPAR FOR i TO 3 DO (i > 1 | | LOC INT) := 5; i OD;
+  [] INT r2 = DPAR FOR i TO 3 DO (i > 1 | | k) := 5; i OD;
+  print ((r1[1] + r2[1], newline))
+END

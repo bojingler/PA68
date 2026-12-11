@@ -101,7 +101,8 @@ decision D105).
 ### What else Beta 1 needs
 
 - No soundness defect of the deterministic extensions known, confirmed by an independent review of the front end's
-  rules (not begun).
+  rules (a first review, 2026-12-11, found the standard environment's routines as values in bodies: X204; a second
+  one behind the repairs).
 - The diagnostic codes frozen (`doc/diagnostics.md`; not yet).
 - Fourteen clean nights in a row of the nightly matrix (it runs behind each day's landings, D82).
 
@@ -111,6 +112,22 @@ One to three lines each, what is open and where its details are. What has been d
 
 ### Language and front end
 
+- `AWAIT` of a future that was never assigned yields 0 (an empty row) on every engine, where a call of a routine never
+  assigned is `F-undefined-value` (the Beta 1 review's finding 2): a slice of the runtime and the reference engine.
+- D116: a pure routine text may receive an unqualified routine, pass it on and yield it, but not call it (`E-EFF-4`, rule 3
+  of Foundation 6.2.1 through 5.3.4); not built: as a plain rule it refuses 46 calls in the compiler's own sources (pure
+  routines that call the routines they are given: `ir.a68`, `opt.a68`, `widenum.a68`, the native emitter).
+- `PAR` takes a single unit or a series in its parentheses without a word (`PAR (a; b)`); the Report's parallel clause is
+  a collateral clause of two units or more (RR 3.3.1). `DPAR` is refused so since X204 (`E-SYN-57`).
+- One refusal said twice: a cast of an ineligible routine (`PROC REAL (random)`) inside a body draws X204's message
+  twice, and a value in the bound of a mode declared outside a body is reported once for every application.
+- A call of an eligible routine through a primary that is no identifier (`(sqrt) (16.0)`, `fs[1] (16.0)`) inside a
+  body is `E-EFF-4`, where the same routine called through a second name runs (D21): the two should agree.
+- A routine text in parentheses or in a display where a `PURE PROC` is required is `E-MODE-3`: legal programs refused.
+- `PURE PROC q = 1.0` is accepted and declares a `REAL`: `PURE` is dropped without a word.
+- `E-EFF-2` at its edges: an `INT` united into a union that holds a `FILE` routine is refused, a voided `stand out` in a
+  body accepted.
+- `W-separator` and `E-SYN-34` contradict each other on `(1, 2;)`.
 - The Report profile is a switch for a whole compilation: a unit's own profile (the pragmat `PR profile ... PR`), a
   session in the Report profile and the module facility in it are not there; `E-LEX-1` and `E-MOD-5` (imports across
   profiles) stay unissued until a unit's own profile exists (`spec/manifest.md` section 5).
@@ -166,6 +183,8 @@ One to three lines each, what is open and where its details are. What has been d
 
 ### Transput
 
+- A defect of the compiled engines: the GNU prelude's `string to int` and `string to real` end with `F-implementation`
+  on the compiled engines, where the reference interpreter runs them (found beside the review of X204).
 - Formats: a picture a flush takes ahead calls its routines at the end of the call, not with the next value; a choice
   picture's own insertion and a format pattern's trailing insertion are staticized earlier than the Report does
   (`doc/transput.md`).

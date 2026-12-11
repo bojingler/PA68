@@ -1,0 +1,23 @@
+fail_standard_values.a68:11:49: error E-EFF-4: random (shared read / write), which is not in the deterministic primitive set, applied as a value inside DPAR FOR: a call through the value would not be checked
+fail_standard_values.a68:12:76: error E-EFF-4: random (shared read / write), which is not in the deterministic primitive set, applied as a value inside DPAR FOR: a call through the value would not be checked
+fail_standard_values.a68:13:50: error E-EFF-4: random (shared read / write), which is not in the deterministic primitive set, applied as a value inside DPAR FOR: a call through the value would not be checked
+fail_standard_values.a68:15:37: error E-EFF-4: random (shared read / write), which is not in the deterministic primitive set, applied as a value inside DPAR: a call through the value would not be checked
+fail_standard_values.a68:16:64: error E-EFF-4: random (shared read / write), which is not in the deterministic primitive set, applied as a value inside DPAR: a call through the value would not be checked
+fail_standard_values.a68:17:38: error E-EFF-4: random (shared read / write), which is not in the deterministic primitive set, applied as a value inside DPAR: a call through the value would not be checked
+fail_standard_values.a68:19:38: error E-EFF-4: random (shared read / write), which is not in the deterministic primitive set, applied as a value inside ASYNC: a call through the value would not be checked
+fail_standard_values.a68:20:65: error E-EFF-4: random (shared read / write), which is not in the deterministic primitive set, applied as a value inside ASYNC: a call through the value would not be checked
+fail_standard_values.a68:21:39: error E-EFF-4: random (shared read / write), which is not in the deterministic primitive set, applied as a value inside ASYNC: a call through the value would not be checked
+fail_standard_values.a68:23:39: error E-EFF-4: random (shared read / write), which is not in the deterministic primitive set, applied as a value inside a pure routine text: a call through the value would not be checked
+fail_standard_values.a68:24:66: error E-EFF-4: random (shared read / write), which is not in the deterministic primitive set, applied as a value inside a pure routine text: a call through the value would not be checked
+fail_standard_values.a68:25:40: error E-EFF-4: random (shared read / write), which is not in the deterministic primitive set, applied as a value inside a pure routine text: a call through the value would not be checked
+fail_standard_values.a68:26:29: error E-EFF-4: random (shared read / write), which is not in the deterministic primitive set, applied as a value inside a pure routine text: a call through the value would not be checked
+fail_standard_values.a68:28:69: error E-EFF-4: random (shared read / write), which is not in the deterministic primitive set, applied as a value inside ASYNC: a call through the value would not be checked
+fail_standard_values.a68:29:58: error E-EFF-4: random (shared read / write), which is not in the deterministic primitive set, applied as a value inside a pure routine text: a call through the value would not be checked
+fail_standard_values.a68:31:40: error E-EFF-4: random (shared read / write), which is not in the deterministic primitive set, applied as a value inside DPAR FOR: a call through the value would not be checked
+fail_standard_values.a68:32:62: error E-EFF-4: random (shared read / write), which is not in the deterministic primitive set, applied as a value inside DPAR FOR: a call through the value would not be checked
+fail_standard_values.a68:33:68: error E-EFF-4: random (shared read / write), which is not in the deterministic primitive set, applied as a value inside DPAR FOR: a call through the value would not be checked
+fail_standard_values.a68:34:54: error E-EFF-4: random (shared read / write), which is not in the deterministic primitive set, applied as a value inside DPAR FOR: a call through the value would not be checked
+fail_standard_values.a68:34:62: error E-EFF-4: random (shared read / write), which is not in the deterministic primitive set, applied as a value inside DPAR FOR: a call through the value would not be checked
+fail_standard_values.a68:36:60: error E-EFF-2: the transput routine newline applied as a value inside DPAR FOR: a call through the value would be transput there
+fail_standard_values.a68:37:59: error E-EFF-4: puts (transput), which is not in the deterministic primitive set, applied as a value inside DPAR FOR: a call through the value would not be checked
+fail_standard_values.a68:39:48: error E-CAP-3: jump to label stop declared outside DPAR FOR

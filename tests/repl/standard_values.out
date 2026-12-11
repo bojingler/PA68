@@ -1,0 +1,6 @@
+> > input 2:1:46: error E-EFF-4: random (shared read / write), which is not in the deterministic primitive set, applied as a value inside DPAR FOR: a call through the value would not be checked
+> input 2:1:32: error E-CAP-1: free identifier g is an unqualified routine
+input 2:1:32: error E-EFF-4: call of a routine of mode PROC REAL, not PURE PROC, inside DPAR FOR
+> >                   +4
+>                   +0
+> 

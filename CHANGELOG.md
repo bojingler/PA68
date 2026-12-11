@@ -7,7 +7,17 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-11
 
-- **X200**: what applying a mode as an actual declarer brings is one rule in one place, `bound_facts` and `bound_reach`
+- **X204**: the Beta 1 review of the front end's rules for the deterministic extensions. A routine of the standard
+  environment that is not in the deterministic primitive set, applied as a value inside a deterministic body or a pure
+  routine text, is judged as its call would be: `E-EFF-4` (`random`, the GNU prelude's `puts`), `E-EFF-2` where its mode
+  is transput (`newline`); eligible ones (`sqrt`, `whole`) stay values. Only calls were judged: through a second name
+  declared in the body, a routine of the body that calls its parameter, a routine variable, a conformity identifier, a
+  field, an element, a pure routine's parameter or result, `random` and `puts` ran on the workers unchecked (the
+  review: 3 to 6 different outputs in 6 runs at 128 workers). A captured variable yielded by a choice clause where a
+  name is needed is `E-EFF-1` naming rule C2, also as an assignation's destination or an assigning operator's operand
+  (it was `E-MODE-116`, `E-MODE-127`); a `DPAR` of
+  one unit or of a series is `E-SYN-57` (Foundation 5.5).
+- **X200** `887fde7`: what applying a mode as an actual declarer brings is one rule in one place, `bound_facts` and `bound_reach`
   of the modes module, beside the mode table (it needs the mode pass's identification): every bound, in every
   dimension, field and flexible row, and through the generators of its plain bounds, their declarers' bounds and
   fields, the modes named there, at any depth (RR 4.6.2.a, 5.2.3.2). The rule of the bounds that are routines of their

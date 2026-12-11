@@ -1,0 +1,14 @@
+COMMENT fail_dpar_units - (X204, the Beta 1 review's finding 4) a DPAR has two units or more, separated by commas (Foundation 5.5,
+  annex A-37): one unit (in parentheses or BEGIN ... END) and a series (semicolons, a declaration) are E-SYN-57.  They were
+  taken as a DPAR of one unit (a one-element row, a one-field structure) or of the units of the series.  An empty one is
+  E-SYN-41 alone, and behind another error in the parentheses (which may have broken the list) E-SYN-57 is not said COMMENT
+BEGIN
+  [] INT a = DPAR (5);
+  STRUCT (INT x) b = DPAR (6);
+  [] INT c = DPAR BEGIN 7 END;
+  [] INT d = DPAR (1; 2);
+  [] INT e = DPAR (INT z = 1; z + 1);
+  [] INT f = DPAR ();
+  [] INT g = DPAR (INT 5, 6);
+  print ((a, x OF b, c, d, e, f, g, newline))
+END

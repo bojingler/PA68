@@ -64,6 +64,10 @@ END
 BEGIN DPAR (1, 2); SKIP END
 ```
 
+```algol68 refused E-SYN-57
+BEGIN [] INT one = DPAR (5); SKIP END
+```
+
 ```algol68 refused E-SYN-28
 BEGIN INT k = AWAIT ASYNC (2); SKIP END
 ```
@@ -89,7 +93,9 @@ What a body (a unit of `DPAR`, the body of a `DPAR FOR`, the clause of an `ASYNC
   construct begins (the body has no name of it), and assigning to it is `E-EFF-1`. A variable assigned after the
   construct began does not change what a body sees. Inside, a body makes and changes what it declares itself.
 - It calls only pure routines (`PURE PROC`, and the standard environment's mathematical and conversion routines):
-  a routine variable or an unqualified routine of the outside is `E-CAP-1` or `E-EFF-4`.
+  a routine variable or an unqualified routine of the outside is `E-CAP-1` or `E-EFF-4`. Another routine of the
+  standard environment may not stand in a body even as a value, under a second name or handed to a routine
+  (`PROC REAL g = random` is `E-EFF-4`, `newline` as a value `E-EFF-2`); a pure routine text keeps the same rules.
 - It does no transput (`E-EFF-2`), no semaphore (`E-EFF-3`), no `PAR` (`E-EFF-5`), jumps to no label outside
   itself, `stop` and `fin` included (`E-CAP-3`; a pure routine text neither), and yields a value that holds no name
   and no unqualified routine (`E-EFF-6`).
@@ -109,6 +115,13 @@ END
 ```algol68 refused E-EFF-2
 BEGIN
   [] INT parts = DPAR (BEGIN print ("x"); 1 END, 2);
+  SKIP
+END
+```
+
+```algol68 refused E-EFF-4
+BEGIN
+  [] REAL draws = DPAR FOR i TO 3 DO PROC REAL g = random; g OD;
   SKIP
 END
 ```

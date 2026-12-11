@@ -1,0 +1,4 @@
+fail_capture_empty.a68:6:43: error E-SYN-41: a unit is expected before |: a clause is not empty (SKIP is the unit that does nothing)
+fail_capture_empty.a68:7:43: error E-SYN-41: a unit is expected before |: a clause is not empty (SKIP is the unit that does nothing)
+fail_capture_empty.a68:6:34: error E-MODE-116: the destination of an assignation must be a name, not VOID
+fail_capture_empty.a68:7:45: error E-EFF-1: k is captured by value (rule C2): inside DPAR FOR it is not a name

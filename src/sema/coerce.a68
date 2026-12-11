@@ -199,8 +199,31 @@ DEF
             |: k = nk_selection | captured_root (first OF nodes[n])
             |: k = nk_apply | (apply_kind[n] = 2 | captured_root (first OF nodes[n]) | 0)
             |: k = nk_closed | captured_root (only_yield (first OF nodes[n]))
+            |: k = nk_serial | captured_root (only_yield (n))
+            |: k = nk_choice | choice_root (n)
             | 0)
       FI;
+    COMMENT (X204) the first captured identifier among the alternatives of a choice clause, as `choice` collects them for its
+      balance (specified units, the units of a case clause's in part, the parts, a chained clause): a captured value yielded
+      where a name is needed is E-EFF-1 naming the rule, also as the destination of an assignation (5.3.1, 5.3.2b: no name is
+      recovered through a balanced clause) COMMENT
+    PROC choice_root = (INT c) INT:
+      BEGIN INT found := 0; INT part := next OF nodes[first OF nodes[c]];
+            WHILE part /= 0 AND found = 0 DO
+              IF kind OF nodes[part] = nk_serial THEN
+                INT e := first OF nodes[part];
+                IF (e = 0 | FALSE | kind OF nodes[e] = nk_conf_alt) THEN
+                  WHILE e /= 0 AND found = 0 DO found := captured_root (next OF nodes[first OF nodes[e]]); e := next OF nodes[e] OD
+                ELIF has_bit (aux OF nodes[part], serial_commas) THEN   # (with semicolons too: E-SYN-34) #
+                  WHILE e /= 0 AND found = 0 DO found := captured_root (e); e := next OF nodes[e] OD
+                ELSE found := captured_root (part)
+                FI
+              ELSE found := captured_root (part)
+              FI;
+              part := next OF nodes[part]
+            OD;
+            found
+      END;
     PROC only_yield = (INT serial) INT: BEGIN [] INT ys = yields_of_serial (serial); (UPB ys = 1 | ys[1] | 0) END;
     COMMENT a use that needs the name of an identifier captured by value is E-EFF-1, naming the rule, and not a mode
       mismatch (5.3.1): reports it for the unit at node n when it has such a root; yields whether it did COMMENT
@@ -1336,12 +1359,18 @@ DEF
       BEGIN INT nops = (dyadic | 2 | 1); BOOL found := FALSE;
             CASE al IN
               (INT lm): IF captured_root (l) /= 0 THEN IF identify_operator (n, nops, intern_ref (t, lm), ar) /= 0 THEN found := capture_error (l) FI FI,
-              (Balance): SKIP
+              (Balance): IF INT c = captured_root (l); c /= 0 THEN   # (X204) a captured value a balance yields: by its own mode #
+                           INT cm = (apriori[c] | (INT m): m | 0);
+                           IF (cm = 0 | FALSE | identify_operator (n, nops, intern_ref (t, cm), ar) /= 0) THEN found := capture_error (l) FI
+                         FI
             ESAC;
             IF dyadic AND NOT found THEN
               CASE ar IN
                 (INT rm): IF captured_root (r) /= 0 THEN IF identify_operator (n, nops, al, intern_ref (t, rm)) /= 0 THEN found := capture_error (r) FI FI,
-                (Balance): SKIP
+                (Balance): IF INT c = captured_root (r); c /= 0 THEN
+                             INT cm = (apriori[c] | (INT m): m | 0);
+                             IF (cm = 0 | FALSE | identify_operator (n, nops, al, intern_ref (t, cm)) /= 0) THEN found := capture_error (r) FI
+                           FI
               ESAC
             FI;
             operator_of[n] := 0;   # (the trial identified an operator the formula does not apply) #

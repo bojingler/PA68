@@ -1,0 +1,5 @@
+standard_values.a68:10:51: error E-EFF-4: random (shared read / write), which is not in the deterministic primitive set, applied as a value inside DPAR FOR: a call through the value would not be checked
+standard_values.a68:11:42: error E-EFF-4: random (shared read / write), which is not in the deterministic primitive set, applied as a value inside DPAR FOR: a call through the value would not be checked
+standard_values.a68:12:67: error E-EFF-4: random (shared read / write), which is not in the deterministic primitive set, applied as a value inside ASYNC: a call through the value would not be checked
+standard_values.a68:13:31: error E-EFF-4: random (shared read / write), which is not in the deterministic primitive set, applied as a value inside a pure routine text: a call through the value would not be checked
+standard_values.a68:14:62: error E-EFF-2: the transput routine newline applied as a value inside DPAR FOR: a call through the value would be transput there

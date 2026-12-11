@@ -1,0 +1,13 @@
+fail_capture_choice.a68:9:43: error E-EFF-1: k is captured by value (rule C2): inside DPAR FOR it is not a name
+fail_capture_choice.a68:10:61: error E-EFF-1: k is captured by value (rule C2): inside DPAR FOR it is not a name
+fail_capture_choice.a68:11:53: error E-EFF-1: k is captured by value (rule C2): inside DPAR FOR it is not a name
+fail_capture_choice.a68:12:45: error E-EFF-1: k is captured by value (rule C2): inside DPAR FOR it is not a name
+fail_capture_choice.a68:13:67: error E-EFF-1: k is captured by value (rule C2): inside DPAR FOR it is not a name
+fail_capture_choice.a68:14:62: error E-EFF-1: k is captured by value (rule C2): inside DPAR FOR it is not a name
+fail_capture_choice.a68:15:46: error E-EFF-1: k is captured by value (rule C2): inside DPAR FOR it is not a name
+fail_capture_choice.a68:16:44: error E-EFF-1: k is captured by value (rule C2): inside DPAR FOR it is not a name
+fail_capture_choice.a68:16:60: error E-EFF-1: j is captured by value (rule C2): inside DPAR FOR it is not a name
+fail_capture_choice.a68:17:35: error E-EFF-1: k is captured by value (rule C2): inside DPAR FOR it is not a name
+fail_capture_choice.a68:18:44: error E-EFF-1: k is captured by value (rule C2): inside DPAR FOR it is not a name
+fail_capture_choice.a68:19:47: error E-EFF-1: k is captured by value (rule C2): inside DPAR FOR it is not a name
+fail_capture_choice.a68:20:45: error E-EFF-1: k is captured by value (rule C2): inside DPAR FOR it is not a name

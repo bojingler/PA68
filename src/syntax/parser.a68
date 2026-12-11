@@ -819,10 +819,19 @@ DEF
             ELIF k = tk_if THEN parse_bold_choice (choice_conditional)
             ELIF k = tk_case THEN parse_bold_choice (choice_case)
             ELIF k = tk_par OR k = tk_dpar THEN
-              INT coll = (k = tk_par | coll_par | coll_dpar); advance;
+              INT at = pos, errors_before = nerrors; INT coll = (k = tk_par | coll_par | coll_dpar);
+              COMMENT (X204) a DPAR has two units or more, separated by commas (Foundation 5.5, annex A-37): one unit or a series
+                (a semicolon, a declaration, a label, EXIT) is no DPAR; it was taken as a DPAR of one unit, or of the units
+                of the series.  Not said behind an error in the clause, which may have broken its list (PAR is the Report's
+                and is left as it was: the roadmap) COMMENT
+              PROC dpar_units = (INT s) VOID:
+                IF (k = tk_dpar AND nerrors = errors_before | NOT has_bit (aux OF nodes[s], serial_commas) | FALSE) THEN   # (empty: E-SYN-41; mixed: E-SYN-34) #
+                  error (at, "E-SYN-57", "a DPAR has two units or more, separated by commas (Foundation 5.5): one unit is no DPAR (a one-element row is a unit rowed), and a series is enclosed in a unit of its own, as in DPAR ((a; b), c)")
+                FI;
+              advance;
               IF k = tk_dpar AND kind = tk_for THEN parse_loop (TRUE)
-              ELIF kind = tk_open THEN advance; INT s = parse_serial; VOID (expect (tk_close, ")")); wrap_closed (s, t, coll)
-              ELIF kind = tk_begin THEN advance; INT s = parse_serial; VOID (expect (tk_end, "END")); wrap_closed (s, t, coll)
+              ELIF kind = tk_open THEN advance; INT s = parse_serial; VOID (expect (tk_close, ")")); dpar_units (s); wrap_closed (s, t, coll)
+              ELIF kind = tk_begin THEN advance; INT s = parse_serial; VOID (expect (tk_end, "END")); dpar_units (s); wrap_closed (s, t, coll)
               ELSE error (pos, "E-SYN-22", "collateral clause expected after PAR"); omitted
               FI
             ELIF k = tk_for OR k = tk_from OR k = tk_by OR k = tk_to OR k = tk_while OR k = tk_do THEN parse_loop (FALSE)

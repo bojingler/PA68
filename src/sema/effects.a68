@@ -304,10 +304,16 @@ DEF
                 it is no free variable of the program that a body takes as a value #
               error (n, "E-EFF-4", "use of " + decl_name (binding[n]) + ", a variable of the standard environment (shared read / write), inside " + body_name (b))
             ELIF k = nk_identifier AND transput_mode (m) AND kind (m) /= mk_proc THEN
-              # (routines are checked where they are called; other transput values cannot arise from user code without capture) #
+              # (a routine of the standard environment is checked where it is called, or by standard_value where it is applied as
+                a value; other transput values cannot arise from user code without capture) #
               error (n, "E-EFF-2", "a value of mode " + sp (m) + " (transput) inside " + body_name (b))
             FI
       END;
+    COMMENT (X204) what a routine of the standard environment d of mode rm is inside a body or a pure routine text: 2 transput
+      (E-EFF-2), 4 not in the deterministic primitive set (E-EFF-4, the table of primitives.a68 that the prelude's
+      classification generates, doc/purity.md), 0 eligible.  One verdict for a call of it and for the routine applied as a
+      value, which a call through a second name, a parameter or a selection would reach unchecked COMMENT
+    PROC standard_verdict = (INT d, INT rm) INT: (transput_mode (rm) | 2 |: NOT eligible_primitive (decl_name (d)) | 4 | 0);
     # a call or deproceduring of the routine value at node prim, inside a body #
     PROC call_check = (INT n, INT prim, INT rm) VOID:
       BEGIN INT b = body_top;
@@ -318,8 +324,9 @@ DEF
                    boundary, so calling it adds no effect (Foundation 6.2.1 item 5, revision candidate: D21) #
                  IF (d > 0 | inside (b, decl_node_of (d)) OR (foreign_unit = 0 | FALSE | inside (foreign_unit, decl_node_of (d))) | FALSE) THEN SKIP   # (M2e: or in the bound walked) #
                  ELIF (d > 0 | in_prelude (d) | FALSE) THEN
-                   IF transput_mode (rm) THEN error (n, "E-EFF-2", "call of the transput routine " + decl_name (d) + " inside " + body_name (b))
-                   ELIF NOT eligible_primitive (decl_name (d)) THEN
+                   INT verdict = standard_verdict (d, rm);
+                   IF verdict = 2 THEN error (n, "E-EFF-2", "call of the transput routine " + decl_name (d) + " inside " + body_name (b))
+                   ELIF verdict = 4 THEN
                      STRING class = effect_class_of (decl_name (d));
                      error (n, "E-EFF-4", "call of " + decl_name (d) + (class = "" | "" | " (" + class + ")") + ", which is not in the deterministic primitive set, inside " + body_name (b))
                    FI
@@ -435,11 +442,46 @@ DEF
       IF (d > 0 | kind OF decls[d] = dk_label | FALSE) THEN
         IF is_pure (mode_of_unit[n]) THEN error (n, "E-CAP-3", "a jump to label " + decl_name (d) + " where a pure routine is required: the routine would leave itself") FI
       FI;
+    COMMENT (X204) whether the identifier at n is called where it stands: the primary of a call, or deprocedured there COMMENT
+    PROC called_at = (INT n) BOOL:
+      BEGIN INT p = parent[n];
+            (step_count[n] > 0 | steps[step_first[n]] = cs_deproc | FALSE)
+            OR (p = 0 | FALSE | kind OF nodes[p] = nk_apply AND first OF nodes[p] = n)
+      END;
+    COMMENT (X204, the Beta 1 review's finding 1) a routine of the standard environment applied as a value inside a body or a
+      pure routine text is judged as its call would be.  Its facilities are bound statically (5.12) and free_use takes no
+      capture of them; a call is checked where it is made (call_check).  But a value is called elsewhere: through a second
+      name declared in the body (PROC REAL g = random; g), a routine of the body that calls its parameter, a conformity
+      identifier, a field or an element, a pure routine's parameter, and a call through an identifier declared inside the
+      body passes (D21: a routine text declared there is checked with the body; a value is not).  So random and puts reached
+      the workers unchecked: values and output by the schedule.  Eligible routines (sqrt, whole) stay values where they
+      are applied (Foundation 5.12.1) COMMENT
+    PROC standard_value = (INT n, INT d) VOID:
+      IF (in_prelude (d) | kind OF decls[d] /= dk_label | FALSE) THEN
+        # (a label of the standard environment, stop or fin, is applied as a routine value in PROC VOID p = stop; it is
+          declared without a node, which in_environment counts as the standard environment's, and free_use has said
+          E-CAP-3 for it: the review of X204, o7) #
+        INT rm = declared_mode (d, n);
+        IF (kind (rm) = mk_proc | NOT is_pure (rm) | FALSE) THEN   # as call_check (no routine of the standard environment is PURE today) #
+          IF called_at (n) THEN SKIP
+          ELIF (transput_mode (mode_of_unit[n]) | kind (mode_of_unit[n]) /= mk_proc | FALSE) THEN SKIP   # said by inside_checks (newline in a transput list) #
+          ELSE
+            INT verdict = standard_verdict (d, rm); INT b = body_top;
+            IF verdict = 2 THEN
+              error (n, "E-EFF-2", "the transput routine " + decl_name (d) + " applied as a value inside " + body_name (b) + ": a call through the value would be transput there")
+            ELIF verdict = 4 THEN
+              STRING class = effect_class_of (decl_name (d));
+              error (n, "E-EFF-4", decl_name (d) + (class = "" | "" | " (" + class + ")") + ", which is not in the deterministic primitive set, applied as a value inside "
+                     + body_name (b) + ": a call through the value would not be checked")
+            FI
+          FI
+        FI
+      FI;
     PROC effects_identifier = (INT n) VOID:
       BEGIN inside_checks (n);
             INT d = binding[n];
             jump_as_pure (n, d);
-            IF d > 0 AND body_top /= 0 THEN free_use (n, d) FI;
+            IF d > 0 AND body_top /= 0 THEN free_use (n, d); standard_value (n, d) FI;
             deproc_check (n)
       END;
     PROC effects_jump = (INT n) VOID: BEGIN INT d = binding[n]; jump_as_pure (n, d); IF d > 0 AND body_top /= 0 THEN free_use (n, d) FI END;

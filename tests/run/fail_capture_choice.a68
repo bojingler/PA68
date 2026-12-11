@@ -1,0 +1,22 @@
+COMMENT fail_capture_choice - (X204, the Beta 1 review's finding 3) a captured variable is a value inside the body (rule C2,
+  Foundation 5.3.1, 5.3.2b): yielded by a choice clause where a name is needed it is E-EFF-1 naming the rule, as the
+  destination of an assignation (it was the generic E-MODE-116), of an identity relation and of an assigning operator (it
+  was E-MODE-127: the review of X204), in the in part of a case clause (first and not first), behind a specification of a
+  conformity clause, in a chained clause, and in a series that yields it COMMENT
+BEGIN
+  INT k := 0, j := 1;
+  UNION (INT, REAL) u = 3;
+  [] INT r1 = DPAR FOR i TO 3 DO (i > 1 | k | LOC INT) := 5; i OD;
+  [] INT r2 = DPAR FOR i TO 3 DO IF i > 1 THEN LOC INT ELSE k FI := 5; i OD;
+  [] INT r3 = DPAR FOR i TO 3 DO CASE i IN LOC INT, k OUT LOC INT ESAC := 5; i OD;
+  [] INT r3b = DPAR FOR i TO 3 DO CASE i IN k, LOC INT OUT LOC INT ESAC := 5; i OD;
+  [] INT r4 = DPAR FOR i TO 3 DO (u | (REAL x): LOC INT, (INT x): k | LOC INT) := 5; i OD;
+  [] INT r5 = DPAR FOR i TO 3 DO (i = 1 | LOC INT |: i = 2 | k | LOC INT) := 5; i OD;
+  [] INT r6 = DPAR FOR i TO 3 DO (INT z = i; k) := 5; i OD;
+  [] BOOL r8 = DPAR FOR i TO 3 DO (i > 1 | k | LOC INT) IS j OD;
+  [] INT r9 = DPAR FOR i TO 3 DO (k) +:= 5; i OD;
+  [] INT r10 = DPAR FOR i TO 3 DO (i > 1 | k | LOC INT) +:= 5; i OD;
+  [] INT r11 = DPAR FOR i TO 3 DO (INT z = 1; k) +:= 5; i OD;
+  [] INT r12 = DPAR FOR i TO 3 DO CASE i IN k, LOC INT OUT LOC INT ESAC +:= 5; i OD;
+  print ((r1[1] + r2[1] + r3[1] + r3b[1] + r4[1] + r5[1] + r6[1], r9[1] + r10[1] + r11[1] + r12[1], r8[1], newline))
+END

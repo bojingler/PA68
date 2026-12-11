@@ -1,0 +1,9 @@
+fail_dpar_units.a68:6:14: error E-SYN-57: a DPAR has two units or more, separated by commas (Foundation 5.5): one unit is no DPAR (a one-element row is a unit rowed), and a series is enclosed in a unit of its own, as in DPAR ((a; b), c)
+fail_dpar_units.a68:7:22: error E-SYN-57: a DPAR has two units or more, separated by commas (Foundation 5.5): one unit is no DPAR (a one-element row is a unit rowed), and a series is enclosed in a unit of its own, as in DPAR ((a; b), c)
+fail_dpar_units.a68:8:14: error E-SYN-57: a DPAR has two units or more, separated by commas (Foundation 5.5): one unit is no DPAR (a one-element row is a unit rowed), and a series is enclosed in a unit of its own, as in DPAR ((a; b), c)
+fail_dpar_units.a68:9:14: error E-SYN-57: a DPAR has two units or more, separated by commas (Foundation 5.5): one unit is no DPAR (a one-element row is a unit rowed), and a series is enclosed in a unit of its own, as in DPAR ((a; b), c)
+fail_dpar_units.a68:10:14: error E-SYN-57: a DPAR has two units or more, separated by commas (Foundation 5.5): one unit is no DPAR (a one-element row is a unit rowed), and a series is enclosed in a unit of its own, as in DPAR ((a; b), c)
+fail_dpar_units.a68:11:20: error E-SYN-41: a unit is expected before ): a clause is not empty (SKIP is the unit that does nothing)
+fail_dpar_units.a68:12:24: error E-SYN-29: enclosed clause expected after the declarer of a cast
+fail_dpar_units.a68:12:24: error E-SYN-20: unexpected int after a unit
+fail_dpar_units.a68:10:31: error E-ID-2: identifier z is not declared

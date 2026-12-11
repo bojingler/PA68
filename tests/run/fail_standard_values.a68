@@ -1,0 +1,42 @@
+COMMENT fail_standard_values - (X204, the Beta 1 review's finding 1) a routine of the standard environment that is not in the
+  deterministic primitive set (Foundation 5.12.1) applied as a value inside a deterministic body or a pure routine text is
+  judged as its call would be: E-EFF-4 (random), E-EFF-2 (newline, whose mode is transput).  Before, only calls were judged:
+  the value went in, and was called through a second name declared in the body, a routine of the body that calls its
+  parameter, a routine variable, a conformity identifier, a field, an element, a pure routine's parameter or a pure
+  routine's result, on the workers, unchecked (values and output by the schedule).  Every kind of body; the GNU prelude's
+  puts too (the harness reads own tests with --gnu) COMMENT
+BEGIN
+  PURE PROC app = (PROC REAL f) REAL: f;
+  # three forms in a DPAR FOR body #
+  [] REAL a1 = DPAR FOR i TO 4 DO PROC REAL g = random; g OD;
+  [] REAL a2 = DPAR FOR i TO 4 DO PROC call = (PROC REAL f) REAL: f; call (random) OD;
+  [] REAL a3 = DPAR FOR i TO 4 DO PROC REAL v := random; v OD;
+  # a unit of a DPAR #
+  [] REAL b1 = DPAR ((PROC REAL g = random; g), 0.0);
+  [] REAL b2 = DPAR ((PROC call = (PROC REAL f) REAL: f; call (random)), 0.0);
+  [] REAL b3 = DPAR ((PROC REAL v := random; v), 0.0);
+  # an ASYNC clause #
+  FUT REAL c1 = ASYNC (PROC REAL g = random; g);
+  FUT REAL c2 = ASYNC (PROC call = (PROC REAL f) REAL: f; call (random));
+  FUT REAL c3 = ASYNC (PROC REAL v := random; v);
+  # a pure routine text: a second name, a routine of its own, a variable; its result #
+  PURE PROC d1 = REAL: (PROC REAL g = random; g);
+  PURE PROC d2 = REAL: (PROC call = (PROC REAL f) REAL: f; call (random));
+  PURE PROC d3 = REAL: (PROC REAL v := random; v);
+  PURE PROC d4 = PROC REAL: random;
+  # an ASYNC in a DPAR FOR body, a pure text in a unit of a DPAR #
+  [] REAL e1 = DPAR FOR i TO 2 DO FUT REAL f = ASYNC (PROC REAL g = random; g); AWAIT f OD;
+  [] REAL e2 = DPAR ((PURE PROC p = REAL: (PROC REAL g = random; g); p), 0.0);
+  # a pure routine's parameter, a conformity identifier, a field, an element #
+  [] REAL f1 = DPAR FOR i TO 4 DO app (random) OD;
+  [] REAL f2 = DPAR FOR i TO 4 DO UNION (PROC REAL, INT) u = random; (u | (PROC REAL f): f | 0.0) OD;
+  [] REAL f3 = DPAR FOR i TO 4 DO STRUCT (PROC REAL f, INT x) s = (random, 1); PROC REAL g = f OF s; g OD;
+  [] REAL f4 = DPAR FOR i TO 4 DO [] PROC REAL fs = (random, random); PROC REAL g = fs[1]; g OD;
+  # transput: newline as a value (E-EFF-2), puts of the GNU prelude (E-EFF-4: its mode is no transput mode) #
+  [] INT g1 = DPAR FOR i TO 4 DO PROC (REF FILE) VOID nl = newline; i OD;
+  [] INT g2 = DPAR FOR i TO 4 DO PROC (STRING) VOID say = puts; say ("x"); i OD;
+  # the standard environment's label stop as a routine value: E-CAP-3 alone (rule C4, X198), not also as a value #
+  [] INT h1 = DPAR FOR i TO 4 DO PROC VOID p = stop; i OD;
+  print ((a1[1] + a2[1] + a3[1] + b1[1] + b2[1] + b3[1] + AWAIT c1 + AWAIT c2 + AWAIT c3 + d1 + d2 + d3 + d4 + e1[1] + e2[1]
+          + f1[1] + f2[1] + f3[1] + f4[1] + g1[1] + g2[1] + h1[1], newline))
+END

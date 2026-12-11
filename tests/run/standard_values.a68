@@ -1,0 +1,19 @@
+COMMENT standard_values - (X204) the legal neighbours of fail_standard_values: a routine of the body that calls its unqualified
+  parameter, given a routine text of the body, an eligible routine of the standard environment (sqrt) and a pure routine; an
+  eligible routine as a value in a pure routine text and as an element; random and puts as values and called outside every
+  body.  Must print 40 3 14 fixed COMMENT
+BEGIN
+  PURE PROC inc = (INT y) INT: y + 1;
+  [] INT r = DPAR FOR i TO 8 DO
+    PROC twice = (PROC (INT) INT f, INT x) INT: f (f (x));
+    PROC apply = (PROC (REAL) REAL g, REAL x) REAL: g (x);
+    twice ((INT y) INT: y + i, 1) - 2 * i + twice (inc, 0) + ROUND apply (sqrt, 4.0)
+  OD;
+  INT s := 0; FOR i TO 8 DO s +:= r[i] OD;
+  PURE PROC root = (REAL x) REAL: (PROC (REAL) REAL f = sqrt; f (x));
+  [] REAL q = DPAR FOR i TO 2 DO [] PROC (REAL) REAL fs = (sqrt, exp); PROC (REAL) REAL f = fs[1]; f (i * 4.5) OD;
+  PROC REAL g = random;
+  REAL x = g + random;
+  PROC (STRING) VOID say = puts;
+  print ((whole (s, 0), " ", whole (ROUND root (9.0), 0), " ", whole (ROUND (q[1] * q[1] + q[2] * q[2]), 0), " ", (x >= 0.0 | "fixed" | "?"), newline))
+END
