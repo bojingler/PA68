@@ -1,0 +1,26 @@
+COMMENT bounds_generated - (X200) the legal neighbours of fail_bounds_generated: the bounds of a mode that a deterministic body or
+  a pure routine text applies are elaborated there through the generators of plain bounds at any depth, and a value
+  they apply (rule C1) is the body's capture: in a unit of a DPAR, the body of a DPAR FOR, a pure routine text, a mode
+  declared in the body whose bound generates one of the outside, a routine bound reached so in a unit of a DPAR (called
+  over the creator's frame, M2e), and an ASYNC clause that a routine makes, whose body is no child of that routine (it
+  failed to compile, E-IR-4, before) COMMENT
+BEGIN
+  INT c = 3;
+  MODE N = [1 : c] INT;
+  MODE M = [1 : UPB HEAP N + 1] INT;
+  MODE L = [1 : UPB HEAP M * 2] INT;
+  MODE W = [1 : (INT q = c + 2; q)] INT;
+  MODE MW = [1 : UPB HEAP W] INT;
+  PROC maker = (INT v) FUT INT:
+    BEGIN MODE NV = [1 : v] INT;
+          MODE MV = [1 : UPB HEAP NV * 2] INT;
+          ASYNC BEGIN MV x; UPB x END
+    END;
+  [] INT a = DPAR (BEGIN M x; UPB x END, BEGIN L y; UPB y END);
+  [] INT b = DPAR FOR i TO 3 DO M x; UPB x * i OD;
+  FUT INT f = maker (6);
+  PURE PROC p = (INT i) INT: BEGIN L x; UPB x + i END;
+  [] INT d = DPAR (BEGIN MODE Own = [1 : UPB HEAP M] INT; Own z; UPB z END, BEGIN MW w; UPB w END);
+  print ((whole (a[1], 0), " ", whole (a[2], 0), " ", whole (b[3], 0), " ", whole (AWAIT f, 0), " ", whole (p (1), 0), " ",
+          whole (d[1], 0), " ", whole (d[2], 0), newline))
+END

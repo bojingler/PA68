@@ -196,9 +196,9 @@ DEF
             OD;
             FOR i TO ndef DO IF NOT d_carried[i] AND d_sym[i] > 0 THEN IF named[d_sym[i]] THEN d_carried[i] := TRUE; more := TRUE FI FI OD
           OD;
-          # a carried mode with a bound that is a routine of its own (the parser's one rule, routine_bounds): the routine
+          # a carried mode with a bound that is a routine of its own (the one rule, bound_facts of the modes module): the routine
             would be made where the declaration is lowered, which is in the packet's object only #
-          [] BOOL bound_routine = routine_bounds (nodes);
+          bound_facts (mt, nodes); [] BOOL bound_routine = bf_routine OF mt;
           FOR i TO ndef DO
             IF d_carried[i] AND d_kind[i] = k_mode THEN
               FOR n FROM nb + 1 TO nb + nc DO

@@ -20,7 +20,8 @@ DEF
     [] INT apriori = apriori OF c, mode_of_unit = mode_of_unit OF c, step_first = step_first OF c, step_count = step_count OF c, steps = steps OF c;
     [] INT operator_of = operator_of OF c, apply_kind = apply_kind OF c;
     [] BOOL env_local_flag = env_local OF sc; [] INT checks = checks OF sc;
-    [] BOOL bound_routine = routine_bounds (nodes);   # a bound of a mode declaration that is a routine of its own (X42) #
+    bound_facts (t, nodes); [] BOOL bound_routine = bf_routine OF t;   # a bound of a mode declaration that is a routine of its own (X42; X200: bound_facts) #
+    [] INT bound_owner = bf_owner OF t;   # (X200) per bound: its mode declaration #
     [] INT scope_kind_of = scope_kind OF sc, scope_env_of = scope_env OF sc, env_of_node = env_of_node OF sc, env_parent = env_parent OF sc;
     [] INT env_of_decl = env_of_decl OF sc;   # (X201) per declaration: the environ whose range declares it (the scope pass's one rule) #
     [] INT fmt_unit_kind_of = fmt_unit_kind OF sc, fmt_unit_env_of = fmt_unit_env OF sc;   # (X132) the scope of the routine of a format's unit #
@@ -233,7 +234,7 @@ DEF
             cont_mode_of[u]
       END;
     COMMENT (M2e) The bounds a module on the stack hands on.  A bound of a mode declared in the outermost range of such a
-      module that is a routine of its own (it declares, loops, generates locally, holds a routine text or applies its own mode again: `routine_bounds`) is a child
+      module that is a routine of its own (it declares, loops, generates locally, holds a routine text or applies its own mode again: `bound_facts`) is a child
       of the module's routine, made where the mode declaration is lowered.  Where an actual declarer outside the
       module's text applies the mode (through modes that name it too), that routine is not on the static chain: the
       module hands its value to the continuation behind the declarations it exports, and the application calls the
@@ -959,8 +960,8 @@ DEF
             IF asked AND v /= 0 THEN yield_check (n, v) FI
       END;
 
-    COMMENT ---- (X42) a bound of a mode declaration that needs a frame or routines of its own (`routine_bounds` in the
-      parser's module) is a parameterless routine over the environ of the mode declaration, called wherever the mode
+    COMMENT ---- (X42) a bound of a mode declaration that needs a frame or routines of its own (`bound_facts` in the
+      modes module) is a parameterless routine over the environ of the mode declaration, called wherever the mode
       is applied as an actual declarer: the Report elaborates the declarer in an environ established around that
       of the mode declaration (RR 4.6.2.a, 4.6.2.c). Its text is lowered once, in that routine; the plain bounds are
       lowered in place by every applier. A deterministic body and a pure routine text elaborate the bounds of a mode
@@ -1008,22 +1009,8 @@ DEF
     COMMENT the routines of the bounds of mode declaration md are made where the declaration is lowered, not where the
       mode is first applied: in a session an input is one emission among several, and a routine belongs to the
       emission of the input its text stands in (the application may be a later input's) COMMENT
-    PROC bound_thunks = (INT dn, INT md) VOID:   # dn: a declarer inside mode declaration md #
-      IF dn /= 0 THEN
-        INT k = kind OF nodes[dn];
-        IF k = nk_d_row THEN
-          INT ch := first OF nodes[dn];
-          WHILE ch /= 0 DO
-            IF kind OF nodes[ch] = nk_d_bound THEN INT u := first OF nodes[ch]; WHILE u /= 0 DO IF bound_routine[u] THEN VOID (bound_thunk (u, md)) FI; u := next OF nodes[u] OD
-            ELSE bound_thunks (ch, md)
-            FI;
-            ch := next OF nodes[ch]
-          OD
-        ELIF k = nk_d_struct THEN
-          INT f := first OF nodes[dn];
-          WHILE f /= 0 DO bound_thunks ((kind OF nodes[f] = nk_d_field | first OF nodes[f] | f), md); f := next OF nodes[f] OD
-        FI
-      FI;
+    PROC bound_thunks = (INT md) VOID:   # the routines of the own bounds of mode declaration md (X200: bound_units, the one rule's) #
+      bound_units (t, md, (INT u) VOID: (bound_routine[u] | VOID (bound_thunk (u, md))));
     COMMENT (MC34) A bound of a mode declaration that is no routine of its own is lowered where the mode is applied, at
       every application (RR 4.6.2.a: the declarer of the declaration is elaborated each time).  What the lowering
       keeps for a node must not last from one application to the next: the bound list of an actual declarer
@@ -1035,6 +1022,11 @@ DEF
         bounds_count[u] := 0; INT ch := first OF nodes[u];
         WHILE ch /= 0 DO forget_bounds (ch); ch := next OF nodes[ch] OD
       FI;
+    COMMENT (X200's review: a bound of 5 read as 0, from a skip that assumed a refusal) a routine of a bound that is not at
+      hand where a body applies its mode is refused by the effects pass (E-EFF-4); where nothing was refused the effects
+      pass and the lowering disagree on what applying the mode brings: an internal fault, not a skip COMMENT
+    PROC not_refused = (INT u) VOID:
+      IF NOT refused_before THEN error (u, "E-IR-9", "a routine of a bound of mode " + symbols[sym OF nodes[bounds_md]] + " is not at hand where a body applies the mode, and nothing was refused") FI;
     PROC bound_value = (INT u) INT:   # the value of bound unit u for the actual declarer being elaborated #
       IF bounds_md = 0 THEN unit (u)
       ELIF NOT bound_routine[u] THEN forget_bounds (u); unit (u)
@@ -1058,23 +1050,27 @@ DEF
                ELSE y := parent OF routines[y]
                FI
              OD;
-             IF (found = 0 OR slot = 0) AND foreign_body /= 0 THEN emit (io_skip, int_mode, 0, 0, 0, u)   # (refused: E-EFF-4) #
+             IF (found = 0 OR slot = 0) AND foreign_body /= 0 THEN not_refused (u); emit (io_skip, int_mode, 0, 0, 0, u)   # (refused: E-EFF-4) #
              ELIF found = 0 OR slot = 0 THEN
                error (bounds_at, "E-MOD-14", "a bound of mode " + symbols[sym OF nodes[bounds_md]] + " is elaborated as a routine of its module (it declares, loops, generates locally, holds a routine text or applies its own mode again), and here, in the text of another module that is invoked anew wherever it is accessed, that routine is not at hand: not implemented; apply the mode in the clause that accesses its module");
                emit (io_skip, int_mode, 0, 0, 0, u)
              ELSE INT v = emit (io_ld, proc_int_mode, depth_to (found), slot, 0, u);
                   emit (io_deproc, int_mode, v, 0, 0, u)
              FI
-           ELIF x = 0 AND foreign_body /= 0 THEN emit (io_skip, int_mode, 0, 0, 0, u)   # (refused by the effects pass: E-EFF-4) #
+           ELIF x = 0 AND foreign_body /= 0 THEN not_refused (u); emit (io_skip, int_mode, 0, 0, 0, u)   # (refused by the effects pass: E-EFF-4) #
            ELSE INT made = emit (io_closure, proc_int_mode, r, 0, 4 * depth_to (home) + 2, u);
                 emit (io_deproc, int_mode, made, 0, 0, u)
            FI
       FI;
 
     COMMENT (M2e) the bounds that modules on the stack hand on (`bexp_first`, above): every actual declarer outside a module's
-      text that reaches a mode declared in its outermost range with a bound that is a routine of its own COMMENT
+      text that reaches a mode declared in its outermost range with a bound that is a routine of its own.  (X200's repair)
+      What applying a mode reaches is the one rule of the modes module (bound_reach): through its declarer and its plain
+      bounds at any depth; before, a routine of a bound reached through a generator of a plain bound was not handed on,
+      and a body that applied the mode elaborated a skip for it (2 for 8).  Each mode once for every applying module: the
+      marks are the module's (w + 1) COMMENT
     IF any_stack THEN
-      [1 : nn] BOOL md_busy; FOR q TO nn DO md_busy[q] := FALSE OD;
+      [1 : nn] INT reach_mark; FOR q TO nn DO reach_mark[q] := 0 OD;
       PROC holds_text = (INT m, INT w) BOOL:   # the text of module m holds what stands in module w (w is m or declared inside it) #
         BEGIN INT x := w; WHILE x /= 0 AND x /= m DO x := (x > UPB outer_module | 0 | outer_module[x]) OD; x = m END;
       PROC add_bexp = (INT m, INT u, INT md) VOID:
@@ -1088,42 +1084,18 @@ DEF
                 n_bexp +:= 1; bexp_unit[n_bexp] := u; bexp_md[n_bexp] := md; bexp_mod[n_bexp] := m
               FI
         END;
-      PROC own_bounds = (INT dn, INT m, INT md) VOID:   # dn: a declarer inside mode declaration md of module m: its routine bounds #
-        IF dn /= 0 THEN
-          INT k = kind OF nodes[dn];
-          IF k = nk_d_row THEN
-            INT ch := first OF nodes[dn];
-            WHILE ch /= 0 DO
-              IF kind OF nodes[ch] = nk_d_bound THEN INT u := first OF nodes[ch]; WHILE u /= 0 DO IF bound_routine[u] THEN add_bexp (m, u, md) FI; u := next OF nodes[u] OD
-              ELSE own_bounds (ch, m, md)
-              FI;
-              ch := next OF nodes[ch]
-            OD
-          ELIF k = nk_d_struct THEN
-            INT f := first OF nodes[dn];
-            WHILE f /= 0 DO own_bounds ((kind OF nodes[f] = nk_d_field | first OF nodes[f] | f), m, md); f := next OF nodes[f] OD
+      FOR q TO nn DO
+        IF kind OF nodes[q] = nk_d_indicant THEN
+          INT mi = mode_of_node[q]; INT md = (mi > 0 | decl OF modes[mi] | 0); INT w = unit_of_node[q];
+          IF (md > 0 | kind OF nodes[md] = nk_mode_decl | FALSE) THEN
+            bound_reach (t, md, reach_mark, w + 1, FALSE, (INT u) VOID:
+              IF bound_routine[u] THEN
+                INT own = bound_owner[u]; INT m = unit_of_node[own];
+                IF (m = 0 | FALSE | stack_unit[m] AND env_of_node[own] = unit_body[m] AND NOT holds_text (m, w)) THEN add_bexp (m, u, own) FI
+              FI)
           FI
-        FI;
-      PROC reach_modes = (INT dn, INT w) VOID:   # dn: a declarer applied in the text of module w; the modes it names, and theirs #
-        IF dn /= 0 THEN
-          INT k = kind OF nodes[dn];
-          IF k = nk_d_indicant THEN
-            INT mi = mode_of_node[dn]; INT md = (mi > 0 | decl OF modes[mi] | 0);
-            IF (md > 0 | kind OF nodes[md] = nk_mode_decl AND NOT md_busy[md] | FALSE) THEN
-              md_busy[md] := TRUE;
-              INT m = unit_of_node[md];
-              IF (m = 0 | FALSE | stack_unit[m] AND env_of_node[md] = unit_body[m] AND NOT holds_text (m, w)) THEN own_bounds (first OF nodes[md], m, md) FI;
-              reach_modes (first OF nodes[md], w);
-              md_busy[md] := FALSE
-            FI
-          ELIF k = nk_d_row THEN
-            INT ch := first OF nodes[dn]; WHILE ch /= 0 DO IF kind OF nodes[ch] /= nk_d_bound THEN reach_modes (ch, w) FI; ch := next OF nodes[ch] OD
-          ELIF k = nk_d_struct THEN
-            INT f := first OF nodes[dn];
-            WHILE f /= 0 DO reach_modes ((kind OF nodes[f] = nk_d_field | first OF nodes[f] | f), w); f := next OF nodes[f] OD
-          FI
-        FI;
-      FOR q TO nn DO IF kind OF nodes[q] = nk_d_indicant THEN reach_modes (q, unit_of_node[q]) FI OD;
+        FI
+      OD;
       IF n_bexp > 0 THEN
         IF proc_int_mode = 0 THEN [1 : 0] INT none; proc_int_mode := intern_proc (t, none, int_mode, FALSE) FI;
         [1 : n_bexp] INT su, sd, sm; INT placed := 0;
@@ -1235,7 +1207,7 @@ DEF
              ELSE NOT inside (kn, an) OR use_of[k] /= 0
              FI
         FI;
-      [1 : nn] BOOL busy; FOR q TO nn DO busy[q] := FALSE OD;
+      [1 : nn] INT mc_mark; FOR q TO nn DO mc_mark[q] := 0 OD;   # (X200) the modes bound_reach has walked for a text: its node #
       FOR tn TO nn DO
         INT ae = (kind OF nodes[tn] = nk_routine_text AND scope_kind_of[tn] = sc_exact | scope_env_of[tn] | 0);
         COMMENT (only a clause on the stack: laid out for the run, the modules of a clause have one age (LB 3.6.2.c), the
@@ -1260,34 +1232,22 @@ DEF
                     IF i > newest THEN newest := i FI
                   FI
             END;
-          PROC bounds_of_mode = (INT dn) VOID:   # dn: a declarer; the bounds of the clause's modules that are routines, through the modes it names #
-            IF dn /= 0 THEN
-              INT k = kind OF nodes[dn];
-              IF k = nk_d_indicant THEN
-                INT mi = mode_of_node[dn]; INT md = (mi > 0 | decl OF modes[mi] | 0);
-                IF (md > 0 | kind OF nodes[md] = nk_mode_decl AND NOT busy[md] | FALSE) THEN
-                  busy[md] := TRUE; INT i = pos (unit_of_node[md]);
-                  IF i /= 0 THEN
-                    INT m = invokes[q + i];
-                    FOR j FROM bexp_first[m] TO bexp_first[m] + bexp_count[m] - 1 DO IF bexp_md[j] = md THEN add (2, bexp_unit[j], i) FI OD
-                  FI;
-                  bounds_of_mode (first OF nodes[md]); busy[md] := FALSE
-                FI
-              ELIF k = nk_d_row THEN
-                INT ch := first OF nodes[dn];
-                WHILE ch /= 0 DO
-                  IF kind OF nodes[ch] /= nk_d_bound THEN bounds_of_mode (ch)
-                  ELSE COMMENT (the review's F2) a bound that is no routine of its own is elaborated where the mode is applied
-                         (RR 4.6.2.a): what it applies of the modules the text applies, and takes along COMMENT
-                       INT b := first OF nodes[ch]; WHILE b /= 0 DO IF NOT bound_routine[b] THEN look (b) FI; b := next OF nodes[b] OD
-                  FI;
-                  ch := next OF nodes[ch]
-                OD
-              ELIF k = nk_d_struct THEN
-                INT f := first OF nodes[dn];
-                WHILE f /= 0 DO bounds_of_mode ((kind OF nodes[f] = nk_d_field | first OF nodes[f] | f)); f := next OF nodes[f] OD
-              FI
-            FI;
+          COMMENT (X200's repair) what applying a mode brings of the clause's modules is the one rule (bound_reach): a routine of a
+            bound that a module of the clause hands on is taken along (kind 2); a bound that is no routine of its own is
+            elaborated where the mode is applied (RR 4.6.2.a: the review's F2), and what it applies of the modules is taken
+            along (look), the modes it names being bound_reach's to follow.  Each mode once for the text COMMENT
+          BOOL in_reached := FALSE;
+          PROC bounds_of_mode = (INT dn) VOID:   # dn: a mode indication #
+            BEGIN INT mi = mode_of_node[dn]; INT md = (mi > 0 | decl OF modes[mi] | 0);
+                  IF (md > 0 | kind OF nodes[md] = nk_mode_decl | FALSE) THEN
+                    bound_reach (t, md, mc_mark, tn, FALSE, (INT u) VOID:
+                      IF bound_routine[u] THEN
+                        INT i = pos (unit_of_node[bound_owner[u]]);
+                        IF i /= 0 THEN IF bexp_index (invokes[q + i], u) /= 0 THEN add (2, u, i) FI FI
+                      ELSE BOOL was = in_reached; in_reached := TRUE; look (u); in_reached := was
+                      FI)
+                  FI
+            END;
           PROC look = (INT x) VOID:
             BEGIN INT k = kind OF nodes[x];
                   INT d = (k = nk_identifier OR k = nk_jump | binding[x] |: operator_of[x] > 0 | operator_of[x] | 0);
@@ -1308,7 +1268,7 @@ DEF
                         IF mod_decl[mw] /= 0 THEN INT ip = pos (module_of_decl (mod_decl[mw])); IF ip /= 0 THEN add (1, mod_decl[mw], ip) FI FI
                       OD
                     FI
-                  ELIF k = nk_d_indicant THEN bounds_of_mode (x)
+                  ELIF k = nk_d_indicant AND NOT in_reached THEN bounds_of_mode (x)
                   FI;
                   INT ch := first OF nodes[x]; WHILE ch /= 0 DO look (ch); ch := next OF nodes[ch] OD
             END;
@@ -2199,7 +2159,7 @@ DEF
                   IF mr /= 0 THEN VOID (emit (io_st, 0, 0, slot_of_decl[di], emit (io_closure, stack_mode (decl_module[di]), mr, 0, 2, d), d)) FI
                 FI
               ELIF k = nk_mode_decl THEN
-                bound_thunks (first OF nodes[d], d);   # (X42) the routines of its bounds are made with the declaration, whoever applies the mode first #
+                bound_thunks (d);   # (X42) the routines of its bounds are made with the declaration, whoever applies the mode first #
                 IF elab_slot_md[d] /= 0 THEN VOID (emit (io_st, 0, 0, elab_slot_md[d], lower_true (d), d)) FI   # (X153) #
               ELIF k = nk_prio_decl THEN SKIP
               FI;

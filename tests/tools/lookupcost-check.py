@@ -14,10 +14,14 @@ costs is its time less that of a program of one line (the standard prelude, whic
 times the text must cost less than RATIO (8) times the smaller one, and a little (SLACK, 0.2 s).  A scan of every
 entry grows with the square of the text (sixteen times), a chain with the text (four).  The build before X173 is
 beyond the bound in every shape (its figures are in the slice's commit message).  (X188) The shape "ranges" is the
-pass of the effects too (it reads the parser's routine_bounds): blocks that declare the same spellings, the first form of
+pass of the effects too (it reads the routine bounds of the modes module's bound_facts): blocks that declare the same spellings, the first form of
 X188f's rule walked every declaration of a spelling for every lookup.  (X186) One shape is the effects
 pass's (pa68effects): the walk of D80's candidates along a chain of texts, once for every candidate until the review
-of X186c (a bound of the walk made once is the remedy).  The texts are written into a
+of X186c (a bound of the walk made once is the remedy).  (X200's review) Three shapes are the walk of what applying a mode
+brings (bound_reach): a chain of modes whose plain bounds generate the one before (the scope pass), and levels of modes
+that generate the level below three times, applied in a body (the effects pass) and in a routine text (the scope pass):
+the first form of X200 was quadratic on the chain and exponential on the levels; and levels of two modes that generate
+both modes below (a walk without its marks goes through 2 to the n paths).  The texts are written into a
 directory of the check's own; a run that ends with a diagnostic fails.  Each shape is measured in ROUNDS rounds (five):
 the program of one line, the small text and the large one in turn, each time the least of two runs, the differences
 formed within the round, and the bound applied to the medians of the differences over the rounds (X180: a baseline
@@ -72,9 +76,33 @@ def chains(n):      # (X186) the effects pass's walk of D80's candidates: an ide
     return "BEGIN\n" + "\n".join(lines) + "\nprint ((whole (p%d, 0), newline))\nEND\n" % n
 
 def ranges(n):      # (X188) many blocks that declare the same spellings, each bound naming its own mode in a branch never
-                    # taken: routine_bounds looked a mode up among every declaration of its spelling, in every range
+                    # taken: the first form of routine_bounds (now bound_facts) looked a mode up among every declaration of its spelling, in every range
     blocks = ["BEGIN MODE A = [1 : (FALSE | UPB HEAP A | %d)] INT; A a; total +:= UPB a END;" % (k % 7 + 1) for k in range(n)]
     return "BEGIN\nINT total := 0;\n" + "\n".join(blocks) + "\nprint ((whole (total, 0), newline))\nEND\n"
+
+def mode_chain(n):  # (X200's review) a chain of modes, each plain bound generating the mode before, the last applied in a
+                    # body: what applying a mode brings is walked once an application (bound_reach, the modes module); the
+                    # first form of X200 walked the rest of the chain at every generator of a bound in the scope pass
+    lines = ["MODE M0X = [1 : c] INT;"] + ["MODE M%dX = [1 : UPB HEAP M%dX + 1] INT;" % (k, k - 1) for k in range(1, n)]
+    return ("BEGIN\nPROC holder = (INT c) INT:\nBEGIN\n" + "\n".join(lines)
+            + "\n[] INT r = DPAR FOR i TO 3 DO M%dX x; UPB x OD;\nr[3]\nEND;\nprint ((whole (holder (2), 0), newline))\nEND\n" % (n - 1))
+
+def mode_fan(n, body):   # (X200's review) n levels of modes, each plain bound generating the mode below three times: a walk
+                         # without marks went through every path (3 to the n); applied in a body (the effects pass) or in a
+                         # routine text (the scope pass)
+    lines = ["MODE M0X = [1 : c] INT;"] + ["MODE M%dX = [1 : UPB HEAP M%dX + UPB HEAP M%dX + UPB HEAP M%dX] INT;" % (k, k - 1, k - 1, k - 1) for k in range(1, n)]
+    use = ("[] INT r = DPAR FOR i TO 3 DO M%dX x; UPB x OD;\nr[3]" % (n - 1)) if body else ("PROC f = INT: (M%dX x; UPB x);\nf" % (n - 1))
+    return "BEGIN\nPROC holder = (INT c) INT:\nBEGIN\n" + "\n".join(lines) + "\n" + use + "\nEND;\nprint ((whole (holder (1), 0), newline))\nEND\n"
+
+def mode_diamond(n, body):   # (X200's repair) n levels of two modes, each plain bound generating both modes of the level below:
+                             # 2 to the n paths through the graph of what applying a mode names; the marks of bound_reach visit
+                             # each mode once a walk (the fan above names one mode three times from one bound, one edge)
+    lines = ["MODE A0X = [1 : c] INT;", "MODE B0X = [1 : c] INT;"]
+    for k in range(1, n):
+        lines.append("MODE A%dX = [1 : UPB HEAP A%dX + UPB HEAP B%dX] INT;" % (k, k - 1, k - 1))
+        lines.append("MODE B%dX = [1 : UPB HEAP B%dX + UPB HEAP A%dX] INT;" % (k, k - 1, k - 1))
+    use = ("[] INT r = DPAR FOR i TO 3 DO A%dX x; UPB x OD;\nr[3]" % (n - 1)) if body else ("PROC f = INT: (A%dX x; UPB x);\nf" % (n - 1))
+    return "BEGIN\nPROC holder = (INT c) INT:\nBEGIN\n" + "\n".join(lines) + "\n" + use + "\nEND;\nprint ((whole (holder (1), 0), newline))\nEND\n"
 
 def firsts(n):      # routine modes whose first parameter is one mode: the interning behind the mode pass keys every child
     decls = ["PROC p%d = (INT i, STRUCT (INT a%d, REAL b) s) INT: a%d OF s + i;" % (k, k, k) for k in range(n)]
@@ -85,7 +113,11 @@ def firsts(n):      # routine modes whose first parameter is one mode: the inter
 SHAPES = [("indicants", indicants, SMALL), ("carriers", carriers, SMALL), ("modes", modes, SMALL),
           ("interning", interning, SMALL), ("identifiers", identifiers, 4 * SMALL),
           ("siblings", siblings, SMALL), ("routines", routines, SMALL), ("firsts", firsts, SMALL),
-          ("chains", chains, SMALL, "pa68effects"), ("ranges", ranges, RANGES, "pa68effects")]
+          ("chains", chains, SMALL, "pa68effects"), ("ranges", ranges, RANGES, "pa68effects"),
+          ("mode_chain", mode_chain, 2000, "pa68scope"), ("mode_fan_body", lambda n: mode_fan (n, True), 4, "pa68effects"),
+          ("mode_fan_text", lambda n: mode_fan (n, False), 4, "pa68scope"),
+          ("mode_diamond_body", lambda n: mode_diamond (n, True), 6, "pa68effects"),
+          ("mode_diamond_text", lambda n: mode_diamond (n, False), 6, "pa68scope")]
 
 ROUNDS = 5
 

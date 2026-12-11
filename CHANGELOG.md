@@ -7,7 +7,19 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-11
 
-- **X203a**: the runtime takes a fault for the end of a stack only in the guard of the stack in use: the main thread's,
+- **X200**: what applying a mode as an actual declarer brings is one rule in one place, `bound_facts` and `bound_reach`
+  of the modes module, beside the mode table (it needs the mode pass's identification): every bound, in every
+  dimension, field and flexible row, and through the generators of its plain bounds, their declarers' bounds and
+  fields, the modes named there, at any depth (RR 4.6.2.a, 5.2.3.2). The rule of the bounds that are routines of their
+  own (X42, X188; `routine_bounds` of the parser before) is made there too, and the scope pass, the effects pass, the
+  lowering and the interface writer read it instead of walks of their own, each of which held a part. A variable of the
+  creator that such a bound assigns, reads or hands on is `E-EFF-1` (`E-PURE-1` in a pure text) at the body's own
+  application, with both modes named; a value it applies is the body's capture; a routine text over it needs the
+  environ it applies; a module on the stack hands on the routines of bounds reached so. Before, a unit of a `DPAR`
+  that applied a mode whose plain bound generated a mode whose bound assigned a variable of the creator raced (12057
+  of 20000 increments at four workers), a value read there failed to compile (`E-IR-4`), and a body elaborated a skip
+  for a routine of a bound that its module did not hand on (2 for 8; `E-IR-9` now, where nothing was refused).
+- **X203a** `28bf8cc`: the runtime takes a fault for the end of a stack only in the guard of the stack in use: the main thread's,
   asked of the system when the runtime starts (the gap of the kernel on either side of the end its limit gives it), a
   worker's, asked when it starts, a constituent's fiber; a fault anywhere else, a protected page just above a stack
   among them, is the system's (before, any fault up to a mebibyte above the stack pointer was the end). Where the main

@@ -1,0 +1,15 @@
+COMMENT the bounds of a mode applied in a body, through the generators of plain bounds (X200): what the second and the third
+  level apply of the routine around is a capture of the body (C1 value), as at the first level COMMENT
+BEGIN
+  PROC holder = (INT c) INT:
+    BEGIN MODE N = [1 : c] INT;
+          MODE M = [1 : UPB HEAP N] INT;
+          MODE L = [1 : UPB HEAP M] INT;
+          [] INT a = DPAR (BEGIN N x; UPB x END, BEGIN M y; UPB y END);
+          [] INT b = DPAR FOR i TO 2 DO L z; UPB z + i OD;
+          FUT INT f = ASYNC BEGIN M w; UPB w END;
+          PURE PROC p = INT: BEGIN L v; UPB v END;
+          a[1] + a[2] + b[2] + AWAIT f + p
+    END;
+  print ((whole (holder (2), 0), newline))
+END

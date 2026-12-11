@@ -101,8 +101,7 @@ decision D105).
 ### What else Beta 1 needs
 
 - No soundness defect of the deterministic extensions known, confirmed by an independent review of the front end's
-  rules (not begun). Known: a unit of a `DPAR` that applies a mode whose plain bound generates a mode whose bound
-  assigns a variable of the creator races, because `E-EFF-1` is not given through the bounds of modes.
+  rules (not begun).
 - The diagnostic codes frozen (`doc/diagnostics.md`; not yet).
 - Fourteen clean nights in a row of the nightly matrix (it runs behind each day's landings, D82).
 

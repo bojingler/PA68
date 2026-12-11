@@ -214,13 +214,20 @@ DEF
               IF kind OF decls[d] = dk_label THEN
                 error (n, "E-CAP-3", "jump to label " + decl_name (d) + " declared outside " + body_name (b0))
               ELIF bk = body_pure THEN
-                IF k = mk_ref THEN error (n, "E-PURE-1", "free identifier " + decl_name (d) + " of mode " + sp (dm) + " applied in a pure routine text")
+                IF k = mk_ref AND foreign_at /= 0 AND foreign_md /= foreign_applied THEN   # (X200) a bound of a mode that the applied one brings #
+                  error (foreign_at, "E-PURE-1", "the variable " + decl_name (d) + " is applied in a bound of the mode " + symbols[sym OF nodes[foreign_md]]
+                         + ", which the mode " + symbols[sym OF nodes[foreign_applied]] + " applied here elaborates, inside a pure routine text")
+                ELIF k = mk_ref THEN error (n, "E-PURE-1", "free identifier " + decl_name (d) + " of mode " + sp (dm) + " applied in a pure routine text")
                 ELIF k = mk_proc AND NOT is_pure (dm) THEN error (n, "E-CAP-1", "free identifier " + decl_name (d) + " is an unqualified routine")
                 ELIF NOT shareable_mode (dm) THEN error (n, "E-CAP-1", "free identifier " + decl_name (d) + " of mode " + sp (dm) + " is not a shareable value")
                 ELSE rule := cap_value
                 FI
               ELIF k = mk_ref THEN
-                IF foreign_at /= 0 THEN
+                IF foreign_at /= 0 AND foreign_md /= foreign_applied THEN   # (X200) a bound of a mode that the applied one brings: both named #
+                  error (foreign_at, "E-EFF-1", "the variable " + decl_name (d) + " is applied in a bound of the mode " + symbols[sym OF nodes[foreign_md]]
+                         + ", which the mode " + symbols[sym OF nodes[foreign_applied]] + " applied here elaborates; both are declared outside " + body_name (body_top)
+                         + " and elaborated inside it, where the variable would be a value (rule C2): declare the modes inside, or give the bounds values")
+                ELIF foreign_at /= 0 THEN
                   error (foreign_at, "E-EFF-1", "the variable " + decl_name (d) + " is applied in a bound of a mode that is declared outside " + body_name (body_top)
                          + " and elaborated inside it, where it would be a value (rule C2): declare the mode inside, or give the bound a value")
                 ELIF shareable_mode (referent (dm)) THEN rule := cap_deref
@@ -466,11 +473,11 @@ DEF
       routine text or a clause that makes a body of its own is refused: the mode can be declared inside COMMENT
     [1 : nn] BOOL mode_busy; FOR q TO nn DO mode_busy[q] := FALSE OD;   # mode declarations whose bounds are being walked #
     COMMENT a bound that is a routine of its own over the environ of the mode declaration (it declares, loops or holds a
-      routine text: `routine_bounds`, X42) is not text a body can elaborate over its captures.  (M2e) Where every body
+      routine text: bound_facts of the modes module, X42) is not text a body can elaborate over its captures.  (M2e) Where every body
       between the mode declaration and the application is a unit of a DPAR or the body of a DPAR FOR, whose creator waits
       for it, the body calls that routine over the creator's frame (lower.a68, `bound_value`): the bound's text is walked
       under the body's rules, what it declares being its own.  Elsewhere (an ASYNC body, a pure routine text) refused COMMENT
-    [] BOOL bound_routine = routine_bounds (nodes);
+    bound_facts (t, nodes); [] BOOL bound_routine = bf_routine OF t; [] INT bound_owner = bf_owner OF t;   # (X200: the one rule, the modes module) #
     PROC unwaited_between = (INT md) INT:   # a body around the walk that the mode declaration md lies outside of and is not waited for, 0: none #
       BEGIN INT found := 0;
             FOR i FROM nbodies BY -1 TO 1 WHILE NOT inside (body_stack[i], md) DO
@@ -478,41 +485,25 @@ DEF
             OD;
             found
       END;
-    INT foreign_md := 0;   # the mode declaration whose bounds `foreign_bounds` walks #
-    PROC foreign_bounds = (INT dn) VOID:   # dn: a declarer outside the body; its bounds, and those of the modes it names #
-      IF dn /= 0 THEN
-        INT k = kind OF nodes[dn];
-        IF k = nk_d_row THEN
-          INT ch := first OF nodes[dn];
-          WHILE ch /= 0 DO
-            IF kind OF nodes[ch] = nk_d_bound THEN
-              INT u := first OF nodes[ch];
-              WHILE u /= 0 DO
-                IF kind OF nodes[u] = nk_omitted THEN SKIP
-                ELIF NOT bound_routine[u] THEN walk (u)
-                ELIF (foreign_md = 0 OR foreign_unit /= 0 | FALSE | unwaited_between (foreign_md) = 0) THEN
-                  foreign_unit := u; walk (u); foreign_unit := 0   # (M2e) called over the creator's frame #
-                ELSE INT b = (foreign_md = 0 OR foreign_unit /= 0 | body_top | unwaited_between (foreign_md));
-                     error (foreign_at, "E-EFF-4", "a bound of a mode declared outside " + body_name (b)
-                            + " is elaborated inside it, and it declares, loops, generates locally, holds a routine text or applies its own mode again: declare the mode inside, or name the value of the bound before the mode declaration")
-                FI;
-                u := next OF nodes[u]
-              OD
-            ELSE foreign_bounds (ch)
-            FI;
-            ch := next OF nodes[ch]
-          OD
-        ELIF k = nk_d_struct THEN
-          INT f := first OF nodes[dn];
-          WHILE f /= 0 DO foreign_bounds ((kind OF nodes[f] = nk_d_field | first OF nodes[f] | f)); f := next OF nodes[f] OD
-        ELIF k = nk_d_indicant THEN
-          INT m = (mode_of_node OF t)[dn]; INT md = (m > 0 | decl OF modes[m] | 0);
-          IF (md > 0 | kind OF nodes[md] = nk_mode_decl AND NOT mode_busy[md] | FALSE) THEN
-            INT saved = foreign_md; foreign_md := md;
-            mode_busy[md] := TRUE; foreign_bounds (first OF nodes[md]); mode_busy[md] := FALSE;
-            foreign_md := saved
-          FI
-        FI
+    INT foreign_md := 0;   # the mode declaration whose bound the walk is in #
+    INT foreign_applied := 0;   # (X200) the mode declaration applied at foreign_at, whose application brings that bound #
+    COMMENT (X200's repair) what applying a mode declared outside the body brings is the one rule of the modes module
+      (bound_reach): its bounds and, through its declarer and its plain bounds, those of the modes named there, at any
+      depth (a generator in the bound of a generator's declarer, a field, a flexible row, every dimension).  A walk
+      inside the text of a routine of a bound (M2e) has marks of its own: it is the only walk inside a walk (a routine
+      reached there is refused, below) COMMENT
+    [1 : nn] INT reach_mark, reach_mark_inner; FOR q TO nn DO reach_mark[q] := reach_mark_inner[q] := 0 OD; INT reach_stamp := 0;
+    PROC foreign_bound = (INT u) VOID:   # u: a bound that applying a mode declared outside the body brings #
+      IF kind OF nodes[u] /= nk_omitted THEN
+        INT saved = foreign_md; foreign_md := bound_owner[u];
+        IF NOT bound_routine[u] THEN walk (u)
+        ELIF (foreign_unit /= 0 | FALSE | unwaited_between (foreign_md) = 0) THEN
+          foreign_unit := u; walk (u); foreign_unit := 0   # (M2e) called over the creator's frame #
+        ELSE INT b = (foreign_unit /= 0 | body_top | unwaited_between (foreign_md));
+             error (foreign_at, "E-EFF-4", "a bound of a mode declared outside " + body_name (b)
+                    + " is elaborated inside it, and it declares, loops, generates locally, holds a routine text or applies its own mode again: declare the mode inside, or name the value of the bound before the mode declaration")
+        FI;
+        foreign_md := saved
       FI;
     COMMENT an actual declarer inside a body: the mode indications in it that stand for modes declared outside the body.
       A mode declared inside the body may itself name one of the outside (`MODE Mine = Row`): its declarer is looked
@@ -525,7 +516,12 @@ DEF
         IF k = nk_d_indicant THEN
           INT m = (mode_of_node OF t)[dn]; INT md = (m > 0 | decl OF modes[m] | 0);
           IF (md > 0 | kind OF nodes[md] /= nk_mode_decl | TRUE) THEN SKIP
-          ELIF NOT inside (body_top, md) THEN INT saved_at = foreign_at; foreign_at := dn; foreign_bounds (dn); foreign_at := saved_at
+          ELIF NOT inside (body_top, md) THEN
+            # (X200) the position and the mode named are those of the body's own application, also inside the text of a routine of a bound #
+            INT saved_at = foreign_at, saved_applied = foreign_applied;
+            IF foreign_at = 0 THEN foreign_at := dn; foreign_applied := md FI;
+            bound_reach (t, md, (foreign_unit = 0 | reach_mark | reach_mark_inner), reach_stamp +:= 1, FALSE, foreign_bound);
+            foreign_at := saved_at; foreign_applied := saved_applied
           ELIF NOT mode_busy[md] THEN mode_busy[md] := TRUE; actual_declarer (first OF nodes[md]); mode_busy[md] := FALSE
           FI
         ELIF k = nk_d_row THEN
@@ -851,26 +847,10 @@ DEF
       behind the identifiers' (ndecls + k); its applications are the mode indications of actual declarers.  A bound is
       looked for through rows and structures, not through other mode indications (X186: an application through another
       mode's declarer is an application of the mode, in that mode's text) COMMENT
-    [] BOOL bound_is_routine = routine_bounds (nodes);
-    PROC routine_bound_in = (INT dn) BOOL:
-      IF dn = 0 THEN FALSE
-      ELIF kind OF nodes[dn] = nk_d_row THEN
-        BOOL any := FALSE; INT ch := first OF nodes[dn];
-        WHILE ch /= 0 DO
-          IF kind OF nodes[ch] = nk_d_bound THEN INT u := first OF nodes[ch]; WHILE u /= 0 DO IF bound_is_routine[u] THEN any := TRUE FI; u := next OF nodes[u] OD
-          ELIF routine_bound_in (ch) THEN any := TRUE
-          FI;
-          ch := next OF nodes[ch]
-        OD;
-        any
-      ELIF kind OF nodes[dn] = nk_d_struct THEN
-        BOOL any := FALSE; INT f := first OF nodes[dn];
-        WHILE f /= 0 DO IF routine_bound_in ((kind OF nodes[f] = nk_d_field | first OF nodes[f] | f)) THEN any := TRUE FI; f := next OF nodes[f] OD;
-        any
-      ELSE FALSE
-      FI;
+    PROC routine_bound_in = (INT md) BOOL:   # (X200: its own bounds, the one rule's) #
+      BEGIN BOOL any := FALSE; bound_units (t, md, (INT u) VOID: (bound_routine[u] | any := TRUE)); any END;
     [1 : nn] INT pseudo_of_md; FOR q TO nn DO pseudo_of_md[q] := 0 OD;
-    INT nmd := 0; FOR q TO nn DO IF kind OF nodes[q] = nk_mode_decl THEN IF routine_bound_in (first OF nodes[q]) THEN pseudo_of_md[q] := ndecls + (nmd +:= 1) FI FI OD;
+    INT nmd := 0; FOR q TO nn DO IF kind OF nodes[q] = nk_mode_decl THEN IF routine_bound_in (q) THEN pseudo_of_md[q] := ndecls + (nmd +:= 1) FI FI OD;
     [1 : nmd + 1] INT md_of_pseudo; FOR q TO nn DO IF pseudo_of_md[q] > 0 THEN md_of_pseudo[pseudo_of_md[q] - ndecls] := q FI OD;
     INT nall = ndecls + nmd;
     PROC early_node = (INT d) INT: (d > ndecls | md_of_pseudo[d - ndecls] | decl_node_of (d));   # the declaration's node #

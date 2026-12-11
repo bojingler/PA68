@@ -1,0 +1,13 @@
+COMMENT fail_scope_bounds_generated - (X200) a routine text that applies M, whose plain bound generates N, whose bound applies
+  c of the routine around, needs that routine's environ, as a text that applies N does: yielding it out of the routine is
+  a scope failure (W-scope where the compiler sees it).  The scope pass did not follow the generator, took the text for
+  primal, and the lowering found a routine reaching a declaration outside its necessary environ (E-IR-4) COMMENT
+BEGIN
+  PROC outer = (INT c) PROC INT:
+    BEGIN MODE N = [1 : c] INT; MODE M = [1 : UPB HEAP N] INT;
+          PROC r = INT: (M x; UPB x);
+          r
+    END;
+  PROC INT f = outer (5);
+  print ((whole (f, 0), newline))
+END

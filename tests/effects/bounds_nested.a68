@@ -1,0 +1,12 @@
+COMMENT bounds_nested - (X200, the review's F1) a value applied in a bound reached through a generator in the declarer of
+  a generator, or through a field, is the body's capture (C1), as at the first level COMMENT
+BEGIN
+  INT c = 3;
+  MODE N = [1 : c] INT;
+  MODE A = [1 : UPB HEAP [1 : UPB HEAP N] INT] INT;
+  MODE B = [1 : UPB f OF HEAP STRUCT ([1 : UPB HEAP N] INT f)] INT;
+  [] INT a = DPAR FOR i TO 2 DO A x; UPB x OD;
+  [] INT b = DPAR (BEGIN B x; UPB x END, 0);
+  FUT INT g = ASYNC (A x; UPB x);
+  print ((whole (a[1] + b[1] + AWAIT g, 0), newline))
+END

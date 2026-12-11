@@ -38,6 +38,12 @@ DEF
                                FLEX [1 : 0] INT fa_next, INT fa_done,  # per mode: the next of its chain; how many modes are in a chain #
                                INT fa_level,                    # 0 while the mode pass runs, 1 behind it: what the key of a chain holds #
                                FLEX [1 : 0] DIAGNOSTIC diags, INT nd,
+                               FLEX [1 : 0] BOOL bf_routine,    # (X200) per node: a bound of a mode declaration that is a routine of its own (bound_facts) #
+                               FLEX [1 : 0] INT bf_owner,       # per node: the mode declaration whose declarer has the bound, 0 for any other node #
+                               FLEX [1 : 0] INT bf_unit_first, FLEX [1 : 0] INT bf_unit_count, FLEX [1 : 0] INT bf_units,   # per mode declaration: its own bounds #
+                               FLEX [1 : 0] INT bf_edge_first, FLEX [1 : 0] INT bf_edge_count,   # per mode declaration: what elaborating its declarer names #
+                               FLEX [1 : 0] INT bf_edges, FLEX [1 : 0] INT bf_via,   # each: the mode declaration, and the own bound it is named through (0: none) #
+                               INT bf_n, INT bf_made,
                                INT error_mode, INT int_mode, INT real_mode, INT bool_mode, INT char_mode,
                                INT bits_mode, INT bytes_mode, INT void_mode, INT format_mode, INT file_mode,
                                INT channel_mode, INT string_mode, INT compl_mode, INT sema_mode);
@@ -515,6 +521,10 @@ DEF
 
     ModeTable t = HEAP ModeStore;
     nm OF t := 0; nk OF t := 0; fa_done OF t := 0; fa_level OF t := 0; nd OF t := 0;
+    BEGIN [1 : 0] INT none; [1 : 0] BOOL nothing;   # (X200) made by bound_facts, once a compilation #
+          bf_routine OF t := nothing; bf_owner OF t := bf_unit_first OF t := bf_unit_count OF t := bf_units OF t := none;
+          bf_edge_first OF t := bf_edge_count OF t := bf_edges OF t := bf_via OF t := none; bf_n OF t := 0; bf_made OF t := 0
+    END;
     error_mode OF t := 1; int_mode OF t := 2; real_mode OF t := 3; bool_mode OF t := 4; char_mode OF t := 5;
     bits_mode OF t := 6; bytes_mode OF t := 7; void_mode OF t := 8; format_mode OF t := 9; file_mode OF t := 10;
     channel_mode OF t := 11; string_mode OF t := 12; compl_mode OF t := 13; sema_mode OF t := 15;
@@ -1100,6 +1110,157 @@ DEF
   PUB PROC spell = (ModeTable t, [] STRING symbols, INT mode) STRING: spell_with (t, (INT k) STRING: symbols[k], mode);
   # for a caller in a loop: the symbols by name, no copy of the row at any call #
   PUB PROC spell_named = (ModeTable t, REF [] STRING symbols, INT mode) STRING: spell_with (t, (INT k) STRING: symbols[k], mode);
+
+  COMMENT (X42, X188, X200) The bounds of mode declarations, the one rule of what elaborating a mode's actual declarer
+    brings, for every pass that asks: the scope pass (what a text that applies a mode depends on, what a module on the
+    stack hands on), the effects pass (what a body elaborates of a mode declared outside it), the lowering (which
+    routines of bounds a module on the stack hands on, what a text over an access clause takes) and the interface
+    writer.  A mode indication applied as an actual declarer elaborates the declarer of its declaration in an environ
+    established around that of the declaration, like a call (RR 4.6.2.a, c): every bound of it (every dimension, a
+    flexible row's, a field's), and in a bound the declarers its generators elaborate, with their own bounds and their
+    fields (RR 5.2.3.2), and the modes all of these name, and so on.  bound_facts makes once a compilation, in the mode
+    table, (1) for every mode declaration its own bounds and the mode declarations that elaborating its declarer names,
+    as the mode pass identified them, each with the own bound it is named through (0: an actual position of the
+    declarer itself), one walk (in_actual, in_bound) for every bound; and (2) for every bound whether it is a routine
+    of its own.  It is one where it declares, loops, has a label, or holds a routine text, a format text, a clause of
+    tasks or a local generator (X42: a name generated there is local to the environ of the bound, not to the one that
+    applies the mode; the test set's scop06 assigns one to a variable outside, which is a failure), and where what it
+    names leads back to its own mode declaration (X188: applying the mode applies it again, and the recursion is the
+    run's; a plain bound, lowered in place, would be lowered inside itself without end): the declarations and what
+    they name are a graph, its strongly connected parts found once (Tarjan), over the names through the declarer and
+    through the bounds that need no frame (a routine already is called where its mode is applied).  A bound that is no
+    routine (a plain bound) is elaborated in place by whoever applies the mode, a routine is called there.  bound_reach
+    follows what applying a mode brings: its own bounds and, through its declarer and its plain bounds, the modes named
+    there, each mode once a walk (marks the caller keeps, so that a walk costs what it reaches and a caller may keep a
+    mark over several walks).  It lives with the mode table: it needs the identification of the mode pass, and every
+    pass that asks comes behind that pass (until X200's review five walks of the passes held a part of the rule each,
+    and disagreed: a generator inside the declarer of a generator was followed by one of them) COMMENT
+  PUB PROC bound_facts = (ModeTable t, [] Node nodes) VOID:
+    IF bf_made OF t = 0 THEN
+      INT nn = UPB nodes;
+      [1 : nn] INT parent; FOR q TO nn DO parent[q] := 0 OD;
+      FOR q TO nn DO INT ch := first OF nodes[q]; WHILE ch /= 0 DO parent[ch] := q; ch := next OF nodes[ch] OD OD;
+      # a mode declaration of the graph: one the parser placed in a declaration group (X188a: a refused one stands in none) #
+      PROC in_graph = (INT q) BOOL: (q < 1 OR q > nn | FALSE |: kind OF nodes[q] /= nk_mode_decl | FALSE |: sym OF nodes[q] < 1 | FALSE | parent[q] /= 0);
+      PROC declaration = (INT x) INT:   # the mode declaration of the graph that the mode indication x names, 0: none #
+        BEGIN INT m = (mode_of_node OF t)[x]; INT md = (m < 1 OR m > nm OF t | 0 | decl OF (modes OF t)[m]); (in_graph (md) | md | 0) END;
+      [1 : nn] BOOL routine, framed; [1 : nn] INT owner, unit_first, unit_count, edge_first, edge_count, named_stamp;
+      FOR q TO nn DO routine[q] := framed[q] := FALSE; owner[q] := unit_first[q] := unit_count[q] := edge_first[q] := edge_count[q] := named_stamp[q] := 0 OD;
+      INT ucap := 64, nunits := 0, ecap := 64, nedges := 0;   # (the room in an INT: UPB of a name copies the row at the bootstrap stage) #
+      REF [] INT units := HEAP [1 : ucap] INT, edges := HEAP [1 : ecap] INT, via := HEAP [1 : ecap] INT;
+      PROC add_unit = (INT u) VOID:
+        BEGIN IF nunits = ucap THEN ucap *:= 2; REF [] INT more = HEAP [1 : ucap] INT; FOR i TO nunits DO more[i] := units[i] OD; units := more FI;
+              units[nunits +:= 1] := u
+        END;
+      INT cur_via := 0, stamp := 0;   # the own bound being walked (0: the declarer itself); one stamp a walk #
+      PROC name = (INT x) VOID:   # x: a mode indication in an actual position #
+        BEGIN INT md = declaration (x);
+              IF (md = 0 | FALSE | named_stamp[md] /= stamp) THEN
+                named_stamp[md] := stamp;
+                IF nedges = ecap THEN
+                  ecap *:= 2; REF [] INT e2 = HEAP [1 : ecap] INT, v2 = HEAP [1 : ecap] INT;
+                  FOR i TO nedges DO e2[i] := edges[i]; v2[i] := via[i] OD; edges := e2; via := v2
+                FI;
+                nedges +:= 1; edges[nedges] := md; via[nedges] := cur_via
+              FI
+        END;
+      PROC in_actual = (INT n, BOOL own) VOID:   # an actual declarer: what elaborating it elaborates; own: the mode declaration's own (its bounds are its own) #
+        IF n /= 0 THEN
+          INT k = kind OF nodes[n];
+          IF k = nk_d_indicant THEN name (n)
+          ELIF k = nk_d_row THEN
+            INT ch := first OF nodes[n];
+            WHILE ch /= 0 DO
+              IF kind OF nodes[ch] = nk_d_bound THEN
+                INT b := first OF nodes[ch];
+                WHILE b /= 0 DO (own | (kind OF nodes[b] /= nk_omitted | add_unit (b)) | in_bound (b)); b := next OF nodes[b] OD
+              ELSE in_actual (ch, own)
+              FI;
+              ch := next OF nodes[ch]
+            OD
+          ELIF k = nk_d_struct THEN
+            INT f := first OF nodes[n]; WHILE f /= 0 DO in_actual ((kind OF nodes[f] = nk_d_field | first OF nodes[f] | f), own); f := next OF nodes[f] OD
+          FI   # (REF, PROC, UNION, FUT: formal positions, no bound) #
+        FI;
+      PROC in_bound = (INT n) VOID:   # a bound: the generators in it, wherever they stand (a cast's declarer, the only other one there, is formal) #
+        IF n /= 0 THEN
+          IF kind OF nodes[n] = nk_generator THEN in_actual (first OF nodes[n], FALSE)
+          ELSE INT ch := first OF nodes[n]; WHILE ch /= 0 DO in_bound (ch); ch := next OF nodes[ch] OD
+          FI
+        FI;
+      PROC needs_frame = (INT u) BOOL:
+        IF u = 0 THEN FALSE
+        ELSE INT k = kind OF nodes[u];
+             IF k = nk_identity_decl OR k = nk_variable_decl OR k = nk_op_decl OR k = nk_mode_decl OR k = nk_loop OR k = nk_conf_alt OR k = nk_label
+                OR k = nk_routine_text OR k = nk_async OR k = nk_format OR k = nk_fmt_unit OR (k = nk_collateral | aux OF nodes[u] /= coll_plain | FALSE)
+                OR (k = nk_generator | aux OF nodes[u] = gen_loc | FALSE) THEN TRUE
+             ELSE BOOL found := FALSE; INT ch := first OF nodes[u];
+                  WHILE ch /= 0 AND NOT found DO found := needs_frame (ch); ch := next OF nodes[ch] OD;
+                  found
+             FI
+        FI;
+      FOR q TO nn DO
+        IF kind OF nodes[q] = nk_mode_decl THEN   # (a refused declaration has its bounds too, and names nothing of the graph) #
+          unit_first[q] := nunits + 1; edge_first[q] := nedges + 1;
+          cur_via := 0; stamp +:= 1; in_actual (first OF nodes[q], TRUE);
+          unit_count[q] := nunits + 1 - unit_first[q];
+          FOR i FROM unit_first[q] TO unit_first[q] + unit_count[q] - 1 DO
+            INT u = units[i]; owner[u] := q; framed[u] := needs_frame (u); cur_via := u; stamp +:= 1; in_bound (u)
+          OD;
+          edge_count[q] := nedges + 1 - edge_first[q]
+        FI
+      OD;
+      # the strongly connected parts (Tarjan), over the names through the declarer and through bounds that need no frame #
+      [1 : nn] INT index, low, part; [1 : nn] BOOL held; FOR q TO nn DO index[q] := low[q] := part[q] := 0; held[q] := FALSE OD;
+      [1 : nn] INT pending; INT npending := 0, counter := 0, nparts := 0;
+      PROC strong = (INT v) VOID:
+        BEGIN counter +:= 1; index[v] := low[v] := counter; pending[npending +:= 1] := v; held[v] := TRUE;
+              FOR e FROM edge_first[v] TO edge_first[v] + edge_count[v] - 1 DO
+                IF (via[e] = 0 | TRUE | NOT framed[via[e]]) THEN
+                  INT w = edges[e];
+                  IF index[w] = 0 THEN strong (w); (low[w] < low[v] | low[v] := low[w])
+                  ELIF held[w] THEN (index[w] < low[v] | low[v] := index[w])
+                  FI
+                FI
+              OD;
+              IF low[v] = index[v] THEN
+                nparts +:= 1; INT w := 0;
+                WHILE w /= v DO w := pending[npending]; npending -:= 1; held[w] := FALSE; part[w] := nparts OD
+              FI
+        END;
+      FOR q TO nn DO IF (in_graph (q) | index[q] = 0 | FALSE) THEN strong (q) FI OD;
+      # a bound is a routine of its own where it needs a frame, or a name through it leads back into its mode's part #
+      FOR md TO nn DO
+        FOR i FROM unit_first[md] TO unit_first[md] + unit_count[md] - 1 DO
+          INT u = units[i]; BOOL back := FALSE;
+          FOR e FROM edge_first[md] TO edge_first[md] + edge_count[md] - 1 DO IF via[e] = u AND part[edges[e]] = part[md] THEN back := TRUE FI OD;
+          routine[u] := framed[u] OR back
+        OD
+      OD;
+      bf_routine OF t := routine; bf_owner OF t := owner; bf_unit_first OF t := unit_first; bf_unit_count OF t := unit_count;
+      bf_units OF t := units[1 : nunits]; bf_edge_first OF t := edge_first; bf_edge_count OF t := edge_count;
+      bf_edges OF t := edges[1 : nedges]; bf_via OF t := via[1 : nedges]; bf_n OF t := nn; bf_made OF t := 1
+    FI;
+  # (X200) the own bounds of mode declaration md, every dimension, field and flexible row of its declarer #
+  PUB PROC bound_units = (ModeTable t, INT md, PROC (INT) VOID unit_seen) VOID:
+    IF md >= 1 AND md <= bf_n OF t THEN
+      INT uf = (bf_unit_first OF t)[md];
+      FOR i FROM uf TO uf + (bf_unit_count OF t)[md] - 1 DO unit_seen ((bf_units OF t)[i]) OD
+    FI;
+  COMMENT (X200) what applying mode declaration md as an actual declarer brings: its own bounds, and the modes it names
+    through its declarer and its plain bounds with theirs, each mode once (a mode whose mark is stamp is passed over; the
+    walk marks what it reaches).  through_routines: through the routines of bounds too (what may be applied anywhere in
+    their text: the lists of a module on the stack, which are kept a superset) COMMENT
+  PUB PROC bound_reach = (ModeTable t, INT md, REF [] INT mark, INT stamp, BOOL through_routines, PROC (INT) VOID unit_seen) VOID:
+    IF (md < 1 OR md > bf_n OF t | FALSE | mark[md] /= stamp) THEN
+      mark[md] := stamp;
+      bound_units (t, md, unit_seen);
+      INT ef = (bf_edge_first OF t)[md];
+      FOR e FROM ef TO ef + (bf_edge_count OF t)[md] - 1 DO
+        INT v = (bf_via OF t)[e];
+        IF (v = 0 OR through_routines | TRUE | NOT (bf_routine OF t)[v]) THEN bound_reach (t, (bf_edges OF t)[e], mark, stamp, through_routines, unit_seen) FI
+      OD
+    FI;
 
   SKIP
 FED

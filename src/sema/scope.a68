@@ -116,7 +116,7 @@ DEF
       FI;
 
     # ---- pass 1: place every node in its environ ---- #
-    [] BOOL bound_routine = routine_bounds (nodes);
+    bound_facts (t, nodes); [] BOOL bound_routine = bf_routine OF t;   # (X200: the one rule of the bounds of modes, in the modes module) #
     PROC place_children = (INT n, INT env) VOID:
       BEGIN INT ch := first OF nodes[n]; WHILE ch /= 0 DO place (ch, env); ch := next OF nodes[ch] OD END;
     PROC declares_a_value = (INT group) BOOL:   # whether a group of declarations declares anything but priorities #
@@ -288,36 +288,17 @@ DEF
           BEGIN INT k = kind OF nodes[q];
                 applied ((k = nk_identifier OR k = nk_jump | binding[q] |: operator_of[q] > 0 | operator_of[q] | 0), at, in_bound[q])
           END;
-        [1 : nn] BOOL reach_busy; FOR q TO nn DO reach_busy[q] := FALSE OD;
+        COMMENT (X200's repair) a mode applied in the text of a module on the stack: what its bounds apply is applied where
+          the mode is applied, through the one rule (bound_reach), routines of bounds included (the lists are a superset) COMMENT
+        [1 : nn] INT imp_mark; FOR q TO nn DO imp_mark[q] := 0 OD; INT imp_stamp := 0;
+        PROC occurrences = (INT q, INT at) VOID:
+          BEGIN occurrence (q, at); INT ch := first OF nodes[q]; WHILE ch /= 0 DO occurrences (ch, at); ch := next OF nodes[ch] OD END;
         PROC reach_named = (INT dn, INT at) VOID:
           BEGIN INT m = (mode_of_node OF t)[dn]; INT md = (m > 0 | decl OF modes[m] | 0);
-                IF (md > 0 | kind OF nodes[md] = nk_mode_decl AND NOT reach_busy[md] | FALSE) THEN
-                  reach_busy[md] := TRUE; reach_declarer (first OF nodes[md], at); reach_busy[md] := FALSE
+                IF (md > 0 | kind OF nodes[md] = nk_mode_decl | FALSE) THEN
+                  bound_reach (t, md, imp_mark, imp_stamp +:= 1, TRUE, (INT u) VOID: occurrences (u, at))
                 FI
           END;
-        PROC reach_unit = (INT q, INT at) VOID:
-          BEGIN occurrence (q, at);
-                IF kind OF nodes[q] = nk_d_indicant THEN reach_named (q, at) FI;
-                INT ch := first OF nodes[q]; WHILE ch /= 0 DO reach_unit (ch, at); ch := next OF nodes[ch] OD
-          END;
-        PROC reach_declarer = (INT dn, INT at) VOID:
-          IF dn /= 0 THEN
-            INT k = kind OF nodes[dn];
-            IF k = nk_d_row THEN
-              INT ch := first OF nodes[dn];
-              WHILE ch /= 0 DO
-                IF kind OF nodes[ch] = nk_d_bound THEN
-                  INT b := first OF nodes[ch]; WHILE b /= 0 DO reach_unit (b, at); b := next OF nodes[b] OD
-                ELSE reach_declarer (ch, at)
-                FI;
-                ch := next OF nodes[ch]
-              OD
-            ELIF k = nk_d_struct THEN
-              INT f := first OF nodes[dn];
-              WHILE f /= 0 DO reach_declarer ((kind OF nodes[f] = nk_d_field | first OF nodes[f] | f), at); f := next OF nodes[f] OD
-            ELIF k = nk_d_indicant THEN reach_named (dn, at)
-            FI
-          FI;
         FOR q TO nn DO
           occurrence (q, q);
           IF (kind OF nodes[q] = nk_d_indicant AND unit_of_node[q] /= 0 | stack_unit[unit_of_node[q]] | FALSE) THEN reach_named (q, q) FI
@@ -401,7 +382,7 @@ DEF
             ch := next OF nodes[ch]
           OD
         ELIF k = nk_d_bound THEN
-          COMMENT (MC34) a bound of a mode declaration that is a routine of its own (`routine_bounds`) is elaborated in an
+          COMMENT (MC34) a bound of a mode declaration that is a routine of its own (`bound_facts`) is elaborated in an
             environ established around that of the declaration (RR 4.6.2.a, c), the frame of that routine: what a
             local generator in it generates is local to that environ, and does not outlive the bound COMMENT
           BOOL routine := FALSE; INT u := first OF nd;
@@ -533,14 +514,27 @@ DEF
       FI;
 
     COMMENT an actual declarer brings with it the bounds of the modes it names, which are elaborated where the
-      declarer stands (RR 7.2.2.c counts mode indications among what an environ is necessary for): the routine
-      texts being walked depend on what those bounds apply, wherever the mode is declared COMMENT
-    [1 : nn] BOOL bounds_busy; FOR q TO nn DO bounds_busy[q] := FALSE OD;
-    COMMENT (X42) a bound of a mode declaration that needs a frame or routines of its own is a routine over the environ
-      of the mode declaration, called where the mode is applied (`routine_bounds` in the parser's module; RR 4.6.2.a,
-      4.6.2.c): a text that applies the mode needs the environ of the mode declaration, through which that routine
-      is reached. A plain bound is elaborated in place, and the text needs what the bound applies. COMMENT
-    INT bounds_md := 0;   # the mode declaration whose bounds are being walked for a text that applies the mode #
+      declarer stands (RR 7.2.2.c counts mode indications among what an environ is necessary for): the routine texts
+      being walked depend on what those bounds apply, wherever the mode is declared.  What applying a mode brings is
+      the one rule of the modes module (bound_reach, X200's repair): its own bounds and, through its declarer and its
+      plain bounds, those of the modes named there, at any depth.  (X42) A bound that is a routine of its own is a
+      routine over the environ of its mode declaration, called where the mode is applied (RR 4.6.2.a, c): a text that
+      applies the mode needs the environ of that declaration, through which the routine is reached (M2e: as the
+      applying declarer sees it, an access clause for a module on the stack).  A plain bound is elaborated in place,
+      and the text needs what it applies.  A declarer that stands in the declarer of a mode declaration, outside the
+      routine texts there, is no application of its own: it is elaborated where that mode is applied, and bound_reach
+      brings it there (walked at the declaration too, a chain of N modes cost N walks of up to N each) COMMENT
+    [] INT bound_owner = bf_owner OF t;
+    [1 : nn] INT reach_mark; FOR q TO nn DO reach_mark[q] := 0 OD; INT reach_stamp := 0;
+    [1 : nn] BOOL in_md_declarer; FOR q TO nn DO in_md_declarer[q] := FALSE OD;
+    PROC mark_md_declarer = (INT n) VOID:
+      IF n /= 0 THEN
+        INT k = kind OF nodes[n];
+        IF k = nk_routine_text OR k = nk_async OR k = nk_fmt_unit OR k = nk_format OR (k = nk_collateral | aux OF nodes[n] /= coll_plain | FALSE) THEN SKIP
+        ELSE in_md_declarer[n] := TRUE; INT ch := first OF nodes[n]; WHILE ch /= 0 DO mark_md_declarer (ch); ch := next OF nodes[ch] OD
+        FI
+      FI;
+    FOR q TO nn DO IF kind OF nodes[q] = nk_mode_decl THEN mark_md_declarer (first OF nodes[q]) FI OD;
     PROC depend_tree = (INT n) VOID:   # everything a unit applies #
       IF n /= 0 THEN
         INT k = kind OF nodes[n];
@@ -549,36 +543,15 @@ DEF
         FI;
         INT ch := first OF nodes[n]; WHILE ch /= 0 DO depend_tree (ch); ch := next OF nodes[ch] OD
       FI;
-    PROC depend_bounds = (INT dn) VOID:   # dn: the declarer of a mode declaration; its bounds, and those of the modes it names #
-      IF dn /= 0 THEN
-        INT k = kind OF nodes[dn];
-        IF k = nk_d_row THEN
-          INT ch := first OF nodes[dn];
-          WHILE ch /= 0 DO
-            IF kind OF nodes[ch] = nk_d_bound THEN
-              INT u := first OF nodes[ch];
-              # (M2e: the environ of the mode declaration as the applying declarer sees it: an access clause for a module on the stack) #
-              WHILE u /= 0 DO IF bound_routine[u] THEN depend_env (seen_from (seen_at, env_of_node[bounds_md])) ELSE depend_tree (u) FI; u := next OF nodes[u] OD
-            ELSE depend_bounds (ch)
-            FI;
-            ch := next OF nodes[ch]
-          OD
-        ELIF k = nk_d_struct THEN
-          INT f := first OF nodes[dn];
-          WHILE f /= 0 DO depend_bounds ((kind OF nodes[f] = nk_d_field | first OF nodes[f] | f)); f := next OF nodes[f] OD
-        ELIF k = nk_d_indicant THEN named_bounds (dn)
-        FI
-      FI;
-    PROC named_bounds = (INT dn) VOID:   # dn: a mode indication; the bounds of the mode it stands for #
+    PROC named_bounds = (INT dn) VOID:   # dn: a mode indication applied as an actual declarer at seen_at #
       BEGIN INT m = (mode_of_node OF t)[dn]; INT md = (m > 0 | decl OF modes[m] | 0);
-            IF (md > 0 | kind OF nodes[md] = nk_mode_decl AND NOT bounds_busy[md] | FALSE) THEN
-              INT saved = bounds_md; bounds_md := md;
-              bounds_busy[md] := TRUE; depend_bounds (first OF nodes[md]); bounds_busy[md] := FALSE;
-              bounds_md := saved
+            IF (md > 0 | kind OF nodes[md] = nk_mode_decl | FALSE) THEN
+              bound_reach (t, md, reach_mark, reach_stamp +:= 1, FALSE, (INT u) VOID:
+                (bound_routine[u] | depend_env (seen_from (seen_at, env_of_node[bound_owner[u]])) | depend_tree (u)))
             FI
       END;
     PROC actual_bounds = (INT dn) VOID:   # dn: an actual declarer (of a variable or a generator) #
-      IF dn /= 0 THEN
+      IF (dn = 0 | FALSE | NOT in_md_declarer[dn]) THEN
         INT k = kind OF nodes[dn];
         IF k = nk_d_indicant THEN seen_at := dn; named_bounds (dn)   # (the bounds are walked for the place of this declarer) #
         ELIF k = nk_d_row THEN

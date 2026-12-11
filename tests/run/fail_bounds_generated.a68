@@ -1,0 +1,26 @@
+COMMENT fail_bounds_generated - (X200) the bounds of a mode that a deterministic body applies are elaborated inside the body,
+  also those that a generator in a plain bound of that mode elaborates, at any depth (RR 4.6.2.a): a variable of the
+  creator that such a bound assigns, reads or hands to a routine is E-EFF-1 in a unit of a DPAR, the body of a DPAR FOR
+  and an ASYNC clause, and E-PURE-1 in a pure routine text, as at the first level (X27).  The error stands at the body's
+  own application and names the mode applied and the mode whose bound applies the variable.  A routine bound reached so
+  is called over the creator's frame by a unit of a DPAR, and is E-EFF-4 in an ASYNC clause COMMENT
+BEGIN
+  INT k := 2;
+  PURE PROC pass = (REF INT r) INT: r;
+  MODE N = [1 : (k +:= 1; 2)] INT;
+  MODE R = [1 : k] INT;
+  MODE P = [1 : pass (k)] INT;
+  MODE M = [1 : UPB HEAP N] INT;
+  MODE MR = [1 : UPB HEAP R] INT;
+  MODE MP = [1 : UPB HEAP P] INT;
+  MODE L = [1 : UPB HEAP M] INT;
+  MODE W = [1 : (INT q = 2; q)] INT;
+  MODE MW = [1 : UPB HEAP W] INT;
+  [] INT a = DPAR (BEGIN M x; UPB x END, 1);
+  [] INT b = DPAR FOR i TO 3 DO MR x; UPB x OD;
+  FUT INT c = ASYNC BEGIN MP x; UPB x END;
+  [] INT d = DPAR (BEGIN L x; UPB x END, 2);
+  FUT INT e = ASYNC BEGIN MW x; UPB x END;
+  PURE PROC f = INT: BEGIN MR x; UPB x END;
+  print ((a[1], b[1], AWAIT c, d[1], AWAIT e, f, newline))
+END

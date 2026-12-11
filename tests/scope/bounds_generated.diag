@@ -1,0 +1,1 @@
+bounds_generated.a68:6:16: warning W-scope: the routine yields a value of scope = routine@6:16, local to it (RR 5.4.3.2)

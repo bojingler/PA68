@@ -1,0 +1,35 @@
+COMMENT bounds_nested - (X200, the review's F1) the legal neighbours of fail_bounds_nested: the values that the bounds
+  reached through a generator in a generator's declarer, a field, a flexible row, a second dimension and a lower bound
+  apply are the body's captures; a routine of a bound reached so is called over the creator's frame in a unit of a DPAR;
+  in a future that a routine makes and in a routine text that a routine calls the value is the routine's (both failed to
+  compile under the first form of X200, E-IR-4) COMMENT
+BEGIN
+  INT c = 3;
+  MODE N = [1 : c] INT;
+  MODE A = [1 : UPB HEAP [1 : UPB HEAP N] INT] INT;
+  MODE B = [1 : UPB f OF HEAP STRUCT ([1 : UPB HEAP N + 1] INT f)] INT;
+  MODE C = [1 : UPB HEAP FLEX [1 : UPB HEAP N + 2] INT] INT;
+  MODE D = [1 : 2 UPB HEAP [1 : 2, 1 : UPB HEAP N + 3] INT] INT;
+  MODE E = [1 : LWB HEAP [UPB HEAP N : 9] INT] INT;
+  MODE W = [1 : (INT q = 1; q + UPB HEAP N)] INT;
+  MODE F = [1 : UPB HEAP [1 : UPB HEAP W] INT] INT;
+  PROC maker = (INT v) FUT INT:
+    BEGIN MODE Nv = [1 : v] INT;
+          MODE Av = [1 : UPB HEAP [1 : UPB HEAP Nv] INT * 2] INT;
+          ASYNC BEGIN Av x; UPB x END
+    END;
+  PROC outer = (INT v) INT:
+    BEGIN MODE Nv = [1 : v] INT; MODE Av = [1 : UPB HEAP [1 : UPB HEAP Nv] INT] INT;
+          PROC r = INT: (Av x; UPB x);
+          r
+    END;
+  [] INT a = DPAR FOR i TO 2 DO A x; UPB x OD;
+  [] INT b = DPAR (BEGIN B x; UPB x END, 0);
+  FUT INT cf = ASYNC (C x; UPB x);
+  [] INT d = DPAR FOR i TO 2 DO D x; UPB x OD;
+  [] INT e = DPAR (BEGIN E x; UPB x END, 0);
+  [] INT f = DPAR (BEGIN F x; UPB x END, 0);
+  FUT INT g = maker (6);
+  print ((whole (a[1], 0), " ", whole (b[1], 0), " ", whole (AWAIT cf, 0), " ", whole (d[1], 0), " ", whole (e[1], 0), " ",
+          whole (f[1], 0), " ", whole (AWAIT g, 0), " ", whole (outer (5), 0), newline))
+END

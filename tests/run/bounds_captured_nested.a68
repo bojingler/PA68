@@ -1,0 +1,24 @@
+COMMENT bounds_captured_nested - (X200, the repair after its review) routine texts over an access clause that invokes a
+  module on the stack (M2e: they apply nothing that the clause's enclosed clause declares) apply modes of the module whose
+  plain bounds generate other modes of it.  What those bounds apply of the module, a value (base) and a routine of a
+  bound (Rin's), is taken along with each text (the one rule, bound_reach, where M2e had a walk of its own): the texts
+  kept in variables of the module are called by its postlude, when the clause has ended, and those handed to a routine
+  that yields them are called in the clause COMMENT
+BEGIN
+  MODULE Kept =
+  DEF
+    INT base = 4;
+    PUB MODE Pin = [1 : base] INT;
+    PUB MODE Pout = [1 : UPB HEAP Pin + 1] INT;
+    PUB MODE Rin = [1 : (INT q = base; q)] INT;
+    PUB MODE Rout = [1 : UPB HEAP Rin + 2] INT;
+    PUB PROC INT later := INT: 0, later2 := INT: 0
+  POSTLUDE
+    print ((whole (later * 10 + later2, 0), newline))
+  FED;
+  PROC keep = (PROC INT f) PROC INT: f;
+  PROC run = INT:
+    ACCESS Kept (later := INT: (Pout x; UPB x); later2 := INT: (Rout y; UPB y);
+                 keep (INT: (Pout x; UPB x)) * 10 + keep (INT: (Rout y; UPB y)));
+  print ((whole (run, 0), newline))
+END

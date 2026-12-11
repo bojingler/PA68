@@ -1,0 +1,1 @@
+bounds_nested.a68:4:16: warning W-scope: the routine yields a value of scope = routine@4:16, local to it (RR 5.4.3.2)

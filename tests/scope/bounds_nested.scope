@@ -1,0 +1,12 @@
+4:16 routine: primal
+5:11 serial: = routine@4:16
+6:20 routine: = routine@4:16
+7:11 id r: = routine@4:16
+5:5 closed: = routine@4:16
+9:16 id outer: primal
+9:22 apply: <= clause@4:3 [check yield]
+10:3 id print: primal
+10:11 collateral: primal
+10:11 id whole: primal
+10:17 apply: primal
+10:25 id newline: primal

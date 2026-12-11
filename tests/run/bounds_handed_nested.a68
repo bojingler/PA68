@@ -1,0 +1,24 @@
+COMMENT bounds_handed_nested - (X200, the review's F2) a mode of a module on the stack whose plain bound generates a mode
+  whose bound is a routine of its own (it declares), applied outside the module's text: in the body of a DPAR FOR, a unit
+  of a DPAR and the clause itself.  The module hands that routine to the clause; it handed on only the routines of the
+  modes its accessors named, and a body elaborated a skip for the bound (2 for 8) where the clause was refused (E-MOD-14).
+  And a plain mode of the module reached through the second dimension of a generator's declarer in a mode of the clause,
+  applied in a routine: the value it applies is handed on (E-IR-7 under the first form of X200) COMMENT
+BEGIN
+  MODULE Holder =
+  DEF
+    INT base = 4;
+    PUB MODE Inner = [1 : (INT q = base + 2; q)] INT;
+    PUB MODE Outer = [1 : UPB HEAP Inner + 2] INT;
+    PUB MODE Plain = [1 : base] INT;
+    SKIP
+  FED;
+  ACCESS Holder
+  BEGIN
+    MODE Wide = [1 : 2 UPB HEAP [1 : 2, 1 : UPB HEAP Plain] INT] INT;
+    PROC through = (INT c) INT: BEGIN MODE Local = [1 : c + UPB HEAP Wide] INT; Local x; UPB x END;
+    [] INT r = DPAR FOR i TO 3 DO UPB HEAP Outer OD;
+    [] INT s = DPAR (UPB HEAP Outer, 0);
+    print ((whole (r[3], 0), " ", whole (s[1], 0), " ", whole (UPB HEAP Outer, 0), " ", whole (through (5), 0), newline))
+  END
+END

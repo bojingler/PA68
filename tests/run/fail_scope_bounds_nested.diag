@@ -1,0 +1,2 @@
+fail_scope_bounds_nested.a68:6:16: warning W-scope: the routine yields a value of scope = routine@6:16, local to it (RR 5.4.3.2)
+fail_scope_bounds_nested.a68:11:22: error F-scope: a yield is newer than the environ it leaves in task main
