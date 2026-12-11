@@ -1,0 +1,30 @@
+COMMENT (X201) a packet compiled apart whose outermost range has DPAR FOR loops: the control of each loop is its body's
+  parameter, not a definition of the module (it took a place of the module's routine, and the body's slots were numbered
+  without it: wrong yields, a fault, C text that did not compile).  Every form of body beside the legal neighbours: a loop
+  inside a routine, a DPAR of units, an ASYNC clause, an ordinary loop and a conformity alternative of the outermost range,
+  and definitions behind the loops (their places) COMMENT
+MODULE Crowd =
+DEF
+  INT k = 3;
+  PUB [] INT times = DPAR FOR i TO 4 DO i * k OD;
+  PUB [] INT plain = DPAR FOR i TO 4 DO i * 5 OD;
+  PUB [] INT lone = DPAR FOR i TO 4 DO k OD;
+  PUB [] INT own = DPAR FOR i TO 4 DO i OD;
+  PUB [] INT bound = DPAR FOR i TO 4 DO [1 : i] INT t; FOR q TO i DO t[q] := q * k OD; t[i] + UPB t OD;
+  PUB [] INT nest = DPAR FOR i TO 4 DO [] INT inner = DPAR FOR j TO i DO j * k OD; ELEMS inner * 10 + inner[i] OD;
+  [1 : 4] INT squares; FOR i TO 4 DO squares[i] := i * i OD;
+  UNION (INT, REAL) u = 7;
+  PUB INT picked = (u | (INT j): j * k | 0);
+  INT later = 40;
+  PUB INT behind = later + 2;
+  PUB [] INT squared = squares;
+  PUB PROC in_routine = (INT n) [] INT: DPAR FOR i TO n DO i * k + 1 OD;
+  MODE Pair = STRUCT (INT a, b);
+  Pair pair = DPAR (k * 3, k * 4);
+  PUB INT units = a OF pair + b OF pair;
+  FUT INT f = ASYNC (k * 11);
+  PUB INT awaited = AWAIT f;
+  SKIP
+POSTLUDE
+  print (("crowd ends: ", whole (ELEMS [] INT (DPAR FOR i TO 3 DO i * k OD), 0), newline))
+FED

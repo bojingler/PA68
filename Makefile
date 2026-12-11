@@ -456,6 +456,9 @@ MOD_TESTS += tests/mod/homes_module.a68
 # (X186, the review of X186c) a mode of a packet's module on the stack, which its own text may apply early, applied
 # behind the module's prelude
 MOD_TESTS += tests/mod/before_bound_packet.a68
+# (X201) DPAR FOR loops at the outermost level of modules on the stack (tests/mod/stackbodies.a68, invoked in a loop, and
+# a module declared in a range): a bound in a body that applies the loop's control (it was exported: E-IR-7)
+MOD_TESTS += tests/mod/stack_dpar_for.a68
 # the tables of the characters (rt/lib/chartables.a68, the module CHARTABLES) are generated from the Unicode Character
 # Database of the version UCD_VERSION in the prerequisite cache (contrib/download_prerequisites --only ucd);
 # check-lib verifies the text is the generated one and compares what the modules say of every code point with the

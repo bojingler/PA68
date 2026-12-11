@@ -1,0 +1,18 @@
+COMMENT stack_dpar_for - (X201) DPAR FOR loops at the outermost level of modules on the stack: of tests/mod/stackbodies.a68,
+  invoked in a loop, and of a module declared in a range, whose bodies have rows bounded by their controls COMMENT
+BEGIN
+  INT n = 4;
+  MODULE Rangebodies = DEF
+    INT k = 5;
+    PUB [] INT bound = DPAR FOR i TO n DO [1 : i] INT t; FOR q TO i DO t[q] := q * k OD; t[i] OD;
+    PUB [] INT own = DPAR FOR i TO n DO i * k OD;
+    SKIP
+  FED;
+  FOR pass TO 2 DO
+    ACCESS Stackbodies (
+      print (("pass ", whole (pass, 0), ":"));
+      FOR i TO 4 DO print ((" ", whole (bound[i], 0), "/", whole (lone[i], 0), "/", whole (own[i], 0), "/", whole (ordinary[i], 0))) OD;
+      print ((" ", whole (picked, 0), newline)))
+  OD;
+  ACCESS Rangebodies (FOR i TO n DO print ((whole (bound[i], 0), " ", whole (own[i], 0), "; ")) OD; print (newline))
+END

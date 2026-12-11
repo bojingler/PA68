@@ -342,7 +342,8 @@ One to three lines each, what is open and where its details are. What has been d
 - A program that PA/68 compiled and a user starts from a shell has the shell's 8 MiB of stack, so a recursion that
   passes in a check can end with `resource exhaustion` by hand; whether a compiled program should ask for its stack is
   open. Only the README's and `doc/options.md`'s command lines are run by the checks.
-- `tests/tools/repl-check.py` given one `.in` file where it wants a directory runs nothing and ends with 0.
+- `tests/tools/repl-check.py` given one `.in` file, and `golden-check.py` given one `.a68` file, where each wants a
+  directory, run nothing and end with 0 (X201's defects script met the second: its golden judged nothing).
 - The IR listing (`--ir-listing`, D109) is not offered by a session (`pa68i`), which compiles every input with the
   whole session again.
 - The skill (`skills/pa68`): what it shows is held to the engines by `make check-skill`, what it says in prose is not;

@@ -19,7 +19,7 @@ DEF
   PUB PROC write_interface = (Program p, ModeTable mt, IrUnit u, IdentResult id, ScopeResult sc, [] INT lend_facts, STRING file, STRING src, STRING output, BOOL native, STRING triple, BOOL gnu) STRING:
     BEGIN [] TOKEN toks = tokens OF p; [] INT match = match OF p; [] Node nodes = nodes OF p; [] STRING syms = symbols OF p;
           [] Unit units = units OF p; [] Routine routines = routines OF u; [] Instr instrs = instrs OF u;
-          [] Decl decls = decls OF id; [] INT env_of_node = env_of_node OF sc;
+          [] Decl decls = decls OF id; [] INT env_of_node = env_of_node OF sc, env_of_decl = env_of_decl OF sc;
           INT un = UPB units; INT tb = token_base OF units[un], tc = token_count OF units[un];
           INT nb = node_base OF units[un], nc = node_count OF units[un];
           INT nr = UPB routines, ni = UPB instrs;
@@ -64,7 +64,7 @@ DEF
           FOR d TO UPB decls DO
             INT dn = node OF decls[d]; INT dk = kind OF decls[d];
             IF dn > nb AND dn <= nb + nc AND (dk = dk_identity OR dk = dk_variable OR dk = dk_operator) THEN
-              IF env_of_node[dn] = body AND body /= 0 THEN outer_decl[nds +:= 1] := d FI
+              IF env_of_decl[d] = body AND body /= 0 THEN outer_decl[nds +:= 1] := d FI   # (X201: as the lowering's places) #
             FI
           OD;
           FOR i FROM 2 TO nds DO

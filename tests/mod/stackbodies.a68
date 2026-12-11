@@ -1,0 +1,16 @@
+COMMENT stackbodies - (X201) a module whose outermost range has DPAR FOR loops, invoked on the stack by
+  tests/mod/stack_dpar_for.a68: a loop's control is its body's parameter, also where a bound in the body applies it (it
+  counted as a declaration of the module's outermost range, and a bound applying it exported it: E-IR-7).  Beside them an
+  ordinary loop and a conformity alternative of the outermost range whose bounds apply their identifiers COMMENT
+MODULE Stackbodies =
+DEF
+  INT k = 3;
+  PUB [] INT bound = DPAR FOR i TO 4 DO [1 : i] INT t; FOR q TO i DO t[q] := q * k OD; t[i] + UPB t OD;
+  PUB [] INT lone = DPAR FOR i TO 4 DO k OD;
+  PUB [] INT own = DPAR FOR i TO 4 DO i OD;
+  [1 : 4] INT rows; FOR i TO 4 DO [1 : i] INT t; rows[i] := UPB t * k OD;
+  PUB [] INT ordinary = rows;
+  UNION (INT, REAL) u = 7;
+  PUB INT picked = (u | (INT j): ([1 : j] INT t; UPB t * k) | 0);
+  SKIP
+FED

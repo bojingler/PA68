@@ -19,6 +19,7 @@ DEF
   PUB INT chk_assign = 1, chk_yield = 2, chk_clause = 4, chk_publish = 8, chk_alt = 16;   # bits in checks #
   PUB MODE ScopeResult = STRUCT (FLEX [1 : 0] INT scope_kind, FLEX [1 : 0] INT scope_env,   # per node: the static scope of its yield #
                                  FLEX [1 : 0] INT env_of_node,       # per node: the innermost environ containing it #
+                                 FLEX [1 : 0] INT env_of_decl,       # (X201) per declaration: the environ whose range declares it #
                                  FLEX [1 : 0] INT env_parent, FLEX [1 : 0] INT env_depth, FLEX [1 : 0] BOOL env_local,   # per environ node #
                                  FLEX [1 : 0] BOOL is_env,
                                  FLEX [1 : 0] INT checks,            # per node: the dynamic checks it needs (chk bits) #
@@ -54,6 +55,13 @@ DEF
       skind[q] := sc_primal; senv[q] := env_of_node[q] := 0; env_parent[q] := env_depth[q] := checks[q] := 0;
       env_local[q] := is_env[q] := FALSE
     OD;
+    COMMENT (X201) per declaration: the environ whose range declares it (decl_env below), made once pass 1 has placed every
+      node.  The one rule for "what a range declares": a loop's control, a conformity alternative's identifier and what a
+      routine text declares belong to that construct's own environ, not to the environ the declaring node stands in.  With the
+      node's environ, a DPAR FOR's control (a parameter of its body) counted with the outermost range of the module around
+      the loop: compiled apart it took a place of the module's routine, and the body's slots were numbered without it (wrong
+      yields, a fault, C text that did not compile); on the stack a bound in the body that applied it exported it (E-IR-7) COMMENT
+    [1 : (ndecls > 0 | ndecls | 1)] INT env_of_decl; FOR q TO (ndecls > 0 | ndecls | 1) DO env_of_decl[q] := 0 OD;
     FLEX [1 : 0] DIAGNOSTIC diags; INT nd := 0;
     PROC warn = (INT node, STRING code, STRING message) VOID:
       BEGIN IF nd = UPB diags THEN [1 : 2 * UPB diags + 8] DIAGNOSTIC bigger; bigger[1 : nd] := diags[1 : nd]; diags := bigger FI;
@@ -234,7 +242,7 @@ DEF
            INT u = (dn <= 0 | 0 |: kind OF decls[d] = dk_module | outer_module[unit_of_node[dn]] | unit_of_node[dn]);
            IF (u = 0 | TRUE | NOT stack_unit[u]) THEN 0
            ELIF kind OF decls[d] /= dk_identity AND kind OF decls[d] /= dk_variable AND kind OF decls[d] /= dk_operator AND kind OF decls[d] /= dk_module THEN 0
-           ELSE (env_of_node[dn] = unit_env[u] | u | 0)
+           ELSE (env_of_decl[d] = unit_env[u] | u | 0)   # (X201: the declaration's environ, not its node's) #
            FI
       FI;
     # (M2d-2) the declaration of a module that is declared with PUB (kind dk_module), by module; 0: none #
@@ -1001,10 +1009,11 @@ DEF
            OD
       FI
     OD;
+    FOR d TO ndecls DO env_of_decl[d] := decl_env (d) OD;   # (X201) behind pass 1: every node has its environ #
     IF any_stack THEN find_imports FI;
     FOR u TO UPB units DO walk (root OF units[u]) OD;
     [1 : n_imp] INT taken_by, taken_what; FOR q TO n_imp DO taken_by[q] := imp_unit[q]; taken_what[q] := imp_decl[q] OD;
-    (skind, senv, env_of_node, env_parent, env_depth, env_local, is_env, checks, taken_by, taken_what, exported, fu_kind, fu_env, diags[1 : nd])
+    (skind, senv, env_of_node, env_of_decl[1 : ndecls], env_parent, env_depth, env_local, is_env, checks, taken_by, taken_what, exported, fu_kind, fu_env, diags[1 : nd])
   END;
   SKIP
 FED

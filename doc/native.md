@@ -311,7 +311,10 @@ A packet compiled for linking (`pa68c --module`) writes its own routines only, u
 name): `pa68m_KEY_module` (the module's routine, mode `PROC VOID`), `pa68m_KEY_postlude`, the frame `pa68m_KEY_g`, and
 for every declaration its interface carries (place K) the alias `pa68m_KEY_sK` of its slot in the frame and, for a
 routine, `pa68m_KEY_pK` of its routine; `pa68m_KEY_register` registers the frame, its map, the positions and the units'
-names with the runtime's registry, and `pa68d_KEY_DIGEST` is the digest's symbol.  The standard environment is the
+names with the runtime's registry, and `pa68d_KEY_DIGEST` is the digest's symbol. The module's routine has its places as its
+first slots: the definitions of its outermost range, ranked by position, the interface's ranks alike (the scope pass's
+`env_of_decl`: the control of a loop and the identifier of a conformity alternative are no definitions of that range; a
+DPAR FOR's control, a parameter of its body, took a place until X201, and the body's slots were numbered without it).  The standard environment is the
 program's: the object reaches its routines and frames by the program's names (`pa_rN`, `pa_gN`) and its slots by
 `pa_sN_K`, which a program with external units defines.  Positions carry the key (`node + key * 2^21`).  A program
 with external units reaches their slots through the aliases (one instruction, as a slot of its own frame), calls their

@@ -1,0 +1,16 @@
+COMMENT outer_bodies_module - (X201) the bodies of DPAR FOR loops at the outermost level of a packet compiled for linking
+  (pa68ir --module): each body's parameters are its control (slot 1), its captures, the first and the last iteration, the
+  step and the result's storage, and its frame holds them all.  No control is a definition of the module: its places are
+  its five definitions (k, times, plain, bound, behind: slots 1 to 5), and an ordinary loop's control takes a slot behind
+  them.  Compiled apart the controls took places, and a body's slots were numbered without its control, which no value
+  shows unless a slot holds garbage COMMENT
+MODULE Outerbodies =
+DEF
+  INT k = 3;
+  PUB [] INT times = DPAR FOR i TO 4 DO i * k OD;
+  PUB [] INT plain = DPAR FOR i TO 4 DO i * 5 OD;
+  PUB [] INT bound = DPAR FOR i TO 4 DO [1 : i] INT t; t[i] := i; t[i] OD;
+  FOR i TO 2 DO SKIP OD;
+  PUB INT behind = k + 1;
+  SKIP
+FED

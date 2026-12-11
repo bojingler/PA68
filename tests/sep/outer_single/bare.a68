@@ -1,0 +1,7 @@
+COMMENT (X201) a DPAR FOR at a packet's outermost level that captures nothing: compiled apart its body wrote its yields
+  through the step (a fault natively) COMMENT
+MODULE Bare =
+DEF
+  PUB [] INT res2 = DPAR FOR i TO 4 DO i * 5 OD;
+  SKIP
+FED

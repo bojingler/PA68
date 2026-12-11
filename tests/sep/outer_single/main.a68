@@ -1,0 +1,5 @@
+COMMENT (X201) the program over single.a68 and bare.a68, compiled apart COMMENT
+ACCESS Single, Bare
+BEGIN
+  FOR i TO 4 DO print ((whole (res[i], 0), " ", whole (res2[i], 0), "; ")) OD; print (newline)
+END

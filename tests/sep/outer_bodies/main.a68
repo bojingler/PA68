@@ -1,0 +1,9 @@
+COMMENT (X201) the program over crowd.a68 and tail.a68, compiled apart COMMENT
+ACCESS Crowd, Tail
+BEGIN
+  PROC row = (STRING name, [] INT r) VOID:
+    BEGIN print (name); FOR i FROM LWB r TO UPB r DO print ((" ", whole (r[i], 0))) OD; print (newline) END;
+  row ("times", times); row ("plain", plain); row ("lone", lone); row ("own", own); row ("bound", bound);
+  row ("nest", nest); row ("squared", squared); row ("in routine", in_routine (3)); row ("ranged", ranged);
+  print (("picked ", whole (picked, 0), ", behind ", whole (behind, 0), ", units ", whole (units, 0), ", awaited ", whole (awaited, 0), newline))
+END

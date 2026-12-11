@@ -7,7 +7,16 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-11
 
-- **V7a**: which bodies of `DPAR FOR` loops a device can run. `DEVSUBSET` (`src/ir/devsubset.a68`) is one predicate over
+- **X201**: a DPAR FOR at the outermost level of a module is right compiled apart and on the stack. The environ of a
+  declaration is one rule, the scope pass's per declaration (`env_of_decl`): the control of a loop and the identifier of a
+  conformity alternative belong to that construct's environ, not to the environ their declaring node stands in. Taken from
+  the node, a DPAR FOR's control (a parameter of its body) counted as a definition of the module's outermost range: a packet
+  compiled apart (`pa68nc -c`, `pa68cc -c`) gave it a place of the module's routine and numbered the body's slots without it
+  (natively wrong yields without a word, or a fault; through C a text that did not compile; an IR fault where a slot fell
+  outside the frame), and a module on the stack exported it where a bound in the body applied it (`E-IR-7`). The places of a
+  packet, the ranks of its interface, the declarations of a module on the stack and the analysis of M2e read the one rule
+  (`tests/sep/outer_single`, `outer_bodies`, `tests/mod/stack_dpar_for.a68`, the IR golden `tests/ir/outer_bodies_module`).
+- **V7a** `26237e6`: which bodies of `DPAR FOR` loops a device can run. `DEVSUBSET` (`src/ir/devsubset.a68`) is one predicate over
   the IR the host's emitter gets: a body is eligible where every instruction is of a subset (the arithmetic,
   comparisons and conversions of integers of 8 to 64 bits, bits, truth values, characters, `REAL` and `SHORT REAL` that
   a device does to the host's bits; captured rows read by subscripts; the body's own variables; the constants of the

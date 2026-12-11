@@ -1,0 +1,8 @@
+COMMENT (X201) the smallest packet with a DPAR FOR at its outermost level, capturing a value of the module: compiled apart the
+  body's slots were numbered without its control, and the yields were wrong without a word (0 0 0 0) COMMENT
+MODULE Single =
+DEF
+  INT k = 3;
+  PUB [] INT res = DPAR FOR i TO 4 DO i * k OD;
+  SKIP
+FED
