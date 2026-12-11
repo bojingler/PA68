@@ -1,0 +1,5 @@
+> > input 2:1:37: error E-CAP-3: jump to label stop declared outside DPAR
+> input 2:1:38: error E-CAP-3: jump to label fin declared outside ASYNC
+> input 2:1:38: error E-CAP-3: jump to label stop declared outside a pure routine text
+> > 7
+> 

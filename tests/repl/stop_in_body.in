@@ -1,0 +1,6 @@
+INT limit = 3
+[] INT r = DPAR (BEGIN (limit > 2 | GOTO stop); 1 END, 2)
+FUT INT f = ASYNC BEGIN (limit > 2 | fin); 1 END
+PURE PROC p = (INT i) INT: (i > 10 | GOTO stop; 0 | i)
+[] INT s = DPAR (limit, limit + 1)
+whole (s[1] + s[2], 0)

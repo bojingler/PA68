@@ -605,7 +605,7 @@ WORKER_TESTS := tests/run/ext1.a68 tests/run/capture.a68 tests/run/longcopy.a68 
                 tests/run/frozen.a68 tests/run/frozen_orphans.a68 tests/run/frozen_shapes.a68 tests/run/frozen_scopes.a68 tests/run/frozen_values.a68 tests/gc/frozen.a68 tests/mod/bodytext.a68 tests/run/foreign_pure.a68 tests/run/foreign_blocking.a68 tests/run/foreign_blocking_par.a68 tests/run/foreign_blocking_left.a68 \
                 tests/gc/cancel_outstanding.a68 tests/gc/given_back.a68 tests/gc/reached.a68 tests/gc/unreached.a68 tests/gc/dropped_storage.a68 tests/gc/chain_inplace.a68 \
                 tests/gc/loops_split.a68 tests/gc/loops_even.a68 \
-                tests/run/fail_split.a68
+                tests/run/fail_split.a68 tests/run/unawaited_failure.a68
 # parallel clauses, generated (tests/tools/par-gen.py): the reference interpreter and the runtime of the compiled engines have
 # the same discipline for the constituents of every nesting level, each written once; what a program prints, its deadlock
 # failure and its status must agree.  make fuzz-par SEED=n COUNT=n for more
@@ -670,6 +670,8 @@ check-workers: runtime
 > for w in 4 16 128; do for e in pa68crun pa68nrun; do python3 tests/tools/pool-check.py --engine $(S0)/$$e --flags "--standard rt/prelude/standard.a68" --workers $$w --need settled tests/gc/cancelfut.a68 || exit 1; done; done
 > for w in 2 4 128; do for e in pa68crun pa68nrun; do python3 tests/tools/pool-check.py --engine $(S0)/$$e --flags "--standard rt/prelude/standard.a68" --workers $$w --need own,idle,whole,cut tests/gc/loops.a68 || exit 1; done; done
 > for w in 4 128; do for e in pa68crun pa68nrun; do python3 tests/tools/pool-check.py --engine $(S0)/$$e --flags "--standard rt/prelude/standard.a68" --workers $$w --need own,idle tests/lib/texts.a68 tests/lib/kernels.a68 tests/lib/pieces.a68 tests/lib/chars.a68 tests/lib/encodings.a68 || exit 1; done; done
+# (X198, D114) a failing future nobody awaits changes nothing the program can see: idle workers did start the futures
+> for w in 4 128; do for e in pa68crun pa68nrun; do python3 tests/tools/pool-check.py --engine $(S0)/$$e --flags "--standard rt/prelude/standard.a68" --workers $$w --need futidle tests/run/unawaited_failure.a68 || exit 1; done; done
 # (X160) a cancellation outstanding under the collector's stress mode: a collection is due after an allocation, not at every poll (minutes before)
 > for w in 4 128; do PA68_GC=stress python3 tests/tools/pool-check.py --engine $(S0)/pa68nrun --flags "--standard rt/prelude/standard.a68" --workers $$w --need own --timeout 20 --attempts 1 tests/gc/cancel_outstanding.a68 || exit 1; done
 # (X160) a run in place given up, by a program: at five workers the part's future is made behind an older one

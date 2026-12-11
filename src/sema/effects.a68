@@ -202,7 +202,10 @@ DEF
     PROC free_use = (INT n, INT d) VOID:
       BEGIN INT outer := 0; INT i := nbodies;
             WHILE i >= 1 DO IF declared_outside (body_stack[i], d) THEN outer := i FI; i -:= 1 OD;
-            IF outer = 0 OR in_prelude (d) THEN SKIP   # standard facilities are bound statically (5.12); calls are checked #
+            IF outer = 0 THEN SKIP
+            ELIF (in_prelude (d) | kind OF decls[d] /= dk_label | FALSE) THEN SKIP   # standard facilities are bound statically (5.12); calls are checked #
+            # (X198, D114) but not its labels: stop and fin are declared in the standard environment, outside every body, and a
+              jump to them is E-CAP-3 below as to any label declared outside (rule C4) #
             ELIF is_sema (declared_mode (d, n)) THEN SKIP   # E-EFF-3 is reported for the value #
             ELSE
               INT b0 = body_stack[outer]; INT bk = body_kind[b0];

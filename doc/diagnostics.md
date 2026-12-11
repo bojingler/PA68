@@ -203,7 +203,7 @@ routine text is one of mode `PURE PROC` (Foundation §6.2).
 |---|---|---|---|
 | `E-CAP-1` | a free identifier in a body whose mode is an unqualified routine, a format, or not shareable (Foundation §5.3.4) | effects | `tests/effects/rejected.a68` |
 | `E-CAP-2` | a free identifier in a body that names a value that is not shareable, or `SNAPSHOT` of such a name or of what is no name (Foundation §5.3.2) | coercion, effects | `tests/effects/rejected.a68` |
-| `E-CAP-3` | a jump to a label outside the body, or a jump where a pure routine is required (the routine would leave itself) | effects | `tests/effects/rejected.a68` |
+| `E-CAP-3` | a jump to a label outside the body, the standard environment's `stop` and `fin` included (D114; tests/run/fail_stop_in_body.a68), or a jump where a pure routine is required (the routine would leave itself) | effects | `tests/effects/rejected.a68` |
 | `E-CAP-4` | an operator inside a body that is neither `PURE OP` nor in the deterministic primitive set (Foundation §5.12.1) | effects | `tests/effects/modop.a68` |
 | `E-CAP-5` | a capture of a declaration that is not complete when the body starts (Foundation §5.3.2a) | effects | `tests/effects/rejected.a68` |
 | `E-EFF-1` | a captured identifier used as a name inside a body (inside it, it is a value: rule C2), or a variable applied in a bound of a mode declared outside the body | coercion, effects | `tests/effects/modbody.a68` |

@@ -1,0 +1,1 @@
+fin_in_pure.a68:6:46: error E-CAP-3: jump to label fin declared outside a pure routine text

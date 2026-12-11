@@ -1,5 +1,6 @@
-COMMENT A jump to fin in a pure routine text ends the program as stop does, without the postludes (Companion M 10: such
-  a text invokes nothing, and the postludes pending are elaborated by a jump of the program's own flow only). COMMENT
+COMMENT A jump to fin in a pure routine text is E-CAP-3 (D114): fin, like stop, is a label of the standard environment,
+  declared outside the text (Foundation 5.3.1, rule C4), and the postludes pending are elaborated by a jump of the
+  program's own flow only.  Until D114 the jump ended the program as stop does. COMMENT
 ACCESS ORDERA
 BEGIN
   PURE PROC checked = (INT i) INT: (i > 10 | GOTO fin; 0 | i);

@@ -1,8 +1,0 @@
-COMMENT A jump to stop inside a unit of a deterministic collateral clause ends the program: the task that waits for
-  the unit ends with it and takes no result (the reference interpreter went on to take one, and died). COMMENT
-BEGIN
-  INT limit := 3;
-  print (("before", newline));
-  [] INT r = DPAR (BEGIN (limit > 2 | GOTO stop); 1 END, 2);
-  print (("not reached ", whole (r[1], 0), newline))
-END

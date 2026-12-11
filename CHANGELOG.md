@@ -7,6 +7,13 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-11
 
+- **X198**: a jump to `stop` or `fin` inside a deterministic body (a unit of a `DPAR`, the body of a `DPAR FOR`, the
+  clause of an `ASYNC`) or a pure routine text is `E-CAP-3`, as a jump to any label declared outside the body is
+  (Foundation 5.3.1, rule C4; D114). The effects pass took the labels of the standard environment for standard
+  facilities bound statically and let such jumps through; the compiled engines then ran them on whatever thread ran
+  the task (a worker jumped to the main thread's jump buffer: crashes and garbage at the end, the review of X196
+  saw 22 runs in 40, and a stop by a worker won over an earlier unit's failure). A future nobody awaits whose body
+  fails changes nothing the program can see (`tests/run/unawaited_failure.a68`, at 1, 4 and 128 workers).
 - **X199**: the CUDA Toolkit as a judge, never at run time (D113). `make check-cuda-tools` (in the whole check; "not
   tried" without the toolkit): the runtime's PTX (`tests/native/ptxkernels.c dump`) names a rounding for every
   floating-point operation and holds no `.ftz` or approximation, and `ptxas` takes it for seven architectures and
@@ -27,118 +34,24 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-06
 
-- **X197** `1534ea4`: `vecsites-check.py` removes its scratch directory whatever the outcome; it left one in `TMPDIR` at every
-  run (six a `check-vec`).
-- **X194** `d7c4dc1`: the library is recognised by the files its units were read from: a unit is of the library (the units that
-  alone may apply the runtime's vector kernels, `E-FFI-13`) where the file its text was read from lies in the directory
-  `lib` beside the directory of a file of the standard environment, both as the kernel names them through the
-  descriptors they were read by (links resolved), compared as bytes (`wholefile.c` at the bootstrap stage, HOSTTEXT's
-  PA/68 variant at stage 1). The library named through a link (`-c`, `-I`, `PA68_LIB`, a link to the installation or the
-  build: the 0.5.0 package's check, built through `/tmp/pa68-0.5.0`, refused `parallel.a68` so) is the library now, and
-  a file outside it is not, whatever names it; an input of a session never is. `tests/tools/liblink-check.py` and
-  `tests/native/library_test.c` (check-install) hold both at both stages.
-- **X195** `5598557`: the verbose report of the `VEC` layer reads its two counts at one moment: the sim's report lets what was
-  queued run before it counts the granules on its device, so that a move home still in flight at the program's end no
-  longer lands between that count and the word `pa_vec_away` the layer reads behind it (a repository validation saw 197
-  by the word and 199 by the devices once). The counts themselves were right; `vec_sim_test` holds the report to the
-  word with four slow moves home queued.
-- **X193** `4077538`: `pa68crun` removes the program's object as well. Since M3c `pa68cc` keeps a program's object beside it
-  (for a later link alone), and `pa68crun` removed only the program and its C text: every run left
-  `pa68crun.XXXXXX.o`, about 2 MB, in `TMPDIR` or `/tmp` (in 0.3.0 to 0.5.0). `make check-options` runs every run
-  wrapper with a `TMPDIR` of its own for a program that runs, one refused, one that fails and a refused command
-  line, and asks that nothing be left there.
-- **X192** `dcce9f6`: the README gives an overview of the documentation (a section "Documentation": every document of
-  `spec/` and `doc/`, the skill and the project's files, each with a line on what it says, grouped by the
-  language, using the tools, inside the implementation, the project); `spec/conformance.md`'s status line no
-  longer names release 0.2.0. The tag `v0.5.0` stands on this commit.
-- **0.5.0** `e5add36`: release `0.5.0` (`pa68_version` in `src/sysio/sysio.a68`): OpenCL's and CUDA's devices for `VEC` storage
-  (X176a to X176e), the scheduler of shared memory for one device, computations beyond the budget in pieces and one
-  computation divided with the host's workers (X177a to X177f, X177g the checks on the RTX 4090), the interpreter and
-  the session PA/68 builds in an installation (X174, D108), the IR listing (X175a, D109), what the stage-1 interpreter
-  costs (X179a to X179d), timing checks by rounds (X178a to X178c, X180, X182, X185, X191), `SHORTEN`, `ROUND` and
-  `ENTIER` at the ends (X181, X187), the checks of an operation and a failed input in a session (X183, X184), a case
-  clause's in part and D80 through modes (X186, D110), the front end's error paths and the reference interpreter's
-  depth of calls (X188), the pages `establish` gives (X150, D111), and the documents (X189, X190;
-  `THIRD-PARTY-NOTICES` names `pa68run` and `pa68i` as PA/68's own). The whole matrix (`make nightly`) passed on
-  23c60993 but for `check-septime`'s grid, a defect of the tool that X191 repairs (the step's C lines pass with it);
-  behind 23c60993 X191 and X177g change checks only. This commit changes the number and the documents only. Tagged
-  `v0.5.0`; the release on GitHub is prepared as a draft.
-- **X177g** `9549565`: the checks on the machine's CUDA device (`make check-vec-device`, `doc/vec.md`, "Tests"):
-  `devcost-check.py` holds the scheduler against the driver alone by the wall clock (a row moved by one prefetch, the
-  operands and results of a map moved before their launches, a host-only row as on the heap), `coexec-check.py --cuda`
-  runs P9's table on the device (the model within 1.15 of the faster side with the rows home, every variant the whole's
-  bits, a forced division among them), and `gc-check.py` bounds the collector's domain in managed memory by its budget.
-  A working set beyond the device's memory and the table of sites stay on the sim, by the rules for the device.
-- **X191** `0e074da`: `check-septime`'s grid through C moves a function exactly by its step: a function's own alignment
-  (`.p2align 4`) is made one of 64 as a loop's of 32 is. The no-operations behind a loop's alignment changed the
-  distances of jumps across them, the assembler encoded some of them longer, and the functions behind stood 4 to
-  16 bytes further on than the step: the nightly of 23c60993 failed the step's C lines with "the grid does not
-  move" (X187's `ENTIER` and `ROUND` through C met it). With the repaired tool the C lines pass, 8 of 8 as fast
-  with `--opt` and without.
-- **X190** `23c6099`: the roadmap's release item and its `VEC` item say what is open, not what was built.
-- **X177f** `90090d8`: co-execution (`doc/vec.md`, "Co-execution"): where the model says it pays, one computation is divided
-  between a device and the host's idle workers, by the concept's closed form with the cost of calling helpers and the
-  division's own cost (`rate.help_at`, `rate.split_lat`, which `pa68devices --measure host` now measures), cut at a
-  granule of a map and at a node of a sum's tree, the rates of a class corrected by its last division. The host's part
-  is the pool's helped computation, the long copy's protocol generalised (`pa_x_help_claim`, `pa_x_help_run`): one at a
-  time, the caller never parks while a helper works, a helper not yet come is revoked; workers looking for a task may be
-  called. The bits and failures are the whole's; sched-check makes every division again from the model,
-  `coexec-check.py` times it on the sim, `help_test.c` holds the pool to its contract, `claims-check.py` reads the
-  claim's window and the layer's collections that are no cancellation points from the source.
-- **X150** `2dce535`: the sizes `establish` gives bound the book, as the Report has it (D111): a stream on the stand out channel
-  and a named book on the stand back channel have `p` pages of `l` lines (a named book's lines were not bounded
-  either); writing behind page `p` calls `on physical file end`, `F-transput` without a routine; a size not above 0 is
-  no bound (an extension). `check pos` is the Report's (RR 10.3.3.2.c): a good page with `newpage` by default, then
-  the line-end routine while it yields true, so a format writes behind a page's last line on the next page and a string
-  read behind it goes on there; a character under a format at the physical end is the failure. An event routine that
-  yields true and mends nothing gives up once in a call of `check pos`, as before, and at the physical end it fails as
-  no routine does.
-- **X188g** `94e6942`: the reference interpreter's calls have a depth: a call that would make the chain of calls and creations
-  deeper than 100 000 (a task starts at its creator's depth; `PA68_CALL_DEPTH` sets the limit) fails as the compiled
-  engines fail at the end of their stack, with their line `pa68: error F-resource-exhaustion: the stack is exhausted`
-  ("the stack of a parallel constituent is exhausted" where the task is a constituent of a `PAR` or was made inside
-  one), status 71, at both stages; in a session the input fails. An endless recursion ran there until the machine's
-  memory ended it, also through `DPAR`, `ASYNC`, `PAR` and `DPAR FOR`. The deepest chain of the tests, the corpora, the
-  MC Test Set and the generators' programs is 4003 calls; every endless shape of the review ends at the default before 8
-  GiB (4.2 at stage 0; a local row of a thousand integers costs 40 to 85 KB a call), and so does the MC Test Set's
-  oper05, which the reference interpreter did not run before (its mark in the table is lifted). A task keeps its own
-  segment of its path, and the end of a stack passes AWAIT as it is (both were copied at every level). `make
-  check-limits` asks the failure of the reference interpreter for its recursions.
-- **X188f** `191368a`: a bound whose generators lead back to its own mode declaration (through what generating elaborates: a row's
-  bounds and element, a structure's fields, the modes of the same range and their plain bounds) is a routine of its own,
-  so that its recursion is the run's (RR 4.6.2.c): `MODE M = [1 : UPB HEAP N] INT, N = [1 : UPB HEAP M] INT` printed 0
-  on every engine where the Report recurses without end (the stack is exhausted now), and a bound whose recursion ends
-  (`MODE Tower = [1 : (k > 3 | 0 | k +:= 1; UPB HEAP Tower + 1)] INT`) yielded 1 for 4: the lowering, which lowers a
-  plain bound in place, cut the walk where it met the declaration again. A mode named in a formal position (`REF`,
-  `PROC`, `UNION`) or declared in another range leads nowhere, and such a bound stays plain.
-- **X188e** `ce60d71`: walks over modes have no fixed depth. Below 32 structures the lowering made no bounds for a row (`UPB` 0
-  for 4, and the test of D80 there was lost), below 64 the reference interpreter's slots of a generator's bounds moved
-  (`UPB` 10 for 4), and the compilers ended on an index where they spelt a mode deeper than 64 (on main too); the C
-  emitter's walk to the truth values of a structure lent to C stopped at 64. Rows and structures make no cycle of a
-  well-formed mode; the spelling, which follows references and procedures, keeps its path as the mark and lets it grow.
-  The System V classification of a structure classified its fields twice over: a chain of structures of one field took
-  the native compiler 2 ** n steps (24 levels 28 s; on main too).
-- **X188d** `fb3cdde`: a mode is spelled in 2000 characters at most (its parts behind them as `...`): a mode built of a mode twice
-  over, 28 times (`tests/run/fail_deflex_wide.a68`), has 2 ** 28 parts, and the dumps of `pa68coerce` and `pa68ir` and a
-  diagnostic that names it took 4 GB a second until a limit ended the tool; the parts of a structure are spelled while
-  there is room (600 fields took 6000 characters), a row's commas charged too. `make check-limits` bounds six such runs
-  (`tests/tools/spellcost-check.py`; the build before fails all six).
-- **X188c** `0bfef90`: the lowering lowers nothing behind an error of the front end. Behind `E-MODE-2` for a mode not well formed
-  through a flexible row (`MODE Ma = STRUCT (Ma fa, FLEX [1 : 0] Ma fb); Ma x`) it collected the declarer's bounds for
-  21 s and 8.7 GB until an index ended the tool, and behind a mistake beside a declarer of 2 ** 28 rows it made their
-  bounds; the dump of a refused program's IR is empty now.
-- **X188b** `1e6a6c3`: a specified unit in the out part of a choice clause is `E-SYN-56` (RR 3.4.1.l: the out part is a serial
-  clause, RR 3.4.1.h, i: specified units stand in the in part of a conformity clause): `(u | (REAL r): ROUND r | (INT
-  i): i)` passed the front end and ended in the lowering's `E-IR-3`; also behind `OUT`, `ELSE` and the out part of a
-  brief integral or truth clause. The message names the two forms that are legal: behind a comma in the in part, or
-  behind `|:` and an enquiry.
-- **X188a** `ec46178`: behind an operation's plan the skeleton looked for the operator beyond the last token where nothing ended
-  the definition (`OP (INT) DO INT p := SKIP` at the end of a file: every tool ended on an index). A mode, priority or
-  operation declaration whose indication or operator is missing ends where nothing of a definition follows (`OP (INT)
-  INT` before `END` drew three diagnostics), an operation without its operator is not added to its declaration (its unit
-  drew `E-MODE-111`), and whatever stands where the indication belongs and is followed by `=` is passed over as an
-  identifier is (`MODE IN = INT`, `MODE ; = CHAR`: `E-SYN-14` alone, where four diagnostics followed). `E-MODE-146` for
-  a declaration without a symbol ended the coercer.
+- **X197** `1534ea4`: vecsites-check removes its scratch directory
+- **X194** `d7c4dc1`: the library recognised by the files its units were read from
+- **X195** `5598557`: the verbose VEC report reads its two counts at one moment
+- **X193** `4077538`: pa68crun removes the program's object as well
+- **X192** `dcce9f6`: the README gives an overview of the documentation
+- **0.5.0** `e5add36`: 0.5.0: release 0.5.0
+- **X177g** `9549565`: the scheduler and co-execution judged on the CUDA device
+- **X191** `0e074da`: septime-check's grid through C moves a function by its step
+- **X190** `23c6099`: the roadmap's release and VEC items say what is open
+- **X177f** `90090d8`: one computation divided between a device and the host
+- **X150** `2dce535`: the sizes establish gives bound the book; the Report's check pos
+- **X188g** `94e6942`: the reference interpreter's calls have a depth
+- **X188f** `191368a`: a bound that applies its own mode again is a routine of its own
+- **X188e** `ce60d71`: the bounds of a declarer are collected however deep its modes go
+- **X188d** `fb3cdde`: a mode is spelled in 2000 characters at most
+- **X188c** `0bfef90`: the lowering lowers nothing behind an error of the front end
+- **X188b** `1e6a6c3`: a specified unit in a conformity clause's out part is E-SYN-56
+- **X188a** `ec46178`: the skeleton stays in the tokens, a refused definition told once
 
 ## 2026-12-05
 

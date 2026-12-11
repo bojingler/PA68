@@ -1,0 +1,2 @@
+backbook_task.a68:9:41: error F-division-by-zero: integral division by zero in task main/ASYNC@backbook_task.a68:9:15
+backbook_task.a68:10:18: note: propagated through AWAIT

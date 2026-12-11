@@ -1,0 +1,19 @@
+COMMENT fail_stop_in_body - stop and fin are labels of the standard environment, declared outside every deterministic body:
+  a jump to them inside a unit of a DPAR, the body of a DPAR FOR, the clause of an ASYNC or a pure routine text is
+  E-CAP-3, as a jump to any label declared outside the body is (Foundation 5.3.1, rule C4; D114), with GOTO and
+  without, through a routine declared inside the body, at depth.  A jump to stop of the user task's own flow and one
+  in an unqualified routine stand outside every body and are not refused COMMENT
+BEGIN
+  INT limit := 3;
+  [] INT a = DPAR (BEGIN (limit > 2 | GOTO stop); 1 END, 2);
+  [] INT b = DPAR FOR i TO 4 DO (i = limit | stop); i OD;
+  FUT INT c = ASYNC BEGIN (limit > 2 | GOTO fin); 1 END;
+  [] INT d = DPAR (BEGIN PROC inner = VOID: GOTO stop; (limit > 2 | inner); 1 END, 2);
+  [] INT e = DPAR (BEGIN [] INT t = DPAR FOR i TO 3 DO (i = 2 | fin); i OD; t[1] END, 3);
+  PURE PROC p = (INT i) INT: (i > 10 | GOTO stop; 0 | i);
+  PURE PROC q = (INT i) INT: (i > 10 | fin; 0 | i);
+  PROC plain = VOID: GOTO stop;
+  print ((a[1], b[1], AWAIT c, d[1], e[1], p (1), q (2), newline));
+  IF limit > 5 THEN plain FI;
+  IF limit > 6 THEN GOTO stop FI
+END

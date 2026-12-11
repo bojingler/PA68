@@ -301,10 +301,6 @@ One to three lines each, what is open and where its details are. What has been d
 - A session's input that ends in a module found for it, before its own module began, is thrown away with that module:
   a routine that module stored into a variable of a given prelude before its elaboration was cut still runs away in
   the interpreting session when a later input calls it.
-- A `GOTO stop` in a future that runs on a worker after its input has ended kills the compiled session (at four
-  workers: a segmentation fault, an exhausted stack, or a silent end), where the interpreting session runs the future
-  at its `AWAIT` and drops the awaiting input; the rule is still to decide: which input a stop or a fin in a task
-  ends.
 - `posix_exit (n)` in an input: the interpreting session drops the input silently, the compiled one ends the whole
   session with status n.
 - The stage-0 interpreting session runs past 24 GiB on an input with a display of 30 000 elements.

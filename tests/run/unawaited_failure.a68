@@ -1,0 +1,16 @@
+COMMENT unawaited_failure - a future whose body fails and that nobody awaits has no effect the program can see
+  (Foundation 5.10, 8.6, 8.8; D114): its failure is kept in the future and never reported, and at the program's end
+  it is discarded, no program failure.  So with a failure inside a DPAR FOR in such a future, and with a future that a
+  unit of a DPAR makes and does not await.  With one worker the bodies never run; with more, idle workers run them at
+  once while the program goes on (the worker tests read the pool's report: futures started by an idle worker); either
+  way the output, the error stream and the status are those of the program without the futures COMMENT
+BEGIN
+  PURE PROC work = (INT n) INT: BEGIN INT s := 0; TO n DO s := (s * 31 + 7) MOD 1000003 OD; s END;
+  INT zero := 0;
+  print (("before", newline));
+  FUT INT f = ASYNC (1 OVER zero);
+  FUT [] INT g = ASYNC (DPAR FOR i TO 4 DO (i = 3 | i OVER zero | i) OD);
+  [] INT r = DPAR (BEGIN FUT INT h = ASYNC (2 OVER zero); 5 END, 6);
+  INT w = work (2000000);
+  print (("after ", whole (w, 0), " ", whole (r[1] + r[2], 0), newline))
+END

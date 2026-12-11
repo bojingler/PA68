@@ -91,7 +91,8 @@ What a body (a unit of `DPAR`, the body of a `DPAR FOR`, the clause of an `ASYNC
 - It calls only pure routines (`PURE PROC`, and the standard environment's mathematical and conversion routines):
   a routine variable or an unqualified routine of the outside is `E-CAP-1` or `E-EFF-4`.
 - It does no transput (`E-EFF-2`), no semaphore (`E-EFF-3`), no `PAR` (`E-EFF-5`), jumps to no label outside
-  itself (`E-CAP-3`), and yields a value that holds no name and no unqualified routine (`E-EFF-6`).
+  itself, `stop` and `fin` included (`E-CAP-3`; a pure routine text neither), and yields a value that holds no name
+  and no unqualified routine (`E-EFF-6`).
 - What it may hold and yield is *shareable*: plain values of every size, rows and structures and unions of them,
   `STRING`, `COMPL`, `PURE PROC` values, futures of such modes. `FILE`, `SEMA`, names and routine variables are not.
 - A routine made inside a body over a value the body holds has the body's scope: it cannot be the body's result
@@ -116,6 +117,13 @@ END
 BEGIN
   [] INT r = DPAR FOR i TO 3 DO (i = 2 | GOTO out | i) OD;
 out:
+  SKIP
+END
+```
+
+```algol68 refused E-CAP-3
+BEGIN
+  [] INT r = DPAR (BEGIN GOTO stop; 1 END, 2);
   SKIP
 END
 ```

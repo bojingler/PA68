@@ -1,0 +1,7 @@
+fail_stop_in_body.a68:8:39: error E-CAP-3: jump to label stop declared outside DPAR
+fail_stop_in_body.a68:9:46: error E-CAP-3: jump to label stop declared outside DPAR FOR
+fail_stop_in_body.a68:10:40: error E-CAP-3: jump to label fin declared outside ASYNC
+fail_stop_in_body.a68:11:45: error E-CAP-3: jump to label stop declared outside DPAR
+fail_stop_in_body.a68:12:65: error E-CAP-3: jump to label fin declared outside DPAR
+fail_stop_in_body.a68:13:40: error E-CAP-3: jump to label stop declared outside a pure routine text
+fail_stop_in_body.a68:14:40: error E-CAP-3: jump to label fin declared outside a pure routine text

@@ -1,10 +1,11 @@
-COMMENT A jump to stop inside the body of a future ends the program and writes no book: the body is no place for the
-transput of the task around it, as it is none for its postludes (Companion M 3.4 (8)).  The file is left as it was
-made, empty. COMMENT
+COMMENT A failure that a future's body leaves and an AWAIT passes on ends the program and writes no book, as no failure
+does (doc/transput.md: the books are written at the program's end, a stop or a fin, never at a failure).  The file is
+left as it was made, empty.  (Until D114 the body jumped to stop, which a body may not: fail_stop_in_body.a68.) COMMENT
 BEGIN
   STRING tmp = getenv ("TMPDIR"); STRING dir = (tmp = "" | "/tmp" | tmp);
   FILE o; print ((whole (establish (o, dir + "/pa68-book-task.txt", stand_back_channel, 1, 10, 40), 0), new_line));
   put (o, ("not written", new_line));
-  FUT INT f = ASYNC BEGIN INT k := 1; (k > 0 | GOTO stop); k END;
+  INT zero := 0;
+  FUT INT f = ASYNC BEGIN INT k := 1; k OVER zero END;
   print ((whole (AWAIT f, 0), new_line))
 END
