@@ -3,14 +3,20 @@ COMMENT pa68ir - lowers a program to the typed IR, verifies it and dumps it: one
   Usage: pa68ir [--standard F]... [--prelude F]... [-I DIR]... [--count] [--all] [--gnu] [--supper] [--opt] [--source] file ...
   --opt: dump the IR after the optimiser (OPT).  --source: the listing (LISTING, X175): the dump with every source line
   before the instructions made from it.
-  --vec-sites: in the place of the dump, the table of sites as VECSITES works it out (X177a).
+  --vec-sites: in the place of the dump, the table of sites as VECSITES works it out (X177a); a consumer that is a body
+  names its routine and whether a device can run it (V7a).
+  --vec-bodies: in the place of the dump, the verdicts of DEVSUBSET (V7a): for every body of a DPAR FOR loop the dump would
+  show, whether a device can run it and the first reason it cannot, the formats it needs, the checks it takes (those of
+  --check=LIST and the program's pragmats, as pa68c has them; nothing else of the dump depends on the checks), its
+  captures as the record of a chunk holds them, its result and its profile.
   --module: the file is a packet compiled for linking, as pa68c --module compiles it (the review of X177a, F7): the dump
   shows the table of that object (escape 32 where code compiled apart may read the block; a consumer's position in
   another unit unknown).  A session's attempt adds escape 32 likewise for what its program and modules keep. COMMENT
 
-ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE, SCOPE, EFFECTS, IR, LOWER, OPT, VECSITES, TARGETS, DRIVER, LISTING
+ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE, SCOPE, EFFECTS, IR, LOWER, OPT, DEVSUBSET, VECSITES, TARGETS, DRIVER, LISTING
 BEGIN
   [] STRING args = arguments; INT status := 0; BOOL counts_only := FALSE; BOOL all := FALSE; BOOL vec_sites := FALSE; BOOL module_unit := FALSE; INT opt_level := 0;
+  BOOL vec_bodies := FALSE; CheckSet checks := compiler_default_checks;   # (V7a) the verdicts of DEVSUBSET, and the checks they take #
   BOOL source := FALSE;   # (X175) the listing in the place of the dump #
   STRING cpu_name := ""; FLEX [1 : 0] STRING tunes;
   LEXOPTIONS options := (regime_upper, TRUE, TRUE, FALSE, FALSE, FALSE);
@@ -29,7 +35,7 @@ BEGIN
           BOOL optimising = opt_level > 0 AND UPB faults0 = 0;
           IrUnit u = (optimising | optimise (u0, t, symbols OF p, opt_level, inline_budget OF cpu, inline_depth OF cpu, inline_growth OF cpu) | u0);
           [] DIAGNOSTIC faults = (optimising | verify (u, t, (INT k) STRING: (symbols OF p)[k]) | faults0);
-          IF counts_only OR vec_sites THEN SKIP   # (X177a) the table of sites in the place of the dump, below #
+          IF counts_only OR vec_sites OR vec_bodies THEN SKIP   # (X177a, V7a) the table of sites or the verdicts in the place of the dump, below #
           ELIF source THEN put_listing (out, p, t, u0, u, all, optimising)   # (X175) the dump with the source between #
           ELSE [] STRING symbols = symbols OF p; [] Node nodes = nodes OF p; [] TOKEN toks = tokens OF p;
                [] Routine routines = routines OF u; [] Instr instrs = instrs OF u;
@@ -70,6 +76,15 @@ BEGIN
             # (F8) a position the object holds: of its own unit, where it is compiled for linking #
             PROC in_object = (INT i) BOOL: NOT module_unit OR unit_at (i) = UPB units;
             [] VecSite vs = vec_sites_of (instrs, routines, extra OF u, symbols, module_unit, unit_at, in_object);
+            # (V7a) what DEVSUBSET says of the routine a consumer that is a body names: asked where there is one #
+            BOOL any_body = BEGIN BOOL any := FALSE; FOR s TO UPB vs DO FOR q TO UPB uses OF vs[s] DO IF kind OF (uses OF vs[s])[q] = vu_body THEN any := TRUE FI OD OD; any END;
+            [] Verdict verdicts = (any_body | body_verdicts (instrs, routines, extra OF u, symbols, t, (INT nd) INT: 0) | BEGIN [1 : 0] Verdict none; none END);
+            PROC body_text = (VecUse c) STRING:
+              IF kind OF c /= vu_body THEN ""
+              ELIF op OF c < 1 OR op OF c > UPB verdicts THEN "; several routines"
+              ELSE Verdict v = verdicts[op OF c];
+                   "; routine " + whole (op OF c, 0) + (eligible OF v | ": eligible" + (binary64 OF v | ", binary64" | "") + (binary32 OF v | ", binary32" | "") | ": not eligible")
+              FI;
             FOR s TO UPB vs DO
               VecSite v = vs[s];
               put_line (out, ("site ", whole (k OF v, 0), " of unit ", whole (unit OF v, 0), " at ", pos (node OF instrs[instr OF v]), ": loop depth ", whole (loop_depth OF v, 0),
@@ -79,8 +94,44 @@ BEGIN
                 VecUse c = (uses OF v)[q];
                 put_line (out, ("  consumer ", vec_use_text (c), (kind OF c = vu_body | "" | " op " + whole (op OF c, 0)), " at ",
                                 (shown OF c > 0 | pos (node OF instrs[shown OF c]) + (unit_at (shown OF c) /= unit OF v | " of unit " + whole (unit_at (shown OF c), 0) | "") | "?"),
-                                ": loop depth ", whole (depth OF c, 0), ", in loops with the generator ", whole (shared OF c, 0)))
+                                ": loop depth ", whole (depth OF c, 0), ", in loops with the generator ", whole (shared OF c, 0), body_text (c)))
               OD
+            OD
+          FI;
+          COMMENT (V7a) the verdicts of DEVSUBSET (src/ir/devsubset.a68): a block a body of a DPAR FOR loop that the dump would
+            show, with the checks of the command line and the program's pragmats (as pa68c takes them) COMMENT
+          IF vec_bodies AND NOT counts_only THEN
+            [] Node nodes = nodes OF p; [] TOKEN toks = tokens OF p;
+            [] Routine routines = routines OF u; [] Instr instrs = instrs OF u;
+            PROC pos = (INT node) STRING: (node > 0 | BEGIN TOKEN tt = toks[tok OF nodes[node]]; whole (line OF tt, 0) + ":" + whole (column OF tt, 0) END | "?");
+            CheckSet here := checks; apply_pragmats (nodes, symbols OF p, here);
+            INT bits = (bounds OF here | 1 | 0) + (overflow OF here | 2 | 0) + (real OF here | 4 | 0);
+            REF [] Instr instr_name = HEAP [1 : UPB instrs] Instr := instrs;
+            INT user_base = node_base OF (units OF p)[UPB units OF p];
+            [] BOOL show = shown_routines (instr_name, routines, UPB routines OF u0, user_base, all);
+            [] Verdict verdicts = body_verdicts (instrs, routines, extra OF u, symbols OF p, t, (INT nd) INT: bits);
+            PROC listed = ([] STRING words) STRING:
+              BEGIN STRING s := ""; FOR q TO UPB words DO IF words[q] /= "" THEN s := (s = "" | words[q] | s + ", " + words[q]) FI OD; (s = "" | "nothing" | s) END;
+            FOR r TO UPB routines DO
+              IF (show[r] | kind OF routines[r] = rk_dpar_for_body | FALSE) THEN
+                Verdict v = verdicts[r];
+                put_line (out, ("body routine ", whole (r, 0), " at ", pos (node OF routines[r]), ": ",
+                                (eligible OF v | "eligible" | "not eligible: " + verdict_text (reason OF v) + (at OF v > 0 | " (instruction " + whole (at OF v, 0) + ")" | ""))));
+                put_line (out, ("  needs ", listed (((binary64 OF v | "binary64" | ""), (binary32 OF v | "binary32" | ""))),
+                                "; checks ", listed (((ODD (checks OF v) | "bounds" | ""), (ODD (checks OF v OVER 2) | "overflow" | ""), (ODD (checks OF v OVER 4) | "real" | "")))));
+                put_line (out, ("  result ", body_kind_text (result_kind OF v), ", ", whole (result_bytes OF v, 0), " bytes"));
+                FOR j TO UPB captures OF v DO
+                  BodyCapture cp = (captures OF v)[j];
+                  put_line (out, ("  capture ", whole (j, 0), ": slot ", whole (slot OF cp, 0), ", offset ", whole (offset OF cp, 0), ", ", whole (bytes OF cp, 0), " bytes, ",
+                                  (dims OF cp > 0 | "row of " + body_kind_text (kind OF cp) + ", width " + whole (width OF cp, 0) + ", dimensions " + whole (dims OF cp, 0)
+                                   |: kind OF cp /= dk_none | body_kind_text (kind OF cp) + ", width " + whole (width OF cp, 0)
+                                   | "none")))
+                OD;
+                BodyProfile pf = profile OF v;
+                put_line (out, ("  profile: read ", whole (read_bytes OF pf, 0), ", written ", whole (written_bytes OF pf, 0), ", binary64 ", whole (binary64_ops OF pf, 0),
+                                ", binary32 ", whole (binary32_ops OF pf, 0), ", integer ", whole (integer_ops OF pf, 0), ", conversions ", whole (conversions OF pf, 0),
+                                ", branches ", whole (branches OF pf, 0), ", own loop ", (own_loop OF pf | "yes" | "no")))
+              FI
             OD
           FI;
           INT errors = errors_in (diagnostics OF p) + nd OF t + errors_in (diagnostics OF id) + errors_in (diagnostics OF c) + errors_in (diagnostics OF e) + errors_in (diagnostics OF u) + UPB faults;
@@ -100,6 +151,8 @@ BEGIN
      ("--count", opt_flag, "", "one line of counts in the place of the dump", (STRING v) VOID: counts_only := TRUE),
      ("--all", opt_flag, "", "dump the routines of the preludes too", (STRING v) VOID: all := TRUE),
      ("--vec-sites", opt_flag, "", "the table of sites in the place of the dump: what VECSITES finds of each vector generator", (STRING v) VOID: vec_sites := TRUE),
+     ("--vec-bodies", opt_flag, "", "the verdicts in the place of the dump: which bodies of DPAR FOR loops a device can run (DEVSUBSET), and why not", (STRING v) VOID: vec_bodies := TRUE),
+     ("--check=", opt_prefix, "LIST", "the checks the verdicts of --vec-bodies take (as pa68c --check; nothing else depends on them)", (STRING v) VOID: IF NOT parse_checks (v, checks) THEN write_stderr ("pa68ir: unknown check in --check=" + v + newline_char); terminate (2) FI),
      ("--module", opt_flag, "", "the file is a packet compiled for linking (as pa68c --module): the table of that object", (STRING v) VOID: BEGIN module_unit := TRUE; for_linking := TRUE END),
      ("--opt", opt_flag, "", "dump what the optimiser yields", (STRING v) VOID: opt_level := 1),
      ("--source", opt_flag, "", "the listing: the dump with every source line before the instructions made from it (doc/ir.md)", (STRING v) VOID: source := TRUE),

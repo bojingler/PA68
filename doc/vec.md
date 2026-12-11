@@ -94,7 +94,7 @@ the report says the counts.
 
 `rt/c/pa68vec_sched.c` (X177c; `plan/x177_design.md` 4) decides where `VEC` storage lies and what moves when, for one
 device: what lies where in shared memory is a matter of time only (it is coherent, and a move changes no value), so it
-decides by cost, from the device's facts read once at the adoption, the table of sites (format 2, `doc/native.md`) and
+decides by cost, from the device's facts read once at the adoption, the table of sites (format 2 or 3, `doc/native.md`) and
 what it has seen in the run, and keeps a belief of where every granule lies, asked of the backend where it can tell
 (the entry `where`).  It has no thread and one lock, never held across a wait, a collection or compiled code, nor
 while the collector is asked anything that takes the collector's lock (which is taken before the scheduler's where the
@@ -518,6 +518,14 @@ through sched-check.
 Not divided in this release: a computation cut into pieces (beyond the budget), a device with memory of its own (M0
 copies), and a computation offered from a thread while another helped computation runs (its host part is the caller's
 alone, its share computed so). The first offer of a program whose pool has not started finds no worker idle.
+
+## The bodies of `DPAR FOR` loops
+
+Which bodies of `DPAR FOR` loops a device can run is decided by the compiler (`DEVSUBSET`, `doc/ir.md`, V7a) and written
+into the table of sites (format 3, `doc/native.md`); `pa68ir --vec-bodies` shows it. No body runs on a device yet: the
+layer's path for them, the texts (OpenCL C and PTX, written by the compiler and compiled by the driver at run time) and
+their tests come with the next slices of V7. Until then every body runs on the processor, and the scheduler counts a
+body that reads a row in place as the host's work, as before.
 
 ## The OpenCL backend
 

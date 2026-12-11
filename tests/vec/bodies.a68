@@ -1,0 +1,107 @@
+COMMENT bodies.a68 (V7a): which bodies of DPAR FOR loops a device can run.  Every body says on the line where it begins
+  what DEVSUBSET (src/ir/devsubset.a68) must find, without the optimiser (plain) and with it (opt): eligible, or the first
+  reason it is not.  tests/tools/devtext-check.py holds pa68ir --vec-bodies to these expectations and to a predicate of
+  its own over the IR dump; the program runs as any test of tests/vec (bodies.out) and prints what its loops yield.
+  A body for every row of the design's table of instructions (plan/vec/v7_design.md 2.2) and every group of holes (2.4)
+  that a legal program can reach, in and out.  The expectations were worked out from the design before the first run. COMMENT
+BEGIN
+  INT n = 8;
+  REAL k = 2.5;
+  [1 : n] REAL a; FOR i TO n DO a[i] := i OD;
+  [1 : n] BITS bs; FOR i TO n DO bs[i] := BIN (i * 37) OD;
+  [1 : n, 1 : 2] REAL m; FOR i TO n DO m[i, 1] := i; m[i, 2] := 2 * i OD;
+  [1 : n] SHORT INT si; [1 : n] SHORT SHORT SHORT INT bi; FOR i TO n DO si[i] := SHORTEN i; bi[i] := SHORTEN SHORTEN SHORTEN i OD;
+  STRING word = "abcdefgh";
+  BOOL flag = TRUE; CHAR mark = "x";
+  STRUCT (REAL x, REAL y) pt = (1.0, 2.0);
+  PURE PROC twice = (REAL x) REAL: x * 2.0 + 1.0;
+  PURE PROC fact = (INT j) INT: (j <= 1 | 1 | j * fact (j - 1));
+  PURE PROC (REAL) REAL c_floor = NEST PURE C "floor";
+
+  # ---- in: what a device can run ---- #
+  [] REAL r1 = DPAR FOR i TO n DO a[i] * k + 1.0 OD;   # V7: eligible #
+  [] INT r2 = DPAR FOR i TO n DO INT s := 0; FOR j TO 4 DO s +:= j * i OD; s MOD 7 + s OVER 3 - ABS s + SIGN s OD;   # V7: eligible #
+  [] SHORT REAL r3 = DPAR FOR i TO n DO SHORTEN a[i] OD;   # V7: eligible #
+  [] BOOL r4 = DPAR FOR i TO n DO a[i] > 2.0 AND ODD i OR NOT (i = 3) OD;   # V7: eligible #
+  [] CHAR r5 = DPAR FOR i TO n DO CHAR c = REPR (ABS "a" + i MOD 26); (c < "e" | c | "z") OD;   # V7: eligible #
+  [] INT r6 = DPAR FOR i TO n DO ABS (bs[i] AND 16rff OR bs[1] XOR bs[2]) OD;   # V7: eligible #
+  [] REAL r7 = DPAR FOR i TO n DO REAL x = i; x * 0.5 + i / 2 OD;   # V7: eligible #
+  [] INT r8 = DPAR FOR i TO n DO ENTIER (a[i] / 3.0) + ROUND (a[i] * 0.5) OD;   # V7: eligible #
+  [] REAL r9 = DPAR FOR i TO n DO sqrt (a[i] * a[i]) + small_real * 0.0 + (i = max_int | 0.0 | 1.0) OD;   # V7: eligible #
+  [] INT r10 = DPAR FOR i TO n DO UPB a - LWB a + ELEMS a + i OD;   # V7: eligible #
+  [] REAL r11 = DPAR FOR i TO n DO CASE i MOD 3 + 1 IN 1.0, 2.0, 3.0 ESAC OD;   # V7: eligible #
+  [] INT r12 = DPAR FOR i TO n DO SHORT INT h = SHORTEN i; LENG h + 1 OD;   # V7: eligible #
+  [] REAL r13 = DPAR FOR i TO n DO i * a[i] - (a[i] < i | 1.0 | 0.0) OD;   # V7: eligible #
+  [] REAL r14 = DPAR FOR i TO n DO m[i, 1] + m[i, 2] OD;   # V7: eligible #
+  [] INT r15 = DPAR FOR i TO n DO LENG si[i] + LENG LENG LENG bi[i] OD;   # V7: eligible #
+  [] CHAR r16 = DPAR FOR i TO n DO word[i] OD;   # V7: eligible #
+  [] CHAR r17 = DPAR FOR i TO n DO (flag | mark | "y") OD;   # V7: eligible #
+  [] REAL r18 = DPAR FOR i TO n DO REAL s := a[i]; s +:= 1.0; s -:= 0.5; s *:= 2.0; s /:= 4.0; s +:= i; s OD;   # V7: eligible #
+  [] INT r19 = DPAR FOR i TO n DO INT s := i; s +:= 3; s -:= 1; s *:= 2; s OVERAB 2; s MODAB 5; s OD;   # V7: eligible #
+  [] REAL r20 = DPAR FOR i TO n DO pi * a[i] OD;   # V7: eligible #
+  [] SHORT REAL r25 = DPAR FOR i TO n DO SHORT REAL x = SHORTEN a[i]; x * x + x / SHORT 2.0 OD;   # V7: eligible #
+
+  # ---- in with the optimiser only: what it puts in place ---- #
+  [] REAL r21 = DPAR FOR i TO n DO twice (a[i]) OD;   # V7: plain no, a captured value of a mode no device holds; opt eligible #
+  [] REAL r22 = DPAR FOR i TO n DO PROC (REAL) REAL g = sqrt; g (a[i]) OD;   # V7: plain no, a load of a frame further out; opt eligible #
+  [] INT r23 = DPAR FOR i TO n DO PROC g = (INT j) INT: j + 1; g (i) OD;   # V7: plain no, a call of a routine; opt eligible #
+  [] REAL r24 = DPAR FOR i TO n DO [] REAL b = a; b[i] OD;   # V7: plain no, a value kept in a slot that a device does not hold; opt eligible #
+
+  # ---- what a body reads of its own storage is written before on every path (the review of V7a, finding 1): no path is
+    told apart by its condition, so u1, u4 and u5 are refused although no iteration of theirs takes the path ---- #
+  [] INT u1 = DPAR FOR i TO n DO INT s; (i <= 32 | s := i); s OD;   # V7: no, a variable or a slot of the body read where a path has not written it #
+  [] INT u2 = DPAR FOR i TO n DO INT s; (i <= 4 | s := i | s := -i); s OD;   # V7: eligible #
+  [] INT u3 = DPAR FOR i TO n DO INT t := 0; FOR j TO 3 DO INT s; s := j * i; t +:= s OD; t OD;   # V7: eligible #
+  [] INT u4 = DPAR FOR i TO n DO INT s; FOR j TO i DO s := j OD; s OD;   # V7: no, a variable or a slot of the body read where a path has not written it #
+  [] INT u5 = DPAR FOR i TO n DO INT s; CASE i MOD 2 + 1 IN s := 1, s := 2 ESAC; s OD;   # V7: no, a variable or a slot of the body read where a path has not written it #
+  [] INT u6 = DPAR FOR i TO n DO INT s; CASE i MOD 2 + 1 IN s := 1 OUT s := 2 ESAC; s OD;   # V7: eligible #
+  # a name that is one of two variables: written through, it writes neither for the rule; read through, it counts as unwritten #
+  [] INT u9 = DPAR FOR i TO n DO INT s := 0, t := 0; REF INT r = (i > 4 | s | t); r := i; s + t OD;   # V7: eligible #
+  [] INT u10 = DPAR FOR i TO n DO INT s := 0, t := 0; REF INT r = (i > 4 | s | t); r := i; r OD;   # V7: no, a variable or a slot of the body read where a path has not written it #
+  # the GNU prelude's holes: ANDTH (both operands elaborated, then the hole) and a constant #
+  [] BOOL u7 = DPAR FOR i TO n DO a[i] > 2.0 ANDTH a[i] < 6.0 OD;   # V7: eligible #
+  [] INT u8 = DPAR FOR i TO n DO min_int + i OD;   # V7: eligible #
+
+  # ---- out: what no device runs ---- #
+  [] INT o1 = DPAR FOR i TO n DO [] INT inner = DPAR FOR j TO 3 DO   # V7: no, a task #
+                j * 2 OD; inner[1] + i OD;   # V7: eligible #
+  [] REAL o2 = DPAR FOR i TO n DO COMPL z = a[i]; re OF z OD;   # V7: no, a widening no device makes #
+  [] INT o3 = DPAR FOR i TO n DO UNION (INT, REAL) u = i; (u | (INT j): j | 0) OD;   # V7: no, a united value #
+  [] REAL o4 = DPAR FOR i TO n DO REAL s := a[i]; REF REAL rs = s; (rs IS s | 1.0 | 2.0) OD;   # V7: no, a comparison of names #
+  [] INT o5 = DPAR FOR i TO n DO i ** 2 OD;   # V7: no, an operation of the standard environment no device does #
+  [] INT o6 = DPAR FOR i TO n DO ABS (bs[i] SHL 1) OD;   # V7: no, an operation of the standard environment no device does #
+  [] REAL o7 = DPAR FOR i TO n DO a[i : i][1] OD;   # V7: no, a slice that is no subscript of a captured row #
+  [] REAL o8 = DPAR FOR i TO n DO [1 : 2] REAL t; t[1] := a[i]; t[1] OD;   # V7: no, a name made in the body that is no variable of a plain value #
+  [] REAL o9 = DPAR FOR i TO n DO REF REAL h = HEAP REAL := a[i]; h OD;   # V7: no, storage made on the host #
+  [] REAL o10 = DPAR FOR i TO n DO [] REAL t = (a[i], 1.0); t[1] OD;   # V7: no, storage made on the host #
+  [] INT o11 = DPAR FOR i TO n DO [] BOOL bb = bs[i]; (bb[64] | 1 | 0) OD;   # V7: no, a widening no device makes #
+  [] BOOL o12 = DPAR FOR i TO n DO LENG i * LENG i > LENG 3 OD;   # V7: no, a value of a mode no device holds #
+  [] REAL o13 = DPAR FOR i TO n DO SHORTEN (LENG a[i] * LENG 2.0) OD;   # V7: no, a value of a mode no device holds #
+  [] INT o14 = DPAR FOR i TO n DO fact (i MOD 5) OD;   # V7: plain no, a captured value of a mode no device holds; opt no, a load of a frame further out #
+  [] REAL o15 = DPAR FOR i TO n DO c_floor (a[i] / 3.0) OD;   # V7: no, a call of C #
+  [] REAL o16 = DPAR FOR i TO n DO x OF pt * a[i] OD;   # V7: no, a captured value of a mode no device holds #
+  [] STRING o17 = DPAR FOR i TO n DO "x" * i OD;   # V7: no, an operation of the standard environment no device does #
+  [] REAL o18 = DPAR FOR i TO n DO exp (a[i] / 8.0) OD;   # V7: no, an operation of the standard environment no device does #
+  [] BITS o19 = DPAR FOR i TO n DO BIN i OD;   # V7: no, an operation of the standard environment no device does #
+  [] SHORT SHORT REAL o20 = DPAR FOR i TO n DO SHORTEN SHORTEN a[i] OD;   # V7: no, a value of a mode no device holds #
+
+  # what the loops yield, the same on every engine #
+  PROC sum_int = ([] INT r) INT: BEGIN INT s := 0; FOR i FROM LWB r TO UPB r DO s +:= i * r[i] OD; s END;
+  PROC sum_real = ([] REAL r) REAL: BEGIN REAL s := 0.0; FOR i FROM LWB r TO UPB r DO s +:= i * r[i] OD; s END;
+  PROC chars = ([] CHAR r) STRING: BEGIN STRING s := ""; FOR i FROM LWB r TO UPB r DO s +:= r[i] OD; s END;
+  PROC truths = ([] BOOL r) STRING: BEGIN STRING s := ""; FOR i FROM LWB r TO UPB r DO s +:= (r[i] | "T" | "F") OD; s END;
+  print (("in:", whole (sum_int (r2), 0), " ", truths (r4), " ", chars (r5), " ", whole (sum_int (r6), 0), " ", whole (sum_int (r8), 0), " ",
+          whole (sum_int (r10), 0), " ", whole (sum_int (r12), 0), " ", whole (sum_int (r15), 0), " ", chars (r16), " ", chars (r17), " ",
+          whole (sum_int (r19), 0), " ", whole (sum_int (r23), 0), newline));
+  print (("reals:", fixed (sum_real (r1), 0, 2), " ", fixed (LENG r3[1] + LENG r3[n], 0, 2), " ", fixed (sum_real (r7), 0, 2), " ",
+          fixed (sum_real (r9), 0, 2), " ", fixed (sum_real (r11), 0, 2), " ", fixed (sum_real (r13), 0, 2), " ", fixed (sum_real (r14), 0, 2), " ",
+          fixed (sum_real (r18), 0, 4), " ", fixed (sum_real (r21), 0, 2), " ", fixed (sum_real (r22), 0, 4), " ", fixed (sum_real (r24), 0, 2), " ", fixed (LENG r25[n], 0, 2), newline));
+  print (("out:", whole (sum_int (o1), 0), " ", fixed (sum_real (o2), 0, 2), " ", whole (sum_int (o3), 0), " ", fixed (sum_real (o4), 0, 2), " ",
+          whole (sum_int (o5), 0), " ", whole (sum_int (o6), 0), " ", fixed (sum_real (o7), 0, 2), " ", fixed (sum_real (o8), 0, 2), " ",
+          fixed (sum_real (o9), 0, 2), " ", fixed (sum_real (o10), 0, 2), " ", whole (sum_int (o11), 0), " ", truths (o12), " ",
+          fixed (sum_real (o13), 0, 2), " ", whole (sum_int (o14), 0), " ", fixed (sum_real (o15), 0, 2), " ", fixed (sum_real (o16), 0, 2), " ",
+          o17[3], " ", whole (ELEMS o18, 0), " ", whole (ABS o19[5], 0), " ", whole (ELEMS o20, 0), newline));
+  print (("written:", whole (sum_int (u1), 0), " ", whole (sum_int (u2), 0), " ", whole (sum_int (u3), 0), " ", whole (sum_int (u4), 0), " ",
+          whole (sum_int (u5), 0), " ", whole (sum_int (u6), 0), " ", truths (u7), " ", whole (u8[n] - min_int, 0), " ",
+          whole (sum_int (u9), 0), " ", whole (sum_int (u10), 0), newline))
+END

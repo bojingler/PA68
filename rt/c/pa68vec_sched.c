@@ -113,7 +113,7 @@ struct sunit {
                                                   return rule sent home the last time: a bit each from its first */
 };
 typedef struct {
-  const pa_vecsite *site; int known, consumers, offers, writes, reads, escapes, repeats;   /* the record as read (known: format 2, not off) */
+  const pa_vecsite *site; int known, consumers, offers, writes, reads, escapes, repeats;   /* the record as read (known: format 2 or 3, not off) */
   long blocks, offered, freed_unoffered, host_offered, back_and_forth;
 } ssite;
 
@@ -227,7 +227,7 @@ void pa_sched_note(const char *fmt, ...) {
 /* the sim's own lines (its answers to `where`, what a loss took) go to the same log, written by the sim */
 static void sim_line(const char *line) { if (logging) log_write(line, strlen(line)); }
 
-/* ---- sites: the record read once (format 2 only, not off; scrambled where asked), and the history ---- */
+/* ---- sites: the record read once (format 2 or 3, not off; scrambled where asked), and the history ---- */
 static uint64_t mix(uint64_t x) { x ^= x >> 33; x *= 0xff51afd7ed558ccdull; x ^= x >> 33; x *= 0xc4ceb9fe1a85ec53ull; x ^= x >> 33; return x; }
 static void grow_sites(void) {
   int c = csites ? 2 * csites : 1024;
@@ -254,7 +254,7 @@ static ssite *site_of(const pa_vecsite *s) {
     if (!x) return NULL;
     sites[h] = x; nsites++;
     x->site = s;
-    x->known = sites_mode != 1 && s->format == PA_VECSITE_FORMAT;
+    x->known = sites_mode != 1 && s->format >= 2 && s->format <= PA_VECSITE_FORMAT;   /* (V7a: format 3 is 2 with the bodies' verdicts) */
     if (x->known) {
       x->consumers = s->consumers; x->writes = s->host_writes; x->reads = s->host_reads; x->escapes = s->escapes;
       for (int k = 0; k < s->consumers && s->consumer; k++) {

@@ -16,7 +16,7 @@ site 9 of unit 4 at 40:20: loop depth 0, consumers 1, host writes none, host rea
   consumer offer real op 21 at 42:18: loop depth 0, in loops with the generator 0
 site 10 of unit 4 at 44:11: loop depth 0, consumers 0, host writes none, host reads none, escapes stored
 site 11 of unit 4 at 45:20: loop depth 0, consumers 1, host writes only before the first consumer, host reads none, escapes none
-  consumer body at 47:20: loop depth 0, in loops with the generator 0
+  consumer body at 47:20: loop depth 0, in loops with the generator 0; routine 2112: eligible, binary64
 site 12 of unit 4 at 48:20: loop depth 0, consumers 0, host writes only before the first consumer, host reads only before the first consumer, escapes none
 site 14 of unit 4 at 52:20: loop depth 0, consumers 0, host writes none, host reads none, escapes C
 site 15 of unit 4 at 54:20: loop depth 0, consumers 1, host writes only before the first consumer, host reads none, escapes none

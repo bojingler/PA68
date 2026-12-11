@@ -436,6 +436,55 @@ writes before and after them, and where it escapes. The emitters write it into t
 `doc/native.md`, "Vector generators and the table of sites"); `pa68ir --vec-sites` prints it in the place of the dump.
 It changes no instruction: the table is a hint for the scheduler of shared memory.
 
+## Which bodies a device can run: `DEVSUBSET`
+
+`src/ir/devsubset.a68` (V7a) decides, on the IR the host's emitter gets (after the optimiser where `--opt` is given),
+which bodies of `DPAR FOR` loops a device can run to the host's bits. It changes no instruction, and no body runs on a
+device before the layer has a path for them (V7b): the verdicts are written into the table of sites and nothing reads
+them yet. A body is eligible where every instruction of its routine is of the subset below, every value it makes and
+every slot it reads holds a value of a mode a device holds, and the loops that make it capture the same modes. The rule
+names what is fine: an instruction kind, a hole, a mode or a use of a value it does not name makes the body ineligible,
+also one that a later change adds to the IR.
+
+- Control: `nop`, `label`, the branches, `ret`, `void`, `relax`, `assert`, `fail`, `enter`, `leave`, the steps and
+  tests of loops, `task-index`.
+- Values: `const` and `skip`; `widen` of an integer or a real to a real; the holes of integer, real, truth-value,
+  character and bits arithmetic, comparisons and conversions that a device does to the host's bits (with `OVER`, `MOD`,
+  `/` of integers, `ENTIER`, `ROUND`, `LENG`, `SHORTEN`, `REPR`), `sqrt` and the constants of the environment. Not:
+  `**`, the shifts and the other operations of bits on single bits, `BIN`, the functions of `exp` to `arctan`,
+  `random`, strings, transput, complex numbers.
+- Storage: loads and stores of the body's own frame; a load of a slot of a frame further out only where the whole IR
+  stores that slot once, with a constant of the environment (`max int`, `pi`, `small real` are identities of the
+  standard prelude, and every other free identifier of a body is captured); a captured row read by subscripts (no trim)
+  and asked for its bounds; the store of an iteration's value into the result's elements.
+- Variables: a `loc` of a plain value whose name is only dereferenced, assigned to, changed by an assigning operator,
+  voided, or kept in a slot of the body's frame that holds nothing else (without the optimiser every variable is such a
+  name in a slot).
+- What the body reads of its own storage, a slot of its frame or a variable, is written before on every path from the
+  routine's entry: a forward analysis over the routine's blocks, in which a block's paths in, a loop's head among them,
+  count as written only what all of them wrote, and in which no path is told apart by its condition; a name that may be
+  one of several variables (`(c | x | y) +:= 1`) counts as unwritten where it is read. Otherwise the host would read
+  what the frame or the variable held before, with the optimiser what the iteration before it in the same chunk left,
+  and a device something else. A body refused so costs its loop the device, never a bit.
+
+The modes a device holds are integers of 64, 32, 16 and 8 bits, bits of those widths, truth values, characters, `REAL`
+(binary64) and `SHORT REAL` (binary32), and rows of these as captured values. A captured value of another mode is
+allowed where the body never loads it: the optimiser puts the routine a body was given in place and leaves the
+capture, so `--opt` lets more bodies run on a device (`tests/vec/bodies.a68` has three that are eligible with it
+alone). Beside the verdict stand the first reason a body is not eligible and the instruction where it stands, the
+formats it needs, the checks of its unit, its captures as the record of a chunk holds them (offset, bytes, kind,
+width, dimensions: the native emitter's `args_record`), the result's kind and bytes, and its *profile*: one pass
+through the routine, the bytes it reads from captured rows and writes as its result, its operations by class
+(binary64, binary32, integer, conversions, comparisons and branches) and whether it has a loop of its own. The
+profile is a mix, not a cost: the layer is to scale it by the host's measured cost of an iteration.
+
+`pa68ir --vec-bodies` prints the verdicts in the place of the dump (`--check=LIST` and the program's pragmats give the
+checks they take); `tests/vec/bodies.a68` holds a body for every row a legal program reaches, in and out, with its
+expectation on the line where it begins, and `tests/tools/devtext-check.py` (in `check-vec`) holds the verdicts to
+those and to a predicate of its own over the dump, without the optimiser and with it, and that predicate alone over
+every body of the tests with `DPAR FOR` loops or access clauses (the library's bodies among them). A wrong verdict
+shows in no value. The emitters write a body's verdict into the table of sites (format 3, `doc/native.md`).
+
 ## The optimiser's account: `--explain-opt`
 
 `pa68c --explain-opt` runs the optimiser as `--opt` does and writes its account to standard error, one line per note

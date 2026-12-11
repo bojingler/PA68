@@ -1686,8 +1686,15 @@ through C a `static const` array.
   a consumer, -1 unknown) and its *escapes* (bits: 1 stored where it is lost from sight, 2 given to a routine whose text
   is not followed, 4 given to C, 8 yielded or made part of another value, 16 a use the pass does not know, 32 kept in a
   slot of the program or a module that code compiled apart may read: a later input of a session, or another object
-  where the unit is compiled for linking). The runtime reads formats 1 and 2 and takes any
+  where the unit is compiled for linking). The runtime reads formats 1 to 3 and takes any
   other for no data.
+- (V7a) Format 3, written where a consumer of a unit's sites is a body (of a `DPAR FOR`, or a unit of a `DPAR`), is
+  format 2 and more: a body's consumer record says what `DEVSUBSET` decided of it (`what`: 1 eligible, 2 it needs
+  binary64, 4 binary32, 8 and 16 its PTX and OpenCL C texts, which nothing writes yet; 0 where it is not eligible or
+  where one place holds the bodies of several routines) and points at its profile (`op`, 1 up, 0 none), and the header
+  gives the number of profiles and their place (`pa_vecprofile`, 32 bytes each, `pa_vecprofiles_U`; `doc/ir.md`). A
+  unit whose table has no body keeps format 2, and nothing else of a program's text changes. This release reads format
+  3 as format 2.
 
 The facts come from the pass `VECSITES` (`src/ir/vecsites.a68`), which both emitters (and so the compiled session) ask
 on the IR after the optimiser, only where there is a site, and which `pa68ir --vec-sites` dumps (with `--module`, the

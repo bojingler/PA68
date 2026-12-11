@@ -7,14 +7,26 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-11
 
-- **X198**: a jump to `stop` or `fin` inside a deterministic body (a unit of a `DPAR`, the body of a `DPAR FOR`, the
+- **V7a**: which bodies of `DPAR FOR` loops a device can run. `DEVSUBSET` (`src/ir/devsubset.a68`) is one predicate over
+  the IR the host's emitter gets: a body is eligible where every instruction is of a subset (the arithmetic,
+  comparisons and conversions of integers of 8 to 64 bits, bits, truth values, characters, `REAL` and `SHORT REAL` that
+  a device does to the host's bits; captured rows read by subscripts; the body's own variables; the constants of the
+  standard environment), named kind by kind so that a new kind is ineligible until it is named, and what a body reads of
+  its own frame or variables is written before on every path (a forward analysis). The verdict gives the
+  first reason a body is not eligible, the formats it needs, its checks, its captures as the record of a chunk holds
+  them and the profile of one pass through it; `pa68ir --vec-bodies` prints it (`--check=LIST` for the checks), and
+  the table of sites is of format 3 where a body is among a unit's consumers (its verdict and profile), which the
+  runtime reads as format 2: no body runs on a device yet, and no program's text changes beside such a table.
+  `tests/vec/bodies.a68` has a body for every row a legal program reaches, in and out, and `devtext-check.py` holds the
+  verdicts to its expectations and to a predicate of its own over the dump of every test with such loops.
+- **X198** `8bb4a65`: a jump to `stop` or `fin` inside a deterministic body (a unit of a `DPAR`, the body of a `DPAR FOR`, the
   clause of an `ASYNC`) or a pure routine text is `E-CAP-3`, as a jump to any label declared outside the body is
   (Foundation 5.3.1, rule C4; D114). The effects pass took the labels of the standard environment for standard
   facilities bound statically and let such jumps through; the compiled engines then ran them on whatever thread ran
   the task (a worker jumped to the main thread's jump buffer: crashes and garbage at the end, the review of X196
   saw 22 runs in 40, and a stop by a worker won over an earlier unit's failure). A future nobody awaits whose body
   fails changes nothing the program can see (`tests/run/unawaited_failure.a68`, at 1, 4 and 128 workers).
-- **X199**: the CUDA Toolkit as a judge, never at run time (D113). `make check-cuda-tools` (in the whole check; "not
+- **X199** `6348cf0`: the CUDA Toolkit as a judge, never at run time (D113). `make check-cuda-tools` (in the whole check; "not
   tried" without the toolkit): the runtime's PTX (`tests/native/ptxkernels.c dump`) names a rounding for every
   floating-point operation and holds no `.ftz` or approximation, and `ptxas` takes it for seven architectures and
   writes the same machine code with contraction allowed as without (`tests/tools/ptx-check.py`); our declarations of the

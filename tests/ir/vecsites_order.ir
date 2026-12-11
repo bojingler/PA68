@@ -8,11 +8,11 @@ site 4 of unit 3 at 31:22: loop depth 0, consumers 1, host writes after a consum
   consumer offer real op 21 at 35:20: loop depth 1, in loops with the generator 0
 site 5 of unit 3 at 39:20: loop depth 0, consumers 3, host writes only before the first consumer, host reads after a consumer, escapes none
   consumer offer real op 21 at 40:18: loop depth 0, in loops with the generator 0
-  consumer body at 41:21: loop depth 0, in loops with the generator 0
-  consumer body at 42:24: loop depth 0, in loops with the generator 0
+  consumer body at 41:21: loop depth 0, in loops with the generator 0; several routines
+  consumer body at 42:24: loop depth 0, in loops with the generator 0; routine 1996: not eligible
 site 6 of unit 3 at 43:20: loop depth 0, consumers 2, host writes only before the first consumer, host reads after a consumer, escapes none
-  consumer body at 44:21: loop depth 0, in loops with the generator 0
-  consumer body at 45:25: loop depth 0, in loops with the generator 0
+  consumer body at 44:21: loop depth 0, in loops with the generator 0; several routines
+  consumer body at 45:25: loop depth 0, in loops with the generator 0; routine 1996: not eligible
 site 7 of unit 3 at 47:20: loop depth 0, consumers 1, host writes only before the first consumer, host reads none, escapes none
   consumer offer real op 21 at 47:58: loop depth 1, in loops with the generator 0
 site 8 of unit 3 at 50:22: loop depth 0, consumers 1, host writes only before the first consumer, host reads none, escapes none

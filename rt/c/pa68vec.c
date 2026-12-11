@@ -48,8 +48,10 @@
 _Static_assert(sizeof(pa_vecsite) == 128, "the record of a site is the 128 bytes the emitters write");
 _Static_assert(offsetof(pa_vecsite, bounds) == 40 && offsetof(pa_vecsite, consumer) == 120, "the record's fields stand where the emitters write them");
 _Static_assert(sizeof(pa_vecuse) == 32 && offsetof(pa_vecuse, node) == 24, "a consumer's record is the 32 bytes the emitters write (X177a)");
-/* (X177a) a table of a format the layer knows: 1 (X172b) or 2 (VECSITES); any other is no data (concept 4.8) */
-static int site_known(const pa_vecsite *s) { return s && (s->format == 1 || s->format == PA_VECSITE_FORMAT); }
+_Static_assert(sizeof(pa_vecprofile) == 32, "a body's profile is the 32 bytes the emitters write (V7a)");
+/* (X177a) a table of a format the layer knows: 1 (X172b), 2 (VECSITES) or 3 (V7a: 2 and the bodies' verdicts, read as 2 in
+   this release); any other is no data (concept 4.8) */
+static int site_known(const pa_vecsite *s) { return s && s->format >= 1 && s->format <= PA_VECSITE_FORMAT; }
 /* the layer's name: the header of every table of sites points at it (its desc), so that a program with vector generators
    links this object and a program without links none of it */
 const char pa_vec_layer[] = "the layer of devices";

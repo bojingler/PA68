@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """vecformat-check.py --build BUILD --record FILE: a table of sites of a format this runtime does not know is no data (the
 review of X177a, F9; concept 4.8).  A program with a vector generator of half a megabyte is compiled natively, the
-format word of its site's record is made 3 and its element bytes 0 (a table a later release might write), the text is
+format word of its site's record is made 4 and its element bytes 0 (a table a later release might write), the text is
 assembled and linked with the runtime, and the program is run with the simulated device of FILE attached: the layer must
 say that it reads the table as no data and place the block as it places one without a table (in the device's shared
 memory, D89's default), not by a field of the table it does not know (element bytes 0 would keep it on the host).  And
-the same with the format word left at 2: its element bytes 0 do keep the block on the host (the field is read where the
-format is known)."""
+the same with the format word left at 2, and made 3 (V7a: format 2 with the bodies' verdicts, read as 2): its element bytes
+0 do keep the block on the host (the field is read where the format is known)."""
 import argparse, os, re, shutil, sys, tempfile, threading
 threading.stack_size(16 << 20)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -22,7 +22,8 @@ END
 """
 
 def forge(text, fmt, elem):
-    """every site record of every table gets the format word fmt and the element bytes elem; the count of records"""
+    """every site record of every table gets the format word fmt and the element bytes elem (None: as written); the count of
+    records"""
     lines = text.split("\n"); inside = False; n = 0
     for i, l in enumerate(lines):
         if re.match(r"^pa_vecsites_\d+:$", l): inside = True; continue
@@ -31,7 +32,7 @@ def forge(text, fmt, elem):
             if m and int(m.group(2)) > 0:
                 lines[i] = "%s.long %d, %s" % (m.group(1), fmt, m.group(2))
                 q = [x.strip() for x in lines[i + 1].strip()[5:].split(",")]
-                lines[i + 1] = "        .quad %s, %s, %d" % (q[0], q[1], elem); n += 1
+                lines[i + 1] = "        .quad %s, %s, %s" % (q[0], q[1], q[2] if elem is None else elem); n += 1
             elif not l.strip().startswith((".long", ".quad")): inside = False
     return "\n".join(lines), n
 
@@ -46,7 +47,7 @@ def main():
     if p.returncode != 0: print("vecformat: the compilation ended with %d: %s" % (p.returncode, (p.stderr or "")[-300:])); return 1
     text = open(os.path.join(scratch, "p.s")).read()
     failures = []
-    for fmt, where, said in ((3, "shared", r"a table of format 3, read as no data"), (2, "domain 1", None)):
+    for fmt, where, said in ((4, "shared", r"a table of format 4, read as no data"), (2, "domain 1", None), (3, "domain 1", None)):
         forged, n = forge(text, fmt, 0)
         if n != 1: failures.append("format %d: %d site records forged, 1 expected" % (fmt, n)); continue
         s = os.path.join(scratch, "f%d.s" % fmt); exe = os.path.join(scratch, "f%d" % fmt); open(s, "w").write(forged)
@@ -63,10 +64,28 @@ def main():
             failures.append("format %d with element bytes 0: the block is not in %s: %s" % (fmt, where, " | ".join(l for l in p.stderr.split("\n") if "blocks" in l)))
         if said and not re.search(said, p.stderr):
             failures.append("format %d: the report does not say %r" % (fmt, said))
+    # (V7a) the scheduler reads the table where the layer gives it the block (element bytes as written): its place line says
+    # what it knows, the site's facts for formats 2 and 3, nothing for 4 (PA68_VEC_VERBOSE=2)
+    for fmt, known in ((2, 1), (3, 1), (4, 0)):
+        forged, n = forge(text, fmt, None)
+        if n != 1: failures.append("format %d, bytes kept: %d site records forged, 1 expected" % (fmt, n)); continue
+        s = os.path.join(scratch, "k%d.s" % fmt); exe = os.path.join(scratch, "k%d" % fmt); open(s, "w").write(forged)
+        p = run_limited(["bash", "-c", 'cc -c "$1" -o "$2.o" && cc "$2.o" "$3/pa68main.o" "$3/libpa68rt.a" "$3/libpa68sys.a" "$3/pa68start.o" -lm -lpthread -ldl -o "$2"',
+                         "x", s, exe, rt], 600, cwd=scratch)
+        if p.returncode != 0: failures.append("format %d, bytes kept: the link ended with %d: %s" % (fmt, p.returncode, (p.stderr or "")[-300:])); continue
+        env = {k: v for k, v in os.environ.items() if not k.startswith("PA68_")}
+        env.update({"PA68_VEC": "sim:" + os.path.abspath(a.record), "PA68_VEC_TUNE": "attach=wait", "PA68_VEC_CACHE": "off", "PA68_VEC_VERBOSE": "2",
+                    "PA68_VEC_MEMORY": "32M", "PA68_DEVICES": os.path.join(s0, "pa68devices")})
+        p = run_limited([exe], 120, env=env, cwd=scratch)
+        if p.returncode != 0 or p.stdout != "2147516416.0\n":
+            failures.append("format %d, bytes kept: status %d, output %r" % (fmt, p.returncode, p.stdout[:80])); continue
+        places = re.findall(r"pa68 sched: place site=\S+ known=(\d+) ", p.stderr)
+        if not places or any(int(k) != known for k in places):
+            failures.append("format %d, bytes kept: the scheduler places with known=%s, %d expected" % (fmt, ",".join(places) or "(no place line)", known))
     shutil.rmtree(scratch, ignore_errors=True)
     if failures:
         print("\n".join(failures)); print("vecformat: %d failures" % len(failures)); return 1
-    print("vecformat: a table of an unknown format is no data (the block placed as without a table), one of format 2 is read")
+    print("vecformat: a table of an unknown format is no data (the block placed as without a table), one of format 2 or 3 is read")
     return 0
 
 if __name__ == "__main__":

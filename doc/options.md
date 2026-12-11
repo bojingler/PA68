@@ -48,7 +48,7 @@ The compiler is `pa68c`; `pa68run` is the reference interpreter (engine E1), `pa
 | `--target=TRIPLE` | x | | | | | | | | | | |
 | `--runtime` | x | | | | | | | | | | |
 | `--module` | x | | | x | | | | | | | |
-| `--check=LIST` | x | x | x | | | | | | | | |
+| `--check=LIST` | x | x | x | x | | | | | | | |
 | `--vec=LIST` | x | x | x | | | | | | | | |
 | `--vec-memory=AMOUNT` | x | x | x | | | | | | | | |
 | `--opt` | x | x | | x | | | | | | | |
@@ -61,6 +61,7 @@ The compiler is `pa68c`; `pa68run` is the reference interpreter (engine E1), `pa
 | `--count` | | | | x | x | x | x | x | | x | x |
 | `--all` | | | | x | | | | | | | |
 | `--vec-sites` | | | | x | | | | | | | |
+| `--vec-bodies` | | | | x | | | | | | | |
 | `--ir-listing=FILE` | x | | | | | | | | | | |
 | `--source` | | | | x | | | | | | | |
 | `--version` | x | x | x | x | x | x | x | x | x | x | x |
@@ -163,7 +164,9 @@ The three tools of the bootstrap base read their arguments themselves:
   `--all` (`pa68ir`) dumps the routines of the preludes too, which are otherwise only counted; `--vec-sites`
   (`pa68ir`) prints in the place of the dump what the compiler finds of each vector generator for the table of sites
   (its consumers, host reads and writes, escapes: `doc/native.md`), and with `--module` the table of a packet compiled
-  for linking (code compiled apart may read what its module keeps).
+  for linking (code compiled apart may read what its module keeps); `--vec-bodies` (`pa68ir`) prints in the place of
+  the dump which bodies of `DPAR FOR` loops a device can run and the first reason where one cannot (`doc/ir.md`), with
+  the checks of `--check=LIST` and the program's pragmats: nothing else `pa68ir` prints depends on the checks.
 - `--ir-listing=FILE` (the compiler, and the wrappers `pa68nc` and `pa68cc`, which hand it on) writes the listing of
   the intermediate representation the compilation compiles into FILE, beside the text of `-o`: after the optimiser
   where `--opt` is given (with the tuning of `cpu.tune` where a wrapper reads one), as the lowering made it otherwise

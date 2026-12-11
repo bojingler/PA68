@@ -17,7 +17,8 @@ COMMENT VECSITES - the table of sites, full form (X177a, plan/x177_design.md 2; 
   - consumers: a hole `vec offer real | int | widen | entier` with the lent row among its operands (kind offer: the
     library's whole-row work, which the layer may give a device), and a `dpar-for` or a unit of a `DPAR` (`spawn`)
     that captures the lent row (kind body: no device runs a body before V7, so the scheduler counts it as host work in
-    this release);
+    this release).  (V7a) A body's record names its routine (op); where one place holds the bodies of several routines
+    (reached through one call) the one record says -1 (several), as it was one record before;
   - host accesses: an element or the whole row written (an assignation to the name or to a part of it, a hole given
     the name), read (a dereferencing that copies, an element of the lent row, a hole given the row);
   - escapes (bits): 1 stored where the walk loses it (a name assigned into a name), 2 given to a routine the pass
@@ -602,9 +603,9 @@ DEF
                 ELSE (kind = k_row | host_read | (host_read; host_write))
                 FI
               ELIF op = io_dpar_for THEN
-                IF kind = k_row AND args_have (b OF in, c OF in, 4) THEN add (out, rc_body, 0, 0, at) ELSE escaped (ve_use) FI
+                IF kind = k_row AND args_have (b OF in, c OF in, 4) THEN add (out, rc_body, 0, a OF in, at) ELSE escaped (ve_use) FI
               ELIF op = io_spawn THEN   # (a unit of a DPAR: its creator waits for it, as for the body of a DPAR FOR) #
-                IF kind = k_row THEN add (out, rc_body, 0, 0, at) ELSE escaped (ve_use) FI
+                IF kind = k_row THEN add (out, rc_body, 0, a OF in, at) ELSE escaped (ve_use) FI
               ELIF op = io_foreign OR op = io_lend_row OR op = io_c_clean THEN
                 escaped (ve_c)
               ELIF op = io_ret OR op = io_unite OR op = io_widen OR op = io_display OR op = io_splice OR op = io_elem_put THEN
@@ -699,7 +700,9 @@ DEF
               INT p := u_head[slot];
               WHILE p > 0 AND NOT dup DO
                 VecUse e = uses[p];
-                dup := kind OF e = ck AND what OF e = what OF x AND op OF e = op OF x AND shared OF e = sh AND depth OF e = d;
+                # (V7a) bodies are one record a place, as before: the routine it names is -1 where they are several #
+                dup := kind OF e = ck AND (ck = vu_body | TRUE | what OF e = what OF x AND op OF e = op OF x) AND shared OF e = sh AND depth OF e = d;
+                IF (dup | ck = vu_body AND op OF e /= op OF x | FALSE) THEN op OF uses[p] := -1 FI;
                 p := unext[p]
               OD;
               IF NOT dup THEN

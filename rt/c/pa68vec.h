@@ -13,8 +13,23 @@
    pa68vec.c).  (X177a) Format 2: the pass VECSITES (src/ir/vecsites.a68) fills consumers (the number of consumer records,
    pa_vecuse, at `consumer`), host_writes and host_reads (0 none, 1 only before the first consumer, 2 after a consumer,
    -1 unknown) and escapes (bits: 1 stored, 2 an unknown routine, 4 C, 8 yielded, 16 a use the pass does not know,
-   32 a slot that code compiled apart may read: a later input of a session, another object); format 1 has them unknown, any other format is read as no data */
-#define PA_VECSITE_FORMAT 2
+   32 a slot that code compiled apart may read: a later input of a session, another object); format 1 has them unknown, any other format is read as no data.
+   (V7a) Format 3, written where a consumer of a unit's sites is the body of a DPAR FOR (or a unit of a DPAR), is format 2
+   and more: such a consumer's `what` is what the compiler's predicate (src/ir/devsubset.a68) says of the body
+   (PA_VECBODY_...: 0 where it is not eligible, or where one place holds several bodies), its `op` the body's profile,
+   1 up, among the header's (0: none); the header's `consumers` is the number of profiles and its `consumer` points at
+   them (pa_vecprofile).  This release reads format 3 as format 2: no body runs on a device before V7b */
+#define PA_VECSITE_FORMAT 3
+#define PA_VECBODY_ELIGIBLE 1   /* a device can run the body (plan/vec/v7_design.md 2) */
+#define PA_VECBODY_BINARY64 2   /* it needs binary64 */
+#define PA_VECBODY_BINARY32 4   /* it needs binary32 */
+#define PA_VECBODY_PTX 8        /* the executable holds its PTX text (V7d) */
+#define PA_VECBODY_OPENCLC 16   /* and its OpenCL C text (V7c) */
+typedef struct pa_vecprofile {   /* (V7a) one pass through a body's routine: a mix of operations, not a cost */
+  int32_t read_bytes, written_bytes;            /* the elements of captured rows read, the result's element written */
+  int32_t binary64, binary32, integer;          /* operations by class */
+  int32_t conversions, branches, flags;         /* widenings and conversions; comparisons and branches; 1: a loop of its own */
+} pa_vecprofile;
 typedef struct pa_vecuse {
   int32_t kind, what, op, access;   /* 1 an offer of the library's whole-row work, 2 the body of a DPAR FOR; the offer's hole (1 real, 2 int,
                                        3 widen, 4 entier); its operation's code (-1 not a constant there); 1 read */

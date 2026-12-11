@@ -9,7 +9,7 @@ COMMENT CGEN - the C backend (engine E2): emits one C11 translation unit for a l
   functions named after their identifiers; a program unit gets a main function. COMMENT
 
 MODULE CGEN =
-ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IR, VECSITES, NUMTEXT, WIDENUM, CHEADER, CABI
+ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IR, DEVSUBSET, VECSITES, NUMTEXT, WIDENUM, CHEADER, CABI
 DEF
 
   PUB PROC generate_c = (Program p, ModeTable t, IrUnit u, BOOL runtime_unit, CheckSet checks) HELDTEXT:
@@ -1380,6 +1380,10 @@ DEF
     PROC held_position = (INT i) BOOL: NOT linking OR site_unit (i) = UPB units;   # (F8: the positions this text writes) #
     [] VecSite vfacts = (any_site | vec_sites_of (instrs, routines, extra, symbols, linking, site_unit, held_position) | BEGIN [1 : 0] VecSite none; none END);
     [] INT vsite = BEGIN [1 : UPB vfacts] INT v; FOR s TO UPB vfacts DO v[s] := instr OF vfacts[s] OD; v END;
+    # (V7a) what DEVSUBSET says of the routine a consumer that is a body names, as natively: format 3 where a table has one #
+    BOOL any_body = BEGIN BOOL any := FALSE; FOR s TO UPB vfacts DO FOR q TO UPB uses OF vfacts[s] DO IF kind OF (uses OF vfacts[s])[q] = vu_body THEN any := TRUE FI OD OD; any END;
+    INT check_bits = (bounds OF checks | 1 | 0) + (overflow OF checks | 2 | 0) + (real OF checks | 4 | 0);
+    [] Verdict verdicts = (any_body | body_verdicts (instrs, routines, extra, symbols, t, (INT nd) INT: check_bits) | BEGIN [1 : 0] Verdict none; none END);
     PROC vec_referents = (BOOL whole) [] BOOL:
       BEGIN [1 : UPB vsite] BOOL v;
             FOR s TO UPB vsite DO INT rm = referent (mode OF instrs[vsite[s]]); v[s] := (whole | vec_plain (t, rm) | vec_placeable (t, rm)) OD;
@@ -1427,6 +1431,7 @@ DEF
       line ("/* ---- the vector generators: a table of sites a unit (plan/x172_design.md 5.1; rt/c/pa68vec.h) ---- */");
       line ("typedef struct { int32_t kind, what, op, access, shared, depth; int64_t node; } pa_vecuse;");
       line ("typedef struct { int32_t format, site; int64_t node; const void *desc; int64_t elem_bytes; int32_t dims, loop_depth; int64_t bounds[8]; int32_t consumers, host_writes, escapes, host_reads; const pa_vecuse *consumer; } pa_vecsite;");
+      IF any_body THEN line ("typedef struct { int32_t read_bytes, written_bytes, binary64, binary32, integer, conversions, branches, flags; } pa_vecprofile;") FI;
       line ("extern uint8_t pa_vec_on; extern const char pa_vec_layer[]; extern void *pa_x_vec_c(size_t n, const pa_vecsite *site);");
       INT units_n = UPB units;
       [0 : (units_n > 0 | units_n | 0)] INT site_max; FOR q FROM 0 TO UPB site_max DO site_max[q] := 0 OD;
@@ -1442,8 +1447,34 @@ DEF
       PROC site_at = (INT un, INT k) INT: BEGIN INT s := 0; FOR q TO UPB vsite WHILE s = 0 DO IF site_unit (vsite[q]) = un AND c OF instrs[vsite[q]] = k THEN s := q FI OD; s END;
       PROC use_node = (VecUse vu) INT:   # (F8) the node of the instruction VECSITES shows: one whose position this object writes, or 0 #
         BEGIN INT sh = shown OF vu; INT nd = (sh > 0 | node OF instrs[sh] | 0); nd + (nd > 0 | node_key | 0) END;
+      PROC body_bits = (INT r) INT: (r >= 1 AND r <= UPB verdicts | verdict_bits (verdicts[r]) | 0);
       FOR un FROM 0 TO UPB site_max DO
         IF site_max[un] > 0 THEN
+          # (V7a) format 3 where a consumer of the unit's sites is a body (as natively): the profiles of the bodies a device can
+            run stand before the table, which names them in its header #
+          INT nbody := 0;
+          FOR k TO site_max[un] DO INT s = site_at (un, k); IF s > 0 THEN FOR q TO UPB uses OF vfacts[s] DO IF kind OF (uses OF vfacts[s])[q] = vu_body THEN nbody +:= 1 FI OD FI OD;
+          INT fmt = (nbody > 0 | 3 | 2);
+          REF [] INT profiled = HEAP [1 : nbody + 1] INT; INT nprof := 0;
+          PROC profile_of = (INT r) INT: BEGIN INT found := 0; FOR q TO nprof WHILE found = 0 DO IF profiled[q] = r THEN found := q FI OD; found END;
+          FOR k TO site_max[un] DO
+            INT s = site_at (un, k);
+            IF s > 0 THEN
+              FOR q TO UPB uses OF vfacts[s] DO
+                VecUse vu = (uses OF vfacts[s])[q];
+                IF (kind OF vu = vu_body | ODD body_bits (op OF vu) AND profile_of (op OF vu) = 0 | FALSE) THEN profiled[nprof +:= 1] := op OF vu FI
+              OD
+            FI
+          OD;
+          IF nprof > 0 THEN
+            line (("static const pa_vecprofile pa_vecprofiles_", w (un), "[] = {"));
+            FOR q TO nprof DO
+              BodyProfile pf = profile OF verdicts[profiled[q]];
+              line (("  { ", w (read_bytes OF pf), ", ", w (written_bytes OF pf), ", ", w (binary64_ops OF pf), ", ", w (binary32_ops OF pf), ", ",
+                     w (integer_ops OF pf), ", ", w (conversions OF pf), ", ", w (branches OF pf), ", ", (own_loop OF pf | "1" | "0"), " },"))
+            OD;
+            line ("};")
+          FI;
           # (X177a) the consumers of the unit's sites, in the order of the sites: a record points at the first of its own #
           INT nuses = BEGIN INT n := 0; FOR k TO site_max[un] DO INT s = site_at (un, k); IF s > 0 THEN n +:= UPB uses OF vfacts[s] FI OD; n END;
           IF nuses > 0 THEN
@@ -1454,18 +1485,24 @@ DEF
                 REF [] VecUse us = uses OF vfacts[s];
                 FOR q TO UPB us DO
                   VecUse vu = us[q];
-                  line (("  { ", w (kind OF vu), ", ", w (what OF vu), ", ", w (op OF vu), ", ", w (access OF vu), ", ", w (shared OF vu), ", ", w (depth OF vu), ", ", w (use_node (vu)), " },"))
+                  BOOL body = kind OF vu = vu_body;
+                  INT what = (body | body_bits (op OF vu) | what OF vu), opn = (body | (ODD body_bits (op OF vu) | profile_of (op OF vu) | 0) | op OF vu);
+                  line (("  { ", w (kind OF vu), ", ", w (what), ", ", w (opn), ", ", w (access OF vu), ", ", w (shared OF vu), ", ", w (depth OF vu), ", ", w (use_node (vu)), " },"))
                 OD
               FI
             OD;
             line ("};")
           FI;
           line (("static const pa_vecsite pa_vecsites_", w (un), "[] = {"));
-          line (("  { 2, 0, ", w (site_max[un]), ", pa_vec_layer, 0, 0, 0, { 0, 0, 0, 0, 0, 0, 0, 0 }, -1, -1, -1, -1, 0 },"));
+          IF fmt = 3 THEN
+            line (("  { 3, 0, ", w (site_max[un]), ", pa_vec_layer, 0, 0, 0, { 0, 0, 0, 0, 0, 0, 0, 0 }, ", w (nprof), ", -1, -1, -1, ",
+                   (nprof > 0 | "(const pa_vecuse *) pa_vecprofiles_" + w (un) | "0"), " },"))
+          ELSE line (("  { 2, 0, ", w (site_max[un]), ", pa_vec_layer, 0, 0, 0, { 0, 0, 0, 0, 0, 0, 0, 0 }, -1, -1, -1, -1, 0 },"))
+          FI;
           INT uses_before := 0;
           FOR k TO site_max[un] DO
             INT s = site_at (un, k);
-            IF s = 0 THEN line (("  { 2, ", w (k), ", 0, 0, -1, -1, -1, { ", none, ", ", none, ", ", none, ", ", none, ", ", none, ", ", none, ", ", none, ", ", none, " }, -1, -1, -1, -1, 0 },"))
+            IF s = 0 THEN line (("  { ", w (fmt), ", ", w (k), ", 0, 0, -1, -1, -1, { ", none, ", ", none, ", ", none, ", ", none, ", ", none, ", ", none, ", ", none, ", ", none, " }, -1, -1, -1, -1, 0 },"))
             ELSE
               INT i = vsite[s]; Instr in = instrs[i]; INT rm = referent (mode OF in);
               INT nd = dims (rm); INT e = (nd > 0 | kid (rm, 1) | rm);
@@ -1473,7 +1510,7 @@ DEF
               VecSite vf = vfacts[s]; INT nuse = UPB uses OF vf;
               [1 : 8] STRING bd; FOR q TO 8 DO bd[q] := none OD;
               FOR q TO 2 * (nd < 4 | nd | 4) DO bd[q] := (q <= b OF in | bound_text (extra[a OF in + q - 1], NOT ODD q) | (ODD q | "1" | "0")) OD;
-              line (("  { 2, ", w (k), ", ", w (node OF in + (node OF in > 0 | node_key | 0)), ", 0, ", w (elem), ", ", w (nd), ", ", w (loop_depth OF vf),
+              line (("  { ", w (fmt), ", ", w (k), ", ", w (node OF in + (node OF in > 0 | node_key | 0)), ", 0, ", w (elem), ", ", w (nd), ", ", w (loop_depth OF vf),
                      ", { ", bd[1], ", ", bd[2], ", ", bd[3], ", ", bd[4], ", ", bd[5], ", ", bd[6], ", ", bd[7], ", ", bd[8], " }, ",
                      w (nuse), ", ", w (host_writes OF vf), ", ", w (escapes OF vf), ", ", w (host_reads OF vf), ", ",
                      (nuse > 0 | "pa_vecuses_" + w (un) + " + " + w (uses_before) | "0"), " },"));

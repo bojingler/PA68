@@ -1,0 +1,457 @@
+#!/usr/bin/env python3
+"""devtext-check.py --pa68ir "PA68IR [FLAGS]" [--jobs N] PROGRAM...: which bodies of DPAR FOR loops a device can run (V7a,
+plan/vec/v7_design.md 2 and 6.1).  The verdicts of the compiler's predicate (DEVSUBSET, src/ir/devsubset.a68, as
+`pa68ir --vec-bodies` prints them) are held, without the optimiser and with it, to two judges:
+
+  - the program's own expectations: every body says on the line where it begins, in a comment `# V7: VERDICT #`, what
+    must be found: `eligible` or `no, REASON` (the text of the first reason), the same with and without the optimiser,
+    or `plain VERDICT; opt VERDICT`.  Every body of the program has one, and every expectation meets a body;
+  - a predicate of this tool's own over the IR dump (`pa68ir --all`: operation names, modes as they are spelt, slots and
+    their depths), written from the design and not from the module: eligibility, the first reason and its instruction,
+    the formats, the checks, the captures as the record of a chunk holds them, the result, and the profile.  Every body of
+    the compilation (`--vec-bodies --all`) is compared line by line.
+
+A wrong verdict shows in no value: a wrong "not eligible" runs on the host, a wrong "eligible" may give the host's bits by
+luck.  The runs with the optimiser give pa68ir --check=overflow,no-bounds, so that the checks a verdict takes are seen to
+follow the switch.  A program without expectations is judged by the predicate alone, over every body of its compilation (the
+library's, where it accesses a module of rt/lib), its checks taken as printed (it may hold a pragmat); one the front end
+refuses (status 3) is counted as not judged.  --self-test: the comparison itself on verdicts made to differ (a verdict, a reason, a number, a block
+dropped), each of which must fail."""
+import argparse, re, sys, threading
+threading.stack_size(16 << 20)
+import limited   # the check tools' limits (V3): every program run through it
+
+VALUES = {"INT": ("integer", 8), "SHORT INT": ("integer", 4), "SHORT SHORT INT": ("integer", 2), "SHORT SHORT SHORT INT": ("integer", 1),
+          "BITS": ("bits", 8), "SHORT BITS": ("bits", 4), "SHORT SHORT BITS": ("bits", 2), "SHORT SHORT SHORT BITS": ("bits", 1),
+          "REAL": ("binary64", 8), "SHORT REAL": ("binary32", 4), "BOOL": ("truth value", 1), "CHAR": ("character", 4)}
+REASONS = ["eligible", "not the body of a DPAR FOR", "no DPAR FOR makes this body", "the loops that make this body capture other modes",
+           "a value of a mode no device holds", "a captured value of a mode no device holds", "a load of a frame further out",
+           "a store into a frame further out", "a value kept in a slot that a device does not hold",
+           "a name made in the body that is no variable of a plain value",
+           "a local name used otherwise than read, assigned or changed by an assigning operator", "storage made on the host",
+           "a dereferencing that copies", "a call of a routine", "a widening no device makes", "a united value", "a field of a structure",
+           "a slice that is no subscript of a captured row", "a bound of a row that is not captured",
+           "an assignation to a name that is no variable of the body", "a comparison of names",
+           "an operation of the standard environment no device does", "a jump out of the body", "a scope or the age of an environ", "a task",
+           "a call of C", "an element put elsewhere than into the result", "an instruction no device runs",
+           "a variable or a slot of the body read where a path has not written it"]
+# the operations a device runs as they stand (the design's table 2.2), and the reason of those it does not
+PLAIN_OPS = {"nop", "label", "br", "brfalse", "brcase", "ret", "void", "relax", "assert", "fail", "enter", "leave", "loop-test",
+             "loop-step", "loop-more", "task-index", "const", "skip"}
+REFUSED = {"nil": 20, "identity": 20, "heap": 11, "display": 11, "rowed": 11, "straighten": 11, "splice": 11, "snapshot": 11,
+           "deproc": 13, "call": 13, "closure": 13, "capture": 13, "unite": 15, "conforms": 15, "unwrap": 15, "select": 16,
+           "jump": 22, "stop": 22, "check-scope": 23, "check-yield": 23, "env": 23, "spawn": 24, "dpar": 24, "dpar-for": 24,
+           "async": 24, "await": 24, "par": 24, "foreign": 25, "foreign-object": 25, "lend-row": 25, "c-clean": 25}
+# the holes (2.4), by their names without sizes
+HOLES = set("""int plus|int minus|int times|int over|int mod|int div|int eq|int ne|int lt|int le|int gt|int ge|int neg|int id|int abs|int sign|int odd
+int plusab|int minusab|int timesab|int overab|int modab|int leng|int shorten
+real plus|real minus|real times|real div|real eq|real ne|real lt|real le|real gt|real ge|real neg|real id|real abs|real sign|real entier|real round
+real floor|real plusab|real minusab|real timesab|real divab|real leng|real shorten
+int real plus|int real minus|int real times|int real div|int real eq|int real ne|int real lt|int real le|int real gt|int real ge
+real int plus|real int minus|real int times|real int div|real int eq|real int ne|real int lt|real int le|real int gt|real int ge
+real int plusab|real int minusab|real int timesab|real int divab
+bool or|bool and|bool not|bool eq|bool ne|bool abs|bool xor|bool andth|bool orel
+char abs|char repr|char eq|char ne|char lt|char le|char gt|char ge
+bits and|bits or|bits xor|bits not|bits eq|bits ne|bits le|bits ge|bits abs|sqrt|pi
+max int|min int|max real|min real|small real|int width|real width|exp width|bits width|bytes width|int lengths|int shorths|real lengths
+real shorths|bits lengths|bits shorths|bytes lengths|bytes shorths|max abs char|null character|blank|max bits|infinity|minus infinity"""
+            .replace("\n", "|").split("|"))
+
+def strip_sizes(name):
+    r = name
+    while True:
+        for p in ("shortshort", "longlong", "short", "long", "word", " "):
+            if r.startswith(p): r = r[len(p):]; break
+        else: return r
+
+def value(m): return VALUES.get(m)
+def row(m):
+    x = re.match(r"^(?:FLEX )?\[(,*)\] (.*)$", m or "")
+    return (len(x.group(1)) + 1, value(x.group(2)), x.group(2)) if x and value(x.group(2)) else None
+def referent(m):
+    x = re.match(r"^REF (.*)$", m or "")
+    return value(x.group(1)) if x else None
+def kind_of(m):   # what a mode holds of the kinds, for the formats
+    v = value(m) or (row(m) or (0, None))[1] or referent(m)
+    return v[0] if v else None
+
+def size_align(m):
+    """the bytes and alignment of a value of mode m in a record (CABI's c_size_of, c_align_of), None where not judged here"""
+    if value(m): return value(m)[1], value(m)[1]
+    x = re.match(r"^((?:SHORT |LONG )*)(INT|BITS|REAL)$", m)
+    if x:   # the sizes no device holds: LONG ones in sixteen bytes, short reals below binary32 in eight (CABI)
+        size = x.group(1).count("LONG") - x.group(1).count("SHORT")
+        b = (16 if size > 0 else 8) if x.group(2) == "REAL" else {1: 16, 2: 16, -1: 4, -2: 2, -3: 1}.get(size, 16 if size > 0 else 8)
+        return b, b
+    x = re.match(r"^(?:FLEX )?\[(,*)\] ", m)
+    if x: return 16 + 24 * (len(x.group(1)) + 1), 8
+    if m.startswith("REF "): return 16, 8
+    if m.startswith("PROC ") or m.startswith("PURE PROC "): return 24, 8
+    if m.startswith("FUT ") or m in ("FILE", "CHANNEL", "FORMAT"): return 8, 8
+    if re.match(r"^(?:SHORT |LONG )*BYTES$", m): return 40, 8   # (L BYTES: a structure of one row of characters, D54)
+    x = re.match(r"^STRUCT \((.*)\)$", m)
+    if x:
+        off = 0; al = 1
+        for f in x.group(1).split(", "):
+            fm = f.rsplit(" ", 1)[0]; sa = size_align(fm)
+            if not sa: return None
+            off = (off + sa[1] - 1) // sa[1] * sa[1] + sa[0]; al = max(al, sa[1])
+        return (off + al - 1) // al * al, al
+    return None
+
+# ---- the dump ----
+HEAD = re.compile(r"^routine (\d+) (\S+)(?: .*?)? (?:at|copied from) (\S+): (\d+) parameters, (\d+) slots, parent (\d+)")
+def parse_dump(text):
+    routines = {}; instrs = {}; cur = None
+    for l in text.split("\n"):
+        h = HEAD.match(l)
+        if h:
+            cur = int(h.group(1)); routines[cur] = {"kind": h.group(2), "pos": h.group(3), "np": int(h.group(4)), "ns": int(h.group(5)),
+                                                     "parent": int(h.group(6)), "instrs": []}
+            continue
+        x = re.match(r"^  (\d+): (\S+)(?: (.*))?$", l)
+        if x and cur is not None:
+            i = int(x.group(1)); instrs[i] = parse_instr(x.group(2), x.group(3) or ""); instrs[i]["routine"] = cur
+            routines[cur]["instrs"].append(i)
+    return routines, instrs
+
+def parse_instr(op, rest):
+    d = {"op": op, "mode": None, "ops": [], "text": rest}
+    def ids(s): return [int(v) for v in re.findall(r"%(-?\d+)", s)]
+    m = None
+    if op == "ld":
+        m = re.match(r"^(.*) \[(\d+):(\d+)\]$", rest); d.update(mode=m.group(1), depth=int(m.group(2)), slot=int(m.group(3)))
+    elif op == "st":
+        m = re.match(r"^\[(\d+):(\d+)\] %(\d+)$", rest); d.update(depth=int(m.group(1)), slot=int(m.group(2)), ops=[int(m.group(3))])
+    elif op == "slice":
+        m = re.match(r"^(.*) %(\d+) \[(.*)\]$", rest); xs = ids(m.group(3))
+        d.update(mode=m.group(1), ops=[int(m.group(2))], index=xs)
+        q = 0
+        while q < len(xs):
+            if xs[q] == 1: d["ops"].append(xs[q + 1]); q += 2
+            else: d["ops"] += [v for v in xs[q + 1:q + 4] if v]; d["trim"] = True; q += 4
+    elif op == "hole":
+        m = re.match(r"^(.*?) ([a-z?][a-z ]*) \(((?:%\d+ ?)*)\)$", rest)
+        d.update(mode=m.group(1), name=strip_sizes(m.group(2)), ops=ids(m.group(3)))
+    elif op == "const":
+        for sp in sorted(VALUES, key=len, reverse=True):
+            if rest.startswith(sp + " "): d["mode"] = sp; break
+        else: d["mode"] = "?" + rest
+    elif op == "skip": d["mode"] = rest
+    elif op == "loc":
+        m = re.match(r"^(.*?)( \((?:%\d+ ?)+\))?$", rest); d.update(mode=m.group(1), bounds=bool(m.group(2)))
+    elif op == "deref":
+        m = re.match(r"^(.*) %(\d+)( lent)?$", rest); d.update(mode=m.group(1), ops=[int(m.group(2))])
+    elif op in ("assign", "loop-step"):
+        m = re.match(r"^(.*) %(\d+) %(\d+)$", rest); d.update(mode=m.group(1), ops=[int(m.group(2)), int(m.group(3))])
+    elif op in ("loop-test", "loop-more", "elem-put"):
+        m = re.match(r"^(.*) %(\d+) %(\d+) %(\d+)$", rest); d.update(mode=m.group(1), ops=[int(m.group(k)) for k in (2, 3, 4) if int(m.group(k))])
+    elif op in ("lwb", "upb", "elems"):
+        m = re.match(r"^(.*) %(\d+)(?: dim %(\d+))?$", rest); d.update(mode=m.group(1), ops=[int(m.group(2))] + ([int(m.group(3))] if m.group(3) else []))
+    elif op in ("label", "br"):
+        d["label"] = int(re.match(r"^L(\d+)$", rest).group(1))
+    elif op == "brfalse":
+        m = re.match(r"^%(\d+) L(\d+)$", rest); d.update(ops=[int(m.group(1))], label=int(m.group(2)))
+    elif op == "brcase":
+        m = re.match(r"^%(\d+) \((.*)\)$", rest); d.update(ops=[int(m.group(1))], labels=[int(v) for v in re.findall(r"L(\d+)", m.group(2))])
+    elif op == "dpar-for":
+        m = re.match(r"^(.*) routine (\d+) \((.*)\)$", rest); d.update(mode=m.group(1), body=int(m.group(2)), ops=ids(m.group(3)))
+    elif op in ("nop", "enter", "leave", "fail"): pass
+    else:   # one operand at the end, a mode before it (widen, void, relax, ret, task-index, assert, ...); of the others the mode
+        m = re.match(r"^(?:(.*?) )?%(\d+)$", rest)
+        if m: d.update(mode=m.group(1), ops=[int(m.group(2))])
+        elif rest:
+            e = re.search(r" %\d| \(%| \(\)| routine \d| \(L\d| field \d| class \d", " " + rest)
+            d["mode"] = (" " + rest)[1:e.start()] if e else rest
+    return d
+
+def last_word(n): return n.split(" ")[-1]
+def assigning(n): return last_word(n) in ("plusab", "minusab", "timesab", "overab", "modab", "divab")
+
+# ---- the predicate of this tool ----
+def judge(routines, instrs, r, check_bits):
+    rt = routines[r]; np, ns = rt["np"], rt["ns"]; ncap = np - 5
+    makers = [i for i in sorted(instrs) if instrs[i]["op"] == "dpar-for" and instrs[i]["body"] == r]
+    out = {"routine": r, "checks": check_bits}
+    def refused(why): out.update(reason=why, at=0, b64=False, b32=False, captures=[], result=("none", 0), profile=[0] * 7 + [False]); return out
+    if not makers: return refused(2)
+    capm = lambda mk: [instrs[v]["mode"] for v in instrs[mk]["ops"][3:]]
+    if ncap < 0 or len(instrs[makers[0]]["ops"]) != 3 + ncap or any(capm(m) != capm(makers[0]) for m in makers[1:]): return refused(3)
+    caps = capm(makers[0]); body = rt["instrs"]; inside = set(body)
+    I = lambda v: instrs[v]
+    def parent_chain(x, d):
+        for _ in range(d): x = routines[x]["parent"] if x in routines else 0
+        return x
+    def environment_constant(d, s):
+        o = parent_chain(r, d)
+        if o not in routines or not (1 <= s <= routines[o]["ns"]): return False
+        sts = [(q, i) for q in routines for i in routines[q]["instrs"] if I(i)["op"] == "st" and parent_chain(q, I(i)["depth"]) == o and I(i)["slot"] == s]
+        if len(sts) != 1: return False
+        v = I(sts[0][1])["ops"][0]
+        return v in instrs and I(v)["op"] == "hole" and not I(v)["ops"] and I(v)["name"] in HOLES
+    capture_slot = lambda d, s: d == 0 and 2 <= s <= 1 + ncap
+    local_slot = lambda d, s: d == 0 and np < s <= ns
+    captured_row = lambda v: v in inside and I(v)["op"] == "ld" and capture_slot(I(v)["depth"], I(v)["slot"]) and row(I(v)["mode"]) is not None
+    named = {i for i in body if I(i)["op"] == "loc" and not I(i)["bounds"] and referent(I(i)["mode"])}
+    name_slots = set(); more = True
+    while more:
+        more = False
+        for i in body:
+            x = I(i)
+            if x["op"] == "st" and local_slot(x["depth"], x["slot"]) and x["ops"][0] in named and x["slot"] not in name_slots: name_slots.add(x["slot"]); more = True
+            elif i not in named and ((x["op"] == "ld" and local_slot(x["depth"], x["slot"]) and x["slot"] in name_slots)
+                                     or (x["op"] == "hole" and x["ops"] and assigning(x["name"]) and x["ops"][0] in named)
+                                     or (x["op"] == "assign" and x["ops"][0] in named)):
+                named.add(i); more = True
+    def op_reason(i):
+        x = I(i); o = x["op"]
+        if o in PLAIN_OPS: return 0
+        if o == "ld": return 0 if x["depth"] == 0 or environment_constant(x["depth"], x["slot"]) else 6
+        if o == "st":
+            if x["depth"] != 0: return 7
+            v = x["ops"][0]
+            return 0 if v in named or (v in inside and value(I(v)["mode"])) else 8
+        if o == "loc": return 0 if i in named else 9
+        if o == "deref": return 0 if x["ops"][0] in named else 12
+        if o == "widen":
+            f = value(I(x["ops"][0])["mode"]) if x["ops"][0] in inside else None; t = value(x["mode"])
+            return 0 if f and f[0] in ("integer", "binary64", "binary32") and t and t[0] in ("binary64", "binary32") else 14
+        if o == "slice": return 0 if captured_row(x["ops"][0]) and not x.get("trim") else 17
+        if o in ("lwb", "upb", "elems"): return 0 if captured_row(x["ops"][0]) else 18
+        if o == "assign": return 0 if x["ops"][0] in named and x["ops"][1] not in named else 19
+        if o == "hole":
+            if x["name"] not in HOLES: return 21
+            if assigning(x["name"]): return (0 if x["ops"][0] in named else 19) if x["ops"] else 21
+            return 0
+        if o == "elem-put":
+            v = x["ops"][0]
+            return 0 if v in inside and I(v)["op"] == "ld" and I(v)["depth"] == 0 and I(v)["slot"] == np else 26
+        return REFUSED.get(o, 27)
+    def mode_reason(i):
+        x = I(i); m = x["mode"]
+        if not m: return 0
+        if i in named: return 0 if referent(m) else 4
+        if value(m) or captured_row(i): return 0
+        return 5 if x["op"] == "ld" and capture_slot(x["depth"], x["slot"]) else 4
+    def use_reason(i):
+        x = I(i); o = x["op"]
+        for v in x["ops"]:
+            if v not in named: continue
+            fine = ((o in ("deref", "void") and x["ops"][0] == v) or (o == "assign" and x["ops"][0] == v and x["ops"][1] != v)
+                    or (o == "st" and local_slot(x["depth"], x["slot"]))
+                    or (o == "hole" and assigning(x["name"]) and x["ops"][0] == v and x["ops"].count(v) == 1))
+            if not fine: return 10
+        return 0
+    # (the review of V7a, finding 1) what the body reads of its own storage, a local slot or a variable, is written before
+    # on every path from the routine's entry: a forward analysis over the instructions, the intersection where paths meet
+    # (the head of a loop meets its entry); a variable is the loc that made a name, followed through the slots that keep
+    # the name and what yields it again; a name of several variables is none known (a read through it is unwritten, a
+    # write through it writes none); a loc unwrites nothing (before its first elaboration nothing has written its variable,
+    # and a path that elaborates it again comes through a loop's head, which the first path reaches too)
+    locs = {i for i in body if I(i)["op"] == "loc" and i in named}
+    names = {i: {i} for i in locs}; slot_names = {}; more = True
+    while more:
+        more = False
+        for i in body:
+            x = I(i); o = x["op"]
+            if o == "st" and local_slot(x["depth"], x["slot"]) and names.get(x["ops"][0]):
+                got = slot_names.setdefault(x["slot"], set())
+                if not names[x["ops"][0]] <= got: got |= names[x["ops"][0]]; more = True
+            elif i in named and o != "loc":
+                src = (slot_names.get(x["slot"], set()) if o == "ld" and local_slot(x["depth"], x["slot"])
+                       else names.get(x["ops"][0], set()) if o in ("assign", "hole") and x["ops"] else set())
+                got = names.setdefault(i, set())
+                if not src <= got: got |= src; more = True
+    def one_var(v):   # the variable a name is, or None where it may be several (or none known)
+        ns_ = names.get(v, set()); return ("var", next(iter(ns_))) if len(ns_) == 1 else None
+    def writes(x, i):
+        o = x["op"]
+        if o == "st" and local_slot(x["depth"], x["slot"]): return [("slot", x["slot"])]
+        if o == "assign" and x["ops"][0] in named and one_var(x["ops"][0]): return [one_var(x["ops"][0])]
+        return []   # (an assigning operator reads first: where that is fine its variable is written already)
+    def unwritten_read(x, w):
+        o = x["op"]
+        if o == "ld": return local_slot(x["depth"], x["slot"]) and ("slot", x["slot"]) not in w
+        if (o == "deref" or (o == "hole" and x["ops"] and assigning(x["name"]))) and x["ops"] and x["ops"][0] in named:
+            v = one_var(x["ops"][0]); return v is None or v not in w
+        return False
+    seq = list(body); where = {I(i)["label"]: k for k, i in enumerate(seq) if I(i)["op"] == "label"}
+    def succ(k):
+        x = I(seq[k]); o = x["op"]; nxt = [k + 1] if k + 1 < len(seq) else []
+        if o == "br": return [where[x["label"]]] if x["label"] in where else []
+        if o == "brfalse": return nxt + ([where[x["label"]]] if x["label"] in where else [])
+        if o == "brcase": return nxt + [where[l] for l in x["labels"] if l in where]
+        if o in ("ret", "fail", "jump", "stop"): return []
+        return nxt
+    state = [None] * len(seq); state[0] = frozenset(); work = [0]
+    while work:
+        k = work.pop(); x = I(seq[k]); w = frozenset(set(state[k]) | set(writes(x, seq[k])))
+        for k2 in succ(k):
+            nw = w if state[k2] is None else state[k2] & w
+            if nw != state[k2]: state[k2] = nw; work.append(k2)
+    bad_reads = {seq[k] for k in range(len(seq)) if state[k] is not None and unwritten_read(I(seq[k]), state[k])}
+    reason = at = 0; b64 = b32 = False; prof = [0] * 7; back = 0
+    label_at = {I(i)["label"]: i for i in body if I(i)["op"] == "label"}
+    backward = lambda i, l: l in label_at and label_at[l] < i
+    for i in body:
+        x = I(i); o = x["op"]
+        why = op_reason(i) or mode_reason(i) or use_reason(i) or (28 if i in bad_reads else 0)
+        if why and not reason: reason, at = why, i
+        k = kind_of(x["mode"]); b64 = b64 or k == "binary64"; b32 = b32 or k == "binary32"
+        if o == "slice" and captured_row(x["ops"][0]): prof[0] += value(x["mode"])[1] if value(x["mode"]) else size_align(x["mode"])[0]
+        elif o == "elem-put":
+            sa = size_align(x["mode"])
+            if sa: prof[1] += sa[0]
+            else: prof.append("unsized")   # (an element this tool does not size: the profile not judged)
+        elif o in ("br", "brfalse", "brcase", "loop-test", "loop-more", "assert"): prof[6] += 1
+        elif o == "widen": prof[5] += 1
+        elif o == "loop-step": prof[4] += 1
+        elif o == "hole" and x["ops"]:
+            n = x["name"]; w = last_word(n)
+            if w in ("eq", "ne", "lt", "le", "gt", "ge"): prof[6] += 1
+            elif w in ("leng", "shorten", "entier", "round", "floor", "repr"): prof[5] += 1
+            elif n.split(" ")[0] == "real" or n in ("sqrt", "int div") or n.startswith("int real"):
+                short = kind_of(x["mode"]) == "binary32" or any(v in inside and kind_of(I(v)["mode"]) == "binary32" for v in x["ops"])
+                prof[3 if short else 2] += 1
+            else: prof[4] += 1
+        if o == "br" and backward(i, x["label"]): back += 1
+        elif o == "brfalse" and backward(i, x["label"]): back += 1
+        elif o == "brcase": back += sum(1 for l in x["labels"] if backward(i, l))
+    captures = []; off = 4
+    loaded = set()
+    for j, m in enumerate(caps, 1):
+        sa = size_align(m)
+        if sa is None: captures.append(None); break   # (a mode this tool does not size: the rest not judged)
+        off = (off + sa[1] - 1) // sa[1] * sa[1]
+        rw = row(m)
+        if value(m): captures.append("slot %d, offset %d, %d bytes, %s, width %d" % (1 + j, off, sa[0], value(m)[0], value(m)[1]))
+        elif rw: captures.append("slot %d, offset %d, %d bytes, row of %s, width %d, dimensions %d" % (1 + j, off, sa[0], rw[1][0], rw[1][1], rw[0]))
+        else: captures.append("slot %d, offset %d, %d bytes, none" % (1 + j, off, sa[0]))
+        off += sa[0]
+    res = row(instrs[makers[0]]["mode"])
+    out.update(reason=reason, at=at, b64=b64, b32=b32, captures=captures, result=(res[1][0], res[1][1]) if res else ("none", 0),
+               profile=None if "unsized" in prof else prof[:7] + [back > 1])
+    return out
+
+def render(v):
+    """the verdict as pa68ir --vec-bodies prints it (without the routine's position): a list of lines; None for a capture not judged"""
+    lines = ["eligible" if v["reason"] == 0 else "not eligible: " + REASONS[v["reason"]] + (" (instruction %d)" % v["at"] if v["at"] else "")]
+    needs = ", ".join(w for w, f in (("binary64", v["b64"]), ("binary32", v["b32"])) if f) or "nothing"
+    cb = v["checks"]; checks = ", ".join(w for w, b in (("bounds", 1), ("overflow", 2), ("real", 4)) if cb & b) or "nothing"
+    lines.append("  needs %s; checks %s" % (needs, checks))
+    lines.append("  result %s, %d bytes" % v["result"])
+    for j, c in enumerate(v["captures"], 1): lines.append(None if c is None else "  capture %d: %s" % (j, c))
+    p = v["profile"]
+    if p is None: lines.append(None); return lines
+    lines.append("  profile: read %d, written %d, binary64 %d, binary32 %d, integer %d, conversions %d, branches %d, own loop %s" % (tuple(p[:7]) + ("yes" if p[7] else "no",)))
+    return lines
+
+def parse_bodies(text):
+    """{routine: (line, [lines])} of --vec-bodies"""
+    bodies = {}; cur = None
+    for l in text.split("\n"):
+        h = re.match(r"^body routine (\d+) at (\d+|\?):?(\d*): (.*)$", l)
+        if h: cur = int(h.group(1)); bodies[cur] = (int(h.group(2)) if h.group(2) != "?" else 0, [h.group(4)]); continue
+        if l.startswith("  ") and cur is not None: bodies[cur][1].append(l)
+    return bodies
+
+def compare(got, mine, checks_known=True):
+    """the problems of one body: its printed block against this tool's rendering, line by line"""
+    probs = []
+    if not checks_known and len(mine) > 1 and len(got) > 1 and mine[1] is not None:   # (the checks as printed, the needs compared)
+        mine = mine[:1] + [mine[1].split("; checks ")[0] + "; checks " + got[1].split("; checks ")[-1]] + mine[2:]
+    if len(got) != len([x for x in mine if x is not None]) and None not in mine: probs.append("%d lines printed, %d expected" % (len(got), len(mine)))
+    for k, want in enumerate(mine):
+        if want is None: break
+        have = got[k] if k < len(got) else "(nothing)"
+        if have != want: probs.append("printed %r, this tool finds %r" % (have, want))
+    return probs
+
+def expectations(path):
+    """{line: {"plain": (eligible, reason), "opt": ...}} from the comments `# V7: ... #`"""
+    exp = {}
+    for n, l in enumerate(open(path).read().split("\n"), 1):
+        m = re.search(r"# V7: (.*?) #", l)
+        if not m: continue
+        parts = {}
+        for clause in m.group(1).split(";"):
+            c = clause.strip(); which = ("plain", "opt")
+            w = re.match(r"^(plain|opt) (.*)$", c)
+            if w: which = (w.group(1),); c = w.group(2)
+            v = (True, None) if c == "eligible" else (False, re.match(r"^no, (.*)$", c).group(1))
+            for x in which: parts[x] = v
+        assert set(parts) == {"plain", "opt"}, (path, n, l)
+        exp[n] = parts
+    return exp
+
+class Refused(Exception): pass
+
+def run(cmd):
+    p = limited.run_limited(["bash", "-c", 'ulimit -s 8388608; exec "$@"', "x"] + cmd, 600)
+    if p.returncode == 3: raise Refused()
+    if p.returncode != 0: raise RuntimeError("%s ended with %s: %s" % (" ".join(cmd), p.returncode, p.stderr[-400:]))
+    return p.stdout
+
+def check(pa68ir, program):
+    """(failures, bodies judged, refused)"""
+    failures = []; judged = 0
+    exp = expectations(program); met = set(); hand = bool(exp)
+    try:
+      for variant, extra, bits in (("plain", [], 1 + 4), ("opt", ["--opt", "--check=overflow,no-bounds"], 2 + 4)):
+        dump = run(pa68ir + extra + ["--all", program])
+        routines, instrs = parse_dump(dump)
+        own = parse_bodies(run(pa68ir + extra + ["--vec-bodies", program])) if hand else {}
+        every = parse_bodies(run(pa68ir + extra + ["--vec-bodies", "--all", program]))
+        if hand and not own: failures.append("%s: %s: no body printed" % (program, variant))
+        for r in sorted(every):
+            if r not in routines or routines[r]["kind"] != "dpar-for-body": failures.append("%s: %s: routine %d is no body of the dump" % (program, variant, r)); continue
+            try: mine = render(judge(routines, instrs, r, bits))
+            except Exception as e: failures.append("%s: %s: body routine %d: this tool cannot judge it: %r" % (program, variant, r, e)); continue
+            judged += 1
+            for p in compare(every[r][1], mine, hand): failures.append("%s: %s: body routine %d: %s" % (program, variant, r, p))
+        missing = [r for r in routines if routines[r]["kind"] == "dpar-for-body" and r not in every]
+        if missing: failures.append("%s: %s: bodies not printed: %s" % (program, variant, missing))
+        for r in sorted(own):
+            line, lines = own[r]
+            if line not in exp: failures.append("%s: %s: body routine %d at line %d has no expectation" % (program, variant, r, line)); continue
+            met.add(line); want = exp[line][variant]; head = lines[0]
+            ok = head == "eligible" if want[0] else head.startswith("not eligible: " + want[1]) and (head == "not eligible: " + want[1] or head[len("not eligible: " + want[1]):].startswith(" (instruction "))
+            if not ok: failures.append("%s: %s: line %d: expected %s, printed %r" % (program, variant, line, "eligible" if want[0] else "no, " + want[1], head))
+    except Refused: return [], 0, True
+    for line in sorted(set(exp) - met): failures.append("%s: the expectation of line %d meets no body" % (program, line))
+    return failures, judged, False
+
+def self_test():
+    """the comparison on verdicts made to differ: each must be found"""
+    v = {"routine": 7, "checks": 5, "reason": 0, "at": 0, "b64": True, "b32": False, "result": ("binary64", 8),
+         "captures": ["slot 2, offset 8, 40 bytes, row of binary64, width 8, dimensions 1"], "profile": [8, 8, 1, 0, 2, 0, 3, False]}
+    good = render(v); found = 0
+    variants = [["not eligible: a call of a routine (instruction 9)"] + good[1:], good[:1] + ["  needs nothing; checks bounds, real"] + good[2:],
+                good[:4] + [good[4].replace("read 8", "read 16")], good[:3] + good[4:], good[:-1]]
+    for g in variants:
+        if compare(g, good): found += 1
+        else: print("devtext: self-test: a difference not found: %s" % g)
+    if compare(good, good): print("devtext: self-test: the same block differs"); return 1
+    print("devtext: self-test: %d of %d differences found" % (found, len(variants)))
+    return 0 if found == len(variants) else 1
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--pa68ir", required=True); ap.add_argument("--self-test", action="store_true"); ap.add_argument("--jobs", type=int, default=1)
+    ap.add_argument("programs", nargs="*")
+    a = ap.parse_args()
+    if a.self_test and self_test(): return 1
+    def one(program):
+        try: return check(a.pa68ir.split(), program)
+        except RuntimeError as e: return ["%s: %s" % (program, e)], 0, False
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=max(1, a.jobs)) as pool: results = list(pool.map(one, a.programs))   # (verdicts in the order of the names)
+    failures = [f for r in results for f in r[0]]; bodies = sum(r[1] for r in results); refused = [p for p, r in zip(a.programs, results) if r[2]]
+    for f in failures: print("devtext: " + f)
+    if refused: print("devtext: not judged (the front end refuses them without their flags): %s" % " ".join(refused))
+    if failures: print("devtext: %d failures" % len(failures)); return 1
+    print("devtext: %d verdicts of %d programs are the expected ones and this tool's own, with the optimiser and without" % (bodies, len(a.programs) - len(refused)))
+    return 0
+
+if __name__ == "__main__":
+    sys.exit(main())

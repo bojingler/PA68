@@ -2,7 +2,7 @@
 
 *ALGOL 68 is dead. And we have killed it, with our compilers that were never finished.*
 
-What comes next, and by what the releases are reached (last update 2026-12-06). What has landed is in
+What comes next, and by what the releases are reached (last update 2026-12-11). What has landed is in
 `CHANGELOG.md`, the long account of each change in its commit message. The normative basis is the Foundation
 Specification in `spec/`; the implementation documents are in `doc/`; the checks that gate every commit are in
 `doc/validation.md`.
@@ -59,7 +59,9 @@ decision D105).
 - `VEC` storage lies in memory the device and the program share where a device verifies it, placed at run time by a
   scheduler of shared memory from the device facts that `pa68devices` measures and what the compiler hands it of each
   site; the memory a program may take is `--vec-memory`. On a device run the library's whole-row operations and the
-  bodies of pure `DPAR FOR` loops, as PTX and OpenCL C written at run time; `LONG REAL` stays on the processor before
+  bodies of pure `DPAR FOR` loops, as PTX and OpenCL C that the compiler writes and the driver compiles at run time;
+  which bodies a device can run is decided (V7a, `doc/ir.md`), the layer's path for them, the two emitters and
+  generated programs are to come; `LONG REAL` stays on the processor before
   Beta 1; the reference interpreter never uses a device. The scheduler divides one computation between the devices and
   the processor's idle workers so that they finish together, at nodes of the library's trees for reductions.
 - OpenCL's fine-grained shared memory as a domain waits for a device that offers it here: POCL has no checksummed item

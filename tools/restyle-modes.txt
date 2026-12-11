@@ -30,6 +30,9 @@ ROUTINE Routine
 IRUNIT IrUnit
 VECSITE VecSite
 VECUSE VecUse
+VERDICT Verdict
+BODYCAPTURE BodyCapture
+BODYPROFILE BodyProfile
 # src/engine
 WIDE Wide
 VALUE Value

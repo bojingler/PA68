@@ -6,6 +6,7 @@ the scheduler reads it (V11), placement changes no value.  A line of FILE (and o
 
     site K at LINE:COLUMN: dims D bounds BOUNDS loop L elem E mode MODE; consumers N, writes W, reads R, escapes X
     site K consumer KIND op O at LINE:COLUMN: depth D, shared S
+    profile P: read R, written W, binary64 A, binary32 B, integer I, conversions C, branches X, flags F
 
 BOUNDS the constant bounds of the first four dimensions ("[1:3, 0:9]", "?" for a bound known only when the generator is
 elaborated, "-" for no row), L the loop depth in its routine, E the bytes of an element that may lie where a device
@@ -14,7 +15,10 @@ compared without it).  (X177a) Format 2: W and R are host writes and reads (0 no
 a consumer, -1 unknown), X the escapes' bits, and a line a consumer (offer real, int, widen, entier: the library's work; body:
 a DPAR FOR's), with the operation's code, its position, its loop depth and the loops it shares with the generator, as the
 pass VECSITES (src/ir/vecsites.a68) found them.  A site that the optimiser removed is "site K unknown".  The format word and
-the header's count are checked as well.  --opt-expect FILE gives the optimised native text a golden of its own;
+the header's count are checked as well.  (V7a) Format 3 where a consumer of the unit's sites is a body, else 2: a body's
+line says what (the bits of DEVSUBSET's verdict: 1 eligible, 2 binary64, 4 binary32) and op (its profile, 1 up, 0 none),
+and the profiles the header names follow the unit's lines (one pass through the body: the bytes read and written, the
+operations by class, flags 1 a loop of its own).  --opt-expect FILE gives the optimised native text a golden of its own;
 --c-compiler gives the C text a compiler of its own (a module compiled for linking needs the interfaces its engine made),
 --c-expect a golden of its own."""
 import argparse, os, re, shutil, subprocess, sys, tempfile, threading
@@ -40,6 +44,31 @@ def native_uses(text):
             recs.append(tuple(a) + (nd,)); j += 2
         uses[int(m.group(1))] = recs
     return uses
+
+def native_profiles(text):
+    """{unit: [(8 numbers)]} from the lines behind pa_vecprofiles_U: (V7a)"""
+    profs = {}; lines = text.split("\n")
+    for k, l in enumerate(lines):
+        m = re.match(r"^pa_vecprofiles_(\d+):$", l)
+        if not m: continue
+        recs = []; j = k + 1
+        while j < len(lines) and lines[j].strip().startswith(".long"):
+            a = [int(x) for x in lines[j].strip()[5:].split(",")]
+            if len(a) != 8: break
+            recs.append(tuple(a)); j += 1
+        profs[int(m.group(1))] = recs
+    return profs
+
+def c_profiles(text):
+    profs = {}
+    for m in re.finditer(r"static const pa_vecprofile pa_vecprofiles_(\d+)\[\] = \{\n(.*?)\n\};", text, re.S):
+        recs = []
+        for l in m.group(2).split("\n"):
+            mm = re.match(r"\{ " + ", ".join([r"(-?\d+)"] * 8) + r" \}$", l.strip().rstrip(","))
+            assert mm, l
+            recs.append(tuple(int(x) for x in mm.groups()))
+        profs[int(m.group(1))] = recs
+    return profs
 
 def native_tables(text):
     """{unit: [(format, site, node, desc, elem, dims, loop, bounds, v11, cons)]} from the .long/.quad lines behind pa_vecsites_U:"""
@@ -83,7 +112,7 @@ def c_tables(text):
         recs = []
         for l in m.group(2).split("\n"):
             l = l.strip().rstrip(",")
-            mm = re.match(r"\{ (-?\d+), (-?\d+), (-?\d+), (\w+), (.+?), (-?\d+), (-?\d+), \{ (.*?) \}, (-?\d+), (-?\d+), (-?\d+), (-?\d+), (\w+(?: \+ \d+)?) \}$", l)
+            mm = re.match(r"\{ (-?\d+), (-?\d+), (-?\d+), (\w+), (.+?), (-?\d+), (-?\d+), \{ (.*?) \}, (-?\d+), (-?\d+), (-?\d+), (-?\d+), ((?:\(const pa_vecuse \*\) )?\w+(?: \+ \d+)?) \}$", l)
             assert mm, l
             elem = mm.group(5).replace("(int64_t)", "")
             bd = [UNKNOWN if b.strip().startswith("(int64_t)(-9223372036854775807") else int(b) for b in mm.group(8).split(",")]
@@ -163,17 +192,23 @@ def use_offset(cons, un, native):
 
 KINDS = {1: "offer", 2: "body"}; WHATS = {1: "real", 2: "int", 3: "widen", 4: "entier"}
 
-def render(tables, pos, native, uses):
+def render(tables, pos, native, uses, profiles):
     out = []; problems = []
     for un in sorted(tables):
         recs = tables[un]
         if not recs: problems.append("unit %d: an empty table" % un); continue
         h = recs[0]
-        if h[0] != 2 or h[1] != 0 or h[2] != len(recs) - 1: problems.append("unit %d: the header says format %d, site %d, %d sites for %d records" % (un, h[0], h[1], h[2], len(recs) - 1))
+        fmt = 3 if any(u[0] == 2 for u in uses.get(un, [])) else 2   # (V7a) format 3 where a consumer is a body
+        profs = profiles.get(un, [])
+        if h[0] != fmt or h[1] != 0 or h[2] != len(recs) - 1: problems.append("unit %d: the header says format %d, site %d, %d sites for %d records" % (un, h[0], h[1], h[2], len(recs) - 1))
+        if fmt == 3 and (h[8] != [len(profs), -1, -1, -1] or (h[9] not in ("0",)) != (len(profs) > 0)
+                         or (profs and not h[9].endswith("pa_vecprofiles_%d" % un))):
+            problems.append("unit %d: the header of format 3 says %s %s for %d profiles" % (un, h[8], h[9], len(profs)))
+        if fmt == 2 and profs: problems.append("unit %d: %d profiles behind a table of format 2" % (un, len(profs)))
         if h[3] not in ("pa_vec_layer", None) and not (h[3] is None): problems.append("unit %d: the header names %s, not the layer" % (un, h[3]))
         for k, r in enumerate(recs[1:], 1):
             fmt, site, node, desc, elem, dims, loop, bd, v11, cons = r
-            if fmt != 2 or site != k: problems.append("unit %d record %d: format %d site %d" % (un, k, fmt, site))
+            if fmt != h[0] or site != k: problems.append("unit %d record %d: format %d site %d" % (un, k, fmt, site))
             if node == 0 and dims == -1:
                 if v11 != [-1, -1, -1, -1] or cons != "0": problems.append("unit %d site %d: an unknown site with %s %s" % (un, k, v11, cons))
                 out.append("site %d unknown" % k); continue
@@ -198,7 +233,10 @@ def render(tables, pos, native, uses):
             for (kind, what, op, access, shared, depth, nd) in (uses.get(un, [])[first:first + nuse] if nuse else []):
                 at = "%d:%d" % pos.get(nd, (0, 0)) if nd else "?"
                 if access != 1: problems.append("unit %d site %d: a consumer with access %d" % (un, k, access))
-                out.append("site %d consumer %s%s op %d at %s: depth %d, shared %d" % (k, KINDS.get(kind, "?%d" % kind), "" if kind == 2 else " " + WHATS.get(what, "?"), op, at, depth, shared))
+                out.append("site %d consumer %s%s op %d at %s: depth %d, shared %d" % (k, KINDS.get(kind, "?%d" % kind), " what %d" % what if kind == 2 else " " + WHATS.get(what, "?"), op, at, depth, shared))
+                if kind == 2 and not (0 <= op <= len(profs) and (op > 0) == (what & 1 == 1)): problems.append("unit %d site %d: a body with bits %d and profile %d of %d" % (un, k, what, op, len(profs)))
+        for q, p in enumerate(profs, 1):
+            out.append("profile %d: read %d, written %d, binary64 %d, binary32 %d, integer %d, conversions %d, branches %d, flags %d" % ((q,) + p))
     return out, problems
 
 def main():
@@ -219,7 +257,7 @@ def main():
         if st != 0: print("vecsites: %s: %s: the compiler ended with %d: %s" % (a.program, kind, st, err[-500:])); failures += 1; continue
         text = open(out, errors="replace").read(); os.remove(out)
         tables = native_tables(text) if native else c_tables(text)
-        got, problems = render(tables, positions(text, native), native, native_uses(text) if native else c_uses(text))
+        got, problems = render(tables, positions(text, native), native, native_uses(text) if native else c_uses(text), native_profiles(text) if native else c_profiles(text))
         nsites = max([len(r) - 1 for r in tables.values()] or [0])
         got += render_calls(text, native, nsites)
         if a.print: print("\n".join("%s: %s" % (kind, g) for g in got))
