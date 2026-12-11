@@ -7,7 +7,15 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-11
 
-- **X201**: a DPAR FOR at the outermost level of a module is right compiled apart and on the stack. The environ of a
+- **X203a**: the runtime takes a fault for the end of a stack only in the guard of the stack in use: the main thread's,
+  asked of the system when the runtime starts (the gap of the kernel on either side of the end its limit gives it), a
+  worker's, asked when it starts, a constituent's fiber; a fault anywhere else, a protected page just above a stack
+  among them, is the system's (before, any fault up to a mebibyte above the stack pointer was the end). Where the main
+  thread's stack has no limit the old test stays (Q6). The native code takes frames, task frames and stack arguments
+  of more than 64 KiB page by page from the top down (`sp_down`), so a frame larger than a guard no longer stores
+  below it; below the margin the text is the same. `tests/tools/stackend-check.py`, `tests/native/stackend_test.c`,
+  five recursions with frames of 2 MiB in `tests/limits`.
+- **X201** `52c1593`: a DPAR FOR at the outermost level of a module is right compiled apart and on the stack. The environ of a
   declaration is one rule, the scope pass's per declaration (`env_of_decl`): the control of a loop and the identifier of a
   conformity alternative belong to that construct's environ, not to the environ their declaring node stands in. Taken from
   the node, a DPAR FOR's control (a parameter of its body) counted as a definition of the module's outermost range: a packet

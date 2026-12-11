@@ -1,0 +1,16 @@
+COMMENT recursion_frame - (X203) a recursion without an end whose frames are larger than the guard below a stack (1 MiB):
+  the native emitter lowers the stack pointer page by page and touches each page, so the end of the stack is still a fault
+  in the guard, the failure resource exhaustion; before, the first store of such a frame lay below the guard (the head of
+  a frame is at its low end), in whatever was mapped there (`make check-limits` on every engine with the runtime, and
+  tests/tools/stackend-check.py) COMMENT
+BEGIN
+  MODE Cell = STRUCT (REAL a, b, c, d, e, f, g, h);
+  MODE Line = STRUCT (Cell a, b, c, d, e, f, g, h);
+  MODE Page = STRUCT (Line a, b, c, d, e, f, g, h);
+  MODE Sheet = STRUCT (Page a, b, c, d, e, f, g, h);
+  MODE Book = STRUCT (Sheet a, b, c, d, e, f, g, h);
+  MODE Shelf = STRUCT (Book a, b, c, d, e, f, g, h);
+  PROC down = (INT n) INT:
+    BEGIN Shelf s = SKIP; INT k = down (n + 1); k + ENTIER (a OF a OF a OF a OF a OF a OF s) END;
+  print ((whole (down (1), 0), newline))
+END

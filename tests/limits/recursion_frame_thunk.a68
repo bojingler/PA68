@@ -1,0 +1,14 @@
+COMMENT recursion_frame_thunk - (X203) a recursion without an end through the units of a DPAR whose body takes a
+  structure larger than the guard below a stack: the frame of the task that runs a unit holds the body's arguments, and
+  it is taken page by page, as a routine's frame is (tests/tools/stackend-check.py, as recursion_frame_args.a68) COMMENT
+BEGIN
+  MODE Cell = STRUCT (REAL a, b, c, d, e, f, g, h);
+  MODE Line = STRUCT (Cell a, b, c, d, e, f, g, h);
+  MODE Page = STRUCT (Line a, b, c, d, e, f, g, h);
+  MODE Sheet = STRUCT (Page a, b, c, d, e, f, g, h);
+  MODE Book = STRUCT (Sheet a, b, c, d, e, f, g, h);
+  MODE Shelf = STRUCT (Book a, b, c, d, e, f, g, h);
+  PURE PROC down = (Shelf s, INT n) INT: BEGIN [] INT v = DPAR (down (s, n + 1), 1); v[1] END;
+  Shelf t = SKIP;
+  print ((whole (down (t, 1), 0), newline))
+END

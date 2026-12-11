@@ -773,6 +773,37 @@ What a program can tell of all this: nothing inside the language.
   constituents, structures with padding, long reals of which ten bytes of sixteen are written, the alternatives of a
   choice).
 
+### A frame larger than the margin (X203)
+
+**In short.** Where the native code lowers the stack pointer by more than 64 KiB at once (a routine's frame, a
+task's frame, the stack arguments of a call), it goes down a page at a time and touches every page before the next,
+from the top down, as `-fstack-clash-protection` does; up to 64 KiB the text is what it was.
+`tests/tools/stackend-check.py` holds the text and runs it where the stack ends.
+
+The head of a frame lies at its low end, and a prologue writes it first; a call's stack arguments are stored from
+the lowest word up. So a frame larger than the guard below a stack (1 MiB for a worker, a parallel constituent and,
+the kernel's gap, the main thread) put its first store below the guard, into whatever is mapped there or nothing:
+another thread's memory written, or a fault the runtime could not tell from any other. `sp_down` in
+`src/backend/amdsysv.a68` writes every such step:
+
+- up to `probe_margin` (64 KiB, well below the smallest guard) one `subq`, as before;
+- in a prologue (a routine's or a task's thunk's: `%r11` carries no argument there) a loop: `leaq -N(%rsp), %r11`,
+  then `subq $4096, %rsp; orq $0, (%rsp)` while the stack pointer is above `%r11`, then the stack pointer set to
+  `%r11` and that word touched;
+- for the stack arguments of a call the pages written out, `subq $4096, %rsp; orq $0, (%rsp)` each, and the rest.
+
+Two other areas below a frame stay one `subq`: the words of a C call's row arguments (32 bytes a row) and the
+bounds of a generator (8 bytes a bound) pass the margin only with 2048 row arguments of one C function or 8192 bounds.
+
+What it touches: no frame of the stage-1 tools passes the margin (the largest, 27 648 bytes, the native emitter's
+`generate_amd64_sysv`), nor any of the tests' but the five of `tests/limits` written for it (5 of the 1165 programs
+of the tests that both builds compile; the largest of the others 21 072 bytes, in `tests/gc/long_frame.a68`). A call
+of a routine with a frame of 66 KiB where the large value is never written (16 units of a `DPAR FOR`, against main's
+build, seven rounds with the builds in turn, the median; `plan/scratch/x203/cost`) takes 36 ns more at one worker
+(388 ns for 352, +10 %) and 74 ns more at 16 (819 for 745, +10 %): the probes touch 17 pages that the prologue then
+clears whole, the declaration's slot. Where the value is written (3.9 microseconds a call at one worker) the
+difference is +0.6 % and +2.3 %, within the spread of the runs.
+
 ### One place for what is never needed at once (X129)
 
 **In short.** Values whose lifetimes do not meet share one place in the frame, a pointer only with a pointer of its

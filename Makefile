@@ -1099,6 +1099,7 @@ check-install: stage0 runtime $(addprefix $(S1)/,$(SHIPPED_S1))
 > python3 tests/tools/liblink-check.py --build $(O) --stage1 $(S1) --shim $(RT)/libswaplink.so
 # (X194) how the bootstrap stage decides it over bytes (wholefile.c), every block of the C library filled
 > rm -rf $(S0)/library_test.d && mkdir -p $(S0)/library_test.d && $(CC) $(PA68_CFLAGS) tests/native/library_test.c $(S0)/wholefile.o -o $(S0)/library_test && $(S0)/library_test $(S0)/library_test.d
+STACKEND_PROGRAMS = recursion_frame recursion_frame_args recursion_frame_thunk
 check-limits: stage0 runtime $(addprefix $(S1)/,$(SHIPPED_S1))
 > python3 tests/tools/limited.py --self-test
 # (X137) the matrix ends a step with its whole group at its limit (the nightly once left a checker running)
@@ -1109,10 +1110,21 @@ check-limits: stage0 runtime $(addprefix $(S1)/,$(SHIPPED_S1))
 > $(CC) $(PA68_CFLAGS) tests/native/exhaust_test.c $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/exhaust_test
 > $(RT)/exhaust_test 2> $(RT)/exhaust_test.err; st=$$?; if [ $$st = 71 ] && grep -q "F-resource-exhaustion: out of memory" $(RT)/exhaust_test.err; then echo "limits: memory refused to the system layer: the failure resource exhaustion"; \
 >   else echo "LIMITS FAIL memory refused to the system layer: status $$st"; cat $(RT)/exhaust_test.err; exit 1; fi
+# (X203) where a stack ends: a fault is the end of a stack only in the guard of the stack in use, every other fault is
+# the system's (tests/native/stackend_test.c), and native frames, task frames and stack arguments of more than 64 KiB
+# are taken page by page from the top down: their text, and runs under 32 stack limits that put the end of the stack
+# at every place of the pattern their frames make (tests/tools/stackend-check.py).  The programs with stack arguments
+# and task frames of 2 MiB are compiled here alone: the stage-0 compiler takes 5 and 10 GB for them, and more than
+# 256 MiB of stack for the second, as main's did (it writes a copy of such a value a word a line); into a directory of
+# their own, which check-level's floor does not take for the build's objects
+> $(CC) $(PA68_CFLAGS) -I rt/c tests/native/stackend_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/stackend_test
+> mkdir -p $(RT)/stackend && for p in $(STACKEND_PROGRAMS); do $(S0)/pa68nc --standard rt/prelude/standard.a68 tests/limits/$$p.a68 -o $(RT)/stackend/$$p || exit 1; done
+> python3 tests/tools/stackend-check.py $(RT)/stackend_test $(foreach p,$(STACKEND_PROGRAMS),--native $(RT)/stackend/$(p))
 > python3 tests/tools/limits-check.py --engine e1="$(S0)/pa68run --standard rt/prelude/standard.a68" --engine e2="$(S0)/pa68crun --standard rt/prelude/standard.a68" \
 >   --engine e3="$(S0)/pa68nrun --standard rt/prelude/standard.a68" --engine e3opt="$(S0)/pa68nrun --opt --standard rt/prelude/standard.a68" \
 >   --engine e4="$(S0)/pa68jrun --standard rt/prelude/standard.a68" --watch tests/limits/allocation.a68 --watch-gib 2 \
 >   --exhaustion e2,e3,e3opt,e4 --tasks tests/limits/recursion_par.a68 --tasks tests/limits/recursion_task.a68 \
+>   --tasks tests/limits/recursion_frame.a68 --tasks tests/limits/recursion_frame_task.a68 --tasks tests/limits/recursion_frame_par.a68 \
 >   --exhaustion-on e1=tests/limits/recursion.a68 --exhaustion-on e1=tests/limits/recursion_vec.a68 --exhaustion-on e1=tests/limits/recursion_par.a68 \
 >   tests/limits/recursion.a68 tests/limits/allocation.a68 tests/limits/recursion_vec.a68
 # (X188) the reference interpreter's depth of calls: PA68_CALL_DEPTH, a constituent's line, an input of a session that fails

@@ -32,25 +32,58 @@
 #include <signal.h>
 #include <ucontext.h>
 #include <sys/mman.h>
+#include <sys/resource.h>
 #include "pa68rt.h"
 
 /* ---- the machine stack runs out: a failure of the class resource exhaustion (manifest 10) ----
-   A thread that runs compiled code has an alternate stack for signals. A fault at the stack pointer is a push or a
-   new frame that found no page below the stack: the thread has reached its limit (the system's for the main
-   thread, the guard below a worker's stack or a parallel constituent's). The program ends there with the failure;
-   where it stood is not known. Any other fault is left to the system, as before. */
+   A thread that runs compiled code has an alternate stack for signals. A fault in the guard of the stack in use is a
+   push or a new frame that found no page: the thread has reached the end of that stack (the system's limit for the
+   main thread, the guard below a worker's stack or a parallel constituent's). The program ends there with the
+   failure; where it stood is not known. Any other fault is left to the system, as before.
+   (X203) Where each stack ends is asked of the thread when it starts: the main thread's from the system's limit
+   (pthread_getattr_np works it out from RLIMIT_STACK; the kernel keeps its stack guard gap, 1 MiB, between a stack
+   and the mapping below it), a worker's from the attributes it was made with (STACK_GUARD below its stack), a fiber's
+   from its own mapping (its first STACK_GUARD bytes are the guard). The stack in use is the one the stack pointer
+   lies in. A helper thread (F6b-2) runs compiled code on the stack of the fiber it took alone, its own stack runs the
+   runtime: it notes none. Before X203 any fault from a page below the stack pointer to STACK_GUARD above it was
+   taken for the end of the stack, also a protected mapping just above a stack. No frame steps over a guard: the
+   native emitter lowers the stack pointer page by page, touching each, wherever it takes more than a margin (64 KiB,
+   sp_down in src/backend/amdsysv.a68), and the C compiler does as much (-fstack-clash-protection). Where the main
+   thread's stack has no limit (RLIMIT_STACK infinity) it has no end to ask: the test of before stays there
+   (main_unlimited); the stack meets the mapping below it only when memory or address space has run out first. */
 extern void pa68_sys_exit_now(int32_t code, const uint8_t *message, size_t length) __attribute__((noreturn));
 #define ALT_STACK ((size_t)256 << 10)
 #define STACK_GUARD ((size_t)1 << 20)          /* below a worker's stack and a constituent's: a frame is smaller, so it cannot step over */
-static int in_constituent_guard(uintptr_t at);   /* below: whether the address lies in the guard of the running constituent's stack */
+static int fiber_stack_end(uintptr_t at, uintptr_t sp);   /* below: 1 the end of the fiber's stack sp lies in, 0 elsewhere in it, -1 no fiber's */
+static __thread uintptr_t own_guard_lo = 0, own_lo = 0, own_hi = 0;   /* (X203) the thread's own stack [own_lo, own_hi) and its guard [own_guard_lo, own_lo); 0: not known */
+static int main_unlimited = 0;   /* (X203, Q6) the main thread's stack has no limit, and so no end that can be asked */
+static __thread int on_main_thread = 0;   /* (X203) set in the main thread when the runtime starts */
+static void note_own_stack(int main_thread) {   /* (X203) in the thread, when it starts: the main thread and every worker */
+  pthread_attr_t a; void *addr; size_t size, g = 0;
+  if (pthread_getattr_np(pthread_self(), &a) != 0) return;
+  if (pthread_attr_getstack(&a, &addr, &size) == 0) {
+    if (pthread_attr_getguardsize(&a, &g) != 0 || g == 0) g = STACK_GUARD;   /* (the main thread's: none named, the kernel's gap) */
+    own_lo = (uintptr_t)addr; own_guard_lo = own_lo > g ? own_lo - g : 0; own_hi = own_lo + size;
+    /* the main thread's stack ends where its limit says, unless a mapping lies below that end closer than the kernel's
+       gap: then it ends up to a gap above that mapping, which may be above the limit's end (the C library cuts the size
+       at the mapping where the mapping lies above the limit's end).  Its guard is the gap on either side of that end. */
+    if (main_thread) own_lo += g;
+  }
+  pthread_attr_destroy(&a);
+}
 extern int pa_x_vec_fault(void *address) __attribute__((weak));   /* (X172c) the layer of devices, where a program has it */
 static void stack_fault(int sig, siginfo_t *si, void *context) {
   if (pa_x_vec_fault && pa_x_vec_fault(si->si_addr)) return;   /* (X172c) shared memory a device held: brought home, the instruction runs again */
   uintptr_t at = (uintptr_t)si->si_addr, sp = (uintptr_t)((ucontext_t *)context)->uc_mcontext.gregs[REG_RSP];
-  if (at + 4096 >= sp && at < sp + STACK_GUARD) {
+  /* (X203) the stack in use: the thread's own, a fiber's, or none known (the main thread's without a limit: Q6) */
+  int fiber = 0, end;
+  if (own_hi != 0 && sp >= own_guard_lo && sp < own_hi) end = at >= own_guard_lo && at < own_lo;
+  else if ((end = fiber_stack_end(at, sp)) >= 0) fiber = 1;
+  else end = main_unlimited && on_main_thread && at + 4096 >= sp && at < sp + STACK_GUARD;
+  if (end) {
     static const char own[] = "pa68: error F-resource-exhaustion: the stack is exhausted\n";
     static const char par[] = "pa68: error F-resource-exhaustion: the stack of a parallel constituent is exhausted\n";
-    if (in_constituent_guard(at)) pa68_sys_exit_now(71, (const uint8_t *)par, sizeof par - 1);
+    if (fiber) pa68_sys_exit_now(71, (const uint8_t *)par, sizeof par - 1);
     pa68_sys_exit_now(71, (const uint8_t *)own, sizeof own - 1);
   }
   signal(sig, SIG_DFL);   /* not the stack: the instruction faults again, and the system ends the program */
@@ -60,6 +93,8 @@ static void alt_stack(void) {   /* for the calling thread, once */
   if (ss.ss_sp) sigaltstack(&ss, NULL);
 }
 static void watch_stacks(void) {   /* once, in the main thread */
+  struct rlimit lim; main_unlimited = getrlimit(RLIMIT_STACK, &lim) == 0 && lim.rlim_cur == RLIM_INFINITY; on_main_thread = 1;
+  if (!main_unlimited) note_own_stack(1);   /* (X203) */
   struct sigaction sa; memset(&sa, 0, sizeof sa);
   sa.sa_sigaction = stack_fault; sa.sa_flags = SA_SIGINFO | SA_ONSTACK; sigemptyset(&sa.sa_mask);
   alt_stack(); sigaction(SIGSEGV, &sa, NULL);
@@ -1229,7 +1264,7 @@ static pa_task *search(void) {   /* an idle worker looks for a task for search_n
   return t;
 }
 static void *worker_main(void *arg) {
-  pa_worker = (int)(intptr_t)arg; alt_stack();
+  pa_worker = (int)(intptr_t)arg; alt_stack(); note_own_stack(0);   /* (X203) */
   size_t ds = (size_t)1 << 30;   /* the worker's data stack: lazily mapped zero pages, like the main thread's (pa_init) */
   pa_ds_base = (char *)pa68_sys_alloc_zeroed(ds); pa_ds_top = pa_ds_base; pa_ds_limit = pa_ds_base + ds;
   pa_env_counter = 0; pa_gc_frame_top = NULL; set_path("main");
@@ -1631,11 +1666,12 @@ struct pa_par { int64_t n, done, node; pa_fiber *parent; pa_fiber **children; };
 #define FIBER_DS ((size_t)256 << 20)
 static pa_fiber root_fiber = { .state = FB_RUNNABLE, .path = "main" };
 static pa_fiber *cur_fiber = &root_fiber, *all_fibers = &root_fiber;
-static int in_constituent_guard(uintptr_t at) {   /* (read in a signal handler: in the thread that runs the constituents, or in a helper thread, which is on the stack of a constituent that calls, F6b-2) */
+static int fiber_stack_end(uintptr_t at, uintptr_t sp) {   /* (read in a signal handler: in the thread that runs the constituents, or in a helper thread, which is on the stack of a constituent that calls, F6b-2; X203: the fiber whose stack holds sp, guard included) */
   const pa_fiber *f = cur_fiber;
-  if (f->stack != NULL && at >= (uintptr_t)f->stack && at < (uintptr_t)f->stack + STACK_GUARD) return 1;
-  for (f = all_fibers; f; f = f->next) if (f->stack != NULL && at >= (uintptr_t)f->stack && at < (uintptr_t)f->stack + STACK_GUARD) return 1;
-  return 0;
+  if (f->stack != NULL && sp >= (uintptr_t)f->stack && sp < (uintptr_t)f->stack + f->stack_size) return at >= (uintptr_t)f->stack && at < (uintptr_t)f->stack + STACK_GUARD;
+  for (f = all_fibers; f; f = f->next)
+    if (f->stack != NULL && sp >= (uintptr_t)f->stack && sp < (uintptr_t)f->stack + f->stack_size) return at >= (uintptr_t)f->stack && at < (uintptr_t)f->stack + STACK_GUARD;
+  return -1;
 }
 static pa_fiber *reap_list = NULL;             /* fibers that ended: their stacks are unmapped once nothing runs on them */
 /* (X123, D74) whether a frame lies in the live part of a stack of the main thread: of a live fiber from its saved stack

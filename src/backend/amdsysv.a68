@@ -1572,7 +1572,7 @@ DEF
             IF uses_bases[r] OR homes_in_bases THEN line ("        pushq %r13"); line ("        .cfi_offset %r13, -40"); line ("        pushq %r14"); line ("        .cfi_offset %r14, -48") FI;
             FOR k TO nslots_r DO IF slot_home[k] > 0 THEN line (("        xorq ", home_name[slot_home[k]], ", ", home_name[slot_home[k]])) FI OD;
             IF activation THEN
-              line (("        subq $", w (frame_size[r]), ", %rsp")); line ("        movq %rsp, %r12");
+              sp_down (frame_size[r], TRUE); line ("        movq %rsp, %r12");   { (X203) }
               { zero the frame (X3, X95), taken as cells of sixteen bytes: every cell of the header, the declaration slots and
                 the scratch areas (a bare routine: the scratch areas are for the collector's eyes only), and in the value area
                 the cells in which a value lies that may point (a value is written before it is read; the collector reads
@@ -1777,7 +1777,7 @@ DEF
               FI
             OD;
             INT padded = round_up (stack_bytes, 16);
-            IF padded > 0 THEN line (("        subq $", w (padded), ", %rsp")) FI;
+            IF padded > 0 THEN sp_down (padded, FALSE) FI;   { (X203) }
             { an operand "@n" lies n bytes above the stack pointer as the caller of this routine left it (what a foreign call
               has computed there): below the stack arguments it is that much further away }
             PROC src = (INT k) STRING:
@@ -1872,6 +1872,25 @@ DEF
             line (("        movq $", w (node), ", %rdi")); line ("        call pa_x_rchk"); line ((finite, ":"))
       END;
     PROC const_label = STRING: BEGIN nconst +:= 1; ".LC" + w (chunk_r) + "_" + w (nconst) END;   { .L: assembler-local, so debuggers name frames after the routine symbols }
+    { (X203) the stack pointer lowered by bytes.  More than probe_margin (well below the smallest guard below a stack: 1 MiB,
+      a worker's, a fiber's, the kernel's below the main thread's; rt/c/pa68par.c) is taken page by page from the top
+      down, each page touched before the next, as -fstack-clash-protection does: else a frame larger than the guard put its
+      first store (the head of a frame lies at its low end) below the guard, into whatever is mapped there.  With r11 free
+      (a prologue: it carries no argument) a loop, else written out a page a line.  Up to the margin one subq, as before.
+      The other areas taken below a frame stay one subq: the words of a C call's row arguments (32 bytes a row) and the
+      bounds of a generator (8 bytes a bound) pass the margin only with 2048 row arguments of one C function or 8192 bounds }
+    INT probe_margin = 65536;
+    PROC sp_down = (INT bytes, BOOL r11_free) VOID:
+      IF bytes <= probe_margin THEN line (("        subq $", w (bytes), ", %rsp"))
+      ELIF r11_free THEN
+        STRING again = const_label, done = const_label;
+        line (("        leaq -", w (bytes), "(%rsp), %r11")); line ((again, ":")); line ("        subq $4096, %rsp");
+        line ("        cmpq %r11, %rsp"); line (("        jbe ", done)); line ("        orq $0, (%rsp)"); line (("        jmp ", again));
+        line ((done, ":")); line ("        movq %r11, %rsp"); line ("        orq $0, (%rsp)")
+      ELSE INT pages = (bytes - 1) OVER 4096;
+           FOR k TO pages DO line ("        subq $4096, %rsp"); line ("        orq $0, (%rsp)") OD;
+           line (("        subq $", w (bytes - 4096 * pages), ", %rsp")); line ("        orq $0, (%rsp)")
+      FI;
     PROC real_literal = (STRING sym) STRING:   { the C spelling of a real denotation }
       BEGIN STRING r := ""; BOOL point := FALSE;
             FOR i FROM LWB sym TO UPB sym DO
@@ -3521,7 +3540,7 @@ DEF
             in_thunk := TRUE; thunk_scratch := scratch;   { (the arguments, the result, then sixteen bytes of scratch for a result that comes in parts) }
             line ("        .text"); line (("        .type ", thunk_name (i), ", @function")); line ((thunk_name (i), ":"));
             line ("        .cfi_startproc"); line ("        pushq %rbp"); line ("        .cfi_def_cfa_offset 16"); line ("        .cfi_offset %rbp, -16"); line ("        movq %rsp, %rbp"); line ("        .cfi_def_cfa_register %rbp");
-            line ("        pushq %r12"); line ("        .cfi_offset %r12, -24"); line ("        pushq %rbx"); line ("        .cfi_offset %rbx, -32"); line (("        subq $", w (fsize), ", %rsp")); line ("        movq %rsp, %r12"); line ("        movq %rdi, %rbx");
+            line ("        pushq %r12"); line ("        .cfi_offset %r12, -24"); line ("        pushq %rbx"); line ("        .cfi_offset %rbx, -32"); sp_down (fsize, TRUE); line ("        movq %rsp, %r12"); line ("        movq %rdi, %rbx");   { (X203) }
             line ("        movq 32(%rbx), %rsi"); move (total, "+0(%rsi)", "+0(%r12)");
             REF [] STRING srcs = HEAP [1 : n + nc + nchunk] STRING; REF [] INT ms = HEAP [1 : n + nc + nchunk] INT;
             IF control THEN

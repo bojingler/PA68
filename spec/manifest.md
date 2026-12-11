@@ -518,6 +518,12 @@ was refused), the line chosen as the native engine at one worker chooses it (a t
 `PAR`, at any depth, has the constituent's line); memory the system refuses to the one built by the bootstrap
 compiler ends it with that compiler's runtime's abort.
 
+As built (2026-12-11, X203a): the end of a stack is a fault in the guard of the stack in use, the main thread's (the
+end its limit gives it, or the gap of the system above a mapping that lies closer), a worker's or a constituent's; a
+fault anywhere else is the system's, also one just above a stack. Where the main thread's stack has no limit the
+test of before stays (a fault near the stack pointer). The native code touches a frame, a task's frame or stack
+arguments of more than 64 KiB page by page from the top down, so no frame steps over a guard of 1 MiB.
+
 As built (2026-11-18). The bounds of a row are any integers, as the Report has them (RR 2.1.3.4.b, c): a dimension
 whose upper bound is less than its lower one has no elements, however far apart the two lie, and the row is made
 and used as any row without elements (`[max int : - max int]`; the difference of such bounds is no integer, and no

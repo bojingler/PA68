@@ -1,0 +1,16 @@
+COMMENT recursion_frame_par - (X203) the recursion of recursion_frame.a68 in a constituent of a parallel clause: frames
+  larger than the guard below the constituent's own stack end there with the failure resource exhaustion, not with a
+  store into the mapping below the guard COMMENT
+BEGIN
+  MODE Cell = STRUCT (REAL a, b, c, d, e, f, g, h);
+  MODE Line = STRUCT (Cell a, b, c, d, e, f, g, h);
+  MODE Page = STRUCT (Line a, b, c, d, e, f, g, h);
+  MODE Sheet = STRUCT (Page a, b, c, d, e, f, g, h);
+  MODE Book = STRUCT (Sheet a, b, c, d, e, f, g, h);
+  MODE Shelf = STRUCT (Book a, b, c, d, e, f, g, h);
+  PROC down = (INT n) INT:
+    BEGIN Shelf s = SKIP; INT k = down (n + 1); k + ENTIER (a OF a OF a OF a OF a OF a OF s) END;
+  INT deep := 0, flat := 0;
+  PAR (deep := down (1), flat := 2);
+  print ((whole (deep + flat, 0), newline))
+END

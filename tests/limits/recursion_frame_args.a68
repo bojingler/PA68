@@ -1,0 +1,15 @@
+COMMENT recursion_frame_args - (X203) a recursion without an end that hands a structure larger than the guard below a
+  stack (1 MiB) on to the next level: the stack arguments of every call are taken page by page, as a frame is, and the
+  end of the stack is the failure resource exhaustion (tests/tools/stackend-check.py: the native text, and runs under
+  stack limits that put the end of the stack at every place of the pattern of its frames) COMMENT
+BEGIN
+  MODE Cell = STRUCT (REAL a, b, c, d, e, f, g, h);
+  MODE Line = STRUCT (Cell a, b, c, d, e, f, g, h);
+  MODE Page = STRUCT (Line a, b, c, d, e, f, g, h);
+  MODE Sheet = STRUCT (Page a, b, c, d, e, f, g, h);
+  MODE Book = STRUCT (Sheet a, b, c, d, e, f, g, h);
+  MODE Shelf = STRUCT (Book a, b, c, d, e, f, g, h);
+  PROC down = (Shelf s, INT n) INT: down (s, n + 1) + 1;
+  Shelf t = SKIP;
+  print ((whole (down (t, 1), 0), newline))
+END

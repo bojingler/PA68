@@ -431,7 +431,14 @@ How the checks themselves behave (the rules a new check keeps, 2026-11-11):
   four workers (a constituent's stack and a worker's have a guard below them; the handler of the fault runs on a
   stack of its own), and for memory the system refuses to the system layer itself (`tests/native/exhaust_test.c`:
   the copy of a file name of 2 GiB under a data limit of 512 MiB; the collector's tables meet a refusal only by
-  chance). It tries the watcher on programs that
+  chance), and for frames larger than the guard below a stack in all three places (a routine's frame, the units of a
+  `DPAR`, a constituent). `tests/tools/stackend-check.py` holds where a stack ends (X203): a fault in the guard of
+  the stack in use is the end, a protected page above the stack pointer and above the main thread's stack is the
+  system's fault, a mapping just below the main thread's stack moves its end (`tests/native/stackend_test.c`); and
+  the native text of three programs with frames, task frames and stack arguments of 2 MiB lowers the stack pointer
+  by no more than 64 KiB at a step, larger areas page by page from the top down, and ends with the failure under 32
+  stack limits a quarter mebibyte apart (an unprobed frame ends with the system's fault under some of them). It
+  tries the watcher on programs that
   hold memory (one over its limit with the memory held below a shell; one under it; three with the reserve 250 MiB
   short, of which the largest must go and the others stay; a tool whose program was ended must fail; a program
   whose first process ends and leaves the holder behind) and then on the allocation without an end, with four

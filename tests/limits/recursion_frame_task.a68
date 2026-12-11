@@ -1,0 +1,16 @@
+COMMENT recursion_frame_task - (X203) the recursion of recursion_frame.a68 in the units of a DPAR, for `make check-limits`
+  with several workers: frames larger than the guard below a worker's stack end there with the failure resource
+  exhaustion, not with a store into the mapping below the guard COMMENT
+BEGIN
+  MODE Cell = STRUCT (REAL a, b, c, d, e, f, g, h);
+  MODE Line = STRUCT (Cell a, b, c, d, e, f, g, h);
+  MODE Page = STRUCT (Line a, b, c, d, e, f, g, h);
+  MODE Sheet = STRUCT (Page a, b, c, d, e, f, g, h);
+  MODE Book = STRUCT (Sheet a, b, c, d, e, f, g, h);
+  MODE Shelf = STRUCT (Book a, b, c, d, e, f, g, h);
+  PURE PROC down = (INT n) INT:
+    BEGIN Shelf s = SKIP; INT k = down (n + 1); k + ENTIER (a OF a OF a OF a OF a OF a OF s) END;
+  PURE PROC slow = (INT n) INT: BEGIN INT sum := 0; FOR i TO n DO sum := (sum + i) MOD 1000003 OD; sum END;
+  [] INT values = DPAR (slow (2000000000), down (1), down (2), down (3));
+  print ((whole (values[1] + values[2], 0), newline))
+END

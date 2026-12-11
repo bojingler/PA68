@@ -209,7 +209,9 @@ One to three lines each, what is open and where its details are. What has been d
   name, a row's descriptor), links the collector's chain and counts an environ's age: a sixth of the samples of an
   interpreted loop are prologues.
 - A structure given as a value parameter is copied twice, onto the caller's stack and into the callee's frame (two
-  values of 32 bytes for every handler of a hole of the interpreter).
+  values of 32 bytes for every handler of a hole of the interpreter). A copy is written a word a line: a program of ten
+  lines that hands a structure of 2 MiB on is 2.2 million lines of native text, and the stage-0 compiler takes 5 GB for
+  it (10 GB and more than 256 MiB of stack where a unit of a `DPAR` takes it: `tests/limits/recursion_frame_*.a68`).
 - A field of an element of a row value copies the whole element first (`op OF instrs[pc]` in the interpreter's `step`:
   48 bytes); a row of an enclosing routine that is read copies its 40-byte descriptor into the frame.
 - Small routines called from many places are put in place only within `inline-growth` (the interpreter's `int_of`
@@ -265,9 +267,6 @@ One to three lines each, what is open and where its details are. What has been d
 - The offers of `VEC`: the host's rates are measured once a machine and version, possibly beside other work
   (`host.record`); the simulated device cannot show a C function given storage that another thread's computation moves
   to a device at the same time (`doc/vec.md`).
-- The runtime's test for an exhausted stack takes any fault within a mebibyte above a thread's stack pointer for its
-  stack's end (a large frame's first store lies so far above); a protected mapping just above a thread's stack would
-  be taken for one. The test should ask where the thread's stack ends (`stack_fault` in `rt/c/pa68par.c`).
 - Under `PA68_GC=stress` a thread that parks beside a worker collecting at every allocation can wait in `park_end` for
   the worker's whole loop: the mutex goes back to the collector before the woken thread; no fairness there
   (`rt/c/pa68par.c`).

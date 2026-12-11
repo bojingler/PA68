@@ -536,15 +536,25 @@ come from a sorted node table the backend emits (`pa_pos`, a thread-local buffer
 
 A machine stack that runs out is the failure `resource exhaustion` too (manifest 10), raised from a signal
 handler (`stack_fault` in `rt/c/pa68par.c`, installed by `pa_x_pool_init`): every thread that runs compiled
-code has an alternate stack for it, and a fault at the stack pointer (a push or a new frame that found no
-page) means the thread's limit is reached: the system's for the main thread, the guard of 1 MiB below a
-worker's stack and a parallel constituent's. The handler ends the whole program through `pa68_sys_exit_now`:
-the standard output is flushed unless the thread was inside an output call, the text
-`pa68: error F-resource-exhaustion: the stack is exhausted` is written (`the stack of a parallel constituent is
-exhausted` when the fault lies in the guard of the running constituent) and the status is 71; no position is
-known, and nothing else of an orderly end is done (the thread may hold any lock). A fault anywhere else is
-left to the system. Memory the system refuses to the system layer's own tables (the collector's maps and
-mark stack) is reported by its allocator (`Checked` in `rt/sys/src/lib.rs`) as the same failure.
+code has an alternate stack for it. A fault is the end of a stack only where it lies in the guard of the stack
+in use, the stack the stack pointer lies in (X203): the main thread's, whose end the runtime asks of the system
+when it starts (`pthread_getattr_np`, from the limit of the stack; its guard is the kernel's gap of 1 MiB on
+either side of that end, since a mapping that lies below the end closer than the gap ends the stack up to a gap
+above it), a worker's, asked when the worker starts (the guard of 1 MiB below it), or the stack of the fiber
+that runs a parallel constituent (its first mebibyte). A helper thread that runs a constituent's call of C
+(F6b-2) runs it on the fiber's stack. Where the main thread's stack has no limit there is no end to ask, and
+the test of before X203 stays there: a fault from a page below the stack pointer to a mebibyte above it. The
+handler ends the whole program through `pa68_sys_exit_now`: the standard output is flushed unless the thread
+was inside an output call, the text `pa68: error F-resource-exhaustion: the stack is exhausted` is written
+(`the stack of a parallel constituent is exhausted` on a fiber's stack) and the status is 71; no position is
+known, and nothing else of an orderly end is done (the thread may hold any lock). A fault anywhere else, a
+protected page just above a stack or above the stack pointer among them, is left to the system (before X203
+any fault up to a mebibyte above the stack pointer was taken for the end). No frame steps over a guard: the
+native code takes a frame, a task's frame or the stack arguments of a call of more than 64 KiB page by page
+from the top down (`doc/native.md`, "A frame larger than the margin"), and the C compiler does as much for the
+C path and the runtime (`-fstack-clash-protection`, on by default in the system's compiler). Memory the system
+refuses to the system layer's own tables (the collector's maps and mark stack) is reported by its allocator
+(`Checked` in `rt/sys/src/lib.rs`) as the same failure.
 
 Tasks are the runtime's (`rt/c/pa68par.c`, WP R0, `plan/r0_design.md`); the emitted code builds the
 arguments and calls it:
