@@ -1,0 +1,6 @@
+COMMENT fail_skipped_operator - (X202) an operator that the jump passed over, applied by a clause that invokes the
+  module on the stack: the failure names the operator COMMENT
+BEGIN
+  PROC seven = INT: ACCESS Skipover (LATE 0);
+  print ((whole (seven, 0), newline))
+END

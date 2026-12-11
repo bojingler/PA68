@@ -1,0 +1,7 @@
+COMMENT fail_skipped_mode - (X202) a mode whose bound is a routine of its own (it declares), which the jump passed
+  over, applied by a clause that invokes the module on the stack: the module hands that routine on, and the mode fails
+  where its bound is elaborated COMMENT
+BEGIN
+  PROC three = INT: ACCESS Skipover (Lrow r; UPB r);
+  print ((whole (three, 0), newline))
+END

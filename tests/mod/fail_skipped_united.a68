@@ -1,0 +1,7 @@
+COMMENT fail_skipped_united - (X202's repair, the review's F3) a declaration of a union of a union, in a module on the
+  stack whose prelude jumps over it: it fails at the application on every engine COMMENT
+BEGIN
+  MODE Num = UNION (INT, REAL);
+  MODULE United = DEF BOOL go = TRUE; (go | GOTO over); PUB UNION (Num, CHAR) u = 5; over: SKIP FED;
+  ACCESS United (print ((CASE u IN (INT k): whole (k, 0), (REAL x): fixed (x, 0, 1), (CHAR k): STRING (k) ESAC, newline)))
+END

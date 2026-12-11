@@ -1060,12 +1060,24 @@ DEF
                  warn (x, "W-before", name + at + " may be applied before its declaration is elaborated, through " + routine + " (RR 4.8.2.b)")
             FI
       END;
+    COMMENT (X202) a module's prelude is the one clause whose declarations are applied outside it: by the clauses that
+      access the module (directly, or through its routines, operators and modes and the modules it publicizes), by its
+      postlude, and in a session by the later inputs (an input is the prelude of a module of its own).  Each of them is
+      elaborated behind the prelude, so an application outside the clause comes behind every jump in it.  And what the
+      prelude declares may be applied where this compilation does not look (a later input of a session; an accessor
+      compiled apart, through a carried text): a jump in a module's prelude marks every declaration it passes over,
+      whatever the walk finds.  Such a declaration is early_decl 2: a module on the stack hands it on with whether it is
+      elaborated (the lowering), and an interface refuses it (E-MOD-21) COMMENT
+    PROC module_prelude = (INT s) BOOL:
+      BEGIN INT m = (s < 1 | 0 | parent[s]);
+            (m = 0 | FALSE |: kind OF nodes[m] /= nk_module_def | FALSE |: first OF nodes[m] = 0 | FALSE | next OF nodes[first OF nodes[m]] = s)
+      END;
     COMMENT (X186, the review's F2) the bodies that hold each declaration, by declaration: where a jump passes over a
       declaration, it is tested where such a body inside its clause is made, also where the body holds it only through
       the declarer of a mode that it applies (the bound of a mode declared outside a body is the body's text, X27), in
       which no application of the declaration lies.  (Without a jump no body can be made before the declaration's end:
       E-CAP-5 refuses one that stands before it.  A body outside the clause holds the declaration only through a
-      module's exports, where the mark is set, or not in reach behind a module on the stack: it is not marked.) COMMENT
+      module's exports, and (X202) is marked where the clause is the module's prelude.) COMMENT
     [1 : nall + 1] INT held_first; FOR q TO nall + 1 DO held_first[q] := 0 OD;
     [1 : ncaps + 1] INT held_next, held_body; FOR q TO ncaps + 1 DO held_next[q] := held_body[q] := 0 OD;
     FOR b TO nn DO
@@ -1078,7 +1090,7 @@ DEF
     OD;
     PROC mark_holders = (INT d, INT s) VOID:
       BEGIN INT q := held_first[d];
-            WHILE q /= 0 DO (inside (s, held_body[q]) | early_of_node[held_body[q]] := 1); q := held_next[q] OD
+            WHILE q /= 0 DO (inside (s, held_body[q]) OR module_prelude (s) | early_of_node[held_body[q]] := 1); q := held_next[q] OD
       END;
     IF any_candidate THEN
       [1 : nn] INT queue; INT gen := 0;
@@ -1177,7 +1189,7 @@ DEF
     PROC mark_all = (INT d, INT s) VOID:
       BEGIN early_decl[d] := 1; INT x := all_first[d];
             WHILE x /= 0 DO
-              IF inside (s, x) THEN
+              IF inside (s, x) OR module_prelude (s) THEN   # (X202: outside a module's prelude too) #
                 early_of_node[x] := 1;
                 INT b := parent[x]; WHILE (b = 0 | FALSE | b /= s) DO IF body_kind[b] /= 0 THEN early_of_node[b] := 1 FI; b := parent[b] OD
               FI;
@@ -1205,7 +1217,8 @@ DEF
       through the mentions of the texts in between as far as they lie in s: through calls alone (the warning) or any
       mention (the test).  (X186) Behind the clause's first label, where a jump comes: an application between the
       declaration and the labels was told and tested for every jump over the declaration, and a jump in a mode's text
-      passes over every declaration behind the place that applies the mode COMMENT
+      passes over every declaration behind the place that applies the mode.  (X202) An application or a mention outside
+      the clause is behind it: the clause is a module's prelude, the only one whose declarations are applied outside COMMENT
     PROC applied_behind = (INT d, INT dn, INT s, BOOL calls_only) BOOL:
       BEGIN INT act = text_of_node[s]; BOOL found := FALSE;
             INT behind = (first_label[s] = 0 | dfs_out[dn] | first_label[s]);
@@ -1213,10 +1226,9 @@ DEF
             PROC reach = (INT u) VOID: IF jreach[u] /= jgen THEN jreach[u] := jgen; jqueue[tail +:= 1] := u FI;
             INT x := all_first[d];
             WHILE x /= 0 DO
-              IF inside (s, x) THEN
-                IF dfs_in[x] > behind THEN found := TRUE
-                ELIF text_of_node[x] /= act AND text_of_node[x] /= 0 THEN reach (text_of_node[x])
-                FI
+              IF NOT inside (s, x) THEN found := TRUE   # (X202) #
+              ELIF dfs_in[x] > behind THEN found := TRUE
+              ELIF text_of_node[x] /= act AND text_of_node[x] /= 0 THEN reach (text_of_node[x])
               FI;
               x := all_next[x]
             OD;
@@ -1225,7 +1237,8 @@ DEF
               WHILE m /= 0 DO
                 IF (calls_only | is_call (m) | TRUE) THEN
                   INT w = text_of_node[m];
-                  IF w = act THEN (inside (s, m) AND dfs_in[m] > behind | found := TRUE)
+                  IF NOT inside (s, m) THEN found := TRUE   # (X202) #
+                  ELIF w = act THEN (dfs_in[m] > behind | found := TRUE)
                   ELIF (w = 0 | FALSE | inside (s, w)) THEN reach (w)
                   FI
                 FI;
@@ -1268,8 +1281,10 @@ DEF
               WHILE dn /= 0 DO
                 INT d = (kind OF nodes[dn] = nk_mode_decl | pseudo_of_md[dn] | decl_of_node[dn]);   # (X153: a mode declaration too) #
                 IF (d < 1 | FALSE | slot_decl (d) AND early_place (j, dn, s) AND may <= dfs_out[dn]) THEN   # (X186: a jump in a mode's text, the review's F3) #
-                  IF applied_behind (d, dn, s, FALSE) THEN   # (X169: also through a text reached behind it) #
+                  BOOL prelude = module_prelude (s);   # (X202) #
+                  IF prelude OR applied_behind (d, dn, s, FALSE) THEN   # (X169: also through a text reached behind it) #
                     mark_all (d, s);
+                    IF prelude THEN early_decl[d] := 2 FI;
                     IF (seen <= dfs_out[dn] AND body_of_node[j] = 0 AND body_kind[j] = 0 | applied_behind (d, dn, s, TRUE) | FALSE) THEN
                       warn (j, "W-before", early_name (d) + " (declared at " + pos_of (dn) + ") may be applied before its declaration is elaborated: the jump to "
                                            + symbols[sym OF decls[dl]] + " passes over it (RR 4.8.2.b)")

@@ -221,7 +221,19 @@ DEF
       FI
     OD;
     [1 : nm + 1] BOOL mode_asked; FOR m TO nm + 1 DO mode_asked[m] := FALSE OD;   # (behind an error of the front end the modes may lead round) #
-    PROC handed_mode = (INT d) INT: (decl_module[d] = 0 | mode OF decls[d] | stack_mode (decl_module[d]));
+    PROC plain_handed = (INT d) INT: (decl_module[d] = 0 | mode OF decls[d] | stack_mode (decl_module[d]));
+    COMMENT (X202) a declaration that a jump of its module's prelude may pass over (early_decl 2) is handed on with the
+      mark of its elaboration: a structure of the mark and the value (intern_marked of the modes module), which no value
+      of the declaration's mode can be taken for.  (The review's F2 and F3: a union with VOID could be, where the mode
+      holds VOID or is itself a union, which such a union does not flatten.)  What the module hands to its continuation,
+      what an invocation hands to a module as an import, what a text captures of a clause's modules (M2e); one mode a
+      declaration, made once COMMENT
+    [1 : ndecls + 1] INT marked_mode; FOR d TO ndecls + 1 DO marked_mode[d] := 0 OD;
+    PROC handed_mode = (INT d) INT:
+      IF early_decl[d] /= 2 THEN plain_handed (d)
+      ELIF marked_mode[d] /= 0 THEN marked_mode[d]
+      ELSE INT pm = plain_handed (d); INT hm = (pm = 0 | 0 | intern_marked (t, pm)); marked_mode[d] := hm; hm
+      FI;
     # the mode of the continuation a stack module calls, and of the module's own routine #
     PROC cont_mode = (INT u) INT:
       BEGIN IF cont_mode_of[u] = 0 THEN
@@ -405,7 +417,9 @@ DEF
       the routine that lowers its serial clause: FALSE where the clause begins (every turn of a loop: a new environ),
       TRUE behind the declaration; a marked application tests it before it reads the slot (io_fail class 2).  A
       declaration of a module on the stack too: its marked applications lie inside the module's own text, below the
-      routine whose frame holds the mark (outside, the continuations see what the prelude has elaborated) COMMENT
+      routine whose frame holds the mark; outside, the continuations see what the prelude has elaborated, and (X202) what a
+      jump of the prelude may have passed over is handed on with the mark of its elaboration and tested where it is
+      taken out (united_load; a call in place, which takes nothing out: handed_test) COMMENT
     [1 : (ndecls > 0 | ndecls | 1)] INT elab_slot, elab_routine; FOR q TO (ndecls > 0 | ndecls | 1) DO elab_slot[q] := elab_routine[q] := 0 OD;
     [1 : nn] INT elab_slot_md, elab_routine_md; FOR q TO nn DO elab_slot_md[q] := elab_routine_md[q] := 0 OD;   # (X153) the same per mode declaration #
     COMMENT (M3, plan/m3_design.md 4.2, 6.1) the places of an external unit: every definition of an identity, a variable or
@@ -774,9 +788,9 @@ DEF
       ELSE INT u = unit_of_node[md]; (u = 0 | 0 |: stack_unit[u] | u | 0)
       FI;
     PROC early_test = (INT n, INT d) VOID:
-      IF (early_of_node[n] = 0 | FALSE | early_decl[d] = 1) THEN
+      IF (early_of_node[n] = 0 | FALSE | early_decl[d] /= 0) THEN
         # (X140) the declaration may not be elaborated yet: F-undefined-value at the application #
-        IF behind_prelude (stack_decl (d)) THEN SKIP   # (X186) #
+        IF behind_prelude (stack_decl (d)) THEN SKIP   # (X186; X202: an early_decl 2 is tested where united_load takes it out) #
         ELIF elab_slot[d] = 0 THEN
           IF NOT refused_before THEN error (n, "E-IR-8", "identifier " + symbols[sym OF decls[d]] + " is tested for its elaboration before its clause is lowered") FI
         ELSE INT done = emit (io_ld, bool_mode, depth_to (elab_routine[d]), elab_slot[d], 0, n); INT bad = new_label, fine = new_label;
@@ -790,7 +804,7 @@ DEF
     COMMENT (X153; D80 as the owner extended it) the same at an actual declarer's mode indication n of mode declaration md, whose
       bounds' routines are made where md is elaborated COMMENT
     PROC early_mode_test = (INT n, INT md) VOID:
-      IF (early_of_node[n] = 0 | FALSE | early_mode[md] = 1) THEN
+      IF (early_of_node[n] = 0 | FALSE | early_mode[md] /= 0) THEN
         IF behind_prelude (stack_mode_unit (md)) THEN SKIP   # (X186) #
         ELIF elab_slot_md[md] = 0 THEN
           IF NOT refused_before THEN error (n, "E-IR-8", "a mode is tested for its elaboration before its clause is lowered") FI
@@ -802,6 +816,33 @@ DEF
              VOID (emit (io_label, 0, fine, env_depth, 0, n))
         FI
       FI;
+    COMMENT (X202) a declaration of a module on the stack that is handed on with the mark of its elaboration
+      (handed_mode): in the module's own frame the mark and the value are put together where it is handed on, as they
+      are (a value that is not elaborated is what its slot holds, the zero pattern, and nothing takes it out: its mark
+      says so), with no branch; it is loaded plain where it is applied there (early_test has tested it); handed on again
+      it stays as it is; applied outside the module's text the mark is tested, F-undefined-value at the application where
+      it says not elaborated, and the value taken out COMMENT
+    PROC united_load = (INT n, INT d, INT mode, INT found, INT slot, BOOL own) INT:
+      BEGIN INT hm = handed_mode (d), pm = plain_handed (d);
+            IF own AND mode /= hm THEN emit (io_ld, mode, depth_to (found), slot, 0, n)
+            ELIF own THEN
+              INT flag = emit (io_ld, bool_mode, depth_to (elab_routine[d]), elab_slot[d], 0, n);
+              INT v = emit (io_ld, pm, depth_to (found), slot, 0, n);
+              INT f = nx + 1; VOID (push_extra (flag)); VOID (push_extra (v));
+              emit (io_display, hm, f, 2, 0, n)
+            ELSE
+              INT hv = emit (io_ld, hm, depth_to (found), slot, 0, n);
+              IF mode = hm THEN hv
+              ELSE INT flag = emit (io_select, bool_mode, hv, 1, 0, n); INT bad = new_label, fine = new_label;
+                   VOID (emit (io_brfalse, 0, flag, bad, 0, n));
+                   VOID (emit (io_br, 0, fine, 0, 0, n));
+                   VOID (emit (io_label, 0, bad, env_depth, 0, n));
+                   VOID (emit (io_fail, 0, 2, sym OF decls[d], (kind OF decls[d] = dk_operator | 2 |: kind OF decls[d] = dk_module | 3 | 1), n));
+                   VOID (emit (io_label, 0, fine, env_depth, 0, n));
+                   emit (io_select, pm, hv, 2, 0, n)
+              FI
+            FI
+      END;
     PROC slot_load = (INT n, INT d, INT mode) INT:   # declaration d through its slot #
       BEGIN INT r = routine_of_decl[d]; INT su = stack_decl (d);
             early_test (n, d);
@@ -809,9 +850,9 @@ DEF
               COMMENT (M2c-2) a declaration of a module on the stack: in the module's own text its slot; elsewhere a
                 parameter of the continuation that the module of this invocation called, or of the stack module
                 whose text this is, which took it from its caller COMMENT
-              INT x := cur; INT found := 0, slot := 0;
+              INT x := cur; INT found := 0, slot := 0; BOOL own := FALSE;
               WHILE x /= 0 AND found = 0 DO
-                IF x = r AND slot_of_decl[d] /= 0 THEN found := x; slot := slot_of_decl[d]
+                IF x = r AND slot_of_decl[d] /= 0 THEN found := x; slot := slot_of_decl[d]; own := TRUE
                 ELIF cont_unit[x] = su THEN found := x; slot := exp_index[d]
                 ELIF (stack_unit_of[x] = 0 | FALSE | imp_index (stack_unit_of[x], d) /= 0) THEN found := x; slot := imp_index (stack_unit_of[x], d)
                 ELIF (mc_text_of[x] = 0 | FALSE | mc_slot (mc_text_of[x], 1, d) /= 0) THEN found := x; slot := mc_slot (mc_text_of[x], 1, d)   # (M2e) #
@@ -821,6 +862,7 @@ DEF
               IF found = 0 OR slot = 0 THEN
                 IF NOT refused_before THEN error (n, "E-IR-7", "identifier " + symbols[sym OF decls[d]] + " of a module that is invoked on the stack is not at hand here") FI;
                 emit (io_skip, mode, 0, 0, 0, n)
+              ELIF early_decl[d] = 2 THEN united_load (n, d, mode, found, slot, own)   # (X202) #
               ELSE emit (io_ld, mode, depth_to (found), slot, 0, n)
               FI
             ELIF r = 0 OR slot_of_decl[d] = 0 THEN
@@ -866,6 +908,15 @@ DEF
     INT foreign_body := 0;   # the body under which the bounds of a mode declared outside it are being lowered (X27); 0: none #
     PROC load_decl = (INT n, INT d, INT mode) INT:   # (inside a body the identifier has the value's mode, Foundation 5.3.2b) #
       value_in ((foreign_body /= 0 | foreign_body |: body_kind[n] /= 0 | n | body_of_node[n]), n, d, mode);
+    COMMENT (X202's repair, the review's F1) an application that takes no value out (a call in place of a routine onto C,
+      foreign_of_decl) of a declaration that a module on the stack hands on with the mark of its elaboration, outside the
+      module's text: early_test passes over it there (behind_prelude), and the mark it was handed on with is tested
+      here, the value being taken out for the test alone (inside a body, where the capture was tested when the body was
+      made, nothing is tested) COMMENT
+    PROC handed_test = (INT n, INT d) VOID:
+      IF (early_of_node[n] = 0 | FALSE | early_decl[d] = 2) THEN
+        IF behind_prelude (stack_decl (d)) THEN VOID (load_decl (n, d, mode OF decls[d])) FI
+      FI;
 
     COMMENT the straightening of a united value (RR 10.3.2.3; the item's mode is united from modes of which some are stowed,
       10.3.2.2.b): which value is there is known at run time only, so a conformity test for every mode of the union.  A
@@ -967,7 +1018,7 @@ DEF
       lowered in place by every applier. A deterministic body and a pure routine text elaborate the bounds of a mode
       declared outside them over what they have captured (X27; Foundation 5.3.2b), which a routine over the
       declaring environ is not: the effects pass refuses such a mode there (E-EFF-4). COMMENT
-    [1 : nn] INT thunk_of, mode_home; FOR q TO nn DO thunk_of[q] := mode_home[q] := 0 OD;   # per bound unit: its routine; per mode declaration: the routine whose frame holds its environ #
+    [1 : nn] INT thunk_of, mode_home, thunk_md; FOR q TO nn DO thunk_of[q] := mode_home[q] := thunk_md[q] := 0 OD;   # per bound unit: its routine; per mode declaration: the routine whose frame holds its environ #
     COMMENT a hole onto C (spec/foreign_interface.md 2.2) yields a routine that calls the C function.  It is a routine of
       its own, made where the hole is elaborated: it loads its parameters, performs the call by the platform's C
       convention (io_foreign) and yields the result.  It needs nothing of any environ: a child of the unit's routine,
@@ -1002,7 +1053,7 @@ DEF
               IF proc_int_mode = 0 THEN [1 : 0] INT none; proc_int_mode := intern_proc (t, none, int_mode, FALSE) FI;
               INT home = (mode_home[md] /= 0 | mode_home[md] | unit_routine);
               INT r = new_routine (rk_routine, 0, u, proc_int_mode, home);
-              depth_of_routine[r] := depth_of_routine[home] + 1; queue (r); thunk_of[u] := r
+              depth_of_routine[r] := depth_of_routine[home] + 1; queue (r); thunk_of[u] := r; thunk_md[u] := md
             FI;
             thunk_of[u]
       END;
@@ -1924,7 +1975,7 @@ DEF
     PROC quiet_primary = (INT p) BOOL:
       IF kind OF nodes[p] /= nk_identifier OR step_count[p] /= 0 THEN FALSE
       ELSE INT d = binding[p];
-           (d <= 0 | FALSE |: kind OF decls[d] /= dk_identity | FALSE | NOT (early_of_node[p] /= 0 AND early_decl[d] = 1))
+           (d <= 0 | FALSE |: kind OF decls[d] /= dk_identity | FALSE | NOT (early_of_node[p] /= 0 AND early_decl[d] /= 0))
       FI;
     PROC application = (INT n) INT:
       BEGIN Node nd = nodes[n]; INT prim = first OF nd; INT m = apriori[n];
@@ -1938,7 +1989,7 @@ DEF
               BOOL own = env_local_flag[n];
               BOOL first = hole = 0 AND foreign = 0 AND (own OR NOT quiet_primary (prim));
               INT early = (first | unit (prim) | 0);
-              IF foreign /= 0 THEN early_test (prim, binding[prim]) FI;   # (X153) the call in place reads no slot: the test of X140, before the parameters (X161) #
+              IF foreign /= 0 THEN early_test (prim, binding[prim]); handed_test (prim, binding[prim]) FI;   # (X153) the call in place reads no slot: the test of X140, before the parameters (X161); (X202) the mark handed on #
               INT outer_env_slot = (own | enter_own (n) | 0);
               # then the actual parameters (RR 5.4.3.2: collateral among themselves) #
               [1 : siblings (next OF nodes[prim])] INT vals; INT nv := 0; INT c := next OF nodes[prim];
@@ -2085,10 +2136,10 @@ DEF
                 INT dd := first OF nodes[eg];
                 WHILE dd /= 0 DO
                   INT di = decl_of_node[dd];
-                  IF (di < 1 OR di > ndecls | FALSE | early_decl[di] = 1) THEN
+                  IF (di < 1 OR di > ndecls | FALSE | early_decl[di] /= 0) THEN
                     elab_slot[di] := new_slot; elab_routine[di] := cur;
                     VOID (emit (io_st, 0, 0, elab_slot[di], lower_false (dd), dd))
-                  ELIF (kind OF nodes[dd] = nk_mode_decl | early_mode[dd] = 1 | FALSE) THEN   # (X153) #
+                  ELIF (kind OF nodes[dd] = nk_mode_decl | early_mode[dd] /= 0 | FALSE) THEN   # (X153) #
                     elab_slot_md[dd] := new_slot; elab_routine_md[dd] := cur;
                     VOID (emit (io_st, 0, 0, elab_slot_md[dd], lower_false (dd), dd))
                   FI;
@@ -2539,6 +2590,17 @@ DEF
             ELIF k = rk_routine AND thunk_of[n] = r THEN
               # a bound of a mode declaration (X42): parameterless, its value the yield #
               nparams OF routines[r] := 0; prepare_slots (n);
+              COMMENT (X202) of a mode of a module on the stack that a jump of its prelude may pass over: applied outside the
+                module's text (early_mode_test does not reach the mark there), the mode fails where its bound is elaborated COMMENT
+              INT md = thunk_md[n];
+              IF (md = 0 | FALSE | early_mode[md] = 2 AND stack_mode_unit (md) /= 0 AND elab_slot_md[md] /= 0) THEN
+                INT done = emit (io_ld, bool_mode, depth_to (elab_routine_md[md]), elab_slot_md[md], 0, n); INT bad = new_label, fine = new_label;
+                VOID (emit (io_brfalse, 0, done, bad, 0, n));
+                VOID (emit (io_br, 0, fine, 0, 0, n));
+                VOID (emit (io_label, 0, bad, env_depth, 0, n));
+                VOID (emit (io_fail, 0, 2, sym OF nodes[md], 4, n));
+                VOID (emit (io_label, 0, fine, env_depth, 0, n))
+              FI;
               INT v = unit (n); VOID (emit (io_ret, 0, v, 0, 0, n))
             ELIF k = rk_routine AND foreign_of[n] = r THEN
               # a hole onto C: its parameters handed to the C function, the result yielded #

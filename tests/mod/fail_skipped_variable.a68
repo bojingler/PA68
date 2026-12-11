@@ -1,0 +1,6 @@
+COMMENT fail_skipped_variable - (X202) a variable that the jump passed over, applied by a clause that invokes the module
+  on the stack: F-undefined-value (it was F-nil-dereference) COMMENT
+BEGIN
+  PROC read_v = INT: ACCESS Skipover (v);
+  print ((whole (read_v, 0), newline))
+END

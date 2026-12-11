@@ -1,0 +1,2 @@
+tests/mod/skipleave.a68:5:22: warning W-before: x (declared at 7:11) may be applied before its declaration is elaborated: the jump to over passes over it (RR 4.8.2.b)
+fail_skipped_leave.a68:3:34: error F-undefined-value: the identifier x is applied before its declaration is elaborated in task main

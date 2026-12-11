@@ -1,0 +1,2 @@
+tests/mod/skipover.a68:9:9: warning W-before: LMOD (declared at 14:7) may be applied before its declaration is elaborated: the jump to over passes over it (RR 4.8.2.b)
+fail_skipped_module.a68:4:37: error F-undefined-value: the module LMOD is applied before its declaration is elaborated in task main

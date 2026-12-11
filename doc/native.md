@@ -2396,6 +2396,69 @@ conversion that gave a wrong value beyond the integers; a correct form without a
 every operation, which in range nothing pays back.
 
 
+### What a jump in a prelude costs (X202)
+
+**In short.** Only a program with a jump to a label of a module's prelude pays. Every declaration such a jump may pass
+over has a mark, a truth value in a slot of the module's frame, set where the prelude begins and behind the
+declaration; an application of the declaration outside the module's text tests it; a module on the stack hands the
+declaration to the clause that accesses it as a structure of the mark and the value. A test is a load, a comparison
+and a branch, and the optimiser moves no code out of a loop, so a loop that only reads such a value pays at every
+turn.
+
+- The mark handed on (`intern_marked` in `src/sema/modes.a68`, `handed_mode` and `united_load` in `src/ir/lower.a68`):
+  `STRUCT (BOOL, M)` with selectors no program can write (-21, -22), built without a branch where the module hands it
+  on (the value of a declaration that is not elaborated is what its slot holds and is never taken out); outside the
+  module's text the mark is selected, a FALSE one fails, and the value is selected. The first form, a union with
+  `VOID`, took a real `VOID` for "not elaborated" and, where the mode was itself a union, made a union of a union
+  that no conformity test of the compiled engines matched (the review of X202, F2 and F3).
+- A call in place of a routine onto C reads no slot: `handed_test` takes the handed value out for the test alone.
+- Where the optimiser has put a call of a module on the stack in place, the structure is displayed and taken apart
+  in one routine: `select` of a `display` is the displayed value, and a branch on a constant truth value (the jump's
+  condition, `BOOL go = FALSE`) is a branch or none (`src/ir/opt.a68`).
+
+The table: the review harness's `timing.py` (the programs `t_*_jump.a68` against the same without the jump, a loop of
+300 million turns or 20 million calls; seven rounds under the heavy lock, the least of three runs of each, the median
+of the ratios within a round). *stack*: a module of the program's range, on the stack; *static*: a packet accessed
+once; *value*: `s +:= x` in a loop; *routine*: `s +:= f (i)`; *invoke*: a routine that accesses the module, called in
+a loop.
+
+```
+form   what    engine          jump s  nojump s   ratio (median of rounds)       min..max
+stack  value   native           0.585     0.471                      1.235  1.220..1.273
+stack  value   native-opt       0.268     0.149                      1.802  1.798..1.861
+stack  value   c-opt            0.090     0.132                      0.677  0.673..0.686
+stack  routine native           1.231     1.069                      1.144  1.139..1.154
+stack  routine native-opt       0.997     0.734                      1.364  1.348..1.383
+stack  routine c-opt            0.448     0.452                      0.999  0.927..1.031
+stack  invoke  native           0.331     0.222                      1.486  1.466..1.507
+stack  invoke  native-opt       0.057     0.054                      1.068  1.053..1.075
+stack  invoke  c-opt            0.031     0.032                      0.998  0.917..1.053
+static value   native           0.578     0.474                      1.213  1.204..1.223
+static value   native-opt       0.261     0.196                      1.331  1.319..1.358
+static value   c-opt            0.140     0.132                      1.070  1.021..1.128
+static routine native           1.141     0.848                      1.330  1.189..1.351
+static routine native-opt       0.274     0.206                      1.326  1.253..1.420
+static routine c-opt            0.260     0.132                      1.958  1.950..1.968
+```
+
+What the ratios mean. A ratio compares X202's build with itself, with and without the jump. *stack value*
+natively with `--opt`: the loop reads the mark and the value from the structure the clause was given at every turn,
+0.4 ns; against main's build, which tests nothing, the program with the jump takes 0.26 s where main's took 0.19 to
+0.20 s, and the program without it 0.14 s (the constant branch folded). *stack invoke* natively with `--opt` was 2.65
+with the union of the first form: the folds leave the load of the mark and its branch. *static routine* through C
+with `--opt`: the C compiler reloads the mark of the packet's frame at every turn behind the store to `s`, which may
+alias it. Through C *stack value* with the jump is faster than without (0.68): put down to placement, as the review
+did, not narrowed.
+
+What a compilation pays: the native text of an application outside the module's text grows by its test (eight IR
+instructions, about 60 lines with their `.loc` and comment lines); 3000 applications of 3000 such declarations take
+the bootstrap stage's native compilation 1.07 s where main took 1.00 s (6000: 2.35 s, main 2.67 s; one table beside
+other work), and 1.47 GB where main took 0.98 GB (the stage frees nothing; linear in the applications). Main's own
+time had a square term: the register homes asked, slot by slot, whether a slot's fused accesses meet a register by a
+scan of the whole routine; they ask it in one pass now (`fused_fit` in `amdsysv.a68`), and the native texts of the
+tests are those of before.
+
+
 ## Part 5: The reference interpreter as a native program
 
 ### What a frame costs: the interpreter's `hole` (X101)

@@ -1,0 +1,15 @@
+COMMENT fail_skipped_postlude - (X202) the postlude of a module applies a declaration that a jump of its prelude passed
+  over: the enclosed clause runs, the postlude fails (D80); it read 0 before COMMENT
+BEGIN
+  MODULE Closing =
+  DEF
+    BOOL go = TRUE;
+    (go | GOTO over);
+    INT x = 5;
+  over:
+    SKIP
+  POSTLUDE
+    print (("postlude ", whole (x, 0), newline))
+  FED;
+  ACCESS Closing (print (("clause", newline)))
+END

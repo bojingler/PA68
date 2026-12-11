@@ -1,0 +1,7 @@
+BOOL go = TRUE
+(go | GOTO over); INT x = 5; over: print (("the jump is taken", newline))
+print ((whole (x, 0), newline))
+print (("the session goes on", newline))
+BOOL no = FALSE
+(no | GOTO past); INT y = 6; past: SKIP
+print ((whole (y, 0), newline))

@@ -1,0 +1,4 @@
+COMMENT fail_skipped_static - (X202) a jump in the prelude of a module laid out for the run passes over a declaration
+  that the module publicizes, and the clause that accesses the module applies it: F-undefined-value at the
+  application, and the warning at the jump (D80).  It read 0 on every engine before COMMENT
+ACCESS Skipover (print ((whole (x, 0), newline)))

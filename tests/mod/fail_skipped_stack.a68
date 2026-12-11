@@ -1,0 +1,6 @@
+COMMENT fail_skipped_stack - (X202) the same through an access clause in a routine, which invokes the module on the
+  stack: the module hands x to the clause with the mark of its elaboration, which says that the jump passed over it COMMENT
+BEGIN
+  PROC read_x = INT: ACCESS Skipover (x);
+  print ((whole (read_x, 0), newline))
+END

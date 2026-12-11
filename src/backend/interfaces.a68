@@ -16,7 +16,7 @@ DEF
     BEGIN INT cut := 0; FOR q FROM LWB path TO UPB path DO IF path[q] = "/" THEN cut := q FI OD; (cut = 0 | "" | path[LWB path : cut]) END;
   COMMENT (M3, plan/m3_design.md 4) the interface of a packet compiled for linking: the header, the declarations packet, the
     source.  The places go to the emitter through link_places (slot of the module's routine to place) and link_digest COMMENT
-  PUB PROC write_interface = (Program p, ModeTable mt, IrUnit u, IdentResult id, ScopeResult sc, [] INT lend_facts, STRING file, STRING src, STRING output, BOOL native, STRING triple, BOOL gnu) STRING:
+  PUB PROC write_interface = (Program p, ModeTable mt, IrUnit u, IdentResult id, ScopeResult sc, [] INT lend_facts, [] INT early_decl, [] INT operator_of, STRING file, STRING src, STRING output, BOOL native, STRING triple, BOOL gnu) STRING:
     BEGIN [] TOKEN toks = tokens OF p; [] INT match = match OF p; [] Node nodes = nodes OF p; [] STRING syms = symbols OF p;
           [] Unit units = units OF p; [] Routine routines = routines OF u; [] Instr instrs = instrs OF u;
           [] Decl decls = decls OF id; [] INT env_of_node = env_of_node OF sc, env_of_decl = env_of_decl OF sc;
@@ -265,6 +265,59 @@ DEF
               q := e + 1
             OD
           FI;
+          COMMENT (X202) a declaration that a jump of the prelude may pass over (early_decl 2 of the effects pass) and that
+            an accessor compiled apart applies, which would read it without asking whether it is elaborated: a publicized
+            one, or one that a carried text an accessor may elaborate applies (the declarer of a carried mode, the text of
+            a carried routine put in place, the declarer of a hole).  (X202's repair, the review's F4) Applied by
+            identification, the binding of an identifier or the operator a formula applies: a parameter, a local of a text
+            or a field selector that spells the tag of a private declaration applies nothing of the module.  The closure
+            of what is carried, above, stays by spelling: such a declaration is carried, a hole nothing applies COMMENT
+          [] INT binding = binding_of_node OF id;
+          [1 : UPB decls + 1] INT def_of_decl; FOR d TO UPB decls + 1 DO def_of_decl[d] := 0 OD;
+          FOR i TO ndef DO IF d_slot[i] > 0 AND d_slot[i] <= nds THEN def_of_decl[outer_decl[d_slot[i]]] := i FI OD;
+          [tb + 1 : tb + tc + 1] INT at_token; FOR q FROM tb + 1 TO tb + tc + 1 DO at_token[q] := 0 OD;   # the nodes of a token, chained #
+          [nb + 1 : nb + nc + 1] INT next_at;
+          FOR n FROM nb + 1 TO nb + nc DO
+            INT q = tok OF nodes[n]; next_at[n] := 0;
+            IF q > tb AND q <= tb + tc THEN next_at[n] := at_token[q]; at_token[q] := n FI
+          OD;
+          [1 : ndef + 1] BOOL d_applied; FOR i TO ndef DO d_applied[i] := d_carried[i] AND (d_pub[i] OR d_kind[i] = k_mode) OD;
+          PROC applies = (INT a, INT b) BOOL:   # the definitions applied by the nodes of tokens a to b that were not yet: marked #
+            BEGIN BOOL any := FALSE;
+                  FOR q FROM (a > tb | a | tb + 1) TO (b <= tb + tc | b | tb + tc) DO
+                    INT n := at_token[q];
+                    WHILE n /= 0 DO
+                      INT kn = kind OF nodes[n];
+                      INT dd = (kn = nk_identifier OR kn = nk_jump | binding[n] |: n <= UPB operator_of | (operator_of[n] > 0 | operator_of[n] | 0) | 0);
+                      INT j = (dd >= 1 AND dd <= UPB decls | def_of_decl[dd] | 0);
+                      IF (j = 0 | FALSE | d_carried[j] AND NOT d_applied[j]) THEN d_applied[j] := TRUE; any := TRUE FI;
+                      n := next_at[n]
+                    OD
+                  OD;
+                  any
+            END;
+          BOOL again := TRUE;
+          WHILE again DO
+            again := FALSE;
+            FOR i TO ndef DO
+              IF d_applied[i] THEN
+                IF d_kind[i] = k_mode THEN (applies (d_from[i], d_to[i]) | again := TRUE)
+                ELIF d_text[i] THEN (applies (d_from[i], d_to[i]) | again := TRUE); (applies (d_lead_from[i], d_lead_to[i]) | again := TRUE)
+                ELSE (applies (d_lead_from[i], d_lead_to[i]) | again := TRUE);
+                     IF d_src_from[i] > 0 THEN
+                       INT c := d_src_from[i]; WHILE c <= d_to[i] AND kd (c) /= tk_colon DO c := skip (c) + 1 OD;
+                       IF c <= d_to[i] THEN (applies (d_src_from[i], c - 1) | again := TRUE) FI
+                     FI
+                FI
+              FI
+            OD
+          OD;
+          FOR i TO ndef DO
+            INT d = (d_slot[i] > 0 AND d_slot[i] <= nds | outer_decl[d_slot[i]] | 0);
+            IF d_carried[i] AND d_applied[i] AND (d < 1 OR d > UPB early_decl | FALSE | early_decl[d] = 2) THEN
+              refuse_at (d_from[i], "a jump of the prelude of " + module + " may pass over " + syms[d_sym[i]] + ", which an accessor may apply: not yet in an interface (spec/modules.md 10)")
+            FI
+          OD;
           [1 : ndef] BOOL painted; FOR i TO ndef DO painted[i] := FALSE OD;
           FOR i TO ndef DO
             IF d_carried[i] AND d_alone[i] AND (d_text[i] OR d_kind[i] = k_mode OR d_kind[i] = k_prio) THEN

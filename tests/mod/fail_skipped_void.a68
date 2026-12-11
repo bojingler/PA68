@@ -1,0 +1,7 @@
+COMMENT fail_skipped_void - (X202's repair, the review's F2) a declaration of a united mode with VOID among its modes, in
+  a module on the stack whose prelude jumps over it: the clause takes no EMPTY for its value, it fails at the
+  application COMMENT
+BEGIN
+  MODULE Voided = DEF BOOL go = TRUE; (go | GOTO over); PUB UNION (VOID, INT) u = 5; over: SKIP FED;
+  ACCESS Voided (print ((CASE u IN (INT k): whole (k, 0), (VOID): "void" ESAC, newline)))
+END

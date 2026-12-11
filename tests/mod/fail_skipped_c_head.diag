@@ -1,0 +1,2 @@
+tests/mod/skipcee.a68:6:9: warning W-before: cabs (declared at 7:27) may be applied before its declaration is elaborated: the jump to over passes over it (RR 4.8.2.b)
+fail_skipped_c_head.a68:4:48: error F-undefined-value: the identifier cabs is applied before its declaration is elaborated in task main

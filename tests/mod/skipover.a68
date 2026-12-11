@@ -1,0 +1,18 @@
+COMMENT a module of the tests fail_skipped_*.a68 (X202): its prelude jumps over declarations that it publicizes; a
+  routine, an operator and a mode declared before the jump apply one of them COMMENT
+MODULE Skipover =
+DEF
+  PUB PROC get_x = INT: x;
+  PUB OP GETX = (INT a) INT: x + a;
+  PUB MODE Rowx = [1 : x] INT;
+  BOOL go = TRUE;
+  (go | GOTO over);
+  PUB INT x = 5;
+  PUB INT v := 6;
+  PUB PROC late = INT: 7;
+  PUB OP LATE = (INT a) INT: a + 7;
+  PUB MODULE Lmod = DEF PUB INT y = 8 FED;
+  PUB MODE Lrow = [1 : (INT q = 3; q)] INT;
+over:
+  SKIP
+FED

@@ -1,0 +1,10 @@
+COMMENT (X202's repair, the review's F4) a module whose publicized routine has a parameter that spells the tag of a
+  private declaration its prelude jumps over: the routine applies the parameter, nothing of the module COMMENT
+MODULE Spellf =
+DEF PUB PROC f = (INT y) INT: y + 1;
+    BOOL go = TRUE;
+    (go | GOTO over);
+    INT y = 5;
+over:
+    SKIP
+FED

@@ -7,7 +7,19 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-11
 
-- **X204**: the Beta 1 review of the front end's rules for the deterministic extensions. A routine of the standard
+- **X202**: D80 across a module's boundary. A jump in a module's prelude over a declaration of the prelude is seen
+  wherever the declaration is applied outside the prelude: in a clause that accesses the module (directly, or through
+  the module's routines, operators and modes, a module it publicizes or a module the clause invokes behind it, and a
+  call in place of a routine onto C), in the module's postlude, in a later input of a session. The run fails there
+  with `F-undefined-value` on every engine, with and without the optimiser, in both forms of a module; before, the
+  application read 0 (a variable: `F-nil-dereference`) and the C function was called. The compiler warns at the jump
+  where the compilation sees such an application (`W-before`; a later input of a session gets none). A module on the
+  stack hands such a declaration on with the mark of its elaboration, a structure of the mark and the value; a module
+  compiled for linking whose interface would carry one that an accessor applies (by identification, not by its
+  spelling) is `E-MOD-21`. The native emitter chooses its register homes in one pass over a routine (it scanned the
+  routine for every slot, the square of the slots), and the optimiser folds a field selected from a structure display
+  and a branch on a constant truth value.
+- **X204** `bee9bf5`: the Beta 1 review of the front end's rules for the deterministic extensions. A routine of the standard
   environment that is not in the deterministic primitive set, applied as a value inside a deterministic body or a pure
   routine text, is judged as its call would be: `E-EFF-4` (`random`, the GNU prelude's `puts`), `E-EFF-2` where its mode
   is transput (`newline`); eligible ones (`sqrt`, `whole`) stay values. Only calls were judged: through a second name

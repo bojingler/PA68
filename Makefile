@@ -456,6 +456,9 @@ MOD_TESTS += tests/mod/homes_module.a68
 # (X186, the review of X186c) a mode of a packet's module on the stack, which its own text may apply early, applied
 # behind the module's prelude
 MOD_TESTS += tests/mod/before_bound_packet.a68
+# (X202) a jump in a module's prelude over a declaration that the clause accessing the module applies, directly or
+# through the module's routines, operators and modes, a module it publicizes or a module invoked behind it (D80)
+MOD_TESTS += tests/mod/fail_skipped_static.a68 tests/mod/fail_skipped_stack.a68 tests/mod/fail_skipped_variable.a68 tests/mod/fail_skipped_routine.a68 tests/mod/fail_skipped_operator.a68 tests/mod/fail_skipped_module.a68 tests/mod/fail_skipped_mode.a68 tests/mod/fail_skipped_mode_static.a68 tests/mod/fail_skipped_bound.a68 tests/mod/fail_skipped_import.a68 tests/mod/fail_skipped_text.a68 tests/mod/fail_skipped_body.a68 tests/mod/fail_skipped_holder.a68 tests/mod/fail_skipped_leave.a68 tests/mod/skipped_none.a68 tests/mod/skipped_untaken.a68 tests/mod/skipped_kinds.a68 tests/mod/fail_skipped_void.a68 tests/mod/fail_skipped_united.a68 tests/mod/fail_skipped_c_hole.a68 tests/mod/fail_skipped_c_head.a68
 # (X201) DPAR FOR loops at the outermost level of modules on the stack (tests/mod/stackbodies.a68, invoked in a loop, and
 # a module declared in a range): a bound in a body that applies the loop's control (it was exported: E-IR-7)
 MOD_TESTS += tests/mod/stack_dpar_for.a68

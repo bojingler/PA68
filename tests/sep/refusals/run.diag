@@ -22,6 +22,18 @@ status 3
 -- outer
 outer.a68:3:9: error E-MOD-21: module OUTER publicizes a module declared in its prelude: not yet in an interface (spec/modules.md 10)
 status 3
+-- passed (a jump of the prelude passes over a publicized declaration)
+passed.a68:6:13: error E-MOD-21: a jump of the prelude of PASSED may pass over x, which an accessor may apply: not yet in an interface (spec/modules.md 10)
+status 3
+-- carried (a jump of the prelude passes over a declaration that a publicized routine applies)
+carried.a68:7:9: error E-MOD-21: a jump of the prelude of CARRIED may pass over x, which an accessor may apply: not yet in an interface (spec/modules.md 10)
+status 3
+-- carriedop (a private operator a publicized routine applies, by the formula's identification)
+carriedop.a68:8:8: error E-MOD-21: a jump of the prelude of CARRIEDOP may pass over PLUSY, which an accessor may apply: not yet in an interface (spec/modules.md 10)
+status 3
+-- carriedmode (a private declaration the bound of a private mode applies, which a publicized routine applies)
+carriedmode.a68:8:9: error E-MOD-21: a jump of the prelude of CARRIEDMODE may pass over n, which an accessor may apply: not yet in an interface (spec/modules.md 10)
+status 3
 -- the stroppings of a particular program
 pa68c: --point and --supper are stroppings of a particular program: a packet compiled for linking (--module) is read in upper stropping, as every module is
 status 2

@@ -1,0 +1,14 @@
+COMMENT fail_skipped_inner - (X202) a module that the prelude publicizes before the jump applies a declaration that the
+  jump passed over: invoked by the clause that accesses the outer module, its prelude fails (D80) COMMENT
+BEGIN
+  MODULE Outer =
+  DEF
+    PUB MODULE Inner = DEF PUB INT y = x + 1 FED;
+    BOOL go = TRUE;
+    (go | GOTO over);
+    PUB INT x = 5;
+  over:
+    SKIP
+  FED;
+  ACCESS Outer ACCESS Inner (print ((whole (y, 0), newline)))
+END

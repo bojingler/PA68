@@ -1,0 +1,10 @@
+COMMENT (X202's repair, the review's F4) a module whose publicized routine declares a local that spells the tag of a
+  private declaration its prelude jumps over COMMENT
+MODULE Spellg =
+DEF PUB PROC g = (INT a) INT: (INT y = a; y + 1);
+    BOOL go = TRUE;
+    (go | GOTO over);
+    INT y = 5;
+over:
+    SKIP
+FED

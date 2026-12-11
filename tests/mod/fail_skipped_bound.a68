@@ -1,0 +1,3 @@
+COMMENT fail_skipped_bound - (X202) a mode declared before the jump whose bound applies what the jump passed over:
+  elaborated where the clause applies the mode, the bound fails COMMENT
+ACCESS Skipover (Rowx r; print ((whole (UPB r, 0), newline)))

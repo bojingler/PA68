@@ -1,0 +1,10 @@
+COMMENT a module of tests/mod/fail_skipped_leave.a68 (X202): a routine of its prelude jumps over the declaration it
+  publicizes COMMENT
+MODULE Skipleave =
+DEF
+  PROC leave = VOID: GOTO over;
+  leave;
+  PUB INT x = 5;
+over:
+  SKIP
+FED

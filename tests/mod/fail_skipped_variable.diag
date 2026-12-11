@@ -1,0 +1,2 @@
+tests/mod/skipover.a68:9:9: warning W-before: v (declared at 11:11) may be applied before its declaration is elaborated: the jump to over passes over it (RR 4.8.2.b)
+fail_skipped_variable.a68:4:39: error F-undefined-value: the identifier v is applied before its declaration is elaborated in task main

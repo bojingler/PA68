@@ -1,0 +1,6 @@
+COMMENT skipped_untaken - (X202) a legal neighbour: the jump that may pass over the declaration is not taken, so the
+  clause that accesses the module on the stack reads the value; the warning stands at the jump COMMENT
+BEGIN
+  PROC read_x = INT: ACCESS Untakenskip (x);
+  print ((whole (read_x, 0), newline))
+END

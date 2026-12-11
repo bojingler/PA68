@@ -1,0 +1,51 @@
+COMMENT skipped_kinds - (X202's repair) a module on the stack whose prelude has a jump, not taken, over a declaration of
+  every kind of mode: each is handed to the clause with the mark of its elaboration and read there.  A value of a united
+  mode (one with VOID among its modes, a union of unions) failed on the compiled engines while it was handed on united
+  with VOID (the review's F3), and a routine onto C is called in place COMMENT
+BEGIN
+  MODE Num = UNION (INT, REAL);
+  MODE Wide = UNION (Num, CHAR);
+  MODE Pair = STRUCT (INT a, STRING b);
+  MODULE Kinds =
+  DEF
+    BOOL go = FALSE;
+    (go | GOTO over);
+    PUB INT i = 1;
+    PUB REAL r = 2.5;
+    PUB BOOL b = TRUE;
+    PUB CHAR c = "c";
+    PUB BITS w = 2r101;
+    PUB LONG INT li = LENG 7;
+    PUB COMPL z = 1 I 2;
+    PUB STRING s = "str";
+    PUB [] INT row = (1, 2, 3);
+    PUB FLEX [1 : 0] INT flex := (4, 5);
+    PUB Pair pair = (6, "six");
+    PUB INT var := 8;
+    PUB REF INT name = var;
+    PUB PROC (INT) INT twice = (INT k) INT: 2 * k;
+    PUB PROC VOID nothing = VOID: SKIP;
+    PUB PROC (INT) INT c_abs = NEST C "labs";
+    PUB Num num = 9;
+    PUB Wide wide = "w";
+    PUB UNION (VOID, INT) vi = 10;
+    PUB UNION (VOID, INT) vv = EMPTY;
+    PUB UNION (INT, STRING) is = "is";
+    PUB [] Num nums = (11, 12.5);
+  over:
+    SKIP
+  FED;
+  ACCESS Kinds (
+    print ((whole (i, 0), " ", fixed (r, 0, 1), " ", (b | "T" | "F"), " ", c, " ", (w = 2r101 | "w" | "?"), newline));
+    print ((whole (li, 0), " ", fixed (re OF z, 0, 1), " ", fixed (im OF z, 0, 1), " ", s, newline));
+    print ((whole (row[3], 0), " ", whole (UPB flex, 0), " ", whole (flex[2], 0), " ", whole (a OF pair, 0), " ", b OF pair, newline));
+    nothing;
+    print ((whole (var, 0), " ", whole (name, 0), " ", whole (twice (21), 0), " ", whole (c_abs (-4), 0), newline));
+    print ((CASE num IN (INT k): whole (k, 0), (REAL x): fixed (x, 0, 1) ESAC, " ",
+            CASE wide IN (CHAR k): STRING (k), (INT k): whole (k, 0), (REAL x): fixed (x, 0, 1) ESAC, " ",
+            CASE vi IN (INT k): whole (k, 0), (VOID): "void" ESAC, " ",
+            CASE vv IN (INT k): whole (k, 0), (VOID): "void" ESAC, " ",
+            CASE is IN (STRING t): t, (INT k): whole (k, 0) ESAC, " ",
+            CASE nums[2] IN (REAL x): fixed (x, 0, 1), (INT k): whole (k, 0) ESAC, newline))
+  )
+END

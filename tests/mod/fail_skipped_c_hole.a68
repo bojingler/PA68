@@ -1,0 +1,7 @@
+COMMENT fail_skipped_c_hole - (X202's repair, the review's F1) a routine onto C in a module on the stack whose prelude
+  jumps over it, called in place by the clause: the call reads no slot, and the mark it is handed on with is tested
+  there, before the C function is called COMMENT
+BEGIN
+  MODULE Cskip = DEF BOOL go = TRUE; (go | GOTO over); PUB PROC (INT) INT c_abs = NEST C "labs"; over: SKIP FED;
+  ACCESS Cskip (print ((whole (c_abs (-3), 0), newline)))
+END

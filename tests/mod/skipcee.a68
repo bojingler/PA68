@@ -1,0 +1,10 @@
+COMMENT a module of tests/mod/fail_skipped_c_head.a68 (X202's repair): its prelude jumps over a pure routine onto C that
+  it publicizes COMMENT
+MODULE Skipcee =
+DEF
+  BOOL go = TRUE;
+  (go | GOTO over);
+  PUB PURE PROC (INT) INT c_abs = NEST PURE C "labs";
+over:
+  SKIP
+FED

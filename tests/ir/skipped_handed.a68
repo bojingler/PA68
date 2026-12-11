@@ -1,0 +1,17 @@
+COMMENT skipped_handed - (X202) a module declared in a range (on the stack) whose prelude jumps over two declarations: b,
+  which the clause applies, is handed on with the mark of its elaboration and taken out there with a test; a, before
+  the jump, is handed as it is; c, applied nowhere, has the mark of its elaboration all the same (a later input of a
+  session or an accessor compiled apart may apply what a prelude declares) COMMENT
+BEGIN
+  MODULE Handing =
+  DEF
+    PUB INT a = 1;
+    BOOL go = TRUE;
+    (go | GOTO over);
+    PUB INT b = 2;
+    INT c = 3;
+  over:
+    SKIP
+  FED;
+  ACCESS Handing (print ((whole (a, 0), " ", whole (b, 0), newline)))
+END

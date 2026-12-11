@@ -1,0 +1,6 @@
+COMMENT fail_skipped_module - (X202) a module that the prelude publicizes and the jump passed over, invoked by a clause
+  that accesses the outer module on the stack: the failure names the module COMMENT
+BEGIN
+  PROC eight = INT: ACCESS Skipover ACCESS Lmod (y);
+  print ((whole (eight, 0), newline))
+END

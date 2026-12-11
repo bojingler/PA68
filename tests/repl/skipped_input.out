@@ -1,0 +1,5 @@
+> > the jump is taken
+> input 3:1:16: error F-undefined-value: the identifier x is applied before its declaration is elaborated in task main
+> the session goes on
+> > > 6
+> 

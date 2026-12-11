@@ -1,0 +1,3 @@
+COMMENT fail_skipped_leave - (X202) a routine of the prelude makes the jump over the declaration that the module
+  publicizes COMMENT
+ACCESS Skipleave (print ((whole (x, 0), newline)))

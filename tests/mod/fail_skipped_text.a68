@@ -1,0 +1,8 @@
+COMMENT fail_skipped_text - (X202) a routine text of the clause that applies only what the module declares (its
+  necessary environ is the access clause, on the stack): it captures x as the module handed it, and fails where it is
+  called COMMENT
+BEGIN
+  PROC call = (PROC INT f) INT: f;
+  PROC read_x = INT: ACCESS Skipover (call (INT: x));
+  print ((whole (read_x, 0), newline))
+END

@@ -1,0 +1,7 @@
+COMMENT fail_skipped_c_head - (X202's repair, the review's F1) the same through the head of a module on the stack: its
+  prelude calls the routine onto C of Skipcee, which the jump passed over and which it takes as an import COMMENT
+BEGIN
+  MODULE User = ACCESS Skipcee DEF PUB INT w = c_abs (-4) FED;
+  PROC show = VOID: ACCESS User (print ((whole (w, 0), newline)));
+  show
+END

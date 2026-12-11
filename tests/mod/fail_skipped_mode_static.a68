@@ -1,0 +1,3 @@
+COMMENT fail_skipped_mode_static - (X202) the same mode applied by the clause around the program, the module laid out
+  for the run: the mode fails at the declarer that applies it COMMENT
+ACCESS Skipover (Lrow r; print ((whole (UPB r, 0), newline)))

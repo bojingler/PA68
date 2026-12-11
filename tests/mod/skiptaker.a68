@@ -1,0 +1,6 @@
+COMMENT a module of tests/mod/fail_skipped_import.a68 (X202): it applies a declaration of Skipover, which the clause
+  that invokes it has invoked before it, so it takes the declaration from that clause COMMENT
+MODULE Skiptaker = ACCESS Skipover
+DEF
+  PUB INT y = x + 1
+FED

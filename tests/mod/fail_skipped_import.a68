@@ -1,0 +1,6 @@
+COMMENT fail_skipped_import - (X202) a module that the same clause invokes behind Skipover applies what the jump of
+  Skipover passed over: it takes it from the clause, with its mark, and fails in its own prelude COMMENT
+BEGIN
+  PROC six = INT: ACCESS Skipover ACCESS Skiptaker (y);
+  print ((whole (six, 0), newline))
+END

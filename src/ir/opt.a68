@@ -999,6 +999,28 @@ DEF
               OD;
               FOR i FROM lo TO hi DO IF op OF ins[i] /= io_nop THEN remap_operands (ins[i], ext, final) FI OD;
 
+              # -- (X202's repair) a field selected from a display of a structure is the display's value of that field, and a
+                   branch on a constant truth value is a branch or none: what a call of a module on the stack leaves where the
+                   optimiser has put it in place, the mark of a declaration displayed with its value and taken apart at
+                   once, behind a jump whose condition is a constant (doc/native.md, "What a jump in a prelude costs") -- #
+              FOR i FROM lo TO hi DO
+                Instr in = ins[i]; INT op = op OF in; INT v = a OF in;
+                IF op = io_select THEN
+                  IF (v >= lo AND v < i | op OF ins[v] = io_display AND kind (mode OF ins[v]) = mk_struct | FALSE) THEN
+                    INT f = b OF in;
+                    IF f >= 1 AND f <= b OF ins[v] THEN
+                      INT x = ext[a OF ins[v] + f - 1];
+                      IF (x >= lo AND x < v | same_mode (i, x) | FALSE) THEN repl[i] := x; nop_at (i) FI
+                    FI
+                  FI
+                ELIF op = io_brfalse THEN
+                  IF (v >= lo AND v < i | op OF ins[v] = io_const AND kind (mode OF ins[v]) = mk_bool | FALSE) THEN
+                    IF a OF ins[v] = 1 THEN nop_at (i) ELSE ins[i] := (io_br, 0, b OF in, 0, 0, node OF in) FI
+                  FI
+                FI
+              OD;
+              FOR i FROM lo TO hi DO IF op OF ins[i] /= io_nop THEN remap_operands (ins[i], ext, final) FI OD;
+
               # -- unused pure values, to a fixpoint -- #
               REF [] BOOL used = HEAP [lo : hi] BOOL;
               PROC mark = (INT v) INT: BEGIN IF v >= lo AND v <= hi THEN used[v] := TRUE FI; v END;

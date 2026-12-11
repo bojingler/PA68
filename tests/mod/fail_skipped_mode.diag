@@ -1,0 +1,2 @@
+tests/mod/skipover.a68:9:9: warning W-before: LROW (declared at 15:12) may be applied before its declaration is elaborated: the jump to over passes over it (RR 4.8.2.b)
+tests/mod/skipover.a68:15:24: error F-undefined-value: the mode LROW is applied before its declaration is elaborated in task main

@@ -146,8 +146,7 @@ One to three lines each, what is open and where its details are. What has been d
 - Companion M's codes for a label or completer in a module's prelude, a declaration in its postlude (`E-MOD-6`) and a
   particular program given with `--prelude` (`E-MOD-11`) are not checked.
 - D80: an access clause tests every call before anything is invoked, where LB 3.6.2.b takes a later call's indication
-  only behind the earlier calls' invocations; a jump in a module's prelude over a declaration that the module
-  publicizes is not seen where a clause that accesses the module applies it: it reads 0 (both forms of a module).
+  only behind the earlier calls' invocations.
 - A mode whose bound applies the mode again is a routine whatever branch is taken: refused in bodies (`E-EFF-4`) and
   in separately compiled modules (`E-MOD-21`), and applied before its declaration it fails (D80); making routine
   bounds at the beginning of their range would lift the last.
@@ -173,6 +172,9 @@ One to three lines each, what is open and where its details are. What has been d
   archives and the module map, imposed interfaces, trust records; two modules whose keys share a number are refused
   (`E-MOD-20`); the positions of a carried text read from the object, so that lines inserted above it need not change
   the digest.
+- An interface carries what a carried text only spells (a parameter, a local or a selector of a private tag): the
+  closure of what is carried goes by spelling; `E-MOD-21` for a declaration a jump of the prelude passes over goes by
+  identification (X202). A later input of a session gets no `W-before` for an earlier input's jump.
 - A mode declared in the enclosed clause of an access clause hides a module of that word for the nodes (`E-MOD-19`)
   but not for the tokens, so the hidden module's operators are still read there.
 - The library's hints for undeclared names: none for operators, none for modules in Markdown form or a directory
@@ -210,6 +212,9 @@ One to three lines each, what is open and where its details are. What has been d
 ### Native emitter and optimiser
 
 - Deferred optimisations: escape analysis, chunking under the floating-point policy, atomic elision.
+- No code is moved out of a loop: D80's test of a mark (X140, X202: a declaration a jump passes over) is taken at
+  every turn: a loop that only reads such a value takes 1.8 times the same loop without the jump natively with
+  `--opt`, one that calls a routine of a packet 1.96 times through C (`doc/native.md`, "What a jump in a prelude costs").
 - A routine not known at the call (a variable, a frozen environment, longer than the inliner copies) is called for
   every element of a map or pair of a reduction; a reduction with a routine cuts its tasks at a fixed 1024 elements; a
   scan or a sort pays a call or an addition at every node (`doc/libraries.md` has the figures); a `DPAR` costs about a

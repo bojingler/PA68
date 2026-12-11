@@ -1,0 +1,10 @@
+COMMENT (X202) a jump of the prelude passes over a declaration that a publicized routine applies, which is carried
+  with it COMMENT
+MODULE CARRIED =
+DEF PUB PROC get = INT: x;
+    BOOL go = TRUE;
+    (go | GOTO over);
+    INT x = 5;
+over:
+    SKIP
+FED

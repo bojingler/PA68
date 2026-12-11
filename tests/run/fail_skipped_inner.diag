@@ -1,0 +1,2 @@
+fail_skipped_inner.a68:8:11: warning W-before: x (declared at 9:13) may be applied before its declaration is elaborated: the jump to over passes over it (RR 4.8.2.b)
+fail_skipped_inner.a68:6:40: error F-undefined-value: the identifier x is applied before its declaration is elaborated in task main

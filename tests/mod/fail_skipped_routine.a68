@@ -1,0 +1,6 @@
+COMMENT fail_skipped_routine - (X202) a routine of the module, declared before the jump, applies what the jump passed
+  over: called by the clause that accesses the module (on the stack), it fails in the module's text COMMENT
+BEGIN
+  PROC read_x = INT: ACCESS Skipover (get_x);
+  print ((whole (read_x, 0), newline))
+END

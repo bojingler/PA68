@@ -130,7 +130,7 @@ BEGIN
     changes nothing of it) and written behind it: only where the switch is given COMMENT
   Dump listed := (listing = "" | Dump (HEAP [1 : 0] CHAR, 0, 0) | new_dump);
   IF listing /= "" THEN put_listing (listed, p, t, u0, u, FALSE, optimising) FI;
-  STRING interface_text = (module_unit | write_interface (p, t, u, id, sc, lend_facts OF e, program, read_or_die (program, 2), output, native, name OF tg, gnu OF options) | "");
+  STRING interface_text = (module_unit | write_interface (p, t, u, id, sc, lend_facts OF e, early_decl OF e, operator_of OF c, program, read_or_die (program, 2), output, native, name OF tg, gnu OF options) | "");
   apply_pragmats (nodes OF p, symbols OF p, checks);
   [1 : 0] STRING no_unit_prefixes;   # (a whole program: every routine under the one prefix) #
   [1 : 0] INT one_set;   # (X183: a whole program is one compilation, every node under its checks) #

@@ -1,0 +1,11 @@
+COMMENT (X202's repair) a jump of the prelude passes over a private operator that a publicized routine applies, found
+  by the identification of the formula, not by its spelling COMMENT
+MODULE CARRIEDOP =
+DEF PRIO PLUSY = 6;
+    PUB PROC add = (INT a) INT: a PLUSY 1;
+    BOOL go = TRUE;
+    (go | GOTO over);
+    OP PLUSY = (INT a, b) INT: a + b;
+over:
+    SKIP
+FED

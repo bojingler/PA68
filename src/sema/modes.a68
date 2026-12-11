@@ -404,6 +404,12 @@ DEF
   PUB PROC bytes_sym = (INT size) INT: - (13 + bytes_level (size));   # -11 (SHORT SHORT) to -15 (LONG LONG) #
   PUB PROC intern_bytes = (ModeTable t, INT size) INT:
     BEGIN [1 : 1] INT c, s; c[1] := intern_row (t, char_mode OF t, 1, FALSE); s[1] := bytes_sym (size); find_or_add (t, mk_struct, 0, 0, c, s) END;
+  COMMENT (X202) the mode in which a module on the stack hands on a declaration that a jump of its prelude may pass over: a
+    structure of whether it is elaborated and its value, with selectors no program can write (-21 and -22, as the fields
+    of FORMAT and BYTES have theirs).  No value of mode m can be taken for it: a union with VOID could (m a union, which
+    such a union does not flatten, or one that holds VOID; the review of X202, F2 and F3) COMMENT
+  PUB PROC intern_marked = (ModeTable t, INT m) INT:
+    BEGIN [1 : 2] INT c, s; c[1] := bool_mode OF t; c[2] := m; s[1] := -21; s[2] := -22; find_or_add (t, mk_struct, 0, 0, c, s) END;
   PUB PROC is_bytes = (ModeTable t, INT m) BOOL:
     BEGIN INT c = canonical (t, m); ModeEntry e = (modes OF t)[c];
           (kind OF e = mk_struct AND count OF e = 1 | INT sy = (kid_syms OF t)[first OF e]; sy <= -11 AND sy >= -15 | FALSE)

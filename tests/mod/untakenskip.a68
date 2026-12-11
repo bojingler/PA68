@@ -1,0 +1,10 @@
+COMMENT a module of tests/mod/skipped_untaken.a68 (X202): the jump of its prelude over the declaration it publicizes is
+  not taken COMMENT
+MODULE Untakenskip =
+DEF
+  BOOL go = FALSE;
+  (go | GOTO over);
+  PUB INT x = 5;
+over:
+  SKIP
+FED

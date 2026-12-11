@@ -1,0 +1,6 @@
+COMMENT fail_skipped_body - (X202) a unit of a DPAR in the clause takes what the jump passed over as a value: the body
+  fails where it is made COMMENT
+BEGIN
+  PROC sum = INT: ACCESS Skipover ([] INT r = DPAR (x, x + 1); r[1] + r[2]);
+  print ((whole (sum, 0), newline))
+END

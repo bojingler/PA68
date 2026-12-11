@@ -1,0 +1,10 @@
+COMMENT a module of tests/mod/skipped_none.a68 (X202): the jump of its prelude passes over no declaration COMMENT
+MODULE Noskip =
+DEF
+  PUB INT x = 5;
+  BOOL go = TRUE;
+  (go | GOTO over);
+  print (("not printed", newline));
+over:
+  SKIP
+FED

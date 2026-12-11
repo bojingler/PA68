@@ -1,0 +1,11 @@
+COMMENT (X202's repair) a jump of the prelude passes over a private declaration that the bound of a private mode applies,
+  and a publicized routine applies the mode: carried with the routine's text, its declarer applies the declaration COMMENT
+MODULE CARRIEDMODE =
+DEF MODE Row = [1 : n] INT;
+    PUB PROC size = INT: (Row r; UPB r);
+    BOOL go = TRUE;
+    (go | GOTO over);
+    INT n = 5;
+over:
+    SKIP
+FED

@@ -1,0 +1,11 @@
+COMMENT (X202's repair, the review's F4) a module whose publicized mode has a field selector that spells the tag of a
+  private declaration its prelude jumps over COMMENT
+MODULE Spellh =
+DEF PUB MODE Point = STRUCT (INT y, INT z);
+    PUB Point origin = (0, 7);
+    BOOL go = TRUE;
+    (go | GOTO over);
+    INT y = 5;
+over:
+    SKIP
+FED

@@ -1,0 +1,3 @@
+COMMENT skipped_none - (X202) a legal neighbour: the jump of the prelude passes over no declaration, so nothing is
+  tested and nothing is said COMMENT
+ACCESS Noskip (print ((whole (x, 0), newline)))

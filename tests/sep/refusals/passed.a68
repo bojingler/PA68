@@ -1,0 +1,9 @@
+COMMENT (X202) a jump of the prelude passes over a publicized declaration, which an accessor compiled apart would read
+  without the mark of its elaboration COMMENT
+MODULE PASSED =
+DEF BOOL go = TRUE;
+    (go | GOTO over);
+    PUB INT x = 5;
+over:
+    SKIP
+FED

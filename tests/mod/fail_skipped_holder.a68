@@ -1,0 +1,4 @@
+COMMENT fail_skipped_holder - (X202) a unit of a DPAR applies a mode whose bound applies what the jump passed over (the
+  bound is the unit's text, X27): the unit holds that value without an application of its own and fails where it is
+  made, the module laid out for the run COMMENT
+ACCESS Skipover ([] INT r = DPAR (BEGIN Rowx a; UPB a END, 1); print ((whole (r[1], 0), newline)))
