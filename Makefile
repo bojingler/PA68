@@ -57,7 +57,7 @@ SEMA_DEPS    := $(S0)/modes.o $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.
 
 vpath %.a68 src/sysio src/lex src/boot src/syntax src/sema src/ir src/engine src/backend src/driver rt/core
 
-.PHONY: all stage0 runtime check-vec check-vec-device check-maps check-level check-baseline check-simd check-operators check-install chartables realconsts version check-version check check-one check-two print-checks check-generated check-dispatch check-limits check-start check-options check-skill check-codes check-writes check-repl check-sep check-septime check-jit check-jit-corpus check-math check-ffi fuzz-ffi check-workers check-par fuzz-par check-modgen fuzz-mod check-modlife fuzz-modlife fuzz-trims check-mcts check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf classification check-purity check-fp check-fp-stage1 check-lib clean
+.PHONY: all stage0 runtime check-vec check-vec-device check-cuda-tools check-maps check-level check-baseline check-simd check-operators check-install chartables realconsts version check-version check check-one check-two print-checks check-generated check-dispatch check-limits check-start check-options check-skill check-codes check-writes check-repl check-sep check-septime check-jit check-jit-corpus check-math check-ffi fuzz-ffi check-workers check-par fuzz-par check-modgen fuzz-mod check-modlife fuzz-modlife fuzz-trims check-mcts check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf classification check-purity check-fp check-fp-stage1 check-lib clean
 all: stage0 runtime
 stage0: $(addprefix $(S0)/,$(PROGRAMS)) $(O)/share/pa68/level | $(O)/share/pa68/prelude $(O)/share/pa68/lib
 # (X134) the build directory has an installation's layout where its tools look for their standard prelude: from
@@ -210,6 +210,8 @@ override PA68_CFLAGS += $(PA68_ARCH)
 # programs of the C path keep PA68_CFLAGS: their text is the C compiler's own from end to end
 CLEAR_UPPER := $(shell $(CC) -mvzeroupper -E -x c /dev/null > /dev/null 2>&1 && echo -mvzeroupper)
 PA68_RT_CFLAGS ?= $(PA68_CFLAGS) $(CLEAR_UPPER)
+# (X199, D113) the CUDA Toolkit, a judge of the checks only (never read by the build): the directory of its bin and include
+CUDA_TOOLKIT ?= $(or $(CUDA_HOME),/usr/local/cuda)
 # the compiler and the flags the runtime's objects were made with: the objects are made again when either changes
 # (X88: a build directory of before X87 kept its objects, and make called them up to date).  The rule runs at every
 # make and writes the file only where its text differs, so nothing is made again otherwise
@@ -911,7 +913,7 @@ check-version: stage0 runtime
 # target is placed by what the halves take (V11: in a validation the first took 12 minutes and the second 6 until
 # check-lib went to the second).
 CHECKS_ONE := check-style check-version check-prelude check-generated check-dispatch check-limits check-start check-level check-baseline check-simd check-options check-skill check-codes check-writes check-ffi check-repl check-shipped check-jit check-mcts check-dwarf check-purity check-fuzz
-CHECKS_TWO := check-vec check-coexec check-install check-lex check-boot check-syntax check-modes check-ident check-coerce check-operators check-scope check-effects check-ir check-run check-self check-c check-native check-native-run check-maps check-par check-modgen check-modlife check-sep check-gc check-fp check-opt check-lib
+CHECKS_TWO := check-vec check-cuda-tools check-coexec check-install check-lex check-boot check-syntax check-modes check-ident check-coerce check-operators check-scope check-effects check-ir check-run check-self check-c check-native check-native-run check-maps check-par check-modgen check-modlife check-sep check-gc check-fp check-opt check-lib
 check: $(CHECKS_ONE) $(CHECKS_TWO)
 check-one: $(CHECKS_ONE)
 check-two: $(CHECKS_TWO)
@@ -1367,9 +1369,15 @@ check-coexec: runtime
 # (X176) the layer's backends on the machine's devices (tests/tools/vecdriver-check.py --device: the verification op by op,
 # then the offer programs with each library attached); "not tried" where nothing attaches.  On demand and in the
 # nightly, never in a validation: a check must not depend on a GPU driver that one bad call can hang until a restart
-check-vec-device: runtime $(S0)/pa68run
+check-vec-device: runtime $(S0)/pa68run $(RT)/ptxkernels
 > python3 tests/tools/vecdriver-check.py --build $(S0) --library opencl --device --jobs 8
 > python3 tests/tools/vecdriver-check.py --build $(S0) --library cuda --device --jobs 8
+# (X199, D113) the CUDA Toolkit's compute-sanitizer on the device: every kernel of the PTX over buffers of exactly its elements
+# (memcheck; racecheck and synccheck over the trees), and the device's programs again under memcheck; not tried without the
+# toolkit or a device
+> python3 tests/tools/sanitizer-check.py --build $(S0) --tool $(RT)/ptxkernels --cuda $(CUDA_TOOLKIT)
+> if [ -x $(CUDA_TOOLKIT)/bin/compute-sanitizer ] && $(S0)/pa68devices cuda | grep -q '^uuid = '; then python3 tests/tools/vecdriver-check.py --build $(S0) \
+>   --library cuda --device --jobs 8 --sanitizer $(CUDA_TOOLKIT)/bin/compute-sanitizer; else echo "vecdriver: memcheck over the device's programs: not tried (no compute-sanitizer or no CUDA device)"; fi
 > python3 tests/tools/vecdriver-check.py --build $(S0) --library both --device --jobs 8
 # (X176b) the collector's managed domain on the device: VEC rows in CUDA's managed memory under stress and poison
 > if $(S0)/pa68devices cuda | grep -q '^uuid = '; then for w in 1 4; do PA68_WORKERS=$$w PA68_GC=stress,poison PA68_VEC=cuda PA68_VEC_MEMORY=64M \
@@ -1384,6 +1392,15 @@ check-vec-device: runtime $(S0)/pa68run
 # (X177g) the scheduler on the device by the wall clock against the driver alone, and P9's table there (co-execution)
 > python3 tests/tools/devcost-check.py --build $(S0)
 > python3 tests/tools/coexec-check.py --build $(S0) --cuda
+# (X199, D113) the CUDA Toolkit as a judge where it is installed (CUDA_TOOLKIT, else $CUDA_HOME or /usr/local/cuda), never at
+# run time: the runtime's PTX (ptxkernels: the build's pa68vec_kernels.o) through ptxas and nvdisasm without a device (valid
+# PTX, nothing contracted), our declarations of the driver's entries held against cuda.h; each with its planted defects; the
+# parts that need the toolkit say "not tried" without it
+check-cuda-tools: runtime $(RT)/ptxkernels
+> python3 tests/tools/ptx-check.py --tool $(RT)/ptxkernels --cuda $(CUDA_TOOLKIT) --self-test
+> python3 tests/tools/cudah-check.py --source rt/c/pa68vec_cuda.c --source tests/native/ptxkernels.c --cuda $(CUDA_TOOLKIT) --self-test
+$(RT)/ptxkernels: tests/native/ptxkernels.c $(RT)/libpa68rt.a $(RT)/flags | $(RT)
+> $(CC) $(PA68_RT_CFLAGS) $< $(RT)/pa68vec_kernels.o -ldl -o $@
 # (X176b) the driver double of CUDA: a libcuda.so.1 of its own for the checks
 $(RT)/fake/cuda/libcuda.so.1: tests/native/fakecuda.c $(RT)/flags | $(RT)
 > mkdir -p $(RT)/fake/cuda

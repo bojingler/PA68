@@ -5,19 +5,25 @@ sentences, those of the days before a line, older work a line for a work package
 the message of its commit (`git show <hash>`; a subject begins with the slice's name, so `git log --grep='^X34:'`
 finds one), and what stays true is in `doc/` and `spec/`. What comes next is in `ROADMAP.md`.
 
+## 2026-12-11
+
+- **X199**: the CUDA Toolkit as a judge, never at run time (D113). `make check-cuda-tools` (in the whole check; "not
+  tried" without the toolkit): the runtime's PTX (`tests/native/ptxkernels.c dump`) names a rounding for every
+  floating-point operation and holds no `.ftz` or approximation, and `ptxas` takes it for seven architectures and
+  writes the same machine code with contraction allowed as without (`tests/tools/ptx-check.py`); our declarations of the
+  driver's entries and our numbers of its interface are held against `cuda.h`, every exported name under its own
+  declaration (`tests/tools/cudah-check.py`, 76 assertions; the backend's two options of `cuModuleLoadDataEx` are named
+  now). `make check-vec-device` adds `compute-sanitizer`: every kernel launched as the backend launches it over buffers
+  of exactly its elements under memcheck (249 launches), the trees under racecheck and synccheck
+  (`tests/tools/sanitizer-check.py`), and every device configuration's programs under memcheck
+  (`vecdriver-check.py --sanitizer`, 128 runs): no error. Each check finds its planted defects (a `.rn` dropped from a
+  multiply-add, a parameter of another type, a number changed, a read one element beyond a buffer, a barrier taken out).
+  `nsys` measured what a host's fault on managed memory the device holds costs: about 25 µs and a granule of 64 KiB a
+  fault alone (`doc/vec.md`).
+
 ## 2026-12-07
 
-- **X196**: the scheduler's log is whole. Every line of `PA68_VEC_VERBOSE=2` (the scheduler's, the layer's, the sim's)
-  is written by one write under one lock, and every end of the run that the layer or the runtime makes on purpose ends the
-  log: the exit (the last act of the layer's end), the end by a lost device's values (`die_lost`, an immediate exit, also
-  from the fault handler, where no lock is taken that could be held), the collector's aborts at a fault of its own, the
-  scheduler's own abort. The end waits a second at most for the line in progress, writes the log's last line
-  (`log-end why=exit|lost|abort offers=N`), and nothing is written behind it; `sched-check` asks for that line and accepts
-  unfinished computations behind it where offers were in flight (a program that ends while futures compute). A run ended
-  by a lost device while another task wrote a line left its log cut in the middle of that line about once in 2100 runs
-  under load. Not ended by it: the system layer's panics and a signal's default action. Whole lines are promised for
-  `PA68_VEC_LOG=FILE`; on the standard error others write between them. The log is created as `fopen` did (0666 and the
-  umask). `tests/native/vec_log_test.c` holds a line of each writer half written while each end comes.
+- **X196** `0600a23`: the scheduler's log is whole
 
 ## 2026-12-06
 

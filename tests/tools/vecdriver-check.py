@@ -2,6 +2,7 @@
 """vecdriver-check.py: the layer's real backends (X176; plan/x176_design.md 7), through a driver double or on a device.
 
 Usage: vecdriver-check.py --build S0 --library opencl|cuda|both (--fake DIR | --device) [--programs DIR] [--jobs N] [--only TEXT]
+                         [--sanitizer COMPUTE-SANITIZER]
 
 Every program of DIR (tests/vec/offer) is compiled natively and through C, each with and without --opt, and run with
 PA68_VEC=LIBRARY under the configurations below, attached before the program runs (attach=wait); every run must give
@@ -24,8 +25,12 @@ pa68devices finds none.  Only the configurations without injection run there.
 The configurations named `sched:` (X176e) run the scheduler's programs (tests/vec/sched, tests/vec/plans) with cuda through
 the double and its log written (PA68_VEC_VERBOSE=2), judged by sched-check's rules; CUDA gives the scheduler no `where`
 and no `advise`, so it decides from its own belief.  Their wants and nevers are lines of that log.
+--sanitizer PATH (X199, D113; with --device and cuda): every program runs under the CUDA Toolkit's compute-sanitizer
+(memcheck, the processes it starts too: the verification in a child), a log a process in its run's directory; a log
+that counts an error, or a process with no summary, fails the run (the logs are kept), and every other judgement of the
+run stands.  The planted proof of memcheck is sanitizer-check.py's.
 """
-import argparse, importlib.util, os, re, shutil, subprocess, sys, tempfile, threading, time
+import argparse, glob, importlib.util, os, re, shutil, subprocess, sys, tempfile, threading, time
 from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from limited import run_limited
@@ -34,6 +39,7 @@ sched = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(sched) 
 
 threading.stack_size(1 << 20)
 failures = []; lock = threading.Lock()
+sanitized = {"runs": 0, "processes": 0}   # (X199) what memcheck looked at
 def fail(what):
     with lock: failures.append(what)
 
@@ -187,7 +193,9 @@ def main():
     ap.add_argument("--programs", default="tests/vec/offer")
     ap.add_argument("--flags", default="--standard rt/prelude/standard.a68"); ap.add_argument("--gnu", default="rt/prelude/ga68compat.a68")
     ap.add_argument("--jobs", type=int, default=8); ap.add_argument("--only", default=None)
+    ap.add_argument("--sanitizer", default=None)
     a = ap.parse_args()
+    if a.sanitizer and not (a.device and a.library == "cuda"): print("vecdriver: --sanitizer goes with --device and cuda"); return 2
     s0 = os.path.abspath(a.build); progs = os.path.abspath(a.programs); lib = a.library
     devices = os.path.join(s0, "pa68devices")
     scratch = tempfile.mkdtemp(prefix="vecdriver-check.", dir=os.environ.get("TMPDIR"))
@@ -197,7 +205,8 @@ def main():
         fakes = [os.path.abspath(d) for d in a.fake.split(":")]
         base["LD_LIBRARY_PATH"] = ":".join(fakes)
         for w in want_lib:
-            if not any(os.path.exists(os.path.join(d, w)) for d in fakes): print(f"vecdriver: no double {w} in {a.fake}"); return 1
+            if not any(os.path.exists(os.path.join(d, w)) for d in fakes):
+                print(f"vecdriver: no double {w} in {a.fake}"); shutil.rmtree(scratch, ignore_errors=True); return 1
     listed = "opencl,cuda" if lib == "both" else lib
     # the devices: their names and UUIDs (none on a machine without them: not tried)
     p = run_limited([devices, "cuda" if lib == "both" else lib], 120, env=base)
@@ -313,8 +322,21 @@ def main():
         for k, v in c.env.items():   # (a facts' directory of the run's own, copied from a prepared one; another double beside --fake's)
             m = re.fullmatch(r"@FACTS:(\w+)@", v)
             if m: shutil.copytree(os.path.join(scratch, "facts_" + m.group(1)), os.path.join(run_dir, "facts")); env[k] = os.path.join(run_dir, "facts")
-            elif "@FAKE@" in v: env[k] = v.replace("@FAKE@", os.path.dirname(os.path.abspath(a.fake.split(":")[0])))
-        q = run_limited([exe], 300, env=env, cwd=run_dir)
+            elif "@FAKE@" in v:
+                env[k] = v.replace("@FAKE@", os.path.dirname(os.path.abspath(a.fake.split(":")[0])))
+                if k == "LD_LIBRARY_PATH" and not any(os.path.exists(os.path.join(d, w)) for d in env[k].split(":") for w in ("libcuda.so.1", "libOpenCL.so.1")):
+                    # (X199: without its double the loader takes the machine's own driver, and the device ran the configuration)
+                    fail(f"{where}: no double in {env[k]} (make it first): not run"); return
+        if a.sanitizer:   # (X199) memcheck over the program and the processes it starts, a log each
+            q = run_limited([a.sanitizer, "--tool", "memcheck", "--target-processes", "all", "--log-file", os.path.join(run_dir, "memcheck.%p.log"), exe], 1800, env=env, cwd=run_dir)
+            logs = sorted(glob.glob(os.path.join(run_dir, "memcheck.*.log")))
+            texts = [open(l, errors="replace").read() for l in logs]
+            counts = [re.findall(r"ERROR SUMMARY: (\d+) errors?", t) for t in texts]
+            with lock: sanitized["runs"] += 1; sanitized["processes"] += len(logs)
+            if not logs or any(not c for c in counts) or any(int(x) for c in counts for x in c):
+                first = [l for t in texts for l in t.splitlines() if re.match(r"=========\s+\S", l) and "COMPUTE-SANITIZER" not in l and "SUMMARY" not in l][:4]
+                fail(f"{where}: memcheck: {len(logs)} logs, errors {[c for c in counts]}: {' | '.join(first)} (kept in {run_dir})"); return
+        else: q = run_limited([exe], 300, env=env, cwd=run_dir)
         out = open(os.path.join(progs, n + ".out")).read()
         status = int(open(os.path.join(progs, n + ".status")).read()) if os.path.exists(os.path.join(progs, n + ".status")) else 0
         diag = open(os.path.join(progs, n + ".diag")).read() if os.path.exists(os.path.join(progs, n + ".diag")) else ""
@@ -403,7 +425,8 @@ def main():
     if failures:
         print("\n".join(sorted(failures))); print(f"vecdriver: {len(failures)} failures"); return 1
     print(f"vecdriver: {listed} {'through the double' if a.fake else 'on ' + repr(device_name)}: verified op by op; {len(wanted)} programs, {len(runs)} runs "
-          f"natively and through C, with and without --opt, under {len(cs)} configurations: every output the host's, the work where the driver let it go")
+          f"natively and through C, with and without --opt, under {len(cs)} configurations: every output the host's, the work where the driver let it go"
+          + (f"; memcheck over {sanitized['runs']} runs ({sanitized['processes']} processes)" if a.sanitizer else ""))
     return 0
 
 if __name__ == "__main__":

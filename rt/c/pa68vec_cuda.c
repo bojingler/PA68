@@ -91,7 +91,8 @@ enum { CUDA_SUCCESS = 0, CUDA_ERROR_OUT_OF_MEMORY = 2, CUDA_ERROR_DEVICE_UNAVAIL
        CUDA_ERROR_NOT_READY = 600, CUDA_ERROR_NOT_SUPPORTED = 801,
        A_MAX_THREADS = 1, A_WARP = 10, A_MULTIPROCESSORS = 16, A_INTEGRATED = 18, A_CC_MAJOR = 75, A_CC_MINOR = 76,
        A_MANAGED = 83, A_CONCURRENT_MANAGED = 89, A_PAGEABLE = 88,
-       CU_MEM_ATTACH_GLOBAL = 1, CU_STREAM_NON_BLOCKING = 1, CU_EVENT_DISABLE_TIMING = 2, LOC_DEVICE = 1, LOC_HOST = 2 };
+       CU_MEM_ATTACH_GLOBAL = 1, CU_STREAM_NON_BLOCKING = 1, CU_EVENT_DISABLE_TIMING = 2, LOC_DEVICE = 1, LOC_HOST = 2,
+       CU_JIT_ERROR_LOG_BUFFER = 5, CU_JIT_ERROR_LOG_BUFFER_SIZE_BYTES = 6 };   /* (held against cuda.h by tests/tools/cudah-check.py) */
 #define WG 256           /* the threads of a block; the tree's nodes hold at most 2 WG elements */
 #define NODE (2 * WG)
 #define GRID_MAX 65536u
@@ -250,7 +251,7 @@ static const char *make(cu_dev *c) {
   static char why[200];
   if (cuStreamCreate(&c->stream, CU_STREAM_NON_BLOCKING) != CUDA_SUCCESS || cuStreamCreate(&c->xstream, CU_STREAM_NON_BLOCKING) != CUDA_SUCCESS
       || cuEventCreate(&c->copied, CU_EVENT_DISABLE_TIMING) != CUDA_SUCCESS) return "no stream could be made";
-  char log[4096] = ""; int opt[2] = { 5, 6 }; void *val[2] = { log, (void *)(uintptr_t)sizeof log };   /* CU_JIT_ERROR_LOG_BUFFER, its size */
+  char log[4096] = ""; int opt[2] = { CU_JIT_ERROR_LOG_BUFFER, CU_JIT_ERROR_LOG_BUFFER_SIZE_BYTES }; void *val[2] = { log, (void *)(uintptr_t)sizeof log };
   double t0 = now_s();
   CUresult e = cuModuleLoadDataEx(&c->module, pa_vec_ptx_text, 2, opt, val);
   c->loaded_ms = (now_s() - t0) * 1e3;

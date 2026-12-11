@@ -81,15 +81,14 @@ decision D105).
 - A row of a site with a consumer on a device lies in CUDA's managed memory also where the model gives the host the
   work: the host's map over it takes 5 to 10 per cent longer than over the heap.
 - The return rule weighs a move home against the host's faults by the device facts, which lack what a host's fault on
-  a granule the device holds costs (`shared.host_fault_lat`, `shared.host_fault_bytes`); they are measured with the
-  item that gives CUDA advice, which also models in the sim that the device keeps a copy advised while it held it
+  a granule the device holds costs (`shared.host_fault_lat`, `shared.host_fault_bytes`; X199 measured them with `nsys`:
+  about 25 µs and a granule of 64 KiB a fault alone, `doc/vec.md`): the verification is to measure them for a device's
+  record, with the item that gives CUDA advice, which also models in the sim that the device keeps a copy advised while it held it
   alone. The kept part of a computation beyond the budget holds a map's result's leading granules, which the host's
   reads of the result fault home: a rule that keeps operands before results is to be weighed (`doc/vec.md` has the
   figures).
-- The CUDA Toolkit, where it is installed, as a judge and never at run time (D113): `compute-sanitizer` over the
-  device checks (every access of a kernel within its buffers), `ptxas` and `nvdisasm` on the kernels' PTX without a
-  device (valid PTX, no product contracted), `nsys` for managed memory's moves and the host's faults (the facts
-  `shared.host_fault_*`), our declarations of the driver's entries against `cuda.h`; skipped where it is absent.
+- The CUDA Toolkit as a judge (X199) does not reach the OpenCL C kernels (compiled at run time by NVIDIA's OpenCL) nor
+  the driver double's own definitions of the entries (`tests/native/fakecuda.c`, with types of its own).
 - The scheduler's log (the review of X196): a writer that blocks inside the scheduler's lock (a log on a pipe nobody
   reads) holds the layer's verbose report at the program's end, which waits for that lock, on the build before too; and
   sched-check disagrees with the scheduler's rules about once in a thousand runs of losses and stops (`settled k=...:

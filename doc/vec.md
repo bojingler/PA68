@@ -804,6 +804,79 @@ nothing of the rest of a block along. `pa68fake_cuda_truth` says per granule wha
 `tests/native/fakecuda_test.c` holds the double to the measurements step by step. Every advice must lie in a block the
 driver handed out, like every prefetch ("STRICT"); `PA68_FAKE_DRIVER=advise:K` refuses the K-th advice.
 
+## The CUDA Toolkit as a judge (X199, D113)
+
+The runtime never uses the CUDA Toolkit (above: a user needs the driver alone); where it is installed (`CUDA_TOOLKIT`,
+else `$CUDA_HOME` or `/usr/local/cuda`; 13.5 here) it judges the backend in the checks, and every part that needs it
+says "not tried" where it is absent.
+
+Without a device, in the whole check (`make check-cuda-tools`):
+
+- `tests/tools/ptx-check.py` reads the PTX the runtime gives the driver (`tests/native/ptxkernels.c dump`, linked with the
+  build's `pa68vec_kernels.o`): every floating-point add, sub, mul, fma, div, sqrt and rcp names its rounding, none is
+  `.ftz`, `.approx` or `div.full`, no `mad` or approximation (this part needs no toolkit); and through `ptxas` and
+  `nvdisasm`, for `sm_75`, `sm_80`, `sm_86`, `sm_89`, `sm_90`, `sm_100` and `sm_120`, the text is valid PTX (ptxas ends
+  with 0 and says nothing) and its machine code with contraction allowed (`--fmad true`, the driver's default) is the
+  machine code with it forbidden, function by function: nothing was contracted (the 53 fused multiply-adds of the
+  machine code are the division's and the square root's own expansions, the same both ways). Measured with the planted
+  defects: a multiply without `.rn` before an add with `.rn` is not contracted by ptxas (the text's judge finds it, the
+  machine code is the same); without `.rn` on both, `pa_v32_3`'s product and sum become one FFMA.
+- `tests/tools/cudah-check.py` holds our declarations of the driver's entries (`rt/c/pa68vec_cuda.c`, and
+  `tests/native/ptxkernels.c`'s) against `cuda.h`, read with `__CUDA_API_VERSION_INTERNAL`, under which it declares every
+  name the driver exports under that name (the older entries too: `cuMemPrefetchAsync` has other parameters than its
+  `_v2`): every name the table looks up is declared, and its pointer has the entry's parameters as the machine passes
+  them (each an integer or enumeration of the same size, a structure of the same size, a pointer to the same; a pointer
+  to bytes where cuda.h has a structure, to void where it has a handle) and its result; every number of our enum is
+  cuda.h's (the device attributes, the errors, the flags, the two options of `cuModuleLoadDataEx`, which the backend
+  wrote as bare numbers before X199); our `CUmemLocation` is cuda.h's in size and in its fields' places: 76 assertions.
+
+Each runs its own planted defects every time (`--self-test`: the `.rn` dropped from a multiply, from a multiply and
+its add, a `.ftz`, a register never declared; a parameter of another type, one left out, a number changed, a name the
+driver does not export, the older `cuMemPrefetchAsync` for its `_v2`), and `plan/scratch/x199/defects_x199.py` plants
+them in copies of the sources themselves.
+
+On the device, in `make check-vec-device` (on demand and in the nightly, never in a validation):
+
+- `tests/tools/sanitizer-check.py` runs `ptxkernels bounds` under `compute-sanitizer`: every kernel of the PTX launched as
+  the backend launches it, over buffers of exactly the elements each launch may touch (an operand's and the result's
+  `[from, to)` an allocation of `to - from` elements, given as its address less `from` elements, so that a read below
+  `from` or at `to` lies outside every allocation; the tree's input, scratch and root likewise; the flag word one word
+  of pinned memory), from one element to beyond one grid: memcheck over 249 launches, racecheck and synccheck over the
+  trees' 18 at up to 64 Ki elements, no error. Its own proof every run: the tree with the barrier between a level's
+  reads and its writes taken out gives racecheck four hazards; with `--self-test`, a read one element beyond
+  (`pa_real_1`'s first operand at the next element) is refused by memcheck as out of bounds. A planted text runs only
+  under the sanitizer (`ptxkernels` refuses a text of a file elsewhere), and its read lies in the slack behind an
+  allocation (8 or 8000 bytes, no multiple of 256): no access beyond our own allocations' pages. memcheck ends such a
+  kernel with a trap, which the kernel's log records as an Xid 43 naming the process: the check reads the log's lines
+  of the UVM driver and of Xid before and after, and allows only Xid 43 of the planted run's process (any other new
+  line is "STOP", as for every GPU session); so the planted read beyond is run on request only, and the nightly's log
+  stays clean.
+- `vecdriver-check.py --sanitizer` runs every device configuration of CUDA again with each program (and the processes it
+  starts) under memcheck: 128 runs of 18 configurations, natively and through C, with and without `--opt`, no error
+  (31 s on the RTX 4090 with the driver 620.73.04).
+
+`ncu` is not available (`RmProfilingAdminOnly: 1`, no sudo). Not judged: the OpenCL C kernels (NVIDIA's OpenCL compiles
+them at run time, no tool of the toolkit reads them) and the driver double's own definitions of the entries
+(`tests/native/fakecuda.c`, with types of its own).
+
+What a host's fault on managed memory the device holds costs, measured with `nsys` (it traces managed memory's faults
+and moves without administrator's rights here: `--cuda-um-cpu-page-faults=true`) and timed alone
+(`plan/scratch/x199/hostfault.c`, `hostfault.sh`: an allocation of 64 MiB, and of 256 MiB for reads every 2 MiB, written
+by the host, prefetched to the device whole, then read by the host; RTX 4090, the driver 620.73.04, HMM off):
+
+| the host reads | faults | moved home | the host's time |
+|---|---|---|---|
+| one byte every 2 MiB (each a fault alone) | 3 page faults a read | 64 KiB a read, in two moves (the faulted page, then the rest of its granule; 0.9 to 5.6 µs each on the copy engine) | 25 µs a read (the medians of six runs of 32 and of 128 reads: 23.6 to 25.6 µs; least 17, largest 38) |
+| one byte every 64 KiB | one a 256 KiB on average | the whole allocation, in moves of 4 KiB to 1 MiB (175 KB on average) | 9.1 to 9.6 ms for the 64 MiB: 7.0 to 7.3 GB/s (a read that faults up to 128 µs) |
+| one byte every 4 KiB | the same | the same | 9.4 to 10.0 ms: 6.7 to 7.1 GB/s |
+
+So `shared.host_fault_bytes` is a granule (64 KiB) where a fault is alone, and the dense part of a 2 MiB block around it
+where the host reads on (as a kernel's faults take, above), and `shared.host_fault_lat` is about 25 µs a fault alone,
+of which the moves are about 6 µs: a prefetch of the granule (`shared.move_lat`, 8 µs, and 64 KiB at 13 GB/s) costs about
+half of it. The return rule charges a host's fault now as a granule at `shared.fault_out_bw` (5.6 GB/s on the 4090: 12 µs),
+half of what a fault alone costs and a little more than a granule read in order (7 GB/s: 9.4 µs). Neither figure is a fact
+of a device's record yet: the item that gives CUDA advice takes them (the roadmap).
+
 ## The simulated device
 
 The sim (`rt/c/pa68vec_sim.c`) is the test device of every release. Its rule:
@@ -953,7 +1026,9 @@ judge its log by `sched-check.py`, and `tests/native/fakecuda_test.c` holds the 
 measurements, both in `make check-vec`); `tests/gc/vec_shared.a68`, `vec_rows.a68` and `tests/vec/place.a68` run with their rows in CUDA's
 managed memory under the collector's stress and poison at 1 and 4 workers, through the double in `make check-vec` and
 on the device in `make check-vec-device`; `tests/effects/lend_formula.a68` pins which operands are lent to an operator;
-`tests/tools/readycost-check.py` bounds what an operation and a sum cost with nothing attached.
+`tests/tools/readycost-check.py` bounds what an operation and a sum cost with nothing attached. Where the CUDA Toolkit
+is installed, `make check-cuda-tools` judges the PTX and our declarations of the driver's entries without a device, and
+`make check-vec-device` runs the kernels and the device's programs under `compute-sanitizer` (X199, the section above).
 
 On the machine's CUDA device `make check-vec-device` also holds the scheduler and co-execution to the wall clock (X177g;
 each program times itself, a bound holds the median of within-round ratios). `tests/tools/devcost-check.py` runs rows of
