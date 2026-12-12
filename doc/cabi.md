@@ -556,6 +556,40 @@ C path and the runtime (`-fstack-clash-protection`, on by default in the system'
 refuses to the system layer's own tables (the collector's maps and mark stack) is reported by its allocator
 (`Checked` in `rt/sys/src/lib.rs`) as the same failure.
 
+In a task (X203b, D115) the end of a stack is the task's failure wherever the runtime can unwind the task safely
+(`may_unwind` in `rt/c/pa68par.c`): the faulting instruction lies in the program's compiled code (the ranges that
+every native object and every program compiled through C register from their `.init_array`: `pa_x_code_ranges`);
+the thread does not hold the pool's lock (`pool_locks`, counted by `lock`); the task has begun no group it has not
+joined (`open_group`: the group's units write into its frames); and there is an entry to go to, the task's
+(`run_task`) or, in a compiled session, the input's (`run_entry` in `rt/c/pa68jit.c`, on the main thread, while an
+input runs). Before it jumps the handler gives back the park of a call that may wait where the main thread had made
+one (`unpark_call`: a collection reads the frames the park published, and they still stand) and unblocks SIGSEGV
+(the handler's mask stays across the jump, and the landing's first push may lie on the page that ended); the landing
+(`stack_landing`) gives the dead part of the stack back (`madvise`), and the failure is
+`pa68: error F-resource-exhaustion: the stack is exhausted in task PATH` (the constituent's words where the stack is
+a fiber's). `run_task` completes it as any failure: selected by the least failing index (Foundation 5.11.2),
+propagated by `AWAIT` with its note (5.11.3), dropped where nobody observes the task (5.10, D114); a compiled
+session's input fails and the session goes on. The floating-point state needs nothing: the kernel hands a signal
+handler a clean one, and the jump keeps it.
+
+The last 16 KiB of every stack are the runtime's (`STACK_ROOM`, `room_check`): a poll (`pa_x_cancel_poll` through
+C, `pa_x_collect` natively), an `AWAIT`, the begin of a group (`pa_x_group_begin`: its units run in place at the
+spawn and the join) or a parallel loop (`pa_x_dpar_for`: the creator runs the first chunk) entered with less left on
+the stack in use is that stack's end, the task's failure as above; where nothing can be unwound (the user task of a
+program, a group open) the program's end with the handler's line. So what the runtime does below such an entry (a
+collection, a task run in place on the same stack, its landing and its completion) never meets the end, and a task
+never begins without the room its landing needs. The room is counted from where the stack truly ends: for the main
+thread the end the system's map of the process gives (`main_stack_bounds`: the limit's end, or the kernel's gap
+above an accessible mapping that lies closer), for a worker its guard, for a constituent its own. Where the handler
+cannot unwind (code of the runtime, of the C library or of a foreign library may hold any lock or leave a structure
+half made; a group open; a helper thread; no task) the program ends as before, with the line without a path, and
+allocates nothing on the way (`pa68_sys_exit_now` writes the held lines by the system's write: the thread may have
+been inside the allocator); in the user task and in a constituent of a `PAR` on the main thread (Report code, 8.8)
+the line names the task path, as the reference interpreter writes it (`in task main`, `in task main/PAR@...[k]`).
+An `AWAIT` that a failure passes again in a row (a recursion through futures) is one note with a count,
+`(N times)`, on every engine, and a task path longer than 2000 characters is written as its first 2000 and `...`
+(`PA_PATH_CUT` in `rt/c/pa68rt.h`, `task_path` in `src/engine/interp.a68`).
+
 Tasks are the runtime's (`rt/c/pa68par.c`, WP R0, `plan/r0_design.md`); the emitted code builds the
 arguments and calls it:
 

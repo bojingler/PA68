@@ -1,0 +1,7 @@
+COMMENT dpar_for - (X203b, D115) the fifth iteration of a DPAR FOR recurses without end: its stack ends, the failure
+  of that iteration, whose path names its index, on every engine and at any number of workers COMMENT
+BEGIN
+  PURE PROC down = (INT n) INT: down (n + 1) + 1;
+  [] INT r = DPAR FOR i TO 8 DO (i = 5 | down (1) | i * i) OD;
+  print ((whole (r[1], 0), newline))
+END

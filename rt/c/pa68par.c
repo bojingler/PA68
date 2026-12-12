@@ -34,6 +34,7 @@
 #include <sys/mman.h>
 #include <sys/resource.h>
 #include "pa68rt.h"
+static uintptr_t fiber_top_of(uintptr_t sp, uintptr_t *low);   /* (X203b) below, with the fibers */
 
 /* ---- the machine stack runs out: a failure of the class resource exhaustion (manifest 10) ----
    A thread that runs compiled code has an alternate stack for signals. A fault in the guard of the stack in use is a
@@ -50,16 +51,84 @@
    native emitter lowers the stack pointer page by page, touching each, wherever it takes more than a margin (64 KiB,
    sp_down in src/backend/amdsysv.a68), and the C compiler does as much (-fstack-clash-protection). Where the main
    thread's stack has no limit (RLIMIT_STACK infinity) it has no end to ask: the test of before stays there
-   (main_unlimited); the stack meets the mapping below it only when memory or address space has run out first. */
+   (main_unlimited); the stack meets the mapping below it only when memory or address space has run out first.
+   (X203b, D115) In a task the end of a stack is the task's failure where the handler can unwind the task safely
+   (may_unwind, below run_task's neighbours): the instruction lies in the program's compiled code, the thread holds none
+   of the pool's locks, the task has begun no group it has not joined, and its entry is at hand (run_task; in a compiled
+   session the input's, run_entry in rt/c/pa68jit.c).  The handler jumps there; everything else is done at the landing,
+   on the task's stack (stack_landing).  Elsewhere, in the runtime, in foreign code, with a group open, on a helper
+   thread, the program ends as before; in the user task and in a constituent of a PAR on the main thread (Report code,
+   8.8) with the task path in the line, as the reference interpreter writes it.  Nothing after the jump may meet the
+   end again: the handler unblocks SIGSEGV before it jumps (a second fault with the signal held is the system's end of
+   the process), it gives back the park of a call that may wait before the stack is used again (unpark_call: a
+   collection reads the frames the park published), and the last STACK_ROOM of a stack are the runtime's: a poll, an
+   AWAIT, the begin of a group or a parallel loop entered with less left is that stack's end (room_check: what the
+   runtime does below such an entry, a task in place and its landing included, needs that much).  Where the main thread's stack truly ends is asked of the
+   system's map of the process (main_stack_bounds): the band of X203 above, which takes in the kernel's gap on either
+   side, is where a fault counts as the end, not how much is left. */
 extern void pa68_sys_exit_now(int32_t code, const uint8_t *message, size_t length) __attribute__((noreturn));
 #define ALT_STACK ((size_t)256 << 10)
 #define STACK_GUARD ((size_t)1 << 20)          /* below a worker's stack and a constituent's: a frame is smaller, so it cannot step over */
 static int fiber_stack_end(uintptr_t at, uintptr_t sp);   /* below: 1 the end of the fiber's stack sp lies in, 0 elsewhere in it, -1 no fiber's */
+static int may_unwind(uintptr_t pc);                       /* (X203b) below: 1 to the running task's entry, 2 to the session's input's, 0 not at all */
+static void unwind_exhausted(int target) __attribute__((noreturn));
+static pa_task *pa_cur_task_now(void);                     /* (X203b) below: the task the thread runs, NULL none */
+void pa_x_poll_room(void);                                 /* (X203b) below: a poll near the end of a stack is its end */
+static __thread int stack_ended = 0;                       /* (X203b) for the landing: 1 the thread's own stack ended, 2 a fiber's */
+static __thread uintptr_t stack_end_at = 0, stack_end_top = 0;   /* (X203b) where it ended, and the top of that stack */
+static void unpark_call(void);                             /* (X203b) below: the main thread's park for a call that may wait, given back */
+static int stack_in_use(uintptr_t sp, uintptr_t *end, uintptr_t *top, int *fiber);   /* (X203b) below: the true end and the top of the stack sp lies in */
+#define STACK_ROOM_KIB 16                                  /* (X203b) the last of every stack that is the runtime's (room_check, below): three
+                                                              times the deepest path measured below an entry (5.2 KiB, doc/native.md) */
+#define STACK_ROOM ((uintptr_t)STACK_ROOM_KIB << 10)
+
 static __thread uintptr_t own_guard_lo = 0, own_lo = 0, own_hi = 0;   /* (X203) the thread's own stack [own_lo, own_hi) and its guard [own_guard_lo, own_lo); 0: not known */
+static __thread uintptr_t own_end = 0;   /* (X203b) where the thread's own stack truly ends: what is left on it is counted from here (a worker's: own_lo) */
+/* (X203b, F3) the main thread's stack as the kernel lets it grow: the mapping that holds sp, [from, top), may grow down
+   to the limit's end (top - RLIMIT_STACK, page by page) and to no closer than the kernel's gap (STACK_GUARD, its
+   stack_guard_gap by default) above an accessible mapping below it (one without access has no gap).  lo is where the C
+   library's pthread_getattr_np puts the end (the limit's end, or the mapping below where that lies higher: X203's
+   band is around it), end the true end.  0 where the system's map cannot be read (then the C library's answer) */
+static int main_stack_bounds(uintptr_t sp, uintptr_t limit, uintptr_t *lo, uintptr_t *end, uintptr_t *top) {
+  int fd = open("/proc/self/maps", O_RDONLY | O_CLOEXEC); if (fd < 0) return 0;
+  char buf[4096]; size_t have = 0; uintptr_t prev = 0; int prev_access = 0, found = 0;
+  for (;;) {
+    ssize_t n = read(fd, buf + have, sizeof buf - have);
+    if (n <= 0) break;
+    have += (size_t)n;
+    size_t start = 0;
+    for (size_t i = 0; i < have && !found; i++) if (buf[i] == '\n') {
+      uintptr_t from = 0, to = 0; size_t j = start;
+      while (j < i && buf[j] != '-') { char c = buf[j++]; from = from * 16 + (uintptr_t)(c <= '9' ? c - '0' : c - 'a' + 10); }
+      j++;
+      while (j < i && buf[j] != ' ') { char c = buf[j++]; to = to * 16 + (uintptr_t)(c <= '9' ? c - '0' : c - 'a' + 10); }
+      j++;
+      if (sp >= from && sp < to) { found = 1; *top = to; }
+      else if (to <= sp) { prev = to; prev_access = j + 3 <= i && !(buf[j] == '-' && buf[j + 1] == '-' && buf[j + 2] == '-'); }
+      start = i + 1;
+    }
+    if (found) break;
+    memmove(buf, buf + start, have - start); have -= start;
+    if (have == sizeof buf) break;   /* a line longer than the buffer: the C library's answer */
+  }
+  close(fd);
+  if (!found) return 0;
+  uintptr_t page = 4096, limit_end = *top > limit ? (*top - limit + page - 1) & ~(page - 1) : 0, gap_end = prev_access ? prev + STACK_GUARD : prev;
+  *lo = limit_end > prev ? limit_end : prev;
+  *end = limit_end > gap_end ? limit_end : gap_end;
+  return 1;
+}
 static int main_unlimited = 0;   /* (X203, Q6) the main thread's stack has no limit, and so no end that can be asked */
 static __thread int on_main_thread = 0;   /* (X203) set in the main thread when the runtime starts */
 static void note_own_stack(int main_thread) {   /* (X203) in the thread, when it starts: the main thread and every worker */
   pthread_attr_t a; void *addr; size_t size, g = 0;
+  if (main_thread) {   /* (X203b, F3) from the system's map: one read of it, as the C library's answer took */
+    struct rlimit lim; uintptr_t lo, end, top;
+    if (getrlimit(RLIMIT_STACK, &lim) == 0 && main_stack_bounds((uintptr_t)__builtin_frame_address(0), (uintptr_t)lim.rlim_cur, &lo, &end, &top)) {
+      own_lo = lo + STACK_GUARD; own_guard_lo = lo > STACK_GUARD ? lo - STACK_GUARD : 0; own_hi = top; own_end = end;
+      return;
+    }
+  }
   if (pthread_getattr_np(pthread_self(), &a) != 0) return;
   if (pthread_attr_getstack(&a, &addr, &size) == 0) {
     if (pthread_attr_getguardsize(&a, &g) != 0 || g == 0) g = STACK_GUARD;   /* (the main thread's: none named, the kernel's gap) */
@@ -67,9 +136,20 @@ static void note_own_stack(int main_thread) {   /* (X203) in the thread, when it
     /* the main thread's stack ends where its limit says, unless a mapping lies below that end closer than the kernel's
        gap: then it ends up to a gap above that mapping, which may be above the limit's end (the C library cuts the size
        at the mapping where the mapping lies above the limit's end).  Its guard is the gap on either side of that end. */
+    own_end = own_lo;   /* (X203b) a worker's stack ends at its guard; the main thread's (without the map) at the C library's end */
     if (main_thread) own_lo += g;
   }
   pthread_attr_destroy(&a);
+}
+/* (X203b) the program's end where the end of a stack cannot be unwound (the handler, room_check): the line, with the
+   task path where the user task or a constituent on the main thread ran (Report code, Q2), written as every path is */
+static void __attribute__((noreturn)) exhausted_end(int fiber) {   /* (nothing allocated: the handler may be the caller) */
+  char line[PA_PATH_CUT + 160]; line[0] = 0;
+  pa_append_cstr(line, sizeof line, fiber ? "pa68: error F-resource-exhaustion: the stack of a parallel constituent is exhausted"
+                                          : "pa68: error F-resource-exhaustion: the stack is exhausted");
+  if (on_main_thread && !pa_cur_task_now()) { pa_append_cstr(line, sizeof line, " in task "); pa_append_path(line, sizeof line, pa_task_path); }
+  pa_append_cstr(line, sizeof line, "\n");
+  pa68_sys_exit_now(71, (const uint8_t *)line, strlen(line));
 }
 extern int pa_x_vec_fault(void *address) __attribute__((weak));   /* (X172c) the layer of devices, where a program has it */
 static void stack_fault(int sig, siginfo_t *si, void *context) {
@@ -81,10 +161,18 @@ static void stack_fault(int sig, siginfo_t *si, void *context) {
   else if ((end = fiber_stack_end(at, sp)) >= 0) fiber = 1;
   else end = main_unlimited && on_main_thread && at + 4096 >= sp && at < sp + STACK_GUARD;
   if (end) {
-    static const char own[] = "pa68: error F-resource-exhaustion: the stack is exhausted\n";
-    static const char par[] = "pa68: error F-resource-exhaustion: the stack of a parallel constituent is exhausted\n";
-    if (fiber) pa68_sys_exit_now(71, (const uint8_t *)par, sizeof par - 1);
-    pa68_sys_exit_now(71, (const uint8_t *)own, sizeof own - 1);
+    int target = may_unwind((uintptr_t)((ucontext_t *)context)->uc_mcontext.gregs[REG_RIP]);
+    if (target) {   /* (X203b) the task's failure, or the input's: made at the landing */
+      stack_ended = fiber ? 2 : 1; stack_end_at = at; stack_end_top = fiber ? fiber_top_of(sp, NULL) : own_hi;
+      /* (F2) a call made in place that may wait (pa_x_block_begin) has parked the main thread, its roots published: given
+         back here, on the alternate stack, while those frames still stand (a collection that reads them ends first);
+         the thread holds none of the pool's locks (unwind_target) */
+      unpark_call();
+      /* (F1) the signal unblocked before the jump: the landing's first push may lie on the same page as the end */
+      sigset_t s; sigemptyset(&s); sigaddset(&s, SIGSEGV); pthread_sigmask(SIG_UNBLOCK, &s, NULL);
+      unwind_exhausted(target);
+    }
+    exhausted_end(fiber);
   }
   signal(sig, SIG_DFL);   /* not the stack: the instruction faults again, and the system ends the program */
 }
@@ -128,6 +216,9 @@ static __thread pa_task *pa_cur_task = NULL;   /* the task this worker runs, NUL
 static __thread jmp_buf pa_task_jb;             /* where the running task's failure unwinds to */
 static __thread int pa_worker = 0;              /* the worker number, 0 the main thread */
 static __thread pa_group *open_group = NULL;    /* the groups the running task has begun and not joined, the innermost first: it never unwinds over one (abandon_open) */
+static __thread int pool_locks = 0;              /* (X203b) mu held by this thread: the handler of a fault unwinds no task that holds it.  The queues'
+                                                    locks are held over a few lines of the pool's own and never over compiled code (nor is mu: tests/native/stackend_test.c holds it by a hook) */
+static pa_task *pa_cur_task_now(void) { return pa_cur_task; }
 
 /* ---- the pool ---- */
 static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;     /* whatever sleeps and wakes: no task is queued, taken or completed under it (X16) */
@@ -184,8 +275,10 @@ static pa_task main_task;                                  /* the user task's re
 extern void pa68_gc_multi(void);                           /* the allocator locks from now on (rt/sys/src/gc.rs) */
 void pa_x_fiber_mark(void);
 
-static void lock(void) { pthread_mutex_lock(&mu); }
-static void unlock(void) { pthread_mutex_unlock(&mu); }
+static void lock(void) { pthread_mutex_lock(&mu); pool_locks++; }
+static void unlock(void) { pool_locks--; pthread_mutex_unlock(&mu); }
+/* for tests alone (tests/native/stackend_test.c): f run with the pool's lock held, as no runtime path runs compiled code */
+void pa_x_test_with_pool_lock(void (*f)(void)) { lock(); f(); unlock(); }
 static pa_task *cur(void) { return pa_cur_task ? pa_cur_task : &main_task; }
 /* under mu: this worker is about to wait (or has stopped at a poll): its roots published, no longer active; and back */
 static void park_begin(void) {
@@ -337,7 +430,7 @@ static void look(void) {
   ack();
 }
 static void cancellation_point(void) { look(); if (stops(pa_cur_task)) { abandon_open(); longjmp(pa_task_jb, 2); } }   /* never in the user task: it is no child */
-void pa_x_cancel_poll(void) { cancellation_point(); }   /* the C backend's poll at loop heads (no collection there) */
+void pa_x_cancel_poll(void) { pa_x_poll_room(); cancellation_point(); }   /* the C backend's poll at loop heads (no collection there); (X203b) the room first */
 /* a call of a C function that may wait (NEST BLOCKING C, spec/foreign_interface.md 5.3; F6b): only the user task makes
    one (its routine is an unqualified PROC, which no deterministic body may call), on the main thread.  For the call
    the thread is no active worker: its roots are published as at a wait in the pool, so that a collection another
@@ -369,6 +462,18 @@ void pa_x_block_end(void) {
   if (!parked_for_call) return;
   parked_for_call = 0; lock(); park_end(); unlock();
 }
+/* (X203b, F2) the handler of a fault, before it unwinds the main thread (an input of a compiled session) out of compiled
+   code between pa_x_block_begin and the call: the park is given back as pa_x_block_end gives it back, while the frames
+   it published still stand; the thread holds none of the pool's locks there (unwind_target).  Not on another thread:
+   parked_for_call is the main thread's */
+static void unpark_call(void) {
+  if (!on_main_thread || !parked_for_call) return;
+  parked_for_call = 0; lock(); park_end(); unlock();
+}
+/* for tests alone (tests/native/stackend_test.c): the calling thread's true end of its own stack, where the last stack of
+   the thread ended, the room the runtime keeps; and the main thread's park for a call with the count of active workers */
+void pa_x_test_stack_facts(uintptr_t *end, uintptr_t *ended_at, uintptr_t *room) { *end = own_end; *ended_at = stack_end_at; *room = STACK_ROOM; }
+void pa_x_test_park(int *parked, int *act) { lock(); *parked = parked_for_call; *act = active; unlock(); }
 static int stop_world(void);
 int pa_x_stop_world(void) { cancellation_point(); return stop_world(); }
 int pa_x_stop_world_quiet(void) { return stop_world(); }   /* (X177f, F5) the same, no cancellation point (the layer's collections) */
@@ -410,9 +515,125 @@ static void raise_failure(pa_failure *f) {
   pa68_sys_exit(f->status);
 }
 void pa_x_raise_text(int status, const char *text) { raise_failure(new_failure(status, text, NULL)); }
-static pa_failure *with_note(const pa_failure *f, int64_t node) {   /* the outcome propagated through an AWAIT at node (5.11.3) */
-  char note[1024]; note[0] = 0; pa_append_cstr(note, sizeof note, pa_pos(node)); pa_append_cstr(note, sizeof note, ": note: propagated through AWAIT\n");
+/* the outcome propagated through an AWAIT at node (5.11.3).  (X203b) An outcome that passes the AWAIT it passed last (a
+   recursion through futures: the end of a stack passes up every level) counts it in that note, "(N times)", as the
+   reference interpreter does: the text grows by the places it passed, not by the levels */
+static pa_failure *with_note(const pa_failure *f, int64_t node) {
+  char note[1024]; note[0] = 0; pa_append_cstr(note, sizeof note, pa_pos(node)); pa_append_cstr(note, sizeof note, ": note: propagated through AWAIT");
+  size_t len = strlen(f->text), nl = strlen(note);
+  if (len >= 2 && f->text[len - 1] == '\n') {
+    const char *end = f->text + len - 1, *b = end;
+    while (b > f->text && b[-1] != '\n') b--;   /* the last line, [b, end) */
+    size_t ll = (size_t)(end - b);
+    long times = 0;
+    if (ll == nl && memcmp(b, note, nl) == 0) times = 1;
+    else if (ll > nl + 8 && memcmp(b, note, nl) == 0 && b[nl] == ' ' && b[nl + 1] == '(' && memcmp(end - 7, " times)", 7) == 0) {
+      times = 0; for (const char *c = b + nl + 2; c < end - 7; c++) { if (*c < '0' || *c > '9' || times > 100000000000L) { times = 0; break; } times = 10 * times + (*c - '0'); }
+    }
+    if (times > 0) {
+      char count[64]; count[0] = 0; pa_append_cstr(count, sizeof count, " ("); pa_append_int(count, sizeof count, times + 1); pa_append_cstr(count, sizeof count, " times)\n");
+      size_t keep = (size_t)(b - f->text), c = strlen(count);
+      pa_failure *g = (pa_failure *)malloc(sizeof *g); g->status = f->status; g->text = (char *)malloc(keep + nl + c + 1);
+      memcpy(g->text, f->text, keep); memcpy(g->text + keep, note, nl); memcpy(g->text + keep + nl, count, c + 1);
+      return g;
+    }
+  }
+  pa_append_cstr(note, sizeof note, "\n");
   return new_failure(f->status, f->text, note);
+}
+
+/* ---- (X203b, D115) the end of a stack as a failure ----
+   Where the program's compiled code lies: every native object registers its .text (an entry of its .init_array,
+   src/backend/amdsysv.a68; its cold parts in .text.unlikely are not registered: a stack that ends there is the
+   program's end, the safe side), and every C text of a program its object's .text likewise (a toplevel assembler
+   statement of src/backend/cgen.a68: a label at its beginning, one in its subsection 1 behind every function, an
+   entry of .init_array; no function moves for it).  Code of the runtime, of the C
+   library, of Rust and of foreign libraries lies outside: a fault there may hold anything.  The table only grows (a
+   session's objects are never unloaded), and the handler reads it without a lock. */
+#define CODE_RANGES 16384
+static uintptr_t code_lo[CODE_RANGES], code_hi[CODE_RANGES];
+static _Atomic int ncode = 0;
+static pthread_mutex_t code_mu = PTHREAD_MUTEX_INITIALIZER;
+void pa_x_code_ranges(const void *lo, const void *hi) {
+  pthread_mutex_lock(&code_mu);
+  int n = atomic_load(&ncode);
+  if (lo && (uintptr_t)hi > (uintptr_t)lo && n < CODE_RANGES) { code_lo[n] = (uintptr_t)lo; code_hi[n] = (uintptr_t)hi; n++; }
+  atomic_store(&ncode, n);
+  pthread_mutex_unlock(&code_mu);
+}
+static int in_code(uintptr_t pc) {
+  int n = atomic_load(&ncode);
+  for (int k = 0; k < n; k++) if (pc >= code_lo[k] && pc < code_hi[k]) return 1;
+  return 0;
+}
+static int input_running = 0;   /* a compiled session runs an input (run_entry, rt/c/pa68jit.c) */
+static _Atomic int64_t stacks_ended = 0;   /* tasks whose stack ended and became their failure, for the pool's report */
+void pa_x_input_running(int on) { input_running = on; }
+/* the handler's question: where the stack has ended, may it unwind to an entry?  Every condition is one a fault there
+   would break: code of the runtime or of a foreign library may hold a lock of the C library or Rust and leave a
+   structure half made; a lock of the pool would stay held; the units of a group begun and not joined write into the
+   frames that go (row 10 of the design); without a task or the session's input there is no entry but the program's */
+static int unwind_target(void) {   /* where the code holds nothing of the runtime (the handler's and the poll's) */
+  if (pool_locks != 0 || open_group != NULL) return 0;
+  if (pa_cur_task) return 1;
+  if (session && input_running && on_main_thread) return 2;
+  return 0;
+}
+static int may_unwind(uintptr_t pc) { return in_code(pc) ? unwind_target() : 0; }
+static void unwind_exhausted(int target) { if (target == 1) longjmp(pa_task_jb, 3); longjmp(pa_stop_jb, 3); }
+static int stack_in_use(uintptr_t sp, uintptr_t *end, uintptr_t *top, int *fiber) {   /* the thread's own stack, or a fiber's */
+  uintptr_t low = 0;
+  if (own_hi != 0 && sp >= own_guard_lo && sp < own_hi) { *end = own_end; *top = own_hi; *fiber = 0; return 1; }
+  if ((*top = fiber_top_of(sp, &low)) != 0) { *end = low + STACK_GUARD; *fiber = 1; return 1; }
+  return 0;
+}
+/* (X203b) the last STACK_ROOM of every stack are the runtime's.  Where compiled code enters the runtime at a poll
+   (pa_x_cancel_poll through C, pa_x_collect natively: the cancellation point, a collection), at an AWAIT, at the begin of
+   a group (pa_x_group_begin: its units run in place at the spawn and at the join) or at a parallel loop (pa_x_dpar_for:
+   the creator runs the first chunk), the runtime's own frames follow below: a collection, a task run in place on this
+   stack, and behind a task the landing, complete and the return through the AWAIT or the join.  Near the end of a stack
+   those would meet the end inside the runtime: the program's end where a task could fail, and a landing that faults
+   again (F1: a task begun within a few hundred bytes of the end).  So with less than STACK_ROOM left on the stack in use
+   (counted from its true end: own_end, a fiber's guard) the entry, which holds nothing yet, is that stack's end: the
+   task's failure or the input's (the same landing), and where nothing can be unwound the program's end with the
+   handler's line.  Through C a task polls at the entry of every routine it calls while a poll is pending, and one is
+   pending whenever a sibling's outcome has just been fixed (two units of a DPAR that recurse at once): without the room
+   the second unit's stack met its end in the cancellation point.  STACK_ROOM is the deepest path of the runtime's
+   below such an entry measured, with room to spare (doc/native.md, "Where a stack ends") */
+static void room_check(void) {
+  uintptr_t sp = (uintptr_t)__builtin_frame_address(0), end, top; int fiber;
+  if (!stack_in_use(sp, &end, &top, &fiber) || sp >= end + STACK_ROOM) return;
+  stack_ended = fiber ? 2 : 1; stack_end_at = sp; stack_end_top = top;
+  int target = unwind_target();
+  if (target) unwind_exhausted(target);
+  exhausted_end(fiber);
+}
+void pa_x_poll_room(void) { room_check(); }
+/* at the landing, on the stack again (SIGSEGV is unblocked by the handler before its jump): the dead part of the stack
+   that ended given back, from where it ended to a margin below the landing's frame, where the landing is on that stack
+   (Q5: 128 workers that each ran a task to its end would keep 32 GiB).  The floating-point state needs nothing: the
+   kernel hands a handler a clean one (the x87 stack empty, MXCSR its default), and the jump keeps it
+   (tests/native/stackend_test.c, fp-state) */
+static void stack_landing(void) {
+  uintptr_t here = (uintptr_t)__builtin_frame_address(0), page = 4096;
+  uintptr_t lo = (stack_end_at + page) & ~(page - 1), hi = (here > ((uintptr_t)64 << 10) ? here - ((uintptr_t)64 << 10) : 0) & ~(page - 1);
+  if (stack_end_at < here && here < stack_end_top && lo < hi) madvise((void *)lo, hi - lo, MADV_DONTNEED);
+}
+static pa_failure *stack_failure(void) {   /* the failure of the stack that ended, in the context it ended in */
+  pa_task_path_sync();
+  char text[PA_PATH_CUT + 128]; text[0] = 0;
+  pa_append_cstr(text, sizeof text, stack_ended == 2 ? "pa68: error F-resource-exhaustion: the stack of a parallel constituent is exhausted in task "
+                                                     : "pa68: error F-resource-exhaustion: the stack is exhausted in task ");
+  pa_append_path(text, sizeof text, pa_task_path); pa_append_cstr(text, sizeof text, "\n");
+  stack_ended = 0;
+  return new_failure(71, text, NULL);
+}
+static void calls_at_an_end(int status);
+void pa_x_input_exhausted(void) {   /* the session's landing (run_entry): the input fails as by any failure, the session goes on */
+  stack_landing();
+  pa_failure *f = stack_failure();
+  pa68_sys_flush(1); pa_write_cstr(2, f->text);
+  calls_at_an_end(f->status); pa_status = f->status; free_failure(f);
 }
 
 /* ---- task paths (8.8) ---- */
@@ -423,19 +644,17 @@ static char *path_of_future(int64_t node) {   /* the current path, /ASYNC@positi
   memcpy(p, pa_task_path, a); memcpy(p + a, seg, b + 1); return p;
 }
 static char *copy_path(void) { pa_task_path_sync(); char *p = (char *)malloc((size_t)pa_task_path_len + 1); memcpy(p, pa_task_path, (size_t)pa_task_path_len + 1); return p; }
-static void set_path(const char *path) {   /* the worker's path */
-  size_t a = strlen(path); if (a >= sizeof pa_task_path - 1) a = sizeof pa_task_path - 1;
+static void set_path(const char *path) {   /* the worker's path ((X203b) as far as one character beyond the cut: pa_path_add) */
+  size_t a = strlen(path); if (a > PA_PATH_CUT + 1) a = PA_PATH_CUT + 1;
   memcpy(pa_task_path, path, a); pa_task_path[a] = 0; pa_task_path_len = (int)a;
 }
 static void set_child_path(const pa_group *g, int64_t node) {   /* the worker's path up to the index: the group's path, /KIND@position[ */
   set_path(g->path);
-  pa_append_cstr(pa_task_path, sizeof pa_task_path, "/"); pa_append_cstr(pa_task_path, sizeof pa_task_path, g->kind); pa_append_cstr(pa_task_path, sizeof pa_task_path, "@");
-  pa_append_cstr(pa_task_path, sizeof pa_task_path, pa_pos(node)); pa_append_cstr(pa_task_path, sizeof pa_task_path, "[");
-  pa_task_path_len = (int)strlen(pa_task_path);
+  pa_path_add("/"); pa_path_add(g->kind); pa_path_add("@"); pa_path_add(pa_pos(node)); pa_path_add("[");
 }
 static void set_index(int base, int64_t index) {   /* the worker's path: index] after the base */
-  pa_task_path_len = base; pa_task_path[base] = 0;
-  pa_append_int(pa_task_path, sizeof pa_task_path, index); pa_append_cstr(pa_task_path, sizeof pa_task_path, "]"); pa_task_path_len = (int)strlen(pa_task_path);
+  char d[32]; d[0] = 0; pa_append_int(d, sizeof d, index); pa_append_cstr(d, sizeof d, "]");
+  pa_task_path_len = base; pa_task_path[base] = 0; pa_path_add(d);
 }
 
 /* ---- tasks ---- */
@@ -612,6 +831,7 @@ static void run_task(pa_task *t) {
     else { t->at = t->index; if (t->kind == 1) { set_child_path(t->group, t->node); set_index(pa_task_path_len, t->index); } else set_path(t->path); t->run(t); }
     break;
   case 1: failed = 1; if (t->kind >= 2) t->at = pa_task_index; break;   /* a failure outcome, recorded by raise_failure; a chunk fails at the iteration it was at */
+  case 3: stack_landing(); free_failure(t->failure); t->failure = stack_failure(); failed = 1; if (t->kind >= 2) t->at = pa_task_index; atomic_fetch_add(&stacks_ended, 1); break;   /* (X203b) its stack ended (stack_fault, room_check) */
   default: failed = 2; break;  /* cancelled at a poll: no outcome */
   }
   pa_cur_task = saved_task; pa_gc_frame_top = saved_frame; pa_ds_top = saved_ds;
@@ -1441,7 +1661,8 @@ __attribute__((destructor)) static void pool_report(void) {
   pa_append_cstr(line, sizeof line, ", stopped "); pa_append_int(line, sizeof line, atomic_load(&stopped));
   pa_append_cstr(line, sizeof line, "; collections asked for "); pa_append_int(line, sizeof line, atomic_load(&asked));
   pa_append_cstr(line, sizeof line, "; parts of futures' computations "); pa_append_int(line, sizeof line, atomic_load(&parts_sorted));
-  pa_append_cstr(line, sizeof line, "; chunks split "); pa_append_int(line, sizeof line, splits); pa_append_cstr(line, sizeof line, "\n");
+  pa_append_cstr(line, sizeof line, "; chunks split "); pa_append_int(line, sizeof line, splits);
+  pa_append_cstr(line, sizeof line, "; stacks ended in tasks "); pa_append_int(line, sizeof line, atomic_load(&stacks_ended)); pa_append_cstr(line, sizeof line, "\n");   /* (X203b) */
   pa68_sys_write(2, (const uint8_t *)line, strlen(line));
 }
 
@@ -1454,7 +1675,7 @@ static pa_group *new_group(const char *kind, int64_t node, int64_t n, int64_t nt
   g->inline_mode = nworkers == 1; g->refs = ntasks + 1; g->home = pa_worker;
   return g;
 }
-pa_group *pa_x_group_begin(const char *kind, int64_t node, int64_t n) { pa_group *g = new_group(kind, node, n, n); g->outer = open_group; open_group = g; return g; }
+pa_group *pa_x_group_begin(const char *kind, int64_t node, int64_t n) { room_check(); pa_group *g = new_group(kind, node, n, n); g->outer = open_group; open_group = g; return g; }   /* (X203b) the room first */
 static int outcome_fixed(pa_group *g) {   /* under mu: a child failed and every child before the least failing index has terminated (5.11.2) */
   int64_t failed = atomic_load(&g->failed);
   if (failed == 0) return 0;
@@ -1549,6 +1770,7 @@ static pa_task *chunk_task(pa_group *g, const pa_dpar_for_args *a, int kind, int
    worker, 2 s with 16 and 18 s with 128) */
 void pa_x_dpar_for(const pa_dpar_for_args *a) {
   if (a->count <= 0) return;
+  room_check();   /* (X203b) the creator runs the first chunk on this stack */
   pa_group *g = new_group("DPAR FOR", a->node, a->count, 1);
   g->task_first[0] = 1;
   pa_task *first = chunk_task(g, a, nworkers == 1 ? 2 : 3, 0, 1, a->count);
@@ -1605,6 +1827,7 @@ static int cycle_through_me(pa_task *f) {   /* under mu: the worker running f wa
 }
 void pa_x_await(pa_fut *f, int64_t node) {
   if (!f) return;   /* (X154) a future nobody gave a computation (SKIP, a generator) is completed (Foundation 2.13.6): the reader takes the undefined value */
+  room_check();   /* (X203b) the future may run in place on this stack */
   for (;;) {
     cancellation_point();   /* the awaiting task may have been cancelled while it waited: what it awaits is of no use to it */
     int32_t st = atomic_load_explicit((_Atomic int32_t *)&f->state, memory_order_acquire);
@@ -1666,6 +1889,11 @@ struct pa_par { int64_t n, done, node; pa_fiber *parent; pa_fiber **children; };
 #define FIBER_DS ((size_t)256 << 20)
 static pa_fiber root_fiber = { .state = FB_RUNNABLE, .path = "main" };
 static pa_fiber *cur_fiber = &root_fiber, *all_fibers = &root_fiber;
+static uintptr_t fiber_top_of(uintptr_t sp, uintptr_t *low) {   /* (X203b) the top of the fiber's stack sp lies in (and its low end), 0 none */
+  for (const pa_fiber *f = all_fibers; f; f = f->next)
+    if (f->stack != NULL && sp >= (uintptr_t)f->stack && sp < (uintptr_t)f->stack + f->stack_size) { if (low) *low = (uintptr_t)f->stack; return (uintptr_t)f->stack + f->stack_size; }
+  return 0;
+}
 static int fiber_stack_end(uintptr_t at, uintptr_t sp) {   /* (read in a signal handler: in the thread that runs the constituents, or in a helper thread, which is on the stack of a constituent that calls, F6b-2; X203: the fiber whose stack holds sp, guard included) */
   const pa_fiber *f = cur_fiber;
   if (f->stack != NULL && sp >= (uintptr_t)f->stack && sp < (uintptr_t)f->stack + f->stack_size) return at >= (uintptr_t)f->stack && at < (uintptr_t)f->stack + STACK_GUARD;
@@ -1851,7 +2079,7 @@ static void deadlock(void) {   /* no fiber can run: the halted DOWNs, in creatio
   int first = 1; int64_t node = 0;
   for (pa_fiber *f = all_fibers; f; f = f->next) if (f->state == FB_BLOCKED) {
     if (!first) pa_append_cstr(msg, sizeof msg, ", "); first = 0;
-    pa_append_cstr(msg, sizeof msg, f->path); pa_append_cstr(msg, sizeof msg, " at "); pa_append_cstr(msg, sizeof msg, pa_pos(f->sema_node));
+    pa_append_path(msg, sizeof msg, f->path); pa_append_cstr(msg, sizeof msg, " at "); pa_append_cstr(msg, sizeof msg, pa_pos(f->sema_node));
     if (f->clause && node == 0) { node = f->clause->node; set_path(f->clause->parent->path); }
   }
   pa_append_cstr(msg, sizeof msg, ")");
@@ -2039,6 +2267,7 @@ static pa_fiber *new_fiber(pa_par *c, int index, void (*routine)(pa_frame *), pa
   char head[600]; head[0] = 0; pa_append_cstr(head, sizeof head, "/PAR@"); pa_append_cstr(head, sizeof head, pa_pos(c->node));
   size_t a = strlen(cur_fiber->path), b = strlen(head), d = strlen(seg);
   f->path = (char *)malloc(a + b + d + 1); memcpy(f->path, cur_fiber->path, a); memcpy(f->path + a, head, b); memcpy(f->path + a + b, seg, d + 1);
+  if (a + b + d > PA_PATH_CUT + 1) f->path[PA_PATH_CUT + 1] = 0;   /* (X203b, F4) kept as the worker's path is */
   /* the initial stack: six callee-saved registers (r12 the record) and the trampoline as the return address */
   void **top = (void **)(f->stack + FIBER_STACK);
   top[-1] = (void *)pa_fiber_trampoline; top[-2] = NULL; top[-3] = NULL; top[-4] = (void *)f; top[-5] = NULL; top[-6] = NULL; top[-7] = NULL;

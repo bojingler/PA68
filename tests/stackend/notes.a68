@@ -1,0 +1,10 @@
+COMMENT notes - (X203b) a failure passes up a recursion through futures: the AWAIT it passes at every level is one note
+  with the count, "(4 times)", on every engine, so that the end of a stack, which passes up such recursions a hundred
+  thousand levels deep, gives a short text; the AWAIT of the program is a note of its own COMMENT
+BEGIN
+  PURE PROC down = (INT n) INT:
+    IF n = 5 THEN n OVER (n - 5) ELSE FUT INT f = ASYNC (down (n + 1)); AWAIT f + 1 FI;
+  FUT INT top = ASYNC (down (1));
+  print (("before", newline));
+  print ((whole (AWAIT top, 0), newline))
+END

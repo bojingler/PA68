@@ -403,26 +403,33 @@ DEF
     COMMENT (X188) a task keeps its own segment of its path (its kind and position), and the whole path is made where a
       message needs it, from the segments of its parents: made at every creation, a recursion through tasks held the
       paths of every level, each as long as the level is deep (sixteen gigabytes before 50 000 levels) COMMENT
+    INT path_cut = 2000;   # (X203b) the compiled engines' PA_PATH_CUT (rt/c/pa68rt.h): a longer path is written as its first so many characters and three dots #
     PROC task_path = (REF Task task) STRING:
       BEGIN INT len := 0; REF Task t := task;
             WHILE t ISNT REF Task (NIL) DO len +:= UPB path OF t - LWB path OF t + 1; t := parent OF t OD;
-            [1 : len] CHAR s; INT at := len; t := task;
+            INT keep = (len > path_cut | path_cut | len);
+            [1 : keep] CHAR s; INT at := len; t := task;
             WHILE t ISNT REF Task (NIL) DO
-              STRING p = path OF t; FOR q FROM UPB p BY -1 TO LWB p DO s[at] := p[q]; at -:= 1 OD; t := parent OF t
+              INT k = UPB path OF t - LWB path OF t + 1;
+              IF at - k >= keep THEN at -:= k   # the segment lies beyond the cut #
+              ELSE STRING p = path OF t; FOR q FROM UPB p BY -1 TO LWB p DO IF at <= keep THEN s[at] := p[q] FI; at -:= 1 OD
+              FI;
+              t := parent OF t
             OD;
-            s
+            (len > path_cut | s + "..." | s)
       END;
     PROC fail = (REF Task task, STRING class, INT node, STRING message) VOID:
       IF state OF task /= ts_failed THEN
-        failure OF task := HEAP Failure := (class, node, task_path (task), message, HEAP [1 : 0] INT);
+        failure OF task := HEAP Failure := (class, node, HEAP STRING := task_path (task), message, HEAP [1 : 0] INT);
         state OF task := ts_failed
       FI;
-    PROC report = (REF Failure f) VOID:
-      IF node OF f < 0 THEN   # (X188) the compiled engines' own line for the end of a stack: no position, no task #
-        err ("pa68: error F-" + hyphenated (class OF f) + ": " + message OF f + newline_char)
-      ELSE err (position (node OF f) + ": error F-" + hyphenated (class OF f) + ": " + message OF f + " in task " + path OF f + newline_char);
-           FOR q TO UPB trace OF f DO err (position ((trace OF f)[q]) + ": note: propagated through AWAIT" + newline_char) OD
-      FI;
+    PROC report = (REF Failure f) VOID:   # (X188, X203b) the end of a stack has no position: the compiled engines' pa68 in its place #
+      BEGIN err ((node OF f < 0 | "pa68" | position (node OF f)) + ": error F-" + hyphenated (class OF f) + ": " + message OF f + " in task " + path OF f + newline_char);
+            FOR q FROM 1 BY 2 TO UPB trace OF f - 1 DO   # (X203b) a place, and how often in a row the outcome passed it #
+              INT times = (trace OF f)[q + 1];
+              err (position ((trace OF f)[q]) + ": note: propagated through AWAIT" + (times = 1 | "" | " (" + whole (times, 0) + " times)") + newline_char)
+            OD
+      END;
     PROC status_of_class = (STRING class) INT: (class = "deadlock" | 72 |: class = "resource exhaustion" | 71 |: class = "implementation" | 70 | 1);
 
     COMMENT a bound or a subscript as an integer of the host.  Under the first compiler the host's integers have 32 bits
@@ -708,7 +715,7 @@ DEF
               FI
             OD;
             REF Task owner = ((first IS REF Task (NIL)) | root | parent OF first);
-            failure OF root := HEAP Failure := ("deadlock", clause_node OF owner, task_path (owner), "every constituent of the parallel clause is halted at DOWN (" + where + ")", HEAP [1 : 0] INT);
+            failure OF root := HEAP Failure := ("deadlock", clause_node OF owner, HEAP STRING := task_path (owner), "every constituent of the parallel clause is halted at DOWN (" + where + ")", HEAP [1 : 0] INT);
             state OF root := ts_failed
       END;
     COMMENT a jump has left the constituent f: the task that owns the target frame is the nearest one above f whose stack
@@ -2074,13 +2081,15 @@ DEF
           ELIF state OF fut = fs_value THEN set_reg (act, pc, copy_value (v OF result OF fut, current_env (act)))
           ELIF state OF fut = fs_failed THEN
             REF Failure f = failure OF fut;
-            IF node OF f < 0 THEN   # (X188) the end of a stack: no path, no notes; passed on as it is (copied at every AWAIT of a
-                                      recursion through futures, its trace and path took gigabytes) #
-              failure OF task := f; state OF task := ts_failed
-            ELSE
-              REF [] INT tr = HEAP [1 : UPB trace OF f + 1] INT; FOR q TO UPB trace OF f DO tr[q] := (trace OF f)[q] OD; tr[UPB tr] := node;
-              failure OF task := HEAP Failure := (class OF f, node OF f, path OF f, message OF f, tr); state OF task := ts_failed
-            FI
+            # (X203b, Q2) every failure is noted at every AWAIT, the end of a stack too: the path is shared, and an AWAIT
+              passed again in a row (a recursion through futures) counts in the last pair; so the outcome of a hundred
+              thousand levels stays small (X188 had passed the end of a stack on without notes for that) #
+            INT nt = UPB trace OF f;
+            BOOL again = (nt >= 2 | (trace OF f)[nt - 1] = node | FALSE);
+            REF [] INT tr = HEAP [1 : (again | nt | nt + 2)] INT;
+            FOR q TO nt DO tr[q] := (trace OF f)[q] OD;
+            IF again THEN tr[nt] := tr[nt] + 1 ELSE tr[nt + 1] := node; tr[nt + 2] := 1 FI;
+            failure OF task := HEAP Failure := (class OF f, node OF f, path OF f, message OF f, tr); state OF task := ts_failed
           ELSE fail (task, "implementation", node, "awaiting a running future")
           FI
         END

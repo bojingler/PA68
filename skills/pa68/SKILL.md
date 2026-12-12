@@ -114,7 +114,12 @@ on an older processor, which says so); 71 out of stack or memory (`F-resource-ex
 a parallel clause halted (`F-deadlock`). A warning (`warning W-...`) never changes the status.
 
 A compiled program has the stack its shell gives it (8 MiB by default): a recursion a million calls deep ends there
-with `the stack is exhausted`. Raise the limit before the run (`ulimit -s 1048576`); the tools ask for their own.
+with `the stack is exhausted`. Raise the limit before the run (`ulimit -s 1048576`); the tools ask for their own. In
+a task (a unit of a `DPAR`, an iteration of a `DPAR FOR`, a future; a worker's stack has 256 MiB) the end of its
+stack is that task's failure, `the stack is exhausted in task ...`: selected, propagated by `AWAIT` and dropped
+where nobody awaits the task, as any failure. The last 16 KiB of a stack are the runtime's. The program ends instead
+where the end comes inside the runtime or a C function deeper than the runtime keeps room for (natively 16 KiB below
+the routine that called it; through C anywhere inside it).
 
 A compiled program runs its parallel constructs on `PA68_WORKERS` threads, 1 unless the environment says otherwise.
 `PA68_GC=verbose` reports what the collector did at the end of a run, `PA68_GC=sites` what was allocated, by

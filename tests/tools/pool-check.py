@@ -24,12 +24,12 @@ PATHS = {"own": "run by their own worker", "idle": "run by an idle worker", "bel
          "whole": "loops run to their end by the worker that created them", "cut": "loops cut into chunks",
          "futidle": "futures started by an idle worker", "givenback": "runs given back", "dropped": "futures dropped",
          "stopped": "futures stopped", "asked": "collections asked for", "parts": "parts of futures' computations",
-         "split": "chunks split"}
+         "split": "chunks split", "ended": "stacks that ended in a task as its failure (X203b)"}
 # the counts behind the first part of the line, each read where the report has it
 COUNTS = {"givenback": re.compile(r"; runs given back (\d+)"),
           "dropped": re.compile(r"; futures nothing reached: dropped (\d+)"), "stopped": re.compile(r"; futures nothing reached: dropped \d+, stopped (\d+)"),
           "asked": re.compile(r"; collections asked for (\d+)"), "parts": re.compile(r"; parts of futures' computations (\d+)"),
-          "split": re.compile(r"; chunks split (\d+)")}
+          "split": re.compile(r"; chunks split (\d+)"), "ended": re.compile(r"; stacks ended in tasks (\d+)")}
 # "settled" is the other way round: no other worker may still be running a task when the program ends (cancelled work has stopped)
 
 def main():

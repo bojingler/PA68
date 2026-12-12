@@ -47,6 +47,10 @@ declaration for the inputs that follow (WP X6, `plan/x6_design.md`).
   always.
 - Diagnostics are reported with the unit `input k` and the input's own line and column; an input with
   diagnostics is dropped from the session, and the session continues.
+- An input whose stack ends fails as any input does, on both engines, and the session goes on (X203b; before, the
+  compiled engine ended the whole session). On the compiled engine the session ends instead where the end comes
+  inside the runtime or a C function more than 16 KiB below the routine that called it (`doc/native.md`, "Where a
+  stack ends in a task").
 - An input is accepted where it runs to its end. One whose elaboration fails, or that a `GOTO stop` or a `GOTO fin`
   ends (they end only their input, D70; a stop or a fin is no failure, and nothing is said), is dropped too, and the
   next input takes its number; what it did before it ended remains, as in any interactive system (X184). A value it

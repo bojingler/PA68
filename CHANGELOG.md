@@ -7,7 +7,17 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-11
 
-- **X202**: D80 across a module's boundary. A jump in a module's prelude over a declaration of the prelude is seen
+- **X203b**: an exhausted stack in a task is the task's failure (D115), where the runtime can unwind the task safely:
+  the instruction in the program's compiled code (every native object and every C text of a program registers its
+  code, no function moved), the pool's lock not held, no group begun and not joined; the last 16 KiB of a stack are
+  the runtime's (a poll, an `AWAIT`, a group or a loop entered with less is the end, counted on the main thread from
+  where its stack truly ends). The handler unblocks SIGSEGV and gives back a call's park before it jumps; the landing
+  gives the dead stack back; the failure is selected, propagated by `AWAIT` with its note and dropped unobserved as any
+  failure; an input of the compiled session whose stack ends fails and the session goes on. Elsewhere the program
+  ends, allocating nothing on the way. A task path is written cut at 2000 characters on every engine, and an `AWAIT`
+  passed again in a row is one note with its count. `tests/stackend`, `tests/repl/stack_input`, more cases of
+  `tests/native/stackend_test.c`.
+- **X202** `47df5b6`: D80 across a module's boundary. A jump in a module's prelude over a declaration of the prelude is seen
   wherever the declaration is applied outside the prelude: in a clause that accesses the module (directly, or through
   the module's routines, operators and modes, a module it publicizes or a module the clause invokes behind it, and a
   call in place of a routine onto C), in the module's postlude, in a later input of a session. The run fails there

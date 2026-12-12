@@ -1,0 +1,11 @@
+COMMENT lost_text - (X203b, F5) a future nobody awaits recurses, joining a string at every level, until its stack ends:
+  natively the end is met in the routine's own code (the probe at its entry), not in the runtime's helper that joins
+  the strings below it, so the future fails, nobody observes it, and the program ends with status 0 at any number of
+  workers, as on the reference interpreter and through C.  Compiled engines only: the loop is long COMMENT
+BEGIN
+  PURE PROC grow = (INT n, STRING t) INT: BEGIN STRING u = t[1 : 2] + "ab"; UPB u + grow (n + 1, u) END;
+  PURE PROC spin = (INT m) INT: BEGIN INT s := 0; FOR i TO m DO s := (s + i) MOD 1000003 OD; s END;
+  FUT INT lost = ASYNC (grow (1, "wxyz"));
+  INT s = spin (600000000);
+  print (("done ", whole (s, 0), newline))
+END

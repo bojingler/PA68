@@ -1,0 +1,27 @@
+COMMENT stress - (X203b, D115) for the collector's stress mode (PA68_GC=stress,poison: a collection at every
+  allocation, freed storage filled): sixteen futures nobody awaits recurse to the ends of their stacks while the
+  program works without allocating, then the program allocates, and at last a future it awaits at once recurses to its
+  end and the program fails with that future's failure.  A worker's frames above the task's entry are given up at the
+  landing (run_task restores the collector's chain, and the pages are given back): a collection behind it that read
+  them would read pages given back.  Where a stack ends while a collection is pending, the recursion may meet its end
+  inside the runtime's poll, and that ends the program (no unwinding from the runtime's code): so nothing here
+  allocates while a stack ends, the loop without allocation is long and the last future is awaited at once.
+  Compiled engines, at 1, 4 and 128 workers COMMENT
+BEGIN
+  PURE PROC down = (INT n) INT: down (n + 1) + 1;
+  [1 : 16] FUT INT lost;
+  FOR k TO 16 DO lost[k] := ASYNC (down (k)) OD;
+  INT s := 0;
+  FOR i TO 1200000000 DO s +:= i MOD 5 OD;
+  INT sum := s MOD 1000;
+  FOR i TO 1500 DO
+    STRING t = whole (i, 0);
+    [1 : 40] INT row; FOR j TO 40 DO row[j] := i + j OD;
+    sum +:= UPB t + row[40] MOD 7
+  OD;
+  print ((whole (sum, 0), newline));
+  print (("before", newline));
+  FUT INT last = ASYNC (down (1));
+  INT v = AWAIT last;
+  print ((whole (v, 0), newline))
+END

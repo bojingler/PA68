@@ -1,0 +1,10 @@
+COMMENT dpar_both - (X203b, D115) both units of a DPAR recurse without end: with several workers their stacks end at
+  about the same time, and the first failure fixed makes the other unit poll at every routine it enters through C (a
+  cancellation is owed), near the end of its stack; the poll's entry is then that stack's end (pa_x_poll_room), not a
+  fault inside the runtime, which would end the program.  The clause fails with the first unit's failure on every
+  engine and at any number of workers (Foundation 5.11.2) COMMENT
+BEGIN
+  PURE PROC down = (INT n) INT: down (n + 1) + 1;
+  STRUCT (INT a, b) r = DPAR (down (1), down (2));
+  print ((whole (a OF r, 0), newline))
+END

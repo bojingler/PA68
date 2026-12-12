@@ -445,12 +445,26 @@ static int pa_status_of_class(const char *cls) {
 static void pa_fail(const char *cls, int64_t node, const char *msg);
 static uint8_t *pa_bytes_of_string(pa_row1 s, size_t *n);
 static void pa_fail_string(const char *cls, int64_t node, pa_row1 msg) { size_t n; uint8_t *b = pa_bytes_of_string(msg, &n); pa_fail(cls, node, (const char *)b); }
+/* (X203b) a task path is written whole up to PA_PATH_CUT characters and a longer one as its first PA_PATH_CUT characters
+   and "..." on every engine (the reference interpreter's task_path in src/engine/interp.a68 cuts the same way); the
+   worker's path is kept as far as one character beyond the cut, so that it knows a longer one */
+#define PA_PATH_CUT 2000
+static inline void pa_path_add(const char *s) {   /* s behind the worker's path, as far as one character beyond the cut */
+  size_t have = (size_t)pa_task_path_len, k = strlen(s);
+  if (have > PA_PATH_CUT) return;
+  if (k > PA_PATH_CUT + 1 - have) k = PA_PATH_CUT + 1 - have;
+  memcpy(pa_task_path + have, s, k); pa_task_path[have + k] = 0; pa_task_path_len = (int)(have + k);
+}
+static void pa_append_path(char *buf, size_t cap, const char *path) {   /* a path as it is written, behind the text in buf */
+  size_t l = strlen(buf), k = strlen(path); int cut = k > PA_PATH_CUT;
+  if (cut) k = PA_PATH_CUT;
+  if (l + k + 3 < cap) { memcpy(buf + l, path, k); l += k; if (cut) { memcpy(buf + l, "...", 3); l += 3; } buf[l] = 0; }
+}
 /* the path's text is completed when it is read: a chunk of a DPAR FOR does not format an index at every iteration */
 static inline void pa_task_path_sync(void) {
   if (pa_task_index_base > 0) {
-    pa_task_path_len = pa_task_index_base; pa_task_path[pa_task_index_base] = 0;
-    pa_append_int(pa_task_path, sizeof pa_task_path, pa_task_index); pa_append_cstr(pa_task_path, sizeof pa_task_path, "]");
-    pa_task_path_len = (int)strlen(pa_task_path);
+    char d[32]; d[0] = 0; pa_append_int(d, sizeof d, pa_task_index); pa_append_cstr(d, sizeof d, "]");
+    pa_task_path_len = pa_task_index_base; pa_task_path[pa_task_index_base] = 0; pa_path_add(d);
   }
 }
 static void pa_fail(const char *cls, int64_t node, const char *msg) {
@@ -459,7 +473,7 @@ static void pa_fail(const char *cls, int64_t node, const char *msg) {
   pa_append_cstr(line, sizeof line, pa_pos(node)); pa_append_cstr(line, sizeof line, ": error F-");
   size_t l = strlen(line); for (const char *c = cls; *c && l < sizeof line - 2; c++) line[l++] = *c == ' ' ? '-' : *c; line[l] = 0;
   pa_append_cstr(line, sizeof line, ": "); pa_append_cstr(line, sizeof line, msg);
-  pa_append_cstr(line, sizeof line, " in task "); pa_append_cstr(line, sizeof line, pa_task_path); pa_append_cstr(line, sizeof line, "\n");
+  pa_append_cstr(line, sizeof line, " in task "); pa_append_path(line, sizeof line, pa_task_path); pa_append_cstr(line, sizeof line, "\n");
   pa_x_raise_text(pa_status_of_class(cls), line);   /* records the outcome in the current task, or ends the program (rt/c/pa68par.c) */
 }
 static inline void pa_check_nil(pa_ref r, int64_t node, const char *what) { if (r.p == NULL) pa_fail("nil dereference", node, what); }
@@ -491,7 +505,7 @@ static void pa_task_push(const char *kind, int64_t node, int64_t index) {
   char seg[256]; seg[0] = 0; pa_append_cstr(seg, sizeof seg, "/"); pa_append_cstr(seg, sizeof seg, kind); pa_append_cstr(seg, sizeof seg, "@"); pa_append_cstr(seg, sizeof seg, pa_pos(node));
   pa_task_path_sync();
   if (index > 0) { pa_append_cstr(seg, sizeof seg, "["); pa_append_int(seg, sizeof seg, index); pa_append_cstr(seg, sizeof seg, "]"); }
-  size_t k = strlen(seg); if ((size_t)pa_task_path_len + k < sizeof pa_task_path) { memcpy(pa_task_path + pa_task_path_len, seg, k + 1); pa_task_path_len += (int)k; }
+  pa_path_add(seg);   /* (X203b) as far as the cut */
 }
 static void pa_task_pop(int saved_len) { pa_task_path_len = saved_len; pa_task_path[saved_len] = 0; }
 

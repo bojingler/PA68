@@ -1,0 +1,2 @@
+pa68: error F-resource-exhaustion: the stack is exhausted in task main/ASYNC@future_awaited.a68:6:15
+future_awaited.a68:8:18: note: propagated through AWAIT

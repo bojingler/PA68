@@ -1,0 +1,7 @@
+> > before
+> pa68: error F-resource-exhaustion: the stack is exhausted in task main
+> after
+> > pa68: error F-resource-exhaustion: the stack is exhausted in task main/ASYNC@input 4:1:13
+input 5:1:16: note: propagated through AWAIT
+> still
+> 

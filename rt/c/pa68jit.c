@@ -84,7 +84,11 @@ static int64_t run_entry(void (*entry)(void), int last) {
   void *frame_top = pa_gc_frame_top; int path_len = pa_task_path_len;
   host_base = pa_ds_base; host_top = pa_ds_top; host_limit = pa_ds_limit; session_active = 1;
   pa_ds_base = sess_base; pa_ds_top = sess_top; pa_ds_limit = sess_limit;
-  if (setjmp(pa_stop_jb) == 0) entry(); else pa_x_session_reset(frame_top, path_len);
+  { extern void pa_x_input_running(int), pa_x_input_exhausted(void);   /* (X203b) an input whose stack ended fails as by any failure (rt/c/pa68par.c) */
+    pa_x_input_running(1);
+    int how = setjmp(pa_stop_jb);
+    if (how == 0) entry(); else { if (how == 3) pa_x_input_exhausted(); pa_x_session_reset(frame_top, path_len); }
+    pa_x_input_running(0); }
   if (pa_ds_top > sess_top) sess_top = pa_ds_top;   /* the modules' storage stays; a failed input's activations leak into it */
   pa_ds_base = host_base; pa_ds_top = host_top; pa_ds_limit = host_limit; session_active = 0;
   if (!last) { pa68_sys_flush(1); pa68_sys_flush(2); }

@@ -437,7 +437,15 @@ How the checks themselves behave (the rules a new check keeps, 2026-11-11):
   system's fault, a mapping just below the main thread's stack moves its end (`tests/native/stackend_test.c`); and
   the native text of three programs with frames, task frames and stack arguments of 2 MiB lowers the stack pointer
   by no more than 64 KiB at a step, larger areas page by page from the top down, and ends with the failure under 32
-  stack limits a quarter mebibyte apart (an unprobed frame ends with the system's fault under some of them). It
+  stack limits a quarter mebibyte apart (an unprobed frame ends with the system's fault under some of them). Where
+  the end of a stack in a task is the task's failure (X203b), the unit test recovers in every case that may unwind
+  and ends the program in every case that may not; it holds the runtime's room from both sides (a poll, an `AWAIT`,
+  a group, a loop just inside it is the end, a poll beyond it on the main thread is none), where the main thread's
+  stack truly ends (also with a mapping within the kernel's gap below it), the park of a call given back by its own
+  thread's landing and by no other, and that the program's end from the handler allocates nothing. The programs of
+  `tests/stackend` run under a stack of 128 MiB on the reference interpreter and on the compiled engines at 1, 4 and
+  128 workers (a recursion through `DPAR` clauses to its end, whose path is written cut, at one), one under the
+  collector's stress mode, with the pool's report asked whether a worker ran the lost future to its end. It
   tries the watcher on programs that
   hold memory (one over its limit with the memory held below a shell; one under it; three with the reserve 250 MiB
   short, of which the largest must go and the others stay; a tool whose program was ended must fail; a program

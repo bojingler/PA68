@@ -1,0 +1,7 @@
+PURE PROC down = (INT n) INT: down (n + 1) + 1
+print (("before", newline))
+print ((whole (down (1), 0), newline))
+print (("after", newline))
+FUT INT f = ASYNC (down (1))
+print ((whole (AWAIT f, 0), newline))
+print (("still", newline))

@@ -1,0 +1,11 @@
+COMMENT dpar_select - (X203b, D115) a DPAR whose first unit fails slowly with a division by zero and whose second
+  recurses without end: with several workers the second unit's stack ends first, and is its failure; the clause fails
+  with the first unit's failure all the same, the least failing index (Foundation 5.11.2: completion timing never
+  selects the diagnostic).  Before X203b the end of the stack ended the program.  Compiled engines only (the reference
+  interpreter runs the units in index order, and its loop takes half a minute) COMMENT
+BEGIN
+  PURE PROC down = (INT n) INT: down (n + 1) + 1;
+  PURE PROC slow = (INT n) INT: BEGIN INT s := 0; FOR i TO 300000000 DO s +:= i MOD 3 OD; s OVER (n - n) END;
+  STRUCT (INT a, b) r = DPAR (slow (1), down (1));
+  print ((whole (a OF r, 0), newline))
+END

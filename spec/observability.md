@@ -141,7 +141,8 @@ prog.a68:60:3: note: propagated through AWAIT
   `resource exhaustion`, `isolation` (§5.14), `assertion` (O-4.3), `implementation`.
   Blanks in a class name become hyphens in the code.
 * The position is the **origin position**; the task is the **origin task path** (O-3.2).
-* Each `AWAIT` of the **propagation trace** (§5.11.3) is one `note` in propagation order.
+* Each `AWAIT` of the **propagation trace** (§5.11.3) is one `note` in propagation order; an `AWAIT` that the
+  outcome passes again in a row (a recursion through futures) is one note with the count, `(N times)` (X203b).
 * The message is the implementation message; it is informative (§5.11.1).
 
 Two reports describe equivalent failure outcomes iff code, origin position and origin task
@@ -158,7 +159,9 @@ main[/construct@file:line:column[index]]...
 `construct` is `PAR`, `DPAR`, `DPAR FOR` or `ASYNC`; `index` is the constituent number
 (source order) for `PAR` and `DPAR`, the iteration ordinal for `DPAR FOR`, and is absent for
 `ASYNC` (the creation position identifies it). The path is the only task identity ever shown:
-worker numbers, thread identifiers and addresses are never part of a report.
+worker numbers, thread identifiers and addresses are never part of a report. A path longer than 2000 characters is
+written as its first 2000 characters followed by `...` (X203b), on every engine; what is compared is the written
+form.
 
 ### O-3.3 Program failure behaviour
 

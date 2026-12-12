@@ -266,10 +266,17 @@ One to three lines each, what is open and where its details are. What has been d
 
 ### Runtime and collector
 
-- The compiled session (`pa68i --native`) ends the whole session where an input exhausts its stack; the interpreting
-  one fails the input and goes on.
-- A future nobody awaits that recurses without end ends the program natively at four workers, not at one worker nor on
-  the reference interpreter.
+- Where the end of a task's stack comes inside the runtime or a foreign function (natively more than 16 KiB below
+  the routine that called it; through C anywhere: the probe of a routine's entry cost a recursion through C 3.5 %),
+  with a group begun and not joined, or on a helper thread, the program ends (X203b, `doc/native.md`).
+- A deep recursion through `DPAR` clauses or awaited futures at several workers can take minutes: the pool walks a
+  chain of task records as long as the recursion is deep at every spawn (`wake_for`, the parents; before X203b too),
+  at every join (`cancelled`, the parents, whose notes go stale at every outcome fixed) and at every look of a
+  worker running futures in place (`chain_to_give_up`, the runs below). Since X203b the end of such a recursion's
+  stack is a failure that comes up through every level, where it ended the program at once: of the review's
+  generated programs at four workers one run in three to eight took 30 to 240 s (0.5 s before). Notes on every task
+  a walk passed, and a count that moves only where a task is marked, took the joins' walk off (a nested clause:
+  eight runs of eight under a second) but not the looks' (an awaited future: one of eight still took four minutes).
 - A recursion without an end through `PAR` fills the memory on the native engine (24 GiB in 17 s: every constituent
   has a stack of its own), where the end of a stack should end it.
 - A complex division by zero fails on every engine also without the real check (`spec/manifest.md`: `ieee`

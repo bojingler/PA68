@@ -18,7 +18,10 @@ For every interpreter given (both stages):
   constituent), else the plain one; it does not depend on the names of the directories the program lies in (depth.a68
   in a directory named PAR@x, depth_par.a68 in one named DPAR@y).
 For the interpreting session given (pa68i): an input that recurses too deep fails, and the session goes on with the
-next input.  (The plain endless recursions are limits-check.py's, with the default.)"""
+next input.  (The plain endless recursions are limits-check.py's, with the default.)
+(X203b, Q2) The line names the task path ("in task main", "in task main/PAR@..." and deeper), and the AWAITs the
+failure passed are notes behind it, as for any failure: the judge takes the line by its beginning and the rest as
+notes."""
 import argparse, os, sys, tempfile
 import limited
 from limited import run_limited
@@ -59,7 +62,9 @@ def main():
         nonlocal bad, n
         n += 1
         errs = p.stderr.strip().splitlines()
-        ok = p.returncode == status and p.stdout == out and ((err_line is None and not errs) or (err_line is not None and errs == [err_line]))
+        ok = p.returncode == status and p.stdout == out and ((err_line is None and not errs) or
+                                                             (err_line is not None and errs != [] and errs[0].startswith(err_line + " in task main")
+                                                              and all(": note: propagated through AWAIT" in l for l in errs[1:])))
         if not ok:
             bad += 1
             print(f"CALL DEPTH FAIL {what}: status {p.returncode} (want {status}), out {p.stdout!r} (want {out!r}), err {errs[:3]!r}")

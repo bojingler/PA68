@@ -364,7 +364,7 @@ order only where it proves under Foundation §6.5 that the deviation is unobserv
 | `BIN` of a negative integral value (RR 10.2.3.8.l leaves it undefined) | none | yields the two's complement pattern of the width (not promised to Report programs) | — |
 | every live logical task blocked on semaphores with no pending transput, future or external event (Foundation §4.3) | runtime | program failure naming the blocked positions | `deadlock` |
 | zero step in `DPAR FOR` (Foundation §5.6) | runtime | failure of the deterministic body | `loop step` |
-| stack, heap, task, file or channel exhaustion (§10) | runtime, where practicable | controlled program failure | `resource exhaustion` |
+| stack, heap, task, file or channel exhaustion (§10) | runtime, where practicable | controlled failure: of the task whose stack ended, where the runtime can unwind it (D115), else of the program | `resource exhaustion` |
 | a false `assert` contract (observability companion O-4.3) | runtime, when the `assert` check is enabled | program failure | `assertion` |
 | internal inconsistency detected by the runtime | runtime | program failure | `implementation` |
 
@@ -523,6 +523,38 @@ end its limit gives it, or the gap of the system above a mapping that lies close
 fault anywhere else is the system's, also one just above a stack. Where the main thread's stack has no limit the
 test of before stays (a fault near the stack pointer). The native code touches a frame, a task's frame or stack
 arguments of more than 64 KiB page by page from the top down, so no frame steps over a guard of 1 MiB.
+
+As built (2026-12-11, X203b, D115): in a task the end of a stack is that task's failure (Foundation 5.11.1) where the
+runtime can unwind the task safely; selected (5.11.2), propagated by `AWAIT` and dropped where nobody observes the
+task (5.10, D114), as any failure; in a session an input whose stack ends fails and the session goes on. The user
+task of a program and a constituent of a `PAR` stay program failures (8.8). Where the runtime can unwind it differs
+by engine (8.7, "where practicable"):
+
+- The reference interpreter, at both stages: always; its end is its depth of calls (100 000 by default,
+  `PA68_CALL_DEPTH`), the same in every task.
+- The compiled engines (natively, through C, the interactive engine, the compiled session): where the end comes in
+  the program's compiled code, the pool's lock not held, no group begun and not joined; and at a poll, an `AWAIT`,
+  the begin of a group or a parallel loop entered with less than 16 KiB left (the runtime keeps that much for what
+  it does below such an entry). Natively every routine that is not bare reads its stack 16 KiB below its frame at
+  its entry, so a helper of the runtime it calls meets no end first; through C there is no such probe. The program
+  ends where the end comes inside the runtime or a foreign function beyond that, with the pool's lock held, with a
+  group begun and not joined, or on a helper thread. Of the review's shapes (four workers, ten runs an engine): a
+  future nobody awaits whose levels make a row, join a string, call `sin` through C, or begin a `DPAR`: dropped, the
+  program goes on, on every engine; an awaited unit of a `DPAR` with a row a level: the unit's failure on every
+  engine; a compiled session whose input's recursion makes a row a level: the input fails and the session goes on
+  (twenty of twenty).
+
+So the outcome of a program whose task exhausts its stack can differ between the reference interpreter and the
+compiled engines, and between the compiled engines, where the end comes inside the runtime on one and in compiled
+code on the other; where both make it the task's failure, the line is the same: the task path is written whole up to
+2000 characters and longer as its first 2000 characters and `...` on every engine, so a recursion through `DPAR`
+clauses names the same path wherever its stack ended (`tests/stackend/nested_end.a68`). The count of a note does not
+agree: an `AWAIT` that an outcome passes again in a row is one note with its count, `(N times)`, and through futures
+the count is the depth at which the stack ended. The notes are counted for every outcome, so the standard error of
+programs that never exhaust a stack changes too: a failure at the bottom of a recursion through 40 futures had 39
+notes, one a line, and has one line, `... propagated through AWAIT (39 times)`. And a failure that comes up a deep
+recursion through `DPAR` clauses or awaited futures at several workers, as the end of its stack now does, can take
+minutes on the compiled engines (the pool walks the chain at every level: ROADMAP).
 
 As built (2026-11-18). The bounds of a row are any integers, as the Report has them (RR 2.1.3.4.b, c): a dimension
 whose upper bound is less than its lower one has no elements, however far apart the two lie, and the row is made

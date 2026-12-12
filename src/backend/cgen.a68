@@ -1161,6 +1161,14 @@ DEF
 
     # ---- the unit header: the runtime ABI text, types, helpers ---- #
     IF NOT runtime_unit AND NOT linking THEN line ("#define PA_PROGRAM 1") FI;   # (M3: the runtime's state is the program's) #
+    # (X203b) the code of a program unit for the runtime's table of compiled code (pa_x_code_ranges in rt/c/pa68par.c, read
+      by the handler of a fault): its .text from a label at its beginning to one behind it, registered from the object's
+      .init_array; the runtime core's code is the runtime's #
+    IF NOT runtime_unit THEN
+      line (("__asm__(", REPR 34, ".pushsection .text; .Lpa_code_lo: ; .popsection; .pushsection .text, 1; .Lpa_code_hi: ; .Lpa_code_register: ",
+             "leaq .Lpa_code_lo(%rip), %rdi; leaq .Lpa_code_hi(%rip), %rsi; jmp pa_x_code_ranges@PLT; .popsection; ",
+             ".pushsection .init_array; .balign 8; .quad .Lpa_code_register; .popsection", REPR 34, ");"))
+    FI;
     line (("#define PA_CHECK_BOUNDS ", (bounds OF checks | "1" | "0")));
     line (("#define PA_CHECK_OVERFLOW ", (overflow OF checks | "1" | "0")));
     line (("#define PA_CHECK_REAL ", (real OF checks | "1" | "0")));

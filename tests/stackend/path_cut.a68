@@ -1,0 +1,7 @@
+COMMENT path_cut - (X203b) a task path longer than 2000 characters is written as its first 2000 characters and three
+  dots, on every engine: a division by zero at the bottom of 80 nested DPAR clauses (2300 characters or more) COMMENT
+BEGIN
+  INT zero = 0;
+  PURE PROC nest = (INT n) INT: IF n = 80 THEN n OVER zero ELSE [] INT v = DPAR (nest (n + 1), 1); v[1] + v[2] FI;
+  print ((whole (nest (1), 0), newline))
+END

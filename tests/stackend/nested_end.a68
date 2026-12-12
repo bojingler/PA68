@@ -1,0 +1,8 @@
+COMMENT nested_end - (X203b) a recursion through DPAR clauses without an end: the stack of some unit ends (on the
+  reference interpreter its depth of calls), that unit fails, and the failure passes up every clause; the path it names
+  is longer than 2000 characters and is written as its first 2000 and three dots, so every engine writes the same line
+  wherever its stack ended COMMENT
+BEGIN
+  PURE PROC nest = (INT n) INT: BEGIN [] INT v = DPAR (nest (n + 1), 1); v[1] + v[2] END;
+  print ((whole (nest (1), 0), newline))
+END

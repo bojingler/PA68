@@ -15,7 +15,8 @@ DEF
   PUB MODE Closure = STRUCT (INT routine, REF Frame env, INT scope);
   PUB MODE United = STRUCT (INT mode, REF Cell payload, INT era);   { era: the run whose mode table numbers the mode (INTERP, X128) }
   PUB MODE Future = STRUCT (INT state, REF Cell result, REF Failure failure, REF Task task, INT scope);
-  PUB MODE Failure = STRUCT (STRING class, INT node, STRING path, STRING message, REF [] INT trace);
+  PUB MODE Failure = STRUCT (STRING class, INT node, REF STRING path, STRING message, REF [] INT trace);   { (X203b) the path shared by
+    every AWAIT it passes; the trace in pairs: a place and how often in a row the outcome passed it }
   PUB MODE Frame = STRUCT (INT routine, REF Frame link, REF [] Value slots, INT env);
   PUB MODE Act = STRUCT (INT routine, REF Frame frame, INT pc, REF [] Value regs, REF [] INT envs, INT nenvs, INT caller_instr);
   { the module frames an interactive session keeps between inputs (X6); (X184) completed: the last run reached the program's

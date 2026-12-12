@@ -18,6 +18,18 @@ and, where the hard limit lets this run lift the stack's limit (not under the re
 8 GiB), main-recurse without a limit and with the address space limited (the test of before X203 stays there: the owner's
 Q6).  A case that cannot be set up where it runs fails the check, except that one, which is named as not tried.
 
+(X203b, D115) Where the end of a stack is a task's failure: the cases of the test that run compiled code (its functions
+in the section pa68code) and must recover, with the failure's line (the task path, the AWAIT's note) and status 71 left
+for the session's way of carrying on, and those that must end the program because unwinding is not safe there (code
+outside the program's, a lock of the pool held, a group begun and not joined, no task, a helper thread); a poll that
+compiled code makes near the end of a task's stack is that stack's end (poll-room, collect-room), on the main thread
+counted from where its stack truly ends (poll-band-main, poll-clear-main, main-end, near-end); an AWAIT or the begin of a
+group there is the end of the stack of the task that enters it, and the task it would run in place never begins
+(landing-room, landing-band, group-room, loop-room); a call that may wait, begun, is given back by the landing of its
+own thread and by no other (session-parked, parked-other);
+the program's end from the handler allocates nothing (end-alloc).  `give-back`
+also bounds what the stacks that ended leave resident (RESIDENT_KIB).
+
 A PROGRAM is a native executable of a test of tests/limits whose frames, task frames or stack arguments are larger than
 the guard below a stack (1 MiB), with its text beside it (PROGRAM.s, as pa68nc leaves it).  Its text must lower the
 stack pointer by no more than the margin of the native emitter (64 KiB) at a step, and every larger area must be taken
@@ -74,6 +86,52 @@ CASES = [("main-recurse", 1, "own"), ("main-near", 1, "own"), ("main-above", 1, 
          ("worker-recurse", 4, "own"), ("worker-touch", 4, "fault"), ("inplace-recurse", 1, "own"),
          ("fiber-recurse", 1, "par"), ("fiber-touch", 1, "fault")]
 
+# (X203b) case: (workers, status, what the standard output holds, what the standard error holds, what it must not hold)
+PATH_LINE = OWN + " in task "
+NOTE = "h:2: note: propagated through AWAIT"
+RESIDENT_KIB = 65536
+UNWOUND = [
+    ("task-inplace", 1, 0, ["recovered 71"], [PATH_LINE + "main/ASYNC@h:1\n", NOTE], []),
+    ("task-worker", 4, 0, ["recovered 71 on a worker yes"], [PATH_LINE + "main/ASYNC@h:1\n", NOTE], []),
+    ("task-twice", 1, 0, ["recovered 71\nrecovered 71\n"], [PATH_LINE + "main/ASYNC@h:1\n"], []),
+    ("worker-twice", 2, 0, ["recovered 71\nrecovered 71\nby one worker yes"], [PATH_LINE + "main/ASYNC@h:1\n"], []),
+    ("fp-state", 1, 0, ["recovered 71\nfp state clean"], [PATH_LINE + "main/ASYNC@h:1\n"], []),
+    ("fiber-task", 1, 0, ["recovered 71"], [PAR + " in task main/PAR@h:3[2]/ASYNC@h:1\n", NOTE], []),
+    ("session-input", 1, 0, ["recovered 71\nthe next input 42"], [PATH_LINE + "main\n"], []),
+    ("poll-room", 2, 0, ["recovered 71 on a worker yes"], [PATH_LINE + "main/ASYNC@h:1\n", NOTE], ["the poll returned"]),
+    ("collect-room", 2, 0, ["recovered 71 on a worker yes"], [PATH_LINE + "main/ASYNC@h:1\n", NOTE], ["the poll returned"]),
+    ("poll-band-main", 1, 0, ["recovered 71"], [PATH_LINE + "main/ASYNC@h:1\n", NOTE], ["the poll returned"]),
+    ("poll-clear-main", 1, 0, ["the poll returned\nno failure"], [], ["recovered", "exhausted"]),
+    ("main-end", 1, 0, ["recovered 71\nthe end where the map says yes"], [PATH_LINE + "main\n"], []),
+    ("near-end", 1, 0, ["recovered 71\nthe end where the map says yes"], [PATH_LINE + "main\n"], []),
+    ("landing-room", 1, 0, ["recovered 71"], [PATH_LINE + "main\n"], ["ASYNC", "no end"]),
+    ("landing-band", 1, 0, ["recovered 71"], [PATH_LINE + "main\n"], ["ASYNC", "no end"]),
+    ("group-room", 1, 0, ["recovered 71"], [PATH_LINE + "main\n"], ["DPAR", "no end"]),
+    ("loop-room", 1, 0, ["recovered 71"], [PATH_LINE + "main\n"], ["DPAR", "no end"]),
+    ("session-parked", 2, 0, ["recovered 71\nparked 0, active as before"], [PATH_LINE + "main\n"], []),
+    ("parked-other", 2, 0, ["recovered 71\nparked during the call 1"], [PATH_LINE + "main/ASYNC@h:1\n"], []),
+    ("give-back", 4, 0, ["recovered 16 of 16"], [PATH_LINE + "main/ASYNC@h:1\n"], []),
+    ("in-runtime", 1, 71, [], [OWN + "\n"], ["recovered", " in task"]),
+    ("in-runtime-worker", 4, 71, [], [OWN + "\n"], ["recovered", " in task"]),
+    ("end-alloc", 4, 71, [], [OWN + "\n"], ["recovered", " in task", "allocated at the end"]),
+    ("with-lock", 1, 71, [], [OWN + "\n"], ["recovered", " in task"]),
+    ("open-group", 1, 71, [], [OWN + "\n"], ["recovered", " in task"]),
+    ("user-task", 1, 71, [], [PATH_LINE + "main\n"], ["recovered"]),
+    ("user-room", 1, 71, [], [PATH_LINE + "main\n"], ["recovered", "ASYNC", "no end"]),
+    ("session-between", 1, 71, [], [PATH_LINE + "main\n"], ["recovered"]),
+    ("helper", 1, 71, [], [PAR + "\n"], ["recovered", " in task"]),
+]
+def judge_unwound(p, status, outs, errs, nots):
+    out, err = p.stdout, p.stderr
+    if p.returncode != status: return f"status {p.returncode}, not {status}: {(err.strip().splitlines() or [''])[-1][:160]}"
+    for o in outs:
+        if o not in out: return f"the standard output lacks {o!r}: {out[-200:]!r}"
+    for e in errs:
+        if e not in err: return f"the standard error lacks {e!r}: {err[-300:]!r}"
+    for n in nots:
+        if n in out or n in err: return f"{n!r} where it must not be: {(out + err)[-300:]!r}"
+    return None
+
 def judge(p, expect):
     err = p.stderr
     if p.returncode == 3: return "not tried: " + (p.stdout.strip() or "?")
@@ -104,6 +162,14 @@ def main():
         why = judge(p, expect)
         if why: bad += 1; print(f"STACKEND FAIL {case} ({workers} workers): {why}")
         else: print(f"stackend: {case} ({workers} workers): {'the system' + chr(39) + 's fault' if expect == 'fault' else 'the failure resource exhaustion'}")
+    for case, workers, status, outs, errs, nots in UNWOUND:   # (X203b)
+        p = run_limited([a.exe, case], a.timeout, preexec_fn=limits(STACK), env=dict(os.environ, PA68_WORKERS=str(workers)))
+        why = judge_unwound(p, status, outs, errs, nots)
+        if not why and case == "give-back":
+            m = re.search(r"resident (\d+) KiB", p.stdout)
+            if not m or int(m.group(1)) > RESIDENT_KIB: why = f"the stacks that ended are not given back: {m.group(0) if m else 'no resident set'} (at most {RESIDENT_KIB} KiB)"
+        if why: bad += 1; print(f"STACKEND FAIL {case} ({workers} workers): {why}")
+        else: print(f"stackend: {case} ({workers} workers): " + ("recovered, the failure of the task" if status == 0 else "the program ends: no unwinding there"))
     if resource.getrlimit(resource.RLIMIT_STACK)[1] == resource.RLIM_INFINITY:
         p = run_limited([a.exe, "main-recurse"], a.timeout, preexec_fn=limits(resource.RLIM_INFINITY, 4 << 30), env=dict(os.environ, PA68_WORKERS="1"))
         why = judge(p, "own")

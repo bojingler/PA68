@@ -19,8 +19,9 @@ names, and for no other word.
 Every routine of the text is one of three: a routine without a body (its name before a jump to the common failure:
 nothing needs it), a routine whose frame is static storage (`leaq pa_gN(%rip), %r12` before anything moves the
 stack pointer), or a routine whose first move of the stack pointer behind its pushes is `subq $N, %rsp`, with
-`movq %rsp, %r12` and the clearing of %xmm15 behind it at once.  A routine that is none of the three is a
-failure: the tool does not pass over what it cannot read.
+`movq %rsp, %r12` and the clearing of %xmm15 behind it at once (X203b: in a routine that is not bare the probe
+between the two, `testb $0, -16384(%rsp)`, which a bare routine has not; either way round is a failure).  A routine
+that is none of the three is a failure: the tool does not pass over what it cannot read.
 
 The rule is written out here a second time: from the frame map the tool works out the stores a prologue must
 have, in their order, and compares them with the stores it reads.  It fails where a word that the rule names is
@@ -122,8 +123,10 @@ def clearing(body):
     if not lies or not re.match(r"\s+subq \$(\d+), %rsp$", code[lies[0]]): return None, None, [], "its frame is not taken by subq $N, %rsp (nor is it static storage)"
     k = lies[0]; size = int(re.match(r"\s+subq \$(\d+), %rsp$", code[k]).group(1))
     if k + 1 >= len(code) or not re.match(r"\s+movq %rsp, %r12$", code[k + 1]): return None, size, [], "movq %rsp, %r12 does not stand behind the taking of its frame at once"
+    probe = k + 2 < len(code) and re.match(r"\s+testb \$0, -16384\(%rsp\)$", code[k + 2]) is not None   # (X203b, the probe)
+    if probe: k += 1
     if k + 2 >= len(code) or not re.match(r"\s+(pxor %xmm15, %xmm15|vpxor %xmm15, %xmm15, %xmm15)$", code[k + 2]): return None, size, [], "%xmm15 is not cleared behind the taking of its frame at once (pxor %xmm15, %xmm15)"
-    k += 3; stores = []
+    k += 3; stores = [("probe", 0, "probe")] if probe else []
     while k < len(code):
         m = re.match(r"\s+%s %%xmm15, (\d+)\(%%r12\)$" % STORE, code[k])
         if m: stores.append((int(m.group(1)), 1, "out")); k += 1; continue
@@ -154,6 +157,7 @@ def check(path, show, counts):
         if kind == "static": continue
         counts["routines"] += 1
         if bad: faults.append("%s: %s: the tool cannot read what it clears" % (label, bad)); continue
+        probed = bool(stores) and stores[0][2] == "probe"; stores = [e for e in stores if e[2] != "probe"]   # (X203b)
         if size % 16: faults.append("%s: a frame of %d bytes, no multiple of sixteen" % (label, size)); continue
         wrong = None
         for off, n, how in stores:
@@ -166,6 +170,7 @@ def check(path, show, counts):
         if len(scratch) != 1: faults.append("%s: its frame map has %d scratch areas" % (label, len(scratch))); continue
         temp = scratch[0][0]; bare = not any(re.search(r"pa_\w*?map%d\(%%rip\)" % r, l) for l in body)
         half = set()                       # (the eight-byte halves of the value area in which a value lies that the map names)
+        if probed == bare: faults.append("%s: %s" % (label, "a bare routine reads its stack below its frame (the probe of X203b)" if bare else "no probe of its stack behind the taking of its frame (X203b: every routine that is not bare has one)"))
         if bare: counts["bare"] += 1; end = temp
         else:
             end = temp + 8 * SCRATCH_WORDS

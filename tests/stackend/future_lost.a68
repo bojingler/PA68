@@ -1,0 +1,13 @@
+COMMENT future_lost - (X203b, D115) a future nobody awaits recurses without end beside a program that works and ends:
+  the end of its stack is its failure, kept and never reported (Foundation 5.10, D114), so the program ends with status
+  0 at any number of workers.  With one worker the future never runs; with more an idle worker runs it to its end
+  long before the program's loop is done (tests/tools/pool-check.py asks the pool's report for that: stacks ended in
+  tasks).  Compiled engines only: the loop is too long for the reference interpreter, which has its own tests of a
+  failure nobody observes COMMENT
+BEGIN
+  PURE PROC down = (INT n) INT: down (n + 1) + 1;
+  FUT INT f = ASYNC (down (1));
+  INT s := 0;
+  FOR i TO 300000000 DO s +:= i MOD 7 OD;
+  print (("done ", whole (s, 0), newline))
+END

@@ -933,7 +933,7 @@ print-checks:
 # ---- the house style (decision D30): every source but the lexer's regime tests is in the form pa68restyle writes ----
 STYLED_SOURCES := $(wildcard src/*/*.a68 rt/prelude/transput.a68 rt/prelude/formats.a68 rt/prelude/binary.a68 rt/prelude/platform.a68 rt/prelude/modules.a68 rt/prelude/ga68compat.a68 rt/prelude/jit_pa68.a68 rt/core/*.a68 rt/lib/*.a68 tests/lib/*.a68 tests/lib/compiled/*.a68 tests/mod/*.a68 tests/mod/inc/*.a68 tests/mod/inc/*.a68.md tests/core/*.a68 tests/fp/*.a68 tests/opt/*.a68 tests/tune/*.a68 \
                   tests/boot/*.a68 tests/boot/*.a68.md tests/syntax/*.a68 tests/modes/*.a68 tests/ident/*.a68 tests/coerce/*.a68 tests/scope/*.a68 \
-                  tests/effects/*.a68 tests/ir/*.a68 tests/ir/listing/*.a68 tests/ir/listing/*.a68.md tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68 tests/c/*.a68 tests/limits/*.a68 \
+                  tests/effects/*.a68 tests/ir/*.a68 tests/ir/listing/*.a68 tests/ir/listing/*.a68.md tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68 tests/c/*.a68 tests/limits/*.a68 tests/stackend/*.a68 \
                   tests/sep/*/*.a68 tests/septime/*/*.a68 tests/vec/*.a68 tests/vec/mod/*.a68 tests/vec/devices/*.a68 tests/vec/offer/*.a68)
 check-style: $(S0)/pa68restyle
 > $(S0)/pa68restyle --modes tools/restyle-modes.txt --check $(STYLED_SOURCES)
@@ -1103,6 +1103,9 @@ check-install: stage0 runtime $(addprefix $(S1)/,$(SHIPPED_S1))
 # (X194) how the bootstrap stage decides it over bytes (wholefile.c), every block of the C library filled
 > rm -rf $(S0)/library_test.d && mkdir -p $(S0)/library_test.d && $(CC) $(PA68_CFLAGS) tests/native/library_test.c $(S0)/wholefile.o -o $(S0)/library_test && $(S0)/library_test $(S0)/library_test.d
 STACKEND_PROGRAMS = recursion_frame recursion_frame_args recursion_frame_thunk
+STACKEND_ALL = tests/stackend/future_awaited.a68 tests/stackend/dpar_for.a68 tests/stackend/notes.a68 tests/stackend/dpar_both.a68 tests/stackend/path_cut.a68
+STACKEND_COMPILED = tests/stackend/future_lost.a68 tests/stackend/dpar_select.a68 tests/stackend/lost_text.a68
+STACKEND_ONE = tests/stackend/nested_end.a68
 check-limits: stage0 runtime $(addprefix $(S1)/,$(SHIPPED_S1))
 > python3 tests/tools/limited.py --self-test
 # (X137) the matrix ends a step with its whole group at its limit (the nightly once left a checker running)
@@ -1123,6 +1126,22 @@ check-limits: stage0 runtime $(addprefix $(S1)/,$(SHIPPED_S1))
 > $(CC) $(PA68_CFLAGS) -I rt/c tests/native/stackend_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/stackend_test
 > mkdir -p $(RT)/stackend && for p in $(STACKEND_PROGRAMS); do $(S0)/pa68nc --standard rt/prelude/standard.a68 tests/limits/$$p.a68 -o $(RT)/stackend/$$p || exit 1; done
 > python3 tests/tools/stackend-check.py $(RT)/stackend_test $(foreach p,$(STACKEND_PROGRAMS),--native $(RT)/stackend/$(p))
+# (X203b, D115) the end of a stack in a task is the task's failure: the programs of tests/stackend under a stack of
+# 128 MiB (a soft limit, and PA68_STACK_KB for the tools: the main thread's recursions end there) on the reference
+# interpreter (those whose loops are short) and on the compiled engines at 1, 4 and 128 workers; the recursion through
+# DPAR clauses to the end (nested_end) at one worker only (at four a deep recursion through DPAR clauses takes minutes:
+# ROADMAP); stress.a68 under the collector's stress mode; and the pool's report asks that an idle worker ran the lost
+# future to the end of its stack
+> ulimit -S -s 131072; PA68_STACK_KB=131072 python3 tests/tools/run-check.py --engine $(S0)/pa68run --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" \
+>   --own $(STACKEND_ALL) $(STACKEND_ONE) --jobs 4 --timeout 600
+> ulimit -S -s 131072; for e in pa68crun pa68nrun pa68jrun; do PA68_WORKERS=1 PA68_STACK_KB=131072 python3 tests/tools/run-check.py \
+>   --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" --own $(STACKEND_ONE) --jobs 1 --timeout 600 || exit 1; done
+> ulimit -S -s 131072; for w in 1 4 128; do for e in pa68crun pa68nrun pa68jrun; do echo "== $$e, PA68_WORKERS=$$w"; PA68_WORKERS=$$w PA68_STACK_KB=131072 python3 tests/tools/run-check.py \
+>   --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" --own $(STACKEND_ALL) $(STACKEND_COMPILED) --jobs 5 --timeout 600 || exit 1; done; done
+> ulimit -S -s 131072; for w in 1 4 128; do for e in pa68crun pa68nrun; do echo "== $$e, PA68_WORKERS=$$w, PA68_GC=stress,poison"; PA68_GC=stress,poison PA68_WORKERS=$$w PA68_STACK_KB=131072 \
+>   python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" --own tests/stackend/stress.a68 --jobs 1 --timeout 600 || exit 1; done; done
+> ulimit -S -s 131072; for w in 4 128; do for e in pa68crun pa68nrun; do PA68_STACK_KB=131072 python3 tests/tools/pool-check.py --engine $(S0)/$$e --flags "--standard rt/prelude/standard.a68" \
+>   --workers $$w --need ended tests/stackend/future_lost.a68 || exit 1; done; done
 > python3 tests/tools/limits-check.py --engine e1="$(S0)/pa68run --standard rt/prelude/standard.a68" --engine e2="$(S0)/pa68crun --standard rt/prelude/standard.a68" \
 >   --engine e3="$(S0)/pa68nrun --standard rt/prelude/standard.a68" --engine e3opt="$(S0)/pa68nrun --opt --standard rt/prelude/standard.a68" \
 >   --engine e4="$(S0)/pa68jrun --standard rt/prelude/standard.a68" --watch tests/limits/allocation.a68 --watch-gib 2 \

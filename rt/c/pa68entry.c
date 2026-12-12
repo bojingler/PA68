@@ -57,6 +57,8 @@ void pa_x_append_cstr(char *buf, size_t cap, const char *s) { pa_append_cstr(buf
 void pa_x_append_int(char *buf, size_t cap, int64_t v) { pa_append_int(buf, cap, v); }
 int pa_x_status_of_class(const char *cls) { return pa_status_of_class(cls); }
 void pa_x_fail_string(const char *cls, int64_t node, pa_row1 msg) { pa_fail_string(cls, node, msg); }
+void pa_x_path_add(const char *s) { pa_path_add(s); }
+void pa_x_append_path(char *buf, size_t cap, const char *path) { pa_append_path(buf, cap, path); }
 void pa_x_task_path_sync(void) { pa_task_path_sync(); }
 void pa_x_fail(const char *cls, int64_t node, const char *msg) { pa_fail(cls, node, msg); }
 void pa_x_check_nil(pa_ref r, int64_t node, const char *what) { pa_check_nil(r, node, what); }

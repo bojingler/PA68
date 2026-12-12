@@ -804,6 +804,53 @@ build, seven rounds with the builds in turn, the median; `plan/scratch/x203/cost
 clears whole, the declaration's slot. Where the value is written (3.9 microseconds a call at one worker) the
 difference is +0.6 % and +2.3 %, within the spread of the runs.
 
+### Where a stack ends in a task (X203b)
+
+Every native object says where its code lies, for the handler of a fault (`may_unwind` in `rt/c/pa68par.c`): a label
+`.Lpa_code_lo` at the beginning of its `.text`, written before the routines, one `.Lpa_code_hi` behind everything else
+(the read-only data come last, so nothing of `.text` follows), and an entry of `.init_array` that calls
+`pa_x_code_ranges` with the two, when the program starts or when a session loads the object. A C text of a program
+(not of the runtime core) does the same in one toplevel assembler statement, which the C compiler writes before every
+function: `.Lpa_code_lo` at the beginning of the object's `.text`, `.Lpa_code_hi` and the routine that registers in
+its subsection 1, which the assembler lays behind every function of the object. No function of the program moves for
+it: the first form of X203b put the functions into a section of their own, and a recursion through C was 12 %
+slower by their placement alone (fib(38): 141 ms for 126; the machine code the same). The cold parts in
+`.text.unlikely` and a C program's `main` in `.text.startup` are not registered: a stack that ends there ends the
+program.
+
+The last 16 KiB of every stack are the runtime's (`STACK_ROOM`): a poll, an `AWAIT`, the begin of a group or a
+parallel loop entered with less left is the end of that stack (`room_check`; `doc/cabi.md`, "Storage"). The deepest
+paths of the runtime below such an entry, measured by a copy of the runtime that paints the stack below the entry
+and reads how far the pattern was written over (the programs of `tests/run`, `tests/gc` and `tests/stackend` with
+the review's sixty generated programs and its reproductions; natively under the collector's stress mode at 1 and 4
+workers, natively and through C at 4 and 128 workers, through C at 1): a collection below `pa_x_collect` 2.4 KiB,
+the cancellation point below `pa_x_cancel_poll` 0.5 KiB, a task's landing below `run_task`'s frame (the failure
+made, `complete`, the return) 5.1 KiB, a task's ordinary completion 3.2 KiB, from an `AWAIT`, the begin of a group
+or a parallel loop down to the `run_task` of a task they run in place 0.15 KiB, the raise of an awaited failure
+(`with_note`, `raise_failure`) 1.5 KiB. The room is three times the deepest. Its price: a program that enters a
+poll, an `AWAIT`, a group or a loop with less than 16 KiB left fails there with the end of the stack (a task, its
+failure; the user task of a program, the program's end), also where the runtime's path would have fitted; that is a
+five-hundredth of a shell's 8 MiB stack. On the main thread the room is counted from where its stack truly ends,
+which the runtime reads from the system's map of the process when it starts (the band of X203 around the end, a
+mebibyte on either side, is where a fault counts as the end, not what is left: the first form counted the room from
+the band's top, a mebibyte and a quarter above the end).
+
+Natively every routine that is not bare reads its stack 16 KiB below its frame behind its prologue (`testb $0,
+-16384(%rsp)`), so the end of a stack is met there, in the routine's own code, before a helper of the runtime the
+routine calls (an allocation, a string joined, a C function, all less deep than that) can meet it below the
+routine's frame, where nothing can be unwound. Without it a future nobody awaits whose levels joined strings ended
+the program natively in ten runs of ten (the reference interpreter and the C path drop its failure, the program goes
+on), an awaited unit of a `DPAR` with a row a level ended it in two of ten, and a compiled session whose input's
+recursion made a row at every level ended the whole session in twenty of twenty; with it all three go as on the
+reference interpreter. Timed by rounds against main (nine rounds, the least of three runs a round, the median of the
+ratios; fib(32), a loop of calls, an allocation loop, 200 starts of a program of one line; one and four workers,
+with and without `--opt`) X203b with the probe is within the spread of main on every row (fib 0.976 to 1.000, the
+calls 0.987 to 0.999, the allocations 1.004 to 1.012 where X203b without the probe has 1.000 to 1.017; the starts
+0.968 to 1.016, with a spread of a tenth either way). Through C the same probe (the instruction as assembler text
+where a routine's poll stands) cost fib(38) 3.5 % (117.0 ms for 111.8 without it, 115.0 on main) and is not built:
+there the end of a stack can come inside a helper of the runtime, and the program ends (none of the review's shapes
+did through C, ten runs of each).
+
 ### One place for what is never needed at once (X129)
 
 **In short.** Values whose lifetimes do not meet share one place in the frame, a pointer only with a pointer of its

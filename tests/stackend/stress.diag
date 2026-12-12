@@ -1,0 +1,2 @@
+pa68: error F-resource-exhaustion: the stack is exhausted in task main/ASYNC@stress.a68:24:18
+stress.a68:25:11: note: propagated through AWAIT

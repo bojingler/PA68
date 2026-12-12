@@ -126,7 +126,7 @@ and the whole check (`make check`) runs it on every change.
 | an undefined value where it is detected: `REPR` of what is no character, a call of an undefined routine, an application before its declaration is elaborated (D80) | chosen | `F-undefined-value`; for the last the message names the identifier, the operator, the module declared in a range or the mode whose bound is a routine of its own (D80 as the owner extended it, X153), on every engine, and the compiler also tells it before the run where it sees it (`W-before`); a mode applied through the declarer of another mode declaration is not looked at (ROADMAP) |
 | every task halted at `DOWN` (Foundation §4.3) | chosen | `F-deadlock`, status 72 |
 | a zero step of a `DPAR FOR` | chosen | `F-loop-step` |
-| the stack or the memory exhausted, a row beyond the address space | chosen | `F-resource-exhaustion`, status 71, on the compiled engines and the interactive engine (section 11 for the reference interpreter) |
+| the stack or the memory exhausted, a row beyond the address space | chosen | `F-resource-exhaustion`, status 71, on the compiled engines and the interactive engine (section 11 for the reference interpreter); a task's stack is the task's failure where the runtime can unwind it (D115, manifest 10) |
 | a dimension with more than `max int` elements, a trim whose upper bound is no integer | chosen | `F-implementation`, status 70 (manifest 10); a row without elements has any bounds (`[max int : - max int]`) |
 | `assert` of a false condition | chosen | `F-assertion`, always checked |
 | storage that a program reads before it writes it | chosen | the zero pattern of its mode on every engine (D16: a character is a blank, a row has no elements) |

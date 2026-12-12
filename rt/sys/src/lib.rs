@@ -398,13 +398,26 @@ pub extern "C" fn pa68_sys_flush_fd(fd: i32) -> i32 {
 }
 
 /// Ends the program from a signal handler (the machine stack is exhausted: rt/c/pa68par.c) with a message and a
-/// status. What the standard output still holds is written first, unless this thread was inside an output call
-/// when the signal came. Nothing else of an orderly end is done: the thread may hold any lock of the runtime.
+/// status. What the descriptors still hold is written first, unless this thread was inside an output call when the
+/// signal came or another thread holds the lines. Nothing else of an orderly end is done: the thread may hold any lock
+/// of the runtime or of the C library. (X203b, F6) So nothing here allocates or waits: the held text is written by the
+/// system's write itself, and std's standard output is not asked (the layer flushes it behind every write it makes, so
+/// it holds nothing; its first use allocates its buffer, and the thread may have been inside the allocator: the end
+/// waited there for the allocator's lock). A file-size limit's signal is held back as at every write of the layer.
 #[no_mangle]
 pub extern "C" fn pa68_sys_exit_now(code: i32, p: *const u8, n: usize) -> ! {
-    extern "C" { fn _exit(code: i32) -> !; fn write(fd: i32, p: *const std::ffi::c_void, n: usize) -> isize; }
+    extern "C" {
+        fn _exit(code: i32) -> !; fn write(fd: i32, p: *const std::ffi::c_void, n: usize) -> isize;
+        fn sigemptyset(s: *mut [u64; 16]) -> i32; fn sigaddset(s: *mut [u64; 16], n: i32) -> i32;
+        fn pthread_sigmask(how: i32, s: *const [u64; 16], old: *mut [u64; 16]) -> i32;
+    }
     ENDING.store(true, Ordering::Relaxed);   // (X151) the readers are not marked (mark_written): this thread may hold their lock
-    pa68_sys_flush_all();          // unless this thread is inside an output call or another holds the lines
+    let mut set = [0u64; 16];
+    unsafe { sigemptyset(&mut set); sigaddset(&mut set, 25); pthread_sigmask(0, &set, std::ptr::null_mut()); }   // SIGXFSZ, SIG_BLOCK
+    let all = |fd: i32, b: &[u8]| { let mut k = 0; while k < b.len() { let r = unsafe { write(fd, b[k..].as_ptr() as *const std::ffi::c_void, b.len() - k) }; if r <= 0 { break; } k += r as usize; } };
+    if !IN_OUTPUT.with(|f| f.get()) {
+        if let Ok(ls) = LINES.try_lock() { for l in ls.iter() { all(l.fd, &l.done); all(l.fd, &l.buf); } }
+    }
     unsafe { let _ = write(2, p as *const std::ffi::c_void, n); _exit(code) }
 }
 

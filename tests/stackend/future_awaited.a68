@@ -1,0 +1,9 @@
+COMMENT future_awaited - (X203b, D115) a future whose body recurses without end, awaited: its stack ends, which is the
+  future's failure (Foundation 5.11.1), propagated by the AWAIT (5.11.3) to the user task, where it is the program's
+  failure (8.8): the line names the task path, the note the AWAIT, on every engine and at any number of workers COMMENT
+BEGIN
+  PURE PROC down = (INT n) INT: down (n + 1) + 1;
+  FUT INT f = ASYNC (down (1));
+  print (("before", newline));
+  print ((whole (AWAIT f, 0), newline))
+END

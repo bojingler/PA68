@@ -1573,6 +1573,11 @@ DEF
             FOR k TO nslots_r DO IF slot_home[k] > 0 THEN line (("        xorq ", home_name[slot_home[k]], ", ", home_name[slot_home[k]])) FI OD;
             IF activation THEN
               sp_down (frame_size[r], TRUE); line ("        movq %rsp, %r12");   { (X203) }
+              { (X203b) the probe: the end of the stack is met here, in the routine's own code, before a helper of the runtime
+                that the routine calls could meet it below this frame (STACK_ROOM in rt/c/pa68par.c keeps as much for the
+                runtime's own deeper paths: a collection, a task run in place); a bare routine calls no helper that
+                allocates, polls or calls out }
+              IF NOT bare THEN line ("        testb $0, -16384(%rsp)") FI;
               { zero the frame (X3, X95), taken as cells of sixteen bytes: every cell of the header, the declaration slots and
                 the scratch areas (a bare routine: the scratch areas are for the collector's eyes only), and in the value area
                 the cells in which a value lies that may point (a value is written before it is read; the collector reads
@@ -4514,6 +4519,11 @@ DEF
     END;
     { the DWARF line table (S5): the units as files, every instruction with a node gets a .loc }
     FOR k TO UPB units DO line (("        .file ", w (k), " ", REPR 34, quoted (name OF units[k]), REPR 34)) OD;
+    { (X203b) the ends of the object's code for the runtime's table of compiled code (pa_x_code_ranges in rt/c/pa68par.c,
+      which the handler of a fault reads): a label at the beginning of its .text here, before the routines; one at its end
+      behind everything else (the read-only data, which come last); an entry of .init_array that registers the range, also
+      in a session's objects (run when the object is loaded) }
+    line ("        .text"); line (".Lpa_code_lo:");
     Text head = text, head_ro = rodata, head_th = thunks;   { the descriptors and the file names so far, in their buffers: the tail gets new ones (start_chunk) }
     RoutineText no_chunk = ("", "", "");
     [] RoutineText chunks = DPAR FOR r TO nr DO (own_routine (r) AND NOT is_capture (r) | (live[r] | emit_chunk (r) | stub_chunk (r)) | no_chunk) OD;   { each routine's chunk from a fresh state: the map R0 runs in parallel }
@@ -4576,6 +4586,11 @@ DEF
       Below the level it writes which level the program was compiled for and which the processor has, and ends with status
       70, as a failure of the implementation does.  pa_x_isa_level (rt/c/pa68platform.c) has the levels' numbers.  A session
       writes the build's level (DRIVER.at_build_level) and needs none }
+    { (X203b) the registration of the object's code (the labels: above, and behind the read-only data) }
+    line (("        .section .init_array,", REPR 34, "aw", REPR 34)); line ("        .balign 8"); line ("        .quad .Lpa_code_register");
+    line ("        .text"); line (".Lpa_code_register:"); line ("        subq $8, %rsp");
+    line ("        leaq .Lpa_code_lo(%rip), %rdi"); line ("        leaq .Lpa_code_hi(%rip), %rsi");
+    line ("        call pa_x_code_ranges@PLT"); line ("        addq $8, %rsp"); line ("        ret");
     IF isa OF cpu > floor OF cpu AND NOT pic THEN
       [] STRING level_names = ("x86-64", "x86-64-v2", "x86-64-v3", "x86-64-v4");
       INT want = (isa OF cpu > 3 | 3 | isa OF cpu);
@@ -4697,6 +4712,7 @@ DEF
       INT done := 0;
       WHILE done < nwork DO INT m = desc_work[done +:= 1]; names_in (buf OF head_ro, desc_at[m], desc_end[m]) OD
     FI;
+    ro ("        .text"); ro (".Lpa_code_hi:");   { (X203b) the end of the object's code: nothing of .text follows }
     { the chunks in routine order, the tail after them: text, then the thunks, then the read-only data }
     BEGIN INT total := n OF head + n OF head_th + n OF head_ro + n OF text + n OF thunks + n OF rodata;
           FOR r TO nr DO total +:= UPB text OF chunks[r] + UPB thunks OF chunks[r] + UPB rodata OF chunks[r] OD;
