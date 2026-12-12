@@ -556,6 +556,14 @@ notes, one a line, and has one line, `... propagated through AWAIT (39 times)`. 
 recursion through `DPAR` clauses or awaited futures at several workers, as the end of its stack now does, can take
 minutes on the compiled engines (the pool walks the chain at every level: ROADMAP).
 
+The failure of a `DPAR` or a `DPAR FOR` is selected by Foundation 5.11.2 as always: the lowest-numbered unit that
+fails, once the units before it have terminated. Whether a unit's stack ends, and so whether it fails at all, depends
+on the stack that runs it: its creator's (what is left of it; the user task's is the system's limit, 8 GiB under the
+tools) or a worker's (256 MiB). So in `DPAR (depth (1500000), a[9])` the first unit fails or not by the stack it ran
+on: through C at one worker it fails and its `F-resource-exhaustion` is selected, at 128 workers it does not and the
+second unit's `F-bounds` is; the interactive engine has it the other way round (the second Beta 1 review's F5).
+Resource exhaustion is outside the determinism promise (Foundation 8.7, 5.13).
+
 As built (2026-11-18). The bounds of a row are any integers, as the Report has them (RR 2.1.3.4.b, c): a dimension
 whose upper bound is less than its lower one has no elements, however far apart the two lie, and the row is made
 and used as any row without elements (`[max int : - max int]`; the difference of such bounds is no integer, and no

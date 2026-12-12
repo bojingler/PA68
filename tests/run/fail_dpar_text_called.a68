@@ -1,7 +1,9 @@
 COMMENT fail_dpar_text_called - a unit of a DPAR that is a routine text deprocedured where it stands: the routine is
   called in the unit's task, and what runs there is a body, held to a body's rules (the review's F5; the first
-  version of M2e ran these units, with their races, their transput in tasks and their jumps out).  So is a text in
-  parentheses, behind a cast or in a choice: those units are clauses, and bodies anyway COMMENT
+  version of M2e ran these units, with their races, their transput in tasks and their jumps out).  A text in
+  parentheses, behind a cast or in a choice is a clause, and the unit a body: since X209 the call there is judged by
+  what the clause yields, a routine text of the body, as the same call through an identity of the body is (D21), and
+  these units are refused for what their texts do (E-EFF-1: n is no name in a body) COMMENT
 BEGIN
   INT n := 0;
   PROC bump = INT: n +:= 1;

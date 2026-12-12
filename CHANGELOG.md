@@ -7,7 +7,14 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-12
 
-- **X208**: an access clause that invokes a module through the head of a module it names (LB 3.6.2.b) needs, where it
+- **X209**: the second Beta 1 review of the front end (no soundness defect; its F1 to F3 here). X205's judgments of what
+  a pure routine text calls are asked once a node, with a mark while a node is in work: a chain of identities each
+  choosing the one before twice cost twice as much a link (2.6 GB at twenty links), and any chain is linear now. A
+  chain of more than 32 identities is no longer refused as a cycle; a cycle is one of identities that name each other,
+  met in work. A call whose primary is no identifier (`(c | sq | cu) (x)`, `(sq) (x)`, `pick (FALSE) (x)`) is judged by
+  what it yields, in a deterministic body as in a pure routine text, as the same call through an identity is.
+  `tests/tools/lookupcost-check.py` has the chains.
+- **X208** `a40d602`: an access clause that invokes a module through the head of a module it names (LB 3.6.2.b) needs, where it
   stands, the environ of that module's declaration where the declaration is handed on (of a module on the stack), as
   for the modules it names. A routine text in a module of a range whose clause invoked, through a head, a module that
   its own module takes from whoever invokes it (a module that the head of the module around revealed) was a routine of

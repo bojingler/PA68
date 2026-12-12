@@ -1,0 +1,13 @@
+COMMENT fail_identity_cycles - (X209, the second Beta 1 review's F3) identities whose sources name each other are a cycle
+  that X209's judgments meet as a node in work, with no bound on the length of a chain: called in a pure routine text,
+  such a routine is E-EFF-4 (an identity that names itself); the yield of a call of one, named and deprocedured, is
+  E-EFF-4 (no text is seen: the question of what it yields meets the cycle first), and so is the call; and a call of one at the outer level, given an identity of a routine, ends the pass where
+  its question of what text a primary is meets the cycle.  Each has the warnings of D80 COMMENT
+BEGIN
+  PURE PROC named_cycle = (INT x) INT: (PROC (INT) INT p1 = p2; PROC (INT) INT p2 = p1; p1 (x));
+  PURE PROC yield_cycle = (INT x) INT:
+    (PROC (INT) PROC INT a = b; PROC (INT) PROC INT b = a; PROC INT h = a (1); INT k = h; k + x);
+  PROC (PROC INT) INT outer_a = outer_b; PROC (PROC INT) INT outer_b = outer_a;
+  PROC INT one = INT: 1;
+  print ((named_cycle (1) + yield_cycle (2) + outer_a (one), newline))
+END

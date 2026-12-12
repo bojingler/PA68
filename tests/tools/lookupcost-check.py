@@ -21,13 +21,17 @@ of X186c (a bound of the walk made once is the remedy).  (X200's review) Three s
 brings (bound_reach): a chain of modes whose plain bounds generate the one before (the scope pass), and levels of modes
 that generate the level below three times, applied in a body (the effects pass) and in a routine text (the scope pass):
 the first form of X200 was quadratic on the chain and exponential on the levels; and levels of two modes that generate
-both modes below (a walk without its marks goes through 2 to the n paths).  The texts are written into a
+both modes below (a walk without its marks goes through 2 to the n paths).  (X209, the second Beta 1 review's F1 and
+F3) Four shapes are X205's judgments of what a pure routine text calls (pa68effects): a chain of identities each
+choosing the identity before twice, one each a case clause of seven alternatives, one of routines that yield routines
+chosen so (the yields), and a plain chain of a thousand identities.  X205 followed every path (2 to the n, 7 to the n:
+2.6 GB at twenty links) and refused a chain longer than 32 links; every judgment is asked once a node now.  The texts are written into a
 directory of the check's own; a run that ends with a diagnostic fails.  Each shape is measured in ROUNDS rounds (five):
 the program of one line, the small text and the large one in turn, each time the least of two runs, the differences
 formed within the round, and the bound applied to the medians of the differences over the rounds (X180: a baseline
 measured once at the start, under the load of a validation's lanes, read twice its time and failed the check).
 
---show prints the figures of every run."""
+--show prints the figures of every run; --only NAME,... measures those shapes alone."""
 import argparse, statistics, os, resource, sys, tempfile
 import limited   # (the watcher on the memory in use of the programs this tool starts)
 
@@ -108,6 +112,27 @@ def firsts(n):      # routine modes whose first parameter is one mode: the inter
     decls = ["PROC p%d = (INT i, STRUCT (INT a%d, REAL b) s) INT: a%d OF s + i;" % (k, k, k) for k in range(n)]
     return "BEGIN\n" + "\n".join(decls) + "\nSKIP\nEND\n"
 
+def pure_chain(n, link, head, call):   # (X209) a pure routine text with a chain of n links, the last called
+    lines = ["PURE PROC p = (BOOL c, INT k, INT x) INT:", "(PROC sq = (INT y) INT: y * y; PROC cu = (INT y) INT: y * y * y;", head]
+    lines += [link % {"k": k, "j": k - 1} + ";" for k in range(2, n + 1)]
+    lines.append(call % {"n": n} + ");")
+    return "BEGIN\n" + "\n".join(lines) + "\nprint ((whole (p (TRUE, 1, 3), 0), newline))\nEND\n"
+
+def purity_choices(n):   # each link chooses the one before twice; the last called, and yielded by a routine (the yields)
+    return pure_chain(n, "PROC (INT) INT h%(k)d = (c | h%(j)d | h%(j)d)", "PROC (INT) INT h1 = (c | sq | cu);",
+                      "PROC PROC (INT) INT mk = PROC (INT) INT: h%(n)d; h%(n)d (x) + mk (x)")
+
+def purity_cases(n):     # each link a case clause of seven alternatives that all name the link before
+    return pure_chain(n, "PROC (INT) INT h%(k)d = CASE k IN h%(j)d, h%(j)d, h%(j)d, h%(j)d, h%(j)d, h%(j)d OUT h%(j)d ESAC",
+                      "PROC (INT) INT h1 = sq;", "h%(n)d (x)")
+
+def purity_yields(n):    # routines that yield routines, each link choosing the one before twice: the yield of the last called
+    return pure_chain(n, "PROC PROC (INT) INT m%(k)d = (c | m%(j)d | m%(j)d)", "PROC PROC (INT) INT m1 = PROC (INT) INT: sq;",
+                      "m%(n)d (x)")
+
+def purity_identities(n):   # a plain chain of identities (X205 refused one of more than 32 links as a cycle)
+    return pure_chain(n, "PROC (INT) INT h%(k)d = h%(j)d", "PROC (INT) INT h1 = sq;", "h%(n)d (x)")
+
 # (the shape, the smaller of its two sizes and the tool: the identification's walks are diluted by the standard
 #  prelude's declarations, which every walk met too, until the program's own are many more)
 SHAPES = [("indicants", indicants, SMALL), ("carriers", carriers, SMALL), ("modes", modes, SMALL),
@@ -117,7 +142,9 @@ SHAPES = [("indicants", indicants, SMALL), ("carriers", carriers, SMALL), ("mode
           ("mode_chain", mode_chain, 2000, "pa68scope"), ("mode_fan_body", lambda n: mode_fan (n, True), 4, "pa68effects"),
           ("mode_fan_text", lambda n: mode_fan (n, False), 4, "pa68scope"),
           ("mode_diamond_body", lambda n: mode_diamond (n, True), 6, "pa68effects"),
-          ("mode_diamond_text", lambda n: mode_diamond (n, False), 6, "pa68scope")]
+          ("mode_diamond_text", lambda n: mode_diamond (n, False), 6, "pa68scope"),
+          ("purity_choices", purity_choices, 5, "pa68effects"), ("purity_cases", purity_cases, 2, "pa68effects"),
+          ("purity_yields", purity_yields, 5, "pa68effects"), ("purity_identities", purity_identities, 250, "pa68effects")]
 
 ROUNDS = 5
 
@@ -136,7 +163,7 @@ def run(cmd, cwd):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--build", required=True); ap.add_argument("--tree", default=".")
-    ap.add_argument("--show", action="store_true")
+    ap.add_argument("--show", action="store_true"); ap.add_argument("--only", default="")
     a = ap.parse_args()
     def tool_of(shape): return os.path.join(os.path.abspath(a.build), "stage0", shape[3] if len(shape) > 3 else "pa68coerce")
     tool = tool_of(("one", None, 0))
@@ -146,7 +173,8 @@ def main():
         one = os.path.join(d, "one.a68"); open(one, "w").write("BEGIN SKIP END\n")
         _, status, err = run([tool, "--standard", std, one], d)
         if status != 0 or err.strip(): sys.exit("lookupcost-check: a program of one line is refused: " + err.strip()[:200])
-        for shape in SHAPES:
+        only = [x for x in a.only.split(",") if x]
+        for shape in [x for x in SHAPES if not only or x[0] in only]:
             name, make, small = shape[:3]; tool = tool_of(shape)
             paths = []
             for n in (small, 4 * small):
@@ -172,7 +200,7 @@ def main():
             if a.show or not ok:
                 print("%s %s: %.2f s for %d, %.2f s for %d beyond a program of one line (%.2f s; medians of %d rounds); bound %.2f s, ratio %.1f"
                       % ("PASS" if ok else "LOOKUP COST FAIL", name, t_small, small, t_large, 4 * small, t_one, ROUNDS, bound, t_large / max(t_small, 1e-6)))
-    print("lookupcost-check: %d shapes, %d beyond the bound" % (len(SHAPES), failures))
+    print("lookupcost-check: %d shapes, %d beyond the bound" % (len([x for x in SHAPES if not only or x[0] in only]), failures))
     sys.exit(1 if failures else 0)
 
 main()

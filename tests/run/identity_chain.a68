@@ -1,0 +1,73 @@
+COMMENT identity_chain - (X209, the second Beta 1 review's F3) a chain of identities in a pure routine text, each
+  naming the one before, longer than the 32 links X205's judgments followed: legal, and judged in time linear in
+  the chain (the cost of long chains is in tests/tools/lookupcost-check.py).  Then a chain each of whose links
+  chooses the link before twice, which X205 followed down every path: 2 to the 20.  Must print 9 9 27 COMMENT
+BEGIN
+  PURE PROC chained = (INT x) INT:
+    (PROC sq = (INT y) INT: y * y;
+     PROC (INT) INT h1 = sq;
+     PROC (INT) INT h2 = h1;
+     PROC (INT) INT h3 = h2;
+     PROC (INT) INT h4 = h3;
+     PROC (INT) INT h5 = h4;
+     PROC (INT) INT h6 = h5;
+     PROC (INT) INT h7 = h6;
+     PROC (INT) INT h8 = h7;
+     PROC (INT) INT h9 = h8;
+     PROC (INT) INT h10 = h9;
+     PROC (INT) INT h11 = h10;
+     PROC (INT) INT h12 = h11;
+     PROC (INT) INT h13 = h12;
+     PROC (INT) INT h14 = h13;
+     PROC (INT) INT h15 = h14;
+     PROC (INT) INT h16 = h15;
+     PROC (INT) INT h17 = h16;
+     PROC (INT) INT h18 = h17;
+     PROC (INT) INT h19 = h18;
+     PROC (INT) INT h20 = h19;
+     PROC (INT) INT h21 = h20;
+     PROC (INT) INT h22 = h21;
+     PROC (INT) INT h23 = h22;
+     PROC (INT) INT h24 = h23;
+     PROC (INT) INT h25 = h24;
+     PROC (INT) INT h26 = h25;
+     PROC (INT) INT h27 = h26;
+     PROC (INT) INT h28 = h27;
+     PROC (INT) INT h29 = h28;
+     PROC (INT) INT h30 = h29;
+     PROC (INT) INT h31 = h30;
+     PROC (INT) INT h32 = h31;
+     PROC (INT) INT h33 = h32;
+     PROC (INT) INT h34 = h33;
+     PROC (INT) INT h35 = h34;
+     PROC (INT) INT h36 = h35;
+     PROC (INT) INT h37 = h36;
+     PROC (INT) INT h38 = h37;
+     PROC (INT) INT h39 = h38;
+     PROC (INT) INT h40 = h39;
+     h40 (x));
+  PURE PROC doubled = (BOOL c, INT x) INT:
+    (PROC sq = (INT y) INT: y * y; PROC cu = (INT y) INT: y * y * y;
+     PROC (INT) INT d1 = (c | sq | cu);
+     PROC (INT) INT d2 = (c | d1 | d1);
+     PROC (INT) INT d3 = (c | d2 | d2);
+     PROC (INT) INT d4 = (c | d3 | d3);
+     PROC (INT) INT d5 = (c | d4 | d4);
+     PROC (INT) INT d6 = (c | d5 | d5);
+     PROC (INT) INT d7 = (c | d6 | d6);
+     PROC (INT) INT d8 = (c | d7 | d7);
+     PROC (INT) INT d9 = (c | d8 | d8);
+     PROC (INT) INT d10 = (c | d9 | d9);
+     PROC (INT) INT d11 = (c | d10 | d10);
+     PROC (INT) INT d12 = (c | d11 | d11);
+     PROC (INT) INT d13 = (c | d12 | d12);
+     PROC (INT) INT d14 = (c | d13 | d13);
+     PROC (INT) INT d15 = (c | d14 | d14);
+     PROC (INT) INT d16 = (c | d15 | d15);
+     PROC (INT) INT d17 = (c | d16 | d16);
+     PROC (INT) INT d18 = (c | d17 | d17);
+     PROC (INT) INT d19 = (c | d18 | d18);
+     PROC (INT) INT d20 = (c | d19 | d19);
+     d20 (x));
+  print ((whole (chained (3), 0), " ", whole (doubled (TRUE, 3), 0), " ", whole (doubled (FALSE, 3), 0), newline))
+END

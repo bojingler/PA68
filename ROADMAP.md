@@ -107,8 +107,8 @@ decision D105).
 ### What else Beta 1 needs
 
 - No soundness defect of the deterministic extensions known, confirmed by an independent review of the front end's
-  rules (a first review, 2026-12-11, found the standard environment's routines as values in bodies: X204; a second
-  one behind the repairs).
+  rules (a first review, 2026-12-11, found the standard environment's routines as values in bodies: X204; a second,
+  2026-12-12, behind the repairs, found no soundness defect: its findings are X209 and two lines below).
 - The diagnostic codes frozen (`doc/diagnostics.md`; not yet).
 - Fourteen clean nights in a row of the nightly matrix (it runs behind each day's landings, D82).
 
@@ -127,10 +127,14 @@ One to three lines each, what is open and where its details are. What has been d
   a collateral clause of two units or more (RR 3.3.1). `DPAR` is refused so since X204 (`E-SYN-57`).
 - One refusal said twice: a cast of an ineligible routine (`PROC REAL (random)`) inside a body draws X204's message
   twice, and a value in the bound of a mode declared outside a body is reported once for every application.
-- A call of an eligible routine through a primary that is no identifier (`(sqrt) (16.0)`, `fs[1] (16.0)`) inside a
-  body is `E-EFF-4`, where the same routine called through a second name runs (D21): the two should agree.
+- Inside a bound of a mode declared outside a body, walked as the body's text, a call whose primary is no identifier
+  is `E-EFF-4` whatever it yields (`(c | psq | pcu) (x)` of pure routines), where elsewhere it is judged by its yields
+  (X209). An element of a row value as the primary (`fs[1] (16.0)`) stays `E-EFF-4` where `PROC h = fs[1]; h (16.0)` runs.
 - A routine text in parentheses or in a display where a `PURE PROC` is required is `E-MODE-3`: legal programs refused.
-- `PURE PROC q = 1.0` is accepted and declares a `REAL`: `PURE` is dropped without a word.
+- An abbreviated routine declaration takes any source: `PROC n = 3` declares an `INT`, `PURE PROC q = 1.0` a `REAL`
+  (`PURE` dropped without a word), and `PROC n := 3` (also `HEAP PROC n := 3`, `PURE PROC q := 1.0`) is accepted and
+  faults in the lowering (`E-IR-1`, status 70, every engine). RR 5.4.1 wants a routine text there (the second Beta 1
+  review's F4): a slice of the parser.
 - `E-EFF-2` at its edges: an `INT` united into a union that holds a `FILE` routine is refused, a voided `stand out` in a
   body accepted.
 - `W-separator` and `E-SYN-34` contradict each other on `(1, 2;)`.

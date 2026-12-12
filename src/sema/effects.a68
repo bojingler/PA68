@@ -323,6 +323,14 @@ DEF
                  # a routine declared inside the body is part of the body: its text is checked with the body's
                    boundary, so calling it adds no effect (Foundation 6.2.1 item 5, revision candidate: D21) #
                  IF (d > 0 | inside (b, decl_node_of (d)) OR (foreign_unit = 0 | FALSE | inside (foreign_unit, decl_node_of (d))) | FALSE) THEN SKIP   # (M2e: or in the bound walked) #
+                 ELIF (kind OF nodes[prim] /= nk_identifier | foreign_at = 0 AND body_kind[n] = 0 | FALSE) THEN SKIP
+                   # (X209, the second Beta 1 review's F2) a primary that is no identifier (a clause, a call, a slice, a
+                     selection): the pass behind the walk judges the routine it yields by X205's rule, in a body as in a
+                     pure text, so that (c | sq | cu) (x) is taken where PROC (INT) INT h = (c | sq | cu); h (x) is.  Not
+                     where the call is a body itself (a unit of a DPAR that is a routine text deprocedured where it
+                     stands: what runs in the task is the call of that routine, which no body declares, M2e), and not
+                     inside a bound of a mode declared outside the body (foreign_at): that pass does not see such a node
+                     as one of the body's.  Refused there as before #
                  ELIF (d > 0 | in_prelude (d) | FALSE) THEN
                    INT verdict = standard_verdict (d, rm);
                    IF verdict = 2 THEN error (n, "E-EFF-2", "call of the transput routine " + decl_name (d) + " inside " + body_name (b))
@@ -807,7 +815,12 @@ DEF
       yield of a parameter is not clean whatever is given there.  Not clean: the parameters of b, what a name refers
       to (a variable, a REF parameter, a field or an element of a name: Q3 of the reading), a conformity identifier, a
       field or an element of a value, and the parameters of a routine text that no identity declares.  What is
-      declared outside b is a value of a PURE mode or refused already (E-CAP-1).  Behind an error of an earlier pass nothing is judged: a refusal here would be noise COMMENT
+      declared outside b is a value of a PURE mode or refused already (E-CAP-1).  Behind an error of an earlier pass nothing is judged: a refusal here would be noise.
+      (X209, the second Beta 1 review's F2) A call or a deproceduring in a deterministic body whose primary is no
+      identifier (a clause, a call, a slice, a selection) is judged here too, by the same rule: call_check passes it on.
+      In a body every routine it can call is its own or pure (E-CAP-1), so the yields of its own texts are clean there;
+      what a name, a conformity identifier, a field or an element of a value holds is not seen, as in a pure text.
+      (F1, F3) Every judgment is asked once a node: a memo, and a mark while the node is in work (below) COMMENT
     BOOL refused_before := nd OF t > 0;
     FOR q TO UPB diagnostics OF p DO IF severity OF (diagnostics OF p)[q] = severity_error THEN refused_before := TRUE FI OD;
     FOR q TO UPB diagnostics OF id DO IF severity OF (diagnostics OF id)[q] = severity_error THEN refused_before := TRUE FI OD;
@@ -818,18 +831,33 @@ DEF
       PROC unclean_text = (INT w) STRING:
         CASE w IN
           "the pure routine text received it, and a pure routine may receive such a routine, pass it on and yield it, but not call it",
-          "it is a parameter of a routine text that no identity of the pure routine text declares, so what that text is given is not seen",
+          "it is a parameter of a routine text that no identity declares, so what that text is given is not seen",
           "it is reached through a name, and a name may refer to any routine assigned to it",
           "it is a conformity identifier, and the united value may hold any routine",
           "it is a field of a structure value, and which routine the field holds is not seen",
           "it is an element of a row value, and which routine the element holds is not seen",
-          "it is yielded by a call, and a yield is clean only where the routine called is a routine text of the pure routine text, or a standard routine, whose every yield is clean: a yield is judged by the text of the routine, not by what the call gives it",
+          "it is yielded by a call, and a yield is clean only where the routine called is a routine text declared there, or a standard routine, whose every yield is clean: a yield is judged by the text of the routine, not by what the call gives it",
           "it is an identity that names itself through other identities",
           "the rule cannot see which routine it is"
         OUT "?"
         ESAC;
       [1 : nn] INT yield_why; FOR q TO nn DO yield_why[q] := 0 OD;   # per routine text in a pure text: why a yield of it may not be clean, 0 none #
       [1 : nn] BOOL told; FOR q TO nn DO told[q] := FALSE OD;   # a node whose call is refused: what it yields is not refused again #
+      COMMENT (X209, the second Beta 1 review's F1 and F3) every judgment below is asked once a node.  The judgments
+        followed every yield of a clause and the source of every identity again wherever they met it: a chain of
+        identities each naming the one before twice ((c | h | h)) took twice as long a link (2.6 GB at twenty links).  A
+        memo a node: why_value apart for a unit and for a yield (ys), and yield_of; each holds the body b it was asked
+        for (an answer is relative to b) and the epoch, which changes where anything they read changes (a round of the
+        fixpoint of the yields, a node marked told).  While a node is in work it is marked, also in known_text_of,
+        which follows one path and needs no memo.  The
+        clauses are a tree, so only the source of an identity can lead back to a node in work: met there, the node lies
+        on a cycle of identities whose sources name each other, and such a value is never defined (r_cycle; no bound
+        on the length of a chain of identities) COMMENT
+      INT memo_epoch := 1;
+      [1 : nn] INT wv_epoch, wv_b, wv_w, wy_epoch, wy_b, wy_w, yo_epoch, yo_b, yo_w;
+      [1 : nn] BOOL wv_busy, yo_busy, kt_busy;
+      FOR q TO nn DO wv_epoch[q] := wy_epoch[q] := yo_epoch[q] := 0; wv_busy[q] := yo_busy[q] := kt_busy[q] := FALSE OD;
+      PROC mark_told = (INT n) VOID: BEGIN told[n] := TRUE; memo_epoch +:= 1 END;
       PROC result_mode = (INT m) INT:   # the mode a routine of mode m yields #
         IF kind (m) /= mk_proc THEN 0 ELSE INT cm = canonical (t, m); child (t, cm, arity (t, cm)) FI;
       PROC plain = (INT u) BOOL:   # u is neither dereferenced nor deprocedured: its value is its a priori one #
@@ -861,17 +889,27 @@ DEF
               (ps = 0 | FALSE |: kind OF nodes[ps] /= nk_identity_decl | FALSE | first OF nodes[ps] = s AND inside (b, ps))
         END;
       PROC body_of_text = (INT v) INT: BEGIN INT ch := first OF nodes[v]; WHILE (ch /= 0 | next OF nodes[ch] /= 0 | FALSE) DO ch := next OF nodes[ch] OD; ch END;
+      COMMENT the yields of a routine text v, inside b: clean in a deterministic body (every routine it can call is its
+        own or pure: E-CAP-1), in a pure text as the fixpoint below has found COMMENT
+      PROC text_yields = (INT v, INT b) INT: (body_kind[b] /= body_pure | 0 |: yield_why[v] = 0 | 0 | r_yield);
       COMMENT the yields of the routine that the a priori value of u is, inside b: 0 where every one is clean, else
-        r_yield.  Seen only for a routine text of b (yield_why), through identities and clauses whose yields are not
-        coerced, and for a routine of the standard environment; depth counts identities COMMENT
-      PROC yield_of = (INT u, INT b, INT depth) INT:
-        IF u = 0 OR depth > 32 THEN r_yield
-        ELSE INT k = kind OF nodes[u];
-             IF k = nk_routine_text THEN (yield_why[u] = 0 | 0 | r_yield)
+        r_yield.  Seen only for a routine text of b (text_yields), through identities and clauses whose yields are not
+        coerced, and for a routine of the standard environment.  Asked once a node (yield_seen) COMMENT
+      PROC yield_of = (INT u, INT b) INT:
+        IF u = 0 THEN r_yield
+        ELIF (yo_epoch[u] = memo_epoch | yo_b[u] = b | FALSE) THEN yo_w[u]
+        ELIF yo_busy[u] THEN r_yield   # (a cycle of identities: what they name is never defined) #
+        ELSE yo_busy[u] := TRUE; INT w = yield_seen (u, b); yo_busy[u] := FALSE;
+             yo_epoch[u] := memo_epoch; yo_b[u] := b; yo_w[u] := w;
+             w
+        FI;
+      PROC yield_seen = (INT u, INT b) INT:
+        BEGIN INT k = kind OF nodes[u];
+             IF k = nk_routine_text THEN text_yields (u, b)
              ELIF k = nk_closed OR k = nk_serial OR k = nk_choice OR k = nk_cast OR k = nk_conf_alt THEN
                INT w := 0; INT ch := first OF nodes[u];
                WHILE ch /= 0 DO
-                 IF (w = 0 | is_yield_of (u, ch) | FALSE) THEN w := (plain (ch) | yield_of (ch, b, depth) | r_yield) FI;
+                 IF (w = 0 | is_yield_of (u, ch) | FALSE) THEN w := (plain (ch) | yield_of (ch, b) | r_yield) FI;
                  ch := next OF nodes[ch]
                OD;
                w
@@ -881,16 +919,15 @@ DEF
                ELIF in_prelude (e) THEN 0
                ELIF NOT inside (b, dn) THEN r_yield
                ELIF (dn > 0 | kind OF nodes[dn] = nk_identity_decl | FALSE) THEN
-                 INT s = first OF nodes[dn]; (plain (s) | yield_of (s, b, depth + 1) | r_yield)
+                 INT s = first OF nodes[dn]; (plain (s) | yield_of (s, b) | r_yield)
                ELSE r_yield   # a parameter, a conformity identifier: no text is seen #
                FI
              ELSE r_yield
              FI
-        FI;
-      PROC why_decl = (INT e, INT b, BOOL ys, INT depth) INT:   # an applied identifier of e, declared inside b, before its coercions #
-        IF depth > 32 THEN r_cycle
-        ELSE INT dn = decl_node_of (e); INT k = (dn = 0 | 0 | kind OF nodes[dn]);
-             IF k = nk_identity_decl THEN why_value (first OF nodes[dn], b, ys, depth + 1)
+        END;
+      PROC why_decl = (INT e, INT b, BOOL ys) INT:   # an applied identifier of e, declared inside b, before its coercions #
+        BEGIN INT dn = decl_node_of (e); INT k = (dn = 0 | 0 | kind OF nodes[dn]);
+             IF k = nk_identity_decl THEN why_value (first OF nodes[dn], b, ys)
              ELIF k = nk_param THEN
                INT u = parent[dn];
                IF u = b THEN r_received
@@ -901,14 +938,14 @@ DEF
              ELIF k = nk_conf_alt THEN r_conformity
              ELSE r_other   # (a variable is a name: what it refers to is judged where it is dereferenced) #
              FI
-        FI;
+        END;
       COMMENT the routine that u yields before its coercions, inside b (ys: as a yield of a routine text, whose
         parameters are not clean): 0 where it is clean, else why not COMMENT
-      PROC why_apriori = (INT u, INT b, BOOL ys, INT depth) INT:
+      PROC why_apriori = (INT u, INT b, BOOL ys) INT:
         IF INT k = kind OF nodes[u]; k = nk_closed OR k = nk_serial OR k = nk_choice OR k = nk_cast OR k = nk_conf_alt THEN
           INT w := 0; INT ch := first OF nodes[u];   # a clause: its yields, with their coercions #
           WHILE ch /= 0 DO
-            IF (w = 0 | is_yield_of (u, ch) | FALSE) THEN w := why_value (ch, b, ys, depth) FI;
+            IF (w = 0 | is_yield_of (u, ch) | FALSE) THEN w := why_value (ch, b, ys) FI;
             ch := next OF nodes[ch]
           OD;
           w
@@ -920,12 +957,12 @@ DEF
                ELIF in_prelude (e) THEN 0
                ELIF is_pure (declared_mode (e, u)) THEN 0
                ELIF NOT inside (b, decl_node_of (e)) THEN 0   # (E-CAP-1: a free identifier of a pure text is a shareable value, an unqualified routine is none) #
-               ELSE why_decl (e, b, ys, depth)
+               ELSE why_decl (e, b, ys)
                FI
              ELIF k = nk_apply THEN
                IF apply_kind[u] /= 1 THEN r_element
                ELSE INT prim = first OF nodes[u];   # the yield of a call #
-                    (NOT plain (prim) | r_yield |: yield_of (prim, b, depth) = 0 | 0 | r_yield)   # (a routine that is not clean yields what is not) #
+                    (NOT plain (prim) | r_yield |: yield_of (prim, b) = 0 | 0 | r_yield)   # (a routine that is not clean yields what is not) #
                FI
              ELIF k = nk_selection THEN r_field
              ELIF k = nk_dyadic OR k = nk_monadic THEN
@@ -933,29 +970,36 @@ DEF
                IF d = 0 THEN r_other
                ELIF in_prelude (d) THEN 0
                ELIF (dn > 0 | kind OF nodes[dn] = nk_op_decl AND inside (b, dn) | FALSE) THEN
-                 INT v = first OF nodes[dn]; (is_text (v) | (yield_why[v] = 0 | 0 | r_yield) | r_yield)
+                 INT v = first OF nodes[dn]; (is_text (v) | text_yields (v, b) | r_yield)
                ELSE r_yield
                FI
              ELSE r_other
              FI
         FI;
-      PROC why_after = (INT u, INT b, BOOL ys, INT depth, INT upto) INT:   # the routine u yields after its first upto coercions #
+      PROC why_after = (INT u, INT b, BOOL ys, INT upto) INT:   # the routine u yields after its first upto coercions #
         IF u = 0 THEN r_other
         ELIF told[u] THEN 0
-        ELSE INT w := why_apriori (u, b, ys, depth); INT m := apriori[u]; BOOL more := TRUE;
+        ELSE INT w := why_apriori (u, b, ys); INT m := apriori[u]; BOOL more := TRUE;
              FOR q FROM step_first[u] TO upto_last (u, upto) WHILE more DO
                IF m < 1 THEN more := FALSE
                ELIF steps[q] = cs_deref THEN m := referent (m); w := (is_pure (m) | 0 | r_name)
                ELIF steps[q] = cs_deproc THEN
                  INT rm = result_mode (m);
-                 w := (kind (rm) /= mk_proc | 0 |: is_pure (rm) | 0 |: q > step_first[u] | r_yield | yield_of (u, b, depth));
+                 w := (kind (rm) /= mk_proc | 0 |: is_pure (rm) | 0 |: q > step_first[u] | r_yield | yield_of (u, b));
                  m := rm
                ELSE more := FALSE   # (a uniting, a rowing, a voiding: nothing is called through what they make) #
                FI
              OD;
              w
         FI;
-      PROC why_value = (INT u, INT b, BOOL ys, INT depth) INT: why_after (u, b, ys, depth, -1);
+      PROC why_value = (INT u, INT b, BOOL ys) INT:   # the routine u yields after all its coercions: asked once a node #
+        IF u = 0 THEN r_other
+        ELIF (ys | (wy_epoch[u] = memo_epoch | wy_b[u] = b | FALSE) | (wv_epoch[u] = memo_epoch | wv_b[u] = b | FALSE)) THEN (ys | wy_w[u] | wv_w[u])
+        ELIF wv_busy[u] THEN r_cycle   # (only the source of an identity leads back: identities that name each other) #
+        ELSE wv_busy[u] := TRUE; INT w = why_after (u, b, ys, -1); wv_busy[u] := FALSE;
+             IF ys THEN wy_epoch[u] := memo_epoch; wy_b[u] := b; wy_w[u] := w ELSE wv_epoch[u] := memo_epoch; wv_b[u] := b; wv_w[u] := w FI;
+             w
+        FI;
       PROC mode_after = (INT u, INT upto) INT:
         BEGIN INT m := apriori[u]; BOOL more := TRUE;
               FOR q FROM step_first[u] TO upto_last (u, upto) WHILE more DO
@@ -975,6 +1019,7 @@ DEF
                 (kind OF nodes[pr] /= nk_identifier | "the routine a call yields" |: binding[pr] > 0 | "the routine a call of " + decl_name (binding[pr]) + " yields" | "the routine a call yields")
               ELIF k = nk_selection THEN "field " + (sym OF nodes[u] > 0 | symbols[sym OF nodes[u]] | "?") + " of a structure"
               ELIF k = nk_dyadic OR k = nk_monadic THEN "the routine an operator yields"
+              ELIF k = nk_closed OR k = nk_choice OR k = nk_cast OR k = nk_serial THEN "the routine a clause yields"
               ELSE "a routine"
               FI
         END;
@@ -989,30 +1034,36 @@ DEF
               s
         END;
       COMMENT the routine text that the a priori value of u is for certain (through identities and clauses with one
-        yield, whose values are not coerced), else 0 COMMENT
-      PROC known_text_of = (INT u, INT depth) INT:
-        IF u = 0 OR depth > 32 THEN 0
-        ELSE INT k = kind OF nodes[u];
+        yield, whose values are not coerced), else 0.  One path, marked while it is in work (known_seen) COMMENT
+      PROC known_text_of = (INT u) INT:
+        IF u = 0 THEN 0
+        ELIF kt_busy[u] THEN 0   # (a cycle of identities: no text) #
+        ELSE kt_busy[u] := TRUE; INT v = known_seen (u); kt_busy[u] := FALSE; v
+        FI;
+      PROC known_seen = (INT u) INT:
+        BEGIN INT k = kind OF nodes[u];
              IF k = nk_routine_text THEN u
              ELIF k = nk_closed OR k = nk_serial OR k = nk_cast THEN
                INT y := 0, ny := 0; INT ch := first OF nodes[u];
                WHILE ch /= 0 DO IF is_yield_of (u, ch) THEN y := ch; ny +:= 1 FI; ch := next OF nodes[ch] OD;
-               (ny /= 1 | 0 |: plain (y) | known_text_of (y, depth) | 0)
+               (ny /= 1 | 0 |: plain (y) | known_text_of (y) | 0)
              ELIF k = nk_identifier THEN
                INT e = binding[u]; INT dn = (e > 0 | decl_node_of (e) | 0);
                IF (dn > 0 | kind OF nodes[dn] = nk_identity_decl | FALSE) THEN
-                 INT s = first OF nodes[dn]; (plain (s) | known_text_of (s, depth + 1) | 0)
+                 INT s = first OF nodes[dn]; (plain (s) | known_text_of (s) | 0)
                ELSE 0
                FI
              ELSE 0
              FI
-        FI;
+        END;
       PROC pure_callee = (INT call) BOOL: is_pure (mode_of_unit[first OF nodes[call]]);
       COMMENT call_check let the call of the routine of mode rm that prim yields pass, inside b (it reads what
-        call_check reads; outside a bound walked as a body's own text, foreign_unit is 0) COMMENT
+        call_check reads; outside a bound walked as a body's own text, foreign_unit and foreign_at are 0).  (X209) A
+        primary that is no identifier it passes on to this pass COMMENT
       PROC walk_lets = (INT prim, INT rm, INT b) BOOL:
         IF kind (rm) /= mk_proc OR is_pure (rm) THEN TRUE
-        ELSE INT d = (prim = 0 | 0 |: kind OF nodes[prim] = nk_identifier | binding[prim] | 0);
+        ELIF (prim = 0 | FALSE | kind OF nodes[prim] /= nk_identifier) THEN TRUE
+        ELSE INT d = binding[prim];
              IF d = 0 THEN FALSE
              ELIF inside (b, decl_node_of (d)) THEN TRUE
              ELIF in_prelude (d) THEN standard_verdict (d, rm) = 0
@@ -1044,7 +1095,7 @@ DEF
                  IF apply_kind[ps] /= 1 THEN SKIP
                  ELIF first OF nodes[ps] = s THEN may_call[x] := TRUE
                  ELIF NOT pure_callee (ps) THEN
-                   INT pr = first OF nodes[ps]; INT v = (plain (pr) | known_text_of (pr, 0) | 0);
+                   INT pr = first OF nodes[ps]; INT v = (plain (pr) | known_text_of (pr) | 0);
                    INT to = (v > 0 | param_at (v, place_of (ps, s)) | 0);
                    IF to > 0 THEN add_hand (x, to) ELIF v = 0 THEN may_call[x] := TRUE FI
                  FI
@@ -1071,57 +1122,64 @@ DEF
       [1 : nn] INT pure_home; FOR v TO nn DO pure_home[v] := (is_text (v) | pure_around (v) | 0) OD;
       BOOL changed := TRUE;
       WHILE changed DO
-        changed := FALSE;
+        changed := FALSE; memo_epoch +:= 1;   # (X209: what a round read of the yields is read again) #
         FOR v TO nn DO
           IF (pure_home[v] > 0 | yield_why[v] = 0 | FALSE) THEN
-            INT w = why_value (body_of_text (v), pure_home[v], TRUE, 0);
+            INT w = why_value (body_of_text (v), pure_home[v], TRUE);
             IF w /= 0 THEN yield_why[v] := w; changed := TRUE FI
           FI
         OD
       OD;
       PROC refuse_call = (INT n, STRING what, INT m, INT w) VOID:
-        BEGIN error (n, "E-EFF-4", "call of " + what + ", a routine of mode " + sp (m) + " that is no PURE PROC, inside a pure routine text: "
+        BEGIN error (n, "E-EFF-4", "call of " + what + ", a routine of mode " + sp (m) + " that is no PURE PROC, inside " + body_name (body_of_node[n]) + ": "
                      + unclean_text (w) + " (Foundation 6.2.1 item 5)");
-              told[n] := TRUE
+              mark_told (n)
         END;
-      # (A) every deproceduring of a unit in a pure text: the routine deprocedured #
+      PROC no_identifier = (INT u) BOOL: (u = 0 | FALSE | kind OF nodes[u] /= nk_identifier);   # (X209: what call_check passes on) #
+      COMMENT (A) every deproceduring of a unit in a pure text: the routine deprocedured.  (X209) In a deterministic body
+        only what call_check passes on: the first step, a deproceduring of a unit whose yield is no identifier COMMENT
       INT i := 0, k := 0, a := 0; BOOL more := TRUE;   # (declared outside the loops: the bootstrap compiler keeps the locals of a turn) #
       FOR n TO nn DO
         INT b = body_of_node[n];
-        IF (b > 0 | body_kind[b] = body_pure AND step_count[n] > 0 | FALSE) THEN
-          i := 0; more := TRUE;
+        IF (b > 0 AND body_kind[n] = 0 | step_count[n] > 0 | FALSE) THEN   # (a body itself: call_check has judged it as its own) #
+          i := 0; more := body_kind[b] = body_pure OR (steps[step_first[n]] = cs_deproc | no_identifier (yield_unit (n)) | FALSE);
           FOR q FROM step_first[n] TO step_first[n] + step_count[n] - 1 WHILE more DO
             IF steps[q] = cs_deproc THEN
-              IF i = 0 AND NOT walk_lets (yield_unit (n), apriori[n], b) THEN told[n] := TRUE; more := FALSE   # (call_check has refused it) #
-              ELSE INT w = why_after (n, b, FALSE, 0, i); INT m = mode_after (n, i);
+              IF i = 0 AND NOT walk_lets (yield_unit (n), apriori[n], b) THEN mark_told (n); more := FALSE   # (call_check has refused it) #
+              ELSE INT w = why_after (n, b, FALSE, i); INT m = mode_after (n, i);
                    IF (w = 0 | FALSE | kind (m) = mk_proc AND NOT is_pure (m)) THEN refuse_call (n, named_after (n, i), m, w); more := FALSE FI
               FI
             ELIF steps[q] /= cs_deref THEN more := FALSE
             FI;
-            i +:= 1
+            i +:= 1;
+            IF body_kind[b] /= body_pure THEN more := FALSE FI   # (in a body the first step alone) #
           OD
         FI
       OD;
-      # (B) the routine of every call in a pure text, and (C) what a clean routine that is not pure is given #
+      COMMENT (B) the routine of every call in a pure text, and (C) what a clean routine that is not pure is given.  (X209)
+        In a deterministic body (B) for a primary that is no identifier, what call_check passes on, and no (C): a body
+        receives no routine (E-CAP-1).  A node that is a body itself (a unit of a DPAR) call_check has judged under
+        its own rules, with the body it is COMMENT
       FOR n TO nn DO
         INT b = body_of_node[n];
-        IF (kind OF nodes[n] = nk_apply AND b > 0 | apply_kind[n] = 1 AND body_kind[b] = body_pure | FALSE) THEN
+        IF (kind OF nodes[n] = nk_apply AND b > 0 AND body_kind[n] = 0 | apply_kind[n] = 1 AND (body_kind[b] = body_pure OR no_identifier (first OF nodes[n])) | FALSE) THEN
           INT prim = first OF nodes[n]; INT rm = mode_of_unit[prim];
           IF told[prim] OR kind (rm) /= mk_proc OR is_pure (rm) THEN SKIP
-          ELIF NOT walk_lets (prim, rm, b) THEN told[n] := TRUE   # (call_check has refused it) #
-          ELIF INT w = why_value (prim, b, FALSE, 0); w /= 0 THEN refuse_call (n, named_after (prim, -1), rm, w)
+          ELIF NOT walk_lets (prim, rm, b) THEN mark_told (n)   # (call_check has refused it) #
+          ELIF INT w = why_value (prim, b, FALSE); w /= 0 THEN refuse_call (n, named_after (prim, -1), rm, w)
+          ELIF body_kind[b] /= body_pure THEN SKIP
           ELIF (kind OF nodes[prim] = nk_identifier | in_prelude (binding[prim]) | FALSE) THEN SKIP
-          ELSE INT v = (plain (prim) | known_text_of (prim, 0) | 0); a := next OF nodes[prim]; k := 0;
+          ELSE INT v = (plain (prim) | known_text_of (prim) | 0); a := next OF nodes[prim]; k := 0;
                WHILE a /= 0 DO
                  k +:= 1;
                  INT to = (v > 0 | param_at (v, k) | 0);
                  IF (v = 0 | TRUE | to > 0) THEN   # (an actual parameter behind the formal ones: the mode pass has refused the call) #
                    INT fm = (to > 0 | declared_mode (to, a) | mode_of_unit[a]);
                    IF ((to > 0 | may_call[to] | TRUE) | (kind (fm) = mk_proc | NOT is_pure (fm) | FALSE) | FALSE) THEN
-                     IF INT w2 = why_value (a, b, FALSE, 0); w2 /= 0 THEN
+                     IF INT w2 = why_value (a, b, FALSE); w2 /= 0 THEN
                        error (a, "E-EFF-4", named_after (a, -1) + ", a routine of mode " + sp (mode_of_unit[a]) + " that is no PURE PROC, is given to a routine of the pure "
                               + "routine text that may call it: " + unclean_text (w2) + " (Foundation 6.2.1 item 5)");
-                       told[a] := TRUE
+                       mark_told (a)
                      FI
                    FI
                  FI;

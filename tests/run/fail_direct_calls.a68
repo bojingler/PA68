@@ -1,0 +1,40 @@
+COMMENT fail_direct_calls - (X209, the second Beta 1 review's F2) a call whose primary is no identifier, judged by what it
+  yields: a primary one of whose yields is not clean stays E-EFF-4, with what that yield is.  In a pure routine text: a
+  choice of a received routine and one of its own, a case clause with a received routine, the received routine in
+  parentheses, the yield of a routine of its own that yields its parameter, the yield of a parameter, a field and an
+  element of a value, a choice of two variables.  In the body of a DPAR FOR: a choice of two variables of the body, an
+  element of a row value of the body, deprocedured or called.  Refused once: the yield of a routine declared outside a
+  pure text, called there (by call_check); units of a DPAR that are a received routine deprocedured or called (a body
+  itself, judged by call_check alone); a refused yield in a choice asked through a name before its refusal and after
+  it (what yields it is not refused again: X205's told, whose memos X209 asks again).  Inside a bound of a mode declared
+  outside a body, walked as the body's text, a call through a clause is refused whatever it yields, as before X209 (its
+  routines are refused too: E-CAP-1).  A unit of a DPAR that is a routine text deprocedured where it stands stays
+  refused as before (tests/run/fail_dpar_text_called.a68) COMMENT
+BEGIN
+  PURE PROC chosen = (BOOL c, PROC (INT) INT f, INT x) INT: (PROC sq = (INT y) INT: y * y; (c | f | sq) (x));
+  PURE PROC case_chosen = (INT k, PROC (INT) INT f, INT x) INT: (PROC sq = (INT y) INT: y * y; CASE k IN sq, f OUT sq ESAC (x));
+  PURE PROC in_parentheses = (PROC (INT) INT f, INT x) INT: (f) (x);
+  PURE PROC kept = (PROC (INT) INT f, INT x) INT: (PROC keep = (PROC (INT) INT g) PROC (INT) INT: g; keep (f) (x));
+  PURE PROC kept_clean = (INT x) INT:
+    (PROC sq = (INT y) INT: y * y; PROC keep = (PROC (INT) INT g) PROC (INT) INT: g; keep (sq) (x));
+  PURE PROC of_parameter = (PROC (INT) PROC (INT) INT mk, INT x) INT: mk (1) (x);
+  PURE PROC field = (STRUCT (PROC (INT) INT f, INT n) s) INT: (f OF s) (n OF s);
+  PURE PROC element = ([] PROC (INT) INT fs, INT x) INT: (fs[1]) (x);
+  PROC out_mk = PROC (INT) INT: (INT y) INT: y;
+  PURE PROC out_yield = (INT x) INT: out_mk (x);
+  PURE PROC dpar_units = (PROC INT f, PROC (INT) INT g) INT: ([] INT r = DPAR (f, g (1)); r[1]);
+  PURE PROC told_order = (BOOL c, PROC PROC INT f2) INT: (PROC g = INT: h; PROC INT h = (c | f2 | INT: 1); INT k2 = h; g + k2);
+  PURE PROC variables = (BOOL c, INT x) INT:
+    (PROC (INT) INT v := (INT y) INT: y, w := (INT y) INT: y + 1; (c | v | w) (x));
+  [] INT r = DPAR FOR i TO 2 DO
+    PROC (INT) INT v := (INT y) INT: y, w := (INT y) INT: 2 * y;
+    [] PROC (INT) INT fs = ((INT y) INT: y, (INT y) INT: 3 * y);
+    [] PROC INT ps = (INT: i, INT: 2 * i);
+    INT kk = ps[1];
+    (i = 1 | v | w) (i) + (fs[2]) (i) + kk
+  OD;
+  PROC sq = (INT y) INT: y * y; PROC cu = (INT y) INT: y * y * y;
+  MODE Sized = [1 : (TRUE | sq | cu) (2)] INT;
+  [] INT s = DPAR FOR i TO 2 DO Sized z; UPB z OD;
+  print ((r[1], s[1], newline))
+END

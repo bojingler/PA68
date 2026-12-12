@@ -1,0 +1,44 @@
+COMMENT direct_calls - (X209, the second Beta 1 review's F2) a call whose primary is no identifier is judged by what it
+  yields, as a call through an identity is (X205): in a pure routine text a choice of its own routines, a case clause, a
+  routine in parentheses, a cast, the yield of a routine of its own that yields its own routines (also through a
+  recursion), a standard routine in parentheses; in the body of a DPAR FOR a choice of the body's own routines and a
+  standard routine in parentheses; units of a DPAR that are clauses yielding routine texts, deprocedured there.  Each runs
+  as the same call through an identity did.  In the body of a DPAR FOR the yield of a call deprocedured twice (only the
+  first deproceduring is judged in a body, as before), a choice of routines of the body given a variable of the body (a
+  body receives no routine: what a routine of it is given is not judged), and inside a pure text the yield of a
+  routine of the body that yields its parameter (in a body the yields of its texts are clean).
+  Must print 27 9 9 8 9 9 4 1 8 4 3 4 5 8 11 15 COMMENT
+BEGIN
+  PURE PROC chosen = (BOOL c, INT x) INT:
+    (PROC sq = (INT y) INT: y * y; PROC cu = (INT y) INT: y * y * y; (c | sq | cu) (x));
+  PURE PROC in_parentheses = (INT x) INT: (PROC sq = (INT y) INT: y * y; (sq) (x));
+  PURE PROC cast_called = (INT x) INT: (PROC sq = (INT y) INT: y * y; PROC (INT) INT (sq) (x));
+  PURE PROC case_called = (INT k, INT x) INT:
+    (PROC sq = (INT y) INT: y * y; PROC cu = (INT y) INT: y * y * y; CASE k IN sq, cu OUT sq ESAC (x));
+  PURE PROC picked = (INT x) INT:
+    (PROC sq = (INT y) INT: y * y; PROC pick = (BOOL c) PROC (INT) INT: (c | sq | pick (NOT c)); pick (FALSE) (x));
+  PURE PROC standard = (REAL x) REAL: (sqrt) (x);
+  [] INT r = DPAR FOR i TO 2 DO
+    PROC sq = (INT y) INT: y * y; PROC cu = (INT y) INT: y * y * y;
+    (i = 1 | sq | cu) (2 * i) + ROUND (sqrt) (16.0) - 4
+  OD;
+  [] INT u = DPAR ((INT: 3), INT (INT: 4), (TRUE | INT: 5 | INT: 6));
+  [] INT w = DPAR FOR i TO 2 DO
+    PROC sq = (INT y) INT: y * y;
+    PROC mkp = (INT a) PROC PROC INT: PROC INT: (INT: 7);
+    PROC ap = (PROC (INT) INT g) INT: g (i);
+    PROC (INT) INT v := sq;
+    INT k = mkp (i);
+    k + (i = 1 | ap | ap) (v)
+  OD;
+  PURE PROC in_pure = (INT x) INT:
+    ([] INT r = DPAR FOR i TO 2 DO
+       PROC sq = (INT y) INT: y * y; PROC keep = (PROC (INT) INT g) PROC (INT) INT: g; keep (sq) (i)
+     OD;
+     r[1] + r[2] + x);
+  print ((whole (chosen (FALSE, 3), 0), " ", whole (chosen (TRUE, 3), 0), " ", whole (in_parentheses (3), 0), " ",
+          whole (case_called (2, 2), 0), " ", whole (cast_called (3), 0), " ", whole (picked (3), 0), " ",
+          whole (ROUND standard (16.0), 0), " ", whole (r[1] - 3, 0), " ", whole (r[2] - 56, 0), " ", whole (r[1], 0), " ",
+          whole (u[1], 0), " ", whole (u[2], 0), " ", whole (u[3], 0), " ", whole (w[1], 0), " ", whole (w[2], 0), " ",
+          whole (in_pure (10), 0), newline))
+END
