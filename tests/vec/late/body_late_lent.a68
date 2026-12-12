@@ -1,0 +1,15 @@
+COMMENT body_late_lent.a68 (V7b, the review of V7b: F2): a loop over a VEC row lent to its bodies (X82: no copy, as
+  nobody writes while the loop runs). Under tests/vec/records/body_lag.rec with a launch_limit of 0.05 s the layer gives
+  the device's launch up before it begins; the program then writes zeros into the row and works on. The launch, when it
+  runs at last, reads the zeros: it must write into no row the program holds (the program has a row of the host's, which
+  the host computed: tests/tools/vec-check.py) COMMENT
+BEGIN
+  INT n = 4096;
+  VEC [1 : n] REAL a; FOR i TO n DO a[i] := REAL (i) OD;
+  [] REAL b = DPAR FOR i TO n DO a[i] * 2.0 OD;
+  FOR i TO n DO a[i] := 0.0 OD;
+  REAL t := 0.0;
+  FOR r TO 1500000000 DO t +:= 1.0 OD;
+  REAL s := 0.0; FOR i TO n DO s +:= b[i] OD;
+  print ((fixed (s, 0, 1), " ", fixed (t, 0, 1), newline))
+END

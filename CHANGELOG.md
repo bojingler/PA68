@@ -7,6 +7,21 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-12
 
+- **V7b**: the bodies of `DPAR FOR` loops run on a device that takes them. With `--vec` the native emitter writes an
+  entry for every loop whose body is eligible (its captures as a chunk's record holds them, the formats, the result, the
+  profile) and makes the loop's result in the shared domain of the device that places; where a device that runs bodies
+  is attached, the worker that creates the loop measures its first iterations also with one worker and offers the rest
+  to the layer, which launches the body where a device runs bodies exactly, every row it reads and the result lie in
+  that device's domain, the model or `offload=always` says so and the scheduler finds room, and waits parked. The flag
+  gives the rest back to the host, which writes over what the device wrote: values and failures stay the host's. A
+  launch given up keeps every row it reads and its result until the device has ended it, and the program gets a row of
+  the host's; after a lost device the host computes the whole loop again; the device's thread has a worker's stacks, and
+  their ends are the flag; the end of a run waits for no launch; the layer collects only where native code collects (a
+  program through C with a module compiled apart collected there before, and lost rows under the collector's stress).
+  The sim runs bodies in the host form (`sim.bodies = host`); the scheduler's log names a body's launch and
+  `sched-check` has its rule; the report says what became of every body. Without a device that runs bodies nothing
+  measurable changes; beside one whose model gives a loop to the host, a short loop costs 59 to 140 ns more with one
+  worker.
 - **X207** `f88ce34`: the GNU prelude declares what GNU Algol 68 declares: `string_to_real (s, r)`, `string_to_long_real` and
   `string_to_long_long_real`, the Report's `string to L real` (RR 10.3.2.1.j) with its mode `(STRING, REF L REAL) BOOL`,
   and no `string_to_int` (GNU Algol 68 has none). The old one-parameter forms failed with `F-implementation` on the
@@ -19,7 +34,7 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-11
 
-- **X205**: D116 built. A pure routine may receive an unqualified routine, pass it on and yield it, but not call it:
+- **X205** `377fb5c`: D116 built. A pure routine may receive an unqualified routine, pass it on and yield it, but not call it:
   such a call is `E-EFF-4` (Foundation 6.2.1 item 5, through rule 3 and 5.3.4). A pass behind the effects walk judges in
   a pure routine text the routine of every call and every deproceduring, also a second one and one behind a
   dereferencing: it must be one the text cannot have received. Such are its own routine texts and identities of them

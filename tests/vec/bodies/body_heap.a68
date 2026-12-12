@@ -1,0 +1,9 @@
+COMMENT body_heap.a68 (V7b): a body over a row of the heap: no device that keeps its own memory reaches it, the host runs it COMMENT
+BEGIN
+  INT n = 200000;
+  REF [] REAL h = HEAP [1 : n] REAL; FOR i TO n DO h[i] := i OD;
+  [] REAL a = h;
+  [] REAL r = DPAR FOR i TO n DO a[i] + 1.0 OD;
+  REAL s := 0.0; FOR i TO n DO s +:= r[i] OD;
+  print ((fixed (s, 0, 1), newline))
+END

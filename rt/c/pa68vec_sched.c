@@ -228,6 +228,8 @@ void pa_sched_note(const char *fmt, ...) {
 static void sim_line(const char *line) { if (logging) log_write(line, strlen(line)); }
 
 /* ---- sites: the record read once (format 2 or 3, not off; scrambled where asked), and the history ---- */
+static int bodies_run;   /* (V7b) the placing device runs the bodies of DPAR FOR loops: an eligible body (format 3) counts as an offer */
+void pa_sched_bodies(int yes) { bodies_run = yes; }
 static uint64_t mix(uint64_t x) { x ^= x >> 33; x *= 0xff51afd7ed558ccdull; x ^= x >> 33; x *= 0xc4ceb9fe1a85ec53ull; x ^= x >> 33; return x; }
 static void grow_sites(void) {
   int c = csites ? 2 * csites : 1024;
@@ -260,6 +262,7 @@ static ssite *site_of(const pa_vecsite *s) {
       for (int k = 0; k < s->consumers && s->consumer; k++) {
         const pa_vecuse *c = &s->consumer[k];
         if (c->kind == 1) x->offers++;
+        else if (c->kind == 2 && bodies_run && s->format >= 3 && (c->what & PA_VECBODY_ELIGIBLE)) x->offers++;   /* (V7b, 5.3) a body a device may run */
         if (c->depth > c->shared || c->shared < 0) x->repeats = 1;   /* (a loop holds the consumer and not the generator: the same block again) */
       }
       if (sites_mode == 2) {   /* the scrambled table: every field another's, fixed by the site's number and position (the same in every

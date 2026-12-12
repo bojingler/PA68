@@ -1,0 +1,8 @@
+COMMENT keep.a68 (V7b, the review of V7b: F7): a module that apart.a68 accesses, compiled apart through C (pa68cc -c):
+  its object registers through rt/c/pa68native.c, which brings pa_x_collect into the program's link (Makefile,
+  check-vec) COMMENT
+MODULE Keep =
+DEF
+  PUB PROC twice = (REAL x) REAL: 2.0 * x;
+  SKIP
+FED

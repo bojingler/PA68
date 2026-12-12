@@ -60,8 +60,9 @@ decision D105).
   scheduler of shared memory from the device facts that `pa68devices` measures and what the compiler hands it of each
   site; the memory a program may take is `--vec-memory`. On a device run the library's whole-row operations and the
   bodies of pure `DPAR FOR` loops, as PTX and OpenCL C that the compiler writes and the driver compiles at run time;
-  which bodies a device can run is decided (V7a, `doc/ir.md`), the layer's path for them, the two emitters and
-  generated programs are to come; `LONG REAL` stays on the processor before
+  which bodies a device can run is decided (V7a, `doc/ir.md`) and the layer runs them behind the host's measured first
+  chunk where a device takes them (V7b; the sim's host form alone so far), the two emitters (V7c, V7d) and generated
+  programs (V7e) are to come; `LONG REAL` stays on the processor before
   Beta 1; the reference interpreter never uses a device. The scheduler divides one computation between the devices and
   the processor's idle workers so that they finish together, at nodes of the library's trees for reductions.
 - OpenCL's fine-grained shared memory as a domain waits for a device that offers it here: POCL has no checksummed item
@@ -95,6 +96,11 @@ decision D105).
   reads) holds the layer's verbose report at the program's end, which waits for that lock, on the build before too; and
   sched-check disagrees with the scheduler's rules about once in a thousand runs of losses and stops (`settled k=...:
   the rules unpin unit ... first`), before X196 as well: not narrowed yet.
+- Bodies of `DPAR FOR` loops on a device (V7b): a body reads every captured row whole into the working set (no
+  analysis of subscripts), and a working set beyond the budget sends the body to the host (no pieces). A launch given
+  up keeps what it reads until its device ends it and writes a row the program no longer holds (V7c and V7d inherit
+  that). A program with such a loop attaches the devices of its list at its start, also where it never offers a body
+  (`doc/vec.md`, "What a program sees").
 - 0.6.0: the device emitters, the precision of every mode on devices, several devices and their scheduler; then Beta
   1. After 1.0.0: HIP, Level Zero, Metal; ports to Windows and macOS are earmarks, not scheduled.
 
@@ -267,6 +273,9 @@ One to three lines each, what is open and where its details are. What has been d
 - Where the end of a task's stack comes inside the runtime or a foreign function (natively more than 16 KiB below
   the routine that called it; through C anywhere: the probe of a routine's entry cost a recursion through C 3.5 %),
   with a group begun and not joined, or on a helper thread, the program ends (X203b, `doc/native.md`).
+- The library's offers go past those 16 KiB: the layer's host part runs the tree kernels (`pa_vec_tree_real*`, 44 KiB of
+  frame; `pa_vec_tree_int`, 36 KiB) on the caller's stack, 48 KiB and more below `pa_x_vec_offer` in 27 of 1023 offers
+  measured (16 KiB in 25 more): a task whose stack ends there ends the program instead of failing alone.
 - A deep recursion through `DPAR` clauses or awaited futures at several workers can take minutes: the pool walks a
   chain of task records as long as the recursion is deep at every spawn (`wake_for`, the parents; before X203b too),
   at every join (`cancelled`, the parents, whose notes go stale at every outcome fixed) and at every look of a

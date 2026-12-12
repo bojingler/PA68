@@ -1,0 +1,15 @@
+COMMENT body_beside.a68 (V7b): a C function that may wait (poll, marked BLOCKING) is lent a VEC row in one constituent of a
+  parallel clause while a DPAR FOR of the other reads the row.  The loop's creator copies the row while such a call is
+  out (X82), and the bodies read the copy wherever they run: on the heap, where no device that keeps memory of its own
+  reaches it (tests/tools/vec-check.py).  The engines differ in when the second constituent runs (through C the function
+  is called in place and the loop comes behind it), so what is printed is what poll leaves in every engine: an element
+  it was not lent, and the row at the end COMMENT
+BEGIN
+  PROC (REF INT, INT, INT32) INT32 c_poll = NEST BLOCKING C "poll";   # int poll (struct pollfd *, nfds_t, int) #
+  INT n = 200000;
+  VEC [1 : n] INT b; FOR i TO n DO b[i] := -1 OD;
+  INT32 polled := SHORTEN 0; INT seen := 0;
+  PAR (BEGIN polled := c_poll (b[1], 4, SHORTEN 600) END,
+       BEGIN [] INT r = DPAR FOR i TO n DO b[i] * 2 OD; seen := r[n] END);
+  print (("seen ", whole (seen, 0), ", poll gave ", whole (polled, 0), ", the row is ", whole (b[1], 0), " ", whole (b[5], 0), newline))
+END

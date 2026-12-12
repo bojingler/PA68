@@ -647,7 +647,9 @@ arguments and calls it:
   (`t->control`, the record, `t->index`, `t->last`, `t->by`, `t->results`) and calls the routine, so an
   iteration costs no call (the map over 8 million elements with the body in place, one worker: 0.60 to
   0.38 s, the loop into an existing row 0.22 s). The reference interpreter makes a task of every iteration
-  and runs the routine from k to k. With one worker the loop is one chunk. With more, nothing is known of what an iteration costs, so it is measured:
+  and runs the routine from k to k. With one worker the loop is one chunk (since V7b, where
+  the loop has an entry and a device that runs bodies is attached, its first iterations are measured as with more workers, and the rest,
+  where the layer does not take it, is a second chunk run in place). With more, nothing is known of what an iteration costs, so it is measured:
   the worker that creates the loop runs its first iterations itself, for 5 microseconds
   (`PA68_MEASURE_NS`) and until the rest of the loop is estimated at four chunks or more, and cuts the rest
   into chunks that take 20 microseconds or more each (`PA68_CHUNK_NS`), at most four a worker. A loop too

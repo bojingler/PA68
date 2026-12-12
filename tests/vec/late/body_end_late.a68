@@ -1,0 +1,10 @@
+COMMENT body_end_late.a68 (V7b, the review of V7b: F5): a launch given up (tests/vec/records/body_lag_long.rec: it
+  begins 60 s after the device's thread took it; a launch_limit of 0.05 s) runs still when the program ends: the end
+  does not wait for it, and the report says it was running (tests/tools/vec-check.py) COMMENT
+BEGIN
+  INT n = 4096;
+  VEC [1 : n] REAL a; FOR i TO n DO a[i] := REAL (i) OD;
+  [] REAL b = DPAR FOR i TO n DO a[i] * 2.0 OD;
+  REAL s := 0.0; FOR i TO n DO s +:= b[i] OD;
+  print ((fixed (s, 0, 1), newline))
+END

@@ -151,7 +151,9 @@ static inline char *pa_ds_settle(void) {   /* the far end's top, after the far b
   if (b && ((char **)b)[0] >= pa_ds_top) { do b = ((char **)b)[1]; while (b && ((char **)b)[0] >= pa_ds_top); *newest = b; }
   return b ? b : pa_ds_limit - 16;
 }
+extern void pa_ds_on_device(void) __attribute__((weak));   /* (V7b) rt/c/pa68par.c: on a thread that runs a DPAR FOR body as a device would, its runner's flag (it does not come back there) */
 static inline void pa_ds_exhausted(void) {
+  if (pa_ds_on_device) pa_ds_on_device();
   static const char m[] = "pa68: error F-resource-exhaustion: the data stack is exhausted\n"; pa68_sys_write(2, (const uint8_t *)m, sizeof m - 1); pa68_sys_exit(71);
 }
 static inline void *pa_ds_alloc(size_t n) {

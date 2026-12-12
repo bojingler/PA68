@@ -57,6 +57,9 @@ const pa_vec_key pa_vec_keys[] = {
   { "sim.alloc_fail", PA_VK_NUMBER, NULL }, { "sim.map_fail", PA_VK_NUMBER, NULL }, { "sim.lost_at", PA_VK_NUMBER, NULL }, { "sim.lost_at_move", PA_VK_NUMBER, NULL }, { "sim.lost_exact", PA_VK_BOOL, NULL }, { "sim.where", PA_VK_BOOL, NULL },
   { "sim.late", PA_VK_NUMBER, NULL }, { "sim.zero", PA_VK_BOOL, NULL }, { "sim.busy", PA_VK_NUMBER, NULL },
   { "sim.sleep", PA_VK_BOOL, NULL }, { "sim.resident", PA_VK_ENUM, "host device" }, { "sim.shared_limit", PA_VK_SIZE, NULL },
+  { "sim.bodies", PA_VK_ENUM, "none host" },   /* (V7b) the bodies of DPAR FOR loops it runs: the host's routine over its view (V7c: openclc) */
+  { "sim.stack", PA_VK_SIZE, NULL }, { "sim.data_stack", PA_VK_SIZE, NULL },   /* (V7b, the review's F1) its thread's stacks where it runs bodies: a worker's unless less is said */
+  { "sim.lag", PA_VK_NUMBER, NULL },   /* (V7b, the review's F2) a body's launch begins so many seconds after its thread took it (a device busy with other work) */
 };
 const int pa_vec_nkeys = (int)(sizeof pa_vec_keys / sizeof pa_vec_keys[0]);
 _Static_assert(sizeof pa_vec_keys / sizeof pa_vec_keys[0] <= PA_VEC_KEYS, "a record holds every key");

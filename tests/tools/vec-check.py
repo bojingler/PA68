@@ -37,9 +37,108 @@ DIVIDED = r"offers \d+:.* [1-9]\d* divided between a device and the host"   # (X
 SPLIT_OK = ["split_maps", "split_sums", "split_tasks", "split_history"]; SPLIT_FAIL = ["fail_split_head", "fail_split_tail", "fail_split_both", "fail_split_sum"]
 ELEMENT = r"offers \d+:.* [1-9]\d* an element the device would not give"   # (X177f)
 ALL = ["ops", "noreal", "fail_overflow", "fail_division", "fail_sum", "fail_late", "model", "notvec", "rewrite", "par", "home_offer", "tree"]
+# (V7b) the bodies of DPAR FOR loops (tests/vec/bodies): taken by a device that runs them (sim.bodies = host), given back by the flag
+BODIES_OK = ["body_map", "body_rows", "body_short", "body_int", "body_nest"]; BODIES_FLAG = ["body_fail_last", "body_fail_mid", "body_fail_on", "body_nan", "body_overflow"]
+QUICK = {"PA68_MEASURE_NS": "1", "PA68_CHUNK_NS": "1"}   # (the review of V7b: a first chunk that ends at once, so that every loop offers its rest)
+BODY_DONE = r"bodies \d+:.* [1-9]\d* done on a device"; BODY_FLAG = r"bodies \d+:.* [1-9]\d* given back by the flag"; BODIES = r"pa68 vec: bodies \d+:"
 LOST = (71, r"error F-resource-exhaustion: the device that held these values was lost")
 def configs():
     return [
+        # (V7b) the bodies of DPAR FOR loops: run on the device that runs them (its host form) behind the host's measured first
+        # chunk, at 1, 4 and 128 workers and under the collector's stress; given back by the flag where an iteration fails (the
+        # failure and which one is the host's) or a result is no number; a heap row no device reaches, a device without the
+        # formats, one that runs no bodies, offload=never, the model on a slow device: the host; through C never a body (no entry)
+        Config("bodies on the device", "body", BODIES_OK, tune="always", want={"native": [BODY_DONE, r"launches' faults 0;"]}, never={"c": [BODIES]},
+               log_want={"native": [r"^pa68 sched: body k=[1-9]"]}, self_test="a body's"),
+        Config("bodies on the device, one worker", "body", BODIES_OK, tune="always", env={"PA68_WORKERS": "1"}, want={"native": [BODY_DONE]}, never={"c": [BODIES]}),
+        Config("bodies on the device, 128 workers", "body", BODIES_OK + BODIES_FLAG + ["body_cancel"], tune="always", env={"PA68_WORKERS": "128"}, paths=("native",)),
+        Config("bodies on the device, a loop in a unit beside a failing one", "body", ["body_cancel"], tune="always", env={"PA68_WORKERS": "4"}),
+        Config("bodies on the device, a loop in a unit beside a failing one, one worker", "body", ["body_cancel"], tune="always", env={"PA68_WORKERS": "1"}),
+        Config("bodies on the device, the collector's stress", "body", ["body_map", "body_rows", "body_fail_mid"], tune="always",
+               env={"PA68_WORKERS": "4", "PA68_GC": "stress,poison"}, paths=("native",), limit=600),
+        Config("bodies on the device beside a future that allocates, the collector's stress, 4 workers", "body", ["body_collect"], tune="always",
+               env={"PA68_WORKERS": "4", "PA68_GC": "stress,poison"}, want={"native": [BODY_DONE]}, paths=("native",), limit=600),
+        Config("bodies on the device beside a future that allocates, the collector's stress, 128 workers", "body", ["body_collect"], tune="always",
+               env={"PA68_WORKERS": "128", "PA68_GC": "stress,poison"}, want={"native": [BODY_DONE]}, paths=("native",), limit=600),
+        Config("bodies given back by the flag", "body", BODIES_FLAG, tune="always", want={"native": [BODY_FLAG]}, never={"native": [BODY_DONE], "c": [BODIES]}),
+        Config("bodies given back by the flag, one worker", "body", BODIES_FLAG, tune="always", env={"PA68_WORKERS": "1"}, want={"native": [BODY_FLAG]}),
+        Config("bodies: a row no device reaches", "body", ["body_heap"], tune="always", want={"native": [r"bodies \d+:.* [1-9]\d* a row no device reaches"]},
+               never={"native": [BODY_DONE]}),
+        Config("bodies: no binary64 on the device", "body_b32", ["body_map", "body_short"], tune="always",
+               want={"native": [r"bodies \d+:.* [1-9]\d* no device does it exactly"]}, never={"native": [BODY_DONE]}),
+        Config("bodies: binary32 alone on a device without binary64", "body_b32", ["body_int"], tune="always", want={"native": [BODY_DONE]}),
+        Config("bodies: a device that runs none (the layer is not asked)", "body_none", BODIES_OK, tune="always", never={"any": [BODIES]}),
+        Config("bodies: a device that runs none, one worker", "body_none", BODIES_OK + BODIES_FLAG, tune="always", env={"PA68_WORKERS": "1"},
+               never={"any": [BODIES]}),
+        Config("bodies: a C function that may wait beside", "body", ["body_beside"], tune="always",
+               want={"native": [r"bodies \d+:.* [1-9]\d* a row no device reaches"]}, never={"native": [BODY_DONE], "c": [BODIES]}),
+        Config("bodies: the result on the heap", "body", ["body_result_heap"], tune="always", env={"PA68_VEC_MEMORY": "1M"},
+               want={"native": [r"bodies \d+:.* [1-9]\d* a row no device reaches"]}, never={"native": [BODY_DONE]}),
+        Config("bodies: no entry", "body", ["body_ineligible", "body_vecnone", "body_novec"], tune="always", never={"any": [BODIES]}),
+        Config("bodies: a launch that does not end", "body_late", ["body_map"], tune="always,launch_limit=1",
+               want={"native": [r"bodies \d+:.* 1 a device did not end in time;", r"set aside: the body of a loop of \d+ iterations did not end within 1 s"]},
+               never={"native": [BODY_DONE]}),
+        Config("bodies: the pool cuts nothing the device took", "body", ["body_map"], tune="always", env={"PA68_WORKERS": "4", "PA68_POOL_VERBOSE": "1"},
+               want={"native": [BODY_DONE, r"; loops 1, cut into chunks 0;"]}, paths=("native",)),
+        Config("bodies: a loop the model gave the host has its next results on the heap", "body_slow", ["body_twice"], tune="model",
+               want={"native": [r"bodies 3: 2 a row no device reaches; 1 the model chose the host;"]}),
+        Config("bodies: a loop a device takes every time", "body", ["body_twice"], tune="always", want={"native": [r"bodies 3: 3 done on a device;"]}),
+        Config("bodies: a loop three times as long is offered again", "body_slow", ["body_grow"], tune="model", want={"native": [r"bodies 2: 2 the model chose the host;"]}),
+        Config("bodies: a result smaller than min_shared", "body", ["body_small"], tune="always",
+               want={"native": [r"bodies \d+:.* [1-9]\d* a row no device reaches"]}, never={"native": [BODY_DONE]}),
+        Config("bodies: offload=never", "body", ["body_map"], tune="never", want={"native": [r"bodies \d+:.* [1-9]\d* offload=never"]}, never={"native": [BODY_DONE]}),
+        Config("bodies: the model on a slow device", "body_slow", BODIES_OK, tune="model", want={"native": [r"bodies \d+:.* [1-9]\d* the model chose the host"]},
+               never={"native": [BODY_DONE]}),
+        # (the review of V7b) every program of these runs its first chunk briefly (QUICK), so that every loop offers its rest
+        # F1: the end of the data stack of the device's thread is the flag, never the program's end (a body that keeps a variable
+        # an iteration; a device with a data stack of 256 KiB), also with the report; a worker's data stack holds it, also 80 MB
+        Config("bodies: the device's data stack ends: the flag", "body_smallds", ["body_locs"], tune="always", env=QUICK, want={"native": [BODY_FLAG]}, paths=("native",)),
+        Config("bodies: the device's data stack ends: the flag, one worker", "body_smallds", ["body_locs"], tune="always", env=dict(QUICK, PA68_WORKERS="1"),
+               want={"native": [BODY_FLAG]}, paths=("native",)),
+        Config("bodies: a worker's data stack on the device", "body", ["body_locs"], tune="always", env=QUICK, want={"native": [BODY_DONE]}, never={"native": [BODY_FLAG]},
+               paths=("native",)),
+        Config("bodies: a worker's data stack on the device holds 80 MB", "body", ["body_locs_large"], tune="always", env=dict(QUICK, PA68_VEC_MEMORY="256M"),
+               want={"native": [r"bodies 1: 1 done on a device;"]}, paths=("native",), limit=120),
+        # F2: a launch the layer gives up (it begins 0.3 s after the device's thread took it, a launch_limit of 0.05 s) writes into no
+        # row the program holds (the program writes the lent row it read meanwhile), and keeps every row it reads until it has run
+        # (collections meanwhile and behind it; the report would say a row was freed before), also queued behind another
+        Config("bodies: a launch given up writes into no row the program holds", "body_lag", ["body_late_lent"], tune="always,launch_limit=0.05", env=QUICK,
+               want={"native": [r"bodies 1: 1 a device did not end in time;", r"rows of the host's given for a launch given up or lost 1\b"]}, paths=("native",), limit=120),
+        Config("bodies: a launch given up keeps the rows it reads", "body_lag", ["body_late_freed"], tune="always,launch_limit=0.05", env=dict(QUICK, PA68_WORKERS="16"),
+               want={"native": [r"bodies 1: 1 a device did not end in time;", r"launches kept with their storage after the offer stopped waiting: 1, given back: 1"]},
+               never={"native": [r"FREED BEFORE"]}, paths=("native",), limit=300),
+        Config("bodies: a launch given up keeps the rows it reads, poison", "body_lag", ["body_late_freed"], tune="always,launch_limit=0.05",
+               env=dict(QUICK, PA68_WORKERS="16", PA68_GC="poison"), want={"native": [r"launches kept with their storage after the offer stopped waiting: 1, given back: 1"]},
+               never={"native": [r"FREED BEFORE"]}, paths=("native",), limit=300),
+        Config("bodies: a launch given up keeps the rows it reads, the collector's stress", "body_lag", ["body_late_freed"], tune="always,launch_limit=0.05",
+               env=dict(QUICK, PA68_WORKERS="16", PA68_GC="stress,poison"), want={"native": [r"launches kept with their storage after the offer stopped waiting: 1, given back: 1"]},
+               never={"native": [r"FREED BEFORE"]}, paths=("native",), limit=600),
+        Config("bodies: two launches given up, one queued behind the other", "body_lag", ["body_late_queued"], tune="always,launch_limit=0.05", env=dict(QUICK, PA68_WORKERS="16"),
+               want={"native": [r"bodies 2: 1 a device did not end in time; 1 its device was set aside while it waited;", r"rows of the host's given for a launch given up or lost 2\b",
+                                r"launches kept with their storage after the offer stopped waiting: 2, given back: 2"]}, never={"native": [r"FREED BEFORE"]}, paths=("native",), limit=300),
+        # F3: a device lost at its first launch, when only the loop's own result lay on it: the host computes the whole loop again
+        Config("bodies: a device lost with the loop's own result alone, four workers", "body_lost", ["body_lost"], tune="always", env=dict(QUICK, PA68_WORKERS="4"),
+               want={"native": [r"bodies 1: 1 a device was lost;", r"rows of the host's given for a launch given up or lost 1\b"]}, paths=("native",)),
+        Config("bodies: a device lost with the loop's own result alone, one worker", "body_lost", ["body_lost"], tune="always", env=dict(QUICK, PA68_WORKERS="1"),
+               want={"native": [r"bodies 1: 1 a device was lost;"]}, paths=("native",)),
+        # F4: 64 loops of one shape that the model gives the host, side by side: one result each in shared memory, the next ones on
+        # the heap (64 loops in 1024 places: some two meet at a home, from 64 to some 70 places looked at; the low bits of the
+        # product give the entries of this program, 288 bytes apart, 32 homes, and 96 places; the table before the repair held
+        # 16 of them); a loop over a local row (no device reaches it): no result in shared memory at all
+        Config("bodies: 64 loops declined side by side", "body_slow", ["body_many"], tune="model", env=QUICK,
+               want={"native": [r"results made in shared memory 64,", r"bodies 192: 128 a row no device reaches; 64 the model chose the host;",
+                                r"noted 64 \(places looked at (6[4-9]|7[0-9]|80)\)"]}, paths=("native",)),
+        Config("bodies: a loop over a local row makes no result in shared memory", "body", ["body_local"], tune="always", env=QUICK,
+               want={"native": [r"results made in shared memory 0,", r"bodies 8: 8 a row no device reaches;"]}, paths=("native",)),
+        # F5: the end of a run waits for no launch nobody waits for: one given up, one of a future nobody awaits (each begins 60 s
+        # after the device's thread took it), one queued behind a launch that never ends; the report says a body ran still
+        Config("bodies: the end waits for no launch given up", "body_lag_long", ["body_end_late"], tune="always,launch_limit=0.05", env=QUICK,
+               want={"native": [r"a launch of a body was still running at the report"]}, log_count={"native": [(r"^pa68 sched: body k=", 1)]}, paths=("native",), limit=30),
+        Config("bodies: the end waits for no launch of a future nobody awaits", "body_lag_long", ["body_end_orphan"], tune="always,launch_limit=30",
+               env=dict(QUICK, PA68_WORKERS="16"), want={"native": [r"a launch of a body was still running at the report"]}, log_count={"native": [(r"^pa68 sched: body k=", 1)]},
+               paths=("native",), limit=25),
+        Config("bodies: the end runs no body queued behind a launch that never ends", "body_late_lag", ["body_end_queued"], tune="always,launch_limit=30",
+               env=dict(QUICK, PA68_WORKERS="16"), log_count={"native": [(r"^pa68 sched: body k=", 2)]}, paths=("native",), limit=25),
         # (X177f) co-execution: the programs of tests/vec/split divided at the share given (split=SHARE) and by the model of
         # the records (split.rec: the scheduler's shared memory; split_unified.rec: the host's memory, also through C), at 1,
         # 4 and 128 workers and under the collector's stress; never with split=never, nor where the division's own cost is
@@ -395,7 +494,7 @@ def check_verified(s0, records):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--build", required=True); ap.add_argument("--programs", default="tests/vec/offer,tests/vec/sched,tests/vec/plans,tests/vec/split"); ap.add_argument("--records", default="tests/vec/records")
+    ap.add_argument("--build", required=True); ap.add_argument("--programs", default="tests/vec/offer,tests/vec/sched,tests/vec/plans,tests/vec/split,tests/vec/bodies,tests/vec/late"); ap.add_argument("--records", default="tests/vec/records")
     ap.add_argument("--flags", default="--standard rt/prelude/standard.a68"); ap.add_argument("--gnu", default="rt/prelude/ga68compat.a68")
     ap.add_argument("--jobs", type=int, default=8)
     ap.add_argument("--only", default=None, help="the configurations whose name has this text")
@@ -458,8 +557,8 @@ def main():
             if bad: fail(f"{where}: sched-check --self-test on its log: {st.getvalue()[-300:]!r}")
         status = int(open(os.path.join(progs, n + ".status")).read()) if os.path.exists(os.path.join(progs, n + ".status")) else 0
         diag = open(os.path.join(progs, n + ".diag")).read() if os.path.exists(os.path.join(progs, n + ".diag")) else ""
-        report = "\n".join(l for l in p.stderr.splitlines() if l.startswith("pa68 vec:"))
-        said = "".join(l + "\n" for l in p.stderr.splitlines() if not l.startswith("pa68 vec:") and not l.startswith("pa68: vector kernels"))
+        report = "\n".join(l for l in p.stderr.splitlines() if l.startswith("pa68 vec:") or l.startswith("pa68: pool:"))   # ((V7b) and the pool's, PA68_POOL_VERBOSE)
+        said = "".join(l + "\n" for l in p.stderr.splitlines() if not l.startswith("pa68 vec:") and not l.startswith("pa68: vector kernels") and not l.startswith("pa68: pool:"))
         # (as run-check.py compares: the program's path by its name, a place in the prelude or the library by the file)
         said_cmp = said.replace(os.path.join(progs, n + ".a68"), n + ".a68")
         said_cmp = re.sub(r"\S*/prelude/(\w+\.a68):\d+:\d+", r"\1", said_cmp)
@@ -481,7 +580,8 @@ def main():
             if float(m) > 100: fail(f"{where}: the device's modelled time is {m} s")
         on = [int(x) for x in re.findall(r"granules on the device (\d+)", report)]
         away = re.search(r"granules that lie on a device \(the word asked before a C function\): (-?\d+)", report)
-        if away and int(away.group(1)) != sum(on): fail(f"{where}: {away.group(1)} granules away by the word, {sum(on)} by the devices")
+        if away and int(away.group(1)) != sum(on) and "a launch of a body was still running at the report" not in report:
+            fail(f"{where}: {away.group(1)} granules away by the word, {sum(on)} by the devices")
         shutil.rmtree(run_dir, ignore_errors=True)
     with ThreadPoolExecutor(max_workers=a.jobs) as pool: list(pool.map(run_one, runs))
     # (the review of X177b+c, F1 to F3: 4.9) a loss at the k-th move and at the k-th launch, the sim exact (sim.lost_exact =

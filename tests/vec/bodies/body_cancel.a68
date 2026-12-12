@@ -1,0 +1,8 @@
+COMMENT body_cancel.a68 (V7b): a loop whose body a device may run in one unit of a DPAR, the other unit failing: the outcome
+  is the second unit's failure, whatever the loop was doing then (cancelled at the end of its wait, or done) COMMENT
+BEGIN
+  INT n = 200000;
+  VEC [1 : n] REAL a; FOR i TO n DO a[i] := i OD;
+  STRUCT (REAL t, INT k) x = DPAR ((REAL t := 0.0; [] REAL r = DPAR FOR i TO n DO a[i] * 2.0 OD; FOR i TO n DO t +:= r[i] OD; t), 1 OVER (n - n));
+  print ((fixed (t OF x, 0, 1), newline))
+END

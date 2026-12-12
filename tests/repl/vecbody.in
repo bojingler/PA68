@@ -1,0 +1,10 @@
+INT n = 200000
+VEC [1 : n] REAL a
+FOR i TO n DO a[i] := i OD
+[] REAL r = DPAR FOR i TO n DO a[i] * 0.5 + 1.0 OD
+r[1] + r[n]
+PROC twice = (REAL k) REAL: (INT m = n; [] REAL q = DPAR FOR i TO m DO a[i] * k OD; REAL s := 0.0; FOR i TO m DO s +:= q[i] OD; s)
+twice (2.0)
+twice (0.25)
+[] INT c = DPAR FOR i TO n DO (ENTIER a[i]) MOD 7 OD
+(INT s := 0; FOR i TO n DO s +:= c[i] OD; s)

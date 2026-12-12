@@ -1,0 +1,9 @@
+COMMENT body_result_heap.a68 (V7b): the row a body reads lies in the device's domain and its result does not (vec-check gives
+  the program a budget of one megabyte: the result's 1.6 MB are made on the heap), so the host runs the body COMMENT
+BEGIN
+  INT n = 200000;
+  VEC [1 : 16] REAL a; FOR i TO 16 DO a[i] := i OD;
+  [] REAL r = DPAR FOR i TO n DO a[(i - 1) MOD 16 + 1] * 0.5 OD;
+  REAL s := 0.0; FOR i TO n DO s +:= r[i] OD;
+  print ((fixed (s, 0, 1), newline))
+END

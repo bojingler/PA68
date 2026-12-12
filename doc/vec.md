@@ -13,9 +13,14 @@ Nothing but time. A program's values are the same with every device and without 
 offers nothing usable, fails its verification or refuses memory is the layer's affair, and the program runs as without
 it. `PA68_VEC_VERBOSE=1` makes the runtime say at the end what it attached and why a device was not used.
 
-The layer comes into a program only with its vector generators: a program that writes no `VEC` attaches nothing
-whatever `PA68_VEC` says, and starts no thread for devices. The reference interpreter attaches nothing (`VEC` is
-`HEAP` there); the compiled engines and the compiled session do.
+The layer comes into a program only with its vector generators or, since V7b, with the entry of a `DPAR FOR` body (a
+program compiled with `--vec`, any list but `none`, that has a loop whose body a device can run: "The bodies of `DPAR
+FOR` loops"). Such a program attaches the devices of its list at its start, as one that writes `VEC` does, also where it
+never offers a body: its start takes some 0.2 ms more (1.5 to 1.6 ms against 1.3 to 1.4 ms without `--vec`, with a sim
+whose facts are kept: the medians of the table of "The bodies of `DPAR FOR` loops"), and it forks `pa68devices` once
+where the facts are not kept. A program that has neither attaches nothing whatever `PA68_VEC` says, and starts no thread
+for devices. The reference interpreter attaches nothing (`VEC` is `HEAP` there); the compiled engines and the compiled
+session do.
 
 ## Attaching
 
@@ -522,10 +527,78 @@ alone, its share computed so). The first offer of a program whose pool has not s
 ## The bodies of `DPAR FOR` loops
 
 Which bodies of `DPAR FOR` loops a device can run is decided by the compiler (`DEVSUBSET`, `doc/ir.md`, V7a) and written
-into the table of sites (format 3, `doc/native.md`); `pa68ir --vec-bodies` shows it. No body runs on a device yet: the
-layer's path for them, the texts (OpenCL C and PTX, written by the compiler and compiled by the driver at run time) and
-their tests come with the next slices of V7. Until then every body runs on the processor, and the scheduler counts a
-body that reads a row in place as the host's work, as before.
+into the table of sites (format 3, `doc/native.md`); `pa68ir --vec-bodies` shows it. Since V7b a program compiled with
+`--vec` (any list but `none`; `pa68c`, `pa68nc`, and `pa68i --native` for every attempt) carries an *entry* for every
+loop whose body is eligible (`pa_vecbody` in `rt/c/pa68vec.h`: the loop's position, the texts, the formats the body
+needs, the kind and bytes of its result's elements, the record of a chunk capture by capture, its profile), and the
+native emitter makes the loop's row of results with `pa_x_vec_new_row_d` and runs the loop with `pa_x_dpar_for_dev`. The
+result lies in the shared domain of the device that places where the scheduler gives it room, except where it is smaller
+than that device's `shared.min_shared`, the loop runs under `offload=never`, or the model gave the rest of the same loop
+to the host at about its length (a loop more than twice as long is offered again): there it is made on the heap, because
+fresh pages of shared memory cost a loop that runs on the host up to its own time again; and where a row the body reads
+lies where the device does not reach it (a local row, a row of the heap on a device that keeps its own memory): the
+layer asks that before it makes the result, from the loop's record of captures, which the emitted code makes first. The
+loops the model gave the host are a table of 1024 places by the entry's address (open addressing from the top bits of a
+multiplicative hash, at most 32 places looked at): 64 loops of one shape side by side are 64 entries, noted at some 64
+to 70 places (the report counts them). Without `--vec`, with `--vec=none`, for a body that is not eligible, through C
+and in the interpreters nothing of this exists. With an entry and no device that runs bodies attached the loop is what
+it was: one load of `pa_vec_bodies` and a branch. What that costs a loop was measured on the tree that lands (the
+review's table, `build/validation/v7b/review_rerun/timing.py`: the cost of a loop as the difference of runs of R and 2R
+loops, both builds interleaved in seven rounds under the heavy lock, the median of the rounds, against the build of main
+before V7b): with nothing attached, and with a device attached that runs no bodies, a loop of 1 to 10^6 iterations at 1,
+4 and 16 workers costs what it cost before (0.91 to 1.14 times, the table's scatter: main against itself beside a device
+that runs no bodies, 0.92 to 1.09); beside a device that runs bodies and whose model gives the loop to the host, a loop
+with one worker costs 59 to 140 ns more at 1 to 100 iterations (its first chunk measured and the layer asked; 129 ns at
+100 in the review's table) and nothing measurable at 10^6, with four and sixteen workers 0.98 to 1.17 times. Eight loops
+of 200 000 iterations side by side that the model gives the host cost 1.02 to 1.17 times what they cost before (1.29 to
+1.75 times while the table of declined loops took the low bits of its hash), and a loop of 10^6 iterations over a local
+row 1.02 to 1.08 times (1.99 to 5.64 times while its result was made in shared memory).
+
+Where a device that runs bodies is attached (no driver's device does yet: the sim with `sim.bodies = host`;
+`pa_vec_bodies`, raised with `pa_vec_on`), the worker that creates the loop measures its first iterations as it does
+with several workers, also with one (`PA68_MEASURE_NS`), and offers the rest to the layer (`pa_x_vec_body`); a device
+that runs no bodies changes nothing for a loop. The layer asks in order: `offload=never`; a device that runs bodies and
+is not set aside; one that does every format the body needs exactly (as for the library's kernels); whether every
+captured row's elements and the result's lie within one block of that device's domain (the reach of design 4.4: a row of
+the heap, or a result made on the heap, is not launched; a row a C function that may wait was lent is the copy the
+loop's creator made, X82, and lies on the heap); under `offload=model`, whether the device's time (its launch, the
+scheduler's moves, the iterations at the body's mix of operations scaled by the host's measured cost of one) beats the
+rest on the host's workers by the margin; and whether the scheduler finds room for the working set (every captured row
+whole, read, and the result's part, written; a working set beyond the budget goes to the host: no pieces). Then the body
+is launched (the scheduler's log has `body k=... n=... first=... site=...` behind the plan; `sched-check` has its rule)
+and the launching task waits parked; a launching `PAR` constituent holds the others, as one that computes on the host
+does. A launch that ends with its flag set gives the rest back: the host runs it as it would have (cut into chunks; with
+one worker as one chunk in place), writing over whatever the device wrote, so the values, the failure and which failure
+the program sees are the host's. A launch that does not end within `launch_limit` (or whose device is set aside while it
+waits behind another) or fails is given up, and a given-up launch reads and writes nothing the program holds: it keeps
+its record, the blocks of every row it reads and its result row until the device has ended it (in a root, given back
+when the layer sees it ended), and the program gets a row of the host's for the loop's result, with the first chunk's
+elements copied, into which the host computes the rest. So a device that runs such a launch later reads storage that
+lives and writes a row nobody reads; the frames a launch reads by name are static (the constants of the standard
+environment). A device lost during the offer (D89): the program gets a row of the host's and the host computes the whole
+loop again (the first chunk's elements may have lain on the device; the bodies are pure, so the loop's own result is no
+value the program held: D88's fallback); a captured row whose only copy lay on the lost device ends the program as D89
+says. The report (`PA68_VEC_VERBOSE=1`) has a line `bodies N:` with what became of every loop the layer was offered, the
+iterations done on a device and computed again behind the flag, the results made in shared memory and the rows of the
+host's given for a launch given up or lost.
+
+The thread that runs a body as a device would (the sim's host form) has a worker's stacks: a machine stack of 256 MiB
+with a guard of a MiB below it, and a data stack of 1 GiB for the variables of the body (`sim.stack`, `sim.data_stack`
+give less). Every failure on it is the launch's flag and nothing there ends the program: an iteration's, the end of the
+data stack, the end of the machine stack (the runtime's handler for faults returns to the runner where the fault lies in
+the guard of that thread's stack). The end of a program waits for no launch nobody waits for (one given up, one of a
+future nobody awaits): the sim's report counts behind a body it runs as things stand and says so, and its detach leaves
+a thread that runs a body to the process's end. The layer collects (for the scheduler's room, at the stress points) only
+where native code collects: a word the start of a natively compiled program and of a compiled session set
+(`pa_native_collects`), never a program through C, whatever objects of the runtime it links.
+
+The sim's host form (`sim.bodies = host`) runs a body on the device's thread with the program's own code
+(`pa_x_device_run` of the pool: a task record of kind 2 over the iterations, a data stack of the thread's own, no poll
+that collects, a failure that returns to the runner), over the device's view of every captured row and of the result
+(their granules moved there, counted and modelled as for the library's kernels), and sets the flag where an iteration
+fails or a real result is no number. It is the test device of the path: its values are the host's by construction, so
+what it shows is the path (the reach, the plan, the wait, the flag, the redo), not a device's arithmetic, which the
+texts of V7c and V7d bring.
 
 ## The OpenCL backend
 
@@ -914,7 +987,9 @@ faults at `fault_out_bw` on the host's clock, a read where the granule lies at `
 at `dup_invalidate`), two engines (a move and a launch overlap where their granules do not), advice (read-mostly: a
 granule the device reads becomes a read copy, the host keeps reading it; mapped: the device reads it where it lies) and
 the entry `where` (exact; `sim.where = no` refuses it, the scheduler then keeps its belief alone).  Its report counts each
-kind of move. A launch runs on the device's thread: where the record makes the work exact, with the runtime's vector kernels
+kind of move (since V7b, with `sim.bodies = host`, also the bodies of `DPAR FOR` loops in the host form, with
+`sim.stack` and `sim.data_stack` for the stacks of its thread and `sim.lag = SECONDS`, a body's launch beginning so long
+after the thread took it: "The bodies of `DPAR FOR` loops"). A launch runs on the device's thread: where the record makes the work exact, with the runtime's vector kernels
 (which yield what the library's loops yield, and decline where those would fail), a sum by `PARALLEL`'s tree; otherwise
 plain loops that compute as the record says, so that a layer that offers such a device work gives other bits. It
 touches the operands through the device's view and moves their granules to the device (counted, modelled).
@@ -936,8 +1011,9 @@ rule (`shift`: a mark while its pages are protected or opened), so that its stat
 is counted twice. The report (`PA68_VEC_VERBOSE`) is made at the program's end while the devices are attached, and the
 sim's device thread may still be running what was queued (the moves home of a computation cut into pieces are not
 waited for): the sim's report lets the queue run before it counts, so that its count and the word the layer reads behind
-it are of one moment (a launch that does not end, `sim.late`, is not waited for: nothing runs behind it). Only the sim
-waits there, and only for the report.
+it are of one moment (a launch that does not end, `sim.late`, is not waited for: nothing runs behind it; nor, since V7b,
+a body it runs, which the report then says, nor anything from the sim's own thread). Only the sim waits there, and only
+for the report.
 
 Its verification (run by `pa68devices` in a child of the program) finds by trying what the device does: a buffer and
 copies there and back, an arena moved to the device and read back, whether fresh shared memory is zero, and its
@@ -1034,7 +1110,13 @@ judge its log by `sched-check.py`, and `tests/native/fakecuda_test.c` holds the 
 measurements, both in `make check-vec`); `tests/gc/vec_shared.a68`, `vec_rows.a68` and `tests/vec/place.a68` run with their rows in CUDA's
 managed memory under the collector's stress and poison at 1 and 4 workers, through the double in `make check-vec` and
 on the device in `make check-vec-device`; `tests/effects/lend_formula.a68` pins which operands are lent to an operator;
-`tests/tools/readycost-check.py` bounds what an operation and a sum cost with nothing attached. Where the CUDA Toolkit
+`tests/tools/readycost-check.py` bounds what an operation and a sum cost with nothing attached. The bodies of `DPAR
+FOR` loops (V7b): the programs of `tests/vec/bodies` on the four engines with nothing attached and in `vec-check.py`
+under the records `tests/vec/records/body*.rec`, those of `tests/vec/late` (launches given up, a device lost, the end of
+a run) there natively; `tests/native/devthread_test.c` (the device's thread beside collections, and the ends of its two
+stacks as flags); `tests/repl/vecbody` and `vecbody_ds` (a session's attempts, and the device's data stack ending in a
+session's loop); `tests/vec/cpath/entry_linked.a68` (a program through C linked with `rt/pa68entry.o`, under the
+collector's stress: the layer never collects there). Where the CUDA Toolkit
 is installed, `make check-cuda-tools` judges the PTX and our declarations of the driver's entries without a device, and
 `make check-vec-device` runs the kernels and the device's programs under `compute-sanitizer` (X199, the section above).
 

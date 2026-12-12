@@ -1,0 +1,10 @@
+COMMENT body_local.a68 (V7b, the review of V7b: F4): a loop over a local row (its elements at the far end of the data
+  stack: no block of the collector, no device reaches it), its result made anew at every turn. The layer asks the
+  captured rows' reach before it makes the result, so no result is made in a device's shared memory for nothing COMMENT
+BEGIN
+  INT n = 20000;
+  [1 : n] REAL a; FOR i TO n DO a[i] := REAL (i) * 0.5 OD;
+  REAL t := 0.0;
+  FOR round TO 8 DO [] REAL r = DPAR FOR i TO n DO a[i] * 3.0 + 1.0 OD; t +:= r[n] OD;
+  print ((fixed (t, 0, 1), newline))
+END

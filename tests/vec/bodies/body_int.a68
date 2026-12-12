@@ -1,0 +1,8 @@
+COMMENT body_int.a68 (V7b): a body of integers alone (it needs no real format) over a VEC row COMMENT
+BEGIN
+  INT n = 200000;
+  VEC [1 : n] INT b; FOR i TO n DO b[i] := i OD;
+  [] INT r = DPAR FOR i TO n DO (b[i] MOD 7 = 0 | b[i] OVER 7 | b[i] * 3 - 1) OD;
+  INT s := 0; FOR i TO n DO s +:= r[i] OD;
+  print ((whole (s, 0), " ", whole (r[7], 0), " ", whole (r[n], 0), newline))
+END

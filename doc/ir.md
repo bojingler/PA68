@@ -442,9 +442,10 @@ It changes no instruction: the table is a hint for the scheduler of shared memor
 ## Which bodies a device can run: `DEVSUBSET`
 
 `src/ir/devsubset.a68` (V7a) decides, on the IR the host's emitter gets (after the optimiser where `--opt` is given),
-which bodies of `DPAR FOR` loops a device can run to the host's bits. It changes no instruction, and no body runs on a
-device before the layer has a path for them (V7b): the verdicts are written into the table of sites and nothing reads
-them yet. A body is eligible where every instruction of its routine is of the subset below, every value it makes and
+which bodies of `DPAR FOR` loops a device can run to the host's bits. It changes no instruction: the verdicts are
+written into the table of sites, and since V7b the native emitter writes an entry for every eligible body of a program
+compiled with `--vec`, which the layer of devices runs where a device takes it (`doc/vec.md`). A body is eligible
+where every instruction of its routine is of the subset below, every value it makes and
 every slot it reads holds a value of a mode a device holds, and the loops that make it capture the same modes. The rule
 names what is fine: an instruction kind, a hole, a mode or a use of a value it does not name makes the body ineligible,
 also one that a later change adds to the IR.

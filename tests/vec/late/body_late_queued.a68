@@ -1,0 +1,24 @@
+COMMENT body_late_queued.a68 (V7b, the review of V7b: F2): two futures launch loops on one device; the first launch
+  begins late (tests/vec/records/body_lag.rec) and is given up at a launch_limit of 0.05 s, which sets the device aside;
+  the second, queued behind it, is given up by its waiter too. Both creators return, their rows are garbage for the
+  program, and the device runs both launches later: each keeps what it reads and writes until then, and the program's
+  rows are the host's (tests/tools/vec-check.py) COMMENT
+BEGIN
+  INT n = 4096;
+  PURE PROC f = (INT k) [] REAL:
+    BEGIN VEC [1 : n] REAL a; FOR i TO n DO a[i] := REAL (i + k) OD;
+          DPAR FOR i TO n DO a[i] * 2.0 OD
+    END;
+  FUT [] REAL f1 = ASYNC (f (1)), f2 = ASYNC (f (2));
+  [] REAL b1 = AWAIT f1, b2 = AWAIT f2;
+  PROC churn = (INT k) REAL:
+    BEGIN REF [] REAL junk = HEAP [1 : 100000] REAL;
+          FOR j TO 100000 DO junk[j] := REAL (j + k) OD;
+          junk[k MOD 1000 + 1]
+    END;
+  REAL t := 0.0;
+  FOR r TO 20000 DO t +:= churn (r) OD;
+  REAL s1 := 0.0, s2 := 0.0;
+  FOR i TO n DO s1 +:= b1[i]; s2 +:= b2[i] OD;
+  print ((fixed (s1, 0, 1), " ", fixed (s2, 0, 1), " ", fixed (t, 0, 1), newline))
+END

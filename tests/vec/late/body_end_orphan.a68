@@ -1,0 +1,13 @@
+COMMENT body_end_orphan.a68 (V7b, the review of V7b: F5): a future nobody awaits runs a loop whose body the device takes
+  and begins 60 s later (tests/vec/records/body_lag_long.rec; a launch_limit of 30 s, so nobody gives it up); the
+  program ends meanwhile (Foundation 8.6: a future nobody awaits has no visible effect). The end waits for no launch
+  (tests/tools/vec-check.py) COMMENT
+BEGIN
+  INT n = 4096;
+  [] REAL a = HEAP [1 : n] REAL := (LOC [1 : n] REAL x; FOR i TO n DO x[i] := REAL (i) OD; x);
+  PURE PROC slow = (INT k) [] REAL: DPAR FOR i TO n DO a[i] * 2.0 + REAL (k) OD;
+  FUT [] REAL orphan = ASYNC (slow (1));
+  REAL t := 0.0;
+  FOR r TO 300000000 DO t +:= 1.0 OD;
+  print ((fixed (t, 0, 1), newline))
+END

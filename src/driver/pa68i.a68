@@ -12,6 +12,7 @@ COMMENT pa68i - the interactive engine (X6, plan/x6_design.md): a session of inp
 ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE, SCOPE, EFFECTS, IR, LOWER, TARGETS, VALUES, INTERP, NATIVE, JIT, DRIVER
 BEGIN
   [] STRING args = arguments; CheckSet checks := all_checks;
+  BOOL vec_bodies := FALSE;   # (V7b) --vec with a list but none: the attempts write the entries of the eligible bodies #
   LEXOPTIONS options := (regime_upper, TRUE, TRUE, FALSE, FALSE, FALSE);
   STRING prompt := "> ", more_prompt := ". ";
   BOOL native := FALSE; STRING file := ""; FLEX [1 : 0] STRING program_args;   { the compiled mode; the program FILE and its arguments }
@@ -23,7 +24,7 @@ BEGIN
      ("--prompt=", opt_prefix, "TEXT", "the prompt of an input (> )", (STRING v) VOID: prompt := v),
      ("--more=", opt_prefix, "TEXT", "the prompt of a continuation line (. )", (STRING v) VOID: more_prompt := v),
      ("--check=", opt_prefix, "LIST", "the checks: names with commas, no- before a name switches it off (all, none, bounds, overflow, real)", (STRING v) VOID: IF NOT parse_checks (v, checks) THEN write_stderr ("pa68i: unknown check in --check=" + v + newline_char); terminate (2) FI),
-     ("--vec=", opt_prefix, "LIST", vec_help, (STRING v) VOID: IF vec_list_ok (v) THEN SKIP ELSE vec_refuse ("pa68i", "--vec", v) FI),
+     ("--vec=", opt_prefix, "LIST", vec_help, (STRING v) VOID: IF vec_list_ok (v) THEN vec_bodies := v /= "" AND v /= "none" ELSE vec_refuse ("pa68i", "--vec", v) FI),
      ("--vec-memory=", opt_prefix, "AMOUNT", vec_memory_help, (STRING v) VOID: IF vec_amount_ok (v) THEN SKIP ELSE vec_refuse ("pa68i", "--vec-memory", v) FI),
      ("--standard", opt_value, "FILE", standard_help, (STRING v) VOID: give_unit (v, TRUE)),
      ("--prelude", opt_value, "FILE", prelude_help, (STRING v) VOID: give_unit (v, FALSE))),
@@ -114,7 +115,7 @@ BEGIN
   { the units from first_unit on of a compiled session emitted under a fresh prefix, built, loaded and run: the input's status }
   PROC run_native = (Program p, ModeTable t, IrUnit u, INT first_unit) INT:
     BEGIN attempt +:= 1; STRING pfx = attempt_prefix (attempt);
-          STRING text = text_of_held (generate_native_pic (tg, p, t, u, FALSE, checks, units_checks (units OF p), TRUE, pfx, first_unit, unit_prefix));
+          STRING text = text_of_held (generate_native_pic (tg, p, t, u, FALSE, checks, units_checks (units OF p), TRUE, pfx, first_unit, unit_prefix, vec_bodies));
           { (F6b-2) a program run on the engine is the process's last entry, and the host is told so with its number: a failure or
             a stop then ends the process where it stands, and waits for no function that has not returned (rt/c/pa68par.c) }
           INT status = jit_load (text, (file /= "" | attempt + 1000000 | attempt), pfx + "entry");

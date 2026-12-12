@@ -1,0 +1,9 @@
+COMMENT body_ineligible.a68 (V7b): a body no device can run (it makes a string) has no entry: compiled with --vec, its loop is
+  the loop it was, and the layer is never asked COMMENT
+BEGIN
+  INT n = 200000;
+  VEC [1 : n] INT b; FOR i TO n DO b[i] := i OD;
+  [] INT r = DPAR FOR i TO n DO UPB whole (b[i], 0) OD;
+  INT s := 0; FOR i TO n DO s +:= r[i] OD;
+  print ((whole (s, 0), newline))
+END

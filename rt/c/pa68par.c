@@ -70,6 +70,8 @@ extern void pa68_sys_exit_now(int32_t code, const uint8_t *message, size_t lengt
 #define ALT_STACK ((size_t)256 << 10)
 #define STACK_GUARD ((size_t)1 << 20)          /* below a worker's stack and a constituent's: a frame is smaller, so it cannot step over */
 static int fiber_stack_end(uintptr_t at, uintptr_t sp);   /* below: 1 the end of the fiber's stack sp lies in, 0 elsewhere in it, -1 no fiber's */
+extern __thread int pa_device_thread;   /* (V7b) below: this thread runs a body as a device would */
+static __thread sigjmp_buf device_jb;   /* (V7b) below: where a failure on that thread goes */
 static int may_unwind(uintptr_t pc);                       /* (X203b) below: 1 to the running task's entry, 2 to the session's input's, 0 not at all */
 static void unwind_exhausted(int target) __attribute__((noreturn));
 static pa_task *pa_cur_task_now(void);                     /* (X203b) below: the task the thread runs, NULL none */
@@ -160,6 +162,10 @@ static void stack_fault(int sig, siginfo_t *si, void *context) {
   if (own_hi != 0 && sp >= own_guard_lo && sp < own_hi) end = at >= own_guard_lo && at < own_lo;
   else if ((end = fiber_stack_end(at, sp)) >= 0) fiber = 1;
   else end = main_unlimited && on_main_thread && at + 4096 >= sp && at < sp + STACK_GUARD;
+  /* (V7b) a body run as a device runs it: its runner's flag (pa_x_device_run), wherever on the thread the end is met: nothing
+     that runs there holds a lock (no group, no pool lock, no park; its failure path allocates nothing: pa_x_raise_text);
+     siglongjmp restores the mask its sigsetjmp saved, in which SIGSEGV is not held, so a later end on the thread is seen */
+  if (end && pa_device_thread) siglongjmp(device_jb, 2);
   if (end) {
     int target = may_unwind((uintptr_t)((ucontext_t *)context)->uc_mcontext.gregs[REG_RIP]);
     if (target) {   /* (X203b) the task's failure, or the input's: made at the landing */
@@ -507,6 +513,10 @@ static void free_failure(pa_failure *f) { if (f) { free(f->text); free(f); } }
 static int session = 0;   /* a JIT session (X6b): a failure of the main thread ends the input, not the process (pa_x_jit_load runs the entry under pa_stop_jb) */
 void pa_x_session_begin(void) { session = 1; }
 static void calls_at_an_end(int status);   /* (F6b-2, with the fibers) */
+uint8_t pa_native_collects = 0;   /* (V7b, the review's F7) set where native code runs and collects: a natively compiled program's
+                                     start (rt/c/pa68main.c) and a compiled session's (rt/c/pa68jit.c); never in a program through
+                                     C, whatever objects of the runtime it links.  The layer of devices collects only where it is set */
+__thread int pa_device_thread;   /* (V7b) this thread runs a body as a device would (pa_x_device_run): no worker's state is its own */
 static void raise_failure(pa_failure *f) {
   if (pa_cur_task || session) abandon_open();   /* the frames above the entry go: no child may be left writing into them */
   if (pa_cur_task) { free_failure(pa_cur_task->failure); pa_cur_task->failure = f; longjmp(pa_task_jb, 1); }
@@ -514,7 +524,10 @@ static void raise_failure(pa_failure *f) {
   if (session) { if (pa_worker == 0) calls_at_an_end(f->status); pa_status = f->status; free_failure(f); longjmp(pa_stop_jb, 1); }   /* (F6b-2: no function is left writing into the input's frames) */
   pa68_sys_exit(f->status);
 }
-void pa_x_raise_text(int status, const char *text) { raise_failure(new_failure(status, text, NULL)); }
+void pa_x_raise_text(int status, const char *text) {
+  if (pa_device_thread) longjmp(pa_task_jb, 1);   /* (V7b) on a thread that runs a body as a device would: its runner's flag, nothing allocated (no group, no owed look is that thread's) */
+  raise_failure(new_failure(status, text, NULL));
+}
 /* the outcome propagated through an AWAIT at node (5.11.3).  (X203b) An outcome that passes the AWAIT it passed last (a
    recursion through futures: the end of a stack passes up every level) counts it in that note, "(N times)", as the
    reference interpreter does: the text grows by the places it passed, not by the levels */
@@ -807,6 +820,43 @@ static void run_parts(pa_task *t) {
     k = end + 1;
   }
   t->index = first; t->control = control;
+}
+/* (V7b) the iterations first..last of a DPAR FOR body run on a thread that is no worker, as a device would run them (the
+   sim's host form: rt/c/pa68vec_sim.c): the chunk routine called with a task record of its own (C storage: the routine
+   reads its fields, nothing here is the collector's), a data stack of the thread's own (a body's variables of plain
+   values: lazily mapped zero pages, made at the thread's first run, of the size asked then: a worker's, 1 GiB, unless the
+   device's record says less) and its frames on no chain the collector walks (an eligible body holds nothing of the heap
+   but what its creator holds too, and allocates nothing: DEVSUBSET).  Its polls do nothing (pa_device_thread: no
+   collection waits for this thread, which takes part in none, and the creator waits parked).  Every failure unwinds here
+   and is the layer's flag, the host computes the rest again (the review of V7b, F1: a body the host runs fine must not
+   end the program on the device's thread): an iteration's (raise_failure records it in the task), the end of the data
+   stack (pa_ds_on_device, which rt/c/pa68rt.h asks before it says the data stack is exhausted), the end of the thread's
+   machine stack (stack_fault: a fault in the guard of the thread's own stack, which note_own_stack learns at the
+   thread's first run; the thread is made with a guard of STACK_GUARD, rt/c/pa68vec_sim.c), and (X203b) a poll entered
+   with less than the runtime's room left on that stack (room_check, from its true end: unwound to the task's buffer, the
+   thread being in a task that holds no lock and no group).  So nothing on this thread ends the program.  1 where an
+   iteration failed or a stack ended (*failed_at the iteration it was at) */
+void pa_ds_on_device(void) { if (pa_device_thread) siglongjmp(device_jb, 1); }   /* (V7b: rt/c/pa68rt.h, pa_ds_exhausted) */
+int pa_x_device_run(void (*run)(void *task), void *env, const char *args, int64_t first, int64_t last, int64_t control, int64_t by,
+                    char *results, int64_t es, int64_t *failed_at, int64_t data_stack) {
+  static __thread char *ds_base, *ds_end;
+  if (!ds_base) {
+    size_t n = data_stack > 0 && (uint64_t)data_stack < ((uint64_t)1 << 30) ? ((size_t)data_stack + 15) & ~(size_t)15 : (size_t)1 << 30;   /* (a worker's: worker_main) */
+    ds_base = (char *)pa68_sys_alloc_zeroed(n); if (!ds_base) return -1;
+    ds_end = ds_base + n; alt_stack(); note_own_stack(0);
+  }
+  pa_task *t = (pa_task *)calloc(1, sizeof *t); if (!t) return -1;
+  t->kind = 2; t->run = (void (*)(pa_task *))run; t->env = (pa_frame *)env; t->args = (void *)args; t->worker = -1;
+  t->index = t->at = first; t->last = last; t->control = control; t->by = by; t->es = es; t->results = results;
+  pa_device_thread = 1; pa_cur_task = t; pa_ds_base = pa_ds_top = ds_base; pa_ds_limit = ds_end; pa_gc_frame_top = NULL; pa_task_index = first;
+  volatile int r = 0;
+  if (sigsetjmp(device_jb, 1) == 0) {   /* (the ends of the stacks: from a signal handler too, so the mask is restored) */
+    if (setjmp(pa_task_jb) == 0) t->run(t);   /* (a failure, pa_x_raise_text; the room's end, room_check) */
+    else { r = 1; *failed_at = pa_task_index; }
+  } else { r = 1; *failed_at = pa_task_index; }
+  free_failure(t->failure); free(t);
+  pa_cur_task = NULL; pa_device_thread = 0;
+  return r;
 }
 /* runs t on this worker: the worker's context saved around it, a failure unwinds here and is recorded */
 static void run_task(pa_task *t) {
@@ -1767,17 +1817,50 @@ static pa_task *chunk_task(pa_group *g, const pa_dpar_for_args *a, int kind, int
    into chunks that take chunk_ns or more each, at most four a worker.  A loop too short to gain from other workers has
    been run to its end by then and queues no task (four chunks a worker, whatever an iteration costs, made a task of
    every iteration of a short loop on many workers: 20 000 loops of 256 iterations of 50 ns took 0.27 s with one
-   worker, 2 s with 16 and 18 s with 128) */
-void pa_x_dpar_for(const pa_dpar_for_args *a) {
+   worker, 2 s with 16 and 18 s with 128).
+   (V7b) A loop whose body a device may run (dev, an entry the native emitter wrote: plan/vec/v7_design.md 4.2) is
+   measured so also with one worker where a device is attached, and the layer is asked for the rest with what an
+   iteration cost the host (pa_x_vec_body): where it has computed it, the loop is done; else (the model, a device that
+   runs no bodies, the flag of an iteration the device would not give) the rest is the host's, cut as it would have
+   been, and with one worker one chunk; and where a device was lost, the whole loop again (from 0), into the row of the
+   host's the layer has given the program (the review of V7b, F3: the first chunk's elements may have lain on the lost
+   device).  Without a device the loop is what it is without an entry */
+static void dpar_for(pa_dpar_for_args *a, const void *dev, void *row, const void *desc);
+void pa_x_dpar_for(const pa_dpar_for_args *a) { dpar_for((pa_dpar_for_args *)a, NULL, NULL, NULL); }   /* (dev NULL: a is not written) */
+extern int pa_x_vec_body(void *args, const void *dev, int64_t done, double ns_each, void *row, const void *desc) __attribute__((weak));   /* (V7b) the layer, where a program has it */
+uint8_t pa_vec_bodies = 0;   /* (V7b) a device that runs bodies is attached and ready (the layer raises it with pa_vec_on): only then
+                                does a loop with an entry measure its first chunk with one worker and ask the layer (a device
+                                that runs no bodies costs a loop nothing) */
+/* (V7b) a loop with an entry: its arguments (the record in the creator's frame, which the layer may give a row of the
+   host's: results), the entry, the descriptor of the result row the program holds and its elements' descriptor */
+void pa_x_dpar_for_dev(pa_dpar_for_args *a, const void *dev, void *row, const void *desc) { dpar_for(a, dev && pa_vec_bodies && pa_x_vec_body ? dev : NULL, row, desc); }
+static void dpar_for(pa_dpar_for_args *a, const void *dev, void *row, const void *desc) {
   if (a->count <= 0) return;
-  room_check();   /* (X203b) the creator runs the first chunk on this stack */
+  room_check();   /* (X203b) the creator runs the first chunk on this stack, and (V7b) the layer's offer of the rest */
   pa_group *g = new_group("DPAR FOR", a->node, a->count, 1);
   g->task_first[0] = 1;
-  pa_task *first = chunk_task(g, a, nworkers == 1 ? 2 : 3, 0, 1, a->count);
-  int64_t begun = nworkers == 1 ? 0 : mem_now();
+  int measured = nworkers > 1 || dev;
+  pa_task *first = chunk_task(g, a, measured ? 3 : 2, 0, 1, a->count);
+  int64_t begun = measured ? mem_now() : 0;
   run_task(first);
   int64_t done = first->last, rest = a->count - done;   /* (a first chunk that failed or was cancelled leaves no rest) */
+  int64_t from = done;   /* (V7b) the iterations whose results the row holds: the host computes from + 1 to the count */
   queues[pa_worker].loops++;
+  if (dev && rest > 0 && atomic_load(&g->failed) == 0 && !stops(pa_cur_task)) {   /* (V7b) the rest to a device, where the layer takes it */
+    int64_t ns = mem_now() - begun;
+    int r = pa_x_vec_body(a, dev, done, (double)ns / (double)done, row, desc);   /* (the layer's report counts it) */
+    if (r > 0) rest = 0;
+    else if (r < 0) { from = 0; rest = a->count; }   /* (a lost device: the whole loop again, into a row of the host's) */
+  }
+  if (rest > 0 && nworkers == 1 && atomic_load(&g->failed) == 0 && !stops(pa_cur_task)) {   /* (V7b) a measured loop with one worker: the rest is
+                                                                                                one chunk, run here as the first was (no queue) */
+    g->task_done = (_Atomic uint8_t *)realloc(g->task_done, 2); g->task_done[1] = 0;
+    g->task_first = (int64_t *)realloc(g->task_first, 2 * sizeof(int64_t)); g->task_first[1] = from + 1;
+    g->tasks = (pa_task **)realloc(g->tasks, 2 * sizeof *g->tasks); g->tasks[1] = NULL;
+    g->cap = 2; g->ntasks = 2; atomic_fetch_add(&g->refs, 1);
+    run_task(chunk_task(g, a, 2, 1, from + 1, a->count));
+    rest = 0;
+  }
   if (rest > 0 && atomic_load(&g->failed) == 0 && !stops(pa_cur_task)) {
     int64_t ns = mem_now() - begun, chunk = rest / (4 * (int64_t)nworkers);
     int64_t least = ns > 0 ? (int64_t)((double)chunk_ns * (double)done / (double)ns) + 1 : rest;   /* the iterations that take chunk_ns */
@@ -1791,13 +1874,13 @@ void pa_x_dpar_for(const pa_dpar_for_args *a) {
     g->task_first = (int64_t *)realloc(g->task_first, (size_t)(1 + m + room) * sizeof(int64_t)); memset(g->task_first + 1, 0, (size_t)(m + room) * sizeof(int64_t));
     g->tasks = (pa_task **)realloc(g->tasks, (size_t)(1 + m + room) * sizeof *g->tasks); memset(g->tasks + 1, 0, (size_t)(m + room) * sizeof *g->tasks);
     g->cap = 1 + m + room;
-    for (int64_t c = 1; c <= m; c++) g->task_first[c] = done + (c - 1) * chunk + 1;   /* all of them before the first chunk can run and fail */
+    for (int64_t c = 1; c <= m; c++) g->task_first[c] = from + (c - 1) * chunk + 1;   /* all of them before the first chunk can run and fail */
     g->ntasks = 1 + m; atomic_fetch_add(&g->refs, m);
     queues[pa_worker].loops_cut++;
     ensure_threads();
     pa_task *last = NULL;
     for (int64_t c = m; c >= 1; c--) {   /* from the last to the first: the first is the newest in the queue (queue_push) */
-      int64_t lo = done + (c - 1) * chunk + 1, hi = lo + chunk - 1; if (hi > a->count) hi = a->count;
+      int64_t lo = from + (c - 1) * chunk + 1, hi = lo + chunk - 1; if (hi > a->count) hi = a->count;
       last = chunk_task(g, a, 2, c, lo, hi); queue_push(last);
     }
     wake_for(last);

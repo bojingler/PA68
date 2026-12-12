@@ -14,6 +14,7 @@ extern int64_t pa_native_checks;
 extern int64_t (*pa_checks_hook)(int64_t);   /* (X183) the checks of the code by its node (rt/c/pa68native.c) */
 extern int64_t pa_x_checks_at(int64_t node);
 extern void pa_x_session_begin(void);
+extern uint8_t pa_native_collects;   /* (V7b: rt/c/pa68par.c) */
 extern void pa_x_session_reset(void *frame_top, int path_len);
 static char jit_dir[300]; static int jit_ready = 0; static int64_t jit_last = -1;
 /* the session's data stack: the LOC storage of the loaded modules lives for the session, above every mark the host's own
@@ -64,6 +65,7 @@ int64_t pa_x_jit_init(int64_t checks) {
     sess_base = (char *)pa68_sys_alloc_zeroed(ds); sess_top = sess_base; sess_limit = sess_base + ds;
     { extern void pa_x_c_primal_stack(char *, char *); pa_x_c_primal_stack(sess_base, sess_limit); }   /* (X100) the inputs' storage has the primal scope */
     pa_x_session_begin(); jit_ready = 1; atexit(jit_cleanup);
+    pa_native_collects = 1;   /* (V7b, the review's F7) the compiled session's code collects: the layer of devices may */
     host_away();
   }
   pa_checks_hook = pa_x_checks_at;   /* (X183) every input's code keeps its checks: the objects registered from now on note them */

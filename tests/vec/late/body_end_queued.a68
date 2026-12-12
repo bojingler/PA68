@@ -1,0 +1,13 @@
+COMMENT body_end_queued.a68 (V7b, the review of V7b: F5): two futures nobody awaits launch loops on one device
+  (tests/vec/records/body_late_lag.rec): the first launch never ends (sim.late), the second is queued behind it and
+  would begin 60 s after the device's thread took it. The program ends meanwhile: the end ends the first and runs
+  nothing queued behind it (tests/tools/vec-check.py) COMMENT
+BEGIN
+  INT n = 4096;
+  [] REAL a = HEAP [1 : n] REAL := (LOC [1 : n] REAL x; FOR i TO n DO x[i] := REAL (i) OD; x);
+  PURE PROC slow = (INT k) [] REAL: DPAR FOR i TO n DO a[i] * 2.0 + REAL (k) OD;
+  FUT [] REAL f1 = ASYNC (slow (1)), f2 = ASYNC (slow (2));
+  REAL t := 0.0;
+  FOR r TO 300000000 DO t +:= 1.0 OD;
+  print ((fixed (t, 0, 1), newline))
+END

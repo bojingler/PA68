@@ -1774,8 +1774,15 @@ through C a `static const` array.
   binary64, 4 binary32, 8 and 16 its PTX and OpenCL C texts, which nothing writes yet; 0 where it is not eligible or
   where one place holds the bodies of several routines) and points at its profile (`op`, 1 up, 0 none), and the header
   gives the number of profiles and their place (`pa_vecprofile`, 32 bytes each, `pa_vecprofiles_U`; `doc/ir.md`). A
-  unit whose table has no body keeps format 2, and nothing else of a program's text changes. This release reads format
-  3 as format 2.
+  unit whose table has no body keeps format 2, and nothing else of a program's text changes. The runtime reads format 3
+  as format 2 and more: since V7b a consumer that is an eligible body counts as an offer where the device that places
+  runs bodies (`pa_sched_bodies`).
+- (V7b) With `--vec` (a list but `none`) the native emitter writes for every `DPAR FOR` whose body is eligible an entry
+  in `.data.rel.ro` (`pa_vecbody`: format 1, the captures, the loop's node, the texts and their sizes (none before V7c
+  and V7d), the formats, the result's kind and bytes, the record's bytes, the capture table, the profile, and
+  `pa_vec_layer`, which brings the layer into the link), makes the result with `pa_x_vec_new_row_d` and calls
+  `pa_x_dpar_for_dev (args, entry)`; a loop without one is emitted as before. The C emitter writes no entry (`doc/vec.md`,
+  "The bodies of `DPAR FOR` loops").
 
 The facts come from the pass `VECSITES` (`src/ir/vecsites.a68`), which both emitters (and so the compiled session) ask
 on the IR after the optimiser, only where there is a site, and which `pa68ir --vec-sites` dumps (with `--module`, the

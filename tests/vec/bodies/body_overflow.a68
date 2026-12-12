@@ -1,0 +1,7 @@
+COMMENT body_overflow.a68 (V7b): the last iteration overflows under --check=overflow COMMENT
+BEGIN
+  INT n = 200000;
+  VEC [1 : n] INT b; FOR i TO n DO b[i] := i OD;
+  [] INT r = DPAR FOR i TO n DO b[i] + (b[i] = n | max_int | 0) OD;
+  print ((whole (r[1], 0), newline))
+END

@@ -1,0 +1,13 @@
+COMMENT body_nest.a68 (V7b): the result of one loop read by the next (it lies where the device reads it), in a routine called
+  twice, with a captured value of the routine COMMENT
+BEGIN
+  INT n = 200000;
+  VEC [1 : n] REAL a; FOR i TO n DO a[i] := i OD;
+  PROC twice = (REAL k) REAL:
+    BEGIN [] REAL r1 = DPAR FOR i TO n DO a[i] * k OD;
+          [] REAL r2 = DPAR FOR i TO n DO r1[i] + r1[n + 1 - i] OD;
+          REAL s := 0.0; FOR i TO n DO s +:= r2[i] OD;
+          s
+    END;
+  print ((fixed (twice (0.5), 0, 1), " ", fixed (twice (2.0), 0, 1), newline))
+END

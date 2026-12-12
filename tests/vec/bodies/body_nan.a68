@@ -1,0 +1,10 @@
+COMMENT body_nan.a68 (V7b): results that are no number under --check=no-real: a device would give its own bits, so the flag,
+  and the host computes them again COMMENT
+BEGIN
+  INT n = 200000;
+  VEC [1 : n] REAL a; FOR i TO n DO a[i] := i OD;
+  [] REAL r = DPAR FOR i TO n DO (i MOD 3 = 0 | (a[i] - a[i]) / (a[i] - a[i]) | a[i]) OD;
+  INT nans := 0; REAL s := 0.0;
+  FOR i TO n DO IF r[i] /= r[i] THEN nans +:= 1 ELSE s +:= r[i] FI OD;
+  print ((whole (nans, 0), " ", fixed (s, 0, 1), newline))
+END

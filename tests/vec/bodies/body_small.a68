@@ -1,0 +1,9 @@
+COMMENT body_small.a68 (V7b): a loop of dear iterations whose result (3200 bytes) is smaller than the device's min_shared
+  (4096 bytes in tests/vec/records/body.rec): the result is made on the heap, and the rest of the loop runs on the host COMMENT
+BEGIN
+  INT n = 400;
+  VEC [1 : 8192] REAL a; FOR i TO 8192 DO a[i] := i OD;
+  [] REAL r = DPAR FOR i TO n DO REAL s := 0.0; FOR j TO 2000 DO s +:= a[(i + j) MOD 8192 + 1] OD; s OD;
+  REAL t := 0.0; FOR i TO n DO t +:= r[i] OD;
+  print ((fixed (t, 0, 1), newline))
+END

@@ -1,0 +1,7 @@
+COMMENT body_fail_mid.a68 (V7b): an iteration in the middle fails COMMENT
+BEGIN
+  INT n = 200000;
+  VEC [1 : n] REAL a; FOR i TO n DO a[i] := i OD;
+  [] REAL r = DPAR FOR i TO n DO 1.0 / (a[i] - n OVER 2) OD;
+  print ((fixed (r[1], 0, 6), newline))
+END

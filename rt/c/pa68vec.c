@@ -49,6 +49,8 @@ _Static_assert(sizeof(pa_vecsite) == 128, "the record of a site is the 128 bytes
 _Static_assert(offsetof(pa_vecsite, bounds) == 40 && offsetof(pa_vecsite, consumer) == 120, "the record's fields stand where the emitters write them");
 _Static_assert(sizeof(pa_vecuse) == 32 && offsetof(pa_vecuse, node) == 24, "a consumer's record is the 32 bytes the emitters write (X177a)");
 _Static_assert(sizeof(pa_vecprofile) == 32, "a body's profile is the 32 bytes the emitters write (V7a)");
+_Static_assert(sizeof(pa_vecfield) == 16 && sizeof(pa_vecbody) == 88 && offsetof(pa_vecbody, field) == 64 && offsetof(pa_vecbody, layer) == 80,
+               "an entry of a body is the 88 bytes the native emitter writes (V7b)");
 /* (X177a) a table of a format the layer knows: 1 (X172b), 2 (VECSITES) or 3 (V7a: 2 and the bodies' verdicts, read as 2 in
    this release); any other is no data (concept 4.8) */
 static int site_known(const pa_vecsite *s) { return s && s->format >= 1 && s->format <= PA_VECSITE_FORMAT; }
@@ -381,6 +383,8 @@ static const pa_vec_backend *backend_named(const char *word) {
   return !strcmp(word, "sim") ? &pa_vec_sim_backend : !strcmp(word, "opencl") ? &pa_vec_opencl_backend
        : !strcmp(word, "cuda") ? &pa_vec_cuda_backend : NULL;   /* (X176a, X176b) */
 }
+static int runs_bodies(int i);   /* (V7b) below, with the bodies */
+extern uint8_t pa_vec_bodies;    /* (V7b) pa68par.c: a device that runs bodies is attached (a loop with an entry then asks the layer) */
 static void *attach_main(void *arg) {
   (void)arg;
   pa_vec_item items[PA_VEC_ITEMS]; int n = pa_vec_parse_list(list_text, items, PA_VEC_ITEMS);
@@ -450,6 +454,7 @@ static void *attach_main(void *arg) {
      record's [host] section gave them */
   if (!have_host && offload == 0) { int real = 0; for (int i = 0; i < ndevices; i++) if (strcmp(devices[i].library, "sim") != 0 && !devices[i].set_aside) real = 1; if (real) find_host(); }
   atomic_store(&published, devices);
+  for (int i = 0; i < ndevices; i++) if (!devices[i].set_aside && runs_bodies(i)) { pa_vec_bodies = 1; break; }   /* (V7b: before pa_vec_on) */
   for (int i = 0; i < ndevices; i++) if (!devices[i].set_aside) { pa_vec_on = 1; break; }   /* (the adoption comes with the next vector generator) */
   return NULL;
 }
@@ -514,6 +519,7 @@ static void adopt(int collecting) {   /* collecting: a native program (the C pat
     { const pa_vec_backend *be[VEC_DEVICES]; for (int i = 0; i < ndevices; i++) be[i] = backend_of[i];
       if (!plan_driver) {
         pa_sched_adopt(ndevices, devices, be, shared_domain, placing, sites_off ? 1 : sites_scramble ? 2 : 0, offload, margin, &host_rates, have_host, verbose_level, tune_return, tune_piece);
+        pa_sched_bodies(placing >= 0 && runs_bodies(placing));   /* (V7b) before any site is read */
         /* (X177f) the host's facts the division reads, for sched-check */
         for (int i = 0; i < ndevices; i++) if (!devices[i].set_aside) {   /* (every device's facts the division reads, by the layer's numbers) */
           const pa_vec_record *r = &devices[i].rec; int si = -1;
@@ -638,7 +644,14 @@ void pa_x_vec_after_collection(void) {
 extern _Atomic int pa_calls_beside;
 extern void pa_x_collect(void) __attribute__((weak));
 extern void pa_x_collect_quiet(void) __attribute__((weak));   /* (X177f, F5: rt/c/pa68native.c) */
-static void layer_collect(void) { pa68_gc_want(); if (pa_x_collect_quiet) pa_x_collect_quiet(); else pa_x_collect(); }   /* (callers ask pa_x_collect first) */
+static void layer_collect(void) { pa68_gc_want(); if (pa_x_collect_quiet) pa_x_collect_quiet(); else pa_x_collect(); }   /* (callers ask may_collect first) */
+/* (V7b, the review's F7) the layer may collect where native code runs: pa_native_collects, which only a natively compiled
+   program's start and a compiled session's set (rt/c/pa68par.c).  The presence of pa_x_collect (rt/c/pa68native.o) said
+   nothing: an object of the runtime given to a link through C (rt/pa68entry.o, or a module compiled apart, which
+   registers through rt/c/pa68native.c) brings it in, and the layer then collected in a program through C, whose frames
+   no collection sees, and freed rows in use (7399586.0 for 3999895.0 under the collector's stress) */
+extern uint8_t pa_native_collects;
+static int may_collect(void) { return pa_native_collects && pa_x_collect; }
 extern void pa68_sys_exit_now(int32_t code, const uint8_t *message, size_t length) __attribute__((noreturn));
 enum { O_DONE, O_NOT_VEC, O_BESIDE, O_NEVER, O_INEXACT, O_UNREACHABLE, O_BUDGET, O_UNKNOWN, O_HOST, O_ELEMENT, O_REFUSED, O_BROKEN, O_LATE, O_ASIDE, O_LOST, O_DIVIDED, O_N };
 static const char *const outcome_names[O_N] = {
@@ -655,12 +668,20 @@ static int64_t outcome(int o) { atomic_fetch_add(&outcomes[o], 1); return 0; }
    in a root, so that no collection frees a block the device will still write).  Taken back when the device has ended the
    launch (its queue up to it, or everything queued where no launch was queued), or at the device's detach.  A result
    that a collection freed meanwhile is counted: it must never be */
-typedef struct { pa_vec_launch *l; int dev, launched; void *ba, *bb, *br; } pending_launch;
+typedef struct { pa_vec_launch *l; int dev, launched; void *ba, *bb, *br; int body, dropped; } pending_launch;   /* (V7b) body: a body's launch, whose
+                                                                        roots are its result row and the list of the blocks of its captured rows; dropped: a lost
+                                                                        device's, whose roots were let go */
 static pending_launch pending[VEC_PENDING];
-static pthread_mutex_t pending_mu = PTHREAD_MUTEX_INITIALIZER; static _Atomic int npending; static _Atomic long kept_late, given_back, freed_early;
+static pthread_mutex_t pending_mu = PTHREAD_MUTEX_INITIALIZER; static _Atomic int npending; static _Atomic long kept_late, given_back, freed_early, rows_freed_early;
 static void give_back(int k) {   /* (under pending_mu) */
   pending_launch *e = &pending[k]; const pa_vec_backend *be = backend_of[e->dev]; pa_vec_device *d = &devices[e->dev];
   if (pending_refs[k][0] && !pa68_gc_in_use(pending_refs[k][0])) atomic_fetch_add(&freed_early, 1);
+  if (e->body && !e->dropped && e->l && e->l->body) {   /* (V7b) a body's launch: its result and the rows it read, by what it holds (not by the roots, whose
+                                                            loss would hide itself), unless a lost device's roots were let go */
+    const pa_vec_body_run *b = e->l->body;
+    if (b->results && !pa68_gc_in_use(b->results)) atomic_fetch_add(&freed_early, 1);
+    for (int f = 0; f < b->dev->nfields && f < PA_VECBODY_FIELDS; f++) if (b->bytes[f] > 0 && !pa68_gc_in_use(b->lo[f])) { atomic_fetch_add(&rows_freed_early, 1); break; }
+  }
   be->dev_free(d, e->ba); be->dev_free(d, e->bb); be->dev_free(d, e->br); free(e->l);
   memset(e, 0, sizeof *e); pending_refs[k][0] = pending_refs[k][1] = pending_refs[k][2] = NULL; atomic_fetch_sub(&npending, 1); atomic_fetch_add(&given_back, 1);
 }
@@ -673,7 +694,8 @@ static void reap(void) {   /* what the devices have ended is given back: at ever
     int w = backend_of[e->dev]->wait(&devices[e->dev], 1e-9, e->launched ? e->l : NULL);
     if (w == PA_VEC_LOST) {   /* (finding 4) a device lost after it was set aside as late: D89's rule, behind the next collection */
       set_aside(e->dev, "it was lost during a computation (D89)");
-      pending_refs[k][0] = NULL; atomic_store(&loss_owed[e->dev], 1); pa68_gc_want();
+      pending_refs[k][0] = NULL; if (e->body) pending_refs[k][1] = NULL;   /* (V7b: a body's captured rows count where the program holds them) */
+      e->dropped = 1; atomic_store(&loss_owed[e->dev], 1); pa68_gc_want();
     }
     if (w != PA_VEC_LATE) give_back(k);
   }
@@ -697,7 +719,7 @@ static void set_aside(int i, const char *why) {
   if (!d->set_aside) {
     d->set_aside = 1; d->aside_in_run = 1; snprintf(d->why, sizeof d->why, "%s", why);
     if (placing == i) { placing = -1; for (int k = 0; k < ndevices; k++) if (!devices[k].set_aside && shared_domain[k]) { placing = k; break; } }
-    if (!usable()) pa_vec_on = 0;   /* (every device set aside: VEC is HEAP, and the library asks no more) */
+    if (!usable()) pa_vec_on = pa_vec_bodies = 0;   /* (every device set aside: VEC is HEAP, and the library asks no more) */
   }
   pthread_mutex_unlock(&aside_mu);
 }
@@ -832,14 +854,17 @@ static int held_only_there(int i) {
    roots are let go, so that the collection frees them and D89's rule counts only what the program still holds */
 static void drop_results_of(int i) {
   pthread_mutex_lock(&pending_mu);
-  for (int k = 0; k < VEC_PENDING; k++) if ((pending[k].l || pending[k].ba || pending[k].bb || pending[k].br) && pending[k].dev == i) pending_refs[k][0] = NULL;
+  for (int k = 0; k < VEC_PENDING; k++) if ((pending[k].l || pending[k].ba || pending[k].bb || pending[k].br) && pending[k].dev == i) {
+    pending_refs[k][0] = NULL; pending[k].dropped = 1;
+    if (pending[k].body) pending_refs[k][1] = NULL;   /* (V7b) a body's captured rows: D89 counts those the program holds */
+  }
   pthread_mutex_unlock(&pending_mu);
 }
 static void met_loss(int i, int slot) {
   set_aside(i, "it was lost during a computation (D89)");
   if (slot >= 0) held_refs[slot][0] = NULL;   /* (the result is no block in use: the operands are) */
   drop_results_of(i);
-  if (pa_x_collect) { layer_collect(); }
+  if (may_collect()) { layer_collect(); }
   if (held_only_there(i)) die_lost();
 }
 /* (4.7 rule 2) a domain over its devices' budgets that has taken, since the last collection, at least the excess: a collection
@@ -857,7 +882,7 @@ static void trigger2(void) {
    collector's view: before it decides, between the result's allocation and the launch, behind the wait, behind the
    outcome (natively: the C path collects nothing).  A reference the layer holds in no root is lost at one of them */
 static int stress;
-static void stress_point(void) { if (stress && pa_x_collect) { layer_collect(); } }
+static void stress_point(void) { if (stress && may_collect()) { layer_collect(); } }
 
 /* ---- (X177d) pieces (plan/x177_design.md 4.6): a computation whose working set the device cannot hold whole ----
    A map is cut into ranges of elements, a sum into nodes of PARALLEL's tree; each piece's working set is at most `piece`
@@ -999,7 +1024,7 @@ static int64_t offer_pieces(int slot, int best, int kind, int op, int skeleton, 
       }
       if (sched) {
         int collected = 0, pr;
-        while ((pr = pa_sched_plan(d, p->w, 3, collected, &p->comp)) == PA_SCHED_COLLECT) { collected = 1; if (pa_x_collect) { layer_collect(); } }
+        while ((pr = pa_sched_plan(d, p->w, 3, collected, &p->comp)) == PA_SCHED_COLLECT) { collected = 1; if (may_collect()) { layer_collect(); } }
         if (pr == PA_SCHED_BEYOND) beyond = 1;
         else if (pr == PA_SCHED_LOST) code = PA_VEC_LOST;
         else { p->planned = 1; if (cut_id < 0) cut_id = p->comp; }
@@ -1303,7 +1328,7 @@ static int64_t offer_divided(int slot, int best, int kind, int op, int skeleton,
   long comp = 0; int planned = 0, pr = 0;
   if (!lost_home && sched) {
     int collected = 0;
-    while ((pr = pa_sched_plan(d, sw, 3, collected, &comp)) == PA_SCHED_COLLECT) { collected = 1; if (pa_x_collect) layer_collect(); }
+    while ((pr = pa_sched_plan(d, sw, 3, collected, &comp)) == PA_SCHED_COLLECT) { collected = 1; if (may_collect()) layer_collect(); }
     if (pr == PA_SCHED_BEYOND) beyond = 1; else if (pr == PA_SCHED_LOST) code = PA_VEC_LOST; else planned = 1;
   } else if (lost_home) code = PA_VEC_LOST;
   int64_t nl = sum ? nsub : 1;
@@ -1469,7 +1494,7 @@ static int64_t offer_on(int slot, int kind, int op, int skeleton, int checks, co
     pa_sched_block(res, rbytes, NULL, d, skeleton == PA_VEC_TREE_SUM ? 3 : 2);   /* (3: a sum's value, which the layer reads once and the
                                                                                   program never holds: the second review of X177b+c, N1) */
     int collected = 0, pr;
-    while ((pr = pa_sched_plan(d, sw, 3, collected, &comp)) == PA_SCHED_COLLECT) { collected = 1; if (pa_x_collect) { layer_collect(); } }
+    while ((pr = pa_sched_plan(d, sw, 3, collected, &comp)) == PA_SCHED_COLLECT) { collected = 1; if (may_collect()) { layer_collect(); } }
     if (pr == PA_SCHED_BEYOND) {   /* (the host does it: what of the operands lies on the device comes home first) */
       held_refs[slot][0] = NULL;
       int hr = pa_sched_home(sw, 2, &comp);
@@ -1565,6 +1590,309 @@ static int64_t offer_counted(int kind, int op, int checks, const char *a, const 
   held_refs[slot][0] = held_refs[slot][1] = held_refs[slot][2] = NULL;
   return r;
 }
+/* ---- (V7b) the bodies of DPAR FOR loops (plan/vec/v7_design.md 4.1 to 4.4, 5.2) ----
+   A loop whose body DEVSUBSET found eligible has an entry where the program is compiled with --vec (pa_vecbody).  Its
+   result row lies in the shared domain of a device that runs bodies (pa_x_vec_new_row_d); the pool measures what an
+   iteration costs the host (also with one worker) and offers the rest (pa_x_vec_body).  A device runs a body where it
+   has its text (V7c, V7d) or, the sim's host form (sim.bodies = host), the host's routine over the device's view of
+   the rows; where the formats the body needs are verified on it; where every captured row and the result lie within one
+   block it reaches (4.4: a row whose descriptor reaches further, as one a foreign call built, is not launched); and by
+   the model (the host's measured cost scaled by the profile's mix at the two sides' rates) or offload=always.  The
+   scheduler plans the working set (the rows read, the result's part written) and the log names the launch (body k=);
+   the creator waits parked; an iteration the device would not give sets the flag, and the host computes the rest again,
+   writing over what the device wrote (4.3): the outcome, the failure and which one it is, are the host's.
+   (The review of V7b, F2, F3) A launch the layer gives up (late, or set aside while it waited) keeps everything it reads
+   until the device has ended it: its record and its copy of the argument record (the launch's block), the blocks of the
+   captured rows and the result row (in a root: keep_body), as X172d keeps an offer's; the frames it reads by name are
+   static storage (the standard environment's constants: DEVSUBSET reads no slot of an activation, the static link is
+   stored and never read).  And it never writes into a row the program holds: the program is given a row of the host's
+   (host_row: the first chunk's elements copied), into which the host computes the rest, and the old row is the
+   launch's.  A device lost during the offer: the program is given a row of the host's and the host computes the whole
+   loop again (-1): the bodies are pure, so D88's fallback holds for the loop's own result, which is no value the program
+   held before the loop ended (the coordinator's reading of D89); a captured row that lay only on the lost device ends
+   the program as D89 says (met_loss) */
+enum { B_DONE, B_FLAG, B_NO_RUNNER, B_INEXACT, B_UNREACHABLE, B_UNKNOWN, B_HOST, B_NEVER, B_BUDGET, B_REFUSED, B_BROKEN, B_LATE, B_ASIDE,
+       B_LOST, B_FIELDS, B_N };
+static const char *const body_names[B_N] = {
+  "done on a device", "given back by the flag", "no device runs bodies", "no device does it exactly", "a row no device reaches",
+  "a rate not known", "the model chose the host", "offload=never", "beyond the budget", "memory refused",
+  "a device failed", "a device did not end in time", "its device was set aside while it waited", "a device was lost",
+  "more captures than a launch takes" };
+static _Atomic long body_outcomes[B_N], body_iterations_device, body_iterations_redone, body_shared_results, body_host_rows;
+static int body_outcome(int o) { atomic_fetch_add(&body_outcomes[o], 1); return 0; }
+static int runs_bodies(int i) {   /* the host's routine over the device's view: the sim's host form (the texts: V7c, V7d) */
+  return !strcmp(devices[i].library, "sim") && !strcmp(pa_vec_get_text(&devices[i].rec, "sim.bodies", "none"), "host");
+}
+static int body_exact(const pa_vec_device *d, int needs) {   /* the formats the body needs, verified (or given) as exact_for asks them */
+  int native = pa_vec_get_state(&d->rec, "binary64") >= PA_VF_VERIFIED && !strcmp(pa_vec_get_text(&d->rec, "binary64", ""), "native")
+               && !given_beyond(d, "binary64", PA_VEC_CAP_B64);
+  int denormals = pa_vec_get_state(&d->rec, "binary32.denormals") >= PA_VF_VERIFIED && pa_vec_get_bool(&d->rec, "binary32.denormals", 0)
+                  && !given_beyond(d, "binary32.denormals", PA_VEC_CAP_DENORMALS);
+  int div = pa_vec_get_state(&d->rec, "binary32.div") >= PA_VF_VERIFIED && !strcmp(pa_vec_get_text(&d->rec, "binary32.div", ""), "correct")
+            && !given_beyond(d, "binary32.div", PA_VEC_CAP_DIV);
+  return (!(needs & 1) || native) && (!(needs & 2) || (denormals && div));
+}
+/* what a device does for bodies, worked out once from its record (a key is found by a walk over the keys, and the two
+   answers above ask a dozen: some hundreds of nanoseconds a loop otherwise): 0 not yet, else 1, and 2 it runs bodies, 4
+   binary64 exact, 8 binary32 exact.  The record does not change once the devices are published */
+static _Atomic int body_caps[VEC_DEVICES];
+static int body_caps_of(int i) {
+  int c = atomic_load_explicit(&body_caps[i], memory_order_relaxed);
+  if (!c) {
+    c = 1 | (runs_bodies(i) ? 2 : 0) | (body_exact(&devices[i], 1) ? 4 : 0) | (body_exact(&devices[i], 2) ? 8 : 0);
+    atomic_store_explicit(&body_caps[i], c, memory_order_relaxed);
+  }
+  return c;
+}
+static int body_fits(int i, int needs, int any) {   /* the device runs bodies (any: whatever their formats), or those of needs exactly */
+  int c = body_caps_of(i);
+  return (c & 2) && (any || ((!(needs & 1) || (c & 4)) && (!(needs & 2) || (c & 8))));
+}
+static int body_device(const pa_vecbody *dev) {   /* a device that may run the body: the first that runs bodies and has its formats, -1 none */
+  for (int i = 0; i < ndevices; i++) if (!devices[i].set_aside && body_fits(i, dev->needs, 0)) return i;
+  return -1;
+}
+/* the elements of a captured row from its descriptor (data, off, then lw, up, st a dimension): the bytes [*lo, *lo + *n), 0
+   bytes where it has none; 0 where its bounds and strides reach beyond the address space */
+static int row_range(const char *desc, int dims, int width, const char **lo, int64_t *n) {
+  const char *data; int64_t off; memcpy(&data, desc, 8); memcpy(&off, desc + 8, 8);
+  int64_t least = 0, most = 0;
+  for (int d = 0; d < dims; d++) {
+    int64_t lw, up, st, span; memcpy(&lw, desc + 16 + 24 * d, 8); memcpy(&up, desc + 24 + 24 * d, 8); memcpy(&st, desc + 32 + 24 * d, 8);
+    if (up < lw) { *lo = NULL; *n = 0; return 1; }
+    if (__builtin_sub_overflow(up, lw, &span) || __builtin_mul_overflow(span, st, &span)) return 0;
+    if (span < 0) { if (__builtin_add_overflow(least, span, &least)) return 0; } else if (__builtin_add_overflow(most, span, &most)) return 0;
+  }
+  int64_t base, bytes;
+  if (__builtin_add_overflow((int64_t)(intptr_t)data, off, &base) || __builtin_add_overflow(base, least, &base)) return 0;
+  if (__builtin_sub_overflow(most, least, &bytes) || __builtin_add_overflow(bytes, (int64_t)width, &bytes)) return 0;
+  *lo = (const char *)(intptr_t)base; *n = bytes; return 1;
+}
+/* (4.4) [p, p + n) lies within one block of the collector that the device reaches: of its shared domain, or any where it
+   works on the host's memory */
+static int body_reaches(int i, const char *p, int64_t n) {
+  if (n <= 0) return 1;
+  uintptr_t st[2];
+  if (!pa68_gc_block_storage((uintptr_t)p, st)) return 0;
+  if ((uintptr_t)p < st[0] || (uintptr_t)n > st[1] || (uintptr_t)p - st[0] > st[1] - (uintptr_t)n) return 0;
+  if (shared_domain[i] && pa68_gc_domain_of(p) == shared_domain[i]) return 1;
+  return devices[i].unified;
+}
+/* the time of n iterations on device i: its launch, the moves (mv), and the iterations at the profile's mix: the host's
+   measured time of one scaled by the mix's time at the device's rates over its time at the host's where both are known,
+   else the mix's time at the device's rates; -1 not known */
+static double mix_time(const pa_vec_record *r, const pa_vecprofile *p, const char *bw_key) {
+  double bw = rate_of(r, bw_key), t = 0;
+  struct { int32_t ops; const char *key; } c[4] = { { p->binary64, "rate.binary64" }, { p->binary32, "rate.binary32" },
+                                                     { p->integer + p->branches, "rate.int64" }, { p->conversions, "rate.conversion" } };
+  for (int k = 0; k < 4; k++) if (c[k].ops > 0) { double v = rate_of(r, c[k].key); if (v <= 0) return -1.0; t += (double)c[k].ops / v; }
+  if (bw <= 0) return -1.0;
+  double mem = (double)(p->read_bytes + p->written_bytes) / bw;
+  return mem > t ? mem : t;
+}
+static double body_time(int i, const pa_vecbody *dev, int64_t n, double ns_each, double mv) {
+  const pa_vec_record *r = &devices[i].rec;
+  double lat = rate_of(r, "rate.launch_lat"), dm = mix_time(r, dev->profile, "rate.device_bw");
+  if (lat < 0 || dm < 0 || mv < 0) return -1.0;
+  double hm = have_host ? mix_time(&host_rates, dev->profile, "rate.device_bw") : -1.0;
+  double each = hm > 0 && ns_each > 0 ? ns_each * 1e-9 * dm / hm : dm;
+  return lat + mv + (double)n * each;
+}
+/* the loops whose rest the model gave the host: the next result of such a loop is made on the heap unless the loop is more
+   than twice as long (its pages in a shared domain cost a loop that runs on the host up to its own time again: the sim's
+   memory, mapped twice, takes a fault a fresh page; 1.9 ms on a loop of 10^6 binary64 results that takes 2.2).  A table
+   by the entry's address, open addressing from the top ten bits of a multiplicative hash (the review of V7b, F4: the low
+   bits of the product depend on six bits of the address only, and eight loops of one shape 256 bytes apart took two
+   slots of 64, so that every result went to shared memory), at most DECLINED_PROBES places from an entry's home: a
+   loop that finds no place is not noted (its results go on being made in shared memory).  Places are taken by a
+   compare-and-swap and never given up; a race between a note and a look changes only where one result is made.
+   A loop more than twice as long is offered again with a shared result, and the model's answer for it is noted anew */
+#define DECLINED 1024        /* a power of two: the loops with an entry that a program declines, side by side */
+#define DECLINED_PROBES 32
+static _Atomic(const pa_vecbody *) declined_at[DECLINED];
+static _Atomic int64_t declined_n[DECLINED];
+static _Atomic long declined_noted, declined_looked;   /* (the report: the loops noted, and the places their notes looked at) */
+static unsigned declined_home(const pa_vecbody *e) { return (unsigned)(((uint64_t)(uintptr_t)e * 0x9E3779B97F4A7C15ull) >> 54); }   /* (the top ten bits: 1024) */
+static void note_declined(const pa_vecbody *e, int64_t count) {
+  unsigned k = declined_home(e);
+  for (int p = 0; p < DECLINED_PROBES; p++, k = (k + 1) & (DECLINED - 1)) {
+    atomic_fetch_add(&declined_looked, 1);
+    const pa_vecbody *x = atomic_load(&declined_at[k]);
+    if (!x && atomic_compare_exchange_strong(&declined_at[k], &x, e)) { x = e; atomic_fetch_add(&declined_noted, 1); }
+    if (x == e) { atomic_store(&declined_n[k], count); return; }
+  }
+}
+static int was_declined(const pa_vecbody *e, int64_t n) {
+  unsigned k = declined_home(e);
+  for (int p = 0; p < DECLINED_PROBES; p++, k = (k + 1) & (DECLINED - 1)) {
+    const pa_vecbody *x = atomic_load(&declined_at[k]);
+    if (x == e) return n <= 2 * atomic_load(&declined_n[k]);
+    if (!x) return 0;
+  }
+  return 0;
+}
+/* (4.4) every captured row's elements within one block device i reaches: 1, with their ranges in lo and bytes (0 bytes for
+   a scalar or a row without elements); 0 where one is not (a local row, a row a foreign call built, a heap row on a device
+   that does not work on the host's memory) */
+static int captures_reach(int i, const pa_dpar_for_args *a, const pa_vecbody *dev, const char **lo, int64_t *bytes) {
+  for (int f = 0; f < dev->nfields; f++) {
+    const pa_vecfield *x = &dev->field[f]; lo[f] = NULL; bytes[f] = 0;
+    if (x->dims <= 0 || x->kind == 0) continue;
+    if (!a->args || !row_range((const char *)a->args + x->offset, x->dims, x->width, &lo[f], &bytes[f]) || !body_reaches(i, lo[f], bytes[f])) return 0;
+  }
+  return 1;
+}
+/* the result row of a loop with an entry: where a device that runs the body has a shared domain, in it (the scheduler
+   decides as for a site, from its size); a row without data (0) everywhere else, and the emitted code makes it on the heap
+   with pa_x_new_row_d: a result smaller than the device's min_shared, a loop under offload=never or one the model gave the
+   host at about its length, a loop with a captured row the device cannot reach (the review of V7b, F4: asked here, before
+   a result is made in shared memory for nothing; the emitted code makes the argument record first), no device.  The
+   layer names nothing of rt/c/pa68entry.c: a reference from its object would bring that object into every program
+   through C that has VEC rows (their own helpers are static copies; the review's F7 found why such programs failed under
+   the collector's stress: pa_native_collects) */
+pa_row1 pa_x_vec_new_row_d(int64_t n, const void *desc, size_t es, const pa_vecbody *dev, const void *args) {
+  pa_row1 none; memset(&none, 0, sizeof none);
+  if (!pa_vec_bodies || !dev || n <= 0) return none;
+  if (!atomic_load(&adopted)) adopt(1);
+  int i = body_device(dev);
+  if (i < 0 || !shared_domain[i] || i != placing) return none;
+  size_t bytes; if (__builtin_mul_overflow((size_t)n, es, &bytes) || bytes >= ((size_t)1 << 47)) return none;   /* (its failure is the heap's: X86) */
+  pa_vec_device *d = &devices[i];
+  int64_t least = tune_min_shared >= 0 ? tune_min_shared : d->min_shared;
+  if (offload == 2 || was_declined(dev, n)) return none;
+  const char *lo[PA_VECBODY_FIELDS]; int64_t rb[PA_VECBODY_FIELDS];
+  if (dev->nfields > PA_VECBODY_FIELDS || !args || !captures_reach(i, (const pa_dpar_for_args *)args, dev, lo, rb)) return none;
+  void *p = (plan_driver ? (int64_t)bytes >= least : pa_sched_place(NULL, bytes)) ? pa68_gc_alloc_in(shared_domain[i], bytes, (uintptr_t)desc, (size_t)n) : NULL;   /* (the scheduler keeps a block below min_shared on the host: "small") */
+  if (!p) return none;
+  count(NULL, 1, bytes); atomic_fetch_add(&body_shared_results, 1);
+  if (!plan_driver) pa_sched_block(p, bytes, NULL, d, 1);
+  pa_row1 r; r.data = (char *)p; r.off = 0; r.lw[0] = 1; r.up[0] = n; r.st[0] = (int64_t)es; return r;
+}
+typedef struct { pa_vec_launch l; pa_vec_body_run b; char record[]; } body_launch;   /* one block: the record, what it runs, a copy of the argument record */
+/* (the review of V7b, F2) a launch the layer gives up keeps what it reads and writes until the device has ended it: its block
+   (the record and the copy of the argument record) in the table of pending launches, the result row it writes and the
+   blocks of the captured rows it reads in a root (pending_refs: the row, and a block of the collector that lists the
+   captured rows' blocks), given back when reap sees the launch ended.  0 where the table is full */
+static int keep_body(int i, body_launch *bl, char *result, const pa_vecbody *dev, const char *const *lo, const int64_t *bytes) {
+  int nr = 0; for (int f = 0; f < dev->nfields; f++) if (bytes[f] > 0) nr++;
+  void **roots = nr > 0 ? (void **)pa68_gc_alloc((size_t)nr * sizeof(void *), 2, 0) : NULL;   /* (scanned as words; the allocator never collects) */
+  for (int f = 0, k = 0; roots && f < dev->nfields; f++)
+    if (bytes[f] > 0) { uintptr_t st[2]; roots[k++] = pa68_gc_block_storage((uintptr_t)lo[f], st) ? (void *)st[0] : (void *)lo[f]; }
+  pthread_mutex_lock(&pending_mu);
+  int k = 0; while (k < VEC_PENDING && (pending[k].l || pending[k].ba || pending[k].bb || pending[k].br)) k++;
+  if (k < VEC_PENDING) {
+    pending[k] = (pending_launch){ &bl->l, i, 1, NULL, NULL, NULL, 1, 0 };
+    pending_refs[k][0] = result; pending_refs[k][1] = roots; pending_refs[k][2] = NULL;
+    atomic_fetch_add(&npending, 1); atomic_fetch_add(&kept_late, 1);
+  }
+  pthread_mutex_unlock(&pending_mu);
+  return k < VEC_PENDING;
+}
+/* (the review of V7b, F2, F3) the program is given a row of the host's for the loop's result: the descriptor it holds (row:
+   its first word is the data; the offset, the bounds and the stride stay) and the loop's arguments name it from here, with
+   keep elements of the old row copied (the first chunk's).  The old row is a launch's that keep_body keeps, or garbage */
+static void host_row(pa_dpar_for_args *a, void *row, const void *desc, int64_t keep) {
+  char *p = (char *)pa68_gc_alloc((size_t)a->count * (size_t)a->es, desc ? (uintptr_t)desc : 1, (size_t)a->count);   /* (its failure is the heap's) */
+  if (keep > 0) memcpy(p, a->results, (size_t)keep * (size_t)a->es);
+  a->results = p; if (row) memcpy(row, &p, sizeof p);
+  atomic_fetch_add(&body_host_rows, 1);
+}
+int pa_x_vec_body(void *args, const pa_vecbody *dev, int64_t done, double ns_each, void *row, const void *desc) {
+  pa_dpar_for_args *a = (pa_dpar_for_args *)args;
+  if (!atomic_load(&adopted) || !dev || dev->format != PA_VECBODY_FORMAT) return 0;
+  reap();
+  int64_t first = done + 1, last = a->count, n = last - done;
+  if (offload == 2) return body_outcome(B_NEVER);
+  if (dev->nfields > PA_VECBODY_FIELDS) return body_outcome(B_FIELDS);
+  int i = -1, any = 0;
+  for (int k = 0; k < ndevices && i < 0; k++) if (!devices[k].set_aside && body_fits(k, 0, 1)) { any = 1; if (body_fits(k, dev->needs, 0)) i = k; }
+  if (i < 0) return body_outcome(any ? B_INEXACT : B_NO_RUNNER);
+  /* (no test of pa_calls_beside here: a C function on a helper thread writes only what it was lent, and a row lent to it
+     that a body reads is the copy the loop's creator made (X82: a lent deref copies while such a call is out, and none
+     can begin between that deref and this call: the creator runs); a copy lies on the heap, which no device's domain
+     holds, or it is the program's own private copy, which nothing beside writes) */
+  pa_vec_device *d = &devices[i]; const pa_vec_backend *be = backend_of[i];
+  /* the working set: every captured row's elements (read), the result's part (written); each within one block the device reaches */
+  pa_sched_range w[PA_VECBODY_FIELDS + 1]; int nw = 0;
+  const char *lo[PA_VECBODY_FIELDS]; int64_t bytes[PA_VECBODY_FIELDS];
+  if (!captures_reach(i, a, dev, lo, bytes)) return body_outcome(B_UNREACHABLE);
+  for (int f = 0; f < dev->nfields; f++) if (bytes[f] > 0) w[nw++] = (pa_sched_range){ lo[f], (size_t)bytes[f], 0 };
+  char *res = a->results + done * a->es; int64_t rbytes = n * a->es;
+  if (!body_reaches(i, res, rbytes)) return body_outcome(B_UNREACHABLE);
+  w[nw++] = (pa_sched_range){ res, (size_t)rbytes, 1 };
+  int sched = shared_domain[i] && !plan_driver;
+  if (offload == 0) {
+    double home = 0, mv = sched ? pa_sched_moves(d, w, nw, &home) : 0.0;
+    double tb = body_time(i, dev, n, ns_each, mv), th = (double)n * ns_each * 1e-9 / (double)pa_x_pool_workers();
+    if (tb < 0 || !(ns_each > 0)) return body_outcome(B_UNKNOWN);
+    if (!(tb * margin < th)) { note_declined(dev, a->count); return body_outcome(B_HOST); }
+  }
+  stress_point();
+  long comp = 0; int planned = 0;
+  if (sched) {
+    int collected = 0, pr;
+    while ((pr = pa_sched_plan(d, w, nw, collected, &comp)) == PA_SCHED_COLLECT) { collected = 1; if (may_collect()) layer_collect(); }
+    if (pr == PA_SCHED_BEYOND) {
+      int hr = pa_sched_home(w, nw - 1, &comp);
+      if (hr == 1) { pa_x_wait_begin(); if (be->wait(d, launch_limit, NULL) == PA_VEC_LOST) hr = PA_SCHED_LOST; pa_x_wait_end(); }
+      body_outcome(B_BUDGET);
+      if (hr == PA_SCHED_LOST) { host_row(a, row, desc, 0); met_loss(i, -1); return -1; }   /* (F3: the whole loop on the host) */
+      return 0;
+    }
+    if (pr == PA_SCHED_LOST) { host_row(a, row, desc, 0); body_outcome(B_LOST); met_loss(i, -1); return -1; }
+    planned = 1;
+  }
+  body_launch *bl = calloc(1, sizeof *bl + (size_t)(dev->record_bytes > 0 ? dev->record_bytes : 0));
+  if (!bl) { if (planned) pa_sched_done(d, w, nw, comp, 0); return body_outcome(B_REFUSED); }
+  if (dev->record_bytes > 0 && a->args) memcpy(bl->record, a->args, (size_t)dev->record_bytes);   /* (the device reads its own copy of the record) */
+  bl->b = (pa_vec_body_run){ .run = (void (*)(void *))a->run, .env = a->env, .args = bl->record, .first = first, .last = last,
+                             .control = a->from + done * a->by, .by = a->by, .results = a->results, .es = a->es, .dev = dev };
+  for (int f = 0; f < dev->nfields; f++) { bl->b.lo[f] = lo[f]; bl->b.bytes[f] = bytes[f]; }
+  bl->l = (pa_vec_launch){ .skeleton = PA_VEC_BODY, .kind = 0, .op = 0, .checks = 0, .from = first, .to = last, .failed = -1, .state = 0, .body = &bl->b };
+  pa_sched_note("body k=%ld n=%lld first=%lld site=%lld", comp, (long long)n, (long long)first, (long long)dev->node);
+  int code = be->launch(d, &bl->l), w2 = PA_VEC_OK, behind = 0, launched = code == PA_VEC_OK;
+  if (launched) {
+    atomic_fetch_add(&waiting, 1); pa_x_wait_begin();
+    double began = -1;
+    for (;;) {
+      w2 = be->wait(d, 0.05, &bl->l);
+      if (w2 != PA_VEC_LATE) break;
+      if (began < 0 && __atomic_load_n(&bl->l.state, __ATOMIC_ACQUIRE) >= 1) began = now_s();
+      if (began >= 0 ? now_s() - began > launch_limit : __atomic_load_n(&d->set_aside, __ATOMIC_ACQUIRE) != 0) { behind = began < 0; break; }
+    }
+    pa_x_wait_end(); atomic_fetch_sub(&waiting, 1);
+    code = w2;
+  }
+  int ended = !launched || w2 == PA_VEC_OK;
+  int64_t failed = ended ? bl->l.failed : -1;
+  if (!ended) {
+    /* (the review of V7b, F2) a launch the device has not been seen to end: it keeps its block, the result row and the
+       captured rows' blocks until it has (keep_body; where the table is full, the creator waits for it), and the program
+       gets a row of the host's with the first chunk's elements, into which the host computes the rest; a launch on a
+       lost device gets one without them (the first chunk's granules may have lain there): the whole loop again, below */
+    char *kept = a->results;
+    host_row(a, row, desc, code == PA_VEC_LOST ? 0 : done);
+    if (!keep_body(i, bl, kept, dev, lo, bytes)) { pa_x_wait_begin(); be->wait(d, 0, &bl->l); pa_x_wait_end(); free(bl); }
+  } else free(bl);
+  int dr = planned ? pa_sched_done(d, w, nw, comp, code == PA_VEC_OK && failed < 0) : 0;
+  if (dr == 1) { pa_x_wait_begin(); if (be->wait(d, launch_limit, NULL) == PA_VEC_LOST) dr = PA_SCHED_LOST; pa_x_wait_end(); }
+  if (dr == PA_SCHED_LOST) code = PA_VEC_LOST;
+  if (code != PA_VEC_LOST) stress_point();
+  switch (code) {
+    case PA_VEC_OK:
+      if (failed >= 0) { atomic_fetch_add(&body_iterations_redone, n); return body_outcome(B_FLAG); }
+      atomic_fetch_add(&body_outcomes[B_DONE], 1); atomic_fetch_add(&body_iterations_device, n); atomic_fetch_add(&done_on[i], 1); return 1;
+    case PA_VEC_REFUSED: return body_outcome(B_REFUSED);
+    case PA_VEC_BROKEN: set_aside(i, "a computation failed on it"); return body_outcome(B_BROKEN);
+    case PA_VEC_LATE:
+      if (behind) return body_outcome(B_ASIDE);
+      { char why[160]; snprintf(why, sizeof why, "the body of a loop of %lld iterations did not end within %g s of its beginning (launch_limit)", (long long)n, launch_limit);
+        set_aside(i, why); return body_outcome(B_LATE); }
+    case PA_VEC_LOST: default:   /* (F3) a row of the host's (one given already where the launch was not seen to end) and the whole loop */
+      if (ended) host_row(a, row, desc, 0);
+      body_outcome(B_LOST); met_loss(i, -1); return -1;
+  }
+}
 /* the end of every collection, also while an offer waits (counted: tests/tools/vec-check.py reads that the waiting thread
    did not hold a collection up) */
 static void note_collection(void) { if (atomic_load(&waiting) > 0) atomic_fetch_add(&waited_collections, 1); }
@@ -1627,6 +1955,16 @@ static void report(void) {
       snprintf(b, sizeof b, "pa68 vec:   done on device %s %d: %ld", devices[i].library, devices[i].ordinal, atomic_load(&done_on[i])); say(b);
     }
   }
+  long bodies = 0; for (int o = 0; o < B_N; o++) bodies += atomic_load(&body_outcomes[o]);
+  if (bodies > 0) {   /* (V7b) what became of the bodies offered */
+    int k = snprintf(b, sizeof b, "pa68 vec: bodies %ld:", bodies);
+    for (int o = 0; o < B_N && k < (int)sizeof b; o++) if (atomic_load(&body_outcomes[o])) k += snprintf(b + k, sizeof b - (size_t)k, " %ld %s;", atomic_load(&body_outcomes[o]), body_names[o]);
+    say(b);
+    snprintf(b, sizeof b, "pa68 vec:   iterations of bodies on a device %ld, computed again on the host behind the flag %ld; results made in shared memory %ld, "
+             "rows of the host's given for a launch given up or lost %ld; loops the model gave the host noted %ld (places looked at %ld)",
+             atomic_load(&body_iterations_device), atomic_load(&body_iterations_redone), atomic_load(&body_shared_results), atomic_load(&body_host_rows),
+             atomic_load(&declined_noted), atomic_load(&declined_looked)); say(b);
+  }
   if (atomic_load(&split_runs)) {   /* (X177f) */
     snprintf(b, sizeof b, "pa68 vec: computations divided between a device and the host: %ld; elements on a device %lld, on the host %lld; helpers called %ld, came %ld",
              atomic_load(&split_runs), (long long)atomic_load(&split_dev_elems), (long long)atomic_load(&split_host_elems), atomic_load(&split_called), atomic_load(&split_came)); say(b);
@@ -1636,8 +1974,9 @@ static void report(void) {
              atomic_load(&cut_pieces), atomic_load(&cut_beside)); say(b);
   }
   if (atomic_load(&kept_late)) {
-    snprintf(b, sizeof b, "pa68 vec: launches kept with their storage after the offer stopped waiting: %ld, given back: %ld%s", atomic_load(&kept_late),
-             atomic_load(&given_back), atomic_load(&freed_early) ? "; A RESULT FREED BEFORE ITS DEVICE ENDED IT" : ""); say(b);
+    snprintf(b, sizeof b, "pa68 vec: launches kept with their storage after the offer stopped waiting: %ld, given back: %ld%s%s", atomic_load(&kept_late),
+             atomic_load(&given_back), atomic_load(&freed_early) ? "; A RESULT FREED BEFORE ITS DEVICE ENDED IT" : "",
+             atomic_load(&rows_freed_early) ? "; A ROW A BODY READ FREED BEFORE ITS DEVICE ENDED IT" : ""); say(b);
   }
   if (atomic_load(&adopted)) pa_sched_report(say);   /* (the scheduler's work, counted: the cost checks; under plan=driver too, where it is nothing) */
   if (atomic_load(&waited_collections) || atomic_load(&over_budget)) {
@@ -1690,9 +2029,19 @@ static void at_end_work(void) {
   }
   if (verbose) { fflush(stdout); report(); }
   if (!joined || !atomic_load(&published)) return;   /* the attach thread is still at work: nothing of its is touched */
+  /* (V7b, the review's F5) the end of the run waits for no launch nobody waits for: a launch a device has not ended now
+     (a body's given up, or one of a future nobody awaits) keeps what was kept for it, and the sim's detach does not wait
+     for a thread that runs a body (the process ends with it) */
+  static uint8_t running[VEC_PENDING];
+  pthread_mutex_lock(&pending_mu);
+  for (int k = 0; k < VEC_PENDING; k++)
+    running[k] = (pending[k].l || pending[k].ba || pending[k].bb || pending[k].br)
+                 && backend_of[pending[k].dev]->wait(&devices[pending[k].dev], 1e-9, pending[k].launched ? pending[k].l : NULL) == PA_VEC_LATE;
+  pthread_mutex_unlock(&pending_mu);
   for (int i = 0; i < ndevices; i++) if (backend_of[i]->detach) backend_of[i]->detach(&devices[i]);
-  pthread_mutex_lock(&pending_mu);   /* (the devices' threads have ended: what was kept for them goes) */
-  for (int k = 0; k < VEC_PENDING; k++) if (pending[k].l || pending[k].ba || pending[k].bb || pending[k].br) { free(pending[k].l); memset(&pending[k], 0, sizeof pending[k]); }
+  pthread_mutex_lock(&pending_mu);   /* (what was kept for a launch the device had ended goes) */
+  for (int k = 0; k < VEC_PENDING; k++)
+    if ((pending[k].l || pending[k].ba || pending[k].bb || pending[k].br) && !running[k]) { free(pending[k].l); memset(&pending[k], 0, sizeof pending[k]); }
   pthread_mutex_unlock(&pending_mu);
 }
 /* (X196) The layer's end is the exit's last handler that writes the scheduler's log (registered by pa_vec_start, the

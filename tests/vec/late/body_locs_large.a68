@@ -1,0 +1,11 @@
+COMMENT body_locs_large.a68 (V7b, the review of V7b: F1): a body that keeps a variable an iteration (a cast's clause)
+  over five million iterations: 80 MB of the data stack of the thread that runs the rest of the loop. The device's
+  thread has a worker's data stack (1 GiB), so the rest runs on the device (tests/tools/vec-check.py); with 64 MiB, as
+  before the repair, the flag would give it back COMMENT
+BEGIN
+  INT n = 5000000;
+  VEC [1 : n] REAL a; FOR i TO n DO a[i] := REAL (i) * 0.5 OD;
+  [] REAL b = DPAR FOR i TO n DO REAL (LOC REAL := a[i]) OD;
+  REAL s := 0.0; FOR i TO n DO s +:= b[i] OD;
+  print ((fixed (s, 0, 1), newline))
+END

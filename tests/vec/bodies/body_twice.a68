@@ -1,0 +1,10 @@
+COMMENT body_twice.a68 (V7b): one loop run three times.  Where the model gives its rest to the host, the next result is made
+  on the heap (and the layer finds a row no device reaches); where a device takes it, every result is shared
+  (tests/tools/vec-check.py) COMMENT
+BEGIN
+  INT n = 200000;
+  VEC [1 : n] REAL a; FOR i TO n DO a[i] := i OD;
+  REAL s := 0.0;
+  FOR round TO 3 DO [] REAL r = DPAR FOR i TO n DO a[i] * round OD; s +:= r[n] OD;
+  print ((fixed (s, 0, 1), newline))
+END

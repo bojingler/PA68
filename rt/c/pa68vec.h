@@ -18,7 +18,8 @@
    and more: such a consumer's `what` is what the compiler's predicate (src/ir/devsubset.a68) says of the body
    (PA_VECBODY_...: 0 where it is not eligible, or where one place holds several bodies), its `op` the body's profile,
    1 up, among the header's (0: none); the header's `consumers` is the number of profiles and its `consumer` points at
-   them (pa_vecprofile).  This release reads format 3 as format 2: no body runs on a device before V7b */
+   them (pa_vecprofile).  The runtime reads format 3 as format 2 and more: a consumer that is an eligible body counts as
+   an offer where the device that places runs bodies (pa_sched_bodies, V7b) */
 #define PA_VECSITE_FORMAT 3
 #define PA_VECBODY_ELIGIBLE 1   /* a device can run the body (plan/vec/v7_design.md 2) */
 #define PA_VECBODY_BINARY64 2   /* it needs binary64 */
@@ -30,6 +31,43 @@ typedef struct pa_vecprofile {   /* (V7a) one pass through a body's routine: a m
   int32_t binary64, binary32, integer;          /* operations by class */
   int32_t conversions, branches, flags;         /* widenings and conversions; comparisons and branches; 1: a loop of its own */
 } pa_vecprofile;
+/* (V7b) the entry of an eligible body (plan/vec/v7_design.md 3.4): written by the native emitter beside the loop where the
+   program is compiled with --vec (a list but none), in .data.rel.ro; pa_x_dpar_for_dev and pa_x_vec_new_row_d get it.
+   The capture table says, for every value the body captures, where it lies in the argument record of a chunk (the
+   record args_record of src/backend/amdsysv.a68 lays out: an int32, then each value at its alignment), its kind (1 an
+   integer, 2 bits, 3 a truth value, 4 a character, 5 binary64, 6 binary32; 0 a value no device holds, which the body
+   never loads), the bytes of a scalar or of a row's element, and a row's dimensions (0 for a scalar) */
+typedef struct pa_vecfield { int32_t offset, kind, width, dims; } pa_vecfield;
+typedef struct pa_vecbody {
+  int32_t format, nfields;             /* 1; the captures */
+  int64_t node;                        /* the loop's position */
+  const char *ptx, *openclc;           /* the texts: NULL where not written (V7c, V7d) */
+  int64_t ptx_bytes, openclc_bytes;
+  int32_t needs, result_kind;          /* 1 binary64, 2 binary32; the kind of the result's elements */
+  int32_t result_bytes, record_bytes;  /* the bytes of an element of the result; of the argument record */
+  const pa_vecfield *field;            /* the capture table */
+  const pa_vecprofile *profile;        /* one pass through the body (5.1) */
+  const char *layer;                   /* pa_vec_layer: the entry brings the layer into the link */
+} pa_vecbody;
+#define PA_VECBODY_FORMAT 1
+#define PA_VECBODY_FIELDS 64           /* the captures a launch takes (more: the host runs the body) */
+/* (V7b) what a launch of a body carries (skeleton PA_VEC_BODY): the chunk routine and its static link, the argument
+   record, the iterations first..last with the control of the first and the step, the result's elements, the entry, and
+   for each capture the element range of a row the device reads (0 bytes for a scalar or a row without elements) */
+typedef struct pa_vec_body_run {
+  void (*run)(void *task); void *env; const char *args;
+  int64_t first, last, control, by; char *results; int64_t es;
+  const pa_vecbody *dev;
+  const char *lo[PA_VECBODY_FIELDS]; int64_t bytes[PA_VECBODY_FIELDS];
+} pa_vec_body_run;
+/* (V7b) the pool's runner of a body on a thread that is no worker (the sim's host form): the iterations first..last of
+   the chunk routine, with polls that do nothing (no collection waits for this thread, and it takes part in none), a data
+   stack of data_stack bytes (0: a worker's, 1 GiB) and every failure caught: an iteration's, the end of the data stack,
+   the end of the thread's machine stack (the review of V7b, F1: nothing on the device thread ends the program); 0 done,
+   1 an iteration failed or a stack ended (*failed_at: the iteration it was at), -1 not run (no data stack) */
+int pa_x_device_run(void (*run)(void *task), void *env, const char *args, int64_t first, int64_t last, int64_t control, int64_t by,
+                    char *results, int64_t es, int64_t *failed_at, int64_t data_stack);
+#define PA_DEVICE_STACK ((size_t)256 << 20)   /* (V7b) the machine stack of a thread that runs bodies: a worker's */
 typedef struct pa_vecuse {
   int32_t kind, what, op, access;   /* 1 an offer of the library's whole-row work, 2 the body of a DPAR FOR; the offer's hole (1 real, 2 int,
                                        3 widen, 4 entier); its operation's code (-1 not a constant there); 1 read */
@@ -92,6 +130,7 @@ extern void pa68_gc_domain_stats(int32_t d, int64_t *out);
 #define PA_VEC_MAP2 2         /* r[i] = f (a[i], b[i]) */
 #define PA_VEC_MAP_SCALAR 3   /* r[i] = f (a[i], s), f (s, a[i]) */
 #define PA_VEC_TREE_SUM 4     /* r[0] = the sum of a by PARALLEL's tree */
+#define PA_VEC_BODY 5         /* (V7b) the body of a DPAR FOR loop over the iterations [from, to]: l->body */
 #define PA_VEC_REAL 1         /* the kinds of element functions: REAL to REAL */
 #define PA_VEC_INT 2          /* INT to INT */
 #define PA_VEC_WIDEN 3        /* INT to REAL */
@@ -113,6 +152,7 @@ typedef struct pa_vec_launch {
   int state;                        /* (the device's) 0 queued, 1 running, 2 ended: read with __atomic_load_n */
   void *be;                         /* (X176a) the backend's own: a real device's events, flag word and buffers of the launch,
                                        from the launch to the wait that sees it end (or the device's detach); the sim's none */
+  const pa_vec_body_run *body;      /* (V7b) a body's launch: what it runs (in the same block as the record) */
 } pa_vec_launch;
 /* (review of X172d, F1, F2) a launch's record and every block it reads or writes live until the device has ended it: the
    layer makes the record on the heap and, where it gives up waiting (a late launch, a copy refused behind a queued one),
@@ -251,6 +291,14 @@ int pa_x_vec_fault(void *address);                                     /* asked 
    operation has it, the scalar, the number of elements; 1 where the work was done, with *out the result's elements (n of
    them, one for a sum) in VEC storage the layer made; 0 where it was not (the library's text does it) */
 int64_t pa_x_vec_offer(int kind, int op, int checks, const char *a, const char *b, double s, int64_t si, int64_t n, char **out);
+/* (V7b) the body of a DPAR FOR loop offered (pa68par.c, pa_x_dpar_for_dev): the loop's arguments (rt/c/pa68rt.h,
+   pa_dpar_for_args), its entry, the iterations the host has run (the first chunk) and what one cost it (nanoseconds), the
+   descriptor of the result row the program holds (row: a pa_row1 in the creator's frame) and its elements' descriptor; 1
+   where the device has computed the rest (the results are in the row), 0 where the host is to compute the rest into
+   args->results (none taken, or the flag: the host computes them again), -1 where the host is to compute the whole loop
+   again into args->results (a device was lost).  Where the device may still write into the row (a launch given up, or
+   lost), the layer gives the program a row of the host's: args->results and row->data name it (the review of V7b, F2, F3) */
+int pa_x_vec_body(void *args, const pa_vecbody *dev, int64_t done, double ns_each, void *row, const void *desc);
 /* (X172d) a wait for a device as a computation (pa68par.c): the thread leaves the active workers, so that another worker's
    collection does not wait for the device */
 void pa_x_wait_begin(void);
@@ -296,6 +344,7 @@ int pa_sched_lost(const pa_vec_device *d, int (*live)(const void *p, size_t n));
    and the program ends with status 71), written into the log */
 void pa_sched_lost_answered(const pa_vec_device *d, int dead);
 void pa_sched_report(void (*out)(const char *line));   /* (the counts of its work: PA68_VEC_VERBOSE=1) */
+void pa_sched_bodies(int yes);   /* (V7b) the placing device runs bodies: a consumer of format 3 that is an eligible body counts as a device's (5.3) */
 void pa_sched_note(const char *fmt, ...) __attribute__((format(printf, 1, 2)));   /* (X177f) a line of the layer's in the scheduler's log */
 void pa_sched_log_end(const char *why);   /* (X196) an end of the run (why: exit, lost, abort): the log's last line, nothing behind it */
 double pa_sched_moves_tagged(const pa_vec_device *d, const pa_sched_range *w, int nw, double *home, long tag);   /* (X177f) pa_sched_moves, and its line */

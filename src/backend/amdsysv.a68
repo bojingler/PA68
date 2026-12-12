@@ -49,7 +49,8 @@ DEF
   PURE PROC w = (INT i) STRING: whole (i, 0);
 
   { ---- the generator ---- }
-  PUB PROC generate_amd64_sysv = (Target tg, Program p, ModeTable t, IrUnit u, BOOL runtime_unit, CheckSet checks, [] INT unit_checks, BOOL pic, STRING prefix, INT first_unit, [] STRING unit_prefix) HELDTEXT:
+  PUB PROC generate_amd64_sysv = (Target tg, Program p, ModeTable t, IrUnit u, BOOL runtime_unit, CheckSet checks, [] INT unit_checks, BOOL pic, STRING prefix, INT first_unit, [] STRING unit_prefix,
+                                  BOOL vec_bodies) HELDTEXT:
   BEGIN
     [] Instr instrs = instrs OF u; [] Routine routines = routines OF u; [] INT extra = extra OF u;
     [] Node nodes = nodes OF p; [] TOKEN toks = tokens OF p; [] STRING symbols = symbols OF p; [] Unit units = units OF p;
@@ -1074,9 +1075,46 @@ DEF
     { (V7a) what DEVSUBSET says of the routine a consumer that is a body names (src/ir/devsubset.a68): asked where a table has
       such a consumer; that unit's table is of format 3 (rt/c/pa68vec.h) }
     BOOL any_body = BEGIN BOOL any := FALSE; FOR s TO UPB vfacts DO FOR q TO UPB uses OF vfacts[s] DO IF kind OF (uses OF vfacts[s])[q] = vu_body THEN any := TRUE FI OD OD; any END;
-    [] Verdict verdicts = (any_body | body_verdicts (instrs, routines, extra, symbols, t,
+    { (V7b) the entries of the eligible bodies: asked also where the program is compiled with --vec and has a DPAR FOR loop }
+    BOOL entries = vec_bodies AND NOT runtime_unit AND BEGIN BOOL any := FALSE; FOR i TO ni WHILE NOT any DO any := op OF instrs[i] = io_dpar_for OD; any END;
+    [] Verdict verdicts = (any_body OR entries | body_verdicts (instrs, routines, extra, symbols, t,
                                                      (INT nd) INT: BEGIN CheckSet s = checks_at (nd); (bounds OF s | 1 | 0) + (overflow OF s | 2 | 0) + (real OF s | 4 | 0) END)
                            | BEGIN [1 : 0] Verdict none; none END);
+    { (V7b) what an entry takes of the verdicts, as plain rows: the handlers run in the emission's deterministic bodies, which
+      capture values of shareable modes alone, and a Verdict holds the name of its capture table.  Per routine: whether it
+      gets an entry; five words (the formats' bits, 1 binary64 and 2 binary32, the result's kind and bytes, the number of
+      captures, where their words begin in ent_caps: kind, width, dimensions a capture); eight words of its profile }
+    [] BOOL ent_ok = BEGIN [1 : UPB verdicts] BOOL e; FOR r TO UPB verdicts DO e[r] := entries AND eligible OF verdicts[r] OD; e END;
+    [] INT ent_head =
+      BEGIN [1 : 5 * UPB verdicts] INT h; INT at := 0;
+            FOR r TO UPB verdicts DO
+              Verdict v = verdicts[r]; INT base = 5 * (r - 1);
+              h[base + 1] := (binary64 OF v | 1 | 0) + (binary32 OF v | 2 | 0); h[base + 2] := result_kind OF v; h[base + 3] := result_bytes OF v;
+              h[base + 4] := (ent_ok[r] | UPB captures OF v | 0); h[base + 5] := at; at +:= 3 * h[base + 4]
+            OD;
+            h
+      END;
+    [] INT ent_caps =
+      BEGIN INT words := 0; FOR r TO UPB verdicts DO words +:= 3 * ent_head[5 * r - 1] OD;
+            [1 : words] INT c; INT k := 0;
+            FOR r TO UPB verdicts DO
+              IF ent_ok[r] THEN
+                FOR j TO UPB captures OF verdicts[r] DO
+                  BodyCapture x = (captures OF verdicts[r])[j]; c[k + 1] := kind OF x; c[k + 2] := width OF x; c[k + 3] := dims OF x; k +:= 3
+                OD
+              FI
+            OD;
+            c
+      END;
+    [] INT ent_prof =
+      BEGIN [1 : 8 * UPB verdicts] INT pr;
+            FOR r TO UPB verdicts DO
+              BodyProfile f = profile OF verdicts[r]; INT base = 8 * (r - 1);
+              pr[base + 1] := read_bytes OF f; pr[base + 2] := written_bytes OF f; pr[base + 3] := binary64_ops OF f; pr[base + 4] := binary32_ops OF f;
+              pr[base + 5] := integer_ops OF f; pr[base + 6] := conversions OF f; pr[base + 7] := branches OF f; pr[base + 8] := (own_loop OF f | 1 | 0)
+            OD;
+            pr
+      END;
     PROC vec_referents = (BOOL whole) [] BOOL:   { per site: its referent is plain (whole), or some part of it is }
       BEGIN [1 : UPB vsite] BOOL v;
             FOR s TO UPB vsite DO INT rm = kid_of (cm (mode OF instrs[vsite[s]]), 1); v[s] := (whole | vec_plain (t, rm) | vec_placeable (t, rm)) OD;
@@ -3032,13 +3070,50 @@ DEF
                 line (("        movq ", dff (24), ", %rdi")); line (("        movq ", dff (32), ", %rsi")); line (("        movq ", val (to), ", %rdx")); line (("        movq $", w (es), ", %rcx")); line (("        movq ", nd_of (i), ", %r8"));
                 line ("        call pa_x_loop_count"); line (("        movq %rax, ", dff (40)));
                 STRING rd = (value_off[i] > 0 | at_val (i) | "+" + dff (72));
-                line (("        leaq 0", rd, ", %rdi")); line (("        movq ", dff (40), ", %rsi")); line (("        leaq ", desc (e), "(%rip), %rdx")); line (("        movq $", w (es), ", %rcx")); line ("        call pa_x_new_row_d");
-                line (("        movq 0", rd, ", %rax")); line (("        movq %rax, ", dff (48)));   { the element storage }
+                { (V7b) an eligible body with --vec: its entry (below), the result row by the layer, the loop with the entry }
+                BOOL vb = (a >= 1 AND a <= UPB ent_ok | ent_ok[a] | FALSE);
+                STRING entry = (vb | prefix + "vb" + w (i) | "");
                 REF [] INT caps = HEAP [1 : ncap] INT; FOR j TO ncap DO caps[j] := extra[b + 2 + j] OD;
-                REF [] INT aoff = HEAP [1 : ncap + 1] INT; INT total = args_record (caps, aoff, "+" + dff (16));
-                line (("        leaq ", thunk_name (i), "(%rip), %rax")); line (("        movq %rax, ", dff (0))); line (("        movq %r12, ", dff (8)));
-                line (("        movq $", w (es), ", ", dff (56))); line (("        movq ", nd_of (i), ", %rax")); line (("        movq %rax, ", dff (64)));
-                line (("        leaq ", dff (0), ", %rdi")); line ("        call pa_x_dpar_for");
+                REF [] INT aoff = HEAP [1 : ncap + 1] INT;
+                PROC loop_record = INT:   { the argument record (into the scratch at 16) and the fixed fields of pa_dpar_for_args; yields its size }
+                  BEGIN INT size = args_record (caps, aoff, "+" + dff (16));
+                        line (("        leaq ", thunk_name (i), "(%rip), %rax")); line (("        movq %rax, ", dff (0))); line (("        movq %r12, ", dff (8)));
+                        line (("        movq $", w (es), ", ", dff (56))); line (("        movq ", nd_of (i), ", %rax")); line (("        movq %rax, ", dff (64)));
+                        size
+                  END;
+                INT total := 0;
+                IF vb THEN total := loop_record FI;   { (the review of V7b, F4) the layer asks the captured rows' reach before it makes the row }
+                line (("        leaq 0", rd, ", %rdi")); line (("        movq ", dff (40), ", %rsi")); line (("        leaq ", desc (e), "(%rip), %rdx")); line (("        movq $", w (es), ", %rcx"));
+                IF vb THEN   { the layer's row where it makes one (data not 0), else the heap's }
+                  STRING made = const_label;
+                  line (("        leaq ", entry, "(%rip), %r8")); line (("        leaq ", dff (0), ", %r9")); line ("        call pa_x_vec_new_row_d");
+                  line (("        movq 0", rd, ", %rax")); line ("        testq %rax, %rax"); line (("        jne ", made));
+                  line (("        leaq 0", rd, ", %rdi")); line (("        movq ", dff (40), ", %rsi")); line (("        leaq ", desc (e), "(%rip), %rdx")); line (("        movq $", w (es), ", %rcx"));
+                  line ("        call pa_x_new_row_d"); line ((made, ":"))
+                ELSE line ("        call pa_x_new_row_d")
+                FI;
+                line (("        movq 0", rd, ", %rax")); line (("        movq %rax, ", dff (48)));   { the element storage }
+                IF NOT vb THEN total := loop_record FI;
+                line (("        leaq ", dff (0), ", %rdi"));
+                IF vb THEN   { (the review of V7b, F2, F3) the descriptor the program holds and the elements' descriptor: the layer may give it a row of the host's }
+                  line (("        leaq ", entry, "(%rip), %rsi")); line (("        leaq 0", rd, ", %rdx")); line (("        leaq ", desc (e), "(%rip), %rcx")); line ("        call pa_x_dpar_for_dev");
+                  { the entry (rt/c/pa68vec.h, pa_vecbody, 88 bytes; its capture table and its profile behind it): in .data.rel.ro, beside
+                    the descriptors; the offsets are the record's as args_record laid it out above }
+                  INT eb = 5 * (a - 1), pb = 8 * (a - 1); INT nf = ent_head[eb + 4], c0 = ent_head[eb + 5];
+                  ro ("        .balign 8"); ro ((entry, ":"));
+                  ro (("        .long 1, ", w (nf)));
+                  ro (("        .quad ", w (node OF in + (node OF in > 0 | node_key | 0)), ", 0, 0, 0, 0"));
+                  ro (("        .long ", w (ent_head[eb + 1]), ", ", w (ent_head[eb + 2]), ", ", w (ent_head[eb + 3]), ", ", w (total)));
+                  ro (("        .quad ", (nf > 0 | entry + "f" | "0"), ", ", entry, "p, pa_vec_layer"));
+                  IF nf > 0 THEN
+                    ro ((entry, "f:"));
+                    FOR j TO nf DO INT q = c0 + 3 * (j - 1); ro (("        .long ", w (aoff[j]), ", ", w (ent_caps[q + 1]), ", ", w (ent_caps[q + 2]), ", ", w (ent_caps[q + 3]))) OD
+                  FI;
+                  ro ((entry, "p:"));
+                  ro (("        .long ", w (ent_prof[pb + 1]), ", ", w (ent_prof[pb + 2]), ", ", w (ent_prof[pb + 3]), ", ", w (ent_prof[pb + 4]), ", ",
+                       w (ent_prof[pb + 5]), ", ", w (ent_prof[pb + 6]), ", ", w (ent_prof[pb + 7]), ", ", w (ent_prof[pb + 8])))
+                ELSE line ("        call pa_x_dpar_for")
+                FI;
                 emit_thunk (i, a, caps, aoff, total, TRUE, void_mode, FALSE)
               END
       END;

@@ -13,8 +13,11 @@ DEF
   PUB STRING whole_prefix = "pa_";
   { (X183) unit_checks: the checks of every unit (bit 1 bounds, bit 2 overflow, bit 4 the real check), which a session gives
     (an operation takes those of the unit its text stands in); a program gives none: every node has the compilation's }
-  PUB PROC generate_native_pic = (Target tg, Program p, ModeTable t, IrUnit u, BOOL runtime_unit, CheckSet checks, [] INT unit_checks, BOOL pic, STRING prefix, INT first_unit, [] STRING unit_prefix) HELDTEXT:
-    IF emitter OF tg = emitter_amd64_sysv THEN generate_amd64_sysv (tg, p, t, u, runtime_unit, checks, unit_checks, pic, prefix, first_unit, unit_prefix)
+  { (V7b) vec_bodies: the program is compiled with --vec (a list but none): the entries of the eligible bodies of DPAR FOR
+    loops (doc/vec.md, "The bodies of DPAR FOR loops") }
+  PUB PROC generate_native_pic = (Target tg, Program p, ModeTable t, IrUnit u, BOOL runtime_unit, CheckSet checks, [] INT unit_checks, BOOL pic, STRING prefix, INT first_unit, [] STRING unit_prefix,
+                                  BOOL vec_bodies) HELDTEXT:
+    IF emitter OF tg = emitter_amd64_sysv THEN generate_amd64_sysv (tg, p, t, u, runtime_unit, checks, unit_checks, pic, prefix, first_unit, unit_prefix, vec_bodies)
     ELSE (HEAP [1 : 0] CHAR, 0)   { (X186) one emitter: a case clause chooses among two units or more (RR 3.4.1.g) }
     FI;
 

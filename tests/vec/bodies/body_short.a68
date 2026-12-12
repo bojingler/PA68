@@ -1,0 +1,8 @@
+COMMENT body_short.a68 (V7b): a body in binary32 over a VEC row of binary64 (it needs both formats) COMMENT
+BEGIN
+  INT n = 200000;
+  VEC [1 : n] REAL a; FOR i TO n DO a[i] := i / 1000 OD;
+  [] SHORT REAL r = DPAR FOR i TO n DO SHORT REAL x = SHORTEN a[i]; x * x + x / SHORT 3.0 OD;
+  REAL s := 0.0; FOR i TO n DO s +:= LENG r[i] OD;
+  print ((fixed (s, 0, 3), " ", fixed (LENG r[n], 0, 3), newline))
+END

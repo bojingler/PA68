@@ -248,7 +248,9 @@ assertion) is checked always, and those are no names of the list: the tools took
   `pa68crun` (through C) compile into a temporary file in `TMPDIR` (else `/tmp`), run it and remove it with
   everything the compilation made there (`make check-options` asks); `pa68jrun` is `pa68i --native`
   on a file. Behind the file, every word is the program's argument, as for `pa68run` and `pa68i`.
-- Devices (`doc/vec.md`): `--vec=LIST` names the devices a program with vector generators attaches, and
+- Devices (`doc/vec.md`): `--vec=LIST` names the devices a program with vector generators attaches (and, since V7b,
+  any list but `none` makes `pa68c` and `pa68i --native` write the entries of the bodies of `DPAR FOR` loops a device
+  can run), and
   `--vec-memory=AMOUNT` how much of each device's memory its `VEC` storage may hold. `pa68c` records both in the
   program's text as its defaults (and only where they are given), which `PA68_VEC` and `PA68_VEC_MEMORY` override
   when it runs; `pa68i` takes them for the session; `pa68run` takes them and attaches nothing. A value that is no list

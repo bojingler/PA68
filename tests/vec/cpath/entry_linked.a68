@@ -1,0 +1,15 @@
+COMMENT entry_linked.a68 (V7b, the review of V7b: F7): a program through C with VEC rows and the library's offers,
+  linked with rt/pa68entry.o given as an object (which brings rt/c/pa68native.o and its pa_x_collect into the link). The
+  layer of devices collects only where native code collects (pa_native_collects): in a program through C it never does,
+  whose frames no collection sees, and the values under the collector's stress are the values without a device
+  (Makefile, check-vec) COMMENT
+ACCESS ROWS
+BEGIN
+  INT n = 200000;
+  REF [] REAL va = VEC [1 : n] REAL; FOR i TO n DO va[i] := REAL (i) * 0.5 OD;
+  REF [] REAL vb = VEC [1 : n] REAL; FOR i TO n DO vb[i] := REAL (n - i) OD;
+  [] STRING names = ("alpha", "beta", "gamma");
+  REAL t := 0.0;
+  FOR r TO 20 DO [] REAL s = va + vb; t +:= s[r] OD;
+  print ((fixed (t, 0, 1), " ", names[2], newline))
+END

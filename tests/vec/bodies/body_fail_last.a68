@@ -1,0 +1,8 @@
+COMMENT body_fail_last.a68 (V7b): the last iteration fails (a real divided by zero): the device sets the flag, the host
+  computes the rest again and fails where the host fails COMMENT
+BEGIN
+  INT n = 200000;
+  VEC [1 : n] REAL a; FOR i TO n DO a[i] := i OD;
+  [] REAL r = DPAR FOR i TO n DO 1.0 / (a[i] - n) OD;
+  print ((fixed (r[1], 0, 6), newline))
+END

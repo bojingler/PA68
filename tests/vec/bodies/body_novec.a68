@@ -1,0 +1,10 @@
+COMMENT body_novec.a68 (V7b): body_map's loop compiled without --vec: no entry is written, and with a device attached by
+  PA68_VEC the loop is the loop it was (vec-check) COMMENT
+BEGIN
+  INT n = 200000;
+  VEC [1 : n] REAL a; FOR i TO n DO a[i] := i OD;
+  REAL k = 0.5;
+  [] REAL r = DPAR FOR i TO n DO a[i] * k + 1.0 OD;
+  REAL s := 0.0; FOR i TO n DO s +:= r[i] OD;
+  print ((fixed (s, 0, 2), " ", fixed (r[1], 0, 2), " ", fixed (r[n], 0, 2), newline))
+END

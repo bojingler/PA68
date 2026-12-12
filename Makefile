@@ -699,6 +699,12 @@ check-workers: runtime
 > python3 tests/tools/pool-check.py --engine $(S0)/pa68nrun --flags "--standard rt/prelude/standard.a68" --workers 128 --need own,cut --most split=10000 tests/gc/loops_even.a68 || exit 1
 > $(CC) $(PA68_CFLAGS) -I rt/c tests/native/pool_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/pool_test
 > for w in 2 3 4 16 128; do for s in 1 2 3 4 5 6 7 8; do PA68_WORKERS=$$w timeout 300 $(RT)/pool_test $$s 300 > $(RT)/pool_test.out 2>&1 && grep -q "^pool_test ok" $(RT)/pool_test.out || { echo "POOL TEST FAIL: $$w workers, seed $$s"; tail -n 3 $(RT)/pool_test.out; exit 1; }; done; echo "pool_test: $$w workers, 8 seeds of 300 rounds"; done
+# (V7b) the loops with an entry and a device attached that never takes a body: the first chunk measured also with one
+# worker, the layer asked only behind it (the double in pool_test.c holds that), the rest the host's (one chunk in place
+# with one worker); the count of the asks must not be 0
+> for w in 1 2 4 128; do for s in 1 2 3; do PA68_WORKERS=$$w HARNESS_DEVICE=1 timeout 300 $(RT)/pool_test $$s 300 > $(RT)/pool_test.out 2>&1 && grep -q "^pool_test ok.* device-asked [1-9]" $(RT)/pool_test.out || { echo "POOL TEST FAIL: $$w workers, seed $$s, a device attached"; tail -n 3 $(RT)/pool_test.out; exit 1; }; done; echo "pool_test: $$w workers, 3 seeds of 300 rounds, a device attached"; done
+# (V7b) the loops with an entry and no device attached: the layer is never asked (the default path stays as it was)
+> for w in 1 4; do PA68_WORKERS=$$w HARNESS_DEVICE=2 timeout 300 $(RT)/pool_test 1 300 > $(RT)/pool_test.out 2>&1 && grep -q "^pool_test ok.* device-asked 0$$" $(RT)/pool_test.out || { echo "POOL TEST FAIL: $$w workers, an entry and no device"; tail -n 3 $(RT)/pool_test.out; exit 1; }; done
 > for w in 2 4 16; do PA68_WORKERS=$$w PA68_GC=stress timeout 600 $(RT)/pool_test 9 8 > $(RT)/pool_test.out 2>&1 && grep -q "^pool_test ok" $(RT)/pool_test.out || { echo "POOL TEST FAIL: $$w workers, the collector's stress mode"; tail -n 3 $(RT)/pool_test.out; exit 1; }; done
 # (X158) with no collection asked for: a future nothing reaches that the worker which collects runs stops all the same
 > for w in 2 4; do PA68_WORKERS=$$w PA68_REACH_NS=0 timeout 300 $(RT)/pool_test 4 50 > $(RT)/pool_test.out 2>&1 && grep -q "^pool_test ok" $(RT)/pool_test.out || { echo "POOL TEST FAIL: $$w workers, PA68_REACH_NS=0"; tail -n 3 $(RT)/pool_test.out; exit 1; }; done
@@ -934,7 +940,7 @@ print-checks:
 STYLED_SOURCES := $(wildcard src/*/*.a68 rt/prelude/transput.a68 rt/prelude/formats.a68 rt/prelude/binary.a68 rt/prelude/platform.a68 rt/prelude/modules.a68 rt/prelude/ga68compat.a68 rt/prelude/jit_pa68.a68 rt/core/*.a68 rt/lib/*.a68 tests/lib/*.a68 tests/lib/compiled/*.a68 tests/mod/*.a68 tests/mod/inc/*.a68 tests/mod/inc/*.a68.md tests/core/*.a68 tests/fp/*.a68 tests/opt/*.a68 tests/tune/*.a68 \
                   tests/boot/*.a68 tests/boot/*.a68.md tests/syntax/*.a68 tests/modes/*.a68 tests/ident/*.a68 tests/coerce/*.a68 tests/scope/*.a68 \
                   tests/effects/*.a68 tests/ir/*.a68 tests/ir/listing/*.a68 tests/ir/listing/*.a68.md tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68 tests/c/*.a68 tests/limits/*.a68 tests/stackend/*.a68 \
-                  tests/sep/*/*.a68 tests/septime/*/*.a68 tests/vec/*.a68 tests/vec/mod/*.a68 tests/vec/devices/*.a68 tests/vec/offer/*.a68)
+                  tests/sep/*/*.a68 tests/septime/*/*.a68 tests/vec/*.a68 tests/vec/mod/*.a68 tests/vec/devices/*.a68 tests/vec/offer/*.a68 tests/vec/bodies/*.a68 tests/vec/late/*.a68 tests/vec/cpath/*.a68)
 check-style: $(S0)/pa68restyle
 > $(S0)/pa68restyle --modes tools/restyle-modes.txt --check $(STYLED_SOURCES)
 restyle: $(S0)/pa68restyle
@@ -1381,8 +1387,47 @@ check-vec: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68ir $(RT)/fake/opencl/libO
 >   python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --own $$f --jobs 8 --timeout 900 || exit 1; done
 > for e in pa68run pa68crun pa68nrun pa68jrun; do python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" \
->   --gnu-prelude rt/prelude/ga68compat.a68 --own tests/vec/sched/*.a68 tests/vec/split/*.a68 --jobs 8 --timeout 900 || exit 1; done
+>   --gnu-prelude rt/prelude/ga68compat.a68 --own tests/vec/sched/*.a68 tests/vec/split/*.a68 tests/vec/bodies/*.a68 --jobs 8 --timeout 900 || exit 1; done
 > python3 tests/tools/vec-check.py --build $(S0) --jobs 8
+# (V7b) a body run as a device runs it (the sim's host form), on a thread that is no worker, while a future's allocations
+# ask for a collection at every allocation: the device's thread polls and takes part in none (it would publish its roots
+# as worker 0's, the waiting creator's), the creator's block keeps its contents, a failed iteration comes back with its index
+> $(CC) $(PA68_CFLAGS) -I rt/c tests/native/devthread_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/devthread_test
+> for w in 4 16; do PA68_WORKERS=$$w PA68_GC=stress,poison timeout 300 $(RT)/devthread_test 20 50 > $(RT)/devthread_test.out 2>&1 && grep -q "^devthread_test ok" $(RT)/devthread_test.out || { echo "DEVTHREAD TEST FAIL: $$w workers"; tail -n 3 $(RT)/devthread_test.out; exit 1; }; done
+# (V7b) the native session writes the entries of its attempts: the loops of tests/repl/vecbody.in run on the device, at four
+# workers under the collector's stress (the transcript itself, in check-repl, holds the values in both modes)
+> env $$(cat tests/repl/vecbody.env) PA68_VEC_VERBOSE=1 PA68_DEVICES=$(S0)/pa68devices $(S0)/pa68i --native --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68 \
+>   $$(cat tests/repl/vecbody.flags) < tests/repl/vecbody.in 2>&1 >/dev/null | grep -E 'pa68 vec: bodies [0-9]+: [1-9][0-9]* done on a device' > /dev/null \
+>   || { echo "VEC SESSION: the loops of tests/repl/vecbody.in did not run on the device"; exit 1; }
+# (the review of V7b, F1) the device's data stack ends in a session's loop (tests/repl/vecbody_ds.in under a record with a
+# data stack of 256 KiB): the flag, the host computes the rest, and the session goes on to its last input
+> env $$(cat tests/repl/vecbody_ds.env) PA68_VEC_VERBOSE=1 PA68_DEVICES=$(S0)/pa68devices $(S0)/pa68i --native --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68 \
+>   $$(cat tests/repl/vecbody_ds.flags) < tests/repl/vecbody_ds.in > $(RT)/vecbody_ds.out 2>&1; st=$$?; [ $$st = 0 ] && grep -q 'still here' $(RT)/vecbody_ds.out \
+>   && grep -qE 'pa68 vec: bodies [0-9]+:.* [1-9][0-9]* given back by the flag' $(RT)/vecbody_ds.out \
+>   || { echo "VEC SESSION: the device's data stack ended a session's loop otherwise than by the flag (status $$st)"; tail -n 5 $(RT)/vecbody_ds.out; exit 1; }
+# (the review of V7b, F7) a program through C linked with rt/pa68entry.o, which brings rt/c/pa68native.o and its pa_x_collect
+# in: the layer collects only where native code collects (pa_native_collects), and the values under the collector's stress
+# are the values without a device (the layer collected there before, and freed rows in use); in a directory of its own (the
+# compiler through C leaves the program's object beside it, and check-level's floor takes an object in $(RT) for the build's)
+> mkdir -p $(RT)/vec_entry_linked
+> $(S0)/pa68cc --vec=sim:/dev/null tests/vec/cpath/entry_linked.a68 $(RT)/pa68entry.o -o $(RT)/vec_entry_linked/program > $(RT)/vec_entry_linked/cc.log 2>&1 \
+>   || { echo "VEC ENTRY LINKED: the compilation failed"; tail -n 5 $(RT)/vec_entry_linked/cc.log; exit 1; }
+> for g in normal stress stress,poison; do \
+>   PA68_GC=$$g PA68_WORKERS=4 PA68_VEC=sim:tests/vec/records/body.rec PA68_VEC_TUNE=attach=wait,offload=always PA68_VEC_CACHE=off PA68_VEC_MEMORY=64M \
+>   PA68_DEVICES=$(S0)/pa68devices timeout 120 $(RT)/vec_entry_linked/program < /dev/null > $(RT)/vec_entry_linked/out 2> $(RT)/vec_entry_linked/err; st=$$?; \
+>   [ $$st = 0 ] && cmp -s $(RT)/vec_entry_linked/out tests/vec/cpath/entry_linked.out \
+>   || { echo "VEC ENTRY LINKED: PA68_GC=$$g, status $$st, output $$(head -c 80 $(RT)/vec_entry_linked/out)"; exit 1; }; done
+# (the review of V7b, F7) the same through a module compiled apart through C (its object registers through rt/c/pa68native.c,
+# which brings pa_x_collect in without rt/pa68entry.o): the old test of the layer let it collect there too (main before V7b:
+# 14799172.0 for 7999790.0 under the stress mode, a fault under poison)
+> mkdir -p $(RT)/vec_apart && cp tests/vec/cpath/keep.a68 tests/vec/cpath/apart.a68 $(RT)/vec_apart/
+> cd $(RT)/vec_apart && $(S0)/pa68cc -c keep.a68 -o keep.o > cc.log 2>&1 && $(S0)/pa68cc --vec=sim:/dev/null apart.a68 keep.o -o apart >> cc.log 2>&1 \
+>   && nm apart | grep -q ' T pa_x_collect$$' || { echo "VEC APART: the compilation failed, or the program has no pa_x_collect to test with"; tail -n 5 cc.log; exit 1; }
+> for g in normal stress stress,poison; do \
+>   PA68_GC=$$g PA68_WORKERS=4 PA68_VEC=sim:$(CURDIR)/tests/vec/records/body.rec PA68_VEC_TUNE=attach=wait,offload=always PA68_VEC_CACHE=off PA68_VEC_MEMORY=64M \
+>   PA68_DEVICES=$(S0)/pa68devices timeout 120 $(RT)/vec_apart/apart < /dev/null > $(RT)/vec_apart/out 2> $(RT)/vec_apart/err; st=$$?; \
+>   [ $$st = 0 ] && cmp -s $(RT)/vec_apart/out tests/vec/cpath/apart.out \
+>   || { echo "VEC APART: PA68_GC=$$g, status $$st, output $$(head -c 80 $(RT)/vec_apart/out)"; exit 1; }; done
 # (X177f) co-execution: what no program can time read from the source (the claim of the pool's helped computation behind
 # a division's moves home and plan, the layer's collections no cancellation points: tests/tools/claims-check.py, with
 # its planted defects), then by the wall clock on records calibrated on this machine (tests/tools/coexec-check.py)

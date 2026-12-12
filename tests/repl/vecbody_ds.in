@@ -1,0 +1,8 @@
+INT n = 40000
+VEC [1 : n] REAL a
+FOR i TO n DO a[i] := REAL (i) * 0.5 OD
+PROC keep = (INT m) [] REAL: DPAR FOR i TO m DO REAL (LOC REAL := a[i]) OD
+keep (1000)[1000]
+keep (n)[n]
+(REAL s := 0.0; [] REAL k = keep (n); FOR i TO n DO s +:= k[i] OD; s)
+print (("still here", newline))

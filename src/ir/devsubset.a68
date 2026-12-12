@@ -1,9 +1,9 @@
-COMMENT DEVSUBSET - which bodies of DPAR FOR loops a device can run (V7a; plan/vec/v7_design.md 2 and 5.1, doc/vec.md "The
-  bodies a device can run").  One predicate over the IR the host's emitter gets (behind the optimiser where it ran), and
+COMMENT DEVSUBSET - which bodies of DPAR FOR loops a device can run (V7a; plan/vec/v7_design.md 2 and 5.1, doc/ir.md,
+  doc/vec.md "The bodies of DPAR FOR loops").  One predicate over the IR the host's emitter gets (behind the optimiser where it ran), and
   the only one: the emitters ask it for the table of sites (format 3: a consumer that is a body says whether a device can
   run it, and points at its profile), and so does the dump `pa68ir --vec-bodies`, which the judge
-  tests/tools/devtext-check.py holds to a predicate of its own.  Nothing here writes a device text (V7c, V7d) or changes a
-  run (V7b).
+  tests/tools/devtext-check.py holds to a predicate of its own.  Nothing here writes a device text (V7c, V7d); the native
+  emitter writes an entry for every eligible body of a program compiled with --vec, which the layer runs (V7b).
 
   A body is eligible where every instruction of its routine is of the subset below, every value it makes and every slot it
   reads holds a value of a mode a device holds, and the loops that make it agree on what they capture.  The rule names what

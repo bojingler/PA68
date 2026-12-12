@@ -1,0 +1,7 @@
+COMMENT body_fail_on.a68 (V7b): every iteration from the middle on fails (an integer divided by zero): the least is the host's COMMENT
+BEGIN
+  INT n = 200000;
+  VEC [1 : n] INT b; FOR i TO n DO b[i] := i OD;
+  [] INT r = DPAR FOR i TO n DO b[i] OVER (b[i] < n OVER 2 | 1 | 0) OD;
+  print ((whole (r[1], 0), newline))
+END

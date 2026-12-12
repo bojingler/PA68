@@ -1,0 +1,16 @@
+COMMENT body_collect.a68 (V7b): a loop on the device beside a future that allocates (under the collector's stress every
+  allocation asks for a collection).  The device's thread polls in the body and takes part in no collection: it is no
+  worker, and taking part would publish its roots as the roots of worker 0, the loop's creator, which waits with its
+  own published.  What only the creator's frame holds (a string of the heap) is read behind the loop: a collection that
+  took the device's thread for worker 0 would free it, and the poison would show (vec-check runs it at 4 and 128 workers
+  under PA68_GC=stress,poison) COMMENT
+BEGIN
+  INT n = 100000;
+  VEC [1 : n] REAL a; FOR i TO n DO a[i] := i OD;
+  STRING w = whole (n, 0) * 40;
+  FUT INT fk = ASYNC (INT k := 0; TO 3000 DO STRING s = whole (k, 0) + "x"; k +:= UPB s OD; k);
+  [] REAL r = DPAR FOR i TO n DO REAL s := 0.0; FOR j TO 100 DO s +:= a[i] OD; s OD;
+  REAL t := 0.0; FOR i FROM 1 BY 1000 TO n DO t +:= r[i] OD;
+  INT sum := 0; FOR i TO UPB w DO sum +:= ABS w[i] OD;
+  print ((fixed (t, 0, 1), " ", whole (AWAIT fk, 0), " ", whole (sum, 0), newline))
+END

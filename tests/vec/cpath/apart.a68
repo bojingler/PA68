@@ -1,0 +1,15 @@
+COMMENT apart.a68 (V7b, the review of V7b: F7): a program through C with VEC rows and the library's offers that accesses
+  a module compiled apart (keep.a68), whose object brings rt/c/pa68native.o into the link without rt/pa68entry.o. The
+  layer of devices collected there before V7b's repair (it asked whether pa_x_collect was linked): wrong values under
+  the collector's stress and a fault under its poison. It collects only where native code collects (pa_native_collects)
+  (Makefile, check-vec) COMMENT
+ACCESS ROWS, Keep
+BEGIN
+  INT n = 200000;
+  REF [] REAL va = VEC [1 : n] REAL; FOR i TO n DO va[i] := REAL (i) * 0.5 OD;
+  REF [] REAL vb = VEC [1 : n] REAL; FOR i TO n DO vb[i] := REAL (n - i) OD;
+  [] STRING names = ("alpha", "beta", "gamma");
+  REAL t := 0.0;
+  FOR r TO 20 DO [] REAL s = va + vb; t +:= s[r] OD;
+  print ((fixed (twice (t), 0, 1), " ", names[2], newline))
+END

@@ -24,7 +24,18 @@
    MOVING waits until it is not (the fault handler too: the thread that moves it is not the one that faults, since it
    touches only the device's view).  So a granule's state and the protection of its pages agree whenever it is not
    MOVING, and two threads never both count one move.  The granules that lie on a device are counted in pa_vec_away
-   (pa68par.c), which compiled code asks before it calls a C function. */
+   (pa68par.c), which compiled code asks before it calls a C function.
+
+   (V7b) sim.bodies = host: the sim runs the bodies of DPAR FOR loops the layer gives it (PA_VEC_BODY) with the host's
+   routine, on its thread and on its view of the rows (their granules moved there as a launch's operands are, the
+   argument record copied with its rows' data naming that view), through the pool's runner (pa_x_device_run: polls that
+   do nothing, every failure caught); a failed iteration, the end of a stack of its thread, or a result of a real kind
+   that is no number (a device's bits: Q29), is the launch's flag.  Its thread has a worker's machine stack (256 MiB,
+   lazily committed, a guard of a MiB below it) and its runner a worker's data stack (1 GiB) where it runs bodies;
+   sim.stack and sim.data_stack give less, as a device with smaller stacks has (the tests of the review of V7b, F1).
+   The end of the run waits for no body it runs (the review's F5): the report counts behind a running body as it
+   stands and says so, the detach leaves such a thread to the process's end and runs no body queued behind (it ends
+   them unrun), and nothing waits for the thread from the thread itself (a report from an exit on it). */
 #define _GNU_SOURCE
 #include <errno.h>
 #include <pthread.h>
@@ -92,6 +103,9 @@ typedef struct {
   pthread_t thread; int started; pthread_mutex_t mu; pthread_cond_t cv, idle; sim_job *head, *tail; int busy, stop;
   int late_held;                /* (X195) the device's thread is held by a launch that does not end (sim.late): nothing runs behind it
                                    until the detach or a loss ends it */
+  int body_host, body_running;  /* (V7b) it runs bodies in the host form (sim.bodies = host); its thread runs one now (under mu) */
+  size_t stack; int64_t data_stack;   /* (V7b) its thread's machine stack, its runner's data stack (0: a worker's) */
+  double lag;                   /* (V7b) sim.lag: a body's launch begins so long after the thread took it */
 } sim_dev;
 static sim_dev sims[SIM_DEVICES];
 static _Atomic int top;         /* the slots ever used: arena_at looks no further */
@@ -175,7 +189,13 @@ static int sim_attach(const char *file, pa_vec_device *out, int max, int *found)
     (*found)++;
     atomic_store(&s->used, 1);
     if (strcmp(pa_vec_get_text(t, "sim.attach", "ok"), "fail") == 0) { d->set_aside = 1; snprintf(d->why, sizeof d->why, "the attach failed (its record's sim.attach)"); continue; }
-    pthread_attr_t a; pthread_attr_init(&a); pthread_attr_setstacksize(&a, (size_t)256 << 10);
+    s->body_host = strcmp(pa_vec_get_text(t, "sim.bodies", "none"), "host") == 0;   /* (V7b) */
+    s->stack = (size_t)pa_vec_get_size(t, "sim.stack", s->body_host ? (int64_t)PA_DEVICE_STACK : (int64_t)256 << 10);
+    if (s->stack < ((size_t)256 << 10)) s->stack = (size_t)256 << 10;   /* (its own frames: run_job, the runner's) */
+    s->data_stack = pa_vec_get_size(t, "sim.data_stack", 0);   /* (0: a worker's, pa_x_device_run) */
+    s->lag = pa_vec_get_number(t, "sim.lag", 0);
+    pthread_attr_t a; pthread_attr_init(&a); pthread_attr_setstacksize(&a, s->stack);
+    if (s->body_host) pthread_attr_setguardsize(&a, (size_t)1 << 20);   /* (V7b: compiled code runs on it, a frame takes up to 64 KiB at once: STACK_GUARD of rt/c/pa68par.c) */
     s->started = pthread_create(&s->thread, &a, sim_thread, s) == 0;
     pthread_attr_destroy(&a);
     if (!s->started) { d->set_aside = 1; snprintf(d->why, sizeof d->why, "its thread could not be started"); }
@@ -533,7 +553,53 @@ static void mark_used(sim_dev *s, const void *p, size_t n, double end) {   /* (X
   size_t gran = (size_t)s->granule, off = (size_t)((const unsigned char *)p - r->prog);
   for (size_t g = off / gran; g < (off + n + gran - 1) / gran; g++) r->used[g] = end;
 }
+/* (V7b) a body's launch in the host form: the pool's runner, on the device's view (the granules of its rows and its result
+   moved there first); the flag where an iteration failed or a real result is no number; the modelled time: the launch,
+   the moves, the iterations at the profile's mix at its rates */
+extern int pa_x_device_run(void (*run)(void *task), void *env, const char *args, int64_t first, int64_t last, int64_t control, int64_t by,
+                           char *results, int64_t es, int64_t *failed_at, int64_t data_stack) __attribute__((weak));   /* (pa68par.c: pa68devices links no runtime) */
+static void run_body(sim_dev *s, pa_vec_launch *l) {
+  const pa_vec_body_run *b = l->body; const pa_vecbody *dev = b->dev;
+  int64_t n = b->last - b->first + 1, rb = dev->record_bytes > 0 ? dev->record_bytes : 0;
+  sim_touch tc = { 0, 0, 0, 0.0 };
+  l->failed = -1;
+  if (s->lag > 0) { struct timespec ts = { (time_t)s->lag, (long)((s->lag - (double)(time_t)s->lag) * 1e9) }; nanosleep(&ts, NULL); }   /* (sim.lag: the layer may give it up meanwhile) */
+  char *rec = malloc((size_t)rb + 1);
+  if (!rec || !pa_x_device_run) { free(rec); l->failed = b->first; atomic_fetch_add(&s->declined_launches, 1); return; }   /* (the layer offers a body
+     only to a sim whose record says sim.bodies = host, with one iteration or more) */
+  if (rb > 0) memcpy(rec, b->args, (size_t)rb);
+  for (int f = 0; f < dev->nfields && f < PA_VECBODY_FIELDS; f++) {
+    if (b->bytes[f] <= 0) continue;
+    const char *v = device_view(s, b->lo[f], (size_t)b->bytes[f], 0, &tc);
+    char *data; memcpy(&data, rec + dev->field[f].offset, 8); data += v - b->lo[f]; memcpy(rec + dev->field[f].offset, &data, 8);
+  }
+  char *lo = b->results + (b->first - 1) * b->es; size_t rbytes = (size_t)(n * b->es);
+  char *rv = device_view(s, lo, rbytes, 1, &tc);
+  int64_t at = -1;
+  int r = pa_x_device_run(b->run, b->env, rec, b->first, b->last, b->control, b->by, b->results + (rv - lo), b->es, &at, s->data_stack);
+  if (r != 0) l->failed = r > 0 ? at : b->first;
+  else if (dev->result_kind == 5 || dev->result_kind == 6)
+    for (int64_t k = 0; k < n && l->failed < 0; k++) {
+      double v; if (dev->result_kind == 5) memcpy(&v, rv + k * b->es, 8); else { float g; memcpy(&g, rv + k * b->es, 4); v = g; }
+      if (isnan(v)) l->failed = b->first + k;
+    }
+  free(rec);
+  if (l->failed >= 0) atomic_fetch_add(&s->declined_launches, 1);
+  const pa_vecprofile *p = dev->profile;
+  double ops = (s->rate64 > 0 ? (double)(p->binary64 + p->binary32) / s->rate64 : 0.0) + (s->rate_int > 0 ? (double)(p->integer + p->branches) / s->rate_int : 0.0)
+               + (s->rate_conv > 0 ? (double)p->conversions / s->rate_conv : 0.0);
+  double mem = s->bw > 0 ? (double)(p->read_bytes + p->written_bytes) / s->bw : 0.0;
+  double t = s->lat + (double)n * fmax(ops, mem) + (tc.moved > 0 ? s->fault_lat + per((double)tc.moved, s->fault_in_bw) : 0.0) + per((double)tc.thrashed, s->thrash_bw)
+             + per((double)tc.mapped, s->mapped_bw);
+  double after = tc.after > s->last_copy_end ? tc.after : s->last_copy_end;
+  double end = engine(s, 0, after, t); s->last_launch_end = end;
+  for (int f = 0; f < dev->nfields && f < PA_VECBODY_FIELDS; f++) if (b->bytes[f] > 0) mark_used(s, b->lo[f], (size_t)b->bytes[f], end);
+  mark_used(s, lo, rbytes, end);
+  if (s->busy_s > 0) { struct timespec ts = { (time_t)s->busy_s, (long)((s->busy_s - (double)(time_t)s->busy_s) * 1e9) }; nanosleep(&ts, NULL); }
+  atomic_fetch_add(&s->launches, 1);
+}
 static void run_launch(sim_dev *s, pa_vec_launch *l) {
+  if (l->skeleton == PA_VEC_BODY) { run_body(s, l); return; }
   size_t n = (size_t)(l->to - l->from), es = 8;
   sim_touch tc = { 0, 0, 0, 0.0 };
   int two = l->skeleton == PA_VEC_MAP2, sum = l->skeleton == PA_VEC_TREE_SUM;
@@ -611,9 +677,15 @@ static void *sim_thread(void *arg) {
       pthread_mutex_unlock(&s->mu); lose(s); pthread_mutex_lock(&s->mu);
       free(j); s->busy = 0; pthread_cond_broadcast(&s->idle); continue;
     }
+    int body = j->kind == 4 && j->l->skeleton == PA_VEC_BODY;   /* (V7b) */
+    if (body && s->stop) {   /* (the review of V7b, F5) the run ends: a body queued behind is not run (nobody waits for it) */
+      j->l->failed = j->l->from; __atomic_store_n(&j->l->state, 2, __ATOMIC_RELEASE);
+      free(j); s->busy = 0; pthread_cond_broadcast(&s->idle); continue;
+    }
+    if (body) { s->body_running = 1; pthread_cond_broadcast(&s->idle); }   /* (the report does not wait behind it) */
     pthread_mutex_unlock(&s->mu);
     run_job(s, j);
-    pthread_mutex_lock(&s->mu); s->busy = 0;
+    pthread_mutex_lock(&s->mu); s->busy = 0; s->body_running = 0;
     if (j->kind == 4) __atomic_store_n(&j->l->state, 2, __ATOMIC_RELEASE);   /* (ended: its result and its copy-out are there) */
     free(j);
     pthread_cond_broadcast(&s->idle);   /* (X172d: every job's end, so that a wait for one launch sees it) */
@@ -764,7 +836,13 @@ static void sim_home(pa_vec_device *d) {
 /* entry 14 */
 static void sim_detach(pa_vec_device *d) {
   sim_dev *s = sim_of(d);
-  if (s->started) { pthread_mutex_lock(&s->mu); s->stop = 1; pthread_cond_signal(&s->cv); pthread_mutex_unlock(&s->mu); pthread_join(s->thread, NULL); s->started = 0; }
+  if (s->started) {   /* (V7b, the review's F5) a thread that runs a body is not waited for: the process ends with it */
+    pthread_mutex_lock(&s->mu); s->stop = 1; pthread_cond_signal(&s->cv);
+    int running = s->body_running || pthread_equal(pthread_self(), s->thread);
+    pthread_mutex_unlock(&s->mu);
+    if (running) { pthread_detach(s->thread); s->started = 0; return; }   /* (its arenas stay mapped: it reads and writes them) */
+    pthread_join(s->thread, NULL); s->started = 0;
+  }
   int alive = 0, n = atomic_load(&s->narenas);
   for (int i = 0; i < n; i++) alive |= atomic_load(&s->arenas[i].alive);
   if (!alive) atomic_store(&s->used, 0);   /* (an arena still mapped keeps its slot: the fault handler may yet look) */
@@ -778,11 +856,15 @@ static void sim_report(pa_vec_device *d, void (*say)(const char *line)) {
      The thread keeps the lock from the end of one job to the start of the next and broadcasts at every job's end, so the
      report finds it idle, running a job, held by a launch that does not end, or idle with such a launch at the head of the
      queue (behind which nothing runs either): it waits in the second state only */
-  if (s->started) {
+  int running = 0;
+  if (s->started) {   /* (V7b, the review's F1, F5) never behind a body it runs, nor from its own thread */
     pthread_mutex_lock(&s->mu);
-    while (!s->late_held && (s->busy || (s->head && s->head->kind != 5))) pthread_cond_wait(&s->idle, &s->mu);
+    if (!pthread_equal(pthread_self(), s->thread))
+      while (!s->late_held && !s->body_running && (s->busy || (s->head && s->head->kind != 5))) pthread_cond_wait(&s->idle, &s->mu);
+    running = s->body_running;
     pthread_mutex_unlock(&s->mu);
   }
+  if (running) say("pa68 vec:   sim: a launch of a body was still running at the report (what is queued behind it is not counted)");
   snprintf(b, sizeof b, "pa68 vec:   sim: shared arenas mapped %ld, given back %ld, %lld bytes mapped; fills %ld, discards %ld",
            atomic_load(&s->maps), atomic_load(&s->unmaps), (long long)s->mapped, atomic_load(&s->fills), atomic_load(&s->discards)); say(b);
   long away = 0; int n = atomic_load(&s->narenas);   /* the granules that lie on the device now (the end of the run) */

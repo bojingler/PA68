@@ -16,7 +16,9 @@ extern const char *const pa_unit_name[];        /* emitted: unit 0 is "?" */
 extern const void *const pa_native_globals[];   /* emitted: (frame, map) pairs */
 extern const int64_t pa_native_global_count;
 extern void pa68rt_init(void);
+extern uint8_t pa_native_collects;   /* (V7b, the review's F7: rt/c/pa68par.c) */
 int main(void) {
+  pa_native_collects = 1;   /* (native code collects: the layer of devices may) */
   pa_init(); pa_x_register_unit(pa_native_globals, pa_native_global_count, pa_npos, pa_npos_count, pa_unit_name); pa_pos_hook = pa_x_pos; pa68rt_init();
   if (setjmp(pa_stop_jb) == 0) pa_native_entry();
   int st = pa_x_end_output(pa_status); pa68_gc_report(); return st;   /* (X121) a refused write of the output is the run's failure */

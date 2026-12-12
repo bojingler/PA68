@@ -635,6 +635,8 @@ class Checker:
         if int(f["discarded"]) != max(0, g1 - g0): self.fail("release %#x: %s granules discarded, the storage holds %d" % (p, f["discarded"], max(0, g1 - g0)))
         for k in range(g0, g1): self.believe(a["dev"], a, k, 0)
     # ---- the plan ----
+    def body_line(self, f):   # (V7b) a body's launch: behind the plan of its computation (k), or planned by nobody (k 0: the driver alone)
+        if f["k"] != "0" and f["k"] not in self.comp_seen: self.fail("body k=%s: no plan of that computation" % f["k"])
     def plan_begin(self, f):
         self.no_pending("plan-begin")
         dev = int(f["dev"]); w = self.ranges(f["w"])
@@ -1230,6 +1232,7 @@ def check_lines(lines):
             elif ev == "host-part": c.host_part(f)
             elif ev == "home-part": c.home_part(f)
             elif ev == "split-claim": c.split_claim(f)
+            elif ev == "body": c.body_line(f)   # (V7b)
             elif ev == "log-end":   # (X196) the log's last line, written by the run's end: why, and the offers in flight then
                 if f["why"] not in ("exit", "lost", "abort"): c.fail("log-end: why=%s" % f["why"])
                 c.ended = (f["why"], int(f["offers"]))
@@ -1275,6 +1278,8 @@ def self_test(path, only=None):   # (only: the alterations whose name begins so,
         variants.append(("an eviction of another unit", lines[:i] + [lines[i].replace("u=" + u, "u=" + str(int(u) + 1), 1)] + lines[i + 1:]))
     i = first(lambda l: l.startswith("return "))
     if i is not None: variants.append(("a return dropped", lines[:i] + lines[i + 1:]))
+    i = first(lambda l: l.startswith("body k=") and not l.startswith("body k=0 "))
+    if i is not None: variants.append(("a body's launch of a computation never planned (V7b)", lines[:i] + [re.sub(r"body k=\d+", "body k=999999", lines[i], count=1)] + lines[i + 1:]))
     j = [k for k, l in enumerate(lines) if l.startswith("pa68 sim: where ") and "refused" not in l and re.search(r"map=\d*0", l)]
     if j:
         k = j[0]; variants.append(("a sim's answer turned", lines[:k] + [re.sub(r"map=(\d*?)0", lambda m: "map=" + m.group(1) + "1", lines[k], count=1)] + lines[k + 1:]))

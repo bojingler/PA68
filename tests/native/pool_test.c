@@ -135,6 +135,27 @@ static void child_run(pa_task *t) {   /* a DPAR unit */
   *(int64_t *)t->value = v;
 }
 typedef struct { uint64_t magic, key; int64_t depth; int fail_at, n; inst *in; pa_fut *handle; int shared; } for_args;
+/* (V7b) HARNESS_DEVICE=1: every loop goes through pa_x_dpar_for_dev with an entry and a device attached (pa_vec_on), whose
+   layer (this double) is asked for the rest behind the measured first chunk and declines: it holds that it is asked only
+   with the first chunk ended and nothing of the rest begun (every iteration up to done ran once, none behind it ran), with
+   no failure in the group, and counts the asks; the host then runs the rest (with one worker as one chunk in place) */
+static int with_device; static _Atomic int64_t n_device_asked; static const char device_entry = 1;   /* HARNESS_DEVICE=2: the entry, no device attached (pa_vec_on 0): the layer is never asked */
+extern uint8_t pa_vec_on, pa_vec_bodies;
+extern void pa_x_dpar_for_dev(pa_dpar_for_args *a, const void *dev, void *row, const void *desc);
+int pa_x_vec_body(void *args, const void *dev, int64_t done, double ns_each, void *row, const void *desc) {
+  (void)row; (void)desc;
+  const pa_dpar_for_args *a = (const pa_dpar_for_args *)args;
+  const for_args *fa = (const for_args *)a->args;
+  if (dev != &device_entry) die("the layer was asked with another entry", fa->key);
+  if (!pa_vec_on) die("the layer was asked with no device attached (the default path must not reach it)", fa->key);
+  if (done < 1 || done >= a->count || !(ns_each >= 0)) die("the layer was asked with a first chunk that is no first part of the loop", fa->key);
+  for (int i = 1; i <= fa->n; i++) {
+    int r = atomic_load(&fa->in->ran[i]);
+    if (i <= done ? r != 1 : r != 0) die("the layer was asked before the first chunk ended or after the rest began", fa->key);
+  }
+  atomic_fetch_add(&n_device_asked, 1);
+  return 0;
+}
 static void for_body(pa_task *t) {   /* a chunk of a DPAR FOR as the compiled chunk routine runs it: the iterations t->index to t->last, the index of each written to pa_task_index, the control stepping by t->by, the value into its element of t->results */
   int64_t lo = t->index, hi = t->last, control = t->control, by = t->by; char *results = t->results;
   for (int64_t k = lo; k <= hi; k++, control += by) {
@@ -216,7 +237,7 @@ static int64_t run_node(uint64_t key, int depth, int mode, inst *owner) {
     for_args *fa = (for_args *)pa_heap(sizeof *fa);
     fa->magic = MAGIC; fa->key = key; fa->depth = depth; fa->fail_at = s.fail_at; fa->n = s.n; fa->in = in; fa->handle = *hslot; fa->shared = s.kind == K_SHARED;
     pa_dpar_for_args a = { for_body, NULL, fa, 1003, 3, s.n, (char *)&in->results[1], sizeof(int64_t), 4 };
-    pa_x_dpar_for(&a);
+    if (with_device) pa_x_dpar_for_dev(&a, &device_entry, NULL, NULL); else pa_x_dpar_for(&a);
     atomic_store(&in->joined, 1);
     if (s.fail_at) die("a loop that must fail was joined without a failure", key);
     int64_t v = 0;
@@ -740,6 +761,7 @@ int main(int argc, char **argv) {
   if (getenv("HARNESS_FOREVER")) forever_limit = atoll(getenv("HARNESS_FOREVER"));
   if (getenv("HARNESS_FINITE")) finite_limit = atoll(getenv("HARNESS_FINITE"));
   if (getenv("HARNESS_NO_LEAVE")) with_leave = 0;
+  if (getenv("HARNESS_DEVICE")) { with_device = 1; pa_vec_on = pa_vec_bodies = atoi(getenv("HARNESS_DEVICE")) == 1; }   /* (V7b) */
   if (!getenv("PA68_WORKERS") || atoi(getenv("PA68_WORKERS")) == 1) unit_mode_of_left = ANY_FINITE;
   pa_init(); pa_pos_hook = hook_pos; pa_x_session_begin(); pa_x_pool_collects();   /* (X158: the harness collects at its polls, so the pool may ask for collections) */
   if (getenv("PA68_WORKERS") && atoi(getenv("PA68_WORKERS")) != 1 && !getenv("HARNESS_NO_ORDER")) check_order();   /* (one worker runs a future at its await) */
@@ -775,8 +797,8 @@ int main(int argc, char **argv) {
     poll();
   }
   dup2(saved_err, 2);
-  printf("pool_test ok: seed %llu rounds %ld: %ld values, %ld failures; groups %lld leaves %lld futures %lld waiting-for-cancellation %lld (gave up %lld)\n", (unsigned long long)seed, rounds, oks, fails,
-         (long long)n_groups, (long long)n_leaves, (long long)n_futures, (long long)n_forever, (long long)n_cancel_seen);
+  printf("pool_test ok: seed %llu rounds %ld: %ld values, %ld failures; groups %lld leaves %lld futures %lld waiting-for-cancellation %lld (gave up %lld) device-asked %lld\n", (unsigned long long)seed, rounds, oks, fails,
+         (long long)n_groups, (long long)n_leaves, (long long)n_futures, (long long)n_forever, (long long)n_cancel_seen, (long long)atomic_load(&n_device_asked));
   printf("  groups left by a failing task %lld, tasks waiting for cancellation with a group begun %lld\n", (long long)n_left, (long long)n_open_forever);
   fflush(stdout);
   return 0;

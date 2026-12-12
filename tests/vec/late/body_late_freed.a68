@@ -1,0 +1,22 @@
+COMMENT body_late_freed.a68 (V7b, the review of V7b: F2): a loop over a VEC row of a routine that returns while the
+  device's launch it gave up has not begun (tests/vec/records/body_lag.rec, a launch_limit of 0.05 s): the row is
+  garbage for the program then, and collections run while the launch waits and after it has run. The launch keeps every
+  row it reads until the device has ended it: the report says no row it read was freed before (tests/tools/vec-check.py)
+  COMMENT
+BEGIN
+  INT n = 4096;
+  PROC f = (INT k) [] REAL:
+    BEGIN VEC [1 : n] REAL a; FOR i TO n DO a[i] := REAL (i + k) OD;
+          DPAR FOR i TO n DO a[i] * 2.0 OD
+    END;
+  [] REAL b = f (1);
+  PROC churn = (INT k) REAL:
+    BEGIN REF [] REAL junk = HEAP [1 : 100000] REAL;
+          FOR j TO 100000 DO junk[j] := REAL (j + k) OD;
+          junk[k MOD 1000 + 1]
+    END;
+  REAL t := 0.0;
+  FOR r TO 12000 DO t +:= churn (r) OD;
+  REAL s := 0.0; FOR i TO n DO s +:= b[i] OD;
+  print ((fixed (s, 0, 1), " ", fixed (t, 0, 1), newline))
+END

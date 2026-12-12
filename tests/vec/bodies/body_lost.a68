@@ -1,0 +1,10 @@
+COMMENT body_lost.a68 (V7b, the review of V7b: F3): a body that captures nothing. Under tests/vec/records/body_lost.rec
+  the device is lost at its first launch, when only the loop's own result lay on it: the bodies are pure, the host
+  computes the whole loop again into a row of its own, and the program goes on (D88's fallback; D89 ends a program only
+  for values it held whose one copy was on the lost device) COMMENT
+BEGIN
+  INT n = 100000;
+  [] REAL b = DPAR FOR i TO n DO REAL (i) * 0.5 OD;
+  REAL s := 0.0; FOR i TO n DO s +:= b[i] OD;
+  print ((fixed (s, 0, 1), " ", fixed (b[1], 0, 1), " ", fixed (b[n], 0, 1), newline))
+END

@@ -219,7 +219,9 @@ static void collect_with(int (*stop)(void));
 void pa_x_collect(void) { extern void pa_x_poll_room(void); pa_x_poll_room(); collect_with(pa_x_stop_world); }   /* (X203b) the room on the stack first: rt/c/pa68par.c */
 extern int pa_x_stop_world_quiet(void);   /* (X177f, F5: rt/c/pa68par.c) */
 void pa_x_collect_quiet(void) { collect_with(pa_x_stop_world_quiet); }   /* the layer's: no cancellation point */
+extern __thread int pa_device_thread;   /* (V7b: rt/c/pa68par.c) */
 static void collect_with(int (*stop)(void)) {
+  if (pa_device_thread) return;   /* (V7b) a body run as a device runs it (the sim's host form) polls and does nothing: no collection waits for its thread */
   if (!stop()) return;   /* another worker collected while this one stopped, or the request is over */
   pa68_gc_begin();
   void *ft; char *db, *dt;

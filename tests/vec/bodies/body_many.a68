@@ -1,0 +1,79 @@
+COMMENT body_many.a68 (V7b, the review of V7b: F4): 64 loops of one shape side by side, each run in three rounds over
+  the first 600 elements of a long VEC row (long enough that the scheduler places it with the device). On a device whose
+  rates make the model give every loop to the host (tests/vec/records/body_slow.rec), a loop's first result is made in
+  the device's shared memory and the next ones on the heap: the table of declined loops holds all 64 (it took the low
+  bits of a product before, and loops of one shape met in a few of its places), and the places it looks at to note them
+  are few (tests/tools/vec-check.py) COMMENT
+BEGIN
+  INT n = 600, long = 50000;
+  VEC [1 : long] REAL a; FOR i TO long DO a[i] := REAL (i) * 0.5 OD;
+  REAL t := 0.0;
+  FOR round TO 3 DO
+    BEGIN [] REAL r1 = DPAR FOR i TO n DO a[i] * 1.0 + 1.0 OD; t +:= r1[n] END;
+    BEGIN [] REAL r2 = DPAR FOR i TO n DO a[i] * 2.0 + 1.0 OD; t +:= r2[n] END;
+    BEGIN [] REAL r3 = DPAR FOR i TO n DO a[i] * 3.0 + 1.0 OD; t +:= r3[n] END;
+    BEGIN [] REAL r4 = DPAR FOR i TO n DO a[i] * 4.0 + 1.0 OD; t +:= r4[n] END;
+    BEGIN [] REAL r5 = DPAR FOR i TO n DO a[i] * 5.0 + 1.0 OD; t +:= r5[n] END;
+    BEGIN [] REAL r6 = DPAR FOR i TO n DO a[i] * 6.0 + 1.0 OD; t +:= r6[n] END;
+    BEGIN [] REAL r7 = DPAR FOR i TO n DO a[i] * 7.0 + 1.0 OD; t +:= r7[n] END;
+    BEGIN [] REAL r8 = DPAR FOR i TO n DO a[i] * 8.0 + 1.0 OD; t +:= r8[n] END;
+    BEGIN [] REAL r9 = DPAR FOR i TO n DO a[i] * 9.0 + 1.0 OD; t +:= r9[n] END;
+    BEGIN [] REAL r10 = DPAR FOR i TO n DO a[i] * 10.0 + 1.0 OD; t +:= r10[n] END;
+    BEGIN [] REAL r11 = DPAR FOR i TO n DO a[i] * 11.0 + 1.0 OD; t +:= r11[n] END;
+    BEGIN [] REAL r12 = DPAR FOR i TO n DO a[i] * 12.0 + 1.0 OD; t +:= r12[n] END;
+    BEGIN [] REAL r13 = DPAR FOR i TO n DO a[i] * 13.0 + 1.0 OD; t +:= r13[n] END;
+    BEGIN [] REAL r14 = DPAR FOR i TO n DO a[i] * 14.0 + 1.0 OD; t +:= r14[n] END;
+    BEGIN [] REAL r15 = DPAR FOR i TO n DO a[i] * 15.0 + 1.0 OD; t +:= r15[n] END;
+    BEGIN [] REAL r16 = DPAR FOR i TO n DO a[i] * 16.0 + 1.0 OD; t +:= r16[n] END;
+    BEGIN [] REAL r17 = DPAR FOR i TO n DO a[i] * 17.0 + 1.0 OD; t +:= r17[n] END;
+    BEGIN [] REAL r18 = DPAR FOR i TO n DO a[i] * 18.0 + 1.0 OD; t +:= r18[n] END;
+    BEGIN [] REAL r19 = DPAR FOR i TO n DO a[i] * 19.0 + 1.0 OD; t +:= r19[n] END;
+    BEGIN [] REAL r20 = DPAR FOR i TO n DO a[i] * 20.0 + 1.0 OD; t +:= r20[n] END;
+    BEGIN [] REAL r21 = DPAR FOR i TO n DO a[i] * 21.0 + 1.0 OD; t +:= r21[n] END;
+    BEGIN [] REAL r22 = DPAR FOR i TO n DO a[i] * 22.0 + 1.0 OD; t +:= r22[n] END;
+    BEGIN [] REAL r23 = DPAR FOR i TO n DO a[i] * 23.0 + 1.0 OD; t +:= r23[n] END;
+    BEGIN [] REAL r24 = DPAR FOR i TO n DO a[i] * 24.0 + 1.0 OD; t +:= r24[n] END;
+    BEGIN [] REAL r25 = DPAR FOR i TO n DO a[i] * 25.0 + 1.0 OD; t +:= r25[n] END;
+    BEGIN [] REAL r26 = DPAR FOR i TO n DO a[i] * 26.0 + 1.0 OD; t +:= r26[n] END;
+    BEGIN [] REAL r27 = DPAR FOR i TO n DO a[i] * 27.0 + 1.0 OD; t +:= r27[n] END;
+    BEGIN [] REAL r28 = DPAR FOR i TO n DO a[i] * 28.0 + 1.0 OD; t +:= r28[n] END;
+    BEGIN [] REAL r29 = DPAR FOR i TO n DO a[i] * 29.0 + 1.0 OD; t +:= r29[n] END;
+    BEGIN [] REAL r30 = DPAR FOR i TO n DO a[i] * 30.0 + 1.0 OD; t +:= r30[n] END;
+    BEGIN [] REAL r31 = DPAR FOR i TO n DO a[i] * 31.0 + 1.0 OD; t +:= r31[n] END;
+    BEGIN [] REAL r32 = DPAR FOR i TO n DO a[i] * 32.0 + 1.0 OD; t +:= r32[n] END;
+    BEGIN [] REAL r33 = DPAR FOR i TO n DO a[i] * 33.0 + 1.0 OD; t +:= r33[n] END;
+    BEGIN [] REAL r34 = DPAR FOR i TO n DO a[i] * 34.0 + 1.0 OD; t +:= r34[n] END;
+    BEGIN [] REAL r35 = DPAR FOR i TO n DO a[i] * 35.0 + 1.0 OD; t +:= r35[n] END;
+    BEGIN [] REAL r36 = DPAR FOR i TO n DO a[i] * 36.0 + 1.0 OD; t +:= r36[n] END;
+    BEGIN [] REAL r37 = DPAR FOR i TO n DO a[i] * 37.0 + 1.0 OD; t +:= r37[n] END;
+    BEGIN [] REAL r38 = DPAR FOR i TO n DO a[i] * 38.0 + 1.0 OD; t +:= r38[n] END;
+    BEGIN [] REAL r39 = DPAR FOR i TO n DO a[i] * 39.0 + 1.0 OD; t +:= r39[n] END;
+    BEGIN [] REAL r40 = DPAR FOR i TO n DO a[i] * 40.0 + 1.0 OD; t +:= r40[n] END;
+    BEGIN [] REAL r41 = DPAR FOR i TO n DO a[i] * 41.0 + 1.0 OD; t +:= r41[n] END;
+    BEGIN [] REAL r42 = DPAR FOR i TO n DO a[i] * 42.0 + 1.0 OD; t +:= r42[n] END;
+    BEGIN [] REAL r43 = DPAR FOR i TO n DO a[i] * 43.0 + 1.0 OD; t +:= r43[n] END;
+    BEGIN [] REAL r44 = DPAR FOR i TO n DO a[i] * 44.0 + 1.0 OD; t +:= r44[n] END;
+    BEGIN [] REAL r45 = DPAR FOR i TO n DO a[i] * 45.0 + 1.0 OD; t +:= r45[n] END;
+    BEGIN [] REAL r46 = DPAR FOR i TO n DO a[i] * 46.0 + 1.0 OD; t +:= r46[n] END;
+    BEGIN [] REAL r47 = DPAR FOR i TO n DO a[i] * 47.0 + 1.0 OD; t +:= r47[n] END;
+    BEGIN [] REAL r48 = DPAR FOR i TO n DO a[i] * 48.0 + 1.0 OD; t +:= r48[n] END;
+    BEGIN [] REAL r49 = DPAR FOR i TO n DO a[i] * 49.0 + 1.0 OD; t +:= r49[n] END;
+    BEGIN [] REAL r50 = DPAR FOR i TO n DO a[i] * 50.0 + 1.0 OD; t +:= r50[n] END;
+    BEGIN [] REAL r51 = DPAR FOR i TO n DO a[i] * 51.0 + 1.0 OD; t +:= r51[n] END;
+    BEGIN [] REAL r52 = DPAR FOR i TO n DO a[i] * 52.0 + 1.0 OD; t +:= r52[n] END;
+    BEGIN [] REAL r53 = DPAR FOR i TO n DO a[i] * 53.0 + 1.0 OD; t +:= r53[n] END;
+    BEGIN [] REAL r54 = DPAR FOR i TO n DO a[i] * 54.0 + 1.0 OD; t +:= r54[n] END;
+    BEGIN [] REAL r55 = DPAR FOR i TO n DO a[i] * 55.0 + 1.0 OD; t +:= r55[n] END;
+    BEGIN [] REAL r56 = DPAR FOR i TO n DO a[i] * 56.0 + 1.0 OD; t +:= r56[n] END;
+    BEGIN [] REAL r57 = DPAR FOR i TO n DO a[i] * 57.0 + 1.0 OD; t +:= r57[n] END;
+    BEGIN [] REAL r58 = DPAR FOR i TO n DO a[i] * 58.0 + 1.0 OD; t +:= r58[n] END;
+    BEGIN [] REAL r59 = DPAR FOR i TO n DO a[i] * 59.0 + 1.0 OD; t +:= r59[n] END;
+    BEGIN [] REAL r60 = DPAR FOR i TO n DO a[i] * 60.0 + 1.0 OD; t +:= r60[n] END;
+    BEGIN [] REAL r61 = DPAR FOR i TO n DO a[i] * 61.0 + 1.0 OD; t +:= r61[n] END;
+    BEGIN [] REAL r62 = DPAR FOR i TO n DO a[i] * 62.0 + 1.0 OD; t +:= r62[n] END;
+    BEGIN [] REAL r63 = DPAR FOR i TO n DO a[i] * 63.0 + 1.0 OD; t +:= r63[n] END;
+    BEGIN [] REAL r64 = DPAR FOR i TO n DO a[i] * 64.0 + 1.0 OD; t +:= r64[n] END;
+    SKIP
+  OD;
+  print ((fixed (t, 0, 1), newline))
+END

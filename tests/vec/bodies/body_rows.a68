@@ -1,0 +1,12 @@
+COMMENT body_rows.a68 (V7b): bodies with a variable and a loop of their own over a VEC row of integers, and over a row of two
+  dimensions COMMENT
+BEGIN
+  INT n = 200000;
+  VEC [1 : n] INT b; FOR i TO n DO b[i] := i MOD 97 OD;
+  VEC [1 : n, 1 : 2] REAL m; FOR i TO n DO m[i, 1] := i; m[i, 2] := 2 * i OD;
+  [] INT r1 = DPAR FOR i TO n DO INT s := 0; FOR j TO 3 DO s +:= b[i] * j OD; s MOD 1000 OD;
+  [] REAL r2 = DPAR FOR i TO n DO m[i, 1] + m[i, 2] OD;
+  INT s1 := 0; FOR i TO n DO s1 +:= r1[i] OD;
+  REAL s2 := 0.0; FOR i TO n DO s2 +:= r2[i] OD;
+  print ((whole (s1, 0), " ", fixed (s2, 0, 1), " ", whole (r1[n], 0), newline))
+END

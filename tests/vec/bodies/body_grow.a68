@@ -1,0 +1,9 @@
+COMMENT body_grow.a68 (V7b): one loop run twice, the second time three times as long.  Where the model gives the first to
+  the host, the second is offered again with a shared result (and the model is asked again) COMMENT
+BEGIN
+  INT n = 100000;
+  VEC [1 : 3 * n] REAL a; FOR i TO 3 * n DO a[i] := i OD;
+  REAL s := 0.0;
+  FOR round TO 2 DO INT m = (round = 1 | n | 3 * n); [] REAL r = DPAR FOR i TO m DO a[i] * 0.5 OD; s +:= r[m] OD;
+  print ((fixed (s, 0, 1), newline))
+END

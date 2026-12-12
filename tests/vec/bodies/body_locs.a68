@@ -1,0 +1,12 @@
+COMMENT body_locs.a68 (V7b, the review of V7b: F1): a body that declares nothing and keeps a variable at every iteration
+  (a cast's clause): the variables stay on the data stack until the chunk routine returns (X70), so that the rest of the
+  loop run in one call takes as much of a data stack as the host's would. Under tests/vec/records/body_smallds.rec (a
+  data stack of 256 KiB on the device's thread) the device's ends behind some 16 000 iterations: the flag, and the host
+  computes the rest; nothing on the device's thread ends the program. The value is the host's everywhere COMMENT
+BEGIN
+  INT n = 40000;
+  VEC [1 : n] REAL a; FOR i TO n DO a[i] := REAL (i) * 0.5 OD;
+  [] REAL b = DPAR FOR i TO n DO REAL (LOC REAL := a[i]) OD;
+  REAL s := 0.0; FOR i TO n DO s +:= b[i] OD;
+  print ((fixed (s, 0, 1), newline))
+END
