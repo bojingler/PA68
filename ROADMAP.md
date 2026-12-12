@@ -181,6 +181,10 @@ One to three lines each, what is open and where its details are. What has been d
 - An interface carries what a carried text only spells (a parameter, a local or a selector of a private tag): the
   closure of what is carried goes by spelling; `E-MOD-21` for a declaration a jump of the prelude passes over goes by
   identification (X202). A later input of a session gets no `W-before` for an earlier input's jump.
+- D80 while a prelude is still being elaborated: a module invoked through a head whose definition its module's prelude
+  has not reached yet (that prelude invoked the clause's module first) fails with `F-undefined-value` "calling an
+  undefined routine", not the named failure of `spec/modules.md` 10: `early_tests` passes over a head's call whose
+  mark is out of reach (the review of X208, `build/validation/x208/review/work/hand/d80`).
 - A mode declared in the enclosed clause of an access clause hides a module of that word for the nodes (`E-MOD-19`)
   but not for the tokens, so the hidden module's operators are still read there.
 - The library's hints for undeclared names: none for operators, none for modules in Markdown form or a directory

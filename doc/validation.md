@@ -621,7 +621,14 @@ shows which declaration and which priority were taken (the parser needs the prio
 the identification of the tokens). Heads call siblings, the module around and publicized modules, with and without
 `PUB`; access clauses call what is seen where they stand, in one revelation or a chain of two, around a closed
 clause, a loop or a choice, also textually before the declaration (ending the program where it is elaborated before the definition,
-X153). A program has one or two packets of its own,
+X153). A module declared in another module's prelude ends its prelude, with no draw, with a routine whose only text is an
+access clause of a module declared outside it whose head calls a module of another module's prelude that the module
+takes from whoever invokes it, and a statement that calls the routine; and the program's top block ends with a clause
+that invokes the first such module through the module around it (`ACCESS O ACCESS m`), so that its routine runs (a
+program is taken or not as it was without that clause). X208: one program in 120 of seed 3021 had the shape by
+chance, and every engine refused it with `E-IR-7`; written so, 131 of 240 programs of seeds 3021 and 5001 have such
+a routine, 51 run one, and the build before refuses 4; of check-modgen's 60 programs of seed 1, 16 run one and the
+build before refuses 2. A program has one or two packets of its own,
 found by their names; every second program is given them. Where a program has a publicized module of an
 indication of its own that is called through a revelation, the program is written once more without that `PUB`,
 and the reference interpreter must refuse that text (`E-MOD-2` for a module of that declaration); and where a

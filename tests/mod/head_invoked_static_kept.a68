@@ -1,0 +1,5 @@
+COMMENT head_invoked_static_kept - the review of X208, F1: a module invoked through a head whose declaring module is
+  laid out for the run (Hsbox, a packet: tests/mod/hsbox.a68) is made where the clause stands, nothing is handed on, so
+  the routine with the clause (in Inner, tests/mod/hspk.a68) is not tied to Inner's invocation and may be kept by
+  Hspk's own variable.  (A first form of X208 made it Inner's: F-scope at the assignation.) COMMENT
+ACCESS Hspk (print (("in Hspk", new_line)))

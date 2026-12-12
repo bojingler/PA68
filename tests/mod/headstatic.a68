@@ -1,0 +1,5 @@
+COMMENT headstatic - a packet module of tests/mod/head_invoked_static.a68, accessed around the program: its module
+  Sigma is a module of a static module's prelude COMMENT
+MODULE Headstatic = DEF PUB MODULE Sigma = DEF PUB INT c = 7; print (("sigma", new_line)) FED;
+                        print (("headstatic", new_line))
+                    FED

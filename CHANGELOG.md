@@ -7,7 +7,18 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-12
 
-- **V7b**: the bodies of `DPAR FOR` loops run on a device that takes them. With `--vec` the native emitter writes an
+- **X208**: an access clause that invokes a module through the head of a module it names (LB 3.6.2.b) needs, where it
+  stands, the environ of that module's declaration where the declaration is handed on (of a module on the stack), as
+  for the modules it names. A routine text in a module of a range whose clause invoked, through a head, a module that
+  its own module takes from whoever invokes it (a module that the head of the module around revealed) was a routine of
+  the module around, where that module's routine is no parameter: every engine refused the program with the lowering's
+  internal fault `E-IR-7` (a generated program of seed 3021 found it; a module that no clause invokes was enough). Such
+  a routine text is now of its module's invocation, as one that applies an identifier its module takes is
+  (`spec/modules.md` 10): kept by a variable of the module around it is `F-scope`, where it ran before if the module
+  around invoked the inner module itself. Where the module is of a packet laid out for the run nothing is handed on and
+  nothing changes. The generator of module programs makes the shape, with no draw, and runs it in about a fifth of the
+  programs.
+- **V7b** `2a2ca3a`: the bodies of `DPAR FOR` loops run on a device that takes them. With `--vec` the native emitter writes an
   entry for every loop whose body is eligible (its captures as a chunk's record holds them, the formats, the result, the
   profile) and makes the loop's result in the shared domain of the device that places; where a device that runs bodies
   is attached, the worker that creates the loop measures its first iterations also with one worker and offers the rest

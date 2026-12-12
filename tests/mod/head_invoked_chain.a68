@@ -1,0 +1,17 @@
+COMMENT head_invoked_chain - Sigma two heads away from the clause (Alpha calls Beta, Beta calls Sigma), and the
+  clause in a routine of a module two ranges inside Outer (Inner in the prelude of Middle in the prelude of Outer):
+  Sigma's routine is a parameter of Inner's invocation, which Middle hands on COMMENT
+BEGIN
+  MODULE Gamma = DEF PUB MODULE Sigma = DEF PUB INT c = 9; print (("sigma", new_line)) FED;
+                     print (("gamma", new_line))
+                 FED;
+  MODULE Outer = ACCESS PUB Gamma DEF
+    PUB MODULE Middle = DEF PUB MODULE Inner = DEF PUB PROC take = (INT k) INT: ACCESS Alpha (k + c + b) FED;
+                            print (("middle", new_line))
+                        FED,
+               Alpha = ACCESS PUB Beta DEF print (("alpha ", whole (b + c, 0), new_line)) FED,
+               Beta = ACCESS PUB Sigma DEF PUB INT b = 100; print (("beta", new_line)) FED;
+    print (("outer", new_line))
+  FED;
+  ACCESS Outer ACCESS Middle ACCESS Inner (print (("take ", whole (take (2), 0), new_line)))
+END

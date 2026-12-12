@@ -1,0 +1,16 @@
+COMMENT head_invoked_revealed - the module the clause names is revealed by the clause before it in a chain
+  (ACCESS Hub ACCESS Alpha: Hub publicizes Alpha), and Alpha's head calls Sigma, which Inner takes from whoever invokes
+  it (Outer's head reveals Gamma and with it Sigma) COMMENT
+BEGIN
+  MODULE Gamma = DEF PUB MODULE Sigma = DEF PUB INT c = 9; print (("sigma", new_line)) FED;
+                     print (("gamma", new_line))
+                 FED;
+  MODULE Outer = ACCESS PUB Gamma DEF
+    MODULE Hub = DEF PUB MODULE Alpha = ACCESS PUB Sigma DEF print (("alpha", new_line)) FED;
+                     print (("hub", new_line))
+                 FED;
+    PUB MODULE Inner = DEF PUB PROC take = (INT k) INT: ACCESS Hub ACCESS Alpha (k + c) FED;
+    print (("outer", new_line))
+  FED;
+  ACCESS Outer ACCESS Inner (print (("result ", whole (take (1), 0), new_line)))
+END

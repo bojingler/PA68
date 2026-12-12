@@ -1,0 +1,5 @@
+COMMENT head_static - the environs of the routines of tests/mod/head_invoked_static_two.a68 (found through
+  head_static.flags): Htpk's routine r, whose clause invokes Htbox's Helper through the head of Htpk's module X, needs
+  Htpk's prelude, and the assignation kv := r in Htpk is checked by nothing at run time (the review of X208, F2: a first
+  form of X208 made r's scope dynamic and added the check) COMMENT
+ACCESS Htpk (print ((whole (kv (1), 0), new_line)))

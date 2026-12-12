@@ -1,0 +1,17 @@
+COMMENT hspk - a packet module of tests/mod/head_invoked_static_kept.a68, laid out for the run; its head accesses Hsbox,
+  and a routine of its module Inner, whose clause invokes X and through X's head Hsbox's Helper, is kept by Hspk's
+  variable and called by Hspk's postlude COMMENT
+MODULE Hspk = ACCESS Hsbox
+DEF
+  MODULE X = ACCESS Helper DEF PUB INT x = h * 10 FED;
+  PUB PROC (INT) INT pv := (INT k) INT: - k;
+  MODULE Inner = DEF
+    PROC r = (INT k) INT: ACCESS X (x + k);
+    pv := r;
+    print ((whole (r (1), 0), new_line))
+  FED;
+  ACCESS Inner (print (("in Inner", new_line)));
+  print (("+Hspk", new_line))
+POSTLUDE
+  print ((whole (pv (2), 0), new_line))
+FED

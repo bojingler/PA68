@@ -1,0 +1,12 @@
+COMMENT head_invoked_static - the clause of head_invoked.a68 where Sigma is declared in the prelude of a module
+  elaborated once for the run (the packet module Headstatic, tests/mod/headstatic.a68, accessed around the program):
+  nothing hands Sigma's routine on, it is made where the clause stands COMMENT
+ACCESS Headstatic
+BEGIN
+  MODULE Outer = DEF
+    PUB MODULE Inner = DEF PUB PROC take = (INT k) INT: ACCESS Alpha (k + c) FED,
+               Alpha = ACCESS PUB Sigma DEF print (("alpha", new_line)) FED;
+    print (("outer", new_line))
+  FED;
+  ACCESS Outer ACCESS Inner (print (("result ", whole (take (5), 0), new_line)))
+END

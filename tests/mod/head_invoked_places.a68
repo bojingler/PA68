@@ -1,0 +1,31 @@
+COMMENT head_invoked_places - the access clause of head_invoked.a68 where a module's text can hold it: in the prelude
+  of Inner itself, in a routine of Inner, in a routine inside that routine, in an operator, in Inner's postlude, in a
+  routine of a module declared in Inner's prelude, and in a routine with a module of its own whose head calls Sigma.
+  Every clause invokes Sigma through a head, and Sigma's routine is a parameter of the invocation of Inner (or of
+  Deep, which Inner hands on).  No clause of Outer's own text applies Sigma's routine (head_invoked_inside.a68 has
+  one) COMMENT
+BEGIN
+  MODULE Gamma = DEF PUB MODULE Sigma = DEF PUB INT c = 9; print (("sigma", new_line)) FED;
+                     print (("gamma", new_line))
+                 FED;
+  MODULE Outer = ACCESS PUB Gamma DEF
+    PUB MODULE Inner = DEF PUB INT direct = ACCESS Alpha (c + 1);
+                           PUB PROC routine = (INT k) INT: ACCESS Alpha (k + c);
+                           PUB PROC nested = (INT k) INT:
+                             (PROC inside = (INT j) INT: ACCESS Alpha (j + c); inside (k) + inside (k));
+                           PUB OP PLUSC = (INT k) INT: ACCESS Alpha (k + c);
+                           MODULE Deep = DEF PUB PROC deep = (INT k) INT: ACCESS Alpha (k * c) FED;
+                           PUB PROC via_deep = (INT k) INT: ACCESS Deep (deep (k));
+                           PUB PROC local = (INT k) INT: (MODULE Here = ACCESS PUB Sigma DEF SKIP FED; ACCESS Here (k + c))
+                       POSTLUDE print (("post ", whole (ACCESS Alpha (c), 0), new_line))
+                       FED,
+               Alpha = ACCESS PUB Sigma DEF print (("alpha", new_line)) FED;
+    print (("outer", new_line))
+  FED;
+  ACCESS Outer ACCESS Inner (print (("direct ", whole (direct, 0), new_line));
+                             print (("routine ", whole (routine (1), 0), new_line));
+                             print (("nested ", whole (nested (2), 0), new_line));
+                             print (("operator ", whole (PLUSC 3, 0), new_line));
+                             print (("deep ", whole (via_deep (4), 0), new_line));
+                             print (("local ", whole (local (6), 0), new_line)))
+END

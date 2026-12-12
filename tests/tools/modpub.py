@@ -75,6 +75,7 @@ class Gen:
         #  declaration taken.  Every decision about them is this stream's, so a program without them keeps its text
         s.r2 = random.Random(seed * 7919 + 23); s.v12 = "noop" not in s.opts and s.r2.random() < 0.5; s.replaced = 0
         s.opuses = []; s.reveals = []; s.siblings = []; s.blockops = set(); s.hidable = []
+        s.taken = []; s.run_clause = None   # (X208) the modules head_taken gave a routine, in the order of their texts; the clause that invokes one
     def note(s, x): s.shapes[x] = s.shapes.get(x, 0) + 1
     def opname(s, uid):
         t = ""; n = uid
@@ -247,10 +248,47 @@ class Gen:
         priv = [("priv", s.r.choice(["var", "const", "proc"])) for _ in range(s.r.randint(0, 2))]
         slots = [("g", gi) for gi in range(len(m.groups))] + [("pub", i) for i in range(len(m.pubids))] + priv + [("stmt",)] * s.r.randint(1, 3)
         m.items = s.op_items(getattr(m, "ops", [])) + s.range_items(c, m.sframe, m.groups, slots, m, 2)
+        m.items += s.head_taken(c, m)   # (X208: no draw)
         cp = c.but(place="postlude")
         if s.r.random() < 0.6:
             m.post = [("print", "-" + m.name, s.expr(cp, 1))]
             if s.r.random() < 0.25: m.post.append(s.stmt(cp, 1))
+    def head_taken(s, c, m):
+        """(X208) for module m, declared in another module's prelude: a routine of its prelude whose text is an access
+        clause of a module x declared outside m whose head calls a module h of another module's prelude that m's text
+        does not hold and nothing around invokes (m takes h from whoever invokes m), and a statement that calls it.  The
+        first such x in the order of the modules; nothing drawn"""
+        if m.parent is None: return []
+        around = set(); q = m
+        while q is not None: around.add(q.uid); q = q.parent
+        nest = set(around)
+        for u in list(around):
+            for y in s.all:
+                if y.uid == u: nest |= s.closure(y)
+        cr = c.but(place="routine")
+        for n, (x, via, f) in sorted(s.vis_mods(cr).items(), key=lambda kv: kv[1][0].uid):
+            if via or x.uid in around or not x.declared or m.uid in {y.uid for y in x.path()} or not s.callable(cr, x, via): continue
+            if any(h.parent is not None and h.parent.uid not in around and h.uid not in nest for (_, _, h) in x.head):
+                s.note("call.head-taken.in-routine"); s.taken.append(m)
+                name, par = f"hq{m.uid}", f"hk{m.uid}"
+                acc = ("acc", [[n]], ("blk", ("block", [], ("const", 0), [], {}, {})))
+                return [("proc", False, name, par, ("bin", "+", ("id", par), acc)), ("stmt", ("print", f"th{m.uid}", ("call", name, ("const", 1))))]
+        return []
+    def taken_run(s, c, groups):
+        """(X208, the review's F3) the routines of head_taken run only where their module is invoked, and nothing invokes
+        such a module by itself: at the end of the program's top block, a clause that invokes the first such module m
+        whose module around (O) the block declares and publicizes m, through O (ACCESS O ACCESS m), so that m takes the
+        module its routine invokes from the clause's invocation of O; nothing drawn"""
+        here = [x for (_, ms) in groups for x in ms]
+        vis = s.vis_mods(c)
+        for m in s.taken:
+            o = m.parent
+            if o is None or o not in here or not m.pub or o.name not in vis or vis[o.name][0] is not o or not s.callable(c, o, False): continue
+            f = s.rev_frame([o])
+            if f is None or f.mods.get(m.name) is not m: continue
+            s.note("call.head-taken.run")
+            return ("stmt", ("acc", [[o.name], [m.name]], ("blk", ("block", [("stmt", ("print", f"tq{m.uid}", ("const", 0)))], None, [], {}, {}))))
+        return None
     def range_items(s, c, frame, groups, slots, m, d):
         for (_, ms) in groups:
             for x in ms:
@@ -304,6 +342,9 @@ class Gen:
         items = s.op_items(bops) + s.range_items(cb, frame, groups, slots, None, d)
         final = s.expr(cb, d) if value else None
         if not value and (not items or items[-1][0] != "stmt"): items.append(("stmt", s.stmt(cb, 0)))
+        if top:   # (X208: no draw; make decides on the program without the clause, as before)
+            run = s.taken_run(cb, groups)
+            if run is not None: items.append(run); s.run_clause = (items, run)
         return ("block", items, final, [m for (_, g) in groups for m in g], dict(frame.modes), dict(frame.ops))
     def leaf(s, c):
         ids = s.vis_ids(c, ("var", "const"))
@@ -634,9 +675,15 @@ def make(seed, opts=()):
         g = Gen(seed * 1000 + attempt, opts); g.seed = seed
         p = g.program()
         mo = Model()
+        run = g.run_clause   # (X208) taken_run's clause: the program is accepted or not without it, as before, so a seed keeps its programs
+        if run is not None: assert run[0][-1] is run[1]; run[0].pop()
         try: exp = mo.run(g, p)
         except (Budget, RecursionError): continue   # (a recursion deeper than this interpreter goes is beyond the budget too: it came before the steps ran out)
         if mo.stats.get("invoked publicized", 0) < 2 or len(mo.lines) < 3: continue
+        if run is not None:   # (then with it; where that goes beyond the budget, the program stays without it)
+            run[0].append(run[1]); mo2 = Model()
+            try: exp, mo = mo2.run(g, p), mo2
+            except (Budget, RecursionError): run[0].pop(); g.shapes["call.head-taken.run"] -= 1
         g.attempt = attempt
         return g, p, exp, mo
     raise SystemExit(f"no program for seed {seed}")

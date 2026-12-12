@@ -1,0 +1,14 @@
+COMMENT head_invoked_unused - the shape of a generated program (mod-gen.py --kind publicized, seed 3021, the 114th),
+  reduced: no clause invokes Outer or Inner, and both are compiled all the same.  Outer reveals Gamma of the packet
+  module Headpk (tests/mod/headpk.a68) and with it Sigma; a routine of Inner has a loop whose access clause invokes
+  Alpha and, through Alpha's head, Sigma.  Inner takes Sigma's routine from whoever would invoke it (X208: the
+  routine was a child of Outer's routine, E-IR-7) COMMENT
+ACCESS Headpk
+BEGIN
+  MODULE Outer = ACCESS PUB Gamma DEF
+    PUB MODULE Inner = DEF PUB PROC take = (INT k) INT: (ACCESS Alpha TO 3 DO print (("turn", new_line)) OD; k) FED,
+               Alpha = ACCESS PUB Sigma DEF print (("alpha", new_line)) FED;
+    print (("outer", new_line))
+  FED;
+  print (("main", new_line))
+END

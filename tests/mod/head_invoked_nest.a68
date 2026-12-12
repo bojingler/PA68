@@ -1,0 +1,15 @@
+COMMENT head_invoked_nest - Sigma invoked in the nest of the clause, which then invokes Alpha alone: by the head of the
+  module whose text holds the clause (Inner), and by an access clause around it (in Other) COMMENT
+BEGIN
+  MODULE Gamma = DEF PUB MODULE Sigma = DEF PUB INT c = 9; print (("sigma", new_line)) FED;
+                     print (("gamma", new_line))
+                 FED;
+  MODULE Outer = ACCESS PUB Gamma DEF
+    PUB MODULE Inner = ACCESS PUB Sigma DEF PUB PROC take = (INT k) INT: ACCESS Alpha (k + c) FED,
+               Other = DEF PUB PROC take_too = (INT k) INT: ACCESS Sigma (ACCESS Alpha (k + c)) FED,
+               Alpha = ACCESS Sigma DEF print (("alpha ", whole (c, 0), new_line)) FED;
+    print (("outer", new_line))
+  FED;
+  ACCESS Outer ACCESS Inner, Other (print (("take ", whole (take (1), 0), new_line));
+                                    print (("take too ", whole (take_too (2), 0), new_line)))
+END

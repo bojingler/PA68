@@ -1,0 +1,5 @@
+COMMENT head_invoked_static_two - the review of X208, F2: a routine of a packet laid out for the run (Htpk,
+  tests/mod/htpk.a68) whose clause invokes, through the head of Htpk's module X, a module of another such packet
+  (Htbox's Helper): nothing is handed on, the routine is of Htpk's environ as on main, and Htpk's variable keeps it
+  with no check at run time (tests/scope/head_static.a68 pins that; a first form of X208 made its scope dynamic) COMMENT
+ACCESS Htpk (print ((whole (kv (1), 0), new_line)))

@@ -1,0 +1,5 @@
+COMMENT hsbox - a packet module of tests/mod/head_invoked_static_kept.a68, laid out for the run: it publicizes Helper COMMENT
+MODULE Hsbox = DEF PUB INT bv = 3;
+                   PUB MODULE Helper = DEF PUB INT h = 5; print (("+H", new_line)) POSTLUDE print (("-H", new_line)) FED;
+                   print (("+Hsbox", new_line))
+               FED

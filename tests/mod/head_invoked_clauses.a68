@@ -1,0 +1,28 @@
+COMMENT head_invoked_clauses - the access clause of head_invoked.a68 with each kind of enclosed clause: a closed
+  clause, a loop with TO, a loop with WHILE, a choice by a truth value, a choice by an integer, and a list of two
+  modules.  Each invokes Sigma through Alpha's head (Alpha's text applies Sigma's value too) COMMENT
+BEGIN
+  MODULE Gamma = DEF PUB MODULE Sigma = DEF PUB INT c = 9; print (("sigma", new_line)) FED;
+                     print (("gamma", new_line))
+                 FED;
+  MODULE Outer = ACCESS PUB Gamma DEF
+    PUB MODULE Inner = DEF PUB PROC closed = (INT k) INT: ACCESS Alpha (k + c);
+                           PUB PROC counted = (INT k) INT: (INT s := k; ACCESS Alpha TO 2 DO s +:= c OD; s);
+                           PUB PROC whiled = (INT k) INT: (INT s := k; ACCESS Alpha WHILE s < 20 DO s +:= c OD; s);
+                           PUB PROC chosen = (INT k) INT: ACCESS Alpha IF k > 0 THEN c ELSE - c FI;
+                           PUB PROC cased = (INT k) INT: ACCESS Alpha CASE k IN c, 2 * c OUT 0 ESAC;
+                           PUB PROC listed = (INT k) INT: ACCESS Alpha, Beta (k + c + b)
+                       FED,
+               Alpha = ACCESS PUB Sigma DEF print (("alpha ", whole (c, 0), new_line)) FED,
+               Beta = DEF PUB INT b = 100; print (("beta", new_line)) FED;
+    print (("outer", new_line))
+  FED;
+  ACCESS Outer ACCESS Inner (print (("closed ", whole (closed (1), 0), new_line));
+                             print (("counted ", whole (counted (1), 0), new_line));
+                             print (("whiled ", whole (whiled (1), 0), new_line));
+                             print (("chosen ", whole (chosen (1), 0), new_line));
+                             print (("chosen ", whole (chosen (-1), 0), new_line));
+                             print (("cased ", whole (cased (2), 0), new_line));
+                             print (("cased ", whole (cased (5), 0), new_line));
+                             print (("listed ", whole (listed (1), 0), new_line)))
+END

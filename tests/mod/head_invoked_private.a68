@@ -1,0 +1,14 @@
+COMMENT head_invoked_private - a module invoked through a head that its declaring module does not publicize: M
+  publicizes Alpha, whose head calls M's private Beta; a routine of Inner (in the prelude of Outer, which reveals M)
+  invokes Alpha and with it Beta, and both routines are parameters of Inner's invocation COMMENT
+BEGIN
+  MODULE M = DEF MODULE Beta = DEF PUB INT b = 3; print (("beta", new_line)) FED;
+                 PUB MODULE Alpha = ACCESS PUB Beta DEF print (("alpha", new_line)) FED;
+                 print (("m", new_line))
+             FED;
+  MODULE Outer = ACCESS PUB M DEF
+    PUB MODULE Inner = DEF PUB PROC take = (INT k) INT: ACCESS Alpha (k + b) FED;
+    print (("outer", new_line))
+  FED;
+  ACCESS Outer ACCESS Inner (print (("result ", whole (take (5), 0), new_line)))
+END

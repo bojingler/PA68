@@ -1,0 +1,16 @@
+COMMENT head_invoked - an access clause that invokes, through the head of the module it names, a module that the
+  module around has from its own head: Inner, declared in the prelude of Outer, whose head reveals Gamma and with it
+  Gamma's module Sigma, has a routine whose clause invokes Alpha, and Alpha's head calls Sigma.  Sigma's routine is a
+  parameter of Inner's invocation, so the routine needs Inner's environ (X208: it was a child of Outer's routine,
+  where the lowering found no such parameter, E-IR-7) COMMENT
+BEGIN
+  MODULE Gamma = DEF PUB MODULE Sigma = DEF PUB INT c = 9; print (("sigma ", whole (c, 0), new_line)) FED;
+                     print (("gamma", new_line))
+                 FED;
+  MODULE Outer = ACCESS PUB Gamma DEF
+    PUB MODULE Inner = DEF PUB PROC take = (INT k) INT: ACCESS Alpha (k + c) FED,
+               Alpha = ACCESS PUB Sigma DEF print (("alpha", new_line)) FED;
+    print (("outer", new_line))
+  FED;
+  ACCESS Outer ACCESS Inner (print (("result ", whole (take (5), 0), new_line)))
+END

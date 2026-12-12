@@ -1,0 +1,15 @@
+COMMENT head_invoked_plain - heads without PUB: Alpha calls Beta, Beta calls Sigma, so the clause sees Alpha's own
+  declarations only (its c hides nothing: Sigma's c is not revealed to the clause), and still invokes Sigma and Beta
+  before Alpha COMMENT
+BEGIN
+  MODULE Gamma = DEF PUB MODULE Sigma = DEF PUB INT c = 9; print (("sigma", new_line)) FED;
+                     print (("gamma", new_line))
+                 FED;
+  MODULE Outer = ACCESS PUB Gamma DEF
+    PUB MODULE Inner = DEF PUB PROC take = (INT k) INT: ACCESS Alpha (k + c) FED,
+               Alpha = ACCESS Beta DEF PUB INT c = 3; print (("alpha", new_line)) FED,
+               Beta = ACCESS Sigma DEF print (("beta ", whole (c, 0), new_line)) FED;
+    print (("outer", new_line))
+  FED;
+  ACCESS Outer ACCESS Inner (print (("result ", whole (take (1), 0), new_line)))
+END

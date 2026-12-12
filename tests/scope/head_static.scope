@@ -1,0 +1,32 @@
+2:59 id print: primal
+2:67 collateral: primal
+2:67 string +H: primal
+2:73 id newline: primal
+2:93 id print: primal
+2:101 collateral: primal
+2:101 string -H: primal
+2:107 id newline: primal
+3:20 id print: primal
+3:28 collateral: primal
+3:28 string +Htbox: primal
+3:38 id newline: primal
+8:16 routine: = clause@6:3
+9:28 routine: primal
+10:3 id kv: = clause@6:3
+10:9 id r: = clause@6:3
+11:3 id print: primal
+11:11 collateral: primal
+11:11 string +Htpk: primal
+11:20 id newline: primal
+13:3 id print: primal
+13:11 collateral: primal
+13:11 id whole: primal
+13:17 apply: primal
+13:18 id kv: <= clause@6:3
+13:30 id newline: primal
+5:14 id print: primal
+5:22 collateral: primal
+5:22 id whole: primal
+5:28 apply: primal
+5:29 id kv: <= access@5:1
+5:41 id newline: primal

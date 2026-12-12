@@ -1,0 +1,7 @@
+COMMENT fail_head_invoked_static_yield - the review of X208, F2: Htpk's routine r (tests/mod/htpk.a68) yielded out of
+  the access clause that invokes Htpk is F-scope (Companion M 3.4 (5)), and the compiler says so (W-scope), as on main
+  (a first form of X208 left the warning out and checked at run time only) COMMENT
+BEGIN
+  PROC (INT) INT g = ACCESS Htpk (r);
+  print ((whole (g (1), 0), new_line))
+END

@@ -1,0 +1,7 @@
+COMMENT headpk - a packet module of tests/mod/head_invoked_unused.a68: Gamma, a module of its prelude, publicizes
+  Sigma COMMENT
+MODULE Headpk = DEF PUB MODULE Gamma = DEF PUB MODULE Sigma = DEF PUB INT c = 9; print (("sigma", new_line)) FED;
+                                         print (("gamma", new_line))
+                                     FED;
+                    print (("headpk", new_line))
+                FED

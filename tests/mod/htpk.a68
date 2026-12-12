@@ -1,0 +1,14 @@
+COMMENT htpk - a packet module of tests/mod/head_invoked_static_two.a68 and fail_head_invoked_static_yield.a68, laid out
+  for the run; its head accesses Htbox, and its routine r, whose clause invokes X and through X's head Htbox's Helper,
+  is kept by its own variable kv and called by its postlude COMMENT
+MODULE Htpk = ACCESS Htbox
+DEF
+  INT own = 100;
+  MODULE X = ACCESS Helper DEF PUB INT x = h * 10 FED;
+  PUB PROC r = (INT k) INT: ACCESS X (x + k + own);
+  PUB PROC (INT) INT kv := (INT k) INT: k;
+  kv := r;
+  print (("+Htpk", new_line))
+POSTLUDE
+  print ((whole (kv (2), 0), new_line))
+FED

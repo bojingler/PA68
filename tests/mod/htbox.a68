@@ -1,0 +1,4 @@
+COMMENT htbox - a packet module of tests/mod/head_invoked_static_two.a68, laid out for the run: it publicizes Helper COMMENT
+MODULE Htbox = DEF PUB MODULE Helper = DEF PUB INT h = 5; print (("+H", new_line)) POSTLUDE print (("-H", new_line)) FED;
+                   print (("+Htbox", new_line))
+               FED

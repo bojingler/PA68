@@ -1,0 +1,23 @@
+COMMENT head_scope - the environs that routine texts need for the module routines an access clause takes through the
+  heads of the modules it names (X208).  Inner, Middle and Outer are modules of ranges; Gamma's module Sigma comes
+  with Outer's head.  take (in Inner, invoked from a routine of Outer as well) and local (with a module of its own)
+  need Inner's prelude, where Sigma's routine is a parameter (before X208 take needed Outer's prelude, local
+  nothing); plain needs Inner's prelude for the module it names, Inner's own; near (in Outer) needs Outer's
+  prelude COMMENT
+BEGIN
+  MODULE Gamma = DEF PUB MODULE Sigma = DEF PUB INT c = 9 FED; SKIP FED;
+  MODULE Outer = ACCESS PUB Gamma DEF
+    PUB MODULE Middle = DEF PUB MODULE Inner = DEF PUB PROC take = (INT k) INT: ACCESS Alpha (k + c);
+                                                   PUB PROC local = (INT k) INT: (MODULE Here = ACCESS PUB Sigma DEF SKIP FED; ACCESS Here (k + c));
+                                                   MODULE Own = DEF PUB INT o = 1 FED;
+                                                   PUB PROC plain = (INT k) INT: ACCESS Own (k + o)
+                                               FED;
+                            SKIP
+                        FED,
+               Alpha = ACCESS PUB Sigma DEF SKIP FED;
+    PUB PROC run = (INT k) INT: ACCESS Middle ACCESS Inner (take (k));
+    PUB PROC near = (INT k) INT: ACCESS Alpha (k - c);
+    SKIP
+  FED;
+  ACCESS Outer (print ((run (1), near (2))))
+END

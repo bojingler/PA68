@@ -245,7 +245,7 @@ DEF
            ELSE (env_of_decl[d] = unit_env[u] | u | 0)   # (X201: the declaration's environ, not its node's) #
            FI
       FI;
-    # (M2d-2) the declaration of a module that is declared with PUB (kind dk_module), by module; 0: none #
+    # (M2d-2) the declaration of a module of a range (kind dk_module, with PUB or without: one that the head of a publicized module calls is invoked by its accessors too), by module; 0: none #
     [1 : UPB module_def + 1] INT mod_decl; FOR m TO UPB module_def + 1 DO mod_decl[m] := 0 OD;
     FOR d TO ndecls DO
       IF kind OF decls[d] = dk_module THEN FOR m FROM UPB scope_units + 1 TO UPB module_def DO IF module_def[m] = node OF decls[d] THEN mod_decl[m] := d FI OD FI
@@ -907,12 +907,25 @@ DEF
             IF scoped (mode_of_unit[first OF nodes[n]]) THEN need (n, chk_publish) FI;   # Foundation 2.13.8 #
             coerced (n)
       END;
+    COMMENT (X208) an access clause takes the routine of every module of a range that it invokes, also of one that the head
+      of a module it calls calls in turn (LB 3.6.2.b): made in place, or the value of the module's declaration handed on
+      where the declaration is of a module on the stack (`find_imports` applies the declaration of every invoked module
+      where the clause stands, and does something only for such a declaration, stack_decl /= 0; the lowering's
+      `invoke_stack` loads it; a module of a packet has none, mod_decl 0).  So the clause depends on that declaration as
+      seen from where it stands, for every module it invokes whose declaration is handed on, not only for those it names:
+      a routine text of a module of a range with a clause that invoked, through a head, a module that its module takes
+      from whoever invokes it (one the head of the module around revealed) became a child of the routine around, where
+      the declaration was no parameter (E-IR-7).  Where the declaring module is laid out for the run nothing is handed
+      on and the routine is made in place: a dependency there made the text needlessly younger (the review's F1, F2: a
+      routine kept by its packet's own variable became F-scope, a yield lost its W-scope to a run-time check) COMMENT
     PROC scope_access = (INT n) VOID:
       BEGIN IF is_env[n] THEN   # (M2c-2) it invokes on the stack: what the modules take is applied here #
               INT q = invokes[n];
               FOR i TO invokes[q] DO
+                INT u = invokes[q + i];
+                IF stack_decl (mod_decl[u]) /= 0 THEN seen_at := n; depend (mod_decl[u]) FI;   # (X208) its routine, where it is handed on: as find_imports applies it here #
                 FOR j TO n_imp DO
-                  IF imp_unit[j] = invokes[q + i] THEN seen_at := n; depend (imp_decl[j]) FI   # (one of a module this clause invokes is of the clause itself) #
+                  IF imp_unit[j] = u THEN seen_at := n; depend (imp_decl[j]) FI   # (one of a module this clause invokes is of the clause itself) #
                 OD
               OD
             FI;

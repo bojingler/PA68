@@ -1,0 +1,18 @@
+COMMENT fail_head_invoked_kept - a routine of Inner whose access clause invokes Sigma through Alpha's head takes
+  Sigma's routine from Inner's invocation (Inner takes it from whoever invokes it), so the routine is of that
+  invocation, as one that applies an identifier Inner takes from Gamma is (spec/modules.md 10: stricter than
+  Companion M 3.4 (5) there).  Kept by a variable of Outer it is F-scope at the assignation.  (Before X208 this
+  program ran, by the chance that Outer's text invokes Inner, while the same routine was E-IR-7 where it did not.) COMMENT
+BEGIN
+  MODULE Gamma = DEF PUB MODULE Sigma = DEF PUB INT c = 9; print (("sigma", new_line)) FED;
+                     print (("gamma", new_line))
+                 FED;
+  MODULE Outer = ACCESS PUB Gamma DEF
+    PUB MODULE Inner = DEF PUB PROC take = (INT k) INT: ACCESS Alpha (k + c) FED,
+               Alpha = ACCESS PUB Sigma DEF print (("alpha", new_line)) FED;
+    PROC (INT) INT kept := (INT k) INT: k;
+    ACCESS Inner (kept := take);
+    print (("kept ", whole (kept (3), 0), new_line))
+  FED;
+  ACCESS Outer (SKIP)
+END

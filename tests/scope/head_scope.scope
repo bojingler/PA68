@@ -1,0 +1,12 @@
+10:68 routine: = clause@10:52
+11:69 routine: = clause@10:52
+13:69 routine: = clause@10:52
+18:20 routine: = clause@10:5
+18:61 id take: = access@18:47
+19:21 routine: = clause@10:5
+22:17 id print: primal
+22:25 collateral: primal
+22:25 id run: = access@22:3
+22:29 apply: primal
+22:34 id near: = access@22:3
+22:39 apply: primal

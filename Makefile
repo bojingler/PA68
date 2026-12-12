@@ -462,6 +462,11 @@ MOD_TESTS += tests/mod/fail_skipped_static.a68 tests/mod/fail_skipped_stack.a68 
 # (X201) DPAR FOR loops at the outermost level of modules on the stack (tests/mod/stackbodies.a68, invoked in a loop, and
 # a module declared in a range): a bound in a body that applies the loop's control (it was exported: E-IR-7)
 MOD_TESTS += tests/mod/stack_dpar_for.a68
+# (X208) an access clause that invokes a module through the head of the module it names, where the module's routine
+# is a parameter of the invocation of the module whose text holds the clause (it was E-IR-7), and a routine with such a
+# clause is of that invocation (fail_head_invoked_kept); where the module's declaration is of a packet laid out for the
+# run nothing is handed on and nothing changes (static_kept, static_two, static_yield); packets head*, hs*, ht* beside
+MOD_TESTS += tests/mod/head_invoked.a68 tests/mod/head_invoked_unused.a68 tests/mod/head_invoked_clauses.a68 tests/mod/head_invoked_places.a68 tests/mod/head_invoked_chain.a68 tests/mod/head_invoked_inside.a68 tests/mod/head_invoked_nest.a68 tests/mod/head_invoked_private.a68 tests/mod/head_invoked_static.a68 tests/mod/head_invoked_revealed.a68 tests/mod/head_invoked_plain.a68 tests/mod/fail_head_invoked_kept.a68 tests/mod/head_invoked_static_kept.a68 tests/mod/head_invoked_static_two.a68 tests/mod/fail_head_invoked_static_yield.a68
 # the tables of the characters (rt/lib/chartables.a68, the module CHARTABLES) are generated from the Unicode Character
 # Database of the version UCD_VERSION in the prerequisite cache (contrib/download_prerequisites --only ucd);
 # check-lib verifies the text is the generated one and compares what the modules say of every code point with the

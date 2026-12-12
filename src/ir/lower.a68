@@ -211,7 +211,8 @@ DEF
       OD;
       FOR d TO ndecls DO IF exported[d] THEN INT u = stack_decl (d); exp_index[d] := (exp_count[u] +:= 1) FI OD
     FI;
-    COMMENT (M2d-2) a module declared with PUB has a declaration (kind dk_module): `mod_decl` by module, `decl_module` by
+    COMMENT (M2d-2) a module of a range has a declaration (kind dk_module), with PUB or without (X208: one that the
+      head of a publicized module calls is invoked by that one's accessors too): `mod_decl` by module, `decl_module` by
       declaration.  What is handed on for it is the module's routine, a value of that routine's mode COMMENT
     [1 : ndecls + 1] INT decl_module; FOR d TO ndecls + 1 DO decl_module[d] := 0 OD;
     [1 : nm + 1] INT mod_decl; FOR m TO nm + 1 DO mod_decl[m] := 0 OD;
@@ -1715,8 +1716,8 @@ DEF
               FOR j TO n_imp DO IF imp_unit[j] = u THEN vals[k +:= 1] := slot_load (an, imp_decl[j], handed_mode (imp_decl[j])) FI OD;
               vals[imp_count[u] + 1] := emit (io_closure, cont_mode (u), c, 0, 0, an);
               COMMENT (M2d-2) the module's routine: made here where the routine it is a child of is on the static chain of this
-                place.  Else the module is one declared with PUB and accessed outside the text of the module around
-                it: its routine is the value handed on (a parameter of that module's continuation, one of the
+                place.  Else the module is invoked outside the text of the module around it (declared with PUB, or
+                called by the head of a module that is: X208): its routine is the value handed on (a parameter of that module's continuation, one of the
                 module whose text this is, or that module's slot where its storage is laid out for the run) COMMENT
               # (a routine that is not made yet, mr = 0: the routine its declaration stands in is not prepared, so it is none of those around this place) #
               INT pr = (mr = 0 | 0 | parent OF routines[mr]); BOOL in_reach := mr /= 0 AND pr = 0; INT x := (mr = 0 | 0 | cur);
@@ -2204,7 +2205,7 @@ DEF
                   FI
                 FI
               ELIF k = nk_module_def THEN
-                # (M2d-2) a module declared with PUB: its routine over this environ, in the slot from which it is handed on #
+                # (M2d-2) a module whose declaration is handed on (exported): its routine over this environ, in the slot from which it is handed on #
                 IF (di = 0 | FALSE | slot_of_decl[di] /= 0 AND decl_module[di] /= 0) THEN
                   INT mr = module_routine[decl_module[di]];
                   IF mr /= 0 THEN VOID (emit (io_st, 0, 0, slot_of_decl[di], emit (io_closure, stack_mode (decl_module[di]), mr, 0, 2, d), d)) FI
