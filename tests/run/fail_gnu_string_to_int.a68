@@ -1,0 +1,7 @@
+COMMENT (X207) GNU Algol 68 declares no string to int and gives string to real the mode of the Report's string to
+  L real, PROC (STRING, REF REAL) BOOL: the GNU prelude declares the same, and a program written for the old forms of
+  PA/68's GNU prelude is refused, as GNU Algol 68 refuses it. COMMENT
+BEGIN
+  print ((string_to_int ("12"), new_line));
+  print ((string_to_real ("1.5"), new_line))
+END

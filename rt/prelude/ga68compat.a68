@@ -39,7 +39,66 @@ DEF
            word_arcsin = (LONG REAL x) LONG REAL: NEST PA68 "word arcsin", word_arccos = (LONG REAL x) LONG REAL: NEST PA68 "word arccos",
            word_arctan = (LONG REAL x) LONG REAL: NEST PA68 "word arctan", word_sqrt = (LONG REAL x) LONG REAL: NEST PA68 "word sqrt",
            word_exp = (LONG REAL x) LONG REAL: NEST PA68 "word exp";
-  PUB PROC string_to_int = (STRING s) INT: NEST PA68 "string to int", string_to_real = (STRING s) REAL: NEST PA68 "string to real";
+  COMMENT (X207) GNU Algol 68 gives a program the Report's string to L real (RR 10.3.2.1.j, spread 082) for REAL,
+    LONG REAL and LONG LONG REAL, and no string to int.  The text is read as the Report's routine reads it: s[1] is
+    the sign ("+" makes the value positive, any other character negative); digits and points stand from s[2] to the
+    times-ten character, which GNU Algol 68 takes to be "^"; the first point of the whole text and the place of the
+    last digit place the decimal point; behind the times-ten character the exponent is the Report's string to int of
+    the rest, whose first character is its sign.  A digit is one the Report's char dig defines: 0 to 9, a to f for
+    ten to fifteen, a blank for zero.  The value is the correctly rounded one of all the digits (D37), by the
+    conversion denotations have; where it is no larger than the largest value of the size, r takes it and the yield
+    is TRUE, else r stays as it was.  Where GNU Algol 68's executables differ they give no meaning of the Report's:
+    they drop the exponent, take a blank or a character char dig does not define for -1, round at every digit and
+    yield TRUE with an infinity at the largest value.  Here a character char dig does not define makes the text no
+    number (FALSE), and a text without an element 1 fails at s[1] (F-bounds), where their executables end with a
+    bounds error. COMMENT
+  PROC ga68_text_to_real = (STRING s, INT bits, INT emin) LONG REAL: NEST PA68 "text to real";
+  PROC ga68_char_dig = (CHAR c) INT:   # the Report's char dig (RR 10.3.2.1.k) where it is defined, else -1 #
+    (c = " " | 0 |: c >= "0" AND c <= "9" | ABS c - ABS "0" |: c >= "a" AND c <= "f" | ABS c - ABS "a" + 10 | -1);
+  PROC ga68_string_to_real = (STRING s, INT bits, INT emin, LONG REAL largest, REF LONG REAL r) BOOL:
+    BEGIN BOOL negative = s[1] /= "+";
+          INT e := UPB s + 1; VOID (char_in_string ("^", e, s));
+          INT p := e; VOID (char_in_string (".", p, s));
+          # the digits from the last to s[2], points passed over, into t from its end: a digit of ten or more carries
+            into the one before it; j is the place of the last digit, where the loop of the Report leaves it #
+          INT room = (e > 2 | e - 2 | 0);
+          [1 : room + 1] CHAR t; INT k := room + 1, carry := 0, j := 1; BOOL number := TRUE;
+          FOR i FROM e - 1 BY -1 TO 2 WHILE number DO
+            IF s[i] /= "." THEN
+              INT v = ga68_char_dig (s[i]);
+              IF v < 0 THEN number := FALSE
+              ELSE (j = 1 | j := i);
+                   INT w = v + carry; t[k] := REPR (ABS "0" + w MOD 10); carry := w OVER 10; k -:= 1
+              FI
+            FI
+          OD;
+          FOR q TO k - 1 DO t[q] := "0" OD; t[k] := REPR (ABS "0" + carry);
+          # the exponent: digits behind its sign that make an INT, or no number #
+          INT expart := 0;
+          IF e < UPB s THEN
+            FOR i FROM e + 2 TO UPB s WHILE number DO
+              INT v = ga68_char_dig (s[i]);
+              IF v < 0 THEN number := FALSE
+              ELIF expart > (max_int - v) OVER 10 THEN number := FALSE
+              ELSE expart := expart * 10 + v
+              FI
+            OD;
+            (s[e + 1] /= "+" | expart := - expart)
+          FI;
+          IF NOT number THEN FALSE
+          ELSE # (beyond a hundred million places every text of fewer digits is out of range or rounds to zero, and the
+                 conversion reads an exponent exactly as far as that) #
+               INT bound = 100000000;
+               INT power = (p > j | p - j - 1 | p - j) + (expart > bound | bound |: expart < - bound | - bound | expart);
+               LONG REAL v = ga68_text_to_real (t + "e" + whole (power, 0), bits, emin);
+               IF v < LONG 0.0 OR v > largest THEN FALSE ELSE r := (negative | - v | v); TRUE FI
+          FI
+    END;
+  PUB PROC string_to_real = (STRING s, REF REAL r) BOOL:
+             (LONG REAL v; (ga68_string_to_real (s, 53, -1022, LENG max_real, v) | r := SHORTEN v; TRUE | FALSE)),
+           string_to_long_real = (STRING s, REF LONG REAL r) BOOL: ga68_string_to_real (s, 64, -16382, long_max_real, r),
+           string_to_long_long_real = (STRING s, REF LONG LONG REAL r) BOOL:
+             (LONG REAL v; (ga68_string_to_real (s, 64, -16382, long_max_real, v) | r := LENG v; TRUE | FALSE));
   # ga68's extended operators (not in the Report) #
   PUB OP XOR = (BOOL a, b) BOOL: NEST PA68 "bool xor";
   PUB OP ANDTH = (BOOL a, b) BOOL: NEST PA68 "bool andth", OREL = (BOOL a, b) BOOL: NEST PA68 "bool orel",

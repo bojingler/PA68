@@ -1722,8 +1722,9 @@ Routine names are matched by the compiler with spaces and underscores dropped, a
 | `word_arctan` | `(LONG REAL x) LONG REAL` | eligible | mathematical function (GNU word form) |
 | `word_sqrt` | `(LONG REAL x) LONG REAL` | eligible | mathematical function (GNU word form) |
 | `word_exp` | `(LONG REAL x) LONG REAL` | eligible | mathematical function (GNU word form) |
-| `string_to_int` | `(STRING s) INT` | eligible | conversion (GNU) |
-| `string_to_real` | `(STRING s) REAL` | eligible | conversion (GNU) |
+| `string_to_real` | `(STRING s, REF REAL r) BOOL` | eligible | conversion (GNU: the Report's string to L real; its REF is the caller's name) |
+| `string_to_long_real` | `(STRING s, REF LONG REAL r) BOOL` | eligible | conversion (GNU: the Report's string to L real; its REF is the caller's name) |
+| `string_to_long_long_real` | `(STRING s, REF LONG LONG REAL r) BOOL` | eligible | conversion (GNU: the Report's string to L real; its REF is the caller's name) |
 
 Routine names are matched by the compiler with spaces and underscores dropped, as the lexer folds them.
 
@@ -1760,4 +1761,4 @@ Routine names are matched by the compiler with spaces and underscores dropped, a
 | `CLEAR` | `(LONG LONG BITS a, INT n) LONG LONG BITS` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
 | `TEST` | `(LONG LONG BITS a, INT n) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
 
-1707 declarations: 1626 eligible, 81 ineligible.
+1708 declarations: 1627 eligible, 81 ineligible.

@@ -185,8 +185,6 @@ One to three lines each, what is open and where its details are. What has been d
 
 ### Transput
 
-- A defect of the compiled engines: the GNU prelude's `string to int` and `string to real` end with `F-implementation`
-  on the compiled engines, where the reference interpreter runs them (found beside the review of X204).
 - Formats: a picture a flush takes ahead calls its routines at the end of the call, not with the next value; a choice
   picture's own insertion and a format pattern's trailing insertion are staticized earlier than the Report does
   (`doc/transput.md`).

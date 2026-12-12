@@ -1,0 +1,14 @@
+REAL r := 0.0
+string_to_real ("+1.5^+2", r)
+r
+string_to_real ("+1x", r)
+r
+PROC (STRING, REF REAL) BOOL convert = string_to_real
+VOID (convert ("-.5^+1", r))
+r
+LONG REAL lr := LONG 0.0
+string_to_long_real ("-25^-1", lr)
+lr = - LONG 2.5
+LONG LONG REAL llr := LONG LONG 0.0
+string_to_long_long_real ("+1.25^+2", llr)
+llr = LONG LONG 125.0

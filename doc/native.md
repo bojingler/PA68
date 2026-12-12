@@ -2591,7 +2591,9 @@ and the programs of the test set that its table has the reference engine skip).
   the same programs: 165 are told, 15 belong to holes that no test enters.
 - Of those, eleven are names of the catalogue that no unit of the standard environment has as the body of a routine,
   so that no program can reach them; four are of the layer of GNU names: `string_to_int` and `string_to_real`, which
-  the reference interpreter alone has, the one alternative of `gets` and `getchar`, which no engine has, and `perror`,
+  the reference interpreter alone had (since X207 the GNU layer's `string_to_real` is prelude text over the hole
+  `text to real`, GNU Algol 68 has no `string_to_int`, and the two holes are names of the catalogue that no unit has
+  as a body), the one alternative of `gets` and `getchar`, which no engine has, and `perror`,
   which every engine has alike and no test asks yet (the roadmap); `tests/run/holes_reached.a68` and
   `holes_assert.a68` ask the sixteen alternatives that no test had entered and the twenty-six that the prelude's own
   elaboration enters and no test had read.

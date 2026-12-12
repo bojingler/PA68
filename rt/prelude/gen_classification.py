@@ -76,7 +76,7 @@ def base_name(name):
             if name.startswith(w): name = name[len(w):]
     return name
 ELIGIBLE_ROUTINES = {"sqrt", "exp", "ln", "log", "cos", "arccos", "sin", "arcsin", "tan", "arctan", "whole", "fixed", "float",
-                     "charinstring", "stringinstring", "bitspack", "bytespack", "complparts", "assert", "stringtoint", "stringtoreal", "nextrandom",
+                     "charinstring", "stringinstring", "bitspack", "bytespack", "complparts", "assert", "stringtoreal", "stringtolongreal", "stringtolonglongreal", "nextrandom",
                      "pa68vecsumreal", "pa68vecsumint", "pa68vecrealrows", "pa68vecrealscalar", "pa68vecrealmonadic", "pa68vecintrows",
                      "pa68vecintscalar", "pa68vecintmonadic", "pa68vecwiden", "pa68vecrealtoint", "pa68vecfindchar", "pa68vecfindlastchar",
                      "pa68veccountchar", "pa68vecready", "pa68vecofferreal", "pa68vecofferint", "pa68vecofferwiden", "pa68vecofferentier"}
@@ -85,7 +85,8 @@ GROUP = {"sqrt": "mathematical function (RR 10.2.3.12)", "exp": "mathematical fu
          "tan": "mathematical function", "arctan": "mathematical function", "whole": "conversion (RR 10.3.2.1)", "fixed": "conversion",
          "float": "conversion", "charinstring": "conversion (its REF INT is a private name)", "stringinstring": "conversion",
          "bitspack": "packing (RR 10.2.3.8)", "bytespack": "packing", "complparts": "complex parts", "assert": "failure only",
-         "stringtoint": "conversion (GNU)", "stringtoreal": "conversion (GNU)",
+         **{k: "conversion (GNU: the Report's string to L real; its REF is the caller's name)" for k in (
+             "stringtoreal", "stringtolongreal", "stringtolonglongreal")},
          "nextrandom": "the step of the generator (RR 10.2.3.12.k: its REF INT is the caller's name)",
          **{k: "the runtime's vector kernels (X170c: whole-row work of the library; a REF INT is the caller's private name)" for k in (
              "pa68vecsumreal", "pa68vecsumint", "pa68vecrealrows", "pa68vecrealscalar", "pa68vecrealmonadic", "pa68vecintrows",

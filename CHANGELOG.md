@@ -5,9 +5,21 @@ sentences, those of the days before a line, older work a line for a work package
 the message of its commit (`git show <hash>`; a subject begins with the slice's name, so `git log --grep='^X34:'`
 finds one), and what stays true is in `doc/` and `spec/`. What comes next is in `ROADMAP.md`.
 
+## 2026-12-12
+
+- **X207**: the GNU prelude declares what GNU Algol 68 declares: `string_to_real (s, r)`, `string_to_long_real` and
+  `string_to_long_long_real`, the Report's `string to L real` (RR 10.3.2.1.j) with its mode `(STRING, REF L REAL) BOOL`,
+  and no `string_to_int` (GNU Algol 68 has none). The old one-parameter forms failed with `F-implementation` on the
+  compiled engines and gave junk on the reference interpreter (signs ignored, a radix taken, an overflow wrapped); now
+  the routine is prelude text over the conversion every reader has (the hole `text to real`), one meaning on every
+  engine. The places are the Report's and GNU Algol 68's (`s[1]` the sign, `^` the times-ten character); the value is
+  correctly rounded from all the digits, the exponent is applied, and a character the Report's `char dig` does not
+  define makes the text no number, where GNU Algol 68's executables drop the exponent, read such a character as -1 and
+  round at every digit.
+
 ## 2026-12-11
 
-- **X203b**: an exhausted stack in a task is the task's failure (D115), where the runtime can unwind the task safely:
+- **X203b** `1061683`: an exhausted stack in a task is the task's failure (D115), where the runtime can unwind the task safely:
   the instruction in the program's compiled code (every native object and every C text of a program registers its
   code, no function moved), the pool's lock not held, no group begun and not joined; the last 16 KiB of a stack are
   the runtime's (a poll, an `AWAIT`, a group or a loop entered with less is the end, counted on the main thread from

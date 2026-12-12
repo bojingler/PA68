@@ -244,3 +244,25 @@ one for each ill-formed sequence, the well-formed bytes behind it kept.
 
 A file's size is not its length: a pipe, a named pipe, `/dev/stdin` as a pipe and the files of `/proc` tell 0 and
 have bytes. Read by the size where it is above 0, else in pieces until a piece is empty.
+
+The GNU prelude also has GNU Algol 68's `string_to_real (s, r)` (and `string_to_long_real`,
+`string_to_long_long_real`; there is no `string_to_int`): the Report's `string to L real`, which yields whether `r`
+was given the value. `s[1]` is the sign, `"+"` or anything else for minus; the digits follow, `^` is the times-ten
+character and the exponent behind it begins with its own sign. A digit is `0` to `9`, `a` to `f` (ten to fifteen) or a
+blank (zero); any other character makes the text no number. The value is correctly rounded, as `get` reads it.
+
+```algol68 program convert.a68 gnu
+BEGIN
+  REAL r := 0.0;
+  IF string_to_real ("+1.5^+2", r) THEN print ((fixed (r, 0, 1), new_line)) FI;
+  BOOL signed = string_to_real ("1.5", r);
+  print ((signed, " ", fixed (r, 0, 1), new_line));
+  BOOL lettered = string_to_real ("+1.5e2", r), crossed = string_to_real ("+1.5x", r);
+  print ((lettered, " ", crossed, " ", fixed (r, 0, 3), new_line))
+END
+```
+```output
+150.0
+T -.5
+T F 1.642
+```

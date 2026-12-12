@@ -1,0 +1,2 @@
+fail_gnu_string_to_int.a68:5:11: error E-ID-2: identifier stringtoint is not declared
+fail_gnu_string_to_int.a68:6:26: error E-MODE-122: call with 1 arguments of a routine with 2 parameters

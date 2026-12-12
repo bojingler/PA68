@@ -1,0 +1,106 @@
+COMMENT (X207) GNU Algol 68's string to real, string to long real and string to long long real: the Report's
+  string to L real (RR 10.3.2.1.j) as GNU Algol 68 gives it to programs, on every engine with one meaning.  s[1] is
+  the sign, the digits and points stand from s[2] to the times-ten character ^, the exponent behind it is the
+  Report's string to int; a digit is one the Report's char dig defines (0 to 9, a to f, a blank for zero), any
+  other character makes the text no number; the value is correctly rounded from all the digits.  The expected
+  lines were worked out apart from every engine (plan/scratch/x207/gen_tests.py, model.py), the places and the
+  letters from what GNU Algol 68's executables do (build/validation/x207/ga68_edges.txt). COMMENT
+BEGIN
+  PROC sign_of = (REAL x) STRING: (x /= 0.0 | "" |: ARG (-1.0 I x) < 0.0 | " -0" | " +0");
+  PROC show = (STRING label, STRING s) VOID:
+    BEGIN REAL r := -7.0; BOOL ok = string_to_real (s, r);
+          print ((label, " ", (ok | "T " | "F "), float (r, 25, 16, 3), sign_of (r), new_line))
+    END;
+  show ("[+1.5]", "+1.5");
+  show ("[-1.5]", "-1.5");
+  show ("[1.5]", "1.5");
+  show ("[ 1.5]", " 1.5");
+  show ("[.5]", ".5");
+  show ("[x1.5]", "x1.5");
+  show ("[+ 1.5]", "+ 1.5");
+  show ("[+1 5]", "+1 5");
+  show ("[+1.5 ]", "+1.5 ");
+  show ("[+]", "+");
+  show ("[-]", "-");
+  show ("[+.]", "+.");
+  show ("[-0]", "-0");
+  show ("[-0.0]", "-0.0");
+  show ("[+000.000]", "+000.000");
+  show ("[+.5]", "+.5");
+  show ("[+5.]", "+5.");
+  show ("[+1.2.3]", "+1.2.3");
+  show ("[+1..2]", "+1..2");
+  show ("[+0.0.5]", "+0.0.5");
+  show ("[+000123.4500]", "+000123.4500");
+  show ("[+1a]", "+1a");
+  show ("[+1f]", "+1f");
+  show ("[+1e2]", "+1e2");
+  show ("[+a]", "+a");
+  show ("[+ff]", "+ff");
+  show ("[+1A]", "+1A");
+  show ("[+1x5]", "+1x5");
+  show ("[+1-5]", "+1-5");
+  show ("[+1+5]", "+1+5");
+  show ("[+1,5]", "+1,5");
+  show ("[+1E+2]", "+1E+2");
+  show ("[+1.5^+2]", "+1.5^+2");
+  show ("[+1.5^-2]", "+1.5^-2");
+  show ("[+1.5^2]", "+1.5^2");
+  show ("[+1.5^12]", "+1.5^12");
+  show ("[+1.5^]", "+1.5^");
+  show ("[+1.5^+2x]", "+1.5^+2x");
+  show ("[+1.5^+1a]", "+1.5^+1a");
+  show ("[+12^.5]", "+12^.5");
+  show ("[-25^-1]", "-25^-1");
+  show ("[+1.5^+2^+1]", "+1.5^+2^+1");
+  show ("[+0.1]", "+0.1");
+  show ("[+0.3]", "+0.3");
+  show ("[-2.675]", "-2.675");
+  show ("[+9007199254740993]", "+9007199254740993");
+  show ("[+9007199254740995]", "+9007199254740995");
+  show ("[+9007199254740993.0000000000000001]", "+9007199254740993.0000000000000001");
+  show ("[+12345678901234567890]", "+12345678901234567890");
+  show ("[+1.00000000000000000001]", "+1.00000000000000000001");
+  show ("[exact 0.1]", "+0.1000000000000000055511151231257827021181583404541015625");
+  show ("[+1.7976931348623157^+308]", "+1.7976931348623157^+308");
+  show ("[+1.7976931348623159^+308]", "+1.7976931348623159^+308");
+  show ("[max real]", "+179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368");
+  show ("[max real and half a unit]", "+179769313486231580793728971405303415079934132710037826936173778980444968292764750946649017977587207096330286416692887910946555547851940402630657488671505820681908902000708383676273854845817711531764475730270069855571366959622842914819860834936475292719074168444365510704342711559699508093042880177904174497792");
+  show ("[just below that]", "+179769313486231580793728971405303415079934132710037826936173778980444968292764750946649017977587207096330286416692887910946555547851940402630657488671505820681908902000708383676273854845817711531764475730270069855571366959622842914819860834936475292719074168444365510704342711559699508093042880177904174497791");
+  show ("[+2.2250738585072014^-308]", "+2.2250738585072014^-308");
+  show ("[+4.9406564584124654^-324]", "+4.9406564584124654^-324");
+  show ("[+2.4703282292062327^-324]", "+2.4703282292062327^-324");
+  show ("[+2.4703282292062328^-324]", "+2.4703282292062328^-324");
+  show ("[+1^+400]", "+1^+400");
+  show ("[+1^-400]", "+1^-400");
+  show ("[-1^-400]", "-1^-400");
+  show ("[+0^+400]", "+0^+400");
+  show ("[+1^+9223372036854775807]", "+1^+9223372036854775807");
+  show ("[+1^-9223372036854775807]", "+1^-9223372036854775807");
+  show ("[+1^+9223372036854775808]", "+1^+9223372036854775808");
+  show ("[+1.25^-9223372036854775807]", "+1.25^-9223372036854775807");
+  show ("[1 and 308 zeros]", "+100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000");
+  show ("[1 and 309 zeros]", "+1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000");
+  # the sign is the element 1 of the row, whatever its lower bound: what stands before it is not read #
+  [0 : 4] CHAR z := "9+1.5"[@0]; show ("[9+1.5 from 0]", z);
+  [-1 : 4] CHAR w := "ab-2.5"[@-1]; show ("[ab-2.5 from -1]", w);
+  # as a value, in a future, in the bodies of a parallel loop #
+  PROC (STRING, REF REAL) BOOL convert = string_to_real;
+  REAL x := 0.0; BOOL ok = convert ("+2.5^+1", x); print ((ok, " ", fixed (x, 0, 2), new_line));
+  FUT REAL later = ASYNC (REAL y := 0.0; VOID (string_to_real ("-1.25^+1", y)); y);
+  print ((fixed (AWAIT later, 0, 3), new_line));
+  [] STRING texts = ("+1.5", "-2^+1", "+1x", "+.25");
+  [] REAL each = DPAR FOR i TO 4 DO REAL y := 9.0; VOID (string_to_real (texts[i], y)); y OD;
+  FOR i TO 4 DO print ((" ", fixed (each[i], 0, 2))) OD; print (new_line);
+  # LONG REAL and LONG LONG REAL, compared with denotations of their size #
+  LONG REAL lr := - LONG 7.0;
+  BOOL l1 = string_to_long_real ("+0.1", lr); print ((l1, lr = LONG 0.1, " "));
+  BOOL l2 = string_to_long_real ("-25^-1", lr); print ((l2, lr = - LONG 2.5, " "));
+  BOOL l3 = string_to_long_real ("+1.5^+2", lr); print ((l3, lr = LONG 150.0, " "));
+  BOOL l4 = string_to_long_real ("+1x", lr); print ((l4, lr = LONG 150.0, " "));
+  BOOL l5 = string_to_long_real ("+9007199254740993", lr); print ((l5, lr = LONG 9007199254740993.0, new_line));
+  LONG LONG REAL llr := - LONG LONG 7.0;
+  BOOL m1 = string_to_long_long_real ("+0.1", llr); print ((m1, llr = LONG LONG 0.1, " "));
+  BOOL m2 = string_to_long_long_real ("-3^+2", llr); print ((m2, llr = - LONG LONG 300.0, " "));
+  BOOL m3 = string_to_long_long_real ("+3^+2x", llr); print ((m3, llr = - LONG LONG 300.0, new_line))
+END

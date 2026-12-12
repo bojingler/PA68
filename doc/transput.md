@@ -231,6 +231,22 @@ of `LONG REAL`, whose texts go over its own range. Among the texts: the middle o
 out exactly (eleven thousand digits for two small `LONG REAL` values), a digit to either side of it, and a
 sixteenth of the gap to either side.
 
+The GNU layer (`rt/prelude/ga68compat.a68`) has what GNU Algol 68 gives a program of these routines (X207, its
+executables read as a black box): `string_to_real (s, r)`, `string_to_long_real` and `string_to_long_long_real`, the
+Report's `string to L real` (RR 10.3.2.1.j, which the Report hides from programs), yielding whether `r` was given a
+value, and no `string to int`. Its places are the Report's: `s[1]` is the sign (`"+"` makes the value positive, any
+other character negative; a text without an element 1 fails there with `F-bounds`, where GNU Algol 68's executables
+end with a bounds error), the digits and points stand from `s[2]` to the times-ten character, which GNU Algol 68 takes
+to be `^`, the first point of the whole text and the last digit place the decimal point, and behind `^` the exponent
+is the Report's `string to int` of the rest, its first character the sign. A digit is one `char dig` defines: `0` to
+`9`, `a` to `f` for ten to fifteen (so `e` is a digit there), a blank for zero. The value is that of the conversion
+above, correctly rounded from all the digits, and it is given where it does not round beyond the largest value of the
+size. GNU Algol 68's executables differ where the Report's text gives them no meaning: they drop the exponent, read a
+blank and a character `char dig` does not define as -1 (that routine leaves its result unassigned there), round at
+every digit, keep no more digits than `real width`, and yield TRUE with an infinity at the largest value; here such a
+character makes the text no number (FALSE, `r` as it was). `tests/run/gnu_string_to_real.a68` has the edges, worked
+out apart from the engines.
+
 ### What a conversion costs
 
 The digits of a real and the value of a text come from exact arithmetic on natural numbers of any size

@@ -1,0 +1,8 @@
+COMMENT (X207) GNU Algol 68's string to real reads the sign at the element 1 of its text: an empty text has
+  none, and the subscript fails (F-bounds) as it does in GNU Algol 68's executables. COMMENT
+BEGIN
+  REAL r := 1.0;
+  print (("before", new_line));
+  VOID (string_to_real ("", r));
+  print (("not reached", new_line))
+END
