@@ -301,7 +301,10 @@ compaction that renumbers the instructions. The drivers run `verify` over the re
 rewrites rest on the SSA property of values (an instruction defines its value once, the slot of the
 value holds its last elaboration) and keep the verifier's "earlier instruction" rule.
 `remap_operands` (in `IR`, with the shape table) applies a function to every operand of an instruction that
-names a value, by the operand shape of its operation; the native backend uses it for its use counts. The passes work on one
+names a value, by the operand shape of its operation; the native backend uses it for its use counts. A pure routine
+calls no routine it is given (D116), so the pure callers (the optimiser's `routine_code`, the native emitter's
+`emit_chunk`, `fresh_for_call`) take the same traversal from `operand_places` (the places, the list row as a name) and
+`operand_values_by` (the values, the list row through a pure reader) and do the work in a loop of their own (X205). The passes work on one
 routine at a time, on a copy of its code in local numbering with its own list row (`copy_instr_from`),
 and the unit is assembled from the codes in routine order. The map is a deterministic loop (`[] Code codes =
 DPAR FOR r TO nr DO routine_code (r) OD`) over a `PURE PROC` whose free dependencies are the unit's rows and the

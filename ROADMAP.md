@@ -114,9 +114,9 @@ One to three lines each, what is open and where its details are. What has been d
 
 - `AWAIT` of a future that was never assigned yields 0 (an empty row) on every engine, where a call of a routine never
   assigned is `F-undefined-value` (the Beta 1 review's finding 2): a slice of the runtime and the reference engine.
-- D116: a pure routine text may receive an unqualified routine, pass it on and yield it, but not call it (`E-EFF-4`, rule 3
-  of Foundation 6.2.1 through 5.3.4); not built: as a plain rule it refuses 46 calls in the compiler's own sources (pure
-  routines that call the routines they are given: `ir.a68`, `opt.a68`, `widenum.a68`, the native emitter).
+- In a deterministic body a call through a row or field variable of the body's own (`rs[1]` of `[2] PROC INT rs`
+  deprocedured, `g OF h` of a structure variable) is taken, where the same call through a row identity (`[] PROC INT rs =
+  (...)`) is `E-EFF-4`: the two should agree, and either is safe (nothing the body did not make can be in the variable).
 - `PAR` takes a single unit or a series in its parentheses without a word (`PAR (a; b)`); the Report's parallel clause is
   a collateral clause of two units or more (RR 3.3.1). `DPAR` is refused so since X204 (`E-SYN-57`).
 - One refusal said twice: a cast of an ineligible routine (`PROC REAL (random)`) inside a body draws X204's message

@@ -1,0 +1,7 @@
+COMMENT fail_pure_behind - (X205's repairs after its review) behind an error of an earlier pass the rule of D116 says
+  nothing: a pure routine text that calls the routine it received beside an identifier that is not declared draws the
+  identification error alone COMMENT
+BEGIN
+  PURE PROC p = (PROC (INT) INT f, INT x) INT: (PROC (INT) INT h = nosuch; f (x) + h (x));
+  print ((p ((INT y) INT: y, 1), newline))
+END

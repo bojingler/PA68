@@ -29,7 +29,7 @@ DEF
 
   COMMENT ---- the copy of an instruction into another row (X9): value operands through g, its lists copied from src into the
          destination through push (which yields the index of the entry it appended), the labels of a brcase through labg ---- COMMENT
-  PURE PROC copy_instr_from = (Instr ck0, PROC (INT) INT g, PROC (INT) INT labg, PROC (INT) INT src, PROC (INT) INT push) Instr:
+  PROC copy_instr_from = (Instr ck0, PROC (INT) INT g, PROC (INT) INT labg, PROC (INT) INT src, PROC (INT) INT push) Instr:   # (X205: no pure routine: D116) #
     BEGIN Instr ck := ck0; INT cop = op OF ck; INT sh = shape_of (cop);
           PROC copy_list = (INT f, INT n) INT:
             BEGIN INT nf := 0; FOR q FROM f TO f + n - 1 DO INT k = push ((src (q) /= 0 | g (src (q)) | 0)); (nf = 0 | nf := k) OD; nf END;
@@ -50,6 +50,24 @@ DEF
           # a PAR clause lists routines, not instructions: the list moves with the code, its entries unchanged (a stale
             index into the old extra row called the wrong routines, mcts null05 under --opt, 2026-11-08) #
           IF cop = io_par THEN INT nf := 0; FOR q FROM a OF ck TO a OF ck + b OF ck - 1 DO INT k = push (src (q)); (nf = 0 | nf := k) OD; a OF ck := nf FI;
+          ck
+    END;
+  COMMENT (X205, D116) the copy of an instruction for a pure caller (routine_code): its lists copied as they are from the
+    source (read through src) to the end of the caller's row dest (nd entries used, cap its capacity), the operands left
+    as they are: the caller maps them in a loop of its own (IR's operand_places), as copy_instr_from does through g.  The
+    labels of a brcase and the routines of a par are copied as they are, the lists in copy_instr_from's order COMMENT
+  PURE PROC copy_lists_by = (Instr ck0, PURE PROC (INT) INT src, REF REF [] INT dest, REF INT nd, REF INT cap) Instr:
+    BEGIN Instr ck := ck0; INT cop = op OF ck; INT sh = shape_of (cop);
+          PROC push = (INT v) INT:
+            BEGIN IF nd >= cap THEN cap := 2 * cap + 8; REF [] INT bigger = HEAP [1 : cap] INT; FOR q TO nd DO bigger[q] := dest[q] OD; dest := bigger FI;
+                  dest[nd +:= 1] := v; nd
+            END;
+          PROC copy_list = (INT f, INT n) INT: BEGIN INT nf := 0; FOR q FROM f TO f + n - 1 DO INT k = push (src (q)); (nf = 0 | nf := k) OD; nf END;
+          IF sh = sh_list_ab THEN a OF ck := copy_list (a OF ck, b OF ck)
+          ELIF sh = sh_a_list_bc OR sh = sh_list_bc OR sh = sh_slice THEN b OF ck := copy_list (b OF ck, c OF ck)
+          FI;
+          IF cop = io_brcase THEN b OF ck := copy_list (b OF ck, c OF ck) FI;
+          IF cop = io_par THEN a OF ck := copy_list (a OF ck, b OF ck) FI;
           ck
     END;
   PURE PROC same_label = (INT l) INT: l;
@@ -705,6 +723,7 @@ DEF
               p
         END;
       [] INT uext = BEGIN [1 : nx + 1] INT e; FOR q TO nx DO e[q] := (extra OF u)[q] OD; e[nx + 1] := 0; e END;
+      PURE PROC uext_at = (INT q) INT: uext[q];   # (X205) the reader routine_code copies the lists through #
       # ---- the mode facts the passes ask: the canonical index and the kind of every mode, as rows ---- #
       INT nm = nm OF t;
       [] INT canon_of = BEGIN [0 : nm] INT c; c[0] := 0; FOR m TO nm DO c[m] := canonical (t, m) OD; c END;
@@ -770,13 +789,16 @@ DEF
               INT c_forwarded := 0, c_deleted := 0, c_split := 0, c_elided := 0;   # the account #
               PROC kind = (INT m) INT: (m < 1 OR m > nm | mk_error | kind_of[m]);
               INT lcap := 64 + 4 * n; INT lnx := 0; REF [] INT lext := HEAP [1 : lcap] INT;
-              PROC lpush = (INT v) INT:
-                BEGIN IF lnx = lcap THEN lcap := 2 * lcap; REF [] INT bigger = HEAP [1 : lcap] INT; FOR q TO lnx DO bigger[q] := lext[q] OD; lext := bigger FI;
-                      lext[lnx +:= 1] := v; lnx
-                END;
               PROC rebase = (INT v) INT: (v >= glo AND v < glo + n | v - glo + 1 | v);
+              # (X205, D116) f applied to every operand of in that names a value, in place: what remap_operands does, through
+                the pure walker and in a loop of this routine's own (a routine of a pure text, given its own texts) #
+              REF [] INT places := HEAP [1 : 16] INT; INT places_cap := 16;
+              PROC remap_with = (REF Instr in, REF [] INT x, PROC (INT) INT f) VOID:
+                BEGIN INT np = operand_places (in, x, places, places_cap);
+                      FOR j TO np DO INT p = places[j]; put_operand (in, x, p, f (operand_at (in, x, p))) OD
+                END;
               REF [] Instr ins = HEAP [1 : (n > 0 | n | 1)] Instr;
-              FOR k TO n DO ins[k] := copy_instr_from (uins[glo + k - 1], rebase, same_label, (INT q) INT: uext[q], lpush) OD;
+              FOR k TO n DO ins[k] := copy_lists_by (uins[glo + k - 1], uext_at, lext, lnx, lcap); remap_with (ins[k], lext, rebase) OD;
               REF [] INT ext = lext;   # no pass appends a list: the row stays where it is #
               PROC nop_at = (INT i) VOID: ins[i] := (io_nop, 0, 0, 0, 0, node OF ins[i]);
               PROC same_mode = (INT i, INT v) BOOL:   # the values of i and v have equivalent modes #
@@ -824,7 +846,7 @@ DEF
                     FOR i FROM lo TO hi DO uses[i] := last[i] := 0 OD;
                     FOR i FROM lo TO hi DO
                       INT at = i;
-                      IF op OF ins[i] /= io_nop THEN remap_operands (ins[i], ext, (INT v) INT: BEGIN IF v >= lo AND v <= hi THEN uses[v] +:= 1; last[v] := at FI; v END) FI
+                      IF op OF ins[i] /= io_nop THEN remap_with (ins[i], ext, (INT v) INT: BEGIN IF v >= lo AND v <= hi THEN uses[v] +:= 1; last[v] := at FI; v END) FI
                     OD;
                     PROC pure_at = (INT k) BOOL:
                       BEGIN INT op = op OF ins[k];
@@ -997,7 +1019,7 @@ DEF
                   FI
                 OD
               OD;
-              FOR i FROM lo TO hi DO IF op OF ins[i] /= io_nop THEN remap_operands (ins[i], ext, final) FI OD;
+              FOR i FROM lo TO hi DO IF op OF ins[i] /= io_nop THEN remap_with (ins[i], ext, final) FI OD;
 
               # -- (X202's repair) a field selected from a display of a structure is the display's value of that field, and a
                    branch on a constant truth value is a branch or none: what a call of a module on the stack leaves where the
@@ -1019,7 +1041,7 @@ DEF
                   FI
                 FI
               OD;
-              FOR i FROM lo TO hi DO IF op OF ins[i] /= io_nop THEN remap_operands (ins[i], ext, final) FI OD;
+              FOR i FROM lo TO hi DO IF op OF ins[i] /= io_nop THEN remap_with (ins[i], ext, final) FI OD;
 
               # -- unused pure values, to a fixpoint -- #
               REF [] BOOL used = HEAP [lo : hi] BOOL;
@@ -1044,7 +1066,7 @@ DEF
                 FOR s TO ns + 1 DO loaded_here[s] := FALSE OD;
                 FOR i FROM lo TO hi DO
                   Instr in = ins[i]; INT op = op OF in;
-                  IF op /= io_nop AND op /= io_void THEN remap_operands (ins[i], ext, mark) FI;
+                  IF op /= io_nop AND op /= io_void THEN remap_with (ins[i], ext, mark) FI;
                   IF op = io_ld THEN IF a OF in = 0 AND b OF in >= 1 AND b OF in <= ns THEN loaded_here[b OF in] := TRUE FI FI
                 OD;
                 FOR i FROM lo TO hi DO IF op OF ins[i] = io_st THEN IF dead_store (i) THEN nop_at (i); again := TRUE; c_deleted +:= 1 FI FI OD;
@@ -1065,7 +1087,7 @@ DEF
               nmap[n + 1] := 0;
               PROC renumber = (INT v) INT: (v >= 1 AND v <= n | nmap[v] | v);
               REF [] Instr out = HEAP [1 : (nn > 0 | nn | 1)] Instr;
-              FOR i TO n DO IF nmap[i] /= 0 THEN remap_operands (ins[i], ext, renumber); out[nmap[i]] := ins[i] FI OD;
+              FOR i TO n DO IF nmap[i] /= 0 THEN remap_with (ins[i], ext, renumber); out[nmap[i]] := ins[i] FI OD;
               (out, lext[1 : lnx], nn, lnx, ns, c_forwarded, c_deleted, c_split, c_elided)
         END;
 

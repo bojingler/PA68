@@ -1,0 +1,13 @@
+COMMENT body_routine_vars - (X205's repairs after its review) a deterministic body calls a routine variable of its own as it
+  did before X205: an element of a row variable deprocedured in the body of a DPAR FOR, a field of a structure variable
+  there, an element of a row variable in an ASYNC body.  Nothing the body did not make can be in such a variable (E-CAP-1).
+  In a pure routine text the same call is refused (D116, its reading in X205: tests/run/fail_pure_calls.a68).
+  Must print 1 2 3 2 4 6 7 COMMENT
+BEGIN
+  MODE Holder = STRUCT (PROC INT g, INT n);
+  [] INT r = DPAR FOR i TO 3 DO [2] PROC INT rs; rs[1] := INT: i; rs[2] := INT: 2 * i; rs[1] OD;
+  [] INT s = DPAR FOR i TO 3 DO Holder h; g OF h := INT: 2 * i; n OF h := 0; g OF h OD;
+  FUT INT f = ASYNC ([1] PROC INT rs; rs[1] := INT: 7; rs[1]);
+  print ((whole (r[1], 0), " ", whole (r[2], 0), " ", whole (r[3], 0), " ", whole (s[1], 0), " ", whole (s[2], 0), " ",
+          whole (s[3], 0), " ", whole (AWAIT f, 0), newline))
+END

@@ -21,3 +21,5 @@ fail_standard_values.a68:34:62: error E-EFF-4: random (shared read / write), whi
 fail_standard_values.a68:36:60: error E-EFF-2: the transput routine newline applied as a value inside DPAR FOR: a call through the value would be transput there
 fail_standard_values.a68:37:59: error E-EFF-4: puts (transput), which is not in the deterministic primitive set, applied as a value inside DPAR FOR: a call through the value would not be checked
 fail_standard_values.a68:39:48: error E-CAP-3: jump to label stop declared outside DPAR FOR
+fail_standard_values.a68:9:39: error E-EFF-4: call of f, a routine of mode PROC REAL that is no PURE PROC, inside a pure routine text: the pure routine text received it, and a pure routine may receive such a routine, pass it on and yield it, but not call it (Foundation 6.2.1 item 5)
+fail_standard_values.a68:25:48: error E-EFF-4: call of the routine v refers to, a routine of mode PROC REAL that is no PURE PROC, inside a pure routine text: it is reached through a name, and a name may refer to any routine assigned to it (Foundation 6.2.1 item 5)

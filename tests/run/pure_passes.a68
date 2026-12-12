@@ -1,0 +1,68 @@
+COMMENT pure_passes - (X205, D116 and its reading in X205) what stays legal: a pure routine passes a routine it receives on
+  (to a pure routine; to a routine of its own that only yields it, also under a second name, or that hands it to a pure
+  routine; to a pure routine of its own) and yields it (directly, through a choice, in a
+  structure); it calls a PURE PROC parameter; a routine of its own calls its parameters where the text gives them texts
+  of its own, its own routines, a routine of its own handed on, sqrt, a pure routine; an identity whose source is clean
+  is called (sqrt, a text, a routine of its own).  The results are called by the user task and in the body of a DPAR FOR.
+  (The repairs after the review of X205.)  A clause whose yields are all routines of the text's own is clean: a choice, a
+  cast, parentheses, a case clause, a choice handed to a routine of its own; a routine of its own declared with its text
+  in parentheses; the yield of a routine of its own that yields routines of its own, also through a recursion; a value of
+  a PURE mode wherever it comes from (a variable, a field of a structure it receives); a routine of its own declared in
+  parentheses that only yields its parameter is given the received routine; a routine of the text's own that is a jump.
+  Must print 15 7 9 42 3 19 4 2 4 6, then 9 8 9 9 18 16 9 3 9 8 4 7 10 9 2 1 COMMENT
+BEGIN
+  PURE PROC keep = (PROC (INT) INT f) PROC (INT) INT: f;
+  PURE PROC hand = (PROC (INT) INT f) PROC (INT) INT: keep (f);
+  PURE PROC pick = (BOOL b, PROC (INT) INT f, PROC (INT) INT g) PROC (INT) INT: (b | f | g);
+  MODE Box = STRUCT (PROC (INT) INT f, INT n);
+  PURE PROC boxed = (PROC (INT) INT f) Box: (f, 2);
+  PURE PROC only_yields = (PROC (INT) INT f) PROC (INT) INT: (PROC id = (PROC (INT) INT g) PROC (INT) INT: g; id (f));
+  PURE PROC only_yields_named = (PROC (INT) INT f) PROC (INT) INT:
+    (PROC id = (PROC (INT) INT g) PROC (INT) INT: g; PROC (PROC (INT) INT) PROC (INT) INT idn = id; idn (f));
+  PURE PROC pure_inner = (PROC (INT) INT f) PROC (INT) INT: (PURE PROC q = (PROC (INT) INT g) PROC (INT) INT: g; q (f));
+  PURE PROC apply = (PURE PROC (INT) INT f, INT x) INT: f (x);
+  PURE PROC ignore = (PROC (INT) INT g) INT: 7;
+  PURE PROC via_pure = (PROC (INT) INT f, PURE PROC (PROC (INT) INT) INT k) INT: (PROC hand = (PROC (INT) INT g) INT: k (g); hand (f));
+  PURE PROC inc = (INT y) INT: y + 1;
+  PURE PROC twice = (INT x) INT:
+    (PROC ap = (PROC (INT) INT g, INT y) INT: g (g (y));
+     PROC dbl = (INT z) INT: 2 * z;
+     PROC handed = (PROC (INT) INT g, INT y) INT: ap (g, y);
+     PROC (INT) INT tripler = (INT z) INT: 3 * z;
+     ap (dbl, x) + ap ((INT z) INT: z + 1, x) + handed (tripler, x) + ap (inc, x) - ap (dbl, x) - ap ((INT z) INT: z + 1, x) - handed (tripler, x));
+  PURE PROC root = (REAL x) REAL: (PROC (REAL) REAL f = sqrt; f (x));
+  PURE PROC chosen = (BOOL c, INT x) INT:
+    (PROC sq = (INT y) INT: y * y; PROC cu = (INT y) INT: y * y * y; PROC (INT) INT h = (c | sq | cu); h (x));
+  PURE PROC cast_clean = (INT x) INT: (PROC sq = (INT y) INT: y * y; PROC (INT) INT h = PROC (INT) INT (sq); h (x));
+  PURE PROC closed_clean = (INT x) INT: (PROC sq = (INT y) INT: y * y; PROC (INT) INT h = (sq); h (x));
+  PURE PROC choice_handed = (BOOL c, INT x) INT:
+    (PROC sq = (INT y) INT: y * y; PROC cu = (INT y) INT: y * y * y;
+     PROC twice = (PROC (INT) INT g, INT y) INT: g (y) + g (y);
+     twice ((c | sq | cu), x));
+  PURE PROC case_clean = (INT k, INT x) INT:
+    (PROC sq = (INT y) INT: y * y; PROC cu = (INT y) INT: y * y * y; PROC id = (INT y) INT: y;
+     PROC (INT) INT h = CASE k IN sq, cu OUT id ESAC; h (x));
+  PURE PROC paren_text = (INT x) INT: (PROC (PROC (INT) INT) INT ap = ((PROC (INT) INT g) INT: g (x)); ap ((INT y) INT: y));
+  PURE PROC pick_named = (BOOL c, INT x) INT:
+    (PROC sq = (INT y) INT: y * y; PROC cu = (INT y) INT: y * y * y;
+     PROC pick = (BOOL k) PROC (INT) INT: (k | sq | cu); PROC (INT) INT h = pick (c); h (x));
+  PURE PROC pure_variable = (INT x) INT: (PURE PROC (INT) INT v := (INT y) INT: y + 1; PROC ap = (PROC (INT) INT g) INT: g (x); ap (v));
+  MODE Act = STRUCT (PURE PROC (INT) INT f, INT n);
+  PURE PROC pure_field = (Act o) INT: (PROC ap = (PROC (INT) INT g, INT y) INT: g (y); ap (f OF o, n OF o));
+  PURE PROC paren_yields = (PROC (INT) INT f) PROC (INT) INT:
+    (PROC (PROC (INT) INT) PROC (INT) INT id = ((PROC (INT) INT g) PROC (INT) INT: g); id (f));
+  PURE PROC recursive_pick = (INT x) INT:
+    (PROC sq = (INT y) INT: y * y; PROC rec = (INT k) PROC (INT) INT: (k <= 0 | sq | rec (k - 1)); PROC (INT) INT h = rec (3); h (x));
+  PURE PROC jumps = (INT x) INT: (PROC VOID out = GOTO done; IF x > 0 THEN out FI; 1 EXIT done: 2);
+  PROC (INT) INT r = hand ((INT y) INT: y * 3);
+  Box bx = boxed ((INT y) INT: y + 5);
+  [] INT v = DPAR FOR i TO 3 DO PROC (INT) INT f = keep ((INT y) INT: y + i); f (i) OD;
+  print ((whole (r (5), 0), " ", whole ((f OF bx) (n OF bx), 0), " ", whole (pick (FALSE, r, (INT y) INT: y + 7) (2), 0), " ",
+          whole (only_yields ((INT y) INT: 10 * y) (4) + only_yields_named ((INT y) INT: y) (1) + pure_inner ((INT y) INT: y) (1), 0), " ", whole (ROUND root (9.0), 0), " ", whole (apply (inc, 11) + via_pure ((INT y) INT: y, ignore), 0), " ",
+          whole (twice (2), 0), " ", whole (v[1], 0), " ", whole (v[2], 0), " ", whole (v[3], 0), newline));
+  print ((whole (chosen (TRUE, 3), 0), " ", whole (chosen (FALSE, 2), 0), " ", whole (cast_clean (3), 0), " ", whole (closed_clean (3), 0), " ",
+          whole (choice_handed (TRUE, 3), 0), " ", whole (choice_handed (FALSE, 2), 0), " ", whole (case_clean (1, 3), 0), " ",
+          whole (paren_text (3), 0), " ", whole (pick_named (TRUE, 3), 0), " ", whole (pick_named (FALSE, 2), 0), " ",
+          whole (pure_variable (3), 0), " ", whole (pure_field ((inc, 6)), 0), " ", whole (paren_yields ((INT y) INT: 5 * y) (2), 0), " ",
+          whole (recursive_pick (3), 0), " ", whole (jumps (1), 0), " ", whole (jumps (0), 0), newline))
+END

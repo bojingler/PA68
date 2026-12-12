@@ -1,0 +1,16 @@
+COMMENT operand_bases - (X205) the second operand of an instruction read through a base register: an assignation whose
+  source is a field of an element of a row given as a value (the native emitter's visit of the operands names the base
+  of every operand that needs one, field b included: a planted defect that passed over b loaded no base for the second
+  assignation and the program faulted), two rows reached through names in one formula, a field of a row element
+  compared and assigned COMMENT
+BEGIN
+  MODE Node = STRUCT (INT kind, INT first, INT sym, INT next);
+  PROC pick = ([] Node nodes) INT: BEGIN INT a := 0, b := 0; a := sym OF nodes[2]; b := sym OF nodes[4]; a * 100 + b END;
+  PROC pick_back = ([] Node nodes) INT: BEGIN INT a := 0, b := 0; b := sym OF nodes[4]; a := sym OF nodes[2]; a * 100 + b END;
+  PROC top = ([] Node nodes) INT:
+    BEGIN INT top_sym := 0; FOR q TO UPB nodes DO IF sym OF nodes[q] > top_sym THEN top_sym := sym OF nodes[q] FI OD; top_sym END;
+  PROC dot = (REF [] INT a, REF [] INT b) INT: BEGIN INT s := 0; FOR i FROM LWB a TO UPB a DO s +:= a[i] * b[i] OD; s END;
+  [1 : 5] Node ns := ((1, 2, 3, 4), (1, 2, 9, 4), (1, 2, 7, 4), (1, 2, 12, 4), (1, 2, 5, 4));
+  REF [] INT u = HEAP [1 : 4] INT := (1, 2, 3, 4), v = HEAP [1 : 4] INT := (10, 20, 30, 40);
+  print ((whole (pick (ns), 0), " ", whole (pick_back (ns), 0), " ", whole (top (ns), 0), " ", whole (dot (u, v), 0), newline))
+END

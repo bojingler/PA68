@@ -161,8 +161,9 @@ DEF
   PUB PURE PROC applied_early_text = (STRING name, INT kind) STRING:   # (kind: 1 an identifier, 2 an operator, 3 a module, 4 a mode) #
     "the " + (kind = 2 | "operator " |: kind = 3 | "module " |: kind = 4 | "mode " | "identifier ") + name + " is applied before its declaration is elaborated";
 
-  # f applied to every operand of the instruction that names a value (0 never does); extra entries in place #
-  PUB PURE PROC remap_operands = (REF Instr in, REF [] INT ext, PROC (INT) INT f) VOID:
+  # f applied to every operand of the instruction that names a value (0 never does); extra entries in place.  (X205) No
+    pure routine: it calls the routine it is given (D116); a pure caller uses operand_places below #
+  PUB PROC remap_operands = (REF Instr in, REF [] INT ext, PROC (INT) INT f) VOID:
     BEGIN PROC fa = VOID: IF a OF in /= 0 THEN a OF in := f (a OF in) FI;
           PROC fb = VOID: IF b OF in /= 0 THEN b OF in := f (b OF in) FI;
           PROC fc = VOID: IF c OF in /= 0 THEN c OF in := f (c OF in) FI;
@@ -180,8 +181,9 @@ DEF
           ESAC
     END;
 
-  # the operands of an instruction that name values, visited (not changed): the native backend's use counts over a value row #
-  PUB PURE PROC visit_operands = (Instr in, PROC (INT) INT ext, PROC (INT) INT f) VOID:
+  # the operands of an instruction that name values, visited (not changed): the native backend's use counts over a value row.
+    (X205) No pure routine, as remap_operands; a pure caller uses operand_values_by below #
+  PUB PROC visit_operands = (Instr in, PROC (INT) INT ext, PROC (INT) INT f) VOID:
     BEGIN PROC fa = VOID: IF a OF in /= 0 THEN VOID (f (a OF in)) FI;
           PROC fb = VOID: IF b OF in /= 0 THEN VOID (f (b OF in)) FI;
           PROC fc = VOID: IF c OF in /= 0 THEN VOID (f (c OF in)) FI;
@@ -195,6 +197,58 @@ DEF
             fa, (fa; fb; fc), fb
           ESAC
     END;
+  COMMENT (X205, D116) the operands of an instruction that name values, for a pure caller.  A pure routine calls no routine
+    it is given (Foundation 6.2.1 item 5, D116): remap_operands and visit_operands call theirs and are no pure routines.
+    These yield what those hand to their routine, and the caller does its work in a loop of its own.  The traversal is
+    theirs (the shape table; entries that are 0 are passed over).  A place is -1, -2, -3 for the fields a, b, c and q > 0
+    for the entry q of the extra row.  The buffer is the caller's, given with its capacity and doubled here when full COMMENT
+  PURE PROC operand_note = (REF REF [] INT buf, REF INT cap, INT n, INT x) INT:   # x put at n + 1; yields the new count #
+    BEGIN IF n >= cap THEN
+            INT c = 2 * cap + 8; REF [] INT bigger = HEAP [1 : c] INT; FOR q TO n DO bigger[q] := buf[q] OD; buf := bigger; cap := c
+          FI;
+          buf[n + 1] := x; n + 1
+    END;
+  # the places of the operands that name values, the extra row given as a name (to be read and written in place) #
+  PUB PURE PROC operand_places = (Instr in, REF [] INT ext, REF REF [] INT buf, REF INT cap) INT:
+    BEGIN INT n := 0;
+          PROC note_field = (INT v, INT place) VOID: IF v /= 0 THEN n := operand_note (buf, cap, n, place) FI;
+          PROC fl = (INT first, INT k) VOID:
+            FOR q FROM first TO first + k - 1 DO IF q >= LWB ext AND q <= UPB ext THEN IF ext[q] /= 0 THEN n := operand_note (buf, cap, n, q) FI FI OD;
+          PROC indexers = VOID:   # 1 value, or 2 or 3 lower upper at (0 = omitted) #
+            BEGIN INT q := b OF in; INT stop = b OF in + c OF in;
+                  WHILE q < stop DO IF ext[q] = 1 THEN fl (q + 1, 1); q +:= 2 ELSE fl (q + 1, 3); q +:= 4 FI OD
+            END;
+          PROC fa = VOID: note_field (a OF in, -1);
+          PROC fb = VOID: note_field (b OF in, -2);
+          PROC fc = VOID: note_field (c OF in, -3);
+          CASE shape_of (op OF in) + 1 IN
+            SKIP, fa, fc, (fa; fb), fl (a OF in, b OF in), (fa; fl (b OF in, c OF in)), fl (b OF in, c OF in), (fa; indexers), (fa; fb), (fa; fb; fc),
+            fa, (fa; fb; fc), fb
+          ESAC;
+          n
+    END;
+  # the values of the operands that name values, the extra row read through a pure reader #
+  PUB PURE PROC operand_values_by = (Instr in, PURE PROC (INT) INT ext, REF REF [] INT buf, REF INT cap) INT:
+    BEGIN INT n := 0;
+          PROC note_value = (INT v) VOID: IF v /= 0 THEN n := operand_note (buf, cap, n, v) FI;
+          PROC fl = (INT first, INT k) VOID: FOR q FROM first TO first + k - 1 DO note_value (ext (q)) OD;
+          PROC indexers = VOID:
+            BEGIN INT q := b OF in; INT stop = b OF in + c OF in;
+                  WHILE q < stop DO IF ext (q) = 1 THEN fl (q + 1, 1); q +:= 2 ELSE fl (q + 1, 3); q +:= 4 FI OD
+            END;
+          PROC fa = VOID: note_value (a OF in);
+          PROC fb = VOID: note_value (b OF in);
+          PROC fc = VOID: note_value (c OF in);
+          CASE shape_of (op OF in) + 1 IN
+            SKIP, fa, fc, (fa; fb), fl (a OF in, b OF in), (fa; fl (b OF in, c OF in)), fl (b OF in, c OF in), (fa; indexers), (fa; fb), (fa; fb; fc),
+            fa, (fa; fb; fc), fb
+          ESAC;
+          n
+    END;
+  PUB PURE PROC operand_at = (Instr in, REF [] INT ext, INT place) INT:
+    (place > 0 | ext[place] |: place = -1 | a OF in |: place = -2 | b OF in | c OF in);
+  PUB PURE PROC put_operand = (REF Instr in, REF [] INT ext, INT place, INT v) VOID:
+    IF place > 0 THEN ext[place] := v ELIF place = -1 THEN a OF in := v ELIF place = -2 THEN b OF in := v ELSE c OF in := v FI;
   COMMENT (X153, D83) a row value v handed to a C function is a copy unless it is fresh for the call: made for the argument
     and held by nothing else.  Fresh is a dereferencing that copies (deref with b = 0: the snapshot of what a name
     refers to; with b = 1 the row is lent, X82) or a row display, taken by nothing in its routine (lo .. hi) but this
@@ -204,18 +258,21 @@ DEF
     slot holds, a trim, a rowing, a routine's yield): such a value may be read again behind the call (F1), and the
     optimiser may have put a variable's value in a slot (F2).  Both emitters ask it on the code the optimiser has left
     (a pure text: the emitters' are) COMMENT
-  PURE PROC label_between = (PROC (INT) Instr instr_at, INT v, INT call) BOOL:   # whether a way back to the call may pass v by #
+  PURE PROC label_between = (PURE PROC (INT) Instr instr_at, INT v, INT call) BOOL:   # whether a way back to the call may pass v by #
     BEGIN BOOL crossed := FALSE;
           FOR i FROM v + 1 TO call - 1 WHILE NOT crossed DO crossed := op OF instr_at (i) = io_label OD;
           crossed
     END;
-  PUB PURE PROC fresh_for_call = (PROC (INT) Instr instr_at, PROC (INT) INT extra_at, INT lo, INT hi, INT call, INT v) BOOL:
+  PUB PURE PROC fresh_for_call = (PURE PROC (INT) Instr instr_at, PURE PROC (INT) INT extra_at, INT lo, INT hi, INT call, INT v) BOOL:
     IF v < lo OR v > hi THEN FALSE
     ELSE Instr iv = instr_at (v); INT op = op OF iv;
          IF NOT ((op = io_deref | b OF iv = 0 | FALSE) OR op = io_display) THEN FALSE
          ELIF label_between (instr_at, v, call) THEN FALSE   # (X153, the second review: a value made before a loop) #
-         ELSE INT uses := 0;
-              FOR i FROM lo TO hi DO visit_operands (instr_at (i), extra_at, (INT x) INT: BEGIN (x = v | uses +:= 1); x END) OD;
+         ELSE INT uses := 0; REF [] INT vals := HEAP [1 : 16] INT; INT cap := 16;
+              FOR i FROM lo TO hi DO
+                INT nv = operand_values_by (instr_at (i), extra_at, vals, cap);
+                FOR j TO nv DO (vals[j] = v | uses +:= 1) OD
+              OD;
               uses = 1
          FI
     FI;

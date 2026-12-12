@@ -189,14 +189,18 @@ DEF
     END;
 
   { ---- words: bit operations on the limbs, shifts, elements (bit 1 is the most significant of 128) ---- }
-  PURE PROC limb_op = (Wide a, b, PROC (BITS, BITS) BITS op) Wide:
+  { (X205) the operation by a code, 1 and, 2 or, 3 exclusive or: a pure routine calls no routine it is given (D116) }
+  PURE PROC limb_op = (Wide a, b, INT how) Wide:
     BEGIN [] LONG INT la = limbs_of (a), lb = limbs_of (b); Limbs r;
-          FOR k TO wide_limbs DO r[k] := LENG ABS op (BIN SHORTEN la[k], BIN SHORTEN lb[k]) OD;
+          FOR k TO wide_limbs DO
+            BITS x = BIN SHORTEN la[k], y = BIN SHORTEN lb[k];
+            r[k] := LENG ABS (how = 1 | x AND y |: how = 2 | x OR y | (x OR y) AND NOT (x AND y))
+          OD;
           wide_of_limbs (r)
     END;
-  PUB PURE PROC wide_and = (Wide a, b) Wide: limb_op (a, b, (BITS x, y) BITS: x AND y);
-  PUB PURE PROC wide_or = (Wide a, b) Wide: limb_op (a, b, (BITS x, y) BITS: x OR y);
-  PUB PURE PROC wide_xor = (Wide a, b) Wide: limb_op (a, b, (BITS x, y) BITS: (x OR y) AND NOT (x AND y));
+  PUB PURE PROC wide_and = (Wide a, b) Wide: limb_op (a, b, 1);
+  PUB PURE PROC wide_or = (Wide a, b) Wide: limb_op (a, b, 2);
+  PUB PURE PROC wide_xor = (Wide a, b) Wide: limb_op (a, b, 3);
   PUB PURE PROC wide_elem = (INT i, Wide w) BOOL:   { 1 <= i <= 128 from the most significant bit }
     BEGIN [] LONG INT lw = limbs_of (w); INT pos = wide_bits - i;   { 0 = least significant }
           INT k = pos OVER limb_bits + 1, b = pos MOD limb_bits;

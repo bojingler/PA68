@@ -15,6 +15,8 @@ DEF
   PUB PROC generate_c = (Program p, ModeTable t, IrUnit u, BOOL runtime_unit, CheckSet checks) HELDTEXT:
   BEGIN
     [] Instr instrs = instrs OF u; [] Routine routines = routines OF u; [] INT extra = extra OF u;
+    PURE PROC instr_at_c = (INT k) Instr: instrs[k];   # (X205) the pure readers fresh_for_call is given, made once #
+    PURE PROC extra_at_c = (INT q) INT: extra[q];
     [] Node nodes = nodes OF p; [] TOKEN toks = tokens OF p; [] STRING symbols = symbols OF p; [] Unit units = units OF p;
     REF FLEX [] ModeEntry modes_n = modes OF t;
     INT nr = UPB routines; INT ni = UPB instrs; INT nn = UPB nodes;
@@ -2248,7 +2250,7 @@ DEF
                      ", &whole, sizeof whole, ", pad_table (am), "); }"))
         END;
       # (X153, D83) a row value is handed over as a copy unless it is fresh for the call (IR's fresh_for_call) #
-      PROC fresh_row = (INT f, INT v) BOOL: fresh_for_call ((INT k) Instr: instrs[k], (INT q) INT: extra[q], first, last, f, v);
+      PROC fresh_row = (INT f, INT v) BOOL: fresh_for_call (instr_at_c, extra_at_c, first, last, f, v);
       PROC row_copy = (STRING d, STRING own, STRING et, INT f, INT v) STRING:   # the copy of row value v of call f (or none, NULL) into d and own #
         IF fresh_row (f, v) THEN "  pa_row1 " + d + " = " + reg (v) + "; void *" + own + " = NULL;"
         ELSE "  pa_row1 " + d + " = " + reg (v) + "; extern void *pa_x_c_copy_row1(int64_t *, int64_t); void *" + own + " = pa_x_c_copy_row1((int64_t *)&" + d + ", sizeof(" + et + "));"

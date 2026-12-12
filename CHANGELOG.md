@@ -7,7 +7,7 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-12
 
-- **X207**: the GNU prelude declares what GNU Algol 68 declares: `string_to_real (s, r)`, `string_to_long_real` and
+- **X207** `f88ce34`: the GNU prelude declares what GNU Algol 68 declares: `string_to_real (s, r)`, `string_to_long_real` and
   `string_to_long_long_real`, the Report's `string to L real` (RR 10.3.2.1.j) with its mode `(STRING, REF L REAL) BOOL`,
   and no `string_to_int` (GNU Algol 68 has none). The old one-parameter forms failed with `F-implementation` on the
   compiled engines and gave junk on the reference interpreter (signs ignored, a radix taken, an overflow wrapped); now
@@ -19,6 +19,18 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-11
 
+- **X205**: D116 built. A pure routine may receive an unqualified routine, pass it on and yield it, but not call it:
+  such a call is `E-EFF-4` (Foundation 6.2.1 item 5, through rule 3 and 5.3.4). A pass behind the effects walk judges in
+  a pure routine text the routine of every call and every deproceduring, also a second one and one behind a
+  dereferencing: it must be one the text cannot have received. Such are its own routine texts and identities of them
+  (also chosen by a choice or a case clause, in parentheses or cast), values of a `PURE` mode, standard routines, the
+  parameters of its own routines where the text gives them only such routines (a least fixpoint over "calls or hands
+  on"), and the yield of a call where the routine called is a routine text of its own whose every yield is one (a least
+  fixpoint over the texts): a yield is judged by the text, not by what the call gives it. What a name refers to (a
+  variable, a `REF` parameter, a field or an element of a name) is not (D116's reading in X205).
+  Behind an error of an earlier pass the rule says nothing. The compiler's pure routines called the routines they were
+  given (46 calls): its walkers of operands yield what they found (`operand_places`, `operand_values_by`) and the pure
+  callers loop themselves; the output of the compiler is the same byte for byte.
 - **X203b** `1061683`: an exhausted stack in a task is the task's failure (D115), where the runtime can unwind the task safely:
   the instruction in the program's compiled code (every native object and every C text of a program registers its
   code, no function moved), the pool's lock not held, no group begun and not joined; the last 16 KiB of a stack are

@@ -3,3 +3,4 @@ standard_values.a68:11:42: error E-EFF-4: random (shared read / write), which is
 standard_values.a68:12:67: error E-EFF-4: random (shared read / write), which is not in the deterministic primitive set, applied as a value inside ASYNC: a call through the value would not be checked
 standard_values.a68:13:31: error E-EFF-4: random (shared read / write), which is not in the deterministic primitive set, applied as a value inside a pure routine text: a call through the value would not be checked
 standard_values.a68:14:62: error E-EFF-2: the transput routine newline applied as a value inside DPAR FOR: a call through the value would be transput there
+standard_values.a68:7:39: error E-EFF-4: call of f, a routine of mode PROC REAL that is no PURE PROC, inside a pure routine text: the pure routine text received it, and a pure routine may receive such a routine, pass it on and yield it, but not call it (Foundation 6.2.1 item 5)

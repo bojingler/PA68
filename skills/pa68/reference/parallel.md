@@ -174,7 +174,15 @@ task waits for can come from it. Only constituents of a `PAR` exchange things wh
 
 `PURE PROC f = (REAL x) REAL: ...` (and `PURE OP`) is a routine whose text the compiler checks: it applies no
 variable of the outside (`E-PURE-1`, also under `SNAPSHOT`), calls only pure routines, and writes only what it
-declares or what its parameters give it. Its parameters and result may be of any mode. A pure routine applies only
+declares or what its parameters give it. Its parameters and result may be of any mode: it may receive a routine that is
+no `PURE PROC`, hand it on and yield it, but not call it (`E-EFF-4`): not under a second name, not through a variable or
+any other name, and not through a routine of its own. It calls the routines it can see it did not receive: its own
+routine texts and identities of them (also chosen by a choice or a case clause, in parentheses or cast), values of a
+`PURE` mode, standard routines, and the parameters of its own routines where it gives them only such routines. A
+routine that a call yields is one of them only where the routine called is a routine text of its own whose every
+yield is one: the yield is judged by that text, not by what the call gives it, so the yield of a pure routine given a
+routine of its own is not, nor the yield of a parameter. A combinator that composes or curries the routines it
+receives (a pure routine yielding `(INT x) INT: f (g (x))`) cannot be pure. A pure routine applies only
 values that are there when it is made (`E-PURE-2`): declare what it uses before it. Take a snapshot of a variable
 outside the text and apply the value: `INT saved = SNAPSHOT counter; PURE PROC peek = INT: saved`.
 
@@ -184,6 +192,32 @@ BEGIN
   PURE PROC bad = INT: counter + 1;
   SKIP
 END
+```
+
+```algol68 refused E-EFF-4
+BEGIN
+  PURE PROC apply = (PROC (INT) INT f, INT x) INT: f (x);
+  SKIP
+END
+```
+
+```algol68 refused E-EFF-4
+BEGIN
+  PURE PROC compose = (PROC (INT) INT f, g) PROC (INT) INT: (INT x) INT: f (g (x));
+  SKIP
+END
+```
+
+```algol68 program
+BEGIN
+  PURE PROC keep = (PROC (INT) INT f) PROC (INT) INT: f;
+  PURE PROC twice = (INT x) INT: (PROC ap = (PROC (INT) INT g, INT y) INT: g (g (y)); ap ((INT z) INT: 2 * z, x));
+  PROC (INT) INT triple = keep ((INT y) INT: 3 * y);
+  print ((whole (triple (5), 0), " ", whole (twice (3), 0), newline))
+END
+```
+```output
+15 12
 ```
 
 ```algol68 refused E-PURE-2

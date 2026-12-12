@@ -1,0 +1,80 @@
+COMMENT fail_pure_calls - (X205, D116 and its reading in X205) a pure routine may receive an unqualified routine, pass it on
+  and yield it, but not call it (Foundation 6.2.1 item 5, through rule 3 and 5.3.4): E-EFF-4.  The ways a received routine
+  is called: deprocedured (the Beta 1 review's c08), with arguments, through a second name, a variable, a conformity
+  identifier, a field, an element, a routine text that closes over it, an anonymous text applied to it; and handed to a
+  routine of the text's own that calls it (directly, through a second name of that routine, through a second routine of
+  the text that hands it on, through a routine the text is given, called under a second name inside that routine, given to a routine the
+  text does not know (a parameter of its own routine)); a pure routine of the text's own that calls its parameter is
+  refused inside, once.  A variable of routine mode is not called in a pure
+  text whatever it holds.  The review's p6 (random under a second name, a pure routine yielding random) and a pure text
+  in the body of a DPAR FOR.  (The repairs after the review of X205.)  A yield is judged by the text of the routine, not
+  by what the call gives it: the yield of a routine of the text's own that yields what it received, called by its name,
+  under a second name, deprocedured twice, through a chain of texts declared in the other order, the yield of a pure
+  routine given a routine of the text's own, the yield of a parameter whatever it is given, the yield of a yield, the yield
+  of a PURE OP of the text's own.  A parameter deprocedured in a routine of the text's own.  A second name of an element
+  or a field of a value.  A clause whose yield is
+  a received routine: a case clause (not as its last unit), a unit before EXIT, a choice that hands a parameter of a
+  routine of the text's own to a second name that is called.  A call through a name: a REF parameter of a routine of
+  the text's own, deprocedured, a name of a name, a name yielded by a routine.  What is refused once is refused once:
+  a received PROC PROC deprocedured and its yield called, or handed on, or its yield given a received routine; a
+  routine declared outside; a hole onto C named and called.  Identities that name each other COMMENT
+BEGIN
+  PURE PROC keep_pure = (PROC (INT) INT g) PROC (INT) INT: g;
+  PROC outer = REAL: 1.0;
+  PURE PROC c08 = (PROC VOID f) VOID: f;
+  PURE PROC with_args = (PROC (INT) INT f, INT x) INT: f (x);
+  PURE PROC second_name = (PROC (INT) INT f, INT x) INT: (PROC (INT) INT g = f; g (x));
+  PURE PROC variable = (PROC (INT) INT f, INT x) INT: (PROC (INT) INT v := f; v (x));
+  PURE PROC own_variable = (INT x) INT: (PROC (INT) INT v := (INT y) INT: y + 1; v (x));
+  PURE PROC variable_deproc = (PROC REAL f) REAL: (PROC REAL v := f; v);
+  PURE PROC own_variable_deproc = REAL: (PROC REAL v := REAL: 1.0; v);
+  PURE PROC conformity = (UNION (PROC (INT) INT, INT) u, INT x) INT: (u | (PROC (INT) INT h): h (x) | 0);
+  PURE PROC field = (STRUCT (PROC (INT) INT f, INT n) s) INT: (f OF s) (n OF s);
+  PURE PROC element = ([] PROC (INT) INT fs) INT: fs[1] (1);
+  PURE PROC closure = (PROC (INT) INT f) INT: (PROC g = INT: f (1); g);
+  PURE PROC anonymous = (PROC (INT) INT f) INT: ((PROC (INT) INT g) INT: g (1)) (f);
+  PURE PROC laundered = (PROC (INT) INT f) INT: (PROC call = (PROC (INT) INT g) INT: g (1); call (f));
+  PURE PROC laundered_name = (PROC (INT) INT f) INT: (PROC call = (PROC (INT) INT g) INT: g (1); PROC (PROC (INT) INT) INT c = call; c (f));
+  PURE PROC laundered_alias = (PROC (INT) INT f) INT: (PROC (INT) INT h = f; PROC call = (PROC (INT) INT g) INT: g (1); call (h));
+  PURE PROC laundered_inner_alias = (PROC (INT) INT f) INT: (PROC call = (PROC (INT) INT g) INT: (PROC (INT) INT h = g; h (1)); call (f));
+  PURE PROC laundered_twice = (PROC (INT) INT f) INT:
+    (PROC c1 = (PROC (INT) INT g) INT: g (1); PROC c2 = (PROC (INT) INT g) INT: c1 (g); c2 (f));
+  PURE PROC laundered_given = (PROC (INT) INT f) INT:
+    (PROC call = (PROC (INT) INT g) INT: g (1); PROC apply = (PROC (PROC (INT) INT) INT k, PROC (INT) INT x) INT: k (x); apply (call, f));
+  PURE PROC laundered_unknown = (PROC (INT) INT f) INT:
+    (PROC call = (PROC (INT) INT g) INT: g (1); PROC apply2 = (PROC (PROC (INT) INT) INT k) INT: k (f); apply2 (call));
+  PURE PROC pure_inner_calls = (PROC (INT) INT f) INT: (PURE PROC q = (PROC (INT) INT g) INT: g (1); q (f));
+  PURE PROC yield_called = (PROC (INT) INT f) INT: (PROC PROC (INT) INT mk = PROC (INT) INT: f; mk (3));
+  PURE PROC yield_named = (PROC (INT) INT f) INT: (PROC id = (PROC (INT) INT g) PROC (INT) INT: g; PROC (INT) INT h = id (f); h (4));
+  PURE PROC yield_alias = (PROC (INT) INT f) INT: (PROC PROC (INT) INT mk = PROC (INT) INT: f; PROC PROC (INT) INT mk2 = mk; mk2 (3));
+  PURE PROC yield_twice = (PROC INT fi) INT: (PROC PROC INT mk = PROC INT: fi; INT k = mk; k);
+  PURE PROC yield_chain = (PROC (INT) INT f) INT:
+    (PROC PROC (INT) INT v = PROC (INT) INT: w; PROC PROC (INT) INT w = PROC (INT) INT: f; v (1));
+  PURE PROC yield_of_pure = (INT x) INT: (PROC dbl = (INT y) INT: 2 * y; PROC (INT) INT h = keep_pure (dbl); h (x));
+  PURE PROC yield_of_param = (INT x) INT: (PROC ap = (PROC PROC (INT) INT mk) INT: mk (x); ap (PROC (INT) INT: (INT y) INT: y));
+  PURE PROC case_received = (INT k, PROC (INT) INT f) INT: (PROC sq = (INT y) INT: y * y; PROC (INT) INT h = CASE k IN f, sq OUT sq ESAC; h (1));
+  PURE PROC exit_received = (BOOL c, PROC (INT) INT f) INT: (PROC sq = (INT y) INT: y * y; PROC (INT) INT h = (c | f EXIT done: sq); h (1));
+  PURE PROC flows_choice = (PROC (INT) INT f) INT:
+    (PROC sq = (INT y) INT: y * y; PROC call = (PROC (INT) INT g) INT: (PROC (INT) INT h = (TRUE | g | sq); h (1)); call (f));
+  PURE PROC through_ref = (PROC (INT) INT f) INT: (PROC ap = (REF PROC (INT) INT r) INT: r (1); ap (LOC PROC (INT) INT := f));
+  PURE PROC through_ref_deproc = (PROC INT f) INT: (PROC ap = (REF PROC INT r) INT: r + 1; PROC INT v := f; ap (v));
+  PURE PROC through_refref = (PROC (INT) INT f) INT:
+    (PROC ap = (REF REF PROC (INT) INT r) INT: r (1); REF PROC (INT) INT v = LOC PROC (INT) INT := f; ap (LOC REF PROC (INT) INT := v));
+  PURE PROC through_yielded_name = (PROC INT fi) INT: (PROC INT v := fi; PROC REF PROC INT getref = REF PROC INT: v; INT k = getref; k);
+  PURE PROC yield_thrice = (PROC INT fi) INT: (PROC PROC PROC INT mk3 = PROC PROC INT: PROC INT: fi; INT k = mk3; k);
+  PURE PROC op_yield = (PROC (INT) INT f) INT: (PURE OP KEEP = (PROC (INT) INT g) PROC (INT) INT: g; PROC (INT) INT h = KEEP f; h (1));
+  PURE PROC laundered_deproc = (PROC INT f) INT: (PROC call = (PROC INT g) INT: g + 1; call (f));
+  PURE PROC element_named = ([] PROC (INT) INT fs) INT: (PROC (INT) INT h = fs[1]; h (1));
+  PURE PROC field_named = (STRUCT (PROC (INT) INT f, INT n) s) INT: (PROC (INT) INT h = f OF s; h (n OF s));
+  PURE PROC told_prim = (PROC PROC (INT) INT f2) INT: f2 (1);
+  PURE PROC told_actual = (PROC PROC (INT) INT f2) INT: (PROC ap = (PROC (INT) INT g) INT: g (1); ap (f2));
+  PURE PROC told_handing = (PROC PROC (PROC INT) INT f2, PROC INT g) INT: f2 (g);
+  PURE PROC calls_outer = REAL: outer;
+  PURE PROC hole_once = (REAL x) REAL: (PROC (REAL) REAL c = NEST C "floor"; c (x));
+  PURE PROC selfref = (INT x) INT: (PROC (INT) INT a = b; PROC (INT) INT b = a; a (x));
+  PURE PROC noisy = REAL: (PROC REAL g = random; g);
+  PURE PROC give = PROC REAL: random;
+  PURE PROC noisy2 = REAL: (PROC REAL h = give; h);
+  [] INT in_body = DPAR FOR i TO 2 DO PURE PROC inner = (PROC (INT) INT f) INT: f (i); inner ((INT y) INT: y) OD;
+  print ((with_args ((INT y) INT: y, 1), noisy + noisy2, in_body[1], newline))
+END

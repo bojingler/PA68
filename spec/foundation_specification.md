@@ -1025,6 +1025,8 @@ The routine shall:
 4. write only to private storage or storage reachable from its parameters;
 5. call only qualified pure routine values or eligible primitives.
 
+Rule 5 has no code of its own: rule 3 brings in §5.3.4, so a call that breaks it is `E-EFF-4`, also of an unqualified routine the routine receives, which it may pass on and yield but not call.
+
 Parameter and result modes remain unrestricted. A pure routine may accept reference parameters and return names where the Report’s scope rules permit. The deterministic-task boundary separately requires a shareable result.
 
 A free variable remains prohibited even when the routine text applies `SNAPSHOT` to it:

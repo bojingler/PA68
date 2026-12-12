@@ -1270,6 +1270,13 @@ DEF
     Text text := new_text; Text rodata := new_text; Text thunks := new_text; BOOL in_thunk := FALSE;
     BOOL capturing := FALSE; Text captured := new_text_sized (256);   { (X171) the lines a call writes, kept apart: capture }
     BOOL colding := FALSE; Text cold := new_text_sized (256);   { (X187) the lines for the routine's end: cold_line }
+    { (X205, D116) the operands of an instruction that name values, each handed to f: the pure walker yields them (IR's
+      operand_values_by) and this routine of the chunk, given texts of the chunk, does what visit_operands did.  The buffer is
+      the chunk's: f must not visit again while a visit runs }
+    PURE PROC extra_name_at = (INT q) INT: extra_name[q];
+    REF [] INT visit_buf := HEAP [1 : 16] INT; INT visit_cap := 16;
+    PROC visit_values = (Instr in, PROC (INT) VOID f) VOID:
+      BEGIN INT nv = operand_values_by (in, extra_name_at, visit_buf, visit_cap); FOR j TO nv DO f (visit_buf[j]) OD END;
     BOOL to_c := FALSE;   { (X100) the call being written is a C function's: the bytes of its arguments that are no value are zeros }
     { the pieces of a line: a display at the call (X11).  They are written from here, as emit writes them: handed on to emit, the
       row would be copied once more by a compiler of the bootstrap stage, a quarter of a million times a compilation (X99) }
@@ -2644,8 +2651,10 @@ DEF
            n
       FI;
     { (X153, D83) a row value is handed over as a copy unless it is fresh for the call (IR's fresh_for_call) }
+    PURE PROC instr_at_chunk = (INT k) Instr: instrs[k];   { (X205) the pure readers fresh_for_call is given, made once a chunk }
+    PURE PROC extra_at_chunk = (INT q) INT: extra[q];
     PROC fresh_row = (INT r, INT f, INT v) BOOL:   { v, an argument of the call f }
-      fresh_for_call ((INT k) Instr: instrs[k], (INT q) INT: extra[q], first OF routines[r], first OF routines[r] + count OF routines[r] - 1, f, v);
+      fresh_for_call (instr_at_chunk, extra_at_chunk, first OF routines[r], first OF routines[r] + count OF routines[r] - 1, f, v);
     PROC copy_rows_before = (INT r, INT f) VOID:
       IF INT n = copied_rows (r, f); n > 0 THEN
         REF [] INT args = args_of (instrs[f]); INT at := 0;
@@ -3465,23 +3474,19 @@ DEF
                 read both operands through one register: the interpreter's widening took the source mode for the target, found by
                 check-fp-stage1 on 2026-11-09) }
               INT need_one := 0, need_two := 0; Instr cq := in;
-              visit_operands (cq, (INT q) INT: extra_name[q], (INT v) INT:
-                BEGIN IF v >= 1 AND v <= ni THEN INT bs = indirect_base[v];
-                        IF bs /= 0 AND bs /= need_one AND bs /= need_two THEN (need_one = 0 | need_one := bs | need_two := bs) FI
-                      FI;
-                      v
-                END);
+              visit_values (cq, (INT v) VOID:
+                IF v >= 1 AND v <= ni THEN INT bs = indirect_base[v];
+                  IF bs /= 0 AND bs /= need_one AND bs /= need_two THEN (need_one = 0 | need_one := bs | need_two := bs) FI
+                FI);
               PROC needed = (INT bs) BOOL: bs /= 0 AND (bs = need_one OR bs = need_two);
               Instr cp := in;
-              visit_operands (cp, (INT q) INT: extra_name[q], (INT v) INT:
-                BEGIN IF v >= 1 AND v <= ni THEN INT bs = indirect_base[v];
-                        IF bs /= 0 AND bs /= base_one AND bs /= base_two THEN
-                          IF NOT needed (base_one) THEN base_one := bs; line (("        movq ", w (value_off[bs]), "(%r12), %r13"))
-                          ELSE base_two := bs; line (("        movq ", w (value_off[bs]), "(%r12), %r14")) FI
-                        FI
-                      FI;
-                      v
-                END)
+              visit_values (cp, (INT v) VOID:
+                IF v >= 1 AND v <= ni THEN INT bs = indirect_base[v];
+                  IF bs /= 0 AND bs /= base_one AND bs /= base_two THEN
+                    IF NOT needed (base_one) THEN base_one := bs; line (("        movq ", w (value_off[bs]), "(%r12), %r13"))
+                    ELSE base_two := bs; line (("        movq ", w (value_off[bs]), "(%r12), %r14")) FI
+                  FI
+                FI)
             FI;
             IF may_allocate_instr (i) THEN   { a safepoint: every live value of the routine is in its slot }
               incoming := 0;
@@ -4335,7 +4340,7 @@ DEF
             BEGIN BOOL ok := TRUE;
                   FOR k FROM i + 1 TO last_use[i] WHILE ok DO
                     BOOL reads := FALSE;
-                    visit_operands (instrs[k], (INT q) INT: extra_name[q], (INT v) INT: BEGIN (v = i | reads := TRUE); v END);
+                    visit_values (instrs[k], (INT v) VOID: (v = i | reads := TRUE));
                     IF reads THEN ok := home_reader (k, i) FI
                   OD;
                   ok
@@ -4405,7 +4410,7 @@ DEF
               BEGIN BOOL ok := TRUE;
                     FOR k FROM i + 1 TO last_use[i] WHILE ok DO
                       BOOL reads := FALSE;
-                      visit_operands (instrs[k], (INT q) INT: extra_name[q], (INT v) INT: BEGIN (v = i | reads := TRUE); v END);
+                      visit_values (instrs[k], (INT v) VOID: (v = i | reads := TRUE));
                       IF reads THEN ok := xh_reader (k, i) FI
                     OD;
                     ok
