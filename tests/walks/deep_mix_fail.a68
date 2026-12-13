@@ -1,0 +1,13 @@
+COMMENT (X206) a failure that comes up a recursion 20 000 deep through DPAR clauses and awaited futures in turn: at
+every level the worker that runs the futures in place looked through every run left in its chain (the second unit of
+a DPAR clause spins for a millisecond: an outcome is fixed at those levels) COMMENT
+BEGIN
+  INT zero = 0;
+  PURE PROC spin = (INT m) INT: BEGIN INT s := 0; FOR i TO m DO s := (s + i) MOD 1000003 OD; s END;
+  PURE PROC nest = (INT n) INT:
+    IF n = 0 THEN 1 OVER zero
+    ELIF ODD n THEN [] INT v = DPAR (nest (n - 1), spin (1000000)); v[1] + v[2]
+    ELSE FUT INT f = ASYNC (nest (n - 1)); AWAIT f + 1
+    FI;
+  print ((whole (nest (20000), 0), newline))
+END

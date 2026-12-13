@@ -851,6 +851,118 @@ where a routine's poll stands) cost fib(38) 3.5 % (117.0 ms for 111.8 without it
 there the end of a stack can come inside a helper of the runtime, and the program ends (none of the review's shapes
 did through C, ten runs of each).
 
+### The pool's walks over a chain of task records (X206)
+
+The pool asks questions of the tree of task records (`parent` links, a task's depth below the user task): whether a
+task is cancelled (at every join, `AWAIT`, task start and poll while an outcome is outstanding), whether a task of
+another queue lies below the one a blocked worker waits at through children only (`needed_by`, in every search of a
+blocked worker), which sleeper a task just queued wakes (`wake_for`, at every spawn while a worker sleeps), and which
+futures a worker runs in place are to be given up (`chain_to_give_up`, `give_up_chain`, at its looks). Before X206
+each walked the chain, as long as the recursion is deep, at every asking. A recursion of depth n through `DPAR`
+clauses, `DPAR FOR` bodies or awaited futures asked each of them at every level, and since X203b the end of such a
+recursion's stack is a failure that comes up through every level, fixing an outcome at each: n squared steps. The
+review of X203b measured 9e9 steps of the cancellation test in a run of 79 s at four workers, and at sixteen 2.2e9 of
+the wake-ups and 1.2e10 of `needed_by`.
+
+The questions are now answered without such a walk (`rt/c/pa68tasks.h`, included by the pool alone):
+
+- A record keeps its depth and a jump pointer (skew binary: the parent, or the jump of the parent's jump where the
+  parent's two jumps span equal depths), so the ancestor at a depth is found in a logarithm of steps (`ancestor_at`).
+  The nearest future at or above a task is the task or its owner (X158). `needed_by (t, root)` is: root is t, or
+  root is t's ancestor and the nearest future at or above t is root or lies above it.
+- `wake_choice` walks sixteen steps as the walk did; beyond them it asks the sleepers instead of the chain: each worker
+  that sleeps names its task in a row (`sleeping_on`, stored before its announcement and cleared after the announcement
+  is withdrawn), and of the announced sleepers at ancestors of the task that do not lie above the nearest future, the
+  deepest is woken; with none, the awaiters of that future. That is the walk's own answer (the walk ended at that
+  future: the user task's record is one, at depth 0), so who is woken does not change. Beyond sixteen steps a spawn
+  costs a look at every worker's entry and an `ancestor_at` for each sleeper deeper than the best so far: about the
+  workers times a logarithm. On the review's shapes of two recursions 10 000 and 20 000 deep that is 24 to 31 steps a
+  call at sixteen workers and 160 to 340 at 128 (the review measured 666 on one shape at 128), up to 880 steps a level
+  of the recursion at 128 workers.
+- The cancellation test notes every task it passes (not cancelled at the count of outcomes fixed it began under), and
+  the parent of the task it ends at (no task is more cancelled than one below it), and marks every task it passed
+  below a mark (cancelled for good: the test is monotone). A note of an older count still holds where every pass that
+  marked since marked deeper than the noted task (the marks log: a stack of the count each pass ends with and the least
+  depth it marks, read under a sequence count), or where the passes since are all among the last 1024, each marked one
+  depth only (a group's tasks are all children of its creator), and none marked the ancestor of the task at its depth
+  (`note_holds`: the passes since a count are found by halving the ring, the newest eight looked at first, the rest the
+  oldest first, so that the ancestor at a rising failure's next depth is a step up from the last one). A walk looks at
+  no more passes than the depth it began at and 64 (its budget: a note behind more says nothing, and the walk goes on
+  up, which costs no more and renews what it passes), and a poll asks the walk once a count (`stops` keeps the answer
+  for its task until the count moves). So a failure coming up a recursion asks a step or two a level, and a level of a
+  second one coming up beside it asks a step or two for each pass between its ask and the one of the level below.
+- A worker's futures run in place form a list of their own (`ip_here`, each run naming the next below it and the
+  depth of the deepest awaiter of the runs from it down); a look goes through it only while that depth is no
+  shallower than the least depth marked since the worker's last look found nothing, and gives the runs up from the
+  lowest upwards in one pass (`give_up_runs`: the loop of X160 went through the whole chain once for every run it gave
+  up). Where every run's awaiter lies below the awaiter of the run below it (each future awaited by the task that made
+  it: the list is chained, a bit of the link), whatever stops an awaiter stops the nearest one, so a look asks that one
+  alone and goes through the list only where it stops. The marks log takes a pass that gives runs up at one below its
+  shallowest run: what the runs made.
+
+The record keeps its 240 bytes, 256 with the collector's header, a size class of its own: the first form added five
+words and took every task to the class of 384. The sleeper's word and the task's number and worker are 32 bits now,
+and the two words of a future run in place share the place of a chunk's step and element size.
+
+The review of X206 found the constant of the first form (F1): with two failures coming up two recursions at once, a
+level of either asked with a note as many passes old as levels had risen since the chain's notes were last renewed,
+up to the ring's 1024, and looked at each from the asking task (and a look of a worker with a chain of futures in
+place went through the whole list at every pass of the other recursion). The cancellation test's and the looks' steps
+a level of the review's shapes (two recursions side by side, one failing in its middle, the other at its bottom and
+cancelled from the top by the first one's failure), the median and the largest of the runs at each worker count:
+
+| Two recursions through | levels | workers | as reviewed (three runs) | now (five runs) |
+|---|---:|---:|---|---|
+| `DPAR` clauses | 10 000 | 4 | 36, 3708 | 39, 40 |
+| `DPAR` clauses | 10 000 | 16 | 2453, 3031 | 68, 111 |
+| `DPAR` clauses | 10 000 | 128 | 84, 94 | 84, 130 |
+| `DPAR` clauses | 20 000 | 4 | 1050, 8816 | 42, 308 |
+| `DPAR` clauses | 20 000 | 16 | 4958, 11368 | 71, 79 |
+| `DPAR` clauses | 20 000 | 128 | 82, 89 | 84, 100 |
+| the three in turn | 10 000 | 4 | 9340, 9712 | 22, 22 |
+| the three in turn | 10 000 | 16 | 115, 9775 | 20, 32 |
+| the three in turn | 10 000 | 128 | 170, 2173 | 25, 79 |
+| the three in turn | 20 000 | 4 | 63, 159 | 101, 147 |
+| the three in turn | 20 000 | 16 | 78, 182 | 44, 62 |
+| the three in turn | 20 000 | 128 | 2078, 2276 | 18, 430 |
+
+The pool's report counts the steps over chains of task records (a test that stops at the task it asks of counts
+none; a slot of the ring looked at counts one), and `make check-workers` bounds them at 4 and 16 workers by a
+thousand a task queued in the programs of `tests/walks`: recursions through `DPAR` clauses, `DPAR FOR` bodies, awaited
+futures and both in turn, that succeed, fail at the bottom, are cancelled while a worker holds a chain of futures in
+place, keep asking while a failure comes up another one, or fail while a second recursion fails beside them
+(`deep_twomid`, `deep_mixmid`). In a hundred runs of each at 4 and 16 workers they took at most 170 steps a task
+(the searches of blocked workers ask `needed_by` as often as they look); the form the review had took up to 6 000 on
+`deep_mixmid`, and the walks before X206 5 000 to 100 000. `tests/native/tasks_test.c` holds every answer of the header
+against the walk it replaces on random trees (also while a pass marks, before and after its marks: a note written at
+an odd count would be taken for a count that the pass's marks already belong to), and the runs given up against the
+loop of X160 on chains of awaits one inside the other, chained or not, with every path of the header taken; `tests/native/pool_test.c` holds the place of
+every task it runs (a chunk split from a chunk too) and wakes a sleeper forty levels above a task queued, and
+`tests/walks/await_unrelated.a68` at two workers that a thread awaiting a future beside it runs none of its tasks.
+
+What is left: a recursion that asks less often than every 1024 outcomes fixed walks its chain once at each such
+asking; the test of an `AWAIT` of a future another worker runs still walks the awaiting worker's chain
+(`in_dynamic_chain`); at many workers the wake-ups beyond sixteen steps (above) and the searches of blocked workers
+(`needed_by`, a logarithm a look: 230 to 400 steps a level at 16 and 128 workers on the shapes above) are the larger
+part of the steps. And the time of a recursion without end through `DPAR` clauses at many workers (the review's
+`g_dpar_awaited`) is now its sleeps at joins, a million at sixteen workers for 2.3 million tasks (10.7 s; 31 s on
+main before X203b, which walked on the way down as well), and the polls while an outcome is outstanding: every
+poll of every worker is a cancellation test then.
+At 128 workers `tests/walks/deep_dpar_fail.a68` took 1.30 times main's time with the first form, whose polls read
+the marks log again at every turn while the count was odd (the review's F4); with a poll's answer kept for the count
+1.17 (the first form with that alone: 1.15; the review's own timing, five rounds: 1.53), and `deep_mix_fail.a68`
+1.10, then 0.98; at sixteen workers they take a third and a twelfth of main's time (nine rounds natively against
+main 2a2ca3ad, `build/validation/x206/f4`). The rest at 128 workers is not explained: every poll of 127 workers is a
+cancellation test while the failure comes up.
+
+Against main 2a2ca3ad, timed by rounds under the lock (nine rounds, the least of three runs a round, the median of
+the ratios), the pool's ordinary programs natively and through C at one worker (fib in one routine and in two tasks,
+a tree of DPAR clauses, a loop of parallel loops summing rows, futures doing a DPAR each, 3000 loops and 200 000
+pairs, a million futures awaited) take 0.967 to 1.033 of main's time; at four and sixteen workers the review's
+ordinary pool programs are within its timing's resolution of main's (50 ms), and the deep failures take a third to a
+fiftieth of main's time (`build/validation/x206/f6`). The review's `dpar_20000_two` at 128 workers takes 0.37 s
+where main takes 6.6 s.
+
 ### One place for what is never needed at once (X129)
 
 **In short.** Values whose lifetimes do not meet share one place in the frame, a pointer only with a pointer of its

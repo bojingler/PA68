@@ -1,0 +1,27 @@
+COMMENT (X206, the review's P12) a unit of a DPAR clause awaits a future that the user task made and another worker
+runs: the future lies beside the awaiting unit, not below it, so the thread that waits there runs none of the
+future's tasks (a blocked worker runs what its wait needs only).  The future notes the thread that began its body
+and the thread of every iteration of its loop; the main thread, which runs the awaiting unit with two workers, may
+have run none of them, unless it ran the future itself (one worker, or the future not yet begun at the await) COMMENT
+BEGIN
+  PURE PROC INT thread = NEST PURE C "pthread_self";
+  PURE PROC spin = (INT m) INT: BEGIN INT s := 0; FOR i TO m DO s := (s + i) MOD 1000003 OD; s END;
+  INT here = thread;
+  FUT [] INT f = ASYNC (BEGIN
+                          INT first = thread;
+                          [] INT v = DPAR FOR i TO 128 DO spin (1000000) * 0 + thread OD;
+                          [1 : 129] INT r;
+                          r[1] := first;
+                          r[2 : 129] := v;
+                          r
+                        END);
+  INT warm = spin (2000000);
+  [] INT u = DPAR (spin (1000), (AWAIT f)[1] * 0 + warm * 0);
+  [] INT seen = AWAIT f;
+  INT mine := 0;
+  FOR i FROM 2 TO UPB seen DO (seen[i] = here | mine +:= 1) OD;
+  IF mine = 0 OR seen[1] = here
+  THEN print (("the main thread ran none of the iterations of a future it did not run", newline))
+  ELSE print (("the main thread ran ", whole (mine, 0), " iterations of a future it awaited beside it", newline))
+  FI
+END

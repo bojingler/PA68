@@ -44,9 +44,14 @@ typedef struct pa_task {
   char *path;                   /* 112: a future's logical task path (8.8); a child's is its group's path and [index] */
   int64_t env_seed;             /* 120: the creator's environ counter: the task's environs are newer */
   pa_failure *failure;          /* 128: the recorded failure outcome, NULL unless failed */
-  int64_t sleeper;              /* 136: w + 1 while worker w sleeps at this task's join or await, its negative once it has been woken, 0 otherwise */
-  int64_t by, es; char *results;   /* 144, 152, 160: a DPAR FOR chunk: the step, the element size, the result elements */
-  int64_t tasknum, worker;      /* 168, 176: the index in the group's task table; the worker running it (-1: none) */
+  int32_t sleeper;              /* 136: w + 1 while worker w sleeps at this task's join or await, its negative once it has been woken, 0 otherwise */
+  int32_t depth;                /* 140: (X206) the parents above it, 0 for the user task (rt/c/pa68tasks.h) */
+  union { int64_t by; uintptr_t ipnext; };   /* 144: a DPAR FOR chunk: the step; (X206) a future run in place: the next run in place below it in its worker's chain, hidden from the collector */
+  union { int64_t es; int64_t ipd; };        /* 152: a chunk: the element size; (X206) a run in place: the depth of the deepest awaiter of the runs in place from it down (-1 none) */
+  char *results;                /* 160: a chunk: the result elements */
+  int32_t tasknum, worker;      /* 168, 172: the index in the group's task table; the worker running it (-1: none) */
+  uintptr_t jump;               /* 176: (X206) an ancestor further up (skew-binary jump pointers: pa68tasks.h), hidden from the collector.  (The record
+                                   keeps its 240 bytes, 256 with the collector's header: a size class of its own; another word went to the class of 384) */
   int64_t doomed;               /* 184: cancelled with its group (5.11.2 step 3): it and whatever lies below it end at their next poll */
   int64_t seq;                  /* 192: when its worker queued it, by that worker's count (an idle worker takes the older of a child and a future) */
   int32_t runs, given_up;       /* 200, 204: (X160) a future: how often its body was started; the runs up to given_up are given up (their awaiter ran them in place and stopped) */

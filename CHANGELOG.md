@@ -7,6 +7,19 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-13
 
+- **X206**: the pool's walks over a chain of task records: the cancellation test, `needed_by`, the wake-up of a
+  sleeper for a task queued and the looks of a worker running futures in place answer without a walk as long as the
+  recursion is deep (`rt/c/pa68tasks.h`: depths and jump pointers, notes on every task passed and an older note
+  that still holds by a log of the passes that marked, the parent of a walk's end noted too, the passes since a note
+  looked at only where fewer than the depth, a poll's answer kept for the count, the announced sleepers asked beyond
+  sixteen steps, a worker's futures in place as a list of their own pruned by depth, asked at its nearest awaiter where
+  chained and given up from the lowest in one pass). Who runs what,
+  who is woken, what is cancelled and when do not change. A failure coming up a recursion 20 000 deep through
+  parallel clauses, loops, awaited futures or both took up to minutes at four workers; the review's endless recursion
+  at sixteen workers 10.7 s where it ran out of two minutes; with a second failure coming up beside it, under 450
+  steps a level where the first form took up to 11 000. The task record keeps its size; the pool's report counts the
+  steps, `check-workers` bounds them (`tests/walks`), `tests/native/tasks_test.c` holds the answers against the walks
+  they replace, and `tests/native/pool_test.c` the place of every task and a sleeper woken forty levels up.
 - **V7c**: the bodies of `DPAR FOR` loops run on OpenCL devices by their OpenCL C text. With `--vec` the native emitter
   writes the text of every eligible body beside its entry (`OPENCLC`, `pa68ir --vec-texts`): the body routine as a
   device function and a kernel of eight parameters, every subscript tested against its bounds, the host's values or the

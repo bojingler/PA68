@@ -1,0 +1,19 @@
+COMMENT (X206, the review's F1) two failures come up two recursions 20 000 deep through DPAR clauses at once: the
+first fails at its bottom, the second in its middle, behind a spin, and below that spins for hours until it is
+cancelled.  An outcome is fixed at every level of both, so a level of either asks the cancellation test with the
+other's passes since its note: those passes were looked at up to a thousand at an ask, each from the asking task (11 000
+steps a level at sixteen workers); now the passes between two asks of a chain, a step or two each.  The second's
+failure is the program's: it is the first unit of the clause above both, and the first recursion is cancelled from
+the top while its own failure comes up COMMENT
+BEGIN
+  INT zero = 0;
+  PURE PROC spin = (INT m) INT: BEGIN INT s := 0; FOR i TO m DO s := (s + i) MOD 1000003 OD; s END;
+  PURE PROC a = (INT n) INT: IF n = 0 THEN spin (2000) + 1 OVER zero ELSE [] INT v = DPAR (a (n - 1), spin (100000)); v[1] + v[2] FI;
+  PURE PROC b = (INT n) INT:
+    IF n = 0 THEN spin (4000000000000)
+    ELIF n = 6666 THEN [] INT v = DPAR ((spin (30000000); 1 OVER zero), b (n - 1)); v[1] + v[2]
+    ELSE [] INT v = DPAR (b (n - 1), spin (1000)); v[1] + v[2]
+    FI;
+  [] INT w = DPAR (b (20000), a (20000));
+  print ((whole (w[1] + w[2], 0), newline))
+END

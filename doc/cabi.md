@@ -804,7 +804,7 @@ pairs stores first and loads second on both sides (queue the task, then look for
 the sleep, then look at the queues once more), so one side sees the other and no wake-up is lost.
 `PA68_POOL_VERBOSE=1` reports at the program's end how many tasks were run by the worker that queued them,
 by idle workers and by workers blocked above them, how often workers slept, how many groups were left
-before their join, how many other workers are still at work at the end, how many runs of futures were given back, how many futures nothing reached were dropped and stopped, how many collections the pool asked for, and how many chunks of loops were split; `tests/tools/pool-check.py` reads it in the worker tests, and `tests/native/pool_test.c`
+before their join, how many other workers are still at work at the end, how many runs of futures were given back, how many futures nothing reached were dropped and stopped, how many collections the pool asked for, how many chunks of loops were split, how many stacks ended in tasks, and how many steps its questions took over chains of task records (X206: `--per-task walked=N` of `tests/tools/pool-check.py` bounds them by the tasks queued); `tests/tools/pool-check.py` reads it in the worker tests, and `tests/native/pool_test.c`
 drives the pool with random trees of groups, loops and futures whose outcomes it computes apart. The
 workers are not bound to cores: the scheduler balances between programs, and a bound worker cannot follow
 (measured: 16 programs of four workers at once took 6.4 s with the workers bound to the first four cores,

@@ -265,7 +265,7 @@ $(RT)/pa68ffi.o: rt/c/pa68ffi.c $(RT)/flags | $(RT)
 # level into a function of a higher one, never the other way round (rt/c/pa68simd.c)
 $(RT)/pa68simd.o: rt/c/pa68simd.c $(RT)/flags | $(RT)
 > $(CC) $(PA68_RT_CFLAGS) -O2 -march=x86-64 -mtune=generic -c $< -o $@
-$(RT)/libpa68rt.a: $(RT)/rtcore.c rt/c/pa68desc.c rt/c/pa68entry.c rt/c/pa68native.c rt/c/pa68par.c rt/c/pa68jit.c rt/c/pa68vec.c rt/c/pa68vec_sim.c rt/c/pa68vec_sched.c rt/c/pa68vecrec.c rt/c/pa68vec_opencl.c rt/c/pa68vec_cuda.c rt/c/pa68vec_kernels.c rt/c/pa68vecverify.c rt/c/pa68rt.h rt/c/pa68desc.h rt/c/pa68vec.h rt/c/pa68vec_oclc.h $(RT)/pa68ffi.o $(RT)/pa68platform.o $(RT)/pa68simd.o $(RT)/flags
+$(RT)/libpa68rt.a: $(RT)/rtcore.c rt/c/pa68desc.c rt/c/pa68entry.c rt/c/pa68native.c rt/c/pa68par.c rt/c/pa68jit.c rt/c/pa68vec.c rt/c/pa68vec_sim.c rt/c/pa68vec_sched.c rt/c/pa68vecrec.c rt/c/pa68vec_opencl.c rt/c/pa68vec_cuda.c rt/c/pa68vec_kernels.c rt/c/pa68vecverify.c rt/c/pa68rt.h rt/c/pa68tasks.h rt/c/pa68desc.h rt/c/pa68vec.h rt/c/pa68vec_oclc.h $(RT)/pa68ffi.o $(RT)/pa68platform.o $(RT)/pa68simd.o $(RT)/flags
 > $(CC) $(PA68_RT_CFLAGS) -c $< -o $(RT)/rtcore.o
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68desc.c -o $(RT)/pa68desc.o
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68entry.c -o $(RT)/pa68entry.o
@@ -663,6 +663,21 @@ MCTS_ENGINES ?= e1,e2,e3
 check-mcts: runtime $(S0)/pa68run $(S0)/pa68jrun
 > python3 tests/tools/mcts-check.py --set "$(MCTS_SET)" --build $(S0) --out $(O)/mcts --expect tests/mcts/expect.txt --inputs tests/mcts --engines $(MCTS_ENGINES) --jobs 16 --timeout 300
 check-workers: runtime
+# (X206) the pool's walks over chains of task records grow with a recursion's depth, not with its square: the answers of
+# rt/c/pa68tasks.h against the walks they replace, then recursions through DPAR clauses, DPAR FOR bodies, awaited
+# futures and both that succeed, fail at the bottom or are cancelled (tests/walks), with the steps the pool's report
+# counts bounded at 4 and 16 workers by a thousand a task queued: 10 to 300 here (the searches of workers blocked at a
+# join ask needed_by, a logarithm of steps, as often as they look), thousands on the build before where a walk went to
+# the root at every level; tests/walks/await_unrelated.a68 at two workers too, where the thread that awaits a future beside
+# it is the main thread (a blocked worker takes what its wait needs only); pool_test (below) holds the place of every
+# task it runs and wakes a sleeper forty levels above a task queued
+> $(CC) $(PA68_CFLAGS) -I rt/c tests/native/tasks_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/tasks_test
+> for s in 1 2 3; do $(RT)/tasks_test $$s 6 > $(RT)/tasks_test.out 2>&1 && grep -q "^tasks_test ok" $(RT)/tasks_test.out || { cat $(RT)/tasks_test.out; exit 1; }; done
+> for w in 1 4 128; do for e in pa68crun pa68nrun; do PA68_WORKERS=$$w python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus \
+>   --flags "--standard rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/walks/*.a68 --jobs 8 --timeout 300 || exit 1; done; done
+> for w in 4 16; do for e in pa68crun pa68nrun; do python3 tests/tools/pool-check.py --engine $(S0)/$$e --flags "--standard rt/prelude/standard.a68" --workers $$w --need none --per-task walked=1000 tests/walks/*.a68 || exit 1; done; done
+> for e in pa68crun pa68nrun; do PA68_WORKERS=2 python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus \
+>   --flags "--standard rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/walks/await_unrelated.a68 --jobs 1 --timeout 300 || exit 1; done
 > for w in 1 4 128; do for e in pa68crun pa68nrun; do echo "== $$e, PA68_WORKERS=$$w"; \
 >   PA68_WORKERS=$$w PA68_MEM_LONG=65536 PA68_MEM_SLAB=8192 python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68 --prelude rt/lib/parallel.a68 --prelude rt/lib/rows.a68" \
 >     --gnu-prelude rt/prelude/ga68compat.a68 --own $(WORKER_TESTS) --jobs 8 --timeout 600 || exit 1; done; done
@@ -945,7 +960,7 @@ print-checks:
 # ---- the house style (decision D30): every source but the lexer's regime tests is in the form pa68restyle writes ----
 STYLED_SOURCES := $(wildcard src/*/*.a68 rt/prelude/transput.a68 rt/prelude/formats.a68 rt/prelude/binary.a68 rt/prelude/platform.a68 rt/prelude/modules.a68 rt/prelude/ga68compat.a68 rt/prelude/jit_pa68.a68 rt/core/*.a68 rt/lib/*.a68 tests/lib/*.a68 tests/lib/compiled/*.a68 tests/mod/*.a68 tests/mod/inc/*.a68 tests/mod/inc/*.a68.md tests/core/*.a68 tests/fp/*.a68 tests/opt/*.a68 tests/tune/*.a68 \
                   tests/boot/*.a68 tests/boot/*.a68.md tests/syntax/*.a68 tests/modes/*.a68 tests/ident/*.a68 tests/coerce/*.a68 tests/scope/*.a68 \
-                  tests/effects/*.a68 tests/ir/*.a68 tests/ir/listing/*.a68 tests/ir/listing/*.a68.md tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68 tests/c/*.a68 tests/limits/*.a68 tests/stackend/*.a68 \
+                  tests/effects/*.a68 tests/ir/*.a68 tests/ir/listing/*.a68 tests/ir/listing/*.a68.md tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68 tests/c/*.a68 tests/limits/*.a68 tests/stackend/*.a68 tests/walks/*.a68 \
                   tests/sep/*/*.a68 tests/septime/*/*.a68 tests/vec/*.a68 tests/vec/mod/*.a68 tests/vec/devices/*.a68 tests/vec/offer/*.a68 tests/vec/bodies/*.a68 tests/vec/late/*.a68 tests/vec/cpath/*.a68)
 check-style: $(S0)/pa68restyle
 > $(S0)/pa68restyle --modes tools/restyle-modes.txt --check $(STYLED_SOURCES)

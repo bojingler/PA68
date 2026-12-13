@@ -1,0 +1,6 @@
+COMMENT (X206) a failure that comes up a recursion 20 000 deep through awaited futures COMMENT
+BEGIN
+  INT zero = 0;
+  PURE PROC nest = (INT n) INT: IF n = 0 THEN 1 OVER zero ELSE FUT INT f = ASYNC (nest (n - 1)); AWAIT f + 1 FI;
+  print ((whole (nest (20000), 0), newline))
+END

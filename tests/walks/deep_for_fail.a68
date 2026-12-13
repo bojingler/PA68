@@ -1,0 +1,10 @@
+COMMENT (X206) a failure that comes up a recursion 5 000 deep through the bodies of DPAR FOR clauses: the first
+iterations take a few microseconds, so the rest of each loop, whose last iteration goes on down, is cut into chunks
+and queued COMMENT
+BEGIN
+  INT zero = 0;
+  PURE PROC spin = (INT m) INT: BEGIN INT s := 0; FOR i TO m DO s := (s + i) MOD 1000003 OD; s END;
+  PURE PROC nest = (INT n) INT:
+    IF n = 0 THEN 1 OVER zero ELSE [] INT v = DPAR FOR i TO 8 DO (i = 8 | nest (n - 1) | spin (5000)) OD; v[8] + 1 FI;
+  print ((whole (nest (5000), 0), newline))
+END

@@ -1,0 +1,7 @@
+COMMENT (X206) a recursion 20 000 deep through DPAR clauses that succeeds: the pool's report counts its steps over
+chains of task records, which grew with the square of the depth (the walk of a spawn to a sleeper, of a search from
+another queue's task up to the joiner; check-workers bounds them) COMMENT
+BEGIN
+  PURE PROC nest = (INT n) INT: IF n = 0 THEN 0 ELSE [] INT v = DPAR (nest (n - 1), 1); v[1] + v[2] FI;
+  print ((whole (nest (20000), 0), newline))
+END

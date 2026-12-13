@@ -1,0 +1,17 @@
+COMMENT (X206) the first unit of a DPAR clause fails while the second has gone 20 000 levels deep through DPAR clauses
+and awaited futures and spins at the bottom: the second is cancelled, and the futures its worker runs in place are
+given up from the lowest, every run once (the runs were given up one at a time, each through the whole chain);
+the bottom spins for hours, so a cancellation missed is a run beyond the time limit.  One
+worker runs the first unit alone (the second is skipped); with more, the second is under way when the first fails
+(the first spins longer than the way down takes) COMMENT
+BEGIN
+  INT zero = 0;
+  PURE PROC spin = (INT m) INT: BEGIN INT s := 0; FOR i TO m DO s := (s + i) MOD 1000003 OD; s END;
+  PURE PROC nest = (INT n) INT:
+    IF n = 0 THEN spin (4000000000000)
+    ELIF ODD n THEN [] INT v = DPAR (nest (n - 1), 1); v[1] + v[2]
+    ELSE FUT INT f = ASYNC (nest (n - 1)); AWAIT f + 1
+    FI;
+  [] INT w = DPAR ((spin (300000000); 1 OVER zero), nest (20000));
+  print ((whole (w[1] + w[2], 0), newline))
+END

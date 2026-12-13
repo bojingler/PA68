@@ -1,0 +1,9 @@
+COMMENT (X206) a failure that comes up a recursion 20 000 deep through DPAR clauses: the second unit of every
+level spins for a millisecond, so it is still queued or running when the failure comes, an outcome is fixed at every
+level, and every level's join asked the cancellation test, which walked to the root each time COMMENT
+BEGIN
+  INT zero = 0;
+  PURE PROC spin = (INT m) INT: BEGIN INT s := 0; FOR i TO m DO s := (s + i) MOD 1000003 OD; s END;
+  PURE PROC nest = (INT n) INT: IF n = 0 THEN 1 OVER zero ELSE [] INT v = DPAR (nest (n - 1), spin (1000000)); v[1] + v[2] FI;
+  print ((whole (nest (20000), 0), newline))
+END

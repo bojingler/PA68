@@ -33,6 +33,7 @@ extern void pa_x_collect(void);
 extern void pa_x_cancel_poll(void);   /* (the C backend's cancellation point: a look, no collection) */
 extern int32_t pa68_gc_due(void);
 extern void pa_x_session_begin(void);
+extern int pa_x_test_asleep(int w);   /* (X206) rt/c/pa68par.c: worker w sleeps at a join or an await */
 
 enum { SUCCEED = 0, FAIL = 1, ANY = 2, ANY_FINITE = 3 };   /* ANY_FINITE: succeeds or fails, never waits for cancellation (the units of a group left open under one worker, where they run at the spawn) */
 static int unit_mode_of_left = ANY;
@@ -97,7 +98,7 @@ static int64_t eval(uint64_t key, int depth, int mode, int *status) {
 
 /* ---- what compiled code does at a poll ---- */
 static inline void poll(void) { if (pa_gc_pending) pa_x_collect(); }
-static void die(const char *what, uint64_t key) { char b[200]; int n = snprintf(b, sizeof b, "POOL TEST FAIL: %s (key %llx)\n", what, (unsigned long long)key); if (write(1, b, (size_t)n)) {} if (getenv("HARNESS_ABORT")) abort(); _exit(99); }
+static void die(const char *what, uint64_t key) { char b[200]; int n = snprintf(b, sizeof b, "POOL TEST FAIL: %s (key %llx)\n", what, (unsigned long long)key); if (n > (int)sizeof b - 1) n = (int)sizeof b - 1; if (write(1, b, (size_t)n)) {}   /* (X206: a longer text was written past the buffer) */ if (getenv("HARNESS_ABORT")) abort(); _exit(99); }
 
 /* a group instance, for the checks: never freed */
 typedef struct inst { _Atomic int joined; int n; _Atomic int *ran; int64_t *results; struct inst *up; } inst;
@@ -125,8 +126,19 @@ static void spin(uint64_t key, int64_t n, inst *owner) {   /* some work with pol
     if (gone(owner)) die("a child still runs after its group's join returned", key);
   }
 }
+/* (X206) a task's place among its parents, as place_task of rt/c/pa68tasks.h gives it: one deeper than its parent, its
+   jump pointer one of its ancestors (a chunk split from another has the parents of the one it was split from: the
+   review of X206, P9, where a split chunk kept the place of a child of that chunk) */
+static int placed_right(const pa_task *t) {
+  if (!t->parent) return t->depth == 0;
+  if (t->depth != t->parent->depth + 1) return 0;
+  const pa_task *j = (const pa_task *)(t->jump & ~((uintptr_t)1 << 63)), *a = t->parent;
+  while (a && a != j) a = a->parent;
+  return a && a == j;
+}
 static void child_run(pa_task *t) {   /* a DPAR unit */
   args_t *a = (args_t *)t->args; check_args(a);
+  if (!placed_right(t)) die("a unit runs with the wrong depth or jump pointer", a->key);
   inst *in = a->in; int i = (int)t->index;
   if (gone(in)) die("a child starts after its group's join returned", a->key);
   if (atomic_fetch_add(&in->ran[i], 1) != 0) die("a child ran twice", a->key);
@@ -158,6 +170,7 @@ int pa_x_vec_body(void *args, const void *dev, int64_t done, double ns_each, voi
 }
 static void for_body(pa_task *t) {   /* a chunk of a DPAR FOR as the compiled chunk routine runs it: the iterations t->index to t->last, the index of each written to pa_task_index, the control stepping by t->by, the value into its element of t->results */
   int64_t lo = t->index, hi = t->last, control = t->control, by = t->by; char *results = t->results;
+  if (!placed_right(t)) die("a chunk runs with the wrong depth or jump pointer", 0);
   for (int64_t k = lo; k <= hi; k++, control += by) {
     pa_task_index = k;
     for_args *a = (for_args *)t->args; if (a->magic != MAGIC) die("a loop's argument record was overwritten", 0);
@@ -179,6 +192,7 @@ static void for_body(pa_task *t) {   /* a chunk of a DPAR FOR as the compiled ch
 }
 static void fut_run(pa_fut *t) {
   args_t *a = (args_t *)t->args; check_args(a);
+  if (!placed_right(t)) die("a future runs with the wrong depth or jump pointer", a->key);
   atomic_fetch_add(&n_futures, 1);
   int64_t v = run_node(a->key, (int)a->depth, (int)a->mode, NULL);
   int64_t *slot = (int64_t *)pa_heap_raw(sizeof(int64_t)); *slot = v;
@@ -724,6 +738,7 @@ static void sp_body(pa_task *t) {
       pa_x_raise_text(79, "pool_test: an iteration below a split part fails\n");
     } else if (k == d + 2 || k == d + 3) {   /* the part, split from D: runs until it is cancelled */
       atomic_store(&sp_part_started, 1);
+      if (!placed_right(t)) die("check_split_published: a part split from a chunk has the wrong depth or jump pointer", 0);   /* (X206) */
       for (int64_t e = ip_now(); ; ) {
         poll(); sf_still(10000);
         if (ip_now() - e > 2000000000) die("check_split_published: a part split from a chunk ran on for two seconds behind a failure below its first index: the outcome waited for it", 0);
@@ -754,6 +769,49 @@ static void check_split_published(int workers) {
   printf("check_split_published: the part was cancelled (attempts %d)\n", attempt);
 }
 
+/* ---- (X206) a sleeper more than sixteen levels above the task queued (the review of X206, P8): the main thread sleeps
+   at the join of a group whose other unit goes down a chain of groups of one unit on the other worker; forty levels
+   below, two units are queued, and the creator runs the first, which waits for the second: the main thread alone can
+   run it.  Beyond sixteen steps the push asks the sleepers' row (wake_choice, sleeping_on); a sleeper missing from it
+   sleeps to the join's end, and the creator runs the second unit after the first has given up waiting (two seconds).
+   Two workers; each unit of the outer group takes its part by the thread it runs on, and the chain waits until the
+   main thread is asleep (pa_x_test_asleep) before the push */
+#define FS_LEVELS 40
+static _Atomic int fs_bottom, fs_u2_done; static _Atomic uintptr_t fs_u2_thread; static uintptr_t fs_main;
+static void fs_u1(pa_task *t) { for (int64_t e = ip_now(); !atomic_load(&fs_u2_done) && ip_now() - e < 2000000000LL; ) ip_spin(1000); *(int64_t *)t->value = 1; }
+static void fs_u2(pa_task *t) { atomic_store(&fs_u2_thread, (uintptr_t)pthread_self()); atomic_store(&fs_u2_done, 1); *(int64_t *)t->value = 2; }
+static void fs_level(pa_task *t) {
+  int level = (int)(intptr_t)t->args; int64_t results[2];
+  if (level < FS_LEVELS) {
+    pa_group *g = pa_x_group_begin("DPAR", 31, 1);
+    pa_x_spawn(g, fs_level, NULL, (void *)(intptr_t)(level + 1), 1, &results[0], 31);
+    pa_x_group_join(g);
+  } else {
+    atomic_store(&fs_bottom, 1);
+    for (int64_t e = ip_now(); !pa_x_test_asleep(0) && ip_now() - e < 5000000000LL; ) ip_spin(1000);
+    pa_group *g = pa_x_group_begin("DPAR", 32, 2);
+    pa_x_spawn(g, fs_u1, NULL, NULL, 1, &results[0], 32);
+    pa_x_spawn(g, fs_u2, NULL, NULL, 2, &results[1], 32);
+    pa_x_group_join(g);
+  }
+  *(int64_t *)t->value = 1;
+}
+static void fs_top(pa_task *t) {   /* on the main thread: wait for the chain's bottom, then to the join; elsewhere: the chain */
+  if ((uintptr_t)pthread_self() == fs_main) { for (int64_t e = ip_now(); !atomic_load(&fs_bottom) && ip_now() - e < 5000000000LL; ) ip_spin(100); *(int64_t *)t->value = 1; }
+  else fs_level(t);
+}
+static void check_far_sleeper(int workers) {
+  if (workers != 2) return;
+  fs_main = (uintptr_t)pthread_self(); fs_bottom = 0; fs_u2_done = 0; fs_u2_thread = 0;
+  int64_t results[2];
+  pa_group *g = pa_x_group_begin("DPAR", 30, 2);
+  for (int i = 1; i <= 2; i++) pa_x_spawn(g, fs_top, NULL, (void *)(intptr_t)1, i, &results[i - 1], 30);
+  pa_x_group_join(g);
+  if (!atomic_load(&fs_bottom)) die("check_far_sleeper: the chain was not built (both units on one thread)", 0);
+  if (atomic_load(&fs_u2_thread) != fs_main) die("check_far_sleeper: the main thread, asleep forty levels above a unit only it could run, was not woken (wake_choice: sleeping_on)", 0);
+  printf("check_far_sleeper: the main thread was woken forty levels up\n");
+}
+
 int main(int argc, char **argv) {
   uint64_t seed = argc > 1 ? strtoull(argv[1], NULL, 0) : 1; long rounds = argc > 2 ? atol(argv[2]) : 1000;
   if (argc > 3) max_depth = atoi(argv[3]);
@@ -774,6 +832,7 @@ int main(int argc, char **argv) {
   if (getenv("PA68_WORKERS") && !getenv("HARNESS_NO_REACH")) check_settle(atoi(getenv("PA68_WORKERS")));
   if (getenv("PA68_WORKERS") && !getenv("HARNESS_NO_REACH")) check_waitcost(atoi(getenv("PA68_WORKERS")));
   if (getenv("PA68_WORKERS") && !getenv("HARNESS_NO_SPLIT")) check_split_published(atoi(getenv("PA68_WORKERS")));
+  if (getenv("PA68_WORKERS") && !getenv("HARNESS_NO_SLEEPER")) check_far_sleeper(atoi(getenv("PA68_WORKERS")));   /* (X206) */
   static volatile long round; static volatile int expected; static volatile int64_t value; static inst *volatile round_inst;
   long fails = 0, oks = 0;
   char *ds0 = pa_ds_top;

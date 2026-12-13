@@ -1,0 +1,10 @@
+COMMENT (X206) a recursion 20 000 deep through DPAR clauses and awaited futures in turn, which succeeds: a worker
+runs the futures in place, and its looks went through every run of its chain COMMENT
+BEGIN
+  PURE PROC nest = (INT n) INT:
+    IF n = 0 THEN 0
+    ELIF ODD n THEN [] INT v = DPAR (nest (n - 1), 1); v[1] + v[2]
+    ELSE FUT INT f = ASYNC (nest (n - 1)); AWAIT f + 1
+    FI;
+  print ((whole (nest (20000), 0), newline))
+END

@@ -1,0 +1,27 @@
+COMMENT (X206, the review's F1) the same with DPAR clauses, DPAR FOR bodies and awaited futures in turn, 10 000 levels:
+the worker that runs the first recursion's futures in place looked through its whole list of runs at every pass of
+the second (30 million steps); the list is chained (every future awaited by the task that made it), so a look asks
+its nearest awaiter COMMENT
+BEGIN
+  INT zero = 0;
+  PURE PROC spin = (INT m) INT: BEGIN INT s := 0; FOR i TO m DO s := (s + i) MOD 1000003 OD; s END;
+  PURE PROC a = (INT n) INT:
+    IF n = 0 THEN spin (2000) + 1 OVER zero
+    ELSE CASE n MOD 3 + 1
+         IN BEGIN [] INT v = DPAR (a (n - 1), spin (100000)); v[1] + v[2] END,
+            BEGIN [] INT v = DPAR FOR i TO 8 DO (i = 8 | a (n - 1) | spin (501)) OD; v[8] + 1 END,
+            BEGIN FUT INT f = ASYNC (a (n - 1)); AWAIT f + 1 END
+         ESAC
+    FI;
+  PURE PROC b = (INT n) INT:
+    IF n = 0 THEN spin (4000000000000)
+    ELIF n = 3333 THEN [] INT v = DPAR ((spin (30000000); 1 OVER zero), b (n - 1)); v[1] + v[2]
+    ELSE CASE n MOD 3 + 1
+         IN BEGIN [] INT v = DPAR (b (n - 1), spin (1000)); v[1] + v[2] END,
+            BEGIN [] INT v = DPAR FOR i TO 8 DO (i = 8 | b (n - 1) | spin (6)) OD; v[8] + 1 END,
+            BEGIN FUT INT f = ASYNC (b (n - 1)); AWAIT f + 1 END
+         ESAC
+    FI;
+  [] INT w = DPAR (b (10000), a (10000));
+  print ((whole (w[1] + w[2], 0), newline))
+END

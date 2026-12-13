@@ -285,14 +285,12 @@ One to three lines each, what is open and where its details are. What has been d
 - The library's offers go past those 16 KiB: the layer's host part runs the tree kernels (`pa_vec_tree_real*`, 44 KiB of
   frame; `pa_vec_tree_int`, 36 KiB) on the caller's stack, 48 KiB and more below `pa_x_vec_offer` in 27 of 1023 offers
   measured (16 KiB in 25 more): a task whose stack ends there ends the program instead of failing alone.
-- A deep recursion through `DPAR` clauses or awaited futures at several workers can take minutes: the pool walks a
-  chain of task records as long as the recursion is deep at every spawn (`wake_for`, the parents; before X203b too),
-  at every join (`cancelled`, the parents, whose notes go stale at every outcome fixed) and at every look of a
-  worker running futures in place (`chain_to_give_up`, the runs below). Since X203b the end of such a recursion's
-  stack is a failure that comes up through every level, where it ended the program at once: of the review's
-  generated programs at four workers one run in three to eight took 30 to 240 s (0.5 s before). Notes on every task
-  a walk passed, and a count that moves only where a task is marked, took the joins' walk off (a nested clause:
-  eight runs of eight under a second) but not the looks' (an awaited future: one of eight still took four minutes).
+- A recursion without end through `DPAR` clauses at many workers spends its time in sleeps at joins (a million at
+  sixteen workers for 2.3 million tasks: 10.7 s, 33 s at 128) and, while an outcome is outstanding, in polls that are
+  each a cancellation test (`doc/native.md`, "The pool's walks over a chain of task records"). A recursion that asks
+  less often than every 1024 outcomes fixed walks its chain once at each such asking; an `AWAIT` of a future another
+  worker runs walks the awaiting worker's chain (`in_dynamic_chain`); beyond sixteen levels a spawn asks every
+  worker's entry of the sleepers' row (`wake_choice`: 160 to 340 steps a spawn at 128 workers).
 - A recursion without an end through `PAR` fills the memory on the native engine (24 GiB in 17 s: every constituent
   has a stack of its own), where the end of a stack should end it.
 - A complex division by zero fails on every engine also without the real check (`spec/manifest.md`: `ieee`

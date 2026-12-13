@@ -1,0 +1,13 @@
+COMMENT (X206) a failure comes up a recursion 20 000 deep through DPAR clauses (an outcome fixed at every level: the
+second unit of each spins for a millisecond) while a second recursion, as deep, spins at its bottom and asks the
+cancellation test at its polls: at every level it walked its own chain down to the depth of the outcome just fixed.
+It is cancelled when the failure reaches the clause above both; the bottom spins for hours, so a cancellation missed
+is a run beyond the time limit COMMENT
+BEGIN
+  INT zero = 0;
+  PURE PROC spin = (INT m) INT: BEGIN INT s := 0; FOR i TO m DO s := (s + i) MOD 1000003 OD; s END;
+  PURE PROC a = (INT n) INT: IF n = 0 THEN spin (300000000) + 1 OVER zero ELSE [] INT v = DPAR (a (n - 1), spin (1000000)); v[1] + v[2] FI;
+  PURE PROC b = (INT n) INT: IF n = 0 THEN spin (4000000000000) ELSE [] INT v = DPAR (b (n - 1), 1); v[1] + v[2] FI;
+  [] INT w = DPAR (a (20000), b (20000));
+  print ((whole (w[1] + w[2], 0), newline))
+END
