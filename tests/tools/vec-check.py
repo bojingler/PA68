@@ -430,8 +430,13 @@ def configs():
                want={"any": [r"offers 10: 10 done on a device;"]}),
         Config("sched: a row that comes round goes home last", "sched", ["evict_loop"], env={"PA68_VEC_MEMORY": "768K"}, paths=("native",),
                log_want={"any": [r"^pa68 sched: evict k=4 u=2 "]}, log_never={"any": [r"^pa68 sched: evict k=4 u=1 "]}),
+        # (V7c) the rest of every piece goes home behind its launch (streamed, X177d) and nothing waits for those moves behind
+        # the computation (X195): the host may read the granule of d[n] before its move and fault it home (under load, a third
+        # of runs 48 at a time).  So the line asks what the rule promises: four pieces stream their two ranges home (8 lines),
+        # nothing is left on the device at the report, the host faults at most the granule it reads
         Config("sched: beyond the budget in granules, in pieces (X177d)", "sched", ["beyond"], env={"PA68_VEC_MEMORY": "512K"}, paths=("native",),
-               want={"any": [r"host faults 0 ", r"offers (\d+): \1 done on a device;", r"computations cut into pieces: 1, in 4 pieces"]}),
+               want={"any": [r"host faults [01] ", r"granules on the device 0;", r"offers (\d+): \1 done on a device;", r"computations cut into pieces: 1, in 4 pieces"]},
+               log_count={"any": [(r"^pa68 sched: prefetch k=\d+ base=\S+ bytes=\d+ to=host why=stream ", 8)]}),
         # where no two pieces fit (a piece too large for two), the plan of the whole finds no room: the row comes home first by
         # a prefetch and the host does the work, not by the host's faults (X177c's test of the plan's beyond)
         Config("sched: beyond the budget where no two pieces fit, the host's work", "sched", ["beyond"], tune="always,piece=384K",

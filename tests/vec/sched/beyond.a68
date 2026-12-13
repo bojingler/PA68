@@ -1,7 +1,8 @@
 COMMENT beyond - (X177c, X177d) a row summed on the device, then a computation over it whose working set (the row and a result
   as long) is beyond the device's budget in granules, each row lying across one granule more than it fills, though not in
   bytes: until X177d the plan found no room and the host did the work, its row brought home first by a prefetch; since
-  X177d the work is cut into pieces on the device, and the host faults nothing COMMENT
+  X177d the work is cut into pieces on the device, whose rest goes home behind each piece's launch (streamed): the host
+  faults at most the granule it reads, where it reads before that granule's move (tests/tools/vec-check.py) COMMENT
 ACCESS ROWS, PARALLEL
 BEGIN
   INT n = 32768;
