@@ -1,0 +1,16 @@
+COMMENT body_over_min.a68 (V7c): the integral division and modulo at the ends of the integers in a body, without the overflow
+  check: the least integer OVER -1 is the least integer, a modulo by the least integer is the host's wrapped sum, a modulo by
+  -1 is 0 (the least integer too: the text never divides it by -1, which C and OpenCL C leave undefined); the device gives
+  the host's values (tests/tools/vec-check.py); the reference engine checks overflow unless told COMMENT
+PR check no-overflow PR
+BEGIN
+  INT n = 100000;
+  INT least = - max_int - 1;
+  VEC [1 : n] INT a; FOR i TO n DO a[i] := (ODD i | least | i - n) OD;
+  [] INT q = DPAR FOR i TO n DO a[i] OVER -1 OD;
+  [] INT m = DPAR FOR i TO n DO a[i] MOD least OD;
+  [] INT r = DPAR FOR i TO n DO a[i] MOD -1 OD;
+  INT sq := 0, sm := 0, sr := 0; FOR i TO n DO sq +:= q[i] MOD 1000; sm +:= m[i] MOD 1000; sr +:= r[i] OD;
+  print ((whole (q[1], 0), " ", whole (q[2], 0), " ", whole (m[1], 0), " ", whole (m[2], 0), " ", whole (sq, 0), " ", whole (sm, 0), " ",
+          whole (r[1], 0), " ", whole (sr, 0), newline))
+END

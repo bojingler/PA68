@@ -1,0 +1,18 @@
+COMMENT body_rows3d.a68 (V7c, the review's F3): a captured row of three dimensions with bounds far from 1, read at all
+  three subscripts; its bounds named by a variable dimension; a trim of two dimensions of it; every loop is done on a
+  device COMMENT
+BEGIN
+  INT n = 100000;
+  VEC [-2 : n - 3, 10 : 12, -1 : 0] REAL m;
+  FOR i FROM -2 TO n - 3 DO
+    FOR j FROM 10 TO 12 DO FOR k FROM -1 TO 0 DO m[i, j, k] := i * 8 + j * 2 + k OD OD
+  OD;
+  [, ] REAL t = m[, 11 : 12, 0];
+  [] REAL r1 = DPAR FOR i TO n DO m[i - 3, 10, -1] + m[i - 3, 12, 0] / 2 OD;
+  [] INT r2 = DPAR FOR i TO n DO INT s := 0; FOR d TO 3 DO s +:= d LWB m * 10 + d UPB m OD; s + ELEMS m + i OD;
+  [] REAL r3 = DPAR FOR i TO n DO t[LWB t + i - 1, 2 LWB t] - t[LWB t + i - 1, 2 UPB t] * 3 + 2 UPB t OD;
+  REAL s1 := 0, s3 := 0; INT s2 := 0;
+  FOR i TO n DO s1 +:= r1[i] * (i MOD 7 + 1); s2 +:= r2[i]; s3 +:= r3[i] * (i MOD 3 + 1) OD;
+  print ((fixed (s1, 0, 1), " ", whole (s2, 0), " ", fixed (s3, 0, 1), " ", fixed (r1[n], 0, 1), " ",
+          whole (r2[1], 0), " ", fixed (r3[n], 0, 1), newline))
+END

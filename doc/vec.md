@@ -554,7 +554,8 @@ of 200 000 iterations side by side that the model gives the host cost 1.02 to 1.
 1.75 times while the table of declined loops took the low bits of its hash), and a loop of 10^6 iterations over a local
 row 1.02 to 1.08 times (1.99 to 5.64 times while its result was made in shared memory).
 
-Where a device that runs bodies is attached (no driver's device does yet: the sim with `sim.bodies = host`;
+Where a device that runs bodies is attached (OpenCL by the body's OpenCL C text since V7c; the sim with `sim.bodies =
+host`, `openclc` or `strict`;
 `pa_vec_bodies`, raised with `pa_vec_on`), the worker that creates the loop measures its first iterations as it does
 with several workers, also with one (`PA68_MEASURE_NS`), and offers the rest to the layer (`pa_x_vec_body`); a device
 that runs no bodies changes nothing for a loop. The layer asks in order: `offload=never`; a device that runs bodies and
@@ -599,6 +600,66 @@ that collects, a failure that returns to the runner), over the device's view of 
 fails or a real result is no number. It is the test device of the path: its values are the host's by construction, so
 what it shows is the path (the reach, the plan, the wait, the flag, the redo), not a device's arithmetic, which the
 texts of V7c and V7d bring.
+
+The texts (V7c). With `--vec` the native emitter writes, beside the entry of every eligible body, its OpenCL C text
+(`src/backend/openclc.a68`, module `OPENCLC`; the entry's `openclc` and `openclc_bytes` in the executable's read-only
+data, bit 16 of format 3 in the table of sites; `pa68ir --vec-texts` prints it). The text holds the body routine as a
+device function and a kernel `pa_vecbody` whose eight parameters are the same for every body: the launch's copy of the
+argument record (`__constant`), the base of the captured rows' elements, the result's part, the flag word, the first and
+the last iteration, the control of the first and the step; each work-item takes iterations by the grid's stride and
+calls the function with the iteration twice, so the body's own chunk loop runs once a call. A captured row is its
+descriptor in the record (the runtime's row of n dimensions, {data, off, lw[n], up[n], st[n]}: `doc/cabi.md`), whose
+data field the launch's copy holds as the row's offset from the base: the text forms an element's place as the host does
+from the descriptor, in unsigned arithmetic, behind the test of every subscript against its bounds under every check set
+(no launch reads beyond its rows, whatever a descriptor says). What the text computes is the host's value where the
+host's value is a plain value of its own formula, and the flag elsewhere: a check of the body's check set that fails, a
+division by zero, ENTIER, ROUND or SHORTEN beyond the result's integers, REPR beyond the characters, a subscript beyond
+its bounds, every NaN a real operation makes, LENG and SHORTEN of reals included (and every value that is not finite
+under the real check); integers compute in unsigned forms, an operation of binary32 operands with a binary32 result in
+binary32, everything else in binary64 (`cl_khr_fp64` where a double stands in the text). The text begins with `#pragma
+OPENCL FP_CONTRACT OFF`; it is built with the kernels' options and `-w`, nothing else (`tests/tools/devtext-check.py`
+holds the string to the kernels' and `-w`). Without `-w` NVIDIA's driver writes the count of its compiler's warnings on
+the process's error stream itself ("2 warnings generated." for the first form of the helpers, which tested the check set
+as a constant: clang's warning of a constant operand of `||` in `pa_rf` and `pa_rd`, which changed no meaning; the
+helpers are written for the body's check set now, and no text of the tests draws a warning). Nothing of a body's build
+log reaches the program's streams on any path: the OpenCL backend does not read it (its report says the driver's
+status), and the sim's C compiler writes its errors into a file of its own, which the sim removes. On a text it refuses
+NVIDIA's driver writes "1 error generated." on the process's error stream all the same, which no option stops (it takes
+no option of clang's, `-fno-caret-diagnostics` included): a refused text is a defect of `OPENCLC`, against which the
+judges hold every text (compiled as C, through the double, on the device).
+
+On a device with memory of its own (NVIDIA's OpenCL: buffers) a captured row reaches the device where its elements lie
+within one block of the collector, of any domain: the layer packs every captured row's range into one buffer (each at a
+multiple of 16), rewrites the data fields of its copy of the record as those offsets, asserts on the host before the
+launch that each row's places from its rewritten descriptor are exactly its range in the buffer (a failing assertion is
+the outcome "places the layer refused" and the host's work, never a launch), copies the rows and the record, and the
+launch copies the result's part home; a launch given up keeps its three buffers with what it reads. The model counts the
+copies at the record's `rate.copy_in_bw` and `rate.copy_out_bw`. The program of a text is built at the first launch of
+its entry on a device that the model chose (never for a loop the model gives the host), while the creator is parked (a
+collection runs beside the build: the report's "collections beside the build of a text"), and a second worker that
+launches the same entry meanwhile waits for it, parked as well. A device's table of programs grows by doubling, without
+a bound of its own. A text the driver does not take is the outcome "a text the driver did not take"; a build refused for
+want of memory (the table's, or the driver's) is "memory refused", and a later launch builds again; in both the host
+runs the body and the device stays. Fine-grained shared memory through OpenCL (SVM) is not used: NVIDIA's OpenCL has
+none, and no device here offers it.
+
+The sim runs a body by its text where its record says `sim.bodies = openclc`: the text compiled as C behind
+`rt/c/pa68vec_oclc.h` by the system's C compiler (`PA68_SIM_CC`, else `cc`; started by `posix_spawn` with a time limit,
+in a directory of its own under `TMPDIR` that its detach removes, once a text in a process, at the first launch the
+model chose, as OpenCL builds; its table of texts grows by doubling), run as three work-items one after the other. The
+functions of the text are `<tgmath.h>`'s there, so that a binary32 argument takes the binary32 form as OpenCL C's
+overloads do (behind `<math.h>` binary32 ROUND rounded a half towards zero: the review of V7c, F1); in shared memory
+over its view (the record's data fields rewritten as offsets from the least of the rows' views), with memory of its own
+over the layer's buffers. With `sim.bodies = strict` every element access of the text is held to the launch's places and
+a signed overflow traps. The OpenCL driver double (`tests/native/fakeocl.c`) compiles a body's text the same way, holds
+every element access to the launch's buffers, and models NVIDIA where the pragma or the option is missing (products and
+sums fused, binary32 divided by a reciprocal).
+
+What it costs: a compilation with `--vec` writes 3.5 to 6.6 KB of text a body (the median 4.6 KB over the 167 texts of
+the tests' bodies); a run pays the build of a text once a device: on the RTX 4090 with NVIDIA's OpenCL (620.73.04) about
+40 ms a text where the driver's compute cache does not have it, 0.8 ms where it does (three rounds, a fresh
+`CUDA_CACHE_PATH` a round, which NVIDIA's OpenCL reads too).
+
 
 ## The OpenCL backend
 
@@ -1056,20 +1117,28 @@ beside the other tools.
 ## The report
 
 `PA68_VEC_VERBOSE=1` writes lines beginning `pa68 vec:` to the standard error when the program ends (behind its own
-output): the list and where it came from; what was noted (words not built, selectors, items not understood, devices
-not selected, a device reached twice); for each device whether it was attached or set aside and why, where its facts
-came from, its memory and the kinds it announced and that may be used, its budget and its domain or why it has none,
-and the backend's counts (the sim's: arenas, fills, discards, moves, host faults, the granules on the device at the
-end, buffers, copies, launches and the modelled time; OpenCL's: the program's build, launches, those with an element
-the device would not give, copies, refusals, failures, late launches; CUDA's: the same, the PTX's load, and the managed
-arenas mapped and given back); the word that counts the granules on devices; what became of the offers
-(done on a device, and why not: no operand in `VEC` storage, no device does it exactly, beyond the budget, the model
-chose the host, a rate not known, an element the device would not give, memory refused, a device failed, did not end,
-was lost) and how many each device did; the collections that ran while an offer waited and those a domain over its
-budgets asked for; the computations divided between a device and the host (X177f), the elements each side did and the
-helpers called and come; the offer's settings; for each site of a vector generator the blocks and bytes it made in each
-domain, and what its table says of it (X177a: its consumers with their positions, host writes and reads, escapes).
-`PA68_GC=verbose` reports each domain of the collector (`doc/native.md`).
+output): the list and where it came from; what was noted (words not built, selectors, items not understood, devices not
+selected, a device reached twice); for each device whether it was attached or set aside and why, where its facts came
+from, its memory and the kinds it announced and that may be used, its budget and its domain or why it has none, and the
+backend's counts (the sim's: arenas, fills, discards, moves, host faults, the granules on the device at the end,
+buffers, copies, launches and the modelled time, and with `sim.bodies = openclc` or `strict` the bodies' texts its C
+compiler took and refused, with the first refusal's node and reason; OpenCL's: the program's build, launches, those with
+an element the device would not give, copies, refusals, failures, late launches, and (V7c) the bodies' programs built,
+the milliseconds their builds took, those refused with the driver's status (never their build log), the body launches;
+CUDA's: the same but the bodies' programs, the PTX's load, and the managed arenas mapped and given back); the word that
+counts the granules on devices; what became of the offers (done on a device, and why not: no operand in `VEC` storage,
+no device does it exactly, beyond the budget, the model chose the host, a rate not known, an element the device would
+not give, memory refused, a device failed, did not end, was lost) and how many each device did; what became of the
+bodies of `DPAR FOR` loops offered (V7b: done on a device, given back by the flag, no device runs bodies, no device does
+it exactly, a row no device reaches, a rate not known, the model chose the host, `offload=never`, beyond the budget,
+memory refused, a device failed, did not end in time, was set aside while it waited, was lost, more captures than a
+launch takes; V7c: no device takes its text, a text the driver did not take, places the layer refused), the iterations
+done on a device and computed again behind the flag; the collections that ran while an offer waited, those beside the
+build of a body's text (V7c) and those a domain over its budgets asked for; the computations divided between a device
+and the host (X177f), the elements each side did and the helpers called and come; the offer's settings; for each site of
+a vector generator the blocks and bytes it made in each domain, and what its table says of it (X177a: its consumers with
+their positions, host writes and reads, escapes). `PA68_GC=verbose` reports each domain of the collector
+(`doc/native.md`).
 
 ## The switches, in short
 

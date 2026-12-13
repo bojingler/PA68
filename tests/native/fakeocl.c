@@ -15,6 +15,9 @@
      no_device        clGetPlatformIDs finds no platform
      no_fp64          the device announces no cl_khr_fp64
      build_fail       clBuildProgram fails
+     body_build_fail  (V7c) clBuildProgram refuses a body's text (one of OPENCLC's, rt/c/pa68vec_oclc.h)
+     body_build_nomem (V7c) clBuildProgram answers a body's text with CL_OUT_OF_HOST_MEMORY
+     slow_build:MS    (V7c) the build of a body's text takes MS milliseconds more
      alloc:K          clCreateBuffer refuses (CL_MEM_OBJECT_ALLOCATION_FAILURE)
      first_kernel:K   clEnqueueNDRangeKernel refuses with -4, as NVIDIA's at the first kernel of a buffer beyond its memory
      broken:K         the K-th kernel's event ends with an error (-9999: the device is broken)
@@ -34,7 +37,10 @@
    kernel the context runs (0.84 s behind another offer's kernel on the 4090): the double takes such a release, behind a
    kernel that never ends or (lazy) within 2 ms of a command queued without blocking, for a violation; and (lazy) a
    transfer of the program's memory on a queue within 2 ms of a kernel queued there.  An error of one command (broken:K)
-   fails that command's event alone, as a conforming driver may. */
+   fails that command's event alone, as a conforming driver may.  One difference it keeps on purpose (V7c): NVIDIA's driver
+   (620.73.04) writes its count of a refused text's errors ("1 error generated.") on the process's standard error itself,
+   whatever the build's options (it takes no option of clang's, -fno-caret-diagnostics included); the double writes
+   nothing there, so a test's streams hold what PA/68 writes and nothing else. */
 #define _GNU_SOURCE
 #include <math.h>
 #include <pthread.h>
@@ -44,6 +50,8 @@
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
+#define PA_OCLC_BUILDER
+#include "pa68vec_oclc.h"
 
 typedef int32_t cl_int; typedef uint32_t cl_uint; typedef uint64_t cl_ulong;
 static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
@@ -53,6 +61,7 @@ static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
 /* ---- the injections ---- */
 static int ready; static long at_alloc = -1, at_first_kernel = -1, at_broken = -1, at_late = -1;
 static int no_device, no_fp64, build_fail, arith, wrong_int, lazy;
+static int body_build_fail, body_build_nomem; static long slow_build_ms;   /* (V7c) a body's text refused; no memory for its build; a build that takes so long */
 static long n_alloc, n_kernel;
 static void read_env(void) {
   if (ready) return;
@@ -66,6 +75,8 @@ static void read_env(void) {
     else if (!strcmp(w, "arith")) arith = 1; else if (!strcmp(w, "wrong_int")) wrong_int = 1; else if (!strcmp(w, "lazy")) lazy = 1;
     else if (!strcmp(w, "alloc")) at_alloc = k; else if (!strcmp(w, "first_kernel")) at_first_kernel = k;
     else if (!strcmp(w, "broken")) at_broken = k; else if (!strcmp(w, "late")) at_late = k;
+    else if (!strcmp(w, "body_build_fail")) body_build_fail = 1; else if (!strcmp(w, "slow_build")) slow_build_ms = k;
+    else if (!strcmp(w, "body_build_nomem")) body_build_nomem = 1;
   }
 }
 static int hit(long at, long count) { return at == 0 || (at > 0 && at == count); }
@@ -75,10 +86,10 @@ static int platform_obj, device_obj;   /* their addresses are the handles */
 typedef struct { int refs; } context;
 typedef struct { int refs; int stuck; double kernel_until; } queue;   /* stuck: a kernel that never ends stands in it; kernel_until (lazy): its last kernel is seen ended from then on */
 typedef struct { int refs; size_t bytes; unsigned char *p; int pinned; } mem;   /* pinned: CL_MEM_ALLOC_HOST_PTR */
-typedef struct { int refs; int contract, approx_div; } program;
-typedef struct { int refs; int which; program *prog; unsigned char args[12][16]; int sizes[12]; } kernel;
+typedef struct { int refs; int contract, approx_div; char *text; size_t len; pa_oclc_runner run; char why[240]; } program;   /* (V7c) text: a body's */
+typedef struct { int refs; int which; program *prog; unsigned char args[12][16]; int sizes[12]; size_t global; } kernel;
 typedef struct { int refs; cl_int status; double born; } event;
-static const char *const names[] = { "pa_real_op", "pa_int_op", "pa_widen", "pa_entier", "pa_tree_real", "pa_tree_int", "pa_v32", "pa_rounds" };
+static const char *const names[] = { "pa_real_op", "pa_int_op", "pa_widen", "pa_entier", "pa_tree_real", "pa_tree_int", "pa_v32", "pa_rounds", "pa_vecbody" };
 enum { CL_SUCCESS = 0, CL_DEVICE_NOT_FOUND = -1, CL_MEM_OBJECT_ALLOCATION_FAILURE = -4, CL_BUILD_PROGRAM_FAILURE = -11,
        CL_INVALID_VALUE = -30, CL_INVALID_KERNEL_NAME = -46, CL_INVALID_ARG_INDEX = -49, CL_PLATFORM_NOT_FOUND_KHR = -1001 };
 static double fnow(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec + (double)t.tv_nsec * 1e-9; }
@@ -181,6 +192,7 @@ void *clCreateProgramWithSource(void *c, cl_uint n, const char **texts, const si
     size_t len = lens && lens[i] ? lens[i] : strlen(texts[i]);
     char *t = strndup(texts[i], len);
     if (strstr(t, "#pragma OPENCL FP_CONTRACT OFF")) p->contract = 0;
+    if (strstr(t, "pa_vecbody")) { p->text = t; p->len = len; t = NULL; }   /* (V7c) a body's text: compiled at the build */
     free(t);
   }
   if (err) *err = CL_SUCCESS;
@@ -190,10 +202,29 @@ cl_int clBuildProgram(void *pr, cl_uint n, void *const *ds, const char *opts, vo
   (void)n; (void)ds; (void)notify; (void)data; read_env();
   program *p = pr;
   p->approx_div = !(opts && strstr(opts, "-cl-fp32-correctly-rounded-divide-sqrt"));
-  return build_fail ? CL_BUILD_PROGRAM_FAILURE : CL_SUCCESS;
+  if (build_fail) return CL_BUILD_PROGRAM_FAILURE;
+  if (p->text) {   /* (V7c) a body's text: compiled as C (rt/c/pa68vec_oclc.h), every element access held to the launch's buffers; as NVIDIA's
+                      OpenCL was measured, a text without the pragma has its products and sums fused, and one built without the option
+                      divides binary32 by a reciprocal; slow_build:MS makes the build take so long more */
+    if (slow_build_ms > 0) { struct timespec ts = { slow_build_ms / 1000, (slow_build_ms % 1000) * 1000000L }; nanosleep(&ts, NULL); }
+    if (body_build_fail) { snprintf(p->why, sizeof p->why, "the fake driver refuses a body's text (PA68_FAKE_DRIVER=body_build_fail)"); return CL_BUILD_PROGRAM_FAILURE; }
+    if (body_build_nomem) { snprintf(p->why, sizeof p->why, "the fake driver has no memory for a body's build (PA68_FAKE_DRIVER=body_build_nomem)"); return -6; }
+    char dir[400]; const char *tmp = getenv("TMPDIR");   /* (a directory of its own a build, removed behind it: builds may run side by side) */
+    snprintf(dir, sizeof dir, "%s/pa68fakeocl.XXXXXX", tmp && *tmp ? tmp : "/tmp"); if (!mkdtemp(dir)) dir[0] = 0;
+    const char *flags[6]; int nf = 0;
+    flags[nf++] = "-DPA_OCLC_CHECK";
+    if (p->contract) { flags[nf++] = "-ffp-contract=fast"; flags[nf++] = "-mfma"; }
+    if (p->approx_div) flags[nf++] = "-freciprocal-math";
+    flags[nf] = NULL;
+    p->run = dir[0] ? pa_oclc_build(dir, pa_oclc_key(p->text, p->len) ^ (unsigned long)(uintptr_t)p, p->text, p->len, flags, 120.0, p->why, sizeof p->why) : NULL;
+    if (!dir[0]) snprintf(p->why, sizeof p->why, "no directory to compile in");
+    if (dir[0]) rmdir(dir);   /* (empty again: the builder removes its files) */
+    return p->run ? CL_SUCCESS : CL_BUILD_PROGRAM_FAILURE;
+  }
+  return CL_SUCCESS;
 }
 cl_int clGetProgramBuildInfo(void *p, void *d, cl_uint what, size_t cap, void *out, size_t *got) {
-  (void)p; (void)d; (void)what; const char *s = "the fake driver refuses to build (PA68_FAKE_DRIVER=build_fail)";
+  (void)d; (void)what; const char *s = p && ((program *)p)->why[0] ? ((program *)p)->why : "the fake driver refuses to build (PA68_FAKE_DRIVER=build_fail)";
   return put(s, strlen(s) + 1, cap, out, got);
 }
 void *clCreateKernel(void *pr, const char *name, cl_int *err) {
@@ -271,6 +302,14 @@ static int64_t tree_i(const int64_t *x, int64_t n, int *ov) {
 static int real_bad(double z, int checks) { return isnan(z) || ((checks & 4) && isinf(z)); }
 static void execute(kernel *x) {
   switch (x->which) {
+    case 8: {   /* (V7c) pa_vecbody: the body's text, every work-item of the grid one after the other */
+      mem *rec = ARG(mem *, 0), *rows = ARG(mem *, 1), *res = ARG(mem *, 2); int32_t *flag = MEMP(int32_t, 3);
+      int64_t first = ARG(int64_t, 4), last = ARG(int64_t, 5), c0 = ARG(int64_t, 6), by = ARG(int64_t, 7);
+      if (x->prog && x->prog->run)
+        x->prog->run(rec->p, rows ? rows->p : NULL, res->p, flag, (long)first, (long)last, (long)c0, (long)by, (unsigned long)x->global,
+                     (unsigned long)(rows ? rows->bytes : 0), (unsigned long)res->bytes);
+      break;
+    }
     case 0: {   /* pa_real_op */
       int op = ARG(int, 0), checks = ARG(int, 7); double *a = MEMP(double, 1), *b = MEMP(double, 2), *r = MEMP(double, 4), s = ARG(double, 3);
       int64_t from = ARG(int64_t, 5), to = ARG(int64_t, 6); int32_t *flag = MEMP(int32_t, 8);
@@ -357,16 +396,18 @@ static void execute(kernel *x) {
 }
 /* the buffer arguments of each kernel (by its number in names[]); a NULL buffer only where the kernel takes none */
 static void check_buffers(kernel *x) {
-  static const signed char bufs[8][5] = { { 1, 2, 4, 8, -1 }, { 1, 2, 4, 8, -1 }, { 0, 1, -1 }, { 1, 2, 5, -1 }, { 0, 4, 7, -1 }, { 0, 4, 7, -1 }, { 1, 2, 3, -1 }, { 1, -1 } };
+  static const signed char bufs[9][5] = { { 1, 2, 4, 8, -1 }, { 1, 2, 4, 8, -1 }, { 0, 1, -1 }, { 1, 2, 5, -1 }, { 0, 4, 7, -1 }, { 0, 4, 7, -1 }, { 1, 2, 3, -1 }, { 1, -1 },
+                                          { 0, 1, 2, 3, -1 } };
   for (int j = 0; j < 5 && bufs[x->which][j] >= 0; j++) {
     int i = bufs[x->which][j]; void *m = *(void **)x->args[i];
     if (m == NULL && (x->which == 0 || x->which == 1) && i == 2) continue;   /* (b of a map that has none) */
+    if (m == NULL && x->which == 8 && i == 1) continue;   /* (V7c: a body that captures no row has no rows) */
     if (!is_live(m)) violation(names[x->which], i, m);
   }
 }
 cl_int clEnqueueNDRangeKernel(void *qu, void *k, cl_uint dims, const size_t *off, const size_t *g, const size_t *l, cl_uint nw, void *const *wl, void **ev) {
   (void)dims; (void)off; (void)g; (void)l; (void)nw; (void)wl; queue *q = qu;
-  LOCK; read_env(); check_buffers(k);
+  LOCK; read_env(); check_buffers(k); ((kernel *)k)->global = g ? g[0] : 1;
   long c = ++n_kernel;
   if (hit(at_first_kernel, c)) { UNLOCK; return CL_MEM_OBJECT_ALLOCATION_FAILURE; }
   cl_int st = 0;

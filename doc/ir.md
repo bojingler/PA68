@@ -489,6 +489,12 @@ those and to a predicate of its own over the dump, without the optimiser and wit
 every body of the tests with `DPAR FOR` loops or access clauses (the library's bodies among them). A wrong verdict
 shows in no value. The emitters write a body's verdict into the table of sites (format 3, `doc/native.md`).
 
+(V7c) The OpenCL C text of an eligible body is written by `OPENCLC` (`src/backend/openclc.a68`) from the same IR the
+verdict was made of, for the native emitter's entries and for `pa68ir --vec-texts`: one handler an instruction of the
+subset, the holes of `device_holes` in the C emitter's forms with the flag where the host's helper may fail. A form it
+does not write (none of the tests' bodies has one) leaves the body without a text, and no device that takes OpenCL C
+runs it.
+
 ## The optimiser's account: `--explain-opt`
 
 `pa68c --explain-opt` runs the optimiser as `--opt` does and writes its account to standard error, one line per note

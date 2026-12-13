@@ -167,6 +167,7 @@ const char pa_vec_opencl_text[] =
   "  }\n"
   "}\n";
 const char pa_vec_opencl_options[] = "-cl-fp32-correctly-rounded-divide-sqrt";
+const char pa_vec_opencl_body_options[] = "-cl-fp32-correctly-rounded-divide-sqrt -w";   /* (V7c) a body's text: the same, and no warning on the program's error stream */
 
 /* (X176b) the PTX of the CUDA backend (pa68vec_cuda.c): the same kernels as the OpenCL C above, one entry an operation
    (pa_real_OP, pa_int_OP, pa_widen, pa_entier_1 ENTIER and _2 ROUND, pa_tree_real, pa_tree_int, and pa68devices' pa_v32_OP and

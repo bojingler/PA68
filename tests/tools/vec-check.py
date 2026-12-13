@@ -26,11 +26,13 @@ def fail(what):
 
 class Config:
     def __init__(self, name, record, programs, tune="always", env=None, want=None, never=None, expect=None, tool=True, paths=("native", "c"),
-                 log_want=None, log_never=None, self_test=False, log_count=None, limit=300):
+                 log_want=None, log_never=None, self_test=False, log_count=None, limit=300, quiet=False, counts=None):
         self.name, self.record, self.programs, self.tune, self.env = name, record, programs, tune, env or {}
         self.want, self.never, self.expect, self.tool, self.paths = want or {}, never or {}, expect or {}, tool, paths
         self.log_want, self.log_never, self.self_test, self.log_count = log_want or {}, log_never or {}, self_test, log_count or {}
         self.limit = limit   # (the review of X177d, G1: seconds a run may take; a program that may hang gets a short one)
+        self.quiet = quiet   # ((V7c) no report and no log: the whole error stream is the program's .diag, a line of the layer's included)
+        self.counts = counts   # ((V7c, the review's F3) a program's whole line of bodies, natively: TEXT_BODIES)
 
 DONE = r"offers \d+:.* [1-9]\d* done on a device"
 DIVIDED = r"offers \d+:.* [1-9]\d* divided between a device and the host"   # (X177f)
@@ -39,10 +41,28 @@ ELEMENT = r"offers \d+:.* [1-9]\d* an element the device would not give"   # (X1
 ALL = ["ops", "noreal", "fail_overflow", "fail_division", "fail_sum", "fail_late", "model", "notvec", "rewrite", "par", "home_offer", "tree"]
 # (V7b) the bodies of DPAR FOR loops (tests/vec/bodies): taken by a device that runs them (sim.bodies = host), given back by the flag
 BODIES_OK = ["body_map", "body_rows", "body_short", "body_int", "body_nest"]; BODIES_FLAG = ["body_fail_last", "body_fail_mid", "body_fail_on", "body_nan", "body_overflow"]
+# (V7c, the review of V7c: F3) what becomes of every loop of a program run by its text: the report's line "bodies N: ...", whole.
+# In shared memory a row named otherwise than by subscripts (a bound, a trim held by an identity) is the body's copy on the heap,
+# which no shared domain holds (X82): those loops are "a row no device reaches" there and done where the layer copies (M0)
+TEXT_BODIES = dict({p: "1: 1 done on a device;" for p in ["body_map", "body_short", "body_int", "body_round32"]},
+                   **{p: "1: 1 given back by the flag;" for p in BODIES_FLAG + ["body_bounds", "body_short_overflow", "body_short_product", "body_leng_inf",
+                                                                                 "body_leng_bits"]},
+                   body_rows="2: 2 done on a device;", body_rows_empty="2: 2 done on a device;", body_nest="4: 4 done on a device;",
+                   body_over_min="3: 3 done on a device;", body_short_wrap="3: 3 done on a device;",
+                   body_over_checked="3: 2 done on a device; 1 given back by the flag;", body_entries="70: 70 done on a device;",
+                   body_rows2d="3: 1 done on a device; 2 a row no device reaches;", body_rows3d="3: 1 done on a device; 2 a row no device reaches;",
+                   body_cancel=None)
+TEXT_BODIES_M0 = dict(TEXT_BODIES, body_rows2d="3: 3 done on a device;", body_rows3d="3: 3 done on a device;")
+def configs():   # ((V7c, the review's F3) the configurations of the text forms count every loop of their programs)
+    cs = configs_listed()
+    for c in cs:
+        if c.name.startswith("bodies by their text") and c.counts is None and "refused" not in c.name and "model gives" not in c.name:
+            c.counts = TEXT_BODIES_M0 if c.record == "body_oclc_copies" else TEXT_BODIES
+    return cs
 QUICK = {"PA68_MEASURE_NS": "1", "PA68_CHUNK_NS": "1"}   # (the review of V7b: a first chunk that ends at once, so that every loop offers its rest)
 BODY_DONE = r"bodies \d+:.* [1-9]\d* done on a device"; BODY_FLAG = r"bodies \d+:.* [1-9]\d* given back by the flag"; BODIES = r"pa68 vec: bodies \d+:"
 LOST = (71, r"error F-resource-exhaustion: the device that held these values was lost")
-def configs():
+def configs_listed():
     return [
         # (V7b) the bodies of DPAR FOR loops: run on the device that runs them (its host form) behind the host's measured first
         # chunk, at 1, 4 and 128 workers and under the collector's stress; given back by the flag where an iteration fails (the
@@ -51,6 +71,44 @@ def configs():
         Config("bodies on the device", "body", BODIES_OK, tune="always", want={"native": [BODY_DONE, r"launches' faults 0;"]}, never={"c": [BODIES]},
                log_want={"native": [r"^pa68 sched: body k=[1-9]"]}, self_test="a body's"),
         Config("bodies on the device, one worker", "body", BODIES_OK, tune="always", env={"PA68_WORKERS": "1"}, want={"native": [BODY_DONE]}, never={"c": [BODIES]}),
+        # (V7c) by their OpenCL C text compiled as C (the sim's openclc form): in shared memory, checked (strict: every element
+        # access held to the launch's places, a signed overflow trapping), and with memory of its own (the layer packs and copies)
+        Config("bodies by their text", "body_oclc", BODIES_OK + ["body_over_min", "body_short_wrap", "body_round32", "body_rows2d", "body_rows3d", "body_rows_empty"], tune="always", want={"native": [BODY_DONE, r"launches' faults 0;"]}, never={"c": [BODIES]},
+               log_want={"native": [r"^pa68 sched: body k=[1-9]"]}),
+        Config("bodies by their text, given back by the flag", "body_oclc", BODIES_FLAG + ["body_bounds", "body_short_overflow", "body_short_product", "body_leng_inf", "body_leng_bits"], tune="always",
+               want={"native": [BODY_FLAG]}, never={"native": [BODY_DONE]}),
+        # (V7c) OVER and MOD at the ends under the overflow check: the two loops of MOD done on the device, the loop of OVER
+        # given back by its flag late in the loop (the host fails at the same iteration as every engine)
+        Config("bodies by their text, the overflow late", "body_oclc", ["body_over_checked"], tune="always", want={"native": [BODY_DONE, BODY_FLAG]}, paths=("native",)),
+        Config("bodies by their text, copies, the overflow late", "body_oclc_copies", ["body_over_checked"], tune="always", want={"native": [BODY_DONE, BODY_FLAG]},
+               paths=("native",)),
+        Config("bodies by their text, strict", "body_strict", BODIES_OK + BODIES_FLAG + ["body_cancel", "body_bounds", "body_over_min", "body_over_checked", "body_short_wrap", "body_short_overflow",
+                                                         "body_short_product", "body_round32", "body_rows2d", "body_rows3d", "body_rows_empty",
+                                                         "body_leng_inf", "body_leng_bits"], tune="always", env={"PA68_WORKERS": "4"}, paths=("native",)),
+        Config("bodies by their text, copies", "body_oclc_copies", BODIES_OK + ["body_over_min", "body_short_wrap", "body_round32", "body_rows2d", "body_rows3d", "body_rows_empty"], tune="always", want={"native": [BODY_DONE]},
+               paths=("native",)),
+        Config("bodies by their text, copies, given back by the flag", "body_oclc_copies", BODIES_FLAG + ["body_bounds", "body_short_overflow", "body_short_product", "body_leng_inf", "body_leng_bits"],
+               tune="always", want={"native": [BODY_FLAG]},
+               never={"native": [BODY_DONE]}, paths=("native",)),
+        Config("bodies by their text, one worker", "body_oclc", BODIES_OK + BODIES_FLAG, tune="always", env={"PA68_WORKERS": "1"}, paths=("native",)),
+        # (V7c) texts the C compiler refuses (PA68_SIM_CC=false): the host computes them, the report counts and names the refusal,
+        # and without the report nothing of it reaches the program's error stream
+        # (V7c, the review's F4) the model gives the host every loop: no text is compiled (with memory of its own: in shared memory
+        # the model places the VEC rows with the host, and the loop is "a row no device reaches" before the model is asked of the
+        # body); (F5) seventy entries: the sim's table of texts grows by doubling, every text compiled once, every loop on a device
+        Config("bodies by their text, copies, the model gives the host every loop", "body_oclc_copies", ["body_map"], tune="model,margin=1e9",
+               want={"native": [r"\d+ the model chose the host", r"sim: bodies' texts compiled 0, refused 0,"]}, never={"native": [BODY_DONE]}, paths=("native",)),
+        Config("bodies by their text, seventy entries", "body_oclc", ["body_entries"], tune="always", env={"PA68_MEASURE_NS": "1", "PA68_CHUNK_NS": "1"},
+               want={"native": [r"bodies 70: 70 done on a device;", r"sim: bodies' texts compiled 70, refused 0,"]}, paths=("native",)),
+        Config("bodies by their text, refused", "body_oclc", ["body_map", "body_over_min"], tune="always", env={"PA68_SIM_CC": "false"},
+               want={"native": [r"sim: bodies' texts compiled 0, refused [1-9]\d*: node \d+: "]}, never={"native": [BODY_DONE]}, paths=("native",)),
+        Config("bodies by their text, refused, without the report", "body_oclc", ["body_map", "body_over_min"], tune="always", env={"PA68_SIM_CC": "false"},
+               paths=("native",), quiet=True),
+        Config("bodies by their text, copies, 128 workers", "body_oclc_copies", BODIES_OK + BODIES_FLAG, tune="always", env={"PA68_WORKERS": "128"}, paths=("native",)),
+        Config("bodies by their text, the collector's stress", "body_oclc", ["body_map", "body_rows", "body_fail_mid"], tune="always",
+               env={"PA68_WORKERS": "4", "PA68_GC": "stress,poison"}, paths=("native",), limit=600),
+        Config("bodies by their text, copies, the collector's stress", "body_oclc_copies", ["body_map", "body_rows", "body_fail_mid"], tune="always",
+               env={"PA68_WORKERS": "4", "PA68_GC": "stress,poison"}, paths=("native",), limit=600),
         Config("bodies on the device, 128 workers", "body", BODIES_OK + BODIES_FLAG + ["body_cancel"], tune="always", env={"PA68_WORKERS": "128"}, paths=("native",)),
         Config("bodies on the device, a loop in a unit beside a failing one", "body", ["body_cancel"], tune="always", env={"PA68_WORKERS": "4"}),
         Config("bodies on the device, a loop in a unit beside a failing one, one worker", "body", ["body_cancel"], tune="always", env={"PA68_WORKERS": "1"}),
@@ -541,11 +599,14 @@ def main():
                     "PA68_VEC_CACHE": "off", "PA68_VEC_VERBOSE": "2", "PA68_VEC_LOG": log, "PA68_VEC_MEMORY": "64M",
                     "PA68_DEVICES": os.path.join(s0, "pa68devices") if c.tool else "/nonexistent/pa68devices"})
         env.update(c.env)
+        if c.quiet:
+            for k in ("PA68_VEC_VERBOSE", "PA68_VEC_LOG"): env.pop(k, None)
         p = run_limited([exe], c.limit, env=env, cwd=run_dir)
         progs = where_of[n]; out = open(os.path.join(progs, n + ".out")).read()
         # (X177c) the scheduler's log, made again by the rules of tests/tools/sched-check.py; the lines a configuration names
         text = open(log, errors="replace").read() if os.path.exists(log) else ""
-        try: sched.check_lines(text.split("\n"))
+        try:
+            if not c.quiet: sched.check_lines(text.split("\n"))
         except sched.Fail as e: fail(f"{where}: sched-check: {e}")
         for w in c.log_want.get("any", []) + c.log_want.get(path, []):
             if not re.search(w, text, re.M): fail(f"{where}: the scheduler's log has no line like {w!r}")
@@ -563,7 +624,7 @@ def main():
         status = int(open(os.path.join(progs, n + ".status")).read()) if os.path.exists(os.path.join(progs, n + ".status")) else 0
         diag = open(os.path.join(progs, n + ".diag")).read() if os.path.exists(os.path.join(progs, n + ".diag")) else ""
         report = "\n".join(l for l in p.stderr.splitlines() if l.startswith("pa68 vec:") or l.startswith("pa68: pool:"))   # ((V7b) and the pool's, PA68_POOL_VERBOSE)
-        said = "".join(l + "\n" for l in p.stderr.splitlines() if not l.startswith("pa68 vec:") and not l.startswith("pa68: vector kernels") and not l.startswith("pa68: pool:"))
+        said = "".join(l + "\n" for l in p.stderr.splitlines() if c.quiet or (not l.startswith("pa68 vec:") and not l.startswith("pa68: vector kernels") and not l.startswith("pa68: pool:")))
         # (as run-check.py compares: the program's path by its name, a place in the prelude or the library by the file)
         said_cmp = said.replace(os.path.join(progs, n + ".a68"), n + ".a68")
         said_cmp = re.sub(r"\S*/prelude/(\w+\.a68):\d+:\d+", r"\1", said_cmp)
@@ -581,6 +642,10 @@ def main():
             if not re.search(w, report): fail(f"{where}: the report has no line like {w!r}:\n{report}")
         for w in c.never.get("any", []) + c.never.get(path, []):
             if re.search(w, report): fail(f"{where}: the report has a line like {w!r}:\n{report}")
+        if c.counts is not None and path == "native":   # ((V7c, the review's F3) every loop's outcome)
+            got = [l[len("pa68 vec: bodies "):] for l in report.split("\n") if l.startswith("pa68 vec: bodies ")]
+            if n not in c.counts: fail(f"{where}: no line of bodies is expected for {n} (TEXT_BODIES)")
+            elif c.counts[n] is not None and got != [c.counts[n]]: fail(f"{where}: the report's line of bodies is {got!r}, not {c.counts[n]!r}")
         for m in re.findall(r"modelled time ([0-9.e+-]+) s", report):   # (a launch run from a record that is no launch: F1)
             if float(m) > 100: fail(f"{where}: the device's modelled time is {m} s")
         on = [int(x) for x in re.findall(r"granules on the device (\d+)", report)]

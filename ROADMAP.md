@@ -61,13 +61,13 @@ decision D105).
   site; the memory a program may take is `--vec-memory`. On a device run the library's whole-row operations and the
   bodies of pure `DPAR FOR` loops, as PTX and OpenCL C that the compiler writes and the driver compiles at run time;
   which bodies a device can run is decided (V7a, `doc/ir.md`) and the layer runs them behind the host's measured first
-  chunk where a device takes them (V7b; the sim's host form alone so far), the two emitters (V7c, V7d) and generated
-  programs (V7e) are to come; `LONG REAL` stays on the processor before
+  chunk where a device takes them (V7b), by their OpenCL C text on OpenCL devices (V7c); the PTX emitter (V7d) and
+  generated programs (V7e) are to come; `LONG REAL` stays on the processor before
   Beta 1; the reference interpreter never uses a device. The scheduler divides one computation between the devices and
   the processor's idle workers so that they finish together, at nodes of the library's trees for reductions.
-- OpenCL's fine-grained shared memory as a domain waits for a device that offers it here: POCL has no checksummed item
-  in `contrib/download_prerequisites`, and conda-forge's packages of it do not load as fetched; a build of POCL of our
-  own is a slice.
+- OpenCL's fine-grained shared memory as a domain, and bodies through SVM, wait for a device that offers it here: POCL
+  has no checksummed item in `contrib/download_prerequisites`, and conda-forge's packages of it do not load as fetched;
+  a build of POCL of our own is a slice.
 - CUDA's `where` and `advise` are not given: the driver tells no residency, and a one-sided answer fails under advice
   and races; a sound minimal `where` would need a net gain on the cost shapes in `doc/vec.md`. CUDA's managed memory
   keeps the conservative loss rule (every block in use counts as lost), `resident` answers 0, `fill` is the host's
@@ -98,9 +98,10 @@ decision D105).
   the rules unpin unit ... first`), before X196 as well: not narrowed yet.
 - Bodies of `DPAR FOR` loops on a device (V7b): a body reads every captured row whole into the working set (no
   analysis of subscripts), and a working set beyond the budget sends the body to the host (no pieces). A launch given
-  up keeps what it reads until its device ends it and writes a row the program no longer holds (V7c and V7d inherit
-  that). A program with such a loop attaches the devices of its list at its start, also where it never offers a body
-  (`doc/vec.md`, "What a program sees").
+  up keeps what it reads until its device ends it and writes a row the program no longer holds. On a device with memory
+  of its own every captured row is copied whole at every launch, and a body whose instruction OPENCLC has no form for
+  has no text (none of the tests has one). A program with such a loop attaches the devices of its list at its start,
+  also where it never offers a body (`doc/vec.md`, "What a program sees").
 - 0.6.0: the device emitters, the precision of every mode on devices, several devices and their scheduler; then Beta
   1. After 1.0.0: HIP, Level Zero, Metal; ports to Windows and macOS are earmarks, not scheduled.
 

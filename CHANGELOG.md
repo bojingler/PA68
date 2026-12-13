@@ -5,9 +5,20 @@ sentences, those of the days before a line, older work a line for a work package
 the message of its commit (`git show <hash>`; a subject begins with the slice's name, so `git log --grep='^X34:'`
 finds one), and what stays true is in `doc/` and `spec/`. What comes next is in `ROADMAP.md`.
 
+## 2026-12-13
+
+- **V7c**: the bodies of `DPAR FOR` loops run on OpenCL devices by their OpenCL C text. With `--vec` the native emitter
+  writes the text of every eligible body beside its entry (`OPENCLC`, `pa68ir --vec-texts`): the body routine as a
+  device function and a kernel of eight parameters, every subscript tested against its bounds, the host's values or the
+  flag. The OpenCL backend builds a text at the first launch of its entry the model chose, the creator parked, and
+  launches it over the rows packed into one buffer with the record rewritten (the places asserted first); the sim runs
+  texts compiled as C (`sim.bodies = openclc`, `strict`), the driver double too. The layer reads a captured row of
+  several dimensions as the runtime lays it out (V7b's working set read it a dimension at a time). The X177d scheduler
+  test asks what the rule of pieces promises (host faults 0 or 1).
+
 ## 2026-12-12
 
-- **X209**: the second Beta 1 review of the front end (no soundness defect; its F1 to F3 here). X205's judgments of what
+- **X209** `f106329`: the second Beta 1 review of the front end (no soundness defect; its F1 to F3 here). X205's judgments of what
   a pure routine text calls are asked once a node, with a mark while a node is in work: a chain of identities each
   choosing the one before twice cost twice as much a link (2.6 GB at twenty links), and any chain is linear now. A
   chain of more than 32 identities is no longer refused as a cycle; a cycle is one of identities that name each other,
@@ -52,111 +63,16 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-11
 
-- **X205** `377fb5c`: D116 built. A pure routine may receive an unqualified routine, pass it on and yield it, but not call it:
-  such a call is `E-EFF-4` (Foundation 6.2.1 item 5, through rule 3 and 5.3.4). A pass behind the effects walk judges in
-  a pure routine text the routine of every call and every deproceduring, also a second one and one behind a
-  dereferencing: it must be one the text cannot have received. Such are its own routine texts and identities of them
-  (also chosen by a choice or a case clause, in parentheses or cast), values of a `PURE` mode, standard routines, the
-  parameters of its own routines where the text gives them only such routines (a least fixpoint over "calls or hands
-  on"), and the yield of a call where the routine called is a routine text of its own whose every yield is one (a least
-  fixpoint over the texts): a yield is judged by the text, not by what the call gives it. What a name refers to (a
-  variable, a `REF` parameter, a field or an element of a name) is not (D116's reading in X205).
-  Behind an error of an earlier pass the rule says nothing. The compiler's pure routines called the routines they were
-  given (46 calls): its walkers of operands yield what they found (`operand_places`, `operand_values_by`) and the pure
-  callers loop themselves; the output of the compiler is the same byte for byte.
-- **X203b** `1061683`: an exhausted stack in a task is the task's failure (D115), where the runtime can unwind the task safely:
-  the instruction in the program's compiled code (every native object and every C text of a program registers its
-  code, no function moved), the pool's lock not held, no group begun and not joined; the last 16 KiB of a stack are
-  the runtime's (a poll, an `AWAIT`, a group or a loop entered with less is the end, counted on the main thread from
-  where its stack truly ends). The handler unblocks SIGSEGV and gives back a call's park before it jumps; the landing
-  gives the dead stack back; the failure is selected, propagated by `AWAIT` with its note and dropped unobserved as any
-  failure; an input of the compiled session whose stack ends fails and the session goes on. Elsewhere the program
-  ends, allocating nothing on the way. A task path is written cut at 2000 characters on every engine, and an `AWAIT`
-  passed again in a row is one note with its count. `tests/stackend`, `tests/repl/stack_input`, more cases of
-  `tests/native/stackend_test.c`.
-- **X202** `47df5b6`: D80 across a module's boundary. A jump in a module's prelude over a declaration of the prelude is seen
-  wherever the declaration is applied outside the prelude: in a clause that accesses the module (directly, or through
-  the module's routines, operators and modes, a module it publicizes or a module the clause invokes behind it, and a
-  call in place of a routine onto C), in the module's postlude, in a later input of a session. The run fails there
-  with `F-undefined-value` on every engine, with and without the optimiser, in both forms of a module; before, the
-  application read 0 (a variable: `F-nil-dereference`) and the C function was called. The compiler warns at the jump
-  where the compilation sees such an application (`W-before`; a later input of a session gets none). A module on the
-  stack hands such a declaration on with the mark of its elaboration, a structure of the mark and the value; a module
-  compiled for linking whose interface would carry one that an accessor applies (by identification, not by its
-  spelling) is `E-MOD-21`. The native emitter chooses its register homes in one pass over a routine (it scanned the
-  routine for every slot, the square of the slots), and the optimiser folds a field selected from a structure display
-  and a branch on a constant truth value.
-- **X204** `bee9bf5`: the Beta 1 review of the front end's rules for the deterministic extensions. A routine of the standard
-  environment that is not in the deterministic primitive set, applied as a value inside a deterministic body or a pure
-  routine text, is judged as its call would be: `E-EFF-4` (`random`, the GNU prelude's `puts`), `E-EFF-2` where its mode
-  is transput (`newline`); eligible ones (`sqrt`, `whole`) stay values. Only calls were judged: through a second name
-  declared in the body, a routine of the body that calls its parameter, a routine variable, a conformity identifier, a
-  field, an element, a pure routine's parameter or result, `random` and `puts` ran on the workers unchecked (the
-  review: 3 to 6 different outputs in 6 runs at 128 workers). A captured variable yielded by a choice clause where a
-  name is needed is `E-EFF-1` naming rule C2, also as an assignation's destination or an assigning operator's operand
-  (it was `E-MODE-116`, `E-MODE-127`); a `DPAR` of
-  one unit or of a series is `E-SYN-57` (Foundation 5.5).
-- **X200** `887fde7`: what applying a mode as an actual declarer brings is one rule in one place, `bound_facts` and `bound_reach`
-  of the modes module, beside the mode table (it needs the mode pass's identification): every bound, in every
-  dimension, field and flexible row, and through the generators of its plain bounds, their declarers' bounds and
-  fields, the modes named there, at any depth (RR 4.6.2.a, 5.2.3.2). The rule of the bounds that are routines of their
-  own (X42, X188; `routine_bounds` of the parser before) is made there too, and the scope pass, the effects pass, the
-  lowering and the interface writer read it instead of walks of their own, each of which held a part. A variable of the
-  creator that such a bound assigns, reads or hands on is `E-EFF-1` (`E-PURE-1` in a pure text) at the body's own
-  application, with both modes named; a value it applies is the body's capture; a routine text over it needs the
-  environ it applies; a module on the stack hands on the routines of bounds reached so. Before, a unit of a `DPAR`
-  that applied a mode whose plain bound generated a mode whose bound assigned a variable of the creator raced (12057
-  of 20000 increments at four workers), a value read there failed to compile (`E-IR-4`), and a body elaborated a skip
-  for a routine of a bound that its module did not hand on (2 for 8; `E-IR-9` now, where nothing was refused).
-- **X203a** `28bf8cc`: the runtime takes a fault for the end of a stack only in the guard of the stack in use: the main thread's,
-  asked of the system when the runtime starts (the gap of the kernel on either side of the end its limit gives it), a
-  worker's, asked when it starts, a constituent's fiber; a fault anywhere else, a protected page just above a stack
-  among them, is the system's (before, any fault up to a mebibyte above the stack pointer was the end). Where the main
-  thread's stack has no limit the old test stays (Q6). The native code takes frames, task frames and stack arguments
-  of more than 64 KiB page by page from the top down (`sp_down`), so a frame larger than a guard no longer stores
-  below it; below the margin the text is the same. `tests/tools/stackend-check.py`, `tests/native/stackend_test.c`,
-  five recursions with frames of 2 MiB in `tests/limits`.
-- **X201** `52c1593`: a DPAR FOR at the outermost level of a module is right compiled apart and on the stack. The environ of a
-  declaration is one rule, the scope pass's per declaration (`env_of_decl`): the control of a loop and the identifier of a
-  conformity alternative belong to that construct's environ, not to the environ their declaring node stands in. Taken from
-  the node, a DPAR FOR's control (a parameter of its body) counted as a definition of the module's outermost range: a packet
-  compiled apart (`pa68nc -c`, `pa68cc -c`) gave it a place of the module's routine and numbered the body's slots without it
-  (natively wrong yields without a word, or a fault; through C a text that did not compile; an IR fault where a slot fell
-  outside the frame), and a module on the stack exported it where a bound in the body applied it (`E-IR-7`). The places of a
-  packet, the ranks of its interface, the declarations of a module on the stack and the analysis of M2e read the one rule
-  (`tests/sep/outer_single`, `outer_bodies`, `tests/mod/stack_dpar_for.a68`, the IR golden `tests/ir/outer_bodies_module`).
-- **V7a** `26237e6`: which bodies of `DPAR FOR` loops a device can run. `DEVSUBSET` (`src/ir/devsubset.a68`) is one predicate over
-  the IR the host's emitter gets: a body is eligible where every instruction is of a subset (the arithmetic,
-  comparisons and conversions of integers of 8 to 64 bits, bits, truth values, characters, `REAL` and `SHORT REAL` that
-  a device does to the host's bits; captured rows read by subscripts; the body's own variables; the constants of the
-  standard environment), named kind by kind so that a new kind is ineligible until it is named, and what a body reads of
-  its own frame or variables is written before on every path (a forward analysis). The verdict gives the
-  first reason a body is not eligible, the formats it needs, its checks, its captures as the record of a chunk holds
-  them and the profile of one pass through it; `pa68ir --vec-bodies` prints it (`--check=LIST` for the checks), and
-  the table of sites is of format 3 where a body is among a unit's consumers (its verdict and profile), which the
-  runtime reads as format 2: no body runs on a device yet, and no program's text changes beside such a table.
-  `tests/vec/bodies.a68` has a body for every row a legal program reaches, in and out, and `devtext-check.py` holds the
-  verdicts to its expectations and to a predicate of its own over the dump of every test with such loops.
-- **X198** `8bb4a65`: a jump to `stop` or `fin` inside a deterministic body (a unit of a `DPAR`, the body of a `DPAR FOR`, the
-  clause of an `ASYNC`) or a pure routine text is `E-CAP-3`, as a jump to any label declared outside the body is
-  (Foundation 5.3.1, rule C4; D114). The effects pass took the labels of the standard environment for standard
-  facilities bound statically and let such jumps through; the compiled engines then ran them on whatever thread ran
-  the task (a worker jumped to the main thread's jump buffer: crashes and garbage at the end, the review of X196
-  saw 22 runs in 40, and a stop by a worker won over an earlier unit's failure). A future nobody awaits whose body
-  fails changes nothing the program can see (`tests/run/unawaited_failure.a68`, at 1, 4 and 128 workers).
-- **X199** `6348cf0`: the CUDA Toolkit as a judge, never at run time (D113). `make check-cuda-tools` (in the whole check; "not
-  tried" without the toolkit): the runtime's PTX (`tests/native/ptxkernels.c dump`) names a rounding for every
-  floating-point operation and holds no `.ftz` or approximation, and `ptxas` takes it for seven architectures and
-  writes the same machine code with contraction allowed as without (`tests/tools/ptx-check.py`); our declarations of the
-  driver's entries and our numbers of its interface are held against `cuda.h`, every exported name under its own
-  declaration (`tests/tools/cudah-check.py`, 76 assertions; the backend's two options of `cuModuleLoadDataEx` are named
-  now). `make check-vec-device` adds `compute-sanitizer`: every kernel launched as the backend launches it over buffers
-  of exactly its elements under memcheck (249 launches), the trees under racecheck and synccheck
-  (`tests/tools/sanitizer-check.py`), and every device configuration's programs under memcheck
-  (`vecdriver-check.py --sanitizer`, 128 runs): no error. Each check finds its planted defects (a `.rn` dropped from a
-  multiply-add, a parameter of another type, a number changed, a read one element beyond a buffer, a barrier taken out).
-  `nsys` measured what a host's fault on managed memory the device holds costs: about 25 µs and a granule of 64 KiB a
-  fault alone (`doc/vec.md`).
+- **X205** `377fb5c`: a pure routine calls no routine it receives (D116)
+- **X203b** `1061683`: an exhausted stack in a task is the task's failure (D115)
+- **X202** `47df5b6`: D80 across a module's boundary
+- **X204** `bee9bf5`: standard environment routines as values in deterministic bodies
+- **X200** `887fde7`: one rule for what applying a mode brings, at any depth
+- **X203a** `28bf8cc`: where a stack ends; frames above the margin taken page by page
+- **X201** `52c1593`: a DPAR FOR at a module's outermost level, apart and on the stack
+- **V7a** `26237e6`: which bodies of DPAR FOR loops a device can run
+- **X198** `8bb4a65`: a jump to stop or fin inside a deterministic body is E-CAP-3
+- **X199** `6348cf0`: the CUDA Toolkit as a judge
 
 ## 2026-12-07
 

@@ -59,6 +59,9 @@ typedef struct pa_vec_body_run {
   int64_t first, last, control, by; char *results; int64_t es;
   const pa_vecbody *dev;
   const char *lo[PA_VECBODY_FIELDS]; int64_t bytes[PA_VECBODY_FIELDS];
+  int32_t copied;                 /* (V7c) memory of the device's own: the rows, the record and the result's part are the launch's
+                                     buffers l->a, l->b, l->r (the rows packed, the record's data fields their offsets) */
+  int64_t rows_bytes;             /* (V7c) the bytes of the packed rows */
 } pa_vec_body_run;
 /* (V7b) the pool's runner of a body on a thread that is no worker (the sim's host form): the iterations first..last of
    the chunk routine, with polls that do nothing (no collection waits for this thread, and it takes part in none), a data
@@ -120,6 +123,7 @@ extern void pa68_gc_domain_stats(int32_t d, int64_t *out);
 #define PA_VEC_BROKEN 2    /* the device is set aside for the run */
 #define PA_VEC_LOST 3      /* the device is gone, with what it held */
 #define PA_VEC_LATE 4      /* what was queued has not ended within the limit */
+#define PA_VEC_NOT_TAKEN 5 /* (V7c) body_prepare: the driver does not take the body's text (the device stays) */
 
 /* (X172d) a launch (plan/x172_design.md 2.3): a skeleton over the elements [from, to) with an element function of the
    catalogue, the library's operation, over operands where the device reads them (program addresses of its shared memory,
@@ -255,6 +259,14 @@ typedef struct pa_vec_backend {
      belief, or moves instead of advising */
   int (*where)(pa_vec_device *d, const void *p, size_t n, unsigned char *map);   /* a byte a granule of [p, p + n): 1 where it lies on the device (a read copy too) */
   int (*advise)(pa_vec_device *d, void *p, size_t n, int advice);               /* PA_VEC_ADV_..., with PA_VEC_ADV_UNSET or'ed to withdraw it */
+  /* (V7c) optional: a body's text made ready on the device (its program built) before the body's first launch there, which the
+     model chose; the layer calls it with the creator parked (a build may take a second; a collection runs beside it), and a
+     second caller for the same entry waits inside it, parked as well.  OK; NOT_TAKEN where the driver does not take the text;
+     REFUSED where memory was refused, the table of programs or the driver's (in both the host runs the body, the device stays,
+     and a later launch tries again after REFUSED); BROKEN */
+  int (*body_prepare)(pa_vec_device *d, const pa_vecbody *e);
+  /* (V7c) optional: n bytes of the program's at src into memory of the device's own, buf, from its byte at on */
+  int (*copy_at)(pa_vec_device *d, void *buf, size_t at, const void *src, size_t n);
 } pa_vec_backend;
 /* (X177b) advice on shared memory: read-mostly (the device reads a read copy; nobody writes the block), mapped (the device
    reads the granules where they lie, without moving them), the device preferred (not given before device code writes
@@ -344,7 +356,7 @@ int pa_sched_lost(const pa_vec_device *d, int (*live)(const void *p, size_t n));
    and the program ends with status 71), written into the log */
 void pa_sched_lost_answered(const pa_vec_device *d, int dead);
 void pa_sched_report(void (*out)(const char *line));   /* (the counts of its work: PA68_VEC_VERBOSE=1) */
-void pa_sched_bodies(int yes);   /* (V7b) the placing device runs bodies: a consumer of format 3 that is an eligible body counts as a device's (5.3) */
+void pa_sched_bodies(int runner);   /* (V7b) the placing device runs bodies: a consumer of format 3 that is an eligible body counts as a device's (5.3) */
 void pa_sched_note(const char *fmt, ...) __attribute__((format(printf, 1, 2)));   /* (X177f) a line of the layer's in the scheduler's log */
 void pa_sched_log_end(const char *why);   /* (X196) an end of the run (why: exit, lost, abort): the log's last line, nothing behind it */
 double pa_sched_moves_tagged(const pa_vec_device *d, const pa_sched_range *w, int nw, double *home, long tag);   /* (X177f) pa_sched_moves, and its line */

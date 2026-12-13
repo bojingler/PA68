@@ -147,7 +147,7 @@ def parse_instr(op, rest):
     elif op in ("loop-test", "loop-more", "elem-put"):
         m = re.match(r"^(.*) %(\d+) %(\d+) %(\d+)$", rest); d.update(mode=m.group(1), ops=[int(m.group(k)) for k in (2, 3, 4) if int(m.group(k))])
     elif op in ("lwb", "upb", "elems"):
-        m = re.match(r"^(.*) %(\d+)(?: dim %(\d+))?$", rest); d.update(mode=m.group(1), ops=[int(m.group(2))] + ([int(m.group(3))] if m.group(3) else []))
+        m = re.match(r"^(.*?) %(\d+)(?: dim %(\d+))?$", rest); d.update(mode=m.group(1), ops=[int(m.group(2))] + ([int(m.group(3))] if m.group(3) else []))   # ((V7c) the mode is the shortest: "upb INT %r dim %k")
     elif op in ("label", "br"):
         d["label"] = int(re.match(r"^L(\d+)$", rest).group(1))
     elif op == "brfalse":
@@ -346,14 +346,60 @@ def render(v):
     lines.append("  profile: read %d, written %d, binary64 %d, binary32 %d, integer %d, conversions %d, branches %d, own loop %s" % (tuple(p[:7]) + ("yes" if p[7] else "no",)))
     return lines
 
-def parse_bodies(text):
-    """{routine: (line, [lines])} of --vec-bodies"""
+def parse_bodies(text, texts=None):
+    """{routine: (line, [lines])} of --vec-bodies (or --vec-texts: (V7c) the lines of a text, "  openclc: ..." and "  | ...",
+    are no part of the verdict's block; they go to texts, {routine: text or None})"""
     bodies = {}; cur = None
     for l in text.split("\n"):
         h = re.match(r"^body routine (\d+) at (\d+|\?):?(\d*): (.*)$", l)
         if h: cur = int(h.group(1)); bodies[cur] = (int(h.group(2)) if h.group(2) != "?" else 0, [h.group(4)]); continue
+        if cur is not None and l.startswith("  openclc: "):
+            if texts is not None: texts[cur] = None if l.startswith("  openclc: none") else ""
+            continue
+        if cur is not None and l.startswith("  | "):
+            if texts is not None: texts[cur] = (texts.get(cur) or "") + l[4:] + "\n"
+            continue
         if l.startswith("  ") and cur is not None: bodies[cur][1].append(l)
     return bodies
+
+COMMENT_BOUNDS = "/* (a subscript: its bounds) */"
+FORBIDDEN = ("fma(", "mad(", "native_", "half_", "mad24(", "mul24(", "mad_sat(", "-cl-fast-relaxed-math", "-cl-unsafe-math", "-cl-mad-enable")
+def text_problems(text, subscripts):
+    """(V7c, judge 2) what is wrong with one body's OpenCL C text, which the dump says has `subscripts` subscripts of captured
+    rows: the pragma FP_CONTRACT OFF its first line; cl_khr_fp64 enabled exactly where a double stands in it; no function that
+    fuses, approximates or is the device's own; a bounds test before every element read of a captured row and one read a
+    subscript (PA_LOAD: the macro a C reading checks); the result written through PA_STORE behind the test of its index"""
+    probs = []
+    lines = text.split("\n")
+    if lines[0] != "#pragma OPENCL FP_CONTRACT OFF": probs.append("the first line is not the pragma FP_CONTRACT OFF: %r" % lines[0])
+    fp64 = "#pragma OPENCL EXTENSION cl_khr_fp64 : enable" in lines
+    double = re.search(r"\bdouble\b", text) is not None
+    if fp64 != double: probs.append("cl_khr_fp64 %s, a double %s" % ("enabled" if fp64 else "not enabled", "stands in it" if double else "does not"))
+    for f in FORBIDDEN:
+        if f in text: probs.append("it has %s" % f)
+    tests = text.count(COMMENT_BOUNDS)
+    if tests != subscripts: probs.append("%d bounds tests for %d subscripts of captured rows" % (tests, subscripts))
+    body_loads = len(re.findall(r"= PA_LOAD\(", text))
+    if body_loads > subscripts: probs.append("%d element reads for %d subscripts" % (body_loads, subscripts))
+    for k, l in enumerate(lines):
+        if l.strip().startswith("PA_STORE(") and not (k > 0 and "first ||" in lines[k - 1] and "goto pa_flag" in lines[k - 1]):
+            probs.append("a result written without the test of its index: %r" % l.strip())
+    return probs
+
+def subscripts_of(instrs, r):
+    """the subscripts of captured rows in body routine r of the dump: the indexers of its slices"""
+    n = 0
+    for ins in instrs.get(r, []):
+        if ins.startswith("slice "): n += len(re.findall(r"%1 ", ins + " ")) if "[" in ins else 0
+    return n
+
+def options_of_kernels():
+    """the options the OpenCL backend builds its kernels with and those it builds a body's text with (rt/c/pa68vec_kernels.c):
+    the second must be exactly the first and -w (the coordinator's condition on -w: nothing else may come in with it)"""
+    t = open("rt/c/pa68vec_kernels.c").read()
+    k = re.search(r'const char pa_vec_opencl_options\[\] = "([^"]*)";', t)
+    b = re.search(r'const char pa_vec_opencl_body_options\[\] = "([^"]*)";', t)
+    return (k.group(1) if k else None, b.group(1) if b else None)
 
 def compare(got, mine, checks_known=True):
     """the problems of one body: its printed block against this tool's rendering, line by line"""
@@ -401,7 +447,8 @@ def check(pa68ir, program):
         dump = run(pa68ir + extra + ["--all", program])
         routines, instrs = parse_dump(dump)
         own = parse_bodies(run(pa68ir + extra + ["--vec-bodies", program])) if hand else {}
-        every = parse_bodies(run(pa68ir + extra + ["--vec-bodies", "--all", program]))
+        texts = {}   # (V7c) the texts of every body, read with the verdicts
+        every = parse_bodies(run(pa68ir + extra + ["--vec-texts", "--all", program]), texts)
         if hand and not own: failures.append("%s: %s: no body printed" % (program, variant))
         for r in sorted(every):
             if r not in routines or routines[r]["kind"] != "dpar-for-body": failures.append("%s: %s: routine %d is no body of the dump" % (program, variant, r)); continue
@@ -409,6 +456,10 @@ def check(pa68ir, program):
             except Exception as e: failures.append("%s: %s: body routine %d: this tool cannot judge it: %r" % (program, variant, r, e)); continue
             judged += 1
             for p in compare(every[r][1], mine, hand): failures.append("%s: %s: body routine %d: %s" % (program, variant, r, p))
+            if every[r][1][0] == "eligible":   # (V7c) its OpenCL C text
+                if texts.get(r) is None: failures.append("%s: %s: body routine %d is eligible and has no OpenCL C text" % (program, variant, r))
+                else:
+                    for p in text_problems(texts[r], subscripts_of(instrs_by_routine(dump), r)): failures.append("%s: %s: body routine %d: its text: %s" % (program, variant, r, p))
         missing = [r for r in routines if routines[r]["kind"] == "dpar-for-body" and r not in every]
         if missing: failures.append("%s: %s: bodies not printed: %s" % (program, variant, missing))
         for r in sorted(own):
@@ -420,6 +471,45 @@ def check(pa68ir, program):
     except Refused: return [], 0, True
     for line in sorted(set(exp) - met): failures.append("%s: the expectation of line %d meets no body" % (program, line))
     return failures, judged, False
+
+def instrs_by_routine(dump):
+    """{routine: [instruction text without its number]} of a dump"""
+    out = {}; cur = None
+    for l in dump.split("\n"):
+        m = re.match(r"^routine (\d+) ", l)
+        if m: cur = int(m.group(1)); out[cur] = []; continue
+        m = re.match(r"^\s+\d+: (.*)$", l)
+        if m and cur is not None: out[cur].append(m.group(1))
+    return out
+
+GOOD_TEXT = """#pragma OPENCL FP_CONTRACT OFF
+#pragma OPENCL EXTENSION cl_khr_fp64 : enable
+#ifndef PA_LOAD
+#define PA_LOAD(T, b, o) (*(__global const T *)((b) + (o)))
+#define PA_STORE(T, b, o) (*(__global T *)((b) + (o)))
+#endif
+static int pa_body(void) {
+  double v3;
+  if (v2 < (*(__constant long *)(rec + 24)) || v2 > (*(__constant long *)(rec + 32))) goto pa_flag;   /* (a subscript: its bounds) */
+  v3 = PA_LOAD(double, rows, (ulong)v2);
+  if (v4 < first || v4 > last) goto pa_flag;
+  PA_STORE(double, res, (ulong)(v4 - first) * sizeof(double)) = v3;
+  return 0;
+}
+"""
+def text_self_test():
+    """(V7c) the reader of the texts on a good text and on texts made wrong: each wrong one found, the good one clean"""
+    if text_problems(GOOD_TEXT, 1): print("devtext: self-test: the good text is refused: %s" % text_problems(GOOD_TEXT, 1)); return 1
+    kernels, body = options_of_kernels()
+    if kernels is None or body != kernels + " -w": print("devtext: self-test: a body's build options are %r, the kernels' %r: not the kernels' and -w" % (body, kernels)); return 1
+    bad = [GOOD_TEXT.replace("#pragma OPENCL FP_CONTRACT OFF\n", ""), GOOD_TEXT.replace("#pragma OPENCL EXTENSION cl_khr_fp64 : enable\n", ""),
+           GOOD_TEXT.replace("double v3;", "long v3;").replace("PA_LOAD(double", "PA_LOAD(long").replace("PA_STORE(double", "PA_STORE(long").replace("sizeof(double)", "sizeof(long)"),
+           GOOD_TEXT.replace("   /* (a subscript: its bounds) */", ""), GOOD_TEXT.replace("v3 = PA_LOAD", "v3 = fma(1.0, 1.0, 0.0) + PA_LOAD"),
+           GOOD_TEXT.replace("  if (v4 < first || v4 > last) goto pa_flag;\n", ""), GOOD_TEXT.replace("v3 = PA_LOAD", "v3 = native_sqrt(2.0) + PA_LOAD")]
+    found = sum(1 for t in bad if text_problems(t, 1))
+    if found != len(bad): print("devtext: self-test: %d of %d wrong texts found" % (found, len(bad))); return 1
+    print("devtext: self-test: %d of %d wrong texts found, the build options the kernels'" % (found, len(bad)))
+    return 0
 
 def self_test():
     """the comparison on verdicts made to differ: each must be found"""
@@ -440,7 +530,7 @@ def main():
     ap.add_argument("--pa68ir", required=True); ap.add_argument("--self-test", action="store_true"); ap.add_argument("--jobs", type=int, default=1)
     ap.add_argument("programs", nargs="*")
     a = ap.parse_args()
-    if a.self_test and self_test(): return 1
+    if a.self_test and (self_test() or text_self_test()): return 1
     def one(program):
         try: return check(a.pa68ir.split(), program)
         except RuntimeError as e: return ["%s: %s" % (program, e)], 0, False

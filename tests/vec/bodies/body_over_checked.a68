@@ -1,0 +1,16 @@
+COMMENT body_over_checked.a68 (V7c): the integral division and modulo at the ends of the integers in a body, under the overflow
+  check: a modulo by the least integer and by -1 never overflows (its result lies between 0 and the divisor), the least integer
+  OVER -1 does; the overflow stands late in the loop, so that the creator's first chunk passes and the device meets it: the
+  device gives the rest back by its flag and the host fails at the same iteration as every engine COMMENT
+PR check overflow PR
+BEGIN
+  INT n = 100000;
+  INT least = - max_int - 1;
+  VEC [1 : n] INT a; FOR i TO n DO a[i] := (ODD i | least | i - n) OD;
+  [] INT m = DPAR FOR i TO n DO a[i] MOD least OD;
+  [] INT r = DPAR FOR i TO n DO a[i] MOD -1 OD;
+  INT sm := 0, sr := 0; FOR i TO n DO sm +:= m[i] MOD 1000; sr +:= r[i] OD;
+  print ((whole (m[1], 0), " ", whole (m[2], 0), " ", whole (sm, 0), " ", whole (r[1], 0), " ", whole (sr, 0), newline));
+  [] INT q = DPAR FOR i TO n DO a[i] OVER (i > n - 1000 | -1 | 2) OD;
+  print ((whole (q[1], 0), newline))
+END

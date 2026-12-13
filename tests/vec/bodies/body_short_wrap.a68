@@ -1,0 +1,20 @@
+COMMENT body_short_wrap.a68 (V7c): arithmetic of the shorter integers in a body without the overflow check wraps at
+  the size of its operands (D27): a SHORT INT sum and an assigning product beyond 32 bits, a SHORT SHORT INT
+  product beyond 16, a SHORT SHORT SHORT INT one beyond 8, and SHORTEN beyond the size keeps the low bits; the
+  device gives the host's values COMMENT
+PR check no-overflow PR
+BEGIN
+  INT n = 100000;
+  VEC [1 : n] INT a; FOR i TO n DO a[i] := i OD;
+  [] SHORT INT s = DPAR FOR i TO n DO
+                     SHORT INT x = SHORTEN (a[i] * 30011); SHORT INT y := x; y *:= x; x + x + y
+                   OD;
+  [] SHORT SHORT INT u = DPAR FOR i TO n DO SHORT SHORT INT v = SHORTEN SHORTEN (a[i] MOD 30000); v * v + v OD;
+  [] SHORT SHORT SHORT INT w = DPAR FOR i TO n DO
+                                 SHORT SHORT SHORT INT v = SHORTEN SHORTEN SHORTEN (a[i] MOD 100); v * v - v
+                               OD;
+  INT ss := 0, su := 0, sw := 0;
+  FOR i TO n DO ss +:= LENG s[i]; su +:= LENG LENG u[i]; sw +:= LENG LENG LENG w[i] OD;
+  print ((whole (ss, 0), " ", whole (su, 0), " ", whole (sw, 0), " ", whole (LENG s[n], 0), " ",
+          whole (LENG LENG u[n], 0), " ", whole (LENG LENG LENG w[n], 0), newline))
+END

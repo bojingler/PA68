@@ -1,0 +1,9 @@
+COMMENT body_bounds.a68 (V7c): a body whose last iteration subscripts beyond its row; the device tests every subscript against
+  its bounds before it forms a place (under every check set), gives the iterations back by the flag, and the host fails
+  where the host fails (tests/tools/vec-check.py, vecdriver-check.py) COMMENT
+BEGIN
+  INT n = 200000;
+  VEC [1 : n] REAL a; FOR i TO n DO a[i] := i OD;
+  [] REAL r = DPAR FOR i TO n DO a[i + 1] * 2.0 OD;
+  print ((fixed (r[1], 0, 1), newline))
+END

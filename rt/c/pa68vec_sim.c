@@ -50,6 +50,8 @@
 #include <time.h>
 #include <unistd.h>
 #include "pa68vec.h"
+#define PA_OCLC_BUILDER
+#include "pa68vec_oclc.h"
 
 #define SIM_ALIGN ((size_t)1 << 18)   /* the collector's granule: an arena lies at a multiple of it */
 #define SIM_ARENAS 256
@@ -106,6 +108,11 @@ typedef struct {
   int body_host, body_running;  /* (V7b) it runs bodies in the host form (sim.bodies = host); its thread runs one now (under mu) */
   size_t stack; int64_t data_stack;   /* (V7b) its thread's machine stack, its runner's data stack (0: a worker's) */
   double lag;                   /* (V7b) sim.lag: a body's launch begins so long after the thread took it */
+  int body_text, body_strict;   /* (V7c) it runs bodies by their OpenCL C text (sim.bodies = openclc), checked (strict) */
+  char text_dir[400];           /* (V7c) where it compiles them: a directory of its own under TMPDIR, removed at the detach */
+  struct sim_text { unsigned long key; const char *text; size_t len; pa_oclc_runner run; } *texts; int ntexts, captexts;   /* (V7c) a runner a
+                                                                text, under sim_texts_mu; the table grows by doubling */
+  _Atomic long texts_built, texts_refused, texts_nomem; char text_why[240];   /* (V7c) the first refusal, for the report (under mu) */
 } sim_dev;
 static sim_dev sims[SIM_DEVICES];
 static _Atomic int top;         /* the slots ever used: arena_at looks no further */
@@ -190,6 +197,9 @@ static int sim_attach(const char *file, pa_vec_device *out, int max, int *found)
     atomic_store(&s->used, 1);
     if (strcmp(pa_vec_get_text(t, "sim.attach", "ok"), "fail") == 0) { d->set_aside = 1; snprintf(d->why, sizeof d->why, "the attach failed (its record's sim.attach)"); continue; }
     s->body_host = strcmp(pa_vec_get_text(t, "sim.bodies", "none"), "host") == 0;   /* (V7b) */
+    s->body_strict = strcmp(pa_vec_get_text(t, "sim.bodies", "none"), "strict") == 0;   /* (V7c) */
+    s->body_text = s->body_strict || strcmp(pa_vec_get_text(t, "sim.bodies", "none"), "openclc") == 0;
+    free(s->texts); s->texts = NULL; s->ntexts = s->captexts = 0; s->text_dir[0] = 0; s->text_why[0] = 0;
     s->stack = (size_t)pa_vec_get_size(t, "sim.stack", s->body_host ? (int64_t)PA_DEVICE_STACK : (int64_t)256 << 10);
     if (s->stack < ((size_t)256 << 10)) s->stack = (size_t)256 << 10;   /* (its own frames: run_job, the runner's) */
     s->data_stack = pa_vec_get_size(t, "sim.data_stack", 0);   /* (0: a worker's, pa_x_device_run) */
@@ -598,8 +608,112 @@ static void run_body(sim_dev *s, pa_vec_launch *l) {
   if (s->busy_s > 0) { struct timespec ts = { (time_t)s->busy_s, (long)((s->busy_s - (double)(time_t)s->busy_s) * 1e9) }; nanosleep(&ts, NULL); }
   atomic_fetch_add(&s->launches, 1);
 }
+/* (V7c) a body's launch in the openclc form: its OpenCL C text compiled as C behind pa68vec_oclc.h (once a text in the process,
+   by the system's C compiler in a directory of the sim's own: rt/c/pa68vec_oclc.h, pa_oclc_build; under strict with every element
+   access held to the launch's places and a signed overflow trapping), run as three work-items one after the other.  With memory of
+   its own the launch's buffers are the layer's (l->a the packed rows, l->b the record, l->r the result's part, copied home behind);
+   in shared memory the sim makes its view as for the host form: the record copied, each captured row's data field rewritten as
+   its offset from the least of the rows' views, the result's part its view.  The flag is the text's: no test of its own here.  A
+   text is compiled at the first launch of its entry the model chose (sim_body_prepare, the creator parked: the review of V7c,
+   F4), once a text in a table that grows by doubling (F5).  A text the C compiler refuses is NOT_TAKEN there and a count of
+   the report, which names the first refusal: nothing of it reaches the program's streams; memory refused for the table is
+   REFUSED, counted apart */
+static pthread_mutex_t sim_texts_mu = PTHREAD_MUTEX_INITIALIZER;   /* (the texts' tables: the preparers, parked workers, and the sims' threads) */
+static void note_refusal(sim_dev *s, const pa_vecbody *e, const char *why) {
+  pthread_mutex_lock(&s->mu);
+  if (!s->text_why[0]) snprintf(s->text_why, sizeof s->text_why, "node %lld: %s", (long long)e->node, why);
+  pthread_mutex_unlock(&s->mu);
+}
+static pa_oclc_runner text_runner_(sim_dev *s, const pa_vecbody *e, char *why, size_t cap, int *nomem);
+static pa_oclc_runner text_runner(sim_dev *s, const pa_vecbody *e, char *why, size_t cap, int *nomem) {
+  pthread_mutex_lock(&sim_texts_mu); pa_oclc_runner r = text_runner_(s, e, why, cap, nomem); pthread_mutex_unlock(&sim_texts_mu); return r;
+}
+static pa_oclc_runner text_runner_(sim_dev *s, const pa_vecbody *e, char *why, size_t cap, int *nomem) {
+  *nomem = 0;
+  if (!e->openclc || e->openclc_bytes <= 0) { snprintf(why, cap, "the entry has no OpenCL C text"); return NULL; }
+  size_t len = (size_t)e->openclc_bytes; unsigned long key = pa_oclc_key(e->openclc, len);
+  for (int k = 0; k < s->ntexts; k++)
+    if (s->texts[k].key == key && s->texts[k].len == len && (s->texts[k].text == e->openclc || !memcmp(s->texts[k].text, e->openclc, len))) {
+      if (!s->texts[k].run) snprintf(why, cap, "the text was refused before");
+      return s->texts[k].run;
+    }
+  if (s->ntexts == s->captexts) {   /* (room for its runner before it is compiled: no compile that cannot be kept) */
+    int c = s->captexts > 0 ? 2 * s->captexts : 16; struct sim_text *t = realloc(s->texts, (size_t)c * sizeof *t);
+    if (!t) { snprintf(why, cap, "no memory for the table of texts"); *nomem = 1; atomic_fetch_add(&s->texts_nomem, 1); return NULL; }
+    s->texts = t; s->captexts = c;
+  }
+  if (!s->text_dir[0]) {
+    const char *t = getenv("TMPDIR"); snprintf(s->text_dir, sizeof s->text_dir, "%s/pa68sim.XXXXXX", t && *t ? t : "/tmp");
+    if (!mkdtemp(s->text_dir)) { s->text_dir[0] = 0; snprintf(why, cap, "no directory to compile in"); return NULL; }
+  }
+  static const char *const strict[] = { "-DPA_OCLC_CHECK", "-fsanitize=signed-integer-overflow,shift", "-fsanitize-trap=all", NULL };
+  pa_oclc_runner run = pa_oclc_build(s->text_dir, key, e->openclc, len, s->body_strict ? strict : NULL, 120.0, why, cap);
+  atomic_fetch_add(run ? &s->texts_built : &s->texts_refused, 1);
+  s->texts[s->ntexts++] = (struct sim_text){ key, e->openclc, len, run };
+  return run;
+}
+static int sim_body_prepare(pa_vec_device *d, const pa_vecbody *e) {   /* (V7c) the text compiled (or found compiled) before its launch */
+  sim_dev *s = sim_of(d); char why[240]; int nomem = 0;
+  if (text_runner(s, e, why, sizeof why, &nomem)) return PA_VEC_OK;
+  if (nomem) return PA_VEC_REFUSED;
+  note_refusal(s, e, why); return PA_VEC_NOT_TAKEN;
+}
+static void run_body_text(sim_dev *s, pa_vec_launch *l) {
+  const pa_vec_body_run *b = l->body; const pa_vecbody *dev = b->dev;
+  int64_t n = b->last - b->first + 1;
+  sim_touch tc = { 0, 0, 0, 0.0 };
+  l->failed = -1;
+  if (s->lag > 0) { struct timespec ts = { (time_t)s->lag, (long)((s->lag - (double)(time_t)s->lag) * 1e9) }; nanosleep(&ts, NULL); }
+  char why[240]; int nomem = 0; pa_oclc_runner run = text_runner(s, dev, why, sizeof why, &nomem);   /* (found: prepared before) */
+  if (!run) { if (!nomem) note_refusal(s, dev, why); l->failed = b->first; atomic_fetch_add(&s->declined_launches, 1); return; }
+  int flag = 0;
+  char *lo = b->results + (b->first - 1) * b->es; size_t rbytes = (size_t)(n * b->es);
+  if (b->copied) {
+    run((const unsigned char *)l->b, (unsigned char *)l->a, (unsigned char *)l->r, &flag, (long)b->first, (long)b->last, (long)b->control, (long)b->by,
+        3, (unsigned long)b->rows_bytes, (unsigned long)rbytes);
+    if (!flag && l->out) { memcpy(l->out, l->out_src, l->out_n); atomic_fetch_add(&s->copies, 1); }
+  } else {
+    int64_t rb = dev->record_bytes > 0 ? dev->record_bytes : 0;
+    unsigned char *rec = malloc((size_t)rb + 1);
+    if (!rec) { l->failed = b->first; atomic_fetch_add(&s->declined_launches, 1); return; }
+    if (rb > 0) memcpy(rec, b->args, (size_t)rb);
+    const char *v[PA_VECBODY_FIELDS]; uintptr_t base = 0, end = 0;
+    for (int f = 0; f < dev->nfields && f < PA_VECBODY_FIELDS; f++) {
+      v[f] = NULL;
+      if (b->bytes[f] <= 0) continue;
+      v[f] = device_view(s, b->lo[f], (size_t)b->bytes[f], 0, &tc);
+      if (!base || (uintptr_t)v[f] < base) base = (uintptr_t)v[f];
+      if ((uintptr_t)v[f] + (uintptr_t)b->bytes[f] > end) end = (uintptr_t)v[f] + (uintptr_t)b->bytes[f];
+    }
+    for (int f = 0; f < dev->nfields && f < PA_VECBODY_FIELDS; f++) {
+      if (dev->field[f].dims <= 0 || dev->field[f].kind == 0) continue;
+      uint64_t data; memcpy(&data, rec + dev->field[f].offset, 8);
+      uint64_t moved = v[f] ? data + ((uint64_t)((uintptr_t)v[f] - base) - (uint64_t)(uintptr_t)b->lo[f]) : 0;
+      memcpy(rec + dev->field[f].offset, &moved, 8);
+    }
+    char *rv = device_view(s, lo, rbytes, 1, &tc);
+    run(rec, (unsigned char *)base, (unsigned char *)rv, &flag, (long)b->first, (long)b->last, (long)b->control, (long)b->by, 3,
+        (unsigned long)(end - base), (unsigned long)rbytes);
+    free(rec);
+  }
+  if (flag) { l->failed = b->first; atomic_fetch_add(&s->declined_launches, 1); }
+  const pa_vecprofile *p = dev->profile;
+  double ops = (s->rate64 > 0 ? (double)(p->binary64 + p->binary32) / s->rate64 : 0.0) + (s->rate_int > 0 ? (double)(p->integer + p->branches) / s->rate_int : 0.0)
+               + (s->rate_conv > 0 ? (double)p->conversions / s->rate_conv : 0.0);
+  double mem = s->bw > 0 ? (double)(p->read_bytes + p->written_bytes) / s->bw : 0.0;
+  double t = s->lat + (double)n * fmax(ops, mem) + (tc.moved > 0 ? s->fault_lat + per((double)tc.moved, s->fault_in_bw) : 0.0) + per((double)tc.thrashed, s->thrash_bw)
+             + per((double)tc.mapped, s->mapped_bw) + (b->copied ? per((double)rbytes, s->copy_out_bw) : 0.0);
+  double after = tc.after > s->last_copy_end ? tc.after : s->last_copy_end;
+  double t_end = engine(s, 0, after, t); s->last_launch_end = t_end;
+  if (!b->copied) {
+    for (int f = 0; f < dev->nfields && f < PA_VECBODY_FIELDS; f++) if (b->bytes[f] > 0) mark_used(s, b->lo[f], (size_t)b->bytes[f], t_end);
+    mark_used(s, lo, rbytes, t_end);
+  }
+  if (s->busy_s > 0) { struct timespec ts = { (time_t)s->busy_s, (long)((s->busy_s - (double)(time_t)s->busy_s) * 1e9) }; nanosleep(&ts, NULL); }
+  atomic_fetch_add(&s->launches, 1);
+}
 static void run_launch(sim_dev *s, pa_vec_launch *l) {
-  if (l->skeleton == PA_VEC_BODY) { run_body(s, l); return; }
+  if (l->skeleton == PA_VEC_BODY) { if (s->body_text) run_body_text(s, l); else run_body(s, l); return; }
   size_t n = (size_t)(l->to - l->from), es = 8;
   sim_touch tc = { 0, 0, 0, 0.0 };
   int two = l->skeleton == PA_VEC_MAP2, sum = l->skeleton == PA_VEC_TREE_SUM;
@@ -694,6 +808,8 @@ static void *sim_thread(void *arg) {
   return NULL;
 }
 /* entry 9: a copy between the host and the device's own memory, queued */
+static int sim_copy(pa_vec_device *d, void *dst, const void *src, size_t n, int to_device);
+static int sim_copy_at(pa_vec_device *d, void *buf, size_t at, const void *src, size_t n) { return sim_copy(d, (char *)buf + at, src, n, 1); }   /* (V7c) */
 static int sim_copy(pa_vec_device *d, void *dst, const void *src, size_t n, int to_device) {
   sim_dev *s = sim_of(d); long call = atomic_fetch_add(&s->copy_calls, 1) + 1;
   if (s->copy_fail && call == s->copy_fail) return PA_VEC_BROKEN;
@@ -843,6 +959,7 @@ static void sim_detach(pa_vec_device *d) {
     if (running) { pthread_detach(s->thread); s->started = 0; return; }   /* (its arenas stay mapped: it reads and writes them) */
     pthread_join(s->thread, NULL); s->started = 0;
   }
+  if (s->text_dir[0]) { rmdir(s->text_dir); s->text_dir[0] = 0; }   /* (V7c: its files went when each text was loaded) */
   int alive = 0, n = atomic_load(&s->narenas);
   for (int i = 0; i < n; i++) alive |= atomic_load(&s->arenas[i].alive);
   if (!alive) atomic_store(&s->used, 0);   /* (an arena still mapped keeps its slot: the fault handler may yet look) */
@@ -879,6 +996,12 @@ static void sim_report(pa_vec_device *d, void (*say)(const char *line)) {
            (long long)atomic_load(&s->bytes_out), away, atomic_load(&s->allocs), atomic_load(&s->copies)); say(b);
   snprintf(b, sizeof b, "pa68 vec:   sim: launches %ld (%ld with an element it would not give), modelled time %.6g s%s",
            atomic_load(&s->launches), atomic_load(&s->declined_launches), s->clock, atomic_load(&s->lost) ? "; lost" : ""); say(b);
+  if (s->body_text) {   /* (V7c) the bodies' texts: how many the C compiler took and refused, and the first refusal */
+    char why[240]; pthread_mutex_lock(&s->mu); snprintf(why, sizeof why, "%s", s->text_why); pthread_mutex_unlock(&s->mu);
+    snprintf(b, sizeof b, "pa68 vec:   sim: bodies' texts compiled %ld, refused %ld%s%s, refused for want of memory %ld", atomic_load(&s->texts_built),
+             atomic_load(&s->texts_refused), why[0] ? ": " : "", why, atomic_load(&s->texts_nomem));
+    say(b);
+  }
   if (s->kinds & PA_VEC_M0) {   /* (the review of X177d, G2) what the layer left allocated (a launch kept for a device that has not ended it: its buffers) */
     pthread_mutex_lock(&s->mu); long long used = (long long)s->dev_used; pthread_mutex_unlock(&s->mu);
     snprintf(b, sizeof b, "pa68 vec:   sim: memory of its own in use at the report: %lld bytes", used); say(b);
@@ -984,5 +1107,5 @@ static int sim_verify(pa_vec_device *d, pa_vec_record *found, double limit) {
 const pa_vec_backend pa_vec_sim_backend = {
   "sim", sim_attach, sim_verify, sim_shared_map, sim_shared_unmap, sim_fill, sim_discard, sim_dev_alloc, sim_dev_free,
   sim_copy, sim_prefetch, sim_wait, sim_fault, sim_detach, sim_report, sim_home, sim_launch, sim_resident, sim_lost,
-  .where = sim_where, .advise = sim_advise,
+  .where = sim_where, .advise = sim_advise, .copy_at = sim_copy_at, .body_prepare = sim_body_prepare,
 };

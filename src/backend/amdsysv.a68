@@ -8,7 +8,7 @@ COMMENT AMDSYSV - the emitter of the native backend (engine E3, plan/e3_design.m
   that E2 and E3 frames and values agree; mode descriptors (pa68desc.h) go to .rodata. COMMENT
 
 MODULE AMDSYSV =
-ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IR, OPT, DEVSUBSET, VECSITES, NUMTEXT, WIDENUM, TARGETS, CABI, AMDMAPS
+ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IR, OPT, DEVSUBSET, OPENCLC, VECSITES, NUMTEXT, WIDENUM, TARGETS, CABI, AMDMAPS
 DEF
 
   { ---- the text ---- }
@@ -1085,6 +1085,8 @@ DEF
       gets an entry; five words (the formats' bits, 1 binary64 and 2 binary32, the result's kind and bytes, the number of
       captures, where their words begin in ent_caps: kind, width, dimensions a capture); eight words of its profile }
     [] BOOL ent_ok = BEGIN [1 : UPB verdicts] BOOL e; FOR r TO UPB verdicts DO e[r] := entries AND eligible OF verdicts[r] OD; e END;
+    { (V7c) the OpenCL C text of every body with an entry (src/backend/openclc.a68): "!N" where it writes none }
+    [] STRING ent_text = (entries | openclc_texts (instrs, routines, extra, symbols, t, verdicts) | BEGIN [1 : UPB verdicts] STRING none; FOR r TO UPB verdicts DO none[r] := "" OD; none END);
     [] INT ent_head =
       BEGIN [1 : 5 * UPB verdicts] INT h; INT at := 0;
             FOR r TO UPB verdicts DO
@@ -1178,7 +1180,8 @@ DEF
           PROC site_at = (INT un, INT k) INT: BEGIN INT s := 0; FOR q TO UPB vsite WHILE s = 0 DO IF site_unit (vsite[q]) = un AND c OF instrs[vsite[q]] = k THEN s := q FI OD; s END;
           PROC use_node = (VecUse vu) INT:   { (F8) the node of the instruction VECSITES shows: one whose position this object writes, or 0 }
             BEGIN INT sh = shown OF vu; INT nd = (sh > 0 | node OF instrs[sh] | 0); nd + (nd > 0 | node_key | 0) END;
-          PROC body_bits = (INT r) INT: (r >= 1 AND r <= UPB verdicts | verdict_bits (verdicts[r]) | 0);
+          PROC body_bits = (INT r) INT:   { (V7c) and 16 where the executable holds the body's OpenCL C text }
+            (r >= 1 AND r <= UPB verdicts | verdict_bits (verdicts[r]) + (r <= UPB ent_text | (openclc_written (ent_text[r]) | db_openclc | 0) | 0) | 0);
           FOR un FROM 0 TO UPB site_max DO
             IF site_max[un] > 0 THEN
               { (V7a) the bodies among the consumers of the unit's sites, and the profiles of those a device can run }
@@ -3102,12 +3105,30 @@ DEF
                   INT eb = 5 * (a - 1), pb = 8 * (a - 1); INT nf = ent_head[eb + 4], c0 = ent_head[eb + 5];
                   ro ("        .balign 8"); ro ((entry, ":"));
                   ro (("        .long 1, ", w (nf)));
-                  ro (("        .quad ", w (node OF in + (node OF in > 0 | node_key | 0)), ", 0, 0, 0, 0"));
+                  STRING ctext = (a >= 1 AND a <= UPB ent_text | (openclc_written (ent_text[a]) | ent_text[a] | "") | "");   { (V7c) the OpenCL C text: openclc, openclc_bytes }
+                  ro (("        .quad ", w (node OF in + (node OF in > 0 | node_key | 0)), ", 0, ", (ctext /= "" | entry + "t" | "0"), ", 0, ", w (UPB ctext)));
                   ro (("        .long ", w (ent_head[eb + 1]), ", ", w (ent_head[eb + 2]), ", ", w (ent_head[eb + 3]), ", ", w (total)));
                   ro (("        .quad ", (nf > 0 | entry + "f" | "0"), ", ", entry, "p, pa_vec_layer"));
                   IF nf > 0 THEN
                     ro ((entry, "f:"));
                     FOR j TO nf DO INT q = c0 + 3 * (j - 1); ro (("        .long ", w (aoff[j]), ", ", w (ent_caps[q + 1]), ", ", w (ent_caps[q + 2]), ", ", w (ent_caps[q + 3]))) OD
+                  FI;
+                  IF ctext /= "" THEN   { the text, a line a directive, the C escapes of a quote, a backslash and a newline; a null behind it }
+                    ro ((entry, "t:"));
+                    INT from := 1;
+                    FOR q TO UPB ctext DO
+                      IF ctext[q] = REPR 10 OR q = UPB ctext THEN
+                        STRING piece = ctext[from : q - (ctext[q] = REPR 10 | 1 | 0)];
+                        INT nq := 0; FOR x FROM LWB piece TO UPB piece DO (piece[x] = REPR 34 OR piece[x] = REPR 92 | nq +:= 1) OD;
+                        [1 : UPB piece - LWB piece + 1 + nq] CHAR esc; INT e := 0;
+                        FOR x FROM LWB piece TO UPB piece DO
+                          (piece[x] = REPR 34 OR piece[x] = REPR 92 | esc[e +:= 1] := REPR 92); esc[e +:= 1] := piece[x]
+                        OD;
+                        ro (("        .ascii ", REPR 34, esc, (ctext[q] = REPR 10 | REPR 92 + "n" | ""), REPR 34));
+                        from := q + 1
+                      FI
+                    OD;
+                    ro ("        .byte 0")
                   FI;
                   ro ((entry, "p:"));
                   ro (("        .long ", w (ent_prof[pb + 1]), ", ", w (ent_prof[pb + 2]), ", ", w (ent_prof[pb + 3]), ", ", w (ent_prof[pb + 4]), ", ",

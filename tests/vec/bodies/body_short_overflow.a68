@@ -1,0 +1,12 @@
+COMMENT body_short_overflow.a68 (V7c): an assigning product of SHORT INT values beyond 32 bits in a body under the
+  overflow check, late in the loop: the device gives the rest back by its flag, and the host fails at the same
+  iteration as every engine COMMENT
+PR check overflow PR
+BEGIN
+  INT n = 100000;
+  VEC [1 : n] INT a; FOR i TO n DO a[i] := i OD;
+  [] SHORT INT s = DPAR FOR i TO n DO
+                     SHORT INT x = SHORTEN (a[i] > n - 1000 | a[i] | a[i] MOD 1000); SHORT INT y := x; y *:= x; y
+                   OD;
+  print ((whole (LENG s[1], 0), newline))
+END

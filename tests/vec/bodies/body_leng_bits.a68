@@ -1,0 +1,16 @@
+COMMENT body_leng_bits.a68 (V7c, the review's F2): LENG of SHORT REAL values in a body without the real check, by their
+  bits: zeros of both signs, the least subnormal, the greatest finite value, infinities, NaNs with payloads, a
+  signalling one and a negative one (a NaN is given back by the flag under every check set; the host's bits are the
+  result either way) COMMENT
+PR check no-real PR
+BEGIN
+  PROC (REF SHORT REAL, REF SHORT INT, INT) VOID copy_in = NEST C "memcpy";
+  PROC (REF INT, REF REAL, INT) VOID copy_out = NEST C "memcpy";
+  [] INT pats = (0, -2147483648, 1, 2139095039, 2139095040, -8388608, 2143289344, 2143289635, 2139095041, -4194304,
+                 1065353216, -1082130432);
+  INT n = 50000;
+  [1 : UPB pats] SHORT REAL v; FOR k TO UPB pats DO SHORT INT b := SHORTEN pats[k]; copy_in (v[k], b, 4) OD;
+  VEC [1 : n] SHORT REAL a; FOR i TO n DO a[i] := v[(i - 1) MOD UPB pats + 1] OD;
+  [] REAL r = DPAR FOR i TO n DO LENG a[i] OD;
+  FOR i FROM n - UPB pats + 1 TO n DO INT b := 0; REAL x := r[i]; copy_out (b, x, 8); print ((whole (b, 0), newline)) OD
+END

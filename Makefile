@@ -122,7 +122,7 @@ $(S0)/devsubset.o: $(S0)/cabi.o $(S0)/ir.o $(SEMA_DEPS)
 $(S0)/vecsites.o: $(S0)/ir.o $(SEMA_DEPS)
 # (X175) the listing of the IR with its source, for pa68c and pa68ir
 $(S0)/listing.o: $(DRIVER_DEPS) $(S0)/ir.o $(SEMA_DEPS) $(S0)/sysio.o
-$(S0)/pa68ir.o: $(DRIVER_DEPS) $(S0)/listing.o $(S0)/targets.o $(S0)/devsubset.o $(S0)/vecsites.o $(S0)/opt.o $(S0)/cabi.o $(S0)/lower.o $(S0)/ir.o $(S0)/effects.o $(S0)/primitives.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
+$(S0)/pa68ir.o: $(DRIVER_DEPS) $(S0)/listing.o $(S0)/targets.o $(S0)/openclc.o $(S0)/devsubset.o $(S0)/vecsites.o $(S0)/opt.o $(S0)/cabi.o $(S0)/lower.o $(S0)/ir.o $(S0)/effects.o $(S0)/primitives.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
 $(S0)/platform.o:
 $(S0)/foreigncalls.o: $(S0)/platform.o
 $(S0)/bignum.o:
@@ -134,7 +134,8 @@ $(S0)/cgen.o: $(S0)/devsubset.o $(S0)/vecsites.o $(S0)/cabi.o $(S0)/ir.o $(SEMA_
 $(S0)/targets.o:
 $(S0)/cabi.o: $(SEMA_DEPS)
 $(S0)/amdmaps.o:
-$(S0)/amdsysv.o: $(S0)/devsubset.o $(S0)/vecsites.o $(S0)/amdmaps.o $(S0)/cabi.o $(S0)/targets.o $(S0)/ir.o $(SEMA_DEPS) $(S0)/numtext.o $(S0)/bignum.o $(S0)/widenum.o $(S0)/opt.o $(S0)/sysio.o
+$(S0)/openclc.o: $(S0)/devsubset.o $(S0)/cabi.o $(S0)/ir.o $(SEMA_DEPS) $(S0)/numtext.o $(S0)/bignum.o $(S0)/widenum.o
+$(S0)/amdsysv.o: $(S0)/openclc.o $(S0)/devsubset.o $(S0)/vecsites.o $(S0)/amdmaps.o $(S0)/cabi.o $(S0)/targets.o $(S0)/ir.o $(SEMA_DEPS) $(S0)/numtext.o $(S0)/bignum.o $(S0)/widenum.o $(S0)/opt.o $(S0)/sysio.o
 $(S0)/native.o: $(S0)/amdsysv.o $(S0)/cabi.o $(S0)/targets.o $(S0)/ir.o $(SEMA_DEPS) $(S0)/sysio.o
 $(S0)/interp.o: $(S0)/cabi.o $(S0)/values.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/platform.o $(S0)/foreigncalls.o $(S0)/widenum.o $(S0)/ir.o $(SEMA_DEPS) $(S0)/sysio.o $(S0)/realmath.o
 FRONT_OBJS := $(S0)/devsubset.o $(S0)/vecsites.o $(S0)/opt.o $(S0)/lower.o $(S0)/ir.o $(S0)/effects.o $(S0)/primitives.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS)
@@ -165,7 +166,7 @@ $(S0)/pa68scope: $(S0)/pa68scope.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(
 > $(GA68) $(GA68FLAGS) $^ -o $@
 $(S0)/pa68effects: $(S0)/pa68effects.o $(S0)/effects.o $(S0)/primitives.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/driver.o $(S0)/targets.o $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
-$(S0)/pa68ir: $(S0)/pa68ir.o $(S0)/listing.o $(S0)/targets.o $(S0)/devsubset.o $(S0)/vecsites.o $(S0)/opt.o $(S0)/cabi.o $(S0)/lower.o $(S0)/ir.o $(S0)/effects.o $(S0)/primitives.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/driver.o $(S0)/sysio.o
+$(S0)/pa68ir: $(S0)/pa68ir.o $(S0)/listing.o $(S0)/targets.o $(S0)/openclc.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/widenum.o $(S0)/platform.o $(S0)/devsubset.o $(S0)/vecsites.o $(S0)/opt.o $(S0)/cabi.o $(S0)/lower.o $(S0)/ir.o $(S0)/effects.o $(S0)/primitives.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/driver.o $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
 # the reference interpreter calls C functions through the generic caller (rt/c/pa68ffi.c, WP F): it finds them among the
 # symbols of the process, its own included; and it asks the runtime's reader of the platform record
@@ -173,9 +174,9 @@ $(S0)/pa68ir: $(S0)/pa68ir.o $(S0)/listing.o $(S0)/targets.o $(S0)/devsubset.o $
 $(S0)/pa68run: $(S0)/pa68run.o $(S0)/targets.o $(S0)/cabi.o $(S0)/interp.o $(S0)/values.o $(S0)/widenum.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/realmath.o $(S0)/platform.o $(S0)/foreigncalls.o $(FRONT_OBJS) $(S0)/driver.o $(S0)/sysio.o $(RT)/pa68ffi.o $(RT)/pa68platform.o
 > $(GA68) $(GA68FLAGS) $^ -ldl -rdynamic -o $@
 # the interactive engine hosts the JIT (X6b): the runtime is linked in, its entry points and thread-local state exported to the loaded objects
-$(S0)/pa68i: $(S0)/pa68i.o $(S0)/native.o $(S0)/amdsysv.o $(S0)/amdmaps.o $(S0)/cabi.o $(S0)/targets.o $(S0)/interp.o $(S0)/values.o $(S0)/widenum.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/realmath.o $(S0)/platform.o $(S0)/foreigncalls.o $(FRONT_OBJS) $(S0)/jit.o $(S0)/driver.o $(S0)/sysio.o $(RT)/pa68host.o $(RT)/libpa68rt.a $(RT)/libpa68sys.a
+$(S0)/pa68i: $(S0)/pa68i.o $(S0)/native.o $(S0)/amdsysv.o $(S0)/openclc.o $(S0)/amdmaps.o $(S0)/cabi.o $(S0)/targets.o $(S0)/interp.o $(S0)/values.o $(S0)/widenum.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/realmath.o $(S0)/platform.o $(S0)/foreigncalls.o $(FRONT_OBJS) $(S0)/jit.o $(S0)/driver.o $(S0)/sysio.o $(RT)/pa68host.o $(RT)/libpa68rt.a $(RT)/libpa68sys.a
 > $(GA68) $(GA68FLAGS) $(filter-out %.a %/pa68start.o,$^) -Wl,--whole-archive $(RT)/libpa68rt.a -Wl,--no-whole-archive $(RT)/libpa68sys.a $(RT)/pa68start.o -lm -lpthread -ldl -rdynamic -o $@
-$(S0)/pa68c: $(S0)/pa68c.o $(S0)/listing.o $(S0)/interfaces.o $(S0)/cgen.o $(S0)/native.o $(S0)/amdsysv.o $(S0)/amdmaps.o $(S0)/cabi.o $(S0)/targets.o $(S0)/cheader.o $(S0)/widenum.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/platform.o $(FRONT_OBJS) $(S0)/driver.o $(S0)/sysio.o
+$(S0)/pa68c: $(S0)/pa68c.o $(S0)/listing.o $(S0)/interfaces.o $(S0)/cgen.o $(S0)/native.o $(S0)/amdsysv.o $(S0)/openclc.o $(S0)/amdmaps.o $(S0)/cabi.o $(S0)/targets.o $(S0)/cheader.o $(S0)/widenum.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/platform.o $(FRONT_OBJS) $(S0)/driver.o $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
 # every program of the bootstrap stage gives itself the stack it needs when it starts (src/sysio/ownstack.c, X91): a tool
 # started by hand has the 8 MiB of a shell, under which the compiled session ended before its first input and the
@@ -264,7 +265,7 @@ $(RT)/pa68ffi.o: rt/c/pa68ffi.c $(RT)/flags | $(RT)
 # level into a function of a higher one, never the other way round (rt/c/pa68simd.c)
 $(RT)/pa68simd.o: rt/c/pa68simd.c $(RT)/flags | $(RT)
 > $(CC) $(PA68_RT_CFLAGS) -O2 -march=x86-64 -mtune=generic -c $< -o $@
-$(RT)/libpa68rt.a: $(RT)/rtcore.c rt/c/pa68desc.c rt/c/pa68entry.c rt/c/pa68native.c rt/c/pa68par.c rt/c/pa68jit.c rt/c/pa68vec.c rt/c/pa68vec_sim.c rt/c/pa68vec_sched.c rt/c/pa68vecrec.c rt/c/pa68vec_opencl.c rt/c/pa68vec_cuda.c rt/c/pa68vec_kernels.c rt/c/pa68vecverify.c rt/c/pa68rt.h rt/c/pa68desc.h rt/c/pa68vec.h $(RT)/pa68ffi.o $(RT)/pa68platform.o $(RT)/pa68simd.o $(RT)/flags
+$(RT)/libpa68rt.a: $(RT)/rtcore.c rt/c/pa68desc.c rt/c/pa68entry.c rt/c/pa68native.c rt/c/pa68par.c rt/c/pa68jit.c rt/c/pa68vec.c rt/c/pa68vec_sim.c rt/c/pa68vec_sched.c rt/c/pa68vecrec.c rt/c/pa68vec_opencl.c rt/c/pa68vec_cuda.c rt/c/pa68vec_kernels.c rt/c/pa68vecverify.c rt/c/pa68rt.h rt/c/pa68desc.h rt/c/pa68vec.h rt/c/pa68vec_oclc.h $(RT)/pa68ffi.o $(RT)/pa68platform.o $(RT)/pa68simd.o $(RT)/flags
 > $(CC) $(PA68_RT_CFLAGS) -c $< -o $(RT)/rtcore.o
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68desc.c -o $(RT)/pa68desc.o
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -c rt/c/pa68entry.c -o $(RT)/pa68entry.o
@@ -811,7 +812,7 @@ ALL_MODULES := rt/prelude/standard.a68 rt/prelude/ga68compat.a68 src/sysio/hostt
                src/backend/targets.a68 src/syntax/skeleton.a68 src/syntax/parser.a68 src/syntax/compilation.a68 src/sema/modes.a68 src/sema/ident.a68 \
                src/sema/coerce.a68 src/sema/scope.a68 src/sema/primitives.a68 src/sema/effects.a68 src/ir/ir.a68 src/backend/cabi.a68 src/ir/lower.a68 src/ir/opt.a68 src/ir/devsubset.a68 src/ir/vecsites.a68 src/sysio/platform_pa68.a68 src/sysio/foreigncalls.a68 rt/prelude/jit_pa68.a68 rt/core/bignum.a68 rt/core/realmath.a68 rt/core/realmathl.a68 rt/core/numtext.a68 \
                src/engine/widenum.a68 src/engine/values.a68 src/engine/interp.a68 src/backend/cheader.a68 src/backend/cgen.a68 \
-               src/backend/amdmaps.a68 src/backend/amdsysv.a68 src/backend/native.a68 src/backend/interfaces.a68 src/driver/driver.a68 src/ir/listing.a68
+               src/backend/openclc.a68 src/backend/amdmaps.a68 src/backend/amdsysv.a68 src/backend/native.a68 src/backend/interfaces.a68 src/driver/driver.a68 src/ir/listing.a68
 # (X134) the units of the standard environment among them, given with --standard where they stand
 STANDARD_UNITS := rt/prelude/standard.a68 rt/prelude/ga68compat.a68 rt/prelude/jit_pa68.a68
 ALL_PRELUDES := $(foreach m,$(ALL_MODULES),$(if $(filter $(m),$(STANDARD_UNITS)),--standard,--prelude) $(m))
@@ -1508,9 +1509,9 @@ $(RT)/fake/cuda_ancient/libcuda.so.1: tests/native/fakecuda.c $(RT)/flags | $(RT
 > mkdir -p $(RT)/fake/cuda_ancient
 > $(CC) $(PA68_RT_CFLAGS) -DPA68_FAKE_ANCIENT -fPIC -shared $< -o $@ -lm -lpthread
 # (X176a) the driver double of OpenCL: a libOpenCL.so.1 of its own for the checks (vecdriver-check.py, devices-check.py)
-$(RT)/fake/opencl/libOpenCL.so.1: tests/native/fakeocl.c $(RT)/flags | $(RT)
+$(RT)/fake/opencl/libOpenCL.so.1: tests/native/fakeocl.c rt/c/pa68vec_oclc.h $(RT)/flags | $(RT)
 > mkdir -p $(RT)/fake/opencl
-> $(CC) $(PA68_RT_CFLAGS) -fPIC -shared $< -o $@ -lm -lpthread
+> $(CC) $(PA68_RT_CFLAGS) -I rt/c -fPIC -shared $< -o $@ -lm -lpthread -ldl
 check-sep: runtime $(S0)/pa68run $(S0)/pa68i
 > python3 tests/tools/sep-check.py --jobs 12 $(O) tests/sep
 > PA68_GC=stress python3 tests/tools/sep-check.py --jobs 12 --engines native,c $(O) tests/sep   # (the frames and maps an object registers)

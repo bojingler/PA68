@@ -1,0 +1,13 @@
+COMMENT body_rows_empty.a68 (V7c, the review's F3): captured rows of two dimensions of which one is empty (the second
+  of a VEC row, the first of a local row): their bounds and ELEMS of each dimension in a body that reads a row of
+  one dimension beside them; every loop is done on a device COMMENT
+BEGIN
+  INT n = 100000;
+  VEC [1 : n] INT a; FOR i TO n DO a[i] := 7 * i - 3 OD;
+  VEC [1 : n, 1 : 0] INT e2;
+  [5 : 4, 3 : 9] INT e1;
+  [] INT r1 = DPAR FOR i TO n DO a[i] + ELEMS e2 * 1000 + 2 UPB e2 * 100 + 1 UPB e2 OD;
+  [] INT r2 = DPAR FOR i TO n DO a[i] + ELEMS e1 * 1000 + 1 LWB e1 * 100 + 1 UPB e1 * 10 + 2 UPB e1 OD;
+  INT s1 := 0, s2 := 0; FOR i TO n DO s1 +:= r1[i]; s2 +:= r2[i] OD;
+  print ((whole (s1, 0), " ", whole (s2, 0), " ", whole (r1[1], 0), " ", whole (r2[n], 0), newline))
+END

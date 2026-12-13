@@ -1,0 +1,20 @@
+COMMENT body_round32.a68 (V7c, the review's F1): ROUND and ENTIER of SHORT REAL values in a body, which OpenCL C
+  computes in binary32: halves of both signs (ROUND takes a half away from zero, D26), the binary32 values beside a
+  half (a half less an ulp rounds to 0), and halves near 2^23, where binary32 has no fraction below a half; the sim's
+  forms and the driver double read the text as C behind rt/c/pa68vec_oclc.h, whose functions must take the binary32
+  forms there COMMENT
+BEGIN
+  INT n = 100000;
+  [] SHORT REAL edge = (SHORTEN 0.4999999701976776123046875, SHORTEN 0.500000059604644775390625, SHORTEN 8388607.5,
+                        SHORTEN 4194302.5, SHORTEN 1.5, SHORTEN 2.5);
+  VEC [1 : n] SHORT REAL a;
+  FOR i TO n DO
+    SHORT REAL h = SHORTEN ((i OVER 4) MOD 300 - 150 + 0.5), e = edge[(i OVER 4) MOD 6 + 1];
+    a[i] := CASE i MOD 4 + 1 IN h, - h, e, - e ESAC
+  OD;
+  [] INT r = DPAR FOR i TO n DO LENG ROUND a[i] * 3 + LENG ENTIER a[i] OD;
+  INT s := 0; FOR i TO n DO s +:= r[i] * (i MOD 7 + 1) OD;
+  print ((whole (s, 0), newline));
+  FOR i TO 12 DO print ((" ", whole (r[i], 0))) OD;
+  print (newline)
+END

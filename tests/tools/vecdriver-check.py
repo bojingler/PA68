@@ -36,6 +36,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from limited import run_limited
 _spec = importlib.util.spec_from_file_location("sched_check", os.path.join(os.path.dirname(os.path.abspath(__file__)), "sched-check.py"))
 sched = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(sched)   # (X176e) the judge of the scheduler's log
+_vspec = importlib.util.spec_from_file_location("vec_check", os.path.join(os.path.dirname(os.path.abspath(__file__)), "vec-check.py"))
+vec_check = importlib.util.module_from_spec(_vspec); _vspec.loader.exec_module(vec_check)   # ((V7c) its table of every loop's outcome, TEXT_BODIES_M0)
 
 threading.stack_size(1 << 20)
 failures = []; lock = threading.Lock()
@@ -45,16 +47,22 @@ def fail(what):
 
 class Config:
     def __init__(self, name, programs, tune="always", fake=None, facts=True, env=None, want=None, never=None, paths=("native", "c"), device=True, lst=None, expect=None, named=True,
-                 sched=False, log_want=None, log_never=None):
+                 sched=False, log_want=None, log_never=None, counts=None):
         self.name, self.programs, self.tune, self.fake, self.facts, self.env, self.named = name, programs, tune, fake, facts, env or {}, named
         self.sched, self.log_want, self.log_never = sched, log_want or {}, log_never or {}   # (X176e) the scheduler's log, judged
+        self.counts = counts   # ((V7c, the review's F3) a program's whole line of bodies, natively: vec-check's TEXT_BODIES_M0)
         self.want, self.never, self.paths, self.device, self.lst, self.expect = want or {}, never or {}, paths, device, lst, expect or {}
 
 DONE = r"offers \d+:.* [1-9]\d* done on a device"
 TASKS = "../../gc/vec_offer"   # (tests/gc/vec_offer.a68: offers from the bodies of a parallel loop and a future at once)
 ALL = ["ops", "noreal", "fail_overflow", "fail_division", "fail_sum", "fail_late", "model", "notvec", "rewrite", "par", "home_offer", "tree"]
 LOST = (71, r"error F-resource-exhaustion: the device that held these values was lost")
-def configs(lib):
+def configs(lib):   # ((V7c, the review's F3) the double's configurations of bodies' texts count every loop, memory of its own)
+    cs = configs_listed(lib)
+    for c in cs:
+        if c.name.startswith("bodies by their text") and c.counts is None: c.counts = vec_check.TEXT_BODIES_M0
+    return cs
+def configs_listed(lib):
     if lib == "both":
         return [Config("both libraries", ["ops", "tree"], want={"any": [DONE, r"a device reached twice counts once; this view is taken", r"device cuda 0 ", r"facts: from \S*-cuda\.record"]},
                        never={"any": [r"device opencl 0 ", r"set aside: ", r"verified now"]}),
@@ -184,6 +192,34 @@ def configs(lib):
                want={"any": [DONE]}, never={"any": [r"set aside: ", r"a device failed"]}, device=False, paths=("native",)),
         Config("a given memory.unified", ["ops"], env={"XDG_CACHE_HOME": "@FACTS:unified@"}, want={"any": [DONE, r"unified: no"]}, device=False),
         Config("given memory kinds beyond the device's", ["ops"], env={"XDG_CACHE_HOME": "@FACTS:kinds@"}, want={"any": [r"usable M0;"]}, device=False),
+        # (V7c) the bodies of DPAR FOR loops by their OpenCL C text: the program built at the entry's first launch, the rows packed
+        # into the launch's buffer and the record rewritten, the result copied home; the double reads the text as C and holds every
+        # element access to the launch's buffers (an access beyond is STRICT: and the end of the run).  On the device as well
+        Config("bodies by their text", ["../bodies/body_map", "../bodies/body_rows", "../bodies/body_short", "../bodies/body_int", "../bodies/body_nest",
+                                        "../bodies/body_over_min", "../bodies/body_short_wrap", "../bodies/body_round32", "../bodies/body_rows2d",
+                                        "../bodies/body_rows3d", "../bodies/body_rows_empty"],
+               want={"any": [r"bodies \d+:.* [1-9]\d* done on a device", r"bodies' programs built [1-9]"]}, never={"any": [r"set aside: ", r"a device failed"]}, paths=("native",)),
+        Config("bodies by their text, given back by the flag", ["../bodies/body_fail_last", "../bodies/body_fail_mid", "../bodies/body_fail_on", "../bodies/body_nan",
+                                                               "../bodies/body_overflow", "../bodies/body_bounds", "../bodies/body_over_checked",
+                                                               "../bodies/body_short_overflow", "../bodies/body_short_product",
+                                                               "../bodies/body_leng_inf", "../bodies/body_leng_bits"],
+               want={"any": [r"bodies \d+:.* [1-9]\d* given back by the flag"]}, never={"any": [r"set aside: "]}, paths=("native",)),
+        Config("bodies by their text, 4 workers", ["../bodies/body_map", "../bodies/body_cancel"], env={"PA68_WORKERS": "4"}, never={"any": [r"set aside: "]}, paths=("native",)),
+        # (V7c, the review's F4) no program is built for a loop the model gives the host; (F5) seventy entries, a program each (the
+        # table grows by doubling); a build without memory is its own outcome, never a text the driver did not take
+        Config("bodies' texts: the model gives the host every loop", ["../bodies/body_map"], tune="model,margin=1e9",
+               want={"any": [r"\d+ the model chose the host"]}, never={"any": [r"bodies' programs built", r"set aside: "]}, paths=("native",)),
+        Config("bodies' texts: seventy entries", ["../bodies/body_entries"], env={"PA68_MEASURE_NS": "1", "PA68_CHUNK_NS": "1"},
+               want={"any": [r"bodies 70: 70 done on a device;", r"bodies' programs built 70 in "]}, never={"any": [r"set aside: "]}, paths=("native",)),
+        Config("a body's text built without memory", ["../bodies/body_map"], fake="body_build_nomem",
+               want={"any": [r"bodies \d+:.* [1-9]\d* memory refused;", r"refused for want of memory [1-9]"]},
+               never={"any": [r"a text the driver did not take", r"set aside: "]}, paths=("native",), device=False),
+        Config("a body's text the driver does not take", ["../bodies/body_map"], fake="body_build_fail",
+               want={"any": [r"bodies \d+:.* 1 a text the driver did not take;", r"refused 1: the driver did not build it \(-11\)"]}, never={"any": [r"set aside: "]},
+               paths=("native",), device=False),
+        Config("a long build of a text beside collections and a second launch of it", ["../bodies/body_build_beside"], fake="slow_build:1500",
+               env={"PA68_GC": "stress", "PA68_WORKERS": "4"}, want={"any": [r"bodies 2: 2 done on a device;", r"collections beside the build of a text [1-9]"]},
+               paths=("native",), device=False),
     ]
 
 def main():
@@ -342,7 +378,7 @@ def main():
         diag = open(os.path.join(progs, n + ".diag")).read() if os.path.exists(os.path.join(progs, n + ".diag")) else ""
         report = "\n".join(l for l in q.stderr.splitlines() if l.startswith("pa68 vec:"))
         said = "".join(l + "\n" for l in q.stderr.splitlines() if not l.startswith("pa68 vec:") and not l.startswith("pa68: vector kernels"))
-        said_cmp = said.replace(os.path.join(progs, n + ".a68"), n + ".a68")
+        said_cmp = said.replace(os.path.join(progs, n + ".a68"), os.path.basename(n) + ".a68")   # (V7c: a program of another directory, ../bodies/X, is named X there)
         said_cmp = re.sub(r"\S*/prelude/(\w+\.a68):\d+:\d+", r"\1", said_cmp)
         said_cmp = re.sub(r"[^\s@]*/lib/(\w+\.a68):\d+:\d+", r"\1", said_cmp)
         special = c.expect.get((n, path))
@@ -358,6 +394,10 @@ def main():
             if not re.search(w, report): fail(f"{where}: the report has no line like {w!r}:\n{report}")
         for w in c.never.get("any", []) + c.never.get(path, []):
             if re.search(w, report): fail(f"{where}: the report has a line like {w!r}:\n{report}")
+        if c.counts is not None and path == "native":   # ((V7c, the review's F3) every loop's outcome)
+            b = os.path.basename(n); got = [l[len("pa68 vec: bodies "):] for l in report.split("\n") if l.startswith("pa68 vec: bodies ")]
+            if b not in c.counts: fail(f"{where}: no line of bodies is expected for {b} (vec-check's TEXT_BODIES_M0)")
+            elif c.counts[b] is not None and got != [c.counts[b]]: fail(f"{where}: the report's line of bodies is {got!r}, not {c.counts[b]!r}")
         if c.sched:   # (X176e) the scheduler's log made again by sched-check's rules
             log = os.path.join(run_dir, "sched.log"); text = open(log, errors="replace").read() if os.path.exists(log) else ""
             if not text: fail(f"{where}: the scheduler wrote no log")

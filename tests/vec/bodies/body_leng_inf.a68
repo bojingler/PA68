@@ -1,0 +1,13 @@
+COMMENT body_leng_inf.a68 (V7c, the review's F2): LENG of SHORT REAL values in a body under the real check, where
+  one element late in the row is an infinity (put there by a C function: no operation of the program makes one under
+  that check); the device gives the rest back by its flag at that element, and the host fails there as every engine
+  does COMMENT
+PR check real PR
+BEGIN
+  PROC (REF SHORT REAL, REF SHORT INT, INT) VOID copy = NEST C "memcpy";
+  INT n = 100000;
+  VEC [1 : n] SHORT REAL a; FOR i TO n DO a[i] := SHORTEN (i / 4) OD;
+  SHORT INT infinity := SHORTEN 2139095040; copy (a[n - 300], infinity, 4);
+  [] REAL r = DPAR FOR i TO n DO LENG a[i] OD;
+  print ((fixed (r[1], 0, 2), newline))
+END

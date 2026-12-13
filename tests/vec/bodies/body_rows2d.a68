@@ -1,0 +1,19 @@
+COMMENT body_rows2d.a68 (V7c, the review's F3): captured rows of two dimensions, whose descriptor is {data, off, lw[2],
+  up[2], st[2]} (doc/cabi.md): elements read at both subscripts, bounds far from 1 in both dimensions, LWB, UPB and
+  ELEMS of a constant dimension and of one named by a variable, a column (its stride a whole row) and a row of the
+  matrix; every loop is done on a device COMMENT
+BEGIN
+  INT n = 100000, l1 = -1000000, l2 = 77;
+  VEC [l1 : l1 + n - 1, l2 : l2 + 4] INT m;
+  FOR i TO n DO FOR j FROM 0 TO 4 DO m[l1 + i - 1, l2 + j] := 10 * i + j OD OD;
+  [] INT col = m[, l2 + 3];
+  [] INT row = m[l1 + 9, ];
+  INT k := 2;
+  [] INT r1 = DPAR FOR i TO n DO m[l1 + i - 1, l2] + m[l1 + i - 1, l2 + 4] * 3 OD;
+  [] INT r2 = DPAR FOR i TO n DO 1 LWB m + 1 UPB m * 3 + k LWB m * 1000 + k UPB m * 100 + ELEMS m + i OD;
+  [] INT r3 = DPAR FOR i TO n DO col[LWB col + i - 1] * 7 + row[LWB row + i MOD 5] + UPB col - LWB row OD;
+  INT s1 := 0, s2 := 0, s3 := 0;
+  FOR i TO n DO s1 +:= r1[i] * (i MOD 7 + 1); s2 +:= r2[i] * (i MOD 5 + 1); s3 +:= r3[i] * (i MOD 3 + 1) OD;
+  print ((whole (s1, 0), " ", whole (s2, 0), " ", whole (s3, 0), " ", whole (r1[n], 0), " ", whole (r2[1], 0), " ",
+          whole (r3[n], 0), newline))
+END

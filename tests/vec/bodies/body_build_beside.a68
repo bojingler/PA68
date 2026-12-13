@@ -1,0 +1,18 @@
+COMMENT body_build_beside.a68 (V7c): two units of a DPAR run the same loop (one entry, one text) while a third allocates on
+  the heap.  Through the OpenCL double with a build that takes long (slow_build) the first unit builds the text, the second
+  waits for it, both parked, and the collections the third asks for (the collector's stress) run beside the build
+  (tests/tools/vecdriver-check.py).  The values are the host's COMMENT
+BEGIN
+  PURE PROC half = (INT seed) REAL:
+    BEGIN INT n = 100000;
+          [] REAL r = DPAR FOR i TO n DO i * 0.5 + seed OD;
+          r[n] + r[1]
+    END;
+  PURE PROC churn = (INT rounds) INT:
+    BEGIN INT s := 0;
+          FOR k TO rounds DO REF [] INT x = HEAP [1 : 64] INT; x[1] := k; s +:= x[1] MOD 7 OD;
+          s
+    END;
+  STRUCT (REAL a, REAL b, INT c) got = DPAR (half (1), half (2), churn (20000));
+  print ((fixed (a OF got, 0, 1), " ", fixed (b OF got, 0, 1), " ", whole (c OF got, 0), newline))
+END
