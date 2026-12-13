@@ -164,10 +164,17 @@ BEGIN
     (native | "        .pushsection .rodata" + newline_char + "        .globl " + name + newline_char + "        .type " + name + ", @object" + newline_char
               + name + ":" + newline_char + "        .string " + REPR 34 + c_quoted (value) + REPR 34 + newline_char + "        .popsection" + newline_char
             | "const char " + name + "[] = " + REPR 34 + c_quoted (value) + REPR 34 + ";" + newline_char);
-  IF NOT module_unit AND NOT runtime_unit THEN
-    IF vec_given THEN head +:= recorded ("pa_vec_default", vec_list) FI;
-    IF vec_memory_given THEN head +:= recorded ("pa_vec_memory_default", vec_memory) FI
-  FI;
+  COMMENT (X210, D117) the stacks the units of the program ask for, the largest of each, in KiB: the executable's, which
+    the runtime takes when the program starts unless PA68_MAIN_STACK or PA68_TASK_STACK says otherwise (rt/c/pa68par.c,
+    weak); only in a program's own text, and only where a unit asks COMMENT
+  PROC recorded_kib = (STRING name, INT kib) STRING:
+    (native | "        .pushsection .rodata" + newline_char + "        .globl " + name + newline_char + "        .type " + name + ", @object" + newline_char
+              + "        .size " + name + ", 8" + newline_char + "        .p2align 3" + newline_char + name + ":" + newline_char
+              + "        .quad " + whole (kib, 0) + newline_char + "        .popsection" + newline_char
+            | "const long " + name + " = " + whole (kib, 0) + ";" + newline_char);
+  { (X210) the records stand behind the lines the wrappers read, which they read as far as the first other line: the
+    records of --vec and --vec-memory stood before the objects of the interfaces read, and a program that accesses a
+    module compiled apart was linked without them (E-MOD-2) }
   # (M3) the objects of the interfaces read, and the libraries they require, for the wrappers' link #
   FOR q TO UPB heads OF p DO
     STRING h = (heads OF p)[q];
@@ -179,6 +186,13 @@ BEGIN
       FOR k TO UPB libs DO head +:= (native | "# pa68 link: " + libs[k] | "/* pa68 link: " + libs[k] + " */") + newline_char OD
     FI
   OD;
+  IF NOT module_unit AND NOT runtime_unit THEN
+    IF vec_given THEN head +:= recorded ("pa_vec_default", vec_list) FI;
+    IF vec_memory_given THEN head +:= recorded ("pa_vec_memory_default", vec_memory) FI;
+    StackNeeds needs = stack_needs (units OF p, nodes OF p, symbols OF p, heads OF p, 1, UPB units OF p);
+    IF main OF needs > 0 THEN head +:= recorded_kib ("pa_main_stack_kib", main OF needs) FI;
+    IF task OF needs > 0 THEN head +:= recorded_kib ("pa_task_stack_kib", task OF needs) FI
+  FI;
   IF NOT write_held_text_file (output, head, generated) THEN write_stderr ("cannot write " + output + newline_char); terminate (2) FI;
   IF listing /= "" THEN
     IF NOT write_held_text_file (listing, "", HELDTEXT (buf OF listed, n OF listed)) THEN write_stderr ("cannot write " + listing + newline_char); terminate (2) FI

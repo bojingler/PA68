@@ -114,6 +114,7 @@ These are LB 3.6.2 and 4.9.2 in prose.
 8. **Extension: an end that revokes.** LB's `stop` ends the program as (6) says: no postlude is elaborated. PA/68 offers the other end beside it, in two forms, and neither changes what `stop` means in a program that does not ask for it.
    1. *The label `fin`.* The standard environment has, beside `stop`, the label `fin`. A jump to `fin` revokes, innermost first, every module that the jumping task has invoked and not yet revoked (their postludes are elaborated by that task, each in the environ of its invocation), and then is a jump to `stop`. A jump to `fin` while a postlude is being elaborated for it continues with the next module. `fin` is declared in the standard environment as `stop` is, so a declaration of the program hides it.
    2. *`stop` specified to revoke.* A particular program whose packet holds the pragmat `PR stop: revoke PR` specifies that `stop` itself revokes: in that program every jump to `stop`, in the particular program and in the modules invoked for it, is a jump to `fin`. The specification is the particular program's and holds for the whole user task; in a prelude packet the pragmat is `E-MOD-13`, since a module cannot decide how the programs that access it end (a module that needs its revocation at an end it makes itself jumps to `fin`).
+9. **PA/68: what a module may say of the program around it** (X210, D117). The stacks are the one other thing: `PR main stack SIZE PR` and `PR task stack SIZE PR` in a packet say what its code needs at least, and every unit may say so, the particular program as much as a module given, found or compiled apart. A need composes where a policy does not: each stack is the largest any unit asks for, whatever the order of the units and whichever are compiled apart, and the program that asks for less than a module is told (`W-stack`). A packet compiled apart carries its need in its interface (§5.2).
 
 ### 3.5 Modules accessing modules
 
@@ -185,7 +186,7 @@ An interface carries, in a canonical and deterministic text form (`.pa68i`) that
 | contracts | for every publicized routine value and operation: `none`, `verified pure` (the module's source was checked against Foundation §6.2 and §6.3 by the compiler), or `trusted pure` (declared through a foreign interface or imported with trusted status; companion document F) |
 | readiness | the statement that every publicized binding is ready when the invocation's prelude has been elaborated, and for every publicized `PURE PROC`/`PURE OP` value that it is fully frozen (Foundation §6.2.2); a module cannot publicize an incomplete recursive closure group |
 | revelation | the interface entries of modules accessed with `PUB`, attributed to their origin, and the modules the module invokes (what LB calls its access algorithms) |
-| requirements | the modules accessed, with their interface digests; foreign libraries required (companion document F) |
+| requirements | the modules accessed, with their interface digests; foreign libraries required (companion document F); the stacks its code needs, a line `stack main=KIB task=KIB` of the packet's own stack pragmats (X210), which the program's compilation takes as one more requirement |
 | digest | a hash of the above (LB's unique code, 10.7.2); accessors record it, so a stale object is detected at link time (`E-MOD-9`) |
 
 ### 5.3 Trust

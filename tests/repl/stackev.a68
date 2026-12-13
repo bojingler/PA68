@@ -1,0 +1,7 @@
+COMMENT stackev - (X210) a module for tests/repl/stack_event.in, given with --prelude: a routine of its outermost range,
+  over its frame in static storage, which a later input sets as an event routine of a file COMMENT
+MODULE STACKEV =
+DEF PROC at_end = (REF FILE g) BOOL: (print (("the end", newline)); FALSE);
+    PUB PROC watch = (REF FILE f) VOID: on logical file end (f, at_end);
+    SKIP
+FED

@@ -1,0 +1,4 @@
+COMMENT (X210) the program asks for no stack: the main stack is the 1 MiB that DEEP asks for, and a recursion of
+  150 000 levels through it ends there (on the reference interpreter at its depth of calls, 100 000, which a stack asked
+  for only raises) COMMENT
+ACCESS Via (print ((whole (via (150000), 0), newline)))

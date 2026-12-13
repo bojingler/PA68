@@ -1,0 +1,11 @@
+COMMENT fail_stack_pragmat_size - (X210, D117) a stack pragmat names one size, from 64K to 1T: digits, a point and digits
+  allowed, then K, M, G or T in either case; without them the digits count bytes (E-SYN-58) COMMENT
+PR main stack 64X PR
+PR task stack -1 PR
+PR main stack 1. PR
+PR task stack 64 PR
+PR main stack 2T PR
+PR task stack PR
+PR main stack 60K PR
+PR task stack 64 M PR
+BEGIN print (("not run", newline)) END

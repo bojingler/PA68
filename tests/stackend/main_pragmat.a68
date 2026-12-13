@@ -1,0 +1,7 @@
+PR main stack 256M PR
+COMMENT main_pragmat - (X210, D117) a recursion of 150 000 levels on a main stack of 256 MiB that the program asks for:
+  every engine runs it, whatever the stack limit of the shell (the compiled engines run the user task on a stack of its
+  own; the reference interpreter's depth of calls is raised to the one 256 MiB asks for, a level per 48 bytes) COMMENT
+BEGIN PROC depth = (INT n) INT: (n = 0 | 0 | 1 + depth (n - 1));
+      print ((whole (depth (150000), 0), newline))
+END

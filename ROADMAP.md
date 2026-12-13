@@ -291,6 +291,9 @@ One to three lines each, what is open and where its details are. What has been d
   less often than every 1024 outcomes fixed walks its chain once at each such asking; an `AWAIT` of a future another
   worker runs walks the awaiting worker's chain (`in_dynamic_chain`); beyond sixteen levels a spawn asks every
   worker's entry of the sleepers' row (`wake_choice`: 160 to 340 steps a spawn at 128 workers).
+- Stacks (X210): the reference interpreter counts a `PAR` constituent's calls along the chain also where a task stack
+  is asked for, and its thread for a started blocking C call keeps 256 MiB (`STARTED_STACK`, `rt/c/pa68ffi.c`); a
+  stage-1 `pa68i` may have made workers for its own compilation before a program asks for its task stack.
 - A recursion without an end through `PAR` fills the memory on the native engine (24 GiB in 17 s: every constituent
   has a stack of its own), where the end of a stack should end it.
 - A complex division by zero fails on every engine also without the real check (`spec/manifest.md`: `ieee`
@@ -382,9 +385,7 @@ One to three lines each, what is open and where its details are. What has been d
 
 ### Checks, tools, documents
 
-- A program that PA/68 compiled and a user starts from a shell has the shell's 8 MiB of stack, so a recursion that
-  passes in a check can end with `resource exhaustion` by hand; whether a compiled program should ask for its stack is
-  open. Only the README's and `doc/options.md`'s command lines are run by the checks.
+- Only the README's and `doc/options.md`'s command lines are run by the checks.
 - `tests/tools/repl-check.py` given one `.in` file, and `golden-check.py` given one `.a68` file, where each wants a
   directory, run nothing and end with 0 (X201's defects script met the second: its golden judged nothing).
 - The IR listing (`--ir-listing`, D109) is not offered by a session (`pa68i`), which compiles every input with the

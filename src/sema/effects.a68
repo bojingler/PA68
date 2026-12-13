@@ -1698,6 +1698,47 @@ DEF
         FI
       FI
     OD;
+    COMMENT (X210, D117) the stacks the units ask for: each stack is the largest any unit asks for (COMPILATION's
+      stack_needs).  The particular program that asks for less than another unit is told which size is taken
+      (W-stack); in an interactive session, whose stacks are fixed when it starts (session_start_units, set by pa68i), a
+      stack pragmat of a later unit, an input or a module found for one, is passed over and told COMMENT
+    BEGIN INT nu = UPB units;
+          PROC each_stack_pragmat = (INT u, PROC (INT, StackPragmat) VOID act) VOID:
+            FOR q FROM node_base OF units[u] + 1 TO node_base OF units[u] + node_count OF units[u] DO
+              IF (q >= 1 AND q <= nn | kind OF nodes[q] = nk_pragmat | FALSE) THEN
+                IF sym OF nodes[q] > 0 THEN
+                  StackPragmat s = stack_pragmat (symbols[sym OF nodes[q]]);
+                  IF kind OF s /= 0 AND fault OF s = 0 THEN act (q, s) FI
+                FI
+              FI
+            OD;
+          PROC unit_name = (INT u) STRING:
+            (env_unit[u] | "the standard environment" |: module_def[u] /= 0 | "module " + module_name (u) | "the unit " + name OF units[u]);
+          IF session_start_units >= 0 THEN
+            FOR u FROM session_start_units + 1 TO nu DO
+              each_stack_pragmat (u, (INT q, StackPragmat s) VOID:
+                warn (q, "W-stack", "a stack pragmat is passed over in a session: its stacks are fixed when it starts (PA68_MAIN_STACK and PA68_TASK_STACK in its environment, a module given with --prelude)"))
+            OD
+          ELIF nu > 0 AND NOT linking OF facts AND name OF units[nu] /= session_program THEN
+            # (every unit's stacks by COMPILATION's one routine, over this pass's own rows: a row given to a routine is copied
+               at stage 0; the program's own is the largest of its pragmats, the review's F2) #
+            [] STRING heads = heads OF p;
+            [] StackNeeds each = unit_stack_needs (nu, (INT u, PROC (STRING) VOID take) VOID: each_stack_pragmat (u, (INT q, StackPragmat s) VOID: take (symbols[sym OF nodes[q]])),
+                                                   (INT u) STRING: (u <= UPB heads | heads[u] | ""));
+            StackNeeds own = each[nu], others = largest_stacks (each, 1, nu - 1);
+            PROC tell = (INT which, INT asked, INT taken, INT by) VOID:   # at the program's pragmat that asks for its largest #
+              BEGIN BOOL told := FALSE;
+                    each_stack_pragmat (nu, (INT q, StackPragmat s) VOID:
+                      IF NOT told AND kind OF s = which AND kib OF s = asked THEN
+                        told := TRUE;
+                        warn (q, "W-stack", "the program asks for a " + (which = 1 | "main" | "task") + " stack of " + stack_size_text (asked) + "; "
+                                            + unit_name (by) + " asks for " + stack_size_text (taken) + ", which is taken")
+                      FI)
+              END;
+            IF main OF own > 0 AND main OF others > main OF own THEN tell (1, main OF own, main OF others, main_unit OF others) FI;
+            IF task OF own > 0 AND task OF others > task OF own THEN tell (2, task OF own, task OF others, task_unit OF others) FI
+          FI
+    END;
     [1 : nn] INT early_mode; FOR q TO nn DO early_mode[q] := (pseudo_of_md[q] = 0 | 0 | early_decl[pseudo_of_md[q]]) OD;
     (body_kind, cap_first, cap_count, cap_decl[1 : ncaps], cap_rule[1 : ncaps], cap_mode[1 : ncaps], captured_of_node, body_of_node, lent_arg,
      early_of_node, early_decl[1 : ndecls], early_mode, lend_facts, diags[1 : nd])

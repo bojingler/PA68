@@ -1,0 +1,1 @@
+stack_below.a68:1:1: warning W-stack: the program asks for a main stack of 1 MiB; module STACKNEED asks for 16 MiB, which is taken

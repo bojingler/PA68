@@ -463,6 +463,8 @@ MOD_TESTS += tests/mod/fail_skipped_static.a68 tests/mod/fail_skipped_stack.a68 
 # (X201) DPAR FOR loops at the outermost level of modules on the stack (tests/mod/stackbodies.a68, invoked in a loop, and
 # a module declared in a range): a bound in a body that applies the loop's control (it was exported: E-IR-7)
 MOD_TESTS += tests/mod/stack_dpar_for.a68
+# (X210) a module's stack is a requirement: the program that asks for less is told (W-stack), its largest is compared
+MOD_TESTS += tests/mod/stack_below.a68 tests/mod/stack_largest.a68 tests/mod/stack_largest_inner.a68 tests/mod/stack_largest_range.a68
 # (X208) an access clause that invokes a module through the head of the module it names, where the module's routine
 # is a parameter of the invocation of the module whose text holds the clause (it was E-IR-7), and a routine with such a
 # clause is of that invocation (fail_head_invoked_kept); where the module's declaration is of a packet laid out for the
@@ -1131,6 +1133,8 @@ check-install: stage0 runtime $(addprefix $(S1)/,$(SHIPPED_S1))
 > rm -rf $(S0)/library_test.d && mkdir -p $(S0)/library_test.d && $(CC) $(PA68_CFLAGS) tests/native/library_test.c $(S0)/wholefile.o -o $(S0)/library_test && $(S0)/library_test $(S0)/library_test.d
 STACKEND_PROGRAMS = recursion_frame recursion_frame_args recursion_frame_thunk
 STACKEND_ALL = tests/stackend/future_awaited.a68 tests/stackend/dpar_for.a68 tests/stackend/notes.a68 tests/stackend/dpar_both.a68 tests/stackend/path_cut.a68
+# (X210, D117) the stacks a program asks for: on the reference interpreter (its depth of calls) and the compiled engines
+STACKEND_ALL += tests/stackend/main_pragmat.a68 tests/stackend/fail_main_pragmat.a68 tests/stackend/task_pragmat.a68 tests/stackend/fail_task_pragmat.a68 tests/stackend/floor.a68
 STACKEND_COMPILED = tests/stackend/future_lost.a68 tests/stackend/dpar_select.a68 tests/stackend/lost_text.a68
 STACKEND_ONE = tests/stackend/nested_end.a68
 check-limits: stage0 runtime $(addprefix $(S1)/,$(SHIPPED_S1))
@@ -1178,6 +1182,17 @@ check-limits: stage0 runtime $(addprefix $(S1)/,$(SHIPPED_S1))
 >   tests/limits/recursion.a68 tests/limits/allocation.a68 tests/limits/recursion_vec.a68
 # (X188) the reference interpreter's depth of calls: PA68_CALL_DEPTH, a constituent's line, an input of a session that fails
 > python3 tests/tools/calldepth-check.py --interp $(S0)/pa68run --session $(S0)/pa68i --standard rt/prelude/standard.a68
+# (X210, D117) the sizes of the stacks: one rule of a size for the compiler and the runtime, the shell's limit, the size as
+# the code's (the guard not counted), the variables over the pragmats, the workers' stacks, the sessions, the
+# interpreter's depth only raised, the tools reading neither variable for themselves (tests/tools/stacks-check.py)
+> python3 tests/tools/stacks-check.py --build $(S0) --stage1 $(S1) --standard rt/prelude/standard.a68
+# (X210, the review's F1) jumps between stacks of every size: the programs that jump out of constituents and stop in
+# them, with the user task on a stack of its own and constituents' stacks small enough to lie above it or in holes
+# below it (the checked longjmp of the fortified sources ended them with status 134; 1M happened not to)
+> for t in 256K 512K 2M; do for e in pa68nrun pa68crun pa68jrun; do PA68_MAIN_STACK=64M PA68_TASK_STACK=$$t python3 tests/tools/run-check.py \
+>   --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 \
+>   --own tests/run/par_jump.a68 tests/run/par_stop.a68 tests/run/foreign_blocking_left.a68 tests/run/foreign_blocking_par.a68 tests/run/stack_par_jump.a68 \
+>   tests/run/par_jump_reap.a68 --jobs 6 --timeout 300 || exit 1; done; done
 # (X172c) the layer of devices asks first at a fault, and must leave the end of the stack to the runtime also with a device attached
 > PA68_VEC=sim:tests/vec/records/m2.rec PA68_VEC_MEMORY=8M PA68_VEC_TUNE=attach=wait PA68_VEC_CACHE=off PA68_DEVICES=$(S0)/pa68devices \
 >   python3 tests/tools/limits-check.py --engine e3="$(S0)/pa68nrun --standard rt/prelude/standard.a68" --engine e3opt="$(S0)/pa68nrun --opt --standard rt/prelude/standard.a68" \

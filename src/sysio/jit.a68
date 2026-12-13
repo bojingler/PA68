@@ -36,6 +36,11 @@ DEF
           c_jit_frame_linked (LONG 0) /= LONG 0
     END;
 
+  # (X210) the stacks of what the engine hosts, in KiB (0: as they are): the main stack its inputs or its program run on,
+    the stack of a task; 1 where workers were made before with another #
+  PROC (LONG INT, LONG INT) LONG INT c_jit_stacks = NEST C "pa_x_jit_stacks";
+  PUB PROC jit_stacks = (INT main, INT task) INT: SHORTEN c_jit_stacks (LENG main, LENG task);
+
   PROC (STRING) LONG INT c_jit_args = NEST C "pa_x_jit_args_chars";
   # the arguments the loaded program sees (argc, argv): the strings of one text separated by null characters, the first its name; "" restores the process's own #
   PUB PROC jit_args = (STRING joined) INT: SHORTEN c_jit_args (joined);

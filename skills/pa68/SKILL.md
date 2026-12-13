@@ -114,8 +114,23 @@ on an older processor, which says so); 71 out of stack or memory (`F-resource-ex
 a parallel clause halted (`F-deadlock`). A warning (`warning W-...`) never changes the status.
 
 A compiled program has the stack its shell gives it (8 MiB by default): a recursion a million calls deep ends there
-with `the stack is exhausted`. Raise the limit before the run (`ulimit -s 1048576`); the tools ask for their own. In
-a task (a unit of a `DPAR`, an iteration of a `DPAR FOR`, a future; a worker's stack has 256 MiB) the end of its
+with `the stack is exhausted`. A program says what it needs: `PR main stack SIZE PR` for the main program, `PR task
+stack SIZE PR` for a worker's and a parallel constituent's stack (256 MiB otherwise), SIZE digits with `K`, `M`, `G`
+or `T` from 64K to 1T. A module may say so too: each stack is the largest any part of the program asks for.
+`PA68_MAIN_STACK` and `PA68_TASK_STACK` override them when the program starts; the tools take their own.
+
+```algol68 program deep.a68
+PR main stack 256M PR
+BEGIN
+  PROC depth = (INT n) INT: (n = 0 | 0 | 1 + depth (n - 1));
+  print ((whole (depth (150000), 0), newline))
+END
+```
+```output
+150000
+```
+
+In a task (a unit of a `DPAR`, an iteration of a `DPAR FOR`, a future) the end of its
 stack is that task's failure, `the stack is exhausted in task ...`: selected, propagated by `AWAIT` and dropped
 where nobody awaits the task, as any failure. The last 16 KiB of a stack are the runtime's. The program ends instead
 where the end comes inside the runtime or a C function deeper than the runtime keeps room for (natively 16 KiB below

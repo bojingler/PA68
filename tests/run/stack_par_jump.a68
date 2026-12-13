@@ -1,0 +1,11 @@
+PR main stack 8M PR
+PR task stack 256K PR
+COMMENT stack_par_jump - (X210, the review's F1) a jump from a constituent of a PAR to a label of the user task, where
+  the user task runs on a stack of its own and a constituent's small stack may lie above it: the runtime's jump is the
+  unchecked one (glibc's checked longjmp refuses a jump to a lower stack and ended the program with status 134) COMMENT
+BEGIN
+  INT k := 0;
+  PAR (BEGIN k +:= 1; GOTO out END, SKIP);
+  print (("not here", newline));
+  out: print (("out ", whole (k, 0), newline))
+END

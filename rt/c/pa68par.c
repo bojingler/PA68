@@ -38,6 +38,7 @@ static void walk_step(void);   /* (X206) a step over a chain of task records, co
 #define PA_TASKS_STEP() walk_step()
 #include "pa68tasks.h"
 static uintptr_t fiber_top_of(uintptr_t sp, uintptr_t *low);   /* (X203b) below, with the fibers */
+static int on_user_stack(uintptr_t sp);                          /* (X210) below: sp lies in the user task's own stack */
 
 /* ---- the machine stack runs out: a failure of the class resource exhaustion (manifest 10) ----
    A thread that runs compiled code has an alternate stack for signals. A fault in the guard of the stack in use is a
@@ -86,6 +87,87 @@ static int stack_in_use(uintptr_t sp, uintptr_t *end, uintptr_t *top, int *fiber
 #define STACK_ROOM_KIB 16                                  /* (X203b) the last of every stack that is the runtime's (room_check, below): three
                                                               times the deepest path measured below an entry (5.2 KiB, doc/native.md) */
 #define STACK_ROOM ((uintptr_t)STACK_ROOM_KIB << 10)
+/* (X210, D117) the sizes of the stacks: the user task's (PR main stack SIZE PR, PA68_MAIN_STACK) and a task's (PR task
+   stack SIZE PR, PA68_TASK_STACK: a worker's and a constituent's), the guard not counted.  The compiler records the
+   largest any unit of the program asks for (pa_main_stack_kib, pa_task_stack_kib, weak: a program whose units ask for
+   none has neither), and a variable set when the program starts overrides it, exactly.  Without either the user task
+   runs on the system's stack and a task's is 256 MiB, as before (a constituent's mapping holds its guard then).  A
+   tool (ownstack.o's pa_stacks_hosted) reads neither variable for itself: they are the stacks of the program it hosts,
+   which the interactive engine hands on (pa_x_jit_stacks) */
+extern const long pa_main_stack_kib __attribute__((weak)), pa_task_stack_kib __attribute__((weak));
+extern const int pa_stacks_hosted __attribute__((weak));
+static size_t main_stack = 0, task_stack = (size_t)256 << 20, fiber_mapping = (size_t)256 << 20;
+static int task_stack_given = 0;
+/* a size as the compiler reads one (COMPILATION.stack_size_of): digits, a point and digits, then K, M, G or T in either
+   case (none: bytes), in KiB rounded up; 0, or the fault: 1 not a size, 2 below 64K (4 written without a unit), 3 beyond 1T */
+static int stack_size_text(const char *s, int64_t *kib) {
+  const int64_t tib = (int64_t)1 << 40, most = 2 * tib;
+  int64_t whole = 0, unit = 1, part = 0; int digits = 0, big = 0, rest = 0, bare = 1, shift = 0;
+  const char *p = s, *frac = NULL; size_t places = 0;
+  for (; *p >= '0' && *p <= '9'; p++) { if (!big) { whole = whole * 10 + (*p - '0'); big = whole > most; } digits++; }
+  if (*p == '.') {
+    p++; frac = p;
+    for (; *p >= '0' && *p <= '9'; p++) places++;
+    if (places == 0) digits = 0;
+  }
+  if (*p) {
+    bare = 0;
+    switch (*p) { case 'K': case 'k': shift = 10; break; case 'M': case 'm': shift = 20; break;
+                  case 'G': case 'g': shift = 30; break; case 'T': case 't': shift = 40; break; default: shift = -1; }
+    p++;
+  }
+  if (digits == 0 || *p || shift < 0) return 1;
+  unit = (int64_t)1 << shift;
+  if (big || whole > most / unit) return 3;
+  if (places > 0) {   /* the fraction times the unit exactly (the review's F3): its decimal digits doubled shift times */
+    unsigned char *d = (unsigned char *)malloc(places); if (!d) return 1;
+    for (size_t q = 0; q < places; q++) d[q] = (unsigned char)(frac[q] - '0');
+    for (int k = 0; k < shift; k++) {
+      int carry = 0;
+      for (size_t q = places; q-- > 0;) { int v = 2 * d[q] + carry; d[q] = (unsigned char)(v % 10); carry = v / 10; }
+      part = 2 * part + carry;
+    }
+    for (size_t q = 0; q < places; q++) if (d[q]) rest = 1;
+    free(d);
+  }
+  int64_t bytes = whole * unit + part + rest;
+  if (bytes > tib) return 3;
+  *kib = (bytes + 1023) / 1024;
+  return *kib >= 64 ? 0 : bare ? 4 : 2;
+}
+static size_t stack_bytes(int64_t kib) { return (((size_t)kib << 10) + 4095) & ~(size_t)4095; }
+static void set_task_stack(int64_t kib) { task_stack = stack_bytes(kib); fiber_mapping = task_stack + STACK_GUARD; task_stack_given = 1; }
+static void size_words(char *line, size_t cap, size_t bytes) {   /* "64 MiB" */
+  size_t kib = bytes >> 10;
+  if (kib % ((size_t)1 << 20) == 0) { pa_append_int(line, cap, (int64_t)(kib >> 20)); pa_append_cstr(line, cap, " GiB"); }
+  else if (kib % 1024 == 0) { pa_append_int(line, cap, (int64_t)(kib >> 10)); pa_append_cstr(line, cap, " MiB"); }
+  else { pa_append_int(line, cap, (int64_t)kib); pa_append_cstr(line, cap, " KiB"); }
+}
+static void stacks_from_environment(void) {   /* in the main thread, before any worker or fiber */
+  if (&pa_stacks_hosted && pa_stacks_hosted) return;
+  static const char *const names[2] = { "PA68_MAIN_STACK", "PA68_TASK_STACK" };
+  int64_t asked[2] = { &pa_main_stack_kib ? (int64_t)pa_main_stack_kib : 0, &pa_task_stack_kib ? (int64_t)pa_task_stack_kib : 0 };
+  for (int k = 0; k < 2; k++) {
+    const char *v = getenv(names[k]); int64_t kib = 0;
+    if (!v || !*v) continue;
+    if (stack_size_text(v, &kib) != 0) {
+      char line[400]; line[0] = 0; char cut[220]; size_t n = strlen(v); if (n > 200) n = 200; memcpy(cut, v, n); cut[n] = 0;
+      pa_append_cstr(line, sizeof line, "pa68: "); pa_append_cstr(line, sizeof line, names[k]); pa_append_cstr(line, sizeof line, "=");
+      pa_append_cstr(line, sizeof line, cut); pa_append_cstr(line, sizeof line, strlen(v) > 200 ? "..." : "");
+      pa_append_cstr(line, sizeof line, " is not a stack size: digits with K, M, G or T, from 64K to 1T\n");
+      pa_write_cstr(2, line); pa68_sys_exit(2);
+    }
+    asked[k] = kib;
+  }
+  if (asked[0] > 0) main_stack = stack_bytes(asked[0]);
+  if (asked[1] > 0) set_task_stack(asked[1]);
+}
+static void stack_refused(const char *what, size_t bytes) {   /* a stack asked for that the system does not give: the program's end */
+  char line[200]; line[0] = 0;
+  pa_append_cstr(line, sizeof line, "pa68: error F-resource-exhaustion: "); pa_append_cstr(line, sizeof line, what);
+  pa_append_cstr(line, sizeof line, " ("); size_words(line, sizeof line, bytes); pa_append_cstr(line, sizeof line, ") cannot be had\n");
+  pa_write_cstr(2, line); pa68_sys_exit(71);
+}
 
 static __thread uintptr_t own_guard_lo = 0, own_lo = 0, own_hi = 0;   /* (X203) the thread's own stack [own_lo, own_hi) and its guard [own_guard_lo, own_lo); 0: not known */
 static __thread uintptr_t own_end = 0;   /* (X203b) where the thread's own stack truly ends: what is left on it is counted from here (a worker's: own_lo) */
@@ -161,9 +243,9 @@ static void stack_fault(int sig, siginfo_t *si, void *context) {
   if (pa_x_vec_fault && pa_x_vec_fault(si->si_addr)) return;   /* (X172c) shared memory a device held: brought home, the instruction runs again */
   uintptr_t at = (uintptr_t)si->si_addr, sp = (uintptr_t)((ucontext_t *)context)->uc_mcontext.gregs[REG_RSP];
   /* (X203) the stack in use: the thread's own, a fiber's, or none known (the main thread's without a limit: Q6) */
-  int fiber = 0, end;
+  int fiber = 0, end, mapped = 0;
   if (own_hi != 0 && sp >= own_guard_lo && sp < own_hi) end = at >= own_guard_lo && at < own_lo;
-  else if ((end = fiber_stack_end(at, sp)) >= 0) fiber = 1;
+  else if ((end = fiber_stack_end(at, sp)) >= 0) { mapped = 1; fiber = !on_user_stack(sp); }   /* (X210: the user task's own is no constituent's) */
   else end = main_unlimited && on_main_thread && at + 4096 >= sp && at < sp + STACK_GUARD;
   /* (V7b) a body run as a device runs it: its runner's flag (pa_x_device_run), wherever on the thread the end is met: nothing
      that runs there holds a lock (no group, no pool lock, no park; its failure path allocates nothing: pa_x_raise_text);
@@ -172,7 +254,7 @@ static void stack_fault(int sig, siginfo_t *si, void *context) {
   if (end) {
     int target = may_unwind((uintptr_t)((ucontext_t *)context)->uc_mcontext.gregs[REG_RIP]);
     if (target) {   /* (X203b) the task's failure, or the input's: made at the landing */
-      stack_ended = fiber ? 2 : 1; stack_end_at = at; stack_end_top = fiber ? fiber_top_of(sp, NULL) : own_hi;
+      stack_ended = fiber ? 2 : 1; stack_end_at = at; stack_end_top = mapped ? fiber_top_of(sp, NULL) : own_hi;
       /* (F2) a call made in place that may wait (pa_x_block_begin) has parked the main thread, its roots published: given
          back here, on the alternate stack, while those frames still stand (a collection that reads them ends first);
          the thread holds none of the pool's locks (unwind_target) */
@@ -315,6 +397,7 @@ static int64_t env_int(const char *name, int64_t dflt) {
 int pa_x_pool_workers(void) { return nworkers; }   /* (X170c) the helpers of the vector kernels: long rows at many workers */
 void pa_x_pool_init(void) {
   { extern void pa_x_c_primal_stack(char *, char *); pa_x_c_primal_stack(pa_ds_base, pa_ds_limit); }   /* (X100) the main thread's data stack: the modules elaborated once */
+  stacks_from_environment();   /* (X210) */
   int64_t n = env_int("PA68_WORKERS", 1);
   if (n == 0) n = sysconf(_SC_NPROCESSORS_ONLN);
   if (n < 1) n = 1;
@@ -478,7 +561,7 @@ static void look(void) {
   }
   ack();
 }
-static void cancellation_point(void) { look(); if (stops(pa_cur_task)) { abandon_open(); longjmp(pa_task_jb, 2); } }   /* never in the user task: it is no child */
+static void cancellation_point(void) { look(); if (stops(pa_cur_task)) { abandon_open(); pa_longjmp(pa_task_jb, 2); } }   /* never in the user task: it is no child */
 void pa_x_cancel_poll(void) { pa_x_poll_room(); cancellation_point(); }   /* the C backend's poll at loop heads (no collection there); (X203b) the room first */
 /* a call of a C function that may wait (NEST BLOCKING C, spec/foreign_interface.md 5.3; F6b): only the user task makes
    one (its routine is an unqualified PROC, which no deterministic body may call), on the main thread.  For the call
@@ -563,13 +646,13 @@ uint8_t pa_native_collects = 0;   /* (V7b, the review's F7) set where native cod
 __thread int pa_device_thread;   /* (V7b) this thread runs a body as a device would (pa_x_device_run): no worker's state is its own */
 static void raise_failure(pa_failure *f) {
   if (pa_cur_task || session) abandon_open();   /* the frames above the entry go: no child may be left writing into them */
-  if (pa_cur_task) { free_failure(pa_cur_task->failure); pa_cur_task->failure = f; longjmp(pa_task_jb, 1); }
+  if (pa_cur_task) { free_failure(pa_cur_task->failure); pa_cur_task->failure = f; pa_longjmp(pa_task_jb, 1); }
   pa68_sys_flush(1); pa_write_cstr(2, f->text);
-  if (session) { if (pa_worker == 0) calls_at_an_end(f->status); pa_status = f->status; free_failure(f); longjmp(pa_stop_jb, 1); }   /* (F6b-2: no function is left writing into the input's frames) */
+  if (session) { if (pa_worker == 0) calls_at_an_end(f->status); pa_status = f->status; free_failure(f); pa_longjmp(pa_stop_jb, 1); }   /* (F6b-2: no function is left writing into the input's frames) */
   pa68_sys_exit(f->status);
 }
 void pa_x_raise_text(int status, const char *text) {
-  if (pa_device_thread) longjmp(pa_task_jb, 1);   /* (V7b) on a thread that runs a body as a device would: its runner's flag, nothing allocated (no group, no owed look is that thread's) */
+  if (pa_device_thread) pa_longjmp(pa_task_jb, 1);   /* (V7b) on a thread that runs a body as a device would: its runner's flag, nothing allocated (no group, no owed look is that thread's) */
   raise_failure(new_failure(status, text, NULL));
 }
 /* the outcome propagated through an AWAIT at node (5.11.3).  (X203b) An outcome that passes the AWAIT it passed last (a
@@ -637,11 +720,11 @@ static int unwind_target(void) {   /* where the code holds nothing of the runtim
   return 0;
 }
 static int may_unwind(uintptr_t pc) { return in_code(pc) ? unwind_target() : 0; }
-static void unwind_exhausted(int target) { if (target == 1) longjmp(pa_task_jb, 3); longjmp(pa_stop_jb, 3); }
+static void unwind_exhausted(int target) { if (target == 1) pa_longjmp(pa_task_jb, 3); pa_longjmp(pa_stop_jb, 3); }
 static int stack_in_use(uintptr_t sp, uintptr_t *end, uintptr_t *top, int *fiber) {   /* the thread's own stack, or a fiber's */
   uintptr_t low = 0;
   if (own_hi != 0 && sp >= own_guard_lo && sp < own_hi) { *end = own_end; *top = own_hi; *fiber = 0; return 1; }
-  if ((*top = fiber_top_of(sp, &low)) != 0) { *end = low + STACK_GUARD; *fiber = 1; return 1; }
+  if ((*top = fiber_top_of(sp, &low)) != 0) { *end = low + STACK_GUARD; *fiber = !on_user_stack(sp); return 1; }   /* (X210) */
   return 0;
 }
 /* (X203b) the last STACK_ROOM of every stack are the runtime's.  Where compiled code enters the runtime at a poll
@@ -1291,8 +1374,11 @@ static void start_watcher_if_wanted(void);   /* (X158, below) */
 static void start_threads(void) {   /* under mu, once */
   pa68_gc_multi();
   threads = (pthread_t *)calloc((size_t)nworkers, sizeof *threads); threads[0] = pthread_self();
-  pthread_attr_t attr; pthread_attr_init(&attr); pthread_attr_setstacksize(&attr, (size_t)256 << 20); pthread_attr_setguardsize(&attr, STACK_GUARD);
-  for (int w = 1; w < nworkers; w++) if (pthread_create(&threads[w], &attr, worker_main, (void *)(intptr_t)w) == 0) { pthread_detach(threads[w]); active++; }
+  pthread_attr_t attr; pthread_attr_init(&attr); pthread_attr_setstacksize(&attr, task_stack); pthread_attr_setguardsize(&attr, STACK_GUARD);   /* (X210) */
+  for (int w = 1; w < nworkers; w++) {
+    if (pthread_create(&threads[w], &attr, worker_main, (void *)(intptr_t)w) == 0) { pthread_detach(threads[w]); active++; }
+    else if (task_stack_given) stack_refused("the stack of a worker", task_stack);   /* (X210) */
+  }
   pthread_attr_destroy(&attr);
   atomic_store(&threads_started, 1);
   start_watcher_if_wanted();   /* (with the workers: made at a future's start, behind the lock that the workers starting up take, it held the
@@ -1832,7 +1918,7 @@ static pa_failure *join(pa_group *g) {
 /* after a join the joining task may itself have been cancelled meanwhile: it stops here (its children have ended) */
 static void joined(pa_failure *f) {
   look();
-  if (stops(pa_cur_task)) { free_failure(f); abandon_open(); longjmp(pa_task_jb, 2); }
+  if (stops(pa_cur_task)) { free_failure(f); abandon_open(); pa_longjmp(pa_task_jb, 2); }
   if (f) raise_failure(f);
 }
 void pa_x_group_join(pa_group *g) { open_group = g->outer; joined(join(g)); }
@@ -2001,7 +2087,7 @@ enum { FB_RUNNABLE = 0, FB_BLOCKED = 1, FB_WAITING = 2, FB_DONE = 3, FB_CALLING 
 typedef struct pa_par pa_par;
 typedef struct pa_fiber {
   void *sp;                              /* the saved stack pointer; the callee-saved registers lie above it */
-  char *stack; size_t stack_size;        /* the machine stack, NULL for the root fiber (the thread's own) */
+  char *stack; size_t stack_size;        /* the machine stack, NULL for the root fiber (the thread's own), (X210) or its own where a main stack is in force */
   char *ds_base, *ds_top, *ds_limit;     /* its data stack region, as saved when suspended */
   void *frame_top;                       /* its collector chain when suspended */
   char *path;                            /* its logical task path */
@@ -2016,7 +2102,7 @@ typedef struct pa_fiber {
 } pa_fiber;
 struct pa_par { int64_t n, done, node; pa_fiber *parent; pa_fiber **children; };
 
-#define FIBER_STACK ((size_t)256 << 20)        /* lazily committed */
+/* a constituent's stack: fiber_mapping (X210), lazily committed, its guard at its bottom */
 #define FIBER_DS ((size_t)256 << 20)
 static pa_fiber root_fiber = { .state = FB_RUNNABLE, .path = "main" };
 static pa_fiber *cur_fiber = &root_fiber, *all_fibers = &root_fiber;
@@ -2043,7 +2129,7 @@ static int frame_lives_at(uintptr_t at, uintptr_t here) {
     if (f->stack == NULL) continue;
     if (at >= (uintptr_t)f->stack && at < (uintptr_t)f->stack + f->stack_size) return at >= (f == cur_fiber ? here : (uintptr_t)f->sp);
   }
-  return at >= (cur_fiber == &root_fiber ? here : (uintptr_t)root_fiber.sp);
+  return root_fiber.stack != NULL ? 0 : at >= (cur_fiber == &root_fiber ? here : (uintptr_t)root_fiber.sp);   /* (X210: the user task's own stack is the loop's) */
 }
 /* (X123) the frames on a stack that event routines were set over, while they run: an entry is made by the witness and goes
    where the frame ends: where a routine that is the home of a routine text returns (pa_x_frame_ends, which compiled code
@@ -2172,6 +2258,49 @@ __asm__(
   "        ud2\n"
   ".size pa_fiber_trampoline, .-pa_fiber_trampoline\n"
   ".section .note.GNU-stack,\"\",@progbits\n.text\n");
+
+/* (X210, D117) the user task on a stack of its own: where a main stack is in force, the elaboration of the program (the
+   body: its setjmp of stop and its entry) runs in the main thread on a mapping of that size with STACK_GUARD below it,
+   which is the root fiber's stack: its end, X203b's room and the frames of event routines are a fiber stack's, the words
+   of its end the user task's.  The mapping is made once and kept (a compiled session runs every input on it).  0 where
+   no main stack is in force: the caller runs the body itself, on the system's stack, as before */
+extern void pa_x_on_stack(void *top, void (*body)(void));
+__asm__(
+  ".text\n.globl pa_x_on_stack\n.type pa_x_on_stack, @function\n"
+  "pa_x_on_stack:\n"                       /* rdi the top of the stack (16-byte aligned), rsi the body */
+  "        .cfi_startproc\n"
+  "        pushq %rbp\n        .cfi_def_cfa_offset 16\n        .cfi_offset %rbp, -16\n"
+  "        movq %rsp, %rbp\n        .cfi_def_cfa_register %rbp\n"
+  "        movq %rdi, %rsp\n"
+  "        call *%rsi\n"
+  "        movq %rbp, %rsp\n"
+  "        popq %rbp\n        .cfi_def_cfa %rsp, 8\n"
+  "        ret\n"
+  "        .cfi_endproc\n"
+  ".size pa_x_on_stack, .-pa_x_on_stack\n"
+  ".section .note.GNU-stack,\"\",@progbits\n.text\n");
+int pa_x_user_task(void (*body)(void)) {
+  if (main_stack == 0) return 0;
+  if (root_fiber.stack == NULL) {
+    size_t n = main_stack + STACK_GUARD;
+    void *p = mmap(NULL, n, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
+    if (p == MAP_FAILED || mprotect(p, STACK_GUARD, PROT_NONE) != 0) stack_refused("the main stack", main_stack);
+    root_fiber.stack = (char *)p; root_fiber.stack_size = n;
+  }
+  pa_x_on_stack(root_fiber.stack + root_fiber.stack_size, body);
+  return 1;
+}
+static int on_user_stack(uintptr_t sp) {
+  return root_fiber.stack != NULL && sp >= (uintptr_t)root_fiber.stack && sp < (uintptr_t)root_fiber.stack + root_fiber.stack_size;
+}
+/* the interactive engine: the stacks of what it hosts, in KiB (0: as they are), before anything of it runs; 1 where the
+   pool's workers were made before with another task stack (a host that PA/68 compiled may make them for its own
+   compilation): they keep theirs */
+int64_t pa_x_jit_stacks(int64_t main_kib, int64_t task_kib) {
+  if (main_kib > 0 && root_fiber.stack == NULL) main_stack = stack_bytes(main_kib);
+  if (task_kib > 0) { set_task_stack(task_kib); return atomic_load(&threads_started) && nworkers > 1; }
+  return 0;
+}
 
 static void *map_region(size_t n) {
   void *p = mmap(NULL, n, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
@@ -2392,7 +2521,7 @@ void pa_fiber_main(pa_fiber *f) {   /* a constituent's life: the routine, then t
 static pa_fiber *new_fiber(pa_par *c, int index, void (*routine)(pa_frame *), pa_frame *link) {
   pa_fiber *f = (pa_fiber *)calloc(1, sizeof *f);
   f->clause = c; f->index = index; f->routine = routine; f->link = link; f->state = FB_RUNNABLE;
-  f->stack_size = FIBER_STACK; f->stack = (char *)map_region(FIBER_STACK); mprotect(f->stack, STACK_GUARD, PROT_NONE);   /* (a guard below it: the end of the stack is a fault, not the memory mapped next) */
+  f->stack_size = fiber_mapping; f->stack = (char *)map_region(fiber_mapping); mprotect(f->stack, STACK_GUARD, PROT_NONE);   /* (a guard below it: the end of the stack is a fault, not the memory mapped next) */
   f->ds_base = (char *)map_region(FIBER_DS); f->ds_top = f->ds_base; f->ds_limit = f->ds_base + FIBER_DS;
   char seg[64]; seg[0] = 0; pa_append_cstr(seg, sizeof seg, "["); pa_append_int(seg, sizeof seg, index); pa_append_cstr(seg, sizeof seg, "]");
   char head[600]; head[0] = 0; pa_append_cstr(head, sizeof head, "/PAR@"); pa_append_cstr(head, sizeof head, pa_pos(c->node));
@@ -2400,7 +2529,7 @@ static pa_fiber *new_fiber(pa_par *c, int index, void (*routine)(pa_frame *), pa
   f->path = (char *)malloc(a + b + d + 1); memcpy(f->path, cur_fiber->path, a); memcpy(f->path + a, head, b); memcpy(f->path + a + b, seg, d + 1);
   if (a + b + d > PA_PATH_CUT + 1) f->path[PA_PATH_CUT + 1] = 0;   /* (X203b, F4) kept as the worker's path is */
   /* the initial stack: six callee-saved registers (r12 the record) and the trampoline as the return address */
-  void **top = (void **)(f->stack + FIBER_STACK);
+  void **top = (void **)(f->stack + fiber_mapping);
   top[-1] = (void *)pa_fiber_trampoline; top[-2] = NULL; top[-3] = NULL; top[-4] = (void *)f; top[-5] = NULL; top[-6] = NULL; top[-7] = NULL;
   f->sp = (void *)(top - 7);
   /* into the list after the running fiber's predecessors: creation order */
@@ -2449,7 +2578,7 @@ void pa_x_jump(void *jb, void *frame, int label) {
     save_context(cur_fiber); cur_fiber = target; load_context(target);
     /* this fiber's stack stays mapped until another switch reaps it; the target's data stack top is set by the label */
   }
-  longjmp(*(jmp_buf *)jb, label);
+  pa_longjmp(*(jmp_buf *)jb, label);
 }
 /* after a failed input of a JIT session (rt/c/pa68jit.c): the fibers the input left end, the main thread is the root fiber again
    with the frame chain and task path it had before the input (the host's data stack is the caller's to restore); tasks of the input still running on workers finish

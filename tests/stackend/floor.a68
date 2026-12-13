@@ -1,0 +1,15 @@
+PR main stack 64K PR
+PR task stack 64K PR
+COMMENT floor - (X210, D117) the least stacks a program may ask for, 64 KiB, hold what the runtime does on them: the
+  elaboration of the standard prelude, transput of reals, a call of a C function in place and of one that may wait (a
+  constituent's call is made on a helper thread, on the constituent's stack), a parallel loop, a future and a parallel
+  clause, also under the collector's stress mode and at several workers COMMENT
+BEGIN PROC (REAL) REAL c_sqrt = NEST C "sqrt";
+      PROC (INT) INT c_abs = NEST BLOCKING C "abs";
+      PURE PROC sq = (INT i) INT: i * i;
+      [] INT r = DPAR FOR i TO 1000 DO sq (i) OD;
+      FUT INT f = ASYNC (sq (12));
+      INT a := 0, b := 0;
+      PAR (a := c_abs (-3), b := ENTIER c_sqrt (16.0));
+      print ((fixed (pi, 0, 5), " ", whole (r[1000], 0), " ", whole (AWAIT f, 0), " ", whole (a + b, 0), newline))
+END

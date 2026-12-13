@@ -47,6 +47,11 @@ declaration for the inputs that follow (WP X6, `plan/x6_design.md`).
   always.
 - Diagnostics are reported with the unit `input k` and the input's own line and column; an input with
   diagnostics is dropped from the session, and the session continues.
+- A session's stacks are fixed when it starts (X210, D117): from `PA68_MAIN_STACK` and `PA68_TASK_STACK` in its
+  environment and the stack pragmats of the units it compiles before its first input (the standard environment, the
+  modules given with `--prelude` and those found for them). The compiled engine runs every input on a main stack of
+  that size where one is asked for (else on its own stack, as before), the interpreting engine raises its depth of
+  calls by it; a stack pragmat in an input, or in a module first found for one, is passed over with `W-stack`.
 - An input whose stack ends fails as any input does, on both engines, and the session goes on (X203b; before, the
   compiled engine ended the whole session). On the compiled engine the session ends instead where the end comes
   inside the runtime or a C function more than 16 KiB below the routine that called it (`doc/native.md`, "Where a

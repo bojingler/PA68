@@ -27,6 +27,11 @@
 #include <sys/resource.h>
 #include <unistd.h>
 
+/* (X210) a tool's runtime reads neither PA68_MAIN_STACK nor PA68_TASK_STACK for itself (rt/c/pa68par.c): they are the
+   stacks of the program the tool hosts, which the interactive engine hands on (pa_x_jit_stacks) and the interpreter
+   takes for its depth of calls */
+const int pa_stacks_hosted = 1;
+
 static void __attribute__ ((constructor)) pa68_own_stack (int argc, char **argv, char **envp)
 {
   struct rlimit now; int grows;

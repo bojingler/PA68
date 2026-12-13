@@ -1,0 +1,12 @@
+PRAGMAT Main  Stack 1.5g PRAGMAT
+COMMENT stack_pragmat_forms - (X210, D117) the forms a stack pragmat takes: the words in small letters or in capitals,
+  with any layout between them, either pragmat symbol, a size with a fraction, in bytes or with a small letter, the
+  same pragmat twice and anywhere in the text (the largest of each kind is taken); no warning COMMENT
+PR TASK STACK 65536 PR
+BEGIN PR task stack 64k PR
+      INT a := 0, b := 0;
+      PR main
+         stack 2M PR
+      PAR (a := 1, b := 2);
+      print ((whole (a + b, 0), newline))
+END

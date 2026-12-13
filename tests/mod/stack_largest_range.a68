@@ -1,0 +1,7 @@
+PR main stack 1M PR
+COMMENT stack_largest_range - (X210, the review's F2) the program's 32 MiB stands in a module declared in its range: the
+  pragmat is the packet's, so the program asks for 32 MiB, above its module's 16 MiB (stackbig), and nothing is told COMMENT
+ACCESS Stackbig
+BEGIN MODULE INNER = DEF PR main stack 32M PR PUB INT x = 1; SKIP FED;
+      print ((whole (deep (10000), 0), newline))
+END

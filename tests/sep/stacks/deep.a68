@@ -1,0 +1,7 @@
+PR main stack 1M PR
+COMMENT (X210, D117) a module compiled apart whose code asks for a main stack of 1 MiB: its interface carries the
+  requirement (a line stack main=1024), the program that accesses it through another module takes it COMMENT
+MODULE DEEP =
+DEF PUB PROC deep = (INT n) INT: (n = 0 | 0 | 1 + deep (n - 1));
+    SKIP
+FED

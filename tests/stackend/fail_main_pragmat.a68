@@ -1,0 +1,7 @@
+PR main stack 1M PR
+COMMENT fail_main_pragmat - (X210, D117) a recursion of 150 000 levels on a main stack of 1 MiB: the compiled engines
+  take 48 bytes a level at least (7 MB), the reference interpreter keeps its depth of calls of 100 000 (a stack asked
+  for only raises it): the user task's stack is exhausted on every engine, also where the shell gives 8 GiB COMMENT
+BEGIN PROC depth = (INT n) INT: (n = 0 | 0 | 1 + depth (n - 1));
+      print ((whole (depth (150000), 0), newline))
+END

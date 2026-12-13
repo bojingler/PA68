@@ -76,6 +76,14 @@ DEF
     which of its own modes that mode is (mode_now in run_program).  An era keeps the answers of one run, now_era COMMENT
   MODE Era = STRUCT (ModeTable t, REF [] STRING symbols, REF [] INT now, INT now_era);
   REF [] Era eras := NIL; INT neras := 0, eras_cap := 0;
+  COMMENT (X210, D117 and its second addendum) the depth of calls a main stack asks for: a level per 48 bytes, the least a
+    compiled engine takes for one (the smallest recursion through C), so that the interpreter ends no sooner than they do
+    on the same stack.  The drivers set stack_depth once, before the first run, from the main stack in force:
+    PA68_MAIN_STACK where it is set, else the largest the program's units ask for (the review's F4: as on the compiled
+    engines); it only raises the depth in force (PA68_CALL_DEPTH, else 100 000), and nothing later lowers it (a
+    session's stacks are fixed when it starts) COMMENT
+  PUB INT stack_depth := 0;
+  PUB PROC depth_of_stack = (INT kib) INT: (kib <= 0 | 0 |: kib > max_int OVER 64 | max_int | (kib * 64 + 2) OVER 3);
 
   PUB PROC run_program = (Program p, ModeTable t, IrUnit u, BOOL trace, [] INT unit_checks, [] STRING program_args, REF SessionFrames session) INT:   # the exit status #
   # program args: the command line of the interpreted program, element 1 its name; session: the frames of the module routines
@@ -1983,7 +1991,8 @@ DEF
                              ELSE v := 10 * v + d
                              FI
                            OD;
-                           (ok AND v > 0 | v | 100000)
+                           INT asked = (ok AND v > 0 | v | 100000);
+                           (stack_depth > asked | stack_depth | asked)   # (X210) only raised by a stack asked for #
                      END;
     COMMENT the line follows the native engine at one worker, which runs every task on the stack of what created it: a
       constituent of a PAR has a stack of its own, and so has every task made inside one, at any depth (the parents) COMMENT

@@ -3,6 +3,8 @@
 # standard environment keep their capitals and are not listed.
 # src/syntax
 CHECKSET CheckSet
+STACKPRAGMAT StackPragmat
+STACKNEEDS StackNeeds
 LIST List
 RANGE Range
 INDICANT Indicant

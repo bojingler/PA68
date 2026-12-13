@@ -602,12 +602,81 @@ DEF
           ELSE ""
           FI
     END;
-  COMMENT (X162, D96; manifest 4.4) a pragmat that the tools read: a check, a link, a real exceptions or a stop pragmat
-    (one of them written wrongly is read, and told by its own code).  The coercion pass tells any other by W-pragmat;
-    profile_pragmat says whether it is PR profile ... PR, whose warning names the switch of the profile COMMENT
+  COMMENT (X210, D117) PR main stack SIZE PR and PR task stack SIZE PR: the stack the code of a packet needs at least,
+    of the user task (the main program) and of a task (a worker of the pool, a constituent of a PAR).  Every unit may
+    state one, a packet compiled apart in its interface; each stack is the largest any unit asks for (stack_needs, below),
+    recorded in the program's text, and PA68_MAIN_STACK and PA68_TASK_STACK override it when the program starts
+    (rt/c/pa68par.c, stack_size_text: the same rule of a size).  A size is digits, a point and digits allowed, then
+    K, M, G or T in either case (KiB to TiB; none: bytes), from 64K to 1T, kept in KiB rounded up.  stack_size_of
+    yields the KiB and a fault: 0 none, 1 not a size, 2 below the least, 3 beyond the largest, 4 below the least and
+    written without K, M, G or T; stack_pragmat also the kind: 0 no stack pragmat, 1 main, 2 task COMMENT
+  PUB MODE StackPragmat = STRUCT (INT kind, kib, fault);
+  PUB INT least_stack_kib = 64, most_stack_kib = 1073741824;
+  PUB PROC stack_size_of = (STRING s) StackPragmat:
+    BEGIN INT n = UPB s; INT i := LWB s, digits := 0, places := 0, shift := 0; BOOL big := FALSE, bare := TRUE;
+          LONG INT k1 = LENG 1024; LONG INT tib = k1 * k1 * k1 * k1; LONG INT most = LENG 2 * tib;
+          LONG INT whole := LENG 0, unit := LENG 1;
+          [1 : (n > 0 | n | 1)] INT fraction;   # (the digits behind the point, every one: the fraction is rounded up to a byte exactly, the review's F3) #
+          PROC digit = (INT k) BOOL: (k <= n | s[k] >= "0" AND s[k] <= "9" | FALSE);
+          WHILE digit (i) DO
+            IF NOT big THEN whole := whole * LENG 10 + LENG (ABS s[i] - ABS "0"); big := whole > most FI;
+            digits +:= 1; i +:= 1
+          OD;
+          IF (i <= n | s[i] = "." | FALSE) THEN
+            i +:= 1;
+            WHILE digit (i) DO fraction[places +:= 1] := ABS s[i] - ABS "0"; i +:= 1 OD;
+            IF places = 0 THEN digits := 0 FI   # (a point with no digit behind it: no number) #
+          FI;
+          IF i <= n THEN
+            CHAR c = s[i]; bare := FALSE; i +:= 1;
+            shift := (c = "K" OR c = "k" | 10 |: c = "M" OR c = "m" | 20 |: c = "G" OR c = "g" | 30 |: c = "T" OR c = "t" | 40 | -1)
+          FI;
+          TO shift DO unit := unit * LENG 2 OD;
+          IF digits = 0 OR i <= n OR shift < 0 THEN StackPragmat (0, 0, 1)
+          ELIF big THEN StackPragmat (0, 0, 3)
+          ELIF whole > most OVER unit THEN StackPragmat (0, 0, 3)
+          ELSE COMMENT the fraction times the unit, 2 to the power shift, exactly: the decimal digits doubled shift times,
+                 what passes the point counted, and a byte more where any digit is left COMMENT
+               LONG INT part := LENG 0;
+               TO shift DO
+                 INT carry := 0;
+                 FOR q FROM places BY -1 TO 1 DO INT d = 2 * fraction[q] + carry; fraction[q] := d MOD 10; carry := d OVER 10 OD;
+                 part := part * LENG 2 + LENG carry
+               OD;
+               BOOL rest := FALSE; FOR q TO places DO (fraction[q] /= 0 | rest := TRUE) OD;
+               LONG INT bytes = whole * unit + part + (rest | LENG 1 | LENG 0);
+               IF bytes > tib THEN StackPragmat (0, 0, 3)
+               ELSE INT kib = SHORTEN ((bytes + k1 - LENG 1) OVER k1);
+                    StackPragmat (0, kib, (kib >= least_stack_kib | 0 |: bare | 4 | 2))
+               FI
+          FI
+    END;
+  PUB PROC stack_pragmat = (STRING text) StackPragmat:
+    BEGIN STRING w = pragmat_words (text); INT n = UPB w; INT kind := 0;
+          IF n >= 10 THEN
+            STRING head := ""; FOR q TO 10 DO CHAR c = w[q]; head +:= (c >= "A" AND c <= "Z" | REPR (ABS c + 32) | c) OD;
+            kind := (head = "main stack" | 1 |: head = "task stack" | 2 | 0);
+            IF n > 10 THEN (w[11] /= " " | kind := 0) FI
+          FI;
+          IF kind = 0 THEN StackPragmat (0, 0, 0)
+          ELIF n <= 11 THEN StackPragmat (kind, 0, 1)
+          ELSE StackPragmat s = stack_size_of (w[12 : n]); StackPragmat (kind, kib OF s, fault OF s)
+          FI
+    END;
+  # a size in words: KiB as the largest unit that divides it #
+  PUB PROC stack_size_text = (INT kib) STRING:
+    IF kib > 0 AND kib MOD 1073741824 = 0 THEN whole (kib OVER 1073741824, 0) + " TiB"
+    ELIF kib > 0 AND kib MOD 1048576 = 0 THEN whole (kib OVER 1048576, 0) + " GiB"
+    ELIF kib > 0 AND kib MOD 1024 = 0 THEN whole (kib OVER 1024, 0) + " MiB"
+    ELSE whole (kib, 0) + " KiB"
+    FI;
+  COMMENT (X162, D96; manifest 4.4) a pragmat that the tools read: a check, a link, a real exceptions, a stop or (X210) a
+    stack pragmat (one of them written wrongly is read, and told by its own code).  The coercion pass tells any other
+    by W-pragmat; profile_pragmat says whether it is PR profile ... PR, whose warning names the switch of the profile COMMENT
   PUB PROC known_pragmat = (STRING text) BOOL:
     BEGIN STRING w = pragmat_words (text);
           check_pragmat (text) /= "" OR link_pragmat (text) /= "" OR stop_pragmat (text) OR w = "real exceptions ieee" OR w = "real exceptions trap"
+          OR kind OF stack_pragmat (text) /= 0
     END;
   PUB PROC profile_pragmat = (STRING text) BOOL:
     BEGIN STRING w = pragmat_words (text); (UPB w >= 8 | w[1 : 8] = "profile " | w = "profile") END;
@@ -653,6 +722,11 @@ DEF
     x86_64-linux-gnu", "c x86_64-linux-gnu"; "" for a tool that runs sources); the abi the compiler's (its version)
     COMMENT
   PUB BOOL for_linking := FALSE, interface_sources := FALSE;
+  COMMENT (X210) the units of an interactive session's start, the standard environment, the modules given with --prelude
+    and those found for them: their stack pragmats decide the session's stacks, and one in a later unit (an input, a
+    module found for one) is passed over with W-stack (the effects pass).  Set by pa68i; -1 where no session runs, and
+    every unit counts COMMENT
+  PUB INT session_start_units := -1;
   COMMENT (X184) the inputs of a session that the interactive engine keeps as dropped: an input that failed after its own
     module began keeps its code and its frame (a value it made, a routine stored into an earlier variable, may outlive
     it), and stands in every later compilation where it stood, so that its routines keep their numbers and the inputs
@@ -777,6 +851,68 @@ DEF
           OD;
           r
     END;
+  COMMENT (X210, D117) the stacks the units of a program ask for: head_stacks reads the line `stack main=KIB task=KIB`
+    of an interface's head (INTERFACES writes it), stack_needs the largest of each kind over the units from .. to, among
+    their pragmats and in the interfaces they were read from, each with the first unit that asks for it (0: none asks).
+    One pass over the rows, called once by a tool: the bootstrap compiler copies a row given to a routine, and a call
+    for every unit cost a compilation that finds three modules 19 MB (tests/tools/toolcost-check.py) COMMENT
+  PUB MODE StackNeeds = STRUCT (INT main, task, main_unit, task_unit);
+  PUB PROC head_stacks = (STRING head) StackNeeds:
+    BEGIN INT m := 0, k := 0;
+          IF head /= "" THEN
+            [] STRING w = words_of_line (head_field (head, "stack"));
+            FOR j TO UPB w DO
+              STRING x = w[j]; INT v := 0; BOOL ok := UPB x > 5;
+              FOR q FROM 6 TO UPB x WHILE ok DO
+                IF x[q] >= "0" AND x[q] <= "9" THEN v := 10 * v + ABS x[q] - ABS "0"; ok := v <= most_stack_kib ELSE ok := FALSE FI
+              OD;
+              IF ok THEN
+                STRING key = x[1 : 5];
+                IF key = "main=" THEN (v > m | m := v) ELIF key = "task=" THEN (v > k | k := v) FI
+              FI
+            OD
+          FI;
+          StackNeeds (m, k, 0, 0)
+    END;
+  COMMENT unit_stack_needs: the stacks each of the units 1 .. nu asks for, the largest of each kind among its pragmats
+    (each_pragmat gives a routine the text of every pragmat of a unit) and in its interface's head (head_of); one routine
+    for every caller, which hands it what it holds (the effects pass its own rows: a row given to a routine is copied at
+    stage 0, and so is one handed on); largest_stacks the largest over the units from .. to, each with the first unit
+    that asks for it COMMENT
+  PUB PROC unit_stack_needs = (INT nu, PROC (INT, PROC (STRING) VOID) VOID each_pragmat, PROC (INT) STRING head_of) [] StackNeeds:
+    BEGIN [1 : nu] StackNeeds each;
+          FOR u TO nu DO
+            INT m := 0, k := 0;
+            each_pragmat (u, (STRING text) VOID:
+              BEGIN StackPragmat s = stack_pragmat (text);
+                    IF fault OF s = 0 THEN
+                      IF kind OF s = 1 THEN (kib OF s > m | m := kib OF s) ELIF kind OF s = 2 THEN (kib OF s > k | k := kib OF s) FI
+                    FI
+              END);
+            StackNeeds h = head_stacks (head_of (u));
+            (main OF h > m | m := main OF h); (task OF h > k | k := task OF h);
+            each[u] := StackNeeds (m, k, (m > 0 | u | 0), (k > 0 | u | 0))
+          OD;
+          each
+    END;
+  PUB PROC largest_stacks = ([] StackNeeds each, INT from, INT to) StackNeeds:
+    BEGIN StackNeeds all := StackNeeds (0, 0, 0, 0);
+          FOR u FROM from TO to DO
+            IF main OF each[u] > main OF all THEN main OF all := main OF each[u]; main_unit OF all := u FI;
+            IF task OF each[u] > task OF all THEN task OF all := task OF each[u]; task_unit OF all := u FI
+          OD;
+          all
+    END;
+  PUB PROC stack_needs = ([] Unit units, [] Node nodes, [] STRING symbols, [] STRING heads, INT from, INT to) StackNeeds:
+    largest_stacks (unit_stack_needs (UPB units,
+                                      (INT u, PROC (STRING) VOID take) VOID:
+                                        FOR q FROM node_base OF units[u] + 1 TO node_base OF units[u] + node_count OF units[u] DO
+                                          IF (q >= 1 AND q <= UPB nodes | kind OF nodes[q] = nk_pragmat | FALSE) THEN
+                                            IF sym OF nodes[q] > 0 THEN take (symbols[sym OF nodes[q]]) FI
+                                          FI
+                                        OD,
+                                      (INT u) STRING: (u >= LWB heads AND u <= UPB heads | heads[u] | "")),
+                    from, to);
   COMMENT (M3, 4.4) a digest of texts: 128 bits as 32 hexadecimal digits, four lanes of 32 bits, each a multiplicative hash
     of the characters' codes with offsets and multipliers of its own, worked in LONG INT modulo 2 ^ 32 (64 bits under the
     bootstrap compiler, 128 under PA/68: the same digits at both stages).  LB's unique code, not cryptographic COMMENT

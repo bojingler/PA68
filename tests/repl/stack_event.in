@@ -1,0 +1,2 @@
+FILE f; STRING s := "x"; associate (f, s); ACCESS Stackev (watch (f))
+CHAR c; get (f, c); get (f, c); print (("after", newline))

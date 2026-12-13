@@ -804,6 +804,26 @@ build, seven rounds with the builds in turn, the median; `plan/scratch/x203/cost
 clears whole, the declaration's slot. Where the value is written (3.9 microseconds a call at one worker) the
 difference is +0.6 % and +2.3 %, within the spread of the runs.
 
+### The stacks a program asks for (X210)
+
+`PR main stack SIZE PR` and `PR task stack SIZE PR` (D117; `doc/options.md`) say the stacks the code of a packet needs at
+least. The compiler takes the largest of each over every unit (`stack_needs` in `src/syntax/compilation.a68`: a unit's
+pragmats, and the line `stack main=KIB task=KIB` of the interface a packet compiled apart wrote) and records it in the
+program's text, behind the lines the wrappers read, as `pa_main_stack_kib` and `pa_task_stack_kib`; the runtime takes
+them weakly when the pool is made (`stacks_from_environment` in `rt/c/pa68par.c`), `PA68_MAIN_STACK` and
+`PA68_TASK_STACK` over them. Without either nothing changes. A task stack is the workers' stack size (the guard of 1 MiB
+outside it, as glibc lays a thread's stack out) and a constituent's mapping (the size and the guard below it). A main
+stack is a mapping of its own (`MAP_NORESERVE`, the guard below it) on which `pa_x_user_task` runs the user task in
+the main thread: `main` of a native program (`rt/c/pa68main.c`) and of a C text (`pa_program`) hands it the body that
+takes the `setjmp` of `stop` and elaborates the program, and the compiled session an input's entry with its landing
+(`rt/c/pa68jit.c`). The mapping is the root fiber's stack: where it ends, X203b's room and the frames of event
+routines are a fiber stack's, and the words of its end are the user task's. Its price is one mapping a run; a plain
+run takes the old path (`pa_x_user_task` yields 0). Re-executing with a raised `RLIMIT_STACK`, as the tools do
+(`src/sysio/ownstack.c`), was not taken: a hard limit below the request cannot be passed, every start would cost two,
+the limit is no exact size and is inherited by children, and the interactive engine cannot exec in a session. A tool
+(`ownstack.o` defines `pa_stacks_hosted`) reads neither variable for itself: they are the stacks of the program it
+runs, which `pa68i` hands its runtime (`pa_x_jit_stacks`) and `pa68run` turns into a depth of calls.
+
 ### Where a stack ends in a task (X203b)
 
 Every native object says where its code lies, for the handler of a fault (`may_unwind` in `rt/c/pa68par.c`): a label

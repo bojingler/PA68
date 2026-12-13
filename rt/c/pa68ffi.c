@@ -403,7 +403,8 @@ int64_t pa_x_ffi_long_part(int64_t which) {
 #include <pthread.h>
 #include <signal.h>
 #include <unistd.h>
-#define STARTED_STACK ((size_t)256 << 20)   /* what a constituent of a compiled program has */
+#define STARTED_STACK ((size_t)256 << 20)   /* a constituent's stack on the compiled engines where the program asks for no other
+                                               (X210: PR task stack SIZE PR, PA68_TASK_STACK; this thread keeps 256 MiB) */
 #define STARTED_GUARD ((size_t)1 << 20)
 struct started {
   struct started *next;

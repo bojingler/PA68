@@ -1,0 +1,5 @@
+PR main stack 1M PR
+PR main stack 32M PR
+COMMENT stack_largest - (X210, the review's F2) the program asks for 1 MiB and 32 MiB, its module (stackbig) for 16 MiB:
+  the program's largest is compared, so 32 MiB is taken and nothing is told COMMENT
+ACCESS Stackbig (print ((whole (deep (10000), 0), newline)))

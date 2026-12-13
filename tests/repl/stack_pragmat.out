@@ -1,0 +1,7 @@
+> input 1:1:1: warning W-stack: a stack pragmat is passed over in a session: its stacks are fixed when it starts (PA68_MAIN_STACK and PA68_TASK_STACK in its environment, a module given with --prelude)
+
+> one
+> input 3:1:1: warning W-stack: a stack pragmat is passed over in a session: its stacks are fixed when it starts (PA68_MAIN_STACK and PA68_TASK_STACK in its environment, a module given with --prelude)
+two
+> three
+> 

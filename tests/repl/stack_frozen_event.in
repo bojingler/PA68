@@ -1,0 +1,9 @@
+FILE f; STRING s := "1"
+associate (f, s)
+MODE Ev = PURE PROC (REF FILE) BOOL
+PROC setup = (INT k) VOID: BEGIN INT local = k; Ev e = (REF FILE h) BOOL: local = 0; on logical file end (f, e) END
+setup (5)
+PROC churn = (INT n) INT: (n = 0 | 0 | REF [] INT x = HEAP [1 : 50] INT; x[1] := n; 1 + churn (n - 1))
+print ((whole (churn (500), 0), new line))
+BEGIN INT a, b; get (f, (a, b)); print (("after", new line)) END
+print (("still", new line))

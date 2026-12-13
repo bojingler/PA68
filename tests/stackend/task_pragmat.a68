@@ -1,0 +1,8 @@
+PR task stack 64M PR
+COMMENT task_pragmat - (X210, D117) a constituent of a PAR that recurses 50 000 levels on a task stack of 64 MiB: every
+  engine runs it COMMENT
+BEGIN PROC depth = (INT n) INT: (n = 0 | 0 | 1 + depth (n - 1));
+      INT a := 0, b := 0;
+      PAR (a := depth (50000), b := 7);
+      print ((whole (a, 0), " ", whole (b, 0), newline))
+END

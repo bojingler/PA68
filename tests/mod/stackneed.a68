@@ -1,0 +1,7 @@
+PR main stack 16M PR
+COMMENT stackneed - (X210, D117) a module whose code needs a main stack of 16 MiB at least: a requirement, which the
+  programs that access it take (tests/mod/stack_below.a68) COMMENT
+MODULE STACKNEED =
+DEF PUB PROC deep = (INT n) INT: (n = 0 | 0 | 1 + deep (n - 1));
+    SKIP
+FED

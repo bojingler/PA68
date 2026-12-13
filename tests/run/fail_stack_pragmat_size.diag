@@ -1,0 +1,8 @@
+fail_stack_pragmat_size.a68:3:1: error E-SYN-58: a stack pragmat names one size: PR main stack 64M PR (digits, a point and digits allowed, then K, M, G or T; without them bytes)
+fail_stack_pragmat_size.a68:4:1: error E-SYN-58: a stack pragmat names one size: PR task stack 64M PR (digits, a point and digits allowed, then K, M, G or T; without them bytes)
+fail_stack_pragmat_size.a68:5:1: error E-SYN-58: a stack pragmat names one size: PR main stack 64M PR (digits, a point and digits allowed, then K, M, G or T; without them bytes)
+fail_stack_pragmat_size.a68:6:1: error E-SYN-58: a task stack below the least, 64K: a size without K, M, G or T counts bytes
+fail_stack_pragmat_size.a68:7:1: error E-SYN-58: a main stack beyond the largest, 1T
+fail_stack_pragmat_size.a68:8:1: error E-SYN-58: a stack pragmat names one size: PR task stack 64M PR (digits, a point and digits allowed, then K, M, G or T; without them bytes)
+fail_stack_pragmat_size.a68:9:1: error E-SYN-58: a main stack below the least, 64K
+fail_stack_pragmat_size.a68:10:1: error E-SYN-58: a stack pragmat names one size: PR task stack 64M PR (digits, a point and digits allowed, then K, M, G or T; without them bytes)

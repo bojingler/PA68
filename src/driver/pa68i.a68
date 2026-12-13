@@ -48,6 +48,8 @@ BEGIN
     terminate (2)
   FI;
   [] STRING preludes = given_units (options); [] BOOL standard_units = given_standard (options);   { (X134) the standard environment first where none is given }
+  { (X210, D117) the hosted program's stacks: the variables, judged at the start as a compiled program judges them }
+  INT main_variable = stack_variable ("PA68_MAIN_STACK"), task_variable = stack_variable ("PA68_TASK_STACK");
   INT np = UPB preludes;
   { (X194) the files of the standard environment name the library before any unit is read; a prelude is the library's
     where the reader says its file is, the inputs never are (they are read from no file) }
@@ -113,6 +115,21 @@ BEGIN
           c
     END;
   { the units from first_unit on of a compiled session emitted under a fresh prefix, built, loaded and run: the input's status }
+  { (X210, D117) the stacks of what the engine hosts, decided once, before anything runs: a FILE's from its compilation, a
+    session's from the units of its start (session_start_units); each the variable's where it is set (exactly), else the
+    largest the units ask for.  The compiled engine gives them to the runtime (the inputs or the program run on the main
+    stack, the tasks on the task stack); the interpreter raises its depth of calls to the one that main stack asks for
+    where that is larger (D117's second addendum: never lowered during the run) }
+  BOOL stacks_fixed := FALSE;
+  PROC fix_stacks = (Program p, INT upto) VOID:
+    IF NOT stacks_fixed THEN
+      StackNeeds needs = stack_needs (units OF p, nodes OF p, symbols OF p, heads OF p, 1, upto);
+      IF native THEN
+        VOID (jit_stacks ((main_variable > 0 | main_variable | main OF needs), (task_variable > 0 | task_variable | task OF needs)))
+      ELSE stack_depth := depth_of_stack ((main_variable > 0 | main_variable | main OF needs))
+      FI;
+      stacks_fixed := TRUE
+    FI;
   PROC run_native = (Program p, ModeTable t, IrUnit u, INT first_unit) INT:
     BEGIN attempt +:= 1; STRING pfx = attempt_prefix (attempt);
           STRING text = text_of_held (generate_native_pic (tg, p, t, u, FALSE, checks, units_checks (units OF p), TRUE, pfx, first_unit, unit_prefix, vec_bodies));
@@ -140,7 +157,8 @@ BEGIN
           status
     END;
   PROC run = (Program p, ModeTable t, IrUnit u, INT first_unit, [] STRING argv) INT:   { the new units of a compiled session on the chosen engine }
-    BEGIN IF kept_units = 0 AND file = "" THEN   { (X183) the first input of the interpreting session: the preludes' checks }
+    BEGIN IF NOT stacks_fixed THEN fix_stacks (p, (session_start_units >= 0 | session_start_units | UPB units OF p)) FI;   { (X210) }
+          IF kept_units = 0 AND file = "" THEN   { (X183) the first input of the interpreting session: the preludes' checks }
             INT pe = preludes_end_of (units OF p); CheckSet base := given_checks;
             IF pe > 0 THEN Unit last = (units OF p)[pe]; apply_pragmats ((nodes OF p)[1 : node_base OF last + node_count OF last], symbols OF p, base) FI;
             initial_checks := bits_of_checks (base); checks_before := base   { (X184) }
@@ -363,6 +381,7 @@ BEGIN
     IF file = "" THEN
       Compiled base = compile ("", 0, every_diagnostic);
       IF NOT ok OF base THEN terminate (2) FI;
+      session_start_units := UPB units OF (p OF base) - 1; fix_stacks (p OF base, session_start_units);   { (X210) }
       { (X183) the preludes are one compilation: their own pragmats apply, and the inputs begin with the checks that result }
       apply_pragmats (nodes OF (p OF base), symbols OF (p OF base), checks); initial_checks := check_bits; VOID (jit_init (check_bits));
       IF run_native (p OF base, t OF base, u OF base, 1) /= 0 THEN write_stderr ("pa68i: the preludes failed" + newline_char); terminate (2)
@@ -378,6 +397,7 @@ BEGIN
     IF given THEN
       Compiled base = compile ("", 0, every_diagnostic);
       IF NOT ok OF base THEN terminate (2) FI;
+      session_start_units := UPB units OF (p OF base) - 1; fix_stacks (p OF base, session_start_units);   { (X210) }
       INT status = run (p OF base, t OF base, u OF base, 1, ("pa68i"));
       IF status /= 0 THEN write_stderr ("pa68i: the preludes failed" + newline_char); terminate (2)
       ELIF NOT ran_through THEN write_stderr ("pa68i: the preludes did not run to their end" + newline_char); terminate (2)
@@ -385,6 +405,8 @@ BEGIN
       kept_units := UPB units OF (p OF base) - 1; kept_checks := last_checks[1 : kept_units]
     FI
   FI;
+  { (X210) a session's start where no unit is compiled before its first input: the standard environment's units }
+  IF file = "" AND session_start_units < 0 THEN session_start_units := np FI;
   { (X184) an input that stays: its text, its name as the user numbers the inputs, the shift of its lines, dropped or not }
   PROC keep_input = (STRING text, INT delta, BOOL dropped) VOID:
     BEGIN INT ns = UPB session_texts;
@@ -440,6 +462,7 @@ BEGIN
   IF file /= "" THEN   { the file as the program unit: a program run on the engine }
     not_a_text (file, ""); program_text := read_unit_or_die (file, 2, program_library); not_a_text (file, program_text); program_name := file;
     Compiled whole = compile ("", 0, every_diagnostic);
+    IF ok OF whole THEN fix_stacks (p OF whole, UPB units OF (p OF whole)) FI;   { (X210) the program's stacks }
     [1 : UPB program_args + 1] STRING argv; argv[1] := file; argv[2 : UPB program_args + 1] := program_args;
     # (a program that does not compile ends with status 3, as on the other engines: it was 1 here until a test with a
       compile-time error was run by every engine, X34) #

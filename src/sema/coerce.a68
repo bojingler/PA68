@@ -1763,8 +1763,20 @@ DEF
         IF NOT known_pragmat (symbols[sym OF nodes[n]]) THEN
           warn (n, "W-pragmat", (profile_pragmat (symbols[sym OF nodes[n]])
                                  | "a profile pragmat is passed over: the command line chooses the profile (--report reads the program in the Report profile)"
-                                 | "a pragmat that the tools do not read is passed over (they read PR check LIST PR, PR link ""name"" PR, PR real exceptions ieee PR or trap, PR stop: revoke PR)"))
+                                 | "a pragmat that the tools do not read is passed over (they read PR check LIST PR, PR link ""name"" PR, PR real exceptions ieee PR or trap, PR stop: revoke PR, PR main stack SIZE PR, PR task stack SIZE PR)"))
         FI;
+        # (X210, D117) a stack pragmat names a size a stack can have #
+        BEGIN StackPragmat st = stack_pragmat (symbols[sym OF nodes[n]]);
+              IF kind OF st /= 0 AND fault OF st /= 0 THEN
+                STRING which = (kind OF st = 1 | "main" | "task");
+                error (n, "E-SYN-58", CASE fault OF st IN
+                    "a stack pragmat names one size: PR " + which + " stack 64M PR (digits, a point and digits allowed, then K, M, G or T; without them bytes)",
+                    "a " + which + " stack below the least, 64K",
+                    "a " + which + " stack beyond the largest, 1T",
+                    "a " + which + " stack below the least, 64K: a size without K, M, G or T counts bytes"
+                  OUT "?" ESAC)
+              FI
+        END;
         # a check pragmat names checks as --check does (spec/observability.md O-4.1) #
         STRING list = check_pragmat (symbols[sym OF nodes[n]]);
         IF list /= "" THEN

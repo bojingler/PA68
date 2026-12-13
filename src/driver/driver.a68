@@ -470,6 +470,20 @@ DEF
     FI;
   PUB STRING vec_help = "the devices the program attaches unless PA68_VEC says otherwise: none, or sim:FILE, cuda, opencl with selectors, any, verify (doc/vec.md)",
              vec_memory_help = "how much of the memory of each device the VEC storage of the program may hold unless PA68_VEC_MEMORY says otherwise (a size, N%, default)";
+  COMMENT (X210, D117) PA68_MAIN_STACK or PA68_TASK_STACK as an engine that hosts a program reads it (pa68run, pa68i): the
+    KiB, 0 where it is not set or empty; a value that is no stack size ends the tool with the status 2 and the line a
+    compiled program writes (rt/c/pa68par.c, stacks_from_environment) COMMENT
+  PUB PROC stack_variable = (STRING name) INT:
+    BEGIN STRING v = environment (name);
+          IF v = "" THEN 0
+          ELSE StackPragmat s = stack_size_of (v);
+               IF fault OF s /= 0 THEN
+                 write_stderr ("pa68: " + name + "=" + (UPB v > 200 | v[1 : 200] + "..." | v) + " is not a stack size: digits with K, M, G or T, from 64K to 1T" + newline_char);
+                 terminate (2)
+               FI;
+               kib OF s
+          FI
+    END;
   # a value of --vec or --vec-memory that is none: the tool ends with the status 2 (X93's rule for a switch's value) #
   PUB PROC vec_refuse = (STRING tool, STRING switch, STRING value) VOID:
     BEGIN write_stderr (tool + ": " + switch + "=" + value + " is not " + (switch = "--vec" | "a list of devices" | "an amount") + " (doc/vec.md)" + newline_char); terminate (2) END;

@@ -7,7 +7,17 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-13
 
-- **X206**: the pool's walks over a chain of task records: the cancellation test, `needed_by`, the wake-up of a
+- **X210**: the stacks a program needs (D117 and its two addenda). `PR main stack SIZE PR` (the user task) and `PR task
+  stack SIZE PR` (a worker's and a constituent's), SIZE from 64K to 1T (`E-SYN-58` otherwise), say what the code of a
+  packet needs at least; every unit may say so, a module compiled apart in its interface, and each stack is the largest
+  any unit asks for (`W-stack` where the program asks for less than a module). `PA68_MAIN_STACK` and `PA68_TASK_STACK`
+  override them when the program starts (status 2 for a value that is no size). The user task runs on a stack of its
+  own in the main thread where a main stack is asked for, whatever the shell's limit; the reference interpreter raises
+  its depth of calls to a call per 48 bytes of it and never lowers it; a session's stacks are fixed when it starts.
+  `--vec` and `--vec-memory` no longer keep a program that accesses modules compiled apart from being linked
+  (`E-MOD-2`: their records stood before the lines of the objects the wrappers read).
+
+- **X206** `605d47f`: the pool's walks over a chain of task records: the cancellation test, `needed_by`, the wake-up of a
   sleeper for a task queued and the looks of a worker running futures in place answer without a walk as long as the
   recursion is deep (`rt/c/pa68tasks.h`: depths and jump pointers, notes on every task passed and an older note
   that still holds by a log of the passes that marked, the parent of a walk's end noted too, the passes since a note
@@ -20,7 +30,7 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   steps a level where the first form took up to 11 000. The task record keeps its size; the pool's report counts the
   steps, `check-workers` bounds them (`tests/walks`), `tests/native/tasks_test.c` holds the answers against the walks
   they replace, and `tests/native/pool_test.c` the place of every task and a sleeper woken forty levels up.
-- **V7c**: the bodies of `DPAR FOR` loops run on OpenCL devices by their OpenCL C text. With `--vec` the native emitter
+- **V7c** `a618382`: the bodies of `DPAR FOR` loops run on OpenCL devices by their OpenCL C text. With `--vec` the native emitter
   writes the text of every eligible body beside its entry (`OPENCLC`, `pa68ir --vec-texts`): the body routine as a
   device function and a kernel of eight parameters, every subscript tested against its bounds, the host's values or the
   flag. The OpenCL backend builds a text at the first launch of its entry the model chose, the creator parked, and

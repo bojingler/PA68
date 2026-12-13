@@ -1,0 +1,13 @@
+COMMENT par_jump_reap - (X210, the review's F1b, older than X210) a constituent of a PAR inside a constituent jumps to a
+  label of its parent after a sibling has ended and its stack was given back: the inner constituent's stack may lie
+  in the hole above its parent's, and the jump to the lower stack is the runtime's unchecked one COMMENT
+BEGIN
+  SEMA a = LEVEL 0, b = LEVEL 0;
+  PAR (BEGIN DOWN a; UP b END,
+       BEGIN UP a; DOWN b;
+             PAR (BEGIN print (("inner", newline)); GOTO out END, SKIP);
+             print (("not here", newline));
+             out: print (("out", newline))
+       END);
+  print (("done", newline))
+END

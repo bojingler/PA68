@@ -1,0 +1,5 @@
+COMMENT (X210) a module compiled apart that accesses DEEP and asks for no stack of its own COMMENT
+MODULE VIA = ACCESS DEEP
+DEF PUB PROC via = (INT n) INT: deep (n);
+    SKIP
+FED

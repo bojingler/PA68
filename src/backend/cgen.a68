@@ -2769,6 +2769,22 @@ DEF
           line (("static const void *const pa_digest_", key, " __attribute__((used)) = ", dg, ";"))
         FI
       OD;
+      { (X210) the user task's body: the modules of the standard environment, then the program.  pa_x_user_task runs it on
+        a stack of its own where a main stack is in force; main runs it in place otherwise, as before }
+      line ("static void pa_program(void) {");
+      line ("  if (setjmp(pa_stop_jb) == 0) {");
+      BEGIN STRING link := "NULL";
+            # the modules of the standard environment are elaborated here, in order; a module that access clauses invoke (it
+              has a routine mode, M2c-1) only gets its place in the static chain, which goes through every module's frame #
+            FOR r TO nr DO
+              IF kind OF routines[r] = rk_module THEN
+                IF mode OF routines[r] = 0 THEN line (("    ", rname (r), "(", link, ");")) ELIF own_r (r) THEN line (("    ", gvar (r), ".hdr.link = ", link, ";")) FI;
+                link := "(pa_frame *)&" + gvar (r)
+              FI
+            OD;
+            line (("    ", rname (main_r), "(", link, ");"))
+      END;
+      line ("  }"); line ("}");
       line ("int main(void) {");
       line ("  pa_init(); pa_pos_hook = pa_pos; pa68rt_init();");
       FOR un TO UPB heads DO
@@ -2787,18 +2803,7 @@ DEF
           FI
         OD
       FI;
-      line ("  if (setjmp(pa_stop_jb) == 0) {");
-      STRING link := "NULL";
-      # the modules of the standard environment are elaborated here, in order; a module that access clauses invoke (it
-        has a routine mode, M2c-1) only gets its place in the static chain, which goes through every module's frame #
-      FOR r TO nr DO
-        IF kind OF routines[r] = rk_module THEN
-          IF mode OF routines[r] = 0 THEN line (("    ", rname (r), "(", link, ");")) ELIF own_r (r) THEN line (("    ", gvar (r), ".hdr.link = ", link, ";")) FI;
-          link := "(pa_frame *)&" + gvar (r)
-        FI
-      OD;
-      line (("    ", rname (main_r), "(", link, ");"));
-      line ("  }");
+      line ("  if (!pa_x_user_task(pa_program)) pa_program();");
       line ("  return pa_x_end_output(pa_status);"); line ("}")   { (X121) a refused write of the output is the run's failure }
     FI;
     # the order of the text: the head, every helper (the chunks in routine order, then the tail's), the routines, the tail #

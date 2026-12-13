@@ -1,0 +1,8 @@
+PR main stack 16M PR
+PR task stack 4M PR
+COMMENT stackbig - (X210) a module that asks for a main stack of 16 MiB and a task stack of 4 MiB, for
+  tests/mod/stack_largest*.a68: the programs there ask for more themselves COMMENT
+MODULE STACKBIG =
+DEF PUB PROC deep = (INT n) INT: (n = 0 | 0 | 1 + deep (n - 1));
+    SKIP
+FED

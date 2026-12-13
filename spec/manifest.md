@@ -247,7 +247,7 @@ does not nest, except that `{ … }` nests and skips string denotations inside i
 comment symbol closes a comment only when it is a bold word of the regime (`co` in UPPER
 stropping is a tag). Pragmat forms: `PR … PR`, `PRAGMAT … PRAGMAT`. Unknown pragmats are
 diagnosed, not ignored: by the warning `W-pragmat`, and passed over (decision D96; `doc/options.md`
-names the four that are read).
+names the six that are read).
 
 4.5 **Denotations.** Real denotations have the forms of RR 8.1.2 with exponent marks `e`,
 `E`, `\` or `⏨`; a point requires a following digit (`.5` is a denotation, `5.` is not).
@@ -496,9 +496,9 @@ All values are design targets to be replaced by measured limits before the first
 
 | Resource | Limit | Exhaustion behaviour |
 |---|---|---|
-| stack of the user task | operating-system limit (8 MiB default on Linux) | failure, class `resource exhaustion` |
-| stack of a `PAR` constituent, and of a worker that runs deterministic children and futures | 256 MiB, taken as it is used, with a guard of 1 MiB below it | failure, class `resource exhaustion` |
-| depth of the calls in the reference interpreter (whose activations lie on the heap), counted along the chain of calls and creations (a task starts at its creator's depth) | 100 000, `PA68_CALL_DEPTH`; a recursion with large activations takes more memory before it (85 KB a call at stage 1 with a local row of a thousand integers) | failure, class `resource exhaustion` (X188) |
+| stack of the user task | operating-system limit (8 MiB default on Linux); or the size the program asks for, `PR main stack SIZE PR` or `PA68_MAIN_STACK` (X210, D117): a stack of its own, the guard of 1 MiB below it not counted | failure, class `resource exhaustion` |
+| stack of a `PAR` constituent, and of a worker that runs deterministic children and futures | 256 MiB, taken as it is used, with a guard of 1 MiB below it; or the size the program asks for, `PR task stack SIZE PR` or `PA68_TASK_STACK` (X210) | failure, class `resource exhaustion` |
+| depth of the calls in the reference interpreter (whose activations lie on the heap), counted along the chain of calls and creations (a task starts at its creator's depth) | 100 000, `PA68_CALL_DEPTH`; raised, never lowered, to a call per 48 bytes of the main stack in force (`PA68_MAIN_STACK` where it is set, else the largest the program's units ask for; X210, D117's second addendum); a recursion with large activations takes more memory before it (85 KB a call at stage 1 with a local row of a thousand integers) | failure, class `resource exhaustion` (X188) |
 | heap | available virtual memory | failure, class `resource exhaustion` |
 | simultaneously existing logical tasks | 1 048 576 | failure, class `resource exhaustion` |
 | worker threads | 1 to number of processors, default number of processors | option, not a failure |
@@ -544,6 +544,21 @@ by engine (8.7, "where practicable"):
   engine; a compiled session whose input's recursion makes a row a level: the input fails and the session goes on
   (twenty of twenty).
 
+As built (2026-12-13, X210, D117 and its two addenda): a program says the stacks it needs with `PR main stack SIZE
+PR` (the user task) and `PR task stack SIZE PR` (a worker's and a constituent's), SIZE digits with K, M, G or T from
+64K to 1T (`doc/options.md`). Every unit may say so, a module given, found, of the library or compiled apart (in its
+interface) as much as the program: each stack is the largest any unit asks for, and where the program asks for less
+than a module, the larger is taken with `W-stack`. `PA68_MAIN_STACK` and `PA68_TASK_STACK` override the result when the
+program starts, exactly (a value that is no size ends it with status 2). The user task then runs on a stack of its own
+in the main thread, whatever the shell's limit; a worker's and a constituent's stacks have the size asked for. The
+reference interpreter raises its depth of calls to a call per 48 bytes of the main stack in force, the variable's
+where it is set as on the compiled engines (the least a compiled engine takes for a level: the smallest recursion
+through C), where that is larger than its depth, and nothing lowers it during the run; a constituent of a `PAR` there still counts its calls along the chain. A session's stacks are fixed when it
+starts (the standard environment, the modules given with `--prelude` and what is found for them, the variables); a
+stack pragmat of an input is passed over with `W-stack`. One difference stays: a session of the interactive engine that
+PA/68 compiled (`pa68i` of stage 1) may have made workers for its own compilation, with more than one worker, before a
+program it runs asks for its task stack, and those keep the stack they were made with.
+
 So the outcome of a program whose task exhausts its stack can differ between the reference interpreter and the
 compiled engines, and between the compiled engines, where the end comes inside the runtime on one and in compiled
 code on the other; where both make it the task's failure, the line is the same: the task path is written whole up to
@@ -562,7 +577,10 @@ on the stack that runs it: its creator's (what is left of it; the user task's is
 tools) or a worker's (256 MiB). So in `DPAR (depth (1500000), a[9])` the first unit fails or not by the stack it ran
 on: through C at one worker it fails and its `F-resource-exhaustion` is selected, at 128 workers it does not and the
 second unit's `F-bounds` is; the interactive engine has it the other way round (the second Beta 1 review's F5).
-Resource exhaustion is outside the determinism promise (Foundation 8.7, 5.13).
+Resource exhaustion is outside the determinism promise (Foundation 8.7, 5.13). Since X210 the sizes are the program's
+to set (`PR main stack SIZE PR`, `PR task stack SIZE PR`, below): with both stacks of one size every compiled engine
+gives such a unit the same stack whatever ran it, but for what its creator has used of its own where it runs the unit
+in place, and a program that asks for enough meets no end, and its outcome is the Report's on every engine.
 
 As built (2026-11-18). The bounds of a row are any integers, as the Report has them (RR 2.1.3.4.b, c): a dimension
 whose upper bound is less than its lower one has no elements, however far apart the two lie, and the row is made

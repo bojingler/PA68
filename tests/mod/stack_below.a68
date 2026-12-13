@@ -1,0 +1,5 @@
+PR main stack 1M PR
+COMMENT stack_below - (X210, D117) the program asks for a main stack of 1 MiB, the module it accesses
+  (tests/mod/stackneed.a68) for 16 MiB: the larger is taken, with W-stack, and a recursion of 30 000 levels through the
+  module (more than 1 MiB on every compiled engine, less than 16) runs COMMENT
+ACCESS Stackneed (print ((whole (deep (30000), 0), newline)))

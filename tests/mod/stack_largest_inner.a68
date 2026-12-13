@@ -1,0 +1,4 @@
+PR main stack 32M PR
+COMMENT stack_largest_inner - (X210, the review's F2) the program's larger pragmat first, its smaller one inside its
+  text: 32 MiB is the program's, above its module's 16 MiB (stackbig), and nothing is told COMMENT
+ACCESS Stackbig (print ((whole (deep (10000), 0), newline)); PR main stack 1M PR SKIP)

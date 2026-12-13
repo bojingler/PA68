@@ -21,6 +21,11 @@ DEF
           FI
     END;
 
+  # (X210) the stacks of what the engine hosts, in KiB (0: as they are): the main stack its inputs or its program run on,
+    the stack of a task; 1 where workers were made before with another #
+  PROC (INT, INT) INT c_jit_stacks = NEST C "pa_x_jit_stacks";
+  PUB PROC jit_stacks = (INT main, INT task) INT: c_jit_stacks (main, task);
+
   # the arguments the loaded program sees (argc, argv): the strings of one text separated by null characters, the first its name; "" restores the process's own #
   PUB PROC jit_args = (STRING joined) INT: NEST PA68 "jit args";
 

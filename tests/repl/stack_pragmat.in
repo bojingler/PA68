@@ -1,0 +1,4 @@
+PR main stack 64M PR
+print (("one", newline))
+PR task stack 1M PR print (("two", newline))
+print (("three", newline))

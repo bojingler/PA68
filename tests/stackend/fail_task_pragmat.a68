@@ -1,0 +1,9 @@
+PR task stack 1M PR
+COMMENT fail_task_pragmat - (X210, D117) a constituent of a PAR that recurses 150 000 levels on a task stack of 1 MiB
+  (a constituent always runs on a stack of its own on the compiled engines; the reference interpreter counts its calls
+  along the chain and ends at its depth of 100 000): the constituent's stack is exhausted on every engine COMMENT
+BEGIN PROC depth = (INT n) INT: (n = 0 | 0 | 1 + depth (n - 1));
+      INT a := 0, b := 0;
+      PAR (a := depth (150000), b := 7);
+      print ((whole (a, 0), " ", whole (b, 0), newline))
+END

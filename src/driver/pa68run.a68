@@ -45,6 +45,13 @@ BEGIN
   report (units OF p, diagnostics OF e); report (units OF p, diagnostics OF sc); report (units OF p, diagnostics OF u); report_faults_alone (program, faults, errors - UPB faults);
   IF errors > 0 THEN terminate (compile_status (errors, UPB faults)) FI;
   [1 : UPB program_args + 1] STRING command_line; command_line[1] := program; command_line[2 : UPB program_args + 1] := program_args;
+  { (X210) the stacks: the variables judged as a compiled program judges them when it starts; the main stack in force is
+    the variable's where it is set, else the largest the units ask for, as on the compiled engines (the review's F4), and
+    the depth of calls is raised to the one it asks for where that is larger }
+  BEGIN INT main_variable = stack_variable ("PA68_MAIN_STACK"); VOID (stack_variable ("PA68_TASK_STACK"));
+        StackNeeds needs = stack_needs (units OF p, nodes OF p, symbols OF p, heads OF p, 1, UPB units OF p);
+        stack_depth := depth_of_stack ((main_variable > 0 | main_variable | main OF needs))
+  END;
   apply_pragmats (nodes OF p, symbols OF p, checks);
   STRING missing = load_foreign_libraries (link_libraries (nodes OF p, symbols OF p), lib_dirs);
   IF missing /= "" THEN write_stderr ("pa68run: the library " + missing + " of a link pragmat is not found (lib" + missing + ".so, in the -L directories or those of the system)" + newline_char); terminate (3) FI;

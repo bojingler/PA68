@@ -419,6 +419,11 @@ DEF
           OD;
           [] STRING libs = link_libraries (nodes, syms); STRING link := "";
           FOR q TO UPB libs DO link +:= (q > 1 | " " | "") + libs[q] OD;
+          # (X210, D117) the stacks the packet's own pragmats ask for, in KiB: what the program that accesses it takes as one more requirement #
+          StackNeeds own_stacks = stack_needs (units OF p, nodes, syms, heads OF p, UPB units OF p, UPB units OF p);
+          STRING stack = (main OF own_stacks > 0 | "main=" + whole (main OF own_stacks, 0) | "")
+                         + (main OF own_stacks > 0 AND task OF own_stacks > 0 | " " | "")
+                         + (task OF own_stacks > 0 | "task=" + whole (task OF own_stacks, 0) | "");
           STRING obj = output[LWB output + UPB directory_part (output) : UPB output];
           STRING object = (UPB obj >= 2 | (obj[UPB obj - 1 : UPB obj] = ".s" OR obj[UPB obj - 1 : UPB obj] = ".c" | obj[1 : UPB obj - 2] + ".o" | obj + ".o") | obj + ".o");
           STRING decl_text := shape[1 : nsrc];
@@ -445,13 +450,14 @@ DEF
             END;
           # (M3) the packet's file as seen from the interface's directory: the accessor names the unit by where it finds the interface #
           STRING file_seen = path_to (directory_part (output), file);
-          STRING digest = text_digest ((module, key, interface_abi, engine, standard_fingerprint, options_line, requires, link, uses, file_seen, (markdown | "markdown" | ""), squeezed (decl_text[1 : shape_end]), decl_text[shape_end + 1 : UPB decl_text]));
+          STRING digest = text_digest ((module, key, interface_abi, engine, standard_fingerprint, options_line, requires, link, stack, uses, file_seen, (markdown | "markdown" | ""), squeezed (decl_text[1 : shape_end]), decl_text[shape_end + 1 : UPB decl_text]));
           link_digest := digest;
           [] STRING decl_lines = text_lines (decl_text); [] STRING src_lines = text_lines (src);
           STRING head := interface_format + newline_char + "module " + module + newline_char + "key " + key + newline_char + "file " + file_seen + newline_char
                           + "digest " + digest + newline_char + "abi " + interface_abi + newline_char + "engine " + engine + newline_char
                           + "standard " + standard_fingerprint + newline_char + "options " + options_line + newline_char + "object " + object + newline_char
-                          + requires + (link = "" | "" | "link " + link + newline_char) + (uses = "" | "" | "uses " + uses + newline_char)
+                          + requires + (link = "" | "" | "link " + link + newline_char) + (stack = "" | "" | "stack " + stack + newline_char)
+                          + (uses = "" | "" | "uses " + uses + newline_char)
                           + (markdown | "markdown yes" + newline_char | "");
           head + "declarations " + whole (UPB decl_lines, 0) + newline_char + decl_text + "source " + whole (UPB src_lines, 0) + newline_char
           + lines_text (src_lines, 1, UPB src_lines, 0)
