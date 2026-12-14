@@ -15,8 +15,12 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   through the C frames waits for the call to return; meanwhile every callback of the call yields its pending value,
   which the new pending part of a hole gives (`NEST C "f" PENDING SHORTEN 1`; zeros by default). A C function that
   calls a trampoline after its call ends the process with status 70. New codes `E-FFI-14` (a pure hole takes pure
-  routines), `E-FFI-16` (a pending part that does not fit). Durable trampolines and callbacks from other threads
-  come with X215c and X215d.
+  routines), `E-FFI-16` (a pending part that does not fit). Durable trampolines (X215c): a program declares the
+  intrinsics `callback` and `release callback` for each signature (`PROC durable = (Handler h) FOREIGN: NEST PA68
+  "callback"`, the only intrinsics a program may name; `E-FFI-15` for another shape); C may keep the `FOREIGN` handle
+  and call it during any later call; a call after the routine's environ has ended is `F-scope` (D74's rule), one of an
+  impure routine inside a task and a release of what is no durable trampoline that lives are `F-implementation`.
+  Callbacks from other threads come with X215d.
 
 - **X212**: four old disagreements of the engines that V7c's review met, and their siblings. `SIGN` of a `SHORT REAL`
   natively (every value but +0 gave 1) and of a NaN on the first stage's reference interpreter (-1; 0 by RR

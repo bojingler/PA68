@@ -182,7 +182,8 @@ DEF
                   note ((kd (held) = mk_row | referent (held) | held))             { of a row its elements }
                 OD
               ELIF op OF instrs[i] = io_c_clean THEN note (mode OF instrs[i])
-              ELIF op OF instrs[i] = io_callback THEN INT m = mode OF instrs[i]; note (kid (m, nkids (m)))   { (X215) what a routine yields to C }
+              ELIF (op OF instrs[i] = io_callback | c OF instrs[i] >= 0 | FALSE) THEN   { (X215) what a routine yields to C }
+                INT m = (c OF instrs[i] > 0 | c OF instrs[i] | mode OF instrs[i]); note (kid (m, nkids (m)))
               FI
             OD;
             [0 : used] INT exact; FOR q FROM 0 TO used DO exact[q] := buf[q] OD; exact
@@ -1680,8 +1681,8 @@ DEF
       FI;
     FOR i TO ni DO
       Instr in = instrs[i];
-      IF (op OF in = io_callback | needed[routine_of_instr[i]] | FALSE) THEN
-        INT m = mode OF in; INT np = nkids (m) - 1; INT rm = kid (m, np + 1);
+      IF (op OF in = io_callback | needed[routine_of_instr[i]] AND c OF in >= 0 | FALSE) THEN
+        INT m = (c OF in > 0 | c OF in | mode OF in); INT np = nkids (m) - 1; INT rm = kid (m, np + 1);
         STRING rt = (is_void (rm) | "void" | ctype (rm));
         STRING params := "", types := "pa_frame *", actuals := "rec->routine.env";
         FOR k TO np DO
@@ -1694,10 +1695,10 @@ DEF
         line ("  pa_cb_record *rec = pa_cb_current; pa_cb_bound b; b.kind = 1;");
         FOR k TO np DO IF kd (kid (m, k)) = mk_struct THEN STRING ts = cb_truths (kid (m, k), "a" + w (k)); IF ts /= "" THEN line (("  ", ts)) FI FI OD;
         IF is_void (rm) THEN
-          line (("  if (pa_x_cb_enter(rec, &b) == 0 && __builtin_setjmp(b.jb) == 0) ((void (*)(", types, "))rec->routine.fn)(", actuals, ");"))
+          line (("  if (pa_x_cb_enter(rec, &b) == 0 && __builtin_setjmp(b.jb) == 0) { if (b.doom) pa_x_cb_doom(&b); ((void (*)(", types, "))rec->routine.fn)(", actuals, "); }"))
         ELSE
           line (("  ", rt, " res;"));
-          line (("  if (pa_x_cb_enter(rec, &b) == 0 && __builtin_setjmp(b.jb) == 0) res = ((", rt, " (*)(", types, "))rec->routine.fn)(", actuals, ");"));
+          line (("  if (pa_x_cb_enter(rec, &b) == 0 && __builtin_setjmp(b.jb) == 0) { if (b.doom) pa_x_cb_doom(&b); res = ((", rt, " (*)(", types, "))rec->routine.fn)(", actuals, "); }"));
           line (("  else ", (kd (rm) = mk_struct | "memset(&res, 0, sizeof res);" | "memcpy(&res, rec->pending, sizeof res);")));
           IF pad_runs (rm) > 0 THEN   # the bytes of the result that are no value are zeros for C (D72), cleared by the runtime (op_foreign says why) #
             STRING table := "(const int32_t[]){" + w (pad_runs (rm)); FOR q TO pad_runs (rm) DO table +:= ", " + w (pad_off (rm, q)) + ", " + w (pad_len (rm, q)) OD;
@@ -2289,12 +2290,20 @@ DEF
       # (X215) io_callback: a trampoline for the call that follows (rt/c/pa68par.c, pa_x_cb_for_call) through the bridge to its
         adapter (above); its pointer stands in the routine value's first word #
       PROC op_callback = (INT i) VOID:
-      BEGIN Instr in = instrs[i]; INT a = a OF in, b = b OF in; STRING nd = wn (node OF in);
-          line (("  if (!", reg (a), ".fn) pa_fail(", q ("undefined value"), ", ", nd, ", ", q ("a C function is given an undefined routine"), ");"));
-          STRING tp = temp, tq = temp;
-          line (("  pa_proc ", tp, " = ", reg (a), ";"));
-          IF b /= 0 THEN line (("  ", ctype (mode OF instrs[b]), " ", tq, " = ", reg (b), ";")) FI;
-          def (i, ("((pa_proc){ (pa_code)pa_x_cb_for_call(&", tp, ", (void *)pa_cba", w (i), ", 1, ", (b /= 0 | "&" + tq | "0"), ", ", (b /= 0 | "sizeof " + tq | "0"), "), 0, 0 })"))
+      BEGIN Instr in = instrs[i]; INT a = a OF in, b = b OF in, c = c OF in; STRING nd = wn (node OF in);
+          IF c = -1 THEN line (("  pa_x_cb_release(", reg (a), ".f1, ", nd, ");"))   # (X215c) release callback: the FOREIGN value #
+          ELSE
+            line (("  if (!", reg (a), ".fn) pa_fail(", q ("undefined value"), ", ", nd, ", ", q ("a C function is given an undefined routine"), ");"));
+            STRING tp = temp, tq = temp;
+            line (("  pa_proc ", tp, " = ", reg (a), ";"));
+            IF b /= 0 THEN line (("  ", ctype (mode OF instrs[b]), " ", tq, " = ", reg (b), ";")) FI;
+            STRING pend = (b /= 0 | "&" + tq | "0") + ", " + (b /= 0 | "sizeof " + tq | "0");
+            IF c > 0 THEN   # (X215c) a durable trampoline: the value is FOREIGN, its pointer the address #
+              INT fl = 1 + (flags OF modes[cm (c)] = 1 | 4 | 0);
+              def (i, ("((", ctype (mode OF in), "){ (uint64_t)(uintptr_t)pa_x_cb_durable(&", tp, ", (void *)pa_cba", w (i), ", ", w (fl), ", ", pend, ", ", nd, ") })"))
+            ELSE def (i, ("((pa_proc){ (pa_code)pa_x_cb_for_call(&", tp, ", (void *)pa_cba", w (i), ", 1, ", pend, "), 0, 0 })"))
+            FI
+          FI
         END;
       # (X215) behind the return of the call f of a C function: its trampolines end, and an outcome that waits for the return of a
         call goes on from here (the test stands behind every call: C may call a trampoline of an outer call) #

@@ -1,0 +1,18 @@
+COMMENT The intrinsics of durable callbacks where they do not fit (spec/foreign_interface.md 4.4, 6, 10; X215c): callback is the
+  body of a routine text of one parameter, a routine C may call, that yields FOREIGN, and release callback that of one of
+  a FOREIGN parameter that yields VOID (E-FFI-15); a pending part on release callback (E-FFI-16); either inside a pure
+  routine text, where a durable trampoline, state every task shares, may not be made (E-EFF-4).  Any other name of NEST
+  PA68 stays the standard environment's (E-FFI-8) COMMENT
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC bad1 = (INT x) FOREIGN: NEST PA68 "callback";
+  PROC bad2 = (Handler h) INT: NEST PA68 "callback";
+  PROC bad3 = (Handler h, INT k) FOREIGN: NEST PA68 "callback";
+  PROC bad4 = (FOREIGN f) INT: NEST PA68 "release callback";
+  PROC bad5 = (FOREIGN f) VOID: NEST PA68 "release callback" PENDING 1;
+  FOREIGN bad6 = NEST PA68 "callback";
+  PROC bad7 = (Handler h) FOREIGN: NEST PA68 "callback" PENDING (1, 2);
+  PURE PROC bad8 = (PURE PROC (INT) INT h) FOREIGN: NEST PA68 "callback";
+  PROC bad9 = (INT x) INT: NEST PA68 "fopen";
+  SKIP
+END

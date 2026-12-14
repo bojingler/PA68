@@ -201,6 +201,30 @@ meanwhile every callback of that call yields its pending value to C without runn
 part says (`NEST C "for_each" PENDING SHORTEN 1` for a C loop that stops on nonzero; `E-FFI-16` where it does not
 fit).
 
+A callback that C keeps beyond the call (an event loop, a table of handlers) is a durable trampoline: the program
+declares the intrinsics for the signature, `callback` yields a `FOREIGN` handle that a C parameter of that type takes,
+and `release callback` ends it (a call after that, or after the routine's environ has ended, fails). `NEST PA68` is
+written in PA/68's own dialect (a bold word with digits: not under `--gnu`).
+
+```algol68 program
+BEGIN
+  MODE Cmp = PROC (REF INT, REF INT) INT32;
+  PROC durable = (Cmp c) FOREIGN: NEST PA68 "callback";
+  PROC undurable = (FOREIGN f) VOID: NEST PA68 "release callback";
+  PROC (REF INT, INT, INT, FOREIGN) VOID c_qsort = NEST C "qsort";
+  FOREIGN descending = durable ((REF INT a, REF INT b) INT32: SHORTEN SIGN (b - a));
+  REF [] INT data = HEAP [1 : 5] INT := (4, 1, 5, 2, 3);
+  c_qsort (data[1], UPB data, 8, descending);
+  c_qsort (data[1], 3, 8, descending);
+  undurable (descending);
+  FOR i TO UPB data DO print ((" ", whole (data[i], 0))) OD; print (newline)
+END
+```
+
+```output
+ 5 4 3 2 1
+```
+
 ## Libraries
 
 A library the program needs is named in a pragmat, `PR link "name" PR` (the name the linker's `-l` takes: `m` for

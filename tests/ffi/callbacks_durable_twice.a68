@@ -1,0 +1,13 @@
+COMMENT release callback given what is no durable callback that lives (spec/foreign_interface.md 4.4, X215c): released already,
+  made by no callback (any address), the trampoline of a call (kept by C): F-implementation, status 70 COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+  PROC undurable = (FOREIGN f) VOID: NEST PA68 "release callback";
+  FOREIGN h = durable ((INT x) INT: x);
+  undurable (h);
+  print (("released", newline));
+  undurable (h);
+  print (("not here", newline))
+END

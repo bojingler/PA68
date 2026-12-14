@@ -1,0 +1,60 @@
+COMMENT Durable callbacks (spec/foreign_interface.md 4.4, 6; X215c): a program declares the intrinsics for the signature it
+  needs, callback makes a trampoline that lives until release callback ends it, and C may keep the pointer and call it
+  during any later call.  A routine over a variable of the program; the pending value of the intrinsic's pending part
+  while a jump out of the routine waits for the C call's return; a pure routine called back by a pure C function inside
+  the iterations of a DPAR FOR (a task may call a durable callback whose routine is pure); a pure routine whose frozen
+  environment only the trampoline holds, called after collections (the collector marks the routines of trampolines that
+  live: under the stress mode every allocation is followed by one); the pending value of another signature's intrinsic,
+  which stops a C loop at the call that jumps; and the release COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT, PureHandler = PURE PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback" PENDING -1;
+  PROC durable_pure = (PureHandler h) FOREIGN: NEST PA68 "callback";
+  PROC undurable = (FOREIGN f) VOID: NEST PA68 "release callback";
+  PROC (FOREIGN) VOID keep = NEST C "ffitest_keep";
+  PROC (INT) INT call_kept = NEST C "ffitest_call_kept";
+  PURE PROC (FOREIGN, INT) INT papply = NEST PURE C "ffitest_apply";
+  INT count := 0;
+  PROC counter = (INT x) INT: BEGIN count +:= 1; x * 10 END;
+  FOREIGN h = durable (counter);
+  keep (h);
+  print ((whole (call_kept (1), 0), " ", whole (call_kept (2), 0), " ", whole (count, 0), newline));
+  # a jump out of the routine waits for the call's return; meanwhile C gets the pending value #
+  BEGIN
+    FOREIGN j = durable ((INT x) INT: (x = 3 | GOTO out | x));
+    keep (j);
+    print ((whole (call_kept (2), 0), newline));
+    print ((whole (call_kept (3), 0), newline))
+    EXIT
+    out: print (("out, count ", whole (count, 0), newline));
+    undurable (j)
+  END;
+  # the pending value of the intrinsic: C stops at the call that jumps (zeros would let it go on to 10) #
+  PROC durable_stop = (PROC (INT) INT32 h) FOREIGN: NEST PA68 "callback" PENDING SHORTEN 1;
+  PROC (INT, FOREIGN) INT stop_on = NEST C "ffitest_stop_on";
+  PROC INT last_stop = NEST C "ffitest_last_stop";
+  BEGIN
+    FOREIGN s = durable_stop ((INT k) INT32: (k = 2 | GOTO left | SHORTEN 0));
+    print ((whole (stop_on (10, s), 0), newline))
+    EXIT
+    left: print (("left, C stopped at ", whole (last_stop, 0), newline));
+    undurable (s)
+  END;
+  # a pure routine, called back by a pure C function on the tasks of a DPAR FOR #
+  PURE PROC triple = (INT x) INT: 3 * x;
+  FOREIGN p = durable_pure (triple);
+  [] INT t = DPAR FOR i TO 5 DO papply (p, i) OD;
+  FOR i TO 5 DO print ((whole (t[i], 0), " ")) OD; print (newline);
+  # a pure routine text made a durable callback in a routine: its frozen environment lies on the heap, and when the
+    routine has returned only the trampoline holds it #
+  PROC make = (INT base) FOREIGN: durable_pure ((INT x) INT: x + base);
+  FOREIGN q = make (40);
+  keep (q);
+  INT n := 0; FOR i TO 300 DO STRING s := "ab"; s +:= "cd"; n +:= UPB s OD;
+  print ((whole (call_kept (2), 0), " ", whole (n, 0), newline));
+  undurable (q);
+  undurable (p);
+  undurable (h);
+  print (("released", newline))
+END

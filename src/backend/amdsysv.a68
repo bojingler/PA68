@@ -469,6 +469,7 @@ DEF
     INT int_mode = int_mode OF t, string_mode = string_mode OF t, void_mode = void_mode OF t;
     [] INT canon_of = BEGIN [0 : nm] INT c; c[0] := 0; FOR m TO nm DO c[m] := cm_t (m) OD; c END;
     [] INT kind_of = BEGIN [0 : nm] INT k; k[0] := mk_void; FOR m TO nm DO k[m] := kd_t (m) OD; k END;
+    [] BOOL pure_of = BEGIN [0 : nm] BOOL p; p[0] := FALSE; FOR m TO nm DO p[m] := (kd_t (m) = mk_proc | flags OF modes_n[cm_t (m)] = 1 | FALSE) OD; p END;   { (X215c) PURE PROC modes }
     [] INT bytes_of = BEGIN [0 : nm] INT s; s[0] := 0; FOR m TO nm DO s[m] := csize_t (m) OD; s END;
     [] INT alignment_of = BEGIN [0 : nm] INT a; a[0] := 1; FOR m TO nm DO a[m] := calign_t (m) OD; a END;
     [] BOOL flat_of = BEGIN [0 : nm] BOOL f; f[0] := FALSE; FOR m TO nm DO f[m] := flat_t (m) OD; f END;
@@ -562,7 +563,8 @@ DEF
                   note ((kd (held) = mk_row | kid_of (cm (held), 1) | held))                 { of a row its elements }
                 OD
               ELIF op OF instrs[i] = io_c_clean THEN note (mode OF instrs[i])
-              ELIF op OF instrs[i] = io_callback THEN INT c = cm (mode OF instrs[i]); note (kid_of (c, arity_of (c)))   { (X215) what a routine yields to C }
+              ELIF (op OF instrs[i] = io_callback | c OF instrs[i] >= 0 | FALSE) THEN   { (X215) what a routine yields to C }
+                INT c = cm ((c OF instrs[i] > 0 | c OF instrs[i] | mode OF instrs[i])); note (kid_of (c, arity_of (c)))
               FI
             OD;
             [0 : used] INT exact; FOR q FROM 0 TO used DO exact[q] := buf[q] OD; exact
@@ -2946,6 +2948,11 @@ DEF
             line (("        leaq ", land, "(%rip), %rax")); line ("        movq %rax, 24(%rsi)"); line ("        movl $0, 40(%rsi)");
             line ("        movq %rbx, %rdi"); line ("        call pa_x_cb_enter");
             line ("        testl %eax, %eax"); line (("        jne ", pend));
+            { (X215c) a durable trampoline whose routine's environ has ended, or an impure one called inside a task: the callback fails
+              where its boundary is open (pa_x_cb_doom lands at it) }
+            STRING alive = const_label;
+            line (("        cmpl $0, ", w (bnd + 132), "(%r12)")); line (("        je ", alive)); line (("        leaq ", w (bnd), "(%r12), %rdi")); line ("        call pa_x_cb_doom");
+            line ((alive, ":"));
             { a name C gives is a name of the callback's own scope (the boundary's fresh age): kept beyond the callback it is F-scope }
             FOR k TO np DO IF kd (kid_of (c, k)) = mk_ref THEN line (("        movq ", w (bnd + 32), "(%r12), %rax")); line (("        movq %rax, ", w (poff[k] + 8), "(%r12)")) FI OD;
             REF [] STRING srcs = HEAP [1 : np + 1] STRING; REF [] INT ms = HEAP [1 : np + 1] INT;
@@ -2970,13 +2977,18 @@ DEF
     { (X215) io_callback: a trampoline for the call of a C function that follows (rt/c/pa68par.c, pa_x_cb_for_call): the routine
       value, the adapter written here, the pending value (zeros where there is none); the pointer is the value's first word }
     PROC op_callback = (INT r, INT i) VOID:
-      BEGIN Instr in = instrs[i]; INT m = mode OF in; INT a = a OF in, b = b OF in;
-            IF value_off[i] > 0 THEN
+      BEGIN Instr in = instrs[i]; INT a = a OF in, b = b OF in, c = c OF in;
+            IF c = -1 THEN   { (X215c) release callback: the FOREIGN value, where the program releases it }
+              line (("        movq ", val (a), ", %rdi")); line (("        movq ", nd_of (i), ", %rsi")); line ("        call pa_x_cb_release")
+            ELIF value_off[i] > 0 THEN
+              INT m = (c > 0 | c | mode OF in);   { (X215c) a durable one: the routine's mode in c, the value FOREIGN }
               STRING ok = const_label;
               line (("        cmpq $0, ", val (a))); line (("        jne ", ok)); fail_call ("undefined value", i, "a C function is given an undefined routine"); line ((ok, ":"));
-              lea_val (a, "%rdi"); line (("        leaq ", cb_adapter_name (i), "(%rip), %rsi")); line ("        xorl %edx, %edx");
+              lea_val (a, "%rdi"); line (("        leaq ", cb_adapter_name (i), "(%rip), %rsi"));
+              IF c > 0 THEN line (("        movl $", w (((m < 1 OR m > nm | FALSE | pure_of[m]) | 4 | 0)), ", %edx")) ELSE line ("        xorl %edx, %edx") FI;
               IF b /= 0 THEN lea_val (b, "%rcx"); line (("        movq $", w (csize (mode OF instrs[b])), ", %r8")) ELSE line ("        xorl %ecx, %ecx"); line ("        xorl %r8d, %r8d") FI;
-              line ("        call pa_x_cb_for_call"); line (("        movq %rax, ", val (i)));
+              IF c > 0 THEN line (("        movq ", nd_of (i), ", %r9")); line ("        call pa_x_cb_durable") ELSE line ("        call pa_x_cb_for_call") FI;
+              line (("        movq %rax, ", val (i)));
               emit_cb_adapter (i, m)
             FI
       END;

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Run the reference engine over the execute corpora: every program must exit 0 with nothing
 on stderr unless allowlisted; a FILE.out beside a program fixes its standard output.
-Files without 'fstropping=upper' get --supper; corpus files get --gnu and the ga68 prelude.
+Files without 'fstropping=upper' get --supper; corpus files get --gnu and the ga68 prelude.  Own programs get --gnu too, unless
+their FILE.flags says --no-gnu (a program in PA/68's own dialect, where a bold word may carry digits: NEST PA68).
 An allowlist line that begins with '!' names a program that is not run at all: one that does not end on this
 implementation (its verdict was ignored anyway, and it held a job until the timeout); the summary counts them.
 --slowest N lists the N programs that took longest, so that the timeout's margin can be seen.
@@ -54,6 +55,7 @@ def main():
         if path.startswith(a.prereq) and "fstropping=upper" not in head: flags.append("--supper")
         if path.startswith(a.prereq): flags += corpus_flags(path)
         if os.path.exists(stem + ".flags"): flags += open(stem + ".flags").read().split()   # own programs: tool options #
+        if "--no-gnu" in flags: flags = [f for f in flags if f not in ("--gnu", "--no-gnu")]   # (X215c) a program in PA/68's own dialect: NEST PA68 #
         want_left = open(stem + ".left").read() if os.path.exists(stem + ".left") else None
         left_names = re.findall(r"^== (\S+)$", want_left, re.M) if want_left is not None else []
         def left_in(tmp):

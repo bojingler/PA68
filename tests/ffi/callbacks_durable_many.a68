@@ -1,0 +1,21 @@
+COMMENT A program that makes durable trampolines without end: a million of them, each released at once.  The stub of a
+  durable trampoline is given to no later one (spec/foreign_interface.md 4.4: a released handle names no other trampoline),
+  so the stubs' pages grow by two pages for every 256 durable trampolines, 32 MB for a million; the records go back.  Where
+  the system gives no more pages the program ends with F-resource-exhaustion, never a fault and never a stub given out
+  again (the second review's F11: what a program meets that makes them without end; check-ffi bounds its resident memory
+  natively) COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+  PROC undurable = (FOREIGN f) VOID: NEST PA68 "release callback";
+  PROC (FOREIGN) VOID keep_foreign = NEST C "ffitest_keep";
+  PROC (INT) INT call_kept = NEST C "ffitest_call_kept";
+  PROC dummy = (INT k) INT: k;
+  INT n = 1000000;
+  FOR i TO n DO undurable (durable (dummy)) OD;
+  FOREIGN last = durable ((INT k) INT: 3 * k);
+  keep_foreign (last);
+  print (("made and released ", whole (n, 0), ", the last one gives ", whole (call_kept (7), 0), newline));
+  undurable (last)
+END

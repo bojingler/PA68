@@ -1,0 +1,15 @@
+COMMENT C calls a durable callback after release callback has ended it (spec/foreign_interface.md 4.4, X215c): the stub leads
+  to the diagnostic, status 70, as for the trampoline of a call that C kept COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+  PROC undurable = (FOREIGN f) VOID: NEST PA68 "release callback";
+  PROC (FOREIGN) VOID keep = NEST C "ffitest_keep";
+  PROC (INT) INT call_kept = NEST C "ffitest_call_kept";
+  FOREIGN h = durable ((INT x) INT: x + 1);
+  keep (h);
+  print ((whole (call_kept (1), 0), newline));
+  undurable (h);
+  print ((whole (call_kept (2), 0), newline))
+END

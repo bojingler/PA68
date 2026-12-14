@@ -1,0 +1,15 @@
+COMMENT A durable callback whose routine's environ has ended (spec/foreign_interface.md 4.4, D74's rule as for event routines;
+  X215c): the routine was declared in a routine that has returned.  C's call of the kept pointer is F-scope at that call:
+  the failure waits for the C call's return (D120), C gets the pending value (zero), then the program fails COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+  PROC (FOREIGN) VOID keep = NEST C "ffitest_keep";
+  PROC (INT) INT call_kept = NEST C "ffitest_call_kept";
+  PROC make = (INT base) FOREIGN: BEGIN PROC add = (INT x) INT: x + base; FOREIGN f = durable (add); keep (f); print ((whole (call_kept (1), 0), newline)); f END;
+  FOREIGN g = make (5);
+  print (("made", newline));
+  print ((whole (call_kept (2), 0), newline));
+  print (("not here", newline))
+END

@@ -2,7 +2,7 @@
 """Transcripts of the interactive engine: for every TESTDIR/*.in, feed it to TOOL on standard input and compare the
 merged output (standard output and diagnostics, in order) with FILE.out.  Every transcript runs with a directory of its
 own as TMPDIR, removed afterwards (a transcript's scratch file meets no other run's).  FILE.flags holds a transcript's
-own options, FILE.env its own environment (NAME=value a line: a number of workers, a mode of the collector).  With --jobs N the transcripts run
+own options (--no-gnu among them takes --gnu off: a transcript in PA/68's own dialect, NEST PA68), FILE.env its own environment (NAME=value a line: a number of workers, a mode of the collector).  With --jobs N the transcripts run
 N at a time (a session compiles everything again for every input: a transcript of twenty inputs takes ten seconds
 and, at the first stage, up to 18 GiB); the verdicts come in the order of the file names whatever the order
 in which the transcripts end.
@@ -27,7 +27,9 @@ def main():
         flags = open(base + ".flags").read().split() if os.path.exists(base + ".flags") else []   # (a transcript's own options, as a program's)
         own = dict(l.split("=", 1) for l in open(base + ".env").read().split()) if os.path.exists(base + ".env") else {}
         own = {k: v for k, v in own.items() if k not in a.drop_env}
-        try: p = subprocess.run([a.tool] + a.flags.split() + flags, stdin=open(src), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=600, env=dict(os.environ, TMPDIR=tmp, **own))
+        given = a.flags.split() + flags
+        if "--no-gnu" in given: given = [f for f in given if f not in ("--gnu", "--no-gnu")]   # (X215c) a transcript in PA/68's own dialect #
+        try: p = subprocess.run([a.tool] + given, stdin=open(src), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=600, env=dict(os.environ, TMPDIR=tmp, **own))
         except subprocess.TimeoutExpired: return [f"FAIL {os.path.basename(src)}: no end after 600 s"], True
         finally: shutil.rmtree(tmp, ignore_errors=True)
         out = p.stdout

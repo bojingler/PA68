@@ -1,0 +1,18 @@
+COMMENT (the form of callbacks_durable_many.a68 that every engine runs: the reference engine of the bootstrap stage keeps what
+  it allocates, and a million would take it 3.5 GB) A program that makes durable trampolines without end: twenty thousand
+  of them, each released at once; the stub of each is given to no later one, the records go back COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+  PROC undurable = (FOREIGN f) VOID: NEST PA68 "release callback";
+  PROC (FOREIGN) VOID keep_foreign = NEST C "ffitest_keep";
+  PROC (INT) INT call_kept = NEST C "ffitest_call_kept";
+  PROC dummy = (INT k) INT: k;
+  INT n = 20000;
+  FOR i TO n DO undurable (durable (dummy)) OD;
+  FOREIGN last = durable ((INT k) INT: 3 * k);
+  keep_foreign (last);
+  print (("made and released ", whole (n, 0), ", the last one gives ", whole (call_kept (7), 0), newline));
+  undurable (last)
+END

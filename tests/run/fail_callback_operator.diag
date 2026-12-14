@@ -1,0 +1,3 @@
+fail_callback_operator.a68:6:33: error E-FFI-15: the intrinsic callback is the body of a routine text that an identity declaration declares (PROC (H h) FOREIGN: NEST PA68 "callback", H the mode of a routine C may call), not that of an operation declaration
+fail_callback_operator.a68:7:32: error E-FFI-15: the intrinsic release callback is the body of a routine text that an identity declaration declares (PROC (FOREIGN f) VOID: NEST PA68 "release callback"), not that of an operation declaration
+fail_callback_operator.a68:8:55: error E-FFI-15: the intrinsic callback is the body of a routine text that an identity declaration declares (PROC (H h) FOREIGN: NEST PA68 "callback", H the mode of a routine C may call), not that of an operation declaration

@@ -1,0 +1,1 @@
+callbacks_durable_bogus.a68:7:13: error F-implementation: release callback is given no durable callback that lives (released already, made by no callback, or the trampoline of a call) in task main

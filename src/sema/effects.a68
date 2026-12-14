@@ -287,6 +287,13 @@ DEF
             body_stack[nbodies +:= 1] := n
       END;
     PROC leave_body = VOID: IF nbodies > 0 THEN nbodies -:= 1 FI;
+    PROC durable_hole = (INT n) BOOL:   # (X215c) NEST PA68 "callback" or "release callback" #
+      IF sym OF nodes[n] < 1 THEN FALSE
+      ELIF symbols[sym OF nodes[n]] /= "PA68" THEN FALSE
+      ELIF INT ch = first OF nodes[n]; ch < 1 THEN FALSE
+      ELIF sym OF nodes[ch] < 1 THEN FALSE
+      ELSE STRING text = symbols[sym OF nodes[ch]]; text = "callback" OR text = "release callback"
+      FI;
     # checks on every node inside a body or pure text #
     PROC inside_checks = (INT n) VOID:
       BEGIN INT b = body_top; INT m = mode_of_unit[n]; INT k = kind OF nodes[n];
@@ -299,6 +306,9 @@ DEF
                 onto C has no text, and what it calls is outside the language (spec/foreign_interface.md 5.1).  A hole
                 marked PURE is the programmer's word that the function is a pure routine (5.2): it may stand here #
               error (n, "E-EFF-4", "a hole onto C inside " + body_name (b) + ": a C function is no deterministic routine")
+            ELIF (k = nk_hole | durable_hole (n) | FALSE) THEN
+              # (X215c) a durable trampoline is state every task shares: it is made and ended where tasks are not #
+              error (n, "E-EFF-4", "the intrinsic " + symbols[sym OF nodes[first OF nodes[n]]] + " inside " + body_name (b) + ": a durable callback is no deterministic routine")
             ELIF (k = nk_identifier AND binding[n] > 0 | kind OF decls[binding[n]] = dk_variable AND in_prelude (binding[n]) | FALSE) THEN
               # a variable of the standard environment is state every task shares (last random, RR 10.5.1.a; Foundation 9.3):
                 it is no free variable of the program that a body takes as a value #

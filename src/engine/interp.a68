@@ -48,6 +48,9 @@ DEF
     process's and not a run's, like the C objects: a durable one outlives the input of a session that made it COMMENT
   INT ncbs := 0, cbs_cap := 0;
   REF [] Value cb_routine := NIL, cb_pending := NIL; REF [] INT cb_mode := NIL; REF [] TINT cb_handle := NIL, cb_stub := NIL; REF [] BOOL cb_live := NIL;
+  # (X215c) of a durable one (NEST PA68 "callback"): the witness of its routine's environ (event base, event storage), where it
+    was made (a node), whether its routine is pure #
+  REF [] BOOL cb_durable := NIL, cb_pure := NIL; REF [] Value cb_wbase := NIL, cb_wstore := NIL; REF [] INT cb_node := NIL;
 
   COMMENT the descriptors of the POSIX layer of the GNU prelude.  They are the process's and not a run's, like the C
     objects: a file of a session lives on from input to input.  (X151) A descriptor of the program is one the host opened
@@ -1247,17 +1250,26 @@ DEF
                 INT bigger = (cbs_cap = 0 | 16 | 2 * cbs_cap);
                 REF [] Value rs = HEAP [1 : bigger] Value, ps = HEAP [1 : bigger] Value; REF [] INT ms = HEAP [1 : bigger] INT;
                 REF [] TINT hs = HEAP [1 : bigger] TINT, ss = HEAP [1 : bigger] TINT; REF [] BOOL ls = HEAP [1 : bigger] BOOL;
-                FOR q TO ncbs DO rs[q] := cb_routine[q]; ps[q] := cb_pending[q]; ms[q] := cb_mode[q]; hs[q] := cb_handle[q]; ss[q] := cb_stub[q]; ls[q] := cb_live[q] OD;
-                cb_routine := rs; cb_pending := ps; cb_mode := ms; cb_handle := hs; cb_stub := ss; cb_live := ls; cbs_cap := bigger
+                REF [] BOOL ds = HEAP [1 : bigger] BOOL, us = HEAP [1 : bigger] BOOL; REF [] Value bs = HEAP [1 : bigger] Value, ws = HEAP [1 : bigger] Value;
+                REF [] INT ns = HEAP [1 : bigger] INT;
+                FOR q TO ncbs DO
+                  rs[q] := cb_routine[q]; ps[q] := cb_pending[q]; ms[q] := cb_mode[q]; hs[q] := cb_handle[q]; ss[q] := cb_stub[q]; ls[q] := cb_live[q];
+                  ds[q] := cb_durable[q]; us[q] := cb_pure[q]; bs[q] := cb_wbase[q]; ws[q] := cb_wstore[q]; ns[q] := cb_node[q]
+                OD;
+                cb_routine := rs; cb_pending := ps; cb_mode := ms; cb_handle := hs; cb_stub := ss; cb_live := ls; cbs_cap := bigger;
+                cb_durable := ds; cb_pure := us; cb_wbase := bs; cb_wstore := ws; cb_node := ns
               FI;
               k := ncbs +:= 1
             FI;
-            cb_live[k] := TRUE; k
+            cb_live[k] := TRUE; cb_durable[k] := FALSE; k
       END;
     PROC cb_of_stub = (TINT stub) INT: BEGIN INT k := 0; FOR q TO ncbs WHILE k = 0 DO IF (cb_live[q] | cb_stub[q] = stub | FALSE) THEN k := q FI OD; k END;
-    PROC cb_end = (INT k) VOID: IF k > 0 THEN foreign_cb_end (cb_handle[k]); cb_live[k] := FALSE; cb_routine[k] := EMPTY; cb_pending[k] := EMPTY FI;
+    PROC cb_end = (INT k) VOID:   # (the second review's F11: a durable one's stub ends for good, never another trampoline's) #
+      IF k > 0 THEN IF cb_durable[k] THEN foreign_cb_end_durable (cb_handle[k]) ELSE foreign_cb_end (cb_handle[k]) FI; cb_live[k] := FALSE; cb_routine[k] := EMPTY; cb_pending[k] := EMPTY FI;
     PROC op_callback = (REF Task task, REF Act act, INT pc) VOID:
-      BEGIN Instr in = instrs[pc]; INT a = a OF in, b = b OF in; INT m = mode OF in; INT node = node OF in;
+      IF c OF instrs[pc] = -1 THEN release_callback (task, act, pc)
+      ELSE
+      Instr in = instrs[pc]; INT a = a OF in, b = b OF in; INT m = (c OF in > 0 | c OF in | mode OF in); INT node = node OF in;
             Value rv = reg (act, a);
             CASE rv IN
               (REF Closure cl):
@@ -1277,7 +1289,13 @@ DEF
                         OD;
                         cb_routine[k] := rv; cb_mode[k] := m; cb_pending[k] := (b /= 0 | reg (act, b) | EMPTY); cb_handle[k] := h;
                         TINT stub = foreign_cb_stub (h); cb_stub[k] := stub;
-                        IF stub = tint_zero THEN cb_end (k); fail (task, "implementation", node, "the system gives no executable page for the trampoline of a callback")
+                        IF stub = tint_zero THEN cb_end (k); fail (task, "resource exhaustion", node, "the system gives no more executable pages for the trampolines of callbacks")
+                        ELIF c OF in > 0 THEN   # (X215c) a durable one: FOREIGN, with the witness of its routine's environ (D74's rule) #
+                          cb_durable[k] := TRUE; cb_pure[k] := flags OF modes[canonical_of (m)] = 1; cb_node[k] := node;
+                          cb_wbase[k] := witness (task, act, pc, rv, 1); cb_wstore[k] := witness (task, act, pc, rv, 2);
+                          INT fm = canonical_of (mode OF in); REF [] REF Cell fs = new_cells (1, 0);
+                          v OF fs[1] := fit (child (t, fm, 1), Value (BIN long_of_tint (stub)));
+                          set_reg (act, pc, Value (HEAP StructVal := (fs, fm)))
                         ELSE set_reg (act, pc, Value (long_of_tint (stub)))
                         FI
                       FI
@@ -1285,6 +1303,28 @@ DEF
               (Undef u): fail (task, "undefined value", node, "a C function is given an undefined routine")
             OUT fail (task, "implementation", node, "a C function is given a value that is no routine")
             ESAC
+      FI;
+    # (X215c) the witness of a routine's environ, as event routines have it (hole_event_base: 1 its base, 2 its storage; 3 asks it) #
+    PROC witness = (REF Task task, REF Act act, INT pc, Value rv, INT variant) Value:
+      BEGIN Value r := EMPTY; BOOL set := FALSE; REF [] Value args = HEAP [1 : 3] Value;
+            args[1] := rv; args[2] := args[3] := Value (LENG 0);
+            hole_event_base (task, act, pc, args, 0, 0, 0, 0, variant, FALSE, rv, args[2], r, set);
+            r
+      END;
+    PROC witness_lives = (REF Task task, REF Act act, INT k) BOOL:
+      BEGIN Value r := EMPTY; BOOL set := FALSE; REF [] Value args = HEAP [1 : 3] Value;
+            args[1] := cb_routine[k]; args[2] := cb_wbase[k]; args[3] := cb_wstore[k];
+            hole_event_base (task, act, 0, args, 0, 0, 0, 0, 3, FALSE, args[1], args[2], r, set);
+            CASE r IN (BOOL alive): alive OUT TRUE ESAC
+      END;
+    # (X215c) release callback: the FOREIGN value names a durable trampoline that lives, which ends #
+    PROC release_callback = (REF Task task, REF Act act, INT pc) VOID:
+      BEGIN Value fv = reg (act, a OF instrs[pc]); TINT stub := tint_zero;
+            CASE fv IN (REF StructVal sv): IF UPB fields OF sv >= 1 THEN stub := tint_of (int_of_bits (bits_of (v OF (fields OF sv)[1]))) FI OUT SKIP ESAC;
+            INT k = (stub = tint_zero | 0 | cb_of_stub (stub));
+            IF (k > 0 | cb_durable[k] | FALSE) THEN cb_end (k)
+            ELSE fail (task, "implementation", node OF instrs[pc], "release callback is given no durable callback that lives (released already, made by no callback, or the trampoline of a call)")
+            FI
       END;
     # the floor of the innermost call out of the task under whose callback the task runs now: 0 when there is none #
     PROC cb_floor = (REF Task task) INT:
@@ -1338,7 +1378,7 @@ DEF
     PROC callback_in = (TINT id, TINT block) TINT:
       IF ncb_calls = 0 THEN tint_of (LENG 1)
       ELSE INT k = SHORTEN long_of_tint (id); REF CbCall top = cb_calls[ncb_calls]; REF Task task = task OF top;
-           IF (k <= UPB cb_owner | cb_owner[k] ISNT task | FALSE) THEN foreign_wrong_task FI;   # (the first review's F4) a routine of another task's call #
+           IF (k <= UPB cb_owner | NOT cb_durable[k] AND (cb_owner[k] ISNT task) | FALSE) THEN foreign_wrong_task FI;   # (the first review's F4) a routine of another task's call (a durable one may be called by any) #
            INT cm = canonical_of (cb_mode[k]); INT np = arity (t, cm) - 1; INT rm = child (t, cm, np + 1); TINT h = cb_handle[k];
            TINT res_at = foreign_offset (block, foreign_cb_offset (h, 0));
            PROC pending = TINT:
@@ -1349,6 +1389,10 @@ DEF
              END;
            IF held OF top /= 0 OR state OF task /= ts_running OR finished THEN pending
            ELIF base OF task + depth OF task >= call_depth THEN exhausted (task); pending
+           ELIF (cb_durable[k] | NOT witness_lives (task, (stack OF task)[depth OF task], k) | FALSE) THEN   # (X215c, D74's rule) #
+             fail (task, "scope", cb_node[k], "a durable callback is called after the environ of its routine has ended"); pending
+           ELIF (cb_durable[k] AND NOT cb_pure[k] | (parent OF task ISNT REF Task (NIL)) AND NOT constituent OF task | FALSE) THEN
+             fail (task, "implementation", cb_node[k], "a durable callback whose routine is not pure is called back inside a task"); pending
            ELSE
              objects_from_c;   # what C has done to the storage lent to the calls that are out #
              INT cbid = -(1000000 + (cb_serial +:= 1));

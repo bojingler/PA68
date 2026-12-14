@@ -1,0 +1,13 @@
+PR link "pa68ffitest" PR MODE Handler = PROC (INT) INT
+PROC durable = (Handler h) FOREIGN: NEST PA68 "callback"
+PROC undurable = (FOREIGN f) VOID: NEST PA68 "release callback"
+PROC (FOREIGN) VOID keep = NEST C "ffitest_keep"
+PROC (INT) INT call_kept = NEST C "ffitest_call_kept"
+INT count := 0
+FOREIGN h = durable ((INT x) INT: BEGIN count +:= 1; x * 100 END)
+keep (h)
+call_kept (3)
+call_kept (4) + count
+call_kept (5) OVER (count - count)
+count
+undurable (h)

@@ -401,6 +401,8 @@ def main():
             stem = f[:-7] if f.endswith(".a68.md") else f[:-4]
             flags = a.flags.split() + ["--gnu"] + (["--standard", a.gnu_prelude] if a.gnu_prelude else [])
             if os.path.exists(stem + ".flags"): flags += open(stem + ".flags").read().split()
+            if "--no-gnu" in flags:   # (X215c) a program in PA/68's own dialect (NEST PA68), as run-check.py reads it
+                flags = [g for g in a.flags.split() + open(stem + ".flags").read().split() if g != "--no-gnu"]
             cases.append((f, flags))
         if a.compiler:   # (as the fixpoints give a source its units: the modules, or those before it where it is one)
             p = subprocess.run(["make", "-s", "print-standard"], capture_output=True, text=True, cwd=a.tree)

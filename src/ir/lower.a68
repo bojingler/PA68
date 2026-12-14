@@ -1984,11 +1984,37 @@ DEF
            # the parameters' modes #
            INT rm = mode OF routines[cur]; INT crm = canonical (t, rm);
            FOR i TO np DO mode OF instrs[ps[i]] := (kind (rm) = mk_proc | child (t, crm, i) | 0) OD;
-           first := nx + 1; FOR i TO np DO VOID (push_extra (ps[i])) OD;
-           emit_hole (mode_of_unit[n], name, first, np, n)
+           INT durable = (np = 1 | durable_intrinsic (n, name, ps[1], n) | 0);
+           IF durable /= 0 THEN durable
+           ELSE first := nx + 1; FOR i TO np DO VOID (push_extra (ps[i])) OD;
+                emit_hole (mode_of_unit[n], name, first, np, n)
+           FI
       FI;
 
     PROC hole_name = (INT hn) INT: BEGIN INT ch = first OF nodes[hn]; (ch > 0 | sym OF nodes[ch] | sym OF nodes[hn]) END;
+    COMMENT (X215c) the intrinsics of durable callbacks, which a program declares (spec/foreign_interface.md 4.4, 6): `callback`
+      makes a trampoline that lives until `release callback` ends it, io_callback with the routine's mode in c (a durable
+      one) and with c = -1 (a release); the pending value from the hole's pending part, a unit that needs no environ.  h
+      is the hole, name its symbol, arg the routine or the FOREIGN value; 0 where the hole is no such intrinsic COMMENT
+    PROC durable_intrinsic = (INT h, INT name, INT arg, INT n) INT:
+      IF name < 1 OR h < 1 THEN 0
+      ELIF STRING hn = symbols[name]; hn = "callback" THEN
+        INT ch = first OF nodes[h]; INT pu = (ch > 0 | next OF nodes[ch] | 0);
+        INT pv = (pu > 0 | unit (pu) | 0);
+        emit (io_callback, mode_of_unit[h], arg, pv, mode OF instrs[arg], n)
+      ELIF hn = "release callback" THEN emit (io_callback, void_mode, arg, 0, -1, n)
+      ELSE 0
+      FI;
+    # the hole that is the body of the routine text of declaration d, 0 when there is none #
+    PROC hole_body_of_decl = (INT d) INT:
+      IF d <= 0 THEN 0
+      ELIF INT dn = node OF decls[d]; dn = 0 THEN 0
+      ELIF INT k = kind OF nodes[dn]; k /= nk_identity_decl AND k /= nk_op_decl THEN 0
+      ELIF INT u = first OF nodes[dn]; kind OF nodes[u] /= nk_routine_text THEN 0
+      ELSE INT ch := first OF nodes[u]; FOR i TO aux OF nodes[u] DO ch := next OF nodes[ch] OD;
+           INT body = next OF nodes[ch];
+           (kind OF nodes[body] = nk_hole | body | 0)
+      FI;
     # the hole a prelude routine's body is, 0 when the routine is not such #
     PROC hole_of_decl = (INT d) INT:
       IF d <= 0 THEN 0
@@ -2035,8 +2061,8 @@ DEF
               WHILE c /= 0 DO vals[nv +:= 1] := unit (c); c := next OF nodes[c] OD;
               INT v := 0;
               IF hole /= 0 THEN
-                INT f = nx + 1; FOR q TO nv DO VOID (push_extra (vals[q])) OD;
-                v := emit_hole (m, hole, f, nv, n)
+                v := (nv = 1 | durable_intrinsic (hole_body_of_decl (binding[prim]), hole, vals[1], n) | 0);
+                IF v = 0 THEN INT f = nx + 1; FOR q TO nv DO VOID (push_extra (vals[q])) OD; v := emit_hole (m, hole, f, nv, n) FI
               ELIF foreign /= 0 THEN
                 callbacks (foreign, vals, nv, n);
                 INT f = nx + 1; FOR q TO nv DO VOID (push_extra (vals[q])) OD;

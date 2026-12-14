@@ -954,6 +954,9 @@ typedef struct pa_cb_record {
   void *stub;                /* 56: its C function pointer */
   struct pa_cb_record *next; /* 64: on its thread's free list */
   void *owner_fiber, *owner_task;   /* 72, 80: a call's: the fiber and the task that made it, which alone may call it (spec 4.4) */
+  int64_t wbase, wstore;     /* 88, 96: (durable) the witness of the routine's environ (D74's rule: pa_x_event_witness) */
+  int64_t node;              /* 104: (durable) where the trampoline was made, for a failure at a call of it */
+  int32_t pure, spare;       /* 112: (durable) whether the routine is pure: a task may call it back */
 } pa_cb_record;
 typedef struct pa_cb_bound {
   struct pa_cb_bound *prev;  /* 0 */
@@ -962,7 +965,8 @@ typedef struct pa_cb_bound {
   int32_t kind, pushed;      /* 40, 44: 0 a native adapter, 1 one through C (jb); whether the boundary is open */
   void *jb[5];               /* 48: the C path's __builtin_setjmp */
   char *ds_top; void *frame_top; void *group; void *task; void *fiber;   /* 88: the state a landing restores, whose boundary it is */
-  int32_t unparked, spare;   /* 128 */
+  int32_t unparked, doom;    /* 128, 132: (doom) the callback fails at once: 1 its environ has ended, 2 an impure routine in a task */
+  struct pa_cb_record *rec;  /* 136: the trampoline's record (the native adapter keeps 144 bytes for a boundary) */
 } pa_cb_bound;
 PA_TLS(pa_cb_record *pa_cb_current, = NULL)     /* the record of the stub the C path's bridge came through */
 PA_TLS(int32_t pa_cb_pend, = 0)                 /* an outcome waits for the return of a call of a C function */
@@ -972,6 +976,9 @@ extern void pa_x_cb_end(void *stub);
 extern int32_t pa_x_cb_enter(pa_cb_record *rec, pa_cb_bound *b);   /* 0: call the routine; 1: yield the pending value */
 extern void pa_x_cb_leave(pa_cb_bound *b);
 extern void pa_x_cb_resume(void);                 /* behind a call of a C function, where pa_cb_pend is set */
+extern void *pa_x_cb_durable(const pa_proc *routine, void *adapter, int32_t flags, const void *pending, int64_t size, int64_t node);   /* (X215c) flags: 1 bridged, 4 pure */
+extern void pa_x_cb_release(uint64_t stub, int64_t node);
+extern void pa_x_cb_doom(pa_cb_bound *b) __attribute__((noreturn));   /* the failure b->doom names, at the callback's boundary */
 /* an item of the platform record (X96): read from the system once a process, rt/c/pa68platform.c */
 extern int64_t pa68_platform_item(int64_t k);
 static pa_int pa_h_platform_item(pa_int k) { return pa68_platform_item(k); }

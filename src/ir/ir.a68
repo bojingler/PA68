@@ -103,7 +103,10 @@ DEF
                                  A trampoline for the call of a C function that follows, which takes it as an argument: a C
                                  function pointer that calls the routine (spec/foreign_interface.md 4.4, X215).  The value is
                                  the pointer, in the first word; the call ends it behind its return.  b is the value the
-                                 trampoline yields to C while a jump or a failure waits for the call's return (D120) #
+                                 trampoline yields to C while a jump or a failure waits for the call's return (D120).
+                                 (X215c) c > 0: a durable trampoline (NEST PA68 "callback"), of the routine mode c; the
+                                 instruction's mode is FOREIGN's, its value the pointer; it lives until c = -1, release
+                                 (NEST PA68 "release callback"), mode VOID, a: the FOREIGN value, no value #
           io_count = 62;
   # the names as a value, built by a routine: a pure routine text may read a value of another unit, not a variable (X26) #
   PROC make_op_names = [] STRING:
@@ -537,11 +540,19 @@ DEF
                      IF NOT named THEN fault (i, "lend-row for no argument of the call behind it") FI
                 FI
               ELIF op = io_callback THEN   # (X215) a routine that maps as a callback, its pending value of the routine's result mode #
-                IF NOT maps_as_callback (t, mode OF in) THEN fault (i, "callback: a mode that maps as no callback") FI;
-                IF canonical (t, operand_mode (a OF in)) /= canonical (t, mode OF in) THEN fault (i, "callback: a routine of another mode") FI;
-                IF b OF in /= 0 THEN
-                  INT cm = canonical (t, mode OF in);
-                  IF canonical (t, operand_mode (b OF in)) /= canonical (t, child (t, cm, arity (t, cm))) THEN fault (i, "callback: a pending value of another mode than the result") FI
+                PROC foreign_shaped = (INT m) BOOL:
+                  (kind (m) = mk_struct | arity (t, canonical (t, m)) = 1 AND kind (child (t, canonical (t, m), 1)) = mk_bits | FALSE);
+                IF c OF in = -1 THEN   # (X215c) release: a FOREIGN value #
+                  IF kind (mode OF in) /= mk_void OR NOT foreign_shaped (operand_mode (a OF in)) THEN fault (i, "callback: a release of no FOREIGN value") FI
+                ELIF c OF in < 0 THEN fault (i, "callback: an unknown kind")
+                ELSE INT rm = (c OF in > 0 | c OF in | mode OF in);
+                     IF c OF in > 0 AND NOT foreign_shaped (mode OF in) THEN fault (i, "callback: a durable trampoline that is no FOREIGN value") FI;
+                     IF NOT maps_as_callback (t, rm) THEN fault (i, "callback: a mode that maps as no callback") FI;
+                     IF canonical (t, operand_mode (a OF in)) /= canonical (t, rm) THEN fault (i, "callback: a routine of another mode") FI;
+                     IF b OF in /= 0 THEN
+                       INT cm = canonical (t, rm);
+                       IF canonical (t, operand_mode (b OF in)) /= canonical (t, child (t, cm, arity (t, cm))) THEN fault (i, "callback: a pending value of another mode than the result") FI
+                     FI
                 FI
               ELIF op = io_c_clean THEN   # (X153) the name of the C object #
                 IF kind (operand_mode (a OF in)) /= mk_ref THEN fault (i, "c-clean of a value that is no name") FI
@@ -676,7 +687,7 @@ DEF
   operand_text[io_lwb] := operands_dim; operand_text[io_upb] := operands_dim; operand_text[io_elems] := operands_dim;
   operand_text[io_fail] := operands_class; operand_text[io_lend_row] := operands_ab;
   PROC operands_callback = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING:   # (X215) the routine, its pending value #
-    join ((" %", w0 (a OF in), (b OF in /= 0 | " pending %" | ""), (b OF in /= 0 | w0 (b OF in) | "")));
+    join (((c OF in = -1 | " release" |: c OF in > 0 | " durable " + spell_named (t, symbols, c OF in) | ""), " %", w0 (a OF in), (b OF in /= 0 | " pending %" | ""), (b OF in /= 0 | w0 (b OF in) | "")));
   operand_text[io_callback] := operands_callback;
   PUB PROC dump_instr = (REF [] Instr instrs, REF [] INT extra, ModeTable t, REF [] STRING symbols, INT i) STRING:
     BEGIN Instr in = instrs[i]; INT op = op OF in;

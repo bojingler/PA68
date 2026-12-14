@@ -1,0 +1,9 @@
+COMMENT release callback given an address that is no trampoline at all (spec/foreign_interface.md 4.4, X215c): any bits may
+  reach it through FOREIGN, and it reads nothing at such an address: F-implementation, status 70 COMMENT
+BEGIN
+  PROC undurable = (FOREIGN f) VOID: NEST PA68 "release callback";
+  FOREIGN bogus; address OF bogus := 16r1000;
+  print (("before", newline));
+  undurable (bogus);
+  print (("not here", newline))
+END

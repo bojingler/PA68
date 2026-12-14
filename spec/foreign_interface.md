@@ -173,7 +173,14 @@ callback`. The two intrinsics are declared by the program, one routine text for 
 (`PROC durable = (Handler h) FOREIGN: NEST PA68 "callback"`), and are the two intrinsics a program may name (§6). A
 durable trampoline keeps its routine value and environment alive for the collector; where the routine's environ has
 ended when C calls it, the call fails with `F-scope` (the rule of event routines, D74); a call after `release callback`
-is the diagnostic of an ended trampoline.
+is the diagnostic of an ended trampoline, and a call that was on its way when the trampoline ended (C had called the
+pointer on another thread) runs the routine it called. `release callback` given a handle that is no durable trampoline that lives
+(released already, made by no `callback`, the trampoline of a call that C kept) fails with `F-implementation`. A
+durable trampoline may be called during any foreign call of the program, by any C function the handle reached; where
+a task calls it (a pure C function called in a deterministic body), its routine must be pure, and a routine that is not
+fails with `F-implementation` at that call (the front end cannot see through `FOREIGN`). `callback` may have a pending
+part, which is that of its parameter. The intrinsics are named by `NEST PA68`, a bold word with digits: a program that
+declares them is written in PA/68's own dialect, not under `--gnu`.
 
 A **name** that C gives a callback (a parameter `REF M`: a pointer) is a name of C's storage with the scope of the
 callback's call: kept beyond the callback it is `F-scope`. Reading a truth value through it that is neither 0 nor 1
@@ -621,13 +628,16 @@ thread (the user task, a constituent; inside a call marked `BLOCKING` made in pl
 for the callback), a worker (a pure routine of a task). The pending outcomes are held as §4.4 says on every engine, the
 program's failure and a stop included, also outside a session. The reference engine runs a callback as a nested run of
 the calling task; it exchanges the storage lent to the calls that are out with C at a callback's entry and exit, so
-that the routine reads a row that qsort sorts as qsort has it. Not yet (X215c, X215d): durable trampolines (`callback`,
-`release callback`); a callback that C calls on the helper thread of a constituent's call marked `BLOCKING`, or on a
-thread the runtime does not know (both end the process with a diagnostic until then); a constituent ended by a
+that the routine reads a row that qsort sorts as qsort has it. Durable trampolines (X215c): `callback` makes a record
+that lives until `release callback` ends it, with the witness of its routine's environ as an event routine has it
+(D74; asked at every call through it) and whether the routine is pure; `release callback` asks whether the handle is a
+stub of the runtime's pages (any bits may reach it) and its record a durable one that lives. Not yet (X215d): a callback
+that C calls on the helper thread of a constituent's call marked `BLOCKING`, or on a thread the runtime does not know
+(both end the process with a diagnostic until then); a constituent ended by a
 sibling's jump while it is inside a callback (`F-implementation` until then). In the reference engine a callback that
 halts at a `DOWN`, or starts a call that may wait beside other constituents, fails (`F-implementation`): the engine
 cannot leave the C function meanwhile. A callback costs a comparison of qsort 6.4 ns natively and 5.2 ns through C
 beyond the routine's own work (`tests/tools/cbcost-check.py`).
 
-**Not implemented yet** (the order of work is in the ROADMAP): durable trampolines and callbacks from other threads
+**Not implemented yet** (the order of work is in the ROADMAP): callbacks from other threads
 (above). Variadic C functions have no mapping at all (a hole's mode fixes the number of parameters).

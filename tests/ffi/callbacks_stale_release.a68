@@ -1,0 +1,24 @@
+COMMENT A release of a FOREIGN value whose durable trampoline was released already, after more than 1024 others have ended
+  (the length of the stubs' quarantine): the stub of a durable trampoline is given to no later one, so the stale value
+  names no other trampoline and its release is F-implementation (spec/foreign_interface.md 4.4), while the trampolines made
+  meanwhile live on (the second review of X215c and X215d, F11: its release ended a newer one).  Every turn releases one
+  trampoline and keeps one: were released stubs given out again, the kept one made when more than the quarantine's length
+  wait would have the stub of a, whatever that length, and the stale release would end it without a word COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+  PROC undurable = (FOREIGN f) VOID: NEST PA68 "release callback";
+  PROC (INT) INT call_kept = NEST C "ffitest_call_kept";
+  PROC (FOREIGN) VOID keep_foreign = NEST C "ffitest_keep";
+  PROC dummy = (INT k) INT: k;
+  PROC hundred = (INT k) INT: 100 * k;
+  FOREIGN a = durable (dummy);
+  undurable (a);
+  [1 : 1100] FOREIGN kept;
+  FOR i TO 1100 DO undurable (durable (dummy)); kept[i] := durable (hundred) OD;
+  keep_foreign (kept[1100]);
+  print (("the last kept gives ", whole (call_kept (3), 0), newline));
+  undurable (a);
+  print (("not here", newline))
+END

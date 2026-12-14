@@ -145,6 +145,9 @@ DEF
       it, not in itself), 0 for none ---- COMMENT
     INT bk_dpar = 1, bk_dpar_for = 2, bk_async = 3, bk_text = 4;
     [1 : nn] INT enclosing, body_kind, value_capture; [1 : nn] BOOL pure_text;
+    # (X215c, the second review's F10) the sources of operation declarations: an intrinsic callback there is E-FFI-15 #
+    [1 : nn] BOOL op_source; FOR q TO nn DO op_source[q] := FALSE OD;
+    FOR q TO nn DO IF kind OF nodes[q] = nk_op_decl THEN INT u = first OF nodes[q]; IF u > 0 THEN op_source[u] := TRUE FI FI OD;
     FOR q TO nn DO enclosing[q] := body_kind[q] := value_capture[q] := 0; pure_text[q] := FALSE OD;
     BOOL any_body := FALSE;   # whether the program has a deterministic body at all #
     [] Unit units = units OF p; [] BOOL env_unit = environment_units (units, nodes, symbols);   # the units of the standard environment #
@@ -1114,6 +1117,32 @@ DEF
               FI
             OD
       END;
+    COMMENT (X215c) NEST PA68 "callback" is the body of a routine text of one parameter, a routine that maps as a callback, that
+      yields FOREIGN (a structure of one BITS field: the C function pointer); NEST PA68 "release callback" the body of one of
+      one FOREIGN parameter that yields VOID.  The pending part of callback is that of its parameter (D120) COMMENT
+    PROC foreign_shaped = (INT r) BOOL:
+      IF kind (r) /= mk_struct THEN FALSE
+      ELSE INT c = canonical (t, r); (arity (t, c) = 1 | kind (child (t, c, 1)) = mk_bits AND size OF modes[canonical (t, child (t, c, 1))] = 0 | FALSE)
+      FI;
+    PROC durable_intrinsic = (INT n, INT m) Yield:
+      BEGIN STRING name = hole_text (n); BOOL make = name = "callback";
+            INT r = enclosing[n]; INT np = (r > 0 | (kind OF nodes[r] = nk_routine_text | aux OF nodes[r] | -1) | -1);
+            INT param := 0, body := 0;
+            IF np = 1 THEN INT c = first OF nodes[r]; param := mode_of_node[first OF nodes[c]]; body := next OF nodes[next OF nodes[c]] FI;
+            STRING shape = (make | "PROC (H h) FOREIGN: NEST PA68 ""callback"", H the mode of a routine C may call" | "PROC (FOREIGN f) VOID: NEST PA68 ""release callback""");
+            IF np /= 1 OR body /= n THEN
+              error (n, "E-FFI-15", "the intrinsic " + name + " is the body of a routine text of one parameter (" + shape + ")"); pending_refused (n); error_mode
+            ELIF op_source[r] THEN   # (the second review's F10) an operator is no routine of the program's that names the intrinsic #
+              error (n, "E-FFI-15", "the intrinsic " + name + " is the body of a routine text that an identity declaration declares (" + shape + "), not that of an operation declaration");
+              pending_refused (n); error_mode
+            ELIF (make | c_borrowed (t, param) /= 4 OR NOT foreign_shaped (m) | NOT foreign_shaped (param) OR kind (m) /= mk_void) THEN
+              error (n, "E-FFI-15", "the intrinsic " + name + " is the body of " + shape + ", not of a routine text of mode " + sp (intern_proc (t, param, m, FALSE)));
+              pending_refused (n); error_mode
+            ELIF (make | FALSE | pending_units (n) > 0) THEN
+              error (n, "E-FFI-16", "a pending part belongs to a hole onto a C function that is given routines, or to the intrinsic callback"); pending_refused (n); error_mode
+            ELSE IF make THEN pending_part (n, intern_proc (t, param, m, FALSE)) FI; m
+            FI
+      END;
     PROC apriori_hole = (INT n, INT s, INT m) Yield:
       IF m = 0 OR s < strong THEN error (n, "E-FFI-1", "a formal hole needs a strong position with a required mode"); error_mode
       ELSE INT ls = sym OF nodes[n]; STRING language = (ls > 0 | symbols[ls] | ""); INT marks = aux OF nodes[n];
@@ -1130,8 +1159,10 @@ DEF
            ELIF pending_units (n) > 0 AND NOT (language = "C" AND kind (m) = mk_proc AND NOT (UPB hole_text (n) >= 1 | hole_text (n)[1] = "&" | FALSE)) AND NOT (language = "PA68" AND hole_text (n) = "callback") THEN
              error (n, "E-FFI-16", "a pending part belongs to a hole onto a C function that is given routines, or to the intrinsic callback"); pending_refused (n); error_mode
            ELIF language = "PA68" THEN
-             # an intrinsic is the body of a routine of the standard environment and of nothing else #
-             IF in_environment (units, env_unit, n) THEN m
+             # an intrinsic is the body of a routine of the standard environment and of nothing else, but for the two of durable
+               callbacks, which a program declares for every signature it needs (X215c, D120: spec/foreign_interface.md 4.4, 6) #
+             IF hole_text (n) = "callback" OR hole_text (n) = "release callback" THEN durable_intrinsic (n, m)
+             ELIF in_environment (units, env_unit, n) THEN m
              ELIF interface_hole (n) THEN m   # (M3) a place of a module's object, in its declarations packet #
              ELSE error (n, "E-FFI-8", "NEST PA68 names an intrinsic of the standard environment, which no other unit may reach: a C function is NEST C"); error_mode
              FI

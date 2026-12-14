@@ -531,6 +531,18 @@ value; every callback entered while one waits yields its pending value at once. 
 cancellation points of its task (`cancellation_point`). The main thread inside a call marked `BLOCKING` made in place is
 parked; the boundary unparks it for the callback.
 
+A durable trampoline (X215c: the intrinsic `callback`, `io_callback` with the routine's mode in c and the mode `FOREIGN`)
+is a record of the same kind made by `pa_x_cb_durable`, which keeps beside the routine the witness of its environ as an
+event routine's (`pa_x_event_witness`, D74) and whether the routine is pure; `pa_x_cb_enter` asks both at every call
+through it and marks the boundary (`doom`: 1 the environ has ended, 2 an impure routine on a task), and the adapter
+then fails at once where the boundary is open (`pa_x_cb_doom`: `F-scope` or `F-implementation`, held as every failure
+in a callback). `release callback` (`io_callback` with c = -1) is `pa_x_cb_release`: the handle must be a stub of the
+runtime's pages (`pa_x_stub_owned`, a list of the pages under the stubs' lock) whose record is durable and its own.
+An ended record keeps its routine (`CB_ENDED`, `CB_RELEASED`; the collector marks it) until 1024 others of its thread have
+ended after it (`cb_retired`), the length of the stubs' quarantine: a call that read the record from its stub before the
+stub ended runs the routine it called, never another trampoline's, and a released durable one still has its environ
+asked.
+
 The reference interpreter makes a record of `rt/c/pa68ffi.c` (`ffi_cb`: the classes, sizes and alignments of the
 parameters and the result, as CABI classifies them) and a stub that leads to `pa_x_ffi_cb_entry`, which saves every
 argument register and the address of the stack's arguments; `pa_x_ffi_cb_dispatch` lays the parameters out in a block

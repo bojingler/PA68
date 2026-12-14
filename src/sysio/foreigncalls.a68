@@ -39,7 +39,7 @@ DEF
   { (X215) the interpreter's trampolines: a signature described as CABI classifies it, then a stub; the places in the block }
   PROC (TINT, TINT, TINT, TINT, TINT, TINT) TINT c_cb_new = NEST C "pa_x_ffi_cb_new", c_cb_param = NEST C "pa_x_ffi_cb_param";
   PROC (TINT, TINT) TINT c_cb_offset = NEST C "pa_x_ffi_cb_offset";
-  PROC (TINT) TINT c_cb_stub = NEST C "pa_x_ffi_cb_stub", c_cb_end = NEST C "pa_x_ffi_cb_end";
+  PROC (TINT) TINT c_cb_stub = NEST C "pa_x_ffi_cb_stub", c_cb_end = NEST C "pa_x_ffi_cb_end", c_cb_end_durable = NEST C "pa_x_ffi_cb_end_durable";
   PROC (TINT) TINT c_wrong_task = NEST C "pa_x_ffi_wrong_task";   { (the first review's F4) the process ends with the compiled engines' diagnostic }
   PROC (TINT, TINT) TREAL c_get_real = NEST C "pa_x_ffi_get_real";
   PROC (TREAL, TINT) TREAL c_nan_as = NEST C "pa_x_ffi_nan_as";
@@ -162,6 +162,7 @@ DEF
   PUB PROC foreign_cb_stub = (TINT handle) TINT: c_cb_stub (handle);
   PUB PROC foreign_cb_offset = (TINT handle, INT k) INT: SHORTEN long_of_tint (c_cb_offset (handle, tint_of (LENG k)));
   PUB PROC foreign_cb_end = (TINT handle) VOID: VOID (c_cb_end (handle));
+  PUB PROC foreign_cb_end_durable = (TINT handle) VOID: VOID (c_cb_end_durable (handle));   { (the second review's F11) its stub for good }
   PUB PROC foreign_wrong_task = VOID: VOID (c_wrong_task (tint_zero));
 
   { the libraries of link pragmats (spec/foreign_interface.md 7): the file loaded into the process, by its path or, for a

@@ -2672,7 +2672,7 @@ static int cb_hold_outer(int kind, void *jb, void *frame, int label, pa_failure 
    is parked: the boundary unparks it and leave parks it again.  A helper thread that runs a constituent's call marked
    BLOCKING, and a thread the runtime does not know, come with X215d; until then such a callback ends the process with a
    diagnostic, as a call through an ended stub does (spec 5.5). */
-enum { CB_FREE = 0, CB_CALL = 1, CB_DURABLE = 2 };
+enum { CB_FREE = 0, CB_CALL = 1, CB_DURABLE = 2, CB_ENDED = 3, CB_RELEASED = 4 };   /* (the last two: ended, kept a while: pa_x_cb_end) */
 #define CB_CHUNK 256
 typedef struct cb_chunk { struct cb_chunk *next; pa_cb_record recs[CB_CHUNK]; } cb_chunk;
 static pthread_mutex_t cb_mu = PTHREAD_MUTEX_INITIALIZER;
@@ -2695,8 +2695,10 @@ static void cb_mark(void) {   /* (under a stopped world) the routines of the tra
 }
 static void cb_no_stub(void) __attribute__((noreturn));
 static void cb_no_stub(void) {
-  static const char text[] = "pa68: error F-implementation: the system gives no executable page for the trampoline of a callback\n";
-  pa68_sys_exit_now(70, (const uint8_t *)text, sizeof text - 1);
+  /* (the second review's F11) a durable trampoline's stub is never given out again: a program that makes them without end
+     meets the system's limit here, and ends as at any resource that runs out (status 71) */
+  static const char text[] = "pa68: error F-resource-exhaustion: the system gives no more executable pages for the trampolines of callbacks\n";
+  pa68_sys_exit_now(71, (const uint8_t *)text, sizeof text - 1);
 }
 /* a trampoline for the call that follows (io_callback): the routine, the adapter of its signature (or through the bridge), the
    pending value as C has it (D120; size bytes, at most sixteen: a scalar's) */
@@ -2710,13 +2712,27 @@ void *pa_x_cb_for_call(const pa_proc *routine, void *adapter, int32_t bridged, c
   if (!r->stub) cb_no_stub();
   return r->stub;
 }
-/* behind the call's return: the stub ends (a later call through it is the diagnostic of rt/c/pa68ffi.c), the record goes back */
+/* behind the call's return, or at release callback: the stub ends (a later call through it is the diagnostic of rt/c/pa68ffi.c).
+   The record keeps its routine (the collector marks it) until CB_RETIRED others of this thread have ended after it, the
+   length of the stubs' quarantine: a call that read the record from its stub before the stub ended (a task's pure C
+   function calling a durable trampoline that the program releases meanwhile) runs the routine it called, never another
+   trampoline's.  Then it goes back */
+#define CB_RETIRED 1024
+static __thread pa_cb_record **cb_retired = NULL; static __thread int64_t cb_retired_head = 0, cb_retired_count = 0;
+extern void pa_x_stub_retire(void *stub);
 void pa_x_cb_end(void *stub) {
   pa_cb_record *r = (pa_cb_record *)pa_x_stub_record(stub);
-  pa_x_stub_end(stub);
+  int32_t st = r ? __atomic_load_n(&r->state, __ATOMIC_ACQUIRE) : CB_FREE;
+  if (st == CB_DURABLE) pa_x_stub_retire(stub); else pa_x_stub_end(stub);   /* (the second review's F11) a durable one's stub for good */
   if (!r) return;
-  __atomic_store_n(&r->state, CB_FREE, __ATOMIC_RELEASE); memset(&r->routine, 0, sizeof r->routine); r->stub = NULL;
-  r->next = cb_free_list; cb_free_list = r;
+  __atomic_store_n(&r->state, st == CB_DURABLE ? CB_RELEASED : CB_ENDED, __ATOMIC_RELEASE); r->stub = NULL;
+  if (!cb_retired && !(cb_retired = malloc((CB_RETIRED + 1) * sizeof *cb_retired))) return;   /* (the record is lost, never taken again: never a wrong reuse) */
+  cb_retired[(cb_retired_head + cb_retired_count) % (CB_RETIRED + 1)] = r; cb_retired_count++;
+  if (cb_retired_count > CB_RETIRED) {
+    pa_cb_record *o = cb_retired[cb_retired_head]; cb_retired_head = (cb_retired_head + 1) % (CB_RETIRED + 1); cb_retired_count--;
+    __atomic_store_n(&o->state, CB_FREE, __ATOMIC_RELEASE); memset(&o->routine, 0, sizeof o->routine);
+    o->next = cb_free_list; cb_free_list = o;
+  }
 }
 static __attribute__((noreturn)) void cb_unknown_thread(int helper) {
   static const char a[] = "pa68: error F-implementation: a C function called a callback on the helper thread of a call marked BLOCKING (not yet: X215d)\n";
@@ -2731,7 +2747,7 @@ static pa_helper *helper_here(void);
 extern int64_t pa_x_ffi_wrong_task(int64_t unused) __attribute__((noreturn));   /* (rt/c/pa68ffi.c: the reference engine says it too) */
 static __attribute__((noreturn)) void cb_wrong_task(void) { pa_x_ffi_wrong_task(0); }
 int32_t pa_x_cb_enter(pa_cb_record *rec, pa_cb_bound *b) {
-  b->pushed = 0; b->unparked = 0;
+  b->pushed = 0; b->unparked = 0; b->doom = 0; b->rec = rec;
   if (!on_main_thread && pa_worker == 0 && !pa_device_thread) cb_unknown_thread(helper_here() != NULL);
   if (__atomic_load_n(&rec->state, __ATOMIC_ACQUIRE) == CB_CALL
       && (rec->owner_task != (void *)pa_cur_task || rec->owner_worker != (on_main_thread ? -1 : pa_worker) || rec->owner_fiber != (on_main_thread ? (void *)cur_fiber : NULL)))
@@ -2743,7 +2759,38 @@ int32_t pa_x_cb_enter(pa_cb_record *rec, pa_cb_bound *b) {
   cb_bound = b; b->pushed = 1;
   if (on_main_thread) cur_fiber->cb_bound = b;   /* (the first review's F2) the fiber's record is right at every moment, not only behind a switch */
   if (pa_cur_task) __atomic_fetch_or(&pa_cur_task->flags, PA_TASK_INCALL, __ATOMIC_RELEASE);   /* (F5) stops says no while the call is out */
+  int32_t st = __atomic_load_n(&rec->state, __ATOMIC_ACQUIRE);
+  if (st == CB_DURABLE || st == CB_RELEASED) {   /* (X215c) a durable trampoline (one released while this call was on its way): its routine's environ, and who calls */
+    if (!pa_x_event_lives(rec->routine, rec->wbase, rec->wstore)) b->doom = 1;
+    else if (!rec->pure && pa_cur_task) b->doom = 2;   /* a task runs pure routines only (a pure C function called it back) */
+  }
   return 0;
+}
+/* (X215c) a durable trampoline (callback, NEST PA68): a record that lives until release callback ends it, with the witness of
+   its routine's environ (D74's rule: a call after the environ has ended is F-scope at the call) */
+void *pa_x_cb_durable(const pa_proc *routine, void *adapter, int32_t flags, const void *pending, int64_t size, int64_t node) {
+  pa_cb_record *r = cb_take();
+  r->routine = *routine; r->adapter = adapter; memset(r->pending, 0, sizeof r->pending);
+  if (pending && size > 0) memcpy(r->pending, pending, (size_t)(size < (int64_t)sizeof r->pending ? size : (int64_t)sizeof r->pending));
+  r->wbase = pa_x_event_witness(*routine, 0); r->wstore = pa_x_event_witness(*routine, 1); r->node = node; r->pure = (flags & 4) != 0;
+  __atomic_store_n(&r->state, CB_DURABLE, __ATOMIC_RELEASE);
+  r->stub = pa_x_stub_take(r, (flags & 1) ? (void *)pa_cb_bridge : adapter);
+  if (!r->stub) cb_no_stub();
+  return r->stub;
+}
+extern int32_t pa_x_stub_owned(const void *p);
+void pa_x_cb_release(uint64_t stub, int64_t node) {
+  pa_cb_record *r = pa_x_stub_owned((const void *)(uintptr_t)stub) ? (pa_cb_record *)pa_x_stub_record((void *)(uintptr_t)stub) : NULL;
+  if (!r || __atomic_load_n(&r->state, __ATOMIC_ACQUIRE) != CB_DURABLE || r->stub != (void *)(uintptr_t)stub)
+    pa_fail("implementation", node, "release callback is given no durable callback that lives (released already, made by no callback, or the trampoline of a call)");
+  pa_x_cb_end((void *)(uintptr_t)stub);
+}
+/* the callback fails where its boundary is open: the failure waits for the return of the C call (D120) */
+void pa_x_cb_doom(pa_cb_bound *b) {
+  pa_cb_record *r = b->rec;
+  if (b->doom == 1) pa_fail("scope", r ? r->node : 0, "a durable callback is called after the environ of its routine has ended");
+  pa_fail("implementation", r ? r->node : 0, "a durable callback whose routine is not pure is called back inside a task");
+  __builtin_unreachable();
 }
 void pa_x_cb_leave(pa_cb_bound *b) {
   if (b->pushed) {

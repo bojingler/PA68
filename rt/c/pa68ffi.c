@@ -641,8 +641,15 @@ int64_t pa_x_ffi_wrong_task(int64_t unused) {
   if (write(2, text, sizeof text - 1) < 0) { }
   _exit(70);
 }
+static unsigned char **stub_pages = NULL; static int64_t stub_npages = 0, stub_pages_cap = 0;   /* every page of stubs (under stub_mu) */
 static unsigned char *stub_new(void) {   /* under stub_mu */
   if (stub_fresh_left == 0) {
+    if (stub_npages == stub_pages_cap) {
+      int64_t cap = stub_pages_cap ? 2 * stub_pages_cap : 64;
+      unsigned char **pages = realloc(stub_pages, (size_t)cap * sizeof *pages);
+      if (!pages) return NULL;
+      stub_pages = pages; stub_pages_cap = cap;
+    }
     unsigned char *m = mmap(NULL, 2 * STUB_PAGE, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
     if (m == MAP_FAILED) return NULL;
     for (int k = 0; k < STUBS_A_PAGE; k++) {
@@ -653,7 +660,7 @@ static unsigned char *stub_new(void) {   /* under stub_mu */
       for (int q = 11; q < STUB_SIZE; q++) st[q] = 0xcc;
     }
     if (mprotect(m, STUB_PAGE, PROT_READ | PROT_EXEC) != 0) { munmap(m, 2 * STUB_PAGE); return NULL; }
-    stub_fresh = m; stub_fresh_left = STUBS_A_PAGE;
+    stub_fresh = m; stub_fresh_left = STUBS_A_PAGE; stub_pages[stub_npages++] = m;
   }
   unsigned char *st = stub_fresh + (STUBS_A_PAGE - stub_fresh_left) * STUB_SIZE;
   stub_fresh_left--;
@@ -670,6 +677,15 @@ void *pa_x_stub_take_in(void *record, void *entry, int ring) {
 }
 void *pa_x_stub_take(void *record, void *entry) { return pa_x_stub_take_in(record, entry, 0); }
 void *pa_x_stub_record(void *stub) { return ((stub_slot *)((unsigned char *)stub + STUB_PAGE))->record; }
+/* (X215c) whether p is a stub of these pages (release callback is given any bits a program has) */
+int32_t pa_x_stub_owned(const void *p) {
+  uintptr_t a = (uintptr_t)p; int32_t found = 0;
+  if (a % STUB_SIZE != 0) return 0;
+  pthread_mutex_lock(&stub_mu);
+  for (int64_t k = 0; k < stub_npages && !found; k++) found = a >= (uintptr_t)stub_pages[k] && a < (uintptr_t)stub_pages[k] + STUB_PAGE;
+  pthread_mutex_unlock(&stub_mu);
+  return found;
+}
 /* the stub ends: a call through it is the diagnostic; it waits behind the stubs this thread ended before */
 void pa_x_stub_end_in(void *stub, int r) {
   stub_slot *slot = (stub_slot *)((unsigned char *)stub + STUB_PAGE);
@@ -684,6 +700,14 @@ void pa_x_stub_end_in(void *stub, int r) {
   stub_ring[r][(stub_head[r] + stub_count[r]) % stub_cap[r]] = stub; stub_count[r]++;
 }
 void pa_x_stub_end(void *stub) { pa_x_stub_end_in(stub, 0); }
+/* (the second review's F11) the stub of a durable trampoline ends for good: no later trampoline has it.  A FOREIGN value is
+   the address alone (spec 4.3: the pointer C calls), with no bits free for a generation that C would not see, so a value
+   the program still holds after its release names this stub and nothing later: a call through it is the diagnostic, a
+   release of it F-implementation.  Sixteen bytes of a page of stubs a durable trampoline, for the life of the process */
+void pa_x_stub_retire(void *stub) {
+  stub_slot *slot = (stub_slot *)((unsigned char *)stub + STUB_PAGE);
+  __atomic_store_n(&slot->entry, (void *)pa_x_stub_expired, __ATOMIC_RELEASE);
+}
 
 /* (X215) The reference interpreter's trampolines (spec/foreign_interface.md 4.4; op_callback in src/engine/interp.a68).  The
    interpreter describes a routine's signature as the convention classifies it (CABI): for every parameter the classes of its
@@ -732,6 +756,12 @@ int64_t pa_x_ffi_cb_stub(int64_t handle) {
 int64_t pa_x_ffi_cb_end(int64_t handle) {
   ffi_cb *cb = (ffi_cb *)(intptr_t)handle;
   if (cb->stub) pa_x_stub_end_in(cb->stub, 1);
+  free(cb);
+  return 0;
+}
+int64_t pa_x_ffi_cb_end_durable(int64_t handle) {   /* (the second review's F11) a durable one's stub ends for good */
+  ffi_cb *cb = (ffi_cb *)(intptr_t)handle;
+  if (cb->stub) pa_x_stub_retire(cb->stub);
   free(cb);
   return 0;
 }

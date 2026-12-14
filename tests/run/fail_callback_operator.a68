@@ -1,0 +1,11 @@
+COMMENT The intrinsics of durable callbacks as the routine texts of operation declarations (spec/foreign_interface.md 4.4,
+  10; the second review of X215c and X215d, F10): an operator is no routine of the program's that names the intrinsic,
+  and the shape is refused at compile time (E-FFI-15), whether written with or without a plan COMMENT
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  OP DUR = (Handler h) FOREIGN: NEST PA68 "callback";
+  OP UNDUR = (FOREIGN f) VOID: NEST PA68 "release callback";
+  OP (Handler) FOREIGN PLANNED = (Handler h) FOREIGN: NEST PA68 "callback";
+  PROC fine = (Handler h) FOREIGN: NEST PA68 "callback";
+  SKIP
+END

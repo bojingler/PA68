@@ -17,6 +17,7 @@
 #include <unistd.h>
 extern void *pa_x_stub_take(void *record, void *entry);
 extern void pa_x_stub_end(void *stub);
+extern int32_t pa_x_stub_owned(const void *p);
 extern void *pa_x_stub_record(void *stub);
 extern int64_t pa_x_ffi_cb_new(int64_t id, int64_t n, int64_t rc1, int64_t rc2, int64_t rsize, int64_t ralign);
 extern int64_t pa_x_ffi_cb_param(int64_t handle, int64_t k, int64_t c1, int64_t c2, int64_t size, int64_t align);
@@ -102,6 +103,15 @@ int main(void) {
   int st = 0; waitpid(pid, &st, 0);
   expect(WIFEXITED(st) && WEXITSTATUS(st) == 70, "an ended stub ends the process with status 70");
   expect(strstr(msg, "after the call it was given to had returned") != NULL, "an ended stub says so");
+  /* (X215c) release callback asks whether bits a program gives it are a stub of these pages: every stub taken is, a byte
+     beside one, its slot, the page of the slots, an address of the program's data, a function and null are not */
+  int owned_ok = 1;
+  for (int k = 0; k < 3000; k++) owned_ok &= pa_x_stub_owned(stubs[k]) == 1;
+  for (int k = 0; k < 1600; k++) owned_ok &= pa_x_stub_owned(again[k]) == 1;
+  owned_ok &= pa_x_stub_owned((char *)stubs[7] + 1) == 0 && pa_x_stub_owned((char *)stubs[7] + 4096) == 0;
+  owned_ok &= pa_x_stub_owned(&records[0]) == 0 && pa_x_stub_owned(NULL) == 0 && pa_x_stub_owned((void *)main) == 0;
+  uintptr_t page = (uintptr_t)stubs[0] & ~(uintptr_t)4095; owned_ok &= pa_x_stub_owned((void *)(page + 4096)) == 0;   /* (the page of its slots) */
+  expect(owned_ok, "the stubs of these pages are told from any other address");
   /* 4 */
   handle_of[1] = pa_x_ffi_cb_new(1, 20, INTEGER, NONE, 8, 8);
   for (int k = 1; k <= 7; k++) pa_x_ffi_cb_param(handle_of[1], k, INTEGER, NONE, 8, 8);

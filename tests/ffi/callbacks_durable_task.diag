@@ -1,0 +1,1 @@
+callbacks_durable_task.a68:10:23: error F-implementation: a durable callback whose routine is not pure is called back inside a task in task main/DPAR FOR@callbacks_durable_task.a68:12:19[1]

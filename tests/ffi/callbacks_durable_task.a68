@@ -1,0 +1,14 @@
+COMMENT A durable callback whose routine is not pure, called back by a pure C function inside a task (spec/foreign_interface.md
+  4.4, 5.2, X215c): a task runs pure routines only, and the front end cannot see it through FOREIGN: F-implementation
+  at the call, which waits for the C call's return COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+  PURE PROC (FOREIGN, INT) INT papply = NEST PURE C "ffitest_apply";
+  INT seen := 0;
+  FOREIGN h = durable ((INT x) INT: BEGIN seen +:= 1; x END);
+  print ((whole (papply (h, 7), 0), newline));
+  [] INT t = DPAR FOR i TO 3 DO papply (h, i) OD;
+  print (("not here", newline))
+END

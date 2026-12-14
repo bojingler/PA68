@@ -1,0 +1,9 @@
+fail_callback_durable.a68:8:32: error E-FFI-15: the intrinsic callback is the body of PROC (H h) FOREIGN: NEST PA68 "callback", H the mode of a routine C may call, not of a routine text of mode PROC (INT) STRUCT (BITS address)
+fail_callback_durable.a68:9:32: error E-FFI-15: the intrinsic callback is the body of PROC (H h) FOREIGN: NEST PA68 "callback", H the mode of a routine C may call, not of a routine text of mode PROC (PROC (INT) INT) INT
+fail_callback_durable.a68:10:43: error E-FFI-15: the intrinsic callback is the body of a routine text of one parameter (PROC (H h) FOREIGN: NEST PA68 "callback", H the mode of a routine C may call)
+fail_callback_durable.a68:11:32: error E-FFI-15: the intrinsic release callback is the body of PROC (FOREIGN f) VOID: NEST PA68 "release callback", not of a routine text of mode PROC (STRUCT (BITS address)) INT
+fail_callback_durable.a68:12:33: error E-FFI-16: a pending part belongs to a hole onto a C function that is given routines, or to the intrinsic callback
+fail_callback_durable.a68:13:18: error E-FFI-15: the intrinsic callback is the body of a routine text of one parameter (PROC (H h) FOREIGN: NEST PA68 "callback", H the mode of a routine C may call)
+fail_callback_durable.a68:14:69: error E-FFI-16: a pending part has a value for each routine parameter of the C function, and no more
+fail_callback_durable.a68:16:28: error E-FFI-8: NEST PA68 names an intrinsic of the standard environment, which no other unit may reach: a C function is NEST C
+fail_callback_durable.a68:15:53: error E-EFF-4: the intrinsic callback inside a pure routine text: a durable callback is no deterministic routine

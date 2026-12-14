@@ -1,0 +1,11 @@
+COMMENT release callback given the trampoline of a call while the call is out (spec/foreign_interface.md 4.4, X215c): a C
+  function gives the routine its own pointer, which is no durable trampoline: F-implementation, which waits for the
+  call's return as every failure in a callback (D120), status 70 COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC undurable = (FOREIGN f) VOID: NEST PA68 "release callback";
+  PROC (PROC (INT) INT) INT call_self = NEST C "ffitest_call_self";
+  print (("before", newline));
+  print ((whole (call_self ((INT p) INT: BEGIN FOREIGN me; address OF me := BIN p; undurable (me); 1 END), 0), newline));
+  print (("not here", newline))
+END

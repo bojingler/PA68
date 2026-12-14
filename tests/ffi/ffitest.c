@@ -858,6 +858,8 @@ int64_t ffitest_result_pads(void *f, void *g) {
   }
   return (bad_p * 100 + bad_q) * 1000 + sum;
 }
+/* (X215c) a function that gives a routine its own pointer: release callback given the trampoline of a call */
+int64_t ffitest_call_self(int64_t (*f)(int64_t)) { return f((int64_t)(intptr_t)f); }
 
 /* (X215, the first review of X215a and X215b, build/validation/x215/review/REPORT.md) the functions of its tests: a C function
    that keeps values in the callee-saved registers across its calls of a routine, as a C compiler does at -O2 (F1); two
