@@ -1,0 +1,9 @@
+COMMENT fail_not_mended_format - a format-end routine that yields TRUE and changes nothing of the file (X213, D118): the
+  format is still exhausted and nothing has changed, and the program fails with F-event-not-mended (the Report's get
+  next picture calls undefined there, RR 10.3.5.b; PA/68 called it "the format is exhausted") COMMENT
+BEGIN
+  FILE f := stand_out;
+  on_format_end (f, (REF FILE g) BOOL: TRUE);
+  putf (f, ($ d l $, 1, 2));
+  print (("not reached", new_line))
+END

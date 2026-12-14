@@ -1,0 +1,43 @@
+COMMENT event_paths - (the review of X213) every way characters reach or leave a file is a change of the file (D118):
+  a routine that writes through it and comes back to where it was has changed the file, and it is asked again as the
+  Report has it (the Report loops: each case leaves its loop by a jump at its fourth call).  (a) putf, through a picture
+  that a flush took ahead and through the format after it; (b) a blank written by space over the last character of a
+  line of a stream; (c) a value under a picture that writes no character: a format that ends behind every value,
+  restarted by its routine, goes on with the next value; (d) the same on input, a value read that takes no character
+  COMMENT
+BEGIN
+  # (a) #
+  BEGIN
+    [1 : 2] [1 : 4] CHAR page; FOR l TO 2 DO FOR c TO 4 DO page[l][c] := "." OD OD;
+    FILE f; associate (f, page); INT calls := 0;
+    putf (f, $ "X" d $);
+    on_line_end (f, (REF FILE g) BOOL: IF (calls +:= 1) > 3 THEN GOTO a_done ELSE backspace (g); backspace (g); putf (g, 5); TRUE FI);
+    put (f, "abcdef");
+  a_done:
+    print (("(a) ", page[1], " ", whole (calls, 0), " calls", new_line))
+  END;
+  # (b) #
+  BEGIN
+    STRING tmp = getenv ("TMPDIR"); STRING name = (tmp = "" | "/tmp" | tmp) + "/pa68-event-paths.txt";
+    FILE f; VOID (establish (f, name, stand_out_channel, 1, 3, 4)); INT calls := 0;
+    on_line_end (f, (REF FILE g) BOOL: IF (calls +:= 1) > 3 THEN GOTO b_done ELSE backspace (g); space (g); TRUE FI);
+    put (f, "abcdef");
+  b_done:
+    close (f);
+    print (("(b) ", whole (calls, 0), " calls", new_line))
+  END;
+  # (c) #
+  BEGIN
+    STRING t; FILE f; associate (f, t); INT ends := 0;
+    on_format_end (f, (REF FILE g) BOOL: (ends +:= 1; FALSE));
+    putf (f, ($ g $, "", "", ""));
+    print (("(c) [", t, "] ", whole (ends, 0), " ends", new_line))
+  END;
+  # (d) #
+  BEGIN
+    STRING u := REPR 10 + "x"; FILE h; associate (h, u); INT ends := 0;
+    on_format_end (h, (REF FILE g) BOOL: (ends +:= 1; FALSE));
+    STRING s1, s2, s3; getf (h, ($ g $, s1, s2, s3));
+    print (("(d) [", s1, s2, s3, "] ", whole (ends, 0), " ends", new_line))
+  END
+END

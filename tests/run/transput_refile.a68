@@ -2,7 +2,8 @@ COMMENT transput_refile - a routine of the program gives the file another book i
   Report's routines reach the file through f at every step (RR 10.3.3.1.a, 10.3.1.6), so what is written behind such a
   routine goes to the book f holds since, and what decides where it goes (the character number, whether the line or
   the page or the text has ended) is read there: (a) a routine of the list; (b) the end of a line while an integer
-  waits for room (no blank at the head of the new book's line); (c) the end of a page in newline; (d) the physical
+  waits for room (no blank at the head of the new book's line; a number wider than the line is undefined before that,
+  RR 10.3.3.1.a, spread 084); (c) the end of a page in newline; (d) the physical
   end of the text; (e) the end of a line in the middle of a string.  Each event routine is called once.  And (f): put
   sets the write mood on the new book, as the Report does for every item, so what is written behind a routine that
   associated a string holding text is what a put of its own writes (it was lost: the book was never in write mood
@@ -25,7 +26,7 @@ BEGIN
   put (fa, ("first", (REF FILE g) VOID: BEGIN close (g); associate (g, two) END, "second", 7, new_line));
   close (fa);
   print (("(a) one: ", one, new_line, "(a) two: ", two));
-  [1 : 1] [1 : 1] [1 : 6] CHAR small; [1 : 1] [1 : 1] [1 : 24] CHAR large; dots (small); dots (large);
+  [1 : 1] [1 : 1] [1 : 21] CHAR small; [1 : 1] [1 : 1] [1 : 24] CHAR large; dots (small); dots (large);   # (X213: the number fits a line of either, RR 10.3.3.1.a) #
   FILE fb;
   associate (fb, small);
   on_line_end (fb, (REF FILE g) BOOL: BEGIN calls +:= 1; associate (g, large); TRUE END);

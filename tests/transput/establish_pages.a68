@@ -24,13 +24,13 @@ BEGIN
   put (d, ("first", new_line, "second", new_line, "THIRD"));
   close (d);
   print (("the end of the book ", whole (ends, 0), " times", new_line));
-  # under a format, a line-end routine that yields TRUE and leaves the position on its line gives up there, and the
-    character goes behind the end of the line (once in a call of check pos, as PA/68 did before X150; the Report would
-    ask it again, for ever where it never mends): a routine that says it mended on its odd calls and mends on its even
-    ones breaks a line after its seventh character #
+  # under a format, a line-end routine that yields TRUE having changed the file without mending the end of the line (it
+    gives the file another terminator, on its odd calls, one other than it has) is asked again, as the Report's check
+    pos has it, and mends on its even calls (X213, D118: until X213 a routine that left the position on its line was
+    given up there, and the character went behind the end of the line) #
   INT calls := 0;
   FILE g; establish (g, dir + "/pa68-pages-format.txt", stand_out_channel, 0, 0, 6);
-  on_line_end (g, (REF FILE f) BOOL: (calls +:= 1; (ODD calls | SKIP | newline (f)); TRUE));
+  on_line_end (g, (REF FILE f) BOOL: (calls +:= 1; (ODD calls | make_term (f, (calls MOD 4 = 1 | ";" | ",")) | newline (f)); TRUE));
   putf (g, ($ "abcdefghijklmnop" $));
   close (g);
   print (("the end of a line ", whole (calls, 0), " times", new_line));

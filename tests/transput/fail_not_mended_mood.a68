@@ -1,0 +1,9 @@
+COMMENT fail_not_mended_mood - (the review of X213, D118) a line-end routine that only turns the file to read mood (a
+  get of nothing) and yields TRUE: the Report sets the mood again before it asks the line again, where nothing of the
+  file has changed COMMENT
+BEGIN
+  [1 : 2] [1 : 4] CHAR page; FILE f; associate (f, page);
+  on_line_end (f, (REF FILE g) BOOL: (print (("called", new_line)); [1 : 0] CHAR none; get (g, none); TRUE));
+  put (f, "abcdef");
+  print (("not reached", new_line))
+END

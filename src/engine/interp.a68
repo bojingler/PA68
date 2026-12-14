@@ -2288,7 +2288,7 @@ DEF
     hole_grp1 ("primal name", 161);
     hole_grp1 ("primal routine", 162);
     hole_grp (("format text", "format ints", "format formats"), 163);
-    hole_grp (("transput error", "scope error"), 164);
+    hole_grp (("transput error", "scope error", "event not mended"), 164);
     hole_grp1 ("fgetc", 165);
     hole_grp (("gets", "getchar"), 166);
     hole_grp1 ("perror", 167);
@@ -2305,7 +2305,7 @@ DEF
     hole_grp1 ("text to real", 178);
     hole_grp (("blocking begin", "blocking end"), 179);
     hole_grp1 ("platform item", 180);
-    hole_grp (("event base", "event storage", "event alive"), 181);
+    hole_grp (("event base", "event storage", "event alive", "same routine"), 181);
     hole_grp1 ("fflush", 182);
     hole_grp (("vec sum real", "vec sum int", "vec real rows", "vec real scalar", "vec real monadic", "vec int rows", "vec int scalar", "vec int monadic", "vec widen", "vec real to int", "vec find char", "vec find last char", "vec count char", "vec offer real", "vec offer int", "vec offer widen", "vec offer entier"), 183);
     hole_grp1 ("vec ready", 184);
@@ -3051,7 +3051,7 @@ DEF
         FI
       END;
     PROC hole_transput_error = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
-      BEGIN fail (task, (variant = 2 | "scope" | "transput"), node, string_of (a1)); set := FALSE END;   # (X123: scope error) #
+      BEGIN fail (task, (variant = 3 | "event not mended" |: variant = 2 | "scope" | "transput"), node, string_of (a1)); set := FALSE END;   # (X123: scope error; X213: event not mended) #
     PROC hole_fgetc = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN
         INT k = file_of (a1);
@@ -3125,7 +3125,9 @@ DEF
     PROC hole_event_base = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       CASE a1 IN
         (REF Closure cl):
-          IF variant = 3 THEN   # event alive, for the routine the file keeps (its scope is primal there): the witness decides #
+          IF variant = 4 THEN   # (the review of X213) same routine: the same text over the same frame (a primal copy has another scope) #
+            r := CASE a2 IN (REF Closure other): (REF Frame e1 = env OF cl, e2 = env OF other; routine OF cl = routine OF other AND (e1 IS e2)) OUT FALSE ESAC
+          ELIF variant = 3 THEN   # event alive, for the routine the file keeps (its scope is primal there): the witness decides #
             LONG INT base = int_of (a2), storage = int_of (args[3]);
             IF base = LENG 0 AND storage = LENG 0 THEN r := TRUE
             ELIF env OF cl IS REF Frame (NIL) THEN r := FALSE
@@ -3141,7 +3143,7 @@ DEF
                FOR k TO nenvs OF a WHILE (envs OF a)[k] <= scope OF cl DO storage := (envs OF a)[k] OD;
                r := (base = 0 AND storage = 0 | LENG 0 |: variant = 1 | LENG base | LENG storage)
           FI
-      OUT r := (variant = 3 | Value (TRUE) | Value (LENG 0))
+      OUT r := (variant = 3 | Value (TRUE) |: variant = 4 | Value (FALSE) | Value (LENG 0))
       ESAC;
     PROC hole_text_to_real = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN

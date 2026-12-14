@@ -1,0 +1,17 @@
+COMMENT event_view - (the review of X213) a routine that gives the file another routine or another terminator has
+  changed it: it is asked again, and the routine it gave mends; a routine of the same frame is another routine (a)
+  COMMENT
+BEGIN
+  [1 : 2] [1 : 4] CHAR page; FOR l TO 2 DO FOR c TO 4 DO page[l][c] := "." OD OD;
+  FILE f; associate (f, page); INT calls := 0;
+  PROC second = (REF FILE g) BOOL: (calls +:= 1; new_line (g); TRUE);
+  PROC first = (REF FILE g) BOOL: (calls +:= 1; on_line_end (g, second); TRUE);
+  on_line_end (f, first);
+  put (f, "abcdef");
+  print (("(a) ", page[1], " ", page[2], " ", whole (calls, 0), " calls", new_line));
+  [1 : 2] [1 : 4] CHAR other; FOR l TO 2 DO FOR c TO 4 DO other[l][c] := "." OD OD;
+  FILE h; associate (h, other); INT hcalls := 0;
+  on_line_end (h, (REF FILE g) BOOL: (hcalls +:= 1; (hcalls = 1 | make_term (g, ";") | new_line (g)); TRUE));
+  put (h, "abcdef");
+  print (("(b) ", other[1], " ", other[2], " ", whole (hcalls, 0), " calls", new_line))
+END

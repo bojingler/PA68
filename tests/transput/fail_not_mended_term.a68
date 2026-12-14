@@ -1,0 +1,9 @@
+COMMENT fail_not_mended_term - (the review of X213, D118) a line-end routine that makes the terminator the file has and
+  yields TRUE: the file is given a new view that holds what the old one held, so nothing of it has changed COMMENT
+BEGIN
+  [1 : 2] [1 : 4] CHAR page; FILE f; associate (f, page);
+  make_term (f, ",");
+  on_line_end (f, (REF FILE g) BOOL: (print (("called", new_line)); make_term (g, ","); TRUE));
+  put (f, "abcdef");
+  print (("not reached", new_line))
+END

@@ -127,14 +127,11 @@ reading stops at the content, writing may fill the room (`maxc`). `check pos` is
 physical end of a writer and the end of the page, with `newpage` where the page-end routine yields
 false; then the line-end routine, again while it yields true and the line has still ended; no
 default newline (the Report's `next pos` is what formatless transput uses to move on). A routine
-that yields true and leaves the position where it was, on its line or its page, gives up there and
-the transput goes on, once in a call of `check pos`, as PA/68 did before X150: the Report asks it
-for ever, and X150's first form asked it a hundred times for every character (its review: nine
-million calls where ninety thousand were made). One that takes the position to another line or
-page that has ended is asked again. At the physical end such a routine is as none: when the guard
-of a hundred calls runs out with the end still there, the transput fails as without a routine,
-since writing never extends the book (`tests/transput/fail_pages_true.a68`,
-`event_true_once.a68`). The default line-end routine is not called: it yields false and changes
+that yields true is asked again while the line or the page has still ended, as the Report has it,
+and one that yields true and changes nothing of the file fails (decision D118, X213: "An event
+routine that changes nothing", below); until X213 such a routine was given up, once in a call of
+`check pos` and after a hundred calls elsewhere, and the transput went on (at the physical end it
+failed as without a routine). The default line-end routine is not called: it yields false and changes
 nothing, and the tests before it have asked what a good page would ask behind it (a line read as
 a string paid a tenth more for those, X150's review). So a
 string that is read where a newline has taken the position behind the last line of a page goes
@@ -214,6 +211,97 @@ one left by a jump, a later activation at the same place, a constituent of a par
 format pattern, the width of a general pattern, reading, a literal of a choice, routines of one
 format over environs of which one has ended); `tests/repl/formatscope.in` a format over a variable
 of the session kept from one input to the next.
+
+### An event routine that changes nothing (RR 10.3.1.3, decision D118, X213)
+
+An event routine that yields true says that it has mended the condition it was called for. The Report then asks the
+condition again, and calls a routine again while it holds: `get good file`, `get good page`, `get good line` and
+`check pos` loop (RR 10.3.1.6.e to g, 10.3.3.2.c, spreads 079, 087), the item of `put` waits for room on its line
+(10.3.3.1.a, spread 084); and where it asks a mended thing once more and finds it wanting it calls `undefined`: a
+suggestion of the routine for character errors that is not expected (the Report's `!`, 10.3.3.2.a, spread 085, and
+`indit string`, 10.3.5.2.b), a format that is still exhausted behind the format-end routine (10.3.5.b, spread 096).
+A routine that yields true and changes nothing makes the Report loop for ever. By the owner's decision D118 it is a
+program failure in PA/68, on every engine: where the routine has yielded true, the condition still holds at the same
+position and nothing of the file has changed, the program fails there with `F-event-not-mended` ("the routine given
+to on line end yields TRUE and changes nothing of the file"; for the routine for character errors "suggests a
+character that is not expected"). A routine that has changed something of the file, or after which the condition no
+longer holds, goes on as the Report says: it is asked again, or the transput goes on, or `undefined` is called
+(`F-transput`). No count of calls stands anywhere: until X213 a routine that yielded true was given up after one call
+in a call of `check pos` and after a hundred elsewhere, and the transput went on (at the physical end it failed),
+so that one program ran differently on implementations with other counts (decision D118).
+
+The state of a file is what a routine can change of it that the Report's routines read (RR 10.3.1.1, 10.3.1.3), taken
+before the routine is called and compared behind it (`pa68_shot`, `pa68_unchanged` in `rt/prelude/transput.a68`):
+
+* the view of the `FILE` value by what it holds (decision D75: its event routines with their witnesses, its terminator,
+  the record it views). Every setter gives the `FILE` a new view whatever it is given, so the views are compared by
+  their contents: a terminator made again, the routine it has given again change nothing; two routines are the same
+  where they are the same text over the same frame (the hole `same routine` of the engines; the review of X213);
+* the current position;
+* the logical end, which is the extent of the book: where a book in memory or of fixed size was written behind its
+  end, where a stream that is read has fetched another line;
+* what was read or written: a count of the characters and runs of characters transput by every way they reach or
+  leave the file (formatless and formatted, a blank that `space` writes), and of the values transput, one of no
+  characters too (a routine that read or wrote and came back to where it was, by `backspace`, `set` or `reset`; a
+  routine that only moved the position and came back, or set it where it stood, changed nothing);
+* the moods (read and write, character and binary). The state is compared where the Report asks the condition again:
+  behind the set mood of its loops (`get good file` sets the mood before it asks, RR 10.3.1.6.g), so a routine that
+  only turned the read or write mood has changed nothing there (the review of X213);
+* the format: how many formats the file has been given (an association) and the cursor of the current one (a
+  picture taken).
+
+Every condition an event is called for (the logical, physical, page and line ends, a value that does not fit the
+rest of its line, an exhausted format, a suggestion that is not expected) is a function of that state, but the end
+of a stream that is read: that is asked of its descriptor again before the state is compared, not of an end it
+remembers, since the routine may have waited for more input (a terminal on which more is typed after the end of
+the input, a named pipe written again, a file that grows). Where the descriptor has more, the stream has fetched a
+line and its logical end has moved; where it has nothing, the state is as it was and the program fails.
+`tests/tools/mended-check.py` (in `make check-writes`, and for the interpreter that PA/68 built in
+`check-fp-stage1`) is the peer of a program that reads a named pipe and a terminal: the routine for the logical end
+waits for a word (on a pipe) or yields true at once (on a terminal, whose next read waits for the next line), and the
+peer gives a further line, or none.
+
+The value-error routine is not judged: the Report asks nothing again behind it, and true passes the value over (the
+name keeps its value; RR 10.3.3.2.a, 10.3.5.1.a, 10.3.5.2.a). Nor is the routine for character errors where the
+Report does not ask its suggestion again (an insertion read and an alignment `q`, RR 10.3.5.h, i). A routine that
+changes the file every time and never mends loops as the Report's does.
+
+What replaced the counts: `set char number` to a place beyond its line (beyond the line's room and the place behind
+it, RR 10.3.1.6.k, spread 080) is undefined (`F-transput`, "set char number beyond its line"; a guard of a million
+steps ended its loop until X213), and a number wider than its line under formatless output is undefined before the
+line-end routine is asked (RR 10.3.3.1.a: "a value is wider than its line"; `put` wrote it behind a hundred newlines
+until X213). The routine for character errors that yields true with a suggestion that is not expected took the
+default suggestion until X213; the format-end routine that gives the file another format which is exhausted in the
+same search for a picture is undefined (the Report's `format ended`; it was asked again).
+
+The format end has no count of restarts either (the review of X213): a format-end routine that yields false restarts
+the format as often as the Report does (RR 10.3.5.b, spread 096) while the restart transputs something, a character
+or a value. A format end met again with nothing of the file changed since the last one (nothing transput, the same
+format and cursor) fails with `F-event-not-mended` ("the routine given to on format end restarts a format that takes
+no value and changes nothing of the file"): the Report would restart it for ever (the orchestrator's reading of D118
+for the routine's false, to be told to the owner). Until the review the second restart without a picture was refused
+(`F-transput`, "the format has no picture for a value"), also where the restarts wrote.
+
+`tests/transput/event_mended.a68` (routines that mend, routines that change one thing of the file and are asked again:
+what was written by a string and by a character, what was read as a character and as a string, the format and its
+cursor, the character and binary moods; the value-error routine; a file that grows), `event_paths.a68` (what putf
+writes, a blank space writes on a stream, a value of no characters written and read), `event_view.a68` (another
+routine of the same frame, another terminator: changes), `format_restarts.a68`,
+`fail_not_mended_*.a68` (each event the Report asks again: the logical end of a book and of a stream, the page end,
+the line end in formatless output, in `check pos` and for a number, the format end, character errors with and without
+a format), `fail_pages_true.a68` and `fail_pages_true_formatted.a68` (the physical end), `fail_format_exhausted.a68`
+and `fail_char_suggestion.a68` (a routine that changed the file: the Report's undefined), `fail_set_char_number.a68`,
+`fail_value_wide.a68`, `fail_not_mended_term.a68`, `fail_not_mended_itself.a68`, `fail_not_mended_mood.a68` (a
+terminator made again, a routine given again, a mood turned: no change), `fail_char_mood.a68` (a routine for
+character errors that turns the mood has changed the file: the suggestion is asked right behind it, where no mood is
+set again), `fail_format_restart.a68` and `fail_format_no_picture.a68` (a restart that transputs nothing).
+
+What it costs: the state is taken before an event routine is called and compared where the condition is asked again
+behind one that yields true, about 50 ns a call natively (a routine of the program's that mends at the end of every
+line of eight characters: 0.338 s where 0.308 s for 4.8 million characters written by `put`); the views are compared by
+their contents only where the routine gave the file a new one. Where no routine is called (the default line-end routine
+under the formatless output of a string) nothing. The count of characters and runs cannot be told from placement
+(characters written and read one at a time: 0.90 to 1.04 times the build before).
 
 ### The value of a real that is read (RR 10.3.3.2.a, 10.3.2.2.c)
 

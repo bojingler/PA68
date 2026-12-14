@@ -1,8 +1,9 @@
-COMMENT A format with no picture at all for a value (RR 10.3.5.b: it would be begun again and again): a failure
-  where it has been begun a second time and no picture was met.  Without a value its insertions are performed and
-  that is all. COMMENT
+COMMENT A format with no picture at all for a value (RR 10.3.5.b: it is begun again and again).  Without a value its
+  insertions are performed and that is all.  With a value, one that writes nothing changes nothing of the file from
+  one end of the format to the next, and the program fails there (the review of X213, D118: until then a count refused
+  the second restart; one that writes is begun again as long as it writes, as the Report has it) COMMENT
 BEGIN
   printf ($ "a" 0 (d) "b" l $);
-  printf (($ "c" 0 (d) "d" $, 1));
+  printf (($ 0 (d) n (0) "c" $, 1));
   print (("not reached", new_line))
 END

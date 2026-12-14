@@ -1,0 +1,13 @@
+COMMENT fail_not_mended_page - a page-end routine that yields TRUE and changes nothing of the file (X213, D118): a book
+  of one page of two lines, a character asked for behind its second line; the end of the page is asked again, is
+  still there and nothing has changed, and the program fails with F-event-not-mended (RR 10.3.1.6.f asks it again
+  for ever) COMMENT
+BEGIN
+  [1 : 2] [1 : 2] [1 : 5] CHAR text; FOR p TO 2 DO FOR l TO 2 DO FOR c TO 5 DO text[p][l][c] := "." OD OD OD;
+  FILE f; associate (f, text);
+  on_page_end (f, (REF FILE g) BOOL: (print (("the page has ended", new_line)); TRUE));
+  put (f, ("one", new_line, "two", new_line));
+  print (("two lines: ", text[1][1], " ", text[1][2], new_line));
+  put (f, "three");
+  print (("not reached", new_line))
+END

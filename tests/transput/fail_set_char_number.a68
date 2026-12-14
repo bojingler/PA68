@@ -1,0 +1,12 @@
+COMMENT fail_set_char_number - set char number to a place behind the end of the line (RR 10.3.1.6.k: undefined where c
+  lies beyond the book's line and the place behind it): F-transput.  Until X213 a guard of a million steps ended the
+  loop (X213: no count of steps) COMMENT
+BEGIN
+  [1 : 1] [1 : 1] [1 : 4] CHAR text; FOR c TO 4 DO text[1][1][c] := "." OD;
+  FILE f; associate (f, text);
+  put (f, "ab");
+  set_char_number (f, 5);
+  print (("behind the line: ", whole (char_number (f), 0), new_line));
+  set_char_number (f, 6);
+  print (("not reached", new_line))
+END

@@ -1,0 +1,9 @@
+COMMENT fail_not_mended_itself - (the review of X213, D118) a line-end routine that gives the file itself again and
+  yields TRUE: the same routine over the same frame, so nothing of the file has changed COMMENT
+BEGIN
+  [1 : 2] [1 : 4] CHAR page; FILE f; associate (f, page);
+  PROC again = (REF FILE g) BOOL: (print (("called", new_line)); on_line_end (g, again); TRUE);
+  on_line_end (f, again);
+  put (f, "abcdef");
+  print (("not reached", new_line))
+END

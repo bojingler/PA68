@@ -31,13 +31,14 @@ BEGIN
   close (b);
   print (("mended: ", whole (lines, 0), " lines, ", whole (pages, 0), " pages", new_line));
 
-  # an event routine that says it mended and did not, every other time: it is asked again #
-  FILE c; establish (c, dir + "/pa68-runs-unmended.txt", stand_out_channel, 1, 50, 8);
+  # an event routine that leaves the line to the default action and mends it in turns (X213: one that says it mended and
+    did not, as this one did every other time, fails, D118) #
+  FILE c; establish (c, dir + "/pa68-runs-turns.txt", stand_out_channel, 1, 50, 8);
   lines := 0;
-  on_line_end (c, (REF FILE f) BOOL: (lines +:= 1; ODD lines));
+  on_line_end (c, (REF FILE f) BOOL: (lines +:= 1; (ODD lines | FALSE | new_line (f); TRUE)));
   put (c, alphabet[1 : 30]);
   close (c);
-  print (("unmended: ", whole (lines, 0), " calls", new_line));
+  print (("in turns: ", whole (lines, 0), " calls", new_line));
 
   # numbers stay whole on a line, a blank before each that does not begin one #
   FILE d; establish (d, dir + "/pa68-runs-numbers.txt", stand_out_channel, 1, 50, 30);

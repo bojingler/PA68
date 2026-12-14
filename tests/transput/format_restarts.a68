@@ -1,0 +1,13 @@
+COMMENT format_restarts - (the review of X213, D118) no count of restarts: a format-end routine that yields FALSE
+  restarts the format as often as the Report does while the restart transputs something (RR 10.3.5.b); here it yields
+  FALSE twice and gives a format with a picture at its third call, on output and on input COMMENT
+BEGIN
+  STRING t; FILE f; associate (f, t); INT ends := 0;
+  on_format_end (f, (REF FILE g) BOOL: IF (ends +:= 1) = 3 THEN putf (g, $ d $); TRUE ELSE FALSE FI);
+  putf (f, ($ "ab" $, 7)); close (f);
+  print ((t, " ", whole (ends, 0), new_line));
+  STRING u := "ababab9"; FILE h; associate (h, u); INT hends := 0;
+  on_format_end (h, (REF FILE g) BOOL: IF (hends +:= 1) = 3 THEN getf (g, $ d $); TRUE ELSE FALSE FI);
+  INT i; getf (h, ($ "ab" $, i));
+  print ((whole (i, 0), " ", whole (hends, 0), new_line))
+END

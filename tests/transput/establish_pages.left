@@ -9,9 +9,9 @@ second
 
 (the last line has no end)
 == pa68-pages-format.txt
-abcdefg
-hijklmn
-op
+abcdef
+ghijkl
+mnop
 (the last line has no end)
 == pa68-pages-minus.txt
 book 1

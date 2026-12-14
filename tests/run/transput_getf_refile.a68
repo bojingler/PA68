@@ -4,8 +4,9 @@ COMMENT transput_getf_refile - a routine of the program gives the file another b
   the format and the value behind it are the new file's, and a later putf without a format writes under it; (b) the
   same for getf; (c) the routine for the end of a line associates another book and gives it a format, under which
   the next value is written; (d) the value-error routine of getf does the same for reading; (e) a list whose last item
-  closes the file ends well; (f) set char number meets the end of a line whose routine associates a wider book, and
-  goes on counting there (it counted on the old book's position until the guard of its loop ran out); (h) the read
+  closes the file ends well; (f) set char number to the place behind the line (beyond it is undefined: RR 10.3.1.6.k,
+  spread 080; until X213 a guard of a million steps ended its loop), and the character put there meets the end of the
+  line, whose routine associates a wider book; (h) the read
   mood is set again where an event routine of check pos has written (RR 10.3.3.2.b: get char), so the logical end
   is noticed at the next character.  And the routines for character errors behind (i) a frame, (j) a literal of an
   insertion, (k) a blank alignment, (l) the put of a general pattern, (m) its get, and (n) the routine of a format
@@ -63,7 +64,7 @@ BEGIN
   associate (ff, short);
   on_line_end (ff, (REF FILE g) BOOL: BEGIN calls +:= 1; associate (g, wide); TRUE END);
   put (ff, "ab");
-  set_char_number (ff, 7);
+  set_char_number (ff, 5);
   put (ff, "z");
   print ("(f)"); show ("short", short); show ("wide", wide); print ((" (calls: ", whole (calls, 0), ")", new_line));
   calls := 0;

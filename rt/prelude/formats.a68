@@ -564,7 +564,7 @@
     no event: the next value decides) COMMENT
   PROC pa68_next_picture = (REF FILE f, REF REF Pa68File r, BOOL read, REF Pa68Picture given, BOOL flush) REF Pa68Picture:
     BEGIN REF Pa68Picture mine = (shared OF given | pa68_take_picture | given);   # (X127: a shared picture handed out before is not written) #
-          BOOL found := FALSE; REF Pa68Picture p := mine; INT again := 0;
+          BOOL found := FALSE, format_ended := FALSE; REF Pa68Picture p := mine;
           WHILE NOT found DO
             IF npending OF r > 0 THEN   # taken ahead by a flush (perhaps by a putf inside the event routine): the one on top #
               pa68_give_picture (mine); p := (pending OF pa68_formatting (r))[npending OF r]; npending OF r -:= 1; found := TRUE
@@ -578,16 +578,23 @@
                      REF Pa68Picture alone = pa68_no_picture; pa68_take_after (s, alone); fdepth OF r -:= 1;
                      pa68_perform_alone (f, read, alone)
                    ELIF flush THEN type OF mine := -1; found := TRUE
+                   ELIF format_ended THEN pa68_undefined ("the format is exhausted"); found := TRUE   # (RR 10.3.5.b: the format a routine gave is exhausted in the same search) #
                    ELSE INT gen = fgen OF r;   # the format ends: the event routine may provide another, else it is repeated #
-                        REF Pa68File was = r; BOOL mended = pa68_mended (pa68_format_event, f); REF Pa68File now = pa68_rec (f);
-                        IF now ISNT was THEN r := now   # (it gave the file another book, whose format goes on: X126) #
-                        ELIF NOT mended THEN
-                          IF ntext OF s = 0 THEN pa68_undefined ("the format is empty"); found := TRUE
-                          ELIF (again +:= 1) > 1 THEN   # (begun a second time, and no picture was met in between) #
-                            pa68_undefined ("the format has no picture for a value"); found := TRUE
-                          ELSE pos OF s := q OF s := r OF s := 1; depth OF s := 0; frestarts OF r +:= 1
-                          FI
-                        ELIF fgen OF r = gen THEN pa68_undefined ("the format is exhausted"); found := TRUE
+                        REF Pa68File was = r; Pa68Shot before = pa68_shot (f, r);
+                        REF Pa68Shot last = fend OF pa68_formatting (r);
+                        IF (view OF last = 0 | FALSE | pa68_unchanged (last, before)) THEN   # (the review of X213, D118: no count of restarts) #
+                          pa68_restart_unmended; found := TRUE
+                        ELSE last := before;
+                             BOOL mended = pa68_mended (pa68_format_event, f); REF Pa68File now = pa68_rec (f);
+                             IF now ISNT was THEN r := now   # (it gave the file another book, whose format goes on: X126) #
+                             ELIF NOT mended THEN
+                               IF ntext OF s = 0 THEN pa68_undefined ("the format is empty"); found := TRUE
+                               ELSE pos OF s := q OF s := r OF s := 1; depth OF s := 0
+                               FI
+                             ELIF pa68_unchanged (before, pa68_shot (f, r)) THEN pa68_not_mended (pa68_format_event); found := TRUE   # (X213, D118) #
+                             ELIF fgen OF r = gen THEN pa68_undefined ("the format is exhausted"); found := TRUE
+                             ELSE format_ended := TRUE
+                             FI
                         FI
                    FI
                  ELIF c = "," THEN pos OF s := i + 1
@@ -683,9 +690,11 @@
       OD;
       (NOT kept | pa68_give_picture (p))
     FI;
-  # a format without a picture for a value would repeat forever (RR 10.3.5.b): one repetition is allowed #
-  PROC pa68_check_restarts = (REF Pa68File r, INT restarts) VOID:
-    IF frestarts OF r > restarts + 1 THEN pa68_undefined ("the format has no picture for a value") FI;
+  # (the review of X213, D118) a format end met again with nothing of the file changed since the last one: the routine
+    has yielded FALSE, and the format it restarted takes no value and transputs nothing (a routine that fails on its
+    only path) #
+  PROC pa68_restart_unmended = VOID:
+    pa68_not_mended_error ("the routine given to on format end restarts a format that takes no value and changes nothing of the file");
 
   # ---- insertions and alignments (RR 10.3.5.g, h, i) ---- #
   COMMENT a character under the control of a format: the position is checked (check pos: the event routines, newpage
@@ -1047,11 +1056,11 @@
     END;
   # one value output through the next pictures: those without a pattern only perform their insertions #
   PROC pa68_put_formatted = (REF FILE f, REF REF Pa68File r, SIMPLOUT y) VOID:   # (a value: putf calls a routine of its list itself) #
-    BEGIN BOOL taken := FALSE; REF Pa68Picture p := pa68_take_picture; INT restarts = frestarts OF r;
+    BEGIN BOOL taken := FALSE; REF Pa68Picture p := pa68_take_picture;
           WHILE NOT taken DO
             p := pa68_next_picture (f, r, FALSE, p, FALSE);
             r := pa68_rec (f);   # (the routines of the format and the format-end routine are the program's) #
-            pa68_check_restarts (r, restarts); pa68_write_mood_of (r);
+            pa68_write_mood_of (r);
             BOOL incomp := FALSE; INT type = type OF p;
             CASE type + 1 IN
               SKIP,
@@ -1067,6 +1076,7 @@
               pa68_put_general (f, r, p, y, incomp)
             ESAC;
             taken := type /= pa68_void_pattern AND type /= pa68_format_pattern;
+            (taken | transfers OF r +:= 1);   # (the review of X213) a value transput counts, also one of no characters #
             IF incomp THEN
               pa68_write_mood_of (r);
               IF NOT pa68_mended (pa68_value_event, f) THEN put (f, y); pa68_undefined ("a value does not fit its picture") FI;
@@ -1108,12 +1118,12 @@
           PROC expect = ([] CHAR set, BOOL blank, CHAR c) CHAR:   # (get char sets the read mood, op ! sets it behind the routine for character errors) #
             BEGIN CHAR k; VOID (pa68_check_pos_of (f, r)); pa68_read_mood_of (r); pa68_get_char_of (r, k); INT i;
                   IF (blank AND k = " ") OR char_in_string (k, i, set) THEN k
-                  ELSE CHAR sugg := c;
+                  ELSE CHAR sugg := c; Pa68Shot was = pa68_shot (f, r);
                        BOOL mended = pa68_char_mended (f, sugg);
                        r := pa68_rec (f);
                        CHAR got = IF NOT mended THEN pa68_undefined ("character error on input"); c
                                   ELIF (blank AND sugg = " ") OR char_in_string (sugg, i, set) THEN sugg
-                                  ELSE pa68_undefined ("character error on input"); c
+                                  ELSE pa68_char_unmended (f, r, was); c   # (X213, D118) #
                                   FI;
                        pa68_read_mood_of (r); got
                   FI
@@ -1243,11 +1253,11 @@
           FI
     END;
   PROC pa68_get_formatted = (REF FILE f, REF REF Pa68File r, SIMPLIN y) VOID:   # (a value: getf calls a routine of its list itself) #
-    BEGIN BOOL taken := FALSE; REF Pa68Picture p := pa68_take_picture; INT restarts = frestarts OF r;
+    BEGIN BOOL taken := FALSE; REF Pa68Picture p := pa68_take_picture;
           WHILE NOT taken DO
             p := pa68_next_picture (f, r, TRUE, p, FALSE);
             r := pa68_rec (f);   # (the routines of the format and the format-end routine are the program's) #
-            pa68_check_restarts (r, restarts); pa68_read_mood_of (r);
+            pa68_read_mood_of (r);
             BOOL incomp := FALSE; INT type = type OF p;
             CASE type + 1 IN
               SKIP,
@@ -1263,6 +1273,7 @@
               BEGIN pa68_get_insertion_of (f, r, p, pat_first OF p, pat_n OF p); get (f, y); r := pa68_rec (f) END
             ESAC;
             taken := type /= pa68_void_pattern AND type /= pa68_format_pattern;
+            (taken | transfers OF r +:= 1);   # (the review of X213) a value transput counts, also one of no characters #
             IF incomp THEN
               pa68_read_mood_of (r);
               IF NOT pa68_mended (pa68_value_event, f) THEN pa68_undefined ("a value read does not fit its picture") FI;

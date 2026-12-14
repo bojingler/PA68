@@ -100,9 +100,8 @@ what it still needs (the items are under their areas below):
     UTF-8 sequence in a comment; `E-MOD-6` and `E-MOD-11`;
   - meanings that change when corrected: `AWAIT` of a future never assigned; a formal declarer in a routine mode or a
     union kept as written; D80's order at an access clause; `E-MOD-19` by the nodes and by the tokens; an event routine
-    or a kept format that jumps back into an ended clause of labels; an event routine that mends nothing (X213, D118);
-    the transput's differences from the Report's routines (X214, D119); a complex division by zero without the real
-    check;
+    or a kept format that jumps back into an ended clause of labels; the transput's differences from the Report's
+    routines (X214, D119); a complex division by zero without the real check;
   - engines that disagree: X212 (in work: `SIGN` of a `SHORT REAL` natively, `SIGN` of a NaN, the payloads of NaNs, the
     message of a dimension beyond a row); a `LONG REAL` denotation at a tie natively; `SHORT REAL` `0.0 ** -1` through
     C; `posix_exit` in a session; an input a session throws away whose routine still runs; the checks of a module
@@ -183,9 +182,8 @@ construct costs in `doc/`.
 
 ### Transput
 
-- [Beta 1] X213 (D118, in work): an event routine that yields true and mends nothing is a failure (`event not
-  mended`), with no count of calls anywhere: a character written under a format where its line has ended, and a
-  formatless number wider than a line, no longer go on behind a hundred newlines.
+- [Beta 1] Under a format a character is written where its line has ended and the line-end routine did not mend it:
+  the Report's `put char` is undefined there (RR 10.3.3.1.b, spread 084; X213 left it).
 - [Beta 1] X214 (D119, in work): the transput's differences from the Report's routines: a picture a flush takes ahead
   calls its routines at the end of the call; a choice picture's own insertion and a format pattern's trailing insertion
   are staticized early; `pa68_ahead` takes a place behind a line written past its end as good; `space`, `newline` or

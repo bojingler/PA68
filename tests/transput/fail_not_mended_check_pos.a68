@@ -1,0 +1,13 @@
+COMMENT fail_not_mended_check_pos - a line-end routine that yields TRUE and changes nothing of the file, under a format
+  (X213, D118): check pos asks the end of the line again (RR 10.3.3.2.c), it is still there and nothing has changed,
+  and the program fails with F-event-not-mended.  Until X213 the routine was given up once in a call of check pos
+  and the character was written behind the end of the line COMMENT
+BEGIN
+  STRING tmp = getenv ("TMPDIR"); STRING dir = (tmp = "" | "/tmp" | tmp);
+  FILE f; VOID (establish (f, dir + "/pa68-unmended-check-pos.txt", stand_out_channel, 0, 0, 4));
+  on_line_end (f, (REF FILE g) BOOL: (print (("the line has ended", new_line)); TRUE));
+  putf (f, ($ "abcd" $));
+  print (("four characters", new_line));
+  putf (f, ($ "e" $));
+  print (("not reached", new_line))
+END

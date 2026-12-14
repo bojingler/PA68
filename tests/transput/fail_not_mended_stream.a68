@@ -1,0 +1,16 @@
+COMMENT fail_not_mended_stream - a routine for the logical end of a file read as a stream that yields TRUE and changes
+  nothing (X213, D118): the end is asked of the descriptor again behind the routine (it might have waited for more:
+  a terminal, a pipe, a file that grows), the file has nothing more and nothing of the file has changed, so the
+  program fails there with F-event-not-mended COMMENT
+BEGIN
+  STRING tmp = getenv ("TMPDIR"); STRING dir = (tmp = "" | "/tmp" | tmp);
+  STRING name = dir + "/pa68-unmended-stream.txt";
+  FILE w; VOID (establish (w, name, stand_out_channel, 0, 0, 0)); put (w, ("one", new_line)); close (w);
+  FILE f; VOID (open (f, name, stand_in_channel));
+  INT calls := 0;
+  on_logical_file_end (f, (REF FILE g) BOOL: (calls +:= 1; print (("call ", whole (calls, 0), new_line)); TRUE));
+  STRING s; get (f, (s, new_line));
+  print (("read ", s, new_line));
+  get (f, s);
+  print (("not reached", new_line))
+END

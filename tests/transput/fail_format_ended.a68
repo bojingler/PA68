@@ -1,0 +1,10 @@
+COMMENT fail_format_ended - a format-end routine that gives the file a format with no picture for a value and yields
+  TRUE: the format it gave is exhausted in the same search for a picture, and the Report's get next picture calls
+  undefined there (RR 10.3.5.b, spread 096: format ended): F-transput.  Until X213 the routine was asked again, and
+  this one for ever COMMENT
+BEGIN
+  FILE f := stand_out;
+  on_format_end (f, (REF FILE g) BOOL: (putf (g, $ "*" $); TRUE));
+  putf (f, ($ d l $, 1, 2));
+  print (("not reached", new_line))
+END

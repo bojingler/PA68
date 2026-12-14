@@ -190,6 +190,7 @@ pa_char pa_x_h_putchar(pa_char c) { return pa_h_putchar(c); }
 pa_int pa_x_h_event_base(pa_proc p) { return pa_h_event_base(p); }
 pa_int pa_x_h_event_storage(pa_proc p) { return pa_h_event_storage(p); }
 pa_bool pa_x_h_event_alive(pa_proc p, pa_int base, pa_int storage) { return pa_h_event_alive(p, base, storage); }
+pa_bool pa_x_h_same_routine(pa_proc p, pa_proc q) { return pa_h_same_routine(p, q); }
 void pa_x_h_posix_exit(pa_int code) { pa_h_posix_exit(code); }
 void pa_x_stop(void) { pa_stop(); }
 pa_int pa_x_h_jit_init(pa_int checks) { return pa_h_jit_init(checks); }

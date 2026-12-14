@@ -1,0 +1,9 @@
+COMMENT fail_format_restart - (the review of X213, D118) a format-end routine that yields FALSE restarts a format that
+  takes no value and transputs nothing: nothing of the file changes from one format end to the next, and the program
+  fails where the format ends the second time (until the review the second restart was refused by a count) COMMENT
+BEGIN
+  STRING t; FILE f; associate (f, t); INT ends := 0;
+  on_format_end (f, (REF FILE g) BOOL: (ends +:= 1; print (("end ", whole (ends, 0), new_line)); FALSE));
+  putf (f, ($ n (0) "x" $, 1));
+  print (("not reached", new_line))
+END

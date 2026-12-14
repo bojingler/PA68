@@ -1,0 +1,10 @@
+COMMENT fail_char_mood - (the review of X213) the routine for character errors is judged where the Report asks its
+  suggestion again, right behind it, where no mood is set again: one that turns the file to write mood (an empty put)
+  and suggests a character that is not expected has changed the file, and the Report's undefined is called (RR
+  10.3.3.2.a), not F-event-not-mended COMMENT
+BEGIN
+  STRING t := "x5"; FILE f; associate (f, t);
+  on_char_error (f, (REF FILE g, REF CHAR c) BOOL: (print (("called", new_line)); put (g, ""); c := "y"; TRUE));
+  INT i; get (f, i);
+  print (("not reached", new_line))
+END

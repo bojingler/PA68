@@ -1,0 +1,18 @@
+(a) one
+(a) more 1
+(a) more 2
+(b) abcdef, 2 calls
+(c) ab. cd. ef. gh. ij. ..., 2 calls
+(d) abcd efgh ij.., 4 calls
+(e) 1[2][3]
+(f) 56
+(g) 1 7, 1 call
+(h) first
+(h) second
+(i) ab*+ e..., 2 calls
+(k) 5bcd e..., 2 calls
+(l) 2 calls
+(m) abcd e7.., 2 calls
+(n) abc* e..., 2 calls
+(o) a, 2 calls
+(p) ab, 2 calls

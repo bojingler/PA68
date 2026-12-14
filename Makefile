@@ -537,6 +537,7 @@ check-fp-stage1: stage1 $(RT)/libpa68ffitest.so
 > python3 tests/tools/unsized-check.py --build $(O) --stage1 $(S1)
 # (X151) the interpreter that PA/68 built reads named pipes line by line: its reads go through the runtime's reader
 > python3 tests/tools/pipes-check.py --build $(O) --stage1 $(S1)
+> python3 tests/tools/mended-check.py --build $(O) --stage1 $(S1)
 # (X134) the standard environment beside a tool that PA/68 built (the PA/68 variant of HOSTTEXT's own_program)
 > python3 tests/tools/installed-check.py --tool $(S1)/pa68run --repo .
 # (X121, D73) a program whose standard output is a device without space fails with the system's error: the interpreter
@@ -569,10 +570,15 @@ check-gc: runtime
 # (X150) A view has a field more (whether its line-end routine is the program's): pa68_add_view's frame is a cell
 # longer, and in each of the five texts one cell is written out behind its loop (198 before); with the optimiser
 # pa68_good_file's frame is a cell longer (the failure where the guard of the physical end runs out: 169 before)
+# (X213, with the repair round of its review) the judgment of an event routine that yields TRUE (pa68_event_mended,
+# pa68_shot, pa68_unchanged, pa68_same_pos, pa68_same_view, pa68_same_witness, pa68_not_mended, pa68_not_mended_text,
+# pa68_char_unmended and the routines of the holes; pa68_mended_of and pa68_good_page_once gone): eight routines more
+# in each text, three of them bare, four loops more, three more with stores left of a turn; with the optimiser five
+# routines more and five loops more, three more with stores left (426, 104, 255, 203 and 277, 34, 215, 174 before)
 > python3 tests/tools/clears-check.py --compiler "$(S0)/pa68c --native --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" \
->   --routines 426 --bare 104 --loops 255 --left 203 --strings 2 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
+>   --routines 466 --bare 119 --loops 275 --left 218 --strings 2 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
 > python3 tests/tools/clears-check.py --compiler "$(S0)/pa68c --native --opt --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" \
->   --routines 277 --bare 34 --loops 215 --left 174 --strings 1 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
+>   --routines 302 --bare 34 --loops 240 --left 189 --strings 1 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
 > for o in "" "--opt"; do python3 tests/tools/waits-check.py --compiler "$(S0)/pa68c --native $$o --standard rt/prelude/standard.a68 --gnu" \
 >   --waits usleep,labs,frexp,read --plain pipe,write,close --min 9 tests/run/foreign_blocking.a68 || exit 1; done
 > for o in "" "--opt"; do python3 tests/tools/waits-check.py --compiler "$(S0)/pa68c --native $$o --standard rt/prelude/standard.a68 --gnu" \
@@ -1097,6 +1103,9 @@ check-writes: runtime $(S0)/pa68run
 > for c in pa68nc pa68cc; do python3 tests/tools/writes-check.py --compiler "$(S0)/$$c --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" --shim $(RT)/libcountwrites.so || exit 1; done
 # (X151) and when it reads: a named pipe and the standard input by its name read line by line on every engine, a constituent beside a read that waits, a long file read in a window
 > python3 tests/tools/pipes-check.py --build $(O)
+# (X213, D118) a routine for the end of a stream that yields TRUE: the end is asked of the descriptor again, a pipe and a
+# terminal whose input comes while the routine runs are read on, and where nothing came the program fails
+> python3 tests/tools/mended-check.py --build $(O)
 # (X86) the engines of the rows check (tests/tools/rows-check.py); and trims drawn without quotas, where the model of the
 # generator says what each must do: make fuzz-trims SEED=n COUNT=n
 ROWS_NATIVE = --compiler e3="$(S0)/pa68nc --standard rt/prelude/standard.a68" --compiler e3opt="$(S0)/pa68nc --opt --standard rt/prelude/standard.a68" \

@@ -366,6 +366,9 @@ How the checks themselves behave (the rules a new check keeps, 2026-11-11):
   pseudo-terminal and with `PA68_OUT_LINES=1`, counted by `tests/native/countwrites.c` loaded before the C
   library), in what order three descriptors of one pipe written by turns come, and that a line written to a pipe
   of the tool is there before the program waits for the answer (`doc/transput.md`, "When the lines are written").
+  And (X213, `tests/tools/mended-check.py`) the end of a stream asked of its descriptor again behind a routine for the
+  logical end that yields true: a named pipe written again and a terminal typed on while the routine runs are read
+  on, and where nothing came the program fails with `F-event-not-mended`, on every engine.
 - Where the heap's memory comes from (X97: no output shows whether a block's memory was fresh from the system,
   freed by a collection, given up by a span of another kind, or given back to the system and taken again).
   `tests/native/fresh_test.c` (in `check-native`: as it is, as `fresh_test rule`, as `fresh_test pieces`, and with

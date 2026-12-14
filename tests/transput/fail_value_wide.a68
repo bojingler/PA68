@@ -1,0 +1,11 @@
+COMMENT fail_value_wide - a number wider than the line it is put on (RR 10.3.3.1.a: undefined where its text is
+  longer than the book's line): F-transput.  Until X213 put wrote it behind a hundred newlines (X213: no count of
+  newlines) COMMENT
+BEGIN
+  [1 : 1] [1 : 3] [1 : 12] CHAR text; FOR l TO 3 DO FOR c TO 12 DO text[1][l][c] := "." OD OD;
+  FILE f; associate (f, text);
+  put (f, whole (123, 0));
+  print (("a number as its digits: ", text[1][1], new_line));
+  put (f, 123);
+  print (("not reached", new_line))
+END

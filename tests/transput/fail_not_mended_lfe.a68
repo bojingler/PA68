@@ -1,0 +1,15 @@
+COMMENT fail_not_mended_lfe - a routine for the logical end of a book that yields TRUE and changes nothing of the file
+  (X213, D118): the logical end is asked again at the same position, it is still there and nothing of the file has
+  changed, so it is there for ever (the Report asks the routine again and again: RR 10.3.1.6.g), and the program fails
+  at the first call with F-event-not-mended.  Until X213 the routine was given up behind a hundred calls and the
+  string read was empty COMMENT
+BEGIN
+  FILE f; create (f, stand_back_channel);
+  put (f, ("one", new_line)); reset (f);
+  INT calls := 0;
+  on_logical_file_end (f, (REF FILE g) BOOL: (calls +:= 1; print (("call ", whole (calls, 0), new_line)); TRUE));
+  STRING s; get (f, (s, new_line));
+  print (("read ", s, new_line));
+  get (f, s);
+  print (("not reached", new_line))
+END
