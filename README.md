@@ -13,8 +13,9 @@ implemented; "Documentation" below lists every document.
 
 ## Status
 
-Alpha, `0.5.0` (2026-12-06), self-hosting: the compiler is bootstrapped through GNU Algol 68 (`ga68`, part of GCC 17
-and later); stage 0 is compiled by ga68, stage 1 by stage 0, and stage 1 reproduces itself natively and through C.
+Alpha, `0.5.0` (2026-12-06; the work since is `0.6.0-dev`), self-hosting: the compiler is bootstrapped through GNU
+Algol 68 (`ga68`, part of GCC 17 and later); stage 0 is compiled by ga68, stage 1 by stage 0, and stage 1 reproduces
+itself natively and through C.
 What each release brought is in `CHANGELOG.md`; the stages to `1.0.0` and what closes each are in `ROADMAP.md`.
 
 Four engines run one typed IR (`doc/ir.md`) and agree on every test program and corpus, and with Algol 68 Genie and
