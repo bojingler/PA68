@@ -1,0 +1,11 @@
+COMMENT A name that C gives a routine (a pointer to a local of the C function's) has the scope of the callback's call
+  (spec/foreign_interface.md 4.4, X215): kept beyond it, in a variable of the program, it is F-scope, where C's storage
+  would otherwise be read after the function has returned COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC (INT, PROC (REF INT, INT) VOID) INT visit = NEST C "ffitest_visit";
+  REF INT kept := NIL;
+  print (("before", newline));
+  print ((whole (visit (2, (REF INT p, INT i) VOID: BEGIN p := i; kept := p END), 0), newline));
+  print (("not here", newline))
+END

@@ -224,6 +224,7 @@ DEF
       BEGIN INT f := 0; FOR q FROM LWB symbols TO UPB symbols WHILE f = 0 DO IF symbols[q] = s THEN f := q FI OD; f END;
     INT sym_word = find_symbol ("WORD"), sym_tilde = find_symbol ("~"), sym_assert = find_symbol ("ASSERT");   # compared as indices, never as text (ST1) #
     INT sym_blocking = find_symbol ("BLOCKING");   # a hole mark directly after NEST, an ordinary bold word elsewhere (spec/foreign_interface.md 2.1) #
+    INT sym_pending = find_symbol ("PENDING");     # (X215) the pending part directly after a hole's denotation, an ordinary bold word elsewhere (4.4) #
     PROC is_word = (INT p) BOOL:   # ga68's WORD size prefix, unless the program declares WORD #
       (gnu AND kind_at (p) = tk_bold_tag | sym_at (p) = sym_word AND role_of (sym_at (p), tok_at (p)) = 0 | FALSE);
     PROC is_sizety = (INT p) BOOL: kind_at (p) = tk_long OR kind_at (p) = tk_short OR is_word (p);
@@ -1185,6 +1186,20 @@ DEF
               IF kind = tk_bold_tag THEN sym OF nodes[result] := sym; advance ELSE error (pos, "E-SYN-25", "language indication expected after NEST") FI;
               IF kind = tk_string_denotation OR kind = tk_char_denotation THEN add_child (result, hl, new_node (nk_string_den, tok, sym, 0)); advance
               ELSE error (pos, "E-SYN-26", "symbol name expected in hole")
+              FI;
+              COMMENT (X215, D120) the pending part: what the routine parameters of the C function yield to it while an outcome waits
+                for its return (spec/foreign_interface.md 4.4), one unit for each routine parameter in their order, behind the
+                denotation: PENDING u, or PENDING (u1, u2, ...).  The part is one unit, any unit; a collateral clause is the list
+                of units (a pending value is a scalar: no display stands there).  The units are further children of the hole;
+                the coercion pass says what they may be COMMENT
+              IF (kind = tk_bold_tag | sym_pending /= 0 AND sym = sym_pending | FALSE) THEN
+                advance;
+                INT u = parse_unit;
+                IF (u /= 0 | kind OF nodes[u] = nk_collateral AND aux OF nodes[u] = coll_plain | FALSE) THEN
+                  INT e := first OF nodes[u]; first OF nodes[u] := 0;   # (the collateral node is left behind: it names no child) #
+                  WHILE e /= 0 DO INT nx = next OF nodes[e]; next OF nodes[e] := 0; add_child (result, hl, e); e := nx OD
+                ELSE add_child (result, hl, u)
+                FI
               FI
             ELIF (k = tk_bold_tag AND gnu | sym = sym_assert | FALSE) THEN
               # ga68's ASSERT contract, accepted for the corpora #

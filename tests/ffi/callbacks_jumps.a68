@@ -1,0 +1,19 @@
+COMMENT Jumps out of routines that a C function calls, many times over, each routine with a large local row (spec/foreign_interface.md
+  4.4, D120): where the jump goes on behind the call's return, the data stack is as it was where the callback began, so
+  what the routines took from it does not pile up (3000 rows of half a mebibyte are more than a thread's data stack).
+  On the compiled engines: the reference engine's rows lie in cells COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC (INT, PROC (INT) INT32) INT stop_on = NEST C "ffitest_stop_on" PENDING SHORTEN 1;
+  PROC INT last_stop = NEST C "ffitest_last_stop";
+  INT left := 0, stopped := 0;
+  FOR i TO 3000 DO
+    BEGIN
+      VOID (stop_on (5, (INT k) INT32: BEGIN [1 : 65536] INT big; big[k] := k; (k = 2 | GOTO out | SHORTEN (big[k] - k)) END));
+      SKIP
+      EXIT
+      out: left +:= 1; stopped +:= last_stop
+    END
+  OD;
+  print ((whole (left, 0), " ", whole (stopped, 0), newline))
+END

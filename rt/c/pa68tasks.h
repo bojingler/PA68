@@ -167,13 +167,26 @@ static int64_t marked_after(int64_t d) {   /* the least depth a pass ending afte
 #ifndef PA_PASSES_NEWEST
 #define PA_PASSES_NEWEST 8
 #endif
+/* (X215, the first review's F5) a task made inside a callback of its creator (PA_TASK_INCB) is not cancelled by what
+   cancels the creator or a task above it: the creator is inside a foreign call (5.4), and what its routine makes there
+   runs as it would outside any clause whose outcome is fixed.  The walk stops at such a task: not cancelled where no
+   mark lies between; and a pass that marked a task at or above the boundary names no ancestor of a task below it
+   (beyond_boundary, asked only where such a task was ever made: cb_tasks_made) */
+static _Atomic int cb_tasks_made = 0;
+static int beyond_boundary(const pa_task *x, int64_t dp) {   /* a task made inside its creator's callback lies between x and its ancestor at depth dp */
+  for (const pa_task *u = x; u && u->depth > dp; u = u->parent) if (u->flags & PA_TASK_INCB) return 1;
+  return 0;
+}
 static int pass_names(const pa_task *x, int64_t j, const pa_task **last, int64_t *budget) {   /* the pass in slot j of the ring: 1 it marks no ancestor of x, 2 it does, 0 not known (it marks anything from a depth on) */
   PA_TASKS_STEP(); (*budget)--;
   int64_t dp = __atomic_load_n(&recent_depth[j], __ATOMIC_RELAXED);
   if (dp > x->depth) return 1;
   if (!__atomic_load_n(&recent_exact[j], __ATOMIC_RELAXED)) return 0;
   const pa_task *a = ancestor_at_n(*last && (*last)->depth >= dp ? *last : x, dp, budget);
-  if (a && __atomic_load_n(&a->doomed, __ATOMIC_ACQUIRE) > 0) return 2;
+  if (a && __atomic_load_n(&a->doomed, __ATOMIC_ACQUIRE) > 0) {
+    if (atomic_load(&cb_tasks_made) && beyond_boundary(x, dp)) { PA_TASKS_SEEN(17); return 1; }   /* (X215) a mark above x's boundary */
+    return 2;
+  }
   *last = a;
   return 1;
 }
@@ -229,7 +242,7 @@ static int note_holds(const pa_task *x, int64_t c, int64_t *budget) {
    every task below it), gets the note as well (pa68par.c's stops asks its task once a count) */
 static int task_cancelled(const pa_task *from, int64_t d) {
   if (d == 0 || !from) return 0;
-  const pa_task *t, *hit = NULL; int held = 0; int64_t budget = from->depth + PA_ASK_STEPS;
+  const pa_task *t, *hit = NULL; int held = 0, bounded = 0; int64_t budget = from->depth + PA_ASK_STEPS;
   for (t = from; t; t = t->parent) {
     if (t != from) PA_TASKS_STEP();   /* (a test that stops at the task it asks of is no step up: a poll while an outcome is outstanding is one) */
     int64_t v = __atomic_load_n(&t->doomed, __ATOMIC_ACQUIRE);
@@ -240,6 +253,7 @@ static int task_cancelled(const pa_task *from, int64_t d) {
       if (h == 1) { PA_TASKS_SEEN(6); held = 1; break; }
       if (h == 2) { PA_TASKS_SEEN(9); hit = t; break; }
     }
+    if (t->flags & PA_TASK_INCB) { PA_TASKS_SEEN(16); bounded = 1; break; }   /* (X215) its creator's doom does not reach it */
     const pa_task *p = t->parent;
     if (p && p->kind == 0 && t->of_run <= __atomic_load_n(&p->given_up, __ATOMIC_ACQUIRE)) { PA_TASKS_SEEN(7); hit = t; break; }
   }
@@ -249,14 +263,14 @@ static int task_cancelled(const pa_task *from, int64_t d) {
     if (__atomic_load_n(&hit->doomed, __ATOMIC_ACQUIRE) <= 0) __atomic_store_n((int64_t *)&hit->doomed, (int64_t)1, __ATOMIC_RELEASE);
     return 1;
   }
-  const pa_task *stop = held ? t->parent : t;   /* (a note that held is renewed) */
+  const pa_task *stop = held || bounded ? t->parent : t;   /* (a note that held is renewed; (X215) the task at the boundary is not cancelled either) */
   if (!(d & 1)) {
     for (const pa_task *u = from; u != stop; u = u->parent) {
       PA_TASKS_STEP();
       int64_t w = __atomic_load_n(&u->doomed, __ATOMIC_ACQUIRE);
       if (w <= 0 && w != -(d + 1)) __atomic_compare_exchange_n((int64_t *)&u->doomed, &w, -(d + 1), 0, __ATOMIC_RELEASE, __ATOMIC_RELAXED);   /* (a mark set meanwhile stays) */
     }
-    const pa_task *p = t ? t->parent : NULL;   /* (t: the task the walk ended at, noted now, also where its note was of d already: a note a child's walk gave it; NULL: the walk went to the root) */
+    const pa_task *p = t && !(t->flags & PA_TASK_INCB) ? t->parent : NULL;   /* (t: the task the walk ended at, noted now, also where its note was of d already: a note a child's walk gave it; NULL: the walk went to the root, or (X215) t lies at a boundary, above which the answer is another) */
     if (p) {
       PA_TASKS_STEP();
       int64_t w = __atomic_load_n(&p->doomed, __ATOMIC_ACQUIRE);

@@ -1,0 +1,32 @@
+COMMENT A task inside a routine that a pure C function calls back, while its sibling's failure fixes the outcome of their
+  DPAR (spec 4.4, 5.4: the task is cancelled at the call's return, not inside the routine; the first review of X215a and
+  X215b, F5): inside the routine, after the sibling has failed, it runs a DPAR FOR, a DPAR and a future it awaits, and
+  checks their values.  The routine yields 1000 times what was wrong (1 the loop's sum, 10 the DPAR's units, 100 the
+  future's value) plus k; C folds them (fold3: 18 where all is right).  Two workers or more: the units meet through flags COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PURE PROC (INT, PURE PROC (INT) INT) INT fold3 = NEST PURE C "ffitest_fold3" PENDING 7;
+  PURE PROC (INT) INT set = NEST PURE C "ffitest_flag_set", wait = NEST PURE C "ffitest_flag_wait", ms = NEST PURE C "ffitest_ms",
+         sleep = NEST PURE C "ffitest_sleep_ms";
+  MODE Two = STRUCT (INT a, b);
+  PURE PROC spin = (INT n) INT: BEGIN INT until = ms (0) + n; INT s := 0; WHILE ms (0) < until DO s +:= 1 OD; n END;
+  PURE PROC late = (INT k) INT:
+    BEGIN INT bad := 0;
+          IF k = 1 THEN
+            VOID (set (1));
+            VOID (wait (2));
+            VOID (sleep (100));
+            [] INT r = DPAR FOR i TO 20000 DO i + spin (0) OD;
+            INT s := 0; FOR i TO 20000 DO s +:= r[i] OD;
+            IF s /= 200010000 THEN bad +:= 1 FI;
+            Two t = DPAR (spin (20) + 1, spin (20) + 2);
+            IF a OF t /= 21 OR b OF t /= 22 THEN bad +:= 10 FI;
+            FUT INT f = ASYNC (spin (50) + 3);
+            IF AWAIT f /= 53 THEN bad +:= 100 FI
+          FI;
+          bad * 1000 + k
+    END;
+  PURE PROC fails = (INT x) INT: BEGIN VOID (wait (1)); VOID (set (2)); x OVER (x - x) END;
+  Two both = DPAR (fails (5), fold3 (3, late));
+  print (("not here", newline))
+END

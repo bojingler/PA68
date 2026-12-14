@@ -1,0 +1,1 @@
+callbacks_par_fin_ref.a68:12:71: error F-implementation: the reference engine cannot hold a jump to fin or a stop that revokes in a constituent of a clause inside a callback until the C call returns in task main/PAR@callbacks_par_fin_ref.a68:12:53[1]

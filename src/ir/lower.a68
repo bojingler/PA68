@@ -1051,6 +1051,21 @@ DEF
            INT r = foreign_of[n];
            emit (io_closure, mode_of_unit[n], r, 0, 4 * depth_to (parent OF routines[r]) + 2, n)
       FI;
+    COMMENT (X215) the routine arguments of a call of a C function (spec/foreign_interface.md 4.4): each goes through a
+      trampoline made for the call (io_callback), with the pending value of its parameter from the hole's pending part
+      (D120: one unit a routine parameter, in their order; zeros where there is none), lowered where the call is made: the
+      units need no environ (the coercion pass sees to it) COMMENT
+    PROC callbacks = (INT hole, REF [] INT vals, INT nv, INT n) VOID:
+      BEGIN INT hm = canonical (t, mode_of_unit[hole]); INT ch = first OF nodes[hole]; INT pu := (ch > 0 | next OF nodes[ch] | 0);
+            FOR q TO nv DO
+              INT pm = child (t, hm, q);
+              IF c_borrowed (t, pm) = 4 THEN
+                INT pv = (pu > 0 | unit (pu) | 0);
+                IF pu > 0 THEN pu := next OF nodes[pu] FI;
+                vals[q] := emit (io_callback, pm, vals[q], pv, 0, n)
+              FI
+            OD
+      END;
     # the C hole an identity declaration ascribes to its identifier, 0 when it is none: a call of the identifier calls the C function in place #
     PROC foreign_of_decl = (INT d) INT:
       IF d <= 0 THEN 0
@@ -1863,6 +1878,15 @@ DEF
         INT m = mode_of_unit[n];
         (m < 1 | 0 |: kind (m) = mk_void | 0 | emit (io_skip, m, 0, 0, 0, n))
       FI;
+    COMMENT (X215, the first review's F9) the routine of the standard prelude a jump to fin or stop calls where it stands
+      (the postludes, the books), with the hole `callback settle` before it: inside a routine a C function calls, the
+      routine and the stop wait for the C call's return (D120; fin is a label of the standard environment, D114) COMMENT
+    PROC settled_call = (INT n, INT d) VOID:
+      IF d /= 0 THEN
+        INT sy = hole_of_decl (prelude_decl ("pa68_callback_settle"));
+        IF sy /= 0 THEN INT rv = slot_load (n, d, proc_void_mode); INT f = nx + 1; VOID (push_extra (rv)); VOID (emit (io_hole, void_mode, sy, f, 1, n)) FI;
+        prelude_call (n, d, proc_void_mode, 0)
+      FI;
     PROC jump_to = (INT n, INT d) VOID:
       IF d = 0 THEN VOID (emit (io_stop, 0, 0, 0, 0, n))
       ELIF node OF decls[d] = 0 THEN
@@ -1872,9 +1896,9 @@ DEF
         BOOL revoking = (sym OF decls[d] > 0 | symbols[sym OF decls[d]] = "fin" | FALSE) OR stop_revoking;
         IF body_of_node[n] = 0 AND body_kind[n] = 0 THEN
           IF in_environment (all_units, of_environment, n) THEN SKIP   # (the prelude's own routine ends with the jump) #
-          ELIF revoking AND (postludes_used OR (linking AND fin_decl /= 0) OR session_fin) THEN prelude_call (n, fin_decl, proc_void_mode, 0)   # (it writes the books too; M3: in a packet compiled for linking always) #
-          ELIF linking AND stop_decl /= 0 THEN prelude_call (n, stop_decl, proc_void_mode, 0)   # (M3) the program says whether it revokes #
-          ELIF books_used THEN prelude_call (n, books_decl, proc_void_mode, 0)
+          ELIF revoking AND (postludes_used OR (linking AND fin_decl /= 0) OR session_fin) THEN settled_call (n, fin_decl)   # (it writes the books too; M3: in a packet compiled for linking always) #
+          ELIF linking AND stop_decl /= 0 THEN settled_call (n, stop_decl)   # (M3) the program says whether it revokes #
+          ELIF books_used THEN settled_call (n, books_decl)
           FI
         FI;
         VOID (emit (io_stop, 0, 0, 0, 0, n))
@@ -2014,6 +2038,7 @@ DEF
                 INT f = nx + 1; FOR q TO nv DO VOID (push_extra (vals[q])) OD;
                 v := emit_hole (m, hole, f, nv, n)
               ELIF foreign /= 0 THEN
+                callbacks (foreign, vals, nv, n);
                 INT f = nx + 1; FOR q TO nv DO VOID (push_extra (vals[q])) OD;
                 FOR q TO nv DO lend_row_around (vals[q], n) OD;
                 waiting_call (foreign, n, TRUE);
@@ -2622,6 +2647,7 @@ DEF
               INT cm = canonical (t, mode OF rt); np := arity (t, cm) - 1; INT rm = child (t, cm, np + 1);
               nparams OF routines[r] := np;
               [1 : np + 1] INT ps; FOR i TO np DO VOID (new_slot); ps[i] := emit (io_ld, child (t, cm, i), 0, i, 0, n) OD;
+              callbacks (n, ps, np, n);
               INT f = nx + 1; FOR i TO np DO VOID (push_extra (ps[i])) OD;
               waiting_call (n, n, TRUE);
               INT v = emit (io_foreign, rm, hole_name (n), f, np, n);

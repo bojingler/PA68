@@ -1068,6 +1068,52 @@ DEF
             OD;
             ok
       END;
+    COMMENT (X215, D120) the pending part of a hole onto a C function given routines (spec/foreign_interface.md 4.4): one unit
+      for each routine parameter in their order, the value C gets from a callback of the call while a jump or a failure
+      waits for the call's return.  A unit of the routine's result mode, made of what needs no environ: denotations, the
+      standard environment's identities and its operators (it is elaborated where the call is made, and in the routine
+      the hole yields); for a routine that yields a scalar (a structure, FOREIGN among them, yields its zeros; VOID
+      nothing).  Zeros where none is given COMMENT
+    PROC pending_units = (INT n) INT: BEGIN INT k := 0; INT ch = first OF nodes[n]; INT u := (ch > 0 | next OF nodes[ch] | 0); WHILE u > 0 DO k +:= 1; u := next OF nodes[u] OD; k END;
+    PROC own_modes_from = (INT u0) VOID: BEGIN INT u := u0; WHILE u > 0 DO VOID (unit (u, strong, 0)); u := next OF nodes[u] OD END;   # (refused: every node keeps a mode) #
+    PROC pending_refused = (INT n) VOID: BEGIN INT ch = first OF nodes[n]; own_modes_from ((ch > 0 | next OF nodes[ch] | 0)) END;
+    PROC constant_unit = (INT u) BOOL:
+      IF u < 1 THEN FALSE
+      ELSE INT k = kind OF nodes[u];
+           IF k = nk_int_den OR k = nk_real_den OR k = nk_bits_den OR k = nk_char_den OR k = nk_true OR k = nk_false THEN TRUE
+           ELIF k = nk_identifier THEN
+             INT d = binding[u];
+             (d > 0 | (kind OF decls[d] = dk_identity | in_environment (units, env_unit, node OF decls[d]) | FALSE) | FALSE)
+           ELIF k = nk_monadic OR k = nk_dyadic THEN
+             INT d = operator_of[u]; INT l = first OF nodes[u];
+             IF (d > 0 | in_environment (units, env_unit, node OF decls[d]) | FALSE) THEN
+               constant_unit (l) AND (k = nk_monadic | TRUE | constant_unit (next OF nodes[l]))
+             ELSE FALSE
+             FI
+           ELIF k = nk_closed OR k = nk_serial OR k = nk_choice THEN   # (the first review's minor finding) every part constant: a parenthesis, a brief conditional #
+             INT c := first OF nodes[u]; BOOL all := c /= 0;
+             WHILE c /= 0 AND all DO all := constant_unit (c); c := next OF nodes[c] OD;
+             all
+           ELSE FALSE
+           FI
+      FI;
+    PROC pending_part = (INT n, INT m) VOID:   # m: the hole's routine mode (a C function's), or that of the routine text of an intrinsic `callback` #
+      BEGIN INT ch = first OF nodes[n]; INT u := (ch > 0 | next OF nodes[ch] | 0); INT i := 0;
+            PROC next_routine = INT: BEGIN INT found := 0; WHILE found = 0 AND i < proc_params (m) DO i +:= 1; IF c_borrowed (t, proc_param (m, i)) = 4 THEN found := i FI OD; found END;
+            WHILE u > 0 DO
+              INT k = next_routine;
+              IF k = 0 THEN error (u, "E-FFI-16", "a pending part has a value for each routine parameter of the C function, and no more"); own_modes_from (u); u := 0
+              ELSE INT rm = proc_result (proc_param (m, k));
+                   IF NOT c_scalar (t, rm) THEN
+                     error (u, "E-FFI-16", "parameter " + whole (k, 0) + " of the C routine yields " + sp (rm) + ": a pending value is that of a scalar (a structure yields its zeros, VOID nothing)");
+                     VOID (unit (u, strong, 0))
+                   ELIF unit (u, strong, rm) /= error_mode THEN
+                     IF NOT constant_unit (u) THEN error (u, "E-FFI-16", "a pending value is made of denotations and of the identities and operators of the standard environment: it needs no environ") FI
+                   FI;
+                   u := next OF nodes[u]
+              FI
+            OD
+      END;
     PROC apriori_hole = (INT n, INT s, INT m) Yield:
       IF m = 0 OR s < strong THEN error (n, "E-FFI-1", "a formal hole needs a strong position with a required mode"); error_mode
       ELSE INT ls = sym OF nodes[n]; STRING language = (ls > 0 | symbols[ls] | ""); INT marks = aux OF nodes[n];
@@ -1081,6 +1127,8 @@ DEF
              error (n, "E-FFI-5", "a hole marked PURE is a C function required as a pure routine (PURE PROC (REAL) REAL f = NEST PURE C ""name""), not "
                                   + (language = "C" | sp (m) | "an intrinsic"));
              error_mode
+           ELIF pending_units (n) > 0 AND NOT (language = "C" AND kind (m) = mk_proc AND NOT (UPB hole_text (n) >= 1 | hole_text (n)[1] = "&" | FALSE)) AND NOT (language = "PA68" AND hole_text (n) = "callback") THEN
+             error (n, "E-FFI-16", "a pending part belongs to a hole onto a C function that is given routines, or to the intrinsic callback"); pending_refused (n); error_mode
            ELIF language = "PA68" THEN
              # an intrinsic is the body of a routine of the standard environment and of nothing else #
              IF in_environment (units, env_unit, n) THEN m
@@ -1108,13 +1156,21 @@ DEF
              error_mode
            ELSE BOOL mappable := TRUE; INT rm = proc_result (m);
                 FOR i TO proc_params (m) DO
-                  IF c_borrowed (t, proc_param (m, i)) < 0 THEN   # (a value, a name of one, a row of them, a name of such a row) #
-                    error (n, "E-FFI-2", "parameter " + whole (i, 0) + " of the C routine has the mode " + sp (proc_param (m, i)) + ", which has no C type here"); mappable := FALSE
+                  INT pm = proc_param (m, i); INT how = c_borrowed (t, pm);
+                  IF how < 0 THEN   # (a value, a name of one, a row of them, a name of such a row, a routine that maps as a callback) #
+                    error (n, "E-FFI-2", "parameter " + whole (i, 0) + " of the C routine has the mode " + sp (pm) + ", which has no C type here"
+                                         + (kind (pm) = mk_proc | " (a routine C calls takes values with a C type or names of them and yields VOID or such a value)" | ""));
+                    mappable := FALSE
+                  ELIF how = 4 AND marks = 1 AND NOT is_pure_proc (pm) THEN
+                    # (X215) a pure C function calls back on the task that calls it, which may run pure routines only #
+                    error (n, "E-FFI-14", "parameter " + whole (i, 0) + " of a hole marked PURE is a routine C calls: it is a pure routine (PURE " + sp (pm) + "), not " + sp (pm));
+                    mappable := FALSE
                   FI
                 OD;
                 IF (kind (rm) = mk_void | FALSE | NOT maps_to_c (t, rm)) THEN
                   error (n, "E-FFI-2", "the result of the C routine has the mode " + sp (rm) + ", which has no C type here"); mappable := FALSE
                 FI;
+                IF mappable THEN pending_part (n, m) ELSE pending_refused (n) FI;
                 (mappable | m | error_mode)
            FI
       FI;

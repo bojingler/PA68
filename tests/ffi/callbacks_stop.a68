@@ -1,0 +1,10 @@
+COMMENT A stop inside a routine that a C function calls (spec/foreign_interface.md 4.4, as revised by D120): it waits for the
+  call's return as a jump does.  The routine yields its pending value 1 and the C loop stops there, writes its line by the
+  system's write and returns; then the program stops (status 0, nothing behind the call is elaborated) COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC (INT, PROC (INT) INT32) INT stop_on_say = NEST C "ffitest_stop_on_say" PENDING SHORTEN 1;
+  print (("before", newline));
+  INT said = stop_on_say (5, (INT k) INT32: (k = 2 | stop | SHORTEN 0));
+  print (("not here", newline))
+END

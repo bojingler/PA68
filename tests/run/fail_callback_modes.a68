@@ -1,0 +1,15 @@
+COMMENT What a C function may not be given as a routine (spec/foreign_interface.md 3.1, 4.4, X215): a routine that takes a row or
+  yields a name (E-FFI-2), an unqualified routine for a hole marked PURE (E-FFI-14), and pending parts that do not fit
+  (E-FFI-16): a value for a routine that yields VOID, more values than routine parameters, a value that needs an
+  environ, a pending part on a C object COMMENT
+BEGIN
+  PROC (INT, PROC ([] INT) INT) INT c1 = NEST C "f1";
+  PURE PROC (INT, PROC (INT) INT) INT c2 = NEST PURE C "f2";
+  PROC (INT, PROC (INT) VOID) INT c3 = NEST C "f3" PENDING 1;
+  PROC (INT, PROC (INT) INT) INT c4 = NEST C "f4" PENDING (1, 2);
+  INT k = 3;
+  PROC (INT, PROC (INT) INT) INT c5 = NEST C "f5" PENDING k;
+  INT obj = NEST C "obj" PENDING 1;
+  PROC (INT, PROC (INT) REF INT) INT c6 = NEST C "f6";
+  SKIP
+END

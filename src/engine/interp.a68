@@ -1199,6 +1199,9 @@ DEF
       which the exchange at a call never writes (it writes the scalars the program has changed, objects_to_c).  Looked at
       and written where not zero, byte by byte; a scalar is never written here, so what a function running beside has
       changed stays (F6b-2) COMMENT
+    # (X215) a trampoline for the call of a C function that follows: the reference engine's way comes with X215b #
+    PROC op_callback = (REF Task task, REF Act act, INT pc) VOID:
+      fail (task, "implementation", node OF instrs[pc], "the reference engine hands no routine to a C function yet");
     PROC op_c_clean = (REF Task task, REF Act act, INT pc) VOID:
       BEGIN Instr in = instrs[pc]; INT m = mode OF in;
             TINT at = object_place (cell_of (reg (act, a OF in)));
@@ -2310,6 +2313,7 @@ DEF
     hole_grp1 ("fflush", 182);
     hole_grp (("vec sum real", "vec sum int", "vec real rows", "vec real scalar", "vec real monadic", "vec int rows", "vec int scalar", "vec int monadic", "vec widen", "vec real to int", "vec find char", "vec find last char", "vec count char", "vec offer real", "vec offer int", "vec offer widen", "vec offer entier"), 183);
     hole_grp1 ("vec ready", 184);
+    hole_grp1 ("callback settle", 185);
     PROC mk_string = (REF Act act, STRING s) Value: string_value (s, char_mode, current_env (act));
     PROC compl_parts = (Value v, REF LONG REAL re, REF LONG REAL im) VOID:
       BEGIN REF StructVal s = struct_of (v); IF s ISNT REF StructVal (NIL) THEN re := real_of (v OF (fields OF s)[1]); im := real_of (v OF (fields OF s)[2]) ELSE re := real_of (v); im := LONG 0.0 FI END;
@@ -3161,13 +3165,17 @@ DEF
         LONG REAL v = real_of_text_fmt (string_of (a1), (wider | host_real_bits | bits), (wider | host_real_emin | SHORTEN int_of (args[3])));
         r := (finite_long (v) | v | - LONG 1.0)
       END;
+    # (X215, the first review's F9) fin, a stop that revokes, the books: the routine of the prelude runs behind the hole where
+      it stands (this engine has no callbacks yet, so nothing waits for a C call's return) #
+    PROC hole_callback_settle = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      r := EMPTY;
     # around a call that may wait (NEST BLOCKING C): `blocking begin` says so to the call that follows (op_foreign), `blocking end` takes it back #
     PROC hole_blocking_begin = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN wait_wanted := variant = 1; r := EMPTY END;
     # an item of the platform record: the routine of the runtime that the compiled engines ask too (rt/c/pa68platform.c, X96) #
     PROC hole_platform_item = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       r := long_of_tint (foreign_platform_item (tint_of (int_of (a1))));
-    [1 : 184] PROC (REF Task, REF Act, INT, REF [] Value, INT, INT, INT, INT, INT, BOOL, Value, Value, REF Value, REF BOOL) VOID hole_op;
+    [1 : 185] PROC (REF Task, REF Act, INT, REF [] Value, INT, INT, INT, INT, INT, BOOL, Value, Value, REF Value, REF BOOL) VOID hole_op;
     # (X106) the failures of hole, by a number: their messages were places in the frame of hole #
     PROC hole_failed = (REF Task task, INT node, INT why, STRING name) VOID:
       CASE why IN
@@ -3345,6 +3353,7 @@ DEF
     exec_op[io_foreign] := op_foreign; exec_op[io_foreign_object] := op_foreign_object;
     exec_op[io_lend_row] := op_nop_label;   # (X100) nothing to do: the call behind it lends the whole row, laid out with zeros, by the mark (op_foreign, X153) #
     exec_op[io_c_clean] := op_c_clean;
+    exec_op[io_callback] := op_callback;
     exec_op[io_ret] := op_ret;
     exec_op[io_br] := op_br;
     exec_op[io_brfalse] := op_brfalse;
@@ -3558,6 +3567,7 @@ DEF
     hole_op[182] := hole_fflush;
     hole_op[183] := hole_vec_sum_real;
     hole_op[184] := hole_vec_ready;
+    hole_op[185] := hole_callback_settle;
     # ---- the program: prelude modules first, their frames stay as the globals ---- #
     WHILE ncalls_away > 0 DO call_home (calls_away[1]) OD;   # (F6b-2) what a run before this one left out, a failed input of a session: its functions have returned before this run begins #
     REF Frame outer := NIL; REF Task main_task := NIL;

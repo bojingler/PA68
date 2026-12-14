@@ -566,3 +566,83 @@ int64_t pa_x_ffi_loaded(int64_t unused) {
   call.name[call.name_chars] = 0;
   return dl_iterate_phdr(names_library, call.name) != 0;
 }
+
+/* (X215) The stubs of callbacks (spec/foreign_interface.md 4.4).  C takes a routine as a function pointer and nothing beside it,
+   so every routine handed over needs an address of its own.  A stub is the same eleven bytes everywhere, sixteen apart in a
+   page of code: lea slot(%rip), %r10; jmp *8(%r10), the slot lying at the same distance in the page behind it and holding
+   the record and the entry of whoever took the stub (the compiled runtime's adapters, rt/c/pa68par.c; the reference
+   interpreter's generic entry).  A page of code is written while it is not executable, then made executable and never
+   written again; the page of slots is never executable (W^X).  A stub that is ended leads to a diagnostic: C called a
+   callback whose call had returned, or one released.  Ended stubs are taken again in the order they ended, by the thread
+   that ended them, and only when STUB_QUARANTINE others wait behind them: so such a call is caught unless that many
+   trampolines came and went since.  Pages are added as they are wanted, under a lock; a thread takes and ends its stubs
+   without one.  No dependency on the runtime: the interpreter built by GNU Algol 68 links this object alone. */
+#include <sys/mman.h>
+#define STUB_PAGE 4096
+#define STUB_SIZE 16
+#define STUBS_A_PAGE (STUB_PAGE / STUB_SIZE)
+#define STUB_QUARANTINE 1024
+typedef struct { void *record; void *entry; } stub_slot;
+static pthread_mutex_t stub_mu = PTHREAD_MUTEX_INITIALIZER;
+static unsigned char *stub_fresh = NULL; static int stub_fresh_left = 0;   /* the stubs of the newest page not taken yet (under stub_mu) */
+static __thread unsigned char **stub_ring = NULL;                        /* the ended stubs of this thread, the oldest at stub_head */
+static __thread int64_t stub_cap = 0, stub_head = 0, stub_count = 0;
+extern void pa68_sys_exit_now(int32_t code, const uint8_t *message, size_t length) __attribute__((weak, noreturn));
+void pa_x_stub_expired(void) {   /* C called an ended stub: the process ends with the diagnostic, as at a trap in foreign code (5.5) */
+  static const char text[] = "pa68: error F-implementation: a C function called a callback after the call it was given to had returned, "
+                             "or after release callback ended it (spec/foreign_interface.md 4.4)\n";
+  if (pa68_sys_exit_now) pa68_sys_exit_now(70, (const uint8_t *)text, sizeof text - 1);
+  if (write(2, text, sizeof text - 1) < 0) { }
+  _exit(70);
+}
+/* (the first review's F4) a routine given to a C call called on another thread, fiber or task than the call's: the process ends,
+   as at a call after the call's return (the compiled runtime asks in pa_x_cb_enter, the reference engine in callback_in) */
+int64_t pa_x_ffi_wrong_task(int64_t unused) {
+  static const char text[] = "pa68: error F-implementation: a C function called a routine it was given on another thread or task than the call's "
+                             "(spec/foreign_interface.md 4.4)\n";
+  (void)unused;
+  if (pa68_sys_exit_now) pa68_sys_exit_now(70, (const uint8_t *)text, sizeof text - 1);
+  if (write(2, text, sizeof text - 1) < 0) { }
+  _exit(70);
+}
+static unsigned char *stub_new(void) {   /* under stub_mu */
+  if (stub_fresh_left == 0) {
+    unsigned char *m = mmap(NULL, 2 * STUB_PAGE, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    if (m == MAP_FAILED) return NULL;
+    for (int k = 0; k < STUBS_A_PAGE; k++) {
+      unsigned char *st = m + k * STUB_SIZE;
+      int32_t disp = STUB_PAGE - 7;   /* rip behind the lea is st + 7; the slot is st + STUB_PAGE */
+      st[0] = 0x4c; st[1] = 0x8d; st[2] = 0x15; memcpy(st + 3, &disp, 4);   /* lea disp(%rip), %r10 */
+      st[7] = 0x41; st[8] = 0xff; st[9] = 0x62; st[10] = 0x08;             /* jmp *8(%r10) */
+      for (int q = 11; q < STUB_SIZE; q++) st[q] = 0xcc;
+    }
+    if (mprotect(m, STUB_PAGE, PROT_READ | PROT_EXEC) != 0) { munmap(m, 2 * STUB_PAGE); return NULL; }
+    stub_fresh = m; stub_fresh_left = STUBS_A_PAGE;
+  }
+  unsigned char *st = stub_fresh + (STUBS_A_PAGE - stub_fresh_left) * STUB_SIZE;
+  stub_fresh_left--;
+  return st;
+}
+/* a stub of this thread's for the record and the entry; NULL when the system gives no executable page */
+void *pa_x_stub_take(void *record, void *entry) {
+  unsigned char *st;
+  if (stub_count > STUB_QUARANTINE) { st = stub_ring[stub_head]; stub_head = (stub_head + 1) % stub_cap; stub_count--; }
+  else { pthread_mutex_lock(&stub_mu); st = stub_new(); pthread_mutex_unlock(&stub_mu); if (!st) return NULL; }
+  stub_slot *slot = (stub_slot *)(st + STUB_PAGE);
+  slot->record = record; __atomic_store_n(&slot->entry, entry, __ATOMIC_RELEASE);
+  return st;
+}
+void *pa_x_stub_record(void *stub) { return ((stub_slot *)((unsigned char *)stub + STUB_PAGE))->record; }
+/* the stub ends: a call through it is the diagnostic; it waits behind the stubs this thread ended before */
+void pa_x_stub_end(void *stub) {
+  stub_slot *slot = (stub_slot *)((unsigned char *)stub + STUB_PAGE);
+  __atomic_store_n(&slot->entry, (void *)pa_x_stub_expired, __ATOMIC_RELEASE); slot->record = NULL;
+  if (stub_count == stub_cap) {
+    int64_t cap = stub_cap ? 2 * stub_cap : 2 * STUB_QUARANTINE;
+    unsigned char **ring = malloc((size_t)cap * sizeof *ring);
+    if (!ring) return;   /* (the stub is lost, not taken again: never a wrong reuse) */
+    for (int64_t k = 0; k < stub_count; k++) ring[k] = stub_ring[(stub_head + k) % stub_cap];
+    free(stub_ring); stub_ring = ring; stub_cap = cap; stub_head = 0;
+  }
+  stub_ring[(stub_head + stub_count) % stub_cap] = stub; stub_count++;
+}

@@ -338,6 +338,13 @@ check-native: $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68main.o $(RT)/pa68ho
 $(RT)/libpa68ffitest.so: tests/ffi/ffitest.c $(RT)/flags | $(RT)
 > $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -shared -fPIC $< -o $@
 FFI_FLAGS := --standard rt/prelude/standard.a68 -L $(RT)
+# (X215) the tests of the first review of X215a and X215b (build/validation/x215/review/REPORT.md): on every engine, on the
+# compiled engines (a constituent halted inside a callback; a constituent's fin held), at two, four and 128 workers (a future
+# beside the call), on the reference engines (what they cannot hold: their documented F-implementation)
+X215_R1_ALL := tests/ffi/callbacks_regs.a68 tests/ffi/callbacks_regs_stack.a68 tests/ffi/callbacks_alias.a68 tests/ffi/callbacks_other_task.a68 tests/ffi/callbacks_quarantine.a68 tests/ffi/callbacks_truths.a68 tests/ffi/callbacks_fin.a68 tests/ffi/callbacks_stop_revoke.a68 tests/ffi/callbacks_pending_units.a68 tests/ffi/callbacks_name_kept.a68 tests/ffi/callbacks_name_own.a68
+X215_R1_COMPILED := tests/ffi/callbacks_stale_fiber.a68 tests/ffi/callbacks_other_fiber.a68 tests/ffi/callbacks_par_fin.a68
+X215_R1_WORKERS := tests/ffi/callbacks_other_worker.a68 tests/ffi/callbacks_cancel_values.a68
+X215_R1_REF := tests/ffi/callbacks_par_fin_ref.a68
 check-ffi: runtime $(S0)/pa68run $(S0)/pa68i $(RT)/libpa68ffitest.so
 > $(CC) $(PA68_CFLAGS) tests/native/ffi_test.c $(RT)/pa68ffi.o -lm -ldl -lpthread -rdynamic -o $(RT)/ffi_test && $(RT)/ffi_test
 # (X86) rows without elements whose bounds lie far apart, lent to C functions: the count is none; and rows that end at the largest
@@ -352,9 +359,9 @@ check-ffi: runtime $(S0)/pa68run $(S0)/pa68i $(RT)/libpa68ffitest.so
 > for e in pa68run pa68i; do \
 >   python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own tests/ffi/library.a68 tests/ffi/borrowed.a68 tests/ffi/structs.a68 tests/ffi/objects.a68 tests/ffi/constants.a68 tests/ffi/shared.a68 tests/ffi/deep.a68 tests/ffi/pure.a68 tests/ffi/padding.a68 tests/ffi/padding_rows.a68 tests/ffi/padding_owner.a68 tests/ffi/written.a68 tests/ffi/written_blocking.a68 tests/ffi/written_blocking_args.a68 tests/ffi/object_padding.a68 tests/ffi/values_kept.a68 tests/ffi/truths_row.a68 --jobs 3 --timeout 600 || exit 1; done
 > for e in pa68crun pa68nrun pa68jrun; do \
->   python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own tests/ffi/library.a68 tests/ffi/borrowed.a68 tests/ffi/structs.a68 tests/ffi/objects.a68 tests/ffi/constants.a68 tests/ffi/shared.a68 tests/ffi/deep.a68 tests/ffi/pure.a68 tests/ffi/extended.a68 tests/ffi/padding.a68 tests/ffi/padding_rows.a68 tests/ffi/padding_owner.a68 tests/ffi/written.a68 tests/ffi/written_blocking.a68 tests/ffi/written_blocking_args.a68 tests/ffi/object_padding.a68 tests/ffi/values_kept.a68 tests/ffi/truths_row.a68 --jobs 4 --timeout 600 || exit 1; done
+>   python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own tests/ffi/library.a68 tests/ffi/borrowed.a68 tests/ffi/structs.a68 tests/ffi/objects.a68 tests/ffi/constants.a68 tests/ffi/shared.a68 tests/ffi/deep.a68 tests/ffi/pure.a68 tests/ffi/extended.a68 tests/ffi/padding.a68 tests/ffi/padding_rows.a68 tests/ffi/padding_owner.a68 tests/ffi/written.a68 tests/ffi/written_blocking.a68 tests/ffi/written_blocking_args.a68 tests/ffi/object_padding.a68 tests/ffi/values_kept.a68 tests/ffi/truths_row.a68 tests/ffi/callbacks.a68 tests/ffi/callbacks_pending.a68 tests/ffi/callbacks_kept.a68 tests/ffi/callbacks_task.a68 tests/ffi/callbacks_more.a68 tests/ffi/callbacks_scope.a68 tests/ffi/callbacks_stop.a68 tests/ffi/callbacks_failure.a68 tests/ffi/callbacks_failure_task.a68 --jobs 4 --timeout 600 || exit 1; done
 > for e in pa68crun pa68nrun; do \
->   python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS) --opt" --own tests/ffi/library.a68 tests/ffi/borrowed.a68 tests/ffi/structs.a68 tests/ffi/objects.a68 tests/ffi/constants.a68 tests/ffi/shared.a68 tests/ffi/deep.a68 tests/ffi/pure.a68 tests/ffi/extended.a68 tests/ffi/padding.a68 tests/ffi/padding_rows.a68 tests/ffi/padding_owner.a68 tests/ffi/written.a68 tests/ffi/written_blocking.a68 tests/ffi/written_blocking_args.a68 tests/ffi/object_padding.a68 tests/ffi/values_kept.a68 tests/ffi/truths_row.a68 --jobs 4 --timeout 600 || exit 1; done
+>   python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS) --opt" --own tests/ffi/library.a68 tests/ffi/borrowed.a68 tests/ffi/structs.a68 tests/ffi/objects.a68 tests/ffi/constants.a68 tests/ffi/shared.a68 tests/ffi/deep.a68 tests/ffi/pure.a68 tests/ffi/extended.a68 tests/ffi/padding.a68 tests/ffi/padding_rows.a68 tests/ffi/padding_owner.a68 tests/ffi/written.a68 tests/ffi/written_blocking.a68 tests/ffi/written_blocking_args.a68 tests/ffi/object_padding.a68 tests/ffi/values_kept.a68 tests/ffi/truths_row.a68 tests/ffi/callbacks.a68 tests/ffi/callbacks_pending.a68 tests/ffi/callbacks_kept.a68 tests/ffi/callbacks_task.a68 tests/ffi/callbacks_more.a68 tests/ffi/callbacks_scope.a68 tests/ffi/callbacks_stop.a68 tests/ffi/callbacks_failure.a68 tests/ffi/callbacks_failure_task.a68 --jobs 4 --timeout 600 || exit 1; done
 # (X153, D83) a function marked BLOCKING given row values: their copies are made before the bracket and given back behind it,
 # under the collector's stress mode at one worker and four, with and without the optimiser; and the call that lends the whole
 # row behind the name of an element, decided by the lowering's mark, on the reference engines with and without the optimiser
@@ -362,6 +369,28 @@ check-ffi: runtime $(S0)/pa68run $(S0)/pa68i $(RT)/libpa68ffitest.so
 > for w in 1 4; do for o in "" "--opt"; do PA68_GC=stress PA68_WORKERS=$$w python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus \
 >   --flags "$(FFI_FLAGS) $$o" --own tests/ffi/written_blocking.a68 tests/ffi/written_blocking_args.a68 --jobs 2 --timeout 600 || exit 1; done; done
 > for o in "" "--opt"; do python3 tests/tools/run-check.py --engine $(S0)/pa68run --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS) $$o" --own tests/ffi/lend_reference.a68 --jobs 1 --timeout 600 || exit 1; done
+# (X215) routines given to C functions under the collector's stress mode at one worker and four, with and without the optimiser,
+# and one given to a function marked BLOCKING that the main thread calls in place while the pool's threads run (the thread
+# rejoins the count for the callback); a task inside a routine that a pure C function calls back, whose sibling fails meanwhile:
+# it is not cancelled before the call returns (two workers or more: the units meet through flags); jumps out of callbacks with
+# large local rows, many times over, which the data stack holds only where every landing gives back what the callback took;
+# and what a callback costs (tests/tools/cbcost-check.py)
+> for w in 1 4; do for o in "" "--opt"; do PA68_GC=stress PA68_WORKERS=$$w PA68_MEASURE_NS=0 PA68_CHUNK_NS=0 python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus \
+>   --flags "$(FFI_FLAGS) $$o" --own tests/ffi/callbacks.a68 tests/ffi/callbacks_pending.a68 tests/ffi/callbacks_task.a68 tests/ffi/callbacks_blocking.a68 --jobs 2 --timeout 600 || exit 1; done; done
+> for e in pa68crun pa68nrun pa68jrun; do \
+>   PA68_WORKERS=4 PA68_MEASURE_NS=0 PA68_CHUNK_NS=0 python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own tests/ffi/callbacks_blocking.a68 --jobs 1 --timeout 600 || exit 1; done
+> for e in pa68crun pa68nrun; do for o in "" "--opt"; do \
+>   PA68_WORKERS=4 python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS) $$o" --own tests/ffi/callbacks_cancel.a68 tests/ffi/callbacks_jumps.a68 --jobs 2 --timeout 600 || exit 1; done; done
+> python3 tests/tools/run-check.py --engine $(S0)/pa68jrun --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own tests/ffi/callbacks_jumps.a68 --jobs 1 --timeout 600
+> python3 tests/tools/cbcost-check.py --nc "$(S0)/pa68nc --standard rt/prelude/standard.a68" --cc "$(S0)/pa68cc --standard rt/prelude/standard.a68" --lib $(RT)
+> for e in pa68crun pa68nrun pa68jrun; do \
+>   python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own $(X215_R1_ALL) --jobs 4 --timeout 600 || exit 1; done
+> for e in pa68crun pa68nrun; do for o in "" "--opt"; do \
+>   python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS) $$o" --own $(X215_R1_ALL) $(X215_R1_COMPILED) --jobs 4 --timeout 600 || exit 1; done; done
+> python3 tests/tools/run-check.py --engine $(S0)/pa68jrun --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own $(X215_R1_COMPILED) --jobs 2 --timeout 600
+> for e in pa68crun pa68nrun; do for w in 2 4 128; do \
+>   PA68_WORKERS=$$w python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own $(X215_R1_WORKERS) --jobs 2 --timeout 600 || exit 1; done; done
+> PA68_WORKERS=4 python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS) --opt" --own $(X215_R1_WORKERS) --jobs 2 --timeout 600
 # (X153; D72 as the owner decided it) an assignation to an object of C's by its identifier leaves zeros in its bytes that are no
 # value: on the reference engine with --opt too, and natively under the stress mode
 > python3 tests/tools/run-check.py --engine $(S0)/pa68run --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS) --opt" --own tests/ffi/object_padding.a68 tests/ffi/values_kept.a68 tests/ffi/truths_row.a68 --jobs 1 --timeout 600

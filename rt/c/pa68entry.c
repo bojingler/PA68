@@ -203,6 +203,7 @@ pa_row1 pa_x_h_getenv(pa_row1 name) { return pa_h_getenv(name); }
 void pa_x_h_puts(pa_row1 s) { pa_h_puts(s); }
 pa_char pa_x_h_putchar(pa_char c) { return pa_h_putchar(c); }
 pa_int pa_x_h_event_base(pa_proc p) { return pa_h_event_base(p); }
+void pa_x_h_callback_settle(pa_proc p) { pa_h_callback_settle(p); }
 pa_int pa_x_h_event_storage(pa_proc p) { return pa_h_event_storage(p); }
 pa_bool pa_x_h_event_alive(pa_proc p, pa_int base, pa_int storage) { return pa_h_event_alive(p, base, storage); }
 pa_bool pa_x_h_same_routine(pa_proc p, pa_proc q) { return pa_h_same_routine(p, q); }

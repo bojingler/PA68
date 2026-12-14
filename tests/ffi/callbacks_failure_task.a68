@@ -1,0 +1,11 @@
+COMMENT A failure inside a pure routine that a pure C function calls on the task of a future (spec/foreign_interface.md 4.4, 5.2,
+  as revised by D120) waits for the call's return as the user task's does: C gets the pending value 1, which stops its
+  loop, writes its line and returns; then the task fails, and the AWAIT with it COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PURE PROC (INT, PURE PROC (INT) INT32) INT pstop_on_say = NEST PURE C "ffitest_stop_on_say" PENDING SHORTEN 1;
+  PURE PROC fails_at_two = (INT k) INT32: SHORTEN (k = 2 | k OVER (k - k) | 0);
+  FUT INT f = ASYNC (pstop_on_say (5, fails_at_two));
+  INT got = AWAIT f;
+  print (("not here", newline))
+END

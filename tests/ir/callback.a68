@@ -1,0 +1,11 @@
+COMMENT (X215) A routine given to a C function: the argument is a trampoline made for the call (callback, its pending value from the
+  hole's pending part, lowered where the call is made: D120), and so it is in the routine the hole yields, which a call
+  through a routine variable reaches COMMENT
+BEGIN
+  PROC (INT, PROC (INT) INT32) INT stop_on = NEST C "ffitest_stop_on" PENDING SHORTEN 1;
+  PROC (INT, PROC (INT) INT32) INT go_on = NEST C "ffitest_stop_on";
+  PROC ask = (INT k) INT32: SHORTEN (k = 3 | 1 | 0);
+  INT n = stop_on (10, ask) + go_on (4, ask);
+  PROC (INT, PROC (INT) INT32) INT later := stop_on;
+  print (later (2, ask) + n)
+END

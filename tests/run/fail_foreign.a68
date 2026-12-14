@@ -26,7 +26,7 @@ BEGIN
   PROC (REAL) [] INT rows = NEST C "fabs";                       # E-FFI-2: the result #
   PROC (SHORT SHORT REAL) REAL tiny = NEST C "fabs";             # E-FFI-2: a real below binary32 #
   PROC (SHORT SHORT SHORT REAL) REAL tinier = NEST C "fabs";     # E-FFI-2 #
-  PROC (PROC (INT) INT) INT routine = NEST C "labs";             # E-FFI-2: a routine #
+  PROC (PROC ([] INT) INT) INT routine = NEST C "labs";          # E-FFI-2: a routine that C could not call (it takes a row) #
   STRING object = NEST C "timezone";                             # E-FFI-2: an object whose mode has no C type #
   REF INT by_name = NEST C "timezone";                           # E-FFI-2: a name is the address, & before the identifier #
   INT address = NEST C "&timezone";                              # E-FFI-2: the address is a name, not a value #

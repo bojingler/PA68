@@ -1,0 +1,14 @@
+COMMENT A stop inside a routine a C function calls where the program revokes (PR stop: revoke PR, D70): it waits for the
+  call's return (D120; the C loop gets the pending value 1, stops there and says so), then the module's postlude runs and
+  the program stops (the first review of X215a and X215b, F9) COMMENT
+PR link "pa68ffitest" PR
+PR stop: revoke PR
+BEGIN
+  PROC (INT, PROC (INT) INT32) INT stop_on_say = NEST C "ffitest_stop_on_say" PENDING SHORTEN 1;
+  MODULE Post = DEF PUB INT v = 1 POSTLUDE print (("postlude", newline)) FED;
+  ACCESS Post
+  BEGIN
+    VOID (stop_on_say (4, (INT k) INT32: BEGIN IF k = v + 1 THEN stop FI; SHORTEN 0 END));
+    print (("not here", newline))
+  END
+END

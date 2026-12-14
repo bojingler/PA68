@@ -1,0 +1,53 @@
+COMMENT A jump out of a routine that a C function calls (spec/foreign_interface.md 4.4, as revised by D120): it waits for the
+  call's return.  Meanwhile the routine yields its pending value to C, and so does every call of it that follows, which
+  runs no PA/68 code; then the jump goes on.  With the pending value 1 the C loop of the test library that stops on
+  nonzero stops at once; without a pending part the value is zero and the loop goes on to its end.  A jump inside the
+  routine is an ordinary jump, also one from a routine it calls to a label of its own.  A jump from an inner callback to a label of the outer callback goes on behind the
+  inner call, inside the outer one COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC (INT, PROC (INT) INT32) INT stop_on = NEST C "ffitest_stop_on" PENDING SHORTEN 1;
+  PROC (INT, PROC (INT) INT32) INT go_on = NEST C "ffitest_stop_on";
+  PROC INT last_stop = NEST C "ffitest_last_stop";
+  PROC (PROC (INT) INT, INT) INT apply = NEST C "ffitest_apply" PENDING 77;
+  INT seen := 0;
+  # the routine leaves at its third call: the C loop gets the pending value 1 and stops there, then the jump goes on #
+  BEGIN
+    PROC ask = (INT k) INT32: BEGIN seen +:= 1; IF k = 3 THEN GOTO left FI; SHORTEN 0 END;
+    print (("stop_on: ", whole (stop_on (10, ask), 0), newline));
+    left: print (("left after ", whole (seen, 0), " calls; C stopped at ", whole (last_stop, 0), newline))
+  END;
+  # without a pending part the value is zero: the C loop goes on, the routine is not called again, then the jump #
+  seen := 0;
+  BEGIN
+    PROC ask2 = (INT k) INT32: BEGIN seen +:= 1; IF k = 3 THEN GOTO left2 FI; SHORTEN 0 END;
+    print (("go_on: ", whole (go_on (10, ask2), 0), newline));
+    left2: print (("left after ", whole (seen, 0), " calls; C went on to ", whole (last_stop, 0), newline))
+  END;
+  # a jump that stays inside the callback is an ordinary jump #
+  BEGIN
+    PROC inner = (INT k) INT32: BEGIN INT r := 0; IF k = 2 THEN GOTO here FI; r := 0; here: SHORTEN (k = 3 | 1 | r) END;
+    print (("inner: ", whole (go_on (4, inner), 0), " ", whole (last_stop, 0), newline));
+    PROC inner2 = (INT k) INT32:
+      BEGIN PROC away = VOID: GOTO done;
+            INT32 r := SHORTEN 0;
+            IF k = 2 THEN away FI;
+            r := SHORTEN (k = 4 | 1 | 0);
+            done: r
+      END;
+    print (("inner2: ", whole (go_on (6, inner2), 0), " ", whole (last_stop, 0), newline))
+  END;
+  # nested: a jump out of an inner callback to a label of the outer callback goes on behind the inner call #
+  BEGIN
+    PROC outer = (INT x) INT:
+      BEGIN INT got := 0;
+            got := apply ((INT y) INT: (y = 2 | GOTO back | y * 10), x);
+            print (("outer got ", whole (got, 0), newline));
+            x
+      EXIT
+      back: print (("back in outer", newline)); -1
+      END;
+    print (("apply outer 1: ", whole (apply (outer, 1), 0), newline));
+    print (("apply outer 2: ", whole (apply (outer, 2), 0), newline))
+  END
+END

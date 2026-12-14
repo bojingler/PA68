@@ -767,3 +767,145 @@ double ffitest_clobber_vectors(double x) {
 #endif
   return x + 0.5;
 }
+
+/* (X215) functions that are given routines and call them back (spec/foreign_interface.md 4.4): once, n times folding the
+   results, until one answers nonzero (the C loop D120's pending value stops), with pointers to the function's own locals,
+   with every class of the convention as parameters and results (a float, a long double, a 128-bit integer, a byte, a
+   truth value, a character, structures in real registers, in both kinds, in memory), with more arguments than the
+   registers hold, and one that keeps the pointer for a later call */
+/* the stack below the caller, where the frame of the routine's adapter will lie, filled with a byte: what an adapter
+   leaves unwritten there is that byte (zeros for a name's scope, 0x5a for a structure's padding) */
+static __attribute__((noinline)) void ffitest_fill_below(unsigned char v) { volatile unsigned char b[8192]; for (int i = 0; i < 8192; i++) b[i] = v; }
+int64_t ffitest_apply(int64_t (*f)(int64_t), int64_t x) { return f(x); }
+int64_t ffitest_fold(int64_t (*f)(int64_t, int64_t), int64_t n) { int64_t acc = 0; for (int64_t i = 1; i <= n; i++) acc = f(acc, i); return acc; }
+static int64_t ffitest_stopped_at;
+int64_t ffitest_stop_on(int64_t n, int32_t (*f)(int64_t)) { int64_t k = 0; while (k < n) { k++; if (f(k)) break; } ffitest_stopped_at = k; return k; }
+int64_t ffitest_last_stop(void) { return ffitest_stopped_at; }
+int64_t ffitest_visit(int64_t n, void (*f)(int64_t *, int64_t)) {
+  int64_t a[16] = {0}; int64_t s = 0;
+  if (n > 16) n = 16;
+  for (int64_t i = 0; i < n; i++) { ffitest_fill_below(0); f(&a[i], i); }
+  for (int64_t i = 0; i < n; i++) s = s * 3 + a[i];
+  return s;
+}
+float ffitest_apply_float(float (*f)(float, double), float x) { return f(x, 2.5); }
+long double ffitest_apply_ld(long double (*f)(long double), long double x) { return f(x) + 1; }
+__int128 ffitest_apply_wide(__int128 (*f)(__int128, int8_t), __int128 x) { return f(x, -3); }
+bool ffitest_any(int64_t n, bool (*f)(int64_t, uint32_t)) { for (int64_t i = 0; i < n; i++) if (f(i, (uint32_t)('a' + i))) return true; return false; }
+struct ffitest_pt { double x, y; };
+struct ffitest_mix { int32_t i; double d; };
+struct ffitest_big { int64_t a, b, c; };
+double ffitest_points(int64_t n, struct ffitest_pt (*f)(struct ffitest_pt, int64_t)) {
+  struct ffitest_pt p = { 1.0, 2.0 };
+  for (int64_t i = 0; i < n; i++) p = f(p, i);
+  return p.x + 1000.0 * p.y;
+}
+int64_t ffitest_big_of(struct ffitest_big (*f)(int64_t, struct ffitest_mix), int64_t k) {
+  struct ffitest_mix m = { (int32_t)k, (double)k * 0.5 };
+  struct ffitest_big b = f(k, m);
+  return b.a + 10 * b.b + 100 * b.c;
+}
+double ffitest_many(double (*f)(int64_t, int64_t, int64_t, int64_t, int64_t, int64_t, int64_t, double, double, double, double, double,
+                                double, double, double, double, int8_t)) {
+  return f(1, 2, 3, 4, 5, 6, 7, 0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5, -9);
+}
+static int64_t (*ffitest_kept)(int64_t);
+void ffitest_keep(int64_t (*f)(int64_t)) { ffitest_kept = f; }
+int64_t ffitest_call_kept(int64_t x) { return ffitest_kept ? ffitest_kept(x) : -1; }
+/* (X215) a comparison of C's for qsort, by its address: the cost check gives qsort a routine of the program's and this one */
+static int64_t ffitest_compared;
+static int ffitest_cmp64(const void *a, const void *b) { int64_t x = *(const int64_t *)a, y = *(const int64_t *)b; ffitest_compared++; return (x > y) - (x < y); }
+void *ffitest_cmp64_address(void) { return (void *)ffitest_cmp64; }
+int64_t ffitest_compared_count(void) { int64_t n = ffitest_compared; ffitest_compared = 0; return n; }
+int64_t ffitest_ns(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (int64_t)t.tv_sec * 1000000000 + t.tv_nsec; }
+/* (X215) a truth value as C may give it, any byte (3.1: nonzero is TRUE); a row lent whole by its first element, which C
+   writes before it calls back and reads after (the routine reads and writes the same row by the program's name); a C loop
+   that says on the standard output, by a write of its own, that it came to its end; and two flags between two tasks */
+int64_t ffitest_raw_truth(int64_t (*f)(uint8_t)) { return f(2) * 10 + f(0); }
+int64_t ffitest_lent_round(int64_t *a, int64_t n, void (*f)(void)) {
+  a[2] = 7; f();
+  int64_t s = 0; for (int64_t k = 0; k < n; k++) s = s * 1000 + a[k];
+  return s;
+}
+#include <stdio.h>
+#include <unistd.h>
+int64_t ffitest_stop_on_say(int64_t n, int32_t (*f)(int64_t)) {
+  int64_t k = 0; while (k < n) { k++; if (f(k)) break; }
+  char text[64]; int l = snprintf(text, sizeof text, "stop_on_say came to its end at %lld\n", (long long)k);
+  if (write(1, text, (size_t)l) < 0) { }
+  return k;
+}
+static volatile int ffitest_flag_a, ffitest_flag_b;
+int64_t ffitest_set_a(int64_t v) { ffitest_flag_a = (int)v; return v; }
+int64_t ffitest_wait_a_set_b(int64_t ms) { int64_t end = ffitest_ms(0) + ms; while (!ffitest_flag_a && ffitest_ms(0) < end) ; ffitest_flag_b = 1; return ffitest_flag_a; }
+int64_t ffitest_flag_b_seen(int64_t unused) { (void)unused; return ffitest_flag_b; }
+/* (X215) the bytes of a routine's result that are no value (D72, spec 3.1): a structure with padding in registers and one in
+   memory (a structure that is one long double comes back on the x87 stack, where there are none).  The C function calls
+   each through a type of the same class without padding (two integral words; three words in memory), so that it reads
+   every byte the routine gave and not what its own copy of a structure would keep (a C compiler may store the fields
+   alone), and counts the bytes that are not zero there, for each of the two */
+struct ffitest_w2 { uint64_t w[2]; };
+struct ffitest_w3 { uint64_t w[3]; };
+int64_t ffitest_result_pads(void *f, void *g) {
+  int64_t bad_p = 0, bad_q = 0, sum = 0;
+  for (int64_t k = 1; k <= 3; k++) {
+    ffitest_fill_below(0x5a); struct ffitest_w2 p = ((struct ffitest_w2 (*)(int64_t))f)(k);
+    ffitest_fill_below(0x5a); struct ffitest_w3 q; memset(&q, 0x5a, sizeof q); q = ((struct ffitest_w3 (*)(int64_t))g)(k);
+    const unsigned char *bp = (const unsigned char *)&p, *bq = (const unsigned char *)&q;
+    for (int i = 1; i < 8; i++) bad_p += bp[i] != 0;
+    for (int i = 1; i < 8; i++) bad_q += bq[i] != 0;
+    sum += (int8_t)bp[0] + (int64_t)p.w[1] + (int8_t)bq[0] + (int64_t)q.w[1] + (int64_t)q.w[2];
+  }
+  return (bad_p * 100 + bad_q) * 1000 + sum;
+}
+
+/* (X215, the first review of X215a and X215b, build/validation/x215/review/REPORT.md) the functions of its tests: a C function
+   that keeps values in the callee-saved registers across its calls of a routine, as a C compiler does at -O2 (F1); two
+   names of one storage given to a routine (F3); a trampoline kept by one call and called from another task's call (F4);
+   flags between the units of a DPAR (F5); a call that is given one routine and calls the pointer kept from an earlier
+   call (F6); truth values as any byte inside structures C passes by value (F7) */
+#include <pthread.h>
+__attribute__((noinline)) int64_t ffitest_pressure(int64_t n, int32_t (*f)(int64_t)) {
+  uint64_t a = 1, b = 2, c = 3, d = 4, e = 5, g = 6;
+  for (int64_t k = 1; k <= n; k++) {
+    int32_t r = f(k);
+    a += (uint64_t)k + (uint64_t)r; b ^= a * 3; c = c * 5 + b; d -= c * 7; e += d ^ a; g += e * b;
+  }
+  uint64_t s = a ^ b ^ c ^ d ^ e ^ g;
+  char t[96]; int l = snprintf(t, sizeof t, "pressure: %llu\n", (unsigned long long)s);
+  if (write(1, t, (size_t)l) < 0) { }
+  return (int64_t)(s & 0xffff);
+}
+int64_t ffitest_alias(int64_t (*f)(int64_t *, int64_t *)) { int64_t a = 1; int64_t r = f(&a, &a); return a * 1000 + r; }
+int64_t ffitest_elem(int64_t *row, int64_t n, int64_t (*f)(int64_t *, int64_t)) { (void)n; int64_t r = f(&row[1], n); return row[1] * 1000 + r; }
+int64_t ffitest_global = 0;
+int64_t ffitest_global_ptr(int64_t (*f)(int64_t *)) { ffitest_global = 3; int64_t r = f(&ffitest_global); return ffitest_global * 10000 + r; }
+static int64_t (*ffitest_held_cb)(int64_t); static volatile int ffitest_held_state;
+int64_t ffitest_hold_and_call(int64_t (*f)(int64_t), int64_t x) { ffitest_held_cb = f; int64_t r = f(x); ffitest_held_cb = NULL; return r; }
+int64_t ffitest_hold_and_wait(int64_t (*f)(int64_t), int64_t ms) {   /* (marked BLOCKING by the program) keeps the pointer and waits */
+  ffitest_held_cb = f; __atomic_store_n(&ffitest_held_state, 1, __ATOMIC_SEQ_CST);
+  int64_t end = ffitest_ms(0) + ms; while (__atomic_load_n(&ffitest_held_state, __ATOMIC_SEQ_CST) != 2 && ffitest_ms(0) < end) { }
+  ffitest_held_cb = NULL; return ffitest_held_state;
+}
+int64_t ffitest_held_ready(int64_t unused) { (void)unused; return __atomic_load_n(&ffitest_held_state, __ATOMIC_SEQ_CST) == 1; }
+int64_t ffitest_call_held(int64_t x) {   /* waits until a pointer is held (a while at most), then calls it */
+  int64_t end = ffitest_ms(0) + 20000; while (__atomic_load_n(&ffitest_held_state, __ATOMIC_SEQ_CST) != 1 && !ffitest_held_cb && ffitest_ms(0) < end) { }
+  int64_t r = ffitest_held_cb ? ffitest_held_cb(x) : -1;
+  __atomic_store_n(&ffitest_held_state, 2, __ATOMIC_SEQ_CST); return r;
+}
+static volatile int64_t ffitest_flags[16];
+int64_t ffitest_flag_set(int64_t i) { __atomic_store_n(&ffitest_flags[i & 15], 1, __ATOMIC_SEQ_CST); return i; }
+int64_t ffitest_flag_get(int64_t i) { return __atomic_load_n(&ffitest_flags[i & 15], __ATOMIC_SEQ_CST); }
+int64_t ffitest_flag_wait(int64_t i) { int64_t end = ffitest_ms(0) + 20000; while (!__atomic_load_n(&ffitest_flags[i & 15], __ATOMIC_SEQ_CST) && ffitest_ms(0) < end) { } return ffitest_flags[i & 15]; }
+int64_t ffitest_sleep_ms(int64_t ms) { struct timespec t = { ms / 1000, (ms % 1000) * 1000000 }; nanosleep(&t, NULL); return ms; }
+int64_t ffitest_fold3(int64_t n, int64_t (*f)(int64_t)) {   /* every result folded: s * 3 + f(k), said on the standard output */
+  int64_t s = 0; for (int64_t k = 1; k <= n; k++) s = s * 3 + f(k);
+  char t[64]; int l = snprintf(t, sizeof t, "fold3: %lld\n", (long long)s); if (write(1, t, (size_t)l) < 0) { } return s;
+}
+int64_t ffitest_kept_with(int64_t (*g)(int64_t), int64_t x) { (void)g; return ffitest_kept ? ffitest_kept(x) : -1; }
+struct ffitest_tb { uint8_t b; double d; uint8_t c; };
+struct ffitest_tb2 { uint8_t b, c; };
+int64_t ffitest_raw_struct(int64_t (*f)(struct ffitest_tb, struct ffitest_tb2, uint8_t)) {
+  struct ffitest_tb s = { 2, 1.5, 0 }; struct ffitest_tb2 t = { 0x80, 3 };
+  return f(s, t, 0xfe);
+}

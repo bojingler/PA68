@@ -1,0 +1,17 @@
+COMMENT Names C gives a routine that name one storage (spec/foreign_interface.md 3.1, 4.4, 12; the first review of X215a and
+  X215b, F3): the same local given twice; an element of the row the call was lent, beside the program's own name of the
+  row; the address of a C object the program names.  A write through one name is what the other reads, the two are one
+  name (IS), and C reads the last write COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC (PROC (REF INT, REF INT) INT) INT alias = NEST C "ffitest_alias";
+  print ((whole (alias ((REF INT p, REF INT q) INT: BEGIN p := 5; INT seen = q; q := 7; (p IS q | 100 | 0) + seen END), 0), newline));
+  PROC (REF INT, INT, PROC (REF INT, INT) INT) INT elem = NEST C "ffitest_elem";
+  [1 : 3] INT row := (10, 20, 30);
+  print ((whole (elem (row[1], 3, (REF INT e, INT n) INT: BEGIN e := 21; INT seen = row[2]; row[2] := 22; (e IS row[2] | 100 | 0) + seen END), 0), newline));
+  print ((whole (row[2], 0), newline));
+  REF INT g = NEST C "&ffitest_global";
+  PROC (PROC (REF INT) INT) INT global_ptr = NEST C "ffitest_global_ptr";
+  print ((whole (global_ptr ((REF INT p) INT: BEGIN p := 10; INT a = g; g := 20; INT b = p; (p IS g | 1000 | 0) + a * 10 + b END), 0), newline));
+  print ((whole (g, 0), newline))
+END

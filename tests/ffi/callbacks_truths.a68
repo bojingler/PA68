@@ -1,0 +1,10 @@
+COMMENT Truth values that C gives a routine as bytes other than 0 and 1 (spec 3.1: any nonzero byte is TRUE; the first review
+  of X215a and X215b, F7): fields of a structure passed in a real and an integral register, the fields of a structure of
+  two bytes, a lone parameter.  Each is TRUE in every respect: NOT of it is FALSE and it equals TRUE COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Tb = STRUCT (BOOL b, REAL d, BOOL c), Tbtwo = STRUCT (BOOL b, c);
+  PROC (PROC (Tb, Tbtwo, BOOL) INT) INT raw = NEST C "ffitest_raw_struct";
+  PROC show = (BOOL x) STRING: (x | "T" | "F") + (NOT x | "T" | "F") + (x = TRUE | "=" | "/") + " ";
+  print ((whole (raw ((Tb s, Tbtwo t, BOOL u) INT: BEGIN print ((show (b OF s), show (c OF s), show (b OF t), show (c OF t), show (u), newline)); 0 END), 0), newline))
+END

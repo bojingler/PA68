@@ -1,0 +1,19 @@
+COMMENT A routine of a constituent's call, kept by its C function while the constituent is halted at a DOWN inside it, is
+  called by a C function of the other constituent (spec 4.4; the first review of X215a and X215b, F4: it ran on the other
+  constituent's fiber, and its jump to a label of the first ended the process by a fault).  The process ends with status
+  70 and the diagnostic (on the compiled engines: the reference engine cannot halt inside a callback) COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC (PROC (INT) INT, INT) INT hold_and_call = NEST C "ffitest_hold_and_call";
+  PROC (INT) INT call_held = NEST C "ffitest_call_held";
+  SEMA s = LEVEL 0;
+  INT calls := 0;
+  PAR (BEGIN
+         INT r = hold_and_call ((INT x) INT: BEGIN calls +:= 1; IF calls = 1 THEN DOWN s ELSE GOTO mine FI; x END, 5);
+         print (("a: ", whole (r, 0), newline))
+         EXIT
+         mine: print (("a jumped", newline))
+       END,
+       BEGIN print (("b: ", whole (call_held (7), 0), newline)); UP s END);
+  print (("not here ", whole (calls, 0), newline))
+END

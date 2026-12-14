@@ -1,0 +1,16 @@
+COMMENT A C function keeps the pointer of a routine; the program calls a C function given no routine 1024 times (labs); then a
+  C function given another routine calls the kept pointer instead of its own.  No trampoline of the program's has ended
+  since the kept one: the diagnostic of an ended trampoline, status 70, never a run of a routine (spec 4.4).  The first
+  review of X215a and X215b, F6: the interpreter PA/68 built made a trampoline of its own for every C call it makes, in the
+  ring of the program's, and the kept stub was taken again for the other routine (which ran) COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC (PROC (INT) INT) VOID keep = NEST C "ffitest_keep";
+  PROC (PROC (INT) INT, INT) INT kept_with = NEST C "ffitest_kept_with";
+  PROC (INT) INT c_labs = NEST C "labs";
+  INT s := 0;
+  keep ((INT x) INT: x + 1);
+  FOR i TO 1024 DO s +:= c_labs (-i) OD;
+  print ((whole (s, 0), newline));
+  print ((whole (kept_with ((INT x) INT: BEGIN print (("the other routine ran with ", whole (x, 0), newline)); x * 100 END, 5), 0), newline))
+END

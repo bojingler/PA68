@@ -147,7 +147,8 @@ DEF
     PURE PROC is_void = (INT m) BOOL: kd (m) = mk_void;
     { (X100, D72) the bytes of a C representation that are no value (CABI: c_value_bytes), for the modes that this text gives
       to C functions: by value, behind a name, as the elements of a row, and of the objects of C's that an assignation
-      cleans (c-clean, X153).  pads[m] = 0: mode m has none, or no C function is given it and no object of it is cleaned;
+      cleans (c-clean, X153), and what a routine given to a C function yields to it (X215).  pads[m] = 0: mode m has none, or
+      no C function is given it, no object of it is cleaned and no callback yields it;
       else pads[pads[m]] is the number of their runs, and the offset and the length of each run follow }
     [] INT pads =
       BEGIN REF [] INT buf := HEAP [0 : nm + 64] INT; INT cap := nm + 64, used := nm;
@@ -181,6 +182,7 @@ DEF
                   note ((kd (held) = mk_row | referent (held) | held))             { of a row its elements }
                 OD
               ELIF op OF instrs[i] = io_c_clean THEN note (mode OF instrs[i])
+              ELIF op OF instrs[i] = io_callback THEN INT m = mode OF instrs[i]; note (kid (m, nkids (m)))   { (X215) what a routine yields to C }
               FI
             OD;
             [0 : used] INT exact; FOR q FROM 0 TO used DO exact[q] := buf[q] OD; exact
@@ -626,6 +628,7 @@ DEF
     hole_grp1 ("fflush", 203);
     hole_grp (("vec sum real", "vec sum int", "vec real rows", "vec real scalar", "vec real monadic", "vec int rows", "vec int scalar", "vec int monadic", "vec widen", "vec real to int", "vec find char", "vec find last char", "vec count char", "vec offer real", "vec offer int", "vec offer widen", "vec offer entier"), 204);
     hole_grp1 ("vec ready", 205);
+    hole_grp1 ("callback settle", 206);
     # (X123) the routines whose frames a closure of non-primal scope is made over (the parent of the routine it makes) #
     [] BOOL home_of_closure =
       BEGIN [1 : nr + 1] BOOL h; FOR k TO nr + 1 DO h[k] := FALSE OD;
@@ -743,7 +746,7 @@ DEF
       ELIF op = io_deref OR op = io_deproc OR op = io_widen OR op = io_unite OR op = io_rowed OR op = io_void OR op = io_relax OR op = io_select
            OR op = io_brfalse OR op = io_brcase OR op = io_await OR op = io_snapshot OR op = io_assert OR op = io_conforms OR op = io_unwrap
            OR op = io_task_index THEN use (a)
-      ELIF op = io_check_yield THEN use (a); IF b > 0 THEN use (b) FI
+      ELIF op = io_check_yield OR op = io_callback THEN use (a); IF b > 0 THEN use (b) FI
       ELIF op = io_closure THEN IF b > 0 THEN use (b) FI
       ELIF op = io_ret THEN IF a > 0 THEN use (a) FI
       ELIF op = io_lwb OR op = io_upb OR op = io_elems THEN use (a); IF b > 0 THEN use (b) FI
@@ -1172,7 +1175,9 @@ DEF
                OUT fail_expr ("implementation", nd, "hole " + name + " is not implemented by the C backend", ct)
                ESAC),
               # (X172d) vec ready: a device is ready and the row has elements #
-              ("((pa_bool)(pa_vec_on && " + a1 + " > 0))")
+              ("((pa_bool)(pa_vec_on && " + a1 + " > 0))"),
+              # (X215, the first review's F9) before the routine of a jump to fin or stop: inside a callback it waits #
+              ("pa_h_callback_settle(" + a1 + ")")
             OUT fail_expr ("implementation", nd, "hole " + name + " is not implemented by the C backend", ct)
             ESAC
       END;
@@ -1658,6 +1663,49 @@ DEF
           line ("  t->value = cell;")
         ELSE line (("  *(", rt, " *)t->value = ", call, ";"))
         FI;
+        line ("}")
+      FI
+    OD;
+    COMMENT (X215) the adapters of callbacks (spec/foreign_interface.md 4.4; rt/c/pa68par.c): for every io_callback the C function
+      that the stub of its trampoline leads to through the runtime's bridge, which puts the record into pa_cb_current (a C
+      function cannot read r10, where the stub leaves the slot).  It opens the boundary, calls the routine with its static
+      link (a name C gives made a name of the callback's own scope, a truth value 0 or 1), closes the boundary and yields
+      the result; an outcome that lands at the boundary comes back through __builtin_setjmp, and the result is then the
+      routine's pending value, as it is where the boundary was not opened (an outcome waits already; D120) COMMENT
+    # (the first review's F7) the truth values inside a structure C passes by value: whatever byte C gave, TRUE is 1 #
+    PROC cb_truths = (INT sm, STRING lvalue) STRING:
+      IF kd (sm) = mk_bool THEN lvalue + " = (pa_bool)(" + lvalue + " != 0);"
+      ELIF kd (sm) = mk_struct THEN STRING ts := ""; FOR f TO nkids (sm) DO ts +:= cb_truths (kid (sm, f), lvalue + ".f" + w (f)) OD; ts
+      ELSE ""
+      FI;
+    FOR i TO ni DO
+      Instr in = instrs[i];
+      IF (op OF in = io_callback | needed[routine_of_instr[i]] | FALSE) THEN
+        INT m = mode OF in; INT np = nkids (m) - 1; INT rm = kid (m, np + 1);
+        STRING rt = (is_void (rm) | "void" | ctype (rm));
+        STRING params := "", types := "pa_frame *", actuals := "rec->routine.env";
+        FOR k TO np DO
+          INT pm = kid (m, k); STRING a = "a" + w (k);
+          params +:= (k > 1 | ", " | "") + (kd (pm) = mk_ref | "void *" | ctype (pm)) + " " + a;
+          types +:= ", " + ctype (pm);
+          actuals +:= ", " + (kd (pm) = mk_ref | "(pa_ref){ " + a + ", b.age }" |: kd (pm) = mk_bool | "(pa_bool)(" + a + " != 0)" | a)
+        OD;
+        line (("static ", rt, " pa_cba", w (i), "(", (np = 0 | "void" | params), ") {"));
+        line ("  pa_cb_record *rec = pa_cb_current; pa_cb_bound b; b.kind = 1;");
+        FOR k TO np DO IF kd (kid (m, k)) = mk_struct THEN STRING ts = cb_truths (kid (m, k), "a" + w (k)); IF ts /= "" THEN line (("  ", ts)) FI FI OD;
+        IF is_void (rm) THEN
+          line (("  if (pa_x_cb_enter(rec, &b) == 0 && __builtin_setjmp(b.jb) == 0) ((void (*)(", types, "))rec->routine.fn)(", actuals, ");"))
+        ELSE
+          line (("  ", rt, " res;"));
+          line (("  if (pa_x_cb_enter(rec, &b) == 0 && __builtin_setjmp(b.jb) == 0) res = ((", rt, " (*)(", types, "))rec->routine.fn)(", actuals, ");"));
+          line (("  else ", (kd (rm) = mk_struct | "memset(&res, 0, sizeof res);" | "memcpy(&res, rec->pending, sizeof res);")));
+          IF pad_runs (rm) > 0 THEN   # the bytes of the result that are no value are zeros for C (D72), cleared by the runtime (op_foreign says why) #
+            STRING table := "(const int32_t[]){" + w (pad_runs (rm)); FOR q TO pad_runs (rm) DO table +:= ", " + w (pad_off (rm, q)) + ", " + w (pad_len (rm, q)) OD;
+            line (("  { ", rt, " whole = res; extern void pa_x_c_value(void *, const void *, int64_t, const int32_t *); pa_x_c_value(&res, &whole, sizeof whole, ", table, "}); }"))
+          FI
+        FI;
+        line ("  pa_x_cb_leave(&b);");
+        IF NOT is_void (rm) THEN line ("  return res;") FI;
         line ("}")
       FI
     OD;
@@ -2238,6 +2286,23 @@ DEF
       END;
       # (X153, D72) behind an assignation to an object of C's written by its identifier or a selection from it: the bytes of the
         object that are no value become zeros (the runtime looks at them and writes where they are not zero) #
+      # (X215) io_callback: a trampoline for the call that follows (rt/c/pa68par.c, pa_x_cb_for_call) through the bridge to its
+        adapter (above); its pointer stands in the routine value's first word #
+      PROC op_callback = (INT i) VOID:
+      BEGIN Instr in = instrs[i]; INT a = a OF in, b = b OF in; STRING nd = wn (node OF in);
+          line (("  if (!", reg (a), ".fn) pa_fail(", q ("undefined value"), ", ", nd, ", ", q ("a C function is given an undefined routine"), ");"));
+          STRING tp = temp, tq = temp;
+          line (("  pa_proc ", tp, " = ", reg (a), ";"));
+          IF b /= 0 THEN line (("  ", ctype (mode OF instrs[b]), " ", tq, " = ", reg (b), ";")) FI;
+          def (i, ("((pa_proc){ (pa_code)pa_x_cb_for_call(&", tp, ", (void *)pa_cba", w (i), ", 1, ", (b /= 0 | "&" + tq | "0"), ", ", (b /= 0 | "sizeof " + tq | "0"), "), 0, 0 })"))
+        END;
+      # (X215) behind the return of the call f of a C function: its trampolines end, and an outcome that waits for the return of a
+        call goes on from here (the test stands behind every call: C may call a trampoline of an outer call) #
+      PROC callbacks_ended = (INT f) VOID:
+        BEGIN REF [] INT args = hole_args (instrs[f]); STRING s := "";
+              FOR j TO UPB args DO IF kd (mode OF instrs[args[j]]) = mk_proc THEN s +:= " pa_x_cb_end((void *)" + reg (args[j]) + ".fn);" FI OD;
+              line (("  ", s, " if (pa_cb_pend) pa_x_cb_resume();"))
+        END;
       PROC op_c_clean = (INT i) VOID:
       BEGIN Instr in = instrs[i]; INT a = a OF in; INT m = mode OF in;
           IF pad_runs (m) > 0 THEN
@@ -2306,7 +2371,7 @@ DEF
                STRING s := runtime_name (name) + "("; FOR j TO UPB args DO s +:= (j > 1 | ", " | "") + reg (args[j]) OD; def (i, (s, ")"))
           FI;
           # `blocking end`: behind its call the copies of the call before it are given back #
-          IF is_hole_group (a, 197) THEN IF bracketed (i - 1) THEN give_rows_back (i - 1) FI FI
+          IF is_hole_group (a, 197) THEN IF bracketed (i - 1) THEN give_rows_back (i - 1); callbacks_ended (i - 1) FI FI
         END;
       COMMENT a call of a C function (spec/foreign_interface.md 2.2): declared where it is called, with the C types of the
         operands' modes (a structure is its C struct, by value), under a name of its own that the assembler label binds
@@ -2376,6 +2441,7 @@ DEF
               STRING copy = (behind_begin | copied_name ("pa_bv", i, j) | temp);   # (X153) behind `blocking begin` made before the bracket #
               IF NOT behind_begin THEN value_copy (am, v, copy) FI;
               params +:= sep + value_copy_type (am, copy); actuals +:= sep + copy
+            ELIF k = mk_proc THEN params +:= sep + "void *"; actuals +:= sep + "(void *)" + v + ".fn"   # (X215) a routine: its trampoline's pointer #
             ELSE params +:= sep + ptype (am); actuals +:= sep + v
             FI
           OD;
@@ -2385,7 +2451,8 @@ DEF
                STRING ts = truths_of (m, reg (i)); IF ts /= "" THEN line ((" ", ts)) FI   # (a structure: its truth values likewise) #
           FI;
           # likewise the truth values the function may have written through a name or into a row behind one: whatever byte it left, TRUE is 1 #
-          IF truths /= "" THEN line (truths) FI
+          IF truths /= "" THEN line (truths) FI;
+          IF NOT behind_begin THEN callbacks_ended (i) FI   # (behind `blocking end` where the call stands between the two) #
         END;
       COMMENT a C object (spec 2.1): declared where it is used, under a name of its own bound to the object's symbol.  Its name is
         the address with the primal scope; its value is read now, the truth values in it made one or zero as those a
@@ -2701,6 +2768,7 @@ DEF
           op_foreign_object (i)   # io_foreign_object #,
           op_lend_row (i)   # io_lend_row #,
           op_c_clean (i)   # io_c_clean #,
+          op_callback (i)   # io_callback #,
           op_unexpected (i)
         OUT op_unexpected (i)
         ESAC;

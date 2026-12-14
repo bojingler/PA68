@@ -26,7 +26,7 @@
 #define PA_PASSES_CAP 6
 #define PA_ASK_STEPS 2
 #define PA_PASSES_NEWEST 2   /* (the passes since a note looked at the newest two first, the rest the oldest first) */
-static long seen[16];   /* the paths of pa68tasks.h taken (PA_TASKS_SEEN): every one must be */
+static long seen[18];   /* the paths of pa68tasks.h taken (PA_TASKS_SEEN): every one must be */
 #define PA_TASKS_SEEN(k) (seen[k]++)
 #include "pa68rt.h"
 #include "pa68tasks.h"
@@ -73,6 +73,7 @@ static void build(int future_percent, int root_future, int branch_percent) {
     place_task(t);
     if (chance(3)) { t->parent = &rec[below(i)]; place_task(t); }   /* placed again among other parents (split_rest) */
     t->owner = (uintptr_t)(t->kind == 0 ? NULL : computation(t->parent)) | PA_HIDDEN;   /* as new_task makes it */
+    if (chance(2)) t->flags |= PA_TASK_INCB;   /* (X215) made inside a callback of its creator: a boundary of the cancellation */
   }
 }
 
@@ -134,6 +135,7 @@ static int64_t last_creator = 0;   /* the depth of the last doom's creator: half
 static int model_cancelled(const pa_task *t) {
   for (; t; t = t->parent) {
     if (marked[ix(t)]) return 1;
+    if (t->flags & PA_TASK_INCB) return 0;   /* (X215) what cancels its creator does not reach it */
     const pa_task *p = t->parent;
     if (p && p->kind == 0 && t->of_run <= p->given_up) return 1;
   }
@@ -309,6 +311,7 @@ static void test_give_up(void) {
   gave += got; if (got > 1) gave_above += got - 1;
 }
 int main(int argc, char **argv) {
+  atomic_store(&cb_tasks_made, 1);   /* (X215) the trees have boundaries */
   if (argc > 1) seed ^= (uint64_t)strtoull(argv[1], NULL, 10) * 0x9e3779b97f4a7c15ull;
   int rounds = argc > 2 ? atoi(argv[2]) : 6;
   rec = (pa_task *)calloc(N + CH, sizeof *rec);
@@ -321,15 +324,15 @@ int main(int argc, char **argv) {
     for (int k = 0; k < 60; k++) test_give_up();
   }
   if (failures) { printf("tasks_test: %ld of %ld checks failed\n", failures, checks); return 1; }
-  static const char *const path[16] = { "a sleeper beyond sixteen steps", "a future beyond sixteen steps",
+  static const char *const path[18] = { "a sleeper beyond sixteen steps", "a future beyond sixteen steps",
     "a log entry dropped", "the log's older half given up", "a mark", "a note of the count", "an older note that holds",
     "a run given up", "marks on the tasks passed", "a mark the recent passes name", "a note the recent passes keep",
     "the lowest run given up", "a run above it given up", "an ask's budget spent", "a note given to the parent",
-    "a chained list asked at its nearest awaiter" };
+    "a chained list asked at its nearest awaiter", "a boundary of a callback", "a pass beyond a boundary" };
   int missing = 0;
-  for (int k = 0; k < 16; k++) if (seen[k] == 0) { printf("tasks_test: the path never taken: %s\n", path[k]); missing++; }
+  for (int k = 0; k < 18; k++) if (seen[k] == 0) { printf("tasks_test: the path never taken: %s\n", path[k]); missing++; }
   if (missing) return 1;
   printf("tasks_test ok: %ld checks (%ld runs given up, %ld of them not the lowest, %ld chains asked); paths:", checks, gave, gave_above, chains);
-  for (int k = 0; k < 16; k++) printf(" %s %ld%s", path[k], seen[k], k < 15 ? "," : "\n");
+  for (int k = 0; k < 18; k++) printf(" %s %ld%s", path[k], seen[k], k < 17 ? "," : "\n");
   return 0;
 }

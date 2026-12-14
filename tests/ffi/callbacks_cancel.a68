@@ -1,0 +1,28 @@
+COMMENT A task inside a routine that a pure C function calls back is not cancelled while the call is out (spec/foreign_interface.md
+  4.4, 5.4: the region of a foreign call is free of cancellation): the first unit of a DPAR fails (its failure is the
+  clause's, so the second is cancelled) while its sibling's routine runs inside the C function; the sibling's polls,
+  and the join of a DPAR of its own, are no cancellation points there, the C function comes to its end (it says so on
+  the standard output by a write of its own) and the task is cancelled behind its return.  The two units meet through
+  flags of the test library: the failing unit waits until the routine has begun, the routine goes on a while after the
+  failing unit has begun to fail.  With two workers or more (one would run the units one after the other, and the
+  routine would wait for ever) COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PURE PROC (INT, PURE PROC (INT) INT32) INT stop_on_say = NEST PURE C "ffitest_stop_on_say";
+  PURE PROC (INT) INT set_a = NEST PURE C "ffitest_set_a", wait_a_set_b = NEST PURE C "ffitest_wait_a_set_b",
+                      flag_b_seen = NEST PURE C "ffitest_flag_b_seen", ms = NEST PURE C "ffitest_ms";
+  MODE Two = STRUCT (INT a, b);
+  PURE PROC spin = (INT n) INT: BEGIN INT until = ms (0) + n; WHILE ms (0) < until DO SKIP OD; n END;
+  PURE PROC late = (INT k) INT32:
+    BEGIN IF k = 1 THEN
+            VOID (set_a (1));
+            WHILE flag_b_seen (0) = 0 DO SKIP OD;
+            INT until = ms (0) + 200; WHILE ms (0) < until DO SKIP OD;
+            Two inner = DPAR (spin (100), spin (100)); VOID (a OF inner)
+          FI;
+          SHORTEN 0
+    END;
+  PURE PROC fails = (INT x) INT: BEGIN VOID (wait_a_set_b (10000)); x OVER (x - x) END;
+  Two both = DPAR (fails (5), stop_on_say (3, late));
+  print (("not here", newline))
+END

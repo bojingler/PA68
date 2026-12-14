@@ -1,0 +1,19 @@
+COMMENT The routine of a call the user task makes (an impure routine over the program's variable, with a jump to a label of
+  the user task's) is called by a pure C function of a future's task on a worker of the pool while the user task's call
+  waits (spec 4.4; the first review of X215a and X215b, F4: the routine ran on the worker, and its jump was taken up there:
+  a fault).  The process ends with status 70 and the diagnostic (four workers: the future runs beside the call) COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC (PROC (INT) INT, INT) INT hold_and_wait = NEST C "ffitest_hold_and_wait";
+  PURE PROC (INT) INT call_held = NEST PURE C "ffitest_call_held";
+  [] INT warm = DPAR FOR i TO 4096 DO i * i OD;
+  FUT INT f = ASYNC (call_held (3));
+  INT count := 0;
+  BEGIN
+    INT st = hold_and_wait ((INT x) INT: (x = 3 | GOTO out | count +:= 1; x), 20000);
+    print (("not here ", whole (st, 0), newline))
+    EXIT
+    out: print (("not here either", newline))
+  END;
+  print ((whole (AWAIT f, 0), " ", whole (warm[2], 0), newline))
+END

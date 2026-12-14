@@ -366,7 +366,7 @@ DEF
     hole_grp (("transput error", "scope error", "event not mended"), 106);
     hole_grp1 ("assert", 107);
     hole_grp (("sema up", "sema down"), 108);
-    hole_grp (("fgets", "fgetc", "fopen", "fcreate", "fclose", "fsize", "lseek", "fback", "fputs", "fputc", "strerror", "perror", "argc", "argv", "getenv", "puts", "putchar", "posix exit", "jit init", "jit load", "jit args", "text to real", "blocking begin", "blocking end", "platform item", "event base", "event storage", "event alive", "fflush", "vec sum real", "vec sum int", "vec real rows", "vec real scalar", "vec real monadic", "vec int rows", "vec int scalar", "vec int monadic", "vec widen", "vec real to int", "vec find char", "vec find last char", "vec count char", "vec offer real", "vec offer int", "vec offer widen", "vec offer entier", "same routine"), 109);
+    hole_grp (("fgets", "fgetc", "fopen", "fcreate", "fclose", "fsize", "lseek", "fback", "fputs", "fputc", "strerror", "perror", "argc", "argv", "getenv", "puts", "putchar", "posix exit", "jit init", "jit load", "jit args", "text to real", "blocking begin", "blocking end", "platform item", "event base", "event storage", "event alive", "fflush", "vec sum real", "vec sum int", "vec real rows", "vec real scalar", "vec real monadic", "vec int rows", "vec int scalar", "vec int monadic", "vec widen", "vec real to int", "vec find char", "vec find last char", "vec count char", "vec offer real", "vec offer int", "vec offer widen", "vec offer entier", "same routine", "callback settle"), 109);
     hole_grp1 ("vec ready", 110);
     FOR i TO ni DO IF op OF instrs[i] = io_dpar THEN FOR k TO b OF instrs[i] DO INT sp = extra[a OF instrs[i] + k - 1]; IF sp >= 1 AND sp <= ni THEN spawn_index_n[sp] := k; spawn_group_n[sp] := i FI OD FI OD;
     { the type of every declaration slot comes from the loads and stores that use it, as in the C backend }
@@ -528,7 +528,8 @@ DEF
     PURE PROC class_of_mode = (INT m) ArgClass: (m < 1 OR m > nm | class_of[0] | class_of[m]);
     { (X100, D72) the bytes of a C representation that are no value (CABI: c_value_bytes), for the modes that this text gives
       to C functions: by value, behind a name, as the elements of a row, and of the objects of C's that an assignation
-      cleans (c-clean, X153).  pads[m] = 0: mode m has none, or no C function is given it and no object of it is cleaned;
+      cleans (c-clean, X153), and what a routine given to a C function yields to it (X215).  pads[m] = 0: mode m has none, or
+      no C function is given it, no object of it is cleaned and no callback yields it;
       else pads[pads[m]] is the number of their runs, and the offset and the length of each run follow }
     [] INT pads =
       BEGIN REF [] INT buf := HEAP [0 : nm + 64] INT; INT cap := nm + 64, used := nm;
@@ -561,6 +562,7 @@ DEF
                   note ((kd (held) = mk_row | kid_of (cm (held), 1) | held))                 { of a row its elements }
                 OD
               ELIF op OF instrs[i] = io_c_clean THEN note (mode OF instrs[i])
+              ELIF op OF instrs[i] = io_callback THEN INT c = cm (mode OF instrs[i]); note (kid_of (c, arity_of (c)))   { (X215) what a routine yields to C }
               FI
             OD;
             [0 : used] INT exact; FOR q FROM 0 TO used DO exact[q] := buf[q] OD; exact
@@ -2797,7 +2799,7 @@ DEF
                 FI;
                 FOR e TO 3 DO srcs[q +:= 1] := "@" + w (at + 8 * (e - 1)); ms[q] := int_mode OD;
                 words_at[j] := at; at +:= 32
-              ELSE srcs[q +:= 1] := at_val (args[j]); ms[q] := (k = mk_ref | int_mode | am)
+              ELSE srcs[q +:= 1] := at_val (args[j]); ms[q] := (k = mk_ref OR k = mk_proc | int_mode | am)   { (X215) a routine: its trampoline's pointer }
               FI
             OD;
             to_c := TRUE;   { (X100) the arguments' bytes that are no value are zeros for the function }
@@ -2839,7 +2841,144 @@ DEF
             FOR j TO UPB args DO
               IF kd (mode OF instrs[args[j]]) = mk_row AND NOT behind_begin THEN line (("        movq ", w (words_at[j] + 24), "(%rsp), %rdi")); line ("        call free") FI
             OD;
-            IF reserved > 0 THEN line (("        addq $", w (reserved), ", %rsp")) FI
+            IF reserved > 0 THEN line (("        addq $", w (reserved), ", %rsp")) FI;
+            IF NOT behind_begin THEN callbacks_ended (i) FI   { (behind `blocking end` where the call stands between the two) }
+      END;
+    { (X215) behind the return of the call f of a C function: the trampolines made for it end, and an outcome that waits for the
+      return of a call (a jump or a failure that would have left a callback through the C frames: D120) goes on from here.
+      The test stands behind every call: C may call a trampoline of an outer call, which another module made }
+    PROC callbacks_ended = (INT f) VOID:
+      BEGIN REF [] INT args = args_of (instrs[f]);
+            FOR j TO UPB args DO IF kd (mode OF instrs[args[j]]) = mk_proc THEN line (("        movq ", val (args[j]), ", %rdi")); line ("        call pa_x_cb_end") FI OD;
+            STRING none = const_label; STRING pend = tls_addr ("pa_cb_pend", "%rax");
+            line (("        cmpl $0, ", pend)); line (("        je ", none)); line ("        call pa_x_cb_resume"); line ((none, ":"))
+      END;
+    { (X215) the adapter of a callback, io_callback i of routine mode m (spec/foreign_interface.md 4.4): the C function a stub of the
+      trampoline leads to, with the slot of the stub in r10 (rt/c/pa68ffi.c), whose first word is the record (rt/c/pa68rt.h,
+      pa_cb_record: the routine at 0, its pending value at 32).  It takes the arguments as C gives them (a name as a pointer,
+      made a name of the callback's own scope; a truth value 0 or 1), opens the boundary (pa_x_cb_enter), calls the routine
+      with its static link, closes the boundary (pa_x_cb_leave) and yields the result as C takes it.  An outcome that lands at
+      the boundary (cb_land in rt/c/pa68par.c) comes to the landing with the stack and frame pointers the boundary keeps, and
+      the result is then the routine's pending value, as it is where the boundary was not opened (an outcome waits already).
+      The frame: the arguments at sixteen bytes each at least, the result, the record and C's hidden result pointer, the
+      boundary (pa_cb_bound: 136 bytes), sixteen bytes of scratch.  Written with the task thunks (in_thunk: no homes) }
+    PURE PROC cb_adapter_name = (INT i) STRING: prefix + "cba" + w (i);
+    PROC load_c_result = (INT m, STRING src) VOID:   { the result at src into the registers C reads one of mode m from }
+      IF NOT is_void (m) THEN
+        ArgClass ac = class_of_mode (m); INT size = csize (m);
+        IF c1 OF ac = class_memory THEN line ("        movq %r13, %rax")
+        ELIF c1 OF ac = class_x87 THEN line (("        fldt 0", src))
+        ELSE
+          IF c1 OF ac = class_sse THEN sse (("        ", (size = 4 | "movss " | "movsd "), mem ("0", src), ", %xmm0"))
+          ELSE line (("        ", (size = 1 | "movzbl " |: size = 2 | "movzwl " |: size = 4 | "movl " | "movq "), mem ("0", src), (size = 1 OR size = 2 OR size = 4 | ", %eax" | ", %rax")))
+          FI;
+          IF c2 OF ac = class_sse THEN sse (("        movsd ", mem ("8", src), ", ", second_result_reg (ac)))
+          ELIF c2 OF ac = class_integer THEN line (("        movq ", mem ("8", src), ", ", second_result_reg (ac)))
+          FI
+        FI
+      FI;
+    { (the first review's F7) the truth values of a value C hands in at offset off of the adapter's frame, a lone one or
+      the fields of a structure at any depth: whatever byte C gave, TRUE is 1 }
+    PROC truths_at = (INT pm, INT off) VOID:
+      IF kd (pm) = mk_bool THEN STRING at = w (off) + "(%r12)"; line (("        cmpb $0, ", at)); line (("        setne ", at))
+      ELIF kd (pm) = mk_struct THEN FOR f TO arity_of (cm (pm)) DO truths_at (kid_of (cm (pm), f), off + offset_of_field (pm, f)) OD
+      FI;
+    PROC emit_cb_adapter = (INT i, INT m) VOID:
+      BEGIN INT c = cm (m); INT np = arity_of (c) - 1; INT rm = kid_of (c, np + 1);
+            ArgClass rc = class_of_mode (rm); BOOL hidden = NOT is_void (rm) AND c1 OF rc = class_memory;
+            [1 : np + 1] INT poff; INT off := 0;
+            FOR k TO np DO poff[k] := off; INT sz = csize (kid_of (c, k)); off +:= round_up ((sz < 16 | 16 | sz), 16) OD;
+            INT res = off; off +:= round_up ((csize (rm) < 16 | 16 | csize (rm)), 16);
+            INT recoff = off; off +:= 16;
+            INT bnd = off; off +:= 144;
+            INT scratch = off; off +:= 16;
+            INT fsize = round_up (off, 16);
+            STRING name = cb_adapter_name (i), land = const_label, pend = const_label, done = const_label, scratch_at = w (scratch) + "(%r12)";
+            BOOL was = in_thunk; INT was_scratch = thunk_scratch;
+            in_thunk := TRUE; thunk_scratch := scratch;
+            line ("        .text"); line ("        .p2align 4"); line (("        .type ", name, ", @function")); line ((name, ":"));
+            line ("        .cfi_startproc"); line ("        pushq %rbp"); line ("        .cfi_def_cfa_offset 16"); line ("        .cfi_offset %rbp, -16"); line ("        movq %rsp, %rbp"); line ("        .cfi_def_cfa_register %rbp");
+            line ("        pushq %r12"); line ("        .cfi_offset %r12, -24"); line ("        pushq %rbx"); line ("        .cfi_offset %rbx, -32");
+            line ("        pushq %r13"); line ("        .cfi_offset %r13, -40"); line ("        pushq %r14"); line ("        .cfi_offset %r14, -48");
+            { (the first review's F1) r15 too: a landing comes from code that may have run on another fiber's stack, and the epilogue
+              gives C every callee-saved register back from this frame; the push of r15 is paired with eight bytes of the frame }
+            line ("        pushq %r15"); line ("        .cfi_offset %r15, -56");
+            line ("        movq (%r10), %rbx");   { the record, from the stub's slot }
+            sp_down (fsize + 8, TRUE); line ("        movq %rsp, %r12");
+            IF hidden THEN line ("        movq %rdi, %r13") ELSE line ("        xorl %r13d, %r13d") FI;
+            { the arguments as C gives them: integral registers (behind the hidden pointer), real registers, then its stack }
+            BEGIN INT ni_ := (hidden | 1 | 0), ns_ := 0, sp := 16;
+                  FOR k TO np DO
+                    INT pm = kid_of (c, k); BOOL is_name = kd (pm) = mk_ref;
+                    INT size = (is_name | 8 | csize (pm)); ArgClass ac = (is_name | ArgClass (class_integer, class_none) | class_of_mode (pm));
+                    STRING at = w (poff[k]) + "(%r12)", at8 = w (poff[k] + 8) + "(%r12)";
+                    INT need_i = (c1 OF ac = class_integer | 1 | 0) + (c2 OF ac = class_integer | 1 | 0), need_s = (c1 OF ac = class_sse | 1 | 0) + (c2 OF ac = class_sse | 1 | 0);
+                    BOOL on_stack = c1 OF ac = class_memory OR c1 OF ac = class_x87 OR ni_ + need_i > 6 OR ns_ + need_s > 8;
+                    IF on_stack THEN
+                      IF calign (pm) > 8 AND NOT is_name THEN sp := round_up (sp, 16) FI;
+                      move (size, "+" + w (sp) + "(%rbp)", "+" + at); sp +:= round_up (size, 8)
+                    ELIF c1 OF ac = class_sse AND size = 4 THEN sse (("        movss %xmm", w (ns_), ", ", at)); ns_ +:= 1
+                    ELIF c1 OF ac = class_sse THEN sse (("        movsd %xmm", w (ns_), ", ", at)); ns_ +:= 1;
+                         IF c2 OF ac = class_sse THEN sse (("        movsd %xmm", w (ns_), ", ", at8)); ns_ +:= 1
+                         ELIF c2 OF ac = class_integer THEN line (("        movq ", int_regs[ni_ + 1], ", ", at8)); ni_ +:= 1 FI
+                    ELSE STRING reg = int_regs[ni_ + 1];
+                         IF size = 1 THEN line (("        movb ", reg8 (reg), ", ", at))
+                         ELIF size = 2 THEN line (("        movw ", reg16 (reg), ", ", at))
+                         ELIF size = 4 THEN line (("        movl ", reg32 (reg), ", ", at))
+                         ELIF size >= 8 THEN line (("        movq ", reg, ", ", at))
+                         ELSE line (("        movq ", reg, ", ", scratch_at)); move (size, "+" + scratch_at, "+" + at) FI;
+                         ni_ +:= 1;
+                         IF c2 OF ac = class_integer THEN
+                           IF size >= 16 THEN line (("        movq ", int_regs[ni_ + 1], ", ", at8))
+                           ELSE line (("        movq ", int_regs[ni_ + 1], ", ", scratch_at)); move (size - 8, "+" + scratch_at, "+" + at8) FI;
+                           ni_ +:= 1
+                         ELIF c2 OF ac = class_sse THEN
+                           IF size >= 16 THEN sse (("        movsd %xmm", w (ns_), ", ", at8))
+                           ELSE sse (("        movsd %xmm", w (ns_), ", ", scratch_at)); move (size - 8, "+" + scratch_at, "+" + at8) FI;
+                           ns_ +:= 1
+                         FI
+                    FI;
+                    truths_at (pm, poff[k])   { (3.1: nonzero is TRUE; the first review's F7: also inside a structure) }
+                  OD
+            END;
+            line (("        movq %rbx, ", w (recoff), "(%r12)")); line (("        movq %r13, ", w (recoff + 8), "(%r12)"));
+            line (("        leaq ", w (bnd), "(%r12), %rsi")); line ("        movq %rsp, 8(%rsi)"); line ("        movq %rbp, 16(%rsi)");
+            line (("        leaq ", land, "(%rip), %rax")); line ("        movq %rax, 24(%rsi)"); line ("        movl $0, 40(%rsi)");
+            line ("        movq %rbx, %rdi"); line ("        call pa_x_cb_enter");
+            line ("        testl %eax, %eax"); line (("        jne ", pend));
+            { a name C gives is a name of the callback's own scope (the boundary's fresh age): kept beyond the callback it is F-scope }
+            FOR k TO np DO IF kd (kid_of (c, k)) = mk_ref THEN line (("        movq ", w (bnd + 32), "(%r12), %rax")); line (("        movq %rax, ", w (poff[k] + 8), "(%r12)")) FI OD;
+            REF [] STRING srcs = HEAP [1 : np + 1] STRING; REF [] INT ms = HEAP [1 : np + 1] INT;
+            FOR k TO np DO srcs[k] := "+" + w (poff[k]) + "(%r12)"; ms[k] := kid_of (c, k) OD;
+            emit_call_at ("*0(%rbx)", TRUE, "8(%rbx)", srcs[1 : np], ms[1 : np], -1, rm, (is_void (rm) | "" |: hidden | "+0(%r13)" | "+" + w (res) + "(%r12)"));
+            { the bytes of the result that are no value are zeros for C (D72): the routine leaves in them what lay there }
+            FOR q TO pad_runs (rm) DO zero (pad_len (rm, q), (hidden | "+" + w (pad_off (rm, q)) + "(%r13)" | "+" + w (res + pad_off (rm, q)) + "(%r12)")) OD;
+            line (("        jmp ", done));
+            line ((land, ":")); line ("        movq %rsp, %r12"); line (("        movq ", w (recoff), "(%r12), %rbx")); line (("        movq ", w (recoff + 8), "(%r12), %r13"));
+            line ((pend, ":"));
+            IF is_void (rm) THEN SKIP
+            ELIF hidden THEN zero (csize (rm), "+0(%r13)")
+            ELIF kd (rm) = mk_struct THEN zero (csize (rm), "+" + w (res) + "(%r12)")
+            ELSE move (csize (rm), "+32(%rbx)", "+" + w (res) + "(%r12)")   { (the record's pending value, a scalar's: D120) }
+            FI;
+            line ((done, ":")); line (("        leaq ", w (bnd), "(%r12), %rdi")); line ("        call pa_x_cb_leave");
+            load_c_result (rm, "+" + w (res) + "(%r12)");
+            line ("        leaq -40(%rbp), %rsp"); line ("        popq %r15"); line ("        popq %r14"); line ("        popq %r13"); line ("        popq %rbx"); line ("        popq %r12"); line ("        popq %rbp");
+            line ("        .cfi_def_cfa %rsp, 8"); line ("        ret"); line ("        .cfi_endproc"); line (("        .size ", name, ", .-", name));
+            in_thunk := was; thunk_scratch := was_scratch
+      END;
+    { (X215) io_callback: a trampoline for the call of a C function that follows (rt/c/pa68par.c, pa_x_cb_for_call): the routine
+      value, the adapter written here, the pending value (zeros where there is none); the pointer is the value's first word }
+    PROC op_callback = (INT r, INT i) VOID:
+      BEGIN Instr in = instrs[i]; INT m = mode OF in; INT a = a OF in, b = b OF in;
+            IF value_off[i] > 0 THEN
+              STRING ok = const_label;
+              line (("        cmpq $0, ", val (a))); line (("        jne ", ok)); fail_call ("undefined value", i, "a C function is given an undefined routine"); line ((ok, ":"));
+              lea_val (a, "%rdi"); line (("        leaq ", cb_adapter_name (i), "(%rip), %rsi")); line ("        xorl %edx, %edx");
+              IF b /= 0 THEN lea_val (b, "%rcx"); line (("        movq $", w (csize (mode OF instrs[b])), ", %r8")) ELSE line ("        xorl %ecx, %ecx"); line ("        xorl %r8d, %r8d") FI;
+              line ("        call pa_x_cb_for_call"); line (("        movq %rax, ", val (i)));
+              emit_cb_adapter (i, m)
+            FI
       END;
     PROC op_loc_heap = (INT r, INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in; INT a = a OF in, b = b OF in, c = c OF in;
@@ -3254,7 +3393,7 @@ DEF
               IF bracketed (r, i + 1) THEN pad_lent (i + 1); copy_rows_before (r, i + 1) FI
             FI;
             emit_hole (r, i);
-            IF is_hole_code (a, blocking_end) THEN give_rows_back (r, i - 1) FI
+            IF is_hole_code (a, blocking_end) THEN give_rows_back (r, i - 1); IF bracketed (r, i - 1) THEN callbacks_ended (i - 1) FI FI
       END;
     PROC op_loop_test = (INT r, INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in; INT a = a OF in, b = b OF in, c = c OF in;
@@ -3554,6 +3693,7 @@ DEF
         op_foreign_object (r, i)   { io_foreign_object },
         op_lend_row (r, i)   { io_lend_row },
         op_c_clean (r, i)   { io_c_clean },
+        op_callback (r, i)   { io_callback },
         op_unexpected (r, i)
       OUT op_unexpected (r, i)
       ESAC;

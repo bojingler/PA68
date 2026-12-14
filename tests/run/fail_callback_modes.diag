@@ -1,0 +1,7 @@
+fail_callback_modes.a68:6:42: error E-FFI-2: parameter 2 of the C routine has the mode PROC ([] INT) INT, which has no C type here (a routine C calls takes values with a C type or names of them and yields VOID or such a value)
+fail_callback_modes.a68:7:44: error E-FFI-14: parameter 2 of a hole marked PURE is a routine C calls: it is a pure routine (PURE PROC (INT) INT), not PROC (INT) INT
+fail_callback_modes.a68:8:60: error E-FFI-16: parameter 2 of the C routine yields VOID: a pending value is that of a scalar (a structure yields its zeros, VOID nothing)
+fail_callback_modes.a68:9:63: error E-FFI-16: a pending part has a value for each routine parameter of the C function, and no more
+fail_callback_modes.a68:11:59: error E-FFI-16: a pending value is made of denotations and of the identities and operators of the standard environment: it needs no environ
+fail_callback_modes.a68:12:13: error E-FFI-16: a pending part belongs to a hole onto a C function that is given routines, or to the intrinsic callback
+fail_callback_modes.a68:13:43: error E-FFI-2: parameter 2 of the C routine has the mode PROC (INT) REF INT, which has no C type here (a routine C calls takes values with a C type or names of them and yields VOID or such a value)

@@ -1,0 +1,58 @@
+COMMENT Routines given to C functions (spec/foreign_interface.md 4.4, X215): each through a trampoline made for the call.  The C
+  library's qsort and bsearch with a routine of the program's as the comparison (the row lent by its first element: the
+  comparison is given names of the elements where they lie), and the functions of the test library (tests/ffi/ffitest.c)
+  that call a routine once, n times folding the results, with names of their own locals that the routine writes, with
+  every class of the convention as parameters and results (a float and a double, a long double, a 128-bit integer and a
+  byte, a truth value and a character, structures in real registers, in both kinds, in memory), with more arguments than
+  the registers hold.  The routines: over a variable of the program, through a routine variable, a routine text where it
+  stands, a C function's hole, one that calls the C function again (nested) and one that recurses through it COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC (PROC (INT) INT, INT) INT apply = NEST C "ffitest_apply";
+  INT base := 100;
+  PROC add_base = (INT x) INT: x + base;
+  print ((whole (apply (add_base, 5), 0), newline));
+  PROC (INT) INT g := (INT x) INT: x * x;
+  print ((whole (apply (g, 7), 0), newline));
+  PROC twice = (INT x) INT: apply (add_base, x) + 1;
+  print ((whole (apply (twice, 1), 0), newline));
+  PROC down = (INT x) INT: (x <= 0 | 0 | x + apply (down, x - 1));
+  print ((whole (apply (down, 4), 0), newline));
+  PROC (INT) INT c_labs = NEST C "labs";
+  print ((whole (apply (c_labs, -12), 0), newline));
+  PROC (PROC (INT, INT) INT, INT) INT fold = NEST C "ffitest_fold";
+  print ((whole (fold ((INT acc, INT i) INT: acc * 2 + i, 4), 0), newline));
+  PROC (INT, PROC (REF INT, INT) VOID) INT visit = NEST C "ffitest_visit";
+  print ((whole (visit (4, (REF INT p, INT i) VOID: p := i + 1), 0), newline));
+  PROC (PROC (SHORT REAL, REAL) SHORT REAL, SHORT REAL) SHORT REAL apply_float = NEST C "ffitest_apply_float";
+  print ((fixed (LENG apply_float ((SHORT REAL x, REAL y) SHORT REAL: x * SHORTEN y, SHORTEN 1.5), 0, 2), newline));
+  PROC (PROC (LONG REAL) LONG REAL, LONG REAL) LONG REAL apply_ld = NEST C "ffitest_apply_ld";
+  print ((fixed (SHORTEN apply_ld ((LONG REAL x) LONG REAL: x * LONG 2.0, LONG 3.25), 0, 2), newline));
+  PROC (PROC (LONG INT, INT8) LONG INT, LONG INT) LONG INT apply_wide = NEST C "ffitest_apply_wide";
+  print ((whole (apply_wide ((LONG INT x, INT8 b) LONG INT: x * LENG LENG LENG LENG b, LONG 100000000000000000000), 0), newline));
+  PROC (INT, PROC (INT, CHAR) BOOL) BOOL any = NEST C "ffitest_any";
+  print ((any (5, (INT i, CHAR c) BOOL: c = "d"), any (3, (INT i, CHAR c) BOOL: c = "z"), newline));
+  MODE Pt = STRUCT (REAL x, y), Mix = STRUCT (INT32 i, REAL d), Big = STRUCT (INT a, b, c);
+  PROC (INT, PROC (Pt, INT) Pt) REAL points = NEST C "ffitest_points";
+  print ((fixed (points (3, (Pt p, INT i) Pt: (y OF p + 1.0, x OF p * 2.0)), 0, 1), newline));
+  PROC (PROC (INT, Mix) Big, INT) INT big_of = NEST C "ffitest_big_of";
+  print ((whole (big_of ((INT k, Mix m) Big: (k, LENG i OF m * 2, ROUND (d OF m * 4.0)), 3), 0), newline));
+  PROC (PROC (INT, INT, INT, INT, INT, INT, INT, REAL, REAL, REAL, REAL, REAL, REAL, REAL, REAL, REAL, INT8) REAL) REAL many = NEST C "ffitest_many";
+  print ((fixed (many ((INT a, b, c, d, e, f, g, REAL r1, r2, r3, r4, r5, r6, r7, r8, r9, INT8 k) REAL:
+                       a + 10 * b + 100 * c + 1000 * d + 10000 * e + 100000 * f + 1000000 * g
+                       + r1 + r2 * 2 + r3 * 3 + r4 * 4 + r5 * 5 + r6 * 6 + r7 * 7 + r8 * 8 + r9 * 9 + LENG LENG LENG k), 0, 1), newline));
+  MODE Cmp = PROC (REF INT, REF INT) INT32;
+  PROC (REF INT, INT, INT, Cmp) VOID c_qsort = NEST C "qsort";
+  PROC (REF INT, REF INT, INT, INT, Cmp) FOREIGN c_bsearch = NEST C "bsearch";
+  INT compared := 0;
+  PROC ascending = (REF INT a, REF INT b) INT32: BEGIN compared +:= 1; SHORTEN SIGN (a - b) END;
+  REF [] INT data = HEAP [1 : 8] INT := (5, 3, 9, 1, 7, 2, 8, 4);
+  c_qsort (data[1], UPB data, 8, ascending);
+  FOR i TO UPB data DO print ((whole (data[i], 0), " ")) OD;
+  print ((compared > 0, newline));
+  [1 : 6] INT local := (60, 10, 50, 20, 40, 30);
+  c_qsort (local[1], 6, 8, (REF INT a, REF INT b) INT32: SHORTEN SIGN (b - a));
+  FOR i TO 6 DO print ((whole (local[i], 0), " ")) OD; print (newline);
+  INT key := 7, absent := 6;
+  print ((address OF c_bsearch (key, data[1], 8, 8, ascending) /= 16r0, address OF c_bsearch (absent, data[1], 8, 8, ascending) /= 16r0, newline))
+END

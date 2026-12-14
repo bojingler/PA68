@@ -59,7 +59,7 @@ typedef struct pa_task {
   void *frame_base; char *ds_mark;   /* 216, 224: (X158) the worker's frame chain and data stack top when it started there: what lies above is its own while it runs */
   uintptr_t owner;              /* 232: (X158) the future whose computation it is part of (the nearest one it was made below), 0 for the user task's; hidden from the collector */
 } pa_task;
-enum { PA_TASK_INPLACE = 1 };   /* (X160) a future run by its awaiter in place */
+enum { PA_TASK_INPLACE = 1, PA_TASK_INCB = 2, PA_TASK_INCALL = 4 };   /* (X160) a future run by its awaiter in place; (X215) made inside a callback of its creator; inside a callback of its own call now */
 typedef pa_task pa_fut;
 typedef struct pa_group pa_group;
 enum { PA_FUT_PENDING = 0, PA_FUT_RUNNING = 1, PA_FUT_VALUE = 2, PA_FUT_FAILED = 3 };
@@ -910,6 +910,8 @@ extern pa_bool pa_x_event_lives(pa_proc p, pa_int base, pa_int storage);
 extern volatile int32_t pa_watching;                          /* (X123) frames are watched: their ends are told */
 extern void pa_x_frame_ends(void *fp); extern int32_t pa_x_frames_left(void *sp, int32_t label); extern void pa_x_watch_reset(void);
 static pa_int pa_h_event_base(pa_proc p) { return pa_x_event_witness(p, 0); }
+extern void pa_x_cb_settle(pa_proc action);   /* (X215, the first review's F9) rt/c/pa68par.c */
+static void pa_h_callback_settle(pa_proc p) { pa_x_cb_settle(p); }
 static pa_int pa_h_event_storage(pa_proc p) { return pa_x_event_witness(p, 1); }
 static pa_bool pa_h_event_alive(pa_proc p, pa_int base, pa_int storage) { return pa_x_event_lives(p, base, storage); }
 static pa_bool pa_h_same_routine(pa_proc p, pa_proc q) { return p.fn == q.fn && p.env == q.env; }   /* (the review of X213) the same text over the same frame */
@@ -938,6 +940,38 @@ extern void pa_x_block_begin(void);                        /* before a call of a
 extern void pa_x_block_end(void);                          /* behind it: a collection that runs is waited out */
 static void pa_h_blocking_begin(void) { pa_x_block_begin(); }
 static void pa_h_blocking_end(void) { pa_x_block_end(); }
+/* ---- (X215) callbacks: a routine handed to a C function is a C function pointer through a trampoline (spec/foreign_interface.md
+        4.4, D120; rt/c/pa68par.c).  A stub of the runtime's pages (rt/c/pa68ffi.c) leads to the adapter the compiler writes for
+        the routine's signature, with the record in r10 (native) or, through pa_cb_bridge, in pa_cb_current (the C path).  The
+        adapter opens a boundary around the routine's call: a jump or a failure that would leave through the C frames lands
+        there and waits for the call's return (pa_cb_pend is then nonzero: every call of a C function tests it behind
+        its return and resumes the outcome).  Offsets are read by the native adapter: keep them ---- */
+typedef struct pa_cb_record {
+  pa_proc routine;           /* 0: the routine value (fn, env, scope) */
+  void *adapter;             /* 24: the adapter of its signature */
+  unsigned char pending[16]; /* 32: what C gets while an outcome waits for the call's return, as C has it (D120) */
+  int32_t state, owner_worker;   /* 48: 0 free, 1 for a call, 2 durable; a call's: the worker that made it (-1 the main thread) */
+  void *stub;                /* 56: its C function pointer */
+  struct pa_cb_record *next; /* 64: on its thread's free list */
+  void *owner_fiber, *owner_task;   /* 72, 80: a call's: the fiber and the task that made it, which alone may call it (spec 4.4) */
+} pa_cb_record;
+typedef struct pa_cb_bound {
+  struct pa_cb_bound *prev;  /* 0 */
+  void *sp, *bp, *landing;   /* 8, 16, 24: where a native adapter goes on when an outcome lands at it */
+  int64_t age;               /* 32: a fresh environ: the scope of the names C gives the callback */
+  int32_t kind, pushed;      /* 40, 44: 0 a native adapter, 1 one through C (jb); whether the boundary is open */
+  void *jb[5];               /* 48: the C path's __builtin_setjmp */
+  char *ds_top; void *frame_top; void *group; void *task; void *fiber;   /* 88: the state a landing restores, whose boundary it is */
+  int32_t unparked, spare;   /* 128 */
+} pa_cb_bound;
+PA_TLS(pa_cb_record *pa_cb_current, = NULL)     /* the record of the stub the C path's bridge came through */
+PA_TLS(int32_t pa_cb_pend, = 0)                 /* an outcome waits for the return of a call of a C function */
+extern void pa_cb_bridge(void);
+extern void *pa_x_cb_for_call(const pa_proc *routine, void *adapter, int32_t bridged, const void *pending, int64_t size);
+extern void pa_x_cb_end(void *stub);
+extern int32_t pa_x_cb_enter(pa_cb_record *rec, pa_cb_bound *b);   /* 0: call the routine; 1: yield the pending value */
+extern void pa_x_cb_leave(pa_cb_bound *b);
+extern void pa_x_cb_resume(void);                 /* behind a call of a C function, where pa_cb_pend is set */
 /* an item of the platform record (X96): read from the system once a process, rt/c/pa68platform.c */
 extern int64_t pa68_platform_item(int64_t k);
 static pa_int pa_h_platform_item(pa_int k) { return pa68_platform_item(k); }

@@ -1,0 +1,13 @@
+COMMENT A routine of a constituent's call marked BLOCKING, kept by its C function while the call waits, is called by a C
+  function of the other constituent: a callback runs on the logical task that made the call alone (spec 4.4; the first
+  review of X215a and X215b, F4).  The process ends with status 70 and the diagnostic, as at a call after the call's
+  return; the routine never runs COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC (PROC (INT) INT, INT) INT hold_and_wait = NEST BLOCKING C "ffitest_hold_and_wait";
+  PROC (INT) INT call_held = NEST C "ffitest_call_held";
+  INT calls := 0;
+  PAR (print (("a: ", whole (hold_and_wait ((INT x) INT: BEGIN calls +:= 1; x END, 20000), 0), newline)),
+       print (("b: ", whole (call_held (7), 0), newline)));
+  print (("not here ", whole (calls, 0), newline))
+END

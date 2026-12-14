@@ -99,7 +99,12 @@ DEF
                                  part of it whose destination is written as the identifier of the object's name or a
                                  selection from it: the bytes of the object's C representation that are no value become
                                  zeros (X153, D72).  Written only where the mode has such bytes.  No value #
-          io_count = 61;
+          io_callback = 61,    # mode (a routine's that maps as a callback); a: the routine value, b: its pending value (0: zeros).
+                                 A trampoline for the call of a C function that follows, which takes it as an argument: a C
+                                 function pointer that calls the routine (spec/foreign_interface.md 4.4, X215).  The value is
+                                 the pointer, in the first word; the call ends it behind its return.  b is the value the
+                                 trampoline yields to C while a jump or a failure waits for the call's return (D120) #
+          io_count = 62;
   # the names as a value, built by a routine: a pure routine text may read a value of another unit, not a variable (X26) #
   PROC make_op_names = [] STRING:
     BEGIN [0 : io_count] STRING op_name;
@@ -118,7 +123,7 @@ DEF
         op_name[io_loop_step] := "loop-step"; op_name[io_conforms] := "conforms"; op_name[io_unwrap] := "unwrap"; op_name[io_loop_more] := "loop-more"; op_name[io_count] := "?";
         op_name[io_straighten] := "straighten"; op_name[io_splice] := "splice"; op_name[io_task_index] := "task-index"; op_name[io_elem_put] := "elem-put";
         op_name[io_env] := "env"; op_name[io_capture] := "capture"; op_name[io_foreign] := "foreign"; op_name[io_foreign_object] := "foreign-object";
-        op_name[io_lend_row] := "lend-row"; op_name[io_c_clean] := "c-clean";
+        op_name[io_lend_row] := "lend-row"; op_name[io_c_clean] := "c-clean"; op_name[io_callback] := "callback";
           op_name
     END;
   PUB [] STRING op_name = make_op_names;
@@ -153,7 +158,7 @@ DEF
       sh_none, sh_a, sh_none, sh_list_bc, sh_none, sh_none,          # par assert fail foreign enter leave #
       sh_abc, sh_ab, sh_a, sh_a, sh_ab_opt_c, sh_a, sh_list_ab,      # loop-test loop-step conforms unwrap loop-more straighten splice #
       sh_a, sh_abc, sh_none, sh_list_bc, sh_none,                    # task-index elem-put env capture foreign-object #
-      sh_ab, sh_a                                                    # lend-row c-clean #
+      sh_ab, sh_a, sh_a_opt_b                                        # lend-row c-clean callback #
     OUT sh_none
     ESAC;
   COMMENT (X153) the text of the failure of class 2 of io_fail, one for the three engines: the identifier or the operator
@@ -390,7 +395,9 @@ DEF
                             # (X213, D118) the failure of an event routine that yields TRUE and mends nothing #
                             "event not mended",
                             # (the review of X213) whether two routines are the same: the same text over the same frame #
-                            "same routine");
+                            "same routine",
+                            # (X215, the first review's F9) fin, a stop that revokes, the books: behind the C call's return #
+                            "callback settle");
   PUB PURE PROC hole_index = (STRING base) INT:
     BEGIN INT found := 0; FOR i TO UPB hole_names WHILE found = 0 DO IF hole_names[i] = base THEN found := i FI OD; found END;
   PUB PURE PROC strip_sizes = (STRING s) STRING:
@@ -505,7 +512,11 @@ DEF
               ELIF op = io_closure THEN IF a OF in < 1 OR a OF in > UPB routines THEN fault (i, "closure of an unknown routine") FI
               ELIF op = io_foreign THEN   # the engines take every operand's C type from its mode #
                 FOR q FROM b OF in TO b OF in + c OF in - 1 DO
-                  IF (q >= 1 AND q <= UPB extra | c_borrowed (t, operand_mode (extra[q])) < 0 | FALSE) THEN fault (i, "foreign: an argument whose mode has no C type") FI
+                  IF (q >= 1 AND q <= UPB extra | c_borrowed (t, operand_mode (extra[q])) < 0 | FALSE) THEN fault (i, "foreign: an argument whose mode has no C type")
+                  ELIF (q >= 1 AND q <= UPB extra | c_borrowed (t, operand_mode (extra[q])) = 4 | FALSE) THEN
+                    # (X215) a routine is handed over through the trampoline made for this call: the engines read its pending value there #
+                    IF (extra[q] >= lo AND extra[q] <= hi | op OF instrs[extra[q]] /= io_callback | TRUE) THEN fault (i, "foreign: a routine argument that is no callback of this routine") FI
+                  FI
                 OD;
                 IF (kind (mode OF in) = mk_void | FALSE | NOT maps_to_c (t, mode OF in)) THEN fault (i, "foreign: a result whose mode has no C type") FI
               ELIF op = io_lend_row THEN
@@ -524,6 +535,13 @@ DEF
                 ELSE BOOL named := FALSE;
                      FOR k FROM b OF instrs[q] TO b OF instrs[q] + c OF instrs[q] - 1 DO IF (k >= 1 AND k <= UPB extra | extra[k] = b OF in | FALSE) THEN named := TRUE FI OD;
                      IF NOT named THEN fault (i, "lend-row for no argument of the call behind it") FI
+                FI
+              ELIF op = io_callback THEN   # (X215) a routine that maps as a callback, its pending value of the routine's result mode #
+                IF NOT maps_as_callback (t, mode OF in) THEN fault (i, "callback: a mode that maps as no callback") FI;
+                IF canonical (t, operand_mode (a OF in)) /= canonical (t, mode OF in) THEN fault (i, "callback: a routine of another mode") FI;
+                IF b OF in /= 0 THEN
+                  INT cm = canonical (t, mode OF in);
+                  IF canonical (t, operand_mode (b OF in)) /= canonical (t, child (t, cm, arity (t, cm))) THEN fault (i, "callback: a pending value of another mode than the result") FI
                 FI
               ELIF op = io_c_clean THEN   # (X153) the name of the C object #
                 IF kind (operand_mode (a OF in)) /= mk_ref THEN fault (i, "c-clean of a value that is no name") FI
@@ -657,6 +675,9 @@ DEF
   operand_text[io_loop_test] := operands_abc; operand_text[io_loop_more] := operands_abc; operand_text[io_elem_put] := operands_abc;
   operand_text[io_lwb] := operands_dim; operand_text[io_upb] := operands_dim; operand_text[io_elems] := operands_dim;
   operand_text[io_fail] := operands_class; operand_text[io_lend_row] := operands_ab;
+  PROC operands_callback = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING:   # (X215) the routine, its pending value #
+    join ((" %", w0 (a OF in), (b OF in /= 0 | " pending %" | ""), (b OF in /= 0 | w0 (b OF in) | "")));
+  operand_text[io_callback] := operands_callback;
   PUB PROC dump_instr = (REF [] Instr instrs, REF [] INT extra, ModeTable t, REF [] STRING symbols, INT i) STRING:
     BEGIN Instr in = instrs[i]; INT op = op OF in;
           join ((w0 (i), ": ", op_name[op], (mode OF in /= 0 | " " | ""), (mode OF in /= 0 | spell_named (t, symbols, mode OF in) | ""), operand_text[op] (in, extra, t, symbols)))

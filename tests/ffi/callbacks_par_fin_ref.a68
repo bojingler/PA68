@@ -1,0 +1,15 @@
+COMMENT (the reference engine's form of callbacks_par_fin.a68) A jump to fin from a constituent of a parallel clause inside a
+  routine a C function calls: the reference engine cannot hold it until the call returns and ends with its documented
+  F-implementation; the failure waits for the call's return as every failure in a callback (C's line first), and the
+  postlude never runs before it (the coordinator's decision on the first review of X215a and X215b, F9).  The compiled
+  engines hold the jump (callbacks_par_fin.a68) COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC (INT, PROC (INT) INT32) INT stop_on_say = NEST C "ffitest_stop_on_say" PENDING SHORTEN 1;
+  MODULE Post = DEF PUB INT v = 1 POSTLUDE print (("postlude", newline)) FED;
+  ACCESS Post
+  BEGIN
+    VOID (stop_on_say (4, (INT k) INT32: BEGIN PAR (IF k = v + 1 THEN GOTO fin FI, SKIP); SHORTEN 0 END));
+    print (("not here", newline))
+  END
+END

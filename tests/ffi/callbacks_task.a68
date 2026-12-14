@@ -1,0 +1,13 @@
+COMMENT Routines given to a pure C function inside the iterations of a DPAR FOR (spec/foreign_interface.md 4.4, 5.2): pure routines
+  (a hole marked PURE takes no other: E-FFI-14), run on the task of the iteration.  A failure inside one waits for the
+  C function's return and is then the iteration's (D120): the loop fails as one whose body failed COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PURE PROC (PURE PROC (INT) INT, INT) INT papply = NEST PURE C "ffitest_apply" PENDING -1;
+  PURE PROC square = (INT x) INT: x * x;
+  [] INT squares = DPAR FOR i TO 6 DO papply (square, i) OD;
+  FOR i TO 6 DO print ((whole (squares[i], 0), " ")) OD; print (newline);
+  PURE PROC bad = (INT x) INT: 12 OVER (x - 3);
+  [] INT parts = DPAR FOR i TO 6 DO papply (bad, i) OD;
+  print (("not here", newline))
+END

@@ -441,11 +441,30 @@ DEF
          ELSE FALSE
          FI
     FI;
+  COMMENT (X215) a routine that a C function may be given (spec/foreign_interface.md 3.1, 4.4): a callback, which C calls
+    through a function pointer.  PROC or PURE PROC; every parameter a value with a C type (C hands it over by value) or a
+    name of one (C hands over a pointer); the result VOID or a value with a C type.  No row (C gives no bounds: a pointer
+    and a number are a name or a FOREIGN and an integer), no routine, no name as the result COMMENT
+  PUB PROC maps_as_callback = (ModeTable t, INT m) BOOL:
+    IF m < 1 THEN FALSE
+    ELSE INT c = canonical (t, m);
+         IF kind OF (modes OF t)[c] /= mk_proc THEN FALSE
+         ELSE INT n = arity (t, c); BOOL ok := TRUE;
+              FOR i TO n - 1 WHILE ok DO
+                INT pm = canonical (t, child (t, c, i));
+                ok := (kind OF (modes OF t)[pm] = mk_ref | maps_to_c (t, child (t, pm, 1)) | maps_to_c (t, pm))
+              OD;
+              INT rm = canonical (t, child (t, c, n));
+              ok AND (kind OF (modes OF t)[rm] = mk_void OR maps_to_c (t, rm))
+         FI
+    FI;
   COMMENT what a parameter of a C routine may be beyond a value with a C type (spec/foreign_interface.md 3.1, 4.1): a name
     of such a value (the C parameter is a pointer to it), a row of one dimension of scalars, or a name of one that is
-    not flexible (three C parameters: the first element, the number of elements, the stride in elements).
+    not flexible (three C parameters: the first element, the number of elements, the stride in elements), or (X215) a
+    routine that maps as a callback (a C function pointer, valid for the call: 4.4).
     The storage is borrowed for the call.  c_borrowed yields what is borrowed: 0 nothing (a value), 1 the referent
-    of a name, 2 the elements of a row, 3 the elements of the row a name refers to; -1 when the mode is no parameter's COMMENT
+    of a name, 2 the elements of a row, 3 the elements of the row a name refers to, 4 a routine (a trampoline for the
+    call); -1 when the mode is no parameter's COMMENT
   PUB PROC c_borrowed = (ModeTable t, INT m) INT:
     IF m < 1 THEN -1
     ELIF maps_to_c (t, m) THEN 0
@@ -453,6 +472,7 @@ DEF
          PROC row_of_values = (INT r, BOOL may_flex) BOOL:   # a row of one dimension whose elements are scalars with a C type #
            BEGIN ModeEntry re = (modes OF t)[r]; (kind OF re = mk_row | (count OF re = 1 AND (may_flex OR flags OF re /= 1) | c_scalar (t, child (t, r, 1)) | FALSE) | FALSE) END;
          IF kind OF e = mk_row THEN (row_of_values (c, TRUE) | 2 | -1)
+         ELIF kind OF e = mk_proc THEN (maps_as_callback (t, c) | 4 | -1)
          ELIF kind OF e = mk_ref THEN
            INT r = canonical (t, child (t, c, 1));
            (maps_to_c (t, r) | 1 |: row_of_values (r, FALSE) | 3 | -1)

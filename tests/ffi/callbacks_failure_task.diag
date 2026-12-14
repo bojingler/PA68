@@ -1,0 +1,2 @@
+callbacks_failure_task.a68:7:62: error F-division-by-zero: integral division by zero in task main/ASYNC@callbacks_failure_task.a68:8:15
+callbacks_failure_task.a68:9:13: note: propagated through AWAIT

@@ -1,0 +1,11 @@
+COMMENT The pending part of a hole takes any unit (D120; the first review of X215a and X215b): a formula that begins with a
+  parenthesis, a brief conditional clause.  The routine jumps out at its second call; C gets the pending value for the
+  rest (fold3: 1, then 9, 9: 45; and 1, then 4, 4: 25) COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC (INT, PROC (INT) INT) INT fold3 = NEST C "ffitest_fold3" PENDING (1 + 2) * 3;
+  BEGIN VOID (fold3 (3, (INT k) INT: (k = 2 | GOTO out | k))) EXIT out: SKIP END;
+  PROC (INT, PROC (INT) INT) INT fold3b = NEST C "ffitest_fold3" PENDING (TRUE | 4 | 5);
+  BEGIN VOID (fold3b (3, (INT k) INT: (k = 2 | GOTO out | k))) EXIT out: SKIP END;
+  print (("ok", newline))
+END

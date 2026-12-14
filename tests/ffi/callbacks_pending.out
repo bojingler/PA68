@@ -1,0 +1,8 @@
+left after 3 calls; C stopped at 3
+left after 3 calls; C went on to 10
+inner: 3 3
+inner2: 4 4
+outer got 10
+apply outer 1: 1
+back in outer
+apply outer 2: -1

@@ -1,0 +1,17 @@
+COMMENT A C function compiled as C compilers do keeps six values in the callee-saved registers across every call of its
+  routine (ffitest_pressure, -O2); the routine leaves at its second call by a jump from a constituent of a parallel
+  clause inside it, which lands at the routine's boundary from the constituent's own stack: C gets the pending value 1
+  for the rest and works on with its registers as they were, and its sum is right (the first review of X215a and X215b,
+  F1).  Then a stop in such a constituent: C's line comes behind its return, then the program stops COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC (INT, PROC (INT) INT32) INT pressure = NEST C "ffitest_pressure" PENDING SHORTEN 1;
+  BEGIN
+    VOID (pressure (4, (INT k) INT32: BEGIN PAR (IF k = 2 THEN GOTO out FI, SKIP); SHORTEN 0 END));
+    print (("not here", newline))
+    EXIT
+    out: print (("out", newline))
+  END;
+  VOID (pressure (4, (INT k) INT32: BEGIN PAR (IF k = 3 THEN stop FI, SKIP); SHORTEN 0 END));
+  print (("not here", newline))
+END

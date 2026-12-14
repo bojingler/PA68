@@ -1,0 +1,26 @@
+COMMENT A routine given to a C function marked BLOCKING that the main thread calls in place (spec/foreign_interface.md 4.4, 5.3):
+  for the call the thread is no active worker of the pool, and a callback makes it one again for as long as it runs
+  (the routine allocates: under the collector's stress mode a collection comes at every allocation, with the pool's
+  workers started by the loops, and a future that allocates beside the calls: its collections come while the main thread
+  is inside the function, and while it is inside the routine).  A jump out of a routine of the call waits for the call's
+  return (D120): the main thread is parked again for the rest of it, with the data stack and the frames of where the
+  callback began, while a second future's collections read them COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC (PROC (INT, INT) INT, INT) INT fold_b = NEST BLOCKING C "ffitest_fold";
+  [] INT warm = DPAR FOR i TO 4096 DO i * i OD;
+  PURE PROC churn = (INT n) INT: BEGIN INT s := 0; FOR i TO n DO STRING t := "abcdefgh"; t +:= "ij"; s +:= UPB t OD; s END;
+  FUT INT busy = ASYNC (churn (20000));
+  PROC grow = (INT acc, INT i) INT: BEGIN STRING s := ""; FOR k TO i DO s +:= "x" OD; acc + UPB s END;
+  print ((whole (fold_b (grow, 200), 0), " ", whole (warm[64], 0), newline));
+  [] INT more = DPAR FOR i TO 4 DO i OD;
+  print ((whole (fold_b ((INT acc, INT i) INT: acc + more[i MOD 4 + 1], 10), 0), newline));
+  FUT INT busy2 = ASYNC (churn (20000));
+  BEGIN
+    PROC away = (INT acc, INT i) INT: BEGIN STRING s := "abc"; s +:= "d"; (i = 3 | GOTO left | acc + UPB s) END;
+    print ((whole (fold_b (away, 2000000), 0), newline))
+    EXIT
+    left: print (("left", newline))
+  END;
+  print ((AWAIT busy = 200000, AWAIT busy2 = 200000, newline))
+END

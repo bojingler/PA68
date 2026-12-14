@@ -1,0 +1,37 @@
+COMMENT More of what routines given to C functions meet (spec/foreign_interface.md 3.1, 4.4, X215): a truth value that C gives as
+  a byte that is neither 0 nor 1 (TRUE, NOT of it FALSE, and equal to TRUE); a row that the call lends whole by its first element,
+  which C writes before it calls back and reads behind it while the routine reads and writes it by the program's name
+  (the reference engine exchanges the storage lent with C at the callback's entry and exit); a comparison of qsort that
+  calls a C function itself (a call inside the call, whose storage is its own); a jump out of a routine given to a
+  function marked BLOCKING, which waits for the bracket's end; and structures with padding that routines yield, in
+  registers and in memory, whose bytes that are no value C reads as zeros (D72: the C function counts the others, the
+  routine leaves values in the frame beside its result first); and lines a routine prints before the C function that calls
+  it writes its own by the system's write: they come first (X76's lines held are written when C goes on) COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC (PROC (BOOL) INT) INT raw_truth = NEST C "ffitest_raw_truth";
+  print ((whole (raw_truth ((BOOL b) INT: BEGIN print (((b | "T" | "F"), (NOT b | "T" | "F"), (b = TRUE | "=" | "/"), " ")); (b | 1 | 0) END), 0), newline));
+  PROC (REF INT, INT, PROC VOID) INT lent_round = NEST C "ffitest_lent_round";
+  [1 : 3] INT row := (1, 2, 3);
+  INT sum = lent_round (row[1], 3, VOID: BEGIN print ((whole (row[3], 0), " ")); row[2] := 100 END);
+  print ((whole (sum, 0), " ", whole (row[1], 0), " ", whole (row[2], 0), " ", whole (row[3], 0), newline));
+  PROC (INT) INT c_labs = NEST C "labs";
+  MODE Cmp = PROC (REF INT, REF INT) INT32;
+  PROC (REF INT, INT, INT, Cmp) VOID c_qsort = NEST C "qsort";
+  [1 : 6] INT data := (-5, 3, -1, 4, -2, 6);
+  c_qsort (data[1], 6, 8, (REF INT a, REF INT b) INT32: SHORTEN SIGN (c_labs (a) - c_labs (b)));
+  FOR i TO 6 DO print ((whole (data[i], 0), " ")) OD; print (newline);
+  PROC (INT, PROC (INT) INT32) INT stop_on_b = NEST BLOCKING C "ffitest_stop_on" PENDING SHORTEN 1;
+  PROC INT last_stop = NEST C "ffitest_last_stop";
+  BEGIN
+    print ((whole (stop_on_b (9, (INT k) INT32: (k = 2 | GOTO out | SHORTEN 0)), 0), newline));
+    out: print (("out of the bracket, C stopped at ", whole (last_stop, 0), newline))
+  END;
+  MODE Bp = STRUCT (INT8 a, INT b), Bpm = STRUCT (INT8 a, INT b, c);
+  PROC (PROC (INT) Bp, PROC (INT) Bpm) INT result_pads = NEST C "ffitest_result_pads";
+  PROC mk = (INT k) Bp: BEGIN [1 : 4] INT j := (-1, -1, -1, -1); Bp v; a OF v := SHORTEN SHORTEN SHORTEN k; b OF v := k * j[1] * j[2]; v END;
+  print ((whole (result_pads (mk, (INT k) Bpm: (SHORTEN SHORTEN SHORTEN k, k, k)), 0), newline));
+  PROC (INT, PROC (INT) INT32) INT stop_on_say = NEST C "ffitest_stop_on_say";
+  INT said = stop_on_say (3, (INT k) INT32: BEGIN print (("k ", whole (k, 0), newline)); SHORTEN 0 END);
+  print ((whole (said, 0), newline))
+END

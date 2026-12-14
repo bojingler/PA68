@@ -1,0 +1,28 @@
+COMMENT A constituent halts at a DOWN inside a routine a C function calls, is taken up again by its sibling's UP, the
+  callback returns and the C function with it; outside every callback the constituent then jumps out of the parallel
+  clause, an ordinary jump (the first review of X215a and X215b, F2: the constituent's record of the boundary it was in
+  was stale, and the jump was F-implementation).  Then the same inside a routine another C function calls, with a stop:
+  the stop waits for that function's return (fold3 gets 9 for the rest), and the program stops COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC (INT, PROC (INT) INT32) INT stop_on_say = NEST C "ffitest_stop_on_say";
+  PROC (INT, PROC (INT) INT) INT fold3 = NEST C "ffitest_fold3" PENDING 9;
+  SEMA s = LEVEL 0, s2 = LEVEL 0;
+  BEGIN
+    PAR (BEGIN VOID (stop_on_say (2, (INT k) INT32: BEGIN (k = 1 | DOWN s | SKIP); SHORTEN 0 END));
+               print (("left the callback", newline));
+               GOTO out
+         END,
+         UP s);
+    print (("not here", newline))
+    EXIT
+    out: print (("out", newline))
+  END;
+  VOID (fold3 (3, (INT k) INT:
+          BEGIN IF k = 2 THEN
+                  PAR (BEGIN VOID (stop_on_say (2, (INT m) INT32: BEGIN (m = 1 | DOWN s2 | SKIP); SHORTEN 0 END)); stop END, UP s2)
+                FI;
+                k
+          END));
+  print (("not here", newline))
+END
