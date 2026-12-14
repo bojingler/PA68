@@ -1,0 +1,5 @@
+PR link "pa68ffitest" PR PROC (INT, PROC (INT) INT32) INT go_on = NEST C "ffitest_stop_on"
+PROC INT last_stop = NEST C "ffitest_last_stop"
+go_on (6, (INT k) INT32: SHORTEN (k = 3 | 12 OVER (k - 3) | 0))
+last_stop
+go_on (2, (INT k) INT32: SHORTEN 0) + last_stop

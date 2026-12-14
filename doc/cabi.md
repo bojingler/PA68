@@ -504,6 +504,43 @@ Not built: the native emitter clears the padding of a structure copied to the st
 behind the copy, and the callee's load of the whole word waits for them; a loop of calls with a structure of 40 bytes
 is 21 % faster where the word is copied through a mask and stored once.
 
+### Callbacks (X215; `spec/foreign_interface.md` §4.4, D120)
+
+A routine argument of a C call is the instruction `callback` (61: the routine, its pending value from the hole's pending
+part) before the call, whose value's first word is the C function pointer: `pa_x_cb_for_call (routine, adapter, bridged,
+pending, size)` takes a record of the thread's (`pa_cb_record` in `pa68rt.h`: the routine at 0, the adapter at 24, the
+pending value at 32) and a stub (`rt/c/pa68ffi.c`): sixteen bytes `lea slot(%rip), %r10; jmp *8(%r10)` in a page of
+code that is written while it is not executable and never again, the slot (record, entry) in the page behind it.
+Behind the call `pa_x_cb_end` ends every stub of the call (its slot leads to `pa_x_stub_expired`: status 70 and the
+diagnostic), and the emitted text tests the thread-local `pa_cb_pend` and goes to `pa_x_cb_resume` where an outcome
+waits; behind `blocking end` where the call stands in a bracket. Ended stubs are taken again by their thread in the
+order they ended, behind 1024 others. The records of trampolines that live are roots of the collector (`cb_mark`).
+
+The adapter of a signature (native: `pa_cbaN` beside the task thunks, `emit_cb_adapter` in `amdsysv.a68`; through C:
+`static R pa_cbaN (...)` before the routines, reached through `pa_cb_bridge`, which puts the record into
+`pa_cb_current`) takes the arguments as C gives them (a name as a pointer, a truth value made 0 or 1), opens a
+boundary (`pa_cb_bound` on its frame; `pa_x_cb_enter` fills it: the data stack's and the chain's tops, the innermost
+group, the task, the fiber, a fresh age for the names C gives), calls the routine with its static link and gives the
+result back by its class, the bytes of a structure that are no value as zeros (D72: natively the adapter clears them,
+through C the runtime's `pa_x_c_value`, as for arguments; the reference engine's block begins as zeros). A jump whose target is no frame of the callback (`pa_x_jump`), a failure (`raise_failure`), a
+stop (`pa_x_before_stop`) of the boundary's task land at the innermost boundary (`cb_land`: the state back to the
+boundary's; native: the stack and frame pointers and the landing label the adapter wrote; through C
+`__builtin_longjmp`), the outcome waits in `cb_waiting` (D120's "the first one wins" holds by construction: while it waits no PA/68 code of
+the thread runs), and the adapter yields the record's pending
+value; every callback entered while one waits yields its pending value at once. The polls of a callback are no
+cancellation points of its task (`cancellation_point`). The main thread inside a call marked `BLOCKING` made in place is
+parked; the boundary unparks it for the callback.
+
+The reference interpreter makes a record of `rt/c/pa68ffi.c` (`ffi_cb`: the classes, sizes and alignments of the
+parameters and the result, as CABI classifies them) and a stub that leads to `pa_x_ffi_cb_entry`, which saves every
+argument register and the address of the stack's arguments; `pa_x_ffi_cb_dispatch` lays the parameters out in a block
+as C gave them and comes into the interpreter through the entry of the call that is out on the thread (FOREIGNCALLS
+hands `callback_in` of `interp.a68` with every call: a function pointer at stage 0, a trampoline for the call from stage
+1 on). The routine runs as a nested run of the calling task on an act marked -1 (its return is the callback's: the
+state `ts_cb_back`); a jump to a frame at or below the act of the call waits (`ts_cb_held`, `jump_task`); the storage
+the calls out lend to be written is exchanged with C at a callback's entry and exit (`objects_from_c`, `objects_to_c`
+over the `away` tables), and a name C gives is a cell of C's storage of the callback's environ, exchanged likewise.
+
 ## Checks
 
 The unit defines its check set (observability O-4.1) before the ABI text: `PA_CHECK_BOUNDS`

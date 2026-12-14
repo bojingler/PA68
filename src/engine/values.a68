@@ -31,14 +31,19 @@ DEF
     started and waits for, clause_node its node; constituent: the task is a constituent of a parallel clause itself; (X188)
     base: the depth of the calls and creations that led to the task, its creator's where it was made; path: the task's own
     segment of its path, the whole one made from the parents' (`task_path` in INTERP) }
+  { (X215) a name C gave a callback into storage the interpreter mirrors already: that storage's cell, with the scope of the
+    callback's call (env), which a name C gives has on every engine (spec/foreign_interface.md 4.4) }
+  PUB MODE ForeignName = STRUCT (REF Cell cell, INT env);
   PUB MODE Value = UNION (VOID, LONG INT, LONG REAL, BOOL, CHAR, LONG BITS, REF Wide, REF Cell, REF RowVal, REF StructVal, REF Closure,
-                          REF United, REF Future, REF Task, Undef);
+                          REF United, REF Future, REF Task, Undef, REF ForeignName);
   COMMENT REF Wide: the 128-bit integers and words, whatever the host's word, by the name of a word made on the heap
     (`boxed_wide`) and never changed afterwards.  The structure itself among the constituents made every value as
     large as its eight limbs and the mark (144 bytes in the interpreter PA/68 builds, X105), and every register,
     slot, cell, argument and result was copied at that size. COMMENT
   PUB INT ts_new = 0, ts_running = 1, ts_blocked = 2, ts_done = 3, ts_failed = 4, ts_jumped = 5, ts_cancelled = 6, ts_waiting = 7,
-          ts_calling = 8;   { a constituent whose call of a C function that may wait is out (F6b-2) }
+          ts_calling = 8,   { a constituent whose call of a C function that may wait is out (F6b-2) }
+          ts_cb_back = 9,   { (X215) the routine of a callback has returned to the C function that called it }
+          ts_cb_held = 10;  { (X215) a jump out of a callback through the C frames waits for the call's return (D120) }
   PUB INT fs_pending = 0, fs_running = 1, fs_value = 2, fs_failed = 3, fs_cancelled = 4;
   PUB Undef undefined = SKIP;
   PUB REF Cell nil_cell = NIL;

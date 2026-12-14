@@ -7,6 +7,7 @@
    failure: HARNESS_NO_PARK=1 leaves the two calls out and shows it.
    And behind such calls the main thread counts again: while it runs without a poll, a collection that a task wants
    waits for it (a pool that forgot to count it back in would collect under it).
+   And inside a callback of such a call (X215) the main thread counts again, and behind it it is parked again.
    And a call that comes back while a collection runs waits for its end: the heap is made large (a list of blocks
    that are scanned word by word), a task starts a collection over it, a plain thread writes the byte a moment later,
    and the end of the call must not come before the collection's (a thread that went on at once would run compiled
@@ -102,6 +103,8 @@ static void line_writer(pa_fut *t) {
   int64_t *slot = (int64_t *)pa_heap_raw(sizeof(int64_t)); *slot = wrong; t->value = slot;
 }
 
+extern void *pa_x_stub_record(void *stub);
+static void block_test_adapter(void) { }   /* (never called: the record's adapter) */
 int main(int argc, char **argv) {
   long rounds = argc > 1 ? atol(argv[1]) : 20; int park = getenv("HARNESS_NO_PARK") == NULL;
   if (!getenv("PA68_WORKERS") || atoi(getenv("PA68_WORKERS")) < 2) { puts("block_test: PA68_WORKERS must be 2 or more"); return 2; }
@@ -136,6 +139,33 @@ int main(int argc, char **argv) {
     held++;
     poll();                                                     /* now it may run */
     pa_x_await(*h, 4); pa_ds_top = (char *)h;
+  }
+  /* (X215) a callback of a call that waits, made in place: for the callback the main thread is counted again (it runs PA/68
+     code there), and a collection a task wants does not run while it runs without a poll; behind the callback it is parked
+     again, and the collection runs without it */
+  int64_t inside = 0;
+  for (long r = 0; r < 3; r++) {
+    pa_fut **h = (pa_fut **)pa_ds_alloc(sizeof *h);
+    pa_cb_bound bd; memset(&bd, 0, sizeof bd);
+    pa_x_block_begin();
+    /* (a record made as a call makes it: it names the task, fiber and worker of its call, which alone may call it) */
+    pa_proc none; memset(&none, 0, sizeof none);
+    void *stub = pa_x_cb_for_call(&none, (void *)block_test_adapter, 0, NULL, 0);
+    if (pa_x_cb_enter((pa_cb_record *)pa_x_stub_record(stub), &bd) != 0) die("a callback was refused");
+    wanted = 0;
+    *h = pa_x_async(wanter, NULL, NULL, 0, 7);
+    int64_t t0 = now_ns();
+    while (!wanted) { if (now_ns() - t0 > 60000000000LL) die("the task never wanted a collection"); }
+    int64_t before = collections(), t1 = now_ns();
+    while (now_ns() - t1 < 100000000LL) { }
+    if (collections() != before) die("a collection ran while a callback of a call that waits ran without a poll: the main thread was not counted in for it");
+    inside++;
+    pa_x_cb_leave(&bd);                                         /* parked again: the collection may run now */
+    pa_x_cb_end(stub);
+    t1 = now_ns();
+    while (collections() == before) { if (now_ns() - t1 > 60000000000LL) die("no collection ran behind the callback: the main thread was not parked again"); }
+    pa_x_block_end();
+    pa_x_await(*h, 8); pa_ds_top = (char *)h;
   }
   /* a call that comes back while a collection runs: a list of blocks scanned as words makes a collection long */
   void ***head = (void ***)pa_ds_alloc(sizeof *head); *head = NULL;
@@ -181,6 +211,6 @@ int main(int argc, char **argv) {
     lines++; close(fds[0]); close(fds[1]); pa_ds_top = (char *)h;
   }
   printf("block_test: %lld lines of the standard input read beside a collection\n", (long long)lines);
-  printf("block_test ok: %ld rounds, %lld collections beside a call that waited, %lld blocks; %lld collections held while the main thread ran; %lld calls came back inside a collection and waited for its end\n", rounds, (long long)beside, (long long)blocks, (long long)held, (long long)met);
+  printf("block_test ok: %ld rounds, %lld collections beside a call that waited, %lld blocks; %lld collections held while the main thread ran; %lld while it ran a callback; %lld calls came back inside a collection and waited for its end\n", rounds, (long long)beside, (long long)blocks, (long long)held, (long long)inside, (long long)met);
   return 0;
 }

@@ -7,6 +7,17 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-14
 
+- **X215**: routines given to C functions (spec/foreign_interface.md 4.4 as revised by D120). A routine argument of a
+  C call is a trampoline for the call on every engine: a stub of pages the runtime makes (written while not
+  executable, then executable and never written again) that leads to an adapter the compiler writes for the
+  signature, natively and through C, or in the reference engine to one generic entry that comes into the
+  interpreter through the entry it hands with every call. A jump, a failure or a stop that would leave a callback
+  through the C frames waits for the call to return; meanwhile every callback of the call yields its pending value,
+  which the new pending part of a hole gives (`NEST C "f" PENDING SHORTEN 1`; zeros by default). A C function that
+  calls a trampoline after its call ends the process with status 70. New codes `E-FFI-14` (a pure hole takes pure
+  routines), `E-FFI-16` (a pending part that does not fit). Durable trampolines and callbacks from other threads
+  come with X215c and X215d.
+
 - **X212**: four old disagreements of the engines that V7c's review met, and their siblings. `SIGN` of a `SHORT REAL`
   natively (every value but +0 gave 1) and of a NaN on the first stage's reference interpreter (-1; 0 by RR
   10.2.3.4.q); one message, "dimension D of a row of N", for `LWB`, `UPB` and `ELEMS` beyond a row's dimensions;

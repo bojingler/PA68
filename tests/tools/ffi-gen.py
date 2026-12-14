@@ -278,11 +278,13 @@ class Program:
         self.rows = []   # (variable, type of the elements, lower bound, length)
         self.reads = {}  # the functions that read the bytes of what they are given; shapes: how often a call hands them what
         self.shapes = {}
+        self.drv_funcs = []   # (X215) the driver's routines that the callback functions are given, at the file's level
         self.structs = []; self.objects = []; self.lib_objects = []   # the objects of the C library: (symbol, type)
         for k in range(self.r.randint(3, 5)): self.structure(k)
         for k in range(self.r.choice([0, 1, 2, 2, 3])): self.object(k)
         for k in range(self.r.randint(3, 5)): self.function(k)
         self.long_rows()
+        for k in range(self.r.choice([1, 1, 2, 3])): self.callback_function(k)   # (X215: drawn behind everything else, so the rest of a seed's text stays)
 
     def fresh(self, stem):
         self.count += 1; return f"{stem}{self.count}"
@@ -569,6 +571,95 @@ class Program:
         else:
             self.main += ["  " + l for l in lines[:-1]] + ["  " + lines[-1] + ";"]
 
+    def callback_function(self, k):
+        """(X215, spec/foreign_interface.md 4.4) a C function that is given a routine of a random signature (values and names of
+        the generator's scalars and structures, of any number, a result of any of them or none) behind integral arguments of
+        any number (the routine's pointer in every argument register and on the stack), and calls it a few times: the
+        arguments are values it holds, a name is one of its own locals, which the routine writes and the function reads
+        back into its checksum with every result.  The routine prints what it is given (what a name refers to) and yields
+        a value drawn here for the call; it is given as a routine declared over a counter, as a routine text where it
+        stands, or through a routine variable.  The driver gives the function a C function that does the same, so its
+        output is the expectation.  Not marked BLOCKING (a helper's callback is X215d's)"""
+        r = self.r
+        def any_type(): return r.choice(self.structs) if r.random() < 0.35 else r.choice(SCALARS)
+        cbp = [Param(r.choice(["value", "value", "value", "name"]), any_type()) for _ in range(r.choice([0, 1, 2, 3, 4, 6, 9, 12]))]
+        cret = r.choice(SCALARS + [None] + self.structs * 2)
+        extra = r.choice([0, 0, 1, 3, 5, 6])
+        ret = r.choice(SCALARS + [None])
+        ncalls = r.choice([0, 1, 1, 2, 3])
+        how = r.choice(["declared", "text", "variable"])
+        sym = f"{self.name}_cb{k}"; tag = f"cb{k}"
+        vals = [[value(r, p.t) for p in cbp] for _ in range(ncalls)]
+        rets = [value(r, cret) if cret else None for _ in range(ncalls)]
+        writes = [[value(r, p.t) if p.how == "name" else None for p in cbp] for _ in range(ncalls)]
+        self.shapes["callback"] = self.shapes.get("callback", 0) + 1
+        self.shapes["callback " + how] = self.shapes.get("callback " + how, 0) + 1
+        if any(p.how == "name" for p in cbp): self.shapes["callback name"] = self.shapes.get("callback name", 0) + 1
+        # the library: the function that calls back
+        ptypes = [(f"{p.t.c} *" if p.how == "name" else p.t.c) for p in cbp]
+        ctype_r = cret.c if cret else "void"
+        self.types.append(f"typedef {ctype_r} (*{sym}_t)({', '.join(ptypes) if ptypes else 'void'});\n")
+        body = ["  uint64_t s = 17;"]
+        for j in range(ncalls):
+            decl = []; args = []
+            for i, (p, v) in enumerate(zip(cbp, vals[j])):
+                decl.append(f"{p.t.c} v{i} = {c(p.t, v)};"); args.append(f"&v{i}" if p.how == "name" else f"v{i}")
+            callx = f"f({', '.join(args)})"
+            got = (f"{ctype_r} r = {callx}; s = s * 31 + {mix(cret, 'r')};" if cret else f"{callx};")
+            back = " ".join(f"s = s * 31 + {mix(p.t, f'v{i}')};" for i, p in enumerate(cbp) if p.how == "name")
+            body.append("  { " + " ".join(decl) + " " + got + " " + back + " }")
+        for x in range(extra): body.append(f"  s = s * 31 + (uint64_t)x{x};")
+        body.append("  (void)s;" if ret is None else f"  return {result(ret, 's')};")
+        params_c = [f"int64_t x{x}" for x in range(extra)] + [f"{sym}_t f"]
+        proto = f"{ret.c if ret else 'void'} {sym}({', '.join(params_c)})"
+        self.lib.append(proto + " {\n" + "\n".join(body) + "\n}\n")
+        self.drv_decl.insert(0, f"extern {proto};")
+        # the driver's routine: prints, writes, yields as the program's does
+        dparams = [f"{t} q{i}" for i, t in enumerate(ptypes)]
+        dbody = [f"  {tag}_count++; fputs(\"{tag}\", stdout);"]
+        for i, p in enumerate(cbp): dbody.append(f"  putchar(' '); {c_shown(p.t, f'(*q{i})' if p.how == 'name' else f'q{i}')}")
+        dbody.append("  putchar('\\n');")
+        for j in range(ncalls):
+            ws = " ".join(f"*q{i} = {c(p.t, writes[j][i])};" for i, p in enumerate(cbp) if p.how == "name")
+            rv = f" return {c(cret, rets[j])};" if cret else ""
+            dbody.append(f"  if ({tag}_count == {j + 1}) {{ {ws}{rv} }}")
+        if cret: dbody.append(f"  {{ {ctype_r} z; memset(&z, 0, sizeof z); return z; }}")
+        self.drv_funcs.append(f"static int {tag}_count; static {ctype_r} {tag}_d({', '.join(dparams) if dparams else 'void'}) {{\n" + "\n".join(dbody) + "\n}")
+        # the program: the hole, the counter, the routine
+        pmodes = [(f"REF {p.t.mode}" if p.how == "name" else p.t.mode) for p in cbp]
+        rmode = cret.mode if cret else "VOID"
+        cbmode = "PROC " + (f"({', '.join(pmodes)}) " if pmodes else "") + rmode
+        fmode = "PROC (" + ", ".join(["INT"] * extra + [cbmode]) + ") " + (ret.mode if ret else "VOID")
+        self.decl.append(f'  {fmode} {sym} = NEST C "{sym}";')
+        self.decl.append(f"  INT {tag}_count := 0;")
+        shows = "".join(f', " ", {shown(p.t, f"q{i}")}' for i, p in enumerate(cbp))
+        stmts = [f"{tag}_count +:= 1", f'print (("{tag}"{shows}, newline))']
+        for j in range(ncalls):
+            ws = [f"q{i} := {a68(p.t, writes[j][i])}" for i, p in enumerate(cbp) if p.how == "name"]
+            if ws: stmts.append(f"IF {tag}_count = {j + 1} THEN {'; '.join(ws)} FI")
+        if cret:
+            if ncalls == 0: yv = "SKIP"
+            else:
+                yv = a68(cret, rets[ncalls - 1])
+                for j in range(ncalls - 2, -1, -1): yv = f"({tag}_count = {j + 1} | {a68(cret, rets[j])} | {yv})"
+            stmts.append(yv)
+        rtext = "(" + ", ".join(f"{m} q{i}" for i, m in enumerate(pmodes)) + ") " if pmodes else ""
+        routine = f"{rtext}{rmode}: BEGIN {'; '.join(stmts)} END"
+        xs = [str(r.randint(-50, 50)) for _ in range(extra)]
+        if how == "declared": self.decl.append(f"  PROC {tag}_r = {routine};"); given = f"{tag}_r"
+        elif how == "variable": self.decl.append(f"  {cbmode} {tag}_v := {routine};"); given = f"{tag}_v"
+        else: given = routine
+        call = f"{sym} ({', '.join(xs + [given])})"
+        cargs = ", ".join([f"(int64_t)({x})" for x in xs] + [f"{tag}_d"])
+        label = f'"{sym} "'
+        if ret is None:
+            self.main.append(f"  {call}; print (({label}, newline));")
+            self.drv.append(f"  {sym}({cargs}); fputs({label}, stdout); putchar('\\n');")
+        else:
+            y = self.fresh("y")
+            self.main.append(f"  {ret.mode} {y} = {call}; print (({label}, {shown(ret, y)}, newline));")
+            self.drv.append(f"  {ret.c} {y} = {sym}({cargs}); fputs({label}, stdout); {c_shown(ret, y)} putchar('\\n');")
+
     def long_rows(self):
         """(X100) in every program, without a draw: a row of long doubles handed to a function that reads its bytes, as a value
         (a trim of it) and behind a name, so that the pass over a row that is lent is in every program (a long double
@@ -615,7 +706,7 @@ class Program:
         for t in self.structs:
             low = t.mode.lower()
             clear += f"static void cl_{low}({t.c} *p) {{ if (p) {{ {runs(t)} }} }}\n"
-        driver = HEAD + types + SHOWERS + clear + "\n".join(d for d in self.drv_decl if d.startswith("extern")) + "\nint main(void) {\n" + \
+        driver = HEAD + types + SHOWERS + clear + "\n".join(d for d in self.drv_decl if d.startswith("extern")) + "\n" + "\n".join(self.drv_funcs) + "\nint main(void) {\n" + \
                  "\n".join(d for d in self.drv_decl if not d.startswith("extern")) + "\n" + "\n".join(self.drv) + "\n  return 0;\n}\n"
         # (X100) what the functions that read bytes need: the sum of bytes, and whether a pointer leads into an object of this library
         own = "static uint64_t bytes_of(const void *p, size_t n) { const unsigned char *b = p; uint64_t s = 7; for (size_t k = 0; k < n; k++) s = s * 131 + b[k]; return s; }\n" + \

@@ -1,0 +1,9 @@
+MODE Cmp = PROC (REF INT, REF INT) INT32
+PROC (REF INT, INT, INT, Cmp) VOID c_qsort = NEST C "qsort"
+[1 : 5] INT row := (4, 1, 5, 2, 3)
+INT calls := 0
+c_qsort (row[1], 5, 8, (REF INT a, REF INT b) INT32: BEGIN calls +:= 1; SHORTEN SIGN (a - b) END)
+print ((whole (row[1], 0), whole (row[5], 0), calls > 0, newline))
+c_qsort (row[1], 5, 8, (REF INT a, REF INT b) INT32: SHORTEN (a OVER (b - b)))
+print (("after the failed input", newline))
+calls > 0

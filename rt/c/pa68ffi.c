@@ -300,6 +300,13 @@ int64_t pa_x_ffi_fits(int64_t unused) {
       call.stack[22], call.stack[23], call.stack[24], call.stack[25], call.stack[26], call.stack[27], call.stack[28], \
       call.stack[29], call.stack[30], call.stack[31]
 
+/* (X215) the interpreter's entry for the calls of its trampolines (spec/foreign_interface.md 4.4): every call it makes gives it
+   (pa_x_ffi_call_..._e), so that a C function that calls back on this thread comes into the interpreter through it, nested
+   as deep as the calls are.  At stage 0 the entry is a routine of GNU Algol 68's; from stage 1 on a trampoline of the
+   compiled interpreter's for that call, which is why it is given with each call */
+typedef int64_t (*ffi_entry_fn)(int64_t, int64_t);
+static __thread ffi_entry_fn ffi_entry = NULL;
+
 /* (F6b-2) the result of a call that was started on a thread of its own and has been taken (pa_x_ffi_take, below): the next
    pa_x_ffi_call_... of this thread yields it and calls nothing */
 static __thread struct { int active; int64_t ints; double reals; } taken;
@@ -323,12 +330,22 @@ int64_t pa_x_ffi_call_int(int64_t function, int64_t kind) {
     default: return 0;
   }
 }
+int64_t pa_x_ffi_call_int_e(int64_t function, int64_t kind, int64_t entry) {   /* (X215) with the interpreter's entry for the call */
+  ffi_entry_fn saved = ffi_entry; ffi_entry = (ffi_entry_fn)(intptr_t)entry;
+  int64_t r = pa_x_ffi_call_int(function, kind);
+  ffi_entry = saved; return r;
+}
 
 /* the call of a function with a double (kind 0) or a float (kind 1) as its result */
 double pa_x_ffi_call_real(int64_t function, int64_t kind) {
   if (taken.active) { taken.active = 0; return taken.reals; }
   if (kind == 1) return ((float (*)(PARAMETERS))(intptr_t)function)(ARGUMENTS);
   return ((double (*)(PARAMETERS))(intptr_t)function)(ARGUMENTS);
+}
+double pa_x_ffi_call_real_e(int64_t function, int64_t kind, int64_t entry) {   /* (X215) with the interpreter's entry for the call */
+  ffi_entry_fn saved = ffi_entry; ffi_entry = (ffi_entry_fn)(intptr_t)entry;
+  double r = pa_x_ffi_call_real(function, kind);
+  ffi_entry = saved; return r;
 }
 
 /* the call of a function with a 128-bit integral result: its low word; pa_x_ffi_high yields the high one */
@@ -337,6 +354,11 @@ int64_t pa_x_ffi_call_wide(int64_t function) {
   unsigned __int128 r = ((unsigned __int128 (*)(PARAMETERS))(intptr_t)function)(ARGUMENTS);
   call.high = (int64_t)(r >> 64);
   return (int64_t)r;
+}
+int64_t pa_x_ffi_call_wide_e(int64_t function, int64_t entry) {   /* (X215) with the interpreter's entry for the call */
+  ffi_entry_fn saved = ffi_entry; ffi_entry = (ffi_entry_fn)(intptr_t)entry;
+  int64_t r = pa_x_ffi_call_wide(function);
+  ffi_entry = saved; return r;
 }
 int64_t pa_x_ffi_high(int64_t unused) {
   (void)unused;
@@ -373,6 +395,11 @@ int64_t pa_x_ffi_call_aggregate(int64_t function, int64_t address, int64_t class
   memcpy((void *)(intptr_t)address, w, sizeof w);
   return 0;
 }
+int64_t pa_x_ffi_call_aggregate_e(int64_t function, int64_t address, int64_t class1, int64_t class2, int64_t entry) {   /* (X215) with the interpreter's entry for the call */
+  ffi_entry_fn saved = ffi_entry; ffi_entry = (ffi_entry_fn)(intptr_t)entry;
+  int64_t r = pa_x_ffi_call_aggregate(function, address, class1, class2);
+  ffi_entry = saved; return r;
+}
 
 /* the call of a function with a long double result, which comes back the way an argument goes: 0 when a double holds
    the result exactly (pa_x_ffi_long_double yields it), 1 when it is to be taken in parts (pa_x_ffi_long_part: 0 whether
@@ -382,6 +409,11 @@ int64_t pa_x_ffi_call_long_real(int64_t function) {
   long double r = ((long double (*)(PARAMETERS))(intptr_t)function)(ARGUMENTS);
   call.long_result = r;
   return !(r != r || (long double)(double)r == r);
+}
+int64_t pa_x_ffi_call_long_real_e(int64_t function, int64_t entry) {   /* (X215) with the interpreter's entry for the call */
+  ffi_entry_fn saved = ffi_entry; ffi_entry = (ffi_entry_fn)(intptr_t)entry;
+  int64_t r = pa_x_ffi_call_long_real(function);
+  ffi_entry = saved; return r;
 }
 double pa_x_ffi_long_double(int64_t unused) {
   (void)unused;
@@ -585,8 +617,12 @@ int64_t pa_x_ffi_loaded(int64_t unused) {
 typedef struct { void *record; void *entry; } stub_slot;
 static pthread_mutex_t stub_mu = PTHREAD_MUTEX_INITIALIZER;
 static unsigned char *stub_fresh = NULL; static int stub_fresh_left = 0;   /* the stubs of the newest page not taken yet (under stub_mu) */
-static __thread unsigned char **stub_ring = NULL;                        /* the ended stubs of this thread, the oldest at stub_head */
-static __thread int64_t stub_cap = 0, stub_head = 0, stub_count = 0;
+/* the ended stubs of this thread, the oldest at stub_head, in two rings (the first review's F6): ring 0 the compiled runtime's
+   trampolines, ring 1 the reference interpreter's.  A reference interpreter that PA/68 compiled makes a trampoline of the
+   compiled runtime's at every C call it makes (its own entry, handed with the call); in one ring with the program's they
+   moved the program's quarantine */
+static __thread unsigned char **stub_ring[2] = { NULL, NULL };
+static __thread int64_t stub_cap[2] = { 0, 0 }, stub_head[2] = { 0, 0 }, stub_count[2] = { 0, 0 };
 extern void pa68_sys_exit_now(int32_t code, const uint8_t *message, size_t length) __attribute__((weak, noreturn));
 void pa_x_stub_expired(void) {   /* C called an ended stub: the process ends with the diagnostic, as at a trap in foreign code (5.5) */
   static const char text[] = "pa68: error F-implementation: a C function called a callback after the call it was given to had returned, "
@@ -624,25 +660,140 @@ static unsigned char *stub_new(void) {   /* under stub_mu */
   return st;
 }
 /* a stub of this thread's for the record and the entry; NULL when the system gives no executable page */
-void *pa_x_stub_take(void *record, void *entry) {
+void *pa_x_stub_take_in(void *record, void *entry, int ring) {
   unsigned char *st;
-  if (stub_count > STUB_QUARANTINE) { st = stub_ring[stub_head]; stub_head = (stub_head + 1) % stub_cap; stub_count--; }
+  if (stub_count[ring] > STUB_QUARANTINE) { st = stub_ring[ring][stub_head[ring]]; stub_head[ring] = (stub_head[ring] + 1) % stub_cap[ring]; stub_count[ring]--; }
   else { pthread_mutex_lock(&stub_mu); st = stub_new(); pthread_mutex_unlock(&stub_mu); if (!st) return NULL; }
   stub_slot *slot = (stub_slot *)(st + STUB_PAGE);
   slot->record = record; __atomic_store_n(&slot->entry, entry, __ATOMIC_RELEASE);
   return st;
 }
+void *pa_x_stub_take(void *record, void *entry) { return pa_x_stub_take_in(record, entry, 0); }
 void *pa_x_stub_record(void *stub) { return ((stub_slot *)((unsigned char *)stub + STUB_PAGE))->record; }
 /* the stub ends: a call through it is the diagnostic; it waits behind the stubs this thread ended before */
-void pa_x_stub_end(void *stub) {
+void pa_x_stub_end_in(void *stub, int r) {
   stub_slot *slot = (stub_slot *)((unsigned char *)stub + STUB_PAGE);
   __atomic_store_n(&slot->entry, (void *)pa_x_stub_expired, __ATOMIC_RELEASE); slot->record = NULL;
-  if (stub_count == stub_cap) {
-    int64_t cap = stub_cap ? 2 * stub_cap : 2 * STUB_QUARANTINE;
+  if (stub_count[r] == stub_cap[r]) {
+    int64_t cap = stub_cap[r] ? 2 * stub_cap[r] : 2 * STUB_QUARANTINE;
     unsigned char **ring = malloc((size_t)cap * sizeof *ring);
     if (!ring) return;   /* (the stub is lost, not taken again: never a wrong reuse) */
-    for (int64_t k = 0; k < stub_count; k++) ring[k] = stub_ring[(stub_head + k) % stub_cap];
-    free(stub_ring); stub_ring = ring; stub_cap = cap; stub_head = 0;
+    for (int64_t k = 0; k < stub_count[r]; k++) ring[k] = stub_ring[r][(stub_head[r] + k) % stub_cap[r]];
+    free(stub_ring[r]); stub_ring[r] = ring; stub_cap[r] = cap; stub_head[r] = 0;
   }
-  stub_ring[(stub_head + stub_count) % stub_cap] = stub; stub_count++;
+  stub_ring[r][(stub_head[r] + stub_count[r]) % stub_cap[r]] = stub; stub_count[r]++;
 }
+void pa_x_stub_end(void *stub) { pa_x_stub_end_in(stub, 0); }
+
+/* (X215) The reference interpreter's trampolines (spec/foreign_interface.md 4.4; op_callback in src/engine/interp.a68).  The
+   interpreter describes a routine's signature as the convention classifies it (CABI): for every parameter the classes of its
+   two eightbytes, its size and alignment (a name is a pointer: an integer of eight bytes), and the result's.  A stub of
+   the pages above leads to one generic entry for every signature: it puts every argument register and the address of the
+   stack's arguments into a block, and the dispatcher lays the parameters out as C gave them, each at its alignment one
+   behind the other (pa_x_ffi_cb_offset names the place of each, 0 the result's), in a block on its own stack, and comes
+   into the interpreter through the entry of the call that is out on this thread (ffi_entry): the interpreter runs the
+   routine and writes its result, or the pending value (D120), into the block.  The storage lent for the calls that are out
+   is the calls', not this one's: the interpreter's own calls inside the callback begin anew without giving it back
+   (lent_blocks is put aside while it runs).  A trampoline that nobody gave an entry (a call started on a thread of its own,
+   a thread the interpreter does not know) is X215d's: such a call ends the process with a diagnostic. */
+#define CB_PARAMS 128
+typedef struct ffi_cb {
+  int64_t id; int n; int64_t block;   /* the interpreter's number, the parameters, the bytes of the block */
+  int8_t c1[CB_PARAMS + 1], c2[CB_PARAMS + 1]; int32_t size[CB_PARAMS + 1], align[CB_PARAMS + 1], at[CB_PARAMS + 1];   /* [0]: the result */
+  void *stub;
+} ffi_cb;
+int64_t pa_x_ffi_cb_new(int64_t id, int64_t n, int64_t rc1, int64_t rc2, int64_t rsize, int64_t ralign) {
+  if (n < 0 || n > CB_PARAMS) return 0;
+  ffi_cb *cb = calloc(1, sizeof *cb);
+  if (!cb) return 0;
+  cb->id = id; cb->n = (int)n; cb->c1[0] = (int8_t)rc1; cb->c2[0] = (int8_t)rc2; cb->size[0] = (int32_t)rsize; cb->align[0] = (int32_t)(ralign < 1 ? 1 : ralign);
+  return (int64_t)(intptr_t)cb;
+}
+int64_t pa_x_ffi_cb_param(int64_t handle, int64_t k, int64_t c1, int64_t c2, int64_t size, int64_t align) {
+  ffi_cb *cb = (ffi_cb *)(intptr_t)handle;
+  if (k < 1 || k > cb->n) return 0;
+  cb->c1[k] = (int8_t)c1; cb->c2[k] = (int8_t)c2; cb->size[k] = (int32_t)size; cb->align[k] = (int32_t)(align < 1 ? 1 : align);
+  return 0;
+}
+int64_t pa_x_ffi_cb_offset(int64_t handle, int64_t k) { return ((ffi_cb *)(intptr_t)handle)->at[k]; }
+extern void pa_x_ffi_cb_entry(void);
+/* the layout of the block, and a stub that leads to the generic entry: its address, 0 when there is no executable page */
+int64_t pa_x_ffi_cb_stub(int64_t handle) {
+  ffi_cb *cb = (ffi_cb *)(intptr_t)handle; int64_t off = 0;
+  for (int k = 0; k <= cb->n; k++) {
+    int64_t a = cb->align[k] > 16 ? 16 : cb->align[k], sz = cb->size[k] < 16 ? 16 : cb->size[k];
+    off = (off + a - 1) / a * a; cb->at[k] = (int32_t)off; off += sz;
+  }
+  cb->block = (off + 15) / 16 * 16;
+  cb->stub = pa_x_stub_take_in(cb, (void *)pa_x_ffi_cb_entry, 1);   /* (the interpreter's own ring: the first review's F6) */
+  return (int64_t)(intptr_t)cb->stub;
+}
+/* the trampoline ends: a later call of the stub is the diagnostic */
+int64_t pa_x_ffi_cb_end(int64_t handle) {
+  ffi_cb *cb = (ffi_cb *)(intptr_t)handle;
+  if (cb->stub) pa_x_stub_end_in(cb->stub, 1);
+  free(cb);
+  return 0;
+}
+typedef struct { int64_t ints[6]; double reals[8]; const char *stack; int64_t rax, rdx; double x0, x1; int64_t form; unsigned char x87[16]; } ffi_regs;
+_Static_assert(sizeof(ffi_regs) == 176, "the generic entry's block");
+int64_t pa_x_ffi_cb_dispatch(ffi_regs *r, ffi_cb *cb) {
+  static const char lost[] = "pa68: error F-implementation: a C function called a trampoline of the reference engine on a thread it does not know, "
+                             "or one of a call that is out on a thread of its own (not yet: X215d)\n";
+  if (!ffi_entry) {
+    if (pa68_sys_exit_now) pa68_sys_exit_now(70, (const uint8_t *)lost, sizeof lost - 1);
+    if (write(2, lost, sizeof lost - 1) < 0) { }
+    _exit(70);
+  }
+  char *block = alloca((size_t)cb->block);
+  memset(block, 0, (size_t)cb->block);
+  int ni = 0, ns = 0; const char *stk = r->stack; int64_t hidden = 0;
+  if (cb->c1[0] == 4) hidden = r->ints[ni++];   /* a result in memory: its place is the first integral argument */
+  for (int k = 1; k <= cb->n; k++) {
+    char *at = block + cb->at[k]; int c1 = cb->c1[k], c2 = cb->c2[k]; int64_t sz = cb->size[k];
+    int need_i = (c1 == 1) + (c2 == 1), need_s = (c1 == 2) + (c2 == 2);
+    if ((c1 == 1 || c1 == 2) && sz <= 16 && ni + need_i <= 6 && ns + need_s <= 8) {
+      int64_t w[2] = {0, 0}; int cls[2] = {c1, c2};
+      for (int e = 0; e < 2; e++) {
+        if (cls[e] == 1) w[e] = r->ints[ni++];
+        else if (cls[e] == 2) memcpy(&w[e], &r->reals[ns++], 8);
+      }
+      memcpy(at, w, (size_t)(sz < 16 ? sz : 16));
+    } else {   /* on the stack: memory, a long double, or what found no register; at sixteen where its alignment is that */
+      if (cb->align[k] > 8) stk = (const char *)(((uintptr_t)stk + 15) & ~(uintptr_t)15);
+      memcpy(at, stk, (size_t)sz);
+      stk += (sz + 7) / 8 * 8;
+    }
+  }
+  ffi_entry_fn entry = ffi_entry;
+  struct lent *outer = lent_blocks; lent_blocks = NULL;   /* (the storage of the calls that are out stays theirs) */
+  struct call_state saved = call;
+  (void)entry((int64_t)cb->id, (int64_t)(intptr_t)block);
+  while (lent_blocks) { struct lent *b = lent_blocks; lent_blocks = b->next; free(b); }
+  lent_blocks = outer; call = saved;
+  char *res = block + cb->at[0]; int64_t rs = cb->size[0]; int c1 = cb->c1[0], c2 = cb->c2[0];
+  r->form = 0;
+  if (c1 == 4) { memcpy((void *)(intptr_t)hidden, res, (size_t)rs); r->rax = hidden; }
+  else if (c1 == 3) { memcpy(r->x87, res, 16); r->form = 3; }
+  else if (c1 != 0) {
+    int64_t w[2] = {0, 0}; memcpy(w, res, (size_t)(rs < 16 ? rs : 16));
+    int ri = 0, rr = 0; int cls[2] = {c1, c2};
+    for (int e = 0; e < 2; e++) {
+      if (cls[e] == 1) { if (ri++ == 0) r->rax = w[e]; else r->rdx = w[e]; }
+      else if (cls[e] == 2) { if (rr++ == 0) memcpy(&r->x0, &w[e], 8); else memcpy(&r->x1, &w[e], 8); }
+    }
+  }
+  return r->form;
+}
+/* the generic entry: the stub's slot is in r10, its first word the ffi_cb */
+__asm__(".text\n\t.globl pa_x_ffi_cb_entry\n\t.type pa_x_ffi_cb_entry, @function\npa_x_ffi_cb_entry:\n\t"
+        ".cfi_startproc\n\tpushq %rbp\n\t.cfi_def_cfa_offset 16\n\t.cfi_offset %rbp, -16\n\tmovq %rsp, %rbp\n\t.cfi_def_cfa_register %rbp\n\t"
+        "subq $176, %rsp\n\t"
+        "movq %rdi, 0(%rsp)\n\tmovq %rsi, 8(%rsp)\n\tmovq %rdx, 16(%rsp)\n\tmovq %rcx, 24(%rsp)\n\tmovq %r8, 32(%rsp)\n\tmovq %r9, 40(%rsp)\n\t"
+        "movsd %xmm0, 48(%rsp)\n\tmovsd %xmm1, 56(%rsp)\n\tmovsd %xmm2, 64(%rsp)\n\tmovsd %xmm3, 72(%rsp)\n\t"
+        "movsd %xmm4, 80(%rsp)\n\tmovsd %xmm5, 88(%rsp)\n\tmovsd %xmm6, 96(%rsp)\n\tmovsd %xmm7, 104(%rsp)\n\t"
+        "leaq 16(%rbp), %rax\n\tmovq %rax, 112(%rsp)\n\t"
+        "movq %rsp, %rdi\n\tmovq (%r10), %rsi\n\tcall pa_x_ffi_cb_dispatch\n\t"
+        "movq 120(%rsp), %rax\n\tmovq 128(%rsp), %rdx\n\tmovsd 136(%rsp), %xmm0\n\tmovsd 144(%rsp), %xmm1\n\t"
+        "cmpq $3, 152(%rsp)\n\tjne 1f\n\tfldt 160(%rsp)\n1:\n\t"
+        "leave\n\t.cfi_def_cfa %rsp, 8\n\tret\n\t.cfi_endproc\n\t.size pa_x_ffi_cb_entry, .-pa_x_ffi_cb_entry\n");

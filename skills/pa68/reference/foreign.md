@@ -51,7 +51,7 @@ END
 A value of another size is not coerced: an `INT32` parameter takes `SHORT 4`, `SHORTEN n`, or a value of that mode.
 What never maps (`E-FFI-2`): unions, rows of more than one dimension, rows as results, `REF FLEX` (so not a
 `STRING` variable: its descriptor may be replaced), `FILE`, `SEMA`, `FUT`, routine values. Variadic functions
-(`printf`) have no mapping, and routines as parameters (callbacks) are not built yet.
+(`printf`) have no mapping. A routine is a parameter of a C function as its callback (below).
 
 ```algol68 refused E-FFI-2
 BEGIN
@@ -174,6 +174,32 @@ END
 ```output
 3 [abc]
 ```
+
+## Callbacks
+
+A routine given where a routine parameter of a C function is required reaches C as a function pointer that is valid for
+the call (a C function that keeps it and calls it later ends the process). Its parameters are values with a C type or
+names of them (a pointer C gives: a name of the callback's own scope), its result `VOID` or a value with a C type; a
+hole marked `PURE` takes pure routines only (`E-FFI-14`).
+
+```algol68 program
+BEGIN
+  MODE Cmp = PROC (REF INT, REF INT) INT32;
+  PROC (REF INT, INT, INT, Cmp) VOID c_qsort = NEST C "qsort";
+  REF [] INT data = HEAP [1 : 5] INT := (4, 1, 5, 2, 3);
+  c_qsort (data[1], UPB data, 8, (REF INT a, REF INT b) INT32: SHORTEN SIGN (a - b));
+  FOR i TO UPB data DO print ((" ", whole (data[i], 0))) OD; print (newline)
+END
+```
+
+```output
+ 1 2 3 4 5
+```
+
+A jump or a failure that would leave a callback through the C function's frames waits until the C function returns;
+meanwhile every callback of that call yields its pending value to C without running: zeros, or what the hole's pending
+part says (`NEST C "for_each" PENDING SHORTEN 1` for a C loop that stops on nonzero; `E-FFI-16` where it does not
+fit).
 
 ## Libraries
 

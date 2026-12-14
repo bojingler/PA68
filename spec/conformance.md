@@ -213,7 +213,7 @@ and the whole check (`make check`) runs it on every change.
 | the padding a C function sees is zero (D72); what it writes into a value it was given is lost (D83) | chosen | `tests/ffi/padding.a68`, `tests/ffi/written.a68` |
 | intrinsics (`NEST PA68`) outside the units of the standard environment | yes | `E-FFI-8` |
 | an unknown intrinsic name inside those units (`E-FFI-7` by F §10) | otherwise | a failure where it is reached, not a refusal (F §12) |
-| routines as parameters of a C function (callbacks, F §4.4) | not built | `E-FFI-2` |
+| routines as parameters of a C function (callbacks, F §4.4) | built for the call, on the calling thread (X215a, X215b); durable trampolines and callbacks from other threads: not yet (X215c, X215d) | the process ends with a diagnostic where C calls back on another thread |
 | variadic C functions | not built | no mapping: a hole's mode fixes the number of parameters |
 | more than six integral and eight real arguments in registers and thirty-two words beyond them in the reference interpreter | not built | a failure of class `implementation` there (F §12); the compiled engines take any number |
 

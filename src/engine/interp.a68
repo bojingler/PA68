@@ -43,6 +43,11 @@ DEF
   INT naway := 0, away_cap := 0, ncalls_away := 0, calls_away_cap := 0;
   REF [] REF Cell away_cell := NIL; REF [] TINT away_at := NIL; REF [] INT away_kind := NIL, away_size := NIL, away_bytes := NIL, away_call := NIL;
   REF [] Value away_seen := NIL; REF [] BOOL away_back := NIL; REF [] INT calls_away := NIL;
+  COMMENT (X215) the trampolines the reference engine has made (spec/foreign_interface.md 4.4): the routine, its mode, its pending
+    value (D120; EMPTY: zeros), the handle of the generic entry's record (rt/c/pa68ffi.c), its stub, whether it lives.  The
+    process's and not a run's, like the C objects: a durable one outlives the input of a session that made it COMMENT
+  INT ncbs := 0, cbs_cap := 0;
+  REF [] Value cb_routine := NIL, cb_pending := NIL; REF [] INT cb_mode := NIL; REF [] TINT cb_handle := NIL, cb_stub := NIL; REF [] BOOL cb_live := NIL;
 
   COMMENT the descriptors of the POSIX layer of the GNU prelude.  They are the process's and not a run's, like the C
     objects: a file of a session lives on from input to input.  (X151) A descriptor of the program is one the host opened
@@ -633,16 +638,19 @@ DEF
                  v
             FI
       END;
-    PROC cell_of = (Value v) REF Cell: CASE v IN (REF Cell c): c OUT nil_cell ESAC;
+    PROC cell_of = (Value v) REF Cell: CASE v IN (REF Cell c): c, (REF ForeignName n): cell OF n OUT nil_cell ESAC;
+    # (X215) a name C gave, as the name of its cell: every use but the scope check (scope_of) takes it so #
+    PROC plain_name = (Value v) Value: CASE v IN (REF ForeignName n): Value (cell OF n) OUT v ESAC;
     # (a nil name has no row and no structure: the caller reports it; the interpreter itself died here on `(c | ra | NIL)[2]`) #
-    PROC row_of = (Value v) REF RowVal: CASE v IN (REF RowVal r): r, (REF Cell c): (c IS nil_cell | NIL | CASE v OF c IN (REF RowVal r): r OUT NIL ESAC) OUT NIL ESAC;
+    PROC row_of = (Value v) REF RowVal: CASE v IN (REF RowVal r): r, (REF Cell c): (c IS nil_cell | NIL | CASE v OF c IN (REF RowVal r): r OUT NIL ESAC), (REF ForeignName n): row_of (Value (cell OF n)) OUT NIL ESAC;
     PROC struct_of = (Value v) REF StructVal:
-      CASE v IN (REF StructVal s): s, (REF Cell c): (c IS nil_cell | NIL | CASE v OF c IN (REF StructVal s): s OUT NIL ESAC) OUT NIL ESAC;
+      CASE v IN (REF StructVal s): s, (REF Cell c): (c IS nil_cell | NIL | CASE v OF c IN (REF StructVal s): s OUT NIL ESAC), (REF ForeignName n): struct_of (Value (cell OF n)) OUT NIL ESAC;
     PROC is_undefined = (Value v) BOOL: CASE v IN (Undef x): TRUE OUT FALSE ESAC;
     # the environ a value belongs to: 0 primal; names their cell, stowed values their newest element #
     PROC scope_of = (Value v) INT:
       CASE v IN
         (REF Cell c): (c IS nil_cell | 0 | env OF c),
+        (REF ForeignName n): env OF n,
         (REF RowVal r): BEGIN INT s := 0; INT n = row_elements (r); FOR k TO n DO INT e = scope_of (v OF nth_cell (r, k)); IF e > s THEN s := e FI OD; s END,
         (REF StructVal st): BEGIN INT s := 0; FOR i TO UPB fields OF st DO INT e = scope_of (v OF (fields OF st)[i]); IF e > s THEN s := e FI OD; s END,
         (REF Closure cl): scope OF cl,
@@ -679,14 +687,14 @@ DEF
       5.3).  Behind the hole `blocking begin` the call of a constituent is started on a thread of its own (FOREIGNCALLS)
       and the task is calling: `schedule` passes it over until the function has returned, the instruction is taken
       again then and finishes.  A record for every call a task of this run waits for COMMENT
-    MODE Pending = STRUCT (REF Task task, INT handle, TINT result_at);
-    REF [] REF Pending pendings := HEAP [1 : 8] REF Pending; INT npending := 0, pending_cap := 8;
+    MODE PendingCall = STRUCT (REF Task task, INT handle, TINT result_at);
+    REF [] REF PendingCall pendings := HEAP [1 : 8] REF PendingCall; INT npending := 0, pending_cap := 8;
     BOOL wait_wanted := FALSE;   # the hole `blocking begin` has just been passed: the call that follows may wait #
     PROC pending_of = (REF Task f) INT: BEGIN INT found := 0; FOR k TO npending WHILE found = 0 DO IF task OF pendings[k] IS f THEN found := k FI OD; found END;
     PROC drop_pending = (INT k) VOID: BEGIN FOR i FROM k TO npending - 1 DO pendings[i] := pendings[i + 1] OD; npending -:= 1 END;
-    PROC add_pending = (REF Pending p) VOID:
+    PROC add_pending = (REF PendingCall p) VOID:
       BEGIN IF npending = pending_cap THEN
-              REF [] REF Pending bigger = HEAP [1 : 2 * pending_cap] REF Pending; FOR i TO npending DO bigger[i] := pendings[i] OD; pendings := bigger; pending_cap *:= 2
+              REF [] REF PendingCall bigger = HEAP [1 : 2 * pending_cap] REF PendingCall; FOR i TO npending DO bigger[i] := pendings[i] OD; pendings := bigger; pending_cap *:= 2
             FI;
             pendings[npending +:= 1] := p
       END;
@@ -738,7 +746,8 @@ DEF
             OD;
             calls_home (owner, base);   # (F6b-2) not before the functions of the constituents the jump leaves have returned #
             end_below (owner, base); clause OF owner := NIL;
-            IF d > 0 THEN depth OF owner := d; branch ((stack OF owner)[d], label); state OF owner := ts_running
+            # (X215, D120) through the C frames of a call out of the owner (the clause stands inside a callback): jump_task holds it #
+            IF d > 0 THEN state OF owner := ts_running; jump_task (owner, target, label, up - 1)
             ELSE jump_up OF owner := up - 1; jump_label OF owner := label; jump_frame OF owner := target; state OF owner := ts_jumped; depth OF owner := 0
             FI;
             owner
@@ -829,7 +838,7 @@ DEF
       END;
     PROC op_deref = (REF Task task, REF Act act, INT pc) VOID:
       BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
-              Value v = reg (act, a);
+              Value v = plain_name (reg (act, a));
               CASE v IN
                 (REF Cell cell): IF cell IS nil_cell THEN fail (task, "nil dereference", node OF in, "dereferencing NIL")
                                  ELIF is_undefined (v OF cell) THEN set_reg (act, pc, skip_value (m))
@@ -865,7 +874,7 @@ DEF
     PROC op_select = (REF Task task, REF Act act, INT pc) VOID:
       BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
               Value v = reg (act, a);
-              CASE v IN
+              CASE plain_name (v) IN
                 (REF StructVal s): BEGIN Value fv = v OF (fields OF s)[b]; set_reg (act, pc, (is_undefined (fv) | skip_value (m) | fv)) END,
                 (REF Cell cell): IF cell IS nil_cell THEN fail (task, "nil dereference", node OF in, "selection from NIL")
                                  ELSE CASE v OF cell IN
@@ -1199,9 +1208,6 @@ DEF
       which the exchange at a call never writes (it writes the scalars the program has changed, objects_to_c).  Looked at
       and written where not zero, byte by byte; a scalar is never written here, so what a function running beside has
       changed stays (F6b-2) COMMENT
-    # (X215) a trampoline for the call of a C function that follows: the reference engine's way comes with X215b #
-    PROC op_callback = (REF Task task, REF Act act, INT pc) VOID:
-      fail (task, "implementation", node OF instrs[pc], "the reference engine hands no routine to a C function yet");
     PROC op_c_clean = (REF Task task, REF Act act, INT pc) VOID:
       BEGIN Instr in = instrs[pc]; INT m = mode OF in;
             TINT at = object_place (cell_of (reg (act, a OF in)));
@@ -1217,6 +1223,169 @@ DEF
               OD
             FI
       END;
+    COMMENT (X215) callbacks (spec/foreign_interface.md 4.4, D120).  op_callback makes a trampoline for the call that follows: an
+      entry of the table above and a stub of the generic entry (rt/c/pa68ffi.c), whose address is the value.  A call of a C
+      function that is given one goes on the list of calls that are out on this thread, with its task and the depth of the
+      act that makes it (the floor); the storage it lends to be written is exchanged with C at the entry and the exit of
+      every callback of it, as F6b-2's storage of calls that are out is.  A C function that calls the stub comes in through
+      FOREIGNCALLS's entry into callback_in, on this thread, inside the call: the routine runs on the call's task as a
+      nested run on an act marked -1, whose return (op_ret) is the callback's, and its result goes into the block the
+      entry gave.  A jump to a frame at or below the floor (op_jump: through the C frames) waits for the call's return:
+      the run stops with the task held, a failure stops it as ever, a stop ends it; the routine's pending value goes back
+      to C, and so does every callback of that task while the call is out.  When the call has returned, op_foreign takes
+      the jump up again (where it may wait at the next call out), and the failure or the stop takes its course.  A DOWN
+      that halts inside a callback, or a call that may wait started inside one beside other constituents, cannot leave
+      the C function meanwhile: the reference engine fails there (spec 12) COMMENT
+    MODE CbCall = STRUCT (REF Task task, INT floor, INT held, REF Frame frame, INT label, INT up, Value action);   # (held 3: fin, the first review's F9: action the routine) #
+    REF [] CbCall cb_calls := HEAP [1 : 8] CbCall; INT ncb_calls := 0, cb_serial := 0; Value cb_result := EMPTY;
+    # (the first review's F4) the task whose call made trampoline k, which alone may call it (spec 4.4) #
+    REF [] REF Task cb_owner := HEAP [1 : 16] REF Task;
+    PROC cb_take = INT:   # a free entry of the table, which grows by doubling #
+      BEGIN INT k := 0; FOR q TO ncbs WHILE k = 0 DO IF NOT cb_live[q] THEN k := q FI OD;
+            IF k = 0 THEN
+              IF ncbs = cbs_cap THEN
+                INT bigger = (cbs_cap = 0 | 16 | 2 * cbs_cap);
+                REF [] Value rs = HEAP [1 : bigger] Value, ps = HEAP [1 : bigger] Value; REF [] INT ms = HEAP [1 : bigger] INT;
+                REF [] TINT hs = HEAP [1 : bigger] TINT, ss = HEAP [1 : bigger] TINT; REF [] BOOL ls = HEAP [1 : bigger] BOOL;
+                FOR q TO ncbs DO rs[q] := cb_routine[q]; ps[q] := cb_pending[q]; ms[q] := cb_mode[q]; hs[q] := cb_handle[q]; ss[q] := cb_stub[q]; ls[q] := cb_live[q] OD;
+                cb_routine := rs; cb_pending := ps; cb_mode := ms; cb_handle := hs; cb_stub := ss; cb_live := ls; cbs_cap := bigger
+              FI;
+              k := ncbs +:= 1
+            FI;
+            cb_live[k] := TRUE; k
+      END;
+    PROC cb_of_stub = (TINT stub) INT: BEGIN INT k := 0; FOR q TO ncbs WHILE k = 0 DO IF (cb_live[q] | cb_stub[q] = stub | FALSE) THEN k := q FI OD; k END;
+    PROC cb_end = (INT k) VOID: IF k > 0 THEN foreign_cb_end (cb_handle[k]); cb_live[k] := FALSE; cb_routine[k] := EMPTY; cb_pending[k] := EMPTY FI;
+    PROC op_callback = (REF Task task, REF Act act, INT pc) VOID:
+      BEGIN Instr in = instrs[pc]; INT a = a OF in, b = b OF in; INT m = mode OF in; INT node = node OF in;
+            Value rv = reg (act, a);
+            CASE rv IN
+              (REF Closure cl):
+                BEGIN INT cm = canonical_of (m); INT np = arity (t, cm) - 1; INT rm = child (t, cm, np + 1); BOOL none = kind (rm) = mk_void;
+                      ArgClass rc = (none | ArgClass (class_none, class_none) | classify (t, rm));
+                      INT k = cb_take;
+                      IF k > UPB cb_owner THEN REF [] REF Task bigger = HEAP [1 : 2 * k] REF Task; FOR q TO UPB cb_owner DO bigger[q] := cb_owner[q] OD; cb_owner := bigger FI;
+                      cb_owner[k] := task;
+                      TINT h = foreign_cb_new (k, np, c1 OF rc, c2 OF rc, (none | 0 | c_size_of (t, rm)), (none | 1 | c_align_of (t, rm)));
+                      IF h = tint_zero THEN cb_live[k] := FALSE; fail (task, "implementation", node, "the reference engine takes no callback of more than 128 parameters")
+                      ELSE
+                        FOR i TO np DO
+                          INT pm = child (t, cm, i);
+                          IF kind (pm) = mk_ref THEN foreign_cb_param (h, i, class_integer, class_none, 8, 8)   # (a pointer C gives) #
+                          ELSE ArgClass ac = classify (t, pm); foreign_cb_param (h, i, c1 OF ac, c2 OF ac, c_size_of (t, pm), c_align_of (t, pm))
+                          FI
+                        OD;
+                        cb_routine[k] := rv; cb_mode[k] := m; cb_pending[k] := (b /= 0 | reg (act, b) | EMPTY); cb_handle[k] := h;
+                        TINT stub = foreign_cb_stub (h); cb_stub[k] := stub;
+                        IF stub = tint_zero THEN cb_end (k); fail (task, "implementation", node, "the system gives no executable page for the trampoline of a callback")
+                        ELSE set_reg (act, pc, Value (long_of_tint (stub)))
+                        FI
+                      FI
+                END,
+              (Undef u): fail (task, "undefined value", node, "a C function is given an undefined routine")
+            OUT fail (task, "implementation", node, "a C function is given a value that is no routine")
+            ESAC
+      END;
+    # the floor of the innermost call out of the task under whose callback the task runs now: 0 when there is none #
+    PROC cb_floor = (REF Task task) INT:
+      BEGIN INT f := 0; FOR q FROM ncb_calls BY -1 TO 1 WHILE f = 0 DO IF (task OF cb_calls[q] IS task | depth OF task > floor OF cb_calls[q] | FALSE) THEN f := q FI OD; f END;
+    COMMENT a jump of the task to the label in frame target: the act that holds the frame (a static links up from the jumping act
+      gave the frame; up is that count, for a jump out of the task).  Through the C frames of a call out it waits at that
+      call (D120: the first outcome waits, the others go) COMMENT
+    PROC jump_task = (REF Task task, REF Frame target, INT label, INT up) VOID:
+      BEGIN INT d := depth OF task;
+            WHILE d > 0 AND (d > 0 | frame OF (stack OF task)[d] ISNT target | FALSE) DO d -:= 1 OD;
+            INT q = cb_floor (task);
+            IF (q > 0 | d <= floor OF cb_calls[q] | FALSE) THEN
+              # (D120's "the first one wins" by construction: while a jump waits no callback of the call runs PA/68 code) #
+              held OF cb_calls[q] := 1; frame OF cb_calls[q] := target; label OF cb_calls[q] := label; up OF cb_calls[q] := up;
+              state OF task := ts_cb_held
+            ELIF d = 0 THEN jump_up OF task := up; jump_label OF task := label; jump_frame OF task := target; state OF task := ts_jumped; depth OF task := 0
+            ELSE depth OF task := d; branch ((stack OF task)[d], label)
+            FI
+      END;
+    COMMENT (the first review's F3) a name C gives a callback, of the storage at p: the cell the interpreter has for that storage
+      already (storage lent to a call that is out, the names this callback was given before, a C object the program names),
+      so that two names of one storage are one name (spec 12: `p IS q` holds, and what is written through one is read
+      through the other); else a cell of the callback's environ, exchanged with C like lent storage COMMENT
+    PROC cb_name = (TINT p, INT rmode, INT cbid, INT env) Value:
+      BEGIN REF Cell found := NIL;
+            IF NOT is_struct (rmode) THEN
+              INT kd = kind (rmode), sz = size_of (rmode);
+              FOR k FROM naway BY -1 TO 1 WHILE found IS REF Cell (NIL) DO
+                IF away_at[k] = p AND away_kind[k] = kd AND away_size[k] = sz THEN found := away_cell[k] FI
+              OD
+            FI;
+            INT pk = (is_struct (rmode) | mk_struct | kind (rmode)), pb = value_bytes (rmode);
+            FOR k TO nparts WHILE found IS REF Cell (NIL) DO
+              IF part_at[k] = p AND part_kind[k] = pk AND part_bytes[k] = pb THEN found := part_cell[k] FI
+            OD;
+            IF found IS REF Cell (NIL) THEN found := new_cell (value_from_c (p, rmode), env); note_away (found, rmode, p, cbid, TRUE); Value (found)
+            ELSE Value (HEAP ForeignName := (found, env))   # (the scope of the callback's call, the cell of the storage) #
+            FI
+      END;
+    COMMENT (the first review's F9) fin, a stop that revokes or one that writes the books, inside a callback: the hole callback
+      settle (before the routine of the standard prelude that the jump calls where it stands) holds the routine at the floor
+      of the call (held 3); behind the call's return op_foreign calls settled, which holds it at the next floor out where
+      there is one, else calls the routine and stops.  (A constituent of a parallel clause inside a callback has no floor
+      of its own: its fin is not held, a limit of this engine) COMMENT
+    PROC settled = (REF Task task, Value action) VOID:
+      IF INT q = cb_floor (task); q > 0 THEN held OF cb_calls[q] := 3; action OF cb_calls[q] := action; state OF task := ts_cb_held
+      ELSE
+        CASE action IN (REF Closure cl): BEGIN INT r = routine OF cl; push_act (task, r, frame_for (r, env OF cl), -1); run (task) END OUT SKIP ESAC;
+        IF state OF task = ts_cb_back OR state OF task = ts_running THEN state OF task := ts_done; depth OF task := 0; finished := TRUE FI
+      FI;
+    PROC callback_in = (TINT id, TINT block) TINT:
+      IF ncb_calls = 0 THEN tint_of (LENG 1)
+      ELSE INT k = SHORTEN long_of_tint (id); REF CbCall top = cb_calls[ncb_calls]; REF Task task = task OF top;
+           IF (k <= UPB cb_owner | cb_owner[k] ISNT task | FALSE) THEN foreign_wrong_task FI;   # (the first review's F4) a routine of another task's call #
+           INT cm = canonical_of (cb_mode[k]); INT np = arity (t, cm) - 1; INT rm = child (t, cm, np + 1); TINT h = cb_handle[k];
+           TINT res_at = foreign_offset (block, foreign_cb_offset (h, 0));
+           PROC pending = TINT:
+             BEGIN IF NOT is_struct (rm) AND kind (rm) /= mk_void THEN
+                     CASE cb_pending[k] IN (VOID): SKIP OUT value_to_c (res_at, rm, cb_pending[k]) ESAC
+                   FI;
+                   tint_of (LENG 1)
+             END;
+           IF held OF top /= 0 OR state OF task /= ts_running OR finished THEN pending
+           ELIF base OF task + depth OF task >= call_depth THEN exhausted (task); pending
+           ELSE
+             objects_from_c;   # what C has done to the storage lent to the calls that are out #
+             INT cbid = -(1000000 + (cb_serial +:= 1));
+             CASE cb_routine[k] IN
+               (REF Closure cl):
+                 BEGIN INT r = routine OF cl; REF Frame frame = frame_for (r, env OF cl);
+                       FOR i TO np DO
+                         INT pm = child (t, cm, i); TINT at = foreign_offset (block, foreign_cb_offset (h, i));
+                         Value v = IF kind (pm) = mk_ref THEN   # a name C gives: of C's storage, of the callback's own scope #
+                                     TINT p = foreign_get_int (at, foreign_int64); INT rmode = referent (pm);
+                                     IF p = tint_zero THEN Value (nil_cell)
+                                     ELSE cb_name (p, rmode, cbid, env OF frame)
+                                     FI
+                                   ELSE value_from_c (at, pm)
+                                   FI;
+                         IF i <= UPB slots OF frame THEN (slots OF frame)[i] := v FI
+                       OD;
+                       push_act (task, r, frame, -1); run (task);
+                       INT st = state OF task;
+                       IF st = ts_blocked OR st = ts_calling OR st = ts_waiting THEN
+                         fail (task, "implementation", node OF instrs[pc OF (stack OF task)[depth OF task] - 1],
+                               "the reference engine cannot leave a C function while a callback inside it waits (a DOWN that halts, a call that may wait)")
+                       FI;
+                       TINT answer = IF state OF task = ts_cb_back THEN
+                                       state OF task := ts_running;
+                                       IF kind (rm) /= mk_void THEN value_to_c (res_at, rm, cb_result) FI;
+                                       tint_zero
+                                     ELIF state OF task = ts_cb_held THEN state OF task := ts_running; pending   # (the acts above the floor go when the jump goes on: jump_task) #
+                                     ELSE pending
+                                     FI;
+                       objects_to_c; forget_away (cbid);   # what the routine has done to it, for C #
+                       answer
+                 END
+             OUT pending
+             ESAC
+           FI
+      FI;
     PROC op_foreign = (REF Task task, REF Act act, INT pc) VOID:
       BEGIN Instr in = instrs[pc]; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in; INT node = node OF in;
             REF [] Value args = arguments (act, b, c);
@@ -1233,23 +1402,23 @@ DEF
               was started on a thread of its own and has been taken (foreign_take) they yield its result (F6b-2) COMMENT
             PROC results = (TINT result_at) VOID:
               BEGIN
-                    PROC wide_result = Value: BEGIN TINT high := tint_zero; TINT low = foreign_call_wide (function, high); wide_from (low, high) END;
+                    PROC wide_result = Value: BEGIN TINT high := tint_zero; TINT low = foreign_call_wide (function, high, callback_in); wide_from (low, high) END;
                     CASE form IN
-                      set_reg (act, pc, fit (m, Value (long_of_tint (foreign_call_int (function, foreign_int8 + step_of (m)))))),   # INT #
-                      set_reg (act, pc, fit (m, Value (long_of_treal (foreign_call_real (function, size = -1))))),                  # REAL #
-                      set_reg (act, pc, Value (foreign_call_int (function, foreign_bool) /= tint_zero)),                           # BOOL #
-                      BEGIN LONG INT code = long_of_tint (foreign_call_int (function, foreign_bits32));                             # CHAR #
+                      set_reg (act, pc, fit (m, Value (long_of_tint (foreign_call_int (function, foreign_int8 + step_of (m), callback_in))))),   # INT #
+                      set_reg (act, pc, fit (m, Value (long_of_treal (foreign_call_real (function, size = -1, callback_in))))),                  # REAL #
+                      set_reg (act, pc, Value (foreign_call_int (function, foreign_bool, callback_in) /= tint_zero)),                           # BOOL #
+                      BEGIN LONG INT code = long_of_tint (foreign_call_int (function, foreign_bits32, callback_in));                             # CHAR #
                             IF no_character (code) THEN fail (task, "implementation", node, "the C function " + symbols[a] + " yields a value that is no character")
                             ELSE set_reg (act, pc, Value (REPR SHORTEN code))
                             FI
                       END,
-                      set_reg (act, pc, fit (m, Value (BIN long_of_tint (foreign_call_int (function, foreign_bits8 + step_of (m)))))),   # BITS #
+                      set_reg (act, pc, fit (m, Value (BIN long_of_tint (foreign_call_int (function, foreign_bits8 + step_of (m), callback_in))))),   # BITS #
                       set_reg (act, pc, fit (m, wide_result)),                                                                     # 6: LONG INT, LONG BITS #
-                      set_reg (act, pc, Value (foreign_call_long_real (function))),                                                # 7: LONG REAL #
+                      set_reg (act, pc, Value (foreign_call_long_real (function, callback_in))),                                                # 7: LONG REAL #
                       BEGIN   # 8: a structure: in memory, or one long double from the x87 stack, or its eightbytes from the registers of their classes #
-                            IF c1 OF result_class = class_memory THEN VOID (foreign_call_int (function, foreign_none))
-                            ELIF c1 OF result_class = class_x87 THEN foreign_put_long_real (result_at, foreign_call_long_real (function))
-                            ELSE foreign_call_aggregate (function, result_at, c1 OF result_class, c2 OF result_class)
+                            IF c1 OF result_class = class_memory THEN VOID (foreign_call_int (function, foreign_none, callback_in))
+                            ELIF c1 OF result_class = class_x87 THEN foreign_put_long_real (result_at, foreign_call_long_real (function, callback_in))
+                            ELSE foreign_call_aggregate (function, result_at, c1 OF result_class, c2 OF result_class, callback_in)
                             FI;
                             Value yielded = value_from_c (result_at, m);
                             IF bad_character THEN
@@ -1257,7 +1426,7 @@ DEF
                             ELSE set_reg (act, pc, yielded)
                             FI
                       END
-                    OUT VOID (foreign_call_int (function, foreign_none)); set_reg (act, pc, Value (EMPTY))
+                    OUT VOID (foreign_call_int (function, foreign_none, callback_in)); set_reg (act, pc, Value (EMPTY))
                     ESAC
               END;
             # what follows every call: the objects, and the storage of the calls that are out, as C has them now #
@@ -1281,7 +1450,7 @@ DEF
               OUT foreign_start (function, foreign_form_int, foreign_none, tint_zero, 0, 0)
               ESAC;
             IF out > 0 THEN
-              REF Pending p = pendings[out]; drop_pending (out);
+              REF PendingCall p = pendings[out]; drop_pending (out);
               foreign_take (handle OF p); bad_character := FALSE;
               results (result_at OF p); after_call; forget_away (handle OF p)
             ELIF undefined_arg THEN fail (task, "undefined value", node, "an undefined value is passed to the C function " + symbols[a])
@@ -1423,7 +1592,8 @@ DEF
                    END;
                  FOR i TO c DO
                    CASE how[i] + 1 IN
-                     (is_struct (mode_of_arg (i)) | struct_argument (i) | value_argument (mode_of_arg (i), args[i])), foreign_int (lent[i]), row_argument (i), row_argument (i)
+                     (is_struct (mode_of_arg (i)) | struct_argument (i) | value_argument (mode_of_arg (i), args[i])), foreign_int (lent[i]), row_argument (i), row_argument (i),
+                     foreign_int (tint_of (int_of (args[i])))   # (X215) a routine: its trampoline's stub (op_callback) #
                    OUT SKIP
                    ESAC
                  OD;
@@ -1431,19 +1601,34 @@ DEF
                  ELIF NOT foreign_fits THEN fail (task, "implementation", node, "the call of the C function " + symbols[a] + " has more arguments than the reference engine passes")
                  ELSE INT handle = (may_wait AND constituent OF task | started (result_at) | 0);
                       IF handle = 0 THEN
+                        COMMENT (X215) the call is out on this thread while it runs: a callback comes in (callback_in) with the task and
+                          the floor of this call, and the storage lent to be written is exchanged at its entry and exit COMMENT
+                        INT cbid = -(cb_serial +:= 1);
+                        IF ncb_calls = UPB cb_calls THEN REF [] CbCall bigger = HEAP [1 : 2 * UPB cb_calls] CbCall; FOR q TO ncb_calls DO bigger[q] := cb_calls[q] OD; cb_calls := bigger FI;
+                        cb_calls[ncb_calls +:= 1] := (task, depth OF task, 0, NIL, 0, 0, EMPTY);
+                        FOR q TO nlent DO
+                          IF written[q] THEN FOR k TO lent_n[q] DO note_away (block_cell (q, k), lent_mode[q], foreign_offset (lent_to[q], (k - 1) * lent_bytes[q]), cbid, TRUE) OD FI
+                        OD;
                         results (result_at);
+                        forget_away (cbid);
+                        CbCall out = cb_calls[ncb_calls]; ncb_calls -:= 1;
+                        FOR i TO c DO IF how[i] = 4 THEN cb_end (cb_of_stub (tint_of (int_of (args[i])))) FI OD;   # the trampolines of the call end #
                         # what the function may have written comes back: every storage lent to be written, whole #
                         FOR q TO nlent DO
                           IF written[q] THEN
                             FOR k TO lent_n[q] DO back_from_c (foreign_offset (lent_to[q], (k - 1) * lent_bytes[q]), lent_mode[q], block_cell (q, k)) OD
                           FI
                         OD;
-                        after_call
+                        after_call;
+                        # (X215, D120) a jump out of a callback that waited for the call's return goes on now #
+                        IF held OF out = 1 AND state OF task = ts_running THEN jump_task (task, frame OF out, label OF out, up OF out)
+                        ELIF held OF out = 3 AND state OF task = ts_running THEN depth OF task := floor OF out; settled (task, action OF out)   # (the first review's F9) #
+                        FI
                       ELSE   # the call is out: its storage is exchanged from now on, the instruction is taken again when the function has returned #
                         FOR q TO nlent DO
                           FOR k TO lent_n[q] DO note_away (block_cell (q, k), lent_mode[q], foreign_offset (lent_to[q], (k - 1) * lent_bytes[q]), handle, written[q]) OD
                         OD;
-                        note_call_away (handle); add_pending (HEAP Pending := (task, handle, result_at));
+                        note_call_away (handle); add_pending (HEAP PendingCall := (task, handle, result_at));
                         pc OF act := pc; state OF task := ts_calling
                       FI
                  FI
@@ -1459,6 +1644,7 @@ DEF
                 IF a /= 0 OR (result OF task IS nil_cell) THEN result OF task := new_cell (v, 0) FI;
                 state OF task := ts_done
               ELIF caller > 0 THEN set_reg ((stack OF task)[depth OF task], caller, v)
+              ELIF caller = -1 THEN cb_result := v; state OF task := ts_cb_back   # (X215) the routine of a callback returns to C #
               FI
       END;
     # a DPAR FOR body is a chunk routine (X18); here every iteration is a task of its own, run as the chunk from k to k:
@@ -1485,11 +1671,8 @@ DEF
       BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
               # the target activation is the one whose frame is a static links up: routines of other
                 texts (the prelude's transput calling an event routine) may lie between on the stack #
-              REF Frame target = frame_up (act, a); INT d := depth OF task;
-              WHILE d > 0 AND (d > 0 | frame OF (stack OF task)[d] ISNT target | FALSE) DO d -:= 1 OD;
-              IF d = 0 THEN jump_up OF task := a - depth OF task + 1; jump_label OF task := b; jump_frame OF task := target; state OF task := ts_jumped; depth OF task := 0
-              ELSE depth OF task := d; branch ((stack OF task)[d], b)
-              FI
+              REF Frame target = frame_up (act, a);
+              jump_task (task, target, b, a - depth OF task + 1)   # (X215: through a callback's C frames it waits for the call's return) #
       END;
     PROC op_stop = (REF Task task, REF Act act, INT pc) VOID:
       BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
@@ -1807,7 +1990,7 @@ DEF
       BEGIN INT k = kind (m); INT env = current_env (act);
             IF k = mk_ref THEN
               INT rm = referent (m); INT dims = dims_of_mode (rm); INT elem = child (t, canonical_of (rm), 1);
-              CASE v IN
+              CASE plain_name (v) IN
                 (REF Cell cell):
                   IF cell IS nil_cell THEN Value (nil_cell)
                   ELSE REF RowVal inner = row_of (v OF cell);
@@ -1867,7 +2050,7 @@ DEF
             (named | Value (new_cell (out, scope_of (r))) | Value (out))
       END;
     PROC slice = (REF Task task, REF Act act, INT pc, Instr in) VOID:
-      BEGIN Value pv = reg (act, a OF in); BOOL named = CASE pv IN (REF Cell c): TRUE OUT FALSE ESAC;
+      BEGIN Value pv = plain_name (reg (act, a OF in)); BOOL named = CASE pv IN (REF Cell c): TRUE OUT FALSE ESAC;
             REF RowVal r = row_of (pv);
             IF r IS REF RowVal (NIL) THEN fail (task, "nil dereference", node OF in, "slicing NIL")
             ELIF (dims OF r = 1 AND c OF in = 2 | extra[b OF in] = 1 | FALSE) THEN
@@ -3165,11 +3348,21 @@ DEF
         LONG REAL v = real_of_text_fmt (string_of (a1), (wider | host_real_bits | bits), (wider | host_real_emin | SHORTEN int_of (args[3])));
         r := (finite_long (v) | v | - LONG 1.0)
       END;
-    # (X215, the first review's F9) fin, a stop that revokes, the books: the routine of the prelude runs behind the hole where
-      it stands (this engine has no callbacks yet, so nothing waits for a C call's return) #
-    PROC hole_callback_settle = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
-      r := EMPTY;
     # around a call that may wait (NEST BLOCKING C): `blocking begin` says so to the call that follows (op_foreign), `blocking end` takes it back #
+    # (X215, the first review's F9) fin, a stop that revokes, the books: inside a callback the routine of the prelude waits for
+      the C call's return at the floor of the call (held 3); outside every callback it runs behind the hole where it stands #
+    PROC hole_callback_settle = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := EMPTY;
+            IF INT q = cb_floor (task); q > 0 THEN held OF cb_calls[q] := 3; action OF cb_calls[q] := a1; state OF task := ts_cb_held
+            ELIF inside_by_clause (task) THEN   # (a constituent of a clause inside a callback has no floor of its own: the documented limit) #
+              fail (task, "implementation", node, "the reference engine cannot hold a jump to fin or a stop that revokes in a constituent of a clause inside a callback until the C call returns")
+            FI
+      END;
+    PROC inside_by_clause = (REF Task task) BOOL:   # a task around this constituent is inside a callback #
+      BEGIN BOOL found := FALSE; REF Task u := task;
+            WHILE NOT found AND (constituent OF u | parent OF u ISNT REF Task (NIL) | FALSE) DO u := parent OF u; found := cb_floor (u) > 0 OD;
+            found
+      END;
     PROC hole_blocking_begin = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN wait_wanted := variant = 1; r := EMPTY END;
     # an item of the platform record: the routine of the runtime that the compiled engines ask too (rt/c/pa68platform.c, X96) #

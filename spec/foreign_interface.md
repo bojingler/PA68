@@ -24,12 +24,15 @@ As in companion document M. `E-FFI-n` are normative diagnostic codes. The **mani
 ### 2.1 Syntax
 
 ```text
-formal-hole        ::= NEST [ hole-mark ] language-indicant "row-of-character denotation"
+formal-hole        ::= NEST [ hole-mark ] language-indicant "row-of-character denotation" [ pending-part ]
 hole-mark          ::= PURE | BLOCKING                          -- §5.2, §5.3
 language-indicant  ::= C | PA68                                  -- contextual bold words
+pending-part       ::= PENDING unit | PENDING ( unit { , unit } ) -- §4.4 (revision of 2026-12-13); PENDING is contextual
 ```
 
-A formal hole is a **unit** and may occur in a **strong position only**; its mode is the mode required by that position (`E-FFI-1` elsewhere). `C` and `PA68` are contextual bold words (companion document M §2): they are language indicants only directly after `NEST` or a hole mark and remain ordinary indicants elsewhere. `BLOCKING` is likewise contextual. `PURE` is the reserved extension word; a `PURE` hole is extended-profile material.
+A formal hole is a **unit** and may occur in a **strong position only**; its mode is the mode required by that position (`E-FFI-1` elsewhere). `C` and `PA68` are contextual bold words (companion document M §2): they are language indicants only directly after `NEST` or a hole mark and remain ordinary indicants elsewhere. `BLOCKING` is likewise contextual. `PURE` is the reserved extension word; a `PURE` hole is extended-profile material. `PENDING` is likewise contextual: the bold word
+begins a pending part only directly behind the denotation of a hole, and is an ordinary indicant elsewhere (a hole is no
+operand, so nothing else can stand there).
 
 The denotation names the foreign entity:
 
@@ -86,7 +89,7 @@ When the required mode is a routine mode `PROC (P1, …, Pn) R` (or `PURE PROC �
 | `REF M`, `M` mappable scalar or structure | `M *` | borrowed for the call (§4.1) |
 | `[] M`, `M` mappable scalar, as a **parameter** | three parameters `M *elements, size_t length, ptrdiff_t stride` | stride in elements; the row is borrowed (§4.1); `STRING`/`[] CHAR` therefore pass as `uint32_t *, size_t, ptrdiff_t` |
 | `REF [] M`, `M` mappable scalar, as a parameter | the same triple | the foreign code may write the elements |
-| `PROC (P…) R` with mappable `P…`, `R`, as a parameter | `R (*)(P…)` | a callback trampoline (§4.4) |
+| `PROC (P…) R` or `PURE PROC (P…) R`, as a parameter | `R (*)(P…)` | a callback trampoline (§4.4): each `P` a mode with a C type or `REF M` with `M` one (a pointer C gives), `R` `VOID` or a mode with a C type; no row, routine or name result (`E-FFI-2`); a hole marked `PURE` takes `PURE PROC` parameters only (`E-FFI-14`) |
 
 An integral argument narrower than a register is extended to the whole register as its C type says (sign or zero): more than a C compiler promises, so that a callee which reads more than its parameter's type sees the same from every engine. Of a result only the bits of its C type are read.
 
@@ -155,13 +158,81 @@ A `FOREIGN` value is an opaque handle: a C pointer or token as a bit pattern. It
 
 ### 4.4 Callbacks
 
-A routine value passed where a mappable `PROC` parameter is required is exposed to the foreign code as a C function pointer through a **trampoline** that the runtime generates for the routine value's code and environment. The trampoline is valid for the duration of the call that passed it; retaining it is undefined. A program that must hand a callback to foreign code for longer (an event loop, a comparison function kept in a table) creates a durable trampoline with the intrinsic `callback` (§6), which yields a `FOREIGN` handle whose lifetime the program ends explicitly with `release callback`. A durable trampoline keeps its routine value and environment alive.
+*Revised on 2026-12-13 (X215, the owner's decision D120); the text of Draft 1 is kept at the end of this section.*
 
-A callback runs on the logical task that made the foreign call, inside the foreign call's cancellation-free region (§5.4). It may use the full language; it shall not await a future whose completion depends on the current foreign call returning (such a program deadlocks, and the deadlock policy of Foundation §4.3 reports it).
+A routine value passed where a routine parameter of a C function is required is exposed to the foreign code as a C
+function pointer through a **trampoline** made for that call: a stub of code the runtime holds, which leads to an
+adapter the compiler writes for the routine's signature, which calls the routine with its environment. The trampoline is
+valid for the duration of the call that passed it; it ends when the call returns. A foreign function that keeps the
+pointer and calls it later calls an ended trampoline: the process ends with a diagnostic and status 70, as at a trap in
+foreign code (§5.5), unless the stub has been taken again by then, which the runtime does only after a thousand and
+twenty-four others have ended (the behaviour remains undefined). A program that must hand a callback to foreign code for
+longer (an event loop, a comparison function kept in a table) creates a durable trampoline with the intrinsic `callback`
+(§6), which yields a `FOREIGN` handle (the function pointer) whose lifetime the program ends explicitly with `release
+callback`. The two intrinsics are declared by the program, one routine text for every signature it hands over
+(`PROC durable = (Handler h) FOREIGN: NEST PA68 "callback"`), and are the two intrinsics a program may name (§6). A
+durable trampoline keeps its routine value and environment alive for the collector; where the routine's environ has
+ended when C calls it, the call fails with `F-scope` (the rule of event routines, D74); a call after `release callback`
+is the diagnostic of an ended trampoline.
+
+A **name** that C gives a callback (a parameter `REF M`: a pointer) is a name of C's storage with the scope of the
+callback's call: kept beyond the callback it is `F-scope`. Reading a truth value through it that is neither 0 nor 1
+yields what it yields (§2.1).
+
+A callback runs on the logical task that made the foreign call, inside the foreign call's cancellation-free region
+(§5.4): its polls are no cancellation points; the task is cancelled, where it is, at the call's return. It may use the
+full language its task may use (the user task and a constituent everything; a task of a deterministic body a pure
+routine). A wait inside it that only the call's return could end (a future whose computation waits for the C function,
+a lock the C function holds) waits for ever; the deadlock policy of Foundation §4.3 reports only what the runtime sees.
+
+**Outcomes that would leave through the C frames.** A jump from a callback to a label outside it, a failure, and a stop,
+whose way out leads through the frames of the C function, wait until the foreign call returns: no C function is left in
+the middle (it may hold locks, buffers, threads that hold storage it was lent). Meanwhile the callback yields its
+**pending value** to C, and so does every callback that C calls while the outcome waits, without running any PA/68 code.
+When the call has returned, the jump goes on (where it may wait at the next call out), the failure or the stop takes its
+course. Where several outcomes would wait, the first one does and the others are discarded (as for a parallel clause).
+The pending value of a routine parameter is given by the hole's **pending part** (§2.1), one unit for each routine
+parameter of the C function in their order: a unit of the routine's result mode made of denotations and of the
+identities and operators of the standard environment, so that it needs no environ (it is elaborated where the call is
+made); it is given for a routine that yields a scalar, and zeros are the pending value where none is given (a structure
+yields its zeros, `VOID` nothing). For a comparison function zero means equal; for the many C interfaces that read
+nonzero as "stop", the binding says so:
+
+```algol68
+PROC (INT, PROC (INT) INT32) INT for_each = NEST C "for_each" PENDING SHORTEN 1;   # a jump out of the routine stops the loop #
+```
+
+A pending part where it does not fit (on another hole, more units than routine parameters, a unit that needs an
+environ, a routine that yields `VOID` or a structure) is `E-FFI-16`. A compiler may warn about a jump out of a routine
+that is given to C; it never refuses one. A C function that calls its callback until the callback says stop, and to
+which the pending value does not say it, never returns: the program waits.
+
+*Draft 1 read:* "A routine value passed where a mappable `PROC` parameter is required is exposed to the foreign code as a
+C function pointer through a trampoline that the runtime generates for the routine value's code and environment. The
+trampoline is valid for the duration of the call that passed it; retaining it is undefined. [...] A callback runs on the
+logical task that made the foreign call, inside the foreign call's cancellation-free region (§5.4). It may use the full
+language; it shall not await a future whose completion depends on the current foreign call returning (such a program
+deadlocks, and the deadlock policy of Foundation §4.3 reports it)."
 
 ### 4.5 Re-entrancy
 
-Foreign code may call PA/68 only through trampolines. Foreign code may run on threads the runtime does not know; a trampoline invoked from such a thread is **attached** by the runtime to a fresh logical task for the duration of the callback (Foundation §8.1 permits this), with the memory-model obligations of §4.4.4 applying to every access the callback performs.
+*Revised on 2026-12-13 (X215, D120).* Foreign code may call PA/68 only through trampolines. Foreign code may run on threads
+the runtime does not know; a trampoline invoked from such a thread runs its routine as a **fresh logical task on the
+program's main thread** (Foundation §8.1 lets a logical task be a fiber), at the main thread's next poll or wait, while
+the calling thread waits for the result. So the memory-model obligations of Foundation §4.4.4 hold by construction: the
+callback's accesses interleave with the program's at a poll, between inseparable actions. A foreign call during which
+other threads call back waits for an external event and is marked `BLOCKING` (§5.3): the main thread goes on and serves
+the callbacks meanwhile; a program that does not mark it waits for ever (it loses progress, never memory safety). A
+trampoline invoked on the helper thread that runs a constituent's call marked `BLOCKING` (§5.3) runs in that
+constituent, which comes back to the main thread for the callback and goes back to the same helper behind it. A failure
+in a callback of a thread the runtime does not know is a program failure (Foundation §8.8: nothing awaits that task); a
+jump out of it is `F-scope` (the routine's environ is another task's). While a durable trampoline lives, a program whose
+tasks are all blocked waits for a callback without a deadlock report (Foundation §4.3: an external event can unblock it).
+
+*Draft 1 read:* "Foreign code may call PA/68 only through trampolines. Foreign code may run on threads the runtime does
+not know; a trampoline invoked from such a thread is **attached** by the runtime to a fresh logical task for the duration
+of the callback (Foundation §8.1 permits this), with the memory-model obligations of §4.4.4 applying to every access the
+callback performs."
 
 ---
 
@@ -223,10 +294,10 @@ Intrinsics are the fixed-name, fixed-semantics operations through which the PA/6
 | `wait process` | `PROC (INT) INT` | exit status, `BLOCKING` | no |
 | `errno` | `PROC INT` | last error of the calling task | no |
 | `exit` | `PROC (INT) VOID` | terminate the program after Foundation §8.9 shutdown | no |
-| `callback`, `release callback` | `PROC (PROC VOID) FOREIGN`-shaped per signature, `PROC (FOREIGN) VOID` | durable trampolines (§4.4) | no |
+| `callback`, `release callback` | `PROC (P) FOREIGN` with `P` a routine mode that maps as a callback (§3.1), the body of a routine text of the program's, one for every signature (`PROC durable = (Handler h) FOREIGN: NEST PA68 "callback"`); `PROC (FOREIGN) VOID` | durable trampolines (§4.4); the two intrinsics a program may name (`E-FFI-8` does not apply to them; another shape is `E-FFI-15`) | no |
 | `utf8 of`, `string of utf8` | `PROC (STRING) [] SHORT SHORT BITS`, `PROC ([] SHORT SHORT BITS) STRING` | conversions between the UCS-4 internal representation and UTF-8 bytes; pure functions | yes |
 
-No intrinsic is in the Report's standard environment; they are reached through the library prelude (Foundation §9.4) by the runtime and by the `SYSIO` module, and user programs use the standard environment instead.
+No intrinsic is in the Report's standard environment; they are reached through the library prelude (Foundation §9.4) by the runtime and by the `SYSIO` module, and user programs use the standard environment instead, except `callback` and `release callback`, which a program declares for every signature it hands to C for longer than a call (§4.4; D120).
 
 ---
 
@@ -288,11 +359,14 @@ WHILE NOT cas (level, 0, 1) DO SKIP OD;    # acquire #
 | `E-FFI-5` | `PURE` hole in a position that is not a `PURE PROC` mode |
 | `E-FFI-6` | `PURE` and `BLOCKING` on the same hole |
 | `E-FFI-7` | unknown language indicant or unknown intrinsic name |
-| `E-FFI-8` | intrinsic used outside the library prelude or the runtime (user packets) |
+| `E-FFI-8` | intrinsic used outside the library prelude or the runtime (user packets), `callback` and `release callback` excepted |
 | `E-FFI-9` | the denotation of a `C` hole is not a C identifier (with `&` before it for a name) |
 | `E-FFI-10` | a `link` pragmat that names no library in the form of §7 |
 | `E-FFI-11` | `BLOCKING` where the standard prelude given has not the two routines the call is made between (`pa68_blocking_begin`, `pa68_blocking_end`): the mark cannot be kept, and the call is not made without it |
 | `E-FFI-12` | `BLOCKING` on a hole that is no C function required as a routine (an intrinsic, an object) |
+| `E-FFI-14` | a routine parameter of a hole marked `PURE` that is no pure routine (`PURE PROC`): a pure C function calls back on the task that calls it (§4.4) |
+| `E-FFI-15` | an intrinsic `callback` or `release callback` of another shape than the body of a routine text of one parameter, a routine whose signature maps as a callback, yielding `FOREIGN`, respectively of one `FOREIGN` parameter yielding `VOID` (§6) |
+| `E-FFI-16` | a pending part that does not fit: on a hole that is no C function given routines, more units than routine parameters, a unit that needs an environ, a routine that yields `VOID` or a structure (§4.4) |
 | `E-FFI-13` | a vector kernel of the runtime (`pa68_vec_...`, an intrinsic of the standard prelude whose name begins with `vec`) applied in a unit that is no module of the installation's library (read from no file, or from a file that lies outside the directory `lib` beside the directory of a file of the standard environment, both as the kernel names them, links resolved) |
 | `E-SYN-51` | a hole mark given twice (`NEST BLOCKING BLOCKING C`): a formal hole has one mark (§2.1) |
 
@@ -537,6 +611,23 @@ given to a C function is the object's own address on every engine. One object ta
 of reading one storage in a compiled program and a failure of class `implementation` in the reference engine.
 An object hole inside a deterministic body or a pure routine text is refused like every hole onto C (`E-EFF-4`).
 
-**Not implemented yet** (the order of work is in the ROADMAP): routines as parameters (callbacks, §4.4). Variadic
-C functions have no mapping at all (a hole's
-mode fixes the number of parameters).
+**Routines as parameters (X215, §4.4 as revised).** A routine given to a C function is a trampoline for the call on every
+engine: a stub of pages the runtime makes (written while not executable, then executable and never written again;
+`rt/c/pa68ffi.c`), whose slot leads to an adapter the compiler writes for the signature (natively in assembly; through C
+a C function reached through a bridge that puts the record into a thread-local) or, in the reference engine, to one
+generic entry that lays the arguments out as C gave them and comes into the interpreter through the entry the
+interpreter hands with each call it makes. The routine runs on the calling task on the calling thread: the main
+thread (the user task, a constituent; inside a call marked `BLOCKING` made in place the thread rejoins the pool's count
+for the callback), a worker (a pure routine of a task). The pending outcomes are held as §4.4 says on every engine, the
+program's failure and a stop included, also outside a session. The reference engine runs a callback as a nested run of
+the calling task; it exchanges the storage lent to the calls that are out with C at a callback's entry and exit, so
+that the routine reads a row that qsort sorts as qsort has it. Not yet (X215c, X215d): durable trampolines (`callback`,
+`release callback`); a callback that C calls on the helper thread of a constituent's call marked `BLOCKING`, or on a
+thread the runtime does not know (both end the process with a diagnostic until then); a constituent ended by a
+sibling's jump while it is inside a callback (`F-implementation` until then). In the reference engine a callback that
+halts at a `DOWN`, or starts a call that may wait beside other constituents, fails (`F-implementation`): the engine
+cannot leave the C function meanwhile. A callback costs a comparison of qsort 6.4 ns natively and 5.2 ns through C
+beyond the routine's own work (`tests/tools/cbcost-check.py`).
+
+**Not implemented yet** (the order of work is in the ROADMAP): durable trampolines and callbacks from other threads
+(above). Variadic C functions have no mapping at all (a hole's mode fixes the number of parameters).

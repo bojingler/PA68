@@ -14,7 +14,8 @@ NODE Node
 PARSERESULT ParseResult
 LEXED Lexed
 PARSEDUNIT ParsedUnit
-PENDING Pending
+PENDINGCALL PendingCall
+CBCALL CbCall
 UNIT Unit
 PROGRAM Program
 # src/sema
@@ -39,6 +40,7 @@ BODYPROFILE BodyProfile
 WIDE Wide
 VALUE Value
 CELL Cell
+FOREIGNNAME ForeignName
 ROWVAL RowVal
 STRUCTVAL StructVal
 UNITED United

@@ -252,8 +252,11 @@ construct costs in `doc/`.
 
 ### Foreign interface (`spec/foreign_interface.md` section 12)
 
-- [Beta 1] X215 (D119, D120, in work): callbacks (section 4.4: trampolines for a call and durable ones, a call from a
-  thread the runtime does not know, a jump held until the C call returns); then the chapter as a revision candidate.
+- [Beta 1] X215 (D119, D120, in work): durable callbacks (`callback`, `release callback`: X215c) and callbacks from a
+  thread the runtime does not know (the main thread serves them: X215d); then the chapter as a revision candidate.
+- [Beta 2] Callbacks (X215): the reference engine cannot leave a C function while a callback inside it waits (a `DOWN`
+  that halts, a call that may wait beside other constituents): `F-implementation` there; a constituent ended by a
+  sibling's jump while it is inside a callback is `F-implementation` until X215d holds the jump.
 - [Beta 2] A hole onto C as the body of a routine text is an object read at every call (`PROC f = (INT x) INT: NEST
   C "labs"` reads the bytes of `labs`): through C such an object that is a function does not link (`R_X86_64_PC32`), on
   the other engines it reads the function's code (the C type does not match: the program's own error).
