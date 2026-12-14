@@ -532,6 +532,11 @@ MOD_TESTS += tests/mod/stack_below.a68 tests/mod/stack_largest.a68 tests/mod/sta
 # clause is of that invocation (fail_head_invoked_kept); where the module's declaration is of a packet laid out for the
 # run nothing is handed on and nothing changes (static_kept, static_two, static_yield); packets head*, hs*, ht* beside
 MOD_TESTS += tests/mod/head_invoked.a68 tests/mod/head_invoked_unused.a68 tests/mod/head_invoked_clauses.a68 tests/mod/head_invoked_places.a68 tests/mod/head_invoked_chain.a68 tests/mod/head_invoked_inside.a68 tests/mod/head_invoked_nest.a68 tests/mod/head_invoked_private.a68 tests/mod/head_invoked_static.a68 tests/mod/head_invoked_revealed.a68 tests/mod/head_invoked_plain.a68 tests/mod/fail_head_invoked_kept.a68 tests/mod/head_invoked_static_kept.a68 tests/mod/head_invoked_static_two.a68 tests/mod/fail_head_invoked_static_yield.a68
+# (X218) a module that a module of a revelation publicizes takes the calls of its indication in that revelation's range,
+# so a revelation further in may name other modules than its words suggest, and then reveals no clash (the legal shape
+# of mod-gen's seed 3071, program 30), also where the call sees that module through a head with PUB; where nothing
+# between takes the call, E-MOD-3
+MOD_TESTS += tests/mod/pub_module_retaken.a68 tests/mod/pub_module_retaken_clash.a68 tests/mod/pub_module_retaken_heads.a68
 # the tables of the characters (rt/lib/chartables.a68, the module CHARTABLES) are generated from the Unicode Character
 # Database of the version UCD_VERSION in the prerequisite cache (contrib/download_prerequisites --only ucd);
 # check-lib verifies the text is the generated one and compares what the modules say of every code point with the

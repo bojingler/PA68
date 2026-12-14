@@ -7,6 +7,20 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-14
 
+- **X218**: the generated programs of mod-gen's second kind (`tests/tools/modpub.py`) no longer expect `E-MOD-3` of a
+  text that is legal. Seed 3071, program 30 (the repository's validation of d67c2612) added `PUB MODULE Zqh` to a
+  module Kappa that one revelation reveals with Delta, which publicizes a module Zqh; but where Kappa's publications
+  are revealed further out the new module takes the call of Zqh between, the revelation's call of Kappa then names the
+  Kappa that Kappa publicizes, and no two modules Zqh are revealed: every engine ran the text, rightly (a module call
+  is identified in the nest outside its revelation, and a revelation is a range of that nest: Lindsey and Boom
+  3.6.1.a, d and 4.9.1.c). The generator keeps the calls of every revelation, of every head and those that made each
+  range of a revelation, and adds a module only where no call on which what the revelation names depends would see it;
+  a refused candidate is drawn as before and replaced with a stream of its own, so a seed's programs and its other
+  texts stay (59 clash texts of 72 060 programs change, nothing else: seed 1 and the seeds 3000 to 3599).
+  `tests/mod/pub_module_retaken.a68` pins the legal shape (an identifier, a mode and an operator with its priority, in
+  five positions), `pub_module_retaken_clash.a68` the clash beside it, `pub_module_retaken_heads.a68` three shapes in
+  which the call sees the new module through a head with `PUB`.
+
 - **X215**: routines given to C functions (spec/foreign_interface.md 4.4 as revised by D120). A routine argument of a
   C call is a trampoline for the call on every engine: a stub of pages the runtime makes (written while not
   executable, then executable and never written again) that leads to an adapter the compiler writes for the
@@ -32,7 +46,7 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   served callback runs again at the next poll; a session answers what a failed input served and completes the C
   functions it is inside; a request that waits costs the polls nothing.
 
-- **X212**: four old disagreements of the engines that V7c's review met, and their siblings. `SIGN` of a `SHORT REAL`
+- **X212** `d67c261`: four old disagreements of the engines that V7c's review met, and their siblings. `SIGN` of a `SHORT REAL`
   natively (every value but +0 gave 1) and of a NaN on the first stage's reference interpreter (-1; 0 by RR
   10.2.3.4.q); one message, "dimension D of a row of N", for `LWB`, `UPB` and `ELEMS` beyond a row's dimensions;
   and the NaN of every real operation (spec/manifest.md 9, the owner's decision): of binary64 and binary32 the left

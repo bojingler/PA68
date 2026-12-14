@@ -1,0 +1,2 @@
+pub_module_retaken_clash.a68:17:34: error E-MOD-3: MID is revealed by two modules of one revelation
+pub_module_retaken_clash.a68:18:33: error E-MOD-3: MID is revealed by two modules of one revelation

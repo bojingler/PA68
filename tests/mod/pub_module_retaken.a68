@@ -1,0 +1,43 @@
+COMMENT pub_module_retaken - a module that a module of a revelation publicizes takes the calls of its indication inside
+  that revelation (Lindsey and Boom 3.6.1.a, d and 4.9.1.c: a module call is identified in the nest outside its own
+  revelation, and a revelation is a range of that nest).  Kappa publicizes an inner Kappa and a module Mid: behind
+  ACCESS Kappa a call of Mid names Kappa's Mid, which publicizes no Kappa, so a call of Kappa behind that names the
+  inner Kappa, and ACCESS Kappa, Outer reveals the inner Kappa beside Outer's Mid: no two modules Mid, no clash
+  (pub_module_retaken_clash.a68 has the clash).  An identifier, a mode and an operator with its priority show which
+  Kappa a call took (the operators' values are not linear in their right operand, so that a formula parsed with the
+  other priority, by the identification of the tokens, yields another value): in a closed clause, a choice, a loop, the
+  head of a module and a chain of revelations (X218).
+COMMENT
+BEGIN
+  MODULE Outer = DEF
+    PUB MODULE Mid = DEF
+      PUB MODULE Kappa = DEF
+        PUB MODULE Kappa = DEF
+          PUB INT k = 6;
+          PUB MODE Duo = STRUCT (INT a, INT b);
+          PUB PRIO Plus = 7;
+          PUB OP Plus = (INT a, INT b) INT: a * b + 1
+        FED;
+        PUB MODULE Mid = DEF PUB INT z = 40 FED;
+        PUB INT k = 5;
+        PUB MODE Duo = STRUCT (INT b, INT a);
+        PUB PRIO Plus = 2;
+        PUB OP Plus = (INT a, INT b) INT: a * b + 100
+      FED;
+      PUB INT m = 3
+    FED
+  FED;
+  PROC show = (INT x) VOID: print ((whole (x, 0), new_line));
+  ACCESS Outer (ACCESS Mid (
+    # the outer Kappa: 5, the second field, priority 2 #
+    ACCESS Kappa (Duo d = (1, 2); show (k); show (a OF d); show (2 Plus 3 + 4));
+    ACCESS Kappa (
+      # this Mid is Kappa's, and the Kappa behind it the inner one: 6, the first field, priority 7 #
+      ACCESS Mid (
+        ACCESS Kappa, Outer (Duo d = (1, 2); show (k); show (a OF d); show (2 Plus 3 + 4); show (z + m));
+        ACCESS Kappa, Outer IF k > 5 THEN show (2 Plus 3 + 4) ELSE show (0) FI;
+        ACCESS Kappa, Outer TO 2 DO show (k * (2 Plus 1 + 1)) OD;
+        MODULE User = ACCESS Kappa, Outer DEF PUB INT got = k * 10 + (2 Plus 3 + 4) FED;
+        ACCESS User (show (got)));
+      ACCESS Mid ACCESS Kappa, Outer (Duo d = (3, 4); show (a OF d * (2 Plus 3 + 4))))))
+END

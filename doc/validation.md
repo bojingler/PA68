@@ -641,7 +641,10 @@ is written once more with `PUB` before that declaration, which the reference int
 generator
 and its model were written by the independent review of M2d-2 for that slice's defects; with the loops standing
 bare it also meets the old defect that X72 corrected, in three programs of 240. Since V12 a program is also written
-with a clash in one revelation (an identifier, a mode, a module or an operator publicized by both modules: `E-MOD-3`),
+with a clash in one revelation (an identifier, a mode, a module or an operator publicized by both modules: `E-MOD-3`;
+a module only where the revelation still names the two modules: a call of its indication that sees the new module
+names it, and where what the revelation names depends on such a call, it may name other modules and reveal no clash,
+X218),
 with the priority of an operator that a formula applies through a revelation not publicized (`E-SYN-30`), and with a
 cycle of two heads of one frame (`E-MOD-8`).
 

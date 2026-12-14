@@ -1,0 +1,20 @@
+COMMENT pub_module_retaken_clash - where no call of Mid between takes Kappa's Mid, the call of Kappa names the outer
+  Kappa, which publicizes a module Mid beside Outer's Mid: one revelation cannot reveal both (Lindsey and Boom 3.6.1.f:
+  E-MOD-3), in an access clause and in the head of a module (pub_module_retaken.a68 has the legal shape; X218).
+COMMENT
+BEGIN
+  MODULE Outer = DEF
+    PUB MODULE Mid = DEF
+      PUB MODULE Kappa = DEF
+        PUB MODULE Kappa = DEF PUB INT k = 6 FED;
+        PUB MODULE Mid = DEF PUB INT z = 40 FED;
+        PUB INT k = 5
+      FED;
+      PUB INT m = 3
+    FED
+  FED;
+  ACCESS Outer (ACCESS Mid (
+    print ((whole (ACCESS Kappa, Outer (k), 0), new_line));
+    MODULE User = ACCESS Kappa, Outer DEF PUB INT got = k FED;
+    print ((whole (ACCESS User (got), 0), new_line))))
+END

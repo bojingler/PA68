@@ -1,0 +1,84 @@
+COMMENT pub_module_retaken_heads - which module a revelation names can depend on a call of another word further out,
+  through a head with PUB.  W publicizes an inner A, which publicizes a W; beside it an outer A.  Where B publicizes a
+  module W of its own, a call of W that sees B's publications names that W, which publicizes no A, and the
+  revelation ACCESS A, B behind it names the outer A: no two modules W (E-MOD-3 would be for those).  Three ways for
+  the call to see them: a range of P whose head is ACCESS PUB B; P's head ACCESS PUB W itself, inside ACCESS B; the
+  head of a module of B's own prelude.  Each shape is written without B's W too, where the revelation names the inner
+  A.  An identifier, a mode and an operator with its priority show which A (Lindsey and Boom 3.6.1.a, d, 4.9.1.c; X218).
+COMMENT
+BEGIN
+  PROC show = (INT x) VOID: print ((whole (x, 0), new_line));
+  # a range that holds B's publications through a PUB head #
+  BEGIN
+    MODULE W = DEF
+      PUB MODULE A = DEF
+        PUB MODULE W = DEF PUB INT w1 = 1 FED;
+        PUB INT a1 = 10;
+        PUB MODE Duo = STRUCT (INT b, INT a);
+        PUB PRIO Plus = 2;
+        PUB OP Plus = (INT a, INT b) INT: a * b + 100
+      FED;
+      SKIP
+    FED;
+    MODULE A = DEF
+      PUB INT a2 = 20;
+      PUB MODE Duo = STRUCT (INT a, INT b);
+      PUB PRIO Plus = 7;
+      PUB OP Plus = (INT a, INT b) INT: a * b + 1
+    FED;
+    MODULE B = DEF PUB INT bb = 3; PUB MODULE W = DEF PUB INT zz = 0 FED FED;
+    MODULE C = DEF PUB INT cc = 4 FED;
+    MODULE P = ACCESS PUB B DEF SKIP FED;
+    MODULE Q = ACCESS PUB C DEF SKIP FED;
+    ACCESS P (ACCESS W (ACCESS A, B (Duo d = (1, 2); show (a2); show (a OF d); show (2 Plus 3 + 4))));
+    ACCESS Q (ACCESS W (ACCESS A, C (Duo d = (1, 2); show (a1); show (a OF d); show (2 Plus 3 + 4))))
+  END;
+  # the head of P calls W, inside an access of B #
+  BEGIN
+    MODULE W = DEF
+      PUB MODULE A = DEF
+        PUB MODULE W = DEF PUB INT w1 = 1 FED;
+        PUB INT a1 = 10;
+        PUB MODE Duo = STRUCT (INT b, INT a);
+        PUB PRIO Plus = 2;
+        PUB OP Plus = (INT a, INT b) INT: a * b + 100
+      FED;
+      SKIP
+    FED;
+    MODULE A = DEF
+      PUB INT a2 = 20;
+      PUB MODE Duo = STRUCT (INT a, INT b);
+      PUB PRIO Plus = 7;
+      PUB OP Plus = (INT a, INT b) INT: a * b + 1
+    FED;
+    MODULE B = DEF PUB INT bb = 3; PUB MODULE W = DEF PUB INT zz = 0 FED FED;
+    MODULE C = DEF PUB INT cc = 4 FED;
+    ACCESS B (MODULE P = ACCESS PUB W DEF SKIP FED;
+              ACCESS P (ACCESS A, B (Duo d = (1, 2); show (a2); show (a OF d); show (2 Plus 3 + 4))));
+    ACCESS C (MODULE P = ACCESS PUB W DEF SKIP FED;
+              ACCESS P (ACCESS A, C (Duo d = (1, 2); show (a1); show (a OF d); show (2 Plus 3 + 4))))
+  END;
+  # the head of a module of B's own prelude calls W #
+  BEGIN
+    MODULE W = DEF
+      PUB MODULE A = DEF
+        PUB MODULE W = DEF PUB INT w1 = 1 FED;
+        PUB INT a1 = 10;
+        PUB MODE Duo = STRUCT (INT b, INT a);
+        PUB PRIO Plus = 2;
+        PUB OP Plus = (INT a, INT b) INT: a * b + 100
+      FED;
+      SKIP
+    FED;
+    MODULE A = DEF
+      PUB INT a2 = 20;
+      PUB MODE Duo = STRUCT (INT a, INT b);
+      PUB PRIO Plus = 7;
+      PUB OP Plus = (INT a, INT b) INT: a * b + 1
+    FED;
+    MODULE B = DEF PUB MODULE M = ACCESS PUB W DEF SKIP FED; PUB MODULE W = DEF PUB INT zz = 0 FED FED;
+    MODULE C = DEF PUB MODULE M = ACCESS PUB W DEF SKIP FED FED;
+    ACCESS B (ACCESS M (ACCESS A, B (Duo d = (1, 2); show (a2); show (a OF d); show (2 Plus 3 + 4))));
+    ACCESS C (ACCESS M (ACCESS A, C (Duo d = (1, 2); show (a1); show (a OF d); show (2 Plus 3 + 4))))
+  END
+END

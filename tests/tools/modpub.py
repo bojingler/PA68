@@ -76,6 +76,7 @@ class Gen:
         s.r2 = random.Random(seed * 7919 + 23); s.v12 = "noop" not in s.opts and s.r2.random() < 0.5; s.replaced = 0
         s.opuses = []; s.reveals = []; s.siblings = []; s.blockops = set(); s.hidable = []
         s.taken = []; s.run_clause = None   # (X208) the modules head_taken gave a routine, in the order of their texts; the clause that invokes one
+        s.reveal_calls = []   # (X218) beside reveals: the call of each module of the revelation, (indication, frames outer first)
     def note(s, x): s.shapes[x] = s.shapes.get(x, 0) + 1
     def opname(s, uid):
         t = ""; n = uid
@@ -161,7 +162,37 @@ class Gen:
             for (pub, _, h) in m.head:
                 if pub: add(h)
         for m in decls: add(m)
+        f.srcs = seen; f.built = []   # (X218) the modules whose publications this range holds; the calls that made it
         return f if ok[0] else None
+    def keeps(s, a, b, name):
+        """(X218) whether some revelation of a and b still names both where a module of that indication is added to b's
+        prelude with PUB.  A call is identified in the frames of its chain, nearest first (LB 3.6.1.a, d: a module call is
+        identified in the nest outside its revelation, and a revelation is a range of that nest; 4.9.1.c for a head); the
+        new module is seen in b's own range and in every frame of a revelation that holds b's publications, and it takes a
+        call of its word where such a frame is as near as the module the call names, or nearer.  What a frame of a
+        revelation holds is decided by the calls that made it and by the PUB head calls of the modules it holds, so those
+        calls are asked too, transitively.  (Seed 3071, program 30: Zqh added to Kappa took the call ACCESS Zqh in the
+        head of a module between, the revelation's Kappa then named the inner Kappa, and nothing clashed)"""
+        byuid = {m.uid: m for m in s.all}
+        def retaken(call):
+            n, chain = call
+            if n != name: return False
+            j = max([i for i, f in enumerate(chain) if name in f.mods] or [0])
+            return any(f is b.sframe or (f.kind == "rev" and b.uid in getattr(f, "srcs", ())) for f in chain[j:])
+        def names_both(calls):
+            seen = set(); work = list(calls)
+            while work:
+                call = work.pop()
+                if id(call) in seen: continue
+                seen.add(id(call))
+                if retaken(call): return False
+                for f in call[1]:
+                    if f.kind != "rev": continue
+                    work += getattr(f, "built", [])
+                    for u in getattr(f, "srcs", ()):
+                        work += [hc for (pub, hc) in getattr(byuid.get(u), "headcalls", []) if pub]
+            return True
+        return any(names_both([rc[a.uid], rc[b.uid]]) for rc in s.reveal_calls if a.uid in rc and b.uid in rc)
     def callable(s, c, m, via):
         if m.uid in c.inside: return False
         if s.closure(m) & c.inside: return False
@@ -238,7 +269,8 @@ class Gen:
                     if w in (2, 7) and x.pub and m.pub: s.note("head.publicized-sibling-of-publicized")
                     if via: s.calls.append((x.uid, x.parent is not None and x.parent.uid not in c.inside))   # (from outside the text of the module that publicizes it)
             m.head = head
-            m.hframe = s.rev_frame([h for (_, _, h) in head])
+            m.headcalls = [(pub, (n, c.chain)) for (pub, n, _) in head]   # (X218: the calls of a head are identified around the module)
+            m.hframe = s.rev_frame([h for (_, _, h) in head]); m.hframe.built = [call for (_, call) in m.headcalls]
             cm = Ctx(chain=c.chain + [m.hframe, m.sframe], inside=c.inside | {m.uid}, cur=m)
             s.decide_heads(cm, m.groups, m.sframe, m)
             s.seqn += 1; m.end = s.seqn
@@ -396,6 +428,7 @@ class Gen:
                 if not via and x.early and not x.declared: s.note("call.before-declaration")
                 if s.hidden_count(c1, n) > 1: s.note("call.hides" + (".by-publicized" if via else ".by-own"))
                 if x.packet: s.note("call.packet")
+            f.built = [(n, c1.chain) for (n, _, _) in pick]; s.reveal_calls.append({x.uid: (n, c1.chain) for (n, x, _) in pick})   # (X218)
             revs.append([n for (n, _, _) in pick]); c1 = c1.but(chain=c1.chain + [f]); s.reveals.append([x for (_, x, _) in pick])
         if not revs: return None
         s.acc_budget -= 1
@@ -705,7 +738,7 @@ def mutants(g, p, seed):
     stream of their own, so the program and the other texts are as they were:
       clash.a68     a module of the program's own text that one revelation reveals with another module is given a
                     publicized declaration of what the other publicizes: an identifier, a mode, a module or an operator of
-                    that word (E-MOD-3);
+                    that word (E-MOD-3); a module only where the revelation still names both (X218: Gen.keeps);
       noprio.a68    a module whose operator is applied through a revelation outside its text publicizes the operator and
                     not its priority: the accessor's formula has no priority for it (E-SYN-30; not where a serial clause
                     declares one, nor a module of a packet, whose file is the program's);
@@ -719,7 +752,7 @@ def mutants(g, p, seed):
     cands = [(a, b) for rev in g.reveals for a in rev for b in rev if a is not b and own(b)]
     rev_of = {(id(a), id(b)): rev for rev in g.reveals for a in rev for b in rev}
     if cands:
-        a, b = r.choice(cands); what = []
+        a, b = r.choice(cands); what = []; unsure = set()
         if a.pubids: k, n = r.choice(a.pubids); what.append((f"PUB INT {n} = 0", f"identifier {n}"))
         for (n, fl, pub) in a.modes:
             if pub: what.append((f"PUB MODE {n} = STRUCT (INT a, INT b)", f"mode {n}"))
@@ -728,10 +761,21 @@ def mutants(g, p, seed):
                 for x in ms:
                     if x.name not in {m.name for m in rev_of[(id(a), id(b))]}:   # (a module of that word in b may change which module a call of the revelation names)
                         what.append((f"PUB MODULE {x.name} = DEF PUB INT zz = 0 FED", f"module {x.name}"))
+                        # (X218) and changes which module a call of that word names wherever b's publications are seen
+                        #  at least as near as what the call names: the revelation itself may then name other modules
+                        #  and reveal no clash (seed 3071, program 30: a legal text that every engine ran).  keeps asks
+                        #  the calls that decide what the revelation names; the first test, the calls of the revelation
+                        #  itself, is a narrower case of it.  Such a candidate stays in the list, so that the draw takes
+                        #  from the stream what it took before and the other texts stay
+                        if not g.keeps(a, b, x.name): unsure.add(what[-1][0])
         for (n, prio, k, pub) in getattr(a, "ops", []):
             if pub: what.append((f"PUB OP {n} = (INT a, INT b) INT: a + b", f"operator {n}"))
         if what:
             t, w = r.choice(what)
+            if t in unsure:   # (X218: another of the pair's candidates, drawn with a stream of its own; none, no text)
+                rest = [(t2, w2) for (t2, w2) in what if t2 not in unsure]
+                t, w = random.Random(seed * 31 + 11).choice(rest) if rest else (None, None)
+        if what and t is not None:
             out.append(("clash.a68", Render(extra={b.uid: [t]}).program(p), "E-MOD-3", f"{t} is added to module {b.name}, which a revelation reveals with {a.name}, which publicizes the {w}"))
     mine = {m.uid for m in g.all if own(m)}   # (not a packet's module: the packets' files are written as they are)
     uses = sorted({(n, uid) for (n, uid, outside) in g.opuses if outside and n not in g.blockops and uid in mine})
