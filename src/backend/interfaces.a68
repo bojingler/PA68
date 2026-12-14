@@ -16,7 +16,7 @@ DEF
     BEGIN INT cut := 0; FOR q FROM LWB path TO UPB path DO IF path[q] = "/" THEN cut := q FI OD; (cut = 0 | "" | path[LWB path : cut]) END;
   COMMENT (M3, plan/m3_design.md 4) the interface of a packet compiled for linking: the header, the declarations packet, the
     source.  The places go to the emitter through link_places (slot of the module's routine to place) and link_digest COMMENT
-  PUB PROC write_interface = (Program p, ModeTable mt, IrUnit u, IdentResult id, ScopeResult sc, [] INT lend_facts, [] INT early_decl, [] INT operator_of, STRING file, STRING src, STRING output, BOOL native, STRING triple, BOOL gnu) STRING:
+  PUB PROC write_interface = (Program p, ModeTable mt, IrUnit u, IdentResult id, ScopeResult sc, [] INT lend_facts, [] INT early_decl, [] INT operator_of, [] INT source_modes, STRING file, STRING src, STRING output, BOOL native, STRING triple, BOOL gnu) STRING:
     BEGIN [] TOKEN toks = tokens OF p; [] INT match = match OF p; [] Node nodes = nodes OF p; [] STRING syms = symbols OF p;
           [] Unit units = units OF p; [] Routine routines = routines OF u; [] Instr instrs = instrs OF u;
           [] Decl decls = decls OF id; [] INT env_of_node = env_of_node OF sc, env_of_decl = env_of_decl OF sc;
@@ -244,6 +244,22 @@ DEF
             for the module's head and the carried definitions that are a declaration of their own (written where they stand,
             with their semicolon); behind the last line the declarations made here (the holes, the parts of joined
             declarations) and the module's end.  The places are the ranks of the carried values in that text COMMENT
+          COMMENT (X211, the review's F4) a second name of a routine (an identity declaration without a declarer whose source is no
+            routine text, PROC first = table[1]) has its mode from the coercion pass alone: it is written with that mode
+            spelled, as a declaration with its declarer is (the bare PROC was a hole without a mode, and every accessor
+            failed).  A mode whose spelling is no declarer (one that holds itself, one too long to spell) is refused COMMENT
+          PROC second_name = (INT i) STRING:
+            BEGIN INT dn = (d_slot[i] > 0 AND d_slot[i] <= nds | node OF decls[outer_decl[d_slot[i]]] | 0);
+                  INT su = (dn > 0 | first OF nodes[dn] | 0);
+                  INT m = (su > 0 AND su <= UPB source_modes | source_modes[su] | 0);
+                  STRING spelt = (m > 0 | spell (mt, syms, m) | "");
+                  BOOL writable := m > 0;
+                  FOR q FROM LWB spelt TO UPB spelt DO IF spelt[q] = "#" OR spelt[q] = "." THEN writable := FALSE FI OD;
+                  IF NOT writable THEN
+                    refuse_at (d_from[i], syms[d_sym[i]] + " has the mode of its source, which cannot be written as a declarer: not yet in an interface (give it its declarer)")
+                  FI;
+                  spelt
+            END;
           INT nsrc = UPB src - LWB src + 1;
           [1 : (nsrc > 0 | nsrc | 1)] CHAR shape; FOR q TO nsrc DO shape[q] := (src[LWB src + q - 1] = REPR 10 | REPR 10 | " ") OD;
           PROC paint = (INT ta, INT tb_) VOID:   # the tokens where they stand: a comment between them is left out (design 4.2) #
@@ -355,10 +371,16 @@ DEF
                   STRING formal = (lead /= "" | "OP " + lead | formal_of_text (d_src_from[i], d_to[i], "OP"));
                   lines[nl +:= 1] := pub + formal + " " + name + " = " + hole + " call" + scope_fact + REPR 34 + ";"
                 ELIF d_kind[i] = k_var THEN
-                  lines[nl +:= 1] := pub + actual_to_formal (d_lead_from[i], d_lead_to[i]) + " " + name + " := " + hole + REPR 34 + ";"
+                  # (X211, the review's F4) PROC v := (INT x) INT: ..., also behind LOC, HEAP or VEC: the declarer is made from the
+                    routine text, as for an identity declaration (the bare PROC was a hole without a mode) #
+                  INT lf = d_lead_from[i], lt = d_lead_to[i];
+                  BOOL generated = lt = lf + 1 AND (kd (lf) = tk_loc OR kd (lf) = tk_heap OR kd (lf) = tk_vec);
+                  BOOL bare_var = kd (lt) = tk_proc AND (lt = lf OR generated) AND text_source;
+                  STRING declarer = (bare_var | (generated | text_of (lf) + " " | "") + formal_of_text (d_src_from[i], d_to[i], "PROC") | actual_to_formal (lf, lt));
+                  lines[nl +:= 1] := pub + declarer + " " + name + " := " + hole + REPR 34 + ";"
                 ELSE
                   BOOL bare_proc = lead = "PROC" OR lead = "PURE PROC";
-                  STRING formal = (bare_proc AND text_source | formal_of_text (d_src_from[i], d_to[i], lead) | lead);
+                  STRING formal = (bare_proc AND text_source | formal_of_text (d_src_from[i], d_to[i], lead) |: bare_proc | second_name (i) | lead);
                   # (M3, X83) the facts of a pure text's parameters, where a row lent to its call is read in place #
                   STRING lend := "";
                   IF text_source THEN

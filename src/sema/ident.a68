@@ -247,7 +247,9 @@ DEF
       BEGIN Node d = nodes[decl_node];
             INT unit = first OF d; INT declarer = next OF nodes[unit];
             IF kind OF nodes[declarer] /= nk_omitted THEN mode_of_node[declarer]
-            ELIF kind OF nodes[unit] = nk_routine_text THEN routine_mode (unit, aux OF d = 1)
+            # (X211) aux is the PURE mark of an identity declaration and the generator of a variable declaration (gen_loc = 1:
+              LOC PROC f := (INT x) INT: ... was a name of a PURE PROC mode, whatever text it was given) #
+            ELIF kind OF nodes[unit] = nk_routine_text THEN routine_mode (unit, (kind OF d = nk_identity_decl | aux OF d = 1 | FALSE))
             ELSE 0   # to be supplied by mode analysis #
             FI
       END;

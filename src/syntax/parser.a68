@@ -435,6 +435,7 @@ DEF
             ELIF k = tk_proc AND kind_at (pos + 1) = tk_tag THEN 1
             ELIF k = tk_loc OR k = tk_heap OR k = tk_vec THEN
               IF kind_at (pos + 1) = tk_proc AND kind_at (pos + 2) = tk_tag THEN 1
+              ELIF kind_at (pos + 1) = tk_pure AND kind_at (pos + 2) = tk_proc AND kind_at (pos + 3) = tk_tag THEN 1   # (X211: E-SYN-59) #
               ELSE INT e = skip_declarer (pos + 1); (e /= 0 AND kind_at (e) = tk_tag | 1 | 0)
               FI
             ELIF starts_declarer (pos) THEN
@@ -539,11 +540,21 @@ DEF
             ELIF (k = tk_proc AND kind_at (pos + 1) = tk_tag) OR (k = tk_pure AND kind_at (pos + 1) = tk_proc AND kind_at (pos + 2) = tk_tag) THEN
               # PROC f = ..., g := ...; PURE PROC f = ... qualifies its routine text (aux 1 of the identity declaration) #
               BOOL pure = k = tk_pure; IF pure THEN advance FI;
-              advance; BOOL more := TRUE; INT defined := 0;
+              advance; BOOL more := TRUE; INT defined := 0; BOOL pure_told := FALSE;
+              STRING generator = (gen = gen_loc | "LOC " |: gen = gen_heap | "HEAP " |: gen = gen_vec | "VEC " | "");
               WHILE more DO
-                INT t = tok; INT s = sym;
+                INT t = tok; INT s = sym; BOOL tagged = kind = tk_tag;
                 IF kind = tk_tag THEN advance ELSE error (pos, "E-SYN-17", "procedure identifier expected") FI;
                 one_kind (defined, (kind = tk_becomes | 2 | 1), t);
+                COMMENT (X211) PURE PROC f = ... is the form of an identity declaration without a generator (Foundation 2.13: the
+                  qualified declarations): a variable has a qualified mode by its declarer.  Its PURE went nowhere (the
+                  node of a variable keeps its generator in aux) and the variable was of the unqualified mode; behind a
+                  generator the parser took the words for a generator and said "declarer expected" COMMENT
+                IF (pure AND NOT pure_told | kind = tk_becomes OR gen /= gen_none | FALSE) THEN
+                  STRING name = (tagged AND s > 0 | symbols[s] | "f");
+                  error (pos, "E-SYN-59", generator + "PURE PROC " + name + (kind = tk_becomes | " := ..." | " = ...") + " is no declaration: PURE qualifies the routine text of an identity declaration without a generator (PURE PROC " + name + " = ...); a variable of a pure routine mode is declared with its declarer (" + generator + "PURE PROC (INT) INT " + name + " := ...)");
+                  pure_told := TRUE
+                FI;
                 IF kind = tk_becomes THEN
                   advance; INT d = new_node (nk_variable_decl, t, s, gen); INT dl := 0;
                   add_child (d, dl, parse_unit); add_child (d, dl, omitted); add_child (g, last, d)

@@ -1,0 +1,2 @@
+fail_pure_leak_operator.a68:5:37: error E-MODE-3: PROC (INT) INT is an unqualified routine value and never becomes PURE PROC (INT) INT (Foundation 2.13.4)
+fail_pure_leak_operator.a68:6:45: error E-CAP-4: operator TWICE is neither PURE OP nor a deterministic primitive

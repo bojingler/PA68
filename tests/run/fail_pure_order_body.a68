@@ -1,0 +1,7 @@
+COMMENT The same, applied behind its declaration in the body of a DPAR FOR: the verdict does not depend on the order
+  (X211, the review's F2) COMMENT
+BEGIN
+  PURE PROC f = ((INT x) INT: x + 1);
+  PROC use = INT: ([] INT r = DPAR FOR i TO 3 DO f (i) OD; r[3]);
+  print ((whole (use, 0), newline))
+END

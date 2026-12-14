@@ -1,0 +1,8 @@
+COMMENT (X211, the review's F4) the program of the module Names, compiled apart COMMENT
+ACCESS Names BEGIN
+  [] INT r = DPAR FOR i TO 3 DO also_twice (i) OD;
+  print ((whole (first_step (1), 0), " ", whole (chosen (2), 0), " ", whole (either (3), 0), " ", whole (r[3], 0), newline));
+  print ((whole (counter (1), 0), " ", whole (local_counter (1), 0), " ", whole (heap_counter (1), 0), newline));
+  counter := steps[2];
+  print ((whole (counter (1), 0), newline))
+END

@@ -1,0 +1,13 @@
+COMMENT Modes that are not well formed (E-MODE-2: a structure that holds itself, a union that holds itself, two
+  structures that hold each other) as the modes of sources of declarations without a declarer: the pass that checks the
+  sources runs behind the error, and its question whether a mode is a routine mode must end (X211) COMMENT
+BEGIN
+  MODE Chain = STRUCT (INT k, Chain next);
+  MODE Either = UNION (PROC INT, Either);
+  MODE Left = STRUCT (Right other), Right = STRUCT (INT n, Left other);
+  Chain c;
+  PROC from_chain = c;
+  PROC from_either := LOC Either;
+  PROC from_left = LOC Left;
+  SKIP
+END

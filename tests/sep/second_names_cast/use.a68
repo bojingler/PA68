@@ -1,0 +1,2 @@
+COMMENT (X211, the review's F4) the program of the module Casts, compiled apart COMMENT
+ACCESS Casts (print ((whole (cast (4), 0), " ", whole (cast_declared (5), 0), newline)))

@@ -287,7 +287,9 @@ environment's fingerprint, the profile, the object, the interfaces it requires w
 links, what its object uses of the standard environment), the declarations packet (a module text of the declarations
 other compilations need: the publicized ones and the private ones their carried texts apply, the texts of the
 routines the optimiser may put in place or copy, of identities whose source is a denotation or an identifier, of
-modes and priorities, and a hole `NEST PA68 "@pK ..."` for every other value, K its place in the object; written where
+modes and priorities, and a hole `NEST PA68 "@pK ..."` for every other value, K its place in the object, under the
+declarer of its declaration (a declaration without a declarer under its source's mode: a routine text's for `PROC f = (INT
+x) INT: ...` and for a procedure variable, the coercion pass's for a second name of a routine; X211); written where
 the source has them, so that positions are the source's; comments are not carried, a Markdown document's fence lines
 are, and such a packet is read as Markdown) and the packet's source.  The finder takes an interface `base.pa68i`
 before a source `base.a68` or `base.a68.md` wherever on the search path each lies: the program's directory, which

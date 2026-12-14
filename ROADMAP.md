@@ -132,10 +132,11 @@ One to three lines each, what is open and where its details are. What has been d
   is `E-EFF-4` whatever it yields (`(c | psq | pcu) (x)` of pure routines), where elsewhere it is judged by its yields
   (X209). An element of a row value as the primary (`fs[1] (16.0)`) stays `E-EFF-4` where `PROC h = fs[1]; h (16.0)` runs.
 - A routine text in parentheses or in a display where a `PURE PROC` is required is `E-MODE-3`: legal programs refused.
-- An abbreviated routine declaration takes any source: `PROC n = 3` declares an `INT`, `PURE PROC q = 1.0` a `REAL`
-  (`PURE` dropped without a word), and `PROC n := 3` (also `HEAP PROC n := 3`, `PURE PROC q := 1.0`) is accepted and
-  faults in the lowering (`E-IR-1`, status 70, every engine). RR 5.4.1 wants a routine text there (the second Beta 1
-  review's F4): a slice of the parser.
+- A generator before an identity declaration is taken and goes nowhere (`LOC INT x = 3`, `HEAP PROC f = (INT y) INT: y`;
+  Algol 68 Genie refuses it, RR 4.4.1.a has no generator there): a refusal of the parser, after a survey.
+- A packet compiled apart writes an identity whose source is a cast of a routine (`PROC (INT) INT c = PROC (INT) INT (sq)`)
+  as a hole: compiled whole, the optimiser puts the routine in place where an accessor of the interface calls it, so
+  `interface-check` differs (`tests/sep/second_names_cast` runs, under another name than `main.a68`).
 - `E-EFF-2` at its edges: an `INT` united into a union that holds a `FILE` routine is refused, a voided `stand out` in a
   body accepted.
 - `W-separator` and `E-SYN-34` contradict each other on `(1, 2;)`.

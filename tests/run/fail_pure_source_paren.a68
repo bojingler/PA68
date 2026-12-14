@@ -1,0 +1,3 @@
+COMMENT PURE before a routine text in parentheses qualifies nothing (Foundation 6.3 qualifies a routine text): the
+  routine is of an unqualified mode, E-MODE-3, and a DPAR FOR cannot call it (X211, the review's F2) COMMENT
+BEGIN PURE PROC f = ((INT x) INT: x + 1); [] INT r = DPAR FOR i TO 3 DO f (i) OD; print ((whole (r[3], 0), newline)) END

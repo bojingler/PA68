@@ -1,0 +1,3 @@
+COMMENT PURE before a choice of routine texts qualifies nothing; it qualified the first alternative only (X211, the
+  review's F2) COMMENT
+BEGIN BOOL c = TRUE; PURE PROC f = (c | (INT x) INT: x + 1 | (INT x) INT: x + 2); [] INT r = DPAR FOR i TO 3 DO f (i) OD; print ((whole (r[3], 0), newline)) END

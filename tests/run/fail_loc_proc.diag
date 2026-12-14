@@ -1,0 +1,2 @@
+fail_loc_proc.a68:7:33: error E-CAP-2: free identifier counted of mode REF PROC (INT) INT refers to a value that is not shareable
+fail_loc_proc.a68:7:41: error E-EFF-4: call of a routine of mode PROC (INT) INT, not PURE PROC, inside DPAR FOR

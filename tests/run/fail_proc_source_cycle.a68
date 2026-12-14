@@ -1,0 +1,14 @@
+COMMENT Procedure variables declared without a declarer in cycles (alone, in pairs, with an identity, behind a generator,
+  in a clause): E-MODE-146 is said, and no E-MODE-147 behind it for a source of mode REF ? (X211, the review's F3) COMMENT
+BEGIN
+  PROC f := f;
+  PROC g := h, h := g;
+  PROC a = b;
+  PROC b := a;
+  PROC c := d;
+  PROC d = c;
+  LOC PROC e := e;
+  HEAP PROC k := k;
+  PROC m := (SKIP; m);
+  print ((1, newline))
+END

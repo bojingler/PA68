@@ -1,0 +1,10 @@
+COMMENT (X211, the review's F4) a second name whose mode holds a mode that holds itself cannot be written into an interface
+  as a declarer (the spelling of such a mode names it again by a number only): E-MOD-21, and the message says to give it
+  its declarer COMMENT
+MODULE Spelled =
+DEF MODE Chain = STRUCT (INT value, REF Chain next);
+    PROC length = (REF Chain c) INT: (c IS REF Chain (NIL) | 0 | 1 + length (next OF c));
+    BOOL early = TRUE;
+    PUB PROC also_length = (early | length | length);
+    SKIP
+FED

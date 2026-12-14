@@ -1,0 +1,7 @@
+COMMENT A routine text in parentheses behind PURE, applied before its declaration from a routine (X211, the review's F2)
+  COMMENT
+BEGIN
+  PROC use = INT: f (3);
+  PURE PROC f = ((INT x) INT: x + 1);
+  print ((whole (use, 0), newline))
+END

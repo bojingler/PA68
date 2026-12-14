@@ -1,0 +1,3 @@
+-- a mode that cannot be spelled
+spelled.a68:8:14: error E-MOD-21: alsolength has the mode of its source, which cannot be written as a declarer: not yet in an interface (give it its declarer)
+status 3

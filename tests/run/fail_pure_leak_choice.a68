@@ -1,0 +1,13 @@
+COMMENT The routine declared later is a choice of routine texts (X211, the review's F1) COMMENT
+BEGIN
+  INT counter := 0; BOOL c = TRUE;
+  PROC run = VOID:
+    BEGIN PURE PROC f = g;
+          [] INT r = DPAR FOR i TO 20000 DO f (i) OD;
+          INT s := 0; FOR i TO UPB r DO s +:= r[i] OD;
+          print ((whole (s, 0), newline))
+    END;
+  PROC g = (c | (INT x) INT: (counter +:= 1; x) | (INT x) INT: (counter +:= 1; x));
+  run;
+  print ((whole (counter, 0), newline))
+END

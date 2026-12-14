@@ -1,0 +1,5 @@
+COMMENT The same in a module of a range (X211, the review's F2) COMMENT
+BEGIN
+  MODULE M = DEF PUB PROC use = INT: f (3); PUB PURE PROC f = ((INT x) INT: x + 1) FED;
+  ACCESS M (print ((whole (use + f (1), 0), newline)))
+END

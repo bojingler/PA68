@@ -1,0 +1,8 @@
+> input 1:1:10: error E-MODE-147: the source of n is of mode INT, which is no routine mode: without a declarer, PROC n = ... declares a routine (RR 4.4.1.b, d, f); a value of mode INT is declared with its declarer
+> > 3
+> input 3:1:11: error E-MODE-147: the source of g is a name of a routine, of mode REF PROC (INT) INT, and no routine: without a declarer, PROC g := ... declares a routine (RR 4.4.1.b, d, f); the routine the name refers to is taken with the declarer (PROC (INT) INT g := ...)
+> > > 10
+> > 8
+> input 8:1:12: error E-MODE-147: the source of operator TWICE is no routine text: an operation declared without a plan takes one (RR 4.5.1.c); with its plan it takes any routine of its mode (OP (INT) INT TWICE = ...)
+> > 12
+> 

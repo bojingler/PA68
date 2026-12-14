@@ -1,0 +1,13 @@
+COMMENT A PURE OP whose source applies a routine declared later (X211, the review's F1) COMMENT
+BEGIN
+  INT counter := 0;
+  PROC run = VOID:
+    BEGIN PURE OP (INT) INT TWICE = g;
+          [] INT r = DPAR FOR i TO 20000 DO TWICE i OD;
+          INT s := 0; FOR i TO UPB r DO s +:= r[i] OD;
+          print ((whole (s, 0), newline))
+    END;
+  PROC g = ((INT x) INT: (counter +:= 1; 2 * x));
+  run;
+  print ((whole (counter, 0), newline))
+END

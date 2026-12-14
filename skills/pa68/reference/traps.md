@@ -142,6 +142,30 @@ BEGIN [] INT c; SKIP END
 BEGIN [1 : 3] INT x = (1, 2, 3); SKIP END
 ```
 
+## A routine declared without its declarer
+
+`PROC f = ...` and `PROC f := ...` declare a routine, and their source is a routine text (RR 4.4.1); so does an
+operation without a plan. A value of another mode is declared with its declarer (`INT n = 3`): `PROC n = 3` is
+refused. PA/68 takes any routine as the source of the identity form, a second name (`PROC h = table[2]`); a procedure
+variable and an operation without a plan take a routine text, or else their declarer or plan
+(`PROC (INT) INT g := p`). `PURE PROC f := ...` is no declaration (`E-SYN-59`): write `PURE PROC (INT) INT f := ...`.
+
+```algol68 refused E-MODE-147
+BEGIN PROC n = 3; SKIP END
+```
+
+```algol68 program
+BEGIN
+  [] PROC (INT) INT table = ((INT x) INT: x + 1, (INT x) INT: x * 2);
+  PROC h = table[2];
+  PROC f := (INT x) INT: x - 1;
+  print ((whole (h (5), 0), " ", whole (f (5), 0), newline))
+END
+```
+```output
+10 4
+```
+
 ## Transient names
 
 The name of an element or of a part of a flexible row (a `FLEX` row, a `STRING` variable) is transient (RR

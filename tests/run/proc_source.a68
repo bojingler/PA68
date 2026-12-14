@@ -1,0 +1,45 @@
+COMMENT A declaration without a declarer takes its mode from its source (RR 4.4.1.b, d, f; 4.5.1.c): a routine text, the
+  Report's form, for a procedure, a procedure variable (with LOC, HEAP or no generator) and an operation; or, for an
+  identity declaration, any unit of a routine mode, a second name of a routine (PA/68's extension, spec/manifest.md
+  section 12): an element of a row of routines, a choice of routines, an identifier, a parameterless routine, a pure
+  routine called in the body of a DPAR FOR, a routine of a module handed on to an access clause and to the text of a
+  module whose head accesses that module (both ended in an IR fault: X211).  An operation takes any routine of its mode
+  with its plan.  A procedure variable declared with LOC is of the unqualified mode of its routine text, so an
+  unqualified routine may be assigned to it (the generator was read as the mark PURE, and the assignation was E-MODE-3:
+  X211) COMMENT
+BEGIN
+  INT calls := 0;
+  PROC f := (INT x) INT: x + 1;
+  print ((whole (f (2), 0), newline));
+  f := (INT x) INT: x * 10;
+  print ((whole (f (2), 0), newline));
+  HEAP PROC h := (INT x) INT: x - 1;
+  print ((whole (h (5), 0), newline));
+  LOC PROC l := (INT x) INT: x;
+  PROC counted = (INT x) INT: (calls +:= 1; x + 100);
+  l := counted;
+  print ((whole (l (1), 0), " ", whole (calls, 0), newline));
+  [] PROC (INT) INT table = ((INT x) INT: x * 2, (INT x) INT: x * 3);
+  PROC second = table[2];
+  print ((whole (second (7), 0), newline));
+  BOOL first = calls = 1;
+  PROC chosen = (first | table[1] | table[2]);
+  print ((whole (chosen (7), 0), newline));
+  PROC again = counted;
+  print ((whole (again (2), 0), " ", whole (calls, 0), newline));
+  PROC answer = INT: 42;
+  PROC same_answer = answer;
+  print ((whole (same_answer, 0), newline));
+  PURE PROC twice = (INT x) INT: 2 * x;
+  PURE PROC also_twice = twice;
+  [] INT r = DPAR FOR i TO 4 DO also_twice (i) OD;
+  print ((whole (r[1] + r[2] + r[3] + r[4], 0), newline));
+  OP PLUSONE = (INT a) INT: a + 1;
+  PROC five_times = (INT a) INT: a * 5;
+  OP (INT) INT TIMESFIVE = five_times;
+  print ((whole (PLUSONE 1, 0), " ", whole (TIMESFIVE 3, 0), newline));
+  MODULE Steps = DEF PUB PROC step = (INT x) INT: x + 7; PUB PROC also_step = step; SKIP FED;
+  ACCESS Steps (print ((whole (also_step (1), 0), newline)));
+  MODULE Tens = ACCESS Steps DEF PUB PROC tens = (INT x) INT: also_step (x) * 10; SKIP FED;
+  ACCESS Tens (print ((whole (tens (2), 0), newline)))
+END

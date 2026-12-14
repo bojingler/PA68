@@ -1,0 +1,8 @@
+COMMENT The same with g declared before the routine that applies it (X211, the review's F1) COMMENT
+BEGIN
+  INT cnt := 0;
+  PURE PROC h = (INT x) INT: x * 2;
+  PROC g = (LOC [1 : ((INT z) INT: (cnt +:= 1; z)) (3)] INT; h);
+  PROC run = VOID: (PURE PROC f = g; print ((whole (f (3), 0), newline)));
+  run; print ((whole (cnt, 0), newline))
+END

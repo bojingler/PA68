@@ -1,0 +1,6 @@
+COMMENT PURE before a routine text in parentheses (X211, the review's F2) COMMENT
+BEGIN
+  PURE PROC f = ((INT x) INT: x + 1);
+  [] INT r = DPAR FOR i TO 4 DO f (i) OD;
+  print ((r[1], r[4], newline))
+END

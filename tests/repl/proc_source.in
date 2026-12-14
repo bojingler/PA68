@@ -1,0 +1,12 @@
+PROC n = 3
+PROC f := (INT x) INT: x + 1
+whole (f (2), 0)
+PROC g := f
+PROC h = (INT x) INT: x * 2
+PROC q = h
+whole (q (5), 0)
+f := q
+whole (f (4), 0)
+OP TWICE = q
+OP (INT) INT TWICE = q
+whole (TWICE 6, 0)

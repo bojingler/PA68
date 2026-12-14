@@ -761,8 +761,13 @@ DEF
                 ELSE
                   # PROC f = unit / OP x = unit without declarer: the unit's a priori mode; a PURE OP
                     without a plan qualifies its routine text (Foundation 6.2) #
-                  pure_next := (k = nk_op_decl OR k = nk_identity_decl) AND aux OF dn = 1;
+                  COMMENT (X211, the review's F1 and F2) PURE qualifies the source where it is itself a routine text, which takes
+                    the flag at once.  Set for any source, the flag went to the next routine text analysed: the first one
+                    inside the source, or the text of a declaration further down that the source applies, whose mode
+                    mode_of_decl works out first (that text became pure and was never checked as such) COMMENT
+                  pure_next := ((k = nk_op_decl OR k = nk_identity_decl) AND aux OF dn = 1 | kind OF nodes[u] = nk_routine_text | FALSE);
                   INT a = unit (u, strong, 0); pure_next := FALSE;
+                  abbreviated_source (d, k, u, a);
                   IF (k = nk_variable_decl | aux OF dn = gen_vec | FALSE) THEN vec_warning (d, a) FI;
                   decl_mode[d] := (k = nk_variable_decl | intern_ref (t, a) | a)
                 FI
@@ -864,6 +869,56 @@ DEF
       their mode is the error's, said there.  Without one no node lacks a handler: E-MODE-119 is a guard COMMENT
     BOOL parsed_whole := TRUE;
     FOR q FROM LWB diagnostics OF p TO UPB diagnostics OF p DO IF severity OF (diagnostics OF p)[q] = severity_error THEN parsed_whole := FALSE FI OD;
+    COMMENT (X211) the source of a declaration without a declarer (PROC f = ..., PROC f := ..., an operation without a plan)
+      gives it its mode.  Such a declaration declares a routine, and the Report's source there is a routine text (RR
+      4.4.1.b, d, f; 4.5.1.b, c).  PA/68 takes for an identity declaration any unit of a routine mode as well: a second
+      name of a routine (PROC h = fs[1]; spec/manifest.md section 12).  E-MODE-147 refuses a source of no routine mode
+      (PROC n = 3 declared an INT, PROC n := 3 a variable no engine could make, OP X = 3 an operator no formula found),
+      and a procedure variable or an operation whose source is a routine but no routine text (the identification gives
+      such a declaration the mode of a routine text only, and the lowering had none: E-IR-1 on every engine).  PURE
+      before a source that is no routine text qualifies nothing (Foundation 6.3 qualifies routine texts): the source has
+      a PURE PROC mode itself, or it is E-MODE-3, as PURE PROC (INT) INT m = q is (Foundation 2.13.4).  Nothing is said
+      behind an error of the parser (a source it could not read, a declaration it put together from the pieces) or of
+      the mode pass (a mode that is not well formed has no spelling a reader could take in), nor of a source whose mode
+      an error has said already COMMENT
+    BOOL modes_whole := TRUE;
+    FOR q TO nd OF t DO IF severity OF (diags OF t)[q] = severity_error THEN modes_whole := FALSE FI OD;
+    PROC plan_form = (INT m) STRING:   # the plan of an operation of the routine mode m, as it is written: OP (INT) INT #
+      BEGIN STRING s = sp (m);
+            IF (UPB s > 10 | s[1 : 10] = "PURE PROC " | FALSE) THEN "PURE OP " + s[11 : UPB s]
+            ELIF (UPB s > 5 | s[1 : 5] = "PROC " | FALSE) THEN "OP " + s[6 : UPB s]
+            ELSE "OP " + s
+            FI
+      END;
+    PROC error_behind_names = (INT a) BOOL:   # (the review's F3) the error mode, or a name of it at any depth (REF ? of a variable in a cycle), or none #
+      BEGIN INT m := a; FOR q TO 64 WHILE kind (m) = mk_ref DO m := referent (m) OD; m < 1 OR m = error_mode END;
+    PROC abbreviated_source = (INT d, INT k, INT u, INT a) VOID:
+      IF NOT parsed_whole OR NOT modes_whole OR error_behind_names (a) OR kind OF nodes[u] = nk_routine_text THEN SKIP
+      ELSE STRING name = (sym OF nodes[d] > 0 | symbols[sym OF nodes[d]] | "it");
+           STRING declared = (k = nk_op_decl | "operator " | "") + name;
+           STRING becomes = (k = nk_variable_decl | " := ..." | " = ...");
+           IF k = nk_op_decl AND NOT is_proc (a) THEN
+             error (u, "E-MODE-147", "the source of " + declared + " is of mode " + sp (a) + ", which is no routine mode: an operator is a routine, and without a plan its source is a routine text (RR 4.5.1.c)")
+           ELIF NOT is_proc (a) AND (kind (a) = mk_ref | is_proc (referent (a)) | FALSE) THEN
+             # a name of a routine (PROC g := v, v a procedure variable): with the declarer the routine it refers to is meant #
+             error (u, "E-MODE-147", "the source of " + declared + " is a name of a routine, of mode " + sp (a) + ", and no routine: without a declarer, PROC "
+                    + name + becomes + " declares a routine (RR 4.4.1.b, d, f); the routine the name refers to is taken with the declarer ("
+                    + sp (referent (a)) + " " + name + becomes + ")")
+           ELIF NOT is_proc (a) THEN
+             error (u, "E-MODE-147", "the source of " + declared + " is of mode " + sp (a) + ", which is no routine mode: without a declarer, PROC " + name + becomes
+                    + " declares a routine (RR 4.4.1.b, d, f)" + (a = void_mode | "" | "; a value of mode " + sp (a) + " is declared with its declarer"))
+           ELIF k /= nk_identity_decl THEN
+             error (u, "E-MODE-147", "the source of " + declared + " is no routine text: " +
+                    (k = nk_op_decl | "an operation declared without a plan takes one (RR 4.5.1.c)" +
+                       (proc_params (a) = 1 OR proc_params (a) = 2 | "; with its plan it takes any routine of its mode (" + plan_form (a) + " " + name + " = ...)"
+                        | ", and an operator takes one operand or two, which a routine of mode " + sp (a) + " has not")
+                     | "a procedure variable declared without its declarer takes one (RR 4.4.1.f, d); with its declarer it takes any routine of its mode ("
+                       + sp (a) + " " + name + " := ...)"))
+           ELIF aux OF nodes[d] = 1 AND NOT is_pure_proc (a) THEN
+             error (u, "E-MODE-3", sp (a) + " is an unqualified routine value and never becomes PURE: PURE PROC " + name
+                    + " = ... qualifies a routine text, not another unit (Foundation 2.13.4, 6.3)")
+           FI
+      FI;
     PROC apriori_unexpected = (INT n, INT s, INT m) Yield:
       BEGIN IF parsed_whole THEN error (n, "E-MODE-119", "unexpected construct " + node_name[kind OF nodes[n]]) FI; error_mode END;
     COMMENT A denotation that its mode cannot hold has no value (RR 8.1.1.2, 8.1.2.2, 8.2.2 give the yield for the integers,

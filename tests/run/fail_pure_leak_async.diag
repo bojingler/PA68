@@ -1,0 +1,5 @@
+fail_pure_leak_async.a68:5:25: error E-MODE-3: PROC (INT) INT is an unqualified routine value and never becomes PURE: PURE PROC f = ... qualifies a routine text, not another unit (Foundation 2.13.4, 6.3)
+fail_pure_leak_async.a68:6:63: error E-CAP-1: free identifier f is an unqualified routine
+fail_pure_leak_async.a68:6:65: error E-EFF-4: call of a routine of mode PROC (INT) INT, not PURE PROC, inside ASYNC
+fail_pure_leak_async.a68:6:71: error E-CAP-1: free identifier f is an unqualified routine
+fail_pure_leak_async.a68:6:73: error E-EFF-4: call of a routine of mode PROC (INT) INT, not PURE PROC, inside ASYNC

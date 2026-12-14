@@ -1,0 +1,12 @@
+COMMENT Syntax errors around declarations without a declarer: the check of their sources (E-MODE-147) says nothing of a
+  source the parser could not read (X211) COMMENT
+BEGIN
+  PROC a = ;
+  PROC b := ;
+  PROC = 3;
+  PROC c = (INT x) INT: ;
+  PROC d := 3 +;
+  OP = 3;
+  PROC e = 3, ;
+  SKIP
+END

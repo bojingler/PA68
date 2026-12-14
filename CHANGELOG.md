@@ -7,7 +7,21 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-14
 
-- **X216**: `check-septime` through C counts the program's entry `pa_program` (X210: the runtime's `main` calls it) among
+- **X211**: a declaration without a declarer declares a routine (RR 4.4.1.b, d, f; 4.5.1.c). `PROC n = 3` declared an
+  `INT`, `PROC n := 3` (also with `HEAP`, `LOC`) was taken and ended in an IR fault on every engine, `OP X = 3` declared an
+  operator no formula found: a source of no routine mode is `E-MODE-147`, in both dialects (Algol 68 Genie and GNU Algol
+  68 refuse every such form; no program of the corpora, the MC Test Set or the generators has one), and so is a
+  procedure variable or an operation without a plan whose source is a routine but no routine text. A second name of a
+  routine (`PROC h = fs[1]`) stays PA/68's extension of the identity declaration (`spec/manifest.md` section 12): one that
+  a module on the stack hands on no longer faults in the lowering, and a packet compiled apart writes it into its
+  interface with its mode, a procedure variable `PROC v := (INT x) INT: ...` with its routine text's declarer (both were
+  holes without a mode, and every accessor failed). `PURE` qualifies a source that is itself a routine text, and nothing
+  else: it went to the next routine text the coercion pass analysed, the first one inside the source or the text of a
+  declaration further down that the source applies (a routine with an effect ran in parallel bodies, and the verdict
+  depended on the order of the declarations); `PURE PROC m = q` of an unqualified `q` is `E-MODE-3`. `PURE PROC f := ...`
+  and `LOC PURE PROC f ...` are `E-SYN-59`, and `LOC PROC f := (INT x) INT: ...` declares a variable of the unqualified
+  mode (`LOC` was read as `PURE`). The generator `a68gen.py` writes a procedure variable with a routine text.
+- **X216** `791bea0`: `check-septime` through C counts the program's entry `pa_program` (X210: the runtime's `main` calls it) among
   the program's own functions: with `--opt` the C compiler puts the whole program in place there, and the separately
   compiled form of three workloads had no function the placement grid could be seen to move (the nightly of 2026-12-13).
 

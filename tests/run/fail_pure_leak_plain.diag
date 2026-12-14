@@ -1,0 +1,1 @@
+fail_pure_leak_plain.a68:6:25: error E-MODE-3: PROC (INT) INT is an unqualified routine value and never becomes PURE: PURE PROC f = ... qualifies a routine text, not another unit (Foundation 2.13.4, 6.3)

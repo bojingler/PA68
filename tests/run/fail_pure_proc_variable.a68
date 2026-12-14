@@ -1,0 +1,12 @@
+COMMENT PURE PROC f = ... is the form of an identity declaration without a generator (Foundation 2.13, the qualified
+  declarations): a variable of a pure routine mode has the qualified mode in its declarer. PURE PROC f := ... was taken
+  and its PURE went nowhere, LOC PURE PROC f ... was E-SYN-12 (declarer expected): E-SYN-59, once for a list of
+  definitions, naming the definition (X211) COMMENT
+BEGIN
+  PURE PROC f := (INT x) INT: x + 1, g := (INT x) INT: x;
+  PURE PROC (INT) INT k := (INT x) INT: x;
+  PURE PROC f2 = (INT x) INT: x, g2 := (INT x) INT: x + 1;
+  LOC PURE PROC h := (INT x) INT: x;
+  HEAP PURE PROC h2 = (INT x) INT: x;
+  print ((whole (f (1) + g (1) + k (1), 0), newline))
+END

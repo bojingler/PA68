@@ -1,0 +1,33 @@
+COMMENT A declaration without a declarer declares a routine (RR 4.4.1.b, d, f; 4.5.1.c): a source of no routine mode is
+  E-MODE-147, and so is a procedure variable or an operation without a plan whose source is a routine but no routine
+  text, with the declarer or the plan to write where an operator can have one (one operand or two); PURE before a source
+  that is no routine text qualifies nothing, and a source of an unqualified routine mode is E-MODE-3. In a program, in a
+  module, in the body of a DPAR FOR and in a pure routine text. Each was taken: PROC n := 3 ended in an IR fault on
+  every engine, PROC n = 3 declared an integer, OP NUMBER = 3 an operator no formula found (X211) COMMENT
+BEGIN
+  PROC n = 3;
+  PROC v := 3;
+  PURE PROC q = 1.0;
+  HEAP PROC hv := "text";
+  LOC PROC lv := TRUE;
+  OP NUMBER = 3;
+  PROC p = (INT x) INT: x + 1;
+  PROC g := p;
+  OP PLUSONE = p;
+  PURE PROC pp = (INT x) INT: x;
+  OP TIMESONE = pp;
+  PROC (INT) INT pv := p;
+  PROC alias = pv;
+  PURE PROC claimed = p;
+  PROC p0 = INT: 1;
+  OP NULLARY = p0;
+  PROC p3 = (INT a, b, c) INT: a + b + c;
+  OP TERNARY = p3;
+  PROC p2 = (INT a, b) INT: a + b;
+  OP BINARY = p2;
+  PROC nothing = print ("x");
+  MODULE Inner = DEF PROC m = 4; SKIP FED;
+  [] INT r = DPAR FOR i TO 2 DO PROC k := i; k OD;
+  PURE PROC pt = INT: (PROC j := 4; j);
+  SKIP
+END

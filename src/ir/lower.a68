@@ -222,7 +222,21 @@ DEF
       FI
     OD;
     [1 : nm + 1] BOOL mode_asked; FOR m TO nm + 1 DO mode_asked[m] := FALSE OD;   # (behind an error of the front end the modes may lead round) #
-    PROC plain_handed = (INT d) INT: (decl_module[d] = 0 | mode OF decls[d] | stack_mode (decl_module[d]));
+    COMMENT (X211) the mode of declaration d.  The identification gives a declaration without a declarer the mode of its
+      routine text, and 0 to an identity declaration whose source is another unit of a routine mode (a second name of a
+      routine: PROC q = p, PA/68's extension, spec/manifest.md section 12): the mode the coercion pass gave the source
+      is the declaration's then.  A module on the stack handed such a declaration on with no mode (an IR fault on every
+      engine: a second name that a module of a range publicizes, applied in an access clause or in the text of a module
+      whose head accesses it).  The other readers of a declaration's mode here do not meet a second name: a procedure
+      variable and an operation without a declarer take a routine text (E-MODE-147), a call in place is of a hole,
+      which an abbreviated declaration cannot have (E-FFI-1), and a body's capture reads the mode for a variable or a
+      row it lends only COMMENT
+    PROC decl_mode_of = (INT d) INT:
+      IF mode OF decls[d] /= 0 THEN mode OF decls[d]
+      ELSE INT dn = node OF decls[d];
+           (dn > 0 | (kind OF nodes[dn] = nk_identity_decl | mode_of_unit[first OF nodes[dn]] | 0) | 0)
+      FI;
+    PROC plain_handed = (INT d) INT: (decl_module[d] = 0 | decl_mode_of (d) | stack_mode (decl_module[d]));
     COMMENT (X202) a declaration that a jump of its module's prelude may pass over (early_decl 2) is handed on with the
       mark of its elaboration: a structure of the mark and the value (intern_marked of the modes module), which no value
       of the declaration's mode can be taken for.  (The review's F2 and F3: a union with VOID could be, where the mode

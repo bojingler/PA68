@@ -1,0 +1,9 @@
+COMMENT A legal PURE second name of a routine declared later, whose source holds a bound with an impure routine text
+  (X211, the review's F1) COMMENT
+BEGIN
+  INT cnt := 0;
+  PURE PROC h = (INT x) INT: x * 2;
+  PROC run = VOID: (PURE PROC f = g; print ((whole (f (3), 0), newline)));
+  PROC g = (LOC [1 : ((INT z) INT: (cnt +:= 1; z)) (3)] INT; h);
+  run; print ((whole (cnt, 0), newline))
+END

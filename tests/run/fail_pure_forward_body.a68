@@ -1,0 +1,6 @@
+COMMENT The same, applied in the body of a DPAR FOR (X211, the review's F2) COMMENT
+BEGIN
+  PROC use = INT: ([] INT r = DPAR FOR i TO 3 DO f (i) OD; r[3]);
+  PURE PROC f = ((INT x) INT: x + 1);
+  print ((whole (use, 0), newline))
+END

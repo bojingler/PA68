@@ -1,0 +1,19 @@
+COMMENT (X211, the review's F4) declarations without a declarer in a packet compiled apart: second names of routines whose
+  sources are no carried text (an element of a row, the yield of a call, a choice; a cast in second_names_cast) and the Report's procedure
+  variables, with and without a generator.  The interface wrote them as holes without a mode, and every accessor failed:
+  it writes the second names with their modes and the variables with the declarers of their routine texts COMMENT
+MODULE Names =
+DEF PROC square = (INT x) INT: x * x;
+    PUB [] PROC (INT) INT steps = ((INT x) INT: x + 1, (INT x) INT: x + 10);
+    PUB PROC first_step = steps[1];
+    PROC chooser = (INT k) PROC (INT) INT: (k > 0 | square | steps[2]);
+    PUB PROC chosen = chooser (1);
+    BOOL early = TRUE;
+    PUB PROC either = (early | square | steps[2]);
+    PURE PROC twice = (INT x) INT: 2 * x;
+    PUB PURE PROC also_twice = (early | twice | twice);
+    PUB PROC counter := (INT x) INT: x + 100;
+    PUB LOC PROC local_counter := (INT x) INT: x + 200;
+    PUB HEAP PROC heap_counter := (INT x) INT: x + 300;
+    SKIP
+FED

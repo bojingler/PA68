@@ -1,0 +1,11 @@
+COMMENT (X211, the review's F4) a second name of a routine whose source is a cast, in a packet compiled apart: written into
+  the interface with its mode, as the declaration with its declarer is.  The program that accesses it is not named
+  main.a68: interface-check compares the optimiser's account of a program compiled whole and against the interfaces,
+  and a cast of a routine is no text an interface carries, so the whole compilation puts the routine in place where the
+  accessor of the interface calls it (with a declarer too, before X211: a roadmap line) COMMENT
+MODULE Casts =
+DEF PROC square = (INT x) INT: x * x;
+    PUB PROC cast = PROC (INT) INT (square);
+    PUB PROC (INT) INT cast_declared = PROC (INT) INT (square);
+    SKIP
+FED

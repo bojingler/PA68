@@ -1,0 +1,9 @@
+COMMENT A procedure variable declared LOC without its declarer is of the unqualified mode of its routine text: the body
+  of a DPAR FOR cannot call what it refers to. The generator LOC was read as the mark PURE, the variable was of a PURE
+  PROC mode, and the bodies called a routine with an effect side by side (X211) COMMENT
+BEGIN
+  INT calls := 0;
+  LOC PROC counted := (INT x) INT: (calls +:= 1; x);
+  [] INT r = DPAR FOR i TO 4 DO counted (i) OD;
+  print ((whole (r[4], 0), whole (calls, 2), newline))
+END

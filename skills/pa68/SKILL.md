@@ -331,6 +331,9 @@ Each of these has its example, with what PA/68 says, in `reference/traps.md`.
 - A variable and a generator take an actual declarer with bounds (`[1 : n] INT a`; `[] INT c;` is `E-MODE-136`); an
   identity, a parameter, a yield, a cast and a union's constituent a formal one without (`[1 : 3] INT x = ...` is
   `E-MODE-137`).
+- `PROC f = ...`, `PROC f := ...` and an operation without a plan declare a routine: `PROC n = 3` is `E-MODE-147`
+  (write `INT n = 3`). The identity form takes any routine (`PROC h = table[2]`); a procedure variable and an operation
+  take a routine text, or their declarer (`PROC (INT) INT g := p`). `PURE PROC f := ...` is `E-SYN-59`.
 - The name of an element or a part of a flexible row (a `FLEX` row, a `STRING` variable) is transient
   (`E-MODE-145`): use it where it stands, never `REF INT r = a[i]`, `a[i] +:= 1`, `read (a[i])` or `p (a[i])` for
   a `REF` parameter. An element of a fixed row is an ordinary name.

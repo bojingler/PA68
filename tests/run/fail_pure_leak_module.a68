@@ -1,0 +1,15 @@
+COMMENT In a module of a range: the PURE second name in a routine of the prelude, the routine behind it (X211, the
+  review's F1) COMMENT
+BEGIN
+  MODULE Counting = DEF
+    PUB INT counter := 0;
+    PUB PROC run = INT:
+      BEGIN PURE PROC f = g;
+            [] INT r = DPAR FOR i TO 20000 DO f (i) OD;
+            INT s := 0; FOR i TO UPB r DO s +:= r[i] OD;
+            s
+      END;
+    PROC g = ((INT x) INT: (counter +:= 1; x))
+  FED;
+  ACCESS Counting (print ((whole (run, 0), " ", whole (counter, 0), newline)))
+END

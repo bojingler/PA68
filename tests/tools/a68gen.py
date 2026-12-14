@@ -384,7 +384,11 @@ class Gen:
             name = self.fresh("pv")
             fs = self.visible(lambda dd: dd.extra is not None and dd.extra[0] == [INT] and dd.extra[1] == INT)
             if fs:
-                self.emit("PROC (INT) INT %s := %s;" % (name, self.pick(fs).name))
+                f = self.pick(fs).name
+                # (X211) on the same line a procedure variable without its declarer, whose source is a routine text (RR
+                #  4.4.1.f), assigned to the one before it: the values stay, no further draw is taken, and the number of
+                #  lines (on which later choices depend) is that of before
+                self.emit("PROC (INT) INT %s := %s; PROC %st := (INT a) INT: %s (a); %s := %st;" % (name, f, name, f, name, name))
                 self.declare(Decl(name, "PROC", True, ([INT], INT)))
             else: self.declaration()
         elif k == 13:
