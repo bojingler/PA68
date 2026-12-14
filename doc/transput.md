@@ -429,6 +429,8 @@ routine that holds one is left by a jump, and an event routine leaves the file i
 picture. `tests/tools/putcost-check.py` (in `make check-lib`) bounds the time of such programs and what they
 leave behind when compiled through C.
 
+A line of five items printed makes seven calls of the system layer, and each takes the layer's lock.
+
 ### What a value read costs
 
 The Report reads a number character by character into a string and converts the string (RR 10.3.3.2.a: `read dig`,

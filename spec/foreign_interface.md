@@ -484,10 +484,10 @@ as inside a call that may wait: a collection that another worker needs does not 
 constituents of a parallel clause go on. A jump that leaves a constituent which waits for input is done when the
 input has come or has ended.
 
-Not yet: the runtime's other waits are as an unmarked call still. While a program reads a descriptor other than
-the standard input (a file that is a pipe), while a session waits for its next input, and on the reference engine
-at every read, a collection that another worker needs waits with the read, and so do the other constituents of
-a parallel clause. While a jump waits for the functions it leaves, the
+Not yet: the runtime's other waits are as an unmarked call still. While a session waits for its next input, and on
+the reference engine at every read, a collection that another worker needs waits with the read, and so do the other
+constituents of a parallel clause (on the compiled engines a read of any descriptor that would wait is such a wait
+since X151). While a jump waits for the functions it leaves, the
 constituents that it does not leave do not run. And a jump waits also where nothing of what it leaves was lent.
 
 **Output and C functions.** What a program has written through its own transput comes before what a C function writes

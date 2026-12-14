@@ -784,6 +784,10 @@ row of two elements with itself, ends 40000 levels deep natively and 45000 throu
 64 MiB, which holds that with the frames of a short row and not with a frame as large as the loop's on the
 way.
 
+A `DPAR FOR` over one element costs about 250 ns. A routine that the inliner does not know at the call (a routine
+variable, a pure text with a frozen environment, a text longer than the inliner copies: `doc/ir.md`, "Optimiser") is
+called for every element of a map and every pair of a reduction.
+
 ## `KERNELS` (`rt/lib/kernels.a68`): searching, counting and listing over a range of indices
 
 The routines that work on long rows are few kernels in many clothes. A kernel knows nothing of the row or its

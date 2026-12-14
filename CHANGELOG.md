@@ -7,6 +7,11 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-14
 
+- **R3**: the roadmap's rewrite towards Beta 1: its "Next" has the Beta 1 gate, each condition of the stage table with
+  what it still needs; every open item begins with the release it belongs to; cost notes and measurements went to
+  `doc/` (17 texts), stale lines went (every item was read against the code on main). Two rows of
+  `spec/conformance.md` (`VEC`'s devices, imported interfaces) and a paragraph of `spec/foreign_interface.md` section
+  12 (reads of a pipe) said what was no longer so.
 - **X217**: the number of the work behind 0.5.0 is `0.6.0-dev` (`pa68_version`), by the roadmap's rule on version
   numbers: the releases since 0.3.0 had left the released number standing, so a build of main said `0.5.0`.
 - **X211**: a declaration without a declarer declares a routine (RR 4.4.1.b, d, f; 4.5.1.c). `PROC n = 3` declared an

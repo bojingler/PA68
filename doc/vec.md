@@ -661,6 +661,8 @@ the tests' bodies); a run pays the build of a text once a device: on the RTX 409
 `CUDA_CACHE_PATH` a round, which NVIDIA's OpenCL reads too).
 
 
+A body with an instruction that `OPENCLC` has no form for has no text (none of the tests has such a body).
+
 ## The OpenCL backend
 
 `opencl` attaches OpenCL's devices (`rt/c/pa68vec_opencl.c`, release 0.5.0). The backend loads `libOpenCL.so.1` (the ICD
@@ -1139,6 +1141,9 @@ and the host (X177f), the elements each side did and the helpers called and come
 a vector generator the blocks and bytes it made in each domain, and what its table says of it (X177a: its consumers with
 their positions, host writes and reads, escapes). `PA68_GC=verbose` reports each domain of the collector
 (`doc/native.md`).
+
+A writer that blocks inside the scheduler's lock (a log on a pipe nobody reads) holds the verbose report at the
+program's end, which waits for that lock, as it did before X196.
 
 ## The switches, in short
 

@@ -51,6 +51,16 @@ A one-worker inline elaboration is a conforming schedule for every deterministic
 (Foundation §5.5, §5.13), so neutralizing the extensions does not change the meaning of the
 compiler, and the stage-1/stage-2 fixpoint is at the same time a determinism test.
 
+What the tools of the bootstrap stage pay where a text grows. A native compilation of a program of one line holds
+0.52 GB (`tests/tools/toolcost-check.py` bounds it), most of it the program and the passes' results handed on as
+values, which the bootstrap compiler copies, and the prelude compiled again in every compilation (a prelude kept in
+compiled form would be a design of its own). Bounded by no check: a chain of structure modes, each holding a name of
+the next, costs a native compilation about 12 MB a mode (2.5 GB for 200, 12 GB for 1000); the mode pass holds about
+4 MB a level of a mode nested deep (a name of a name of ... an integer 200 deep: 0.96 GB for `pa68modes`); the
+identification compares every two operators of one symbol in a range (`E-ID-7`), so one operator declared for 12 000
+operand modes takes the front end 3.5 s, for 3 000 0.4 s; and the interpreting session runs past 24 GiB on an input
+with a display of 30 000 elements.
+
 ## Bootstrap-safe dialect (BS)
 
 Everything that ga68 compiles (the compiler, the neutralizer, the runtime core) stays within:

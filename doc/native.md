@@ -288,6 +288,10 @@ time, a new string each; a tenth into the symbols of the program, copied whole f
 The texts are the same, byte for byte. `tests/tools/needs-check.py --ratio 1.5` bounds what the compiler holds for
 the native text of a program of one line by what it holds for the C text (1.4 times; it was 2.4).
 
+What writing the text still costs: the comment behind every instruction of the native text is put together from strings
+with the unit's path, up to 7 % of a compilation, and the emitter's `line` takes about 150 instructions for every
+character it copies.
+
 ### Frames by name (M3b)
 
 **In short.** A frame that is no activation (the program's, a static module's) is taken by its symbol; only
@@ -773,6 +777,14 @@ What a program can tell of all this: nothing inside the language.
   constituents, structures with padding, long reals of which ten bytes of sixteen are written, the alternatives of a
   choice).
 
+What is left of a prologue's work. A row declared in a routine gets its zero pattern by a call of `pa_init_d` at every
+entry of the routine, reached or not, where a store for each dimension in place would do; `ROWS`'s operators pay it
+under `--opt` (`tests/tools/readycost-check.py`). Two forms were proposed and not built: a branch on the stack's depth
+for frames of four kilobytes and more, and aligned entries of routines (a prologue's length moves the code behind it).
+And a short loop takes 4 to 9 % more where the program's static frame lands on the same low twelve bits as the
+elements of the rows it walks at the far end of the data stack (the frame moved by 32 bytes is as fast as before, by
+4096 bytes as slow: `build/validation/x89/review/`): a cost of placement, which no code of the emitter makes.
+
 ### A frame larger than the margin (X203)
 
 **In short.** Where the native code lowers the stack pointer by more than 64 KiB at once (a routine's frame, a
@@ -804,6 +816,10 @@ build, seven rounds with the builds in turn, the median; `plan/scratch/x203/cost
 clears whole, the declaration's slot. Where the value is written (3.9 microseconds a call at one worker) the
 difference is +0.6 % and +2.3 %, within the spread of the runs.
 
+A structure is copied a word a line of native text: a program of ten lines that hands a structure of 2 MiB on is 2.2
+million lines of native text, for which the stage-0 compiler takes 5 GB, and 10 GB and more than 256 MiB of its stack
+where a unit of a `DPAR` takes the structure (the shapes of `tests/limits/recursion_frame_*.a68`).
+
 ### The stacks a program asks for (X210)
 
 `PR main stack SIZE PR` and `PR task stack SIZE PR` (D117; `doc/options.md`) say the stacks the code of a packet needs at
@@ -823,6 +839,11 @@ run takes the old path (`pa_x_user_task` yields 0). Re-executing with a raised `
 the limit is no exact size and is inherited by children, and the interactive engine cannot exec in a session. A tool
 (`ownstack.o` defines `pa_stacks_hosted`) reads neither variable for itself: they are the stacks of the program it
 runs, which `pa68i` hands its runtime (`pa_x_jit_stacks`) and `pa68run` turns into a depth of calls.
+
+Not done: the reference interpreter counts the calls of a `PAR` constituent along the chain of calls also where a task
+stack is asked for; its thread for a started blocking C call keeps 256 MiB whatever the program asks
+(`STARTED_STACK` in `rt/c/pa68ffi.c`); and a stage-1 `pa68i` may have made workers for its own compilation before a
+program asks for its task stack.
 
 ### Where a stack ends in a task (X203b)
 
@@ -870,6 +891,11 @@ calls 0.987 to 0.999, the allocations 1.004 to 1.012 where X203b without the pro
 where a routine's poll stands) cost fib(38) 3.5 % (117.0 ms for 111.8 without it, 115.0 on main) and is not built:
 there the end of a stack can come inside a helper of the runtime, and the program ends (none of the review's shapes
 did through C, ten runs of each).
+
+The library's offers go past those 16 KiB: the layer's host part runs the tree kernels on the caller's stack
+(`pa_vec_tree_real` and its kin with 44 KiB of frame, `pa_vec_tree_int` with 36 KiB). Of 1023 offers measured, 27
+reached 48 KiB and more below `pa_x_vec_offer` and 25 more 16 KiB: a task whose stack ends there ends the program
+instead of failing alone.
 
 ### The pool's walks over a chain of task records (X206)
 
@@ -1126,6 +1152,9 @@ share where their ranges exclude each other and nothing reaches the slot of an e
 frozen environments, the later inputs of a session). A value that lives in a register (X8) still has a place, shared
 like any other. The roadmap has both.
 
+Two more kinds of place are not shared: a text put in place at several calls has places of its own at each, and the
+slots of a routine put in place stay in the frame of the routine it is put into.
+
 ### The scope of a united value (X112)
 
 **In short.** Where every constituent of a union that carries a scope is a name (and the union has at most 30
@@ -1328,6 +1357,10 @@ before). `tests/native/ds_test.c` tries the two ends against a model (`make chec
 `tests/gc/far_rows.a68` has the shapes of programs: ranges that come and go, a recursion, a jump out of routines
 that hold rows, the bodies of parallel loops, constituents that take turns, and the local rows that must stay
 where a collection reads them.
+
+Under `PA68_GC=stress` a thread that parks beside a worker collecting at every allocation can wait in `park_end` for
+that worker's whole loop: the mutex goes back to the collector before the woken thread, and nothing makes the order
+fair (`rt/c/pa68par.c`). Only the stress mode meets it.
 
 ### Where the heap's memory comes from (X97)
 
@@ -2108,6 +2141,11 @@ and the inliner's budget, depth and growth bound.
   memory-checker wrapper for whole harness runs). Next: the same fusion for slices of row values, register homes for
   scalars, the collector's thresholds.
 
+Zeroing a register by `xor` instead of a move of 0 makes the native text 0.8 to 1.5 % smaller and nothing faster on
+this machine (Zen 5; `build/validation/xorz/`). It is to be folded into a change that touches those handlers anyway,
+with a check that no zeroing `xor` stands between a writer of the flags and their reader (the `movl $0, %ecx` before
+a `cmovl` in the row words).
+
 ### The processor level of a build (X170b, D105)
 
 **In short.** A build is made for one level (`PA68_MARCH`: x86-64-v4 by default and for the packages, x86-64-v3 or the
@@ -2468,6 +2506,9 @@ workers.
 - the scalar arithmetic of the rest of the code in VEX forms, and `REAL` values in registers, the real check by masks,
   wider stores (X171b to X171e, each when its table pays).
 
+`map_classes` counts the integral constants of a loop's subscripts against the writer's eleven vector values, so a map
+with many of them is missed.
+
 ### REAL homes (X171c)
 
 **In short.** With `--opt`, a `REAL` variable no other routine reaches lives in a vector register where its uses
@@ -2524,6 +2565,8 @@ over a row) 1.01 to 0.87, `mandel` 0.37 to 0.31, `newton` (twelve steps of a squ
 x86-64-v4 and x86-64-v3 alike (`build/validation/x171/time_final`). The shapes of the rule (a rare branch, an inner loop
 of no turns, parameters in a rare branch) and the programs without homes are within the spread of placement; without
 `--opt` the variables are names and only parameters and identities may have homes.
+
+Integral values, and values that another routine reaches, get no home: they stay in memory.
 
 ### `ENTIER` and `ROUND` in place, and a routine's cold part (X187)
 
