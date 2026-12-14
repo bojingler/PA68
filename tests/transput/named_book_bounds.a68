@@ -1,0 +1,59 @@
+COMMENT named_book_bounds - (X214b; D111 with D119, the review's r02) a named book keeps the bounds establish gave it
+  when it is opened again in the same run (RR 10.3.1.4.cc, dd): (a) a line written past its room under a format is
+  read as far as its room after the book is closed and opened again; (b) a book established, closed, opened and
+  written past the room of its line goes on to the next line; (c) five books, each with bounds of its own; (d) the
+  lines of a page: a book opened again and written past its last line goes on to the next page; (e) the pages of the
+  book: written past its last page, it meets the physical end COMMENT
+BEGIN
+  STRING tmp = getenv ("TMPDIR"); STRING dir = (tmp = "" | "/tmp" | tmp);
+  # (a) #
+  BEGIN
+    STRING name = dir + "/pa68-bounds-a.txt";
+    FILE f; INT e = establish (f, name, stand_back_channel, 1, 3, 4);
+    putf (f, ($ 6d $, 123456)); reset (f); STRING s; get (f, s);
+    put (f, "z"); close (f);
+    INT g = open (f, name, stand_back_channel); reset (f);
+    STRING s1, s2; get (f, (s1, new_line, s2)); close (f);
+    print (("(a) ", s1, "|", s2, new_line))
+  END;
+  # (b) #
+  BEGIN
+    STRING name = dir + "/pa68-bounds-b.txt";
+    FILE f; INT e = establish (f, name, stand_back_channel, 1, 2, 4); put (f, "ab"); close (f);
+    INT g = open (f, name, stand_back_channel); put (f, "abcdef"); close (f);
+    INT h = open (f, name, stand_back_channel); STRING s1, s2; get (f, (s1, new_line, s2)); close (f);
+    print (("(b) ", s1, "|", s2, new_line))
+  END;
+  # (c) #
+  BEGIN
+    [1 : 5] STRING names; FOR k TO 5 DO names[k] := dir + "/pa68-bounds-c" + whole (k, 0) + ".txt" OD;
+    FOR k TO 5 DO FILE f; INT e = establish (f, names[k], stand_back_channel, 1, 4, k + 1); close (f) OD;
+    print ("(c)");
+    FOR k TO 5 DO
+      FILE f; INT g = open (f, names[k], stand_back_channel); put (f, "abcdefgh"); close (f);
+      INT h = open (f, names[k], stand_back_channel); STRING s; get (f, s); close (f);
+      print ((" ", s))
+    OD;
+    print (new_line)
+  END;
+  # (d) #
+  BEGIN
+    STRING name = dir + "/pa68-bounds-d.txt";
+    FILE f; INT e = establish (f, name, stand_back_channel, 2, 2, 3); close (f);
+    INT g = open (f, name, stand_back_channel); put (f, "abcdefghij");
+    print (("(d) ", whole (page_number (f), 0), ".", whole (line_number (f), 0), new_line));
+    close (f)
+  END;
+  # (e) #
+  BEGIN
+    STRING name = dir + "/pa68-bounds-e.txt";
+    FILE f; INT e = establish (f, name, stand_back_channel, 1, 1, 2); close (f);
+    INT g = open (f, name, stand_back_channel);
+    on_physical_file_end (f, (REF FILE h) BOOL: GOTO e_end);
+    put (f, "abcd");
+    print (("(e) no end", new_line));
+  e_end:
+    print (("(e) the physical end at page ", whole (page_number (f), 0), new_line));
+    scratch (f)
+  END
+END

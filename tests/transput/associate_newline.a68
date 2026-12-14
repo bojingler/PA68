@@ -1,0 +1,10 @@
+COMMENT associate_newline - (X214b; the review's z01) newline on associated rows: the rows are not compressible and
+  the logical end of their book stands behind its last page (RR 10.3.1.4.e, spread 076), so newline never meets the
+  line of the logical end and spaces nothing (RR 10.3.1.6.c, spread 079): what the rows held behind the characters
+  written stays COMMENT
+BEGIN
+  [1 : 2] [1 : 4] CHAR page; FILE f; associate (f, page);
+  FOR i TO 2 DO FOR j TO 4 DO page[i][j] := "." OD OD;
+  put (f, ("ab", new_line, "cd"));
+  print ((page[1], "|", page[2], " ", compressible (f), new_line))
+END

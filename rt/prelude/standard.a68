@@ -1009,6 +1009,28 @@ DEF
           maxl OF pa68_files[h] := (l > 0 | l | max_int);
           maxc OF pa68_files[h] := (c > 0 | c | max_int)
     END;
+  COMMENT (X214b; D111 with D119, the review's r02) The bounds establish gave a named book, kept by its identification as
+    it is written: a named book opened again in the same run is given them again where open links a file with it, as
+    establish gives them (RR 10.3.1.4.cc, dd: the book keeps its bounds; it lies in the chain of backfiles between).  The
+    host file keeps the text and not the bounds, so a book established in another run is opened without them COMMENT
+  MODE Pa68Bounds = STRUCT (STRING idf, INT p, INT l, INT c);
+  REF [] Pa68Bounds pa68_book_bounds := HEAP [1 : 4] Pa68Bounds; INT pa68_nbounds := 0;
+  PROC pa68_keep_bounds = (STRING idf, INT p, INT l, INT c) VOID:
+    BEGIN INT k := 0;
+          FOR i TO pa68_nbounds WHILE k = 0 DO (idf OF pa68_book_bounds[i] = idf | k := i) OD;
+          IF k = 0 THEN
+            IF pa68_nbounds = UPB pa68_book_bounds THEN
+              REF [] Pa68Bounds more = HEAP [1 : 2 * pa68_nbounds] Pa68Bounds;
+              FOR i TO pa68_nbounds DO more[i] := pa68_book_bounds[i] OD; pa68_book_bounds := more
+            FI;
+            k := pa68_nbounds +:= 1
+          FI;
+          pa68_book_bounds[k] := (idf, p, l, c)
+    END;
+  PROC pa68_bounds_again = (INT h, STRING idf) VOID:
+    FOR i TO pa68_nbounds DO
+      IF idf OF pa68_book_bounds[i] = idf THEN pa68_bound_book (h, p OF pa68_book_bounds[i], l OF pa68_book_bounds[i], c OF pa68_book_bounds[i]) FI
+    OD;
   # (X214) a book that establish made is in write mood (RR 10.3.1.4.b, spread 075: its state); create establishes #
   PROC pa68_established = (INT h) VOID: (read_mood OF pa68_files[h] := FALSE; write_mood OF pa68_files[h] := TRUE);
   PROC pa68_establish_book = (REF FILE f, STRING idf, INT p, INT l, INT c) INT:
@@ -1016,7 +1038,7 @@ DEF
           IF fd < 0 THEN pa68_errno
           ELSE VOID (pa68_fclose (fd));
                INT h = pa68_new_file (3, idf, pa68_memory, -1, NIL, TRUE, TRUE, TRUE);
-               pa68_bound_book (h, p, l, c); pa68_established (h);
+               pa68_bound_book (h, p, l, c); pa68_keep_bounds (idf, p, l, c); pa68_established (h);
                pa68_link (f, h); 0
           FI
     END;
@@ -1071,6 +1093,7 @@ DEF
          ELSE INT size = pa68_fsize (fd); STRING text = (size > 0 | pa68_fgets (fd, size) | pa68_text_to_end (fd));
               VOID (pa68_fclose (fd));
               INT h = pa68_new_file (3, idf, pa68_memory, -1, NIL, TRUE, TRUE, TRUE);
+              pa68_bounds_again (h, idf);   # (X214b) the bounds establish gave the book in this run #
               pa68_take_text (pa68_files[h], text); pa68_link (f, h); 0
          FI
     FI;

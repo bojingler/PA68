@@ -82,7 +82,9 @@ is one page, a name of a row one page of one line. The file reads and writes the
 what is put stands in the row at once, what the program assigns to the row is what the file reads
 next, and what is not written over stays. The logical end stands behind the last page from the
 start (RR: `(UPB sss + 1, 1, 1)`), so the whole text can be read at once, `space`, `newline` and
-`newpage` move on and write nothing, and `set` takes any position of the book. The file can be
+`newpage` move on and write nothing, and `set` takes any position of the book. (The Report's `newline` spaces to the
+end of the line only on the line of the logical end of a book that is not compressible, RR 10.3.1.6.c, spread 079:
+there is no such line in associated rows; `tests/transput/associate_newline.a68`, the review's z01.) The file can be
 reset and set, read and written, not transput in binary, and is not compressible. What does not
 fit is an event: beyond a line the line end event (default: the next line), beyond the last line
 of a page the page end event (default: the next page), beyond the last page the physical file
@@ -140,8 +142,11 @@ Report's book bounds give it no line, RR 10.3.1.5.e), so a character written the
 is asked for by itself and meets the physical end. Writing never extends the book (put char writes into the text,
 RR 10.3.3.1.b). A size not above 0 is no bound, for the pages as for the lines and the characters: an
 extension of PA/68's (the Report's book of no pages has no position at all). `create` has no bound (the channels'
-largest position is unbounded), nor have `open` and `associate` with a string; a named book opened again after its
-`close` has none either (the file keeps the text, not the sizes). Until X150 the pages were not kept, and a named
+largest position is unbounded), nor have `open` and `associate` with a string. A named book opened again in the same
+run has the bounds `establish` gave it (X214b: the prelude keeps them by the book's identification and gives them again
+where `open` links a file with the book, RR 10.3.1.4.cc, dd); one established in another run has none, since the host
+file keeps the text and not the sizes: a difference from the Report's book, which keeps its bounds
+(`tests/transput/named_book_bounds.a68`). Until X150 the pages were not kept, and a named
 book's lines were not bounded either (`tests/transput/establish_pages.a68`, `fail_pages_*.a68`).
 
 A string is read up to the terminator the file has at each character (RR 10.3.3.2.a: `term of f` is asked at

@@ -1,0 +1,37 @@
+== pa68-bounds-a.txt
+123456
+z
+(the last line has no end)
+== pa68-bounds-b.txt
+abcd
+ef
+(the last line has no end)
+== pa68-bounds-c1.txt
+ab
+cd
+ef
+gh
+(the last line has no end)
+== pa68-bounds-c2.txt
+abc
+def
+gh
+(the last line has no end)
+== pa68-bounds-c3.txt
+abcd
+efgh
+(the last line has no end)
+== pa68-bounds-c4.txt
+abcde
+fgh
+(the last line has no end)
+== pa68-bounds-c5.txt
+abcdef
+gh
+(the last line has no end)
+== pa68-bounds-d.txt
+abc
+def
+ghi
+j
+(the last line has no end)

@@ -7,6 +7,11 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-14
 
+- **X214b**: a named book keeps the bounds `establish` gave it when it is opened again in the same run (D111 with D119,
+  the review's r02): the prelude keeps them by the book's identification and gives them again where `open` links a file
+  with the book. A book established in another run is opened without them (the host file keeps the text only), a
+  documented difference. `newline` on associated rows spaces nothing, as the Report has it (their logical end stands
+  behind the last page); a test pins it (the review's z01).
 - **X214**: the transput's differences from the Report's routines are repaired (decision D119). A picture a flush takes
   ahead is staticized when the next value takes it, not at the end of the call that took it; the own insertion of a
   choice picture is staticized behind the chosen literal, that of a format pattern's picture with the picture that
