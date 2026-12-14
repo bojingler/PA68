@@ -1,0 +1,8 @@
+COMMENT term_in_routine - (the review of X214) a string read stops at the terminator the file has at each character
+  (RR 10.3.3.2.a): a line-end routine that makes another terminator and goes on to the next line, where the string goes
+  on and stops at the new terminator (until the review the terminator was taken once a string) COMMENT
+BEGIN
+  STRING t := "ab" + REPR 10 + "c;d" + REPR 10; FILE f; associate (f, t);
+  on_line_end (f, (REF FILE g) BOOL: (make_term (g, ";"); new_line (g); TRUE));
+  STRING s; get (f, s); print (("[", s, "]", new_line))
+END

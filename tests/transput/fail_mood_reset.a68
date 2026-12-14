@@ -1,0 +1,10 @@
+COMMENT fail_mood_reset - reset gives a file the moods open gives it (RR 10.3.1.6.j, spread 080): none where it can be
+  read and written; a layout routine behind it is undefined (RR 10.3.1.6.ee): F-transput.  Until X214 the file was
+  taken as written COMMENT
+BEGIN
+  FILE f; create (f, stand_back_channel);
+  put (f, "one"); reset (f);
+  print (("reset", new_line));
+  space (f);
+  print (("not reached", new_line))
+END

@@ -1,0 +1,11 @@
+COMMENT fail_set_start - set to a number below 1 is undefined (RR 10.3.1.6.i, spread 080: below the book bounds):
+  F-transput.  Until X214 the routine for the logical end was called for it, and this one went on COMMENT
+BEGIN
+  STRING text := "abc";
+  FILE f; associate (f, text);
+  CHAR k; get (f, k);
+  on_logical_file_end (f, (REF FILE g) BOOL: (print (("the logical end", new_line)); TRUE));
+  print (("read ", k, new_line));
+  set (f, 1, 0, 1);
+  print (("not reached", new_line))
+END

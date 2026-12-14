@@ -1,0 +1,19 @@
+COMMENT line_room - (X214) a line of a book in memory that was written beyond its room (under a format a character is
+  written where the line has ended and the line-end routine has not mended it: the Report's put char is undefined
+  there) is read as far as its room, and a place behind its room is no good place for a writer either: the Report's
+  line ended asks the book bounds (RR 10.3.1.5.f, spread 077).  Until X214 the characters behind the room were read,
+  and a character was written behind the room without the event COMMENT
+BEGIN
+  STRING tmp = getenv ("TMPDIR"); STRING dir = (tmp = "" | "/tmp" | tmp);
+  FILE f; VOID (establish (f, dir + "/pa68-room.txt", stand_back_channel, 0, 0, 4));
+  putf (f, ($ "abcdef" $));
+  reset (f);
+  STRING s; get (f, s);
+  print (("read ", s, new_line));
+  set (f, 1, 1, 5);
+  put (f, "Z");
+  reset (f);
+  STRING t; get (f, (s, new_line, t));
+  print (("then ", s, " ", t, new_line));
+  close (f)
+END

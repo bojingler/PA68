@@ -136,7 +136,11 @@ BOUNDS = {
     "session-native-3":    (  2305.68,   9187.23),   # the compiled session, three inputs: 719360 to 719387 page faults (0.00 %), 2771552 to 2780672 KB (0.33 %)
     "core":                (   348.40,   1447.02),   # the compiler on the runtime core: 147730 to 147740 page faults (0.01 %), 590068 to 592184 KB (0.36 %)
     "lex":                 (    82.87,    345.55),   # the lexer on the standard prelude: 25240 to 25247 page faults (0.03 %), 97312 to 98360 KB (1.07 %)
-    "skel":                (    53.16,    231.53),   # the skeleton on the standard prelude: 16188 to 16196 page faults (0.05 %), 63540 to 64616 KB (1.67 %)
+    "skel":                (    60.93,    260.96),   # the skeleton on the standard prelude: 20386 to 20395 page faults (0.04 %), 79924 to 80960 KB (1.28 %)
+    # (X214) the prelude of X214 has more tokens than the lexer's row holds after its eighth doubling (2 n + 256: 65280),
+    # and the skeleton tool copies that row whole where the bootstrap compiler yields it: the ninth doubling is a step of
+    # a quarter in its page faults (16 658 on the prelude of X213, 20 183 on that of X214, the same with the tool of
+    # the build before); the lexer and the parser on the same text stay within their bounds
     "parse":               (   140.42,    591.29),   # the parser on the standard prelude: 42768 to 42776 page faults (0.02 %), 168988 to 171084 KB (1.23 %)
     "neutralize":          (    42.88,    220.24),   # the neutralizer on the largest module: 3246 to 3254 page faults (0.25 %), 12296 to 12336 KB (0.32 %)
     "restyle":             (    43.92,    215.79),   # the restyle tool's check of the largest module: 3396 to 3404 page faults (0.24 %), 12292 to 12348 KB (0.45 %)

@@ -1,0 +1,10 @@
+COMMENT fail_mood_associate - a file associated with a string can be read and written, and associate gives it no mood
+  (RR 10.3.1.4.e, spread 076); a layout routine on it before a transput has given it one is undefined (RR 10.3.1.6.ee,
+  spread 078): F-transput.  Until X214 such a file was taken as written COMMENT
+BEGIN
+  STRING s := "abc";
+  FILE f; associate (f, s);
+  print (("associated", new_line));
+  new_line (f);
+  print (("not reached", new_line))
+END

@@ -1,0 +1,10 @@
+COMMENT fail_set_beyond_line - (the review of X214) set to a place inside the logical file but beyond its line is
+  undefined (RR 10.3.1.6.i: c above c of the book bounds and one; for a line that is read, what it holds); the place
+  behind the line is taken COMMENT
+BEGIN
+  FILE f; INT e = create (f, stand_back_channel); put (f, ("abc", new_line, "de")); reset (f);
+  STRING s; get (f, s); print ((s, new_line));
+  set (f, 1, 1, 4); print ((whole (char_number (f), 0), new_line));
+  set (f, 1, 1, 6);
+  print (("not reached", new_line))
+END

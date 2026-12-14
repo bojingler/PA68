@@ -39,12 +39,16 @@ BEGIN
   print ((beyond, " ", where (g), " "));
   reset (g);
   print ((where (g), new_line));
-  { a new page while reading: the next page inside the text, the logical end on the last }
+  { a new page while reading: the next page inside the text; on the last page the logical end, which calls the routine for
+    the logical end (X214: RR 10.3.1.6.d, spread 079; it was called at the next read): this one takes the position back
+    to the start of the book, and the new page goes on from there }
   get (g, k);
   new_page (g);
   print ((where (g), " "));
+  INT ends := 0;
+  on_logical_file_end (g, (REF FILE h) BOOL: (ends +:= 1; set (h, 1, 1, 1); TRUE));
   new_page (g);
-  print ((where (g), new_line));
+  print ((where (g), " ", whole (ends, 0), new_line));
   close (g);
   { rewriting the first page and turning it does not disturb the second; empty lines before a page's end stay }
   FILE u;

@@ -1,0 +1,40 @@
+COMMENT moods - the moods a file has where it is opened (X214; RR 10.3.1.4, spreads 075, 076): establish and create give
+  write mood; open gives read mood where the file can only be read, write mood where it can only be written, and none
+  where it can be both (a book on the stand back channel, associate); reset gives them as open does (RR 10.3.1.6.j).
+  A layout routine reads or writes as the mood says; without a mood it fails (fail_mood_associate, fail_mood_reset,
+  fail_mood_set).  And set beyond the logical end takes the position there before it calls the routine for the
+  logical end (RR 10.3.1.6.i; it was called with the position where it was) COMMENT
+BEGIN
+  STRING tmp = getenv ("TMPDIR"); STRING dir = (tmp = "" | "/tmp" | tmp);
+  # create: write mood, newline writes a line #
+  FILE a; create (a, stand_back_channel);
+  new_line (a); put (a, "x");
+  print (("created: ", whole (line_number (a), 0), ".", whole (char_number (a), 0), new_line));
+  # establish on the stand out channel and on the stand back channel: write mood #
+  FILE b; VOID (establish (b, dir + "/pa68-moods-stream.txt", stand_out_channel, 0, 0, 0));
+  space (b); put (b, ("one", new_line, "two", new_line)); close (b);
+  FILE c; VOID (establish (c, dir + "/pa68-moods-book.txt", stand_back_channel, 0, 0, 0));
+  new_line (c); put (c, "three"); close (c);
+  # open on the stand in channel: read mood, newline passes the line #
+  FILE d; VOID (open (d, dir + "/pa68-moods-stream.txt", stand_in_channel));
+  new_line (d); STRING s; get (d, s); close (d);
+  print (("opened to read: ", s, new_line));
+  # open on the stand out channel: write mood #
+  FILE e; VOID (open (e, dir + "/pa68-moods-out.txt", stand_out_channel));
+  new_line (e); put (e, "four"); close (e);
+  # a book opened on the stand back channel can be read and written: no mood until a get gives it read mood #
+  FILE g; VOID (open (g, dir + "/pa68-moods-book.txt", stand_back_channel));
+  get (g, s); new_line (g); get (g, s);
+  print (("the book: ", s, new_line));
+  # reset of a book that can be read and written: no mood until a put gives it write mood #
+  reset (g); put (g, "x"); new_line (g); put (g, "y"); close (g);
+  # set beyond the logical end: the position goes to the logical end before the routine for it is called #
+  STRING st := "abc";
+  FILE h; associate (h, st);
+  CHAR k; get (h, k);
+  on_logical_file_end (h, (REF FILE x) BOOL: (print (("the routine at ", whole (char_number (x), 0), new_line)); TRUE));
+  set (h, 1, 1, 9);
+  print (("set at ", whole (char_number (h), 0), new_line));
+  # the standard input and output: read and write mood from the start #
+  new_line (stand_out)
+END

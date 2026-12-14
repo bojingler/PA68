@@ -1,0 +1,10 @@
+COMMENT fail_set_char_number_read - (the review of X214) set char number on a book in memory that is read: the place
+  behind the line is the last a position may have (RR 10.3.1.6.k: c of the book bounds and one; for a line that is read,
+  what it holds), and one beyond it is undefined, as on a stream COMMENT
+BEGIN
+  STRING s := "abc" + REPR 10 + "uvwxyz" + REPR 10; FILE f; associate (f, s);
+  CHAR c; get (f, c); print ((c, new_line));
+  set_char_number (f, 4); get (f, c); print (("[", c, "]", new_line));
+  set_char_number (f, 9);
+  print (("not reached", new_line))
+END

@@ -1,8 +1,9 @@
 COMMENT format_ahead - the pictures a flush takes ahead are used in the order they were taken (X130).  At the end of a
-  putf or a getf the next picture with a pattern is taken ahead for the next value.  A routine of that picture runs
-  after the cursor has passed it; one that transputs under the same format takes the pictures behind it, and the flush
-  of its own call takes one ahead in turn.  Both wait for the next values, the one taken first (whose routine took the
-  other) first.  Every routine of a format notes its number in a trace. COMMENT
+  putf or a getf the next picture with a pattern is taken ahead for the next value.  (X214) Its routines run when the
+  next value takes it (the Report staticizes a picture where putf or getf has a value for it: RR 10.3.5.1.a, spread 099;
+  until X214 they ran at the end of the call that took it); one that transputs under the same format takes the pictures
+  behind it, and the flush of its own call takes one ahead in turn.  A picture taken ahead and given back by an
+  association has its routines never called.  Every routine of a format notes its number in a trace. COMMENT
 BEGIN
   STRING trace;
   PROC r = (INT id, v) INT: (trace +:= whole (id, 0) + " "; v);

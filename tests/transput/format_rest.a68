@@ -1,0 +1,56 @@
+COMMENT format_rest - (X214) what the Report staticizes later than the picture it belongs to: the own insertion of a
+  picture with a format pattern, with the picture that ends the pattern's format (RR 10.3.5.b, spread 097: get next
+  picture appends it to that picture, and putf staticizes it with it; 10.3.5.j: do fpattern staticizes the pattern's
+  insertion and calls its routine); the own insertion of a picture with a choice pattern, behind the chosen literal
+  (RR 10.3.5.1.a, 10.3.5.2.a, spreads 100, 102); with each, the second insertions of the collections the picture ends,
+  which belong to its insertion; and a picture that a flush takes ahead, when a value takes it (the Report staticizes
+  a picture where putf or getf has a value for it).  Until X214 all of them were staticized where the picture was
+  taken.  The own insertion is read from what the picture was taken from, also where an event routine has given the
+  file another format, begun in the same state, before the literal is chosen (6); and a picture a flush reads for
+  the second time is taken ahead as it was the first (7: what is known of a picture keeps the type of its pattern).
+  Every routine of a format notes its number in a trace COMMENT
+BEGIN
+  STRING trace;
+  PROC r = (INT id, v) INT: (trace +:= whole (id, 0) + " "; v);
+  PROC show = VOID: (print ((new_line, "T: ", trace, new_line)); trace := "");
+  FORMAT inner = $ n (r (1, 1)) d $;
+  PROC fmt = (INT id) FORMAT: (trace +:= whole (id, 0) + " "; inner);
+  # 1. a format pattern: its routine, the picture of its format, then its own insertion #
+  printf (($ f (fmt (3)) n (r (2, 1)) "x" $, 7));
+  show;
+  # 2. the picture of the format pattern ends a collection: the collection's second insertion waits with its own #
+  printf (($ 1 (f (fmt (3)) n (r (2, 1)) "x") n (r (4, 1)) "y" $, 8));
+  show;
+  # 3. a choice in a collection: the literal, then the picture's own insertion, and behind it the collection's second
+       insertion where the picture ends the collection #
+  printf (($ 2 (c (n (r (5, 1)) "a", "b") n (r (7, 1)) ";") n (r (8, 1)) "." $, 1, 2));
+  show;
+  # 4. reading: the literals are tried, then the picture's own insertion is staticized #
+  INT k; getf (stand_in, ($ c (n (r (9, 1)) "p", n (r (10, 1)) "q") n (r (11, 1)) l $, k));
+  print (whole (k, 0));
+  show;
+  # 5. a picture a flush takes ahead: its routine is called when the next value takes it #
+  printf (($ n (r (12, 1)) d, n (r (13, 1)) d "!" $, 1));
+  print (("|", trace, "|"));
+  printf (2);
+  show;
+  # 6. an event routine gives the file another format before the literal is chosen #
+  [1 : 1] [1 : 3] [1 : 4] CHAR book; FOR l TO 3 DO FOR i TO 4 DO book[1][l][i] := "." OD OD;
+  FILE f; associate (f, book);
+  on_line_end (f, (REF FILE g) BOOL: (putf (g, $ n (r (14, 1)) d n (r (15, 1)) d, "0123456789abcdefghij" 4d $); new_line (g); TRUE));
+  putf (f, ($ "abcde" c ("X", "Y") n (r (16, 1)) "!" $, 1));
+  FOR l TO 3 DO print ((book[1][l], " ")) OD;
+  show;
+  # 7. a picture with a routine, taken ahead by a flush the second time it is read, behind a picture with a routine
+       that the flush performs (the bar: where the calls end), without a value and with one before #
+  printf (($ n (r (20, 1)) "<", n (r (21, 1)) d $));
+  printf (($ n (r (20, 1)) "<", n (r (21, 1)) d $));
+  trace +:= "| ";
+  printf (5);
+  show;
+  printf (($ n (r (22, 1)) "<", n (r (23, 1)) d $, 1));
+  printf (($ n (r (22, 1)) "<", n (r (23, 1)) d $));
+  trace +:= "| ";
+  printf (5);
+  show
+END

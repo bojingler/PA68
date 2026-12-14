@@ -1,0 +1,7 @@
+COMMENT fail_mood_set - the standard back file is opened on the stand back channel (RR 10.5.1.c, spread 105) and has no
+  mood (RR 10.3.1.4.d); set is a layout routine and needs one (RR 10.3.1.6.i, ee): F-transput COMMENT
+BEGIN
+  print (("stand back", new_line));
+  set (stand_back, 1, 1, 1);
+  print (("not reached", new_line))
+END

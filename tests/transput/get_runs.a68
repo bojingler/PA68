@@ -2,7 +2,8 @@ COMMENT get_runs - formatless input takes what a line has as a run (X77): the di
   string up to a terminator, which stays unread.  A stream, a book in memory and a book of fixed size read alike; a
   value longer than the row it is collected in; a string that an event routine carries on in the next line; and
   a stream, which holds one line, still knows the number of its line, steps back in it, and goes on behind it at
-  a new page. COMMENT
+  a new line; a new page reads to the end of its one page, the logical end (X214: RR 10.3.1.6.d, spread 079; it went
+  on in the next line). COMMENT
 BEGIN
   PROC show = (STRING what, STRING s) VOID: print ((what, " [", s, "] ", whole (UPB s, 0), newline));
   # the standard input, a stream: numbers on a line, a number that a letter ends #
@@ -28,8 +29,8 @@ BEGIN
   # the line a stream is in: its number, and a step back in it #
   read ((newline, a)); print ((whole (a, 0), " ", whole (line_number (stand_in), 0), " ", whole (char_number (stand_in), 0), " "));
   backspace (stand_in); read (ch); print ((ch, newline));
-  # a new page on a stream goes on in the next line: its one page ends where what it has fetched does #
-  read ((newline, a, newpage, b)); print ((whole (a, 0), " ", whole (b, 0), " ", whole (line_number (stand_in), 0), newline));
+  # the next line #
+  read ((newline, a, newline, b)); print ((whole (a, 0), " ", whole (b, 0), " ", whole (line_number (stand_in), 0), newline));
   read ((newline, s)); show ("an empty line", s);
   read ((newline, s)); show ("the last line", s);
   # a book in memory: the same runs, and the last line ends where the text does #
@@ -48,8 +49,8 @@ BEGIN
   STRING flags := 32 * "FT"; FILE fl; associate (fl, flags);
   BITS set; BOOL first, second;
   get (fl, set); reset (fl); get (fl, (first, second)); print ((whole (ABS set, 0), " ", first, second, newline));
-  # the end of the standard input #
+  # the end of the standard input: a new page on a stream reads to the end of its one page, where it meets the logical end #
   on_logical_file_end (stand_in, (REF FILE f) BOOL: GOTO ended);
-  read ((newline, a)); print (("not reached", newline));
+  read (newpage); print (("not reached", newline));
   ended: print (("the end of the input", newline))
 END

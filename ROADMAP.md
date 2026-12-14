@@ -100,8 +100,8 @@ what it still needs (the items are under their areas below):
     UTF-8 sequence in a comment; `E-MOD-6` and `E-MOD-11`;
   - meanings that change when corrected: `AWAIT` of a future never assigned; a formal declarer in a routine mode or a
     union kept as written; D80's order at an access clause; `E-MOD-19` by the nodes and by the tokens; an event routine
-    or a kept format that jumps back into an ended clause of labels; the transput's differences from the Report's
-    routines (X214, D119); a complex division by zero without the real check;
+    or a kept format that jumps back into an ended clause of labels; a complex division by zero without the real
+    check;
   - engines that disagree: X212 (in work: `SIGN` of a `SHORT REAL` natively, `SIGN` of a NaN, the payloads of NaNs, the
     message of a dimension beyond a row); a `LONG REAL` denotation at a tie natively; `SHORT REAL` `0.0 ** -1` through
     C; `posix_exit` in a session; an input a session throws away whose routine still runs; the checks of a module
@@ -184,11 +184,6 @@ construct costs in `doc/`.
 
 - [Beta 1] Under a format a character is written where its line has ended and the line-end routine did not mend it:
   the Report's `put char` is undefined there (RR 10.3.3.1.b, spread 084; X213 left it).
-- [Beta 1] X214 (D119, in work): the transput's differences from the Report's routines: a picture a flush takes ahead
-  calls its routines at the end of the call; a choice picture's own insertion and a format pattern's trailing insertion
-  are staticized early; `pa68_ahead` takes a place behind a line written past its end as good; `space`, `newline` or
-  `newpage` right after `reset` or `open` take the file as written; in read mood `newline` or `newpage` on the logical
-  end's line or page calls the logical-file-end routine only at the next read.
 - [Beta 1] An event routine or a format a file keeps that jumps to a label of a clause of labels that has ended, while
   the code around it still runs, goes back into the clause on every engine: the clause has no bracket, and the witness
   of D74 takes it as alive.

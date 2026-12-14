@@ -1,0 +1,11 @@
+COMMENT fail_newline_end - newline in read mood in the line of the logical end meets the logical end (RR 10.3.1.6.c,
+  spread 079), and the default routine for it leaves it to undefined: F-transput where the newline is.  Until X214 the
+  position went to the next line and the failure came at the next read COMMENT
+BEGIN
+  STRING text := "abc";
+  FILE f; associate (f, text);
+  CHAR a; get (f, a);
+  print (("read ", a, new_line));
+  get (f, new_line);
+  print (("not reached", new_line))
+END

@@ -7,6 +7,16 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-14
 
+- **X214**: the transput's differences from the Report's routines are repaired (decision D119). A picture a flush takes
+  ahead is staticized when the next value takes it, not at the end of the call that took it; the own insertion of a
+  choice picture is staticized behind the chosen literal, that of a format pattern's picture with the picture that
+  ends the pattern's format, with the second insertions of the collections such a picture ends. A file has the moods
+  the Report's `open`, `establish`, `associate` and `reset` give, and a layout routine on a file in neither mood is
+  undefined (`F-transput`; it was taken as written); `set` goes to the logical end before it calls its routine.
+  `newline` and `newpage` in read mood in the line or the page of the logical end call the routine for the logical
+  end at once (a stream's one page is read to its end), and a line of a book in memory written beyond its room is
+  read as far as its room. `set` inside the logical file beyond its line and `set char number` beyond the line being
+  read are undefined, as on a stream; a string read stops at the terminator the file has at each character.
 - **X213**: an event routine of a file that yields TRUE and changes nothing of the file is the failure
   `F-event-not-mended` on every engine (decision D118): the condition is asked again at the same position, and where it
   still holds and the state of the file is as before (its view by what it holds, position, logical end, what was read

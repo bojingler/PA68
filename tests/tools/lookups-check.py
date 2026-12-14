@@ -19,8 +19,7 @@ pa68_set_mood, pa68_set_write_mood, pa68_set_read_mood, pa68_next_pos, pa68_put_
   pa68_next_pos_of,   0   they are handed the record
   pa68_put_string_of,
   pa68_put_char_of,
-  pa68_write_mood_of,
-  pa68_reading_of
+  pa68_write_mood_of
 
 and put writes its items through the routines that take the record (pa68_put_item_of, pa68_put_string_of,
 pa68_next_pos_of, pa68_put_char_of), not through those that look it up (pa68_put_item, pa68_put_string, pa68_next_pos,
@@ -81,7 +80,6 @@ LOOKERS = ("pa68rec", "pa68reading", "pa68setmood", "pa68setwritemood", "pa68set
            "pa68getchar", "pa68checkpos", "backspace", "pa68view", "pa68opened", "space", "newline", "newpage", "setcharnumber")
 WANT = {"put": 2, "newline": 1, "newpage": 1, "space": 1, "pa68goodfile": 0, "pa68goodpage": 0, "pa68goodline": 0,
         "pa68putitemof": 0, "pa68nextposof": 0, "pa68putstringof": 0, "pa68putcharof": 0, "pa68writemoodof": 0,
-        "pa68readingof": 0,
         "get": 4, "expectchar": 1, "pa68eventmended": 1, "peek": 0, "peekone": 0, "checked": 0, "skipinitialspaces": 0,
         "skipspaces": 0, "readdigits": 0, "pa68checkposof": 1, "pa68lineturn": 1, "pa68getcharof": 0,
         "pa68backspaceof": 0,

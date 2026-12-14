@@ -96,7 +96,8 @@
     of the format stay in the file's record, where the transput reads them most COMMENT
   MODE Pa68Formatting = STRUCT (REF [] REF Pa68FState fstack,
                                 REF Pa68Shot fend,   # (the review of X213) the state where the format ended last: view 0 before #
-                                REF [] REF Pa68Picture pending);   # the pictures taken ahead, the next one on top (npending of the file's record) #
+                                REF [] REF Pa68Picture pending,   # the pictures taken ahead, the next one on top (npending of the file's record) #
+                                REF [] REF Pa68Picture rests);   # (X214) for each depth of fstack, what of the picture of a format pattern waits for its format's end #
   REF [] REF Pa68Formatting pa68_formattings := HEAP [1 : 8] REF Pa68Formatting;
   PROC pa68_formatting = (REF Pa68File r) REF Pa68Formatting: pa68_formattings[formatting OF r];
   COMMENT the table of files: the names of their records.  A record stays where it is made: a routine that works on a
@@ -112,10 +113,12 @@
             FOR i TO pa68_nfiles DO more[i] := pa68_formattings[i] OD; pa68_formattings := more
           FI;
           INT h = pa68_nfiles + 1;   # (the place named once: the destination of an assignation may be elaborated before its source) #
-          pa68_formattings[h] := HEAP Pa68Formatting := (NIL, HEAP Pa68Shot := (0, (0, 0, 0), (0, 0, 0), 0, FALSE, FALSE, FALSE, FALSE, 0, 0), HEAP [1 : 2] REF Pa68Picture);
+          # (X214) the moods open gives (RR 10.3.1.4.d, spread 076): read mood where the file can only be read, write mood
+            where it can only be written, none where it can be both (establish and create set write mood: pa68_established) #
+          pa68_formattings[h] := HEAP Pa68Formatting := (NIL, HEAP Pa68Shot := (0, (0, 0, 0), (0, 0, 0), 0, FALSE, FALSE, FALSE, FALSE, 0, 0), HEAP [1 : 2] REF Pa68Picture, HEAP [1 : 0] REF Pa68Picture);
           pa68_files[h] := HEAP Pa68File :=
             (TRUE, chan, idf, kind, fd, assoc, NIL, (), 0, (), 1, 1, kind /= pa68_stream_in, FALSE, (1, 1, 1), (1, 1, 1), max_int, max_int, max_int,
-             FALSE, FALSE, TRUE, FALSE, get, put, idf /= "" OR kind = pa68_memory, random, random, FALSE, put,
+             get AND NOT put, put AND NOT get, TRUE, FALSE, get, put, idf /= "" OR kind = pa68_memory, random, random, FALSE, put,
              0, 0, 0, 0, h, 0);
           pa68_nfiles := h; h
     END;
@@ -386,12 +389,14 @@
           maxl OF pa68_files[h] := (l > 0 | l | max_int);
           maxc OF pa68_files[h] := (c > 0 | c | max_int)
     END;
+  # (X214) a book that establish made is in write mood (RR 10.3.1.4.b, spread 075: its state); create establishes #
+  PROC pa68_established = (INT h) VOID: (read_mood OF pa68_files[h] := FALSE; write_mood OF pa68_files[h] := TRUE);
   PROC pa68_establish_book = (REF FILE f, STRING idf, INT p, INT l, INT c) INT:
     BEGIN INT fd = pa68_fcreate (idf, 8r644);
           IF fd < 0 THEN pa68_errno
           ELSE VOID (pa68_fclose (fd));
                INT h = pa68_new_file (3, idf, pa68_memory, -1, NIL, TRUE, TRUE, TRUE);
-               pa68_bound_book (h, p, l, c);
+               pa68_bound_book (h, p, l, c); pa68_established (h);
                pa68_link (f, h); 0
           FI
     END;
@@ -409,7 +414,7 @@
           FI
     END;
   PUB PROC create = (REF FILE f, CHANNEL chan) INT:   # a scratch book in memory, readable, writable, random access #
-    BEGIN INT h = pa68_new_file (pa68_channel_number (chan), "", pa68_memory, -1, NIL, TRUE, TRUE, TRUE); pa68_link (f, h); 0 END;
+    BEGIN INT h = pa68_new_file (pa68_channel_number (chan), "", pa68_memory, -1, NIL, TRUE, TRUE, TRUE); pa68_established (h); pa68_link (f, h); 0 END;
   PROC pa68_open_for_reading = (REF FILE f, STRING idf) INT:
     IF idf = "" THEN pa68_give_view (f, pa68_stand_in_handle); 0
     ELIF pa68_book_in_use (idf, TRUE) THEN pa68_busy
@@ -570,16 +575,22 @@
     END;
   # where the line of the current position stands in lines: a stream that is read holds that line alone #
   PROC pa68_held = (REF Pa68File r) INT: (kind OF r = pa68_stream_in | 1 | pa68_line_index (r, cpos OF r));
-  # the characters of the line at a position (what reading may consume) and the room of that line (what writing may fill) #
+  COMMENT the characters of the line at a position (what reading may consume) and the room of that line (what writing may
+    fill).  (X214) A line of a book in memory that was written beyond its room (a format writes on where the line-end
+    routine has not mended it) is read as far as its room: a place behind it has ended, as the Report's line ended has
+    it (RR 10.3.1.5.f, the book bounds), and pa68_ahead takes no place there for good (it did until X214) COMMENT
   PROC pa68_line_length = (REF Pa68File r, Pa68Pos at) INT:
     CASE kind OF r IN
       0,
       (pa68_have_line (r, l OF at) | (used OF r)[1] | 0),   # (the line held: the position of a stream is never before it) #
-      (INT i = pa68_line_index (r, at); (i <= pa68_page_last (r, p OF at) | (used OF r)[i] | 0)),
+      (INT i = pa68_line_index (r, at); (i <= pa68_page_last (r, p OF at) | INT n = (used OF r)[i]; (n > maxc OF r | maxc OF r | n) | 0)),   # (X214: no further than its room) #
       pa68_fixed_chars (r, at)
     ESAC;
   PROC pa68_line_room = (REF Pa68File r, Pa68Pos at) INT:
     CASE kind OF r IN maxc OF r, pa68_line_length (r, at), maxc OF r, pa68_fixed_chars (r, at) ESAC;
+  # (the review of X214) the Report's book bounds for the characters of a line (RR 10.3.1.6.i, k): what reading may
+    consume in read mood, what writing may fill otherwise; the place behind them is the last a position may have #
+  PROC pa68_line_bound = (REF Pa68File r, Pa68Pos at) INT: (read_mood OF r | pa68_line_length (r, at) | pa68_line_room (r, at));
   PROC pa68_line_ended = (REF Pa68File r) BOOL:
     c OF cpos OF r > (read_mood OF r | pa68_line_length (r, cpos OF r) | pa68_line_room (r, cpos OF r));
   # a page inside the text of a memory book ends behind its last line; the last page ends where the book does; a page of
@@ -621,8 +632,11 @@
   PROC pa68_set_write_mood = (REF FILE f) VOID: pa68_write_mood_of (pa68_rec (f));
   PROC pa68_set_read_mood = (REF FILE f) VOID: pa68_read_mood_of (pa68_rec (f));
   PROC pa68_set_mood = (REF FILE f, BOOL reading) VOID: (reading | pa68_set_read_mood (f) | pa68_set_write_mood (f));
-  PROC pa68_reading_of = (REF Pa68File r) BOOL: read_mood OF r OR (NOT write_mood OF r AND get_possible OF r AND NOT put_possible OF r);
-  PROC pa68_reading = (REF FILE f) BOOL: pa68_reading_of (pa68_rec (f));
+  COMMENT (X214) A layout routine reads its file where it is in read mood and writes where it is in write mood; where it is
+    in neither (a file that can be read and written, opened or associated or reset and not transput since) the
+    Report calls undefined (RR 10.3.1.6.ee, spread 078, and the reading of space, newline, newpage and set).  Until X214
+    such a file was taken as written COMMENT
+  PROC pa68_no_mood = BOOL: (pa68_undefined ("a layout routine on a file that is neither read nor written"); FALSE);   # (its own routine: the message stays out of every layout routine's frame) #
   # writing through: a stream gets its characters at once, a memory book stores them in its lines #
   # (X121, D73) a write that the system refused is the program's failure, with the system's text (a device without
     space: No space left on device) #
@@ -696,7 +710,7 @@
           good
     END;
   PROC pa68_space_of = (REF FILE f, REF REF Pa68File r) VOID:
-    BEGIN BOOL reading = pa68_reading_of (r);
+    BEGIN BOOL reading = (read_mood OF r | TRUE |: write_mood OF r | FALSE | pa68_no_mood);
           IF NOT pa68_good_line (f, r, reading) THEN pa68_undefined ("space beyond the end of the file") FI;
           IF NOT reading THEN   # (the review of X213: a blank written counts) #
             CASE kind OF r IN
@@ -717,9 +731,17 @@
     ELSE c OF cpos OF r -:= 1
     FI;
   PUB PROC backspace = (REF FILE f) VOID: pa68_backspace_of (pa68_rec (f));
-  PROC pa68_newline_of = (REF FILE f, REF REF Pa68File r) VOID:   # RR 10.3.1.6.c: writing in the line of the logical end moves it with the position #
-    BEGIN BOOL reading = pa68_reading_of (r);
+  COMMENT RR 10.3.1.6.c (spread 079): writing in the line of the logical end moves it with the position.  (X214) Reading in
+    the line of the logical end, the position goes to the logical end and newline begins again, whose get good page meets
+    the logical end there: the routine for the logical end is called by the newline, as long as the routine leaves the
+    position in that line.  Until X214 the position went to the next line and the routine was called at the next read COMMENT
+  PROC pa68_newline_of = (REF FILE f, REF REF Pa68File r) VOID:
+    BEGIN BOOL reading = (read_mood OF r | TRUE |: write_mood OF r | FALSE | pa68_no_mood);
           IF NOT pa68_good_page (f, r, reading) THEN pa68_undefined ("newline beyond the end of the file") FI;
+          WHILE (reading | p OF cpos OF r = p OF lpos OF r AND l OF cpos OF r = l OF lpos OF r | FALSE) DO
+            c OF cpos OF r := c OF lpos OF r;
+            IF NOT pa68_good_page (f, r, reading) THEN pa68_undefined ("newline beyond the end of the file") FI
+          OD;
           Pa68Pos next = (p OF cpos OF r, l OF cpos OF r + 1, 1);
           IF NOT reading THEN
             (kind OF r = pa68_stream_out | pa68_emit_char (r, REPR 10));
@@ -729,35 +751,55 @@
           (NOT reading | pa68_hand_over (r))
     END;
   PUB PROC newline = (REF FILE f) VOID: (REF Pa68File r := pa68_rec (f); pa68_newline_of (f, r));
-  PROC pa68_newpage_of = (REF FILE f, REF REF Pa68File r) VOID:   # RR 10.3.1.6.d #
-    BEGIN BOOL reading = pa68_reading_of (r);
+  COMMENT RR 10.3.1.6.d (spread 079).  (X214) Reading in the page of the logical end, the position goes to the logical end and
+    newpage begins again, whose get good file meets the logical end there: the routine for the logical end is called by
+    the newpage.  Until X214 it was called at the next read COMMENT
+  PROC pa68_newpage_of = (REF FILE f, REF REF Pa68File r) VOID:
+    BEGIN BOOL reading = (read_mood OF r | TRUE |: write_mood OF r | FALSE | pa68_no_mood);
           IF NOT pa68_good_file (f, r, reading) THEN pa68_undefined ("newpage beyond the end of the file") FI;
+          WHILE (reading | p OF cpos OF r = p OF lpos OF r | FALSE) DO
+            cpos OF r := lpos OF r;
+            IF NOT pa68_good_file (f, r, reading) THEN pa68_undefined ("newpage beyond the end of the file") FI
+          OD;
           Pa68Pos next = (p OF cpos OF r + 1, 1, 1);
-          IF p OF cpos OF r < p OF lpos OF r THEN cpos OF r := next   # a page inside the text: the next one stands behind it #
-          ELIF reading THEN cpos OF r := lpos OF r   # the last page ends at the logical end #
+          IF p OF cpos OF r < p OF lpos OF r OR reading THEN cpos OF r := next   # a page inside the text: the next one stands behind it #
           ELSE CASE kind OF r IN pa68_emit (r, (c OF cpos OF r > 1 | REPR 10 | "") + REPR 12), SKIP, pa68_end_page (r), SKIP ESAC;
                cpos OF r := lpos OF r := next
           FI;
           (NOT reading | pa68_hand_over (r))
     END;
   PUB PROC newpage = (REF FILE f) VOID: (REF Pa68File r := pa68_rec (f); pa68_newpage_of (f, r));
-  PUB PROC set = (REF FILE f, INT p, INT l, INT c) VOID:   # RR 10.3.1.6.i: no position beyond the logical end #
+  COMMENT RR 10.3.1.6.i (spread 079, 080): no position beyond the logical end.  (X214) As the Report's set: the mood must be
+    determined; a position beyond the logical end takes the position to the logical end before the routine for the logical
+    end is called, and the mood is set again behind it; one below the book (a number below 1) is undefined, and so is one
+    inside the logical file but beyond its line (c above the line's bound and one: the review of X214).  Until X214 the
+    routine was called with the position where it was, and also for a number below 1 COMMENT
+  PUB PROC set = (REF FILE f, INT p, INT l, INT c) VOID:
     BEGIN REF Pa68File r = pa68_rec (f); Pa68Pos to = (p, l, c);
           IF NOT set_possible OF r THEN pa68_undefined ("the file cannot be set")
-          ELIF p < 1 OR l < 1 OR c < 1 OR to BEYOND lpos OF r THEN
-            IF NOT pa68_mended (pa68_lfe_event, f) THEN pa68_undefined ("set beyond the logical end of the file") FI
-          ELSE cpos OF r := to
+          ELSE BOOL reading = (read_mood OF r | TRUE |: write_mood OF r | FALSE | pa68_no_mood);
+               IF to BEYOND lpos OF r THEN
+                 cpos OF r := lpos OF r;
+                 IF NOT pa68_mended (pa68_lfe_event, f) THEN pa68_undefined ("set beyond the logical end of the file") FI;
+                 pa68_mood_of (pa68_rec (f), reading)
+               ELIF p < 1 OR l < 1 OR c < 1 THEN pa68_undefined ("set before the start of the book")
+               ELIF c - 1 > pa68_line_bound (r, to) THEN pa68_undefined ("set beyond its line")
+               ELSE cpos OF r := to
+               FI
           FI
     END;
   PUB PROC reset = (REF FILE f) VOID:
     BEGIN REF Pa68File r = pa68_rec (f);
           IF NOT reset_possible OF r THEN pa68_undefined ("the file cannot be reset")
-          ELSE read_mood OF r := write_mood OF r := FALSE; cpos OF r := (1, 1, 1) FI
+          ELSE read_mood OF r := NOT put_possible OF r; write_mood OF r := NOT get_possible OF r;   # (X214: RR 10.3.1.6.j, spread 080) #
+               cpos OF r := (1, 1, 1)
+          FI
     END;
-  # RR 10.3.1.6.k: a place beyond the line (its room, the Report's book bounds) is undefined; (X213) no count of steps #
+  # RR 10.3.1.6.k: a place beyond the line (the Report's book bounds: what reading may consume, writing may fill) is
+    undefined; (X213) no count of steps #
   PROC pa68_set_char_number_of = (REF FILE f, REF REF Pa68File r, INT c) VOID:   # (the position of the record as it stands behind space: X126) #
     WHILE c OF cpos OF r /= c DO
-      IF c < 1 OR c - 1 > pa68_line_room (r, cpos OF r) THEN pa68_undefined ("set char number beyond its line")
+      IF c < 1 OR c - 1 > pa68_line_bound (r, cpos OF r) THEN pa68_undefined ("set char number beyond its line")
       ELIF c > c OF cpos OF r THEN pa68_space_of (f, r)
       ELSE pa68_backspace_of (r)
       FI
@@ -815,7 +857,7 @@
     END;
   PROC pa68_next_pos_of = (REF FILE f, REF REF Pa68File r) VOID:
     IF pa68_room (r) < 1 AND pa68_ahead (r) < 1 THEN   # (a place that takes a character, or has one for a reader, is good) #
-      IF NOT pa68_good_line (f, r, pa68_reading_of (r)) THEN
+      IF NOT pa68_good_line (f, r, read_mood OF r) THEN   # (X214: RR 10.3.3.1.c, read mood of f) #
         pa68_undefined ((pa68_physical_file_ended (r) | "the book has no page left (the physical file end)" | "no good position for transput"))
       FI
     FI;
@@ -855,7 +897,7 @@
     END;
   PROC pa68_check_pos_of = (REF FILE f, REF REF Pa68File r) BOOL:   # (the record in r as it stands behind the event routines: X125) #
     IF pa68_ahead (r) > 0 THEN TRUE
-    ELSE BOOL reading = pa68_reading_of (r);
+    ELSE BOOL reading = read_mood OF r;   # (X214: RR 10.3.3.2.c, read mood of f) #
          IF (reading | pa68_logical_file_ended (r) | FALSE) THEN pa68_check_pos_asked (f, r, reading, FALSE)   # (behind the last page the page has ended) #
          ELIF pa68_page_ended (r) THEN pa68_check_pos_asked (f, r, reading, FALSE)
          ELIF NOT pa68_line_ended (r) THEN TRUE
@@ -1078,11 +1120,14 @@
               (REF CHAR cc): BEGIN pa68_next_pos_of (f, r); pa68_get_char_of (r, cc) END,
               (REF [] CHAR ss): FOR i FROM LWB ss TO UPB ss DO pa68_next_pos_of (f, r); pa68_get_char_of (r, ss[i]) OD,
               (REF STRING ss):
-                BEGIN STRING stop = term OF pa68_view (f); BOOL stops = UPB stop >= LWB stop; kept := 0;
+                BEGIN kept := 0;
                       COMMENT the characters up to a terminator or to the end of the line where no event routine mends the
                         position (RR 10.3.3.2.a).  What the line has without asking is taken as a run, and a terminator
-                        met there stays unread; one that is read by itself goes back once, behind the ESAC COMMENT
+                        met there stays unread; one that is read by itself goes back once, behind the ESAC.  The terminator
+                        is the file's as it stands behind check pos, whose routines may make another (the Report asks term
+                        of f at every character; the review of X214: it was taken once a string) COMMENT
                       WHILE checked;
+                            STRING stop = term OF pa68_view (f); BOOL stops = UPB stop >= LWB stop;
                             INT have = pa68_ahead (r);
                             IF have > 0 THEN
                               INT i = pa68_held (r), c0 = c OF cpos OF r; INT m := 0, at;

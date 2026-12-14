@@ -1,0 +1,34 @@
+COMMENT newline_end - reading in the line of the logical end, newline takes the position to the logical end and begins
+  again, and its get good page meets the logical end: the routine for the logical end is called by the newline (RR
+  10.3.1.6.c, spread 079); and newpage likewise in the page of the logical end (10.3.1.6.d).  Until X214 the position
+  went to the next line or page and the routine was called at the next read COMMENT
+BEGIN
+  INT ends := 0;
+  BEGIN
+    STRING text := "abc" + REPR 10 + "def";
+    FILE f; associate (f, text);
+    on_logical_file_end (f, (REF FILE g) BOOL: (ends +:= 1; print (("the end at ", whole (line_number (g), 0), ".", whole (char_number (g), 0), new_line)); GOTO done));
+    CHAR a, b;
+    get (f, (a, new_line, b, new_line));
+    print (("not reached", new_line));
+  done:
+    print ((a, b, ", ", whole (ends, 0), " call", new_line))
+  END;
+  BEGIN
+    STRING text := "abc" + REPR 12 + "def";
+    FILE f; associate (f, text);
+    on_logical_file_end (f, (REF FILE g) BOOL: (ends +:= 1; print (("the end at ", whole (page_number (g), 0), ".", whole (line_number (g), 0), ".", whole (char_number (g), 0), new_line)); GOTO done));
+    CHAR a, b;
+    get (f, (a, new_page, b, new_page));
+    print (("not reached", new_line));
+  done:
+    print ((a, b, ", ", whole (ends, 0), " calls", new_line))
+  END;
+  # a routine that writes a line behind the logical end and takes the position back where it was: the newline goes on
+    into the line it wrote #
+  STRING text := "xyz";
+  FILE h; associate (h, text);
+  on_logical_file_end (h, (REF FILE g) BOOL: (ends +:= 1; put (g, (new_line, "more")); set (g, 1, 1, 4); TRUE));
+  CHAR x; get (h, (x, new_line));
+  print ((x, ", ", whole (ends, 0), " calls, now at ", whole (line_number (h), 0), ".", whole (char_number (h), 0), new_line))
+END

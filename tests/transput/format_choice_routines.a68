@@ -1,6 +1,7 @@
 COMMENT format_choice_routines - of a choice pattern only the chosen literal is staticized (RR 10.3.5.1.a, 10.3.5.2.a;
   X130): on output a literal whose replicator is a routine has it called where a value chooses the literal, after the
-  routines of the rest of the picture; on input the literals are staticized in turn until one is found on the line,
+  routines of the pattern's insertion and before those of the picture's own insertion (X214: RR 10.3.5.1.a, spread 100,
+  staticizes the picture's own insertion behind the literal; it was staticized with the picture); on input the literals are staticized in turn until one is found on the line,
   and the others are not.  A literal is read from what its picture was taken from, also where the file has been
   given another format meanwhile, and where its routine gives the file another book the literal goes there.  Every
   routine of a format notes its number in a trace. COMMENT
@@ -9,7 +10,7 @@ BEGIN
   PROC r = (INT id, v) INT: (trace +:= whole (id, 0) + " "; v);
   PROC show = VOID: (print ((new_line, "T: ", trace, new_line)); trace := "");
 
-  # 1. output: the value chooses the literal, and only its routine is called, behind that of the picture's insertion #
+  # 1. output: the value chooses the literal, and only its routine is called, before that of the picture's own insertion #
   putf (stand_out, ($ c (n (r (1, 1)) "A", n (r (2, 2)) "B", "C") n (r (3, 1)) ";" $, 2, 1, 3, 2));
   show;
 
@@ -29,7 +30,8 @@ BEGIN
   show;
 
   # 5. an event routine gives the file another format, begun where the choice was taken from, before the literal is
-       chosen (its text longer than the place of the literal, its routines as many) #
+       chosen (its text longer than the place of the literal, its routines as many); the picture the flush of that putf
+       takes ahead has its routines called where the next value takes it (X214) #
   [1 : 1] [1 : 3] [1 : 4] CHAR book; FOR l TO 3 DO FOR i TO 4 DO book[1][l][i] := "." OD OD;
   FILE f; associate (f, book);
   on_line_end (f, (REF FILE g) BOOL: (putf (g, $ n (r (11, 1)) d n (r (12, 1)) d, "0123456789abcdefghij" 4d $); newline (g); TRUE));

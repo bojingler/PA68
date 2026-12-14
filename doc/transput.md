@@ -44,6 +44,24 @@ a position beyond `lpos`. Four kinds exist:
 * books of fixed size (`associate` with rows of characters, RR 10.3.1.4.e): the rows are the
   text, read and written in place.
 
+The moods a file has where it is opened are the Report's (X214; RR 10.3.1.4.b to e, spreads 075, 076): `establish`
+and `create` give write mood; `open` gives read mood where the file can only be read (the stand in channel), write mood
+where it can only be written (the stand out channel), and none where it can be both (a book on the stand back
+channel; `stand back` itself, which the Report opens, 10.5.1.c); `associate` gives none; `reset` gives the moods
+`open` gives (10.3.1.6.j). A layout routine (`space`, `newline`, `newpage`, `set`, and `set char number` through
+`space`) reads where the file is in read mood and writes where it is in write mood; where it is in neither it is
+undefined (10.3.1.6.ee, spread 078): `F-transput`, "a layout routine on a file that is neither read nor written".
+`put`, `get`, `putf`, `getf` and the binary routines set the mood themselves. `set` takes the position to the
+logical end before it calls the routine for the logical end, and sets the mood again behind it; a number below 1 is
+undefined (10.3.1.6.i), and so is a place inside the logical file beyond its line: `set` and `set char number` take
+a character number up to the place behind the line's bound, which is what reading may consume where the file is in
+read mood (the line's characters, on a book in memory as on a stream) and what writing may fill otherwise (its room;
+RR 10.3.1.6.i, k: c of the book bounds and one, spread 080; the review of X214: both took the room of a book in
+memory, which has none, also while it was read). Until X214 a file that could be read and written was taken as
+written by a layout routine without a mood, and `set` called the routine for the logical end with the position where
+it was, also for a number below 1 (`tests/transput/moods.a68`, `fail_mood_associate.a68`, `fail_mood_reset.a68`,
+`fail_mood_set.a68`, `fail_set_beyond_line.a68`, `fail_set_char_number_read.a68`).
+
 The files a program has opened are a table of the names of their records (`pa68_files`), and a record stays
 where it was made. A transput routine works on the record of its file through many calls, some of which are the
 program's own: a routine of the transput list, an event routine, the unit of a replicator. Until X61 the table
@@ -101,7 +119,12 @@ What was put into a file that is never closed is in the file when the program ha
 
 A memory book keeps its pages. `newpage` while writing on the last page completes it and begins
 the next behind it (RR 10.3.1.6.d); on a page inside the text it moves to the page that follows;
-while reading on the last page it moves to the logical end. The end of a page inside the text
+while reading on the last page it moves to the logical end and begins again, and meets the logical
+end there: the routine for the logical end is called by the `newpage` (X214; spread 079), as
+`newline` in read mood in the line of the logical end calls it (10.3.1.6.c); until X214 the routine
+was called at the next read. A stream that is read has one page, and `newpage` reads it to its end
+(it went on in the next line until X214); `tests/transput/newline_end.a68`, `fail_newline_end.a68`.
+The end of a page inside the text
 is the page-end event, whose default action is `newpage`. In an associated string a form feed
 ends a page and a newline a line: the lines of a completed page each end in a newline and the
 page in a form feed, which is the text an output stream writes for the same calls
@@ -121,8 +144,17 @@ largest position is unbounded), nor have `open` and `associate` with a string; a
 `close` has none either (the file keeps the text, not the sizes). Until X150 the pages were not kept, and a named
 book's lines were not bounded either (`tests/transput/establish_pages.a68`, `fail_pages_*.a68`).
 
+A string is read up to the terminator the file has at each character (RR 10.3.3.2.a: `term of f` is asked at
+every character, spread 086): a routine that `check pos` calls at the end of a line may make another, and the string
+goes on in the next line up to the new one (the review of X214: the terminator was taken once a string;
+`tests/transput/term_in_routine.a68`).
+
 The Report's distinction between a line's content and its room matters for memory books:
-reading stops at the content, writing may fill the room (`maxc`). `check pos` is the Report's
+reading stops at the content, writing may fill the room (`maxc`). A line that was written beyond
+its room (under a format a character is written where the line has ended and its routine did not
+mend it) is read as far as its room, and no place behind its room is taken for good, by a reader
+or by a writer: the Report's `line ended` asks the book bounds (RR 10.3.1.5.f, spread 077; X214:
+until then `pa68_ahead` took such a place for good; `tests/transput/line_room.a68`). `check pos` is the Report's
 (RR 10.3.3.2.c, spread 087; X150): a good page first, which asks the logical end of a reader, the
 physical end of a writer and the end of the page, with `newpage` where the page-end routine yields
 false; then the line-end routine, again while it yields true and the line has still ended; no
@@ -882,7 +914,7 @@ takes it:
 
 * after the last value of a `putf`/`getf` call, the pictures without a pattern that follow
   are performed at once, and a picture with a pattern that stops this flush is kept for the
-  next value. `printf (($"hello" l$))` writes, as every program expects; an exhausted format
+  next value, which staticizes it (X214: below). `printf (($"hello" l$))` writes, as every program expects; an exhausted format
   is left for the next value, so `on format end` fires when the Report says;
 * a format that has no picture with a pattern for a value is repeated once and then reported
   (`the format has no picture for a value`), where the Report's model would loop forever.
@@ -1008,9 +1040,14 @@ same format there is undefined, also the next value behind a jump out of such a 
 `a routine of a collection transputs under its format, or was left by a jump` (it re-read
 the collection with the routines counted on).
 
-The pictures that a flush takes ahead are used in the order they were taken. A routine of the
-picture a flush takes runs after the cursor has passed the picture; one that transputs under the
-same format takes the pictures behind it, and the flush of its own call takes one ahead in turn.
+The pictures that a flush takes ahead are used in the order they were taken. A picture a flush
+takes ahead is taken dry and staticized when the next value takes it, its routines called then, as
+the Report staticizes a picture where `putf` or `getf` has a value for it (RR 10.3.5.1.a, spread 099;
+X214: until then they were called at the end of the call that took it). Nothing begins a format in
+the states it was read from before then (the flush ends behind it, the next value takes it first, an
+association gives it back), so it holds no state busy; an association gives the pictures taken ahead
+back with their routines never called. A routine of such a picture that transputs under the same format takes the pictures behind
+it, and the flush of its own call takes one ahead in turn.
 So the pictures taken ahead are a row of the file's formatting record, the next to be used on top:
 the outer flush keeps its picture on top of what its routines took (it was taken first), a value
 takes the one on top, an association gives them all back. Until the review of the series the file
@@ -1024,9 +1061,13 @@ replicator is a routine is kept with its place in the text and its first routine
 where it is chosen, its routines called then, from a state of the picture's own (the text and the
 routines as they were when the picture was taken: a format begun later in the same state writes its
 rows in place); a literal without one stays in the picture's store. Until then every literal's
-replicators were called with the picture. The picture's own insertion is staticized with the
-picture, before the value, as for every other pattern (the Report staticizes it behind the chosen
-literal). What it costs: a value under a choice picture whose literals have routines a third more
+replicators were called with the picture. The picture's own insertion, with the second insertions
+of the collections the picture ends, is staticized behind the chosen literal, as the Report has it
+(RR 10.3.5.1.a, 10.3.5.2.a, spreads 100, 102), from a frozen state of the one the picture was read
+from (X214: until then with the picture, before the value; `pa68_waits`, `pa68_rest_of`). A picture
+whose own insertion has a routine pays the frozen state, three blocks (200 000 pictures
+`$ c ("a", "b") n (k) ";" l $` written: 0.52 s where 0.45 s); one without routines is kept as
+before and pays nothing. What it costs: a value under a choice picture whose literals have routines a third more
 natively, half again through C, than when every literal was staticized with the picture (a state of
 the picture's own is made for every value; 200000 values 0.46 s for 0.35, through C 0.32 for 0.20,
 build/validation/x127/r3/bench/table.txt); other pictures nothing.
@@ -1035,11 +1076,16 @@ choice taken ahead, a boolean choice, reading, a format given to the file by an 
 before the literal is chosen, a literal's routine that gives the file another book, on output and
 on input).
 
-Not as the Report has it, and left so: the insertion behind the picture of a format pattern is
-staticized when the pattern is taken, with its routines, where the Report's `get next picture`
-reads that insertion (its `extra`) after the cursor has moved past the picture and `do fpattern`
-has set the cursor to the start of the pattern's format; the Report's text is not consistent
-there, and the order of its routines against the pattern's own is not settled by it.
+The insertion behind the picture of a format pattern is staticized with the picture that ends the
+pattern's format: the Report's `get next picture` appends it to that picture (its `extra`, RR
+10.3.5.b, spread 097) and `putf` staticizes it with it, behind the pattern's routine (10.3.5.j `do
+fpattern`) and the pictures of the pattern's format. It waits in the file's formatting record, kept
+for the depth of the pattern's format, read from a frozen state of the one the pattern stands in.
+The second insertions of the collections the pattern's picture ends wait with it, behind it: the
+Report's `putf` empties the insertion of a format pattern's picture (10.3.5.1.a), which would lose
+them, and PA/68 performs them there as before. Until X214 both were staticized when the pattern
+was taken, before the pattern's routine was called (`tests/transput/format_rest.a68`: the format
+pattern, a collection it ends, a choice, reading, a picture taken ahead).
 
 What it costs, natively
 (the least of five runs, two tables): a value under a picture without a routine 0 to 11 % more

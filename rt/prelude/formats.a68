@@ -49,7 +49,9 @@
                              INT nspec, REF [] INT spec,    # the width specification of a general pattern #
                              INT fmt, REF Pa68FState home,  # the format routine of a format pattern, among those of the format it stands in #
                              REF [] Pa68Extra extras, INT nextras,   # (X130) the insertions the picture was given by what it ends #
-                             BOOL shared);   # (X127) kept for the text of a format and handed to every reader: never given back or written #
+                             BOOL shared,   # (X127) kept for the text of a format and handed to every reader: never given back or written #
+                             INT ahead_at, INT ahead_q, INT ahead_r,   # (X214) taken ahead by a flush and not staticized: where, from home #
+                             BOOL waits);   # (X214) its own insertion and those it was given wait in its extras: pa68_rest_of #
   COMMENT (X130) an insertion a picture is given behind its own: the second insertion of a collection the picture ends,
     read from the text of the state at the place `at`, whose routines q and r are next there; or (state NIL) the
     insertion kept by a format of a format pattern that the picture exhausts, staticized already.  first and n: its
@@ -57,7 +59,7 @@
   MODE Pa68Extra = STRUCT (REF Pa68FState state, INT at, INT q, INT r, INT first, INT n);
   PROC pa68_new_picture = Pa68Picture:
     (0, 10, HEAP [1 : 8] Pa68SFrame, 0, HEAP [1 : 8] Pa68SIns, 0, HEAP [1 : 32] CHAR, 0, 1, 0, 1, 0, HEAP [1 : 4] Pa68SLit, 0, 0, HEAP [1 : 3] INT, 0, NIL,
-     HEAP [1 : 2] Pa68Extra, 0, FALSE);
+     HEAP [1 : 2] Pa68Extra, 0, FALSE, 0, 0, 0, FALSE);
   COMMENT the spare pictures.  Whoever takes one owns it until it is given back, so a transput inside an event
     routine or a replicator works with others; a routine that a jump leaves gives none back, and another is made
     when one is wanted COMMENT
@@ -136,7 +138,7 @@
     in the mode of every routine on states and pictures, and the native compiler spells every mode in full for the
     name of its descriptor (that cycle cost every compilation 2.5 %).  A state reads the text of what it knows (a row
     never written after it is made), so a format that is begun costs a comparison of its text where it cost a copy COMMENT
-  MODE Pa68Taken = STRUCT (INT end, INT dq, INT dr, REF Pa68Picture picture);
+  MODE Pa68Taken = STRUCT (INT end, INT dq, INT dr, REF Pa68Picture picture, INT type);   # (X214) type: the pattern's #
   MODE Pa68FText = STRUCT (REF [] CHAR text, INT ntext, REF [] Pa68Taken taken, INT next);   # next: the place of the next text of its chain #
   REF [] REF Pa68FText pa68_ftexts := HEAP [1 : 16] REF Pa68FText; INT pa68_nftexts := 0;
   PROC pa68_no_heads = REF [] INT: BEGIN REF [] INT h = HEAP [1 : 128] INT; FOR k TO 128 DO h[k] := 0 OD; h END;
@@ -154,7 +156,7 @@
               FOR j TO pa68_nftexts DO more[j] := pa68_ftexts[j] OD; pa68_ftexts := more
             FI;
             REF [] CHAR mine = HEAP [1 : n] CHAR; FOR i TO n DO mine[i] := t[d + i] OD;
-            REF [] Pa68Taken taken = HEAP [1 : n] Pa68Taken; FOR i TO n DO taken[i] := (0, 0, 0, NIL) OD;
+            REF [] Pa68Taken taken = HEAP [1 : n] Pa68Taken; FOR i TO n DO taken[i] := (0, 0, 0, NIL, 0) OD;
             INT at = h MOD UPB pa68_text_heads + 1;
             pa68_ftexts[k := pa68_nftexts +:= 1] := HEAP Pa68FText := (mine, n, taken, pa68_text_heads[at]);
             pa68_text_heads[at] := k
@@ -169,7 +171,7 @@
           REF [] Pa68SLit lits = HEAP [1 : nlits OF p] Pa68SLit; FOR k TO nlits OF p DO lits[k] := (lits OF p)[k] OD;
           REF [] INT spec = HEAP [1 : 3] INT; FOR k TO 3 DO spec[k] := (spec OF p)[k] OD;
           HEAP Pa68Picture := (type OF p, radix OF p, frames, nframes OF p, sins, nsins OF p, chars, nchars OF p, pat_first OF p, pat_n OF p,
-                               pic_first OF p, pic_n OF p, lits, nlits OF p, nspec OF p, spec, fmt OF p, NIL, HEAP [1 : 0] Pa68Extra, 0, TRUE)
+                               pic_first OF p, pic_n OF p, lits, nlits OF p, nspec OF p, spec, fmt OF p, NIL, HEAP [1 : 0] Pa68Extra, 0, TRUE, 0, 0, 0, FALSE)
     END;
   # a kept picture copied into one that is in use: its rows grow where they are too short, by doubling as elsewhere #
   PROC pa68_copy_picture = (REF Pa68Picture from, REF Pa68Picture to) VOID:
@@ -186,7 +188,7 @@
           type OF to := type OF from; radix OF to := radix OF from;
           nframes OF to := nf; nsins OF to := ns; nchars OF to := nc; nlits OF to := nl; nspec OF to := nspec OF from;
           pat_first OF to := pat_first OF from; pat_n OF to := pat_n OF from; pic_first OF to := pic_first OF from; pic_n OF to := pic_n OF from;
-          fmt OF to := fmt OF from; nextras OF to := 0
+          fmt OF to := fmt OF from; nextras OF to := 0; ahead_at OF to := 0; waits OF to := FALSE
     END;
   # the picture p made the reader's own before it is written: a shared one copied into mine #
   PROC pa68_own = (REF REF Pa68Picture p, REF Pa68Picture mine) VOID:
@@ -228,8 +230,10 @@
     BEGIN IF fdepth OF r = fcap OF r THEN   # a state more, for this depth from now on #
             REF [] REF Pa68FState more = HEAP [1 : fcap OF r + 1] REF Pa68FState;
             FOR k TO fcap OF r DO more[k] := (fstack OF pa68_formatting (r))[k] OD;
+            REF [] REF Pa68Picture rests = HEAP [1 : fcap OF r + 1] REF Pa68Picture;   # (X214) #
+            FOR k TO fcap OF r DO rests[k] := (rests OF pa68_formatting (r))[k] OD; rests[fcap OF r + 1] := NIL;
             more[fcap OF r +:= 1] := HEAP Pa68FState := pa68_new_fstate;
-            fstack OF pa68_formatting (r) := more
+            fstack OF pa68_formatting (r) := more; rests OF pa68_formatting (r) := rests
           ELIF busy OF (fstack OF pa68_formatting (r))[fdepth OF r + 1] > 0 THEN (fstack OF pa68_formatting (r))[fdepth OF r + 1] := HEAP Pa68FState := pa68_new_fstate
           FI;
           pa68_begin_format ((fstack OF pa68_formatting (r))[fdepth OF r +:= 1], fmt)
@@ -409,11 +413,13 @@
       FI
     OD;
   COMMENT the picture at the place `from`, staticized (RR 10.3.5.a, 10.3.4.1.1.dd): its routines are called in the order
-    of the text, or counted where the reading is dry; yields the place behind it COMMENT
-  PROC pa68_scan_picture = (REF Pa68FState s, REF Pa68Picture p, INT from, REF Pa68Reading t) INT:
+    of the text, or counted where the reading is dry; yields the place behind it.  (X214) Where own is FALSE the own
+    insertion behind a choice or a format pattern is not read: it yields the place where that insertion begins, and t
+    has the routines that are next there COMMENT
+  PROC pa68_scan_picture = (REF Pa68FState s, REF Pa68Picture p, INT from, REF Pa68Reading t, BOOL own) INT:
     BEGIN INT i := from; BOOL more := TRUE;
           type OF p := pa68_void_pattern; radix OF p := 10; nframes OF p := nsins OF p := nchars OF p := 0; nlits OF p := nspec OF p := fmt OF p := nextras OF p := 0;
-          pat_first OF p := 1; pat_n OF p := 0; pic_first OF p := 1; pic_n OF p := 0;
+          pat_first OF p := 1; pat_n OF p := 0; pic_first OF p := 1; pic_n OF p := 0; home OF p := NIL; ahead_at OF p := 0; waits OF p := FALSE;
           WHILE more DO
             INT sif = nsins OF p + 1; pa68_scan_insertion (s, p, i, t); INT nsi = nsins OF p - sif + 1;
             CHAR c = pa68_fat (s, i);
@@ -441,7 +447,7 @@
               FI
             FI
           OD;
-          IF type OF p >= pa68_integral_choice THEN   # the picture's own insertion follows the pattern #
+          IF (type OF p >= pa68_integral_choice | own OR type OF p = pa68_general_pattern | FALSE) THEN   # the picture's own insertion follows the pattern #
             INT sif = nsins OF p + 1; pa68_scan_insertion (s, p, i, t); pic_first OF p := sif; pic_n OF p := nsins OF p - sif + 1
           FI;
           pa68_sign_moulds (p);
@@ -479,17 +485,40 @@
          ELSE depth OF s := d - 1; pos OF s +:= 1; FALSE
          FI
     FI;
-  # the insertion kept by a format pattern's format joins the picture's own insertion #
-  PROC pa68_take_after = (REF Pa68FState s, REF Pa68Picture p) VOID:
-    BEGIN IF pic_n OF p = 0 THEN pic_first OF p := nsins OF p + 1 FI;
+  COMMENT the insertion kept by a format pattern's format joins the picture's own insertion: the items staticized already
+    (after OF s), and (X214) what waits of the picture of the pattern (rest, or NIL): its own insertion and those it was
+    given, read dry and noted as extras of p where the reading is dry (the picture that ends the format is staticized
+    with them: RR 10.3.5.b appends the insertion of the pattern's picture to it, and putf staticizes it), staticized at
+    once where it is not (the format ends behind no picture).  Where dry, the items staticized already are noted as an
+    extra too (the picture taken is staticized again from its text).  Yields whether a routine stands in what was
+    noted COMMENT
+  PROC pa68_take_after = (REF Pa68FState s, REF Pa68Picture rest, REF Pa68Picture p, BOOL dry) BOOL:
+    BEGIN BOOL routines := FALSE;
+          IF pic_n OF p = 0 THEN pic_first OF p := nsins OF p + 1 FI;
+          INT kept = nsins OF p + 1;
           FOR k TO nafter OF s DO pa68_copy_item ((after OF s)[k], achars OF s, sins OF p, nsins OF p, chars OF p, nchars OF p) OD;
-          pic_n OF p := nsins OF p - pic_first OF p + 1
+          (dry AND nsins OF p >= kept | pa68_add_extra (p, NIL, 0, 0, 0, kept, nsins OF p - kept + 1));
+          IF rest ISNT NIL THEN
+            FOR k TO nextras OF rest DO
+              Pa68Extra x = (extras OF rest)[k]; INT first = nsins OF p + 1;
+              IF state OF x IS NIL THEN
+                FOR m FROM first OF x TO first OF x + n OF x - 1 DO pa68_copy_item ((sins OF rest)[m], chars OF rest, sins OF p, nsins OF p, chars OF p, nchars OF p) OD;
+                (dry | pa68_add_extra (p, NIL, 0, 0, 0, first, n OF x))
+              ELSE INT j := at OF x; Pa68Reading t := (q OF x, r OF x, dry);
+                   pa68_scan_insertion (state OF x, p, j, t);
+                   IF dry THEN pa68_add_extra (p, state OF x, at OF x, q OF x, r OF x, first, nsins OF p - first + 1); routines := TRUE FI
+              FI
+            OD;
+            pa68_give_picture (rest)
+          FI;
+          pic_n OF p := nsins OF p - pic_first OF p + 1;
+          routines
     END;
   COMMENT after a picture is taken, the cursor passes the collections it ends: their second insertions are read dry
     into it, noted as its extras, and the cursor moves past them; the format of a format pattern, exhausted, adds the
     insertion of the picture that invoked it and gives its level back (RR 10.3.5.b, the end of get next picture).
     Yields whether a routine stands in what was added COMMENT
-  PROC pa68_pass_ends = (REF [] REF Pa68FState stack, REF INT level, REF REF Pa68Picture p, REF Pa68Picture mine) BOOL:   # (X127: p made mine before it is written) #
+  PROC pa68_pass_ends = (REF [] REF Pa68FState stack, REF [] REF Pa68Picture rests, REF INT level, REF REF Pa68Picture p, REF Pa68Picture mine) BOOL:   # (X127: p made mine before it is written) #
     BEGIN BOOL closing := TRUE, routines := FALSE;
           WHILE closing DO
             REF Pa68FState s = stack[level]; CHAR c = pa68_fat (s, pos OF s);
@@ -503,8 +532,8 @@
                    pos OF s := j; q OF s := q OF dry; pic_n OF p := nsins OF p - pic_first OF p + 1
               FI
             ELIF c = REPR 0 AND depth OF s = 0 AND level > 1 THEN
-              pa68_own (p, mine); INT first = nsins OF p + 1; pa68_take_after (s, p);
-              pa68_add_extra (p, NIL, 0, 0, 0, first, nsins OF p - first + 1); level -:= 1
+              pa68_own (p, mine);
+              (pa68_take_after (s, rests[level], p, TRUE) | routines := TRUE); level -:= 1
             ELSE closing := FALSE
             FI
           OD;
@@ -515,6 +544,42 @@
     a picture of its own, and the insertions kept by formats of format patterns are copied from the picture taken,
     which goes back to the spare ones.  The states read from are busy meanwhile, so that a routine that gives the
     file another format, or whose transput pushes the format of a format pattern, leaves them as they are COMMENT
+  COMMENT (X214) The own insertion of a picture with a choice pattern is staticized behind the chosen literal, as the
+    Report's putf and getf have it (RR 10.3.5.1.a, 10.3.5.2.a, spreads 100, 102: staticize insertion (i of picture) after
+    the literal), and that of a picture with a format pattern with the picture that ends the pattern's format (10.3.5.b,
+    spread 097: get next picture appends it there; 10.3.5.j do fpattern staticizes the pattern's own insertion only).
+    The insertions a picture is given by the collections it ends belong to its own insertion and wait with it.  What
+    waits is noted in the picture's extras, in its order: the own insertion read from a frozen state of the one the
+    picture is read from (the text and the routines as they are now: a format begun later in that state writes its rows
+    in place), then the insertions given, each from a frozen state of its own, or as items already staticized (state
+    NIL), copied into the store of the picture.  Until X214 they were staticized with the picture COMMENT
+  PROC pa68_waits = (REF Pa68Picture p, REF Pa68FState s, INT at, Pa68Reading t, REF Pa68Picture taken) VOID:
+    BEGIN nextras OF p := 0;
+          pa68_add_extra (p, pa68_frozen_state (s), at, q OF t, r OF t, 0, 0);
+          FOR k TO nextras OF taken DO
+            Pa68Extra x = (extras OF taken)[k];
+            IF state OF x IS NIL THEN
+              INT first = nsins OF p + 1;
+              FOR m FROM first OF x TO first OF x + n OF x - 1 DO pa68_copy_item ((sins OF taken)[m], chars OF taken, sins OF p, nsins OF p, chars OF p, nchars OF p) OD;
+              pa68_add_extra (p, NIL, 0, 0, 0, first, n OF x)
+            ELSE pa68_add_extra (p, pa68_frozen_state (state OF x), at OF x, q OF x, r OF x, 0, 0)
+            FI
+          OD;
+          pic_first OF p := nsins OF p + 1; pic_n OF p := 0; waits OF p := TRUE
+    END;
+  # (X214) what waits of a picture (pa68_waits), staticized now: its own insertion, then those it was given #
+  PROC pa68_rest_of = (REF Pa68Picture p) VOID:
+    IF waits OF p THEN
+      INT ne = nextras OF p, first = nsins OF p + 1; waits OF p := FALSE; nextras OF p := 0;
+      FOR k TO ne DO
+        Pa68Extra x = (extras OF p)[k];
+        IF state OF x IS NIL THEN
+          FOR m FROM first OF x TO first OF x + n OF x - 1 DO pa68_copy_item ((sins OF p)[m], chars OF p, sins OF p, nsins OF p, chars OF p, nchars OF p) OD
+        ELSE INT j := at OF x; Pa68Reading tx := (q OF x, r OF x, FALSE); pa68_scan_insertion (state OF x, p, j, tx)
+        FI
+      OD;
+      pic_first OF p := first; pic_n OF p := nsins OF p - first + 1
+    FI;
   PROC pa68_staticize = (REF Pa68FState s, INT at, Pa68Reading take, REF Pa68Picture taken) REF Pa68Picture:
     BEGIN REF Pa68Picture p = pa68_take_picture; INT ne = nextras OF taken;
           PROC mark = (INT by) VOID:
@@ -522,20 +587,28 @@
                   FOR k TO ne DO REF Pa68FState xs = state OF (extras OF taken)[k]; (xs ISNT NIL | busy OF xs +:= by) OD
             END;
           mark (1);
-          Pa68Reading t := take; VOID (pa68_scan_picture (s, p, at, t));
-          FOR k TO ne DO
-            Pa68Extra x = (extras OF taken)[k];
-            IF pic_n OF p = 0 THEN pic_first OF p := nsins OF p + 1 FI;
-            IF state OF x IS NIL THEN
-              FOR m FROM first OF x TO first OF x + n OF x - 1 DO pa68_copy_item ((sins OF taken)[m], chars OF taken, sins OF p, nsins OF p, chars OF p, nchars OF p) OD
-            ELSE INT j := at OF x; Pa68Reading tx := (q OF x, r OF x, FALSE); pa68_scan_insertion (state OF x, p, j, tx)
-            FI;
-            pic_n OF p := nsins OF p - pic_first OF p + 1
-          OD;
+          Pa68Reading t := take; INT own = pa68_scan_picture (s, p, at, t, FALSE);
+          IF type OF p >= pa68_integral_choice AND type OF p <= pa68_format_pattern THEN pa68_waits (p, s, own, t, taken)   # (X214) a choice or a format pattern #
+          ELSE
+            FOR k TO ne DO
+              Pa68Extra x = (extras OF taken)[k];
+              IF pic_n OF p = 0 THEN pic_first OF p := nsins OF p + 1 FI;
+              IF state OF x IS NIL THEN
+                FOR m FROM first OF x TO first OF x + n OF x - 1 DO pa68_copy_item ((sins OF taken)[m], chars OF taken, sins OF p, nsins OF p, chars OF p, nchars OF p) OD
+              ELSE INT j := at OF x; Pa68Reading tx := (q OF x, r OF x, FALSE); pa68_scan_insertion (state OF x, p, j, tx)
+              FI;
+              pic_n OF p := nsins OF p - pic_first OF p + 1
+            OD
+          FI;
           mark (-1);
           pa68_give_picture (taken);
           p
     END;
+  COMMENT (X214) A picture that a flush takes ahead (PA/68's extension: after the last value of a call the pictures without a
+    pattern are performed, and the first with a pattern is taken, X130) is taken dry, and staticized when a value takes it:
+    the Report staticizes a picture where putf or getf has a value for it (RR 10.3.5.1.a, 10.3.5.2.a).  Until X214 its
+    routines were called at the end of the call that took it.  Nothing begins a format in the states it is read from
+    before then: the flush ends behind it, a value takes it first, and an association gives it back unstaticized COMMENT
   COMMENT (X130) the insertion at the cursor, taken as a picture is: the cursor moved past it and its routines first, then
     staticized into p from what was taken, its routines called COMMENT
   PROC pa68_take_insertion = (REF Pa68FState s, REF Pa68Picture p) VOID:
@@ -558,7 +631,9 @@
   PROC pa68_perform_alone = (REF FILE f, BOOL read, REF Pa68Picture alone) VOID:
     BEGIN pa68_perform (f, read, alone, 1, nsins OF alone); pa68_give_picture (alone) END;
   PROC pa68_no_picture = REF Pa68Picture:
-    BEGIN REF Pa68Picture alone = pa68_take_picture; nsins OF alone := nchars OF alone := pic_n OF alone := 0; alone END;
+    BEGIN REF Pa68Picture alone = pa68_take_picture; nsins OF alone := nchars OF alone := pic_n OF alone := nextras OF alone := ahead_at OF alone := 0;
+          waits OF alone := FALSE; alone
+    END;
   COMMENT the picture for the next value: the one taken ahead, for which the caller's goes back to the spare ones,
     or the caller's, staticized.  (When flushing, an exhausted format ends the search with no picture, type -1, and
     no event: the next value decides) COMMENT
@@ -567,7 +642,12 @@
           BOOL found := FALSE, format_ended := FALSE; REF Pa68Picture p := mine;
           WHILE NOT found DO
             IF npending OF r > 0 THEN   # taken ahead by a flush (perhaps by a putf inside the event routine): the one on top #
-              pa68_give_picture (mine); p := (pending OF pa68_formatting (r))[npending OF r]; npending OF r -:= 1; found := TRUE
+              pa68_give_picture (mine); p := (pending OF pa68_formatting (r))[npending OF r]; npending OF r -:= 1; found := TRUE;
+              IF ahead_at OF p > 0 AND NOT flush THEN   # (X214) a value takes it: staticized now #
+                REF Pa68FState s = home OF p; INT at = ahead_at OF p; Pa68Reading take = (ahead_q OF p, ahead_r OF p, FALSE);
+                ahead_at OF p := 0;
+                p := pa68_staticize (s, at, take, p)
+              FI
             ELIF fdepth OF r = 0 THEN pa68_undefined ("formatted transput without a format"); found := TRUE
             ELSE REF Pa68FState s = (fstack OF pa68_formatting (r))[fdepth OF r]; INT i = pos OF s; CHAR c = pa68_fat (s, i);
                  IF i < 1 THEN   # (X130) in a routine of a collection's first insertion or replicator, or left by a jump out of one #
@@ -575,7 +655,8 @@
                  ELIF c = REPR 0 THEN   # this format is exhausted #
                    IF depth OF s > 0 THEN pa68_undefined ("a collection of the format is not closed"); found := TRUE
                    ELIF fdepth OF r > 1 THEN   # the format of a format pattern, without a picture: back to the caller #
-                     REF Pa68Picture alone = pa68_no_picture; pa68_take_after (s, alone); fdepth OF r -:= 1;
+                     REF Pa68Picture alone = pa68_no_picture;
+                     VOID (pa68_take_after (s, (rests OF pa68_formatting (r))[fdepth OF r], alone, FALSE)); fdepth OF r -:= 1;
                      pa68_perform_alone (f, read, alone)
                    ELIF flush THEN type OF mine := -1; found := TRUE
                    ELIF format_ended THEN pa68_undefined ("the format is exhausted"); found := TRUE   # (RR 10.3.5.b: the format a routine gave is exhausted in the same search) #
@@ -639,18 +720,23 @@
                         Pa68Reading take := (q OF s, r OF s, FALSE), dry := (q OF s, r OF s, TRUE);
                         REF Pa68Picture taken := mine;   # (X127) the picture taken: the reader's, or one shared for the text #
                         IF end OF met = 0 THEN   # read for the first time in this text: what it is, kept #
-                          INT e = pa68_scan_picture (s, mine, i, dry);
+                          INT e = pa68_scan_picture (s, mine, i, dry, TRUE);
                           INT dq = q OF dry - q OF take, dr = r OF dry - r OF take;
                           REF Pa68Picture keep = (dq = 0 AND type OF mine /= pa68_format_pattern | pa68_kept_picture (mine) | NIL);
-                          met := (e, dq, dr, keep)
+                          met := (e, dq, dr, keep, type OF mine)
                         ELIF REF Pa68Picture (picture OF met) ISNT NIL THEN taken := picture OF met
-                        ELIF dq OF met = 0 THEN VOID (pa68_scan_picture (s, mine, i, dry))   # (a format pattern, which no routine staticizes) #
-                        ELSE nsins OF mine := nchars OF mine := nextras OF mine := pic_n OF mine := 0; pic_first OF mine := 1   # (staticized below) #
+                        ELIF dq OF met = 0 THEN VOID (pa68_scan_picture (s, mine, i, dry, TRUE))   # (a format pattern, which no routine staticizes) #
+                        ELSE nsins OF mine := nchars OF mine := nextras OF mine := pic_n OF mine := 0; pic_first OF mine := 1;   # (staticized below) #
+                             type OF mine := type OF met; waits OF mine := FALSE; ahead_at OF mine := 0   # (X214: the flush asks it) #
                         FI;
                         pos OF s := end OF met; q OF s := q OF take + dq OF met; r OF s := r OF take + dr OF met;
-                        BOOL routines = pa68_pass_ends (stack, level, taken, mine) OR dq OF met > 0;
+                        BOOL routines = pa68_pass_ends (stack, rests OF pa68_formatting (r), level, taken, mine) OR dq OF met > 0;
                         fdepth OF r := level; found := TRUE;
-                        IF routines THEN p := pa68_staticize (s, i, take, taken)
+                        IF (routines | flush AND type OF taken /= pa68_void_pattern AND type OF taken /= pa68_format_pattern | FALSE) THEN
+                          # (X214) the flush keeps it for the next value, which staticizes it #
+                          home OF taken := s; ahead_at OF taken := i; ahead_q OF taken := q OF take; ahead_r OF taken := r OF take;
+                          p := taken
+                        ELIF routines THEN p := pa68_staticize (s, i, take, taken)
                         ELIF REF Pa68Picture (taken) ISNT mine THEN p := taken; pa68_give_picture (mine)
                         FI
                       FI
@@ -1015,7 +1101,8 @@
                  pa68_copy_run_of (f, r, chars OF lp, at, n);
                  IF lp ISNT p THEN pa68_give_picture (lp) FI
             FI
-          FI
+          FI;
+          pa68_rest_of (p)   # (X214) the picture's own insertion, behind the literal #
     END;
   PROC pa68_put_general = (REF FILE f, REF REF Pa68File r, REF Pa68Picture p, SIMPLOUT y, REF BOOL incomp) VOID:   # (put calls event routines) #
     BEGIN pa68_put_insertion_of (f, r, p, pat_first OF p, pat_n OF p);
@@ -1033,7 +1120,9 @@
           r := pa68_rec (f)
     END;
   COMMENT a format pattern (RR 10.3.5.j do fpattern): its insertion, then its format takes over; the picture's own
-    insertion waits until that format is exhausted COMMENT
+    insertion waits until that format is exhausted: as items staticized already (after OF top), or (X214) where it is
+    to be staticized then, as what waits of the picture (pa68_waits), noted with the format's depth (the rests of the
+    file's formatting: pa68_take_after) COMMENT
   PROC pa68_do_format_pattern = (REF FILE f, REF REF Pa68File r, REF Pa68Picture p, BOOL read) VOID:   # (the routine of the pattern is the program's: X126) #
     BEGIN REF Pa68FState s = home OF p;   # (not the current format: that of the pattern is left already where the pattern was its last picture) #
           IF fmt OF p > UPB formats OF s THEN pa68_undefined ("a format lacks the routine of a format pattern")
@@ -1046,7 +1135,21 @@
                FOR k FROM pic_first OF p TO pic_first OF p + pic_n OF p - 1 DO
                  pa68_copy_item ((sins OF p)[k], chars OF p, after OF top, nafter OF top, achars OF top, nachars OF top)
                OD;
-               pic_n OF p := 0
+               pic_n OF p := 0;
+               REF Pa68Picture rest = (waits OF p | pa68_no_picture | NIL);
+               IF waits OF p THEN
+                 FOR k TO nextras OF p DO
+                   Pa68Extra x = (extras OF p)[k];
+                   IF state OF x IS NIL THEN
+                     INT first = nsins OF rest + 1;
+                     FOR m FROM first OF x TO first OF x + n OF x - 1 DO pa68_copy_item ((sins OF p)[m], chars OF p, sins OF rest, nsins OF rest, chars OF rest, nchars OF rest) OD;
+                     pa68_add_extra (rest, NIL, 0, 0, 0, first, n OF x)
+                   ELSE pa68_add_extra (rest, state OF x, at OF x, q OF x, r OF x, 0, 0)
+                   FI
+                 OD;
+                 waits OF p := FALSE; nextras OF p := 0
+               FI;
+               (rests OF pa68_formatting (r))[fdepth OF r] := rest
           FI
     END;
   # a value edited by a picture with a pattern and written; FALSE when the value does not fit the picture #
@@ -1250,7 +1353,8 @@
                  (REF INT i): (type OF p = pa68_integral_choice | i := k | incomp := TRUE)
                OUT incomp := TRUE
                ESAC
-          FI
+          FI;
+          pa68_rest_of (p)   # (X214) the picture's own insertion, behind the literal #
     END;
   PROC pa68_get_formatted = (REF FILE f, REF REF Pa68File r, SIMPLIN y) VOID:   # (a value: getf calls a routine of its list itself) #
     BEGIN BOOL taken := FALSE; REF Pa68Picture p := pa68_take_picture;
