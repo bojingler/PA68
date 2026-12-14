@@ -81,8 +81,10 @@ def shift_c(asm, s, inner=(), r=0):
 
 def own_functions(asm):
     """(X178) the functions of a C compiler's text that are routines and thunks of PA/68's (r1943, th34871 and the clones the
-    C compiler made of them; not their cold parts, which lie in another section)"""
-    return sorted(set(n for n in re.findall(r"^\t\.type\t((?:r|th)\d+(?:\.\w+)*), @function$", asm, re.M) if not n.endswith(".cold")))
+    C compiler made of them; not their cold parts, which lie in another section), and (X216) the program's entry
+    `pa_program` (X210: the runtime's `main` calls it), into which the C compiler may put every routine of the program"""
+    return sorted(set(n for n in re.findall(r"^\t\.type\t((?:r|th)\d+(?:\.\w+)*|pa_program(?:\.\w+)*), @function$", asm, re.M)
+                      if not n.endswith(".cold")))
 
 def addresses(work, exe, names):
     """(X178) the addresses of the named local functions in an executable (nm), those named once"""

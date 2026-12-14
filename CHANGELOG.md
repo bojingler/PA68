@@ -5,9 +5,15 @@ sentences, those of the days before a line, older work a line for a work package
 the message of its commit (`git show <hash>`; a subject begins with the slice's name, so `git log --grep='^X34:'`
 finds one), and what stays true is in `doc/` and `spec/`. What comes next is in `ROADMAP.md`.
 
+## 2026-12-14
+
+- **X216**: `check-septime` through C counts the program's entry `pa_program` (X210: the runtime's `main` calls it) among
+  the program's own functions: with `--opt` the C compiler puts the whole program in place there, and the separately
+  compiled form of three workloads had no function the placement grid could be seen to move (the nightly of 2026-12-13).
+
 ## 2026-12-13
 
-- **X210**: the stacks a program needs (D117 and its two addenda). `PR main stack SIZE PR` (the user task) and `PR task
+- **X210** `c8b2746`: the stacks a program needs (D117 and its two addenda). `PR main stack SIZE PR` (the user task) and `PR task
   stack SIZE PR` (a worker's and a constituent's), SIZE from 64K to 1T (`E-SYN-58` otherwise), say what the code of a
   packet needs at least; every unit may say so, a module compiled apart in its interface, and each stack is the largest
   any unit asks for (`W-stack` where the program asks for less than a module). `PA68_MAIN_STACK` and `PA68_TASK_STACK`
@@ -41,48 +47,10 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-12
 
-- **X209** `f106329`: the second Beta 1 review of the front end (no soundness defect; its F1 to F3 here). X205's judgments of what
-  a pure routine text calls are asked once a node, with a mark while a node is in work: a chain of identities each
-  choosing the one before twice cost twice as much a link (2.6 GB at twenty links), and any chain is linear now. A
-  chain of more than 32 identities is no longer refused as a cycle; a cycle is one of identities that name each other,
-  met in work. A call whose primary is no identifier (`(c | sq | cu) (x)`, `(sq) (x)`, `pick (FALSE) (x)`) is judged by
-  what it yields, in a deterministic body as in a pure routine text, as the same call through an identity is.
-  `tests/tools/lookupcost-check.py` has the chains.
-- **X208** `a40d602`: an access clause that invokes a module through the head of a module it names (LB 3.6.2.b) needs, where it
-  stands, the environ of that module's declaration where the declaration is handed on (of a module on the stack), as
-  for the modules it names. A routine text in a module of a range whose clause invoked, through a head, a module that
-  its own module takes from whoever invokes it (a module that the head of the module around revealed) was a routine of
-  the module around, where that module's routine is no parameter: every engine refused the program with the lowering's
-  internal fault `E-IR-7` (a generated program of seed 3021 found it; a module that no clause invokes was enough). Such
-  a routine text is now of its module's invocation, as one that applies an identifier its module takes is
-  (`spec/modules.md` 10): kept by a variable of the module around it is `F-scope`, where it ran before if the module
-  around invoked the inner module itself. Where the module is of a packet laid out for the run nothing is handed on and
-  nothing changes. The generator of module programs makes the shape, with no draw, and runs it in about a fifth of the
-  programs.
-- **V7b** `2a2ca3a`: the bodies of `DPAR FOR` loops run on a device that takes them. With `--vec` the native emitter writes an
-  entry for every loop whose body is eligible (its captures as a chunk's record holds them, the formats, the result, the
-  profile) and makes the loop's result in the shared domain of the device that places; where a device that runs bodies
-  is attached, the worker that creates the loop measures its first iterations also with one worker and offers the rest
-  to the layer, which launches the body where a device runs bodies exactly, every row it reads and the result lie in
-  that device's domain, the model or `offload=always` says so and the scheduler finds room, and waits parked. The flag
-  gives the rest back to the host, which writes over what the device wrote: values and failures stay the host's. A
-  launch given up keeps every row it reads and its result until the device has ended it, and the program gets a row of
-  the host's; after a lost device the host computes the whole loop again; the device's thread has a worker's stacks, and
-  their ends are the flag; the end of a run waits for no launch; the layer collects only where native code collects (a
-  program through C with a module compiled apart collected there before, and lost rows under the collector's stress).
-  The sim runs bodies in the host form (`sim.bodies = host`); the scheduler's log names a body's launch and
-  `sched-check` has its rule; the report says what became of every body. Without a device that runs bodies nothing
-  measurable changes; beside one whose model gives a loop to the host, a short loop costs 59 to 140 ns more with one
-  worker.
-- **X207** `f88ce34`: the GNU prelude declares what GNU Algol 68 declares: `string_to_real (s, r)`, `string_to_long_real` and
-  `string_to_long_long_real`, the Report's `string to L real` (RR 10.3.2.1.j) with its mode `(STRING, REF L REAL) BOOL`,
-  and no `string_to_int` (GNU Algol 68 has none). The old one-parameter forms failed with `F-implementation` on the
-  compiled engines and gave junk on the reference interpreter (signs ignored, a radix taken, an overflow wrapped); now
-  the routine is prelude text over the conversion every reader has (the hole `text to real`), one meaning on every
-  engine. The places are the Report's and GNU Algol 68's (`s[1]` the sign, `^` the times-ten character); the value is
-  correctly rounded from all the digits, the exponent is applied, and a character the Report's `char dig` does not
-  define makes the text no number, where GNU Algol 68's executables drop the exponent, read such a character as -1 and
-  round at every digit.
+- **X209** `f106329`: X205's judgments asked once a node, direct calls by their yields
+- **X208** `a40d602`: a module invoked through a head where an access clause stands
+- **V7b** `2a2ca3a`: the bodies of DPAR FOR loops run on a device that takes them
+- **X207** `f88ce34`: the GNU prelude's string to real as GNU Algol 68 has it
 
 ## 2026-12-11
 
