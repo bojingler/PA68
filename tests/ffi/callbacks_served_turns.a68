@@ -1,0 +1,23 @@
+COMMENT Two threads of the C library call durable trampolines; the second asks while the first callback runs (it waits for
+  that).  At the first callback's poll the main thread takes the second request and runs it; behind it the user task goes
+  on, and the first callback must go on too at the user task's next poll (the second review of X215c and X215d, F2: the
+  user task, which only polls until both have ended, spun for ever) COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+  PROC undurable = (FOREIGN f) VOID: NEST PA68 "release callback";
+  PROC (INT, FOREIGN) INT later_keep = NEST C "ffitest_later_keep";
+  PROC (INT, INT) INT later_start = NEST C "ffitest_later_start";
+  PROC (INT) INT later_asked = NEST C "ffitest_later_asked_now";
+  PROC INT later_join = NEST BLOCKING C "ffitest_later_join";
+  INT done := 0;
+  FOREIGN a = durable ((INT k) INT: BEGIN WHILE later_asked (1) = 0 DO SKIP OD; INT n := 0; WHILE done = 0 DO n +:= 1 OD; done +:= 1; k END);
+  FOREIGN b = durable ((INT k) INT: BEGIN done +:= 1; k END);
+  VOID (later_keep (0, a)); VOID (later_keep (1, b));
+  VOID (later_start (0, 0)); VOID (later_start (1, 20));
+  INT n := 0; WHILE done < 2 DO n +:= 1 OD;
+  print (("done ", whole (done, 0), newline));
+  VOID (later_join);
+  undurable (a); undurable (b)
+END

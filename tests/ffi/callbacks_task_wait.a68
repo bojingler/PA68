@@ -1,0 +1,22 @@
+COMMENT A request of a thread of the C library comes while the main thread runs the chunks of a parallel loop at the join (one
+  worker): no poll of a task serves it, and it waits for the join's wait.  The polls of the tasks must not pay for it
+  again and again (the second review of X215c and X215d, F5: every poll made a collection, 635 408 of them):
+  gc-check.py counts the collections (--max-collections 0: none is due).  The request is made from inside the loop, by a
+  pure C function that says when it is queued; behind the loop the user task only polls until the callback has run COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+  PROC undurable = (FOREIGN f) VOID: NEST PA68 "release callback";
+  PROC (INT, FOREIGN) INT later_keep = NEST C "ffitest_later_keep";
+  PURE PROC (INT) INT kick = NEST PURE C "ffitest_later_kick";
+  PROC INT later_join = NEST BLOCKING C "ffitest_later_join";
+  INT seen := 0;
+  FOREIGN h = durable ((INT k) INT: BEGIN seen +:= 1; k END);
+  VOID (later_keep (0, h));
+  [] INT r = DPAR FOR i TO 4 DO INT s := (i = 1 | kick (0) - 2 | 0); FOR k TO 300000 DO s +:= k MOD 7 OD; s OD;
+  INT n := 0; WHILE seen = 0 DO n +:= 1 OD;   # (the request waits until the main thread serves again: its polls do) #
+  VOID (later_join);
+  print ((whole (r[1] + r[2] + r[3] + r[4], 0), " seen ", whole (seen, 0), newline));
+  undurable (h)
+END

@@ -1,0 +1,18 @@
+COMMENT A call on its way to the trampoline of a call: a thread the C function started takes the entry from the stub's slot
+  while the call is out, and goes on into it only after the call has returned.  The trampoline ended with its call, and
+  the request the thread makes holds its record: when the main thread serves it, the trampoline is the ended one, and the
+  process ends with the diagnostic of an ended trampoline, on every engine (the second review of X215c and X215d, F3);
+  it never runs the routine of a call that has returned COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+  PROC undurable = (FOREIGN f) VOID: NEST PA68 "release callback";
+  PROC (Handler) INT way_in_call = NEST C "ffitest_way_in_call";
+  PROC INT way_finish = NEST BLOCKING C "ffitest_way_finish";
+  PROC dummy = (INT k) INT: k;
+  FOREIGN keep = durable (dummy);
+  VOID (way_in_call ((INT k) INT: BEGIN print (("called with ", whole (k, 0), newline)); 10 * k END));
+  print (("thread got ", whole (way_finish, 0), newline));
+  undurable (keep)
+END

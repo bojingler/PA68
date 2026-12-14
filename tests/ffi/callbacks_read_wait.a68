@@ -1,0 +1,24 @@
+COMMENT A read of the standard input is a wait at which the main thread serves the callbacks of threads of the C library
+  (spec/foreign_interface.md 4.5): the standard input is a pipe whose line comes only once the callback has run (it says so
+  to the C library), and a thread asks for the callback 100 ms after the read has begun.  The compiled engines and the
+  interactive engine (the second review of X215c and X215d, F12, where the session's in-process compilation had used up
+  the late input's delay: the read was no wait there); the reference engine's reads are no waits (spec 12) COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+  PROC undurable = (FOREIGN f) VOID: NEST PA68 "release callback";
+  PROC (INT, FOREIGN) INT later_keep = NEST C "ffitest_later_keep";
+  PROC (INT, INT) INT later_start = NEST C "ffitest_later_start";
+  PROC INT later_join = NEST BLOCKING C "ffitest_later_join";
+  PROC INT late_stdin = NEST C "ffitest_late_stdin", late_seen = NEST C "ffitest_late_seen";
+  INT seen := 0;
+  FOREIGN h = durable ((INT k) INT: BEGIN seen +:= 1; VOID (late_seen); k END);
+  VOID (later_keep (0, h));
+  VOID (late_stdin);
+  VOID (later_start (0, 100));
+  STRING line; read ((line, newline));
+  print (("read ", line, ", seen when the read is back ", whole (seen, 0), newline));
+  VOID (later_join);
+  undurable (h)
+END

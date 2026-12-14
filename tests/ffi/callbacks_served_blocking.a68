@@ -1,0 +1,20 @@
+COMMENT A callback that a thread of the C library asked for makes a call marked BLOCKING; the user task only polls until the
+  callback has gone on behind the call: the callback, whose call has come home, runs at the user task's next poll (the
+  second review of X215c and X215d, F2: whatever makes a served callback runnable) COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+  PROC undurable = (FOREIGN f) VOID: NEST PA68 "release callback";
+  PROC (INT, FOREIGN) INT later_keep = NEST C "ffitest_later_keep";
+  PROC (INT, INT) INT later_start = NEST C "ffitest_later_start";
+  PROC INT later_join = NEST BLOCKING C "ffitest_later_join";
+  PROC (INT) INT nap = NEST BLOCKING C "ffitest_spin";
+  INT stage := 0;
+  FOREIGN h = durable ((INT k) INT: BEGIN stage := 1; VOID (nap (50)); stage := 2; k END);
+  VOID (later_keep (0, h)); VOID (later_start (0, 0));
+  INT n := 0; WHILE stage < 2 DO n +:= 1 OD;
+  print (("stage ", whole (stage, 0), newline));
+  VOID (later_join);
+  undurable (h)
+END

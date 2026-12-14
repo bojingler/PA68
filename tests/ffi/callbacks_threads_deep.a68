@@ -1,0 +1,27 @@
+COMMENT A jump out of a callback, and a failure in one, of a constituent's call marked BLOCKING, while a future collects all the
+  time (spec/foreign_interface.md 4.4, D120; X215d): the outcome waits for the call's return; from the landing on, the
+  constituent's data stack and chain of frames are those of where the callback began, so that the collections that come
+  while the function goes on, deep on the stack where the callback's frames were, read nothing of them.  Under the
+  collector's stress mode at four workers (with one the future runs at its AWAIT, behind everything).  On the compiled
+  engines COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC (INT, PROC (INT) INT32) INT stop_deep = NEST BLOCKING C "ffitest_stop_then_deep" PENDING SHORTEN 1;
+  PROC INT last_stop = NEST C "ffitest_last_stop";
+  PURE PROC (INT) INT flags_clear = NEST PURE C "ffitest_flags_clear", flag_b_seen = NEST PURE C "ffitest_flag_b_seen";
+  PURE PROC churn = INT: BEGIN INT s := 0; WHILE flag_b_seen (0) = 0 DO STRING t := "abcdefgh"; t +:= "ij"; s +:= 1 OD; s END;
+  VOID (flags_clear (0));
+  FUT INT busy = ASYNC (churn);
+  BEGIN
+    PAR (VOID (stop_deep (9, (INT k) INT32: BEGIN STRING s := "x"; FOR i TO 20 DO s +:= "y" OD; (k = 3 | GOTO out | SHORTEN (UPB s - 21)) END)),
+         print (""));
+    print (("not here", newline))
+    EXIT
+    out: print (("out at ", whole (last_stop, 0), newline)); VOID (AWAIT busy)
+  END;
+  VOID (flags_clear (0));
+  FUT INT busy2 = ASYNC (churn);
+  PAR (VOID (stop_deep (9, (INT k) INT32: BEGIN STRING s := "x"; FOR i TO 20 DO s +:= "y" OD; SHORTEN (k = 3 | k OVER (k - k) | UPB s - 21) END)),
+       print (""));
+  print (("not here", newline))
+END

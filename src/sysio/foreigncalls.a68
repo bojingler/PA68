@@ -148,8 +148,19 @@ DEF
     SHORTEN long_of_tint (c_start (function, tint_of (LENG form), tint_of (LENG kind), address, tint_of (LENG class_one), tint_of (LENG class_two)));
   PUB PROC foreign_done = (INT handle) BOOL: c_done (tint_of (LENG handle)) /= tint_zero;
   PUB PROC foreign_wait = VOID: VOID (c_wait (tint_zero));          { until a started call has returned; at once when none is out }
+  { (X215d) the requests of callbacks that threads the program does not know make: served by the interpreter with its entry for them }
+  PROC (TCALLBACK) TINT c_serve = NEST C "pa_x_ffi_serve";
+  PROC TINT c_requests = NEST C "pa_x_ffi_requests", c_wait_request = NEST C "pa_x_ffi_wait_request", c_served_call = NEST C "pa_x_ffi_served_call";
+  PUB PROC foreign_served_call = INT: SHORTEN long_of_tint (c_served_call);   { the call that is out whose thread asked for the callback served now (0: none) }
+  PUB PROC foreign_requests = BOOL: c_requests /= tint_zero;
+  PUB PROC foreign_serve = (TCALLBACK entry) VOID: VOID (c_serve (entry));
+  PROC TINT c_serving_on = NEST C "pa_x_ffi_serving_on";
+  PUB PROC foreign_serving_on = VOID: VOID (c_serving_on);   { (the second review's F7) the calls of other threads queue from now on }
+  PROC (TINT) TINT c_stub_expired = NEST C "pa_x_ffi_stub_expired";
+  PUB PROC foreign_stub_expired = VOID: VOID (c_stub_expired (tint_zero));   { (F3) the diagnostic of an ended trampoline: the process ends }
+  PUB PROC foreign_wait_request = VOID: VOID (c_wait_request);         { until a request comes }
   PUB PROC foreign_wait_for = (INT handle) VOID: VOID (c_wait (tint_of (LENG handle)));   { until that one has returned }
-  PUB PROC foreign_take = (INT handle) VOID: VOID (c_take (tint_of (LENG handle)));
+  PUB PROC foreign_take = (INT handle) BOOL: c_take (tint_of (LENG handle)) /= tint_zero;   { FALSE: it has not returned, nothing is taken }
   PUB PROC foreign_drop = (INT handle) VOID: VOID (c_drop (tint_of (LENG handle)));   { nobody will take it; 0: every call that is out }
 
   { (X215) a trampoline of the interpreter: its number, the number of its parameters and the classes, size and alignment of its
@@ -161,8 +172,9 @@ DEF
     VOID (c_cb_param (handle, tint_of (LENG k), tint_of (LENG c1), tint_of (LENG c2), tint_of (LENG size), tint_of (LENG align)));
   PUB PROC foreign_cb_stub = (TINT handle) TINT: c_cb_stub (handle);
   PUB PROC foreign_cb_offset = (TINT handle, INT k) INT: SHORTEN long_of_tint (c_cb_offset (handle, tint_of (LENG k)));
-  PUB PROC foreign_cb_end = (TINT handle) VOID: VOID (c_cb_end (handle));
-  PUB PROC foreign_cb_end_durable = (TINT handle) VOID: VOID (c_cb_end_durable (handle));   { (the second review's F11) its stub for good }
+  { the trampoline ends; the answer is the entry the foreign layer gives up now, 0 where none (its ring of ended records, F3) }
+  PUB PROC foreign_cb_end = (TINT handle) INT: SHORTEN long_of_tint (c_cb_end (handle));
+  PUB PROC foreign_cb_end_durable = (TINT handle) INT: SHORTEN long_of_tint (c_cb_end_durable (handle));   { (the second review's F11) its stub for good }
   PUB PROC foreign_wrong_task = VOID: VOID (c_wrong_task (tint_zero));
 
   { the libraries of link pragmats (spec/foreign_interface.md 7): the file loaded into the process, by its path or, for a

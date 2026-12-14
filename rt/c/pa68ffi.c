@@ -491,8 +491,13 @@ static void watch_started(void) {   /* under started_mu, before the first thread
   sa.sa_sigaction = started_fault; sa.sa_flags = SA_SIGINFO | SA_ONSTACK; sigemptyset(&sa.sa_mask);
   sigaction(SIGSEGV, &sa, NULL);
 }
+#include <stdatomic.h>
+extern _Atomic int64_t pa_ffi_requests;   /* (X215d) below, with the requests of callbacks */
+static _Atomic int ffi_serving = 0;       /* (X215d) the interpreter serves requests of callbacks (pa_x_ffi_serve) */
+static __thread int64_t ffi_in_started = 0;   /* (X215d) this thread runs a call that is out (one that may wait): its id */
 static void *started_main(void *arg) {
   struct started *s = (struct started *)arg;
+  ffi_in_started = s->id;
   stack_t ss; ss.ss_sp = malloc(64 << 10); ss.ss_size = 64 << 10; ss.ss_flags = 0;
   if (ss.ss_sp) sigaltstack(&ss, NULL);
   pthread_attr_t self; void *low = NULL; size_t size = 0;
@@ -543,7 +548,7 @@ int64_t pa_x_ffi_wait(int64_t id) {
   for (;;) {
     int out = 0, back = 0;
     for (struct started *s = started_calls; s; s = s->next) if (!s->dropped && (id == 0 || s->id == id)) { out++; if (s->done) back++; }
-    if (out == 0 || back > 0) break;
+    if (out == 0 || back > 0 || atomic_load(&pa_ffi_requests) > 0) break;   /* (X215d: a request of a callback wakes it too) */
     pthread_cond_wait(&started_cv, &started_mu);
   }
   pthread_mutex_unlock(&started_mu);
@@ -689,7 +694,10 @@ int32_t pa_x_stub_owned(const void *p) {
 /* the stub ends: a call through it is the diagnostic; it waits behind the stubs this thread ended before */
 void pa_x_stub_end_in(void *stub, int r) {
   stub_slot *slot = (stub_slot *)((unsigned char *)stub + STUB_PAGE);
-  __atomic_store_n(&slot->entry, (void *)pa_x_stub_expired, __ATOMIC_RELEASE); slot->record = NULL;
+  __atomic_store_n(&slot->entry, (void *)pa_x_stub_expired, __ATOMIC_RELEASE);
+  /* (the second review's F1) the slot keeps naming the record until the stub is given out again: a call on its way, which has
+     taken the entry from the slot and reads the record behind it, reads the record that ended (kept: pa_x_cb_end,
+     pa_x_ffi_cb_end), never NULL */
   if (stub_count[r] == stub_cap[r]) {
     int64_t cap = stub_cap[r] ? 2 * stub_cap[r] : 2 * STUB_QUARANTINE;
     unsigned char **ring = malloc((size_t)cap * sizeof *ring);
@@ -709,6 +717,87 @@ void pa_x_stub_retire(void *stub) {
   __atomic_store_n(&slot->entry, (void *)pa_x_stub_expired, __ATOMIC_RELEASE);
 }
 
+/* (X215d) Requests of callbacks that threads the runtime does not know make (spec/foreign_interface.md 4.5, D120): such a
+   thread runs no PA/68 code.  It puts a request into this queue (what the program's main thread is to run: the adapter's
+   inner part with the adapter's frame, or the interpreter's entry with its block) and waits until the request is
+   answered; the main thread takes the requests in the order they came, where it waits and at its polls, runs each, and
+   answers it.  pa_cb_requests is the number queued, which a poll reads; the runtime gives a routine that wakes the main
+   thread where it sleeps.  No dependency on the runtime: the interpreter built by GNU Algol 68 links this object alone. */
+#include <stdatomic.h>
+#include <time.h>
+typedef struct pa_cb_request {
+  void (*run)(void *arg); void *arg;
+  int done, unrun; pthread_mutex_t mu; pthread_cond_t cv;   /* (unrun: answered without running, the second review's F4) */
+  struct pa_cb_request *next;
+} pa_cb_request;
+/* two queues: the compiled runtime's (its adapters' inner parts) and the reference interpreter's (its generic entry), which
+   a stage-1 interpreter has both of: the runtime's polls serve the first, the interpreter the second */
+typedef struct { pthread_mutex_t mu; pa_cb_request *head, *tail; _Atomic int64_t *count; void (*wake)(void); } req_queue;
+_Atomic int64_t pa_cb_requests = 0, pa_ffi_requests = 0;
+static req_queue rq_compiled = { PTHREAD_MUTEX_INITIALIZER, NULL, NULL, &pa_cb_requests, NULL };
+static req_queue rq_interp = { PTHREAD_MUTEX_INITIALIZER, NULL, NULL, &pa_ffi_requests, NULL };
+void pa_x_cb_request_hook(void (*wake)(void)) { rq_compiled.wake = wake; }
+static int64_t req_now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (int64_t)t.tv_sec * 1000000000 + t.tv_nsec; }
+/* on the calling thread: the request goes to the main thread, and comes back when it has run (a little spinning first: a
+   main thread that is at a poll answers within microseconds, and a condition variable costs a few) */
+static int req_post(req_queue *q, void (*run)(void *), void *arg) {
+  pa_cb_request r; r.run = run; r.arg = arg; r.done = 0; r.unrun = 0; r.next = NULL;
+  pthread_mutex_init(&r.mu, NULL); pthread_cond_init(&r.cv, NULL);
+  pthread_mutex_lock(&q->mu);
+  if (q->tail) q->tail->next = &r; else q->head = &r;
+  q->tail = &r; atomic_fetch_add(q->count, 1);
+  pthread_mutex_unlock(&q->mu);
+  if (q->wake) q->wake();
+  int64_t until = req_now() + 20000;
+  while (!__atomic_load_n(&r.done, __ATOMIC_ACQUIRE) && req_now() < until) { }
+  pthread_mutex_lock(&r.mu);
+  while (!r.done) pthread_cond_wait(&r.cv, &r.mu);
+  pthread_mutex_unlock(&r.mu);
+  pthread_cond_destroy(&r.cv); pthread_mutex_destroy(&r.mu);
+  return !r.unrun;
+}
+static void *req_take(req_queue *q) {   /* on the main thread: the oldest request, NULL where none waits */
+  if (atomic_load(q->count) == 0) return NULL;
+  pthread_mutex_lock(&q->mu);
+  pa_cb_request *r = q->head;
+  if (r) { q->head = r->next; if (!q->head) q->tail = NULL; atomic_fetch_sub(q->count, 1); }
+  pthread_mutex_unlock(&q->mu);
+  return r;
+}
+int32_t pa_x_cb_request(void (*run)(void *), void *arg) { return req_post(&rq_compiled, run, arg); }
+void *pa_x_cb_request_take(void) { return req_take(&rq_compiled); }
+void pa_x_cb_request_run(void *req) { pa_cb_request *r = (pa_cb_request *)req; r->run(r->arg); }
+void pa_x_cb_request_answer(void *req) {   /* the request has run: its thread goes on (its request lives on that thread's stack) */
+  pa_cb_request *r = (pa_cb_request *)req;
+  pthread_mutex_lock(&r->mu); __atomic_store_n(&r->done, 1, __ATOMIC_RELEASE); pthread_cond_signal(&r->cv); pthread_mutex_unlock(&r->mu);
+}
+void pa_x_cb_request_unrun(void *req) {   /* (the second review's F4) answered without running: the thread takes the pending value */
+  ((pa_cb_request *)req)->unrun = 1; pa_x_cb_request_answer(req);
+}
+/* (X215d) the interpreter's service: it runs the requests that wait with its entry for them (a callback as a fresh task) */
+static void ffi_wake(void) { pthread_mutex_lock(&started_mu); pthread_cond_broadcast(&started_cv); pthread_mutex_unlock(&started_mu); }
+/* (the second review's F7) the interpreter serves from now on: a thread's call is queued (no longer the diagnostic of a
+   trampoline nobody serves), and waits for the interpreter's next poll or wait; the start of a run answers nothing */
+int64_t pa_x_ffi_serving_on(void) {
+  if (!atomic_load(&ffi_serving)) { rq_interp.wake = ffi_wake; atomic_store(&ffi_serving, 1); }
+  return 0;
+}
+int64_t pa_x_ffi_stub_expired(int64_t unused) { (void)unused; pa_x_stub_expired(); return 0; }   /* (the second review's F3: the interpreter's) */
+int64_t pa_x_ffi_serve(int64_t entry) {
+  (void)pa_x_ffi_serving_on();
+  int64_t n = 0; void *req; ffi_entry_fn saved = ffi_entry;
+  while ((req = req_take(&rq_interp))) { ffi_entry = (ffi_entry_fn)(intptr_t)entry; pa_x_cb_request_run(req); pa_x_cb_request_answer(req); n++; }
+  ffi_entry = saved;
+  return n;
+}
+int64_t pa_x_ffi_requests(void) { return atomic_load(&pa_ffi_requests); }
+int64_t pa_x_ffi_wait_request(void) {   /* until a request comes: the program's tasks are halted while a durable trampoline lives */
+  pthread_mutex_lock(&started_mu);
+  while (atomic_load(&pa_ffi_requests) == 0) pthread_cond_wait(&started_cv, &started_mu);
+  pthread_mutex_unlock(&started_mu);
+  return 0;
+}
+
 /* (X215) The reference interpreter's trampolines (spec/foreign_interface.md 4.4; op_callback in src/engine/interp.a68).  The
    interpreter describes a routine's signature as the convention classifies it (CABI): for every parameter the classes of its
    two eightbytes, its size and alignment (a name is a pointer: an integer of eight bytes), and the result's.  A stub of
@@ -725,6 +814,7 @@ typedef struct ffi_cb {
   int64_t id; int n; int64_t block;   /* the interpreter's number, the parameters, the bytes of the block */
   int8_t c1[CB_PARAMS + 1], c2[CB_PARAMS + 1]; int32_t size[CB_PARAMS + 1], align[CB_PARAMS + 1], at[CB_PARAMS + 1];   /* [0]: the result */
   void *stub;
+  _Atomic int32_t holds;   /* (the second review's F3) requests that wait or run with it: it is not freed meanwhile */
 } ffi_cb;
 int64_t pa_x_ffi_cb_new(int64_t id, int64_t n, int64_t rc1, int64_t rc2, int64_t rsize, int64_t ralign) {
   if (n < 0 || n > CB_PARAMS) return 0;
@@ -752,24 +842,62 @@ int64_t pa_x_ffi_cb_stub(int64_t handle) {
   cb->stub = pa_x_stub_take_in(cb, (void *)pa_x_ffi_cb_entry, 1);   /* (the interpreter's own ring: the first review's F6) */
   return (int64_t)(intptr_t)cb->stub;
 }
-/* the trampoline ends: a later call of the stub is the diagnostic */
+/* the trampoline ends: a later call of the stub is the diagnostic.  (X215d) The record is kept until CB_RETIRED others have
+   ended after it: a call on its way (the stub's slot names it: the second review's F1) reads it.  (F3) A record that a
+   request holds (one queued or being served: pa_x_ffi_cb_dispatch) is not freed: it goes behind the others again and waits
+   for a later end.  The answer is the interpreter's number of the record freed now (0: none), whose entry the
+   interpreter gives up with it (cb_end in interp.a68): the two follow one ring */
+#define CB_RETIRED 1024
+static ffi_cb **cb_retired = NULL; static int64_t cb_retired_head = 0, cb_retired_count = 0, cb_retired_cap = 0;
+static int cb_retired_push(ffi_cb *cb) {
+  if (cb_retired_count == cb_retired_cap) {
+    int64_t cap = cb_retired_cap ? 2 * cb_retired_cap : CB_RETIRED + 1;
+    ffi_cb **ring = malloc((size_t)cap * sizeof *ring);
+    if (!ring) return 0;   /* (kept for good: never a wrong reuse) */
+    for (int64_t k = 0; k < cb_retired_count; k++) ring[k] = cb_retired[(cb_retired_head + k) % cb_retired_cap];
+    free(cb_retired); cb_retired = ring; cb_retired_cap = cap; cb_retired_head = 0;
+  }
+  cb_retired[(cb_retired_head + cb_retired_count) % cb_retired_cap] = cb; cb_retired_count++;
+  return 1;
+}
+static int64_t cb_retired_after(ffi_cb *cb) {
+  if (!cb_retired_push(cb) || cb_retired_count <= CB_RETIRED) return 0;
+  ffi_cb *o = cb_retired[cb_retired_head]; cb_retired_head = (cb_retired_head + 1) % cb_retired_cap; cb_retired_count--;
+  if (atomic_load(&o->holds) > 0) { (void)cb_retired_push(o); return 0; }   /* (a request holds it: behind the others again) */
+  int64_t id = o->id; free(o);
+  return id;
+}
 int64_t pa_x_ffi_cb_end(int64_t handle) {
   ffi_cb *cb = (ffi_cb *)(intptr_t)handle;
-  if (cb->stub) pa_x_stub_end_in(cb->stub, 1);
-  free(cb);
-  return 0;
+  if (cb->stub) pa_x_stub_end_in(cb->stub, 1);   /* (the interpreter's own ring: the first review's F6) */
+  return cb_retired_after(cb);
 }
 int64_t pa_x_ffi_cb_end_durable(int64_t handle) {   /* (the second review's F11) a durable one's stub ends for good */
   ffi_cb *cb = (ffi_cb *)(intptr_t)handle;
   if (cb->stub) pa_x_stub_retire(cb->stub);
-  free(cb);
-  return 0;
+  return cb_retired_after(cb);
 }
 typedef struct { int64_t ints[6]; double reals[8]; const char *stack; int64_t rax, rdx; double x0, x1; int64_t form; unsigned char x87[16]; } ffi_regs;
 _Static_assert(sizeof(ffi_regs) == 176, "the generic entry's block");
+struct ffi_served_arg { ffi_regs *r; ffi_cb *cb; int64_t call; };
+int64_t pa_x_ffi_cb_dispatch(ffi_regs *r, ffi_cb *cb);
+static int64_t ffi_served_call = 0;   /* the call that is out whose thread asked for the callback being served (0: a thread nobody knows) */
+static void ffi_served(void *p) {
+  struct ffi_served_arg *a = (struct ffi_served_arg *)p;
+  int64_t was = ffi_served_call; ffi_served_call = a->call;
+  (void)pa_x_ffi_cb_dispatch(a->r, a->cb);
+  ffi_served_call = was;
+}
+int64_t pa_x_ffi_served_call(void) { return ffi_served_call; }
 int64_t pa_x_ffi_cb_dispatch(ffi_regs *r, ffi_cb *cb) {
-  static const char lost[] = "pa68: error F-implementation: a C function called a trampoline of the reference engine on a thread it does not know, "
-                             "or one of a call that is out on a thread of its own (not yet: X215d)\n";
+  static const char lost[] = "pa68: error F-implementation: a C function called a trampoline of the reference engine before the interpreter serves callbacks\n";
+  if (!ffi_entry && atomic_load(&ffi_serving)) {   /* (X215d) a thread the program does not know, or a call's that is out: the interpreter runs it */
+    struct ffi_served_arg a = { r, cb, ffi_in_started };
+    atomic_fetch_add(&cb->holds, 1);   /* (the second review's F3) the record is not freed while the request waits or runs */
+    req_post(&rq_interp, ffi_served, &a);
+    atomic_fetch_sub(&cb->holds, 1);
+    return 0;
+  }
   if (!ffi_entry) {
     if (pa68_sys_exit_now) pa68_sys_exit_now(70, (const uint8_t *)lost, sizeof lost - 1);
     if (write(2, lost, sizeof lost - 1) < 0) { }

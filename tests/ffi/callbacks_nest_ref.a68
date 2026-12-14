@@ -1,0 +1,19 @@
+COMMENT (the reference engine) In a constituent, a callback of a call marked BLOCKING makes a call marked BLOCKING of its own
+  while the other constituent's call marked BLOCKING is out: the reference engine cannot leave the C function while the inner
+  call is out, and ends with its documented F-implementation (spec 12) once the outer call has returned.  The inner call is
+  a call of its own, not the outer call taken again (the second review of X215c and X215d, F9: the interpreter took the
+  outer call's record for it, and called the C function again in place, without end).  Its record goes with the failure:
+  the outer C function sleeps half a second behind its callback, so the inner call returns first, and a record left behind
+  had the task taken again then, before its own call had returned (its instruction called its C function in place with
+  another call's arguments).  The other constituent's call calls nothing back.  The compiled engines run the shape
+  (callbacks_threads_par.a68) COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC (Handler, INT) INT apply_b = NEST BLOCKING C "ffitest_hold_and_call";
+  PROC (Handler, INT, INT) INT apply_s = NEST BLOCKING C "ffitest_call_then_sleep";
+  PROC (INT) INT nap = NEST BLOCKING C "ffitest_sleep_ms";
+  INT r1 := 0, r2 := 0;
+  PAR (r1 := apply_s ((INT x) INT: apply_b ((INT y) INT: y * 2, x + 1), 4, 500), r2 := nap (2000));
+  print ((whole (r1, 0), " ", whole (r2, 0), newline))
+END

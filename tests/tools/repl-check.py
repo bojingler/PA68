@@ -36,8 +36,11 @@ def main():
         if p.returncode < 0 or p.returncode >= 128:
             return [f"FAIL {os.path.basename(src)}: the tool crashed (status {p.returncode})"], True
         if a.update:
-            open(base + ".out", "w").write(out); return ["updated " + os.path.basename(src)], False
-        exp = open(base + ".out").read() if os.path.exists(base + ".out") else None
+            open(base + ".native.out" if "--native" in given and os.path.exists(base + ".native.out") else base + ".out", "w").write(out); return ["updated " + os.path.basename(src)], False
+        # (X215) a transcript whose two session engines differ in a line the specification documents has the compiled one's as
+        # NAME.native.out, compared where the tool runs with --native (tests/ffi/sessions/callbacks_left_inside.in)
+        golden = base + ".native.out" if "--native" in given and os.path.exists(base + ".native.out") else base + ".out"
+        exp = open(golden).read() if os.path.exists(golden) else None
         ok = exp == out
         lines = [f"{'PASS' if ok else 'FAIL'} {os.path.basename(src)}"]
         if not ok: lines += ["   " + l for l in list(difflib.unified_diff((exp or "").splitlines(), out.splitlines(), "expected", "actual", lineterm=""))[:40]]

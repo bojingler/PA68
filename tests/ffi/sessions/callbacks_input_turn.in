@@ -1,0 +1,19 @@
+COMMENT A request of a thread of the C library comes while the session compiles the next input (the thread asks 30 ms after the
+  input that starts it has ended): a session whose host polls there cannot serve and lets the collector's flag down, and
+  the input that follows, which only polls until the callback has run, must put it up again where it begins (the
+  second review of X215c and X215d, F5 and F7; on the other session engines the request waits for that input's first
+  poll or wait all the same) COMMENT
+PR link "pa68ffitest" PR MODE Handler = PROC (INT) INT
+PROC durable = (Handler h) FOREIGN: NEST PA68 "callback"
+PROC undurable = (FOREIGN f) VOID: NEST PA68 "release callback"
+PROC (INT, FOREIGN) INT later_keep = NEST C "ffitest_later_keep"
+PROC (INT, INT) INT later_start = NEST C "ffitest_later_start"
+PROC INT later_join = NEST BLOCKING C "ffitest_later_join"
+INT seen := 0
+FOREIGN h = durable ((INT k) INT: BEGIN seen +:= 1; 10 * k END)
+later_keep (0, h)
+later_start (0, 30)
+BEGIN INT n := 0; WHILE seen = 0 DO n +:= 1 OD; seen END
+later_join
+seen
+undurable (h)

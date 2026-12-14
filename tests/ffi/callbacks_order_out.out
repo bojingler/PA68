@@ -1,0 +1,3 @@
+callback of the thread 2
+C thread after the callback: 2
+end

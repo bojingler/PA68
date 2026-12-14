@@ -1,0 +1,23 @@
+COMMENT A durable callback that a thread of the C library's calls while the program goes on (spec/foreign_interface.md 4.5, D120;
+  X215d): the main thread runs each call at a poll of the program or where it waits.  The program waits at a DOWN that only
+  the callback raises: while a durable trampoline lives that is no deadlock (Foundation 4.3: an external event can unblock
+  it); it loops until the callback has counted enough; and it waits for the thread's end in a call marked BLOCKING COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+  PROC undurable = (FOREIGN f) VOID: NEST PA68 "release callback";
+  PROC (FOREIGN, INT) INT tick_start = NEST C "ffitest_tick_start";
+  PROC INT tick_wait = NEST BLOCKING C "ffitest_tick_wait";
+  INT seen := 0;
+  SEMA half = LEVEL 0;
+  FOREIGN h = durable ((INT k) INT: BEGIN seen +:= 1; IF seen = 50 THEN UP half FI; k END);
+  VOID (tick_start (h, 100));
+  DOWN half;
+  print (("half way: ", (seen >= 50 | "yes" | "no"), newline));
+  INT loops := 0;
+  WHILE seen < 80 DO loops +:= 1 OD;
+  print (("eighty: ", (seen >= 80 | "yes" | "no"), newline));
+  print ((whole (tick_wait, 0), " ", whole (seen, 0), newline));
+  undurable (h)
+END

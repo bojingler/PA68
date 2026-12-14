@@ -1,0 +1,13 @@
+COMMENT A jump out of a callback that a thread the program does not know asked for (spec/foreign_interface.md 4.5; X215d): its
+  target belongs to another task, so it is F-scope, a failure of the program COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC (PROC (INT) INT, INT, INT) INT on_threads = NEST BLOCKING C "ffitest_on_threads";
+  print (("before", newline));
+  BEGIN
+    INT s = on_threads ((INT k) INT: (k = 1030 | GOTO out | k), 2, 40);
+    print (("not here", newline))
+    EXIT
+    out: print (("not here either", newline))
+  END
+END

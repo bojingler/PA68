@@ -1,0 +1,6 @@
+> . . . . . . > > > > locked: done 0
+input 4:1:60: error F-bounds: index outside the bounds of the row in task main/PAR@input 4:1:6[2]
+> locked: done 6
+                  +6
+> end
+> 

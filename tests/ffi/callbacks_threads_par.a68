@@ -1,0 +1,26 @@
+COMMENT Callbacks of calls marked BLOCKING inside a parallel clause (spec/foreign_interface.md 4.4, 4.5, D120; X215d): a
+  constituent's callback halts at a DOWN that the other constituent raises after its own call, whose callback makes a call
+  of its own (each comes home from its helper for the callback and goes back to the same helper behind it); and a
+  constituent halted at a DOWN inside a callback that a sibling's jump ends: it yields its pending value, its C function
+  returns, and the jump goes on (no C function is left in the middle).  On the compiled engines: the reference engine
+  cannot leave a C function while a callback inside it waits (spec 12) COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC (PROC (INT) INT, INT) INT apply_b = NEST BLOCKING C "ffitest_apply";
+  PROC (PROC (INT, INT) INT, INT) INT fold_b = NEST BLOCKING C "ffitest_fold";
+  PROC (INT, PROC (INT) INT32) INT stop_on_say = NEST C "ffitest_stop_on_say" PENDING SHORTEN 1;
+  INT r1 := 0, r2 := 0;
+  SEMA go = LEVEL 0;
+  PAR (BEGIN r1 := apply_b ((INT x) INT: BEGIN DOWN go; x * 2 END, 21) END,
+       BEGIN r2 := fold_b ((INT acc, INT i) INT: acc + apply_b ((INT y) INT: y + 1, i), 10); UP go END);
+  print ((whole (r1, 0), " ", whole (r2, 0), newline));
+  SEMA never = LEVEL 0;
+  INT k1 := 0;
+  BEGIN
+    PAR (VOID (stop_on_say (5, (INT k) INT32: BEGIN k1 := k; IF k = 2 THEN DOWN never FI; SHORTEN 0 END)),
+         BEGIN print (("second", newline)); GOTO out END);
+    print (("not here", newline))
+    EXIT
+    out: print (("out, k1 ", whole (k1, 0), newline))
+  END
+END

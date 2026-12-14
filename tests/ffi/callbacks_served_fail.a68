@@ -1,0 +1,9 @@
+COMMENT A failure in a callback that a thread the program does not know asked for (spec/foreign_interface.md 4.5; X215d): the
+  callback is a logical task of its own that nothing awaits, so its failure is the program's (Foundation 8.8) COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC (PROC (INT) INT, INT, INT) INT on_threads = NEST BLOCKING C "ffitest_on_threads";
+  print (("before", newline));
+  INT s = on_threads ((INT k) INT: (k = 1030 | k OVER (k - k) | k), 2, 40);
+  print (("not here", newline))
+END

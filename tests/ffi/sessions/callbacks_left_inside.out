@@ -1,0 +1,6 @@
+> . . . . . . > > > > locked: done 0
+input 4:1:44: error F-implementation: the reference engine cannot leave a C function while a callback inside it waits (a DOWN that halts, a call that may wait) in task main/PAR@input 4:1:6[1]
+> locked: done 6
+                  +6
+> end
+> 

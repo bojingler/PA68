@@ -1,0 +1,25 @@
+COMMENT A callback a thread of the C library asked for halts at a DOWN; the user task raises the semaphore and then only polls
+  until the callback has gone on: the callback, woken, runs at the user task's next poll (the second review of X215c and
+  X215d, F2: it ran only when a new request came or the user task waited).  The compiled engines; the reference engine
+  cannot halt a callback a thread asked for and ends with its documented F-implementation (callbacks_served_down_ref.a68) COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+  PROC undurable = (FOREIGN f) VOID: NEST PA68 "release callback";
+  PROC (INT, FOREIGN) INT later_keep = NEST C "ffitest_later_keep";
+  PROC (INT, INT) INT later_start = NEST C "ffitest_later_start";
+  PROC INT later_join = NEST BLOCKING C "ffitest_later_join";
+  SEMA go = LEVEL 0;
+  INT stage := 0;
+  FOREIGN h = durable ((INT k) INT: BEGIN stage := 1; DOWN go; stage := 2; 10 * k END);
+  VOID (later_keep (0, h)); VOID (later_start (0, 0));
+  INT n := 0;
+  WHILE stage = 0 DO n +:= 1 OD;
+  print (("halted at stage ", whole (stage, 0), newline));
+  UP go;
+  WHILE stage = 1 DO n +:= 1 OD;
+  print (("went on to stage ", whole (stage, 0), newline));
+  VOID (later_join);
+  undurable (h)
+END

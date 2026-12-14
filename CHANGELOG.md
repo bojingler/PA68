@@ -20,7 +20,17 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   "callback"`, the only intrinsics a program may name; `E-FFI-15` for another shape); C may keep the `FOREIGN` handle
   and call it during any later call; a call after the routine's environ has ended is `F-scope` (D74's rule), one of an
   impure routine inside a task and a release of what is no durable trampoline that lives are `F-implementation`.
-  Callbacks from other threads come with X215d.
+  Callbacks from other threads (X215d, D120): a thread the runtime does not know asks the program's main thread, which
+  runs the callback as a logical task of its own at a poll or where it waits (a failure there is the program's, a jump
+  out is `F-scope`); a call marked `BLOCKING` goes to a thread of its own while trampolines live, so that the main thread
+  serves meanwhile; a callback on the thread of such a call runs in the task that made it; while a durable trampoline
+  lives a program whose tasks are halted waits for a callback; a constituent that a sibling's jump ends inside a callback
+  ends behind its C functions' returns.  Two reviews' repairs: the adapters keep r15; a routine is called by its call's
+  own task alone (status 70 else); tasks made in a callback are not cancelled from outside it; truth values in
+  structures C passes are 0 or 1; a jump to fin waits for the C call's return; a name C gives has the callback's scope on
+  every engine; a request of another thread holds its trampoline; a released durable stub names no later trampoline; a
+  served callback runs again at the next poll; a session answers what a failed input served and completes the C
+  functions it is inside; a request that waits costs the polls nothing.
 
 - **X212**: four old disagreements of the engines that V7c's review met, and their siblings. `SIGN` of a `SHORT REAL`
   natively (every value but +0 gave 1) and of a NaN on the first stage's reference interpreter (-1; 0 by RR

@@ -518,9 +518,12 @@ order they ended, behind 1024 others. The records of trampolines that live are r
 
 The adapter of a signature (native: `pa_cbaN` beside the task thunks, `emit_cb_adapter` in `amdsysv.a68`; through C:
 `static R pa_cbaN (...)` before the routines, reached through `pa_cb_bridge`, which puts the record into
-`pa_cb_current`) takes the arguments as C gives them (a name as a pointer, a truth value made 0 or 1), opens a
+`pa_cb_current`) keeps every callee-saved register of the C caller (`r15` too: a landing comes from code that ran on
+other frames), takes the arguments as C gives them (a name as a pointer, a truth value made 0 or 1, also as a field of
+a structure passed by value), opens a
 boundary (`pa_cb_bound` on its frame; `pa_x_cb_enter` fills it: the data stack's and the chain's tops, the innermost
-group, the task, the fiber, a fresh age for the names C gives), calls the routine with its static link and gives the
+group, the task, the fiber, a fresh age for the names C gives; a record of a call names the task, fiber and worker that
+made it, and a call of it from another ends the process with status 70), calls the routine with its static link and gives the
 result back by its class, the bytes of a structure that are no value as zeros (D72: natively the adapter clears them,
 through C the runtime's `pa_x_c_value`, as for arguments; the reference engine's block begins as zeros). A jump whose target is no frame of the callback (`pa_x_jump`), a failure (`raise_failure`), a
 stop (`pa_x_before_stop`) of the boundary's task land at the innermost boundary (`cb_land`: the state back to the
@@ -541,7 +544,40 @@ runtime's pages (`pa_x_stub_owned`, a list of the pages under the stubs' lock) w
 An ended record keeps its routine (`CB_ENDED`, `CB_RELEASED`; the collector marks it) until 1024 others of its thread have
 ended after it (`cb_retired`), the length of the stubs' quarantine: a call that read the record from its stub before the
 stub ended runs the routine it called, never another trampoline's, and a released durable one still has its environ
-asked.
+asked: the stub's slot keeps naming the record until the stub is given out again, and a request of a thread the runtime
+does not know holds its record (`holds`, taken in `pa_x_cb_enter`, given back by `pa_x_cb_ask`), which goes behind the
+other ended ones again while it is held. The stub of a durable trampoline ends for good (`pa_x_stub_retire`): no later
+trampoline has its address, which is all a `FOREIGN` value holds; the pages of stubs grow by two for every 256 such
+trampolines, and where the system refuses a mapping the program ends with `F-resource-exhaustion` (`cb_no_stub`, status
+71; the reference engine likewise).
+
+Callbacks of other threads (X215d). `pa_x_cb_enter` on a thread the runtime does not know yields 2, and the adapter hands
+the main thread a request (`pa_x_cb_request`: a queue in `rt/c/pa68ffi.c`, the asking thread waits, spinning 20 us first)
+whose work is the adapter's *inner part* (`pa_cbiN`: the same call with the adapter's frame, natively in `r12`; through C
+a structure of the arguments); `pa_x_cb_served` asks a durable one's witness and gives the names' scope. The main thread
+takes the requests at the user task's polls (`cb_due`, set with the request under the pool's lock, raises `pa_gc_pending`
+while the main thread can serve, `main_serves`; a poll that cannot serve lets the flag down, and the main thread raises it
+again where it can: the end of a task it ran, the start of a session's input; `pa_x_stop_world`, `pa_x_cancel_poll`),
+at its joins and awaits, in the idle context of the fibers, and runs each as a fiber of no clause (path `callback`,
+`served`): a jump out of it is `F-scope`, its failure the program's; what it wrote is written out before it answers. A
+served fiber that is runnable and does not run owes the next poll a look (`load_context`, the raise of a semaphore, a
+call come home), and a poll switches to served fibers only (`served_after`). A session's input that fails or stops
+answers its served requests, and those that come until its calls are back, without running them (`cb_answer_left`,
+`cb_unrun_all`; `pa_x_cb_ask` yields 0 and the adapter gives the pending value), and ends its constituents that are inside
+callbacks first (`cb_left_inside`: `cut_from`). A call marked `BLOCKING` that the root fiber makes
+while a trampoline lives (`cb_live`) goes to a helper, as a constituent's does. On a helper, `pa_x_cb_enter` brings the
+fiber home (`cb_come_home`: the helper waits, held) and `pa_x_cb_leave` gives it back to the same helper (`cb_go_back`).
+A fiber's waiting outcome (`pa_cb_pend`, `cb_waiting`) is saved and loaded with its context. A sibling's jump that leaves
+a fiber inside a callback cuts it (`cut_from`, `cut_check`, `CB_CUT`): it runs again where it was suspended, lands at its
+boundaries one by one, and ends behind its C functions' returns (`cut_end`); the jumper waits. While a durable trampoline
+lives (`cb_durable_live`) neither a halted user task nor a clause of halted constituents is a deadlock. The reference
+interpreter has a queue of its own (a stage-1 interpreter has both): its generic entry queues a callback of another
+thread, or of the thread of one of its calls that is out, and `served_in` runs it as a fresh task (path `callback`), or,
+for a call that is out, as a nested run of the calling task with a record of its own, whose held outcome waits in the
+call's record (`PendingCall`, which names the depth of its call: a call made inside a callback of a call that is out is a
+call of its own); the user task's call that may wait goes out while trampolines live. Its witness of a durable one is
+asked in the task that made it; requests wait for a run's polls and waits (the start of a run answers none), and the
+count of durable trampolines is the session's.
 
 The reference interpreter makes a record of `rt/c/pa68ffi.c` (`ffi_cb`: the classes, sizes and alignments of the
 parameters and the result, as CABI classifies them) and a stub that leads to `pa_x_ffi_cb_entry`, which saves every

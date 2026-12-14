@@ -2863,7 +2863,7 @@ DEF
       the boundary (cb_land in rt/c/pa68par.c) comes to the landing with the stack and frame pointers the boundary keeps, and
       the result is then the routine's pending value, as it is where the boundary was not opened (an outcome waits already).
       The frame: the arguments at sixteen bytes each at least, the result, the record and C's hidden result pointer, the
-      boundary (pa_cb_bound: 136 bytes), sixteen bytes of scratch.  Written with the task thunks (in_thunk: no homes) }
+      boundary (pa_cb_bound: 160 bytes), sixteen bytes of scratch.  Written with the task thunks (in_thunk: no homes) }
     PURE PROC cb_adapter_name = (INT i) STRING: prefix + "cba" + w (i);
     PROC load_c_result = (INT m, STRING src) VOID:   { the result at src into the registers C reads one of mode m from }
       IF NOT is_void (m) THEN
@@ -2892,10 +2892,11 @@ DEF
             FOR k TO np DO poff[k] := off; INT sz = csize (kid_of (c, k)); off +:= round_up ((sz < 16 | 16 | sz), 16) OD;
             INT res = off; off +:= round_up ((csize (rm) < 16 | 16 | csize (rm)), 16);
             INT recoff = off; off +:= 16;
-            INT bnd = off; off +:= 144;
+            INT bnd = off; off +:= 160;   { (pa_cb_bound, rt/c/pa68rt.h) }
             INT scratch = off; off +:= 16;
             INT fsize = round_up (off, 16);
             STRING name = cb_adapter_name (i), land = const_label, pend = const_label, done = const_label, scratch_at = w (scratch) + "(%r12)";
+            STRING inner = prefix + "cbi" + w (i), foreign = const_label, served = const_label;
             BOOL was = in_thunk; INT was_scratch = thunk_scratch;
             in_thunk := TRUE; thunk_scratch := scratch;
             line ("        .text"); line ("        .p2align 4"); line (("        .type ", name, ", @function")); line ((name, ":"));
@@ -2947,6 +2948,7 @@ DEF
             line (("        leaq ", w (bnd), "(%r12), %rsi")); line ("        movq %rsp, 8(%rsi)"); line ("        movq %rbp, 16(%rsi)");
             line (("        leaq ", land, "(%rip), %rax")); line ("        movq %rax, 24(%rsi)"); line ("        movl $0, 40(%rsi)");
             line ("        movq %rbx, %rdi"); line ("        call pa_x_cb_enter");
+            line ("        cmpl $2, %eax"); line (("        je ", foreign));   { (X215d) a thread the runtime does not know: the main thread runs the call }
             line ("        testl %eax, %eax"); line (("        jne ", pend));
             { (X215c) a durable trampoline whose routine's environ has ended, or an impure one called inside a task: the callback fails
               where its boundary is open (pa_x_cb_doom lands at it) }
@@ -2954,12 +2956,18 @@ DEF
             line (("        cmpl $0, ", w (bnd + 132), "(%r12)")); line (("        je ", alive)); line (("        leaq ", w (bnd), "(%r12), %rdi")); line ("        call pa_x_cb_doom");
             line ((alive, ":"));
             { a name C gives is a name of the callback's own scope (the boundary's fresh age): kept beyond the callback it is F-scope }
-            FOR k TO np DO IF kd (kid_of (c, k)) = mk_ref THEN line (("        movq ", w (bnd + 32), "(%r12), %rax")); line (("        movq %rax, ", w (poff[k] + 8), "(%r12)")) FI OD;
+            line (("        movq ", w (bnd + 32), "(%r12), %rax"));
             REF [] STRING srcs = HEAP [1 : np + 1] STRING; REF [] INT ms = HEAP [1 : np + 1] INT;
             FOR k TO np DO srcs[k] := "+" + w (poff[k]) + "(%r12)"; ms[k] := kid_of (c, k) OD;
-            emit_call_at ("*0(%rbx)", TRUE, "8(%rbx)", srcs[1 : np], ms[1 : np], -1, rm, (is_void (rm) | "" |: hidden | "+0(%r13)" | "+" + w (res) + "(%r12)"));
-            { the bytes of the result that are no value are zeros for C (D72): the routine leaves in them what lay there }
-            FOR q TO pad_runs (rm) DO zero (pad_len (rm, q), (hidden | "+" + w (pad_off (rm, q)) + "(%r13)" | "+" + w (res + pad_off (rm, q)) + "(%r12)")) OD;
+            { the call: the names' scope from rax, the routine called with its static link, the result where C takes it.  The same
+              lines make the inner part (X215d), which the main thread runs with this frame for a thread the runtime does not know }
+            PROC the_call = VOID:
+              BEGIN FOR k TO np DO IF kd (kid_of (c, k)) = mk_ref THEN line (("        movq %rax, ", w (poff[k] + 8), "(%r12)")) FI OD;
+                    emit_call_at ("*0(%rbx)", TRUE, "8(%rbx)", srcs[1 : np], ms[1 : np], -1, rm, (is_void (rm) | "" |: hidden | "+0(%r13)" | "+" + w (res) + "(%r12)"));
+                    { the bytes of the result that are no value are zeros for C (D72): the routine leaves in them what lay there }
+                    FOR q TO pad_runs (rm) DO zero (pad_len (rm, q), (hidden | "+" + w (pad_off (rm, q)) + "(%r13)" | "+" + w (res + pad_off (rm, q)) + "(%r12)")) OD
+              END;
+            the_call;
             line (("        jmp ", done));
             line ((land, ":")); line ("        movq %rsp, %r12"); line (("        movq ", w (recoff), "(%r12), %rbx")); line (("        movq ", w (recoff + 8), "(%r12), %r13"));
             line ((pend, ":"));
@@ -2969,9 +2977,33 @@ DEF
             ELSE move (csize (rm), "+32(%rbx)", "+" + w (res) + "(%r12)")   { (the record's pending value, a scalar's: D120) }
             FI;
             line ((done, ":")); line (("        leaq ", w (bnd), "(%r12), %rdi")); line ("        call pa_x_cb_leave");
+            line ((served, ":"));
             load_c_result (rm, "+" + w (res) + "(%r12)");
             line ("        leaq -40(%rbp), %rsp"); line ("        popq %r15"); line ("        popq %r14"); line ("        popq %r13"); line ("        popq %rbx"); line ("        popq %r12"); line ("        popq %rbp");
-            line ("        .cfi_def_cfa %rsp, 8"); line ("        ret"); line ("        .cfi_endproc"); line (("        .size ", name, ", .-", name));
+            line ("        .cfi_def_cfa %rsp, 8"); line ("        ret");
+            { (X215d) on a thread the runtime does not know: the request to the main thread, which runs the inner part with this frame }
+            line ((foreign, ":")); line ("        movq %rbx, %rdi"); line (("        leaq ", inner, "(%rip), %rsi")); line ("        movq %r12, %rdx"); line ("        call pa_x_cb_ask");
+            line ("        testl %eax, %eax"); line (("        jne ", served));
+            { (the second review's F4) answered without running (an input of a session that failed): the pending value, as at pend }
+            IF is_void (rm) THEN SKIP
+            ELIF hidden THEN zero (csize (rm), "+0(%r13)")
+            ELIF kd (rm) = mk_struct THEN zero (csize (rm), "+" + w (res) + "(%r12)")
+            ELSE move (csize (rm), "+32(%rbx)", "+" + w (res) + "(%r12)")
+            FI;
+            line (("        jmp ", served));
+            line ("        .cfi_endproc"); line (("        .size ", name, ", .-", name));
+            { the inner part: the frame in rdi (on the calling thread's stack, which waits), the call on the main thread }
+            line ("        .p2align 4"); line (("        .type ", inner, ", @function")); line ((inner, ":"));
+            line ("        .cfi_startproc"); line ("        pushq %rbp"); line ("        .cfi_def_cfa_offset 16"); line ("        .cfi_offset %rbp, -16"); line ("        movq %rsp, %rbp"); line ("        .cfi_def_cfa_register %rbp");
+            line ("        pushq %r12"); line ("        .cfi_offset %r12, -24"); line ("        pushq %rbx"); line ("        .cfi_offset %rbx, -32");
+            line ("        pushq %r13"); line ("        .cfi_offset %r13, -40"); line ("        pushq %r14"); line ("        .cfi_offset %r14, -48");
+            { (no r15 here: nothing lands in the inner part, whose routine runs as a task of its own and returns; a landing of a callback
+              that its routine's C functions make lands in that callback's own adapter, which keeps r15) }
+            line ("        movq %rdi, %r12"); line (("        movq ", w (recoff), "(%r12), %rbx")); line (("        movq ", w (recoff + 8), "(%r12), %r13"));
+            line ("        movq %rbx, %rdi"); line ("        call pa_x_cb_served");   { (the witness of a durable one asked; the names' scope, a fresh age) }
+            the_call;
+            line ("        leaq -32(%rbp), %rsp"); line ("        popq %r14"); line ("        popq %r13"); line ("        popq %rbx"); line ("        popq %r12"); line ("        popq %rbp");
+            line ("        .cfi_def_cfa %rsp, 8"); line ("        ret"); line ("        .cfi_endproc"); line (("        .size ", inner, ", .-", inner));
             in_thunk := was; thunk_scratch := was_scratch
       END;
     { (X215) io_callback: a trampoline for the call of a C function that follows (rt/c/pa68par.c, pa_x_cb_for_call): the routine

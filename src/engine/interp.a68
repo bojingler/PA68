@@ -46,11 +46,16 @@ DEF
   COMMENT (X215) the trampolines the reference engine has made (spec/foreign_interface.md 4.4): the routine, its mode, its pending
     value (D120; EMPTY: zeros), the handle of the generic entry's record (rt/c/pa68ffi.c), its stub, whether it lives.  The
     process's and not a run's, like the C objects: a durable one outlives the input of a session that made it COMMENT
-  INT ncbs := 0, cbs_cap := 0;
+  INT ncbs := 0, cbs_cap := 0, nlive_cbs := 0;   # (X215d) nlive_cbs: the trampolines that live, of calls and durable #
   REF [] Value cb_routine := NIL, cb_pending := NIL; REF [] INT cb_mode := NIL; REF [] TINT cb_handle := NIL, cb_stub := NIL; REF [] BOOL cb_live := NIL;
   # (X215c) of a durable one (NEST PA68 "callback"): the witness of its routine's environ (event base, event storage), where it
     was made (a node), whether its routine is pure #
   REF [] BOOL cb_durable := NIL, cb_pure := NIL; REF [] Value cb_wbase := NIL, cb_wstore := NIL; REF [] INT cb_node := NIL;
+  # (X215d) an entry that has ended is kept, its routine with it, until the foreign layer gives its record up (pa_x_ffi_cb_end:
+    1024 others have ended after it, and no request of a thread the program does not know holds it: the second review's
+    F3): a call that waited in the queue meanwhile runs it.  (F7) The count of durable trampolines that live is the
+    session's, as the table is, not a run's #
+  REF [] BOOL cb_kept := NIL; INT ndurable := 0;
 
   COMMENT the descriptors of the POSIX layer of the GNU prelude.  They are the process's and not a run's, like the C
     objects: a file of a session lives on from input to input.  (X151) A descriptor of the program is one the host opened
@@ -668,7 +673,18 @@ DEF
       BEGIN INT pc = pc OF (stack OF task)[depth OF task]; err (whole (pc, 0) + " " + op_name[op OF instrs[pc]] + newline_char) END;
     PROC run = (REF Task task) VOID:
       BEGIN state OF task := ts_running;
-            WHILE state OF task = ts_running DO IF trace THEN traced (task) FI; step (task) OD
+            BOOL user = (parent OF task IS REF Task (NIL)) AND NOT constituent OF task;   # (X215d) the user task serves callbacks of other threads #
+            INT steps := 0;
+            WHILE state OF task = ts_running DO
+              IF trace THEN traced (task) FI; step (task);
+              IF user THEN
+                IF (steps +:= 1) >= 4096 THEN steps := 0; IF state OF task = ts_running THEN serve_now (task) FI FI;
+                IF state OF task = ts_calling THEN   # (X215d) its call is out on a thread of its own: the callbacks are served until it returns #
+                  WHILE NOT call_returned (task) DO foreign_wait; serve_now (task) OD;
+                  IF state OF task = ts_calling THEN state OF task := ts_running FI   # (the instruction is taken again: it takes the result) #
+                FI
+              FI
+            OD
       END;
     COMMENT the constituents of parallel clauses (RR 3.3, 10.2.4; Foundation 4.2, 4.3): one list of all that live, in the
       order of their creation and for every nesting level, as the fibers of the compiled engines (plan/r1_design.md).
@@ -690,10 +706,14 @@ DEF
       5.3).  Behind the hole `blocking begin` the call of a constituent is started on a thread of its own (FOREIGNCALLS)
       and the task is calling: `schedule` passes it over until the function has returned, the instruction is taken
       again then and finishes.  A record for every call a task of this run waits for COMMENT
-    MODE PendingCall = STRUCT (REF Task task, INT handle, TINT result_at);
+    MODE PendingCall = STRUCT (REF Task task, INT depth, INT handle, TINT result_at,
+                           INT held, REF Frame frame, INT label, INT up, REF Failure failure, Value action);   # (X215d) an outcome of a callback of the call, which waits for its return (held 3: fin, the first review's F9) #
     REF [] REF PendingCall pendings := HEAP [1 : 8] REF PendingCall; INT npending := 0, pending_cap := 8;
     BOOL wait_wanted := FALSE;   # the hole `blocking begin` has just been passed: the call that follows may wait #
-    PROC pending_of = (REF Task f) INT: BEGIN INT found := 0; FOR k TO npending WHILE found = 0 DO IF task OF pendings[k] IS f THEN found := k FI OD; found END;
+    PROC pending_of = (REF Task f) INT: BEGIN INT found := 0; FOR k FROM npending BY -1 TO 1 WHILE found = 0 DO IF task OF pendings[k] IS f THEN found := k FI OD; found END;   # (the newest) #
+    # (the second review's F9) the call of this instruction that is out: made at this depth (a call made inside a callback of a call
+      that is out is a call of its own, never the outer one taken again) #
+    PROC pending_at = (REF Task f, INT d) INT: BEGIN INT found := 0; FOR k FROM npending BY -1 TO 1 WHILE found = 0 DO IF (task OF pendings[k] IS f | depth OF pendings[k] = d | FALSE) THEN found := k FI OD; found END;
     PROC drop_pending = (INT k) VOID: BEGIN FOR i FROM k TO npending - 1 DO pendings[i] := pendings[i + 1] OD; npending -:= 1 END;
     PROC add_pending = (REF PendingCall p) VOID:
       BEGIN IF npending = pending_cap THEN
@@ -762,7 +782,8 @@ DEF
               INT n = nfibers - base; INT found := 0;
               FOR k FROM 0 TO n - 1 WHILE found = 0 DO INT q = base + 1 + (cur - base - 1 + k) MOD n; IF can_run (fibers[q]) THEN found := q FI OD;
               BOOL out := FALSE; FOR k FROM base + 1 TO nfibers DO IF state OF fibers[k] = ts_calling THEN out := TRUE FI OD;
-              IF found = 0 AND out THEN foreign_wait   # (F6b-2) no constituent can run and calls are out: until a function has returned #
+              IF found = 0 AND out THEN foreign_wait; serve_now (root)   # (F6b-2) no constituent can run and calls are out: until a function has returned; (X215d) or a callback comes #
+              ELIF found = 0 AND ndurable > 0 THEN foreign_wait_request; serve_now (root)   # (X215d, D120) a durable trampoline lives: a callback may UP a semaphore #
               ELIF found = 0 THEN deadlock (root, base); end_below (root, base)
               ELSE
                 REF Task f = fibers[found]; run (f); INT s = state OF f;
@@ -1179,6 +1200,15 @@ DEF
             FOR k TO ncalls_away DO IF calls_away[k] /= call THEN left +:= 1; calls_away[left] := calls_away[k] FI OD;
             ncalls_away := left
       END;
+    COMMENT (X215d) a call that a callback has started and that the reference engine cannot wait for inside the C function the
+      callback is inside (its documented limit, spec 12): nobody will take it.  Its record goes with the failure, so that the
+      task waits for the call it is inside: left behind, it was the newest record of the task, the task was taken again when
+      that call returned, before its own had, and its instruction called its C function in place with another call's
+      arguments COMMENT
+    PROC orphan_call = (REF Task task) VOID:
+      BEGIN INT q = pending_at (task, depth OF task);
+            IF q > 0 THEN INT h = handle OF pendings[q]; drop_pending (q); forget_away (h); foreign_drop (h) FI
+      END;
     COMMENT a call that nobody will finish: the program does not go on before its function has returned (what was lent to it may
       lie in what a jump leaves, or in the frames of an input of a session that failed: the review of F6b-2).  What
       the function wrote into the storage lent stands, its result is dropped COMMENT
@@ -1244,28 +1274,32 @@ DEF
     # (the first review's F4) the task whose call made trampoline k, which alone may call it (spec 4.4) #
     REF [] REF Task cb_owner := HEAP [1 : 16] REF Task;
     PROC cb_take = INT:   # a free entry of the table, which grows by doubling #
-      BEGIN INT k := 0; FOR q TO ncbs WHILE k = 0 DO IF NOT cb_live[q] THEN k := q FI OD;
+      BEGIN INT k := 0; FOR q TO ncbs WHILE k = 0 DO IF NOT cb_live[q] AND NOT cb_kept[q] THEN k := q FI OD;
             IF k = 0 THEN
               IF ncbs = cbs_cap THEN
                 INT bigger = (cbs_cap = 0 | 16 | 2 * cbs_cap);
                 REF [] Value rs = HEAP [1 : bigger] Value, ps = HEAP [1 : bigger] Value; REF [] INT ms = HEAP [1 : bigger] INT;
                 REF [] TINT hs = HEAP [1 : bigger] TINT, ss = HEAP [1 : bigger] TINT; REF [] BOOL ls = HEAP [1 : bigger] BOOL;
                 REF [] BOOL ds = HEAP [1 : bigger] BOOL, us = HEAP [1 : bigger] BOOL; REF [] Value bs = HEAP [1 : bigger] Value, ws = HEAP [1 : bigger] Value;
-                REF [] INT ns = HEAP [1 : bigger] INT;
+                REF [] INT ns = HEAP [1 : bigger] INT; REF [] BOOL ks = HEAP [1 : bigger] BOOL;
                 FOR q TO ncbs DO
                   rs[q] := cb_routine[q]; ps[q] := cb_pending[q]; ms[q] := cb_mode[q]; hs[q] := cb_handle[q]; ss[q] := cb_stub[q]; ls[q] := cb_live[q];
-                  ds[q] := cb_durable[q]; us[q] := cb_pure[q]; bs[q] := cb_wbase[q]; ws[q] := cb_wstore[q]; ns[q] := cb_node[q]
+                  ds[q] := cb_durable[q]; us[q] := cb_pure[q]; bs[q] := cb_wbase[q]; ws[q] := cb_wstore[q]; ns[q] := cb_node[q]; ks[q] := cb_kept[q]
                 OD;
                 cb_routine := rs; cb_pending := ps; cb_mode := ms; cb_handle := hs; cb_stub := ss; cb_live := ls; cbs_cap := bigger;
-                cb_durable := ds; cb_pure := us; cb_wbase := bs; cb_wstore := ws; cb_node := ns
+                cb_durable := ds; cb_pure := us; cb_wbase := bs; cb_wstore := ws; cb_node := ns; cb_kept := ks
               FI;
               k := ncbs +:= 1
             FI;
-            cb_live[k] := TRUE; cb_durable[k] := FALSE; k
+            cb_live[k] := TRUE; cb_durable[k] := FALSE; cb_kept[k] := FALSE; nlive_cbs +:= 1; k
       END;
     PROC cb_of_stub = (TINT stub) INT: BEGIN INT k := 0; FOR q TO ncbs WHILE k = 0 DO IF (cb_live[q] | cb_stub[q] = stub | FALSE) THEN k := q FI OD; k END;
     PROC cb_end = (INT k) VOID:   # (the second review's F11: a durable one's stub ends for good, never another trampoline's) #
-      IF k > 0 THEN IF cb_durable[k] THEN foreign_cb_end_durable (cb_handle[k]) ELSE foreign_cb_end (cb_handle[k]) FI; cb_live[k] := FALSE; cb_routine[k] := EMPTY; cb_pending[k] := EMPTY FI;
+      IF k > 0 THEN
+        INT gone = (cb_durable[k] | foreign_cb_end_durable (cb_handle[k]) | foreign_cb_end (cb_handle[k]));
+        cb_live[k] := FALSE; cb_kept[k] := TRUE; nlive_cbs -:= 1;
+        IF (gone > 0 | gone <= ncbs | FALSE) THEN cb_kept[gone] := FALSE; cb_routine[gone] := EMPTY; cb_pending[gone] := EMPTY FI
+      FI;
     PROC op_callback = (REF Task task, REF Act act, INT pc) VOID:
       IF c OF instrs[pc] = -1 THEN release_callback (task, act, pc)
       ELSE
@@ -1291,7 +1325,7 @@ DEF
                         TINT stub = foreign_cb_stub (h); cb_stub[k] := stub;
                         IF stub = tint_zero THEN cb_end (k); fail (task, "resource exhaustion", node, "the system gives no more executable pages for the trampolines of callbacks")
                         ELIF c OF in > 0 THEN   # (X215c) a durable one: FOREIGN, with the witness of its routine's environ (D74's rule) #
-                          cb_durable[k] := TRUE; cb_pure[k] := flags OF modes[canonical_of (m)] = 1; cb_node[k] := node;
+                          cb_durable[k] := TRUE; cb_pure[k] := flags OF modes[canonical_of (m)] = 1; cb_node[k] := node; ndurable +:= 1;
                           cb_wbase[k] := witness (task, act, pc, rv, 1); cb_wstore[k] := witness (task, act, pc, rv, 2);
                           INT fm = canonical_of (mode OF in); REF [] REF Cell fs = new_cells (1, 0);
                           v OF fs[1] := fit (child (t, fm, 1), Value (BIN long_of_tint (stub)));
@@ -1322,10 +1356,89 @@ DEF
       BEGIN Value fv = reg (act, a OF instrs[pc]); TINT stub := tint_zero;
             CASE fv IN (REF StructVal sv): IF UPB fields OF sv >= 1 THEN stub := tint_of (int_of_bits (bits_of (v OF (fields OF sv)[1]))) FI OUT SKIP ESAC;
             INT k = (stub = tint_zero | 0 | cb_of_stub (stub));
-            IF (k > 0 | cb_durable[k] | FALSE) THEN cb_end (k)
+            IF (k > 0 | cb_durable[k] | FALSE) THEN ndurable -:= 1; cb_end (k)
             ELSE fail (task, "implementation", node OF instrs[pc], "release callback is given no durable callback that lives (released already, made by no callback, or the trampoline of a call)")
             FI
       END;
+    COMMENT (X215d) a callback that a thread the program does not know asked for (rt/c/pa68ffi.c: the generic entry queues the
+      request, and the interpreter serves it every 4096 steps of the user task and where it waits: serve_now).  A fresh task
+      (path callback) runs the routine; its failure is the program's (Foundation 8.8: nothing awaits it), a jump out of it is
+      F-scope, a wait inside it that the reference engine cannot leave the C function for is F-implementation COMMENT
+    REF Task serving_task := NIL;
+    PROC served_in = (TINT id, TINT block) TINT:
+      IF serving_task IS REF Task (NIL) THEN tint_of (LENG 1)
+      ELIF INT k = SHORTEN long_of_tint (id); (k < 1 OR k > ncbs | TRUE | NOT cb_live[k] AND NOT cb_kept[k]) THEN tint_of (LENG 1)
+      ELIF NOT cb_live[k] AND NOT cb_durable[k] AND foreign_served_call = 0 THEN foreign_stub_expired; tint_of (LENG 1)   # (F3) a call's trampoline whose call has returned #
+      ELIF INT call = foreign_served_call; call > 0 THEN started_callback (call, k, block)
+      ELIF INT cm = canonical_of (cb_mode[k]); INT np = arity (t, cm) - 1; INT rm = child (t, cm, np + 1); TINT h = cb_handle[k];
+           TINT res_at = foreign_offset (block, foreign_cb_offset (h, 0));
+           state OF serving_task /= ts_running AND state OF serving_task /= ts_calling THEN
+        pending_answer (k, rm, res_at)   # (the program has failed meanwhile: the rest yield their pending values, F4) #
+      ELSE
+        CASE cb_routine[k] IN
+          (REF Closure cl):
+            BEGIN INT r = routine OF cl; REF Frame frame = frame_for (r, env OF cl);
+                  REF Task task = new_task (r, NIL, HEAP [1 : 0] Value, NIL, "callback");
+                  objects_from_c; INT cbid = -(1000000 + (cb_serial +:= 1));
+                  FOR i TO np DO
+                    INT pm = child (t, cm, i); TINT at = foreign_offset (block, foreign_cb_offset (h, i));
+                    Value v = IF kind (pm) = mk_ref THEN
+                                TINT p = foreign_get_int (at, foreign_int64); INT rmode = referent (pm);
+                                IF p = tint_zero THEN Value (nil_cell) ELSE cb_name (p, rmode, cbid, env OF frame) FI   # (the first review's F3) #
+                              ELSE value_from_c (at, pm)
+                              FI;
+                    IF i <= UPB slots OF frame THEN (slots OF frame)[i] := v FI
+                  OD;
+                  TINT answer := tint_of (LENG 1);
+                  # (the second review's F8) the witness is asked in the task that made the trampoline, not in the serving one (a request
+                    served inside a served callback); a task of an earlier run of a session, or none, leaves the serving task #
+                  REF Task maker = (k <= UPB cb_owner | (cb_owner[k] IS REF Task (NIL) | serving_task | (depth OF cb_owner[k] > 0 | cb_owner[k] | serving_task)) | serving_task);
+                  IF (cb_durable[k] | NOT witness_lives (maker, (stack OF maker)[depth OF maker], k) | FALSE) THEN
+                    fail (task, "scope", cb_node[k], "a durable callback is called after the environ of its routine has ended")
+                  ELSE
+                    push_act (task, r, frame, -1); run (task);
+                    INT st = state OF task;
+                    IF st = ts_cb_back THEN state OF task := ts_done; IF kind (rm) /= mk_void THEN value_to_c (res_at, rm, cb_result) FI; answer := tint_zero
+                    ELIF st = ts_jumped THEN
+                      state OF task := ts_running;
+                      fail (task, "scope", -1, "a jump leaves a callback that a thread the program does not know called: its target belongs to another task")
+                    ELIF st = ts_blocked OR st = ts_calling OR st = ts_waiting THEN
+                      fail (task, "implementation", node OF instrs[pc OF (stack OF task)[depth OF task] - 1],
+                            "the reference engine cannot leave a C function while a callback inside it waits (a DOWN that halts, a call that may wait)")
+                    FI
+                  FI;
+                  objects_to_c; forget_away (cbid);
+                  IF state OF task = ts_failed THEN failure OF serving_task := failure OF task; state OF serving_task := ts_failed FI;
+                  (answer = tint_zero | answer | pending_answer (k, rm, res_at))   # (F4: the routine has not run to its end: the pending value) #
+            END
+        OUT pending_answer (k, rm, res_at)
+        ESAC
+      FI;
+    COMMENT (X215d) a callback that a call that is out made on its own thread (a function marked BLOCKING): it runs in the task
+      that made the call (which waits for the call), as a nested run as callback_in has it; a jump out of it and a failure in
+      it wait in the call's record for its return (D120), and every later callback of the call yields its pending value COMMENT
+    PROC started_callback = (INT call, INT k, TINT block) TINT:
+      BEGIN INT q := 0; FOR i TO npending WHILE q = 0 DO IF handle OF pendings[i] = call THEN q := i FI OD;
+            INT cm = canonical_of (cb_mode[k]); INT np = arity (t, cm) - 1; INT rm = child (t, cm, np + 1); TINT h = cb_handle[k];
+            TINT res_at = foreign_offset (block, foreign_cb_offset (h, 0));
+            PROC pending = TINT: pending_answer (k, rm, res_at);
+            IF q = 0 THEN pending
+            ELIF REF PendingCall p = pendings[q]; held OF p /= 0 OR finished THEN pending
+            ELSE REF Task task = task OF p; INT floor = depth OF task;
+                 IF ncb_calls = UPB cb_calls THEN REF [] CbCall bigger = HEAP [1 : 2 * UPB cb_calls] CbCall; FOR i TO ncb_calls DO bigger[i] := cb_calls[i] OD; cb_calls := bigger FI;
+                 cb_calls[ncb_calls +:= 1] := (task, floor, 0, NIL, 0, 0, EMPTY);
+                 state OF task := ts_running;
+                 TINT answer = callback_in (tint_of (LENG k), block);   # (on the record just made: its task, its floor) #
+                 CbCall out = cb_calls[ncb_calls]; ncb_calls -:= 1;
+                 IF held OF out = 1 THEN held OF p := 1; frame OF p := frame OF out; label OF p := label OF out; up OF p := up OF out FI;
+                 IF held OF out = 3 THEN held OF p := 3; action OF p := action OF out FI;   # (the first review's F9: fin behind the return) #
+                 IF state OF task = ts_failed THEN held OF p := 2; failure OF p := failure OF task FI;
+                 state OF task := ts_calling; depth OF task := floor;
+                 answer
+            FI
+      END;
+    PROC serve_now = (REF Task task) VOID:   # the user task serves the requests of callbacks that wait #
+      IF foreign_requests THEN REF Task was = serving_task; serving_task := task; foreign_serve (served_in); serving_task := was FI;
     # the floor of the innermost call out of the task under whose callback the task runs now: 0 when there is none #
     PROC cb_floor = (REF Task task) INT:
       BEGIN INT f := 0; FOR q FROM ncb_calls BY -1 TO 1 WHILE f = 0 DO IF (task OF cb_calls[q] IS task | depth OF task > floor OF cb_calls[q] | FALSE) THEN f := q FI OD; f END;
@@ -1375,18 +1488,20 @@ DEF
         CASE action IN (REF Closure cl): BEGIN INT r = routine OF cl; push_act (task, r, frame_for (r, env OF cl), -1); run (task) END OUT SKIP ESAC;
         IF state OF task = ts_cb_back OR state OF task = ts_running THEN state OF task := ts_done; depth OF task := 0; finished := TRUE FI
       FI;
+    # the answer of trampoline k while an outcome waits: its pending value (D120; zeros where there is none), into the result's place #
+    PROC pending_answer = (INT k, INT rm, TINT res_at) TINT:
+      BEGIN IF NOT is_struct (rm) AND kind (rm) /= mk_void THEN
+              CASE cb_pending[k] IN (VOID): SKIP OUT value_to_c (res_at, rm, cb_pending[k]) ESAC
+            FI;
+            tint_of (LENG 1)
+      END;
     PROC callback_in = (TINT id, TINT block) TINT:
       IF ncb_calls = 0 THEN tint_of (LENG 1)
       ELSE INT k = SHORTEN long_of_tint (id); REF CbCall top = cb_calls[ncb_calls]; REF Task task = task OF top;
            IF (k <= UPB cb_owner | NOT cb_durable[k] AND (cb_owner[k] ISNT task) | FALSE) THEN foreign_wrong_task FI;   # (the first review's F4) a routine of another task's call (a durable one may be called by any) #
            INT cm = canonical_of (cb_mode[k]); INT np = arity (t, cm) - 1; INT rm = child (t, cm, np + 1); TINT h = cb_handle[k];
            TINT res_at = foreign_offset (block, foreign_cb_offset (h, 0));
-           PROC pending = TINT:
-             BEGIN IF NOT is_struct (rm) AND kind (rm) /= mk_void THEN
-                     CASE cb_pending[k] IN (VOID): SKIP OUT value_to_c (res_at, rm, cb_pending[k]) ESAC
-                   FI;
-                   tint_of (LENG 1)
-             END;
+           PROC pending = TINT: pending_answer (k, rm, res_at);
            IF held OF top /= 0 OR state OF task /= ts_running OR finished THEN pending
            ELIF base OF task + depth OF task >= call_depth THEN exhausted (task); pending
            ELIF (cb_durable[k] | NOT witness_lives (task, (stack OF task)[depth OF task], k) | FALSE) THEN   # (X215c, D74's rule) #
@@ -1413,6 +1528,7 @@ DEF
                        push_act (task, r, frame, -1); run (task);
                        INT st = state OF task;
                        IF st = ts_blocked OR st = ts_calling OR st = ts_waiting THEN
+                         IF st = ts_calling THEN orphan_call (task) FI;
                          fail (task, "implementation", node OF instrs[pc OF (stack OF task)[depth OF task] - 1],
                                "the reference engine cannot leave a C function while a callback inside it waits (a DOWN that halts, a call that may wait)")
                        FI;
@@ -1437,7 +1553,7 @@ DEF
             all_done_out;   # (X151, X76) a C function may wait for an answer to a line held, or write the file itself #
             TINT function = foreign_function (a);
             BOOL may_wait = wait_wanted; wait_wanted := FALSE;   # (F6b-2) the call stands behind `blocking begin` #
-            INT out = pending_of (task);                         # this instruction has started its call before: it is taken again because the function has returned #
+            INT out = pending_at (task, depth OF task);          # this instruction has started its call before: it is taken again because the function has returned #
             ArgClass result_class = (is_struct (m) | classify (t, m) | ArgClass (class_none, class_none));
             INT size = size_of (m);
             INT k = kind (m);   # 1 to 5: INT REAL BOOL CHAR BITS of at most a word; 6: a 128-bit integer or word; 7: LONG REAL; 8: a structure; else no result #
@@ -1493,10 +1609,21 @@ DEF
                  | foreign_start (function, foreign_form_aggregate, 0, result_at, c1 OF result_class, c2 OF result_class))
               OUT foreign_start (function, foreign_form_int, foreign_none, tint_zero, 0, 0)
               ESAC;
-            IF out > 0 THEN
+            IF (out > 0 | NOT foreign_take (handle OF pendings[out]) | FALSE) THEN
+              # a guard no test may reach (a call into C with stale arguments is never acceptable): the call this instruction
+                started has not returned, so the instruction is not to be taken again; the run ends, the call is nobody's #
+              INT h = handle OF pendings[out]; drop_pending (out); forget_away (h); foreign_drop (h);
+              fail (task, "implementation", node, "the reference engine took the call of the C function " + symbols[a] + " again before it had returned (an internal fault)")
+            ELIF out > 0 THEN
               REF PendingCall p = pendings[out]; drop_pending (out);
-              foreign_take (handle OF p); bad_character := FALSE;
-              results (result_at OF p); after_call; forget_away (handle OF p)
+              bad_character := FALSE;
+              results (result_at OF p); after_call; forget_away (handle OF p);
+              FOR i TO c DO IF c_borrowed (t, mode OF instrs[extra[b + i - 1]]) = 4 THEN cb_end (cb_of_stub (tint_of (int_of (args[i])))) FI OD;   # (X215d) the trampolines of the call end #
+              # (X215d, D120) an outcome of a callback of the call goes on now that it has returned #
+              IF held OF p = 2 THEN failure OF task := failure OF p; state OF task := ts_failed
+              ELIF held OF p = 1 AND state OF task = ts_running THEN jump_task (task, frame OF p, label OF p, up OF p)
+              ELIF held OF p = 3 AND state OF task = ts_running THEN settled (task, action OF p)   # (the first review's F9) #
+              FI
             ELIF undefined_arg THEN fail (task, "undefined value", node, "an undefined value is passed to the C function " + symbols[a])
             ELIF function = tint_zero THEN fail (task, "implementation", node, "the C function " + symbols[a] + " is not among the symbols of the reference engine")
             ELSE foreign_begin; bad_character := FALSE; objects_to_c;
@@ -1643,7 +1770,7 @@ DEF
                  OD;
                  IF no_storage THEN fail (task, "implementation", node, "no memory for the storage lent to the C function " + symbols[a])
                  ELIF NOT foreign_fits THEN fail (task, "implementation", node, "the call of the C function " + symbols[a] + " has more arguments than the reference engine passes")
-                 ELSE INT handle = (may_wait AND constituent OF task | started (result_at) | 0);
+                 ELSE INT handle = (may_wait AND (constituent OF task OR nlive_cbs > 0) | started (result_at) | 0);   # (X215d) the user task's too while trampolines live: the interpreter serves their callbacks meanwhile #
                       IF handle = 0 THEN
                         COMMENT (X215) the call is out on this thread while it runs: a callback comes in (callback_in) with the task and
                           the floor of this call, and the storage lent to be written is exchanged at its entry and exit COMMENT
@@ -1672,7 +1799,7 @@ DEF
                         FOR q TO nlent DO
                           FOR k TO lent_n[q] DO note_away (block_cell (q, k), lent_mode[q], foreign_offset (lent_to[q], (k - 1) * lent_bytes[q]), handle, written[q]) OD
                         OD;
-                        note_call_away (handle); add_pending (HEAP PendingCall := (task, handle, result_at));
+                        note_call_away (handle); add_pending (HEAP PendingCall := (task, depth OF task, handle, result_at, 0, NIL, 0, 0, NIL, EMPTY));
                         pc OF act := pc; state OF task := ts_calling
                       FI
                  FI
@@ -3335,6 +3462,11 @@ DEF
         REF StructVal s = struct_of (a1); REF Cell f = (s IS REF StructVal (NIL) | nil_cell | cell_of (v OF (fields OF s)[1]));
         IF f IS nil_cell THEN fail (task, "nil dereference", node, "DOWN of NIL"); set := FALSE
         ELIF int_of (v OF f) > LENG 0 THEN v OF f := int_of (v OF f) - LENG 1; r := EMPTY
+        ELIF (NOT constituent OF task | path OF task = "callback" | FALSE) THEN   # (the second review's F8) a served callback: it cannot halt inside the generic entry #
+          fail (task, "implementation", node, "the reference engine cannot leave a C function while a callback inside it waits (a DOWN that halts, a call that may wait)"); set := FALSE
+        ELIF (NOT constituent OF task | ndurable > 0 AND (parent OF task IS REF Task (NIL)) | FALSE) THEN
+          # (X215d, D120) a durable trampoline lives: a callback of another thread may raise it; the DOWN is taken again behind #
+          foreign_wait_request; serve_now (task); pc OF act := pc; set := FALSE
         ELIF NOT constituent OF task THEN   # outside every parallel clause nobody can raise it (Foundation 4.3) #
           fail (task, "deadlock", node, "the user task is halted at DOWN"); set := FALSE
         ELSE # halt: this instruction is taken again when the constituent runs again #
@@ -3591,6 +3723,7 @@ DEF
     exec_op[io_lend_row] := op_nop_label;   # (X100) nothing to do: the call behind it lends the whole row, laid out with zeros, by the mark (op_foreign, X153) #
     exec_op[io_c_clean] := op_c_clean;
     exec_op[io_callback] := op_callback;
+    foreign_serving_on;   # (X215d) from now on the generic entry hands the callbacks of other threads to the interpreter; (F7) what waits is served by this run's polls and waits #
     exec_op[io_ret] := op_ret;
     exec_op[io_br] := op_br;
     exec_op[io_brfalse] := op_brfalse;

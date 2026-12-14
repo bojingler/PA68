@@ -1,0 +1,18 @@
+COMMENT A DOWN in a later input while a durable trampoline made by an earlier one lives (the second review of X215c and X215d,
+  F7): a callback may raise it, so the user task waits for one (the interpreting session counted the durable trampolines
+  per input and said F-deadlock) COMMENT
+PR link "pa68ffitest" PR MODE Handler = PROC (INT) INT
+PROC durable = (Handler h) FOREIGN: NEST PA68 "callback"
+PROC undurable = (FOREIGN f) VOID: NEST PA68 "release callback"
+PROC (INT, FOREIGN) INT later_keep = NEST C "ffitest_later_keep"
+PROC (INT, INT) INT later_start = NEST C "ffitest_later_start"
+PROC INT later_join = NEST BLOCKING C "ffitest_later_join"
+SEMA s = LEVEL 0
+INT seen := 0
+FOREIGN h = durable ((INT k) INT: BEGIN seen +:= 1; UP s; k END)
+later_keep (0, h)
+later_start (0, 300)
+DOWN s
+seen
+later_join
+undurable (h)

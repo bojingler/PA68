@@ -860,6 +860,47 @@ int64_t ffitest_result_pads(void *f, void *g) {
 }
 /* (X215c) a function that gives a routine its own pointer: release callback given the trampoline of a call */
 int64_t ffitest_call_self(int64_t (*f)(int64_t)) { return f((int64_t)(intptr_t)f); }
+/* (X215d) callbacks from threads of the C library's own: n calls on each of several threads at once, joined before the
+   function returns (a call that waits for them: the program marks it BLOCKING); and a durable callback called later by a
+   thread of its own, while the program goes on, until the program asks for the sum */
+#include <pthread.h>
+struct ffitest_tjob { int64_t (*f)(int64_t); int64_t n, base, sum; };
+static void *ffitest_tbody(void *p) { struct ffitest_tjob *j = p; for (int64_t k = 1; k <= j->n; k++) j->sum += j->f(j->base + k); return NULL; }
+int64_t ffitest_on_threads(int64_t (*f)(int64_t), int64_t threads, int64_t n) {
+  struct ffitest_tjob jobs[16]; pthread_t th[16]; int64_t started = 0, s = 0;
+  if (threads > 16) threads = 16;
+  for (int64_t k = 0; k < threads; k++) { jobs[k] = (struct ffitest_tjob){ f, n, 1000 * k, 0 }; if (pthread_create(&th[k], NULL, ffitest_tbody, &jobs[k]) == 0) started++; else break; }
+  for (int64_t k = 0; k < started; k++) { pthread_join(th[k], NULL); s += jobs[k].sum; }
+  return started == threads ? s : -1;
+}
+static pthread_t ffitest_ticker; static struct ffitest_tjob ffitest_tick_job; static int ffitest_ticking;
+int64_t ffitest_tick_start(int64_t (*f)(int64_t), int64_t n) {
+  ffitest_tick_job = (struct ffitest_tjob){ f, n, 0, 0 };
+  ffitest_ticking = pthread_create(&ffitest_ticker, NULL, ffitest_tbody, &ffitest_tick_job) == 0;
+  return ffitest_ticking;
+}
+int64_t ffitest_tick_wait(void) { if (ffitest_ticking) { pthread_join(ffitest_ticker, NULL); ffitest_ticking = 0; } return ffitest_tick_job.sum; }
+/* (X215d) whether the function goes on, behind a callback, on the thread it began on (C's thread-locals, errno, locks held) */
+int64_t ffitest_same_thread(int64_t (*f)(int64_t), int64_t n) {
+  pthread_t me = pthread_self(); int64_t s = 0, same = 1;
+  for (int64_t k = 1; k <= n; k++) { s += f(k); same &= pthread_equal(me, pthread_self()) != 0; }
+  return same ? s : -s;
+}
+/* (X215d) a loop that stops where its callback answers nonzero, then work deep on its stack for a while (it fills what lies
+   below its frame: where the callbacks' frames were) before it returns */
+static __attribute__((noinline)) int64_t ffitest_deep(int64_t n) {
+  volatile unsigned char b[1024]; for (int i = 0; i < 1024; i++) b[i] = 0x5a;
+  if (n == 0) { struct timespec t = { 0, 20000000 }; nanosleep(&t, NULL); return b[7]; }
+  return ffitest_deep(n - 1) + b[n % 1024];
+}
+int64_t ffitest_stop_then_deep(int64_t n, int32_t (*f)(int64_t)) {
+  int64_t k = 0; while (k < n) { k++; if (f(k)) break; }
+  ffitest_stopped_at = k;
+  int64_t d = ffitest_deep(64);
+  ffitest_flag_b = 1;   /* (the program's collections may end now) */
+  return d > 0 ? k : -k;
+}
+int64_t ffitest_flags_clear(int64_t unused) { (void)unused; ffitest_flag_a = ffitest_flag_b = 0; return 0; }
 
 /* (X215, the first review of X215a and X215b, build/validation/x215/review/REPORT.md) the functions of its tests: a C function
    that keeps values in the callee-saved registers across its calls of a routine, as a C compiler does at -O2 (F1); two
@@ -900,6 +941,9 @@ int64_t ffitest_flag_set(int64_t i) { __atomic_store_n(&ffitest_flags[i & 15], 1
 int64_t ffitest_flag_get(int64_t i) { return __atomic_load_n(&ffitest_flags[i & 15], __ATOMIC_SEQ_CST); }
 int64_t ffitest_flag_wait(int64_t i) { int64_t end = ffitest_ms(0) + 20000; while (!__atomic_load_n(&ffitest_flags[i & 15], __ATOMIC_SEQ_CST) && ffitest_ms(0) < end) { } return ffitest_flags[i & 15]; }
 int64_t ffitest_sleep_ms(int64_t ms) { struct timespec t = { ms / 1000, (ms % 1000) * 1000000 }; nanosleep(&t, NULL); return ms; }
+int64_t ffitest_call_then_sleep(int64_t (*f)(int64_t), int64_t x, int64_t ms) {   /* (marked BLOCKING by the program) calls back, then sleeps before it returns */
+  int64_t r = f(x); ffitest_sleep_ms(ms); return r;
+}
 int64_t ffitest_fold3(int64_t n, int64_t (*f)(int64_t)) {   /* every result folded: s * 3 + f(k), said on the standard output */
   int64_t s = 0; for (int64_t k = 1; k <= n; k++) s = s * 3 + f(k);
   char t[64]; int l = snprintf(t, sizeof t, "fold3: %lld\n", (long long)s); if (write(1, t, (size_t)l) < 0) { } return s;
@@ -911,3 +955,113 @@ int64_t ffitest_raw_struct(int64_t (*f)(struct ffitest_tb, struct ffitest_tb2, u
   struct ffitest_tb s = { 2, 1.5, 0 }; struct ffitest_tb2 t = { 0x80, 3 };
   return f(s, t, 0xfe);
 }
+
+/* (X215, the second review of X215c and X215d, build/validation/x215/review_cd/REPORT.md) the functions of its tests */
+#include <stdatomic.h>
+/* whether a request of a thread the runtime does not know is queued for the main thread: the compiled runtime's count or the
+   reference engine's (rt/c/pa68ffi.c).  Weak references: the linker exports the counts of a program that links this
+   library, the reference engine exports its own; where neither is seen (-1), a while instead */
+extern _Atomic int64_t pa_cb_requests __attribute__((weak)), pa_ffi_requests __attribute__((weak));
+static int64_t ffitest_queued(void) {
+  if (!&pa_cb_requests && !&pa_ffi_requests) return -1;
+  return (&pa_cb_requests ? atomic_load(&pa_cb_requests) : 0) + (&pa_ffi_requests ? atomic_load(&pa_ffi_requests) : 0);
+}
+static void ffitest_until_queued(void) {   /* until the request is queued (a while, where the counts cannot be seen) */
+  int64_t end = ffitest_ms(0) + 20000;
+  for (;;) { int64_t q = ffitest_queued(); if (q < 0) { struct timespec t = { 0, 200000000 }; nanosleep(&t, NULL); return; } if (q > 0 || ffitest_ms(0) > end) return; }
+}
+/* F1: a call on its way.  A thread takes the entry from the stub's slot as the stub's jump does (rt/c/pa68ffi.c: the slot lies a
+   page behind the stub, the record at 0, the entry at 8), says so, and waits; the program releases the trampoline meanwhile;
+   then the thread goes on as the jump goes on: into the entry with the slot in r10 (the record is read there) */
+int64_t ffitest_r10_call(void *entry, void *slot, int64_t x);
+__asm__(".text\n\t.globl ffitest_r10_call\n\t.type ffitest_r10_call, @function\nffitest_r10_call:\n\t"
+        "movq %rsi, %r10\n\tmovq %rdi, %rax\n\tmovq %rdx, %rdi\n\tjmp *%rax\n\t.size ffitest_r10_call, .-ffitest_r10_call\n");
+static void *ffitest_way_stub; static _Atomic int ffitest_way_state; static int64_t ffitest_way_result; static pthread_t ffitest_way_th;
+static void *ffitest_way_body(void *p) {
+  (void)p; char *slot = (char *)ffitest_way_stub + 4096; void *entry = __atomic_load_n((void **)(slot + 8), __ATOMIC_ACQUIRE);
+  atomic_store(&ffitest_way_state, 1);
+  while (atomic_load(&ffitest_way_state) != 2) { }
+  ffitest_way_result = ffitest_r10_call(entry, slot, 7);
+  return NULL;
+}
+int64_t ffitest_way_start(void *stub) { ffitest_way_stub = stub; atomic_store(&ffitest_way_state, 0); return pthread_create(&ffitest_way_th, NULL, ffitest_way_body, NULL) == 0; }
+int64_t ffitest_way_read(void) { while (atomic_load(&ffitest_way_state) != 1) { } return 1; }
+int64_t ffitest_way_finish(void) { atomic_store(&ffitest_way_state, 2); pthread_join(ffitest_way_th, NULL); return ffitest_way_result; }
+/* F3: a thread calls a trampoline and waits in the queue (say it once it is queued); the program meanwhile ends 1024 others */
+static int64_t (*ffitest_q_f)(int64_t); static int64_t ffitest_q_x, ffitest_q_result; static _Atomic int ffitest_q_asked; static pthread_t ffitest_q_th;
+static void *ffitest_q_body(void *p) { (void)p; atomic_store(&ffitest_q_asked, 1); ffitest_q_result = ffitest_q_f(ffitest_q_x); return NULL; }
+int64_t ffitest_q_start(int64_t (*f)(int64_t), int64_t x) { ffitest_q_f = f; ffitest_q_x = x; atomic_store(&ffitest_q_asked, 0); return pthread_create(&ffitest_q_th, NULL, ffitest_q_body, NULL) == 0; }
+int64_t ffitest_q_queued(void) { while (!atomic_load(&ffitest_q_asked)) { } ffitest_until_queued(); return 1; }
+int64_t ffitest_q_join(void) { pthread_join(ffitest_q_th, NULL); return ffitest_q_result; }
+/* F2, F5: threads that call kept trampolines, each after a delay; whether each has asked */
+static int64_t (*ffitest_later_f[4])(int64_t); static _Atomic int ffitest_later_asked[4]; static pthread_t ffitest_later_th[4]; static int ffitest_later_n;
+struct ffitest_later_job { int i; int64_t ms; };
+static struct ffitest_later_job ffitest_later_jobs[4];
+static void *ffitest_later_body(void *p) {
+  struct ffitest_later_job *j = p;
+  if (j->ms > 0) { struct timespec t = { j->ms / 1000, (j->ms % 1000) * 1000000 }; nanosleep(&t, NULL); }
+  atomic_store(&ffitest_later_asked[j->i], 1);
+  (void)ffitest_later_f[j->i](j->i + 1);
+  return NULL;
+}
+int64_t ffitest_later_keep(int64_t i, int64_t (*f)(int64_t)) { ffitest_later_f[i & 3] = f; return 0; }
+int64_t ffitest_later_start(int64_t i, int64_t ms) {
+  ffitest_later_jobs[i & 3] = (struct ffitest_later_job){ (int)(i & 3), ms }; atomic_store(&ffitest_later_asked[i & 3], 0);
+  return pthread_create(&ffitest_later_th[ffitest_later_n++], NULL, ffitest_later_body, &ffitest_later_jobs[i & 3]) == 0;
+}
+int64_t ffitest_later_asked_now(int64_t i) { return atomic_load(&ffitest_later_asked[i & 3]); }
+int64_t ffitest_later_queued(int64_t i) { while (!atomic_load(&ffitest_later_asked[i & 3])) { } ffitest_until_queued(); return 1; }
+__attribute__((pure)) int64_t ffitest_later_kick(int64_t i) { return ffitest_later_start(i, 0) + ffitest_later_queued(i); }   /* (from a task: the program marks it PURE) */
+int64_t ffitest_later_join(void) { for (int k = 0; k < ffitest_later_n; k++) pthread_join(ffitest_later_th[k], NULL); ffitest_later_n = 0; return 0; }
+/* F6: a thread calls a trampoline, then writes a line of its own on descriptor 1 at once, then calls a second one */
+static int64_t (*ffitest_say_f)(int64_t), (*ffitest_say_g)(int64_t); static pthread_t ffitest_say_th;
+static void *ffitest_say_body(void *p) {
+  (void)p; int64_t r = ffitest_say_f(2);
+  char text[64]; int l = snprintf(text, sizeof text, "C thread after the callback: %lld\n", (long long)r);
+  if (write(1, text, (size_t)l) < 0) { }
+  (void)ffitest_say_g(r);
+  return NULL;
+}
+int64_t ffitest_say_start(int64_t (*f)(int64_t), int64_t (*g)(int64_t)) { ffitest_say_f = f; ffitest_say_g = g; return pthread_create(&ffitest_say_th, NULL, ffitest_say_body, NULL) == 0; }
+int64_t ffitest_say_join(void) { pthread_join(ffitest_say_th, NULL); return 0; }
+/* the first review's F8: a function that holds a lock while it calls its routine, and says how its call ended; a second call
+   while the lock is held (a call left in the middle) says so */
+static pthread_mutex_t ffitest_locked_mu = PTHREAD_MUTEX_INITIALIZER;
+int64_t ffitest_locked(int64_t (*f)(int64_t), int64_t x) {
+  char t[96]; int l;
+  if (pthread_mutex_trylock(&ffitest_locked_mu) != 0) { l = snprintf(t, sizeof t, "locked: the lock is held by a call left in the middle\n"); if (write(1, t, (size_t)l) < 0) { } return -1; }
+  int64_t r = f(x);
+  pthread_mutex_unlock(&ffitest_locked_mu);
+  l = snprintf(t, sizeof t, "locked: done %lld\n", (long long)r); if (write(1, t, (size_t)l) < 0) { }
+  return r;
+}
+/* F4, F7: a thread held until the program says go (so that its request comes where the transcript says), then until its
+   request is queued */
+static _Atomic int ffitest_q_go;
+static void *ffitest_qh_body(void *p) {
+  (void)p; while (!atomic_load(&ffitest_q_go)) { struct timespec t = { 0, 1000000 }; nanosleep(&t, NULL); }
+  atomic_store(&ffitest_q_asked, 1); ffitest_q_result = ffitest_q_f(ffitest_q_x); return NULL;
+}
+int64_t ffitest_q_held_start(int64_t (*f)(int64_t), int64_t x) {
+  ffitest_q_f = f; ffitest_q_x = x; atomic_store(&ffitest_q_asked, 0); atomic_store(&ffitest_q_go, 0);
+  return pthread_create(&ffitest_q_th, NULL, ffitest_qh_body, NULL) == 0;
+}
+int64_t ffitest_q_go_queued(void) { atomic_store(&ffitest_q_go, 1); return ffitest_q_queued(); }
+/* F12: the standard input becomes a pipe whose line comes only once a callback has said so (ffitest_late_seen): a read that is
+   no wait for callbacks never gets its line */
+static int ffitest_late_fd[2]; static _Atomic int ffitest_late_said;
+static void *ffitest_late_body(void *p) {
+  (void)p; while (!atomic_load(&ffitest_late_said)) { struct timespec t = { 0, 1000000 }; nanosleep(&t, NULL); }
+  if (write(ffitest_late_fd[1], "hello\n", 6) < 0) { }
+  close(ffitest_late_fd[1]); return NULL;
+}
+int64_t ffitest_late_stdin(void) {
+  pthread_t th; atomic_store(&ffitest_late_said, 0);
+  if (pipe(ffitest_late_fd) != 0 || dup2(ffitest_late_fd[0], 0) < 0) return 0;
+  close(ffitest_late_fd[0]);
+  if (pthread_create(&th, NULL, ffitest_late_body, NULL) != 0) return 0;
+  pthread_detach(th); return 1;
+}
+int64_t ffitest_late_seen(void) { atomic_store(&ffitest_late_said, 1); return 1; }
+/* F3: the same, from inside the call the routine is given to: the thread has taken the entry when the call returns */
+int64_t ffitest_way_in_call(void *f) { ffitest_way_start(f); return ffitest_way_read(); }

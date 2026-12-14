@@ -1,0 +1,23 @@
+COMMENT A call of a thread the program does not know that waits in the queue while the program releases the durable
+  callback it called and makes another (spec/foreign_interface.md 4.4, 4.5; X215d): it runs the routine it called, never the
+  other one.  The thread calls once and waits; the program, inside a C call that serves nothing, gives it time to ask,
+  then releases the callback, makes another, and polls COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+  PROC undurable = (FOREIGN f) VOID: NEST PA68 "release callback";
+  PROC (FOREIGN, INT) INT tick_start = NEST C "ffitest_tick_start";
+  PROC (INT) INT until = NEST C "ffitest_until";
+  PROC INT tick_wait = NEST BLOCKING C "ffitest_tick_wait";
+  INT seen := 0, wrong := 0;
+  FOREIGN h = durable ((INT k) INT: BEGIN seen +:= 1; 10 * k END);
+  VOID (tick_start (h, 1));
+  VOID (until (100));
+  undurable (h);
+  FOREIGN other = durable ((INT k) INT: BEGIN wrong +:= 1; k END);
+  INT n := 0;
+  FOR i TO 2000000 DO n +:= 1 OD;
+  print (("seen ", whole (seen, 0), ", wrong ", whole (wrong, 0), ", sum ", whole (tick_wait, 0), newline));
+  undurable (other)
+END

@@ -1,0 +1,24 @@
+COMMENT (the reference engine's form of callbacks_served_down.a68) A callback a thread of the C library asked for halts at a
+  DOWN: the reference engine runs such a callback inside its generic entry and cannot halt it there; it ends with its
+  documented F-implementation, never waits for ever (the second review of X215c and X215d, F8) COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+  PROC undurable = (FOREIGN f) VOID: NEST PA68 "release callback";
+  PROC (INT, FOREIGN) INT later_keep = NEST C "ffitest_later_keep";
+  PROC (INT, INT) INT later_start = NEST C "ffitest_later_start";
+  PROC INT later_join = NEST BLOCKING C "ffitest_later_join";
+  SEMA go = LEVEL 0;
+  INT stage := 0;
+  FOREIGN h = durable ((INT k) INT: BEGIN stage := 1; DOWN go; stage := 2; 10 * k END);
+  VOID (later_keep (0, h)); VOID (later_start (0, 0));
+  INT n := 0;
+  WHILE stage = 0 DO n +:= 1 OD;
+  print (("halted at stage ", whole (stage, 0), newline));
+  UP go;
+  WHILE stage = 1 DO n +:= 1 OD;
+  print (("went on to stage ", whole (stage, 0), newline));
+  VOID (later_join);
+  undurable (h)
+END

@@ -17,6 +17,7 @@ def main():
     ap.add_argument("--max-peak-kib", type=int, default=65536); ap.add_argument("files", nargs="+")
     ap.add_argument("--timeout", type=int, default=600, help="seconds for one program")
     ap.add_argument("--max-walked", type=int, default=None, help="elements the collections may walk one by one")
+    ap.add_argument("--max-collections", type=int, default=None, help="collections the run may make (X215: a poll that pays for a request again and again)")
     ap.add_argument("--max-stack-words", type=int, default=None, help="words of data stacks the collections may read")
     ap.add_argument("--max-total-kib", type=int, default=None, help="KiB the program may allocate in all")
     ap.add_argument("--max-domain-kib", action="append", default=[], help="D=N: the peak of the collector's domain D in KiB")
@@ -34,7 +35,8 @@ def main():
         if not m: problems.append("no collector report on stderr")
         else:
             collections, ms, peak, total = (int(x) for x in m.groups()[:4]); walked = m.group(5); stack_words = m.group(6)
-            if collections == 0 and a.max_total_kib is None: problems.append("no collection happened")
+            if collections == 0 and a.max_total_kib is None and a.max_collections is None: problems.append("no collection happened")
+            if a.max_collections is not None and collections > a.max_collections: problems.append(f"{collections} collections, at most {a.max_collections} expected")
             if a.max_total_kib is not None and total > a.max_total_kib: problems.append(f"{total} KiB allocated in all, at most {a.max_total_kib} expected")
             if peak > a.max_peak_kib: problems.append(f"peak heap {peak} KiB exceeds {a.max_peak_kib} KiB")
             if a.max_walked is not None:

@@ -273,7 +273,7 @@ spec/foreign_interface.md section 10 lists the codes; a hole is `NEST C "symbol"
 | `E-FFI-12` | `BLOCKING` on a hole that is no C function required as a routine: an intrinsic, an object | coercion | `tests/run/fail_foreign.a68` |
 | `E-FFI-13` | a vector kernel of the runtime (`pa68_vec_...`) applied outside the modules of the library | coercion | `tests/run/fail_kernel.a68` |
 | `E-FFI-14` | a routine parameter of a hole marked `PURE` that is no pure routine: a pure C function calls back on the task that calls it (X215) | coercion | `tests/run/fail_callback_modes.a68` |
-| `E-FFI-15` | the intrinsic `callback` or `release callback` of another shape than the body of a routine text of one parameter, a routine C may call, yielding `FOREIGN`, respectively of one `FOREIGN` parameter yielding `VOID` (X215c) | coercion | `tests/run/fail_callback_durable.a68` |
+| `E-FFI-15` | the intrinsic `callback` or `release callback` of another shape than the body of a routine text of one parameter that an identity declaration declares (not an operation's), a routine C may call, yielding `FOREIGN`, respectively of one `FOREIGN` parameter yielding `VOID` (X215c) | coercion | `tests/run/fail_callback_durable.a68` |
 | `E-FFI-16` | a pending part that does not fit (D120): on a hole that is no C function given routines, more units than routine parameters, a unit that needs an environ, a routine that yields `VOID` or a structure (X215) | coercion | `tests/run/fail_callback_modes.a68` |
 
 ## The intermediate representation (`E-IR`)

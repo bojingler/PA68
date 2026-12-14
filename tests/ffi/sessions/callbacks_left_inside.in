@@ -1,0 +1,13 @@
+COMMENT An input fails while another constituent of its parallel clause is halted at a DOWN inside a callback of a C
+  function that holds a lock (the first review of X215a and X215b, F8): no C function is left in the middle (D120).  The
+  compiled session ends the constituent (its callback yields the pending value, the function returns and lets the lock
+  go), then tells the failure, and the next input takes the lock.  The interpreting session cannot halt a callback at a
+  DOWN: its failure there is its documented limit (spec/foreign_interface.md 12), the function returns all the same; so
+  the two transcripts differ in that failure line alone (callbacks_left_inside.native.out is the compiled session's)
+  COMMENT
+PR link "pa68ffitest" PR PROC (PROC (INT) INT, INT) INT locked = NEST C "ffitest_locked"
+SEMA s = LEVEL 0
+[1 : 2] INT a
+PAR (VOID (locked ((INT x) INT: BEGIN DOWN s; x END, 1)), a[3] := 1)
+locked ((INT x) INT: x + 1, 5)
+print (("end", newline))

@@ -1,0 +1,20 @@
+COMMENT The order of what a callback writes and what C writes behind it, where a thread of the C library calls the durable
+  trampoline: the callback's line is written before the thread goes on (as returning into C in place has it, X76), so the
+  thread's own line, written with write (2) at once, comes after it (the second review of X215c and X215d, F6).  The
+  thread then calls a second trampoline, which ends the user task's wait: the user task writes and calls nothing meanwhile COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+  PROC undurable = (FOREIGN f) VOID: NEST PA68 "release callback";
+  PROC (FOREIGN, FOREIGN) INT say_start = NEST C "ffitest_say_start";
+  PROC INT say_join = NEST BLOCKING C "ffitest_say_join";
+  BOOL said := FALSE;
+  FOREIGN h = durable ((INT k) INT: BEGIN print (("callback of the thread ", whole (k, 0), newline)); k END);
+  FOREIGN g = durable ((INT k) INT: BEGIN said := TRUE; k END);
+  VOID (say_start (h, g));
+  INT n := 0; WHILE NOT said DO n +:= 1 OD;
+  print (("end", newline));
+  VOID (say_join);
+  undurable (h); undurable (g)
+END

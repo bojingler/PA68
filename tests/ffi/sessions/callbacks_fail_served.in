@@ -1,0 +1,15 @@
+COMMENT A callback that a thread of the C library asked for fails in an input of the session (the second review of X215c
+  and X215d, F4): the input fails, and the thread is answered with the pending value (5) before the session goes on (it was
+  never answered on the compiled session).  Both session engines alike COMMENT
+PR link "pa68ffitest" PR MODE Handler = PROC (INT) INT
+PROC durable = (Handler h) FOREIGN: NEST PA68 "callback" PENDING 5
+PROC undurable = (FOREIGN f) VOID: NEST PA68 "release callback"
+PROC (FOREIGN, INT) INT q_held_start = NEST C "ffitest_q_held_start"
+PROC INT q_go_queued = NEST C "ffitest_q_go_queued"
+PROC INT q_join = NEST BLOCKING C "ffitest_q_join"
+FOREIGN h = durable ((INT k) INT: BEGIN [1 : 2] INT a; a[k] END)
+q_held_start (h, 7)
+BEGIN VOID (q_go_queued); INT n := 0; FOR i TO 100000 DO n +:= 1 OD; n END
+print (("next input", newline))
+q_join
+undurable (h)

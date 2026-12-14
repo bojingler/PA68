@@ -1,0 +1,17 @@
+COMMENT A callback that a thread of the C library asked for recurses without end in an input of the session: the stack (or
+  the depth of calls) is exhausted, the input fails, and the thread is answered with the pending value (5) before the
+  session goes on, also where the input ends by that way and not by a failure that is raised (the second review of X215c
+  and X215d, F4).  The two session engines tell the exhaustion in their own words (callbacks_served_exhausted.native.out) COMMENT
+PR link "pa68ffitest" PR MODE Handler = PROC (INT) INT
+PROC durable = (Handler h) FOREIGN: NEST PA68 "callback" PENDING 5
+PROC undurable = (FOREIGN f) VOID: NEST PA68 "release callback"
+PROC (FOREIGN, INT) INT q_held_start = NEST C "ffitest_q_held_start"
+PROC INT q_go_queued = NEST C "ffitest_q_go_queued"
+PROC INT q_join = NEST BLOCKING C "ffitest_q_join"
+PROC deep = (INT k) INT: k + deep (k + 1)
+FOREIGN h = durable ((INT k) INT: deep (k))
+q_held_start (h, 7)
+BEGIN VOID (q_go_queued); INT n := 0; FOR i TO 100000 DO n +:= 1 OD; n END
+print (("next input", newline))
+q_join
+undurable (h)

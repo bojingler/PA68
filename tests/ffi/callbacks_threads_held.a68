@@ -1,0 +1,24 @@
+COMMENT Callbacks that a function marked BLOCKING makes on its own thread, inside a parallel clause (spec/foreign_interface.md 4.4,
+  4.5, D120; X215d): the function goes on, behind each callback, on the thread it began on; a jump out of such a callback
+  waits for the call's return (meanwhile the other constituent makes calls of its own, which see nothing of it), and so
+  does a failure, whose path is that of the constituent that made the call COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC (PROC (INT) INT, INT) INT same_thread = NEST BLOCKING C "ffitest_same_thread";
+  PROC (INT, PROC (INT) INT32) INT stop_on_b = NEST BLOCKING C "ffitest_stop_on" PENDING SHORTEN 1;
+  PROC INT last_stop = NEST C "ffitest_last_stop";
+  PROC (INT) INT c_labs = NEST C "labs";
+  INT a := 0, b := 0;
+  PAR (a := same_thread ((INT k) INT: k * k, 10), b := same_thread ((INT k) INT: k, 20));
+  print ((whole (a, 0), " ", whole (b, 0), newline));
+  INT n := 0;
+  BEGIN
+    PAR (VOID (stop_on_b (9, (INT k) INT32: (k = 3 | GOTO out | SHORTEN 0))),
+         BEGIN FOR i TO 200 DO n +:= c_labs (- i) OD END);
+    print (("not here", newline))
+    EXIT
+    out: print (("out: C stopped at ", whole (last_stop, 0), ", the other summed ", whole (n, 0), newline))
+  END;
+  PAR (VOID (stop_on_b (9, (INT k) INT32: SHORTEN (k = 4 | 12 OVER (k - 4) | 0))), print (("beside", newline)));
+  print (("not here", newline))
+END

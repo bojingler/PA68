@@ -203,8 +203,9 @@ fit).
 
 A callback that C keeps beyond the call (an event loop, a table of handlers) is a durable trampoline: the program
 declares the intrinsics for the signature, `callback` yields a `FOREIGN` handle that a C parameter of that type takes,
-and `release callback` ends it (a call after that, or after the routine's environ has ended, fails). `NEST PA68` is
-written in PA/68's own dialect (a bold word with digits: not under `--gnu`).
+and `release callback` ends it (a call after that, or after the routine's environ has ended, fails; so does a second
+release of one handle). The intrinsics are routine texts of identity declarations, not of operators (`E-FFI-15`).
+`NEST PA68` is written in PA/68's own dialect (a bold word with digits: not under `--gnu`).
 
 ```algol68 program
 BEGIN

@@ -169,13 +169,18 @@ foreign code (§5.5), unless the stub has been taken again by then, which the ru
 twenty-four others have ended (the behaviour remains undefined). A program that must hand a callback to foreign code for
 longer (an event loop, a comparison function kept in a table) creates a durable trampoline with the intrinsic `callback`
 (§6), which yields a `FOREIGN` handle (the function pointer) whose lifetime the program ends explicitly with `release
-callback`. The two intrinsics are declared by the program, one routine text for every signature it hands over
-(`PROC durable = (Handler h) FOREIGN: NEST PA68 "callback"`), and are the two intrinsics a program may name (§6). A
+callback`. The two intrinsics are declared by the program, one routine text of an identity declaration for every
+signature it hands over (`PROC durable = (Handler h) FOREIGN: NEST PA68 "callback"`; an operation declaration is
+`E-FFI-15`), and are the two intrinsics a program may name (§6). A
 durable trampoline keeps its routine value and environment alive for the collector; where the routine's environ has
 ended when C calls it, the call fails with `F-scope` (the rule of event routines, D74); a call after `release callback`
 is the diagnostic of an ended trampoline, and a call that was on its way when the trampoline ended (C had called the
 pointer on another thread) runs the routine it called. `release callback` given a handle that is no durable trampoline that lives
-(released already, made by no `callback`, the trampoline of a call that C kept) fails with `F-implementation`. A
+(released already, made by no `callback`, the trampoline of a call that C kept) fails with `F-implementation`; the stub
+of a durable trampoline is given to no later trampoline (sixteen bytes of a page of stubs a durable trampoline, for the
+life of the process), so a handle released already names no other trampoline however many have been made since; a
+program that makes durable trampolines without end (a million take 32 MB) ends with `F-resource-exhaustion` where the
+system gives no more pages, never with a stub given out again. A
 durable trampoline may be called during any foreign call of the program, by any C function the handle reached; where
 a task calls it (a pure C function called in a deterministic body), its routine must be pure, and a routine that is not
 fails with `F-implementation` at that call (the front end cannot see through `FOREIGN`). `callback` may have a pending
@@ -183,11 +188,21 @@ part, which is that of its parameter. The intrinsics are named by `NEST PA68`, a
 declares them is written in PA/68's own dialect, not under `--gnu`.
 
 A **name** that C gives a callback (a parameter `REF M`: a pointer) is a name of C's storage with the scope of the
-callback's call: kept beyond the callback it is `F-scope`. Reading a truth value through it that is neither 0 nor 1
-yields what it yields (§2.1).
+callback's call, on every engine: kept beyond the callback it is `F-scope`, also where it names storage of the program's
+own that the call was lent (the program's own name of that storage keeps its own scope). Two names of one storage are
+one name (`IS` holds, and what is written through one is read through the other). A truth value that C passes, also as
+a field of a structure passed by value, is 0 or 1 for the routine (nonzero is `TRUE`); reading one through a name that
+is neither 0 nor 1 yields what it yields (§2.1).
+
+A routine given to a call is called by that call's own logical task: a C function that calls it on another thread the
+runtime knows (a worker), in another constituent or from another task's call ends the process with a diagnostic and
+status 70, as a call after the call's return does; it never runs the routine elsewhere. A thread the runtime does not
+know is served by the main thread (§4.5).
 
 A callback runs on the logical task that made the foreign call, inside the foreign call's cancellation-free region
-(§5.4): its polls are no cancellation points; the task is cancelled, where it is, at the call's return. It may use the
+(§5.4): its polls are no cancellation points, nor are those of the tasks it creates (a cancellation from outside stops
+at the callback's boundary; a group the routine began is cancelled by its own outcomes only); the task is cancelled,
+where it is, at the call's return. It may use the
 full language its task may use (the user task and a constituent everything; a task of a deterministic body a pure
 routine). A wait inside it that only the call's return could end (a future whose computation waits for the C function,
 a lock the C function holds) waits for ever; the deadlock policy of Foundation §4.3 reports only what the runtime sees.
@@ -197,10 +212,13 @@ whose way out leads through the frames of the C function, wait until the foreign
 the middle (it may hold locks, buffers, threads that hold storage it was lent). Meanwhile the callback yields its
 **pending value** to C, and so does every callback that C calls while the outcome waits, without running any PA/68 code.
 When the call has returned, the jump goes on (where it may wait at the next call out), the failure or the stop takes its
-course. Where several outcomes would wait, the first one does and the others are discarded (as for a parallel clause).
+course. A jump to `fin` and a stop that revokes or writes the books (D70, D114) wait likewise: the postludes and the
+books run behind the call's return, never while the C function is in the middle. Where several outcomes would wait, the
+first one does and the others are discarded (as for a parallel clause).
 The pending value of a routine parameter is given by the hole's **pending part** (§2.1), one unit for each routine
-parameter of the C function in their order: a unit of the routine's result mode made of denotations and of the
-identities and operators of the standard environment, so that it needs no environ (it is elaborated where the call is
+parameter of the C function in their order: a unit of the routine's result mode made of denotations, of the identities
+and operators of the standard environment and of closed, serial and choice clauses of such units (`PENDING (1 + 2) *
+3`, `PENDING (TRUE | 1 | 2)`), so that it needs no environ (it is elaborated where the call is
 made); it is given for a routine that yields a scalar, and zeros are the pending value where none is given (a structure
 yields its zeros, `VOID` nothing). For a comparison function zero means equal; for the many C interfaces that read
 nonzero as "stop", the binding says so:
@@ -235,6 +253,20 @@ constituent, which comes back to the main thread for the callback and goes back 
 in a callback of a thread the runtime does not know is a program failure (Foundation §8.8: nothing awaits that task); a
 jump out of it is `F-scope` (the routine's environ is another task's). While a durable trampoline lives, a program whose
 tasks are all blocked waits for a callback without a deadlock report (Foundation §4.3: an external event can unblock it).
+
+*Added on 2026-12-14 (the second review of X215).* A call of such a thread holds its trampoline while it waits and runs:
+however many trampolines end meanwhile, it runs the routine it called (a durable one released meanwhile included, its
+environ asked as at any call), and a trampoline of a call whose call has returned meanwhile is the diagnostic of an ended
+trampoline. A callback of such a thread that is switched away from, raised behind a `DOWN`, or whose call marked
+`BLOCKING` has come home, runs again at the main thread's next poll or wait; a poll switches to such callbacks only, so
+the constituents of a parallel clause keep their order. What the callback wrote is written out before its thread goes
+on. A request that the main thread cannot serve yet (it runs a task, or a session is between two inputs) costs the
+program's polls nothing. In a session, an input that fails or stops answers the requests it serves, and those that come
+until its calls have returned, with their pending values without running them; a request that comes between two inputs
+waits for a later input's polls and waits. An input that fails or stops while constituents of its parallel clauses are
+inside callbacks (halted at a `DOWN` there, say) ends them first: each runs again with its end pending, its callbacks
+yield their pending values and its C functions return; then the failure is told and the session goes on. No C function
+is left in the middle in a session either.
 
 *Draft 1 read:* "Foreign code may call PA/68 only through trampolines. Foreign code may run on threads the runtime does
 not know; a trampoline invoked from such a thread is **attached** by the runtime to a fresh logical task for the duration
@@ -372,7 +404,7 @@ WHILE NOT cas (level, 0, 1) DO SKIP OD;    # acquire #
 | `E-FFI-11` | `BLOCKING` where the standard prelude given has not the two routines the call is made between (`pa68_blocking_begin`, `pa68_blocking_end`): the mark cannot be kept, and the call is not made without it |
 | `E-FFI-12` | `BLOCKING` on a hole that is no C function required as a routine (an intrinsic, an object) |
 | `E-FFI-14` | a routine parameter of a hole marked `PURE` that is no pure routine (`PURE PROC`): a pure C function calls back on the task that calls it (§4.4) |
-| `E-FFI-15` | an intrinsic `callback` or `release callback` of another shape than the body of a routine text of one parameter, a routine whose signature maps as a callback, yielding `FOREIGN`, respectively of one `FOREIGN` parameter yielding `VOID` (§6) |
+| `E-FFI-15` | an intrinsic `callback` or `release callback` of another shape than the body of a routine text of one parameter that an identity declaration declares (not an operation's), a routine whose signature maps as a callback, yielding `FOREIGN`, respectively of one `FOREIGN` parameter yielding `VOID` (§6) |
 | `E-FFI-16` | a pending part that does not fit: on a hole that is no C function given routines, more units than routine parameters, a unit that needs an environ, a routine that yields `VOID` or a structure (§4.4) |
 | `E-FFI-13` | a vector kernel of the runtime (`pa68_vec_...`, an intrinsic of the standard prelude whose name begins with `vec`) applied in a unit that is no module of the installation's library (read from no file, or from a file that lies outside the directory `lib` beside the directory of a file of the standard environment, both as the kernel names them, links resolved) |
 | `E-SYN-51` | a hole mark given twice (`NEST BLOCKING BLOCKING C`): a formal hole has one mark (§2.1) |
@@ -631,13 +663,41 @@ the calling task; it exchanges the storage lent to the calls that are out with C
 that the routine reads a row that qsort sorts as qsort has it. Durable trampolines (X215c): `callback` makes a record
 that lives until `release callback` ends it, with the witness of its routine's environ as an event routine has it
 (D74; asked at every call through it) and whether the routine is pure; `release callback` asks whether the handle is a
-stub of the runtime's pages (any bits may reach it) and its record a durable one that lives. Not yet (X215d): a callback
-that C calls on the helper thread of a constituent's call marked `BLOCKING`, or on a thread the runtime does not know
-(both end the process with a diagnostic until then); a constituent ended by a
-sibling's jump while it is inside a callback (`F-implementation` until then). In the reference engine a callback that
-halts at a `DOWN`, or starts a call that may wait beside other constituents, fails (`F-implementation`): the engine
-cannot leave the C function meanwhile. A callback costs a comparison of qsort 6.4 ns natively and 5.2 ns through C
+stub of the runtime's pages (any bits may reach it) and its record a durable one that lives. Other threads (X215d): a
+callback that a thread the runtime does not know calls is a request in a queue (`rt/c/pa68ffi.c`), on which that thread
+waits; the compiled engines run it as a fresh fiber of the main thread (the adapter's inner part, with the adapter's
+frame on the waiting thread's stack) at a poll of the user task or a constituent, where it waits (a `DOWN`, the idle
+context, a join, an `AWAIT`), and the reference engine as a fresh task every 4096 steps of the user task and where it
+waits. A call marked `BLOCKING` that the user task makes while a trampoline lives goes to a thread of its own, so that
+the main thread serves meanwhile. A callback on the thread of a constituent's call marked `BLOCKING` (or the user
+task's, so made) runs in the task that made the call: the compiled engines bring the fiber home from its helper for the
+callback and give it back to the same helper behind it (the function goes on on the thread it began on), the reference
+engine runs it as a nested run of that task; an outcome that waits does so in the call's record. While a durable
+trampoline lives, a program whose tasks are all halted waits for a callback (D120). A constituent that a sibling's jump
+ends while it is inside a callback runs again with its end pending: it lands at its callbacks' boundaries, its C
+functions return, it ends, and the jump goes on. A fiber's outcome that waits is part of its context (the fibers of the
+main thread take turns). In the reference engine a callback that halts at a `DOWN`, or starts a call that may wait,
+inside a constituent fails (`F-implementation`): the engine cannot leave the C function meanwhile; nor does it end a
+constituent halted inside a callback by a sibling's jump, for none can halt there. The repairs of the two reviews
+(2026-12-14): the compiled adapters give C every callee-saved register back, `r15` too, also behind an outcome that
+lands; a fiber's record of its innermost boundary is right at every moment; a routine is called by its call's own task
+alone (a stub knows the task, fiber and worker of its call); tasks made inside a callback carry a mark that stops a
+cancellation from outside at the callback, and a task inside a callback of its own call is no stop for its children; the
+reference engine gives a name C gives into storage it mirrors the cell it has for that storage, as a value that carries
+the callback's scope beside it (`ForeignName`), and has a ring of stubs of its own beside the compiled runtime's (the
+interpreter PA/68 builds has both). A stub that ends keeps naming its record until it is given out again, and a request
+of another thread holds the record it names (`holds`): the records kept after their end go back in the order they ended,
+a held one behind the others again; the reference engine's entries follow the foreign layer's ring. Where requests wait,
+the user task's polls owe a look (`cb_due`, set and cleared under the pool's lock on both sides) only while the main
+thread can serve; a world of one thread collects only where a collection is due. In the reference engine a jump to
+`fin` or a stop that revokes from a constituent of a parallel clause inside a callback is `F-implementation` (it cannot
+hold it there; the compiled engines hold it), as are a callback of another thread that halts at a `DOWN` and a call
+that may wait made inside a constituent's callback; its reads of the standard input are no waits for callbacks (as they
+hold the other constituents, the roadmap's line on reads in `PAR`): a program whose read waits for a callback of
+another thread waits for ever there. In a session the interpreting engine's failure at a `DOWN` inside a callback is
+told where the compiled session tells the input's own failure: the two transcripts differ in that line alone
+(`tests/ffi/sessions/callbacks_left_inside.in`). A callback costs a comparison of qsort 6.4 ns natively and 5.2 ns through C
 beyond the routine's own work (`tests/tools/cbcost-check.py`).
 
-**Not implemented yet** (the order of work is in the ROADMAP): callbacks from other threads
-(above). Variadic C functions have no mapping at all (a hole's mode fixes the number of parameters).
+**Not implemented yet** (the order of work is in the ROADMAP): variadic C functions have no mapping at all (a hole's mode
+fixes the number of parameters).

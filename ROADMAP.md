@@ -89,8 +89,8 @@ what it still needs (the items are under their areas below):
   `spec/modules.md` section 10, the routine bounds in bodies, stopping a future nothing reaches) the rows name
   `W-abandoned-failure`, RES stropping, variadic C functions, and diagnostics as JSON, `-Werror`, recording and
   replay. Two rows are stale: imported interfaces (built since 0.3.0) and the devices of `VEC` (since 0.5.0).
-- The foreign interface and modules with visibility through `ACCESS` alone and interface files: callbacks (X215, in
-  work; D119, D120) are what is not there, and with them the collector's caches of threads that end.
+- The foreign interface and modules with visibility through `ACCESS` alone and interface files: the collector's caches
+  of threads that end are what is not there (callbacks are built: X215, D119, D120).
 - The third generator `VEC` with its layer and vector instructions: release 0.6.0 (V7d to V10, above).
 - No soundness defect of the deterministic extensions known, confirmed by an independent review of the front end's
   rules: the reviews are done (2026-12-11 and 2026-12-12; X204, X209 and X211 repaired their findings). What the
@@ -224,8 +224,8 @@ construct costs in `doc/`.
 - [Beta 2] Rows with elements that end at `max int`: the prelude forms `UPB s + 1` (such a text cannot be written,
   read or associated), `KERNELS`'s `first_where` and `last_where` form `hi + 1` and `lo - 1`.
 - [Beta 1] A thread's cache stays registered with the collector after the thread ends, and every sweep writes into it
-  (`caches` in `rt/sys/src/gc.rs`): no thread that allocates may end before the program does (X215 asks it of
-  callbacks on a helper thread).
+  (`caches` in `rt/sys/src/gc.rs`): no thread that allocates may end before the program does (none does today: X215
+  runs a callback's code on the main thread or a worker, never on a helper or a thread the runtime does not know).
 - [later] A compactor for the heap (the owner's earmark; it would take a long copy of its own). The costs measured in
   `doc/native.md` (the pool's walks at many workers, the heap's memory, the collector's domains, a start),
   `doc/libraries.md` (the vector kernels, a routine not known at the call) and `doc/cabi.md` (the text routines).
@@ -252,11 +252,14 @@ construct costs in `doc/`.
 
 ### Foreign interface (`spec/foreign_interface.md` section 12)
 
-- [Beta 1] X215 (D119, D120, in work): callbacks from a thread the runtime does not know (the main thread serves them:
-  X215d); then the chapter as a revision candidate.
+- [Beta 1] The chapter as a revision candidate (callbacks are built: X215, D119, D120).
 - [Beta 2] Callbacks (X215): the reference engine cannot leave a C function while a callback inside it waits (a `DOWN`
-  that halts, a call that may wait beside other constituents): `F-implementation` there; a constituent ended by a
-  sibling's jump while it is inside a callback is `F-implementation` until X215d holds the jump.
+  that halts, a call that may wait, inside a constituent or in a callback another thread asked for), nor hold a jump to
+  `fin` from a constituent inside a callback: `F-implementation` there (the compiled engines suspend the fiber); its
+  reads are no waits for callbacks of other threads.
+- [Beta 2] A generation in the `FOREIGN` value's own form (beside the address C calls, which C does not see) would let
+  the stub of a released durable trampoline be given out again; until then each keeps its stub for the life of the
+  process (sixteen bytes; X215c).
 - [Beta 2] A hole onto C as the body of a routine text is an object read at every call (`PROC f = (INT x) INT: NEST
   C "labs"` reads the bytes of `labs`): through C such an object that is a function does not link (`R_X86_64_PC32`), on
   the other engines it reads the function's code (the C type does not match: the program's own error).

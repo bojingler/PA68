@@ -1,0 +1,19 @@
+COMMENT Routines that C functions call on threads of their own (spec/foreign_interface.md 4.5, as revised by D120; X215d): such a
+  thread runs no PA/68 code; the program runs each callback as a fresh logical task, one after the other, while the call
+  that waits for the threads is out (marked BLOCKING: the call goes to a thread of its own and the program serves the
+  callbacks meanwhile).  Four threads of fifty calls each; routines given to functions marked BLOCKING that call them on
+  the call's own thread, by two constituents of a parallel clause and by the user task: such a callback runs in the task
+  that made the call COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC (PROC (INT) INT, INT, INT) INT on_threads = NEST BLOCKING C "ffitest_on_threads";
+  PROC (PROC (INT) INT, INT) INT apply_b = NEST BLOCKING C "ffitest_apply";
+  PROC (PROC (INT, INT) INT, INT) INT fold_b = NEST BLOCKING C "ffitest_fold";
+  INT calls := 0;
+  INT s = on_threads ((INT k) INT: BEGIN calls +:= 1; k MOD 7 END, 4, 50);
+  print ((whole (s, 0), " ", whole (calls, 0), newline));
+  INT r1 := 0, r2 := 0;
+  PAR (r1 := apply_b ((INT x) INT: x * 2, 21), r2 := fold_b ((INT acc, INT i) INT: acc + i * i, 10));
+  print ((whole (r1, 0), " ", whole (r2, 0), newline));
+  print ((whole (fold_b ((INT acc, INT i) INT: acc + i, 100), 0), newline))
+END

@@ -9,6 +9,8 @@
       (in registers, on the x87 stack, through the hidden pointer).  The entry here plays the interpreter: it reads the
       block at the places pa_x_ffi_cb_offset names and writes the result there. */
 #define _GNU_SOURCE
+#include <pthread.h>
+#include <stdatomic.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -18,6 +20,38 @@
 extern void *pa_x_stub_take(void *record, void *entry);
 extern void pa_x_stub_end(void *stub);
 extern int32_t pa_x_stub_owned(const void *p);
+extern int32_t pa_x_cb_request(void (*run)(void *), void *arg);
+extern void pa_x_stub_retire(void *stub);
+extern void *pa_x_cb_request_take(void);
+extern void pa_x_cb_request_run(void *req);
+extern void pa_x_cb_request_answer(void *req);
+extern void pa_x_cb_request_hook(void (*wake)(void));
+extern _Atomic int64_t pa_cb_requests;
+/* (X215d) the queue of requests from threads the runtime does not know, against a model: eight threads, each posting a
+   hundred requests whose routine writes the thread's own number and the request's into its argument; the main thread
+   takes them at a wait (it sleeps on a condition the wake routine signals) and at polls (it looks at the count); every
+   answer comes back to the thread that asked, with its own values, each thread's requests in the order it made them, and
+   no request runs on a thread other than the main one */
+enum { REQ_THREADS = 8, REQ_EACH = 100 };
+static pthread_t req_main;
+static _Atomic int req_wrong = 0, req_ran = 0;
+static pthread_mutex_t wake_mu = PTHREAD_MUTEX_INITIALIZER; static pthread_cond_t wake_cv = PTHREAD_COND_INITIALIZER; static int woken = 0;
+static void wake_main(void) { pthread_mutex_lock(&wake_mu); woken = 1; pthread_cond_signal(&wake_cv); pthread_mutex_unlock(&wake_mu); }
+typedef struct { int thread, k, got_thread, got_k; } req_arg;
+static void req_run(void *a) {
+  req_arg *r = (req_arg *)a;
+  if (!pthread_equal(pthread_self(), req_main)) req_wrong++;
+  r->got_thread = r->thread; r->got_k = r->k; req_ran++;
+}
+static void *req_poster(void *arg) {
+  int me = (int)(intptr_t)arg;
+  for (int k = 0; k < REQ_EACH; k++) {
+    req_arg r = { me, k, -1, -1 };
+    pa_x_cb_request(req_run, &r);
+    if (r.got_thread != me || r.got_k != k) req_wrong++;
+  }
+  return NULL;
+}
 extern void *pa_x_stub_record(void *stub);
 extern int64_t pa_x_ffi_cb_new(int64_t id, int64_t n, int64_t rc1, int64_t rc2, int64_t rsize, int64_t ralign);
 extern int64_t pa_x_ffi_cb_param(int64_t handle, int64_t k, int64_t c1, int64_t c2, int64_t size, int64_t align);
@@ -94,6 +128,17 @@ int main(void) {
     if (k >= 476 && was_ended) fresh_ok = 0;            /* then 1024 wait: every take is a fresh stub */
   }
   expect(fresh_ok, "ended stubs come back in the order they ended, behind 1024 others");
+  /* 2b (the second review of X215c and X215d, F1) an ended stub that is not given out again names its record still: a call
+     on its way, which has taken the entry and reads the record behind it, reads it, never NULL */
+  int named = 1; for (int k = 476; k < 1500; k++) if (pa_x_stub_record(stubs[k]) != &records[k]) named = 0;
+  expect(named, "an ended stub's slot names its record until the stub is given out again");
+  /* 2c (F11) a durable trampoline's stub ends for good: 2000 ends and takes later it has come back to nobody */
+  static int durable_record; void *durable = pa_x_stub_take(&durable_record, (void *)cb_test_r10);
+  pa_x_stub_retire(durable);
+  int never = 1; void *more[2000];
+  for (int k = 0; k < 2000; k++) { more[k] = pa_x_stub_take(&records[k], (void *)cb_test_r10); pa_x_stub_end(more[k]); }
+  for (int k = 0; k < 2000; k++) { void *t = pa_x_stub_take(&records[k], (void *)cb_test_r10); if (t == durable) never = 0; }
+  expect(never, "the stub of a durable trampoline is given to no later one");
   /* 3 */
   void *gone = pa_x_stub_take(&records[0], (void *)cb_test_r10); pa_x_stub_end(gone);
   int fd[2]; if (pipe(fd) != 0) return 2;
@@ -112,6 +157,23 @@ int main(void) {
   owned_ok &= pa_x_stub_owned(&records[0]) == 0 && pa_x_stub_owned(NULL) == 0 && pa_x_stub_owned((void *)main) == 0;
   uintptr_t page = (uintptr_t)stubs[0] & ~(uintptr_t)4095; owned_ok &= pa_x_stub_owned((void *)(page + 4096)) == 0;   /* (the page of its slots) */
   expect(owned_ok, "the stubs of these pages are told from any other address");
+  /* (X215d) the queue of requests */
+  req_main = pthread_self(); pa_x_cb_request_hook(wake_main);
+  pthread_t posters[REQ_THREADS];
+  for (int k = 0; k < REQ_THREADS; k++) pthread_create(&posters[k], NULL, req_poster, (void *)(intptr_t)k);
+  int served = 0, at_waits = 0, at_polls = 0;
+  while (served < REQ_THREADS * REQ_EACH) {
+    void *req = pa_x_cb_request_take();
+    if (req) { pa_x_cb_request_run(req); pa_x_cb_request_answer(req); served++; at_polls++; continue; }
+    pthread_mutex_lock(&wake_mu);   /* a wait: the main thread sleeps until a request wakes it */
+    while (!woken && atomic_load(&pa_cb_requests) == 0) pthread_cond_wait(&wake_cv, &wake_mu);
+    woken = 0; pthread_mutex_unlock(&wake_mu); at_waits++;
+  }
+  for (int k = 0; k < REQ_THREADS; k++) pthread_join(posters[k], NULL);
+  expect(req_wrong == 0 && req_ran == REQ_THREADS * REQ_EACH && atomic_load(&pa_cb_requests) == 0 && pa_x_cb_request_take() == NULL,
+         "requests of other threads run on the main thread, each answered to its own thread");
+  expect(at_waits > 0, "the main thread was woken for requests where it waited");
+  pa_x_cb_request_hook(NULL);
   /* 4 */
   handle_of[1] = pa_x_ffi_cb_new(1, 20, INTEGER, NONE, 8, 8);
   for (int k = 1; k <= 7; k++) pa_x_ffi_cb_param(handle_of[1], k, INTEGER, NONE, 8, 8);

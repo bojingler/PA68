@@ -1,0 +1,21 @@
+COMMENT A call on its way: a thread of the C library has taken the entry from the stub's slot (as the stub's jump does) when the
+  program releases the durable trampoline, and goes on into the entry afterwards.  The slot still names the record (the
+  second review of X215c and X215d, F1: it was NULL, and the call faulted): the call runs the routine it called.  The join
+  waits for the thread while a trampoline lives, so the main thread serves its call COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+  PROC undurable = (FOREIGN f) VOID: NEST PA68 "release callback";
+  PROC (FOREIGN) INT way_start = NEST C "ffitest_way_start";
+  PROC INT way_read = NEST C "ffitest_way_read";
+  PROC INT way_finish = NEST BLOCKING C "ffitest_way_finish";
+  PROC dummy = (INT k) INT: k;
+  FOREIGN keep = durable (dummy);
+  FOREIGN h = durable ((INT k) INT: BEGIN print (("called with ", whole (k, 0), newline)); 10 * k END);
+  VOID (way_start (h));
+  VOID (way_read);
+  undurable (h);
+  print (("thread got ", whole (way_finish, 0), newline));
+  undurable (keep)
+END
