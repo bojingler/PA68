@@ -1,0 +1,8 @@
+COMMENT fail_real_check_fp8 - under the real check an infinity that came from C, shortened to SHORT SHORT REAL, fails as every
+  real result that is not finite does: through C the rounding to FP8 said that a finite value overflowed (X212) COMMENT
+BEGIN PROC (REF SHORT REAL, REF SHORT BITS, INT) VOID in_s = NEST C "memcpy";
+      SHORT REAL u := SHORTEN 0.0; SHORT BITS b := SHORTEN 16r7f800000; in_s (u, b, 4);
+      print (("start", new_line));
+      SHORT SHORT REAL w = SHORTEN u;
+      print (("not here", new_line))
+END

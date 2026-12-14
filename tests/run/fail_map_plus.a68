@@ -1,0 +1,12 @@
+COMMENT fail_map_plus - under the real check monadic + tests its operand where the native engine packs the loop (a map over
+  rows, eight turns a chunk) as the scalar code tests it: a NaN from C fails on every engine.  The packed form passed it
+  until the review of X212 COMMENT
+BEGIN PROC (REF REAL, REF BITS, INT) VOID in_r = NEST C "memcpy";
+      INT n = 16;
+      [1 : n] REAL a, r;
+      FOR i TO n DO a[i] := i OD;
+      REAL x := 0.0; BITS b := 16r7ff8000000000123; in_r (x, b, 8); a[6] := x;
+      print (("start", new_line));
+      FOR i TO n DO r[i] := + a[i] OD;
+      print (("not here", new_line))
+END

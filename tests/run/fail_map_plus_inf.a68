@@ -1,0 +1,11 @@
+COMMENT fail_map_plus_inf - under the real check monadic + of an infinity from C in a loop the native engine packs fails on
+  every engine, as the scalar code fails (the review of X212) COMMENT
+BEGIN PROC (REF REAL, REF BITS, INT) VOID in_r = NEST C "memcpy";
+      INT n = 16;
+      [1 : n] REAL a, r;
+      FOR i TO n DO a[i] := i OD;
+      REAL x := 0.0; BITS b := 16r7ff0000000000000; in_r (x, b, 8); a[3] := x;
+      print (("start", new_line));
+      FOR i TO n DO r[i] := + a[i] OD;
+      print (("not here", new_line))
+END

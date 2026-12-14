@@ -373,11 +373,10 @@ until X19 the midpoint was `(lo + hi) OVER 2`, which rounds towards zero, and a 
 negative bounds never ended). Floating-point reductions therefore yield the tree's association, not the
 left-to-right one, and are reproduced bit for bit by every engine at every worker count
 (`tests/lib/parallel.a68`, `tests/lib/bounds.a68` and `tests/lib/reductions.a68` compare them with the tree
-evaluated by hand). One thing is not part of that promise: the payload of a value that is no number. Where
-two such values are added the result has the payload of one of them, by the order of the operands in the
-machine's instruction, and through C that order is the C compiler's choice (it has changed with the
-library's text before, and does with X85 for some lengths); a program sees a payload through foreign code
-only.
+evaluated by hand). That holds for a value that is no number too: of two NaNs added the left one, quieted,
+on every engine and through C (manifest §9; until X212 the C compiler chose); the vector kernels and the
+devices decline a result that is not finite and leave it to the library's own text. The sum of a row of one
+element is that element as it is, by no operation: a signalling NaN comes out unquieted.
 
 **How a reduction is elaborated** (X85). The tree defines the result; how its nodes are taken is the
 library's affair, as long as every value is the tree's and the routine is called for the same pairs in the

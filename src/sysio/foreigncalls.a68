@@ -30,6 +30,7 @@ DEF
   PROC (TINT, TINT, TINT, TINT, TINT) TINT c_aggregate = NEST C "pa_x_ffi_aggregate";
   PROC (TINT, TINT, TINT, TINT) TINT c_call_aggregate = NEST C "pa_x_ffi_call_aggregate";
   PROC (TINT, TINT) TREAL c_get_real = NEST C "pa_x_ffi_get_real";
+  PROC (TREAL, TINT) TREAL c_nan_as = NEST C "pa_x_ffi_nan_as";
   PROC (TINT, TINT, TINT, TINT, TINT, TINT) TINT c_start = NEST C "pa_x_ffi_start";
   PROC (TINT) TINT c_done = NEST C "pa_x_ffi_done", c_wait = NEST C "pa_x_ffi_wait", c_take = NEST C "pa_x_ffi_take", c_drop = NEST C "pa_x_ffi_drop";
 
@@ -109,6 +110,8 @@ DEF
   PUB PROC foreign_put_long_real = (TINT address, LONG REAL x) VOID: long_real_to (address, x);
   PUB PROC foreign_get_int = (TINT address, INT kind) TINT: c_get_int (address, tint_of (LENG kind));
   PUB PROC foreign_get_real = (TINT address, BOOL short) TREAL: c_get_real (address, (short | tint_of (LENG 1) | tint_zero));
+  { (X212) a NaN as binary32 (form 1) or FP8 and FP4 (form 2) hold it; a number as it is }
+  PUB PROC foreign_nan_as = (TREAL x, INT form) TREAL: c_nan_as (x, tint_of (LENG form));
   PUB PROC foreign_get_long_real = (TINT address) LONG REAL: long_real_taken (c_get_long_real (address));
 
   { a structure by value (spec/foreign_interface.md 3.1): the caller of this module lays it out in lent storage as C has it

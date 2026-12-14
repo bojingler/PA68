@@ -1,0 +1,7 @@
+COMMENT fail_dimension_lwb - LWB through a name of a row of two dimensions, at the dimension 0 (X212: the message every engine
+  gives) COMMENT
+BEGIN REF [, ] REAL n = LOC [-1 : 1, 5 : 6] REAL; INT k := 2;
+      print ((whole (k LWB n, 0), new_line));
+      k -:= 2;
+      print ((whole (k LWB n, 0), new_line))
+END

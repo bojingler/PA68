@@ -28,9 +28,10 @@ pa_bits pa_n_bits_pack(pa_row1 s) {
 }
 /* a binary64 complex number to an integral power, the parts into out[0], out[1] */
 void pa_n_cpow(pa_real cr, pa_real ci, pa_int e, pa_real *out) {
-  pa_real xr = 1.0, xi = 0.0;
-  for (pa_int k = 0; k < (e < 0 ? -e : e); k++) { pa_real nr = xr * cr - xi * ci; xi = xr * ci + xi * cr; xr = nr; }
-  if (e < 0) { pa_real d = xr * xr + xi * xi; xr = xr / d; xi = -xi / d; }
+  pa_real xr = 1.0, xi = 0.0;   /* (X212) every step a real operation by the rule (spec/manifest.md 9), as the other engines take them,
+                                   under every check set: no engine checks the parts of a complex result (pa_r_OP is the instruction) */
+  for (pa_int k = 0; k < (e < 0 ? -e : e); k++) { pa_real nr = pa_r_sub(pa_r_mul(xr, cr), pa_r_mul(xi, ci)); xi = pa_r_add(pa_r_mul(xr, ci), pa_r_mul(xi, cr)); xr = nr; }
+  if (e < 0) { pa_real d = pa_r_add(pa_r_mul(xr, xr), pa_r_mul(xi, xi)); xr = pa_r_div(xr, d); xi = pa_r_div(-xi, d); }
   out[0] = xr; out[1] = xi;
 }
 

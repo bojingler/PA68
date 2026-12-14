@@ -1,0 +1,8 @@
+COMMENT fail_real_check_plus - under the real check monadic + of a NaN that came from C fails as every real result that is no
+  number does: the native engine moved the operand unchecked (X212) COMMENT
+BEGIN PROC (REF REAL, REF BITS, INT) VOID in_r = NEST C "memcpy";
+      REAL x := 0.0; BITS b := 16rfff8000000000222; in_r (x, b, 8);
+      print (("start", new_line));
+      REAL y = +x;
+      print (("not here", new_line))
+END

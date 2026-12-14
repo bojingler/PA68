@@ -1,0 +1,7 @@
+COMMENT fail_dimension_upb - UPB of a dimension a row does not have fails with the dimension asked and the row's number of them, the
+  same message on every engine (X212: the compiled engines said "dimension outside the row") COMMENT
+BEGIN [1 : 2, 0 : 3] INT a;
+      PROC bound = (INT k) INT: k UPB a;
+      print ((whole (bound (1), 0), " ", whole (bound (2), 0), new_line));
+      print ((whole (bound (3), 0), new_line))
+END

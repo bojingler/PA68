@@ -1,0 +1,6 @@
+COMMENT fail_dimension_elems - ELEMS at a dimension beyond 32 bits: the reference interpreter of the first stage shortened it to
+  2147483647 and named that one; the dimension is compared whole and named whole on every engine (X212) COMMENT
+BEGIN [] CHAR s = "abc"; INT k := 4294967297;
+      print ((whole (1 ELEMS s, 0), new_line));
+      print ((whole (k ELEMS s, 0), new_line))
+END

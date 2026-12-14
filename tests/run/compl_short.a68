@@ -1,0 +1,21 @@
+COMMENT compl_short - SHORT COMPL products, quotients, ABS and powers of numbers under the real check, bit for bit through C's
+  memcpy: the formula computes in binary64 and each part is rounded to binary32 once, on every engine (spec/manifest.md 9,
+  X212).  The C path multiplied the float parts in binary32, a rounding a step, where the native engine rounded once; the
+  reference interpreter kept the parts unrounded COMMENT
+BEGIN
+  PROC (REF BITS, REF REAL, INT) VOID out_r = NEST C "memcpy";
+  PROC hex = (BITS b, INT n) STRING:
+    BEGIN STRING s := ""; FOR k FROM n - 1 BY -1 TO 0 DO s +:= "0123456789abcdef"[ABS ((b SHR (4 * k)) AND 16rf) + 1] OD; s END;
+  PROC rb = (REAL x) STRING: BEGIN BITS r := 16r0; REAL y := x; out_r (r, y, 8); hex (r, 16) END;
+  PROC show = (STRING label, SHORT COMPL z) VOID: print ((label, " ", rb (LENG re OF z), " ", rb (LENG im OF z), new_line));
+  SHORT REAL third = SHORTEN 1.0 / SHORTEN 3.0, sevenths = SHORTEN 2.0 / SHORTEN 7.0;
+  SHORT COMPL a = third I sevenths, b = sevenths I third, e = SHORTEN 1.75 I SHORTEN -0.625,
+              f = SHORTEN 1.0e-3 I SHORTEN 3.0e4, g = SHORTEN -2.5e-2 I SHORTEN 7.0e-5;
+  show ("a*b", a * b); show ("a/b", a / b); show ("e*a", e * a); show ("e/a", e / a); show ("f*g", f * g); show ("f/g", f / g);
+  show ("a**3", a ** 3); show ("b**-2", b ** -2); show ("g**2", g ** 2);
+  SHORT COMPL w := f; w *:= g; show ("w*:=g", w); w := e; w /:= a; show ("w/:=a", w);
+  print (("abs a ", rb (LENG ABS a), " abs f ", rb (LENG ABS f), " abs g ", rb (LENG ABS g), new_line));
+  # binary32 steps (the products and the sum rounded each) give another ABS for these parts: once, in binary64, rounded once #
+  SHORT COMPL h = SHORTEN 2.3 I SHORTEN 0.7;
+  print (("abs h ", rb (LENG ABS h), new_line))
+END

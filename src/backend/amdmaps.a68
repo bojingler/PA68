@@ -324,7 +324,8 @@ DEF
                       op3 (fp (CASE form IN "add", "sub", "mul", "div" ESAC, width), b, a, dst, width, FALSE); test_real (dst)
                     ELIF form = 5 THEN op3 ("xorpd", sign_reg, a, dst, width, FALSE); test_real (dst)
                     ELIF form = 6 THEN op3 ("andpd", abs_reg, a, dst, width, FALSE); test_real (dst)
-                    ELSE SKIP   { monadic +: the operand's register, no test (as the scalar code: a move) }
+                    ELSE test_real (a)   { monadic +: the operand's own register, tested under the real check as the scalar code tests it
+                                           (X212's review: a NaN or an infinity from C passed the map, the other engines failed) }
                     FI;
                   FOR k TO ns DO
                     MapStep s = steps[k]; BOOL integral = lane OF s = lk_int;

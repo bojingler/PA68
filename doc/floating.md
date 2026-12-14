@@ -121,6 +121,54 @@ call for every binary64 operation cost 1.8 ns of the 2.4 an operation took; in p
 nothing measurable); with the check off
 these are identities. Integral overflow is the separate `overflow` check (D27).
 
+## NaNs
+
+Without the real check a NaN propagates, and manifest §9 fixes which one (X212, the owner's decision of 2026-12-13): of
+binary64 and binary32 the left NaN operand quieted, else the right one; the default NaN of an invalid operation with the
+sign set; in the operations of the x87 format the processor's rule (the larger significand, then the positive one, a
+quiet NaN before a signalling one); the sign alone for monadic `-`, `ABS` and `+`; the payload's leading bits through
+`LENG` and `SHORTEN`, and nothing changed between `LONG REAL` and `LONG LONG REAL` (one format); a function of a NaN
+that NaN quieted, of two the left one at every size; one NaN of each sign in FP8 and FP4; the complex operations by
+one formula, whose parts no engine checks, so that they follow the rule under every check set. A program sees a NaN's
+bits only through foreign code (`print` writes a NaN as asterisks, `SIGN` of a NaN is 0 by RR 10.2.3.4.q, `=` is
+false). How each engine keeps the rule:
+
+- The native backend emits the SSE instruction with the left operand as its first source (`addsd %xmm1, %xmm0`,
+  the left operand in `xmm0`), which is the processor's own rule, and the x87 instructions, whose rule is the
+  format's; the imaginary part of a complex product adds the products in the formula's order. Monadic `-` and `ABS`
+  of a `SHORT REAL` work on the float's sign bit without the real check (the way through a double quiets a
+  signalling NaN); `SIGN` of a non-`LONG` real compares in place with zero, so that a NaN, unordered, is 0.
+- The C backend writes the operations of a program compiled without the real check, and the parts of a complex
+  result under every check set, as calls of `pa_r_add`, `pa_r_sub`, `pa_r_mul`, `pa_r_div` and the `pa_l_` forms
+  (`rt/c/pa68rt.h`). The C compiler commutes `+` and `*`, folds `a - (-b)` into `a + b` and `1.0 * s` into `s`, any of
+  which changes which NaN comes out. The binary64 forms are the SSE2 instruction itself with the left operand as its
+  first source, in an `asm` statement that the C compiler neither commutes nor folds, and a division by a constant
+  power of two is the product with its exact reciprocal, as the C compiler makes it of its own operator. They cost
+  what C's operators cost but where the C compiler would have vectorised a loop (a test of C's value for a NaN behind
+  every operation took a loop of complex products 3.2 times its time, the intrinsic on the low lane of a vector 2.2
+  times: it clears the upper lane at every step). The `pa_l_` forms take the value C computes and, where it is a NaN,
+  the processor's own `fadd` of the two operands (`pa_lnan_of`); a compiler for another processor than x86-64 gets the
+  same for binary64 (`pa_nan_of`). Under the check a NaN result fails whatever its bits: the operations are C's own,
+  and a real to an integral power is a product by product with C's operators (`pa_rpow`, `pa_lrpow`; without the check
+  `pa_rpow_rule`, `pa_lrpow_rule`, and natively `pa_x_rpow` against `pa_x_rpow_rule`: `tests/tools/nanrule-check.py`
+  holds the choice, which no output shows); the runtime core keeps C's operators (REALMATH makes its NaNs by its own
+  text). A complex operation's parts are read in the type the operation computes in: `pa_real` for `COMPL` and
+  `SHORT COMPL`, `pa_lreal` for `LONG COMPL`.
+- The reference engine decides the NaN of a binary64 sum and product itself (`r_add`, `r_mul` in `interp.a68`: ga68's
+  C compiler commutes `+` and `*` in the first stage's engine; `-` and `/` keep the left NaN by the processor's rule),
+  and holds a NaN of binary32, FP8 or FP4 as the format does through the generic caller (`pa_x_ffi_nan_as`), since it
+  sees no bits of a real in its own text. It holds every real in its widest format and so quiets a signalling NaN it
+  takes from C (manifest §12).
+- REALMATH reports status 2 for a NaN argument with that argument as the value, and the outcome (`realmath_outcome`,
+  its C mirror `pa_rm_outcome`, and `pa_rml_outcome` for the x87 format) quiets it; status 2 with any other value is
+  the default NaN. The C mirror gave C's `NAN`, the positive one, where the reference engine gave the negative one.
+
+`tests/run/nan_rule.a68`, `compl_rule.a68`, `compl_short.a68`, `compl_check_nan.a68` (the four engines and the
+stage-1 reference engine),
+`tests/fp/long_nan.a68` (the compiled engines and the stage-1 reference engine) and `nan_signalling.a68` (the compiled
+engines) read the bits through C's `memcpy`; their expected outputs are worked out by a model of the rule apart from
+every engine.
+
 ## Validation
 
 `tests/run/realexc.a68` (the failure), `realieee.a68` (`--check=no-real`) and `realpragmat.a68` (the

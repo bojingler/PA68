@@ -2378,7 +2378,8 @@ DEF
               row_desc_of (a, "%rsi");
               IF b = 0 THEN line ("        movq $1, %rcx") ELSE line (("        movq ", val (b), ", %rcx")) FI;
               STRING ok = const_label; line ("        cmpq $1, %rcx"); line ("        jl 1f"); line (("        cmpq $", w (nd), ", %rcx")); line (("        jle ", ok));
-              line ("1:"); fail_call ("bounds", i, "dimension outside the row"); line ((ok, ":"));
+              { (X212) the dimension asked and the row's number of them in the message, as on every engine }
+              line ("1:"); line ("        movq %rcx, %rsi"); line (("        movq ", nd_of (i), ", %rdi")); line (("        movq $", w (nd), ", %rdx")); line ("        call pa_x_fail_dimension"); line ((ok, ":"));
               line ("        decq %rcx");
               IF op = io_lwb THEN line ("        movq 16(%rsi, %rcx, 8), %rax")
               ELIF op = io_upb THEN line (("        movq ", w (16 + 8 * nd), "(%rsi, %rcx, 8), %rax"))
@@ -3765,6 +3766,14 @@ DEF
                     ELSE sse (("        movsd ", val (x), ", ", xmm)) FI
               END;
             PROC real_eff = INT: BEGIN INT rm = (kd (m) = mk_real | m | m1); INT sz = size OF modes[cm (rm)]; (sz = 100 | 0 | sz) END;
+            { (X212) monadic - and ABS of a binary32 value without the real check: its sign bit alone, on the float (the way through a
+              double quiets a signalling NaN, and spec/manifest.md 9 has these change the sign alone; under the check a NaN fails
+              whatever its bits, and the double's way stays) }
+            PROC binary32_sign = (STRING opc, STRING mask) VOID:
+              BEGIN STRING l = const_label; ro ((l, ":")); ro (("        .long ", mask));
+                    sse (("        movss ", val (a1), ", %xmm0")); sse (("        movss ", l, "(%rip), %xmm1")); sse (("        ", opc, " %xmm1, %xmm0"));
+                    IF dst /= "" THEN sse (("        movss %xmm0, 0", dst)) FI
+              END;
             PROC store_real_result = VOID:   { xmm0 (a double) into the result's format; under the real check an infinite or NaN result fails }
               BEGIN INT eff = real_eff;
                     IF real OF checks_here THEN check_real_xmm0 (node) FI;
@@ -3814,7 +3823,8 @@ DEF
               ELIF op = "minus" THEN sse ("        subsd %xmm2, %xmm0"); sse ("        subsd %xmm3, %xmm1")
               ELIF op = "times" THEN
                 sse ("        movapd %xmm0, %xmm4"); sse ("        mulsd %xmm2, %xmm4"); sse ("        movapd %xmm1, %xmm5"); sse ("        mulsd %xmm3, %xmm5"); sse ("        subsd %xmm5, %xmm4");
-                sse ("        mulsd %xmm3, %xmm0"); sse ("        mulsd %xmm2, %xmm1"); sse ("        addsd %xmm0, %xmm1"); sse ("        movapd %xmm4, %xmm0")
+                { (X212) the imaginary part re a * im b + im a * re b, the left product left: a NaN of each gives the left one (spec/manifest.md 9) }
+                sse ("        mulsd %xmm3, %xmm0"); sse ("        mulsd %xmm2, %xmm1"); sse ("        addsd %xmm1, %xmm0"); sse ("        movapd %xmm0, %xmm1"); sse ("        movapd %xmm4, %xmm0")
               ELSE { div: by br * br + bi * bi, which may not be zero }
                 sse ("        movapd %xmm2, %xmm4"); sse ("        mulsd %xmm4, %xmm4"); sse ("        movapd %xmm3, %xmm5"); sse ("        mulsd %xmm5, %xmm5"); sse ("        addsd %xmm5, %xmm4");
                 sse ("        xorpd %xmm5, %xmm5"); sse ("        ucomisd %xmm5, %xmm4"); STRING ok = const_label; line (("        jne ", ok)); line (("        jp ", ok));
@@ -4042,7 +4052,9 @@ DEF
                 ELSE load_real (a1, "%xmm0"); load_real (a2, "%xmm1"); div_real_xmm (node); store_real_result FI
               END,
               BEGIN { real pow: an integral exponent }
-                IF lreal THEN helper ("pa_x_lrpow", FALSE); checked_lreal_dst ELSE load_real (a1, "%xmm0"); load_int (a2, "%rdi"); line ("        call pa_x_rpow"); store_real_result FI
+                { (X212) under the real check a NaN result fails whatever its bits: C's operators; else the rule's steps }
+                IF lreal THEN helper ((real OF checks_here | "pa_x_lrpow" | "pa_x_lrpow_rule"), FALSE); checked_lreal_dst
+                ELSE load_real (a1, "%xmm0"); load_int (a2, "%rdi"); line (("        call ", (real OF checks_here | "pa_x_rpow" | "pa_x_rpow_rule"))); store_real_result FI
               END,
               BEGIN IF lreal THEN helper ("pa_x_rml_pow", FALSE); checked_lreal_dst ELSE load_real (a1, "%xmm0"); load_real (a2, "%xmm1"); line (("        call pa_x_rm_pow", (size = 4 | "f" | ""))); store_real_result FI END,
               BEGIN real_cmp ("e") END,
@@ -4051,10 +4063,24 @@ DEF
               BEGIN real_cmp ("be") END,
               BEGIN real_cmp ("a") END,
               BEGIN real_cmp ("ae") END,
-              BEGIN IF lreal THEN x87_load (a1); line ("        fchs"); x87_store ELSE load_real (a1, "%xmm0"); STRING l = const_label; ro ((l, ":")); ro ("        .quad 0x8000000000000000"); line (("        movq ", l, "(%rip), %rax")); sse ("        movq %rax, %xmm1"); sse ("        xorpd %xmm1, %xmm0"); store_real_result FI END,
-              BEGIN IF lreal THEN x87_load (a1); line ("        fabs"); x87_store ELSE load_real (a1, "%xmm0"); STRING l = const_label; ro ((l, ":")); ro ("        .quad 0x7fffffffffffffff"); line (("        movq ", l, "(%rip), %rax")); sse ("        movq %rax, %xmm1"); sse ("        andpd %xmm1, %xmm0"); store_real_result FI END,
-              BEGIN IF dst /= "" THEN move (size, at_val (a1), dst) FI END,
-              BEGIN helper ((s1 = 16 | "pa_x_lsign_r" | "pa_x_sign_r"), FALSE) END,
+              BEGIN IF lreal THEN x87_load (a1); line ("        fchs"); x87_store ELIF size = 4 AND NOT real OF checks_here THEN binary32_sign ("xorps", "0x80000000") ELSE load_real (a1, "%xmm0"); STRING l = const_label; ro ((l, ":")); ro ("        .quad 0x8000000000000000"); line (("        movq ", l, "(%rip), %rax")); sse ("        movq %rax, %xmm1"); sse ("        xorpd %xmm1, %xmm0"); store_real_result FI END,
+              BEGIN IF lreal THEN x87_load (a1); line ("        fabs"); x87_store ELIF size = 4 AND NOT real OF checks_here THEN binary32_sign ("andps", "0x7fffffff") ELSE load_real (a1, "%xmm0"); STRING l = const_label; ro ((l, ":")); ro ("        .quad 0x7fffffffffffffff"); line (("        movq ", l, "(%rip), %rax")); sse ("        movq %rax, %xmm1"); sse ("        andpd %xmm1, %xmm0"); store_real_result FI END,
+              BEGIN { (X212) monadic + yields its operand; under the real check the operand is tested as every real result is (it was
+                      moved unchecked here, where the other engines fail on a NaN or an infinity from C) }
+                IF NOT real OF checks_here THEN IF dst /= "" THEN move (size, at_val (a1), dst) FI
+                ELIF lreal THEN x87_load (a1); x87_store
+                ELSE load_real (a1, "%xmm0"); store_real_result FI
+              END,
+              BEGIN { (X212) SIGN of a real: the x87 format through the helper, the others in place on the double load_real makes
+                      (a binary32 operand went to pa_x_sign_r as a float, which the helper read as a double: 1 for every value
+                      but +0).  0 > x and x > 0 by two comparisons, neither of which an unordered one sets: a NaN is 0, as the
+                      Report's formula has it (RR 10.2.3.4.q).  Registers: rax, rcx, xmm0, xmm1 }
+                IF s1 = 16 THEN helper ("pa_x_lsign_r", FALSE)
+                ELSE load_real (a1, "%xmm0"); line ("        xorl %eax, %eax"); line ("        xorl %ecx, %ecx"); sse ("        xorpd %xmm1, %xmm1");
+                     sse ("        ucomisd %xmm1, %xmm0"); line ("        seta %al"); sse ("        ucomisd %xmm0, %xmm1"); line ("        seta %cl"); line ("        subq %rcx, %rax");
+                     IF forwarded THEN rax_value := i ELIF dst /= "" THEN store_sized ("%rax", size, dst) FI
+                FI
+              END,
               BEGIN { real entier, floor, round (X187: the rule of spec/manifest.md beside D26) }
                 IF size = 16 THEN helper ((v = 3 | "pa_x_wround" | "pa_x_wentier"), TRUE)
                 ELSE { in place, with no call.  The integer is converted toward zero by cvttsd2si, which yields the integer
@@ -4118,7 +4144,7 @@ DEF
               END,
               BEGIN { real leng, shorten }
                 IF dst /= "" THEN
-                  IF size = 16 AND s1 = 16 THEN move (16, at_val (a1), dst)
+                  IF size = 16 AND s1 = 16 AND NOT real OF checks_here THEN move (16, at_val (a1), dst)   { (X212) under the check through x87_store, which tests it }
                   ELIF size = 16 THEN x87_load (a1); x87_store
                   ELIF s1 = 16 THEN line (("        fldt ", val (a1))); line (("        fstpl 0", t1)); sse (("        movsd 0", t1, ", %xmm0")); store_real_result
                   ELSE load_real (a1, "%xmm0"); store_real_result FI

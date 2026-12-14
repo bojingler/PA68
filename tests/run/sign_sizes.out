@@ -1,0 +1,14 @@
+real -1 -1 0 0 1 -1 1 -1 0 0
+short real -1 -1 0 0 1 -1 1 -1 0 0
+long real -1 -1 0 0 1 -1 1 -1 0 0
+long long real -1 -1 0 0 1 -1 1 -1 0 0
+short short real -1 -1 0 0 1 -1 0 0
+short short short real -1 -1 0 0 1 -1 0 0
+short real variables -1 0 1 0 -1 1 -1
+int -1 -1 0 1 1
+short int -1 -1 0 1 1
+short short int -1 -1 0 1 1
+short short short int -1 -1 0 1 1
+long int -1 -1 0 1 1
+long long int -1 -1 0 1 1
+ends 1 -1 1 -1 1 1 1 -1 1

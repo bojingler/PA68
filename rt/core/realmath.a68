@@ -553,7 +553,7 @@ DEF
          ELSE TREAL r; (decided (acos_dd (x), prec, r) | r | rounded (acos_fx (fx_of_treal (x)), prec, status)) FI
     FI;
   PUB PROC arctan2_fmt = (TREAL y, x, INT prec, REF INT status) TREAL:   # the quadrant-aware arctan of y / x, IEEE 754's special cases #
-    IF is_nan (x) OR is_nan (y) THEN status := 2; x + y
+    IF is_nan (x) OR is_nan (y) THEN status := 2; (is_nan (x) | x | y)   # (X212) the NaN the outcome hands back, x first (re of an ARG); x + y was the C compiler's to commute #
     ELSE status := 0;
          IF y = zero THEN   # y a zero: 0 for x > 0 or x = +0, pi for x < 0 or x = -0, with the sign of y #
            BOOL left = x < zero OR (x = zero AND negative_zero (x));
@@ -585,7 +585,7 @@ DEF
   PROC negative_zero = (TREAL x) BOOL: one / x < zero;   # x a zero: its sign is its reciprocal's (the module runs without the real check) #
   PUB PROC pow_fmt = (TREAL x, y, INT prec, REF INT status) TREAL:   # x to the power y, IEEE 754 pow's special cases #
     IF x = one OR y = zero THEN status := 0; one
-    ELIF is_nan (x) OR is_nan (y) THEN status := 2; x + y
+    ELIF is_nan (x) OR is_nan (y) THEN status := 2; (is_nan (x) | x | y)   # (X212) as arctan2_fmt: the left argument first #
     ELIF is_inf (y) THEN status := 0;
          IF ABS x = one THEN one
          ELIF (ABS x < one) = (y > zero) THEN status := 4; zero
@@ -612,10 +612,12 @@ DEF
          FI
     FI;
 
-  # the IEEE 754 value a status stands for: the infinity of the value's sign, a NaN, or the (signed) zero the value already is #
-  PUB TREAL realmath_infinity = huge * two, realmath_nan = huge * two - huge * two;
+  # the IEEE 754 value a status stands for: the infinity of the value's sign, a NaN, or the (signed) zero the value already is.
+    (X212) A NaN (spec/manifest.md 9): of a NaN argument that argument, quieted (v + 0 quiets it and changes nothing else), otherwise
+    the default NaN, the sign set (whatever sign the host's infinity minus infinity has) #
+  PUB TREAL realmath_infinity = huge * two, realmath_nan = - ABS (huge * two - huge * two);
   PUB PROC realmath_outcome = (TREAL v, INT status) TREAL:
-    (status = 0 OR status = 4 | v |: status = 2 | realmath_nan |: v < zero | -realmath_infinity | realmath_infinity);
+    (status = 0 OR status = 4 | v |: status = 2 | (is_nan (v) | v + zero | realmath_nan) |: v < zero | -realmath_infinity | realmath_infinity);
 
   # the binary64 and binary32 forms, as the engines' holes call them #
   PUB PROC exp_64 = (TREAL x, REF INT status) TREAL: exp_fmt (x, 53, status);

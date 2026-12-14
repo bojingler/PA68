@@ -1,0 +1,49 @@
+COMMENT long_nan - LONG REAL and LONG COMPL in the x87 format, bit for bit through C's memcpy (spec/manifest.md 9, X212): of
+  two NaNs the one with the larger significand, of equal significands the positive one (a quiet one before a signalling one: tests
+  nan_signalling), one NaN quieted, the default NaN of an invalid operation (sign set, significand c000000000000000), a function of a NaN that NaN
+  quieted; LONG COMPL by the formula every engine shares, every step in the x87 format.  The C path narrowed a LONG REAL operand
+  of a complex operation and the temporaries of LONG COMPL / and ** to binary64, the reference interpreter of the second stage
+  computed LONG COMPL in binary64, and a LONG function of a NaN was a positive NaN on the compiled engines.  The NaNs' payloads
+  lie above the significand's eleven lowest bits: the reference interpreter takes a long double from C through a double where
+  it is a NaN (spec/manifest.md 12).  Not run by the first stage's reference interpreter, whose LONG REAL is binary64 COMMENT
+PR check no-real PR
+BEGIN
+  PROC (REF LONG BITS, REF LONG REAL, INT) VOID out_l = NEST C "memcpy";
+  PROC (REF LONG REAL, REF LONG BITS, INT) VOID in_l = NEST C "memcpy";
+  PROC (REF BITS, REF REAL, INT) VOID out_r = NEST C "memcpy";
+  PROC hex = (LONG BITS b, INT n) STRING:
+    BEGIN STRING s := ""; FOR k FROM n - 1 BY -1 TO 0 DO s +:= "0123456789abcdef"[SHORTEN ABS ((b SHR (4 * k)) AND LONG 16rf) + 1] OD; s END;
+  PROC lb = (LONG REAL x) STRING: BEGIN LONG BITS r := LONG 16r0; LONG REAL y := x; out_l (r, y, 10); hex (r, 20) END;
+  PROC rb = (REAL x) STRING: BEGIN BITS r := 16r0; REAL y := x; out_r (r, y, 8); hex (LENG r, 16) END;
+  PROC l_of = (LONG BITS b) LONG REAL: BEGIN LONG REAL r := LONG 0.0; LONG BITS y := b; in_l (r, y, 10); r END;
+  PROC show = (STRING label, LONG REAL x) VOID: print ((label, " ", lb (x), new_line));
+  PROC cshow = (STRING label, LONG COMPL z) VOID: print ((label, " ", lb (re OF z), " ", lb (im OF z), new_line));
+  LONG REAL qa = l_of (LONG 16r7fffc000000000111800), qb = l_of (LONG 16rffffc000000000222000), qc = l_of (LONG 16rffffc000000000111800),
+            sa = l_of (LONG 16r7fff8000000000999000);
+  LONG REAL one := LONG 1.0, two := LONG 2.0, zero := LONG 0.0; LONG REAL inf = one / zero;
+  PROC scalars = VOID:
+  BEGIN
+  show ("a+b", qa + qb); show ("b+a", qb + qa); show ("a*b", qa * qb); show ("a-b", qa - qb); show ("b/a", qb / qa);
+  show ("a+c", qa + qc); show ("c+a", qc + qa); show ("c*a", qc * qa);
+  show ("s+1", sa + one); show ("1+b", one + qb); show ("b*2", qb * LONG 2); show ("-a", -qa); show ("abs b", ABS qb); show ("+c", +qc);
+  show ("a+(-b)", qa + (-qb)); show ("a-(-b)", qa - (-qb)); show ("1+(-b)", one + (-qb)); show ("1-(-b)", one - (-qb));
+  LONG REAL x := qa; x +:= qb; show ("x+:=b", x); x := qc; x *:= qa; show ("x*:=a", x);
+  show ("0/0", zero / zero); show ("inf-inf", inf - inf); show ("sqrt -1", long_sqrt (-one)); show ("ln -1", long_ln (-one));
+  show ("sqrt a", long_sqrt (qa)); show ("exp b", long_exp (qb)); show ("sin s", long_sin (sa)); show ("arctan c", long_arctan (qc));
+  show ("a**2", qa ** 2); show ("a**b", qa ** qb); show ("b**a", qb ** qa); show ("1**a", one ** qa);
+  show ("arg a,b", ARG (qa I qb)); show ("arg b,a", ARG (qb I qa));
+  print (("shorten a ", rb (SHORTEN qa), " shorten b ", rb (SHORTEN qb), new_line));
+  REAL r = SHORTEN qb; show ("leng shorten b", LENG r);
+  LONG LONG REAL lla = LENG qa, llb = LENG qb; show ("long long a+b", SHORTEN (lla + llb)); show ("long long c+a", SHORTEN (LENG qc + lla))
+  END;
+  PROC complex = VOID:
+  BEGIN
+  LONG REAL third = one / LONG 3.0, sevenths = two / LONG 7.0;
+  LONG COMPL la = third I sevenths, lbb = sevenths I third, lnan = qa I one, lmb = qb I two;
+  cshow ("a*b", la * lbb); cshow ("a/b", la / lbb); cshow ("a+b", la + lbb); cshow ("a-b", la - lbb); cshow ("a**3", la ** 3); cshow ("b**-2", lbb ** -2);
+  show ("abs a", ABS la); cshow ("a*third", la * third); cshow ("third/b", third / lbb); cshow ("a+third", la + third);
+  LONG COMPL z := la; z *:= lbb; cshow ("z*:=b", z); z := la; z /:= lbb; cshow ("z/:=b", z); z := la; z +:= third; cshow ("z+:=third", z);
+  cshow ("nan*mb", lnan * lmb); cshow ("mb*nan", lmb * lnan); cshow ("nan/mb", lnan / lmb); show ("abs nan", ABS lnan)
+  END;
+  scalars; complex
+END

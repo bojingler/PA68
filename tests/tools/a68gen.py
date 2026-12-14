@@ -267,7 +267,11 @@ class Gen:
         if k == 8: return "clamp (%s + %s)" % (self.int_expr(d), self.real_expr(d))   # the integer operand widened
         if k == 9 and self.wide: return "%s (%s)" % (self.pick(["sin", "cos", "arctan"]), self.real_expr(d))
         if k == 10: return "(%s | %s | %s)" % (self.bool_expr(d), self.int_expr(d), self.real_expr(d))   # balanced by widening the integer
-        if k == 11: return "clamp (SIGN %s * %s)" % (self.real_expr(d), self.real_expr(d))
+        if k == 11:
+            x, y = self.real_expr(d), self.real_expr(d)
+            if self.profile == "pa68" and len(self.lines) % 2 == 1:   # (X212) SIGN of a SHORT REAL, which the native engine got wrong
+                return "clamp (SIGN SHORTEN %s * %s)" % (x, y)
+            return "clamp (SIGN %s * %s)" % (x, y)
         if k == 12:
             zs = self.visible(lambda dd: dd.mode == "COMPL")
             if zs:
@@ -906,6 +910,10 @@ class Gen:
             self.emit("MODE OUTERVEC = [1 : outerbound] INT, OUTERREC = STRUCT (OUTERVEC part, INT tag);")
         for _ in range(self.r.randint(3, 3 + self.size // 3)): self.declaration()
         for _ in range(self.size): self.statement(0)
+        if self.profile == "pa68":   # (X212) SIGN of a SHORT REAL of either sign, at the end, where the outer reals are in scope (no draw)
+            xs = [dd.name for dd in self.scopes[0] if dd.mode == REAL and dd.extra is None] + ["(%s / 7)" % dd.name for dd in self.scopes[0] if dd.mode == INT and dd.extra is None]
+            for x in xs[:2]:
+                self.emit("show (whole (SIGN SHORTEN %s - 2 * SIGN - SHORTEN %s, 0));" % (x, x))
         self.emit("SKIP")
         return "BEGIN\n" + "\n".join(self.lines) + "\nEND\n"
 

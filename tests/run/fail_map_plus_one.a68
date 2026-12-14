@@ -1,0 +1,10 @@
+COMMENT fail_map_plus_one - a packed loop of one turn takes the narrow form, a turn a step: under the real check monadic + of
+  an infinity from C fails there too (the review of X212) COMMENT
+BEGIN PROC (REF REAL, REF BITS, INT) VOID in_r = NEST C "memcpy";
+      INT n = 1;
+      [1 : n] REAL a, r;
+      REAL x := 0.0; BITS b := 16rfff0000000000000; in_r (x, b, 8); a[1] := x;
+      print (("start", new_line));
+      FOR i TO n DO r[i] := + a[i] OD;
+      print (("not here", new_line))
+END

@@ -1,0 +1,8 @@
+COMMENT fail_real_check_long_leng - under the real check LENG of a LONG REAL infinity that came from C fails as every real
+  result that is not finite does: the native engine moved the x87 value to LONG LONG REAL unchecked (X212) COMMENT
+BEGIN PROC (REF LONG REAL, REF LONG BITS, INT) VOID in_l = NEST C "memcpy";
+      LONG REAL x := LONG 0.0; LONG BITS b := LONG 16r7fff8000000000000000; in_l (x, b, 10);
+      print (("start", new_line));
+      LONG LONG REAL z = LENG x;
+      print (("not here", new_line))
+END

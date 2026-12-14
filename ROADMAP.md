@@ -51,7 +51,7 @@ decision D105).
 ### Release 0.6.0 (next)
 
 - [0.6.0] `VEC` is completed (decisions D87 to D90): the changes V7d to V10 below. The Beta 1 work below that has
-  landed by then goes with it (X212 to X215 are in work).
+  landed by then goes with it (X213 to X215 are in work).
 
 ### `VEC` towards Beta 1 (`spec/vec.md`; what is built: `doc/vec.md`)
 
@@ -102,8 +102,7 @@ what it still needs (the items are under their areas below):
     union kept as written; D80's order at an access clause; `E-MOD-19` by the nodes and by the tokens; an event routine
     or a kept format that jumps back into an ended clause of labels; a complex division by zero without the real
     check;
-  - engines that disagree: X212 (in work: `SIGN` of a `SHORT REAL` natively, `SIGN` of a NaN, the payloads of NaNs, the
-    message of a dimension beyond a row); a `LONG REAL` denotation at a tie natively; `SHORT REAL` `0.0 ** -1` through
+  - engines that disagree: a `LONG REAL` denotation at a tie natively; `SHORT REAL` `0.0 ** -1` through
     C; `posix_exit` in a session; an input a session throws away whose routine still runs; the checks of a module
     compiled for itself.
 
@@ -236,8 +235,10 @@ construct costs in `doc/`.
 - [Beta 2] The bootstrap from a snapshot of stage 1 as C text (the table's Beta 2 condition) retires GNU Algol 68 and
   the stage-0 tools' costs with it (`doc/bootstrap.md`: texts beyond ASCII read a byte a system call, what a
   compilation holds, an interpreter that keeps what it allocates).
-- [Beta 1] X212 (in work): the stage-0 reference interpreter's sum of two NaNs yields the second operand's payload, the
-  compiled engines the first's.
+- [later] The reference interpreter holds every real in its widest format: it quiets a signalling NaN that it takes
+  from C (the first stage a `SHORT REAL` one, the second every one), and the second stage takes a `LONG REAL` NaN from
+  C through a double, losing the eleven lowest bits of its payload (spec/manifest.md 12; a NaN's bits are seen only
+  through foreign code).
 - [Beta 1] `posix_exit (n)` in an input: the interpreting session drops the input silently and goes on, the compiled
   one ends the whole session.
 - [Beta 1] The checks of a module compiled for itself (M3) are its compilation's in its own code, the program's in the

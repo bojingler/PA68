@@ -507,6 +507,12 @@ static inline pa_char pa_repr(pa_int a, int64_t node) {
 #endif
 static inline void pa_check_index(int64_t i, int64_t lw, int64_t up, int64_t node) { if (PA_CHECK_BOUNDS && (i < lw || i > up)) pa_fail("bounds", node, "index outside the bounds of the row"); }
 static inline void pa_check_trim(int64_t lo, int64_t hi, int64_t lw, int64_t up, int64_t node) { if (PA_CHECK_BOUNDS && lo <= hi && (lo < lw || hi > up)) pa_fail("bounds", node, "index outside the bounds of the row"); }
+/* (X212) LWB, UPB, ELEMS of a dimension d that a row of n dimensions does not have: the message of every engine */
+static void pa_fail_dimension(int64_t node, pa_int d, pa_int n) {
+  char m[96]; m[0] = 0;
+  pa_append_cstr(m, sizeof m, "dimension "); pa_append_int(m, sizeof m, d); pa_append_cstr(m, sizeof m, " of a row of "); pa_append_int(m, sizeof m, n);
+  pa_fail("bounds", node, m);
+}
 /* RR 3.3.2.b Case C: the rows of a row display of rows have one descriptor (each is copied by its own size into a place of the first one's) */
 static inline void pa_check_display(const int64_t *lw, const int64_t *up, const int64_t *flw, const int64_t *fup, int64_t n, int64_t node) {
   if (PA_CHECK_BOUNDS) for (int64_t d = 0; d < n; d++) if (lw[d] != flw[d] || up[d] != fup[d]) pa_fail("bounds", node, "the rows of a row display differ in their bounds");
@@ -533,9 +539,52 @@ static inline pa_int pa_mod(pa_int a, pa_int b, int64_t node) { if (b == 0) pa_f
 static inline pa_real pa_div(pa_real a, pa_real b, int64_t node) { if (PA_CHECK_REAL && b == 0.0) pa_fail("division by zero", node, "real division by zero"); return a / b; }
 /* the trap of the floating-point policy (manifest 9): a result that is not finite is a real exception */
 static inline pa_real pa_rchk(pa_real x, int64_t node) { if (PA_CHECK_REAL && !(x - x == 0.0)) pa_fail("real exception", node, x != x ? "invalid real operation" : "real overflow"); return x; }
-static inline float pa_fit_f(pa_real x, int64_t node) { float f = (float)x; if (PA_CHECK_REAL && !(f - f == 0.0f) && x - x == 0.0) pa_fail("real exception", node, "real overflow in a short real"); return f; }
+/* (X212) the NaN of a real operation (spec/manifest.md 9): of a binary64 or binary32 operation the left NaN operand, quieted
+   (its sign and payload kept, the quiet bit set), else the right one; where neither operand is a NaN the default NaN of an
+   invalid operation (the sign set, quiet, no payload: the processor's).  A binary32 operation is a binary64 one on the
+   widened operands, rounded: the conversions keep the payload's leading bits.  The C compiler commutes + and * and folds a
+   negation into an operation (a - (-b) is a + b to it, 1.0 * s is s), which changes which NaN comes out; so where a NaN
+   can be seen (a program compiled without the real check; the parts of a complex result under any check) the C text asks
+   pa_r_OP, which is the processor's instruction itself with the left operand as its first source, in an asm statement
+   that the C compiler neither commutes nor folds: SSE2's rule is the one above.  It costs what C's operator costs but in
+   loops the C compiler would have vectorised (C's value with a test for a NaN behind it cost a loop of complex products
+   3.2 times its time, the intrinsic on the low lane of a vector 2.2 times: it clears the upper lane at every step;
+   plan/scratch/x212/forms.py).  A compiler for another processor takes C's value
+   and, where that is a NaN, the rule's NaN from the operands' own bits.  (Under the real check a NaN result fails
+   whatever its bits, and the operators are C's own.) */
+static inline uint64_t pa_real_bits(pa_real x) { uint64_t u; __builtin_memcpy(&u, &x, 8); return u; }
+static inline pa_real pa_real_of_bits(uint64_t u) { pa_real x; __builtin_memcpy(&x, &u, 8); return x; }
+static inline pa_real pa_nan_of(pa_real a, pa_real b) {
+  if (a != a) return pa_real_of_bits(pa_real_bits(a) | 0x0008000000000000ull);
+  if (b != b) return pa_real_of_bits(pa_real_bits(b) | 0x0008000000000000ull);
+  return pa_real_of_bits(0xfff8000000000000ull);
+}
+#if defined(__x86_64__) && defined(__AVX__)
+#define PA_R_RULE(o, op) pa_real r; __asm__ ("v" o "sd %2, %1, %0" : "=x"(r) : "x"(a), "xm"(b)); return r
+#elif defined(__x86_64__)
+#define PA_R_RULE(o, op) __asm__ (o "sd %1, %0" : "+x"(a) : "xm"(b)); return a
+#else
+#define PA_R_RULE(o, op) pa_real r = a op b; if (__builtin_expect(r != r, 0)) r = pa_nan_of(a, b); return r
+#endif
+static inline pa_real pa_r_add(pa_real a, pa_real b) { PA_R_RULE("add", +); }
+static inline pa_real pa_r_sub(pa_real a, pa_real b) { PA_R_RULE("sub", -); }
+static inline pa_real pa_r_mul(pa_real a, pa_real b) { PA_R_RULE("mul", *); }
+/* a division by a constant power of two (a normal one, whose reciprocal is normal) is the product with its reciprocal, which is
+   exact: the same value and the same NaN as the quotient, and what the C compiler makes of C's operator (the asm hides the constant
+   from it: a division of 13 cycles in a loop that the build before ran with a product) */
+static inline pa_real pa_r_div(pa_real a, pa_real b) {
+  if (__builtin_constant_p(b) && (pa_real_bits(b) & 0x000fffffffffffffull) == 0 && ((pa_real_bits(b) >> 52) & 0x7ff) >= 1 && ((pa_real_bits(b) >> 52) & 0x7ff) <= 2045) return pa_r_mul(a, 1.0 / b);
+  PA_R_RULE("div", /);
+}
+/* (X212) under the real check a binary32 result that is no number or infinite fails as on the other engines (one that was so
+   before it was narrowed passed here: SHORT REAL arithmetic on a NaN from C ran on through C only) */
+static inline float pa_fit_f(pa_real x, int64_t node) { float f = (float)x; if (PA_CHECK_REAL && !(f - f == 0.0f)) pa_fail("real exception", node, x != x ? "invalid real operation" : x - x == 0.0 ? "real overflow in a short real" : "real overflow"); return f; }
 static inline pa_int pa_ipow(pa_int a, pa_int b, int64_t node) { if (b < 0) pa_fail("integral overflow", node, "negative exponent"); pa_int p = 1; for (pa_int i = 0; i < b; i++) p = pa_mul(p, a, node); return p; }
+/* (X212) a real to an integral power, product by product: pa_rpow with C's operators, where the real check fails a NaN result
+   whatever its bits (the C text under the check, the native engine's pa_x_rpow under it: the review of X212 found the rule's steps
+   cost programs with the default checks up to 1.5 times); pa_rpow_rule by the rule's steps, where a NaN can be seen */
 static inline pa_real pa_rpow(pa_real a, pa_int b) { pa_real q = 1.0; pa_int n = b < 0 ? -b : b; for (pa_int i = 0; i < n; i++) q *= a; return b < 0 ? 1.0 / q : q; }
+static inline pa_real pa_rpow_rule(pa_real a, pa_int b) { pa_real q = 1.0; pa_int n = b < 0 ? -b : b; for (pa_int i = 0; i < n; i++) q = pa_r_mul(q, a); return b < 0 ? pa_r_div(1.0, q) : q; }
 /* (X187) ENTIER and ROUND of a real (RR 10.2.3.4.p, r): the greatest integer not above x, and the integer next to x with
    halfway cases away from zero (D26), worked out exactly: floor (the builtin, which the C compiler expands in line from
    x86-64-v2 on), and for ROUND x plus the real below a half with x's sign, converted toward zero (exact: a sum that
@@ -639,7 +688,20 @@ extern pa_lreal pa68rt_lrealexp(pa_lreal x, pa_ref status), pa68rt_lrealln(pa_lr
                 pa68rt_lrealsin(pa_lreal x, pa_ref status), pa68rt_lrealcos(pa_lreal x, pa_ref status), pa68rt_lrealtan(pa_lreal x, pa_ref status),
                 pa68rt_lrealarcsin(pa_lreal x, pa_ref status), pa68rt_lrealarccos(pa_lreal x, pa_ref status), pa68rt_lrealarctan(pa_lreal x, pa_ref status),
                 pa68rt_lrealarctan2(pa_lreal y, pa_lreal x, pa_ref status), pa68rt_lrealpow(pa_lreal x, pa_lreal y, pa_ref status);
-static inline pa_lreal pa_rml_outcome(pa_lreal v, pa_int st) { return st == 0 || st == 4 ? v : st == 2 ? (pa_lreal)NAN : v < 0.0L ? -(pa_lreal)INFINITY : (pa_lreal)INFINITY; }
+/* (X212) the NaN of an operation of the x87 format: the processor's own rule (of two NaNs the one with the larger significand, of
+   two equal significands the positive one, a quiet one before a signalling one; spec/manifest.md 9), asked of the processor with
+   the operands' own values; where neither is a NaN the x87 default NaN (sign set, 0xc000000000000000) */
+static inline pa_lreal pa_lnan_of(pa_lreal a, pa_lreal b) {
+  if (a != a || b != b) { __asm__ ("fadd %%st(1), %%st" : "+t"(a) : "u"(b)); return a; }
+  pa_lreal d = 0.0L; uint64_t m = 0xc000000000000000ull; uint16_t se = 0xffff;
+  __builtin_memcpy(&d, &m, 8); __builtin_memcpy((char *)&d + 8, &se, 2); return d;
+}
+static inline pa_lreal pa_l_add(pa_lreal a, pa_lreal b) { pa_lreal r = a + b; if (__builtin_expect(r != r, 0)) r = pa_lnan_of(a, b); return r; }
+static inline pa_lreal pa_l_sub(pa_lreal a, pa_lreal b) { pa_lreal r = a - b; if (__builtin_expect(r != r, 0)) r = pa_lnan_of(a, b); return r; }
+static inline pa_lreal pa_l_mul(pa_lreal a, pa_lreal b) { pa_lreal r = a * b; if (__builtin_expect(r != r, 0)) r = pa_lnan_of(a, b); return r; }
+static inline pa_lreal pa_l_div(pa_lreal a, pa_lreal b) { pa_lreal r = a / b; if (__builtin_expect(r != r, 0)) r = pa_lnan_of(a, b); return r; }
+/* (X212) status 2 (invalid): of a NaN argument the argument quieted, otherwise the default NaN, as REALMATH's realmath_outcome */
+static inline pa_lreal pa_rml_outcome(pa_lreal v, pa_int st) { return st == 0 || st == 4 ? v : st == 2 ? pa_lnan_of(v, v) : v < 0.0L ? -(pa_lreal)INFINITY : (pa_lreal)INFINITY; }
 static inline pa_lreal pa_rml_exp(pa_lreal x) { pa_int st = 0; pa_ref r; r.p = &st; r.env = 0; pa_lreal v = pa68rt_lrealexp(x, r); return pa_rml_outcome(v, st); }
 static inline pa_lreal pa_rml_ln(pa_lreal x) { pa_int st = 0; pa_ref r; r.p = &st; r.env = 0; pa_lreal v = pa68rt_lrealln(x, r); return pa_rml_outcome(v, st); }
 static inline pa_lreal pa_rml_log10(pa_lreal x) { pa_int st = 0; pa_ref r; r.p = &st; r.env = 0; pa_lreal v = pa68rt_lreallog(x, r); return pa_rml_outcome(v, st); }
@@ -654,6 +716,7 @@ static inline pa_lreal pa_rml_pow(pa_lreal x, pa_lreal y) { pa_int st = 0; pa_re
 static inline pa_lreal pa_ldiv(pa_lreal a, pa_lreal b, int64_t node) { if (PA_CHECK_REAL && b == 0.0L) pa_fail("division by zero", node, "real division by zero"); return a / b; }
 static inline pa_lreal pa_lrchk(pa_lreal x, int64_t node) { if (PA_CHECK_REAL && !(x - x == 0.0L)) pa_fail("real exception", node, x != x ? "invalid real operation" : "real overflow"); return x; }
 static inline pa_lreal pa_lrpow(pa_lreal a, pa_int b) { pa_lreal q = 1.0L; pa_int n = b < 0 ? -b : b; for (pa_int i = 0; i < n; i++) q *= a; return b < 0 ? 1.0L / q : q; }
+static inline pa_lreal pa_lrpow_rule(pa_lreal a, pa_int b) { pa_lreal q = 1.0L; pa_int n = b < 0 ? -b : b; for (pa_int i = 0; i < n; i++) q = pa_l_mul(q, a); return b < 0 ? pa_l_div(1.0L, q) : q; }   /* (X212) as pa_rpow_rule */
 static inline pa_int pa_lsign_r(pa_lreal a) { return a > 0.0L ? 1 : a < 0.0L ? -1 : 0; }
 static inline pa_lreal pa_lsqrt(pa_lreal x, int64_t node) { if (PA_CHECK_REAL && x < 0.0L) pa_fail("real exception", node, "sqrt of a negative number"); return sqrtl(x); }
 static inline pa_lreal pa_lln(pa_lreal x, int64_t node) { if (PA_CHECK_REAL && x <= 0.0L) pa_fail("real exception", node, "logarithm of a nonpositive number"); return pa_rml_ln(x); }
@@ -662,7 +725,12 @@ static inline pa_lreal pa_larctan2(pa_lreal y, pa_lreal x) { return pa_rml_arcta
 /* round a binary64 value to a format of sig significand bits (the implicit bit counted), smallest normal
    exponent emin and largest finite value max: ties to even; beyond max it is a real exception */
 static inline pa_real pa_round_fmt(pa_real x, int sig, int emin, pa_real max, int64_t node) {
-  if (x == 0.0 || x != x) return x;
+  if (x == 0.0) return x;
+  if (!(x - x == 0.0)) {   /* (X212) a NaN or an infinity: under the real check the failure the other engines give (one passed here
+                              through C), and FP8 and FP4 hold one NaN of each sign */
+    if (PA_CHECK_REAL) pa_fail("real exception", node, x != x ? "invalid real operation" : "real overflow");
+    return x != x ? pa_real_of_bits((pa_real_bits(x) & 0x8000000000000000ull) | 0x7ff8000000000000ull) : x;
+  }
   int e; (void)frexp(x, &e); int lead = e - 1;
   int shift = (lead < emin ? emin : lead) - (sig - 1);
   pa_real y = ldexp(nearbyint(ldexp(x, -shift)), shift);
@@ -685,7 +753,9 @@ extern pa_real pa68rt_realexp(pa_real x, pa_ref status), pa68rt_realexp32(pa_rea
                pa68rt_realarctan(pa_real x, pa_ref status), pa68rt_realarctan32(pa_real x, pa_ref status),
                pa68rt_realarctan2(pa_real y, pa_real x, pa_ref status), pa68rt_realarctan232(pa_real y, pa_real x, pa_ref status),
                pa68rt_realpow(pa_real x, pa_real y, pa_ref status), pa68rt_realpow32(pa_real x, pa_real y, pa_ref status);
-static inline pa_real pa_rm_outcome(pa_real v, pa_int st) { return st == 0 || st == 4 ? v : st == 2 ? (pa_real)NAN : v < 0.0 ? -(pa_real)INFINITY : (pa_real)INFINITY; }
+/* (X212) status 2 (invalid): of a NaN argument the argument quieted, otherwise the default NaN (REALMATH's realmath_outcome; C's NAN
+   is the positive one, where the interpreter's and the processor's is negative) */
+static inline pa_real pa_rm_outcome(pa_real v, pa_int st) { return st == 0 || st == 4 ? v : st == 2 ? pa_nan_of(v, v) : v < 0.0 ? -(pa_real)INFINITY : (pa_real)INFINITY; }
 /* (written out one by one: rt/c/gen_entry.py reads these definitions to make the pa_x_ entry points of the native backend) */
 static inline pa_real pa_rm_exp(pa_real x) { pa_int st = 0; pa_ref r; r.p = &st; r.env = 0; pa_real v = pa68rt_realexp(x, r); return pa_rm_outcome(v, st); }   /* the call before the status is read: C orders arguments as it likes */
 static inline pa_real pa_rm_expf(pa_real x) { pa_int st = 0; pa_ref r; r.p = &st; r.env = 0; pa_real v = pa68rt_realexp32(x, r); return pa_rm_outcome(v, st); }   /* the call before the status is read: C orders arguments as it likes */

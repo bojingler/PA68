@@ -1,0 +1,18 @@
+COMMENT compl_check_nan - under the real check, which no engine applies to the parts of a complex result, a NaN part from C
+  is seen through memcpy: the parts follow the rule of the NaN under every check set (spec/manifest.md 9).  Through C the
+  complex operations of a program with the default checks were C's operators, which the C compiler commutes (the review of
+  X212) COMMENT
+BEGIN
+  PROC (REF BITS, REF REAL, INT) VOID out_r = NEST C "memcpy";
+  PROC (REF REAL, REF BITS, INT) VOID in_r = NEST C "memcpy";
+  PROC hex = (BITS b, INT n) STRING:
+    BEGIN STRING s := ""; FOR k FROM n - 1 BY -1 TO 0 DO s +:= "0123456789abcdef"[ABS ((b SHR (4 * k)) AND 16rf) + 1] OD; s END;
+  PROC rb = (REAL x) STRING: BEGIN BITS r := 16r0; REAL y := x; out_r (r, y, 8); hex (r, 16) END;
+  PROC r_of = (BITS b) REAL: BEGIN REAL r := 0.0; BITS y := b; in_r (r, y, 8); r END;
+  PROC show = (STRING label, COMPL z) VOID: print ((label, " ", rb (re OF z), " ", rb (im OF z), new_line));
+  REAL p = r_of (16r7ff8000000000111), q = r_of (16rfff8000000000222);
+  COMPL a = p I p, b = q I q, c = 1.0 I q;
+  show ("a+b", a + b); show ("b+a", b + a); show ("a-b", a - b); show ("a*b", a * b); show ("b*a", b * a); show ("a/b", a / b);
+  show ("2*b", 2.0 * b); show ("a*c", a * c); show ("c*b", c * b); show ("b**2", b ** 2); show ("c**-1", c ** -1);
+  COMPL w := a; w *:= b; show ("w*:=b", w); w := c; w +:= b; show ("w+:=b", w); w := b; w /:= a; show ("w/:=a", w)
+END

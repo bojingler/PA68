@@ -1,0 +1,72 @@
+COMMENT nan_rule - the NaN of a real operation of REAL and of the SHORT sizes, read bit for bit through C's memcpy
+  (spec/manifest.md 9, X212): of a binary operation the left NaN operand, quieted, else the right one; an invalid operation
+  without a NaN operand the default NaN (the sign set, quiet, no payload); monadic -, ABS and + the sign alone; LENG and SHORTEN
+  keep the payload's leading bits, quieted; a function of a NaN that NaN, quieted; SHORT SHORT REAL and SHORT SHORT SHORT REAL
+  one NaN of each sign.  The engines took the left or the right NaN of + and * by their C compilers' choice (the reference
+  interpreter of the first stage the right one, the C path with the optimiser the right one of b + a), and a function of a NaN
+  was a positive NaN on the compiled engines and a negative one on the reference interpreter.  A signalling NaN goes only into
+  arithmetic here: the reference interpreter of the second stage quiets one as it takes it from C (nan_signalling in tests/fp
+  has what is only held) COMMENT
+PR check no-real PR
+BEGIN
+  PROC (REF BITS, REF REAL, INT) VOID out_r = NEST C "memcpy";
+  PROC (REF REAL, REF BITS, INT) VOID in_r = NEST C "memcpy";
+  PROC (REF SHORT BITS, REF SHORT REAL, INT) VOID out_s = NEST C "memcpy";
+  PROC (REF SHORT REAL, REF SHORT BITS, INT) VOID in_s = NEST C "memcpy";
+  PROC hex = (BITS b, INT n) STRING:
+    BEGIN STRING s := ""; FOR k FROM n - 1 BY -1 TO 0 DO s +:= "0123456789abcdef"[ABS ((b SHR (4 * k)) AND 16rf) + 1] OD; s END;
+  PROC rb = (REAL x) STRING: BEGIN BITS r := 16r0; REAL y := x; out_r (r, y, 8); hex (r, 16) END;
+  PROC sb = (SHORT REAL x) STRING: BEGIN SHORT BITS r := SHORTEN 16r0; SHORT REAL y := x; out_s (r, y, 4); hex (LENG r, 8) END;
+  PROC r_of = (BITS b) REAL: BEGIN REAL r := 0.0; BITS y := b; in_r (r, y, 8); r END;
+  PROC s_of = (SHORT BITS b) SHORT REAL: BEGIN SHORT REAL r := SHORTEN 0.0; SHORT BITS y := b; in_s (r, y, 4); r END;
+  PROC show = (STRING label, STRING bits) VOID: print ((label, " ", bits, new_line));
+  # REAL: quiet NaNs of both signs, signalling ones of both signs, numbers #
+  REAL a = r_of (16r7ff8000000000111), b = r_of (16rfff8000000000222), h = r_of (16r7ffc0123456789ab);
+  REAL s = r_of (16r7ff0000000000333), t = r_of (16rfff4000000000444);
+  REAL one := 1.0, zero := 0.0; REAL inf = one / zero;
+  show ("a+b", rb (a + b)); show ("b+a", rb (b + a)); show ("a-b", rb (a - b)); show ("b-a", rb (b - a));
+  show ("a*b", rb (a * b)); show ("b*a", rb (b * a)); show ("a/b", rb (a / b)); show ("b/a", rb (b / a));
+  show ("a+1", rb (a + one)); show ("1+a", rb (one + a)); show ("1-b", rb (one - b)); show ("b/1", rb (b / one));
+  show ("s+1", rb (s + one)); show ("1*s", rb (one * s)); show ("s*1", rb (s * one)); show ("1/t", rb (one / t));
+  show ("s/1", rb (s / one)); show ("s-0", rb (s - zero)); show ("t-(-0)", rb (t - (-zero)));
+  show ("s+b", rb (s + b)); show ("b+s", rb (b + s)); show ("t*a", rb (t * a)); show ("a*t", rb (a * t)); show ("s-t", rb (s - t));
+  show ("a+2", rb (a + 2)); show ("2+b", rb (2 + b)); show ("2*s", rb (2 * s)); show ("b/3", rb (b / 3));
+  show ("a-(-b)", rb (a - (-b))); show ("(-a)*(-b)", rb ((-a) * (-b))); show ("1-(-b)", rb (one - (-b))); show ("1+(-b)", rb (one + (-b)));
+  show ("(-a)/(-b)", rb ((-a) / (-b))); show ("a/(-b)", rb (a / (-b)));   # (the C compiler makes a / b and -(a / b) of these) #
+  # numbers by constants: a constant power of two divides as the product with its exact reciprocal through C, no other #
+  REAL n3 := 3.0, n7 := 7.0;
+  show ("3/10", rb (n3 / 10.0)); show ("7/3", rb (n7 / 3.0)); show ("3/1024", rb (n3 / 1024.0)); show ("7/0.5", rb (n7 / 0.5)); show ("a/4", rb (a / 4.0));
+  REAL x := a; x +:= b; show ("x+:=b", rb (x)); x := b; x -:= a; show ("x-:=a", rb (x));
+  x := a; x *:= b; show ("x*:=b", rb (x)); x := b; x /:= a; show ("x/:=a", rb (x));
+  x := s; x *:= 1.0; show ("s*:=1", rb (x)); x := one; x +:= t; show ("1+:=t", rb (x)); x := b; x +:= 2; show ("b+:=2", rb (x));
+  show ("-a", rb (-a)); show ("-b", rb (-b)); show ("abs b", rb (ABS b)); show ("+b", rb (+b));
+  # invalid operations: the default NaN #
+  show ("0/0", rb (zero / zero)); show ("inf-inf", rb (inf - inf)); show ("0*inf", rb (zero * inf)); show ("inf/inf", rb (inf / (-inf)));
+  show ("sqrt -1", rb (sqrt (-1.0))); show ("ln -1", rb (ln (-1.0))); show ("arccos 2", rb (arccos (2.0))); show ("-1**0.5", rb ((-one) ** 0.5));
+  # functions of a NaN: that NaN, quieted #
+  show ("sqrt a", rb (sqrt (a))); show ("exp b", rb (exp (b))); show ("ln a", rb (ln (a)));
+  show ("sin b", rb (sin (b))); show ("cos h", rb (cos (h))); show ("tan b", rb (tan (b))); show ("arcsin a", rb (arcsin (a)));
+  show ("arccos b", rb (arccos (b))); show ("arctan h", rb (arctan (h))); show ("exp s", rb (exp (s))); show ("sqrt t", rb (sqrt (t)));
+  show ("a**b", rb (a ** b)); show ("b**a", rb (b ** a)); show ("2**b", rb (2.0 ** b)); show ("b**2", rb (b ** 2.0));
+  show ("1**a", rb (one ** a)); show ("a**0", rb (a ** 0.0)); show ("a**3", rb (a ** 3)); show ("b**-2", rb (b ** -2)); show ("s**1", rb (s ** 1));
+  show ("a**0int", rb (a ** 0));
+  show ("arg a,b", rb (ARG (a I b))); show ("arg 1,b", rb (ARG (one I b))); show ("arg b,1", rb (ARG (b I one)));
+  # LENG and SHORTEN: the leading bits of the payload, quieted #
+  show ("shorten a", sb (SHORTEN a)); show ("shorten b", sb (SHORTEN b)); show ("shorten h", sb (SHORTEN h)); show ("shorten s", sb (SHORTEN s));
+  show ("leng shorten h", rb (LENG SHORTEN h)); show ("leng shorten a", rb (LENG SHORTEN a));
+  # SHORT REAL #
+  SHORT REAL c = s_of (SHORTEN 16r7fc00111), d = s_of (SHORTEN 16rffe00222), u = s_of (SHORTEN 16r7f800333);
+  SHORT REAL sone := SHORTEN 1.0, szero := SHORTEN 0.0;
+  show ("c+d", sb (c + d)); show ("d+c", sb (d + c)); show ("c-d", sb (c - d)); show ("d*c", sb (d * c)); show ("d/c", sb (d / c));
+  show ("c+1", sb (c + sone)); show ("1*d", sb (sone * d)); show ("u+1", sb (u + sone)); show ("u+d", sb (u + d)); show ("d+u", sb (d + u));
+  SHORT REAL y := c; y +:= d; show ("y+:=d", sb (y)); y := d; y *:= c; show ("y*:=c", sb (y));
+  show ("-c", sb (-c)); show ("abs d", sb (ABS d)); show ("s0/0", sb (szero / szero)); show ("sqrt d", sb (short_sqrt (d))); show ("exp c", sb (short_exp (c)));
+  show ("leng c", rb (LENG c)); show ("leng d", rb (LENG d)); show ("leng c+b", rb (LENG c + b)); show ("b+leng c", rb (b + LENG c));
+  # SHORT SHORT REAL and SHORT SHORT SHORT REAL: one NaN of each sign, as the doubles that hold them #
+  SHORT SHORT REAL n8 = SHORTEN SHORTEN h, m8 = SHORTEN SHORTEN b; SHORT SHORT REAL o8 := SHORTEN SHORTEN 2.0;
+  show ("fp8 h", rb (LENG LENG n8)); show ("fp8 b", rb (LENG LENG m8)); show ("fp8 n+m", rb (LENG LENG (n8 + m8)));
+  show ("fp8 m*n", rb (LENG LENG (m8 * n8))); show ("fp8 2-m", rb (LENG LENG (o8 - m8))); show ("fp8 -n", rb (LENG LENG (-n8)));
+  show ("fp8 short", sb (LENG m8));
+  SHORT SHORT SHORT REAL n4 = SHORTEN SHORTEN SHORTEN h, m4 = SHORTEN SHORTEN SHORTEN b;
+  show ("fp4 h", rb (LENG LENG LENG n4)); show ("fp4 b", rb (LENG LENG LENG m4)); show ("fp4 m+n", rb (LENG LENG LENG (m4 + n4)))
+END

@@ -1,0 +1,37 @@
+COMMENT nan_signalling - a signalling NaN that is only held (spec/manifest.md 9, X212): a copy, monadic -, ABS and + change
+  nothing but the sign, so it stays signalling on the compiled engines; an operation quiets it, and of the x87 format's two
+  NaNs a quiet one comes before a signalling one.  The reference interpreter holds a real in its widest format and quiets a
+  signalling NaN as it takes it from C (spec/manifest.md 12): this text is the compiled engines' COMMENT
+PR check no-real PR
+BEGIN
+  PROC (REF BITS, REF REAL, INT) VOID out_r = NEST C "memcpy";
+  PROC (REF REAL, REF BITS, INT) VOID in_r = NEST C "memcpy";
+  PROC (REF SHORT BITS, REF SHORT REAL, INT) VOID out_s = NEST C "memcpy";
+  PROC (REF SHORT REAL, REF SHORT BITS, INT) VOID in_s = NEST C "memcpy";
+  PROC (REF LONG BITS, REF LONG REAL, INT) VOID out_l = NEST C "memcpy";
+  PROC (REF LONG REAL, REF LONG BITS, INT) VOID in_l = NEST C "memcpy";
+  PROC hex = (LONG BITS b, INT n) STRING:
+    BEGIN STRING s := ""; FOR k FROM n - 1 BY -1 TO 0 DO s +:= "0123456789abcdef"[SHORTEN ABS ((b SHR (4 * k)) AND LONG 16rf) + 1] OD; s END;
+  PROC rb = (REAL x) STRING: BEGIN BITS r := 16r0; REAL y := x; out_r (r, y, 8); hex (LENG r, 16) END;
+  PROC sb = (SHORT REAL x) STRING: BEGIN SHORT BITS r := SHORTEN 16r0; SHORT REAL y := x; out_s (r, y, 4); hex (LENG LENG r, 8) END;
+  PROC lb = (LONG REAL x) STRING: BEGIN LONG BITS r := LONG 16r0; LONG REAL y := x; out_l (r, y, 10); hex (r, 20) END;
+  PROC r_of = (BITS b) REAL: BEGIN REAL r := 0.0; BITS y := b; in_r (r, y, 8); r END;
+  PROC s_of = (SHORT BITS b) SHORT REAL: BEGIN SHORT REAL r := SHORTEN 0.0; SHORT BITS y := b; in_s (r, y, 4); r END;
+  PROC l_of = (LONG BITS b) LONG REAL: BEGIN LONG REAL r := LONG 0.0; LONG BITS y := b; in_l (r, y, 10); r END;
+  MODE Pair = STRUCT (REAL first, second);
+  REAL s = r_of (16r7ff0000000000333), t = r_of (16rfff4000000000444);
+  SHORT REAL u = s_of (SHORTEN 16r7f800333);
+  LONG REAL sa = l_of (LONG 16r7fff8000000000999000), qa = l_of (LONG 16r7fffc000000000111800), qb = l_of (LONG 16rffffc000000000222000);
+  REAL x := s; [] REAL row = (t, s); Pair p = (s, t);
+  print (("s ", rb (s), " x ", rb (x), " row ", rb (row[1]), " ", rb (row[2]), " field ", rb (second OF p), new_line));
+  print (("-s ", rb (-s), " abs t ", rb (ABS t), " +t ", rb (+t), " s+1 ", rb (s + 1.0), new_line));
+  SHORT REAL v := u;
+  print (("u ", sb (u), " v ", sb (v), " -u ", sb (-u), " abs -u ", sb (ABS -u), " u+1 ", sb (u + SHORTEN 1.0), " leng u ", rb (LENG u), new_line));
+  LONG REAL y := sa;
+  print (("sa ", lb (sa), " y ", lb (y), " -sa ", lb (-sa), " abs -sa ", lb (ABS -sa), new_line));
+  print (("s+a ", lb (sa + qa), " a+s ", lb (qa + sa), " s+b ", lb (sa + qb), " b+s ", lb (qb + sa), " s*s ", lb (sa * sa), new_line));
+  print (("s**1 ", rb (s ** 1), " ls**1 ", lb (sa ** 1), new_line));
+  LONG LONG REAL lls = LENG sa;
+  print (("shorten leng sa ", lb (SHORTEN LENG sa), " shorten lls ", lb (SHORTEN lls), new_line));
+  print (("exp s ", rb (exp (s)), " exp sa ", lb (long_exp (sa)), new_line))
+END

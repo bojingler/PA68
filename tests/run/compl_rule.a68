@@ -1,0 +1,60 @@
+COMMENT compl_rule - complex operations by one formula on every engine (spec/manifest.md 9, X212), read bit for bit through
+  C's memcpy: x of a and b is (re a * re b - im a * im b, re a * im b + im a * re b), / divides (re a * re b + im a * im b,
+  im a * re b - re a * im b) by re b * re b + im b * im b, ABS is the square root of re a * re a + im a * im a, ** n multiplies
+  |n| times from 1 and divides by the norm for a negative n; every step a real operation by the rule of the NaN (the left NaN
+  operand, quieted); COMPL and SHORT COMPL compute in binary64, and a SHORT COMPL rounds each part to binary32 once.  The native
+  engine added the products of the imaginary part the other way round, the C path computed SHORT COMPL in binary32 a step at
+  a time and the reference interpreter kept a SHORT COMPL's parts unrounded COMMENT
+PR check no-real PR
+BEGIN
+  PROC (REF BITS, REF REAL, INT) VOID out_r = NEST C "memcpy";
+  PROC (REF REAL, REF BITS, INT) VOID in_r = NEST C "memcpy";
+  PROC (REF SHORT BITS, REF SHORT REAL, INT) VOID out_s = NEST C "memcpy";
+  PROC (REF SHORT REAL, REF SHORT BITS, INT) VOID in_s = NEST C "memcpy";
+  PROC hex = (BITS b, INT n) STRING:
+    BEGIN STRING s := ""; FOR k FROM n - 1 BY -1 TO 0 DO s +:= "0123456789abcdef"[ABS ((b SHR (4 * k)) AND 16rf) + 1] OD; s END;
+  PROC rb = (REAL x) STRING: BEGIN BITS r := 16r0; REAL y := x; out_r (r, y, 8); hex (r, 16) END;
+  PROC sb = (SHORT REAL x) STRING: BEGIN SHORT BITS r := SHORTEN 16r0; SHORT REAL y := x; out_s (r, y, 4); hex (LENG r, 8) END;
+  PROC r_of = (BITS b) REAL: BEGIN REAL r := 0.0; BITS y := b; in_r (r, y, 8); r END;
+  PROC s_of = (SHORT BITS b) SHORT REAL: BEGIN SHORT REAL r := SHORTEN 0.0; SHORT BITS y := b; in_s (r, y, 4); r END;
+  PROC show = (STRING label, COMPL z) VOID: print ((label, " ", rb (re OF z), " ", rb (im OF z), new_line));
+  # a SHORT COMPL part through C and widened: a part kept unrounded is seen in the widened one (C rounds what it is lent) #
+  PROC sshow = (STRING label, SHORT COMPL z) VOID: print ((label, " ", sb (re OF z), " ", sb (im OF z), " ", rb (LENG re OF z), " ", rb (LENG im OF z), new_line));
+  REAL a = r_of (16r7ff8000000000111), b = r_of (16rfff8000000000222);
+  REAL one := 1.0, two := 2.0, zero := 0.0; REAL inf = one / zero;
+  COMPL za = a I one, zb = b I two, zc = one I a, zd = two I b, ze = 1.5 I -2.5, zf = inf I zero, zg = zero I one;
+  # (in routines of their own: one routine with all of them is too long for the C compiler's variable tracking, which says
+    so on the error stream) #
+  PROC products = VOID:
+  BEGIN
+  show ("a*b", za * zb); show ("b*a", zb * za); show ("c*d", zc * zd); show ("d*c", zd * zc); show ("a*e", za * ze); show ("e*d", ze * zd);
+  show ("f*g", zf * zg); show ("a*d", za * zd)
+  END;
+  PROC quotients = VOID:
+  BEGIN
+  show ("a/b", za / zb); show ("c/d", zc / zd); show ("d/c", zd / zc); show ("e/d", ze / zd); show ("a/e", za / ze); show ("g/f", zg / zf)
+  END;
+  PROC others = VOID:
+  BEGIN
+  show ("a+b", za + zb); show ("c-d", zc - zd); show ("-a", -za); show ("conj d", CONJ zd);
+  print (("abs a ", rb (ABS za), " abs d ", rb (ABS zd), " abs c ", rb (ABS zc), " abs f ", rb (ABS zf), new_line));
+  show ("a**2", za ** 2); show ("d**3", zd ** 3); show ("c**-1", zc ** -1); show ("e**-2", ze ** -2);
+  COMPL zab = a I b; show ("ab**2", zab ** 2); show ("ab**-1", zab ** -1);
+  COMPL z := za; z *:= zb; show ("z*:=b", z); z := zd; z /:= zc; show ("z/:=c", z); z := zc; z +:= zd; show ("z+:=d", z);
+  z := zd; z *:= two; show ("z*:=2", z); z := zc; z /:= 4; show ("z/:=4", z);
+  show ("a*2", za * two); show ("2*d", two * zd); show ("c*3", zc * 3); show ("b/2", zb / two)
+  END;
+  # SHORT COMPL: numbers and NaNs #
+  PROC binary32 = VOID:
+  BEGIN
+  SHORT REAL c = s_of (SHORTEN 16r7fc00111), d = s_of (SHORTEN 16rffe00222);
+  SHORT REAL third = SHORTEN 1.0 / SHORTEN 3.0, sevenths = SHORTEN 2.0 / SHORTEN 7.0, sone = SHORTEN 1.0;
+  SHORT COMPL sa = third I sevenths, sbb = sevenths I third, sc = c I sone, sd = d I SHORTEN 2.0, se = SHORTEN 1.75 I SHORTEN -0.625;
+  sshow ("s a*b", sa * sbb); sshow ("s a/b", sa / sbb); sshow ("s a+b", sa + sbb); sshow ("s a**3", sa ** 3); sshow ("s b**-2", sbb ** -2);
+  sshow ("s e*a", se * sa); sshow ("s e/a", se / sa);
+  print (("s abs a ", sb (ABS sa), " s abs e ", sb (ABS se), new_line));
+  sshow ("s c*d", sc * sd); sshow ("s d*c", sd * sc); sshow ("s c/d", sc / sd); sshow ("s d/a", sd / sa);
+  SHORT COMPL w := sa; w *:= sbb; sshow ("s w*:=b", w); w := sd; w /:= sc; sshow ("s w/:=c", w)
+  END;
+  products; quotients; others; binary32
+END

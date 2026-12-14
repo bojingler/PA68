@@ -7,12 +7,27 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-14
 
-- **X214b**: a named book keeps the bounds `establish` gave it when it is opened again in the same run (D111 with D119,
+- **X212**: four old disagreements of the engines that V7c's review met, and their siblings. `SIGN` of a `SHORT REAL`
+  natively (every value but +0 gave 1) and of a NaN on the first stage's reference interpreter (-1; 0 by RR
+  10.2.3.4.q); one message, "dimension D of a row of N", for `LWB`, `UPB` and `ELEMS` beyond a row's dimensions;
+  and the NaN of every real operation (spec/manifest.md 9, the owner's decision): of binary64 and binary32 the left
+  NaN operand quieted, the default NaN of an invalid operation with the sign set, the x87 rule for `LONG REAL`, the
+  sign alone for `-`, `ABS` and `+`, the payload's leading bits through `LENG` and `SHORTEN`, a function of a NaN
+  that NaN, one NaN of each sign in FP8 and FP4. The C path asks helpers that undo what the C compiler commutes and
+  folds, the reference interpreter decides the NaN itself. `COMPL` `*` and `/` by one formula on every engine: the C
+  path computed `SHORT COMPL` in binary32 a step at a time and narrowed `LONG COMPL`'s operands and temporaries to
+  binary64, the second stage's reference interpreter computed `LONG COMPL` in binary64 and kept `SHORT COMPL` parts
+  unrounded. Under the real check a `SHORT REAL` result that is no number fails through C too, and the native `+`
+  (in packed loops too) and `LENG` to `LONG LONG REAL` test their operand. The C path's binary64 operations where a
+  NaN can be seen are the SSE2 instruction in an `asm` statement, at the price of C's operators; a power with an
+  integral exponent takes C's operators under the real check.
+
+- **X214b** `1a4036b`: a named book keeps the bounds `establish` gave it when it is opened again in the same run (D111 with D119,
   the review's r02): the prelude keeps them by the book's identification and gives them again where `open` links a file
   with the book. A book established in another run is opened without them (the host file keeps the text only), a
   documented difference. `newline` on associated rows spaces nothing, as the Report has it (their logical end stands
   behind the last page); a test pins it (the review's z01).
-- **X214**: the transput's differences from the Report's routines are repaired (decision D119). A picture a flush takes
+- **X214** `6d5a532`: the transput's differences from the Report's routines are repaired (decision D119). A picture a flush takes
   ahead is staticized when the next value takes it, not at the end of the call that took it; the own insertion of a
   choice picture is staticized behind the chosen literal, that of a format pattern's picture with the picture that
   ends the pattern's format, with the second insertions of the collections such a picture ends. A file has the moods
@@ -22,7 +37,7 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   end at once (a stream's one page is read to its end), and a line of a book in memory written beyond its room is
   read as far as its room. `set` inside the logical file beyond its line and `set char number` beyond the line being
   read are undefined, as on a stream; a string read stops at the terminator the file has at each character.
-- **X213**: an event routine of a file that yields TRUE and changes nothing of the file is the failure
+- **X213** `1ec54c7`: an event routine of a file that yields TRUE and changes nothing of the file is the failure
   `F-event-not-mended` on every engine (decision D118): the condition is asked again at the same position, and where it
   still holds and the state of the file is as before (its view by what it holds, position, logical end, what was read
   or written by any way, moods, format), compared where the Report asks again, it would hold for ever. A routine that

@@ -871,8 +871,11 @@ DEF
     # ---- holes: inline C, header functions, or the runtime core (pa68rt_*) ---- #
     PURE PROC runtime_name = (STRING hole) STRING:
       BEGIN STRING r := "pa68rt_"; FOR i FROM LWB hole TO UPB hole DO IF hole[i] /= " " THEN r +:= hole[i] FI OD; r END;
-    PURE PROC compl_re = (INT i) STRING: (kd (mode OF instrs[i]) = mk_struct | reg (i) + ".f1" | "((pa_real)" + reg (i) + ")");
-    PURE PROC compl_im = (INT i) STRING: (kd (mode OF instrs[i]) = mk_struct | reg (i) + ".f2" | "0.0");
+    # (X212) the parts of a complex operand in the type the operation computes in, cty: pa_real for COMPL and SHORT COMPL (whose float
+      parts were multiplied in binary32 before, a rounding a step, where the other engines compute in binary64 and round a part once),
+      pa_lreal for LONG COMPL (a LONG REAL operand was narrowed to binary64 before); a real or integral operand has the imaginary part 0 #
+    PURE PROC compl_re = (INT i, STRING cty) STRING: (kd (mode OF instrs[i]) = mk_struct | "((" + cty + ")" + reg (i) + ".f1)" | "((" + cty + ")" + reg (i) + ")");
+    PURE PROC compl_im = (INT i, STRING cty) STRING: (kd (mode OF instrs[i]) = mk_struct | "((" + cty + ")" + reg (i) + ".f2)" | "0.0");
     PURE PROC as_string = (INT i) STRING: (kd (mode OF instrs[i]) = mk_char | "pa_char_string(" + reg (i) + ")" | reg (i));
     PURE PROC fail_expr = (STRING class, STRING nd, STRING msg, STRING ct) STRING:   # a failure in the position of a value of C type ct #
       "({ pa_fail(" + q (class) + ", " + nd + ", " + q (msg) + "); " + (ct = "void" | "" | ct + " z; memset(&z, 0, sizeof z); z; ") + "})";
@@ -896,13 +899,25 @@ DEF
               END;
             STRING xi = "(*(" + (kd (ref1) = mk_int | ctype (ref1) | "pa_int") + " *)" + a1 + ".p)",
                    xr = "(*(" + (kd (ref1) = mk_real | ctype (ref1) | "pa_real") + " *)" + a1 + ".p)";
+            # (X212) the NaN of a real operation (spec/manifest.md 9): without the real check a binary operation is the runtime's
+              pa_r_OP or pa_l_OP, which keeps the rule where C would not (the C compiler commutes + and *, folds a - (-b) into a + b
+              and 1.0 * s into s); under the check a NaN result fails whatever its bits, and the runtime core's NaNs come from
+              REALMATH's outcomes: there the operators stay C's own (rop).  The parts of a complex result are checked by no engine,
+              so a complex operation takes the rule's steps under every check set (crop; the review of X212: under the default
+              checks the C path gave other NaNs than the other engines).  The plain form is the text of before #
+            BOOL ordered = NOT (real OF checks) AND NOT runtime_unit;
+            PROC rop_by = (BOOL by_rule, STRING o, BOOL long, STRING x, y) STRING:
+              (by_rule | (long | "pa_l_" | "pa_r_") + o + "(" + x + ", " + y + ")" | x + (o = "add" | " + " |: o = "sub" | " - " |: o = "mul" | " * " | " / ") + y);
+            PROC rop = (STRING o, BOOL long, STRING x, y) STRING: rop_by (ordered, o, long, x, y);
+            PROC crop = (STRING o, BOOL long, STRING x, y) STRING: rop_by (NOT runtime_unit, o, long, x, y);
+            BOOL lc = psize > 0; STRING cty = (lc | "pa_lreal" | "pa_real");   # (X212) a complex operation computes in cty: compl_re #
             PROC mk_compl = (STRING re, STRING im) STRING: "((" + ct + "){ " + re + ", " + im + " })";
-            STRING ar = (na >= 1 | compl_re (args[1]) | "0.0"), ai = (na >= 1 | compl_im (args[1]) | "0.0");
-            STRING br = (na >= 2 | compl_re (args[2]) | "0.0"), bi = (na >= 2 | compl_im (args[2]) | "0.0");
+            STRING ar = (na >= 1 | compl_re (args[1], cty) | "0.0"), ai = (na >= 1 | compl_im (args[1], cty) | "0.0");
+            STRING br = (na >= 2 | compl_re (args[2], cty) | "0.0"), bi = (na >= 2 | compl_im (args[2], cty) | "0.0");
             STRING compl_ct = (kd (m1) = mk_struct | ctype (m1) |: kd (m1) = mk_ref | ctype (referent (m1)) | ct);
             PROC compl_store = (STRING re, STRING im) STRING:
               "(pa_check_nil(" + a1 + ", " + nd + ", " + q ("assignation to NIL") + "), *(" + compl_ct + " *)" + a1 + ".p = ((" + compl_ct + "){ " + re + ", " + im + " }), " + a1 + ")";
-            STRING cr = "((*(" + compl_ct + " *)" + a1 + ".p).f1)", ci = "((*(" + compl_ct + " *)" + a1 + ".p).f2)";
+            STRING cr = "((" + cty + ")(*(" + compl_ct + " *)" + a1 + ".p).f1)", ci = "((" + cty + ")(*(" + compl_ct + " *)" + a1 + ".p).f2)";
             # integral #
             CASE (code > 0 | hole_group[code] | 0) IN
               (wp + "add(" + a1 + ", " + a2 + ", " + nd + ")"),
@@ -931,11 +946,11 @@ DEF
               (store ("pa_int", wps + "over(" + xi + ", " + a2 + ", " + nd + ")")),
               (store ("pa_int", wps + "mod(" + xi + ", " + a2 + ", " + nd + ")")),
               # real #
-              ("(" + r1 + " + " + r2 + ")"),
-              ("(" + r1 + " - " + r2 + ")"),
-              ("(" + r1 + " * " + r2 + ")"),
-              (rp + "div(" + r1 + ", " + r2 + ", " + nd + ")"),
-              (rp + "rpow(" + r1 + ", " + a2 + ")"),
+              ("(" + rop ("add", lreal, r1, r2) + ")"),
+              ("(" + rop ("sub", lreal, r1, r2) + ")"),
+              ("(" + rop ("mul", lreal, r1, r2) + ")"),
+              (ordered | rop ("div", lreal, r1, r2) | rp + "div(" + r1 + ", " + r2 + ", " + nd + ")"),
+              (rp + (ordered | "rpow_rule(" | "rpow(") + r1 + ", " + a2 + ")"),   # (X212) by the rule's steps where a NaN can be seen #
               ((lreal | "pa_rml_pow(" | "pa_rm_pow" + ff + "(") + r1 + ", " + r2 + ")"),
               ("(" + r1 + " == " + r2 + ")"),
               ("(" + r1 + " != " + r2 + ")"),
@@ -945,15 +960,15 @@ DEF
               ("(" + r1 + " >= " + r2 + ")"),
               ("(-" + a1 + ")"),
               (a1),
-              ("fabs" + fl + "(" + a1 + ")"),
+              ((sz (m) = -1 | "fabsf(" | "fabs" + fl + "(") + a1 + ")"),   # (X212) of a float: fabs would widen it, which quiets a signalling NaN #
               ((sz (m1) > 0 | "pa_lsign_r(" | "pa_sign_r(") + a1 + ")"),
               (wp + "entier(" + a1 + ", " + nd + ")"),   { (X187) beyond the integers the node's failure or the low bits }
               (wp + "round(" + a1 + ", " + nd + ")"),
               (a1),
-              (store ("pa_real", xr + " + " + r2)),
-              (store ("pa_real", xr + " - " + r2)),
-              (store ("pa_real", xr + " * " + r2)),
-              (store ("pa_real", (sz (ref1) > 0 | "pa_ldiv(" | "pa_div(") + xr + ", " + r2 + ", " + nd + ")")),
+              (store ("pa_real", rop ("add", sz (ref1) > 0, xr, r2))),
+              (store ("pa_real", rop ("sub", sz (ref1) > 0, xr, r2))),
+              (store ("pa_real", rop ("mul", sz (ref1) > 0, xr, r2))),
+              (store ("pa_real", (ordered | rop ("div", sz (ref1) > 0, xr, r2) | (sz (ref1) > 0 | "pa_ldiv(" | "pa_div(") + xr + ", " + r2 + ", " + nd + ")"))),
               # boolean, character #
               ("((pa_bool)(" + a1 + " || " + a2 + "))"),
               ("((pa_bool)(" + a1 + " && " + a2 + "))"),
@@ -1007,35 +1022,41 @@ DEF
               (
                 "({ pa_bits b = 0; pa_row1 s = " + a1 + "; int64_t n = pa_elems(s.lw[0], s.up[0]); for (int64_t i = 0; i < n; i++) b = (b << 1) | (*(pa_bool *)(s.data + s.off + i * s.st[0]) ? 1u : 0u); b; })"
               ),
-              # complex #
-              (mk_compl (ar + " + " + br, ai + " + " + bi)),
-              (mk_compl (ar + " - " + br, ai + " - " + bi)),
-              (mk_compl (ar + " * " + br + " - " + ai + " * " + bi, ar + " * " + bi + " + " + ai + " * " + br)),
+              # complex (X212: one formula on every engine, spec/manifest.md 9; every step a real operation) #
+              (mk_compl (crop ("add", lc, ar, br), crop ("add", lc, ai, bi))),
+              (mk_compl (crop ("sub", lc, ar, br), crop ("sub", lc, ai, bi))),
+              (mk_compl (crop ("sub", lc, crop ("mul", lc, ar, br), crop ("mul", lc, ai, bi)), crop ("add", lc, crop ("mul", lc, ar, bi), crop ("mul", lc, ai, br)))),
               (
-                "({ pa_real dr = " + br + ", di = " + bi + "; pa_real d = dr * dr + di * di; if (d == 0.0) pa_fail(" + q ("division by zero") + ", " + nd + ", " + q ("complex division by zero") + "); "
-                + "((" + ct + "){ (" + ar + " * dr + " + ai + " * di) / d, (" + ai + " * dr - " + ar + " * di) / d }); })"
+                "({ " + cty + " dr = " + br + ", di = " + bi + "; " + cty + " d = " + crop ("add", lc, crop ("mul", lc, "dr", "dr"), crop ("mul", lc, "di", "di"))
+                + "; if (d == 0.0) pa_fail(" + q ("division by zero") + ", " + nd + ", " + q ("complex division by zero") + "); "
+                + "((" + ct + "){ " + crop ("div", lc, "(" + crop ("add", lc, crop ("mul", lc, ar, "dr"), crop ("mul", lc, ai, "di")) + ")", "d") + ", "
+                + crop ("div", lc, "(" + crop ("sub", lc, crop ("mul", lc, ai, "dr"), crop ("mul", lc, ar, "di")) + ")", "d") + " }); })"
               ),
               ("((pa_bool)(" + ar + " == " + br + " && " + ai + " == " + bi + "))"),
               ("((pa_bool)(" + ar + " != " + br + " || " + ai + " != " + bi + "))"),
               (mk_compl ("-" + ar, "-" + ai)),
               (a1),
               (mk_compl (ar, "-" + ai)),
-              ("sqrt" + fl + "(" + ar + " * " + ar + " + " + ai + " * " + ai + ")"),
+              ("sqrt" + fl + "(" + rop ("add", lc, rop ("mul", lc, ar, ar), rop ("mul", lc, ai, ai)) + ")"),
               (rp + "arctan2(" + ai + ", " + ar + ")"   # the x87 form for LONG COMPL; the zeros keep their signs (IEEE 754 atan2) #),
               (ar),
               (ai),
               (mk_compl (r1, r2)),
               (
-                "({ pa_real xr = 1.0, xi = 0.0, cr = " + ar + ", ci = " + ai + "; pa_int e = " + a2 + "; for (pa_int k = 0; k < (e < 0 ? -e : e); k++) { pa_real nr = xr * cr - xi * ci; xi = xr * ci + xi * cr; xr = nr; } "
-                + "if (e < 0) { pa_real d = xr * xr + xi * xi; xr = xr / d; xi = -xi / d; } ((" + ct + "){ xr, xi }); })"
+                "({ " + cty + " xr = 1.0, xi = 0.0, cr = " + ar + ", ci = " + ai + "; pa_int e = " + a2 + "; for (pa_int k = 0; k < (e < 0 ? -e : e); k++) { " + cty + " nr = "
+                + crop ("sub", lc, crop ("mul", lc, "xr", "cr"), crop ("mul", lc, "xi", "ci")) + "; xi = " + crop ("add", lc, crop ("mul", lc, "xr", "ci"), crop ("mul", lc, "xi", "cr")) + "; xr = nr; } "
+                + "if (e < 0) { " + cty + " d = " + crop ("add", lc, crop ("mul", lc, "xr", "xr"), crop ("mul", lc, "xi", "xi")) + "; xr = " + crop ("div", lc, "xr", "d") + "; xi = " + crop ("div", lc, "-xi", "d")
+                + "; } ((" + ct + "){ xr, xi }); })"
               ),
               ("({ pa_row1 s = pa_new_row1(2, sizeof(pa_real)); ((pa_real *)s.data)[0] = " + ar + "; ((pa_real *)s.data)[1] = " + ai + "; s; })"),
-              (compl_store (cr + " + " + br, ci + " + " + bi)),
-              (compl_store (cr + " - " + br, ci + " - " + bi)),
-              (compl_store (cr + " * " + br + " - " + ci + " * " + bi, cr + " * " + bi + " + " + ci + " * " + br)),
+              (compl_store (crop ("add", lc, cr, br), crop ("add", lc, ci, bi))),
+              (compl_store (crop ("sub", lc, cr, br), crop ("sub", lc, ci, bi))),
+              (compl_store (crop ("sub", lc, crop ("mul", lc, cr, br), crop ("mul", lc, ci, bi)), crop ("add", lc, crop ("mul", lc, cr, bi), crop ("mul", lc, ci, br)))),
               (
-                "({ pa_real dr = " + br + ", di = " + bi + "; pa_real d = dr * dr + di * di; if (d == 0.0) pa_fail(" + q ("division by zero") + ", " + nd + ", " + q ("complex division by zero") + "); "
-                + compl_store ("(" + cr + " * dr + " + ci + " * di) / d", "(" + ci + " * dr - " + cr + " * di) / d") + "; })"
+                "({ " + cty + " dr = " + br + ", di = " + bi + "; " + cty + " d = " + crop ("add", lc, crop ("mul", lc, "dr", "dr"), crop ("mul", lc, "di", "di"))
+                + "; if (d == 0.0) pa_fail(" + q ("division by zero") + ", " + nd + ", " + q ("complex division by zero") + "); "
+                + compl_store (crop ("div", lc, "(" + crop ("add", lc, crop ("mul", lc, cr, "dr"), crop ("mul", lc, ci, "di")) + ")", "d"),
+                               crop ("div", lc, "(" + crop ("sub", lc, crop ("mul", lc, ci, "dr"), crop ("mul", lc, cr, "di")) + ")", "d")) + "; })"
               ),
               # mathematical #
               # (binary64 and binary32 through REALMATH, the x87 format through REALMATHL: pa_rm_... and pa_rml_... of the runtime, correctly rounded (L2)) #
@@ -2432,7 +2453,7 @@ DEF
       PROC op_lwb_upb_elems = (INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in; STRING nd = wn (node OF in);
           STRING d = row_operand (a, nd); STRING dim = (b = 0 | "1" | reg (b)); INT am = mode OF instrs[a]; INT rm = (kd (am) = mk_ref | referent (am) | am);
-          line (("  if (", dim, " < 1 || ", dim, " > ", w (dims (rm)), ") pa_fail(", q ("bounds"), ", ", nd, ", ", q ("dimension outside the row"), ");"));
+          line (("  if (", dim, " < 1 || ", dim, " > ", w (dims (rm)), ") pa_fail_dimension(", nd, ", ", dim, ", ", w (dims (rm)), ");"));   # (X212) the message every engine gives #
           def (i, (op = io_lwb | d + ".lw[" + dim + " - 1]" |: op = io_upb | d + ".up[" + dim + " - 1]" | "pa_elems(" + d + ".lw[" + dim + " - 1], " + d + ".up[" + dim + " - 1])"))
         END;
       PROC op_check_scope = (INT i) VOID:

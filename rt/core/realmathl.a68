@@ -205,7 +205,7 @@ DEF
          FI
     FI;
   PUB PROC larctan2 = (LONG REAL y, x, REF INT status) LONG REAL:
-    IF lis_nan (x) OR lis_nan (y) THEN status := 2; x + y
+    IF lis_nan (x) OR lis_nan (y) THEN status := 2; (lis_nan (x) | x | y)   # (X212) as arctan2_fmt: x first (re of an ARG); x + y was the x87 rule #
     ELSE status := 0;
          IF y = lzero THEN BOOL left = x < lzero OR (x = lzero AND lnegative_zero (x));   # the signed zeros as in arctan2_fmt #
               LONG REAL v = (left | lconstant (pi_fx, status) | lzero); (lnegative_zero (y) | -v | v)
@@ -227,7 +227,7 @@ DEF
   PROC lnegative_zero = (LONG REAL x) BOOL: lone / x < lzero;   # x a zero: its sign is its reciprocal's #
   PUB PROC lpow = (LONG REAL x, y, REF INT status) LONG REAL:
     IF x = lone OR y = lzero THEN status := 0; lone
-    ELIF lis_nan (x) OR lis_nan (y) THEN status := 2; x + y
+    ELIF lis_nan (x) OR lis_nan (y) THEN status := 2; (lis_nan (x) | x | y)   # (X212) as pow_fmt: a function takes the left NaN at every size #
     ELIF lis_inf (y) THEN status := 0;
          IF ABS x = lone THEN lone ELIF (ABS x < lone) = (y > lzero) THEN status := 4; lzero ELSE status := 1; lone FI
     ELIF lis_inf (x) THEN

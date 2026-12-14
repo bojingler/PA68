@@ -115,6 +115,16 @@ int64_t pa_x_ffi_get_int(int64_t address, int64_t kind) {
     default: memcpy(&i64, p, 8); return i64;
   }
 }
+/* (X212) a NaN as a format holds it (spec/manifest.md 9), for the reference interpreter, which sees no bits of a real in its own
+   text: form 1 binary32 (its sign and the leading bits of its payload, quiet: the conversion to float and back, as the compiled
+   engines store a SHORT REAL), form 2 FP8 E4M3 and FP4 E2M1, which every engine holds as doubles (one NaN of each sign).  A value
+   that is no NaN comes back as it is */
+double pa_x_ffi_nan_as(double v, int64_t form) {
+  if (v == v) return v;
+  if (form == 1) return (double)(float)v;
+  uint64_t u; memcpy(&u, &v, 8); u = (u & 0x8000000000000000ull) | 0x7ff8000000000000ull; memcpy(&v, &u, 8);
+  return v;
+}
 double pa_x_ffi_get_real(int64_t address, int64_t kind) {
   float f; double d;
   if (kind == 1) {

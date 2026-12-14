@@ -1494,10 +1494,11 @@ DEF
       END;
     PROC op_lwb_upb_elems = (REF Task task, REF Act act, INT pc) VOID:
       BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
-              REF RowVal r = row_of (reg (act, a)); INT d = (b = 0 | 1 | SHORTEN int_of (reg (act, b)));
+              REF RowVal r = row_of (reg (act, a));
+              LONG INT dl = (b = 0 | LENG 1 | int_of (reg (act, b)));   # (X212) compared whole: the first stage's SHORTEN gave max int for 4294967297 #
               IF r IS REF RowVal (NIL) THEN fail (task, "nil dereference", node OF in, "bounds of NIL")
-              ELIF d < 1 OR d > dims OF r THEN fail (task, "bounds", node OF in, "dimension " + whole (d, 0) + " of a row of " + whole (dims OF r, 0))
-              ELSE INT lw = (lwb OF r)[d], up = (upb OF r)[d];
+              ELIF dl < LENG 1 OR dl > LENG dims OF r THEN fail (task, "bounds", node OF in, "dimension " + whole_int (dl, 0) + " of a row of " + whole (dims OF r, 0))
+              ELSE INT d = SHORTEN dl; INT lw = (lwb OF r)[d], up = (upb OF r)[d];
                    set_reg (act, pc, LENG (op = io_lwb | lw |: op = io_upb | up | (up >= lw | up - lw + 1 | 0)))
               FI
       END;
@@ -2406,6 +2407,7 @@ DEF
       largest finite value max: ties to even; beyond max it is a real exception COMMENT
     PROC round_fmt = (LONG REAL x, INT sig, INT emin, LONG REAL max) LONG REAL:
       IF x = LONG 0.0 THEN x
+      ELIF x /= x THEN long_of_treal (foreign_nan_as (treal_of (x), (sig = 24 | 1 | 2)))   # (X212) a NaN as the format holds it (spec/manifest.md 9): binary32 its sign and the leading bits of its payload, FP8 and FP4 one NaN of each sign, through the generic caller (the interpreter sees no bits of a real) #
       ELIF x - x /= LONG 0.0 THEN x   # an infinity, or what is no number: of every format as it is (halving an infinity never ends, and the comparisons below take what is no number for a small value) #
       ELSE LONG REAL ax = ABS x; LONG REAL f := ax; INT e := 0;
            WHILE f >= LONG 2.0 DO f := f / LONG 2.0; e +:= 1 OD;
@@ -2601,7 +2603,7 @@ DEF
     PROC hole_real_abs = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN r := ABS real_of (a1) END;
     PROC hole_real_sign = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
-      BEGIN r := LENG SIGN real_of (a1) END;
+      BEGIN LONG REAL x = real_of (a1); r := LENG (x > LONG 0.0 | 1 |: x < LONG 0.0 | -1 | 0) END;   # (X212) RR 10.2.3.4.q: a NaN is 0 (the host's SIGN at the first stage, ga68's, took it for -1) #
     PROC hole_real_entier = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN r := ENTIER low_bits_of (whole_of (real_of (a1), FALSE), two_to_63) END;
     PROC hole_real_round = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
@@ -2737,22 +2739,30 @@ DEF
         r := b
       END;
     # complex #
+    COMMENT (X212) a complex operation by the formula every engine shares (spec/manifest.md 9), every step a real operation of the
+      operands' size: LONG COMPL in the host's LONG REAL (lr says what the result is, false for a structure: the second stage
+      computed LONG COMPL in binary64), COMPL and SHORT COMPL in binary64, and a SHORT COMPL's parts rounded to binary32 once, where
+      the value is made, as the compiled engines store them (they were kept unrounded here, no values of their mode).  A part beyond
+      binary32 is an infinity and no failure: no engine checks the parts of a complex result COMMENT
+    PROC compl_sized = (REF Act act, INT psize, LONG REAL re, LONG REAL im) Value:
+      IF psize = -1 THEN BOOL was = real_overflowed; LONG REAL r32 = round_real (re, -1), i32 = round_real (im, -1); real_overflowed := was; mk_compl (act, r32, i32)
+      ELSE mk_compl (act, re, im) FI;
     PROC hole_compl_plus = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
-      BEGIN
-        LONG REAL ar := LONG 0.0, ai := LONG 0.0, br := LONG 0.0, bi := LONG 0.0; compl_parts (a1, ar, ai); compl_parts (a2, br, bi); r := mk_compl (act, r_add (lr, ar, br), r_add (lr, ai, bi))
+      BEGIN BOOL lc = psize > 0;
+        LONG REAL ar := LONG 0.0, ai := LONG 0.0, br := LONG 0.0, bi := LONG 0.0; compl_parts (a1, ar, ai); compl_parts (a2, br, bi); r := compl_sized (act, psize, r_add (lc, ar, br), r_add (lc, ai, bi))
       END;
     PROC hole_compl_minus = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
-      BEGIN
-        LONG REAL ar := LONG 0.0, ai := LONG 0.0, br := LONG 0.0, bi := LONG 0.0; compl_parts (a1, ar, ai); compl_parts (a2, br, bi); r := mk_compl (act, r_sub (lr, ar, br), r_sub (lr, ai, bi))
+      BEGIN BOOL lc = psize > 0;
+        LONG REAL ar := LONG 0.0, ai := LONG 0.0, br := LONG 0.0, bi := LONG 0.0; compl_parts (a1, ar, ai); compl_parts (a2, br, bi); r := compl_sized (act, psize, r_sub (lc, ar, br), r_sub (lc, ai, bi))
       END;
     PROC hole_compl_times = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
-      BEGIN
-        LONG REAL ar := LONG 0.0, ai := LONG 0.0, br := LONG 0.0, bi := LONG 0.0; compl_parts (a1, ar, ai); compl_parts (a2, br, bi); r := mk_compl (act, r_sub (lr, r_mul (lr, ar, br), r_mul (lr, ai, bi)), r_add (lr, r_mul (lr, ar, bi), r_mul (lr, ai, br)))
+      BEGIN BOOL lc = psize > 0;
+        LONG REAL ar := LONG 0.0, ai := LONG 0.0, br := LONG 0.0, bi := LONG 0.0; compl_parts (a1, ar, ai); compl_parts (a2, br, bi); r := compl_sized (act, psize, r_sub (lc, r_mul (lc, ar, br), r_mul (lc, ai, bi)), r_add (lc, r_mul (lc, ar, bi), r_mul (lc, ai, br)))
       END;
     PROC hole_compl_div = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
-      BEGIN
-        LONG REAL ar := LONG 0.0, ai := LONG 0.0, br := LONG 0.0, bi := LONG 0.0; compl_parts (a1, ar, ai); compl_parts (a2, br, bi); LONG REAL d = r_add (lr, r_mul (lr, br, br), r_mul (lr, bi, bi));
-        IF d = LONG 0.0 THEN fail (task, "division by zero", node, "complex division by zero"); set := FALSE ELSE r := mk_compl (act, r_div (lr, r_add (lr, r_mul (lr, ar, br), r_mul (lr, ai, bi)), d), r_div (lr, r_sub (lr, r_mul (lr, ai, br), r_mul (lr, ar, bi)), d)) FI
+      BEGIN BOOL lc = psize > 0;
+        LONG REAL ar := LONG 0.0, ai := LONG 0.0, br := LONG 0.0, bi := LONG 0.0; compl_parts (a1, ar, ai); compl_parts (a2, br, bi); LONG REAL d = r_add (lc, r_mul (lc, br, br), r_mul (lc, bi, bi));
+        IF d = LONG 0.0 THEN fail (task, "division by zero", node, "complex division by zero"); set := FALSE ELSE r := compl_sized (act, psize, r_div (lc, r_add (lc, r_mul (lc, ar, br), r_mul (lc, ai, bi)), d), r_div (lc, r_sub (lc, r_mul (lc, ai, br), r_mul (lc, ar, bi)), d)) FI
       END;
     PROC hole_compl_eq = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN
@@ -2769,7 +2779,7 @@ DEF
     PROC hole_compl_conj = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); r := mk_compl (act, ar, -ai) END;
     PROC hole_compl_abs = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
-      BEGIN LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); r := r_fun (lr, rf_sqrt, r_add (lr, r_mul (lr, ar, ar), r_mul (lr, ai, ai))) END;
+      BEGIN BOOL lc = psize > 0; LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); r := r_fun (lc, rf_sqrt, r_add (lc, r_mul (lc, ar, ar), r_mul (lc, ai, ai))) END;
     PROC hole_compl_arg = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); r := arctan2 (lr, ai, ar) END;   # the zeros keep their signs (IEEE 754 atan2) #
     PROC hole_compl_re = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
@@ -2780,9 +2790,9 @@ DEF
       BEGIN r := mk_compl (act, real_of (a1), real_of (a2)) END;
     PROC hole_compl_pow = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN
-        LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); LONG REAL xr := LONG 1.0, xi := LONG 0.0;
-        TO SHORTEN ABS int_of (a2) DO LONG REAL nr = r_sub (lr, r_mul (lr, xr, ar), r_mul (lr, xi, ai)); xi := r_add (lr, r_mul (lr, xr, ai), r_mul (lr, xi, ar)); xr := nr OD;
-        IF int_of (a2) < LENG 0 THEN LONG REAL d = r_add (lr, r_mul (lr, xr, xr), r_mul (lr, xi, xi)); r := mk_compl (act, r_div (lr, xr, d), r_div (lr, -xi, d)) ELSE r := mk_compl (act, xr, xi) FI
+        BOOL lc = psize > 0; LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); LONG REAL xr := LONG 1.0, xi := LONG 0.0;
+        TO SHORTEN ABS int_of (a2) DO LONG REAL nr = r_sub (lc, r_mul (lc, xr, ar), r_mul (lc, xi, ai)); xi := r_add (lc, r_mul (lc, xr, ai), r_mul (lc, xi, ar)); xr := nr OD;
+        IF int_of (a2) < LENG 0 THEN LONG REAL d = r_add (lc, r_mul (lc, xr, xr), r_mul (lc, xi, xi)); r := compl_sized (act, psize, r_div (lc, xr, d), r_div (lc, -xi, d)) ELSE r := compl_sized (act, psize, xr, xi) FI
       END;
     PROC hole_compl_parts = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN
@@ -2795,11 +2805,11 @@ DEF
         IF cell IS nil_cell THEN fail (task, "nil dereference", node, "assignation to NIL"); set := FALSE
         ELSE LONG REAL ar := LONG 0.0, ai := LONG 0.0, br := LONG 0.0, bi := LONG 0.0; compl_parts (v OF cell, ar, ai); compl_parts (a2, br, bi);
              INT k = (variant + 2) OVER 3;   # plusab, minusab, timesab, divab, each in three forms #
-             BOOL lc = long_hole (child (t, canonical_of (m), 1));
-             IF k = 1 THEN v OF cell := mk_compl (act, r_add (lc, ar, br), r_add (lc, ai, bi))
-             ELIF k = 2 THEN v OF cell := mk_compl (act, r_sub (lc, ar, br), r_sub (lc, ai, bi))
-             ELIF k = 3 THEN v OF cell := mk_compl (act, r_sub (lc, r_mul (lc, ar, br), r_mul (lc, ai, bi)), r_add (lc, r_mul (lc, ar, bi), r_mul (lc, ai, br)))
-             ELSE LONG REAL d = r_add (lc, r_mul (lc, br, br), r_mul (lc, bi, bi)); IF d = LONG 0.0 THEN fail (task, "division by zero", node, "complex division by zero"); set := FALSE ELSE v OF cell := mk_compl (act, r_div (lc, r_add (lc, r_mul (lc, ar, br), r_mul (lc, ai, bi)), d), r_div (lc, r_sub (lc, r_mul (lc, ai, br), r_mul (lc, ar, bi)), d)) FI
+             BOOL lc = psize > 0;   # (X212) the name's referent was asked, a structure: LONG COMPL in binary64 at the second stage #
+             IF k = 1 THEN v OF cell := compl_sized (act, psize, r_add (lc, ar, br), r_add (lc, ai, bi))
+             ELIF k = 2 THEN v OF cell := compl_sized (act, psize, r_sub (lc, ar, br), r_sub (lc, ai, bi))
+             ELIF k = 3 THEN v OF cell := compl_sized (act, psize, r_sub (lc, r_mul (lc, ar, br), r_mul (lc, ai, bi)), r_add (lc, r_mul (lc, ar, bi), r_mul (lc, ai, br)))
+             ELSE LONG REAL d = r_add (lc, r_mul (lc, br, br), r_mul (lc, bi, bi)); IF d = LONG 0.0 THEN fail (task, "division by zero", node, "complex division by zero"); set := FALSE ELSE v OF cell := compl_sized (act, psize, r_div (lc, r_add (lc, r_mul (lc, ar, br), r_mul (lc, ai, bi)), d), r_div (lc, r_sub (lc, r_mul (lc, ai, br), r_mul (lc, ar, bi)), d)) FI
              FI;
              r := a1
         FI
@@ -3278,9 +3288,18 @@ DEF
     COMMENT the arithmetic of the non-LONG real sizes is binary64 (TREAL) exactly and the LONG sizes the host's LONG REAL, so that no
       result is rounded twice (manifest 9); the functions are the platform's, the compiled engines' implementations COMMENT
     PROC long_hole = (INT m) BOOL: (m > 0 | eff_size (size OF modes[canonical_of (m)]) > 0 | FALSE);
-    PROC r_add = (BOOL long, LONG REAL x, y) LONG REAL: (long | x + y | long_of_treal (treal_of (x) + treal_of (y)));
+    COMMENT (X212) the NaN of a binary64 (and binary32) operation (spec/manifest.md 9): the left NaN operand, quieted, else the right one.
+      For + and * the host's operation is asked only where neither is a NaN: ga68's C compiler commutes them, and the interpreter of the
+      first stage gave the right operand's NaN; x + 0 quiets x and changes nothing else of a NaN.  - and / are the host's operations: no
+      compiler commutes them, and the processor's own rule (SSE: the first source) is the left NaN (a check of the operands there was
+      found to change nothing by its planted defect).  The LONG sizes are the host's operations: the x87 rule from the second stage on
+      (the first stage has no x87 format: spec/manifest.md 12) COMMENT
+    PROC nan_left = (TREAL a, b) TREAL: (a /= a | a + treal_zero | b + treal_zero);
+    PROC r_add = (BOOL long, LONG REAL x, y) LONG REAL:
+      (long | x + y | BEGIN TREAL a = treal_of (x), b = treal_of (y); long_of_treal ((a /= a OR b /= b | nan_left (a, b) | a + b)) END);
     PROC r_sub = (BOOL long, LONG REAL x, y) LONG REAL: (long | x - y | long_of_treal (treal_of (x) - treal_of (y)));
-    PROC r_mul = (BOOL long, LONG REAL x, y) LONG REAL: (long | x * y | long_of_treal (treal_of (x) * treal_of (y)));
+    PROC r_mul = (BOOL long, LONG REAL x, y) LONG REAL:
+      (long | x * y | BEGIN TREAL a = treal_of (x), b = treal_of (y); long_of_treal ((a /= a OR b /= b | nan_left (a, b) | a * b)) END);
     PROC r_div = (BOOL long, LONG REAL x, y) LONG REAL: (long | x / y | long_of_treal (treal_of (x) / treal_of (y)));
     PROC r_pow = (BOOL long, LONG REAL x, y) LONG REAL:
       (long | long_pow (x, y) | BEGIN INT st := 0; TREAL r = pow_64 (treal_of (x), treal_of (y), st); long_of_treal (realmath_outcome (r, st)) END);

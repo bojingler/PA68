@@ -1,0 +1,34 @@
+COMMENT sign_sizes - SIGN of every size of integer and real (RR 10.2.3.3.t, 10.2.3.4.q; spread 067): a value below zero gives
+  -1, a zero of either sign 0, a value above zero 1, and a NaN, which is neither above nor below zero, 0.  The native engine
+  took every binary32 value but +0 for one above zero, the reference interpreter of the first stage a NaN for one below (X212).
+  The values come from a row, a variable and a routine, so that no optimisation sees a constant COMMENT
+PR check no-real PR
+BEGIN REAL zero := 0.0;
+      REAL nan = zero / zero, inf = 1.0 / zero;
+      [] REAL v = (-1.0, -0.5, -0.0, 0.0, 2.0, -3.0, inf, -inf, nan, -nan);
+      [] REAL w = (-1.0, -0.5, -0.0, 0.0, 2.0, -3.0, nan, -nan);
+      PROC line = (STRING s, [] INT signs) VOID:
+        BEGIN print (s); FOR i TO UPB signs DO print ((" ", whole (signs[i], 0))) OD; print (new_line) END;
+      [1 : UPB v] INT s;
+      FOR i TO UPB v DO s[i] := SIGN v[i] OD; line ("real", s);
+      FOR i TO UPB v DO s[i] := SIGN SHORTEN v[i] OD; line ("short real", s);
+      FOR i TO UPB v DO s[i] := SIGN LENG v[i] OD; line ("long real", s);
+      FOR i TO UPB v DO s[i] := SIGN LENG LENG v[i] OD; line ("long long real", s);
+      [1 : UPB w] INT t;
+      FOR i TO UPB w DO t[i] := SIGN SHORTEN SHORTEN w[i] OD; line ("short short real", t);
+      FOR i TO UPB w DO t[i] := SIGN SHORTEN SHORTEN SHORTEN w[i] OD; line ("short short short real", t);
+      SHORT REAL m := SHORTEN -3.0, z := - SHORTEN 0.0, p := SHORTEN 0.25, n := SHORTEN nan;
+      PROC short_of = (REAL x) SHORT REAL: SHORTEN x;
+      line ("short real variables", (SIGN m, SIGN z, SIGN p, SIGN n, SIGN short_of (-7.5), SIGN short_of (1.0e-40), SIGN short_of (-1.0e-40)));
+      [] INT iv = (-5, -1, 0, 1, 7);
+      [1 : UPB iv] INT u;
+      FOR i TO UPB iv DO u[i] := SIGN iv[i] OD; line ("int", u);
+      FOR i TO UPB iv DO u[i] := SIGN SHORTEN iv[i] OD; line ("short int", u);
+      FOR i TO UPB iv DO u[i] := SIGN SHORTEN SHORTEN iv[i] OD; line ("short short int", u);
+      FOR i TO UPB iv DO u[i] := SIGN SHORTEN SHORTEN SHORTEN iv[i] OD; line ("short short short int", u);
+      FOR i TO UPB iv DO u[i] := SIGN LENG iv[i] OD; line ("long int", u);
+      FOR i TO UPB iv DO u[i] := SIGN LENG LENG iv[i] OD; line ("long long int", u);
+      line ("ends", (SIGN max_int, SIGN (- max_int - 1), SIGN short_max_int, SIGN (- short_max_int - SHORTEN 1),
+                     SIGN short_short_max_int, SIGN short_short_short_max_int, SIGN long_max_int, SIGN (- long_max_int - LONG 1),
+                     SIGN long_long_max_int))
+END

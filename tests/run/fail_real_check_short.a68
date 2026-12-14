@@ -1,0 +1,8 @@
+COMMENT fail_real_check_short - under the real check a SHORT REAL operation on a NaN that came from C fails, on every engine:
+  through C the binary32 result passed, since it had been a NaN before it was narrowed already (X212) COMMENT
+BEGIN PROC (REF SHORT REAL, REF SHORT BITS, INT) VOID in_s = NEST C "memcpy";
+      SHORT REAL u := SHORTEN 0.0; SHORT BITS b := SHORTEN 16r7fc00111; in_s (u, b, 4);
+      print (("start", new_line));
+      SHORT REAL v = u + SHORTEN 1.0;
+      print (("not here", new_line))
+END
