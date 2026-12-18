@@ -48,7 +48,7 @@ mdeq03.a68           union of equivalent constituents
 mdeq06.a68           union of equivalent constituents
 malformed-mode-1.a68 ill-formed modes (RR 7.4)
 malformed-mode-2.a68 ill-formed mode (RR 7.4)
-decl06.a68  LONG LONG LONG INT: a size beyond those PA/68 provides, E-SYN-54 (X168, decision D103; with --fold-sizes it is LONG LONG INT)
+decl06.a68  LONG LONG LONG INT: a size beyond those PA/68 provides, E-SYN-61 (X168, decision D103; with --fold-sizes it is LONG LONG INT)
 warning-module-hidding-1.a68   (X220a) declares in a module's postlude: E-MOD-6 (Lindsey and Boom 4.9.1.f); GNU Algol 68 takes it
 warning-scope-module-2.a68   (X220a) declares in a module's postlude: E-MOD-6 (Lindsey and Boom 4.9.1.f); GNU Algol 68 takes it
 balancing-1.a68  two operators LEN on UNION (VOID, REAL) and UNION (VOID, STRING) in one range: VOID unites to both, they are firmly related (RR 7.1.1.k, E-ID-7; X219)

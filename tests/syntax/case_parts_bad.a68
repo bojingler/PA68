@@ -1,6 +1,6 @@
 COMMENT case_parts_bad - (X186) the in part of a case clause is units separated by commas, two at least (RR 3.4.1.g,
   3.3.1.b); the in part of a conformity clause is specified units separated by commas (RR 3.4.1.h, i).  A series there
-  (a semicolon, a declaration, a label, EXIT) and a single unit are E-SYN-55, also behind OUSE, and units mixed with
+  (a semicolon, a declaration, a label, EXIT) and a single unit are E-SYN-62, also behind OUSE, and units mixed with
   semicolons are told once (E-SYN-34); a semicolon behind a specified unit is told once, bold and brief.  The in part
   of a conditional clause and every out part are series, and a series enclosed as a unit stands anywhere: those lines
   draw nothing COMMENT

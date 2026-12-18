@@ -50,7 +50,7 @@ DEF
     two stroppings, not to be given together. ---- COMMENT
   PUB BOOL report_profile := FALSE, point_stropping := FALSE;   # (PUB: as lib_dirs) #
   # (X168, D103) with --fold-sizes a size beyond the platform's (more LONGs than LONG LONG, more SHORTs than SHORT SHORT SHORT;
-    BYTES: than SHORT SHORT) is read as its longest or shortest size in every unit; without it such a size is E-SYN-54 #
+    BYTES: than SHORT SHORT) is read as its longest or shortest size in every unit; without it such a size is E-SYN-61 #
   PUB BOOL sizes_folded := FALSE;
   PUB PROC program_options = (LEXOPTIONS options) LEXOPTIONS:   # the options the program's text is read with #
     BEGIN IF point_stropping AND regime OF options = regime_supper THEN

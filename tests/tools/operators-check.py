@@ -26,7 +26,7 @@ The sizes beyond the platform's (X168, decision D103): a second program (DIR/bey
 LONG LONG and SHORT SHORT SHORT SHORT (BYTES: SHORT SHORT SHORT and LONG LONG LONG).  With --fold-sizes each such size is
 the longest or the shortest, one mode with it, so every check passes as at that size (LENG and SHORTEN are left out:
 their yields lie beyond again and have no declaration; the identifiers of the standard environment are tags, which
-nothing folds); without the switch the program is refused, by E-SYN-54 alone, at every declaration of a size beyond.
+nothing folds); without the switch the program is refused, by E-SYN-61 alone, at every declaration of a size beyond.
 
 With --self-test the check is first run with copies of the prelude with one defect each (an operator taken out, a
 priority changed, a yield changed), each of which must be told; then on the prelude as it stands."""
@@ -269,7 +269,7 @@ BEYOND = ["SHORT SHORT SHORT SHORT ", "LONG LONG LONG "]; BYTES_BEYOND = ["SHORT
 
 def beyond(tool, standard, out):
     """(X168, D103) the program of the sizes beyond the platform's: every check passes with --fold-sizes, and without it
-    every declaration of such a size is refused by E-SYN-54 and nothing else is said; the lines that are wrong"""
+    every declaration of such a size is refused by E-SYN-61 and nothing else is said; the lines that are wrong"""
     apps = table(BEYOND, BYTES_BEYOND, beyond=True); bad = []
     res, err = run(tool, standard, out, flags=["--fold-sizes"], apps=apps, name="beyond.a68")
     if err: bad.append("with --fold-sizes: " + err)
@@ -278,8 +278,8 @@ def beyond(tool, standard, out):
     sized = {n + 1 for n, l in enumerate(lines) if l.endswith(" = SKIP;") and any(l.startswith(L) or l.startswith("REF " + L) for L in BEYOND + BYTES_BEYOND)}
     p = run_limited([tool, "--standard", standard, path], 600)
     told = re.findall(r"beyond\.a68:(\d+):\d+: error (\S+):", p.stderr)
-    other = sorted({c for n, c in told if c != "E-SYN-54"})
-    untold = sorted(sized - {int(n) for n, c in told if c == "E-SYN-54"})
+    other = sorted({c for n, c in told if c != "E-SYN-61"})
+    untold = sorted(sized - {int(n) for n, c in told if c == "E-SYN-61"})
     if p.returncode != 3 or other or untold or not sized:
         bad.append(f"without --fold-sizes: status {p.returncode}, other codes {other}, {len(untold)} of {len(sized)} declarations of a size beyond not refused")
     print(f"operators-check: sizes beyond: {len(apps)} applications with --fold-sizes, {len(sized)} declarations refused without it: {len(bad)} wrong")

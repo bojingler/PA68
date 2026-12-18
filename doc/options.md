@@ -149,7 +149,7 @@ The three tools of the bootstrap base read their arguments themselves:
 - `--fold-sizes` reads a size beyond those PA/68 provides (more `LONG`s than `LONG LONG`, more `SHORT`s than `SHORT
   SHORT SHORT`, for `BYTES` than `SHORT SHORT`) as the longest or the shortest size, one mode with it, in the program
   and in every unit the tool reads, a session's inputs too (X168, decision D103; `spec/manifest.md` 2.6). Without
-  it such a declarer or denotation is `E-SYN-54`, whose message names the sizes and the switch.
+  it such a declarer or denotation is `E-SYN-61`, whose message names the sizes and the switch.
 - `pa68lex` alone also has `--extended` and `--no-modules`, which set what the lexer reserves; the other tools
   reserve the extensions and the module words unless `--report` is given.
 

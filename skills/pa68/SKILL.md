@@ -345,7 +345,7 @@ Each of these has its example, with what PA/68 says, in `reference/traps.md`.
   a `REF` parameter. An element of a fixed row is an ordinary name.
 - A value of another size is not coerced (`LONG INT x := 1` is `E-MODE-110`): `LONG 1`, `LENG i`, `SHORTEN x`.
   `LONG LONG INT` is as wide as `LONG INT` and another mode. `SHORT BIN n` is a declarer: write `SHORTEN BIN n`.
-  The sizes stop at `LONG LONG` and `SHORT SHORT SHORT` (`BYTES`: `SHORT SHORT`); one beyond is `E-SYN-54`, and
+  The sizes stop at `LONG LONG` and `SHORT SHORT SHORT` (`BYTES`: `SHORT SHORT`); one beyond is `E-SYN-61`, and
   `--fold-sizes` reads it as the longest or the shortest.
 - A radix denotation (`16rff`) is a `BITS` value (`ABS 16rff` is 255); a denotation must fit its mode (`E-MODE-139`).
 - A union is a set of two modes at least (`UNION (INT, INT)` is `E-MODE-103`), and no constituent is a name or a
@@ -459,7 +459,7 @@ So:
   Genie writes numbers in other widths: lay output out through `whole`, `fixed` and `float`, not plain `print`.
 - PA/68 refuses what the Report does not allow and other implementations take: operands of mixed lengths
   (`E-MODE-127`: write `LENG`), a declaration behind a label (`E-SYN-35`), pictures without a comma between them
-  (`E-SYN-46`), a size beyond the platform's (`E-SYN-54`; `--fold-sizes` reads it as the nearest).
+  (`E-SYN-46`), a size beyond the platform's (`E-SYN-61`; `--fold-sizes` reads it as the nearest).
 
 ## Testing a program
 

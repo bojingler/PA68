@@ -229,7 +229,7 @@ BEGIN LONG INT x := 1; SKIP END
 The sizes stop at `LONG LONG` and `SHORT SHORT SHORT` (`BYTES` at `SHORT SHORT`): a declarer or a denotation beyond is
 refused; the switch `--fold-sizes` reads it as the longest or the shortest size, one mode with it.
 
-```algol68 refused E-SYN-54
+```algol68 refused E-SYN-61
 BEGIN LONG LONG LONG INT x = LONG LONG 1; SKIP END
 ```
 
@@ -343,7 +343,7 @@ as GNU Algol 68 does). A specified unit of a conformity clause is followed by a 
 semicolon, and stands in the in part: the out part (`OUT`, the second `|`) is a serial clause, and a further alternative
 goes behind a comma or behind `|:` and an enquiry.
 
-```algol68 refused E-SYN-55
+```algol68 refused E-SYN-62
 BEGIN INT k = 1; CASE k IN print ("one"); print (newline) ESAC END
 ```
 

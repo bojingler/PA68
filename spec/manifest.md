@@ -163,7 +163,7 @@ The sizes above are all PA/68 provides: `INT`, `REAL`, `COMPL` and `BITS` from `
 `BYTES` from `SHORT SHORT` to `LONG LONG`; the target records them (`longest`, `shortest`, `longest_bytes`,
 `shortest_bytes` of `src/backend/targets.a68`). The Report leaves the number of sizes to the implementation (RR
 2.1.3.1.d, 10.1.3 Step 5) and has no coercion that changes a size (RR 6.1.1, 6.5.1.a). A declarer or a denotation
-with more `LONG`s or `SHORT`s is refused at compile time (`E-SYN-54`, the parser's), wherever it stands: a
+with more `LONG`s or `SHORT`s is refused at compile time (`E-SYN-61`, the parser's), wherever it stands: a
 declaration, a cast, a generator, a formal declarer, a union's constituent, a mode declaration, a field, a row. With
 the switch `--fold-sizes` every tool reads such a size as the longest or the shortest, one mode with it (`LONG LONG
 LONG INT` is `LONG LONG INT`, `SHORT SHORT SHORT BYTES` is `SHORT SHORT BYTES`), in the program and in every unit it

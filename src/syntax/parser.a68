@@ -229,7 +229,7 @@ DEF
       (gnu AND kind_at (p) = tk_bold_tag | sym_at (p) = sym_word AND role_of (sym_at (p), tok_at (p)) = 0 | FALSE);
     PROC is_sizety = (INT p) BOOL: kind_at (p) = tk_long OR kind_at (p) = tk_short OR is_word (p);
     COMMENT (X168, D103) the sizes PA/68 provides are the platform's record (TARGETS: longest OF host_target and its kin):
-      a declarer or a denotation with more LONGs or SHORTs is refused here (E-SYN-54), or with --fold-sizes (fold) read
+      a declarer or a denotation with more LONGs or SHORTs is refused here (E-SYN-61), or with --fold-sizes (fold) read
       as the longest or the shortest size, one mode with it.  Here every size a text writes is counted, and the kind is
       known: INT and REAL by their symbols, a denotation by its token, BITS, COMPL and BYTES by their standard
       indications (a declared mode with LONG or SHORT is the mode pass's E-MODE-101) COMMENT
@@ -241,7 +241,7 @@ DEF
                 shortest = (bytes | shortest_bytes OF host_target | shortest OF host_target);
             IF size <= longest AND size >= shortest THEN size
             ELIF fold THEN (size > longest | longest | shortest)
-            ELSE error (at, "E-SYN-54", size_words (size) + " is a size beyond those PA/68 provides (INT, REAL, COMPL and BITS from "
+            ELSE error (at, "E-SYN-61", size_words (size) + " is a size beyond those PA/68 provides (INT, REAL, COMPL and BITS from "
                                         + size_words (shortest OF host_target) + " to " + size_words (longest OF host_target) + ", BYTES from "
                                         + size_words (shortest_bytes OF host_target) + " to " + size_words (longest_bytes OF host_target)
                                         + "): --fold-sizes reads it as " + size_words ((size > longest | longest | shortest)));
@@ -713,7 +713,7 @@ DEF
               ELIF kind = tk_semicolon THEN
                 # (X186) RR 3.4.1.h, i: specified units separated by commas; what follows a semicolon is passed over to
                   the next specification or the end of the part #
-                error (pos, "E-SYN-55", "the in part of a conformity clause is specified units separated by commas (RR 3.4.1.h, i): no semicolon among them; a series behind a specification is enclosed, as in (INT i): (a; b)");
+                error (pos, "E-SYN-62", "the in part of a conformity clause is specified units separated by commas (RR 3.4.1.h, i): no semicolon among them; a series behind a specification is enclosed, as in (INT i): (a; b)");
                 BOOL found := FALSE;
                 WHILE (found | FALSE | kind = tk_semicolon OR kind = tk_comma) DO
                   advance; IF starts_conformity_alternative THEN found := TRUE ELSE recover FI
@@ -748,9 +748,9 @@ DEF
                 # (X186) RR 3.4.1.g with 3.3.1.b: the in part of a case clause is a joined portrait, units separated by
                   commas, two at least (the in part of a conditional clause and every out part are series) #
                 IF has_bit (aux OF nodes[part], serial_semicolons) THEN
-                  error (part_at, "E-SYN-55", "the in part of a case clause is units separated by commas (RR 3.4.1.g, 3.3.1.b): no semicolon, declaration, label or EXIT among them; a series there is enclosed, as in (a; b)")
+                  error (part_at, "E-SYN-62", "the in part of a case clause is units separated by commas (RR 3.4.1.g, 3.3.1.b): no semicolon, declaration, label or EXIT among them; a series there is enclosed, as in (a; b)")
                 ELIF NOT has_bit (aux OF nodes[part], serial_commas) AND NOT gnu THEN   # (D110: --gnu takes a single unit) #
-                  error (part_at, "E-SYN-55", "the in part of a case clause is two units or more, separated by commas (RR 3.4.1.g, 3.3.1.b): a single unit is chosen by a conditional clause (a program read with --gnu may have one)")
+                  error (part_at, "E-SYN-62", "the in part of a case clause is two units or more, separated by commas (RR 3.4.1.g, 3.3.1.b): a single unit is chosen by a conditional clause (a program read with --gnu may have one)")
                 FI
               FI
             FI;

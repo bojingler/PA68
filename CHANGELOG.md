@@ -7,6 +7,9 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-18
 
+- **X224a**: our `E-SYN-54` (a size beyond those PA/68 provides, D103) is `E-SYN-61` and our `E-SYN-55` (the in
+  part of a case clause, D110) is `E-SYN-62` (D124): Foundation 1.3.1 Amendment 4 gives `E-SYN-54` and `E-SYN-55`
+  meanings of its own, and the owner kept the specification's numbers.
 - **X221c**: complex results and the real check, by manifest 7's rule (the coordinator's decision of 2026-12-14).
   Without the check a complex division by zero yields what the formula gives (`(1 I 0) / (0 I 0)` is two NaNs); it
   failed on every engine under every check set. Under the check a complex result of `+ - * / **`, the assigning forms
