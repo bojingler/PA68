@@ -7,10 +7,14 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-18
 
+- **X224b**: `spec/foundation_specification.md` is Foundation 1.3.1 with its Amendments 1 to 4 (annex A-46 to
+  A-53): failures of several constituents, events not mended, durable and foreign callbacks, labels and
+  completers in a module (§4.10, `E-SYN-54`), the declarers after `FUT` and of `PURE PROC` formal (§2.13.1,
+  `E-SYN-55`); both codes are in the catalogue, never issued until X220f and X225 (D124).
 - **X224a**: our `E-SYN-54` (a size beyond those PA/68 provides, D103) is `E-SYN-61` and our `E-SYN-55` (the in
   part of a case clause, D110) is `E-SYN-62` (D124): Foundation 1.3.1 Amendment 4 gives `E-SYN-54` and `E-SYN-55`
   meanings of its own, and the owner kept the specification's numbers.
-- **X221c**: complex results and the real check, by manifest 7's rule (the coordinator's decision of 2026-12-14).
+- **X221c** `4345e00`: complex results and the real check, by manifest 7's rule (the coordinator's decision of 2026-12-14).
   Without the check a complex division by zero yields what the formula gives (`(1 I 0) / (0 I 0)` is two NaNs); it
   failed on every engine under every check set. Under the check a complex result of `+ - * / **`, the assigning forms
   and the monadic `-`, `+`, `CONJ` with a part that is not finite fails as a real result does, the real part first,
@@ -21,7 +25,7 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   `compl_ieee`, `compl_check_steps`, sixteen `fail_compl_*`, `compl_nan_ieee` (X212's
   `compl_check_nan` fails now), `tests/repl/compl_check.in`, `compl_check_long.in`, `tests/fp/compl_long_ieee.a68`
   and six `tests/fp/fail_compl_long_*`; `tests/tools/nanrule-check.py` holds the C path's choice of operators.
-- **X221b**: a real to a negative power whose power is zero (`0.0 ** -1`, also a product of factors that underflows) is
+- **X221b** `a4f24aa`: a real to a negative power whose power is zero (`0.0 ** -1`, also a product of factors that underflows) is
   `F-division-by-zero` under the real check at every size, as D95 has it for every division by zero: the Report divides
   1 by the power (RR 10.2.3.5.g). Every engine said "real overflow"; without the check the value is the formula's
   infinity, as before. The roadmap's `SHORT REAL` `0.0 ** -1` through C (an infinity under the check) had been repaired by
@@ -29,7 +33,7 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   `tests/fp/pow_zero_long.a68`). Zero to a negative real power (`0.0 ** -1.0`, the prelude's `REAL ** REAL` at every
   size) is the same division by zero under the check (IEEE 754's pow signals one there); it was "real overflow"
   (`tests/run/fail_powr_zero*.a68`, `powr_zero_ieee.a68`).
-- **X221a**: a `LONG REAL` or `LONG LONG REAL` denotation is the correctly rounded value of the x87 format on the
+- **X221a** `4253455`: a `LONG REAL` or `LONG LONG REAL` denotation is the correctly rounded value of the x87 format on the
   native engine and the JIT too. The native text had the denotation's digits (`.tfloat`), which the assembler takes at
   a tie to the neighbour towards zero (`LONG 18446744073709551615.5` was 2^64 - 1, through C and on the stage-1
   interpreter 2^64) and refuses where they are some thousand; now the emitter writes the bit pattern, which `NUMTEXT`

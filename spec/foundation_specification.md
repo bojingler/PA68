@@ -2,7 +2,7 @@
 
 ## Release 1.3.1 — Revised Semantic Foundation (consolidated)
 
-**Status:** Consolidated foundation specification. Release 1.3.1 supersedes Release 1.3 editorially only: no requirement has been added, removed, weakened or strengthened; Appendix C lists every change. Release 1.3 superseded Release 1.2.
+**Status:** Consolidated foundation specification. Release 1.3.1 supersedes Release 1.3 editorially only: no requirement has been added, removed, weakened or strengthened; Appendix C lists every change. Release 1.3 superseded Release 1.2. **Amendment 1 to Release 1.3.1** is normative and adds one rule: §4.3 now determines the program failure when several constituents of a Report parallel clause fail, and the precedence between a failure and `deadlock`; §0.7 and §8.8 refer to it (Appendix A, A-46). **Amendment 2 to Release 1.3.1** is normative and adds one rule: under §3.8 it is now a program failure of class `event not mended` when an event routine of RR 10.3 returns `TRUE` and the condition recurs with nothing changed, and no retry limit is allowed; the rule is a documented departure from Report-defined behavior (§0.4); §0.7, §5.11.1, §8.8, §10.3 and §10.4 refer to it (Appendix A, A-47). **Amendment 3 to Release 1.3.1** is normative and concerns routines that foreign code calls back, whose rules are in Companion F (`spec/foreign_interface.md`). It adds one rule to this document: under §4.3 a durable callback is a source of external events from its creation to its release, so that a program all of whose tasks are blocked waits while one exists and `deadlock` is not raised, and the condition is assessed again from the release of the last one; §0.7, §10.3 and §10.4 refer to it. §4.3, §8.1 and §8.8 refer to the rules that Companion F carries: a jump or a failure that would leave a callback is held until the foreign call returns (Companion F §5.6), a callback from a thread the runtime does not know is elaborated as a logical task of its own (Companion F §4.5), and a program may declare the intrinsics `callback` and `release callback` (Companion F §6) (Appendix A, A-48 to A-51; Appendix B). **Amendment 4 to Release 1.3.1** is normative and adds two rules. Under §4.10 no label definition and no completer (`EXIT`) may stand directly in the prelude or the postlude of a module (`E-SYN-54`); enclosed clauses and routine texts inside a module keep the Report’s rules, and the meaning of no complete Report-profile program text changes; §10.3 and §10.3.1 refer to it (Appendix A, A-52). Under §2.13.1 the declarer that follows `FUT`, and the parameter and result declarers of `PURE PROC`, are formal declarers in every context, as those of `PROC` are (RR 4.6.1): after `FUT` there are no bounds and no `FLEX` (`E-SYN-55`), and a mode indication is deflexed, so that `FUT STRING` is `FUT [] CHAR`; no declarer of a Report-profile program is affected; §1.6, §10.3 and §10.3.1 refer to it (Appendix A, A-53).
 
 Release 1.3 keeps the three-way separation introduced in Release 1.1:
 
@@ -66,6 +66,8 @@ Where the Report permits alternative elaboration orders or outcomes, PA/68 may s
 
 **Selected alternatives.** Every Report-permitted alternative that PA/68 resolves in an observable way (for example the elaboration order of ordinary collateral constituents, §4.1) shall be documented in the manifest as a *selected alternative*. **Selection stability:** a documented selection is part of the compatibility contract; changing it is a compatibility-affecting change and requires a manifest version increment. Without this rule, §0.5(3) would be unenforceable.
 
+**Documented departure.** §3.8 departs from the compatibility obligation in one situation: when an event routine of RR 10.3 returns `TRUE` and the condition recurs with nothing changed, the Report calls the routine again, and PA/68 ends the program with a failure instead. The departure is deliberate, is recorded in the manifest (§0.7), and is confined to that situation.
+
 Programs whose behavior is undefined by the Report acquire no compatibility guarantee merely because PA/68 accepts their syntax (see §0.7).
 
 ### 0.5 Determinism obligation
@@ -88,7 +90,7 @@ Wherever PA/68 must *prove* a property in order to accept a program under an ext
 
 ### 0.7 Report-undefined situations
 
-The manifest shall contain a section listing each Report-undefined situation the implementation recognises and PA/68’s policy for it, at minimum: scope violation detected dynamically, bounds violation, integral overflow, real overflow and invalid operation, division by zero, dereferencing `NIL`, use of an undefined value where detected, a parallel clause all of whose constituents are halted (§4.3), and resource exhaustion. Each policy names a failure class (§8.8). Programs reaching such situations are category 4 or 5 in §10.4.
+The manifest shall contain a section listing each Report-undefined situation the implementation recognises and PA/68’s policy for it, at minimum: scope violation detected dynamically, bounds violation, integral overflow, real overflow and invalid operation, division by zero, dereferencing `NIL`, use of an undefined value where detected, a parallel clause all of whose constituents are halted (§4.3), and resource exhaustion. Each policy names a failure class (§8.8). Where such situations arise in several constituents of parallel clauses, §4.3 determines which single failure is reported and how it relates to `deadlock`. The entry for halted constituents names the sources of external events that keep that situation from being a `deadlock`, a durable callback among them (§4.3). Programs reaching such situations are category 4 or 5 in §10.4. The same section of the manifest records the policy of §3.8 for a transput event that is reported as mended and is not, with its failure class. Except for `on format end`, the Report defines that situation, so the entry is the documented departure of §0.4 and not a policy for an undefined situation; programs reaching it are category 4.
 
 ### 0.8 Normative terms
 
@@ -142,6 +144,7 @@ These productions are schematic; the implementation integrates them with the Rep
 * `DPAR` uses the Report’s collateral separator, the comma. The semicolon form of Release 1.1 is withdrawn (Appendix A-24).
 * `DPAR`, `ASYNC`, and `DPAR FOR` occur in **strong positions only**, like displays (§2.8); `DPAR` has at least two units.
 * `AWAIT` and `SNAPSHOT` are monadic operators of the extension environment, identified for whole families of modes (§2.13.5).
+* The declarer that follows `FUT`, and the parameter and result declarers of `PURE PROC`, are formal declarers in every context (§2.13.1).
 * There is no `seq` (Appendix A-23) and no `atomic`.
 
 “strong positions only” refers to the construct’s local grammatical position, including strong alternatives supplied by balancing.
@@ -270,6 +273,42 @@ The extended profile adds two mode constructors: `PURE PROC …` (a routine sati
 #### 2.13.1 Spelling and equivalence
 
 The qualifier is part of the mode: `PURE PROC (INT) INT` and `PROC (INT) INT` are distinct, non-equivalent modes; `FUT INT` is distinct from `INT`. RR 7.3 equivalence extends structurally: two `PURE PROC` modes are equivalent iff their parameter and result modes are pairwise equivalent; two `FUT` modes are equivalent iff their component modes are. Hash-consing treats the qualifier as a constructor tag.
+
+**Declarers of the qualified modes.** The Report has virtual, actual and formal declarers (RR 4.6.1.A, B), and its declarators for `REF`, `PROC` and `UNION` fix the kind of the declarers they contain, whatever the kind of the declarer in which they stand (RR 4.6.1.c, o to r, s to u). The declarators of the qualified modes do the same:
+
+- the declarer that follows `FUT` is a **formal** declarer;
+- the parameter declarers and the result declarer of `PURE PROC` are formal declarers, as those of `PROC` are (RR 4.6.1.o, p, r); `PURE` changes nothing in them.
+
+Both hold wherever the declarator stands: in a formal declarer (as in an identity declaration, a formal parameter or a cast), in the virtual declarer that follows `REF`, and in an actual declarer (as in a generator, a variable declaration or a mode declaration).
+
+**What follows for `FUT`.** A formal declarer has no bounds (RR 4.6.1.l) and no `FLEX` of its own (RR 4.6.1.g admits `FLEX` in a virtual and in an actual declarer only), a mode indication that stands as a formal declarer specifies the deflexed mode (RR 4.6.1.b, 4.7.1), and only an actual declarer is elaborated (RR 4.6.2). Therefore:
+
+1. **Bounds.** The declarer after `FUT` contains no bounds. `FUT [] INT` is the declarer in every context, a generator and a variable declaration included; `FUT [1 : n] INT` is not a declarer.
+2. **`FLEX`.** `FLEX` stands in the declarer after `FUT` only in the virtual declarer that follows a `REF`; as the mode shall be shareable (§2.13.2), such a `REF` occurs only in the signature of a `PURE PROC`. `FUT FLEX [] INT` is not a declarer.
+3. **Mode indications.** `FUT STRING` specifies the same mode as `FUT [] CHAR`, and after `MODE V = [1 : n] INT`, `FUT V` specifies the same mode as `FUT [] INT`.
+4. **Elaboration.** The declarer after `FUT` is never elaborated: the bounds in the declaration of `V` are not elaborated on account of `FUT V`. An actual declarer `FUT M` supplies the completed future of §2.13.6 and needs no bounds, since the bounds of a row that a future holds are those of the value its computation yields (§5.8).
+
+Where `FUT` is the innermost declarator that fixes the kind of a declarer, bounds or `FLEX` in that declarer are rejected with `E-SYN-55`. Where a `REF`, a `PROC`, a `PURE PROC` or a `UNION` inside the declarer after `FUT` is the innermost, the declarer is checked as it is without `FUT`, and a fault is diagnosed as it is there. The declarers of a `PURE PROC` are likewise checked and diagnosed as those of a `PROC` are.
+
+```algol68
+MODE V = [1 : n] INT;
+FUT [] INT f = ASYNC (squares (n));       # correct #
+FUT V g = f;                              # the same mode; n is not elaborated on account of FUT V #
+FUT [] INT fv;                            # correct in a variable declaration; fv refers to a completed future, §2.13.6 #
+REF FUT [] INT r = HEAP FUT [] INT;       # correct in a generator #
+FUT [1 : n] INT h;                        # E-SYN-55: bounds after FUT #
+FUT STRUCT ([1 : 3] REAL v, BOOL b) i;    # E-SYN-55: bounds after FUT #
+FUT FLEX [] INT k;                        # E-SYN-55: FLEX after FUT #
+FUT STRING s = ASYNC (render (p));        # the mode FUT [] CHAR #
+FUT [] CHAR t = s;                        # correct: the same mode #
+PURE PROC (STRING) STRING twice = (STRING x) STRING: x + x;   # the mode PURE PROC ([] CHAR) [] CHAR #
+```
+
+**Deflexing.** For RR 4.7.1 a `FUT` mode and a `PURE PROC` mode are treated as the non-stowed modes of rule a are: each deflexes to itself. Since the mode after `FUT` is always specified by a formal declarer, no mode `FUT M` has an `M` that is flexible or that contains a flexible mode other than behind a `REF`. `ASYNC` (§5.8) and `AWAIT` (§5.9) therefore need no deflexing rule, and the equivalence above compares component modes that are deflexed already. In a recursive mode the deflexed mode is determined on the mode graph (§2.3), as it is for the result of a `PROC`: after `MODE T = STRUCT (STRING s, FUT T rest)` the mode that follows `FUT` is the mode `D` for which `D` is `STRUCT ([] CHAR s, FUT D rest)`.
+
+**Why formal and not virtual.** A future is like a name in one respect: its handle has a finite representation that does not contain the value, which is why `FUT` shields recursion as `REF` does (§2.13.2). A virtual declarer, as after `REF`, would keep bounds out as well. But a virtual declarer may be flexible, and a mode indication in it keeps its flexibility (RR 4.6.1.a, g), because flexibility is a property of names (§2.2). A future holds a value, and the mode of a value is never flexible (§2.2, RR 4.7). With a virtual declarer `FUT FLEX [] INT` would be a mode distinct from `FUT [] INT` with nothing to tell their values apart; `FUT STRING` and `FUT [] CHAR` would be two modes with no coercion between them (§2.13.4), although §5.2 takes `STRING` as the value mode `[] CHAR`; and `AWAIT` would have to deflex what it yields, as dereferencing does (RR 6.2.1.a). The Report uses formal declarers where a declarator describes values that are handed over and not a location: for the parameters and the result of `PROC` and for the constituents of `UNION`. `FUT` is of that kind.
+
+**Relation to the Report.** The Report defines neither constructor, so the rule places two declarators of the extension in the Report’s own distinction and departs from nothing: it is neither a selected alternative nor a documented departure under §0.4. No declarer of a Report-profile program is affected.
 
 #### 2.13.2 Well-formedness
 
@@ -522,6 +561,14 @@ Copies and element computations may be parallelised when the compiler establishe
 
 The complete Standard Environment transput (RR 10.3), including file state, events, formatting, straightening and channels, is implemented. The runtime documents its synchronisation granularity. A channel or file lock provides mutual exclusion for consistency; it does not provide, and shall not be described as providing, deterministic ordering between otherwise unordered transput operations. Transput is never replayed because a speculative computation is retried.
 
+**Events reported as mended.** An event routine that returns `TRUE` reports that it has mended the condition for which it was called (RR 10.3.1.3.cc). Wherever the Report’s transput routines then test the same condition again, PA/68 makes that test as the Report specifies, on the file and its book as they are at that moment. The Report tests again for `on logical file end`, `on physical file end`, `on page end` and `on line end` (RR 10.3.1.6.e–g, 10.3.3.1.a, 10.3.3.2.c) and for a character that cannot be converted on output (RR 10.3.3.1.b). If the test finds the condition again, and everything it depends on is as it was when the routine was called, the event is **not mended**. What the test depends on is the book linked to the file, the file’s current position, and that book’s logical end and its bounds at that position (RR 10.3.1.5.e); for the character error it is the character to be written and the conversion key. The routine is then not called again: the elaboration fails with a failure outcome of class `event not mended` (§5.11.1), which is a program failure under §8.8. The origin position is that of the call of the transput or layout routine during which the event arose; the message names the event and the position in the file.
+
+**No retry limit.** That comparison alone decides. An implementation shall not limit the handling of events by a count of calls, an elapsed time or any other bound of its own: it shall not on such a ground stop calling an event routine, treat its `TRUE` as `FALSE`, take a default action or raise a failure. The resource limits of §8.7 are unaffected. If the condition recurs and any of the values named above has changed, the Report’s rule applies as it stands: an event routine, not necessarily the same one, is called again (RR 10.3.1.6.dd), however often that happens. Since every implementation compares the same values, a program whose behavior is otherwise uniquely determined (§0.5) reaches this failure, given the same external inputs, in all configurations of §10.7 or in none, with equivalent failure outcomes.
+
+**What the rule leaves alone.** A routine that mends the condition is unaffected, whether it moves the position (`newline`, `newpage`, `set`, `reset`, `backspace`), links the file to another book, or supplies a character that can be converted; the Report’s page-heading routine (RR 10.3.1.3.cc) is of this kind. So are a routine that returns `FALSE` and one that ends in a jump. Because the test is made on the book as it then is, a book that another agent is still extending—a file being written, a pipe, a terminal—is mended once more of it has arrived, and the test waits wherever input on that channel waits (§8.2). A routine that has to wait for a writer, an operator or a sibling constituent therefore waits before it returns `TRUE`; the rule puts no limit on how long that takes. Where the Report does not test again after `TRUE`—`on value error`, a character error on input, the logical end reached by `set` (RR 10.3.1.6.i)—transput continues as the Report specifies.
+
+**Relation to the Report.** For `on format end` the Report already proceeds in this way: if the routine returns `TRUE` without having provided a new format, `undefined` is called (RR 10.3.1.3.cc, 10.3.5.b). PA/68’s policy for that call of `undefined` is the same failure, of class `event not mended`. For the other events the rule is the documented departure of §0.4. The Report’s routines call an event routine again and loop “until the matter is resolved” (RR 10.3.1.6.dd and the remark before 10.3.1.6.e); where the routine would go on returning `TRUE` with nothing changed, PA/68 gives a failure in place of a loop that never ends. A program that relies on the repeated call is nevertheless defined by the Report, and fails in PA/68: one whose routine returns `TRUE` a counted number of times before it returns `FALSE` or jumps, one whose routine installs another event routine and returns `TRUE`, and one that polls for input by returning `TRUE` at once. Such a program has to be rewritten so that the routine repeats or waits by itself and returns `TRUE` only when the condition is mended. A program that reaches the failure is category 4 in §10.4.
+
 ---
 
 ## 4. Report concurrency and implementation parallelism
@@ -540,11 +587,17 @@ The runtime provides RR 10.2.4 completely: `MODE SEMA = STRUCT (REF INT F)`, the
 
 ### 4.3 Termination, halting, and deadlock
 
-**Termination by jumps.** RR 2.1.4.3 and 5.4.4: a jump out of a parallel or collateral clause terminates the elaboration of the sibling constituent actions. This is required behavior. The task runtime shall provide cancellation points sufficient to terminate a constituent blocked in `DOWN`, suspended at a join, or executing ordinary code within bounded time; a constituent blocked in external transput shall be terminated when the operation returns or is interrupted, and the affected file shall be left in a consistent documented state. A terminated constituent performs no further language-visible effects.
+**Termination by jumps.** RR 2.1.4.3 and 5.4.4: a jump out of a parallel or collateral clause terminates the elaboration of the sibling constituent actions. This is required behavior. The task runtime shall provide cancellation points sufficient to terminate a constituent blocked in `DOWN`, suspended at a join, or executing ordinary code within bounded time; a constituent blocked in external transput shall be terminated when the operation returns or is interrupted, and the affected file shall be left in a consistent documented state. A terminated constituent performs no further language-visible effects. A constituent inside a call of foreign code is terminated when that call returns, and a jump or a failure that arises in a routine which the foreign code has called back takes effect at the same return (Companion F §5.4, §5.6).
 
 **All constituents halted.** The Report leaves undefined the situation in which every constituent of a parallel clause is halted at `DOWN`. PA/68 policy (recorded under §0.7): when every live logical task of the program is blocked on semaphores and no pending transput, future or external event can unblock any of them, the runtime raises a program failure of class `deadlock` with the positions of all blocked tasks.
 
+**Durable callbacks.** An external event can unblock a task for as long as something exists that can bring one about. A durable callback—a routine that the program has handed to foreign code to call until the program releases it (Companion F §4.4)—is such a source from its creation to its release: foreign code may call it at any moment, and the call may perform an `UP`. While at least one exists, the condition above does not hold, whether or not foreign code will in fact call: a program all of whose logical tasks are blocked waits, and no failure is raised. A program that is deadlocked and still holds a durable callback therefore waits instead of failing; that is accepted, because the opposite rule would fail every program that waits to be called back. From the release of the last durable callback the condition is assessed as for a program that never had one: if every live logical task is blocked at that moment, or comes to be, `deadlock` is raised. For a program without durable callbacks nothing changes. An implementation may offer a diagnostic aid that shows what a waiting program waits for—the positions of the blocked tasks and of the durable callbacks, on a signal or after a time the user has chosen—provided that it changes no outcome; such an aid is not a conformance requirement. This policy is recorded under §0.7.
+
 **Failure in a constituent.** A failure in one constituent of a Report parallel clause is a program failure (§8.8); sibling constituents are terminated as above.
+
+**Failures in several constituents.** Because termination is bounded but not instantaneous, other constituents—of the same parallel clause or of different ones—may fail before they are terminated, and on several workers two constituents may fail at once. Exactly one of these failure outcomes becomes the program failure and is reported under §8.8; **which one is unspecified**. It shall be the outcome of a failure that occurred in that execution; an implementation normally takes the first it detects, and shall not defer termination in order to choose. The others are discarded and are not program failures; an implementation may list them on a diagnostic channel, as §8.9 permits for abandoned failures. Each candidate is the first failure under some permitted merging of the constituents’ actions (§4.4.3), so the choice adds no outcome that Report concurrency does not already admit (§0.5(3)); it may vary with worker count and schedule. `DPAR` selects by index (§5.11.2), and still does so inside a constituent, where its outcome becomes that constituent’s failure. A Report parallel clause cannot select by index: its constituents share storage, perform transput and synchronise, so waiting for a lower-numbered sibling could add effects or never end. This policy is recorded under §0.7. A program in which more than one constituent can fail is category 4 or 5 in §10.4; its tests accept any of its possible failure outcomes, compared by the equivalence of §5.11.1, as in §10.7.
+
+**Failure and deadlock.** The condition for `deadlock` is assessed only while no failure has occurred. After a failure, constituents halted at `DOWN` are terminated like any others, even if only the failed constituent could have released them; the program failure is the one chosen above and is never of class `deadlock`. Conversely, once that condition holds no logical task is executing, so no failure can follow it: `deadlock` is then the program failure, a single failure outcome however many tasks are blocked.
 
 ### 4.4 Memory model for Report concurrency (PA-MM)
 
@@ -646,6 +699,14 @@ RR 10.1 defines a program text as the standard, library and system preludes foll
 ### 4.10 Separate compilation and modules
 
 The Report names independent compilation as a design aim (RR 0.1.4.3) but defines no module facility. Any PA/68 facility for separately compiled units, imports, interface descriptions and contract declarations is an **implementation facility outside the Report**, documented separately, available in both profiles, and never affecting the meaning of a complete Report-profile program text. Interface descriptions carry profile, exported indications, routine modes including qualifiers, and the trust marking of §6.3.
+
+**Labels and completers in a module.** A module has a **prelude**, whose declarations it may publish to the units that access it, and may have a **postlude**; the facility’s own document (companion document M) defines both and says when each is elaborated. In both profiles the prelude and the postlude are sequences of the declarations and units admitted there, separated by go-on symbols. Neither is a series of the Report (RR 3.2.1.b): no label definition shall stand before one of those declarations or units, and no completer (`EXIT`) shall stand between two of them. A module in which one does is rejected with `E-SYN-54`.
+
+**What the rule leaves alone.** An enclosed clause or a routine text inside a declaration or a unit of a prelude or a postlude is the Report’s without change: its series may define labels and contain completers, and a jump to such a label is elaborated as the Report specifies (RR 5.4.4.2). Whatever a label at the level of the prelude would have allowed is therefore written by enclosing the units concerned in a closed clause. The rule concerns where a label is defined, not where one is applied: whether a jump may leave a module for a label defined outside it, `stop` (§4.9) among them, remains the facility’s own matter and is not changed here.
+
+**Why a module defines no labels of its own.** In a series of the Report no declaration follows a label definition (RR 3.2.1.b). A label in a prelude could therefore stand only after the last declaration, where a closed clause serves as well, so the rule takes nothing away that cannot be written in another way. A label there would moreover not be sound. A jump terminates the elaboration of the series that defines its label and continues it from the label (RR 5.4.4.2), which presupposes that this series is still being elaborated; in a program of the Report the scope conditions (§2.10) ensure that, because a routine which applies a label cannot be called once the range that defines the label has been left. A prelude is different: what it declares stays in use after its elaboration has been completed. A published routine called then, or the postlude, could jump to a label of the prelude and would enter a series whose elaboration is over. The facility’s precedents are defined accordingly, the modules proposal of Lindsey and Boom (4.9.1 e and f) and GNU Algol 68 (see References). GNU Algol 68 compiles the stage-0 sources (Companion F §11), so a module that PA/68 accepted and GNU Algol 68 rejected could not be part of them.
+
+**Relation to the Report.** The Report defines no module, so the rule restricts an implementation facility and departs from nothing: it is neither a selected alternative nor a documented departure under §0.4. A particular program (RR 10.1.1) is no module, and its enclosed clause is the Report’s, with its labels and completers; the meaning of no complete Report-profile program text changes.
 
 ---
 
@@ -912,7 +973,7 @@ A task’s private writes are never published as shared writes; only its complet
 
 A **failure outcome** is a runtime object, not a language value: it has no mode, cannot be stored, compared or caught by source code, and is not a transput event. It consists of:
 
-* a **failure class** from the fixed manifest enumeration (§0.7; e.g. `bounds`, `scope`, `integral overflow`, `real exception`, `division by zero`, `nil dereference`, `undefined value`, `loop step`, `deadlock`, `resource exhaustion`, `implementation`);
+* a **failure class** from the fixed manifest enumeration (§0.7; e.g. `bounds`, `scope`, `integral overflow`, `real exception`, `division by zero`, `nil dereference`, `undefined value`, `loop step`, `deadlock`, `event not mended`, `resource exhaustion`, `implementation`);
 * the **origin position** (source position of the failing construct);
 * the **origin task path** (§8.8);
 * a **propagation trace** of `AWAIT` positions (§5.11.3);
@@ -1024,8 +1085,6 @@ The routine shall:
 3. satisfy the applicable prohibitions of §5.3.4;
 4. write only to private storage or storage reachable from its parameters;
 5. call only qualified pure routine values or eligible primitives.
-
-Rule 5 has no code of its own: rule 3 brings in §5.3.4, so a call that breaks it is `E-EFF-4`, also of an unqualified routine the routine receives, which it may pass on and yield but not call.
 
 Parameter and result modes remain unrestricted. A pure routine may accept reference parameters and return names where the Report’s scope rules permit. The deterministic-task boundary separately requires a shareable result.
 
@@ -1196,7 +1255,7 @@ No backend optimization flag shall silently invalidate the Report compatibility 
 
 ### 8.1 Tasks and scheduling
 
-The runtime may use work stealing over operating-system worker threads; logical tasks may be stackful or stackless continuations, fibers, or equivalents. Worker count and scheduling seed never affect deterministic extension results or uniquely determined Report behavior.
+The runtime may use work stealing over operating-system worker threads; logical tasks may be stackful or stackless continuations, fibers, or equivalents. Worker count and scheduling seed never affect deterministic extension results or uniquely determined Report behavior. PA/68 code is elaborated only on threads of the runtime: a call that foreign code makes into the program from any other thread is elaborated as a logical task of its own while that thread waits (Companion F §4.5).
 
 ### 8.2 Blocking and progress
 
@@ -1226,7 +1285,7 @@ The implementation documents limits on stack, heap, task count, numerical ranges
 
 Diagnostics include source attribution and, where relevant, the **logical task path**: the sequence of (construct position, child index) pairs from the user task to the failing task, with `DPAR FOR` children identified by iteration ordinal and `ASYNC` tasks by creation position. Failure outcomes have the structure of §5.11.1 in all contexts.
 
-A failure outcome that reaches Report code (directly, through a Report `PAR` constituent, or via `AWAIT`) is a **program failure**: the runtime terminates all logical tasks (§4.3), attempts to complete pending output on the standard files so that already-written output is not lost, emits the diagnostic, and ends the program. This is PA/68’s documented policy for erroneous elaboration; it is not a source-level exception facility. Failures shall never leave worker threads accessing reclaimed task storage. Report transput events remain distinct from failures.
+A failure outcome that reaches Report code (directly, through a Report `PAR` constituent, or via `AWAIT`) is a **program failure**: the runtime terminates all logical tasks (§4.3), attempts to complete pending output on the standard files so that already-written output is not lost, emits the diagnostic, and ends the program. A program has at most one program failure: where failure outcomes reach Report code in several `PAR` constituents, §4.3 determines which one it is, and the others are discarded. A failure that arises in a routine which foreign code has called back reaches Report code when the foreign call returns, or at once where the routine is elaborated as a logical task of its own (Companion F §5.6, §4.5). This is PA/68’s documented policy for erroneous elaboration; it is not a source-level exception facility. Failures shall never leave worker threads accessing reclaimed task storage. Report transput events remain distinct from failures, with the exception that §3.8 specifies: an event that its routine reports as mended and that recurs with nothing changed is a failure of class `event not mended`.
 
 ### 8.9 Program termination
 
@@ -1268,6 +1327,14 @@ Each significant requirement links to its RR or extension clause; compiler or ru
 
 All usable Report examples; coercion-context matrices including hips; operator identification and balancing; recursive-mode equivalence and rejection (§2.3 cases); contextual displays and vacuums; reference identity and component aliasing; transient-name rejection; flexible rows and overlapping assignments; closures, recursion and necessary-environ scopes; execution-dependent scope checks; runtime-dependent formats; transput events; nonlocal control including termination of siblings; synchronization and progress.
 
+The tests for transput events shall include, for each event to which the rule of §3.8 applies: a routine that mends the condition and returns `TRUE`, after which transput continues; a routine that returns `TRUE` having changed nothing, which yields a failure of class `event not mended` at the first test after its return, without a second call, and with equivalent failure outcomes (§5.11.1) in every configuration of §10.7; and a routine that returns `TRUE` many times in succession, each time after a change that leaves the condition standing, which is called every time. They shall also include a book that another agent extends before the routine returns, `on format end` returning `TRUE` without a new format, and each event that the Report does not test again.
+
+The tests for `deadlock` shall include a program all of whose logical tasks are blocked while a durable callback exists, which waits and continues when foreign code calls it; the same program after the release of its last durable callback, which fails with `deadlock`; and a program without durable callbacks, whose outcome is unchanged. Companion F §10 lists the tests for the other rules on callbacks.
+
+The tests for modules shall include, for the rule of §4.10 on labels and completers: a module whose prelude defines a label and one whose prelude contains a completer, each rejected with `E-SYN-54`; the same two for the postlude; and a module whose prelude and postlude contain closed clauses, loop clauses and routine texts that define labels, contain completers and jump to those labels, which is accepted and elaborated as the Report specifies.
+
+The tests for the declarers of the qualified modes (§2.13.1) shall include: `FUT [] INT` accepted in an identity declaration, as a formal parameter, in a cast, after `REF`, in a generator, in a variable declaration and in a mode declaration; in each of those positions `FUT` followed by a declarer with bounds and by one with `FLEX`, directly and inside a structure, each rejected with `E-SYN-55`; a mode indication whose declaration has bounds with an observable effect, after `FUT`, which is accepted and whose bounds are not elaborated on that account; `FUT STRING` and `FUT [] CHAR` used as one mode in an identity declaration, in a call and in operator identification; a recursive mode with a flexible field and a `FUT` of itself; and for `PURE PROC`, parameter and result declarers with bounds or `FLEX`, diagnosed as in the unqualified `PROC` also where the `PURE PROC` follows `FUT`, and `PURE PROC (STRING) STRING` and `PURE PROC ([] CHAR) [] CHAR` used as one mode.
+
 The suite shall contain positive and negative tests for each of the following extension rules:
 
 - firm balanced operands with a locally strong relaxing alternative;
@@ -1293,6 +1360,8 @@ Every static check of this specification that rejects a construct carries a norm
 |---|---|---|
 | `E-LEX-1` | §1.7 | an extended-profile unit imports a Report-profile unit exporting an indication that collides with a reserved extension word |
 | `E-SYN-53` | §1.7 | a reserved extension word declared as a mode indication, an operator or a priority in an extended-profile unit |
+| `E-SYN-54` | §4.10 | a label definition or a completer directly in the prelude or the postlude of a module |
+| `E-SYN-55` | §2.13.1 | bounds or `FLEX` in a declarer that `FUT` makes formal |
 | `E-MODE-1` | §2.13.2 | `FUT M` with `M` not shareable |
 | `E-MODE-2` | §2.13.2 | ill-formed recursive mode through `FUT` or `PURE PROC` |
 | `E-MODE-3` | §2.13.4, §2.13.9 | an unqualified routine value where a `PURE PROC` value is required; nothing coerces into `PURE PROC` |
@@ -1323,7 +1392,7 @@ Every static check of this specification that rejects a construct carries a norm
 |1|uniquely determined Report behavior (DRF, or synchronisation-determined)|identical outcome across all scheduler configurations|
 |2|Report-permitted alternatives (racy on inseparable or stowed locations)|outcome ∈ SC-IA outcome set (§4.4.3)|
 |3|deterministic extension behavior|identical result or equivalent failure outcome|
-|4|Report-undefined or progress-dependent (§0.7, §4.1, L4)|documented policy applied|
+|4|Report-undefined or progress-dependent (§0.7, §4.1, L4); transput event not mended (§3.8); a program that waits while a durable callback exists (§4.3)|documented policy applied|
 |5|implementation resource-limit behavior|controlled diagnostic|
 |6|executions under relaxed memory mode (§4.4.5)|not Report-compatible; documented guarantees only|
 
@@ -1427,6 +1496,14 @@ This catalogue is normative in one respect: nothing listed here may be reintrodu
 | A-43 | 1.3 | shareable mode treated as proof of initialized immutable closure capture | frozen-environment rules, §6.2 |
 | A-44 | 1.3 | future acyclicity justified only by directly visible future creation order | transitive dependency invariant, §5.9 |
 | A-45 | 1.3 | future scope derived from the oldest or currently retained environment | fixed scope obligations, §2.13.8 |
+| A-46 | 1.3.1 Amendment 1 | silence on which failure is the program failure when several constituents of a Report parallel clause fail, and on whether a failure or `deadlock` prevails | one failure, unspecified which, the others discarded; a failure excludes `deadlock`, §4.3 |
+| A-47 | 1.3.1 Amendment 2 | silence on an event routine that returns `TRUE` without mending the condition, which left an implementation to repeat the call without end (RR 10.3.1.6.dd) or to give up after a number of calls of its own choosing | failure of class `event not mended` when the condition recurs with nothing changed; no retry limit; documented departure from the Report, §3.8 and §0.4 |
+| A-48 | 1.3.1 Amendment 3 | silence on whether a durable callback, which foreign code may call at any moment, is an external event that can unblock a task; a program that waits to be called back could be failed with `deadlock` | a source of external events from its creation to its release: no `deadlock` while one exists, the condition assessed again from the release of the last; §4.3 and Companion F §4.4 |
+| A-49 | 1.3.1 Amendment 3 | silence on a jump or a failure that would leave a callback while the foreign code that called it has not returned, which left an implementation to abandon foreign code in the middle of a call | held until the foreign call returns; the callbacks of that call yield a pending value meanwhile; of several outcomes for one return the first, the others discarded; §4.3, §8.8 and Companion F §5.6 |
+| A-50 | 1.3.1 Amendment 3 | Companion F §4.5 (Draft 1): a callback from a thread the runtime does not know “attached” to a fresh logical task, which left open on which thread it is elaborated | elaborated as a logical task of its own on the runtime’s threads while the foreign thread waits; PA/68 code never runs on such a thread; §8.1 and Companion F §4.5; attaching is deferred, Appendix B |
+| A-51 | 1.3.1 Amendment 3 | Companion F §6 and `E-FFI-8` (Draft 1): every runtime intrinsic closed to programs, although Companion F §4.4 tells programs to use `callback` and `release callback` | those two may be declared by a program, once for each routine mode, and are checked where they are declared; every other intrinsic stays closed; Companion F §6 and §10 |
+| A-52 | 1.3.1 Amendment 4 | silence on a label definition or a completer directly in the prelude or the postlude of a module, which left an implementation to accept a label that a published routine or the postlude could jump to after the prelude has been completed | rejected with `E-SYN-54`; enclosed clauses and routine texts inside a module keep the Report’s rules; jumps that leave a module are not affected; §4.10 |
+| A-53 | 1.3.1 Amendment 4 | silence on the kind of the declarer that follows `FUT` and of the declarers of `PURE PROC` (§1.6 said only `FUT mode`), which left an implementation to require bounds after `FUT` in an actual declarer, or to admit `FLEX` there and so to hold `FUT STRING` and `FUT [] CHAR` for different modes | formal declarers in every context, as those of `PROC` are: no bounds, no `FLEX`, a mode indication deflexed, nothing elaborated; `E-SYN-55` after `FUT`; §2.13.1 |
 
 
 ## Appendix B — Deferred research
@@ -1445,6 +1522,7 @@ Not part of this release; each proposal shall specify its interaction with scope
 * automatic effect inference across foreign interfaces;
 * a validated executable implementation of the Report’s complete two-level grammar.
 * recursive pure closure groups spanning separate declarations, unlike defining lists, or separately compiled units.
+* attaching a thread of foreign code to the runtime for the duration of a callback, for C libraries bound to the thread they call from (Companion F §4.5).
 
 ---
 
@@ -1475,4 +1553,6 @@ Release 1.3.1 changes no requirement. The following editorial defects of Release
 * Same edition, index and chapter files: [http://archive.computerhistory.org/resources/text/algol/algol_bulletin/AS47/INDEX.HTM](http://archive.computerhistory.org/resources/text/algol/algol_bulletin/AS47/INDEX.HTM)
 * Computer History Museum ALGOL collection: [https://softwarepreservation.computerhistory.org/ALGOL/](https://softwarepreservation.computerhistory.org/ALGOL/)
 * Hibbard, *A Sublanguage of ALGOL 68* (ALGOL 68S), for the static-only profile precedent: [https://archive.computerhistory.org/resources/text/algol/ACM_Algol_bulletin/1064075/frontmatter.pdf](https://archive.computerhistory.org/resources/text/algol/ACM_Algol_bulletin/1064075/frontmatter.pdf)
+* Lindsey and Boom, *A Modules and Separate Compilation Facility for ALGOL 68*, ALGOL Bulletin 43 (1978), for the form of a module’s prelude and postlude (§4.10): [https://jemarch.net/algol-bulletin-43.pdf](https://jemarch.net/algol-bulletin-43.pdf)
+* GNU Algol 68 manual, *Writing modules*, for the same form as the stage-0 compiler implements it: [https://gcc.gnu.org/onlinedocs/ga68/Writing-modules.html](https://gcc.gnu.org/onlinedocs/ga68/Writing-modules.html)
 

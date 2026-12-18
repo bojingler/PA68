@@ -4,7 +4,7 @@
 
 **Status:** Draft, true of the implementation it is released with; it becomes final, and the
 diagnostic codes frozen, at Beta 1 (`ROADMAP.md`, the table of releases). It says, construct by construct, what of the
-Foundation Specification (Release 1.3.1), of the Revised Report it builds on, of Companion M (`spec/modules.md`) and
+Foundation Specification (Release 1.3.1 with its Amendments 1 to 4), of the Revised Report it builds on, of Companion M (`spec/modules.md`) and
 of Companion F (`spec/foreign_interface.md`) the implementation does: implemented, or excluded by name with the reason
 and the place where a program meets the exclusion. It restates nothing: the specification says what a construct means,
 `spec/manifest.md` what PA/68 chooses where the Report leaves the choice, `doc/diagnostics.md` what each code means.
@@ -150,6 +150,7 @@ and the whole check (`make check`) runs it on every change.
 | the Report profile and the extended profile, a unit's profile recorded and its pragmat (Foundation §0.3, §1.7; manifest 5) | otherwise | the command line chooses (D88): with `--report` every tool reads the program with neither the extensions' words nor the module facility's reserved, and the compiler records the profile at the head of its text (`tests/run/report_profile.a68`, X155); without it a Report program that declares such a word is refused (a syntax error). Only the program has a profile, `PR profile ... PR` is passed over (`W-pragmat`), a session of `pa68i` refuses the switch. `E-LEX-1` and `E-MOD-5` are never issued: a program of the Report profile accesses no module |
 | the vector generator `VEC` (`spec/vec.md` §2 to §4, §9; decisions D87 to D90) | yes | with no library of devices attached `VEC` is `HEAP` on every engine, a VEC name has the heap's scope (`tests/run/vec.a68`, `fail_vec_scope.a68`), `W-vec` where no part of the value could lie with a device; its declaration as a mode indication is `E-SYN-53`. With OpenCL's or CUDA's devices attached its storage lies where a scheduler of shared memory places it, and the library's whole-row operations run there, the bodies of pure `DPAR FOR` loops on OpenCL's devices (0.5.0 and behind it, `doc/vec.md`); several devices, the bodies on CUDA's devices and the precision of every mode on devices are not built (`ROADMAP.md`) |
 | `PURE PROC` and `FUT` in the mode system: equivalence, well-formedness, placement (Foundation §2.13.1 to §2.13.3) | yes | `MODE F = FUT F` is `E-MODE-2`, `FUT REF INT` `E-MODE-1`, `FUT VOID` `E-EFF-8`, both told at the declarer (`tests/run/fail_fut_codes.a68`; until X157 at the first line of the standard prelude) |
+| the declarer after `FUT` and the declarers of `PURE PROC` formal in every context (Foundation §2.13.1, Amendment 4) | not built | bounds and `FLEX` after `FUT` are taken (`E-SYN-55` to come), `FUT STRING` and `FUT [] CHAR` are two modes; `FLEX` in a formal declarer of a `PROC` is taken (RR 4.6.1.b, g) |
 | relaxing in strong positions only, no coercion into `PURE PROC`, none out of `FUT` (Foundation §2.13.4) | yes | `E-MODE-3`; `f + 1.0` of a future is `E-MODE-127` |
 | the preference of a derivation without relaxing (Foundation §2.13.4.1) | yes | a pure routine unites into the `PURE PROC` constituent; `E-MODE-5` is never issued |
 | operator identification with qualified modes: no relaxing at a firm operand, relaxing in a strong alternative of a balanced operand (Foundation §2.13.5) | yes | the three applications of `APPLY` there come out as the section says |
@@ -193,7 +194,7 @@ and the whole check (`make check`) runs it on every change.
 | a mode of a module elaborated at every invocation whose bound is elaborated as a routine (it declares, loops, generates locally, holds a routine text or applies its own mode again), applied in the text of another such module | not built | `E-MOD-14`; applied in the module's own text or in a clause that accesses the module it runs (`tests/mod/stack_bound_handed.a68`) |
 | a module declared in a range of an input of a session, or of a module compiled for itself | not built | `E-MOD-15` |
 | a declaration, a label or a completer in a module's postlude, or units separated by commas there (`E-MOD-6`, LB 4.9.1.f) | yes | `E-MOD-6` (`tests/mod/fail_postlude_series.a68`) |
-| a label or a completer in a module's prelude (`E-MOD-6`, LB 4.9.1.e) | not built | taken: a jump to such a label has the meaning spec/modules.md 3.2 gives it |
+| a label or a completer directly in a module's prelude or postlude (`E-SYN-54`, Foundation §4.10, Amendment 4; LB 4.9.1.e, f) | not built | a prelude takes them (a jump to such a label has the meaning spec/modules.md 3.2 gives it); a postlude says `E-MOD-6` |
 | a program with more than one particular program (`E-MOD-11`) | yes | a particular program given with `--prelude` beside the program is `E-MOD-11`; a compilation whose last unit is a module has none, and is a module compiled for itself (spec/modules.md 10) |
 | selective import and renaming (M §4.3, §4.4) | not built | `ACCESS M [x]` is a syntax error; `E-MOD-4` is never issued |
 | profiles across modules (M §4.5) | not built | section 7, the first row |

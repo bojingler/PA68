@@ -95,7 +95,8 @@ what it still needs (the items are under their areas below):
 - No soundness defect of the deterministic extensions known, confirmed by an independent review of the front end's
   rules: the reviews are done (2026-12-11 and 2026-12-12; X204, X209 and X211 repaired their findings). What the
   promise still needs:
-  - accepted, to be refused: `E-MOD-6` in a module's prelude;
+  - accepted, to be refused: `E-SYN-54` in a module's prelude (Foundation §4.10); bounds or `FLEX` after `FUT`
+    (§2.13.1); `FLEX` in a formal declarer;
   - meanings that change when corrected: `AWAIT` of a future never assigned; a formal declarer in a routine mode or a
     union kept as written; an event routine
     or a kept format that jumps back into an ended clause of labels; the parts of a `SHORT SHORT COMPL` and a
@@ -115,6 +116,9 @@ construct costs in `doc/`.
 
 ### Language and front end
 
+- [Beta 1] The declarer after `FUT` and the declarers of `PURE PROC` are formal (Foundation §2.13.1, Amendment 4;
+  D124): bounds or `FLEX` after `FUT` (`E-SYN-55`) are taken, and so is `FLEX` in a formal declarer of a `PROC`
+  (RR 4.6.1.b, g: `E-MODE-137`); `FUT STRING` is to be the mode `FUT [] CHAR`; X225.
 - [Beta 1] `AWAIT` of a future that was never assigned yields 0 (an empty row) on every engine, where a call of a
   routine never assigned is `F-undefined-value`: a slice of the runtime and the reference engine.
 - [Beta 1] A formal declarer inside a routine mode or a union is kept as written, where RR 4.6.1.b deflexes it: `PROC
@@ -148,9 +152,9 @@ construct costs in `doc/`.
 - The interface writer (`src/backend/interfaces.a68`) reads the tokens of a module text without passing over pragmats:
   `MODULE PR ... PR M = DEF ... FED` compiled with `-c` is refused (`E-MOD-21`, "no module text"); X220e mended the
   link's and the skeleton's scans.
-- [Beta 1] `E-MOD-6` for a label or a completer directly in a module's prelude (Lindsey and Boom 4.9.1.e) is not
-  issued: such a prelude is taken, and X138, X184 and X202 gave its jumps a meaning (spec/modules.md 3.2); to be
-  decided before Beta 1 (refused, it may be taken again later; taken, it stays).
+- [Beta 1] A label definition or a completer directly in a module's prelude or postlude is `E-SYN-54` (Foundation
+  §4.10, Amendment 4; D123, D124): a prelude takes them today (X138, X184 and X202 gave their jumps a meaning), a
+  postlude says `E-MOD-6` (X220a); X220f.
 - [Beta 2] `E-MOD-14` where an access clause invokes in a parallel clause's constituent, a format text or a bound, and
   for modes and routine texts that stack modules hand on; `E-MOD-15` for a module declared in a session's input or a
   module compiled for itself, and for a packet publicizing a module in a session; `E-MOD-8` for two packets that refer
@@ -261,6 +265,8 @@ construct costs in `doc/`.
 
 ### Checks, tools, documents
 
+- [Beta 1] The test lists of Foundation 1.3.1 Amendments 1 to 4 (its section 10, "The tests for ...") held item by
+  item against the tests: those of Amendments 1 to 3 were built with X213, X214 and X215 before the text existed.
 - [Beta 2] The users' documentation held to the engines: the checks run the command lines of the README,
   `doc/options.md` and the skill (`make check-skill`), not those of `doc/` nor what the skill says in prose; the skill
   reaches a program's command line through the GNU compatibility prelude.
