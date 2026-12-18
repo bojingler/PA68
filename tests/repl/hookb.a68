@@ -1,0 +1,10 @@
+COMMENT hookb - a module found for an input of a session that accesses another one found for it (tests/repl/thrown_group.in):
+  its first elaboration stores a routine and fails (X222) COMMENT
+MODULE HOOKB = ACCESS HOOKGIVEN, HOOKA
+DEF
+  tries +:= 1;
+  hookl := (LONG INT x) LONG INT: x OVER (x - LONG 3);
+  print (("hookb elaborated ", whole (a_value, 0), newline));
+  INT broken = a_value OVER (tries - 1);
+  SKIP
+FED

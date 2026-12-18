@@ -1,0 +1,8 @@
+ACCESS HOOKB (print (("never", newline)))
+PROC g = (INT x) INT: BEGIN INT y = x + 1; y * 3 END
+ACCESS HOOKGIVEN (whole (hook (3), 0))
+ACCESS HOOKGIVEN (whole (hookl (LONG 3), 0))
+ACCESS HOOKA (print ((whole (a_value, 0), newline)))
+ACCESS HOOKB (print (("now", newline)))
+ACCESS HOOKGIVEN (whole (hook (3), 0) + " " + whole (hookl (LONG 6), 0))
+whole (g (1), 0)

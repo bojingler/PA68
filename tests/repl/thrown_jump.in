@@ -1,0 +1,5 @@
+ACCESS HOOKGIVEN (associate (book, book_text))
+ACCESS HOOKJ (print (("never", newline)))
+PROC h = (INT x) INT: BEGIN INT y = x + 2; y * 5 END
+ACCESS HOOKGIVEN (BEGIN CHAR c; get (book, (c, c, c)) END)
+whole (h (1), 0)

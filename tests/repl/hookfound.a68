@@ -1,0 +1,16 @@
+COMMENT hookfound - a module found for an input of a session (tests/repl/thrown_store.in): it stores routines into the
+  variables of a given module, then its first elaboration fails; the routines stay with their code, their positions
+  and their checks, and the next input that accesses the module elaborates it again (X222) COMMENT
+MODULE HOOKFOUND = ACCESS HOOKGIVEN
+DEF
+  PUB INT found_value = 7;
+  tries +:= 1;
+  hook := (INT x) INT: (x + 1) OVER (x - 5);
+  hookl := (LONG INT x) LONG INT: x + LENG tries;
+  hooks := (LONG INT x) INT: SHORTEN (x + LONG 1);
+  print (("hookfound elaborated ", whole (tries, 0), newline));
+  INT broken = found_value OVER (tries - 1);
+  SKIP
+POSTLUDE
+  print (("hookfound postlude ", whole (tries, 0), newline))
+FED

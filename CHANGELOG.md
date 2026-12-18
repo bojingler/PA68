@@ -7,6 +7,18 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-18
 
+- **X222b**: the modules found for an input of a session follow one rule. A module whose elaboration completed stays
+  as the session's whatever becomes of the input, also where the input is thrown away (its own module never began):
+  the next inputs see it, it is not found or elaborated again, and the end revokes it. The module whose elaboration was
+  cut stays where it stood as a dropped unit of its own (a jump back into its prelude is `F-scope`, its postlude is not
+  elaborated), and the next access finds and elaborates it again. Before, such modules went with the input: a routine
+  one of them stored into a variable of an earlier unit ran another routine in the interpreting session, and in the
+  compiled one its failures were positioned and its checks asked at the next input's nodes. A module the session keeps
+  is now the text it elaborated, also where its file changed later (the interpreting session died in the tool, the
+  compiled one could not load the next input), and a last input refused at compile time no longer keeps the session's
+  end from revoking its modules. `tests/repl/thrown_store.in`, `thrown_group.in`, `thrown_jump.in`, `thrown_twice.in`,
+  `thrown_library.in`, `kept_text.in`, `end_refused.in` on both session engines.
+
 - **X222a**: `posix_exit (n)` in a session ends the session with status n on both session engines, as it ends a
   program (`spec/observability.md` O-3.4: the status it chooses is the process's); the interpreting session took it
   for the end of the input, kept the input as dropped, said nothing and went on. Nothing is revoked behind it, as

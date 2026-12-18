@@ -1,0 +1,5 @@
+> hookfound elaborated 1
+tests/repl/hookfound.a68:12:28: error F-division-by-zero: integral division by zero in task main
+> 7
+> 3.0
+> 

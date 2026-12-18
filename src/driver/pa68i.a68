@@ -67,6 +67,12 @@ BEGIN
     input's text has a module name of its own (module_serial), so that a dropped input and the input behind it, which the
     user numbers alike, are no two packets of one module }
   FLEX [1 : 0] STRING session_texts, session_names; FLEX [1 : 0] INT session_deltas; FLEX [1 : 0] BOOL session_dropped;
+  { (X222) the modules found for an input that was thrown away whose elaboration began stay as dropped units, as the text the
+    link read, under the file's name, with whether it is the library's and the number of their group (COMPILATION's
+    dropped_group: 0 for an input) }
+  FLEX [1 : 0] BOOL session_library; FLEX [1 : 0] INT session_group;
+  keep_found_texts := file = "";
+  INT modules_began := 0;   { (X222) the modules of the last run whose elaboration began (the new units from the first on) }
   INT accepted := 0, module_serial := 0;
   BOOL last_began := FALSE;   { (X184) the last run ended before its end after its input's own module began }
   BOOL ran_through := FALSE;   { (X184) the last run went through: it reached the program's routine, every module of it elaborated to its end }
@@ -141,19 +147,24 @@ BEGIN
           { (X184) the run went through where the program's routine began (its frame's static link is set): every module of it
             was elaborated to its end (a stop or a fin in a module ends the run there with the status 0).  An input that did not
             run through stays as a dropped unit where its own module began: its units are this attempt's }
-          last_began := ran_through := FALSE;
+          last_began := ran_through := FALSE; modules_began := 0;
           IF status /= -1 AND status /= -2 AND file = "" THEN
             ran_through := (status = 0 | jit_frame_linked (pfx + "g" + whole (main OF u, 0)) | FALSE);
             IF NOT ran_through THEN
-              [] Unit us = units OF p; [] Routine rs = routines OF u; INT cu = UPB us - 1; INT r := 0;
-              IF cu >= first_unit THEN
-                INT nb = node_base OF us[cu], nc = node_count OF us[cu];
-                FOR k TO UPB rs DO IF kind OF rs[k] = rk_module AND node OF rs[k] > nb AND node OF rs[k] <= nb + nc THEN r := k FI OD
-              FI;
-              last_began := (r > 0 | jit_frame_linked (pfx + "g" + whole (r, 0)) | FALSE)
+              { (X222) the new units, from the first, whose module's elaboration began (its frame's static link is set): the
+                input's own module last }
+              [] Unit us = units OF p; [] Routine rs = routines OF u; BOOL going := TRUE;
+              FOR cu FROM first_unit TO UPB us - 1 WHILE going DO
+                INT nb = node_base OF us[cu], nc = node_count OF us[cu]; INT r := 0;
+                FOR k TO UPB rs DO IF kind OF rs[k] = rk_module AND node OF rs[k] > nb AND node OF rs[k] <= nb + nc THEN r := k FI OD;
+                IF (r > 0 | jit_frame_linked (pfx + "g" + whole (r, 0)) | FALSE) THEN modules_began +:= 1 ELSE going := FALSE FI
+              OD;
+              last_began := modules_began > 0 AND modules_began = UPB us - first_unit
             FI
           FI;
-          IF (status = 0 AND file /= "") OR ran_through OR last_began THEN FOR q FROM first_unit TO UPB units OF p DO note_unit (q, pfx) OD FI;
+          IF (status = 0 AND file /= "") OR ran_through OR last_began THEN FOR q FROM first_unit TO UPB units OF p DO note_unit (q, pfx) OD
+          ELIF modules_began > 0 THEN FOR q FROM first_unit TO first_unit + modules_began - 1 DO note_unit (q, pfx) OD   { (X222) a dropped group }
+          FI;
           status
     END;
   PROC run = (Program p, ModeTable t, IrUnit u, INT first_unit, [] STRING argv) INT:   { the new units of a compiled session on the chosen engine }
@@ -178,7 +189,9 @@ BEGIN
                { (X184) the run went through where it reached the program's routine; the interpreter keeps the frames of a run
                  that ended before its end in its input's own module (a failure, a stop or a fin) }
                ran_through := status = 0 AND completed OF session;
-               last_began := NOT ran_through AND file = "" AND UPB frames OF session > before;
+               { (X222) the modules whose elaboration began (run_program keeps their frames); the input's own the last }
+               modules_began := UPB frames OF session - before;
+               last_began := NOT ran_through AND file = "" AND modules_began > 0 AND modules_began = UPB units OF p - first_unit;
                status
           FI
     END;
@@ -255,13 +268,18 @@ BEGIN
     OD;
   { ---- one compilation of the session with a candidate input: the diagnostics shown as `shown` says ---- }
   INT every_diagnostic = 0, no_diagnostic = 1, warnings_when_it_compiles = 2;
-  MODE Compiled = STRUCT (BOOL ok, Program p, ModeTable t, IrUnit u, INT expr_node, INT expr_mode);
+  { found: the texts of the units the link found, files and modules: the file each was taken from and the module looked for
+    (X222; "" for a unit given) }
+  MODE Compiled = STRUCT (BOOL ok, Program p, ModeTable t, IrUnit u, INT expr_node, INT expr_mode, FLEX [1 : 0] STRING found, files, modules);
+  { (X222, the review's P1) the end of the standard input revokes where the last compilation that was accepted found a
+    module of the session with a postlude (a refused one lowers nothing: the last input refused, the end revoked nothing) }
+  BOOL end_revokes := FALSE;
   INT refused_status := 3;   { (X157) what the last compilation would end a FILE with where it is not run }
   PROC compile = (STRING candidate, INT shift, INT shown) Compiled:   { shift: the input's lines below the wrapper's; "" for no candidate }
     BEGIN BOOL with_candidate = candidate /= ""; INT ns = UPB session_texts; INT n = np + ns + (with_candidate | 2 | 1);
           [1 : n] STRING names, texts; [1 : n] INT deltas; FOR q TO n DO deltas[q] := 0 OD;
           [1 : n] BOOL std_flags; FOR q TO n DO std_flags[q] := (q <= np | standard_units[q] | FALSE) OD;
-          [1 : n] BOOL libs; FOR q TO n DO libs[q] := (q <= np | prelude_library[q] |: q = n | program_library | FALSE) OD;
+          [1 : n] BOOL libs; FOR q TO n DO libs[q] := (q <= np | prelude_library[q] |: q = n | program_library |: q <= np + ns | session_library[q - np] | FALSE) OD;
           FOR q TO np DO names[q] := preludes[q]; texts[q] := prelude_texts[q] OD;
           { an input that was kept is kept as its module text, which begins on line 2: its lines are the user's in every
             later compilation too (the interpreting session, which lowers the whole session for every input, positioned a
@@ -269,12 +287,14 @@ BEGIN
           FOR q TO ns DO names[np + q] := session_names[q]; texts[np + q] := session_texts[q]; deltas[np + q] := session_deltas[q] OD;
           { (X184) the inputs kept as dropped: a unit kind of the link (COMPILATION's dropped_given), set around the link alone }
           [1 : n] BOOL dropped; FOR q TO n DO dropped[q] := (q > np AND q <= np + ns | session_dropped[q - np] | FALSE) OD;
+          [1 : n] INT groups; FOR q TO n DO groups[q] := (q > np AND q <= np + ns | session_group[q - np] | 0) OD;   { (X222) }
           IF with_candidate THEN names[n - 1] := "input " + whole (accepted + 1, 0); texts[n - 1] := candidate; deltas[n - 1] := shift FI;
           names[n] := program_name; texts[n] := program_text;
           interface_sources := TRUE;   { (M3) an interface stands for the source it holds }
-          dropped_given := dropped;
+          dropped_given := dropped; dropped_group := groups;
           Program p = link_texts (names, texts, std_flags, libs, np, options, deltas, 2);   { the modules accessed are looked for (X22) }
-          dropped_given := HEAP [1 : 0] BOOL;
+          dropped_given := HEAP [1 : 0] BOOL; dropped_group := HEAP [1 : 0] INT;
+          [] STRING found_now = linked_texts, files_now = linked_files, modules_now = linked_modules;   { (X222) }
           ModeTable t = build_modes (p);
           IdentResult id = identify (p, t);
           CoerceResult c = analyse (p, t, id);
@@ -284,6 +304,7 @@ BEGIN
           [] DIAGNOSTIC faults = verify (u, t, (INT k) STRING: (symbols OF p)[k]);
           INT errors = errors_in (diagnostics OF p) + nd OF t + errors_in (diagnostics OF id) + errors_in (diagnostics OF c) + errors_in (diagnostics OF e) + errors_in (diagnostics OF u) + UPB faults;
           refused_status := compile_status (errors, UPB faults);   { (X157) a FILE that is refused: 3, a fault of the verifier alone: 70 }
+          IF errors = 0 THEN end_revokes := session_has_postludes FI;   { (X222, P1) }
           { (X149) the wrapped text of an expression is tried quietly; where it compiles it is what runs, and its warnings
             are the input's (the input begins on a line of its own in it, so their places are the user's).  The reports
             are made only where there is something to say: report_new takes the program as a value, which the bootstrap
@@ -333,7 +354,7 @@ BEGIN
               FI
             FI
           FI;
-          (errors = 0, p, t, u, expr_node, expr_mode)
+          (errors = 0, p, t, u, expr_node, expr_mode, found_now, files_now, modules_now)
     END;
   PROC is_void = (ModeTable t, INT m) BOOL: (m = 0 | TRUE | canonical (t, m) = canonical (t, void_mode OF t));
   PROC looks_like_expression = (STRING plain) BOOL:   { one phrase before the SKIP, no declaration, assignation or pragmat: a parse of the module alone }
@@ -368,6 +389,24 @@ BEGIN
           yes
     END;
 
+  { (X222, the review's P2) the modules found for units the session keeps, as the link read them: the finder takes them from
+    here from now on (COMPILATION's kept_modules), so that a module the session keeps is the text it elaborated, whatever
+    its file says later.  Units from..to of the run; a unit given ("" as its file) is no module found }
+  PROC keep_read = ([] STRING texts, files, modules, [] Unit us, [] STRING heads, INT from, INT to) VOID:
+    FOR q FROM from TO to DO
+      IF (q <= UPB files | files[q] /= "" AND modules[q] /= "" | FALSE) THEN
+        BOOL known := FALSE; FOR k TO UPB kept_modules DO IF kept_modules[k] = modules[q] THEN known := TRUE FI OD;
+        IF NOT known THEN
+          INT nk = UPB kept_modules;
+          [1 : nk + 1] STRING m2, f2, t2, h2, n2; [1 : nk + 1] BOOL l2;
+          m2[1 : nk] := kept_modules; f2[1 : nk] := kept_module_files; t2[1 : nk] := kept_module_texts;
+          h2[1 : nk] := kept_module_heads; n2[1 : nk] := kept_module_names; l2[1 : nk] := kept_module_library;
+          m2[nk + 1] := modules[q]; f2[nk + 1] := files[q]; t2[nk + 1] := texts[q]; h2[nk + 1] := (q <= UPB heads | heads[q] | "");
+          n2[nk + 1] := name OF us[q]; l2[nk + 1] := library OF us[q];
+          kept_modules := m2; kept_module_files := f2; kept_module_texts := t2; kept_module_heads := h2; kept_module_names := n2; kept_module_library := l2
+        FI
+      FI
+    OD;
   { ---- a compiled session starts with the preludes: attempt 0, every unit of the empty session.  A FILE is one
          attempt, its preludes with it (X56): as an attempt of their own they were compiled without the program
          (an error in them ended the engine with status 2, where a program that does not compile ends with 3; a
@@ -387,7 +426,8 @@ BEGIN
       IF run_native (p OF base, t OF base, u OF base, 1) /= 0 THEN write_stderr ("pa68i: the preludes failed" + newline_char); terminate (2)
       ELIF NOT ran_through THEN write_stderr ("pa68i: the preludes did not run to their end" + newline_char); terminate (2)   { (X184) a stop or a fin in them }
       FI;
-      kept_units := UPB units OF (p OF base) - 1; kept_checks := last_checks[1 : kept_units]
+      kept_units := UPB units OF (p OF base) - 1; kept_checks := last_checks[1 : kept_units];
+      keep_read (found OF base, files OF base, modules OF base, units OF (p OF base), heads OF (p OF base), 1, kept_units)   { (X222, P2) }
     FI
   FI;
   { (X184) the interpreting session elaborates the preludes before the first prompt too, as the compiled one does in its
@@ -402,19 +442,52 @@ BEGIN
       IF status /= 0 THEN write_stderr ("pa68i: the preludes failed" + newline_char); terminate (2)
       ELIF NOT ran_through THEN write_stderr ("pa68i: the preludes did not run to their end" + newline_char); terminate (2)
       FI;
-      kept_units := UPB units OF (p OF base) - 1; kept_checks := last_checks[1 : kept_units]
+      kept_units := UPB units OF (p OF base) - 1; kept_checks := last_checks[1 : kept_units];
+      keep_read (found OF base, files OF base, modules OF base, units OF (p OF base), heads OF (p OF base), 1, kept_units)   { (X222, P2) }
     FI
   FI;
   { (X210) a session's start where no unit is compiled before its first input: the standard environment's units }
   IF file = "" AND session_start_units < 0 THEN session_start_units := np FI;
+  PROC grow_session_rows = (BOOL library, INT group) VOID:   { (X222) the rows beside the texts, one more each }
+    BEGIN INT ns = UPB session_library;
+          [1 : ns + 1] BOOL lb; [1 : ns + 1] INT gr; lb[1 : ns] := session_library; gr[1 : ns] := session_group;
+          lb[ns + 1] := library; gr[ns + 1] := group; session_library := lb; session_group := gr
+    END;
   { (X184) an input that stays: its text, its name as the user numbers the inputs, the shift of its lines, dropped or not }
   PROC keep_input = (STRING text, INT delta, BOOL dropped) VOID:
     BEGIN INT ns = UPB session_texts;
           [1 : ns + 1] STRING tx, nm; [1 : ns + 1] INT dl; [1 : ns + 1] BOOL dr;
           tx[1 : ns] := session_texts; nm[1 : ns] := session_names; dl[1 : ns] := session_deltas; dr[1 : ns] := session_dropped;
           tx[ns + 1] := text; nm[ns + 1] := "input " + whole (accepted + 1, 0); dl[ns + 1] := delta; dr[ns + 1] := dropped;
-          session_texts := tx; session_names := nm; session_deltas := dl; session_dropped := dr
+          session_texts := tx; session_names := nm; session_deltas := dl; session_dropped := dr;
+          grow_session_rows (FALSE, 0)
     END;
+  { (X222) the modules found for an input, after its run.  Where the input is kept (it ran to its end, or it is kept as
+    dropped), they stay as the session's (the finder takes them as the link read them: keep_read).  Where it is thrown
+    away (its own module never began), the modules whose elaboration began (modules_began of the run, from its first new
+    unit) stay where they stood, as the texts the link read, under their files' names: those whose elaboration completed
+    as the session's (the review's F4: one rule for every module found: the next inputs see them, do not elaborate them
+    again, and the end revokes them), the one whose elaboration was cut, the last that began, as a dropped unit of a group
+    of its own (nothing sees it; the next access finds the file again), so that its routines, frame and nodes stay.  A
+    unit among them that was given (a unit of the standard environment at the first input of a session that has no
+    prelude given) is given again anyway }
+  PROC keep_began = ([] STRING found, files, modules, [] Unit us, [] STRING heads, INT first_unit) VOID:
+    IF ran_through OR last_began THEN keep_read (found, files, modules, us, heads, first_unit, UPB us - 2)
+    ELIF modules_began > 0 THEN
+      FOR q FROM first_unit TO first_unit + modules_began - 1 DO
+        STRING text = (q <= UPB found | found[q] | "");
+        IF text /= "" THEN
+          BOOL cut = q = first_unit + modules_began - 1;
+          INT ns = UPB session_texts;
+          [1 : ns + 1] STRING tx, nm; [1 : ns + 1] INT dl; [1 : ns + 1] BOOL dr;
+          tx[1 : ns] := session_texts; nm[1 : ns] := session_names; dl[1 : ns] := session_deltas; dr[1 : ns] := session_dropped;
+          tx[ns + 1] := text; nm[ns + 1] := name OF us[q]; dl[ns + 1] := 0; dr[ns + 1] := cut;
+          session_texts := tx; session_names := nm; session_deltas := dl; session_dropped := dr;
+          grow_session_rows (library OF us[q], (cut | module_serial | 0))
+        FI
+      OD;
+      kept_units := first_unit + modules_began - 1; kept_checks := last_checks[1 : kept_units]
+    FI;
   { ---- one input: compiled, run, kept when it succeeded; yields its status ---- }
   PROC one_input = (STRING input, BOOL show) INT:
     BEGIN module_serial +:= 1; STRING plain = module_text (module_serial, input);
@@ -426,7 +499,8 @@ BEGIN
           IF expression THEN   { shown through print when its mode allows: the wrapped text is tried first, quietly }
             STRING text = shown_text (module_serial, input);
             Compiled shown = compile (text, -2, warnings_when_it_compiles);
-            IF ok OF shown THEN status := run (p OF shown, t OF shown, u OF shown, first_unit, ("pa68i")); ran := TRUE; units_now := UPB units OF (p OF shown); ran_text := text; ran_delta := -2 FI
+            IF ok OF shown THEN status := run (p OF shown, t OF shown, u OF shown, first_unit, ("pa68i")); ran := TRUE; units_now := UPB units OF (p OF shown); ran_text := text; ran_delta := -2;
+                                keep_began (found OF shown, files OF shown, modules OF shown, units OF (p OF shown), heads OF (p OF shown), first_unit) FI
           FI;
           IF NOT ran THEN
             Compiled first = compile (plain, -1, every_diagnostic);
@@ -438,10 +512,12 @@ BEGIN
               IF late THEN
                 STRING text = shown_text (module_serial, input);
                 Compiled shown = compile (text, -2, no_diagnostic);   { (the plain compilation has said its warnings) }
-                IF ok OF shown THEN status := run (p OF shown, t OF shown, u OF shown, first_unit, ("pa68i")); ran := TRUE; units_now := UPB units OF (p OF shown); ran_text := text; ran_delta := -2 FI
+                IF ok OF shown THEN status := run (p OF shown, t OF shown, u OF shown, first_unit, ("pa68i")); ran := TRUE; units_now := UPB units OF (p OF shown); ran_text := text; ran_delta := -2;
+                                    keep_began (found OF shown, files OF shown, modules OF shown, units OF (p OF shown), heads OF (p OF shown), first_unit) FI
               FI;
               IF NOT ran THEN
                 status := run (p OF first, t OF first, u OF first, first_unit, ("pa68i")); units_now := UPB units OF (p OF first);
+                keep_began (found OF first, files OF first, modules OF first, units OF (p OF first), heads OF (p OF first), first_unit);
                 IF status = 0 AND ran_through AND (expression OR late) AND NOT is_void (t OF first, expr_mode OF first) THEN   { a value print cannot show: its mode }
                   write_stdout (": " + spell (t OF first, symbols OF (p OF first), expr_mode OF first) + newline_char)
                 FI
@@ -487,7 +563,7 @@ BEGIN
     newest first (their postludes, each in the environ of its elaboration), as a particular program's end revokes what it
     invoked.  One more compilation of the session, run as an input is: a postlude that fails is told as an input's
     failure is, and the session's status stays 0.  Only where a module of the session has a postlude }
-  IF session_has_postludes THEN
+  IF end_revokes THEN   { (X222, P1) }
     session_revokes := TRUE; Compiled last = compile ("", 0, every_diagnostic); session_revokes := FALSE;
     IF ok OF last THEN VOID (run (p OF last, t OF last, u OF last, kept_units + 1, ("pa68i"))) FI
   FI;

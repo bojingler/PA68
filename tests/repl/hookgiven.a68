@@ -1,0 +1,12 @@
+COMMENT hookgiven - a module given to a session, whose variables modules found for an input set before their
+  elaboration is cut (tests/repl/thrown_store.in, thrown_group.in, thrown_jump.in): what they stored keeps working,
+  with its code, its positions and its checks (X222) COMMENT
+MODULE HOOKGIVEN =
+DEF
+  PUB INT tries := 0;
+  PUB PROC (INT) INT hook := (INT x) INT: x;
+  PUB PROC (LONG INT) LONG INT hookl := (LONG INT x) LONG INT: x;
+  PUB PROC (LONG INT) INT hooks := (LONG INT x) INT: SHORTEN x;
+  PUB FILE book; PUB STRING book_text := "ab";
+  SKIP
+FED

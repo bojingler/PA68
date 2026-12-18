@@ -103,7 +103,7 @@ what it still needs (the items are under their areas below):
     or a kept format that jumps back into an ended clause of labels; a complex division by zero without the real
     check;
   - engines that disagree: a `LONG REAL` denotation at a tie natively; `SHORT REAL` `0.0 ** -1` through
-    C; an input a session throws away whose routine still runs; the checks of a module compiled for itself.
+    C; the checks of a module compiled for itself.
 
   Legal programs that are refused (`E-MODE-3` for a routine text in parentheses, calls of row elements in bodies, the
   routine bounds in bodies) may be accepted after Beta 1: lifting a refusal keeps the promise.
@@ -240,8 +240,6 @@ construct costs in `doc/`.
   through foreign code).
 - [Beta 1] The checks of a module compiled for itself (M3) are its compilation's in its own code, the program's in the
   runtime's helpers it calls and where the optimiser puts its routine into the program (in a session likewise).
-- [Beta 1] An input thrown away with a module found for it: a routine that module stored into a variable of a given
-  prelude before its elaboration was cut still runs away in the interpreting session when a later input calls it.
 - [Beta 2] A session under `--supper` reads its inputs in upper stropping, as it compiles them (`int x := 3` is the
   identifier `intx`): only the program unit, a FILE, takes the switch.
 - [later] A unit in a file named `input ...` with a module `SESSION...` given with `--prelude`, or a program in a file

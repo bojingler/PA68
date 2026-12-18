@@ -1,0 +1,1 @@
+--prelude tests/repl/hookgiven.a68 -I tests/repl

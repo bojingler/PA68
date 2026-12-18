@@ -2,7 +2,7 @@
 """Transcripts of the interactive engine: for every TESTDIR/*.in, feed it to TOOL on standard input and compare the
 merged output (standard output and diagnostics, in order) with FILE.out.  Every transcript runs with a directory of its
 own as TMPDIR, removed afterwards (a transcript's scratch file meets no other run's).  FILE.flags holds a transcript's
-own options (--no-gnu among them takes --gnu off: a transcript in PA/68's own dialect, NEST PA68), FILE.env its own environment (NAME=value a line: a number of workers, a mode of the collector), FILE.status the status the session must end with (X222: posix_exit ends it with the status it gives, n modulo 256; without the file any status below 128 is taken).  With --jobs N the transcripts run
+own options (--no-gnu among them takes --gnu off: a transcript in PA/68's own dialect, NEST PA68), FILE.env its own environment (NAME=value a line: a number of workers, a mode of the collector; $TMPDIR in a value of it or a word of FILE.flags is the run's own directory, and a directory below it that they name is made before the session starts), FILE.status the status the session must end with (X222: posix_exit ends it with the status it gives, n modulo 256; without the file any status below 128 is taken).  With --jobs N the transcripts run
 N at a time (a session compiles everything again for every input: a transcript of twenty inputs takes ten seconds
 and, at the first stage, up to 18 GiB); the verdicts come in the order of the file names whatever the order
 in which the transcripts end.
@@ -24,9 +24,11 @@ def main():
         """a transcript run: the lines to print for it, and whether it failed"""
         base = os.path.splitext(src)[0]
         tmp = tempfile.mkdtemp(prefix="pa68repl.")
-        flags = open(base + ".flags").read().split() if os.path.exists(base + ".flags") else []   # (a transcript's own options, as a program's)
+        flags = [w.replace("$TMPDIR", tmp) for w in open(base + ".flags").read().split()] if os.path.exists(base + ".flags") else []   # (a transcript's own options, as a program's)
         own = dict(l.split("=", 1) for l in open(base + ".env").read().split()) if os.path.exists(base + ".env") else {}
-        own = {k: v for k, v in own.items() if k not in a.drop_env}
+        own = {k: v.replace("$TMPDIR", tmp) for k, v in own.items() if k not in a.drop_env}
+        for p in [x for v in own.values() for x in v.split(":")] + flags:
+            if p.startswith(tmp + "/"): os.makedirs(p, exist_ok=True)
         given = a.flags.split() + flags
         if "--no-gnu" in given: given = [f for f in given if f not in ("--gnu", "--no-gnu")]   # (X215c) a transcript in PA/68's own dialect #
         try: p = subprocess.run([a.tool] + given, stdin=open(src), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=600, env=dict(os.environ, TMPDIR=tmp, **own))

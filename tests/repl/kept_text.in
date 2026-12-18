@@ -1,0 +1,7 @@
+STRING dir = getenv ("TMPDIR")
+PROC put_edk = (STRING file, INT plus, STRING words, more) VOID: BEGIN INT fd = fcreate (file, 8r644); VOID (fputs (fd, "MODULE EDK =" + REPR 10 + "DEF" + REPR 10 + more + "  PUB PROC edk_f = (INT x) INT: x + " + whole (plus, 0) + ";" + REPR 10 + "  print ((" + REPR 34 + words + REPR 34 + ", newline));" + REPR 10 + "  SKIP" + REPR 10 + "FED" + REPR 10)); VOID (fclose (fd)) END
+put_edk (dir + "/b/edk.a68", 100, "edk elaborated", "")
+ACCESS EDK (whole (edk_f (1), 0))
+put_edk (dir + "/b/edk.a68", 200, "edk changed", "  PUB INT edk_n = 42;" + REPR 10); put_edk (dir + "/a/edk.a68", 300, "another edk", "  PUB INT edk_n = 43;" + REPR 10)
+ACCESS EDK (whole (edk_f (1), 0))
+ACCESS EDK (whole (edk_n, 0))

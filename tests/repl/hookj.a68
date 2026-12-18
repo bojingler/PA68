@@ -1,0 +1,8 @@
+COMMENT hookj - a module found for an input of a session that sets an event routine jumping to a label of its prelude,
+  then fails (tests/repl/thrown_jump.in): the module stays as a dropped unit, and the jump, made later, is F-scope (X222) COMMENT
+MODULE HOOKJ = ACCESS HOOKGIVEN
+DEF
+  PUB INT j_value = 3;
+  print (("hookj elaborated", newline));
+  (on_logical_file_end (book, (REF FILE g) BOOL: GOTO back); j_value OVER 0; back: print (("hookj at back", newline)))
+FED

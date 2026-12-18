@@ -3959,7 +3959,7 @@ DEF
     main_task := new_task (main OF u, NIL, HEAP [1 : 0] Value, NIL, "main");
     # modules run in the main task, each framed on the previous one #
     completed OF session := FALSE;   # (X184) until the program's routine begins #
-    INT mi := 0; INT frames_before = UPB frames OF session;
+    INT mi := 0;
     INT nmodules = BEGIN INT k := 0; FOR r TO UPB routines DO IF kind OF routines[r] = rk_module THEN k +:= 1 FI OD; k END;
     FOR r TO UPB routines DO
       IF kind OF routines[r] = rk_module THEN
@@ -3975,19 +3975,13 @@ DEF
           ELIF state OF main_task = ts_jumped THEN   # (X184) a jump to a label that no activation holds: never passed over #
             err ("?: error F-implementation: a jump left a module in task main" + newline_char); status := 70; finished := TRUE
           FI;
-          IF finished THEN
-            COMMENT (X184) the module did not run to its end: it failed, or a stop or a fin ended the run in it.  The last
-              module of the run (an input of a session: its own module) leaves its frame with the frames before it: the
-              session keeps the input as a dropped unit, whose values may outlive it (a routine stored into an earlier
-              variable reaches its frame and its code).  An earlier module (one found for the input) has not been
-              elaborated: the modules this run added go with it, and a module found for the input is found again with the
-              next (X22) COMMENT
-            IF mi = nmodules THEN [1 : mi] REF Frame more; FOR q TO mi - 1 DO more[q] := (frames OF session)[q] OD; more[mi] := f; frames OF session := more
-            ELIF UPB frames OF session > frames_before THEN
-              [1 : frames_before] REF Frame kept; FOR q TO frames_before DO kept[q] := (frames OF session)[q] OD; frames OF session := kept
-            FI
-          ELSE [1 : mi] REF Frame more; FOR q TO mi - 1 DO more[q] := (frames OF session)[q] OD; more[mi] := f; frames OF session := more
-          FI
+          COMMENT (X184, X222) the frame of a module whose elaboration began stays with the frames before it, also where it
+            did not run to its end (it failed, or a stop or a fin ended the run in it): the session keeps such a module as a
+            dropped unit, whose values may outlive it (a routine stored into an earlier variable reaches its frame and its
+            code): the input's own module (a dropped input), or a module found for the input, which is not elaborated for
+            the session (the next input that accesses it finds it again) but stays where it stood.  The driver keeps as many
+            units as there are frames COMMENT
+          [1 : mi] REF Frame more; FOR q TO mi - 1 DO more[q] := (frames OF session)[q] OD; more[mi] := f; frames OF session := more
         FI
       FI
     OD;

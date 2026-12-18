@@ -1,0 +1,10 @@
+COMMENT hooktwice - a module found for inputs of a session whose elaboration fails twice before it completes
+  (tests/repl/thrown_twice.in): each input that is thrown away keeps a dropped copy of its own (X222) COMMENT
+MODULE HOOKTWICE = ACCESS HOOKGIVEN
+DEF
+  tries +:= 1;
+  hook := (INT x) INT: x * 100 + tries;
+  print (("hooktwice elaborated ", whole (tries, 0), newline));
+  INT broken = 1 OVER (tries OVER 3);
+  SKIP
+FED

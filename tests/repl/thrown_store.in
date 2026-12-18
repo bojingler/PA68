@@ -1,0 +1,11 @@
+ACCESS HOOKGIVEN (whole (hook (6), 0))
+ACCESS HOOKFOUND (print (("the clause ", whole (found_value, 0), newline)))
+PROC f = (INT x) INT: BEGIN INT y = x + 1; y * 2 END
+ACCESS HOOKGIVEN (whole (hook (6), 0))
+ACCESS HOOKGIVEN (whole (hook (5), 0))
+PR check no-overflow PR
+ACCESS HOOKGIVEN (whole (hookl (long_max_int), 0))
+ACCESS HOOKGIVEN (whole (hooks (LENG max_int), 0))
+ACCESS HOOKFOUND (print (("the clause ", whole (found_value, 0), newline)))
+ACCESS HOOKGIVEN (whole (hooks (LENG max_int), 0))
+whole (f (1), 0)

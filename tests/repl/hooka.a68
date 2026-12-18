@@ -1,0 +1,12 @@
+COMMENT hooka - a module found for an input of a session through the head of another (tests/repl/thrown_group.in): its
+  elaboration completes and stores a routine into a variable of a given module, then the module that accesses it fails:
+  this one stays as the session's (the next input that accesses it does not elaborate it again, the end revokes it),
+  the one that failed stays as a dropped unit and is found again (X222) COMMENT
+MODULE HOOKA = ACCESS HOOKGIVEN
+DEF
+  PUB INT a_value = 10 + tries;
+  hook := (INT x) INT: x * 10 + tries;
+  print (("hooka elaborated ", whole (a_value, 0), newline))
+POSTLUDE
+  print (("hooka postlude ", whole (a_value, 0), newline))
+FED

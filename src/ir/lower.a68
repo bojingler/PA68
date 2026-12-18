@@ -2944,12 +2944,14 @@ DEF
               ELIF in_session THEN   { (X184) a module of a session: its postlude a routine for the session's end }
                 session_module[u] := outer;
                 INT postlude = (body = 0 | 0 | next OF nodes[body]);
-                { (a dropped input's module did not complete its elaboration: it has none.  No input has a postlude, IDENT
-                  refuses one: E-MOD-22; the rule stands here all the same, where the postludes the end calls are made) }
-                IF (postlude = 0 | FALSE | kind OF nodes[postlude] /= nk_omitted) AND NOT dropped OF units[u] THEN
+                { (a dropped module did not complete its elaboration for the session: the end elaborates no postlude of it.
+                  No input has a postlude, IDENT refuses one: E-MOD-22; a module found for an input that was thrown away
+                  may (X222): its postlude's routine is made all the same, as when the module ran, so that the routines
+                  of its prelude keep their numbers, and the end does not call it) }
+                IF (postlude = 0 | FALSE | kind OF nodes[postlude] /= nk_omitted) THEN
                   routine_modes;   { (PROC VOID: interned where an access clause invokes, and here) }
-                  session_postlude[u] := define_routine_in (outer, rk_routine, 0, postlude, proc_void_mode); postlude_of[postlude] := session_postlude[u];
-                  session_has_postludes := TRUE
+                  INT pr = define_routine_in (outer, rk_routine, 0, postlude, proc_void_mode); postlude_of[postlude] := pr;
+                  IF NOT dropped OF units[u] THEN session_postlude[u] := pr; session_has_postludes := TRUE FI
                 FI
               FI
             FI

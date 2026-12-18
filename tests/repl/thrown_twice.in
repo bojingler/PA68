@@ -1,0 +1,6 @@
+ACCESS HOOKTWICE (print (("first", newline)))
+ACCESS HOOKGIVEN (whole (hook (1), 0))
+ACCESS HOOKTWICE (print (("second", newline)))
+ACCESS HOOKGIVEN (whole (hook (1), 0))
+ACCESS HOOKTWICE (print (("third", newline)))
+ACCESS HOOKGIVEN (whole (hook (1), 0))

@@ -1,0 +1,10 @@
+> hooktwice elaborated 1
+tests/repl/hooktwice.a68:8:18: error F-division-by-zero: integral division by zero in task main
+> 101
+> hooktwice elaborated 2
+tests/repl/hooktwice.a68:8:18: error F-division-by-zero: integral division by zero in task main
+> 102
+> hooktwice elaborated 3
+third
+> 103
+> 

@@ -1,0 +1,12 @@
+> hooka elaborated 10
+hookb elaborated 10
+tests/repl/hookb.a68:8:24: error F-division-by-zero: integral division by zero in task main
+> > 31
+> tests/repl/hookb.a68:6:37: error F-division-by-zero: integral division by zero in task main
+> 10
+> hookb elaborated 10
+now
+> 32 2
+> 6
+> 
+hooka postlude 10

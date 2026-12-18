@@ -735,6 +735,27 @@ DEF
     identification closes its range behind it: IDENT).  A flag for every unit given to the link (by its place in the
     given row), set by the driver around its link and empty otherwise; a unit carries it as `dropped OF` COMMENT
   PUB FLEX [1 : 0] BOOL dropped_given;
+  COMMENT (X222) the module found for an input of a session that was thrown away (its own module never began) whose
+    elaboration began and was cut stays as a dropped unit too, where it stood (its code, its frame, its nodes: a routine
+    it stored into a variable of an earlier unit keeps working), and the next input that accesses that module finds its
+    file again; the modules found for the input that completed theirs stay as the session's (the review's F4).  The
+    driver gives each such dropped module a group of its own (a number for every unit given, 0 for none, set around its
+    link like dropped_given): the module indication its packet defines gets a new symbol in every token of the unit,
+    which no text can spell, so that nothing outside names it.  With keep_found_texts the link keeps the text of every
+    unit it found (linked_texts, by unit in the linked order, "" for a unit given): the driver gives such a unit back as
+    it was compiled COMMENT
+  PUB FLEX [1 : 0] INT dropped_group;
+  PUB BOOL keep_found_texts := FALSE;
+  PUB FLEX [1 : 0] STRING linked_texts;
+  COMMENT (X222, the review's P2) the modules a session found and keeps: the module's indication, the file it was read
+    from, its text, head and name as the link made them, whether it is the library's.  The finder takes such a module
+    from these, before any file is looked for and whatever its file says now: a module the session keeps is the text it
+    elaborated.  The session fills them from what the link found (linked_files, linked_modules: the file taken and the
+    module looked for, by unit in the linked order, "" for a unit given, where keep_found_texts is set); every other
+    tool leaves them empty COMMENT
+  PUB FLEX [1 : 0] STRING kept_modules, kept_module_files, kept_module_texts, kept_module_heads, kept_module_names;
+  PUB FLEX [1 : 0] BOOL kept_module_library;
+  PUB FLEX [1 : 0] STRING linked_files, linked_modules;
   PUB STRING interface_engine := "", interface_abi := "";
   PUB STRING interface_format = "PA68 INTERFACE 1";
   # (M3) what the writer decides for the emitter of a packet compiled for linking: the place of every slot of the packet's
@@ -952,7 +973,44 @@ DEF
                      PROC STRING places) REF Program:
   BEGIN
     FLEX [1 : 0] STRING symbol_table;
-    [] Lexed given = lex_units (given_names, given_texts, options, symbol_table);
+    COMMENT (X222) a module kept as a dropped unit (dropped_group: the module whose elaboration was cut, a group of its own):
+      the indication its packet defines is given a symbol of its own in every token of the unit (the spelling with an
+      apostrophe and the group's number, which the lexer never makes of a text) COMMENT
+    PROC kept_apart = ([] Lexed ls) [] Lexed:
+      BEGIN INT lo = LWB ls, hi = UPB ls; [lo : hi] Lexed out; FOR u FROM lo TO hi DO out[u] := ls[u] OD;
+            PROC group_of = (INT u) INT: (u - lo + 1 <= UPB dropped_group | dropped_group[u - lo + 1] | 0);
+            PROC packet_module = (INT u) INT:   { the symbol of the module of the unit's packet (MODULE first, pragmats before it), 0: none }
+              BEGIN [] TOKEN toks = tokens OF ls[u]; INT k := LWB toks;
+                    WHILE (k <= UPB toks | kind OF toks[k] = tk_pragmat | FALSE) DO k +:= 1 OD;
+                    (k + 1 <= UPB toks | (kind OF toks[k] = tk_module AND kind OF toks[k + 1] = tk_bold_tag | sym OF toks[k + 1] | 0) | 0)
+              END;
+            PROC symbol_of = (STRING s) INT:
+              BEGIN INT at := 0; FOR q TO UPB symbol_table WHILE at = 0 DO IF symbol_table[q] = s THEN at := q FI OD;
+                    IF at = 0 THEN
+                      [1 : UPB symbol_table + 1] STRING more; more[1 : UPB symbol_table] := symbol_table; more[UPB more] := s;
+                      symbol_table := more; at := UPB more
+                    FI;
+                    at
+              END;
+            FOR u FROM lo TO hi DO
+              INT g = group_of (u);
+              IF g > 0 THEN
+                { (the review's F4) a group is the one module whose elaboration was cut: the indication of its packet }
+                INT old = packet_module (u);
+                IF old > 0 THEN
+                  INT new = symbol_of (symbol_table[old] + REPR 39 + whole (g, 0));
+                  [] TOKEN toks = tokens OF ls[u]; [LWB toks : UPB toks] TOKEN t2;
+                  FOR k FROM LWB toks TO UPB toks DO
+                    t2[k] := toks[k];
+                    IF kind OF toks[k] = tk_bold_tag AND sym OF toks[k] = old THEN sym OF t2[k] := new FI
+                  OD;
+                  out[u] := (t2, diagnostics OF ls[u])
+                FI
+              FI
+            OD;
+            out
+      END;
+    [] Lexed given = kept_apart (lex_units (given_names, given_texts, options, symbol_table));
     INT ng = UPB given_names;
     # what the units define and access: symbol and unit, for an access also its token in the unit #
     INT def_cap := 64, acc_cap := 256, nd_mod := 0, na_mod := 0;
@@ -1036,7 +1094,8 @@ DEF
       END;
     PROC is_unit_file = (STRING file) BOOL:   # the file is one of the units already: given, or found for another module #
       BEGIN BOOL is := FALSE;
-            FOR q TO ng WHILE NOT is DO is := given_names[q] = file OD;
+            { (X222) a module kept as dropped is no unit for the finder: the file is found again }
+            FOR q TO ng WHILE NOT is DO is := (q <= UPB dropped_given | NOT dropped_given[q] | TRUE) AND given_names[q] = file OD;
             FOR q TO nfound WHILE NOT is DO is := found_names[q] = file OD;
             is
       END;
@@ -1044,6 +1103,8 @@ DEF
       the source's: the writer writes the carried texts where they stand), or with interface sources the source it holds;
       both named by the packet's file.  What makes the interface unusable here is a fault of the access it was found for (E-MOD-20) COMMENT
     INT head_cap := 8; REF [] STRING found_heads := HEAP [1 : head_cap] STRING;
+    INT text_cap := 8; REF [] STRING found_texts := HEAP [1 : (keep_found_texts | text_cap | 0)] STRING;   { (X222) the texts read, where they are kept }
+    REF [] STRING found_files := HEAP [1 : (keep_found_texts | text_cap | 0)] STRING, found_modules := HEAP [1 : (keep_found_texts | text_cap | 0)] STRING;
     INT if_cap := 4, nif := 0; REF [] INT if_access := HEAP [1 : if_cap] INT; REF [] STRING if_code := HEAP [1 : if_cap] STRING, if_text := HEAP [1 : if_cap] STRING;
     INT looking := 0;   # the access the finder looks for (a fault of an interface is told there) #
     PROC note_interface_fault = (STRING code, STRING text) VOID:
@@ -1069,9 +1130,12 @@ DEF
     PROC is_interface = (STRING file) BOOL: (UPB file > 6 | file[UPB file - 5 : UPB file] = ".pa68i" | FALSE);
     PROC take_file = (STRING file) VOID:   # the file lexed like a prelude and looked through: the next unit found #
       BEGIN BOOL library := FALSE;
-            STRING raw = text_of_file (file, library);
+            { (X222, the review's P2) a file of a module the session keeps: the text, head and name it was taken with }
+            INT kf := 0; FOR q TO UPB kept_module_files WHILE kf = 0 DO IF kept_module_files[q] = file THEN kf := q FI OD;
+            STRING raw = (kf > 0 | "" | text_of_file (file, library));
             STRING head := "", name := file;
-            STRING text = IF NOT is_interface (file) THEN raw
+            STRING text = IF kf > 0 THEN library := kept_module_library[kf]; head := kept_module_heads[kf]; name := kept_module_names[kf]; kept_module_texts[kf]
+                          ELIF NOT is_interface (file) THEN raw
                           ELSE [] STRING lines = text_lines (raw); INT nl = UPB lines;
                                INT decl_at := 0, decl_n := 0, src_at := 0, src_n := 0;
                                FOR q TO nl WHILE decl_at = 0 DO
@@ -1119,8 +1183,14 @@ DEF
             IF nfound = head_cap THEN
               REF [] STRING h2 = HEAP [1 : 2 * head_cap] STRING; FOR q TO nfound DO h2[q] := found_heads[q] OD; found_heads := h2; head_cap *:= 2
             FI;
+            IF keep_found_texts AND nfound = text_cap THEN
+              REF [] STRING x2 = HEAP [1 : 2 * text_cap] STRING, f2 = HEAP [1 : 2 * text_cap] STRING, m2 = HEAP [1 : 2 * text_cap] STRING;
+              FOR q TO nfound DO x2[q] := found_texts[q]; f2[q] := found_files[q]; m2[q] := found_modules[q] OD;
+              found_texts := x2; found_files := f2; found_modules := m2; text_cap *:= 2
+            FI;
             nfound +:= 1; found[nfound] := (tokens OF r, diagnostics OF r); found_names[nfound] := name; found_heads[nfound] := head;
             found_library[nfound] := library;
+            IF keep_found_texts THEN found_texts[nfound] := text; found_files[nfound] := file; found_modules[nfound] := "" FI;
             scan_modules (ng + nfound, tokens OF r)
       END;
     IF finding THEN
@@ -1132,6 +1202,15 @@ DEF
           # (X74) a module of the standard environment is given, never found: no file is looked for #
           BOOL settled := standard_module (symbol_table[sy]);
           IF settled THEN note_fault (looked, not_found) FI;
+          { (X222, the review's P2) a module the session keeps is taken as it was taken, before any file is looked for }
+          INT km := 0; FOR q TO UPB kept_modules WHILE km = 0 AND NOT settled DO IF kept_modules[q] = symbol_table[sy] THEN km := q FI OD;
+          IF (km > 0 | NOT is_unit_file (kept_module_files[km]) | FALSE) THEN
+            INT nd_before = nd_mod, na_before = na_mod;
+            take_file (kept_module_files[km]);
+            IF defining_unit (sy) /= 0 THEN settled := TRUE; (keep_found_texts | found_modules[nfound] := symbol_table[sy])
+            ELSE nfound -:= 1; nd_mod := nd_before; na_mod := na_before
+            FI
+          FI;
           FOR nth WHILE NOT settled DO
             STRING file = file_of_module (symbol_table[sy], nth);
             IF file = "" THEN
@@ -1141,7 +1220,7 @@ DEF
             ELIF NOT is_unit_file (file) THEN
               INT nd_before = nd_mod, na_before = na_mod;
               take_file (file);
-              IF defining_unit (sy) /= 0 THEN settled := TRUE
+              IF defining_unit (sy) /= 0 THEN settled := TRUE; (keep_found_texts | found_modules[nfound] := symbol_table[sy])
               ELSE nfound -:= 1; nd_mod := nd_before; na_mod := na_before   # (a file of that name that holds something else) #
               FI
             FI
@@ -1172,6 +1251,12 @@ DEF
     [] Lexed lexed = (nfound = 0 | given | BEGIN [1 : n] Lexed all; FOR i TO n DO all[i] := (order[i] <= ng | given[order[i]] | found[order[i] - ng]) OD; all END);
     [1 : n] STRING heads; FOR i TO n DO heads[i] := (order[i] <= ng | "" | found_heads[order[i] - ng]) OD;
     [1 : n] BOOL library; FOR i TO n DO library[i] := (order[i] <= ng | given_library[LWB given_library + order[i] - 1] | found_library[order[i] - ng]) OD;
+    IF keep_found_texts AND finding THEN   { (X222) the texts of the units found, by unit }
+      [1 : n] STRING kept; FOR i TO n DO kept[i] := (order[i] <= ng | "" | found_texts[order[i] - ng]) OD; linked_texts := kept;
+      [1 : n] STRING kept_files, kept_names;
+      FOR i TO n DO kept_files[i] := (order[i] <= ng | "" | found_files[order[i] - ng]); kept_names[i] := (order[i] <= ng | "" | found_modules[order[i] - ng]) OD;
+      linked_files := kept_files; linked_modules := kept_names
+    FI;
     [1 : n] Unit units;
     [] STRING symbols = symbol_table;   # the final table: symbol indices are stable, so every unit may use it #
     COMMENT skeleton and parse are pure and the units are independent once lexed: they go in parallel.  A unit's parse knows the
@@ -1671,7 +1756,7 @@ DEF
                           (first OF d = 0 | 0 | first OF d + nb), (next OF d = 0 | 0 | next OF d + nb), aux OF d)
       OD;
       nnode +:= nc;
-      units[u] := (names[u], tb, tc, nb, nc, rb, rc, root OF parsed[u] + nb, unit_kind[u] = of_dropped, library[u]);
+      units[u] := (names[u], tb, tc, nb, nc, rb, rc, root OF parsed[u] + nb, given_dropped (u), library[u]);   { (X222) also a module of a group kept as dropped }
       # diagnostics, with global token indices #
       PROC take = ([] DIAGNOSTIC ds) VOID:
         FOR k FROM LWB ds TO UPB ds DO

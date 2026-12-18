@@ -70,10 +70,16 @@ declaration for the inputs that follow (WP X6, `plan/x6_design.md`).
   that ran (shown through print where it ran so), so its routines keep their numbers and the inputs behind it get
   node numbers of their own, by which the compiled engine's checks and positions are asked. An input that ends
   before its own module begins (in a module found for it) is thrown away.
-- A module whose elaboration did not complete (a failure, a stop or a fin in its prelude) has not been elaborated: a
-  module found for an input goes with the input, and the next input that accesses it finds it and elaborates it
-  again. The modules found for an input that is kept as dropped completed theirs, and stay as the session's: the next
-  input does not elaborate them again.
+- One rule for the modules found for an input (X222): a module whose elaboration completed stays as the session's,
+  whatever becomes of the input (accepted, kept as dropped, or thrown away): the next inputs see it, do not find or
+  elaborate it again, and the end revokes it. A module whose elaboration did not complete (a failure, a stop or a fin
+  in its prelude) has not been elaborated for the session: it stays where it stood as a dropped unit of its own,
+  which nothing sees (what it stored into an earlier declaration keeps working, with its code, its frame, its
+  positions and its checks; a jump back into its prelude is `F-scope`), the end elaborates no postlude of it, and the
+  next input that accesses the module finds its file again and elaborates it again. So a session holds one copy of a
+  module however often inputs fail, and a dropped copy for every failure of the module that failed.
+- A module the session keeps is the text it elaborated: a later compilation takes it as the session first read it,
+  also where its file has changed since or another file of that module comes first on the search path now (X222).
 - An input is a declaration or a unit: a `POSTLUDE` in one is refused (`E-MOD-22`; it would be the postlude of the
   module the session makes of the input).
 - `posix_exit (n)` (the GNU prelude's, `--gnu`) is the exit of the process, whose status it chooses
@@ -87,8 +93,9 @@ declaration for the inputs that follow (WP X6, `plan/x6_design.md`).
   does not complete (a failure, a stop or a fin) the session does not begin (status 2). The end of the standard
   input is the session's normal end: it revokes the modules the session elaborated, as a particular program's end
   revokes what it invoked (Companion M 3.4; X184): their postludes are elaborated newest first, each in the environ
-  of its elaboration, those given, those found for an input and those found for an input that was kept as dropped
-  alike; a module whose elaboration did not complete has none. `GOTO stop`, `GOTO fin` and a failure end only their
+  of its elaboration, those given and those found for an input alike (whatever became of the input); a module whose
+  elaboration did not complete has none. The last compilation that was accepted says which modules there are (a last
+  input refused at compile time revokes them all the same, X222). `GOTO stop`, `GOTO fin` and a failure end only their
   input (D70). At the end, as at a program's end, a `GOTO fin` in a postlude goes on with the postludes left, newest
   first, and a `GOTO stop` ends the revocation (a fin also writes the books left open on the stand back channel, as a
   program's fin does). A postlude that fails at the end is told as an input's failure is, the postludes behind it are
