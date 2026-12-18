@@ -4,9 +4,11 @@ COMMENT HOSTTEXT - how a tool takes the text of a file it has opened (GNU Algol 
   (the processes contend in the system for what holds the file's pages).  Here the bytes of the file are taken
   in one block by a routine in C (wholefile.c, linked into every program of the bootstrap stage), which leaves
   the position of the descriptor where it is, and where every byte is a character of ASCII the text is made of
-  them: for such bytes the library yields the bytes themselves.  Whatever else there is (a byte beyond ASCII, a
-  descriptor that cannot be read at a place, no storage) is left to the library, as before: it decodes and it
-  decides what a malformed text is.  So no tool reads another text than it did.
+  them: for such bytes the library yields the bytes themselves.  (X219, D122) Every text is decoded there, UTF-8 by
+  the Unicode Standard's maximal subparts (U+FFFD for each), as the runtime of PA/68 decodes at stage 1: the library
+  took up to three bytes behind a malformed one into it and made nothing of a sequence cut short at the end of a
+  text, so the lexer could not refuse what it never saw.  Only a descriptor that cannot be read (a directory), an
+  error of the system or no storage leaves a file to the library.
   And the other way (X99): a text that its maker holds by its name is written from where it stands.  The
   library is given a string, which a program built by the bootstrap compiler copies when it is given, and
   makes the bytes in a second row; the text of a compilation is megabytes.  And the library tells nothing of
@@ -18,8 +20,11 @@ COMMENT HOSTTEXT - how a tool takes the text of a file it has opened (GNU Algol 
   only, and so does its reader).
   And (X114) a file that tells no size (a pipe, a named pipe, the standard input by its name, a file of /proc) is read
   to its end: the block as far as there are bytes where the file can be read at a place, the library's pieces from
-  where the descriptor stands where it cannot (a pipe: a byte a system call, as the library reads).  Whether a
-  descriptor is a directory is asked in C as well.
+  where the descriptor stands where it cannot (since X219 in C as well, decoded so).  Whether a descriptor is a
+  directory is asked in C as well.  (X219) What is read a little at a time is read in C too, a byte a call and
+  decoded so (chars_of_descriptor, code_of_descriptor): a session's lines, and what a program reads under the
+  reference interpreter (whose descriptors have been the host's since X151); the library decoded them as it decoded
+  a file.
   And (X134) the file of the running program, as the system names it: its bytes in the block (wholefile.c), decoded
   here.  A tool finds the installation's standard prelude from there.
   And (X194) the library (wholefile.c): the directory lib beside the directory of a file of the standard environment,
@@ -28,9 +33,14 @@ COMMENT HOSTTEXT - how a tool takes the text of a file it has opened (GNU Algol 
 
 MODULE HOSTTEXT =
 DEF
-  # the bytes of the file in one block: how many there are, or -1 where the library has to read; one byte; done #
+  # the characters of the file, decoded from its bytes in one block: how many there are, or -1 where the library has
+    to read; one character (X219: one byte of the program's file); done #
   PROC (LONG INT, LONG INT) LONG INT c_take = NEST C "pa68_whole_take";
   PROC (LONG INT) LONG INT c_byte = NEST C "pa68_whole_byte", c_drop = NEST C "pa68_whole_drop";
+  # (X219) one character of what was taken or read; characters from where a descriptor stands, decoded (n of them, or
+    through the next newline: how many); the next one (its code, -1 at the end); a descriptor closed #
+  PROC (LONG INT) LONG INT c_code = NEST C "pa68_whole_code", c_getc = NEST C "pa68_whole_getc", c_forget = NEST C "pa68_whole_forget";
+  PROC (LONG INT, LONG INT) LONG INT c_gets = NEST C "pa68_whole_gets";
   # (X114) whether a descriptor is a directory: 1, else 0 #
   PROC (LONG INT) LONG INT c_directory = NEST C "pa68_whole_directory";
   # a character given into the block of a text that is written (0, or the error number: no character, no storage);
@@ -73,13 +83,35 @@ DEF
     BEGIN INT n = SHORTEN c_take (LENG fd, LENG size);
           IF n >= 0 THEN
                REF [] CHAR text = HEAP [1 : n] CHAR;   # (not a local row: a long text would stand on the machine stack) #
-               FOR i TO n DO text[i] := REPR SHORTEN c_byte (LENG (i - 1)) OD;
+               FOR i TO n DO text[i] := REPR SHORTEN c_code (LENG (i - 1)) OD;
                VOID (c_drop (LONG 0));
                text
           ELIF size > 0 THEN fgets (fd, size)
           ELSE text_to_end (fd)
           FI
     END;
+
+  # (X219) characters of the open file fd from where it stands, decoded as a text is: n of them (n > 0), else as far
+    as the next newline, which is kept; fewer at the end, the empty string there (as the library's fgets counts).  Read
+    a byte a call: what is not taken stays for whoever reads fd next (the standard input of a session, a program's
+    files under the reference interpreter), and the byte that broke a sequence is put back.  With no storage the
+    library reads them #
+  PUB PROC chars_of_descriptor = (INT fd, INT n) STRING:
+    BEGIN INT k = SHORTEN c_gets (LENG fd, LENG n);
+          IF k >= 0 THEN
+               REF [] CHAR got = HEAP [1 : k] CHAR;
+               FOR i TO k DO got[i] := REPR SHORTEN c_code (LENG (i - 1)) OD;
+               VOID (c_drop (LONG 0));
+               got
+          ELSE fgets (fd, n)
+          FI
+    END;
+  # (X219) a line of fd: its characters as far as a newline, which is kept, or the end #
+  PUB PROC line_of_descriptor = (INT fd) STRING: chars_of_descriptor (fd, 0);
+  # (X219) the code of the next character of fd, decoded so; -1 at the end #
+  PUB PROC code_of_descriptor = (INT fd) INT: SHORTEN c_getc (LENG fd);
+  # (X219) fd is closed: a byte it kept for its next read is forgotten #
+  PUB PROC descriptor_closed = (INT fd) VOID: VOID (c_forget (LENG fd));
 
   # (X114) whether the open file fd is a directory (which has no text) #
   PUB PROC descriptor_is_directory = (INT fd) BOOL: SHORTEN c_directory (LENG fd) /= 0;

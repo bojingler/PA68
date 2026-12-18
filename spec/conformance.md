@@ -39,7 +39,7 @@ and the whole check (`make check`) runs it on every change.
 | pragmats `PR PR`, `PRAGMAT PRAGMAT` | yes | four are read (`check`, `link`, `real exceptions`, `stop: revoke`; `doc/options.md`), any other is passed over and told by `W-pragmat` (manifest 4.4, D96; `tests/run/pragmat_unknown.a68`, X162) |
 | tags with blanks and underscores in them (`rec db query` is `recdbquery`) | yes | manifest 4.3 |
 | worthy characters, the cent sign and `⏨` | yes | an unworthy one is `E-LEX-100` |
-| UTF-8 sources; a malformed sequence refused (manifest 3.3) | partly | refused outside strings and comments, status 3 (`E-LEX-100`, an unworthy character, code 65533); in a comment taken; in a string the tools of the bootstrap stage report a string not closed (`E-LEX-101`) and the stage-1 tools an installation ships read U+FFFD (ROADMAP) |
+| UTF-8 sources; a malformed sequence refused (manifest 3.3) | yes | `E-LEX-100` wherever it stands, in a comment, a string, a format text and the prose of a Markdown source too, at both stages (the tools of both read it as U+FFFD by maximal subparts); the replacement character U+FFFD written in a source is refused too, a string writes it `'(uFFFD)` (D122; `tests/run/fail_malformed_utf8.a68`, `fail_malformed_end_*`) |
 | string breaks `''`, `'n`, `'t`, `'r`, `'f`, `'(u0041)` | chosen | manifest 3.4; a wrong one is `E-LEX-105` |
 | Markdown units (`.a68.md`, D25) | chosen | the fenced blocks are the program (manifest 4.8; `tests/run/*.a68.md`) |
 
@@ -238,7 +238,6 @@ and the whole check (`make check`) runs it on every change.
 | `LONG REAL` and `LONG COMPL` in binary64, and the long double of a C function rounded to it | the reference interpreter of the first stage | manifest 12; from the second stage on the format is FP80, as in the compiled engines |
 | bounds, subscripts and numbers of elements in 32 bits | the reference interpreter of the first stage | `F-implementation` beyond them (manifest 10); a row `[max int : - max int]` among them |
 | the memory exhausted ends the interpreter with its host's abort ("Virtual memory exhausted"), not with `F-resource-exhaustion` | the reference interpreter of the first stage | manifest 10 |
-| bytes that are no UTF-8 in what a program reads are decoded by the library of GNU Algol 68, not by maximal subparts: the bytes `\xe9t\xe2\x82A` and a newline are read as U+FFFD twice and the newline, the letters taken into the ill-formed sequences (by maximal subparts: U+FFFD, `t`, U+FFFD, `A`) | the reference interpreter of the first stage | a text read from a file or the standard input; from the second stage on the runtime's decoder (`tests/tools/pipes-check.py`, case 9, tries every other engine) |
 | what a run allocates is kept until it ends | the reference interpreter of the first stage | a long program runs out of memory there first: the MC Test Set's `oper05`, `simp06` and `smio10` are not run there (`tests/mcts/expect.txt`) |
 
 ## 12. The MC ALGOL 68 Test Set
@@ -257,8 +256,5 @@ of section 11 (`oper05`, `simp06`, `smio10`, `stow08`).
 Writing this draft, a program was run for every row. Where the run and a document disagreed, the row says what the run
 does, and these are the disagreements, for the documents or the implementation to follow (ROADMAP):
 
-* a malformed UTF-8 sequence in a source is refused only outside strings and comments: in a comment it is taken, in
-  a string the tools of the bootstrap stage report the string not closed and the stage-1 tools read U+FFFD
-  (manifest 3.3);
 * rows of seven dimensions run through C (manifest 12 says six);
 * (`E-MODE-1`, `E-EFF-8` and `F-loop-step` had no test in the repository: they have since X157.)

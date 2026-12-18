@@ -1,0 +1,22 @@
+COMMENT malformed - (X219) a malformed UTF-8 sequence is a lexical error wherever it stands (spec/manifest.md 3.3), in
+  every kind of comment, in a pragmat, a string and a format text too, and outside: E-LEX-100 once for a run, at its
+  first character, among the other diagnostics by its place (the unworthy characters before and behind them).
+  The replacement character U+FFFD, which is what the tools read for such a sequence, is refused itself, two in a
+  row once; a string writes it as the break '(uFFFD), which is taken.  A sequence is followed by blanks and is the
+  last of its line: the bootstrap compiler's library takes up to three bytes behind one as part of it COMMENT
+BEGIN ` SKIP;
+  # a byte that begins nothing: ˇ        #
+  { a sequence cut short: ‚Ç        }
+  COMMENT an overlong form: ¿Ø        COMMENT
+  PR a surrogate: Ì†Ä        PR
+  # a form of five bytes: ¯àÄÄÄ        #
+  STRING s = "beyond the last character: ÙêÄÄ        ";
+  STRING c = "Ä        ";
+  FORMAT f = $"a literal: √        "$,
+         g = $ √        d $;
+  INT i = 1; ˛        SKIP;
+  ` SKIP;
+  STRING r = "the character written: ÔøΩ, twice: ÔøΩÔøΩ";
+  STRING b = "the break: '(uFFFD)";
+  SKIP
+END

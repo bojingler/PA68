@@ -14,8 +14,11 @@
    - a device that takes nothing answers ENOSPC, a descriptor that is not open EBADF;
    - (X114) the block of a file read with a size of 0, as far as there are bytes: files of 0 bytes, of one, and
      on both sides of the block's first doubling (64 KiB) and beyond it, the bytes as they are in the file and the
-     descriptor's position where it was; a byte beyond ASCII answers -1; a pipe answers -1 with nothing read from
-     it; a size given still bounds the block;
+     descriptor's position where it was; (X219) a text beyond ASCII decoded, U+FFFD for every maximal subpart, a
+     sequence cut short at the end too; a pipe read to its end and decoded so; a size given still bounds the block;
+   - (X219) a little at a time (pa68_whole_gets: n characters or a line; pa68_whole_getc: one): the byte that broke a
+     sequence is the next character's, put back by a file that moves back and by a pipe that keeps it, and a close
+     forgets what a pipe kept (pa68_whole_forget);
    - (X114) whether a descriptor is a directory: a directory, a file, a pipe, a descriptor that is not open.
 
    Linked with the object alone; a line for every finding, the count at the end, status 1 where there is one. */
@@ -33,7 +36,10 @@
 extern long pa68_whole_give(long code);
 extern long pa68_whole_write(long fd);
 extern long pa68_whole_take(long fd, long size);
-extern long pa68_whole_byte(long i);
+extern long pa68_whole_code(long i);
+extern long pa68_whole_gets(long fd, long n);
+extern long pa68_whole_getc(long fd);
+extern long pa68_whole_forget(long fd);
 extern long pa68_whole_drop(long unused);
 extern long pa68_whole_directory(long fd);
 static int findings, asked;
@@ -99,7 +105,7 @@ int main(int argc, char **argv) {
     r = pa68_whole_take(fd, 0);
     expect(r == len, "a file read with the size 0 gives another number of bytes than it has", r);
     if (r == len) {
-      for (long i = 0; i < len && wrong < 0; i++) if (pa68_whole_byte(i) != 'a' + (i * 7 + i / 26) % 26) wrong = i;
+      for (long i = 0; i < len && wrong < 0; i++) if (pa68_whole_code(i) != 'a' + (i * 7 + i / 26) % 26) wrong = i;
       expect(wrong < 0, "a byte of a file read with the size 0 is another than in the file", wrong);
       pa68_whole_drop(0);
     }
@@ -109,21 +115,69 @@ int main(int argc, char **argv) {
     if (r >= 0) pa68_whole_drop(0);
     close(fd);
   }
+  /* (X219) a text beyond ASCII decoded: a character of two bytes, C3 broken by an A, a sequence cut short at the end */
   snprintf(name, sizeof name, "%s/beyond", dir);
   fd = open(name, O_WRONLY | O_CREAT | O_TRUNC, 0644);
-  if (write(fd, "a\xc3\xa9" "b", 4) != 4) expect(0, "the file of a byte beyond ASCII is not written", 0);
+  if (write(fd, "a\xc3\xa9" "b\xc3" "A\xe2\x82", 8) != 8) expect(0, "the file of a byte beyond ASCII is not written", 0);
   close(fd); fd = open(name, O_RDONLY);
   r = pa68_whole_take(fd, 0); close(fd);
-  expect(r == -1, "a file with a byte beyond ASCII read with the size 0 answers another number than -1", r);
-  int p[2]; char back[8];
+  {
+    static const long want[] = { 'a', 0xe9, 'b', 0xfffd, 'A', 0xfffd };
+    long wrong = -1;
+    for (long i = 0; i < r && i < 6 && wrong < 0; i++) if (pa68_whole_code(i) != want[i]) wrong = i;
+    expect(r == 6 && wrong < 0, "a text beyond ASCII is not decoded by maximal subparts (its length, else the first wrong place)", r == 6 ? wrong : r);
+    if (r >= 0) pa68_whole_drop(0);
+  }
+  int p[2];
   if (pipe(p) == 0) {
-    if (write(p[1], "abc", 3) != 3) expect(0, "the pipe takes nothing", 0);
+    if (write(p[1], "ab\xe2\x82", 4) != 4) expect(0, "the pipe takes nothing", 0);
+    close(p[1]);
     r = pa68_whole_take(p[0], 0);
-    expect(r == -1, "a pipe read with the size 0 answers another number than -1", r);
-    ssize_t got = read(p[0], back, sizeof back);
-    expect(got == 3 && memcmp(back, "abc", 3) == 0, "a pipe read with the size 0 has lost its bytes", (long) got);
+    expect(r == 3 && pa68_whole_code(0) == 'a' && pa68_whole_code(2) == 0xfffd, "a pipe read with the size 0 is not read to its end and decoded", r);
+    if (r >= 0) pa68_whole_drop(0);
     expect(pa68_whole_directory(p[0]) == 0, "a pipe is taken for a directory", 1);
-    close(p[0]); close(p[1]);
+    close(p[0]);
+  }
+  /* (X219) a little at a time, from a file (which moves back) and from a pipe (which keeps the byte) */
+  for (int way = 0; way < 2; way++) {
+    int q[2];
+    if (way == 0) {
+      snprintf(name, sizeof name, "%s/little", dir);
+      fd = open(name, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+      if (write(fd, "\xc3" "A\xe2\x82\nB\xf0", 7) != 7) expect(0, "the file read a little at a time is not written", 0);
+      close(fd); fd = open(name, O_RDONLY);
+    } else {
+      if (pipe(q) != 0) break;
+      if (write(q[1], "\xc3" "A\xe2\x82\nB\xf0", 7) != 7) expect(0, "the pipe read a little at a time takes nothing", 0);
+      close(q[1]); fd = q[0];
+    }
+    const char *from = way == 0 ? "a file" : "a pipe";
+    char m[200];
+    long c1 = pa68_whole_getc(fd), c2 = pa68_whole_getc(fd);
+    snprintf(m, sizeof m, "%s: C3 and the A that broke it are not U+FFFD and A", from);
+    expect(c1 == 0xfffd && c2 == 'A', m, c1 * 1000000 + c2);
+    r = pa68_whole_gets(fd, 0);
+    snprintf(m, sizeof m, "%s: the line E2 82 newline is not U+FFFD and the newline", from);
+    expect(r == 2 && pa68_whole_code(0) == 0xfffd && pa68_whole_code(1) == '\n', m, r);
+    if (r >= 0) pa68_whole_drop(0);
+    r = pa68_whole_gets(fd, 5);
+    snprintf(m, sizeof m, "%s: five characters asked for at the end are not B and U+FFFD", from);
+    expect(r == 2 && pa68_whole_code(0) == 'B' && pa68_whole_code(1) == 0xfffd, m, r);
+    if (r >= 0) pa68_whole_drop(0);
+    long c3 = pa68_whole_getc(fd), last = pa68_whole_gets(fd, 0);
+    pa68_whole_drop(0);
+    snprintf(m, sizeof m, "%s: at the end something more is read", from);
+    expect(c3 == -1 && last == 0, m, c3);
+    close(fd);
+  }
+  if (pipe(p) == 0) {
+    if (write(p[1], "\xc3" "A", 2) != 2) expect(0, "the pipe of the kept byte takes nothing", 0);
+    close(p[1]);
+    r = pa68_whole_getc(p[0]);
+    pa68_whole_forget(p[0]);
+    long after = pa68_whole_getc(p[0]);
+    expect(r == 0xfffd && after == -1, "a byte kept by a pipe is not forgotten at its close", after);
+    close(p[0]);
   }
   /* (X114) whether a descriptor is a directory */
   fd = open(dir, O_RDONLY);

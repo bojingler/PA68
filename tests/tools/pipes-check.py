@@ -44,9 +44,9 @@ output shows when a line came, so this tool is the program's peer and looks from
    alone, a surrogate, a sequence a newline cuts) read by every way a program reads: fgets (fd, 0), fgets (fd, 1) to
    the end, fgetc, the Report's get on a stream, the standard input: every way gives the characters Python's decoder
    gives with errors="replace" (the Unicode Standard's substitution of maximal subparts: an ill-formed sequence is one
-   U+FFFD and never takes the well-formed bytes behind it).  On the compiled engines and, with --stage1, on the
-   interpreter that PA/68 built; the reference interpreter of the bootstrap stage reads through the library of GNU
-   Algol 68, which decodes otherwise (spec/conformance.md section 11), and is not tried.
+   U+FFFD and never takes the well-formed bytes behind it).  On every engine and, with --stage1, on the interpreter
+   that PA/68 built (X219: the reference interpreter of the bootstrap stage read through the library of GNU Algol 68,
+   which decoded otherwise; it reads through HOSTTEXT's reader now).
 10. A named pipe made by fcreate, and one opened by the Report on the stand out channel: a line written, then the answer
    read from another named pipe: the line is in the pipe before the program waits (not held for the close: the open of
    the other pipe writes it out, and so does the read where that pipe was opened before the line was written); flush of
@@ -468,12 +468,11 @@ def main():
             if p.returncode != 0 or got != want:
                 bad.append("%s, the standard output's file read through another descriptor: status %s, the file holds %r where %r is expected%s"
                            % (what, p.returncode, got[:80], want, ("; the standard error ends %r" % err[-160:]) if err else ""))
-        # bytes that are no UTF-8, read by every way (not on the bootstrap stage's interpreter: its library decodes otherwise)
+        # bytes that are no UTF-8, read by every way (X219: the bootstrap stage's interpreter too)
         raw = b"\xe9t\xe2\x82A\xc0\xaf\xed\xa0\x80\x80B\xf0\x9f\x98\n"
         codes = " ".join(str(ord(ch)) for ch in raw.decode("utf-8", errors="replace"))
         want = "".join("%s %s\n" % (w, codes if w != "get" else codes[:codes.rindex(" ")]) for w in ("line", "one by one", "fgetc", "get", "stdin"))
         for what, engine in engines:
-            if engine == os.path.join(s0, "pa68run"): continue
             tried += 1
             d = tempfile.mkdtemp(dir=tmp); path = os.path.join(d, "bytes.txt")
             with open(path, "wb") as f: f.write(raw)

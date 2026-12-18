@@ -33,6 +33,17 @@ DEF
           FI
     END;
 
+  # (X219) what is read from an open descriptor a little at a time, decoded by HOSTTEXT as every text is (the bootstrap
+    compiler's library took bytes behind a malformed one into it, a newline too: a session lost its later inputs, and a
+    program under the reference interpreter read another text than on the compiled engines): a line (a session's
+    standard input; the newline kept, the empty string at the end); n characters or (n <= 0) through the next newline
+    (fgets's count); the code of the next character, -1 at the end; and, at a close, the byte that broke a sequence,
+    kept for a descriptor that cannot move back, forgotten #
+  PUB PROC read_text_line = (INT fd) STRING: line_of_descriptor (fd);
+  PUB PROC host_read_chars = (INT fd, INT n) STRING: chars_of_descriptor (fd, n);
+  PUB PROC host_read_code = (INT fd) INT: code_of_descriptor (fd);
+  PUB PROC host_forget_read = (INT fd) VOID: descriptor_closed (fd);
+
   COMMENT (X194) The text of a unit's file, as read_text_file reads it, and whether the file lies in the library (the
     directory lib beside the directory of a file of the standard environment, which note_library_beside notes): both
     from the descriptor the text is read through (HOSTTEXT), so that what is judged is the file read, whatever name

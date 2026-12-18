@@ -1,0 +1,93 @@
+COMMENT fail_malformed_sequences - (X219, D122) sequences of bytes that are no well-formed UTF-8, and well-formed
+  neighbours, in comments, pragmats and strings: each malformed sequence is E-LEX-100 once, at its place, at both
+  stages (the readers make U+FFFD of it by the Unicode Standard's maximal subparts, and the byte that broke a
+  sequence begins the next: an A behind C3 or E2 82 is read); a U+FFFD written in the source is refused too
+  (D122), U+FFFE, U+FFFF and U+10FFFF are characters and taken COMMENT
+BEGIN
+  # cont80 a€b #
+  # contbf a¿b #
+  # c0af aÀ¯b #
+  # c080 aÀ€b #
+  # c1bf aÁ¿b #
+  # e080af aà€¯b #
+  # eda080 aí €b #
+  # edbfbf aí¿¿b #
+  # f4908080 aô€€b #
+  # f0808080 ağ€€€b #
+  # f888808080 aøˆ€€€b #
+  # fe aşb #
+  # ff aÿb #
+  # c3A aÃAb #
+  # e282A aâ‚Ab #
+  # f09f98A ağŸ˜Ab #
+  # c3c3a9 aÃÃ©b #
+  # ok_eacute aÃ©b #
+  # ok_euro aâ‚¬b #
+  # ok_emoji ağŸ˜€b #
+  # ok_fffe aï¿¾b #
+  # ok_ffff aï¿¿b #
+  # fffd aï¿½b #
+  # ok_10ffff aô¿¿b #
+  # f5808080 aõ€€€b #
+  # ok_nbsp aÂ b #
+  # e0a0 aà b #
+  # f09f ağŸb #
+  PR cont80 a€b PR
+  PR contbf a¿b PR
+  PR c0af aÀ¯b PR
+  PR c080 aÀ€b PR
+  PR c1bf aÁ¿b PR
+  PR e080af aà€¯b PR
+  PR eda080 aí €b PR
+  PR edbfbf aí¿¿b PR
+  PR f4908080 aô€€b PR
+  PR f0808080 ağ€€€b PR
+  PR f888808080 aøˆ€€€b PR
+  PR fe aşb PR
+  PR ff aÿb PR
+  PR c3A aÃAb PR
+  PR e282A aâ‚Ab PR
+  PR f09f98A ağŸ˜Ab PR
+  PR c3c3a9 aÃÃ©b PR
+  PR ok_eacute aÃ©b PR
+  PR ok_euro aâ‚¬b PR
+  PR ok_emoji ağŸ˜€b PR
+  PR ok_fffe aï¿¾b PR
+  PR ok_ffff aï¿¿b PR
+  PR fffd aï¿½b PR
+  PR ok_10ffff aô¿¿b PR
+  PR f5808080 aõ€€€b PR
+  PR ok_nbsp aÂ b PR
+  PR e0a0 aà b PR
+  PR f09f ağŸb PR
+  PROC show = (STRING s) VOID: (FOR i TO UPB s DO print ((whole (ABS s[i], 0), " ")) OD; print (newline));
+  show ("cont80 a€b");
+  show ("contbf a¿b");
+  show ("c0af aÀ¯b");
+  show ("c080 aÀ€b");
+  show ("c1bf aÁ¿b");
+  show ("e080af aà€¯b");
+  show ("eda080 aí €b");
+  show ("edbfbf aí¿¿b");
+  show ("f4908080 aô€€b");
+  show ("f0808080 ağ€€€b");
+  show ("f888808080 aøˆ€€€b");
+  show ("fe aşb");
+  show ("ff aÿb");
+  show ("c3A aÃAb");
+  show ("e282A aâ‚Ab");
+  show ("f09f98A ağŸ˜Ab");
+  show ("c3c3a9 aÃÃ©b");
+  show ("ok_eacute aÃ©b");
+  show ("ok_euro aâ‚¬b");
+  show ("ok_emoji ağŸ˜€b");
+  show ("ok_fffe aï¿¾b");
+  show ("ok_ffff aï¿¿b");
+  show ("fffd aï¿½b");
+  show ("ok_10ffff aô¿¿b");
+  show ("f5808080 aõ€€€b");
+  show ("ok_nbsp aÂ b");
+  show ("e0a0 aà b");
+  show ("f09f ağŸb");
+  SKIP
+END

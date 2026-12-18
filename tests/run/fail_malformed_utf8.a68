@@ -1,0 +1,12 @@
+COMMENT fail_malformed_utf8 - (X219) a malformed UTF-8 sequence is a lexical error wherever it stands (spec/manifest.md
+  3.3): in a comment it passed, in a string the first stage read the replacement character U+FFFD into the value and the
+  bootstrap stage lost the closing quote.  E-LEX-100 on every engine, the first stage's reference interpreter too (its
+  runtime decodes the bytes); U+FFFD written in a string is refused too, the break '(uFFFD) is taken.  Every sequence is
+  followed by blanks: the bootstrap compiler's library takes up to three bytes behind one as part of it COMMENT
+BEGIN
+  # a byte that begins nothing: ÿ        #
+  STRING s = "a sequence cut short: â‚        ";
+  { a surrogate: í €        }
+  STRING r = "written: ï¿½", b = "a break: '(uFFFD)";
+  print ((s, r, b, newline))
+END

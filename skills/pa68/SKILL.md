@@ -238,7 +238,8 @@ wrong and names the rule of the Report.
   `SHORT REAL` binary32, `LONG REAL` the x87 format of 80 bits, `SHORT SHORT REAL` FP8 (E4M3) and
   `SHORT SHORT SHORT REAL` FP4 (E2M1). The fixed-width names `INT8` to `INT128`, `BITS8` to `BITS128`, `REAL32`,
   `REAL64`, `REAL80` are the same modes. `CHAR` is a Unicode scalar value (`max_abs_char` is 1114111); sources are
-  UTF-8.
+  UTF-8, and a malformed sequence, in a comment, a string or the prose of a Markdown source too, is `E-LEX-100`, as is
+  the replacement character U+FFFD itself: a string writes it `'(uFFFD)` (`reference/traps.md`).
 - Integral arithmetic wraps (two's complement) unless `--check=overflow`, under which a wrap is
   `F-integral-overflow`; so does `SHORTEN` of an integer that the shorter size cannot hold (it keeps the low
   bits; `SHORTEN` of bits always keeps the last bits). The reference interpreter checks it by default, so a
@@ -277,6 +278,7 @@ wrong and names the rule of the Report.
 - A source may be a Markdown document: a file named `NAME.a68.md` (or whose first line is three backquotes and
   `markdown`) is prose, and its code blocks marked `a68`, `algol68`, `pa68` or nothing are the program. Reserved
   words there may be written as bold lower case (`**begin**`, `**int**`); put blanks around the power operator `**`.
+  The prose is UTF-8 as the program is: a malformed sequence there (a document saved in Latin-1) is `E-LEX-100` too.
 - `pa68restyle --check FILE...` says which files are not in this form (status 1); `pa68restyle FILE` rewrites them.
 
 ## The Report's idioms

@@ -785,10 +785,12 @@ an ill-formed sequence (a byte that begins none, a continuation byte alone, a se
 long a form) is one character, U+FFFD, as far as its bytes could begin a well-formed sequence, and it never takes the
 well-formed bytes behind it; no character is made of nothing. Every way of reading has it, `fgetc`, `fgets (fd, n)`,
 a line, the Report's `get` and the standard input, on the compiled engines (`pa_utf8_unit` in `rt/c/pa68rt.h`, and
-the reader counts characters the same way) and on the reference interpreter from the second stage on. Until X151 a
-byte that began no sequence took the three bytes behind it (a byte of Latin-1 before `t` took the `t`), and a
-continuation byte alone left a null character behind. The reference interpreter of the first stage reads through the
-library of GNU Algol 68, which decodes otherwise (`spec/conformance.md`, section 11).
+the reader counts characters the same way) and on the reference interpreter, at the first stage since X219 through
+the reader of `HOSTTEXT` (`src/sysio/wholefile.c`: a byte a call, the byte that broke a sequence put back by a file
+that moves back and kept by a pipe for its next read). Until X151 a byte that began no sequence took the three bytes
+behind it (a byte of Latin-1 before `t` took the `t`), and a continuation byte alone left a null character behind;
+until X219 the reference interpreter of the first stage read through the library of GNU Algol 68, which took the
+letters behind an ill-formed sequence into it.
 
 What the reader holds ahead of the program is the file as it was when it was read. Where the program writes bytes of
 the same file that the reader holds ahead, through any descriptor, or makes the file anew (an open that truncates:

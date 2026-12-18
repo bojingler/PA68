@@ -6,8 +6,9 @@ a system call: some 276 000 calls of read for the standard prelude in every comp
 much for the twenty thousand of a whole check side by side (the processes contend in the system for what holds
 the file, by an amount that depends on how the file happened to be written: 32 compilations at a time took 1.05 s
 with the prelude's file as git writes it and 1.46 s with the same text written in one piece).  The tools take a
-text through the module HOSTTEXT (src/sysio/hosttext.a68): the bytes in one block by src/sysio/wholefile.c and
-the text made of them where every byte is a character of ASCII, the library's own reading for everything else.
+text through the module HOSTTEXT (src/sysio/hosttext.a68): the bytes in one block by src/sysio/wholefile.c, decoded
+there (X219, D122: UTF-8 by the Unicode Standard's maximal subparts, U+FFFD for each; the library took bytes behind a
+malformed one into it and made nothing of a sequence cut short at the end of a text).
 No output of a tool shows how it read, and a wrong text would show as a program compiled otherwise.  So:
 
   1. the module against the library (EXE: tests/native/hosttext_probe.a68, built with the bootstrap compiler and
@@ -15,15 +16,17 @@ No output of a tool shows how it read, and a wrong text would show as a program 
      of ASCII, null characters, carriage returns, random texts of sizes around the powers of two up to a
      megabyte, UTF-8 that is well formed and that is not, a byte beyond ASCII as the first, a middle and the
      last byte of a long text, an empty file, a directory, a name that is not there, and the system's file of a
-     size that is not its length where there is one.  Both ways must write the same for every file, also when a
-     hundred characters more are asked for than the file has (`block+`, `library+`: a file may end before the
-     size the system says); for a file of ASCII the expected lines are worked out here from the bytes, without
-     either way.  All files also go
+     size that is not its length where there is one.  (X219) The judge is Python's decoder (errors="replace"): the
+     module must write its text for every file, also when a hundred characters more are asked for than the file has
+     (`block+`: a file may end before the size the system says), read to the end through a pipe (`zero` on
+     /dev/stdin) and a little at a time (`chars 1`, `chars 3`, `lines`, `codes`, from the file and from a pipe: the
+     byte that broke a sequence is put back); the library must write the same as the module for texts of ASCII and
+     of well-formed UTF-8 (it took bytes behind a malformed one).  All files also go
      through one run in an order that puts short texts behind long ones and texts of ASCII behind others (a
      block that outlives its file shows there).  And the calls, counted by LIB (tests/native/countreads.c,
-     loaded before the C library): a file of ASCII takes no read of one byte and one pread (two where the file
-     ends before the size asked for); a file with a byte beyond ASCII is read by the library, a byte a call, after one
-     pread that moved nothing, and so is a directory, which cannot be read.  A text of a megabyte is read under
+     loaded before the C library): a file takes no read of one byte and one pread (two where the file ends before
+     the size asked for), whatever its bytes (X219: one beyond ASCII was read by the library, a byte a call); a
+     directory, which cannot be read, is left to the library after one pread.  A text of a megabyte is read under
      a stack of 2 MiB (the text made of a block is a row of the heap; as a local row a text of 50 MB ended a tool
      with a fault under a hard stack limit of 64 MiB, where the library read it).
   2. every program of the stage (--programs: the Makefile's PROGRAMS) on a usual text under LIB: no read of one
@@ -54,6 +57,31 @@ def lines_of_ascii(path, data, more=0):
     if len(data) <= 4096: out += [str(b) for b in data]
     return out
 
+def lines_of_text(path, data, more=0):
+    """(X219) what the probe writes for any file: the text is Python's decoding of the bytes (errors="replace")"""
+    codes = [ord(c) for c in data.decode("utf-8", errors="replace")]
+    out = ["file " + path, "size %d" % (len(data) + more), "characters %d from 1" % len(codes), "sums %d %d" % sums(codes)]
+    if len(codes) <= 4096: out += [str(c) for c in codes]
+    return out
+
+def little_lines(path, data, way, count=0):
+    """(X219) what the probe writes reading a little at a time: a line for every call, its codes"""
+    text = data.decode("utf-8", errors="replace"); calls = []
+    if way == "chars": calls = [text[i:i + count] for i in range(0, len(text), count)]
+    elif way == "codes": calls = list(text)
+    else:
+        cur = ""
+        for c in text:
+            cur += c
+            if c == "\n": calls.append(cur); cur = ""
+        if cur: calls.append(cur)
+    if way == "codes": return ["file " + path] + ["call %d" % ord(c) for c in calls]
+    return ["file " + path] + ["call" + "".join(" %d" % ord(c) for c in piece) for piece in calls]
+
+def well_formed(data):
+    try: data.decode("utf-8"); return True
+    except UnicodeDecodeError: return False
+
 def files_made(d):
     """(name, bytes) of the files of part 1, written into d"""
     rnd = random.Random(1998); made = []
@@ -71,6 +99,12 @@ def files_made(d):
     w("latin1", ("café naïve\n" * 200).encode("latin-1"))
     w("malformed", b"abc\x80def\xffghi\xc0\xafjkl\xed\xa0\x80mno\xf8\x88\x80\x80\x80pqr\xc3")
     w("mark", b"\xef\xbb\xbfBEGIN SKIP END\n")
+    # (X219) the shapes the library got wrong: a sequence cut short at the end, a quote, a comment's end and a newline
+    # behind a malformed byte, the review's generator's sequences
+    w("cut_at_end", b"BEGIN SKIP END\n\xf0"); w("cut_newline", b"END # c #\xe2\x82\n"); w("quote_behind", b'STRING s = "\xff";\n')
+    w("closer_behind", b"# x \xf0\n  # INT y;\n"); w("broken_by_ascii", b"a\xc3Ab\xe2\x82Ac\xf0\x9f\x98Ad")
+    w("sequences", b"\x80|\xbf|\xc0\xaf|\xc0\x80|\xc1\xbf|\xe0\x80\xaf|\xed\xa0\x80|\xed\xbf\xbf|\xf4\x90\x80\x80|\xf0\x80\x80\x80|"
+                   b"\xf8\x88\x80\x80\x80|\xfe|\xff|\xc3\xc3\xa9|\xef\xbf\xbe|\xef\xbf\xbf|\xef\xbf\xbd|\xf4\x8f\xbf\xbf|\xf5\x80\x80\x80|\xe0\xa0|\xf0\x9f")
     for k in range(24): w("mixed_%d" % k, bytes(rnd.choice([rnd.randrange(128), rnd.randrange(256)]) for _ in range(rnd.choice([1, 5, 100, 5000]))))
     w("empty", b"")
     return made
@@ -121,7 +155,14 @@ def main():
         for more, word in (("", ""), ("+", ", a hundred characters more asked for than the file has")):
             for n in names:
                 lib, blk = both["library" + more].get(n), both["block" + more].get(n)
+                data = dict(made).get(n)
                 if lib is None or blk is None: bad.append("%s: the probe wrote nothing for it" % n)
+                elif data is not None and blk != lines_of_text(n, data, 100 if more else 0):
+                    want = lines_of_text(n, data, 100 if more else 0)
+                    where = next((i for i, (x, y) in enumerate(zip(want, blk)) if x != y), min(len(want), len(blk)))
+                    bad.append("%s%s: read through the module it is another text than Python's decoder makes (line %d: %s, Python %s)"
+                               % (n, word, where + 1, blk[where] if where < len(blk) else "nothing", want[where] if where < len(want) else "nothing"))
+                elif data is not None and not well_formed(data): pass   # (the library takes bytes behind a malformed one: no judge there)
                 elif lib != blk:
                     where = next((i for i, (x, y) in enumerate(zip(lib, blk)) if x != y), min(len(lib), len(blk)))
                     bad.append("%s%s: read through the module it is another text than by the library (line %d: %s, by the library %s)"
@@ -131,6 +172,22 @@ def main():
                     bad.append("%s%s: a file of ASCII is not read as its bytes through the module" % (n, word))
                 if all(b < 128 for b in data) and both["library" + more].get(n) != lines_of_ascii(n, data, 100 if more else 0):
                     bad.append("%s%s: a file of ASCII is not read as its bytes by the library (the module rests on that)" % (n, word))
+        # (X219) read to the end through a pipe, and a little at a time from the file and from a pipe
+        for n, data in made:
+            if len(data) > 300000: continue   # (a pipe holds 64 KiB: the probe reads while it is written; the long ones say nothing more)
+            p = run(["bash", "-c", 'cat "$1" | "$0" zero /dev/stdin', probe, os.path.join(scratch, n)]); tried += 1   # (a pipe)
+            got = sections(p.stdout).get("/dev/stdin"); want = lines_of_text("/dev/stdin", data); want[1] = "size 0"   # (a pipe tells no size)
+            if got != want: bad.append("%s through a pipe: read through the module it is another text than Python's decoder makes" % n)
+            if len(data) > 5000: continue
+            for way, extra in (("chars", ["1"]), ("chars", ["3"]), ("lines", []), ("codes", [])):
+                for src in (n, "/dev/stdin"):
+                    if src == n: p = run([probe, way] + extra + [src])
+                    else: p = run(["bash", "-c", 'cat "$1" | "$0" ' + " ".join([way] + extra) + " /dev/stdin", probe, os.path.join(scratch, n)])
+                    tried += 1
+                    got = sections(p.stdout).get(src); want = little_lines(src, data, way, int(extra[0]) if extra else 0)
+                    if got != want:
+                        bad.append("%s, %s%s %s: read a little at a time it is another text than Python's decoder makes"
+                                   % (n, way, " " + extra[0] if extra else "", "from the file" if src == n else "through a pipe"))
         if both["block"].get("not_there") != ["file not_there", "cannot be opened"]: bad.append("a name that is not there: " + repr(both["block"].get("not_there")))
         if both["block"].get("a_directory", [])[2:3] != ["characters 0 from 1"]: bad.append("a directory: " + repr(both["block"].get("a_directory")))
         # one run over all, short texts behind long ones, texts of ASCII behind others
@@ -140,11 +197,11 @@ def main():
             order.append(by_size[k][0])
             if k != len(by_size) - 1 - k: order.append(by_size[len(by_size) - 1 - k][0])
         order = order + ["a_directory"] + order[::-1] + ["not_there"] + order[:6]
-        for way in ("library", "block"):
-            p = run([probe, way] + order); tried += 1
-            got = p.stdout.split("\n")
-            if way == "library": mixed = got
-            elif got != mixed: bad.append("the files in one run (%d of them, mixed): read through the module they are other texts than by the library" % len(order))
+        p = run([probe, "block"] + order); tried += 1   # (X219: the single runs are judged by Python's decoder above)
+        alone = []
+        for n in order: alone += both["block"].get(n, [])
+        if [l for l in p.stdout.split("\n") if l != ""] != alone:
+            bad.append("the files in one run (%d of them, mixed): read through the module they are other texts than each read alone" % len(order))
         # the calls of a file each
         for n, data in made + [("a_directory", "cannot be read")] + ([(special, None)] if special in names else []):
             log = os.path.join(scratch, "counts.txt")
@@ -159,10 +216,8 @@ def main():
                 if ones != 0 or places != 2: bad.append("%s (ends before its size): %d reads of one byte and %d calls of pread, 0 and 2 are expected" % (n, ones, places))
             elif len(data) == 0:
                 if (ones, others, places) != (0, 0, 0): bad.append("%s: an empty file is read (%d, %d, %d calls)" % (n, ones, others, places))
-            elif all(b < 128 for b in data):
-                if ones != 0 or others != 0 or places != 1: bad.append("%s: a file of ASCII of %d bytes takes %d reads of one byte, %d other reads and %d calls of pread; 0, 0 and 1 are expected" % (n, len(data), ones, others, places))
-            else:
-                if places != 1 or ones < len(data): bad.append("%s: a file with a byte beyond ASCII (%d bytes) takes %d reads of one byte and %d calls of pread: the library is to read it, a byte a call, after one pread" % (n, len(data), ones, places))
+            else:   # (X219: a byte beyond ASCII too)
+                if ones != 0 or others != 0 or places != 1: bad.append("%s: a file of %d bytes takes %d reads of one byte, %d other reads and %d calls of pread; 0, 0 and 1 are expected" % (n, len(data), ones, others, places))
         # (a file that ends before the size asked for, wherever the system has no such file of its own: the block is
         #  taken as far as it goes and the library is not asked)
         log = os.path.join(scratch, "counts_more.txt")

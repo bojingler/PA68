@@ -1,0 +1,9 @@
+COMMENT fail_malformed_mixed - (X219, D122) characters that are not allowed and malformed sequences on alternate lines:
+  the diagnostics in the order of their places, whichever look found them COMMENT
+BEGIN
+  INT a = 1 ;
+  # € #
+  INT b = 2 ;
+  STRING s = "ÿ"; INT c = 3 ;
+  print ((a, b, c, newline))
+END

@@ -183,7 +183,11 @@ Report-undefined and fails with class `undefined value` (§7).
 3.2 Standard characters (RR 10.2.1): `null character` = `REPR 0`; `blank` = `REPR 32`;
 `flip` = `"T"`; `flop` = `"F"`; `errorchar` = `"*"` **(provisional)**.
 
-3.3 Source files are UTF-8 without byte-order mark; a malformed sequence is a lexical error.
+3.3 Source files are UTF-8 without byte-order mark; a malformed sequence is a lexical error (`E-LEX-100`) wherever
+it stands, in a comment, a pragmat, a string, a format text and the prose of a Markdown source too. The tools read such
+a sequence as the replacement character U+FFFD (the Unicode Standard's substitution of maximal subparts, at every stage),
+so the replacement character itself does not stand in a source either (D122): in a string or a character denotation
+it is written as the string break `'(uFFFD)`.
 Transput of `CHAR` values on external text files is UTF-8 by default; the channel
 determines other encodings **(provisional)**.
 

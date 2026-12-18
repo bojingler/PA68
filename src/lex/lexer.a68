@@ -164,6 +164,10 @@ DEF
     # ---- growable rows (task-private builders) ---- #
     FLEX [1 : 0] TOKEN tokens; INT ntok := 0;
     FLEX [1 : 0] DIAGNOSTIC diags; INT ndiag := 0;
+    # (X219) the diagnostics of malformed sequences, found by a look over the whole text before it is read; at most
+      diagnostic_bound of either kind are kept, the bound of the coercion, scope and effects passes #
+    FLEX [1 : 0] DIAGNOSTIC malformed; INT nmalformed := 0;
+    INT diagnostic_bound = 200;
     FLEX [1 : 0] STRING symbols; INT nsym := 0;
     FLEX [1 : 0] INT slots; INT nslots := 0;   # open-addressing hash table over symbols #
     BOOL seeding := UPB initial > 0;
@@ -178,13 +182,36 @@ DEF
       END;
 
     PROC push_diagnostic = (INT severity, INT at, STRING code, STRING message) VOID:
-      BEGIN IF ndiag = UPB diags THEN
-              [1 : 2 * UPB diags + 16] DIAGNOSTIC bigger;
-              bigger[1 : ndiag] := diags[1 : ndiag];
-              diags := bigger
-            FI;
-            diags[ndiag +:= 1] := (severity, line, at - line_start + 1, code, message, 0)
-      END;
+      IF ndiag < diagnostic_bound THEN   # (X219) at most diagnostic_bound #
+        IF ndiag = UPB diags THEN
+          [1 : 2 * UPB diags + 16] DIAGNOSTIC bigger;
+          bigger[1 : ndiag] := diags[1 : ndiag];
+          diags := bigger
+        FI;
+        diags[ndiag +:= 1] := (severity, line, at - line_start + 1, code, message, 0)
+      FI;
+
+    # (X219) the diagnostics of the reading and of the malformed sequences in the order of their places, by line and
+      column, the first diagnostic_bound of them kept: a stable sort (of two at one place the one of the reading
+      first, else the one found first), which assumes no order of what the reading finds.  Called once, behind the
+      reading; a text without diagnostics costs nothing (merged in the routine's own clause, it cost every lexing 3 MB
+      at the bootstrap stage) #
+    PROC place_order = VOID:
+      IF nmalformed > 0 OR ndiag > 1 THEN
+        INT total = ndiag + nmalformed;
+        [1 : total] INT order, at_line, at_column;
+        PROC found = (INT k) DIAGNOSTIC: (k <= ndiag | diags[k] | malformed[k - ndiag]);
+        FOR k TO total DO DIAGNOSTIC d = found (k); at_line[k] := line OF d; at_column[k] := column OF d; order[k] := k OD;
+        PROC before = (INT a, INT b) BOOL: (at_line[a] /= at_line[b] | at_line[a] < at_line[b] | at_column[a] < at_column[b]);
+        FOR k FROM 2 TO total DO   # an insertion, at most 2 * diagnostic_bound entries #
+          INT x = order[k]; INT p := k - 1;
+          WHILE (p >= 1 | before (x, order[p]) | FALSE) DO order[p + 1] := order[p]; p -:= 1 OD;
+          order[p + 1] := x
+        OD;
+        INT kept = (total < diagnostic_bound | total | diagnostic_bound);
+        [1 : kept] DIAGNOSTIC placed; FOR k TO kept DO placed[k] := found (order[k]) OD;
+        diags := placed; ndiag := kept
+      FI;
 
     PROC hash = (STRING s) INT:
       BEGIN INT h := 0;
@@ -399,6 +426,31 @@ DEF
             OD;
             bump (i, (j > n + 1 | n + 1 | j)); i := (j > n + 1 | n + 1 | j)
       END;
+    COMMENT (X219, D122) a malformed sequence of UTF-8 is a lexical error wherever it stands, in a comment, a pragmat,
+      a string or the prose of a Markdown source too (spec/manifest.md 3.3).  The text comes decoded, and the readers of
+      both stages make the replacement character U+FFFD of such a sequence by the Unicode Standard's maximal subparts
+      (the runtime of PA/68; HOSTTEXT's reader in C at the bootstrap stage); a U+FFFD written in the source cannot be
+      told from one so made, and stands in a source as a string break only (an apostrophe, then (uFFFD)).  Said once
+      for a run of them, at the first, by a look over the whole text before it is read, into a row of their own;
+      place_order puts them among the others COMMENT
+    CHAR replacement = REPR 65533;
+    BEGIN BOOL in_run := FALSE;
+          FOR j TO n DO
+            CHAR c = src[j];
+            IF c = replacement THEN
+              IF NOT in_run AND nmalformed < diagnostic_bound THEN
+                IF nmalformed = UPB malformed THEN
+                  [1 : 2 * UPB malformed + 16] DIAGNOSTIC bigger; bigger[1 : nmalformed] := malformed[1 : nmalformed]; malformed := bigger
+                FI;
+                malformed[nmalformed +:= 1] := (severity_error, line, j - line_start + 1, "E-LEX-100", "a malformed UTF-8 sequence, or the replacement character U+FFFD that is read for one (spec/manifest.md 3.3, D122): a source is UTF-8, and a string writes the replacement character as " + REPR 39 + "(uFFFD)", 0)
+              FI;
+              in_run := TRUE
+            ELSE in_run := FALSE;
+                 IF c = newline THEN line +:= 1; line_start := j + 1 FI
+            FI
+          OD;
+          line := 1; line_start := 1
+    END;
     IF markdown THEN skip_prose (FALSE) FI;
 
     # SUPPER stropping also reserves the standard environment's mode indications #
@@ -754,7 +806,8 @@ DEF
               prev_fmt_letter := " "
             ELIF c = ")" THEN emit (tk_fmt_paren_close, 0, start, i + 1); note_fmt (")"); prev_fmt_letter := " "
             ELIF is_upper (c) AND NOT supper AND NOT point THEN scan_format_bold
-            ELSE error_at (i, "E-LEX-107", "character not allowed in a format text"); emit (tk_bad, 0, start, i + 1)
+            ELSE IF c /= replacement THEN error_at (i, "E-LEX-107", "character not allowed in a format text") FI;   # (U+FFFD: said before) #
+                 emit (tk_bad, 0, start, i + 1)
             FI
       END;
 
@@ -806,12 +859,14 @@ DEF
         ELIF c = "|" THEN (at (i + 1) = ":" | emit (tk_bar_colon, 0, i, i + 2) | emit (tk_bar, 0, i, i + 1))
         ELIF c = apostrophe AND gnuish THEN emit (tk_of, 0, i, i + 1)
         ELIF is_monad (c) OR is_nomad (c) THEN scan_operator
-        ELSE error_at (i, "E-LEX-100", "unworthy character (code " + whole (ABS c, 0) + ")"); emit (tk_bad, 0, i, i + 1)
+        ELSE IF c /= replacement AND ndiag < diagnostic_bound THEN error_at (i, "E-LEX-100", "unworthy character (code " + whole (ABS c, 0) + ")") FI;   # (U+FFFD: said before; no message made beyond the bound) #
+             emit (tk_bad, 0, i, i + 1)
         FI
       FI
     OD;
     IF state /= 0 THEN error_at (n + 1, "E-LEX-106", "format text is not closed") FI;
     push_token ((tk_eof, 0, n + 1, 0, line, n + 1 - line_start + 1));
+    place_order;
     (tokens[1 : ntok], symbols[1 : nsym], diags[1 : ndiag])
   END;
 

@@ -225,12 +225,17 @@ BEGIN
   PROC left_open = (STRING text) BOOL: ends_inside (lex (text, input_options));
   { the input goes on on the next line: a bracket is open, or a comment, a pragmat or a format text (X164) }
   PROC goes_on = (STRING text) BOOL: (left_open (text) | TRUE | balance (text) > 0);
-  { (X164) what an input holds, by the lexer's tokens: 0 no token (white space and comments), 1 pragmats alone, 2 more }
+  { (X164) what an input holds, by the lexer's tokens: 0 no token (white space and comments), 1 pragmats alone, 2 more;
+    (X219) an input whose reading has an error holds at least the pragmats' 1, so that it is compiled and its
+    diagnostics are shown (a malformed sequence in a comment alone was passed over) }
   PROC input_holds = (STRING text) INT:
     BEGIN LEXRESULT lr = lex (text, input_options); INT holds := 0;
           FOR q FROM LWB tokens OF lr TO UPB tokens OF lr DO
             INT kd = kind OF (tokens OF lr)[q];
             IF kd = tk_pragmat THEN holds := (holds < 1 | 1 | holds) ELIF kd /= tk_eof THEN holds := 2 FI
+          OD;
+          FOR q FROM LWB diagnostics OF lr TO UPB diagnostics OF lr DO
+            IF severity OF (diagnostics OF lr)[q] = severity_error THEN holds := (holds < 1 | 1 | holds) FI
           OD;
           holds
     END;
@@ -241,14 +246,9 @@ BEGIN
       STRING line = jit_line;
       IF (UPB line < LWB line | TRUE | line[UPB line] /= newline_char) THEN eof := TRUE FI;
       line
-    ELSE STRING line := ""; BOOL done := FALSE;
-          WHILE NOT done DO
-            CHAR c = fgetc (0);
-            IF ABS c < 0 OR ABS c = 65535 THEN eof := done := TRUE
-            ELSE line +:= c; IF c = newline_char THEN done := TRUE FI
-            FI
-          OD;
-          line
+    ELSE STRING line = read_text_line (0);   { (X219) decoded as a text is (SYSIO, HOSTTEXT) }
+         IF (UPB line < LWB line | TRUE | line[UPB line] /= newline_char) THEN eof := TRUE FI;
+         line
     FI;
   PROC read_input = STRING:   { lines until nothing is open at the end (goes_on); "" at the end of the input }
     BEGIN STRING text := ""; BOOL done := FALSE; BOOL first := TRUE;

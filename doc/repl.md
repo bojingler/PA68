@@ -15,7 +15,10 @@ declaration for the inputs that follow (WP X6, `plan/x6_design.md`).
 
 - An input is read until its brackets balance (`BEGIN`/`END`, `IF`/`FI`, `CASE`/`ESAC`, `DO`/`OD`, `(`/`)`,
   `[`/`]`) and no comment, pragmat or format text is left open at the end of its last line; the continuation prompt
-  is `. `. Blank inputs and inputs of comments alone are passed over. An input of pragmats alone is read as if a
+  is `. `. Blank inputs and inputs of comments alone are passed over, unless the lexer finds an error in them (a
+  malformed UTF-8 sequence in the comment, X219): such an input fails with its diagnostics as any other input whose
+  reading has an error. A line is read as a text is (a malformed byte does not take the newline behind it into its
+  sequence, at the bootstrap stage either). An input of pragmats alone is read as if a
   `SKIP` stood behind them: `PR check no-overflow PR` on a line of its own does what it does in front of a unit. The
   last input is run also where the standard input ends without a newline; an input that the end of the standard
   input leaves unfinished (a bracket, a comment, a pragmat or a format text open) is told in one line and not run.

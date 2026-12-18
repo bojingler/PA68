@@ -1,0 +1,8 @@
+fail_malformed_mixed.a68:4:13: error E-LEX-100: unworthy character (code 1)
+fail_malformed_mixed.a68:5:5: error E-LEX-100: a malformed UTF-8 sequence, or the replacement character U+FFFD that is read for one (spec/manifest.md 3.3, D122): a source is UTF-8, and a string writes the replacement character as '(uFFFD)
+fail_malformed_mixed.a68:6:13: error E-LEX-100: unworthy character (code 2)
+fail_malformed_mixed.a68:7:15: error E-LEX-100: a malformed UTF-8 sequence, or the replacement character U+FFFD that is read for one (spec/manifest.md 3.3, D122): a source is UTF-8, and a string writes the replacement character as '(uFFFD)
+fail_malformed_mixed.a68:7:29: error E-LEX-100: unworthy character (code 3)
+fail_malformed_mixed.a68:4:13: error E-SYN-20: unexpected bad after a unit
+fail_malformed_mixed.a68:6:13: error E-SYN-20: unexpected bad after a unit
+fail_malformed_mixed.a68:7:29: error E-SYN-20: unexpected bad after a unit

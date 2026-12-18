@@ -29,6 +29,13 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   a row another owns: the declaration was taken, and every variable of the mode held an empty row in that field that
   took no other. Behind `REF` and in a union or a routine mode such a row stays legal (`MODE Writer = PROC (INT, REF []
   CHAR, INT) INT`).
+  A malformed UTF-8 sequence is `E-LEX-100` wherever it stands, in a comment, a pragmat, a string, a format text
+  and the prose of a Markdown source too (`spec/manifest.md` 3.3); a U+FFFD written in a source, which cannot be told
+  from one read for such a sequence, is refused as well and written `'(uFFFD)` in a string (D122). The bootstrap
+  stage's reader decodes every text by the Unicode Standard's maximal subparts as the runtime does (GNU Algol 68's
+  library made nothing of a sequence cut short at the end of a text, so the program ran, and took a quote, a comment's
+  end or a newline into a sequence), a session's lines and the first-stage reference interpreter's reads included; a
+  session input that holds only a comment shows the lexer's diagnostics; the lexer keeps at most 200 of them.
 
 - **X220e** `2b5d747`: a pragmat between the symbols of a module construct or a priority declaration changes nothing (RR 9.1.1.f,
   9.2). The link's and the skeleton's scans of the tokens took a pragmat for the end of what they read: a pragmat

@@ -1,0 +1,5 @@
+COMMENT fail_malformed_end_g1 - (X219, D122) a malformed sequence at the end of a text: a lead byte of four on a line of its own, a line end behind it.
+  E-LEX-100 at both stages (the reader of the bootstrap stage made nothing of a sequence cut short at the end,
+  and the program ran) COMMENT
+BEGIN print (("y", newline)) END
+ð

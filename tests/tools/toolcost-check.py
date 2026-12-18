@@ -144,6 +144,12 @@ BOUNDS = {
     "parse":               (   140.42,    591.29),   # the parser on the standard prelude: 42768 to 42776 page faults (0.02 %), 168988 to 171084 KB (1.23 %)
     "neutralize":          (    42.88,    220.24),   # the neutralizer on the largest module: 3246 to 3254 page faults (0.25 %), 12296 to 12336 KB (0.32 %)
     "restyle":             (    43.92,    215.79),   # the restyle tool's check of the largest module: 3396 to 3404 page faults (0.24 %), 12292 to 12348 KB (0.45 %)
+    # (X219) the lexer keeps at most 200 diagnostics of either kind and makes no message beyond them (without the bound a
+    # malformed sequence in each of 100 000 comments took 2.2 GB, and the build before X219 704 MB on the second text);
+    # the tool says what it found and ends with 3, and the first 200 by their places are said (the second text has more
+    # than 200 of each kind: 400 said is the cut left out).  Written by --table 12
+    "lex-malformed":       (    15.40,     62.47),   # the lexer on 100 000 comments with a malformed sequence each: 11787 to 11793 page faults (0.05 %), 42528 to 42580 KB (0.12 %)
+    "lex-unworthy":        (   131.17,    537.44),   # the lexer on 100 000 lines: a character not allowed, one in a format text, a malformed comment: 58601 to 58607 page faults (0.01 %), 227040 to 229376 KB (1.02 %)
 }
 
 def measure(out, stdin, cmd):
@@ -212,6 +218,13 @@ def main():
                                            ("neutralize", "the neutralizer on the largest module", "pa68neutralize", [largest, "-o", "@.a68"], [largest]),
                                            ("restyle", "the restyle tool's check of the largest module", "pa68restyle", ["--modes", modes, "--check", largest], [largest, modes])):
             cases.append((k, what, tool, args, none, kib(*given)))
+        many_bad = os.path.join(tmp, "many_bad.a68"); many_odd = os.path.join(tmp, "many_odd.a68")
+        open(many_bad, "wb").write(b"BEGIN\n" + b"# a\x80b #\n" * 100000 + b"SKIP END\n")
+        open(many_odd, "wb").write(b"BEGIN\n" + (b"\x01\n" + b"$ \x01 $\n" + b"# \x80 #\n") * 33334 + b"SKIP END\n")
+        for k, what, text in (("lex-malformed", "the lexer on 100 000 comments with a malformed sequence each", many_bad),
+                              ("lex-unworthy", "the lexer on 100 000 lines: a character not allowed, one in a format text, a malformed comment", many_odd)):
+            cases.append((k, what, "pa68lex", [os.path.basename(text)], none, kib(os.path.basename(text))))   # (named in tmp, where it runs: the length of a path moves page faults)
+        refused = {"lex-malformed", "lex-unworthy"}   # (X219) the tool refuses the text: status 3
         count = os.path.join(tmp, "count")
         def once(tool, args, stdin):
             written = os.path.join(tmp, "written"); wanted = [written + x[1:] for x in args if x.startswith("@")]
@@ -229,15 +242,17 @@ def main():
             if a.table:
                 took = [once(tool, args, stdin) for _ in range(a.table)]
                 f = [t[1] for t in took]; h = [t[2] for t in took]
-                table.append((key, what, max(f) * 1.02 / given, (max(h) * 1.05 + 4096) / given, min(f), max(f), min(h), max(h), [t[0].returncode for t in took if t[0].returncode != 0 or t[3]]))
+                table.append((key, what, max(f) * 1.02 / given, (max(h) * 1.05 + 4096) / given, min(f), max(f), min(h), max(h), [t[0].returncode for t in took if t[0].returncode != (3 if key in refused else 0) or t[3]]))
                 continue
             r, faults, held, missing = once(tool, args, stdin)
             most_faults, most_held = BOUNDS.get(key, (0, 0))
             if a.show:
                 print("  %-64s %7d page faults (%8.2f a kibibyte of %4d; the bound %8.2f), %7d KB at the most (%8.2f; the bound %8.2f)"
                       % (what, faults, faults / given, given, most_faults, held, held / given, most_held))
-            if r.returncode != 0:
+            if r.returncode != (3 if key in refused else 0):
                 bad += 1; print("TOOLCOST FAIL %s: status %s\n%s" % (what, r.returncode, r.stderr[:300]))
+            elif key in refused and r.stderr.count(": error E-LEX-") != 200:
+                bad += 1; print("TOOLCOST FAIL %s: %d diagnostics said, where the lexer keeps the first 200 by their places" % (what, r.stderr.count(": error E-LEX-")))
             elif missing:
                 bad += 1; print("TOOLCOST FAIL %s: status 0 and the text is not written (%s)" % (what, os.path.basename(missing[0])))
             else:

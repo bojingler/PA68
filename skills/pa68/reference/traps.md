@@ -38,6 +38,28 @@ denotation stays on one line.
 BEGIN print (("it's", newline)) END
 ```
 
+## A malformed UTF-8 sequence, and U+FFFD
+
+A source is UTF-8. A malformed sequence is `E-LEX-100` wherever it stands, in a comment, a pragmat, a string, a format
+text and the prose of a Markdown source. The tools read it as the replacement character U+FFFD, so a U+FFFD written in
+a source is refused as well, in the comment and in the string here:
+
+```algol68 refused E-LEX-100
+BEGIN
+  # a stray � in a remark #
+  print (("not �", newline))
+END
+```
+
+A string writes the replacement character as the break `'(uFFFD)`:
+
+```algol68 program
+BEGIN STRING s = "a'(uFFFD)b"; print ((whole (ABS s[2], 0), newline)) END
+```
+```output
+65533
+```
+
 ## Strings have no escapes
 
 A backslash in a string denotation is a character like any other; a quote is written twice. A new line is `newline`

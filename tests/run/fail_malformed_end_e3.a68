@@ -1,0 +1,4 @@
+COMMENT fail_malformed_end_e3 - (X219, D122) a malformed sequence at the end of a text: a lead byte of two behind a comment, no line end.
+  E-LEX-100 at both stages (the reader of the bootstrap stage made nothing of a sequence cut short at the end,
+  and the program ran) COMMENT
+BEGIN print (("y", newline)) END # c #Ã

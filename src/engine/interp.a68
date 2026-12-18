@@ -374,6 +374,7 @@ DEF
     PROC file_close = (INT k) INT:
       BEGIN INT e = line_out (k); INT told = refused OF files[k];
             open OF files[k] := FALSE; refused OF files[k] := 0;
+            host_forget_read (k);   # (X219) a byte kept for the next read of a pipe is not the next file's #
             INT gone = fclose (k);
             IF told /= 0 THEN posix_errno := told; -1
             ELIF e /= 0 THEN posix_errno := e; -1
@@ -410,7 +411,7 @@ DEF
     PROC file_gets = (INT k, INT n) STRING:   # up to n characters; n <= 0: through the next newline #
       BEGIN lines_shown (k); all_done_out;
             IF unreadable (k) THEN posix_errno := 9; ""
-            ELSE INT before = errno; STRING s = fgets (k, n);
+            ELSE INT before = errno; STRING s = host_read_chars (k, n);   # (X219) decoded as a text is (SYSIO) #
                  IF errno /= before THEN posix_errno := errno ELIF UPB s < LWB s THEN (file_is_directory (k) | posix_errno := 21) FI;
                  s
             FI
@@ -418,9 +419,9 @@ DEF
     PROC file_getc = (INT k) CHAR:
       BEGIN lines_shown (k); all_done_out;
             IF unreadable (k) THEN posix_errno := 9; eof_char
-            ELSE INT before = errno; CHAR c = fgetc (k); BOOL ended = ABS c < 0 OR ABS c = 65535;   # the host's end: -1 at the first stage, 65535 beyond #
+            ELSE INT before = errno; INT code = host_read_code (k); BOOL ended = code < 0;   # (X219) decoded as a text is: -1 at the end at every stage #
                  IF errno /= before THEN posix_errno := errno ELIF ended THEN (file_is_directory (k) | posix_errno := 21) FI;
-                 (ended | eof_char | c)
+                 (ended | eof_char | REPR code)
             FI
       END;
 
@@ -3405,7 +3406,7 @@ DEF
       BEGIN
         INT k = file_of (a1);
         IF int_of (a1) = LENG 0 THEN flush_line; all_done_out FI;   # a prompt; (X151, X76) nothing finished is held while the program may wait #
-        STRING text = (int_of (a1) = LENG 0 | fgets (0, SHORTEN int_of (a2)) |: k = 0 | "" | file_gets (k, SHORTEN int_of (a2)));
+        STRING text = (int_of (a1) = LENG 0 | host_read_chars (0, SHORTEN int_of (a2)) |: k = 0 | "" | file_gets (k, SHORTEN int_of (a2)));
         r := new_cell (string_value (text, char_mode, 0), 0)
       END;
     PROC hole_file_handle = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:

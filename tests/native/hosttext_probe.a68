@@ -5,7 +5,9 @@ COMMENT hosttext_probe - the text of a file as the tools of the bootstrap stage 
   characters more than the system says the file has (a file may end before its size).  For every file named
   after it: its name, the size asked for, the number of characters and the lower bound of the text, two sums
   over the codes of all characters with their places, and, for a text of at most 4096 characters, the code of
-  every one, a line each; a file that cannot be opened is said so.  Several files in one run go through one program, so a block that was not given back, or was
+  every one, a line each; a file that cannot be opened is said so.  (X219) `zero` reads through text_of_descriptor with
+  the size 0 (to the end: a pipe given as /dev/stdin), `chars N` by chars_of_descriptor N characters a call, `lines` a
+  line a call, `codes` a character a call by code_of_descriptor: the codes of every call on a line of their own.  Several files in one run go through one program, so a block that was not given back, or was
   given back and used again, shows in the file behind it. COMMENT
 ACCESS HOSTTEXT
 BEGIN
@@ -16,13 +18,27 @@ BEGIN
     FI;
   CHAR line_end = REPR 10;
   STRING way = argv (2);
-  BOOL block = way = "block" OR way = "block+", more = way = "block+" OR way = "library+";
-  FOR k FROM 3 TO argc DO
+  BOOL block = way = "block" OR way = "block+", more = way = "block+" OR way = "library+", zero = way = "zero";
+  BOOL little = way = "chars" OR way = "lines" OR way = "codes";
+  INT count = (way = "chars" | (INT n := 0; STRING a = argv (3); FOR i FROM LWB a TO UPB a DO n := 10 * n + ABS a[i] - ABS "0" OD; n) | 0);
+  PROC codes_of = (STRING s) STRING:
+    BEGIN STRING line := ""; FOR i FROM LWB s TO UPB s DO line +:= " " + digits (LENG ABS s[i]) OD; line END;
+  FOR k FROM (way = "chars" | 4 | 3) TO argc DO
     STRING path = argv (k);
     INT fd = fopen (path, file_o_rdonly);
     IF fd < 0 THEN puts ("file " + path + line_end + "cannot be opened" + line_end)
+    ELIF little THEN
+         puts ("file " + path + line_end);
+         BOOL more := TRUE;
+         WHILE more DO
+           IF way = "codes" THEN INT c = code_of_descriptor (fd); IF c < 0 THEN more := FALSE ELSE puts ("call " + digits (LENG c) + line_end) FI
+           ELSE STRING got = (way = "chars" | chars_of_descriptor (fd, count) | line_of_descriptor (fd));
+                IF UPB got < LWB got THEN more := FALSE ELSE puts ("call" + codes_of (got) + line_end) FI
+           FI
+         OD;
+         VOID (fclose (fd))
     ELSE INT size = SHORTEN SHORTEN fsize (fd) + (more | 100 | 0);
-         STRING text = (size <= 0 | "" |: block | text_of_descriptor (fd, size) | fgets (fd, size));
+         STRING text = (zero | text_of_descriptor (fd, 0) |: size <= 0 | "" |: block | text_of_descriptor (fd, size) | fgets (fd, size));
          INT closed = fclose (fd);
          INT n = UPB text - LWB text + 1;
          LONG INT first := LONG 7, second := LONG 1;

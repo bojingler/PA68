@@ -1,0 +1,11 @@
+7:1 BEGIN |**begin**|
+7:11 tag |print| =print
+7:17 ( |(|
+7:18 ( |(|
+7:19 string |"ok"| =ok
+7:23 , |,|
+7:25 tag |newline| =newline
+7:32 ) |)|
+7:33 ) |)|
+7:35 END |**end**|
+9:1 eof

@@ -29,6 +29,21 @@ DEF
     a file that tells no size, read to its end. #
   PUB PROC text_of_descriptor = (INT fd, INT size) STRING: (size > 0 | fgets (fd, size) | text_to_end (fd));
 
+  # (X219) characters of the open file fd from where it stands (n of them, else through the next newline), the code of
+    the next one (-1 at the end), a line, a descriptor closed: the runtime decodes (the Unicode Standard's maximal
+    subparts) and keeps nothing for a descriptor #
+  PUB PROC chars_of_descriptor = (INT fd, INT n) STRING: fgets (fd, n);
+  PUB PROC code_of_descriptor = (INT fd) INT: BEGIN CHAR c = fgetc (fd); (ABS c < 0 OR ABS c = 65535 | -1 | ABS c) END;
+  PUB PROC descriptor_closed = (INT fd) VOID: SKIP;
+  PUB PROC line_of_descriptor = (INT fd) STRING:
+    BEGIN STRING line := ""; BOOL done := FALSE;
+          WHILE NOT done DO
+            CHAR c = fgetc (fd);
+            IF ABS c < 0 OR ABS c = 65535 THEN done := TRUE ELSE line +:= c; done := c = REPR 10 FI
+          OD;
+          line
+    END;
+
   # (X114) whether the open file fd is a directory (which has no text): the C library opens a copy of the descriptor
     as a directory, which it can only where the descriptor is one (a DIR * is held as an integer of 64 bits).  The
     copy is closed either way: copies left open would fill the table of descriptors, and then the question would go

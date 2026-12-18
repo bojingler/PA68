@@ -1,0 +1,35 @@
+COMMENT read_malformed - (X219, D122) a file whose bytes are no well-formed UTF-8 is read alike on every engine: a
+  malformed sequence is U+FFFD by the Unicode Standard's maximal subparts, and the byte that broke a sequence
+  begins the next; a sequence cut short at the end of the file is one U+FFFD.  The program writes the bytes
+  itself (C's open and write) into its scratch directory and reads the file back, a line at a time by the
+  transput, whole by the GNU layer's fgets and a character at a time by its fgetc, and a line of its standard
+  input, which has such bytes too.  The
+  bootstrap stage's reference interpreter read the file and the standard input through the
+  bootstrap compiler's library, which took bytes behind a malformed one into it and made nothing of the cut
+  sequence at the end.  The expected lines are Python's decoder's (errors="replace") COMMENT
+ACCESS CTEXTS
+BEGIN
+  PROC (REF BITS8, INT32, INT32) INT32 c_open = NEST C "open";   # int open (const char *, int, mode_t) #
+  PROC (INT32, [] BITS8) INT c_write = NEST C "write";            # ssize_t write (int, const void *, size_t) #
+  PROC (INT32) INT32 c_close = NEST C "close";
+  PROC byte = (INT n) BITS8: SHORTEN SHORTEN SHORTEN BIN n;
+  PROC show = (STRING s) VOID: (FOR i FROM LWB s TO UPB s DO print ((whole (ABS s[i], 0), " ")) OD; print (new_line));
+  STRING tmp = getenv ("TMPDIR"); STRING path = (tmp = "" | "/tmp" | tmp) + "/pa68-malformed.txt";
+  [] INT bytes = (97, 128, 98, 10, 99, 195, 65, 100, 10, 226, 130, 65, 101, 10, 240, 159, 152, 65, 102, 10, 237, 160, 128, 103, 10, 244, 144, 128, 128, 104, 10, 195, 169, 226, 130, 172, 10, 255, 254, 105, 10, 192, 175, 107, 10, 106, 240, 159);
+  [1 : UPB bytes] BITS8 data; FOR k TO UPB bytes DO data[k] := byte (bytes[k]) OD;
+  INT32 fd = c_open (c_string (path)[1], SHORT 577, SHORT 420);   # O_WRONLY, O_CREAT, O_TRUNC; 0644 #
+  print ((whole (c_write (fd, data), 0), " bytes written", new_line));
+  VOID (c_close (fd));
+  FILE f; VOID (open (f, path, stand_in_channel));
+  show (fgets (stdin, 0));   # (the standard input, read_malformed.in) #
+  TO 9 DO STRING s; get (f, (s, new_line)); show (s) OD;
+  STRING last; get (f, last); show (last);
+  close (f);
+  INT gd = fopen (path, file_o_rdonly);
+  show (fgets (gd, 1000));
+  VOID (fclose (gd));
+  INT gc = fopen (path, file_o_rdonly); STRING by_char := ""; BOOL more := TRUE;
+  WHILE more DO CHAR ch = fgetc (gc); IF ch = eof_char THEN more := FALSE ELSE by_char +:= ch FI OD;
+  show (by_char);
+  VOID (fclose (gc))
+END

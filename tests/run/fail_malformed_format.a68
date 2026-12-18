@@ -1,0 +1,9 @@
+COMMENT fail_malformed_format - (X219, D122) malformed sequences in a format text, behind a declaration, in a comment
+  that runs over them, before the program and as the last byte of the text: E-LEX-100 for each run, the
+  format's own diagnostics as for any character it does not allow COMMENT
+€BEGIN
+  FORMAT f = $ À¯ 3d l $;
+  INT x = 1; ÿþ
+þ
+  # run À¯À¯ÿ # print ((x, newline))
+ENDÿ

@@ -1,0 +1,10 @@
+print (("one", newline))
+# a comment À¯ alone #
+# and ï¿½ #
+print (("two", newline))
+# c À¯ #
+print (("ok2", newline))
+PR x À¯ PR
+print (("ok3", newline))
+# ï¿½ #
+print (("ok4", newline)) # À¯ #

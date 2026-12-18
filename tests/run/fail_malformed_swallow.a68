@@ -1,0 +1,8 @@
+COMMENT fail_malformed_swallow - (X219, D122) a malformed byte inside a string and one at the end of a comment's line:
+  the quote and the line end behind them stay what they are (the reader of the bootstrap stage took them into the
+  sequence and said other errors than stage 1, at other places) COMMENT
+BEGIN
+  STRING s = "ÿ";  # x ð
+  # INT y = 1 +;
+  print ((s, newline))
+END

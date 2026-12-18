@@ -1,0 +1,53 @@
+7:1 BEGIN |BEGIN|
+7:7 bad |`|
+7:9 SKIP |SKIP|
+7:13 ; |;|
+11:3 pragmat |PR a surrogate: ���        PR| =a surrogate: ���
+13:3 boldtag |STRING| =STRING
+13:10 tag |s| =s
+13:12 = |=| ==
+13:14 string |"beyond the last character: ����        "| =beyond the last character: ����        
+13:55 ; |;|
+14:3 boldtag |STRING| =STRING
+14:10 tag |c| =c
+14:12 = |=| ==
+14:14 string |"�        "| =�        
+14:25 ; |;|
+15:3 boldtag |FORMAT| =FORMAT
+15:10 tag |f| =f
+15:12 = |=| ==
+15:14 $open |$|
+15:15 $string |"a literal: �        "| =a literal: �        
+15:37 $close |$| ="a literal: �        "
+15:38 , |,|
+16:10 tag |g| =g
+16:12 = |=| ==
+16:14 $open |$|
+16:16 bad |�|
+16:25 $letter |d| =d
+16:27 $close |$| =d
+16:28 ; |;|
+17:3 INT |INT|
+17:7 tag |i| =i
+17:9 = |=| ==
+17:11 int |1| =1
+17:12 ; |;|
+17:14 bad |�|
+17:23 SKIP |SKIP|
+17:27 ; |;|
+18:3 bad |`|
+18:5 SKIP |SKIP|
+18:9 ; |;|
+19:3 boldtag |STRING| =STRING
+19:10 tag |r| =r
+19:12 = |=| ==
+19:14 string |"the character written: �, twice: ��"| =the character written: �, twice: ��
+19:51 ; |;|
+20:3 boldtag |STRING| =STRING
+20:10 tag |b| =b
+20:12 = |=| ==
+20:14 string |"the break: '(uFFFD)"| =the break: �
+20:35 ; |;|
+21:3 SKIP |SKIP|
+22:1 END |END|
+23:1 eof

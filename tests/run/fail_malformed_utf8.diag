@@ -1,0 +1,4 @@
+fail_malformed_utf8.a68:7:33: error E-LEX-100: a malformed UTF-8 sequence, or the replacement character U+FFFD that is read for one (spec/manifest.md 3.3, D122): a source is UTF-8, and a string writes the replacement character as '(uFFFD)
+fail_malformed_utf8.a68:8:37: error E-LEX-100: a malformed UTF-8 sequence, or the replacement character U+FFFD that is read for one (spec/manifest.md 3.3, D122): a source is UTF-8, and a string writes the replacement character as '(uFFFD)
+fail_malformed_utf8.a68:9:18: error E-LEX-100: a malformed UTF-8 sequence, or the replacement character U+FFFD that is read for one (spec/manifest.md 3.3, D122): a source is UTF-8, and a string writes the replacement character as '(uFFFD)
+fail_malformed_utf8.a68:10:24: error E-LEX-100: a malformed UTF-8 sequence, or the replacement character U+FFFD that is read for one (spec/manifest.md 3.3, D122): a source is UTF-8, and a string writes the replacement character as '(uFFFD)

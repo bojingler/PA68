@@ -89,20 +89,26 @@ Everything that ga68 compiles (the compiler, the neutralizer, the runtime core) 
   which costs one compilation 0.03 s and compilations side by side up to a third of their time, by how the
   file of the prelude happened to be written (`doc/validation.md`). The ga68 variant takes the bytes of the
   file in one block from a routine in C (`src/sysio/wholefile.c`: one `pread`, which leaves the position of
-  the descriptor where it is) and makes the text of them where every byte is a character of ASCII, for which
-  the library yields the bytes themselves; a text with any other byte, and a file that cannot be read so (a
-  directory), is read by the library as before, which keeps its decoding and its judgement of a text that is
-  not well formed. The object is linked into every program of the bootstrap stage by the line of the Makefile
+  the descriptor where it is) and decodes them there (X219): UTF-8 by the Unicode Standard's substitution of maximal
+  subparts, U+FFFD for each, as the runtime of PA/68 decodes for the tools of stage 1 (`tests/tools/reads-check.py`
+  holds it to Python's decoder). Until X219 a text with a byte beyond ASCII was read by the library, which makes
+  nothing of a sequence cut short at the end of a text and takes up to three bytes behind a malformed one into it
+  (a quote, the end of a comment, a newline): the lexer, which refuses U+FFFD wherever it stands (manifest 3.3,
+  D122), saw other texts at the two stages. Only a file that cannot be read (a directory), an error of the system
+  or no storage is left to the library. The object is linked into every program of the bootstrap stage by the line of the Makefile
   that gives them `ownstack.o`. The PA/68 variant is `fgets`: the runtime of PA/68 reads in blocks (five reads
   for the prelude). The standard input is read a byte a call on the bootstrap stage still, a session's lines
   and a program's own input under the reference interpreter, and has to be: what is not taken stays for
-  whoever reads the descriptor next.
+  whoever reads the descriptor next. Since X219 that reading is the C routine's too (`chars_of_descriptor`,
+  `code_of_descriptor`, through `SYSIO`), decoded so: the byte that broke a sequence is the next character's, put
+  back by a file that moves back and kept by a pipe for the descriptor's next read (forgotten at a close). The
+  reference interpreter reads a program's files so as well.
   A file that tells no size, or the size 0, is read to its end (X114): a pipe of the shell given by its name
   (`cat prog.a68 | pa68run /dev/stdin`, a process substitution), a named pipe, a file of `/proc`. The ga68
   variant reads the block as far as there are bytes where the file can be read at a place (a file of `/proc`,
-  an empty file: the block doubles from 64 KiB), and where it cannot (a pipe) the library reads from where
-  the descriptor stands, in pieces until a piece is empty, a byte a system call as it reads; the PA/68 variant
-  reads in pieces until a piece is empty. A directory has no text: `read_text_file` of `SYSIO` refuses it
+  an empty file: the block doubles from 64 KiB), and where it cannot (a pipe) from where the descriptor stands,
+  in C as well since X219 (the library read it, a byte a system call); the PA/68 variant reads in pieces until a
+  piece is empty. A directory has no text: `read_text_file` of `SYSIO` refuses it
   (`cannot read DIR: Is a directory`, the status the tool has for a file it cannot open), and `file_readable`
   says no to it, so that the finder of modules passes over a directory of a module's file name as it did
   before (its text was empty and defined nothing). Whether a descriptor is a directory is the one question
