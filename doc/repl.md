@@ -76,6 +76,13 @@ declaration for the inputs that follow (WP X6, `plan/x6_design.md`).
   input does not elaborate them again.
 - An input is a declaration or a unit: a `POSTLUDE` in one is refused (`E-MOD-22`; it would be the postlude of the
   module the session makes of the input).
+- `posix_exit (n)` (the GNU prelude's, `--gnu`) is the exit of the process, whose status it chooses
+  (`spec/observability.md` O-3.4): it ends the session where it is called, with the status n, on both engines, as it
+  ends a program (X222). What was written is written out, no input is read behind it, and no module is revoked (a
+  program's `posix_exit` elaborates no postlude either); so where a given prelude calls it before the first prompt, an
+  input, a module found for one, a routine a C function calls back (the function does not run on), or a postlude at
+  the session's end. The status is n modulo 256 on every engine. A `GOTO stop` and a `GOTO fin` end only their input
+  (D70), as above.
 - The modules given with `--prelude` are elaborated before the first prompt, on both engines; where their elaboration
   does not complete (a failure, a stop or a fin) the session does not begin (status 2). The end of the standard
   input is the session's normal end: it revokes the modules the session elaborated, as a particular program's end

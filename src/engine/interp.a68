@@ -383,6 +383,16 @@ DEF
       END;
     PROC write_open_lines = VOID:   # what was written is in its file when a run ends, also where the descriptor is still open #
       FOR k FROM 3 TO nfiles DO IF open OF files[k] THEN keep_refusal (k, line_out (k)); keep_refusal (k, flush_file (k)) FI OD;
+    COMMENT (X222) what the end of a run writes out, with the status the run ends with: the standard output's line and the
+      lines of the descriptors still open; (X121) where the system refused the standard output, a run that would end with 0
+      ends with 1, as the runtime ends one.  At the run's end, and where posix_exit ends the process inside the run COMMENT
+    PROC run_ends = (INT st) INT:
+      BEGIN flush_line; write_open_lines;
+            IF out_refused /= 0 AND st = 0 THEN
+              write_stderr ("pa68: error F-transput: the standard output cannot be written: " + error_text (out_refused) + newline_char); 1
+            ELSE st
+            FI
+      END;
     PROC file_size = (INT k) LONG INT:
       BEGIN lines_shown (k); LONG INT n = SHORTEN fsize (k); (n < LONG 0 | posix_errno := errno); n END;
     PROC file_seek = (INT k, LONG INT off, INT whence) LONG INT:   # (the host's own values of whence are GNU Algol 68's at the first stage) #
@@ -3308,8 +3318,13 @@ DEF
       BEGIN IF NOT bool_of (a1) THEN fail (task, "assertion", node, "assertion failed"); set := FALSE ELSE r := EMPTY FI END;
     PROC hole_stop = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN state OF task := ts_done; depth OF task := 0; finished := TRUE; set := FALSE END;
+    COMMENT (X222) posix_exit ends the process where it is called, as the compiled engines' helper does (pa_h_posix_exit):
+      what was written is written out (run_ends), and nothing behind the call runs: not the program, not a C function
+      whose callback called it (the review of X222, F2), not the rest of a session.  The status is n modulo 256, taken
+      before anything shortens n (the system keeps the low eight bits; the review's F5: SHORTEN of a LONG INT saturates at
+      the stage-0 interpreter's 32 bits) COMMENT
     PROC hole_posix_exit = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
-      BEGIN status := SHORTEN int_of (a1); state OF task := ts_done; depth OF task := 0; finished := TRUE; set := FALSE END;
+      terminate (run_ends (SHORTEN (int_of (a1) MOD LENG 256)));
     PROC hole_stdin = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN r := LENG 0 END;
     PROC hole_stdout = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
@@ -3984,11 +3999,7 @@ DEF
       ELIF state OF main_task = ts_jumped THEN err ("?: error F-implementation: a jump left the program in task main" + newline_char); status := 70
       FI
     FI;
-    flush_line; write_open_lines;
-    IF out_refused /= 0 AND status = 0 THEN   # (X121) as the runtime ends a run whose output the system refused #
-      write_stderr ("pa68: error F-transput: the standard output cannot be written: " + error_text (out_refused) + newline_char); status := 1
-    FI;
-    status
+    run_ends (status)   # (X121, X222) #
   END;
   SKIP
 FED

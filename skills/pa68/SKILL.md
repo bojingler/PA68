@@ -105,7 +105,8 @@ printf 'INT x := 3\nPROC f = (INT n) INT: n * x\nf (5)\n' | "$PA68"/pa68i --prom
 In a session an input is kept where it runs to its end. One that fails, or that `GOTO stop` or `GOTO fin` ends, is
 dropped: what it stored into earlier declarations keeps working, nothing sees what it declares, and the checks it
 switched end with it. `PR check LIST PR` holds from its input on, and an operation keeps the checks of the input
-whose text it is; a `POSTLUDE` in an input is refused (`E-MOD-22`). `doc/repl.md` has the rest.
+whose text it is; a `POSTLUDE` in an input is refused (`E-MOD-22`); `posix_exit (n)` (with `--gnu`) ends the whole
+session with status n (modulo 256), as it ends a program. `doc/repl.md` has the rest.
 
 The status a tool or a program ends with: 0 done; 1 the program failed (a line `error F-...` on the standard error);
 2 the command line (an unknown switch, a file that cannot be opened); 3 the text is refused (lines `error E-...`);

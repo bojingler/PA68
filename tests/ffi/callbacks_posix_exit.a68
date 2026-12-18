@@ -1,0 +1,10 @@
+COMMENT (X222) posix_exit inside a routine a C function calls back ends the process there, with what was written written
+  out: the C function does not run on (ffitest_fold3 would call the routine once more and then write its sum on the
+  standard output itself), on every engine (the review of X222, F2: the reference interpreter let the function run on,
+  its later calls of the routine yielded 0 unrun and its own line came out) COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC (INT, PROC (INT) INT) INT fold3 = NEST C "ffitest_fold3";
+  INT s = fold3 (3, (INT k) INT: BEGIN print (("call ", whole (k, 0), newline)); IF k = 2 THEN posix_exit (8) FI; k END);
+  print (("not here ", whole (s, 0), newline))
+END

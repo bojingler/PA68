@@ -7,6 +7,17 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-18
 
+- **X222a**: `posix_exit (n)` in a session ends the session with status n on both session engines, as it ends a
+  program (`spec/observability.md` O-3.4: the status it chooses is the process's); the interpreting session took it
+  for the end of the input, kept the input as dropped, said nothing and went on. Nothing is revoked behind it, as
+  behind a program's; so where a given prelude, a module found for an input or a postlude at the end calls it. The
+  reference interpreter ends the process where `posix_exit` is called, as the compiled engines do: inside a routine a C
+  function calls back the function no longer runs on (on `pa68run` and `pa68i FILE` too), and the status is n modulo
+  256 on every engine (the stage-0 interpreter gave 255 for 4294967298). `tests/repl/posix_exit*.in`,
+  `tests/ffi/sessions/callbacks_posix_exit.in` on both engines, with the status a transcript's session must end with
+  (`FILE.status`, which `repl-check.py` now reads), `tests/ffi/callbacks_posix_exit.a68` and
+  `tests/run/posix_exit_wide.a68` on every engine.
+
 - **X223**: the nightly's `diff-check.py` (`check-diff-engines`, `check-opt-corpus`) takes `--no-gnu` out of a test's
   flags as `run-check.py` does: X215's two run tests in PA/68's own dialect (`fail_callback_durable`,
   `fail_callback_operator`) were handed the pseudo-flag, every engine refused it alike, and the nightly of 2026-12-14/15

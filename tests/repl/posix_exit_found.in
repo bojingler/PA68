@@ -1,0 +1,3 @@
+INT y := 2
+ACCESS EXITFOUND (print (("the clause ", whole (found_exit + y, 0), newline)))
+print (("never", newline))

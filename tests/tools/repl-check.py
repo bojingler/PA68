@@ -2,7 +2,7 @@
 """Transcripts of the interactive engine: for every TESTDIR/*.in, feed it to TOOL on standard input and compare the
 merged output (standard output and diagnostics, in order) with FILE.out.  Every transcript runs with a directory of its
 own as TMPDIR, removed afterwards (a transcript's scratch file meets no other run's).  FILE.flags holds a transcript's
-own options (--no-gnu among them takes --gnu off: a transcript in PA/68's own dialect, NEST PA68), FILE.env its own environment (NAME=value a line: a number of workers, a mode of the collector).  With --jobs N the transcripts run
+own options (--no-gnu among them takes --gnu off: a transcript in PA/68's own dialect, NEST PA68), FILE.env its own environment (NAME=value a line: a number of workers, a mode of the collector), FILE.status the status the session must end with (X222: posix_exit ends it with the status it gives, n modulo 256; without the file any status below 128 is taken).  With --jobs N the transcripts run
 N at a time (a session compiles everything again for every input: a transcript of twenty inputs takes ten seconds
 and, at the first stage, up to 18 GiB); the verdicts come in the order of the file names whatever the order
 in which the transcripts end.
@@ -33,7 +33,10 @@ def main():
         except subprocess.TimeoutExpired: return [f"FAIL {os.path.basename(src)}: no end after 600 s"], True
         finally: shutil.rmtree(tmp, ignore_errors=True)
         out = p.stdout
-        if p.returncode < 0 or p.returncode >= 128:
+        want = int(open(base + ".status").read().split()[0]) if os.path.exists(base + ".status") else None
+        if want is not None and p.returncode != want and not a.update:
+            return [f"FAIL {os.path.basename(src)}: the session ended with status {p.returncode}, not {want}"], True
+        if (p.returncode < 0 or p.returncode >= 128) and p.returncode != want:
             return [f"FAIL {os.path.basename(src)}: the tool crashed (status {p.returncode})"], True
         if a.update:
             open(base + ".native.out" if "--native" in given and os.path.exists(base + ".native.out") else base + ".out", "w").write(out); return ["updated " + os.path.basename(src)], False

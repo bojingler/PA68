@@ -1,0 +1,4 @@
+PR link "pa68ffitest" PR SKIP
+PROC (INT, PROC (INT) INT) INT fold3 = NEST C "ffitest_fold3"
+print ((whole (fold3 (3, (INT k) INT: BEGIN print (("call ", whole (k, 0), newline)); IF k = 2 THEN posix_exit (9) FI; k END), 0), newline))
+print (("not here", newline))

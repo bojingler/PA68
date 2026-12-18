@@ -1,0 +1,8 @@
+COMMENT (X222) the status posix_exit ends a program with is n modulo 256 on every engine, worked out before anything
+  shortens n (the review of X222, F5: the stage-0 reference interpreter ended with 255 for 4294967298, the other engines
+  with 2); what was written is written out, a line not ended too COMMENT
+BEGIN
+  print (("before", newline, "a line not ended"));
+  posix_exit (4294967298);
+  print (("not here", newline))
+END

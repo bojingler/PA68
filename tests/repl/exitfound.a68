@@ -1,0 +1,9 @@
+COMMENT exitfound - a module found for an input of a session that calls posix_exit while it is elaborated
+  (tests/repl/posix_exit_found.in): the session ends there with the status it gives, on both engines (X222) COMMENT
+MODULE EXITFOUND =
+DEF
+  PUB INT found_exit = 3;
+  print (("exitfound elaborated", newline));
+  posix_exit (found_exit);
+  print (("exitfound goes on", newline))
+FED

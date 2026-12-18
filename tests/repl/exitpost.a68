@@ -1,0 +1,12 @@
+COMMENT exitpost - a module given to a session whose postlude calls posix_exit at the session's end
+  (tests/repl/posix_exit_end.in): the session ends there with the status it gives, the postludes behind it are not
+  elaborated, on both engines (X222) COMMENT
+MODULE EXITPOST =
+DEF
+  PUB INT post_value = 6;
+  print (("exitpost elaborated", newline))
+POSTLUDE
+  print (("exitpost postlude", newline));
+  posix_exit (post_value);
+  print (("exitpost goes on", newline))
+FED

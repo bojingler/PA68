@@ -1,0 +1,1 @@
+--prelude tests/repl/postgiven.a68 --prelude tests/repl/exitpost.a68

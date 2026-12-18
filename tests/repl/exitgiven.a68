@@ -1,0 +1,9 @@
+COMMENT exitgiven - a module given to a session that calls posix_exit while it is elaborated (tests/repl/posix_exit_given.in):
+  the session ends there, before its first prompt, with the status it gives, on both engines (X222) COMMENT
+MODULE EXITGIVEN =
+DEF
+  PUB INT given_exit = 6;
+  print (("exitgiven elaborated", newline));
+  posix_exit (0);
+  print (("exitgiven goes on", newline))
+FED

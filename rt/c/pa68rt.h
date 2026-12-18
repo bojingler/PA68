@@ -915,7 +915,7 @@ static void pa_h_callback_settle(pa_proc p) { pa_x_cb_settle(p); }
 static pa_int pa_h_event_storage(pa_proc p) { return pa_x_event_witness(p, 1); }
 static pa_bool pa_h_event_alive(pa_proc p, pa_int base, pa_int storage) { return pa_x_event_lives(p, base, storage); }
 static pa_bool pa_h_same_routine(pa_proc p, pa_proc q) { return p.fn == q.fn && p.env == q.env; }   /* (the review of X213) the same text over the same frame */
-static void pa_h_posix_exit(pa_int code) { pa68_sys_exit((int32_t)pa_x_end_output((int)code)); }
+static void pa_h_posix_exit(pa_int code) { pa68_sys_exit((int32_t)pa_x_end_output((int)(code & 255))); }   /* (X222) n modulo 256 */
 extern void pa_x_before_stop(void);   /* (F6b-2, rt/c/pa68par.c) no function that may wait is left writing into frames that go */
 static void pa_stop(void) { pa_x_before_stop(); pa_longjmp(pa_stop_jb, 1); }   /* (X210: the unchecked jump) */
 /* the unit registry (X6b, rt/c/pa68native.c): the tables of every loaded object; positions through pa_x_pos (pa_pos_hook) */

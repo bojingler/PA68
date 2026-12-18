@@ -1,0 +1,3 @@
+INT x := 3
+x +:= 1; print (("before the exit ", whole (x, 0), newline)); posix_exit (5); print (("after the exit", newline))
+print (("never", newline))
