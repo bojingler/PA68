@@ -1,0 +1,16 @@
+COMMENT fail_firm_unions_hidden - (X219) an operator of an outer range is hidden where a range between declares one of the
+  same symbol whose operands are firmly related to its own (RR 7.2.1.a with 7.1.1.k, l): UNION (INT, CHAR) outside and
+  UNION (INT, BOOL) inside share INT; REF INT of UNION (REF INT, CHAR) outside is dereferenced to the INT inside, and
+  for FLIP the other way round.  The outer operators stayed visible, and the formulas inside meant them; the Report has no operation for them there
+  (E-MODE-127, which names the hidden one).  operators_unions.a68 has an inner operator that hides nothing COMMENT
+BEGIN
+  OP ? = (UNION (INT, CHAR) u) INT: 2;
+  OP ! = (UNION (REF INT, CHAR) u) INT: 2;
+  OP FLIP = (INT u) INT: 2;
+  BEGIN
+    OP ? = (UNION (INT, BOOL) u) INT: 1;
+    OP ! = (INT u) INT: 1;
+    OP FLIP = (UNION (REF INT, CHAR) u) INT: 1;
+    print ((whole (? "c", 0), whole (! "d", 0), whole (FLIP 5, 0), newline))
+  END
+END

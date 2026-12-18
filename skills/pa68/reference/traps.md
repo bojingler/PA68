@@ -273,7 +273,7 @@ done
 
 An operator has one operand or two, and a symbol that begins with `<`, `>`, `/`, `=` or `*` is dyadic (`E-ID-6`). Two
 declarations of one operator in one range must not take operands that are firmly related (a value and its name, a
-mode and a union it unites into): `E-ID-7`. A priority is one digit from 1 to 9 (`E-SYN-40`). An operator declared
+mode and a union it unites into, two unions with a constituent in common): `E-ID-7`. A priority is one digit from 1 to 9 (`E-SYN-40`). An operator declared
 in an inner range hides every outer one of its symbol with firmly related operands. In one range a bold word is a
 mode, a module or an operator, one of them.
 
@@ -281,6 +281,14 @@ mode, a module or an operator, one of them.
 BEGIN
   OP NEG = (INT a) INT: - a;
   OP NEG = (REF INT a) INT: - a;
+  SKIP
+END
+```
+
+```algol68 refused E-ID-7
+BEGIN
+  OP KIND = (UNION (INT, BOOL) u) INT: 1;
+  OP KIND = (UNION (INT, CHAR) u) INT: 2;
   SKIP
 END
 ```

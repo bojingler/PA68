@@ -1,0 +1,1 @@
+fail_firm_unions_modules.a68:8:16: error E-MOD-3: operator ? is revealed by two modules of one revelation for operands that are firmly related

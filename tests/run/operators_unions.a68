@@ -1,0 +1,19 @@
+COMMENT operators_unions - (X219) operators of one symbol in one range on unions where no constituent of one union is
+  firm the other are independent (RR 7.1.1.k, l) and taken: a formula means the one operation whose operand fits (an
+  INT is not firmly widened to REAL).  A dyadic pair is independent where one pair of its operands is (the first
+  operands here), whatever the second operands share.  An operator of an inner range that is independent of the outer
+  ones hides neither (RR 7.2.1.a) COMMENT
+BEGIN
+  OP % = (UNION (INT, BOOL) u) INT: 1;
+  OP % = (UNION (REAL, CHAR) u) INT: 2;
+  PRIO BOTH = 5;
+  OP BOTH = (INT a, UNION (INT, BOOL) b) INT: 3;
+  OP BOTH = (REAL a, UNION (INT, CHAR) b) INT: 4;
+  INT n := 7;
+  print ((whole (% 1, 0), " ", whole (% 1.5, 0), " ", whole (% TRUE, 0), " ", whole (% "c", 0), " ", whole (% n, 0), newline));
+  print ((whole (1 BOTH TRUE, 0), " ", whole (1.5 BOTH 2, 0), " ", whole (1.5 BOTH "x", 0), " ", whole (n BOTH n, 0), newline));
+  BEGIN
+    OP % = (UNION (BITS, STRUCT (INT k)) u) INT: 6;
+    print ((whole (% 1, 0), " ", whole (% "c", 0), " ", whole (% 2r101, 0), newline))
+  END
+END

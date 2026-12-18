@@ -1,0 +1,9 @@
+COMMENT fail_firm_unions_modules - (X219) two modules of one revelation that reveal operators of one symbol on firmly related
+  operands (RR 7.1.1.k, l: UNION (INT, BOOL) and UNION (INT, CHAR) share INT) are E-MOD-3, as two declarations of one
+  range are E-ID-7 (Lindsey and Boom 4.1.1: the revelation is one range).  The program was taken and the formula meant
+  the operator of the first module COMMENT
+BEGIN
+  MODULE Left = DEF PUB OP ? = (UNION (INT, BOOL) u) INT: 1; SKIP FED,
+         Right = DEF PUB OP ? = (UNION (INT, CHAR) u) INT: 2; SKIP FED;
+  ACCESS Left, Right (print ((whole (? TRUE, 0), newline)))
+END

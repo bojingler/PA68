@@ -56,7 +56,7 @@ and the whole check (`make check`) runs it on every change.
 | deflexing of a formal declarer inside a routine mode or a union (RR 4.6.1.b) | otherwise | kept as written: `PROC (STRING) INT` and `PROC ([] CHAR) INT` are two modes, a routine of the one is no value of the other (`E-MODE-110`); `UNION ([] STRING, INT)` and `UNION ([] [] CHAR, INT)` likewise. Algol 68 Genie agrees. ROADMAP |
 | a mode declaration with an actual declarer (RR 4.2.1.b) | otherwise | a formal one is taken as well (`MODE Bag = STRUCT ([] INT items)`): every variable of the mode then holds an empty row in that field, which takes no other (`F-bounds` at the first assignation). ROADMAP |
 | a union of one mode, an incestuous union (RR 4.6.1.s, 4.7.1.f) | yes | `E-MODE-103`, `E-MODE-138` |
-| two operators of one range whose operands are unions that are firmly related (RR 7.1.1.k, l) | not built | `OP F = (UNION (INT, BOOL) a) INT` beside `OP F = (UNION (INT, CHAR) a) INT` is taken; Algol 68 Genie takes it too. ROADMAP |
+| two operators of one range whose operands are unions that are firmly related (RR 7.1.1.k, l) | yes | `OP F = (UNION (INT, BOOL) a) INT` beside `OP F = (UNION (INT, CHAR) a) INT` is `E-ID-7` (`tests/run/fail_firm_unions.a68`; Algol 68 Genie takes them), and such an operator of an inner range hides the outer one (`fail_firm_unions_hidden.a68`) |
 | transient names of the parts of a flexible row (RR 2.1.3.6.c; Foundation §2.2) | yes | kept, such a name is `E-MODE-145` |
 | a flexible name takes rows of other bounds; a name that is not flexible does not | yes | `F-bounds` for the second |
 

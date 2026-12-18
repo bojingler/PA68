@@ -95,8 +95,8 @@ what it still needs (the items are under their areas below):
 - No soundness defect of the deterministic extensions known, confirmed by an independent review of the front end's
   rules: the reviews are done (2026-12-11 and 2026-12-12; X204, X209 and X211 repaired their findings). What the
   promise still needs:
-  - accepted, to be refused: a formal declarer in a mode declaration; two operators of one range on firmly related
-    unions; a voided `FILE` value in a body; a malformed UTF-8 sequence in a comment; `E-MOD-6` in a module's prelude;
+  - accepted, to be refused: a formal declarer in a mode declaration; a voided `FILE` value in a body; a malformed
+    UTF-8 sequence in a comment; `E-MOD-6` in a module's prelude;
   - meanings that change when corrected: `AWAIT` of a future never assigned; a formal declarer in a routine mode or a
     union kept as written; an event routine
     or a kept format that jumps back into an ended clause of labels; a complex division by zero without the real
@@ -120,7 +120,7 @@ construct costs in `doc/`.
 - [Beta 1] `AWAIT` of a future that was never assigned yields 0 (an empty row) on every engine, where a call of a
   routine never assigned is `F-undefined-value`: a slice of the runtime and the reference engine.
 - [Beta 1] A mode declaration with a formal declarer (`MODE Bag = STRUCT ([] INT items)`; RR 4.2.1.b wants an actual
-  one) is taken, and so are two operators of one range on `UNION (INT, BOOL)` and `UNION (INT, CHAR)` (RR 7.1.1.k, l).
+  one) is taken.
 - [Beta 1] A formal declarer inside a routine mode or a union is kept as written, where RR 4.6.1.b deflexes it: `PROC
   (STRING) INT` and `PROC ([] CHAR) INT` are two modes (`spec/manifest.md` 12, the row on deflexing).
 - [Beta 1] A malformed UTF-8 sequence is refused only outside strings and comments (`E-LEX-100`), where manifest 3.3
@@ -175,6 +175,8 @@ construct costs in `doc/`.
 - [Beta 2] The library's hints for undeclared names: none for operators, modules in Markdown form, a directory without
   an index, a module found as an interface; the generators of module programs do not make some shapes yet
   (`doc/validation.md`, "Generated programs with modules").
+- [later] `E-MOD-3` is said twice for one clash where a head reveals two clashing modules and an access clause then
+  reveals that module; identifiers do the same.
 
 ### Transput
 

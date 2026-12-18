@@ -115,13 +115,27 @@ DEF
             OD;
             found
       END;
+    COMMENT (X219) firmly related (RR 7.1.1.k, l): one of the modes, or one constituent of it where it is a union, is firm
+      the other.  A union whose constituents are not all among the other's may still share one with it, or have one
+      that is firmly coerced to it (UNION (INT, BOOL) and UNION (INT, CHAR): INT unites to both) COMMENT
+    PROC firmly_related = (INT a, INT b) BOOL:
+      IF firm_to (a, b) OR firm_to (b, a) THEN TRUE
+      ELSE PROC by_constituent = (INT u, INT v) BOOL:
+             BEGIN INT cu = canonical (t, u); BOOL found := FALSE;
+                   IF kind OF (modes OF t)[cu] = mk_union THEN
+                     FOR i TO arity (t, cu) WHILE NOT found DO found := firm_to (child (t, cu, i), v) OD
+                   FI;
+                   found
+             END;
+           by_constituent (a, b) OR by_constituent (b, a)
+      FI;
     PROC operators_related = (INT p, INT r) BOOL:
       IF p < 1 OR r < 1 THEN FALSE
       ELSE INT cp = canonical (t, p), cr = canonical (t, r);
            IF kind OF (modes OF t)[cp] /= mk_proc OR kind OF (modes OF t)[cr] /= mk_proc THEN FALSE
            ELIF arity (t, cp) /= arity (t, cr) THEN FALSE
            ELSE BOOL all := TRUE;
-                FOR i TO arity (t, cp) - 1 WHILE all DO INT a = child (t, cp, i), b = child (t, cr, i); all := (firm_to (a, b) | TRUE | firm_to (b, a)) OD;
+                FOR i TO arity (t, cp) - 1 WHILE all DO all := firmly_related (child (t, cp, i), child (t, cr, i)) OD;
                 all
            FI
       FI;

@@ -146,7 +146,7 @@ broken text may draw codes of several passes; those behind the first are often c
 | `E-ID-4` | a label that is not declared, the target of a `GOTO` | identification | `tests/run/fail_goto_undeclared.a68` |
 | `E-ID-5` | an operator declared with no operand or with more than two | identification | `tests/run/fail_operator_form.a68` |
 | `E-ID-6` | an operator declared with one operand whose symbol is dyadic only: it begins with `<`, `>`, `/`, `=` or `*` (RR 9.4.2.1) | identification | `tests/run/fail_operator_form.a68` |
-| `E-ID-7` | two operators of one symbol in one range whose operands are firmly related: a formula could mean either (RR 7.1.1) | identification | `tests/run/fail_operators_related.a68` |
+| `E-ID-7` | two operators of one symbol in one range whose operands are firmly related: a formula could mean either (RR 7.1.1; a union is related by any one of its constituents, 7.1.1.k, l: `UNION (INT, BOOL)` and `UNION (INT, CHAR)`, X219) | identification | `tests/run/fail_operators_related.a68` |
 
 ## Modes and coercions (`E-MODE`)
 

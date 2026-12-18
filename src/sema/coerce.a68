@@ -831,7 +831,18 @@ DEF
       same symbol whose operand modes are firmly related to its own (each can be firmly coerced to the other's, in
       one direction or the other).  With `OP ? = (INT i) INT` outside and `OP ? = (REF INT i) INT` inside, `? 4` has
       no operator inside.  The candidates come innermost first COMMENT
-    PROC firmly_related = (INT a, INT b) BOOL: coercible (a, b, firm) OR coercible (b, a, firm);
+    COMMENT (X219) firmly related is RR 7.1.1.k, l: one of the modes, or one constituent of it where it is a union, can be
+      firmly coerced to the other (UNION (INT, BOOL) and UNION (INT, CHAR): INT unites to both), as identification asks
+      it for E-ID-7 COMMENT
+    PROC firmly_related = (INT a, INT b) BOOL:
+      BEGIN PROC by_constituent = (INT u, INT v) BOOL:
+              IF NOT is_union (u) THEN FALSE
+              ELSE INT cu = canonical (t, u); BOOL found := FALSE;
+                   FOR i TO arity (t, cu) WHILE NOT found DO found := coercible (child (t, cu, i), v, firm) OD;
+                   found
+              FI;
+            coercible (a, b, firm) OR coercible (b, a, firm) OR by_constituent (a, b) OR by_constituent (b, a)
+      END;
     PROC operators_related = (INT p, INT q, INT nops) BOOL:
       (firmly_related (proc_param (p, 1), proc_param (q, 1)) | (nops = 2 | firmly_related (proc_param (p, 2), proc_param (q, 2)) | TRUE) | FALSE);
     BOOL hidden_applies := FALSE;   # (for the message: the last identification passed a hidden operator that would have applied) #

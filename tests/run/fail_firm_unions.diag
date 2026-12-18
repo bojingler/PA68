@@ -1,0 +1,4 @@
+fail_firm_unions.a68:9:6: error E-ID-7: operator ? is declared twice in the same range for operands that are firmly related: a formula could mean either
+fail_firm_unions.a68:11:6: error E-ID-7: operator ! is declared twice in the same range for operands that are firmly related: a formula could mean either
+fail_firm_unions.a68:13:6: error E-ID-7: operator MIX is declared twice in the same range for operands that are firmly related: a formula could mean either
+fail_firm_unions.a68:15:6: error E-ID-7: operator FLIP is declared twice in the same range for operands that are firmly related: a formula could mean either

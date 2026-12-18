@@ -1,0 +1,19 @@
+COMMENT fail_firm_unions - (X219) two operators of one symbol in one range are not independent where their operands are
+  firmly related (RR 7.1.1.k, l): one mode, or one constituent of it where it is a union, is firm the other.  UNION (INT,
+  BOOL) and UNION (INT, CHAR) share INT, which unites to both; REF INT of UNION (REF INT, BOOL) is dereferenced and
+  united to UNION (INT, CHAR); of the dyadic pair the first operands are related (a name and its value) and the second
+  share REAL; FLIP is the pair of ! declared the other way round.  Each pair was taken, and a formula meant the operation the search met first.  The operators of the last
+  two lines are independent: no constituent of one union is firm the other (operators_unions.a68 runs such a pair) COMMENT
+BEGIN
+  OP ? = (UNION (INT, BOOL) u) INT: 1;
+  OP ? = (UNION (INT, CHAR) u) INT: 2;
+  OP ! = (UNION (REF INT, BOOL) u) INT: 1;
+  OP ! = (UNION (INT, CHAR) u) INT: 2;
+  OP MIX = (INT a, UNION (REAL, BOOL) b) INT: 1;
+  OP MIX = (REF INT a, UNION (REAL, CHAR) b) INT: 2;
+  OP FLIP = (UNION (INT, CHAR) u) INT: 1;
+  OP FLIP = (UNION (REF INT, BOOL) u) INT: 2;
+  OP % = (UNION (INT, BOOL) u) INT: 1;
+  OP % = (UNION (REAL, CHAR) u) INT: 2;
+  print ((whole (% 1, 0), whole (% "c", 0), newline))
+END

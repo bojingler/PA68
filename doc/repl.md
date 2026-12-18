@@ -31,6 +31,9 @@ declaration for the inputs that follow (WP X6, `plan/x6_design.md`).
   access clause or a closed clause is shown by what its enclosed clause yields (`ACCESS M (whole (UPB LOC R, 0))`;
   a routine by its mode, `ACCESS M (twice)` and `(sp)` as `: PROC (INT) INT`; X184); an assignation there is shown
   as one standing alone is, not at all (`(x := 6)`).
+- Every input is a range of its own inside the earlier ones', so an operator that an input declares hides a firmly
+  related one of an earlier input (RR 7.2.1.a), also through a constituent of a union (X219): after `OP ? = (UNION
+  (INT, BOOL) u) INT` in one input and `OP ? = (UNION (INT, CHAR) u) INT` in a later one, `? TRUE` is `E-MODE-127`.
 - An input is read as PA/68 text in upper stropping, as the session compiles it, whatever the dialect switches say
   (`--gnu`: `MRow` is one bold word and `PRow` no pragmat in an input); they apply to the program unit, a FILE.
 - The checks (`--check=LIST`, `PR check LIST PR`; `doc/options.md`) hold from the input that sets them on, and an

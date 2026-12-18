@@ -13,6 +13,12 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   A generator before an identity definition (`LOC INT x = 3`, `HEAP PROC f = INT: 1`, also `VEC`) is
   `E-SYN-60`: an identity declaration has a formal declarer and no generator (RR 4.4.1.a, c); the word went nowhere and
   the declaration was an identity's.
+  Two operators of one symbol in one range on unions related by a constituent (`UNION (INT, BOOL)` and `UNION
+  (INT, CHAR)`: `INT` unites to both; RR 7.1.1.k, l) are `E-ID-7`, and an operator of an outer range is hidden where a
+  range between declares such a one (RR 7.2.1.a; a formula that meant it is `E-MODE-127`): the identification and the
+  coercer asked only whether one operand mode as a whole was firmly coerced to the other. GNU Algol 68's compile test
+  `balancing-1.a68` (two operators on unions that share `VOID`, to which `VOID` unites) is refused by that rule.
+  In a session an operator of a later input hides a related one of an earlier input (`doc/repl.md`).
 
 - **X220e** `2b5d747`: a pragmat between the symbols of a module construct or a priority declaration changes nothing (RR 9.1.1.f,
   9.2). The link's and the skeleton's scans of the tokens took a pragmat for the end of what they read: a pragmat
