@@ -5,9 +5,16 @@ sentences, those of the days before a line, older work a line for a work package
 the message of its commit (`git show <hash>`; a subject begins with the slice's name, so `git log --grep='^X34:'`
 finds one), and what stays true is in `doc/` and `spec/`. What comes next is in `ROADMAP.md`.
 
+## 2026-12-18
+
+- **X223**: the nightly's `diff-check.py` (`check-diff-engines`, `check-opt-corpus`) takes `--no-gnu` out of a test's
+  flags as `run-check.py` does: X215's two run tests in PA/68's own dialect (`fail_callback_durable`,
+  `fail_callback_operator`) were handed the pseudo-flag, every engine refused it alike, and the nightly of 2026-12-14/15
+  failed those two steps.
+
 ## 2026-12-14
 
-- **X218**: the generated programs of mod-gen's second kind (`tests/tools/modpub.py`) no longer expect `E-MOD-3` of a
+- **X218** `2cd6b2c`: the generated programs of mod-gen's second kind (`tests/tools/modpub.py`) no longer expect `E-MOD-3` of a
   text that is legal. Seed 3071, program 30 (the repository's validation of d67c2612) added `PUB MODULE Zqh` to a
   module Kappa that one revelation reveals with Delta, which publicizes a module Zqh; but where Kappa's publications
   are revealed further out the new module takes the call of Zqh between, the revelation's call of Kappa then names the
@@ -112,37 +119,9 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-13
 
-- **X210** `c8b2746`: the stacks a program needs (D117 and its two addenda). `PR main stack SIZE PR` (the user task) and `PR task
-  stack SIZE PR` (a worker's and a constituent's), SIZE from 64K to 1T (`E-SYN-58` otherwise), say what the code of a
-  packet needs at least; every unit may say so, a module compiled apart in its interface, and each stack is the largest
-  any unit asks for (`W-stack` where the program asks for less than a module). `PA68_MAIN_STACK` and `PA68_TASK_STACK`
-  override them when the program starts (status 2 for a value that is no size). The user task runs on a stack of its
-  own in the main thread where a main stack is asked for, whatever the shell's limit; the reference interpreter raises
-  its depth of calls to a call per 48 bytes of it and never lowers it; a session's stacks are fixed when it starts.
-  `--vec` and `--vec-memory` no longer keep a program that accesses modules compiled apart from being linked
-  (`E-MOD-2`: their records stood before the lines of the objects the wrappers read).
-
-- **X206** `605d47f`: the pool's walks over a chain of task records: the cancellation test, `needed_by`, the wake-up of a
-  sleeper for a task queued and the looks of a worker running futures in place answer without a walk as long as the
-  recursion is deep (`rt/c/pa68tasks.h`: depths and jump pointers, notes on every task passed and an older note
-  that still holds by a log of the passes that marked, the parent of a walk's end noted too, the passes since a note
-  looked at only where fewer than the depth, a poll's answer kept for the count, the announced sleepers asked beyond
-  sixteen steps, a worker's futures in place as a list of their own pruned by depth, asked at its nearest awaiter where
-  chained and given up from the lowest in one pass). Who runs what,
-  who is woken, what is cancelled and when do not change. A failure coming up a recursion 20 000 deep through
-  parallel clauses, loops, awaited futures or both took up to minutes at four workers; the review's endless recursion
-  at sixteen workers 10.7 s where it ran out of two minutes; with a second failure coming up beside it, under 450
-  steps a level where the first form took up to 11 000. The task record keeps its size; the pool's report counts the
-  steps, `check-workers` bounds them (`tests/walks`), `tests/native/tasks_test.c` holds the answers against the walks
-  they replace, and `tests/native/pool_test.c` the place of every task and a sleeper woken forty levels up.
-- **V7c** `a618382`: the bodies of `DPAR FOR` loops run on OpenCL devices by their OpenCL C text. With `--vec` the native emitter
-  writes the text of every eligible body beside its entry (`OPENCLC`, `pa68ir --vec-texts`): the body routine as a
-  device function and a kernel of eight parameters, every subscript tested against its bounds, the host's values or the
-  flag. The OpenCL backend builds a text at the first launch of its entry the model chose, the creator parked, and
-  launches it over the rows packed into one buffer with the record rewritten (the places asserted first); the sim runs
-  texts compiled as C (`sim.bodies = openclc`, `strict`), the driver double too. The layer reads a captured row of
-  several dimensions as the runtime lays it out (V7b's working set read it a dimension at a time). The X177d scheduler
-  test asks what the rule of pieces promises (host faults 0 or 1).
+- **X210** `c8b2746`: the stacks a program asks for (D117 and its two addenda)
+- **X206** `605d47f`: the pool's walks over a chain of task records
+- **V7c** `a618382`: DPAR FOR bodies by their OpenCL C text, on OpenCL and the sim
 
 ## 2026-12-12
 

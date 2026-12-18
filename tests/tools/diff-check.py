@@ -83,6 +83,7 @@ def main():
         if path.startswith(a.prereq) and "fstropping=upper" not in head: flags.append("--supper")
         if path.startswith(a.prereq): flags += corpus_flags(path)
         if os.path.exists(stem + ".flags"): flags += open(stem + ".flags").read().split()
+        if "--no-gnu" in flags: flags = [f for f in flags if f not in ("--gnu", "--no-gnu")]   # (X223) as run-check.py: a program in PA/68's own dialect #
         flags += variant
         results = [run(e, flags, path) for e in a.engines]
         rc0, out0, err0 = results[0]; lines = []
