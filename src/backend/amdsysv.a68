@@ -1949,14 +1949,9 @@ DEF
            FOR k TO pages DO line ("        subq $4096, %rsp"); line ("        orq $0, (%rsp)") OD;
            line (("        subq $", w (bytes - 4096 * pages), ", %rsp")); line ("        orq $0, (%rsp)")
       FI;
-    PROC real_literal = (STRING sym) STRING:   { the C spelling of a real denotation }
-      BEGIN STRING r := ""; BOOL point := FALSE;
-            FOR i FROM LWB sym TO UPB sym DO
-              CHAR c = sym[i];
-              IF c = " " THEN SKIP ELIF c = "E" OR c = "e" OR c = "\\" THEN r +:= "e" ELIF c = "." THEN point := TRUE; r +:= (r = "" | "0." | ".") ELSE r +:= c FI
-            OD;
-            (point OR char_in_string ("e", LOC INT, r) | r | r + ".0")
-      END;
+    { (X221) the bit pattern of an x87 constant from its text: the assembler's conversion of .tfloat digits takes a tie to the
+      neighbour towards zero (LONG 18446744073709551615.5 was 2^64 - 1); fldt reads the ten bytes of the sixteen .octa writes }
+    PROC x87_pattern = (STRING sym) STRING: real_pattern_of_text (sym, 64, -16382, 15, TRUE);
 
     { ---- the short real formats: xmm0 rounded to FP8 E4M3 (size -2) or FP4 E2M1 (size -3) by pa_round_fmt (x, sig, emin, max, node) ---- }
     PROC eff_of = (INT m) INT: (m < 1 | 0 | BEGIN INT s0 = size OF modes[cm (m)]; (s0 = 100 | 0 | s0) END);
@@ -2232,7 +2227,7 @@ DEF
                 FI
               ELIF k = mk_real THEN
                 STRING l = const_label; ro ((l, ":"));
-                IF size = 16 THEN ro (("        .tfloat ", real_literal (symbols[a]))); line (("        fldt ", l, "(%rip)")); line (("        fstpt ", val (i)))
+                IF size = 16 THEN ro (("        .octa ", x87_pattern (symbols[a]))); line (("        fldt ", l, "(%rip)")); line (("        fstpt ", val (i)))
                 ELIF size = 4 THEN ro (("        .long ", real_bits_text (real_of_text_fmt (symbols[a], 24, -126), 24, -126, 8))); line (("        movl ", l, "(%rip), %eax")); line (("        movl %eax, ", val (i)))
                 ELIF eff_of (m) = -2 OR eff_of (m) = -3 THEN ro (("        .quad ", real_bits_text (real_of_text_fmt (symbols[a], 53, -1022), 53, -1022, 11))); sse (("        movsd ", l, "(%rip), %xmm0")); round_fmt_xmm0 (eff_of (m), node OF in); sse (("        movsd %xmm0, ", val (i)))
                 ELSE ro (("        .quad ", real_bits_text (real_of_text_fmt (symbols[a], 53, -1022), 53, -1022, 11))); line (("        movq ", l, "(%rip), %rax")); line (("        movq %rax, ", val (i)))   { the correctly rounded binary64 pattern, not the assembler's conversion (doc/floating.md) }

@@ -85,12 +85,18 @@ exponent): its digits are an integer, which is the value where the exponent is n
 divided by a power of five otherwise, one binary place at a time, as many places as the format has and
 three more, with what is left over as the last word; ties to even, subnormals with fewer bits, the
 host's LONG REAL for the `LONG` sizes. A text whose exponent alone puts it beyond every value, or below
-half the smallest one, is answered before its number is made. Both conversions work on rows of limbs
+half the smallest one, is answered before its number is made. A denotation whose correctly rounded value is
+no finite value of its size is refused (`E-MODE-139`), by the same places and rounding (`real_text_beyond`,
+X221): `1.79769313486231580793728971405303415079935e308` is refused, FP8's `464` is 448. Both conversions work on rows of limbs
 that are their local storage (`limbs_times` and the routines beside it in `BIGNUM`): no number is made
 anew at a step. What they cost is in `doc/transput.md`, "What a conversion costs". The reference engine
 converts every real denotation this way; the C backend hands the decimal text to the C compiler, which
-rounds correctly; the native backend emits the bit pattern it computes itself (`real_bits_text`), since
-the assembler's conversion of a decimal text is not always correctly rounded. Infinities and NaNs print
+rounds correctly; the native backend emits the bit pattern it computes itself, since the assembler's
+conversion of a decimal text is not always correctly rounded: it takes a tie of the x87 format to the neighbour
+towards zero (`LONG 18446744073709551615.5` was 2^64 - 1 natively until X221) and refuses a text of some thousand
+digits. A binary64 or binary32 pattern goes through the host's `LONG REAL` (`real_bits_text`), the x87 format's is
+worked out in integers from the places (`real_pattern_of_text`), because the first stage's host has binary64 for
+its `LONG REAL`. Infinities and NaNs print
 as the Report's stars, and binary transput writes and reads their IEEE images. The stage-0 reference
 engine, hosted in binary64, still converts `LONG` denotations in binary64 (manifest §12).
 

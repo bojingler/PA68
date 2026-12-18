@@ -7,7 +7,7 @@ COMMENT COERCE - mode analysis: the a priori mode of every unit, the coercions i
   Every result is a row indexed by node; coercion steps are recorded explicitly. COMMENT
 
 MODULE COERCE =
-ACCESS LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT
+ACCESS LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, NUMTEXT
 DEF
 
   # strengths (RR 6.1) #
@@ -990,28 +990,18 @@ DEF
               FI
             FI
       END;
+    # (X221, the review's F3) a real denotation by the reader's own rounding (NUMTEXT, real_text_beyond): refused where its
+      correctly rounded value is no finite value of its size.  The sizes: FP4 E2M1 (2 places, the largest 6 = 1.1b * 2^2),
+      FP8 E4M3 (4 places, the largest 448 = 1.110b * 2^8: its significand of four ones there is its NaN), binary32,
+      binary64, the x87 format of LONG and LONG LONG REAL (64 places, the leading one written).  The first 40 digits
+      against the tie, as before, let a text at or above the tie compile #
     PROC check_real_den = (INT n, INT m) VOID:
-      BEGIN STRING s = den_text (n); INT epos := 0, ppos := 0;
-            FOR q FROM LWB s TO UPB s DO IF s[q] = "e" AND epos = 0 THEN epos := q ELIF s[q] = "." AND epos = 0 THEN ppos := q FI OD;
-            INT mant_end = (epos = 0 | UPB s | epos - 1);
-            INT behind = (ppos = 0 | 0 | mant_end - ppos);   # the digits behind the point #
-            INT exp := 0; BOOL negative := FALSE;
-            IF epos > 0 THEN
-              FOR q FROM epos + 1 TO UPB s DO
-                IF s[q] = "-" THEN negative := TRUE ELIF is_digit (s[q]) AND exp < 100000 THEN exp := exp * 10 + (ABS s[q] - ABS "0") FI
-              OD
-            FI;
-            STRING d = significant (s, LWB s, mant_end);
-            INT before = UPB d + (negative | -exp | exp) - behind;   # the digits before the point of the number written out #
-            INT size = aux OF nodes[n];
-            STRING bound = (size <= -3 | "7" |: size = -2 | "464" |: size = -1 | "340282356779733661637539395458142568448"
-                            |: size = 0 | "1797693134862315807937289714053034150799" | "1189731495357231765053511589829488667966");
-            INT bound_before = (size <= -3 | 1 |: size = -2 | 3 |: size = -1 | 39 |: size = 0 | 309 | 4933);
-            INT c = digits_compare (d, bound, UPB bound);
-            IF UPB d > 0 THEN
-              IF (before /= bound_before | before > bound_before |: c /= 0 | c > 0 | size < 0) THEN
-                error (n, "E-MODE-139", "the denotation is too large for " + sp (m) + ": it rounds beyond the largest real of that size")
-              FI
+      BEGIN STRING s = den_text (n); INT size = aux OF nodes[n];
+            BOOL beyond = (size <= -3 | real_text_beyond (s, 2, 2, 0) |: size = -2 | real_text_beyond (s, 4, 8, 1)
+                           |: size = -1 | real_text_beyond (s, 24, 127, 0) |: size = 0 | real_text_beyond (s, 53, 1023, 0)
+                           | real_text_beyond (s, 64, 16383, 0));
+            IF beyond THEN
+              error (n, "E-MODE-139", "the denotation is too large for " + sp (m) + ": it rounds beyond the largest real of that size")
             FI
       END;
     PROC den_mode = (INT n, INT base_kind) INT:

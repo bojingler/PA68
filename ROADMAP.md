@@ -100,8 +100,8 @@ what it still needs (the items are under their areas below):
     union kept as written; an event routine
     or a kept format that jumps back into an ended clause of labels; a complex division by zero without the real
     check;
-  - engines that disagree: a `LONG REAL` denotation at a tie natively; `SHORT REAL` `0.0 ** -1` through
-    C; the place a real sum of `PARALLEL` that leaves the reals fails at, through C.
+  - engines that disagree: `SHORT REAL` `0.0 ** -1` through C; the place a real sum of `PARALLEL` that leaves the
+    reals fails at, through C.
 
   Legal programs that are refused (`E-MODE-3` for a routine text in parentheses, calls of row elements in bodies, the
   routine bounds in bodies) may be accepted after Beta 1: lifting a refusal keeps the promise.
@@ -186,9 +186,6 @@ construct costs in `doc/`.
 
 ### Native emitter and optimiser
 
-- [Beta 1] A `LONG REAL` denotation is written into the native text as its digits (`.tfloat`), which the assembler
-  converts at a tie of the x87 format not to the even neighbour: `LONG 18446744073709551615.5` is 2^64 - 1 natively,
-  2^64 through C and on the stage-1 interpreter.
 - [later] Deferred optimisations: escape analysis, chunking under the floating-point policy, atomic elision, code moved
   out of loops (D80's test of a mark is taken at every turn: `doc/native.md`, "What a jump in a prelude costs").
 - [later] What the code PA/68 writes costs, as the shipped interpreter shows it (`doc/native.md`, X179): prologues, a

@@ -1,0 +1,12 @@
+COMMENT long_den_tie - LONG REAL denotations above the largest value of the x87 format and below the tie above it are the
+  largest value (X221, the review's F3: E-MODE-139 decides by the reader's own rounding): the tie's first 40 digits, and its
+  first 48 with the last one lowered.  Not run by the first stage's reference interpreter, whose LONG REAL is binary64 COMMENT
+BEGIN
+  PROC (REF LONG BITS, REF LONG REAL, INT) VOID out_l = NEST C "memcpy";
+  PROC lhex = (LONG BITS b, INT n) STRING:
+    BEGIN STRING s := ""; FOR k FROM n - 1 BY -1 TO 0 DO s +:= "0123456789abcdef"[SHORTEN ABS ((b SHR (4 * k)) AND LONG 16rf) + 1] OD; s END;
+  PROC lb = (LONG REAL x) STRING: BEGIN LONG BITS r := LONG 16r0; LONG REAL y := x; out_l (r, y, 10); lhex (r, 20) END;
+  print (("40 digits ", lb (LONG 1.1897314953572317650535115898294886679662e4932), new_line));
+  print (("48 digits ", lb (LONG 1.18973149535723176505351158982948866796625400468e4932), new_line));
+  print (("the largest ", lb (long_max_real), new_line))
+END

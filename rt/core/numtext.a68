@@ -58,17 +58,12 @@ DEF
           OD;
           v
     END;
-  COMMENT the correctly rounded value of a real denotation in the format of p significand bits (the implicit bit counted)
-    and smallest normal exponent emin (the value 2^emin); beyond the host's largest value: an infinity.
-    The digits are an integer d and the value is d * 10^e10.  For e10 >= 0 that is an integer, whose leading bits are
-    the significand.  Otherwise it is d / 5^j / 2^j with j = -e10: d and 5^j are brought to one length and divided
-    place by place, each place a comparison, a subtraction and a doubling in place (BIGNUM); what is left over says
-    whether the quotient is exact.  Two rows of limbs are local storage.
-    A text whose value certainly lies beyond every value of the host, or below half the smallest value of the format,
-    is answered before its number is made: the exponent of 1e999999999 costs nothing COMMENT
-  PUB PURE PROC real_of_text_fmt = (STRING s, INT p, INT emin) LONG REAL:
-    BEGIN # the exponent, the digits behind the point, the digits from the first that is not zero, the end of the digits #
-          INT scale := 0, exp := 0, nd := 0, last := UPB s; BOOL in_fraction := FALSE, in_exp := FALSE, exp_neg := FALSE;
+  COMMENT the digits of a real denotation: how many there are from the first that is not zero (nd) and where they end (last,
+    before the exponent); yields e10, the value being d * 10^e10 for the integer d of the digits.  A sign before the
+    digits is passed over COMMENT
+  PURE PROC text_digits = (STRING s, REF INT nd, REF INT last) INT:
+    BEGIN INT scale := 0, exp := 0; BOOL in_fraction := FALSE, in_exp := FALSE, exp_neg := FALSE;
+          nd := 0; last := UPB s;
           FOR q FROM LWB s TO UPB s DO
             CHAR c = s[q];
             IF in_exp THEN (c = "-" | exp_neg := TRUE |: c >= "0" AND c <= "9" | (exp < 100000000 | exp := exp * 10 + (ABS c - ABS "0")))
@@ -79,54 +74,136 @@ DEF
               IF in_fraction THEN scale +:= 1 FI
             FI
           OD;
-          INT e10 = (exp_neg | -exp | exp) - scale;   # the value is d * 10^e10, from 10^(nd + e10 - 1) up to 10^(nd + e10) #
+          (exp_neg | -exp | exp) - scale
+    END;
+  COMMENT the binary places of the value d * 10^e10 of a denotation s (nd digits from the first that is not zero, up to
+    last; nd > 0) from its leading one, p + 3 of them, into bit[1 : p + 3]; the value lies in [2^e2, 2^(e2 + 1)); yields
+    whether more follows (sticky).  For e10 >= 0 the value is an integer, whose leading bits are the places.  Otherwise it
+    is d / 5^j / 2^j with j = -e10: d and 5^j are brought to one length and divided place by place, each place a
+    comparison, a subtraction and a doubling in place (BIGNUM); what is left over says whether the quotient is exact.
+    Two rows of limbs are local storage COMMENT
+  PURE PROC text_places = (STRING s, INT last, INT nd, INT e10, INT p, REF [] INT bit, REF INT e2) BOOL:
+    BEGIN INT j = (e10 < 0 | -e10 | 0);
+          # d has no more than 10/3 bits a digit, 5^j no more than 7/3 a factor; both come to one length, and a bit more #
+          INT dbits = (nd + (e10 > 0 | e10 | 0)) * 10 OVER 3 + 2, fbits = j * 7 OVER 3 + 2;
+          [1 : (dbits > fbits | dbits | fbits) OVER big_bits_per_limb + 3] INT a, b; INT na := 0, nb := 1;
+          INT four := 0, tens := 1;   # the digits, four at a time #
+          FOR q FROM LWB s TO last DO
+            CHAR c = s[q];
+            IF c >= "0" AND c <= "9" THEN
+              four := four * 10 + (ABS c - ABS "0"); tens *:= 10;
+              IF tens = 10000 THEN limbs_scale (a, na, tens, four); four := 0; tens := 1 FI
+            FI
+          OD;
+          IF tens > 1 THEN limbs_scale (a, na, tens, four) FI;
+          TO (e10 > 0 | e10 OVER 4 | 0) DO limbs_scale (a, na, 10000, 0) OD;
+          TO (e10 > 0 | e10 MOD 4 | 0) DO limbs_scale (a, na, 10, 0) OD;
+          b[1] := 1;
+          TO j OVER 6 DO limbs_scale (b, nb, 15625, 0) OD;
+          TO j MOD 6 DO limbs_scale (b, nb, 5, 0) OD;
+          # the binary places from the leading one, p + 3 of them: the value lies in [2^e2, 2^(e2 + 1)); sticky: more follows #
+          BOOL sticky;
+          IF j = 0 THEN
+            INT nbits = limbs_bits (a, na); e2 := nbits - 1;
+            FOR i TO p + 3 DO bit[i] := (limbs_bit (a, na, nbits - i) | 1 | 0) OD;
+            sticky := limbs_any_below (a, na, nbits - (p + 3))
+          ELSE
+            INT t = limbs_bits (b, nb) - limbs_bits (a, na);
+            IF t >= 0 THEN na := limbs_shift_left (a, na, t) ELSE nb := limbs_shift_left (b, nb, -t) FI;
+            # now a / b lies between a half and two: its places from that of 1; the leading one is the first or the second #
+            [0 : p + 3] INT place;
+            FOR i FROM 0 TO p + 3 DO
+              IF limbs_compare (a, na, b, nb) >= 0 THEN na := limbs_minus (a, na, b, nb); place[i] := 1 ELSE place[i] := 0 FI;
+              limbs_scale (a, na, 2, 0)
+            OD;
+            INT lead = 1 - place[0];
+            e2 := -(t + j + lead);
+            FOR i TO p + 3 DO bit[i] := place[lead + i - 1] OD;
+            sticky := na > 0 OR (lead = 0 | place[p + 3] = 1 | FALSE)
+          FI;
+          sticky
+    END;
+  # whether the places of bit are rounded up where kept of them are kept (fewer than the format has below its normal
+    values, none or less below its smallest value): ties to even #
+  PURE PROC rounds_up = (REF [] INT bit, INT kept, INT p, BOOL sticky) BOOL:
+    BEGIN BOOL half = (kept >= 0 | bit[kept + 1] = 1 | FALSE), odd = (kept >= 1 | bit[kept] = 1 | FALSE);
+          BOOL lower := sticky; FOR i FROM (kept >= 0 | kept + 2 | 1) TO p + 3 DO IF bit[i] = 1 THEN lower := TRUE FI OD;
+          half AND (lower OR odd)
+    END;
+  COMMENT the correctly rounded value of a real denotation in the format of p significand bits (the implicit bit counted)
+    and smallest normal exponent emin (the value 2^emin); beyond the host's largest value: an infinity; through the
+    host's LONG REAL (real_pattern_of_text, below, has the bits of a format without it).
+    A text whose value certainly lies beyond every value of the host, or below half the smallest value of the format,
+    is answered before its number is made: the exponent of 1e999999999 costs nothing COMMENT
+  PUB PURE PROC real_of_text_fmt = (STRING s, INT p, INT emin) LONG REAL:
+    BEGIN INT nd := 0, last := 0; INT e10 = text_digits (s, nd, last);   # the value is d * 10^e10, from 10^(nd + e10 - 1) up to 10^(nd + e10) #
           IF nd = 0 THEN LONG 0.0
           ELIF nd + e10 - 1 > (2 - host_real_emin) OVER 3 THEN real_infinity   # at least 2^(3 * (nd + e10 - 1)) #
           ELIF nd + e10 < (emin - p) OVER 3 THEN LONG 0.0                      # below 2^(3 * (nd + e10)) #
-          ELSE INT j = (e10 < 0 | -e10 | 0);
-               # d has no more than 10/3 bits a digit, 5^j no more than 7/3 a factor; both come to one length, and a bit more #
-               INT dbits = (nd + (e10 > 0 | e10 | 0)) * 10 OVER 3 + 2, fbits = j * 7 OVER 3 + 2;
-               [1 : (dbits > fbits | dbits | fbits) OVER big_bits_per_limb + 3] INT a, b; INT na := 0, nb := 1;
-               INT four := 0, tens := 1;   # the digits, four at a time #
-               FOR q FROM LWB s TO last DO
-                 CHAR c = s[q];
-                 IF c >= "0" AND c <= "9" THEN
-                   four := four * 10 + (ABS c - ABS "0"); tens *:= 10;
-                   IF tens = 10000 THEN limbs_scale (a, na, tens, four); four := 0; tens := 1 FI
-                 FI
-               OD;
-               IF tens > 1 THEN limbs_scale (a, na, tens, four) FI;
-               TO (e10 > 0 | e10 OVER 4 | 0) DO limbs_scale (a, na, 10000, 0) OD;
-               TO (e10 > 0 | e10 MOD 4 | 0) DO limbs_scale (a, na, 10, 0) OD;
-               b[1] := 1;
-               TO j OVER 6 DO limbs_scale (b, nb, 15625, 0) OD;
-               TO j MOD 6 DO limbs_scale (b, nb, 5, 0) OD;
-               # the binary places from the leading one, p + 3 of them: the value lies in [2^e2, 2^(e2 + 1)); sticky: more follows #
-               [1 : p + 3] INT bit; INT e2; BOOL sticky;
-               IF j = 0 THEN
-                 INT nbits = limbs_bits (a, na); e2 := nbits - 1;
-                 FOR i TO p + 3 DO bit[i] := (limbs_bit (a, na, nbits - i) | 1 | 0) OD;
-                 sticky := limbs_any_below (a, na, nbits - (p + 3))
-               ELSE
-                 INT t = limbs_bits (b, nb) - limbs_bits (a, na);
-                 IF t >= 0 THEN na := limbs_shift_left (a, na, t) ELSE nb := limbs_shift_left (b, nb, -t) FI;
-                 # now a / b lies between a half and two: its places from that of 1; the leading one is the first or the second #
-                 [0 : p + 3] INT place;
-                 FOR i FROM 0 TO p + 3 DO
-                   IF limbs_compare (a, na, b, nb) >= 0 THEN na := limbs_minus (a, na, b, nb); place[i] := 1 ELSE place[i] := 0 FI;
-                   limbs_scale (a, na, 2, 0)
-                 OD;
-                 INT lead = 1 - place[0];
-                 e2 := -(t + j + lead);
-                 FOR i TO p + 3 DO bit[i] := place[lead + i - 1] OD;
-                 sticky := na > 0 OR (lead = 0 | place[p + 3] = 1 | FALSE)
-               FI;
+          ELSE [1 : p + 3] INT bit; INT e2 := 0; BOOL sticky = text_places (s, last, nd, e10, p, bit, e2);
                INT kept = p - (e2 < emin | emin - e2 | 0);   # a subnormal keeps fewer places; none or less: below the smallest value #
                LONG REAL m := LONG 0.0; FOR i TO kept DO m := m * LONG 2.0 + (bit[i] = 1 | LONG 1.0 | LONG 0.0) OD;
-               BOOL half = (kept >= 0 | bit[kept + 1] = 1 | FALSE), odd = (kept >= 1 | bit[kept] = 1 | FALSE);
-               BOOL lower := sticky; FOR i FROM (kept >= 0 | kept + 2 | 1) TO p + 3 DO IF bit[i] = 1 THEN lower := TRUE FI OD;
-               IF half AND (lower OR odd) THEN m := m + LONG 1.0 FI;   # ties to even #
+               IF rounds_up (bit, kept, p, sticky) THEN m := m + LONG 1.0 FI;
                scale2 (m, e2 + 1 - kept)
+          FI
+    END;
+  COMMENT (X221) the bit pattern of the correctly rounded value of a real denotation s in a binary format of p significand
+    bits (the leading one counted), smallest normal exponent emin and ebits exponent bits (the largest exponent is the
+    bias, 2^(ebits - 1) - 1), the leading one written (explicit: the x87 format) or implied, as the decimal digits of the
+    pattern.  The places and their rounding are real_of_text_fmt's, and the value is never a LONG REAL of the host: the
+    native backend writes the constants of the x87 format so at the first stage too, whose host has binary64 for LONG
+    REAL (the assembler's own conversion of .tfloat digits takes a tie to the neighbour towards zero, not to the even
+    one, and refuses a text of some thousand digits: X221).  A value beyond the format's largest is an infinity: no
+    denotation of a program has one (the coercion pass refuses it by real_text_beyond, below, which rounds as this
+    routine does: E-MODE-139), the routine answers it all the same
+    COMMENT
+  PUB PURE PROC real_pattern_of_text = (STRING s, INT p, INT emin, INT ebits, BOOL explicit) STRING:
+    BEGIN INT nd := 0, last := 0; INT e10 = text_digits (s, nd, last);
+          INT fbits = (explicit | p | p - 1);   # the significand's field #
+          INT bias = BEGIN INT b := 1; TO ebits - 1 DO b := b * 2 OD; b - 1 END;
+          Big one = big_of_long (LENG 1);
+          PROC field = (INT e, Big significand) Big: big_add (big_shift_left (big_of_long (LENG e), fbits), significand);
+          Big infinity = field (2 * bias + 1, (explicit | big_shift_left (one, p - 1) | big_zero));
+          Big pattern =
+            IF nd = 0 THEN big_zero
+            ELIF nd + e10 - 1 > (2 - emin) OVER 3 THEN infinity   # at least 2^(3 * (nd + e10 - 1)), beyond 2^(bias + 1) #
+            ELIF nd + e10 < (emin - p) OVER 3 THEN big_zero      # below half the smallest value #
+            ELSE [1 : p + 3] INT bit; INT e2 := 0; BOOL sticky = text_places (s, last, nd, e10, p, bit, e2);
+                 INT kept = p - (e2 < emin | emin - e2 | 0);
+                 Big m := big_zero; FOR i TO kept DO m := big_add_small (big_mul_small (m, 2), bit[i]) OD;
+                 IF rounds_up (bit, kept, p, sticky) THEN m := big_add_small (m, 1) FI;
+                 INT q = e2 + 1 - kept;   # the value is m * 2^q #
+                 IF big_is_zero (m) THEN big_zero
+                 ELSE INT nb = big_bits (m); INT e = q + nb - 1;   # the exponent of the leading one #
+                      IF e > bias THEN infinity
+                      ELIF e >= emin THEN
+                        # p places: nb is p + 1 only where the rounding carried into a power of two #
+                        Big sig = (nb <= p | big_shift_left (m, p - nb) | big_shift_right (m, nb - p));
+                        field (e + bias, (explicit | sig | big_sub (sig, big_shift_left (one, p - 1))))
+                      ELSE field (0, m)   # a subnormal: m * 2^(emin - (p - 1)), q being that exponent #
+                      FI
+                 FI
+            FI;
+          big_digits (pattern)
+    END;
+  COMMENT (X221, the review's F3) whether the correctly rounded value of a real denotation s in a format of p significand bits
+    (the leading one counted) lies beyond the format's largest finite value, whose exponent is emax and whose significand
+    falls short of p ones by spare: 0 where every significand of the exponent emax is a number (the IEEE formats, the x87
+    format, FP4 E2M1), 1 for FP8 E4M3 (its significand of p ones there is its NaN).  The places and their rounding are
+    real_pattern_of_text's (ties to even: FP8's 464 is 448).  The coercion pass refuses such a denotation (E-MODE-139), at
+    every size, so that no engine meets one.  A value below 1 lies below every format's largest, a value of at least
+    10^(nd + e10 - 1) beyond 2^(emax + 1) where 3 * (nd + e10 - 1) > emax + 1: neither needs the places COMMENT
+  PUB PURE PROC real_text_beyond = (STRING s, INT p, INT emax, INT spare) BOOL:
+    BEGIN INT nd := 0, last := 0; INT e10 = text_digits (s, nd, last);
+          IF nd = 0 OR nd + e10 <= 0 THEN FALSE
+          ELIF nd + e10 - 1 > (emax + 1) OVER 3 THEN TRUE
+          ELSE [1 : p + 3] INT bit; INT e2 := 0; BOOL sticky = text_places (s, last, nd, e10, p, bit, e2);
+               IF e2 /= emax THEN e2 > emax
+               ELSE Big one = big_of_long (LENG 1);
+                    Big m := big_zero; FOR i TO p DO m := big_add_small (big_mul_small (m, 2), bit[i]) OD;
+                    IF rounds_up (bit, p, p, sticky) THEN m := big_add_small (m, 1) FI;   # 2^p where the rounding carried #
+                    big_compare (m, big_sub (big_sub (big_shift_left (one, p), one), big_of_long (LENG spare))) > 0
+               FI
           FI
     END;
   PUB PURE PROC real_of_text = (STRING s) LONG REAL: real_of_text_fmt (s, host_real_bits, host_real_emin);

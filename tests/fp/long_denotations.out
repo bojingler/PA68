@@ -1,0 +1,70 @@
+t64up 403f8000000000000000
+t64down 403efffffffffffffffe
+one+half ulp 3fff8000000000000000
+one+3 half ulps 3fff8000000000000002
+tie 1 1 403f8000000000000002
+tie 1 2 403f8000000000000002
+tie 1 fffd 403ffffffffffffffffe
+tie 40 1 40668000000000000002
+tie 40 2 40668000000000000002
+tie 40 fffd 4066fffffffffffffffe
+tie -1 1 403d8000000000000002
+tie -1 2 403d8000000000000002
+tie -1 fffd 403dfffffffffffffffe
+tie -30 1 40208000000000000002
+tie -30 2 40208000000000000002
+tie -30 fffd 4020fffffffffffffffe
+tie -64 1 3ffe8000000000000002
+tie -64 2 3ffe8000000000000002
+tie -64 fffd 3ffefffffffffffffffe
+tie -100 1 3fda8000000000000002
+tie -100 2 3fda8000000000000002
+tie -100 fffd 3fdafffffffffffffffe
+tie 200 1 41068000000000000002
+tie 200 2 41068000000000000002
+tie 200 fffd 4106fffffffffffffffe
+carry 40008000000000000000
+near 615 up 403f8000000000000000
+near 615 down 403effffffffffffffff
+near 614 up 403effffffffffffffff
+near 614 down 403efffffffffffffffe
+min normal 00018000000000000000
+carry into the normals 00018000000000000000
+subnormal tie odd 00000000000000000006
+subnormal 1 00000000000000000001
+half the smallest 00000000000000000000
+above half the smallest 00000000000000000001
+below half the smallest 00000000000000000000
+far below 00000000000000000000
+max 7ffeffffffffffffffff
+max, a little more 7ffeffffffffffffffff
+third 3ffdaaaaaaaaaaaaaaab
+tenth 3ffbcccccccccccccccd
+long digits 4000adf85458a2bb4a9b
+random 0 16ad9c0073e97d75eb41
+random 1 5179b503590c7dba996f
+random 2 513c815b59b7aa14198c
+random 3 57a5915db2ca67c9623c
+random 4 109e824f52ecb59b311a
+random 5 3afe9c062b8f1b0d8e57
+random 6 5bf1df92f172f1d38690
+random 7 201bf37a8755d76a190b
+random 8 02f6c8cdc1c244d359e6
+random 9 3db0a731b1ce7f33d14d
+random 10 2578803e333eba24cdee
+random 11 552397598df5362f0e56
+random 12 2aef82bbe0538eed51c4
+random 13 15cbab736e6e07d4c189
+random 14 2280b0c25991399fe656
+random 15 12a4c6c03584339287fb
+long max real 7ffeffffffffffffffff
+long min real fffeffffffffffffffff
+long small real 3fc08000000000000000
+long pi 4000c90fdaa22168c235
+long long
+ll t64up 403f8000000000000000
+ll t64down 403efffffffffffffffe
+ll one+half ulp 3fff8000000000000000
+ll one+3 half ulps 3fff8000000000000002
+ll tie 1 1 403f8000000000000002
+ll tie 1 2 403f8000000000000002

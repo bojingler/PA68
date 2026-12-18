@@ -1,0 +1,17 @@
+COMMENT fail_real_den_ties - a real denotation whose correctly rounded value is no finite value of its size is refused
+  (E-MODE-139), at every size: the reader's own rounding decides (ties to even), not the first 40 digits of the text (X221,
+  the review's F3).  REAL above its tie with the tie's first 40 digits, and the tie itself (it rounds to the even 2^1024);
+  LONG REAL above its tie with the tie's first 40 digits; SHORT REAL at its tie; FP8 above its tie 464; FP4 at its tie 7; a
+  REAL and an FP8 denotation far beyond, which the exponent alone decides COMMENT
+BEGIN
+  REAL above = 1.79769313486231580793728971405303415079935e308;
+  REAL tie = 1.79769313486231580793728971405303415079934132710037826936173778980444968292764750946649017977587207096330286416692887910946555547851940402630657488671505820681908902000708383676273854845817711531764475730270069855571366959622842914819860834936475292719074168444365510704342711559699508093042880177904174497792e308;
+  LONG REAL long_above = LONG 1.189731495357231765053511589829488667966254005e4932;
+  SHORT REAL short_tie = SHORT 340282356779733661637539395458142568448.0;
+  SHORT SHORT REAL fp8_above = SHORT SHORT 464.5;
+  SHORT SHORT SHORT REAL fp4_tie = SHORT SHORT SHORT 7.0;
+  # far beyond, which the exponent alone decides: REAL and FP8 #
+  REAL far = 1e400;
+  SHORT SHORT REAL fp8_far = SHORT SHORT 1e5;
+  print (("not compiled", new_line))
+END

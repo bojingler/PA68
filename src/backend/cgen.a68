@@ -2003,7 +2003,10 @@ DEF
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
           INT k = kd (m);
           IF k = mk_int THEN def (i, fit_c (m, (a > 0 | (sz (m) > 0 | literal_wide (symbols[a], TRUE) | literal_int (symbols[a])) | w (c) + "LL"), wn (node OF in)))
-          ELIF k = mk_real THEN def (i, fit_c (m, literal_real (symbols[a]) + (sz (m) > 0 | "L" | ""), wn (node OF in)))
+          ELIF k = mk_real THEN   # (X221) a SHORT REAL denotation rounded once, to binary32 (its value exact in binary64), as the native engine does #
+            STRING e = (sz (m) = -1 | "pa_real_of_bits(" + real_bits_text (real_of_text_fmt (symbols[a], 24, -126), 53, -1022, 11) + "ULL)"
+                        | literal_real (symbols[a]) + (sz (m) > 0 | "L" | ""));
+            def (i, fit_c (m, e, wn (node OF in)))
           ELIF k = mk_bool THEN def (i, (a = 1 | "1" | "0"))
           ELIF k = mk_char THEN STRING s = symbols[a]; def (i, w ((UPB s >= LWB s | ABS s[LWB s] | 0)))
           ELIF k = mk_bits THEN def (i, fit_c (m, (sz (m) > 0 | literal_wide (symbols[a], FALSE) | literal_bits (symbols[a])), wn (node OF in)))

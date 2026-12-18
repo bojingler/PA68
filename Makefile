@@ -108,7 +108,7 @@ $(S0)/modes.o: $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.o $(S0)/lexer.o
 $(S0)/pa68modes.o: $(DRIVER_DEPS) $(S0)/modes.o $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.o $(S0)/lexer.o $(S0)/sysio.o
 $(S0)/ident.o: $(SEMA_DEPS)
 $(S0)/pa68ident.o: $(DRIVER_DEPS) $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
-$(S0)/coerce.o: $(S0)/ident.o $(SEMA_DEPS)
+$(S0)/coerce.o: $(S0)/ident.o $(SEMA_DEPS) $(S0)/numtext.o $(S0)/bignum.o $(S0)/platform.o
 $(S0)/pa68coerce.o: $(DRIVER_DEPS) $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
 $(S0)/scope.o: $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS)
 $(S0)/pa68scope.o: $(DRIVER_DEPS) $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
@@ -160,11 +160,11 @@ $(S0)/pa68modes: $(S0)/pa68modes.o $(S0)/modes.o $(S0)/compilation.o $(S0)/parse
 > $(GA68) $(GA68FLAGS) $^ -o $@
 $(S0)/pa68ident: $(S0)/pa68ident.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/driver.o $(S0)/targets.o $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
-$(S0)/pa68coerce: $(S0)/pa68coerce.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/driver.o $(S0)/targets.o $(S0)/sysio.o
+$(S0)/pa68coerce: $(S0)/pa68coerce.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/driver.o $(S0)/targets.o $(S0)/sysio.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/platform.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
-$(S0)/pa68scope: $(S0)/pa68scope.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/driver.o $(S0)/targets.o $(S0)/sysio.o
+$(S0)/pa68scope: $(S0)/pa68scope.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/driver.o $(S0)/targets.o $(S0)/sysio.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/platform.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
-$(S0)/pa68effects: $(S0)/pa68effects.o $(S0)/effects.o $(S0)/primitives.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/driver.o $(S0)/targets.o $(S0)/sysio.o
+$(S0)/pa68effects: $(S0)/pa68effects.o $(S0)/effects.o $(S0)/primitives.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/driver.o $(S0)/targets.o $(S0)/sysio.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/platform.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
 $(S0)/pa68ir: $(S0)/pa68ir.o $(S0)/listing.o $(S0)/targets.o $(S0)/openclc.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/widenum.o $(S0)/platform.o $(S0)/devsubset.o $(S0)/vecsites.o $(S0)/opt.o $(S0)/cabi.o $(S0)/lower.o $(S0)/ir.o $(S0)/effects.o $(S0)/primitives.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/driver.o $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
@@ -603,7 +603,7 @@ check-lib: runtime $(S0)/pa68run $(S0)/pa68restyle
 # the determinism suite under the stage-1 reference engine (compiled by PA/68: the x87 host): the one configuration of
 # Foundation 10.7 that stage 0 cannot represent (on demand: builds stage 1)
 check-fp-stage1: stage1 $(RT)/libpa68ffitest.so
-> python3 tests/tools/run-check.py --engine $(S1)/pa68run --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/fp/binary64.a68 tests/fp/binary32.a68 tests/fp/extended.a68 tests/fp/conversions.a68 tests/fp/slowconsts.a68 tests/fp/fail_shorten_long_real.a68 tests/fp/round_extended.a68 tests/fp/long_nan.a68 tests/run/sign_sizes.a68 tests/run/nan_rule.a68 tests/run/compl_rule.a68 tests/run/compl_short.a68 tests/run/fail_dimension_elems.a68 tests/run/fail_real_check_short.a68 tests/run/fail_real_check_plus.a68 tests/run/fail_real_check_long_leng.a68 tests/run/compl_check_nan.a68 --jobs 4 --timeout 900
+> python3 tests/tools/run-check.py --engine $(S1)/pa68run --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/fp/binary64.a68 tests/fp/binary32.a68 tests/fp/extended.a68 tests/fp/conversions.a68 tests/fp/slowconsts.a68 tests/fp/fail_shorten_long_real.a68 tests/fp/round_extended.a68 tests/fp/long_nan.a68 tests/fp/long_den_tie.a68 tests/fp/long_denotations.a68 tests/run/sign_sizes.a68 tests/run/nan_rule.a68 tests/run/compl_rule.a68 tests/run/compl_short.a68 tests/run/fail_dimension_elems.a68 tests/run/fail_real_check_short.a68 tests/run/fail_real_check_plus.a68 tests/run/fail_real_check_long_leng.a68 tests/run/compl_check_nan.a68 --jobs 4 --timeout 900
 > python3 tests/tools/run-check.py --engine $(S1)/pa68run --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own tests/ffi/library.a68 tests/ffi/borrowed.a68 tests/ffi/structs.a68 tests/ffi/objects.a68 tests/ffi/constants.a68 tests/ffi/shared.a68 tests/ffi/pure.a68 tests/ffi/extended.a68 tests/ffi/padding.a68 tests/ffi/padding_rows.a68 tests/ffi/padding_owner.a68 tests/ffi/written.a68 tests/ffi/callbacks.a68 tests/ffi/callbacks_pending.a68 tests/ffi/callbacks_kept.a68 tests/ffi/callbacks_task.a68 tests/ffi/callbacks_more.a68 tests/ffi/callbacks_scope.a68 tests/ffi/callbacks_stop.a68 tests/ffi/callbacks_failure.a68 tests/ffi/callbacks_failure_task.a68 tests/ffi/callbacks_par.a68 tests/ffi/callbacks_par_stop.a68 tests/ffi/callbacks_par_fail.a68 tests/ffi/callbacks_durable.a68 tests/ffi/callbacks_durable_ended.a68 tests/ffi/callbacks_durable_twice.a68 tests/ffi/callbacks_durable_called.a68 tests/ffi/callbacks_durable_task.a68 tests/ffi/callbacks_durable_bogus.a68 tests/ffi/callbacks_durable_self.a68 tests/ffi/callbacks_stale_release.a68 tests/ffi/callbacks_durable_many_ref.a68 tests/ffi/callbacks_threads.a68 tests/ffi/callbacks_threads_held.a68 tests/ffi/callbacks_ticker.a68 tests/ffi/callbacks_threads_release.a68 tests/ffi/callbacks_threads_release_ended.a68 tests/ffi/callbacks_served_fail.a68 tests/ffi/callbacks_served_jump.a68 --jobs 4 --timeout 900
 # (X215, the first review's F6) the interpreter PA/68 built makes trampolines of its own at its C calls: the program's quarantine
 > python3 tests/tools/run-check.py --engine $(S1)/pa68run --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own $(X215_R1_ALL) $(X215_R1_REF) --jobs 4 --timeout 900
@@ -921,7 +921,8 @@ check-diff-engines: runtime $(S0)/pa68run
 S1          := $(O)/stage1
 ALL_MODULES := rt/prelude/standard.a68 rt/prelude/ga68compat.a68 src/sysio/hosttext_pa68.a68 src/sysio/sysio.a68 src/lex/lexer.a68 src/boot/neutralize.a68 \
                src/backend/targets.a68 src/syntax/skeleton.a68 src/syntax/parser.a68 src/syntax/compilation.a68 src/sema/modes.a68 src/sema/ident.a68 \
-               src/sema/coerce.a68 src/sema/scope.a68 src/sema/primitives.a68 src/sema/effects.a68 src/ir/ir.a68 src/backend/cabi.a68 src/ir/lower.a68 src/ir/opt.a68 src/ir/devsubset.a68 src/ir/vecsites.a68 src/sysio/platform_pa68.a68 src/sysio/foreigncalls.a68 rt/prelude/jit_pa68.a68 rt/core/bignum.a68 rt/core/realmath.a68 rt/core/realmathl.a68 rt/core/numtext.a68 \
+               src/sysio/platform_pa68.a68 rt/core/bignum.a68 rt/core/numtext.a68 \
+               src/sema/coerce.a68 src/sema/scope.a68 src/sema/primitives.a68 src/sema/effects.a68 src/ir/ir.a68 src/backend/cabi.a68 src/ir/lower.a68 src/ir/opt.a68 src/ir/devsubset.a68 src/ir/vecsites.a68 src/sysio/foreigncalls.a68 rt/prelude/jit_pa68.a68 rt/core/realmath.a68 rt/core/realmathl.a68 \
                src/engine/widenum.a68 src/engine/values.a68 src/engine/interp.a68 src/backend/cheader.a68 src/backend/cgen.a68 \
                src/backend/openclc.a68 src/backend/amdmaps.a68 src/backend/amdsysv.a68 src/backend/native.a68 src/backend/interfaces.a68 src/driver/driver.a68 src/ir/listing.a68
 # (X134) the units of the standard environment among them, given with --standard where they stand

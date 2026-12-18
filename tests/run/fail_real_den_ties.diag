@@ -1,0 +1,8 @@
+fail_real_den_ties.a68:7:16: error E-MODE-139: the denotation is too large for REAL: it rounds beyond the largest real of that size
+fail_real_den_ties.a68:8:14: error E-MODE-139: the denotation is too large for REAL: it rounds beyond the largest real of that size
+fail_real_den_ties.a68:9:26: error E-MODE-139: the denotation is too large for LONG REAL: it rounds beyond the largest real of that size
+fail_real_den_ties.a68:10:26: error E-MODE-139: the denotation is too large for SHORT REAL: it rounds beyond the largest real of that size
+fail_real_den_ties.a68:11:32: error E-MODE-139: the denotation is too large for SHORT SHORT REAL: it rounds beyond the largest real of that size
+fail_real_den_ties.a68:12:36: error E-MODE-139: the denotation is too large for SHORT SHORT SHORT REAL: it rounds beyond the largest real of that size
+fail_real_den_ties.a68:14:14: error E-MODE-139: the denotation is too large for REAL: it rounds beyond the largest real of that size
+fail_real_den_ties.a68:15:30: error E-MODE-139: the denotation is too large for SHORT SHORT REAL: it rounds beyond the largest real of that size

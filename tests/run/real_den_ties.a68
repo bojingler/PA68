@@ -1,0 +1,22 @@
+COMMENT real_den_ties - a real denotation beside the tie above the largest value of its size is taken where it rounds to a
+  finite value (X221, the review's F3: E-MODE-139 decides by the reader's own rounding, ties to even): REAL above the
+  largest value and below the tie is the largest value; SHORT REAL likewise; FP8's tie 464 rounds to its largest value 448
+  (the significand 1.110b is even; the next one, 1.111b, is its NaN), FP4's 6.9 to its largest 6.  A SHORT REAL denotation
+  is rounded once, to binary32: through C it was rounded to binary64 first, and a text just above a tie of binary32 (here
+  between 1 and 1 + 2^-23) became the tie and went down to the even neighbour COMMENT
+BEGIN
+  PROC (REF BITS, REF REAL, INT) VOID out_r = NEST C "memcpy";
+  PROC (REF SHORT BITS, REF SHORT REAL, INT) VOID out_s = NEST C "memcpy";
+  PROC hex = (BITS b, INT n) STRING:
+    BEGIN STRING s := ""; FOR k FROM n - 1 BY -1 TO 0 DO s +:= "0123456789abcdef"[ABS ((b SHR (4 * k)) AND 16rf) + 1] OD; s END;
+  PROC rb = (REAL x) STRING: BEGIN BITS r := 16r0; REAL y := x; out_r (r, y, 8); hex (r, 16) END;
+  PROC sb = (SHORT REAL x) STRING: BEGIN SHORT BITS r := SHORTEN 16r0; SHORT REAL y := x; out_s (r, y, 4); hex (LENG r, 8) END;
+  print (("real below the tie ", rb (1.79769313486231580793728971405303415079934e308), new_line));
+  print (("real the largest   ", rb (max_real), new_line));
+  print (("short below the tie ", sb (SHORT 340282356779733661637539395458142568447.9), new_line));
+  print (("short above a tie ", sb (SHORT 1.00000005960464477539062500001), new_line));
+  SHORT SHORT REAL fp8_tie = SHORT SHORT 464.0, fp8_most = SHORT SHORT 448.0;
+  print (("fp8 tie is the largest ", fp8_tie = fp8_most, new_line));
+  SHORT SHORT SHORT REAL fp4_below = SHORT SHORT SHORT 6.9, fp4_most = SHORT SHORT SHORT 6.0;
+  print (("fp4 below the tie is the largest ", fp4_below = fp4_most, new_line))
+END

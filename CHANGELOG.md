@@ -7,6 +7,15 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-18
 
+- **X221a**: a `LONG REAL` or `LONG LONG REAL` denotation is the correctly rounded value of the x87 format on the
+  native engine and the JIT too. The native text had the denotation's digits (`.tfloat`), which the assembler takes at
+  a tie to the neighbour towards zero (`LONG 18446744073709551615.5` was 2^64 - 1, through C and on the stage-1
+  interpreter 2^64) and refuses where they are some thousand; now the emitter writes the bit pattern, which `NUMTEXT`
+  works out in integers from the places of the denotation reader (`real_pattern_of_text`): the first stage's host has
+  no x87 `LONG REAL`. `tests/fp/long_denotations.a68` reads 70 denotations bit for bit, expected from exact rational
+  arithmetic. `E-MODE-139` decides by the same rounding (`real_text_beyond`): a real denotation whose correctly rounded
+  value is no finite value of its size is refused at every size, where the first 40 digits had decided and a text at or
+  above the tie compiled (an infinity, through C a failure at run time); FP8's `464` is taken (it rounds to 448).
 - **X219**: the front end's refusals for Beta 1. A `PAR` whose parentheses hold one unit or a series (`PAR (a)`,
   `PAR BEGIN a END`, `PAR (a; b)`) is `E-SYN-57`, as a `DPAR` is: a parallel clause is two units or more separated by
   commas (RR 3.3.1.c); it was a clause of one constituent or of the units of the series.
