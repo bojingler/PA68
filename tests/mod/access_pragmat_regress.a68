@@ -1,0 +1,8 @@
+COMMENT (X220e) ACCESS X PR ... PR ( ... ): X reveals a module M, which the access clause inside names; the range
+  around declares a mode M, which is farther out than what X reveals (Companion M 4.2): 36 (main: 36, by luck; X220c's
+  first form: E-SYN-10) COMMENT
+BEGIN
+  MODULE X = DEF PUB MODULE M = DEF PUB PRIO UPON = 9; PUB OP UPON = (INT a, b) INT: a * 10 + b FED; SKIP FED;
+  MODE M = INT;
+  ACCESS X PR check bounds PR (ACCESS M (print ((whole (1 UPON 2 * 3, 0), new_line))))
+END

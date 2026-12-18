@@ -156,6 +156,9 @@ construct costs in `doc/`.
 
 ### Modules (`spec/modules.md` section 10 has the list)
 
+- The interface writer (`src/backend/interfaces.a68`) reads the tokens of a module text without passing over pragmats:
+  `MODULE PR ... PR M = DEF ... FED` compiled with `-c` is refused (`E-MOD-21`, "no module text"); X220e mended the
+  link's and the skeleton's scans.
 - [Beta 1] `E-MOD-6` for a label or a completer directly in a module's prelude (Lindsey and Boom 4.9.1.e) is not
   issued: such a prelude is taken, and X138, X184 and X202 gave its jumps a meaning (spec/modules.md 3.2); to be
   decided before Beta 1 (refused, it may be taken again later; taken, it stays).

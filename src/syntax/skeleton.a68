@@ -115,10 +115,15 @@ DEF
       OD closes all of them.  What an access clause reveals into a loop that is its enclosed clause is revealed
       into that range; it went into the range around the clause.  A loop head that no DO follows is given up at
       the next closer without a word (the parser tells what is missing) COMMENT
+    COMMENT (X220e) a pragmat may stand before any symbol (RR 9.1.1.f) and means nothing (RR 9.2): what the scans below read
+      behind or before a symbol is the next or the last symbol, the pragmats passed over (kind_at: 0 beyond either end) COMMENT
+    PROC kind_at = (INT k) INT: (k < 1 OR k > ntok | 0 | kind OF toks[k]);
+    PROC after = (INT k) INT: BEGIN INT j := k + 1; WHILE kind_at (j) = tk_pragmat DO j +:= 1 OD; j END;
+    PROC before = (INT k) INT: BEGIN INT j := k - 1; WHILE kind_at (j) = tk_pragmat DO j -:= 1 OD; j END;
     PROC loop_head = (INT kind) BOOL: kind = tk_for OR kind = tk_from OR kind = tk_by OR kind = tk_to;
     PROC loop_begins = (INT k) BOOL:
       IF NOT loop_head (kind OF toks[k]) THEN FALSE
-      ELIF (kind OF toks[k] = tk_to AND k > 1 | kind OF toks[k - 1] = tk_go | FALSE) THEN FALSE
+      ELIF (kind OF toks[k] = tk_to | kind_at (before (k)) = tk_go | FALSE) THEN FALSE
       ELSE (sp = 0 | TRUE | NOT loop_head (kind OF toks[stack_tok[sp]]))
       FI;
     PROC drop_loop_heads = VOID: WHILE (sp > 0 | loop_head (kind OF toks[stack_tok[sp]]) | FALSE) DO current := stack_range[sp]; sp -:= 1 OD;
@@ -193,41 +198,42 @@ DEF
     FOR k TO ntok DO
       INT kind = kind OF toks[k];
       IF kind = tk_mode OR kind = tk_prio OR kind = tk_op THEN
-        INT j := k + 1; BOOL more := TRUE;
+        INT j := after (k); BOOL more := TRUE;
         # (PUB MODE, PUB PRIO, PUB OP, PUB PURE OP: one PUB for the declaration with its joined definitions) #
-        BOOL pub = (k < 2 | FALSE |: kind OF toks[k - 1] = tk_pub | TRUE |: k < 3 | FALSE | kind OF toks[k - 1] = tk_pure AND kind OF toks[k - 2] = tk_pub);
+        BOOL pub = (kind_at (before (k)) = tk_pub | TRUE | kind_at (before (k)) = tk_pure AND kind_at (before (before (k))) = tk_pub);
         # an operation declaration with a plan, OP (modes) moid op = ..., declares the first
           operator token that is followed by =, within its first definition (X186: `OP (INT) INT p := SKIP` declares
           nothing here, and the parser says what is wrong) #
-        IF kind = tk_op AND kind OF toks[j] = tk_open THEN
+        IF kind = tk_op AND kind_at (j) = tk_open THEN
           INT m = match[j];
           IF m /= 0 THEN
             INT limit = (INT s = skip_definition (m + 1); (s > ntok | ntok | s));   # (X188: behind the last token where nothing ends it) #
-            j := m + 1;
-            WHILE (j < limit | NOT (is_operator_token (kind OF toks[j]) AND kind OF toks[j + 1] = tk_equals) | FALSE) DO j +:= 1 OD
+            j := after (m);
+            WHILE (j < limit | NOT (is_operator_token (kind OF toks[j]) AND kind_at (after (j)) = tk_equals) | FALSE) DO j := after (j) OD
           FI
         FI;
         WHILE more DO
           more := FALSE;
-          IF j + 1 <= ntok THEN
+          INT eq = after (j), value = after (after (j));   # (the = behind the indicant, and the token behind the =) #
+          IF eq <= ntok THEN
             TOKEN t = toks[j];
             BOOL indicant_ok = (kind = tk_mode | kind OF t = tk_bold_tag | is_operator_token (kind OF t));
-            IF indicant_ok AND kind OF toks[j + 1] = tk_equals THEN
+            IF indicant_ok AND kind OF toks[eq] = tk_equals THEN
               INT sym = sym OF t;
               IF kind = tk_mode THEN add_indicant (sym, role_mode, 0, range_of[k], j, pub)
               ELIF kind = tk_prio THEN
-                INT prio = (kind OF toks[j + 2] = tk_int_denotation | ABS symbols[sym OF toks[j + 2]][1] - ABS "0" | 0);
+                INT prio = (kind_at (value) = tk_int_denotation | ABS symbols[sym OF toks[value]][1] - ABS "0" | 0);
                 # (a priority is one digit from 1 to 9, RR 4.3.1.b: 0 declared nothing, 10 was taken for 1) #
-                IF (kind OF toks[j + 2] = tk_int_denotation | UPB symbols[sym OF toks[j + 2]] /= 1 OR prio < 1 | FALSE) THEN
-                  error (j + 2, "E-SYN-40", "a priority is one digit from 1 to 9")
+                IF (kind_at (value) = tk_int_denotation | UPB symbols[sym OF toks[value]] /= 1 OR prio < 1 | FALSE) THEN
+                  error (value, "E-SYN-40", "a priority is one digit from 1 to 9")
                 FI;
                 IF sym > 0 THEN add_indicant (sym, role_operator, prio, range_of[k], j, pub) FI
               ELSE   # OP #
                 IF sym > 0 THEN add_indicant (sym, role_operator, 0, range_of[k], j, pub) FI
               FI;
-              INT stop = skip_definition (j + 2);
+              INT stop = skip_definition (value);
               IF stop <= ntok THEN
-                IF kind OF toks[stop] = tk_comma THEN j := stop + 1; more := TRUE FI
+                IF kind OF toks[stop] = tk_comma THEN j := after (stop); more := TRUE FI
               FI
             FI
           FI

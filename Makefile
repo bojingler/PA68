@@ -548,6 +548,8 @@ MOD_TESTS += tests/mod/fail_access_order.a68 tests/mod/access_order_jump.a68 tes
 MOD_TESTS += tests/mod/fail_hidden_inside.a68 tests/mod/access_parallel_reveals.a68 tests/mod/fail_access_par_leak.a68 tests/mod/access_parallel_modules.a68 tests/mod/fail_revealed_hider.a68 tests/mod/revealed_not_hider.a68
 # (X220d) what the enquiry of an ELIF, OUSE or |: part declares is seen by the tokens in the parts behind it
 MOD_TESTS += tests/mod/enquiry_elif_module.a68 tests/mod/enquiry_elif_else_module.a68 tests/mod/enquiry_ouse_module.a68 tests/mod/enquiry_brief_module.a68 tests/mod/enquiry_module_alone.a68 tests/mod/enquiry_module_mode.a68 tests/mod/enquiry_module_values.a68 tests/mod/enquiry_module_hidden.a68 tests/mod/fail_enquiry_hider.a68
+# (X220e) pragmats in the places the scans of the tokens read (tests/mod/pragmatic.a68 is a module they give and find)
+MOD_TESTS += tests/mod/access_pragmat_clause.a68 tests/mod/access_pragmat_call.a68 tests/mod/access_pragmat_comma.a68 tests/mod/access_pragmat_head.a68 tests/mod/access_pragmat_def.a68 tests/mod/access_pragmat_par.a68 tests/mod/access_pragmat_chain.a68 tests/mod/access_pragmat_name.a68 tests/mod/access_pragmat_given.a68 tests/mod/access_pragmat_found.a68 tests/mod/access_pragmat_found_call.a68 tests/mod/access_pragmat_regress.a68 tests/mod/access_comments.a68 tests/mod/pragmats_everywhere.a68 tests/mod/fail_pub_pragmat_packet.a68
 # the tables of the characters (rt/lib/chartables.a68, the module CHARTABLES) are generated from the Unicode Character
 # Database of the version UCD_VERSION in the prerequisite cache (contrib/download_prerequisites --only ucd);
 # check-lib verifies the text is the generated one and compares what the modules say of every code point with the

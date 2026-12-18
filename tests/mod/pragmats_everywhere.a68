@@ -1,0 +1,36 @@
+COMMENT (X220e) pragmats between the symbols that the scans of the tokens read before the parse, one place a line (RR
+  9.1.1.f: a pragmat may stand before any symbol; 9.2: it means nothing): PUB before MODULE in a prelude, the comma of a
+  joined module definition, PUB before PRIO, the comma of a joined priority declaration, the operator of a plan before
+  its =, PUB before a call of a head (what the head publicizes, and a module it publicizes), GO before TO, ACCESS
+  before a module that publicizes the module the clause calls, and behind a comma before one, = before the DEF of a
+  joined module definition; UPON and DOWN have a priority and an operator of the program's own besides COMMENT
+BEGIN
+  PRIO UPON = 1; OP UPON = (INT a, b) INT: a - b; PRIO DOWN = 1; OP DOWN = (INT a, b) INT: a - b;
+  MODULE Outer = DEF PUB PR check bounds PR MODULE Inner = DEF PUB PRIO UPON = 9; PUB OP UPON = (INT a, b) INT: a * 10 + b FED;
+                     PUB MODULE Left = DEF PUB INT left = 1 FED,
+                       PR check bounds PR Right = DEF PUB PRIO DOWN = 9; PUB OP DOWN = (INT a, b) INT: a * 100 + b FED;
+                     SKIP
+                 FED;
+  MODULE Sides = DEF PUB PR check bounds PR PRIO SIDE = 9; PUB OP SIDE = (INT a, b) INT: a * 1000 + b FED;
+  MODULE Base = DEF PUB PRIO SIDEB = 9; PUB OP SIDEB = (INT a, b) INT: a * 7 + b;
+                    PUB MODULE Dipper = DEF PUB PRIO SIDED = 9; PUB OP SIDED = (INT a, b) INT: a * 11 + b FED;
+                    SKIP
+                FED;
+  MODULE Head = ACCESS PUB PR check bounds PR Base DEF SKIP FED;
+  MODULE Jleft = DEF PUB INT jl = 1 FED, Jright = PR check bounds PR DEF PUB INT jr = 2 FED;
+  PRIO PLUSQ = 9, PR check bounds PR MINUSQ = 8;
+  OP PLUSQ = (INT a, b) INT: a * 10 + b, MINUSQ = (INT a, b) INT: a * 100 + b;
+  OP (INT) INT TWICEP PR check bounds PR = (INT a) INT: 2 * a;
+  ACCESS Outer (ACCESS Inner (print ((whole (1 UPON 2 * 3, 0), new_line)));
+                ACCESS Right (print ((whole (1 DOWN 2 * 3, 0), new_line))));
+  ACCESS Sides (print ((whole (1 SIDE 2 * 3, 0), new_line)));
+  ACCESS Head (print ((whole (1 SIDEB 2 * 3, 0), new_line)));
+  ACCESS Head (ACCESS Dipper (print ((whole (1 SIDED 2 * 3, 0), new_line))));
+  print ((whole (1 PLUSQ 2 MINUSQ 3, 0), new_line));
+  print ((whole (TWICEP 21, 0), new_line));
+  ACCESS PR check bounds PR Outer (ACCESS Inner (print ((whole (2 UPON 2 * 3, 0), new_line))));
+  ACCESS Sides, PR check bounds PR Outer (ACCESS Inner (print ((whole (3 UPON 2 * 3, 0), new_line))));
+  ACCESS Jright (print ((whole (jr, 0), new_line)));
+  IF FALSE THEN PRIO UPON = 9; GO PR check bounds PR TO out ELSE print ((whole (1 UPON 2 * 3, 0), new_line)) FI;
+  out: SKIP
+END

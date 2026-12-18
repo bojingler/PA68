@@ -1,0 +1,9 @@
+COMMENT hookpr - (X220e) a module found for an input of a session whose indication stands behind a pragmat: its first
+  elaboration fails, it is kept apart as a dropped unit and found again (tests/repl/thrown_pragmat.in) COMMENT
+MODULE PR check bounds PR HOOKPR = ACCESS HOOKGIVEN
+DEF
+  tries +:= 1;
+  print (("hookpr elaborated ", whole (tries, 0), newline));
+  INT broken = 10 OVER (tries - 1);
+  SKIP
+FED

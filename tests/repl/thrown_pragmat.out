@@ -1,0 +1,5 @@
+> hookpr elaborated 1
+tests/repl/hookpr.a68:7:19: error F-division-by-zero: integral division by zero in task main
+> hookpr elaborated 2
+now
+> 

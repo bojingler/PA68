@@ -1,0 +1,2 @@
+ACCESS HOOKPR (print (("never", newline)))
+ACCESS HOOKPR (print (("now", newline)))

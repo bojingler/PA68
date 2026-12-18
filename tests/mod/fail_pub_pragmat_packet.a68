@@ -1,0 +1,2 @@
+COMMENT (X220e) PUB before the module of a packet, a pragmat between them: E-MOD-7, as without the pragmat COMMENT
+PUB PR check bounds PR MODULE Pubpragmat = DEF PUB INT n = 1 FED

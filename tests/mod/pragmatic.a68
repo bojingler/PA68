@@ -1,0 +1,3 @@
+COMMENT (X220e) a module whose indication stands behind a pragmat: given with --prelude by access_pragmat_given, found
+  by its name by access_pragmat_found COMMENT
+MODULE PR check bounds PR Pragmatic = DEF PUB PRIO UPON = 9; PUB OP UPON = (INT a, b) INT: a * 10 + b FED

@@ -1035,6 +1035,12 @@ DEF
                      PROC STRING places) REF Program:
   BEGIN
     FLEX [1 : 0] STRING symbol_table;
+    COMMENT (X220e) a pragmat may stand before any symbol (RR 9.1.1.f) and means nothing (RR 9.2): the scans of the tokens
+      below read the next or the last symbol behind or before a symbol through these two, given the kinds of the
+      unit's tokens (kind_at: 0 beyond either end).  The range of the token behind an opener (DEF, a bracket, FOR) is
+      read as it stands: a pragmat there lies in the range the opener opens, as the symbol behind it does COMMENT
+    PROC symbol_after = (PROC (INT) INT kind_at, INT k) INT: BEGIN INT j := k + 1; WHILE kind_at (j) = tk_pragmat DO j +:= 1 OD; j END;
+    PROC symbol_before = (PROC (INT) INT kind_at, INT k) INT: BEGIN INT j := k - 1; WHILE kind_at (j) = tk_pragmat DO j -:= 1 OD; j END;
     COMMENT (X222) a module kept as a dropped unit (dropped_group: the module whose elaboration was cut, a group of its own):
       the indication its packet defines is given a symbol of its own in every token of the unit (the spelling with an
       apostrophe and the group's number, which the lexer never makes of a text) COMMENT
@@ -1042,9 +1048,10 @@ DEF
       BEGIN INT lo = LWB ls, hi = UPB ls; [lo : hi] Lexed out; FOR u FROM lo TO hi DO out[u] := ls[u] OD;
             PROC group_of = (INT u) INT: (u - lo + 1 <= UPB dropped_group | dropped_group[u - lo + 1] | 0);
             PROC packet_module = (INT u) INT:   { the symbol of the module of the unit's packet (MODULE first, pragmats before it), 0: none }
-              BEGIN [] TOKEN toks = tokens OF ls[u]; INT k := LWB toks;
-                    WHILE (k <= UPB toks | kind OF toks[k] = tk_pragmat | FALSE) DO k +:= 1 OD;
-                    (k + 1 <= UPB toks | (kind OF toks[k] = tk_module AND kind OF toks[k + 1] = tk_bold_tag | sym OF toks[k + 1] | 0) | 0)
+              BEGIN [] TOKEN toks = tokens OF ls[u];
+                    PROC kd = (INT j) INT: (j < LWB toks OR j > UPB toks | 0 | kind OF toks[j]);
+                    INT k = symbol_after (kd, LWB toks - 1); INT m = symbol_after (kd, k);   # (X220e: MODULE, and the symbol behind it) #
+                    (kd (k) = tk_module AND kd (m) = tk_bold_tag | sym OF toks[m] | 0)
               END;
             PROC symbol_of = (STRING s) INT:
               BEGIN INT at := 0; FOR q TO UPB symbol_table WHILE at = 0 DO IF symbol_table[q] = s THEN at := q FI OD;
@@ -1098,16 +1105,17 @@ DEF
     PROC scan_modules = (INT unit, [] TOKEN toks) VOID:
       BEGIN INT last = UPB toks; INT q := LWB toks;
             PROC is = (INT kd) BOOL: (q <= last | kind OF toks[q] = kd | FALSE);   # the token at q is of that kind #
+            PROC kd = (INT k) INT: (k < LWB toks OR k > last | 0 | kind OF toks[k]);
+            PROC nx = (INT k) INT: symbol_after (kd, k);   # (X220e) the next symbol #
             BOOL begun := FALSE;   # a symbol of the packet has been passed (a pragmat is none) #
             PROC text_at = (INT from) BOOL:   # a module text begins at from: DEF, or the revelation of a head with DEF behind it #
               BEGIN INT d := from;
-                    PROC kd = (INT k) INT: (k > last | 0 | kind OF toks[k]);
                     IF kd (d) = tk_access THEN
-                      d +:= 1; BOOL more := TRUE;
+                      d := nx (d); BOOL more := TRUE;
                       WHILE more DO
-                        IF kd (d) = tk_pub THEN d +:= 1 FI;
-                        IF kd (d) = tk_bold_tag THEN d +:= 1 ELSE more := FALSE FI;
-                        IF more THEN IF kd (d) = tk_comma THEN d +:= 1 ELSE more := FALSE FI FI
+                        IF kd (d) = tk_pub THEN d := nx (d) FI;
+                        IF kd (d) = tk_bold_tag THEN d := nx (d) ELSE more := FALSE FI;
+                        IF more THEN IF kd (d) = tk_comma THEN d := nx (d) ELSE more := FALSE FI FI
                       OD
                     FI;
                     kd (d) = tk_def
@@ -1115,18 +1123,18 @@ DEF
             WHILE q < last DO
               IF is (tk_module) THEN
                 # the module of the packet, where MODULE is its first symbol; else a module declared in a range (M2d) #
-                q +:= 1; IF is (tk_bold_tag) THEN note_definition (sym OF toks[q], unit, begun); q +:= 1 FI; begun := TRUE
-              ELIF (is (tk_bold_tag) AND q + 2 <= last | (kind OF toks[q + 1] = tk_equals | text_at (q + 2) | FALSE) | FALSE) THEN
+                q := nx (q); IF is (tk_bold_tag) THEN note_definition (sym OF toks[q], unit, begun); q +:= 1 FI; begun := TRUE
+              ELIF (is (tk_bold_tag) | (kd (nx (q)) = tk_equals | text_at (nx (nx (q))) | FALSE) | FALSE) THEN
                 note_definition (sym OF toks[q], unit, TRUE); q +:= 1; begun := TRUE   # (a joined definition: MODULE A = ..., B = DEF ...) #
               ELIF is (tk_access) THEN
                 begun := TRUE;
-                BOOL more := TRUE; q +:= 1;
+                BOOL more := TRUE; q := nx (q);
                 WHILE more DO   # [PUB] indication, and after a comma another #
-                  IF is (tk_pub) THEN q +:= 1 FI;
-                  IF is (tk_bold_tag) THEN note_access (sym OF toks[q], unit, q); q +:= 1 ELSE more := FALSE FI;
-                  IF more THEN IF is (tk_comma) THEN q +:= 1 ELSE more := FALSE FI FI
+                  IF is (tk_pub) THEN q := nx (q) FI;
+                  IF is (tk_bold_tag) THEN note_access (sym OF toks[q], unit, q); q := nx (q) ELSE more := FALSE FI;
+                  IF more THEN IF is (tk_comma) THEN q := nx (q) ELSE more := FALSE FI FI
                 OD
-              ELIF (is (tk_pub) AND NOT begun | kind OF toks[q + 1] = tk_module | FALSE) THEN q +:= 1   # (PUB before the module of a packet: told below, E-MOD-7; the file is that module's) #
+              ELIF (is (tk_pub) AND NOT begun | kd (nx (q)) = tk_module | FALSE) THEN q +:= 1   # (PUB before the module of a packet: told below, E-MOD-7; the file is that module's) #
               ELSE (is (tk_pragmat) | SKIP | begun := TRUE); q +:= 1
               FI
             OD
@@ -1338,6 +1346,7 @@ DEF
     INT tokens_before := 0;
     FOR u TO n DO
       INT last = UPB tokens OF lexed[u]; BOOL have_def := FALSE, begun := FALSE;
+      PROC kn = (INT k) INT: (k < 1 OR k > last | 0 | kind OF (tokens OF lexed[u])[k]);
       unit_module[u] := module_tok[u] := def_range[u] := pub_first[u] := program_tok[u] := 0; tok_base[u] := tokens_before; tokens_before +:= last;
       # (M2d) the module of the packet: MODULE is the first symbol of the text; a module declared in a range is none of the unit's #
       FOR k TO last - 1 WHILE NOT have_def DO
@@ -1346,9 +1355,10 @@ DEF
         ELIF NOT begun THEN
           begun := TRUE;
           IF kd = tk_module THEN
-            IF kind OF (tokens OF lexed[u])[k + 1] = tk_bold_tag THEN unit_module[u] := sym OF (tokens OF lexed[u])[k + 1]; module_tok[u] := k + 1 FI
+            INT m = symbol_after (kn, k);   # (X220e) #
+            IF kn (m) = tk_bold_tag THEN unit_module[u] := sym OF (tokens OF lexed[u])[m]; module_tok[u] := m FI
           ELSE have_def := TRUE;   # (a particular program: no module and no DEF range of the unit) #
-               IF kd = tk_pub THEN IF kind OF (tokens OF lexed[u])[k + 1] = tk_module THEN pub_first[u] := k FI FI;
+               IF kd = tk_pub THEN IF kn (symbol_after (kn, k)) = tk_module THEN pub_first[u] := k FI FI;
                IF pub_first[u] = 0 THEN program_tok[u] := k FI
           FI
         ELIF kd = tk_def THEN have_def := TRUE; def_range[u] := (range_of OF skels[u])[k + 1]
@@ -1366,15 +1376,19 @@ DEF
     FOR u TO n DO
       INT last = UPB tokens OF lexed[u];
       PROC kd = (INT k) INT: (k < 1 OR k > last | 0 | kind OF (tokens OF lexed[u])[k]);
+      PROC nx = (INT k) INT: symbol_after (kd, k);   # (X220e) the next symbol #
+      # (a bold tag, =, then DEF or ACCESS: asked by a routine, so that the loop's body declares nothing at the bootstrap stage) #
+      PROC defines = (INT k) BOOL: (kd (k) = tk_bold_tag | kd (nx (k)) = tk_equals AND (kd (nx (nx (k))) = tk_def OR kd (nx (nx (k))) = tk_access) | FALSE);
       FOR k TO last - 2 DO
-        IF kd (k) = tk_bold_tag AND kd (k + 1) = tk_equals AND (kd (k + 2) = tk_def OR kd (k + 2) = tk_access) THEN
-          INT d := k + 2;
+        IF defines (k) THEN
+          INT e2 = nx (nx (k));   # (DEF, or the ACCESS of a head) #
+          INT d := e2;
           IF kd (d) = tk_access THEN   # behind the module calls of the head #
-            d +:= 1; BOOL more := TRUE;
+            d := nx (d); BOOL more := TRUE;
             WHILE more DO
-              IF kd (d) = tk_pub THEN d +:= 1 FI;
-              IF kd (d) = tk_bold_tag THEN d +:= 1 ELSE more := FALSE FI;
-              IF more THEN IF kd (d) = tk_comma THEN d +:= 1 ELSE more := FALSE FI FI
+              IF kd (d) = tk_pub THEN d := nx (d) FI;
+              IF kd (d) = tk_bold_tag THEN d := nx (d) ELSE more := FALSE FI;
+              IF more THEN IF kd (d) = tk_comma THEN d := nx (d) ELSE more := FALSE FI FI
             OD
           FI;
           IF kd (d) = tk_def AND d < last THEN
@@ -1387,7 +1401,7 @@ DEF
             ntm +:= 1; tm_unit[ntm] := u; tm_sym[ntm] := sym OF (tokens OF lexed[u])[k]; tm_tok[ntm] := k;
             tm_def[ntm] := (range_of OF skels[u])[d + 1];
             tm_decl[ntm] := (module_tok[u] = k | 0 | (range_of OF skels[u])[k]);
-            tm_head[ntm] := (kd (k + 2) = tk_access | k + 2 | 0)
+            tm_head[ntm] := (kd (e2) = tk_access | e2 | 0)
           FI
         FI
       OD
@@ -1399,16 +1413,18 @@ DEF
       the revelation reveals went there (`opener_of`) COMMENT
     [1 : n] INT tokens_of; FOR u TO n DO tokens_of[u] := UPB tokens OF lexed[u] OD;
     PROC kdu = (INT u, INT k) INT: (k < 1 OR k > tokens_of[u] | 0 | kind OF (tokens OF lexed[u])[k]);
-    PROC calls_end = (INT u, INT from) INT:   # the token behind the module calls that begin at from #
-      BEGIN INT e := from; BOOL more := TRUE;
+    PROC nxu = (INT u, INT k) INT: symbol_after ((INT j) INT: kdu (u, j), k);   # (X220e) the next symbol of unit u #
+    PROC pvu = (INT u, INT k) INT: symbol_before ((INT j) INT: kdu (u, j), k);   # (X220e) the last symbol before k #
+    PROC calls_end = (INT u, INT from) INT:   # the symbol behind the module calls that begin at the first symbol from from on #
+      BEGIN INT e := nxu (u, from - 1); BOOL more := TRUE;
             WHILE more DO
-              IF kdu (u, e) = tk_pub THEN e +:= 1 FI;
-              IF kdu (u, e) = tk_bold_tag THEN e +:= 1 ELSE more := FALSE FI;
-              IF more THEN IF kdu (u, e) = tk_comma THEN e +:= 1 ELSE more := FALSE FI FI
+              IF kdu (u, e) = tk_pub THEN e := nxu (u, e) FI;
+              IF kdu (u, e) = tk_bold_tag THEN e := nxu (u, e) ELSE more := FALSE FI;
+              IF more THEN IF kdu (u, e) = tk_comma THEN e := nxu (u, e) ELSE more := FALSE FI FI
             OD;
             e
       END;
-    PROC opener_of = (INT u, INT k) INT: (kdu (u, k) = tk_par OR kdu (u, k) = tk_dpar | k + 1 | k);
+    PROC opener_of = (INT u, INT k) INT: (kdu (u, k) = tk_par OR kdu (u, k) = tk_dpar | nxu (u, k) | k);
     INT rv_cap := 64, nrv := 0;
     REF [] INT rv_unit := HEAP [1 : rv_cap] INT, rv_tok := HEAP [1 : rv_cap] INT, rv_end := HEAP [1 : rv_cap] INT, rv_range := HEAP [1 : rv_cap] INT;
     FOR u TO n DO
@@ -1431,13 +1447,15 @@ DEF
     OD;
     # the definition of module t stands in a declaration with PUB (a joined definition: as the one before it) #
     PROC pub_at = (INT u, INT k) BOOL:
-      IF kdu (u, k - 1) = tk_module THEN kdu (u, k - 2) = tk_pub
-      ELIF kdu (u, k - 1) = tk_comma AND kdu (u, k - 2) = tk_fed THEN
-        INT x := (match OF skels[u])[k - 2] - 1;
-        WHILE kdu (u, x) = tk_bold_tag OR kdu (u, x) = tk_pub OR kdu (u, x) = tk_comma OR kdu (u, x) = tk_access DO x -:= 1 OD;
-        (kdu (u, x) = tk_equals | pub_at (u, x - 1) | FALSE)
-      ELSE FALSE
-      FI;
+      BEGIN INT b1 = pvu (u, k); INT b2 = pvu (u, b1);   # (X220e) the two symbols before k #
+            IF kdu (u, b1) = tk_module THEN kdu (u, b2) = tk_pub
+            ELIF kdu (u, b1) = tk_comma AND kdu (u, b2) = tk_fed THEN
+              INT x := pvu (u, (match OF skels[u])[b2]);
+              WHILE kdu (u, x) = tk_bold_tag OR kdu (u, x) = tk_pub OR kdu (u, x) = tk_comma OR kdu (u, x) = tk_access DO x := pvu (u, x) OD;
+              (kdu (u, x) = tk_equals | pub_at (u, pvu (u, x)) | FALSE)
+            ELSE FALSE
+            FI
+      END;
     [1 : ntm + 1] BOOL tm_asked; FOR t TO ntm + 1 DO tm_asked[t] := FALSE OD;
     # the module of that indication that module t publicizes: a PUB MODULE of its DEF range, or what the modules of the PUB calls of its head publicize #
     PROC publicized_tok = (INT t, INT sy) INT:
@@ -1447,13 +1465,13 @@ DEF
              IF tm_unit[t2] = u AND tm_sym[t2] = sy AND tm_decl[t2] = tm_def[t] THEN IF pub_at (u, tm_tok[t2]) THEN found := t2 FI FI
            OD;
            IF found = 0 AND tm_head[t] /= 0 THEN
-             INT j := tm_head[t] + 1; INT e = calls_end (u, j);
+             INT j := nxu (u, tm_head[t]); INT e = calls_end (u, j);
              WHILE j < e AND found = 0 DO
-               BOOL pub = kdu (u, j) = tk_pub; IF pub THEN j +:= 1 FI;
+               BOOL pub = kdu (u, j) = tk_pub; IF pub THEN j := nxu (u, j) FI;
                IF pub AND kdu (u, j) = tk_bold_tag THEN
                  found := publicized_tok (module_named (u, (range_of OF skels[u])[tm_head[t]], sym OF (tokens OF lexed[u])[j]), sy)
                FI;
-               j +:= 1
+               j := nxu (u, j)
              OD
            FI;
            tm_asked[t] := FALSE; found
@@ -1472,10 +1490,10 @@ DEF
       range it reveals into is the one its ACCESS token stands in, and it would be asked without end COMMENT
     PROC revealed_by = (INT v, INT sy) INT:
       IF rv_busy[v] THEN 0
-      ELSE rv_busy[v] := TRUE; INT found := 0; INT u = rv_unit[v]; INT j := rv_tok[v] + 1;
+      ELSE rv_busy[v] := TRUE; INT found := 0; INT u = rv_unit[v]; INT j := nxu (u, rv_tok[v]);
            WHILE j < rv_end[v] AND found = 0 DO
              IF kdu (u, j) = tk_bold_tag THEN found := publicized_tok (call_named (v, sym OF (tokens OF lexed[u])[j]), sy) FI;
-             j +:= 1
+             j := nxu (u, j)
            OD;
            rv_busy[v] := FALSE; found
       FI;
@@ -1544,12 +1562,13 @@ DEF
     PROC scan_revelations = (INT u) VOID:
       BEGIN INT last = UPB tokens OF lexed[u]; INT q := 1;
             PROC kd = (INT k) INT: (k < 1 OR k > last | 0 | kind OF (tokens OF lexed[u])[k]);
-            PROC behind_calls = (INT from) INT:   # the token behind the module calls that begin at from #
-              BEGIN INT e := from; BOOL more := TRUE;
+            PROC nx = (INT k) INT: symbol_after (kd, k);   # (X220e) the next symbol #
+            PROC behind_calls = (INT from) INT:   # the symbol behind the module calls that begin at the first symbol from from on #
+              BEGIN INT e := nx (from - 1); BOOL more := TRUE;
                     WHILE more DO
-                      IF kd (e) = tk_pub THEN e +:= 1 FI;
-                      IF kd (e) = tk_bold_tag THEN e +:= 1 ELSE more := FALSE FI;
-                      IF more THEN IF kd (e) = tk_comma THEN e +:= 1 ELSE more := FALSE FI FI
+                      IF kd (e) = tk_pub THEN e := nx (e) FI;
+                      IF kd (e) = tk_bold_tag THEN e := nx (e) ELSE more := FALSE FI;
+                      IF more THEN IF kd (e) = tk_comma THEN e := nx (e) ELSE more := FALSE FI FI
                     OD;
                     e
               END;
@@ -1559,11 +1578,11 @@ DEF
                 WHILE kd (opener) = tk_access DO opener := behind_calls (opener + 1) OD;
                 opener := opener_of (u, opener);   # (X220c) #
                 INT r = (opener < last | (range_of OF skels[u])[opener + 1] | 0); BOOL of_module_text = kd (opener) = tk_def;
-                INT j := q + 1; INT first_new = nimp + 1;
+                INT j := nx (q); INT first_new = nimp + 1;
                 WHILE j < e DO
-                  BOOL pub = kd (j) = tk_pub; IF pub THEN j +:= 1 FI;
+                  BOOL pub = kd (j) = tk_pub; INT pub_tok = j; IF pub THEN j := nx (j) FI;
                   IF pub AND NOT of_module_text THEN
-                    note_revelation_fault (u, j - 1, "E-MOD-7", "PUB in the revelation of an access clause: only the revelation of a module text publicizes what it accesses")
+                    note_revelation_fault (u, pub_tok, "E-MOD-7", "PUB in the revelation of an access clause: only the revelation of a module text publicizes what it accesses")
                   FI;
                   IF kd (j) = tk_bold_tag THEN
                     INT rvx := 0; FOR x TO nrv WHILE rvx = 0 DO IF rv_unit[x] = u AND rv_tok[x] = q THEN rvx := x FI OD;   # (this revelation's record) #
@@ -1576,12 +1595,12 @@ DEF
                       OD
                     FI
                   FI;
-                  j +:= 1
+                  j := nx (j)
                 OD;
                 COMMENT (M2d-2) a bold word is not a module indication and a mode indication or an operator in what one revelation
                   reveals (Companion M 2 with 4.2): the modules that the called modules publicize against the indicants
                   that this revelation brings COMMENT
-                INT j2 := q + 1; BOOL told := FALSE;
+                INT j2 := nx (q); BOOL told := FALSE;
                 WHILE j2 < e AND NOT told DO
                   IF kd (j2) = tk_bold_tag THEN
                     INT rvx := 0; FOR x TO nrv WHILE rvx = 0 DO IF rv_unit[x] = u AND rv_tok[x] = q THEN rvx := x FI OD;
@@ -1595,7 +1614,7 @@ DEF
                       FI
                     OD
                   FI;
-                  j2 +:= 1
+                  j2 := nx (j2)
                 OD;
                 COMMENT what one revelation reveals is independent as the declarations of one range are (LB 3.6.1.f; RR 7.1.1): a bold
                   word is one mode indication, not a mode indication and an operator, and has one priority.  (Operators of
@@ -1678,11 +1697,12 @@ DEF
       IF tm_state[t] = 0 THEN
         tm_state[t] := 1; INT u = tm_unit[t]; INT last = UPB tokens OF lexed[u];
         PROC kd = (INT k) INT: (k < 1 OR k > last | 0 | kind OF (tokens OF lexed[u])[k]);
+        PROC nx = (INT k) INT: symbol_after (kd, k);   # (X220e) the next symbol #
         PROC calls = (BOOL take) VOID:   # the modules its head calls with PUB: completed (take is FALSE), or what they reveal taken #
           IF tm_head[t] /= 0 THEN
-            INT j := tm_head[t] + 1; BOOL more := TRUE;
+            INT j := nx (tm_head[t]); BOOL more := TRUE;
             WHILE more DO
-              BOOL pub = kd (j) = tk_pub; IF pub THEN j +:= 1 FI;
+              BOOL pub = kd (j) = tk_pub; IF pub THEN j := nx (j) FI;
               IF kd (j) = tk_bold_tag THEN
                 IF pub THEN
                   INT v = module_named (u, (range_of OF skels[u])[tm_head[t]], sym OF (tokens OF lexed[u])[j]);
@@ -1694,10 +1714,10 @@ DEF
                     FI
                   FI
                 FI;
-                j +:= 1
+                j := nx (j)
               ELSE more := FALSE
               FI;
-              IF more THEN IF kd (j) = tk_comma THEN j +:= 1 ELSE more := FALSE FI FI
+              IF more THEN IF kd (j) = tk_comma THEN j := nx (j) ELSE more := FALSE FI FI
             OD
           FI;
         calls (FALSE);

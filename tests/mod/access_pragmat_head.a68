@@ -1,0 +1,8 @@
+COMMENT (X220e) a pragmat in the head of a module text: the module is a module for the tokens too, its prelude sees
+  what its head reveals, and an accessor what it publicizes: 36 27 (main: 16 13) COMMENT
+BEGIN
+  MODULE M = DEF PUB PRIO UPON = 9; PUB OP UPON = (INT a, b) INT: a * 10 + b FED;
+  MODULE A = ACCESS PR check bounds PR M DEF PUB INT v = 1 UPON 2 * 3; PUB PRIO SIDEA = 9; PUB OP SIDEA = (INT a, b) INT: a * 7 + b FED;
+  PRIO UPON = 1; OP UPON = (INT a, b) INT: a - b; PRIO SIDEA = 1; OP SIDEA = (INT a, b) INT: a - b;
+  ACCESS A (print ((whole (v, 0), " ", whole (1 SIDEA 2 * 3, 0), new_line)))
+END

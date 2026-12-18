@@ -7,6 +7,14 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-18
 
+- **X220e**: a pragmat between the symbols of a module construct or a priority declaration changes nothing (RR 9.1.1.f,
+  9.2). The link's and the skeleton's scans of the tokens took a pragmat for the end of what they read: a pragmat
+  before the enclosed clause of an access clause, behind `ACCESS`, a comma or `PAR`, between two revelations, in a
+  head, between `=` and `DEF` or behind `MODULE` gave the operators and priorities of the module to the wrong range (16
+  for 36 on every engine) or no module at all (a given one was taken for a program, one looked for by its name not
+  found: `E-MOD-2`), and `PRIO UPON = PR ... PR 9` was `E-SYN-30`. Every such scan steps from symbol to symbol through
+  one routine that passes over pragmats (review of X220, old).
+
 - **X220d**: what the enquiry of an `ELIF`, `OUSE` or `|:` part declares is seen by the parser in the parts behind it
   (RR 3.4.1.b, c, l: such a part is a choice clause of its own, whose enquiry holds its parts). The skeleton made their
   ranges siblings, so a priority, an operator, a mode or a module declared there was not seen in the `THEN`, `ELSE`,

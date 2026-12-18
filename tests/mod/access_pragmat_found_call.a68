@@ -1,0 +1,5 @@
+COMMENT (X220e) the module found by its name (pragmatic.a68 beside this file), its call behind a pragmat: 36 (main: E-MOD-2) COMMENT
+BEGIN
+  PRIO UPON = 1; OP UPON = (INT a, b) INT: a - b;
+  ACCESS PR check bounds PR Pragmatic (print ((whole (1 UPON 2 * 3, 0), new_line)))
+END

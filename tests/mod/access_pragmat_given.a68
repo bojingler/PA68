@@ -1,0 +1,6 @@
+COMMENT (X220e) a module given with --prelude whose indication stands behind a pragmat (pragmatic.a68): 36 (main:
+  16, the unit taken for a program) COMMENT
+BEGIN
+  PRIO UPON = 1; OP UPON = (INT a, b) INT: a - b;
+  ACCESS Pragmatic (print ((whole (1 UPON 2 * 3, 0), new_line)))
+END

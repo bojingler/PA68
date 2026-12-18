@@ -1,0 +1,5 @@
+COMMENT (X220e) a pragmat between the indicant and = of a priority declaration: 36 (main: E-SYN-30) COMMENT
+BEGIN
+  PRIO UPON PR check bounds PR = 9; OP UPON = (INT a, b) INT: a * 10 + b;
+  print ((whole (1 UPON 2 * 3, 0), new_line))
+END

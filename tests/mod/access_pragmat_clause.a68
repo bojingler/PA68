@@ -1,0 +1,8 @@
+COMMENT (X220e) a pragmat between the module calls of an access clause and its enclosed clause: M's priority
+  applies inside, the range's behind it: 36 -5 (main: 16 -5) COMMENT
+BEGIN
+  MODULE M = DEF PUB PRIO UPON = 9; PUB OP UPON = (INT a, b) INT: a * 10 + b FED;
+  PRIO UPON = 1; OP UPON = (INT a, b) INT: a - b;
+  ACCESS M PR check bounds PR (print ((whole (1 UPON 2 * 3, 0), new_line)));
+  print ((whole (1 UPON 2 * 3, 0), new_line))
+END

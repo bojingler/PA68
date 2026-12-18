@@ -1,0 +1,10 @@
+COMMENT (X220e) comments between the module calls and the enclosed clause, and in a head: no effect on the meaning
+  (the control of the pragmat tests): 36 36 36 COMMENT
+BEGIN
+  MODULE M = DEF PUB PRIO UPON = 9; PUB OP UPON = (INT a, b) INT: a * 10 + b FED;
+  PRIO UPON = 1; OP UPON = (INT a, b) INT: a - b;
+  MODULE A = ACCESS # the head # M DEF PUB INT v = 1 UPON 2 * 3 FED;
+  ACCESS M # a comment # (print ((whole (1 UPON 2 * 3, 0), new_line)));
+  ACCESS M COMMENT a comment COMMENT PAR (print ((whole (1 UPON 2 * 3, 0), new_line)), SKIP);
+  ACCESS A (print ((whole (v, 0), new_line)))
+END
