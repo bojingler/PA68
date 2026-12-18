@@ -1,0 +1,40 @@
+COMMENT fail_fut_declarers - (X225b, D124; Foundation 2.13.1, Amendment 4; RR 4.6.1.b, g, l) the declarer after FUT is
+  formal wherever FUT stands: bounds or FLEX there, directly, in a field of a structure or in the element of a row, are
+  E-SYN-55, in an identity declaration, a formal parameter, a cast, behind REF, a generator, a variable declaration
+  and a mode declaration.  Where a REF, a PROC, a PURE PROC or a UNION inside is the innermost declarator, its own rule
+  says it (E-MODE-137), also for a PURE PROC behind FUT.  All were taken before X225, and nothing behind FUT checked COMMENT
+BEGIN
+  FUT [1 : 3] INT identity = SKIP;
+  FUT FLEX [] INT identity_flex = SKIP;
+  FUT STRUCT ([1 : 3] INT a, INT b) identity_field = SKIP;
+  FUT STRUCT (FLEX [] INT a, INT b) identity_field_flex = SKIP;
+  PROC parameter = (FUT [1 : 3] INT f) INT: 1;
+  PROC parameter_flex = (FUT FLEX [] INT f) INT: 1;
+  PROC parameter_field = (FUT STRUCT ([1 : 3] INT a, INT b) f) INT: 1;
+  PROC parameter_field_flex = (FUT STRUCT (FLEX [] INT a, INT b) f) INT: 1;
+  VOID (FUT [1 : 3] INT (SKIP));
+  VOID (FUT FLEX [] INT (SKIP));
+  VOID (FUT STRUCT ([1 : 3] INT a, INT b) (SKIP));
+  VOID (FUT STRUCT (FLEX [] INT a, INT b) (SKIP));
+  REF FUT [1 : 3] INT behind_ref = NIL;
+  REF FUT FLEX [] INT behind_ref_flex = NIL;
+  REF FUT STRUCT ([1 : 3] INT a, INT b) behind_ref_field = NIL;
+  REF FUT STRUCT (FLEX [] INT a, INT b) behind_ref_field_flex = NIL;
+  VOID (HEAP FUT [1 : 3] INT);
+  VOID (HEAP FUT FLEX [] INT);
+  VOID (LOC FUT STRUCT ([1 : 3] INT a, INT b));
+  VOID (LOC FUT STRUCT (FLEX [] INT a, INT b));
+  FUT [1 : 3] INT variable;
+  FUT FLEX [] INT variable_flex;
+  FUT STRUCT ([1 : 3] INT a, INT b) variable_field;
+  FUT STRUCT (FLEX [] INT a, INT b) variable_field_flex;
+  MODE Ma = FUT [1 : 3] INT, Mb = FUT FLEX [] INT, Mc = FUT STRUCT ([1 : 3] INT a, INT b), Md = FUT STRUCT (FLEX [] INT a, INT b);
+  FUT [] [1 : 2] INT inner;
+  FUT FLEX [1 : 3] INT both;
+  FUT PURE PROC ([1 : 3] INT) INT pure_parameter = SKIP;
+  FUT PURE PROC (INT) [1 : 3] INT pure_yield = SKIP;
+  FUT PURE PROC (FLEX [] INT) INT pure_parameter_flex = SKIP;
+  FUT PURE PROC (INT) FLEX [] INT pure_yield_flex = SKIP;
+  FUT UNION ([1 : 3] INT, BOOL) united = SKIP;
+  SKIP
+END

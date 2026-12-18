@@ -1,0 +1,20 @@
+COMMENT fut_declarers - (X225b, D124; Foundation 2.13.1, Amendment 4) the declarer after FUT is formal wherever FUT
+  stands, and FUT [] INT is the declarer in every position: an identity declaration, a formal parameter, a cast, behind
+  REF, a generator, a variable declaration (a completed future, Foundation 2.13.6) and a mode declaration, and a field
+  of a structure; behind it a PURE PROC with formal declarers of its own.  The refused side is fail_fut_declarers.a68 COMMENT
+BEGIN
+  MODE Later = FUT [] INT;
+  MODE Holder = STRUCT (INT n, FUT [] INT part);
+  FUT [] INT identity = ASYNC ((1, 2, 3));
+  PROC size = (FUT [] INT f) INT: UPB AWAIT f;
+  FUT [] INT variable;
+  variable := identity;
+  REF FUT [] INT behind_ref = HEAP FUT [] INT;
+  behind_ref := FUT [] INT (identity);
+  Later declared = variable;
+  Holder holder = (4, ASYNC ((5, 6)));
+  PURE PROC count_plus = ([] INT r) INT: UPB r + 10;
+  FUT PURE PROC ([] INT) INT counter = ASYNC (count_plus);
+  print ((whole (size (identity), 0), " ", whole (UPB AWAIT behind_ref, 0), " ", whole (size (declared), 0), " ",
+          whole (n OF holder + size (part OF holder), 0), " ", whole ((AWAIT counter) (AWAIT variable), 0), newline))
+END

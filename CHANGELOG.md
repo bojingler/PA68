@@ -7,6 +7,11 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-18
 
+- **X225b**: the declarer after `FUT` is formal wherever `FUT` stands (Foundation 1.3.1 Amendment 4, §2.13.1; D124):
+  bounds or `FLEX` there, directly, in a field or in a row's element, are `E-SYN-55` in an identity, a parameter, a
+  cast, behind `REF`, a generator, a variable declaration and a mode declaration; a `REF`, `PROC`, `PURE PROC` or
+  `UNION` inside keeps its own rule (`E-MODE-137`). The check of declarers had no arm for `FUT`: `FUT [1 : 3] INT`
+  and `FUT FLEX [] INT` were taken everywhere, and the declarers behind them went unchecked.
 - **X225a**: a formal declarer specifies a deflexed mode (RR 4.6.1.b; Foundation 1.3.1 Amendment 4, §2.13.1; D124)
   in the mode table itself: the parameters and the yield of a routine mode, `PURE` or not, the mode after `FUT`, the
   constituents of a union, and a formal declarer by itself. `PROC (STRING) STRING` is `PROC ([] CHAR) [] CHAR` (a

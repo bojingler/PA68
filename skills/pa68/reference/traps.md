@@ -171,7 +171,12 @@ BEGIN [1 : 3] INT x = (1, 2, 3); SKIP END
 
 A formal declarer specifies the row without `FLEX`: a mode indication of a flexible mode there names the deflexed
 mode, so `PROC (STRING) INT` is `PROC ([] CHAR) INT`, `UNION (STRING, INT)` is `UNION ([] CHAR, INT)` and
-`STRING s = "ab"` declares `s` of the mode `[] CHAR`.
+`STRING s = "ab"` declares `s` of the mode `[] CHAR`. The declarer after `FUT` is formal wherever `FUT` stands, a
+variable and a generator included (`FUT [] INT f;` holds a completed future): bounds or `FLEX` there are `E-SYN-55`.
+
+```algol68 refused E-SYN-55
+BEGIN FUT [1 : 3] INT f; SKIP END
+```
 
 ## Two spellings of one mode
 

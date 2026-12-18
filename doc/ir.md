@@ -145,7 +145,7 @@ the yield; only a yield that is voided is not checked). A bound of a mode declar
 declares or loops (RR 4.6.2.a): its frame is that environ. So is a bound whose generators lead
 back to its own mode declaration (X188: through what generating elaborates, a row's bounds and
 element and a structure's fields, to the modes of the same range and their plain bounds; a formal
-position elaborates no bound): the mode is applied inside its own bound, and the recursion is the
+position elaborates no bound, the declarer after `FUT` included: X225b): the mode is applied inside its own bound, and the recursion is the
 run's. No more bounds than these: a routine bound is made where its declaration is elaborated, and
 an application before that fails (D80) where the Report elaborates a plain bound.
 

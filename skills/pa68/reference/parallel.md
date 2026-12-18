@@ -63,7 +63,7 @@ BEGIN INT n := 0; PAR (n := 1); SKIP END
 - `FUT M f = ASYNC (clause)` starts the clause as a task and yields its future; `AWAIT f` waits for the value and
   yields it, as often as it is asked. `ASYNC` needs a position that gives its mode, a declaration of the future:
   `AWAIT ASYNC (...)` is refused. The declarer after `FUT` is formal, as a parameter's
-  is: `FUT STRING` is `FUT [] CHAR`.
+  is: `FUT STRING` is `FUT [] CHAR`, and `FUT [1 : 3] INT` is `E-SYN-55` wherever it stands.
 - All three stand in strong positions only, never voided (`E-EFF-7`): they make a value, or nothing.
 
 ```algol68 refused E-EFF-7
