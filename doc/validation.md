@@ -668,7 +668,11 @@ among constituents that invoke (the strands of the postludes), the refusals `E-M
 and `GA68` accessed, a cost (the indicants of the skeleton taken at every step: `tests/mod/many_calls.a68`), and
 decisions of the scope pass that no output shows. Two (a module inside a module that takes by parameter, a module
 nothing invokes kept static) were told by one program of sixty in an earlier form of the shapes and are not now:
-shapes that rare are not counted on.
+shapes that rare are not counted on. Nor do they make the shape of X220c: an operator that a revelation brings into a
+parallel clause beside a priority of its own that the serial clause around declares (the second kind's serial clauses
+declare an operator of a module's word, but such a clause around an access clause that reveals it is rare: no program
+of 3000 that main's build ran otherwise); `tests/mod/access_parallel_reveals.a68` and `access_parallel_modules.a68`
+hold it.
 
 ## Lifetimes of what modules declare (`tests/tools/mod-life.py`)
 

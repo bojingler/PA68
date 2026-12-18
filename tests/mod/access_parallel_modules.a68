@@ -1,0 +1,17 @@
+COMMENT (X220c) A call in a parallel clause names the module that the revelations around it reveal before one the
+  range around declares: Outer publicizes a module Twin, the range around declares another Twin, and the clause of the
+  chain ACCESS Outer ACCESS Twin is a parallel one.  The access clause inside it names Outer's Twin, invoked by the
+  chain (so it invokes nothing, as a clause in a constituent must), and reads the operator SPAN with the priority 9
+  of that Twin: 1 SPAN 2 * 3 = (1 SPAN 2) * 3 = 36.  Until X220c the tokens put what the chain reveals into the range
+  around the parallel clause, where the range's own Twin came first, and read SPAN with that one's priority 1
+  (1 SPAN 6 = 16), while the identification took Outer's operator COMMENT
+BEGIN
+  MODULE Twin = DEF PUB PRIO SPAN = 1; PUB PURE OP SPAN = (INT a, b) INT: 100 * a + b; SKIP FED;
+  MODULE Outer = DEF
+    PUB MODULE Twin = DEF PUB PRIO SPAN = 9; PUB PURE OP SPAN = (INT a, b) INT: 10 * a + b; SKIP FED;
+    SKIP
+  FED;
+  ACCESS Outer ACCESS Twin PAR (ACCESS Twin (print ((whole (1 SPAN 2 * 3, 0), newline))), SKIP);
+  [] INT r = ACCESS Outer ACCESS Twin DPAR (ACCESS Twin (1 SPAN 2 * 3), ACCESS Twin (2 SPAN 1 * 2));
+  print ((whole (r[1], 0), " ", whole (r[2], 0), newline))
+END

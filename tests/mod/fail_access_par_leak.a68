@@ -1,0 +1,9 @@
+COMMENT (X220c) What a revelation of a parallel clause reveals stays inside the access clause: behind it the operator
+  UPON that Shape publicizes is not declared, and the formula is no formula there (the syntax errors).  Until X220c
+  the tokens revealed UPON with its priority into the range around the clause, the formula was read, and only its
+  operator was not found (E-MODE-127) COMMENT
+BEGIN
+  MODULE Shape = DEF PUB PRIO UPON = 9; PUB OP UPON = (INT a, b) INT: 10 * a + b; SKIP FED;
+  ACCESS Shape PAR (print ((whole (1 UPON 2 * 3, 0), newline)), SKIP);
+  print ((whole (1 UPON 2 * 3, 0), newline))
+END

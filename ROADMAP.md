@@ -99,7 +99,7 @@ what it still needs (the items are under their areas below):
     declaration; two operators of one range on firmly related unions; a voided `FILE` value in a body; a malformed
     UTF-8 sequence in a comment; `E-MOD-6` in a module's prelude;
   - meanings that change when corrected: `AWAIT` of a future never assigned; a formal declarer in a routine mode or a
-    union kept as written; `E-MOD-19` by the nodes and by the tokens; an event routine
+    union kept as written; an event routine
     or a kept format that jumps back into an ended clause of labels; a complex division by zero without the real
     check;
   - engines that disagree: a `LONG REAL` denotation at a tie natively; `SHORT REAL` `0.0 ** -1` through
@@ -159,8 +159,6 @@ construct costs in `doc/`.
 - [Beta 1] `E-MOD-6` for a label or a completer directly in a module's prelude (Lindsey and Boom 4.9.1.e) is not
   issued: such a prelude is taken, and X138, X184 and X202 gave its jumps a meaning (spec/modules.md 3.2); to be
   decided before Beta 1 (refused, it may be taken again later; taken, it stays).
-- [Beta 1] A mode declared in the enclosed clause of an access clause hides a module of that word for the nodes
-  (`E-MOD-19`) but not for the tokens, so the hidden module's operators are still read there.
 - [Beta 2] `E-MOD-14` where an access clause invokes in a parallel clause's constituent, a format text or a bound, and
   for modes and routine texts that stack modules hand on; `E-MOD-15` for a module declared in a session's input or a
   module compiled for itself, and for a packet publicizing a module in a session; `E-MOD-8` for two packets that refer

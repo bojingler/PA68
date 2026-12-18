@@ -250,7 +250,7 @@ The module facility is Lindsey and Boom's (spec/modules.md, Companion M); its se
 | `E-MOD-16` | a unit that defines `STANDARD`, `GA68` or `JIT` given otherwise than with `--standard`, the program included | link | `tests/mod/fail_given_standard.a68` |
 | `E-MOD-17` | a unit given with `--standard` that defines none of `STANDARD`, `GA68`, `JIT` | link | `tests/mod/fail_standard_given.a68` |
 | `E-MOD-18` | an access clause that names `STANDARD` or `GA68`: the standard environment is no module to access, what it declares is seen everywhere | identification | `tests/mod/standard_named.a68` |
-| `E-MOD-19` | a module hidden by a mode indication, an operator or a priority of the same bold word that a range around the access clause declares | identification | `tests/mod/fail_hidden_operator.a68` |
+| `E-MOD-19` | a module hidden by a mode indication, an operator or a priority of the same bold word that a range around the access clause declares, or that a revelation around it reveals (X220c) | identification | `tests/mod/fail_hidden_operator.a68` |
 | `E-MOD-22` | a `POSTLUDE` in an input of a session: an input is a declaration or a unit, and the clause behind the word would be the postlude of the module the session makes of it (X184) | identification | `tests/repl/input_postlude.in` |
 
 ## The foreign interface (`E-FFI`)

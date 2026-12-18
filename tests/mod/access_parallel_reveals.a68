@@ -1,0 +1,16 @@
+COMMENT (X220c) A revelation reveals into the range of its own clause also where that clause is a parallel clause
+  (PAR, DPAR, DPAR FOR): there the priority 9 that Shape publicizes for UPON hides the range's own priority 1, and its
+  operator the range's operator; behind the access clause the range's own are seen again.  Until X220c the tokens
+  revealed into the range around such a clause, where its own priority came first: 16, 42, 16, 26 and 16 for 36, 82,
+  36, 66 and 36 COMMENT
+BEGIN
+  MODULE Shape = DEF PUB PRIO UPON = 9; PUB PURE OP UPON = (INT a, b) INT: 10 * a + b; SKIP FED;
+  PRIO UPON = 1;
+  OP UPON = (INT a, b) INT: a - b;
+  [] INT r = ACCESS Shape DPAR (1 UPON 2 * 3, 4 UPON 1 * 2);
+  [] INT q = ACCESS Shape DPAR FOR i TO 2 DO i UPON 2 * 3 OD;
+  print ((whole (r[1], 0), " ", whole (r[2], 0), " ", whole (q[1], 0), " ", whole (q[2], 0), newline));
+  ACCESS Shape PAR (print ((whole (1 UPON 2 * 3, 0), newline)), SKIP);
+  ACCESS Shape (print ((whole (1 UPON 2 * 3, 0), newline)));
+  print ((whole (5 UPON 2 * 3, 0), newline))
+END

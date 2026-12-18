@@ -750,8 +750,8 @@ def mutants(g, p, seed):
                     declares one, nor a module of a packet, whose file is the program's);
       cycle.a68     a module whose head calls a module of its frame is called in that one's head (E-MOD-8);
       hidden.a68    an access clause of one revelation put in a closed clause that declares a mode indication of the word of
-                    a module it calls, its enclosed clause given a formula of that module's operator (E-MOD-19, and a syntax
-                    error: the formula is no formula where the module is hidden, X136);
+                    a module it calls, its enclosed clause given a formula of that module's operator (E-MOD-19, and the
+                    formula's operator not found: X220c reads the formula as written where the module is hidden);
       postlude.a68  (X220a) a declaration at the head of a module's postlude (E-MOD-6)"""
     import copy
     r = random.Random(seed * 31 + 7); out = []
@@ -797,10 +797,9 @@ def mutants(g, p, seed):
     if cands:
         i, n, op = r.choice(cands); p2 = copy.deepcopy(p); e2 = sites(p2)[i][0]
         e2[2][1][1].insert(0, ("raw", f"INT zzop = 1 {op} 2 + 3"))
-        # (the mode in a closed clause of its own around the access clause: hidden_in_revelation.a68 in plan/scratch/v12/t shows
-        #  that X136's form of the tokens does not hide a module that a revelation brings from the bold words of that
-        #  revelation's own enclosed clause: E-MODE-127 there, not the syntax error; a defect of the diagnostics only)
-        out.append(("hidden.a68", Render(wrap={id(e2): f"MODE {n} = INT"}).program(p2), ["E-MOD-19", "E-SYN-"],
+        # (X220c: the tokens read a hidden call on as if nothing hid it, so the formula is read as written and its operator
+        #  is not identified, E-MODE-127, behind E-MOD-19; X136's form had the parser's syntax errors there)
+        out.append(("hidden.a68", Render(wrap={id(e2): f"MODE {n} = INT"}).program(p2), ["E-MOD-19", "E-MODE-127"],
                     f"BEGIN MODE {n} = INT; ACCESS {n} ... END, the enclosed clause given a formula of {n}'s operator {op}"))
     pairs = [(m, x) for (m, x) in g.siblings if own(x)]
     if pairs:

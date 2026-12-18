@@ -1,0 +1,12 @@
+COMMENT (X220c) What an access clause reveals forms a range around its enclosed clause (Companion M 4.2): a mode
+  declared directly in the enclosed clause of ACCESS Outer hides the module Shape that Outer publicizes, for the
+  access clause inside (E-MOD-19, by the nodes as by the tokens): neither sides nor the operator UPON with its
+  priority are revealed there, so the formula is no formula (the syntax errors behind it).  Until X220c the tokens
+  took the module and read the formula, and only its operator was not found (E-MODE-127) COMMENT
+BEGIN
+  MODULE Outer = DEF
+    PUB MODULE Shape = DEF PUB INT sides = 4; PUB PRIO UPON = 9; PUB OP UPON = (INT a, b) INT: 10 * a + b; SKIP FED;
+    SKIP
+  FED;
+  ACCESS Outer (MODE Shape = INT; ACCESS Shape (print ((whole (sides, 0), newline, whole (1 UPON 2, 0), newline))))
+END

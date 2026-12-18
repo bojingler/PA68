@@ -543,6 +543,9 @@ MOD_TESTS += tests/mod/fail_postlude_series.a68 tests/mod/fail_given_program.a68
 # (X220b) D80 at an access clause in Lindsey and Boom's order (3.6.2.b): a call is tested where the search for the
 # first uninvoked module takes it, behind the modules invoked before it and before those of its own module's head
 MOD_TESTS += tests/mod/fail_access_order.a68 tests/mod/access_order_jump.a68 tests/mod/fail_access_order_head.a68 tests/mod/fail_access_order_first.a68
+# (X220c) a revelation reveals into the range of its own clause, around which a mode of that clause or one the
+# revelation reveals hides a module (E-MOD-19, the identification's), also where the clause is a parallel one
+MOD_TESTS += tests/mod/fail_hidden_inside.a68 tests/mod/access_parallel_reveals.a68 tests/mod/fail_access_par_leak.a68 tests/mod/access_parallel_modules.a68 tests/mod/fail_revealed_hider.a68 tests/mod/revealed_not_hider.a68
 # the tables of the characters (rt/lib/chartables.a68, the module CHARTABLES) are generated from the Unicode Character
 # Database of the version UCD_VERSION in the prerequisite cache (contrib/download_prerequisites --only ucd);
 # check-lib verifies the text is the generated one and compares what the modules say of every code point with the

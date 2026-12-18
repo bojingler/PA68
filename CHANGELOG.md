@@ -7,6 +7,17 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-18
 
+- **X220c**: which module a call names, by the tokens as by the nodes (the parser reads the operators, priorities and
+  modes a revelation brings before the identification). A revelation whose clause begins with `PAR` or `DPAR`
+  revealed into the range around the access clause, where that range's own priority of an operator came first:
+  `ACCESS Shape PAR (... 1 UPON 2 * 3 ...)` with Shape's `UPON` at priority 9 beside the range's at 1 printed 16 where
+  36 is right, on every engine, and Shape's operators leaked behind the clause for the parser. A call that a bold word
+  of another kind hides (`E-MOD-19`) is refused by the identification alone now: for the parser it names the module it
+  would name if nothing hid it, so the text reads as written and `E-MOD-19` comes first (the parser told syntax errors
+  before it). And a mode, an operator or a priority that a revelation reveals hides a module of that word around its
+  clause, as one declared there does (Companion M 4.2): `ACCESS X (ACCESS M (...))` where X publicizes `MODE M` is
+  `E-MOD-19`; it named the module M around.
+
 - **X220b**: D80 at an access clause in Lindsey and Boom's order (3.6.2.a, b): a call of a module of a range that is not
   made yet fails where the search for the first uninvoked module takes its indication, behind the invocations that
   search made before it and before those of its own module's head. So `ACCESS A, B` with B declared behind the clause

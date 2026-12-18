@@ -39,7 +39,7 @@ END
   what a `WHILE` part declares in the `DO` part, what a prelude declares in the postlude.
 - Names of modules are bold words: no reserved words (`NEST`, `PURE`, `LONG`, `FI` ...), and in one range a bold
   word is a module, a mode or an operator, one of them. A mode, an operator or a priority declared in a range hides
-  a module of that word around it (`E-MOD-19`).
+  a module of that word around it (`E-MOD-19`), and so does one that an access clause around reveals.
 - The standard environment is no module: `ACCESS STANDARD` is `E-MOD-18`; what it declares is seen everywhere.
 
 ```algol68 refused E-ID-2

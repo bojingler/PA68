@@ -1,0 +1,12 @@
+COMMENT (X220c) a mode M that X publicizes is revealed into the range around the clause of ACCESS X (Companion M 4.2)
+  and hides the module M around it for the access clause inside, as one declared there would (X136's rule): E-MOD-19
+  (before: the module M around was named).  So in the prelude of a module whose head calls X (Y), and in the clause of
+  a module that publicizes what X publicizes through a PUB call of its head (Z) COMMENT
+BEGIN
+  MODULE M = DEF PUB PRIO UPON = 9; PUB OP UPON = (INT a, b) INT: a * 10 + b FED;
+  MODULE X = DEF PUB MODE M = INT FED;
+  MODULE Z = ACCESS PUB X DEF SKIP FED;
+  MODULE Y = ACCESS X DEF PUB INT y = 0; ACCESS M (SKIP) FED;
+  ACCESS X (M k = 2; ACCESS M (print ((whole (1 UPON k * 3, 0), new_line))));
+  ACCESS Z (ACCESS M (SKIP))
+END

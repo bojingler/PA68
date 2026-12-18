@@ -231,17 +231,45 @@ DEF
                     priority.  Such a bold word hides a module of that indication around its range: bold words of different
                     kinds are not independent (RR 7.1.1, 7.2.1; Companion M 2), and in one range the link refuses them
                     together (E-SYN-39).  The declarations stand in the declarations of a serial clause, as a module's do COMMENT
-                  INT nh := 0; [1 : nn] INT hide_sym, hide_range;
+                  INT nh := 0; [1 : nn] INT hide_sym, hide_range, hide_group;
                   FOR q TO nn DO
                     INT k = kind OF nodes[q];
                     IF (k = nk_mode_decl OR k = nk_op_decl OR k = nk_prio_decl) AND sym OF nodes[q] > 0 AND parent[q] /= 0 THEN
                       BOOL of_a_module := FALSE;
                       FOR m TO nm WHILE NOT of_a_module DO of_a_module := (module_def[m] /= 0 | sym OF nodes[module_def[m]] = sym OF nodes[q] | FALSE) OD;
-                      IF of_a_module THEN nh +:= 1; hide_sym[nh] := sym OF nodes[q]; hide_range[nh] := parent[parent[q]] FI
+                      IF of_a_module THEN nh +:= 1; hide_sym[nh] := sym OF nodes[q]; hide_range[nh] := parent[parent[q]]; hide_group[nh] := parent[q] FI
                     FI
                   OD;
                   PROC hides = (INT range, INT sy) BOOL:
                     BEGIN BOOL is := FALSE; FOR h TO nh WHILE NOT is DO is := hide_sym[h] = sy AND hide_range[h] = range OD; is END;
+                  COMMENT (X220c) a revelation hides as a range does: what it reveals forms a range around its clause, and the
+                    declarations revealed apply there as if declared in that range (Companion M 4.2), so a mode indication, an
+                    operator or a priority that a module of the revelation publicizes hides a module of that word around it
+                    (X136's rule).  What module m publicizes of them: such a declaration with PUB directly in its prelude, or
+                    one that the modules of the PUB calls of its head publicize COMMENT
+                  [1 : nm + 1] BOOL asked_hider; FOR m TO nm + 1 DO asked_hider[m] := FALSE OD;
+                  PROC publicizes_hider = (INT m, INT sy) BOOL:
+                    IF (m = 0 | TRUE |: module_def[m] = 0 | TRUE | asked_hider[m]) THEN FALSE
+                    ELSE asked_hider[m] := TRUE; BOOL is := FALSE;
+                         INT head = first OF nodes[module_def[m]]; INT prelude = next OF nodes[head];
+                         FOR h TO nh WHILE NOT is DO is := hide_sym[h] = sy AND hide_range[h] = prelude AND aux OF nodes[hide_group[h]] = 1 OD;
+                         IF NOT is AND kind OF nodes[head] = nk_access THEN
+                           INT c := first OF nodes[head];
+                           WHILE c /= 0 AND NOT is DO
+                             IF kind OF nodes[c] = nk_module_name AND aux OF nodes[c] = 1 THEN is := publicizes_hider (resolve (c), sy) FI;
+                             c := next OF nodes[c]
+                           OD
+                         FI;
+                         asked_hider[m] := FALSE; is
+                    FI;
+                  PROC reveals_hider = (INT rev, INT sy) BOOL:   # by the modules that the revelation rev calls #
+                    BEGIN BOOL is := FALSE; INT c := first OF nodes[rev];
+                          WHILE c /= 0 AND NOT is DO
+                            IF kind OF nodes[c] = nk_module_name THEN is := publicizes_hider (resolve (c), sy) FI;
+                            c := next OF nodes[c]
+                          OD;
+                          is
+                    END;
                   PROC resolve = (INT c) INT:
                     IF state[c] = 2 THEN named[c]
                     ELIF state[c] = 1 THEN 0
@@ -258,10 +286,16 @@ DEF
                            IF found = 0 AND NOT hidden[c] THEN
                              INT k = kind OF nodes[up];
                              IF k = nk_access THEN   # (the calls of the revelation themselves lie outside its range) #
-                               IF kind OF nodes[child] /= nk_module_name THEN found := revealed (up, sy) FI
+                               IF kind OF nodes[child] /= nk_module_name THEN
+                                 found := revealed (up, sy);
+                                 IF found = 0 THEN hidden[c] := reveals_hider (up, sy) FI   # (X220c) #
+                               FI
                              ELIF k = nk_module_def THEN
                                INT head = first OF nodes[up];
-                               IF child /= head AND kind OF nodes[head] = nk_access THEN found := revealed (head, sy) FI
+                               IF child /= head AND kind OF nodes[head] = nk_access THEN
+                                 found := revealed (head, sy);
+                                 IF found = 0 THEN hidden[c] := reveals_hider (head, sy) FI   # (X220c) #
+                               FI
                              FI
                            FI;
                            child := up; up := parent[up]
@@ -1360,7 +1394,9 @@ DEF
     OD;
     COMMENT (M2d-2) the revelations by their tokens: the unit, the ACCESS token, the token behind its module calls, and the
       range it opens (that of the opener of the clause, which may stand behind further revelations; the DEF range
-      for the head of a module text) COMMENT
+      for the head of a module text).  (X220c) A clause that begins with PAR or DPAR opens its range at the bracket
+      or the FOR behind the word: the token behind the word stands in the range around the access clause, and what
+      the revelation reveals went there (`opener_of`) COMMENT
     [1 : n] INT tokens_of; FOR u TO n DO tokens_of[u] := UPB tokens OF lexed[u] OD;
     PROC kdu = (INT u, INT k) INT: (k < 1 OR k > tokens_of[u] | 0 | kind OF (tokens OF lexed[u])[k]);
     PROC calls_end = (INT u, INT from) INT:   # the token behind the module calls that begin at from #
@@ -1372,6 +1408,7 @@ DEF
             OD;
             e
       END;
+    PROC opener_of = (INT u, INT k) INT: (kdu (u, k) = tk_par OR kdu (u, k) = tk_dpar | k + 1 | k);
     INT rv_cap := 64, nrv := 0;
     REF [] INT rv_unit := HEAP [1 : rv_cap] INT, rv_tok := HEAP [1 : rv_cap] INT, rv_end := HEAP [1 : rv_cap] INT, rv_range := HEAP [1 : rv_cap] INT;
     FOR u TO n DO
@@ -1380,6 +1417,7 @@ DEF
         IF kdu (u, q) = tk_access THEN
           INT e = calls_end (u, q + 1); INT opener := e;
           WHILE kdu (u, opener) = tk_access DO opener := calls_end (u, opener + 1) OD;
+          opener := opener_of (u, opener);   # (X220c) #
           IF opener < last THEN
             IF nrv = rv_cap THEN
               REF [] INT a2 = HEAP [1 : 2 * rv_cap] INT, b2 = HEAP [1 : 2 * rv_cap] INT, c2 = HEAP [1 : 2 * rv_cap] INT, d2 = HEAP [1 : 2 * rv_cap] INT;
@@ -1441,38 +1479,22 @@ DEF
            OD;
            rv_busy[v] := FALSE; found
       FI;
-    COMMENT (X136) the skeleton's indicants that a module's indication may be hidden by (their bold word is that of a
-      module): by unit, their symbols and ranges, taken once.  Taken out of the skeleton at every step of every call,
-      the row of a unit's indicants was copied whole by the bootstrap compiler and never given back: a generated
-      program of 316 lines with many module calls held 14.5 GB in the reference interpreter's front end (0.3 GB
-      before) COMMENT
-    [1 : n] REF [] INT hider_sym, hider_range; [1 : n] INT hider_count;
-    FOR u TO n DO
-      [] Indicant ds = indicants OF skels[u]; INT k := 0;
-      PROC of_a_module = (INT sy) BOOL: BEGIN BOOL is := FALSE; FOR t TO ntm WHILE NOT is DO is := tm_sym[t] = sy OD; is END;
-      FOR i TO UPB ds DO IF of_a_module (sym OF ds[i]) THEN k +:= 1 FI OD;
-      REF [] INT hs = HEAP [1 : k + 1] INT, hr = HEAP [1 : k + 1] INT; INT j := 0;
-      FOR i TO UPB ds DO IF of_a_module (sym OF ds[i]) THEN j +:= 1; hs[j] := sym OF ds[i]; hr[j] := range OF ds[i] FI OD;
-      hider_sym[u] := hs; hider_range[u] := hr; hider_count[u] := k
-    OD;
     COMMENT which module a module call names, by the tokens: the one declared in the nearest range around the call (r: the
       range the call stands in, of unit u) or revealed into it by a revelation (M2d-2), else the module of a
-      packet (Companion M 4.2; the same rule by the nodes is `named_modules`).  (X136) A range that declares the bold
-      word as a mode indication, an operator or a priority (the skeleton's indicants) hides the modules around it: the
-      call names none (and the identification says so, E-MOD-19) COMMENT
+      packet (Companion M 4.2; the same rule by the nodes is `named_modules`).  (X220c) A bold word of another kind
+      that hides a module around its range (X136) makes the call name no module for the nodes, which refuse it
+      (E-MOD-19).  The tokens decide only how the text is read: for them a hidden call names the module it would name
+      if nothing hid it, so the text parses as written and E-MOD-19 is the first thing told (X136 hid it here too, and
+      the formulas that apply what the module reveals were syntax errors told before it) COMMENT
     PROC module_named = (INT u, INT r, INT sy) INT:
-      BEGIN INT found := 0; INT a := r; BOOL hidden := FALSE;
+      BEGIN INT found := 0; INT a := r;
             WHILE a /= 0 AND found = 0 DO
               FOR t TO ntm WHILE found = 0 DO IF tm_unit[t] = u AND tm_sym[t] = sy AND tm_decl[t] = a THEN found := t FI OD;
               # (the revelations of a chain reveal into one range: the later one is the inner one) #
               FOR v FROM nrv BY -1 TO 1 WHILE found = 0 DO IF rv_unit[v] = u AND rv_range[v] = a THEN found := revealed_by (v, sy) FI OD;
-              IF found = 0 THEN
-                REF [] INT hs = hider_sym[u], hr = hider_range[u];
-                FOR i TO hider_count[u] WHILE NOT hidden DO hidden := (hs[i] = sy | hr[i] = a | FALSE) OD
-              FI;
-              a := (hidden | 0 | parent OF (ranges OF skels[u])[a])
+              a := parent OF (ranges OF skels[u])[a]
             OD;
-            FOR t TO ntm WHILE (found = 0 | NOT hidden | FALSE) DO
+            FOR t TO ntm WHILE found = 0 DO
               IF tm_decl[t] = 0 AND tm_sym[t] = sy THEN IF unit_kind[tm_unit[t]] = 0 THEN found := t FI FI
             OD;
             found
@@ -1535,6 +1557,7 @@ DEF
               IF kd (q) = tk_access THEN
                 INT e = behind_calls (q + 1); INT opener := e;
                 WHILE kd (opener) = tk_access DO opener := behind_calls (opener + 1) OD;
+                opener := opener_of (u, opener);   # (X220c) #
                 INT r = (opener < last | (range_of OF skels[u])[opener + 1] | 0); BOOL of_module_text = kd (opener) = tk_def;
                 INT j := q + 1; INT first_new = nimp + 1;
                 WHILE j < e DO

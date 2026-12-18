@@ -475,8 +475,8 @@ DEF
             INT k = module_of_call (c);
             STRING called = symbols[sym OF nodes[c]];
             IF (named[c] = 0 | hidden[c] | FALSE) THEN
-              error (c, "E-MOD-19", "a range around the access clause declares " + called + " as a mode indication, an operator or a priority, and that hides the module "
-                                    + called + " around it: bold words of different kinds hide each other (RR 7.2.1, Companion M 2)")
+              error (c, "E-MOD-19", "a range around the access clause declares " + called + " (or a revelation around it reveals it) as a mode indication, an operator or a priority, and that hides the module "
+                                    + called + " around it: bold words of different kinds hide each other (RR 7.2.1, Companion M 2, 4.2)")
             ELIF (named[c] >= 1 AND named[c] <= UPB unit_of_standard | unit_of_standard[named[c]] AND (called = "STANDARD" OR called = "GA68") | FALSE) THEN
               COMMENT (X136) the standard environment is no module: what it declares is seen everywhere, and an access
                 clause that names it invoked nothing; a module of the program's of that name was taken for it without a
