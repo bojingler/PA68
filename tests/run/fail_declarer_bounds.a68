@@ -17,7 +17,7 @@ BEGIN
   REF [] INT name = r;
   [1 : 2] STRUCT (INT n, [1 : 2] INT part) records;
   PROC ([] INT, REF [] INT) [] INT routine = ([] INT a, REF [] INT b) [] INT: a;
-  MODE Vector = [] INT, Sized = [1 : 3] INT;
+  MODE Vector = FLEX [1 : 0] INT, Sized = [1 : 3] INT;
   Sized sized := fine;
   print ((whole (UPB fine + UPB name + UPB sized, 0), newline))
 END

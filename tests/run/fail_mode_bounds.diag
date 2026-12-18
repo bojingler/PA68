@@ -1,0 +1,6 @@
+fail_mode_bounds.a68:8:22: error E-MODE-136: a row without bounds in the declarer of a mode declaration, which is an actual declarer (RR 4.2.1.b, 4.6.1.j): FLEX [1 : 0] for a row of any length, REF [] for a row another owns
+fail_mode_bounds.a68:9:14: error E-MODE-136: a row without bounds in the declarer of a mode declaration, which is an actual declarer (RR 4.2.1.b, 4.6.1.j): FLEX [1 : 0] for a row of any length, REF [] for a row another owns
+fail_mode_bounds.a68:10:46: error E-MODE-136: a row without bounds in the declarer of a mode declaration, which is an actual declarer (RR 4.2.1.b, 4.6.1.j): FLEX [1 : 0] for a row of any length, REF [] for a row another owns
+fail_mode_bounds.a68:11:23: error E-MODE-136: a row without bounds in the declarer of a mode declaration, which is an actual declarer (RR 4.2.1.b, 4.6.1.j): FLEX [1 : 0] for a row of any length, REF [] for a row another owns
+fail_mode_bounds.a68:12:19: error E-MODE-136: a row without bounds in the declarer of a mode declaration, which is an actual declarer (RR 4.2.1.b, 4.6.1.j): FLEX [1 : 0] for a row of any length, REF [] for a row another owns
+fail_mode_bounds.a68:17:23: error E-MODE-137: bounds in a formal declarer: only a variable declaration and a generator have them (RR 4.6.1.k, l)

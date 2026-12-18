@@ -1,6 +1,6 @@
 MODE P = STRUCT (INT v, REF P n)
 MODE R = STRUCT (INT v, REF STRUCT (INT v, REF STRUCT (BOOL v, REF R n) n) n)
-MODE Rec = STRUCT (FLEX [] INT a, [] INT b), Rec2 = STRUCT ([] INT a, FLEX [] INT b), K = STRUCT ([] INT a, FLEX [] REAL b)
+MODE Rec = STRUCT (FLEX [1 : 0] INT a, [1 : 0] INT b), Rec2 = STRUCT ([1 : 0] INT a, FLEX [1 : 0] INT b), K = STRUCT ([1 : 0] INT a, FLEX [1 : 0] REAL b)
 UNION (INT, REAL) u := 1.5
 UNION (P, R) pr := P (7, NIL)
 UNION (Rec, K, Rec2) rk := K ((1, 2), (3.5, 4.5))

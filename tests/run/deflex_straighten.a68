@@ -20,7 +20,7 @@ BEGIN
   OD;
   print ((" ", whole (UPB items, 0), new_line));
   # the other way round: the union has the record with the flexible field, a united value holds it without #
-  MODE Plain = STRUCT ([] CHAR name, INT age);
+  MODE Plain = STRUCT ([1 : 0] CHAR name, INT age);   # (bounds elaborated nowhere: Plain stands only where declarers are formal; D121) #
   MODE Entry = UNION (Rec, PROC (REF FILE) VOID);
   UNION (Plain, [] Plain) one := Plain ("cy", 40);
   [] Plain pair = (("di", 2), ("ed", 3));

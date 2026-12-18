@@ -186,7 +186,7 @@ broken text may draw codes of several passes; those behind the first are often c
 | `E-MODE-133` | a structure display where a `FORMAT` is required: a format is yielded by a format text only (RR 10.3.4.1.2) | coercion | `tests/run/fail_coerce_codes.a68` |
 | `E-MODE-134` | `NIL` where a value is wanted: it is a name and cannot be dereferenced (RR 5.2.4.1.a) | coercion | `tests/coerce/nil_value.a68` |
 | `E-MODE-135` | a selector twice in one structure | modes | `tests/run/fail_unique.a68` |
-| `E-MODE-136` | a row without bounds in an actual declarer: a variable or a generator needs them (RR 4.6.1.j) | modes | `tests/run/fail_declarer_bounds.a68` |
+| `E-MODE-136` | a row without bounds in an actual declarer: a variable or a generator needs them (RR 4.6.1.j), and so does the declarer of a mode declaration outside `REF`, unions and routine modes (RR 4.2.1.b; D121, X219) | modes | `tests/run/fail_declarer_bounds.a68` |
 | `E-MODE-137` | bounds in a formal or a virtual declarer (RR 4.6.1.k, l) | modes | `tests/run/fail_declarer_bounds.a68` |
 | `E-MODE-138` | an incestuous union: a constituent is a name or a parameterless routine of another, or of a union of the others (RR 4.7.1.f) | modes | `tests/run/fail_union_related.a68` |
 | `E-MODE-139` | a denotation that its mode cannot hold: an integer or a real beyond its size, a bits denotation with more bits than its width | coercion | `tests/run/fail_denotations.a68` |

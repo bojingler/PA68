@@ -1,0 +1,21 @@
+COMMENT fail_mode_bounds - (X219, decision D121) the declarer of a mode declaration is an actual declarer (RR 4.2.1.b,
+  spread 034): every row of its own, of a field of a structure at any depth and of a row's elements has bounds (4.6.1.j),
+  else E-MODE-136, whose message names FLEX [1 : 0] for a row of any length and REF [] for a row another owns.  Such a
+  mode was taken, and applied as an actual declarer its row got the bounds [1 : 0] silently.  A row behind REF (virtual)
+  and in a union or a routine mode (formal) takes none, and those declarations are taken; bounds there stay E-MODE-137
+  (the last declaration) COMMENT
+BEGIN
+  MODE Bag = STRUCT ([] INT items, INT n);
+  MODE Row = [] REAL;
+  MODE Deep = STRUCT (INT k, STRUCT (BOOL b, [] CHAR text) inner);
+  MODE Grid = [1 : 2] [] INT;
+  MODE Flexible = FLEX [] INT;
+  MODE Writer = PROC (INT, REF [] CHAR, INT) INT;
+  MODE Either = UNION ([] INT, REAL);
+  MODE Owned = STRUCT (REF [] INT rows, INT n);
+  MODE Store = STRUCT (FLEX [1 : 0] INT items, INT n);
+  MODE Wrong = UNION ([1 : 2] INT, REAL);
+  Store s;
+  items OF s := (1, 2, 3);
+  print ((whole (UPB items OF s, 0), newline))
+END

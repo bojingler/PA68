@@ -8,14 +8,14 @@
 6:8 MODE S = FLEX [] CHAR  class 12  shareable
 6:20 MODE S2 = FLEX [] CHAR  class 12  shareable
 6:44 MODE R = [] CHAR  class 20  shareable
-6:57 MODE Z = STRUCT (REAL re, REAL im)  class 13  shareable
-6:68 MODE Z2 = STRUCT (REAL re, REAL im)  class 13  shareable
+6:62 MODE Z = STRUCT (REAL re, REAL im)  class 13  shareable
+6:73 MODE Z2 = STRUCT (REAL re, REAL im)  class 13  shareable
 7:8 MODE PP = PURE PROC (INT) INT  class 240  shareable
 7:34 MODE PQ = PROC (INT) INT  class 241
 7:55 MODE FUTI = FUT INT  class 242  shareable
 8:8 MODE SH = STRUCT (INT a, [] CHAR s, FUT INT f, PURE PROC (REF INT) VOID p)  class 247  shareable
-8:79 MODE NS = STRUCT (INT a, REF INT r)  class 249
-8:111 MODE NS2 = [] PROC INT  class 191
+8:84 MODE NS = STRUCT (INT a, REF INT r)  class 249
+8:116 MODE NS2 = [] PROC INT  class 191
 9:8 MODE AL = STRUCT (INT v, REF #228 next)  class 228
 9:20 MODE SEM = STRUCT (REF INT F)  class 15
 9:32 MODE LB = LONG BITS  class 99  shareable
@@ -23,4 +23,4 @@
 9:65 MODE LLI = LONG LONG INT  class 89  shareable
 9:86 MODE SR = SHORT REAL  class 92  shareable
 10:8 MODE MULTI = [,,] REAL  class 253  shareable
-10:28 MODE ROWS = [] [] INT  class 255  shareable
+10:44 MODE ROWS = [] [] INT  class 255  shareable

@@ -185,7 +185,7 @@ def how_store(T, M, U, D, use):        return f"BEGIN {D}\n  REF {vir(T)} hc = H
 def how_cond(T, M, U, D, use):         return f"BEGIN {D}\n  PROC p = (BOOL b) {T}: ACCESS {M} (IF b THEN {U} ELSE {U} FI);\n  {T} v = p (TRUE);\n  {use}\nEND\n"
 def how_nested(T, M, U, D, use):       return f"BEGIN {D}\n  PROC p = {T}: ACCESS {M} (ACCESS Rvhook (calls +:= 1; {U}));\n  {T} v = p;\n  {use}\nEND\n"
 def how_inner(T, M, U, D, use):        return f"BEGIN {D}\n  PROC p = {T}: ACCESS Rvhook (calls +:= 1; ACCESS {M} ({U}));\n  {T} v = p;\n  {use}\nEND\n"
-def how_wrapped(T, M, U, D, use):      return f"BEGIN {D}\n  MODE Wrap = STRUCT ({T} f, INT k);\n  PROC p = Wrap: ACCESS {M} (Wrap ({U}, 1));\n  Wrap w = p;\n  {T} v = f OF w;\n  {use}\nEND\n"
+def how_wrapped(T, M, U, D, use):      return f"BEGIN {D}\n  MODE Wrap = STRUCT ({act(T)} f, INT k);\n  PROC p = Wrap: ACCESS {M} (Wrap ({U}, 1));\n  Wrap w = p;\n  {T} v = f OF w;\n  {use}\nEND\n"
 def how_param(T, M, U, D, use):        return f"BEGIN {D}\n  PROC take = ({T} v) VOID: ({use});\n  FOR i TO 1 DO take (ACCESS {M} ({U})) OD\nEND\n"
 def how_loopvar(T, M, U, D, use):      return f"BEGIN {D}\n  REF {vir(T)} hc = HEAP {act(T)};\n  FOR i TO 2 DO\n    ACCESS {M} (IF i = 1 THEN hc := {U} ELSE {T} v = hc; {use} FI)\n  OD\nEND\n"
 def how_serial(T, M, U, D, use):       return f"BEGIN {D}\n  PROC p = {T}: (INT z := 0; z +:= 1; ACCESS {M} (z +:= 1; {U}));\n  {T} v = p;\n  {use}\nEND\n"

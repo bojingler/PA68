@@ -4,7 +4,7 @@ COMMENT fail_deflex_related - two operators of one symbol in one range whose ope
   A formula could mean either: E-ID-7.  The legal side: deflex_hide.a68 (X128) COMMENT
 BEGIN
   MODE Rec = STRUCT (STRING name, INT n);
-  MODE Plain = STRUCT ([] CHAR name, INT n);
+  MODE Plain = STRUCT ([1 : 0] CHAR name, INT n);   # (bounds elaborated nowhere: Plain stands only where declarers are formal; D121) #
   OP NAME = (Rec x) STRING: name OF x;
   OP NAME = (Plain x) STRING: "plain";
   OP COUNT = (REF Rec x) INT: 1;

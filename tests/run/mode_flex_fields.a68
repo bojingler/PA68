@@ -1,0 +1,26 @@
+COMMENT mode_flex_fields - (X219, decision D121) the idioms that replace a row without bounds in a mode declaration: a
+  field FLEX [1 : 0] starts empty and takes a row of any length; as a parameter or an identity the mode is formal and
+  deflexed (RR 4.6.1.b), so it takes a structure whose row has any bounds; a field REF [] names a row another owns, and
+  sees its changes; a routine mode takes REF [] CHAR as it did COMMENT
+BEGIN
+  MODE Bag = STRUCT (FLEX [1 : 0] INT items, INT n);
+  MODE View = STRUCT (REF [] INT rows, INT from);
+  MODE Writer = PROC (INT, REF [] CHAR, INT) INT;
+  PROC total = (Bag b) INT: (INT s := 0; FOR i FROM LWB items OF b TO UPB items OF b DO s +:= (items OF b)[i] OD; s);
+  Bag b;
+  print ((whole (UPB items OF b, 0), " ", whole (total (b), 0), newline));
+  items OF b := (1, 2, 3); n OF b := 3;
+  print ((whole (UPB items OF b, 0), " ", whole (total (b), 0), newline));
+  items OF b := (10, 20, 30, 40, 50);
+  print ((whole (UPB items OF b, 0), " ", whole (total (b), 0), newline));
+  STRUCT ([] INT items, INT n) fixed = ((7, 8), 2);
+  print ((whole (total (fixed), 0), newline));
+  [1 : 4] INT owned := (1, 1, 1, 1);
+  View v = (owned, 2);
+  owned[3] := 5;
+  print ((whole ((rows OF v)[3], 0), " ", whole (UPB rows OF v, 0), newline));
+  Writer w = (INT k, REF [] CHAR text, INT m) INT: (text[1] := "z"; k + UPB text + m);
+  [1 : 3] CHAR letters := "abc";
+  INT written = w (1, letters, 2);
+  print ((whole (written, 0), " ", letters, newline))
+END

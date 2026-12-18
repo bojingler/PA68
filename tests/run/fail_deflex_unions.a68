@@ -7,7 +7,7 @@ COMMENT fail_deflex_unions - the constituents of a union are formal declarers, w
   row, and a name of a union whose constituents are the others as values.  The legal side: deflex_unions.a68 (X128) COMMENT
 BEGIN
   MODE Rec = STRUCT (STRING name, INT n);
-  MODE Plain = STRUCT ([] CHAR name, INT n);
+  MODE Plain = STRUCT ([1 : 0] CHAR name, INT n);   # (bounds elaborated nowhere: Plain stands only where declarers are formal; D121) #
   UNION (Rec, Plain) both;
   UNION ([] STRING, [] [] CHAR) lines;
   UNION (FLEX [] FLEX [] INT, [] [] INT) grid;

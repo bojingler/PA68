@@ -54,7 +54,7 @@ and the whole check (`make check`) runs it on every change.
 | equivalence of modes (RR 7.3) | yes | |
 | deflexing of values, all the way down (RR 4.7.1) | yes | since X128; `tests/run/deflex_unions.a68` |
 | deflexing of a formal declarer inside a routine mode or a union (RR 4.6.1.b) | otherwise | kept as written: `PROC (STRING) INT` and `PROC ([] CHAR) INT` are two modes, a routine of the one is no value of the other (`E-MODE-110`); `UNION ([] STRING, INT)` and `UNION ([] [] CHAR, INT)` likewise. Algol 68 Genie agrees. ROADMAP |
-| a mode declaration with an actual declarer (RR 4.2.1.b) | otherwise | a formal one is taken as well (`MODE Bag = STRUCT ([] INT items)`): every variable of the mode then holds an empty row in that field, which takes no other (`F-bounds` at the first assignation). ROADMAP |
+| a mode declaration with an actual declarer (RR 4.2.1.b) | yes | a row without bounds there (`MODE Bag = STRUCT ([] INT items)`) is `E-MODE-136` (D121; `tests/run/fail_mode_bounds.a68`): `FLEX [1 : 0]` for a row of any length, `REF []` for a row another owns; behind `REF`, in a union and in a routine mode a row has no bounds (`tests/run/mode_flex_fields.a68`) |
 | a union of one mode, an incestuous union (RR 4.6.1.s, 4.7.1.f) | yes | `E-MODE-103`, `E-MODE-138` |
 | two operators of one range whose operands are unions that are firmly related (RR 7.1.1.k, l) | yes | `OP F = (UNION (INT, BOOL) a) INT` beside `OP F = (UNION (INT, CHAR) a) INT` is `E-ID-7` (`tests/run/fail_firm_unions.a68`; Algol 68 Genie takes them), and such an operator of an inner range hides the outer one (`fail_firm_unions_hidden.a68`) |
 | transient names of the parts of a flexible row (RR 2.1.3.6.c; Foundation §2.2) | yes | kept, such a name is `E-MODE-145` |
@@ -216,6 +216,7 @@ and the whole check (`make check`) runs it on every change.
 | an unknown intrinsic name inside those units (`E-FFI-7` by F §10) | otherwise | a failure where it is reached, not a refusal (F §12) |
 | routines as parameters of a C function (callbacks, F §4.4) | built for the call, on the calling thread (X215a, X215b); durable trampolines and callbacks from other threads: not yet (X215c, X215d) | the process ends with a diagnostic where C calls back on another thread |
 | variadic C functions | not built | no mapping: a hole's mode fixes the number of parameters |
+| a structure with a flexible array member (C99 6.7.2.1) | excluded | a structure's row field has no C type (`E-FFI-2`), and a row without bounds is no field of a mode declaration (D121): a C function sees a row as a parameter (its elements, number and stride) or behind `REF` |
 | more than six integral and eight real arguments in registers and thirty-two words beyond them in the reference interpreter | not built | a failure of class `implementation` there (F §12); the compiled engines take any number |
 
 ## 10. The tools and the observability companion (spec/observability.md)

@@ -24,6 +24,11 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   refused; a union, structure or row that holds a routine on a `FILE` holds no `FILE` value, so an `INT` united into
   one and a parameter of such a mode are taken (they were refused). `newline` in the list of a `print` inside a body
   is now told as the transput routine applied as a value.
+  A row without bounds in an actual position of a mode declaration (`MODE Bag = STRUCT ([] INT items, INT n)`) is
+  `E-MODE-136` (RR 4.2.1.b; decision D121), its message naming `FLEX [1 : 0]` for a row of any length and `REF []` for
+  a row another owns: the declaration was taken, and every variable of the mode held an empty row in that field that
+  took no other. Behind `REF` and in a union or a routine mode such a row stays legal (`MODE Writer = PROC (INT, REF []
+  CHAR, INT) INT`).
 
 - **X220e** `2b5d747`: a pragmat between the symbols of a module construct or a priority declaration changes nothing (RR 9.1.1.f,
   9.2). The link's and the skeleton's scans of the tokens took a pragmat for the end of what they read: a pragmat

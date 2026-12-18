@@ -131,11 +131,16 @@ Declarers are of three kinds. A variable and a generator take an actual declarer
 (`[1 : n] INT a`, `FLEX [1 : 0] CHAR s`, `LOC [1 : 3] REAL`); an identity, a parameter, a yield, a cast and a
 constituent of a union take a formal one, without bounds (`[] INT x = (1, 2, 3)`); behind `REF` the declarer is
 virtual. The declarer of a mode declaration is actual too (RR 4.2.1.b): give a row field its bounds,
-`MODE Bag = STRUCT (FLEX [1 : 0] INT items)`. Without them the field of every variable of the mode is a row with no
-elements that takes no other (`F-bounds` at the first assignation).
+`MODE Bag = STRUCT (FLEX [1 : 0] INT items)` for a row of any length, or name a row another owns with `REF []`;
+`MODE Bag = STRUCT ([] INT items)` is refused (`E-MODE-136`). In a union and in a routine mode a row takes no bounds
+(`MODE Writer = PROC (REF [] CHAR) INT`).
 
 ```algol68 refused E-MODE-136
 BEGIN [] INT c; SKIP END
+```
+
+```algol68 refused E-MODE-136
+BEGIN MODE Bag = STRUCT ([] INT items, INT n); SKIP END
 ```
 
 ```algol68 refused E-MODE-137

@@ -7,7 +7,7 @@ COMMENT deflex_structs - a structure deflexes field by field (RR 4.7.1.c, d, e):
 BEGIN
   PROC show = ([] INT xs) VOID: BEGIN FOR i FROM LWB xs TO UPB xs DO print ((" ", whole (xs[i], 0))) OD; print (new_line) END;
   MODE Rec = STRUCT (STRING name, FLEX [1 : 0] INT marks);
-  MODE Plain = STRUCT ([] CHAR name, [] INT marks);
+  MODE Plain = STRUCT ([1 : 0] CHAR name, [1 : 0] INT marks);   # (bounds elaborated nowhere: Plain stands only where declarers are formal; D121) #
   Rec r;
   Plain fixed = ("ann", (1, 2, 3));
   r := fixed;
