@@ -1,0 +1,11 @@
+fail_generator_identity.a68:9:3: error E-SYN-60: LOC before an identity definition (x = ...): an identity declaration has no generator (RR 4.4.1.a); declare the identity without LOC, or a variable with LOC and := (RR 4.4.1.b)
+fail_generator_identity.a68:10:3: error E-SYN-60: HEAP before an identity definition (r = ...): an identity declaration has no generator (RR 4.4.1.a); declare the identity without HEAP, or a variable with HEAP and := (RR 4.4.1.b)
+fail_generator_identity.a68:11:3: error E-SYN-60: HEAP before an identity definition (f = ...): an identity declaration has no generator (RR 4.4.1.a); declare the identity without HEAP, or a variable with HEAP and := (RR 4.4.1.b)
+fail_generator_identity.a68:12:3: error E-SYN-60: LOC before an identity definition (g = ...): an identity declaration has no generator (RR 4.4.1.a); declare the identity without LOC, or a variable with LOC and := (RR 4.4.1.b)
+fail_generator_identity.a68:13:3: error E-SYN-60: VEC before an identity definition (v = ...): an identity declaration has no generator (RR 4.4.1.a); declare the identity without VEC, or a variable with VEC and := (RR 4.4.1.b)
+fail_generator_identity.a68:14:3: error E-SYN-60: LOC before an identity definition (p = ...): an identity declaration has no generator (RR 4.4.1.a); declare the identity without LOC, or a variable with LOC and := (RR 4.4.1.b)
+fail_generator_identity.a68:15:19: error E-SYN-43: identity definitions (=) and variable definitions behind one declarer: write the declarer again before this one
+fail_generator_identity.a68:16:3: error E-SYN-60: LOC before an identity definition (d = ...): an identity declaration has no generator (RR 4.4.1.a); declare the identity without LOC, or a variable with LOC and := (RR 4.4.1.b)
+fail_generator_identity.a68:16:18: error E-SYN-43: identity definitions (=) and variable definitions behind one declarer: write the declarer again before this one
+fail_generator_identity.a68:17:20: error E-SYN-12: declarer expected but found )
+fail_generator_identity.a68:18:19: error E-SYN-59: LOC PURE PROC h = ... is no declaration: PURE qualifies the routine text of an identity declaration without a generator (PURE PROC h = ...); a variable of a pure routine mode is declared with its declarer (LOC PURE PROC (INT) INT h := ...)

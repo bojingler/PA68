@@ -476,8 +476,19 @@ DEF
 
     PROC parse_one_declaration = (INT g, REF INT last) VOID:
       BEGIN IF kind = tk_pub THEN aux OF nodes[g] := 1; advance FI;
-            INT gen := gen_none;
+            INT gen := gen_none; INT gen_at = pos; INT errors_at = nerrors;
             IF kind = tk_loc THEN gen := gen_loc; advance ELIF kind = tk_heap THEN gen := gen_heap; advance ELIF kind = tk_vec THEN gen := gen_vec; advance FI;
+            COMMENT (X219) an identity declaration has a formal declarer and no generator (RR 4.4.1.a, c): LOC, HEAP or VEC
+              before an identity definition went nowhere (the node keeps none), and the declaration was an identity's.
+              Said at the generator, and nothing behind another syntax error of the declaration, as nothing is said behind
+              a broken parallel clause: E-SYN-43 for definitions of both kinds behind one declarer, a declarer the parser
+              could not read, E-SYN-59 for PURE behind a generator, and the first E-SYN-60 itself (so it is said once a
+              declaration) COMMENT
+            PROC no_generator = (STRING word, STRING name) VOID:
+              IF gen /= gen_none AND nerrors = errors_at THEN
+                error (gen_at, "E-SYN-60", word + " before an identity definition (" + name + " = ...): an identity declaration has no generator (RR 4.4.1.a); declare the identity without " + word + ", or a variable with " + word + " and := (RR 4.4.1.b)")
+              FI;
+            STRING gen_word = (gen = gen_loc | "LOC" |: gen = gen_heap | "HEAP" |: gen = gen_vec | "VEC" | "");
             INT k = kind;
             IF k = tk_module THEN
               # (M2d) a module declaration, with its joined definitions: MODULE A = DEF ... FED, B = DEF ... FED #
@@ -560,6 +571,7 @@ DEF
                   advance; INT d = new_node (nk_variable_decl, t, s, gen); INT dl := 0;
                   add_child (d, dl, parse_unit); add_child (d, dl, omitted); add_child (g, last, d)
                 ELSE
+                  no_generator (gen_word, (tagged AND s > 0 | symbols[s] | "f"));   # (behind PURE E-SYN-59 above: nothing more) #
                   VOID (expect (tk_equals, "=")); INT d = new_node (nk_identity_decl, t, s, (pure | 1 | 0)); INT dl := 0;
                   add_child (d, dl, parse_unit); add_child (d, dl, omitted); add_child (g, last, d)
                 FI;
@@ -568,10 +580,11 @@ DEF
             ELSE   # declarer id (= unit | := unit | ) , ... #
               INT decl = parse_declarer; BOOL more := TRUE; INT defined := 0;
               WHILE more DO
-                INT t = tok; INT s = sym;
+                INT t = tok; INT s = sym; BOOL tagged = kind = tk_tag;
                 IF kind = tk_tag THEN advance ELSE error (pos, "E-SYN-18", "identifier expected in declaration") FI;
                 one_kind (defined, (kind = tk_equals | 1 | 2), t);
                 IF kind = tk_equals THEN
+                  no_generator (gen_word, (tagged AND s > 0 | symbols[s] | "x"));
                   advance; INT d = new_node (nk_identity_decl, t, s, 0); INT dl := 0;
                   add_child (d, dl, parse_unit); add_child (d, dl, decl); add_child (g, last, d)
                 ELSE

@@ -1,0 +1,22 @@
+COMMENT fail_generator_identity - (X219) an identity declaration has a formal declarer and no generator (RR 4.4.1.a, c):
+  LOC, HEAP or VEC before an identity definition is E-SYN-60, once a declaration, at the generator.  The parser read the
+  generator and dropped it, and the declaration was an identity.  A variable behind a generator is taken (the last two
+  declarations); identity and variable definitions behind one declarer stay E-SYN-43, and behind it, as behind any
+  other syntax error of the declaration (a declarer the parser cannot read), E-SYN-60 is not said: a variable
+  definition before an identity one is E-SYN-43 alone, an identity definition before a variable one E-SYN-60 and then
+  E-SYN-43; LOC PURE PROC stays E-SYN-59 alone COMMENT
+BEGIN
+  LOC INT x = 3;
+  HEAP [] INT r = (1, 2);
+  HEAP PROC f = INT: 1;
+  LOC PROC g = (INT k) INT: k;
+  VEC INT v = 4;
+  LOC INT p = 1, q = 2;
+  LOC INT y := 5, w = 6;
+  LOC INT d = 8, e := 9;
+  HEAP UNION (INT, ) z = 3;
+  LOC PURE PROC h = INT: 2;
+  LOC INT taken := 7;
+  HEAP PROC (INT) INT also_taken := (INT k) INT: k + 1;
+  print ((x, r, f, g (1), v, p, q, y, w, h, taken, also_taken (1), newline))
+END

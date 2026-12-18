@@ -10,6 +10,9 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 - **X219**: the front end's refusals for Beta 1. A `PAR` whose parentheses hold one unit or a series (`PAR (a)`,
   `PAR BEGIN a END`, `PAR (a; b)`) is `E-SYN-57`, as a `DPAR` is: a parallel clause is two units or more separated by
   commas (RR 3.3.1.c); it was a clause of one constituent or of the units of the series.
+  A generator before an identity definition (`LOC INT x = 3`, `HEAP PROC f = INT: 1`, also `VEC`) is
+  `E-SYN-60`: an identity declaration has a formal declarer and no generator (RR 4.4.1.a, c); the word went nowhere and
+  the declaration was an identity's.
 
 - **X220e** `2b5d747`: a pragmat between the symbols of a module construct or a priority declaration changes nothing (RR 9.1.1.f,
   9.2). The link's and the skeleton's scans of the tokens took a pragmat for the end of what they read: a pragmat

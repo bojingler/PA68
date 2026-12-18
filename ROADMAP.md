@@ -95,9 +95,8 @@ what it still needs (the items are under their areas below):
 - No soundness defect of the deterministic extensions known, confirmed by an independent review of the front end's
   rules: the reviews are done (2026-12-11 and 2026-12-12; X204, X209 and X211 repaired their findings). What the
   promise still needs:
-  - accepted, to be refused: a generator before an identity declaration; a formal declarer in a mode declaration; two
-    operators of one range on firmly related unions; a voided `FILE` value in a body; a malformed UTF-8 sequence in a
-    comment; `E-MOD-6` in a module's prelude;
+  - accepted, to be refused: a formal declarer in a mode declaration; two operators of one range on firmly related
+    unions; a voided `FILE` value in a body; a malformed UTF-8 sequence in a comment; `E-MOD-6` in a module's prelude;
   - meanings that change when corrected: `AWAIT` of a future never assigned; a formal declarer in a routine mode or a
     union kept as written; an event routine
     or a kept format that jumps back into an ended clause of labels; a complex division by zero without the real
@@ -120,8 +119,6 @@ construct costs in `doc/`.
 
 - [Beta 1] `AWAIT` of a future that was never assigned yields 0 (an empty row) on every engine, where a call of a
   routine never assigned is `F-undefined-value`: a slice of the runtime and the reference engine.
-- [Beta 1] A generator before an identity declaration is taken and goes nowhere (`LOC INT x = 3`, `HEAP PROC f = ...`;
-  RR 4.4.1.a has none there, Algol 68 Genie refuses it): a refusal of the parser, after a survey.
 - [Beta 1] A mode declaration with a formal declarer (`MODE Bag = STRUCT ([] INT items)`; RR 4.2.1.b wants an actual
   one) is taken, and so are two operators of one range on `UNION (INT, BOOL)` and `UNION (INT, CHAR)` (RR 7.1.1.k, l).
 - [Beta 1] A formal declarer inside a routine mode or a union is kept as written, where RR 4.6.1.b deflexes it: `PROC

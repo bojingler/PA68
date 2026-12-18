@@ -154,6 +154,13 @@ variable and an operation without a plan take a routine text, or else their decl
 BEGIN PROC n = 3; SKIP END
 ```
 
+An identity declaration has no generator: `LOC INT x = 3` and `HEAP PROC f = INT: 1` are refused (`E-SYN-60`). Write
+`INT x = 3` for a value, `LOC INT x := 3` for a variable.
+
+```algol68 refused E-SYN-60
+BEGIN LOC INT x = 3; SKIP END
+```
+
 ```algol68 program
 BEGIN
   [] PROC (INT) INT table = ((INT x) INT: x + 1, (INT x) INT: x * 2);
