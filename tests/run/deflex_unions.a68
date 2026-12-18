@@ -1,18 +1,19 @@
 COMMENT deflex_unions - unions that stay legal when their constituents are taken as values (RR 4.6.1.b, u; 4.7.1.f).
   A union written with a flexible row and the row is the union of the row and the rest: the constituents are a set
   of deflexed modes (4.6.1, the remark behind the examples), and a conformity clause takes the first alternative
-  that fits.  Names of a structure with a flexible field and of the structure without it stay two modes (REF is
+  that fits.  The flexible row is a mode indication (Flexible): FLEX itself stands in no formal declarer (RR 4.6.1.g;
+  E-MODE-137 since X225c), a mode indication of a flexible mode there specifies the deflexed mode.  Names of a structure with a flexible field and of the structure without it stay two modes (REF is
   not deflexed through, 4.7.1.a): their union is no union of one mode, and neither is incestuous, for a name is
   dereferenced to a value and the constituents are names.  A name of a flexible row of strings beside a row of
   integers is in order; and a union written inside a union is flattened before its constituents are taken as a
   set.  The refused side: fail_deflex_unions.a68 (X128) COMMENT
 BEGIN
-  MODE Rec = STRUCT (STRING name, INT n);
+  MODE Rec = STRUCT (STRING name, INT n), Flexible = FLEX [1 : 0] INT;
   MODE Plain = STRUCT ([1 : 5] CHAR name, INT n);
   [] INT seven = (7, 8, 9);
-  UNION (FLEX [] INT, [] INT, REAL) u := seven;
+  UNION (Flexible, [] INT, REAL) u := seven;
   CASE u IN ([] INT r): print (("row ", whole (r[3], 0), new_line)), (REAL x): print (("real", new_line)) ESAC;
-  CASE u IN (FLEX [] INT r): print (("flex ", whole (UPB r, 0), new_line)), (REAL x): print (("real", new_line)) ESAC;
+  CASE u IN (Flexible r): print (("flex ", whole (UPB r, 0), new_line)), (REAL x): print (("real", new_line)) ESAC;
   Rec r := ("rec", 1);
   Plain p := ("plain", 2);
   UNION (REF Rec, REF Plain) either := r;

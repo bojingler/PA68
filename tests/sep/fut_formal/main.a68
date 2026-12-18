@@ -1,0 +1,6 @@
+ACCESS SPELLS
+BEGIN FUT [] CHAR f = start ("ab");
+      Spelt g = f;
+      PURE PROC ([] CHAR) [] CHAR t = twice;
+      print ((AWAIT g, " ", t ("c"), newline))
+END

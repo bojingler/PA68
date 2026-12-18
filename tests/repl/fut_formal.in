@@ -1,0 +1,10 @@
+FUT STRING text = ASYNC ("ab")
+FUT [] CHAR chars = text
+print ((AWAIT chars, newline))
+FUT [1 : 2] INT bounded = SKIP
+MODE Later = FUT FLEX [] INT
+PROC flexible = (FLEX [] INT a) INT: UPB a
+PURE PROC (STRING) STRING twice = (STRING x) STRING: x + x
+PURE PROC ([] CHAR) [] CHAR same = twice
+OP LEN = (FUT [] CHAR f) INT: UPB AWAIT f
+print ((same ("cd"), " ", whole (LEN text, 0), newline))

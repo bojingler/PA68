@@ -76,3 +76,5 @@ mcgt-5.1.5a.a68
 # out-of-domain arccos and arcsin of LONG values, voided: an invalid operation is a real exception under the policy's trap (manifest 9, D37)
 acos-1.a68
 asin-1.a68
+flex-2.a68  FLEX []INT list = 10: FLEX in the formal declarer of an identity (RR 4.6.1.b, g; E-MODE-137, X225c, D124), GNU's dialect
+flex-3.a68  FLEX[]INT list = (1,2,3): FLEX in the formal declarer of an identity (RR 4.6.1.b, g; E-MODE-137, X225c, D124), GNU's dialect

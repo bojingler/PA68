@@ -22,3 +22,5 @@ decl06.a68  LONG LONG LONG INT: a size beyond those PA/68 provides, E-SYN-61 (X1
 warning-module-hidding-1.a68   (X220a) declares in a module's postlude: E-MOD-6 (Lindsey and Boom 4.9.1.f); GNU Algol 68 takes it
 warning-scope-module-2.a68   (X220a) declares in a module's postlude: E-MOD-6 (Lindsey and Boom 4.9.1.f); GNU Algol 68 takes it
 balancing-1.a68  two operators LEN on UNION (VOID, REAL) and UNION (VOID, STRING) in one range: VOID unites to both, they are firmly related (RR 7.1.1.k, E-ID-7; X219)
+flex-2.a68  FLEX []INT list = 10: FLEX in the formal declarer of an identity (RR 4.6.1.b, g; E-MODE-137, X225c, D124), GNU's dialect
+flex-3.a68  FLEX[]INT list = (1,2,3): FLEX in the formal declarer of an identity (RR 4.6.1.b, g; E-MODE-137, X225c, D124), GNU's dialect

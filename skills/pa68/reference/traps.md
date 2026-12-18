@@ -178,6 +178,13 @@ variable and a generator included (`FUT [] INT f;` holds a completed future): bo
 BEGIN FUT [1 : 3] INT f; SKIP END
 ```
 
+`FLEX` stands in an actual declarer and behind `REF` only: in a formal one it is `E-MODE-137` (write `[] INT`, or
+`REF FLEX [] INT` for a name of a flexible row).
+
+```algol68 refused E-MODE-137
+BEGIN PROC p = (FLEX [] INT a) INT: UPB a; SKIP END
+```
+
 ## Two spellings of one mode
 
 `STRING` in a formal declarer is `[] CHAR`, so `PROC (STRING) VOID` and `PROC ([] CHAR) VOID` are one mode, and so

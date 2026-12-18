@@ -576,7 +576,9 @@ DEF
     COMMENT the bounds of declarers (RR 4.6.1): an actual declarer, that of a variable declaration or of a generator, has
       bounds for every row of its own (j: `[] REAL c` declares no row; it made an empty one); a formal declarer (an
       identity declaration, a parameter, the yield of a routine, a constituent of a union, a cast, a specification) and
-      a virtual one (behind REF) have none (k, l: `REF [1 : 3] INT`; they were read and ignored).  The declarer of a
+      a virtual one (behind REF) have none (k, l: `REF [1 : 3] INT`; they were read and ignored), and a formal one has no
+      FLEX (g: FLEX is virtual or actual; b: a formal declarer specifies a deflexed mode, STRING there is [] CHAR; X225c:
+      `PROC p = (FLEX [] INT a)` was taken).  The declarer of a
       mode declaration is an actual one too (RR 4.2.1.b; decision D121, X219): a row of its own, of a field at any depth
       or of a row's elements has bounds, `FLEX [1 : 0]` for a row of any length; behind REF and in a union or a routine
       mode it is virtual or formal as anywhere.  It was taken as it was written, and applied as an actual declarer a row
@@ -606,8 +608,10 @@ DEF
             error (d, "E-MODE-136", "a row without bounds in the declarer of a mode declaration, which is an actual declarer (RR 4.2.1.b, 4.6.1.j): FLEX [1 : 0] for a row of any length, REF [] for a row another owns")
           ELIF ctx = dc_future AND (with > 0 OR sym OF nodes[d] = 1) THEN   # (sym: FLEX, parse_row_declarer) #
             error (d, "E-SYN-55", "bounds or FLEX after FUT: the declarer after FUT is formal wherever it stands, a variable declaration and a generator included (Foundation 2.13.1): FUT [] INT, whose rows have the bounds of the value its computation yields")
-          ELIF (ctx = dc_formal OR ctx = dc_virtual) AND with > 0 THEN
-            error (d, "E-MODE-137", "bounds in a " + (ctx = dc_formal | "formal" | "virtual") + " declarer: only a variable declaration and a generator have them (RR 4.6.1.k, l)")
+          ELIF ctx = dc_formal AND (with > 0 OR sym OF nodes[d] = 1) THEN   # (X225c: FLEX is virtual or actual only, RR 4.6.1.g) #
+            error (d, "E-MODE-137", "bounds or FLEX in a formal declarer: a formal declarer specifies a deflexed mode without bounds; bounds stand in a variable declaration and a generator, FLEX there and behind REF (RR 4.6.1.b, g, l)")
+          ELIF ctx = dc_virtual AND with > 0 THEN
+            error (d, "E-MODE-137", "bounds in a virtual declarer: only a variable declaration and a generator have them (RR 4.6.1.k, l)")
           FI;
           check_declarer (c, ctx)
         FI

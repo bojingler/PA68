@@ -1,0 +1,28 @@
+COMMENT fail_formal_flex - (X225c, D124; RR 4.6.1.b, g, spread 037) FLEX stands in a virtual or an actual declarer only
+  (g: VIRACT), and a formal declarer specifies a deflexed mode (b): FLEX in a formal declarer is E-MODE-137, for PROC
+  and PURE PROC alike, in a parameter and a yield of a routine mode and of a routine text, an identity declaration, a
+  cast, a specification, an operator's plan, a constituent of a union, and a field of a structure in any of them.  All
+  were taken before X225.  What stays legal is at the end: FLEX behind REF (virtual), and a mode indication of a
+  flexible mode (STRING, a declared FLEX mode), which specifies the deflexed mode there COMMENT
+BEGIN
+  PROC (FLEX [] INT) INT routine_parameter = SKIP;
+  PROC (INT) FLEX [] INT routine_yield = SKIP;
+  PURE PROC (FLEX [] INT) INT pure_parameter = SKIP;
+  PURE PROC (INT) FLEX [] INT pure_yield = SKIP;
+  PROC text_parameter = (FLEX [] INT a) INT: 1;
+  PROC text_yield = FLEX [] INT: (1, 2);
+  FLEX [] INT identity = (1, 2);
+  STRUCT (FLEX [] INT a, INT b) identity_field = ((1, 2), 3);
+  [] FLEX [] INT identity_element = ((1, 2), (3, 4));
+  INT cast = UPB FLEX [] INT ((1, 2));
+  UNION (INT, [] INT) u = 1;
+  CASE u IN (FLEX [] INT r): SKIP, (INT i): SKIP ESAC;
+  OP (FLEX [] INT) INT PLAN = (FLEX [] INT a) INT: 1;
+  UNION (INT, FLEX [] INT) constituent = 1;
+  MODE Routine = PROC (STRUCT (FLEX [] INT a, INT b)) VOID;
+  MODE Text = FLEX [1 : 0] CHAR;
+  STRING fine = "s";
+  REF FLEX [] INT also_fine = LOC FLEX [1 : 0] INT;
+  PROC (Text, STRING) INT still_fine = (STRING a, Text b) INT: UPB a + UPB b;
+  SKIP
+END

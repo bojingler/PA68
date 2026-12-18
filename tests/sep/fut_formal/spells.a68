@@ -1,0 +1,9 @@
+COMMENT (X225, D124; Foundation 2.13.1) a module compiled for itself whose interface holds modes that formal declarers
+  specify: a future of STRING, a pure routine of STRING to STRING, a routine that yields such a future; the program
+  writes them with [] CHAR and takes them as one mode COMMENT
+MODULE SPELLS =
+DEF PUB MODE Spelt = FUT STRING;
+    PUB PURE PROC twice = (STRING x) STRING: x + x;
+    PUB PROC start = (STRING s) Spelt: ASYNC (twice (s));
+    SKIP
+FED

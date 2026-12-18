@@ -1,0 +1,5 @@
+MODULE BADSPELLS =
+DEF PUB MODE Bounded = FUT [1 : 2] INT;
+    PUB PROC take = (FLEX [] INT a) INT: UPB a;
+    SKIP
+FED

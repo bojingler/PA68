@@ -336,7 +336,8 @@ Each of these has its example, with what PA/68 says, in `reference/traps.md`.
 - A structure of one field has no display (`E-MODE-110`): give it a maker routine.
 - A variable and a generator take an actual declarer with bounds (`[1 : n] INT a`; `[] INT c;` is `E-MODE-136`); an
   identity, a parameter, a yield, a cast and a union's constituent a formal one without (`[1 : 3] INT x = ...` is
-  `E-MODE-137`). An identity has no generator: `LOC INT x = 3` is `E-SYN-60`.
+  `E-MODE-137`), and without `FLEX` (`PROC p = (FLEX [] INT a)` too; `STRING` there is `[] CHAR`); the declarer after
+  `FUT` is formal everywhere (`FUT [1 : 3] INT f;` is `E-SYN-55`). An identity has no generator: `LOC INT x = 3` is `E-SYN-60`.
 - `PROC f = ...`, `PROC f := ...` and an operation without a plan declare a routine: `PROC n = 3` is `E-MODE-147`
   (write `INT n = 3`). The identity form takes any routine (`PROC h = table[2]`); a procedure variable and an operation
   take a routine text, or their declarer (`PROC (INT) INT g := p`). `PURE PROC f := ...` is `E-SYN-59`.

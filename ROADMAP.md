@@ -95,8 +95,7 @@ what it still needs (the items are under their areas below):
 - No soundness defect of the deterministic extensions known, confirmed by an independent review of the front end's
   rules: the reviews are done (2026-12-11 and 2026-12-12; X204, X209 and X211 repaired their findings). What the
   promise still needs:
-  - accepted, to be refused: `E-SYN-54` in a module's prelude (Foundation §4.10); bounds or `FLEX` after `FUT`
-    (§2.13.1); `FLEX` in a formal declarer;
+  - accepted, to be refused: `E-SYN-54` in a module's prelude (Foundation §4.10);
   - meanings that change when corrected: `AWAIT` of a future never assigned; an event routine
     or a kept format that jumps back into an ended clause of labels; the parts of a `SHORT SHORT COMPL` and a
     `SHORT SHORT SHORT COMPL`, which no engine rounds to FP8 and FP4;
@@ -115,9 +114,6 @@ construct costs in `doc/`.
 
 ### Language and front end
 
-- [Beta 1] The declarer after `FUT` and the declarers of `PURE PROC` are formal (Foundation §2.13.1, Amendment 4;
-  D124): bounds or `FLEX` after `FUT` (`E-SYN-55`) are taken, and so is `FLEX` in a formal declarer of a `PROC`
-  (RR 4.6.1.b, g: `E-MODE-137`); `FUT STRING` is to be the mode `FUT [] CHAR`; X225.
 - [Beta 1] `AWAIT` of a future that was never assigned yields 0 (an empty row) on every engine, where a call of a
   routine never assigned is `F-undefined-value`: a slice of the runtime and the reference engine.
 - [Beta 2] A mode whose bound applies the mode again is a routine whatever branch is taken (`spec/manifest.md` 12):
@@ -267,7 +263,8 @@ construct costs in `doc/`.
 ### Checks, tools, documents
 
 - [Beta 1] The test lists of Foundation 1.3.1 Amendments 1 to 4 (its section 10, "The tests for ...") held item by
-  item against the tests: those of Amendments 1 to 3 were built with X213, X214 and X215 before the text existed.
+  item against the tests: those of Amendments 1 to 3 were built with X213, X214 and X215 before the text existed, that of
+  §2.13.1 (Amendment 4) with X225 (`tests/run/fut_declarers.a68`, `formal_deflex.a68` and their refused sides).
 - [Beta 2] The users' documentation held to the engines: the checks run the command lines of the README,
   `doc/options.md` and the skill (`make check-skill`), not those of `doc/` nor what the skill says in prose; the skill
   reaches a program's command line through the GNU compatibility prelude.

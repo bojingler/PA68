@@ -1,0 +1,6 @@
+> > > ab
+> input 4:1:5: error E-SYN-55: bounds or FLEX after FUT: the declarer after FUT is formal wherever it stands, a variable declaration and a generator included (Foundation 2.13.1): FUT [] INT, whose rows have the bounds of the value its computation yields
+> input 4:1:18: error E-SYN-55: bounds or FLEX after FUT: the declarer after FUT is formal wherever it stands, a variable declaration and a generator included (Foundation 2.13.1): FUT [] INT, whose rows have the bounds of the value its computation yields
+> input 4:1:18: error E-MODE-137: bounds or FLEX in a formal declarer: a formal declarer specifies a deflexed mode without bounds; bounds stand in a variable declaration and a generator, FLEX there and behind REF (RR 4.6.1.b, g, l)
+> > > > cdcd 2
+> 
