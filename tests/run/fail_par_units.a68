@@ -1,0 +1,17 @@
+COMMENT fail_par_units - (X219) a PAR has two units or more, separated by commas (RR 3.3.1.c: a joined portrait in its
+  parentheses): one unit (in parentheses or BEGIN ... END) and a series (semicolons, a declaration, a label) are E-SYN-57,
+  as for DPAR (X204).  They were taken as a parallel clause of one constituent, or of the units of the series.  An empty
+  one is E-SYN-41 alone; two units are taken, also between BEGIN and END and where a unit is a series in parentheses of
+  its own COMMENT
+BEGIN
+  INT a := 0, b := 0;
+  PAR (a := 1);
+  PAR BEGIN b := 2 END;
+  PAR (a := 3; b := 4);
+  PAR (INT z = 5; a := z);
+  PAR (a := 6; l: b := 7);
+  PAR ();
+  PAR ((a := 8; a +:= 1), b := 10);
+  PAR BEGIN a := 11, b := 12 END;
+  print ((a, b, newline))
+END

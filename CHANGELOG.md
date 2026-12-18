@@ -7,7 +7,11 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-18
 
-- **X220e**: a pragmat between the symbols of a module construct or a priority declaration changes nothing (RR 9.1.1.f,
+- **X219**: the front end's refusals for Beta 1. A `PAR` whose parentheses hold one unit or a series (`PAR (a)`,
+  `PAR BEGIN a END`, `PAR (a; b)`) is `E-SYN-57`, as a `DPAR` is: a parallel clause is two units or more separated by
+  commas (RR 3.3.1.c); it was a clause of one constituent or of the units of the series.
+
+- **X220e** `2b5d747`: a pragmat between the symbols of a module construct or a priority declaration changes nothing (RR 9.1.1.f,
   9.2). The link's and the skeleton's scans of the tokens took a pragmat for the end of what they read: a pragmat
   before the enclosed clause of an access clause, behind `ACCESS`, a comma or `PAR`, between two revelations, in a
   head, between `=` and `DEF` or behind `MODULE` gave the operators and priorities of the module to the wrong range (16
@@ -15,14 +19,14 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   found: `E-MOD-2`), and `PRIO UPON = PR ... PR 9` was `E-SYN-30`. Every such scan steps from symbol to symbol through
   one routine that passes over pragmats (review of X220, old).
 
-- **X220d**: what the enquiry of an `ELIF`, `OUSE` or `|:` part declares is seen by the parser in the parts behind it
+- **X220d** `0b9a455`: what the enquiry of an `ELIF`, `OUSE` or `|:` part declares is seen by the parser in the parts behind it
   (RR 3.4.1.b, c, l: such a part is a choice clause of its own, whose enquiry holds its parts). The skeleton made their
   ranges siblings, so a priority, an operator, a mode or a module declared there was not seen in the `THEN`, `ELSE`,
   `IN` or `OUT` part behind: plain Report programs printed wrong values (`ELIF PRIO UPON = 9; ...; TRUE THEN 1 UPON 2 *
   3` gave 16 for 36) or were refused (`E-ID-1` for a mode), on every engine, and an access clause there took a module of
   the range around. The program generator writes the shape in every `ELIF` and `OUSE` part (review of X220, old).
 
-- **X220c**: which module a call names, by the tokens as by the nodes (the parser reads the operators, priorities and
+- **X220c** `89a7f09`: which module a call names, by the tokens as by the nodes (the parser reads the operators, priorities and
   modes a revelation brings before the identification). A revelation whose clause begins with `PAR` or `DPAR`
   revealed into the range around the access clause, where that range's own priority of an operator came first:
   `ACCESS Shape PAR (... 1 UPON 2 * 3 ...)` with Shape's `UPON` at priority 9 beside the range's at 1 printed 16 where
@@ -33,7 +37,7 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   clause, as one declared there does (Companion M 4.2): `ACCESS X (ACCESS M (...))` where X publicizes `MODE M` is
   `E-MOD-19`; it named the module M around.
 
-- **X220b**: D80 at an access clause in Lindsey and Boom's order (3.6.2.a, b): a call of a module of a range that is not
+- **X220b** `bcc8bbd`: D80 at an access clause in Lindsey and Boom's order (3.6.2.a, b): a call of a module of a range that is not
   made yet fails where the search for the first uninvoked module takes its indication, behind the invocations that
   search made before it and before those of its own module's head. So `ACCESS A, B` with B declared behind the clause
   runs the prelude of A first and then fails at B, and a jump out of A's prelude leaves B untested (the program goes
@@ -43,7 +47,7 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   keeps its programs; and mod-gen's model no longer takes a recursion beyond its interpreter for a missing declaration
   of a module (it ended the tool on seeds 3130 and 3264 of the ranges kind).
 
-- **X220a**: a declaration, a label or a completer directly in a module's postlude is refused (`E-MOD-6`: a postlude
+- **X220a** `03db997`: a declaration, a label or a completer directly in a module's postlude is refused (`E-MOD-6`: a postlude
   is a series of units, Lindsey and Boom 4.9.1.f), units separated by commas there too, and so is a particular program
   given with `--prelude` beside the program (`E-MOD-11`; it was linked and never elaborated). All were taken without a
   word. A particular program given with `--standard` is told by `E-MOD-17` alone, and one given beside a packet

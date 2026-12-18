@@ -15,7 +15,8 @@ same failure on every run, at every number of workers. The normative text is `sp
   program with semaphores can be traced by hand.
 - A semaphore is `SEMA s = LEVEL 1`; `DOWN s` waits until the level is above zero and lowers it, `UP s` raises it.
 - When every constituent is halted, the program fails with `F-deadlock` (status 72) and names where each waits.
-- A parallel clause has two units at least: `PAR (work, SKIP)` for one constituent.
+- A parallel clause has two units at least, separated by commas: `PAR (work, SKIP)` for one constituent; `PAR (work)`
+  and `PAR (a; b)` are refused (`E-SYN-57`).
 - A jump out of a parallel clause ends the other constituents where they wait: nothing they would have done
   afterwards happens (an `UP`, a postlude of a module they invoked).
 - A stack or a counter that a routine pushes before a call and pops after it is shared by every constituent that
@@ -47,6 +48,10 @@ BEGIN
   SEMA a = LEVEL 0, b = LEVEL 0;
   PAR (BEGIN DOWN a; UP b END, BEGIN DOWN b; UP a END)
 END
+```
+
+```algol68 refused E-SYN-57
+BEGIN INT n := 0; PAR (n := 1); SKIP END
 ```
 
 ## `DPAR`, `DPAR FOR` and `ASYNC`

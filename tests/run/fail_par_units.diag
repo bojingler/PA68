@@ -1,0 +1,7 @@
+fail_par_units.a68:8:3: error E-SYN-57: a PAR has two units or more, separated by commas (RR 3.3.1.c): one unit is no parallel clause, and a series is enclosed in a unit of its own, as in PAR ((a; b), c)
+fail_par_units.a68:9:3: error E-SYN-57: a PAR has two units or more, separated by commas (RR 3.3.1.c): one unit is no parallel clause, and a series is enclosed in a unit of its own, as in PAR ((a; b), c)
+fail_par_units.a68:10:3: error E-SYN-57: a PAR has two units or more, separated by commas (RR 3.3.1.c): one unit is no parallel clause, and a series is enclosed in a unit of its own, as in PAR ((a; b), c)
+fail_par_units.a68:11:3: error E-SYN-57: a PAR has two units or more, separated by commas (RR 3.3.1.c): one unit is no parallel clause, and a series is enclosed in a unit of its own, as in PAR ((a; b), c)
+fail_par_units.a68:12:3: error E-SYN-57: a PAR has two units or more, separated by commas (RR 3.3.1.c): one unit is no parallel clause, and a series is enclosed in a unit of its own, as in PAR ((a; b), c)
+fail_par_units.a68:13:8: error E-SYN-41: a unit is expected before ): a clause is not empty (SKIP is the unit that does nothing)
+fail_par_units.a68:11:24: error E-ID-2: identifier z is not declared
