@@ -1,0 +1,7 @@
+COMMENT fail_pow_zero_fp8 - a SHORT SHORT REAL (FP8) zero to a negative power under the real check is a division by zero, as at
+  every other size (X221; RR 10.2.3.5.g, D95) COMMENT
+BEGIN SHORT SHORT REAL z := SHORTEN SHORTEN 0.0; INT e := -3;
+      print (("start", new_line));
+      SHORT SHORT REAL r = z ** e;
+      print (("not here", new_line))
+END

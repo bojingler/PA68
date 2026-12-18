@@ -2950,9 +2950,18 @@ DEF
         IF (real_of (a2) = LONG 0.0 | real_on (node) | FALSE) THEN fail (task, "division by zero", node, "real division by zero"); set := FALSE ELSE r := r_div (lr, real_of (a1), real_of (a2)) FI
       END;
     PROC hole_real_pow = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
-      BEGIN IF int_of (a2) >= LENG 0 THEN LONG REAL q := LONG 1.0; TO SHORTEN int_of (a2) DO q := r_mul (lr, q, real_of (a1)) OD; r := q ELSE LONG REAL q := LONG 1.0; TO SHORTEN (-int_of (a2)) DO q := r_mul (lr, q, real_of (a1)) OD; r := r_div (lr, LONG 1.0, q) FI END;
+      BEGIN IF int_of (a2) >= LENG 0 THEN LONG REAL q := LONG 1.0; TO SHORTEN int_of (a2) DO q := r_mul (lr, q, real_of (a1)) OD; r := q
+            ELSE LONG REAL q := LONG 1.0; TO SHORTEN (-int_of (a2)) DO q := r_mul (lr, q, real_of (a1)) OD;
+                 # (X221) the Report divides 1 by the power (RR 10.2.3.5.g): under the check a zero power is a division by zero (D95) #
+                 IF (q = LONG 0.0 | real_on (node) | FALSE) THEN fail (task, "division by zero", node, "real division by zero"); set := FALSE ELSE r := r_div (lr, LONG 1.0, q) FI
+            FI
+      END;
     PROC hole_real_pow_real = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
-      BEGIN r := r_pow (lr, real_of (a1), real_of (a2)) END;
+      BEGIN LONG REAL x = real_of (a1), y = real_of (a2);
+            # (X221, the review) under the check zero to a negative real power is a division by zero, as an integral one's (D95) #
+            IF (x = LONG 0.0 AND y < LONG 0.0 | real_on (node) | FALSE) THEN fail (task, "division by zero", node, "real division by zero"); set := FALSE
+            ELSE r := r_pow (lr, x, y) FI
+      END;
     PROC hole_real_eq = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN r := real_of (a1) = real_of (a2) END;
     PROC hole_real_ne = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:

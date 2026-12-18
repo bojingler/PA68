@@ -1,0 +1,7 @@
+COMMENT fail_pow_underflow - a negative power whose power underflows to zero is a division by zero under the real check (X221):
+  the Report divides 1 by the power it has made (RR 10.2.3.5.g, D95).  The power's steps are not checked: a power that
+  overflows gives the reciprocal of an infinity, zero, as before COMMENT
+BEGIN REAL small := 1e-200, large := 1e200; INT e := -2;
+      print (("large to the power minus two ", fixed (large ** e, 0, 1), new_line));
+      print (("small to the power minus two ", fixed (small ** e, 0, 1), new_line))
+END

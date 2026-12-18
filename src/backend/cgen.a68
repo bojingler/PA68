@@ -964,8 +964,10 @@ DEF
               ("(" + rop ("sub", lreal, r1, r2) + ")"),
               ("(" + rop ("mul", lreal, r1, r2) + ")"),
               (ordered | rop ("div", lreal, r1, r2) | rp + "div(" + r1 + ", " + r2 + ", " + nd + ")"),
-              (rp + (ordered | "rpow_rule(" | "rpow(") + r1 + ", " + a2 + ")"),   # (X212) by the rule's steps where a NaN can be seen #
-              ((lreal | "pa_rml_pow(" | "pa_rm_pow" + ff + "(") + r1 + ", " + r2 + ")"),
+              (ordered | rp + "rpow_rule(" + r1 + ", " + a2 + ")" | rp + "rpow(" + r1 + ", " + a2 + ", " + nd + ")"),   # (X212) by the rule's steps where a NaN can be seen; (X221) under the check a zero power fails at the node #
+              # (X221, the review) under the check zero to a negative real power is a division by zero (D95), as an integral one's #
+              (ordered | (lreal | "pa_rml_pow(" | "pa_rm_pow" + ff + "(") + r1 + ", " + r2 + ")"
+                       | (lreal | "pa_lrpowr(" | "pa_rpowr" + ff + "(") + r1 + ", " + r2 + ", " + nd + ")"),
               ("(" + r1 + " == " + r2 + ")"),
               ("(" + r1 + " != " + r2 + ")"),
               ("(" + r1 + " < " + r2 + ")"),

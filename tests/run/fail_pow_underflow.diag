@@ -1,0 +1,1 @@
+fail_pow_underflow.a68:6:61: error F-division-by-zero: real division by zero in task main

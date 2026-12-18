@@ -1,0 +1,15 @@
+COMMENT pow_zero_long - LONG REAL powers in the x87 format (X221): without the real check zero to a negative power is an infinity
+  of the power's sign (RR 10.2.3.5.g: 1 divided by the power); a power that underflows in binary64 but not in the x87 format is a
+  number, and one that underflows there too is an infinity.  Not run by the first stage's reference interpreter, whose LONG
+  REAL is binary64 COMMENT
+PR check no-real PR
+BEGIN
+  PROC (REF LONG BITS, REF LONG REAL, INT) VOID out_l = NEST C "memcpy";
+  PROC hex = (LONG BITS b, INT n) STRING:
+    BEGIN STRING s := ""; FOR k FROM n - 1 BY -1 TO 0 DO s +:= "0123456789abcdef"[SHORTEN ABS ((b SHR (4 * k)) AND LONG 16rf) + 1] OD; s END;
+  PROC lb = (LONG REAL x) STRING: BEGIN LONG BITS r := LONG 16r0; LONG REAL y := x; out_l (r, y, 10); hex (r, 20) END;
+  PROC show = (STRING label, LONG REAL x) VOID: print ((label, " ", lb (x), new_line));
+  LONG REAL z := LONG 0.0, m := - LONG 0.0, small := LONG 1e-200, tiny := LONG 1e-3000; INT one := 1, two := 2, three := 3;
+  show ("0**-1", z ** -one); show ("-0**-1", m ** -one); show ("-0**-2", m ** -two); show ("-0**-3", m ** -three);
+  show ("small**-2", small ** -two); show ("tiny**-2", tiny ** -two)
+END

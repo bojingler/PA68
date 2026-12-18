@@ -100,8 +100,7 @@ what it still needs (the items are under their areas below):
     union kept as written; an event routine
     or a kept format that jumps back into an ended clause of labels; a complex division by zero without the real
     check;
-  - engines that disagree: `SHORT REAL` `0.0 ** -1` through C; the place a real sum of `PARALLEL` that leaves the
-    reals fails at, through C.
+  - engines that disagree: the place a real sum of `PARALLEL` that leaves the reals fails at, through C.
 
   Legal programs that are refused (`E-MODE-3` for a routine text in parentheses, calls of row elements in bodies, the
   routine bounds in bodies) may be accepted after Beta 1: lifting a refusal keeps the promise.
@@ -200,8 +199,6 @@ construct costs in `doc/`.
 
 - [Beta 1] A complex division by zero fails on every engine also without the real check (`spec/manifest.md`: `ieee`
   propagates), and a complex result that is not finite is no failure under it.
-- [Beta 1] Through C (`pa68crun`, with and without `--opt`) a `SHORT REAL` `0.0 ** -1` under the real check is an
-  infinity, on every other engine "real overflow".
 - [Beta 2] A task's stack that ends inside the runtime, a foreign function, an open group or a helper thread ends the
   program (D115, `doc/native.md`, X203b); the library's offers run kernels with frames of 44 KiB below that margin.
 - [Beta 2] A recursion without an end through `PAR` fills the memory on the native engine (24 GiB in 17 s: every

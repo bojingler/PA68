@@ -1,0 +1,20 @@
+COMMENT pow_zero_ieee - without the real check zero to a negative power is what the Report's formula gives (RR 10.2.3.5.g:
+  1 divided by the power), an infinity of the power's sign, bit for bit through C's memcpy (X221); SHORT REAL ** INT is
+  computed in binary64 and rounded once (spec/manifest.md 9) COMMENT
+PR check no-real PR
+BEGIN
+  PROC (REF BITS, REF REAL, INT) VOID out_r = NEST C "memcpy";
+  PROC (REF SHORT BITS, REF SHORT REAL, INT) VOID out_s = NEST C "memcpy";
+  PROC hex = (BITS b, INT n) STRING:
+    BEGIN STRING s := ""; FOR k FROM n - 1 BY -1 TO 0 DO s +:= "0123456789abcdef"[ABS ((b SHR (4 * k)) AND 16rf) + 1] OD; s END;
+  PROC rb = (REAL x) STRING: BEGIN BITS r := 16r0; REAL y := x; out_r (r, y, 8); hex (r, 16) END;
+  PROC sb = (SHORT REAL x) STRING: BEGIN SHORT BITS r := SHORTEN 16r0; SHORT REAL y := x; out_s (r, y, 4); hex (LENG r, 8) END;
+  PROC show = (STRING label, STRING bits) VOID: print ((label, " ", bits, new_line));
+  REAL z := 0.0, m := - 0.0, small := 1e-200; INT one := 1, two := 2, three := 3;
+  show ("0**-1", rb (z ** -one)); show ("-0**-1", rb (m ** -one)); show ("-0**-2", rb (m ** -two)); show ("-0**-3", rb (m ** -three));
+  show ("0**0", rb (z ** 0)); show ("0**3", rb (z ** three)); show ("-0**3", rb (m ** three));
+  show ("small**-2", rb (small ** -two)); show ("-small**-3", rb ((- small) ** -three));
+  SHORT REAL sz := SHORTEN 0.0, sm := - SHORTEN 0.0, ss := SHORTEN 1e-30;
+  show ("short 0**-1", sb (sz ** -one)); show ("short -0**-1", sb (sm ** -one)); show ("short -0**-2", sb (sm ** -two));
+  show ("short 1e-30**-2", sb (ss ** -two))
+END

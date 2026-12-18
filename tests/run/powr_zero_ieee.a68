@@ -1,0 +1,18 @@
+COMMENT powr_zero_ieee - without the real check zero to a negative real power is REALMATH's value, IEEE 754's pow: an infinity,
+  negative for a negative zero to an odd integral power (X221: under the check it is a division by zero now) COMMENT
+PR check no-real PR
+BEGIN
+  PROC (REF BITS, REF REAL, INT) VOID out_r = NEST C "memcpy";
+  PROC (REF SHORT BITS, REF SHORT REAL, INT) VOID out_s = NEST C "memcpy";
+  PROC hex = (BITS b, INT n) STRING:
+    BEGIN STRING s := ""; FOR k FROM n - 1 BY -1 TO 0 DO s +:= "0123456789abcdef"[ABS ((b SHR (4 * k)) AND 16rf) + 1] OD; s END;
+  PROC rb = (REAL x) STRING: BEGIN BITS r := 16r0; REAL y := x; out_r (r, y, 8); hex (r, 16) END;
+  PROC sb = (SHORT REAL x) STRING: BEGIN SHORT BITS r := SHORTEN 16r0; SHORT REAL y := x; out_s (r, y, 4); hex (LENG r, 8) END;
+  PROC show = (STRING label, STRING bits) VOID: print ((label, " ", bits, new_line));
+  REAL z := 0.0, m := - 0.0, one := 1.0, two := 2.0, half := 0.5;
+  show ("0**-1.0", rb (z ** - one)); show ("-0**-1.0", rb (m ** - one)); show ("-0**-2.0", rb (m ** - two));
+  show ("-0**-0.5", rb (m ** - half)); show ("0**-0.5", rb (z ** - half)); show ("0**0.0", rb (z ** (one - one)));
+  show ("-0**3.0", rb (m ** (one + two)));
+  SHORT REAL sz := SHORTEN 0.0, sm := - SHORTEN 0.0, sone := SHORTEN 1.0;
+  show ("short 0**-1.0", sb (sz ** - sone)); show ("short -0**-1.0", sb (sm ** - sone))
+END

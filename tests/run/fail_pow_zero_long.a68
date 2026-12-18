@@ -1,0 +1,7 @@
+COMMENT fail_pow_zero_long - a LONG REAL zero of either sign to a negative power under the real check is a division by zero
+  (X221; RR 10.2.3.5.g, D95) COMMENT
+BEGIN LONG REAL z := - LONG 0.0; INT e := -2;
+      print (("start", new_line));
+      LONG REAL r = z ** e;
+      print (("not here", new_line))
+END

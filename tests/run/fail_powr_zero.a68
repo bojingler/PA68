@@ -1,0 +1,9 @@
+COMMENT fail_powr_zero - a REAL zero to a negative real power under the real check is a division by zero, as an
+  integral power's (D95; X221, the review: IEEE 754's pow signals division by zero there); it said "real overflow" COMMENT
+BEGIN REAL z := 0.0, e := -1.0;
+      print (("start", new_line));
+      # a negative base to a negative real power, zero to the power zero: no division by zero #
+      print (((- 2.0) ** e < 0.0, z ** (e - e) = 1.0, new_line));
+      REAL r = z ** e;
+      print (("not here", new_line))
+END

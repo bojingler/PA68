@@ -582,8 +582,14 @@ static inline float pa_fit_f(pa_real x, int64_t node) { float f = (float)x; if (
 static inline pa_int pa_ipow(pa_int a, pa_int b, int64_t node) { if (b < 0) pa_fail("integral overflow", node, "negative exponent"); pa_int p = 1; for (pa_int i = 0; i < b; i++) p = pa_mul(p, a, node); return p; }
 /* (X212) a real to an integral power, product by product: pa_rpow with C's operators, where the real check fails a NaN result
    whatever its bits (the C text under the check, the native engine's pa_x_rpow under it: the review of X212 found the rule's steps
-   cost programs with the default checks up to 1.5 times); pa_rpow_rule by the rule's steps, where a NaN can be seen */
-static inline pa_real pa_rpow(pa_real a, pa_int b) { pa_real q = 1.0; pa_int n = b < 0 ? -b : b; for (pa_int i = 0; i < n; i++) q *= a; return b < 0 ? 1.0 / q : q; }
+   cost programs with the default checks up to 1.5 times); pa_rpow_rule by the rule's steps, where a NaN can be seen.  (X221) Under
+   the check a negative power whose power is zero (the base zero, or the product underflowed) is a division by zero: the Report
+   divides 1 by the power (RR 10.2.3.5.g; D95) */
+static inline pa_real pa_rpow(pa_real a, pa_int b, int64_t node) {
+  pa_real q = 1.0; pa_int n = b < 0 ? -b : b; for (pa_int i = 0; i < n; i++) q *= a;
+  if (b < 0 && q == 0.0 && PA_CHECK_REAL) pa_fail("division by zero", node, "real division by zero");
+  return b < 0 ? 1.0 / q : q;
+}
 static inline pa_real pa_rpow_rule(pa_real a, pa_int b) { pa_real q = 1.0; pa_int n = b < 0 ? -b : b; for (pa_int i = 0; i < n; i++) q = pa_r_mul(q, a); return b < 0 ? pa_r_div(1.0, q) : q; }
 /* (X187) ENTIER and ROUND of a real (RR 10.2.3.4.p, r): the greatest integer not above x, and the integer next to x with
    halfway cases away from zero (D26), worked out exactly: floor (the builtin, which the C compiler expands in line from
@@ -713,7 +719,11 @@ static inline pa_lreal pa_rml_arctan2(pa_lreal y, pa_lreal x) { pa_int st = 0; p
 static inline pa_lreal pa_rml_pow(pa_lreal x, pa_lreal y) { pa_int st = 0; pa_ref r; r.p = &st; r.env = 0; pa_lreal v = pa68rt_lrealpow(x, y, r); return pa_rml_outcome(v, st); }
 static inline pa_lreal pa_ldiv(pa_lreal a, pa_lreal b, int64_t node) { if (b == 0.0L && PA_CHECK_REAL) pa_fail("division by zero", node, "real division by zero"); return a / b; }
 static inline pa_lreal pa_lrchk(pa_lreal x, int64_t node) { if (!(x - x == 0.0L) && PA_CHECK_REAL) pa_fail("real exception", node, x != x ? "invalid real operation" : "real overflow"); return x; }
-static inline pa_lreal pa_lrpow(pa_lreal a, pa_int b) { pa_lreal q = 1.0L; pa_int n = b < 0 ? -b : b; for (pa_int i = 0; i < n; i++) q *= a; return b < 0 ? 1.0L / q : q; }
+static inline pa_lreal pa_lrpow(pa_lreal a, pa_int b, int64_t node) {   /* (X221) as pa_rpow */
+  pa_lreal q = 1.0L; pa_int n = b < 0 ? -b : b; for (pa_int i = 0; i < n; i++) q *= a;
+  if (b < 0 && q == 0.0L && PA_CHECK_REAL) pa_fail("division by zero", node, "real division by zero");
+  return b < 0 ? 1.0L / q : q;
+}
 static inline pa_lreal pa_lrpow_rule(pa_lreal a, pa_int b) { pa_lreal q = 1.0L; pa_int n = b < 0 ? -b : b; for (pa_int i = 0; i < n; i++) q = pa_l_mul(q, a); return b < 0 ? pa_l_div(1.0L, q) : q; }   /* (X212) as pa_rpow_rule */
 static inline pa_int pa_lsign_r(pa_lreal a) { return a > 0.0L ? 1 : a < 0.0L ? -1 : 0; }
 static inline pa_lreal pa_lsqrt(pa_lreal x, int64_t node) { if (x < 0.0L && PA_CHECK_REAL) pa_fail("real exception", node, "sqrt of a negative number"); return sqrtl(x); }
@@ -777,6 +787,12 @@ static inline pa_real pa_rm_arctan2(pa_real x, pa_real y) { pa_int st = 0; pa_re
 static inline pa_real pa_rm_arctan2f(pa_real x, pa_real y) { pa_int st = 0; pa_ref r; r.p = &st; r.env = 0; pa_real v = pa68rt_realarctan232(x, y, r); return pa_rm_outcome(v, st); }   /* the call before the status is read: C orders arguments as it likes */
 static inline pa_real pa_rm_pow(pa_real x, pa_real y) { pa_int st = 0; pa_ref r; r.p = &st; r.env = 0; pa_real v = pa68rt_realpow(x, y, r); return pa_rm_outcome(v, st); }   /* the call before the status is read: C orders arguments as it likes */
 static inline pa_real pa_rm_powf(pa_real x, pa_real y) { pa_int st = 0; pa_ref r; r.p = &st; r.env = 0; pa_real v = pa68rt_realpow32(x, y, r); return pa_rm_outcome(v, st); }   /* the call before the status is read: C orders arguments as it likes */
+/* (X221, the review) a real to a real power under the real check: zero (of either sign) to a negative power is a division by
+   zero, as for an integral power (D95; IEEE 754's pow signals division by zero there); else REALMATH's value, which the result
+   check then judges */
+static inline pa_real pa_rpowr(pa_real x, pa_real y, int64_t node) { if (x == 0.0 && y < 0.0 && PA_CHECK_REAL) pa_fail("division by zero", node, "real division by zero"); return pa_rm_pow(x, y); }
+static inline pa_real pa_rpowrf(pa_real x, pa_real y, int64_t node) { if (x == 0.0 && y < 0.0 && PA_CHECK_REAL) pa_fail("division by zero", node, "real division by zero"); return pa_rm_powf(x, y); }
+static inline pa_lreal pa_lrpowr(pa_lreal x, pa_lreal y, int64_t node) { if (x == 0.0L && y < 0.0L && PA_CHECK_REAL) pa_fail("division by zero", node, "real division by zero"); return pa_rml_pow(x, y); }
 static inline pa_real pa_sqrt(pa_real x, int64_t node) { if (x < 0.0 && PA_CHECK_REAL) pa_fail("real exception", node, "sqrt of a negative number"); return sqrt(x); }
 static inline pa_real pa_ln(pa_real x, int64_t node) { if (x <= 0.0 && PA_CHECK_REAL) pa_fail("real exception", node, "logarithm of a nonpositive number"); return pa_rm_ln(x); }
 static inline pa_real pa_log10(pa_real x, int64_t node) { if (x <= 0.0 && PA_CHECK_REAL) pa_fail("real exception", node, "logarithm of a nonpositive number"); return pa_rm_log10(x); }

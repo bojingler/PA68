@@ -4239,11 +4239,21 @@ DEF
                 ELSE load_real (a1, "%xmm0"); load_real (a2, "%xmm1"); div_real_xmm (node); store_real_result FI
               END,
               BEGIN { real pow: an integral exponent }
-                { (X212) under the real check a NaN result fails whatever its bits: C's operators; else the rule's steps }
-                IF lreal THEN helper ((real OF checks_here | "pa_x_lrpow" | "pa_x_lrpow_rule"), FALSE); checked_lreal_dst
-                ELSE load_real (a1, "%xmm0"); load_int (a2, "%rdi"); line (("        call ", (real OF checks_here | "pa_x_rpow" | "pa_x_rpow_rule"))); store_real_result FI
+                { (X212) under the real check a NaN result fails whatever its bits: C's operators; else the rule's steps.  (X221) Under the
+                  check the helper takes the node: a negative power whose power is zero is a division by zero there (D95) }
+                IF lreal THEN helper ((real OF checks_here | "pa_x_lrpow" | "pa_x_lrpow_rule"), real OF checks_here); checked_lreal_dst
+                ELSE load_real (a1, "%xmm0"); load_int (a2, "%rdi"); IF real OF checks_here THEN line (("        movq $", wk (node), ", %rsi")) FI;
+                     line (("        call ", (real OF checks_here | "pa_x_rpow" | "pa_x_rpow_rule"))); store_real_result FI
               END,
-              BEGIN IF lreal THEN helper ("pa_x_rml_pow", FALSE); checked_lreal_dst ELSE load_real (a1, "%xmm0"); load_real (a2, "%xmm1"); line (("        call pa_x_rm_pow", (size = 4 | "f" | ""))); store_real_result FI END,
+              BEGIN { (X221, the review) under the check zero to a negative real power is a division by zero (D95): pa_x_rpowr and its
+                      sizes test the operands and take the node }
+                    IF lreal THEN helper ((real OF checks_here | "pa_x_lrpowr" | "pa_x_rml_pow"), real OF checks_here); checked_lreal_dst
+                    ELSE load_real (a1, "%xmm0"); load_real (a2, "%xmm1");
+                         IF real OF checks_here THEN line (("        movq $", wk (node), ", %rdi")); line (("        call pa_x_rpowr", (size = 4 | "f" | "")))
+                         ELSE line (("        call pa_x_rm_pow", (size = 4 | "f" | ""))) FI;
+                         store_real_result
+                    FI
+              END,
               BEGIN real_cmp ("e") END,
               BEGIN real_cmp ("ne") END,
               BEGIN real_cmp ("b") END,

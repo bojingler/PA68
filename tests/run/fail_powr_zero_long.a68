@@ -1,0 +1,7 @@
+COMMENT fail_powr_zero_long - a LONG REAL negative zero to a negative real power under the real check is a division by zero, as an
+  integral power's (D95; X221, the review: IEEE 754's pow signals division by zero there); it said "real overflow" COMMENT
+BEGIN LONG REAL z := - LONG 0.0, e := - LONG 0.5;
+      print (("start", new_line));
+      LONG REAL r = z ** e;
+      print (("not here", new_line))
+END

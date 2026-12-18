@@ -116,7 +116,9 @@ format directly, so the three agree bit for bit (`make check-fp`).
 The check `real` of the check set (observability O-4.1) selects the manifest's `trap`: a result that is
 infinite or NaN, a real division by zero, `sqrt` of a negative number, a logarithm of a nonpositive
 number and the overflow of a short format are failures of class `real exception` (division by zero keeps
-its own class). The check is on by default in every engine; `--check=no-real` or the pragmat
+its own class, also for a negative power whose power is zero, which the Report divides 1 by: RR
+10.2.3.5.g, X221; the power's own steps are not checked, so `1e200 ** -2` is 0; and for zero to a negative
+real power, `0.0 ** -1.0`, where IEEE 754's pow signals division by zero). The check is on by default in every engine; `--check=no-real` or the pragmat
 `PR real exceptions ieee PR` in the program (provisional spelling, applies to the whole program) selects
 `ieee`: infinities and NaNs propagate with IEEE comparison semantics, short-format overflows yield
 infinities. Implementation: the reference engine tests every real result of a hole (`finite_real`), the

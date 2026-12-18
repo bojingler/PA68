@@ -7,6 +7,14 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-18
 
+- **X221b**: a real to a negative power whose power is zero (`0.0 ** -1`, also a product of factors that underflows) is
+  `F-division-by-zero` under the real check at every size, as D95 has it for every division by zero: the Report divides
+  1 by the power (RR 10.2.3.5.g). Every engine said "real overflow"; without the check the value is the formula's
+  infinity, as before. The roadmap's `SHORT REAL` `0.0 ** -1` through C (an infinity under the check) had been repaired by
+  X212; it has its test now (`tests/run/fail_pow_zero_short.a68` beside the other sizes, `pow_zero_ieee.a68`,
+  `tests/fp/pow_zero_long.a68`). Zero to a negative real power (`0.0 ** -1.0`, the prelude's `REAL ** REAL` at every
+  size) is the same division by zero under the check (IEEE 754's pow signals one there); it was "real overflow"
+  (`tests/run/fail_powr_zero*.a68`, `powr_zero_ieee.a68`).
 - **X221a**: a `LONG REAL` or `LONG LONG REAL` denotation is the correctly rounded value of the x87 format on the
   native engine and the JIT too. The native text had the denotation's digits (`.tfloat`), which the assembler takes at
   a tie to the neighbour towards zero (`LONG 18446744073709551615.5` was 2^64 - 1, through C and on the stage-1

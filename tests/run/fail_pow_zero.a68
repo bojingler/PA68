@@ -1,0 +1,6 @@
+COMMENT fail_pow_zero - zero to a negative power under the real check is a division by zero (X221): the Report divides 1 by the
+  power (RR 10.2.3.5.g), and every division by zero is F-division-by-zero (D95).  Every engine said "real overflow" before COMMENT
+BEGIN REAL z := 0.0; INT e := -1;
+      print (("zero to the power two ", fixed (z ** 2, 0, 1), new_line));
+      print (("zero to the power minus one ", fixed (z ** e, 0, 1), new_line))
+END

@@ -1,0 +1,7 @@
+COMMENT fail_powr_zero_fp8 - an FP8 (SHORT SHORT REAL) zero to a negative real power under the real check is a division by zero, as an
+  integral power's (D95; X221, the review: IEEE 754's pow signals division by zero there); it said "real overflow" COMMENT
+BEGIN SHORT SHORT REAL z := SHORTEN SHORTEN 0.0, e := - SHORTEN SHORTEN 2.0;
+      print (("start", new_line));
+      SHORT SHORT REAL r = z ** e;
+      print (("not here", new_line))
+END

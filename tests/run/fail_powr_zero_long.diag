@@ -1,0 +1,1 @@
+fail_powr_zero_long.a68:5:23: error F-division-by-zero: real division by zero in task main

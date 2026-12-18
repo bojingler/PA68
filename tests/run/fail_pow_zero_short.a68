@@ -1,0 +1,7 @@
+COMMENT fail_pow_zero_short - a SHORT REAL zero to a negative power under the real check fails on every engine (X221): through C
+  it was an infinity until X212 (a review's by-catch of X183), and a division by zero since X221 (RR 10.2.3.5.g, D95) COMMENT
+BEGIN SHORT REAL z := SHORTEN 0.0; INT e := -1;
+      print (("start", new_line));
+      SHORT REAL r = z ** e;
+      print (("not here", new_line))
+END
