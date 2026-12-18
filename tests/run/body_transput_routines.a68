@@ -1,0 +1,18 @@
+COMMENT body_transput_routines - (X219) a union or a structure that holds a routine on a FILE holds no FILE value
+  (Foundation 5.3.4, E-EFF-2): an INT united into such a union, a parameter of such a mode and a row of them are taken
+  inside deterministic bodies and pure routine texts (they were refused).  The routines inside are called nowhere in a
+  body; a call of one would be judged where it is made COMMENT
+BEGIN
+  MODE Layout = UNION (INT, PROC (REF FILE) VOID);
+  MODE Pair = STRUCT (INT n, PROC (REF FILE) VOID act);
+  PURE PROC nothing = (REF FILE f) VOID: SKIP;
+  PURE PROC count = (Layout u) INT: (u | (INT i): i | -1);
+  PURE PROC first = (Pair p) INT: n OF p;
+  PURE PROC kinds = ([] Layout us) INT: (INT s := 0; FOR i FROM LWB us TO UPB us DO s +:= count (us[i]) OD; s);
+  [] INT r = DPAR (BEGIN INT k = 3; count (k) END, count (4), BEGIN Layout v = 5; count (v) END);
+  FUT INT f = ASYNC (INT k = 6; count (k));
+  [] INT s = DPAR (BEGIN Pair q = (7, nothing); first (q) END, kinds ((8, 9)));
+  print ((whole (r[1], 0), " ", whole (r[2], 0), " ", whole (r[3], 0), " ", whole (AWAIT f, 0), " ",
+          whole (s[1], 0), " ", whole (s[2], 0), newline));
+  print ((whole (count (newline), 0), newline))
+END

@@ -1,0 +1,13 @@
+transput_edges.a68:20:3: error E-MODE-1: FUT of a mode that is not shareable
+transput_edges.a68:21:26: error E-MODE-1: FUT of a mode that is not shareable
+transput_edges.a68:9:26: error E-EFF-2: a value of mode REF FILE (transput) inside DPAR
+transput_edges.a68:10:26: error E-EFF-2: a value of mode REF FILE (transput) inside DPAR
+transput_edges.a68:10:49: error E-EFF-2: a value of mode CHANNEL (transput) inside DPAR
+transput_edges.a68:11:36: error E-EFF-2: a value of mode REF FILE (transput) inside a pure routine text
+transput_edges.a68:12:22: error E-EFF-2: a value of mode REF FILE (transput) inside ASYNC
+transput_edges.a68:14:32: error E-EFF-2: a value of mode UNION (FILE, PROC (REF FILE) VOID) (transput) inside DPAR
+transput_edges.a68:16:23: error E-EFF-2: the transput routine newline applied as a value inside DPAR: a call through the value would be transput there
+transput_edges.a68:18:38: error E-EFF-2: a value of mode STRUCT (INT n, FILE f) (transput) inside a pure routine text
+transput_edges.a68:19:39: error E-EFF-2: a value of mode [] FILE (transput) inside a pure routine text
+transput_edges.a68:21:39: error E-EFF-2: a value of mode FUT FILE (transput) inside DPAR
+transput_edges.a68:21:39: error E-CAP-2: free identifier m of mode REF FUT FILE refers to a value that is not shareable

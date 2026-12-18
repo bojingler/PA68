@@ -1,0 +1,23 @@
+COMMENT (X219) E-EFF-2 at its edges (Foundation 5.3.4: no use of a FILE, CHANNEL or FORMAT value inside a deterministic body
+  or a pure routine text).  An identifier is judged by its a priori mode too: a voided stand out, stand in, stand back
+  or stand back channel, and a voided FILE parameter of a pure text, use a transput value as the same identifier
+  assigned or handed on does (they were taken).  A union that holds a FILE holds a transput value, and newline united
+  into it is said once.  newline handed to a pure routine inside a body is the transput routine applied as a value.  The
+  pure routine with a parameter of a union that holds a routine on a FILE is taken: such a union holds no FILE.  A
+  structure and a row that hold a FILE hold transput values; so would a future, but FUT FILE is E-MODE-1 COMMENT
+BEGIN
+  [] INT a = DPAR (BEGIN stand_out; 1 END, 2);
+  [] INT b = DPAR (BEGIN stand_in; 1 END, BEGIN stand_back_channel; 2 END);
+  PURE PROC c = (REF FILE f) INT: (f; 1);
+  FUT INT d = ASYNC (stand_back; 4);
+  MODE W = UNION (FILE, PROC (REF FILE) VOID);
+  [] INT e = DPAR (BEGIN W w = newline; 1 END, 2);
+  PURE PROC g = (UNION (INT, PROC (REF FILE) VOID) u) INT: (u | (INT i): i | 0);
+  [] INT h = DPAR (g (newline), g (3));
+  MODE Record = STRUCT (INT n, FILE f);
+  PURE PROC k = (Record r) INT: n OF r;
+  PURE PROC l = ([] FILE fs) INT: UPB fs;
+  FUT FILE m;
+  [] INT o = DPAR (BEGIN FUT FILE p = m; 1 END, 2);
+  SKIP
+END

@@ -19,6 +19,11 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   coercer asked only whether one operand mode as a whole was firmly coerced to the other. GNU Algol 68's compile test
   `balancing-1.a68` (two operators on unions that share `VOID`, to which `VOID` unites) is refused by that rule.
   In a session an operator of a later input hides a related one of an earlier input (`doc/repl.md`).
+  `E-EFF-2` at its edges (Foundation 5.3.4): an identifier in a deterministic body or a pure routine text is
+  judged by its a priori mode too, so a voided `stand out` (`stand in`, a channel, a `FILE` parameter of a pure text) is
+  refused; a union, structure or row that holds a routine on a `FILE` holds no `FILE` value, so an `INT` united into
+  one and a parameter of such a mode are taken (they were refused). `newline` in the list of a `print` inside a body
+  is now told as the transput routine applied as a value.
 
 - **X220e** `2b5d747`: a pragmat between the symbols of a module construct or a priority declaration changes nothing (RR 9.1.1.f,
   9.2). The link's and the skeleton's scans of the tokens took a pragmat for the end of what they read: a pragmat

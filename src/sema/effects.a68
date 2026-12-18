@@ -111,6 +111,25 @@ DEF
            FI;
            transput_memo[cm] = 2
       FI;
+    COMMENT (X219) whether a value of mode m holds a value of a transput mode (FILE, CHANNEL, FORMAT): what the use of such
+      a value inside a body is (Foundation 5.3.4, E-EFF-2).  As transput_mode, but a routine holds no value of its
+      parameters' or its yield's modes: a union, structure or row with a routine on a FILE holds none, and an INT
+      united into it is a value like any other (a call of the routine is judged where it is made).  transput_mode,
+      which looks into routines too, says which routines of the standard environment are transput COMMENT
+    [1 : nm OF t + 1] INT value_memo; FOR q TO nm OF t + 1 DO value_memo[q] := 0 OD;
+    PROC transput_value = (INT m) BOOL:
+      IF m < 1 OR m > nm OF t THEN FALSE
+      ELSE INT cm = canonical (t, m);
+           IF value_memo[cm] = 0 THEN
+             INT k = kind OF modes[cm]; value_memo[cm] := 1;
+             BOOL yes := k = mk_file OR k = mk_channel OR cm = canonical (t, format_mode OF t);
+             IF NOT yes AND (k = mk_struct OR k = mk_row OR k = mk_union OR k = mk_ref OR k = mk_fut) THEN
+               FOR i TO arity (t, cm) DO IF transput_value (child (t, cm, i)) THEN yes := TRUE FI OD
+             FI;
+             value_memo[cm] := (yes | 2 | 1)
+           FI;
+           value_memo[cm] = 2
+      FI;
 
     # ---- pass 1: parents and a depth-first numbering, for containment and textual order ---- #
     INT counter := 0;
@@ -313,10 +332,11 @@ DEF
               # a variable of the standard environment is state every task shares (last random, RR 10.5.1.a; Foundation 9.3):
                 it is no free variable of the program that a body takes as a value #
               error (n, "E-EFF-4", "use of " + decl_name (binding[n]) + ", a variable of the standard environment (shared read / write), inside " + body_name (b))
-            ELIF k = nk_identifier AND transput_mode (m) AND kind (m) /= mk_proc THEN
+            ELIF (k = nk_identifier | transput_value (m) OR transput_value (apriori[n]) | FALSE) THEN
               # (a routine of the standard environment is checked where it is called, or by standard_value where it is applied as
-                a value; other transput values cannot arise from user code without capture) #
-              error (n, "E-EFF-2", "a value of mode " + sp (m) + " (transput) inside " + body_name (b))
+                a value; other transput values cannot arise from user code without capture.  X219: a voided identifier is
+                judged by its a priori mode, a voided stand out uses a FILE value all the same) #
+              error (n, "E-EFF-2", "a value of mode " + sp ((transput_value (m) | m | apriori[n])) + " (transput) inside " + body_name (b))
             FI
       END;
     COMMENT (X204) what a routine of the standard environment d of mode rm is inside a body or a pure routine text: 2 transput
@@ -482,7 +502,7 @@ DEF
         INT rm = declared_mode (d, n);
         IF (kind (rm) = mk_proc | NOT is_pure (rm) | FALSE) THEN   # as call_check (no routine of the standard environment is PURE today) #
           IF called_at (n) THEN SKIP
-          ELIF (transput_mode (mode_of_unit[n]) | kind (mode_of_unit[n]) /= mk_proc | FALSE) THEN SKIP   # said by inside_checks (newline in a transput list) #
+          ELIF transput_value (mode_of_unit[n]) THEN SKIP   # said by inside_checks (newline united into a union that holds FILE) #
           ELSE
             INT verdict = standard_verdict (d, rm); INT b = body_top;
             IF verdict = 2 THEN

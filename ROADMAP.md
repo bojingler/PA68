@@ -95,8 +95,8 @@ what it still needs (the items are under their areas below):
 - No soundness defect of the deterministic extensions known, confirmed by an independent review of the front end's
   rules: the reviews are done (2026-12-11 and 2026-12-12; X204, X209 and X211 repaired their findings). What the
   promise still needs:
-  - accepted, to be refused: a formal declarer in a mode declaration; a voided `FILE` value in a body; a malformed
-    UTF-8 sequence in a comment; `E-MOD-6` in a module's prelude;
+  - accepted, to be refused: a formal declarer in a mode declaration; a malformed UTF-8 sequence in a comment;
+    `E-MOD-6` in a module's prelude;
   - meanings that change when corrected: `AWAIT` of a future never assigned; a formal declarer in a routine mode or a
     union kept as written; an event routine
     or a kept format that jumps back into an ended clause of labels; a complex division by zero without the real
@@ -125,8 +125,6 @@ construct costs in `doc/`.
   (STRING) INT` and `PROC ([] CHAR) INT` are two modes (`spec/manifest.md` 12, the row on deflexing).
 - [Beta 1] A malformed UTF-8 sequence is refused only outside strings and comments (`E-LEX-100`), where manifest 3.3
   makes it a lexical error everywhere: in a comment it passes; in a string stage 0 says `E-LEX-101`, stage 1 reads it.
-- [Beta 1] `E-EFF-2` at its edges: a voided `stand out` in a body is taken (a use of a `FILE` value); an `INT` united
-  into a union that holds a routine on a `FILE` is refused.
 - [Beta 2] A mode whose bound applies the mode again is a routine whatever branch is taken (`spec/manifest.md` 12):
   applied before its declaration it fails by D80 also where the branch is never taken; making such bounds at the
   beginning of their range would lift that (the conformance statement names it). Such a mode is refused in bodies and
@@ -146,6 +144,8 @@ construct costs in `doc/`.
   distributed real at FP4 or FP8 below 1 needs a design first.
 - [Beta 2] `--fold-sizes` folds declarers and denotations; the identifiers of the standard environment with more sizes
   (`long long long max int`) stay undeclared, and an interface does not record the switch.
+- [later] A `FILE` value made inside a deterministic body or a pure text (`REF FILE f = HEAP FILE`, a pure routine
+  yielding one) is not `E-EFF-2`: only identifiers are judged. No way from it to transput was found (`E-EFF-4`, `E-CAP-1`).
 - [later] The front end's costs that grow faster than the text (a chain of structure modes, `E-ID-7`'s pairs of
   operators, a mode nested deep): `doc/bootstrap.md`, "Stage ladder".
 
