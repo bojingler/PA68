@@ -1,0 +1,16 @@
+COMMENT fail_compl_long_unnormal - under the real check a LONG COMPL result with a part that is an unnormal of the x87 format
+  (an exponent that is not zero, the integer bit clear: the x87 takes it for no number) fails as "invalid real operation", as
+  a NaN part does: the native engine tests the parts in place (X221, the review's price), the exponent and the integer bit.
+  A pseudo-denormal (exponent zero, the integer bit set) is a number.  Not run by the first stage's reference interpreter,
+  whose LONG REAL is binary64 COMMENT
+BEGIN
+  PROC (REF LONG REAL, REF LONG BITS, INT) VOID in_l = NEST C "memcpy";
+  PROC lv = (LONG BITS b) LONG REAL: BEGIN LONG REAL y := LONG 0.0; LONG BITS c := b; in_l (y, c, 10); y END;
+  LONG COMPL p := lv (LONG 16r00008000000000000001) I LONG 1.0;
+  LONG COMPL q = p + (LONG 0.0 I LONG 0.0);
+  print (("pseudo-denormal ", RE q > LONG 0.0, " ", RE p > LONG 0.0, new_line));
+  # RE takes the part as it is (an arithmetic operation makes a NaN of an unnormal, which the exponent's test sees) #
+  LONG COMPL a := lv (LONG 16r3fff4000000000000000) I LONG 1.0;
+  LONG REAL r = RE a;
+  print (("not here", new_line))
+END

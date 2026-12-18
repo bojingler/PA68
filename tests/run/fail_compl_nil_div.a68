@@ -1,0 +1,7 @@
+COMMENT fail_compl_nil_div - a complex /:= through a NIL name with a divisor whose norm is zero fails at the name, under the
+  real check as without it, on every engine: through C the divisor's zero norm was tested first (X221, the review's F2) COMMENT
+BEGIN
+  REF COMPL n = NIL;
+  print (("start", new_line));
+  n /:= 0.0 I 0.0
+END

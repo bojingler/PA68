@@ -1,0 +1,9 @@
+COMMENT fail_compl_long_re_nan - RE of a LONG COMPL value with a NaN part from C under the real check: a real result the check
+  tests (X221; the native engine moved it unchecked).  Not run by the first stage's reference interpreter COMMENT
+BEGIN PROC (REF LONG REAL, REF LONG BITS, INT) VOID in_l = NEST C "memcpy";
+      LONG REAL p := LONG 0.0; LONG BITS b := LONG 16r7fffc000000000111800; in_l (p, b, 10);
+      LONG COMPL z = p I LONG 1.0;
+      print (("start", new_line));
+      LONG REAL r = RE z;
+      print (("not here", new_line))
+END

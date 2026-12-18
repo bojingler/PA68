@@ -100,6 +100,11 @@ def long_program():
 # the build's level, and the text is longer there (the scalar SSE lines in their VEX forms from x86-64-v4 on, the REAL
 # homes' stores and loads), 3.8 % (no input) and 1.9 % (three inputs) more than X171a; counted by source line, the more
 # is the copy of the longer text out of emit_chunk.  A program compiled natively asks within 0.6 % of what it asked.
+# The six lines of the compiler through C taken anew for X221 (2026-12-18) on its top, against the build before (dee4929f)
+# run by run: 2.1 to 2.5 % more page faults (a program of one line 108 428 to 110 792; the optimiser's 133 027 to 136 232),
+# counted by source line the C emitter's raw_hole, 13 MB to 20 MB: the complex operations of the prelude and of the program
+# under the real check, their parts made, checked and then made into the value (mk_c, st_c).  Natively and every pass before
+# the emitters as they were (within 0.03 %): the coercer's denotation check by NUMTEXT (E-MODE-139) asks nothing to speak of.
 BOUNDS = {
     "modes":               (   108.92,    452.87),   # the modes: 33175 to 33187 page faults (0.04 %), 128024 to 130140 KB (1.63 %)
     "ident":               (   128.24,    532.39),   # the identification: 39059 to 39073 page faults (0.04 %), 152632 to 153676 KB (0.68 %)
@@ -109,8 +114,8 @@ BOUNDS = {
     "ir":                  (   235.42,    975.07),   # the lowering: 71721 to 71730 page faults (0.01 %), 281644 to 284700 KB (1.07 %)
     "ir-opt":              (   308.60,   1276.13),   # the lowering and the optimiser: 94017 to 94026 page faults (0.01 %), 368688 to 373808 KB (1.37 %)
     "run":                 (   243.46,   1010.01),   # the reference interpreter: 74168 to 74178 page faults (0.01 %), 291900 to 295040 KB (1.06 %)
-    "c":                   (   316.99,   1318.54),   # the compiler through C: 96569 to 96581 page faults (0.01 %), 384160 to 386360 KB (0.57 %)
-    "c-opt":               (   392.57,   1626.36),   # the compiler through C, the optimiser: 119596 to 119610 page faults (0.01 %), 475292 to 477468 KB (0.46 %)
+    "c":                   (   325.53,   1353.12),   # the compiler through C: 110792 to 110804 page faults (0.01 %), 438332 to 443520 KB (1.17 %)
+    "c-opt":               (   400.26,   1659.78),   # the compiler through C, the optimiser: 136232 to 136244 page faults (0.01 %), 542796 to 544920 KB (0.39 %)
     "native":              (   428.90,   1780.45),   # the compiler natively: 130672 to 130680 page faults (0.01 %), 519308 to 523076 KB (0.72 %)
     "native-opt":          (   466.53,   1933.19),   # the compiler natively, the optimiser: 142135 to 142143 page faults (0.01 %), 564408 to 568284 KB (0.68 %)
     "modes+gnu":           (   111.08,    460.82),   # the modes, the GNU names beside it: 34524 to 34532 page faults (0.02 %), 134176 to 135260 KB (0.80 %)
@@ -121,14 +126,14 @@ BOUNDS = {
     "ir+gnu":              (   236.60,    979.43),   # the lowering, the GNU names beside it: 73540 to 73552 page faults (0.02 %), 288824 to 291872 KB (1.04 %)
     "ir-opt+gnu":          (   309.37,   1277.88),   # the lowering and the optimiser, the GNU names beside it: 96161 to 96173 page faults (0.01 %), 378940 to 382000 KB (0.80 %)
     "run+gnu":             (   244.48,   1017.06),   # the reference interpreter, the GNU names beside it: 75995 to 76002 page faults (0.01 %), 298052 to 303236 KB (1.71 %)
-    "c+gnu":               (   317.90,   1322.26),   # the compiler through C, the GNU names beside it: 98810 to 98823 page faults (0.01 %), 392376 to 395400 KB (0.76 %)
-    "c-opt+gnu":           (   392.87,   1627.93),   # the compiler through C, the optimiser, the GNU names beside it: 122113 to 122129 page faults (0.01 %), 483456 to 487708 KB (0.87 %)
+    "c+gnu":               (   325.81,   1355.72),   # the compiler through C, the GNU names beside it: 114218 to 114232 page faults (0.01 %), 454704 to 457848 KB (0.69 %)
+    "c-opt+gnu":           (   399.71,   1656.55),   # the compiler through C, the optimiser, the GNU names beside it: 140132 to 140143 page faults (0.01 %), 558172 to 560312 KB (0.38 %)
     "native+gnu":          (   429.13,   1782.38),   # the compiler natively, the GNU names beside it: 133393 to 133403 page faults (0.01 %), 530700 to 534352 KB (0.68 %)
     "native-opt+gnu":      (   465.42,   1928.19),   # the compiler natively, the optimiser, the GNU names beside it: 144676 to 144684 page faults (0.01 %), 572904 to 578384 KB (0.95 %)
     "long-ir":             (   248.35,   1028.95),   # the lowering, a program of three hundred lines: 79088 to 79094 page faults (0.01 %), 311340 to 314428 KB (0.98 %)
-    "long-c":              (   339.40,   1409.87),   # the compiler through C, a program of three hundred lines: 108077 to 108090 page faults (0.01 %), 429196 to 432276 KB (0.71 %)
+    "long-c":              (   349.73,   1452.19),   # the compiler through C, a program of three hundred lines: 123854 to 123863 page faults (0.01 %), 493580 to 495728 KB (0.43 %)
     "long-native":         (   480.81,   1994.26),   # the compiler natively, a program of three hundred lines: 153113 to 153126 page faults (0.01 %), 608444 to 613068 KB (0.75 %)
-    "modules-c":           (   332.63,   1382.83),   # the compiler through C, three modules found: 101428 to 101441 page faults (0.01 %), 401692 to 405772 KB (1.01 %)
+    "modules-c":           (   340.96,   1416.96),   # the compiler through C, three modules found: 116141 to 116156 page faults (0.01 %), 461868 to 465024 KB (0.68 %)
     "modules-native":      (   446.86,   1854.90),   # the compiler natively, three modules found: 136266 to 136278 page faults (0.01 %), 541884 to 545628 KB (0.69 %)
     "session":             (     7.89,     53.38),   # the interpreting session, no input: 2396 to 2403 page faults (0.29 %), 11732 to 11896 KB (1.38 %)
     "session-3":           (   863.10,   3542.56),   # the interpreting session, three inputs: 262971 to 262982 page faults (0.00 %), 1040520 to 1044656 KB (0.40 %)

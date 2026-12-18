@@ -1,0 +1,1 @@
+fail_compl_nil_div.a68:6:5: error F-nil-dereference: assignation to NIL in task main

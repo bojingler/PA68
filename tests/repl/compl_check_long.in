@@ -1,0 +1,8 @@
+LONG COMPL m := LONG 1e3000 I LONG 0.0
+m *:= m
+m
+m /:= LONG 0.0 I LONG 0.0
+m
+LONG COMPL n := LONG 1e3000 I LONG 1.0
+n := - n
+n

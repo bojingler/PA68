@@ -1,0 +1,9 @@
+COMMENT fail_compl_pow_zero - a complex zero to a negative power under the real check is a division by zero (X221): the Report
+  divides 1 by the power (RR 10.2.3.7.t), and every division by zero is F-division-by-zero (D95).  It yielded (NaN, NaN) on every
+  engine under every check set COMMENT
+BEGIN REAL zero := 0.0; INT e := -1;
+      COMPL z = zero I zero;
+      print (("start", new_line));
+      COMPL p = z ** e;
+      print (("not here", new_line))
+END

@@ -118,7 +118,10 @@ infinite or NaN, a real division by zero, `sqrt` of a negative number, a logarit
 number and the overflow of a short format are failures of class `real exception` (division by zero keeps
 its own class, also for a negative power whose power is zero, which the Report divides 1 by: RR
 10.2.3.5.g, X221; the power's own steps are not checked, so `1e200 ** -2` is 0; and for zero to a negative
-real power, `0.0 ** -1.0`, where IEEE 754's pow signals division by zero). The check is on by default in every engine; `--check=no-real` or the pragmat
+real power, `0.0 ** -1.0`, where IEEE 754's pow signals division by zero). A complex result is checked
+as a real one is, the real part first, and a divisor's or a negative power's zero norm is a division by zero;
+the formula's steps are not (X221: `(1 I 0) / (1e200 I 1e200)` is (0, -0)); without the check a complex
+division by zero yields the formula's NaNs and infinities. The check is on by default in every engine; `--check=no-real` or the pragmat
 `PR real exceptions ieee PR` in the program (provisional spelling, applies to the whole program) selects
 `ieee`: infinities and NaNs propagate with IEEE comparison semantics, short-format overflows yield
 infinities. Implementation: the reference engine tests every real result of a hole (`finite_real`), the
@@ -137,7 +140,7 @@ sign set; in the operations of the x87 format the processor's rule (the larger s
 quiet NaN before a signalling one); the sign alone for monadic `-`, `ABS` and `+`; the payload's leading bits through
 `LENG` and `SHORTEN`, and nothing changed between `LONG REAL` and `LONG LONG REAL` (one format); a function of a NaN
 that NaN quieted, of two the left one at every size; one NaN of each sign in FP8 and FP4; the complex operations by
-one formula, whose parts no engine checks, so that they follow the rule under every check set. A program sees a NaN's
+one formula, whose parts follow the rule without the check (under it a part that is no number fails, X221). A program sees a NaN's
 bits only through foreign code (`print` writes a NaN as asterisks, `SIGN` of a NaN is 0 by RR 10.2.3.4.q, `=` is
 false). How each engine keeps the rule:
 
@@ -146,8 +149,9 @@ false). How each engine keeps the rule:
   format's; the imaginary part of a complex product adds the products in the formula's order. Monadic `-` and `ABS`
   of a `SHORT REAL` work on the float's sign bit without the real check (the way through a double quiets a
   signalling NaN); `SIGN` of a non-`LONG` real compares in place with zero, so that a NaN, unordered, is 0.
-- The C backend writes the operations of a program compiled without the real check, and the parts of a complex
-  result under every check set, as calls of `pa_r_add`, `pa_r_sub`, `pa_r_mul`, `pa_r_div` and the `pa_l_` forms
+- The C backend writes the operations of a program compiled without the real check, those of a complex result
+  included (under the check they are C's operators, whose finite values are the same; X212 had the rule's steps for
+  the complex parts under every check set while no engine checked them), as calls of `pa_r_add`, `pa_r_sub`, `pa_r_mul`, `pa_r_div` and the `pa_l_` forms
   (`rt/c/pa68rt.h`). The C compiler commutes `+` and `*`, folds `a - (-b)` into `a + b` and `1.0 * s` into `s`, any of
   which changes which NaN comes out. The binary64 forms are the SSE2 instruction itself with the left operand as its
   first source, in an `asm` statement that the C compiler neither commutes nor folds, and a division by a constant
@@ -171,8 +175,8 @@ false). How each engine keeps the rule:
   its C mirror `pa_rm_outcome`, and `pa_rml_outcome` for the x87 format) quiets it; status 2 with any other value is
   the default NaN. The C mirror gave C's `NAN`, the positive one, where the reference engine gave the negative one.
 
-`tests/run/nan_rule.a68`, `compl_rule.a68`, `compl_short.a68`, `compl_check_nan.a68` (the four engines and the
-stage-1 reference engine),
+`tests/run/nan_rule.a68`, `compl_rule.a68`, `compl_short.a68`, `compl_nan_ieee.a68`, `compl_ieee.a68` (the four engines
+and the stage-1 reference engine),
 `tests/fp/long_nan.a68` (the compiled engines and the stage-1 reference engine) and `nan_signalling.a68` (the compiled
 engines) read the bits through C's `memcpy`; their expected outputs are worked out by a model of the rule apart from
 every engine.

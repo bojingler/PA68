@@ -1,0 +1,12 @@
+ACCESS CMOD
+BEGIN
+  PROC (REF BITS, REF REAL, INT) VOID out_r = NEST C "memcpy";
+  PROC (REF REAL, REF BITS, INT) VOID in_r = NEST C "memcpy";
+  PROC hex = (BITS b, INT n) STRING:
+    BEGIN STRING s := ""; FOR k FROM n - 1 BY -1 TO 0 DO s +:= "0123456789abcdef"[ABS ((b SHR (4 * k)) AND 16rf) + 1] OD; s END;
+  PROC rb = (REAL x) STRING: BEGIN BITS r := 16r0; REAL y := x; out_r (r, y, 8); hex (r, 16) END;
+  PROC rv = (BITS b) REAL: BEGIN REAL y := 0.0; BITS c := b; in_r (y, c, 8); y END;
+  print (("neg", newline));
+  COMPL a = neg (1.5 I rv (16r7ff0000000000000));
+  print (("neg ", rb (re OF (a)), " ", rb (im OF (a)), newline))
+END

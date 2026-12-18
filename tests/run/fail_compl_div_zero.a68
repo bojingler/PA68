@@ -1,0 +1,8 @@
+COMMENT fail_compl_div_zero - under the real check a complex division by a divisor whose norm is zero fails F-division-by-zero, as
+  it did before X221 under every check set (without the check it yields what the formula gives: compl_ieee) COMMENT
+BEGIN REAL zero := 0.0;
+      COMPL z1 = 1.0 I zero, z0 = zero I zero;
+      print (("start", new_line));
+      COMPL q = z1 / z0;
+      print (("not here", new_line))
+END

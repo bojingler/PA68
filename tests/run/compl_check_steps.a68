@@ -1,0 +1,14 @@
+COMMENT compl_check_steps - under the real check (the default) a complex result is checked as a real result is, and the steps
+  of the formula are not (X221, the coordinator's decision of 2026-12-14): a divisor whose norm overflows gives (0, -0), a power
+  whose norm overflows a part that is zero; finite results are the formula's, bit for bit through memcpy COMMENT
+BEGIN
+  PROC (REF BITS, REF REAL, INT) VOID out_r = NEST C "memcpy";
+  PROC hex = (BITS b, INT n) STRING:
+    BEGIN STRING s := ""; FOR k FROM n - 1 BY -1 TO 0 DO s +:= "0123456789abcdef"[ABS ((b SHR (4 * k)) AND 16rf) + 1] OD; s END;
+  PROC rb = (REAL x) STRING: BEGIN BITS r := 16r0; REAL y := x; out_r (r, y, 8); hex (r, 16) END;
+  PROC c = (STRING label, COMPL z) VOID: print ((label, " ", rb (re OF z), " ", rb (im OF z), new_line));
+  REAL one := 1.0, zero := 0.0, huge := 1e200, e100 := 1e100, third := 1.0 / 3.0;
+  c ("1/(huge,huge)", (one I zero) / (huge I huge)); c ("(e100,0)**-2", (e100 I zero) ** -2);
+  c ("third*third", (third I one) * (third I - one)); c ("third/third", (one I third) / (third I one));
+  COMPL w := third I one; w /:= huge I huge; c ("w/:=(huge,huge)", w)
+END

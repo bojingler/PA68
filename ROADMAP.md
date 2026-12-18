@@ -98,8 +98,8 @@ what it still needs (the items are under their areas below):
   - accepted, to be refused: `E-MOD-6` in a module's prelude;
   - meanings that change when corrected: `AWAIT` of a future never assigned; a formal declarer in a routine mode or a
     union kept as written; an event routine
-    or a kept format that jumps back into an ended clause of labels; a complex division by zero without the real
-    check;
+    or a kept format that jumps back into an ended clause of labels; the parts of a `SHORT SHORT COMPL` and a
+    `SHORT SHORT SHORT COMPL`, which no engine rounds to FP8 and FP4;
   - engines that disagree: the place a real sum of `PARALLEL` that leaves the reals fails at, through C.
 
   Legal programs that are refused (`E-MODE-3` for a routine text in parentheses, calls of row elements in bodies, the
@@ -197,8 +197,8 @@ construct costs in `doc/`.
 
 ### Runtime and collector
 
-- [Beta 1] A complex division by zero fails on every engine also without the real check (`spec/manifest.md`: `ieee`
-  propagates), and a complex result that is not finite is no failure under it.
+- [Beta 1] The parts of a `SHORT SHORT COMPL` and of a `SHORT SHORT SHORT COMPL` are binary64 values on every engine,
+  not FP8 or FP4 ones (`z * z` of 1.125 parts has the part 2.53125, `w + w` of 448 parts 896); X221 found it.
 - [Beta 2] A task's stack that ends inside the runtime, a foreign function, an open group or a helper thread ends the
   program (D115, `doc/native.md`, X203b); the library's offers run kernels with frames of 44 KiB below that margin.
 - [Beta 2] A recursion without an end through `PAR` fills the memory on the native engine (24 GiB in 17 s: every

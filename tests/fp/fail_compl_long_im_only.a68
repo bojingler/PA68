@@ -1,0 +1,9 @@
+COMMENT fail_compl_long_im_only - under the real check a LONG COMPL result whose real part is finite and whose imaginary part
+  is an infinity fails "real overflow": both parts are tested (X221; natively in place since the review's price).  Not run
+  by the first stage's reference interpreter, whose LONG REAL is binary64 COMMENT
+BEGIN LONG REAL huge := LONG 1e4932, zero := LONG 0.0;
+      LONG COMPL a = zero I huge;
+      print (("start", new_line));
+      LONG COMPL p = a * (LONG 2.0 I zero);
+      print (("not here", new_line))
+END

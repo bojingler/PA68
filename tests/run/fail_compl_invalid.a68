@@ -1,0 +1,8 @@
+COMMENT fail_compl_invalid - under the real check a complex result whose part is no number fails "invalid real operation" (X221):
+  the real part of (1e200, 1e200) * (1e200, 1e200) is 1e400 - 1e400 COMMENT
+BEGIN REAL huge := 1e200;
+      COMPL a = huge I huge;
+      print (("start", new_line));
+      COMPL p = a * a;
+      print (("not here", new_line))
+END

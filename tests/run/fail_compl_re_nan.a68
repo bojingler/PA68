@@ -1,0 +1,9 @@
+COMMENT fail_compl_re_nan - RE of a complex value is a real result, which the real check tests (X221): with a NaN part from C it
+  failed on the reference interpreter and through C, and the native engine and the JIT moved the part unchecked COMMENT
+BEGIN PROC (REF REAL, REF BITS, INT) VOID in_r = NEST C "memcpy";
+      REAL p := 0.0; BITS b := 16r7ff8000000000111; in_r (p, b, 8);
+      COMPL z = p I 1.0;
+      print (("start", new_line));
+      REAL r = RE z;
+      print (("not here", new_line))
+END

@@ -7,6 +7,17 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-18
 
+- **X221c**: complex results and the real check, by manifest 7's rule (the coordinator's decision of 2026-12-14).
+  Without the check a complex division by zero yields what the formula gives (`(1 I 0) / (0 I 0)` is two NaNs); it
+  failed on every engine under every check set. Under the check a complex result of `+ - * / **`, the assigning forms
+  and the monadic `-`, `+`, `CONJ` with a part that is not finite fails as a real result does, the real part first,
+  and the name of an assigning form keeps its value; a divisor's or a negative power's zero norm is a division by zero;
+  the formula's steps are not checked. No engine checked those parts, and the native engine let `RE` and `IM` of a NaN
+  part through where the others failed. Through C a complex operation takes C's operators under the check, as a real
+  one does, and a complex `/:=` through a NIL name fails at the name there too (it said division by zero). Tests:
+  `compl_ieee`, `compl_check_steps`, sixteen `fail_compl_*`, `compl_nan_ieee` (X212's
+  `compl_check_nan` fails now), `tests/repl/compl_check.in`, `compl_check_long.in`, `tests/fp/compl_long_ieee.a68`
+  and six `tests/fp/fail_compl_long_*`; `tests/tools/nanrule-check.py` holds the C path's choice of operators.
 - **X221b**: a real to a negative power whose power is zero (`0.0 ** -1`, also a product of factors that underflows) is
   `F-division-by-zero` under the real check at every size, as D95 has it for every division by zero: the Report divides
   1 by the power (RR 10.2.3.5.g). Every engine said "real overflow"; without the check the value is the formula's

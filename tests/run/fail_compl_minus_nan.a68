@@ -1,0 +1,9 @@
+COMMENT fail_compl_minus_nan - monadic - of a complex value under the real check: a NaN part from C fails "invalid real
+  operation", as monadic - of a real does (X221) COMMENT
+BEGIN PROC (REF REAL, REF BITS, INT) VOID in_r = NEST C "memcpy";
+      REAL p := 0.0; BITS b := 16r7ff8000000000111; in_r (p, b, 8);
+      COMPL z = 1.0 I p;
+      print (("start", new_line));
+      COMPL n = - z;
+      print (("not here", new_line))
+END

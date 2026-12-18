@@ -89,6 +89,8 @@ pa_real pa_x_r_sub(pa_real a, pa_real b) { return pa_r_sub(a, b); }
 pa_real pa_x_r_mul(pa_real a, pa_real b) { return pa_r_mul(a, b); }
 pa_real pa_x_r_div(pa_real a, pa_real b) { return pa_r_div(a, b); }
 float pa_x_fit_f(pa_real x, int64_t node) { return pa_fit_f(x, node); }
+void pa_x_cchk(pa_real re, pa_real im, int64_t node) { pa_cchk(re, im, node); }
+void pa_x_cchk_f(pa_real re, pa_real im, int64_t node) { pa_cchk_f(re, im, node); }
 pa_int pa_x_ipow(pa_int a, pa_int b, int64_t node) { return pa_ipow(a, b, node); }
 pa_real pa_x_rpow(pa_real a, pa_int b, int64_t node) { return pa_rpow(a, b, node); }
 pa_real pa_x_rpow_rule(pa_real a, pa_int b) { return pa_rpow_rule(a, b); }
@@ -132,6 +134,11 @@ pa_lreal pa_x_rml_arctan2(pa_lreal y, pa_lreal x) { return pa_rml_arctan2(y, x);
 pa_lreal pa_x_rml_pow(pa_lreal x, pa_lreal y) { return pa_rml_pow(x, y); }
 pa_lreal pa_x_ldiv(pa_lreal a, pa_lreal b, int64_t node) { return pa_ldiv(a, b, node); }
 pa_lreal pa_x_lrchk(pa_lreal x, int64_t node) { return pa_lrchk(x, node); }
+void pa_x_lcchk(pa_lreal re, pa_lreal im, int64_t node) { pa_lcchk(re, im, node); }
+pa_cpair pa_x_cchk_pair(pa_real re, pa_real im, int64_t node) { return pa_cchk_pair(re, im, node); }
+pa_cpair pa_x_cchk_f_pair(pa_real re, pa_real im, int64_t node) { return pa_cchk_f_pair(re, im, node); }
+void pa_x_lcchk_at(const pa_lreal *p, int64_t node) { pa_lcchk_at(p, node); }
+void pa_x_lrchk_at(const pa_lreal *p, int64_t node) { pa_lrchk_at(p, node); }
 pa_lreal pa_x_lrpow(pa_lreal a, pa_int b, int64_t node) { return pa_lrpow(a, b, node); }
 pa_lreal pa_x_lrpow_rule(pa_lreal a, pa_int b) { return pa_lrpow_rule(a, b); }
 pa_int pa_x_lsign_r(pa_lreal a) { return pa_lsign_r(a); }

@@ -1,0 +1,8 @@
+COMMENT fail_compl_divab_zero - under the real check a complex /:= by a divisor whose norm is zero fails F-division-by-zero (X221:
+  under the check only) COMMENT
+BEGIN REAL zero := 0.0;
+      COMPL w := 1.0 I 1.0;
+      print (("start", new_line));
+      w /:= zero I zero;
+      print (("not here", new_line))
+END

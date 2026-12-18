@@ -1,0 +1,6 @@
+MODULE CMOD =
+DEF PUB PROC sq = (COMPL a) COMPL: a * a;
+    PUB PROC ssq = (SHORT COMPL a) SHORT COMPL: a * a;
+    PUB PROC neg = (COMPL a) COMPL: - a;
+    SKIP
+FED

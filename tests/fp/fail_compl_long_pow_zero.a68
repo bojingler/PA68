@@ -1,0 +1,8 @@
+COMMENT fail_compl_long_pow_zero - a LONG COMPL zero to a negative power under the real check is a division by zero (X221; RR
+  10.2.3.7.t, D95) COMMENT
+BEGIN LONG REAL zero := LONG 0.0; INT e := -2;
+      LONG COMPL z = zero I zero;
+      print (("start", new_line));
+      LONG COMPL p = z ** e;
+      print (("not here", new_line))
+END

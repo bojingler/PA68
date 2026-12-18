@@ -4014,11 +4014,41 @@ DEF
                 sse ("        mulsd %xmm3, %xmm0"); sse ("        mulsd %xmm2, %xmm1"); sse ("        addsd %xmm1, %xmm0"); sse ("        movapd %xmm0, %xmm1"); sse ("        movapd %xmm4, %xmm0")
               ELSE { div: by br * br + bi * bi, which may not be zero }
                 sse ("        movapd %xmm2, %xmm4"); sse ("        mulsd %xmm4, %xmm4"); sse ("        movapd %xmm3, %xmm5"); sse ("        mulsd %xmm5, %xmm5"); sse ("        addsd %xmm5, %xmm4");
-                sse ("        xorpd %xmm5, %xmm5"); sse ("        ucomisd %xmm5, %xmm4"); STRING ok = const_label; line (("        jne ", ok)); line (("        jp ", ok));
-                fail_call ("division by zero", i, "complex division by zero"); line ((ok, ":"));
+                IF real OF checks_here THEN   { (X221) a zero norm is a division by zero under the real check; without it the formula's values }
+                  sse ("        xorpd %xmm5, %xmm5"); sse ("        ucomisd %xmm5, %xmm4"); STRING ok = const_label; line (("        jne ", ok)); line (("        jp ", ok));
+                  fail_call ("division by zero", i, "complex division by zero"); line ((ok, ":"))
+                FI;
                 sse ("        movapd %xmm0, %xmm5"); sse ("        mulsd %xmm2, %xmm5"); sse ("        movapd %xmm1, %xmm6"); sse ("        mulsd %xmm3, %xmm6"); sse ("        addsd %xmm6, %xmm5"); sse ("        divsd %xmm4, %xmm5");
                 sse ("        mulsd %xmm2, %xmm1"); sse ("        mulsd %xmm3, %xmm0"); sse ("        subsd %xmm0, %xmm1"); sse ("        divsd %xmm4, %xmm1"); sse ("        movapd %xmm5, %xmm0")
               FI;
+            { (X221) under the real check a complex result whose part is not finite fails as a real result does (spec/manifest.md 7, 9):
+              the real part in xmm0 and the imaginary part in xmm1, each tested in place as check_real_xmm0 tests (a SHORT COMPL
+              part, cs 8, as rounded to binary32 by cvtsd2ss into xmm2), a jump to the routine's cold part (X187) where it is not
+              finite.  There one call: pa_x_cchk_pair (pa_x_cchk_f_pair for SHORT COMPL) tests the real part first and says what
+              failed, and gives both parts back in xmm0 and xmm1, as the convention returns a structure of two doubles.  (The
+              review's F1) The call may return, where the checks the helper asks by its node say so: the code behind it goes on
+              with what it gives, and its call line is written in two pieces, so that the REAL homes are kept around it as around
+              any call that returns (line: a call in one piece of pa_x_rchk is taken for one that never returns).  The first form
+              moved the part into xmm0 and called pa_x_rchk / pa_x_fit_f as if it never returned: the imaginary part was stored as
+              the real one where it did.  Registers: rax, r11, xmm2 }
+            PROC cchk_test = (STRING reg, INT cs, STRING cold) VOID:
+              BEGIN IF cs = 8 THEN sse (("        cvtsd2ss ", reg, ", %xmm2")); sse ("        movd %xmm2, %eax"); line ("        shll $1, %eax"); line ("        cmpl $0xFF000000, %eax")
+                    ELSE sse (("        movq ", reg, ", %rax")); line ("        shlq $1, %rax"); line ("        movabsq $0xFFE0000000000000, %r11"); line ("        cmpq %r11, %rax") FI;
+                    line (("        jae ", cold))
+              END;
+            PROC cchk_xmm = (INT cs) VOID:
+              IF real OF checks_here THEN
+                STRING back = const_label, cold = const_label;
+                cchk_test ("%xmm0", cs, cold); cchk_test ("%xmm1", cs, cold); line ((back, ":"));
+                cold_line ((cold, ":")); cold_line (("        movq $", wk (node), ", %rdi")); cold_line (("        call ", (cs = 8 | "pa_x_cchk_f_pair" | "pa_x_cchk_pair")));
+                cold_line (("        jmp ", back))
+              FI;
+            { a real result in xmm0 (RE, IM of a complex value) tested in place; the cold part calls pa_x_rchk, which gives it back in xmm0 }
+            PROC cchk_part = (STRING reg, INT cs) VOID:
+              BEGIN STRING back = const_label, cold = const_label;
+                    cchk_test (reg, cs, cold); line ((back, ":"));
+                    cold_line ((cold, ":")); cold_line (("        movq $", wk (node), ", %rdi")); cold_line (("        call ", "pa_x_rchk")); cold_line (("        jmp ", back))
+              END;
             PROC sign_mask_xmm2 = VOID:   { the sign bit of a double into xmm2 }
               BEGIN STRING l = const_label; ro ((l, ":")); ro ("        .quad 0x8000000000000000"); line (("        movq ", l, "(%rip), %rax")); sse ("        movq %rax, %xmm2") END;
             { complex numbers: the structure and its parts take 8 and 4 bytes for SHORT, 16 and 8 for binary64, 32 and 16 for the x87
@@ -4040,8 +4070,10 @@ DEF
               ELSE { div: by br * br + bi * bi in the third temporary (32 + 16 of t1 is free: t1 + 32) }
                 STRING d = temp (r, 32);
                 line (("        fldt 0", t2)); line ("        fmul %st(0), %st"); line (("        fldt 16", t2)); line ("        fmul %st(0), %st"); line ("        faddp %st, %st(1)"); line (("        fstpt 0", d));
-                line (("        fldt 0", d)); line ("        fldz"); line ("        fucomip %st(1), %st"); line ("        fstp %st(0)"); STRING ok = const_label; line (("        jne ", ok)); line (("        jp ", ok));
-                fail_call ("division by zero", i, "complex division by zero"); line ((ok, ":"));
+                IF real OF checks_here THEN   { (X221) as compl_arith's }
+                  line (("        fldt 0", d)); line ("        fldz"); line ("        fucomip %st(1), %st"); line ("        fstp %st(0)"); STRING ok = const_label; line (("        jne ", ok)); line (("        jp ", ok));
+                  fail_call ("division by zero", i, "complex division by zero"); line ((ok, ":"))
+                FI;
                 line (("        fldt 0", t1)); line (("        fldt 0", t2)); line ("        fmulp %st, %st(1)"); line (("        fldt 16", t1)); line (("        fldt 16", t2)); line ("        fmulp %st, %st(1)"); line ("        faddp %st, %st(1)");
                 line (("        fldt 0", d)); line ("        fdivrp %st, %st(1)"); store (0);
                 line (("        fldt 16", t1)); line (("        fldt 0", t2)); line ("        fmulp %st, %st(1)"); line (("        fldt 0", t1)); line (("        fldt 16", t2)); line ("        fmulp %st, %st(1)"); line ("        fsubrp %st, %st(1)");
@@ -4049,19 +4081,69 @@ DEF
               FI;
             PROC lc_store_dst = (INT part) VOID: IF dst /= "" THEN line (("        fstpt ", w (16 * part), dst)) ELSE line ("        fstp %st(0)") FI;
             PROC lc_store_name = (INT part) VOID: BEGIN line (("        movq ", val (a1), ", %rsi")); line (("        fstpt ", w (16 * part), "(%rsi)")) END;
+            { (X221) a LONG COMPL result under the real check: its parts made onto the machine stack, where they are the arguments of
+              pa_x_lcchk (two long doubles in memory, the real part first), then given to the result or the name by give; the x87
+              stack is empty at the call }
+            PROC lc_store_stack = (INT part) VOID: line (("        fstpt ", w (16 * part), "(%rsp)"));
+            { (X221, the review's price) a long double at k bytes into src tested in place, a jump to cold where it is no finite
+              value: an exponent of all ones (an infinity, a NaN, a pseudo-NaN) or a normal exponent without the integer bit (an
+              unnormal, which the x87 takes for no number); a zero exponent is a zero or a denormal.  Registers: rax }
+            PROC lc_finite_at = (STRING src, INT k, STRING cold) VOID:
+              BEGIN STRING fine = const_label;
+                    line (("        movzwl ", mem (w (k + 8), src), ", %eax")); line ("        andl $32767, %eax"); line (("        je ", fine));
+                    line ("        cmpl $32767, %eax"); line (("        je ", cold));
+                    line (("        testb $0x80, ", mem (w (k + 7), src))); line (("        je ", cold)); line ((fine, ":"))
+              END;
+            { (X221) a LONG COMPL value in memory under the real check: both parts tested in place, pa_x_lcchk_at called on the
+              failing path only, in the routine's cold part, with the parts' address (it reads them where they are, and they are as
+              they were where it returns: the checks it asks by its node say so); the stack pointer is the hot path's there }
+            PROC lc_check_at = (STRING src) VOID:
+              BEGIN STRING back = const_label, cold = const_label;
+                    lc_finite_at (src, 0, cold); lc_finite_at (src, 16, cold); line ((back, ":"));
+                    cold_line ((cold, ":")); cold_line (("        leaq ", mem ("0", src), ", %rdi")); cold_line (("        movq $", wk (node), ", %rsi"));
+                    cold_line (("        call ", "pa_x_lcchk_at")); cold_line (("        jmp ", back))
+              END;
+            PROC lc_check_stack = VOID: lc_check_at ("+0(%rsp)");
+            PROC lc_give_dst = VOID: IF dst /= "" THEN move (32, "+0(%rsp)", dst) FI;
+            { the monadic forms: neg (v 3), conj (4), id (5), each part loaded and stored by st }
+            PROC lc_monadic = (INT v, PROC (INT) VOID st) VOID:
+              BEGIN line (("        fldt ", val (a1))); IF v = 3 THEN line ("        fchs") FI; st (0);
+                    line (("        fldt ", addr (a1, 16))); IF v /= 5 THEN line ("        fchs") FI; st (1)
+              END;
+            PROC lc_made_monadic = (INT v) VOID:
+              IF real OF checks_here THEN line ("        subq $32, %rsp"); lc_monadic (v, lc_store_stack); lc_check_stack; lc_give_dst; line ("        addq $32, %rsp")
+              ELSE lc_monadic (v, lc_store_dst) FI;
+            { (X221) a part of a LONG COMPL value (RE, IM: a real result) under the real check: tested in place (lc_finite_at), and
+              on the failing path, in the cold part, by pa_x_lrchk_at with its address }
+            PROC lc_part_chk = (STRING src) VOID:
+              IF real OF checks_here THEN
+                STRING back = const_label, cold = const_label;
+                lc_finite_at (src, 0, cold); line ((back, ":"));
+                cold_line ((cold, ":")); cold_line (("        leaq ", mem ("0", src), ", %rdi")); cold_line (("        movq $", wk (node), ", %rsi"));
+                cold_line (("        call ", "pa_x_lrchk_at")); cold_line (("        jmp ", back))
+              FI;
             PROC compl_binary = (STRING op) VOID:   { a1 op a2 into the result }
               BEGIN INT cs = compl_size;
-                    IF cs = 32 THEN lc_load_to (a1, t1); lc_load_to (a2, t2); lc_binary (op, lc_store_dst)
-                    ELIF cs = 16 OR cs = 8 THEN load_c (a1, "%xmm0", "%xmm1"); load_c (a2, "%xmm2", "%xmm3"); compl_arith (op); store_c
+                    IF cs = 32 THEN
+                      lc_load_to (a1, t1); lc_load_to (a2, t2);
+                      IF real OF checks_here THEN line ("        subq $32, %rsp"); lc_binary (op, lc_store_stack); lc_check_stack; lc_give_dst; line ("        addq $32, %rsp")
+                      ELSE lc_binary (op, lc_store_dst) FI
+                    ELIF cs = 16 OR cs = 8 THEN load_c (a1, "%xmm0", "%xmm1"); load_c (a2, "%xmm2", "%xmm3"); compl_arith (op); cchk_xmm (cs); store_c
                     ELSE unsupported_compl FI
               END;
-            PROC compl_assign = (STRING op) VOID:   { the name a1 op:= a2, yielding the name }
+            PROC compl_assign = (STRING op) VOID:   { the name a1 op:= a2, yielding the name; (X221) under the check the name keeps its value where the result fails }
               BEGIN INT cs = compl_size; INT fs = cs OVER 2;
-                    IF cs = 32 THEN through_name; move (32, "+0(%rsi)", t1); lc_load_to (a2, t2); lc_binary (op, lc_store_name); yield_name
+                    IF cs = 32 THEN
+                      through_name; move (32, "+0(%rsi)", t1); lc_load_to (a2, t2);
+                      IF real OF checks_here THEN
+                        line ("        subq $32, %rsp"); lc_binary (op, lc_store_stack); lc_check_stack;
+                        line (("        movq ", val (a1), ", %rsi")); move (32, "+0(%rsp)", "+0(%rsi)"); line ("        addq $32, %rsp")
+                      ELSE lc_binary (op, lc_store_name) FI;
+                      yield_name
                     ELIF cs = 16 OR cs = 8 THEN
                       through_name;
                       IF fs = 4 THEN sse ("        cvtss2sd (%rsi), %xmm0"); sse ("        cvtss2sd 4(%rsi), %xmm1") ELSE sse ("        movsd (%rsi), %xmm0"); sse ("        movsd 8(%rsi), %xmm1") FI;
-                      load_c (a2, "%xmm2", "%xmm3"); compl_arith (op);
+                      load_c (a2, "%xmm2", "%xmm3"); compl_arith (op); cchk_xmm (cs);
                       line (("        movq ", val (a1), ", %rsi"));
                       IF fs = 4 THEN sse ("        cvtsd2ss %xmm0, %xmm0"); sse ("        movss %xmm0, (%rsi)"); sse ("        cvtsd2ss %xmm1, %xmm1"); sse ("        movss %xmm1, 4(%rsi)")
                       ELSE sse ("        movsd %xmm0, (%rsi)"); sse ("        movsd %xmm1, 8(%rsi)") FI; yield_name
@@ -4453,32 +4535,40 @@ DEF
                 INT cs = compl_size; INT fs = cs OVER 2;
                 IF cs = 32 THEN
                   CASE v IN
-                    IF dst /= "" THEN move (16, at_val (a1), dst) FI,
-                    IF dst /= "" THEN move (16, at_addr (a1, 16), dst) FI,
-                    (line (("        fldt ", val (a1))); line ("        fchs"); lc_store_dst (0); line (("        fldt ", addr (a1, 16))); line ("        fchs"); lc_store_dst (1)),
-                    (line (("        fldt ", val (a1))); lc_store_dst (0); line (("        fldt ", addr (a1, 16))); line ("        fchs"); lc_store_dst (1)),
-                    IF dst /= "" THEN move (32, at_val (a1), dst) FI,
+                    (lc_part_chk (at_val (a1)); IF dst /= "" THEN move (16, at_val (a1), dst) FI),
+                    (lc_part_chk (at_addr (a1, 16)); IF dst /= "" THEN move (16, at_addr (a1, 16), dst) FI),
+                    lc_made_monadic (3),
+                    lc_made_monadic (4),
+                    IF real OF checks_here THEN lc_made_monadic (5) ELIF dst /= "" THEN move (32, at_val (a1), dst) FI,
                     (line (("        fldt ", val (a1))); line ("        fmul %st(0), %st"); line (("        fldt ", addr (a1, 16))); line ("        fmul %st(0), %st"); line ("        faddp %st, %st(1)"); line ("        fsqrt"); x87_store),
                     { arg: arctan2 (im, re) on the stack; the zeros keep their signs (IEEE 754 atan2) }
                     (line ("        subq $32, %rsp"); move (16, at_addr (a1, 16), "+0(%rsp)"); move (16, at_val (a1), "+16(%rsp)"); line ("        call pa_x_larctan2"); line ("        addq $32, %rsp"); x87_store),
                     (x87_load (a1); lc_store_dst (0); x87_load (a2); lc_store_dst (1)),
                     { pow: the parts on the stack, the exponent, the result's address }
-                    (line ("        subq $32, %rsp"); move (32, at_val (a1), "+0(%rsp)"); load_int (a2, "%rdi"); line (("        leaq 0", t1, ", %rsi")); line ("        call pa_n_lcpow"); line ("        addq $32, %rsp"); IF dst /= "" THEN move (32, t1, dst) FI),
+                    (line ("        subq $32, %rsp"); move (32, at_val (a1), "+0(%rsp)"); load_int (a2, "%rdi"); line (("        leaq 0", t1, ", %rsi"));
+                     line (("        movq $", wk (node), ", %rdx")); line (("        movq $", (real OF checks_here | "1" | "0"), ", %rcx")); line ("        call pa_n_lcpow"); line ("        addq $32, %rsp");
+                     IF real OF checks_here THEN lc_check_at (t1) FI;
+                     IF dst /= "" THEN move (32, t1, dst) FI),
                     IF dst /= "" THEN line (("        leaq 0", dst, ", %rdi")); line ("        movq $2, %rsi"); line ("        movq $16, %rdx"); line ("        call pa_n_row1_into"); line (("        movq 0", dst, ", %rsi")); move (32, at_val (a1), "+0(%rsi)") FI
                   ESAC
                 ELIF cs = 16 OR cs = 8 THEN
                   CASE v IN
-                    IF dst /= "" THEN move (fs, at_val (a1), dst) FI,
-                    IF dst /= "" THEN move (fs, at_addr (a1, fs), dst) FI,
-                    (load_c (a1, "%xmm0", "%xmm1"); sign_mask_xmm2; sse ("        xorpd %xmm2, %xmm0"); sse ("        xorpd %xmm2, %xmm1"); store_c),
-                    (load_c (a1, "%xmm0", "%xmm1"); sign_mask_xmm2; sse ("        xorpd %xmm2, %xmm1"); store_c),
-                    IF dst /= "" THEN move (cs, at_val (a1), dst) FI,
+                    { (X221) RE and IM: a real result, tested under the check as the other engines test it (the part moved unchecked) }
+                    (IF real OF checks_here THEN sse (((fs = 4 | "        cvtss2sd " | "        movsd "), val (a1), ", %xmm0")); cchk_part ("%xmm0", 16) FI;
+                     IF dst /= "" THEN move (fs, at_val (a1), dst) FI),
+                    (IF real OF checks_here THEN sse (((fs = 4 | "        cvtss2sd " | "        movsd "), addr (a1, fs), ", %xmm0")); cchk_part ("%xmm0", 16) FI;
+                     IF dst /= "" THEN move (fs, at_addr (a1, fs), dst) FI),
+                    (load_c (a1, "%xmm0", "%xmm1"); sign_mask_xmm2; sse ("        xorpd %xmm2, %xmm0"); sse ("        xorpd %xmm2, %xmm1"); cchk_xmm (cs); store_c),
+                    (load_c (a1, "%xmm0", "%xmm1"); sign_mask_xmm2; sse ("        xorpd %xmm2, %xmm1"); cchk_xmm (cs); store_c),
+                    (IF real OF checks_here THEN load_c (a1, "%xmm0", "%xmm1"); cchk_xmm (cs) FI; IF dst /= "" THEN move (cs, at_val (a1), dst) FI),
                     (load_c (a1, "%xmm0", "%xmm1"); sse ("        mulsd %xmm0, %xmm0"); sse ("        mulsd %xmm1, %xmm1"); sse ("        addsd %xmm1, %xmm0"); line (("        movq $", wk (node), ", %rdi")); line ("        call pa_x_sqrt"); store_real_result),
                     { arg: arctan2 (im, re); the zeros keep their signs (IEEE 754 atan2) }
                     (load_c (a1, "%xmm0", "%xmm1"); sse ("        movapd %xmm0, %xmm4"); sse ("        movapd %xmm1, %xmm0"); sse ("        movapd %xmm4, %xmm1"); line ("        call pa_x_rm_arctan2"); store_real_result),
                     (load_real (a1, "%xmm0"); load_real (a2, "%xmm1"); store_c),
                     { pow: re, im, the integral exponent and the result's address (binary64 parts); the exponent's load into xmm2 is dead text kept for the A/B of ST3, to go }
-                    (load_c (a1, "%xmm0", "%xmm1"); load_c (a2, "%xmm2", "%xmm3"); load_int (a2, "%rdi"); line (("        leaq 0", t1, ", %rsi")); line ("        call pa_n_cpow"); sse (("        movsd 0", t1, ", %xmm0")); sse (("        movsd 8", t1, ", %xmm1")); store_c),
+                    (load_c (a1, "%xmm0", "%xmm1"); load_c (a2, "%xmm2", "%xmm3"); load_int (a2, "%rdi"); line (("        leaq 0", t1, ", %rsi"));
+                     line (("        movq $", wk (node), ", %rdx")); line (("        movq $", (real OF checks_here | "1" | "0"), ", %rcx")); line ("        call pa_n_cpow");
+                     sse (("        movsd 0", t1, ", %xmm0")); sse (("        movsd 8", t1, ", %xmm1")); cchk_xmm (cs); store_c),
                     IF dst /= "" THEN
                       line (("        leaq 0", dst, ", %rdi")); line ("        movq $2, %rsi"); line (("        movq $", w (fs), ", %rdx")); line ("        call pa_n_row1_into");
                       line (("        movq 0", dst, ", %rsi")); move (cs, at_val (a1), "+0(%rsi)")

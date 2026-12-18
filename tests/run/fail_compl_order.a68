@@ -1,0 +1,9 @@
+COMMENT fail_compl_order - the real part of a complex result is judged first (X221): (1e200, 1e200) * (1e200, -1e200) has the
+  real part 1e400 + 1e400, an infinity ("real overflow"), and the imaginary part 1e400 - 1e400, no number ("invalid real
+  operation"): the failure says the first COMMENT
+BEGIN REAL huge := 1e200;
+      COMPL a = huge I huge, b = huge I - huge;
+      print (("start", new_line));
+      COMPL p = a * b;
+      print (("not here", new_line))
+END

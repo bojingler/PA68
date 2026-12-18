@@ -1,0 +1,12 @@
+-- sq: the module checked, the program --check=no-real
+sq
+cmod.a68:2:38: error F-real-exception: real overflow in task main
+status 1
+-- ssq: the module checked, the program --check=no-real
+ssq
+cmod.a68:3:51: error F-real-exception: real overflow in a short real in task main
+status 1
+-- neg: the module checked, the program --check=no-real
+neg
+cmod.a68:4:37: error F-real-exception: real overflow in task main
+status 1

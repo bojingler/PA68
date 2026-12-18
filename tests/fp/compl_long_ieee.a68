@@ -1,0 +1,16 @@
+COMMENT compl_long_ieee - LONG COMPL without the real check (X221; spec/manifest.md 7: ieee propagates): a division by a zero norm,
+  also one that underflows in the x87 format, and an overflow yield what the formula gives, bit for bit through memcpy (the x87
+  format's default NaN ffff c000000000000000).  Until X221 a complex division by zero failed under every check set.  Not run by
+  the first stage's reference interpreter, whose LONG REAL is binary64 COMMENT
+PR check no-real PR
+BEGIN
+  PROC (REF LONG BITS, REF LONG REAL, INT) VOID out_l = NEST C "memcpy";
+  PROC hex = (LONG BITS b, INT n) STRING:
+    BEGIN STRING s := ""; FOR k FROM n - 1 BY -1 TO 0 DO s +:= "0123456789abcdef"[SHORTEN ABS ((b SHR (4 * k)) AND LONG 16rf) + 1] OD; s END;
+  PROC lb = (LONG REAL x) STRING: BEGIN LONG BITS r := LONG 16r0; LONG REAL y := x; out_l (r, y, 10); hex (r, 20) END;
+  PROC c = (STRING label, LONG COMPL z) VOID: print ((label, " ", lb (re OF z), " ", lb (im OF z), new_line));
+  LONG REAL one := LONG 1.0, zero := LONG 0.0, tiny := LONG 1e-3000, huge := LONG 1e3000;
+  LONG COMPL z0 = zero I zero, z1 = one I zero;
+  c ("1/0", z1 / z0); c ("1/tiny", z1 / (tiny I zero)); c ("huge*huge", (huge I zero) * (huge I zero)); c ("0**-1", z0 ** -1);
+  LONG COMPL w := one I one; w /:= z0; c ("w/:=0", w)
+END

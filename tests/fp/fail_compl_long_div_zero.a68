@@ -1,0 +1,8 @@
+COMMENT fail_compl_long_div_zero - under the real check a LONG COMPL division by a divisor whose norm is zero fails
+  F-division-by-zero (X221: under the check only) COMMENT
+BEGIN LONG REAL zero := LONG 0.0;
+      LONG COMPL z1 = LONG 1.0 I zero, z0 = zero I zero;
+      print (("start", new_line));
+      LONG COMPL q = z1 / z0;
+      print (("not here", new_line))
+END

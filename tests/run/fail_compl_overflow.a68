@@ -1,0 +1,9 @@
+COMMENT fail_compl_overflow - under the real check (the default) a complex result with a part that is not finite fails as a real
+  result does (X221; spec/manifest.md 7: a real overflow traps): the real part of (1e200, 0) * (1e200, 0) is an infinity.  No
+  engine checked the parts of a complex result until X221 COMMENT
+BEGIN REAL huge := 1e200, zero := 0.0;
+      COMPL z = huge I zero;
+      print (("start", new_line));
+      COMPL p = z * z;
+      print (("not here", new_line))
+END

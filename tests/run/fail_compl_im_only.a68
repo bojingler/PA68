@@ -1,0 +1,8 @@
+COMMENT fail_compl_im_only - under the real check a complex result whose real part is finite and whose imaginary part is an
+  infinity fails "real overflow" (X221): the imaginary part is judged too, (1e200, 0) * (0, 1e200) is (0, 1e400) COMMENT
+BEGIN REAL huge := 1e200, zero := 0.0;
+      COMPL a = huge I zero, b = zero I huge;
+      print (("start", new_line));
+      COMPL p = a * b;
+      print (("not here", new_line))
+END

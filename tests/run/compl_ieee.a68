@@ -1,0 +1,30 @@
+COMMENT compl_ieee - complex operations without the real check (X221; spec/manifest.md 7: ieee propagates): a division by
+  a divisor whose norm is zero (also by underflow), an overflow and a negative power of zero yield what the formula gives
+  (manifest 9: (re a re b + im a im b, im a re b - re a im b) divided by re b re b + im b im b; a negative power divided by
+  the power's norm), bit for bit through memcpy.  Until X221 a complex division by zero failed under every check set.  The
+  expected bits are the rule's on bit patterns, worked out apart (plan/scratch/x221/gen_compl_ieee.py) COMMENT
+PR check no-real PR
+BEGIN
+  PROC (REF BITS, REF REAL, INT) VOID out_r = NEST C "memcpy";
+  PROC (REF SHORT BITS, REF SHORT REAL, INT) VOID out_s = NEST C "memcpy";
+  PROC hex = (BITS b, INT n) STRING:
+    BEGIN STRING s := ""; FOR k FROM n - 1 BY -1 TO 0 DO s +:= "0123456789abcdef"[ABS ((b SHR (4 * k)) AND 16rf) + 1] OD; s END;
+  PROC rb = (REAL x) STRING: BEGIN BITS r := 16r0; REAL y := x; out_r (r, y, 8); hex (r, 16) END;
+  PROC sb = (SHORT REAL x) STRING: BEGIN SHORT BITS r := SHORTEN 16r0; SHORT REAL y := x; out_s (r, y, 4); hex (LENG r, 8) END;
+  PROC c = (STRING label, COMPL z) VOID: print ((label, " ", rb (re OF z), " ", rb (im OF z), new_line));
+  PROC sc = (STRING label, SHORT COMPL z) VOID: print ((label, " ", sb (re OF z), " ", sb (im OF z), new_line));
+  REAL one := 1.0, zero := 0.0, two := 2.0, tiny := 1e-200, huge := 1e200, big30 := 1e30;
+  COMPL z0 = zero I zero, z1 = one I zero;
+  c ("1/0", z1 / z0); c ("(1,2)/0", (one I two) / z0); c ("0/0", z0 / z0); c ("(-1)/0", (- one I zero) / z0);
+  c ("1/(0,-0)", z1 / (zero I - zero)); c ("1/tiny", z1 / (tiny I zero)); c ("(1,1)/(tiny,tiny)", (one I one) / (tiny I tiny));
+  c ("1/(huge,huge)", z1 / (huge I huge)); c ("huge*huge", (huge I zero) * (huge I zero));
+  c ("(huge,huge)*(huge,-huge)", (huge I huge) * (huge I - huge)); c ("huge+huge", (huge I huge) + (huge I huge));
+  c ("0**-1", z0 ** -1); c ("(0,-0)**-2", (zero I - zero) ** -2); c ("tiny**-2", (tiny I zero) ** -2); c ("huge**2", (huge I zero) ** 2);
+  COMPL w := one I one; w /:= z0; c ("w/:=0", w);
+  w := huge I huge; w *:= huge I zero; c ("w*:=huge", w);
+  c ("real/0", two / z0); c ("0/real", (one I two) / zero);
+  SHORT REAL sone := SHORTEN 1.0, szero := SHORTEN 0.0, sbig := SHORTEN big30, stiny := SHORTEN 1e-30;
+  SHORT COMPL s0 = szero I szero;
+  sc ("short 1/0", (sone I szero) / s0); sc ("short big*big", (sbig I szero) * (sbig I szero));
+  sc ("short 1/tiny", (sone I szero) / (stiny I szero)); sc ("short 0**-1", s0 ** -1)
+END

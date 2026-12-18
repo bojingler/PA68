@@ -3121,26 +3121,46 @@ DEF
       operands' size: LONG COMPL in the host's LONG REAL (lr says what the result is, false for a structure: the second stage
       computed LONG COMPL in binary64), COMPL and SHORT COMPL in binary64, and a SHORT COMPL's parts rounded to binary32 once, where
       the value is made, as the compiled engines store them (they were kept unrounded here, no values of their mode).  A part beyond
-      binary32 is an infinity and no failure: no engine checks the parts of a complex result COMMENT
+      binary32 is an infinity, which compl_checked judges (X221) COMMENT
     PROC compl_sized = (REF Act act, INT psize, LONG REAL re, LONG REAL im) Value:
       IF psize = -1 THEN BOOL was = real_overflowed; LONG REAL r32 = round_real (re, -1), i32 = round_real (im, -1); real_overflowed := was; mk_compl (act, r32, i32)
       ELSE mk_compl (act, re, im) FI;
+    COMMENT (X221) a complex result under the real check (spec/manifest.md 7, 9; the coordinator's decision of 2026-12-14): a part
+      that is not finite fails as a real result does, the real part first.  re and im are the parts the formula made, v the value
+      made of them (a SHORT COMPL's parts rounded to binary32: "real overflow in a short real" where the part was finite before,
+      the compiled engines' pa_fit_f).  The steps of the formula are not checked.  Without the check the value is the formula's COMMENT
+    PROC part_fault = (LONG REAL made) STRING:
+      (made /= made | "invalid real operation" |: made - made = LONG 0.0 | "real overflow in a short real" | "real overflow");
+    PROC compl_checked = (REF Task task, INT node, LONG REAL re, LONG REAL im, Value v, REF Value r, REF BOOL set) VOID:
+      IF real_on (node) THEN
+        LONG REAL hr := LONG 0.0, hi := LONG 0.0; compl_parts (v, hr, hi);
+        STRING why = (hr - hr /= LONG 0.0 | part_fault (re) |: hi - hi /= LONG 0.0 | part_fault (im) | "");
+        IF why /= "" THEN fail (task, "real exception", node, why); set := FALSE ELSE r := v FI
+      ELSE r := v
+      FI;
     PROC hole_compl_plus = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN BOOL lc = psize > 0;
-        LONG REAL ar := LONG 0.0, ai := LONG 0.0, br := LONG 0.0, bi := LONG 0.0; compl_parts (a1, ar, ai); compl_parts (a2, br, bi); r := compl_sized (act, psize, r_add (lc, ar, br), r_add (lc, ai, bi))
+        LONG REAL ar := LONG 0.0, ai := LONG 0.0, br := LONG 0.0, bi := LONG 0.0; compl_parts (a1, ar, ai); compl_parts (a2, br, bi);
+        LONG REAL re = r_add (lc, ar, br), im = r_add (lc, ai, bi); compl_checked (task, node, re, im, compl_sized (act, psize, re, im), r, set)
       END;
     PROC hole_compl_minus = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN BOOL lc = psize > 0;
-        LONG REAL ar := LONG 0.0, ai := LONG 0.0, br := LONG 0.0, bi := LONG 0.0; compl_parts (a1, ar, ai); compl_parts (a2, br, bi); r := compl_sized (act, psize, r_sub (lc, ar, br), r_sub (lc, ai, bi))
+        LONG REAL ar := LONG 0.0, ai := LONG 0.0, br := LONG 0.0, bi := LONG 0.0; compl_parts (a1, ar, ai); compl_parts (a2, br, bi);
+        LONG REAL re = r_sub (lc, ar, br), im = r_sub (lc, ai, bi); compl_checked (task, node, re, im, compl_sized (act, psize, re, im), r, set)
       END;
     PROC hole_compl_times = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN BOOL lc = psize > 0;
-        LONG REAL ar := LONG 0.0, ai := LONG 0.0, br := LONG 0.0, bi := LONG 0.0; compl_parts (a1, ar, ai); compl_parts (a2, br, bi); r := compl_sized (act, psize, r_sub (lc, r_mul (lc, ar, br), r_mul (lc, ai, bi)), r_add (lc, r_mul (lc, ar, bi), r_mul (lc, ai, br)))
+        LONG REAL ar := LONG 0.0, ai := LONG 0.0, br := LONG 0.0, bi := LONG 0.0; compl_parts (a1, ar, ai); compl_parts (a2, br, bi);
+        LONG REAL re = r_sub (lc, r_mul (lc, ar, br), r_mul (lc, ai, bi)), im = r_add (lc, r_mul (lc, ar, bi), r_mul (lc, ai, br));
+        compl_checked (task, node, re, im, compl_sized (act, psize, re, im), r, set)
       END;
     PROC hole_compl_div = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN BOOL lc = psize > 0;
         LONG REAL ar := LONG 0.0, ai := LONG 0.0, br := LONG 0.0, bi := LONG 0.0; compl_parts (a1, ar, ai); compl_parts (a2, br, bi); LONG REAL d = r_add (lc, r_mul (lc, br, br), r_mul (lc, bi, bi));
-        IF d = LONG 0.0 THEN fail (task, "division by zero", node, "complex division by zero"); set := FALSE ELSE r := compl_sized (act, psize, r_div (lc, r_add (lc, r_mul (lc, ar, br), r_mul (lc, ai, bi)), d), r_div (lc, r_sub (lc, r_mul (lc, ai, br), r_mul (lc, ar, bi)), d)) FI
+        IF (d = LONG 0.0 | real_on (node) | FALSE) THEN fail (task, "division by zero", node, "complex division by zero"); set := FALSE   # (X221) under the check only #
+        ELSE LONG REAL re = r_div (lc, r_add (lc, r_mul (lc, ar, br), r_mul (lc, ai, bi)), d), im = r_div (lc, r_sub (lc, r_mul (lc, ai, br), r_mul (lc, ar, bi)), d);
+             compl_checked (task, node, re, im, compl_sized (act, psize, re, im), r, set)
+        FI
       END;
     PROC hole_compl_eq = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN
@@ -3151,11 +3171,11 @@ DEF
         LONG REAL ar := LONG 0.0, ai := LONG 0.0, br := LONG 0.0, bi := LONG 0.0; compl_parts (a1, ar, ai); compl_parts (a2, br, bi); r := ar /= br OR ai /= bi
       END;
     PROC hole_compl_neg = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
-      BEGIN LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); r := mk_compl (act, -ar, -ai) END;
+      BEGIN LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); compl_checked (task, node, -ar, -ai, mk_compl (act, -ar, -ai), r, set) END;
     PROC hole_compl_id = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
-      BEGIN r := a1 END;
+      BEGIN LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); compl_checked (task, node, ar, ai, a1, r, set) END;
     PROC hole_compl_conj = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
-      BEGIN LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); r := mk_compl (act, ar, -ai) END;
+      BEGIN LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); compl_checked (task, node, ar, -ai, mk_compl (act, ar, -ai), r, set) END;
     PROC hole_compl_abs = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN BOOL lc = psize > 0; LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); r := r_fun (lc, rf_sqrt, r_add (lc, r_mul (lc, ar, ar), r_mul (lc, ai, ai))) END;
     PROC hole_compl_arg = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
@@ -3170,7 +3190,12 @@ DEF
       BEGIN
         BOOL lc = psize > 0; LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); LONG REAL xr := LONG 1.0, xi := LONG 0.0;
         TO SHORTEN ABS int_of (a2) DO LONG REAL nr = r_sub (lc, r_mul (lc, xr, ar), r_mul (lc, xi, ai)); xi := r_add (lc, r_mul (lc, xr, ai), r_mul (lc, xi, ar)); xr := nr OD;
-        IF int_of (a2) < LENG 0 THEN LONG REAL d = r_add (lc, r_mul (lc, xr, xr), r_mul (lc, xi, xi)); r := compl_sized (act, psize, r_div (lc, xr, d), r_div (lc, -xi, d)) ELSE r := compl_sized (act, psize, xr, xi) FI
+        IF int_of (a2) < LENG 0 THEN
+          LONG REAL d = r_add (lc, r_mul (lc, xr, xr), r_mul (lc, xi, xi));
+          # (X221) the Report divides 1 by the power (RR 10.2.3.7.t): its zero norm is a division by zero under the check (D95) #
+          IF (d = LONG 0.0 | real_on (node) | FALSE) THEN fail (task, "division by zero", node, "complex division by zero"); set := FALSE
+          ELSE LONG REAL re = r_div (lc, xr, d), im = r_div (lc, -xi, d); compl_checked (task, node, re, im, compl_sized (act, psize, re, im), r, set) FI
+        ELSE compl_checked (task, node, xr, xi, compl_sized (act, psize, xr, xi), r, set) FI
       END;
     PROC hole_compl_parts = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN
@@ -3184,10 +3209,15 @@ DEF
         ELSE LONG REAL ar := LONG 0.0, ai := LONG 0.0, br := LONG 0.0, bi := LONG 0.0; compl_parts (v OF cell, ar, ai); compl_parts (a2, br, bi);
              INT k = (variant + 2) OVER 3;   # plusab, minusab, timesab, divab, each in three forms #
              BOOL lc = psize > 0;   # (X212) the name's referent was asked, a structure: LONG COMPL in binary64 at the second stage #
-             IF k = 1 THEN v OF cell := compl_sized (act, psize, r_add (lc, ar, br), r_add (lc, ai, bi))
-             ELIF k = 2 THEN v OF cell := compl_sized (act, psize, r_sub (lc, ar, br), r_sub (lc, ai, bi))
-             ELIF k = 3 THEN v OF cell := compl_sized (act, psize, r_sub (lc, r_mul (lc, ar, br), r_mul (lc, ai, bi)), r_add (lc, r_mul (lc, ar, bi), r_mul (lc, ai, br)))
-             ELSE LONG REAL d = r_add (lc, r_mul (lc, br, br), r_mul (lc, bi, bi)); IF d = LONG 0.0 THEN fail (task, "division by zero", node, "complex division by zero"); set := FALSE ELSE v OF cell := compl_sized (act, psize, r_div (lc, r_add (lc, r_mul (lc, ar, br), r_mul (lc, ai, bi)), d), r_div (lc, r_sub (lc, r_mul (lc, ai, br), r_mul (lc, ar, bi)), d)) FI
+             # (X221) the new value is made and checked under the real check before it is assigned: where it fails the name keeps its value #
+             LONG REAL d = (k = 4 | r_add (lc, r_mul (lc, br, br), r_mul (lc, bi, bi)) | LONG 1.0);
+             IF (k = 4 AND d = LONG 0.0 | real_on (node) | FALSE) THEN fail (task, "division by zero", node, "complex division by zero"); set := FALSE
+             ELSE LONG REAL re = CASE k IN r_add (lc, ar, br), r_sub (lc, ar, br), r_sub (lc, r_mul (lc, ar, br), r_mul (lc, ai, bi)),
+                                           r_div (lc, r_add (lc, r_mul (lc, ar, br), r_mul (lc, ai, bi)), d) ESAC,
+                            im = CASE k IN r_add (lc, ai, bi), r_sub (lc, ai, bi), r_add (lc, r_mul (lc, ar, bi), r_mul (lc, ai, br)),
+                                           r_div (lc, r_sub (lc, r_mul (lc, ai, br), r_mul (lc, ar, bi)), d) ESAC;
+                  Value made := EMPTY; BOOL ok := TRUE; compl_checked (task, node, re, im, compl_sized (act, psize, re, im), made, ok);
+                  IF ok THEN v OF cell := made ELSE set := FALSE FI
              FI;
              r := a1
         FI

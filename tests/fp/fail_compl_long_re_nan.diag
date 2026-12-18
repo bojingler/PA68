@@ -1,0 +1,1 @@
+fail_compl_long_re_nan.a68:7:21: error F-real-exception: invalid real operation in task main

@@ -1,0 +1,9 @@
+COMMENT fail_compl_short_overflow - a SHORT COMPL part that is finite in binary64 and beyond binary32 fails as a SHORT REAL result
+  does, "real overflow in a short real" (X221; a SHORT COMPL computes in binary64 and rounds each part once, spec/manifest.md 9) COMMENT
+BEGIN SHORT REAL big := SHORTEN 1e30, zero := SHORTEN 0.0;
+      SHORT COMPL z = big I zero;
+      print (("start", new_line));
+      SHORT COMPL p := z;
+      p *:= z;
+      print (("not here", new_line))
+END

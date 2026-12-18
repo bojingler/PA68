@@ -1,0 +1,9 @@
+COMMENT fail_compl_neg_nan - the monadic -, + and CONJ of a complex value are results the real check tests as those of a real
+  value are (X221; X212 for the reals): a NaN part from C fails "invalid real operation" COMMENT
+BEGIN PROC (REF REAL, REF BITS, INT) VOID in_r = NEST C "memcpy";
+      REAL p := 0.0; BITS b := 16r7ff8000000000111; in_r (p, b, 8);
+      COMPL z = 1.0 I p;
+      print (("start", new_line));
+      COMPL n = CONJ z;
+      print (("not here", new_line))
+END

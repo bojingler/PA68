@@ -1,0 +1,9 @@
+COMMENT fail_compl_im_nan - IM of a complex value is a real result, which the real check tests (X221): the native engine and the
+  JIT moved a NaN part from C unchecked, the other engines failed COMMENT
+BEGIN PROC (REF REAL, REF BITS, INT) VOID in_r = NEST C "memcpy";
+      REAL p := 0.0; BITS b := 16rfff8000000000222; in_r (p, b, 8);
+      COMPL z = 1.0 I p;
+      print (("start", new_line));
+      REAL r = IM z;
+      print (("not here", new_line))
+END

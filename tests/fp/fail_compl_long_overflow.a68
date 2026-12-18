@@ -1,0 +1,8 @@
+COMMENT fail_compl_long_overflow - under the real check a LONG COMPL result with a part beyond the x87 format fails as a LONG REAL
+  result does (X221).  Not run by the first stage's reference interpreter, whose LONG REAL is binary64 COMMENT
+BEGIN LONG REAL huge := LONG 1e3000, zero := LONG 0.0;
+      LONG COMPL z = huge I zero;
+      print (("start", new_line));
+      LONG COMPL p = z * z;
+      print (("not here", new_line))
+END

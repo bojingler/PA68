@@ -26,12 +26,17 @@ pa_bits pa_n_bits_pack(pa_row1 s) {
   for (int64_t i = 0; i < n; i++) b = (b << 1) | (*(pa_bool *)(s.data + s.off + i * s.st[0]) ? 1u : 0u);
   return b;
 }
-/* a binary64 complex number to an integral power, the parts into out[0], out[1] */
-void pa_n_cpow(pa_real cr, pa_real ci, pa_int e, pa_real *out) {
+/* a binary64 complex number to an integral power, the parts into out[0], out[1]; checked: the real check is on at node (the caller's
+   check set: a compiled session's inputs differ, X183) */
+void pa_n_cpow(pa_real cr, pa_real ci, pa_int e, pa_real *out, int64_t node, int64_t checked) {
   pa_real xr = 1.0, xi = 0.0;   /* (X212) every step a real operation by the rule (spec/manifest.md 9), as the other engines take them,
-                                   under every check set: no engine checks the parts of a complex result (pa_r_OP is the instruction) */
+                                   under every check set (pa_r_OP is the instruction); (X221) the caller checks the parts under the check */
   for (pa_int k = 0; k < (e < 0 ? -e : e); k++) { pa_real nr = pa_r_sub(pa_r_mul(xr, cr), pa_r_mul(xi, ci)); xi = pa_r_add(pa_r_mul(xr, ci), pa_r_mul(xi, cr)); xr = nr; }
-  if (e < 0) { pa_real d = pa_r_add(pa_r_mul(xr, xr), pa_r_mul(xi, xi)); xr = pa_r_div(xr, d); xi = pa_r_div(-xi, d); }
+  if (e < 0) {   /* (X221) the Report divides 1 by the power (RR 10.2.3.7.t): its zero norm is a division by zero under the check (D95) */
+    pa_real d = pa_r_add(pa_r_mul(xr, xr), pa_r_mul(xi, xi));
+    if (checked && d == 0.0) pa_fail("division by zero", node, "complex division by zero");
+    xr = pa_r_div(xr, d); xi = pa_r_div(-xi, d);
+  }
   out[0] = xr; out[1] = xi;
 }
 
@@ -131,11 +136,15 @@ void pa_n_select_row(const pa_desc *rd, const void *row, int32_t f, void *out) {
     for (int j = nd - 1; j >= 0; j--) { if (++idx[j] < len[j]) break; idx[j] = 0; }
   }
 }
-/* a complex number of the x87 format to an integral power, the parts into out[0], out[1] */
-void pa_n_lcpow(pa_lreal cr, pa_lreal ci, pa_int e, pa_lreal *out) {
+/* a complex number of the x87 format to an integral power, the parts into out[0], out[1]; checked as pa_n_cpow's */
+void pa_n_lcpow(pa_lreal cr, pa_lreal ci, pa_int e, pa_lreal *out, int64_t node, int64_t checked) {
   pa_lreal xr = 1.0L, xi = 0.0L;
   for (pa_int k = 0; k < (e < 0 ? -e : e); k++) { pa_lreal nr = xr * cr - xi * ci; xi = xr * ci + xi * cr; xr = nr; }
-  if (e < 0) { pa_lreal d = xr * xr + xi * xi; xr = xr / d; xi = -xi / d; }
+  if (e < 0) {
+    pa_lreal d = xr * xr + xi * xi;
+    if (checked && d == 0.0L) pa_fail("division by zero", node, "complex division by zero");   /* (X221) as pa_n_cpow */
+    xr = xr / d; xi = -xi / d;
+  }
   out[0] = xr; out[1] = xi;
 }
 

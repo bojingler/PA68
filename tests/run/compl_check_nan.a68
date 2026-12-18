@@ -1,7 +1,7 @@
-COMMENT compl_check_nan - under the real check, which no engine applies to the parts of a complex result, a NaN part from C
-  is seen through memcpy: the parts follow the rule of the NaN under every check set (spec/manifest.md 9).  Through C the
-  complex operations of a program with the default checks were C's operators, which the C compiler commutes (the review of
-  X212) COMMENT
+COMMENT compl_check_nan - under the real check (the default) a complex result with a part that is no number fails as a real
+  result does (X221; spec/manifest.md 7 and 9): a NaN part from C makes the first sum fail.  No engine checked the parts of a
+  complex result until X221, and X212 read their NaNs here under the default checks; those lines are compl_nan_ieee's now,
+  without the check COMMENT
 BEGIN
   PROC (REF BITS, REF REAL, INT) VOID out_r = NEST C "memcpy";
   PROC (REF REAL, REF BITS, INT) VOID in_r = NEST C "memcpy";

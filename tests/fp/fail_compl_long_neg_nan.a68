@@ -1,0 +1,10 @@
+COMMENT fail_compl_long_neg_nan - monadic - of a LONG COMPL value under the real check: a NaN part from C fails "invalid real
+  operation" (X221).  The NaN's payload lies above the eleven lowest bits (the reference interpreter of the second stage takes
+  a LONG REAL NaN from C through a double).  Not run by the first stage's reference interpreter COMMENT
+BEGIN PROC (REF LONG REAL, REF LONG BITS, INT) VOID in_l = NEST C "memcpy";
+      LONG REAL p := LONG 0.0; LONG BITS b := LONG 16r7fffc000000000111800; in_l (p, b, 10);
+      LONG COMPL z = LONG 1.0 I p;
+      print (("start", new_line));
+      LONG COMPL n = - z;
+      print (("not here", new_line))
+END

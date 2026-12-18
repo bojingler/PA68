@@ -1,0 +1,10 @@
+COMMENT fail_compl_name_kept - an assigning form of a complex name under the real check fails at the assignation where the new
+  value has a part that is not finite (X221): the value is made and checked before it is assigned, so that the name keeps its
+  value (the reals' rule since X183), which the transcript tests/repl/compl_check.in shows (a program cannot look after its
+  failure) COMMENT
+BEGIN REAL huge := 1e300;
+      COMPL w := huge I huge;
+      print (("start", new_line));
+      w *:= huge I 0.0;
+      print (("not here", new_line))
+END

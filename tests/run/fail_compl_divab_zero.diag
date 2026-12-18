@@ -1,0 +1,1 @@
+fail_compl_divab_zero.a68:6:9: error F-division-by-zero: complex division by zero in task main

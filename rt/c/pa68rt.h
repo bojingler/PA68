@@ -579,6 +579,11 @@ static inline pa_real pa_r_div(pa_real a, pa_real b) {
 /* (X212) under the real check a binary32 result that is no number or infinite fails as on the other engines (one that was so
    before it was narrowed passed here: SHORT REAL arithmetic on a NaN from C ran on through C only) */
 static inline float pa_fit_f(pa_real x, int64_t node) { float f = (float)x; if (!(f - f == 0.0f) && PA_CHECK_REAL) pa_fail("real exception", node, x != x ? "invalid real operation" : x - x == 0.0 ? "real overflow in a short real" : "real overflow"); return f; }
+/* (X221) a complex result under the real check (spec/manifest.md 7, 9): a part that is not finite fails as a real result does, the
+   real part first; a SHORT COMPL part as rounded to binary32, with pa_fit_f's words.  The steps of the formula are not checked; a
+   zero norm of a divisor or of a negative power is the operation's own test (a division by zero) */
+static inline void pa_cchk(pa_real re, pa_real im, int64_t node) { (void)pa_rchk(re, node); (void)pa_rchk(im, node); }
+static inline void pa_cchk_f(pa_real re, pa_real im, int64_t node) { (void)pa_fit_f(re, node); (void)pa_fit_f(im, node); }
 static inline pa_int pa_ipow(pa_int a, pa_int b, int64_t node) { if (b < 0) pa_fail("integral overflow", node, "negative exponent"); pa_int p = 1; for (pa_int i = 0; i < b; i++) p = pa_mul(p, a, node); return p; }
 /* (X212) a real to an integral power, product by product: pa_rpow with C's operators, where the real check fails a NaN result
    whatever its bits (the C text under the check, the native engine's pa_x_rpow under it: the review of X212 found the rule's steps
@@ -719,6 +724,15 @@ static inline pa_lreal pa_rml_arctan2(pa_lreal y, pa_lreal x) { pa_int st = 0; p
 static inline pa_lreal pa_rml_pow(pa_lreal x, pa_lreal y) { pa_int st = 0; pa_ref r; r.p = &st; r.env = 0; pa_lreal v = pa68rt_lrealpow(x, y, r); return pa_rml_outcome(v, st); }
 static inline pa_lreal pa_ldiv(pa_lreal a, pa_lreal b, int64_t node) { if (b == 0.0L && PA_CHECK_REAL) pa_fail("division by zero", node, "real division by zero"); return a / b; }
 static inline pa_lreal pa_lrchk(pa_lreal x, int64_t node) { if (!(x - x == 0.0L) && PA_CHECK_REAL) pa_fail("real exception", node, x != x ? "invalid real operation" : "real overflow"); return x; }
+static inline void pa_lcchk(pa_lreal re, pa_lreal im, int64_t node) { (void)pa_lrchk(re, node); (void)pa_lrchk(im, node); }   /* (X221) as pa_cchk */
+/* (X221, the review) the native engine's failing paths of the complex checks (its cold part): the parts tested and given back as
+   they were, in xmm0 and xmm1 as a structure of two doubles is returned, or read where they lie; where the checks the helper
+   asks by its node are off it returns, and the code behind the call goes on with what it gives */
+typedef struct { pa_real re, im; } pa_cpair;
+static inline pa_cpair pa_cchk_pair(pa_real re, pa_real im, int64_t node) { pa_cchk(re, im, node); pa_cpair r; r.re = re; r.im = im; return r; }
+static inline pa_cpair pa_cchk_f_pair(pa_real re, pa_real im, int64_t node) { pa_cchk_f(re, im, node); pa_cpair r; r.re = re; r.im = im; return r; }
+static inline void pa_lcchk_at(const pa_lreal *p, int64_t node) { pa_lcchk(p[0], p[1], node); }
+static inline void pa_lrchk_at(const pa_lreal *p, int64_t node) { (void)pa_lrchk(p[0], node); }
 static inline pa_lreal pa_lrpow(pa_lreal a, pa_int b, int64_t node) {   /* (X221) as pa_rpow */
   pa_lreal q = 1.0L; pa_int n = b < 0 ? -b : b; for (pa_int i = 0; i < n; i++) q *= a;
   if (b < 0 && q == 0.0L && PA_CHECK_REAL) pa_fail("division by zero", node, "real division by zero");

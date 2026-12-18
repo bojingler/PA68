@@ -1,0 +1,16 @@
+REAL huge = 1e300
+COMPL w := huge I huge
+w *:= huge I 0.0
+w
+w /:= 0.0 I 0.0
+w
+SHORT COMPL s := SHORTEN 1e30 I SHORTEN 0.0
+s *:= s
+s
+LONG COMPL l := LONG 1.0 I LONG 2.0
+l /:= LONG 0.0 I LONG 0.0
+l
+(0.0 I 0.0) ** -1
+PR check no-real PR
+w /:= 0.0 I 0.0
+RE w = RE w

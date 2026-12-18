@@ -1,0 +1,1 @@
+fail_compl_pow_zero.a68:7:19: error F-division-by-zero: complex division by zero in task main
