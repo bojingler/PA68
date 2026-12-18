@@ -1,0 +1,11 @@
+COMMENT chkoff - a module compiled for itself without the overflow check, for programs compiled under it
+  (tests/sep/checks_apart): its operations wrap, wherever its code runs (X222) COMMENT
+MODULE CHKOFF =
+DEF
+  PUB PROC add_off = (INT x) INT: x + 1;
+  PUB PROC addl_off = (LONG INT x) LONG INT: x + LONG 1;
+  PUB PROC short_off = (LONG INT x) INT: SHORTEN x;
+  PUB OP PLUSOFF = (INT x) INT: x + 1;
+  PUB MODE MOFF = [1 : (max_int + 1 < 0 | 3 | 4)] INT;
+  SKIP
+FED

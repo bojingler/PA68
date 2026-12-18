@@ -1,0 +1,5 @@
+ACCESS CHKPRAG
+BEGIN
+  print (("prag ", whole (add_prag (max_int), 0), newline));
+  print (("own ", whole (max_int + 1, 0), newline))
+END

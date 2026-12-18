@@ -1,0 +1,4 @@
+ACCESS CHKOFF
+BEGIN
+  print (("var ", whole ((PROC (INT) INT f := add_off; f (max_int)), 0), newline))
+END

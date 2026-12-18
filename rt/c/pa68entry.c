@@ -3,9 +3,9 @@
 /* the check set of a native program (bit 1 bounds, bit 2 overflow, bit 4 the real check): the program defines it, this default serves the C backend's programs */
 __attribute__((weak)) int64_t pa_native_checks = 1;
 /* (X183) the checks of the code that called, by the node it gives: a compiled session's host sets the hook (rt/c/pa68jit.c), whose
-   answer is the checks the node's input was compiled under (pa_x_checks_at, rt/c/pa68native.c); without it, the program's.  A helper
-   that is given no node (the vector kernels' offers) sees this file's node, PA_NO_NODE, which the hook answers with every check: a
-   kernel then declines whatever a check may decide, and the library's loop decides by the checks it was compiled under */
+   answer is the checks the node's input was compiled under (pa_x_checks_at, rt/c/pa68native.c); without it, the program's.  (X222)
+   Every helper that asks the checks is given the node of its hole (the vector kernels' too); a helper given none sees this file's
+   node, PA_NO_NODE, which a session's hook answers with every check and pa_x_checks_apart with the program's */
 int64_t (*pa_checks_hook)(int64_t) = 0;
 static inline int64_t pa_checks_of(int64_t n) { return pa_checks_hook ? pa_checks_hook(n) : pa_native_checks; }
 static const int64_t node = INT64_MIN;   /* PA_NO_NODE: a parameter node of a helper takes its place */
@@ -220,25 +220,25 @@ pa_row1 pa_x_vec_empty(size_t es) { return pa_vec_empty(es); }
 pa_row1 pa_x_vec_none(size_t es) { return pa_vec_none(es); }
 pa_row1 pa_x_vec_made(char *data, pa_row1 a, size_t es) { return pa_vec_made(data, a, es); }
 int pa_x_vec_range(pa_row1 a, pa_int lo, pa_int hi, int64_t *n, const char **at) { return pa_vec_range(a, lo, hi, n, at); }
-pa_real pa_x_h_vec_sum_real(pa_row1 a, pa_int lo, pa_int hi, pa_ref ok) { return pa_h_vec_sum_real(a, lo, hi, ok); }
-pa_int pa_x_h_vec_sum_int(pa_row1 a, pa_int lo, pa_int hi, pa_ref ok) { return pa_h_vec_sum_int(a, lo, hi, ok); }
+pa_real pa_x_h_vec_sum_real(pa_row1 a, pa_int lo, pa_int hi, pa_ref ok, int64_t node) { return pa_h_vec_sum_real(a, lo, hi, ok, node); }
+pa_int pa_x_h_vec_sum_int(pa_row1 a, pa_int lo, pa_int hi, pa_ref ok, int64_t node) { return pa_h_vec_sum_int(a, lo, hi, ok, node); }
 pa_row1 pa_x_vec_part(char *out, pa_row1 a, int64_t done, pa_ref d) { return pa_vec_part(out, a, done, d); }
-pa_row1 pa_x_h_vec_real_rows(pa_int op, pa_row1 a, pa_row1 b, pa_ref d) { return pa_h_vec_real_rows(op, a, b, d); }
-pa_row1 pa_x_h_vec_real_scalar(pa_int op, pa_row1 a, pa_real s, pa_ref d) { return pa_h_vec_real_scalar(op, a, s, d); }
-pa_row1 pa_x_h_vec_real_monadic(pa_int op, pa_row1 a, pa_ref d) { return pa_h_vec_real_monadic(op, a, d); }
-pa_row1 pa_x_h_vec_int_rows(pa_int op, pa_row1 a, pa_row1 b, pa_ref d) { return pa_h_vec_int_rows(op, a, b, d); }
-pa_row1 pa_x_h_vec_int_scalar(pa_int op, pa_row1 a, pa_int s, pa_ref d) { return pa_h_vec_int_scalar(op, a, s, d); }
-pa_row1 pa_x_h_vec_int_monadic(pa_int op, pa_row1 a, pa_ref d) { return pa_h_vec_int_monadic(op, a, d); }
+pa_row1 pa_x_h_vec_real_rows(pa_int op, pa_row1 a, pa_row1 b, pa_ref d, int64_t node) { return pa_h_vec_real_rows(op, a, b, d, node); }
+pa_row1 pa_x_h_vec_real_scalar(pa_int op, pa_row1 a, pa_real s, pa_ref d, int64_t node) { return pa_h_vec_real_scalar(op, a, s, d, node); }
+pa_row1 pa_x_h_vec_real_monadic(pa_int op, pa_row1 a, pa_ref d, int64_t node) { return pa_h_vec_real_monadic(op, a, d, node); }
+pa_row1 pa_x_h_vec_int_rows(pa_int op, pa_row1 a, pa_row1 b, pa_ref d, int64_t node) { return pa_h_vec_int_rows(op, a, b, d, node); }
+pa_row1 pa_x_h_vec_int_scalar(pa_int op, pa_row1 a, pa_int s, pa_ref d, int64_t node) { return pa_h_vec_int_scalar(op, a, s, d, node); }
+pa_row1 pa_x_h_vec_int_monadic(pa_int op, pa_row1 a, pa_ref d, int64_t node) { return pa_h_vec_int_monadic(op, a, d, node); }
 pa_row1 pa_x_h_vec_widen(pa_row1 a) { return pa_h_vec_widen(a); }
 pa_row1 pa_x_h_vec_real_to_int(pa_int op, pa_row1 a, pa_ref d) { return pa_h_vec_real_to_int(op, a, d); }
 pa_int pa_x_h_vec_find_char(pa_row1 s, pa_char c, pa_ref ok) { return pa_h_vec_find_char(s, c, ok); }
 pa_int pa_x_h_vec_find_last_char(pa_row1 s, pa_char c, pa_ref ok) { return pa_h_vec_find_last_char(s, c, ok); }
 pa_int pa_x_h_vec_count_char(pa_row1 s, pa_char c, pa_ref ok) { return pa_h_vec_count_char(s, c, ok); }
-pa_row1 pa_x_vec_offered(int kind, int op, pa_row1 a, pa_row1 b, double s, int64_t si) { return pa_vec_offered(kind, op, a, b, s, si); }
-pa_row1 pa_x_h_vec_offer_real(pa_int op, pa_row1 a, pa_row1 b, pa_real s) { return pa_h_vec_offer_real(op, a, b, s); }
-pa_row1 pa_x_h_vec_offer_int(pa_int op, pa_row1 a, pa_row1 b, pa_int s) { return pa_h_vec_offer_int(op, a, b, s); }
-pa_row1 pa_x_h_vec_offer_widen(pa_row1 a) { return pa_h_vec_offer_widen(a); }
-pa_row1 pa_x_h_vec_offer_entier(pa_int op, pa_row1 a) { return pa_h_vec_offer_entier(op, a); }
+pa_row1 pa_x_vec_offered(int kind, int op, pa_row1 a, pa_row1 b, double s, int64_t si, int64_t node) { return pa_vec_offered(kind, op, a, b, s, si, node); }
+pa_row1 pa_x_h_vec_offer_real(pa_int op, pa_row1 a, pa_row1 b, pa_real s, int64_t node) { return pa_h_vec_offer_real(op, a, b, s, node); }
+pa_row1 pa_x_h_vec_offer_int(pa_int op, pa_row1 a, pa_row1 b, pa_int s, int64_t node) { return pa_h_vec_offer_int(op, a, b, s, node); }
+pa_row1 pa_x_h_vec_offer_widen(pa_row1 a, int64_t node) { return pa_h_vec_offer_widen(a, node); }
+pa_row1 pa_x_h_vec_offer_entier(pa_int op, pa_row1 a, int64_t node) { return pa_h_vec_offer_entier(op, a, node); }
 pa_ref pa_x_sema_level(pa_int n) { return pa_sema_level(n); }
 void pa_x_sema_up(pa_ref f, int64_t node) { pa_sema_up(f, node); }
 void pa_x_sema_down(pa_ref f, int64_t node) { pa_sema_down(f, node); }

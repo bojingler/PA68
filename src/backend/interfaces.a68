@@ -16,7 +16,7 @@ DEF
     BEGIN INT cut := 0; FOR q FROM LWB path TO UPB path DO IF path[q] = "/" THEN cut := q FI OD; (cut = 0 | "" | path[LWB path : cut]) END;
   COMMENT (M3, plan/m3_design.md 4) the interface of a packet compiled for linking: the header, the declarations packet, the
     source.  The places go to the emitter through link_places (slot of the module's routine to place) and link_digest COMMENT
-  PUB PROC write_interface = (Program p, ModeTable mt, IrUnit u, IdentResult id, ScopeResult sc, [] INT lend_facts, [] INT early_decl, [] INT operator_of, [] INT source_modes, STRING file, STRING src, STRING output, BOOL native, STRING triple, BOOL gnu) STRING:
+  PUB PROC write_interface = (Program p, ModeTable mt, IrUnit u, IdentResult id, ScopeResult sc, [] INT lend_facts, [] INT early_decl, [] INT operator_of, [] INT source_modes, STRING file, STRING src, STRING output, BOOL native, STRING triple, BOOL gnu, INT check_bits) STRING:
     BEGIN [] TOKEN toks = tokens OF p; [] INT match = match OF p; [] Node nodes = nodes OF p; [] STRING syms = symbols OF p;
           [] Unit units = units OF p; [] Routine routines = routines OF u; [] Instr instrs = instrs OF u;
           [] Decl decls = decls OF id; [] INT env_of_node = env_of_node OF sc, env_of_decl = env_of_decl OF sc;
@@ -472,12 +472,13 @@ DEF
             END;
           # (M3) the packet's file as seen from the interface's directory: the accessor names the unit by where it finds the interface #
           STRING file_seen = path_to (directory_part (output), file);
-          STRING digest = text_digest ((module, key, interface_abi, engine, standard_fingerprint, options_line, requires, link, stack, uses, file_seen, (markdown | "markdown" | ""), squeezed (decl_text[1 : shape_end]), decl_text[shape_end + 1 : UPB decl_text]));
+          STRING checks_line = whole (check_bits, 0);   # (X222) the checks of the module's compilation: its code's, wherever it runs #
+          STRING digest = text_digest ((module, key, interface_abi, engine, standard_fingerprint, options_line, checks_line, requires, link, stack, uses, file_seen, (markdown | "markdown" | ""), squeezed (decl_text[1 : shape_end]), decl_text[shape_end + 1 : UPB decl_text]));
           link_digest := digest;
           [] STRING decl_lines = text_lines (decl_text); [] STRING src_lines = text_lines (src);
           STRING head := interface_format + newline_char + "module " + module + newline_char + "key " + key + newline_char + "file " + file_seen + newline_char
                           + "digest " + digest + newline_char + "abi " + interface_abi + newline_char + "engine " + engine + newline_char
-                          + "standard " + standard_fingerprint + newline_char + "options " + options_line + newline_char + "object " + object + newline_char
+                          + "standard " + standard_fingerprint + newline_char + "options " + options_line + newline_char + "checks " + checks_line + newline_char + "object " + object + newline_char
                           + requires + (link = "" | "" | "link " + link + newline_char) + (stack = "" | "" | "stack " + stack + newline_char)
                           + (uses = "" | "" | "uses " + uses + newline_char)
                           + (markdown | "markdown yes" + newline_char | "");

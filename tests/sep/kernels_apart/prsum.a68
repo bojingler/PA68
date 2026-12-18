@@ -1,0 +1,8 @@
+COMMENT (X222) a sum of reals that leaves the reals, by PARALLEL compiled for itself (tests/sep/kernels_apart) COMMENT
+ACCESS PARALLEL
+BEGIN
+  INT n = 100000;
+  [1 : n] REAL a; FOR i TO n DO a[i] := 1.0 OD; a[n] := max_real; a[n - 1] := max_real;
+  REAL s = sum_real (a);
+  print (((s > max_real | "infinite" | "finite"), newline))
+END

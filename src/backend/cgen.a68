@@ -12,7 +12,7 @@ MODULE CGEN =
 ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IR, DEVSUBSET, VECSITES, NUMTEXT, WIDENUM, CHEADER, CABI
 DEF
 
-  PUB PROC generate_c = (Program p, ModeTable t, IrUnit u, BOOL runtime_unit, CheckSet checks) HELDTEXT:
+  PUB PROC generate_c = (Program p, ModeTable t, IrUnit u, BOOL runtime_unit, CheckSet checks, [] INT unit_checks) HELDTEXT:
   BEGIN
     [] Instr instrs = instrs OF u; [] Routine routines = routines OF u; [] INT extra = extra OF u;
     PURE PROC instr_at_c = (INT k) Instr: instrs[k];   # (X205) the pure readers fresh_for_call is given, made once #
@@ -343,6 +343,16 @@ DEF
     PURE PROC unit_key = (INT un) STRING: (ext_unit (un) | head_field (heads[un], "key") | own_key);
     INT lowered_n = lowered OF u;
     PURE PROC unit_of_r = (INT r) INT: BEGIN INT nd = node OF routines[r]; (nd >= 1 AND nd <= nn | unit_at (tok OF nodes[nd]) | 0) END;
+    { (X222) the checks of an operation, as natively (X183's checks_at): those of the unit its node lies in.  A unit read from
+      the interface of a module compiled for itself has its own compilation's (unit_checks); every other unit, the
+      compilation's.  Where they differ (checks_mixed), the text's PA_CHECK_* ask a function of the node the helper is given }
+    INT own_bits = (bounds OF checks | 1 | 0) + (overflow OF checks | 2 | 0) + (real OF checks | 4 | 0);
+    BOOL checks_mixed = BEGIN BOOL m := FALSE; FOR q FROM LWB unit_checks TO UPB unit_checks DO IF unit_checks[q] /= own_bits THEN m := TRUE FI OD; m END;
+    PURE PROC bits_at = (INT node) INT:
+      IF NOT checks_mixed THEN own_bits
+      ELSE INT un = (node >= 1 AND node <= nn | unit_at (tok OF nodes[node]) | 0);
+           (un >= 1 AND un <= UPB unit_checks | unit_checks[un] | own_bits)
+      FI;
     PURE PROC ext_routine = (INT r) BOOL: (r > lowered_n | FALSE | ext_unit (unit_of_r (r)));
     PURE PROC own_r = (INT r) BOOL:
       IF r > lowered_n THEN TRUE ELSE INT un = unit_of_r (r); (ext_unit (un) | FALSE |: linking | un = UPB units OR un = 0 | TRUE) FI;
@@ -909,7 +919,7 @@ DEF
               REALMATH's outcomes: there the operators stay C's own (rop).  The parts of a complex result are checked by no engine,
               so a complex operation takes the rule's steps under every check set (crop; the review of X212: under the default
               checks the C path gave other NaNs than the other engines).  The plain form is the text of before #
-            BOOL ordered = NOT (real OF checks) AND NOT runtime_unit;
+            BOOL ordered = NOT ODD (bits_at (node) OVER 4) AND NOT runtime_unit;   { (X222) by the node's checks }
             PROC rop_by = (BOOL by_rule, STRING o, BOOL long, STRING x, y) STRING:
               (by_rule | (long | "pa_l_" | "pa_r_") + o + "(" + x + ", " + y + ")" | x + (o = "add" | " + " |: o = "sub" | " - " |: o = "mul" | " * " | " / ") + y);
             PROC rop = (STRING o, BOOL long, STRING x, y) STRING: rop_by (ordered, o, long, x, y);
@@ -1163,16 +1173,16 @@ DEF
               ("pa_h_fflush(" + a1 + ")"),
               # (X170c) the runtime's vector kernels: a sum, a search or a count says through its name whether it was taken #
               (CASE v IN
-                 "pa_h_vec_sum_real(" + a1 + ", " + a2 + ", " + a3 + ", " + reg (args[4]) + ")", "pa_h_vec_sum_int(" + a1 + ", " + a2 + ", " + a3 + ", " + reg (args[4]) + ")",
-                 "pa_h_vec_real_rows(" + a1 + ", " + a2 + ", " + a3 + ", " + reg (args[4]) + ")", "pa_h_vec_real_scalar(" + a1 + ", " + a2 + ", " + a3 + ", " + reg (args[4]) + ")",
-                 "pa_h_vec_real_monadic(" + a1 + ", " + a2 + ", " + a3 + ")", "pa_h_vec_int_rows(" + a1 + ", " + a2 + ", " + a3 + ", " + reg (args[4]) + ")",
-                 "pa_h_vec_int_scalar(" + a1 + ", " + a2 + ", " + a3 + ", " + reg (args[4]) + ")", "pa_h_vec_int_monadic(" + a1 + ", " + a2 + ", " + a3 + ")",
+                 "pa_h_vec_sum_real(" + a1 + ", " + a2 + ", " + a3 + ", " + reg (args[4]) + ", " + nd + ")", "pa_h_vec_sum_int(" + a1 + ", " + a2 + ", " + a3 + ", " + reg (args[4]) + ", " + nd + ")",
+                 "pa_h_vec_real_rows(" + a1 + ", " + a2 + ", " + a3 + ", " + reg (args[4]) + ", " + nd + ")", "pa_h_vec_real_scalar(" + a1 + ", " + a2 + ", " + a3 + ", " + reg (args[4]) + ", " + nd + ")",
+                 "pa_h_vec_real_monadic(" + a1 + ", " + a2 + ", " + a3 + ", " + nd + ")", "pa_h_vec_int_rows(" + a1 + ", " + a2 + ", " + a3 + ", " + reg (args[4]) + ", " + nd + ")",
+                 "pa_h_vec_int_scalar(" + a1 + ", " + a2 + ", " + a3 + ", " + reg (args[4]) + ", " + nd + ")", "pa_h_vec_int_monadic(" + a1 + ", " + a2 + ", " + a3 + ", " + nd + ")",
                  "pa_h_vec_widen(" + a1 + ")", "pa_h_vec_real_to_int(" + a1 + ", " + a2 + ", " + a3 + ")",
                  "pa_h_vec_find_char(" + a1 + ", " + a2 + ", " + a3 + ")", "pa_h_vec_find_last_char(" + a1 + ", " + a2 + ", " + a3 + ")",
                  "pa_h_vec_count_char(" + a1 + ", " + a2 + ", " + a3 + ")",
                  # (X172d) the offer to a device #
-                 "pa_h_vec_offer_real(" + a1 + ", " + a2 + ", " + a3 + ", " + reg (args[4]) + ")", "pa_h_vec_offer_int(" + a1 + ", " + a2 + ", " + a3 + ", " + reg (args[4]) + ")",
-                 "pa_h_vec_offer_widen(" + a1 + ")", "pa_h_vec_offer_entier(" + a1 + ", " + a2 + ")"
+                 "pa_h_vec_offer_real(" + a1 + ", " + a2 + ", " + a3 + ", " + reg (args[4]) + ", " + nd + ")", "pa_h_vec_offer_int(" + a1 + ", " + a2 + ", " + a3 + ", " + reg (args[4]) + ", " + nd + ")",
+                 "pa_h_vec_offer_widen(" + a1 + ", " + nd + ")", "pa_h_vec_offer_entier(" + a1 + ", " + a2 + ", " + nd + ")"
                OUT fail_expr ("implementation", nd, "hole " + name + " is not implemented by the C backend", ct)
                ESAC),
               # (X172d) vec ready: a device is ready and the row has elements #
@@ -1198,9 +1208,34 @@ DEF
              "leaq .Lpa_code_lo(%rip), %rdi; leaq .Lpa_code_hi(%rip), %rsi; jmp pa_x_code_ranges@PLT; .popsection; ",
              ".pushsection .init_array; .balign 8; .quad .Lpa_code_register; .popsection", REPR 34, ");"))
     FI;
-    line (("#define PA_CHECK_BOUNDS ", (bounds OF checks | "1" | "0")));
-    line (("#define PA_CHECK_OVERFLOW ", (overflow OF checks | "1" | "0")));
-    line (("#define PA_CHECK_REAL ", (real OF checks | "1" | "0")));
+    { (X222) the ranges of nodes of the units whose checks are other than the compilation's (units read from the interfaces of
+      modules compiled for themselves), as the helpers are given the nodes (with the key of an object compiled for linking) }
+    PROC apart_ranges = [] INT:
+      BEGIN INT n := 0; FOR un TO UPB units DO IF (un <= UPB unit_checks | unit_checks[un] /= own_bits | FALSE) THEN n +:= 1 FI OD;
+            [1 : 3 * n] INT r; INT k := 0;
+            FOR un TO UPB units DO
+              IF (un <= UPB unit_checks | unit_checks[un] /= own_bits | FALSE) THEN
+                r[k +:= 1] := node_base OF units[un] + node_key; r[k +:= 1] := node_base OF units[un] + node_count OF units[un] + node_key; r[k +:= 1] := unit_checks[un]
+              FI
+            OD;
+            r
+      END;
+    { (the C text's checks are these macros alone: the helpers that ask them are static functions of the text, and nothing
+      of the runtime that the text calls asks the checks by node, so no table is registered, as the native text does) }
+    [] INT apart = (checks_mixed AND NOT runtime_unit | apart_ranges | BEGIN [1 : 0] INT none; none END);
+    IF UPB apart = 0 THEN
+      line (("#define PA_CHECK_BOUNDS ", (bounds OF checks | "1" | "0")));
+      line (("#define PA_CHECK_OVERFLOW ", (overflow OF checks | "1" | "0")));
+      line (("#define PA_CHECK_REAL ", (real OF checks | "1" | "0")))
+    ELSE
+      { the checks of a node as the helpers take it: the C compiler folds the call where the node is a constant }
+      put ("static inline long pa_unit_checks_of(long n) { return ");
+      FOR k BY 3 TO UPB apart DO put (("n > ", w (apart[k]), " && n <= ", w (apart[k + 1]), " ? ", w (apart[k + 2]), " : ")) OD;
+      line ((w (own_bits), "; }"));
+      line ("#define PA_CHECK_BOUNDS ((pa_unit_checks_of(node) & 1) != 0)");
+      line ("#define PA_CHECK_OVERFLOW ((pa_unit_checks_of(node) & 2) != 0)");
+      line ("#define PA_CHECK_REAL ((pa_unit_checks_of(node) & 4) != 0)")   { (the kernels' helpers are given the node of their hole: X222, F1) }
+    FI;
     FOR i FROM LWB c_header TO UPB c_header DO line (c_header[i]) OD;
     line ("");
     FOR d FROM 7 TO max_dims DO line (("PA_ROWTYPE(", w (d), ")")) OD;
@@ -1419,8 +1454,7 @@ DEF
     [] INT vsite = BEGIN [1 : UPB vfacts] INT v; FOR s TO UPB vfacts DO v[s] := instr OF vfacts[s] OD; v END;
     # (V7a) what DEVSUBSET says of the routine a consumer that is a body names, as natively: format 3 where a table has one #
     BOOL any_body = BEGIN BOOL any := FALSE; FOR s TO UPB vfacts DO FOR q TO UPB uses OF vfacts[s] DO IF kind OF (uses OF vfacts[s])[q] = vu_body THEN any := TRUE FI OD OD; any END;
-    INT check_bits = (bounds OF checks | 1 | 0) + (overflow OF checks | 2 | 0) + (real OF checks | 4 | 0);
-    [] Verdict verdicts = (any_body | body_verdicts (instrs, routines, extra, symbols, t, (INT nd) INT: check_bits) | BEGIN [1 : 0] Verdict none; none END);
+    [] Verdict verdicts = (any_body | body_verdicts (instrs, routines, extra, symbols, t, (INT nd) INT: bits_at (nd)) | BEGIN [1 : 0] Verdict none; none END);   { (X222) by the node's checks }
     PROC vec_referents = (BOOL whole) [] BOOL:
       BEGIN [1 : UPB vsite] BOOL v;
             FOR s TO UPB vsite DO INT rm = referent (mode OF instrs[vsite[s]]); v[s] := (whole | vec_plain (t, rm) | vec_placeable (t, rm)) OD;

@@ -1,0 +1,7 @@
+COMMENT (X222) a sum of integers that leaves the integers, by PARALLEL compiled for itself (tests/sep/kernels_apart) COMMENT
+ACCESS PARALLEL
+BEGIN
+  INT n = 100000;
+  [1 : n] INT a; FOR i TO n DO a[i] := 1 OD; a[n] := max_int;
+  print ((whole (sum_int (a), 0), newline))
+END

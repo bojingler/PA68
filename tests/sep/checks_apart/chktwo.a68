@@ -1,0 +1,7 @@
+COMMENT chktwo - a second module compiled for itself under the overflow check, for a program that accesses it beside
+  chkon (tests/sep/checks_apart): the program's object registers the ranges of both units' nodes (X222) COMMENT
+MODULE CHKTWO =
+DEF
+  PUB PROC addl_two = (LONG INT x) LONG INT: x + LONG 2;
+  SKIP
+FED

@@ -1,0 +1,4 @@
+ACCESS CHKON
+BEGIN
+  print (("var ", whole ((PROC (INT) INT f := add_on; f (max_int)), 0), newline))
+END

@@ -1,0 +1,4 @@
+ACCESS CHKOFF
+BEGIN
+  print (("bound ", whole (UPB LOC MOFF, 0), newline))
+END

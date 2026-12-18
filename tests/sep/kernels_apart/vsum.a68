@@ -1,0 +1,9 @@
+COMMENT (X222) a sum of integers in VEC storage that leaves the integers: offered to a device, by PARALLEL compiled for
+  itself (tests/sep/kernels_apart) COMMENT
+ACCESS PARALLEL
+BEGIN
+  INT n = 40000;
+  REF [] INT k = VEC [1 : n] INT;
+  FOR i TO n DO k[i] := (i = n OVER 2 OR i = n OVER 2 + 1 | max_int OVER 2 + 1 | 1) OD;
+  print ((whole (sum_int (k), 0), newline))
+END

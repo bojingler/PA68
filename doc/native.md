@@ -324,7 +324,14 @@ program's: the object reaches its routines and frames by the program's names (`p
 with external units reaches their slots through the aliases (one instruction, as a slot of its own frame), calls their
 routines by their symbols with the module's frame as the static link, gives an external module its leader's frame as
 its static link (it takes that frame's age, LB 3.6.2.c; none: a fresh one), registers every object first in its entry
-and refers to every digest's symbol.  The units' names in an object of a module are the program's (`pa68n_KEY`, which a
+and refers to every digest's symbol.  (X222) An object compiled for linking registers its checks by its key
+(`pa_x_register_checks`), and an object that holds code of a unit compiled under other checks than its own (a routine of
+a module compiled for itself put in place, a bound of a mode it declares) the ranges of that unit's nodes
+(`pa_x_note_apart_checks`; through C, a text with such units makes `PA_CHECK_*` a function of the node a helper is
+given): the runtime's helpers ask the checks by node (`pa_x_checks_apart`: an object's ranges found by halving, then the
+key), only where some code has other checks than the program's, and only where the value would fail (a helper tests
+the value first). The vector kernels' helpers (the library's whole-row work and its offers to a device) are given the
+node of their hole too: a library module compiled for itself sums under its own checks.  The units' names in an object of a module are the program's (`pa68n_KEY`, which a
 program with external units defines with the name it found), and the object holds the descriptors of the modes its
 own text names, and those they name (a program, a session and a whole compilation hold every mode's): 2 KB where it
 held 237 KB of relocated descriptors, which the loader touched at every start of every program that linked it.  The C emitter does the same with aliases of functions and variables

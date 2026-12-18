@@ -1,0 +1,4 @@
+ACCESS CHKON
+BEGIN
+  print (("loop ", whole ((INT s := 0; FOR i TO 3 DO s := PLUSON (max_int) OD; s), 0), newline))
+END

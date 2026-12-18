@@ -1,0 +1,4 @@
+ACCESS CHKOFF
+BEGIN
+  print (("op ", whole (PLUSOFF max_int, 0), newline))
+END

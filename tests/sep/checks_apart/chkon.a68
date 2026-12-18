@@ -1,0 +1,11 @@
+COMMENT chkon - a module compiled for itself under the overflow check, for programs compiled without it
+  (tests/sep/checks_apart): its operations fail where they overflow, wherever its code runs (X222) COMMENT
+MODULE CHKON =
+DEF
+  PUB PROC add_on = (INT x) INT: x + 1;
+  PUB PROC addl_on = (LONG INT x) LONG INT: x + LONG 1;
+  PUB PROC short_on = (LONG INT x) INT: SHORTEN x;
+  PUB OP PLUSON = (INT x) INT: x + 1;
+  PUB MODE MON = [1 : (max_int + 1 < 0 | 3 | 4)] INT;
+  SKIP
+FED

@@ -312,7 +312,12 @@ compiled separately has the static form only: an access clause that
 would invoke it elsewhere than once in the particular program is `E-MOD-14`.  An interface that the compilation cannot
 use is `E-MOD-20`, a declaration it cannot describe yet `E-MOD-21`, objects that do not belong together `E-MOD-9`
 (at compile time from the requirements, at the link by the digest's symbol) and a missing object `E-MOD-2`.  The
-standard environment stays in every program's compilation and object (D98).  Not yet: the stack form across objects
+standard environment stays in every program's compilation and object (D98).  The checks of a module compiled
+separately are its compilation's (the command line's with its own pragmats applied), wherever its code runs (X222): the
+interface says them (a header line `checks N`, covered by the digest), and an accessor takes them for every operation of
+the module's text, in the module's object, in the runtime's helpers that code calls, in a routine of it the optimiser
+puts in place, in a plain bound of a mode it declares, on every engine (the reference interpreter and the sessions run the
+source under them); the pragmats of such a module's text are not the accessor's.  Not yet: the stack form across objects
 (a module compiled separately and invoked in a routine), a module that a module compiled separately publicizes, the
 library installed as objects, interfaces in the objects (`.pa68_exports`), archives and the module map, imposed
 interfaces, trust records; the positions of a carried text read from the module's object (so that a change that moves

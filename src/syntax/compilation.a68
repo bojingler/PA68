@@ -872,6 +872,34 @@ DEF
           OD;
           r
     END;
+  COMMENT (X222) the checks of a module compiled for itself (M3) are its compilation's, wherever its code runs (in its own
+    object, in the runtime's helpers it calls, in a routine of it put in place, in a plain bound of a mode it declares):
+    its interface says them in the line `checks N` (bit 1 bounds, bit 2 overflow, bit 4 the real check).  head_checks
+    yields them for a unit's head, -1 where the head has no such line (a unit given or found as a source, an interface
+    of an older compiler); apply_unit_pragmats applies to set the pragmats of the units from .. to that are no such
+    interface (their pragmats are their own compilation's); units_checks_of gives every unit its checks: the interface's,
+    or bits COMMENT
+  PUB PROC check_bits_of = (CheckSet s) INT: (bounds OF s | 1 | 0) + (overflow OF s | 2 | 0) + (real OF s | 4 | 0);
+  PUB PROC head_checks = (STRING head) INT:
+    IF head = "" THEN -1 ELSE STRING f = head_field (head, "checks"); (f = "" | -1 | number_of_text (f)) FI;
+  PUB PROC apply_unit_pragmats = ([] Unit units, [] Node nodes, [] STRING symbols, [] STRING heads, INT from, INT to, REF CheckSet set) VOID:
+    FOR u FROM from TO to DO
+      IF (u <= UPB heads | head_checks (heads[u]) < 0 | TRUE) THEN
+        FOR n FROM node_base OF units[u] + 1 TO node_base OF units[u] + node_count OF units[u] DO
+          IF (n <= UPB nodes | kind OF nodes[n] = nk_pragmat | FALSE) THEN
+            STRING text = pragmat_words (symbols[sym OF nodes[n]]);
+            IF text = "real exceptions ieee" THEN real OF set := FALSE ELIF text = "real exceptions trap" THEN real OF set := TRUE FI;
+            STRING list = check_pragmat (symbols[sym OF nodes[n]]);
+            IF list /= "" THEN VOID (parse_checks (list, set)) FI
+          FI
+        OD
+      FI
+    OD;
+  PUB PROC units_checks_of = ([] Unit units, [] STRING heads, INT bits) [] INT:
+    BEGIN [1 : UPB units] INT c;
+          FOR u TO UPB units DO INT h = (u <= UPB heads | head_checks (heads[u]) | -1); c[u] := (h >= 0 | h | bits) OD;
+          c
+    END;
   COMMENT (X210, D117) the stacks the units of a program ask for: head_stacks reads the line `stack main=KIB task=KIB`
     of an interface's head (INTERFACES writes it), stack_needs the largest of each kind over the units from .. to, among
     their pragmats and in the interfaces they were read from, each with the first unit that asks for it (0: none asks).

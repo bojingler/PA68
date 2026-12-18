@@ -1,0 +1,8 @@
+COMMENT chkprag - a module compiled for itself whose own pragmat switches the overflow check off (tests/sep/checks_apart):
+  the pragmat is its compilation's, not that of the program that accesses it (X222) COMMENT
+PR check no-overflow PR
+MODULE CHKPRAG =
+DEF
+  PUB PROC add_prag = (INT x) INT: x + 1;
+  SKIP
+FED

@@ -1,0 +1,4 @@
+ACCESS CHKOFF
+BEGIN
+  print (("short ", whole (short_off (LENG max_int + LONG 1), 0), newline))
+END

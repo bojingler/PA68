@@ -7,6 +7,21 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-18
 
+- **X222c**: the checks of a module compiled for itself are its compilation's wherever its code runs: they held only
+  in its own object's inline code; natively the runtime's helpers it calls (a `LONG INT` `+`) asked the program's, with
+  `--opt` the routine the optimiser put in place took the program's on both compiled paths, and the reference
+  interpreter and the sessions ran its source under the program's (and applied its `PR check` pragmats to the whole
+  program). The interface says them (`checks N`, in the digest); every engine takes them for the unit, the native and
+  the C emitter decide an operation's checks by its node's unit, and the runtime's helpers ask by node where some code
+  has other checks than the program's (a module registers its checks by its key, an object holding another unit's code
+  the ranges of its nodes). The native emitter hands the runtime every node of an object compiled for linking with its
+  key (eighteen places wrote it bare: a failure there in a module's object was positioned by another node), the
+  vector kernels' helpers among them (natively they took the program's checks: a library module compiled for itself
+  summed under them, also where a device was offered the sum). A helper asks the checks only where the value would
+  fail, and the ranges are found by halving: a program's own operations pay nothing for a module apart.
+  `tests/sep/checks_apart`, `tests/sep/kernels_apart`; a generator of 120 cases (ten operations, six ways of applying,
+  both directions) on ten engines in the change's notes.
+
 - **X222b**: the modules found for an input of a session follow one rule. A module whose elaboration completed stays
   as the session's whatever becomes of the input, also where the input is thrown away (its own module never began):
   the next inputs see it, it is not found or elaborated again, and the end revokes it. The module whose elaboration was
@@ -30,7 +45,7 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   (`FILE.status`, which `repl-check.py` now reads), `tests/ffi/callbacks_posix_exit.a68` and
   `tests/run/posix_exit_wide.a68` on every engine.
 
-- **X223**: the nightly's `diff-check.py` (`check-diff-engines`, `check-opt-corpus`) takes `--no-gnu` out of a test's
+- **X223** `b46384e`: the nightly's `diff-check.py` (`check-diff-engines`, `check-opt-corpus`) takes `--no-gnu` out of a test's
   flags as `run-check.py` does: X215's two run tests in PA/68's own dialect (`fail_callback_durable`,
   `fail_callback_operator`) were handed the pseudo-flag, every engine refused it alike, and the nightly of 2026-12-14/15
   failed those two steps.

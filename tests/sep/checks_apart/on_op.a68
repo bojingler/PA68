@@ -1,0 +1,4 @@
+ACCESS CHKON
+BEGIN
+  print (("op ", whole (PLUSON max_int, 0), newline))
+END

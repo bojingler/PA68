@@ -103,7 +103,7 @@ what it still needs (the items are under their areas below):
     or a kept format that jumps back into an ended clause of labels; a complex division by zero without the real
     check;
   - engines that disagree: a `LONG REAL` denotation at a tie natively; `SHORT REAL` `0.0 ** -1` through
-    C; the checks of a module compiled for itself.
+    C; the place a real sum of `PARALLEL` that leaves the reals fails at, through C.
 
   Legal programs that are refused (`E-MODE-3` for a routine text in parentheses, calls of row elements in bodies, the
   routine bounds in bodies) may be accepted after Beta 1: lifting a refusal keeps the promise.
@@ -174,6 +174,9 @@ construct costs in `doc/`.
   `W-before` for an earlier input's jump.
 - [Beta 2] D80 while a prelude is still being elaborated: a module invoked through a head whose definition its prelude
   has not reached yet fails with "calling an undefined routine", not the failure `spec/modules.md` 10 names.
+- [Beta 2] A library module compiled for itself whose operators are declared `PURE OP` (`ROWS`) cannot be accessed
+  through its interface: the declarations packet writes such an operator without its mode (`PUB PURE OP + = NEST PA68
+  ...`), `E-FFI-1` where the accessor reads it (the review of X222, P4).
 - [Beta 2] The library's hints for undeclared names: none for operators, modules in Markdown form, a directory without
   an index, a module found as an interface; the generators of module programs do not make some shapes yet
   (`doc/validation.md`, "Generated programs with modules").
@@ -238,8 +241,6 @@ construct costs in `doc/`.
   from C (the first stage a `SHORT REAL` one, the second every one), and the second stage takes a `LONG REAL` NaN from
   C through a double, losing the eleven lowest bits of its payload (spec/manifest.md 12; a NaN's bits are seen only
   through foreign code).
-- [Beta 1] The checks of a module compiled for itself (M3) are its compilation's in its own code, the program's in the
-  runtime's helpers it calls and where the optimiser puts its routine into the program (in a session likewise).
 - [Beta 2] A session under `--supper` reads its inputs in upper stropping, as it compiles them (`int x := 3` is the
   identifier `intx`): only the program unit, a FILE, takes the switch.
 - [later] A unit in a file named `input ...` with a module `SESSION...` given with `--prelude`, or a program in a file
@@ -267,6 +268,10 @@ construct costs in `doc/`.
   mappings that depend on a language, the searches for rows of other modes, sorting rows of other modes than `REAL` and
   `INT` and searching sorted rows, POSIX patterns, encodings beyond UTF-8; a mathematical library of our own, and every
   operator and standard function for the double-double types of the math modules.
+
+- [Beta 1] Through C a real sum of `PARALLEL` that leaves the reals fails at the call of the runtime's kernel
+  (`parallel.a68:194:52`) where the other engines fail in the library's tree (`181:95`, `182:110`): the C text checks
+  the real a kernel that declined yields (the check of a hole's real result), which is no value (the review of X222, P3).
 
 ### Checks, tools, documents
 

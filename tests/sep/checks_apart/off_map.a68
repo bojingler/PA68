@@ -1,0 +1,6 @@
+ACCESS CHKOFF
+BEGIN
+  [1 : 4] INT a := (1, 2, 3, max_int); [1 : 4] INT r;
+  FOR i TO 4 DO r[i] := PLUSOFF a[i] OD;
+  print (("map ", whole (r[4], 0), newline))
+END

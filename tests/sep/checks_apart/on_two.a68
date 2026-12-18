@@ -1,0 +1,4 @@
+ACCESS CHKON, CHKTWO
+BEGIN
+  print (("two ", whole (addl_on (LONG 0) + addl_two (long_max_int), 0), newline))
+END

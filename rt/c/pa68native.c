@@ -168,6 +168,48 @@ static void pa_note_checks(int64_t lo, int64_t hi, int64_t bits) {
   }
   if (lo < t->cap) memset(t->b + lo, (int)(uint8_t)bits, (size_t)(t->cap - lo));
 }
+/* (X222) the checks of code compiled apart (M3, spec/modules.md 10): an operation takes the checks of the compilation of
+   its text, also where a helper asks them.  A module's object registers its checks by its key (its nodes carry it, node +
+   key * 2^21), an object that holds code of a unit compiled under other checks than its own (a routine of a module
+   compiled for itself that the optimiser put in place, a bound of a mode such a module declares) the ranges of that
+   unit's nodes with their checks (lo < node <= hi); both from the object's entry or register function, before the
+   program runs.  The hook is set only where some code has other checks than the program's (pa_native_checks): a program
+   of one compilation asks the word alone, as before */
+int64_t pa_x_checks_at(int64_t node);
+static uint8_t pa_apart_key[1024];   /* the checks of a key + 8; 0: none registered */
+typedef struct { const int64_t *t; int64_t n; } pa_apart_ranges;
+static pa_apart_ranges *pa_apart = NULL; static int64_t pa_napart = 0;
+int64_t pa_x_checks_apart(int64_t node) {   /* (the review's F3) an object's ranges are in the order of its nodes: by halving */
+  for (int64_t k = 0; k < pa_napart; k++) {
+    const int64_t *t = pa_apart[k].t; int64_t lo = 0, hi = pa_apart[k].n - 1;
+    while (lo <= hi) {
+      int64_t mid = lo + (hi - lo) / 2;
+      if (node <= t[3 * mid]) hi = mid - 1; else if (node > t[3 * mid + 1]) lo = mid + 1; else return t[3 * mid + 2];
+    }
+  }
+  int64_t key = node >> 21;
+  if (key > 0 && key < 1024 && pa_apart_key[key] != 0) return pa_apart_key[key] - 8;
+  return pa_native_checks;
+}
+/* (the hook is set by the ranges: a module's object whose checks are other than the program's is a unit of the program's
+   compilation with those checks, whose ranges the program registers; the key's checks are only read behind it) */
+void pa_x_register_checks(int64_t key, int64_t bits) {
+  if (key > 0 && key < 1024) pa_apart_key[key] = (uint8_t)(bits + 8);
+}
+/* (X222) a session's attempt that holds a unit read from the interface of a module compiled for itself: that unit's nodes
+   (lo < node <= hi) have its own checks, the attempt's nodes behind it the attempt's (pa_native_checks, which the host has
+   set); only where the session notes the checks by node */
+void pa_x_note_unit_checks(int64_t lo, int64_t hi, int64_t bits) {
+  if (pa_checks_hook != pa_x_checks_at) return;
+  pa_note_checks(lo + 1, hi, bits); pa_note_checks(hi + 1, hi + 1, pa_native_checks);
+}
+void pa_x_note_apart_checks(const int64_t *t, int64_t n) {
+  if (n <= 0) return;
+  pa_apart_ranges *more = (pa_apart_ranges *)realloc(pa_apart, (size_t)(pa_napart + 1) * sizeof *more);
+  if (more == NULL) return;   /* (no storage: the program's checks, as before) */
+  pa_apart = more; pa_apart[pa_napart].t = t; pa_apart[pa_napart].n = n; pa_napart++;
+  if (pa_checks_hook == NULL) pa_checks_hook = pa_x_checks_apart;
+}
 int64_t pa_x_checks_at(int64_t node) {   /* the hook a compiled session's host sets (rt/c/pa68jit.c) */
   if (node == INT64_MIN) return 7;   /* a helper given no node (rt/c/gen_entry.py): every check */
   pa_checks_table *t = __atomic_load_n(&pa_checks_now, __ATOMIC_ACQUIRE);

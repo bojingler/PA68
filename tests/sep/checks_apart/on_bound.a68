@@ -1,0 +1,4 @@
+ACCESS CHKON
+BEGIN
+  print (("bound ", whole (UPB LOC MON, 0), newline))
+END

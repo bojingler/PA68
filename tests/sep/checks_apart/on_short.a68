@@ -1,0 +1,4 @@
+ACCESS CHKON
+BEGIN
+  print (("short ", whole (short_on (LENG max_int + LONG 1), 0), newline))
+END

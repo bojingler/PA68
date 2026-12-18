@@ -1,0 +1,12 @@
+-- an integral sum: the module checks overflow, the program does not
+BUILD/share/pa68/lib/parallel.a68: error F-integral-overflow: integral overflow in + in task main/DPAR@BUILD/share/pa68/lib/parallel.a68[2]/DPAR@BUILD/share/pa68/lib/parallel.a68[2]/DPAR@BUILD/share/pa68/lib/parallel.a68[2]
+status 1
+-- a real sum: the module checks reals, the program does not
+BUILD/share/pa68/lib/parallel.a68: error F-real-exception: real overflow in task main/DPAR@BUILD/share/pa68/lib/parallel.a68[2]/DPAR@BUILD/share/pa68/lib/parallel.a68[2]/DPAR@BUILD/share/pa68/lib/parallel.a68[2]
+status 1
+-- a real sum of one call of the kernel
+BUILD/share/pa68/lib/parallel.a68: error F-real-exception: real overflow in task main
+status 1
+-- an integral sum in VEC storage offered to a device with a budget
+BUILD/share/pa68/lib/parallel.a68: error F-integral-overflow: integral overflow in + in task main
+status 1

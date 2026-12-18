@@ -505,8 +505,8 @@ static inline pa_char pa_repr(pa_int a, int64_t node) {
 #ifndef PA_CHECK_OVERFLOW
 #define PA_CHECK_OVERFLOW 0
 #endif
-static inline void pa_check_index(int64_t i, int64_t lw, int64_t up, int64_t node) { if (PA_CHECK_BOUNDS && (i < lw || i > up)) pa_fail("bounds", node, "index outside the bounds of the row"); }
-static inline void pa_check_trim(int64_t lo, int64_t hi, int64_t lw, int64_t up, int64_t node) { if (PA_CHECK_BOUNDS && lo <= hi && (lo < lw || hi > up)) pa_fail("bounds", node, "index outside the bounds of the row"); }
+static inline void pa_check_index(int64_t i, int64_t lw, int64_t up, int64_t node) { if ((i < lw || i > up) && PA_CHECK_BOUNDS) pa_fail("bounds", node, "index outside the bounds of the row"); }
+static inline void pa_check_trim(int64_t lo, int64_t hi, int64_t lw, int64_t up, int64_t node) { if ((lo <= hi && (lo < lw || hi > up)) && PA_CHECK_BOUNDS) pa_fail("bounds", node, "index outside the bounds of the row"); }
 /* (X212) LWB, UPB, ELEMS of a dimension d that a row of n dimensions does not have: the message of every engine */
 static void pa_fail_dimension(int64_t node, pa_int d, pa_int n) {
   char m[96]; m[0] = 0;
@@ -515,7 +515,7 @@ static void pa_fail_dimension(int64_t node, pa_int d, pa_int n) {
 }
 /* RR 3.3.2.b Case C: the rows of a row display of rows have one descriptor (each is copied by its own size into a place of the first one's) */
 static inline void pa_check_display(const int64_t *lw, const int64_t *up, const int64_t *flw, const int64_t *fup, int64_t n, int64_t node) {
-  if (PA_CHECK_BOUNDS) for (int64_t d = 0; d < n; d++) if (lw[d] != flw[d] || up[d] != fup[d]) pa_fail("bounds", node, "the rows of a row display differ in their bounds");
+  for (int64_t d = 0; d < n; d++) if ((lw[d] != flw[d] || up[d] != fup[d]) && PA_CHECK_BOUNDS) pa_fail("bounds", node, "the rows of a row display differ in their bounds");
 }
 static inline void pa_check_scope(int64_t vs, int64_t ns, int64_t node) { if (vs > ns) pa_fail("scope", node, "a value is assigned to a name of an older scope"); }
 static inline void pa_check_yield(int64_t vs, int64_t env, int64_t node) { if (vs > env) pa_fail("scope", node, "a yield is newer than the environ it leaves"); }
@@ -536,9 +536,9 @@ static inline pa_int pa_neg_i(pa_int a, int64_t node) { pa_int r; if (__builtin_
 static inline pa_int pa_abs_i(pa_int a, int64_t node) { return a < 0 ? pa_neg_i(a, node) : a; }
 static inline pa_int pa_over(pa_int a, pa_int b, int64_t node) { if (b == 0) pa_fail("division by zero", node, "integral division by zero"); if (a == INT64_MIN && b == -1) { if (PA_CHECK_OVERFLOW) pa_fail("integral overflow", node, "integral overflow in OVER"); return a; } return a / b; }
 static inline pa_int pa_mod(pa_int a, pa_int b, int64_t node) { if (b == 0) pa_fail("division by zero", node, "modulo by zero"); if (b == -1) return 0; pa_int r = a % b; if (r < 0) r += b < 0 ? -b : b; return r; }
-static inline pa_real pa_div(pa_real a, pa_real b, int64_t node) { if (PA_CHECK_REAL && b == 0.0) pa_fail("division by zero", node, "real division by zero"); return a / b; }
+static inline pa_real pa_div(pa_real a, pa_real b, int64_t node) { if (b == 0.0 && PA_CHECK_REAL) pa_fail("division by zero", node, "real division by zero"); return a / b; }
 /* the trap of the floating-point policy (manifest 9): a result that is not finite is a real exception */
-static inline pa_real pa_rchk(pa_real x, int64_t node) { if (PA_CHECK_REAL && !(x - x == 0.0)) pa_fail("real exception", node, x != x ? "invalid real operation" : "real overflow"); return x; }
+static inline pa_real pa_rchk(pa_real x, int64_t node) { if (!(x - x == 0.0) && PA_CHECK_REAL) pa_fail("real exception", node, x != x ? "invalid real operation" : "real overflow"); return x; }
 /* (X212) the NaN of a real operation (spec/manifest.md 9): of a binary64 or binary32 operation the left NaN operand, quieted
    (its sign and payload kept, the quiet bit set), else the right one; where neither operand is a NaN the default NaN of an
    invalid operation (the sign set, quiet, no payload: the processor's).  A binary32 operation is a binary64 one on the
@@ -578,7 +578,7 @@ static inline pa_real pa_r_div(pa_real a, pa_real b) {
 }
 /* (X212) under the real check a binary32 result that is no number or infinite fails as on the other engines (one that was so
    before it was narrowed passed here: SHORT REAL arithmetic on a NaN from C ran on through C only) */
-static inline float pa_fit_f(pa_real x, int64_t node) { float f = (float)x; if (PA_CHECK_REAL && !(f - f == 0.0f)) pa_fail("real exception", node, x != x ? "invalid real operation" : x - x == 0.0 ? "real overflow in a short real" : "real overflow"); return f; }
+static inline float pa_fit_f(pa_real x, int64_t node) { float f = (float)x; if (!(f - f == 0.0f) && PA_CHECK_REAL) pa_fail("real exception", node, x != x ? "invalid real operation" : x - x == 0.0 ? "real overflow in a short real" : "real overflow"); return f; }
 static inline pa_int pa_ipow(pa_int a, pa_int b, int64_t node) { if (b < 0) pa_fail("integral overflow", node, "negative exponent"); pa_int p = 1; for (pa_int i = 0; i < b; i++) p = pa_mul(p, a, node); return p; }
 /* (X212) a real to an integral power, product by product: pa_rpow with C's operators, where the real check fails a NaN result
    whatever its bits (the C text under the check, the native engine's pa_x_rpow under it: the review of X212 found the rule's steps
@@ -628,28 +628,26 @@ static __attribute__((noinline, cold, unused)) void pa_beyond_ints(pa_real f, in
 }
 static inline pa_int pa_entier(pa_real x, int64_t node) {
   pa_real f = __builtin_floor(x); pa_int i = pa_cvt_or_least(f);
-  if (PA_CHECK_OVERFLOW) { if (__builtin_expect(i == INT64_MIN, 0)) pa_beyond_ints(f, node); return i; }
-  if (__builtin_expect(i == INT64_MIN, 0)) return pa_low_of(f);
+  if (__builtin_expect(i == INT64_MIN, 0)) { if (PA_CHECK_OVERFLOW) { pa_beyond_ints(f, node); return i; } return pa_low_of(f); }   /* (X222, F3) the checks asked where they decide */
   return i;
 }
 static inline pa_int pa_round(pa_real x, int64_t node) {
   /* x + (the real below a half, with x's sign), converted toward zero: a halfway case reaches the next integer, a value
      below it does not (the sum's rounding cannot carry one below a half over an integer); beyond the integers x is one */
   pa_int i = pa_cvt_or_least(x + __builtin_copysign(0x1.fffffffffffffp-2, x));
-  if (PA_CHECK_OVERFLOW) { if (__builtin_expect(i == INT64_MIN, 0)) pa_beyond_ints(x, node); return i; }
-  if (__builtin_expect(i == INT64_MIN, 0)) return pa_low_of(x);
+  if (__builtin_expect(i == INT64_MIN, 0)) { if (PA_CHECK_OVERFLOW) { pa_beyond_ints(x, node); return i; } return pa_low_of(x); }
   return i;
 }
 /* ---- the shorter sizes of the numeric ladder (manifest 2, decision D29): a result wraps to its width (D27) ---- */
 static inline pa_int pa_fit_i(pa_int v, int bits, int64_t node) {
   uint64_t m = ((uint64_t)1 << bits) - 1, top = (uint64_t)1 << (bits - 1);
   uint64_t u = (uint64_t)v & m; pa_int r = (u & top) ? (pa_int)(u | ~m) : (pa_int)u;
-  if (PA_CHECK_OVERFLOW && r != v) pa_fail("integral overflow", node, "the result does not fit its size");
+  if (r != v && PA_CHECK_OVERFLOW) pa_fail("integral overflow", node, "the result does not fit its size");
   return r;
 }
 static inline pa_bits pa_fit_b(pa_bits b, int bits) { return bits >= 64 ? b : (b & ((((pa_bits)1) << bits) - 1)); }
 /* (X181) SHORTEN of a 128-bit integer into the platform word: the low 64 bits (D27), and under the check the proof that they hold the value */
-static inline pa_int pa_wfit_i(pa_wide v, int64_t node) { pa_int r = (pa_int)v; if (PA_CHECK_OVERFLOW && (pa_wide)r != v) pa_fail("integral overflow", node, "the result does not fit its size"); return r; }
+static inline pa_int pa_wfit_i(pa_wide v, int64_t node) { pa_int r = (pa_int)v; if ((pa_wide)r != v && PA_CHECK_OVERFLOW) pa_fail("integral overflow", node, "the result does not fit its size"); return r; }
 /* ---- the 128-bit sizes: the same operations on pa_wide (wrap-around; the check reports a signed overflow) ---- */
 static inline pa_wide pa_wadd(pa_wide a, pa_wide b, int64_t node) { pa_wide r; if (__builtin_add_overflow(a, b, &r) && PA_CHECK_OVERFLOW) pa_fail("integral overflow", node, "integral overflow in +"); return r; }
 static inline pa_wide pa_wsub(pa_wide a, pa_wide b, int64_t node) { pa_wide r; if (__builtin_sub_overflow(a, b, &r) && PA_CHECK_OVERFLOW) pa_fail("integral overflow", node, "integral overflow in -"); return r; }
@@ -674,12 +672,12 @@ static inline pa_wide pa_wide_of_whole(pa_lreal f) {   /* f an integer not below
 }
 static inline pa_wide pa_wentier(pa_lreal x, int64_t node) {
   if (__builtin_expect(x > -0x1p63L && x < 0x1p63L, 1)) { int64_t t = (int64_t)x; return (pa_wide)t - ((pa_lreal)t > x); }
-  if (PA_CHECK_OVERFLOW && !(x >= -0x1p127L && x < 0x1p127L)) pa_fail("integral overflow", node, "the result does not fit its size");
+  if (!(x >= -0x1p127L && x < 0x1p127L) && PA_CHECK_OVERFLOW) pa_fail("integral overflow", node, "the result does not fit its size");
   return pa_wide_of_whole(x);
 }
 static inline pa_wide pa_wround(pa_lreal x, int64_t node) {
   if (__builtin_expect(x > -0x1p63L && x < 0x1p63L, 1)) { int64_t t = (int64_t)x; return (pa_wide)t + (int64_t)(2.0L * (x - (pa_lreal)t)); }
-  if (PA_CHECK_OVERFLOW && !(x >= -0x1p127L && x < 0x1p127L)) pa_fail("integral overflow", node, "the result does not fit its size");
+  if (!(x >= -0x1p127L && x < 0x1p127L) && PA_CHECK_OVERFLOW) pa_fail("integral overflow", node, "the result does not fit its size");
   return pa_wide_of_whole(x);
 }
 /* ---- LONG REAL: the same helpers on the x87 format ---- */
@@ -713,14 +711,14 @@ static inline pa_lreal pa_rml_acos(pa_lreal x) { pa_int st = 0; pa_ref r; r.p = 
 static inline pa_lreal pa_rml_atan(pa_lreal x) { pa_int st = 0; pa_ref r; r.p = &st; r.env = 0; pa_lreal v = pa68rt_lrealarctan(x, r); return pa_rml_outcome(v, st); }
 static inline pa_lreal pa_rml_arctan2(pa_lreal y, pa_lreal x) { pa_int st = 0; pa_ref r; r.p = &st; r.env = 0; pa_lreal v = pa68rt_lrealarctan2(y, x, r); return pa_rml_outcome(v, st); }
 static inline pa_lreal pa_rml_pow(pa_lreal x, pa_lreal y) { pa_int st = 0; pa_ref r; r.p = &st; r.env = 0; pa_lreal v = pa68rt_lrealpow(x, y, r); return pa_rml_outcome(v, st); }
-static inline pa_lreal pa_ldiv(pa_lreal a, pa_lreal b, int64_t node) { if (PA_CHECK_REAL && b == 0.0L) pa_fail("division by zero", node, "real division by zero"); return a / b; }
-static inline pa_lreal pa_lrchk(pa_lreal x, int64_t node) { if (PA_CHECK_REAL && !(x - x == 0.0L)) pa_fail("real exception", node, x != x ? "invalid real operation" : "real overflow"); return x; }
+static inline pa_lreal pa_ldiv(pa_lreal a, pa_lreal b, int64_t node) { if (b == 0.0L && PA_CHECK_REAL) pa_fail("division by zero", node, "real division by zero"); return a / b; }
+static inline pa_lreal pa_lrchk(pa_lreal x, int64_t node) { if (!(x - x == 0.0L) && PA_CHECK_REAL) pa_fail("real exception", node, x != x ? "invalid real operation" : "real overflow"); return x; }
 static inline pa_lreal pa_lrpow(pa_lreal a, pa_int b) { pa_lreal q = 1.0L; pa_int n = b < 0 ? -b : b; for (pa_int i = 0; i < n; i++) q *= a; return b < 0 ? 1.0L / q : q; }
 static inline pa_lreal pa_lrpow_rule(pa_lreal a, pa_int b) { pa_lreal q = 1.0L; pa_int n = b < 0 ? -b : b; for (pa_int i = 0; i < n; i++) q = pa_l_mul(q, a); return b < 0 ? pa_l_div(1.0L, q) : q; }   /* (X212) as pa_rpow_rule */
 static inline pa_int pa_lsign_r(pa_lreal a) { return a > 0.0L ? 1 : a < 0.0L ? -1 : 0; }
-static inline pa_lreal pa_lsqrt(pa_lreal x, int64_t node) { if (PA_CHECK_REAL && x < 0.0L) pa_fail("real exception", node, "sqrt of a negative number"); return sqrtl(x); }
-static inline pa_lreal pa_lln(pa_lreal x, int64_t node) { if (PA_CHECK_REAL && x <= 0.0L) pa_fail("real exception", node, "logarithm of a nonpositive number"); return pa_rml_ln(x); }
-static inline pa_lreal pa_llog10(pa_lreal x, int64_t node) { if (PA_CHECK_REAL && x <= 0.0L) pa_fail("real exception", node, "logarithm of a nonpositive number"); return pa_rml_log10(x); }
+static inline pa_lreal pa_lsqrt(pa_lreal x, int64_t node) { if (x < 0.0L && PA_CHECK_REAL) pa_fail("real exception", node, "sqrt of a negative number"); return sqrtl(x); }
+static inline pa_lreal pa_lln(pa_lreal x, int64_t node) { if (x <= 0.0L && PA_CHECK_REAL) pa_fail("real exception", node, "logarithm of a nonpositive number"); return pa_rml_ln(x); }
+static inline pa_lreal pa_llog10(pa_lreal x, int64_t node) { if (x <= 0.0L && PA_CHECK_REAL) pa_fail("real exception", node, "logarithm of a nonpositive number"); return pa_rml_log10(x); }
 static inline pa_lreal pa_larctan2(pa_lreal y, pa_lreal x) { return pa_rml_arctan2(y, x); }
 /* round a binary64 value to a format of sig significand bits (the implicit bit counted), smallest normal
    exponent emin and largest finite value max: ties to even; beyond max it is a real exception */
@@ -779,11 +777,11 @@ static inline pa_real pa_rm_arctan2(pa_real x, pa_real y) { pa_int st = 0; pa_re
 static inline pa_real pa_rm_arctan2f(pa_real x, pa_real y) { pa_int st = 0; pa_ref r; r.p = &st; r.env = 0; pa_real v = pa68rt_realarctan232(x, y, r); return pa_rm_outcome(v, st); }   /* the call before the status is read: C orders arguments as it likes */
 static inline pa_real pa_rm_pow(pa_real x, pa_real y) { pa_int st = 0; pa_ref r; r.p = &st; r.env = 0; pa_real v = pa68rt_realpow(x, y, r); return pa_rm_outcome(v, st); }   /* the call before the status is read: C orders arguments as it likes */
 static inline pa_real pa_rm_powf(pa_real x, pa_real y) { pa_int st = 0; pa_ref r; r.p = &st; r.env = 0; pa_real v = pa68rt_realpow32(x, y, r); return pa_rm_outcome(v, st); }   /* the call before the status is read: C orders arguments as it likes */
-static inline pa_real pa_sqrt(pa_real x, int64_t node) { if (PA_CHECK_REAL && x < 0.0) pa_fail("real exception", node, "sqrt of a negative number"); return sqrt(x); }
-static inline pa_real pa_ln(pa_real x, int64_t node) { if (PA_CHECK_REAL && x <= 0.0) pa_fail("real exception", node, "logarithm of a nonpositive number"); return pa_rm_ln(x); }
-static inline pa_real pa_log10(pa_real x, int64_t node) { if (PA_CHECK_REAL && x <= 0.0) pa_fail("real exception", node, "logarithm of a nonpositive number"); return pa_rm_log10(x); }
-static inline pa_real pa_lnf(pa_real x, int64_t node) { if (PA_CHECK_REAL && x <= 0.0) pa_fail("real exception", node, "logarithm of a nonpositive number"); return pa_rm_lnf(x); }
-static inline pa_real pa_log10f(pa_real x, int64_t node) { if (PA_CHECK_REAL && x <= 0.0) pa_fail("real exception", node, "logarithm of a nonpositive number"); return pa_rm_log10f(x); }
+static inline pa_real pa_sqrt(pa_real x, int64_t node) { if (x < 0.0 && PA_CHECK_REAL) pa_fail("real exception", node, "sqrt of a negative number"); return sqrt(x); }
+static inline pa_real pa_ln(pa_real x, int64_t node) { if (x <= 0.0 && PA_CHECK_REAL) pa_fail("real exception", node, "logarithm of a nonpositive number"); return pa_rm_ln(x); }
+static inline pa_real pa_log10(pa_real x, int64_t node) { if (x <= 0.0 && PA_CHECK_REAL) pa_fail("real exception", node, "logarithm of a nonpositive number"); return pa_rm_log10(x); }
+static inline pa_real pa_lnf(pa_real x, int64_t node) { if (x <= 0.0 && PA_CHECK_REAL) pa_fail("real exception", node, "logarithm of a nonpositive number"); return pa_rm_lnf(x); }
+static inline pa_real pa_log10f(pa_real x, int64_t node) { if (x <= 0.0 && PA_CHECK_REAL) pa_fail("real exception", node, "logarithm of a nonpositive number"); return pa_rm_log10f(x); }
 static inline pa_real pa_random(void) { pa_random_state = pa_random_state * 9821.0 + 0.211327; pa_random_state -= floor(pa_random_state); return pa_random_state; }
 static inline pa_real pa_arctan2(pa_real y, pa_real x) { return pa_rm_arctan2(y, x); }
 
@@ -1009,6 +1007,8 @@ extern int64_t pa_x_vec_sum_int_c(int level, int checks, const int64_t *x, int64
 extern int pa_x_pool_workers(void);
 /* the program's check set as the kernels take it (rt/c/pa68simd.c: what the library's loop would fail on; where a check
    is off, a wrapped integer or an infinity is the loop's own result, and the call is taken; the review of X170, F7) */
+/* (X222) the helpers that take the checks are given the node of their hole (with the key of an object compiled for linking):
+   the checks of the code whose hole it is, a module's compiled for itself in its own object */
 #define PA_VEC_CHECKS ((PA_CHECK_OVERFLOW ? 2 : 0) | (PA_CHECK_REAL ? 4 : 0))
 /* an element-wise operation of a long row at many workers goes to the parallel loop of ROWS (the helper declines it):
    its workers make the result's fresh pages and their elements at once, where one kernel alone was as fast at a
@@ -1038,12 +1038,12 @@ static int pa_vec_range(pa_row1 a, pa_int lo, pa_int hi, int64_t *n, const char 
   if (hi < lo || lo < a.lw[0] || hi > a.up[0]) return 0;
   *n = pa_elems(lo, hi); *at = a.data + a.off + (lo - a.lw[0]) * a.st[0]; return 1;
 }
-static pa_real pa_h_vec_sum_real(pa_row1 a, pa_int lo, pa_int hi, pa_ref ok) {
+static pa_real pa_h_vec_sum_real(pa_row1 a, pa_int lo, pa_int hi, pa_ref ok, int64_t node) {
   int64_t n = 0; const char *at = 0; int good = 0; double s = 0.0;
   if (pa_vec_range(a, lo, hi, &n, &at) && n > 0 && a.st[0] % 8 == 0) s = pa_x_vec_sum_real_c(-1, PA_VEC_CHECKS, (const double *)at, a.st[0] / 8, (size_t)n, &good);
   *(pa_int *)ok.p = good; return s;
 }
-static pa_int pa_h_vec_sum_int(pa_row1 a, pa_int lo, pa_int hi, pa_ref ok) {
+static pa_int pa_h_vec_sum_int(pa_row1 a, pa_int lo, pa_int hi, pa_ref ok, int64_t node) {
   int64_t n = 0; const char *at = 0; int good = 0; int64_t s = 0;
   if (pa_vec_range(a, lo, hi, &n, &at) && n > 0 && a.st[0] % 8 == 0) s = pa_x_vec_sum_int_c(-1, PA_VEC_CHECKS, (const int64_t *)at, a.st[0] / 8, (size_t)n, &good);
   *(pa_int *)ok.p = good; return s;
@@ -1057,32 +1057,32 @@ extern int64_t pa_x_vec_convert_d(int level, int op, const double *a, int64_t *r
 static pa_row1 pa_vec_part(char *out, pa_row1 a, int64_t done, pa_ref d) {
   *(pa_int *)d.p = done; if (done == 0) return pa_vec_empty(8); return pa_vec_made(out, a, 8);
 }
-static pa_row1 pa_h_vec_real_rows(pa_int op, pa_row1 a, pa_row1 b, pa_ref d) {
+static pa_row1 pa_h_vec_real_rows(pa_int op, pa_row1 a, pa_row1 b, pa_ref d, int64_t node) {
   int64_t n = pa_elems(a.lw[0], a.up[0]); *(pa_int *)d.p = 0;
   if (n <= 0 || pa_elems(b.lw[0], b.up[0]) < n || a.st[0] != 8 || b.st[0] != 8 || !pa_vec_alone(n)) return pa_vec_none(8);
   char *out = (char *)pa_heap_raw((size_t)n * 8);
   return pa_vec_part(out, a, pa_x_vec_real_op_d(-1, PA_VEC_CHECKS, (int)op, (const double *)(a.data + a.off), (const double *)(b.data + b.off), 0.0, (double *)out, (size_t)n), d);
 }
-static pa_row1 pa_h_vec_real_scalar(pa_int op, pa_row1 a, pa_real s, pa_ref d) {
+static pa_row1 pa_h_vec_real_scalar(pa_int op, pa_row1 a, pa_real s, pa_ref d, int64_t node) {
   int64_t n = pa_elems(a.lw[0], a.up[0]); *(pa_int *)d.p = 0;
   if (n <= 0 || a.st[0] != 8 || !pa_vec_alone(n)) return pa_vec_none(8);
   char *out = (char *)pa_heap_raw((size_t)n * 8);
   return pa_vec_part(out, a, pa_x_vec_real_op_d(-1, PA_VEC_CHECKS, (int)op, (const double *)(a.data + a.off), (const double *)0, s, (double *)out, (size_t)n), d);
 }
-static pa_row1 pa_h_vec_real_monadic(pa_int op, pa_row1 a, pa_ref d) { return pa_h_vec_real_scalar(op, a, 0.0, d); }
-static pa_row1 pa_h_vec_int_rows(pa_int op, pa_row1 a, pa_row1 b, pa_ref d) {
+static pa_row1 pa_h_vec_real_monadic(pa_int op, pa_row1 a, pa_ref d, int64_t node) { return pa_h_vec_real_scalar(op, a, 0.0, d, node); }
+static pa_row1 pa_h_vec_int_rows(pa_int op, pa_row1 a, pa_row1 b, pa_ref d, int64_t node) {
   int64_t n = pa_elems(a.lw[0], a.up[0]); *(pa_int *)d.p = 0;
   if (n <= 0 || pa_elems(b.lw[0], b.up[0]) < n || a.st[0] != 8 || b.st[0] != 8 || !pa_vec_alone(n)) return pa_vec_none(8);
   char *out = (char *)pa_heap_raw((size_t)n * 8);
   return pa_vec_part(out, a, pa_x_vec_int_op_d(-1, PA_VEC_CHECKS, (int)op, (const int64_t *)(a.data + a.off), (const int64_t *)(b.data + b.off), 0, (int64_t *)out, (size_t)n), d);
 }
-static pa_row1 pa_h_vec_int_scalar(pa_int op, pa_row1 a, pa_int s, pa_ref d) {
+static pa_row1 pa_h_vec_int_scalar(pa_int op, pa_row1 a, pa_int s, pa_ref d, int64_t node) {
   int64_t n = pa_elems(a.lw[0], a.up[0]); *(pa_int *)d.p = 0;
   if (n <= 0 || a.st[0] != 8 || !pa_vec_alone(n)) return pa_vec_none(8);
   char *out = (char *)pa_heap_raw((size_t)n * 8);
   return pa_vec_part(out, a, pa_x_vec_int_op_d(-1, PA_VEC_CHECKS, (int)op, (const int64_t *)(a.data + a.off), (const int64_t *)0, s, (int64_t *)out, (size_t)n), d);
 }
-static pa_row1 pa_h_vec_int_monadic(pa_int op, pa_row1 a, pa_ref d) { return pa_h_vec_int_scalar(op, a, 0, d); }
+static pa_row1 pa_h_vec_int_monadic(pa_int op, pa_row1 a, pa_ref d, int64_t node) { return pa_h_vec_int_scalar(op, a, 0, d, node); }
 static pa_row1 pa_h_vec_widen(pa_row1 a) {
   int64_t n = pa_elems(a.lw[0], a.up[0]);
   if (n <= 0 || a.st[0] != 8 || !pa_vec_alone(n)) return pa_vec_none(8);
@@ -1117,7 +1117,7 @@ static pa_int pa_h_vec_count_char(pa_row1 s, pa_char c, pa_ref ok) {
    op ROWS's code, 21 a sum (a row of one element) */
 extern int64_t pa_x_vec_offer(int kind, int op, int checks, const char *a, const char *b, double s, int64_t si, int64_t n, char **out) __attribute__((weak));
 extern uint8_t pa_vec_on;
-static pa_row1 pa_vec_offered(int kind, int op, pa_row1 a, pa_row1 b, double s, int64_t si) {
+static pa_row1 pa_vec_offered(int kind, int op, pa_row1 a, pa_row1 b, double s, int64_t si, int64_t node) {
   int64_t n = pa_elems(a.lw[0], a.up[0]); char *out = 0;
   int two = (kind == 1 || kind == 2) && op >= 1 && op <= 4;
   if (!pa_vec_on || !pa_x_vec_offer || n <= 0 || a.st[0] != 8 || (two && (pa_elems(b.lw[0], b.up[0]) < n || b.st[0] != 8))) return pa_vec_empty(8);
@@ -1125,10 +1125,10 @@ static pa_row1 pa_vec_offered(int kind, int op, pa_row1 a, pa_row1 b, double s, 
   if (op == 21) { pa_row1 r; r.data = out; r.off = 0; r.lw[0] = 1; r.up[0] = 1; r.st[0] = 8; return r; }
   return pa_vec_made(out, a, 8);
 }
-static pa_row1 pa_h_vec_offer_real(pa_int op, pa_row1 a, pa_row1 b, pa_real s) { return pa_vec_offered(1, (int)op, a, b, s, 0); }
-static pa_row1 pa_h_vec_offer_int(pa_int op, pa_row1 a, pa_row1 b, pa_int s) { return pa_vec_offered(2, (int)op, a, b, 0.0, s); }
-static pa_row1 pa_h_vec_offer_widen(pa_row1 a) { return pa_vec_offered(3, 0, a, a, 0.0, 0); }
-static pa_row1 pa_h_vec_offer_entier(pa_int op, pa_row1 a) { return pa_vec_offered(4, (int)op, a, a, 0.0, 0); }
+static pa_row1 pa_h_vec_offer_real(pa_int op, pa_row1 a, pa_row1 b, pa_real s, int64_t node) { return pa_vec_offered(1, (int)op, a, b, s, 0, node); }
+static pa_row1 pa_h_vec_offer_int(pa_int op, pa_row1 a, pa_row1 b, pa_int s, int64_t node) { return pa_vec_offered(2, (int)op, a, b, 0.0, s, node); }
+static pa_row1 pa_h_vec_offer_widen(pa_row1 a, int64_t node) { return pa_vec_offered(3, 0, a, a, 0.0, 0, node); }
+static pa_row1 pa_h_vec_offer_entier(pa_int op, pa_row1 a, int64_t node) { return pa_vec_offered(4, (int)op, a, a, 0.0, 0, node); }
 extern void pa_x_par(int64_t n, void (*const *routines)(pa_frame *), pa_frame *link, int64_t node);   /* the clause: n constituents run as fibers, in index order at blocking points */
 extern void pa_x_jump(void *jb, void *frame, int label);   /* a jump to a label of the routine owning frame: terminates the constituents it leaves (RR 5.4.4), then longjmp */
 extern int pa_x_fiber_roots(int k, void **frame_top, char **ds_base, char **ds_top);   /* the kth suspended fiber's frame chain and data stack for the collector; 0 beyond */
