@@ -1,0 +1,15 @@
+COMMENT fail_formal_deflex - (X225a, D124; RR 4.6.1.b, 7.1.1.k, l) the refused side of formal_deflex.a68: the operands
+  of the two operators of each pair are one mode, for a formal declarer specifies the deflexed mode (PROC (STRING)
+  VOID is PROC ([] CHAR) VOID, FUT STRING is FUT [] CHAR, UNION (STRING, INT) is UNION ([] CHAR, INT)), so the second
+  is declared twice in one range for firmly related operands (E-ID-7).  Before X225 the first two pairs were two modes
+  each and taken; the third was refused already, X128 comparing the constituents of unions as values COMMENT
+BEGIN
+  OP CALLED = (PROC (STRING) VOID p) INT: 1;
+  OP CALLED = (PROC ([] CHAR) VOID p) INT: 2;
+  OP READY = (FUT STRING f) INT: 1;
+  OP READY = (FUT [] CHAR f) INT: 2;
+  MODE Text = STRING;
+  OP KIND = (UNION (Text, INT) u) INT: 1;
+  OP KIND = (UNION ([] CHAR, INT) u) INT: 2;
+  SKIP
+END

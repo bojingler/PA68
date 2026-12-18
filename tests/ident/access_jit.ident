@@ -1,1 +1,1 @@
-6:14 jitargs -> prelude value PROC (FLEX [] CHAR) INT
+6:14 jitargs -> prelude value PROC ([] CHAR) INT

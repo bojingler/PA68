@@ -62,7 +62,8 @@ BEGIN INT n := 0; PAR (n := 1); SKIP END
   would make; `FROM` and `BY` are 1 unless given, a step of zero fails.
 - `FUT M f = ASYNC (clause)` starts the clause as a task and yields its future; `AWAIT f` waits for the value and
   yields it, as often as it is asked. `ASYNC` needs a position that gives its mode, a declaration of the future:
-  `AWAIT ASYNC (...)` is refused.
+  `AWAIT ASYNC (...)` is refused. The declarer after `FUT` is formal, as a parameter's
+  is: `FUT STRING` is `FUT [] CHAR`.
 - All three stand in strong positions only, never voided (`E-EFF-7`): they make a value, or nothing.
 
 ```algol68 refused E-EFF-7
@@ -90,6 +91,21 @@ END
 ```
 ```output
 55 144 25 631
+```
+
+A formal declarer, also behind `FUT` and in a `PURE PROC`, names the row without `FLEX`: these are one mode each pair.
+
+```algol68 program
+BEGIN
+  PURE PROC (STRING) STRING twice = (STRING x) STRING: x + x;
+  PURE PROC ([] CHAR) [] CHAR again = twice;
+  FUT STRING text = ASYNC (twice ("ab"));
+  FUT [] CHAR same = text;
+  print ((again (AWAIT same), newline))
+END
+```
+```output
+abababab
 ```
 
 What a body (a unit of `DPAR`, the body of a `DPAR FOR`, the clause of an `ASYNC`) may do:

@@ -11,7 +11,7 @@ status 3
 -- interfaces that this compilation cannot use: another format, another compiler, another standard environment
 -- the abi: a hash of the format, the compiler's version and the runtime's header
 1
-main.a68:1:8: error E-MOD-20: the interface lamp.pa68i is not one this compiler writes (PA68 INTERFACE 1): compile the module again
+main.a68:1:8: error E-MOD-20: the interface lamp.pa68i is not one this compiler writes (PA68 INTERFACE 2): compile the module again
 status 3
 main.a68:1:8: error E-MOD-20: the interface lamp.pa68i was written by another compiler (0.0.0-other, this one is VERSION): compile the module again
 status 3

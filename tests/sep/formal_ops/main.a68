@@ -1,0 +1,6 @@
+ACCESS SPELLOPS
+BEGIN print ((whole (KIND ex, 0), newline));
+      BEGIN OP KIND = (PROC ([] CHAR) [] CHAR p) INT: 2;
+            print ((whole (KIND ex, 0), newline))
+      END
+END

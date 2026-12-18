@@ -1,0 +1,8 @@
+COMMENT (X225a, the review's F3) a module compiled for itself publicizes an operator on a routine mode spelled with
+  STRING; the program declares one on the spelling with [] CHAR in an inner range, which hides the module's there: the
+  two spellings are one mode COMMENT
+MODULE SPELLOPS =
+DEF PUB OP KIND = (PROC (STRING) STRING p) INT: 1;
+    PUB PROC (STRING) STRING ex = (STRING s) STRING: s + "!";
+    SKIP
+FED

@@ -1,0 +1,16 @@
+COMMENT fail_formal_spellings - (X225a, the review's F4; RR 4.6.1.b, s, 4.7.1.f, 7.1.1.k, l) what the base took and is
+  refused now that two spellings of one mode are one mode: a union of the two spellings of a routine mode or of a
+  future is of one mode (E-MODE-103); a union of one spelling and a name of the other is incestuous (E-MODE-138); two
+  operators of one range on a routine of one spelling and a name of a routine of the other, or on two unions that share
+  a routine of the two spellings, are firmly related (E-ID-7) COMMENT
+BEGIN
+  UNION (PROC (STRING) VOID, PROC ([] CHAR) VOID) routines = SKIP;
+  UNION (FUT [] CHAR, FUT STRING) futures = SKIP;
+  UNION (PROC (STRING) VOID, REF PROC ([] CHAR) VOID) named_routine = SKIP;
+  UNION (FUT STRING, REF FUT [] CHAR) named_future = SKIP;
+  OP CALLED = (PROC (STRING) VOID p) INT: 1;
+  OP CALLED = (REF PROC ([] CHAR) VOID p) INT: 2;
+  OP SHARED = (UNION (PROC (STRING) VOID, INT) u) INT: 1;
+  OP SHARED = (UNION (PROC ([] CHAR) VOID, REAL) u) INT: 2;
+  SKIP
+END

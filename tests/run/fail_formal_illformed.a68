@@ -1,0 +1,12 @@
+COMMENT fail_formal_illformed - (X225a) modes that hold themselves with no REF or PROC between are not well formed (RR
+  7.4, E-MODE-2), and the walk that deflexes the kids of routine modes, futures and unions before the equivalence must
+  come to an end on them: it stops where it meets a mode it is working out (formal_of in the mode pass) COMMENT
+BEGIN
+  MODE Loop = STRUCT (STRING s, Loop next);
+  MODE Rows = [1 : 2] Rows;
+  MODE Twist = STRUCT (FLEX [1 : 0] INT f, Twist t);
+  MODE Taker = PROC (Loop, Rows) Twist;
+  MODE Later = FUT Twist;
+  MODE Either = UNION (Loop, INT);
+  SKIP
+END

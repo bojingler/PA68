@@ -1,0 +1,57 @@
+COMMENT formal_deflex - (X225a, D124; RR 4.6.1.b, o to u, spread 037; Foundation 2.13.1, Amendment 4) a formal declarer
+  specifies a deflexed mode: the parameters and the yield of a routine mode, PURE or not, the mode after FUT, the
+  constituents of a union, and a formal declarer that stands by itself (an identity's, a parameter's).  So PROC
+  (STRING) STRING is PROC ([] CHAR) [] CHAR, PURE PROC likewise, FUT STRING is FUT [] CHAR, and a mode indication of a
+  flexible mode in such a place names the deflexed mode; the bounds of a mode named after FUT are not elaborated on
+  that account, also where FUT stands in a variable declaration or a generator.  Every pair of modes here but the
+  last was two modes before X225 (E-MODE-110); the refused side is fail_formal_deflex.a68 COMMENT
+BEGIN
+  INT count := 0;
+  MODE Triple = [1 : (count +:= 1; 3)] INT, Fl = FLEX [1 : 0] INT;
+  MODE Bag = STRUCT (FLEX [1 : 0] INT items, INT n);
+  MODE Chain = STRUCT (STRING s, FUT Chain rest);
+  PROC (STRING) STRING twice = (STRING x) STRING: x + x;
+  PROC ([] CHAR) [] CHAR same = twice;
+  PROC (STRING) STRING held := same;
+  REF PROC ([] CHAR) [] CHAR name = held;
+  print ((same ("ab"), " ", name ("c"), newline));
+  PURE PROC (STRING) STRING pure_twice = (STRING x) STRING: x + x;
+  PURE PROC ([] CHAR) [] CHAR pure_same = pure_twice;
+  PROC ([] CHAR) [] CHAR relaxed = pure_twice;
+  print ((pure_same ("d"), " ", relaxed ("e"), newline));
+  FUT STRING text = ASYNC ("abc");
+  FUT [] CHAR chars = text;
+  PROC length = (FUT [] CHAR f) INT: UPB AWAIT f;
+  OP LENGTH = (FUT STRING f) INT: UPB AWAIT f;
+  print ((AWAIT chars, " ", whole (length (text), 0), " ", whole (LENGTH chars, 0), newline));
+  FUT [] INT numbers = ASYNC ((1, 2, 3, 4));
+  FUT Triple ascribed = numbers;
+  FUT Triple declared;
+  REF FUT Triple generated = HEAP FUT Triple;
+  declared := ascribed; generated := numbers;
+  print ((whole (count, 0), " ", whole (UPB AWAIT declared, 0), " ", whole (UPB AWAIT generated, 0), newline));
+  Triple applied;
+  print ((whole (count, 0), " ", whole (UPB applied, 0), newline));
+  PROC total = (Bag b) INT: n OF b + UPB items OF b;
+  PROC (STRUCT ([] INT items, INT n)) INT total_plain = total;
+  Bag bag; items OF bag := (5, 6, 7); n OF bag := 10;
+  print ((whole (total_plain (bag), 0), newline));
+  [] INT seven = (7, 8, 9);
+  UNION (Fl, [] INT, REAL) united := seven;
+  UNION ([] INT, REAL) two := united;
+  CASE two IN (Fl k): print (("flexible ", whole (UPB k, 0), newline)), (REAL y): print (("real", newline)) ESAC;
+  Chain last = ("end", SKIP);
+  FUT Chain later = ASYNC (last);
+  Chain first = ("start", later);
+  print ((s OF first, " ", s OF (AWAIT rest OF first), newline));
+  UNION (STRING, INT) us = "xy";
+  CASE us IN ([] CHAR c): print ((c, newline)), (INT i): print ((whole (i, 0), newline)) ESAC;
+  [] STRING lines = ("ab", "cde");
+  UNION ([] STRING, INT) of_strings = lines;
+  UNION ([] [] CHAR, INT) of_rows = of_strings;
+  CASE of_rows IN ([] [] CHAR q): print ((q[2], newline)), (INT i): print ((whole (i, 0), newline)) ESAC;
+  STRING shown = same ("fg");
+  REF STRING kept = LOC STRING := shown;
+  kept +:= "h";
+  print ((kept, " ", whole (UPB shown, 0), newline))
+END

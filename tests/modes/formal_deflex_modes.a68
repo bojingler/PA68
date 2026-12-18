@@ -1,0 +1,19 @@
+COMMENT formal_deflex_modes - (X225a, D124; RR 4.6.1.b, o to u; Foundation 2.13.1, Amendment 4) the modes that formal
+  declarers specify are deflexed: the two modes of each line but the last two are one class; behind REF nothing is
+  deflexed, and the names of the last lines are two classes COMMENT
+BEGIN
+  MODE P1 = PROC (STRING) STRING, P2 = PROC ([] CHAR) [] CHAR;
+  MODE Q1 = PURE PROC (STRING) STRING, Q2 = PURE PROC ([] CHAR) [] CHAR;
+  MODE F1 = FUT STRING, F2 = FUT [] CHAR;
+  MODE Triple = [1 : 3] INT, Fl = FLEX [1 : 0] INT;
+  MODE F3 = FUT Triple, F4 = FUT Fl;
+  MODE U1 = UNION (Fl, REAL), U2 = UNION ([] INT, REAL);
+  MODE Bag = STRUCT (FLEX [1 : 0] INT items, INT n), Plain = STRUCT ([1 : 0] INT items, INT n);
+  MODE B1 = PROC (Bag) INT, B2 = PROC (Plain) INT;
+  MODE Chain = STRUCT (STRING s, FUT Chain rest), Link = STRUCT ([1 : 0] CHAR s, FUT Link rest);
+  MODE G1 = FUT Chain, G2 = FUT Link;
+  MODE N1 = REF FUT STRING, N2 = REF FUT [] CHAR;
+  MODE R1 = PROC (REF STRING) VOID, R2 = PROC (REF [] CHAR) VOID;
+  MODE M1 = REF Bag, M2 = REF Plain;
+  SKIP
+END

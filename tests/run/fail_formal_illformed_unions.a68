@@ -1,0 +1,29 @@
+COMMENT fail_formal_illformed_unions - (X225a, the review's F1; RR 7.4) modes that hold themselves through a union with
+  no REF, PROC or FUT between are not well formed (E-MODE-2), also where a flexible part lies on the way that the
+  deflexing of a union's constituents would copy: well-formedness is decided on the modes as written.  A flexible row
+  of a union of itself, a structure with a STRING field and a union of itself or of a row of itself, a FLEX field, a
+  nested structure, a row of strings, two modes on one cycle written in one declaration, a union written first, the
+  mode applied in a parameter and in an identity; and beside them the same through REF, which is well formed.  Before
+  the repair these were taken (but for the two without a flexible part) and the native compiler ran away.  And cycles
+  with a routine or a future but no yang, through a flexible row (whose copy the deflexing would make the cycle, the
+  declared mode left outside it): the rule asks both halves of RR 7.4 on the modes as written; a routine with a
+  parameter is a yang, so the last of them is well formed COMMENT
+BEGIN
+  MODE Worse = STRUCT (STRING s, UNION (Worse, INT) w);
+  MODE Flexed = FLEX [1 : 0] UNION (Flexed, INT);
+  MODE Rowed = STRUCT (STRING s, UNION ([] Rowed, INT) u);
+  MODE Fielded = STRUCT (FLEX [1 : 0] INT a, UNION (Fielded, REAL) u);
+  MODE Couple = STRUCT (STRING s, Partner b), Partner = UNION (Couple, INT);
+  MODE First = UNION (STRUCT (STRING s, First u), INT);
+  MODE Nested = STRUCT (STRUCT (STRING t, INT k) inner, UNION (Nested, BOOL) u);
+  MODE Named = STRUCT ([1 : 2] STRING names, UNION (Named, CHAR) u);
+  MODE Plain = STRUCT (INT s, UNION (Plain, INT) w);
+  MODE Behind = STRUCT (STRING s, UNION (REF Behind, INT) w);
+  MODE Again = FLEX [1 : 0] PROC Again;
+  MODE Later = FLEX [1 : 0] FUT Later;
+  MODE Either = FLEX [1 : 0] PROC UNION (Either, INT);
+  MODE Fine = FLEX [1 : 0] PROC (INT) Fine;
+  PROC size = (Worse x) INT: UPB s OF x;
+  Worse used = ("a", 1);
+  SKIP
+END

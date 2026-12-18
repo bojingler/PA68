@@ -1,0 +1,2 @@
+fail_formal_reveal.a68:8:19: error E-MOD-3: operator SPELT is revealed by two modules of one revelation for operands that are firmly related
+fail_formal_reveal.a68:8:40: error E-MODE-114: operator SPELT is ambiguous for these operands

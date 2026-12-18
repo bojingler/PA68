@@ -122,10 +122,10 @@
 20:26 char b: CHAR
 20:31 id s: REF FLEX [] CHAR
 20:33 assign: REF FLEX [] CHAR -> void VOID
-20:36 id s: REF FLEX [] CHAR -> deref FLEX [] CHAR
-20:38 dyadic +: FLEX [] CHAR [prelude PROC (FLEX [] CHAR, CHAR) FLEX [] CHAR]
+20:36 id s: REF FLEX [] CHAR -> deref [] CHAR
+20:38 dyadic +: [] CHAR [prelude PROC ([] CHAR, CHAR) [] CHAR]
 20:40 char c: CHAR
-20:44 dyadic +: FLEX [] CHAR [prelude PROC (FLEX [] CHAR, CHAR) FLEX [] CHAR]
+20:44 dyadic +: [] CHAR [prelude PROC ([] CHAR, CHAR) [] CHAR]
 20:46 char d: CHAR
 21:21 NIL: REF INT -> hip REF INT
 21:35 SKIP: INT -> hip INT

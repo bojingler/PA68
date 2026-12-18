@@ -233,6 +233,13 @@ DEF
     END;
   # (rows are built locally: ga68 crashes on module-level row variables passed as parameters) #
   PUB PROC intern_ref = (ModeTable t, INT m) INT: BEGIN [1 : 1] INT c, s; c[1] := m; s[1] := 0; find_or_add (t, mk_ref, 0, 0, c, s) END;
+  COMMENT (X225) the mode after FUT and the parameters and the result of a routine mode, PURE or not, are specified by
+    formal declarers, which specify deflexed modes (RR 4.6.1.b; Foundation 2.13.1, Amendment 4), and so are the
+    constituents of a union (4.6.1.u): the kids of every routine, future and union mode are deflexed modes.
+    build_modes makes those it builds so (formal_of, and the node of a formal declarer that stands by itself gets the
+    deflexed mode), so the kids given to intern_fut and intern_proc are deflexed already (the modes of such nodes, the
+    kids of routine modes); intern_union deflexes the rows it is given, which names may refer to: PROC (STRING) STRING
+    is PROC ([] CHAR) [] CHAR, FUT STRING is FUT [] CHAR, UNION (STRING, INT) is UNION ([] CHAR, INT) COMMENT
   PUB PROC intern_fut = (ModeTable t, INT m) INT: BEGIN [1 : 1] INT c, s; c[1] := m; s[1] := 0; find_or_add (t, mk_fut, 0, 0, c, s) END;
   PUB PROC intern_row = (ModeTable t, INT m, INT dims, BOOL flex) INT:
     BEGIN INT cm = canonical (t, m); INT fl = (flex | 1 | 0); INT found := 0;
@@ -387,7 +394,7 @@ DEF
   PUB PROC intern_union = (ModeTable t, PROC (INT) STRING symbol, [] INT members) INT:
     BEGIN INT n = UPB members - LWB members + 1; [1 : n + 1] INT c; INT k := 0;
           FOR i FROM LWB members TO UPB members DO
-            INT m = canonical (t, members[i]); BOOL dup := FALSE;
+            INT m = deflex (t, members[i]); BOOL dup := FALSE;   # (X225: the constituents of a union are deflexed modes) #
             FOR q TO k DO IF c[q] = m THEN dup := TRUE FI OD;
             IF NOT dup THEN c[k +:= 1] := m FI
           OD;
@@ -509,7 +516,8 @@ DEF
     FI;
   COMMENT (X128) the deflexed mode (RR 4.7.1, spread 038): the mode of a value of the mode m.  A row, flexible or not,
     deflexes to the row of its deflexed element, a structure to the structure of its deflexed fields, all the way
-    down; REF, PROC, UNION, FUT and the plain modes stay what they are (4.7.1.a: NONSTOWED).  Dereferencing yields the
+    down; REF, PROC, UNION, FUT and the plain modes stay what they are (4.7.1.a: NONSTOWED; the kids of a PROC, a FUT
+    and a UNION are deflexed already, X225).  Dereferencing yields the
     deflexed referent (6.2.1.a), the source of an assignation is strong in the deflexed referent (5.2.1.1.c), a formal
     declarer specifies a deflexed mode (4.6.1.b): so `FLEX [] FLEX [] INT a := b` takes a `[] [] INT b`, and every
     "equal as values" of the compiler and the engines asks deflex (t, a) = deflex (t, b).  FORMAT, a hidden structure,
@@ -807,6 +815,88 @@ DEF
       INT k = kind OF nodes[q];
       IF k >= nk_d_int AND k <= nk_d_fut AND mode_of_node[q] = 0 THEN VOID (mode_of (q)) FI
     OD;
+    COMMENT (X225; Foundation 2.13.1, Amendment 4; RR 4.6.1.b, o to u) the parameters and the result of a routine mode,
+      PURE or not, the mode after FUT and the constituents of a union are specified by formal declarers, and a formal
+      declarer specifies a deflexed mode: a mode indication there that names a flexible mode (STRING, a declared FLEX
+      mode, a structure with such a field) is deflexed.  Before the equivalence (and before unions are flattened), the
+      kids of every routine, future and union mode made so far are given
+      their deflexed forms: a row that is not flexible over a deflexed element, a structure of deflexed fields (the
+      same selectors), made as new entries that the equivalence merges with those written out; a name, a routine, a
+      future and a union stay as they are, FORMAT stays itself (its rows are flexible on purpose, as in deflex).
+      Well-formedness (RR 7.4) is decided on the modes as they are written: a mode on a cycle with no yin or no yang
+      in it (ill_written) is left as it is written where it is a kid (every kid on such a cycle is such a mode itself,
+      so the cycle stays), and the deflexing moves no cycle away from a declared mode: E-MODE-2 below is what it was (the
+      review's F1: MODE Worse = STRUCT (STRING s, UNION (Worse, INT) w) lost it, the union's kid being replaced by a
+      copy, and the native compiler ran away on it).  So the walk over rows and structures meets no cycle: one of
+      them alone is no well-formed mode.  After MODE T = STRUCT (STRING s, FUT T rest) the future holds
+      D = STRUCT ([] CHAR s, FUT D rest).  What is made later is made of deflexed modes (the nodes of formal
+      declarers, below) or deflexed by intern_union COMMENT
+    BEGIN INT made = nm OF t;
+          [1 : made] BOOL ill_written; [1 : made] INT wmark, wgen; INT gen_w := 0;
+          FOR q TO made DO ill_written[q] := FALSE; wgen[q] := 0 OD;
+          PROC w_kids = (INT m) INT: (kind OF (modes OF t)[m] = mk_row | 1 | count OF (modes OF t)[m]);
+          PROC w_yin = (INT m) BOOL: BEGIN INT k = kind OF (modes OF t)[m]; k = mk_ref OR k = mk_proc OR k = mk_fut END;
+          PROC w_yang = (INT m) BOOL: BEGIN INT k = kind OF (modes OF t)[m]; k = mk_struct OR (k = mk_proc AND count OF (modes OF t)[m] > 1) END;
+          PROC w_cycle = (INT start, BOOL avoid_yin) BOOL:   # (the cycle_avoiding of the well-formedness below, over the kids as written) #
+            BEGIN gen_w +:= 1;
+                  PROC mark_of = (INT m) INT: (wgen[m] = gen_w | wmark[m] | 0);
+                  PROC set_mark = (INT m, INT v) VOID: BEGIN wmark[m] := v; wgen[m] := gen_w END;
+                  PROC visit = (INT m0) BOOL:
+                    BEGIN INT m = resolve (t, m0);
+                          IF m = start AND mark_of (m) = 1 THEN TRUE
+                          ELIF mark_of (m) /= 0 THEN FALSE
+                          ELIF (avoid_yin | w_yin (m) | w_yang (m)) AND m /= start THEN set_mark (m, 2); FALSE
+                          ELSE set_mark (m, 1); BOOL found := FALSE; INT f = first OF (modes OF t)[m];
+                               FOR c FROM f TO f + w_kids (m) - 1 WHILE NOT found DO found := visit ((kids OF t)[c]) OD;
+                               found
+                          FI
+                    END;
+                  IF (avoid_yin | w_yin (start) | w_yang (start)) THEN FALSE ELSE visit (start) FI
+            END;
+          FOR m TO made DO
+            INT k = kind OF (modes OF t)[m];
+            IF k /= mk_alias AND k /= mk_error AND count OF (modes OF t)[m] > 0 THEN ill_written[m] := w_cycle (m, TRUE) OR w_cycle (m, FALSE) FI
+          OD;
+          [1 : made] INT formal_memo; FOR q TO made DO formal_memo[q] := 0 OD;   # 0 not asked, else the deflexed mode #
+          PROC formal_of = (INT m0) INT:
+            IF m0 < 1 THEN m0
+            ELSE INT r = resolve (t, m0);
+                 IF r > made THEN r   # (a mode made here is deflexed) #
+                 ELIF ill_written[r] THEN r   # (as written: E-MODE-2 is said of it below) #
+                 ELIF formal_memo[r] > 0 THEN formal_memo[r]
+                 ELSE ModeEntry e = (modes OF t)[r]; INT k = kind OF e;
+                      INT d = IF k = mk_row THEN
+                                INT el0 = (kids OF t)[first OF e]; INT el = formal_of (el0);
+                                IF flags OF e = 0 AND el = resolve (t, el0) THEN r
+                                ELSE INT at = nk OF t + 1; add_kid (t, el, 0); new_mode (t, mk_row, 0, at, count OF e, 0)
+                                FI
+                              ELIF k = mk_struct AND r /= format_mode OF t THEN
+                                INT n = count OF e; [1 : (n > 0 | n | 1)] INT fs, ss; BOOL changed := FALSE;
+                                FOR i TO n DO
+                                  INT f0 = (kids OF t)[first OF e + i - 1]; ss[i] := (kid_syms OF t)[first OF e + i - 1];
+                                  INT f = formal_of (f0); fs[i] := f; IF f /= resolve (t, f0) THEN changed := TRUE FI
+                                OD;
+                                IF NOT changed THEN r
+                                ELSE INT at = nk OF t + 1; FOR i TO n DO add_kid (t, fs[i], ss[i]) OD;
+                                     new_mode (t, mk_struct, size OF e, at, n, flags OF e)
+                                FI
+                              ELSE r
+                              FI;
+                      formal_memo[r] := d;
+                      d
+                 FI
+            FI;
+          FOR m TO made DO
+            INT k = kind OF (modes OF t)[m];
+            IF k = mk_proc OR k = mk_fut OR k = mk_union THEN
+              INT f0 = first OF (modes OF t)[m], n = count OF (modes OF t)[m];
+              FOR c FROM f0 TO f0 + n - 1 DO
+                INT kid = (kids OF t)[c]; INT f = formal_of (kid);   # (the source first: formal_of may grow the rows) #
+                IF f /= resolve (t, kid) THEN (kids OF t)[c] := f FI
+              OD
+            FI
+          OD
+    END;
 
     REF FLEX [] ModeEntry modes = modes OF t; REF FLEX [] INT kids = kids OF t, kid_syms = kid_syms OF t;
     INT nm = nm OF t;
@@ -1063,6 +1153,26 @@ DEF
             error (at, "E-MODE-138", "a constituent of the union is a name or a parameterless routine of another one, or of a union of the others: a value could be united either way (RR 4.7.1.f)")
           FI
         FI
+      FI
+    OD;
+    COMMENT (X225; RR 4.6.1.b) a formal declarer specifies a deflexed mode, also where it stands by itself: the declarer
+      of an identity declaration, of a parameter, the yield of a routine text, a cast and a specification.  Its node is
+      given the deflexed mode (STRING x = ... declares an identifier of the mode [] CHAR), the mode a routine mode holds
+      for that parameter or yield already, so that a value and what it is ascribed to are of one mode.  (With the node
+      as written a STRING identity took a routine's yield of [] CHAR into a slot of another mode, which the optimiser
+      did not see through: a store and a load more behind every such call) COMMENT
+    PROC formal_node = (INT q) INT:   # the declarer of q where q has a formal one of its own, else 0 #
+      BEGIN INT k = kind OF nodes[q]; INT c = first OF nodes[q];
+            IF k = nk_identity_decl THEN (c = 0 | 0 | next OF nodes[c])
+            ELIF k = nk_cast OR k = nk_param OR k = nk_conf_alt THEN c
+            ELIF k = nk_routine_text THEN INT r := c; FOR i TO aux OF nodes[q] DO IF r /= 0 THEN r := next OF nodes[r] FI OD; r
+            ELSE 0
+            FI
+      END;
+    FOR q TO nn DO
+      INT d = formal_node (q);
+      IF (d > 0 | mode_of_node[d] > 0 | FALSE) THEN
+        IF well_formed[mode_of_node[d]] THEN INT m = deflex (t, mode_of_node[d]); mode_of_node[d] := m FI   # (an ill-formed mode stays: E-MODE-2 has been said, and its deflexed mode is no fixed point) #
       FI
     OD;
     # (X173d) behind the mode pass no entry changes its canonical mode or its children: the chains of the interning are

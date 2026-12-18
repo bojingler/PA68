@@ -1,0 +1,9 @@
+COMMENT fail_formal_reveal - (X225a, the review's F4; Companion M 4.2) two modules of one access clause publicize an
+  operator each, on the two spellings of one routine mode: one mode, so the revelation reveals two operators that are
+  firmly related (E-MOD-3), which the base took COMMENT
+BEGIN
+  MODULE Strings = DEF PUB OP SPELT = (PROC (STRING) VOID p) INT: 1; SKIP FED;
+  MODULE Rows = DEF PUB OP SPELT = (PROC ([] CHAR) VOID p) INT: 2; SKIP FED;
+  PROC (STRING) VOID said = (STRING s) VOID: SKIP;
+  ACCESS Strings, Rows (print ((whole (SPELT said, 0), newline)))
+END

@@ -1,0 +1,9 @@
+COMMENT rows_flex - (X225a; RR 4.6.1.b, u) the operand of UPB as a balance of rows of different modes is united (the
+  coercer's rows_balance), and a member of the union is the row a name refers to, which may be flexible: the union
+  holds it deflexed, as every union's constituent is (STRING: [] CHAR) COMMENT
+BEGIN
+  STRING s := "ab";
+  [] [] CHAR r = ("x", "yz", "w");
+  BOOL b = TRUE;
+  print ((whole (UPB (b | s | r), 0), newline))
+END

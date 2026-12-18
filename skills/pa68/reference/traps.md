@@ -169,6 +169,32 @@ BEGIN MODE Bag = STRUCT ([] INT items, INT n); SKIP END
 BEGIN [1 : 3] INT x = (1, 2, 3); SKIP END
 ```
 
+A formal declarer specifies the row without `FLEX`: a mode indication of a flexible mode there names the deflexed
+mode, so `PROC (STRING) INT` is `PROC ([] CHAR) INT`, `UNION (STRING, INT)` is `UNION ([] CHAR, INT)` and
+`STRING s = "ab"` declares `s` of the mode `[] CHAR`.
+
+## Two spellings of one mode
+
+`STRING` in a formal declarer is `[] CHAR`, so `PROC (STRING) VOID` and `PROC ([] CHAR) VOID` are one mode, and so
+are `FUT STRING` and `FUT [] CHAR` (other implementations keep them apart). A conformity clause whose specifiers name
+both takes the first; an operator declared on one hides one outside on the other; a union of both is of one mode
+(`E-MODE-103`), and two operators of one range on them are `E-ID-7`. Write each mode once, in one spelling.
+
+```algol68 program
+BEGIN
+  PROC ([] CHAR) VOID show = ([] CHAR s) VOID: print ((s, newline));
+  UNION (PROC (STRING) VOID, INT) u := show;
+  CASE u IN (PROC (STRING) VOID p): p ("one mode") OUT print (("other", newline)) ESAC
+END
+```
+```output
+one mode
+```
+
+```algol68 refused E-MODE-103
+BEGIN UNION (PROC (STRING) VOID, PROC ([] CHAR) VOID) u = SKIP; SKIP END
+```
+
 ## A routine declared without its declarer
 
 `PROC f = ...` and `PROC f := ...` declare a routine, and their source is a routine text (RR 4.4.1); so does an

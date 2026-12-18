@@ -1,0 +1,3 @@
+fail_formal_deflex.a68:8:6: error E-ID-7: operator CALLED is declared twice in the same range for operands that are firmly related: a formula could mean either
+fail_formal_deflex.a68:10:6: error E-ID-7: operator READY is declared twice in the same range for operands that are firmly related: a formula could mean either
+fail_formal_deflex.a68:13:6: error E-ID-7: operator KIND is declared twice in the same range for operands that are firmly related: a formula could mean either

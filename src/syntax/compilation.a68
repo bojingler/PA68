@@ -791,7 +791,10 @@ DEF
   PUB FLEX [1 : 0] BOOL kept_module_library;
   PUB FLEX [1 : 0] STRING linked_files, linked_modules;
   PUB STRING interface_engine := "", interface_abi := "";
-  PUB STRING interface_format = "PA68 INTERFACE 1";
+  # (X225, the review's F2) 2: the constituents of a union are deflexed modes, and the order of a union's tags with them
+    (UNION (STRING, [] BITS) has [] CHAR first, where STRING's FLEX put [] BITS first): an object or an interface of
+    format 1 is refused (E-MOD-20), and the ABI digest, which holds the format, moves with it #
+  PUB STRING interface_format = "PA68 INTERFACE 2";
   # (M3) what the writer decides for the emitter of a packet compiled for linking: the place of every slot of the packet's
     module routine (0: not carried), and the interface's digest #
   PUB FLEX [1 : 0] INT link_places; PUB STRING link_digest := "";

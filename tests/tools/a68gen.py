@@ -620,6 +620,10 @@ class Gen:
             es = [self.body_int(0, None) for _ in range(3)]
             es[0] = "nm%s (nq%s (%s))" % (v, v, es[0])   # (X84) the first unit calls routines named outside
             self.emit("BEGIN %s[] INT %s = DPAR (%s, %s, %s); %s; %s; %s END;" % ((self.named_text(v, 2), v) + tuple(es) + tuple(self.show(INT, "%s[%d]" % (v, q)) for q in (1, 2, 3))))
+        elif k == 2 and self.counter % 2 == 1:   # (X225) formal declarers specify deflexed modes (RR 4.6.1.b; Foundation 2.13.1): each pair one mode; by the parity of the names, no draw
+            self.emit(("BEGIN PURE PROC (STRING) STRING %stw = (STRING %sx) STRING: %sx + \"!\"; FUT STRING %s = ASYNC (%stw (whole (%s, 0))); "
+                       "FUT [] CHAR %sw = %s; PURE PROC ([] CHAR) [] CHAR %sg = %stw; %s END;")
+                      % (v, v, v, v, v, self.body_int(0, None), v, v, v, v, self.show(STRING, "%sg (AWAIT %sw)" % (v, v))))
         elif k == 2:
             self.emit("BEGIN FUT INT %s = ASYNC (%s); %s END;" % (v, self.body_int(0, None), self.show(INT, "AWAIT %s" % v)))
         elif k == 3:   # a future leaves the block that creates it: it holds values only (Foundation 2.13.8; X34)

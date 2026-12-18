@@ -1,0 +1,6 @@
+fail_formal_spellings.a68:7:3: error E-MODE-103: the constituents of a union are one mode: a union is of two modes at least (RR 4.6.1.s)
+fail_formal_spellings.a68:8:3: error E-MODE-103: the constituents of a union are one mode: a union is of two modes at least (RR 4.6.1.s)
+fail_formal_spellings.a68:9:3: error E-MODE-138: a constituent of the union is a name or a parameterless routine of another one, or of a union of the others: a value could be united either way (RR 4.7.1.f)
+fail_formal_spellings.a68:10:3: error E-MODE-138: a constituent of the union is a name or a parameterless routine of another one, or of a union of the others: a value could be united either way (RR 4.7.1.f)
+fail_formal_spellings.a68:12:6: error E-ID-7: operator CALLED is declared twice in the same range for operands that are firmly related: a formula could mean either
+fail_formal_spellings.a68:14:6: error E-ID-7: operator SHARED is declared twice in the same range for operands that are firmly related: a formula could mean either

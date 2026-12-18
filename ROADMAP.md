@@ -97,8 +97,7 @@ what it still needs (the items are under their areas below):
   promise still needs:
   - accepted, to be refused: `E-SYN-54` in a module's prelude (Foundation §4.10); bounds or `FLEX` after `FUT`
     (§2.13.1); `FLEX` in a formal declarer;
-  - meanings that change when corrected: `AWAIT` of a future never assigned; a formal declarer in a routine mode or a
-    union kept as written; an event routine
+  - meanings that change when corrected: `AWAIT` of a future never assigned; an event routine
     or a kept format that jumps back into an ended clause of labels; the parts of a `SHORT SHORT COMPL` and a
     `SHORT SHORT SHORT COMPL`, which no engine rounds to FP8 and FP4;
   - engines that disagree: the place a real sum of `PARALLEL` that leaves the reals fails at, through C.
@@ -121,8 +120,6 @@ construct costs in `doc/`.
   (RR 4.6.1.b, g: `E-MODE-137`); `FUT STRING` is to be the mode `FUT [] CHAR`; X225.
 - [Beta 1] `AWAIT` of a future that was never assigned yields 0 (an empty row) on every engine, where a call of a
   routine never assigned is `F-undefined-value`: a slice of the runtime and the reference engine.
-- [Beta 1] A formal declarer inside a routine mode or a union is kept as written, where RR 4.6.1.b deflexes it: `PROC
-  (STRING) INT` and `PROC ([] CHAR) INT` are two modes (`spec/manifest.md` 12, the row on deflexing).
 - [Beta 2] A mode whose bound applies the mode again is a routine whatever branch is taken (`spec/manifest.md` 12):
   applied before its declaration it fails by D80 also where the branch is never taken; making such bounds at the
   beginning of their range would lift that (the conformance statement names it). Such a mode is refused in bodies and
@@ -146,6 +143,8 @@ construct costs in `doc/`.
   yielding one) is not `E-EFF-2`: only identifiers are judged. No way from it to transput was found (`E-EFF-4`, `E-CAP-1`).
 - [later] The front end's costs that grow faster than the text (a chain of structure modes, `E-ID-7`'s pairs of
   operators, a mode nested deep): `doc/bootstrap.md`, "Stage ladder".
+- [later] A conformity clause whose specifiers name two spellings of one mode (`PROC (STRING) VOID`, `PROC ([] CHAR)
+  VOID`) never chooses the second: a warning for a specifier no value can reach (X225's review, F3).
 
 ### Modules (`spec/modules.md` section 10 has the list)
 
@@ -198,6 +197,8 @@ construct costs in `doc/`.
 - [later] Maps and homes (`doc/native.md`, "Packed loops", "REAL homes"): other element modes, a subscript of the
   control plus a constant, wider stores; homes for integral values and for values another routine reaches; the native
   text's comments made of strings, the emitter's `line` (`doc/native.md`, X79).
+- [later] A program with a mode of 2^30 leaves (thirty structures, each of two of the one before) runs beyond two
+  minutes on the compiled engines where the reference interpreter runs it (older than X225, which found it).
 
 ### Runtime and collector
 

@@ -7,6 +7,17 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-18
 
+- **X225a**: a formal declarer specifies a deflexed mode (RR 4.6.1.b; Foundation 1.3.1 Amendment 4, §2.13.1; D124)
+  in the mode table itself: the parameters and the yield of a routine mode, `PURE` or not, the mode after `FUT`, the
+  constituents of a union, and a formal declarer by itself. `PROC (STRING) STRING` is `PROC ([] CHAR) [] CHAR` (a
+  routine of the one was no value of the other, `E-MODE-110`), `FUT STRING` is `FUT [] CHAR`, `UNION ([] STRING,
+  INT)` is `UNION ([] [] CHAR, INT)`, `STRING s = ...` declares `s` of the mode `[] CHAR`. `FUT V` elaborates no
+  bound of `V`. What a program that names both spellings means changes with it (GNU Algol 68 and Algol 68 Genie keep
+  them apart): a conformity clause whose specifiers name both takes the first that fits, and an operator of an inner
+  range on one spelling hides one outside on the other, also a module's; refused now are a union of the two
+  spellings (`E-MODE-103`), a union of one and a name of the other (`E-MODE-138`), two operators of one range on
+  operands the two spellings relate (`E-ID-7`), two modules of one revelation that publicize such operators
+  (`E-MOD-3`). The interface format is 2: an object of an earlier build is `E-MOD-20` (the order of union tags).
 - **X224b**: `spec/foundation_specification.md` is Foundation 1.3.1 with its Amendments 1 to 4 (annex A-46 to
   A-53): failures of several constituents, events not mended, durable and foreign callbacks, labels and
   completers in a module (§4.10, `E-SYN-54`), the declarers after `FUT` and of `PURE PROC` formal (§2.13.1,

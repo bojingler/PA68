@@ -1,0 +1,42 @@
+COMMENT formal_spellings - (X225a, the review's F3; RR 4.6.1.b, 7.2.1.a) two spellings of one mode are one mode: where a
+  program names both, what it means is what the one mode means, and it changed with X225a (GNU Algol 68 and Algol 68
+  Genie keep the spellings apart).  A conformity clause whose specifiers name both takes the first that fits; an
+  operator of an inner range on one spelling hides the one outside on the other, monadic and dyadic, behind a name, in a
+  structure, a row, a future of a flexible structure, and a module's operator revealed by an access clause inside COMMENT
+BEGIN
+  PROC ([] CHAR) VOID rows = ([] CHAR s) VOID: print (("rows ", s, newline));
+  PROC (STRING) VOID strings = (STRING s) VOID: print (("strings ", s, newline));
+  UNION (PROC (STRING) VOID, PROC ([] CHAR) VOID, INT) both := rows;
+  CASE both IN
+    (PROC (STRING) VOID p): (print ("first "); p ("a")),
+    (PROC ([] CHAR) VOID p): (print ("second "); p ("b")),
+    (INT i): print (("int", newline))
+  ESAC;
+  UNION (PROC ([] CHAR) VOID, PROC (STRING) VOID, INT) again := strings;
+  CASE again IN (PROC ([] CHAR) VOID p): (print ("first "); p ("c")), (PROC (STRING) VOID p): (print ("second "); p ("d")) OUT SKIP ESAC;
+  FUT [] CHAR later = ASYNC ("e");
+  UNION (FUT STRING, FUT [] CHAR, INT) future := later;
+  CASE future IN (FUT STRING f): print (("first ", AWAIT f, newline)), (FUT [] CHAR f): print (("second ", AWAIT f, newline)) OUT SKIP ESAC;
+  PURE PROC ([] CHAR) [] CHAR doubled = ([] CHAR s) [] CHAR: s + s;
+  UNION (PURE PROC (STRING) STRING, PURE PROC ([] CHAR) [] CHAR, REAL) pure := doubled;
+  CASE pure IN (PURE PROC (STRING) STRING p): print (("first ", p ("f"), newline)), (PURE PROC ([] CHAR) [] CHAR p): print (("second ", p ("g"), newline)) OUT SKIP ESAC;
+  OP KIND = (PROC (STRING) VOID p) INT: 1;
+  OP KIND = (FUT STRING f) INT: 1;
+  OP KIND = ([] PROC (STRING) VOID r) INT: 1;
+  PRIO JOIN = 6;
+  OP JOIN = (PROC (STRING) STRING a, STRING b) STRING: "outer " + a (b);
+  PROC (STRING) STRING bang = (STRING s) STRING: s + "!";
+  PROC (STRING) VOID held := strings;
+  [] PROC (STRING) VOID pair = (strings, strings);
+  BEGIN
+    OP KIND = (PROC ([] CHAR) VOID p) INT: 2;
+    OP KIND = (FUT [] CHAR f) INT: 2;
+    OP KIND = ([] PROC ([] CHAR) VOID r) INT: 2;
+    OP JOIN = (PROC ([] CHAR) [] CHAR a, [] CHAR b) STRING: "inner " + a (b);
+    print ((whole (KIND strings, 0), whole (KIND later, 0), whole (KIND held, 0), whole (KIND pair, 0), " ", bang JOIN "hh", newline))
+  END;
+  MODULE Rowed = DEF PUB OP SHAPE = (PROC ([] CHAR) VOID p) INT: 2; SKIP FED;
+  OP SHAPE = (PROC (STRING) VOID p) INT: 1;
+  print ((whole (SHAPE strings, 0), newline));
+  ACCESS Rowed (print ((whole (SHAPE strings, 0), newline)))
+END

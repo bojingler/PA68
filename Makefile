@@ -663,10 +663,14 @@ check-gc: runtime
 # pa68_no_mood, which fails, and the optimiser does not copy it), and the frames of pa68_new_file, newline, newpage and
 # put's item change by a cell or two, which leaves stores of a turn behind one loop fewer in each text (119, 218 before;
 # 302, 189 with the optimiser, where pa68_no_mood is a routine more)
+# (X225a) a formal declarer's node has the deflexed mode: a STRING identity's slot is of the mode [] CHAR and shares
+# places with the [] CHAR values (X129), and five frames of the prelude are two or three cells shorter
+# (pa68_compl_text, pa68_newpage_of, pa68_not_mended_text, pa68_unwritten_text, put), which leaves stores of a turn
+# behind eleven loops fewer in the five texts (213 before), and with the optimiser behind five more (184 before)
 > python3 tests/tools/clears-check.py --compiler "$(S0)/pa68c --native --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" \
->   --routines 466 --bare 114 --loops 275 --left 213 --strings 2 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
+>   --routines 466 --bare 114 --loops 275 --left 202 --strings 2 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
 > python3 tests/tools/clears-check.py --compiler "$(S0)/pa68c --native --opt --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" \
->   --routines 307 --bare 34 --loops 240 --left 184 --strings 1 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
+>   --routines 307 --bare 34 --loops 240 --left 189 --strings 1 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
 > for o in "" "--opt"; do python3 tests/tools/waits-check.py --compiler "$(S0)/pa68c --native $$o --standard rt/prelude/standard.a68 --gnu" \
 >   --waits usleep,labs,frexp,read --plain pipe,write,close --min 9 tests/run/foreign_blocking.a68 || exit 1; done
 > for o in "" "--opt"; do python3 tests/tools/waits-check.py --compiler "$(S0)/pa68c --native $$o --standard rt/prelude/standard.a68 --gnu" \
