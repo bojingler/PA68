@@ -1,0 +1,8 @@
+COMMENT (X220d) the same behind OUSE, in its IN part: 36 COMMENT
+BEGIN
+  PRIO UPON = 1; OP UPON = (INT a, b) INT: a - b;
+  CASE 3 IN SKIP, SKIP
+  OUSE PRIO UPON = 9; OP UPON = (INT a, b) INT: a * 10 + b; 1
+  IN print ((whole (1 UPON 2 * 3, 0), new_line)), SKIP
+  ESAC
+END

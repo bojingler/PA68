@@ -1,0 +1,2 @@
+fail_enquiry_hider.a68:7:15: error E-MOD-19: a range around the access clause declares M (or a revelation around it reveals it) as a mode indication, an operator or a priority, and that hides the module M around it: bold words of different kinds hide each other (RR 7.2.1, Companion M 2, 4.2)
+fail_enquiry_hider.a68:7:35: error E-MODE-127: no declaration of operator UPON applies to INT and INT

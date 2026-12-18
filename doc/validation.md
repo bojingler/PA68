@@ -478,7 +478,12 @@ with static bounds and `FLEX` rows, structures, a union with conformity clauses,
 reference and routine parameters, routine variables, both forms of the choice clauses, loops, nested serial clauses,
 and the operators and standard functions with the Report's identification and coercions. Output goes through one
 declared procedure, `show`, and only in forms every oracle prints alike (`whole (i, 0)`, `fixed (x, 0, 6)`, characters,
-strings, `T`/`F`); the alternatives of a case clause are enclosed clauses, as the Report asks (RR 9.4.1.c).
+strings, `T`/`F`); the alternatives of a case clause are enclosed clauses, as the Report asks (RR 9.4.1.c). (X220d)
+Every ELIF and OUSE part declares in its enquiry a priority and an operator `UPON` and a mode `NUM` that the program's
+prologue declares otherwise, and applies them in the part behind, with a brief clause whose `|:` enquiry declares them
+again: what such an enquiry declares is seen by the parser in the parts behind it (RR 3.4.1.b, c, l).  The shape
+draws nothing (a seed's programs keep their other text); before X220d 6 of 10 programs of seed 7101 disagreed with
+Genie.
 
 Profiles: `report` (Genie and the PA/68 engines), `ga68` (output through `puts`, no reals: GNU Algol 68 has no Report
 transput and its `REAL` is binary32), `pa68` (adds `LONG INT`, `BITS` and the elementary functions: the PA/68 engines

@@ -1,0 +1,7 @@
+COMMENT (X220d) a module declared in an ELIF enquiry and nowhere else: its THEN part names it (main: syntax errors) COMMENT
+BEGIN
+  IF FALSE THEN SKIP
+  ELIF MODULE M = DEF PUB PRIO UPON = 9; PUB OP UPON = (INT a, b) INT: a * 10 + b FED; TRUE
+  THEN ACCESS M (print ((whole (1 UPON 2 * 3, 0), new_line)))
+  FI
+END

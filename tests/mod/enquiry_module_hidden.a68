@@ -1,0 +1,10 @@
+COMMENT (X220d) the module M that the THEN part names is the one declared in the ELIF enquiry; around it a mode M
+  declared in the enclosed clause of ACCESS X hides the module M that X reveals: 21 91 COMMENT
+BEGIN
+  MODULE X = DEF PUB MODULE M = DEF PUB PRIO UPON = 3; PUB OP UPON = (INT a, b) INT: a * 7 + b FED; SKIP FED;
+  ACCESS X (MODE M = INT;
+            IF FALSE THEN SKIP
+            ELIF MODULE M = DEF PUB PRIO UPON = 5; PUB OP UPON = (INT a, b) INT: a * 15 + b FED; TRUE
+            THEN ACCESS M (print ((whole (1 UPON 2 * 3, 0), " ", whole (2 * 3 UPON 1, 0), new_line)))
+            FI)
+END

@@ -1,0 +1,7 @@
+COMMENT (X220d) a mode declared in the enquiry of an OUSE part applies in its IN part: 7 (main: E-ID-1) COMMENT
+BEGIN
+  CASE 3 IN SKIP, SKIP
+  OUSE MODE Num = INT; 1
+  IN (Num n = 7; print ((whole (n, 0), new_line))), SKIP
+  ESAC
+END

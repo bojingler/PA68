@@ -93,7 +93,7 @@ DEF
     COMMENT A stack of open brackets: token index and the range they opened.  Part keywords
       (THEN, ELSE, ELIF, IN, OUSE, OUT, |, |:, DO inside a loop) start a new range that
       replaces the current part's range within the same bracket. COMMENT
-    [1 : 1024] INT stack_tok, stack_range, stack_inner; INT sp := 0;   # inner: the range the bracket itself opened #
+    [1 : 1024] INT stack_tok, stack_range, stack_inner; INT sp := 0;   # inner: the range the parts of the bracket open theirs under #
     INT top = new_range (0, 0);          # range 1: the top level #
     INT current := top;
 
@@ -149,7 +149,11 @@ DEF
       ELIF is_part (kind) AND sp > 0 THEN
         # a new part of the enclosing bracket: a range inside the bracket's own range, so that
           declarations of the enquiry clause remain visible in the parts (RR 3.4.1) #
-        current := new_range (k, stack_inner[sp]); range_of[k] := current
+        current := new_range (k, stack_inner[sp]); range_of[k] := current;
+        COMMENT (X220d) ELIF, OUSE and |: begin a choice clause of their own in the part behind (RR 3.4.1.b, c, l): the range
+          of their enquiry holds the parts behind it, as the parser nests them, so the parts behind open their ranges
+          under it (a further ELIF too) COMMENT
+        IF kind = tk_elif OR kind = tk_ouse OR kind = tk_bar_colon THEN stack_inner[sp] := current FI
       FI
     OD;
     IF sp > 0 THEN

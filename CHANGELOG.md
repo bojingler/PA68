@@ -7,6 +7,13 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-18
 
+- **X220d**: what the enquiry of an `ELIF`, `OUSE` or `|:` part declares is seen by the parser in the parts behind it
+  (RR 3.4.1.b, c, l: such a part is a choice clause of its own, whose enquiry holds its parts). The skeleton made their
+  ranges siblings, so a priority, an operator, a mode or a module declared there was not seen in the `THEN`, `ELSE`,
+  `IN` or `OUT` part behind: plain Report programs printed wrong values (`ELIF PRIO UPON = 9; ...; TRUE THEN 1 UPON 2 *
+  3` gave 16 for 36) or were refused (`E-ID-1` for a mode), on every engine, and an access clause there took a module of
+  the range around. The program generator writes the shape in every `ELIF` and `OUSE` part (review of X220, old).
+
 - **X220c**: which module a call names, by the tokens as by the nodes (the parser reads the operators, priorities and
   modes a revelation brings before the identification). A revelation whose clause begins with `PAR` or `DPAR`
   revealed into the range around the access clause, where that range's own priority of an operator came first:

@@ -1,0 +1,9 @@
+COMMENT (X220d) a module declared in an ELIF enquiry publicizes a mode and a value of it; a module of that name
+  around publicizes another mode of that indication: the THEN part's mode and value agree, 1 (main: E-MODE-110) COMMENT
+BEGIN
+  MODULE M = DEF PUB MODE Num = STRUCT (INT b, a); PUB Num v = (3, 4) FED;
+  IF FALSE THEN SKIP
+  ELIF MODULE M = DEF PUB MODE Num = STRUCT (INT a, b); PUB Num v = (1, 2) FED; TRUE
+  THEN ACCESS M (Num w = v; print ((whole (a OF w, 0), new_line)))
+  FI
+END

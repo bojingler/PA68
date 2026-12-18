@@ -1,0 +1,9 @@
+COMMENT (X220d) a priority and an operator declared in the enquiry of an ELIF part apply in its THEN part (RR 3.4.1.b,
+  c, l): 36 (main: 16, the outer priority) COMMENT
+BEGIN
+  PRIO UPON = 1; OP UPON = (INT a, b) INT: a - b;
+  IF FALSE THEN SKIP
+  ELIF PRIO UPON = 9; OP UPON = (INT a, b) INT: a * 10 + b; TRUE
+  THEN print ((whole (1 UPON 2 * 3, 0), new_line))
+  FI
+END

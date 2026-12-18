@@ -670,7 +670,7 @@ class Gen:
             # what an enquiry declares is seen by every part after it, a later enquiry included (RR 3.4.2.a)
             opened = self.enquiry(); self.emit("IF %s%s THEN" % (opened, self.bool_expr(1))); self.block(d, declarations=bool(opened))
             if self.chance(0.4):
-                again = self.enquiry(); self.emit("ELIF %s%s THEN" % (again, self.bool_expr(1))); self.block(d, declarations=bool(again))
+                again = self.enquiry(); self.emit("ELIF %s%s%s THEN" % (again, self.enquired(), self.bool_expr(1))); self.applied(); self.block(d, declarations=bool(again))
                 if again: self.scopes.pop()
             if self.chance(0.6): self.emit("ELSE"); self.block(d, declarations=bool(opened))
             if opened: self.scopes.pop()
@@ -847,13 +847,24 @@ class Gen:
                 return
         if k == 28 and depth < 3:   # a case chain with OUSE
             self.emit("CASE 1 + (%s MOD 3) IN" % self.int_expr(1)); self.emit("BEGIN"); self.block(d); self.emit("END,"); self.emit("BEGIN"); self.block(d); self.emit("END")
-            self.emit("OUSE 1 + (%s MOD 2) IN" % self.int_expr(1)); self.emit("BEGIN"); self.block(d); self.emit("END,"); self.emit("BEGIN"); self.block(d); self.emit("END")
+            self.emit("OUSE %s1 + (%s MOD 2) IN" % (self.enquired(), self.int_expr(1))); self.emit("BEGIN"); self.applied(); self.block(d); self.emit("END,"); self.emit("BEGIN"); self.block(d); self.emit("END")
             self.emit("OUT"); self.block(d); self.emit("ESAC;"); return
         if k == 29 and self.reals:
             self.emit("show (fixed (%s, %s, 3));" % (self.real_expr(1), self.pick(["12", "-12", "0"]))); return
         # the default: show something
         mode = self.pick([INT, BOOL, STRING])
         self.emit(self.show(mode, self.expr(mode, 1)) + ";")
+
+    def enquired(self):
+        """(X220d) what the enquiry of an ELIF or OUSE part declares for the part behind it (RR 3.4.1.b, c, l): UPON at
+        another priority with another meaning, NUM as another mode; `applied` applies them.  No draw"""
+        return "PRIO UPON = 9; OP UPON = (INT a, b) INT: wrap (a * 10 + b); MODE NUM = INT; "
+
+    def applied(self):
+        """(X220d) the declarations of `enquired` applied in the part behind, and again behind the |: of a brief clause"""
+        self.emit("show (whole (1 UPON 2 * 3 + NUM (4), 0));")
+        self.emit("show (whole ((NUM (1) = 2 | 0 |: PRIO UPON = 5; OP UPON = (INT a, b) INT: wrap (a * 3 - b); MODE NUM = REF INT; TRUE "
+                  "| NUM k = LOC INT := 2; 1 UPON 2 * k | 0), 0));")
 
     def enquiry(self):
         """now and then the declaration of a variable or a row that begins an enquiry; its scope is opened here and
@@ -887,6 +898,8 @@ class Gen:
         self.emit("MODE PAIR = STRUCT (INT x, y), NAMED = STRUCT (STRING name, INT value), CHOICE = UNION (INT, BOOL, STRING%s);" % (", VOID" if self.has_void() else ""))
         self.emit("MODE NODE = STRUCT (INT v, REF NODE next);")
         self.emit("PRIO PLUSP = 6, MAXP = 7;")
+        # (X220d) UPON and NUM are declared again in the enquiries of ELIF, OUSE and |: parts (`enquired`), with another priority
+        self.emit("PRIO UPON = 1; OP UPON = (INT a, b) INT: wrap (a - b); MODE NUM = BOOL;")
         self.emit("MODE CRATE = STRUCT (PAIR p, INT tag);")
         self.emit("[] CRATE crates = (((3, 4), 5), ((60, 70), 8), ((900, 1000), 11));")
         self.emit("OP PLUSP = (PAIR a, b) PAIR: (wrap (x OF a + x OF b), wrap (y OF a + y OF b));")

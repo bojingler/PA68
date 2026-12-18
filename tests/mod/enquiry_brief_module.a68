@@ -1,0 +1,7 @@
+COMMENT (X220d) a module declared behind the |: of a brief clause is the one the part behind names: 36 COMMENT
+BEGIN
+  MODULE M = DEF PUB PRIO UPON = 1; PUB OP UPON = (INT a, b) INT: a - b FED;
+  (FALSE | SKIP
+   |: MODULE M = DEF PUB PRIO UPON = 9; PUB OP UPON = (INT a, b) INT: a * 10 + b FED; TRUE
+   | ACCESS M (print ((whole (1 UPON 2 * 3, 0), new_line))))
+END

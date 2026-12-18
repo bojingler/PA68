@@ -1,0 +1,9 @@
+COMMENT (X220d) a module declared in the enquiry of an ELIF part is the one its THEN part names (Companion M 4.2,
+  RR 3.4): 36 (main: 16, the operator of the inner module with the outer module's priority) COMMENT
+BEGIN
+  MODULE M = DEF PUB PRIO UPON = 1; PUB OP UPON = (INT a, b) INT: a - b FED;
+  IF FALSE THEN SKIP
+  ELIF MODULE M = DEF PUB PRIO UPON = 9; PUB OP UPON = (INT a, b) INT: a * 10 + b FED; TRUE
+  THEN ACCESS M (print ((whole (1 UPON 2 * 3, 0), new_line)))
+  FI
+END

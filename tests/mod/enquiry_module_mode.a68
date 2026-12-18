@@ -1,0 +1,8 @@
+COMMENT (X220d) a mode publicized by a module declared in an ELIF enquiry: the THEN part names that module: 7 COMMENT
+BEGIN
+  MODULE M = DEF PUB MODE Num = REAL FED;
+  IF FALSE THEN SKIP
+  ELIF MODULE M = DEF PUB MODE Num = INT FED; TRUE
+  THEN ACCESS M (Num n = 7; print ((whole (n, 0), new_line)))
+  FI
+END

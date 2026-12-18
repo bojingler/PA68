@@ -1,0 +1,9 @@
+COMMENT (X220d) a mode declared in the enquiry of an ELIF part hides the module M around it in its THEN part: E-MOD-19
+  (main named the outer module) COMMENT
+BEGIN
+  MODULE M = DEF PUB PRIO UPON = 9; PUB OP UPON = (INT a, b) INT: a * 10 + b FED;
+  IF FALSE THEN SKIP
+  ELIF MODE M = INT; TRUE
+  THEN ACCESS M (print ((whole (1 UPON 2 * 3, 0), new_line)))
+  FI
+END

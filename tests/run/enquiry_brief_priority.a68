@@ -1,0 +1,5 @@
+COMMENT (X220d) the same behind the |: of a brief conditional clause: 36 COMMENT
+BEGIN
+  PRIO UPON = 1; OP UPON = (INT a, b) INT: a - b;
+  (FALSE | SKIP |: PRIO UPON = 9; OP UPON = (INT a, b) INT: a * 10 + b; TRUE | print ((whole (1 UPON 2 * 3, 0), new_line)))
+END

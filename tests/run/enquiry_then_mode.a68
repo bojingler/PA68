@@ -1,0 +1,6 @@
+COMMENT (X220d) a mode declared in the enquiry of IF applies in its THEN part (as on main: the control) COMMENT
+BEGIN
+  IF MODE Num = INT; TRUE
+  THEN Num n = 7; print ((whole (n, 0), new_line))
+  FI
+END
