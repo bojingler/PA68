@@ -9,7 +9,7 @@ DEF
   SKIP
 POSTLUDE
   print (("clausegf postlude", newline));
-  CHAR c;
-  get (cgf, (c, c, c));
+  (CHAR c;
+   get (cgf, (c, c, c)));
   print (("clausegf after", newline))
 FED

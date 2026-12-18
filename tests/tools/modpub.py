@@ -745,7 +745,8 @@ def mutants(g, p, seed):
       cycle.a68     a module whose head calls a module of its frame is called in that one's head (E-MOD-8);
       hidden.a68    an access clause of one revelation put in a closed clause that declares a mode indication of the word of
                     a module it calls, its enclosed clause given a formula of that module's operator (E-MOD-19, and a syntax
-                    error: the formula is no formula where the module is hidden, X136)"""
+                    error: the formula is no formula where the module is hidden, X136);
+      postlude.a68  (X220a) a declaration at the head of a module's postlude (E-MOD-6)"""
     import copy
     r = random.Random(seed * 31 + 7); out = []
     def own(m): return not m.path()[0].packet
@@ -799,6 +800,12 @@ def mutants(g, p, seed):
     if pairs:
         m, x = r.choice(pairs)
         out.append(("cycle.a68", Render(head_more={x.uid: [(r.random() < 0.5, m.name)]}).program(p), "E-MOD-8", f"the head of {m.name} calls {x.name} of its frame, whose head is given a call of it"))
+    # (X220a) a declaration at the head of the postlude of a module of the program's own text (E-MOD-6: a postlude is units
+    #  alone, Lindsey and Boom 4.9.1.f); drawn behind the others, so that they are as they were
+    ptext = Render().program(p); at = [i for i in range(len(ptext)) if ptext.startswith(" POSTLUDE ", i)]
+    if at:
+        i = r.choice(at) + len(" POSTLUDE ")
+        out.append(("postlude.a68", ptext[:i] + "INT zpost1 = 1; " + ptext[i:], "E-MOD-6", "a declaration stands at the head of the postlude of a module"))
     return out
 
 def sites(p):

@@ -97,7 +97,7 @@ what it still needs (the items are under their areas below):
   promise still needs:
   - accepted, to be refused: `PAR (a; b)`; a generator before an identity declaration; a formal declarer in a mode
     declaration; two operators of one range on firmly related unions; a voided `FILE` value in a body; a malformed
-    UTF-8 sequence in a comment; `E-MOD-6` and `E-MOD-11`;
+    UTF-8 sequence in a comment; `E-MOD-6` in a module's prelude;
   - meanings that change when corrected: `AWAIT` of a future never assigned; a formal declarer in a routine mode or a
     union kept as written; D80's order at an access clause; `E-MOD-19` by the nodes and by the tokens; an event routine
     or a kept format that jumps back into an ended clause of labels; a complex division by zero without the real
@@ -156,8 +156,9 @@ construct costs in `doc/`.
 
 ### Modules (`spec/modules.md` section 10 has the list)
 
-- [Beta 1] `E-MOD-6` (a label or a completer in a module's prelude, a declaration in its postlude) and `E-MOD-11` (a
-  particular program given with `--prelude`) are never issued: such texts are taken.
+- [Beta 1] `E-MOD-6` for a label or a completer directly in a module's prelude (Lindsey and Boom 4.9.1.e) is not
+  issued: such a prelude is taken, and X138, X184 and X202 gave its jumps a meaning (spec/modules.md 3.2); to be
+  decided before Beta 1 (refused, it may be taken again later; taken, it stays).
 - [Beta 1] D80 at an access clause: every call is tested before anything is invoked, where LB 3.6.2.b takes a later
   call's indication only behind the earlier calls' invocations.
 - [Beta 1] A mode declared in the enclosed clause of an access clause hides a module of that word for the nodes

@@ -1,5 +1,5 @@
-COMMENT (X201) a packet compiled apart with a DPAR FOR in a postlude that declares, and in a module declared in its
-  prelude (a range: on the stack) COMMENT
+COMMENT (X201) a packet compiled apart with a DPAR FOR in a clause of its postlude that declares (X220a: a postlude
+  declares nothing itself), and in a module declared in its prelude (a range: on the stack) COMMENT
 MODULE Tail =
 DEF
   INT k = 2;
@@ -7,7 +7,7 @@ DEF
   PUB [] INT ranged = ACCESS Inner (inner);
   SKIP
 POSTLUDE
-  [] INT post = DPAR FOR i TO 3 DO i + k OD;
-  INT last = post[3] * 10;
-  print (("tail ends: ", whole (post[1], 0), " ", whole (last, 0), newline))
+  ([] INT post = DPAR FOR i TO 3 DO i + k OD;
+   INT last = post[3] * 10;
+   print (("tail ends: ", whole (post[1], 0), " ", whole (last, 0), newline)))
 FED

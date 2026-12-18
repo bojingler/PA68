@@ -1,0 +1,7 @@
+COMMENT (X220a) A program has one particular program (Lindsey and Boom 10.6.2.a; Companion M 6.3): the flags give a
+  second one with --prelude (tests/mod/second_program.a68), which was linked and never elaborated, and is E-MOD-11
+  now.  The module given beside it with --prelude (tests/mod/visclash.a68) is taken COMMENT
+ACCESS VISCLASH
+BEGIN
+  print ((whole (inner_value, 0), new_line))
+END

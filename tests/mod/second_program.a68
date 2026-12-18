@@ -1,0 +1,4 @@
+COMMENT (X220a) a particular program that tests/mod/fail_given_program.a68 is given with --prelude: E-MOD-11 COMMENT
+BEGIN
+  print (("never elaborated", newline))
+END

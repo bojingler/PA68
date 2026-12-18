@@ -23,7 +23,8 @@ END
 - `MODULE M = DEF prelude POSTLUDE postlude FED` (the postlude may be left out). What the prelude declares is seen
   outside only where it is marked `PUB`, and one `PUB` covers one declaration: `PUB INT a = 1, INT b = 2`
   publicizes `a` alone, `PUB INT a = 1, b = 2` both. `PUB` belongs to what a prelude declares directly (`E-MOD-7`
-  elsewhere).
+  elsewhere). A postlude is a series of units: a declaration or a label it needs goes into a clause of its own
+  (`POSTLUDE (INT k = 3; print (k))`), and units side by side are enclosed (`POSTLUDE (a, b)`); `E-MOD-6` otherwise.
 - `ACCESS A, B clause` invokes `A`, then `B`, and before each the modules its own text accesses that are not invoked
   yet; when the clause has yielded, the modules are revoked in the inverse order and their postludes elaborated.
   What a postlude prints comes before the value of the clause is used (below).

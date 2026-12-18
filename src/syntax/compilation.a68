@@ -1299,11 +1299,12 @@ DEF
     # the units: 1 of the standard environment, 2 an input of a session, 0 a module to access or the program; the module a unit declares, its DEF range, its first token #
     INT of_standard = 1, of_session = 2, of_dropped = 3;   # (X184: an input of a session kept as dropped: COMPILATION's dropped_given) #
     PROC given_dropped = (INT u) BOOL: (order[u] <= ng | (order[u] <= UPB dropped_given | dropped_given[order[u]] | FALSE) | FALSE);
-    [1 : n] INT unit_kind, unit_module, module_tok, def_range, tok_base, pub_first;   # (pub_first: the token PUB before MODULE at the head of the text, 0: none) #
+    [1 : n] INT unit_kind, unit_module, module_tok, def_range, tok_base, pub_first,   # (pub_first: the token PUB before MODULE at the head of the text, 0: none) #
+                program_tok;   # (X220a) the first symbol of a particular program, 0: the unit is a module or holds no symbol #
     INT tokens_before := 0;
     FOR u TO n DO
       INT last = UPB tokens OF lexed[u]; BOOL have_def := FALSE, begun := FALSE;
-      unit_module[u] := module_tok[u] := def_range[u] := pub_first[u] := 0; tok_base[u] := tokens_before; tokens_before +:= last;
+      unit_module[u] := module_tok[u] := def_range[u] := pub_first[u] := program_tok[u] := 0; tok_base[u] := tokens_before; tokens_before +:= last;
       # (M2d) the module of the packet: MODULE is the first symbol of the text; a module declared in a range is none of the unit's #
       FOR k TO last - 1 WHILE NOT have_def DO
         INT kd = kind OF (tokens OF lexed[u])[k];
@@ -1313,7 +1314,8 @@ DEF
           IF kd = tk_module THEN
             IF kind OF (tokens OF lexed[u])[k + 1] = tk_bold_tag THEN unit_module[u] := sym OF (tokens OF lexed[u])[k + 1]; module_tok[u] := k + 1 FI
           ELSE have_def := TRUE;   # (a particular program: no module and no DEF range of the unit) #
-               IF kd = tk_pub THEN IF kind OF (tokens OF lexed[u])[k + 1] = tk_module THEN pub_first[u] := k FI FI
+               IF kd = tk_pub THEN IF kind OF (tokens OF lexed[u])[k + 1] = tk_module THEN pub_first[u] := k FI FI;
+               IF pub_first[u] = 0 THEN program_tok[u] := k FI
           FI
         ELIF kd = tk_def THEN have_def := TRUE; def_range[u] := (range_of OF skels[u])[k + 1]
         FI
@@ -1611,6 +1613,18 @@ DEF
         note_revelation_fault (u, pub_first[u], "E-MOD-7", "PUB before the module of a packet: nothing is publicized there (PUB belongs to what the prelude of a module declares)")
       FI
     OD;
+    COMMENT (X220a) a program has one particular program (Lindsey and Boom 10.6.2.a; Companion M 6.3): the unit the command
+      line names as its operand, which the link places last.  A unit before it that is a particular program was linked
+      and never elaborated: E-MOD-11.  A compilation whose last unit is a module (a module compiled for itself, the
+      runtime core) has none, and is taken: a regime of the implementation (Companion M 10) COMMENT
+    FOR u TO n - 1 DO
+      # (one given with --standard is told by E-MOD-17 below, alone) #
+      BOOL standard_given = (order[u] <= ng | given_standard[LWB given_standard + order[u] - 1] | FALSE);
+      IF program_tok[u] /= 0 AND NOT standard_given THEN   # (such a unit has no module, so it is none of the standard environment or a session) #
+        note_revelation_fault (u, program_tok[u], "E-MOD-11", "a particular program given beside the program: a program has one particular program (Lindsey and Boom 10.6.2.a, "
+                                                              + "Companion M 6.3), the unit the command line names as its operand, and a unit given with --prelude is a module declaration")
+      FI
+    OD;
     # (X134, D79) a unit of the standard environment is given as such, and a unit given as such is one: the module of
       the packet tells which it is, the switch it was given with which it may be.  A module found is never one (X74) #
     FOR u TO n DO
@@ -1854,7 +1868,7 @@ DEF
             FI
           FI
         OD
-      ELIF for_linking AND u < n AND unit_kind[u] /= of_standard THEN
+      ELIF for_linking AND u < n AND unit_kind[u] /= of_standard AND unit_module[u] /= 0 THEN   # (a unit with no module: E-MOD-11, E-MOD-7) #
         tell (token_base OF units[u] + 1, "E-MOD-9", "a packet compiled for linking accesses module " + module_of_unit (u) + ", and no interface of it is found on the search path (its source " + names[u] + " is): give the directory of its interface with -I, or compile it with -c")
       FI
     OD;

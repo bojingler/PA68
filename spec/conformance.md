@@ -192,8 +192,9 @@ and the whole check (`make check`) runs it on every change.
 | an access clause that invokes in a constituent of a parallel clause, or directly in a format text or in a bound | not built | `E-MOD-14` (an access clause around, or a routine that holds the clause, is the way out; in a format text or a bound a routine text, a loop or a label between is enough: `tests/mod/invoke_behind.a68`) |
 | a mode of a module elaborated at every invocation whose bound is elaborated as a routine (it declares, loops, generates locally, holds a routine text or applies its own mode again), applied in the text of another such module | not built | `E-MOD-14`; applied in the module's own text or in a clause that accesses the module it runs (`tests/mod/stack_bound_handed.a68`) |
 | a module declared in a range of an input of a session, or of a module compiled for itself | not built | `E-MOD-15` |
-| a label or a completer in a module's prelude, a declaration or a label in its postlude (`E-MOD-6`) | not built | taken without a word |
-| a program with no particular program or with more than one (`E-MOD-11`) | not built | a particular program given with `--prelude` beside the program is taken and not elaborated |
+| a declaration, a label or a completer in a module's postlude, or units separated by commas there (`E-MOD-6`, LB 4.9.1.f) | yes | `E-MOD-6` (`tests/mod/fail_postlude_series.a68`) |
+| a label or a completer in a module's prelude (`E-MOD-6`, LB 4.9.1.e) | not built | taken: a jump to such a label has the meaning spec/modules.md 3.2 gives it |
+| a program with more than one particular program (`E-MOD-11`) | yes | a particular program given with `--prelude` beside the program is `E-MOD-11`; a compilation whose last unit is a module has none, and is a module compiled for itself (spec/modules.md 10) |
 | selective import and renaming (M §4.3, §4.4) | not built | `ACCESS M [x]` is a syntax error; `E-MOD-4` is never issued |
 | profiles across modules (M §4.5) | not built | section 7, the first row |
 | trust, imposed interfaces, the module map (M §5.3, §5.4, §6.2) | not built | `E-MOD-10` never issued; interfaces and their digests are built (the row of separate compilation, section 10) |

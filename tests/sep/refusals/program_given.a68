@@ -1,0 +1,5 @@
+COMMENT (X220a) a particular program given beside a packet compiled for linking: E-MOD-11 alone (an E-MOD-9 that named
+  an empty module was said beside it) COMMENT
+BEGIN
+  print (("never elaborated", newline))
+END

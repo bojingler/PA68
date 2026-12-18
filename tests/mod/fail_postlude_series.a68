@@ -1,0 +1,14 @@
+COMMENT (X220a) A module postlude is a series of units (Lindsey and Boom 4.9.1.f; Companion M 3.3): a declaration, a
+  label or a completer in it is E-MOD-6 (a label behind EXIT is said with the completer, a later one by itself).  A
+  postlude that needs a declaration has it in a clause of its own (the module Fine, which is taken), and so has one
+  that needs a label (Hops).  Units separated by commas are no series either (RR 3.2.1.b): E-MOD-6 (Commas), and a
+  collateral clause enclosed is taken (Fine) COMMENT
+BEGIN
+  MODULE Fine = DEF PUB INT n = 2 POSTLUDE (INT twice = 2 * n; print ((whole (twice, 0), newline))); (print ("x"), print ("y")) FED;
+  MODULE Hops = DEF SKIP POSTLUDE (print ("a"); GOTO there; print ("b"); there: print ("c")) FED;
+  MODULE Declares = DEF SKIP POSTLUDE INT k = 3; print ((whole (k, 0), newline)) FED;
+  MODULE Labels = DEF SKIP POSTLUDE print ("a"); again: print ("b") FED;
+  MODULE Completes = DEF SKIP POSTLUDE print ("a") EXIT out: print ("b"); again: print ("c") FED;
+  MODULE Commas = DEF SKIP POSTLUDE print ("a"), print ("b") FED;
+  ACCESS Fine, Hops, Declares, Labels, Completes, Commas (print ((whole (n, 0), newline)))
+END

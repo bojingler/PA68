@@ -10,4 +10,5 @@ echo "-- carried (a jump of the prelude passes over a declaration that a publici
 echo "-- carriedop (a private operator a publicized routine applies, by the formula's identification)"; step "$NC" -c carriedop.a68 -o carriedop.o
 echo "-- carriedmode (a private declaration the bound of a private mode applies, which a publicized routine applies)"; step "$NC" -c carriedmode.a68 -o carriedmode.o
 echo "-- the stroppings of a particular program"; step "$NC" --point -c plain.a68 -o plain2.o; step "$NC" --supper -c plain.a68 -o plain3.o
+echo "-- a particular program given beside a packet compiled for linking"; step "$NC" -c --prelude program_given.a68 plain.a68 -o plain4.o
 echo "-- fine"; prog fine.a68; go

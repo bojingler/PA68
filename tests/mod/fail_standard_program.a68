@@ -1,0 +1,6 @@
+COMMENT (X220a) a particular program given with --standard (tests/mod/second_program.a68): E-MOD-17 alone, the unit
+  is told as a unit given with --standard that defines no module of the standard environment (it said E-MOD-11 beside
+  it, which is for a unit given with --prelude) COMMENT
+BEGIN
+  print (("not elaborated", newline))
+END

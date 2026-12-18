@@ -7,7 +7,17 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-18
 
-- **X222c**: the checks of a module compiled for itself are its compilation's wherever its code runs: they held only
+- **X220a**: a declaration, a label or a completer directly in a module's postlude is refused (`E-MOD-6`: a postlude
+  is a series of units, Lindsey and Boom 4.9.1.f), units separated by commas there too, and so is a particular program
+  given with `--prelude` beside the program (`E-MOD-11`; it was linked and never elaborated). All were taken without a
+  word. A particular program given with `--standard` is told by `E-MOD-17` alone, and one given beside a packet
+  compiled for linking no longer draws an `E-MOD-9` that names an empty module. What a postlude declares goes into a
+  clause of its own; a transcript's module, a packet of the separate compilation tests and `fail_pub_outside`'s golden
+  moved so, and two compile tests of GNU Algol 68 that declare in a postlude stand in the corpus allow-lists; both
+  generators of module programs write such a postlude among the texts that must be refused. A label or a completer in
+  a prelude, which LB 4.9.1.e refuses too, is still taken (the roadmap).
+
+- **X222c** `dee4929`: the checks of a module compiled for itself are its compilation's wherever its code runs: they held only
   in its own object's inline code; natively the runtime's helpers it calls (a `LONG INT` `+`) asked the program's, with
   `--opt` the routine the optimiser put in place took the program's on both compiled paths, and the reference
   interpreter and the sessions ran its source under the program's (and applied its `PR check` pragmats to the whole
@@ -22,7 +32,7 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   `tests/sep/checks_apart`, `tests/sep/kernels_apart`; a generator of 120 cases (ten operations, six ways of applying,
   both directions) on ten engines in the change's notes.
 
-- **X222b**: the modules found for an input of a session follow one rule. A module whose elaboration completed stays
+- **X222b** `9a77ac5`: the modules found for an input of a session follow one rule. A module whose elaboration completed stays
   as the session's whatever becomes of the input, also where the input is thrown away (its own module never began):
   the next inputs see it, it is not found or elaborated again, and the end revokes it. The module whose elaboration was
   cut stays where it stood as a dropped unit of its own (a jump back into its prelude is `F-scope`, its postlude is not
@@ -34,7 +44,7 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   end from revoking its modules. `tests/repl/thrown_store.in`, `thrown_group.in`, `thrown_jump.in`, `thrown_twice.in`,
   `thrown_library.in`, `kept_text.in`, `end_refused.in` on both session engines.
 
-- **X222a**: `posix_exit (n)` in a session ends the session with status n on both session engines, as it ends a
+- **X222a** `793592b`: `posix_exit (n)` in a session ends the session with status n on both session engines, as it ends a
   program (`spec/observability.md` O-3.4: the status it chooses is the process's); the interpreting session took it
   for the end of the input, kept the input as dropped, said nothing and went on. Nothing is revoked behind it, as
   behind a program's; so where a given prelude, a module found for an input or a postlude at the end calls it. The

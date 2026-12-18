@@ -1,4 +1,5 @@
 fail_pub_outside.a68:14:3: error E-MOD-7: PUB outside the prelude of a module: nothing is publicized here (PUB belongs to what the prelude of a module declares in its own range)
+fail_pub_outside.a68:11:5: error E-MOD-6: a declaration in the postlude of module HOLDER: a module postlude is units alone (Lindsey and Boom 4.9.1.f); what it declares goes into a clause of its own, or into the prelude
 fail_pub_outside.a68:8:11: error E-MOD-7: PUB outside the prelude of a module: nothing is publicized here (PUB belongs to what the prelude of a module declares in its own range)
 fail_pub_outside.a68:11:5: error E-MOD-7: PUB outside the prelude of a module: nothing is publicized here (PUB belongs to what the prelude of a module declares in its own range)
 fail_pub_outside.a68:15:23: error E-MOD-7: PUB outside the prelude of a module: nothing is publicized here (PUB belongs to what the prelude of a module declares in its own range)

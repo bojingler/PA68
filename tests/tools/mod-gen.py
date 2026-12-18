@@ -742,7 +742,8 @@ def ranges_mutants(g, p, seed):
                   applies an identifier which is not seen there: one an accessed module does not publicize (private), one
                   a module publicizes that an accessed module calls in its head without PUB (nopub), one of a module
                   declared inside an accessed module (inner), one of a module the clause does not access (other)
-                  (E-ID-2 for that identifier).
+                  (E-ID-2 for that identifier);
+      postlude.a68  (X220a) a declaration or a label at the head of a module's postlude (E-MOD-6).
     Each is drawn with its own stream, so the program and the other texts are as they were"""
     import copy
     r = random.Random(seed * 31 + 5); out = []
@@ -824,6 +825,13 @@ def ranges_mutants(g, p, seed):
         p2, d2 = again(); e2 = sites(p2)[0][i][0]
         e2[3][1]["ints"].append(("ident", "unseen1", ("raw", ("UPB " if st else "") + x)))
         out.append(("unseen.a68", Render(d2).program(p2), f"E-ID-2: identifier {x} is not declared", f"INT unseen1 = {x} stands in the enclosed clause of an access clause, which does not see it ({kind})"))
+    # (X220a) a declaration or a label at the head of the postlude of a module of the program's own text (E-MOD-6: a
+    #  postlude is units alone, Lindsey and Boom 4.9.1.f); drawn behind the others, so that they are as they were
+    ptext = Render(g.decl).program(p); at = [i for i in range(len(ptext)) if ptext.startswith("\nPOSTLUDE\n", i)]
+    if at:
+        i = r.choice(at) + len("\nPOSTLUDE\n"); kind = r.choice(["declaration", "label"])
+        out.append(("postlude.a68", ptext[:i] + ("INT zpost1 = 1;\n" if kind == "declaration" else "zpost1: ") + ptext[i:], "E-MOD-6",
+                    f"a {kind} stands at the head of the postlude of a module"))
     return out
 
 def write_packets(d):
