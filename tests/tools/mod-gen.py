@@ -876,6 +876,7 @@ class Model:
     def __init__(self, decl, revoke):
         self.decl = decl; self.revoke = revoke; self.lines = []; self.pending = []; self.steps = 0; self.stats = {}
         self.failed = None   # (X153) the module whose access ended the program, or None
+        self.old_end = None   # (X220b) the lines and counts where the program ended before X220b, if it ended at an access
         self.top = Act(None, {}, {})
     def note(self, s): self.stats[s] = self.stats.get(s, 0) + 1
     def out(self, s): self.lines.append(s); self.tick(1)
@@ -897,15 +898,10 @@ class Model:
             if pub: self.reveal(env, h, obj.heads[h])
     def invoke(self, m, nest, a, made):
         if m in nest: return
+        self.defined(m, a)   # (X220b) the indication is taken where the search for the first uninvoked module meets it
         d = self.decl[m]
         for _, h in d.head: self.invoke(h, nest, a, made)
-        if d.packet: da = self.top
-        else:
-            # the activation of the range that declares it: around the place, or, for a module that a module publicizes and
-            # that is accessed outside that module's text, the invocation of that module which the place sees
-            try: da = a.decl_act(m)
-            except Exception:
-                da = a.env[d.outer].act; self.note("invocation of a publicized module outside the text of the module that declares it")
+        da = self.top if d.packet else self.declaring(m, a, True)
         obj = Inv(m); obj.heads = {h: nest[h] for _, h in d.head}
         env = dict(da.env)
         for _, h in d.head: self.reveal(env, h, nest[h])
@@ -928,22 +924,39 @@ class Model:
             elif k == "mproc": ma.procs[it[2]] = (("proc", it[2], it[3], it[4]), ma)
             elif k == "mstmt": self.stmt(it[1], ma)
         nest[m] = obj; self.pending.append(obj); made.append(obj)
-    def defined(self, m, a, seen):
+    def declaring(self, m, a, noted=False):
+        """the activation of the range that declares the module m (not of a packet): around the place a, or, for a module
+        that a module publicizes and that is accessed outside that module's text, the invocation of that module which the
+        place sees; (X220b) a recursion beyond the interpreter met here is no missing declaration: it goes on to make2"""
+        try: return a.decl_act(m)
+        except RecursionError: raise
+        except Exception:
+            if noted: self.note("invocation of a publicized module outside the text of the module that declares it")
+            return a.env[self.decl[m].outer].act
+    def made(self, m, a):
+        """(X153) whether a module of a range is made where an access clause in the activation a calls it: its definition
+        is elaborated in the activation of its range (a packet's module always is)"""
+        return self.decl[m].packet or m in self.declaring(m, a).elab
+    def defined(self, m, a):
         """(X153) a module of a range named by an access clause whose definition is not elaborated in the activation of its
-        range: the program fails there (the names of the clause are tested before anything is invoked).  (X167) the
-        modules the clause invokes through the heads of the modules it invokes are tested as well, behind the module
-        whose head calls them (LB 3.6.2.b); a module invoked in the nest, or met before in this search, is not"""
-        if m in a.nest or m in seen: return
-        seen.add(m); d = self.decl[m]
-        if not d.packet:
-            try: da = a.decl_act(m)
-            except Exception: da = a.env[d.outer].act
-            if m not in da.elab: raise Undefined(m)
-        for _, h in d.head: self.defined(h, a, seen)
+        range: the program fails there.  (X167) the modules the clause invokes through the heads of the modules it
+        invokes are tested as well; a module invoked in the nest is not.  (X220b) Each where LB 3.6.2.b takes its
+        indication: the search for the first uninvoked module takes a call, then the calls of its module's head, and
+        invokes; behind every invocation it begins again.  So a call is tested before the modules its module's head
+        invokes and behind every module invoked before it (`invoke` calls this first)"""
+        if not self.made(m, a): raise Undefined(m)
+    def failed_before(self, ms, a, seen):
+        """(X220b) whether the clause would have failed where it began before X220b, when every call was tested first
+        (the calls of the clause and of the heads, a module invoked in the nest or met before passed by)"""
+        for m in ms:
+            if m in a.nest or m in seen: continue
+            seen.add(m)
+            if not self.made(m, a) or self.failed_before([h for _, h in self.decl[m].head], a, seen): return True
+        return False
     def access(self, e, a):
         nest = dict(a.nest); mark = len(self.pending); made = []
-        seen = set()
-        for m in e[1]: self.defined(m, a, seen)
+        # (X220b) where the clause would have failed before X220b: what the model had there chooses the program (make2)
+        if self.old_end is None and self.failed_before(e[1], a, set()): self.old_end = (len(self.lines), dict(self.stats))
         try:
             for m in e[1]: self.invoke(m, nest, a, made)
             self.note("access clause elaborated, invoking %d" % min(len(made), 4))
@@ -1095,8 +1108,11 @@ def make2(seed, opts=()):
         except (Budget, RecursionError): continue   # (a recursion deeper than this interpreter goes is beyond the budget too: it came before the steps ran out; V10)
         except KeyError as e:
             UNINIT[0] += 1; continue   # (a program that reads what is not yet declared: left out; counted)
-        if len(m.lines) < 3: continue
-        if not m.stats.get("invocation of a module of a range"): continue
+        # (X220b) a program is chosen by what its model had where the program ended before X220b (the first clause
+        # whose calls were then all tested before anything was invoked), so that a seed keeps its programs
+        lines, stats = (m.old_end if m.old_end is not None else (len(m.lines), m.stats))
+        if lines < 3: continue
+        if not stats.get("invocation of a module of a range"): continue
         g.note("programs"); g.attempt = attempt; g.undefined = m.failed
         return p, g, out, m.stats
     raise Exception("no program for seed %d" % seed)

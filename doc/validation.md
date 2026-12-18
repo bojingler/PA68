@@ -575,7 +575,8 @@ of other modules and in the enclosed clauses of access clauses; with heads that 
 the ranges around and of packets, with and without `PUB`; with variables, constants, strings and routines, preludes
 that print and postludes; every second module declared in a prelude is publicized (`PUB MODULE`) and accessed by
 the accessors of the module around it; and it accesses them wherever it likes, also textually before the declaration (where such an
-access is elaborated before the definition the model ends the program, as the engines do: X153) and in the
+access is elaborated before the definition the model ends the program, as the engines do: X153; at that call, behind the
+modules the clause invokes before it: X220b) and in the
 constituents of parallel clauses. Texts jump out of access clauses, to `fin` and to `stop`. A module of a range may
 hide a packet's module of its indication. Every third program has packet modules of its own with modules in their
 preludes, every third parallel clauses whose constituents jump.
@@ -625,7 +626,11 @@ shows which declaration and which priority were taken (the parser needs the prio
 the identification of the tokens). Heads call siblings, the module around and publicized modules, with and without
 `PUB`; access clauses call what is seen where they stand, in one revelation or a chain of two, around a closed
 clause, a loop or a choice, also textually before the declaration (ending the program where it is elaborated before the definition,
-X153). A module declared in another module's prelude ends its prelude, with no draw, with a routine whose only text is an
+X153, at that call: X220b).  A program is chosen by what its model had where it would have ended before X220b (at the
+first clause whose calls, all tested before anything was invoked, would have failed), so that a seed keeps its
+programs, all but a few: 3 of the 13 080 programs of 218 seeds of both kinds (of the ranges kind 34/35, 3129/33, 3133/12),
+whose old candidate now runs out of its step budget in the preludes invoked before the failing module and gives way
+to another. A module declared in another module's prelude ends its prelude, with no draw, with a routine whose only text is an
 access clause of a module declared outside it whose head calls a module of another module's prelude that the module
 takes from whoever invokes it, and a statement that calls the routine; and the program's top block ends with a clause
 that invokes the first such module through the module around it (`ACCESS O ACCESS m`), so that its routine runs (a

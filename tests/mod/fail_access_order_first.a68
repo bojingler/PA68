@@ -1,0 +1,10 @@
+COMMENT (X220b; D80, Lindsey and Boom 3.6.2.a, b) The call of a module is taken before the calls of its module's head,
+  the outer call first: Late is not made yet, and the clause fails at its call before Inner (the call in the head of
+  Late, not made yet either) is looked at and before the prelude of Ready (the call in the head of Inner) runs COMMENT
+BEGIN
+  MODULE Ready = DEF print (("the prelude of Ready", newline)) FED;
+  ACCESS Late (print (("not reached", newline)));
+  MODULE Late = ACCESS Inner DEF print (("the prelude of Late", newline)) FED;
+  MODULE Inner = ACCESS Ready DEF print (("the prelude of Inner", newline)) FED;
+  SKIP
+END

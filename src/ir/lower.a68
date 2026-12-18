@@ -1729,9 +1729,48 @@ DEF
             INT f := 0, cnt := 0; capture_args (clause, f, cnt);
             emit (io_async, apriori[n], r, f, cnt, n)
       END;
+    COMMENT (X153, X167, X220b; D80) the modules of a range that access clause an invokes and whose definitions may not be
+      elaborated yet are tested where LB 3.6.2.a, b takes their indications (AB 43 p. 33): the search for the first
+      uninvoked module takes the indication of the textually first call that is not invoked, then those of the calls
+      in the head of its module's text, and invokes the first module whose head has none uninvoked; behind that
+      invocation the search begins again.  An entry of the clause's list (in LB's order) has a block: the entries of
+      the modules its module's head invokes, then its own.  So the call of an entry is tested before the first
+      invocation of its block and behind the invocations before it, the outer calls first: ACCESS A, B invokes A,
+      and what the head of A invokes, before B is tested.  A call of a module invoked in the nest applies nothing
+      (3.6.2.d) and is not tested.  A call in a head is tested where the mark of the declaration is in reach:
+      elsewhere the clause lies outside the range of the declaration (a module publicized by a module, accessed
+      outside that module's text, whose prelude is done) COMMENT
+    PROC tests_before = (INT an, INT i) VOID:
+      BEGIN INT q = invokes[an]; INT cnt = invokes[q];
+            [1 : cnt] INT start;   # the first entry of each entry's block #
+            FOR j TO cnt DO
+              INT u = invokes[q + j]; start[j] := j;
+              INT h = (u < 1 OR u > nm | 0 |: module_def[u] = 0 | 0 | first OF nodes[module_def[u]]);
+              IF (h = 0 | FALSE | kind OF nodes[h] = nk_access) THEN
+                INT hc := first OF nodes[h];
+                WHILE hc /= 0 DO
+                  IF kind OF nodes[hc] = nk_module_name THEN
+                    FOR k TO j - 1 DO IF invoked_calls[q + k] = hc AND start[k] < start[j] THEN start[j] := start[k] FI OD
+                  FI;
+                  hc := next OF nodes[hc]
+                OD
+              FI
+            OD;
+            FOR j FROM cnt BY -1 TO i DO
+              INT u = invokes[q + j]; INT c = invoked_calls[q + j];
+              IF start[j] = i AND (u < 1 OR u > nm | FALSE | mod_decl[u] /= 0) THEN
+                BOOL of_clause := FALSE; INT ch := first OF nodes[an];
+                WHILE ch /= 0 DO (ch = c | of_clause := TRUE); ch := next OF nodes[ch] OD;
+                INT d = mod_decl[u]; BOOL reached := of_clause; INT x := cur;
+                WHILE x /= 0 AND NOT reached DO reached := x = elab_routine[d]; x := parent OF routines[x] OD;
+                IF reached THEN early_test (c, d) FI
+              FI
+            OD
+      END;
     # (M2c-2) the call of the i-th module that access clause an invokes on the stack, with the continuation that follows it #
     PROC invoke_stack = (INT an, INT i) VOID:
-      BEGIN INT q = invokes[an]; INT u = invokes[q + i]; INT mr = module_routine[u];
+      BEGIN tests_before (an, i);   # (X220b) #
+            INT q = invokes[an]; INT u = invokes[q + i]; INT mr = module_routine[u];
             INT ch := first OF nodes[an]; INT last := 0;
             WHILE ch /= 0 DO IF kind OF nodes[ch] /= nk_module_name THEN last := ch FI; ch := next OF nodes[ch] OD;
             BOOL is_last = i = invokes[q];
@@ -1758,37 +1797,10 @@ DEF
               VOID (emit (io_call, void_mode, made, f, imp_count[u] + 1, an))
             FI
       END;
-    COMMENT (X153, X167; D80) the modules of a range that access clause n invokes and whose definitions may not be elaborated
-      yet are tested before anything is invoked, in the order in which LB 3.6.2.b takes their indications (AB 43 p. 33):
-      a call of the clause, then the calls in the head of its module's text through which the clause invokes, each at
-      its own name.  A call of a module invoked in the nest applies nothing (3.6.2.d) and is not tested.  A call in a
-      head is tested where the mark of the declaration is in reach: elsewhere the clause lies outside the range of the
-      declaration (a module publicized by a module, accessed outside that module's text, whose prelude is done) COMMENT
-    PROC early_tests = (INT n, INT c, BOOL in_head) VOID:
-      BEGIN INT q = invokes[n]; INT cnt = (q = 0 | 0 | invokes[q]);
-            FOR i TO cnt DO
-              IF invoked_calls[q + i] = c THEN
-                INT u = invokes[q + i];
-                IF (u < 1 OR u > nm | FALSE | mod_decl[u] /= 0) THEN
-                  INT d = mod_decl[u]; BOOL reached := NOT in_head; INT x := cur;
-                  WHILE x /= 0 AND NOT reached DO reached := x = elab_routine[d]; x := parent OF routines[x] OD;
-                  IF reached THEN early_test (c, d) FI
-                FI;
-                INT h = (u < 1 OR u > nm | 0 |: module_def[u] = 0 | 0 | first OF nodes[module_def[u]]);
-                IF (h = 0 | FALSE | kind OF nodes[h] = nk_access) THEN
-                  INT hc := first OF nodes[h];
-                  WHILE hc /= 0 DO IF kind OF nodes[hc] = nk_module_name THEN early_tests (n, hc, TRUE) FI; hc := next OF nodes[hc] OD
-                FI
-              FI
-            OD
-      END;
     PROC lower_access = (INT n) INT:
       IF (any_stack | invokes_on_stack (invokes, stack_unit, n) | FALSE) THEN
         INT ch := first OF nodes[n]; INT last := 0;
-        WHILE ch /= 0 DO
-          IF kind OF nodes[ch] /= nk_module_name THEN last := ch ELSE early_tests (n, ch, FALSE) FI;
-          ch := next OF nodes[ch]
-        OD;
+        WHILE ch /= 0 DO IF kind OF nodes[ch] /= nk_module_name THEN last := ch FI; ch := next OF nodes[ch] OD;
         INT m = (last = 0 | 0 | mode_of_unit[last]); BOOL yields = (m <= 0 | FALSE | kind (m) /= mk_void);
         cont_home[n] := cur; cont_result[n] := (yields | new_slot | 0);
         invoke_stack (n, 1);

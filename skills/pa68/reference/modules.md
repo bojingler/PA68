@@ -26,7 +26,9 @@ END
   elsewhere). A postlude is a series of units: a declaration or a label it needs goes into a clause of its own
   (`POSTLUDE (INT k = 3; print (k))`), and units side by side are enclosed (`POSTLUDE (a, b)`); `E-MOD-6` otherwise.
 - `ACCESS A, B clause` invokes `A`, then `B`, and before each the modules its own text accesses that are not invoked
-  yet; when the clause has yielded, the modules are revoked in the inverse order and their postludes elaborated.
+  yet; when the clause has yielded, the modules are revoked in the inverse order and their postludes elaborated. A
+  module declared in a range is made where its declaration stands: a clause that comes to a call of it before that
+  fails there (`F-undefined-value`), behind the preludes of the modules invoked before it.
   What a postlude prints comes before the value of the clause is used (below).
 - A module names what it uses in its own head: `MODULE M = ACCESS A DEF ... FED`. That is the module's own affair:
   an accessor of `M` sees nothing of `A` unless the head says `ACCESS PUB A`.

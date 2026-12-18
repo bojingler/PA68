@@ -1,0 +1,10 @@
+COMMENT (X220b; D80, Lindsey and Boom 3.6.2.a, b) An access clause takes the indication of a module call where its
+  search for the first uninvoked module meets the call: Early is invoked (its prelude runs) before the call of Late is
+  looked at, and Late, declared behind the clause, is not made yet there: F-undefined-value at that call, behind
+  the prelude of Early.  Until X220b every call was tested before anything was invoked COMMENT
+BEGIN
+  MODULE Early = DEF print (("the prelude of Early", newline)) POSTLUDE print (("the postlude of Early", newline)) FED;
+  ACCESS Early, Late (print (("not reached", newline)));
+  MODULE Late = DEF print (("the prelude of Late", newline)) FED;
+  SKIP
+END

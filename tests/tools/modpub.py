@@ -562,7 +562,7 @@ class Inv:
     def __init__(s, m): s.m = m; s.frame = None; s.heads = []
 
 class Model:
-    def __init__(s): s.lines = []; s.ticks = 0; s.stats = {}; s.failed = None; s.G = None
+    def __init__(s): s.lines = []; s.ticks = 0; s.stats = {}; s.failed = None; s.G = None; s.old_end = None   # (X220b: see access)
     def tick(s):
         s.ticks += 1
         if s.ticks > 60000 or len(s.lines) > 300: raise Budget()
@@ -608,6 +608,9 @@ class Model:
         m, env = mv; key = (m.uid, id(env))
         inv = s.find_inv(nest, key) or R.invoked.get(key)
         if inv is not None: s.stats["shared"] = s.stats.get("shared", 0) + 1; return inv
+        # (X153, X220b) a module of a range whose definition is not elaborated fails where LB 3.6.2.b takes its indication:
+        # before the modules its head invokes, behind every module invoked before it
+        if env is not s.G and id(m) not in env.elab: raise Undefined(m)
         inv = Inv(m); inv.env = env
         for (pub, hn, _) in m.head:
             inv.heads.append((pub, s.need(s.find(env, "mods", hn), nest, R, made)))
@@ -629,15 +632,15 @@ class Model:
                     return None
                 return s.block(enc[2] if s.expr(enc[1], env) > 0 else enc[3], env)
             R = Fr(env); made = []; seen = set()
-            def defined(mv):   # (X167) and the modules it invokes through the heads of those it invokes, behind them (LB 3.6.2.b)
+            def failed_before(mv):   # (X220b) whether the revelation would have failed before X220b, when every call was tested first
                 x, frm = mv; key = (x.uid, id(frm))
-                if key in seen or s.find_inv(env, key) is not None: return
+                if key in seen or s.find_inv(env, key) is not None: return False
                 seen.add(key)
-                if frm is not s.G and id(x) not in frm.elab: raise Undefined(x)
-                for (_, hn, _) in x.head: defined(s.find(frm, "mods", hn))
-            for n in revs[i]:   # (X153) the names of the clause are tested before anything is invoked
-                defined(s.find(env, "mods", n))
-            for n in revs[i]:
+                if frm is not s.G and id(x) not in frm.elab: return True
+                return any(failed_before(s.find(frm, "mods", hn)) for (_, hn, _) in x.head)
+            # (X220b) where it would have failed then, what the model had there chooses the program (make)
+            if s.old_end is None and any(failed_before(s.find(env, "mods", n)) for n in revs[i]): s.old_end = (len(s.lines), dict(s.stats))
+            for n in revs[i]:   # (X220b) each call tested where `need` invokes its module (LB 3.6.2.b)
                 inv = s.need(s.find(env, "mods", n), env, R, made); s.reveal(R, inv)
             v = go(i + 1, R)
             for inv in reversed(made):
@@ -712,7 +715,10 @@ def make(seed, opts=()):
         if run is not None: assert run[0][-1] is run[1]; run[0].pop()
         try: exp = mo.run(g, p)
         except (Budget, RecursionError): continue   # (a recursion deeper than this interpreter goes is beyond the budget too: it came before the steps ran out)
-        if mo.stats.get("invoked publicized", 0) < 2 or len(mo.lines) < 3: continue
+        # (X220b) a program is chosen by what its model had where the program ended before X220b (the first revelation
+        # whose calls were then all tested before anything was invoked), so that a seed keeps its programs
+        lines, stats = (mo.old_end if mo.old_end is not None else (len(mo.lines), mo.stats))
+        if stats.get("invoked publicized", 0) < 2 or lines < 3: continue
         if run is not None:   # (then with it; where that goes beyond the budget, the program stays without it)
             run[0].append(run[1]); mo2 = Model()
             try: exp, mo = mo2.run(g, p), mo2

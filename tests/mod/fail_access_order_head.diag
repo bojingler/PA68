@@ -1,0 +1,2 @@
+fail_access_order_head.a68:9:10: warning W-before: MISSING (declared at 10:3) may be applied before its declaration is elaborated, through the module TOP (RR 4.8.2.b)
+fail_access_order_head.a68:8:28: error F-undefined-value: the module MISSING is applied before its declaration is elaborated in task main

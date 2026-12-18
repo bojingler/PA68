@@ -1,0 +1,12 @@
+COMMENT (X220b; D80, Lindsey and Boom 3.6.2.a, b) The calls in the head of a module's text are taken in the same
+  search: Top is taken, then its head's Mid, then Mid's head's Ready, and Ready is invoked; then Mid; then the search
+  comes to Top's second call, Missing, which is not made yet: F-undefined-value there, behind the preludes of Ready
+  and Mid, and before the prelude of Top COMMENT
+BEGIN
+  MODULE Ready = DEF print (("the prelude of Ready", newline)) FED;
+  MODULE Mid = ACCESS Ready DEF print (("the prelude of Mid", newline)) FED;
+  MODULE Top = ACCESS Mid, Missing DEF print (("the prelude of Top", newline)) FED;
+  ACCESS Top (print (("not reached", newline)));
+  MODULE Missing = DEF print (("the prelude of Missing", newline)) FED;
+  SKIP
+END

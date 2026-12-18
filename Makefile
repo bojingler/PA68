@@ -540,6 +540,9 @@ MOD_TESTS += tests/mod/pub_module_retaken.a68 tests/mod/pub_module_retaken_clash
 # (X220a) a declaration, a label or a completer in a module's postlude (E-MOD-6, Lindsey and Boom 4.9.1.f), and a
 # particular program given with --prelude (E-MOD-11; tests/mod/second_program.a68 is the one given)
 MOD_TESTS += tests/mod/fail_postlude_series.a68 tests/mod/fail_given_program.a68 tests/mod/fail_standard_program.a68
+# (X220b) D80 at an access clause in Lindsey and Boom's order (3.6.2.b): a call is tested where the search for the
+# first uninvoked module takes it, behind the modules invoked before it and before those of its own module's head
+MOD_TESTS += tests/mod/fail_access_order.a68 tests/mod/access_order_jump.a68 tests/mod/fail_access_order_head.a68 tests/mod/fail_access_order_first.a68
 # the tables of the characters (rt/lib/chartables.a68, the module CHARTABLES) are generated from the Unicode Character
 # Database of the version UCD_VERSION in the prerequisite cache (contrib/download_prerequisites --only ucd);
 # check-lib verifies the text is the generated one and compares what the modules say of every code point with the

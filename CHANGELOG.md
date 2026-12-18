@@ -7,6 +7,16 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-18
 
+- **X220b**: D80 at an access clause in Lindsey and Boom's order (3.6.2.a, b): a call of a module of a range that is not
+  made yet fails where the search for the first uninvoked module takes its indication, behind the invocations that
+  search made before it and before those of its own module's head. So `ACCESS A, B` with B declared behind the clause
+  runs the prelude of A first and then fails at B, and a jump out of A's prelude leaves B untested (the program goes
+  on). Until now every call of a clause, and of the heads it invokes through, was tested before anything was invoked.
+  The lowering tests each call in the routine that invokes the first module of its block (on every engine); the
+  models of both generators of module programs test there too, and choose a failing program as before, so a seed
+  keeps its programs; and mod-gen's model no longer takes a recursion beyond its interpreter for a missing declaration
+  of a module (it ended the tool on seeds 3130 and 3264 of the ranges kind).
+
 - **X220a**: a declaration, a label or a completer directly in a module's postlude is refused (`E-MOD-6`: a postlude
   is a series of units, Lindsey and Boom 4.9.1.f), units separated by commas there too, and so is a particular program
   given with `--prelude` beside the program (`E-MOD-11`; it was linked and never elaborated). All were taken without a

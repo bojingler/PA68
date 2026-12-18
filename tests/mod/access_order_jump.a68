@@ -1,0 +1,13 @@
+COMMENT (X220b; D80, Lindsey and Boom 3.6.2.a, b) The prelude of Early, invoked first, leaves the access clause by a
+  jump: the call of Late, which is not made yet, is never looked at, and the program goes on behind the label.  No
+  postlude is elaborated (the jump leaves the invocation).  Until X220b the call of Late was tested before anything
+  was invoked, and the program failed there COMMENT
+BEGIN
+  PROC leave = VOID: GOTO done;
+  MODULE Early = DEF print (("the prelude of Early", newline)); leave POSTLUDE print (("not reached", newline)) FED;
+  ACCESS Early, Late (print (("not reached", newline)));
+  MODULE Late = DEF print (("the prelude of Late", newline)) FED;
+  print (("not reached", newline));
+done:
+  print (("behind the label", newline))
+END
