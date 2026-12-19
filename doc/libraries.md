@@ -169,7 +169,9 @@ What a kernel yields is what the library's loop yields, bit for bit, at every le
   check, an integer that leaves the integers under `--check=overflow`), where a result's bits might not be the loop's (a
   NaN, whose bits may depend on the order of two NaN operands), where a conversion's result is no integer, and where an
   element-wise operation meets a row whose elements do not lie side by side, the kernel declines: the loop then runs as
-  before and fails, or not, at its element, as the check set says; `ROWS` keeps its parallel loop for a long row at
+  before and fails, or not, at its element, as the check set says (what a kernel that declined yields is no value, and
+  no engine judges it: through C the real of a sum was judged by its mode until X228b, and the failure was placed at
+  the kernel's call); `ROWS` keeps its parallel loop for a long row at
   several workers (more than 2^15 elements at five workers and more, more than 2^19 at two to four: through C, at eight
   and sixteen workers, the loop's tasks did a row of 2^16 elements and more up to 1.6 times faster than a kernel alone
   (the C path gives no storage back, so that every result there is fresh storage, which the tasks take side by side),

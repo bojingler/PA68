@@ -7,6 +7,11 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-19
 
+- **X228b**: through C a real sum of `PARALLEL` that leaves the reals fails where every other engine fails, at the
+  library's `+` in its tree: the C text judged by its mode the real the runtime's kernel yields where it declined,
+  which is no value, and placed the failure at the kernel's call (the review of X222, P3). `tests/lib/sum_real_leaf`
+  and `sum_real_leaves` are compared with their places across the engines at 1, 4 and 128 workers in `check-lib`;
+  `tests/sep/kernels_apart` names a place in the library by its text.
 - **X228a**: the parts of a `SHORT SHORT COMPL` and a `SHORT SHORT SHORT COMPL` are FP8 and FP4 values on every engine
   (RR 10.2.2.f): a complex operation computes its formula in binary64 and rounds each part once, as a `SHORT COMPL`'s
   are rounded to binary32; `z * z` of 1.125 parts is (0, 2.5), where every engine kept 2.53125, and `w + w` of 448

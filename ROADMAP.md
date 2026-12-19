@@ -101,7 +101,6 @@ what it still needs (the items are under their areas below):
     (Runtime, below);
   - engines that disagree: a complex `=` with a NaN part natively, `I` of two `LONG INT`s through C, a signalling NaN
     given to `I` (Native emitter, below);
-  - engines that disagree: the place a real sum of `PARALLEL` that leaves the reals fails at, through C.
 
   Legal programs that are refused (`E-MODE-3` for a routine text in parentheses, calls of row elements in bodies, the
   routine bounds in bodies) may be accepted after Beta 1: lifting a refusal keeps the promise.
@@ -262,10 +261,6 @@ construct costs in `doc/`.
   mappings that depend on a language, the searches for rows of other modes, sorting rows of other modes than `REAL` and
   `INT` and searching sorted rows, POSIX patterns, encodings beyond UTF-8; a mathematical library of our own, and every
   operator and standard function for the double-double types of the math modules.
-
-- [Beta 1] Through C a real sum of `PARALLEL` that leaves the reals fails at the call of the runtime's kernel
-  (`parallel.a68:194:52`) where the other engines fail in the library's tree (`181:95`, `182:110`): the C text checks
-  the real a kernel that declined yields (the check of a hole's real result), which is no value (the review of X222, P3).
 
 ### Checks, tools, documents
 

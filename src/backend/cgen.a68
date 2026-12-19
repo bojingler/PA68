@@ -1222,8 +1222,13 @@ DEF
             OUT fail_expr ("implementation", nd, "hole " + name + " is not implemented by the C backend", ct)
             ESAC
       END;
+    # (X228b) the REAL that the vector kernel of a sum yields where it declined (vec sum real: its name says 0) is no value:
+      PARALLEL looks at the name first and adds the leaf itself, where its own operations fail if they must.  So that hole's
+      result is not judged by its mode, as the native emitter does not judge it: the C text failed at the kernel's call where
+      every other engine fails in the library's tree (the review of X222, P3) #
+    INT vec_sum_real_hole = BEGIN INT code := 0; FOR q TO UPB hole_names DO IF hole_names[q] = "vec sum real" THEN code := q FI OD; code END;
     PURE PROC inline_hole = (INT code, STRING name, [] INT args, INT m, INT node, INT psize) STRING:
-      BEGIN STRING e = raw_hole (code, name, args, m, node, psize); (e = "" | "" | fit_c (m, e, wn (node))) END;
+      BEGIN STRING e = raw_hole (code, name, args, m, node, psize); (e = "" | "" |: code = vec_sum_real_hole | e | fit_c (m, e, wn (node))) END;
     PURE PROC hole_code_of = (INT sym) INT: (sym >= 1 AND sym <= UPB hole_code | hole_code[sym] | 0);
     PURE PROC hole_name_of = (INT sym) STRING: BEGIN INT code = hole_code_of (sym); (code > 0 | hole_names[code] | strip_sizes (symbols[sym])) END;
     PURE PROC hole_psize_of = (INT sym) INT: (hole_code_of (sym) > 0 | hole_psize[sym] | prefix_size (symbols[sym]));

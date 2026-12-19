@@ -1,0 +1,13 @@
+COMMENT sum_real_leaves - (X228b) a real sum of PARALLEL that leaves the reals fails, under the real check, at the same place
+  on every engine: the library's + in its tree, behind the runtime's kernel that declined the leaf with the two largest
+  reals.  The REAL a kernel that declined yields is no value: through C it was judged by its mode, and the failure was
+  placed at the kernel's call (the review of X222, P3).  The run test compares the place by the file alone; check-lib
+  compares it whole across the engines, at 1, 4 and 128 workers (tests/tools/diff-check.py) COMMENT
+ACCESS PARALLEL
+BEGIN
+  INT n = 40000;
+  [1 : n] REAL a; FOR i TO n DO a[i] := 1.0 OD; a[n] := max_real; a[n - 1] := max_real;
+  print (("start", new_line));
+  REAL s = sum_real (a);
+  print (("not here", new_line))
+END

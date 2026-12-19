@@ -1,0 +1,10 @@
+COMMENT sum_real_leaf - (X228b) as sum_real_leaves, with a row that the library gives to the runtime's kernel in one call: the
+  failure is the library's + in its own loop on every engine, where the C path placed it at the kernel's call COMMENT
+ACCESS PARALLEL
+BEGIN
+  INT n = 1000;
+  [1 : n] REAL a; FOR i TO n DO a[i] := 1.0 OD; a[n] := max_real; a[n - 1] := max_real;
+  print (("start", new_line));
+  REAL s = sum_real (a);
+  print (("not here", new_line))
+END

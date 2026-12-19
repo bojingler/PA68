@@ -604,6 +604,15 @@ check-lib: runtime $(S0)/pa68run $(S0)/pa68restyle
 > for e in pa68crun pa68nrun pa68jrun; do python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/lib/compiled/*.a68 --jobs 4 --timeout 600 || exit 1; done
 # the module tests on the JIT engine too: it compiles the preludes given as an attempt of their own, before the program's
 > python3 tests/tools/run-check.py --engine $(S0)/pa68jrun --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own $(MOD_TESTS) --jobs 24 --timeout 600
+# (X228b) the place of a failure in the library is the same on every engine: the real sums that leave the reals, whose
+# standard error diff-check compares whole (run-check compares a place in the library by the file alone), at 1, 4 and
+# 128 workers; the session engine takes no --opt
+> for w in 1 4 128; do \
+>   PA68_WORKERS=$$w python3 tests/tools/diff-check.py --engines $(S0)/pa68run $(S0)/pa68crun $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" \
+>     --gnu-prelude rt/prelude/ga68compat.a68 --own tests/lib/sum_real_leaf.a68 tests/lib/sum_real_leaves.a68 "--variant=--opt" --jobs 6 --timeout 600 || exit 1; \
+>   PA68_WORKERS=$$w python3 tests/tools/diff-check.py --engines $(S0)/pa68run $(S0)/pa68jrun --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" \
+>     --gnu-prelude rt/prelude/ga68compat.a68 --own tests/lib/sum_real_leaf.a68 tests/lib/sum_real_leaves.a68 --jobs 2 --timeout 600 || exit 1; \
+> done
 # the determinism suite under the stage-1 reference engine (compiled by PA/68: the x87 host): the one configuration of
 # Foundation 10.7 that stage 0 cannot represent (on demand: builds stage 1)
 check-fp-stage1: stage1 $(RT)/libpa68ffitest.so
