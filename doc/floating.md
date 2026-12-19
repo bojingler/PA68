@@ -161,7 +161,9 @@ false). How each engine keeps the rule:
   the left operand in `xmm0`), which is the processor's own rule, and the x87 instructions, whose rule is the
   format's; the imaginary part of a complex product adds the products in the formula's order. Monadic `-` and `ABS`
   of a `SHORT REAL` work on the float's sign bit without the real check (the way through a double quiets a
-  signalling NaN); `SIGN` of a non-`LONG` real compares in place with zero, so that a NaN, unordered, is 0.
+  signalling NaN); `SIGN` of a non-`LONG` real compares in place with zero, so that a NaN, unordered, is 0. A
+  comparison asks the parity flag beside the zero flag, the real one and, since X230a, each part of a complex one: an
+  unordered comparison sets both, and a NaN part made `z = z` TRUE.
 - The C backend writes the operations of a program compiled without the real check, those of a complex result
   included (under the check they are C's operators, whose finite values are the same; X212 had the rule's steps for
   the complex parts under every check set while no engine checked them), as calls of `pa_r_add`, `pa_r_sub`, `pa_r_mul`, `pa_r_div` and the `pa_l_` forms

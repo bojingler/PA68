@@ -98,8 +98,8 @@ what it still needs (the items are under their areas below):
     or a kept format that jumps back into an ended clause of labels; the forms of the `SHORT` reals and complex
     numbers with one integral operand, `=` and `/=` among them, if the owner decides for the Report's widening
     (Runtime, below);
-  - engines that disagree: a complex `=` with a NaN part natively, `I` of two `LONG INT`s through C, a signalling NaN
-    given to `I` (Native emitter, below); the interpreting session calling a durable C callback of an earlier input
+  - engines that disagree: `I` of two `LONG INT`s through C, a signalling NaN given to `I` (Native emitter, below);
+    the interpreting session calling a durable C callback of an earlier input
     behind a `MODE` declaration (Runtime, below);
 
   Legal programs that are refused (`E-MODE-3` for a routine text in parentheses, calls of row elements in bodies, the
@@ -179,8 +179,6 @@ construct costs in `doc/`.
 
 ### Native emitter and optimiser
 
-- [Beta 1] Natively (`pa68nrun`, the JIT, `pa68i --native`) two complex numbers with a NaN part compare equal at every
-  size (`z = z` TRUE): RR 10.2.3.7.f and the other engines say unequal (the review of X228, O1).
 - [Beta 1] Through C `I` and `+*` of two `LONG INT`s make the parts through binary64 (2^64 + 2048 becomes 2^64; the
   other engines keep the x87 value; the review of X228, O2).
 - [Beta 1] A signalling NaN given to `I` is kept through C and quieted natively and by the stage-1 interpreter (the

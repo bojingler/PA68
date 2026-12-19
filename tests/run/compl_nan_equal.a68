@@ -1,0 +1,62 @@
+COMMENT compl_nan_equal - two complex numbers with a NaN part are unequal (X230a)
+
+  RR 10.2.3.7.f and g: `a = b` is `re a = re b AND im a = im b`, `a /= b` is NOT (a = b), and the real `=` of a NaN is
+  FALSE on every engine; the mixed forms widen the real or the integer to a complex number first (10.2.3.7.u to x).  The
+  native engine read the comparison of a part by its zero flag alone and took a NaN part for equal (`z = z` TRUE) at every
+  size: here every size, a NaN in either part and in both, values and variables, elements of a row, a choice that tests the
+  comparison itself, and the mixed forms; a signed zero equals the other zero, an infinity equals itself COMMENT
+PR check no-real PR
+BEGIN
+  PROC t = (BOOL b) STRING: (b | "T" | "F");
+  REAL inf = 1e308 * 10.0; REAL nan = inf - inf;
+  SHORT REAL snan = SHORTEN nan, sinf = SHORTEN inf;
+  LONG REAL lnan = LENG nan, linf = LENG inf;
+  SHORT SHORT REAL n8 = SHORT SHORT 448.0 * SHORT SHORT 448.0 - SHORT SHORT 448.0 * SHORT SHORT 448.0;
+  SHORT SHORT SHORT REAL n4 = SHORT SHORT SHORT 6.0 * SHORT SHORT SHORT 6.0 - SHORT SHORT SHORT 6.0 * SHORT SHORT SHORT 6.0;
+
+  COMPL a = nan I 1.0, b = 1.0 I nan, d = nan I nan, c = 1.0 I 0.0, z = 0.0 I 0.0, m = -0.0 I -0.0, e = inf I 1.0;
+  COMPL av := a, cv := c; [] COMPL row = (a, b, c);
+  print (("compl ", t (a = a), t (a /= a), t (b = b), t (b /= b), t (d = d), t (d /= d), t (c = c), t (c /= c), t (a = c), t (c /= a),
+          t (m = z), t (e = e), " var ", t (av = av), t (av /= a), t (cv = c), " row ", t (row[1] = row[1]), t (row[2] /= row[2]), t (row[3] = row[3]),
+          " if ", (a = a | "T" | "F"), (IF b /= b THEN "T" ELSE "F" FI),
+          " mix ", t (c = 1.0), t (1.0 = c), t (c = 1), t (1 = c), t ((nan I 0.0) = nan), t (nan = (nan I 0.0)), t ((nan I 0.0) /= nan),
+          t (a = 1), t (1 /= a), t (c /= 1), new_line));
+
+  SHORT COMPL sa = snan I SHORTEN 1.0, sb = SHORTEN 1.0 I snan, sd = snan I snan, sc = SHORTEN 1.0 I SHORTEN 0.0,
+              sz = SHORTEN 0.0 I SHORTEN 0.0, sm = - SHORTEN 0.0 I - SHORTEN 0.0, se = sinf I SHORTEN 1.0;
+  SHORT COMPL sav := sa, scv := sc; [] SHORT COMPL srow = (sa, sb, sc);
+  print (("short ", t (sa = sa), t (sa /= sa), t (sb = sb), t (sb /= sb), t (sd = sd), t (sd /= sd), t (sc = sc), t (sc /= sc), t (sa = sc), t (sc /= sa),
+          t (sm = sz), t (se = se), " var ", t (sav = sav), t (sav /= sa), t (scv = sc), " row ", t (srow[1] = srow[1]), t (srow[2] /= srow[2]), t (srow[3] = srow[3]),
+          " if ", (sa = sa | "T" | "F"), (IF sb /= sb THEN "T" ELSE "F" FI),
+          " mix ", t (sc = SHORTEN 1.0), t (SHORTEN 1.0 = sc), t (sc = SHORTEN 1), t (SHORTEN 1 = sc), t ((snan I SHORTEN 0.0) = snan), t (snan = (snan I SHORTEN 0.0)),
+          t ((snan I SHORTEN 0.0) /= snan), t (sa = SHORTEN 1), t (SHORTEN 1 /= sa), t (sc /= SHORTEN 1), new_line));
+
+  LONG COMPL la = lnan I LONG 1.0, lb = LONG 1.0 I lnan, ld = lnan I lnan, lc = LONG 1.0 I LONG 0.0, lz = LONG 0.0 I LONG 0.0,
+             lm = - LONG 0.0 I - LONG 0.0, le = linf I LONG 1.0;
+  LONG COMPL lav := la, lcv := lc; [] LONG COMPL lrow = (la, lb, lc);
+  print (("long ", t (la = la), t (la /= la), t (lb = lb), t (lb /= lb), t (ld = ld), t (ld /= ld), t (lc = lc), t (lc /= lc), t (la = lc), t (lc /= la),
+          t (lm = lz), t (le = le), " var ", t (lav = lav), t (lav /= la), t (lcv = lc), " row ", t (lrow[1] = lrow[1]), t (lrow[2] /= lrow[2]), t (lrow[3] = lrow[3]),
+          " if ", (la = la | "T" | "F"), (IF lb /= lb THEN "T" ELSE "F" FI),
+          " mix ", t (lc = LONG 1.0), t (LONG 1.0 = lc), t (lc = LONG 1), t (LONG 1 = lc), t ((lnan I LONG 0.0) = lnan), t (lnan = (lnan I LONG 0.0)),
+          t ((lnan I LONG 0.0) /= lnan), t (la = LONG 1), t (LONG 1 /= la), t (lc /= LONG 1), new_line));
+
+  SHORT SHORT COMPL ea = n8 I SHORT SHORT 1.0, eb = SHORT SHORT 1.0 I n8, ed = n8 I n8, ec = SHORT SHORT 1.0 I SHORT SHORT 0.0,
+                    ez = SHORT SHORT 0.0 I SHORT SHORT 0.0, em = - SHORT SHORT 0.0 I - SHORT SHORT 0.0;
+  SHORT SHORT COMPL eav := ea, ecv := ec; [] SHORT SHORT COMPL erow = (ea, eb, ec);
+  print (("fp8 ", t (ea = ea), t (ea /= ea), t (eb = eb), t (eb /= eb), t (ed = ed), t (ed /= ed), t (ec = ec), t (ec /= ec), t (ea = ec), t (ec /= ea),
+          t (em = ez), " var ", t (eav = eav), t (eav /= ea), t (ecv = ec), " row ", t (erow[1] = erow[1]), t (erow[2] /= erow[2]), t (erow[3] = erow[3]),
+          " if ", (ea = ea | "T" | "F"), (IF eb /= eb THEN "T" ELSE "F" FI),
+          " mix ", t (ec = SHORT SHORT 1.0), t (SHORT SHORT 1.0 = ec), t (ec = SHORT SHORT 1), t (SHORT SHORT 1 = ec), t ((n8 I SHORT SHORT 0.0) = n8),
+          t (n8 = (n8 I SHORT SHORT 0.0)), t ((n8 I SHORT SHORT 0.0) /= n8), t (ea = SHORT SHORT 1), t (SHORT SHORT 1 /= ea), t (ec /= SHORT SHORT 1), new_line));
+
+  SHORT SHORT SHORT COMPL fa = n4 I SHORT SHORT SHORT 1.0, fb = SHORT SHORT SHORT 1.0 I n4, fd = n4 I n4,
+                          fc = SHORT SHORT SHORT 1.0 I SHORT SHORT SHORT 0.0, fz = SHORT SHORT SHORT 0.0 I SHORT SHORT SHORT 0.0,
+                          fm = - SHORT SHORT SHORT 0.0 I - SHORT SHORT SHORT 0.0;
+  SHORT SHORT SHORT COMPL fav := fa, fcv := fc; [] SHORT SHORT SHORT COMPL frow = (fa, fb, fc);
+  print (("fp4 ", t (fa = fa), t (fa /= fa), t (fb = fb), t (fb /= fb), t (fd = fd), t (fd /= fd), t (fc = fc), t (fc /= fc), t (fa = fc), t (fc /= fa),
+          t (fm = fz), " var ", t (fav = fav), t (fav /= fa), t (fcv = fc), " row ", t (frow[1] = frow[1]), t (frow[2] /= frow[2]), t (frow[3] = frow[3]),
+          " if ", (fa = fa | "T" | "F"), (IF fb /= fb THEN "T" ELSE "F" FI),
+          " mix ", t (fc = SHORT SHORT SHORT 1.0), t (SHORT SHORT SHORT 1.0 = fc), t (fc = SHORT SHORT SHORT 1), t (SHORT SHORT SHORT 1 = fc),
+          t ((n4 I SHORT SHORT SHORT 0.0) = n4), t (n4 = (n4 I SHORT SHORT SHORT 0.0)), t ((n4 I SHORT SHORT SHORT 0.0) /= n4), t (fa = SHORT SHORT SHORT 1),
+          t (SHORT SHORT SHORT 1 /= fa), t (fc /= SHORT SHORT SHORT 1), new_line))
+END

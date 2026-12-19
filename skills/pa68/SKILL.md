@@ -249,7 +249,8 @@ wrong and names the rule of the Report.
 - `ROUND` rounds half away from zero: `ROUND 2.5` is 3, `ROUND -2.5` is -3.
 - A real operation whose result is infinite or no number fails (`F-real-exception`, `F-division-by-zero`), and so
   does a complex one with such a part; zero to a negative power is a division by zero, also for a complex zero.
-  `--check=no-real` or the pragmat `PR real exceptions ieee PR` lets such values propagate. The elementary
+  `--check=no-real` or the pragmat `PR real exceptions ieee PR` lets such values propagate; a NaN, and a complex
+  number with a NaN part, is unequal to everything, itself included (`z = z` is false, `z /= z` true). The elementary
   functions (`sqrt`, `exp`, `ln`, `sin`, ...) are correctly rounded and give the same bits on every engine.
 - The bounds of a row assigned to a row name must be those of the name; that check belongs to `bounds`.
 - A semicolon before a closing symbol (`print (x); END`) is taken as absent, with `W-separator`.

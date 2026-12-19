@@ -7,6 +7,11 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-19
 
+- **X230a**: natively two complex numbers with a NaN part are unequal, at every size (`z = z` is FALSE and `z /= z`
+  TRUE for `z = nan I 1`; RR 10.2.3.7.f, g): the native emitter read the comparison of a part by its zero flag alone,
+  which an unordered comparison sets too, and asks the parity flag now as the real comparison does; the reference
+  interpreters and the C path were right (the review of X228, O1). `tests/run/compl_nan_equal.a68`: every size, a NaN
+  in either part, values, variables, row elements, a choice and the mixed forms, on every engine.
 - **X229**: a thread's cache of the collector goes back where the thread ends (`rt/sys/src/gc.rs`): the destructor of a
   key of the threads' library takes the allocator's lock, waits behind a collection that runs, takes the cache off the
   registry and gives back what it holds as a sweep does (a list to the class's free list, the rest of a range to its

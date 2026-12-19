@@ -4164,17 +4164,22 @@ DEF
                       ELSE sse ("        movsd %xmm0, (%rsi)"); sse ("        movsd %xmm1, 8(%rsi)") FI; yield_name
                     ELSE unsupported_compl FI
               END;
-            PROC compl_compare = (BOOL unequal) VOID:   { a1 = a2 or a1 /= a2, both parts }
+            { a1 = a2 or a1 /= a2, both parts (RR 10.2.3.7.f, g): a part is equal where the comparison is ordered and equal; an
+              unordered one (a NaN part) sets ZF too, so the parity flag is asked as real_cmp asks it (X230a: a NaN part compared
+              equal natively).  The flags of the second comparison are read before anything writes them; fstp writes none }
+            PROC compl_compare = (BOOL unequal) VOID:
               BEGIN INT cs = compl_size;
                     PROC yield_bool = VOID: BEGIN IF unequal THEN line ("        xorb $1, %al") FI; IF dst /= "" THEN line (("        movb %al, 0", dst)) FI END;
+                    PROC first_part = VOID: BEGIN line ("        sete %al"); line ("        setnp %cl"); line ("        andb %cl, %al") END;
+                    PROC second_part = VOID: BEGIN line ("        sete %cl"); line ("        setnp %dl"); line ("        andb %dl, %cl"); line ("        andb %cl, %al") END;
                     IF cs = 32 THEN
                       lc_load_to (a1, t1); lc_load_to (a2, t2);
-                      line (("        fldt 0", t2)); line (("        fldt 0", t1)); line ("        fucomip %st(1), %st"); line ("        fstp %st(0)"); line ("        sete %al");
-                      line (("        fldt 16", t2)); line (("        fldt 16", t1)); line ("        fucomip %st(1), %st"); line ("        fstp %st(0)"); line ("        sete %cl"); line ("        andb %cl, %al");
+                      line (("        fldt 0", t2)); line (("        fldt 0", t1)); line ("        fucomip %st(1), %st"); line ("        fstp %st(0)"); first_part;
+                      line (("        fldt 16", t2)); line (("        fldt 16", t1)); line ("        fucomip %st(1), %st"); line ("        fstp %st(0)"); second_part;
                       yield_bool
                     ELIF cs = 16 OR cs = 8 THEN
                       load_c (a1, "%xmm0", "%xmm1"); load_c (a2, "%xmm2", "%xmm3");
-                      sse ("        ucomisd %xmm2, %xmm0"); line ("        sete %al"); sse ("        ucomisd %xmm3, %xmm1"); line ("        sete %cl"); line ("        andb %cl, %al");
+                      sse ("        ucomisd %xmm2, %xmm0"); first_part; sse ("        ucomisd %xmm3, %xmm1"); second_part;
                       yield_bool
                     ELSE unsupported_compl FI
               END;
