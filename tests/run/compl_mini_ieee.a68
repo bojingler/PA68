@@ -1,0 +1,43 @@
+PR real exceptions ieee PR
+COMMENT compl_mini_ieee - (X228) without the real check a part of a SHORT SHORT COMPL or a SHORT SHORT SHORT COMPL beyond
+  FP8's 448 or FP4's 6 after its rounding is an infinity, a sum on the tie below the next value stays (448 + 16 is 448),
+  an integer beyond the format given to I or widened is an infinity too, and the parts of a division by a zero norm
+  are the format's NaN.  Before X228 every engine kept the binary64 parts (896 for 448 + 448), and a widening kept the
+  integer.  The expected parts are worked out apart (plan/scratch/x228/fpmodel.py) COMMENT
+BEGIN
+  PROC txt = (REAL x) STRING:
+    (x /= x | "nan" |: x > max_real | "+inf" |: x < -max_real | "-inf" | (x = 0.0 | (1.0 / x < 0.0 | "-0" | "+0") | fixed (x, 0, 9)));
+  PROC show = (STRING label, SHORT SHORT COMPL z) VOID: print ((label, " ", txt (LENG LENG re OF z), " ", txt (LENG LENG im OF z), new_line));
+  PROC showr = (STRING label, SHORT SHORT REAL x) VOID: print ((label, " ", txt (LENG LENG x), new_line));
+  SHORT SHORT COMPL wfp8 = (SHORT SHORT 448.0 I SHORT SHORT 448.0);
+  show ("fp8 w+w", wfp8 + wfp8);
+  show ("fp8 w*w", wfp8 * wfp8);
+  show ("fp8 -w-w", -wfp8 - wfp8);
+  show ("fp8 w+step", wfp8 + (SHORT SHORT 18.0 I SHORT SHORT 0.0));
+  show ("fp8 w+tie", wfp8 + (SHORT SHORT 16.0 I SHORT SHORT 0.0));
+  show ("fp8 k I -k", SHORT SHORT 1000 I -SHORT SHORT 1000);
+  SHORT SHORT INT bigfp8 = SHORT SHORT 1000, midfp8 = SHORT SHORT 17;
+  SHORT SHORT REAL rfp8 := bigfp8;
+  showr ("fp8 widened", rfp8);
+  SHORT SHORT COMPL cfp8 := -bigfp8;
+  show ("fp8 compl widened", cfp8);
+  SHORT SHORT COMPL dfp8 := (midfp8, bigfp8);
+  show ("fp8 display", dfp8);
+  show ("fp8 0/0", (SHORT SHORT 1.0 I SHORT SHORT 0.0) / (SHORT SHORT 0.0 I SHORT SHORT 0.0));
+  PROC show4 = (STRING label, SHORT SHORT SHORT COMPL z) VOID: print ((label, " ", txt (LENG LENG LENG re OF z), " ", txt (LENG LENG LENG im OF z), new_line));
+  PROC showr4 = (STRING label, SHORT SHORT SHORT REAL x) VOID: print ((label, " ", txt (LENG LENG LENG x), new_line));
+  SHORT SHORT SHORT COMPL wfp4 = (SHORT SHORT SHORT 6.0 I SHORT SHORT SHORT 6.0);
+  show4 ("fp4 w+w", wfp4 + wfp4);
+  show4 ("fp4 w*w", wfp4 * wfp4);
+  show4 ("fp4 -w-w", -wfp4 - wfp4);
+  show4 ("fp4 w+step", wfp4 + (SHORT SHORT SHORT 2.0 I SHORT SHORT SHORT 0.0));
+  show4 ("fp4 k I -k", SHORT SHORT SHORT 7 I -SHORT SHORT SHORT 7);
+  SHORT SHORT SHORT INT bigfp4 = SHORT SHORT SHORT 7, midfp4 = SHORT SHORT SHORT 5;
+  SHORT SHORT SHORT REAL rfp4 := bigfp4;
+  showr4 ("fp4 widened", rfp4);
+  SHORT SHORT SHORT COMPL cfp4 := -bigfp4;
+  show4 ("fp4 compl widened", cfp4);
+  SHORT SHORT SHORT COMPL dfp4 := (midfp4, bigfp4);
+  show4 ("fp4 display", dfp4);
+  show4 ("fp4 0/0", (SHORT SHORT SHORT 1.0 I SHORT SHORT SHORT 0.0) / (SHORT SHORT SHORT 0.0 I SHORT SHORT SHORT 0.0))
+END

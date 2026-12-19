@@ -19,7 +19,7 @@ native backend (E3) must agree with it bit for bit where values cross between en
 | `REAL` | `pa_real` = `double` | the platform format (D29) |
 | `LONG REAL`, `LONG LONG REAL` | `pa_lreal` = `long double` | the x87 extended format; `pa_ldiv`, `pa_lsqrt` … and the `l` variants of the C mathematical functions; denotations carry the `L` suffix |
 | `SHORT REAL` | `float` | binary32; computed in `pa_real` and rounded by `pa_fit_f`, which fails where a finite result has no binary32 value (`doc/floating.md`; until X107 C computed with the floats themselves and an overflow became an infinity unseen) |
-| `SHORT SHORT REAL`, `SHORT SHORT SHORT REAL` | `pa_real` holding a value rounded to FP8 E4M3 or FP4 E2M1 by `pa_round_fmt` after every operation | the storage is a double until the native backend packs them |
+| `SHORT SHORT REAL`, `SHORT SHORT SHORT REAL` | `pa_real` holding a value rounded to FP8 E4M3 or FP4 E2M1 by `pa_round_fmt` after every operation (a complex value's parts by `pa_round_pair`, X228) | the storage is a double until the native backend packs them |
 | `BOOL` | `pa_bool` = `uint8_t` | 0 or 1 |
 | `CHAR` | `pa_char` = `uint32_t` | a code point (UCS-4) |
 | `BITS` | `pa_bits` = `uint64_t` | bit 1 is the most significant of the width (RR 10.2.3.8) |

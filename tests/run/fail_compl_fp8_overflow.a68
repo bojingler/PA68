@@ -1,0 +1,8 @@
+COMMENT fail_compl_fp8_overflow - (X228) under the real check a part of a SHORT SHORT COMPL that lies beyond FP8 after its
+  rounding fails as a SHORT SHORT REAL result does, "real overflow in a short real": 448 + 448 is 896 in binary64, where
+  every engine kept it as the part before X228 COMMENT
+BEGIN SHORT SHORT COMPL w = SHORT SHORT 448.0 I SHORT SHORT 448.0;
+      print (("start", new_line));
+      SHORT SHORT COMPL p = w + w;
+      print (("not here", new_line))
+END

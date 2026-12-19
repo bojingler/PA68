@@ -885,9 +885,17 @@ DEF
       BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
             [1 : 0] Value none; call_value (task, act, pc, reg (act, a), none, node OF in)   # (X179c: no block of the heap for no arguments) #
       END;
+    COMMENT (X228) an integer widened to a real (RR 6.5.1, 2.1.3.1.e) is the real of the mode's size nearest to it: FP8, FP4 and
+      binary32 rounded as a result of that size is, binary64 too (the second stage's LONG REAL kept an INT beyond 2^53
+      exactly).  Beyond the largest value of FP8 or FP4 it is an overflow: under the real check the failure the compiled
+      engines' rounding gives ("real overflow in a short real"), an infinity without it COMMENT
     PROC op_widen = (REF Task task, REF Act act, INT pc) VOID:
       BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
-            set_reg (act, pc, widened (act, reg (act, a), m, mode OF instrs[a]))
+            Value v = widened (act, reg (act, a), m, mode OF instrs[a]);
+            IF kind (m) /= mk_real THEN set_reg (act, pc, v)
+            ELSE Value f = fit (m, v); BOOL over = real_overflowed; real_overflowed := FALSE;
+                 IF (over | real_on (node OF in) | FALSE) THEN hole_failed (task, node OF in, 4, "") ELSE set_reg (act, pc, f) FI
+            FI
       END;
     PROC op_unite = (REF Task task, REF Act act, INT pc) VOID:
       BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
@@ -3121,10 +3129,15 @@ DEF
       operands' size: LONG COMPL in the host's LONG REAL (lr says what the result is, false for a structure: the second stage
       computed LONG COMPL in binary64), COMPL and SHORT COMPL in binary64, and a SHORT COMPL's parts rounded to binary32 once, where
       the value is made, as the compiled engines store them (they were kept unrounded here, no values of their mode).  A part beyond
-      binary32 is an infinity, which compl_checked judges (X221) COMMENT
+      binary32 is an infinity, which compl_checked judges (X221).  (X228) The parts of a SHORT SHORT COMPL and a SHORT SHORT
+      SHORT COMPL are rounded to FP8 and FP4 once likewise (they were the formula's binary64 values on every engine), and a
+      COMPL's to binary64: a part the formula made is one already, an integer of I is the host's (the second stage's LONG REAL
+      holds an INT beyond 2^53 exactly) COMMENT
+    PROC part_sized = (LONG REAL x, INT size) LONG REAL: (size = 0 | long_of_treal (treal_of (x)) | round_real (x, size));
     PROC compl_sized = (REF Act act, INT psize, LONG REAL re, LONG REAL im) Value:
-      IF psize = -1 THEN BOOL was = real_overflowed; LONG REAL r32 = round_real (re, -1), i32 = round_real (im, -1); real_overflowed := was; mk_compl (act, r32, i32)
-      ELSE mk_compl (act, re, im) FI;
+      IF psize > 0 THEN mk_compl (act, re, im)
+      ELSE BOOL was = real_overflowed; LONG REAL r = part_sized (re, psize), i = part_sized (im, psize); real_overflowed := was; mk_compl (act, r, i)
+      FI;
     COMMENT (X221) a complex result under the real check (spec/manifest.md 7, 9; the coordinator's decision of 2026-12-14): a part
       that is not finite fails as a real result does, the real part first.  re and im are the parts the formula made, v the value
       made of them (a SHORT COMPL's parts rounded to binary32: "real overflow in a short real" where the part was finite before,
@@ -3184,8 +3197,14 @@ DEF
       BEGIN LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); r := ar END;
     PROC hole_compl_im = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); r := ai END;
+    { (X228) I of two integers is the display (a, b) of RR 10.2.3.3.u: each widened to the real of the size, an integer beyond
+      FP8 or FP4 an overflow there, judged under the real check as a complex result is (the real part first); two reals are of
+      the size already and pass as they are }
+    PROC integral_value = (Value v) BOOL: CASE v IN (LONG INT): TRUE, (REF Wide): TRUE OUT FALSE ESAC;
     PROC hole_compl_i = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
-      BEGIN r := mk_compl (act, real_of (a1), real_of (a2)) END;
+      BEGIN Value made = compl_sized (act, psize, real_of (a1), real_of (a2));
+            IF integral_value (a1) THEN compl_checked (task, node, real_of (a1), real_of (a2), made, r, set) ELSE r := made FI
+      END;
     PROC hole_compl_pow = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN
         BOOL lc = psize > 0; LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); LONG REAL xr := LONG 1.0, xi := LONG 0.0;

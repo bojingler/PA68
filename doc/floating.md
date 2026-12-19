@@ -12,6 +12,19 @@ formats are computed in binary64 and rounded exactly to their format at every co
 (`pa_round_fmt`, `pa_x_round_fmt`, the reference engine's `round_fmt`); binary32 results are converted
 from binary64 (`pa_fit_f`), which is exact rounding for the arithmetic operations.
 
+The parts of a `SHORT SHORT COMPL` and a `SHORT SHORT SHORT COMPL` are values of FP8 and FP4 (RR 10.2.2.f; X228): a
+complex operation computes its formula in binary64 and rounds each part once where the value is made, as a `SHORT
+COMPL`'s parts are rounded to binary32 (X212), the real part first: `pa_round_pair` in the C text, its entry
+`pa_x_round_pair` natively, `compl_sized` in the reference engine; under the real check a part beyond the format
+after its rounding fails "real overflow in a short real", one that is not finite as a real result does. An integer
+widened to a real, and each integer of `I` and `+*`, is the real of the size nearest to it: FP8 and FP4 rounded on every
+engine (an integer beyond the format is a real overflow; the optimiser keeps such a widening where its value is
+unused, since it may fail), binary32 and binary64 rounded in the reference engine too, whose second stage holds an
+`INT` beyond 2^53 exactly in its host's `LONG REAL`. A form with one integral operand (`z + 17`, `x * 17`, `z = 17`)
+takes the integer exactly into binary64 and rounds once, or compares with it; RR 10.2.3.5 and 10.2.3.7.p to w widen
+it to the format first (`(448 I 0) = SHORT SHORT 463` is false here, true by that reading: an open question,
+`ROADMAP.md`).
+
 ## No value-changing rewrites
 
 The C backend's output and the runtime are compiled with `-ffp-contract=off` (no fused multiply-add)
@@ -165,7 +178,7 @@ false). How each engine keeps the rule:
   `pa_rpow_rule`, `pa_lrpow_rule`, and natively `pa_x_rpow` against `pa_x_rpow_rule`: `tests/tools/nanrule-check.py`
   holds the choice, which no output shows); the runtime core keeps C's operators (REALMATH makes its NaNs by its own
   text). A complex operation's parts are read in the type the operation computes in: `pa_real` for `COMPL` and
-  `SHORT COMPL`, `pa_lreal` for `LONG COMPL`.
+  the three `SHORT` sizes, `pa_lreal` for `LONG COMPL`.
 - The reference engine decides the NaN of a binary64 sum and product itself (`r_add`, `r_mul` in `interp.a68`: ga68's
   C compiler commutes `+` and `*` in the first stage's engine; `-` and `/` keep the left NaN by the processor's rule),
   and holds a NaN of binary32, FP8 or FP4 as the format does through the generic caller (`pa_x_ffi_nan_as`), since it

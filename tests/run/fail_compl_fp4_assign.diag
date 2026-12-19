@@ -1,0 +1,1 @@
+fail_compl_fp4_assign.a68:6:9: error F-real-exception: real overflow in a short real in task main

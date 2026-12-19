@@ -96,8 +96,11 @@ what it still needs (the items are under their areas below):
   rules: the reviews are done (2026-12-11 and 2026-12-12; X204, X209 and X211 repaired their findings). What the
   promise still needs:
   - meanings that change when corrected: `AWAIT` of a future never assigned; an event routine
-    or a kept format that jumps back into an ended clause of labels; the parts of a `SHORT SHORT COMPL` and a
-    `SHORT SHORT SHORT COMPL`, which no engine rounds to FP8 and FP4;
+    or a kept format that jumps back into an ended clause of labels; the forms of the `SHORT` reals and complex
+    numbers with one integral operand, `=` and `/=` among them, if the owner decides for the Report's widening
+    (Runtime, below);
+  - engines that disagree: a complex `=` with a NaN part natively, `I` of two `LONG INT`s through C, a signalling NaN
+    given to `I` (Native emitter, below);
   - engines that disagree: the place a real sum of `PARALLEL` that leaves the reals fails at, through C.
 
   Legal programs that are refused (`E-MODE-3` for a routine text in parentheses, calls of row elements in bodies, the
@@ -179,6 +182,12 @@ construct costs in `doc/`.
 
 ### Native emitter and optimiser
 
+- [Beta 1] Natively (`pa68nrun`, the JIT, `pa68i --native`) two complex numbers with a NaN part compare equal at every
+  size (`z = z` TRUE): RR 10.2.3.7.f and the other engines say unequal (the review of X228, O1).
+- [Beta 1] Through C `I` and `+*` of two `LONG INT`s make the parts through binary64 (2^64 + 2048 becomes 2^64; the
+  other engines keep the x87 value; the review of X228, O2).
+- [Beta 1] A signalling NaN given to `I` is kept through C and quieted natively and by the stage-1 interpreter (the
+  stage-0 one quiets it where it reads it, manifest §12; the review of X228, O3).
 - [later] Deferred optimisations: escape analysis, chunking under the floating-point policy, atomic elision, code moved
   out of loops (D80's test of a mark is taken at every turn: `doc/native.md`, "What a jump over a declaration costs").
 - [later] What the code PA/68 writes costs, as the shipped interpreter shows it (`doc/native.md`, X179): prologues, a
@@ -193,8 +202,10 @@ construct costs in `doc/`.
 
 ### Runtime and collector
 
-- [Beta 1] The parts of a `SHORT SHORT COMPL` and of a `SHORT SHORT SHORT COMPL` are binary64 values on every engine,
-  not FP8 or FP4 ones (`z * z` of 1.125 parts has the part 2.53125, `w + w` of 448 parts 896); X221 found it.
+- [Beta 1] An owner's question (X228, asked, not decided): the forms with one integral operand of the `SHORT` reals
+  and complex numbers (RR 10.2.3.5.a to d, 10.2.3.7.p to w; `=` and `/=` by 10.2.3.7.u, w) widen the integer to the
+  format first; every engine takes it exactly into binary64 and rounds once or compares with it (`SHORT SHORT 0.5 +
+  SHORT SHORT 17` is 18, by the Report 16; `(448 I 0) = SHORT SHORT 463` is false, by the Report true).
 - [Beta 2] A task's stack that ends inside the runtime, a foreign function, an open group or a helper thread ends the
   program (D115, `doc/native.md`, X203b); the library's offers run kernels with frames of 44 KiB below that margin.
 - [Beta 2] A recursion without an end through `PAR` fills the memory on the native engine (24 GiB in 17 s: every

@@ -3550,7 +3550,7 @@ DEF
                   ELSE line (("        mov", (asize = 1 | "sbq " |: asize = 2 | "swq " |: asize = 4 | "slq " | "q "), val (a), ", %rax"));
                        IF size = 16 THEN line ("        pushq %rax"); line ("        fildq (%rsp)"); line ("        popq %rax"); line (("        fstpt ", val (i)))
                        ELIF size = 4 THEN sse ("        cvtsi2ssq %rax, %xmm0"); sse (("        movss %xmm0, ", val (i)))
-                       ELSE sse ("        cvtsi2sdq %rax, %xmm0"); sse (("        movsd %xmm0, ", val (i))) FI
+                       ELSE sse ("        cvtsi2sdq %rax, %xmm0"); round_fmt_xmm0 (eff_of (m), node OF in); sse (("        movsd %xmm0, ", val (i))) FI   { (X228) FP8 and FP4 rounded }
                   FI
                 ELIF asize = 8 AND size = 16 THEN line (("        fldl ", val (a))); line (("        fstpt ", val (i)))
                 ELIF asize = 4 AND size = 8 THEN sse (("        cvtss2sd ", val (a), ", %xmm0")); sse (("        movsd %xmm0, ", val (i)))
@@ -4056,6 +4056,21 @@ DEF
             PROC compl_size = INT:
               BEGIN INT cmode = (kd (m) = mk_struct | m |: kd (m1) = mk_struct | m1 |: kd (m1) = mk_ref | kid_of (cm (m1), 1) | m2); csize (cmode) END;
             PROC unsupported_compl = VOID: fail_call ("implementation", i, "complex arithmetic of this size is not generated natively yet");
+            { (X228) the size of a part of the complex operand or result: FP8 (-2) and FP4 (-3) parts are doubles, so that their
+              structure has binary64's 16 bytes and compl_size cannot tell them }
+            PROC compl_eff = INT:
+              BEGIN INT cmode = (kd (m) = mk_struct | m |: kd (m1) = mk_struct | m1 |: kd (m1) = mk_ref | kid_of (cm (m1), 1) | m2); eff_of (kid_of (cm (cmode), 1)) END;
+            { (X228) xmm0 and xmm1 rounded to FP8 or FP4 by pa_x_round_pair (re, im, sig, emin, max, node), which gives them back
+              in xmm0 and xmm1, the real part first: under the real check (by the node) a part that is not finite, or one beyond
+              the format, fails as a real result of the size does }
+            PROC round_pair_xmm = (INT eff) VOID:
+              BEGIN STRING l = const_label; ro ((l, ":")); ro (("        .double ", (eff = -2 | "448.0" | "6.0")));
+                    line (("        movq $", (eff = -2 | "4" | "2"), ", %rdi")); line (("        movq $", (eff = -2 | "-6" | "0"), ", %rsi")); sse (("        movsd ", l, "(%rip), %xmm2"));
+                    line (("        movq $", wk (node), ", %rdx")); line ("        call pa_x_round_pair")
+              END;
+            { a complex result in xmm0 and xmm1 made a value of its size: FP8 and FP4 parts rounded (and judged as rounded), the
+              others judged as they are (cchk_xmm) }
+            PROC fit_pair = (INT cs) VOID: BEGIN INT eff = compl_eff; IF eff = -2 OR eff = -3 THEN round_pair_xmm (eff) ELSE cchk_xmm (cs) FI END;
             PROC lc_load_to = (INT x, STRING tmp) VOID:
               IF kd (mode OF instrs[x]) = mk_struct THEN move (32, at_val (x), tmp)
               ELSE x87_load (x); line (("        fstpt 0", tmp)); line ("        fldz"); line (("        fstpt 16", tmp)) FI;
@@ -4128,7 +4143,7 @@ DEF
                       lc_load_to (a1, t1); lc_load_to (a2, t2);
                       IF real OF checks_here THEN line ("        subq $32, %rsp"); lc_binary (op, lc_store_stack); lc_check_stack; lc_give_dst; line ("        addq $32, %rsp")
                       ELSE lc_binary (op, lc_store_dst) FI
-                    ELIF cs = 16 OR cs = 8 THEN load_c (a1, "%xmm0", "%xmm1"); load_c (a2, "%xmm2", "%xmm3"); compl_arith (op); cchk_xmm (cs); store_c
+                    ELIF cs = 16 OR cs = 8 THEN load_c (a1, "%xmm0", "%xmm1"); load_c (a2, "%xmm2", "%xmm3"); compl_arith (op); fit_pair (cs); store_c
                     ELSE unsupported_compl FI
               END;
             PROC compl_assign = (STRING op) VOID:   { the name a1 op:= a2, yielding the name; (X221) under the check the name keeps its value where the result fails }
@@ -4143,7 +4158,7 @@ DEF
                     ELIF cs = 16 OR cs = 8 THEN
                       through_name;
                       IF fs = 4 THEN sse ("        cvtss2sd (%rsi), %xmm0"); sse ("        cvtss2sd 4(%rsi), %xmm1") ELSE sse ("        movsd (%rsi), %xmm0"); sse ("        movsd 8(%rsi), %xmm1") FI;
-                      load_c (a2, "%xmm2", "%xmm3"); compl_arith (op); cchk_xmm (cs);
+                      load_c (a2, "%xmm2", "%xmm3"); compl_arith (op); fit_pair (cs);
                       line (("        movq ", val (a1), ", %rsi"));
                       IF fs = 4 THEN sse ("        cvtsd2ss %xmm0, %xmm0"); sse ("        movss %xmm0, (%rsi)"); sse ("        cvtsd2ss %xmm1, %xmm1"); sse ("        movss %xmm1, 4(%rsi)")
                       ELSE sse ("        movsd %xmm0, (%rsi)"); sse ("        movsd %xmm1, 8(%rsi)") FI; yield_name
@@ -4564,11 +4579,12 @@ DEF
                     (load_c (a1, "%xmm0", "%xmm1"); sse ("        mulsd %xmm0, %xmm0"); sse ("        mulsd %xmm1, %xmm1"); sse ("        addsd %xmm1, %xmm0"); line (("        movq $", wk (node), ", %rdi")); line ("        call pa_x_sqrt"); store_real_result),
                     { arg: arctan2 (im, re); the zeros keep their signs (IEEE 754 atan2) }
                     (load_c (a1, "%xmm0", "%xmm1"); sse ("        movapd %xmm0, %xmm4"); sse ("        movapd %xmm1, %xmm0"); sse ("        movapd %xmm4, %xmm1"); line ("        call pa_x_rm_arctan2"); store_real_result),
-                    (load_real (a1, "%xmm0"); load_real (a2, "%xmm1"); store_c),
+                    { (X228) I of two integers: each widened to FP8 or FP4 (RR 10.2.3.3.u), an overflow judged as a complex result's }
+                    (load_real (a1, "%xmm0"); load_real (a2, "%xmm1"); IF kd (m1) = mk_int AND (compl_eff = -2 OR compl_eff = -3) THEN round_pair_xmm (compl_eff) FI; store_c),
                     { pow: re, im, the integral exponent and the result's address (binary64 parts); the exponent's load into xmm2 is dead text kept for the A/B of ST3, to go }
                     (load_c (a1, "%xmm0", "%xmm1"); load_c (a2, "%xmm2", "%xmm3"); load_int (a2, "%rdi"); line (("        leaq 0", t1, ", %rsi"));
                      line (("        movq $", wk (node), ", %rdx")); line (("        movq $", (real OF checks_here | "1" | "0"), ", %rcx")); line ("        call pa_n_cpow");
-                     sse (("        movsd 0", t1, ", %xmm0")); sse (("        movsd 8", t1, ", %xmm1")); cchk_xmm (cs); store_c),
+                     sse (("        movsd 0", t1, ", %xmm0")); sse (("        movsd 8", t1, ", %xmm1")); fit_pair (cs); store_c),
                     IF dst /= "" THEN
                       line (("        leaq 0", dst, ", %rdi")); line ("        movq $2, %rsi"); line (("        movq $", w (fs), ", %rdx")); line ("        call pa_n_row1_into");
                       line (("        movq 0", dst, ", %rsi")); move (cs, at_val (a1), "+0(%rsi)")

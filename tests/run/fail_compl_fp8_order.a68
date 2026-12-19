@@ -1,0 +1,8 @@
+COMMENT fail_compl_fp8_order - (X228) the real part of a SHORT SHORT COMPL result is judged first, as rounded: (448, 80) ** 116
+  has in binary64 a real part of about -1.7e307, finite and beyond FP8 ("real overflow in a short real"), and an infinite
+  imaginary part ("real overflow"): the failure says the first COMMENT
+BEGIN SHORT SHORT COMPL z = SHORT SHORT 448.0 I SHORT SHORT 80.0;
+      print (("start", new_line));
+      SHORT SHORT COMPL p = z ** 116;
+      print (("not here", new_line))
+END

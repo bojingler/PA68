@@ -147,6 +147,7 @@ pa_lreal pa_x_lln(pa_lreal x, int64_t node) { return pa_lln(x, node); }
 pa_lreal pa_x_llog10(pa_lreal x, int64_t node) { return pa_llog10(x, node); }
 pa_lreal pa_x_larctan2(pa_lreal y, pa_lreal x) { return pa_larctan2(y, x); }
 pa_real pa_x_round_fmt(pa_real x, int sig, int emin, pa_real max, int64_t node) { return pa_round_fmt(x, sig, emin, max, node); }
+pa_cpair pa_x_round_pair(pa_real re, pa_real im, int sig, int emin, pa_real max, int64_t node) { return pa_round_pair(re, im, sig, emin, max, node); }
 pa_int pa_x_sign_i(pa_int a) { return pa_sign_i(a); }
 pa_int pa_x_sign_r(pa_real a) { return pa_sign_r(a); }
 pa_bits pa_x_shl(pa_bits b, pa_int n) { return pa_shl(b, n); }

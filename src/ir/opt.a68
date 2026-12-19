@@ -728,6 +728,12 @@ DEF
       INT nm = nm OF t;
       [] INT canon_of = BEGIN [0 : nm] INT c; c[0] := 0; FOR m TO nm DO c[m] := canonical (t, m) OD; c END;
       [] INT kind_of = BEGIN [0 : nm] INT k; k[0] := mk_error; FOR m TO nm DO k[m] := kind_of_mode (t, canon_of[m]) OD; k END;
+      # (X228) the reals of FP8 and FP4: a widening to one may fail (an integer beyond the format is a real overflow under the
+        real check), so it is no pure value, to be deleted where it is unused or skipped where a branch is split #
+      [] BOOL mini_real = BEGIN [0 : nm] BOOL k; k[0] := FALSE;
+                                FOR m TO nm DO INT c = canon_of[m]; INT sz = size OF (modes OF t)[c]; k[m] := kind_of_mode (t, c) = mk_real AND (sz = -2 OR sz = -3) OD;
+                                k
+                          END;
       PROC owner = (INT r, INT depth) INT:   # the routine whose frame lies depth static links up #
         BEGIN INT q := r; FOR k TO depth DO IF q > 0 THEN q := parent OF routines[q] FI OD; q END;
       # ---- the first slot of every routine in one numbering of all slots; the entry nr + 1 holds their total ---- #
@@ -788,6 +794,7 @@ DEF
         BEGIN Routine rt = routines[r]; INT glo = first OF rt; INT n = count OF rt; INT lo = 1; INT hi = n; INT ns = nslots OF rt;
               INT c_forwarded := 0, c_deleted := 0, c_split := 0, c_elided := 0;   # the account #
               PROC kind = (INT m) INT: (m < 1 OR m > nm | mk_error | kind_of[m]);
+              PROC widen_may_fail = (Instr in) BOOL: (op OF in = io_widen | (mode OF in >= 1 AND mode OF in <= nm | mini_real[mode OF in] | FALSE) | FALSE);   # (X228) #
               INT lcap := 64 + 4 * n; INT lnx := 0; REF [] INT lext := HEAP [1 : lcap] INT;
               PROC rebase = (INT v) INT: (v >= glo AND v < glo + n | v - glo + 1 | v);
               # (X205, D116) f applied to every operand of in that names a value, in place: what remap_operands does, through
@@ -850,7 +857,8 @@ DEF
                     OD;
                     PROC pure_at = (INT k) BOOL:
                       BEGIN INT op = op OF ins[k];
-                            IF op = io_nop OR op = io_void OR pure_op (op) THEN TRUE
+                            IF widen_may_fail (ins[k]) THEN FALSE
+                            ELIF op = io_nop OR op = io_void OR pure_op (op) THEN TRUE
                             ELIF op = io_hole THEN pure_hole (symbols[a OF ins[k]])
                             ELIF op = io_select THEN kind (mode OF ins[a OF ins[k]]) /= mk_ref
                             ELSE FALSE
@@ -1048,7 +1056,8 @@ DEF
               PROC mark = (INT v) INT: BEGIN IF v >= lo AND v <= hi THEN used[v] := TRUE FI; v END;
               PROC deletable = (INT i) BOOL:
                 BEGIN Instr in = ins[i]; INT op = op OF in;
-                      IF pure_op (op) THEN TRUE
+                      IF widen_may_fail (in) THEN FALSE
+                      ELIF pure_op (op) THEN TRUE
                       ELIF op = io_select THEN kind (mode OF ins[a OF in]) /= mk_ref
                       ELIF op = io_lwb OR op = io_upb OR op = io_elems THEN b OF in = 0 AND kind (mode OF ins[a OF in]) /= mk_ref
                       ELSE FALSE

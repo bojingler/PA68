@@ -763,6 +763,10 @@ DEF
     "  if (y > max || y < -max) { if (PA_CHECK_REAL) pa_fail(""real exception"", node, ""real overflow in a short real""); return x < 0.0 ? -INFINITY : INFINITY; }",
     "  return y;",
     "}",
+    "/* (X228) the parts of a SHORT SHORT COMPL or a SHORT SHORT SHORT COMPL rounded to FP8 or FP4 once, where the value is made,",
+    "   the real part first: under the real check (by the node) a part that is not finite, or one beyond the format, fails as a",
+    "   real result of that size does, so that the parts are judged as they are rounded (spec/manifest.md 9) */",
+    "static inline pa_cpair pa_round_pair(pa_real re, pa_real im, int sig, int emin, pa_real max, int64_t node) { pa_cpair r; r.re = pa_round_fmt(re, sig, emin, max, node); r.im = pa_round_fmt(im, sig, emin, max, node); return r; }",
     "static inline pa_int pa_sign_i(pa_int a) { return a > 0 ? 1 : a < 0 ? -1 : 0; }",
     "static inline pa_int pa_sign_r(pa_real a) { return a > 0.0 ? 1 : a < 0.0 ? -1 : 0; }",
     "static inline pa_bits pa_shl(pa_bits b, pa_int n) { return n >= 64 ? 0 : n <= -64 ? 0 : n >= 0 ? b << n : b >> (-n); }",
@@ -1212,6 +1216,6 @@ DEF
     "}"
   );
   # (M3) a hash of the header, a part of an interface's abi (src/driver/pa68c.a68): objects made under another runtime header are refused #
-  PUB STRING c_header_hash = "b40bbfe8f4bb1561";
+  PUB STRING c_header_hash = "01e81bf6a59afc03";
   SKIP
 FED

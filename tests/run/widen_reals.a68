@@ -1,0 +1,23 @@
+COMMENT widen_reals - (X228) an integer widened to a real is the real of the mode's size nearest to it, ties to even (RR 6.5.1,
+  2.1.3.1.e): FP4 and FP8 on every engine, binary32 and binary64 in the reference interpreter too, which kept a SHORT INT
+  beyond 2^24 and, at the second stage, an INT beyond 2^53 exactly.  The parts of I and +* of two integers and of a
+  complex number widened from an integer likewise.  Every value is an integer: whole of ENTIER prints it exactly COMMENT
+BEGIN
+  SHORT INT s1 = SHORT 16777217, s3 = SHORT 16777219, sm = -SHORT 16777217;
+  SHORT REAL a := s1, b := s3, c := sm;
+  print (("binary32 ", whole (ENTIER LENG a, 0), " ", whole (ENTIER LENG b, 0), " ", whole (ENTIER LENG c, 0), new_line));
+  SHORT COMPL sz := s3; SHORT COMPL si = s1 I s3;
+  print (("binary32 compl ", whole (ENTIER LENG re OF sz, 0), " ", whole (ENTIER LENG re OF si, 0), " ", whole (ENTIER LENG im OF si, 0), new_line));
+  INT d1 = 9007199254740993, d3 = 9007199254740995;
+  REAL e := d1, f := d3;
+  print (("binary64 ", whole (ENTIER e, 0), " ", whole (ENTIER f, 0), new_line));
+  COMPL dz := d1; COMPL di = d3 +* d1;
+  print (("binary64 compl ", whole (ENTIER re OF dz, 0), " ", whole (ENTIER re OF di, 0), " ", whole (ENTIER im OF di, 0), new_line));
+  print (((e = 9007199254740992.0 | "binary64 equal" | "binary64 unequal"), new_line));
+  [] SHORT SHORT INT eights = (SHORT SHORT 17, SHORT SHORT 19, -SHORT SHORT 37, SHORT SHORT 300, SHORT SHORT 447, SHORT SHORT 449, SHORT SHORT 464, -SHORT SHORT 464);
+  FOR k TO UPB eights DO SHORT SHORT REAL r := eights[k]; print (("fp8 ", whole (eights[k], 0), " ", whole (ENTIER LENG LENG r, 0), new_line)) OD;
+  FOR k FROM -6 TO 6 DO
+    SHORT SHORT SHORT INT i = SHORTEN SHORTEN SHORTEN k; SHORT SHORT SHORT REAL r := i;
+    print (("fp4 ", whole (k, 0), " ", whole (ENTIER LENG LENG LENG r, 0), new_line))
+  OD
+END

@@ -1,0 +1,8 @@
+COMMENT fail_compl_fp4_assign - (X228) under the real check the assigning form of a SHORT SHORT SHORT COMPL fails where a part
+  of its result lies beyond FP4 after its rounding (6 times 2 is 12; FP4 holds 6 at most), "real overflow in a short
+  real" COMMENT
+BEGIN SHORT SHORT SHORT COMPL v := SHORT SHORT SHORT 6.0 I SHORT SHORT SHORT 1.0;
+      print (("start", new_line));
+      v *:= SHORT SHORT SHORT 2.0 I SHORT SHORT SHORT 0.0;
+      print (("not here", new_line))
+END

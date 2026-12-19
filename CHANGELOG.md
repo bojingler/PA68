@@ -5,9 +5,21 @@ sentences, those of the days before a line, older work a line for a work package
 the message of its commit (`git show <hash>`; a subject begins with the slice's name, so `git log --grep='^X34:'`
 finds one), and what stays true is in `doc/` and `spec/`. What comes next is in `ROADMAP.md`.
 
+## 2026-12-19
+
+- **X228a**: the parts of a `SHORT SHORT COMPL` and a `SHORT SHORT SHORT COMPL` are FP8 and FP4 values on every engine
+  (RR 10.2.2.f): a complex operation computes its formula in binary64 and rounds each part once, as a `SHORT COMPL`'s
+  are rounded to binary32; `z * z` of 1.125 parts is (0, 2.5), where every engine kept 2.53125, and `w + w` of 448
+  parts two infinities, under the real check "real overflow in a short real" (the real part judged first, as
+  rounded). An integer widened to a real, and each integer of `I` and `+*`, is the nearest real of the size: FP8 and
+  FP4 on every engine (17 is 16, 1000 an overflow), binary32 and binary64 in the reference interpreter too, which kept
+  a `SHORT INT` 16777217 and, at the second stage, an `INT` 2^53 + 1; the optimiser keeps such a widening where its
+  value is unused. Tests: `compl_fp8`, `compl_fp4`, `compl_mini_ieee`, `widen_reals` (expected from an exact model)
+  and seven `fail_` tests.
+
 ## 2026-12-18
 
-- **X220f**: a label definition or a completer directly in a module's prelude or postlude is refused with `E-SYN-54`
+- **X220f** `78a8733`: a label definition or a completer directly in a module's prelude or postlude is refused with `E-SYN-54`
   (Foundation §4.10, Amendment 4; Lindsey and Boom 4.9.1.e, f; decisions D123, D124), X220a's postlude labels and
   completers included, told at the label or the `EXIT` with nothing else of them (no `E-SYN-35`, no `W-before`); units
   separated by commas in a prelude are `E-MOD-6`, as in a postlude. A clause or a routine
@@ -17,17 +29,17 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   over what an accessor applies), each piece first shown to be reached by no program of the checks. The tests of X138
   and X202 with such labels became one refusal test, two were rewritten with the tail of the prelude in a clause, and
   the amendment's legal module is a test of its own; the module generators make the refused text.
-- **X225c**: `FLEX` in a formal declarer is `E-MODE-137`, for `PROC` and `PURE PROC` alike (RR 4.6.1.b, g: `FLEX` is
+- **X225c** `0de5735`: `FLEX` in a formal declarer is `E-MODE-137`, for `PROC` and `PURE PROC` alike (RR 4.6.1.b, g: `FLEX` is
   virtual or actual only; D124): a parameter, a yield, an identity, a cast, a specification, an operator's plan, a
   union's constituent, and a field of a structure in any of them; it was taken. `REF FLEX [] INT` stays (virtual), and
   so do `STRING` and a declared flexible mode there, which name the deflexed mode. GNU's `FLEX []INT list = 10` is
   refused with it (its two execute tests are in the allow-lists).
-- **X225b**: the declarer after `FUT` is formal wherever `FUT` stands (Foundation 1.3.1 Amendment 4, §2.13.1; D124):
+- **X225b** `1c03335`: the declarer after `FUT` is formal wherever `FUT` stands (Foundation 1.3.1 Amendment 4, §2.13.1; D124):
   bounds or `FLEX` there, directly, in a field or in a row's element, are `E-SYN-55` in an identity, a parameter, a
   cast, behind `REF`, a generator, a variable declaration and a mode declaration; a `REF`, `PROC`, `PURE PROC` or
   `UNION` inside keeps its own rule (`E-MODE-137`). The check of declarers had no arm for `FUT`: `FUT [1 : 3] INT`
   and `FUT FLEX [] INT` were taken everywhere, and the declarers behind them went unchecked.
-- **X225a**: a formal declarer specifies a deflexed mode (RR 4.6.1.b; Foundation 1.3.1 Amendment 4, §2.13.1; D124)
+- **X225a** `da70d74`: a formal declarer specifies a deflexed mode (RR 4.6.1.b; Foundation 1.3.1 Amendment 4, §2.13.1; D124)
   in the mode table itself: the parameters and the yield of a routine mode, `PURE` or not, the mode after `FUT`, the
   constituents of a union, and a formal declarer by itself. `PROC (STRING) STRING` is `PROC ([] CHAR) [] CHAR` (a
   routine of the one was no value of the other, `E-MODE-110`), `FUT STRING` is `FUT [] CHAR`, `UNION ([] STRING,
@@ -38,11 +50,11 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   spellings (`E-MODE-103`), a union of one and a name of the other (`E-MODE-138`), two operators of one range on
   operands the two spellings relate (`E-ID-7`), two modules of one revelation that publicize such operators
   (`E-MOD-3`). The interface format is 2: an object of an earlier build is `E-MOD-20` (the order of union tags).
-- **X224b**: `spec/foundation_specification.md` is Foundation 1.3.1 with its Amendments 1 to 4 (annex A-46 to
+- **X224b** `fd587ca`: `spec/foundation_specification.md` is Foundation 1.3.1 with its Amendments 1 to 4 (annex A-46 to
   A-53): failures of several constituents, events not mended, durable and foreign callbacks, labels and
   completers in a module (§4.10, `E-SYN-54`), the declarers after `FUT` and of `PURE PROC` formal (§2.13.1,
   `E-SYN-55`); both codes are in the catalogue, never issued until X220f and X225 (D124).
-- **X224a**: our `E-SYN-54` (a size beyond those PA/68 provides, D103) is `E-SYN-61` and our `E-SYN-55` (the in
+- **X224a** `7dbe132`: our `E-SYN-54` (a size beyond those PA/68 provides, D103) is `E-SYN-61` and our `E-SYN-55` (the in
   part of a case clause, D110) is `E-SYN-62` (D124): Foundation 1.3.1 Amendment 4 gives `E-SYN-54` and `E-SYN-55`
   meanings of its own, and the owner kept the specification's numbers.
 - **X221c** `4345e00`: complex results and the real check, by manifest 7's rule (the coordinator's decision of 2026-12-14).

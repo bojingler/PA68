@@ -1,0 +1,8 @@
+COMMENT fail_widen_fp8 - (X228) an integer widened to a SHORT SHORT REAL is the FP8 value nearest to it (RR 6.5.1, 2.1.3.1.e):
+  1000 lies beyond FP8's 448, a real overflow, under the real check "real overflow in a short real" (every engine kept
+  1000 before X228) COMMENT
+BEGIN SHORT SHORT INT k = SHORT SHORT 1000;
+      print (("start", new_line));
+      SHORT SHORT REAL r := k;
+      print (("not here", new_line))
+END

@@ -236,7 +236,9 @@ wrong and names the rule of the Report.
 - Sizes: `INT`, `BITS` are 64 bits, `REAL` is binary64, `COMPL` two of them. Integers and bits have three
   `SHORT` sizes (8, 16, 32 bits) and `LONG` of 128 bits; `LONG LONG` is as wide as `LONG` and another mode. Reals:
   `SHORT REAL` binary32, `LONG REAL` the x87 format of 80 bits, `SHORT SHORT REAL` FP8 (E4M3) and
-  `SHORT SHORT SHORT REAL` FP4 (E2M1). The fixed-width names `INT8` to `INT128`, `BITS8` to `BITS128`, `REAL32`,
+  `SHORT SHORT SHORT REAL` FP4 (E2M1); a complex number has two reals of its size, each rounded once after an
+  operation, and an integer widened to FP8 or FP4 is rounded too (17 is 16; beyond the format a real overflow). The
+  fixed-width names `INT8` to `INT128`, `BITS8` to `BITS128`, `REAL32`,
   `REAL64`, `REAL80` are the same modes. `CHAR` is a Unicode scalar value (`max_abs_char` is 1114111); sources are
   UTF-8, and a malformed sequence, in a comment, a string or the prose of a Markdown source too, is `E-LEX-100`, as is
   the replacement character U+FFFD itself: a string writes it `'(uFFFD)` (`reference/traps.md`).

@@ -1,0 +1,7 @@
+COMMENT fail_compl_fp8_ints - (X228) I of two integers widens each to the real of its size (RR 10.2.3.3.u): an integer beyond
+  FP8 is a real overflow there, under the real check "real overflow in a short real" COMMENT
+BEGIN SHORT SHORT INT big = SHORT SHORT 1000, small = SHORT SHORT 3;
+      print (("start", new_line));
+      SHORT SHORT COMPL z = small I big;
+      print (("not here", new_line))
+END

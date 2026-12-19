@@ -1,0 +1,19 @@
+fp8 w+w +inf +inf
+fp8 w*w +0 +inf
+fp8 -w-w -inf -inf
+fp8 w+step +inf 448.000000000
+fp8 w+tie 448.000000000 448.000000000
+fp8 k I -k +inf -inf
+fp8 widened +inf
+fp8 compl widened -inf +0
+fp8 display 16.000000000 +inf
+fp8 0/0 nan nan
+fp4 w+w +inf +inf
+fp4 w*w +0 +inf
+fp4 -w-w -inf -inf
+fp4 w+step +inf 6.000000000
+fp4 k I -k +inf -inf
+fp4 widened +inf
+fp4 compl widened -inf +0
+fp4 display 4.000000000 +inf
+fp4 0/0 nan nan

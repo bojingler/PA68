@@ -941,10 +941,20 @@ DEF
               formula's values, a division by zero included #
             BOOL cchecked = ODD (bits_at (node) OVER 4) AND NOT runtime_unit;   { (X222) by the node's checks }
             STRING cchk = (lc | "pa_lcchk(" |: psize = -1 | "pa_cchk_f(" | "pa_cchk(");
+            # (X228) the parts of a SHORT SHORT COMPL and a SHORT SHORT SHORT COMPL rounded to FP8 and FP4 once, where the value is
+              made (they were binary64 values): pa_round_pair, the real part first, which under the real check (by the node) judges
+              the rounded parts as a real result of the size is judged ("real overflow in a short real" beyond the format) #
+            BOOL mini = psize = -2 OR psize = -3;
+            PROC rounded_pair = (STRING re, STRING im) STRING: "pa_round_pair(" + re + ", " + im + (psize = -2 | ", 4, -6, 448.0, " | ", 2, 0, 6.0, ") + nd + ")";
+            PROC mk_mini = (STRING re, STRING im) STRING: "({ pa_cpair p_ = " + rounded_pair (re, im) + "; ((" + ct + "){ p_.re, p_.im }); })";
             PROC mk_c = (STRING re, STRING im) STRING:
-              (cchecked | "({ " + cty + " cr_ = " + re + ", ci_ = " + im + "; " + cchk + "cr_, ci_, " + nd + "); ((" + ct + "){ cr_, ci_ }); })" | mk_compl (re, im));
+              (mini | mk_mini (re, im)
+               |: cchecked | "({ " + cty + " cr_ = " + re + ", ci_ = " + im + "; " + cchk + "cr_, ci_, " + nd + "); ((" + ct + "){ cr_, ci_ }); })" | mk_compl (re, im));
             PROC st_c = (STRING re, STRING im) STRING:
-              (cchecked
+              (mini
+               | "(pa_check_nil(" + a1 + ", " + nd + ", " + q ("assignation to NIL") + "), ({ pa_cpair p_ = " + rounded_pair (re, im) + "; *(" + compl_ct + " *)" + a1
+                 + ".p = ((" + compl_ct + "){ p_.re, p_.im }); }), " + a1 + ")"
+               |: cchecked
                | "(pa_check_nil(" + a1 + ", " + nd + ", " + q ("assignation to NIL") + "), ({ " + cty + " cr_ = " + re + ", ci_ = " + im + "; " + cchk + "cr_, ci_, " + nd
                  + "); *(" + compl_ct + " *)" + a1 + ".p = ((" + compl_ct + "){ cr_, ci_ }); }), " + a1 + ")"
                | compl_store (re, im));
@@ -1074,7 +1084,7 @@ DEF
               (rp + "arctan2(" + ai + ", " + ar + ")"   # the x87 form for LONG COMPL; the zeros keep their signs (IEEE 754 atan2) #),
               (ar),
               (ai),
-              (mk_compl (r1, r2)),
+              ((mini AND kd (m1) = mk_int | mk_mini (r1, r2) | mk_compl (r1, r2))),   # (X228) I of two integers: each widened to FP8 or FP4 #
               (
                 "({ " + cty + " xr = 1.0, xi = 0.0, cr = " + ar + ", ci = " + ai + "; pa_int e = " + a2 + "; for (pa_int k = 0; k < (e < 0 ? -e : e); k++) { " + cty + " nr = "
                 + crop ("sub", lc, crop ("mul", lc, "xr", "cr"), crop ("mul", lc, "xi", "ci")) + "; xi = " + crop ("add", lc, crop ("mul", lc, "xr", "ci"), crop ("mul", lc, "xi", "cr")) + "; xr = nr; } "
@@ -2100,7 +2110,8 @@ DEF
       PROC op_widen = (INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
           INT k = kd (m); INT sk = kd (mode OF instrs[a]);
-          IF k = mk_real THEN def (i, ("((", ctype (m), ")", reg (a), ")"))
+          IF k = mk_real THEN   # (X228) an integer widened to FP8 or FP4 is rounded to the format (the other sizes by C's conversion) #
+            def (i, ((sz (m) = -2 OR sz (m) = -3 | fit_c (m, "((pa_real)" + reg (a) + ")", wn (node OF in)) | "((" + ctype (m) + ")" + reg (a) + ")")))
           ELIF k = mk_struct THEN def (i, ("{ (", ctype (kid (m, 1)), ")", reg (a), ", 0.0 }"))
           ELIF k = mk_row AND sk = mk_bits THEN   # the row has L bits width elements #
             INT wd = width_of_size (sz (mode OF instrs[a]));

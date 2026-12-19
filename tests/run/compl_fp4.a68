@@ -1,0 +1,60 @@
+COMMENT compl_fp4 - (X228) the parts of a SHORT SHORT SHORT COMPL are FP4 E2M1 values (RR 10.2.2.f; spec/manifest.md 2.3,
+  9), the values 0, 0.5, 1, 1.5, 2, 3, 4 and 6 of each sign: an operation computes its formula in binary64 and rounds
+  each part once, I and +* of two integers and a widening round each integer (5 is 4), on every engine.  The expected
+  parts are worked out apart (plan/scratch/x228/fpmodel.py); before X228 every engine kept the binary64 parts COMMENT
+BEGIN
+  PROC txt = (REAL x) STRING: (x = 0.0 | (ARG (-1.0 I x) < 0.0 | "-0" | "+0") | fixed (x, 0, 9));
+  PROC show = (STRING label, SHORT SHORT SHORT COMPL z) VOID: print ((label, " ", txt (LENG LENG LENG re OF z), " ", txt (LENG LENG LENG im OF z), new_line));
+  PROC showr = (STRING label, SHORT SHORT SHORT REAL x) VOID: print ((label, " ", txt (LENG LENG LENG x), new_line));
+  SHORT SHORT SHORT COMPL z = (SHORT SHORT SHORT 1.5 I SHORT SHORT SHORT 1.5), u = (SHORT SHORT SHORT 2.0 I -SHORT SHORT SHORT 0.5), s = (SHORT SHORT SHORT 0.5 I SHORT SHORT SHORT 0.5);
+  show ("z+u", z + u);
+  show ("z-u", z - u);
+  show ("z*z", z * z);
+  show ("z*u", z * u);
+  show ("z/u", z / u);
+  show ("u/z", u / z);
+  show ("s*s", s * s);
+  show ("s*u", s * u);
+  show ("u**2", u ** 2);
+  show ("z**3", z ** 3);
+  show ("u**-1", u ** -1);
+  show ("z**-2", z ** -2);
+  show ("-u", -u);
+  show ("conj u", CONJ u);
+  show ("+z", + z);
+  show ("conj r", CONJ (SHORT SHORT SHORT 1.5 I SHORT SHORT SHORT 0.0));
+  SHORT SHORT SHORT COMPL v := z; v *:= u;
+  show ("v*:=u", v);
+  v /:= z;
+  show ("v/:=z", v);
+  v +:= SHORT SHORT SHORT 0.5;
+  show ("v+:=r", v);
+  v -:= SHORT SHORT SHORT 1;
+  show ("v-:=i", v);
+  v := z; v -:= u;
+  show ("v-:=u", v);
+  show ("z*r", z * SHORT SHORT SHORT 1.5);
+  show ("r-z", SHORT SHORT SHORT 0.5 - z);
+  show ("z/r", z / SHORT SHORT SHORT 1.5);
+  show ("z+i", z + SHORT SHORT SHORT 1);
+  show ("i*u", SHORT SHORT SHORT 3 * u);
+  show ("u/i", u / SHORT SHORT SHORT 1);
+  SHORT SHORT SHORT COMPL h = (SHORT SHORT SHORT 1.0 I SHORT SHORT SHORT 1.0);
+  print (((RE (z + h) = RE z + RE h | "parts as reals" | "parts unlike reals"), " ", (IM (z + h) = IM z + IM h | "parts as reals" | "parts unlike reals"), new_line));
+  SHORT SHORT SHORT INT k5 = SHORT SHORT SHORT 5, k3 = SHORT SHORT SHORT 3, km5 = -SHORT SHORT SHORT 5, k6 = SHORT SHORT SHORT 6;
+  show ("5 I -5", k5 I km5);
+  show ("3 +* 6", k3 +* k6);
+  show ("r I 5", SHORT SHORT SHORT 0.5 I k5);
+  SHORT SHORT SHORT COMPL c := k5;
+  show ("widened", c);
+  SHORT SHORT SHORT COMPL d := (km5, k3);
+  show ("display", d);
+  SHORT SHORT SHORT REAL w := km5;
+  showr ("real widened", w);
+  showr ("abs u", ABS u);
+  showr ("arg u", ARG u);
+  showr ("im", IM (z * z));
+  show ("shorten", SHORTEN (SHORT SHORT 1.25 I -SHORT SHORT 2.75));
+  [] SHORT SHORT SHORT COMPL q = DPAR FOR k TO 4 DO z * u OD;
+  show ("dpar", q[2])
+END

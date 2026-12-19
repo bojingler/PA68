@@ -1,0 +1,7 @@
+COMMENT fail_widen_fp4_cast - (X228) a widening to FP4 may fail (7 lies beyond FP4's 6, under the real check "real overflow in
+  a short real"), so the optimiser keeps it where its value is voided: the cast below fails with and without --opt COMMENT
+BEGIN SHORT SHORT SHORT INT k = SHORT SHORT SHORT 7;
+      print (("start", new_line));
+      SHORT SHORT SHORT REAL (k);
+      print (("not here", new_line))
+END
