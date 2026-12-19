@@ -1,0 +1,55 @@
+COMMENT compl_signalling - a signalling NaN in a complex number (spec/manifest.md 9; X230c)
+
+  `I` and `+*` of two reals are the display (a, b) (RR 10.2.3.4.s): no operation, so a signalling NaN stays one, as in a
+  display, a widening or an assignation; monadic `-` and `CONJ` are the real monadic minus on the parts (RR 10.2.3.7.i, e),
+  which changes the sign bit alone; `+`, `RE` and `IM` change nothing; `LENG` and `SHORTEN` between two formats keep the
+  sign and the payload's leading bits, quieted, and the two sizes of the x87 format are one format.  The native engine
+  quieted the binary32 parts of `I`, `-` and `CONJ` (a way through a double), the C path kept a signalling NaN through
+  `SHORTEN LENG` of a real (its compiler took the two conversions for none).  Every value is worked out from the rule
+  (plan/scratch/x230/model.py).  The reference interpreter holds a real in its widest format and quiets a signalling NaN
+  as it takes it from C (spec/manifest.md 12): this text is the compiled engines' COMMENT
+PR check no-real PR
+BEGIN
+  PROC (REF BITS, REF REAL, INT) VOID out_r = NEST C "memcpy";
+  PROC (REF REAL, REF BITS, INT) VOID in_r = NEST C "memcpy";
+  PROC (REF SHORT BITS, REF SHORT REAL, INT) VOID out_s = NEST C "memcpy";
+  PROC (REF SHORT REAL, REF SHORT BITS, INT) VOID in_s = NEST C "memcpy";
+  PROC (REF LONG BITS, REF LONG REAL, INT) VOID out_l = NEST C "memcpy";
+  PROC (REF LONG REAL, REF LONG BITS, INT) VOID in_l = NEST C "memcpy";
+  PROC (LONG BITS, INT) STRING hex := (LONG BITS b, INT n) STRING:   { a variable, whose calls are not put in place: the program's routine stays small for the C compiler }
+    BEGIN STRING s := ""; FOR k FROM n - 1 BY -1 TO 0 DO s +:= "0123456789abcdef"[SHORTEN ABS ((b SHR (4 * k)) AND LONG 16rf) + 1] OD; s END;
+  PROC rb = (REAL x) STRING: BEGIN BITS r := 16r0; REAL y := x; out_r (r, y, 8); hex (LENG r, 16) END;
+  PROC sb = (SHORT REAL x) STRING: BEGIN SHORT BITS r := SHORTEN 16r0; SHORT REAL y := x; out_s (r, y, 4); hex (LENG LENG r, 8) END;
+  PROC lb = (LONG REAL x) STRING: BEGIN LONG BITS r := LONG 16r0; LONG REAL y := x; out_l (r, y, 10); hex (r, 20) END;
+  PROC r_of = (BITS b) REAL: BEGIN REAL r := 0.0; BITS y := b; in_r (r, y, 8); r END;
+  PROC s_of = (SHORT BITS b) SHORT REAL: BEGIN SHORT REAL r := SHORTEN 0.0; SHORT BITS y := b; in_s (r, y, 4); r END;
+  PROC l_of = (LONG BITS b) LONG REAL: BEGIN LONG REAL r := LONG 0.0; LONG BITS y := b; in_l (r, y, 10); r END;
+  PROC sc = (SHORT COMPL z) STRING: sb (re OF z) + " " + sb (im OF z);
+  PROC cc = (COMPL z) STRING: rb (re OF z) + " " + rb (im OF z);
+  PROC lc = (LONG COMPL z) STRING: lb (re OF z) + " " + lb (im OF z);
+  SHORT REAL s = s_of (SHORTEN 16r7fa00001), t = s_of (SHORTEN 16rffa00333);
+  REAL r = r_of (16r7ff4000000000001), q = r_of (16rfff0000000000777);
+  LONG REAL l = l_of (LONG 16r7fff8000000000999000), k = l_of (LONG 16rffff8000000000111800);
+  [] SHORT REAL srow = (t, s);
+
+  SHORT COMPL s1 = s I t, s2 = s +* t, s3 = (s, t), s6 = srow[2] I srow[1]; SHORT COMPL s4 := s; SHORT COMPL s5 := s1; SHORT REAL sv := t;
+  print (("short I ", sc (s1), " +* ", sc (s2), " display ", sc (s3), " row ", sc (s6), " widened ", sc (s4), " variable ", sc (s5), " ", sc (sv I sv), new_line));
+  [] SHORT COMPL zrow = (s3, s1);
+  print (("short - ", sc (- s3), " + ", sc (+ s3), " conj ", sc (CONJ s3), " re ", sb (RE s3), " im ", sb (IM s3), " of I ", sc (- s1), " ", sc (CONJ s1),
+          " row ", sc (- zrow[1]), " ", sc (CONJ zrow[2]), " twice ", sc (- CONJ - s1), new_line));
+  print (("short mixed ", sc (s I SHORTEN 2), " ", sc (SHORTEN 2 I t), " leng ", cc (LENG s3), " shorten leng ", sc (SHORTEN LENG s3), new_line));
+
+  COMPL c1 = r I q, c2 = r +* q, c3 = (r, q); COMPL c4 := r; COMPL c5 := c1;
+  print (("compl I ", cc (c1), " +* ", cc (c2), " display ", cc (c3), " widened ", cc (c4), " variable ", cc (c5), new_line));
+  print (("compl - ", cc (- c1), " + ", cc (+ c1), " conj ", cc (CONJ c1), " re ", rb (RE c1), " im ", rb (IM c1), new_line));
+  print (("compl shorten ", sc (SHORTEN c1), " leng ", lc (LENG c1), " leng shorten ", cc (LENG SHORTEN c1), " shorten leng ", cc (SHORTEN LENG c1), new_line));
+
+  LONG COMPL l1 = l I k, l2 = l +* k, l3 = (l, k); LONG COMPL l4 := l; LONG COMPL l5 := l1;
+  print (("long I ", lc (l1), " +* ", lc (l2), " display ", lc (l3), " widened ", lc (l4), " variable ", lc (l5), new_line));
+  print (("long - ", lc (- l1), " + ", lc (+ l1), " conj ", lc (CONJ l1), " re ", lb (RE l1), " im ", lb (IM l1), new_line));
+  print (("long shorten ", cc (SHORTEN l1), " shorten leng ", lc (SHORTEN LENG l1), new_line));
+
+  REAL rv := r; SHORT REAL ss := s;
+  print (("real shorten leng ", sb (SHORTEN LENG s), " ", sb (SHORTEN LENG ss), " ", rb (SHORTEN LENG r), " ", rb (SHORTEN LENG rv), " ", sb (SHORTEN SHORTEN LENG LENG s),
+          " leng shorten ", rb (LENG SHORTEN r), " leng ", rb (LENG s), " ", lb (LENG r), " ", lb (LENG LENG s), new_line))
+END

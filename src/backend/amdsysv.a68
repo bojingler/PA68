@@ -4051,6 +4051,15 @@ DEF
               END;
             PROC sign_mask_xmm2 = VOID:   { the sign bit of a double into xmm2 }
               BEGIN STRING l = const_label; ro ((l, ":")); ro ("        .quad 0x8000000000000000"); line (("        movq ", l, "(%rip), %rax")); sse ("        movq %rax, %xmm2") END;
+            { (X230c) a SHORT COMPL whose parts no operation touches (I of two SHORT REALs; monadic - and CONJ without the real
+              check, which change sign bits alone) is made of the binary32 values as they are: the way through a double (load_c,
+              store_c) quiets a signalling NaN, which spec/manifest.md 9 keeps where no operation is.  The parts in xmm0 and xmm1 }
+            PROC store_f_pair = VOID: IF dst /= "" THEN sse (("        movss %xmm0, 0", dst)); sse (("        movss %xmm1, 4", dst)) FI;
+            PROC binary32_signs = (BOOL re_too) VOID:
+              BEGIN STRING l = const_label; ro ((l, ":")); ro ("        .long 0x80000000");
+                    sse (("        movss ", val (a1), ", %xmm0")); sse (("        movss ", addr (a1, 4), ", %xmm1")); sse (("        movss ", l, "(%rip), %xmm2"));
+                    IF re_too THEN sse ("        xorps %xmm2, %xmm0") FI; sse ("        xorps %xmm2, %xmm1"); store_f_pair
+              END;
             { complex numbers: the structure and its parts take 8 and 4 bytes for SHORT, 16 and 8 for binary64, 32 and 16 for the x87
               format; the x87 forms copy the operands into the temporaries (re at 0, im at 16) and compute on the x87 stack }
             PROC compl_size = INT:
@@ -4578,14 +4587,19 @@ DEF
                      IF dst /= "" THEN move (fs, at_val (a1), dst) FI),
                     (IF real OF checks_here THEN sse (((fs = 4 | "        cvtss2sd " | "        movsd "), addr (a1, fs), ", %xmm0")); cchk_part ("%xmm0", 16) FI;
                      IF dst /= "" THEN move (fs, at_addr (a1, fs), dst) FI),
-                    (load_c (a1, "%xmm0", "%xmm1"); sign_mask_xmm2; sse ("        xorpd %xmm2, %xmm0"); sse ("        xorpd %xmm2, %xmm1"); cchk_xmm (cs); store_c),
-                    (load_c (a1, "%xmm0", "%xmm1"); sign_mask_xmm2; sse ("        xorpd %xmm2, %xmm1"); cchk_xmm (cs); store_c),
+                    IF cs = 8 AND NOT real OF checks_here THEN binary32_signs (TRUE)
+                    ELSE load_c (a1, "%xmm0", "%xmm1"); sign_mask_xmm2; sse ("        xorpd %xmm2, %xmm0"); sse ("        xorpd %xmm2, %xmm1"); cchk_xmm (cs); store_c FI,
+                    IF cs = 8 AND NOT real OF checks_here THEN binary32_signs (FALSE)
+                    ELSE load_c (a1, "%xmm0", "%xmm1"); sign_mask_xmm2; sse ("        xorpd %xmm2, %xmm1"); cchk_xmm (cs); store_c FI,
                     (IF real OF checks_here THEN load_c (a1, "%xmm0", "%xmm1"); cchk_xmm (cs) FI; IF dst /= "" THEN move (cs, at_val (a1), dst) FI),
                     (load_c (a1, "%xmm0", "%xmm1"); sse ("        mulsd %xmm0, %xmm0"); sse ("        mulsd %xmm1, %xmm1"); sse ("        addsd %xmm1, %xmm0"); line (("        movq $", wk (node), ", %rdi")); line ("        call pa_x_sqrt"); store_real_result),
                     { arg: arctan2 (im, re); the zeros keep their signs (IEEE 754 atan2) }
                     (load_c (a1, "%xmm0", "%xmm1"); sse ("        movapd %xmm0, %xmm4"); sse ("        movapd %xmm1, %xmm0"); sse ("        movapd %xmm4, %xmm1"); line ("        call pa_x_rm_arctan2"); store_real_result),
-                    { (X228) I of two integers: each widened to FP8 or FP4 (RR 10.2.3.3.u), an overflow judged as a complex result's }
-                    (load_real (a1, "%xmm0"); load_real (a2, "%xmm1"); IF kd (m1) = mk_int AND (compl_eff = -2 OR compl_eff = -3) THEN round_pair_xmm (compl_eff) FI; store_c),
+                    { (X228) I of two integers: each widened to FP8 or FP4 (RR 10.2.3.3.u), an overflow judged as a complex result's;
+                      (X230c) I of two SHORT REALs: the display (a, b) (RR 10.2.3.4.s), the binary32 values moved as they are (the
+                      hole's operands are of one kind: a real with an integer is a display of the prelude's, which widens) }
+                    IF cs = 8 AND kd (m1) = mk_real THEN sse (("        movss ", val (a1), ", %xmm0")); sse (("        movss ", val (a2), ", %xmm1")); store_f_pair
+                    ELSE load_real (a1, "%xmm0"); load_real (a2, "%xmm1"); IF kd (m1) = mk_int AND (compl_eff = -2 OR compl_eff = -3) THEN round_pair_xmm (compl_eff) FI; store_c FI,
                     { pow: re, im, the integral exponent and the result's address (binary64 parts); the exponent's load into xmm2 is dead text kept for the A/B of ST3, to go }
                     (load_c (a1, "%xmm0", "%xmm1"); load_c (a2, "%xmm2", "%xmm3"); load_int (a2, "%rdi"); line (("        leaq 0", t1, ", %rsi"));
                      line (("        movq $", wk (node), ", %rdx")); line (("        movq $", (real OF checks_here | "1" | "0"), ", %rcx")); line ("        call pa_n_cpow");

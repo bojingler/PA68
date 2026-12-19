@@ -98,8 +98,7 @@ what it still needs (the items are under their areas below):
     or a kept format that jumps back into an ended clause of labels; the forms of the `SHORT` reals and complex
     numbers with one integral operand, `=` and `/=` among them, if the owner decides for the Report's widening
     (Runtime, below);
-  - engines that disagree: a signalling NaN given to `I` (Native emitter, below);
-    the interpreting session calling a durable C callback of an earlier input
+  - engines that disagree: the interpreting session calling a durable C callback of an earlier input
     behind a `MODE` declaration (Runtime, below);
 
   Legal programs that are refused (`E-MODE-3` for a routine text in parentheses, calls of row elements in bodies, the
@@ -179,8 +178,9 @@ construct costs in `doc/`.
 
 ### Native emitter and optimiser
 
-- [Beta 1] A signalling NaN given to `I` is kept through C and quieted natively and by the stage-1 interpreter (the
-  stage-0 one quiets it where it reads it, manifest §12; the review of X228, O3).
+- [later] Through C a signalling NaN is kept through a `SHORT REAL`'s `-` and `ABS` and a `SHORT COMPL`'s `I`, `-`,
+  `CONJ`, `RE` and `IM` only because gcc folds the conversions at `-O2` (`pa_fit_f` takes a double; a build at `-O0`
+  quiets it: `doc/floating.md`, X230c).
 - [later] Deferred optimisations: escape analysis, chunking under the floating-point policy, atomic elision, code moved
   out of loops (D80's test of a mark is taken at every turn: `doc/native.md`, "What a jump over a declaration costs").
 - [later] What the code PA/68 writes costs, as the shipped interpreter shows it (`doc/native.md`, X179): prologues, a

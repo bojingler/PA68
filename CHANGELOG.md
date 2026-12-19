@@ -7,6 +7,14 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-19
 
+- **X230c**: a signalling NaN stays one where no operation touches it and is quieted where a conversion does, on
+  every compiled engine (spec/manifest.md 9): natively `I` and `+*` of two `SHORT REAL`s and the monadic `-` and
+  `CONJ` of a `SHORT COMPL` quieted it (a way through a double; they move the floats and flip their sign bits now),
+  and through C `SHORTEN LENG` of a real kept it (the C compiler took the two conversions for none; a `LENG` between
+  two formats hands its value through an empty `asm` statement). `I` is the display `(a, b)` (RR 10.2.3.4.s): its
+  parts are its operands (the review of X228, O3). `tests/fp/compl_signalling.a68` (expected bits from the rule) on
+  the compiled engines; `tests/run/fail_compl_short_neg_nan.a68` and `fail_compl_short_conj_nan.a68` hold the real
+  check's failures.
 - **X230b**: through C an integer of a `LONG` size is taken into the x87 format wherever it meets a `LONG` real or
   complex number: in `I` and `+*` of two `LONG INT`s or `LONG LONG INT`s, the comparisons of a `LONG REAL` with a
   `LONG INT` and the assigning forms with one it went through binary64 (2^64 + 2048 became 2^64, `x = k` compared

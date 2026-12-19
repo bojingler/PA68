@@ -156,7 +156,9 @@ sign set; in the operations of the x87 format the processor's rule (the larger s
 quiet NaN before a signalling one); the sign alone for monadic `-`, `ABS` and `+`; the payload's leading bits through
 `LENG` and `SHORTEN`, and nothing changed between `LONG REAL` and `LONG LONG REAL` (one format); a function of a NaN
 that NaN quieted, of two the left one at every size; one NaN of each sign in FP8 and FP4; the complex operations by
-one formula, whose parts follow the rule without the check (under it a part that is no number fails, X221). A program sees a NaN's
+one formula, whose parts follow the rule without the check (under it a part that is no number fails, X221); `I` and
+`+*` of two reals are the display `(a, b)` (RR 10.2.3.4.s), no operation, so a signalling NaN given to them stays one, as
+in a display or an assignation (X230c). A program sees a NaN's
 bits only through foreign code (`print` writes a NaN as asterisks, `SIGN` of a NaN is 0 by RR 10.2.3.4.q, `=` is
 false). How each engine keeps the rule:
 
@@ -166,7 +168,9 @@ false). How each engine keeps the rule:
   of a `SHORT REAL` work on the float's sign bit without the real check (the way through a double quiets a
   signalling NaN); `SIGN` of a non-`LONG` real compares in place with zero, so that a NaN, unordered, is 0. A
   comparison asks the parity flag beside the zero flag, the real one and, since X230a, each part of a complex one: an
-  unordered comparison sets both, and a NaN part made `z = z` TRUE.
+  unordered comparison sets both, and a NaN part made `z = z` TRUE. A `SHORT COMPL`'s parts go through doubles for
+  the formulas, but `I` of two `SHORT REAL`s moves the floats, and without the check the monadic `-` and `CONJ` of a
+  `SHORT COMPL` flip the floats' sign bits (X230c: all three quieted a signalling NaN).
 - The C backend writes the operations of a program compiled without the real check, those of a complex result
   included (under the check they are C's operators, whose finite values are the same; X212 had the rule's steps for
   the complex parts under every check set while no engine checked them), as calls of `pa_r_add`, `pa_r_sub`, `pa_r_mul`, `pa_r_div` and the `pa_l_` forms
@@ -183,7 +187,12 @@ false). How each engine keeps the rule:
   `pa_rpow_rule`, `pa_lrpow_rule`, and natively `pa_x_rpow` against `pa_x_rpow_rule`: `tests/tools/nanrule-check.py`
   holds the choice, which no output shows); the runtime core keeps C's operators (REALMATH makes its NaNs by its own
   text). A complex operation's parts are read in the type the operation computes in: `pa_real` for `COMPL` and
-  the three `SHORT` sizes, `pa_lreal` for `LONG COMPL`.
+  the three `SHORT` sizes, `pa_lreal` for `LONG COMPL`. The C compiler takes `(float) (double) x` for `x` (from
+  `-O1` on, with `-fsignaling-nans` too), so `SHORTEN LENG` of a signalling NaN kept it: a `LENG` from binary32 to
+  binary64 and from binary64 to the x87 format hands its value through an empty `asm` statement, which it cannot see
+  through (X230c). The same folding keeps a signalling NaN where the C text goes through a double and back with no
+  operation between: a `SHORT REAL`'s monadic `-` and `ABS` (`pa_fit_f` takes a double), a `SHORT COMPL`'s `I`, `-`,
+  `CONJ`, `RE` and `IM`; the build compiles its C at `-O2` (`optlevel-check.py`), and at `-O0` these quiet it.
 - The reference engine decides the NaN of a binary64 sum and product itself (`r_add`, `r_mul` in `interp.a68`: ga68's
   C compiler commutes `+` and `*` in the first stage's engine; `-` and `/` keep the left NaN by the processor's rule),
   and holds a NaN of binary32, FP8 or FP4 as the format does through the generic caller (`pa_x_ffi_nan_as`), since it
@@ -195,9 +204,10 @@ false). How each engine keeps the rule:
 
 `tests/run/nan_rule.a68`, `compl_rule.a68`, `compl_short.a68`, `compl_nan_ieee.a68`, `compl_ieee.a68` (the four engines
 and the stage-1 reference engine),
-`tests/fp/long_nan.a68` (the compiled engines and the stage-1 reference engine) and `nan_signalling.a68` (the compiled
-engines) read the bits through C's `memcpy`; their expected outputs are worked out by a model of the rule apart from
-every engine.
+`tests/fp/long_nan.a68` (the compiled engines and the stage-1 reference engine), `nan_signalling.a68` and
+`compl_signalling.a68` (the compiled engines) read the bits through C's `memcpy`, and `tests/run/compl_nan_equal.a68`
+compares complex numbers with NaN parts on every engine; their expected outputs are worked out by a model of the rule
+apart from every engine.
 
 ## Validation
 

@@ -1012,7 +1012,13 @@ DEF
               ((sz (m1) > 0 | "pa_lsign_r(" | "pa_sign_r(") + a1 + ")"),
               (wp + "entier(" + a1 + ", " + nd + ")"),   { (X187) beyond the integers the node's failure or the low bits }
               (wp + "round(" + a1 + ", " + nd + ")"),
-              (a1),
+              # (X230c) real leng, real shorten.  A LENG from binary32 to binary64 or from binary64 to the x87 format hands its
+                result through an empty asm statement: the C compiler takes (float) (double) x for x, so SHORTEN LENG kept a
+                signalling NaN that the conversions quiet (spec/manifest.md 9; the native engine quiets it).  Nothing is
+                emitted for the statement; the two sizes of the x87 format are one format, and nothing is converted there #
+              (v = 1 AND sz (m1) = -1 AND sz (m) = 0 | "({ pa_real lv_ = " + a1 + "; __asm__ (" + q ("") + " : " + q ("+x") + " (lv_)); lv_; })"
+               |: v = 1 AND sz (m1) = 0 AND sz (m) > 0 | "({ pa_lreal lv_ = " + a1 + "; __asm__ (" + q ("") + " : " + q ("+t") + " (lv_)); lv_; })"
+               | a1),
               (store ("pa_real", rop ("add", sz (ref1) > 0, xr, r2))),
               (store ("pa_real", rop ("sub", sz (ref1) > 0, xr, r2))),
               (store ("pa_real", rop ("mul", sz (ref1) > 0, xr, r2))),

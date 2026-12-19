@@ -1,0 +1,10 @@
+COMMENT fail_compl_short_conj_nan - under the real check CONJ of a SHORT COMPL with a NaN imaginary part fails "invalid real
+  operation", as that of a COMPL does (X221); without the check it changes the sign bit of the imaginary part alone (X230c:
+  natively by the binary32 values, which the check does not take) COMMENT
+BEGIN PROC (REF SHORT REAL, REF SHORT BITS, INT) VOID in_s = NEST C "memcpy";
+      SHORT REAL p := SHORTEN 0.0; SHORT BITS b := SHORTEN 16rffc00222; in_s (p, b, 4);
+      SHORT COMPL z = SHORTEN 1.0 I p;
+      print (("start", new_line));
+      SHORT COMPL n = CONJ z;
+      print (("not here", new_line))
+END

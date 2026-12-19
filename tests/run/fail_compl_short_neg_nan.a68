@@ -1,0 +1,10 @@
+COMMENT fail_compl_short_neg_nan - under the real check the monadic - of a SHORT COMPL with a NaN part fails "invalid real
+  operation", as that of a COMPL does (X221); without the check it changes the sign bits alone (X230c: natively by the
+  binary32 values, which the check does not take) COMMENT
+BEGIN PROC (REF SHORT REAL, REF SHORT BITS, INT) VOID in_s = NEST C "memcpy";
+      SHORT REAL p := SHORTEN 0.0; SHORT BITS b := SHORTEN 16r7fc00111; in_s (p, b, 4);
+      SHORT COMPL z = p I SHORTEN 1.0;
+      print (("start", new_line));
+      SHORT COMPL n = - z;
+      print (("not here", new_line))
+END
