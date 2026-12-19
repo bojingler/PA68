@@ -98,8 +98,8 @@ what it still needs (the items are under their areas below):
     numbers with one integral operand, `=` and `/=` among them, if the owner decides for the Report's widening
     (Runtime, below);
   - engines that disagree: a complex `=` with a NaN part natively, `I` of two `LONG INT`s through C, a signalling NaN
-    given to `I` (Native emitter, below); the interpreting session awaiting a pending future that an earlier input
-    stored into a module's variable (Runtime, below);
+    given to `I` (Native emitter, below); the interpreting session calling a durable C callback of an earlier input
+    behind a `MODE` declaration (Runtime, below);
 
   Legal programs that are refused (`E-MODE-3` for a routine text in parentheses, calls of row elements in bodies, the
   routine bounds in bodies) may be accepted after Beta 1: lifting a refusal keeps the promise.
@@ -202,8 +202,9 @@ construct costs in `doc/`.
   and complex numbers (RR 10.2.3.5.a to d, 10.2.3.7.p to w; `=` and `/=` by 10.2.3.7.u, w) widen the integer to the
   format first; every engine takes it exactly into binary64 and rounds once or compares with it (`SHORT SHORT 0.5 +
   SHORT SHORT 17` is 18, by the Report 16; `(448 I 0) = SHORT SHORT 463` is false, by the Report true).
-- [Beta 1] The interpreting session (`pa68i`, not `--native`) fails itself (stage 0 aborts, stage 1 `F-bounds`) where
-  an input awaits a pending future an earlier input stored into a `--prelude` module's variable (X227's review, O1).
+- [Beta 1] A durable C callback (`NEST PA68 "callback"`) that one input makes and C calls in a later input gets its
+  argument as 0 on the interpreting sessions where an input between declared a `MODE`: `cb_mode` in `interp.a68` keeps
+  a mode number of the run that made it, without X128's era (X231's review, F1; old; slice X233).
 - [Beta 2] A task's stack that ends inside the runtime, a foreign function, an open group or a helper thread ends the
   program (D115, `doc/native.md`, X203b); the library's offers run kernels with frames of 44 KiB below that margin.
 - [Beta 2] A recursion without an end through `PAR` fills the memory on the native engine (24 GiB in 17 s: every

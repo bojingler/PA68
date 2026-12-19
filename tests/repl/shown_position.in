@@ -1,0 +1,10 @@
+REF INT nr = NIL
+PROC id = (PROC INT x) INT: 0
+PROC INT pv := INT: 1
+id (pv := INT: 1 + nr)
+INT k := 1; k := k + 1
+pv
+OP TAKE = (INT x) INT: x
+TAKE id (pv := INT: 2 + nr)
+k := k + 1
+pv

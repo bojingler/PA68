@@ -25,7 +25,11 @@ declaration for the inputs that follow (WP X6, `plan/x6_design.md`).
 - Each accepted input is the body of a module of the session (`MODULE Session k = DEF input; SKIP FED`); the
   whole session, preludes first, is analysed again for every input, so modes, identifications and the effects
   checks are exact, and the interpreter runs the new module with the frames of the earlier modules kept.
-  Declarations therefore persist; statements run once.
+  Declarations therefore persist; statements run once. An input stays as the text that ran: an input shown
+  through `print` (below) as `print ((input, newline))` in its module, so that every later compilation numbers
+  the instructions of its routines and the nodes behind it as its run did. A future it left pending in a variable
+  (of a module given or found, or of an earlier input) then runs on the interpreting engine with the code it was
+  made with, and the compiled engine answers the positions and checks of its code by node (X231).
 - An input that is one unit of a mode with a value, other than an assignation, is shown through `print`
   (`x + 4`, `f (5)`, `r`, `(x > 5 | "big" | "small")`); a value that `print` cannot show (a routine, a name of a
   structure) shows its mode instead (`: PROC (INT) INT`).

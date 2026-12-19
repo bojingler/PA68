@@ -7,13 +7,20 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-19
 
-- **X227**: `AWAIT` of a future that nobody gave a computation (`SKIP` in a `FUT` position, a `FUT` variable, field
+- **X231**: a session keeps an input that it ran shown through `print` as that text, also where the input is
+  accepted (since X184 only a dropped one was): kept as it stands, its later compilations numbered the instructions
+  of its routines and the nodes behind it otherwise than its run had. So the interpreting session (`pa68i`, both
+  stages) failed itself (an index out of range in `set_reg`), printed a wrong value or failed falsely where a later
+  input awaited a future such an input left pending in a variable (of a module given or found, or of an earlier
+  input), and the compiled session placed a failure at such an input's last node in the input behind it (`input
+  5:0:1`). `tests/repl/shown_future*.in`, `shown_between.in`, `shown_position.in`.
+- **X227** `0f32b15`: `AWAIT` of a future that nobody gave a computation (`SKIP` in a `FUT` position, a `FUT` variable, field
   or element never assigned, a `FUT` declared in a body) is `F-undefined-value`, "awaiting an undefined future", on
   every engine, at once and without a wait: Foundation §2.13.6 completes such a future with an undefined value, and
   PA/68 detects it as it detects the call of a routine nobody assigned. Since X154 it yielded the zero pattern of the
   mode (0, an empty row): a meaning that changes, before Beta 1. Holding, assigning, handing on and capturing such a
   future fail nowhere, as before.
-- **X226**: `sched-check`'s rare disagreements with the scheduler, narrowed: none was the scheduler's rules. At a loss
+- **X226** `72b8fb7`: `sched-check`'s rare disagreements with the scheduler, narrowed: none was the scheduler's rules. At a loss
   (lostmany at 8 and 128 workers: about a run in a thousand) the judge went on expecting the rules of the units behind
   a move that met the lost device, where the scheduler rightly stops: the judge stops there now (the rules behind a
   computation, the host's work, a division's host part). At a loss too (a run in 12 000), the layer read its placing

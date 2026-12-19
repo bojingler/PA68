@@ -1,0 +1,3 @@
+COMMENT keptgiven - (X231) a module given with --prelude whose variables inputs of a session fill and later inputs read:
+  futures that inputs shown through print leave pending COMMENT
+MODULE Keptgiven = DEF PUB FUT INT fut, other; SKIP FED

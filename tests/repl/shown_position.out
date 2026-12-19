@@ -1,0 +1,5 @@
+> > > >                   +0
+> > input 4:1:20: error F-nil-dereference: dereferencing NIL in task main
+> >                   +0
+> > input 7:1:25: error F-nil-dereference: dereferencing NIL in task main
+> 

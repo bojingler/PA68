@@ -1,0 +1,10 @@
+ACCESS Keptgiven (fut := ASYNC (7); SKIP)
+INT q = 1
+ACCESS Keptgiven (AWAIT fut)
+ACCESS Keptgiven (other := ASYNC (8); SKIP)
+SKIP
+ACCESS Keptgiven (AWAIT other)
+ACCESS Keptgiven (fut := ASYNC (9); SKIP)
+PROC pq = INT: 2
+(SKIP)
+ACCESS Keptgiven (AWAIT fut + pq)

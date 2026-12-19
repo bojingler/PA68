@@ -1,0 +1,16 @@
+ACCESS Keptgiven (fut := ASYNC (9); SKIP)
+ACCESS Keptgiven (AWAIT fut)
+ACCESS Keptgiven (AWAIT fut)
+ACCESS Keptgiven (INT a = 4; fut := ASYNC (a * 2); SKIP)
+ACCESS Keptgiven (PURE PROC sq = (INT x) INT: x * x; other := ASYNC (sq (3) + AWAIT fut); SKIP)
+FUT INT g = ACCESS Keptgiven (ASYNC (AWAIT other + 1))
+AWAIT g
+ACCESS Keptgiven (AWAIT fut)
+FUT INT f
+(f := ASYNC (5); SKIP)
+OP TAKE = (INT x) INT: x
+TAKE ACCESS Keptgiven (fut := ASYNC (7); 4)
+ACCESS Keptfound (found := ASYNC (6); SKIP)
+INT z = 1 OVER 0; SKIP
+ACCESS Keptgiven (other := ASYNC (3); 1 OVER 0)
+ACCESS Keptgiven, Keptfound (whole (AWAIT f + AWAIT fut + AWAIT found + AWAIT other, 0))

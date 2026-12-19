@@ -1,0 +1,2 @@
+COMMENT keptfound - (X231) a module the finder brings for an input of a session (-I tests/repl), with a future variable COMMENT
+MODULE Keptfound = DEF PUB FUT INT found; SKIP FED

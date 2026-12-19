@@ -530,8 +530,12 @@ BEGIN
             ELSE status := 1
             FI
           FI;
+          { (X231) an input stays as the text that ran, accepted or dropped: shown through print it lowers the same routines as
+            the text as it stands, but neither the same instructions nor the same nodes, and a later compilation must number
+            them as the run did (the interpreting session runs a future the input left pending with the activation its run
+            made, the compiled session asks positions and checks of the attempt's code by node) }
           IF status = 0 AND ran_through THEN   { (X184) accepted where it ran to its end }
-            keep_input (plain, -1, FALSE); accepted +:= 1; kept_units := units_now - 1;
+            keep_input (ran_text, ran_delta, FALSE); accepted +:= 1; kept_units := units_now - 1;
             kept_checks := last_checks[1 : kept_units]   { (X183) }
           ELIF last_began THEN   { (X184) a dropped input: its code and its frame stay, under the number the next input takes }
             keep_input (ran_text, ran_delta, TRUE); kept_units := units_now - 1; kept_checks := last_checks[1 : kept_units]
