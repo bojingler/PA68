@@ -1,0 +1,10 @@
+COMMENT (X234) a module found by its name (link_missing_post.in) that names the library and calls into it in its
+  postlude, which the end of the standard input elaborates COMMENT
+PR link "pa68ffitest" PR
+MODULE LinkPost =
+DEF
+  PUB PROC (INT) INT tw = NEST C "ffitest_k_twice";
+  SKIP
+POSTLUDE
+  print ((tw (50), newline))
+FED

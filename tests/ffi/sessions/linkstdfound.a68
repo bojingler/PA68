@@ -1,0 +1,7 @@
+COMMENT (X234, the review's F2) a unit of the standard environment given with --standard (link_std_found.in) that
+  accesses a module found for it, whose link pragmat names a library that is nowhere: the session does not begin COMMENT
+MODULE GA68 =
+DEF
+  PUB INT ga_two = ACCESS LinkFoundMissing (two);
+  SKIP
+FED

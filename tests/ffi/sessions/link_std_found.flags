@@ -1,0 +1,1 @@
+--no-gnu -I tests/ffi/sessions --standard tests/ffi/sessions/linkstdfound.a68

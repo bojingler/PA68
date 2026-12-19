@@ -613,11 +613,15 @@ function that writes to the standard output while the program's line is open com
 The compiler names the libraries in the first lines of its output, and the drivers `pa68nc` and `pa68cc` hand
 them to the linker (`-lname`) together with their `-L` directories; the run wrappers `pa68nrun` and `pa68crun`
 let the program find a shared library of a `-L` directory when it runs, and write no run path into anything they
-keep. The reference engine and the interactive engine load the shared library before the program, or the input,
-runs: `libname.so` in the `-L` directories, then by the system's search; a library the engine itself is linked
-with (the C library and its companions) counts as found. They cannot use a library that exists only as an
-archive. The interface description of a module is not a file yet (a program is compiled with the units it
-accesses), so nothing is recorded there.
+keep. The reference engine and the interactive engine load the shared library before anything that names it runs
+(the program, an input, or, in a session, the units of the standard environment, the modules given and those
+found for them, before the first prompt; X234): `libname.so` in the `-L` directories, then by the system's
+search; a library the engine itself is linked with (the C library and its companions) counts as found. They
+cannot use a library that exists only as an archive. They load the libraries in the order the pragmats stand and
+stop at the first that is not found; in a session, where an input that names a missing library fails and the
+session goes on, the libraries found before it stay loaded in the process (their constructors have run, and a
+later input can call their functions). The interface description of a module is not a file yet (a program is
+compiled with the units it accesses), so nothing is recorded there.
 
 The compiler is its own first client: the reference engine reaches its generic caller through `NEST C` holes
 (`src/sysio/foreigncalls.a68`, one text for GNU Algol 68's mapping at stage 0 and this document's from stage 1 on,

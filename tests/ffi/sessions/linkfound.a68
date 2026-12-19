@@ -1,0 +1,8 @@
+COMMENT (X234) a module found by its name (-I tests/ffi/sessions) that names a C library of its own in a link pragmat:
+  for an input (link_found.in) and for a module given (linkouter.a68) COMMENT
+PR link "pa68ffitest" PR
+MODULE LinkFound =
+DEF
+  PUB PROC (INT) INT twice = NEST C "ffitest_k_twice";
+  SKIP
+FED

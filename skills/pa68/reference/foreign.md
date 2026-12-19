@@ -230,8 +230,9 @@ END
 
 A library the program needs is named in a pragmat, `PR link "name" PR` (the name the linker's `-l` takes: `m` for
 the mathematical library), in any unit of the program; `-L DIR` says where it lies. The compiling wrappers link it,
-the run wrappers and the interpreters load it before the program runs. A library that is not found is a link
-error: nothing is run.
+the run wrappers and the interpreters load it before the program runs, and a session (`pa68i`, `--native` too)
+those of the units given with `--standard` and `--prelude` before its first prompt, those of an input before the
+input runs. A library that is not found is a link error: nothing is run.
 
 ```algol68 program cube.a68
 PR link "m" PR

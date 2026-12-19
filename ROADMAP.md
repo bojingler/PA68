@@ -96,8 +96,7 @@ what it still needs (the items are under their areas below):
   promise still needs:
   - meanings that change when corrected: an event routine
     or a kept format that jumps back into an ended clause of labels;
-  - engines that disagree: the compiled session loading a module given with `--prelude` that calls a C function of its
-    own `PR link` library (Foreign interface, below);
+  - engines that disagree: the engines that load C libraries and those that link them (Foreign interface, below);
 
   Legal programs that are refused (`E-MODE-3` for a routine text in parentheses, calls of row elements in bodies, the
   routine bounds in bodies) may be accepted after Beta 1: lifting a refusal keeps the promise.
@@ -233,7 +232,10 @@ construct costs in `doc/`.
 ### Foreign interface (`spec/foreign_interface.md` section 12)
 
 - [Beta 1] The chapter as a revision candidate (callbacks are built: X215, D119, D120).
-- [Beta 1] `pa68i --native` cannot load a `--prelude` module that calls its own `PR link` library (O1 of X233; X234).
+- [Beta 1] The engines that load a library (the reference engines, the sessions) and those that link it (`pa68nrun`,
+  `pa68crun`) disagree on a library that needs one named after it, on `pthread`, `dl`, `rt`, `util` (merged into the
+  C library), on a text named `libNAME.so` in an earlier `-L` directory, and on a C function of no named library, run
+  up to its call (status 70 against section 7's link error): X234's review, O1 to O4; slice X235.
 - [Beta 2] Callbacks (X215): the reference engine cannot leave a C function while a callback inside it waits (a `DOWN`
   that halts, a call that may wait, inside a constituent or in a callback another thread asked for), nor hold a jump to
   `fin` from a constituent inside a callback: `F-implementation` there (the compiled engines suspend the fiber); its
@@ -246,6 +248,8 @@ construct costs in `doc/`.
   the other engines it reads the function's code (the C type does not match: the program's own error).
 - [Beta 2] A jump out of a parallel clause waits for the functions of the constituents it leaves also where nothing was
   lent; a row copied for a `BLOCKING` call is lost where a jump leaves the constituent inside the call.
+- [later] Find every library of a compilation before loading any: where one is missing, those found before it stay
+  loaded in a session's process, their constructors run (X234's review, F1).
 
 ### Library (the Standard Library Corpus, decided 2026-11-10)
 

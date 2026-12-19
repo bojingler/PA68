@@ -172,6 +172,16 @@ BEGIN
           FI;
           status
     END;
+  { (X234) the libraries of link pragmats (spec/foreign_interface.md 7), loaded before anything of a compilation runs or
+    its object is loaded: names are those of every unit of the compilation (link_libraries), a library loaded before is
+    loaded again as the same one; FALSE where one is not found, which a line says (nothing of the compilation runs) }
+  PROC libraries_found = ([] STRING names) BOOL:
+    BEGIN STRING missing = load_foreign_libraries (names, lib_dirs);
+          IF missing /= "" THEN
+            write_stderr ("pa68i: the library " + missing + " of a link pragmat is not found (lib" + missing + ".so, in the -L directories or those of the system)" + newline_char)
+          FI;
+          missing = ""
+    END;
   PROC run = (Program p, ModeTable t, IrUnit u, INT first_unit, [] STRING argv) INT:   { the new units of a compiled session on the chosen engine }
     BEGIN IF NOT stacks_fixed THEN fix_stacks (p, (session_start_units >= 0 | session_start_units | UPB units OF p)) FI;   { (X210) }
           IF kept_units = 0 AND file = "" THEN   { (X183) the first input of the interpreting session: the preludes' checks }
@@ -183,10 +193,14 @@ BEGIN
             to the checks of the inputs before (a dropped input's are not among them: the checks it switched end with it) }
           { (X222) not those of a unit read from the interface of a module compiled for itself: its checks are its own }
           apply_unit_pragmats (units OF p, nodes OF p, symbols OF p, heads OF p, (first_unit >= 1 AND first_unit <= UPB units OF p | first_unit | 1), UPB units OF p, checks);
-          { the libraries of link pragmats, loaded before the input runs or its object is loaded (spec/foreign_interface.md 7) }
-          STRING missing = load_foreign_libraries (link_libraries (nodes OF p, symbols OF p), lib_dirs);
-          IF missing /= "" THEN
-            write_stderr ("pa68i: the library " + missing + " of a link pragmat is not found (lib" + missing + ".so, in the -L directories or those of the system)" + newline_char); 3
+          { the libraries of link pragmats, loaded before the input runs or its object is loaded (spec/foreign_interface.md 7);
+            (X234) where one is not found nothing of the run began, and no count of the run before may stand for it: a
+            module found for the input was taken for one whose elaboration had begun, behind an input that ran or one a
+            stop ended, and kept_checks were cut beyond the last run's (a bound fault in keep_began).  ran_through and
+            last_began one_input clears before it compiles; the other runs that come here (the start, the end) read
+            neither where nothing ran }
+          modules_began := 0;
+          IF NOT libraries_found (link_libraries (nodes OF p, symbols OF p)) THEN 3
           ELIF native THEN VOID (jit_init (check_bits)); run_native (p, t, u, first_unit)
           ELSE INT before = UPB frames OF session;
                INT status = run_program (p, t, u, FALSE, units_checks (units OF p, heads OF p), argv, session);
@@ -428,18 +442,56 @@ BEGIN
       { (X183) the preludes are one compilation: their own pragmats apply, and the inputs begin with the checks that result }
       apply_unit_pragmats (units OF (p OF base), nodes OF (p OF base), symbols OF (p OF base), heads OF (p OF base), 1, UPB units OF (p OF base), checks);   { (X222) }
       initial_checks := check_bits; VOID (jit_init (check_bits));
-      IF run_native (p OF base, t OF base, u OF base, 1) /= 0 THEN write_stderr ("pa68i: the preludes failed" + newline_char); terminate (2)
+      { (X234) the libraries the preludes' link pragmats name, before their object is loaded: it resolves its C functions
+        against them (it was refused for a symbol of a library of its own, and a library that was nowhere was told only at
+        the first input); where one is not found the session does not begin, as the interpreting session's start }
+      IF NOT libraries_found (link_libraries (nodes OF (p OF base), symbols OF (p OF base))) THEN write_stderr ("pa68i: the preludes failed" + newline_char); terminate (2)
+      ELIF run_native (p OF base, t OF base, u OF base, 1) /= 0 THEN write_stderr ("pa68i: the preludes failed" + newline_char); terminate (2)
       ELIF NOT ran_through THEN write_stderr ("pa68i: the preludes did not run to their end" + newline_char); terminate (2)   { (X184) a stop or a fin in them }
       FI;
       kept_units := UPB units OF (p OF base) - 1; kept_checks := last_checks[1 : kept_units];
       keep_read (found OF base, files OF base, modules OF base, units OF (p OF base), heads OF (p OF base), 1, kept_units)   { (X222, P2) }
     FI
   FI;
+  { (X234, the review's F2) whether a unit of the start may name a library: a link pragmat in its text (the bold word PR
+    or PRAGMAT, layout, the word link in small letters or in capitals), or an access clause, through which a module found
+    for it may name one.  A sieve: no link pragmat of a text in upper stropping (every unit before the program is read so)
+    passes it unseen, and what it takes that is none (the words in a comment, a string, a longer bold word) costs only the
+    start's compilation before the first prompt.  It reads the text where it lies: a STRING handed on is copied whole at
+    stage 0, and the standard prelude has 355 000 characters }
+  PROC may_name_library = (INT q) BOOL:
+    BEGIN INT lw = LWB prelude_texts[q], up = UPB prelude_texts[q];
+          PROC at = (INT k) CHAR: (k >= lw AND k <= up | prelude_texts[q][k] | " ");
+          PROC either = (INT k, CHAR small, CHAR capital) BOOL: (at (k) = small | TRUE | at (k) = capital);
+          PROC layout = (CHAR c) BOOL: c = " " OR c = REPR 10 OR c = REPR 9 OR c = REPR 13;
+          PROC ends_with = (INT k, STRING word) BOOL:   { the text up to k ends with the word }
+            BEGIN BOOL same := TRUE; INT n = UPB word;
+                  FOR w FROM n BY -1 TO 1 WHILE same DO same := at (k - (n - w)) = word[w] OD;
+                  same
+            END;
+          BOOL found := FALSE;
+          FOR k FROM lw TO up WHILE NOT found DO
+            CHAR c = prelude_texts[q][k];
+            IF c = "l" OR c = "L" THEN
+              IF either (k + 1, "i", "I") AND either (k + 2, "n", "N") AND either (k + 3, "k", "K") THEN
+                INT j := k - 1; WHILE (j >= lw | layout (at (j)) | FALSE) DO j -:= 1 OD;
+                found := (j < k - 1 | ends_with (j, "PR") OR ends_with (j, "PRAGMAT") | FALSE)
+              FI
+            ELIF c = "A" THEN found := ends_with (k + 5, "ACCESS")
+            FI
+          OD;
+          found
+    END;
   { (X184) the interpreting session elaborates the preludes before the first prompt too, as the compiled one does in its
-    attempt 0, where a prelude is given that is not of the standard environment (whose own elaboration shows nothing) }
+    attempt 0, where a prelude is given that is not of the standard environment (whose own elaboration shows nothing);
+    (X234, the review's F2) and where a unit of the standard environment may name a library: the libraries of every
+    unit elaborated before the first prompt are loaded there, and a missing one stops the session there, on both engines
+    (the line came at every input here while the compiled session did not begin, and a library's constructor ran behind
+    the first prompt here and before it there) }
   IF NOT native AND file = "" THEN
     BOOL given := FALSE; FOR q TO np DO IF NOT standard_units[q] THEN given := TRUE FI OD;
-    IF given THEN
+    BOOL linking := FALSE; FOR q TO np WHILE NOT given AND NOT linking DO linking := may_name_library (q) OD;
+    IF given OR linking THEN
       Compiled base = compile ("", 0, every_diagnostic);
       IF NOT ok OF base THEN terminate (2) FI;
       session_start_units := UPB units OF (p OF base) - 1; fix_stacks (p OF base, session_start_units);   { (X210) }

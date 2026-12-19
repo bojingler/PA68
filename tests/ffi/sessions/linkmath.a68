@@ -1,0 +1,8 @@
+COMMENT (X234) a module given with --prelude (link_math.in) that names a library the engine is linked with: libm.so
+  is a script for the linker, which cannot be loaded, and the library counts as found where the process has it COMMENT
+PR link "m" PR
+MODULE LinkMath =
+DEF
+  PUB PROC (REAL) INT32 exponent = NEST C "ilogb";
+  SKIP
+FED

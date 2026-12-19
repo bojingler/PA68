@@ -1,0 +1,4 @@
+PR link "pa68ffitest" PR PROC (INT) INT doubled = NEST C "ffitest_k_twice"
+doubled (21)
+PROC (INT) INT again = NEST C "ffitest_k_twice"
+again (4)

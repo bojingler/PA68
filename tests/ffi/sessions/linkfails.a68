@@ -1,0 +1,10 @@
+COMMENT (X234) a module found by its name (link_missing_after_failed_found.in) that names the library and fails in
+  its prelude: the input that accesses it fails, and the module stays as a dropped unit of its own (X222) COMMENT
+PR link "pa68ffitest" PR
+MODULE LinkFails =
+DEF
+  PUB PROC (INT) INT twice = NEST C "ffitest_k_twice";
+  INT z := 0;
+  print ((twice (1) OVER z, newline));
+  SKIP
+FED

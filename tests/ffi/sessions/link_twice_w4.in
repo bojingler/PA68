@@ -1,0 +1,4 @@
+PR link "pa68ffitest" PR PROC INT c_counted = NEST C "ffitest_counted"
+c_counted
+ACCESS LinkGiven (counted)
+ACCESS LinkOuter (four_times (c_counted))

@@ -1,0 +1,7 @@
+COMMENT (X234) a module given with --prelude (link_found_given.in, link_twice.in) that names no library itself: the module
+  found for it does, and the compiled session loads that library before the preludes' object COMMENT
+MODULE LinkOuter =
+DEF
+  PUB PROC (INT) INT four_times = (INT x) INT: ACCESS LinkFound (twice (twice (x)));
+  SKIP
+FED

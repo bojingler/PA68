@@ -1,0 +1,9 @@
+COMMENT (X234) a module given with --prelude (link_missing_given.in) whose link pragmat names a library that is
+  nowhere: the session does not begin, and nothing of the module runs (spec/foreign_interface.md 7) COMMENT
+PR link "pa68nosuchlibrary" PR
+MODULE LinkMissing =
+DEF
+  PUB INT one = 1;
+  print (("LinkMissing is elaborated", newline));
+  SKIP
+FED

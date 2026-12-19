@@ -1,0 +1,20 @@
+COMMENT (X234) a module given with --prelude (tests/ffi/sessions/link_given.in, link_twice.in) that names a C library of
+  its own in a link pragmat and calls into it while it is elaborated, once in a session: the compiled session refused it
+  before the first prompt, its object loaded before the library was.  A pure C function of the library in the iterations
+  of a parallel loop COMMENT
+PR link "pa68ffitest" PR
+MODULE LinkGiven =
+DEF
+  PUB PROC (INT) INT twice = NEST C "ffitest_k_twice";
+  PROC (INT) VOID count = NEST C "ffitest_count";
+  PUB PROC INT counted = NEST C "ffitest_counted";
+  PURE PROC (INT) INT twice_pure = NEST PURE C "ffitest_k_twice";
+  PUB PROC sum_twice = (INT n) INT:
+    BEGIN [] INT r = DPAR FOR k TO n DO twice_pure (k) OD;
+          INT s := 0;
+          FOR k TO n DO s +:= r[k] OD;
+          s
+    END;
+  count (5);
+  SKIP
+FED

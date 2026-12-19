@@ -5,9 +5,22 @@ sentences, those of the days before a line, older work a line for a work package
 the message of its commit (`git show <hash>`; a subject begins with the slice's name, so `git log --grep='^X34:'`
 finds one), and what stays true is in `doc/` and `spec/`. What comes next is in `ROADMAP.md`.
 
+## 2026-12-20
+
+- **X234**: the compiled session (`pa68i --native`, both stages) loads the libraries that the link pragmats of its
+  start name (the units of the standard environment, the modules given with `--prelude` and those found for them)
+  before it loads their object: a module given that called a C function of its own `PR link` library stopped the
+  session before the first prompt ("undefined symbol", status 2), and one whose library is nowhere started it all the
+  same, where the interpreting session ran the first and refused the second (X233's review, O1). The interpreting
+  session elaborates its start before the first prompt also where a unit of the standard environment names a
+  library, so that both load it there and stop there where it is missing. Beside it, old: an input whose library is
+  not found kept the count of the modules the run before had begun, so that behind an input a stop ended (all four
+  session engines) or one that ran (the interpreting ones) a module found for it was taken for one that had begun,
+  and the session ended on a bound fault. Transcripts `tests/ffi/sessions/link_*.in`, at one worker and four.
+
 ## 2026-12-19
 
-- **X233**: a durable C callback (`NEST PA68 "callback"`) that an input of the interpreting session (`pa68i`, both
+- **X233** `bc062fa`: a durable C callback (`NEST PA68 "callback"`) that an input of the interpreting session (`pa68i`, both
   stages) made and C called during a later input was given its arguments, and gave its result, in another mode where
   an input between had declared a `MODE` (the argument came as 0, a name C gives as NIL, a structure as none, and its
   pending value went unwritten): the reference interpreter's table of trampolines is the process's and kept the mode
@@ -16,13 +29,13 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   its own table that is that mode, as for a united value (X128). The compiled sessions were right.
   `tests/ffi/sessions/durable_*.in`, `tests/repl/durable_qsort.in`; the C objects' table, the process's too, holds no
   mode (`tests/ffi/sessions/objects_modes_later.in`, the control).
-- **X232**: a formula of a `SHORT REAL` or `SHORT COMPL` with a `SHORT INT`, its assigning form and `/` of two `SHORT
+- **X232** `ee6c7a1`: a formula of a `SHORT REAL` or `SHORT COMPL` with a `SHORT INT`, its assigning form and `/` of two `SHORT
   INT`s widen the integer to binary32 first, as the Report writes it and Foundation §9.1 (Amendment 5, D125) asks where
   widening is total: `SHORT 1.0 + SHORT 16777217` is 16777216 and `SHORT 16777216.0 = SHORT 16777217` is TRUE on every
   engine, the device's text included (the integer went into binary64 exactly, 16777218 and FALSE). FP8 and FP4 keep the
   integer at its exact value. The tests of Foundation §10.3 at every size, Foundation §9.1's example block among them,
   against an exact model: `tests/run/short_mixed_real.a68` and seven more.
-- **X230d**: the reference interpreters take an integer into a real once, as the other engines do: a 128-bit
+- **X230d** `b967a3b`: the reference interpreters take an integer into a real once, as the other engines do: a 128-bit
   integer's limbs were summed from the low end with a rounding at each (the second stage widened 2^127 - 2^62 - 1 to
   2^127, the first stage 0x7ffffffffffffdffffffffffffffffff to 2^127 in binary64) and are now rounded once from the
   top with a sticky bit; `/` of two `LONG INT`s failed "real division by zero" where the divisor's low 64 bits were
@@ -31,7 +44,7 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   manifest's entries in §2.3, §6, §7, §9 and §12): the Report's widening at `SHORT`, the plain size and `LONG`, the
   exact integer at FP8 and FP4; at `SHORT` the engines still take the integer exactly (X232). The review of X230: F1,
   O1, O2. `tests/run/long_int_widen.a68`, `long_int_divide.a68`, `real_int_compare.a68` on every engine.
-- **X230c**: a signalling NaN stays one where no operation touches it and is quieted where a conversion does, on
+- **X230c** `d5cec64`: a signalling NaN stays one where no operation touches it and is quieted where a conversion does, on
   every compiled engine (spec/manifest.md 9): natively `I` and `+*` of two `SHORT REAL`s and the monadic `-` and
   `CONJ` of a `SHORT COMPL` quieted it (a way through a double; they move the floats and flip their sign bits now),
   and through C `SHORTEN LENG` of a real kept it (the C compiler took the two conversions for none; a `LENG` between
@@ -39,18 +52,18 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   parts are its operands (the review of X228, O3). `tests/fp/compl_signalling.a68` (expected bits from the rule) on
   the compiled engines; `tests/run/fail_compl_short_neg_nan.a68` and `fail_compl_short_conj_nan.a68` hold the real
   check's failures.
-- **X230b**: through C an integer of a `LONG` size is taken into the x87 format wherever it meets a `LONG` real or
+- **X230b** `008afaa`: through C an integer of a `LONG` size is taken into the x87 format wherever it meets a `LONG` real or
   complex number: in `I` and `+*` of two `LONG INT`s or `LONG LONG INT`s, the comparisons of a `LONG REAL` with a
   `LONG INT` and the assigning forms with one it went through binary64 (2^64 + 2048 became 2^64, `x = k` compared
   with the rounded integer), where every other engine widens it (RR 10.2.3.5; the review of X228, O2, and what stood
   beside it). `tests/fp/compl_long_ints.a68` (expected values in exact arithmetic) on the compiled engines and the
   stage-1 interpreter.
-- **X230a**: natively two complex numbers with a NaN part are unequal, at every size (`z = z` is FALSE and `z /= z`
+- **X230a** `0c8d3e8`: natively two complex numbers with a NaN part are unequal, at every size (`z = z` is FALSE and `z /= z`
   TRUE for `z = nan I 1`; RR 10.2.3.7.f, g): the native emitter read the comparison of a part by its zero flag alone,
   which an unordered comparison sets too, and asks the parity flag now as the real comparison does; the reference
   interpreters and the C path were right (the review of X228, O1). `tests/run/compl_nan_equal.a68`: every size, a NaN
   in either part, values, variables, row elements, a choice and the mixed forms, on every engine.
-- **X229**: a thread's cache of the collector goes back where the thread ends (`rt/sys/src/gc.rs`): the destructor of a
+- **X229** `11562d2`: a thread's cache of the collector goes back where the thread ends (`rt/sys/src/gc.rs`): the destructor of a
   key of the threads' library takes the allocator's lock, waits behind a collection that runs, takes the cache off the
   registry and gives back what it holds as a sweep does (a list to the class's free list, the rest of a range to its
   span, the charge off the account), so no collection reads or writes the storage of a thread that has ended. Only a
@@ -104,295 +117,41 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-18
 
-- **X220f** `78a8733`: a label definition or a completer directly in a module's prelude or postlude is refused with `E-SYN-54`
-  (Foundation §4.10, Amendment 4; Lindsey and Boom 4.9.1.e, f; decisions D123, D124), X220a's postlude labels and
-  completers included, told at the label or the `EXIT` with nothing else of them (no `E-SYN-35`, no `W-before`); units
-  separated by commas in a prelude are `E-MOD-6`, as in a postlude. A clause or a routine
-  text inside a prelude or a postlude keeps its labels and completers (`BEGIN ... l: ... END`), and so do the inputs
-  of a session. What X202 built for jumps of a prelude over its declarations goes with it (a declaration handed on with
-  the mark of its elaboration by a module on the stack; `E-MOD-21` for a packet compiled for itself whose prelude jumps
-  over what an accessor applies), each piece first shown to be reached by no program of the checks. The tests of X138
-  and X202 with such labels became one refusal test, two were rewritten with the tail of the prelude in a clause, and
-  the amendment's legal module is a test of its own; the module generators make the refused text.
-- **X225c** `0de5735`: `FLEX` in a formal declarer is `E-MODE-137`, for `PROC` and `PURE PROC` alike (RR 4.6.1.b, g: `FLEX` is
-  virtual or actual only; D124): a parameter, a yield, an identity, a cast, a specification, an operator's plan, a
-  union's constituent, and a field of a structure in any of them; it was taken. `REF FLEX [] INT` stays (virtual), and
-  so do `STRING` and a declared flexible mode there, which name the deflexed mode. GNU's `FLEX []INT list = 10` is
-  refused with it (its two execute tests are in the allow-lists).
-- **X225b** `1c03335`: the declarer after `FUT` is formal wherever `FUT` stands (Foundation 1.3.1 Amendment 4, §2.13.1; D124):
-  bounds or `FLEX` there, directly, in a field or in a row's element, are `E-SYN-55` in an identity, a parameter, a
-  cast, behind `REF`, a generator, a variable declaration and a mode declaration; a `REF`, `PROC`, `PURE PROC` or
-  `UNION` inside keeps its own rule (`E-MODE-137`). The check of declarers had no arm for `FUT`: `FUT [1 : 3] INT`
-  and `FUT FLEX [] INT` were taken everywhere, and the declarers behind them went unchecked.
-- **X225a** `da70d74`: a formal declarer specifies a deflexed mode (RR 4.6.1.b; Foundation 1.3.1 Amendment 4, §2.13.1; D124)
-  in the mode table itself: the parameters and the yield of a routine mode, `PURE` or not, the mode after `FUT`, the
-  constituents of a union, and a formal declarer by itself. `PROC (STRING) STRING` is `PROC ([] CHAR) [] CHAR` (a
-  routine of the one was no value of the other, `E-MODE-110`), `FUT STRING` is `FUT [] CHAR`, `UNION ([] STRING,
-  INT)` is `UNION ([] [] CHAR, INT)`, `STRING s = ...` declares `s` of the mode `[] CHAR`. `FUT V` elaborates no
-  bound of `V`. What a program that names both spellings means changes with it (GNU Algol 68 and Algol 68 Genie keep
-  them apart): a conformity clause whose specifiers name both takes the first that fits, and an operator of an inner
-  range on one spelling hides one outside on the other, also a module's; refused now are a union of the two
-  spellings (`E-MODE-103`), a union of one and a name of the other (`E-MODE-138`), two operators of one range on
-  operands the two spellings relate (`E-ID-7`), two modules of one revelation that publicize such operators
-  (`E-MOD-3`). The interface format is 2: an object of an earlier build is `E-MOD-20` (the order of union tags).
-- **X224b** `fd587ca`: `spec/foundation_specification.md` is Foundation 1.3.1 with its Amendments 1 to 4 (annex A-46 to
-  A-53): failures of several constituents, events not mended, durable and foreign callbacks, labels and
-  completers in a module (§4.10, `E-SYN-54`), the declarers after `FUT` and of `PURE PROC` formal (§2.13.1,
-  `E-SYN-55`); both codes are in the catalogue, never issued until X220f and X225 (D124).
-- **X224a** `7dbe132`: our `E-SYN-54` (a size beyond those PA/68 provides, D103) is `E-SYN-61` and our `E-SYN-55` (the in
-  part of a case clause, D110) is `E-SYN-62` (D124): Foundation 1.3.1 Amendment 4 gives `E-SYN-54` and `E-SYN-55`
-  meanings of its own, and the owner kept the specification's numbers.
-- **X221c** `4345e00`: complex results and the real check, by manifest 7's rule (the coordinator's decision of 2026-12-14).
-  Without the check a complex division by zero yields what the formula gives (`(1 I 0) / (0 I 0)` is two NaNs); it
-  failed on every engine under every check set. Under the check a complex result of `+ - * / **`, the assigning forms
-  and the monadic `-`, `+`, `CONJ` with a part that is not finite fails as a real result does, the real part first,
-  and the name of an assigning form keeps its value; a divisor's or a negative power's zero norm is a division by zero;
-  the formula's steps are not checked. No engine checked those parts, and the native engine let `RE` and `IM` of a NaN
-  part through where the others failed. Through C a complex operation takes C's operators under the check, as a real
-  one does, and a complex `/:=` through a NIL name fails at the name there too (it said division by zero). Tests:
-  `compl_ieee`, `compl_check_steps`, sixteen `fail_compl_*`, `compl_nan_ieee` (X212's
-  `compl_check_nan` fails now), `tests/repl/compl_check.in`, `compl_check_long.in`, `tests/fp/compl_long_ieee.a68`
-  and six `tests/fp/fail_compl_long_*`; `tests/tools/nanrule-check.py` holds the C path's choice of operators.
-- **X221b** `a4f24aa`: a real to a negative power whose power is zero (`0.0 ** -1`, also a product of factors that underflows) is
-  `F-division-by-zero` under the real check at every size, as D95 has it for every division by zero: the Report divides
-  1 by the power (RR 10.2.3.5.g). Every engine said "real overflow"; without the check the value is the formula's
-  infinity, as before. The roadmap's `SHORT REAL` `0.0 ** -1` through C (an infinity under the check) had been repaired by
-  X212; it has its test now (`tests/run/fail_pow_zero_short.a68` beside the other sizes, `pow_zero_ieee.a68`,
-  `tests/fp/pow_zero_long.a68`). Zero to a negative real power (`0.0 ** -1.0`, the prelude's `REAL ** REAL` at every
-  size) is the same division by zero under the check (IEEE 754's pow signals one there); it was "real overflow"
-  (`tests/run/fail_powr_zero*.a68`, `powr_zero_ieee.a68`).
-- **X221a** `4253455`: a `LONG REAL` or `LONG LONG REAL` denotation is the correctly rounded value of the x87 format on the
-  native engine and the JIT too. The native text had the denotation's digits (`.tfloat`), which the assembler takes at
-  a tie to the neighbour towards zero (`LONG 18446744073709551615.5` was 2^64 - 1, through C and on the stage-1
-  interpreter 2^64) and refuses where they are some thousand; now the emitter writes the bit pattern, which `NUMTEXT`
-  works out in integers from the places of the denotation reader (`real_pattern_of_text`): the first stage's host has
-  no x87 `LONG REAL`. `tests/fp/long_denotations.a68` reads 70 denotations bit for bit, expected from exact rational
-  arithmetic. `E-MODE-139` decides by the same rounding (`real_text_beyond`): a real denotation whose correctly rounded
-  value is no finite value of its size is refused at every size, where the first 40 digits had decided and a text at or
-  above the tie compiled (an infinity, through C a failure at run time); FP8's `464` is taken (it rounds to 448).
-- **X219**: the front end's refusals for Beta 1. A `PAR` whose parentheses hold one unit or a series (`PAR (a)`,
-  `PAR BEGIN a END`, `PAR (a; b)`) is `E-SYN-57`, as a `DPAR` is: a parallel clause is two units or more separated by
-  commas (RR 3.3.1.c); it was a clause of one constituent or of the units of the series.
-  A generator before an identity definition (`LOC INT x = 3`, `HEAP PROC f = INT: 1`, also `VEC`) is
-  `E-SYN-60`: an identity declaration has a formal declarer and no generator (RR 4.4.1.a, c); the word went nowhere and
-  the declaration was an identity's.
-  Two operators of one symbol in one range on unions related by a constituent (`UNION (INT, BOOL)` and `UNION
-  (INT, CHAR)`: `INT` unites to both; RR 7.1.1.k, l) are `E-ID-7`, and an operator of an outer range is hidden where a
-  range between declares such a one (RR 7.2.1.a; a formula that meant it is `E-MODE-127`): the identification and the
-  coercer asked only whether one operand mode as a whole was firmly coerced to the other. GNU Algol 68's compile test
-  `balancing-1.a68` (two operators on unions that share `VOID`, to which `VOID` unites) is refused by that rule.
-  In a session an operator of a later input hides a related one of an earlier input (`doc/repl.md`).
-  `E-EFF-2` at its edges (Foundation 5.3.4): an identifier in a deterministic body or a pure routine text is
-  judged by its a priori mode too, so a voided `stand out` (`stand in`, a channel, a `FILE` parameter of a pure text) is
-  refused; a union, structure or row that holds a routine on a `FILE` holds no `FILE` value, so an `INT` united into
-  one and a parameter of such a mode are taken (they were refused). `newline` in the list of a `print` inside a body
-  is now told as the transput routine applied as a value.
-  A row without bounds in an actual position of a mode declaration (`MODE Bag = STRUCT ([] INT items, INT n)`) is
-  `E-MODE-136` (RR 4.2.1.b; decision D121), its message naming `FLEX [1 : 0]` for a row of any length and `REF []` for
-  a row another owns: the declaration was taken, and every variable of the mode held an empty row in that field that
-  took no other. Behind `REF` and in a union or a routine mode such a row stays legal (`MODE Writer = PROC (INT, REF []
-  CHAR, INT) INT`).
-  A malformed UTF-8 sequence is `E-LEX-100` wherever it stands, in a comment, a pragmat, a string, a format text
-  and the prose of a Markdown source too (`spec/manifest.md` 3.3); a U+FFFD written in a source, which cannot be told
-  from one read for such a sequence, is refused as well and written `'(uFFFD)` in a string (D122). The bootstrap
-  stage's reader decodes every text by the Unicode Standard's maximal subparts as the runtime does (GNU Algol 68's
-  library made nothing of a sequence cut short at the end of a text, so the program ran, and took a quote, a comment's
-  end or a newline into a sequence), a session's lines and the first-stage reference interpreter's reads included; a
-  session input that holds only a comment shows the lexer's diagnostics; the lexer keeps at most 200 of them.
-
-- **X220e** `2b5d747`: a pragmat between the symbols of a module construct or a priority declaration changes nothing (RR 9.1.1.f,
-  9.2). The link's and the skeleton's scans of the tokens took a pragmat for the end of what they read: a pragmat
-  before the enclosed clause of an access clause, behind `ACCESS`, a comma or `PAR`, between two revelations, in a
-  head, between `=` and `DEF` or behind `MODULE` gave the operators and priorities of the module to the wrong range (16
-  for 36 on every engine) or no module at all (a given one was taken for a program, one looked for by its name not
-  found: `E-MOD-2`), and `PRIO UPON = PR ... PR 9` was `E-SYN-30`. Every such scan steps from symbol to symbol through
-  one routine that passes over pragmats (review of X220, old).
-
-- **X220d** `0b9a455`: what the enquiry of an `ELIF`, `OUSE` or `|:` part declares is seen by the parser in the parts behind it
-  (RR 3.4.1.b, c, l: such a part is a choice clause of its own, whose enquiry holds its parts). The skeleton made their
-  ranges siblings, so a priority, an operator, a mode or a module declared there was not seen in the `THEN`, `ELSE`,
-  `IN` or `OUT` part behind: plain Report programs printed wrong values (`ELIF PRIO UPON = 9; ...; TRUE THEN 1 UPON 2 *
-  3` gave 16 for 36) or were refused (`E-ID-1` for a mode), on every engine, and an access clause there took a module of
-  the range around. The program generator writes the shape in every `ELIF` and `OUSE` part (review of X220, old).
-
-- **X220c** `89a7f09`: which module a call names, by the tokens as by the nodes (the parser reads the operators, priorities and
-  modes a revelation brings before the identification). A revelation whose clause begins with `PAR` or `DPAR`
-  revealed into the range around the access clause, where that range's own priority of an operator came first:
-  `ACCESS Shape PAR (... 1 UPON 2 * 3 ...)` with Shape's `UPON` at priority 9 beside the range's at 1 printed 16 where
-  36 is right, on every engine, and Shape's operators leaked behind the clause for the parser. A call that a bold word
-  of another kind hides (`E-MOD-19`) is refused by the identification alone now: for the parser it names the module it
-  would name if nothing hid it, so the text reads as written and `E-MOD-19` comes first (the parser told syntax errors
-  before it). And a mode, an operator or a priority that a revelation reveals hides a module of that word around its
-  clause, as one declared there does (Companion M 4.2): `ACCESS X (ACCESS M (...))` where X publicizes `MODE M` is
-  `E-MOD-19`; it named the module M around.
-
-- **X220b** `bcc8bbd`: D80 at an access clause in Lindsey and Boom's order (3.6.2.a, b): a call of a module of a range that is not
-  made yet fails where the search for the first uninvoked module takes its indication, behind the invocations that
-  search made before it and before those of its own module's head. So `ACCESS A, B` with B declared behind the clause
-  runs the prelude of A first and then fails at B, and a jump out of A's prelude leaves B untested (the program goes
-  on). Until now every call of a clause, and of the heads it invokes through, was tested before anything was invoked.
-  The lowering tests each call in the routine that invokes the first module of its block (on every engine); the
-  models of both generators of module programs test there too, and choose a failing program as before, so a seed
-  keeps its programs; and mod-gen's model no longer takes a recursion beyond its interpreter for a missing declaration
-  of a module (it ended the tool on seeds 3130 and 3264 of the ranges kind).
-
-- **X220a** `03db997`: a declaration, a label or a completer directly in a module's postlude is refused (`E-MOD-6`: a postlude
-  is a series of units, Lindsey and Boom 4.9.1.f), units separated by commas there too, and so is a particular program
-  given with `--prelude` beside the program (`E-MOD-11`; it was linked and never elaborated). All were taken without a
-  word. A particular program given with `--standard` is told by `E-MOD-17` alone, and one given beside a packet
-  compiled for linking no longer draws an `E-MOD-9` that names an empty module. What a postlude declares goes into a
-  clause of its own; a transcript's module, a packet of the separate compilation tests and `fail_pub_outside`'s golden
-  moved so, and two compile tests of GNU Algol 68 that declare in a postlude stand in the corpus allow-lists; both
-  generators of module programs write such a postlude among the texts that must be refused. A label or a completer in
-  a prelude, which LB 4.9.1.e refuses too, is still taken (the roadmap).
-
-- **X222c** `dee4929`: the checks of a module compiled for itself are its compilation's wherever its code runs: they held only
-  in its own object's inline code; natively the runtime's helpers it calls (a `LONG INT` `+`) asked the program's, with
-  `--opt` the routine the optimiser put in place took the program's on both compiled paths, and the reference
-  interpreter and the sessions ran its source under the program's (and applied its `PR check` pragmats to the whole
-  program). The interface says them (`checks N`, in the digest); every engine takes them for the unit, the native and
-  the C emitter decide an operation's checks by its node's unit, and the runtime's helpers ask by node where some code
-  has other checks than the program's (a module registers its checks by its key, an object holding another unit's code
-  the ranges of its nodes). The native emitter hands the runtime every node of an object compiled for linking with its
-  key (eighteen places wrote it bare: a failure there in a module's object was positioned by another node), the
-  vector kernels' helpers among them (natively they took the program's checks: a library module compiled for itself
-  summed under them, also where a device was offered the sum). A helper asks the checks only where the value would
-  fail, and the ranges are found by halving: a program's own operations pay nothing for a module apart.
-  `tests/sep/checks_apart`, `tests/sep/kernels_apart`; a generator of 120 cases (ten operations, six ways of applying,
-  both directions) on ten engines in the change's notes.
-
-- **X222b** `9a77ac5`: the modules found for an input of a session follow one rule. A module whose elaboration completed stays
-  as the session's whatever becomes of the input, also where the input is thrown away (its own module never began):
-  the next inputs see it, it is not found or elaborated again, and the end revokes it. The module whose elaboration was
-  cut stays where it stood as a dropped unit of its own (a jump back into its prelude is `F-scope`, its postlude is not
-  elaborated), and the next access finds and elaborates it again. Before, such modules went with the input: a routine
-  one of them stored into a variable of an earlier unit ran another routine in the interpreting session, and in the
-  compiled one its failures were positioned and its checks asked at the next input's nodes. A module the session keeps
-  is now the text it elaborated, also where its file changed later (the interpreting session died in the tool, the
-  compiled one could not load the next input), and a last input refused at compile time no longer keeps the session's
-  end from revoking its modules. `tests/repl/thrown_store.in`, `thrown_group.in`, `thrown_jump.in`, `thrown_twice.in`,
-  `thrown_library.in`, `kept_text.in`, `end_refused.in` on both session engines.
-
-- **X222a** `793592b`: `posix_exit (n)` in a session ends the session with status n on both session engines, as it ends a
-  program (`spec/observability.md` O-3.4: the status it chooses is the process's); the interpreting session took it
-  for the end of the input, kept the input as dropped, said nothing and went on. Nothing is revoked behind it, as
-  behind a program's; so where a given prelude, a module found for an input or a postlude at the end calls it. The
-  reference interpreter ends the process where `posix_exit` is called, as the compiled engines do: inside a routine a C
-  function calls back the function no longer runs on (on `pa68run` and `pa68i FILE` too), and the status is n modulo
-  256 on every engine (the stage-0 interpreter gave 255 for 4294967298). `tests/repl/posix_exit*.in`,
-  `tests/ffi/sessions/callbacks_posix_exit.in` on both engines, with the status a transcript's session must end with
-  (`FILE.status`, which `repl-check.py` now reads), `tests/ffi/callbacks_posix_exit.a68` and
-  `tests/run/posix_exit_wide.a68` on every engine.
-
-- **X223** `b46384e`: the nightly's `diff-check.py` (`check-diff-engines`, `check-opt-corpus`) takes `--no-gnu` out of a test's
-  flags as `run-check.py` does: X215's two run tests in PA/68's own dialect (`fail_callback_durable`,
-  `fail_callback_operator`) were handed the pseudo-flag, every engine refused it alike, and the nightly of 2026-12-14/15
-  failed those two steps.
+- **X220f** `78a8733`: no label or completer directly in a module's prelude or postlude
+- **X225c** `0de5735`: FLEX in a formal declarer is E-MODE-137
+- **X225b** `1c03335`: the declarer after FUT is formal: E-SYN-55
+- **X225a** `da70d74`: a formal declarer specifies a deflexed mode in the mode table
+- **X224b** `fd587ca`: Foundation 1.3.1 Amendment 4 is the specification
+- **X224a** `7dbe132`: our E-SYN-54 and E-SYN-55 renumbered
+- **X221c** `4345e00`: complex results and the real check
+- **X221b** `a4f24aa`: zero to a negative power is a division by zero (D95)
+- **X221a** `4253455`: a LONG REAL denotation natively by its bits
+- **X219** `99da1f6` to `0e028fd`: the front end's refusals for Beta 1 (X219a to X219f): `E-SYN-57`,
+  `E-SYN-60`, `E-ID-7` on related unions, `E-EFF-2` at its edges, `E-MODE-136` in mode declarations (D121),
+  `E-LEX-100` wherever a malformed sequence stands (D122)
+- **X220e** `2b5d747`: the token scans of the link and the skeleton pass over pragmats
+- **X220d** `0b9a455`: the range of an ELIF, OUSE or |: enquiry for the tokens
+- **X220c** `89a7f09`: which module a call names, by the tokens as by the nodes
+- **X220b** `bcc8bbd`: D80 at an access clause in Lindsey and Boom's order
+- **X220a** `03db997`: E-MOD-6 for a module's postlude, and E-MOD-11
+- **X222c** `dee4929`: a module compiled for itself keeps its checks wherever it runs
+- **X222b** `9a77ac5`: one rule for found modules; a session's end and kept texts
+- **X222a** `793592b`: posix_exit in an input ends the session with its status
+- **X223** `b46384e`: the nightly's diff-check.py honours --no-gnu
 
 ## 2026-12-14
 
-- **X218** `2cd6b2c`: the generated programs of mod-gen's second kind (`tests/tools/modpub.py`) no longer expect `E-MOD-3` of a
-  text that is legal. Seed 3071, program 30 (the repository's validation of d67c2612) added `PUB MODULE Zqh` to a
-  module Kappa that one revelation reveals with Delta, which publicizes a module Zqh; but where Kappa's publications
-  are revealed further out the new module takes the call of Zqh between, the revelation's call of Kappa then names the
-  Kappa that Kappa publicizes, and no two modules Zqh are revealed: every engine ran the text, rightly (a module call
-  is identified in the nest outside its revelation, and a revelation is a range of that nest: Lindsey and Boom
-  3.6.1.a, d and 4.9.1.c). The generator keeps the calls of every revelation, of every head and those that made each
-  range of a revelation, and adds a module only where no call on which what the revelation names depends would see it;
-  a refused candidate is drawn as before and replaced with a stream of its own, so a seed's programs and its other
-  texts stay (59 clash texts of 72 060 programs change, nothing else: seed 1 and the seeds 3000 to 3599).
-  `tests/mod/pub_module_retaken.a68` pins the legal shape (an identifier, a mode and an operator with its priority, in
-  five positions), `pub_module_retaken_clash.a68` the clash beside it, `pub_module_retaken_heads.a68` three shapes in
-  which the call sees the new module through a head with `PUB`.
-
-- **X215**: routines given to C functions (spec/foreign_interface.md 4.4 as revised by D120). A routine argument of a
-  C call is a trampoline for the call on every engine: a stub of pages the runtime makes (written while not
-  executable, then executable and never written again) that leads to an adapter the compiler writes for the
-  signature, natively and through C, or in the reference engine to one generic entry that comes into the
-  interpreter through the entry it hands with every call. A jump, a failure or a stop that would leave a callback
-  through the C frames waits for the call to return; meanwhile every callback of the call yields its pending value,
-  which the new pending part of a hole gives (`NEST C "f" PENDING SHORTEN 1`; zeros by default). A C function that
-  calls a trampoline after its call ends the process with status 70. New codes `E-FFI-14` (a pure hole takes pure
-  routines), `E-FFI-16` (a pending part that does not fit). Durable trampolines (X215c): a program declares the
-  intrinsics `callback` and `release callback` for each signature (`PROC durable = (Handler h) FOREIGN: NEST PA68
-  "callback"`, the only intrinsics a program may name; `E-FFI-15` for another shape); C may keep the `FOREIGN` handle
-  and call it during any later call; a call after the routine's environ has ended is `F-scope` (D74's rule), one of an
-  impure routine inside a task and a release of what is no durable trampoline that lives are `F-implementation`.
-  Callbacks from other threads (X215d, D120): a thread the runtime does not know asks the program's main thread, which
-  runs the callback as a logical task of its own at a poll or where it waits (a failure there is the program's, a jump
-  out is `F-scope`); a call marked `BLOCKING` goes to a thread of its own while trampolines live, so that the main thread
-  serves meanwhile; a callback on the thread of such a call runs in the task that made it; while a durable trampoline
-  lives a program whose tasks are halted waits for a callback; a constituent that a sibling's jump ends inside a callback
-  ends behind its C functions' returns.  Two reviews' repairs: the adapters keep r15; a routine is called by its call's
-  own task alone (status 70 else); tasks made in a callback are not cancelled from outside it; truth values in
-  structures C passes are 0 or 1; a jump to fin waits for the C call's return; a name C gives has the callback's scope on
-  every engine; a request of another thread holds its trampoline; a released durable stub names no later trampoline; a
-  served callback runs again at the next poll; a session answers what a failed input served and completes the C
-  functions it is inside; a request that waits costs the polls nothing.
-
-- **X212** `d67c261`: four old disagreements of the engines that V7c's review met, and their siblings. `SIGN` of a `SHORT REAL`
-  natively (every value but +0 gave 1) and of a NaN on the first stage's reference interpreter (-1; 0 by RR
-  10.2.3.4.q); one message, "dimension D of a row of N", for `LWB`, `UPB` and `ELEMS` beyond a row's dimensions;
-  and the NaN of every real operation (spec/manifest.md 9, the owner's decision): of binary64 and binary32 the left
-  NaN operand quieted, the default NaN of an invalid operation with the sign set, the x87 rule for `LONG REAL`, the
-  sign alone for `-`, `ABS` and `+`, the payload's leading bits through `LENG` and `SHORTEN`, a function of a NaN
-  that NaN, one NaN of each sign in FP8 and FP4. The C path asks helpers that undo what the C compiler commutes and
-  folds, the reference interpreter decides the NaN itself. `COMPL` `*` and `/` by one formula on every engine: the C
-  path computed `SHORT COMPL` in binary32 a step at a time and narrowed `LONG COMPL`'s operands and temporaries to
-  binary64, the second stage's reference interpreter computed `LONG COMPL` in binary64 and kept `SHORT COMPL` parts
-  unrounded. Under the real check a `SHORT REAL` result that is no number fails through C too, and the native `+`
-  (in packed loops too) and `LENG` to `LONG LONG REAL` test their operand. The C path's binary64 operations where a
-  NaN can be seen are the SSE2 instruction in an `asm` statement, at the price of C's operators; a power with an
-  integral exponent takes C's operators under the real check.
-
-- **X214b** `1a4036b`: a named book keeps the bounds `establish` gave it when it is opened again in the same run (D111 with D119,
-  the review's r02): the prelude keeps them by the book's identification and gives them again where `open` links a file
-  with the book. A book established in another run is opened without them (the host file keeps the text only), a
-  documented difference. `newline` on associated rows spaces nothing, as the Report has it (their logical end stands
-  behind the last page); a test pins it (the review's z01).
-- **X214** `6d5a532`: the transput's differences from the Report's routines are repaired (decision D119). A picture a flush takes
-  ahead is staticized when the next value takes it, not at the end of the call that took it; the own insertion of a
-  choice picture is staticized behind the chosen literal, that of a format pattern's picture with the picture that
-  ends the pattern's format, with the second insertions of the collections such a picture ends. A file has the moods
-  the Report's `open`, `establish`, `associate` and `reset` give, and a layout routine on a file in neither mood is
-  undefined (`F-transput`; it was taken as written); `set` goes to the logical end before it calls its routine.
-  `newline` and `newpage` in read mood in the line or the page of the logical end call the routine for the logical
-  end at once (a stream's one page is read to its end), and a line of a book in memory written beyond its room is
-  read as far as its room. `set` inside the logical file beyond its line and `set char number` beyond the line being
-  read are undefined, as on a stream; a string read stops at the terminator the file has at each character.
-- **X213** `1ec54c7`: an event routine of a file that yields TRUE and changes nothing of the file is the failure
-  `F-event-not-mended` on every engine (decision D118): the condition is asked again at the same position, and where it
-  still holds and the state of the file is as before (its view by what it holds, position, logical end, what was read
-  or written by any way, moods, format), compared where the Report asks again, it would hold for ever. A routine that
-  changed something is asked again or goes on as the Report says; the end of a stream that is read is asked of its
-  descriptor again first, so a routine that waits for more input goes on. No count of calls or restarts stands
-  anywhere: a format end met again with nothing changed since the last one fails too. `set char number` beyond its line
-  and a number wider than its line are the Report's undefined, as is a suggestion for a character error that is not
-  expected. `tests/tools/mended-check.py` is the peer of a pipe and a terminal.
-- **R3** `817e9c6`: the roadmap's rewrite towards Beta 1: its "Next" has the Beta 1 gate, each condition of the stage table with
-  what it still needs; every open item begins with the release it belongs to; cost notes and measurements went to
-  `doc/` (17 texts), stale lines went (every item was read against the code on main). Two rows of
-  `spec/conformance.md` (`VEC`'s devices, imported interfaces) and a paragraph of `spec/foreign_interface.md` section
-  12 (reads of a pipe) said what was no longer so.
-- **X217** `73a43b2`: the number of the work behind 0.5.0 is `0.6.0-dev` (`pa68_version`), by the roadmap's rule on version
-  numbers: the releases since 0.3.0 had left the released number standing, so a build of main said `0.5.0`.
-- **X211** `8923d0c`: a declaration without a declarer declares a routine (RR 4.4.1.b, d, f; 4.5.1.c). `PROC n = 3` declared an
-  `INT`, `PROC n := 3` (also with `HEAP`, `LOC`) was taken and ended in an IR fault on every engine, `OP X = 3` declared an
-  operator no formula found: a source of no routine mode is `E-MODE-147`, in both dialects (Algol 68 Genie and GNU Algol
-  68 refuse every such form; no program of the corpora, the MC Test Set or the generators has one), and so is a
-  procedure variable or an operation without a plan whose source is a routine but no routine text. A second name of a
-  routine (`PROC h = fs[1]`) stays PA/68's extension of the identity declaration (`spec/manifest.md` section 12): one that
-  a module on the stack hands on no longer faults in the lowering, and a packet compiled apart writes it into its
-  interface with its mode, a procedure variable `PROC v := (INT x) INT: ...` with its routine text's declarer (both were
-  holes without a mode, and every accessor failed). `PURE` qualifies a source that is itself a routine text, and nothing
-  else: it went to the next routine text the coercion pass analysed, the first one inside the source or the text of a
-  declaration further down that the source applies (a routine with an effect ran in parallel bodies, and the verdict
-  depended on the order of the declarations); `PURE PROC m = q` of an unqualified `q` is `E-MODE-3`. `PURE PROC f := ...`
-  and `LOC PURE PROC f ...` are `E-SYN-59`, and `LOC PROC f := (INT x) INT: ...` declares a variable of the unqualified
-  mode (`LOC` was read as `PURE`). The generator `a68gen.py` writes a procedure variable with a routine text.
-- **X216** `791bea0`: `check-septime` through C counts the program's entry `pa_program` (X210: the runtime's `main` calls it) among
-  the program's own functions: with `--opt` the C compiler puts the whole program in place there, and the separately
-  compiled form of three workloads had no function the placement grid could be seen to move (the nightly of 2026-12-13).
+- **X218** `2cd6b2c`: the clash texts of mod-gen's second kind keep their clash
+- **X215** `f3f24a4` to `730018f`: routines given to C functions (X215a, X215b), durable callbacks (X215c) and
+  callbacks from other threads (X215d; D119, D120)
+- **X212** `d67c261`: SIGN, the NaN rule, COMPL by one formula, a dimension message
+- **X214b** `1a4036b`: a named book keeps its bounds when it is opened again
+- **X214** `6d5a532`: the transput's differences from the Report's routines (D119)
+- **X213** `1ec54c7`: an event routine that yields TRUE and changes nothing fails (D118)
+- **R3** `817e9c6`: the roadmap's rewrite towards Beta 1
+- **X217** `73a43b2`: the work behind 0.5.0 is 0.6.0-dev
+- **X211** `8923d0c`: the source of a declaration without a declarer is a routine
+- **X216** `791bea0`: check-septime through C counts the program's entry pa_program
 
 ## 2026-12-13
 

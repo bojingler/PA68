@@ -1,0 +1,9 @@
+COMMENT (X234) a module found by its name for an input (link_missing_found.in) whose link pragmat names a library that
+  is nowhere: the input fails, nothing of the module runs, and the next access finds it again COMMENT
+PR link "pa68nosuchlibrary" PR
+MODULE LinkFoundMissing =
+DEF
+  PUB INT two = 2;
+  print (("LinkFoundMissing is elaborated", newline));
+  SKIP
+FED

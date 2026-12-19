@@ -1,0 +1,6 @@
+> tests/ffi/sessions/linkfails.a68:8:21: error F-division-by-zero: integral division by zero in task main
+> pa68i: the library pa68nosuchlibrary of a link pragmat is not found (libpa68nosuchlibrary.so, in the -L directories or those of the system)
+> pa68i: the library pa68nosuchlibrary of a link pragmat is not found (libpa68nosuchlibrary.so, in the -L directories or those of the system)
+>                   +4
+>                   +4
+> 

@@ -1,0 +1,12 @@
+COMMENT (X234, the review's F2) a unit of the standard environment given with --standard (link_std_missing.in)
+  whose link pragmat names a library that is nowhere: the session does not begin, on both engines, and nothing of the
+  unit runs COMMENT
+PRAGMAT
+  link "pa68nosuchlibrary"
+PRAGMAT
+MODULE GA68 =
+DEF
+  PUB INT ga_one = 1;
+  print (("GA68 is elaborated", newline));
+  SKIP
+FED

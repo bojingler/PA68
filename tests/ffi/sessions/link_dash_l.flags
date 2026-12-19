@@ -1,0 +1,1 @@
+-lpa68ffitest --prelude tests/ffi/sessions/linkgiven.a68

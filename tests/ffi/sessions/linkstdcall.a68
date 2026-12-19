@@ -1,0 +1,12 @@
+COMMENT (X234, the review's F2) a unit of the standard environment given with --standard (link_std_call.in) that
+  names the library, with the word in capitals, and counts into it while it is elaborated: before the first prompt, on
+  both engines COMMENT
+PR LINK "pa68ffitest" PR
+MODULE GA68 =
+DEF
+  PROC (INT) VOID ga_count = NEST C "ffitest_count";
+  PUB PROC INT ga_counted = NEST C "ffitest_counted";
+  ga_count (7);
+  print (("GA68 is elaborated", newline));
+  SKIP
+FED

@@ -1,0 +1,4 @@
+ACCESS LinkFound (print ((twice (2), newline)); GOTO stop)
+PR link "pa68nosuchlibrary" PR INT y = 1
+1 + 1
+ACCESS LinkFound (twice (3))

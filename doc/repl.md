@@ -110,6 +110,19 @@ declaration for the inputs that follow (WP X6, `plan/x6_design.md`).
   first, and a `GOTO stop` ends the revocation (a fin also writes the books left open on the stand back channel, as a
   program's fin does). A postlude that fails at the end is told as an input's failure is, the postludes behind it are
   not elaborated, and the session's status stays 0.
+- The libraries that link pragmats name (`PR link "name" PR`, `spec/foreign_interface.md` 7) are loaded before
+  anything that names them runs, on both engines (X234): those of the start (the units of the standard environment,
+  the modules given with `--prelude` and those found for them) before the first prompt, those of an input or of a
+  module found for it before the input runs; from the `-L` directories, then by the system's search. Where a unit of
+  the standard environment names a library, the interpreting engine elaborates its start before the first prompt too
+  (it elaborates the standard environment alone with the first input otherwise). A library named again is the one
+  loaded: what a prelude's calls left in it is there for an input's, and a C function of a library that an earlier
+  unit of the session named needs no pragmat of its own. A library that is not found is told in one line and nothing
+  that names it runs: one of the start's and the session does not begin ("the preludes failed", status 2), one of
+  an input's and the input fails before anything of it runs; it is thrown away with the modules found for it, which
+  a later access finds again. The libraries named before the missing one and found stay loaded in the process: their
+  constructors have run, and a later input can call their functions. A session takes no `-lNAME`: a library is named
+  by its pragmat.
 - A durable C callback (`NEST PA68 "callback"`, `spec/foreign_interface.md` 4.4) that an input makes outlives the
   input: C may call it during a later input's call of a C function, inside that call, from a thread of its own or
   from the helper of a call marked `BLOCKING`, on both engines. The interpreting engine, which compiles the session
@@ -120,7 +133,8 @@ declaration for the inputs that follow (WP X6, `plan/x6_design.md`).
 
 ## The compiled mode: `--native` (the JIT, engine E4)
 
-With `--native` the inputs run compiled. The preludes are emitted first (attempt 0); every input is then an *attempt*:
+With `--native` the inputs run compiled. The preludes are emitted first (attempt 0, after the libraries their link
+pragmats name are loaded, X234); every input is then an *attempt*:
 the whole session is analysed as above, but only the new module (and the trivial program unit) is emitted, as
 position-independent assembly by the native backend (`doc/native.md`, PIC mode), assembled and linked into a shared
 object (`cc -c`, `cc -shared -Wl,-Bsymbolic`), loaded into the running `pa68i` with `dlopen` (`RTLD_GLOBAL`, so the
