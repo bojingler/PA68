@@ -1,0 +1,9 @@
+COMMENT fail_mixed_fp4_beyond - (X232, Foundation 9.1) the assigning operators with an integral right operand at SHORT
+  SHORT SHORT: a *:= 7 with a = 0.5 assigns 3.5 rounded once to 4, and a +:= 7 with a = 0.5 is 7.5, beyond FP4's 6: a
+  real overflow COMMENT
+BEGIN SHORT SHORT SHORT REAL a := SHORT SHORT SHORT 0.5, b := SHORT SHORT SHORT 0.5; SHORT SHORT SHORT INT k = SHORT SHORT SHORT 7;
+      a *:= k;
+      print (((a = SHORT SHORT SHORT 4.0 | "a 4" | "a other"), new_line));
+      b +:= k;
+      print (("not here", new_line))
+END

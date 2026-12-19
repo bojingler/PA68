@@ -888,7 +888,10 @@ DEF
     # (X212) the parts of a complex operand in the type the operation computes in, cty: pa_real for COMPL and SHORT COMPL (whose float
       parts were multiplied in binary32 before, a rounding a step, where the other engines compute in binary64 and round a part once),
       pa_lreal for LONG COMPL (a LONG REAL operand was narrowed to binary64 before); a real or integral operand has the imaginary part 0 #
-    PURE PROC compl_re = (INT i, STRING cty) STRING: (kd (mode OF instrs[i]) = mk_struct | "((" + cty + ")" + reg (i) + ".f1)" | "((" + cty + ")" + reg (i) + ")");
+    PURE PROC compl_re = (INT i, STRING cty) STRING:
+      (kd (mode OF instrs[i]) = mk_struct | "((" + cty + ")" + reg (i) + ".f1)"
+       |: kd (mode OF instrs[i]) = mk_int AND sz (mode OF instrs[i]) = -1 | "((" + cty + ")(float)" + reg (i) + ")"   { (X232) as real_as }
+       | "((" + cty + ")" + reg (i) + ")");
     PURE PROC compl_im = (INT i, STRING cty) STRING: (kd (mode OF instrs[i]) = mk_struct | "((" + cty + ")" + reg (i) + ".f2)" | "0.0");
     PURE PROC as_string = (INT i) STRING: (kd (mode OF instrs[i]) = mk_char | "pa_char_string(" + reg (i) + ")" | reg (i));
     PURE PROC fail_expr = (STRING class, STRING nd, STRING msg, STRING ct) STRING:   # a failure in the position of a value of C type ct #
@@ -902,10 +905,14 @@ DEF
             STRING ff = (sz (m) = -1 | "f" | "");   # a binary32 result: the forms that round to binary32 themselves (no double rounding) #
             # an operand in the C type of the computation: a short real is a float, which C would compute with in binary32 (X107);
               (X230b) an integral operand of a LONG size goes into the x87 format whatever the result's mode is (I of two LONG INTs,
-              a LONG REAL compared with a LONG INT, an assigning form: rct is pa_real there, and binary64 rounded the integer) #
+              a LONG REAL compared with a LONG INT, an assigning form: rct is pa_real there, and binary64 rounded the integer);
+              (X232, D125; Foundation 9.1) a SHORT INT meets a SHORT REAL or SHORT COMPL (or is an operand of / of two SHORT INTs):
+              widening is total at that size and the Report widens it to binary32 first, so it is cast to float before the
+              computation's type (the cast rounds to nearest, ties to even, as gcc's folding of a constant does) #
             PROC real_as = (INT i) STRING:
               (kd (mode OF instrs[i]) = mk_real AND sz (mode OF instrs[i]) /= -1 | reg (i)
                |: kd (mode OF instrs[i]) = mk_int AND sz (mode OF instrs[i]) > 0 | "((pa_lreal)" + reg (i) + ")"
+               |: kd (mode OF instrs[i]) = mk_int AND sz (mode OF instrs[i]) = -1 | "((" + rct + ")(float)" + reg (i) + ")"
                | "((" + rct + ")" + reg (i) + ")");
             STRING r1 = (na >= 1 | real_as (args[1]) | "0.0"), r2 = (na >= 2 | real_as (args[2]) | "0.0");
             STRING ct = ctype (m);
@@ -971,7 +978,7 @@ DEF
               (wp + "mul(" + a1 + ", " + a2 + ", " + nd + ")"),
               (wp + "over(" + a1 + ", " + a2 + ", " + nd + ")"),
               (wp + "mod(" + a1 + ", " + a2 + ", " + nd + ")"),
-              (rp + "div((" + rct + ")" + a1 + ", (" + rct + ")" + a2 + ", " + nd + ")"),
+              (rp + "div(" + r1 + ", " + r2 + ", " + nd + ")"),   # int div: each operand as real_as takes it (X232: a SHORT INT through float) #
               ((sz (m) > 0 | "pa_wipow(" | "pa_ipow(") + a1 + ", " + a2 + ", " + nd + ")"),
               ("(" + a1 + " == " + a2 + ")"),
               ("(" + a1 + " != " + a2 + ")"),

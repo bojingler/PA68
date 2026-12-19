@@ -1,0 +1,77 @@
+COMMENT short_mixed_real.a68 - (X232, D125; Foundation 9.1) a formula of a SHORT REAL and a SHORT INT is the Report's (RR
+  10.2.3.5.a to d, 10.2.3.3.o, 10.2.3.11.n): widening is total at SHORT, so the integer is widened to binary32 first
+  (nearest, ties to even) and the operation is binary32's, and a SHORT INT beyond 2^24 rounds before it meets the real.
+  Both operand orders, the four operations, the six comparisons, the assigning forms and / of two SHORT INTs, with
+  integers that are values of binary32 (16777215, 100, -7) and integers that are not (ties at 2^24 + 1, 2^24 + 3,
+  2^30 + 64, 2^30 + 192), over rows (values the compilers do not see) and on denotations and identities (values they may
+  fold); "cast 0" says that every form gave what the same formula gives with the integer widened by a cast.
+  Every value is printed exactly by mp: m p e for m * 2^e, m odd (0p0 for a zero of either sign).
+  The expected output is plan/scratch/x232/model.py's COMMENT
+BEGIN
+  PROC mp = (REAL x) STRING:
+    BEGIN REAL y := x; INT e := 0;
+          WHILE ABS y >= 4611686018427387904.0 DO y := y / 2.0; e +:= 1 OD;
+          WHILE y /= REAL (ENTIER y) DO y := y * 2.0; e -:= 1 OD;
+          INT m := ENTIER y;
+          WHILE (m /= 0 | NOT ODD m | FALSE) DO m := m OVER 2; e +:= 1 OD;
+          whole (m, 0) + "p" + whole (e, 0)
+    END;
+  PROC tf = (BOOL b) STRING: (b | "T" | "F");
+  [] SHORT REAL rs = (SHORT 0.5, SHORT 3.0, -SHORT 0.25, SHORT 1.5, SHORT 1000.0, SHORT 0.1, SHORT 7000000.0, SHORT 16777216.0, SHORT 16777220.0, SHORT 2147483648.0);
+  [] SHORT INT ks = (SHORT 16777217, SHORT 16777219, -SHORT 16777219, SHORT 33554435, SHORT 2147483647, -SHORT 2147483647 - SHORT 1, SHORT 16777215, SHORT 100, -SHORT 7, SHORT 1073741888, SHORT 1073742016);
+  [] SHORT INT ds = (SHORT 3, SHORT 16777217, -SHORT 7, SHORT 2147483647, SHORT 16777215, SHORT 1, SHORT 1073741888, SHORT 33554435);
+  [] STRING ops = ("+", "-", "*", "/"), rels = ("=", "/=", "<", "<=", ">", ">=");
+  PROC ri = (INT op, SHORT REAL x, SHORT INT k) SHORT REAL: CASE op IN x + k, x - k, x * k, x / k ESAC;
+  PROC ir = (INT op, SHORT INT k, SHORT REAL x) SHORT REAL: CASE op IN k + x, k - x, k * x, k / x ESAC;
+  PROC ab = (INT op, SHORT REAL x, SHORT INT k) SHORT REAL:
+    BEGIN SHORT REAL v := x; CASE op IN v +:= k, v -:= k, v *:= k, v /:= k ESAC; v END;
+  PROC rc = (INT r, SHORT REAL x, SHORT INT k) BOOL: CASE r IN x = k, x /= k, x < k, x <= k, x > k, x >= k ESAC;
+  PROC cr = (INT r, SHORT INT k, SHORT REAL x) BOOL: CASE r IN k = x, k /= x, k < x, k <= x, k > x, k >= x ESAC;
+  PROC rr = (INT op, SHORT REAL x, y) SHORT REAL: CASE op IN x + y, x - y, x * y, x / y ESAC;
+  PROC rq = (INT r, SHORT REAL x, y) BOOL: CASE r IN x = y, x /= y, x < y, x <= y, x > y, x >= y ESAC;
+  FOR op TO 4 DO
+    FOR i TO UPB rs DO
+      print (("x", ops[op], "k ", mp (LENG rs[i]), ":")); FOR j TO UPB ks DO print ((" ", mp (LENG ri (op, rs[i], ks[j])))) OD; print (new_line);
+      print (("k", ops[op], "x ", mp (LENG rs[i]), ":")); FOR j TO UPB ks DO print ((" ", mp (LENG ir (op, ks[j], rs[i])))) OD; print (new_line);
+      print (("x", ops[op], ":=k ", mp (LENG rs[i]), ":")); FOR j TO UPB ks DO print ((" ", mp (LENG ab (op, rs[i], ks[j])))) OD; print (new_line)
+    OD
+  OD;
+  FOR r TO 6 DO
+    FOR i TO UPB rs DO
+      print (("x", rels[r], "k ", mp (LENG rs[i]), ": ")); FOR j TO UPB ks DO print (tf (rc (r, rs[i], ks[j]))) OD;
+      print ((" k", rels[r], "x ")); FOR j TO UPB ks DO print (tf (cr (r, ks[j], rs[i]))) OD; print (new_line)
+    OD
+  OD;
+  FOR i TO UPB ks DO print (("k/d ", whole (ks[i], 0), ":")); FOR j TO UPB ds DO print ((" ", mp (LENG (ks[i] / ds[j])))) OD; print (new_line) OD;
+  INT differ := 0;   { the forms against the same formula with the integer widened by a cast (Foundation 9.1, part 1) }
+  FOR i TO UPB rs DO
+    FOR j TO UPB ks DO
+      SHORT REAL c = SHORT REAL (ks[j]);
+      FOR op TO 4 DO IF ri (op, rs[i], ks[j]) /= rr (op, rs[i], c) OR ir (op, ks[j], rs[i]) /= rr (op, c, rs[i]) OR ab (op, rs[i], ks[j]) /= rr (op, rs[i], c) THEN differ +:= 1 FI OD;
+      FOR r TO 6 DO IF rc (r, rs[i], ks[j]) /= rq (r, rs[i], c) OR cr (r, ks[j], rs[i]) /= rq (r, c, rs[i]) THEN differ +:= 1 FI OD
+    OD
+  OD;
+  FOR i TO UPB ks DO FOR j TO UPB ds DO IF ks[i] / ds[j] /= SHORT REAL (ks[i]) / SHORT REAL (ds[j]) THEN differ +:= 1 FI OD OD;
+  print (("cast ", whole (differ, 0), new_line));
+  print (("c ", mp (LENG (SHORT 0.5 + SHORT 16777217)), " ", mp (LENG (SHORT 16777217 + SHORT 0.5)), new_line));
+  print (("c ", mp (LENG (SHORT 0.5 - SHORT 16777219)), " ", mp (LENG (SHORT 16777219 - SHORT 0.5)), new_line));
+  print (("c ", mp (LENG (SHORT 3.0 * SHORT 16777217)), " ", mp (LENG (SHORT 16777217 * SHORT 3.0)), new_line));
+  print (("c ", mp (LENG (SHORT 1.0 / SHORT 16777217)), " ", mp (LENG (SHORT 16777217 / SHORT 1.0)), new_line));
+  print (("c ", mp (LENG (SHORT 0.5 + SHORT 1073741888)), " ", mp (LENG (SHORT 1073741888 + SHORT 0.5)), new_line));
+  print (("c ", mp (LENG (SHORT 3.0 * SHORT 2147483647)), " ", mp (LENG (SHORT 2147483647 * SHORT 3.0)), new_line));
+  print (("c ", mp (LENG (SHORT 1.0 / SHORT 1073742016)), " ", mp (LENG (SHORT 1073742016 / SHORT 1.0)), new_line));
+  print (("c ", mp (LENG (SHORT 3.0 + SHORT 100)), " ", mp (LENG (SHORT 100 + SHORT 3.0)), new_line));
+  print (("c ", tf (SHORT 16777216.0 = SHORT 16777217), tf (SHORT 16777217 = SHORT 16777216.0), new_line));
+  print (("c ", tf (SHORT 16777216.0 < SHORT 16777217), tf (SHORT 16777217 < SHORT 16777216.0), new_line));
+  print (("c ", tf (SHORT 16777220.0 >= SHORT 16777219), tf (SHORT 16777219 >= SHORT 16777220.0), new_line));
+  print (("c ", tf (SHORT 2147483648.0 /= SHORT 2147483647), tf (SHORT 2147483647 /= SHORT 2147483648.0), new_line));
+  print (("c ", tf (SHORT 16777216.0 <= SHORT 16777215), tf (SHORT 16777215 <= SHORT 16777216.0), new_line));
+  print (("c ", tf (SHORT 16777216.0 > SHORT 16777217), tf (SHORT 16777217 > SHORT 16777216.0), new_line));
+  SHORT REAL h = SHORT 0.5, three = SHORT 3.0; SHORT INT k1 = SHORT 16777217, k3 = SHORT 16777219;
+  print (("i ", mp (LENG (h + k1)), " ", mp (LENG (k3 - h)), " ", mp (LENG (three * k1)), " ", mp (LENG (k1 / three)), " ",
+          tf (SHORT 16777216.0 = k1), tf (k3 > SHORT 16777220.0), new_line));
+  SHORT REAL v := SHORT 0.5; v +:= SHORT 16777217; SHORT REAL w := SHORT 3.0; w *:= k3; SHORT REAL u := SHORT 1.0; u /:= SHORT 1073742016;
+  print (("a ", mp (LENG v), " ", mp (LENG w), " ", mp (LENG u), " ", mp (LENG (SHORT 16777219 / SHORT 3)), " ", mp (LENG (k1 / k3)), new_line));
+  print (("r ", mp (LENG (SHORT 0.5 + SHORT REAL (SHORT 16777217))), " ", tf (SHORT 16777216.0 = SHORT REAL (SHORT 16777217)),
+          " ", mp (LENG (SHORT REAL (SHORT 16777217) / SHORT REAL (SHORT 16777219))), new_line))
+END

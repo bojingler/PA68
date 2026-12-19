@@ -40,11 +40,11 @@ SPLIT_OK = ["split_maps", "split_sums", "split_tasks", "split_history"]; SPLIT_F
 ELEMENT = r"offers \d+:.* [1-9]\d* an element the device would not give"   # (X177f)
 ALL = ["ops", "noreal", "fail_overflow", "fail_division", "fail_sum", "fail_late", "model", "notvec", "rewrite", "par", "home_offer", "tree"]
 # (V7b) the bodies of DPAR FOR loops (tests/vec/bodies): taken by a device that runs them (sim.bodies = host), given back by the flag
-BODIES_OK = ["body_map", "body_rows", "body_short", "body_int", "body_nest"]; BODIES_FLAG = ["body_fail_last", "body_fail_mid", "body_fail_on", "body_nan", "body_overflow"]
+BODIES_OK = ["body_map", "body_rows", "body_short", "body_int", "body_nest", "body_short_mixed"]; BODIES_FLAG = ["body_fail_last", "body_fail_mid", "body_fail_on", "body_nan", "body_overflow"]
 # (V7c, the review of V7c: F3) what becomes of every loop of a program run by its text: the report's line "bodies N: ...", whole.
 # In shared memory a row named otherwise than by subscripts (a bound, a trim held by an identity) is the body's copy on the heap,
 # which no shared domain holds (X82): those loops are "a row no device reaches" there and done where the layer copies (M0)
-TEXT_BODIES = dict({p: "1: 1 done on a device;" for p in ["body_map", "body_short", "body_int", "body_round32"]},
+TEXT_BODIES = dict({p: "1: 1 done on a device;" for p in ["body_map", "body_short", "body_int", "body_round32"]}, body_short_mixed="2: 2 done on a device;",
                    **{p: "1: 1 given back by the flag;" for p in BODIES_FLAG + ["body_bounds", "body_short_overflow", "body_short_product", "body_leng_inf",
                                                                                  "body_leng_bits"]},
                    body_rows="2: 2 done on a device;", body_rows_empty="2: 2 done on a device;", body_nest="4: 4 done on a device;",

@@ -2833,6 +2833,30 @@ DEF
                           "bits shorten", "bits shl", "bits shr", "bits elem", "real entier", "real floor", "real round");
     [0 : UPB hole_names] INT wide_index; FOR k FROM 0 TO UPB hole_names DO wide_index[k] := 0 OD;   # by hole code: the position in wide_ops, 0 for the others #
     FOR k TO UPB wide_ops DO INT c = hole_index (wide_ops[k]); IF c > 0 THEN wide_index[c] := k FI OD;
+    { (X232, D125; Foundation 9.1) the operators that the Report defines by widening an integral operand to the real of its
+      size (RR 10.2.3.3.o, 10.2.3.5.a to d, 10.2.3.7.p, r, u, w, 10.2.3.11.n, o).  Widening is total at SHORT: the Report's
+      text applies, and the integer may not enter the binary64 computation with more precision than binary32 has, so at the
+      size -1 hole gives these holes their integral operands rounded to binary32 (an integer again: binary32_int).  FP8 and
+      FP4 take the integer exactly (Foundation 9.1, part 2), REAL and the LONG sizes round it at the operation (real_of) }
+    [] STRING widened_ops = ("int real plus", "int real minus", "int real times", "int real div", "int real eq", "int real ne",
+                             "int real lt", "int real le", "int real gt", "int real ge", "real int plus", "real int minus",
+                             "real int times", "real int div", "real int eq", "real int ne", "real int lt", "real int le",
+                             "real int gt", "real int ge", "real int plusab", "real int minusab", "real int timesab", "real int divab",
+                             "compl int plus", "compl int minus", "compl int times", "compl int div", "int compl plus",
+                             "int compl minus", "int compl times", "int compl div", "compl int eq", "compl int ne", "int compl eq",
+                             "int compl ne", "compl int plusab", "compl int minusab", "compl int timesab", "compl int divab", "int div");
+    [0 : UPB hole_names] BOOL widened_first; FOR k FROM 0 TO UPB hole_names DO widened_first[k] := FALSE OD;
+    FOR k TO UPB widened_ops DO INT c = hole_index (widened_ops[k]); IF c > 0 THEN widened_first[c] := TRUE FI OD;
+    { a SHORT INT rounded to binary32: 24 significant bits, the rest to nearest with ties to even; in integers (no host
+      format is asked), and an integer again, so that every handler reads it as it reads the integer (real_of, int_of) }
+    PROC binary32_int = (LONG INT i) LONG INT:
+      BEGIN LONG INT a = ABS i; LONG INT unit := LENG 1;
+            WHILE a OVER unit >= LENG 16777216 DO unit := unit * LENG 2 OD;   { the place of the last bit kept }
+            LONG INT q = a OVER unit, rest = a MOD unit;
+            LONG INT kept = (rest * LENG 2 > unit OR (rest * LENG 2 = unit AND ODD q) | q + LENG 1 | q) * unit;
+            (i < LENG 0 | -kept | kept)
+      END;
+    PROC binary32_widened = (Value v) Value: CASE v IN (LONG INT i): Value (binary32_int (i)) OUT v ESAC;
     { (X187) ENTIER and ROUND of a real (RR 10.2.3.4.p, r; the rule of spec/manifest.md beside D26), on any host.  whole_of
       yields the greatest integer not above x, or the integer next to x with halfway cases away from zero (D26), as a real
       and exactly: |x| from integral_from on (2^p, p the bits of the host's LONG REAL) is an integer already, and below it
@@ -3718,7 +3742,9 @@ DEF
             BITS w = BIN hole_word (pc, code, m);
             INT variant = ABS ((w SHR 1) AND 16rff);   # the position of the name in its group: the handlers select on it, never on the text #
             BOOL lr = ((w SHR 9) AND 2r1) /= 2r0;   # a LONG result computes in the host's LONG REAL, the other sizes in binary64 #
-            INT na = UPB args; Value a1 = (na >= 1 | args[1] | Value (undefined)); Value a2 = (na >= 2 | args[2] | Value (undefined));
+            INT na = UPB args; BOOL by32 = (psize = -1 | widened_first[code] | FALSE);   { (X232) a SHORT INT widened to binary32 first }
+            Value a1 = (na < 1 | Value (undefined) |: by32 | binary32_widened (args[1]) | args[1]);
+            Value a2 = (na < 2 | Value (undefined) |: by32 | binary32_widened (args[2]) | args[2]);
             BOOL undefined_arg := FALSE;
             FOR i TO na DO IF is_undefined (args[i]) THEN undefined_arg := TRUE FI OD;
             IF code = 0 AND kind OF routines[routine OF act] = rk_module THEN set_reg (act, pc, undefined)   # a prelude value nobody may use #

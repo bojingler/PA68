@@ -3945,10 +3945,14 @@ DEF
                     IF dst /= "" THEN store_sized ("%rax", size, dst) FI
               END;
             PROC setcc_bool = (STRING cc) VOID: BEGIN line (("        set", cc, " %al")); IF forwarded THEN rax_value := i ELIF dst /= "" THEN line (("        movb %al, 0", dst)) FI END;
-            { reals: the double in xmm0 (floats widened, FP8 and FP4 are doubles) }
+            { reals: the double in xmm0 (floats widened, FP8 and FP4 are doubles).  (X232, D125; Foundation 9.1) An integral
+              operand of 32 bits, a SHORT INT, meets a SHORT REAL or SHORT COMPL (or is an operand of / of two SHORT INTs): widening
+              is total at that size, and the Report widens it to binary32 first, so it is rounded to binary32 before it is taken
+              into binary64.  FP8 and FP4 take their integers exactly, INT is rounded to binary64 by cvtsi2sdq itself }
             PROC load_real = (INT x, STRING xmm) VOID:
               BEGIN INT sz = csize (mode OF instrs[x]); INT k = kd (mode OF instrs[x]);
-                    IF k = mk_int THEN load_int (x, "%rax"); sse (("        cvtsi2sdq %rax, ", xmm))
+                    IF k = mk_int AND sz = 4 THEN load_int (x, "%rax"); sse (("        cvtsi2ssq %rax, ", xmm)); sse (("        cvtss2sd ", xmm, ", ", xmm))
+                    ELIF k = mk_int THEN load_int (x, "%rax"); sse (("        cvtsi2sdq %rax, ", xmm))
                     ELIF sz = 4 THEN sse (("        cvtss2sd ", val (x), ", ", xmm))
                     ELSE sse (("        movsd ", val (x), ", ", xmm)) FI
               END;

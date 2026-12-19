@@ -1,0 +1,10 @@
+COMMENT fail_widen_cast_fp4 - (X232, Foundation 9.1) at SHORT SHORT SHORT the sum of 0.5 and the integer 7 is the exact
+  7.5 rounded once, and that lies beyond FP4's 6; 7 alone is beyond it too.  So the form with the integer at its exact
+  value fails on its result (fail_mixed_fp4_beyond.a68), while x * 7 with x = 0.5 is 3.5, rounded to 4 and no failure;
+  the same product with 7 widened by a cast is the Report's, and no value of FP4 is close to 7: a real overflow COMMENT
+BEGIN SHORT SHORT SHORT REAL x = SHORT SHORT SHORT 0.5; SHORT SHORT SHORT INT k = SHORT SHORT SHORT 7;
+      SHORT SHORT SHORT REAL p = x * k;
+      print (((p = SHORT SHORT SHORT 4.0 | "p 4" | "p other"), new_line));
+      SHORT SHORT SHORT REAL q = x * SHORT SHORT SHORT REAL (k);
+      print (("not here", new_line))
+END

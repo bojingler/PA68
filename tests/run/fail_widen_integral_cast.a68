@@ -1,0 +1,10 @@
+COMMENT fail_widen_integral_cast - (X232) the declaration g of the example block of Foundation 9.1 (Amendment 5): at
+  SHORT SHORT, where widening is not total, x < n compares with the integer's exact value and is no failure, but the
+  same formula with the integer widened by a cast is the Report's, and no value of FP8 is close to 1000: a real
+  overflow, under the real check "real overflow in a short real" COMMENT
+BEGIN SHORT SHORT REAL x = SHORT SHORT 0.5; SHORT SHORT INT n = SHORT SHORT 1000;
+      BOOL l = x < n;
+      print (((l | "l TRUE" | "l FALSE"), new_line));
+      BOOL g = x < SHORT SHORT REAL (n);
+      print (("not here", new_line))
+END

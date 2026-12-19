@@ -1,0 +1,1 @@
+fail_mixed_fp8_beyond.a68:7:30: error F-real-exception: real overflow in a short real in task main

@@ -7,6 +7,12 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-19
 
+- **X232**: a formula of a `SHORT REAL` or `SHORT COMPL` with a `SHORT INT`, its assigning form and `/` of two `SHORT
+  INT`s widen the integer to binary32 first, as the Report writes it and Foundation §9.1 (Amendment 5, D125) asks where
+  widening is total: `SHORT 1.0 + SHORT 16777217` is 16777216 and `SHORT 16777216.0 = SHORT 16777217` is TRUE on every
+  engine, the device's text included (the integer went into binary64 exactly, 16777218 and FALSE). FP8 and FP4 keep the
+  integer at its exact value. The tests of Foundation §10.3 at every size, Foundation §9.1's example block among them,
+  against an exact model: `tests/run/short_mixed_real.a68` and seven more.
 - **X230d**: the reference interpreters take an integer into a real once, as the other engines do: a 128-bit
   integer's limbs were summed from the low end with a rounding at each (the second stage widened 2^127 - 2^62 - 1 to
   2^127, the first stage 0x7ffffffffffffdffffffffffffffffff to 2^127 in binary64) and are now rounded once from the

@@ -1,0 +1,64 @@
+COMMENT mixed_real_int.a68 - (X232, D125; Foundation 9.1) at the plain size widening is total: an INT that meets a REAL or
+  a COMPL is rounded to binary64 first (RR 10.2.3.5.a to d, 10.2.3.7.p, r, u, w, 10.2.3.3.o, 10.2.3.11.n, o), on every
+  engine, the reference interpreter of both stages included (the second holds an INT exactly in its x87 LONG REAL).
+  Integers beyond 2^53 that are no values of binary64 (ties at 2^53 + 1 and 2^54 + 5, the greatest INT) and integers that
+  are; "cast 0" says that every form gave what the same formula gives with the integer widened by a cast.
+  Every value is printed exactly by mp: m p e for m * 2^e, m odd (0p0 for a zero of either sign).
+  The expected output is plan/scratch/x232/model.py's COMMENT
+BEGIN
+  PROC mp = (REAL x) STRING:
+    BEGIN REAL y := x; INT e := 0;
+          WHILE ABS y >= 4611686018427387904.0 DO y := y / 2.0; e +:= 1 OD;
+          WHILE y /= REAL (ENTIER y) DO y := y * 2.0; e -:= 1 OD;
+          INT m := ENTIER y;
+          WHILE (m /= 0 | NOT ODD m | FALSE) DO m := m OVER 2; e +:= 1 OD;
+          whole (m, 0) + "p" + whole (e, 0)
+    END;
+  PROC tf = (BOOL b) STRING: (b | "T" | "F");
+  [] REAL rs = (0.5, 3.0, -0.25, 9007199254740992.0, 0.1, 9223372036854775808.0);
+  [] INT ks = (9007199254740993, 9007199254740995, -9007199254740995, 9223372036854775807, -9223372036854775807 - 1, 18014398509481989, 100, -7, 3);
+  [] INT ds = (3, 9007199254740993, -7, 9223372036854775807, 1);
+  [] STRING ops = ("+", "-", "*", "/"), rels = ("=", "/=", "<", "<=", ">", ">=");
+  PROC ri = (INT op, REAL x, INT k) REAL: CASE op IN x + k, x - k, x * k, x / k ESAC;
+  PROC ir = (INT op, INT k, REAL x) REAL: CASE op IN k + x, k - x, k * x, k / x ESAC;
+  PROC ab = (INT op, REAL x, INT k) REAL:
+    BEGIN REAL v := x; CASE op IN v +:= k, v -:= k, v *:= k, v /:= k ESAC; v END;
+  PROC rc = (INT r, REAL x, INT k) BOOL: CASE r IN x = k, x /= k, x < k, x <= k, x > k, x >= k ESAC;
+  PROC cr = (INT r, INT k, REAL x) BOOL: CASE r IN k = x, k /= x, k < x, k <= x, k > x, k >= x ESAC;
+  PROC rr = (INT op, REAL x, y) REAL: CASE op IN x + y, x - y, x * y, x / y ESAC;
+  PROC rq = (INT r, REAL x, y) BOOL: CASE r IN x = y, x /= y, x < y, x <= y, x > y, x >= y ESAC;
+  FOR op TO 4 DO
+    FOR i TO UPB rs DO
+      print (("x", ops[op], "k ", mp (rs[i]), ":")); FOR j TO UPB ks DO print ((" ", mp (ri (op, rs[i], ks[j])))) OD; print (new_line);
+      print (("k", ops[op], "x ", mp (rs[i]), ":")); FOR j TO UPB ks DO print ((" ", mp (ir (op, ks[j], rs[i])))) OD; print (new_line);
+      print (("x", ops[op], ":=k ", mp (rs[i]), ":")); FOR j TO UPB ks DO print ((" ", mp (ab (op, rs[i], ks[j])))) OD; print (new_line)
+    OD
+  OD;
+  FOR r TO 6 DO
+    FOR i TO UPB rs DO
+      print (("x", rels[r], "k ", mp (rs[i]), ": ")); FOR j TO UPB ks DO print (tf (rc (r, rs[i], ks[j]))) OD;
+      print ((" k", rels[r], "x ")); FOR j TO UPB ks DO print (tf (cr (r, ks[j], rs[i]))) OD; print (new_line)
+    OD
+  OD;
+  FOR i TO UPB ks DO print (("k/d ", whole (ks[i], 0), ":")); FOR j TO UPB ds DO print ((" ", mp ((ks[i] / ds[j])))) OD; print (new_line) OD;
+  INT differ := 0;   { the forms against the same formula with the integer widened by a cast (Foundation 9.1, part 1) }
+  FOR i TO UPB rs DO
+    FOR j TO UPB ks DO
+      REAL c = REAL (ks[j]);
+      FOR op TO 4 DO IF ri (op, rs[i], ks[j]) /= rr (op, rs[i], c) OR ir (op, ks[j], rs[i]) /= rr (op, c, rs[i]) OR ab (op, rs[i], ks[j]) /= rr (op, rs[i], c) THEN differ +:= 1 FI OD;
+      FOR r TO 6 DO IF rc (r, rs[i], ks[j]) /= rq (r, rs[i], c) OR cr (r, ks[j], rs[i]) /= rq (r, c, rs[i]) THEN differ +:= 1 FI OD
+    OD
+  OD;
+  FOR i TO UPB ks DO FOR j TO UPB ds DO IF ks[i] / ds[j] /= REAL (ks[i]) / REAL (ds[j]) THEN differ +:= 1 FI OD OD;
+  print (("cast ", whole (differ, 0), new_line));
+  print (("c ", mp ((0.5 + 9007199254740993)), " ", mp ((9007199254740993 + 0.5)), new_line));
+  print (("c ", mp ((3.0 * 9007199254740993)), " ", mp ((9007199254740993 * 3.0)), new_line));
+  print (("c ", mp ((1.0 / 9007199254740995)), " ", mp ((9007199254740995 / 1.0)), new_line));
+  print (("c ", mp ((3.0 - 100)), " ", mp ((100 - 3.0)), new_line));
+  print (("c ", tf (9007199254740992.0 = 9007199254740993), tf (9007199254740993 = 9007199254740992.0), new_line));
+  print (("c ", tf (9007199254740992.0 < 9007199254740993), tf (9007199254740993 < 9007199254740992.0), new_line));
+  print (("c ", tf (9223372036854775808.0 >= 9223372036854775807), tf (9223372036854775807 >= 9223372036854775808.0), new_line));
+  COMPL z = 0.5 I 1.0; COMPL zk = z + 9007199254740993, kz = 9007199254740995 * z;
+  print (("z ", mp (RE zk), " ", mp (IM zk), " ", mp (RE kz), " ", mp (IM kz), " ", tf ((9007199254740992.0 I 0.0) = 9007199254740993),
+          tf (9007199254740993 /= (9007199254740992.0 I 0.0)), tf (zk = z + COMPL (9007199254740993)), new_line))
+END

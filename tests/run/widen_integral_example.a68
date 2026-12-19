@@ -1,0 +1,28 @@
+COMMENT widen_integral_example.a68 - (X232) the example block of Foundation 9.1 (Amendment 5) as a program: every
+  declaration of it but g, whose cast of 1000 to FP8 is a real overflow (fail_widen_integral_cast.a68), and its yields
+  printed exactly (mp: m p e for m * 2^e, m odd).  The expected output is the block's comments: 18, 16, FALSE, TRUE,
+  TRUE, 256, 16777216, TRUE, 9007199254740992 COMMENT
+BEGIN
+  PROC mp = (REAL x) STRING:
+    BEGIN REAL y := x; INT e := 0;
+          WHILE ABS y >= 4611686018427387904.0 DO y := y / 2.0; e +:= 1 OD;
+          WHILE y /= REAL (ENTIER y) DO y := y * 2.0; e -:= 1 OD;
+          INT m := ENTIER y;
+          WHILE (m /= 0 | NOT ODD m | FALSE) DO m := m OVER 2; e +:= 1 OD;
+          whole (m, 0) + "p" + whole (e, 0)
+    END;
+  PROC tf = (BOOL b) STRING: (b | "T" | "F");
+  SHORT SHORT REAL x = SHORT SHORT 0.5, y = SHORT SHORT 448.0;
+  SHORT SHORT INT k = SHORT SHORT 17, m = SHORT SHORT 463, n = SHORT SHORT 1000;
+  SHORT SHORT REAL s = x + k;
+  SHORT SHORT REAL t = x + SHORT SHORT REAL (k);
+  BOOL e = y = m;
+  BOOL f = y = SHORT SHORT REAL (m);
+  BOOL l = x < n;
+  SHORT SHORT REAL q = n / SHORT SHORT 4;
+  SHORT REAL u = SHORT 1.0 + SHORT 16777217;
+  BOOL h = SHORT 16777216.0 = SHORT 16777217;
+  REAL v = 1.0 + 9007199254740993;
+  print (("s ", mp (LENG LENG s), " t ", mp (LENG LENG t), " e ", tf (e), " f ", tf (f), " l ", tf (l), " q ", mp (LENG LENG q), new_line));
+  print (("u ", mp (LENG u), " h ", tf (h), " v ", mp (v), new_line))
+END

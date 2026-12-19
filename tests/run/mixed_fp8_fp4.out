@@ -1,0 +1,205 @@
+v8 1p4 1p4
+v8 1p4 1p4
+v8 -5p2 -5p2
+v8 -5p2 -5p2
+v8 7p6 7p6
+v8 7p6 7p6
+v8 7p-1 7p-1
+v8 7p-1 7p-1
+v8 9p1 9p1
+v8 9p1 9p1
+v8 -9p1 -9p1
+v8 -9p1 -9p1
+v8 7p6 7p6
+v8 7p6 7p6
+v8 9p-1 9p-1
+v8 9p-1 9p-1
+v8 13p0 13p0
+v8 13p0 13p0
+v8 -3p3 -3p3
+v8 -3p3 -3p3
+v8 7p6 7p6
+v8 7p6 7p6
+v8 0p0 0p0
+v8 0p0 0p0
+v8 -1p4 -1p4
+v8 1p4 1p4
+v8 5p2 5p2
+v8 -5p2 -5p2
+v8 -7p6 -7p6
+v8 7p6 7p6
+v8 -5p-1 -5p-1
+v8 5p-1 5p-1
+v8 -7p1 -7p1
+v8 7p1 7p1
+v8 11p1 11p1
+v8 -11p1 -11p1
+v8 -7p6 -7p6
+v8 7p6 7p6
+v8 -3p-1 -3p-1
+v8 3p-1 3p-1
+v8 -5p2 -5p2
+v8 5p2 5p2
+v8 1p4 1p4
+v8 -1p4 -1p4
+v8 -7p6 -7p6
+v8 7p6 7p6
+v8 -3p1 -3p1
+v8 3p1 3p1
+v8 1p3 1p3
+v8 1p3 1p3
+v8 -5p1 -5p1
+v8 -5p1 -5p1
+v8 7p5 7p5
+v8 7p5 7p5
+v8 3p-1 3p-1
+v8 3p-1 3p-1
+v8 3p3 3p3
+v8 3p3 3p3
+v8 -15p1 -15p1
+v8 -15p1 -15p1
+v8 9p-1 9p-1
+v8 9p-1 9p-1
+v8 -3p4 -3p4
+v8 -3p4 -3p4
+v8 15p2 15p2
+v8 15p2 15p2
+v8 -9p0 -9p0
+v8 -9p0 -9p0
+v8 1p-5 1p-5
+v8 1p5 1p5
+v8 -13p-9 -13p-9
+v8 -5p3 -5p3
+v8 1p-9 1p-9
+v8 11p-6 11p-6
+v8 3p1 3p1
+v8 3p-5 3p-5
+v8 11p0 11p0
+v8 -5p-6 -5p-6
+v8 -13p0 -13p0
+v8 1p-8 1p-8
+v8 9p5 9p5
+v8 1p-1 1p-1
+v8 1p1 1p1
+v8 -3p-4 -3p-4
+v8 -11p-1 -11p-1
+v8 5p-5 5p-5
+v8 13p-1 13p-1
+v8 -3p-9 -3p-9
+v8 -9p4 -9p4
+v8 -1p0 -1p0
+v8 -1p0 -1p0
+v4 1p2 1p2
+v4 1p2 1p2
+v4 -1p1 -1p1
+v4 -1p1 -1p1
+v4 3p-1 3p-1
+v4 3p-1 3p-1
+v4 3p1 3p1
+v4 3p1 3p1
+v4 1p1 1p1
+v4 1p1 1p1
+v4 -1p2 -1p2
+v4 -1p2 -1p2
+v4 -1p-1 -1p-1
+v4 -1p-1 -1p-1
+v4 1p2 1p2
+v4 1p2 1p2
+v4 -1p2 -1p2
+v4 1p2 1p2
+v4 1p2 1p2
+v4 -1p2 -1p2
+v4 -1p-1 -1p-1
+v4 1p-1 1p-1
+v4 -3p1 -3p1
+v4 3p1 3p1
+v4 -3p1 -3p1
+v4 3p1 3p1
+v4 3p-1 3p-1
+v4 -3p-1 -3p-1
+v4 -1p1 -1p1
+v4 1p1 1p1
+v4 1p1 1p1
+v4 1p1 1p1
+v4 -3p-1 -3p-1
+v4 -3p-1 -3p-1
+v4 1p-1 1p-1
+v4 1p-1 1p-1
+v4 3p0 3p0
+v4 3p0 3p0
+v4 -3p1 -3p1
+v4 -3p1 -3p1
+v4 1p2 1p2
+v4 1p2 1p2
+v4 -3p-1 -3p-1
+v4 -3p-1 -3p-1
+v4 0p0 0p0
+v4 0p0 0p0
+v4 -3p1 -3p1
+v4 1p-1 1p-1
+v4 1p1 1p1
+v4 0p0 0p0
+v4 -1p-1 -1p-1
+v4 -3p0 -3p0
+v4 1p-1 1p-1
+v4 1p1 1p1
+v4 -3p-1 -3p-1
+v4 -1p-1 -1p-1
+v4 0p0 0p0
+v4 -1p2 -1p2
+d8 9p1 1p4
+d8 11p1 5p2
+d8 -9p1 -5p2
+d8 11p1 3p3
+d8 13p1 3p3
+d8 7p2 15p1
+d8 15p-9 1p-5
+d8 7p1 13p0
+d8 3p-3 11p-5
+d8 15p-8 1p-4
+d8 5p5 9p4
+d8 -15p0 0p0
+d4 3p1 1p2
+d4 3p1 1p2
+d4 -1p2 -3p0
+d4 -3p1 -1p2
+d4 1p0 3p-1
+d4 1p-1 1p0
+d4 1p0 3p-1
+b8 1p8
+b8 1p8
+b8 1p8
+b8 1p7
+b8 5p5
+b8 5p5
+b8 1p-7
+b8 -1p0
+b4 1p2
+b4 1p2
+b4 1p2
+b4 1p-1
+b4 1p2
+b4 3p1
+b4 -3p1
+r8 FTTTFF FTFFTT TFFTFT
+r8 FTTTFF FTFFTT TFFTFT
+r4 FTTTFF FTFFTT TFFTFT
+r4 TFFTFT TFFTFT TFFTFT
+rb8 FTTTFF FTFFTT
+rb8 FTFFTT FTTTFF
+rb4 FTTTFF FTFFTT
+rb4 FTTTFF FTFFTT
+z8 FFTTT
+z8 FFTTT
+z8 FFTT
+z8 FFTTF
+z4 FFTTT
+z4 FFTT
+c8 9p1 1p0
+c8 7p2 5p2
+c8 1p8 1p7
+c8 1p-2 1p-4
+c8 7p6 -3p0
+c4 3p1 1p0
+c4 1p2 1p2
+ab 9p1 -9p1 13p1 11p-7 1p8 3p1 -1p2 1p2 1p-1 9p1 1p0 1p8 1p7

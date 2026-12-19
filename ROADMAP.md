@@ -95,9 +95,7 @@ what it still needs (the items are under their areas below):
   rules: the reviews are done (2026-12-11 and 2026-12-12; X204, X209 and X211 repaired their findings). What the
   promise still needs:
   - meanings that change when corrected: an event routine
-    or a kept format that jumps back into an ended clause of labels; the forms of `SHORT REAL` and `SHORT COMPL`
-    with one integral operand, `=` and `/=` among them, and `/` of two `SHORT INT`s, which Foundation §9.1 (D125) widens
-    to binary32 first (X232; Runtime, below);
+    or a kept format that jumps back into an ended clause of labels;
   - engines that disagree: the interpreting session calling a durable C callback of an earlier input
     behind a `MODE` declaration (Runtime, below);
 
@@ -197,10 +195,6 @@ construct costs in `doc/`.
 
 ### Runtime and collector
 
-- [Beta 1] Foundation §9.1 at `SHORT` (Amendment 5, D125; X232): an integral operand of `+`, `-`, `*`, `/`, the
-  comparisons, the complex forms and their assigning forms, and the quotient of two `SHORT INT`s, is rounded to
-  binary32 first; every engine takes it exactly into binary64 (`SHORT 1.0 + SHORT 16777217` is to be 16777216;
-  manifest §12).
 - [Beta 1] A durable C callback (`NEST PA68 "callback"`) that one input makes and C calls in a later input gets its
   argument as 0 on the interpreting sessions where an input between declared a `MODE`: `cb_mode` in `interp.a68` keeps
   a mode number of the run that made it, without X128's era (X231's review, F1; old; slice X233).

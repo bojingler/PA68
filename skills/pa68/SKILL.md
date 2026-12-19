@@ -237,7 +237,12 @@ wrong and names the rule of the Report.
   `SHORT` sizes (8, 16, 32 bits) and `LONG` of 128 bits; `LONG LONG` is as wide as `LONG` and another mode. Reals:
   `SHORT REAL` binary32, `LONG REAL` the x87 format of 80 bits, `SHORT SHORT REAL` FP8 (E4M3) and
   `SHORT SHORT SHORT REAL` FP4 (E2M1); a complex number has two reals of its size, each rounded once after an
-  operation, and an integer widened to FP8 or FP4 is rounded too (17 is 16; beyond the format a real overflow). The
+  operation, and an integer widened to FP8 or FP4 is rounded too (17 is 16; beyond the format a real overflow). A
+  formula of a real and an integer of its size widens the integer to that real first, as the Report writes it
+  (`SHORT 1.0 + SHORT 16777217` is 16777216, `1.0 + 9007199254740993` is 9007199254740992); at FP8 and FP4 it takes
+  the integer at its exact value instead and rounds the result once (`SHORT SHORT 0.5 + SHORT SHORT 17` is 18,
+  `SHORT SHORT 448.0 = SHORT SHORT 463` is `FALSE`, a comparison with `SHORT SHORT 1000` is no failure): write the
+  cast, `x + SHORT SHORT REAL (k)`, for the Report's widening there. The
   fixed-width names `INT8` to `INT128`, `BITS8` to `BITS128`, `REAL32`,
   `REAL64`, `REAL80` are the same modes. `CHAR` is a Unicode scalar value (`max_abs_char` is 1114111); sources are
   UTF-8, and a malformed sequence, in a comment, a string or the prose of a Markdown source too, is `E-LEX-100`, as is

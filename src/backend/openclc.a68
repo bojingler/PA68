@@ -340,9 +340,11 @@ DEF
               INT width = cl_bits (m);
               PROC fit = (STRING e) STRING:   # a 64-bit integral result to the width of m #
                 (width >= 64 | e | "(" + ty + ")pa_fit(" + e + ", " + cl_w (width) + ", &pa_bad)");
-              PROC as_d = (INT j) STRING:   # operand j in binary64 #
+              PROC as_d = (INT j) STRING:   # operand j in binary64; (X232, D125) a SHORT INT rounded to binary32 first, as the host does #
                 BEGIN dbl := TRUE; INT mj = am (j); STRING rj = reg (arg (j));
-                      (is_real (mj) | (is_float (mj) | "(double)" + rj | rj) | "convert_double_rte(" + rj + ")")
+                      (is_real (mj) | (is_float (mj) | "(double)" + rj | rj)
+                       |: cl_kind (mj) = mk_int AND cl_size (mj) = -1 | "(double)convert_float_rte(" + rj + ")"
+                       | "convert_double_rte(" + rj + ")")
                 END;
               PROC real_result = (STRING e, BOOL in_float) STRING:   # the result of a real operation, judged #
                 (is_float (m) | (in_float | "pa_rf(" + e + ", &pa_bad)" | "pa_rf((float)(" + e + "), &pa_bad)") | "pa_rd(" + e + ", &pa_bad)");

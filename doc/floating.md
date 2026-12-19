@@ -27,8 +27,18 @@ the plain size, `LONG` and `LONG LONG`, where widening is total, the integer is 
 first, as the Report writes it, and enters the operation with no more precision (`1.0 + 9007199254740993` is
 9007199254740992); at FP8 and FP4, where it is not, the integer is taken at its exact value into the binary64
 computation and the result rounded once (`SHORT SHORT 0.5 + SHORT SHORT 17` is 18, `(448 I 0) = SHORT SHORT 463` is
-false). Every engine keeps the rule at the plain size and `LONG` (X230b, X230d) and at FP8 and FP4; at `SHORT` it still
-takes the integer exactly into binary64 (manifest §12; X232 rounds it to binary32 first).
+false). Every engine keeps the rule at every size: at the plain size and `LONG` since X230b and X230d, at `SHORT` since
+X232, where a `SHORT INT` is rounded to binary32 before it is taken into binary64 (`binary32_int` in the reference
+engine's `hole`, in integers; `cvtsi2ssq` and `cvtss2sd` in the native emitter's `load_real`; a cast to `float` in the
+C text, `real_as` and `compl_re`; `convert_float_rte` in a device's text), and the binary64 operation on two binary32
+values rounded once to binary32 is binary32's own (53 >= 2 * 24 + 2), so `SHORT 1.0 + SHORT 16777217` is 16777216 and
+`SHORT 16777216.0 = SHORT 16777217` is true. The tests of Foundation §10.3 for the rule, every value worked out by an
+exact model apart from the engines: `tests/run/short_mixed_real.a68`, `short_mixed_compl.a68` (`SHORT`),
+`mixed_real_int.a68` (the plain size), `tests/fp/mixed_long_ints.a68` (`LONG`, `LONG LONG`), each form against the same
+formula with the integer widened by a cast; `tests/run/mixed_fp8_fp4.a68` and the failure tests
+`fail_widen_integral_cast.a68`, `fail_widen_cast_fp4.a68`, `fail_mixed_fp8_beyond.a68`, `fail_mixed_fp4_beyond.a68`
+(FP8, FP4: the exact rule against the cast form, integers beyond the format); `widen_integral_example.a68`
+(Foundation §9.1's example block); `tests/vec/bodies/body_short_mixed.a68` (a device's text).
 
 ## No value-changing rewrites
 

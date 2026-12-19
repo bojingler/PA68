@@ -1,0 +1,53 @@
+COMMENT body_short_mixed.a68 - (X232, D125; Foundation 9.1) the formulas of a real and an integer in the body of a DPAR
+  FOR, which a device runs by its OpenCL C text (src/backend/openclc.a68) and the host by its own code: at SHORT the
+  integer is widened to binary32 first and the operation is binary32's, at the plain size an INT beyond 2^53 is rounded
+  to binary64 (+, -, *, / both orders, the comparisons, an assigning form, / of two integers).  The values of each loop
+  repeat with a period of 160 iterations (the operands are in VEC rows, where a device reaches them): the program prints
+  whether every element equals the first of its class (whoever ran it) and the 160 values exactly (mp: m p e for m * 2^e).  The expected output is plan/scratch/x232/model.py's
+  COMMENT
+BEGIN
+  PROC mp = (REAL x) STRING:
+    BEGIN REAL y := x; INT e := 0;
+          WHILE ABS y >= 4611686018427387904.0 DO y := y / 2.0; e +:= 1 OD;
+          WHILE y /= REAL (ENTIER y) DO y := y * 2.0; e -:= 1 OD;
+          INT m := ENTIER y;
+          WHILE (m /= 0 | NOT ODD m | FALSE) DO m := m OVER 2; e +:= 1 OD;
+          whole (m, 0) + "p" + whole (e, 0)
+    END;
+  PROC tf = (BOOL b) STRING: (b | "T" | "F");
+  [] SHORT REAL xs = (SHORT 0.5, -SHORT 0.25, SHORT 3.0, SHORT 16777216.0);
+  [] SHORT INT ks = (SHORT 16777217, SHORT 16777219, -SHORT 16777219, SHORT 2147483647, SHORT 100);
+  [] REAL ys = (0.5, -0.25, 3.0, 9007199254740992.0);
+  [] INT js = (9007199254740993, 16777217, -9007199254740995, 9223372036854775807, 100);
+  INT p = 160, n = 200000;
+  VEC [1 : n] SHORT REAL xsv; VEC [1 : n] SHORT INT ksv;
+  FOR i TO n DO INT c = (i - 1) MOD p; xsv[i] := xs[c MOD 4 + 1]; ksv[i] := ks[(c OVER 4) MOD 5 + 1] OD;
+  [] SHORT REAL r = DPAR FOR i TO n DO
+      INT c = (i - 1) MOD p; SHORT REAL x = xsv[i]; SHORT INT k = ksv[i];
+      CASE c OVER 20 + 1 IN x + k, k - x, x * k, k / x, x / k,
+           (x = k | SHORT 1.0 | SHORT 0.0) + (x < k | SHORT 2.0 | SHORT 0.0) + (k >= x | SHORT 4.0 | SHORT 0.0),
+           BEGIN SHORT REAL v := x; v -:= k; v END,
+           k / (k - SHORT 3)
+      ESAC
+    OD;
+  BEGIN BOOL same := TRUE; INT at := 0;
+        FOR i FROM p + 1 TO n DO IF (same | r[i] /= r[(i - 1) MOD p + 1] | FALSE) THEN same := FALSE; at := i FI OD;
+        print ((tf (same), " ", whole (at, 0), new_line));
+        FOR c TO p DO print ((mp (LENG r[c]), (c MOD 8 = 0 | new_line | " "))) OD
+  END;
+  VEC [1 : n] REAL ysv; VEC [1 : n] INT jsv;
+  FOR i TO n DO INT c = (i - 1) MOD p; ysv[i] := ys[c MOD 4 + 1]; jsv[i] := js[(c OVER 4) MOD 5 + 1] OD;
+  [] REAL s = DPAR FOR i TO n DO
+      INT c = (i - 1) MOD p; REAL x = ysv[i]; INT k = jsv[i];
+      CASE c OVER 20 + 1 IN x + k, k - x, x * k, k / x, x / k,
+           (x = k | 1.0 | 0.0) + (x < k | 2.0 | 0.0) + (k >= x | 4.0 | 0.0),
+           BEGIN REAL v := x; v -:= k; v END,
+           k / (k - 3)
+      ESAC
+    OD;
+  BEGIN BOOL same := TRUE; INT at := 0;
+        FOR i FROM p + 1 TO n DO IF (same | s[i] /= s[(i - 1) MOD p + 1] | FALSE) THEN same := FALSE; at := i FI OD;
+        print ((tf (same), " ", whole (at, 0), new_line));
+        FOR c TO p DO print ((mp (s[c]), (c MOD 8 = 0 | new_line | " "))) OD
+  END
+END

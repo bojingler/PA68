@@ -1,0 +1,9 @@
+COMMENT fail_mixed_fp8_beyond - (X232, Foundation 9.1) at SHORT SHORT an integral operand beyond FP8's 448 is by itself
+  no failure: 0.25 * 1000 is 250, rounded once to 256.  A result beyond the format is a real overflow as any other:
+  448 - 1000 is -552 COMMENT
+BEGIN SHORT SHORT REAL x = SHORT SHORT 0.25, y = SHORT SHORT 448.0; SHORT SHORT INT n = SHORT SHORT 1000;
+      SHORT SHORT REAL p = x * n;
+      print (((p = SHORT SHORT 256.0 | "p 256" | "p other"), new_line));
+      SHORT SHORT REAL d = y - n;
+      print (("not here", new_line))
+END
