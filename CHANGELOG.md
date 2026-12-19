@@ -7,6 +7,12 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-19
 
+- **X230b**: through C an integer of a `LONG` size is taken into the x87 format wherever it meets a `LONG` real or
+  complex number: in `I` and `+*` of two `LONG INT`s or `LONG LONG INT`s, the comparisons of a `LONG REAL` with a
+  `LONG INT` and the assigning forms with one it went through binary64 (2^64 + 2048 became 2^64, `x = k` compared
+  with the rounded integer), where every other engine widens it (RR 10.2.3.5; the review of X228, O2, and what stood
+  beside it). `tests/fp/compl_long_ints.a68` (expected values in exact arithmetic) on the compiled engines and the
+  stage-1 interpreter.
 - **X230a**: natively two complex numbers with a NaN part are unequal, at every size (`z = z` is FALSE and `z /= z`
   TRUE for `z = nan I 1`; RR 10.2.3.7.f, g): the native emitter read the comparison of a part by its zero flag alone,
   which an unordered comparison sets too, and asks the parity flag now as the real comparison does; the reference

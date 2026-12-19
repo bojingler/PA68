@@ -71,7 +71,10 @@ directly and through the prelude's functions) and their tables were computed wit
 ## Conversions
 
 Widening, `ENTIER`, `ROUND` (half away from zero, D26), denotations and `whole`, `fixed`, `float` are
-correctly rounded. `ENTIER` and `ROUND` are exact at every size and on every engine. `ENTIER` is the floor
+correctly rounded. An integer that meets a real of the size of `REAL`, `LONG` or `LONG LONG` (`I`, `+*`, a
+comparison, an assigning form, the mixed complex forms; RR 10.2.3.5) is widened so, once: through C a `LONG`
+integer went through binary64 there until X230b, where the result was no `LONG REAL`.
+`ENTIER` and `ROUND` are exact at every size and on every engine. `ENTIER` is the floor
 (`vroundsd` natively from x86-64-v3 on, the C compiler's builtin through C; at the baseline natively the integer
 toward zero, less one where it lies above the real), `ROUND` the real plus the real below a half with the real's
 sign, converted toward zero: a halfway case reaches the next integer, a value below one does not (for the x87

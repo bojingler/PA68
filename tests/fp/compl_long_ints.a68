@@ -1,0 +1,35 @@
+COMMENT compl_long_ints - a LONG integer taken into the x87 format where it meets a LONG real or complex number (X230b)
+
+  RR 10.2.3.3.u and 10.2.3.5: `I` of two integers is the display (a, b), and the mixed forms widen the integer first
+  (`L real (b)`).  The x87 format holds 2^64 + 2048 and rounds 2^64 + 3 to 2^64 + 4 (ties to even), 2^65 - 1 to 2^65,
+  2^64 + 1 to 2^64; binary64 holds none of these.  Through C the integer went through binary64 wherever the result was
+  not a LONG REAL: `I` and `+*`, the comparisons of a real with an integer, the assigning forms with an integral operand,
+  of LONG and of LONG LONG.  Every value here is worked out in exact arithmetic (plan/scratch/x230/model.py); the
+  first-stage interpreter has no x87 format (spec/manifest.md 12) and does not run this text COMMENT
+BEGIN
+  LONG INT a := LONG 18446744073709553664, b := - LONG 18446744073709551619, h := LONG 18446744073709551616,
+           c := LONG 36893488147419103231, o := LONG 18446744073709551617;
+  LONG REAL ra := a, rb := b, rh := h;
+  PROC w = (LONG REAL x) STRING: whole (ENTIER x, 0);
+  PROC t = (BOOL p) STRING: (p | "T" | "F");
+  LONG COMPL z1 = a I b, z2 = c I o, z3 = a +* b, z4 = (a, b);
+  print (("i ", w (RE z1), " ", w (IM z1), " ", w (RE z2), " ", w (IM z2), " +* ", w (RE z3), " ", w (IM z3), " disp ", w (RE z4), " ", w (IM z4), new_line));
+  print (("eq ", t (ra = a), t (a = ra), t (rh = a), t (a = rh), t (rb = b), t (b = rb), " ne ", t (ra /= a), t (rh /= a), t (a /= rh), new_line));
+  print (("lt ", t (rh < a), t (a > rh), t (rb < b), t (b > rb), t (b < rb), " le ", t (ra <= a), t (a >= ra), t (a <= rh), t (rh >= a), new_line));
+  LONG REAL x := LONG 0.0; x +:= a; print (("ab ", w (x)));
+  x := LONG 0.0; x -:= a; print ((" ", w (x)));
+  x := LONG 1.0; x *:= a; print ((" ", w (x)));
+  x := LONG 2.0 * ra; x /:= a; print ((" ", w (x)));
+  x := rh; x -:= b; print ((" ", w (x), new_line));
+  LONG COMPL m1 = a I LONG 1.5, m2 = LONG 1.5 I b; LONG COMPL wz := a;
+  print (("mix ", w (RE m1), " ", w (IM m2), " widen ", w (RE wz), " ", t (wz = a), t (a = wz), t ((rh I LONG 0.0) = a), t ((rh I LONG 0.0) /= a), new_line));
+  LONG COMPL y := LONG 0.0 I LONG 0.0; y +:= a; print (("compl ab ", w (RE y)));
+  y := LONG 0.0 I LONG 0.0; y -:= a; print ((" ", w (RE y)));
+  y := LONG 1.0 I LONG 0.0; y *:= a; print ((" ", w (RE y)));
+  y := ra I LONG 0.0; y /:= a; print ((" ", w (RE y), " ops ", w (RE (wz + a)), " ", w (RE (a - wz)), new_line));
+  LONG LONG INT la := LENG a, lb := LENG b; LONG LONG REAL lr := la;
+  LONG LONG COMPL l1 = la I lb, l2 = la +* - la;
+  print (("long long ", whole (ENTIER RE l1, 0), " ", whole (ENTIER IM l1, 0), " ", whole (ENTIER IM l2, 0), " ", t (lr = la), t (la /= lr), t (lr < la),
+          t (LENG rh < la), new_line));
+  LONG LONG REAL lx := LONG LONG 0.0; lx +:= lb; print (("long long ab ", whole (ENTIER lx, 0), new_line))
+END
