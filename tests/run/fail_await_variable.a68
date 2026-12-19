@@ -1,0 +1,10 @@
+COMMENT fail_await_variable - (X227) AWAIT of a FUT variable nobody assigned: its initial content is a future completed
+  with an undefined value (Foundation 2.13.6), F-undefined-value at the AWAIT.  Beside it a future completed with the
+  value 0, which is no undefined value: its AWAIT yields 0 COMMENT
+BEGIN
+  FUT INT done = ASYNC (0);
+  FUT INT g;
+  print (("done ", whole (AWAIT done, 0), newline));
+  print (("g ", whole (AWAIT g, 0), newline));
+  print (("not reached", newline))
+END

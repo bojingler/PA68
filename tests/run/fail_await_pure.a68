@@ -1,0 +1,9 @@
+COMMENT fail_await_pure - (X227) a pure routine given a future nobody assigned awaits it: F-undefined-value inside the
+  routine (with the optimiser the routine stands in place) COMMENT
+BEGIN
+  PURE PROC late = (FUT INT x) INT: AWAIT x * 10;
+  FUT INT g;
+  FUT INT h = ASYNC (4);
+  print (("h ", whole (late (h), 0), newline));
+  print (("g ", whole (late (g), 0), newline))
+END

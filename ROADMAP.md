@@ -93,12 +93,13 @@ what it still needs (the items are under their areas below):
 - No soundness defect of the deterministic extensions known, confirmed by an independent review of the front end's
   rules: the reviews are done (2026-12-11 and 2026-12-12; X204, X209 and X211 repaired their findings). What the
   promise still needs:
-  - meanings that change when corrected: `AWAIT` of a future never assigned; an event routine
+  - meanings that change when corrected: an event routine
     or a kept format that jumps back into an ended clause of labels; the forms of the `SHORT` reals and complex
     numbers with one integral operand, `=` and `/=` among them, if the owner decides for the Report's widening
     (Runtime, below);
   - engines that disagree: a complex `=` with a NaN part natively, `I` of two `LONG INT`s through C, a signalling NaN
-    given to `I` (Native emitter, below);
+    given to `I` (Native emitter, below); the interpreting session awaiting a pending future that an earlier input
+    stored into a module's variable (Runtime, below);
 
   Legal programs that are refused (`E-MODE-3` for a routine text in parentheses, calls of row elements in bodies, the
   routine bounds in bodies) may be accepted after Beta 1: lifting a refusal keeps the promise.
@@ -113,8 +114,6 @@ construct costs in `doc/`.
 
 ### Language and front end
 
-- [Beta 1] `AWAIT` of a future that was never assigned yields 0 (an empty row) on every engine, where a call of a
-  routine never assigned is `F-undefined-value`: a slice of the runtime and the reference engine.
 - [Beta 2] A mode whose bound applies the mode again is a routine whatever branch is taken (`spec/manifest.md` 12):
   applied before its declaration it fails by D80 also where the branch is never taken; making such bounds at the
   beginning of their range would lift that (the conformance statement names it). Such a mode is refused in bodies and
@@ -203,6 +202,8 @@ construct costs in `doc/`.
   and complex numbers (RR 10.2.3.5.a to d, 10.2.3.7.p to w; `=` and `/=` by 10.2.3.7.u, w) widen the integer to the
   format first; every engine takes it exactly into binary64 and rounds once or compares with it (`SHORT SHORT 0.5 +
   SHORT SHORT 17` is 18, by the Report 16; `(448 I 0) = SHORT SHORT 463` is false, by the Report true).
+- [Beta 1] The interpreting session (`pa68i`, not `--native`) fails itself (stage 0 aborts, stage 1 `F-bounds`) where
+  an input awaits a pending future an earlier input stored into a `--prelude` module's variable (X227's review, O1).
 - [Beta 2] A task's stack that ends inside the runtime, a foreign function, an open group or a helper thread ends the
   program (D115, `doc/native.md`, X203b); the library's offers run kernels with frames of 44 KiB below that margin.
 - [Beta 2] A recursion without an end through `PAR` fills the memory on the native engine (24 GiB in 17 s: every

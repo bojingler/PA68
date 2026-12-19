@@ -1,0 +1,10 @@
+COMMENT fail_await_skip - (X227) AWAIT of a future that SKIP gave in an identity declaration.  Such a future is
+  completed with an undefined value (Foundation 2.13.6), and PA/68 detects it where the value is wanted, as it
+  detects the call of a routine nobody assigned: F-undefined-value at the AWAIT, on every engine, at once (the
+  AWAIT does not wait).  Until X227 it yielded 0. COMMENT
+BEGIN
+  FUT INT f = SKIP;
+  print (("before", newline));
+  INT v = AWAIT f;
+  print (("after ", whole (v, 0), newline))
+END

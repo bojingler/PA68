@@ -1,0 +1,10 @@
+COMMENT fail_await_late_first - (X227) the first unit of a DPAR fails late (an index beyond the row, behind a long
+  computation), the second at once (AWAIT of a future nobody assigned): the outcome is the first unit's failure, the
+  least index (spec 5.11.2), at every number of workers COMMENT
+BEGIN
+  PURE PROC slow = (INT n) INT: BEGIN INT s := 0; FOR i TO n DO s +:= i MOD 7 OD; s END;
+  [] INT a = (1, 2, 3);
+  FUT INT u;
+  [] INT r = DPAR (a[slow (100000) - slow (100000) + 4], AWAIT u + slow (10));
+  print ((r[1], newline))
+END

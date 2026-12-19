@@ -1,0 +1,7 @@
+COMMENT fail_await_display - (X227) SKIP as an element of a row display of futures: AWAIT of it is F-undefined-value,
+  AWAIT of the element beside it yields its value COMMENT
+BEGIN
+  [] FUT INT given = (ASYNC (7), SKIP);
+  print ((whole (AWAIT given[1], 0), newline));
+  print ((whole (AWAIT given[2], 0), newline))
+END

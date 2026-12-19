@@ -1,0 +1,8 @@
+COMMENT fail_await_parameter - (X227) SKIP given to a FUT parameter: the routine awaits it, F-undefined-value inside
+  the routine; given a future with a computation it yields that value COMMENT
+BEGIN
+  PROC wait = (FUT INT x) INT: AWAIT x;
+  FUT INT one = ASYNC (1);
+  print (("one ", whole (wait (one), 0), newline));
+  print (("skip ", whole (wait (SKIP), 0), newline))
+END

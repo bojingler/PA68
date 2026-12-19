@@ -1,0 +1,2 @@
+fail_await_in_async.a68:6:25: error F-undefined-value: awaiting an undefined future in task main/ASYNC@fail_await_in_async.a68:6:18
+fail_await_in_async.a68:8:18: note: propagated through AWAIT

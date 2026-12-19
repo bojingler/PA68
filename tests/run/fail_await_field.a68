@@ -1,0 +1,9 @@
+COMMENT fail_await_field - (X227) AWAIT of the FUT field of a structure variable whose other field was assigned:
+  F-undefined-value COMMENT
+BEGIN
+  MODE Pending = STRUCT (INT n, FUT INT later);
+  Pending p;
+  n OF p := 3;
+  print (("n ", whole (n OF p, 0), newline));
+  print (("later ", whole (AWAIT later OF p, 0), newline))
+END

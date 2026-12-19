@@ -1,0 +1,8 @@
+COMMENT awaitstore - a module of tests/mod/fail_await_static.a68: a FUT variable nobody assigns, and one its prelude
+  assigns COMMENT
+MODULE Awaitstore =
+DEF
+  PUB FUT INT pending;
+  PUB FUT INT ready := ASYNC (6);
+  SKIP
+FED

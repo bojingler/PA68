@@ -1,0 +1,15 @@
+COMMENT fail_await_frozen - (X227) a pure routine text that applies a parameter of the routine it stands in holds it in
+  its frozen environment (Foundation 6.2.2, X35) and is given to a future: given a future with a computation it yields
+  the sum, given SKIP its AWAIT in the future's task is F-undefined-value, propagated through the AWAIT of the outer
+  future COMMENT
+BEGIN
+  PURE PROC twice = (PURE PROC (INT) INT f, INT x) INT: f (f (x));
+  PROC through_future = (FUT INT g, INT n) INT:
+    BEGIN PURE PROC force = (INT x) INT: AWAIT g + x;
+          FUT INT z = ASYNC (twice (force, n));
+          AWAIT z
+    END;
+  FUT INT five = ASYNC (5);
+  print (("given ", whole (through_future (five, 1), 0), newline));
+  print (("skip ", whole (through_future (SKIP, 1), 0), newline))
+END

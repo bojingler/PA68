@@ -1,0 +1,8 @@
+COMMENT fail_await_inner - (X227) a future whose computation yields SKIP of mode FUT INT: AWAIT of it yields a future
+  completed with an undefined value, which is no failure; AWAIT of that inner future is F-undefined-value COMMENT
+BEGIN
+  FUT FUT INT ff = ASYNC (SKIP);
+  FUT INT inner = AWAIT ff;
+  print (("inner taken", newline));
+  print ((whole (AWAIT inner, 0), newline))
+END

@@ -2478,10 +2478,13 @@ DEF
             failure OF task := HEAP Failure := (class OF f, node OF f, path OF f, message OF f, tr); state OF task := ts_failed
           ELSE fail (task, "implementation", node, "awaiting a running future")
           FI
-        END
-      OUT   # (X154) a future that nobody gave a computation (SKIP, a generator: the undefined value of its FUT mode) is completed with
-              the undefined value of its mode (Foundation 2.13.6), the value SKIP gives that mode #
-        set_reg (act, pc, skip_value (mode OF instrs[pc]))
+        END,
+        (Undef u):   # (X227) a future that nobody gave a computation (SKIP, a generator, the zero pattern of storage made in a
+                       body: the undefined value of its FUT mode) is completed with an undefined value of its mode (Foundation
+                       2.13.6), detected here as the call of an undefined routine is: the failure at once, no wait (from X154 to
+                       X227 the AWAIT yielded the value SKIP gives the mode) #
+          fail (task, "undefined value", node, "awaiting an undefined future")
+      OUT fail (task, "implementation", node, "AWAIT of a value that is not a future")
       ESAC;
 
     # ---- holes: the standard environment ---- #

@@ -1,0 +1,11 @@
+COMMENT fail_await_union - (X227) a future nobody assigned, united into a variable of a union and taken out by a
+  conformity clause: AWAIT of it is F-undefined-value COMMENT
+BEGIN
+  UNION (FUT INT, REAL) u := 1.5;
+  FUT INT none;
+  u := none;
+  CASE u IN
+    (FUT INT x): print ((whole (AWAIT x, 0), newline)),
+    (REAL r): print (("a real", newline))
+  ESAC
+END

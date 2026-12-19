@@ -1,0 +1,1 @@
+fail_await_static.a68:5:103: error F-undefined-value: awaiting an undefined future in task main

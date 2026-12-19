@@ -1,0 +1,7 @@
+COMMENT fail_await_heap - (X227) the initial content of a name made by a HEAP generator of mode REF FUT INT is a
+  future completed with an undefined value (Foundation 2.13.6): AWAIT of it is F-undefined-value COMMENT
+BEGIN
+  REF FUT INT h = HEAP FUT INT;
+  print (("made", newline));
+  print ((whole (AWAIT h, 0), newline))
+END

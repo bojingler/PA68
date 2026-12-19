@@ -1,0 +1,6 @@
+COMMENT fail_await_static - (X227) a module of a packet (tests/mod/awaitstore.a68, elaborated once: its frame is
+  static storage) publicizes a FUT variable nobody assigned and one its prelude assigned: AWAIT of the first is
+  F-undefined-value COMMENT
+BEGIN
+  ACCESS Awaitstore (print (("ready ", whole (AWAIT ready, 0), new_line)); print (("pending ", whole (AWAIT pending, 0), new_line)))
+END

@@ -1,0 +1,9 @@
+COMMENT fail_await_element - (X227) a row of futures of which two elements are given computations: AWAIT of those
+  yields their values, AWAIT of the third, which nobody assigned, is F-undefined-value COMMENT
+BEGIN
+  [1 : 3] FUT INT row;
+  row[1] := ASYNC (11);
+  row[3] := ASYNC (33);
+  print ((whole (AWAIT row[1], 0), " ", whole (AWAIT row[3], 0), newline));
+  print ((whole (AWAIT row[2], 0), newline))
+END

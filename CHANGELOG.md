@@ -7,6 +7,12 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-19
 
+- **X227**: `AWAIT` of a future that nobody gave a computation (`SKIP` in a `FUT` position, a `FUT` variable, field
+  or element never assigned, a `FUT` declared in a body) is `F-undefined-value`, "awaiting an undefined future", on
+  every engine, at once and without a wait: Foundation §2.13.6 completes such a future with an undefined value, and
+  PA/68 detects it as it detects the call of a routine nobody assigned. Since X154 it yielded the zero pattern of the
+  mode (0, an empty row): a meaning that changes, before Beta 1. Holding, assigning, handing on and capturing such a
+  future fail nowhere, as before.
 - **X226**: `sched-check`'s rare disagreements with the scheduler, narrowed: none was the scheduler's rules. At a loss
   (lostmany at 8 and 128 workers: about a run in a thousand) the judge went on expecting the rules of the units behind
   a move that met the lost device, where the scheduler rightly stops: the judge stops there now (the rules behind a

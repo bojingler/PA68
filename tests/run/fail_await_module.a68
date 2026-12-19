@@ -1,0 +1,6 @@
+COMMENT fail_await_module - (X227) a module declared in the range of the program publicizes a FUT variable nobody
+  assigned and one assigned in its prelude: AWAIT of the first in the access clause is F-undefined-value COMMENT
+BEGIN
+  MODULE Store = DEF PUB FUT INT pending; PUB FUT INT ready := ASYNC (4); SKIP FED;
+  ACCESS Store (print (("ready ", whole (AWAIT ready, 0), newline)); print (("pending ", whole (AWAIT pending, 0), newline)))
+END

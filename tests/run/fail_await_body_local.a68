@@ -1,0 +1,7 @@
+COMMENT fail_await_body_local - (X227) a FUT variable declared inside the body of a DPAR FOR: storage made inside a
+  deterministic body starts as the zero pattern (Foundation 5.12.2), which for a future is one completed with an
+  undefined value; the second iteration awaits it, F-undefined-value COMMENT
+BEGIN
+  [] INT r = DPAR FOR i TO 2 DO FUT INT mine; (i = 2 | AWAIT mine | i) OD;
+  print ((r[1], newline))
+END

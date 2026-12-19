@@ -2,3 +2,7 @@ FUT INT f = SKIP
 AWAIT f + 5
 FUT INT g
 AWAIT g
+FUT INT h = ASYNC (0)
+AWAIT h + 5
+g := h; SKIP
+AWAIT g

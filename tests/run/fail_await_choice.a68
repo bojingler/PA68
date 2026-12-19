@@ -1,0 +1,8 @@
+COMMENT fail_await_choice - (X227) SKIP as the alternative of a choice clause in a strong FUT position, chosen at run
+  time: AWAIT of the future is F-undefined-value COMMENT
+BEGIN
+  INT n := 2;
+  FUT INT c = (n > 5 | ASYNC (n * 10) | SKIP);
+  print (("chosen", newline));
+  print ((whole (AWAIT c, 0), newline))
+END

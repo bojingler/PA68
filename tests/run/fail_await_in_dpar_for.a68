@@ -1,0 +1,7 @@
+COMMENT fail_await_in_dpar_for - (X227) the body of a DPAR FOR awaits a future nobody assigned in its third iteration:
+  that iteration fails with F-undefined-value, and the failure is the loop's COMMENT
+BEGIN
+  FUT INT u;
+  [] INT r = DPAR FOR i TO 4 DO (i = 3 | AWAIT u | i) OD;
+  print ((r[1], newline))
+END

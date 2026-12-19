@@ -1,0 +1,8 @@
+COMMENT fail_await_voided - (X227) a voided AWAIT of a future nobody assigned is F-undefined-value too: the AWAIT is
+  where the undefined value is detected, whatever is done with it COMMENT
+BEGIN
+  FUT INT g;
+  print (("before", newline));
+  AWAIT g;
+  print (("after", newline))
+END

@@ -1,0 +1,9 @@
+COMMENT fail_await_in_async - (X227) an ASYNC body awaits a future nobody assigned (held as a value of the body, rule
+  C2): the failure is the task's, at its AWAIT, and is propagated through the AWAIT of the outer future (Foundation
+  5.10), with the same path on every engine and at every number of workers COMMENT
+BEGIN
+  FUT INT u;
+  FUT INT next = ASYNC (AWAIT u + 1);
+  print (("made", newline));
+  print ((whole (AWAIT next, 0), newline))
+END

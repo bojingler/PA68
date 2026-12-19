@@ -1,0 +1,7 @@
+COMMENT fail_await_yield - (X227) a routine yields SKIP of mode FUT INT: AWAIT of what its call yields is
+  F-undefined-value (with the optimiser the routine stands in place and the AWAIT takes the SKIP itself) COMMENT
+BEGIN
+  PROC later = FUT INT: SKIP;
+  print (("before", newline));
+  print ((whole (AWAIT later, 0), newline))
+END

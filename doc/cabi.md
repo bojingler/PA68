@@ -28,7 +28,7 @@ native backend (E3) must agree with it bit for bit where values cross between en
 | `VOID` | no storage | a united `VOID` is a tag only |
 | `REF M` | `pa_ref` = `{ void *p; int64_t env; }` | a **name**: the storage and the age of its environ; `p == NULL` is `NIL` |
 | `PROC` | `pa_proc` = `{ code fn; pa_frame *env; int64_t scope; }` | code plus the frame of its necessary environ (RR 7.2.2.c: the routine the text stands in, or one further out when it needs nothing nearer), so that a routine value that has left the routine that made it never reaches through a frame that has returned. A pure routine that is held as a value and applies what can end has a frame of its own on the heap instead, its frozen environment (Foundation 6.2.2; `capture` in doc/ir.md): link, age, then the captured values; `fn == NULL` is an undefined routine |
-| `FUT M` | `pa_fut *` | a task record (`pa_task`, rt/c/pa68par.c): state, scope, thunk, environ, arguments, value, node first, then the scheduling fields; a null pointer is a future that nobody gave a computation (`SKIP`, the initial content of a name), completed with the zero pattern of `M`, which `AWAIT` yields at once (Foundation §2.13.6; `pa_await_value_d`) |
+| `FUT M` | `pa_fut *` | a task record (`pa_task`, rt/c/pa68par.c): state, scope, thunk, environ, arguments, value, node first, then the scheduling fields; a null pointer is a future that nobody gave a computation (`SKIP`, the initial content of a name), completed with an undefined value of `M` (Foundation §2.13.6): `AWAIT` of it fails at once with `F-undefined-value` (`pa_x_await`, X227) |
 | `[] M`, `[,] M`, … | `pa_rowN` = `{ char *data; int64_t off; int64_t lw[N], up[N], st[N]; }` | a **descriptor**: element storage with a byte offset and byte strides per dimension |
 | `STRUCT (M1 f, M2 g)` | `struct sK { T1 f1; T2 f2; }` | fields by position; `K` is the canonical mode index, in the unit, of the deflexed mode (RR 4.7.1: a structure with a flexible row inside and the structure without `FLEX` are one value, X128) |
 | `UNION (M1, M2, …)` | `struct sK { int32_t tag; union { T1 a1; T2 a2; … } u; }` | `tag` is the 1-based index of the constituent in the flattened union, 0 undefined; the constituents stand in an order of their structure, the same in every compilation (below) |
@@ -769,7 +769,8 @@ arguments and calls it:
   the value cell; with more than one worker the future is also queued, so an idle worker may run it
   before it is awaited. `AWAIT` (`pa_await_run` / `pa_x_await_run`, `pa_x_await`) returns the value of
   a completed future, runs a pending one in the awaiting worker, waits for one running elsewhere, and
-  raises a failed one's outcome with the await position appended as a note (5.11.3). A future that
+  raises a failed one's outcome with the await position appended as a note (5.11.3). A null future (nobody
+  gave it a computation) is `F-undefined-value` at once, without a wait (X227). A future that
   awaits itself through this worker's running tasks is the `deadlock` failure. The body is a routine of
   the program or the module the clause stands in, not of the routine that creates the future (X34): all it
   applies from outside are values it holds, its arguments, so its static link is that outer frame and the

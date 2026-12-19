@@ -1,0 +1,2 @@
+fail_await_frozen.a68:8:42: error F-undefined-value: awaiting an undefined future in task main/ASYNC@fail_await_frozen.a68:9:23
+fail_await_frozen.a68:10:11: note: propagated through AWAIT

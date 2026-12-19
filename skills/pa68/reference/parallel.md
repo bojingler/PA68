@@ -65,6 +65,9 @@ BEGIN INT n := 0; PAR (n := 1); SKIP END
   `AWAIT ASYNC (...)` is refused. The declarer after `FUT` is formal, as a parameter's
   is: `FUT STRING` is `FUT [] CHAR`, and `FUT [1 : 3] INT` is `E-SYN-55` wherever it stands.
 - All three stand in strong positions only, never voided (`E-EFF-7`): they make a value, or nothing.
+- A future that nobody gave a computation (`SKIP` in a `FUT` position, a `FUT` variable, field or element never
+  assigned) is completed with an undefined value: it may be held, assigned and handed on, and `AWAIT` of it fails
+  at once with `F-undefined-value` ("awaiting an undefined future"), as the call of a routine nobody assigned does.
 
 ```algol68 refused E-EFF-7
 BEGIN DPAR (1, 2); SKIP END
@@ -76,6 +79,13 @@ BEGIN [] INT one = DPAR (5); SKIP END
 
 ```algol68 refused E-SYN-28
 BEGIN INT k = AWAIT ASYNC (2); SKIP END
+```
+
+```algol68 fails F-undefined-value
+BEGIN
+  FUT INT later;
+  print ((whole (AWAIT later, 0), newline))
+END
 ```
 
 ```algol68 program

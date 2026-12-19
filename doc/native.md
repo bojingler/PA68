@@ -141,7 +141,7 @@ around `pa_x_task_push`/`pop`.
   for a DPAR FOR body) and stores the value where the task says (a fresh heap cell for a future); the units are
   `pa_x_spawn`ed into the group of their DPAR (its pointer in the scratch area at 96) and joined at the `dpar`
   instruction, a `DPAR FOR` fills a `pa_dpar_for_args` record in the scratch area and calls `pa_x_dpar_for`, ASYNC
-  calls `pa_n_new_fut`, AWAIT `pa_x_await_run`.
+  calls `pa_n_new_fut`, AWAIT `pa_await_value` (the place of the value; `pa_x_await_run` where it has none).
 - The thread-local runtime state (`pa_gc_frame_top`, `pa_ds_top`, `pa_env_counter`, `pa_task_path_len`) is addressed
   as `%fs:name@tpoff`.
 

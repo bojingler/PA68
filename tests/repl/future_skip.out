@@ -1,3 +1,5 @@
+> > input 2:1:1: error F-undefined-value: awaiting an undefined future in task main
+> > input 3:1:1: error F-undefined-value: awaiting an undefined future in task main
 > >                   +5
 > >                   +0
 > 

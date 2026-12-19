@@ -1,0 +1,11 @@
+COMMENT fail_await_in_par - (X227) a constituent of a parallel clause awaits a future nobody assigned while the other
+  is halted at a DOWN that nothing will raise: the AWAIT does not wait and does not halt; the failure is the
+  program's, F-undefined-value, and excludes deadlock (Foundation 4.3, Amendment 1) COMMENT
+BEGIN
+  SEMA s = LEVEL 0;
+  FUT INT u;
+  print (("before", newline));
+  PAR (BEGIN DOWN s; print (("never", newline)) END,
+       BEGIN print (("second", newline)); print ((whole (AWAIT u, 0), newline)); UP s END);
+  print (("not reached", newline))
+END

@@ -1,0 +1,8 @@
+COMMENT fail_await_in_dpar - (X227) the second and the third unit of a DPAR await a future nobody assigned, the first
+  a future with a computation: of the two failures the second unit's is the outcome (the least index, spec 5.11.2) COMMENT
+BEGIN
+  FUT INT u;
+  FUT INT w = ASYNC (5);
+  [] INT three = DPAR (AWAIT w, AWAIT u + 1, AWAIT u + 2);
+  print ((three[1], newline))
+END

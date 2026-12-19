@@ -2091,7 +2091,10 @@ static int cycle_through_me(pa_task *f) {   /* under mu: the worker running f wa
   return 0;
 }
 void pa_x_await(pa_fut *f, int64_t node) {
-  if (!f) return;   /* (X154) a future nobody gave a computation (SKIP, a generator) is completed (Foundation 2.13.6): the reader takes the undefined value */
+  /* (X227) a future nobody gave a computation (a null pointer: SKIP, a generator, the zero pattern of storage) is completed
+     with an undefined value of its mode (Foundation 2.13.6), which is detected here, as the call of an undefined routine
+     is: the failure at once, no wait (X154 had the reader take the zero pattern) */
+  if (!f) pa_fail("undefined value", node, "awaiting an undefined future");
   room_check();   /* (X203b) the future may run in place on this stack */
   for (;;) {
     cancellation_point();   /* the awaiting task may have been cancelled while it waited: what it awaits is of no use to it */

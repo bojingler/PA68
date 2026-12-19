@@ -1,0 +1,12 @@
+COMMENT fail_await_copied - (X227) a future nobody assigned, copied by SNAPSHOT through a second name and into a
+  flexible row by the assignation of a display: AWAIT of the copy is F-undefined-value, AWAIT of the element beside
+  it yields its value COMMENT
+BEGIN
+  FUT INT g;
+  REF FUT INT n = g;
+  FUT INT s = SNAPSHOT n;
+  FLEX [1 : 0] FUT INT grown;
+  grown := (ASYNC (1), s);
+  print ((whole (AWAIT grown[1], 0), newline));
+  print ((whole (AWAIT grown[2], 0), newline))
+END
