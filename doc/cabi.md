@@ -588,6 +588,11 @@ hands `callback_in` of `interp.a68` with every call: a function pointer at stage
 state `ts_cb_back`); a jump to a frame at or below the act of the call waits (`ts_cb_held`, `jump_task`); the storage
 the calls out lend to be written is exchanged with C at a callback's entry and exit (`objects_from_c`, `objects_to_c`
 over the `away` tables), and a name C gives is a cell of C's storage of the callback's environ, exchanged likewise.
+The interpreter's table of trampolines (`cb_*`) is the process's, as the C objects' and the descriptors' are: a
+durable one outlives the input of a session that made it, so its entry keeps the mode of its routine with the run
+whose mode table numbers it (`cb_era`), and a later run reads that mode as the mode of its own table that is that
+mode (`cb_mode_now`, through `mode_of_era`, as for a united value: X128, X233); the classes, sizes and alignments
+of its parameters are the record's, made once.
 
 ## Checks
 

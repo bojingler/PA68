@@ -1,0 +1,23 @@
+COMMENT (X233) The control beside the durable callbacks: the C objects' table is the process's too, and holds no mode (an
+  object is its cells, their addresses, C kinds and sizes), so an object that an input names is read and written by
+  later inputs behind mode declarations as without them (object_padding.in's inputs and outputs) COMMENT
+PR link "pa68ffitest" PR MODE ByteWord = STRUCT (INT8 a, INT b)
+REF ByteWord pair = NEST C "&ffitest_a_pair"
+PROC VOID stain = NEST C "ffitest_a_stain"
+PROC INT32 pair_left = NEST C "ffitest_a_pair_left"
+PROC (REF ByteWord) VOID stain_pair = NEST C "ffitest_a_stain_pair"
+ByteWord v := (SHORTEN SHORTEN SHORTEN 8, 9)
+MODE M = STRUCT (INT a, REAL b), Q = REF M
+stain_pair (v)
+stain
+pair_left
+pair := v
+MODE N = UNION (INT, CHAR)
+pair_left
+stain
+a OF pair := SHORTEN SHORTEN SHORTEN 4
+pair_left
+REF ByteWord travels = pair
+stain
+travels := v
+pair_left

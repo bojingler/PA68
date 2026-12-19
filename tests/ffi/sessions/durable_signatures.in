@@ -1,0 +1,37 @@
+COMMENT (X233) Durable callbacks of every class of the convention (integers, a name C gives with a void result, a float and a
+  double, a long double, a 128-bit integer and a byte, a truth value and a character, structures in real registers and
+  in memory), made by inputs before others declare modes, and given by their handles to C functions of later inputs
+  that call them back: the interpreting session read each callback's parameters and result in another mode COMMENT
+PR link "pa68ffitest" PR MODE Pt = STRUCT (REAL x, y), Mix = STRUCT (INT32 i, REAL d), Big = STRUCT (INT a, b, c)
+PROC durable_fold = (PROC (INT, INT) INT f) FOREIGN: NEST PA68 "callback"
+PROC durable_visit = (PROC (REF INT, INT) VOID f) FOREIGN: NEST PA68 "callback"
+PROC durable_float = (PROC (SHORT REAL, REAL) SHORT REAL f) FOREIGN: NEST PA68 "callback"
+PROC durable_ld = (PROC (LONG REAL) LONG REAL f) FOREIGN: NEST PA68 "callback"
+PROC durable_wide = (PROC (LONG INT, INT8) LONG INT f) FOREIGN: NEST PA68 "callback"
+PROC durable_any = (PROC (INT, CHAR) BOOL f) FOREIGN: NEST PA68 "callback"
+PROC durable_pt = (PROC (Pt, INT) Pt f) FOREIGN: NEST PA68 "callback"
+PROC durable_big = (PROC (INT, Mix) Big f) FOREIGN: NEST PA68 "callback"
+PROC undurable = (FOREIGN f) VOID: NEST PA68 "release callback"
+FOREIGN hf = durable_fold ((INT acc, INT i) INT: acc * 2 + i), hv = durable_visit ((REF INT p, INT i) VOID: p := i + 1)
+FOREIGN hr = durable_float ((SHORT REAL x, REAL y) SHORT REAL: x * SHORTEN y), hl = durable_ld ((LONG REAL x) LONG REAL: x * LONG 2.0)
+FOREIGN hw = durable_wide ((LONG INT x, INT8 b) LONG INT: x * LENG LENG LENG LENG b), ha = durable_any ((INT i, CHAR c) BOOL: c = "d")
+FOREIGN hp = durable_pt ((Pt p, INT i) Pt: (y OF p + 1.0, x OF p * 2.0)), hb = durable_big ((INT k, Mix m) Big: (k, LENG i OF m * 2, ROUND (d OF m * 4.0)))
+MODE M = STRUCT (INT a, REAL b), N = UNION (INT, CHAR), P = REF Pt
+PROC (FOREIGN, INT) INT fold = NEST C "ffitest_fold"
+PROC (INT, FOREIGN) INT visit = NEST C "ffitest_visit"
+PROC (FOREIGN, SHORT REAL) SHORT REAL apply_float = NEST C "ffitest_apply_float"
+PROC (FOREIGN, LONG REAL) LONG REAL apply_ld = NEST C "ffitest_apply_ld"
+PROC (FOREIGN, LONG INT) LONG INT apply_wide = NEST C "ffitest_apply_wide"
+PROC (INT, FOREIGN) BOOL any = NEST C "ffitest_any"
+PROC (INT, FOREIGN) REAL points = NEST C "ffitest_points"
+PROC (FOREIGN, INT) INT big_of = NEST C "ffitest_big_of"
+fold (hf, 4)
+visit (4, hv)
+MODE Q = STRUCT (BOOL q)
+fixed (LENG apply_float (hr, SHORTEN 1.5), 0, 2)
+fixed (SHORTEN apply_ld (hl, LONG 3.25), 0, 2)
+whole (apply_wide (hw, LONG 100000000000000000000), 0)
+(any (5, ha) | "found" | "not found")
+fixed (points (3, hp), 0, 1)
+big_of (hb, 3)
+undurable (hf); undurable (hv); undurable (hr); undurable (hl); undurable (hw); undurable (ha); undurable (hp); undurable (hb)

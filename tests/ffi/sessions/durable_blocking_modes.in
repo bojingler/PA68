@@ -1,0 +1,12 @@
+COMMENT (X233) A durable callback called by a C function marked BLOCKING in a constituent of a parallel clause, while the
+  other constituent's call is out (the callback runs in its constituent), in an input behind inputs that declare
+  modes: 6 * 7 in every session engine COMMENT
+PR link "pa68ffitest" PR MODE Handler = PROC (INT) INT
+PROC durable = (Handler h) FOREIGN: NEST PA68 "callback"
+PROC undurable = (FOREIGN f) VOID: NEST PA68 "release callback"
+PROC (FOREIGN, INT, INT) INT call_then_sleep = NEST BLOCKING C "ffitest_call_then_sleep"
+PROC (INT) INT nap = NEST BLOCKING C "ffitest_sleep_ms"
+FOREIGN h = durable ((INT x) INT: x * 7)
+MODE M = STRUCT (INT a, REAL b), N = UNION (INT, CHAR)
+BEGIN INT r1 := 0, r2 := 0; PAR (r1 := call_then_sleep (h, 6, 50), r2 := nap (20)); r1 * 1000 + r2 END
+undurable (h)

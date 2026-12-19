@@ -1,0 +1,5 @@
+> . . > > > > >                   +6
+> > input 5:1:75: error F-scope: a durable callback is called after the environ of its routine has ended in task main
+>                  +12
+> >                  +15
+> 

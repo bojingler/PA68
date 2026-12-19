@@ -1,0 +1,12 @@
+COMMENT (X233) A durable callback whose routine is pure, called back by a pure C function in the main task and in the
+  iterations of a parallel loop of a later input, behind an input that declares modes, at four workers COMMENT
+PR link "pa68ffitest" PR MODE Handler = PURE PROC (INT) INT
+PROC durable = (Handler h) FOREIGN: NEST PA68 "callback"
+PROC undurable = (FOREIGN f) VOID: NEST PA68 "release callback"
+PURE PROC (FOREIGN, INT) INT papply = NEST PURE C "ffitest_apply"
+FOREIGN h = durable ((INT x) INT: x * 11)
+MODE M = STRUCT (INT a, REAL b)
+papply (h, 3)
+[] INT r = DPAR FOR i TO 4 DO papply (h, i) OD
+r[1] + r[2] * 100 + r[4] * 10000
+undurable (h)

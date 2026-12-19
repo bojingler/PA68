@@ -1,0 +1,7 @@
+COMMENT (X233) a module found for a later input of tests/ffi/sessions/durable_modes_later.in: it declares modes COMMENT
+MODULE ModeLater =
+DEF
+  PUB MODE Shape = STRUCT (INT sides, REAL edge), Kind = UNION (INT, CHAR);
+  PUB INT square_sides = 4;
+  SKIP
+FED

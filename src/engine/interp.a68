@@ -45,9 +45,13 @@ DEF
   REF [] Value away_seen := NIL; REF [] BOOL away_back := NIL; REF [] INT calls_away := NIL;
   COMMENT (X215) the trampolines the reference engine has made (spec/foreign_interface.md 4.4): the routine, its mode, its pending
     value (D120; EMPTY: zeros), the handle of the generic entry's record (rt/c/pa68ffi.c), its stub, whether it lives.  The
-    process's and not a run's, like the C objects: a durable one outlives the input of a session that made it COMMENT
+    process's and not a run's, like the C objects: a durable one outlives the input of a session that made it.  (X233) So
+    its mode is a number of the mode table of the run that made it, and the entry keeps that run (cb_era, an era of
+    eras below, as a united value keeps it): a later input's mode declarations come before the earlier inputs' declarer
+    modes in a later run's table, and a run reads the mode as the mode of its own table that is that mode (cb_mode_now
+    in run_program) COMMENT
   INT ncbs := 0, cbs_cap := 0, nlive_cbs := 0;   # (X215d) nlive_cbs: the trampolines that live, of calls and durable #
-  REF [] Value cb_routine := NIL, cb_pending := NIL; REF [] INT cb_mode := NIL; REF [] TINT cb_handle := NIL, cb_stub := NIL; REF [] BOOL cb_live := NIL;
+  REF [] Value cb_routine := NIL, cb_pending := NIL; REF [] INT cb_mode := NIL, cb_era := NIL; REF [] TINT cb_handle := NIL, cb_stub := NIL; REF [] BOOL cb_live := NIL;
   # (X215c) of a durable one (NEST PA68 "callback"): the witness of its routine's environ (event base, event storage), where it
     was made (a node), whether its routine is pure #
   REF [] BOOL cb_durable := NIL, cb_pure := NIL; REF [] Value cb_wbase := NIL, cb_wstore := NIL; REF [] INT cb_node := NIL;
@@ -1300,18 +1304,22 @@ DEF
                 REF [] Value rs = HEAP [1 : bigger] Value, ps = HEAP [1 : bigger] Value; REF [] INT ms = HEAP [1 : bigger] INT;
                 REF [] TINT hs = HEAP [1 : bigger] TINT, ss = HEAP [1 : bigger] TINT; REF [] BOOL ls = HEAP [1 : bigger] BOOL;
                 REF [] BOOL ds = HEAP [1 : bigger] BOOL, us = HEAP [1 : bigger] BOOL; REF [] Value bs = HEAP [1 : bigger] Value, ws = HEAP [1 : bigger] Value;
-                REF [] INT ns = HEAP [1 : bigger] INT; REF [] BOOL ks = HEAP [1 : bigger] BOOL;
+                REF [] INT ns = HEAP [1 : bigger] INT, es = HEAP [1 : bigger] INT; REF [] BOOL ks = HEAP [1 : bigger] BOOL;
                 FOR q TO ncbs DO
                   rs[q] := cb_routine[q]; ps[q] := cb_pending[q]; ms[q] := cb_mode[q]; hs[q] := cb_handle[q]; ss[q] := cb_stub[q]; ls[q] := cb_live[q];
-                  ds[q] := cb_durable[q]; us[q] := cb_pure[q]; bs[q] := cb_wbase[q]; ws[q] := cb_wstore[q]; ns[q] := cb_node[q]; ks[q] := cb_kept[q]
+                  ds[q] := cb_durable[q]; us[q] := cb_pure[q]; bs[q] := cb_wbase[q]; ws[q] := cb_wstore[q]; ns[q] := cb_node[q]; ks[q] := cb_kept[q];
+                  es[q] := cb_era[q]
                 OD;
                 cb_routine := rs; cb_pending := ps; cb_mode := ms; cb_handle := hs; cb_stub := ss; cb_live := ls; cbs_cap := bigger;
-                cb_durable := ds; cb_pure := us; cb_wbase := bs; cb_wstore := ws; cb_node := ns; cb_kept := ks
+                cb_durable := ds; cb_pure := us; cb_wbase := bs; cb_wstore := ws; cb_node := ns; cb_kept := ks; cb_era := es
               FI;
               k := ncbs +:= 1
             FI;
             cb_live[k] := TRUE; cb_durable[k] := FALSE; cb_kept[k] := FALSE; nlive_cbs +:= 1; k
       END;
+    # (X233) the mode of trampoline k in this run's table: its own number where this run made it, else the mode of this
+      table that is the mode of the making run's table (mode_of_era, as for a united value) #
+    PROC cb_mode_now = (INT k) INT: (cb_era[k] = era | cb_mode[k] | mode_of_era (cb_era[k], cb_mode[k]));
     PROC cb_of_stub = (TINT stub) INT: BEGIN INT k := 0; FOR q TO ncbs WHILE k = 0 DO IF (cb_live[q] | cb_stub[q] = stub | FALSE) THEN k := q FI OD; k END;
     PROC cb_end = (INT k) VOID:   # (the second review's F11: a durable one's stub ends for good, never another trampoline's) #
       IF k > 0 THEN
@@ -1340,7 +1348,7 @@ DEF
                           ELSE ArgClass ac = classify (t, pm); foreign_cb_param (h, i, c1 OF ac, c2 OF ac, c_size_of (t, pm), c_align_of (t, pm))
                           FI
                         OD;
-                        cb_routine[k] := rv; cb_mode[k] := m; cb_pending[k] := (b /= 0 | reg (act, b) | EMPTY); cb_handle[k] := h;
+                        cb_routine[k] := rv; cb_mode[k] := m; cb_era[k] := era; cb_pending[k] := (b /= 0 | reg (act, b) | EMPTY); cb_handle[k] := h;
                         TINT stub = foreign_cb_stub (h); cb_stub[k] := stub;
                         IF stub = tint_zero THEN cb_end (k); fail (task, "resource exhaustion", node, "the system gives no more executable pages for the trampolines of callbacks")
                         ELIF c OF in > 0 THEN   # (X215c) a durable one: FOREIGN, with the witness of its routine's environ (D74's rule) #
@@ -1389,7 +1397,7 @@ DEF
       ELIF INT k = SHORTEN long_of_tint (id); (k < 1 OR k > ncbs | TRUE | NOT cb_live[k] AND NOT cb_kept[k]) THEN tint_of (LENG 1)
       ELIF NOT cb_live[k] AND NOT cb_durable[k] AND foreign_served_call = 0 THEN foreign_stub_expired; tint_of (LENG 1)   # (F3) a call's trampoline whose call has returned #
       ELIF INT call = foreign_served_call; call > 0 THEN started_callback (call, k, block)
-      ELIF INT cm = canonical_of (cb_mode[k]); INT np = arity (t, cm) - 1; INT rm = child (t, cm, np + 1); TINT h = cb_handle[k];
+      ELIF INT cm = canonical_of (cb_mode_now (k)); INT np = arity (t, cm) - 1; INT rm = child (t, cm, np + 1); TINT h = cb_handle[k];
            TINT res_at = foreign_offset (block, foreign_cb_offset (h, 0));
            state OF serving_task /= ts_running AND state OF serving_task /= ts_calling THEN
         pending_answer (k, rm, res_at)   # (the program has failed meanwhile: the rest yield their pending values, F4) #
@@ -1438,7 +1446,7 @@ DEF
       it wait in the call's record for its return (D120), and every later callback of the call yields its pending value COMMENT
     PROC started_callback = (INT call, INT k, TINT block) TINT:
       BEGIN INT q := 0; FOR i TO npending WHILE q = 0 DO IF handle OF pendings[i] = call THEN q := i FI OD;
-            INT cm = canonical_of (cb_mode[k]); INT np = arity (t, cm) - 1; INT rm = child (t, cm, np + 1); TINT h = cb_handle[k];
+            INT cm = canonical_of (cb_mode_now (k)); INT np = arity (t, cm) - 1; INT rm = child (t, cm, np + 1); TINT h = cb_handle[k];
             TINT res_at = foreign_offset (block, foreign_cb_offset (h, 0));
             PROC pending = TINT: pending_answer (k, rm, res_at);
             IF q = 0 THEN pending
@@ -1518,7 +1526,7 @@ DEF
       IF ncb_calls = 0 THEN tint_of (LENG 1)
       ELSE INT k = SHORTEN long_of_tint (id); REF CbCall top = cb_calls[ncb_calls]; REF Task task = task OF top;
            IF (k <= UPB cb_owner | NOT cb_durable[k] AND (cb_owner[k] ISNT task) | FALSE) THEN foreign_wrong_task FI;   # (the first review's F4) a routine of another task's call (a durable one may be called by any) #
-           INT cm = canonical_of (cb_mode[k]); INT np = arity (t, cm) - 1; INT rm = child (t, cm, np + 1); TINT h = cb_handle[k];
+           INT cm = canonical_of (cb_mode_now (k)); INT np = arity (t, cm) - 1; INT rm = child (t, cm, np + 1); TINT h = cb_handle[k];
            TINT res_at = foreign_offset (block, foreign_cb_offset (h, 0));
            PROC pending = TINT: pending_answer (k, rm, res_at);
            IF held OF top /= 0 OR state OF task /= ts_running OR finished THEN pending

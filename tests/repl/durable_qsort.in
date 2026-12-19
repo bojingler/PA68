@@ -1,0 +1,14 @@
+COMMENT (X233) qsort of the C library given the handle of a durable comparison that an earlier input made, behind inputs
+  that declare modes: the comparison is given the names of the elements (a name C gives) in its own mode COMMENT
+MODE Cmp = PROC (REF INT, REF INT) INT32
+PROC durable = (Cmp c) FOREIGN: NEST PA68 "callback"
+PROC undurable = (FOREIGN f) VOID: NEST PA68 "release callback"
+PROC (REF INT, INT, INT, FOREIGN) VOID c_qsort = NEST C "qsort"
+INT calls := 0
+FOREIGN down = durable ((REF INT a, REF INT b) INT32: BEGIN calls +:= 1; SHORTEN SIGN (b - a) END)
+MODE M = STRUCT (INT a, REAL b), N = UNION (CHAR, BOOL)
+[1 : 5] INT row := (4, 1, 5, 2, 3)
+c_qsort (row[1], 5, 8, down)
+MODE P = REF M
+print ((whole (row[1], 0), whole (row[2], 0), whole (row[3], 0), whole (row[4], 0), whole (row[5], 0), calls > 0, newline))
+undurable (down)

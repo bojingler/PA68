@@ -1,0 +1,5 @@
+> . . > > > > > > > > > > > input 8:1:62: error F-division-by-zero: integral division by zero in task main
+>                   +3
+>                   +2
+> > input 9:1:87: error F-scope: a durable callback is called after the environ of its routine has ended in task main
+> > 

@@ -1,0 +1,19 @@
+COMMENT (X233) Behind inputs that declare modes: a durable callback of an earlier input fails inside a C loop, C gets its
+  pending value (1: stop) and stops, the failure is told at the routine's own input; a durable callback whose
+  routine's environ has ended (a block of an earlier input) is F-scope where it was made, C gets zero COMMENT
+PR link "pa68ffitest" PR PROC durable_stop = (PROC (INT) INT32 h) FOREIGN: NEST PA68 "callback" PENDING SHORTEN 1
+PROC durable = (PROC (INT) INT h) FOREIGN: NEST PA68 "callback"
+PROC undurable = (FOREIGN f) VOID: NEST PA68 "release callback"
+PROC (INT, FOREIGN) INT stop_on = NEST C "ffitest_stop_on"
+PROC INT last_stop = NEST C "ffitest_last_stop"
+PROC (FOREIGN) VOID keep = NEST C "ffitest_keep"
+PROC (INT) INT call_kept = NEST C "ffitest_call_kept"
+FOREIGN s = durable_stop ((INT k) INT32: SHORTEN (k = 3 | 12 OVER (k - 3) | 0))
+FOREIGN g = BEGIN INT base = 5; PROC add = (INT x) INT: x + base; FOREIGN f = durable (add); keep (f); f END
+MODE M = STRUCT (INT a, REAL b), N = UNION (INT, CHAR)
+stop_on (6, s)
+last_stop
+stop_on (2, s)
+MODE Q = STRUCT (BOOL q)
+call_kept (2)
+undurable (s); undurable (g)

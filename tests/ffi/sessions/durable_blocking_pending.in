@@ -1,0 +1,14 @@
+COMMENT (X233) A durable callback with a pending value (9) called three times by a C function marked BLOCKING, on its own
+  thread (the call goes out while a durable trampoline lives), behind an input that declares modes: the second call
+  fails, it and the third yield the pending value to C (fold3: 10 * 9 + 9 * 3 + 9), then the input fails at the
+  routine's own input; the callback goes on working in the next input COMMENT
+PR link "pa68ffitest" PR MODE Handler = PROC (INT) INT
+PROC durable = (Handler h) FOREIGN: NEST PA68 "callback" PENDING 9
+PROC undurable = (FOREIGN f) VOID: NEST PA68 "release callback"
+PROC (INT, FOREIGN) INT fold3 = NEST BLOCKING C "ffitest_fold3"
+FOREIGN h = durable ((INT k) INT: (k = 2 | k OVER (k - k) | k * 10))
+MODE M = STRUCT (INT a, REAL b), N = UNION (INT, CHAR)
+fold3 (1, h)
+fold3 (3, h)
+fold3 (1, h)
+undurable (h)

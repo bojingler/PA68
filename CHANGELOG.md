@@ -7,6 +7,15 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-19
 
+- **X233**: a durable C callback (`NEST PA68 "callback"`) that an input of the interpreting session (`pa68i`, both
+  stages) made and C called during a later input was given its arguments, and gave its result, in another mode where
+  an input between had declared a `MODE` (the argument came as 0, a name C gives as NIL, a structure as none, and its
+  pending value went unwritten): the reference interpreter's table of trampolines is the process's and kept the mode
+  as a number of the run that made it, and a later input's mode declarations come before the earlier inputs'
+  declarer modes in a later run's table. The entry names its run now, and a later run reads the mode as the mode of
+  its own table that is that mode, as for a united value (X128). The compiled sessions were right.
+  `tests/ffi/sessions/durable_*.in`, `tests/repl/durable_qsort.in`; the C objects' table, the process's too, holds no
+  mode (`tests/ffi/sessions/objects_modes_later.in`, the control).
 - **X232**: a formula of a `SHORT REAL` or `SHORT COMPL` with a `SHORT INT`, its assigning form and `/` of two `SHORT
   INT`s widen the integer to binary32 first, as the Report writes it and Foundation §9.1 (Amendment 5, D125) asks where
   widening is total: `SHORT 1.0 + SHORT 16777217` is 16777216 and `SHORT 16777216.0 = SHORT 16777217` is TRUE on every

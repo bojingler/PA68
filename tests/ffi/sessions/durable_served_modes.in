@@ -1,0 +1,30 @@
+COMMENT (X233) A durable callback that a thread of the C library calls, served at a poll of a later input, in three
+  rounds behind inputs that declare one, two and three more modes: the routine is given the thread's argument in
+  every session engine COMMENT
+PR link "pa68ffitest" PR MODE Handler = PROC (INT) INT
+PROC durable = (Handler h) FOREIGN: NEST PA68 "callback"
+PROC undurable = (FOREIGN f) VOID: NEST PA68 "release callback"
+PROC (FOREIGN, INT) INT q_held_start = NEST C "ffitest_q_held_start"
+PROC INT q_go_queued = NEST C "ffitest_q_go_queued"
+PROC INT q_join = NEST BLOCKING C "ffitest_q_join"
+INT seen := 0, given := 0
+FOREIGN h = durable ((INT k) INT: BEGIN seen +:= 1; given := k; 10 * k END)
+MODE M1 = STRUCT (INT a, REAL b)
+q_held_start (h, 7)
+q_go_queued
+BEGIN INT n := 0; WHILE seen < 1 DO n +:= 1 OD; seen END
+q_join
+given
+MODE M2 = UNION (INT, CHAR), M3 = REF M1
+q_held_start (h, 8)
+q_go_queued
+BEGIN INT n := 0; WHILE seen < 2 DO n +:= 1 OD; seen END
+q_join
+given
+MODE M4 = STRUCT (BOOL q), M5 = PROC (M4) M2, M6 = [1 : 2] M1
+q_held_start (h, 9)
+q_go_queued
+BEGIN INT n := 0; WHILE seen < 3 DO n +:= 1 OD; seen END
+q_join
+given
+undurable (h)

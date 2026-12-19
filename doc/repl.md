@@ -110,6 +110,13 @@ declaration for the inputs that follow (WP X6, `plan/x6_design.md`).
   first, and a `GOTO stop` ends the revocation (a fin also writes the books left open on the stand back channel, as a
   program's fin does). A postlude that fails at the end is told as an input's failure is, the postludes behind it are
   not elaborated, and the session's status stays 0.
+- A durable C callback (`NEST PA68 "callback"`, `spec/foreign_interface.md` 4.4) that an input makes outlives the
+  input: C may call it during a later input's call of a C function, inside that call, from a thread of its own or
+  from the helper of a call marked `BLOCKING`, on both engines. The interpreting engine, which compiles the session
+  again for every input, gives the callback's routine its arguments and C its result in the modes of the input
+  that made it, whatever modes the inputs between declared: a later input's mode declarations come before the
+  earlier inputs' other modes in the table of its compilation, and the callback names the run whose table
+  numbers its mode, as a united value an earlier input left does (X128, X233).
 
 ## The compiled mode: `--native` (the JIT, engine E4)
 

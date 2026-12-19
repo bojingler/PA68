@@ -96,8 +96,8 @@ what it still needs (the items are under their areas below):
   promise still needs:
   - meanings that change when corrected: an event routine
     or a kept format that jumps back into an ended clause of labels;
-  - engines that disagree: the interpreting session calling a durable C callback of an earlier input
-    behind a `MODE` declaration (Runtime, below);
+  - engines that disagree: the compiled session loading a module given with `--prelude` that calls a C function of its
+    own `PR link` library (Foreign interface, below);
 
   Legal programs that are refused (`E-MODE-3` for a routine text in parentheses, calls of row elements in bodies, the
   routine bounds in bodies) may be accepted after Beta 1: lifting a refusal keeps the promise.
@@ -195,9 +195,6 @@ construct costs in `doc/`.
 
 ### Runtime and collector
 
-- [Beta 1] A durable C callback (`NEST PA68 "callback"`) that one input makes and C calls in a later input gets its
-  argument as 0 on the interpreting sessions where an input between declared a `MODE`: `cb_mode` in `interp.a68` keeps
-  a mode number of the run that made it, without X128's era (X231's review, F1; old; slice X233).
 - [Beta 2] A task's stack that ends inside the runtime, a foreign function, an open group or a helper thread ends the
   program (D115, `doc/native.md`, X203b); the library's offers run kernels with frames of 44 KiB below that margin.
 - [Beta 2] A recursion without an end through `PAR` fills the memory on the native engine (24 GiB in 17 s: every
@@ -236,6 +233,7 @@ construct costs in `doc/`.
 ### Foreign interface (`spec/foreign_interface.md` section 12)
 
 - [Beta 1] The chapter as a revision candidate (callbacks are built: X215, D119, D120).
+- [Beta 1] `pa68i --native` cannot load a `--prelude` module that calls its own `PR link` library (O1 of X233; X234).
 - [Beta 2] Callbacks (X215): the reference engine cannot leave a C function while a callback inside it waits (a `DOWN`
   that halts, a call that may wait, inside a constituent or in a callback another thread asked for), nor hold a jump to
   `fin` from a constituent inside a callback: `F-implementation` there (the compiled engines suspend the fiber); its

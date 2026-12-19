@@ -1,0 +1,13 @@
+COMMENT (X233) Durable callbacks that inputs shown through print make: one over a routine of the input's own block, whose
+  environ ends with the input (F-scope where it was made, at that input's line and column), and one called behind
+  an input that declares modes COMMENT
+PR link "pa68ffitest" PR MODE Handler = PROC (INT) INT
+PROC durable = (Handler h) FOREIGN: NEST PA68 "callback"
+PROC (FOREIGN) VOID keep = NEST C "ffitest_keep"
+PROC (INT) INT call_kept = NEST C "ffitest_call_kept"
+BEGIN INT base = 5; PROC add = (INT x) INT: x + base; FOREIGN f = durable (add); keep (f); call_kept (1) END
+MODE M = STRUCT (INT a, REAL b)
+call_kept (2)
+(keep (durable ((INT x) INT: x * 3)); call_kept (4))
+MODE N = UNION (INT, CHAR)
+call_kept (5)

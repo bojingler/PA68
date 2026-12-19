@@ -1,0 +1,27 @@
+COMMENT (X233) A durable callback that an input makes, called by C in later inputs, after inputs that declare modes: every
+  mode declaration of a later unit comes before the earlier inputs' declarer modes in the table of a later run, and
+  the interpreting session read the callback's mode in its own run's numbers, so the routine was given 0 for its
+  argument.  Modes declared by an input between, inside the calling input, in a module found for a later input
+  (modelater.a68 beside this file), and an anonymous declarer as the control; forty trampolines of calls between, made
+  after the durable one, make the table grow COMMENT
+PR link "pa68ffitest" PR MODE Handler = PROC (INT) INT
+PROC durable = (Handler h) FOREIGN: NEST PA68 "callback"
+PROC undurable = (FOREIGN f) VOID: NEST PA68 "release callback"
+PROC (FOREIGN) VOID keep = NEST C "ffitest_keep"
+PROC (INT) INT call_kept = NEST C "ffitest_call_kept"
+INT count := 0
+FOREIGN h = durable ((INT x) INT: BEGIN count +:= 1; x * 100 END)
+keep (h)
+call_kept (2)
+PROC (PROC (INT) INT, INT) INT apply = NEST C "ffitest_apply"
+BEGIN INT s := 0; FOR i TO 40 DO s +:= apply ((INT x) INT: x + 1, i) OD; s END
+MODE M = STRUCT (INT a, REAL b)
+call_kept (3)
+MODE N = UNION (INT, REAL), P = REF M, Q = PROC (P) N
+call_kept (4)
+BEGIN MODE R = STRUCT (CHAR c, BOOL d); R r = ("x", TRUE); call_kept (5) + (d OF r | 1 | 2) END
+STRUCT (CHAR q, BOOL s) z := ("y", FALSE)
+call_kept (6)
+ACCESS ModeLater (Shape sq = (square_sides, 1.5); call_kept (sides OF sq))
+count
+undurable (h)
