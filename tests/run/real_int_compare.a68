@@ -1,0 +1,13 @@
+COMMENT real_int_compare - a REAL compared with an INT compares with the INT widened to binary64 first (RR 10.2.3.5.c, d:
+  `L real (b)`), and a COMPL compared with an INT likewise (RR 10.2.3.7.u, w): 9007199254740993 (2^53 + 1) is 2^53 in
+  binary64, a tie to even, and 9007199254740995 is 2^53 + 4.  The second-stage interpreter holds an INT exactly in its host's
+  LONG REAL and compared with the integer itself (X230d) COMMENT
+BEGIN
+  INT k := 9007199254740993, j := 9007199254740995, n := -9007199254740993;
+  REAL x := 9007199254740992.0, y := 9007199254740996.0, z := -9007199254740992.0;
+  PROC t = (BOOL p) STRING: (p | "T" | "F");
+  print (("eq ", t (x = k), t (k = x), t (y = j), t (z = n), " ne ", t (x /= k), t (k /= x),
+          " lt ", t (x < k), t (k < x), t (k > x), t (x > k), " le ", t (x <= k), t (k <= x), t (x >= k), t (k >= x), new_line));
+  COMPL c := x I 0.0;
+  print (("compl ", t (c = k), t (k = c), t (c /= k), t (k /= c), t ((x I 1.0) = k), new_line))
+END

@@ -20,10 +20,15 @@ after its rounding fails "real overflow in a short real", one that is not finite
 widened to a real, and each integer of `I` and `+*`, is the real of the size nearest to it: FP8 and FP4 rounded on every
 engine (an integer beyond the format is a real overflow; the optimiser keeps such a widening where its value is
 unused, since it may fail), binary32 and binary64 rounded in the reference engine too, whose second stage holds an
-`INT` beyond 2^53 exactly in its host's `LONG REAL`. A form with one integral operand (`z + 17`, `x * 17`, `z = 17`)
-takes the integer exactly into binary64 and rounds once, or compares with it; RR 10.2.3.5 and 10.2.3.7.p to w widen
-it to the format first (`(448 I 0) = SHORT SHORT 463` is false here, true by that reading: an open question,
-`ROADMAP.md`).
+`INT` beyond 2^53 exactly in its host's `LONG REAL`. The operators that widen an integral operand (the quotient of two
+integers; `+`, `-`, `*`, `/` and the comparisons of a real or a complex number with an integer, `z + 17`, `x * 17`,
+`z = 17`; their assigning forms) follow Foundation §9.1 (Amendment 5, D125; manifest §2.3, §6 S10, §7, §9): at `SHORT`,
+the plain size, `LONG` and `LONG LONG`, where widening is total, the integer is rounded to the real format of its size
+first, as the Report writes it, and enters the operation with no more precision (`1.0 + 9007199254740993` is
+9007199254740992); at FP8 and FP4, where it is not, the integer is taken at its exact value into the binary64
+computation and the result rounded once (`SHORT SHORT 0.5 + SHORT SHORT 17` is 18, `(448 I 0) = SHORT SHORT 463` is
+false). Every engine keeps the rule at the plain size and `LONG` (X230b, X230d) and at FP8 and FP4; at `SHORT` it still
+takes the integer exactly into binary64 (manifest §12; X232 rounds it to binary32 first).
 
 ## No value-changing rewrites
 
@@ -73,7 +78,9 @@ directly and through the prelude's functions) and their tables were computed wit
 Widening, `ENTIER`, `ROUND` (half away from zero, D26), denotations and `whole`, `fixed`, `float` are
 correctly rounded. An integer that meets a real of the size of `REAL`, `LONG` or `LONG LONG` (`I`, `+*`, a
 comparison, an assigning form, the mixed complex forms; RR 10.2.3.5) is widened so, once: through C a `LONG`
-integer went through binary64 there until X230b, where the result was no `LONG REAL`.
+integer went through binary64 there until X230b, where the result was no `LONG REAL`; until X230d the reference
+interpreters summed a `LONG` integer's sixteen-bit limbs with a rounding at each (now once, from the top, with a sticky
+bit: `real_of_wide`), and the second stage compared a `REAL` with an `INT` beyond 2^53 held exactly in its host's format.
 `ENTIER` and `ROUND` are exact at every size and on every engine. `ENTIER` is the floor
 (`vroundsd` natively from x86-64-v3 on, the C compiler's builtin through C; at the baseline natively the integer
 toward zero, less one where it lies above the real), `ROUND` the real plus the real below a half with the real's

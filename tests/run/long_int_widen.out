@@ -1,0 +1,31 @@
+x87 below the tie TTTTT
+x87 below, negative TTTTT
+x87 at 2^96 TTTTT
+x87 at 2^112 TTTTT
+x87 at 2^126 TTTTT
+x87 tie TTTTT
+binary64 below the tie TTTTT
+binary64 below, negative TTTTT
+binary64 at 2^70 TTTTT
+binary64 at 2^80 TTTTT
+binary64 at 2^96 TTTTT
+binary64 at 2^112 TTTTT
+binary64 at 2^126 TTTTT
+binary64 tie TTTTT
+the greatest TTTTT
+the least TTTTT
+2^64 + 2049 TTTTT
+x87 even tie TTTTT
+binary64 even tie TTTTT
+x87 sticky TTTTT
+x87 tie, whole limbs TTTTT
+x87 sticky, whole limbs TTTTT
+x87 odd tie, whole limbs TTTTT
+x87 sticky two limbs down TTTTT
+x87 sticky three limbs down TTTTT
+binary64 tie, whole limbs TTTTT
+binary64 sticky, whole limbs TTTTT
+binary64 odd tie, whole limbs TTTTT
+binary64 sticky two limbs down TTTTT
+small TTTTT
+zero TTTTT

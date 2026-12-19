@@ -2901,7 +2901,9 @@ DEF
     PROC hole_int_mod = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN IF int_of (a2) = LENG 0 THEN fail (task, "division by zero", node, "modulo by zero"); set := FALSE ELSE r := mod_wrapped (int_of (a1), int_of (a2)) FI END;
     PROC hole_int_div = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
-      BEGIN IF (int_of (a2) = LENG 0 | real_on (node) | FALSE) THEN fail (task, "division by zero", node, "real division by zero"); set := FALSE ELSE r := r_div (lr, real_of (a1), real_of (a2)) FI END;   # (X183) #
+      BEGIN BOOL zero = CASE a2 IN (REF Wide w): wide_is_zero (w) OUT int_of (a2) = LENG 0 ESAC;   # (X230d) the whole value: int_of reads the low 64 bits of a 128-bit integer #
+            IF (zero | real_on (node) | FALSE) THEN fail (task, "division by zero", node, "real division by zero"); set := FALSE ELSE r := r_div (lr, real_of (a1), real_of (a2)) FI
+      END;   # (X183) #
     PROC hole_int_pow = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN
         IF int_of (a2) < LENG 0 THEN fail (task, "integral overflow", node, "negative exponent"); set := FALSE
@@ -2973,18 +2975,24 @@ DEF
             IF (x = LONG 0.0 AND y < LONG 0.0 | real_on (node) | FALSE) THEN fail (task, "division by zero", node, "real division by zero"); set := FALSE
             ELSE r := r_pow (lr, x, y) FI
       END;
+    # (X230d) an operand of a comparison of the size of REAL (a REAL, or an INT that RR 10.2.3.5.c, d widen first) in
+      binary64: the second stage's host holds an INT exactly, so 9007199254740992.0 = 9007199254740993 was FALSE there and
+      TRUE on every other engine.  The SHORT sizes compare with a short integer exactly (every engine; the owner's open
+      question), the LONG sizes take a LONG integer through real_of_wide #
+    PROC cmp_real = (LONG REAL x) LONG REAL: long_of_treal (treal_of (x));
+    PROC cmp_of = (Value v, INT psize) LONG REAL: (psize = 0 | cmp_real (real_of (v)) | real_of (v));
     PROC hole_real_eq = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
-      BEGIN r := real_of (a1) = real_of (a2) END;
+      BEGIN r := cmp_of (a1, psize) = cmp_of (a2, psize) END;
     PROC hole_real_ne = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
-      BEGIN r := real_of (a1) /= real_of (a2) END;
+      BEGIN r := cmp_of (a1, psize) /= cmp_of (a2, psize) END;
     PROC hole_real_lt = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
-      BEGIN r := real_of (a1) < real_of (a2) END;
+      BEGIN r := cmp_of (a1, psize) < cmp_of (a2, psize) END;
     PROC hole_real_le = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
-      BEGIN r := real_of (a1) <= real_of (a2) END;
+      BEGIN r := cmp_of (a1, psize) <= cmp_of (a2, psize) END;
     PROC hole_real_gt = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
-      BEGIN r := real_of (a1) > real_of (a2) END;
+      BEGIN r := cmp_of (a1, psize) > cmp_of (a2, psize) END;
     PROC hole_real_ge = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
-      BEGIN r := real_of (a1) >= real_of (a2) END;
+      BEGIN r := cmp_of (a1, psize) >= cmp_of (a2, psize) END;
     PROC hole_real_neg = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN r := -real_of (a1) END;
     PROC hole_real_id = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
@@ -3180,11 +3188,15 @@ DEF
       END;
     PROC hole_compl_eq = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN
-        LONG REAL ar := LONG 0.0, ai := LONG 0.0, br := LONG 0.0, bi := LONG 0.0; compl_parts (a1, ar, ai); compl_parts (a2, br, bi); r := ar = br AND ai = bi
+        LONG REAL ar := LONG 0.0, ai := LONG 0.0, br := LONG 0.0, bi := LONG 0.0; compl_parts (a1, ar, ai); compl_parts (a2, br, bi);
+        IF psize = 0 THEN ar := cmp_real (ar); ai := cmp_real (ai); br := cmp_real (br); bi := cmp_real (bi) FI;   # (X230d) as cmp_of #
+        r := ar = br AND ai = bi
       END;
     PROC hole_compl_ne = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN
-        LONG REAL ar := LONG 0.0, ai := LONG 0.0, br := LONG 0.0, bi := LONG 0.0; compl_parts (a1, ar, ai); compl_parts (a2, br, bi); r := ar /= br OR ai /= bi
+        LONG REAL ar := LONG 0.0, ai := LONG 0.0, br := LONG 0.0, bi := LONG 0.0; compl_parts (a1, ar, ai); compl_parts (a2, br, bi);
+        IF psize = 0 THEN ar := cmp_real (ar); ai := cmp_real (ai); br := cmp_real (br); bi := cmp_real (bi) FI;   # (X230d) as cmp_of #
+        r := ar /= br OR ai /= bi
       END;
     PROC hole_compl_neg = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN LONG REAL ar := LONG 0.0, ai := LONG 0.0; compl_parts (a1, ar, ai); compl_checked (task, node, -ar, -ai, mk_compl (act, -ar, -ai), r, set) END;

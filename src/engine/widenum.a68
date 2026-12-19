@@ -272,11 +272,33 @@ DEF
     END;
 
   { ---- reals ---- }
+  { (X230d) the significand bits of the host's LONG REAL: 53 under ga68 (binary64), 64 under PA/68 (the x87 format) }
+  INT real_bits = BEGIN INT p := 0; LONG REAL t := LONG 1.0; WHILE t + LONG 1.0 /= t DO t := t * LONG 2.0; p +:= 1 OD; p END;
+  { (X230d) the integer rounded once into the host's LONG REAL, to nearest with ties to even.  The magnitude's real_bits
+    leading bits are the kept part q, exact in the format (the limbs from the top, the last one cut at its bit db); of
+    the drop bits below it the round bit (the highest) and a sticky bit (any other set) decide, with q's last bit, whether
+    q rises by one; q is then scaled by 2^drop (exact).  The limbs summed from the low end rounded at every limb:
+    2^127 - 2^62 - 1 became 2^127 at the second stage }
   PUB PURE PROC real_of_wide = (Wide w) LONG REAL:
-    BEGIN BOOL dummy := FALSE; BOOL neg = wide_is_negative (w); [] LONG INT m = limbs_of (wide_abs (w, dummy));
-          LONG REAL r := LONG 0.0; LONG REAL scale := LONG 1.0;
-          FOR k TO wide_limbs DO r +:= m[k] * scale; scale *:= LONG 65536.0 OD;
-          (neg | -r | r)
+    BEGIN BOOL dummy := FALSE; BOOL neg = wide_is_negative (w); [] LONG INT m = limbs_of (wide_abs (w, dummy));   { the least value's magnitude 2^127 too: the limbs are unsigned }
+          PURE PROC two_to = (INT n) LONG INT: BEGIN LONG INT p := LENG 1; TO n DO p := p * LENG 2 OD; p END;
+          INT tl := wide_limbs; WHILE (tl >= 1 | m[tl] = LENG 0 | FALSE) DO tl -:= 1 OD;   { the top limb that is not 0 }
+          INT tb := 0; IF tl >= 1 THEN LONG INT v := m[tl]; WHILE v > LENG 0 DO tb +:= 1; v := v OVER LENG 2 OD FI;
+          INT drop = (tl - 1) * limb_bits + tb - real_bits;   { the bits below the format's last kept bit }
+          LONG REAL q := LONG 0.0;
+          IF drop <= 0 THEN FOR k FROM tl BY -1 TO 1 DO q := q * LONG 65536.0 + m[k] OD   { exact: at most real_bits bits }
+          ELSE
+            INT dl = drop OVER limb_bits, db = drop MOD limb_bits;   { the dropped bits: the limbs 1 to dl and the db low bits of limb dl + 1 }
+            LONG INT cut = m[dl + 1], unit = two_to (db);
+            FOR k FROM tl BY -1 TO dl + 2 DO q := q * LONG 65536.0 + m[k] OD;
+            q := q * two_to (limb_bits - db) + cut OVER unit;
+            BOOL round = (db > 0 | ODD (cut OVER (unit OVER LENG 2)) | m[dl] >= half_base);
+            BOOL sticky := (db > 0 | cut MOD (unit OVER LENG 2) /= LENG 0 | m[dl] MOD half_base /= LENG 0);
+            FOR k TO (db > 0 | dl | dl - 1) DO IF m[k] /= LENG 0 THEN sticky := TRUE FI OD;
+            IF round AND (sticky OR ODD (cut OVER unit)) THEN q := q + LONG 1.0 FI;   { above the half, or the half and q odd }
+            TO dl DO q := q * LONG 65536.0 OD; TO db DO q := q * LONG 2.0 OD
+          FI;
+          (neg | -q | q)
     END;
   PUB PURE PROC wide_of_real = (LONG REAL x) Wide:   { ENTIER of x, which must lie inside the 128-bit range }
     BEGIN LONG REAL y = (x < LONG 0.0 | -x | x); Limbs a; FOR k TO wide_limbs DO a[k] := LENG 0 OD; BOOL dummy := FALSE;

@@ -7,6 +7,15 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-19
 
+- **X230d**: the reference interpreters take an integer into a real once, as the other engines do: a 128-bit
+  integer's limbs were summed from the low end with a rounding at each (the second stage widened 2^127 - 2^62 - 1 to
+  2^127, the first stage 0x7ffffffffffffdffffffffffffffffff to 2^127 in binary64) and are now rounded once from the
+  top with a sticky bit; `/` of two `LONG INT`s failed "real division by zero" where the divisor's low 64 bits were
+  zero; and the second stage compared a `REAL` or `COMPL` with an `INT` beyond 2^53 held exactly (RR 10.2.3.5.c, d
+  widen it first). Foundation Amendment 5 is taken in (D125: §9.1, operators that widen an integral operand; the
+  manifest's entries in §2.3, §6, §7, §9 and §12): the Report's widening at `SHORT`, the plain size and `LONG`, the
+  exact integer at FP8 and FP4; at `SHORT` the engines still take the integer exactly (X232). The review of X230: F1,
+  O1, O2. `tests/run/long_int_widen.a68`, `long_int_divide.a68`, `real_int_compare.a68` on every engine.
 - **X230c**: a signalling NaN stays one where no operation touches it and is quieted where a conversion does, on
   every compiled engine (spec/manifest.md 9): natively `I` and `+*` of two `SHORT REAL`s and the monadic `-` and
   `CONJ` of a `SHORT COMPL` quieted it (a way through a double; they move the floats and flip their sign bits now),

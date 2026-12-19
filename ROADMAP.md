@@ -95,9 +95,9 @@ what it still needs (the items are under their areas below):
   rules: the reviews are done (2026-12-11 and 2026-12-12; X204, X209 and X211 repaired their findings). What the
   promise still needs:
   - meanings that change when corrected: an event routine
-    or a kept format that jumps back into an ended clause of labels; the forms of the `SHORT` reals and complex
-    numbers with one integral operand, `=` and `/=` among them, if the owner decides for the Report's widening
-    (Runtime, below);
+    or a kept format that jumps back into an ended clause of labels; the forms of `SHORT REAL` and `SHORT COMPL`
+    with one integral operand, `=` and `/=` among them, and `/` of two `SHORT INT`s, which Foundation §9.1 (D125) widens
+    to binary32 first (X232; Runtime, below);
   - engines that disagree: the interpreting session calling a durable C callback of an earlier input
     behind a `MODE` declaration (Runtime, below);
 
@@ -114,6 +114,8 @@ construct costs in `doc/`.
 
 ### Language and front end
 
+- [Beta 2] A compile-time warning where a `FUT` variable declared without a computation is awaited with no assignment
+  that can come between, as `W-before` does for D80 (D126; X227 made such an `AWAIT` `F-undefined-value`).
 - [Beta 2] A mode whose bound applies the mode again is a routine whatever branch is taken (`spec/manifest.md` 12):
   applied before its declaration it fails by D80 also where the branch is never taken; making such bounds at the
   beginning of their range would lift that (the conformance statement names it). Such a mode is refused in bodies and
@@ -195,10 +197,10 @@ construct costs in `doc/`.
 
 ### Runtime and collector
 
-- [Beta 1] An owner's question (X228, asked, not decided): the forms with one integral operand of the `SHORT` reals
-  and complex numbers (RR 10.2.3.5.a to d, 10.2.3.7.p to w; `=` and `/=` by 10.2.3.7.u, w) widen the integer to the
-  format first; every engine takes it exactly into binary64 and rounds once or compares with it (`SHORT SHORT 0.5 +
-  SHORT SHORT 17` is 18, by the Report 16; `(448 I 0) = SHORT SHORT 463` is false, by the Report true).
+- [Beta 1] Foundation §9.1 at `SHORT` (Amendment 5, D125; X232): an integral operand of `+`, `-`, `*`, `/`, the
+  comparisons, the complex forms and their assigning forms, and the quotient of two `SHORT INT`s, is rounded to
+  binary32 first; every engine takes it exactly into binary64 (`SHORT 1.0 + SHORT 16777217` is to be 16777216;
+  manifest §12).
 - [Beta 1] A durable C callback (`NEST PA68 "callback"`) that one input makes and C calls in a later input gets its
   argument as 0 on the interpreting sessions where an input between declared a `MODE`: `cb_mode` in `interp.a68` keeps
   a mode number of the run that made it, without X128's era (X231's review, F1; old; slice X233).

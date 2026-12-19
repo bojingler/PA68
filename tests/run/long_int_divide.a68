@@ -1,0 +1,11 @@
+COMMENT long_int_divide - the real quotient of two LONG integers (RR 10.2.3.3.o) whose divisor has its low 64 bits zero is no
+  division by zero (X230d: the reference interpreters asked the low 64 bits alone and failed "real division by zero" under
+  the real check); every quotient here and its product with the divisor are exact in both formats COMMENT
+BEGIN
+  LONG INT three := LONG 3, five := LONG 5, h := LONG 18446744073709551616, g := LONG 158456325028528675187087900672,
+           m := - LONG 170141183460469231731687303715884105727 - LONG 1;
+  LONG LONG INT hh := LENG h;
+  PROC t = (BOOL p) STRING: (p | "T" | "F");
+  print ((t ((three / h) * h = LONG 3.0), t ((five / m) * m = LONG 5.0), t ((three / g) * g = LONG 3.0), t ((LENG three / hh) * hh = LONG LONG 3.0),
+          t (- three / h < LONG 0.0), new_line))
+END
