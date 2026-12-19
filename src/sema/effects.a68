@@ -1491,12 +1491,34 @@ DEF
       END;
     COMMENT (X202) a module's prelude is the one clause whose declarations are applied outside it: by the clauses that
       access the module (directly, or through its routines, operators and modes and the modules it publicizes), by its
-      postlude, and in a session by the later inputs (an input is the prelude of a module of its own).  Each of them is
-      elaborated behind the prelude, so an application outside the clause comes behind every jump in it.  And what the
-      prelude declares may be applied where this compilation does not look (a later input of a session; an accessor
-      compiled apart, through a carried text): a jump in a module's prelude marks every declaration it passes over,
-      whatever the walk finds.  Such a declaration is early_decl 2: a module on the stack hands it on with whether it is
-      elaborated (the lowering), and an interface refuses it (E-MOD-21) COMMENT
+      postlude, and in a session by the later inputs (an input is the prelude of a module of its own).  Since D123 a
+      module's prelude holds no label of its own (E-SYN-54, X220f), and the one such clause a jump of it can pass over is
+      the prelude of an input of a session, whose labels are taken.  Each later input is elaborated behind it, so an
+      application outside the clause comes behind every jump in it; and what it declares may be applied where this
+      compilation does not look (an input not typed yet, which the compiled session compiles beside the code it keeps):
+      a jump in such a prelude marks every declaration it passes over, whatever the walk finds, and the applications are
+      tested as those of any other declaration (the slot of X140).  (X202 also handed such a declaration on with the mark
+      of its elaboration where its module was on the stack, and refused it in a packet compiled for itself: E-MOD-21.
+      No module that reaches the lowering or an interface has one now.) COMMENT
+    COMMENT (X220f, the review's F2) a label directly in the prelude or the postlude of a module is refused (E-SYN-54): a
+      jump to it is a consequence of the refused label, and the walk over the jumps below passes over it (no W-before).
+      The module the interactive engine makes of an input and the units of the standard environment, which COMPILATION
+      walks as ranges, keep their labels: the first module definition of such a unit COMMENT
+    [1 : nn + 1] BOOL keeps_labels; FOR q TO nn + 1 DO keeps_labels[q] := FALSE OD;
+    FOR u FROM LWB units TO UPB units DO
+      IF (standard OF facts)[u] OR (session OF facts)[u] THEN
+        INT c := first OF nodes[root OF units[u]];
+        WHILE (c /= 0 | kind OF nodes[c] = nk_pragmat | FALSE) DO c := next OF nodes[c] OD;
+        IF (c < 1 OR c > nn | FALSE | kind OF nodes[c] = nk_module_def) THEN keeps_labels[c] := TRUE FI
+      FI
+    OD;
+    PROC refused_part = (INT s) BOOL:
+      BEGIN INT m = (s < 1 | 0 | parent[s]);
+            IF (m = 0 | TRUE |: kind OF nodes[m] /= nk_module_def | TRUE | keeps_labels[m]) THEN FALSE
+            ELSE INT pre = (first OF nodes[m] = 0 | 0 | next OF nodes[first OF nodes[m]]);
+                 (pre = 0 | FALSE |: s = pre | TRUE | next OF nodes[pre] = s)
+            FI
+      END;
     PROC module_prelude = (INT s) BOOL:
       BEGIN INT m = (s < 1 | 0 | parent[s]);
             (m = 0 | FALSE |: kind OF nodes[m] /= nk_module_def | FALSE |: first OF nodes[m] = 0 | FALSE | next OF nodes[first OF nodes[m]] = s)
@@ -1506,7 +1528,8 @@ DEF
       the declarer of a mode that it applies (the bound of a mode declared outside a body is the body's text, X27), in
       which no application of the declaration lies.  (Without a jump no body can be made before the declaration's end:
       E-CAP-5 refuses one that stands before it.  A body outside the clause holds the declaration only through a
-      module's exports, and (X202) is marked where the clause is the module's prelude.) COMMENT
+      module's exports or the later inputs of a session, and (X202) is marked where the clause is the prelude of an
+      input.) COMMENT
     [1 : nall + 1] INT held_first; FOR q TO nall + 1 DO held_first[q] := 0 OD;
     [1 : ncaps + 1] INT held_next, held_body; FOR q TO ncaps + 1 DO held_next[q] := held_body[q] := 0 OD;
     FOR b TO nn DO
@@ -1647,7 +1670,8 @@ DEF
       mention (the test).  (X186) Behind the clause's first label, where a jump comes: an application between the
       declaration and the labels was told and tested for every jump over the declaration, and a jump in a mode's text
       passes over every declaration behind the place that applies the mode.  (X202) An application or a mention outside
-      the clause is behind it: the clause is a module's prelude, the only one whose declarations are applied outside COMMENT
+      the clause is behind it: the clause is the prelude of an input of a session (a module's own prelude holds no label:
+      X220f), the only one whose declarations are applied outside it and that a jump of its own may pass over COMMENT
     PROC applied_behind = (INT d, INT dn, INT s, BOOL calls_only) BOOL:
       BEGIN INT act = text_of_node[s]; BOOL found := FALSE;
             INT behind = (first_label[s] = 0 | dfs_out[dn] | first_label[s]);
@@ -1701,7 +1725,7 @@ DEF
       INT dl = (kind OF nodes[j] = nk_jump OR kind OF nodes[j] = nk_identifier | binding[j] | 0);
       IF (dl < 1 | FALSE | kind OF decls[dl] = dk_label) THEN
         INT ln = decl_node_of (dl); INT s = (ln < 1 | 0 | parent[ln]);
-        IF (s = 0 | FALSE | kind OF nodes[s] = nk_serial AND inside (s, j)) THEN
+        IF (s = 0 | FALSE |: refused_part (s) | FALSE | kind OF nodes[s] = nk_serial AND inside (s, j)) THEN   # (X220f: F2) #
           INT seen = earliest_site (j, s, TRUE), may = earliest_site (j, s, FALSE);
           INT g := first OF nodes[s];
           WHILE g /= 0 AND may /= never DO
@@ -1713,7 +1737,6 @@ DEF
                   BOOL prelude = module_prelude (s);   # (X202) #
                   IF prelude OR applied_behind (d, dn, s, FALSE) THEN   # (X169: also through a text reached behind it) #
                     mark_all (d, s);
-                    IF prelude THEN early_decl[d] := 2 FI;
                     IF (seen <= dfs_out[dn] AND body_of_node[j] = 0 AND body_kind[j] = 0 | applied_behind (d, dn, s, TRUE) | FALSE) THEN
                       warn (j, "W-before", early_name (d) + " (declared at " + pos_of (dn) + ") may be applied before its declaration is elaborated: the jump to "
                                            + symbols[sym OF decls[dl]] + " passes over it (RR 4.8.2.b)")

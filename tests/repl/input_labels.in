@@ -1,0 +1,4 @@
+l: print (("at l", newline)); INT x = 1
+GOTO m; INT y = 2; m: print ((y, newline))
+BEGIN GOTO n; print (("not here", newline)) EXIT n: print (("at n", newline)) END
+print (("the end", newline))

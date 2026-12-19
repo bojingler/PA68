@@ -1,0 +1,6 @@
+> input 1:1:31: error E-SYN-35: a declaration after a label of the same serial clause (RR 3.2.1.b): enclose it and what follows it in a clause of their own
+> input 1:1:1: warning W-before: y (declared at 1:13) may be applied before its declaration is elaborated: the jump to m passes over it (RR 4.8.2.b)
+input 1:1:31: error F-undefined-value: the identifier y is applied before its declaration is elaborated in task main
+> at n
+> the end
+> 

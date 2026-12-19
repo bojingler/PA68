@@ -752,7 +752,8 @@ def mutants(g, p, seed):
       hidden.a68    an access clause of one revelation put in a closed clause that declares a mode indication of the word of
                     a module it calls, its enclosed clause given a formula of that module's operator (E-MOD-19, and the
                     formula's operator not found: X220c reads the formula as written where the module is hidden);
-      postlude.a68  (X220a) a declaration at the head of a module's postlude (E-MOD-6)"""
+      postlude.a68  (X220a) a declaration at the head of a module's postlude (E-MOD-6);
+      prelude.a68   (X220f, D123) a label or a completer at the end of a module's prelude (E-SYN-54)"""
     import copy
     r = random.Random(seed * 31 + 7); out = []
     def own(m): return not m.path()[0].packet
@@ -811,6 +812,11 @@ def mutants(g, p, seed):
     if at:
         i = r.choice(at) + len(" POSTLUDE ")
         out.append(("postlude.a68", ptext[:i] + "INT zpost1 = 1; " + ptext[i:], "E-MOD-6", "a declaration stands at the head of the postlude of a module"))
+        # (X220f, D123) a label or a completer at the end of the prelude of such a module (E-SYN-54: Foundation 4.10,
+        #  Lindsey and Boom 4.9.1.e), drawn behind the postlude's text
+        i = r.choice(at); kind = r.choice(["label", "completer"])
+        out.append(("prelude.a68", ptext[:i] + ("; zpre1: SKIP" if kind == "label" else "; SKIP EXIT zpre1: SKIP") + ptext[i:], "E-SYN-54",
+                    f"a {kind} stands at the end of the prelude of a module"))
     return out
 
 def sites(p):

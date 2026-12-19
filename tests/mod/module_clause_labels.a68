@@ -1,0 +1,61 @@
+COMMENT module_clause_labels - (X220f; Foundation 4.10, "What the rule leaves alone") a module whose prelude and postlude
+  contain closed clauses, loop clauses and routine texts that define labels, contain completers and jump to those
+  labels: accepted and elaborated as the Report specifies (RR 3.2.2, 5.4.4.2).  The prelude's and the postlude's own
+  sequences hold no label and no completer (E-SYN-54: tests/mod/fail_module_labels.a68) COMMENT
+BEGIN
+  MODULE Tail =
+  DEF
+    PUB INT n = 3;
+    PUB PROC count_up = (INT k) INT:
+      BEGIN INT j := 0;
+        again: j +:= 1;
+            (j < k | GOTO again);
+            j
+            EXIT
+        never: -1
+      END;
+    INT r := 0;
+    FOR i TO 3 DO
+      (i = 2 | GOTO bump);
+      r +:= i
+      EXIT
+    bump:
+      r +:= 10
+    OD;
+    PUB INT sum = r;
+    BEGIN
+      INT m = n + 1;
+      (m > 3 | GOTO high);
+      print (("low", newline))
+      EXIT
+    high:
+      print (("high ", whole (m, 0), newline))
+    END
+  POSTLUDE
+    BEGIN
+      INT s = sum;
+      (s > 10 | GOTO big);
+      print (("small", newline))
+      EXIT
+    big:
+      print (("postlude big ", whole (s, 0), newline))
+    END;
+    TO 2 DO
+      (n = 3 | GOTO three);
+      print (("not three", newline))
+      EXIT
+    three:
+      print (("three", newline))
+    OD;
+    (PROC down = (INT k) INT:
+       BEGIN INT j := k;
+         again: j -:= 1;
+             (j > 0 | GOTO again);
+             j
+             EXIT
+         never: -1
+       END;
+     print (("down ", whole (down (n), 0), newline)))
+  FED;
+  ACCESS Tail (print ((whole (count_up (n), 0), " ", whole (sum, 0), newline)))
+END

@@ -1,0 +1,117 @@
+COMMENT fail_module_labels - (X220f; D123, D124, Foundation 4.10) a label definition or a completer directly in a
+  module's prelude or postlude is refused (E-SYN-54): both are sequences of declarations and units separated by go-on
+  symbols, no series of the Report (Lindsey and Boom 4.9.1.e, f), and units separated by commas are none either
+  (E-MOD-6). Here a prelude that defines a label (First, before its first unit; Last, before its last) and one that
+  holds a completer (Exits: a label behind it is told with it), the same two for the postlude (Postlabel, Postexit), a
+  prelude of units separated by commas (Commas), a label before a declaration of a prelude and of a postlude
+  (Labelfirst, Postorder: E-SYN-54 alone, no E-SYN-35, whose remedy is a series'), a jump in a postlude over a
+  declaration of it (Postjump: no W-before), and the shapes to which X138 and X202 had given a meaning: a routine of
+  the prelude that jumps to a label of it (JUMPER, found by its name; Hopper, declared in a range), a postlude that
+  jumps back to a label of the prelude (Back), a jump of the prelude over a declaration that the module publicizes
+  (Skipover) and over one that a routine of the module applies (Skipleave: no W-before for the jumps, a consequence of
+  the refused label), a module of a prelude (Inner). The same labels and completers in a clause or a routine text of a
+  prelude or a postlude are taken: tests/mod/module_clause_labels.a68 COMMENT
+ACCESS JUMPER
+BEGIN
+  MODULE First =
+  DEF
+  first:
+    print (("first", newline))
+  FED;
+  MODULE Last =
+  DEF
+    PUB INT l = 6;
+    print (("last", newline));
+  last:
+    SKIP
+  FED;
+  MODULE Exits =
+  DEF
+    PUB INT e = 7;
+    print (("exits", newline)) EXIT out: print (("out", newline))
+  FED;
+  MODULE Postlabel =
+  DEF
+    PUB INT p = 8
+  POSTLUDE
+    print (("postlude", newline));
+  after:
+    print (("after", newline))
+  FED;
+  MODULE Postexit =
+  DEF
+    PUB INT q = 9
+  POSTLUDE
+    print (("postlude", newline)) EXIT gone: print (("gone", newline))
+  FED;
+  MODULE Labelfirst =
+  DEF
+  lab:
+    print (("first", newline));
+    PUB INT z = 10
+  FED;
+  MODULE Postorder =
+  DEF
+    PUB INT w = 11
+  POSTLUDE
+  plab:
+    print (("post", newline));
+    INT k = 12;
+    print ((k, newline))
+  FED;
+  MODULE Postjump =
+  DEF
+    PUB INT v = 14
+  POSTLUDE
+    GOTO pj;
+    INT k2 = 13;
+  pj:
+    print ((k2, newline))
+  FED;
+  MODULE Commas =
+  DEF
+    print (("a", newline)), print (("b", newline))
+  FED;
+  MODULE Hopper =
+  DEF
+    PUB PROC hop = VOID: GOTO there;
+    print (("the prelude", newline));
+    hop;
+    print (("not printed", newline));
+  there:
+    print (("at the label", newline))
+  FED;
+  MODULE Back =
+  DEF
+    PUB INT n = 2;
+    print (("the prelude", newline));
+  again:
+    print (("at the label", newline))
+  POSTLUDE
+    print (("the postlude", newline)); GOTO again
+  FED;
+  MODULE Skipover =
+  DEF
+    PUB INT a = 1;
+    GOTO over;
+    PUB INT x = a + 1;
+  over:
+    print (("over", newline))
+  FED;
+  MODULE Skipleave =
+  DEF
+    INT y = 3;
+    PUB PROC get = INT: y;
+    PROC away = VOID: GOTO done;
+    away;
+  done:
+    SKIP
+  FED;
+  MODULE Outer =
+  DEF
+    MODULE Inner = DEF PUB INT i = 4; print (("inner", newline)); inner: SKIP FED;
+    PUB INT o = 5
+  FED;
+  ACCESS First, Last, Exits, Postlabel, Postexit, Labelfirst, Postorder, Postjump, Commas, Hopper, Back, Skipover, Skipleave, Outer
+    (print ((whole (l + e + p + q + z + w + n + x + get + o, 0), newline)); hop; leave)
+END

@@ -95,7 +95,6 @@ what it still needs (the items are under their areas below):
 - No soundness defect of the deterministic extensions known, confirmed by an independent review of the front end's
   rules: the reviews are done (2026-12-11 and 2026-12-12; X204, X209 and X211 repaired their findings). What the
   promise still needs:
-  - accepted, to be refused: `E-SYN-54` in a module's prelude (Foundation §4.10);
   - meanings that change when corrected: `AWAIT` of a future never assigned; an event routine
     or a kept format that jumps back into an ended clause of labels; the parts of a `SHORT SHORT COMPL` and a
     `SHORT SHORT SHORT COMPL`, which no engine rounds to FP8 and FP4;
@@ -147,9 +146,6 @@ construct costs in `doc/`.
 - The interface writer (`src/backend/interfaces.a68`) reads the tokens of a module text without passing over pragmats:
   `MODULE PR ... PR M = DEF ... FED` compiled with `-c` is refused (`E-MOD-21`, "no module text"); X220e mended the
   link's and the skeleton's scans.
-- [Beta 1] A label definition or a completer directly in a module's prelude or postlude is `E-SYN-54` (Foundation
-  §4.10, Amendment 4; D123, D124): a prelude takes them today (X138, X184 and X202 gave their jumps a meaning), a
-  postlude says `E-MOD-6` (X220a); X220f.
 - [Beta 2] `E-MOD-14` where an access clause invokes in a parallel clause's constituent, a format text or a bound, and
   for modes and routine texts that stack modules hand on; `E-MOD-15` for a module declared in a session's input or a
   module compiled for itself, and for a packet publicizing a module in a session; `E-MOD-8` for two packets that refer
@@ -157,9 +153,8 @@ construct costs in `doc/`.
 - [Beta 2] Separate compilation: the stack form across objects, a module a module compiled apart publicizes, a carried
   mode with a routine bound (`E-MOD-21`), the library as objects, interfaces inside objects, archives and the module
   map, imposed interfaces, trust records, keys that share a number (`E-MOD-20`), a carried text's positions.
-- [Beta 2] An interface carries what a carried text only spells (the closure goes by spelling); `E-MOD-21` for a
-  declaration a jump of the prelude passes over goes by identification. A later input of a session gets no
-  `W-before` for an earlier input's jump.
+- [Beta 2] An interface carries what a carried text only spells (the closure goes by spelling). A later input of a
+  session gets no `W-before` for an earlier input's jump.
 - [Beta 2] D80 while a prelude is still being elaborated: a module invoked through a head whose definition its prelude
   has not reached yet fails with "calling an undefined routine", not the failure `spec/modules.md` 10 names.
 - [Beta 2] A library module compiled for itself whose operators are declared `PURE OP` (`ROWS`) cannot be accessed
@@ -185,7 +180,7 @@ construct costs in `doc/`.
 ### Native emitter and optimiser
 
 - [later] Deferred optimisations: escape analysis, chunking under the floating-point policy, atomic elision, code moved
-  out of loops (D80's test of a mark is taken at every turn: `doc/native.md`, "What a jump in a prelude costs").
+  out of loops (D80's test of a mark is taken at every turn: `doc/native.md`, "What a jump over a declaration costs").
 - [later] What the code PA/68 writes costs, as the shipped interpreter shows it (`doc/native.md`, X179): prologues, a
   structure given as a value copied twice, a field of a row element copied whole, small routines not put in place.
 - [later] Frames and prologues (`doc/native.md`, X95, X129): shared places for texts put in place and for declaration
@@ -231,7 +226,8 @@ construct costs in `doc/`.
 - [Beta 2] A session under `--supper` reads its inputs in upper stropping, as it compiles them (`int x := 3` is the
   identifier `intx`): only the program unit, a FILE, takes the switch.
 - [later] A unit in a file named `input ...` with a module `SESSION...` given with `--prelude`, or a program in a file
-  named `pa68i session`, is taken for a session's input. A prelude kept in compiled form (the owner's design).
+  named `pa68i session`, is taken for a session's input (such a unit's prelude also keeps the labels and completers
+  that `E-SYN-54` refuses elsewhere: X220f's review, F5). A prelude kept in compiled form (the owner's design).
 
 ### Foreign interface (`spec/foreign_interface.md` section 12)
 

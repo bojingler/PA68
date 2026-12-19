@@ -743,7 +743,9 @@ def ranges_mutants(g, p, seed):
                   a module publicizes that an accessed module calls in its head without PUB (nopub), one of a module
                   declared inside an accessed module (inner), one of a module the clause does not access (other)
                   (E-ID-2 for that identifier);
-      postlude.a68  (X220a) a declaration or a label at the head of a module's postlude (E-MOD-6).
+      postlude.a68  (X220a) a declaration or a label at the head of a module's postlude (E-MOD-6 for the declaration,
+                    E-SYN-54 for the label: Foundation 4.10, D124);
+      prelude.a68   (X220f, D123) a label or a completer at the end of a module's prelude (E-SYN-54).
     Each is drawn with its own stream, so the program and the other texts are as they were"""
     import copy
     r = random.Random(seed * 31 + 5); out = []
@@ -830,8 +832,14 @@ def ranges_mutants(g, p, seed):
     ptext = Render(g.decl).program(p); at = [i for i in range(len(ptext)) if ptext.startswith("\nPOSTLUDE\n", i)]
     if at:
         i = r.choice(at) + len("\nPOSTLUDE\n"); kind = r.choice(["declaration", "label"])
-        out.append(("postlude.a68", ptext[:i] + ("INT zpost1 = 1;\n" if kind == "declaration" else "zpost1: ") + ptext[i:], "E-MOD-6",
-                    f"a {kind} stands at the head of the postlude of a module"))
+        out.append(("postlude.a68", ptext[:i] + ("INT zpost1 = 1;\n" if kind == "declaration" else "zpost1: ") + ptext[i:],
+                    "E-MOD-6" if kind == "declaration" else "E-SYN-54", f"a {kind} stands at the head of the postlude of a module"))
+        # (X220f, D123) a label or a completer at the end of the prelude of such a module (E-SYN-54: a prelude is
+        #  declarations and units separated by go-on symbols, Foundation 4.10, Lindsey and Boom 4.9.1.e), drawn behind
+        #  the postlude's text
+        i = r.choice(at); kind = r.choice(["label", "completer"])
+        out.append(("prelude.a68", ptext[:i] + (";\nzpre1: SKIP" if kind == "label" else ";\nSKIP EXIT zpre1: SKIP") + ptext[i:], "E-SYN-54",
+                    f"a {kind} stands at the end of the prelude of a module"))
     return out
 
 def write_packets(d):

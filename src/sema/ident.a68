@@ -588,24 +588,29 @@ DEF
             walk (next OF nodes[declarer]);
             pop_range
       END;
-    COMMENT (X220a) a module postlude is a series of units (Lindsey and Boom 4.9.1.f, AB 43 p. 30; Companion M 3.3): a
-      declaration, a label or a completer directly in it is E-MOD-6, and so are units separated by commas.  A label behind a completer is said with the
-      completer.  The inputs of a session and the units of the standard environment are walked as ranges by the loop
-      over the units, not by identify_module_def COMMENT
-    PROC postlude_series = (INT n, INT s) VOID:
+    COMMENT (X220a, X220f) a module prelude is a sequence of declarations and units, a postlude one of units, each separated
+      by go-on symbols and neither a series of the Report (Lindsey and Boom 4.9.1.e, f, AB 43 p. 30; Companion M 3.2,
+      3.3; Foundation 4.10): a label definition or a completer directly in either is E-SYN-54 (D123, D124), a
+      declaration directly in a postlude and units separated by commas in either E-MOD-6.  A clause or a routine text
+      inside either keeps its labels and completers.  A label behind a completer is said with the completer.  The inputs
+      of a session and the units of the standard environment are walked as ranges by the loop over the units, not by
+      identify_module_def: they keep their labels COMMENT
+    PROC module_series = (INT n, INT s, BOOL prelude) VOID:
       IF (s = 0 | FALSE | kind OF nodes[s] = nk_serial) THEN
         STRING called = (sym OF nodes[n] > 0 | symbols[sym OF nodes[n]] | "");
-        STRING rule = "a module postlude is units alone (Lindsey and Boom 4.9.1.f)";
+        STRING part = (prelude | "prelude" | "postlude");
+        STRING rule = (prelude | "a module prelude is declarations and units separated by go-on symbols, no series (Foundation 4.10; Lindsey and Boom 4.9.1.e)"
+                               | "a module postlude is units separated by go-on symbols, no series (Foundation 4.10; Lindsey and Boom 4.9.1.f)");
         INT e := first OF nodes[s]; BOOL behind_exit := FALSE;
         WHILE e /= 0 DO
           INT k = kind OF nodes[e];
           IF k = nk_completer THEN
-            error (e, "E-MOD-6", "EXIT in the postlude of module " + called + ": " + rule
-                                 + "; the completer, the label behind it and the units around them go into a clause of their own")
+            error (e, "E-SYN-54", "EXIT in the " + part + " of module " + called + ": " + rule
+                                  + "; enclose the units around the completer and the label behind it in a closed clause (BEGIN ... END), as Foundation 4.10 says")
           ELIF k = nk_label AND NOT behind_exit THEN
-            error (e, "E-MOD-6", "a label in the postlude of module " + called + ": " + rule
-                                 + "; the label and the units around it go into a clause of their own")
-          ELIF k = nk_declaration_group THEN
+            error (e, "E-SYN-54", "a label in the " + part + " of module " + called + ": " + rule
+                                  + "; enclose the label and the units behind it in a closed clause (BEGIN ... END), as Foundation 4.10 says")
+          ELIF k = nk_declaration_group AND NOT prelude THEN
             error (e, "E-MOD-6", "a declaration in the postlude of module " + called + ": " + rule
                                  + "; what it declares goes into a clause of its own, or into the prelude")
           FI;
@@ -614,15 +619,15 @@ DEF
         OD;
         # (the repair round) a series goes on by go-on tokens (RR 3.2.1.b, 9.4.1.f): units separated by commas are a collateral clause, which is enclosed #
         IF has_bit (aux OF nodes[s], serial_commas) AND NOT has_bit (aux OF nodes[s], serial_semicolons) THEN   # (both: E-SYN-34) #
-          error (s, "E-MOD-6", "units separated by commas in the postlude of module " + called + ": a module postlude is a series (Lindsey and Boom 4.9.1.f), "
-                               + "whose units are separated by semicolons; a collateral clause is enclosed, as in (a, b)")
+          error (s, "E-MOD-6", "units separated by commas in the " + part + " of module " + called + ": a module " + part + " goes on by go-on symbols "
+                               + "(Lindsey and Boom " + (prelude | "4.9.1.e" | "4.9.1.f") + "; Foundation 4.10); a collateral clause is enclosed, as in (a, b)")
         FI
       FI;
     PROC identify_module_def = (INT n) VOID:
       # a range with what the revelation reveals; in it the prelude, whose publicized declarations the module reveals, and the postlude #
       BEGIN INT access = first OF nodes[n]; INT prelude = next OF nodes[access]; INT postlude = next OF nodes[prelude];
             IF mod_of_node[n] = 0 THEN announce (n) FI;   # (the module of a packet; one declared in a range was announced by that range) #
-            postlude_series (n, postlude);   # (X220a: E-MOD-6) #
+            module_series (n, prelude, TRUE); module_series (n, postlude, FALSE);   # (X220a, X220f: E-SYN-54, E-MOD-6) #
             complete_head (mod_of_node[n]);
             push_range; import (access, TRUE);
             push_range; collect (prelude);

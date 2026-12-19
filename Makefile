@@ -496,7 +496,7 @@ check-fp: runtime $(S0)/pa68run
 # the extension libraries (doc/libraries.md) and the modules found by their names (X22, spec/modules.md 6): the library
 # tests name no library file; tests/mod has modules beside a program, in a directory of -I and of PA68_LIB, a Markdown
 # module, a missing one and a cycle; the three engines against shared goldens
-MOD_TESTS := tests/mod/fail_before_module.a68 tests/mod/fail_prelude_jump.a68 tests/mod/fail_prelude_jump_stack.a68 tests/mod/fail_prelude_jump_postlude.a68 tests/mod/prelude_jump_par.a68 tests/mod/fail_hidden_mode.a68 tests/mod/fail_hidden_operator.a68 tests/mod/fail_hidden_priority.a68 tests/mod/fail_hidden_packet.a68 tests/mod/module_hides_mode.a68 tests/mod/fail_given_standard.a68 tests/mod/fail_standard_given.a68 tests/mod/fail_program_standard.a68 tests/mod/prog.a68 tests/mod/away.a68 tests/mod/missing.a68 tests/mod/cycle.a68 tests/mod/purity.a68 tests/mod/bodytext.a68 tests/mod/boundmode.a68 tests/mod/accessclause.a68 tests/mod/accessskip.a68 \
+MOD_TESTS := tests/mod/fail_before_module.a68 tests/mod/prelude_jump_par.a68 tests/mod/fail_hidden_mode.a68 tests/mod/fail_hidden_operator.a68 tests/mod/fail_hidden_priority.a68 tests/mod/fail_hidden_packet.a68 tests/mod/module_hides_mode.a68 tests/mod/fail_given_standard.a68 tests/mod/fail_standard_given.a68 tests/mod/fail_program_standard.a68 tests/mod/prog.a68 tests/mod/away.a68 tests/mod/missing.a68 tests/mod/cycle.a68 tests/mod/purity.a68 tests/mod/bodytext.a68 tests/mod/boundmode.a68 tests/mod/accessclause.a68 tests/mod/accessskip.a68 \
              tests/mod/visible.a68 tests/mod/hidden.a68 tests/mod/hidden_mode.a68 tests/mod/hidden_priority.a68 tests/mod/unaccessed.a68 tests/mod/revealed_twice.a68 tests/mod/public_access.a68 tests/mod/declared_twice.a68 tests/mod/hidden_standard.a68 tests/mod/hidden_standard_priority.a68 \
              tests/mod/body_values.a68 tests/mod/fail_body_variable.a68 tests/mod/fail_body_constant.a68 tests/mod/fail_body_routine.a68 tests/mod/fail_body_nested.a68 \
              tests/mod/invoked.a68 tests/mod/fin_ends.a68 tests/mod/stop_ends.a68 tests/mod/stop_revokes.a68 tests/mod/jump_out.a68 tests/mod/fail_invoked.a68 \
@@ -519,9 +519,9 @@ MOD_TESTS += tests/mod/homes_module.a68
 # (X186, the review of X186c) a mode of a packet's module on the stack, which its own text may apply early, applied
 # behind the module's prelude
 MOD_TESTS += tests/mod/before_bound_packet.a68
-# (X202) a jump in a module's prelude over a declaration that the clause accessing the module applies, directly or
-# through the module's routines, operators and modes, a module it publicizes or a module invoked behind it (D80)
-MOD_TESTS += tests/mod/fail_skipped_static.a68 tests/mod/fail_skipped_stack.a68 tests/mod/fail_skipped_variable.a68 tests/mod/fail_skipped_routine.a68 tests/mod/fail_skipped_operator.a68 tests/mod/fail_skipped_module.a68 tests/mod/fail_skipped_mode.a68 tests/mod/fail_skipped_mode_static.a68 tests/mod/fail_skipped_bound.a68 tests/mod/fail_skipped_import.a68 tests/mod/fail_skipped_text.a68 tests/mod/fail_skipped_body.a68 tests/mod/fail_skipped_holder.a68 tests/mod/fail_skipped_leave.a68 tests/mod/skipped_none.a68 tests/mod/skipped_untaken.a68 tests/mod/skipped_kinds.a68 tests/mod/fail_skipped_void.a68 tests/mod/fail_skipped_united.a68 tests/mod/fail_skipped_c_hole.a68 tests/mod/fail_skipped_c_head.a68
+# (X202, X220f) a jump of a clause of a module's prelude that passes over no declaration: nothing is said (a label of the
+# prelude's own series is refused since D123: E-MOD-6, below)
+MOD_TESTS += tests/mod/skipped_none.a68
 # (X201) DPAR FOR loops at the outermost level of modules on the stack (tests/mod/stackbodies.a68, invoked in a loop, and
 # a module declared in a range): a bound in a body that applies the loop's control (it was exported: E-IR-7)
 MOD_TESTS += tests/mod/stack_dpar_for.a68
@@ -549,6 +549,10 @@ MOD_TESTS += tests/mod/fail_hidden_inside.a68 tests/mod/access_parallel_reveals.
 # (X220d) what the enquiry of an ELIF, OUSE or |: part declares is seen by the tokens in the parts behind it
 MOD_TESTS += tests/mod/enquiry_elif_module.a68 tests/mod/enquiry_elif_else_module.a68 tests/mod/enquiry_ouse_module.a68 tests/mod/enquiry_brief_module.a68 tests/mod/enquiry_module_alone.a68 tests/mod/enquiry_module_mode.a68 tests/mod/enquiry_module_values.a68 tests/mod/enquiry_module_hidden.a68 tests/mod/fail_enquiry_hider.a68
 # (X220e) pragmats in the places the scans of the tokens read (tests/mod/pragmatic.a68 is a module they give and find)
+# (X220f; D123, D124) a label or a completer directly in a module's prelude or postlude (E-SYN-54, Foundation 4.10), and
+# those of the clauses and routine texts inside them, which are taken (tests/mod/jumper.a68 is a module the first finds),
+# and a unit of the standard environment, which keeps its labels and says E-SYN-35 (tests/mod/jit_label_order.a68)
+MOD_TESTS += tests/mod/fail_module_labels.a68 tests/mod/module_clause_labels.a68 tests/mod/fail_standard_label_order.a68
 MOD_TESTS += tests/mod/access_pragmat_clause.a68 tests/mod/access_pragmat_call.a68 tests/mod/access_pragmat_comma.a68 tests/mod/access_pragmat_head.a68 tests/mod/access_pragmat_def.a68 tests/mod/access_pragmat_par.a68 tests/mod/access_pragmat_chain.a68 tests/mod/access_pragmat_name.a68 tests/mod/access_pragmat_given.a68 tests/mod/access_pragmat_found.a68 tests/mod/access_pragmat_found_call.a68 tests/mod/access_pragmat_regress.a68 tests/mod/access_comments.a68 tests/mod/pragmats_everywhere.a68 tests/mod/fail_pub_pragmat_packet.a68
 # the tables of the characters (rt/lib/chartables.a68, the module CHARTABLES) are generated from the Unicode Character
 # Database of the version UCD_VERSION in the prerequisite cache (contrib/download_prerequisites --only ucd);

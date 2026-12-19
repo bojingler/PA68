@@ -610,8 +610,9 @@ that calls its own module closes no cycle, 3.4 (3)), a mode indication, an opera
 access clause names a module of that bold word (`E-MOD-19`), a publicized identifier added to one of two modules of
 one revelation (`E-MOD-3`), and an identifier that the enclosed clause of an access clause does not see (`E-ID-2`,
 of four kinds: not publicized, publicized by a module a head calls without `PUB`, of a module inside an accessed one,
-of a module not accessed; the review of M2d-1 wrote them as `gen_neg.py`), and a declaration or a label at the
-head of a module's postlude (`E-MOD-6`, X220a).
+of a module not accessed; the review of M2d-1 wrote them as `gen_neg.py`), a declaration at the head of a module's
+postlude (`E-MOD-6`, X220a) or a label there, and a label or a completer at the end of its prelude (`E-SYN-54`,
+Foundation §4.10; X220f).
 
 A candidate that the model cannot finish is left out and the next one drawn: one beyond the model's count of
 steps, and one whose interpretation goes deeper than the interpreter the model runs in (a routine that calls
@@ -658,7 +659,7 @@ names it, and where what the revelation names depends on such a call, it may nam
 X218),
 with the priority of an operator that a formula applies through a revelation not publicized (`E-SYN-30`), and with a
 cycle of two heads of one frame (`E-MOD-8`), and (X220a) with a declaration at the head of a module's postlude
-(`E-MOD-6`).
+(`E-MOD-6`) and (X220f) with a label or a completer at the end of its prelude (`E-SYN-54`).
 
 `make check-modgen` runs 60 programs of each kind, a validation 120 of each. What the tool reaches by itself was
 measured with the 60 programs of the check against the defects planted for the module slices whose places are

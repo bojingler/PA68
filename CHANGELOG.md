@@ -7,6 +7,16 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-18
 
+- **X220f**: a label definition or a completer directly in a module's prelude or postlude is refused with `E-SYN-54`
+  (Foundation §4.10, Amendment 4; Lindsey and Boom 4.9.1.e, f; decisions D123, D124), X220a's postlude labels and
+  completers included, told at the label or the `EXIT` with nothing else of them (no `E-SYN-35`, no `W-before`); units
+  separated by commas in a prelude are `E-MOD-6`, as in a postlude. A clause or a routine
+  text inside a prelude or a postlude keeps its labels and completers (`BEGIN ... l: ... END`), and so do the inputs
+  of a session. What X202 built for jumps of a prelude over its declarations goes with it (a declaration handed on with
+  the mark of its elaboration by a module on the stack; `E-MOD-21` for a packet compiled for itself whose prelude jumps
+  over what an accessor applies), each piece first shown to be reached by no program of the checks. The tests of X138
+  and X202 with such labels became one refusal test, two were rewritten with the tail of the prelude in a clause, and
+  the amendment's legal module is a test of its own; the module generators make the refused text.
 - **X225c**: `FLEX` in a formal declarer is `E-MODE-137`, for `PROC` and `PURE PROC` alike (RR 4.6.1.b, g: `FLEX` is
   virtual or actual only; D124): a parameter, a yield, an identity, a cast, a specification, an operator's plan, a
   union's constituent, and a field of a structure in any of them; it was taken. `REF FLEX [] INT` stays (virtual), and

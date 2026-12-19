@@ -1,0 +1,11 @@
+COMMENT (X220f, D123) a module compiled for itself whose prelude holds a label and a completer: refused (E-SYN-54,
+  Foundation 4.10), as where it is compiled with its program.  (Until D123 the label was taken, and X202 refused such a
+  packet only where a jump of its prelude passed over a declaration that an accessor may apply: E-MOD-21) COMMENT
+MODULE LABELLED =
+DEF
+  PUB INT x = 1;
+  GOTO over;
+  PUB INT y = x + 1;
+over:
+  print ((x, newline)) EXIT done: SKIP
+FED

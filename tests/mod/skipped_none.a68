@@ -1,3 +1,4 @@
-COMMENT skipped_none - (X202) a legal neighbour: the jump of the prelude passes over no declaration, so nothing is
-  tested and nothing is said COMMENT
+COMMENT skipped_none - (X202, X220f) a legal neighbour: the jump of a clause of the prelude passes over no declaration,
+  so nothing is tested and nothing is said.  (The label stood in the prelude's own sequence until D123 refused that:
+  E-SYN-54, tests/mod/fail_module_labels.a68) COMMENT
 ACCESS Noskip (print ((whole (x, 0), newline)))

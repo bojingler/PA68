@@ -51,7 +51,7 @@ packet @7:1
             assign @12:15
               id k @12:13
               int 1 @12:18
-            EXIT @12:25
+            EXIT @12:20
             label out @12:25
             assign @12:32
               id k @12:30

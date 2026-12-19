@@ -2632,9 +2632,20 @@ conversion that gave a wrong value beyond the integers; a correct form without a
 every operation, which in range nothing pays back.
 
 
-### What a jump in a prelude costs (X202)
+### What a jump over a declaration costs (X140, X202, X220f)
 
-**In short.** Only a program with a jump to a label of a module's prelude pays. Every declaration such a jump may pass
+**In short.** A declaration that a jump may pass over has a mark, a truth value in a slot of the frame of the routine
+that elaborates its serial clause, set FALSE where the clause begins and TRUE behind the declaration; an application the
+effects pass marks tests it (a load, a comparison and a branch), and the optimiser moves no code out of a loop, so a
+loop that only reads such a value pays at every turn. A module's prelude defines no label of its own (Foundation §4.10,
+`E-SYN-54`; X220f): the one clause whose declarations a jump of its own may pass over and something outside it applies
+is an input of a session, whose later inputs test the mark as any application does. What X202 built for the module's
+prelude went with X220f (a module on the stack handed such a declaration on as a structure of the mark and the value;
+the table below is X202's, of that form, kept for its figures), and what it left stays: the register homes ask in one
+pass whether a slot's fused accesses meet a register (`fused_fit` in `amdsysv.a68`), and the optimiser takes `select`
+of a `display` as the displayed value and a branch on a constant truth value as a branch or none (`src/ir/opt.a68`).
+
+X202's account, as it stood. Only a program with a jump to a label of a module's prelude paid. Every declaration such a jump may pass
 over has a mark, a truth value in a slot of the module's frame, set where the prelude begins and behind the
 declaration; an application of the declaration outside the module's text tests it; a module on the stack hands the
 declaration to the clause that accesses it as a structure of the mark and the value. A test is a load, a comparison

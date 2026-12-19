@@ -620,10 +620,24 @@ DEF
     COMMENT a module prelude may end with a declaration (Lindsey and Boom 4.9.1.e): the series parsed next is one (prelude next).
       It is then taken as if SKIP followed, so that the passes behind find the unit a series ends with COMMENT
     BOOL prelude_next := FALSE;
+    COMMENT (X220f, the review's F3) the series parsed next is a module's own prelude or postlude, where a label is
+      refused as such (E-SYN-54, Foundation 4.10, told by the identification): E-SYN-35 is not said there (its remedy,
+      a clause of their own for the declarations, would take PUB away; 4.10's is to enclose the label and the units
+      behind it).  Not for the module the interactive engine makes of an input (MODULE Session k: COMPILATION's
+      session_module) nor for a unit of the standard environment, whose labels are taken: a module the user names
+      Session followed by digits keeps the E-SYN-35 of a series beside E-SYN-54 COMMENT
+    BOOL own_part_next := FALSE;
+    PROC labels_kept = (STRING s) BOOL:
+      IF s = "STANDARD" OR s = "GA68" OR s = "JIT" THEN TRUE
+      ELIF UPB s - LWB s + 1 <= 7 THEN FALSE
+      ELIF s[LWB s : LWB s + 6] /= "SESSION" THEN FALSE
+      ELSE BOOL digits := TRUE; FOR i FROM LWB s + 7 TO UPB s DO (s[i] < "0" OR s[i] > "9" | digits := FALSE) OD; digits
+      FI;
     PROC parse_serial = INT: parse_series (FALSE);
     PROC parse_series = (BOOL packet) INT:
       BEGIN INT s = new_node (nk_serial, tok, 0, 0); INT last := 0; INT flags := 0; INT comma_pos := -1;
             BOOL prelude = prelude_next; prelude_next := FALSE;
+            BOOL own_part = own_part_next; own_part_next := FALSE;   # (X220f: a module's own prelude or postlude) #
             BOOL more := NOT is_closer_kind (kind);
             BOOL labelled := FALSE, told := FALSE;   # a label has been met; the declaration after it has been reported #
             INT met := met_nothing; INT met_at := pos; INT errors_before = nerrors; INT met_before := met_nothing;   # (what stood before a separator) #
@@ -638,7 +652,7 @@ DEF
                 INT before = pos;
                 IF starts_declaration = 1 THEN
                   # the declarations of a series come before its first label (RR 3.2.1.b: DECSETY LABSETY) #
-                  IF labelled AND NOT told THEN
+                  IF labelled AND NOT told AND NOT own_part THEN   # (X220f: E-SYN-54 says it there) #
                     error (pos, "E-SYN-35", "a declaration after a label of the same serial clause (RR 3.2.1.b): enclose it and what follows it in a clause of their own");
                     told := TRUE
                   FI;
@@ -651,7 +665,7 @@ DEF
                 INT k = kind;
                 IF k = tk_semicolon THEN met_before := met; met := met_separator; met_at := pos; advance; set_bit (flags, 2)
                 ELIF k = tk_comma THEN met_before := met_nothing; met := met_separator; met_at := pos; comma_pos := pos; advance; set_bit (flags, 1)
-                ELIF k = tk_exit THEN met := met_exit; met_at := pos; advance; add_child (s, last, new_node (nk_completer, tok, 0, 0)); set_bit (flags, 2)
+                ELIF k = tk_exit THEN met := met_exit; met_at := pos; add_child (s, last, new_node (nk_completer, tok, 0, 0)); advance; set_bit (flags, 2)   # (X220f: the node at its EXIT) #
                 ELIF is_closer_kind (k) OR k = tk_do THEN more := FALSE
                 ELSE error (pos, "E-SYN-20", "unexpected " + kind_name[k] + " after a unit"); recover;
                      IF is_separator_kind (kind) THEN advance ELSE more := FALSE FI
@@ -1370,8 +1384,9 @@ DEF
             ELSE add_child (m, ml, omitted)
             FI;
             VOID (expect (tk_def, "DEF"));
-            prelude_next := TRUE; add_child (m, ml, parse_serial);
-            IF kind = tk_postlude THEN advance; add_child (m, ml, parse_serial) ELSE add_child (m, ml, omitted) FI;
+            BOOL own = NOT (sym OF nodes[m] > 0 | labels_kept (symbols[sym OF nodes[m]]) | FALSE);   # (X220f) #
+            prelude_next := TRUE; own_part_next := own; add_child (m, ml, parse_serial);
+            IF kind = tk_postlude THEN advance; own_part_next := own; add_child (m, ml, parse_serial) ELSE add_child (m, ml, omitted) FI;
             VOID (expect (tk_fed, "FED"));
             m
       END;

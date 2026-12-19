@@ -23,8 +23,10 @@ END
 - `MODULE M = DEF prelude POSTLUDE postlude FED` (the postlude may be left out). What the prelude declares is seen
   outside only where it is marked `PUB`, and one `PUB` covers one declaration: `PUB INT a = 1, INT b = 2`
   publicizes `a` alone, `PUB INT a = 1, b = 2` both. `PUB` belongs to what a prelude declares directly (`E-MOD-7`
-  elsewhere). A postlude is a series of units: a declaration or a label it needs goes into a clause of its own
-  (`POSTLUDE (INT k = 3; print (k))`), and units side by side are enclosed (`POSTLUDE (a, b)`); `E-MOD-6` otherwise.
+  elsewhere). A postlude is units separated by semicolons, no series: a declaration it needs goes into a clause of
+  its own (`POSTLUDE (INT k = 3; print (k))`), and units side by side are enclosed (`POSTLUDE (a, b)`); `E-MOD-6`
+  otherwise. Neither a prelude nor a postlude defines a label or holds an `EXIT` of its own (`E-SYN-54`, Foundation
+  §4.10): what jumps goes into a closed clause of its own, whose labels are the Report's (below).
 - `ACCESS A, B clause` invokes `A`, then `B`, and before each the modules its own text accesses that are not invoked
   yet; when the clause has yielded, the modules are revoked in the inverse order and their postludes elaborated. A
   module declared in a range is made where its declaration stands: a clause that comes to a call of it before that
@@ -41,6 +43,45 @@ END
   word is a module, a mode or an operator, one of them. A mode, an operator or a priority declared in a range hides
   a module of that word around it (`E-MOD-19`), and so does one that an access clause around reveals.
 - The standard environment is no module: `ACCESS STANDARD` is `E-MOD-18`; what it declares is seen everywhere.
+
+The tail of a prelude that jumps stands in a clause of its own:
+
+```algol68 program
+BEGIN
+  MODULE Table = DEF
+    PUB INT size = 3;
+    PUB [1 : size] INT squares;
+    BEGIN
+      INT i := 0;
+    next:
+      i +:= 1;
+      squares[i] := i * i;
+      (i < size | GOTO next)
+    END
+  FED;
+  ACCESS Table (print ((whole (squares[size], 0), newline)))
+END
+```
+```output
+9
+```
+
+Without the clause the label stands in the prelude itself:
+
+```algol68 refused E-SYN-54
+BEGIN
+  MODULE Table = DEF
+    PUB INT size = 3;
+    PUB [1 : size] INT squares;
+    INT i := 0;
+  next:
+    i +:= 1;
+    squares[i] := i * i;
+    (i < size | GOTO next)
+  FED;
+  ACCESS Table (print ((whole (squares[size], 0), newline)))
+END
+```
 
 ```algol68 refused E-ID-2
 BEGIN

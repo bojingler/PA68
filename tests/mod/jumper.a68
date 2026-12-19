@@ -1,5 +1,6 @@
-COMMENT a module of tests/mod/fail_prelude_jump.a68 (X138): its prelude jumps to its own label through its routine
-  while the prelude is being elaborated, which is legal; the program calls the routine when the prelude is done COMMENT
+COMMENT a module of tests/mod/fail_module_labels.a68 (X220f): a module found by its name whose prelude holds a label
+  that a routine of the prelude jumps to, the shape of X138's fail_prelude_jump (refused since D123: E-SYN-54,
+  Foundation 4.10) COMMENT
 MODULE JUMPER =
 DEF
   PUB PROC leave = VOID: GOTO back;

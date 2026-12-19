@@ -136,7 +136,7 @@ BEGIN
     declares, and the runtime's helpers ask them by node.  A program of one compilation: one set }
   apply_unit_pragmats (units OF p, nodes OF p, symbols OF p, heads OF p, 1, UPB units OF p, checks);
   [] INT unit_checks = units_checks_of (units OF p, heads OF p, check_bits_of (checks));
-  STRING interface_text = (module_unit | write_interface (p, t, u, id, sc, lend_facts OF e, early_decl OF e, operator_of OF c, mode_of_unit OF c, program, read_or_die (program, 2), output, native, name OF tg, gnu OF options, check_bits_of (checks)) | "");
+  STRING interface_text = (module_unit | write_interface (p, t, u, id, sc, lend_facts OF e, mode_of_unit OF c, program, read_or_die (program, 2), output, native, name OF tg, gnu OF options, check_bits_of (checks)) | "");
   [1 : 0] STRING no_unit_prefixes;   # (a whole program: every routine under the one prefix) #
   BOOL vec_bodies = vec_given AND vec_list /= "none";   # (V7b) the entries of the eligible bodies (doc/vec.md, "The bodies of DPAR FOR loops") #
   HELDTEXT generated = (native | generate_native_pic (tg, p, t, u, runtime_unit, checks, unit_checks, FALSE, whole_prefix, 1, no_unit_prefixes, vec_bodies) | generate_c (p, t, u, runtime_unit, checks, unit_checks));

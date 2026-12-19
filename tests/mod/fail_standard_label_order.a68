@@ -1,0 +1,5 @@
+COMMENT fail_standard_label_order - (X220f, the review's F3) a unit of the standard environment (tests/mod/jit_label_order.a68,
+  given with --standard) keeps its labels, and a declaration behind a label of its series is E-SYN-35, as in any
+  series of the Report; a module's own prelude or postlude says E-SYN-54 for the label instead
+  (tests/mod/fail_module_labels.a68) COMMENT
+print ((jit_value, newline))

@@ -1,0 +1,10 @@
+COMMENT a unit of the standard environment given to tests/mod/fail_standard_label_order.a68 (X220f): its labels are
+  taken (the standard environment's units are no modules of the program), and a declaration behind one of them is
+  E-SYN-35, as in any series COMMENT
+MODULE JIT =
+DEF
+  PUB INT jit_value = 1;
+start:
+  PUB INT jit_late = 2;
+  SKIP
+FED
