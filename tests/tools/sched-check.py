@@ -33,7 +33,13 @@ on a value the host has taken home, ended where its unit is freed or its copies 
 no other advised unit lies on and nothing pins; a stale entry of the collector's goes as a freed unit does, its advice
 ended first: the third review's R1); the host's work; a loss (4.9: the units believed on the device alone,
 each asked where once more, and the live ones end the program; with the sim's answers the belief must be what the loss
-took).
+took).  (X226) A move that meets the lost device (status 3) ends the work it belongs to: the plan, the rules behind a
+computation (the units after the lost one get nothing, a map's result below `return` included: lostmany's "the rules
+return unit U (result) first" was this judge's), the host's work and a division's host part (the units after it stay).
+The working set of a computation is the plan-begin line's, and the plan line and the after line name the one they were
+given: where they differ, the caller's working set changed under the scheduler (a defect outside every rule, told as
+such: before X198 a stop on a worker wrote over an offer's frame on the main thread's stack, and this judge reported
+"settled k=K: the rules unpin unit U first").
 
   (X177f) A division between a device and the host (plan/x177_design.md 5.2) is made again from the model: the facts of
   the adoption (devfacts, hostfacts), the moves the model read (moves tag=T: made again from the beliefs at that line),
@@ -109,8 +115,7 @@ class Checker:
         tag = int(f["tag"])
         if " none" in body: self.moves_tag[tag] = (-1.0, -1.0); return
         dev = int(f["dev"]); d = self.devs[dev]; g = d["granule"]; t = h = 0.0
-        for part in f["w"].split(","):
-            p, n, _ = part.split(":"); p = int(p, 16); n = int(n)
+        for p, n, _ in self.ranges(f.get("w", "")):
             if p == 0 or n == 0: continue
             b, a, g0, g1 = self.granules(dev, p, n)
             if a is None: continue
@@ -250,10 +255,11 @@ class Checker:
     # the moves of each computation are noted by its number, and at a division's end no granule its host part sent home
     # may have gone back to the device by its plan
     def host_part(self, f):
-        self.no_pending("host-part"); self.comp_seen.add(f["k"]); self.comp_w[int(f["k"])] = self.ranges(f["w"])
-        self.host_w = {"k": f["k"], "w": self.ranges(f["w"]), "next": 0, "seen": set(), "part": True}
+        self.no_pending("host-part"); self.comp_seen.add(f["k"]); self.comp_w[int(f["k"])] = self.ranges(f.get("w", ""))
+        self.host_w = {"k": f["k"], "w": self.ranges(f.get("w", "")), "next": 0, "seen": set(), "part": True}
     def next_home_part(self):
         h = self.host_w
+        if h.get("lost"): return None   # (X226) a move met the lost device: the units after it stay
         while h["next"] < len(h["w"]):
             q, nq, wr = h["w"][h["next"]]; h["next"] += 1
             u = self.unit_at(q) if q and nq else None
@@ -398,6 +404,8 @@ class Checker:
     # ---- ranges ----
     @staticmethod
     def ranges(text):
+        if not text: return []   # (the review of X226, F1: a working set of no range, "w=")
+        if text.endswith("+"): raise ValueError("a working set the log could not name whole (it ends in +)")   # (X226: W_TEXT)
         out = []
         for part in text.split(","):
             p, n, wr = part.split(":"); out.append((int(p, 16), int(n), int(wr)))
@@ -413,7 +421,8 @@ class Checker:
         return out
     def no_pending(self, at):
         self.expand()
-        if self.pending: self.fail("%s: the rules expect the moves %s first" % (at, [("%#x:%d:%s" % m[:3]) if m[0] != "unadvise" else ("unadvise %#x:%d" % m[1:3]) for m in self.pending[:3]]))
+        if self.pending: self.fail("%s: the rules expect the moves %s first" % (at, [("%#x:%d:%s" % m[:3]) if not isinstance(m[0], str) else ("unadvise %#x:%d" % m[1:3]) if m[0] == "unadvise"
+                                                                                  else ("%s of unit %d" % (m[0], m[1]["id"])) for m in self.pending[:3]]))
     # ---- a refresh, from the sim's answers alone ----
     def take_answers(self, dev, a, base, g0, g1):
         """the sim's answers for the granules [g0, g1) of the arena at `base`, asked in chunks: None where the sim refused"""
@@ -471,18 +480,22 @@ class Checker:
         gs = self.devs[u["dev"]]["granule"]
         return [("unadvise",) + m[:2] + (why, u["id"]) for m in self.runs(u["dev"], b, g0, g1, lambda g: a["adv"][g] and not a["advn"][g] and not a["pins"][g], "-", why)]
     def send_plan(self, u, g0, g1, w, why):
-        """send_granules: a unit with a read copy among the granules sent ends its advice first; then every granule still
-        believed on the device goes home in runs, but those pinned and those W needs (the runs are made when reached)"""
-        b, a = self.arena_of(u["base"]); dev = u["dev"]
-        out = []
-        if any(a["belief"][g] == 2 and not a["pins"][g] and not (w and self.in_w_granule(dev, b, g, w)) for g in range(g0, g1)): out += self.end_advice(u, why)
-        out.append(("sendmoves", u, g0, g1, w, why))
-        return out
+        """send_granules, made when it is reached (expand; the review of X226, O2: one range after the other, as the scheduler
+        sends them, so that a lost move leaves the ranges behind it with their advice): a unit with a read copy among the
+        granules sent ends its advice first; then every granule still believed on the device goes home in runs, but those
+        pinned and those W needs"""
+        return [("sendplan", u, g0, g1, w, why)]
     def unit_home(self, u, w, why):
         b, a, g0, g1 = self.granules(u["dev"], u["base"], u["bytes"])
         return [] if a is None else self.send_plan(u, g0, g1, w, why)
     def expand(self):
-        while self.pending and self.pending[0][0] == "sendmoves":
+        while self.pending and self.pending[0][0] in ("sendplan", "sendmoves"):
+            if self.pending[0][0] == "sendplan":   # (its advice now, then its runs)
+                _, u, g0, g1, w, why = self.pending.pop(0)
+                b, a = self.arena_of(u["base"]); dev = u["dev"]; out = []
+                if any(a["belief"][g] == 2 and not a["pins"][g] and not (w and self.in_w_granule(dev, b, g, w)) for g in range(g0, g1)): out += self.end_advice(u, why)
+                self.pending[0:0] = out + [("sendmoves", u, g0, g1, w, why)]
+                continue
             _, u, g0, g1, w, why = self.pending.pop(0)
             b, a = self.arena_of(u["base"]); dev = u["dev"]
             def takes(g): return a["belief"][g] and not a["pins"][g] and not (w and self.in_w_granule(dev, b, g, w))
@@ -515,6 +528,10 @@ class Checker:
         elif st == LOST:
             self.pending = []; d["lost_move"] = True   # (the review of X177d, S1: a reason for a computation cut into pieces to stop)
             if p is not None: self.plan = None
+            # (X226) the work the move belongs to ends there: the rules behind a computation give its other units nothing (its
+            # current unit's own lines, return-part and handed, still follow), the host's work and host part bring no unit more
+            if self.after is not None and self.after.get("phase") == "rest": self.after["rest"] = []
+            if self.host_w is not None: self.host_w["lost"] = True
     def unadvise(self, f):
         if not self.pending or self.pending[0][0] != "unadvise": self.fail("an unadvise the rules do not give: %s:%s (%s)" % (f["base"], f["bytes"], f["why"]))
         m = self.pending.pop(0)
@@ -639,10 +656,10 @@ class Checker:
         if f["k"] != "0" and f["k"] not in self.comp_seen: self.fail("body k=%s: no plan of that computation" % f["k"])
     def plan_begin(self, f):
         self.no_pending("plan-begin")
-        dev = int(f["dev"]); w = self.ranges(f["w"])
+        dev = int(f["dev"]); w = self.ranges(f.get("w", ""))
         todo = [u for u in self.w_units(dev, w) if u.get("seen_plan") != f["k"]]   # (a plan made again behind a collection asks no unit twice)
         for u in todo: u["seen_plan"] = f["k"]
-        self.plan = {"k": f["k"], "dev": dev, "w": w, "phase": "refresh", "todo": todo}
+        self.plan = {"k": f["k"], "dev": dev, "w": w, "wtext": f.get("w", ""), "phase": "refresh", "todo": todo}
     def plan_refresh(self, f):
         p = self.plan
         while p["todo"]:
@@ -653,6 +670,9 @@ class Checker:
     def plan_line(self, f):
         p = self.plan
         if p is None or p["k"] != f["k"] or p["phase"] != "refresh": self.fail("plan k=%s without its plan-begin" % f["k"])
+        if f.get("w", "") != p["wtext"]:   # (X226) the scheduler printed both from the caller's working set, which it reads under its lock
+            self.fail("plan k=%s: the working set of its plan line (w=%s) is not its plan-begin's (w=%s): the caller's working set changed "
+                      "while it was planned, a defect outside the scheduler's rules" % (f["k"], f.get("w", ""), p["wtext"]))
         self.plan_refresh(None)
         dev = p["dev"]; d = self.devs[dev]; w = p["w"]; gs = d["granule"]
         wset = need = wfree = 0
@@ -861,7 +881,7 @@ class Checker:
         d = self.devs[p["dev"]]
         if int(f["granules"]) != d["pinned_g"]: self.fail("pinned k=%s: %s granules, the rules %d" % (f["k"], f["granules"], d["pinned_g"]))
         d["flights"][f["k"]] = d["qseq"] + 1
-        self.last_w[f["k"]] = (p["dev"], p["w"])
+        self.last_w[f["k"]] = (p["dev"], p["w"], p["wtext"])
         self.plan = None
     # ---- behind the computation ----
     def piece_seen(self, f, dev, w):
@@ -883,7 +903,7 @@ class Checker:
         raised to the least a computation needs (two granules a range for a map, a leaf of the kernel and its slot for a sum)"""
         cut = f["cut"]
         if cut not in self.cuts: self.fail("after k=%s: the end of computation %s, of which the log has no piece" % (f["k"], cut))
-        c = self.cuts.pop(cut); line = self.ranges(f["w"]); dev = int(f["dev"])
+        c = self.cuts.pop(cut); line = self.ranges(f.get("w", "")); dev = int(f["dev"])
         if dev != c["dev"]: self.fail("after k=%s: the end of computation %s on device %d, its pieces on %d" % (f["k"], cut, dev, c["dev"]))
         whole = [(c["lo"][q], c["hi"][q] - c["lo"][q], c["wr"][q]) if q in c["lo"] else ((0, 0, line[q][2]) if q < len(line) else (0, 0, 0)) for q in range(max(3, len(line)))]
         covers = [(p, n if p else 0, wr) for p, n, wr in line] == whole
@@ -932,7 +952,12 @@ class Checker:
             self.after = {"k": f["k"], "ok": int(f["ok"]), "dev": int(f["dev"]), "w": self.finish_whole(f), "unpins": [], "phase": "rest", "rest": None, "mode": mode}
             return
         if f["k"] not in self.last_w: self.fail("after k=%s: no plan of that computation" % f["k"])
-        dev, w = self.last_w[f["k"]]; ok = int(f["ok"])
+        dev, w, wtext = self.last_w[f["k"]]; ok = int(f["ok"])
+        if "w" not in f:   # (the review of X226, O1) a log of a runtime before X226, whose after lines name no working set
+            self.fail("after k=%s: the line names no working set (a log of a runtime before X226, which wrote none there)" % f["k"])
+        if f.get("w") != wtext:   # (X226) the computation's end is given the working set its plan was given, or the caller broke it
+            self.fail("after k=%s: the working set given at its end (w=%s) is not its plan's (w=%s): the caller's working set changed "
+                      "between the plan and the end, a defect outside the scheduler's rules" % (f["k"], f.get("w"), wtext))
         if mode in ("keep", "edge", "stream"): self.piece_seen(f, dev, w)
         edge = self.piece_rule(f, dev, w, mode) if mode in ("keep", "edge", "stream") and ok else None
         self.pin_w(dev, w, -1)
@@ -1087,9 +1112,10 @@ class Checker:
     # ---- the host's work ----
     def host(self, f):
         self.no_pending("host")
-        self.host_w = {"k": f["k"], "w": self.ranges(f["w"]), "next": 0, "seen": set()}
+        self.host_w = {"k": f["k"], "w": self.ranges(f.get("w", "")), "next": 0, "seen": set()}
     def next_home(self):
         h = self.host_w
+        if h.get("lost"): return None   # (X226) a move met the lost device: the units after it stay
         while h["next"] < len(h["w"]):
             q = h["w"][h["next"]][0]; h["next"] += 1
             u = self.unit_at(q) if q else None
@@ -1178,6 +1204,7 @@ def check_lines(lines):
             continue
         if not line.startswith("pa68 sched: "): continue
         c.line_no += 1; n += 1; body = line[len("pa68 sched: "):].rstrip("\n"); ev = body.split(" ", 1)[0]; f = fields(body)
+        if "w" not in f and re.search(r"(?:^| )w=(?: |$)", body): f["w"] = ""   # (the review of X226, F1: an empty working set is named too)
         try:
             c.expand()   # (the moves of a unit sent home are made when the withdrawals before them have been read)
             if c.beyond_due is not None and ev != "beyond-check": c.fail("a plan beyond the room without its beyond-check")
@@ -1192,7 +1219,7 @@ def check_lines(lines):
             elif ev == "freed": c.freed(f)
             elif ev == "unadvise": c.unadvise(f)
             elif ev == "release": c.release(f)
-            elif ev == "plan-begin": c.comp_seen.add(f["k"]); c.comp_w[int(f["k"])] = c.ranges(f["w"]); c.plan_begin(f)
+            elif ev == "plan-begin": c.comp_seen.add(f["k"]); c.comp_w[int(f["k"])] = c.ranges(f.get("w", "")); c.plan_begin(f)
             elif ev == "refresh":
                 if c.lost is not None: c.lost_refresh(f)
                 elif c.plan is not None and c.plan["phase"] == "refresh": c.plan_refresh(f)

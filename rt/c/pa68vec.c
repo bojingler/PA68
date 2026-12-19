@@ -73,6 +73,8 @@ static int ndevices;
 static _Atomic(pa_vec_device *) published;      /* the devices, once the attach thread has done */
 static pthread_t attach_thread; static int attach_started;
 static int verbose, wait_attach, sites_off; static int64_t tune_min_shared = -1; static double probe_limit = 20.0;
+static long place_wait_us;   /* (X226) PA68_VEC_TUNE=place_wait=MICROSECONDS: a test aid, the wait in pa_x_vec_d between the choice of
+                                the placing device and the allocation in its domain (the window a loss on another thread comes in) */
 static int64_t tune_piece;   /* (X177d) PA68_VEC_TUNE=piece=BYTES: a piece's working set (0: an eighth of the budget, at least what one needs) */
 static int split_mode; static double split_share = 0.5;   /* (X177f) PA68_VEC_TUNE=split=model|never|SHARE: 0 the model, 1 never, 2 the share SHARE (0 < SHARE < 1) wherever a computation may be divided */
 static _Atomic long cut_offers, cut_pieces, cut_beside;   /* (X177d) computations cut into pieces, their pieces, those launched beside the one before */
@@ -567,18 +569,23 @@ void *pa_x_vec_d(const void *desc, size_t count_, size_t elem_size, const pa_vec
      CHANNEL or a FORMAT, which the collector takes for plain values, MODES.vec_plain does not) is never placed (F8) */
   int placeable = !site_known (site) || site->elem_bytes != 0;   /* (the review of X177a, F9) a table of a format this runtime does not
                                                                      know is no data: its block is placed as one without a table */
-  if (placing >= 0 && placeable) {
-    pa_vec_device *d = &devices[placing];
+  /* (X226) the placing device read once: a loss on another thread sets it aside meanwhile (set_aside), and a second read
+     took shared_domain[-1], a domain of no device, for its domain: the block lay outside the device's arenas while the
+     scheduler was told it lay on the device (its unit had no granule, and sched-check could not read the unit's line) */
+  int pl = __atomic_load_n(&placing, __ATOMIC_RELAXED);
+  if (pl >= 0 && placeable) {
+    pa_vec_device *d = &devices[pl];
+    if (place_wait_us) { struct timespec t = { place_wait_us / 1000000, (place_wait_us % 1000000) * 1000 }; nanosleep(&t, NULL); }   /* (a test aid) */
     int64_t least = tune_min_shared >= 0 ? tune_min_shared : d->min_shared;
     if (plan_driver ? (int64_t)n >= least : pa_sched_place(site, n)) {   /* (X177c) the scheduler decides (PA68_VEC_SITES=off: from its history) */
-      void *p = pa68_gc_alloc_in(shared_domain[placing], n, (uintptr_t)desc, count_);
+      void *p = pa68_gc_alloc_in(shared_domain[pl], n, (uintptr_t)desc, count_);
       if (p) { count(site, 1, n); if (!plan_driver) pa_sched_block(p, n, site, d, 1); return p; }   /* (F10: the driver alone runs nothing of the scheduler) */
       count(site, 2, n);   /* refused by the shared domain: domain 1 takes it */
     }
   }
   count(site, 0, n);
   void *h = pa68_gc_alloc_in(1, n, (uintptr_t)desc, count_);
-  if (placing >= 0 && placeable && h && !plan_driver) pa_sched_block(h, n, site, NULL, 1);   /* (a unit on the host where the site learns) */
+  if (pl >= 0 && placeable && h && !plan_driver) pa_sched_block(h, n, site, NULL, 1);   /* (a unit on the host where the site learns) */
   return h;
 }
 /* the same through C (a program that does not collect: domain 1, as words) */
@@ -2146,6 +2153,7 @@ static void tune(const char *t) {
       else if (!strcmp(b, "split=never")) split_mode = 1;
       else if (!strncmp(b, "split=", 6) && atof(b + 6) > 0 && atof(b + 6) < 1) { split_mode = 2; split_share = atof(b + 6); }
       else if (!strncmp(b, "margin=", 7) && atof(b + 7) > 0) margin = atof(b + 7);
+      else if (!strncmp(b, "place_wait=", 11) && atol(b + 11) > 0 && atol(b + 11) <= 1000000) place_wait_us = atol(b + 11);   /* (X226: a test aid) */
       else if (!strncmp(b, "launch_limit=", 13) && atof(b + 13) > 0) launch_limit = atof(b + 13);
       else note("PA68_VEC_TUNE: %s is no item of this release; it is ignored", b, NULL);
     }

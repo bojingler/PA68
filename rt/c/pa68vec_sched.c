@@ -51,16 +51,22 @@
    home whole at its first return, a guess made once); a value read by the host and by
    the device gets read-mostly advice, which ends when its unit is freed or its copies are dropped.  Where the model
    sends the work to the host, the operands' granules that lie on a device come home first (a prefetch, not the host's
-   faults).  A lost device (D89) whose backend cannot say what it held: the units with a granule believed on it alone
-   (asked of `where` once more where the backend can tell) and still in use.  The belief holds a read copy (2) only where
+   faults).  A move that meets the lost device ends the work it belongs to: the plan (the host does the work), the rules
+   behind a computation (the units after it get nothing: a result below `return` stays where it lies), the host's work and
+   a division's host part (the units after it stay); the layer meets the loss behind it (X226).  A lost device (D89)
+   whose backend cannot say what it held: the units with a granule believed on it alone (asked of `where` once more where
+   the backend can tell) and still in use.  The belief holds a read copy (2) only where
    the read-mostly advice is in force on the granule (N2): what a loss takes is never believed to be the host's.
 
    PA68_VEC_VERBOSE=2 writes every event and decision with its inputs, a line each, to the standard error or to
    PA68_VEC_LOG; tests/tools/sched-check.py replays them by the rules above, with the sim's own lines (its answers to
    `where`, the advice it took, what a loss took), and fails where the log decides otherwise.  Under that log level a plan
    that finds no room after every candidate also asks `where` of the device's every granule (beyond-check: it changes
-   nothing), so that the checker can hold the belief against the truth (invariant 3).  PA68_VEC_SITES=scramble reads every field of a
-   record through a fixed garbling (a test aid: the table is a hint). */
+   nothing), so that the checker can hold the belief against the truth (invariant 3).  The line behind a computation (after)
+   names the working set it was given, as the plan's lines do, and the checker holds the three to each other: a working set
+   that changes under the scheduler is a defect of its caller, outside every rule (X226: a stop on a worker, before X198
+   made it E-CAP-3, ran the program's end on the main thread's stack and wrote over an offer's working set there).
+   PA68_VEC_SITES=scramble reads every field of a record through a fixed garbling (a test aid: the table is a hint). */
 #define _GNU_SOURCE
 #include <fcntl.h>
 #include <math.h>
@@ -81,6 +87,10 @@ extern int32_t pa68_gc_in_use(const void *p);
 #define WHERE_CHUNK 256          /* granules asked of `where` at a time */
 #define RETURN_FIRST 16          /* a unit of at most this many granules goes home whole at its first return where nothing is known */
 #define PROBE_CAP 8              /* (the review of X177d, C1) the return rule's probe interval doubles up to this many returns */
+#define W_TEXT 3072              /* (X226) the text of the largest working set: PA_VECBODY_FIELDS captures and the result, 65
+                                    ranges of at most 42 characters (it held 11 ranges in 300 before) */
+#define LINE_TEXT 4080           /* (X226) a line of the log, its head and newline beside: a plan line with the largest working
+                                    set fits, and a line is one write within a pipe's atomic size (4096) */
 typedef struct sunit sunit;
 typedef struct { int a; size_t g; } sdead;
 typedef struct { long k; uint64_t seq; } sflight;
@@ -209,12 +219,15 @@ static unsigned char *map_buf; static size_t map_cap;           /* the answers o
 static long long n_steps, n_tree, n_lists, n_gran, n_dead; static long n_units_max;   /* (F8, F10, F11) the work, counted: the cost checks bound it */
 static long n_listed, n_listed_max;                                            /* (N1) the units in the lists of candidates */
 
+static __attribute__((noinline)) void say_line(const char *fmt, va_list ap) {   /* (X226: the line's buffer in the logging path alone) */
+  char b[LINE_TEXT + 16]; memcpy(b, "pa68 sched: ", 12);
+  int k = vsnprintf(b + 12, LINE_TEXT, fmt, ap);
+  k = 12 + (k < 0 ? 0 : k > LINE_TEXT - 1 ? LINE_TEXT - 1 : k); b[k++] = '\n';
+  log_write(b, (size_t)k);
+}
 static void say(const char *fmt, ...) {
   if (!logging) return;
-  char b[1216]; memcpy(b, "pa68 sched: ", 12);
-  va_list ap; va_start(ap, fmt); int k = vsnprintf(b + 12, 1200, fmt, ap); va_end(ap);
-  k = 12 + (k < 0 ? 0 : k > 1199 ? 1199 : k); b[k++] = '\n';
-  log_write(b, (size_t)k);
+  va_list ap; va_start(ap, fmt); say_line(fmt, ap); va_end(ap);
 }
 /* (X177f) the layer's lines (a division's model and its run) go to the same log, in order with the scheduler's */
 void pa_sched_note(const char *fmt, ...) {
@@ -766,13 +779,17 @@ static double moves_of(const pa_vec_device *d, const pa_sched_range *w, int nw, 
     if (off) t += devs[dev].move_lat + (double)off / devs[dev].move_in_bw;
     if (on) h += devs[dev].move_lat + (double)on / devs[dev].move_out_bw;
   }
-  if (tag) { char ws[400]; w_text(ws, sizeof ws, w, nw); say("moves tag=%ld dev=%d w=%s t=%.17g home=%.17g", tag, dev, ws, t, h); }
+  if (tag && logging) { char ws[W_TEXT]; w_text(ws, sizeof ws, w, nw); say("moves tag=%ld dev=%d w=%s t=%.17g home=%.17g", tag, dev, ws, t, h); }
   unlock_mu();
   *home = h; return t;
 }
+/* the working set as the log names it, every range "p:n:w" (X226: a body that reads twelve rows or more had a working set
+   the judge could not make again, its first 11 ranges named); one that W_TEXT does not hold whole ends in "+", which
+   sched-check refuses as a log that cannot name it */
 static void w_text(char *ws, size_t cap, const pa_sched_range *w, int nw) {
-  size_t o = 0; ws[0] = 0;
-  for (int j = 0; j < nw && o < cap - 60; j++) o += (size_t)snprintf(ws + o, cap - o, "%s%#lx:%zu:%d", j ? "," : "", (unsigned long)(uintptr_t)w[j].p, w[j].p ? w[j].n : 0, w[j].writes);
+  size_t o = 0; int j = 0; ws[0] = 0;
+  for (; j < nw && o + 48 < cap; j++) o += (size_t)snprintf(ws + o, cap - o, "%s%#lx:%zu:%d", j ? "," : "", (unsigned long)(uintptr_t)w[j].p, w[j].p ? w[j].n : 0, w[j].writes);
+  if (j < nw) snprintf(ws + o, cap - o, "+");
 }
 /* the pins of W's granules (by +1 or -1), each granule's count; the device's pinned granules follow */
 static void pin_w(int dev, const pa_sched_range *w, int nw, int by) {
@@ -812,7 +829,7 @@ int pa_sched_plan(const pa_vec_device *d, const pa_sched_range *w, int nw, int c
   if (dev < 0) { unlock_mu(); return PA_SCHED_GO; }   /* (a device without a shared domain: its copies are the layer's) */
   long k = *comp ? *comp : next_comp++; *comp = k;
   sdev *s = &devs[dev]; int64_t gb = (int64_t)gran_of(dev);
-  { char ws[300]; w_text(ws, sizeof ws, w, nw); say("plan-begin k=%ld dev=%d w=%s", k, dev, ws); }
+  if (logging) { char ws[W_TEXT]; w_text(ws, sizeof ws, w, nw); say("plan-begin k=%ld dev=%d w=%s", k, dev, ws); }
   /* the beliefs of W's units (only theirs: the candidates are asked when they come up) */
   for (int j = 0; j < nw; j++) {
     sunit *u = w[j].p ? unit_at((uintptr_t)w[j].p) : NULL;
@@ -829,7 +846,7 @@ int pa_sched_plan(const pa_vec_device *d, const pa_sched_range *w, int nw, int c
     }
   }
   int64_t room = s->budget / gb - s->on_g;
-  { char ws[300]; w_text(ws, sizeof ws, w, nw);
+  if (logging) { char ws[W_TEXT]; w_text(ws, sizeof ws, w, nw);
     say("plan k=%ld dev=%d w=%s wset=%lld need=%lld room=%lld pinned=%lld budget=%lld collected=%d allocated_since=%lld", k, dev, ws, (long long)(wset * gb),
         (long long)(need * gb), (long long)(room * gb), (long long)(s->pinned_g * gb), (long long)s->budget, collected, (long long)since[1]); }
   /* beyond the budget beside the granules other computations pin (each once; W's own pinned granules count once) */
@@ -1014,9 +1031,11 @@ int pa_sched_done_mode(const pa_vec_device *d, const pa_sched_range *w, int nw, 
   int dev = sched_dev_of(d), moved = 0, lost = 0;
   if (dev < 0) { unlock_mu(); return 0; }
   sdev *s = &devs[dev]; uint64_t now = ++clock_uses;
-  if (mode == 3) { comp = next_comp++; char ws[300]; w_text(ws, sizeof ws, w, nw); say("after k=%ld ok=%d mode=finish cut=%ld dev=%d w=%s", comp, ok, cut, dev, ws); goto rules; }
-  if (mode == 4) say("after k=%ld ok=%d mode=%s cut=%ld piece=%lld keep=%lld", comp, ok, mode_name[mode], cut, (long long)piece, (long long)keep);
-  else if (mode) say("after k=%ld ok=%d mode=%s cut=%ld piece=%lld", comp, ok, mode_name[mode], cut, (long long)piece); else say("after k=%ld ok=%d", comp, ok);
+  char ws[W_TEXT]; ws[0] = 0; if (logging) w_text(ws, sizeof ws, w, nw);   /* (X226) the working set given at the end, which the judge holds to its plan's */
+  if (mode == 3) { comp = next_comp++; say("after k=%ld ok=%d mode=finish cut=%ld dev=%d w=%s", comp, ok, cut, dev, ws); goto rules; }
+  if (mode == 4) say("after k=%ld ok=%d mode=%s cut=%ld piece=%lld keep=%lld w=%s", comp, ok, mode_name[mode], cut, (long long)piece, (long long)keep, ws);
+  else if (mode) say("after k=%ld ok=%d mode=%s cut=%ld piece=%lld w=%s", comp, ok, mode_name[mode], cut, (long long)piece, ws);
+  else say("after k=%ld ok=%d w=%s", comp, ok, ws);
   pin_w(dev, w, nw, -1);
   for (int j = 0; j < nw; j++) {
     sunit *u = w[j].p ? unit_at((uintptr_t)w[j].p) : NULL;
@@ -1087,7 +1106,7 @@ end:
 int pa_sched_home(const pa_sched_range *w, int nw, long *comp) {
   lock_mu();
   long k = *comp ? *comp : next_comp++; *comp = k; int moved = 0, lost = 0;
-  { char ws[300]; w_text(ws, sizeof ws, w, nw); say("host k=%ld w=%s", k, ws); }
+  if (logging) { char ws[W_TEXT]; w_text(ws, sizeof ws, w, nw); say("host k=%ld w=%s", k, ws); }
   for (int j = 0; j < nw && !lost; j++) {
     sunit *u = w[j].p ? unit_at((uintptr_t)w[j].p) : NULL;
     if (!u || u->dev < 0 || u->seen_home == k) continue;
@@ -1102,7 +1121,7 @@ int pa_sched_home(const pa_sched_range *w, int nw, long *comp) {
 int pa_sched_home_part(const pa_sched_range *w, int nw, long *comp) {
   lock_mu();
   long k = *comp ? *comp : next_comp++; *comp = k; int moved = 0, lost = 0;
-  { char ws[300]; w_text(ws, sizeof ws, w, nw); say("host-part k=%ld w=%s", k, ws); }
+  if (logging) { char ws[W_TEXT]; w_text(ws, sizeof ws, w, nw); say("host-part k=%ld w=%s", k, ws); }
   for (int j = 0; j < nw && !lost; j++) {
     sunit *u = w[j].p && w[j].n ? unit_at((uintptr_t)w[j].p) : NULL;
     sarena *r; size_t g0, g1;

@@ -1,0 +1,8 @@
+COMMENT body_none - (the review of X226, F1) the body of a DPAR FOR that reads no row: its working set is its result
+  alone, and beyond the budget (vec-check gives it 1M) the host does the work, whose working set, the body's rows, has no
+  range: the scheduler writes "host k=K w=", which sched-check takes as a host's work of nothing (it could not read it) COMMENT
+BEGIN
+  INT n = 400000;
+  [] REAL r = DPAR FOR i TO n DO i * 2.0 OD;
+  print ((fixed (r[n] - r[1], 0, 1), newline))
+END

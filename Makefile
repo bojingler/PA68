@@ -1499,6 +1499,23 @@ check-vec: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68ir $(RT)/fake/opencl/libO
 # (the review of X177d, O1, O2) the scheduler's lines of a loss: two losses at once, one block each; none for a device it does not plan
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c tests/native/sched_lost_test.c $(RT)/pa68vec_sched.o $(RT)/pa68vecrec.o -lpthread -lm -o $(RT)/sched_lost_test
 > $(RT)/sched_lost_test $(RT)/sched_lost_test.log
+# (X226) a move that meets the lost device ends the work it belongs to (the rules behind a computation, its result not returned;
+# the host's work; a division's host part), which the judge must take; a working set that changes under the scheduler (in its
+# plan, or between the plan and the end: before X198 a stop on a worker wrote over an offer's on the main thread's stack) the
+# judge must name as the caller's defect, not as a rule broken; a sum's value handed over behind its lost move, a piece's line
+# behind it named, a body's working set of eighteen ranges named whole, a working set of no range (the review's F1) and a stream
+# that a lost move ends before a read copy's range (O2) the judge takes, one the line cannot hold it refuses.
+# The scheduler alone, a backend of the test's
+> $(CC) $(PA68_RT_CFLAGS) -I rt/c tests/native/sched_lostmove_test.c $(RT)/pa68vec_sched.o $(RT)/pa68vecrec.o -lpthread -lm -o $(RT)/sched_lostmove_test
+> for k in rules sum host part piece wide empty advice w plan overwide; do $(RT)/sched_lostmove_test $(RT)/sched_lostmove_$$k.log $$k || exit 1; \
+>   python3 tests/tools/sched-check.py $(RT)/sched_lostmove_$$k.log > $(RT)/sched_lostmove_$$k.out; st=$$?; \
+>   case $$k in w) want="given at its end";; plan) want="of its plan line";; overwide) want="could not name whole";; *) want="";; esac; \
+>   if [ -z "$$want" ]; then [ $$st = 0 ]; else [ $$st = 1 ] && grep -q "$$want" $(RT)/sched_lostmove_$$k.out; fi \
+>   || { echo "SCHED LOSTMOVE $$k: the judge says: $$(cat $(RT)/sched_lostmove_$$k.out)"; exit 1; }; done
+# (the review of X226, O1) a log whose after lines name no working set (a runtime's before X226) is told so
+> sed 's/^\(pa68 sched: after k=[0-9]* ok=[0-9]*\) w=.*$$/\1/' $(RT)/sched_lostmove_rules.log > $(RT)/sched_lostmove_old.log; \
+>   python3 tests/tools/sched-check.py $(RT)/sched_lostmove_old.log | grep -q 'names no working set' \
+>   || { echo "SCHED LOSTMOVE old: the judge says: $$(python3 tests/tools/sched-check.py $(RT)/sched_lostmove_old.log)"; exit 1; }
 # (X196) the scheduler's log is whole: an end of the run (the runtime's exit, the layer's end by a lost device's values, the
 # collector's abort, the scheduler's) while a line is held half written waits for it and writes the log's last line behind it
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c tests/native/vec_log_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/vec_log_test

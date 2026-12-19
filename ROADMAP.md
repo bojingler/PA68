@@ -73,8 +73,6 @@ decision D105).
 - [Beta 2] The scheduler's models (`doc/vec.md`): each offer decided alone; the kept part beyond the budget holds a
   map's result's leading granules (operands first, to be weighed); co-execution of pieces, of devices with memory of
   their own, of a map over a trim.
-- [Beta 1] `sched-check` disagrees with the scheduler's rules about once in a thousand runs of losses (`settled
-  k=...: the rules unpin unit ... first`), before X196 as well: not narrowed (a nightly that meets it is not clean).
 - [later] `LONG REAL` and `LONG COMPL` on a device (`spec/vec.md` 10), bodies through the C path; HIP, Level Zero and
   Metal after 1.0.0; ports to Windows and macOS are earmarks, not scheduled.
 
@@ -106,7 +104,7 @@ what it still needs (the items are under their areas below):
   routine bounds in bodies) may be accepted after Beta 1: lifting a refusal keeps the promise.
 - The diagnostic codes frozen (`doc/diagnostics.md`), with the conformance statement: not started.
 - Fourteen clean nights in a row of the nightly matrix (D82: it runs behind each day's landings): the count starts with
-  the first nightly behind X216; `sched-check`'s rare disagreement (under `VEC`) is narrowed first.
+  the first nightly behind X216.
 
 ## Open items, by area
 

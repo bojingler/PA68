@@ -71,6 +71,9 @@ def configs_listed():
         Config("bodies on the device", "body", BODIES_OK, tune="always", want={"native": [BODY_DONE, r"launches' faults 0;"]}, never={"c": [BODIES]},
                log_want={"native": [r"^pa68 sched: body k=[1-9]"]}, self_test="a body's"),
         Config("bodies on the device, one worker", "body", BODIES_OK, tune="always", env={"PA68_WORKERS": "1"}, want={"native": [BODY_DONE]}, never={"c": [BODIES]}),
+        # (the review of X226, F1) a body that reads no row, beyond the budget: the host does the work, whose working set has no range
+        Config("a body that reads no row, beyond the budget", "body", ["body_none"], tune="always", env={"PA68_VEC_MEMORY": "1M"}, paths=("native",),
+               want={"native": [r"bodies 1: 1 beyond the budget;"]}, log_want={"native": [r"^pa68 sched: host k=\d+ w=$"]}),
         # (V7c) by their OpenCL C text compiled as C (the sim's openclc form): in shared memory, checked (strict: every element
         # access held to the launch's places, a signed overflow trapping), and with memory of its own (the layer packs and copies)
         Config("bodies by their text", "body_oclc", BODIES_OK + ["body_over_min", "body_short_wrap", "body_round32", "body_rows2d", "body_rows3d", "body_rows_empty"], tune="always", want={"native": [BODY_DONE, r"launches' faults 0;"]}, never={"c": [BODIES]},
@@ -542,7 +545,8 @@ SWEEPS = [("lost_big", "sched_big", 3, {"PA68_VEC_SITES": "off"}, "always", Fals
           ("advkeep", "sched_big", 14, {"PA68_GC": "stress", "PA68_VEC_MEMORY": "3456K"}, "always", True),   # (N2)
           ("pieces_lost", "sched_big", 16, {"PA68_VEC_MEMORY": "1M"}, "always", True),   # (X177d: losses while pieces are in flight)
           ("pieces_lost", "pieces_m0", 8, {"PA68_VEC_MEMORY": "1M"}, "always", True),    # (the review of X177d, O1: memory of its own)
-          ("pieces_beside", "sched_big", 10, {"PA68_VEC_MEMORY": "1M", "PA68_WORKERS": "4"}, "always", True)]   # (O2: two tasks meet the loss)
+          ("pieces_beside", "sched_big", 10, {"PA68_VEC_MEMORY": "1M", "PA68_WORKERS": "4"}, "always", True),   # (O2: two tasks meet the loss)
+          ("place_loss", "sched_big", 10, {"PA68_WORKERS": "4"}, "always,place_wait=200", False)]   # (X226: a row made as the loss sets the device aside)
 
 # what the sim's verification finds of each record's formats (pa68devices --measure): the facts the layer leans on
 VERIFIED = {"exact": ("native", "yes", "correct"), "binary32": ("none", "yes", "correct"), "lie64": ("none", "yes", "correct"),

@@ -210,7 +210,14 @@ nothing else; the report (`PA68_VEC_VERBOSE=1`) counts that work, the walk of th
   cannot tell (-1; the sim with `sim.lost_exact = no`), the scheduler's belief, each unit asked where it lies once more
   where the backend can tell (everything queued before the loss has run): a live unit with a granule only on the device
   ends the program (status 71).  The driver alone (`plan=driver`) has no belief and counts everything there as lost.  A
-  move home that meets the lost device, and a wait behind moves home that reports the loss, are met by the same rule.  A loss at a launch meets the operands the plan
+  move home that meets the lost device, and a wait behind moves home that reports the loss, are met by the same rule.
+  Such a move ends the work it belongs to: the plan (the host does the computation), the rules behind a computation
+  (the units after it get nothing: a result below `return` is not returned), the host's work and a division's host
+  part (the units after it stay where they lie); no move to or from the device can succeed any more, and the layer
+  meets the loss behind it (X226).  A vector generator's block made while another thread meets the loss goes where the
+  layer chose before it (X226: the layer read its placing device again, after the loss had set it aside, and took the
+  domain of no device for it; `PA68_VEC_TUNE=place_wait=MICROSECONDS`, a test aid, widens that window, and
+  `tests/vec/plans/place_loss.a68` meets it in vec-check's sweep of losses).  A loss at a launch meets the operands the plan
   has moved there, which the computation holds; a loss met by a move finds there only what earlier computations left
   (the return rule may have sent it home: `tests/vec/offer/lost.a68` under `lost_move.rec`).
 - **Pieces and the kept part** (X177d): a computation whose working set, counted in granules as the plan counts it, is
@@ -314,7 +321,20 @@ withdrawal the scheduler reports that the sim's own line does not show, judges w
 pieces stays by the kept part's rule and that no piece is larger than the piece, asks at the end of the log that every
 computation cut into pieces had its finish, whose rules run over the whole its pieces cover (the line of one that ended
 well names that whole, one that stopped has a reason in the log), and that its pieces had one
-size, the tune's or the default (the review of X177d, S1, S1b), reads a loss's lines as one block (the scheduler writes
+size, the tune's or the default (the review of X177d, S1, S1b), ends the work a move that meets the lost device belongs
+to as the scheduler does (X226: it had gone on expecting the rules of the units behind, two runs in a thousand of eight
+futures meeting a loss at 128 workers), holds the working set that the plan line and the line behind a computation
+(`after ... w=...`) name to the plan's first line (a working set that changes under the scheduler is its caller's
+defect, which it names as such: before X198 a stop on a worker ran the program's end on the main thread's stack and
+wrote over an offer's working set there, and the judge said `settled k=K: the rules unpin unit U first`), takes the
+working set of every line whole (the log names every range of the largest there is, a body's 65; one beyond would end
+in `+`, which it refuses: until X226 the log named eleven, and a body that reads twelve rows or more was a
+disagreement), takes a working set of no range as one (the host's work for a body that reads no row and lies beyond the
+budget, `host k=K w=`: it could not read the line, the review of X226), says of an after line that names no working
+set that it is a log of a runtime before X226, sends a unit's ranges home one after the other as the scheduler does
+(a lost move leaves the advice of the ranges behind it as it was; `tests/native/sched_lostmove_test.c` makes each case
+without a program), reads a loss's lines as one
+block (the scheduler writes
 them so, a backend's own answer as `lost-answer`, and nothing for a device it does not plan: O2, O1) and a log cut by the
 end of a program at a loss that ended it, asks for the end's line as the last line of every log, and accepts computations
 left unfinished behind it where offers were in flight at the end (futures nobody awaits) or the end was no exit (X196),
@@ -1152,7 +1172,7 @@ program's end, which waits for that lock, as it did before X196.
 | `--vec=LIST` | `pa68c` records it (the wrappers hand it on); `pa68i` takes it for the session; `pa68run` ignores it |
 | `--vec-memory=AMOUNT` | likewise for the budgets |
 | `PA68_VEC=LIST`, `PA68_VEC_MEMORY=AMOUNT` | override the recorded defaults (`none` too) |
-| `PA68_VEC_TUNE=ITEM=VALUE,...` | `attach=wait` or `async`, `min_shared=BYTES`, `probe_limit=SECONDS`, `offload=model`, `always` or `never`, `margin=X`, `launch_limit=SECONDS`, `return=BYTES` (1M: results below it come home behind the work), `plan=model` or `driver` (no plan: the baseline), `piece=BYTES`, `split=model`, `never` or `SHARE` (co-execution); another item is said in the report and ignored |
+| `PA68_VEC_TUNE=ITEM=VALUE,...` | `attach=wait` or `async`, `min_shared=BYTES`, `probe_limit=SECONDS`, `offload=model`, `always` or `never`, `margin=X`, `launch_limit=SECONDS`, `return=BYTES` (1M: results below it come home behind the work), `plan=model` or `driver` (no plan: the baseline), `piece=BYTES`, `split=model`, `never` or `SHARE` (co-execution), `place_wait=MICROSECONDS` (a test aid: the layer waits between its choice of the device a vector generator's block goes to and the allocation, X226); another item is said in the report and ignored |
 | `PA68_VEC_VERBOSE=1` | the report |
 | `PA68_VEC_SITES=off` | blocks are not counted by site |
 | `PA68_VEC_CACHE=off` | no facts' file is read or written |

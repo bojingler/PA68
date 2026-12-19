@@ -1,0 +1,18 @@
+COMMENT place_loss - (X226) eight futures make a VEC row at every turn, map it and sum the map, forty turns each; vec-check's
+  sweep loses the device at their k-th launch (sim.lost_at) and at their k-th move (sim.lost_at_move) with the layer
+  waiting 200 us between its choice of the placing device and the allocation (PA68_VEC_TUNE=place_wait=200, a test aid):
+  a future that makes its row while another meets the loss finds the device set aside.  The layer reads the device once
+  (it read it again for the domain, took shared_domain[-1] and told the scheduler of a block on the device that lay
+  outside its arenas); every log is held to the scheduler's rules (tests/tools/sched-check.py) COMMENT
+ACCESS ROWS, PARALLEL
+BEGIN
+  INT n = 20000;
+  PURE PROC part = (INT j) REAL:
+    (REAL s := 0.0;
+     TO 40 DO REF [] REAL a = VEC [1 : n] REAL; FOR i TO n DO a[i] := i + j OD; [] REAL r = a * 1.5; s +:= sum_real (r) OD;
+     s);
+  FUT REAL f1 = ASYNC (part (1)), f2 = ASYNC (part (2)), f3 = ASYNC (part (3)), f4 = ASYNC (part (4)),
+           f5 = ASYNC (part (5)), f6 = ASYNC (part (6)), f7 = ASYNC (part (7)), f8 = ASYNC (part (8));
+  REAL t1 = AWAIT f1, t2 = AWAIT f2, t3 = AWAIT f3, t4 = AWAIT f4, t5 = AWAIT f5, t6 = AWAIT f6, t7 = AWAIT f7, t8 = AWAIT f8;
+  print ((fixed (t1 + t2 + t3 + t4 + t5 + t6 + t7 + t8, 0, 1), newline))
+END
