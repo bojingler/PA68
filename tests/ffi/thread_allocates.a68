@@ -1,0 +1,8 @@
+COMMENT A thread of a C library's own that allocates from the program's collector by naming its entry (X229): a program
+  compiled natively or through C does not export the collector's entries to the libraries it loads, so the library finds
+  none and says -1 (tests/ffi/thread_allocates_jit.a68 is the interactive engine, which exports them) COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC (INT) INT thread_allocates = NEST C "ffitest_thread_allocates";
+  print ((whole (thread_allocates (100), 0), newline))
+END

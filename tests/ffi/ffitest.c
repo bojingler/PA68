@@ -1065,3 +1065,17 @@ int64_t ffitest_late_stdin(void) {
 int64_t ffitest_late_seen(void) { atomic_store(&ffitest_late_said, 1); return 1; }
 /* F3: the same, from inside the call the routine is given to: the thread has taken the entry when the call returns */
 int64_t ffitest_way_in_call(void *f) { ffitest_way_start(f); return ffitest_way_read(); }
+/* (X229) a thread of the library's own that allocates from the program's collector by naming its entry (found where the
+   process exports it, as the interactive engine does; -1 where it does not): the thread allocates n blocks and ends */
+#include <dlfcn.h>
+typedef void *(*ffitest_alloc_fn)(size_t, uintptr_t, size_t);
+static int64_t ffitest_alloc_n;
+static void *ffitest_alloc_body(void *p) { ffitest_alloc_fn f = (ffitest_alloc_fn)p; for (int64_t k = 0; k < ffitest_alloc_n; k++) (void)f(48, 1, 0); return NULL; }
+int64_t ffitest_thread_allocates(int64_t n) {
+  ffitest_alloc_fn f = (ffitest_alloc_fn)dlsym((void *)0, "pa68_gc_alloc");   /* (RTLD_DEFAULT, which needs _GNU_SOURCE before the first header) */
+  if (!f) return -1;
+  ffitest_alloc_n = n; pthread_t t;
+  if (pthread_create(&t, NULL, ffitest_alloc_body, (void *)f) != 0) return -2;
+  pthread_join(t, NULL);
+  return n;
+}

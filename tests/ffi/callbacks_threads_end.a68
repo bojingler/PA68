@@ -1,0 +1,19 @@
+COMMENT Routines that threads of a C library call back while they live, beside workers of the program that allocate (X229):
+  such a thread runs no PA/68 code (its callbacks run on the program's main thread: spec/foreign_interface.md 4.5, D120),
+  so it takes no cache of the collector and leaves none behind when it ends.  Four times eight threads of the library are
+  made and end while the routine they call makes a row each call; the workers make rows in a parallel loop; the main
+  thread makes rows so that collections come.  tests/tools/gc-check.py --thread-caches counts the caches natively COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC (PROC (INT) INT, INT, INT) INT on_threads = NEST BLOCKING C "ffitest_on_threads";
+  INT calls := 0;
+  PROC row_of = (INT k) INT: BEGIN calls +:= 1; REF [] INT r = HEAP [1 : 100] INT; r[1] := k; r[100] := k MOD 7; r[100] END;
+  INT s1 := 0;
+  FOR pass TO 4 DO s1 +:= on_threads (row_of, 8, 100) OD;
+  [] INT got = DPAR FOR i TO 20000 DO REF [] INT r = HEAP [1 : 32] INT; r[1] := i; r[32] := 1; r[1] + r[32] OD;
+  INT s2 := 0;
+  FOR i TO UPB got DO s2 +:= got[i] OD;
+  INT s3 := 0;
+  FOR i TO 20000 DO REF [] INT r = HEAP [1 : 128] INT; r[1] := i; r[128] := i MOD 3; s3 +:= r[128] OD;
+  print ((whole (s1, 0), " ", whole (calls, 0), " ", whole (s2, 0), " ", whole (s3, 0), newline))
+END

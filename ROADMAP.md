@@ -87,8 +87,9 @@ what it still needs (the items are under their areas below):
   `spec/modules.md` section 10, the routine bounds in bodies, stopping a future nothing reaches) the rows name
   `W-abandoned-failure`, RES stropping, variadic C functions, and diagnostics as JSON, `-Werror`, recording and
   replay. Two rows are stale: imported interfaces (built since 0.3.0) and the devices of `VEC` (since 0.5.0).
-- The foreign interface and modules with visibility through `ACCESS` alone and interface files: the collector's caches
-  of threads that end are what is not there (callbacks are built: X215, D119, D120).
+- The foreign interface and modules with visibility through `ACCESS` alone and interface files: there (callbacks:
+  X215, D119, D120; the collector's caches of threads that end: X229); the chapter of the foreign interface is still
+  to become a revision candidate (below).
 - The third generator `VEC` with its layer and vector instructions: release 0.6.0 (V7d to V10, above).
 - No soundness defect of the deterministic extensions known, confirmed by an independent review of the front end's
   rules: the reviews are done (2026-12-11 and 2026-12-12; X204, X209 and X211 repaired their findings). What the
@@ -217,9 +218,10 @@ construct costs in `doc/`.
   row of 200 MB exhaust it); a row too large for the data stack or the system is refused without a position.
 - [Beta 2] Rows with elements that end at `max int`: the prelude forms `UPB s + 1` (such a text cannot be written,
   read or associated), `KERNELS`'s `first_where` and `last_where` form `hi + 1` and `lo - 1`.
-- [Beta 1] A thread's cache stays registered with the collector after the thread ends, and every sweep writes into it
-  (`caches` in `rt/sys/src/gc.rs`): no thread that allocates may end before the program does (none does today: X215
-  runs a callback's code on the main thread or a worker, never on a helper or a thread the runtime does not know).
+- [later] Foreign code that names the runtime's internal entries (`pa68_gc_alloc`; exported by `pa68i` and the JIT
+  host) allocates undetected on two paths: from a thread of its own where no worker has started (X229 refuses such a
+  thread only where workers exist: a test there cost every allocation 0.2 to 0.7 ns; the review saw the JIT's heap
+  corrupted so), and on the main thread while a call marked `BLOCKING` has parked it, beside a collection (a fault).
 - [later] A compactor for the heap (the owner's earmark; it would take a long copy of its own). The costs measured in
   `doc/native.md` (the pool's walks at many workers, the heap's memory, the collector's domains, a start),
   `doc/libraries.md` (the vector kernels, a routine not known at the call) and `doc/cabi.md` (the text routines).

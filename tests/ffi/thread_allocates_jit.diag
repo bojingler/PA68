@@ -1,0 +1,1 @@
+pa68: error F-implementation: a thread the runtime does not know allocated from the collector (foreign code that calls the collector on a thread of its own): it takes part in no collection, and one could run beside it

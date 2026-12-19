@@ -1,0 +1,12 @@
+COMMENT A thread of a C library's own that allocates from the program's collector by naming its entry (X229), on the
+  interactive engine, which exports the entries to the libraries it loads: the thread takes part in no collection (a
+  future has started the workers, which run beside it), so the collector refuses it, F-implementation, status 70.
+  Where no worker has started it is not asked (it takes no cache there).  On the engines that compile the program the
+  library finds no entry (tests/ffi/thread_allocates.a68) COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC (INT) INT thread_allocates = NEST C "ffitest_thread_allocates";
+  FUT INT f = ASYNC (21 * 2);
+  INT r = AWAIT f;
+  print ((whole (thread_allocates (100) + r, 0), newline))
+END

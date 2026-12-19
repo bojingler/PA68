@@ -403,6 +403,7 @@ static _Atomic int64_t collections = 0;     /* (X158) the collections that have 
 extern int32_t pa68_gc_due(void);  /* a collection is due by the allowance (rt/sys/src/gc.rs) */
 static pa_task main_task;                                  /* the user task's record: the root of every dynamic chain */
 extern void pa68_gc_multi(void);                           /* the allocator locks from now on (rt/sys/src/gc.rs) */
+extern void pa68_gc_thread_known(void);                    /* (X229) this thread takes part in the collections: it may allocate */
 void pa_x_fiber_mark(void);
 
 static void lock(void) { pthread_mutex_lock(&mu); pool_locks++; }
@@ -1710,6 +1711,7 @@ static pa_task *search(void) {   /* an idle worker looks for a task for search_n
 }
 static void *worker_main(void *arg) {
   pa_worker = (int)(intptr_t)arg; alt_stack(); note_own_stack(0);   /* (X203) */
+  pa68_gc_thread_known();   /* (X229) a worker stops wherever the world is stopped: it may allocate */
   size_t ds = (size_t)1 << 30;   /* the worker's data stack: lazily mapped zero pages, like the main thread's (pa_init) */
   pa_ds_base = (char *)pa68_sys_alloc_zeroed(ds); pa_ds_top = pa_ds_base; pa_ds_limit = pa_ds_base + ds;
   pa_env_counter = 0; pa_gc_frame_top = NULL; set_path("main");

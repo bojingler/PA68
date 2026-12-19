@@ -68,6 +68,7 @@
 #include <unistd.h>
 extern void *pa68_gc_alloc(size_t size, uintptr_t layout, size_t count);
 extern void pa68_gc_init(void), pa68_gc_begin(void), pa68_gc_end(void), pa68_gc_multi(void);
+extern void pa68_gc_thread_known(void);   /* (X229) a thread that allocates says that it takes part in the collections */
 extern void pa68_gc_mark_words(const void *p, size_t n);
 extern int32_t pa68_gc_in_use(const void *p), pa68_gc_due(void);
 extern size_t pa68_gc_capacity(const void *p);
@@ -499,6 +500,7 @@ static pthread_barrier_t at_work, at_rest;
 static model tms[THREADS * 3];
 static void *worker(void *arg) {
   model *m = (model *)arg;
+  pa68_gc_thread_known();   /* (X229) it stops at the barrier while the main thread collects */
   static const size_t targets[] = { 12 * MIB, 300 * KIB, 6 * MIB, 0 };
   for (int r = 0; r < ROUNDS; r++) {
     pthread_barrier_wait(&at_work);

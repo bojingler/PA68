@@ -326,6 +326,10 @@ check-native: $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68main.o $(RT)/pa68ho
 # own (a process has 30 library domains) the parts for what the review of X172a found, plain and with what is freed filled
 > $(CC) $(PA68_CFLAGS) tests/native/domain_test.c $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/domain_test && $(RT)/domain_test && PA68_GC=poison $(RT)/domain_test && PA68_GC=stress $(RT)/domain_test stress
 > $(RT)/domain_test review && PA68_GC=poison $(RT)/domain_test review
+# (X229) the caches of threads that end: refused threads, threads that end between collections, while another collects, inside
+# a sweep and beside the allocator's lock, and 32 that end and start beside 300 collections; plain, with what is freed filled,
+# and in stress mode
+> $(CC) $(PA68_CFLAGS) tests/native/threadend_test.c $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/threadend_test && $(RT)/threadend_test && PA68_GC=poison $(RT)/threadend_test && PA68_GC=stress,poison $(RT)/threadend_test
 # (X151) the reader of the system layer against the layer alone: lines, characters, pipes, files made anew, one descriptor read and written, fopen's modes
 > $(CC) $(PA68_CFLAGS) tests/native/reader_test.c $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/reader_test && $(RT)/reader_test
 > $(CC) $(PA68_CFLAGS) -I rt/c tests/native/rows_test.c $(RT)/libpa68rt.a $(RT)/libpa68sys.a -lm -lpthread -ldl -o $(RT)/rows_test && $(RT)/rows_test
@@ -420,6 +424,18 @@ check-ffi: runtime $(S0)/pa68run $(S0)/pa68i $(RT)/libpa68ffitest.so
 > for e in pa68run pa68i; do python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own $(X215_R2_REF) --jobs 1 --timeout 600 || exit 1; done
 > for w in 4 128; do PA68_WORKERS=$$w python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own $(X215_R2_ALL) $(X215_R2_COMPILED) --jobs 2 --timeout 600 || exit 1; done
 > PA68_WORKERS=1 python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "$(FFI_FLAGS)" --max-collections 0 tests/ffi/callbacks_task_wait.a68
+# (X229) threads of a C library that call allocating routines back and end, beside workers that allocate: such a thread runs
+# no PA/68 code, so it takes no cache of the collector and leaves none behind; on the compiled engines at one worker, four and
+# 128, under the stress mode with what is freed poisoned, and natively the collector's count of caches
+> for e in pa68crun pa68nrun pa68jrun; do for w in 1 4 128; do \
+>   PA68_WORKERS=$$w python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own tests/ffi/callbacks_threads_end.a68 --jobs 1 --timeout 600 || exit 1; done; done
+> PA68_GC=stress,poison PA68_WORKERS=4 python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own tests/ffi/callbacks_threads_end.a68 --jobs 1 --timeout 600
+> for w in 4 128; do PA68_WORKERS=$$w python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "$(FFI_FLAGS)" --thread-caches $$w tests/ffi/callbacks_threads_end.a68 || exit 1; done
+# (X229) and a thread of the library's own that allocates from the program's collector by naming its entry: a program compiled
+# natively, through C or run by the reference engine exports no entry of the collector to its libraries (-1); the interactive
+# engine does, and the collector refuses the thread there (status 70)
+> for e in pa68run pa68crun pa68nrun; do python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own tests/ffi/thread_allocates.a68 --jobs 1 --timeout 600 || exit 1; done
+> PA68_WORKERS=4 python3 tests/tools/run-check.py --engine $(S0)/pa68jrun --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own tests/ffi/thread_allocates_jit.a68 --jobs 1 --timeout 600
 > for e in pa68crun pa68nrun; do for w in 2 4 128; do \
 >   PA68_WORKERS=$$w python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own $(X215_R1_WORKERS) --jobs 2 --timeout 600 || exit 1; done; done
 > PA68_WORKERS=4 python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS) --opt" --own $(X215_R1_WORKERS) --jobs 2 --timeout 600

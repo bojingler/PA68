@@ -697,7 +697,10 @@ hold the other constituents, the roadmap's line on reads in `PAR`): a program wh
 another thread waits for ever there. In a session the interpreting engine's failure at a `DOWN` inside a callback is
 told where the compiled session tells the input's own failure: the two transcripts differ in that line alone
 (`tests/ffi/sessions/callbacks_left_inside.in`). A callback costs a comparison of qsort 6.4 ns natively and 5.2 ns through C
-beyond the routine's own work (`tests/tools/cbcost-check.py`).
+beyond the routine's own work (`tests/tools/cbcost-check.py`). (X229) A thread of a C library takes nothing of the
+program's collector, so its end leaves nothing behind; foreign code that calls the collector's own entries on a thread
+of its own is refused where workers exist (`F-implementation`, status 70): such a thread takes part in no collection
+(`doc/native.md`, "The threads of the collector").
 
 **Not implemented yet** (the order of work is in the ROADMAP): variadic C functions have no mapping at all (a hole's mode
 fixes the number of parameters).

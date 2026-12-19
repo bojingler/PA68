@@ -52,6 +52,26 @@
 //! domain maps anything beyond its first arena (its reserve: the next poll collects before the library is asked for
 //! more), and when the layer asks (`pa68_gc_want`).  The contract holds in every domain (tests/native/domain_test.c).
 
+//!
+//! The threads (X229).  A thread allocates from the collector only where the runtime knows that it takes part in the
+//! collections (it stops wherever the world is stopped, or it is the thread that collects): the thread that makes the
+//! collector (the program's main thread: `pa_init`, which also starts the workers) and every thread that says so
+//! (`pa68_gc_thread_known`: the pool's workers).  Any other thread is refused where it first takes a cache, where it
+//! asks for a large block or for a block of another domain, with F-implementation (status 70): a collection would run
+//! beside it.  On the path of one thread (no worker started) nothing is asked: a thread the runtime does not know is not
+//! detected there (it takes no cache, so its end leaves nothing, and a test at every allocation costs: doc/native.md,
+//! "The threads of the collector").  (A C
+//! library's own thread can come here only by naming the collector's entries in foreign code: a callback it calls runs
+//! on the program's main thread, spec/foreign_interface.md 4.5, D120.)  Where a thread becomes known it sets the value
+//! of a key of the threads' library, whose destructor the C library runs in the first round where the thread ends
+//! (behind its routine, at `pthread_exit`, at a cancellation; never for the main thread at `exit`).  It marks the thread
+//! ended; where the thread registered a cache at a refill it takes the lock, waits behind a collection that runs
+//! (`pa68_gc_begin` to `pa68_gc_end`, which say so under the lock), takes the cache off the registry and gives back what
+//! it holds, the blocks of its lists to the class's free list and the rest of a range to its span, as a sweep does it,
+//! and what was charged for them off the account.  So no collection reads or writes the cache of a thread that has
+//! ended, and a thread that allocates after that (in a later destructor of its thread-local storage) is refused as
+//! well.  The child of a fork has the forking thread alone: its registry keeps that thread's cache only.
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
 use std::ptr;
@@ -217,9 +237,13 @@ enum Mode { Normal, Off, Stress }
 /// is this thread's until a collection (X97: nothing is written into those blocks before they are handed out, and
 /// two threads do not touch pages of one span for the first time).  The range is charged to the heap's account
 /// a refill's worth at a time, by the thread itself: `paid` is how far.  (Of the heap only: the other domains
-/// allocate under the lock, X172a.)
-struct Cache { free: [usize; 22], next: [usize; 22], paid: [usize; 22], end: [usize; 22], registered: bool }
-thread_local! { static CACHE: UnsafeCell<Cache> = const { UnsafeCell::new(Cache { free: [0; 22], next: [0; 22], paid: [0; 22], end: [0; 22], registered: false }) }; }   // (X172a: const, so that no lazy state is asked at every allocation; the cost hunt's #7)
+/// allocate under the lock, X172a.)  (X229) `state` says whether the thread may allocate: THREAD_KNOWN where the runtime
+/// knows that it takes part in the collections, THREAD_ENDED once its cache has been given back where it ended.
+struct Cache { free: [usize; 22], next: [usize; 22], paid: [usize; 22], end: [usize; 22], registered: bool, state: u8 }
+const THREAD_UNKNOWN: u8 = 0;
+const THREAD_KNOWN: u8 = 1;
+const THREAD_ENDED: u8 = 2;
+thread_local! { static CACHE: UnsafeCell<Cache> = const { UnsafeCell::new(Cache { free: [0; 22], next: [0; 22], paid: [0; 22], end: [0; 22], registered: false, state: THREAD_UNKNOWN }) }; }   // (X172a: const, so that no lazy state is asked at every allocation; the cost hunt's #7)
 
 /// (X172a) An arena of a library domain: given back whole once nothing has lain on it through IDLE_CYCLES
 /// collections; one the library refused to take back is not asked again until something has lain on it.  `filled`:
@@ -298,7 +322,7 @@ impl Domain {
 }
 
 struct Gc {
-    caches: Vec<*mut Cache>,        // every thread's cache, emptied by the sweep (the world is stopped then)
+    caches: Vec<*mut Cache>,        // every thread's cache, emptied by the sweep (the world is stopped then); (X229) taken off where its thread ends
     map: Vec<*mut *mut Span>,       // L1: 2^L1_BITS entries, each a table of 2^L2_BITS span pointers or null
     spans: Vec<Box<Span>>,
     heap: Domain,                   // domain 0
@@ -319,6 +343,9 @@ struct Gc {
     started: Option<std::time::Instant>,
     gc_time: std::time::Duration,
     sites: Option<std::collections::HashMap<usize, (usize, usize)>>,   // PA68_GC=sites: (bytes, blocks) per layout
+    // (X229) the caches of threads that ended (under the lock): given back, of them behind a collection that ran, blocks
+    // of lists and of ranges given back, bytes taken off the account
+    ended: usize, ended_waiting: usize, listed_back: usize, ranged_back: usize, bytes_back: usize,
 }
 
 /// (X172a) A value on a line of its own: 128 bytes (the processors fetch lines in pairs), so that nothing that another thread
@@ -342,6 +369,101 @@ static NDOMS: Line<AtomicUsize> = Line(AtomicUsize::new(1));     // (X172a) the 
 // collector that may share a line with the account the threads add to at their refills (the base's layout had `sites`
 // on the line of the total: a parallel loop of small rows was a seventh slower for it at 16 and 128 workers)
 static SITES_ON: Line<AtomicBool> = Line(AtomicBool::new(false));
+// (X229) A collection runs, from `pa68_gc_begin` to `pa68_gc_end` (written under the lock, read under it): a thread that
+// ends waits behind it on ENDS (`cache_ends`), which the end of the collection wakes.  The key of the threads' library
+// whose destructor gives a thread's cache back: made with the collector (`gc_make`), its value set where a thread
+// becomes known (`thread_known`).
+static COLLECTING: AtomicBool = AtomicBool::new(false);
+static ENDS: std::sync::Condvar = std::sync::Condvar::new();
+static mut CACHE_KEY: u32 = 0;
+// (the review of X229, F3) The allocator's lock, held across a fork by the thread that forks (`fork_prepare`).
+static mut FORK_GUARD: Option<std::sync::MutexGuard<'static, ()>> = None;
+extern "C" {
+    fn pthread_key_create(key: *mut u32, destructor: Option<unsafe extern "C" fn(*mut c_void)>) -> i32;
+    fn pthread_setspecific(key: u32, value: *const c_void) -> i32;
+    fn pthread_atfork(prepare: Option<extern "C" fn()>, parent: Option<extern "C" fn()>, child: Option<extern "C" fn()>) -> i32;
+}
+
+/// (X229) Whether the calling thread may allocate: the runtime knows that it takes part in the collections, and its
+/// cache has not been given back where it ended.  A byte of its thread-local.
+#[inline(always)]
+fn takes_part() -> bool { CACHE.with(|cell| unsafe { (*cell.get()).state == THREAD_KNOWN }) }
+/// (X229) The calling thread takes part in the collections (a thread whose cache was given back stays refused).  The
+/// key's value is set here, where the thread becomes known, not at its first refill (the review of X229, F2): the C
+/// library runs the destructors in rounds (four at most), and a thread whose first refill came in the last round would
+/// have registered a cache that no destructor sees.  So the destructor runs in the first round, whatever the thread does
+/// before or after, and marks it ended.  (The collector exists: `gc_make` made the key.)
+fn thread_known() {
+    CACHE.with(|cell| unsafe {
+        let c = &mut *cell.get();
+        if c.state == THREAD_UNKNOWN {
+            c.state = THREAD_KNOWN;
+            if pthread_setspecific(CACHE_KEY, c as *mut Cache as *const c_void) != 0 { no_key(); }
+        }
+    })
+}
+/// (X229) A thread that does not take part in the collections asks for a block: the program ends (no lock is taken and
+/// nothing waits: `pa68_sys_exit_now`).
+#[cold]
+#[inline(never)]
+fn not_taking_part() -> ! {
+    let ended = CACHE.with(|cell| unsafe { (*cell.get()).state == THREAD_ENDED });
+    let text: &[u8] = if ended {
+        b"pa68: error F-implementation: a thread allocated from the collector after its end (in a destructor of its thread-local storage, behind the one that gave its cache back): it takes part in no collection\n"
+    } else {
+        b"pa68: error F-implementation: a thread the runtime does not know allocated from the collector (foreign code that calls the collector on a thread of its own): it takes part in no collection, and one could run beside it\n"
+    };
+    crate::pa68_sys_exit_now(70, text.as_ptr(), text.len())
+}
+#[cold]
+#[inline(never)]
+fn no_key() -> ! {
+    let text: &[u8] = b"pa68: error F-resource-exhaustion: the system gives the collector no key for the end of a thread\n";
+    crate::pa68_sys_exit_now(71, text.as_ptr(), text.len())
+}
+/// (X229) The destructor of the key: the thread whose cache is `p` ends.  Under the lock, behind a collection that runs,
+/// the cache is given back (`give_cache`).  The C library calls it behind the thread's routine, at `pthread_exit` and
+/// at a cancellation, never for the main thread at `exit`.
+unsafe extern "C" fn cache_ends(p: *mut c_void) {
+    let cache = &mut *(p as *mut Cache);
+    // (the review of X229, F2) a thread that took no cache gives nothing back: it is marked ended, without the lock and
+    // without a wait behind a collection (nothing reads its cache: only this thread writes `registered`)
+    if !cache.registered { cache.state = THREAD_ENDED; return; }
+    let g = &mut *GC.0;   // (it exists: it made the key)
+    let mut l = LOCK.lock().unwrap();
+    let mut waited = false;
+    while COLLECTING.load(Ordering::Relaxed) { waited = true; l = ENDS.wait(l).unwrap(); }
+    g.give_cache(cache, waited);
+    drop(l);
+}
+/// (the review of X229, F3) A fork.  Before it, the thread that forks takes the allocator's lock behind a collection that
+/// runs, so that the child's tables are as no thread was changing them; behind it, the parent lets the lock go, and the
+/// child, which has the forking thread alone, drops from its registry every cache but that thread's (their storage is
+/// not touched: in the child it is a copy, or nothing) and lets the lock go.  (A thread that forks while it holds the
+/// lock itself, inside a library's entry, would wait for ever: the library's entries must not call the collector, and
+/// a fork from there is no less.)
+extern "C" fn fork_prepare() {
+    let mut l = LOCK.lock().unwrap();
+    while COLLECTING.load(Ordering::Relaxed) { l = ENDS.wait(l).unwrap(); }
+    unsafe { FORK_GUARD = Some(l); }
+}
+extern "C" fn fork_parent() { unsafe { FORK_GUARD = None; } }
+extern "C" fn fork_child() {
+    unsafe {
+        if !GC.0.is_null() {
+            let me = CACHE.with(|cell| cell.get());
+            (*GC.0).caches.retain(|&c| c == me);
+        }
+        FORK_GUARD = None;
+    }
+}
+/// (X229) A collection begins (true) or has ended (false): said under the lock, and the threads that wait behind it to
+/// end are woken.
+fn collecting(on: bool) {
+    let _l = LOCK.lock().unwrap();
+    COLLECTING.store(on, Ordering::Relaxed);
+    if !on { ENDS.notify_all(); }
+}
 
 // (X172a) This thread is inside an entry of a library (`map`, `unmap`, `fill`).  Those entries run under the allocator's
 // lock once there are worker threads (and amid a change of the collector's tables without them), so an entry that calls
@@ -397,7 +519,12 @@ fn gc_make() {
                 growth, collections: 0, walked: 0, stack_words: 0,
                 mode, verbose, asked: false, cause: Cause::None, asked_n: 0, requested_n: 0, started: None, gc_time: std::time::Duration::ZERO,
                 sites: if sites { SITES_ON.store(true, Ordering::Relaxed); Some(std::collections::HashMap::new()) } else { None },
+                ended: 0, ended_waiting: 0, listed_back: 0, ranged_back: 0, bytes_back: 0,
             }));
+            // (X229) the key of the threads' ends and the fork's handlers; the thread that makes the collector is the program's
+            if pthread_key_create(ptr::addr_of_mut!(CACHE_KEY), Some(cache_ends)) != 0 { no_key(); }
+            if pthread_atfork(Some(fork_prepare), Some(fork_parent), Some(fork_child)) != 0 { no_key(); }
+            thread_known();
         }
     }
 }
@@ -893,7 +1020,7 @@ impl Gc {
     /// linked; or, where there are none, a range of blocks that nobody has had, the whole rest of a span, into
     /// which nothing is written, and pays for the first of it.
     fn refill(&mut self, cache: &mut Cache, c: usize) {
-        if !cache.registered { self.caches.push(cache as *mut Cache); cache.registered = true; }
+        if !cache.registered { self.register(cache); }
         if self.heap.free[c] != 0 {
             let want = std::cmp::max(4, REFILL_BYTES / CLASSES[c]);
             let head = self.heap.free[c];
@@ -914,6 +1041,55 @@ impl Gc {
         s.fresh = s.nblocks;
         self.heap.tails[c].pop();
         self.pay(cache, c);
+    }
+    /// (X229) The calling thread's cache becomes the collector's (at its first refill, under the lock): the thread must
+    /// take part in the collections (the key's value, which gives the cache back where the thread ends, was set where it
+    /// became known).
+    #[cold]
+    #[inline(never)]
+    fn register(&mut self, cache: &mut Cache) {
+        if cache.state != THREAD_KNOWN { not_taking_part(); }
+        self.caches.push(cache as *mut Cache);
+        cache.registered = true;
+    }
+    /// (X229) The cache of a thread that ends goes back (under the lock, while no collection runs): it is taken off the
+    /// registry; the blocks of its lists go onto the class's free list, the rest of a range to its span, which is carved
+    /// next (as a sweep gives it back: nothing is written into those blocks); what was charged for them comes off the
+    /// heap's account (the other threads add to it without the lock).  A collection since the cache's last refill would
+    /// have emptied it: what it holds was charged since the last collection, so the account holds it.
+    fn give_cache(&mut self, cache: &mut Cache, waited: bool) {
+        let me = cache as *mut Cache;
+        if let Some(k) = self.caches.iter().position(|&c| c == me) { self.caches.swap_remove(k); }
+        let (mut listed, mut ranged, mut bytes) = (0usize, 0usize, 0usize);
+        for c in 0..22 {
+            let head = cache.free[c];
+            if head != 0 {
+                let (mut last, mut n) = (head, 1);
+                unsafe {
+                    while *(last as *const usize) != 0 { last = *(last as *const usize); n += 1; }
+                    *(last as *mut usize) = self.heap.free[c];
+                }
+                self.heap.free[c] = head;
+                listed += n; bytes += n * CLASSES[c];
+            }
+            if cache.next[c] < cache.end[c] {
+                let sp = self.lookup(cache.next[c]);
+                let s = unsafe { &mut *sp };
+                s.fresh = (cache.next[c] - s.base) / s.block;
+                self.heap.tails[c].push(sp);
+                ranged += (cache.end[c] - cache.next[c]) / CLASSES[c];
+                bytes += cache.paid[c] - cache.next[c];
+            }
+        }
+        cache.free = [0; 22]; cache.next = [0; 22]; cache.paid = [0; 22]; cache.end = [0; 22];
+        cache.registered = false; cache.state = THREAD_ENDED;
+        if bytes > 0 {
+            unsafe {
+                AtomicUsize::from_ptr(&mut self.heap.bytes).fetch_sub(bytes, Ordering::Relaxed);
+                AtomicUsize::from_ptr(&mut self.heap.allocated_since).fetch_sub(bytes, Ordering::Relaxed);
+            }
+        }
+        self.ended += 1; self.ended_waiting += waited as usize; self.listed_back += listed; self.ranged_back += ranged; self.bytes_back += bytes;
     }
     /// A thread pays for the next blocks of its range, about REFILL_BYTES of them (no lock: the range is its own).
     fn pay(&mut self, cache: &mut Cache, c: usize) {
@@ -1055,6 +1231,7 @@ impl Gc {
                 self.hand_out(b, size, layout, count)
             })
         } else {
+            if !takes_part() { not_taking_part(); }   // (X229)
             let _g = LOCK.lock().unwrap();
             self.alloc(0, size, layout, count)
         }
@@ -1296,6 +1473,11 @@ impl Gc {
                                  d, dom.peak >> 10, dom.total >> 10, dom.bytes >> 10, dom.mapped >> 10, dom.kept_mapped >> 10, dom.given_back >> 10, dom.arenas_given, dom.by_allowance, dom.by_reserve, dom.refusals, dom.untaken);
             }
             if self.asked_n > 0 { let _ = writeln!(std::io::stderr(), "pa68 gc: {} collections asked for", self.asked_n); }
+            if MULTI.load(Ordering::Relaxed) {   // (X229) under the lock where it is free (a thread may end the program while another holds it)
+                let _l = LOCK.try_lock();
+                let _ = writeln!(std::io::stderr(), "pa68 gc: thread caches: {} registered, {} given back where their threads ended ({} behind a collection), {} blocks of lists and {} of ranges given back",
+                                 self.caches.len(), self.ended, self.ended_waiting, self.listed_back, self.ranged_back);
+            }
             if self.ndoms() > 1 && self.requested_n > 0 { let _ = writeln!(std::io::stderr(), "pa68 gc: {} collections requested (by no allowance and no reserve: the watcher, a cancellation, a driver)", self.requested_n); }
         }
     }
@@ -1337,6 +1519,7 @@ fn note_site(g: &mut Gc, size: usize, layout: usize) {
 pub extern "C" fn pa68_gc_alloc_in(d: i32, size: usize, layout: usize, count: usize) -> *mut u8 {
     from_library("pa68_gc_alloc_in");
     if d <= 0 { return pa68_gc_alloc(size, layout, count); }
+    if !takes_part() { not_taking_part(); }   // (X229)
     if size > BLOCK_MAX { out_of_memory(); }
     let g = gc();
     let _g = if MULTI.load(Ordering::Relaxed) { Some(LOCK.lock().unwrap()) } else { None };
@@ -1527,6 +1710,23 @@ pub extern "C" fn pa68_gc_capacity(p: *const u8) -> usize {
 #[no_mangle]
 pub extern "C" fn pa68_gc_multi() { MULTI.store(true, Ordering::SeqCst); }
 
+/// (X229) The calling thread allocates from the collector and takes part in its collections: it stops wherever the
+/// world is stopped (a worker of the pool, rt/c/pa68par.c), or it is the thread that collects.  Where it ends, its cache
+/// goes back to the collector (`cache_ends`).  A thread whose cache was given back stays refused.
+#[no_mangle]
+pub extern "C" fn pa68_gc_thread_known() { let _ = gc(); thread_known(); }
+
+/// (X229) The threads' caches, six numbers: registered now, given back where their threads ended, of those the ones
+/// whose thread waited behind a collection, blocks of lists given back, blocks of ranges given back, bytes taken off the
+/// heap's account (tests/native/threadend_test.c).
+#[no_mangle]
+pub extern "C" fn pa68_gc_threads(out: *mut i64) {
+    let g = gc();
+    let _g = if MULTI.load(Ordering::Relaxed) { Some(LOCK.lock().unwrap()) } else { None };
+    let v = [g.caches.len(), g.ended, g.ended_waiting, g.listed_back, g.ranged_back, g.bytes_back];
+    for k in 0..6 { unsafe { *out.add(k) = v[k] as i64; } }
+}
+
 /// Reads PA68_GC and prepares the heap; stress mode collects at the first safepoint already.
 #[no_mangle]
 pub extern "C" fn pa68_gc_init() { let g = gc(); if g.mode == Mode::Stress { unsafe { pa_gc_pending.0 = 1; } } }
@@ -1535,8 +1735,9 @@ pub extern "C" fn pa68_gc_init() { let g = gc(); if g.mode == Mode::Stress { uns
 #[no_mangle]
 pub extern "C" fn pa68_gc_root_range(p: *const u8, n: usize) { gc().roots.push((p as usize, n)); }
 
+/// A collection begins (the world is stopped).  (X229) Said under the lock: a thread that ends waits behind it.
 #[no_mangle]
-pub extern "C" fn pa68_gc_begin() { gc().begin(); }
+pub extern "C" fn pa68_gc_begin() { let g = gc(); collecting(true); g.begin(); }
 
 /// Marks from a range of conservative words.
 #[no_mangle]
@@ -1557,7 +1758,7 @@ pub extern "C" fn pa68_gc_mark_value(p: *const u8, d: *const PaDesc) { gc().mark
 
 /// Scans the registered ranges, drains the mark stack, sweeps, and sets the next threshold.
 #[no_mangle]
-pub extern "C" fn pa68_gc_end() { gc().end(); }
+pub extern "C" fn pa68_gc_end() { gc().end(); collecting(false); }
 
 /// (X158) Whether the collector collects at all (PA68_GC=off: never); the runtime asks for collections only then.
 #[no_mangle]

@@ -7,7 +7,18 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-19
 
-- **X231**: a session keeps an input that it ran shown through `print` as that text, also where the input is
+- **X229**: a thread's cache of the collector goes back where the thread ends (`rt/sys/src/gc.rs`): the destructor of a
+  key of the threads' library takes the allocator's lock, waits behind a collection that runs, takes the cache off the
+  registry and gives back what it holds as a sweep does (a list to the class's free list, the rest of a range to its
+  span, the charge off the account), so no collection reads or writes the storage of a thread that has ended. Only a
+  thread that takes part in the collections allocates, the program's main thread and the pool's workers
+  (`pa68_gc_thread_known`); any other is refused with `F-implementation`, status 70, where it takes a cache or a large
+  block or a block of another domain. A C library's thread reaches the collector by no interface (its callbacks run on
+  the main thread); foreign code that names the collector's entries in the interactive engine, which exports them,
+  allocated there and is refused now where workers exist (where none has started it is not detected: the roadmap). The
+  child of a fork keeps the forking thread's cache alone. The allocation paths are what they were (measured at 1 to
+  128 threads: `doc/native.md`, "The threads of the collector").
+- **X231** `a3ecf7c`: a session keeps an input that it ran shown through `print` as that text, also where the input is
   accepted (since X184 only a dropped one was): kept as it stands, its later compilations numbered the instructions
   of its routines and the nodes behind it otherwise than its run had. So the interpreting session (`pa68i`, both
   stages) failed itself (an index out of range in `set_reg`), printed a wrong value or failed falsely where a later

@@ -1422,7 +1422,8 @@ Now the memory is the system's zero pages, and a page is left alone until a bloc
   as it is linked, and blocks that nobody has had as a range of addresses, the whole rest of a span. Nothing is
   written into those under the lock, a thread touches the pages of spans of its own, and it pays for its range 32
   KiB at a time without the lock (the heap's account is added to atomically once there are threads). What a
-  collection finds unused of a range is the span's again, as if it had never been handed over. A large block is
+  collection finds unused of a range is the span's again, as if it had never been handed over, and so is what a
+  thread's cache holds where the thread ends ("The threads of the collector (X229)", below). A large block is
   taken, cleared and touched under the lock.
 
 #### What it costs now
@@ -1916,6 +1917,98 @@ The entry and the heap's programs above are measured with both. The time of such
 workers: every collection stops every worker and empties every cache), and 0.42 s of system time go to fresh pages (98
 MiB of arenas mapped where 4 workers need 32 MiB: each worker's cache takes the rest of a span of every class it uses);
 `build/validation/x172/poll_a8/verbose_workers.txt`. That is for the roadmap, not for this change.
+
+### The threads of the collector (X229)
+
+**In short.** Only a thread that takes part in the collections allocates from the collector, and where such a thread
+ends its cache of free blocks goes back, so that no collection reads or writes the storage of a thread that has ended.
+
+- **Who allocates.** A thread takes part in the collections where it stops wherever the world is stopped (a worker of
+  the pool) or is the thread that collects. The thread that makes the collector (the program's main thread, `pa_init`,
+  which also starts the workers) takes part, and so does every thread that calls `pa68_gc_thread_known` (the pool's
+  workers, at the start of `worker_main`). Any other thread is refused where it first takes a cache, where it asks for
+  a large block or for a block of another domain: the program ends with `pa68: error F-implementation: a thread the
+  runtime does not know allocated from the collector ...` and status 70. Such a thread cannot take part: nothing stops
+  it where the world stops, and a collection would run beside it over the lists it takes from. On the path of one
+  thread (no worker has started) a thread the runtime does not know is not detected: nothing is asked there (a test of
+  a byte of the thread-local at every allocation cost 0.2 to 0.7 ns of 12, below); it takes no cache, so its end
+  leaves nothing behind, but it allocates beside the main thread without the lock. Only foreign code that names the
+  runtime's internal entries can be such a thread, in the hosts that export them (below); the review of X229 saw the
+  heap of the interactive engine corrupted that way. So can the main thread itself while a call marked `BLOCKING` has
+  parked it (F6b-1): it takes part by thread, but a parked thread is not stopped where the world stops, and foreign
+  code on it that names the collector's entries allocates beside a collection (a fault on the build before too). A
+  thread that allocates after its cache was given back (a destructor of its thread-local storage that runs behind the
+  collector's) is refused ("... after its end").
+- **Which threads could.** Through the interfaces of PA/68 none that ends: the pool's workers and the helpers of calls
+  marked `BLOCKING` (F6b-2) never end, and a helper runs the C function only; a device's thread runs bodies that
+  allocate nothing (DEVSUBSET); a thread of a C library that calls back is served on the main thread (X215d;
+  `spec/foreign_interface.md` 4.5, D120), and the part of the adapter that runs on it allocates nothing; the reference
+  interpreter's threads for calls that are out run C alone. Foreign code reaches the collector only by naming its
+  entries (`pa68_gc_alloc`, `pa68_gc_alloc_in`, the helpers of `rt/c/pa68rt.h`), which a program compiled natively or
+  through C, or the reference interpreter, does not export to the libraries it loads (`tests/ffi/thread_allocates.a68`:
+  the library finds none); the interactive engine and the interpreter an installation ships (`pa68i`, linked with
+  `-rdynamic`) do. There a library's thread that allocates is refused where workers exist
+  (`tests/ffi/thread_allocates_jit.a68`) and allocates beside the main thread where none has started (the roadmap);
+  before X229 it allocated everywhere, and where it had taken a cache the sweeps behind its end wrote into its storage
+  without a word.
+- **The end of a thread.** A thread that becomes known sets the value of a key of the threads' library (made with the
+  collector), whose destructor the C library runs in the first round where the thread ends: behind its routine, at
+  `pthread_exit`, at a cancellation, never for the main thread at `exit`. (The review of X229 found the value set at
+  the first refill too late: the C library runs the destructors in four rounds at most, and a thread whose first block
+  was asked in the last round registered a cache no destructor saw.) The destructor (`cache_ends`) marks the thread
+  ended; a thread that took no cache is done then, without the lock and without a wait. For one that registered a
+  cache at a refill it takes the allocator's lock and waits behind a collection that runs (`pa68_gc_begin` and
+  `pa68_gc_end` say so under the lock, and the end wakes those that wait): a thread that ends takes no part in the stop,
+  it waits it out, as every wait does. Then the cache comes off the registry and what it holds goes back as a sweep
+  gives it back: the blocks of its lists onto the class's free list, the rest of a range to its span, which is the
+  next carved (nothing is written into those blocks: their pages stay as the system gave them); what was charged for
+  them comes off the account, the bytes in use and those allocated since the last collection. A collection since the
+  last refill would have emptied the cache, so the account holds what it gives back.
+- **A fork.** The child has the forking thread alone. Handlers of `pthread_atfork` hold the allocator's lock across the
+  fork (behind a collection that runs), and the child drops from its registry every cache but the forking thread's,
+  without touching their storage (a copy in the child, or nothing), so its collections write into no other thread's
+  storage and its lock is free.
+- **What it costs.** Measured on 2026-12-19 alone on the machine (both heavy slots and the defects lock held;
+  `build/validation/x229/timing`), against the build before (its runtime is main's), with a variant that asks a
+  byte of the thread-local on the path of one thread as well, which was taken out by this table. The system layer alone
+  (`plan/scratch/x229/bench/allocbench.c`: blocks of 16 to 191 bytes between collections; ns an allocation, the median
+  over seven placements of the library of the least of three runs; one thread with no worker started, then 1 to 128
+  threads with caches): 12.76 before, 12.29 now; 14.52, 14.81 at one thread with a cache; 15.19, 14.95 at two; 16.14,
+  16.56 at four; 31.82, 31.83 at sixteen; 250.7, 251.0 at 128 (the build before moves by 2 to 11 % over the placements).
+  The path of a small block under several threads is the instructions it was (the disassemblies compared with the
+  registers masked); a large block asks the byte before the lock. The variant with the test on the path of one thread
+  was 0.2 to 0.7 ns slower than the same code without it at all seven placements (1.4 to 5.7 %), and a loop that makes
+  rows on the heap 5 to 8 %: that test went, and a thread the runtime does not know that allocates there is not refused
+  (it takes no cache: the roadmap). Programs (`alloc_HEAP_16`, `par_rows` at 1 to 128 workers, `pollheap` at 4 to 128,
+  the processor seconds, the least of five at three placements): one thread 0.0585 to 0.0607 before, 0.0558 to 0.0581
+  now; `par_rows` within the placements' spread at 1, 16 and 128 workers, 2 to 7 % above at two and four (where the two
+  builds of this table whose paths of several threads are the same instructions differ by up to 3 % at one placement);
+  `pollheap` within it. A collection takes the allocator's lock twice; a thread pays one key operation at its first
+  refill and the giving back at its end.
+- **What checks it.** `tests/native/threadend_test.c` (`make check-native`, as it is, with `PA68_GC=poison` and with
+  `PA68_GC=stress,poison`): refused threads in child processes (a cache, a large block, a block of domain 1, an
+  allocation behind the thread's end, behind the end of a thread that took no cache, and a first block asked in the
+  last round of the destructors; the path of one thread, which is not asked and leaves nothing registered; a thread
+  that takes part as the control); ten threads that
+  end between collections on stacks the test gives them, so that it fills the stack with a pattern behind the end and
+  counts what the next collection writes there (nothing; 704 bytes, the cache's arrays, where the cache stayed
+  registered), for five classes whose cache is a range (the next block of the class is the one behind the thread's
+  last, no page behind it was written: `mincore`) and five whose cache is a list (the next blocks of the class are the
+  dropped ones the thread did not use, every one); three threads that end while another collects, inside a sweep (the
+  unmap of a library domain's block the sweep gives back) and beside the allocator's lock (a library's map), each not
+  ended 200 ms later, and a thread that took no cache, which ends at once while a collection runs; the child of a
+  fork, whose registry holds the forking thread's cache alone and whose collection writes nothing into the copy of
+  another thread's storage, also where the fork came while another thread held the allocator's lock; 32 threads that
+  end and start beside 300 collections, some of them behind a collection, with
+  every block's pattern and the account checked at every collection. `tests/ffi/callbacks_threads_end.a68`: threads of
+  a C library that call allocating routines back and end, beside workers that allocate, on the compiled engines at
+  one, four and 128 workers and under the stress mode; `tests/tools/gc-check.py --thread-caches` reads the report of
+  `PA68_GC=verbose` ("thread caches: N registered, 0 given back ..."): such threads take none.
+  `plan/scratch/x229/defects_x229.py` plants 32 defects in copies of the system layer and of `rt/c/pa68par.c`, each
+  judged by the unit test, the older unit tests, the threaded callbacks natively and `tests/gc` at four workers under
+  the stress mode: 31 are caught, all but one by the unit test (a worker that does not say that it takes part is
+  caught by the programs alone); the one missed asks the wait once where it is a loop, which only a wake-up that comes
+  late or spuriously tells.
 
 ### Vector generators and the table of sites (X172b)
 

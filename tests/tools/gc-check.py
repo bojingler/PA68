@@ -7,7 +7,9 @@ time shows.  With --max-stack-words N they read at most N words of data stacks (
 lies where no collection reads).  Usage: gc-check.py --engine BIN [--flags "..."] [--max-peak-kib N] [--max-walked N]
 [--max-stack-words N] [--max-total-kib N] FILE...  With --max-total-kib N the program allocates at most N KiB in all
 (X82: a row lent to a parallel loop is not copied); no collection is asked for then.  With --max-domain-kib D=N (X172c)
-the collector's domain D (a device's shared memory) peaked at N KiB at most: its budget binds."""
+the collector's domain D (a device's shared memory) peaked at N KiB at most: its budget binds.  With --thread-caches N
+(X229) at most N threads' caches of the collector are registered at the end and none was given back (no thread that
+allocated ended): threads of a C library that call back take none."""
 import argparse, os, re, subprocess, sys
 from limited import run_limited
 
@@ -21,6 +23,7 @@ def main():
     ap.add_argument("--max-stack-words", type=int, default=None, help="words of data stacks the collections may read")
     ap.add_argument("--max-total-kib", type=int, default=None, help="KiB the program may allocate in all")
     ap.add_argument("--max-domain-kib", action="append", default=[], help="D=N: the peak of the collector's domain D in KiB")
+    ap.add_argument("--thread-caches", type=int, default=None, help="(X229) at most N threads' caches registered, none given back")
     a = ap.parse_args()
     bad = 0
     for path in a.files:
@@ -52,6 +55,12 @@ def main():
             dm = re.search(r"pa68 gc: domain " + d + r": peak (\d+) KiB", proc.stderr)
             if not dm: problems.append(f"the collector's report has no domain {d}")
             elif int(dm.group(1)) > int(n): problems.append(f"domain {d} peaked at {dm.group(1)} KiB, at most {n} expected")
+        if a.thread_caches is not None:
+            tm = re.search(r"pa68 gc: thread caches: (\d+) registered, (\d+) given back", proc.stderr)
+            if not tm: problems.append("the collector's report counts no thread caches")
+            elif int(tm.group(1)) > a.thread_caches: problems.append(f"{tm.group(1)} thread caches registered, at most {a.thread_caches} expected")
+            elif int(tm.group(1)) < 1: problems.append("no thread cache registered: the report counts nothing")
+            elif int(tm.group(2)) != 0: problems.append(f"{tm.group(2)} thread caches given back where their threads ended, none expected")
         if problems:
             bad += 1; print(f"GC FAIL {path}: " + "; ".join(problems))
         else:
