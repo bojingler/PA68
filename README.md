@@ -116,6 +116,7 @@ Using the tools:
 
 | Document | What it says |
 |---|---|
+| `doc/glossary.md` | the terms of the project's documents, diagnostics, commit messages and roadmap, each with where it is defined |
 | `doc/options.md` | every switch, pragmat, status and environment variable of every tool |
 | `doc/diagnostics.md` | every code a tool says (`E-`, `W-`, `F-`), with a test that shows it |
 | `doc/repl.md` | the interactive engine `pa68i` and its sessions |

@@ -7,6 +7,9 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-20
 
+- **X243**: `doc/glossary.md`: the terms of the project's documents, diagnostics, commit messages and roadmap (the
+  language and its documents, the engines and tools, the checks, the project's names), each with the place that defines
+  it; the README lists it (the owner asked for a glossary).
 - **X239**: a label or a completer (`EXIT`) standing directly in an enquiry clause is refused (`E-SYN-63`): the enquiry
   of a choice clause (behind `IF`, `ELIF`, `CASE`, `OUSE`, the opening parenthesis of a brief clause and `|:`, also in a
   format's unit) and the `WHILE` part of a loop are series without labels (RR 3.4.1.c, 3.5.1.g). The parser took them,
