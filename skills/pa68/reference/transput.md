@@ -162,6 +162,11 @@ text of a format is checked"). The rules of RR 10.3.4 that programs get wrong:
 - A format given to a file replaces the one it had, also when a routine does it in the middle of a call (a page head
   written with `putf` in `on_page_end`): write such a head with `put` and `whole`, or give the file its format again
   behind it.
+- A format makes no newline where a line ends: the line-end routine is called, and where it (the default, or yours)
+  leaves the line ended, the next character fails (`F-transput`, "writing beyond the end of the line"; a character
+  read there likewise). Put an `l` where a line is to end, or give the file a line-end routine that makes a newline.
+  `put`, `get` and the general pattern `g` make one by default. The standard output and a string as a book have no
+  bound on their lines; a book from `establish` with a number of characters and rows of characters have one.
 
 ```algol68 program
 BEGIN
@@ -178,6 +183,15 @@ yes
 
 ```algol68 refused E-SYN-46
 BEGIN printf (($ 3d x b x 2a l $, 7, TRUE, "ab")) END
+```
+
+```algol68 fails F-transput
+BEGIN
+  [1 : 1] [1 : 2] [1 : 8] CHAR page;
+  FILE f;
+  associate (f, page);
+  putf (f, ($ "eight ch" l "a line too long" $))
+END
 ```
 
 ## Numbers as text

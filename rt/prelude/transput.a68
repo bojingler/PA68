@@ -599,9 +599,11 @@
   # where the line of the current position stands in lines: a stream that is read holds that line alone #
   PROC pa68_held = (REF Pa68File r) INT: (kind OF r = pa68_stream_in | 1 | pa68_line_index (r, cpos OF r));
   COMMENT the characters of the line at a position (what reading may consume) and the room of that line (what writing may
-    fill).  (X214) A line of a book in memory that was written beyond its room (a format writes on where the line-end
-    routine has not mended it) is read as far as its room: a place behind it has ended, as the Report's line ended has
-    it (RR 10.3.1.5.f, the book bounds), and pa68_ahead takes no place there for good (it did until X214) COMMENT
+    fill).  (X214) A line of a book in memory that is longer than its room is read as far as its room: a place behind it
+    has ended, as the Report's line ended has it (RR 10.3.1.5.f, the book bounds), and pa68_ahead takes no place there
+    for good (it did until X214).  Such a line is a text the host file holds (a named book opened again in the run that
+    established it has the bounds establish gave it, whatever lines its file has); until X236 a format also wrote one,
+    where the line-end routine had not mended the end of the line COMMENT
   PROC pa68_line_length = (REF Pa68File r, Pa68Pos at) INT:
     CASE kind OF r IN
       0,
@@ -694,7 +696,8 @@
     BEGIN INT c = c OF cpos OF r; INT i = pa68_line_to (r, c + n - 1);
           FOR j TO n DO (lines OF r)[i][c + j - 1] := s[from + j - 1] OD
     END;
-  # a character into a book of fixed size: in place (a position that no event routine has mended lies outside the text) #
+  # a character into a book of fixed size: in place.  (X236) No transput reaches a place outside the text since a format
+    fails where the line has ended (pa68_copy_char_of): the test stays as the guard of the associated rows #
   PROC pa68_store_fixed = (REF Pa68File r, CHAR k) VOID:
     IF c OF cpos OF r < 1 OR c OF cpos OF r > pa68_fixed_chars (r, cpos OF r) THEN pa68_undefined ("writing outside the associated text")
     ELSE pa68_fixed_char (r, cpos OF r) := k
@@ -896,8 +899,9 @@
     The default line-end routine is not called: it yields FALSE and changes nothing, and the dispatch has asked what
     get good page would ask behind it but the mood, which every caller of check pos sets behind it (the review of
     X150: a line read as a string paid a tenth more for the call layers and the looks behind the default routine).
-    Where only a line has ended and nothing mended it, what check pos yields is read by none of PA/68's callers (a
-    reader takes the next character and fails at a line end; a writer writes on, and fails only at the physical end).
+    Where only a line has ended and nothing mended it, check pos yields FALSE and the character that follows fails where
+    it asks line ended, as the Report's get char and put char do (a reader in pa68_get_char_of, a writer in
+    pa68_copy_char_of; a writer wrote on until X236).
     (X213, D118) A routine that yields TRUE is asked again while the condition holds, as the Report has it, where it
     has changed something of the file; one that has changed nothing fails (pa68_event_mended).  Until X213 such a
     routine was given up, once in a call of check pos COMMENT

@@ -1,0 +1,10 @@
+COMMENT fail_format_read_line_ended_literal - a literal of a format read from the standard input (RR 10.3.5.h get
+  insertion, spread 098): each of its characters is read by check pos and get char, and where the line has ended and the
+  default line-end routine (FALSE, nothing changed) has not mended it, get char is undefined (RR 10.3.3.2.b, spread 086):
+  F-transput COMMENT
+BEGIN
+  readf (($ "ab" $));
+  print (("read ab", new_line));
+  readf (($ "cde" $));
+  print (("not reached", new_line))
+END

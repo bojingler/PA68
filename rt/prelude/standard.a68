@@ -1221,9 +1221,11 @@ DEF
   # where the line of the current position stands in lines: a stream that is read holds that line alone #
   PROC pa68_held = (REF Pa68File r) INT: (kind OF r = pa68_stream_in | 1 | pa68_line_index (r, cpos OF r));
   COMMENT the characters of the line at a position (what reading may consume) and the room of that line (what writing may
-    fill).  (X214) A line of a book in memory that was written beyond its room (a format writes on where the line-end
-    routine has not mended it) is read as far as its room: a place behind it has ended, as the Report's line ended has
-    it (RR 10.3.1.5.f, the book bounds), and pa68_ahead takes no place there for good (it did until X214) COMMENT
+    fill).  (X214) A line of a book in memory that is longer than its room is read as far as its room: a place behind it
+    has ended, as the Report's line ended has it (RR 10.3.1.5.f, the book bounds), and pa68_ahead takes no place there
+    for good (it did until X214).  Such a line is a text the host file holds (a named book opened again in the run that
+    established it has the bounds establish gave it, whatever lines its file has); until X236 a format also wrote one,
+    where the line-end routine had not mended the end of the line COMMENT
   PROC pa68_line_length = (REF Pa68File r, Pa68Pos at) INT:
     CASE kind OF r IN
       0,
@@ -1316,7 +1318,8 @@ DEF
     BEGIN INT c = c OF cpos OF r; INT i = pa68_line_to (r, c + n - 1);
           FOR j TO n DO (lines OF r)[i][c + j - 1] := s[from + j - 1] OD
     END;
-  # a character into a book of fixed size: in place (a position that no event routine has mended lies outside the text) #
+  # a character into a book of fixed size: in place.  (X236) No transput reaches a place outside the text since a format
+    fails where the line has ended (pa68_copy_char_of): the test stays as the guard of the associated rows #
   PROC pa68_store_fixed = (REF Pa68File r, CHAR k) VOID:
     IF c OF cpos OF r < 1 OR c OF cpos OF r > pa68_fixed_chars (r, cpos OF r) THEN pa68_undefined ("writing outside the associated text")
     ELSE pa68_fixed_char (r, cpos OF r) := k
@@ -1518,8 +1521,9 @@ DEF
     The default line-end routine is not called: it yields FALSE and changes nothing, and the dispatch has asked what
     get good page would ask behind it but the mood, which every caller of check pos sets behind it (the review of
     X150: a line read as a string paid a tenth more for the call layers and the looks behind the default routine).
-    Where only a line has ended and nothing mended it, what check pos yields is read by none of PA/68's callers (a
-    reader takes the next character and fails at a line end; a writer writes on, and fails only at the physical end).
+    Where only a line has ended and nothing mended it, check pos yields FALSE and the character that follows fails where
+    it asks line ended, as the Report's get char and put char do (a reader in pa68_get_char_of, a writer in
+    pa68_copy_char_of; a writer wrote on until X236).
     (X213, D118) A routine that yields TRUE is asked again while the condition holds, as the Report has it, where it
     has changed something of the file; one that has changed nothing fails (pa68_event_mended).  Until X213 such a
     routine was given up, once in a call of check pos COMMENT
@@ -2582,15 +2586,29 @@ DEF
 
   # ---- insertions and alignments (RR 10.3.5.g, h, i) ---- #
   COMMENT a character under the control of a format: the position is checked (check pos: the event routines, newpage
-    at the end of a page), and the character is written there whatever came of that, but at the physical end, where
-    put char finds no line (RR 10.3.3.1.b, D111): that is the failure.  A run of characters is written at once as far
-    as the line takes them (pa68_room), since nothing is asked at such places COMMENT
+    at the end of a page), and the character is written where check pos leaves the position, as the Report's put char
+    writes it (RR 10.3.3.1.b, spread 084): at the physical end put char finds no line (D111), and where the line has
+    ended (the line-end routine, the default or the program's, has not mended it: check pos makes no newline) put char
+    is undefined; both are the failure.  (X236) Until X236 a character was written behind the end of its line there.  A
+    routine that yields FALSE having taken the position to a line that has not ended is followed by the character.  A
+    run of characters is written at once as far as the line takes them (pa68_room), since nothing is asked at such
+    places COMMENT
   COMMENT (X126) The routines below take the caller's name of the record and leave in it the record as it stands behind
     the event routines they call (X122): check pos, the routine for character errors, space, newline, newpage COMMENT
+  # where check pos has not made the position good: put char finds no line at the physical end, and is undefined where
+    the line has ended, as it asks it, before the write mood (the failures); elsewhere a routine has taken the position to
+    a line that has not ended, and the character goes there.  The line is asked as a writer meets it (its room) whatever
+    the mood: the Report's book bounds know no mood (RR 10.3.1.5.e, f), and put char writes there in write mood (X236's
+    review, F1: a choice literal behind routines that read the file was judged by what a reader may consume).  (A routine of its own: the tests written in pa68_copy_char_of
+    were copied by the optimiser into every routine that writes, whose frames, cleared at every call, grew by up to 320
+    bytes; behind this routine they stay calls, and those frames clear what they cleared before X236, or less, but
+    pa68_alignment_of's, 64 bytes more) #
+  PROC pa68_put_char_undefined = (REF Pa68File r) VOID:
+    IF pa68_physical_file_ended (r) THEN pa68_undefined ("the book has no page left (the physical file end)")
+    ELIF c OF cpos OF r > pa68_line_room (r, cpos OF r) THEN pa68_undefined ("writing beyond the end of the line")
+    FI;
   PROC pa68_copy_char_of = (REF FILE f, REF REF Pa68File r, CHAR c) VOID:   # (put char sets the write mood: RR 10.3.3.1.b) #
-    BEGIN IF pa68_check_pos_of (f, r) THEN SKIP
-          ELIF pa68_physical_file_ended (r) THEN pa68_undefined ("the book has no page left (the physical file end)")
-          FI;
+    BEGIN IF NOT pa68_check_pos_of (f, r) THEN pa68_put_char_undefined (r) FI;
           pa68_write_mood_of (r); pa68_put_char_of (r, c)
     END;
   PROC pa68_copy_run_of = (REF FILE f, REF REF Pa68File r, REF [] CHAR b, INT from, INT n) VOID:   # n characters of b from the place `from` on #
@@ -2896,11 +2914,13 @@ DEF
             IF l > nlits OF p OR l <= 0 THEN incomp := TRUE
             ELSE INT at, n; REF Pa68Picture lp = pa68_chosen_literal (p, l, at, n);
                  IF lp ISNT p THEN r := pa68_rec (f) FI;   # (its routines are the program's: X126) #
+                 pa68_write_mood_of (r);   # (X236's review, F1) put insertion (f, ci) sets it: its routines may have read the file #
                  pa68_copy_run_of (f, r, chars OF lp, at, n);
                  IF lp ISNT p THEN pa68_give_picture (lp) FI
             FI
           FI;
-          pa68_rest_of (p)   # (X214) the picture's own insertion, behind the literal #
+          pa68_rest_of (p);   # (X214) the picture's own insertion, behind the literal #
+          r := pa68_rec (f)   # (X236's review) its routines are the program's: X126 #
     END;
   PROC pa68_put_general = (REF FILE f, REF REF Pa68File r, REF Pa68Picture p, SIMPLOUT y, REF BOOL incomp) VOID:   # (put calls event routines) #
     BEGIN pa68_put_insertion_of (f, r, p, pat_first OF p, pat_n OF p);
@@ -3139,6 +3159,7 @@ DEF
             k +:= 1; BOOL same := TRUE;
             INT at, n; REF Pa68Picture lp = pa68_chosen_literal (p, k, at, n);   # (X130: staticized where it is tried) #
             IF lp ISNT p THEN r := pa68_rec (f) FI;
+            (n > 0 | pa68_read_mood_of (r));   # (X236's review) get char sets it: the routines may have written to the file #
             FOR jj TO n WHILE same := same AND NOT pa68_line_ended (r) AND NOT pa68_logical_file_ended (r) DO
               CHAR kk; pa68_get_char_of (r, kk); same := kk = (chars OF lp)[at + jj - 1]
             OD;
@@ -3152,7 +3173,8 @@ DEF
                OUT incomp := TRUE
                ESAC
           FI;
-          pa68_rest_of (p)   # (X214) the picture's own insertion, behind the literal #
+          pa68_rest_of (p);   # (X214) the picture's own insertion, behind the literal #
+          r := pa68_rec (f)   # (X236's review) its routines are the program's: X126 #
     END;
   PROC pa68_get_formatted = (REF FILE f, REF REF Pa68File r, SIMPLIN y) VOID:   # (a value: getf calls a routine of its list itself) #
     BEGIN BOOL taken := FALSE; REF Pa68Picture p := pa68_take_picture;

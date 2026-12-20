@@ -171,8 +171,13 @@ construct costs in `doc/`.
 
 ### Transput
 
-- [Beta 1] Under a format a character is written where its line has ended and the line-end routine did not mend it:
-  the Report's `put char` is undefined there (RR 10.3.3.1.b, spread 084; X213 left it).
+- [Beta 1] A line of a book in memory that a newline has shortened (a compressible book: RR 10.3.1.6.aa, c, d) has its
+  characters as book bounds for a writer too (10.3.1.5.e); PA/68 gives it the room, and writing behind it goes on in
+  that line (X236's review, F3; written so, `tests/transput/runs.a68`, `moods.a68` and
+  `tests/run/transput_get_refile.a68` move).
+- [Beta 1] `space` on an output stream before its logical end (behind `backspace` or `set char number`) writes a
+  blank where the Report only moves on (RR 10.3.1.6.a, bb): the system layer and the reference interpreter need a
+  step forward in the line they hold (X236's review, F4).
 - [Beta 1] An event routine or a format's routine over a loop's control or a conformity clause's specification, called
   when the loop or the clause has ended, runs (X123 judges it by the bracket around, `event_alive` (b)); by D74's letter
   its environ has ended, and inside a clause of labels whose label a routine reaches it fails so since X237

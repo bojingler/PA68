@@ -1,0 +1,8 @@
+FILE f
+INT e = create (f, stand_back_channel)
+put (f, "abc"); set (f, 1, 1, 3)
+PROC rd = INT: (CHAR ch; get (f, ch); print (("read ", ch, new_line)); 1)
+putf (f, ($ c ("x", n (rd) "y") $, 2))
+set (f, 1, 1, 1)
+CHAR c1, c2, c3, c4
+get (f, (c1, c2, c3, c4)); print (("[", c1, c2, c3, c4, "]", new_line))

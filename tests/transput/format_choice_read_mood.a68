@@ -1,0 +1,14 @@
+COMMENT format_choice_read_mood - on input, a choice pattern tries its literals in turn, each staticized where it is
+  tried (its replicators called then), and reads a literal only while the line has not ended (RR 10.3.5.2.a, spread
+  102); get char sets the read mood (RR 10.3.3.2.b, spread 086).  Here the replicator of the first literal writes
+  nothing to the file and leaves it in write mood: the first literal reaches beyond the line ("ab" of "abc"), is not
+  found, and the second is.  Until the review of X236 the literal was read in write mood, behind the characters of the
+  line (an index outside the row, F-bounds, in the prelude) COMMENT
+BEGIN
+  FILE f; VOID (create (f, stand_back_channel));
+  put (f, ("ab", new_line, "cd"));
+  reset (f);
+  PROC wr = INT: (put (f, ""); print (("the replicator", new_line)); 1);
+  INT k; getf (f, ($ c (n (wr) "abc", "ab") $, k));
+  print (("chose ", whole (k, 0), " at ", whole (char_number (f), 0), new_line))
+END

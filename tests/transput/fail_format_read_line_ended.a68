@@ -1,0 +1,15 @@
+COMMENT fail_format_read_line_ended - under a format a character is read by check pos and get char (RR 10.3.5.2.b, h, i;
+  10.3.3.2.c, b; spreads 103, 098, 087, 086): where the line has ended and the line-end routine has not mended it (a
+  routine of the program's that yields FALSE and changes nothing), get char is undefined: F-transput, as put char is
+  where a format writes (fail_format_line_ended*.a68).  A string pattern of five frames on a line of three characters
+  in a book of fixed size COMMENT
+BEGIN
+  [1 : 1] [1 : 2] [1 : 3] CHAR text; text[1][1] := "abc"; text[1][2] := "def";
+  FILE f; associate (f, text);
+  INT calls := 0;
+  on_line_end (f, (REF FILE g) BOOL: (calls +:= 1; print (("line end ", whole (calls, 0), new_line)); FALSE));
+  STRING s; getf (f, ($ 2a $, s));
+  print (("read ", s, new_line));
+  getf (f, ($ 5a $, s));
+  print (("not reached", new_line))
+END

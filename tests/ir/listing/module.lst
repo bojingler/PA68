@@ -1,40 +1,40 @@
 # the IR of tests/ir/listing/module.a68 as the lowering made it, each source line before the instructions made from it (doc/ir.md, The listing)
 # a source line is FILE:LINE | TEXT; again: the line was shown before; from routine N: the text of routine N, which the optimiser put here
 
-routine 1963 program at 4:1: 0 parameters, 1 slots, parent 1961
+routine 1964 program at 4:1: 0 parameters, 1 slots, parent 1962
 tests/ir/listing/module.a68:4 | ACCESS DISTANT
-  37460: closure PROC VOID routine 1961 link 2 scope primal
-  37461: deproc VOID %37460
+  37514: closure PROC VOID routine 1962 link 2 scope primal
+  37515: deproc VOID %37514
 tests/ir/listing/module.a68:5 | BEGIN
 tests/ir/listing/module.a68:6 |   INT k := far (20);
-  37462: enter
-  37463: loc REF INT
-  37464: st [0:1] %37463
-  37465: const INT 20
-  37466: ld PROC (INT) INT [1:1]
-  37467: call INT %37466 (%37465)
-  37468: assign REF INT %37463 %37467
+  37516: enter
+  37517: loc REF INT
+  37518: st [0:1] %37517
+  37519: const INT 20
+  37520: ld PROC (INT) INT [1:1]
+  37521: call INT %37520 (%37519)
+  37522: assign REF INT %37517 %37521
 tests/ir/listing/module.a68:7 |   print ((whole (far (k), 0), new_line))
-  37469: ld REF INT [0:1]
-  37470: deref INT %37469
-  37471: ld PROC (INT) INT [1:1]
-  37472: call INT %37471 (%37470)
-  37473: unite UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL) %37472
-  37474: const INT 0
-  37475: hole [] CHAR whole (%37473 %37474)
-  37476: unite UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), PROC (REF FILE) VOID) %37475
-  37477: ld PROC (REF FILE) VOID [2:1380]
-  37478: unite UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), PROC (REF FILE) VOID) %37477
-  37479: display [] UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), PROC (REF FILE) VOID) (%37476 %37478)
-  37480: ld PROC ([] UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), PROC (REF FILE) VOID)) VOID [2:1409]
-  37481: call VOID %37480 (%37479)
+  37523: ld REF INT [0:1]
+  37524: deref INT %37523
+  37525: ld PROC (INT) INT [1:1]
+  37526: call INT %37525 (%37524)
+  37527: unite UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL) %37526
+  37528: const INT 0
+  37529: hole [] CHAR whole (%37527 %37528)
+  37530: unite UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), PROC (REF FILE) VOID) %37529
+  37531: ld PROC (REF FILE) VOID [2:1380]
+  37532: unite UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), PROC (REF FILE) VOID) %37531
+  37533: display [] UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), PROC (REF FILE) VOID) (%37530 %37532)
+  37534: ld PROC ([] UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), PROC (REF FILE) VOID)) VOID [2:1409]
+  37535: call VOID %37534 (%37533)
 tests/ir/listing/module.a68:6 again |   INT k := far (20);
-  37482: leave
+  37536: leave
 tests/ir/listing/module.a68:4 again | ACCESS DISTANT
-  37483: ret
+  37537: ret
 
 # 72 routines of the units before it that the compilation needs, a line each (pa68ir --source --all lists them whole):
-# routine 1 module STANDARD at rt/prelude/standard.a68:5:3: 4264 instructions
+# routine 1 module STANDARD at rt/prelude/standard.a68:5:3: 4266 instructions
 # routine 1137 routine pa68errno at rt/prelude/standard.a68:648:21: 2 instructions
 # routine 1162 routine at rt/prelude/standard.a68:690:15: 58 instructions
 # routine 1163 routine pa68formatting at rt/prelude/standard.a68:724:26: 8 instructions
@@ -66,43 +66,43 @@ tests/ir/listing/module.a68:4 again | ACCESS DISTANT
 # routine 1235 routine pa68fixedchars at rt/prelude/standard.a68:1140:27: 49 instructions
 # routine 1236 routine pa68fixedchar at rt/prelude/standard.a68:1144:26: 17 instructions
 # routine 1248 routine pa68haveline at rt/prelude/standard.a68:1206:25: 189 instructions
-# routine 1250 routine pa68linelength at rt/prelude/standard.a68:1227:27: 91 instructions
-# routine 1251 routine pa68lineroom at rt/prelude/standard.a68:1234:25: 36 instructions
-# routine 1253 routine pa68lineended at rt/prelude/standard.a68:1239:26: 28 instructions
-# routine 1254 routine pa68pageended at rt/prelude/standard.a68:1245:26: 128 instructions
-# routine 1255 routine pa68logicalfileended at rt/prelude/standard.a68:1255:34: 49 instructions
-# routine 1256 routine pa68physicalfileended at rt/prelude/standard.a68:1263:35: 29 instructions
-# routine 1257 routine pa68writemoodof at rt/prelude/standard.a68:1270:29: 26 instructions
-# routine 1258 routine pa68readmoodof at rt/prelude/standard.a68:1273:28: 22 instructions
-# routine 1259 routine pa68moodof at rt/prelude/standard.a68:1276:23: 12 instructions
-# routine 1263 routine pa68nomood at rt/prelude/standard.a68:1284:23: 5 instructions
-# routine 1264 routine pa68unwrittentext at rt/prelude/standard.a68:1288:30: 38 instructions
-# routine 1265 routine pa68unwritten at rt/prelude/standard.a68:1292:25: 5 instructions
-# routine 1266 routine pa68emit at rt/prelude/standard.a68:1293:20: 20 instructions
-# routine 1267 routine pa68emitchar at rt/prelude/standard.a68:1294:25: 21 instructions
-# routine 1268 routine pa68lineto at rt/prelude/standard.a68:1298:23: 159 instructions
-# routine 1269 routine pa68storechar at rt/prelude/standard.a68:1313:26: 22 instructions
-# routine 1270 routine pa68storerun at rt/prelude/standard.a68:1315:25: 57 instructions
-# routine 1271 routine pa68storefixed at rt/prelude/standard.a68:1320:27: 36 instructions
-# routine 1272 routine pa68endpage at rt/prelude/standard.a68:1325:24: 52 instructions
-# routine 1273 routine pa68goodfile at rt/prelude/standard.a68:1335:25: 72 instructions
-# routine 1274 routine pa68goodpage at rt/prelude/standard.a68:1343:25: 65 instructions
-# routine 1275 routine pa68goodline at rt/prelude/standard.a68:1350:25: 65 instructions
-# routine 1280 routine pa68newlineof at rt/prelude/standard.a68:1383:26: 183 instructions
-# routine 1281 routine newline at rt/prelude/standard.a68:1398:22: 13 instructions
-# routine 1282 routine pa68newpageof at rt/prelude/standard.a68:1402:26: 200 instructions
-# routine 1288 routine pa68room at rt/prelude/standard.a68:1460:20: 37 instructions
-# routine 1289 routine pa68ahead at rt/prelude/standard.a68:1466:21: 33 instructions
-# routine 1291 routine pa68putcharof at rt/prelude/standard.a68:1472:27: 58 instructions
-# routine 1293 routine pa68putrun at rt/prelude/standard.a68:1479:23: 106 instructions
-# routine 1295 routine pa68nextposof at rt/prelude/standard.a68:1503:27: 46 instructions
-# routine 1302 routine pa68putstringof at rt/prelude/standard.a68:1555:29: 82 instructions
-# routine 1304 routine pa68putitemof at rt/prelude/standard.a68:1568:27: 118 instructions
-# routine 1305 routine pa68realtext at rt/prelude/standard.a68:1580:25: 14 instructions
-# routine 1306 routine pa68compltext at rt/prelude/standard.a68:1582:26: 14 instructions
-# routine 1308 routine pa68bitstext at rt/prelude/standard.a68:1585:25: 73 instructions
-# routine 1309 routine put at rt/prelude/standard.a68:1587:18: 535 instructions
-# routine 1310 routine print at rt/prelude/standard.a68:1625:20: 5 instructions
-# routine 1337 routine pa68noheads at rt/prelude/standard.a68:1942:24: 35 instructions
-# routine 1961 module DISTANT at tests/mod/inc/distant.a68:4:3: 4 instructions
-# routine 1962 routine far at tests/mod/inc/distant.a68:4:18: 4 instructions
+# routine 1250 routine pa68linelength at rt/prelude/standard.a68:1229:27: 91 instructions
+# routine 1251 routine pa68lineroom at rt/prelude/standard.a68:1236:25: 36 instructions
+# routine 1253 routine pa68lineended at rt/prelude/standard.a68:1241:26: 28 instructions
+# routine 1254 routine pa68pageended at rt/prelude/standard.a68:1247:26: 128 instructions
+# routine 1255 routine pa68logicalfileended at rt/prelude/standard.a68:1257:34: 49 instructions
+# routine 1256 routine pa68physicalfileended at rt/prelude/standard.a68:1265:35: 29 instructions
+# routine 1257 routine pa68writemoodof at rt/prelude/standard.a68:1272:29: 26 instructions
+# routine 1258 routine pa68readmoodof at rt/prelude/standard.a68:1275:28: 22 instructions
+# routine 1259 routine pa68moodof at rt/prelude/standard.a68:1278:23: 12 instructions
+# routine 1263 routine pa68nomood at rt/prelude/standard.a68:1286:23: 5 instructions
+# routine 1264 routine pa68unwrittentext at rt/prelude/standard.a68:1290:30: 38 instructions
+# routine 1265 routine pa68unwritten at rt/prelude/standard.a68:1294:25: 5 instructions
+# routine 1266 routine pa68emit at rt/prelude/standard.a68:1295:20: 20 instructions
+# routine 1267 routine pa68emitchar at rt/prelude/standard.a68:1296:25: 21 instructions
+# routine 1268 routine pa68lineto at rt/prelude/standard.a68:1300:23: 159 instructions
+# routine 1269 routine pa68storechar at rt/prelude/standard.a68:1315:26: 22 instructions
+# routine 1270 routine pa68storerun at rt/prelude/standard.a68:1317:25: 57 instructions
+# routine 1271 routine pa68storefixed at rt/prelude/standard.a68:1323:27: 36 instructions
+# routine 1272 routine pa68endpage at rt/prelude/standard.a68:1328:24: 52 instructions
+# routine 1273 routine pa68goodfile at rt/prelude/standard.a68:1338:25: 72 instructions
+# routine 1274 routine pa68goodpage at rt/prelude/standard.a68:1346:25: 65 instructions
+# routine 1275 routine pa68goodline at rt/prelude/standard.a68:1353:25: 65 instructions
+# routine 1280 routine pa68newlineof at rt/prelude/standard.a68:1386:26: 183 instructions
+# routine 1281 routine newline at rt/prelude/standard.a68:1401:22: 13 instructions
+# routine 1282 routine pa68newpageof at rt/prelude/standard.a68:1405:26: 200 instructions
+# routine 1288 routine pa68room at rt/prelude/standard.a68:1463:20: 37 instructions
+# routine 1289 routine pa68ahead at rt/prelude/standard.a68:1469:21: 33 instructions
+# routine 1291 routine pa68putcharof at rt/prelude/standard.a68:1475:27: 58 instructions
+# routine 1293 routine pa68putrun at rt/prelude/standard.a68:1482:23: 106 instructions
+# routine 1295 routine pa68nextposof at rt/prelude/standard.a68:1506:27: 46 instructions
+# routine 1302 routine pa68putstringof at rt/prelude/standard.a68:1559:29: 82 instructions
+# routine 1304 routine pa68putitemof at rt/prelude/standard.a68:1572:27: 118 instructions
+# routine 1305 routine pa68realtext at rt/prelude/standard.a68:1584:25: 14 instructions
+# routine 1306 routine pa68compltext at rt/prelude/standard.a68:1586:26: 14 instructions
+# routine 1308 routine pa68bitstext at rt/prelude/standard.a68:1589:25: 73 instructions
+# routine 1309 routine put at rt/prelude/standard.a68:1591:18: 535 instructions
+# routine 1310 routine print at rt/prelude/standard.a68:1629:20: 5 instructions
+# routine 1337 routine pa68noheads at rt/prelude/standard.a68:1946:24: 35 instructions
+# routine 1962 module DISTANT at tests/mod/inc/distant.a68:4:3: 4 instructions
+# routine 1963 routine far at tests/mod/inc/distant.a68:4:18: 4 instructions

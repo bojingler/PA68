@@ -90,7 +90,11 @@ BEGIN
   putf (m, ($ 4 (3d x) $, 1, 22, 333, 444));
   putf (m, ($ l "0123456789abc" d $, 7));
   close (m);
+  # (X236) a line-end routine that yields FALSE: check pos asks it once, and where it has made a newline the characters
+    go on there (where it has not, put char is undefined: fail_format_line_ended_routine.a68; until X236 the
+    characters were written behind the end of the line) #
   FILE u; establish (u, dir + "/pa68-pictures-unmended.txt", stand_back_channel, 1, 6, 10);
+  on_line_end (u, (REF FILE f) BOOL: (newline (f); FALSE));
   putf (u, ($ "ab" 6d x, 3a "lit", 4d $, 123456, "xyz", 7890));
   close (u);
 

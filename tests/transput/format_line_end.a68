@@ -1,0 +1,50 @@
+COMMENT format_line_end - what a format writes where a line ends, and does not fail (X236: where the line has ended
+  and the line-end routine has not mended it, put char is undefined, fail_format_line_ended*.a68). In books of fixed
+  size of lines of four characters: (a) a line-end routine that makes a newline and yields TRUE mends the line, and
+  check pos goes on; (b) one that makes a newline and yields FALSE leaves the position on a line that has not ended,
+  and put char writes there (RR 10.3.3.2.c, 10.3.3.1.b; spreads 087, 084); (c) a general pattern writes as put does,
+  behind next pos, whose default action at the end of a line is a newline (RR 10.3.5.1.a, 10.3.3.1.c); (d) the
+  alignment x is space, which takes a good line the same way and passes over what stands in the line (RR 10.3.5.i,
+  10.3.1.6.a, bb: a book of fixed size keeps its dots there); (e) literals that end where the line ends, followed by
+  the alignment l; (f) a value whose frames the rest of the line takes, written as one run; (g) a choice pattern read
+  where its first literal reaches beyond the line: read char by char only while the line has not ended (RR 10.3.5.2.a,
+  spread 102), it is not found, and the second literal is COMMENT
+BEGIN
+  PROC show = (STRING what, REF [] [] [] CHAR text) VOID:
+    BEGIN print ((what, ":"));
+          FOR l FROM 1 LWB text[1] TO 1 UPB text[1] DO print ((" |", text[1][l], "|")) OD;
+          print (new_line)
+    END;
+  PROC blank = (REF [] [] [] CHAR text) VOID:
+    FOR l FROM 1 LWB text[1] TO 1 UPB text[1] DO FOR c FROM LWB text[1][l] TO UPB text[1][l] DO text[1][l][c] := "." OD OD;
+  [1 : 1] [1 : 3] [1 : 4] CHAR a; blank (a);
+  FILE fa; associate (fa, a);
+  on_line_end (fa, (REF FILE g) BOOL: (new_line (g); TRUE));
+  putf (fa, ($ "abcdefgh" $));
+  show ("(a)", a);
+  [1 : 1] [1 : 3] [1 : 4] CHAR b; blank (b);
+  FILE fb; associate (fb, b);
+  on_line_end (fb, (REF FILE g) BOOL: (new_line (g); FALSE));
+  putf (fb, ($ "abcdefgh" $));
+  show ("(b)", b);
+  [1 : 1] [1 : 3] [1 : 4] CHAR c; blank (c);
+  FILE fc; associate (fc, c);
+  putf (fc, ($ g $, "abcdefgh"));
+  show ("(c)", c);
+  [1 : 1] [1 : 3] [1 : 4] CHAR d; blank (d);
+  FILE fd; associate (fd, d);
+  putf (fd, ($ "abcd" 2x "e" $));
+  show ("(d)", d);
+  [1 : 1] [1 : 3] [1 : 4] CHAR e; blank (e);
+  FILE fe; associate (fe, e);
+  putf (fe, ($ "ab" 1"cd" l "efgh" l $));
+  show ("(e)", e);
+  [1 : 1] [1 : 3] [1 : 4] CHAR h; blank (h);
+  FILE fh; associate (fh, h);
+  putf (fh, ($ "a" 3d l $, 123));
+  show ("(f)", h);
+  [1 : 1] [1 : 1] [1 : 3] CHAR k; k[1][1] := "abc";
+  FILE fk; associate (fk, k);
+  INT chosen; getf (fk, ($ c ("abcde", "ab") $, chosen));
+  print (("(g): ", whole (chosen, 0), " at ", whole (char_number (fk), 0), new_line))
+END

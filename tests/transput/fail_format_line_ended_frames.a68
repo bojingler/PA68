@@ -1,0 +1,16 @@
+COMMENT fail_format_line_ended_frames - the frames of a pattern under a format, where the line does not take them all,
+  are written character by character, each behind check pos (RR 10.3.5.1.b edit string, spread 101): a line-end
+  routine of the program's that yields FALSE and leaves the line ended has not mended it, and the next digit is the
+  Report's undefined put char (RR 10.3.3.1.b, spread 084): F-transput.  The first value fits its line of six
+  characters (a run, written at once), the second does not: four digits fit, the fifth fails behind the routine's one
+  call.  Until X236 the digits were written behind the end of the line of the named book COMMENT
+BEGIN
+  STRING tmp = getenv ("TMPDIR"); STRING dir = (tmp = "" | "/tmp" | tmp);
+  FILE f; establish (f, dir + "/pa68-line-ended-frames.txt", stand_back_channel, 0, 0, 6);
+  INT calls := 0;
+  on_line_end (f, (REF FILE g) BOOL: (calls +:= 1; print (("line end ", whole (calls, 0), new_line)); FALSE));
+  putf (f, ($ "ab" 4d l $, 1234));
+  print (("one line written", new_line));
+  putf (f, ($ "ab" 6d $, 123456));
+  print (("not reached", new_line))
+END

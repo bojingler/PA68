@@ -1,13 +1,15 @@
-COMMENT line_room - (X214) a line of a book in memory that was written beyond its room (under a format a character is
-  written where the line has ended and the line-end routine has not mended it: the Report's put char is undefined
-  there) is read as far as its room, and a place behind its room is no good place for a writer either: the Report's
-  line ended asks the book bounds (RR 10.3.1.5.f, spread 077).  Until X214 the characters behind the room were read,
-  and a character was written behind the room without the event COMMENT
+COMMENT line_room - (X214) a line of a book in memory that is longer than its room is read as far as its room, and a
+  place behind its room is no good place for a writer either: the Report's line ended asks the book bounds (RR
+  10.3.1.5.f, spread 077).  Such a line comes from the host file of a named book opened again in the run that
+  established it, which gets the bounds establish gave it whatever its file holds (here the file is written through a
+  stream between).  Until X214 the characters behind the room were read, and a character was written behind the room
+  without the event; until X236 a format wrote such a line where the line-end routine had not mended the end of the
+  line (the Report's put char is undefined there: fail_format_line_ended.a68) COMMENT
 BEGIN
   STRING tmp = getenv ("TMPDIR"); STRING dir = (tmp = "" | "/tmp" | tmp);
-  FILE f; VOID (establish (f, dir + "/pa68-room.txt", stand_back_channel, 0, 0, 4));
-  putf (f, ($ "abcdef" $));
-  reset (f);
+  FILE f; VOID (establish (f, dir + "/pa68-room.txt", stand_back_channel, 0, 0, 4)); close (f);
+  FILE w; VOID (establish (w, dir + "/pa68-room.txt", stand_out_channel, 0, 0, 0)); put (w, "abcdef"); close (w);
+  VOID (open (f, dir + "/pa68-room.txt", stand_back_channel));
   STRING s; get (f, s);
   print (("read ", s, new_line));
   set (f, 1, 1, 5);

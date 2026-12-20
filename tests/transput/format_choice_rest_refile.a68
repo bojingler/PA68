@@ -1,0 +1,19 @@
+COMMENT format_choice_rest_refile - the insertion of a picture behind a choice pattern is staticized behind the chosen
+  literal, its replicators called then (RR 10.3.5.1.a, 10.3.5.2.a, spreads 100, 102; X214), and then put insertion or
+  get insertion goes on with f (RR 10.3.5.g, h): a replicator that gives the file another book has the insertion written
+  into the new book, or read from it.  Until the review of X236 the record of the old book was used there (X126: the
+  record is looked up again behind every routine of the program) COMMENT
+BEGIN
+  [1 : 1] [1 : 1] [1 : 6] CHAR one, two;
+  FOR c TO 6 DO one[1][1][c] := "."; two[1][1][c] := "." OD;
+  FILE f; associate (f, one);
+  PROC to_two = INT: (associate (f, two); 1);
+  putf (f, ($ b ("y", "n") n (to_two) "!" $, TRUE));
+  print (("one [", one[1][1], "] two [", two[1][1], "]", new_line));
+  [1 : 1] [1 : 1] [1 : 3] CHAR three, four;
+  three[1][1] := "y?."; four[1][1] := "!xy";
+  FILE g; associate (g, three);
+  PROC to_four = INT: (associate (g, four); 1);
+  BOOL b; getf (g, ($ b ("y", "n") n (to_four) "!" $, b));
+  print (("read ", b, " at ", whole (char_number (g), 0), new_line))
+END

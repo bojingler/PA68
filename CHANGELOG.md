@@ -7,7 +7,20 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-20
 
-- **X237**: an event routine or a routine of a format that a file keeps, over a clause of labels (a serial clause that
+- **X236**: under a format a character where its line has ended, and the line-end routine (the default, or the
+  program's) has not mended it, is the Report's undefined `put char` (RR 10.3.3.1.b; `check pos` makes no newline of
+  its own, 10.3.3.2.c, 10.3.1.6.dd) and fails with `F-transput` ("writing beyond the end of the line") on every
+  engine, as reading there did ("reading beyond the end of the line"); a routine that makes a newline mends the
+  line, whatever it yields. Until X236 the character was written behind the end of the line: a stream or a named
+  book that `establish` gave lines of `c` characters got longer lines, and a book of fixed size refused it in other
+  words. The standard output and strings as books have no bound on their lines. In `tests/transput`:
+  `fail_format_line_ended*.a68`, `format_line_end.a68`, `fail_format_read_line_ended*.a68`; `line_room.a68`,
+  `named_book_bounds.a68` and `pictures.a68` no longer write behind the end of a line. The review found the literal a
+  choice pattern chooses written in read mood behind its replicators (which may read the file: the logical-file-end
+  routine was called from a write, and the first form failed where the line had room); it is written in write mood
+  as put insertion has it, read in read mood on input, and the record is looked up behind the picture's own
+  insertion (`format_choice_*.a68`, `tests/repl/format_choice_mood.in`).
+- **X237** `7e2c4ed`: an event routine or a routine of a format that a file keeps, over a clause of labels (a serial clause that
   declares nothing, RR 3.2.2.b) that has ended, went back into the ended clause on every engine when its jump to the
   clause's label came: the clause had no bracket, and the witness of D74 and D76 took it as alive.  Now such a clause,
   where a routine text or a unit of a format inside it reaches one of its labels, enters two entries of its frame's

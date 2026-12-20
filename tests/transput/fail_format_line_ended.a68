@@ -1,0 +1,14 @@
+COMMENT fail_format_line_ended - under a format a character is written by check pos and put char (RR 10.3.5.g,
+  10.3.3.2.c, 10.3.3.1.b; spreads 097, 087, 084): check pos calls the line-end routine where the line has ended and
+  makes no newline of its own, and where the routine leaves the line ended (here the default, which yields FALSE and
+  changes nothing), put char is undefined: F-transput.  The literals fill a stream of lines of five characters, one to
+  its end; the alignment l begins the second, whose sixth character fails.  Until X236 the character was written
+  behind the end of the line (the line of the stream grew beyond the five characters establish gave it) COMMENT
+BEGIN
+  STRING tmp = getenv ("TMPDIR"); STRING dir = (tmp = "" | "/tmp" | tmp);
+  FILE f; establish (f, dir + "/pa68-line-ended.txt", stand_out_channel, 0, 0, 5);
+  putf (f, ($ "abcde" l "fghij" $));
+  print (("two lines written", new_line));
+  putf (f, ($ "k" $));
+  print (("not reached", new_line))
+END

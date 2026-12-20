@@ -1,0 +1,13 @@
+COMMENT fail_format_line_ended_q - the alignment q under a format writes a blank behind check pos (RR 10.3.5.i, spread
+  098): where the line has ended and the default line-end routine has not mended it, that is the Report's undefined put
+  char (RR 10.3.3.1.b, spread 084), F-transput.  In a book of fixed size: two blanks complete the first line, a third
+  behind a full second line fails.  Until X236 the book refused the blank in its own words ("writing outside the
+  associated text") COMMENT
+BEGIN
+  [1 : 1] [1 : 2] [1 : 4] CHAR text; FOR l TO 2 DO FOR c TO 4 DO text[1][l][c] := "." OD OD;
+  FILE f; associate (f, text);
+  putf (f, ($ "ab" 2q l $));
+  print (("[", text[1][1], "]", new_line));
+  putf (f, ($ "abcd" q $));
+  print (("not reached", new_line))
+END

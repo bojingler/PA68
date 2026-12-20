@@ -1,0 +1,16 @@
+COMMENT fail_format_line_ended_routine - a line-end routine that yields FALSE is not asked again by check pos (RR
+  10.3.3.2.c, spread 087), and what follows depends on where it has left the position: on its first call it makes a
+  newline, the line has not ended, and the character is written on the next line as the Report's put char writes it;
+  on its second call it changes nothing, the line has ended, and the character is the Report's undefined put char (RR
+  10.3.3.1.b, spread 084): F-transput.  The frames of a string pattern on a stream of lines of three characters.
+  Until X236 the second call was followed by the character behind the end of the line COMMENT
+BEGIN
+  STRING tmp = getenv ("TMPDIR"); STRING dir = (tmp = "" | "/tmp" | tmp);
+  FILE f; establish (f, dir + "/pa68-line-ended-routine.txt", stand_out_channel, 0, 0, 3);
+  INT calls := 0;
+  on_line_end (f, (REF FILE g) BOOL: (calls +:= 1; (calls = 1 | new_line (g)); FALSE));
+  putf (f, ($ 5a $, "abcde"));
+  print (("calls ", whole (calls, 0), ", at ", whole (line_number (f), 0), " ", whole (char_number (f), 0), new_line));
+  putf (f, ($ 3a $, "fgh"));
+  print (("not reached", new_line))
+END

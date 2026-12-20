@@ -1,0 +1,13 @@
+COMMENT fail_format_line_ended_choice - the literal a choice pattern chooses is written by put insertion, each character
+  behind check pos (RR 10.3.5.1.a, spread 100; 10.3.5.g, spread 097): what the line takes goes as a run, and the first
+  character behind the end of the line, which the default line-end routine has not mended, is the Report's undefined
+  put char (RR 10.3.3.1.b, spread 084): F-transput.  A stream of lines of four characters: "no" fits, "ab" with "yes"
+  does not.  Until X236 the "s" was written behind the end of the line COMMENT
+BEGIN
+  STRING tmp = getenv ("TMPDIR"); STRING dir = (tmp = "" | "/tmp" | tmp);
+  FILE f; establish (f, dir + "/pa68-line-ended-choice.txt", stand_out_channel, 0, 0, 4);
+  putf (f, ($ b ("yes", "no") l $, FALSE));
+  print (("one line written", new_line));
+  putf (f, ($ "ab" b ("yes", "no") $, TRUE));
+  print (("not reached", new_line))
+END

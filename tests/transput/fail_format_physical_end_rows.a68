@@ -1,0 +1,13 @@
+COMMENT fail_format_physical_end_rows - under a format the physical end is asked before the end of the line (D111: the
+  failure names the end of the book, as without a format): rows of one page of one line, a literal behind the alignment
+  l, where the default page-end routine has made a newpage behind the last page.  There the line has ended too (the
+  book bounds give a page behind the book no line), and the failure is still the physical end's (X236: the end of the
+  line is asked behind it) COMMENT
+BEGIN
+  [1 : 1] [1 : 1] [1 : 3] CHAR text; text[1][1] := "...";
+  FILE f; associate (f, text);
+  putf (f, ($ "abc" $));
+  print (("[", text[1][1], "]", new_line));
+  putf (f, ($ l "d" $));
+  print (("not reached", new_line))
+END

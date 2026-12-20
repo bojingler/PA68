@@ -155,11 +155,15 @@ goes on in the next line up to the new one (the review of X214: the terminator w
 `tests/transput/term_in_routine.a68`).
 
 The Report's distinction between a line's content and its room matters for memory books:
-reading stops at the content, writing may fill the room (`maxc`). A line that was written beyond
-its room (under a format a character is written where the line has ended and its routine did not
-mend it) is read as far as its room, and no place behind its room is taken for good, by a reader
+reading stops at the content, writing may fill the room (`maxc`). A line longer than its room (the
+text of a named book's host file, where the book is opened again in the run that established it and
+has its bounds again; until X236 also a line that a format wrote behind its end) is read as far as
+its room, and no place behind its room is taken for good, by a reader
 or by a writer: the Report's `line ended` asks the book bounds (RR 10.3.1.5.f, spread 077; X214:
-until then `pa68_ahead` took such a place for good; `tests/transput/line_room.a68`). `check pos` is the Report's
+until then `pa68_ahead` took such a place for good; `tests/transput/line_room.a68`). A line that a newline has
+shortened on a compressible book has its characters as the Report's book bounds for a writer too (RR
+10.3.1.6.aa, c): PA/68 gives it the room, a difference that stands in the roadmap (the review of X236, F3).
+`check pos` is the Report's
 (RR 10.3.3.2.c, spread 087; X150): a good page first, which asks the logical end of a reader, the
 physical end of a writer and the end of the page, with `newpage` where the page-end routine yields
 false; then the line-end routine, again while it yields true and the line has still ended; no
@@ -174,10 +178,27 @@ a string paid a tenth more for those, X150's review). So a
 string that is read where a newline has taken the position behind the last line of a page goes
 on at the next page (`tests/transput/read_page_end.a68`), and a format that writes behind the
 last line of a page writes on the next. Until X150 `check pos` called one event routine and
-nothing else. A character under a format is written where `check pos` leaves the position,
-whatever came of it, except at the physical end, which is the failure there (the Report's
-`put char` finds no line beyond the book); where the line has ended and its routine did not
-mend it, the Report's `put char` is undefined and PA/68 writes on (ROADMAP). Event routines and associated names are stored in the
+nothing else. A character under a format is written where `check pos` leaves the position, as
+the Report's `put char` writes it (RR 10.3.3.1.b, spread 084): at the physical end it finds no
+line beyond the book, and where the line has ended and its routine (the default, or the
+program's) did not mend it, `put char` is undefined; both are `F-transput` ("the book has no
+page left (the physical file end)", "writing beyond the end of the line"), as a character read
+there is (`get char`, RR 10.3.3.2.b, spread 086: "reading beyond the end of the line").
+`check pos` makes no newline of its own (RR 10.3.1.6.dd, spread 078: the default actions of the
+events are "except in the case of formatted transput"): a format that writes past the end of a
+line where no routine mends it fails, and a routine that makes a newline mends it, whether it yields
+true (`check pos` asks again and finds a good line) or false (the character goes on behind the
+newline). Formatless transput (`put`, `get`, a general pattern) and the alignment `x` go through
+`next pos` and `space`, whose default action at a line end is a newline. The standard
+output, `create` and strings as books have no bound on their lines; `establish` with a number of
+characters and rows of characters have one. Until X236 such a character was written behind the
+end of its line (a stream's line grew beyond the characters `establish` gave it, a named book's
+beyond its room; a book of fixed size refused it as "writing outside the associated text";
+`tests/transput/fail_format_line_ended*.a68`, `format_line_end.a68`,
+`fail_format_read_line_ended*.a68`). The literal a choice pattern chooses is written in write mood
+behind its replicators, which may have read the file (put insertion sets it, RR 10.3.5.1.a, 10.3.5.g),
+and read in read mood on input; behind the picture's own insertion, staticized there with its
+routines, the record is looked up again (the review of X236). Event routines and associated names are stored in the
 file table through the holes `primal routine`/`primal name`, which count them as primal. The
 scope of an associated name is checked where the file is associated (above). An event routine may
 be set over any environ and is checked where the file calls it (X123, decision D74: the Report
