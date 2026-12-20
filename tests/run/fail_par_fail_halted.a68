@@ -1,0 +1,12 @@
+COMMENT fail_par_fail_halted - (X238; Foundation 4.3, Amendment 1, A-46) a failure and constituents halted at DOWN: the
+  first and the second constituent halt at DOWNs that only the third could raise, and the third fails instead.  The
+  condition for deadlock is assessed only while no failure has occurred: the program failure is the third's, never of
+  class deadlock, and the halted constituents are terminated COMMENT
+BEGIN
+  SEMA s = LEVEL 0, t = LEVEL 0;
+  INT zero := 0;
+  PAR (BEGIN DOWN s; print (("never", newline)) END,
+       BEGIN DOWN t; print (("never", newline)) END,
+       BEGIN print (("the third", newline)); print ((whole (1 OVER zero, 0), newline)); UP s; UP t END);
+  print (("not reached", newline))
+END

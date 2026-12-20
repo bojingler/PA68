@@ -1,0 +1,1 @@
+fail_cast_fp4_int_over.a68:20:54: error F-real-exception: real overflow in a short real in task main

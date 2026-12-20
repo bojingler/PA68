@@ -7,6 +7,24 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-20
 
+- **X238**: the test lists of Foundation 1.3.1 (section 10.3's lists for Amendments 2 to 5, Amendment 1's rule of
+  section 4.3, section 10.4's category 4) held item by item against the tests: `doc/testlists.md`, a row an item with the
+  list's own words, the tests, the targets of the whole check that run them and the configurations of section 10.7,
+  held to the tree by `make check-testlists` (`tests/tools/testlists-check.py`, which reads the Makefile's recipes as
+  make expands them; proven on texts with one defect each). The items no test held got tests, each worked out before
+  its first run: an event routine called many times after changes that leave its condition
+  (`tests/transput/event_turns.a68`), deadlock with and without durable callbacks (`tests/ffi/deadlock_durable_waits.a68`,
+  `fail_deadlock_released.a68`, `fail_deadlock_released_waiting.a68`, `tests/run/fail_deadlock_none.a68`), the
+  declarers of `PURE PROC` with bounds beside `PROC`'s (`fail_pure_proc_declarers.a68`), every operator that widens an
+  integral operand at every size, in programs and in `DPAR FOR` bodies, against X232's model (`mixed_forms.a68`,
+  `tests/fp/mixed_forms_long.a68`, and 40 programs `fail_beyond_fp8_*` and `fail_beyond_fp4_*` for each result beyond
+  the format, and 12 programs `fail_cast_*` for each kind of cast form beyond it), failures of several constituents of
+  parallel clauses (`fail_par_*.a68`); and the runs at more workers than one that the lists ask for. A target counts as
+  running a test only where a recipe line runs it on an engine, and every part of the five lists must be quoted by a
+  row (the review's findings). Seven findings for the owner (where the Foundation's words and what PA/68 does or has
+  part) and two old defects (a deadlock that a callback's release brings about is reported by the compiled engines
+  without its position; `event not mended` is positioned in the prelude, not at the transput's call) stand in the
+  document and the roadmap.
 - **X236**: under a format a character where its line has ended, and the line-end routine (the default, or the
   program's) has not mended it, is the Report's undefined `put char` (RR 10.3.3.1.b; `check pos` makes no newline of
   its own, 10.3.3.2.c, 10.3.1.6.dd) and fails with `F-transput` ("writing beyond the end of the line") on every

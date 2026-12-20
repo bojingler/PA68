@@ -1,0 +1,1 @@
+fail_deadlock_released_waiting.a68:17:3: error F-deadlock: the user task is halted at DOWN in task main

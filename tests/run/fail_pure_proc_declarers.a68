@@ -1,0 +1,18 @@
+COMMENT fail_pure_proc_declarers - (X238; Foundation 2.13.1, 10.3, Amendment 4, D124) the parameter and result
+  declarers of PURE PROC are formal, as those of PROC are (RR 4.6.1.b, g, l): bounds or FLEX in them are diagnosed as in
+  the unqualified PROC (E-MODE-137), also where the PURE PROC follows FUT.  Each line beside its PROC form COMMENT
+BEGIN
+  PROC ([1 : 3] INT) INT plain_bounds_parameter = SKIP;
+  PROC (INT) [1 : 3] INT plain_bounds_yield = SKIP;
+  PROC (FLEX [] INT) INT plain_flex_parameter = SKIP;
+  PROC (INT) FLEX [] INT plain_flex_yield = SKIP;
+  PURE PROC ([1 : 3] INT) INT pure_bounds_parameter = SKIP;
+  PURE PROC (INT) [1 : 3] INT pure_bounds_yield = SKIP;
+  PURE PROC (FLEX [] INT) INT pure_flex_parameter = SKIP;
+  PURE PROC (INT) FLEX [] INT pure_flex_yield = SKIP;
+  FUT PURE PROC ([1 : 3] INT) INT fut_bounds_parameter = SKIP;
+  FUT PURE PROC (INT) [1 : 3] INT fut_bounds_yield = SKIP;
+  FUT PURE PROC (FLEX [] INT) INT fut_flex_parameter = SKIP;
+  FUT PURE PROC (INT) FLEX [] INT fut_flex_yield = SKIP;
+  SKIP
+END

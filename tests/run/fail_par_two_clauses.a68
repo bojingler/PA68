@@ -1,0 +1,16 @@
+COMMENT fail_par_two_clauses - (X238; Foundation 4.3, Amendment 1, A-46) constituents of two parallel clauses, each
+  inside a constituent of a third, that can each fail: one failure outcome is the program failure, the one that occurs
+  first in PA/68's order of the fibers (a change only where one would halt, at a parallel clause and at a constituent's
+  end; the constituents of an inner clause where their constituent stands in the outer order: a1 and a2 halt, b1 raises
+  both semaphores and fails before any other runs again); the others are terminated before they fail.  The same on
+  every engine and at any number of workers COMMENT
+BEGIN
+  SEMA s = LEVEL 0, t = LEVEL 0;
+  [1 : 2] INT r := (1, 2);
+  INT zero := 0;
+  PAR (PAR (BEGIN print (("a1", newline)); DOWN s; print (("a1 goes on", newline)); print ((whole (r[0], 0), newline)) END,
+            BEGIN print (("a2", newline)); DOWN t; print (("a2 goes on", newline)); print ((whole (1 OVER zero, 0), newline)) END),
+       PAR (BEGIN print (("b1", newline)); UP s; UP t; print (("b1 goes on", newline)); print ((whole (r[3], 0), newline)) END,
+            BEGIN print (("b2", newline)); print ((whole (2 OVER zero, 0), newline)) END));
+  print (("not reached", newline))
+END

@@ -4,7 +4,7 @@
 
 **Status:** Draft, true of the implementation it is released with; it becomes final, and the
 diagnostic codes frozen, at Beta 1 (`ROADMAP.md`, the table of releases). It says, construct by construct, what of the
-Foundation Specification (Release 1.3.1 with its Amendments 1 to 4), of the Revised Report it builds on, of Companion M (`spec/modules.md`) and
+Foundation Specification (Release 1.3.1 with its Amendments 1 to 5), of the Revised Report it builds on, of Companion M (`spec/modules.md`) and
 of Companion F (`spec/foreign_interface.md`) the implementation does: implemented, or excluded by name with the reason
 and the place where a program meets the exclusion. It restates nothing: the specification says what a construct means,
 `spec/manifest.md` what PA/68 chooses where the Report leaves the choice, `doc/diagnostics.md` what each code means.
@@ -225,6 +225,7 @@ and the whole check (`make check`) runs it on every change.
 | Construct | Status | Where a program meets it |
 |---|---|---|
 | diagnostics as `FILE:LINE:COLUMN: error CODE: MESSAGE`, codes per family (O-2.1, O-2.4) | yes | `doc/diagnostics.md`, held to the sources by `make check-codes` |
+| the tests that Foundation §10.3 lists for Amendments 2 to 5, Amendment 1's rule of §4.3 and §10.4's category 4 (Foundation §10.2: requirements linked to their tests) | yes | `doc/testlists.md`, a row an item, held to the tests and to the targets that run them by `make check-testlists`; the items no test can hold in PA/68, and where a test pins what differs from the Foundation's words, stand there as findings for the owner |
 | the statuses 0 to 3 and 70 to 72 (O-3.4) | otherwise | as `doc/options.md` has them, with two differences: the tools that dump a pass end with 1 where a text is refused (O-3.4 gives 3), and the drivers count a fault of the compiler's verifier among the errors of the text, so the compiler ends with 3 (O-3.4 gives 70; `src/driver`) |
 | the check set: `bounds`, `overflow`, `real` (O-4.1) | otherwise | those three names (`--check`, `PR check LIST PR`); the scope, nil, undefined-value and assertion checks of O-4.1 are always on and have no names (D78: `--check=nil` is refused); there is no isolation check (section 7) |
 | the standard environment given with an option of its own (D79) | chosen | `--standard`; a unit of the standard environment given with `--prelude` is `E-MOD-16` |

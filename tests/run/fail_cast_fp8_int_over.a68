@@ -1,0 +1,22 @@
+COMMENT fail_cast_fp8_int_over - (X238; Foundation 9.1, 10.3, Amendment 5; the review of X238, F5) at SHORT SHORT (FP8),
+  where widening is not total, the quotient of two integers with an integral operand beyond L max real: the form takes
+  the integer at its exact value and its result lies within the format, no failure; the same formula with the operand
+  widened by a cast (SHORT SHORT REAL (k)) is the Report's definition, and no value of the format is close to the
+  integer: a real overflow at the cast. One of the family fail_cast_*, a program for each kind of form (with
+  fail_widen_integral_cast.a68 and fail_widen_cast_fp4.a68); the expected output is X232's model's
+  (plan/scratch/x238/gen_x238.py) COMMENT
+BEGIN
+  PROC mp = (REAL x) STRING:
+    BEGIN REAL y := x; INT e := 0;
+          WHILE ABS y >= 4611686018427387904.0 DO y := y / 2.0; e +:= 1 OD;
+          WHILE y /= REAL (ENTIER y) DO y := y * 2.0; e -:= 1 OD;
+          INT m := ENTIER y;
+          WHILE (m /= 0 | NOT ODD m | FALSE) DO m := m OVER 2; e +:= 1 OD;
+          whole (m, 0) + "p" + whole (e, 0)
+    END;
+  PROC tf = (BOOL b) STRING: (b | "T" | "F");
+  SHORT SHORT INT k = SHORT SHORT 1000, d = SHORT SHORT 1000;
+  print (("form ", mp (LENG LENG (k / d)), new_line));
+  SHORT SHORT REAL r = SHORT SHORT REAL (k) / SHORT SHORT REAL (d);
+  print (("not reached", new_line))
+END

@@ -1,0 +1,11 @@
+COMMENT fail_not_mended_format_once - (X238; Foundation 3.8, 10.3, Amendment 2) a format-end routine that yields TRUE
+  having changed nothing of the file and given no new format is called once: the Report calls undefined there (RR
+  10.3.5.b), which PA/68's policy makes the failure event not mended, without a second call.  The file is a string's
+  book and the routine counts its calls on the standard output, another file (fail_not_mended_format.a68 has the routine
+  on the file it writes, where it may print nothing) COMMENT
+BEGIN
+  STRING t; FILE f; associate (f, t); INT calls := 0;
+  on_format_end (f, (REF FILE g) BOOL: (calls +:= 1; print (("call ", whole (calls, 0), new_line)); TRUE));
+  putf (f, ($ d $, 1, 2));
+  print (("not reached", new_line))
+END

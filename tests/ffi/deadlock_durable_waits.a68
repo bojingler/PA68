@@ -1,0 +1,32 @@
+COMMENT deadlock_durable_waits - (X238; Foundation 4.3, 10.3, Amendment 3, A-48) a program all of whose logical tasks
+  are blocked while a durable callback exists waits, and goes on when foreign code calls it: a thread of the C library
+  calls the callback some time after the program has halted, and the callback raises the semaphore.  First the user
+  task alone halted at a DOWN; then both constituents of a parallel clause halted at DOWNs, which the next call of the
+  callback raises one after the other.  The same program after the release of its last durable callback fails with
+  deadlock (fail_deadlock_released.a68, fail_deadlock_released_waiting.a68), and without one it fails at once
+  (tests/run/fail_deadlock_none.a68) COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+  PROC undurable = (FOREIGN f) VOID: NEST PA68 "release callback";
+  PROC (INT, FOREIGN) INT later_keep = NEST C "ffitest_later_keep";
+  PROC (INT, INT) INT later_start = NEST C "ffitest_later_start";
+  PROC INT later_join = NEST BLOCKING C "ffitest_later_join";
+  SEMA s = LEVEL 0, t = LEVEL 0, u = LEVEL 0;
+  INT seen := 0;
+  FOREIGN h = durable ((INT k) INT: BEGIN seen +:= 1; (k = 1 | UP s | UP t; UP u); k END);
+  VOID (later_keep (0, h));
+  VOID (later_keep (1, h));
+  VOID (later_start (0, 200));
+  print (("halted", newline));
+  DOWN s;
+  print (("called ", whole (seen, 0), newline));
+  VOID (later_start (1, 200));
+  PAR (BEGIN DOWN t; print (("first constituent", newline)) END,
+       BEGIN DOWN u; print (("second constituent", newline)) END);
+  print (("called ", whole (seen, 0), newline));
+  VOID (later_join);
+  undurable (h);
+  print (("released", newline))
+END

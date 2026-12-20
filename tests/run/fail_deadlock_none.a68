@@ -1,0 +1,10 @@
+COMMENT fail_deadlock_none - (X238; Foundation 4.3, 10.3, Amendment 3) the program of tests/ffi/deadlock_durable_waits.a68 without
+  a durable callback: the user task halted at a DOWN that nothing can raise is a deadlock at once, as it was before
+  Amendment 3 COMMENT
+BEGIN
+  SEMA s = LEVEL 0;
+  INT seen := 0;
+  print (("halted", newline));
+  DOWN s;
+  print (("not reached ", whole (seen, 0), newline))
+END

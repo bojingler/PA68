@@ -1,0 +1,19 @@
+COMMENT fail_deadlock_released_waiting - (X238; Foundation 4.3, 10.3, Amendment 3, A-48) the user task is halted at a
+  DOWN while a durable callback exists, so it waits; a thread of the C library calls the callback, which releases
+  itself, the last durable callback, and raises nothing: at that moment every logical task is blocked and nothing can
+  unblock one, and the program fails with deadlock COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+  PROC undurable = (FOREIGN f) VOID: NEST PA68 "release callback";
+  PROC (INT, FOREIGN) INT later_keep = NEST C "ffitest_later_keep";
+  PROC (INT, INT) INT later_start = NEST C "ffitest_later_start";
+  SEMA s = LEVEL 0;
+  FOREIGN h := durable ((INT k) INT: BEGIN print (("called, released", newline)); undurable (h); k END);
+  VOID (later_keep (0, h));
+  VOID (later_start (0, 200));
+  print (("halted", newline));
+  DOWN s;
+  print (("not reached", newline))
+END

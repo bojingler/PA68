@@ -1080,7 +1080,7 @@ check-version: stage0 runtime
 # (`make fuzz`), which write beside it, follow that half in its lane.  The halves are to take about the same time: a
 # target is placed by what the halves take (V11: in a validation the first took 12 minutes and the second 6 until
 # check-lib went to the second).
-CHECKS_ONE := check-style check-version check-prelude check-generated check-dispatch check-limits check-start check-level check-baseline check-simd check-options check-skill check-codes check-writes check-ffi check-repl check-shipped check-jit check-mcts check-dwarf check-purity check-fuzz
+CHECKS_ONE := check-style check-version check-prelude check-generated check-dispatch check-limits check-start check-level check-baseline check-simd check-options check-skill check-codes check-testlists check-writes check-ffi check-repl check-shipped check-jit check-mcts check-dwarf check-purity check-fuzz
 CHECKS_TWO := check-vec check-cuda-tools check-coexec check-install check-lex check-boot check-syntax check-modes check-ident check-coerce check-operators check-scope check-effects check-ir check-run check-self check-c check-native check-native-run check-maps check-par check-modgen check-modlife check-sep check-gc check-fp check-opt check-lib
 check: $(CHECKS_ONE) $(CHECKS_TWO)
 check-one: $(CHECKS_ONE)
@@ -1476,6 +1476,47 @@ check-skill: stage0 runtime
 # doc/options.md, both ways; first the checker itself on texts with one defect each (tests/tools/codes-check.py)
 check-codes:
 > python3 tests/tools/codes-check.py --self-test --doc doc/diagnostics.md --options doc/options.md
+# (X238) the record of the Foundation's test lists (doc/testlists.md: Foundation 1.3.1 section 10.3's lists for Amendments 2
+# to 5, Amendment 1's rule of section 4.3, section 10.4's category 4) against the tree: every row quotes words of the
+# Foundation, names tests that a target of the whole check named in the row runs, in the configurations of section 10.7 it
+# claims; first the checker on texts with one defect each (tests/tools/testlists-check.py).  Then what the lists ask for
+# and no other target runs: the transput events, the operators that widen an integral operand and the parallel clauses
+# at four workers with and without the optimiser, the parallel clauses at 128; deadlock with durable callbacks on every
+# engine, the compiled ones at 1, 4 and 128 workers with and without the optimiser (fail_deadlock_released_waiting on the
+# reference engines alone until defect D1 of the compiled engines is repaired: ROADMAP); the forms at LONG and LONG LONG
+# on the interactive engine, with the optimiser, at four workers and on the interpreter that PA/68 built
+TESTLISTS_EVENTS := tests/transput/event_turns.a68 tests/transput/event_mended.a68 tests/transput/event_paths.a68 tests/transput/event_view.a68 \
+                    $(wildcard tests/transput/fail_not_mended_*.a68) tests/transput/fail_pages_true.a68 tests/transput/fail_pages_true_formatted.a68 \
+                    tests/transput/fail_format_exhausted.a68 tests/transput/fail_format_restart.a68 tests/transput/fail_format_no_picture.a68 \
+                    tests/transput/fail_char_suggestion.a68 tests/transput/fail_char_mood.a68 tests/transput/pages.a68 tests/transput/establish_pages.a68 \
+                    tests/transput/format_restarts.a68
+TESTLISTS_WIDEN := tests/run/mixed_forms.a68 tests/run/mixed_fp8_fp4.a68 tests/run/short_mixed_real.a68 tests/run/short_mixed_compl.a68 \
+                   tests/run/mixed_real_int.a68 tests/run/long_int_widen.a68 tests/run/widen_integral_example.a68 tests/run/real_int_compare.a68 \
+                   tests/run/fail_widen_integral_cast.a68 tests/run/fail_widen_cast_fp4.a68 tests/run/fail_mixed_fp8_beyond.a68 \
+                   tests/run/fail_mixed_fp4_beyond.a68 $(wildcard tests/run/fail_beyond_fp*.a68) $(wildcard tests/run/fail_cast_fp*.a68)
+TESTLISTS_PAR := tests/run/fail_par_two_fail.a68 tests/run/fail_par_two_clauses.a68 tests/run/fail_par_dpar_index.a68 tests/run/fail_par_fail_halted.a68 \
+                 tests/run/fail_await_in_par.a68 tests/run/par_l4.a68 tests/run/fail_par_nested.a68 tests/run/fail_down_alone.a68 tests/run/fail_deadlock_none.a68
+TESTLISTS_DURABLE := tests/ffi/deadlock_durable_waits.a68 tests/ffi/fail_deadlock_released.a68
+TESTLISTS_LONG := tests/fp/mixed_forms_long.a68 tests/fp/mixed_long_ints.a68
+check-testlists: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68jrun $(S1)/pa68run $(RT)/libpa68ffitest.so
+> python3 tests/tools/testlists-check.py --self-test --doc doc/testlists.md --spec spec/foundation_specification.md
+> for e in pa68crun pa68nrun; do for o in "" "--opt"; do PA68_WORKERS=4 python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus \
+>   --flags "--standard rt/prelude/standard.a68 $$o" --gnu-prelude rt/prelude/ga68compat.a68 --own $(TESTLISTS_EVENTS) $(TESTLISTS_WIDEN) $(TESTLISTS_PAR) --jobs 8 --timeout 900 || exit 1; done; done
+> for e in pa68crun pa68nrun pa68jrun; do PA68_WORKERS=128 python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus \
+>   --flags "--standard rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own $(TESTLISTS_PAR) --jobs 4 --timeout 600 || exit 1; done
+> for e in pa68run pa68i; do python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" \
+>   --own $(TESTLISTS_DURABLE) tests/ffi/fail_deadlock_released_waiting.a68 --jobs 3 --timeout 600 || exit 1; done
+> for e in pa68crun pa68nrun pa68jrun; do for w in 1 4 128; do PA68_WORKERS=$$w python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus \
+>   --flags "$(FFI_FLAGS)" --own $(TESTLISTS_DURABLE) --jobs 2 --timeout 600 || exit 1; done; done
+> for e in pa68crun pa68nrun; do for w in 1 4; do PA68_WORKERS=$$w python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus \
+>   --flags "$(FFI_FLAGS) --opt" --own $(TESTLISTS_DURABLE) --jobs 2 --timeout 600 || exit 1; done; done
+> python3 tests/tools/run-check.py --engine $(S0)/pa68jrun --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" \
+>   --gnu-prelude rt/prelude/ga68compat.a68 --own $(TESTLISTS_LONG) --jobs 2 --timeout 900
+> for e in pa68crun pa68nrun; do PA68_WORKERS=4 python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus \
+>   --flags "--standard rt/prelude/standard.a68 --opt" --gnu-prelude rt/prelude/ga68compat.a68 --own $(TESTLISTS_LONG) --jobs 2 --timeout 900 || exit 1; done
+> python3 tests/tools/run-check.py --engine $(S1)/pa68run --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" \
+>   --gnu-prelude rt/prelude/ga68compat.a68 --own $(TESTLISTS_LONG) --jobs 2 --timeout 900
+.PHONY: check-testlists
 # (M3) separate compilation: the hand tests on every engine (each in a directory of its own), and what a program's
 # compilation does against interfaces against what it does against the sources (the optimiser's account, the diagnostics)
 # (X172) the layer of devices (plan/x172_design.md): the vec tests on the four engines (the native one with the optimiser too)

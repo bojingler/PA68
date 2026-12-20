@@ -1,0 +1,79 @@
+COMMENT event_turns - (X238; Foundation 3.8, 10.3, Amendment 2) an event routine that yields TRUE many times in
+  succession, each time after a change that leaves its condition standing, is called every time: the Report asks the
+  condition again behind every TRUE (RR 10.3.1.6.e to g, 10.3.3.1.a, 10.3.3.2.c), and where something the test depends
+  on has changed the event is not "not mended" (D118).  The changes here are of what Foundation 3.8 names (the book
+  linked to the file, its position, the logical end), so that they are changes by the Amendment's words and by the
+  wider state PA/68 compares (doc/transput.md): three calls that change and leave the condition, then one that mends.
+  (a) the end of a line under formatless output of a string: the position goes to the end of the next line; (b) the
+  same under a format (check pos); (c) a number that does not fit the rest of its line: the position goes to the same
+  place on the next line, where it does not fit either; (d) the end of a page: the position goes to the end of the next
+  page; (e) the logical end of a book that is read: the routine writes a line at the end and stays there, so that the
+  end moves with the position; the fourth call goes back to the first line it wrote; (f) the physical end of a book:
+  the file is linked to a book of no pages (the routine sets itself again, since associate gives the file the default
+  routines), the fourth time to a book with room COMMENT
+BEGIN
+  PROC lines = ([] [] [] CHAR t) VOID:
+    FOR p FROM LWB t TO UPB t DO FOR l FROM LWB t[p] TO UPB t[p] DO print ((" ", t[p][l])) OD OD;
+  PROC dots = (REF [] [] [] CHAR t) VOID:
+    FOR p FROM LWB t TO UPB t DO FOR l FROM LWB t[p] TO UPB t[p] DO
+      FOR c FROM LWB t[p][l] TO UPB t[p][l] DO t[p][l][c] := "." OD OD OD;
+  # (a) #
+  [1 : 1] [1 : 5] [1 : 4] CHAR atext; dots (atext);
+  FILE a; associate (a, atext);
+  INT acalls := 0;
+  on_line_end (a, (REF FILE g) BOOL: (acalls +:= 1; (acalls <= 3 | set (g, 1, acalls + 1, 5) | new_line (g)); TRUE));
+  put (a, "abcde");
+  print (("(a) ", whole (acalls, 0), " calls:")); lines (atext); print (new_line);
+  # (b) #
+  [1 : 1] [1 : 5] [1 : 4] CHAR btext; dots (btext);
+  FILE b; associate (b, btext);
+  INT bcalls := 0;
+  on_line_end (b, (REF FILE g) BOOL: (bcalls +:= 1; (bcalls <= 3 | set (g, 1, bcalls + 1, 5) | new_line (g)); TRUE));
+  putf (b, ($ "abcde" $));
+  print (("(b) ", whole (bcalls, 0), " calls:")); lines (btext); print (new_line);
+  # (c) #
+  [1 : 1] [1 : 5] [1 : 22] CHAR ctext; dots (ctext);
+  FILE c; associate (c, ctext);
+  INT ccalls := 0;
+  put (c, "ab");
+  on_line_end (c, (REF FILE g) BOOL: (ccalls +:= 1; (ccalls <= 3 | set (g, 1, ccalls + 1, 3) | new_line (g)); TRUE));
+  put (c, 12345);
+  print (("(c) ", whole (ccalls, 0), " calls:", new_line)); FOR l TO 5 DO print (("    ", ctext[1][l], new_line)) OD;
+  # (d) #
+  [1 : 5] [1 : 2] [1 : 5] CHAR dtext; dots (dtext);
+  FILE d; associate (d, dtext);
+  INT dcalls := 0;
+  on_page_end (d, (REF FILE g) BOOL: (dcalls +:= 1; (dcalls <= 3 | set (g, dcalls + 1, 3, 1) | new_page (g)); TRUE));
+  put (d, ("one", new_line, "two", new_line, "three"));
+  print (("(d) ", whole (dcalls, 0), " calls:")); lines (dtext); print (new_line);
+  # (e) #
+  BEGIN
+    FILE e; create (e, stand_back_channel);
+    put (e, ("one", new_line)); reset (e);
+    INT ecalls := 0;
+    on_logical_file_end (e, (REF FILE g) BOOL:
+      IF (ecalls +:= 1) <= 3 THEN put (g, ("more ", whole (ecalls, 0), new_line)); TRUE
+      ELIF ecalls = 4 THEN set (g, 1, 2, 1); TRUE
+      ELSE GOTO e_done
+      FI);
+    DO STRING s; get (e, (s, new_line)); print (("(e) ", s, new_line)) OD;
+  e_done:
+    print (("(e) ", whole (ecalls, 0), " calls", new_line));
+    close (e)
+  END;
+  # (f) #
+  [1 : 1] [1 : 2] [1 : 5] CHAR ftext; dots (ftext);
+  [1 : 0] [1 : 2] [1 : 5] CHAR none1, none2, none3;
+  [1 : 1] [1 : 2] [1 : 5] CHAR roomy; dots (roomy);
+  INT fcalls := 0;
+  PROC fend = (REF FILE g) BOOL:
+    BEGIN fcalls +:= 1;
+          CASE fcalls IN associate (g, none1), associate (g, none2), associate (g, none3) OUT associate (g, roomy) ESAC;
+          on_physical_file_end (g, fend);
+          TRUE
+    END;
+  FILE f; associate (f, ftext);
+  on_physical_file_end (f, fend);
+  put (f, ("ab", new_line, "cd", new_line, "ef"));
+  print (("(f) ", whole (fcalls, 0), " calls:")); lines (ftext); print (" |"); lines (roomy); print (new_line)
+END

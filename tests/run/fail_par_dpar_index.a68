@@ -1,0 +1,11 @@
+COMMENT fail_par_dpar_index - (X238; Foundation 4.3, 5.11.2, Amendment 1, A-46) a DPAR inside a constituent of a
+  parallel clause whose two units both fail (on several workers, at once): the DPAR selects by index, the first unit's
+  failure, and that outcome becomes the constituent's failure, which is the program failure; the second constituent,
+  not yet run, is terminated COMMENT
+BEGIN
+  [1 : 2] INT r := (1, 2);
+  INT zero := 0;
+  PAR (BEGIN print (("first", newline)); [] INT d = DPAR (r[3], 1 OVER zero); print ((whole (d[1], 0), newline)) END,
+       BEGIN print (("second", newline)) END);
+  print (("not reached", newline))
+END

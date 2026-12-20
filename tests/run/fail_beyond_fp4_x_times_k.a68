@@ -1,0 +1,38 @@
+COMMENT fail_beyond_fp4_x_times_k - (X238; Foundation 9.1, 10.3, Amendment 5) at SHORT SHORT SHORT (FP4), where widening
+  is not total, * of a real and an integer with an integral operand beyond L max real: such an operand is by itself no
+  failure (a result within the format first), and a result beyond the format is a real overflow at the operator, as any
+  other. One of the family fail_beyond_*, a program for each form whose result can lie beyond the format (the two that
+  X232 wrote are fail_mixed_fp8_beyond.a68 and fail_mixed_fp4_beyond.a68); the expected output is X232's model's
+  (plan/scratch/x238/gen_x238.py) COMMENT
+BEGIN
+  PROC mp = (REAL x) STRING:
+    BEGIN REAL y := x; INT e := 0;
+          WHILE ABS y >= 4611686018427387904.0 DO y := y / 2.0; e +:= 1 OD;
+          WHILE y /= REAL (ENTIER y) DO y := y * 2.0; e -:= 1 OD;
+          INT m := ENTIER y;
+          WHILE (m /= 0 | NOT ODD m | FALSE) DO m := m OVER 2; e +:= 1 OD;
+          whole (m, 0) + "p" + whole (e, 0)
+    END;
+  PROC tf = (BOOL b) STRING: (b | "T" | "F");
+  PROC xk4 = (INT op, SHORT SHORT SHORT REAL x, SHORT SHORT SHORT INT k) SHORT SHORT SHORT REAL: CASE op IN x + k, x - k, x * k, x / k ESAC;
+  PROC kx4 = (INT op, SHORT SHORT SHORT INT k, SHORT SHORT SHORT REAL x) SHORT SHORT SHORT REAL: CASE op IN k + x, k - x, k * x, k / x ESAC;
+  PROC xx4 = (INT op, SHORT SHORT SHORT REAL x, y) SHORT SHORT SHORT REAL: CASE op IN x + y, x - y, x * y, x / y ESAC;
+  PROC ab4 = (INT op, SHORT SHORT SHORT REAL x, SHORT SHORT SHORT INT k) SHORT SHORT SHORT REAL: BEGIN SHORT SHORT SHORT REAL v := x; CASE op IN v +:= k, v -:= k, v *:= k, v /:= k ESAC; v END;
+  PROC abx4 = (INT op, SHORT SHORT SHORT REAL x, y) SHORT SHORT SHORT REAL: BEGIN SHORT SHORT SHORT REAL v := x; CASE op IN v +:= y, v -:= y, v *:= y, v /:= y ESAC; v END;
+  PROC xrk4 = (INT r, SHORT SHORT SHORT REAL x, SHORT SHORT SHORT INT k) BOOL: CASE r IN x = k, x /= k, x < k, x <= k, x > k, x >= k ESAC;
+  PROC krx4 = (INT r, SHORT SHORT SHORT INT k, SHORT SHORT SHORT REAL x) BOOL: CASE r IN k = x, k /= x, k < x, k <= x, k > x, k >= x ESAC;
+  PROC xrx4 = (INT r, SHORT SHORT SHORT REAL x, y) BOOL: CASE r IN x = y, x /= y, x < y, x <= y, x > y, x >= y ESAC;
+  PROC kk4 = (SHORT SHORT SHORT INT a, b) SHORT SHORT SHORT REAL: a / b;
+  PROC zk4 = (INT op, SHORT SHORT SHORT COMPL z, SHORT SHORT SHORT INT k) SHORT SHORT SHORT COMPL: CASE op IN z + k, z - k, z * k, z / k ESAC;
+  PROC kz4 = (INT op, SHORT SHORT SHORT INT k, SHORT SHORT SHORT COMPL z) SHORT SHORT SHORT COMPL: CASE op IN k + z, k - z, k * z, k / z ESAC;
+  PROC zz4 = (INT op, SHORT SHORT SHORT COMPL a, b) SHORT SHORT SHORT COMPL: CASE op IN a + b, a - b, a * b, a / b ESAC;
+  PROC zab4 = (INT op, SHORT SHORT SHORT COMPL z, SHORT SHORT SHORT INT k) SHORT SHORT SHORT COMPL: BEGIN SHORT SHORT SHORT COMPL v := z; CASE op IN v +:= k, v -:= k, v *:= k, v /:= k ESAC; v END;
+  PROC zabz4 = (INT op, SHORT SHORT SHORT COMPL z, w) SHORT SHORT SHORT COMPL: BEGIN SHORT SHORT SHORT COMPL v := z; CASE op IN v +:= w, v -:= w, v *:= w, v /:= w ESAC; v END;
+  PROC zek4 = (INT e, SHORT SHORT SHORT COMPL z, SHORT SHORT SHORT INT k) BOOL: CASE e IN z = k, z /= k ESAC;
+  PROC kez4 = (INT e, SHORT SHORT SHORT INT k, SHORT SHORT SHORT COMPL z) BOOL: CASE e IN k = z, k /= z ESAC;
+  PROC zez4 = (INT e, SHORT SHORT SHORT COMPL a, b) BOOL: CASE e IN a = b, a /= b ESAC;
+  print (("within ", mp (LENG LENG LENG (xk4 (3, SHORT SHORT SHORT 0.5, SHORT SHORT SHORT 7))), new_line));
+  SHORT SHORT SHORT REAL x = SHORT SHORT SHORT 0.5; SHORT SHORT SHORT INT k = -SHORT SHORT SHORT 100;
+  SHORT SHORT SHORT REAL r = x * k;
+  print (("not here", new_line))
+END

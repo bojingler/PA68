@@ -1,0 +1,18 @@
+COMMENT fail_deadlock_released - (X238; Foundation 4.3, 10.3, Amendment 3, A-48) the program of
+  deadlock_durable_waits.a68 after the release of its last durable callback: from the release on the condition is
+  assessed as for a program that never had one, and the constituents that come to be halted at DOWN with nothing to
+  raise them are a deadlock COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+  PROC undurable = (FOREIGN f) VOID: NEST PA68 "release callback";
+  SEMA s = LEVEL 0, t = LEVEL 0, u = LEVEL 0;
+  INT seen := 0;
+  FOREIGN h = durable ((INT k) INT: BEGIN seen +:= 1; (k = 1 | UP s | UP t; UP u); k END);
+  undurable (h);
+  print (("released", newline));
+  PAR (BEGIN DOWN t; print (("first constituent", newline)) END,
+       BEGIN DOWN u; print (("second constituent", newline)) END);
+  print (("not reached", newline))
+END

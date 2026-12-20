@@ -186,6 +186,10 @@ construct costs in `doc/`.
   clauses it leaves still hold their frames and brackets: a postlude's transput calls an event routine over them, which
   jumps back into the particular program (also over a block; X237's review, its `r03`, `r04`). Every environ of the
   particular program has ended there; the release must reach every frame and bracket the jump leaves, on every engine.
+- [Beta 1] The failure `event not mended` has the origin position Foundation 3.8 gives it, the call of the transput or
+  layout routine during which the event arose, and a message that names the event and the position in the file: every
+  event of 3.8, on every engine (it is positioned in the prelude now, and names no position in the file); the goldens'
+  `.diag` then compared by that position, not by the prelude's file alone (`doc/testlists.md` U4; X238's review, D2).
 - [Beta 2] The reference interpreter's reads of a pipe or a terminal hold the other constituents of a parallel clause,
   where the compiled runtime's reads let them go on (X151); at the first stage it reads a byte a system call.
 - [Beta 2] The prelude's tables of files and views never shrink (a `FILE` is an index the collector does not follow).
@@ -267,6 +271,10 @@ construct costs in `doc/`.
   the other engines it reads the function's code (the C type does not match: the program's own error).
 - [Beta 2] A jump out of a parallel clause waits for the functions of the constituents it leaves also where nothing was
   lent; a row copied for a `BLOCKING` call is lost where a jump leaves the constituent inside the call.
+- [Beta 1] A deadlock that a callback brings about by releasing the last durable callback while every task is halted
+  is reported by the compiled engines without an origin position, on the callback's task path and with the message of
+  a parallel clause, where the reference engines name the user task's `DOWN`
+  (`tests/ffi/fail_deadlock_released_waiting.a68` runs on those alone until then; X238's defect D1).
 - [later] Find every library of a compilation before loading any: where one is missing, those found before it stay
   loaded in a session's process, their constructors run (X234's review, F1).
 
@@ -279,9 +287,9 @@ construct costs in `doc/`.
 
 ### Checks, tools, documents
 
-- [Beta 1] The test lists of Foundation 1.3.1 Amendments 1 to 4 (its section 10, "The tests for ...") held item by
-  item against the tests: those of Amendments 1 to 3 were built with X213, X214 and X215 before the text existed, that of
-  §2.13.1 (Amendment 4) with X225 (`tests/run/fut_declarers.a68`, `formal_deflex.a68` and their refused sides).
+- [Beta 1] The owner's answers to the findings of `doc/testlists.md` (X238): the state §3.8 compares against the wider
+  one PA/68 compares (D118), the class at a format end and at a character error on input, the output character error
+  that cannot arise, Companion F's missing §5.6 and §10 (the tests of the callbacks), the outcome sets of Amendment 1.
 - [Beta 2] The users' documentation held to the engines: the checks run the command lines of the README,
   `doc/options.md` and the skill (`make check-skill`), not those of `doc/` nor what the skill says in prose; the skill
   reaches a program's command line through the GNU compatibility prelude.
