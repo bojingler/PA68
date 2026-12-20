@@ -195,10 +195,18 @@ text tells the runtime, while anything is registered), where a jump arrives abov
 or with the stack of a fiber that ends; a frame's bytes do not tell (the calls behind a routine
 that has returned may occupy its place without writing the word of its age: through C with the
 optimiser a dead routine was called so). For the program's and the modules' frames, which are
-static storage, only the bracket is asked for. An environ
-without storage of its own (a loop's control, an alternative of a conformity clause) is judged by
-the bracket around it: a routine over a loop that has finished, inside a block that lives, is
-called. Routines of primal scope (the defaults, texts that need nothing), over the own environ of
+static storage, only the bracket is asked for. A clause of labels (one that declares nothing, RR
+3.2.2.b: an environ of its own) whose label a routine text or a unit of a format inside it reaches
+enters two entries of its frame's brackets that hold no storage (X237): the witness takes the newest
+bracket not newer than the routine's scope, which is the clause's while it runs, so a routine that
+would jump back into a clause that has ended (normally, by a jump, by a completer; a clause entered
+again is another environ) fails where it is called, as one over a block does (the jump would end an
+elaboration of the clause that no longer exists, RR 5.4.4.2); `tests/run/fail_labels_*.a68`. An
+environ without storage of its own (a loop's control, an alternative of a conformity clause) is
+judged by the bracket around it: a routine over a loop that has finished, inside a block that
+lives, is called; inside such a clause of labels it is judged by the clause, whether or not it applies the
+clause's label, as D74's letter has it (`tests/run/fail_labels_loop_control.a68`; X123's reading outside is the
+owner's question). Routines of primal scope (the defaults, texts that need nothing), over the own environ of
 the program or a module, or over a frozen environment are always called. Event routines are
 called on the main thread only: transput inside a task is E-EFF-2. `tests/run/event_alive.a68` has
 the cases that live, `tests/run/fail_event_*.a68` those that have ended.

@@ -1,0 +1,19 @@
+COMMENT fail_labels_fmtend_routine - a routine for the end of a format over a clause of labels in the body of a routine
+  that still runs (X237, D74): the clause has ended, the routine's frame lives on the stack; values left behind the end
+  of the format call the routine, and that is F-scope there. COMMENT
+BEGIN
+  [1 : 1] [1 : 1] [1 : 8] CHAR book; FOR c TO 8 DO book[1][1][c] := "." OD;
+  FILE f;
+  associate (f, book);
+  PROC write = VOID:
+    BEGIN INT turns := 0;
+          (on_format_end (f, (REF FILE g) BOOL: GOTO back);
+           print (("set", new_line));
+           back: turns +:= 1; print (("at back ", whole (turns, 0), new_line)));
+          print (("the clause has ended, the routine runs", new_line));
+          putf (f, ($ d $, 1, 2));
+          print (("not reached", new_line))
+    END;
+  write;
+  print (("not reached either", new_line))
+END

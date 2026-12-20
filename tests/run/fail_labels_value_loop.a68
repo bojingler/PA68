@@ -1,0 +1,15 @@
+COMMENT fail_labels_value_loop - a routine for value errors on the standard output over the DO part of a loop that
+  holds a label (X237, D74): the loop has ended; a value that does not fit its picture calls the routine, and that is
+  F-scope there. COMMENT
+BEGIN
+  INT turns := 0;
+  FOR k TO 1 DO
+    on_value_error (stand_out, (REF FILE g) BOOL: GOTO back);
+    print (("set", new_line));
+    back: turns +:= 1; print (("at back ", whole (turns, 0), new_line))
+  OD;
+  print (("the loop has ended", new_line));
+  printf (($ "fits: " 2d l $, 12));
+  printf (($ "too wide: " 2d l $, 12345));
+  print (("not reached", new_line))
+END

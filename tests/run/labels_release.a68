@@ -1,0 +1,22 @@
+COMMENT labels_release - a jump that leaves a clause of labels whose labels a routine reaches (X237) gives back the data
+  stack of the blocks it leaves, and nothing of the clause's own local generators, whose names belong to the environ
+  around (RR 5.2.3.2.b).  The clause enters entries of the frame's brackets that hold no mark of the data stack; the
+  label the jump comes to gives the data stack back to the mark of the outermost bracket it leaves that has one.  A
+  constituent of a parallel clause has a data stack of 256 MiB, a block here takes 1.6 MB: 200 turns would leave 320 MB
+  behind.  Each turn reads its clause's generator behind the jump. COMMENT
+BEGIN
+  INT sum := 0;
+  STRING sx := ""; FILE fx; associate (fx, sx);
+  PROC turns = VOID:
+    FOR i TO 200 DO
+      BEGIN REF INT kept := NIL;
+        (kept := LOC INT := i;
+         on_logical_file_end (fx, (REF FILE g) BOOL: GOTO back);
+         BEGIN [1 : 100000] LONG LONG INT big; big[i] := LENG LENG i; sum +:= SHORTEN SHORTEN big[i]; GOTO next END;
+         back: SKIP);
+        next: sum +:= kept
+      END
+    OD;
+  PAR (turns, SKIP);
+  print ((whole (sum, 0), new_line))
+END

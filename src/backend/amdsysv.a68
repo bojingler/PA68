@@ -1540,10 +1540,11 @@ DEF
     { what the routine observes of its environ (step 3): brackets, and anything reading the environ age or the data stack }
     { (M2e) the frame of an invoked module is the environ of its invocation, whose age the closures made over it read }
     BOOL has_enter := jump_target[r], uses_environ := jump_target[r] OR (kind OF routines[r] = rk_module AND mode OF routines[r] /= 0);
+    BOOL has_age := FALSE;   { (X237) an age or a copy entry: brackets without a mark, which a label passes over when it releases }
     BOOL makes_calls := FALSE;   { the routine calls routines: it polls where it is entered (below) }
     FOR i FROM home_lo TO home_hi DO
       INT op = op OF instrs[i];
-      IF op = io_enter THEN has_enter := TRUE FI;
+      IF op = io_enter THEN has_enter := TRUE; IF c OF instrs[i] /= 0 THEN has_age := TRUE FI FI;
       IF op = io_call OR op = io_deproc THEN makes_calls := TRUE FI;
       { (X90) a closure of primal scope whose static link is a frame further up reads nothing of this routine's environ: not its
         age (the scope written is the primal one) and not its frame (what is made runs over a frame above).  The call
@@ -2552,7 +2553,16 @@ DEF
                 arrives; a routine without brackets is always at depth 0 }
               IF has_enter AND (a >= 0 AND a <= UPB lab_max_depth | lab_max_depth[a] > b OR lab_jumped[a] | TRUE) THEN
                 line (("        cmpl $", w (b), ", 16(%r12)")); STRING ok = const_label; line (("        jle ", ok));
-                STRING dst = tls_addr ("pa_ds_top", "%rcx"); line (("        movq ", w (marks_off[r] + 8 * (b + 1)), "(%r12), %rax")); line (("        movq %rax, ", dst)); line (("        movl $", w (b), ", 16(%r12)")); note_own (r); line ((ok, ":"))
+                IF has_age THEN   { (X237) to the mark of the outermost bracket left that has one, if any: an age or a copy entry has none }
+                  STRING scan = const_label, found = const_label, none = const_label;
+                  line (("        movl $", w (b + 1), ", %eax")); line ((scan, ":")); line ("        cmpl 16(%r12), %eax"); line (("        jg ", none));
+                  line (("        movq ", w (marks_off[r]), "(%r12, %rax, 8), %rcx")); line ("        testq %rcx, %rcx"); line (("        jnz ", found));
+                  line ("        incl %eax"); line (("        jmp ", scan));
+                  line ((found, ":")); line ("        movq %rcx, %rax"); STRING dst = tls_addr ("pa_ds_top", "%rcx"); line (("        movq %rax, ", dst)); note_own (r);
+                  line ((none, ":")); line (("        movl $", w (b), ", 16(%r12)"))
+                ELSE STRING dst = tls_addr ("pa_ds_top", "%rcx"); line (("        movq ", w (marks_off[r] + 8 * (b + 1)), "(%r12), %rax")); line (("        movq %rax, ", dst)); line (("        movl $", w (b), ", 16(%r12)")); note_own (r)
+                FI;
+                line ((ok, ":"))
               FI;
               { a loop whose body never allocates polls at its head: a collection another worker requests is not held up by it (R0.3) }
               IF lab_max_src[a] > i AND NOT allocates_between (i + 1, lab_max_src[a]) THEN
@@ -2580,8 +2590,14 @@ DEF
     PROC op_enter = (INT r, INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in; INT a = a OF in, b = b OF in, c = c OF in;
               line ("        incl 16(%r12)"); line ("        movslq 16(%r12), %rcx");
-              STRING dst = tls_addr ("pa_ds_top", "%r11"); line (("        movq ", dst, ", %rax")); line (("        movq %rax, ", w (marks_off[r]), "(%r12, %rcx, 8)"));
-              STRING ctr = tls_addr ("pa_env_counter", "%r11"); line (("        movq ", ctr, ", %rax")); line ("        incq %rax"); line (("        movq %rax, ", ctr)); line (("        movq %rax, ", w (envs_off[r]), "(%r12, %rcx, 8)"));
+              IF c /= 0 THEN line (("        movq $0, ", w (marks_off[r]), "(%r12, %rcx, 8)"))   { (X237) an age or a copy entry: no mark }
+              ELSE STRING dst = tls_addr ("pa_ds_top", "%r11"); line (("        movq ", dst, ", %rax")); line (("        movq %rax, ", w (marks_off[r]), "(%r12, %rcx, 8)"))
+              FI;
+              IF c = 2 THEN   { (X237) the copy entry: the age below the age entry (envs[d - 2]), or the frame's at depth 0 }
+                STRING here = const_label; line ("        movq 8(%r12), %rax"); line ("        cmpl $2, %ecx"); line (("        jle ", here));
+                line (("        movq ", w (envs_off[r] - 16), "(%r12, %rcx, 8), %rax")); line ((here, ":")); line (("        movq %rax, ", w (envs_off[r]), "(%r12, %rcx, 8)"))
+              ELSE STRING ctr = tls_addr ("pa_env_counter", "%r11"); line (("        movq ", ctr, ", %rax")); line ("        incq %rax"); line (("        movq %rax, ", ctr)); line (("        movq %rax, ", w (envs_off[r]), "(%r12, %rcx, 8)"))
+              FI;
               FOR k FROM a TO a + b - 1 DO
                 IF k >= 1 AND k <= nslots OF routines[r] THEN
                   INT sm = slot_type (r, k); INT size = (sm = 0 | 8 | csize (sm));
@@ -2595,8 +2611,10 @@ DEF
       END;
     PROC op_leave = (INT r, INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in; INT a = a OF in, b = b OF in, c = c OF in;
-            line ("        movslq 16(%r12), %rcx"); line (("        movq ", w (marks_off[r]), "(%r12, %rcx, 8), %rax")); STRING dst = tls_addr ("pa_ds_top", "%r11"); line (("        movq %rax, ", dst)); line ("        decl 16(%r12)");
-            note_own (r)
+            IF a = 1 THEN line ("        decl 16(%r12)")   { (X237) an age or a copy entry: nothing given back }
+            ELSE line ("        movslq 16(%r12), %rcx"); line (("        movq ", w (marks_off[r]), "(%r12, %rcx, 8), %rax")); STRING dst = tls_addr ("pa_ds_top", "%r11"); line (("        movq %rax, ", dst)); line ("        decl 16(%r12)");
+                 note_own (r)
+            FI
       END;
     PROC op_stop = (INT r, INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in; INT a = a OF in, b = b OF in, c = c OF in;

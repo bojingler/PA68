@@ -379,8 +379,13 @@ DEF
     COMMENT ---- the ages of environs (X30). The scope of a routine is that of its necessary environ (RR 7.2.2.c), which the
       static pass found: at run time an age. A local environ (one with a bracket) is the current environ where no newer
       local one lies between it and the routine text; otherwise its age is kept in a slot when it is entered. An environ
-      without a bracket (that of a loop's control, a conformity alternative, a clause of labels) gets a fresh age in a slot
-      and changes nothing else: local generators inside it keep the scope and the storage of the local environ. COMMENT
+      without a bracket (that of a loop's control, a conformity alternative) gets a fresh age in a slot and changes nothing
+      else: local generators inside it keep the scope and the storage of the local environ.  (X237) A clause of labels
+      whose labels a routine text or a unit of a format inside it applies, or a jump or a label that yields a routine
+      names (`kept_labels`), enters an age entry and a copy entry in the frame's brackets (`aged` in serial_clause): its
+      age is among the brackets while it runs, where the witness of an event routine or of a format's routine looks (D74,
+      D76), and the current environ is that around it again, so that its local generators keep the scope and the storage
+      of the local environ COMMENT
     [1 : nn] BOOL wants_age; [1 : nn] INT age_slot, routine_of_env;
     FOR q TO nn DO wants_age[q] := FALSE; age_slot[q] := routine_of_env[q] := 0 OD;
     # what has the scope of an environ: a routine text, a jump that yields a routine (and the routine of a unit of a format
@@ -414,6 +419,31 @@ DEF
       ELIF kind OF nodes[q] = nk_fmt_unit THEN   # (X132) the routine of each unit of a format text has the scope of its own environ #
         INT u := first OF nodes[q];
         WHILE u /= 0 DO (fmt_unit_kind_of[u] = sc_exact | want_age (q, fmt_unit_env_of[u])); u := next OF nodes[u] OD
+      FI
+    OD;
+    COMMENT (X237) the clauses of labels whose labels a routine text or a unit of a format inside them applies, or a jump or
+      a label that yields a routine (RR 5.4.4.2 Case B) names: a routine over such a clause's environ, or over a loop or a
+      conformity alternative inside it, may be kept by a file beyond the clause (D74, D76).  The texts around every node and
+      the clause of every label are found by a walk from the units' roots (parent_of may name a node the parser left
+      behind, which still names children it has handed on: a format's unit) COMMENT
+    [1 : nn] BOOL kept_labels; [1 : nn] INT texts_around, clause_of_label;
+    FOR q TO nn DO kept_labels[q] := FALSE; texts_around[q] := clause_of_label[q] := 0 OD;
+    PROC count_texts = (INT n, INT around) VOID:
+      IF n /= 0 THEN
+        texts_around[n] := around; INT k = kind OF nodes[n];
+        INT inner = (k = nk_routine_text OR k = nk_fmt_unit | around + 1 | around);
+        INT ch := first OF nodes[n];
+        WHILE ch /= 0 DO
+          IF k = nk_serial AND kind OF nodes[ch] = nk_label THEN clause_of_label[ch] := n FI;
+          count_texts (ch, inner); ch := next OF nodes[ch]
+        OD
+      FI;
+    FOR u TO UPB all_units DO count_texts (root OF all_units[u], 0) OD;
+    FOR q TO nn DO
+      INT k = kind OF nodes[q]; INT d = (k = nk_jump OR k = nk_identifier | binding[q] | 0);
+      IF (d < 1 OR d > ndecls | FALSE | kind OF decls[d] = dk_label AND node OF decls[d] > 0) THEN
+        INT clause = clause_of_label[node OF decls[d]];
+        IF clause > 0 THEN (texts_around[q] > texts_around[clause] OR scoped_by_environ (q) | kept_labels[clause] := TRUE) FI
       FI
     OD;
     INT cur_env_slot := 0;   # the slot with the age of the environ without a bracket the code is in, 0 inside a newer local one #
@@ -2130,6 +2160,11 @@ DEF
       so the loop closes it after the body COMMENT
     PROC serial_clause = (INT n, BOOL close) INT:
       BEGIN Node nd = nodes[n]; INT m = mode_of_unit[n]; BOOL local = env_local_flag[n] AND NOT static_range[n];   # (M2e: no bracket, the frame's environ) #
+            COMMENT (X237) a clause of labels whose labels a text inside it reaches: an age entry and a copy entry while it
+              runs.  Not a clause left open (a WHILE part, an enquiry clause that declares): such a clause holds no label
+              (RR 3.4.1.c, 3.5.1: a series with DECSETY), though the parser takes one, and the loop and the choice clause
+              that close it leave one bracket COMMENT
+            BOOL aged = NOT env_local_flag[n] AND NOT static_range[n] AND kept_labels[n] AND close;
             BOOL yields_value = m /= 0 AND kind (m) /= mk_void;
             # several yields need a temporary and an end label #
             INT nyields := 0; BOOL completers := FALSE; INT e := first OF nd;
@@ -2141,6 +2176,9 @@ DEF
               cur_env_slot := 0; routine_of_env[n] := cur;
               IF wants_age[n] THEN keep_age (n, FALSE) FI
             ELIF static_range[n] THEN routine_of_env[n] := cur
+            ELIF aged THEN
+              VOID (emit (io_enter, 0, 0, 0, 1, n)); env_depth +:= 1; keep_age (n, FALSE);   # the age entry's age is the clause's #
+              VOID (emit (io_enter, 0, 0, 0, 2, n)); env_depth +:= 1; cur_env_slot := age_slot[n]
             ELIF wants_age[n] THEN keep_age (n, TRUE); cur_env_slot := age_slot[n]
             FI;
             COMMENT (M2c-2) a clause with a label in a routine that is not the program's: what is pending there depends on
@@ -2205,6 +2243,7 @@ DEF
             OD;
             IF multi THEN VOID (emit (io_label, 0, lend, env_depth, 0, n)); IF tmp /= 0 THEN result := emit (io_ld, m, 0, tmp, 0, n) FI FI;
             IF local AND close THEN env_depth -:= 1; VOID (emit (io_leave, 0, 0, 0, 0, n)) FI;
+            IF aged THEN env_depth -:= 2; TO 2 DO VOID (emit (io_leave, 0, 1, 0, 0, n)) OD FI;
             IF close THEN cur_env_slot := outer_env_slot FI;   # (an environ left open is closed by the loop or the choice clause) #
             IF (checks[n] OVER chk_clause) MOD 2 = 1 AND result /= 0 THEN yield_check (n, result) FI;
             result

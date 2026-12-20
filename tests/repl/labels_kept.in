@@ -1,0 +1,9 @@
+FILE f; STRING s := "ab"; CHAR c
+associate (f, s); (on logical file end (f, (REF FILE g) BOOL: GOTO back); print (("set", newline)); back: print (("at back", newline)))
+get (f, (c, c, c))
+FILE f2; STRING s2 := "ab"
+associate (f2, s2); BEGIN INT x := 1; on logical file end (f2, (REF FILE g) BOOL: (x +:= 1; print (("in the routine", newline)); FALSE)); 1 OVER 0 END; SKIP
+get (f2, (c, c, c))
+FILE f3; STRING s3 := "ab"
+associate (f3, s3); (on logical file end (f3, (REF FILE g) BOOL: GOTO done); get (f3, (c, c, c)); print (("not reached", newline)); done: print (("done", newline)))
+print (("end", newline))

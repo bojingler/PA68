@@ -261,7 +261,7 @@ module's scope: the stricter case of `spec/modules.md` section 10.
 | `par` | — | `a` extra first (routines of the constituents), `b` count |
 | `assert` | — | `a` BOOL |
 | `fail` | — | `a` failure class; for class 2 (an application before its declaration is elaborated) `b` the symbol of the identifier or the operator, `c` 1 an identifier, 2 an operator: the failure names it (X153) |
-| `enter`, `leave` | — | environ brackets of a local clause |
+| `enter`, `leave` | — | environ brackets of a local clause; `enter` `c` 1 an age entry and 2 a copy entry, `leave` `a` 1 a leave that releases nothing: the entries of a clause of labels whose label a text reaches (X237; the dump says `enter age`, `enter copy`, `leave keep`) |
 | `loop test` | BOOL | `a` control, `b` by, `c` to (RR 3.5.2: by > 0 → control ≤ to; by < 0 → control ≥ to; by = 0 → TRUE) |
 | `loop step` | INT | `a` control + `b` by |
 | `conforms` | BOOL | `a` united value, mode: the alternative's mode (a constituent, or a union of constituents) |
@@ -296,7 +296,8 @@ while its copies stay within the growth bound; never a routine that fails on its
 hole of a failure of the transput, as `pa68_undefined` and the prelude's message for a write the system refused, a
 cold path whose values, copied, join the frame of the routine that holds them and are cleared at every call of it;
 `tests/tools/cold-check.py` reads the decision from the native text), branch splitting of pure conjunctions, forwarding and promotion of frame slots to the values stored in them, deletion of unused
-pure values and of stores no load reaches, elision of environ brackets nothing observes, and a
+pure values and of stores no load reaches, elision of environ brackets nothing observes (what stands inside the age
+and copy entries of a clause of labels observes the bracket around them, and the entries stay: X237), and a
 compaction that renumbers the instructions. The drivers run `verify` over the result. The optimiser's
 rewrites rest on the SSA property of values (an instruction defines its value once, the slot of the
 value holds its last elaboration) and keep the verifier's "earlier instruction" rule.

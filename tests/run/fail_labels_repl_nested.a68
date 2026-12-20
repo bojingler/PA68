@@ -1,0 +1,13 @@
+COMMENT fail_labels_repl_nested - the replicator of a format the standard output keeps, over an inner clause of labels
+  that has ended while the clause around it runs (X237, D76): the next value under the format calls the replicator, and
+  that is F-scope there; the clause around has a label nobody reaches from a routine. COMMENT
+BEGIN
+  INT turns := 0, calls := 0;
+  (print (("outer", new_line));
+   (printf (($ n ((calls +:= 1) > 1 | GOTO inner | 1) d l $, 7));
+    inner: turns +:= 1; print (("at inner ", whole (turns, 0), new_line)));
+   print (("the inner clause has ended", new_line));
+   printf (8);
+   print (("not reached", new_line));
+   outer: SKIP)
+END

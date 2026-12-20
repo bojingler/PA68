@@ -2274,7 +2274,9 @@ __attribute__((noinline)) pa_int pa_x_event_witness(pa_proc p, int32_t storage) 
   int64_t age = FRAME_AGE(at);
   if (age > p.scope) return 0;
   int64_t s = age; int32_t d = FRAME_DEPTH(at);
-  for (int32_t k = 1; k <= d && k <= 1024; k++) { int64_t e = FRAME_BRACKET(at, k); if (e > p.scope) break; s = e; }
+  /* (X237) the newest bracket not newer than the scope: the copy entry over a clause of labels' age entry is older, so
+     the brackets are no ascending run any more */
+  for (int32_t k = 1; k <= d && k <= 1024; k++) { int64_t e = FRAME_BRACKET(at, k); if (e <= p.scope && e > s) s = e; }
   if (s == age && !stack) return 0;
   if (stack) watch_frame(at, age);
   return storage ? s : (stack ? -age : age);

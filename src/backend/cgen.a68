@@ -1964,6 +1964,8 @@ DEF
         that the jump left is given back (it stayed until an enclosing range ended, and a loop that was left so at
         every turn exhausted the data stack) COMMENT
       PROC own_noted = STRING: (jump_target[r] = 1 | " fp->own = pa_ds_top;" | "");
+      # (X237) an age or a copy entry of a clause of labels: brackets without a mark, which a label passes over when it releases #
+      BOOL has_age := FALSE; FOR i FROM first TO last DO IF op OF instrs[i] = io_enter AND c OF instrs[i] /= 0 THEN has_age := TRUE FI OD;
       IF jump_target[r] = 1 THEN line ((" ", own_noted)) FI;
       IF jump_target[r] = 1 THEN
         put ("  switch (setjmp(fp->jb)) { case 0: break;");
@@ -2611,7 +2613,10 @@ DEF
             program's and the modules' frames are static storage, so for them the C function's frame address COMMENT
           STRING left = (is_activation (r) | " if (pa_watching) (void)pa_x_frames_left(fp, 0);" | " if (pa_watching) (void)pa_x_frames_left(__builtin_frame_address(0), 0);");
           IF entered THEN line (("  pa_ds_top = fp->own;", (runtime_unit | "" | left))) FI;
-          line (("  if (fp->d > ", w (b), ") { pa_ds_top = fp->marks[", w (b + 1), "]; fp->d = ", w (b), ";", own_noted, " }"));
+          IF has_age THEN   # (X237) to the mark of the outermost bracket left that has one, if any #
+            line (("  if (fp->d > ", w (b), ") { int32_t k = ", w (b + 1), "; while (k <= fp->d && !fp->marks[k]) k++; if (k <= fp->d) { pa_ds_top = fp->marks[k];", own_noted, " } fp->d = ", w (b), "; }"))
+          ELSE line (("  if (fp->d > ", w (b), ") { pa_ds_top = fp->marks[", w (b + 1), "]; fp->d = ", w (b), ";", own_noted, " }"))
+          FI;
           IF (a >= 0 AND a <= UPB loop_head | loop_head[a] | FALSE) THEN line ("  if (pa_gc_pending) pa_x_cancel_poll();") FI
         END;
       PROC op_br = (INT i) VOID:
@@ -2758,7 +2763,9 @@ DEF
         END;
       PROC op_enter = (INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
-          line ("  fp->d++; fp->marks[fp->d] = pa_ds_top; fp->envs[fp->d] = ++pa_env_counter;");
+          line ((c = 1 | "  fp->d++; fp->marks[fp->d] = 0; fp->envs[fp->d] = ++pa_env_counter;"   # (X237) an age entry: no mark #
+                 |: c = 2 | "  fp->d++; fp->marks[fp->d] = 0; fp->envs[fp->d] = fp->d > 2 ? fp->envs[fp->d - 2] : fp->hdr.env;"   # (X237) the copy entry #
+                 | "  fp->d++; fp->marks[fp->d] = pa_ds_top; fp->envs[fp->d] = ++pa_env_counter;"));
           FOR s FROM a TO a + b - 1 DO
             IF s >= 1 AND s <= nslots OF rt THEN
               line (("  memset(&fp->s", w (s), ", 0, sizeof fp->s", w (s), ");"));
@@ -2768,7 +2775,7 @@ DEF
         END;
       PROC op_leave = (INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
-        line (("  pa_ds_top = fp->marks[fp->d]; fp->d--;", own_noted))
+        line ((a = 1 | "  fp->d--;" | "  pa_ds_top = fp->marks[fp->d]; fp->d--;" + own_noted))   # (X237) a = 1: an age or a copy entry #
         END;
       PROC op_loop_test = (INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;

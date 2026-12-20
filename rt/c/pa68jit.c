@@ -83,10 +83,12 @@ static void cstr_of(char *dst, size_t cap, const uint32_t *s, size_t len, size_t
 /* (X210) an input's entry with its landing: run by pa_x_user_task on the session's main stack where one is in force (the
    landing, a stop and a failure stay on that stack), in place otherwise, as before */
 static void (*input_entry)(void); static void *input_frame_top; static int input_path_len;
+static int input_units;   /* (X237) the units registered before the input: its attempt's come behind them (rt/c/pa68native.c) */
+extern int pa_x_units_count(void); extern void pa_x_units_cut(int from);
 static void input_body(void) {
   extern void pa_x_input_exhausted(void);
   int how = setjmp(pa_stop_jb);
-  if (how == 0) input_entry(); else { if (how == 3) pa_x_input_exhausted(); pa_x_session_reset(input_frame_top, input_path_len); }
+  if (how == 0) input_entry(); else { if (how == 3) pa_x_input_exhausted(); pa_x_session_reset(input_frame_top, input_path_len); pa_x_units_cut(input_units); }
 }
 static int64_t run_entry(void (*entry)(void), int last) {
   jmp_buf saved; memcpy(&saved, &pa_stop_jb, sizeof(jmp_buf));   /* a PA/68-compiled host has its own */
@@ -96,7 +98,7 @@ static int64_t run_entry(void (*entry)(void), int last) {
   pa_ds_base = sess_base; pa_ds_top = sess_top; pa_ds_limit = sess_limit;
   { extern void pa_x_input_running(int);   /* (X203b) an input whose stack ended fails as by any failure (rt/c/pa68par.c) */
     pa_x_input_running(1);
-    input_entry = entry; input_frame_top = frame_top; input_path_len = path_len;
+    input_entry = entry; input_frame_top = frame_top; input_path_len = path_len; input_units = pa_x_units_count();
     if (!pa_x_user_task(input_body)) input_body();
     pa_x_input_running(0); }
   if (pa_ds_top > sess_top) sess_top = pa_ds_top;   /* the modules' storage stays; a failed input's activations leak into it */

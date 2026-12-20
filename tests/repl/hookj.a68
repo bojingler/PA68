@@ -1,5 +1,5 @@
-COMMENT hookj - a module found for an input of a session that sets an event routine jumping to a label of its prelude,
-  then fails (tests/repl/thrown_jump.in): the module stays as a dropped unit, and the jump, made later, is F-scope (X222) COMMENT
+COMMENT hookj - a module found for an input of a session that sets an event routine jumping to a label of a clause of its
+  prelude, then fails (tests/repl/thrown_jump.in): a dropped unit (X222); the later call is F-scope (X237) COMMENT
 MODULE HOOKJ = ACCESS HOOKGIVEN
 DEF
   PUB INT j_value = 3;

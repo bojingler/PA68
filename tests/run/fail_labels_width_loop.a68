@@ -1,0 +1,11 @@
+COMMENT fail_labels_width_loop - the width of a general pattern of a format the standard output keeps, which applies
+  the control of a loop and jumps to a label of the clause around the loop (X237, D76): its necessary environ is the
+  loop's, inside the clause; both have ended when the next value calls the routine, and that is F-scope there. COMMENT
+BEGIN
+  INT turns := 0, calls := 0;
+  (FOR k TO 1 DO printf (($ g ((calls +:= 1) > 1 | GOTO back | k + 2) l $, 7)) OD;
+   back: turns +:= 1; print (("at back ", whole (turns, 0), new_line)));
+  print (("the clause has ended", new_line));
+  printf (8);
+  print (("not reached", new_line))
+END

@@ -1,0 +1,17 @@
+COMMENT fail_labels_block_scope - a name made directly in a clause of labels whose label a routine reaches (X237),
+  inside a block that declares an identity alone: its environ is the block (RR 5.2.3.2.b).  Assigned to a variable of
+  the program's range, it is F-scope at the assignation (the static pass leaves one of two yields to the run), with and
+  without the optimiser, whose elision of brackets dropped the block's once (X237's review) COMMENT
+BEGIN
+  STRING text := "ab";
+  FILE f;
+  associate (f, text);
+  REF INT outer := NIL;
+  BEGIN INT k = 3;
+    (on_page_end (f, (REF FILE g) BOOL: GOTO back);
+     outer := (k = 3 | LOC INT := k | NIL);
+     print (("kept", new_line));
+     back: SKIP)
+  END;
+  print (("not reached", new_line))
+END

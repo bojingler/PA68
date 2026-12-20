@@ -85,6 +85,16 @@ share storage freely.
   routine, whose storage stays. A label that a jump comes to sets the top to it, so the
   storage of the routines that the jump left is given back at once, also where the label's
   clause has no bracket of its own.
+* (X237) A clause of labels whose label a routine text or a unit of a format inside it reaches
+  enters two entries of the frame's brackets: an *age entry* (a fresh age, the clause's, which
+  the witness of an event routine finds while the clause runs, D74) and over it a *copy entry*
+  (the age of the environ around again, which stays the current environ: a local generator in
+  the clause belongs to the environ around, RR 5.2.3.2.b). Neither has a mark of the data stack
+  (0): `leave` with `a` = 1 takes them off without releasing, and a label that releases brackets
+  gives the data stack back to the mark of the outermost bracket it leaves that has one
+  (`tests/run/labels_release.a68`). The compiled session ends the brackets of the frames of an
+  input that failed or stopped (`pa_x_units_cut`): a prelude cut by a failure left its frame,
+  in static storage, at the depth of the brackets it was in.
 * The data stack has **two ends** (X81; `rt/c/pa68rt.h`). All of the above is the near end, which
   grows upward and which a collection reads word by word. The elements of a local row that
   is not empty and whose elements hold no pointer (numbers, characters, truth values, and

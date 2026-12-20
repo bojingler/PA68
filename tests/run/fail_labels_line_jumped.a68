@@ -1,0 +1,16 @@
+COMMENT fail_labels_line_jumped - a routine for the end of a line over a clause of labels that a jump has left (X237,
+  D74): the jump to a label of the program's range ends the clause as its end would; the file calls the routine where
+  the line ends, and that is F-scope there. COMMENT
+BEGIN
+  [1 : 1] [1 : 1] [1 : 4] CHAR book; FOR c TO 4 DO book[1][1][c] := "." OD;
+  FILE f;
+  associate (f, book);
+  INT turns := 0;
+  (on_line_end (f, (REF FILE g) BOOL: GOTO back);
+   print (("set", new_line));
+   GOTO out;
+   back: turns +:= 1; print (("at back ", whole (turns, 0), new_line)));
+  out: print (("the clause was left", new_line));
+  put (f, "abcdef");
+  print (("not reached", new_line))
+END

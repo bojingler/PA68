@@ -74,8 +74,8 @@ DEF
           io_assert = 42,      # a: condition #
           io_fail = 43,        # a: failure class (X138: 1, a jump into the prelude of a module that is done: F-scope; X140: 2, an identifier applied before its declaration is elaborated: F-undefined-value, b the symbol of the identifier or the operator, c 1 an identifier, 2 an operator, X153) #
           io_foreign = 44,     # mode (the result's); a: symbol of the C function's name, b: extra first (arguments), c: count: a call by the platform's C convention, every operand by the mapping of its mode (spec/foreign_interface.md 3) #
-          io_enter = 45,       # a new environ for a local clause; a: first slot, b: count of the slots its declarations take (they start afresh) #
-          io_leave = 46,
+          io_enter = 45,       # a new environ for a local clause; a: first slot, b: count of the slots its declarations take (they start afresh); c (X237): 0 a bracket, 1 an age entry (a fresh age, no storage), 2 a copy entry (the age of the environ below the age entry, no storage) #
+          io_leave = 46,       # a (X237): 0 gives the data stack back to the bracket's mark, 1 does not (an age or a copy entry has no mark) #
           io_loop_test = 47,   # BOOL; a: control value, b: by, c: to (RR 3.5.2) #
           io_loop_step = 48,   # INT; a: control value, b: by #
           io_conforms = 49,    # BOOL; a: united value; mode: the alternative's mode #
@@ -668,7 +668,11 @@ DEF
   PUB [0 : io_count] OperandText operand_text;
   FOR k FROM 0 TO io_count DO operand_text[k] := operands_a OD;
   operand_text[io_nop] := operands_none; operand_text[io_nil] := operands_none; operand_text[io_skip] := operands_none;
-  operand_text[io_stop] := operands_none; operand_text[io_enter] := operands_none; operand_text[io_leave] := operands_none;
+  operand_text[io_stop] := operands_none;
+  PROC operands_enter = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING:   # (X237) the entries of a clause of labels #
+    (c OF in = 1 | " age" |: c OF in = 2 | " copy" | "");
+  PROC operands_leave = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING: (a OF in = 1 | " keep" | "");
+  operand_text[io_enter] := operands_enter; operand_text[io_leave] := operands_leave;
   operand_text[io_const] := operands_const; operand_text[io_hole] := operand_text[io_foreign] := operands_hole; operand_text[io_foreign_object] := operands_object;
   operand_text[io_ld] := operands_slot; operand_text[io_st] := operands_slot;
   PROC operands_heap = (Instr in, REF [] INT extra, ModeTable t, REF [] STRING symbols) STRING:   # heap: a VEC generator says its site #

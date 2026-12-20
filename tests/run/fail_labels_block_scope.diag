@@ -1,0 +1,1 @@
+fail_labels_block_scope.a68:12:12: error F-scope: a value is assigned to a name of an older scope in task main

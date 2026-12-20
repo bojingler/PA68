@@ -1,0 +1,16 @@
+COMMENT labels_elision - (X237) the optimiser's elision of brackets and the entries of a clause of labels whose label a
+  routine reaches: a block that declares an identity alone, with nothing inside that observes its environ, loses its
+  bracket (a); the same block around such a clause keeps it, since a routine or a local generator inside the clause's
+  entries observes the block, whose environ the copy entry is (b, c); the entries stay, also directly in the program's
+  range (d) COMMENT
+BEGIN
+  STRING text := "x";
+  FILE f;
+  associate (f, text);
+  INT sum := 0;
+  BEGIN INT k = 1; sum +:= k END;
+  BEGIN INT k = 2; (on_page_end (f, (REF FILE g) BOOL: GOTO l); sum +:= k; l: SKIP) END;
+  BEGIN INT k = 3; (on_page_end (f, (REF FILE g) BOOL: GOTO m); (LOC [1 : 2] INT)[1] := k; sum +:= k; m: SKIP) END;
+  (on_page_end (f, (REF FILE g) BOOL: GOTO n); sum +:= 4; n: SKIP);
+  print ((whole (sum, 0), new_line))
+END

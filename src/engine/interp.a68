@@ -1973,7 +1973,10 @@ DEF
       END;
     PROC op_enter = (REF Task task, REF Act act, INT pc) VOID:
       BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
-              push_env (act);
+              # (X237) the copy entry of a clause of labels: the age below its age entry #
+              IF c = 2 THEN INT below = (nenvs OF act >= 2 | (envs OF act)[nenvs OF act - 1] | env OF frame OF act); push_env (act); (envs OF act)[nenvs OF act] := below
+              ELSE push_env (act)
+              FI;
               FOR s FROM a TO a + b - 1 DO IF s >= 1 AND s <= UPB slots OF frame OF act THEN (slots OF frame OF act)[s] := undefined FI OD
       END;
     PROC op_leave = (REF Task task, REF Act act, INT pc) VOID:
@@ -3634,7 +3637,8 @@ DEF
           ELIF REF Act a = event_act (task, env OF cl); a IS REF Act (NIL) THEN r := LENG 0   # a module's frame, a frozen environment #
           ELIF INT base = env OF frame OF a; base > scope OF cl THEN r := LENG 0
           ELSE INT storage := base;   # (a frame of age 0 is a module's: its brackets end, its own environ does not) #
-               FOR k TO nenvs OF a WHILE (envs OF a)[k] <= scope OF cl DO storage := (envs OF a)[k] OD;
+               # (X237) the newest bracket not newer than the scope: a copy entry over a clause of labels' age entry is older #
+               FOR k TO nenvs OF a DO INT e = (envs OF a)[k]; IF e <= scope OF cl AND e > storage THEN storage := e FI OD;
                r := (base = 0 AND storage = 0 | LENG 0 |: variant = 1 | LENG base | LENG storage)
           FI
       OUT r := (variant = 3 | Value (TRUE) |: variant = 4 | Value (FALSE) | Value (LENG 0))

@@ -1,0 +1,89 @@
+COMMENT labels_kept - kept routines over clauses of labels, called while the clause runs (X237, D74, D76): no failure.
+  (a) An event routine that jumps back into the clause that runs; the clause is entered again and the routine set again
+  in every turn.  (b) Nested clauses whose labels routines reach: a routine over the outer clause called while the inner
+  one runs, its jump leaving the inner clause.  (c) Such a clause in a routine's body, the routine's frame on the stack.
+  (d) A local generator directly in such a clause: its name belongs to the environ around (RR 5.2.3.2.b), is kept by a
+  variable there (also through a routine's parameter, checked at run time) and read after the clause has ended and
+  after a jump has left the clause from a block inside it; the storage of the generators that follow does not lie over
+  it.  (e) A routine over a loop inside such a clause, which applies the loop's control and not the clause's label,
+  called when the loop has ended and the clause runs.  (f) A routine of a format a file keeps that jumps back into the
+  clause that runs.  (g) A routine over the block around such a clause, set in the clause and called when the clause
+  has ended: judged by the block (inside the clause the current environ is the block's, as (d) shows too). COMMENT
+BEGIN
+  CHAR c;
+  # (a) #
+  STRING sa := "ab"; FILE fa; associate (fa, sa); INT ta := 0;
+  FOR k TO 3 DO
+    (on_logical_file_end (fa, (REF FILE g) BOOL: GOTO back);
+     get (fa, (c, c, c));
+     print (("not reached", new_line));
+     back: ta +:= 1);
+    reset (fa)
+  OD;
+  print (("(a) ", whole (ta, 0), new_line));
+  # (b) #
+  STRING sb := "ab"; FILE fb; associate (fb, sb); INT tb := 0;
+  STRING sx := ""; FILE fx; associate (fx, sx);
+  (on_logical_file_end (fb, (REF FILE g) BOOL: GOTO outer);
+   (on_logical_file_end (fx, (REF FILE g) BOOL: GOTO inner);
+    get (fb, (c, c, c));
+    tb +:= 100;
+    inner: tb +:= 10);
+   tb +:= 1000;
+   outer: tb +:= 1);
+  print (("(b) ", whole (tb, 0), new_line));
+  # (c) #
+  PROC read = (REF FILE h) INT:
+    BEGIN INT got := 0;
+          (on_logical_file_end (h, (REF FILE g) BOOL: GOTO done);
+           DO get (h, c); got +:= 1 OD;
+           done: SKIP);
+          got
+    END;
+  STRING sc := "abc"; FILE fc; associate (fc, sc);
+  print (("(c) ", whole (read (fc), 0), new_line));
+  # (d) #
+  BEGIN
+    REF INT kept := NIL, again := NIL, other := NIL; REF [] INT more := NIL;
+    PROC keep = (REF REF INT v, REF INT x) VOID: v := x;
+    STRING sd := "ab"; FILE fd; associate (fd, sd);
+    (kept := LOC INT := 41;
+     keep (again, kept);
+     on_logical_file_end (fd, (REF FILE g) BOOL: GOTO here);
+     BEGIN [1 : 1000] INT big; big[1] := kept; GOTO out END;
+     here: SKIP);
+    out: other := LOC INT := 42; more := LOC [1 : 4] INT := (-1, -1, -1, -1);
+    print (("(d) ", whole (kept, 0), " ", whole (again, 0), " ", whole (other, 0)));
+    (kept := LOC INT := 43;
+     on_logical_file_end (fd, (REF FILE g) BOOL: GOTO there);
+     there: SKIP);
+    more := LOC [1 : 4] INT := (-2, -2, -2, -2);
+    print ((" ", whole (kept, 0), " ", whole (more[4], 0), new_line))
+  END;
+  # (e) #
+  [1 : 1] [1 : 3] [1 : 4] CHAR be; FOR l TO 3 DO FOR k TO 4 DO be[1][l][k] := "." OD OD;
+  FILE fe; associate (fe, be); INT te := 0;
+  (on_logical_file_end (fx, (REF FILE g) BOOL: GOTO late);
+   FOR i TO 2 DO on_line_end (fe, (REF FILE g) BOOL: (te +:= i; newline (g); TRUE)) OD;
+   put (fe, "abcde");
+   late: SKIP);
+  print (("(e) ", whole (te, 0), new_line));
+  # (f) #
+  [1 : 1] [1 : 2] [1 : 8] CHAR bf; FOR l TO 2 DO FOR k TO 8 DO bf[1][l][k] := "." OD OD;
+  FILE ff; associate (ff, bf); INT tf := 0, calls := 0;
+  (putf (ff, ($ n ((calls +:= 1) > 1 | GOTO again | 1) d $, 5));
+   putf (ff, 6);
+   print (("not reached", new_line));
+   again: tf +:= 1);
+  print (("(f) ", whole (tf, 0), " ", whole (calls, 0), new_line));
+  # (g) #
+  BEGIN
+    [1 : 1] [1 : 3] [1 : 4] CHAR bg; FOR l TO 3 DO FOR k TO 4 DO bg[1][l][k] := "." OD OD;
+    FILE fg; associate (fg, bg); INT tg := 0;
+    (on_logical_file_end (fx, (REF FILE g) BOOL: GOTO gone);
+     on_line_end (fg, (REF FILE g) BOOL: (tg +:= 1; newline (g); TRUE));
+     gone: SKIP);
+    put (fg, "abcde");
+    print (("(g) ", whole (tg, 0), new_line))
+  END
+END

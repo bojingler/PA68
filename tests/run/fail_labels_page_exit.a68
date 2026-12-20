@@ -1,0 +1,17 @@
+COMMENT fail_labels_page_exit - a routine for the end of a page over a clause of labels that a completer has ended
+  (X237, D74): the clause yields its value before the label and is left; the file calls the routine where the page has
+  ended, and that is F-scope there. COMMENT
+BEGIN
+  [1 : 2] [1 : 1] [1 : 3] CHAR book; FOR p TO 2 DO FOR c TO 3 DO book[p][1][c] := "." OD OD;
+  FILE f;
+  associate (f, book);
+  INT turns := 0;
+  INT v = (on_page_end (f, (REF FILE g) BOOL: GOTO back);
+           print (("set", new_line));
+           1 EXIT
+           back: turns +:= 1; print (("at back ", whole (turns, 0), new_line)); 2);
+  print (("the clause yields ", whole (v, 0), new_line));
+  put (f, ("abc", new_line));
+  put (f, "d");
+  print (("not reached", new_line))
+END

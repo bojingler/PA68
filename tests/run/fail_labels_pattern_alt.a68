@@ -1,0 +1,12 @@
+COMMENT fail_labels_pattern_alt - a format pattern of a format the standard output keeps, which applies what a
+  conformity clause's specification declares and jumps to a label of the clause around (X237, D76): both have ended when
+  the next value calls the routine, and that is F-scope there. COMMENT
+BEGIN
+  INT turns := 0, calls := 0;
+  UNION (INT, REAL) u := 3;
+  (CASE u IN (INT w): printf (($ f ((calls +:= 1) > 1 | GOTO back |: w = 3 | $ 3d $ | $ d $) l $, 7)) OUT SKIP ESAC;
+   back: turns +:= 1; print (("at back ", whole (turns, 0), new_line)));
+  print (("the clause has ended", new_line));
+  printf (8);
+  print (("not reached", new_line))
+END

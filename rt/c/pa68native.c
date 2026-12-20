@@ -231,6 +231,16 @@ void pa_x_register_unit(const void *const *globals, int64_t nglobals, const int3
   pa_unit_rec r = { globals, nglobals, npos, npos_count, unit_name }; pa_units[pa_nunits++] = r;
   if (pa_checks_hook != NULL && npos_count > 0) pa_note_checks(npos[0][0], npos[npos_count - 1][0], pa_native_checks);   /* (X183) */
 }
+/* (X237) a compiled session's input that failed or stopped (rt/c/pa68jit.c): the brackets of the frames its attempt
+   registered (its module's, and those of the modules found for it: static storage) end with it, as an input's brackets end
+   where it completes.  A prelude that a failure cut left its frame at the depth of the brackets it was in, and the witness
+   of an event routine or a format's routine over a block or a clause of labels there (D74, D76) took them as alive,
+   where the interpreting session finds no activation of the frame */
+int pa_x_units_count(void) { return pa_nunits; }
+void pa_x_units_cut(int from) {
+  for (int u = from; u < pa_nunits; u++)
+    for (int64_t k = 0; k < pa_units[u].nglobals; k++) *(int32_t *)((char *)pa_units[u].globals[2 * k] + 16) = 0;
+}
 const char *pa_x_pos(int64_t node) {   /* "unit:line:column" of a source node, "?" for none */
   static __thread char b[600];   /* per worker: tasks format their paths */
   for (int u = pa_nunits - 1; u >= 0; u--) {

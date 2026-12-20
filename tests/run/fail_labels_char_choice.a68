@@ -1,0 +1,18 @@
+COMMENT fail_labels_char_choice - a routine for character errors over a part of a choice clause that holds a label
+  (X237, D74): the part has ended with the choice clause; the reader calls the routine where a digit is expected and
+  another character stands, and that is F-scope there. COMMENT
+BEGIN
+  STRING text := "x5";
+  FILE f;
+  associate (f, text);
+  INT turns := 0;
+  IF turns = 0 THEN
+    on_char_error (f, (REF FILE g, REF CHAR c) BOOL: GOTO back);
+    print (("set", new_line));
+    back: turns +:= 1; print (("at back ", whole (turns, 0), new_line))
+  FI;
+  print (("the part has ended", new_line));
+  INT n;
+  get (f, n);
+  print (("not reached ", whole (n, 0), new_line))
+END

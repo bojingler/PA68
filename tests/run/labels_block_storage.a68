@@ -1,0 +1,20 @@
+COMMENT labels_block_storage - a block that declares an identity alone holds a clause of labels whose label a routine
+  reaches (X237), and the clause a local generator, whose storage is the block's (RR 5.2.3.2.b): the block's end gives
+  it back.  Four thousand turns in a constituent of a parallel clause (a data stack of 256 MiB) would leave 320 MB
+  behind otherwise; with and without the optimiser, whose elision of brackets dropped the block's once (X237's review) COMMENT
+BEGIN
+  STRING text := "ab";
+  FILE f;
+  associate (f, text);
+  INT sum := 0;
+  PROC turns = VOID:
+    FOR i TO 4000 DO
+      BEGIN INT k = i;
+        (on_page_end (f, (REF FILE g) BOOL: GOTO back);
+         (LOC [1 : 10000] INT)[k MOD 10000 + 1] := k;
+         back: sum +:= k)
+      END
+    OD;
+  PAR (turns, SKIP);
+  print ((whole (sum, 0), new_line))
+END

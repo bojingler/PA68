@@ -94,9 +94,12 @@ what it still needs (the items are under their areas below):
 - No soundness defect of the deterministic extensions known, confirmed by an independent review of the front end's
   rules: the reviews are done (2026-12-11 and 2026-12-12; X204, X209 and X211 repaired their findings). What the
   promise still needs:
-  - meanings that change when corrected: an event routine
-    or a kept format that jumps back into an ended clause of labels;
-  - engines that disagree: the engines that load C libraries and those that link them (Foreign interface, below);
+  - meanings that change when corrected: an event routine or a format's routine over a loop's control or a conformity
+    clause's specification that has ended (Transput, below: the owner's question); one called by a postlude behind a
+    jump to `fin` or a stop that revokes (Transput, below);
+  - programs the Report refuses that are taken: a label in an enquiry clause or a WHILE part (Language, below);
+  - engines that disagree: the engines that load C libraries and those that link them (Foreign interface, below); a
+    jump from one constituent of a parallel clause into another's clause (Runtime, below);
 
   Legal programs that are refused (`E-MODE-3` for a routine text in parentheses, calls of row elements in bodies, the
   routine bounds in bodies) may be accepted after Beta 1: lifting a refusal keeps the promise.
@@ -111,6 +114,8 @@ construct costs in `doc/`.
 
 ### Language and front end
 
+- [Beta 1] The parser takes a label in an enquiry clause and in a WHILE part, where the Report has none (RR 3.4.1.c,
+  3.5.1: a series with DECSETY; spread 031); a routine that jumps to it is not judged by the clause (X237's by-catch).
 - [Beta 2] A compile-time warning where a `FUT` variable declared without a computation is awaited with no assignment
   that can come between, as `W-before` does for D80 (D126; X227 made such an `AWAIT` `F-undefined-value`).
 - [Beta 2] A mode whose bound applies the mode again is a routine whatever branch is taken (`spec/manifest.md` 12):
@@ -168,9 +173,14 @@ construct costs in `doc/`.
 
 - [Beta 1] Under a format a character is written where its line has ended and the line-end routine did not mend it:
   the Report's `put char` is undefined there (RR 10.3.3.1.b, spread 084; X213 left it).
-- [Beta 1] An event routine or a format a file keeps that jumps to a label of a clause of labels that has ended, while
-  the code around it still runs, goes back into the clause on every engine: the clause has no bracket, and the witness
-  of D74 takes it as alive.
+- [Beta 1] An event routine or a format's routine over a loop's control or a conformity clause's specification, called
+  when the loop or the clause has ended, runs (X123 judges it by the bracket around, `event_alive` (b)); by D74's letter
+  its environ has ended, and inside a clause of labels whose label a routine reaches it fails so since X237
+  (`fail_labels_loop_control`).  The owner's question.
+- [Beta 1] A jump to `fin`, or a stop that revokes (`PR stop: revoke PR`), runs the postludes while the routines and
+  clauses it leaves still hold their frames and brackets: a postlude's transput calls an event routine over them, which
+  jumps back into the particular program (also over a block; X237's review, its `r03`, `r04`). Every environ of the
+  particular program has ended there; the release must reach every frame and bracket the jump leaves, on every engine.
 - [Beta 2] The reference interpreter's reads of a pipe or a terminal hold the other constituents of a parallel clause,
   where the compiled runtime's reads let them go on (X151); at the first stage it reads a byte a system call.
 - [Beta 2] The prelude's tables of files and views never shrink (a `FILE` is an index the collector does not follow).
@@ -194,6 +204,10 @@ construct costs in `doc/`.
 
 ### Runtime and collector
 
+- [Beta 1] An event routine over a clause of another constituent of a parallel clause, which waits, called by a sibling:
+  its jump ends the program by SIGILL natively and through C, status -4 on the JIT, `F-implementation: a jump left the
+  program` on the reference engines (also over a block; X237's review, its `r45`).  A signal is no outcome: the meaning
+  to be read on spread 046 (RR 5.4.4.2) with the parallel clause's rules.
 - [Beta 2] A task's stack that ends inside the runtime, a foreign function, an open group or a helper thread ends the
   program (D115, `doc/native.md`, X203b); the library's offers run kernels with frames of 44 KiB below that margin.
 - [Beta 2] A recursion without an end through `PAR` fills the memory on the native engine (24 GiB in 17 s: every

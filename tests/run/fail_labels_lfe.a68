@@ -1,0 +1,18 @@
+COMMENT fail_labels_lfe - an event routine over a clause of labels that has ended (X237, D74): the routine jumps to a
+  label of the closed clause it was set in, a clause that declares nothing (an environ of labels alone, RR 3.2.2.b); the
+  clause has ended when the reader reaches the end of the text, and the file calls the routine there.  That is F-scope
+  at the call, before anything of the routine runs: its jump would end an elaboration of the clause that no longer
+  exists (RR 5.4.4.2). COMMENT
+BEGIN
+  STRING text := "ab";
+  FILE f;
+  associate (f, text);
+  INT turns := 0;
+  (on_logical_file_end (f, (REF FILE g) BOOL: (print (("in the routine", new_line)); GOTO back));
+   print (("set", new_line));
+   back: turns +:= 1; print (("at back ", whole (turns, 0), new_line)));
+  print (("the clause has ended", new_line));
+  CHAR c;
+  get (f, (c, c, c));
+  print (("not reached", new_line))
+END

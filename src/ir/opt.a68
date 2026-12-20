@@ -821,11 +821,13 @@ DEF
                       ELIF op = io_leave THEN
                         IF sp > 0 THEN
                           INT e = stack[sp]; sp -:= 1;
-                          BOOL blocked := FALSE; INT depth := 0;
+                          BOOL blocked := c OF ins[e] /= 0; INT depth := 0;   # (X237) the entries of a clause of labels stay #
                           FOR k FROM e + 1 TO i - 1 WHILE NOT blocked DO
                             INT ok = op OF ins[k];
-                            IF ok = io_enter THEN depth +:= 1
-                            ELIF ok = io_leave THEN depth -:= 1
+                            COMMENT (X237) the age and copy entries of a clause of labels are no environ of their own: what
+                              stands inside them observes the bracket around (the copy entry is its environ again) COMMENT
+                            IF ok = io_enter THEN (c OF ins[k] = 0 | depth +:= 1)
+                            ELIF ok = io_leave THEN (a OF ins[k] = 0 | depth -:= 1)
                             # (X84) the closure of a copy (a routine behind the lowered ones) is made at the call with the primal scope and
                               observes no environ: a bracket that was elided around the call of the routine stays elided around the call
                               of its copy #

@@ -1,0 +1,20 @@
+COMMENT fail_labels_block_routine - a block that declares an identity alone holds a clause of labels whose label a
+  routine reaches (X237).  Another event routine made in the clause applies only the block's identity: its necessary
+  environ is the block, which inside the clause is the current environ.  Called when the block has ended, it is F-scope
+  at the call, with and without the optimiser, whose elision of brackets dropped the block's once (X237's review): the
+  closures inside the clause's entries observe the block COMMENT
+BEGIN
+  STRING text := "ab";
+  FILE f;
+  associate (f, text);
+  CHAR c;
+  BEGIN INT k = 5;
+    (on_logical_file_end (f, (REF FILE g) BOOL: (print (("in the routine ", whole (k, 0), new_line)); FALSE));
+     on_page_end (f, (REF FILE g) BOOL: GOTO back);
+     print (("set", new_line));
+     back: SKIP)
+  END;
+  print (("the block has ended", new_line));
+  get (f, (c, c, c));
+  print (("not reached", new_line))
+END

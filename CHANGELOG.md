@@ -7,7 +7,20 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-20
 
-- **X234**: the compiled session (`pa68i --native`, both stages) loads the libraries that the link pragmats of its
+- **X237**: an event routine or a routine of a format that a file keeps, over a clause of labels (a serial clause that
+  declares nothing, RR 3.2.2.b) that has ended, went back into the ended clause on every engine when its jump to the
+  clause's label came: the clause had no bracket, and the witness of D74 and D76 took it as alive.  Now such a clause,
+  where a routine text or a unit of a format inside it reaches one of its labels, enters two entries of its frame's
+  brackets that hold no storage (`enter age`, `enter copy`): the witness sees the clause end, also where a jump or a
+  completer ends it or the clause is entered again (another environ), and the program fails with F-scope where the file
+  calls the routine (D74, D76), on every engine.  The current environ inside the clause stays the one around (its local
+  generators belong there, RR 5.2.3.2.b), a label gives the data stack back past the entries, and the compiled session
+  ends the brackets of an input that failed (old: a routine over a block of a cut input ran there and failed in the
+  interpreting session).  A routine over a loop or a conformity alternative inside such a clause is judged by the
+  clause (D74's letter; elsewhere as X123 read it).  Tests `tests/run/fail_labels_*`, `labels_kept`, `labels_release`,
+  `labels_block_storage`, `tests/ir/labels_kept`, `tests/opt/labels_elision`, `tests/repl/labels_kept`; three
+  transcripts of X184 and X222 fail at the call now.
+- **X234** `9da12cf`: the compiled session (`pa68i --native`, both stages) loads the libraries that the link pragmats of its
   start name (the units of the standard environment, the modules given with `--prelude` and those found for them)
   before it loads their object: a module given that called a C function of its own `PR link` library stopped the
   session before the first prompt ("undefined symbol", status 2), and one whose library is nowhere started it all the
