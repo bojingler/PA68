@@ -1,0 +1,15 @@
+COMMENT fail_exit_declaration - (X239, the review's O1) a unit stands in front of a completer (RR 3.2.1.b: a unit, the
+  completion token, a label definition, a series): EXIT behind a declaration is E-SYN-41 at the EXIT, on every engine.
+  It was taken, and the clause yielded 0, the value of no unit, on every engine (an INT clause behind an identity, the
+  first line).  Behind an identity, joined declarations, a procedure and a mode declaration, in an enquiry (E-SYN-41
+  alone: the enquiry is not judged behind it), and in a module's own prelude, where E-SYN-54 refuses the completer and
+  says it alone COMMENT
+BEGIN
+  INT y = BEGIN INT x = 1 EXIT there: 2 END;
+  INT z = (INT a = 1, b = 2 EXIT there: a + b);
+  (PROC p = VOID: SKIP EXIT there: SKIP);
+  (MODE M = INT EXIT there: SKIP);
+  IF INT x = y EXIT there: x > 0 THEN SKIP FI;
+  MODULE Holder = DEF PUB INT h = 1 EXIT there: SKIP FED;
+  print ((y, z, new_line))
+END

@@ -1,0 +1,1 @@
+program_end_semicolon.a68:5:37: warning W-separator: this semicolon has no unit behind it (RR 3.2.1.b): it is taken as if it were not there

@@ -1,0 +1,4 @@
+fail_enquiry_no_then.a68:6:43: error E-SYN-10: expected THEN but found FI
+fail_enquiry_no_then.a68:6:43: error E-SYN-41: a unit is expected before FI: a clause is not empty (SKIP is the unit that does nothing)
+fail_enquiry_no_then.a68:6:6: error E-MODE-113: no alternative can be coerced to BOOL in a meek position
+fail_enquiry_no_then.a68:6:25: error E-MODE-110: VOID cannot be coerced to BOOL in a strong position

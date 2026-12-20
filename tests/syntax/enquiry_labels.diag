@@ -1,0 +1,26 @@
+enquiry_labels.a68:12:6: error E-SYN-63: a label in an enquiry clause (RR 3.4.1.c, 3.5.1.g: the enquiry of a choice clause and the WHILE part of a loop are series without labels): a clause enclosed in it may have them, as in IF (l: a; b) THEN
+enquiry_labels.a68:13:37: error E-SYN-63: a label in an enquiry clause (RR 3.4.1.c, 3.5.1.g: the enquiry of a choice clause and the WHILE part of a loop are series without labels): a clause enclosed in it may have them, as in IF (l: a; b) THEN
+enquiry_labels.a68:14:8: error E-SYN-63: a label in an enquiry clause (RR 3.4.1.c, 3.5.1.g: the enquiry of a choice clause and the WHILE part of a loop are series without labels): a clause enclosed in it may have them, as in IF (l: a; b) THEN
+enquiry_labels.a68:15:33: error E-SYN-63: a label in an enquiry clause (RR 3.4.1.c, 3.5.1.g: the enquiry of a choice clause and the WHILE part of a loop are series without labels): a clause enclosed in it may have them, as in IF (l: a; b) THEN
+enquiry_labels.a68:16:8: error E-SYN-63: a label in an enquiry clause (RR 3.4.1.c, 3.5.1.g: the enquiry of a choice clause and the WHILE part of a loop are series without labels): a clause enclosed in it may have them, as in IF (l: a; b) THEN
+enquiry_labels.a68:17:4: error E-SYN-63: a label in an enquiry clause (RR 3.4.1.c, 3.5.1.g: the enquiry of a choice clause and the WHILE part of a loop are series without labels): a clause enclosed in it may have them, as in IF (l: a; b) THEN
+enquiry_labels.a68:18:22: error E-SYN-63: a label in an enquiry clause (RR 3.4.1.c, 3.5.1.g: the enquiry of a choice clause and the WHILE part of a loop are series without labels): a clause enclosed in it may have them, as in IF (l: a; b) THEN
+enquiry_labels.a68:19:4: error E-SYN-63: a label in an enquiry clause (RR 3.4.1.c, 3.5.1.g: the enquiry of a choice clause and the WHILE part of a loop are series without labels): a clause enclosed in it may have them, as in IF (l: a; b) THEN
+enquiry_labels.a68:20:4: error E-SYN-63: a label in an enquiry clause (RR 3.4.1.c, 3.5.1.g: the enquiry of a choice clause and the WHILE part of a loop are series without labels): a clause enclosed in it may have them, as in IF (l: a; b) THEN
+enquiry_labels.a68:21:9: error E-SYN-63: a label in an enquiry clause (RR 3.4.1.c, 3.5.1.g: the enquiry of a choice clause and the WHILE part of a loop are series without labels): a clause enclosed in it may have them, as in IF (l: a; b) THEN
+enquiry_labels.a68:22:39: error E-SYN-63: a label in an enquiry clause (RR 3.4.1.c, 3.5.1.g: the enquiry of a choice clause and the WHILE part of a loop are series without labels): a clause enclosed in it may have them, as in IF (l: a; b) THEN
+enquiry_labels.a68:23:9: error E-SYN-63: a label in an enquiry clause (RR 3.4.1.c, 3.5.1.g: the enquiry of a choice clause and the WHILE part of a loop are series without labels): a clause enclosed in it may have them, as in IF (l: a; b) THEN
+enquiry_labels.a68:24:20: error E-SYN-63: a label in an enquiry clause (RR 3.4.1.c, 3.5.1.g: the enquiry of a choice clause and the WHILE part of a loop are series without labels): a clause enclosed in it may have them, as in IF (l: a; b) THEN
+enquiry_labels.a68:25:12: error E-SYN-63: EXIT in an enquiry clause (RR 3.4.1.c, 3.5.1.g: the enquiry of a choice clause and the WHILE part of a loop are series without labels, and a completer has one behind it, RR 3.2.1.b): a clause enclosed in it may have both, as in IF (a EXIT l: b) THEN
+enquiry_labels.a68:26:20: error E-SYN-63: a label in an enquiry clause (RR 3.4.1.c, 3.5.1.g: the enquiry of a choice clause and the WHILE part of a loop are series without labels): a clause enclosed in it may have them, as in IF (l: a; b) THEN
+enquiry_labels.a68:27:17: error E-SYN-63: a label in an enquiry clause (RR 3.4.1.c, 3.5.1.g: the enquiry of a choice clause and the WHILE part of a loop are series without labels): a clause enclosed in it may have them, as in IF (l: a; b) THEN
+enquiry_labels.a68:33:17: error E-SYN-28: unit expected but found ;
+enquiry_labels.a68:33:29: error E-SYN-63: a label in an enquiry clause (RR 3.4.1.c, 3.5.1.g: the enquiry of a choice clause and the WHILE part of a loop are series without labels): a clause enclosed in it may have them, as in IF (l: a; b) THEN
+enquiry_labels.a68:34:18: error E-SYN-28: unit expected but found )
+enquiry_labels.a68:34:31: error E-SYN-63: a label in an enquiry clause (RR 3.4.1.c, 3.5.1.g: the enquiry of a choice clause and the WHILE part of a loop are series without labels): a clause enclosed in it may have them, as in IF (l: a; b) THEN
+enquiry_labels.a68:35:22: error E-SYN-28: unit expected but found ;
+enquiry_labels.a68:35:36: error E-SYN-63: a label in an enquiry clause (RR 3.4.1.c, 3.5.1.g: the enquiry of a choice clause and the WHILE part of a loop are series without labels): a clause enclosed in it may have them, as in IF (l: a; b) THEN
+enquiry_labels.a68:36:51: error E-SYN-28: unit expected but found ;
+enquiry_labels.a68:37:23: error E-SYN-28: unit expected but found ;
+enquiry_labels.a68:38:35: error E-SYN-28: unit expected but found ;
+enquiry_labels.a68:39:23: error E-SYN-28: unit expected but found ;

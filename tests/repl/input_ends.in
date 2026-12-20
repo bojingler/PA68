@@ -1,0 +1,7 @@
+INT n := 0
+n +:= 1 EXIT
+n +:= 1; there:
+print ((whole (n, 0), new_line));
+n +:= 1,
+INT k = 1 EXIT there: n +:= 1
+print ((whole (n, 0), new_line))

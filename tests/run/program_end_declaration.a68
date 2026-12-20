@@ -1,0 +1,6 @@
+COMMENT program_end_declaration - (X239, the review's O2) a particular program written without BEGIN and END that ends
+in a declaration is taken as before: a text of declarations is a packet (GNU Algol 68's included texts are such),
+where its end in EXIT, a label or a comma is refused (fail_program_end_exit.a68, fail_program_end_label.a68) COMMENT
+INT n := 1;
+print ((whole (n, 0), new_line));
+INT m = n

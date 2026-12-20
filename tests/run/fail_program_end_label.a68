@@ -1,0 +1,5 @@
+COMMENT fail_program_end_label - (X239, the review's O2) a particular program written without BEGIN and END that ends in
+  a label is E-SYN-41 at the label.  It was taken and printed 1 COMMENT
+INT n := 1;
+print ((n, new_line));
+there:

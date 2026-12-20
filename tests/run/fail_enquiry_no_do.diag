@@ -1,0 +1,5 @@
+fail_enquiry_no_do.a68:6:31: error E-SYN-3: bracket OD does not match the WHILE at line 6
+fail_enquiry_no_do.a68:6:31: error E-SYN-10: expected DO but found OD
+fail_enquiry_no_do.a68:6:31: error E-SYN-41: a unit is expected before OD: a clause is not empty (SKIP is the unit that does nothing)
+fail_enquiry_no_do.a68:6:9: error E-MODE-113: no alternative can be coerced to BOOL in a meek position
+fail_enquiry_no_do.a68:6:25: error E-MODE-110: REF INT cannot be coerced to BOOL in a strong position

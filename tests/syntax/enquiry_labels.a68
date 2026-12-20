@@ -1,0 +1,40 @@
+COMMENT enquiry_labels - (X239) an enquiry clause is a series without labels (RR 3.4.1.c, 3.5.1.g: a series with
+  DECSETY), so a label or a completer standing directly in the enquiry of a choice clause (behind IF, ELIF, CASE, OUSE,
+  a conformity clause's CASE, the opening parenthesis of a brief form and |:) or in a WHILE part is E-SYN-63, told once
+  a series at the first of them, also in the brief choice clause of a format's unit.  A clause enclosed in an enquiry
+  keeps its labels, and the parts behind THEN, ELSE, IN, OUT and DO are serial clauses: those lines draw nothing.  An
+  enquiry in which the parser has complained already is not judged (OUSE's, a brief clause's, a format unit's and the
+  last: their own errors alone), and an error in front of an enquiry, in a part or a loop's head, does not keep it from
+  being judged (the labels twentieth, twentyfirst, twentysecond).  The tree is the one the parser made before X239
+  COMMENT
+BEGIN
+  INT n := 0, k := 3; UNION (INT, REAL) u := 1;
+  IF first: n > 0 THEN n := 1 FI;
+  IF n > 0 THEN n := 1 ELIF n := 2; second: n > 0 THEN n := 3 FI;
+  CASE third: n IN n := 1, n := 2 ESAC;
+  CASE n IN n := 1, n := 2 OUSE fourth: n IN n := 3, n := 4 ESAC;
+  CASE fifth: u IN (INT i): n := i, (REAL): n := 0 ESAC;
+  (sixth: n > 0 | n := 1 | n := 2);
+  (n > 0 | n := 1 |: seventh: n > 1 | n := 2 | n := 3);
+  (eighth: n | n := 1, n := 2 | n := 3);
+  (ninth: u | (INT i): n := i | n := 0);
+  WHILE tenth: n < 3 DO n +:= 1 OD;
+  FOR i FROM 1 BY 1 TO 3 WHILE n < i; eleventh: n < 3 DO n +:= 1 OD;
+  WHILE twelfth: thirteenth: n < 3; fourteenth: n > 0 DO n +:= 1 OD;
+  WHILE INT m = n; fifteenth: m < 3 DO n +:= 1 OD;
+  IF n > 0 EXIT sixteenth: n > 1 THEN n := 1 FI;
+  FOR i TO 2 DO IF seventeenth: n < i THEN n := i FI OD;
+  printf (($ n (eighteenth: k > 1 | k | 1) d l $, 7));
+  IF (inner: n > 0) THEN thenpart: n := 1 ELSE elsepart: n := 2 FI;
+  WHILE (inner: n +:= 1; n < 3) DO again: n +:= 1 OD;
+  CASE n IN (inner: n := 1), n := 2 OUT outpart: n := 3 ESAC;
+  (n > 0 | thenpart: n := 1 | elsepart: n := 2);
+  printf (($ n (place: k) d l $, 7));
+  (n > 0 | n := ; n := 1 |: twentieth: n > 1 | n := 2 | n := 3);
+  FOR i FROM (1 +) TO 3 WHILE twentyfirst: n < 3 DO n +:= 1 OD;
+  IF n > 0 THEN n := ; n := 1 ELIF twentysecond: n > 1 THEN n := 2 FI;
+  CASE n IN n := 1, n := 2 OUSE twentythird: n := ; n IN n := 3, n := 4 ESAC;
+  (twentyfourth: n := ; n > 0 | n := 1 | n := 2);
+  printf (($ n (twentyfifth: k := ; k > 1 | k | 1) d l $, 7));
+  IF nineteenth: n := ; n > 0 THEN n := 1 FI
+END

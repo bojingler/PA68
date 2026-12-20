@@ -1,0 +1,12 @@
+COMMENT fail_enquiry_label_declaration - (X239, the review's round) a declaration behind a label in an enquiry clause
+  draws E-SYN-35 at the declaration and E-SYN-63 at the label, in the bold form and in the brief form.  The label is the
+  mistake there: E-SYN-35's advice alone (enclose the declaration and what follows it) led to `IF here: (INT k = n; k >
+  0) THEN`, which E-SYN-63 refused next; told together, dropping the label or E-SYN-63's advice (a clause of its own for
+  the series, inside which E-SYN-35's advice applies: `IF (here: (INT k = n; k > 0)) THEN`) leads to a legal text
+  COMMENT
+BEGIN
+  INT n := 1;
+  IF here: INT k = n; k > 0 THEN print (("a", new_line)) FI;
+  (there: INT j = n; j > 0 | print (("b", new_line)) | SKIP);
+  IF (here: (INT k = n; k > 0)) THEN print (("c", new_line)) FI
+END

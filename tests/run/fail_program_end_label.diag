@@ -1,0 +1,1 @@
+fail_program_end_label.a68:5:6: error E-SYN-41: a unit is expected behind the label

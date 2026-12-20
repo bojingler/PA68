@@ -1,0 +1,4 @@
+COMMENT fail_program_end_exit - (X239, the review's O2) a particular program written without BEGIN and END is judged at
+  its end as every series is: ending in EXIT, it is E-SYN-41 at the EXIT.  It was taken and printed 1 COMMENT
+INT n := 1;
+print ((n, new_line)) EXIT

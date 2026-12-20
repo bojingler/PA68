@@ -1,0 +1,6 @@
+INT n := 0
+IF again: n +:= 1; n < 3 THEN GOTO again FI
+again: n +:= 1; print ((whole (n, 0), new_line))
+n +:= 1 EXIT print ((whole (n, 0), new_line))
+(n +:= 1 EXIT done: print ((whole (n, 0), new_line)))
+WHILE (inner: n < 5) DO n +:= 1 OD; print ((whole (n, 0), new_line))

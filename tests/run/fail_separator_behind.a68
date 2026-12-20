@@ -1,0 +1,16 @@
+COMMENT fail_separator_behind - (X239, the review's O3) a semicolon or a comma where an element of a series begins,
+  behind EXIT, a label or a separator, is E-SYN-41 at what stands before it, with the words the end of a series has, on
+  every engine.  The parser looked for a unit at the separator and said E-SYN-28 and E-SYN-19 there, and E-SYN-20 at
+  what followed.  EXIT where an element begins keeps its E-SYN-19 (tests/run/fail_cannot_parse.a68).  In a module's own
+  prelude E-SYN-54 says what is wrong with EXIT or a label there, and the separator behind it is passed over silently
+  COMMENT
+BEGIN
+  INT n := 0;
+  (n +:= 1 EXIT ; there: n +:= 2);
+  (there: ; n +:= 3);
+  (n +:= 4; ; n +:= 5);
+  (n +:= 6, ; n +:= 7);
+  MODULE Own = DEF PUB INT o = 1; print ((o, new_line)) EXIT ; print ((o, new_line)) FED;
+  MODULE Mark = DEF PUB INT m = 1; here: ; print ((m, new_line)) FED;
+  print ((n, new_line))
+END

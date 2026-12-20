@@ -1,0 +1,4 @@
+fail_enquiry_label_declaration.a68:9:12: error E-SYN-35: a declaration after a label of the same serial clause (RR 3.2.1.b): enclose it and what follows it in a clause of their own
+fail_enquiry_label_declaration.a68:9:6: error E-SYN-63: a label in an enquiry clause (RR 3.4.1.c, 3.5.1.g: the enquiry of a choice clause and the WHILE part of a loop are series without labels): a clause enclosed in it may have them, as in IF (l: a; b) THEN
+fail_enquiry_label_declaration.a68:10:11: error E-SYN-35: a declaration after a label of the same serial clause (RR 3.2.1.b): enclose it and what follows it in a clause of their own
+fail_enquiry_label_declaration.a68:10:4: error E-SYN-63: a label in an enquiry clause (RR 3.4.1.c, 3.5.1.g: the enquiry of a choice clause and the WHILE part of a loop are series without labels): a clause enclosed in it may have them, as in IF (l: a; b) THEN

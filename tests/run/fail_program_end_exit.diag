@@ -1,0 +1,1 @@
+fail_program_end_exit.a68:4:23: error E-SYN-41: a labelled unit is expected behind EXIT

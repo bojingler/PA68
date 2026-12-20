@@ -1,0 +1,6 @@
+fail_separator_behind.a68:9:12: error E-SYN-41: a labelled unit is expected behind EXIT
+fail_separator_behind.a68:10:9: error E-SYN-41: a unit is expected behind the label
+fail_separator_behind.a68:11:11: error E-SYN-41: a unit is expected behind this semicolon
+fail_separator_behind.a68:12:11: error E-SYN-41: a unit is expected behind this comma
+fail_separator_behind.a68:13:57: error E-SYN-54: EXIT in the prelude of module OWN: a module prelude is declarations and units separated by go-on symbols, no series (Foundation 4.10; Lindsey and Boom 4.9.1.e); enclose the units around the completer and the label behind it in a closed clause (BEGIN ... END), as Foundation 4.10 says
+fail_separator_behind.a68:14:36: error E-SYN-54: a label in the prelude of module MARK: a module prelude is declarations and units separated by go-on symbols, no series (Foundation 4.10; Lindsey and Boom 4.9.1.e); enclose the label and the units behind it in a closed clause (BEGIN ... END), as Foundation 4.10 says

@@ -1,0 +1,6 @@
+fail_exit_declaration.a68:8:27: error E-SYN-41: a unit is expected before EXIT (RR 3.2.1.b: the clause is completed with the value of the unit in front of it)
+fail_exit_declaration.a68:9:29: error E-SYN-41: a unit is expected before EXIT (RR 3.2.1.b: the clause is completed with the value of the unit in front of it)
+fail_exit_declaration.a68:10:24: error E-SYN-41: a unit is expected before EXIT (RR 3.2.1.b: the clause is completed with the value of the unit in front of it)
+fail_exit_declaration.a68:11:17: error E-SYN-41: a unit is expected before EXIT (RR 3.2.1.b: the clause is completed with the value of the unit in front of it)
+fail_exit_declaration.a68:12:16: error E-SYN-41: a unit is expected before EXIT (RR 3.2.1.b: the clause is completed with the value of the unit in front of it)
+fail_exit_declaration.a68:13:37: error E-SYN-54: EXIT in the prelude of module HOLDER: a module prelude is declarations and units separated by go-on symbols, no series (Foundation 4.10; Lindsey and Boom 4.9.1.e); enclose the units around the completer and the label behind it in a closed clause (BEGIN ... END), as Foundation 4.10 says

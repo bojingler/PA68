@@ -1,0 +1,5 @@
+COMMENT program_end_semicolon - (X239, the review's O2) a particular program written without BEGIN and END whose last
+  unit has a semicolon behind it is taken as if it were not there, with the warning W-separator, as a closed clause is
+  (D65).  It was taken without the warning COMMENT
+INT n := 1;
+print ((whole (n + 1, 0), new_line));

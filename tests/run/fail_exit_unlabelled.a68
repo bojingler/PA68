@@ -1,0 +1,16 @@
+COMMENT fail_exit_unlabelled - (X239) a completer is followed by a label definition (RR 3.2.1.b, spread 028): EXIT
+  followed by a unit or a declaration without a label is E-SYN-41 at the EXIT, as a completer at the end of a series was
+  already, on every engine.  It was taken, and every engine passed over what stood behind it (alone, the first line
+  printed 1).  In an enquiry clause the same EXIT draws E-SYN-41 alone (the enquiry is not judged behind it); a module's
+  own prelude says E-SYN-54 for it and nothing more (Foundation 4.10); EXIT behind which a semicolon stands is told at
+  the EXIT too (no E-SYN-28 and E-SYN-19).  The completers that are followed by labels run: tests/run/completers.a68
+  COMMENT
+BEGIN
+  INT n := 0;
+  (n +:= 1 EXIT n +:= 2);
+  print ((whole (n, 0), new_line));
+  (n +:= 1 EXIT INT k = 2; n +:= k);
+  IF n > 0 EXIT n < 3 THEN n := 1 FI;
+  MODULE Bare = DEF PUB INT b = 1; print ((whole (b, 0), new_line)) EXIT print (("behind", new_line)) FED;
+  (n +:= 1 EXIT ; again: n +:= 2)
+END

@@ -1,0 +1,1 @@
+fail_program_end_comma.a68:3:49: error E-SYN-41: a unit is expected behind this comma

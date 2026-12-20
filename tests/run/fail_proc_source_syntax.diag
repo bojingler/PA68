@@ -5,8 +5,6 @@ fail_proc_source_syntax.a68:6:8: error E-SYN-29: enclosed clause expected after 
 fail_proc_source_syntax.a68:7:25: error E-SYN-28: unit expected but found ;
 fail_proc_source_syntax.a68:8:16: error E-SYN-28: unit expected but found ;
 fail_proc_source_syntax.a68:9:8: error E-SYN-10: expected = but found int
-fail_proc_source_syntax.a68:10:15: error E-SYN-28: unit expected but found ;
-fail_proc_source_syntax.a68:10:15: error E-SYN-19: cannot parse ;
-fail_proc_source_syntax.a68:11:3: error E-SYN-20: unexpected SKIP after a unit
+fail_proc_source_syntax.a68:10:13: error E-SYN-41: a unit is expected behind this comma
 fail_proc_source_syntax.a68:10:13: error E-SYN-34: units separated by commas form a collateral clause or case alternatives (RR 3.1.1, 9.4.1): no semicolon, declaration, label or completer among them
 fail_proc_source_syntax.a68:6:8: error E-MODE-127: no declaration of operator = applies to PROC ? and INT

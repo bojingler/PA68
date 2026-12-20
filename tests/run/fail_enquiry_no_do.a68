@@ -1,0 +1,8 @@
+COMMENT fail_enquiry_no_do - (X239, the review's F3) a forgotten DO: the body meant behind it is read as the WHILE part,
+  which then ends at OD and not at DO.  Such a series is not judged as an enquiry: the mistakes told are the bracket and
+  the missing DO (E-SYN-3, E-SYN-10) and what follows from them, as before X239, and no E-SYN-63 at the label COMMENT
+BEGIN
+  INT n := 1;
+  WHILE n < 3; again: n +:= 1 OD;
+  print ((n, new_line))
+END

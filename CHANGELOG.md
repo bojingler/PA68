@@ -7,6 +7,26 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-20
 
+- **X239**: a label or a completer (`EXIT`) standing directly in an enquiry clause is refused (`E-SYN-63`): the enquiry
+  of a choice clause (behind `IF`, `ELIF`, `CASE`, `OUSE`, the opening parenthesis of a brief clause and `|:`, also in a
+  format's unit) and the `WHILE` part of a loop are series without labels (RR 3.4.1.c, 3.5.1.g). The parser took them,
+  and a jump from a part of the clause went back into its enquiry on every engine; Algol 68 Genie and GNU Algol 68
+  refuse both. A clause enclosed in the enquiry keeps its labels; an enquiry is judged where it ended at its own closer
+  (a forgotten `THEN` or `DO` is told as such) and also behind `E-SYN-35`. None of our own texts, the corpora, the MC
+  Test Set or the generators' programs had one. `tests/syntax/enquiry_labels.a68`, `tests/run/fail_enquiry_label.a68`,
+  `tests/run/enquiry_enclosed_labels.a68`, `tests/repl/enquiry_label.in`, `tests/run/fail_enquiry_no_then.a68`,
+  `fail_enquiry_no_do.a68`, `fail_enquiry_label_declaration.a68`.
+  Beside it, a unit or a declaration behind `EXIT` without a label is refused (`E-SYN-41` at the `EXIT`, as for a
+  completer at the end of a series: RR 3.2.1.b); it was taken, and every engine passed over what stood behind it. So is
+  a declaration in front of `EXIT` (`BEGIN INT x = 1 EXIT there: 2 END` was taken and yielded 0 on every engine).
+  `tests/run/fail_exit_unlabelled.a68`, `fail_exit_declaration.a68`, `tests/run/completers.a68`.
+  And a semicolon or a comma where an element of a series begins, behind `EXIT`, a label or a separator, is told at what
+  stands before it (`E-SYN-41`), where `E-SYN-28`, `E-SYN-19` and `E-SYN-20` were said at the separator: an input of a
+  session that ends in one of them had them told at the text pa68i puts around it. A program written without `BEGIN` and
+  `END` is judged at its end: `EXIT`, a label or a comma there is `E-SYN-41`, a semicolon behind the last unit
+  `W-separator`; one that ends in a declaration is taken as before. `tests/run/fail_separator_behind.a68`,
+  `fail_program_end_*.a68`, `program_end_*.a68`, `tests/repl/input_ends.in`.
+
 - **X238**: the test lists of Foundation 1.3.1 (section 10.3's lists for Amendments 2 to 5, Amendment 1's rule of
   section 4.3, section 10.4's category 4) held item by item against the tests: `doc/testlists.md`, a row an item with the
   list's own words, the tests, the targets of the whole check that run them and the configurations of section 10.7,

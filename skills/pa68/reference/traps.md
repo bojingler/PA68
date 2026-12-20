@@ -103,6 +103,38 @@ again:
 END
 ```
 
+The enquiry of a choice clause (behind `IF`, `ELIF`, `CASE`, `OUSE`, the opening parenthesis of a brief clause, `|:`)
+and a `WHILE` part have no labels and no `EXIT` (RR 3.4.1.c, 3.5.1.g): nothing jumps back into an enquiry. A clause
+enclosed there keeps its labels, as in `WHILE (again: n +:= 1; (ODD n | GOTO again | n < 3)) DO`.
+
+```algol68 refused E-SYN-63
+BEGIN
+  INT n := 0;
+  WHILE again: n +:= 1; n < 3 DO
+    IF ODD n THEN GOTO again FI
+  OD
+END
+```
+
+Behind `EXIT` stands a label (RR 3.2.1.b): the clause is completed there, and what follows is reached only by a jump
+to that label. A unit behind `EXIT` without one is refused.
+
+```algol68 refused E-SYN-41
+BEGIN
+  INT n := 0;
+  n +:= 1 EXIT n +:= 2
+END
+```
+
+In front of `EXIT` stands a unit, whose value completes the clause: a declaration there is refused as well.
+
+```algol68 refused E-SYN-41
+BEGIN
+  INT y = BEGIN INT x = 1 EXIT there: 2 END;
+  print ((y, newline))
+END
+```
+
 ## Empty clauses and `SKIP`
 
 A clause has a unit in it and at its end: `IF c THEN FI`, `DO OD` and `BEGIN INT k = 1 END` are not ALGOL 68; write

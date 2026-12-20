@@ -1,0 +1,7 @@
+> > input 2:1:9: error E-SYN-41: a labelled unit is expected behind EXIT
+> input 2:1:15: error E-SYN-41: a unit is expected behind the label
+> input 2:1:33: error E-SYN-41: a unit is expected behind this semicolon
+> input 2:1:8: error E-SYN-41: a unit is expected behind this comma
+> input 2:1:11: error E-SYN-41: a unit is expected before EXIT (RR 3.2.1.b: the clause is completed with the value of the unit in front of it)
+> 0
+> 

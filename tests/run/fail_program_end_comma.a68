@@ -1,0 +1,3 @@
+COMMENT fail_program_end_comma - (X239, the review's O2) a particular program written without BEGIN and END that ends in
+  a comma is E-SYN-41 at the comma COMMENT
+print (("a", new_line)), print (("b", new_line)),

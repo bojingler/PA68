@@ -97,7 +97,6 @@ what it still needs (the items are under their areas below):
   - meanings that change when corrected: an event routine or a format's routine over a loop's control or a conformity
     clause's specification that has ended (Transput, below: the owner's question); one called by a postlude behind a
     jump to `fin` or a stop that revokes (Transput, below);
-  - programs the Report refuses that are taken: a label in an enquiry clause or a WHILE part (Language, below);
   - engines that disagree: the engines that load C libraries and those that link them (Foreign interface, below); a
     jump from one constituent of a parallel clause into another's clause (Runtime, below);
 
@@ -114,8 +113,6 @@ construct costs in `doc/`.
 
 ### Language and front end
 
-- [Beta 1] The parser takes a label in an enquiry clause and in a WHILE part, where the Report has none (RR 3.4.1.c,
-  3.5.1: a series with DECSETY; spread 031); a routine that jumps to it is not judged by the clause (X237's by-catch).
 - [Beta 2] A compile-time warning where a `FUT` variable declared without a computation is awaited with no assignment
   that can come between, as `W-before` does for D80 (D126; X227 made such an `AWAIT` `F-undefined-value`).
 - [Beta 2] A mode whose bound applies the mode again is a routine whatever branch is taken (`spec/manifest.md` 12):
@@ -250,7 +247,11 @@ construct costs in `doc/`.
   identifier `intx`): only the program unit, a FILE, takes the switch.
 - [later] A unit in a file named `input ...` with a module `SESSION...` given with `--prelude`, or a program in a file
   named `pa68i session`, is taken for a session's input (such a unit's prelude also keeps the labels and completers
-  that `E-SYN-54` refuses elsewhere: X220f's review, F5). A prelude kept in compiled form (the owner's design).
+  that `E-SYN-54` refuses elsewhere: X220f's review, F5), and so is a module the user names `Session` and digits
+  (`labels_kept` in the parser: `a EXIT b` in its prelude draws `E-SYN-41` beside `E-SYN-54`; X239's review, F2). A
+  prelude kept in compiled form (the owner's design).
+- [later] An input of a session that ends in a semicolon is refused (`E-SYN-41` at it: pa68i puts `; SKIP` behind every
+  input), where a program whose last unit has one is taken with `W-separator` (X239).
 
 ### Foreign interface (`spec/foreign_interface.md` section 12)
 
@@ -287,6 +288,9 @@ construct costs in `doc/`.
 
 ### Checks, tools, documents
 
+- [later] `pa68parse` alone refuses a program that applies a monadic operator an access clause reveals: without the
+  module it reads the operator as a cast's declarer (`E-SYN-29`); a compilation, which has the module, takes it (X239's
+  review, O4).
 - [Beta 1] The owner's answers to the findings of `doc/testlists.md` (X238): the state §3.8 compares against the wider
   one PA/68 compares (D118), the class at a format end and at a character error on input, the output character error
   that cannot arise, Companion F's missing §5.6 and §10 (the tests of the callbacks), the outcome sets of Amendment 1.

@@ -615,8 +615,26 @@ DEF
       the last thing.  `met` says what was read last; a series the parser has already complained about is not judged.
       A semicolon before the closing symbol is told and taken as if it were not there (`W-separator`): Algol 68 Genie
       and GNU Algol 68 take it silently, and programs of both their test suites have it.
-      The text of a packet is taken as it comes (an input of a session is a declaration or a unit alone) COMMENT
+      (X239) The text of a packet (a particular program written without BEGIN and END) is judged at its end where it ends
+      in EXIT, a label, a comma or a semicolon behind a unit (packet_judged); it was taken as it came.  A text that ends in
+      a declaration stays a packet (texts of declarations: GNU Algol 68's included texts, a packet whose module PUB makes
+      a declaration), an empty one is E-SYN-38 (parse_packet).  An input of a session is no packet: it is the prelude of a
+      module of its own (pa68i) COMMENT
     INT met_nothing = 0, met_unit = 1, met_declaration = 2, met_label = 3, met_separator = 4, met_exit = 5;
+    # (X239) behind what a separator may not follow: EXIT, a label, a separator #
+    PROC nothing_between = (INT m) BOOL: m = met_exit OR m = met_label OR m = met_separator;
+    # (X239) the ends of a packet's series that are judged (not a declaration: texts of declarations; not empty: E-SYN-38) #
+    PROC packet_judged = (INT m, INT before, INT at) BOOL:
+      IF m = met_exit OR m = met_label THEN TRUE
+      ELIF m = met_separator THEN (kind_at (at) = tk_comma | TRUE | before = met_unit)
+      ELSE FALSE
+      FI;
+    PROC nothing_behind = (INT m, INT at) STRING:
+      IF m = met_exit THEN "a labelled unit is expected behind EXIT"
+      ELIF m = met_label THEN "a unit is expected behind the label"
+      ELIF kind_at (at) = tk_comma THEN "a unit is expected behind this comma"
+      ELSE "a unit is expected behind this semicolon"
+      FI;
     COMMENT a module prelude may end with a declaration (Lindsey and Boom 4.9.1.e): the series parsed next is one (prelude next).
       It is then taken as if SKIP followed, so that the passes behind find the unit a series ends with COMMENT
     BOOL prelude_next := FALSE;
@@ -627,6 +645,9 @@ DEF
       session_module) nor for a unit of the standard environment, whose labels are taken: a module the user names
       Session followed by digits keeps the E-SYN-35 of a series beside E-SYN-54 COMMENT
     BOOL own_part_next := FALSE;
+    # (X239) the errors said but E-SYN-35, whose declaration is read whole: an enquiry is judged behind it (judge_enquiry) #
+    INT order_errors := 0;
+    PROC enquiry_count = INT: nerrors - order_errors;
     PROC labels_kept = (STRING s) BOOL:
       IF s = "STANDARD" OR s = "GA68" OR s = "JIT" THEN TRUE
       ELIF UPB s - LWB s + 1 <= 7 THEN FALSE
@@ -648,13 +669,28 @@ DEF
                 met := met_label; met_at := pos - 1
               OD;
               IF is_closer_kind (kind) THEN more := FALSE   # a label may end the clause? no: unit expected #
+              ELIF (kind = tk_semicolon OR kind = tk_comma | nothing_between (met) | FALSE) THEN
+                COMMENT (X239) a semicolon or a comma where an element begins, behind EXIT, a label or a separator: told at
+                  what stands before it, with the words of the end of a series, and passed over.  E-SYN-28 and E-SYN-19 were
+                  said at the separator, and at the end of a session's input that was the separator of pa68i's text around it.
+                  Behind EXIT or a label in a module's own part E-SYN-54 says what is wrong: passed over silently there COMMENT
+                IF (own_part | met = met_separator | TRUE) THEN error (met_at, "E-SYN-41", nothing_behind (met, met_at)) FI;
+                met := met_separator; met_at := pos; advance;
+                IF is_closer_kind (kind) THEN more := FALSE FI
               ELSE
+                COMMENT (X239) a label definition stands behind a completer (RR 3.2.1.b, spread 028): `a EXIT b` was taken, and
+                  b, which no jump can reach, was passed over by every engine.  Told at the EXIT, as at the end of a series;
+                  where a semicolon or a comma follows, the branch above says it, where EXIT follows, E-SYN-19 (no unit begins
+                  there), and in a module's own part E-SYN-54 COMMENT
+                IF (met = met_exit | NOT own_part AND NOT is_separator_kind (kind) | FALSE) THEN
+                  error (met_at, "E-SYN-41", "a labelled unit is expected behind EXIT")
+                FI;
                 INT before = pos;
                 IF starts_declaration = 1 THEN
                   # the declarations of a series come before its first label (RR 3.2.1.b: DECSETY LABSETY) #
                   IF labelled AND NOT told AND NOT own_part THEN   # (X220f: E-SYN-54 says it there) #
                     error (pos, "E-SYN-35", "a declaration after a label of the same serial clause (RR 3.2.1.b): enclose it and what follows it in a clause of their own");
-                    told := TRUE
+                    told := TRUE; order_errors +:= 1
                   FI;
                   met := met_declaration; met_at := pos;
                   add_child (s, last, parse_declaration); set_bit (flags, 2);
@@ -665,7 +701,12 @@ DEF
                 INT k = kind;
                 IF k = tk_semicolon THEN met_before := met; met := met_separator; met_at := pos; advance; set_bit (flags, 2)
                 ELIF k = tk_comma THEN met_before := met_nothing; met := met_separator; met_at := pos; comma_pos := pos; advance; set_bit (flags, 1)
-                ELIF k = tk_exit THEN met := met_exit; met_at := pos; add_child (s, last, new_node (nk_completer, tok, 0, 0)); advance; set_bit (flags, 2)   # (X220f: the node at its EXIT) #
+                ELIF k = tk_exit THEN
+                  # (X239) a unit stands in front of a completer (RR 3.2.1.b): a declaration there was taken #
+                  IF (met = met_declaration | NOT own_part | FALSE) THEN
+                    error (pos, "E-SYN-41", "a unit is expected before EXIT (RR 3.2.1.b: the clause is completed with the value of the unit in front of it)")
+                  FI;
+                  met := met_exit; met_at := pos; add_child (s, last, new_node (nk_completer, tok, 0, 0)); advance; set_bit (flags, 2)   # (X220f: the node at its EXIT) #
                 ELIF is_closer_kind (k) OR k = tk_do THEN more := FALSE
                 ELSE error (pos, "E-SYN-20", "unexpected " + kind_name[k] + " after a unit"); recover;
                      IF is_separator_kind (kind) THEN advance ELSE more := FALSE FI
@@ -673,7 +714,7 @@ DEF
                 IF more AND is_closer_kind (kind) THEN more := FALSE FI
               FI
             OD;
-            IF NOT packet AND nerrors = errors_before THEN
+            IF (packet | packet_judged (met, met_before, met_at) | TRUE) AND nerrors = errors_before THEN   # (X239: a packet's end too) #
               CASE met + 1 IN
                 error (pos, "E-SYN-41", "a unit is expected before " + kind_name[kind] + ": a clause is not empty (SKIP is the unit that does nothing)"),
                 SKIP,
@@ -748,11 +789,38 @@ DEF
       ELSE parse_serial
       FI;
 
+    COMMENT (X239) an enquiry clause is a series of declarations and units (RR 3.4.1.c, spread 031: a series with DECSETY), so
+      it has no label and no completer (a completer stands with the label definition behind it, RR 3.2.1.b): the enquiry of
+      a choice clause (behind IF, ELIF, CASE, OUSE, the opening parenthesis of a brief clause and |:) and the WHILE part of
+      a loop (RR 3.5.1.g, spread 033).  A clause enclosed in it keeps its labels: they are that clause's children.  The
+      parser took both, and a jump from a part of the clause went back into its enquiry.  Told once a series, at the first
+      label or completer that stands directly in it.  Judged only where the series ended at its own closer (closer: THEN,
+      IN, DO or the bar; a forgotten THEN or DO makes the part behind it read as the enquiry, and its error is the one to
+      say) and where the parser has said nothing in it but E-SYN-35 (errors_at: enquiry_count before it was read; the
+      label is the mistake there, and both are told) COMMENT
+    PROC judge_enquiry = (INT s, INT errors_at, INT closer) VOID:
+      IF (kind = closer | enquiry_count = errors_at | FALSE) THEN   # (s is parse_serial's node: a series) #
+        INT c := first OF nodes[s]; BOOL told := FALSE;
+        WHILE (told | FALSE | c /= 0) DO
+          INT k = kind OF nodes[c];
+          IF k = nk_label THEN
+            error (pos_of[tok OF nodes[c]], "E-SYN-63", "a label in an enquiry clause (RR 3.4.1.c, 3.5.1.g: the enquiry of a choice clause and the WHILE part of a loop are series without labels): a clause enclosed in it may have them, as in IF (l: a; b) THEN");
+            told := TRUE
+          ELIF k = nk_completer THEN
+            error (pos_of[tok OF nodes[c]], "E-SYN-63", "EXIT in an enquiry clause (RR 3.4.1.c, 3.5.1.g: the enquiry of a choice clause and the WHILE part of a loop are series without labels, and a completer has one behind it, RR 3.2.1.b): a clause enclosed in it may have both, as in IF (a EXIT l: b) THEN");
+            told := TRUE
+          FI;
+          c := next OF nodes[c]
+        OD
+      FI;
+
     # IF .. THEN .. [ELIF ..] [ELSE ..] FI and CASE .. IN .. [OUSE ..] [OUT ..] ESAC #
     PROC parse_bold_choice = (INT kind_of_clause) INT:   # at IF / CASE / ELIF / OUSE #
       BEGIN INT t = tok; advance;
             INT c = new_node (nk_choice, t, 0, kind_of_clause); INT last := 0;
-            add_child (c, last, parse_serial);
+            INT enquiry_at = enquiry_count; INT enquiry = parse_serial;
+            judge_enquiry (enquiry, enquiry_at, (kind_of_clause = choice_conditional | tk_then | tk_in));
+            add_child (c, last, enquiry);
             IF kind_of_clause = choice_conditional THEN VOID (expect (tk_then, "THEN")) ELSE VOID (expect (tk_in, "IN")) FI;
             INT part_at = pos, errors_before = nerrors;
             INT part = parse_part;
@@ -778,10 +846,12 @@ DEF
       END;
 
     # ( enquiry | part | part ) brief forms, including |: chains #
-    PROC parse_brief_choice = (INT t, INT enquiry) INT: parse_brief_choice_to (t, enquiry, tk_close);   # at the first | #
-    # (close: the token that ends the clause, the closing parenthesis of a format's unit where the clause is one) #
-    PROC parse_brief_choice_to = (INT t, INT enquiry, INT close) INT:
+    PROC parse_brief_choice = (INT t, INT enquiry, INT enquiry_at) INT: parse_brief_choice_to (t, enquiry, enquiry_at, tk_close);   # at the first | #
+    # (close: the token that ends the clause, the closing parenthesis of a format's unit where the clause is one; enquiry_at:
+      the count of errors before the enquiry was read, X239) #
+    PROC parse_brief_choice_to = (INT t, INT enquiry, INT enquiry_at, INT close) INT:
       BEGIN INT c = new_node (nk_choice, t, 0, choice_brief); INT last := 0;
+            judge_enquiry (enquiry, enquiry_at, tk_bar);
             add_child (c, last, enquiry);
             VOID (expect (tk_bar, "|"));
             INT part = parse_part;
@@ -792,8 +862,8 @@ DEF
             FI;
             add_child (c, last, part);
             IF kind = tk_bar_colon THEN
-              advance; INT e2 = parse_serial;
-              add_child (c, last, parse_brief_choice_to (tok, e2, close))   # nested clause consumes the ) #
+              advance; INT e2_at = enquiry_count; INT e2 = parse_serial;
+              add_child (c, last, parse_brief_choice_to (tok, e2, e2_at, close))   # nested clause consumes the ) #
             ELSE
               IF kind = tk_bar THEN advance; add_child (c, last, parse_out_part) FI;
               VOID (expect (close, ")"))
@@ -804,8 +874,8 @@ DEF
     PROC parse_parenthesised = INT:   # at ( #
       BEGIN INT t = tok; advance;
             IF kind = tk_close THEN advance; new_node (nk_vacuum, t, 0, 0)
-            ELSE INT s = parse_serial;
-                 IF kind = tk_bar THEN parse_brief_choice (t, s)
+            ELSE INT s_at = enquiry_count; INT s = parse_serial;
+                 IF kind = tk_bar THEN parse_brief_choice (t, s, s_at)
                  ELSE VOID (expect (tk_close, ")")); wrap_closed (s, t, coll_plain)
                  FI
             FI
@@ -824,7 +894,8 @@ DEF
             FI;
             IF kind = tk_while THEN
               IF dpar THEN error (pos, "E-SYN-37", "DPAR FOR has no WHILE part: its iterations are counted before the first of them begins (Foundation 5.6)") FI;
-              advance; add_child (l, last, parse_serial)
+              advance; INT while_at = enquiry_count; INT while_part = parse_serial; judge_enquiry (while_part, while_at, tk_do);
+              add_child (l, last, while_part)
             ELSE add_child (l, last, omitted)
             FI;
             VOID (expect (tk_do, "DO"));
@@ -1128,10 +1199,10 @@ DEF
                   of a general pattern.  A serial clause with declarations or several units is one unit, a closed
                   clause: `n (INT k = width - 1; k) d` was refused, the parentheses being read as a list of units COMMENT
                 INT u = new_node (nk_fmt_unit, tok, 0, fmt_unit_kind (last)); INT ul := 0; INT at = tok; advance;
-                INT s = parse_serial;
+                INT s_at = enquiry_count; INT s = parse_serial;
                 INT one = first OF nodes[s]; BOOL closed := FALSE;
                 IF kind = tk_bar THEN   # the enclosed clause is a brief choice: n (k > 1 | k | 1); it takes the closing parenthesis #
-                  add_child (u, ul, parse_brief_choice_to (at, s, tk_fmt_unit_close)); closed := TRUE
+                  add_child (u, ul, parse_brief_choice_to (at, s, s_at, tk_fmt_unit_close)); closed := TRUE
                 ELIF has_bit (aux OF nodes[s], 1) AND NOT has_bit (aux OF nodes[s], 2) THEN   # commas alone: its units #
                   INT c := one; WHILE c /= 0 DO INT after = next OF nodes[c]; next OF nodes[c] := 0; add_child (u, ul, c); c := after OD
                 ELIF one = 0 THEN SKIP

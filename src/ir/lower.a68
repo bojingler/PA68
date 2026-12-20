@@ -2162,8 +2162,8 @@ DEF
       BEGIN Node nd = nodes[n]; INT m = mode_of_unit[n]; BOOL local = env_local_flag[n] AND NOT static_range[n];   # (M2e: no bracket, the frame's environ) #
             COMMENT (X237) a clause of labels whose labels a text inside it reaches: an age entry and a copy entry while it
               runs.  Not a clause left open (a WHILE part, an enquiry clause that declares): such a clause holds no label
-              (RR 3.4.1.c, 3.5.1: a series with DECSETY), though the parser takes one, and the loop and the choice clause
-              that close it leave one bracket COMMENT
+              (RR 3.4.1.c, 3.5.1: a series with DECSETY; the parser refuses one, E-SYN-63), and the loop and the choice
+              clause that close it leave one bracket COMMENT
             BOOL aged = NOT env_local_flag[n] AND NOT static_range[n] AND kept_labels[n] AND close;
             BOOL yields_value = m /= 0 AND kind (m) /= mk_void;
             # several yields need a temporary and an end label #

@@ -339,6 +339,10 @@ Each of these has its example, with what PA/68 says, in `reference/traps.md`.
   (`E-SYN-14`; `E-SYN-53` for a word of PA/68's extensions, `E-MOD-1` for one of the module facility).
 - No declaration behind a label of the same serial clause (`E-SYN-35`): what follows the label goes into a clause of
   its own.
+- No label and no `EXIT` directly in the enquiry of a choice clause (behind `IF`, `ELIF`, `CASE`, `OUSE`, the opening
+  parenthesis of a brief clause, `|:`) or in a `WHILE` part (`E-SYN-63`): a clause enclosed there keeps them
+  (`WHILE (again: n +:= 1; n < 3) DO`). `EXIT` stands behind a unit, and the unit behind it has a label, or nothing
+  reaches it (`E-SYN-41`).
 - A clause is never empty: write `SKIP` (`E-SYN-41`); it ends with a unit, not with a declaration (`BEGIN INT k = 1
   END` is `E-SYN-42`). `SKIP` is a unit and no operand: `x + SKIP` is `E-SYN-45`.
 - A structure of one field has no display (`E-MODE-110`): give it a maker routine.

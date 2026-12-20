@@ -1,0 +1,33 @@
+COMMENT enquiry_enclosed_labels - (X239) what stays legal beside E-SYN-63: a label in a clause enclosed in an enquiry
+  clause (RR 3.4.1, the remark on spread 031: "except within a closed-clause contained within it"), in the THEN, ELSE,
+  ELIF's THEN and OUT parts, in a case clause's unit and a conformity clause's unit as clauses of their own, in a DO
+  part, in the closed clause of a format's unit, in the routine text of a declaration of an enquiry, and a jump from an
+  enquiry to a label outside it.  Worked out by hand; the same on every engine before X239 and after COMMENT
+BEGIN
+  INT n := 0, m := 0, k := 0;
+  UNION (INT, REAL) u := 5;
+  IF (again: n +:= 1; (n < 3 | GOTO again); n = 3) THEN print (("closed in IF ", whole (n, 0), new_line)) FI;
+  WHILE (back: m +:= 1; (ODD m | GOTO back); m < 6) DO print ((" ", whole (m, 0))) OD;
+  print (new_line);
+  IF k = 0 THEN top: k +:= 1; IF k < 3 THEN GOTO top FI ELSE SKIP FI;
+  print (("then part ", whole (k, 0), new_line));
+  IF k = 0 THEN SKIP ELSE bottom: k -:= 1; (k > 1 | GOTO bottom) FI;
+  print (("else part ", whole (k, 0), new_line));
+  IF k = 0 THEN SKIP ELIF k = 1 THEN up: k +:= 2; (k < 7 | GOTO up) FI;
+  print (("elif part ", whole (k, 0), new_line));
+  CASE k IN SKIP, SKIP OUT down: k -:= 3; (k > 3 | GOTO down) ESAC;
+  print (("out part ", whole (k, 0), new_line));
+  (k = 0 | SKIP | twice: k *:= 2; (k < 8 | GOTO twice));
+  print (("brief out ", whole (k, 0), new_line));
+  CASE 2 IN SKIP, (inner: k +:= 1; (k < 10 | GOTO inner)) ESAC;
+  print (("case in ", whole (k, 0), new_line));
+  CASE u IN (INT i): (count: k +:= i; (k < 30 | GOTO count)), (REAL): SKIP ESAC;
+  print (("conformity ", whole (k, 0), new_line));
+  FOR i TO 2 DO step: k +:= 1; (k MOD 3 /= 0 | GOTO step) OD;
+  print (("do part ", whole (k, 0), new_line));
+  printf (($ n (place: 2) d l $, 7));
+  (WHILE (k > 40 | GOTO done | TRUE) DO k +:= 2 OD; done: print (("jump out of while ", whole (k, 0), new_line)));
+  IF PROC twice = (INT x) INT: (again: x * 2); twice (k) > 0
+  THEN print (("routine in enquiry ", whole (twice (k), 0), new_line))
+  FI
+END

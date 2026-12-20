@@ -1,0 +1,5 @@
+fail_exit_unlabelled.a68:10:12: error E-SYN-41: a labelled unit is expected behind EXIT
+fail_exit_unlabelled.a68:12:12: error E-SYN-41: a labelled unit is expected behind EXIT
+fail_exit_unlabelled.a68:13:12: error E-SYN-41: a labelled unit is expected behind EXIT
+fail_exit_unlabelled.a68:15:12: error E-SYN-41: a labelled unit is expected behind EXIT
+fail_exit_unlabelled.a68:14:69: error E-SYN-54: EXIT in the prelude of module BARE: a module prelude is declarations and units separated by go-on symbols, no series (Foundation 4.10; Lindsey and Boom 4.9.1.e); enclose the units around the completer and the label behind it in a closed clause (BEGIN ... END), as Foundation 4.10 says

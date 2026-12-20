@@ -1,0 +1,5 @@
+> > input 2:1:4: error E-SYN-63: a label in an enquiry clause (RR 3.4.1.c, 3.5.1.g: the enquiry of a choice clause and the WHILE part of a loop are series without labels): a clause enclosed in it may have them, as in IF (l: a; b) THEN
+> 1
+> input 3:1:9: error E-SYN-41: a labelled unit is expected behind EXIT
+> > 5
+> 

@@ -1,0 +1,7 @@
+COMMENT fail_enquiry_no_then - (X239, the review's F3) a forgotten THEN: the part meant behind it is read as the
+  enquiry, which then ends at FI and not at THEN.  Such a series is not judged as an enquiry: the mistake told is the
+  missing THEN (E-SYN-10) and what follows from it, as before X239, and no E-SYN-63 at the label of the part COMMENT
+BEGIN
+  INT n := 1;
+  IF n > 0; here: print (("a", new_line)) FI
+END

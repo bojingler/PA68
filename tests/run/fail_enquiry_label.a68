@@ -1,0 +1,16 @@
+COMMENT fail_enquiry_label - (X239) a label or a completer standing directly in an enquiry clause is E-SYN-63 (RR
+  3.4.1.c, 3.5.1.g: the enquiry of a choice clause and the WHILE part of a loop are series without labels), on every
+  engine and with nothing said by the passes behind the parser.  The program was taken, and the jump from the THEN part
+  went back into the enquiry: every engine printed 3 for the first line.  The forms one by one are
+  tests/syntax/enquiry_labels.a68; the labels of clauses enclosed in enquiries are tests/run/enquiry_enclosed_labels.a68
+  COMMENT
+BEGIN
+  INT n := 0; UNION (INT, REAL) u := 1;
+  IF again: n +:= 1; n < 3 THEN GOTO again FI;
+  print ((whole (n, 0), new_line));
+  (back: n > 0 | n -:= 1 | n +:= 1);
+  CASE u IN (INT i): n := i OUSE start: u IN (REAL): n := 0 ESAC;
+  WHILE turn: n < 5 DO n +:= 1 OD;
+  WHILE n > 0 EXIT stop: n < 9 DO n -:= 1 OD;
+  printf (($ n (width: n > 1 | n | 1) d l $, 7))
+END

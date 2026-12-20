@@ -1,0 +1,14 @@
+COMMENT completers - (X239) completers followed by label definitions (RR 3.2.1.b): the value of the unit before EXIT, a
+  jump to the label behind it, a completer in a clause enclosed in an enquiry clause.  Worked out by hand; the same on
+  every engine before X239 and after.  The refused forms are tests/run/fail_exit_unlabelled.a68 COMMENT
+BEGIN
+  INT n := 0;
+  INT k = (n +:= 1; n > 0 | 10 EXIT twenty: 20);
+  print ((whole (k, 0), new_line));
+  INT j = ((n > 5 | GOTO big | 1) EXIT big: 2);
+  print ((whole (j, 0), new_line));
+  INT m = BEGIN IF n = 1 THEN GOTO one FI; 0 EXIT one: n + 40 END;
+  print ((whole (m, 0), new_line));
+  WHILE (n < 4 | n +:= 1; TRUE EXIT out: FALSE | FALSE) DO print ((" ", whole (n, 0))) OD;
+  print (new_line)
+END
