@@ -96,8 +96,7 @@ what it still needs (the items are under their areas below):
   promise still needs:
   - meanings that change when corrected: an event routine or a format's routine over a loop's control or a conformity
     clause's specification that has ended (Transput, below: the owner's question);
-  - engines that disagree: the engines that load C libraries and those that link them (Foreign interface, below); a
-    jump from one constituent of a parallel clause into another's clause (Runtime, below);
+  - engines that disagree: the engines that load C libraries and those that link them (Foreign interface, below);
 
   Legal programs that are refused (`E-MODE-3` for a routine text in parentheses, calls of row elements in bodies, the
   routine bounds in bodies) may be accepted after Beta 1: lifting a refusal keeps the promise.
@@ -205,10 +204,6 @@ construct costs in `doc/`.
 
 ### Runtime and collector
 
-- [Beta 1] An event routine over a clause of another constituent of a parallel clause, which waits, called by a sibling:
-  its jump ends the program by SIGILL natively and through C, status -4 on the JIT, `F-implementation: a jump left the
-  program` on the reference engines (also over a block; X237's review, its `r45`).  A signal is no outcome: the meaning
-  to be read on spread 046 (RR 5.4.4.2) with the parallel clause's rules.
 - [Beta 2] A task's stack that ends inside the runtime, a foreign function, an open group or a helper thread ends the
   program (D115, `doc/native.md`, X203b); the library's offers run kernels with frames of 44 KiB below that margin.
 - [Beta 2] A recursion without an end through `PAR` fills the memory on the native engine (24 GiB in 17 s: every

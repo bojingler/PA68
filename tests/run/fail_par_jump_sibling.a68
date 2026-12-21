@@ -1,0 +1,19 @@
+COMMENT fail_par_jump_sibling - (X242) the first constituent of a parallel clause sets a routine for value errors over a
+  clause of labels of its own and halts at a DOWN; the second writes a value too wide, the file calls the routine (its
+  clause lives: D74), and the routine jumps to the label of the first constituent's clause.  RR 5.4.4.2 terminates the
+  first constituent's series there and gives the jump no end in the second, which elaborates it: F-scope at the jump, on
+  the second constituent's path, on every engine (decided 2026-12-20 by the rule of X215d for a jump whose target belongs
+  to another task) COMMENT
+BEGIN
+  SEMA go = LEVEL 0, done = LEVEL 0;
+  PAR ((on_value_error (stand_out, (REF FILE g) BOOL: (print (("in the routine", newline)); GOTO there));
+        print (("first waits", newline));
+        UP go; DOWN done;
+        print (("first goes on", newline));
+        there: print (("at there", newline))),
+       (DOWN go;
+        printf (($ 2d l $, 12345));
+        print (("second goes on", newline));
+        UP done));
+  print (("after", newline))
+END

@@ -797,8 +797,11 @@ arguments and calls it:
   (`plan/r1_design.md`): each has its own machine and data stack, switching happens only at a `DOWN` that
   would halt (`pa_x_sema_wait`), at the end of a constituent and at the start of a clause, in creation order;
   `UP` (`pa_x_sema_signal`) makes the halted fibers runnable. No runnable fiber is the `deadlock` failure,
-  naming every halted `DOWN`. Jumps are emitted as `pa_x_jump(jb, frame, label)`: a jump out of a constituent
-  ends the fibers it leaves and resumes the fiber owning the target frame before the `longjmp`. Suspended
+  naming every halted `DOWN`. Jumps are emitted as `pa_x_jump_at(jb, frame, label, node)` (X242), which judges
+  them first and goes on to `pa_x_jump(jb, frame, label)`: a jump out of a constituent ends the fibers it leaves and
+  resumes the fiber owning the target frame before the `longjmp`.  A constituent's jump to a frame that no fiber
+  around it owns (a clause of a sibling) is `F-scope` at the jump, and so is a jump of the user task, while the
+  postludes behind a jump to `fin` are elaborated, to a frame older than that revocation (`revoke_spares`). Suspended
   fibers are collector roots (`pa_x_fiber_roots`).
 
 The logical task path (`main/DPAR@pos[i]/DPAR FOR@pos[k]/ASYNC@pos`, spec 8.8) names a DPAR child by the

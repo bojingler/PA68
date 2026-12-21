@@ -1,0 +1,14 @@
+COMMENT fail_par_jump_cousin - (X242) a jump from a constituent of a parallel clause into the clause of a constituent of
+  another parallel clause nested in its sibling: no constituent around the jump elaborates the target clause, F-scope at
+  the jump on the jumping constituent's path COMMENT
+BEGIN
+  SEMA go = LEVEL 0, done = LEVEL 0;
+  PAR (PAR (SKIP,
+            (on_value_error (stand_out, (REF FILE g) BOOL: (print (("in the routine", newline)); GOTO there));
+             UP go; DOWN done;
+             there: print (("at there", newline)))),
+       (DOWN go;
+        printf (($ 1d l $, 12));
+        UP done));
+  print (("after", newline))
+END

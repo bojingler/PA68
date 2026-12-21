@@ -1,0 +1,1 @@
+fail_par_jump_cousin.a68:7:98: error F-scope: a jump to a label of a clause that another constituent of a parallel clause elaborates in task main/PAR@fail_par_jump_cousin.a68:6:8[2]

@@ -1,0 +1,17 @@
+COMMENT fail_par_jump_runnable - (X242) as fail_par_jump_sibling, with a block of the first constituent (a bracket of its
+  own) and the first constituent made runnable again before the jump (the second raises its semaphore first): the target
+  clause is still the first constituent's, F-scope at the jump COMMENT
+BEGIN
+  SEMA go = LEVEL 0, done = LEVEL 0;
+  PAR (BEGIN INT k := 3;
+         on_value_error (stand_out, (REF FILE g) BOOL: (print (("in the routine ", whole (k, 0), newline)); GOTO there));
+         UP go; DOWN done;
+         print (("first goes on", newline));
+         there: print (("at there", newline))
+       END,
+       (DOWN go;
+        UP done;
+        printf (($ 1d l $, 12));
+        print (("second goes on", newline))));
+  print (("after", newline))
+END

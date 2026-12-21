@@ -252,6 +252,18 @@ DEF
       FI;
     PROC runs_now = (REF Task t) BOOL: (revoking | (t IS revoker) OR scope OF t > revoke_age | TRUE);   # a task a revocation lets run #
     PROC user_side = (REF Task t) BOOL: constituent OF t OR (parent OF t IS REF Task (NIL));   # the user task, a constituent, a callback served: no task of a deterministic body #
+    # (X242) whether a frame is an activation's of the task or of a task around it; whether the tasks around a constituent
+      lead to the user task (and not to a callback a thread the program does not know called) #
+    PROC held_around = (REF Task task, REF Frame f) BOOL:
+      BEGIN BOOL found := FALSE; REF Task t := task;
+            WHILE (found | FALSE | t ISNT REF Task (NIL)) DO
+              FOR d FROM depth OF t BY -1 TO 1 WHILE NOT found DO found := frame OF (stack OF t)[d] IS f OD;
+              t := parent OF t
+            OD;
+            found
+      END;
+    PROC under_user_task = (REF Task task) BOOL:
+      BEGIN REF Task t := task; WHILE parent OF t ISNT REF Task (NIL) DO t := parent OF t OD; path OF t = "main" END;
     INT column := 0;   # of the standard output #
     # the current line of the standard output: held until a newline or a form feed ends it, so that the position can
       be stepped back in it (RR 10.3.1.6 backspace); written out unfinished before the standard input is read,
@@ -1888,6 +1900,11 @@ DEF
                 revocation goes into a clause the jump to fin has left, which is no longer being elaborated (RR 5.4.4.2) #
               IF (revoking | user_side (task) AND NOT revoke_spares (target, env OF target) | FALSE) THEN
                 fail (task, "scope", node OF in, "a jump to a label of a clause that a jump to fin, or a stop that revokes, has left")
+              # (X242) a constituent's jump to a label of a clause that another constituent elaborates: RR 5.4.4.2 gives it
+                no completion in the jumping constituent, F-scope as for a jump out of a callback a thread the program does
+                not know called (X215d), which a constituent of a clause in such a callback keeps #
+              ELIF (constituent OF task | NOT held_around (task, target) AND under_user_task (task) | FALSE) THEN
+                fail (task, "scope", node OF in, "a jump to a label of a clause that another constituent of a parallel clause elaborates")
               ELSE jump_task (task, target, b, a - depth OF task + 1)   # (X215: through a callback's C frames it waits for the call's return) #
               FI
       END;

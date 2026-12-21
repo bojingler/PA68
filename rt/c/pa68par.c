@@ -2730,6 +2730,20 @@ void pa_x_jump(void *jb, void *frame, int label) {
 void pa_x_jump_at(void *jb, void *frame, int label, int64_t node) {
   if (revoking && pa_cur_task == NULL && !revoke_spares(frame, FRAME_AGE((uintptr_t)frame)))
     pa_fail("scope", node, "a jump to a label of a clause that a jump to fin, or a stop that revokes, has left");
+  /* (X242) a constituent's jump to a frame that no fiber around it holds: a label of a clause that another constituent
+     elaborates.  RR 5.4.4.2 gives the jump no completion in the jumping constituent: F-scope here, as a jump out of a
+     callback that a thread the program does not know called has it (X215d).  A constituent of a clause in such a callback
+     whose jump leaves the callback is that rule's, with its outcome (the reference engines': the callback's task, no
+     position); the compiled engines went out of the callback with it (the JIT died) */
+  if (pa_cur_task == NULL && cur_fiber->clause) {
+    pa_fiber *t = owner_of(frame); const pa_fiber *top = cur_fiber;
+    while (top->clause) top = top->clause->parent;
+    if (t != cur_fiber && !descends_from_fiber(cur_fiber, t)) {
+      if (top->served)
+        pa_x_raise_text(1, "pa68: error F-scope: a jump leaves a callback that a thread the program does not know called: its target belongs to another task in task callback\n");
+      if (top == &root_fiber) pa_fail("scope", node, "a jump to a label of a clause that another constituent of a parallel clause elaborates");
+    }
+  }
   pa_x_jump(jb, frame, label);
 }
 /* (the first review's F8) an input of a session that fails or stops while constituents are inside callbacks: no C function is

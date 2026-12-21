@@ -1,0 +1,21 @@
+COMMENT par_jump_out_event - (X242) jumps of a constituent out of its parallel clause, to labels around it, terminate the
+  whole clause, the siblings with it (RR 5.4.4.2 Case A), unchanged beside fail_par_jump_sibling: an event routine set and
+  called in the constituent, at one level and through two nested clauses, and a jump written in the constituent COMMENT
+BEGIN
+  SEMA s = LEVEL 0;
+  PAR ((DOWN s; print (("first never", newline))),
+       (on_value_error (stand_out, (REF FILE g) BOOL: (print (("in the routine", newline)); GOTO out));
+        printf (($ 1d l $, 12));
+        print (("second never", newline))));
+  print (("not reached", newline));
+  out: print (("out of the clause", newline));
+  PAR (SKIP,
+       PAR ((DOWN s; print (("inner first never", newline))),
+            (on_value_error (stand_out, (REF FILE g) BOOL: (print (("in the inner routine", newline)); GOTO out2));
+             printf (($ 1d l $, 34)))));
+  print (("not reached", newline));
+  out2: print (("out of two clauses", newline));
+  PAR ((DOWN s; print (("third first never", newline))), GOTO out3);
+  print (("not reached", newline));
+  out3: print (("done", newline))
+END

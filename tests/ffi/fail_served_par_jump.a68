@@ -1,0 +1,14 @@
+COMMENT fail_served_par_jump - (X242) a constituent of a parallel clause inside a callback that a thread the program does
+  not know asked for jumps out of the callback: X215d's rule, F-scope in task callback without a position, also on the
+  compiled engines (they went out of the callback with the jump, and the JIT died) COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC (PROC (INT) INT, INT, INT) INT on_threads = NEST BLOCKING C "ffitest_on_threads";
+  print (("before", newline));
+  BEGIN
+    INT s = on_threads ((INT k) INT: (k = 1030 | PAR (GOTO out, SKIP); k | k), 2, 40);
+    print (("not here", newline))
+    EXIT
+    out: print (("not here either", newline))
+  END
+END

@@ -7,6 +7,18 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-22
 
+- **X242c**: a jump from a constituent of a parallel clause to a label of a clause that another constituent elaborates
+  (an event routine set in the one, which waits, and called by the other's transput) ended the program by SIGILL
+  natively and through C, status -4 on the interactive engine, and `F-implementation` without a position on the
+  reference engines (X237's review, r45).  RR 5.4.4.2 terminates the other constituent's series and gives the jump no
+  end in the jumping one: now it fails with F-scope at the jump, on the jumping constituent's path, on every engine
+  (decision D127: the owner agreed with the orchestrator's option, X215d's rule for a jump whose target belongs to
+  another task).  Jumps out of the clause and within a constituent are unchanged.  Beside it (old): a constituent of a
+  parallel clause inside a callback that a thread the program does not know asked for, whose jump leaves the callback,
+  went on natively and through C and ended the interactive engine by a signal, where the reference engines fail with
+  X215d's F-scope; the compiled engines fail so too now.  Tests `tests/run/fail_par_jump_*.a68`, `par_jump_out_event.a68`,
+  `par_jump_own.a68`, `tests/ffi/fail_served_par_jump.a68`.
+
 - **X242b**: a jump to `fin`, or a stop that revokes, terminates the elaboration of the whole particular program (`fin`
   is a label of the standard environment, D70; RR 5.4.4.2), and the postludes pending are elaborated behind it.  They
   ran as if the program still lived: a postlude's transput called an event routine over a clause the jump had left,

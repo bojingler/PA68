@@ -1,0 +1,17 @@
+COMMENT par_jump_own - (X242) jumps within a constituent's own clauses are unchanged beside fail_par_jump_sibling: from a
+  routine the constituent calls to a label of its clause, and from an event routine set over a clause of the constituent
+  and called by the constituent's own transput COMMENT
+BEGIN
+  SEMA s = LEVEL 0;
+  PAR ((DOWN s; print (("first goes on", newline))),
+       (PROC go_in = VOID: GOTO inside;
+        go_in;
+        print (("not reached", newline));
+        inside: print (("inside the second", newline));
+        (on_value_error (stand_out, (REF FILE g) BOOL: (print (("in the routine", newline)); GOTO again));
+         printf (($ 1d l $, 12));
+         print (("not reached", newline));
+         again: print (("again inside the second", newline)));
+        UP s));
+  print (("after", newline))
+END
