@@ -236,7 +236,10 @@ A witness also keeps where its routine was set (X242, decision D127): the loweri
 call of a setter (the seven `on ...` routines; `putf`, `getf`, `printf`, `writef`, `readf` for the routines of the
 formats they associate), the setter takes the place into the witness (`setter taken`), and the prelude brackets every
 call of a kept routine (`kept call`, `kept done`); a jump that fails because its clause is no longer elaborated or is
-another constituent's names that place, or the routine text where the jump is made within no such call.
+another constituent's names that place, or the routine text where the jump is made within no such call.  The place is
+the program's call (a call inside the standard prelude, printf's putf, notes none), and the calls are those still
+running: a jump forgets the calls it leaves, and a jump to `fin` or a stop that revokes forgets every call made before
+the revocation began (their environs have ended with the particular program).
 The price is the witness's third word, paid where views pile up: every setter call gives the `FILE` a view of its own
 (X124) and no view is given back, so a loop of setters leaks a view a call, 626 bytes where it leaked 501 natively.  A
 loop of `on value error` calls, by rounds against the build before (plain, then with `--opt`): 11 and 8 % slower on the

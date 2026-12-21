@@ -612,6 +612,8 @@ check-lib: runtime $(S0)/pa68run $(S0)/pa68restyle
 > python3 tests/tools/putcost-check.py --cc "$(S0)/pa68cc --standard rt/prelude/standard.a68"
 > python3 tests/tools/piccost-check.py --nc "$(S0)/pa68nc --standard rt/prelude/standard.a68"
 > python3 tests/tools/watchcost-check.py --nc "$(S0)/pa68nc --standard rt/prelude/standard.a68"
+# (X242, the review's F3) a jump out of a call of a kept routine forgets the call: a loop of such jumps costs in proportion
+> python3 tests/tools/keptcost-check.py --nc "$(S0)/pa68nc --standard rt/prelude/standard.a68" --cc "$(S0)/pa68cc --standard rt/prelude/standard.a68"
 > python3 tests/tools/getcost-check.py --cc "$(S0)/pa68cc --standard rt/prelude/standard.a68"
 > python3 tests/tools/treecost-check.py --reference "$(S0)/pa68run --standard rt/prelude/standard.a68" --native "$(S0)/pa68nrun --opt --standard rt/prelude/standard.a68" --text "$(S0)/pa68c --native --opt --standard rt/prelude/standard.a68" --c "$(S0)/pa68crun --standard rt/prelude/standard.a68"
 > python3 tests/tools/scancost-check.py --reference "$(S0)/pa68run --standard rt/prelude/standard.a68" --native "$(S0)/pa68nrun --opt --standard rt/prelude/standard.a68" --c "$(S0)/pa68crun --standard rt/prelude/standard.a68" --effects "$(S0)/pa68effects --standard rt/prelude/standard.a68"

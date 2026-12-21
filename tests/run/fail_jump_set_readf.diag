@@ -1,0 +1,1 @@
+fail_jump_set_readf.a68:6:56: error F-scope: a jump to a label of a clause that another constituent of a parallel clause elaborates; the routine set at fail_jump_set_readf.a68:6:15 in task main/PAR@fail_jump_set_readf.a68:6:8[2]

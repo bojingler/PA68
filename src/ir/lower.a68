@@ -376,7 +376,8 @@ DEF
     COMMENT (X242, D127) the routines of the standard prelude that set a routine a file keeps (the event routines' setters)
       or associate a format (putf and its kin): a call of one is preceded by the hole `setter at`, whose instruction has
       the call's node; the routine takes the place into the witness it makes.  A call through anything but the
-      routine's identifier gets no hole (the routine finds no place: a failing jump names the routine text then).
+      routine's identifier gets no hole (the routine finds no place: a failing jump names the routine text then), nor does
+      a call in a unit of the standard environment (printf's putf: the program's printf is the one kept; the review's F1).
       Everything of it in the lowering is this block and its two calls (`mark_setters` where the lowering begins,
       `note_setter_call` before an `io_call`): X241c replaces it by the per-fiber transput origin its brackets of the
       program's calls set, which the setters will store, and then a setter called through a routine variable is named
@@ -393,7 +394,7 @@ DEF
       END;
     PROC note_setter_call = (INT prim, INT n) VOID:
       IF (setter_at_sym = 0 OR kind OF nodes[prim] /= nk_identifier | FALSE | (binding[prim] > 0 AND binding[prim] <= ndecls | setter_decl[binding[prim]] | FALSE)) THEN
-        VOID (emit (io_hole, void_mode, setter_at_sym, nx + 1, 0, n))
+        IF NOT in_environment (all_units, of_environment, n) THEN VOID (emit (io_hole, void_mode, setter_at_sym, nx + 1, 0, n)) FI
       FI;
     INT stop_decl := 0, revoking_stop_decl := 0;   # (M3) pa68_stop, pa68_revoking_stop: a stop in a packet compiled for linking #
     INT nslots := 0;       # slots allocated so far #

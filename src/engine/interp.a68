@@ -3718,7 +3718,11 @@ DEF
       revocation, once a run); revoked (k) keeps the first k only #
     PROC hole_revoking = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN r := EMPTY;
-            IF variant <= 2 AND NOT revoking THEN revoking := TRUE; revoke_age := next_env; revoker := task FI;
+            # (the review's F2, F4) the first revoking of a pa68_fin begins the revocation, also anew inside one: the calls of
+              kept routines made before it are forgotten there #
+            IF (variant = 1 | SHORTEN int_of (a2) = 1 OR NOT revoking | variant = 2 AND NOT revoking) THEN
+              revoking := TRUE; revoke_age := next_env; revoker := task; revoke_count := 0; nkept := 0
+            FI;
             IF variant = 3 THEN setter_now := node   # (X242, D127) setter at: the call's node #
             ELIF variant = 4 THEN r := LENG setter_now; setter_now := 0   # setter taken #
             ELIF variant = 5 THEN   # kept call: this activation calls a routine the file keeps, set at a1 #

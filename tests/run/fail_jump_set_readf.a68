@@ -1,0 +1,15 @@
+COMMENT fail_jump_set_readf - (X242, the review's F1) as fail_jump_set_printf with readf: the replicator of the format readf associates
+  jumps into the first constituent; the message names this program's readf, not the getf inside the prelude COMMENT
+BEGIN
+  SEMA go = LEVEL 0, done = LEVEL 0;
+  INT a, b;
+  PAR ((readf ($ n ((print (("in the unit", newline)); GOTO there; 1)) d $);
+        UP go; DOWN done;
+        print (("first goes on", newline));
+        there: print (("at there", newline))),
+       (DOWN go;
+        readf (b);
+        print (("second goes on", newline));
+        UP done));
+  print (("after", newline))
+END

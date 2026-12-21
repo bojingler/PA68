@@ -4,227 +4,227 @@
 routine 1971 program at 4:1: 0 parameters, 8 slots, parent 1
 tests/ir/listing/given.a68:4  | BEGIN
 tests/ir/listing/given.a68:5  |   [1 : 4] INT a; FOR i TO 4 DO a[i] := i OD;
-  38565: enter
-  38566: const INT 1
-  38567: const INT 4
-  38568: loc REF [] INT (%38566 %38567)
-  38569: const INT 4
-  38570: const INT 1
-  38571: st [0:2] %38570
-  38572: const INT 1
-  38573: label L1988
+  38562: enter
+  38563: const INT 1
+  38564: const INT 4
+  38565: loc REF [] INT (%38563 %38564)
+  38566: const INT 4
+  38567: const INT 1
+  38568: st [0:2] %38567
+  38569: const INT 1
+  38570: label L1988
+  38571: ld INT [0:2]
+  38572: loop-test BOOL %38571 %38569 %38566
+  38573: brfalse %38572 L1989
   38574: ld INT [0:2]
-  38575: loop-test BOOL %38574 %38572 %38569
-  38576: brfalse %38575 L1989
-  38577: ld INT [0:2]
-  38578: slice REF INT %38568 [%1 %38577]
-  38579: assign REF INT %38578 %38577
-  38580: void %38579
-  38581: loop-more BOOL %38577 %38572 %38569
-  38582: brfalse %38581 L1989
-  38583: loop-step INT %38577 %38572
-  38584: st [0:2] %38583
-  38585: br L1988
-  38586: label L1989
+  38575: slice REF INT %38565 [%1 %38574]
+  38576: assign REF INT %38575 %38574
+  38577: void %38576
+  38578: loop-more BOOL %38574 %38569 %38566
+  38579: brfalse %38578 L1989
+  38580: loop-step INT %38574 %38569
+  38581: st [0:2] %38580
+  38582: br L1988
+  38583: label L1989
 tests/ir/listing/given.a68:6  |   PURE PROC total = ([] INT r) INT:
-  38587: closure PURE PROC ([] INT) INT routine 1972 scope primal
-  38588: st [0:3] %38587
+  38584: closure PURE PROC ([] INT) INT routine 1972 scope primal
+  38585: st [0:3] %38584
 tests/ir/listing/given.a68:7  |     BEGIN INT s := 0;
 tests/ir/listing/given.a68:8  |           FOR i FROM LWB r TO UPB r DO s +:= r[i] OD;
 tests/ir/listing/given.a68:9  |           s
 tests/ir/listing/given.a68:10 |     END;
 tests/ir/listing/given.a68:11 |   PURE PROC inc = (INT v) INT: v + 1;
-  38589: closure PURE PROC (INT) INT routine 1973 scope primal
+  38586: closure PURE PROC (INT) INT routine 1973 scope primal
 tests/ir/listing/given.a68:12 |   PURE PROC mapped = ([] INT r, PURE PROC (INT) INT f) INT:
 tests/ir/listing/given.a68:13 |     total (DPAR FOR i FROM LWB r TO UPB r DO f (r[i]) OD);
 tests/ir/listing/given.a68:14 |   print ((whole (mapped (a, inc), 0), new_line))
-  38590: deref [] INT %38568 lent
-  38591: closure PURE PROC ([] INT, PURE PROC (INT) INT) INT routine 1976 scope primal
-  38592: call INT %38591 (%38590 %38589)
-  38593: unite UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL) %38592
-  38594: const INT 0
-  38595: hole [] CHAR whole (%38593 %38594)
-  38596: unite UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), PROC (REF FILE) VOID) %38595
-  38597: ld PROC (REF FILE) VOID [1:1385]
-  38598: unite UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), PROC (REF FILE) VOID) %38597
-  38599: display [] UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), PROC (REF FILE) VOID) (%38596 %38598)
+  38587: deref [] INT %38565 lent
+  38588: closure PURE PROC ([] INT, PURE PROC (INT) INT) INT routine 1976 scope primal
+  38589: call INT %38588 (%38587 %38586)
+  38590: unite UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL) %38589
+  38591: const INT 0
+  38592: hole [] CHAR whole (%38590 %38591)
+  38593: unite UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), PROC (REF FILE) VOID) %38592
+  38594: ld PROC (REF FILE) VOID [1:1385]
+  38595: unite UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), PROC (REF FILE) VOID) %38594
+  38596: display [] UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), PROC (REF FILE) VOID) (%38593 %38595)
 rt/prelude/standard.a68:1636 from routine 1315 |   PUB PROC print = ([] SIMPLOUT x) VOID: put (stand_out, x),
-  38600: ld REF FILE [1:1289]
-  38601: ld PROC (REF FILE, [] UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), PROC (REF FILE) VOID)) VOID [1:1413]
-  38602: call VOID %38601 (%38600 %38599)
+  38597: ld REF FILE [1:1289]
+  38598: ld PROC (REF FILE, [] UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), PROC (REF FILE) VOID)) VOID [1:1413]
+  38599: call VOID %38598 (%38597 %38596)
 tests/ir/listing/given.a68:5  again |   [1 : 4] INT a; FOR i TO 4 DO a[i] := i OD;
-  38603: leave
+  38600: leave
 tests/ir/listing/given.a68:4  again | BEGIN
-  38604: ret
+  38601: ret
 
 routine 1972 routine total at 6:21: 1 parameters, 6 slots, parent 1971, PURE PROC ([] INT) INT
 tests/ir/listing/given.a68:6  again |   PURE PROC total = ([] INT r) INT:
 tests/ir/listing/given.a68:7  again |     BEGIN INT s := 0;
-  38605: const INT 0
-  38606: st [0:6] %38605
+  38602: const INT 0
+  38603: st [0:6] %38602
 tests/ir/listing/given.a68:8  again |           FOR i FROM LWB r TO UPB r DO s +:= r[i] OD;
-  38607: ld [] INT [0:1]
-  38608: lwb INT %38607
-  38609: upb INT %38607
-  38610: st [0:3] %38608
-  38611: const INT 1
-  38612: label L1990
-  38613: ld INT [0:3]
-  38614: loop-test BOOL %38613 %38611 %38609
-  38615: brfalse %38614 L1991
-  38616: ld [] INT [0:1]
-  38617: ld INT [0:3]
-  38618: slice INT %38616 [%1 %38617]
-  38619: ld INT [0:6]
-  38620: hole INT int plus (%38619 %38618)
-  38621: st [0:6] %38620
-  38622: loop-more BOOL %38617 %38611 %38609
-  38623: brfalse %38622 L1991
-  38624: loop-step INT %38617 %38611
-  38625: st [0:3] %38624
-  38626: br L1990
-  38627: label L1991
+  38604: ld [] INT [0:1]
+  38605: lwb INT %38604
+  38606: upb INT %38604
+  38607: st [0:3] %38605
+  38608: const INT 1
+  38609: label L1990
+  38610: ld INT [0:3]
+  38611: loop-test BOOL %38610 %38608 %38606
+  38612: brfalse %38611 L1991
+  38613: ld [] INT [0:1]
+  38614: ld INT [0:3]
+  38615: slice INT %38613 [%1 %38614]
+  38616: ld INT [0:6]
+  38617: hole INT int plus (%38616 %38615)
+  38618: st [0:6] %38617
+  38619: loop-more BOOL %38614 %38608 %38606
+  38620: brfalse %38619 L1991
+  38621: loop-step INT %38614 %38608
+  38622: st [0:3] %38621
+  38623: br L1990
+  38624: label L1991
 tests/ir/listing/given.a68:9  again |           s
-  38628: ld INT [0:6]
+  38625: ld INT [0:6]
 tests/ir/listing/given.a68:6  again |   PURE PROC total = ([] INT r) INT:
-  38629: ret %38628
+  38626: ret %38625
 
 routine 1973 routine inc at 11:19: 1 parameters, 1 slots, parent 1971, PURE PROC (INT) INT
 tests/ir/listing/given.a68:11 again |   PURE PROC inc = (INT v) INT: v + 1;
-  38630: ld INT [0:1]
-  38631: const INT 1
-  38632: hole INT int plus (%38630 %38631)
-  38633: ret %38632
+  38627: ld INT [0:1]
+  38628: const INT 1
+  38629: hole INT int plus (%38627 %38628)
+  38630: ret %38629
 
 routine 1974 routine mapped at 12:22: 2 parameters, 8 slots, parent 1971, PURE PROC ([] INT, PURE PROC (INT) INT) INT
 tests/ir/listing/given.a68:12 again |   PURE PROC mapped = ([] INT r, PURE PROC (INT) INT f) INT:
 tests/ir/listing/given.a68:13 again |     total (DPAR FOR i FROM LWB r TO UPB r DO f (r[i]) OD);
-  38634: ld [] INT [0:1]
-  38635: lwb INT %38634
-  38636: const INT 1
-  38637: upb INT %38634
-  38638: ld PURE PROC (INT) INT [0:2]
-  38639: dpar-for [] INT routine 1975 (%38635 %38636 %38637 %38638 %38634)
+  38631: ld [] INT [0:1]
+  38632: lwb INT %38631
+  38633: const INT 1
+  38634: upb INT %38631
+  38635: ld PURE PROC (INT) INT [0:2]
+  38636: dpar-for [] INT routine 1975 (%38632 %38633 %38634 %38635 %38631)
 tests/ir/listing/given.a68:7  again from routine 1972 |     BEGIN INT s := 0;
-  38640: const INT 0
-  38641: st [0:8] %38640
+  38637: const INT 0
+  38638: st [0:8] %38637
 tests/ir/listing/given.a68:8  again from routine 1972 |           FOR i FROM LWB r TO UPB r DO s +:= r[i] OD;
-  38642: lwb INT %38639
-  38643: upb INT %38639
-  38644: st [0:5] %38642
-  38645: const INT 1
-  38646: label L3141
+  38639: lwb INT %38636
+  38640: upb INT %38636
+  38641: st [0:5] %38639
+  38642: const INT 1
+  38643: label L3141
+  38644: ld INT [0:5]
+  38645: loop-test BOOL %38644 %38642 %38640
+  38646: brfalse %38645 L3142
   38647: ld INT [0:5]
-  38648: loop-test BOOL %38647 %38645 %38643
-  38649: brfalse %38648 L3142
-  38650: ld INT [0:5]
-  38651: slice INT %38639 [%1 %38650]
-  38652: ld INT [0:8]
-  38653: hole INT int plus (%38652 %38651)
-  38654: st [0:8] %38653
-  38655: loop-more BOOL %38650 %38645 %38643
-  38656: brfalse %38655 L3142
-  38657: loop-step INT %38650 %38645
-  38658: st [0:5] %38657
-  38659: br L3141
-  38660: label L3142
+  38648: slice INT %38636 [%1 %38647]
+  38649: ld INT [0:8]
+  38650: hole INT int plus (%38649 %38648)
+  38651: st [0:8] %38650
+  38652: loop-more BOOL %38647 %38642 %38640
+  38653: brfalse %38652 L3142
+  38654: loop-step INT %38647 %38642
+  38655: st [0:5] %38654
+  38656: br L3141
+  38657: label L3142
 tests/ir/listing/given.a68:9  again from routine 1972 |           s
-  38661: ld INT [0:8]
+  38658: ld INT [0:8]
 tests/ir/listing/given.a68:12 again |   PURE PROC mapped = ([] INT r, PURE PROC (INT) INT f) INT:
-  38662: ret %38661
+  38659: ret %38658
 
 routine 1975 dpar-for-body at 13:46: 7 parameters, 7 slots, parent 1974, INT
 tests/ir/listing/given.a68:13 again |     total (DPAR FOR i FROM LWB r TO UPB r DO f (r[i]) OD);
-  38663: label L1992
-  38664: ld INT [0:4]
-  38665: ld INT [0:5]
-  38666: const INT 1
-  38667: loop-test BOOL %38664 %38666 %38665
-  38668: brfalse %38667 L1993
-  38669: task-index %38664
-  38670: ld [] INT [0:3]
-  38671: ld INT [0:1]
-  38672: slice INT %38670 [%1 %38671]
-  38673: ld PURE PROC (INT) INT [0:2]
-  38674: call INT %38673 (%38672)
-  38675: ld INT [0:7]
-  38676: ld INT [0:4]
-  38677: elem-put INT %38675 %38676 %38674
-  38678: ld INT [0:6]
-  38679: loop-step INT %38671 %38678
-  38680: st [0:1] %38679
-  38681: const INT 1
-  38682: loop-step INT %38676 %38681
-  38683: st [0:4] %38682
-  38684: br L1992
-  38685: label L1993
-  38686: ret
+  38660: label L1992
+  38661: ld INT [0:4]
+  38662: ld INT [0:5]
+  38663: const INT 1
+  38664: loop-test BOOL %38661 %38663 %38662
+  38665: brfalse %38664 L1993
+  38666: task-index %38661
+  38667: ld [] INT [0:3]
+  38668: ld INT [0:1]
+  38669: slice INT %38667 [%1 %38668]
+  38670: ld PURE PROC (INT) INT [0:2]
+  38671: call INT %38670 (%38669)
+  38672: ld INT [0:7]
+  38673: ld INT [0:4]
+  38674: elem-put INT %38672 %38673 %38671
+  38675: ld INT [0:6]
+  38676: loop-step INT %38668 %38675
+  38677: st [0:1] %38676
+  38678: const INT 1
+  38679: loop-step INT %38673 %38678
+  38680: st [0:4] %38679
+  38681: br L1992
+  38682: label L1993
+  38683: ret
 
 routine 1976 routine copied from 12:22: 2 parameters, 8 slots, parent 1971, PURE PROC ([] INT, PURE PROC (INT) INT) INT
 tests/ir/listing/given.a68:12 again |   PURE PROC mapped = ([] INT r, PURE PROC (INT) INT f) INT:
 tests/ir/listing/given.a68:13 again |     total (DPAR FOR i FROM LWB r TO UPB r DO f (r[i]) OD);
-  38687: ld [] INT [0:1]
-  38688: lwb INT %38687
-  38689: const INT 1
-  38690: upb INT %38687
-  38691: ld PURE PROC (INT) INT [0:2]
-  38692: dpar-for [] INT routine 1977 (%38688 %38689 %38690 %38691 %38687)
+  38684: ld [] INT [0:1]
+  38685: lwb INT %38684
+  38686: const INT 1
+  38687: upb INT %38684
+  38688: ld PURE PROC (INT) INT [0:2]
+  38689: dpar-for [] INT routine 1977 (%38685 %38686 %38687 %38688 %38684)
 tests/ir/listing/given.a68:7  again from routine 1972 |     BEGIN INT s := 0;
-  38693: const INT 0
-  38694: st [0:8] %38693
+  38690: const INT 0
+  38691: st [0:8] %38690
 tests/ir/listing/given.a68:8  again from routine 1972 |           FOR i FROM LWB r TO UPB r DO s +:= r[i] OD;
-  38695: lwb INT %38692
-  38696: upb INT %38692
-  38697: st [0:5] %38695
-  38698: const INT 1
-  38699: label L3143
+  38692: lwb INT %38689
+  38693: upb INT %38689
+  38694: st [0:5] %38692
+  38695: const INT 1
+  38696: label L3143
+  38697: ld INT [0:5]
+  38698: loop-test BOOL %38697 %38695 %38693
+  38699: brfalse %38698 L3144
   38700: ld INT [0:5]
-  38701: loop-test BOOL %38700 %38698 %38696
-  38702: brfalse %38701 L3144
-  38703: ld INT [0:5]
-  38704: slice INT %38692 [%1 %38703]
-  38705: ld INT [0:8]
-  38706: hole INT int plus (%38705 %38704)
-  38707: st [0:8] %38706
-  38708: loop-more BOOL %38703 %38698 %38696
-  38709: brfalse %38708 L3144
-  38710: loop-step INT %38703 %38698
-  38711: st [0:5] %38710
-  38712: br L3143
-  38713: label L3144
+  38701: slice INT %38689 [%1 %38700]
+  38702: ld INT [0:8]
+  38703: hole INT int plus (%38702 %38701)
+  38704: st [0:8] %38703
+  38705: loop-more BOOL %38700 %38695 %38693
+  38706: brfalse %38705 L3144
+  38707: loop-step INT %38700 %38695
+  38708: st [0:5] %38707
+  38709: br L3143
+  38710: label L3144
 tests/ir/listing/given.a68:9  again from routine 1972 |           s
-  38714: ld INT [0:8]
+  38711: ld INT [0:8]
 tests/ir/listing/given.a68:12 again |   PURE PROC mapped = ([] INT r, PURE PROC (INT) INT f) INT:
-  38715: ret %38714
+  38712: ret %38711
 
 routine 1977 dpar-for-body copied from 13:46: 7 parameters, 7 slots, parent 1976, INT
 tests/ir/listing/given.a68:13 again |     total (DPAR FOR i FROM LWB r TO UPB r DO f (r[i]) OD);
-  38716: label L3145
-  38717: ld INT [0:4]
-  38718: ld INT [0:5]
-  38719: const INT 1
-  38720: loop-test BOOL %38717 %38719 %38718
-  38721: brfalse %38720 L3146
-  38722: task-index %38717
-  38723: ld [] INT [0:3]
-  38724: ld INT [0:1]
-  38725: slice INT %38723 [%1 %38724]
+  38713: label L3145
+  38714: ld INT [0:4]
+  38715: ld INT [0:5]
+  38716: const INT 1
+  38717: loop-test BOOL %38714 %38716 %38715
+  38718: brfalse %38717 L3146
+  38719: task-index %38714
+  38720: ld [] INT [0:3]
+  38721: ld INT [0:1]
+  38722: slice INT %38720 [%1 %38721]
 tests/ir/listing/given.a68:11 again from routine 1973 |   PURE PROC inc = (INT v) INT: v + 1;
-  38726: const INT 1
-  38727: hole INT int plus (%38725 %38726)
+  38723: const INT 1
+  38724: hole INT int plus (%38722 %38723)
 tests/ir/listing/given.a68:13 again |     total (DPAR FOR i FROM LWB r TO UPB r DO f (r[i]) OD);
-  38728: ld INT [0:7]
-  38729: ld INT [0:4]
-  38730: elem-put INT %38728 %38729 %38727
-  38731: ld INT [0:6]
-  38732: loop-step INT %38724 %38731
-  38733: st [0:1] %38732
-  38734: const INT 1
-  38735: loop-step INT %38729 %38734
-  38736: st [0:4] %38735
-  38737: br L3145
-  38738: label L3146
-  38739: ret
+  38725: ld INT [0:7]
+  38726: ld INT [0:4]
+  38727: elem-put INT %38725 %38726 %38724
+  38728: ld INT [0:6]
+  38729: loop-step INT %38721 %38728
+  38730: st [0:1] %38729
+  38731: const INT 1
+  38732: loop-step INT %38726 %38731
+  38733: st [0:4] %38732
+  38734: br L3145
+  38735: label L3146
+  38736: ret
 
 # 45 routines of the units before it that the compilation needs, a line each (pa68ir --source --all lists them whole):
 # routine 1 module STANDARD at rt/prelude/standard.a68:5:3: 823 instructions

@@ -7,6 +7,16 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-22
 
+- **X242e**: the repairs of X242's review.  printf, writef and readf name the program's call, not the putf or getf
+  inside the prelude (`setter at` is written only in units outside the standard environment); a jump to fin, or a stop
+  that revokes, forgets every call of a kept routine made before it (a later failure in a postlude names the routine
+  text); the compiled engines forget the calls a jump leaves also where it goes to a static frame (the program's
+  outermost, a module invoked once) and where a constituent jumps out of a call of the user task's, as the reference
+  engines did (they disagreed, and a loop of such jumps cost in proportion to the square of its turns); a jump to fin
+  inside a postlude begins the revocation anew, so a routine over the postlude's clause it leaves is `F-scope` where a
+  file calls it.  Tests `tests/run/fail_jump_set_{printf,writef,readf,putf}.a68`, `fail_{fin,stop}_kept_event.a68`,
+  `fail_kept_left_{static,par,par_proc}.a68`, `fail_fin_nested.a68`; the cost check `tests/tools/keptcost-check.py`.
+
 - **X242d**: the owner's D127 for the jumps of X242b and X242c that fail: the failure is raised before anything is left
   (no clause of either constituent, no frame, bracket or watched frame given up first: it is the jumping constituent's,
   on its path), and its message names where the routine the jump stands in was set: "the routine set at POS", the call

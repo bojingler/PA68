@@ -1,0 +1,16 @@
+COMMENT fail_fin_nested - (X242, the review's F4) a jump to fin inside a postlude terminates what it is in: the inner postlude, which
+  sets a routine for value errors over its own clause first, is left; the outer postlude then writes a value too wide:
+  the routine's environ has ended, F-scope at the call, and nothing jumps back into the inner postlude COMMENT
+BEGIN
+  MODULE Outer = DEF SKIP
+                 POSTLUDE print (("outer postlude", newline)); printf (($ 2d l $, 12345)); print (("outer goes on", newline)) FED;
+  ACCESS Outer
+  BEGIN
+    MODULE Inner = DEF SKIP
+                   POSTLUDE (print (("inner postlude", newline));
+                            on_value_error (stand_out, (REF FILE g) BOOL: (print (("in the routine", newline)); GOTO again));
+                            GOTO fin;
+                            again: print (("inner again", newline))) FED;
+    ACCESS Inner (print (("in inner", newline)); GOTO fin)
+  END
+END

@@ -1,0 +1,15 @@
+COMMENT fail_kept_left_par - (X242, the review's F3) a constituent of a parallel clause made inside the routine for value errors jumps
+  out of it to a label of the program's clause, which leaves the user task's call of the kept routine; a later failing
+  jump of the user task (in a postlude, 300 levels deep) names its routine text, not the old setter COMMENT
+BEGIN
+  on_value_error (stand_out, (REF FILE g) BOOL: (PAR ((print (("in the constituent", newline)); GOTO out), SKIP); FALSE));
+  printf (($ 1d l $, 12));
+  out: print (("out", newline));
+  BEGIN
+    PROC deep = (INT n) VOID: IF n > 0 THEN deep (n - 1) ELSE GOTO back FI;
+    MODULE Hooked = DEF PUB PROC VOID hook := VOID: SKIP
+                    POSTLUDE print (("postlude", newline)); hook; print (("postlude goes on", newline)) FED;
+    ACCESS Hooked (hook := VOID: deep (300); GOTO fin);
+    back: print (("at back", newline))
+  END
+END

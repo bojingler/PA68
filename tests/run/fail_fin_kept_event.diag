@@ -1,0 +1,1 @@
+fail_fin_kept_event.a68:10:69: error F-scope: a jump to a label of a clause that a jump to fin, or a stop that revokes, has left; the routine at fail_fin_kept_event.a68:10:13 in task main

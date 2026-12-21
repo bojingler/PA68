@@ -2172,8 +2172,12 @@ static pa_fiber *cur_fiber = &root_fiber, *all_fibers = &root_fiber;
    routine (pa_x_event_lives) and a jump of the user task (pa_x_jump_at) judge, and of the constituents of parallel
    clauses only the revoking one and those made since run (pick, deadlock).  Nothing is given back: a module on the stack
    has its frame among the program's (in another constituent's fiber, perhaps), and a name it holds is still read.
-   Nothing resets it: a program revokes once, at its end, and in a session no access clause invokes (E-MOD-15), so a
-   revocation comes only behind the end of the standard input, behind which nothing of the session runs */
+   A jump to fin inside a postlude begins it anew where it stands (the review's F4): it terminates what it is in, so the
+   age, the revoker, the fibers that run and the kept frames are taken there again, and what the first revocation made
+   has ended.  Every call of a kept routine made before a revocation begins is forgotten there (the review's F2: its
+   environ has ended with the particular program).  Nothing else resets it: a program revokes at its end, and in a
+   session no access clause invokes (E-MOD-15), so a revocation comes only behind the end of the standard input, behind
+   which nothing of the session runs */
 static int revoking = 0; static int64_t revoke_age = 0, revoke_born = 0, fibers_born = 0; static pa_fiber *revoker = NULL;
 static void **revoke_kept = NULL; static int64_t revoke_count = 0, revoke_cap = 0;
 static int revoke_spares(const void *frame, int64_t age) {   /* an environ of that frame and age lives on through a revocation */
@@ -2186,8 +2190,11 @@ void pa_x_revoked(pa_int k) {   /* the hole revoked: only the first k modules no
   if (!revoking) { revoking = 1; revoke_age = pa_env_counter; revoker = cur_fiber; revoke_born = fibers_born; }
   if (k >= 0 && k < revoke_count) revoke_count = k;
 }
+static int nkept;   /* (the calls of kept routines, below) */
 void pa_x_revoking(pa_proc p, pa_int k) {   /* the hole revoking: the frame the postlude p is over is kept as the kth */
-  if (!revoking) pa_x_revoked(0);
+  if (k == 1 || !revoking) {   /* the first of a pa68_fin: the revocation begins, also anew inside one */
+    revoking = 1; revoke_age = pa_env_counter; revoker = cur_fiber; revoke_born = fibers_born; revoke_count = 0; nkept = 0;
+  }
   if (k < 1) return;
   if (k > revoke_cap) {
     int64_t cap = 2 * k + 4; void **m = (void **)realloc(revoke_kept, (size_t)cap * sizeof *m);
@@ -2733,7 +2740,7 @@ void pa_x_jump(void *jb, void *frame, int label) {
    leaves the call (pa_x_jump_at drops it); a fiber that has ended matches no entry (its number of creation) */
 static int64_t setter_now = 0;
 typedef struct { int64_t setter; uintptr_t at; const pa_fiber *fiber; int64_t born; } kept_call;
-static kept_call *kept_calls = NULL; static int nkept = 0, kept_cap = 0;
+static kept_call *kept_calls = NULL; static int nkept = 0, kept_cap = 0;   /* (nkept is declared before pa_x_revoking too) */
 void pa_x_setter_at(int64_t node) { setter_now = node; }
 pa_int pa_x_setter_taken(void) { int64_t n = setter_now; setter_now = 0; return n; }
 __attribute__((noinline)) void pa_x_kept_call(pa_int setter) {
@@ -2748,9 +2755,27 @@ void pa_x_kept_done(void) {   /* the running fiber's innermost call has returned
   for (int i = nkept - 1; i >= 0; i--)
     if (kept_calls[i].fiber == cur_fiber && kept_calls[i].born == cur_fiber->born) { for (int k = i + 1; k < nkept; k++) kept_calls[k - 1] = kept_calls[k]; nkept--; return; }
 }
-static void kept_left(uintptr_t target) {   /* a jump of the running fiber to a frame at target leaves the calls below it */
+static int kept_beside(const kept_call *e, const pa_fiber *t) {   /* the call of a fiber that lives on beside a jump that goes on in t */
+  for (const pa_fiber *g = all_fibers; g; g = g->next)
+    if (g == e->fiber && g->born == e->born) return g->state != FB_DONE && g != t && !descends_from_fiber(g, t);
+  return 0;   /* (a fiber that has ended) */
+}
+/* (the review's F3) a jump of the running fiber to frame: the calls of kept routines it leaves.  The fiber it goes on in (the
+   owner of the frame: the root for static storage) keeps the calls deeper than the frame, none where the frame is static
+   (the program's outermost, a module's invoked once: every call of the root lies above it); every fiber below that one
+   (the jumping one and the constituents the jump ends) and every fiber that has ended keeps none.  So the entries are the
+   calls still running, and no more: the idiom of an event routine that jumps out to the program's clause in a loop would
+   otherwise grow them by one a turn, each jump scanning them all */
+static void kept_left(const void *frame) {
+  pa_fiber *t = owner_of(frame);
+  uintptr_t low = t == cur_fiber ? (uintptr_t)__builtin_frame_address(0) : (uintptr_t)t->sp;   /* the top of t's stack in use */
+  int whole = (uintptr_t)frame < low;   /* static storage: it lies below every stack */
   int k = 0;
-  for (int i = 0; i < nkept; i++) if (!(kept_calls[i].fiber == cur_fiber && kept_calls[i].born == cur_fiber->born && kept_calls[i].at < target)) kept_calls[k++] = kept_calls[i];
+  for (int i = 0; i < nkept; i++) {
+    const kept_call *e = &kept_calls[i];
+    int stays = e->fiber == t && e->born == t->born ? !whole && e->at >= (uintptr_t)frame : kept_beside(e, t);
+    if (stays) kept_calls[k++] = kept_calls[i];
+  }
   nkept = k;
 }
 static void jump_fails(int64_t node, int64_t rnode, const char *what) {   /* F-scope at the jump, naming the routine */
@@ -2785,7 +2810,7 @@ void pa_x_jump_at(void *jb, void *frame, int label, int64_t node, int64_t rnode)
       if (top == &root_fiber) jump_fails(node, rnode, "a jump to a label of a clause that another constituent of a parallel clause elaborates");
     }
   }
-  if (nkept > 0 && pa_cur_task == NULL) kept_left((uintptr_t)frame);   /* (D127) the calls of kept routines the jump leaves */
+  if (nkept > 0 && pa_cur_task == NULL) kept_left(frame);   /* (D127) the calls of kept routines the jump leaves */
   pa_x_jump(jb, frame, label);
 }
 /* (the first review's F8) an input of a session that fails or stops while constituents are inside callbacks: no C function is

@@ -1,0 +1,18 @@
+COMMENT fail_kept_left_par_proc - (X242, the review's F3) fail_kept_left_par with everything inside a routine (frames on the stack): the
+  constituent's jump leaves the user task's call of the kept routine deeper than its target COMMENT
+BEGIN
+  PROC main = VOID:
+  BEGIN
+    on_value_error (stand_out, (REF FILE g) BOOL: (PAR ((print (("in the constituent", newline)); GOTO out), SKIP); FALSE));
+    printf (($ 1d l $, 12));
+    out: print (("out", newline));
+    BEGIN
+      PROC deep = (INT n) VOID: IF n > 0 THEN deep (n - 1) ELSE GOTO back FI;
+      MODULE Hooked = DEF PUB PROC VOID hook := VOID: SKIP
+                      POSTLUDE print (("postlude", newline)); hook; print (("postlude goes on", newline)) FED;
+      ACCESS Hooked (hook := VOID: deep (300); GOTO fin);
+      back: print (("at back", newline))
+    END
+  END;
+  main
+END

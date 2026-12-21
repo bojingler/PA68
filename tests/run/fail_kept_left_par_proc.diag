@@ -1,0 +1,1 @@
+fail_kept_left_par_proc.a68:10:65: error F-scope: a jump to a label of a clause that a jump to fin, or a stop that revokes, has left; the routine at fail_kept_left_par_proc.a68:10:19 in task main

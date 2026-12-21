@@ -1,0 +1,15 @@
+COMMENT fail_fin_kept_event - (X242, the review's F2) the jump to fin inside the routine for value errors terminates the whole particular
+  program, that call of the kept routine with it; the postlude calls a routine over the block, which jumps to a label of
+  it: F-scope, "the routine at" the hook's text, not the setter of the routine the jump to fin was made in COMMENT
+BEGIN
+  INT k := 7;
+  MODULE Hooked = DEF PUB PROC VOID hook := VOID: SKIP
+                  POSTLUDE print (("postlude", newline)); hook; print (("postlude goes on", newline)) FED;
+  ACCESS Hooked
+  BEGIN
+    hook := VOID: (print (("in the hook ", whole (k, 0), newline)); GOTO back);
+    on_value_error (stand_out, (REF FILE g) BOOL: (print (("in the routine", newline)); GOTO fin));
+    printf (($ 1d l $, 12))
+  END;
+  back: print (("at back", newline))
+END
