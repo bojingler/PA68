@@ -5,9 +5,18 @@ sentences, those of the days before a line, older work a line for a work package
 the message of its commit (`git show <hash>`; a subject begins with the slice's name, so `git log --grep='^X34:'`
 finds one), and what stays true is in `doc/` and `spec/`. What comes next is in `ROADMAP.md`.
 
+## 2026-12-22
+
+- **X242a**: a deadlock that a callback brings about while the user task waits at a `DOWN` outside every parallel clause
+  (the callback, called by a thread of the C library, releases the last durable callback) was reported by the compiled
+  engines as a parallel clause's, with no origin position and on the callback's task path, where the reference engines
+  name the user task's `DOWN` in task main (X238's defect D1: the failure outcomes were not equivalent, Foundation
+  5.11.1).  The compiled runtime reports the user task's `DOWN` first now, as the reference engines do;
+  `tests/ffi/fail_deadlock_released_waiting.a68` runs on every engine and configuration of `check-testlists`.
+
 ## 2026-12-21
 
-- **X240**: the program of `tests/tools/heapcost-check.py` with many workers (512 bodies at 128 workers) failed three
+- **X240** `b2fa571`: the program of `tests/tools/heapcost-check.py` with many workers (512 bodies at 128 workers) failed three
   validations of the day beside other heavy runs (33 to 51 MB against its bound of 30) and passed alone.  It read the
   system's count of the process's largest resident set (`wait4`), which the system keeps per processor and reads
   without what has not been carried over yet: short by megabytes with many threads, or with one thread that moves, the
@@ -28,83 +37,12 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   confined to few processors) and below what it writes when nothing is collected (121 to 122 MB), and by a floor.
 ## 2026-12-20
 
-- **X243** `343ba38`: `doc/glossary.md`: the terms of the project's documents, diagnostics, commit messages and roadmap (the
-  language and its documents, the engines and tools, the checks, the project's names), each with the place that defines
-  it; the README lists it (the owner asked for a glossary).
-- **X239** `1f04eb4`: a label or a completer (`EXIT`) standing directly in an enquiry clause is refused (`E-SYN-63`): the enquiry
-  of a choice clause (behind `IF`, `ELIF`, `CASE`, `OUSE`, the opening parenthesis of a brief clause and `|:`, also in a
-  format's unit) and the `WHILE` part of a loop are series without labels (RR 3.4.1.c, 3.5.1.g). The parser took them,
-  and a jump from a part of the clause went back into its enquiry on every engine; Algol 68 Genie and GNU Algol 68
-  refuse both. A clause enclosed in the enquiry keeps its labels; an enquiry is judged where it ended at its own closer
-  (a forgotten `THEN` or `DO` is told as such) and also behind `E-SYN-35`. None of our own texts, the corpora, the MC
-  Test Set or the generators' programs had one. `tests/syntax/enquiry_labels.a68`, `tests/run/fail_enquiry_label.a68`,
-  `tests/run/enquiry_enclosed_labels.a68`, `tests/repl/enquiry_label.in`, `tests/run/fail_enquiry_no_then.a68`,
-  `fail_enquiry_no_do.a68`, `fail_enquiry_label_declaration.a68`.
-  Beside it, a unit or a declaration behind `EXIT` without a label is refused (`E-SYN-41` at the `EXIT`, as for a
-  completer at the end of a series: RR 3.2.1.b); it was taken, and every engine passed over what stood behind it. So is
-  a declaration in front of `EXIT` (`BEGIN INT x = 1 EXIT there: 2 END` was taken and yielded 0 on every engine).
-  `tests/run/fail_exit_unlabelled.a68`, `fail_exit_declaration.a68`, `tests/run/completers.a68`.
-  And a semicolon or a comma where an element of a series begins, behind `EXIT`, a label or a separator, is told at what
-  stands before it (`E-SYN-41`), where `E-SYN-28`, `E-SYN-19` and `E-SYN-20` were said at the separator: an input of a
-  session that ends in one of them had them told at the text pa68i puts around it. A program written without `BEGIN` and
-  `END` is judged at its end: `EXIT`, a label or a comma there is `E-SYN-41`, a semicolon behind the last unit
-  `W-separator`; one that ends in a declaration is taken as before. `tests/run/fail_separator_behind.a68`,
-  `fail_program_end_*.a68`, `program_end_*.a68`, `tests/repl/input_ends.in`.
-
-- **X238** `78f7e87`: the test lists of Foundation 1.3.1 (section 10.3's lists for Amendments 2 to 5, Amendment 1's rule of
-  section 4.3, section 10.4's category 4) held item by item against the tests: `doc/testlists.md`, a row an item with the
-  list's own words, the tests, the targets of the whole check that run them and the configurations of section 10.7,
-  held to the tree by `make check-testlists` (`tests/tools/testlists-check.py`, which reads the Makefile's recipes as
-  make expands them; proven on texts with one defect each). The items no test held got tests, each worked out before
-  its first run: an event routine called many times after changes that leave its condition
-  (`tests/transput/event_turns.a68`), deadlock with and without durable callbacks (`tests/ffi/deadlock_durable_waits.a68`,
-  `fail_deadlock_released.a68`, `fail_deadlock_released_waiting.a68`, `tests/run/fail_deadlock_none.a68`), the
-  declarers of `PURE PROC` with bounds beside `PROC`'s (`fail_pure_proc_declarers.a68`), every operator that widens an
-  integral operand at every size, in programs and in `DPAR FOR` bodies, against X232's model (`mixed_forms.a68`,
-  `tests/fp/mixed_forms_long.a68`, and 40 programs `fail_beyond_fp8_*` and `fail_beyond_fp4_*` for each result beyond
-  the format, and 12 programs `fail_cast_*` for each kind of cast form beyond it), failures of several constituents of
-  parallel clauses (`fail_par_*.a68`); and the runs at more workers than one that the lists ask for. A target counts as
-  running a test only where a recipe line runs it on an engine, and every part of the five lists must be quoted by a
-  row (the review's findings). Seven findings for the owner (where the Foundation's words and what PA/68 does or has
-  part) and two old defects (a deadlock that a callback's release brings about is reported by the compiled engines
-  without its position; `event not mended` is positioned in the prelude, not at the transput's call) stand in the
-  document and the roadmap.
-- **X236** `103c22c`: under a format a character where its line has ended, and the line-end routine (the default, or the
-  program's) has not mended it, is the Report's undefined `put char` (RR 10.3.3.1.b; `check pos` makes no newline of
-  its own, 10.3.3.2.c, 10.3.1.6.dd) and fails with `F-transput` ("writing beyond the end of the line") on every
-  engine, as reading there did ("reading beyond the end of the line"); a routine that makes a newline mends the
-  line, whatever it yields. Until X236 the character was written behind the end of the line: a stream or a named
-  book that `establish` gave lines of `c` characters got longer lines, and a book of fixed size refused it in other
-  words. The standard output and strings as books have no bound on their lines. In `tests/transput`:
-  `fail_format_line_ended*.a68`, `format_line_end.a68`, `fail_format_read_line_ended*.a68`; `line_room.a68`,
-  `named_book_bounds.a68` and `pictures.a68` no longer write behind the end of a line. The review found the literal a
-  choice pattern chooses written in read mood behind its replicators (which may read the file: the logical-file-end
-  routine was called from a write, and the first form failed where the line had room); it is written in write mood
-  as put insertion has it, read in read mood on input, and the record is looked up behind the picture's own
-  insertion (`format_choice_*.a68`, `tests/repl/format_choice_mood.in`).
-- **X237** `7e2c4ed`: an event routine or a routine of a format that a file keeps, over a clause of labels (a serial clause that
-  declares nothing, RR 3.2.2.b) that has ended, went back into the ended clause on every engine when its jump to the
-  clause's label came: the clause had no bracket, and the witness of D74 and D76 took it as alive.  Now such a clause,
-  where a routine text or a unit of a format inside it reaches one of its labels, enters two entries of its frame's
-  brackets that hold no storage (`enter age`, `enter copy`): the witness sees the clause end, also where a jump or a
-  completer ends it or the clause is entered again (another environ), and the program fails with F-scope where the file
-  calls the routine (D74, D76), on every engine.  The current environ inside the clause stays the one around (its local
-  generators belong there, RR 5.2.3.2.b), a label gives the data stack back past the entries, and the compiled session
-  ends the brackets of an input that failed (old: a routine over a block of a cut input ran there and failed in the
-  interpreting session).  A routine over a loop or a conformity alternative inside such a clause is judged by the
-  clause (D74's letter; elsewhere as X123 read it).  Tests `tests/run/fail_labels_*`, `labels_kept`, `labels_release`,
-  `labels_block_storage`, `tests/ir/labels_kept`, `tests/opt/labels_elision`, `tests/repl/labels_kept`; three
-  transcripts of X184 and X222 fail at the call now.
-- **X234** `9da12cf`: the compiled session (`pa68i --native`, both stages) loads the libraries that the link pragmats of its
-  start name (the units of the standard environment, the modules given with `--prelude` and those found for them)
-  before it loads their object: a module given that called a C function of its own `PR link` library stopped the
-  session before the first prompt ("undefined symbol", status 2), and one whose library is nowhere started it all the
-  same, where the interpreting session ran the first and refused the second (X233's review, O1). The interpreting
-  session elaborates its start before the first prompt also where a unit of the standard environment names a
-  library, so that both load it there and stop there where it is missing. Beside it, old: an input whose library is
-  not found kept the count of the modules the run before had begun, so that behind an input a stop ended (all four
-  session engines) or one that ran (the interpreting ones) a module found for it was taken for one that had begun,
-  and the session ended on a bound fault. Transcripts `tests/ffi/sessions/link_*.in`, at one worker and four.
+- **X243** `343ba38`: a glossary of the project's terms (doc/glossary.md)
+- **X239** `1f04eb4`: no label in an enquiry; EXIT only between a unit and a label
+- **X238** `78f7e87`: the Foundation's test lists held item by item against the tests
+- **X236** `103c22c`: a character under a format where its line has ended fails
+- **X237** `7e2c4ed`: a kept routine over an ended clause of labels fails at its call
+- **X234** `9da12cf`: a session loads its start's libraries before the first prompt
 
 ## 2026-12-19
 

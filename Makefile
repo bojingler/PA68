@@ -1487,8 +1487,7 @@ check-codes:
 # claims; first the checker on texts with one defect each (tests/tools/testlists-check.py).  Then what the lists ask for
 # and no other target runs: the transput events, the operators that widen an integral operand and the parallel clauses
 # at four workers with and without the optimiser, the parallel clauses at 128; deadlock with durable callbacks on every
-# engine, the compiled ones at 1, 4 and 128 workers with and without the optimiser (fail_deadlock_released_waiting on the
-# reference engines alone until defect D1 of the compiled engines is repaired: ROADMAP); the forms at LONG and LONG LONG
+# engine, the compiled ones at 1, 4 and 128 workers with and without the optimiser; the forms at LONG and LONG LONG
 # on the interactive engine, with the optimiser, at four workers and on the interpreter that PA/68 built
 TESTLISTS_EVENTS := tests/transput/event_turns.a68 tests/transput/event_mended.a68 tests/transput/event_paths.a68 tests/transput/event_view.a68 \
                     $(wildcard tests/transput/fail_not_mended_*.a68) tests/transput/fail_pages_true.a68 tests/transput/fail_pages_true_formatted.a68 \
@@ -1501,7 +1500,7 @@ TESTLISTS_WIDEN := tests/run/mixed_forms.a68 tests/run/mixed_fp8_fp4.a68 tests/r
                    tests/run/fail_mixed_fp4_beyond.a68 $(wildcard tests/run/fail_beyond_fp*.a68) $(wildcard tests/run/fail_cast_fp*.a68)
 TESTLISTS_PAR := tests/run/fail_par_two_fail.a68 tests/run/fail_par_two_clauses.a68 tests/run/fail_par_dpar_index.a68 tests/run/fail_par_fail_halted.a68 \
                  tests/run/fail_await_in_par.a68 tests/run/par_l4.a68 tests/run/fail_par_nested.a68 tests/run/fail_down_alone.a68 tests/run/fail_deadlock_none.a68
-TESTLISTS_DURABLE := tests/ffi/deadlock_durable_waits.a68 tests/ffi/fail_deadlock_released.a68
+TESTLISTS_DURABLE := tests/ffi/deadlock_durable_waits.a68 tests/ffi/fail_deadlock_released.a68 tests/ffi/fail_deadlock_released_waiting.a68
 TESTLISTS_LONG := tests/fp/mixed_forms_long.a68 tests/fp/mixed_long_ints.a68
 check-testlists: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68jrun $(S1)/pa68run $(RT)/libpa68ffitest.so
 > python3 tests/tools/testlists-check.py --self-test --doc doc/testlists.md --spec spec/foundation_specification.md
@@ -1510,7 +1509,7 @@ check-testlists: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68jrun $(S1)/pa68run 
 > for e in pa68crun pa68nrun pa68jrun; do PA68_WORKERS=128 python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus \
 >   --flags "--standard rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own $(TESTLISTS_PAR) --jobs 4 --timeout 600 || exit 1; done
 > for e in pa68run pa68i; do python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" \
->   --own $(TESTLISTS_DURABLE) tests/ffi/fail_deadlock_released_waiting.a68 --jobs 3 --timeout 600 || exit 1; done
+>   --own $(TESTLISTS_DURABLE) --jobs 3 --timeout 600 || exit 1; done
 > for e in pa68crun pa68nrun pa68jrun; do for w in 1 4 128; do PA68_WORKERS=$$w python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus \
 >   --flags "$(FFI_FLAGS)" --own $(TESTLISTS_DURABLE) --jobs 2 --timeout 600 || exit 1; done; done
 > for e in pa68crun pa68nrun; do for w in 1 4; do PA68_WORKERS=$$w python3 tests/tools/run-check.py --engine $(S0)/$$e --prereq $(PREREQ) --no-corpus \

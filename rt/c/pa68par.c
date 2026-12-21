@@ -2396,6 +2396,10 @@ static pa_fiber *pick(pa_fiber *start) {
   return NULL;
 }
 static void deadlock(void) {   /* no fiber can run: the halted DOWNs, in creation order (4.3) */
+  /* (X242, D1 of X238) the user task itself halted at a DOWN outside every clause (a callback that ran meanwhile released the
+     last durable callback): its DOWN in task main, as the reference engines report it and as pa_x_sema_wait does where no
+     callback can come.  The root halts only outside every clause: inside one it waits for the clause */
+  if (root_fiber.state == FB_BLOCKED) { set_path(root_fiber.path); pa_fail("deadlock", root_fiber.sema_node, "the user task is halted at DOWN"); }
   char msg[4096]; msg[0] = 0; pa_append_cstr(msg, sizeof msg, "every constituent of the parallel clause is halted at DOWN (");
   int first = 1; int64_t node = 0;
   for (pa_fiber *f = all_fibers; f; f = f->next) if (f->state == FB_BLOCKED) {

@@ -81,7 +81,7 @@ converted on output (RR 10.3.3.1.b) does not arise in PA/68 (below, U1).
 | Id | Item | Tests | Run by | §10.7 |
 |---|---|---|---|---|
 | H1 | "a program all of whose logical tasks are blocked while a durable callback exists, which waits and continues when foreign code calls it": the user task at a `DOWN`, then the two constituents of a parallel clause; a thread of the C library calls the callback, which raises the semaphores; in a session, a `DOWN` in a later input | `tests/ffi/deadlock_durable_waits.a68`, `tests/ffi/callbacks_ticker.a68`, `tests/ffi/sessions/callbacks_down_later.in` | `check-testlists`, `check-ffi` | ref aot jit opt workers |
-| H2 | "the same program after the release of its last durable callback, which fails with `deadlock`": the tasks come to be halted after the release, and they are halted when the callback releases itself (the reference engines alone until defect D1 is repaired: below) | `tests/ffi/fail_deadlock_released.a68`, `tests/ffi/fail_deadlock_released_waiting.a68` | `check-testlists` | ref aot jit opt workers |
+| H2 | "the same program after the release of its last durable callback, which fails with `deadlock`": the tasks come to be halted after the release, and they are halted when the callback releases itself (defect D1, below, is repaired) | `tests/ffi/fail_deadlock_released.a68`, `tests/ffi/fail_deadlock_released_waiting.a68` | `check-testlists` | ref aot jit opt workers |
 | H3 | "a program without durable callbacks, whose outcome is unchanged": the program of H1 without its callback, a `DOWN` alone, all constituents halted, two levels of parallel clauses | `tests/run/fail_deadlock_none.a68`, `tests/run/fail_down_alone.a68`, `tests/run/par_l4.a68`, `tests/run/fail_par_nested.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped`, `check-testlists` | ref aot jit opt workers |
 
 "Companion F §10 lists the tests for the other rules on callbacks": the repository's Companion F
@@ -217,5 +217,5 @@ they run in.
   called releases the last durable callback while every task is halted, every engine fails with `F-deadlock`, but the
   compiled engines (through C, natively, the interactive engine) report it without an origin position, on the task path
   of the callback and with the message of a parallel clause, where the reference engines name the user task's `DOWN`:
-  the failure outcomes are not equivalent (§5.11.1). The test runs on the reference engines until it is repaired
-  (`ROADMAP.md`).
+  the failure outcomes were not equivalent (§5.11.1). Repaired by X242: the compiled runtime reports the user task's
+  `DOWN` first, and the test runs on every engine and configuration of `check-testlists`.

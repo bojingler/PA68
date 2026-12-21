@@ -272,10 +272,6 @@ construct costs in `doc/`.
   the other engines it reads the function's code (the C type does not match: the program's own error).
 - [Beta 2] A jump out of a parallel clause waits for the functions of the constituents it leaves also where nothing was
   lent; a row copied for a `BLOCKING` call is lost where a jump leaves the constituent inside the call.
-- [Beta 1] A deadlock that a callback brings about by releasing the last durable callback while every task is halted
-  is reported by the compiled engines without an origin position, on the callback's task path and with the message of
-  a parallel clause, where the reference engines name the user task's `DOWN`
-  (`tests/ffi/fail_deadlock_released_waiting.a68` runs on those alone until then; X238's defect D1).
 - [later] Find every library of a compilation before loading any: where one is missing, those found before it stay
   loaded in a session's process, their constructors run (X234's review, F1).
 
