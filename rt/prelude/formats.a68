@@ -196,7 +196,7 @@
   COMMENT a format begins to be read in a state: the cursor at its start, no collection open, no insertion kept.  The
     text goes into the row of the state where that is long enough, the routines into theirs where they are as
     many as before COMMENT
-  PROC pa68_begin_format = (REF Pa68FState s, FORMAT fmt) VOID:
+  PROC pa68_begin_format = (REF Pa68FState s, FORMAT fmt, INT setter) VOID:   # (X242, D127) setter: the place of the call that associated it #
     BEGIN [] CHAR canon = pa68_format_text (fmt);
           [] PROC INT units = pa68_format_ints (fmt); [] PROC FORMAT patterns = pa68_format_formats (fmt);
           INT n = pa68_chars (canon), nu = (UPB units < LWB units | 0 | UPB units - LWB units + 1),
@@ -212,13 +212,13 @@
           IF UPB iw OF s /= nu THEN iw OF s := HEAP [1 : nu] Pa68Witness FI;
           FOR i TO nu DO
             PROC INT u = units[LWB units + i - 1];
-            (iw OF s)[i] := (pa68_unit_base (u), pa68_unit_storage (u)); (ints OF s)[i] := pa68_primal_unit (u)
+            (iw OF s)[i] := (pa68_unit_base (u), pa68_unit_storage (u), setter); (ints OF s)[i] := pa68_primal_unit (u)
           OD;
           IF UPB formats OF s /= np THEN formats OF s := HEAP [1 : np] PROC FORMAT FI;
           IF UPB pw OF s /= np THEN pw OF s := HEAP [1 : np] Pa68Witness FI;
           FOR i TO np DO
             PROC FORMAT f = patterns[LWB patterns + i - 1];
-            (pw OF s)[i] := (pa68_pattern_base (f), pa68_pattern_storage (f)); (formats OF s)[i] := pa68_primal_pattern (f)
+            (pw OF s)[i] := (pa68_pattern_base (f), pa68_pattern_storage (f), setter); (formats OF s)[i] := pa68_primal_pattern (f)
           OD;
           pos OF s := q OF s := r OF s := 1; depth OF s := nafter OF s := nachars OF s := 0
     END;
@@ -226,7 +226,7 @@
     which a picture is being staticized: a routine of that picture that transputs under the same format may reach a
     format pattern while the picture's own format has given its level back; the reader keeps its state, the depth
     gets a new one COMMENT
-  PROC pa68_push_format = (REF Pa68File r, FORMAT fmt) VOID:
+  PROC pa68_push_format = (REF Pa68File r, FORMAT fmt, INT setter) VOID:
     BEGIN IF fdepth OF r = fcap OF r THEN   # a state more, for this depth from now on #
             REF [] REF Pa68FState more = HEAP [1 : fcap OF r + 1] REF Pa68FState;
             FOR k TO fcap OF r DO more[k] := (fstack OF pa68_formatting (r))[k] OD;
@@ -236,17 +236,17 @@
             fstack OF pa68_formatting (r) := more; rests OF pa68_formatting (r) := rests
           ELIF busy OF (fstack OF pa68_formatting (r))[fdepth OF r + 1] > 0 THEN (fstack OF pa68_formatting (r))[fdepth OF r + 1] := HEAP Pa68FState := pa68_new_fstate
           FI;
-          pa68_begin_format ((fstack OF pa68_formatting (r))[fdepth OF r +:= 1], fmt)
+          pa68_begin_format ((fstack OF pa68_formatting (r))[fdepth OF r +:= 1], fmt, setter)
     END;
   COMMENT (RR 10.3.5.k: the format of the file is a newly created name.  The states of the format before are used
     again, since making them is what a format cost (X63); but not one a reader is in the middle of, called from which
     a routine of the format has come here: that reader goes on with the states it holds, as the Report's get next
     picture goes on with its aleph and forp.  A format is never begun in a state that is busy: pa68_push_format makes
     a new one there (X130; X66 gave the file a row of new states whenever one of them was busy) COMMENT
-  PROC pa68_associate_format = (REF Pa68File r, FORMAT fmt) VOID:
+  PROC pa68_associate_format = (REF Pa68File r, FORMAT fmt, INT setter) VOID:
     BEGIN fdepth OF r := 0; fgen OF r +:= 1;
           FOR k TO npending OF r DO pa68_give_picture ((pending OF pa68_formatting (r))[k]) OD; npending OF r := 0;
-          pa68_push_format (r, fmt)
+          pa68_push_format (r, fmt, setter)
     END;
 
   # ---- reading the canonical text ---- #
@@ -260,11 +260,12 @@
     ends and what it holds, exactly as the reading that calls them COMMENT
   MODE Pa68Reading = STRUCT (INT q, INT r, BOOL dry);
   PROC pa68_format_ended = VOID: pa68_scope_error ("a routine of a format is called whose environ has ended");   # (X132, D76) #
+  PROC pa68_kept_int = (INT v) INT: (pa68_kept_done; v), pa68_kept_format = (FORMAT v) FORMAT: (pa68_kept_done; v);   # (X242, D127) behind the call of a kept routine #
   PROC pa68_next_int = (REF Pa68FState s, REF Pa68Reading t) INT:   # the next integral routine, called (counted where the reading is dry) #
     IF dry OF t THEN q OF t +:= 1; 0
     ELIF q OF t > UPB ints OF s THEN pa68_undefined ("a format lacks the routine of a replicator"); 0
     ELSE PROC INT rp = (ints OF s)[q OF t]; Pa68Witness w = (iw OF s)[q OF t]; q OF t +:= 1;
-         (pa68_unit_alive (rp, base OF w, storage OF w) | rp | pa68_format_ended; 0)   # (X132, D76) #
+         (pa68_unit_alive (rp, base OF w, storage OF w) | pa68_kept_call (setter OF w); pa68_kept_int (rp) | pa68_format_ended; 0)   # (X132, D76) #
     FI;
   # the position after the literal at i (a quote inside is doubled) #
   PROC pa68_after_literal = (REF Pa68FState s, INT i) INT:
@@ -1143,10 +1144,11 @@
     BEGIN REF Pa68FState s = home OF p;   # (not the current format: that of the pattern is left already where the pattern was its last picture) #
           IF fmt OF p > UPB formats OF s THEN pa68_undefined ("a format lacks the routine of a format pattern")
           ELIF NOT pa68_pattern_alive ((formats OF s)[fmt OF p], base OF (pw OF s)[fmt OF p], storage OF (pw OF s)[fmt OF p]) THEN pa68_format_ended   # (X132, D76) #
-          ELSE PROC FORMAT pf = (formats OF s)[fmt OF p]; FORMAT nested = pf;
+          ELSE PROC FORMAT pf = (formats OF s)[fmt OF p]; INT setter = setter OF (pw OF s)[fmt OF p];
+               FORMAT nested = (pa68_kept_call (setter); pa68_kept_format (pf));
                r := pa68_rec (f);
                pa68_perform_of (f, r, read, p, pat_first OF p, pat_n OF p);
-               pa68_push_format (r, nested);
+               pa68_push_format (r, nested, setter);
                REF Pa68FState top = (fstack OF pa68_formatting (r))[fdepth OF r];   # the picture's own insertion waits there #
                FOR k FROM pic_first OF p TO pic_first OF p + pic_n OF p - 1 DO
                  pa68_copy_item ((sins OF p)[k], chars OF p, after OF top, nafter OF top, achars OF top, nachars OF top)
@@ -1209,12 +1211,13 @@
     it is looked up before the next item (and before the pictures that follow the last value are performed, where the
     file is still open: the routine may have closed it).  The moods are set before every item (RR 10.3.5.1.a) COMMENT
   PUB PROC putf = (REF FILE f, [] UNION (SIMPLOUT, FORMAT) x) VOID:
-    BEGIN REF Pa68File r := pa68_rec (f); BOOL stale := FALSE;
+    BEGIN INT setter = pa68_setter_taken;   # (X242, D127) the place of this call, for the formats it associates #
+          REF Pa68File r := pa68_rec (f); BOOL stale := FALSE;
           FOR k FROM LWB x TO UPB x DO
             IF stale THEN r := pa68_rec (f); stale := FALSE FI;
             pa68_write_mood_of (r); char_mood OF r := TRUE;
             CASE x[k] IN
-              (FORMAT fmt): pa68_associate_format (r, fmt),
+              (FORMAT fmt): pa68_associate_format (r, fmt, setter),
               (SIMPLOUT y): CASE y IN (PROC (REF FILE) VOID pf): BEGIN pf (f); stale := TRUE END OUT pa68_put_formatted (f, r, y) ESAC
             ESAC
           OD;
@@ -1407,12 +1410,13 @@
     END;
   # (X126) getf as putf: the record handed on, looked up again behind a routine of the list before the next item #
   PUB PROC getf = (REF FILE f, [] UNION (SIMPLIN, FORMAT) x) VOID:
-    BEGIN REF Pa68File r := pa68_rec (f); BOOL stale := FALSE;
+    BEGIN INT setter = pa68_setter_taken;   # (X242, D127) the place of this call, for the formats it associates #
+          REF Pa68File r := pa68_rec (f); BOOL stale := FALSE;
           FOR k FROM LWB x TO UPB x DO
             IF stale THEN r := pa68_rec (f); stale := FALSE FI;
             pa68_read_mood_of (r); char_mood OF r := TRUE;
             CASE x[k] IN
-              (FORMAT fmt): pa68_associate_format (r, fmt),
+              (FORMAT fmt): pa68_associate_format (r, fmt, setter),
               (SIMPLIN y): CASE y IN (PROC (REF FILE) VOID pf): BEGIN pf (f); stale := TRUE END OUT pa68_get_formatted (f, r, y) ESAC
             ESAC
           OD;

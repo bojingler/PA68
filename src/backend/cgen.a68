@@ -640,7 +640,7 @@ DEF
     hole_grp (("vec sum real", "vec sum int", "vec real rows", "vec real scalar", "vec real monadic", "vec int rows", "vec int scalar", "vec int monadic", "vec widen", "vec real to int", "vec find char", "vec find last char", "vec count char", "vec offer real", "vec offer int", "vec offer widen", "vec offer entier"), 204);
     hole_grp1 ("vec ready", 205);
     hole_grp1 ("callback settle", 206);
-    hole_grp (("revoking", "revoked"), 207);
+    hole_grp (("revoking", "revoked", "setter at", "setter taken", "kept call", "kept done"), 207);
     # (X123) the routines whose frames a closure of non-primal scope is made over (the parent of the routine it makes) #
     [] BOOL home_of_closure =
       BEGIN [1 : nr + 1] BOOL h; FOR k TO nr + 1 DO h[k] := FALSE OD;
@@ -1239,7 +1239,8 @@ DEF
               # (X215, the first review's F9) before the routine of a jump to fin or stop: inside a callback it waits #
               ("pa_h_callback_settle(" + a1 + ")"),
               # (X242) the revocation by fin #
-              (v = 2 | "pa_h_revoked(" + a1 + ")" | "pa_h_revoking(" + a1 + ", " + a2 + ")")
+              (CASE v IN "pa_h_revoking(" + a1 + ", " + a2 + ")", "pa_h_revoked(" + a1 + ")", "pa_h_setter_at(" + nd + ")", "pa_h_setter_taken()",
+                 "pa_h_kept_call(" + a1 + ")", "pa_h_kept_done()" OUT fail_expr ("implementation", nd, "hole " + name + " is not implemented by the C backend", ct) ESAC)
             OUT fail_expr ("implementation", nd, "hole " + name + " is not implemented by the C backend", ct)
             ESAC
       END;
@@ -2638,7 +2639,7 @@ DEF
         END;
       PROC op_jump = (INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
-        line (("  pa_x_jump_at(&", frame_expr (r, a), "->jb, ", frame_expr (r, a), ", ", w (b), ", ", wn (node OF in), ");"))   # through the runtime: a jump out of a parallel constituent ends its siblings (R1); (X242) judged first #
+        line (("  pa_x_jump_at(&", frame_expr (r, a), "->jb, ", frame_expr (r, a), ", ", w (b), ", ", wn (node OF in), ", ", wn (node OF routines[r]), ");"))   # through the runtime: a jump out of a parallel constituent ends its siblings (R1); (X242) judged first #
         END;
       PROC op_stop = (INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;

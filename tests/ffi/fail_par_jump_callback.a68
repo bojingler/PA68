@@ -1,0 +1,28 @@
+COMMENT fail_par_jump_callback - (X242, D127) a durable callback over the first constituent's clause, which waits, called by C
+  from the second constituent: the callback's jump to a label of the first constituent's clause is F-scope at the jump,
+  and its message names the routine text, as for any routine a file does not keep.  Before it the second constituent
+  leaves a call of its own routine for value errors by a jump within its own clause (legal), so that a call a jump has
+  left is not named either (the call made at a level of the stack above the failing jump, which comes thirty routines
+  deeper).  The failure waits for the C call's return (D120) COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+  PROC (FOREIGN) VOID keep = NEST C "ffitest_keep";
+  PROC (INT) INT call_kept = NEST C "ffitest_call_kept";
+  SEMA go = LEVEL 0, done = LEVEL 0;
+  PAR ((FOREIGN f = durable ((INT k) INT: (print (("in the callback", newline)); GOTO there; k)); keep (f);
+        UP go; DOWN done;
+        print (("first goes on", newline));
+        there: print (("at there", newline))),
+       (DOWN go;
+        (on_value_error (stand_out, (REF FILE g) BOOL: (print (("in the own routine", newline)); GOTO own));
+         printf (($ 1d l $, 12));
+         print (("not here", newline));
+         own: print (("at own", newline)));
+        PROC deep = (INT n) INT: (n = 0 | call_kept (1) | deep (n - 1));
+        print ((whole (deep (30), 0), newline));
+        print (("second goes on", newline));
+        UP done));
+  print (("after", newline))
+END

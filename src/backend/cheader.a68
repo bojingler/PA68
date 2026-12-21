@@ -951,6 +951,11 @@ DEF
     "extern void pa_x_revoking(pa_proc p, pa_int k); extern void pa_x_revoked(pa_int k);   /* (X242) the revocation by fin (rt/c/pa68par.c) */",
     "static void pa_h_revoking(pa_proc p, pa_int k) { pa_x_revoking(p, k); }",
     "static void pa_h_revoked(pa_int k) { pa_x_revoked(k); }",
+    "extern void pa_x_setter_at(int64_t node); extern pa_int pa_x_setter_taken(void); extern void pa_x_kept_call(pa_int setter); extern void pa_x_kept_done(void);   /* (X242, D127) */",
+    "static void pa_h_setter_at(int64_t node) { pa_x_setter_at(node); }",
+    "static pa_int pa_h_setter_taken(void) { return pa_x_setter_taken(); }",
+    "static void pa_h_kept_call(pa_int setter) { pa_x_kept_call(setter); }",
+    "static void pa_h_kept_done(void) { pa_x_kept_done(); }",
     "static pa_int pa_h_event_storage(pa_proc p) { return pa_x_event_witness(p, 1); }",
     "static pa_bool pa_h_event_alive(pa_proc p, pa_int base, pa_int storage) { return pa_x_event_lives(p, base, storage); }",
     "static pa_bool pa_h_same_routine(pa_proc p, pa_proc q) { return p.fn == q.fn && p.env == q.env; }   /* (the review of X213) the same text over the same frame */",
@@ -1172,7 +1177,7 @@ DEF
     "static pa_row1 pa_h_vec_offer_entier(pa_int op, pa_row1 a, int64_t node) { return pa_vec_offered(4, (int)op, a, a, 0.0, 0, node); }",
     "extern void pa_x_par(int64_t n, void (*const *routines)(pa_frame *), pa_frame *link, int64_t node);   /* the clause: n constituents run as fibers, in index order at blocking points */",
     "extern void pa_x_jump(void *jb, void *frame, int label);   /* a jump to a label of the routine owning frame: terminates the constituents it leaves (RR 5.4.4), then longjmp */",
-    "extern void pa_x_jump_at(void *jb, void *frame, int label, int64_t node);   /* (X242) the program''s jumps: judged first (rt/c/pa68par.c), then pa_x_jump */",
+    "extern void pa_x_jump_at(void *jb, void *frame, int label, int64_t node, int64_t rnode);   /* (X242) the program''s jumps: judged first (rt/c/pa68par.c), then pa_x_jump; rnode: the routine the jump stands in */",
     "extern int pa_x_fiber_roots(int k, void **frame_top, char **ds_base, char **ds_top);   /* the kth suspended fiber''s frame chain and data stack for the collector; 0 beyond */",
     "static pa_ref pa_sema_level(pa_int n) { pa_int *cell = (pa_int *)pa_heap_raw(sizeof(pa_int)); *cell = n; pa_ref r; r.p = cell; r.env = 0; return r; }",
     "static void pa_sema_up(pa_ref f, int64_t node) { pa_check_nil(f, node, ""UP of NIL""); pa_x_sema_signal((pa_int *)f.p); }",
@@ -1220,6 +1225,6 @@ DEF
     "}"
   );
   # (M3) a hash of the header, a part of an interface's abi (src/driver/pa68c.a68): objects made under another runtime header are refused #
-  PUB STRING c_header_hash = "56c11227f660eb39";
+  PUB STRING c_header_hash = "c02940afbaffa5b0";
   SKIP
 FED

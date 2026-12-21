@@ -217,6 +217,10 @@ pa_int pa_x_h_event_base(pa_proc p) { return pa_h_event_base(p); }
 void pa_x_h_callback_settle(pa_proc p) { pa_h_callback_settle(p); }
 void pa_x_h_revoking(pa_proc p, pa_int k) { pa_h_revoking(p, k); }
 void pa_x_h_revoked(pa_int k) { pa_h_revoked(k); }
+void pa_x_h_setter_at(int64_t node) { pa_h_setter_at(node); }
+pa_int pa_x_h_setter_taken(void) { return pa_h_setter_taken(); }
+void pa_x_h_kept_call(pa_int setter) { pa_h_kept_call(setter); }
+void pa_x_h_kept_done(void) { pa_h_kept_done(); }
 pa_int pa_x_h_event_storage(pa_proc p) { return pa_h_event_storage(p); }
 pa_bool pa_x_h_event_alive(pa_proc p, pa_int base, pa_int storage) { return pa_h_event_alive(p, base, storage); }
 pa_bool pa_x_h_same_routine(pa_proc p, pa_proc q) { return pa_h_same_routine(p, q); }

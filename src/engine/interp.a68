@@ -264,6 +264,21 @@ DEF
       END;
     PROC under_user_task = (REF Task task) BOOL:
       BEGIN REF Task t := task; WHILE parent OF t ISNT REF Task (NIL) DO t := parent OF t OD; path OF t = "main" END;
+    COMMENT (X242, D127) the routine a failing jump stands in, named in its message: the setter of a routine a file keeps,
+      where the jump is made within a call of one (the place of the setter's call: the hole `setter at` before it, taken
+      into the routine's witness by `setter taken`), else the routine text.  The calls (the prelude brackets them: `kept
+      call`, `kept done`) are a stack: an entry is a task's and the frame of the prelude's activation that made the call;
+      it is that task's innermost call while that activation is still on the task's stack COMMENT
+    MODE KeptCall = STRUCT (INT setter, REF Task task, INT depth, REF Frame frame);
+    REF [] KeptCall kept_calls := HEAP [1 : 8] KeptCall; INT nkept := 0, setter_now := 0;
+    PROC kept_live = (KeptCall k) BOOL: (depth OF task OF k >= depth OF k | frame OF (stack OF task OF k)[depth OF k] IS frame OF k | FALSE);
+    PROC jump_fails = (REF Task task, INT node, INT rnode, STRING what) VOID:
+      BEGIN INT setter := 0; BOOL found := FALSE;
+            FOR k FROM nkept BY -1 TO 1 WHILE NOT found DO
+              IF (task OF kept_calls[k] IS task | kept_live (kept_calls[k]) | FALSE) THEN found := TRUE; setter := setter OF kept_calls[k] FI
+            OD;
+            fail (task, "scope", node, what + (setter /= 0 | "; the routine set at " + position (setter) | "; the routine at " + position (rnode)))
+      END;
     INT column := 0;   # of the standard output #
     # the current line of the standard output: held until a newline or a form feed ends it, so that the position can
       be stepped back in it (RR 10.3.1.6 backspace); written out unfinished before the standard input is read,
@@ -1898,13 +1913,15 @@ DEF
               REF Frame target = frame_up (act, a);
               # (X242) while the particular program is revoked, a jump of the user task to a label of a frame older than the
                 revocation goes into a clause the jump to fin has left, which is no longer being elaborated (RR 5.4.4.2) #
+              # (D127) both checks come before anything is left: jump_task drops activations, leave ends tasks, behind #
+              INT rnode = node OF routines[routine OF act];
               IF (revoking | user_side (task) AND NOT revoke_spares (target, env OF target) | FALSE) THEN
-                fail (task, "scope", node OF in, "a jump to a label of a clause that a jump to fin, or a stop that revokes, has left")
+                jump_fails (task, node OF in, rnode, "a jump to a label of a clause that a jump to fin, or a stop that revokes, has left")
               # (X242) a constituent's jump to a label of a clause that another constituent elaborates: RR 5.4.4.2 gives it
                 no completion in the jumping constituent, F-scope as for a jump out of a callback a thread the program does
                 not know called (X215d), which a constituent of a clause in such a callback keeps #
               ELIF (constituent OF task | NOT held_around (task, target) AND under_user_task (task) | FALSE) THEN
-                fail (task, "scope", node OF in, "a jump to a label of a clause that another constituent of a parallel clause elaborates")
+                jump_fails (task, node OF in, rnode, "a jump to a label of a clause that another constituent of a parallel clause elaborates")
               ELSE jump_task (task, target, b, a - depth OF task + 1)   # (X215: through a callback's C frames it waits for the call's return) #
               FI
       END;
@@ -2737,7 +2754,7 @@ DEF
     hole_grp (("vec sum real", "vec sum int", "vec real rows", "vec real scalar", "vec real monadic", "vec int rows", "vec int scalar", "vec int monadic", "vec widen", "vec real to int", "vec find char", "vec find last char", "vec count char", "vec offer real", "vec offer int", "vec offer widen", "vec offer entier"), 183);
     hole_grp1 ("vec ready", 184);
     hole_grp1 ("callback settle", 185);
-    hole_grp (("revoking", "revoked"), 186);
+    hole_grp (("revoking", "revoked", "setter at", "setter taken", "kept call", "kept done"), 186);
     PROC mk_string = (REF Act act, STRING s) Value: string_value (s, char_mode, current_env (act));
     PROC compl_parts = (Value v, REF LONG REAL re, REF LONG REAL im) VOID:
       BEGIN REF StructVal s = struct_of (v); IF s ISNT REF StructVal (NIL) THEN re := real_of (v OF (fields OF s)[1]); im := real_of (v OF (fields OF s)[2]) ELSE re := real_of (v); im := LONG 0.0 FI END;
@@ -3701,8 +3718,16 @@ DEF
       revocation, once a run); revoked (k) keeps the first k only #
     PROC hole_revoking = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN r := EMPTY;
-            IF NOT revoking THEN revoking := TRUE; revoke_age := next_env; revoker := task FI;
-            IF variant = 2 THEN
+            IF variant <= 2 AND NOT revoking THEN revoking := TRUE; revoke_age := next_env; revoker := task FI;
+            IF variant = 3 THEN setter_now := node   # (X242, D127) setter at: the call's node #
+            ELIF variant = 4 THEN r := LENG setter_now; setter_now := 0   # setter taken #
+            ELIF variant = 5 THEN   # kept call: this activation calls a routine the file keeps, set at a1 #
+              INT k := 0; FOR q TO nkept DO IF kept_live (kept_calls[q]) THEN kept_calls[k +:= 1] := kept_calls[q] FI OD; nkept := k;
+              IF nkept = UPB kept_calls THEN REF [] KeptCall more = HEAP [1 : 2 * nkept] KeptCall; FOR q TO nkept DO more[q] := kept_calls[q] OD; kept_calls := more FI;
+              kept_calls[nkept +:= 1] := (SHORTEN int_of (a1), task, depth OF task, frame OF act)
+            ELIF variant = 6 THEN   # kept done: the call of this activation, and the calls that are no longer live #
+              INT k := 0; FOR q TO nkept DO IF (frame OF kept_calls[q] IS frame OF act | FALSE | kept_live (kept_calls[q])) THEN kept_calls[k +:= 1] := kept_calls[q] FI OD; nkept := k
+            ELIF variant = 2 THEN
               INT k = SHORTEN int_of (a1); IF k >= 0 AND k < revoke_count THEN revoke_count := k FI
             ELIF INT k = SHORTEN int_of (a2); k >= 1 THEN
               IF k > UPB revoke_kept THEN

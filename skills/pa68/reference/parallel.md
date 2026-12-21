@@ -20,7 +20,8 @@ same failure on every run, at every number of workers. The normative text is `sp
 - A jump out of a parallel clause ends the other constituents where they wait: nothing they would have done
   afterwards happens (an `UP`, a postlude of a module they invoked).
 - A jump from one constituent to a label of a clause that another constituent elaborates (an event routine set in the
-  one and called by the other's transput) fails with `F-scope` at the jump.
+  one and called by the other's transput) fails with `F-scope` at the jump; the message names where that routine was
+  set.
 - A stack or a counter that a routine pushes before a call and pops after it is shared by every constituent that
   calls the routine, and they do not end in the order they began: keep such state with the constituent.
 

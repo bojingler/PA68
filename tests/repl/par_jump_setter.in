@@ -1,0 +1,3 @@
+SEMA go = LEVEL 0, done = LEVEL 0
+PAR ((on value error (stand out, (REF FILE g) BOOL: (print (("in the routine", newline)); GOTO there)); UP go; DOWN done; there: print (("at there", newline))), (DOWN go; printf (($ 2d l $, 12345)); UP done))
+print (("after", newline))

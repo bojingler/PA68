@@ -1,0 +1,16 @@
+COMMENT fail_jump_set_format - (X242, D127) a format whose replicator is a routine over the first constituent's clause, which
+  putf associates with the standard output there; the second constituent's putf goes on with that format and calls the
+  replicator, whose jump goes to a label of the first constituent's clause, which waits: F-scope at the jump, and the
+  message names the putf that associated the format COMMENT
+BEGIN
+  SEMA go = LEVEL 0, done = LEVEL 0;
+  PAR ((putf (stand_out, $ n ((print (("in the unit", newline)); GOTO there; 1)) d l $);
+        UP go; DOWN done;
+        print (("first goes on", newline));
+        there: print (("at there", newline))),
+       (DOWN go;
+        putf (stand_out, 7);
+        print (("second goes on", newline));
+        UP done));
+  print (("after", newline))
+END

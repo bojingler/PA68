@@ -2724,12 +2724,53 @@ void pa_x_jump(void *jb, void *frame, int label) {
   }
   pa_longjmp(*(jmp_buf *)jb, label);
 }
-/* (X242) a jump of the program's text, with its node: while the particular program is revoked, a jump of the user task to a
-   label of a frame older than the revocation (not a kept module's) goes into a clause the jump to fin has left, which is
-   no longer being elaborated (RR 5.4.4.2 presupposes it; X138 has the same for a module's prelude that is done) */
-void pa_x_jump_at(void *jb, void *frame, int label, int64_t node) {
+/* (X242, D127) the routine a failing jump stands in, named in its message: the setter of a routine a file keeps, where the
+   jump is made within a call of one (the place of the setter's call, which the lowering notes before it: `setter at`,
+   taken by the prelude into the routine's witness, `setter taken`), else the routine text.  The calls of kept routines
+   (the prelude brackets them: `kept call`, `kept done`) are a stack of the main thread (event routines and formats are
+   called there only, E-EFF-2): an entry is a fiber's and the place of its helper's frame on that fiber's stack; it is
+   the innermost call of the running fiber while that place lies above the running code.  A jump to a frame above it
+   leaves the call (pa_x_jump_at drops it); a fiber that has ended matches no entry (its number of creation) */
+static int64_t setter_now = 0;
+typedef struct { int64_t setter; uintptr_t at; const pa_fiber *fiber; int64_t born; } kept_call;
+static kept_call *kept_calls = NULL; static int nkept = 0, kept_cap = 0;
+void pa_x_setter_at(int64_t node) { setter_now = node; }
+pa_int pa_x_setter_taken(void) { int64_t n = setter_now; setter_now = 0; return n; }
+__attribute__((noinline)) void pa_x_kept_call(pa_int setter) {
+  if (nkept == kept_cap) {
+    int cap = kept_cap ? 2 * kept_cap : 16; kept_call *m = (kept_call *)realloc(kept_calls, (size_t)cap * sizeof *m);
+    if (!m) { pa_write_cstr(2, "pa68: error F-resource-exhaustion: out of memory\n"); pa68_sys_exit(71); }
+    kept_calls = m; kept_cap = cap;
+  }
+  kept_calls[nkept++] = (kept_call){ setter, (uintptr_t)__builtin_frame_address(0), cur_fiber, cur_fiber->born };
+}
+void pa_x_kept_done(void) {   /* the running fiber's innermost call has returned: the calls a jump left above it went at that jump */
+  for (int i = nkept - 1; i >= 0; i--)
+    if (kept_calls[i].fiber == cur_fiber && kept_calls[i].born == cur_fiber->born) { for (int k = i + 1; k < nkept; k++) kept_calls[k - 1] = kept_calls[k]; nkept--; return; }
+}
+static void kept_left(uintptr_t target) {   /* a jump of the running fiber to a frame at target leaves the calls below it */
+  int k = 0;
+  for (int i = 0; i < nkept; i++) if (!(kept_calls[i].fiber == cur_fiber && kept_calls[i].born == cur_fiber->born && kept_calls[i].at < target)) kept_calls[k++] = kept_calls[i];
+  nkept = k;
+}
+static void jump_fails(int64_t node, int64_t rnode, const char *what) {   /* F-scope at the jump, naming the routine */
+  char msg[1024]; msg[0] = 0; pa_append_cstr(msg, sizeof msg, what);
+  uintptr_t here = (uintptr_t)__builtin_frame_address(0); int64_t setter = 0;
+  for (int i = nkept - 1; i >= 0 && setter == 0; i--)
+    if (kept_calls[i].fiber == cur_fiber && kept_calls[i].born == cur_fiber->born && kept_calls[i].at > here) { setter = kept_calls[i].setter; if (setter == 0) break; }
+  if (setter != 0) { pa_append_cstr(msg, sizeof msg, "; the routine set at "); pa_append_cstr(msg, sizeof msg, pa_pos(setter)); }
+  else { pa_append_cstr(msg, sizeof msg, "; the routine at "); pa_append_cstr(msg, sizeof msg, pa_pos(rnode)); }
+  pa_fail("scope", node, msg);
+}
+/* (X242) a jump of the program's text, with its node and the node of the routine it stands in: while the particular program
+   is revoked, a jump of the user task to a label of a frame older than the revocation (not a kept module's) goes into a
+   clause the jump to fin has left, which is no longer being elaborated (RR 5.4.4.2 presupposes it; X138 has the same
+   for a module's prelude that is done).  (D127) Every check here comes before anything is left: pa_x_jump ends fibers,
+   lands at a callback's boundary and longjmps, and the label drops watched frames, all behind; so the failure is the
+   jumping fiber's, with every clause of every constituent still where it was */
+void pa_x_jump_at(void *jb, void *frame, int label, int64_t node, int64_t rnode) {
   if (revoking && pa_cur_task == NULL && !revoke_spares(frame, FRAME_AGE((uintptr_t)frame)))
-    pa_fail("scope", node, "a jump to a label of a clause that a jump to fin, or a stop that revokes, has left");
+    jump_fails(node, rnode, "a jump to a label of a clause that a jump to fin, or a stop that revokes, has left");
   /* (X242) a constituent's jump to a frame that no fiber around it holds: a label of a clause that another constituent
      elaborates.  RR 5.4.4.2 gives the jump no completion in the jumping constituent: F-scope here, as a jump out of a
      callback that a thread the program does not know called has it (X215d).  A constituent of a clause in such a callback
@@ -2741,9 +2782,10 @@ void pa_x_jump_at(void *jb, void *frame, int label, int64_t node) {
     if (t != cur_fiber && !descends_from_fiber(cur_fiber, t)) {
       if (top->served)
         pa_x_raise_text(1, "pa68: error F-scope: a jump leaves a callback that a thread the program does not know called: its target belongs to another task in task callback\n");
-      if (top == &root_fiber) pa_fail("scope", node, "a jump to a label of a clause that another constituent of a parallel clause elaborates");
+      if (top == &root_fiber) jump_fails(node, rnode, "a jump to a label of a clause that another constituent of a parallel clause elaborates");
     }
   }
+  if (nkept > 0 && pa_cur_task == NULL) kept_left((uintptr_t)frame);   /* (D127) the calls of kept routines the jump leaves */
   pa_x_jump(jb, frame, label);
 }
 /* (the first review's F8) an input of a session that fails or stops while constituents are inside callbacks: no C function is

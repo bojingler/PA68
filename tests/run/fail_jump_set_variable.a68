@@ -1,0 +1,16 @@
+COMMENT fail_jump_set_variable - (X242, D127) as fail_par_jump_sibling, the routine for value errors set through a routine
+  variable that holds on value error: the place of the setter's call is not known there, and the message names the
+  routine text the jump stands in COMMENT
+BEGIN
+  SEMA go = LEVEL 0, done = LEVEL 0;
+  PROC (REF FILE, PROC (REF FILE) BOOL) VOID set := on_value_error;
+  PAR ((set (stand_out, (REF FILE g) BOOL: (print (("in the routine", newline)); GOTO there));
+        UP go; DOWN done;
+        print (("first goes on", newline));
+        there: print (("at there", newline))),
+       (DOWN go;
+        printf (($ 2d l $, 12345));
+        print (("second goes on", newline));
+        UP done));
+  print (("after", newline))
+END

@@ -1,0 +1,18 @@
+COMMENT fail_fin_par_hook - (X242, D127) a jump to fin in the second constituent of a parallel clause; the postlude of the
+  module of the program's block calls a routine over that block, which jumps to a label of it, a clause the jump to fin
+  has left: F-scope at that jump before anything is left, so on the path of the constituent that elaborates the
+  postludes (a jump that ended the parallel clause first would fail in the program's task), and the message names the
+  routine text COMMENT
+BEGIN
+  INT k := 7;
+  MODULE Hooked = DEF PUB PROC VOID hook := VOID: SKIP
+                  POSTLUDE print (("postlude", newline)); hook; print (("postlude goes on", newline)) FED;
+  ACCESS Hooked
+  BEGIN
+    hook := VOID: (print (("in the hook ", whole (k, 0), newline)); GOTO back);
+    SEMA s = LEVEL 0;
+    PAR ((DOWN s; print (("first never", newline))),
+         (print (("second jumps", newline)); GOTO fin))
+  END;
+  back: print (("at back", newline))
+END

@@ -367,7 +367,7 @@ DEF
     hole_grp (("transput error", "scope error", "event not mended"), 106);
     hole_grp1 ("assert", 107);
     hole_grp (("sema up", "sema down"), 108);
-    hole_grp (("fgets", "fgetc", "fopen", "fcreate", "fclose", "fsize", "lseek", "fback", "fputs", "fputc", "strerror", "perror", "argc", "argv", "getenv", "puts", "putchar", "posix exit", "jit init", "jit load", "jit args", "text to real", "blocking begin", "blocking end", "platform item", "event base", "event storage", "event alive", "fflush", "vec sum real", "vec sum int", "vec real rows", "vec real scalar", "vec real monadic", "vec int rows", "vec int scalar", "vec int monadic", "vec widen", "vec real to int", "vec find char", "vec find last char", "vec count char", "vec offer real", "vec offer int", "vec offer widen", "vec offer entier", "same routine", "callback settle", "revoking", "revoked"), 109);
+    hole_grp (("fgets", "fgetc", "fopen", "fcreate", "fclose", "fsize", "lseek", "fback", "fputs", "fputc", "strerror", "perror", "argc", "argv", "getenv", "puts", "putchar", "posix exit", "jit init", "jit load", "jit args", "text to real", "blocking begin", "blocking end", "platform item", "event base", "event storage", "event alive", "fflush", "vec sum real", "vec sum int", "vec real rows", "vec real scalar", "vec real monadic", "vec int rows", "vec int scalar", "vec int monadic", "vec widen", "vec real to int", "vec find char", "vec find last char", "vec count char", "vec offer real", "vec offer int", "vec offer widen", "vec offer entier", "same routine", "callback settle", "revoking", "revoked", "setter at", "setter taken", "kept call", "kept done"), 109);
     hole_grp1 ("vec ready", 110);
     FOR i TO ni DO IF op OF instrs[i] = io_dpar THEN FOR k TO b OF instrs[i] DO INT sp = extra[a OF instrs[i] + k - 1]; IF sp >= 1 AND sp <= ni THEN spawn_index_n[sp] := k; spawn_group_n[sp] := i FI OD FI OD;
     { the type of every declaration slot comes from the loads and stores that use it, as in the C backend }
@@ -2634,7 +2634,7 @@ DEF
     PROC op_jump = (INT r, INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in; INT a = a OF in, b = b OF in, c = c OF in;
             { through the runtime: a jump out of a parallel constituent ends its siblings (R1) }
-              frame_into (r, a, "%rsi"); INT tr = up_routine (r, a); line (("        leaq ", w (jb_off[tr]), "(%rsi), %rdi")); line (("        movl $", w (b), ", %edx")); line (("        movq ", nd_of (i), ", %rcx")); line ("        call pa_x_jump_at")   { (X242) judged first }
+              frame_into (r, a, "%rsi"); INT tr = up_routine (r, a); line (("        leaq ", w (jb_off[tr]), "(%rsi), %rdi")); line (("        movl $", w (b), ", %edx")); line (("        movq ", nd_of (i), ", %rcx")); line (("        movq $", wk (node OF routines[r]), ", %r8")); line ("        call pa_x_jump_at")   { (X242) judged first; (D127) the routine's node }
       END;
     PROC op_check_yield_check_scope = (INT r, INT i) VOID:
       BEGIN Instr in = instrs[i]; INT op = op OF in; INT m = mode OF in; INT a = a OF in, b = b OF in, c = c OF in;
@@ -4741,7 +4741,7 @@ DEF
                 BOOL wide_result = kd (m) = mk_int AND size = 16;
                 { (X222, the review's F1) the vector kernels' helpers that take the checks are given the node too: the checks of the
                   code whose hole it is (a library module compiled for itself: its own, not the program's) }
-                BOOL kernel_checks = name = "vec sum real" OR name = "vec sum int" OR name = "vec real rows" OR name = "vec real scalar" OR name = "vec real monadic" OR name = "vec int rows" OR name = "vec int scalar" OR name = "vec int monadic" OR name = "vec offer real" OR name = "vec offer int" OR name = "vec offer widen" OR name = "vec offer entier";
+                BOOL kernel_checks = name = "setter at" OR name = "vec sum real" OR name = "vec sum int" OR name = "vec real rows" OR name = "vec real scalar" OR name = "vec real monadic" OR name = "vec int rows" OR name = "vec int scalar" OR name = "vec int monadic" OR name = "vec offer real" OR name = "vec offer int" OR name = "vec offer widen" OR name = "vec offer entier";
                 emit_call_at ("pa_x_h_" + underscored (name), FALSE, "", srcs_of (args), ms, (v <= 2 OR kernel_checks | node | -1), (wide_result | int_mode | m), (wide_result | "" | dst));
                 IF wide_result AND dst /= "" THEN line (("        movq %rax, 0", dst)); line ("        sarq $63, %rax"); line (("        movq %rax, 8", dst)) FI
               END,

@@ -231,7 +231,26 @@ owner's question). Routines of primal scope (the defaults, texts that need nothi
 the program or a module, or over a frozen environment are always called. Behind a jump to `fin`, or a stop that
 revokes, every environ of the particular program has ended (X242): while the postludes are elaborated, the witness
 of a routine over one says ended (the prelude's `pa68_fin` tells the engine, by the holes `revoked` and `revoking`,
-when the revocation begins and which frames the modules not yet revoked have; those, and environs made since, live). Event routines are
+when the revocation begins and which frames the modules not yet revoked have; those, and environs made since, live).
+A witness also keeps where its routine was set (X242, decision D127): the lowering writes the hole `setter at` before a
+call of a setter (the seven `on ...` routines; `putf`, `getf`, `printf`, `writef`, `readf` for the routines of the
+formats they associate), the setter takes the place into the witness (`setter taken`), and the prelude brackets every
+call of a kept routine (`kept call`, `kept done`); a jump that fails because its clause is no longer elaborated or is
+another constituent's names that place, or the routine text where the jump is made within no such call.
+The price is the witness's third word, paid where views pile up: every setter call gives the `FILE` a view of its own
+(X124) and no view is given back, so a loop of setters leaks a view a call, 626 bytes where it leaked 501 natively.  A
+loop of `on value error` calls, by rounds against the build before (plain, then with `--opt`): 11 and 8 % slower on the
+reference interpreter of the bootstrap stage, 31 and 13 % on the stage-1 one, 11 and 10 % natively, 17 and 11 % through
+C, 12 % on the compiled session.  Natively, two million calls over seven placements of the text: 11 to 13.5 %, of which
+the two holes about 0.5 % and the larger witness about 11 % (`PA68_GC=verbose`: 1003 MB allocated in all where 1253 now,
+a peak heap of 868 MB where 1127, collections 413 ms where 461, and the arenas crossed a doubling).  On the stage-1
+interpreter, 8000 calls, it is one collection more, at the end where the heap is largest: 8 collections in 49 ms where 7
+took 11 (1.21 million elements walked where 0.40), of the 54 ms the run takes more (311 MB allocated where 294): so its
+figure goes up and down with where the loop's end falls against the collections.  A program that sets its routines a
+few times pays nothing measurable.  The transput itself (printf, putf with a dynamic replicator, print) moves by less
+than 2 % on every engine but one row: putf with a dynamic replicator, natively with `--opt`, 2.3 % over seven placements
+of the text (0.8 to 8.3; print beside it 1.1), where `setter taken` and `kept done` are called through prelude routines
+of their own (a parameterless hole that is deprocedured is called through its routine), about forty instructions each. Event routines are
 called on the main thread only: transput inside a task is E-EFF-2. `tests/run/event_alive.a68` has
 the cases that live, `tests/run/fail_event_*.a68` those that have ended.
 

@@ -7,6 +7,17 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-22
 
+- **X242d**: the owner's D127 for the jumps of X242b and X242c that fail: the failure is raised before anything is left
+  (no clause of either constituent, no frame, bracket or watched frame given up first: it is the jumping constituent's,
+  on its path), and its message names where the routine the jump stands in was set: "the routine set at POS", the call
+  of the setter (`on value error` and the six others, or the `putf`, `getf`, `printf`, `writef`, `readf` that associated
+  the format) where the jump is made within a call of a routine a file keeps; "the routine at POS", the routine text,
+  elsewhere (a durable callback, a routine a module holds, a setter called through a routine variable).  The origin
+  position stays the jump's.  The lowering writes the hole `setter at` before such calls, the prelude keeps the place in
+  the routine's witness and brackets the calls of kept routines (`kept call`, `kept done`).  Tests
+  `tests/run/fail_jump_set_*.a68` (each setter), `tests/mod/fail_fin_par_hook.a68` (the order),
+  `tests/ffi/fail_par_jump_callback.a68`.
+
 - **X242c**: a jump from a constituent of a parallel clause to a label of a clause that another constituent elaborates
   (an event routine set in the one, which waits, and called by the other's transput) ended the program by SIGILL
   natively and through C, status -4 on the interactive engine, and `F-implementation` without a position on the

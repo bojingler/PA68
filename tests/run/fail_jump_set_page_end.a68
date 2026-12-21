@@ -1,0 +1,16 @@
+COMMENT fail_jump_set_page_end - (X242, D127) a routine set by on page end on a book of one page of two lines, called by the third newline: the jump of the routine, made in the second constituent, goes to a label
+  of the first constituent's clause, which waits: F-scope at the jump, on the second constituent's path, and the message
+  names where the routine was set COMMENT
+BEGIN
+  SEMA go = LEVEL 0, done = LEVEL 0;
+  FILE f; [1 : 1] [1 : 2] [1 : 3] CHAR rows; associate (f, rows);
+  PAR ((on_page_end (f, (REF FILE g) BOOL: (print (("in the routine", newline)); GOTO there));
+        UP go; DOWN done;
+        print (("first goes on", newline));
+        there: print (("at there", newline))),
+       (DOWN go;
+        put (f, (newline, newline, newline));
+        print (("second goes on", newline));
+        UP done));
+  print (("after", newline))
+END

@@ -373,6 +373,28 @@ DEF
     # (MC29) the prelude's routine that writes the books of files left open on the stand back channel, and whether
       the program can have such a file at all: only then is the routine called where the program ends #
     INT books_decl := 0; BOOL books_used := FALSE;
+    COMMENT (X242, D127) the routines of the standard prelude that set a routine a file keeps (the event routines' setters)
+      or associate a format (putf and its kin): a call of one is preceded by the hole `setter at`, whose instruction has
+      the call's node; the routine takes the place into the witness it makes.  A call through anything but the
+      routine's identifier gets no hole (the routine finds no place: a failing jump names the routine text then).
+      Everything of it in the lowering is this block and its two calls (`mark_setters` where the lowering begins,
+      `note_setter_call` before an `io_call`): X241c replaces it by the per-fiber transput origin its brackets of the
+      program's calls set, which the setters will store, and then a setter called through a routine variable is named
+      too (tests/run/fail_jump_set_variable.a68 names the routine text until then) COMMENT
+    [1 : ndecls + 1] BOOL setter_decl; FOR q TO ndecls + 1 DO setter_decl[q] := FALSE OD;
+    INT setter_at_sym := 0;
+    PROC mark_setters = VOID:
+      BEGIN setter_at_sym := hole_of_decl (prelude_decl ("pa68_setter_at"));
+            IF setter_at_sym /= 0 THEN
+              [] STRING setters = ("on_logical_file_end", "on_physical_file_end", "on_page_end", "on_line_end", "on_format_end",
+                                  "on_value_error", "on_char_error", "putf", "getf", "printf", "writef", "readf");
+              FOR q TO UPB setters DO INT d = prelude_decl (setters[q]); IF d > 0 AND d <= ndecls THEN setter_decl[d] := TRUE FI OD
+            FI
+      END;
+    PROC note_setter_call = (INT prim, INT n) VOID:
+      IF (setter_at_sym = 0 OR kind OF nodes[prim] /= nk_identifier | FALSE | (binding[prim] > 0 AND binding[prim] <= ndecls | setter_decl[binding[prim]] | FALSE)) THEN
+        VOID (emit (io_hole, void_mode, setter_at_sym, nx + 1, 0, n))
+      FI;
     INT stop_decl := 0, revoking_stop_decl := 0;   # (M3) pa68_stop, pa68_revoking_stop: a stop in a packet compiled for linking #
     INT nslots := 0;       # slots allocated so far #
     INT env_depth := 0;    # enter/leave nesting #
@@ -2068,6 +2090,7 @@ DEF
                 FOR q TO nv DO truths_behind (vals[q], n) OD
               ELSE INT rv = (first | early | unit (prim));
                    INT f = nx + 1; FOR q TO nv DO VOID (push_extra (vals[q])) OD;
+                   note_setter_call (prim, n);   # (X242, D127) #
                    v := emit (io_call, m, rv, f, nv, n)
               FI;
               IF own THEN leave_own (n, outer_env_slot, v) ELSE check_yield (n, v) FI;
@@ -2902,6 +2925,7 @@ DEF
     COMMENT (X188) behind an error of the front end nothing is lowered: what it left (a mode that is not well formed, a
       declarer of 2 ** 28 rows behind a mistake) took the lowering through gigabytes, and nothing of what the lowering
       makes there is used (the drivers end with the front end's diagnostics; the IR dump of a refused program is empty) COMMENT
+    mark_setters;   # (X242, D127) #
     IF NOT front_end_refused THEN
     FOR u TO UPB units DO
       INT root = root OF units[u];
