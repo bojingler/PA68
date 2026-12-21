@@ -1,0 +1,14 @@
+COMMENT fail_fin_range_event - (X242) a module of the program's block, an event routine over a block of the program, a jump
+  to fin from the access clause inside that block: the postlude writes a value too wide, and the file calls the routine
+  over the block the jump has left, F-scope at that call (D74) COMMENT
+BEGIN
+  INT k := 7;
+  MODULE Ranged = DEF SKIP
+                  POSTLUDE print (("postlude", newline)); printf (($ 2d l $, 12345)); print (("postlude goes on", newline)) FED;
+  BEGIN INT j := k;
+    on_value_error (stand_out, (REF FILE g) BOOL: (print (("in the routine ", whole (j, 0), newline)); GOTO back));
+    ACCESS Ranged (GOTO fin)
+  END;
+  print (("not reached", newline));
+  back: print (("at back", newline))
+END

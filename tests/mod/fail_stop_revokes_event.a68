@@ -1,0 +1,12 @@
+PR stop: revoke PR
+COMMENT fail_stop_revokes_event - (X242) a stop that revokes (the particular program says PR stop: revoke PR) from a clause
+  of labels whose label an event routine reaches: as a jump to fin, it terminates the whole particular program before
+  the postlude of FINVALUE is elaborated; the file's call of the routine is F-scope (D70, D74) COMMENT
+ACCESS FINVALUE
+BEGIN
+  (on_value_error (stand_out, (REF FILE g) BOOL: (print (("in the routine", newline)); GOTO back));
+   print (("set", newline));
+   GOTO stop;
+   back: print (("at back", newline)));
+  print (("not reached", newline))
+END

@@ -1,0 +1,18 @@
+COMMENT fail_fin_durable - (X242) a durable callback over a block of the program, called by C from a postlude behind a
+  jump to fin: every environ of the particular program has ended, F-scope at that call (as D74 has it for event
+  routines; X215c), on every engine COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE Handler = PROC (INT) INT;
+  PROC durable = (Handler h) FOREIGN: NEST PA68 "callback";
+  PROC (FOREIGN) VOID keep = NEST C "ffitest_keep";
+  PROC (INT) INT call_kept = NEST C "ffitest_call_kept";
+  MODULE Caller = DEF SKIP POSTLUDE print (("postlude", newline)); print ((whole (call_kept (2), 0), newline)); print (("not here", newline)) FED;
+  ACCESS Caller
+  BEGIN INT base := 10;
+    PROC add = (INT x) INT: x + base;
+    FOREIGN f = durable (add); keep (f);
+    print ((whole (call_kept (1), 0), newline));
+    GOTO fin
+  END
+END

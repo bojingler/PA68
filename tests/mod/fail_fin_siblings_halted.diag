@@ -1,0 +1,1 @@
+fail_fin_siblings_halted.a68:7:8: error F-deadlock: every constituent of the parallel clause is halted at DOWN (main/PAR@fail_fin_siblings_halted.a68:7:8[3] at tests/mod/finsema.a68:11:3) in task main

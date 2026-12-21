@@ -3555,11 +3555,22 @@ DEF
           OD;
           pa68_postludes_held := kept
     END;
+  COMMENT (X242) the revocation: a jump to fin has terminated the elaboration of the whole particular program, and the
+    postludes pending are elaborated here.  The engine is told which environs the modules not yet revoked have
+    (revoking: the frame each postlude is over, the kth pending as the kth; the first such call begins the revocation,
+    once a run) and, behind each postlude, that only the first k are kept (revoked).  While it runs every other environ
+    of the particular program has ended: a routine a file calls over one fails, a jump to a label of one fails, and of
+    the constituents of parallel clauses only the revoking one and those made since run.  A fin inside a postlude keeps
+    those pending anew: the postlude it leaves is kept no more.  With none pending nothing behind the jump could tell COMMENT
+  PROC pa68_revoking = (PROC VOID postlude, INT k) VOID: NEST PA68 "revoking",
+       pa68_revoked = (INT held) VOID: NEST PA68 "revoked";
   PROC pa68_fin = VOID:
-    BEGIN WHILE pa68_postludes_held > 0 DO
+    BEGIN FOR q TO pa68_postludes_held DO pa68_revoking (postlude OF pa68_postludes[q], q) OD;
+          WHILE pa68_postludes_held > 0 DO
             PROC VOID postlude = postlude OF pa68_postludes[pa68_postludes_held];
             pa68_postludes_held -:= 1;
-            postlude
+            postlude;
+            pa68_revoked (pa68_postludes_held)
           OD;
           pa68_books_left;   # (the books of files left open on the stand back channel, transput.a68) #
           GOTO stop

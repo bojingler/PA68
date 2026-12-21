@@ -95,8 +95,7 @@ what it still needs (the items are under their areas below):
   rules: the reviews are done (2026-12-11 and 2026-12-12; X204, X209 and X211 repaired their findings). What the
   promise still needs:
   - meanings that change when corrected: an event routine or a format's routine over a loop's control or a conformity
-    clause's specification that has ended (Transput, below: the owner's question); one called by a postlude behind a
-    jump to `fin` or a stop that revokes (Transput, below);
+    clause's specification that has ended (Transput, below: the owner's question);
   - engines that disagree: the engines that load C libraries and those that link them (Foreign interface, below); a
     jump from one constituent of a parallel clause into another's clause (Runtime, below);
 
@@ -179,10 +178,6 @@ construct costs in `doc/`.
   when the loop or the clause has ended, runs (X123 judges it by the bracket around, `event_alive` (b)); by D74's letter
   its environ has ended, and inside a clause of labels whose label a routine reaches it fails so since X237
   (`fail_labels_loop_control`).  The owner's question.
-- [Beta 1] A jump to `fin`, or a stop that revokes (`PR stop: revoke PR`), runs the postludes while the routines and
-  clauses it leaves still hold their frames and brackets: a postlude's transput calls an event routine over them, which
-  jumps back into the particular program (also over a block; X237's review, its `r03`, `r04`). Every environ of the
-  particular program has ended there; the release must reach every frame and bracket the jump leaves, on every engine.
 - [Beta 1] The failure `event not mended` has the origin position Foundation 3.8 gives it, the call of the transput or
   layout routine during which the event arose, and a message that names the event and the position in the file: every
   event of 3.8, on every engine (it is positioned in the prelude now, and names no position in the file); the goldens'

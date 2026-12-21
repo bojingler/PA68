@@ -2156,6 +2156,7 @@ typedef struct pa_fiber {
   int served;                            /* (X215d) a fiber that runs a callback a thread the runtime does not know asked for */
   int32_t cb_pend; cb_outcome cb_wait;   /* (X215d) its outcome that waits for a call's return (the fibers of the main thread take turns) */
   int cut;                               /* (X215d) a sibling's jump ends it while it is inside a callback: it ends where its calls have returned */
+  int64_t born;                          /* (X242) its place in the order of creation (the root 0): a revocation lets only those made after it run */
 } pa_fiber;
 struct pa_par { int64_t n, done, node; pa_fiber *parent; pa_fiber **children; };
 
@@ -2163,6 +2164,38 @@ struct pa_par { int64_t n, done, node; pa_fiber *parent; pa_fiber **children; };
 #define FIBER_DS ((size_t)256 << 20)
 static pa_fiber root_fiber = { .state = FB_RUNNABLE, .path = "main" };
 static pa_fiber *cur_fiber = &root_fiber, *all_fibers = &root_fiber;
+/* (X242) the revocation by a jump to fin or a stop that revokes (pa68_fin of rt/prelude/modules.a68 tells it by the holes
+   revoked and revoking).  The jump has terminated the elaboration of the whole particular program (fin is a label of the
+   standard environment, D70; RR 5.4.4.2, 2.1.4.3.e), and the postludes pending are elaborated where it stood, by the task
+   that jumped.  While they run every environ of the particular program has ended but those of the modules not yet revoked
+   (the frames their postludes are over: kept) and those made since (newer than revoke_age): so the witness of a kept
+   routine (pa_x_event_lives) and a jump of the user task (pa_x_jump_at) judge, and of the constituents of parallel
+   clauses only the revoking one and those made since run (pick, deadlock).  Nothing is given back: a module on the stack
+   has its frame among the program's (in another constituent's fiber, perhaps), and a name it holds is still read.
+   Nothing resets it: a program revokes once, at its end, and in a session no access clause invokes (E-MOD-15), so a
+   revocation comes only behind the end of the standard input, behind which nothing of the session runs */
+static int revoking = 0; static int64_t revoke_age = 0, revoke_born = 0, fibers_born = 0; static pa_fiber *revoker = NULL;
+static void **revoke_kept = NULL; static int64_t revoke_count = 0, revoke_cap = 0;
+static int revoke_spares(const void *frame, int64_t age) {   /* an environ of that frame and age lives on through a revocation */
+  if (!revoking || age > revoke_age) return 1;
+  for (int64_t k = 0; k < revoke_count; k++) if (revoke_kept[k] == frame) return 1;
+  return 0;
+}
+static int runs_now(const pa_fiber *f) { return !revoking || f == revoker || f->born > revoke_born; }   /* a fiber a revocation lets run */
+void pa_x_revoked(pa_int k) {   /* the hole revoked: only the first k modules not yet revoked stay kept (the revocation begins, once a run, where it has not) */
+  if (!revoking) { revoking = 1; revoke_age = pa_env_counter; revoker = cur_fiber; revoke_born = fibers_born; }
+  if (k >= 0 && k < revoke_count) revoke_count = k;
+}
+void pa_x_revoking(pa_proc p, pa_int k) {   /* the hole revoking: the frame the postlude p is over is kept as the kth */
+  if (!revoking) pa_x_revoked(0);
+  if (k < 1) return;
+  if (k > revoke_cap) {
+    int64_t cap = 2 * k + 4; void **m = (void **)realloc(revoke_kept, (size_t)cap * sizeof *m);
+    if (!m) { pa_write_cstr(2, "pa68: error F-resource-exhaustion: out of memory\n"); pa68_sys_exit(71); }
+    revoke_kept = m; revoke_cap = cap;
+  }
+  revoke_kept[k - 1] = (void *)p.env; revoke_count = k;
+}
 static uintptr_t fiber_top_of(uintptr_t sp, uintptr_t *low) {   /* (X203b) the top of the fiber's stack sp lies in (and its low end), 0 none */
   for (const pa_fiber *f = all_fibers; f; f = f->next)
     if (f->stack != NULL && sp >= (uintptr_t)f->stack && sp < (uintptr_t)f->stack + f->stack_size) { if (low) *low = (uintptr_t)f->stack; return (uintptr_t)f->stack + f->stack_size; }
@@ -2288,6 +2321,7 @@ __attribute__((noinline)) pa_bool pa_x_event_lives(pa_proc p, pa_int base, pa_in
   if (base == 0 && storage == 0) return 1;
   uintptr_t at = (uintptr_t)p.env;
   if (at == 0) return 0;
+  if (!revoke_spares((const void *)at, storage)) return 0;   /* (X242) the particular program is revoked: its environs have ended */
   int64_t age = base < 0 ? -base : base;
   if (base < 0 && (!frame_lives_at(at, (uintptr_t)__builtin_frame_address(0)) || !frame_watched(at, age))) return 0;   /* (the registry has the age:
      a frame on a stack that is watched is the activation that was; a static frame keeps its age) */
@@ -2392,17 +2426,17 @@ static void switch_to(pa_fiber *f) {   /* the running fiber suspends, f resumes 
 /* the next runnable fiber from start on, in creation order and cyclically; NULL when every fiber is halted or waiting */
 static pa_fiber *pick(pa_fiber *start) {
   pa_fiber *f = start ? start : all_fibers;
-  for (int i = 0; i < nfibers && f; i++) { if (f->state == FB_RUNNABLE) return f; f = f->next ? f->next : all_fibers; }
+  for (int i = 0; i < nfibers && f; i++) { if (f->state == FB_RUNNABLE && runs_now(f)) return f; f = f->next ? f->next : all_fibers; }
   return NULL;
 }
 static void deadlock(void) {   /* no fiber can run: the halted DOWNs, in creation order (4.3) */
   /* (X242, D1 of X238) the user task itself halted at a DOWN outside every clause (a callback that ran meanwhile released the
      last durable callback): its DOWN in task main, as the reference engines report it and as pa_x_sema_wait does where no
      callback can come.  The root halts only outside every clause: inside one it waits for the clause */
-  if (root_fiber.state == FB_BLOCKED) { set_path(root_fiber.path); pa_fail("deadlock", root_fiber.sema_node, "the user task is halted at DOWN"); }
+  if (root_fiber.state == FB_BLOCKED && runs_now(&root_fiber)) { set_path(root_fiber.path); pa_fail("deadlock", root_fiber.sema_node, "the user task is halted at DOWN"); }
   char msg[4096]; msg[0] = 0; pa_append_cstr(msg, sizeof msg, "every constituent of the parallel clause is halted at DOWN (");
   int first = 1; int64_t node = 0;
-  for (pa_fiber *f = all_fibers; f; f = f->next) if (f->state == FB_BLOCKED) {
+  for (pa_fiber *f = all_fibers; f; f = f->next) if (f->state == FB_BLOCKED && runs_now(f)) {   /* (X242: those a revocation lets run) */
     if (!first) pa_append_cstr(msg, sizeof msg, ", "); first = 0;
     pa_append_path(msg, sizeof msg, f->path); pa_append_cstr(msg, sizeof msg, " at "); pa_append_cstr(msg, sizeof msg, pa_pos(f->sema_node));
     if (f->clause && node == 0) { node = f->clause->node; set_path(f->clause->parent->path); }
@@ -2599,7 +2633,7 @@ void pa_fiber_main(pa_fiber *f) {   /* a constituent's life: the routine, then t
 }
 static pa_fiber *new_fiber(pa_par *c, int index, void (*routine)(pa_frame *), pa_frame *link) {
   pa_fiber *f = (pa_fiber *)calloc(1, sizeof *f);
-  f->clause = c; f->index = index; f->routine = routine; f->link = link; f->state = FB_RUNNABLE;
+  f->clause = c; f->index = index; f->routine = routine; f->link = link; f->state = FB_RUNNABLE; f->born = ++fibers_born;
   f->stack_size = fiber_mapping; f->stack = (char *)map_region(fiber_mapping); mprotect(f->stack, STACK_GUARD, PROT_NONE);   /* (a guard below it: the end of the stack is a fault, not the memory mapped next) */
   f->ds_base = (char *)map_region(FIBER_DS); f->ds_top = f->ds_base; f->ds_limit = f->ds_base + FIBER_DS;
   char seg[64]; seg[0] = 0; char head[600]; head[0] = 0;
@@ -2689,6 +2723,14 @@ void pa_x_jump(void *jb, void *frame, int label) {
       cb_hold(cb_bound, CB_JUMP, jb, frame, label, NULL);
   }
   pa_longjmp(*(jmp_buf *)jb, label);
+}
+/* (X242) a jump of the program's text, with its node: while the particular program is revoked, a jump of the user task to a
+   label of a frame older than the revocation (not a kept module's) goes into a clause the jump to fin has left, which is
+   no longer being elaborated (RR 5.4.4.2 presupposes it; X138 has the same for a module's prelude that is done) */
+void pa_x_jump_at(void *jb, void *frame, int label, int64_t node) {
+  if (revoking && pa_cur_task == NULL && !revoke_spares(frame, FRAME_AGE((uintptr_t)frame)))
+    pa_fail("scope", node, "a jump to a label of a clause that a jump to fin, or a stop that revokes, has left");
+  pa_x_jump(jb, frame, label);
 }
 /* (the first review's F8) an input of a session that fails or stops while constituents are inside callbacks: no C function is
    left in the middle (D120).  Each such constituent runs again with its end pending (cut_from, as a jump that leaves it has

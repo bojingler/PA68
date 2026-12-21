@@ -1,0 +1,11 @@
+COMMENT fail_fin_from_event - (X242) a jump to fin from an event routine over a block of the program, which the program's
+  own transput calls: the postlude of FINVALUE writes a value too wide, and the file calls the same routine again, whose
+  environ has ended now: F-scope at that call (D74) COMMENT
+ACCESS FINVALUE
+BEGIN
+  BEGIN INT calls := 0;
+    on_value_error (stand_out, (REF FILE g) BOOL: (calls +:= 1; print (("in the routine ", whole (calls, 0), newline)); GOTO fin));
+    printf (($ 1d l $, 12));
+    print (("not reached", newline))
+  END
+END

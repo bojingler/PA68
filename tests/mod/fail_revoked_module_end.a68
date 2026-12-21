@@ -1,0 +1,15 @@
+COMMENT fail_revoked_module_end - (X242) fail_fin_revoked_module without the jump to fin: the two access clauses end
+  normally, the inner module is revoked first, and the outer module's postlude finds its routine ended: F-scope at that
+  call (D74), the outcome behind fin is the same COMMENT
+BEGIN
+  MODULE Outer = DEF SKIP
+                 POSTLUDE print (("outer postlude", newline)); printf (($ 2d l $, 12345)); print (("outer goes on", newline)) FED;
+  ACCESS Outer
+  BEGIN
+    MODULE Inner = DEF PUB INT k := 5;
+                       on_value_error (stand_out, (REF FILE g) BOOL: (print (("in the routine of inner ", whole (k, 0), newline)); FALSE))
+                   POSTLUDE print (("inner postlude ", whole (k, 0), newline)) FED;
+    ACCESS Inner (k := 6);
+    print (("between", newline))
+  END
+END

@@ -1,0 +1,14 @@
+COMMENT fail_fin_in_callback - (X242) a jump to fin inside a routine a C function calls: it waits for the call's return
+  (D120), then the postlude runs, and an event routine over the program's block that its transput calls has ended:
+  F-scope at that call COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC (PROC (INT) INT, INT) INT apply = NEST C "ffitest_apply";
+  MODULE Writer = DEF SKIP POSTLUDE print (("postlude", newline)); printf (($ 1d l $, 12)); print (("not here", newline)) FED;
+  ACCESS Writer
+  BEGIN INT turns := 0;
+    on_value_error (stand_out, (REF FILE g) BOOL: (turns +:= 1; print (("in the routine ", whole (turns, 0), newline)); GOTO back));
+    print ((whole (apply ((INT x) INT: (print (("in the callback", newline)); GOTO fin; x), 1), 0), newline));
+    back: print (("at back", newline))
+  END
+END

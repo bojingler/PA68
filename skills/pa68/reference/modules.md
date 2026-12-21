@@ -160,7 +160,9 @@ END
 
 A jump out of an access clause, a jump to `stop` and a failure elaborate no postlude. A jump to the label `fin`
 (anywhere) elaborates the postludes of the modules invoked and stops the program (an extension of PA/68); the
-pragmat `PR stop: revoke PR` in the program makes `stop` do the same.
+pragmat `PR stop: revoke PR` in the program makes `stop` do the same. The program has ended when the postludes run:
+an event routine of the program that a postlude's transput would call fails with `F-scope`, so does a jump back into
+the program, and the other constituents of a parallel clause do not run again.
 
 ```algol68 program
 BEGIN

@@ -1,0 +1,19 @@
+COMMENT fin_kept - (X242) what lives on through the revocation by a jump to fin: the environs of the modules not yet revoked
+  (two modules of ranges, on the stack: the inner one's postlude uses a format over its own variable and one over the
+  outer one's; the outer one's postlude its own), that of a module invoked once, and the environs the revocation makes (a
+  routine of a postlude, an event routine over its clause, the jump to its label) COMMENT
+ACCESS FINKEPT
+BEGIN
+  MODULE Outer = DEF PUB INT width := 2; PUB FORMAT wide = $ n (width) d l $
+                 POSTLUDE print (("outer postlude", newline)); printf ((wide, 42)) FED;
+  ACCESS Outer
+  BEGIN
+    MODULE Inner = DEF INT w := 3; FORMAT own = $ n (w) d l $;
+                       PROC p = VOID: (on_value_error (stand_out, (REF FILE g) BOOL: (print (("in the routine of the postlude", newline)); GOTO out));
+                                       printf (($ 1d l $, 99)); print (("not here", newline));
+                                       out: print (("out", newline)))
+                   POSTLUDE print (("inner postlude", newline)); printf ((own, 123)); printf ((wide, 7)); p FED;
+    ACCESS Inner (width := 4; GOTO fin);
+    print (("not reached", newline))
+  END
+END

@@ -1,0 +1,10 @@
+COMMENT finkept - a module invoked once whose postlude uses a format over its own variable (tests/mod/fin_kept.a68, X242) COMMENT
+MODULE FINKEPT =
+DEF
+  INT n := 2;
+  FORMAT twice = $ n (n) d l $;
+  print (("finkept begins", newline))
+POSTLUDE
+  print (("finkept postlude", newline));
+  printf ((twice, 11))
+FED

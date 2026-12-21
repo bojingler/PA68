@@ -400,7 +400,9 @@ DEF
                             # (the review of X213) whether two routines are the same: the same text over the same frame #
                             "same routine",
                             # (X215, the first review's F9) fin, a stop that revokes, the books: behind the C call's return #
-                            "callback settle");
+                            "callback settle",
+                            # (X242) the revocation by fin: it begins, the environs of the modules not yet revoked #
+                            "revoking", "revoked");
   PUB PURE PROC hole_index = (STRING base) INT:
     BEGIN INT found := 0; FOR i TO UPB hole_names WHILE found = 0 DO IF hole_names[i] = base THEN found := i FI OD; found END;
   PUB PURE PROC strip_sizes = (STRING s) STRING:

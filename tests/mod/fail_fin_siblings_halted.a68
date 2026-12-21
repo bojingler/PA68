@@ -1,0 +1,11 @@
+COMMENT fail_fin_siblings_halted - (X242) as fail_fin_siblings, with one more constituent, halted at a DOWN that nothing
+  raises: the deadlock that the halting postlude of FINSEMA brings about names the revoking constituent alone, neither
+  the constituent the jump left halted nor the one the postlude's UP makes runnable COMMENT
+ACCESS FINSEMA
+BEGIN
+  SEMA stuck = LEVEL 0;
+  PAR ((DOWN stuck; print (("first goes on", newline))),
+       (DOWN go; print (("second goes on", newline))),
+       (print (("third jumps", newline)); GOTO fin));
+  print (("not reached", newline))
+END

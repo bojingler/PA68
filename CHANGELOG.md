@@ -7,6 +7,20 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-22
 
+- **X242b**: a jump to `fin`, or a stop that revokes, terminates the elaboration of the whole particular program (`fin`
+  is a label of the standard environment, D70; RR 5.4.4.2), and the postludes pending are elaborated behind it.  They
+  ran as if the program still lived: a postlude's transput called an event routine over a clause the jump had left,
+  which jumped back into the program and ran it on (X237's review, r03, r03b, r04), and a constituent the jump had
+  terminated ran again where a postlude halted.  Now the prelude's `pa68_fin` tells the engine that the revocation
+  begins and which environs the modules not yet revoked have; while it runs, every other environ of the particular
+  program has ended: a routine a file calls over one fails with F-scope at the call (D74, D76; durable callbacks too),
+  a jump into one fails with F-scope at the jump (its clause is no longer being elaborated), and only the revoking
+  constituent and those made since run (a deadlock names those).  Storage is not given back: a module on the stack
+  needs its frame and the frames around it, and a name a module holds is still read.  The normal end and a stop that
+  does not revoke are unchanged.  Tests `tests/mod/fail_fin_*.a68`, `fail_stop_revokes_event.a68`,
+  `fail_revoked_module_end.a68`, `fin_kept.a68`, `fin_par_postlude.a68`, `tests/ffi/fail_fin_durable.a68`,
+  `fail_fin_in_callback.a68`, `tests/repl/fin_session_*.in`.
+
 - **X242a**: a deadlock that a callback brings about while the user task waits at a `DOWN` outside every parallel clause
   (the callback, called by a thread of the C library, releases the last durable callback) was reported by the compiled
   engines as a parallel clause's, with no origin position and on the callback's task path, where the reference engines

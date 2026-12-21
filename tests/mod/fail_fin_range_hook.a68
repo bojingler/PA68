@@ -1,0 +1,12 @@
+COMMENT fail_fin_range_hook - (X242) a module of the program's block (on the stack) holds in a variable of its own a routine
+  over that block, which jumps to a label of it; a jump to fin from the access clause: the postlude calls the routine,
+  which reads the block's variable (its storage stays: a plain call is allowed) and jumps to a label of the block, whose
+  clause the jump to fin has left and which is no longer being elaborated (RR 5.4.4.2): F-scope at that jump COMMENT
+BEGIN
+  INT k := 7;
+  MODULE Hooked = DEF PUB PROC VOID hook := VOID: SKIP; PUB REF INT seen = LOC INT := 0
+                  POSTLUDE print (("postlude ", whole (seen, 0), newline)); hook; print (("postlude goes on", newline)) FED;
+  ACCESS Hooked (seen := k; hook := VOID: (print (("in the hook ", whole (k, 0), newline)); GOTO back); k := 8; GOTO fin);
+  print (("not reached", newline));
+  back: print (("at back", newline))
+END

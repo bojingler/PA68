@@ -1,0 +1,9 @@
+COMMENT fin_par_postlude - (X242) a jump to fin in a constituent of a parallel clause whose sibling waits: the sibling does
+  not run again, and the constituents of a parallel clause the postlude elaborates do COMMENT
+ACCESS FINPAR
+BEGIN
+  SEMA s = LEVEL 0;
+  PAR ((DOWN s; print (("first goes on", newline))),
+       (print (("second jumps", newline)); GOTO fin));
+  print (("not reached", newline))
+END

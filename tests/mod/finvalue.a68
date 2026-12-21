@@ -1,0 +1,10 @@
+COMMENT finvalue - a module whose postlude writes a value too wide for its picture on the standard output, so that the file
+  calls its routine for value errors (tests/mod/fail_fin_*.a68, X242) COMMENT
+MODULE FINVALUE =
+DEF
+  print (("finvalue begins", newline))
+POSTLUDE
+  print (("finvalue postlude", newline));
+  printf (($ 2d l $, 12345));
+  print (("finvalue postlude goes on", newline))
+FED

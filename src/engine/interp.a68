@@ -238,6 +238,20 @@ DEF
     # ---- environs, output position, the clock of scheduling ---- #
     INT next_env := 0;
     PROC new_env = INT: (next_env +:= 1);
+    COMMENT (X242) the revocation by a jump to fin or a stop that revokes (pa68_fin of the prelude tells it by the holes revoked
+      and revoking): the jump has terminated the elaboration of the whole particular program, and the postludes pending are
+      elaborated where it stood, by the task that jumped.  While they run every environ of the particular program has ended
+      but those of the modules not yet revoked (the frames their postludes are over: kept) and those made since (newer than
+      revoke_age): so the witness of a kept routine (event alive) and a jump of the user task (op_jump) judge, and of the
+      constituents of parallel clauses only the revoking one and those made since run (can_run, deadlock) COMMENT
+    BOOL revoking := FALSE; INT revoke_age := 0, revoke_count := 0; REF Task revoker := NIL;
+    REF [] REF Frame revoke_kept := HEAP [1 : 4] REF Frame;
+    PROC revoke_spares = (REF Frame f, INT age) BOOL:   # an environ of that frame and age lives on through a revocation #
+      IF NOT revoking OR age > revoke_age THEN TRUE
+      ELSE BOOL kept := FALSE; FOR k TO revoke_count WHILE NOT kept DO kept := revoke_kept[k] IS f OD; kept
+      FI;
+    PROC runs_now = (REF Task t) BOOL: (revoking | (t IS revoker) OR scope OF t > revoke_age | TRUE);   # a task a revocation lets run #
+    PROC user_side = (REF Task t) BOOL: constituent OF t OR (parent OF t IS REF Task (NIL));   # the user task, a constituent, a callback served: no task of a deterministic body #
     INT column := 0;   # of the standard output #
     # the current line of the standard output: held until a newline or a form feed ends it, so that the position can
       be stepped back in it (RR 10.3.1.6 backspace); written out unfinished before the standard input is read,
@@ -747,7 +761,7 @@ DEF
       END;
     PROC can_run = (REF Task f) BOOL:
       BEGIN INT s = state OF f;
-            (s = ts_new OR s = ts_running | TRUE |: s = ts_blocked | int_of (v OF blocked_on OF f) > LENG 0 |: s = ts_waiting | clause_ended (f)
+            (NOT runs_now (f) | FALSE |: s = ts_new OR s = ts_running | TRUE |: s = ts_blocked | int_of (v OF blocked_on OF f) > LENG 0 |: s = ts_waiting | clause_ended (f)
              |: s = ts_calling | call_returned (f) | FALSE)
       END;
     PROC below = (REF Task f, REF Task owner) BOOL:   # whether f is a constituent of a clause of owner, at whatever depth #
@@ -763,7 +777,7 @@ DEF
       BEGIN STRING where := ""; REF Task first := NIL;
             FOR k FROM base + 1 TO nfibers DO
               REF Task f = fibers[k];
-              IF state OF f = ts_blocked THEN
+              IF (state OF f = ts_blocked | runs_now (f) | FALSE) THEN   # (X242: those a revocation lets run) #
                 where +:= ((first IS REF Task (NIL)) | "" | ", ") + task_path (f) + " at " + position (node OF instrs[pc OF (stack OF f)[depth OF f]]);
                 IF first IS REF Task (NIL) THEN first := f FI
               FI
@@ -1870,7 +1884,12 @@ DEF
               # the target activation is the one whose frame is a static links up: routines of other
                 texts (the prelude's transput calling an event routine) may lie between on the stack #
               REF Frame target = frame_up (act, a);
-              jump_task (task, target, b, a - depth OF task + 1)   # (X215: through a callback's C frames it waits for the call's return) #
+              # (X242) while the particular program is revoked, a jump of the user task to a label of a frame older than the
+                revocation goes into a clause the jump to fin has left, which is no longer being elaborated (RR 5.4.4.2) #
+              IF (revoking | user_side (task) AND NOT revoke_spares (target, env OF target) | FALSE) THEN
+                fail (task, "scope", node OF in, "a jump to a label of a clause that a jump to fin, or a stop that revokes, has left")
+              ELSE jump_task (task, target, b, a - depth OF task + 1)   # (X215: through a callback's C frames it waits for the call's return) #
+              FI
       END;
     PROC op_stop = (REF Task task, REF Act act, INT pc) VOID:
       BEGIN Instr in = instrs[pc]; INT op = op OF in; INT a = a OF in, b = b OF in, c = c OF in; INT m = mode OF in;
@@ -2701,6 +2720,7 @@ DEF
     hole_grp (("vec sum real", "vec sum int", "vec real rows", "vec real scalar", "vec real monadic", "vec int rows", "vec int scalar", "vec int monadic", "vec widen", "vec real to int", "vec find char", "vec find last char", "vec count char", "vec offer real", "vec offer int", "vec offer widen", "vec offer entier"), 183);
     hole_grp1 ("vec ready", 184);
     hole_grp1 ("callback settle", 185);
+    hole_grp (("revoking", "revoked"), 186);
     PROC mk_string = (REF Act act, STRING s) Value: string_value (s, char_mode, current_env (act));
     PROC compl_parts = (Value v, REF LONG REAL re, REF LONG REAL im) VOID:
       BEGIN REF StructVal s = struct_of (v); IF s ISNT REF StructVal (NIL) THEN re := real_of (v OF (fields OF s)[1]); im := real_of (v OF (fields OF s)[2]) ELSE re := real_of (v); im := LONG 0.0 FI END;
@@ -3629,6 +3649,7 @@ DEF
             IF base = LENG 0 AND storage = LENG 0 THEN r := TRUE
             ELIF env OF cl IS REF Frame (NIL) THEN r := FALSE
             ELIF REF Act a = event_act (task, env OF cl); a IS REF Act (NIL) THEN r := FALSE   # no activation has the frame: ended #
+            ELIF NOT revoke_spares (env OF cl, SHORTEN storage) THEN r := FALSE   # (X242) the particular program is revoked: its environs have ended #
             ELSE BOOL alive := storage = base;   # (an activation found by its frame has the frame's age: a frame is never another's) #
                  FOR k TO nenvs OF a WHILE NOT alive DO alive := LENG (envs OF a)[k] = storage OD;
                  r := alive
@@ -3659,6 +3680,22 @@ DEF
               fail (task, "implementation", node, "the reference engine cannot hold a jump to fin or a stop that revokes in a constituent of a clause inside a callback until the C call returns")
             FI
       END;
+    # (X242) the revocation: revoking (p, k) keeps the frame the postlude p is over as the kth (the first call begins the
+      revocation, once a run); revoked (k) keeps the first k only #
+    PROC hole_revoking = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN r := EMPTY;
+            IF NOT revoking THEN revoking := TRUE; revoke_age := next_env; revoker := task FI;
+            IF variant = 2 THEN
+              INT k = SHORTEN int_of (a1); IF k >= 0 AND k < revoke_count THEN revoke_count := k FI
+            ELIF INT k = SHORTEN int_of (a2); k >= 1 THEN
+              IF k > UPB revoke_kept THEN
+                REF [] REF Frame more = HEAP [1 : 2 * k + 4] REF Frame;
+                FOR q TO UPB revoke_kept DO more[q] := revoke_kept[q] OD;
+                revoke_kept := more
+              FI;
+              revoke_kept[k] := CASE a1 IN (REF Closure cl): env OF cl OUT NIL ESAC; revoke_count := k
+            FI
+      END;
     PROC inside_by_clause = (REF Task task) BOOL:   # a task around this constituent is inside a callback #
       BEGIN BOOL found := FALSE; REF Task u := task;
             WHILE NOT found AND (constituent OF u | parent OF u ISNT REF Task (NIL) | FALSE) DO u := parent OF u; found := cb_floor (u) > 0 OD;
@@ -3669,7 +3706,7 @@ DEF
     # an item of the platform record: the routine of the runtime that the compiled engines ask too (rt/c/pa68platform.c, X96) #
     PROC hole_platform_item = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       r := long_of_tint (foreign_platform_item (tint_of (int_of (a1))));
-    [1 : 185] PROC (REF Task, REF Act, INT, REF [] Value, INT, INT, INT, INT, INT, BOOL, Value, Value, REF Value, REF BOOL) VOID hole_op;
+    [1 : 186] PROC (REF Task, REF Act, INT, REF [] Value, INT, INT, INT, INT, INT, BOOL, Value, Value, REF Value, REF BOOL) VOID hole_op;
     # (X106) the failures of hole, by a number: their messages were places in the frame of hole #
     PROC hole_failed = (REF Task task, INT node, INT why, STRING name) VOID:
       CASE why IN
@@ -4065,6 +4102,7 @@ DEF
     hole_op[183] := hole_vec_sum_real;
     hole_op[184] := hole_vec_ready;
     hole_op[185] := hole_callback_settle;
+    hole_op[186] := hole_revoking;
     # ---- the program: prelude modules first, their frames stay as the globals ---- #
     WHILE ncalls_away > 0 DO call_home (calls_away[1]) OD;   # (F6b-2) what a run before this one left out, a failed input of a session: its functions have returned before this run begins #
     REF Frame outer := NIL; REF Task main_task := NIL;

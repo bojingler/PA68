@@ -1,0 +1,10 @@
+COMMENT fail_fin_siblings - (X242) a jump to fin in the second constituent of a parallel clause while the first waits at a
+  DOWN: the jump terminates the whole particular program, the first constituent with it (RR 5.4.4.2, 2.1.4.3.e).  The
+  postlude of FINSEMA raises the semaphore the first waits on and halts: the first does not run again, and the program
+  fails with deadlock, naming the revoking constituent alone COMMENT
+ACCESS FINSEMA
+BEGIN
+  PAR ((DOWN go; print (("first goes on", newline))),
+       (print (("second jumps", newline)); GOTO fin));
+  print (("not reached", newline))
+END

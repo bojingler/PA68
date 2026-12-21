@@ -1,33 +1,33 @@
-routine 1966 program at 5:1: 0 parameters, 1 slots, parent 1
-  37560: enter
-  37561: closure PROC (INT) VOID routine 1967 scope primal
-  37562: st [0:1] %37561
-  37563: const INT 10
-  37564: ld PROC (INT) VOID [0:1]
-  37565: call VOID %37564 (%37563)
-  37566: leave
-  37567: ret
-routine 1967 routine use at 6:14: 1 parameters, 1 slots, parent 1966, PROC (INT) VOID
-  37568: closure PROC (REF INT, PROC (INT) VOID) VOID routine 1968
-  37569: closure PROC (PROC (REF INT, PROC (INT) VOID) VOID) VOID routine 1962 link 2 scope primal
-  37570: call VOID %37569 (%37568)
-  37571: ret
-routine 1968 routine at 6:42: 2 parameters, 3 slots, parent 1967, PROC (REF INT, PROC (INT) VOID) VOID
-  37572: enter
-  37573: closure PROC (INT) INT routine 1969
-  37574: st [0:3] %37573
-  37575: const INT 1
-  37576: ld PROC (INT) INT [0:3]
-  37577: call INT %37576 (%37575)
-  37578: ld PROC (INT) VOID [0:2]
-  37579: call VOID %37578 (%37577)
-  37580: leave
-  37581: ret
-routine 1969 routine plus at 6:55: 1 parameters, 1 slots, parent 1968, PROC (INT) INT
-  37582: ld REF INT [1:1]
-  37583: deref INT %37582
-  37584: ld INT [0:1]
-  37585: hole INT int plus (%37583 %37584)
-  37586: ld INT [2:1]
-  37587: hole INT int plus (%37585 %37586)
-  37588: ret %37587
+routine 1968 program at 5:1: 0 parameters, 1 slots, parent 1
+  37604: enter
+  37605: closure PROC (INT) VOID routine 1969 scope primal
+  37606: st [0:1] %37605
+  37607: const INT 10
+  37608: ld PROC (INT) VOID [0:1]
+  37609: call VOID %37608 (%37607)
+  37610: leave
+  37611: ret
+routine 1969 routine use at 6:14: 1 parameters, 1 slots, parent 1968, PROC (INT) VOID
+  37612: closure PROC (REF INT, PROC (INT) VOID) VOID routine 1970
+  37613: closure PROC (PROC (REF INT, PROC (INT) VOID) VOID) VOID routine 1964 link 2 scope primal
+  37614: call VOID %37613 (%37612)
+  37615: ret
+routine 1970 routine at 6:42: 2 parameters, 3 slots, parent 1969, PROC (REF INT, PROC (INT) VOID) VOID
+  37616: enter
+  37617: closure PROC (INT) INT routine 1971
+  37618: st [0:3] %37617
+  37619: const INT 1
+  37620: ld PROC (INT) INT [0:3]
+  37621: call INT %37620 (%37619)
+  37622: ld PROC (INT) VOID [0:2]
+  37623: call VOID %37622 (%37621)
+  37624: leave
+  37625: ret
+routine 1971 routine plus at 6:55: 1 parameters, 1 slots, parent 1970, PROC (INT) INT
+  37626: ld REF INT [1:1]
+  37627: deref INT %37626
+  37628: ld INT [0:1]
+  37629: hole INT int plus (%37627 %37628)
+  37630: ld INT [2:1]
+  37631: hole INT int plus (%37629 %37630)
+  37632: ret %37631

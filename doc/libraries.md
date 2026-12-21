@@ -77,7 +77,10 @@ MODULE LOG = DEF print (("log opened", newline)); PUB INT lines := 0
 
 A jump out of an access clause, a jump to `stop` and a failure leave the modules without their postludes. PA/68
 adds two ends that do elaborate them: a jump to the label `fin`, anywhere, and `stop` itself in a program whose
-text holds the pragmat `PR stop: revoke PR`.
+text holds the pragmat `PR stop: revoke PR`. Such a jump ends the whole program before the postludes are elaborated
+(X242): a routine of the program that a postlude's transput would call fails with `F-scope`, so does a jump from a
+postlude back into the program, and the other constituents of a parallel clause do not run again. What the
+modules not yet revoked declare lives on until their postludes are done.
 
 An access clause invokes its modules wherever it stands: in a routine at every call, in a loop at every turn,
 and every invocation has storage of its own. `PROC twice = INT: ACCESS COUNTER (bump; bump)` yields 2 at every

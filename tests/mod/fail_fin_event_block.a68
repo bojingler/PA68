@@ -1,0 +1,15 @@
+COMMENT fail_fin_event_block - (X242) as fail_fin_event, the routine over a block (a bracket of its own) and jumping to a
+  label of the block around it, from a routine the program calls: every environ of the particular program has ended
+  when the postlude's transput calls it, F-scope at that call (D74) COMMENT
+ACCESS FINVALUE
+BEGIN
+  INT turns := 0;
+  PROC finish = VOID: GOTO fin;
+  BEGIN INT k := 1;
+    on_value_error (stand_out, (REF FILE g) BOOL: (print (("in the routine ", whole (k, 0), newline)); GOTO back));
+    print (("set", newline));
+    finish
+  END;
+  back: turns +:= 1; print (("at back ", whole (turns, 0), newline));
+  print (("not reached", newline))
+END

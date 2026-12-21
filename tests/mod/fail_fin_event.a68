@@ -1,0 +1,13 @@
+COMMENT fail_fin_event - (X242) a jump to fin from a clause of labels whose label an event routine reaches.  The jump
+  terminates the elaboration of the whole particular program (fin is a label of the standard environment, D70; RR
+  5.4.4.2), and the postlude of FINVALUE is elaborated behind it: when it writes a value too wide and the file calls the
+  routine, the routine's environ has ended, F-scope at that call (D74), on every engine; the program does not go on
+  behind the jump COMMENT
+ACCESS FINVALUE
+BEGIN
+  (on_value_error (stand_out, (REF FILE g) BOOL: (print (("in the routine", newline)); GOTO back));
+   print (("set", newline));
+   GOTO fin;
+   back: print (("at back", newline)));
+  print (("not reached", newline))
+END

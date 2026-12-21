@@ -1,0 +1,9 @@
+> finvalue begins
+accessed
+> finpost elaborated
+2
+> > end
+> 
+finpost postlude
+finvalue postlude
+rt/prelude/standard.a68:798:50: error F-scope: an event routine is called whose environ has ended in task main

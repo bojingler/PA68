@@ -1,0 +1,9 @@
+COMMENT finpar - a module whose postlude elaborates a parallel clause (tests/mod/fin_par_postlude.a68, X242) COMMENT
+MODULE FINPAR =
+DEF
+  print (("finpar begins", newline))
+POSTLUDE
+  print (("finpar postlude", newline));
+  PAR (print (("first of the postlude", newline)), print (("second of the postlude", newline)));
+  print (("finpar postlude ends", newline))
+FED

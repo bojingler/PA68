@@ -228,7 +228,10 @@ judged by the bracket around it: a routine over a loop that has finished, inside
 lives, is called; inside such a clause of labels it is judged by the clause, whether or not it applies the
 clause's label, as D74's letter has it (`tests/run/fail_labels_loop_control.a68`; X123's reading outside is the
 owner's question). Routines of primal scope (the defaults, texts that need nothing), over the own environ of
-the program or a module, or over a frozen environment are always called. Event routines are
+the program or a module, or over a frozen environment are always called. Behind a jump to `fin`, or a stop that
+revokes, every environ of the particular program has ended (X242): while the postludes are elaborated, the witness
+of a routine over one says ended (the prelude's `pa68_fin` tells the engine, by the holes `revoked` and `revoking`,
+when the revocation begins and which frames the modules not yet revoked have; those, and environs made since, live). Event routines are
 called on the main thread only: transput inside a task is E-EFF-2. `tests/run/event_alive.a68` has
 the cases that live, `tests/run/fail_event_*.a68` those that have ended.
 

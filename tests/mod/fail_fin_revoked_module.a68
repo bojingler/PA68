@@ -1,0 +1,16 @@
+COMMENT fail_fin_revoked_module - (X242) a module revoked behind a jump to fin has ended with its postlude: the inner module's
+  prelude sets a routine for value errors over its own environ (which lives while the module is invoked, also behind the
+  jump: the inner postlude runs over it), and the outer module's postlude, elaborated after the inner one's, writes a
+  value too wide: F-scope at that call, as at the normal end of the two access clauses (fail_revoked_module_end) COMMENT
+BEGIN
+  MODULE Outer = DEF SKIP
+                 POSTLUDE print (("outer postlude", newline)); printf (($ 2d l $, 12345)); print (("outer goes on", newline)) FED;
+  ACCESS Outer
+  BEGIN
+    MODULE Inner = DEF PUB INT k := 5;
+                       on_value_error (stand_out, (REF FILE g) BOOL: (print (("in the routine of inner ", whole (k, 0), newline)); FALSE))
+                   POSTLUDE print (("inner postlude ", whole (k, 0), newline)) FED;
+    ACCESS Inner (k := 6; GOTO fin);
+    print (("not reached", newline))
+  END
+END

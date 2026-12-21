@@ -1,0 +1,3 @@
+ACCESS FINVALUE (print (("accessed", newline)))
+BEGIN INT k := 5; on value error (stand out, (REF FILE g) BOOL: (print (("in the routine ", whole (k, 0), newline)); FALSE)) END; SKIP
+print (("end", newline))

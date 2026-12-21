@@ -1,0 +1,13 @@
+COMMENT finsema - a module whose postlude raises a semaphore of its own and then halts at another, which nothing raises
+  (tests/mod/fail_fin_siblings.a68, X242) COMMENT
+MODULE FINSEMA =
+DEF
+  PUB SEMA go = LEVEL 0;
+  SEMA never = LEVEL 0;
+  print (("finsema begins", newline))
+POSTLUDE
+  print (("finsema postlude", newline));
+  UP go;
+  DOWN never;
+  print (("finsema postlude goes on", newline))
+FED
