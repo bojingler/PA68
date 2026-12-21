@@ -327,6 +327,22 @@ How the checks themselves behave (the rules a new check keeps, 2026-11-11):
   purpose), the time limits of `realcost`, `putcost` and `getcost`, and `sessionwait`'s processor time of two sessions.
   `plan/scratch/x185/defects_x185.py` puts the cost each of them names back into a copy and shows that both forms fail
   (`vecsites_old.sh` runs `vecsitescost` against the build its docstring names).
+- A resident set that a check reads from the system (`wait4`, `getrusage`: the largest resident set) is the system's
+  count, kept per processor in batches of 256 pages and read without what has not been carried over yet: short by up
+  to a megabyte for every processor the program's threads touched pages on, so short by tens of megabytes with many
+  threads or with one thread that moves, and the more the quieter the machine (`doc/native.md`, "Where the heap's
+  memory comes from"); `/proc`'s VmHWM is short as well once anything is given back; and a program that a Python
+  helper starts reads at least the helper's own resident set (about 11 MB).  `heapcost-check`'s program of 128 workers
+  read 11 to 45 MB where it had 55 to 67 MB resident and failed three validations beside other heavy runs.  Since X240
+  the collector counts its arenas' pages itself (`PA68_GC=resident`), and what a check holds to that count does not
+  depend on the schedule: `tests/native/workers.c`'s threads make, drop and make again blocks of every class around
+  collections at a barrier, and the count must be the pages under them, page for page.  A count that follows a
+  program's schedule (what is live at a collection) is bounded only by what no schedule can bring a correct build to:
+  the program of 128 workers keeps such a bound and a floor.  The check's other programs have one thread or four (the
+  tasks at four workers move by six megabytes, 26 to 32 against 64), and the other checks that read the system's count
+  (`toolcost`, `listcost`,
+  the helper `cost.py` of `realcost`, `lendcost`, `getcost`) run programs of one thread: under load they read a few
+  megabytes short, never long.  Page faults are counted per thread, exactly.
 - The checks run under that limit, and a user's shell gives 8 MiB: what holds under the first says nothing about
   the second. The compiled session, the second line the README shows a reader, ended with `the stack is
   exhausted` before its first input from the day its prelude needed more than 8 MiB (64 MiB when the owner
@@ -382,9 +398,12 @@ How the checks themselves behave (the rules a new check keeps, 2026-11-11):
   the check fill what a collection frees and what it gives back, and check the collector's account of its free
   memory (`PA68_GC=stress,poison`; `tests/gc/reused.a68` makes rows of six sizes lie where rows of other sizes
   lay and reads them before it writes them; `tests/gc/locked.a68` has a C function lock pages of rows that are
-  dropped, and reads the rows made where they lay), and `tests/tools/heapcost-check.py` (in `check-gc`) bounds
-  the page faults and the largest resident set of five programs and the resident set of six shapes of free
-  storage in pieces (`doc/native.md`, "Where the heap's memory comes from").
+  dropped, and reads the rows made where they lay), and `tests/tools/heapcost-check.py` (in `check-gc`) proves the
+  collector's own count of its arenas' resident pages (`tests/native/resident.c`), holds 128 threads at the
+  collector's interface to the pages under what they made (`tests/native/workers.c`), and bounds the page faults and
+  the largest resident set of five programs (of the one with 128 workers the collector's count, against what no
+  schedule brings a correct build to: X240, above) and the resident set of six shapes of free storage in pieces
+  (`doc/native.md`, "Where the heap's memory comes from").
 - The level of the build's C and the blanks of a new row (X170d: neither shows in an output).
   `tests/tools/optlevel-check.py` (in `check-native`) reads the debugging information of every unit the C compiler
   made for the runtime, the stage-0 tools and a program of the C path and wants `-O2` (its self-test refuses an

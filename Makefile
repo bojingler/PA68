@@ -671,8 +671,13 @@ check-gc: runtime
 > PA68_GC=stress,poison python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68 --opt" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --own tests/gc/places_rows.a68 tests/gc/places_classes.a68 tests/run/places_loops.a68 tests/run/places_fields.a68 tests/run/places_jumps.a68 tests/run/places_own_loop.a68 tests/run/places_jumps_body.a68 --jobs 4 --timeout 600
 > python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "--standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" --max-peak-kib 65536 tests/gc/churn.a68
+# (X240) the collector's own count of its arenas' resident pages (PA68_GC=resident), proven by tests/native/resident.c,
+# judges 128 threads at the collector's interface page for page (tests/native/workers.c: what they make is the test's,
+# not the scheduler's) and bounds the program of 128 workers only by what no load can bring a correct build to
 > python3 tests/tools/heapcost-check.py --nc "$(S0)/pa68nc --standard rt/prelude/standard.a68" --cc "$(S0)/pa68cc --standard rt/prelude/standard.a68" \
->   --pieces "$(CC) $(PA68_CFLAGS) tests/native/pieces.c $(RT)/libpa68sys.a -lm -lpthread -ldl"
+>   --pieces "$(CC) $(PA68_CFLAGS) tests/native/pieces.c $(RT)/libpa68sys.a -lm -lpthread -ldl" \
+>   --look "$(CC) $(PA68_CFLAGS) tests/native/resident.c $(RT)/libpa68sys.a -lm -lpthread -ldl" \
+>   --workers "$(CC) $(PA68_CFLAGS) tests/native/workers.c $(RT)/libpa68sys.a -lm -lpthread -ldl"
 > python3 tests/tools/frames-check.py --compiler "$(S0)/pa68c --native --standard rt/prelude/standard.a68" \
 >   --bare pop,swap,push,second_value,third,weigh,mix,is_last,pure_mix,pure_third --framed framed,pop_noting tests/gc/bare.a68
 > python3 tests/tools/frames-check.py --compiler "$(S0)/pa68c --native --opt --standard rt/prelude/standard.a68" \

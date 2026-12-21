@@ -1715,10 +1715,13 @@ come). The bytes between what was asked for and a block's capacity are not promi
 - `tests/tools/heapcost-check.py` (`make check-gc`) bounds the page faults and the largest resident set of five
   programs: rows of 1 MiB of which two elements are used, natively (4800 page faults; 531 000 before) and through C,
   where nothing is collected (10 MB resident; 271 MB before); tasks that make rows at four workers (8000 to 19 000;
-  2.4 million before); 512 bodies at 128 workers (11 to 17 MB; 40 to 53 MB before, 153 MB with huge pages in the
-  arenas); rows of names made first and filled later (29 100 page faults; 37 800 left as the system gave them, 25
-  800 before); and the largest resident set of six shapes of free storage in pieces (`tests/native/pieces.c`, linked
-  with the system layer: the collector as first built is beyond all six bounds, the build before X97 beyond four).
+  2.4 million before); 512 bodies at 128 workers, by the collector's own count of its arenas' resident pages, the
+  median of five runs, only against what no schedule brings a correct build to (100000 KiB) and a floor (X240,
+  below); rows of names made first and filled later (29 100 page faults; 37 800 left as the system gave them, 25 800
+  before); and the largest resident set of six shapes of free storage in pieces (`tests/native/pieces.c`, linked with
+  the system layer: the collector as first built is beyond all six bounds, the build before X97 beyond four).  Before
+  them it runs `tests/native/resident.c` (the count proven, X240) and `tests/native/workers.c` (128 threads at the
+  collector's interface held to the pages under what they made, X240).
   `tests/tools/startcost-check.py` bounds a start at 220 page faults above a C program's and at 3 times the C
   program's start of the same turn (the median over the turns, since X185: 2.0 to 2.4; until then 3.5 times by the least
   times); the build before fails all twelve bounds.
@@ -1732,6 +1735,58 @@ come). The bytes between what was asked for and a block's capacity are not promi
 The report of `PA68_GC=verbose` says at its end how many KiB of arenas are mapped, how many are kept free, and how
 many were given back to the system in all. Of the programs of the bootstrap stage only `pa68i` holds this collector
 (for the programs it runs); the others take their storage from the bootstrap compiler's library.
+
+`PA68_GC=resident` (X240) makes the collector count the pages of its arenas that the system has resident, one by one
+(`mincore`, from the page tables), before it gives granules back (the only place where that count falls) and at the
+end, and say at the end the most it saw: `pa68 gc: the arenas' resident pages: N KiB at the most, M KiB at the end, K
+KiB of arenas mapped, L looks, 0 refused; Q KiB live at a collection at the most` (`pa68_gc_resident` gives the
+figures to C).  Between two looks pages are only added, so the most is exact where the collector gives back with the
+world stopped (at a collection); where it gives back in the allocator (the owe rule: zero pages taken while used
+granules lie free) the other threads go on handing out blocks while it looks (about 50 microseconds over 224 MiB of
+arenas), and what they write between the look and the giving back is in no look: the most may be short there by that
+much.  It is not made exact there (that would stop the threads in the allocator for a mode of tests); the checks
+that read the count give back at collections where threads run, and by the owe rule with one thread.  The count is
+exact also where the system makes pages resident on its own (a huge page around a page that was touched), and it
+counts a page that was read and never written (the system's page of zeros is mapped there).
+
+Why the collector counts for itself: the system's own count of a process's resident set (`getrusage`, `wait4`: the
+largest resident set) is kept per processor in batches of 256 pages and read without what has not been carried over
+yet.  It is short by up to a megabyte for every processor the process's threads touched pages on: 128 threads pinned
+one to a processor that touch 800 KiB each read 10 MB of 105, free ones 58 to 90; one thread that stays where it is
+reads it to a megabyte, and one that writes 100 MiB and moves to the next processor every 200 pages read 10 MB of 104
+(the review of X240, `build/validation/x240/review/work`).  How much is missing
+depends on where the threads ran, so the reading rises with the machine's load (a quiet machine reads least).  The
+high-water mark of `/proc` (VmHWM) is no remedy: it is taken from the same count where pages go, so once anything has
+been given back it is what was resident then, not the most (it read 42.7 MB at the end where the arenas alone had held
+45 before).  And a program that a Python helper starts reads at least the helper's own resident set, which survives
+the `exec` (about 11 MB: heapcost-check's rows through C hold 6.6 to 6.9 MB and read 9.5 to 11.7).  The program of 128
+workers in heapcost-check read 11 to 45 MB where it had 55 to 67 MB resident (`build/validation/x240`).
+
+What the count of a program of many workers follows is its schedule as much as its collector: what is live at a
+collection is what the bodies in flight hold, and the allowance is two live heaps beside it, so the program's count
+was 43 to 46 MB (medians of five) where it had its processors, 45 to 55 MB beside 128 spinning processes and 26 to 35 MB
+confined to few processors, and a cache that keeps its class's whole free list read 28 MB confined to one (the
+review of X240).  So that program is bounded only by what no schedule brings a correct build to: it holds at most 30
+MiB at a collection (128 bodies with all forty rows; measured 15 to 18 MiB at the most) and the allowance is two live
+heaps beside it, so no more than about 90 MiB are handed out at once (where few bodies are live, the allowance's
+least, 16 MiB, decides: a few megabytes); its bound, 100000 KiB on the median of five runs, lies above that and below
+what the program writes when nothing is collected (121 to 122 MB under every condition measured), so it sees a total
+loss of reuse as well as pages beyond everything written.  A partial loss it sees only where the program has its
+processors: an allowance fifty times too large reads 119 MB there and 86 to 105 MB confined to one processor, where the
+check's rows and pieces, whose figures follow no schedule, are what catch it.
+`tests/native/workers.c` makes the figure the collector's alone.  Its 128 threads make blocks of twenty classes (every
+class but one: the smallest, the largest and those that do not divide a page), twice a refill's worth and one more each,
+and a large block; drop every second block, a collection running with every thread waiting at a barrier; make as many
+again (the class's free list holds exactly that many, in whole refills: not a page may be added); drop two classes
+whole, and a collection empties their spans; make a refill's worth and one more of the class nobody had (new spans on
+the used granules) and of a class whose list is empty (ranges of spans carved before, later payments).  The program
+works out the pages under its blocks from their addresses, and the collector's count must be that at every step,
+whatever the number of processors and the order of the threads (they decide which blocks a thread gets, never how many
+pages lie under them); its arenas reach the fifth, past its first 128 MiB.  `tests/native/resident.c` proves the count
+first, in four runs: four arenas filled 136 MiB into the fourth and the owe rule's giving back; a collection's giving
+back of what was idle (each most seen only by the look before that giving back); collections after it and a rise of
+the count again, with the most kept at every look; and sixteen threads with the report's last look under the lock.
+Each shape stands there because a review found a defect that only it shows (`build/validation/x240/review2`).
 
 ### The collector's domains (X172a)
 

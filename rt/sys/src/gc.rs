@@ -71,6 +71,28 @@
 //! and what was charged for them off the account.  So no collection reads or writes the cache of a thread that has
 //! ended, and a thread that allocates after that (in a later destructor of its thread-local storage) is refused as
 //! well.  The child of a fork has the forking thread alone: its registry keeps that thread's cache only.
+//!
+//! What is resident of the arenas (X240).  Under `PA68_GC=resident` the collector counts the pages of the heap's arenas
+//! that the system has resident, one by one (`mincore`, from the page tables), and keeps the most it has seen: it looks
+//! before it gives granules back (the only place where that count falls: no other pages of an arena go) and at the end
+//! (`pa68_gc_report`, `pa68_gc_resident`); between two looks pages are only added.  Where it gives back with the world
+//! stopped (a collection: the surplus beyond twice what the program is to take, half of what was idle) nothing is added
+//! while it looks, so the most it saw is the most there was.  Where it gives back in the allocator (the owe rule: zero
+//! pages taken while used granules lie free) the other threads go on handing out blocks from their caches while it
+//! looks, and what they write between the look and the giving back is in neither: the most may be short there by what
+//! they write in the time of a look (about 50 microseconds over 224 MiB of arenas).  It is not made exact there: that
+//! would stop the threads in the allocator for a mode of tests, and the checks that read the count give back only at
+//! collections where threads run (tests/tools/heapcost-check.py's program, tests/native/workers.c) or by the owe rule
+//! with one thread (tests/native/resident.c).  The system's own count of a process's resident set (`getrusage`,
+//! `wait4`) is kept per processor and read without what has not been carried over yet: with many threads, or one
+//! thread that moves from processor to processor, it is short by megabytes, by how much depends on where they ran, so
+//! it rises with the machine's load; and the high-water mark of /proc (VmHWM) is taken from that count where pages go,
+//! so it is short as well once anything is given back (doc/native.md "Where the heap's memory comes from").  The count
+//! is exact: a page the system made resident on its own (a huge page around a touched one) is counted, and so is a page
+//! that was read and never written (the system's page of zeros is mapped there).  The report also names the most the
+//! collector found live at a collection: for a program whose blocks are of the classes and written whole the count can
+//! never be below half of it (a block's bytes lie on resident pages while it lives, and a class rounds a block up by
+//! less than twice), the floor heapcost-check applies (a large block of plain values may be left untouched: no floor).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
@@ -107,6 +129,7 @@ extern "C" {
     fn mmap(addr: *mut u8, len: usize, prot: i32, flags: i32, fd: i32, offset: i64) -> *mut u8;
     fn munmap(addr: *mut u8, len: usize) -> i32;
     fn madvise(addr: *mut u8, len: usize, advice: i32) -> i32;
+    fn mincore(addr: *mut u8, len: usize, vec: *mut u8) -> i32;
 }
 /// `bytes` (a multiple of the page size) of zero pages at a multiple of HUGE, or None when the system refuses; with
 /// `huge` the system is asked for huge pages there, without it for none.  A block of its own asks; an arena asks
@@ -346,6 +369,10 @@ struct Gc {
     // (X229) the caches of threads that ended (under the lock): given back, of them behind a collection that ran, blocks
     // of lists and of ranges given back, bytes taken off the account
     ended: usize, ended_waiting: usize, listed_back: usize, ranged_back: usize, bytes_back: usize,
+    // (X240) the heap's arenas (base, bytes), mapped under the lock; under PA68_GC=resident what the system had
+    // resident of them at the most and at the last look, the looks, the looks the system refused, the looks' vector
+    arenas: Vec<(usize, usize)>, resident: bool, resident_most: usize, resident_now: usize, looks: usize, looks_refused: usize, look_pages: Vec<u8>,
+    live_most: usize,   // (X240) the most found live at a collection (the heap's and domain 1's bytes behind a sweep), for the report
 }
 
 /// (X172a) A value on a line of its own: 128 bytes (the processors fetch lines in pairs), so that nothing that another thread
@@ -501,12 +528,13 @@ fn gc_make() {
             let mut sites = false;   // PA68_GC=sites: bytes and blocks allocated per layout, reported at exit (the escape analysis's yardstick, X5)
             let mut growth = 2usize;   // measured 2026-11-07 on the compiler: half the collections for a fifth more memory
             let mut poison = option_env!("PA68_GC_POISON").is_some();   // a build that always fills what it frees and gives back (X97's judge)
+            let mut resident = false;   // (X240) PA68_GC=resident: the arenas' resident pages counted, the most reported at exit
             if let Ok(v) = std::env::var("PA68_GC") {
                 for w in v.split(',') {
                     let w = w.trim();
                     match w {
                         "off" => mode = Mode::Off, "stress" => mode = Mode::Stress, "verbose" => verbose = true, "sites" => sites = true,
-                        "poison" => poison = true,
+                        "poison" => poison = true, "resident" => resident = true,
                         _ => if let Some(n) = w.strip_prefix("growth=") { if let Ok(g) = n.parse::<usize>() { if g >= 1 { growth = g; } } },
                     }
                 }
@@ -520,6 +548,8 @@ fn gc_make() {
                 mode, verbose, asked: false, cause: Cause::None, asked_n: 0, requested_n: 0, started: None, gc_time: std::time::Duration::ZERO,
                 sites: if sites { SITES_ON.store(true, Ordering::Relaxed); Some(std::collections::HashMap::new()) } else { None },
                 ended: 0, ended_waiting: 0, listed_back: 0, ranged_back: 0, bytes_back: 0,
+                arenas: Vec::new(), resident, resident_most: 0, resident_now: 0, looks: 0, looks_refused: 0, look_pages: Vec::new(),
+                live_most: 0,
             }));
             // (X229) the key of the threads' ends and the fork's handlers; the thread that makes the collector is the program's
             if pthread_key_create(ptr::addr_of_mut!(CACHE_KEY), Some(cache_ends)) != 0 { no_key(); }
@@ -683,12 +713,14 @@ impl Gc {
                     None => return None,
                 }
             } else {
-                loop {
+                let b = loop {
                     match map_pages(size, false) {
                         Some(b) => break b,
                         None => { if size == bytes { out_of_memory(); } size = halved(size, bytes); }
                     }
-                }
+                };
+                self.arenas.push((b, size));   // (X240: what `look` counts; the heap's source is the only one that is no library)
+                b
             };
             let reserve = {
                 let dom = self.dm(s);
@@ -760,6 +792,26 @@ impl Gc {
         }
     }
 
+    /// (X240) Under PA68_GC=resident: the pages of the heap's arenas that the system has resident now, counted one by
+    /// one (`mincore`), and the most so far.  A look the system refuses counts nothing and is counted as refused (the
+    /// report says so, and a check that reads the figure takes such a run for a failure).  Exact where no other thread
+    /// hands out blocks meanwhile (one thread, or a collection); short by what they write during it otherwise (the
+    /// module's head, "What is resident of the arenas").
+    fn look(&mut self) {
+        if !self.resident { return; }
+        let mut bytes = 0usize;
+        for k in 0..self.arenas.len() {
+            let (base, n) = self.arenas[k];
+            let pages = n / PAGE;
+            if self.look_pages.len() < pages { self.look_pages.resize(pages, 0); }
+            if unsafe { mincore(base as *mut u8, n, self.look_pages.as_mut_ptr()) } != 0 { self.looks_refused += 1; continue; }
+            bytes += self.look_pages[..pages].iter().filter(|&&b| b & 1 != 0).count() * PAGE;
+        }
+        self.looks += 1;
+        self.resident_now = bytes;
+        if bytes > self.resident_most { self.resident_most = bytes; }
+    }
+
     /// The used granules from `from` up to `to` (free, side by side) are given back: the pages go, the addresses
     /// stay.  A granule is zero pages again, and counts as such, only where the system says that it has taken it.
     /// Where it does not take all of them (it stops at the first page it does not take, one that foreign code has
@@ -768,6 +820,7 @@ impl Gc {
     /// is not asked for again while it lies free.  Yields the bytes taken.  (In the mode that fills what is freed
     /// the granules are filled first: what the system did not take and the collector took for taken would show.)
     fn give(&mut self, from: usize, to: usize) -> usize {
+        self.look();   // (X240) before the count of resident pages falls
         if self.poison { unsafe { ptr::write_bytes(from as *mut u8, POISON, to - from); } }
         let whole = unsafe { madvise(from as *mut u8, to - from, MADV_DONTNEED) } == 0;
         let mut taken = 0;
@@ -1411,6 +1464,7 @@ impl Gc {
         for d in 0..nd { before[d] = self.dr(d).bytes; }
         self.sweep();
         self.collections += 1;
+        if self.heap.bytes > self.live_most { self.live_most = self.heap.bytes; }   // (X240: the floor of the count's report)
         let took = self.heap.allocated_since;
         let heap_due = took >= self.heap.threshold;   // (for the report: a collection that came by no cause the collector saw was requested)
         self.heap.allocated_since = 0;
@@ -1479,6 +1533,10 @@ impl Gc {
                                  self.caches.len(), self.ended, self.ended_waiting, self.listed_back, self.ranged_back);
             }
             if self.ndoms() > 1 && self.requested_n > 0 { let _ = writeln!(std::io::stderr(), "pa68 gc: {} collections requested (by no allowance and no reserve: the watcher, a cancellation, a driver)", self.requested_n); }
+        }
+        if self.resident {
+            let _ = writeln!(std::io::stderr(), "pa68 gc: the arenas' resident pages: {} KiB at the most, {} KiB at the end, {} KiB of arenas mapped, {} looks, {} refused; {} KiB live at a collection at the most",
+                             self.resident_most >> 10, self.resident_now >> 10, self.heap.mapped >> 10, self.looks, self.looks_refused, self.live_most >> 10);
         }
     }
 
@@ -1834,11 +1892,25 @@ pub extern "C" fn pa68_gc_stats(out: *mut i64) {
     unsafe { *out = g.collections as i64; *out.add(1) = g.heap.bytes as i64; *out.add(2) = g.heap.peak as i64; *out.add(3) = g.heap.total as i64; }
 }
 
-/// The report at exit (`PA68_GC=verbose`).
+/// (X240) Under PA68_GC=resident, after a look now: the most of the heap's arenas that was resident, what is resident
+/// now (bytes), the looks and the looks the system refused (all zero without the word): tests/native/resident.c.
+#[no_mangle]
+pub extern "C" fn pa68_gc_resident(out: *mut i64) {
+    let g = gc();
+    let _l = if MULTI.load(Ordering::Relaxed) { Some(LOCK.lock().unwrap()) } else { None };
+    g.look();
+    unsafe { *out = g.resident_most as i64; *out.add(1) = g.resident_now as i64; *out.add(2) = g.looks as i64; *out.add(3) = g.looks_refused as i64; }
+}
+
+/// The report at exit (`PA68_GC=verbose`; X240: `PA68_GC=resident` with a last look).
 #[no_mangle]
 pub extern "C" fn pa68_gc_report() {
     unsafe {
         if GC.0.is_null() { return; }
+        if (*GC.0).resident {   // (the last look under the lock where it is free: a thread that still runs may map an arena; where it is not, no look, and the line says how many there were)
+            let l = if MULTI.load(Ordering::Relaxed) { LOCK.try_lock().ok().map(Some) } else { Some(None) };
+            if l.is_some() { (*GC.0).look(); }
+        }
         (*GC.0).report();
         if let Some(m) = (*GC.0).sites.as_ref() {   // the thirty heaviest layouts by bytes: a descriptor's mode spelling (its name field), or raw / words
             let mut v: Vec<(usize, usize, usize)> = m.iter().map(|(k, (b, n))| (*k, *b, *n)).collect();

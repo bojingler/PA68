@@ -5,12 +5,33 @@ sentences, those of the days before a line, older work a line for a work package
 the message of its commit (`git show <hash>`; a subject begins with the slice's name, so `git log --grep='^X34:'`
 finds one), and what stays true is in `doc/` and `spec/`. What comes next is in `ROADMAP.md`.
 
+## 2026-12-21
+
+- **X240**: the program of `tests/tools/heapcost-check.py` with many workers (512 bodies at 128 workers) failed three
+  validations of the day beside other heavy runs (33 to 51 MB against its bound of 30) and passed alone.  It read the
+  system's count of the process's largest resident set (`wait4`), which the system keeps per processor and reads
+  without what has not been carried over yet: short by megabytes with many threads, or with one thread that moves, the
+  more the quieter the machine (the program read 11 to 45 MB where it had 55 to 67 MB).  The collector now counts the
+  resident pages of its arenas itself (`PA68_GC=resident`, `mincore`), exactly where it gives back with the world
+  stopped; a count that follows the collector alone is had at its interface: `tests/native/workers.c`, 128 threads that
+  make blocks of every class in five steps around collections at a barrier (made, every second one dropped, made
+  again from the lists; two classes dropped whole; a new class on the used granules and ranges of carved spans), the
+  pages under the blocks worked out from their addresses and the count held to them page for page, which no number of
+  processors and no order of the threads changes.  It catches huge pages in the arenas, a span or a thread's range
+  written when it is taken (fresh, on a used granule or the rest of a carved span), what a thread pays for written when
+  it pays (the first payment or a later one), and a cache that keeps more of its class's free list at a refill than a
+  refill takes or a list cut wrong, alone, confined to one processor or beside a full machine.
+  `tests/native/resident.c` proves the count first (four arenas, the giving back of a collection and of the owe rule,
+  collections and a rise after a giving back, sixteen threads and the report's last look).  The program of 128 workers
+  stays, bounded at 100000 KiB, above what any schedule gives a correct build (at most about 90 MiB handed out at
+  once; its count follows how many bodies are in flight at a collection: 45 to 55 MB beside 128 spinners, 26 to 35
+  confined to few processors) and below what it writes when nothing is collected (121 to 122 MB), and by a floor.
 ## 2026-12-20
 
-- **X243**: `doc/glossary.md`: the terms of the project's documents, diagnostics, commit messages and roadmap (the
+- **X243** `343ba38`: `doc/glossary.md`: the terms of the project's documents, diagnostics, commit messages and roadmap (the
   language and its documents, the engines and tools, the checks, the project's names), each with the place that defines
   it; the README lists it (the owner asked for a glossary).
-- **X239**: a label or a completer (`EXIT`) standing directly in an enquiry clause is refused (`E-SYN-63`): the enquiry
+- **X239** `1f04eb4`: a label or a completer (`EXIT`) standing directly in an enquiry clause is refused (`E-SYN-63`): the enquiry
   of a choice clause (behind `IF`, `ELIF`, `CASE`, `OUSE`, the opening parenthesis of a brief clause and `|:`, also in a
   format's unit) and the `WHILE` part of a loop are series without labels (RR 3.4.1.c, 3.5.1.g). The parser took them,
   and a jump from a part of the clause went back into its enquiry on every engine; Algol 68 Genie and GNU Algol 68
@@ -30,7 +51,7 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   `W-separator`; one that ends in a declaration is taken as before. `tests/run/fail_separator_behind.a68`,
   `fail_program_end_*.a68`, `program_end_*.a68`, `tests/repl/input_ends.in`.
 
-- **X238**: the test lists of Foundation 1.3.1 (section 10.3's lists for Amendments 2 to 5, Amendment 1's rule of
+- **X238** `78f7e87`: the test lists of Foundation 1.3.1 (section 10.3's lists for Amendments 2 to 5, Amendment 1's rule of
   section 4.3, section 10.4's category 4) held item by item against the tests: `doc/testlists.md`, a row an item with the
   list's own words, the tests, the targets of the whole check that run them and the configurations of section 10.7,
   held to the tree by `make check-testlists` (`tests/tools/testlists-check.py`, which reads the Makefile's recipes as
@@ -48,7 +69,7 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   part) and two old defects (a deadlock that a callback's release brings about is reported by the compiled engines
   without its position; `event not mended` is positioned in the prelude, not at the transput's call) stand in the
   document and the roadmap.
-- **X236**: under a format a character where its line has ended, and the line-end routine (the default, or the
+- **X236** `103c22c`: under a format a character where its line has ended, and the line-end routine (the default, or the
   program's) has not mended it, is the Report's undefined `put char` (RR 10.3.3.1.b; `check pos` makes no newline of
   its own, 10.3.3.2.c, 10.3.1.6.dd) and fails with `F-transput` ("writing beyond the end of the line") on every
   engine, as reading there did ("reading beyond the end of the line"); a routine that makes a newline mends the
@@ -87,100 +108,18 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-19
 
-- **X233** `bc062fa`: a durable C callback (`NEST PA68 "callback"`) that an input of the interpreting session (`pa68i`, both
-  stages) made and C called during a later input was given its arguments, and gave its result, in another mode where
-  an input between had declared a `MODE` (the argument came as 0, a name C gives as NIL, a structure as none, and its
-  pending value went unwritten): the reference interpreter's table of trampolines is the process's and kept the mode
-  as a number of the run that made it, and a later input's mode declarations come before the earlier inputs'
-  declarer modes in a later run's table. The entry names its run now, and a later run reads the mode as the mode of
-  its own table that is that mode, as for a united value (X128). The compiled sessions were right.
-  `tests/ffi/sessions/durable_*.in`, `tests/repl/durable_qsort.in`; the C objects' table, the process's too, holds no
-  mode (`tests/ffi/sessions/objects_modes_later.in`, the control).
-- **X232** `ee6c7a1`: a formula of a `SHORT REAL` or `SHORT COMPL` with a `SHORT INT`, its assigning form and `/` of two `SHORT
-  INT`s widen the integer to binary32 first, as the Report writes it and Foundation §9.1 (Amendment 5, D125) asks where
-  widening is total: `SHORT 1.0 + SHORT 16777217` is 16777216 and `SHORT 16777216.0 = SHORT 16777217` is TRUE on every
-  engine, the device's text included (the integer went into binary64 exactly, 16777218 and FALSE). FP8 and FP4 keep the
-  integer at its exact value. The tests of Foundation §10.3 at every size, Foundation §9.1's example block among them,
-  against an exact model: `tests/run/short_mixed_real.a68` and seven more.
-- **X230d** `b967a3b`: the reference interpreters take an integer into a real once, as the other engines do: a 128-bit
-  integer's limbs were summed from the low end with a rounding at each (the second stage widened 2^127 - 2^62 - 1 to
-  2^127, the first stage 0x7ffffffffffffdffffffffffffffffff to 2^127 in binary64) and are now rounded once from the
-  top with a sticky bit; `/` of two `LONG INT`s failed "real division by zero" where the divisor's low 64 bits were
-  zero; and the second stage compared a `REAL` or `COMPL` with an `INT` beyond 2^53 held exactly (RR 10.2.3.5.c, d
-  widen it first). Foundation Amendment 5 is taken in (D125: §9.1, operators that widen an integral operand; the
-  manifest's entries in §2.3, §6, §7, §9 and §12): the Report's widening at `SHORT`, the plain size and `LONG`, the
-  exact integer at FP8 and FP4; at `SHORT` the engines still take the integer exactly (X232). The review of X230: F1,
-  O1, O2. `tests/run/long_int_widen.a68`, `long_int_divide.a68`, `real_int_compare.a68` on every engine.
-- **X230c** `d5cec64`: a signalling NaN stays one where no operation touches it and is quieted where a conversion does, on
-  every compiled engine (spec/manifest.md 9): natively `I` and `+*` of two `SHORT REAL`s and the monadic `-` and
-  `CONJ` of a `SHORT COMPL` quieted it (a way through a double; they move the floats and flip their sign bits now),
-  and through C `SHORTEN LENG` of a real kept it (the C compiler took the two conversions for none; a `LENG` between
-  two formats hands its value through an empty `asm` statement). `I` is the display `(a, b)` (RR 10.2.3.4.s): its
-  parts are its operands (the review of X228, O3). `tests/fp/compl_signalling.a68` (expected bits from the rule) on
-  the compiled engines; `tests/run/fail_compl_short_neg_nan.a68` and `fail_compl_short_conj_nan.a68` hold the real
-  check's failures.
-- **X230b** `008afaa`: through C an integer of a `LONG` size is taken into the x87 format wherever it meets a `LONG` real or
-  complex number: in `I` and `+*` of two `LONG INT`s or `LONG LONG INT`s, the comparisons of a `LONG REAL` with a
-  `LONG INT` and the assigning forms with one it went through binary64 (2^64 + 2048 became 2^64, `x = k` compared
-  with the rounded integer), where every other engine widens it (RR 10.2.3.5; the review of X228, O2, and what stood
-  beside it). `tests/fp/compl_long_ints.a68` (expected values in exact arithmetic) on the compiled engines and the
-  stage-1 interpreter.
-- **X230a** `0c8d3e8`: natively two complex numbers with a NaN part are unequal, at every size (`z = z` is FALSE and `z /= z`
-  TRUE for `z = nan I 1`; RR 10.2.3.7.f, g): the native emitter read the comparison of a part by its zero flag alone,
-  which an unordered comparison sets too, and asks the parity flag now as the real comparison does; the reference
-  interpreters and the C path were right (the review of X228, O1). `tests/run/compl_nan_equal.a68`: every size, a NaN
-  in either part, values, variables, row elements, a choice and the mixed forms, on every engine.
-- **X229** `11562d2`: a thread's cache of the collector goes back where the thread ends (`rt/sys/src/gc.rs`): the destructor of a
-  key of the threads' library takes the allocator's lock, waits behind a collection that runs, takes the cache off the
-  registry and gives back what it holds as a sweep does (a list to the class's free list, the rest of a range to its
-  span, the charge off the account), so no collection reads or writes the storage of a thread that has ended. Only a
-  thread that takes part in the collections allocates, the program's main thread and the pool's workers
-  (`pa68_gc_thread_known`); any other is refused with `F-implementation`, status 70, where it takes a cache or a large
-  block or a block of another domain. A C library's thread reaches the collector by no interface (its callbacks run on
-  the main thread); foreign code that names the collector's entries in the interactive engine, which exports them,
-  allocated there and is refused now where workers exist (where none has started it is not detected: the roadmap). The
-  child of a fork keeps the forking thread's cache alone. The allocation paths are what they were (measured at 1 to
-  128 threads: `doc/native.md`, "The threads of the collector").
-- **X231** `a3ecf7c`: a session keeps an input that it ran shown through `print` as that text, also where the input is
-  accepted (since X184 only a dropped one was): kept as it stands, its later compilations numbered the instructions
-  of its routines and the nodes behind it otherwise than its run had. So the interpreting session (`pa68i`, both
-  stages) failed itself (an index out of range in `set_reg`), printed a wrong value or failed falsely where a later
-  input awaited a future such an input left pending in a variable (of a module given or found, or of an earlier
-  input), and the compiled session placed a failure at such an input's last node in the input behind it (`input
-  5:0:1`). `tests/repl/shown_future*.in`, `shown_between.in`, `shown_position.in`.
-- **X227** `0f32b15`: `AWAIT` of a future that nobody gave a computation (`SKIP` in a `FUT` position, a `FUT` variable, field
-  or element never assigned, a `FUT` declared in a body) is `F-undefined-value`, "awaiting an undefined future", on
-  every engine, at once and without a wait: Foundation §2.13.6 completes such a future with an undefined value, and
-  PA/68 detects it as it detects the call of a routine nobody assigned. Since X154 it yielded the zero pattern of the
-  mode (0, an empty row): a meaning that changes, before Beta 1. Holding, assigning, handing on and capturing such a
-  future fail nowhere, as before.
-- **X226** `72b8fb7`: `sched-check`'s rare disagreements with the scheduler, narrowed: none was the scheduler's rules. At a loss
-  (lostmany at 8 and 128 workers: about a run in a thousand) the judge went on expecting the rules of the units behind
-  a move that met the lost device, where the scheduler rightly stops: the judge stops there now (the rules behind a
-  computation, the host's work, a division's host part). At a loss too (a run in 12 000), the layer read its placing
-  device again after another thread had set it aside, and placed a vector generator's block in a domain of no device
-  while telling the scheduler it lay on the device: it reads it once (`PA68_VEC_TUNE=place_wait`, a test aid, widens
-  that window for vec-check's sweep of losses). At a stop (`settled k=...: the rules unpin unit ... first`) a worker
-  that jumped to `stop`, before X198 made that `E-CAP-3`, ran the program's end on the main thread's stack and wrote
-  over an offer's working set there: the line behind a computation names its working set now, and the judge holds it
-  and the plan line's to the plan's, naming a change as the caller's defect. The log named a working set by its first
-  eleven ranges, so a body that reads twelve rows or more disagreed: it names every range. And, found by the review, an
-  old one: the judge could not read the host's work of a body that reads no row and lies beyond the budget (`host k=K
-  w=`). `tests/native/sched_lostmove_test.c` makes the cases without a program.
-- **X228b** `1315d6c`: through C a real sum of `PARALLEL` that leaves the reals fails where every other engine fails, at the
-  library's `+` in its tree: the C text judged by its mode the real the runtime's kernel yields where it declined,
-  which is no value, and placed the failure at the kernel's call (the review of X222, P3). `tests/lib/sum_real_leaf`
-  and `sum_real_leaves` are compared with their places across the engines at 1, 4 and 128 workers in `check-lib`;
-  `tests/sep/kernels_apart` names a place in the library by its text.
-- **X228a** `14462b3`: the parts of a `SHORT SHORT COMPL` and a `SHORT SHORT SHORT COMPL` are FP8 and FP4 values on every engine
-  (RR 10.2.2.f): a complex operation computes its formula in binary64 and rounds each part once, as a `SHORT COMPL`'s
-  are rounded to binary32; `z * z` of 1.125 parts is (0, 2.5), where every engine kept 2.53125, and `w + w` of 448
-  parts two infinities, under the real check "real overflow in a short real" (the real part judged first, as
-  rounded). An integer widened to a real, and each integer of `I` and `+*`, is the nearest real of the size: FP8 and
-  FP4 on every engine (17 is 16, 1000 an overflow), binary32 and binary64 in the reference interpreter too, which kept
-  a `SHORT INT` 16777217 and, at the second stage, an `INT` 2^53 + 1; the optimiser keeps such a widening where its
-  value is unused. Tests: `compl_fp8`, `compl_fp4`, `compl_mini_ieee`, `widen_reals` (expected from an exact model)
-  and seven `fail_` tests.
+- **X233** `bc062fa`: a durable callback names the run whose table numbers its mode
+- **X232** `ee6c7a1`: a SHORT INT meets a SHORT REAL widened to binary32 first
+- **X230d** `b967a3b`: the reference interpreters take an integer into a real once
+- **X230c** `d5cec64`: a signalling NaN where no operation is, and where a conversion is
+- **X230b** `008afaa`: through C a LONG integer meets a LONG real in the x87 format
+- **X230a** `0c8d3e8`: natively two complex numbers with a NaN part are unequal
+- **X229** `11562d2`: the caches of threads that end
+- **X231** `a3ecf7c`: an accepted input stays as the text that ran
+- **X227** `0f32b15`: AWAIT of a future that nobody gave a computation fails
+- **X226** `72b8fb7`: sched-check's rare disagreements: four causes, none the rules
+- **X228b** `1315d6c`: through C a real sum of PARALLEL fails where the other engines do
+- **X228a** `14462b3`: the complex numbers of the two smallest sizes have FP8, FP4 parts
 
 ## 2026-12-18
 
