@@ -97,8 +97,7 @@ what it still needs (the items are under their areas below):
 
 - Every construct of the Foundation Specification implemented or excluded by name in a conformance statement:
   `spec/conformance.md` (Draft 1, the owner's text) becomes final. Decided (2026-12-21 and 22, D131 to D134):
-  - built: the random numbers of every real size and the conversion keys (X247, in work), an interface that says whether
-    a routine's purity was checked or trusted (X248);
+  - built: an interface that says whether a routine's purity was checked or trusted (X248);
   - excluded by Foundation Amendment 6: a unit's own profile; renaming in a call goes from Companion M;
   - left out of Beta 1 and said in `doc/`: the six refusals below that may be lifted later, diagnostics as JSON,
     `-Werror`, recording and replay, and that programs compiled through C give no memory back.

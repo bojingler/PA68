@@ -1,0 +1,8 @@
+COMMENT the conversion key belongs to the state of a file that is compared behind an event routine: the key that the file has,
+  given to it again, is no change, so a routine that does nothing else has mended nothing COMMENT
+BEGIN
+  STRING text := "ab"; FILE f; associate (f, text);
+  on_logical_file_end (f, (REF FILE g) BOOL: (print (("called", new_line)); make_conv (g, standconv (chan (g))); TRUE));
+  CHAR a, b, c; get (f, (a, b)); print ((a, b, new_line));
+  get (f, c); print (("not reached", new_line))
+END

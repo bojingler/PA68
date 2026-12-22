@@ -21,6 +21,8 @@ built. The standard environment's names are written with underscores: `stand_out
   compare with a tolerance, or write and read binary (`put_bin`, `get_bin`) where the value must come back.
 - A `FILE` copied by an assignation (`FILE g := f`) shares the book, the position and the moods with `f`, and has
   event routines and a string terminator of its own (RR 10.3.1.3).
+- A text outside is UTF-8, and a character is written and read as itself: the one conversion key there is, which every
+  channel has. `make_conv (f, standconv (chan (f)))` is taken and changes nothing.
 - A write the system refuses (a full device) is the failure `F-transput` with the system's text, status 1, at the
   write or, for what the runtime held back, at the end of the run.
 

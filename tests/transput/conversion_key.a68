@@ -1,0 +1,31 @@
+COMMENT the conversion key of a file (RR 10.3.1.2.d, bb, 10.3.1.3.j, dd): standconv yields the key a channel has, make conv
+  gives it to a file; every channel has the same one, under which a character is written and read as itself, so a file
+  that is given a key anew goes on as before, on every channel, in the middle of a line and for an associated
+  string.  A key given to one FILE is no matter of another that shares its book COMMENT
+BEGIN
+  make_conv (stand_out, standconv (stand_out_channel));
+  print ("a line of ");
+  make_conv (stand_out, standconv (chan (stand_out)));
+  print (("two parts", new_line));
+  FILE f;
+  IF create (f, stand_back_channel) = 0 THEN
+    make_conv (f, standconv (stand_back_channel));
+    put (f, ("caf", REPR 233, " ", REPR 955, " ", REPR 128512, new_line));
+    make_conv (f, standconv (stand_in_channel));   { the key of another channel is the same one }
+    put (f, ("behind", new_line));
+    reset (f);
+    make_conv (f, standconv (chan (f)));
+    STRING a, b; get (f, (a, new_line, b, new_line));
+    print ((UPB a, ABS a[4], ABS a[6], ABS a[8], " ", b, new_line));
+    FILE g := f;
+    make_term (g, "h"); make_conv (g, standconv (chan (g)));
+    reset (f); STRING c; get (f, (new_line, c)); print (("[", c, "]"));
+    reset (g); get (g, (new_line, c)); print (("[", c, "]", new_line));
+    close (f)
+  FI;
+  STRING text := "one" + REPR 10 + "two"; FILE h; associate (h, text);
+  make_conv (h, standconv (chan (h)));
+  STRING first, second; get (h, (first, new_line, second)); print ((second, " ", first, new_line));
+  close (h);
+  STRING line; make_conv (stand_in, standconv (stand_in_channel)); read ((line, new_line)); print ((line, new_line))
+END

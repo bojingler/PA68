@@ -19,8 +19,7 @@ values: after `FILE f2 := f1`, `reset (f1)` resets `f2` too and `close (f2)` clo
 `on line end (f2, p)` and `make term (f2, ",")` change `f2` alone (the Report's examples in
 10.3.1.3.cc and gg). So a view names the record that every copy shares (`Pa68File`: the book,
 the moods, the position, the format, the possibilities) and holds the values of its own: the
-terminator, the seven event routines and their witnesses (X124, decision D75; PA/68 has no
-conversion keys). Opening gives the name a view with the defaults (also `open (f, "", stand in
+terminator, the seven event routines and their witnesses. Opening gives the name a view with the defaults (also `open (f, "", stand in
 channel)`, which shares the standard input's record); a routine that changes a value gives the
 name a copy of its view, at every call, since nothing tells whether another `FILE` holds the
 view; the events read the view of the file where they happen. Until X124 a `FILE` held the
@@ -728,6 +727,30 @@ which no test did before.
 values longer than the row they are collected in, terminators, a string that an event routine carries on in the
 next line, the line number and a step back after many lines, a last line without a newline, the end by a jump.
 `tests/tools/getcost-check.py` (in `make check-lib`) bounds what reading leaves behind through C.
+
+### Conversion keys
+
+A file has a conversion key (RR 10.3.1.3.dd), the table by which characters are converted when they are written and
+read. Opening gives a file its channel's key.
+
+`standconv (channel)` yields the key of a channel (RR 10.3.1.2.bb), in the form in which `make conv (f, key)` gives a
+file one (RR 10.3.1.3.j): `make conv (f, standconv (chan (f)))`.
+
+There is one key, the one every channel has. Under it a character is its own external character, and an external text
+is UTF-8.
+
+So every character can be converted, and the routine for character errors is never called for want of a conversion.
+
+A file that is given its key anew goes on as before. Behind an event routine, that is no change of the file's state.
+
+The modes of a key and of the book it is made for have no mode indications in a program, so a program hands on the key it
+is given.
+
+The selectors of the two structures belong to the implementation (`doc/libraries.md`, "Names that belong to the
+implementation"). A program that writes structures with these selectors has the same modes, and nothing is promised to it.
+
+Any other key is undefined: `F-transput`, "a conversion key that the library does not provide". So is `make conv` for a
+file that is not open.
 
 ### Books on the stand back channel (RR 10.3.1.4.cc, dd, ff)
 

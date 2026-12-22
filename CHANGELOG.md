@@ -7,6 +7,11 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-22
 
+- **X247c**: conversion keys (RR 10.3.1.2.d, bb, 10.3.1.3.j, dd): `standconv` yields the key of a channel, `make conv`
+  gives it to a file. There is one key, the one every channel has: a character is its own external character. Another
+  key, which only a program that spells the prelude's structures can make, is undefined. Given again in an event routine
+  it mends nothing. `tests/transput/conversion_key.a68`, `fail_not_mended_conv.a68`, `fail_conv_other.a68`,
+  `fail_conv_closed.a68`.
 - **X247b**: the module `RANDOM` is the generator its text named, xorshift64*: the value of a state is made of its
   product with the generator's constant (the bare state's upper bits were taken), and `seed_of` gives an integer an
   output of SplitMix64 (it gave its absolute value with the last bit set, so that the first value of every small seed

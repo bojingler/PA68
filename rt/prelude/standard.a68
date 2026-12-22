@@ -729,6 +729,15 @@ DEF
               stand_back_channel = pa68_channel_of (3);
   CHANNEL pa68_string_channel = pa68_channel_of (4);
   PUB PROC estab_possible = (CHANNEL chan) BOOL: BEGIN INT n = pa68_channel_number (chan); n = 2 OR n = 3 END;
+  COMMENT Conversion keys (RR 10.3.1.2.b, d, bb).  A key is a value that a routine yields for a book; both modes are the
+    prelude's own (the Report marks them with a question mark) and have no indication in a program, which hands on the
+    key it is given.  (A program that writes the same selectors has the same modes: names that begin with pa68 belong to
+    the implementation, and none may rely on them, doc/libraries.md.)  The key stands for its table: every character has
+    itself as its external character.  Every channel has this key COMMENT
+  MODE Pa68Book = STRUCT (INT pa68_record), Pa68Conv = STRUCT (INT pa68_key);
+  Pa68Conv pa68_channel_conv = BEGIN Pa68Conv k; pa68_key OF k := 1; k END;
+  PROC pa68_channel_key = (REF Pa68Book book) Pa68Conv: pa68_channel_conv;
+  PUB PROC standconv = (CHANNEL chan) PROC (REF Pa68Book) Pa68Conv: pa68_channel_key;
 
   # ---- the file table (RR 10.3.1.3) ---- #
   INT pa68_stream_out = 1, pa68_stream_in = 2, pa68_memory = 3, pa68_fixed = 4;
@@ -794,7 +803,7 @@ DEF
           pa68_nfiles := h; h
     END;
   COMMENT (X124, D75) What RR 10.3.1.3.a keeps in a file as plain values, not as names: the string terminator and the
-    event routines (and a conversion key, which PA/68 does not have).  A copy of a FILE has them as they were and keeps
+    event routines (and a conversion key, of which there is one: no view holds it).  A copy of a FILE has them as they were and keeps
     them for itself (the Report's own examples: auxin := intape, then on logical file end of auxin, RR 10.3.1.3.cc;
     make conv of two copies, gg), while the book, the moods, the position and the format are names that every copy
     shares.  So a FILE holds the handle of a view, which names the record its copies share and holds the values.
@@ -1002,6 +1011,12 @@ DEF
            on_char_error = (REF FILE f, PROC (REF FILE, REF CHAR) BOOL p) VOID:
              (INT at = pa68_origin_now; REF Pa68View v = pa68_own_view (f); on_char OF v := pa68_primal_char_event (p); char_w OF v := pa68_char_witness (p, at)),
            reidf = (REF FILE f, STRING idf) VOID: IF reidf_possible OF pa68_rec (f) THEN idf OF pa68_rec (f) := idf FI;
+  # RR 10.3.1.3.j: the key that c yields for the book of f; a key is one that standconv provides.  There is one, so f has
+    it already, and there is none to compare behind an event routine (Foundation 3.8) #
+  PUB PROC make_conv = (REF FILE f, PROC (REF Pa68Book) Pa68Conv c) VOID:
+    BEGIN Pa68Book book; pa68_record OF book := formatting OF pa68_rec (f);
+          IF pa68_key OF c (book) /= pa68_key OF pa68_channel_conv THEN pa68_undefined ("a conversion key that the library does not provide") FI
+    END;
 
   # ---- opening and closing (RR 10.3.1.4) ---- #
   # a memory book from a text: lines split at newlines; behind the last newline stands a line, empty when the text ends there #

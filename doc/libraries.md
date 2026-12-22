@@ -111,6 +111,18 @@ the prompt of a session (`E-MOD-15`).
 In a session of `pa68i` a module is elaborated when an input first accesses it and stays for the session. Not
 there yet either: the module map, interface files and separate compilation.
 
+## Names that belong to the implementation
+
+Identifiers, selectors and mode indications that begin with `pa68` belong to the implementation. The standard prelude and
+the library use them for what they do not offer.
+
+A program can meet one all the same: two structures with the same selectors and modes have one mode, whoever writes them.
+
+No program may rely on such a name or declare one of its own, but for what this documentation offers: the platform
+record below. What the others stand for can change without notice.
+
+Underscores do not count in an identifier: `pa68_key` and `pa68key` are the same.
+
 ## The platform record (in the standard prelude)
 
 A routine that decides by the size of its argument how to work (serially, in parallel, past the caches) needs a few

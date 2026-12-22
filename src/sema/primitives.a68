@@ -29,12 +29,12 @@ DEF
                                 "compressible", "create", "errno", "establish", "estabpossible", "fclose", "fconnect", "fcreate",
                                 "fgetc", "fgets", "flush", "fopen", "fputc", "fputs", "fsize", "get", "getbin", "getchar", "getenv",
                                 "getf", "getpossible", "gets", "linenumber", "lock", "longlongrandom", "longrandom", "lseek",
-                                "maketerm", "newline", "newpage", "oncharerror", "onformatend", "onlineend", "onlogicalfileend",
-                                "onpageend", "onphysicalfileend", "onvalueerror", "open", "pagenumber", "perror", "posixexit",
-                                "print", "printf", "put", "putbin", "putchar", "putf", "putpossible", "puts", "random", "read",
-                                "readbin", "readf", "reidf", "reidfpossible", "reset", "resetpossible", "scratch", "set",
+                                "makeconv", "maketerm", "newline", "newpage", "oncharerror", "onformatend", "onlineend",
+                                "onlogicalfileend", "onpageend", "onphysicalfileend", "onvalueerror", "open", "pagenumber", "perror",
+                                "posixexit", "print", "printf", "put", "putbin", "putchar", "putf", "putpossible", "puts", "random",
+                                "read", "readbin", "readf", "reidf", "reidfpossible", "reset", "resetpossible", "scratch", "set",
                                 "setcharnumber", "setpossible", "shortrandom", "shortshortrandom", "shortshortshortrandom", "space",
-                                "strerror", "write", "writebin", "writef");
+                                "standconv", "strerror", "write", "writebin", "writef");
   [] STRING ineligible_classes = ("transput", "transput", "transput", "transput", "transput", "transput", "transput", "transput",
                                   "transput", "transput", "shared read", "transput", "transput", "transput", "transput", "transput",
                                   "transput", "transput", "transput", "transput", "transput", "transput", "transput", "transput",
@@ -42,10 +42,10 @@ DEF
                                   "shared read / write", "shared read / write", "transput", "transput", "transput", "transput",
                                   "transput", "transput", "transput", "transput", "transput", "transput", "transput", "transput",
                                   "transput", "transput", "transput", "transput", "transput", "transput", "transput", "transput",
-                                  "transput", "transput", "transput", "shared read / write", "transput", "transput", "transput",
+                                  "transput", "transput", "transput", "transput", "shared read / write", "transput", "transput",
                                   "transput", "transput", "transput", "transput", "transput", "transput", "transput", "transput",
-                                  "shared read / write", "shared read / write", "shared read / write", "transput", "transput",
-                                  "transput", "transput", "transput");
+                                  "transput", "shared read / write", "shared read / write", "shared read / write", "transput",
+                                  "transput", "transput", "transput", "transput", "transput");
 
   PUB PROC eligible_primitive = (STRING name) BOOL:   { a standard routine of the deterministic primitive set }
     BEGIN BOOL found := FALSE;

@@ -116,6 +116,7 @@ or a clause with a body of its own is refused (`tests/effects/bounds*.a68`, `tes
 | `char_in_string` | `(CHAR c, REF INT i, STRING s) BOOL` | eligible | conversion (its REF INT is a private name) |
 | `string_in_string` | `(STRING s, REF INT i, STRING t) BOOL` | eligible | conversion |
 | `estab_possible` | `(CHANNEL chan) BOOL` | ineligible | transput |
+| `standconv` | `(CHANNEL chan) PROC (REF Pa68Book) Pa68Conv` | ineligible | transput |
 | `get_possible` | `(REF FILE f) BOOL` | ineligible | transput |
 | `put_possible` | `(REF FILE f) BOOL` | ineligible | transput |
 | `bin_possible` | `(REF FILE f) BOOL` | ineligible | transput |
@@ -133,6 +134,7 @@ or a clause with a body of its own is refused (`tests/effects/bounds*.a68`, `tes
 | `on_value_error` | `(REF FILE f, PROC (REF FILE) BOOL p) VOID` | ineligible | transput |
 | `on_char_error` | `(REF FILE f, PROC (REF FILE, REF CHAR) BOOL p) VOID` | ineligible | transput |
 | `reidf` | `(REF FILE f, STRING idf) VOID` | ineligible | transput |
+| `make_conv` | `(REF FILE f, PROC (REF Pa68Book) Pa68Conv c) VOID` | ineligible | transput |
 | `establish` | `(REF FILE f, STRING idf, CHANNEL chan, INT p, INT l, INT c) INT` | ineligible | transput |
 | `create` | `(REF FILE f, CHANNEL chan) INT` | ineligible | transput |
 | `open` | `(REF FILE f, STRING idf, CHANNEL chan) INT` | ineligible | transput |
@@ -1767,4 +1769,4 @@ Routine names are matched by the compiler with spaces and underscores dropped, a
 | `CLEAR` | `(LONG LONG BITS a, INT n) LONG LONG BITS` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
 | `TEST` | `(LONG LONG BITS a, INT n) BOOL` | eligible | arithmetic, comparison or combined assignation (RR 10.2.3) |
 
-1713 declarations: 1632 eligible, 81 ineligible.
+1715 declarations: 1632 eligible, 83 ineligible.

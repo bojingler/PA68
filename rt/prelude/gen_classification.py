@@ -113,8 +113,11 @@ def classify_operator(sym, sig):
     if "SEMA" in sig: return False, "synchronization (RR 10.2.4)"
     return True, "arithmetic, comparison or combined assignation (RR 10.2.3)"
 
+# modes of the prelude that have no name in a program, by their fields (conversion keys, RR 10.3.1.2.d)
+HIDDEN = {"Pa68Book": "STRUCT (INT pa68_record)", "Pa68Conv": "STRUCT (INT pa68_key)"}
 def mode_cast(mode):
     """a value of the mode for the generated test calls: a cast of SKIP"""
+    for name, fields in HIDDEN.items(): mode = re.sub(rf"\b{name}\b", fields, mode)
     return mode + " (SKIP)"
 
 def params_of(sig):
