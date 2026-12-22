@@ -7,7 +7,7 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-22
 
-- **W1**: the reference interpreter built for WebAssembly, the engine of a page in a browser (decision D128;
+- **W1** `e6582b4`: the reference interpreter built for WebAssembly, the engine of a page in a browser (decision D128;
   `doc/web.md`): `make web` compiles the stage-1 `pa68run` through C for `wasm32-wasip1` (`pa68c --target=wasm32-wasip1`,
   whose differences from x86-64's C text stand in one place of the C backend) with wasi-sdk's clang, the runtime in a
   configuration of its own (`rt/c/pa68web.c`: one thread, no signal, no C function) and the system layer for WASI;
@@ -20,7 +20,7 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   `readlink` cannot be declared for a 32-bit host); `tests/run/real_shorter.a68`, `read_directory.a68`. The toolchain:
   `contrib/download_prerequisites --only wasm`.
 
-- **X241c**: the failure `event not mended` is positioned at the program's call of the transput or layout routine
+- **X241c** `07ac4bb`: the failure `event not mended` is positioned at the program's call of the transput or layout routine
   during which the event arose, and its message names the position in the file ("... changes nothing of the file
   (page 1, line 1, character 5)"), on every engine (Foundation 3.8; X238's review, D2): it was positioned at the
   one line of the prelude that raises it. The lowering brackets every call outside the standard environment whose
@@ -34,11 +34,11 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   taken` are gone, and a setter called through a routine variable is named too.
   Other failures raised in the prelude keep their positions. `tests/transput/fail_origin_*.a68`,
   `tests/repl/transput_origin.in`; the `.diag` of the 18 failure tests of the event are compared exactly now.
-- **X241d**: the lexer yields its row of tokens at its length. It yielded a trim of the row that doubles as it grows,
+- **X241d** `bffccfd`: the lexer yields its row of tokens at its length. It yielded a trim of the row that doubles as it grows,
   and the bootstrap compiler copies a trim whole wherever it is handed on: where the standard prelude's tokens passed
   65 280 the row doubled to 130 816 and every compilation's front end asked 25 MB and 6 400 page faults more (17 %;
   toolcost-check, met by X241c's prelude). One copy at the end of the lexing now.
-- **X241**: a line of a book in memory before the line of its logical end has its characters as its book bounds for
+- **X241** `ace3331`: a line of a book in memory before the line of its logical end has its characters as its book bounds for
   a writer as for a reader: every such book is compressible, and the newline that leaves the line of the logical end
   shortens it to its characters (RR 10.3.1.6.aa, c, 10.3.1.5.e; a text read in has lines of their own lengths). A
   character behind them finds the line ended (the default newline of `put` takes it to the next line, a format
@@ -65,7 +65,7 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   standard output and counted characters, the system layer tested behind each piece of 4 KiB); `fsize` of
   descriptor 0, 1 or 2 writes out the standard output's line on the reference interpreter too.
   `newpage_stream_back.a68`, `tests/run/outline_limit.a68`, `fail_outline_limit*.a68`, `fsize_std.a68`.
-- **X235**: the engines that load a C library (the reference interpreters, `pa68i` and its sessions) and those that link
+- **X235** `67186ab`: the engines that load a C library (the reference interpreters, `pa68i` and its sessions) and those that link
   it (`pa68nrun`, `pa68crun`) agree (X234's review, O1 to O4, all old): a library that needs one named after it, the
   C library's companions, a file under a library's name that is no shared object, a C symbol of no library (run up to
   its call by the reference engine, refused at the link by the compiled ones; in a routine nothing calls refused by
@@ -95,7 +95,7 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   of them says so, and a library's dependency that its own run path misses is named by the engines' object where the
   run wrappers find it. Tests `tests/ffi/libs` (`tests/tools/libs-check.py`, every engine at one and four workers),
   transcripts `tests/ffi/sessions/link_*`.
-- **X242e**: the repairs of X242's review.  printf, writef and readf name the program's call, not the putf or getf
+- **X242e** `5f9914d`: the repairs of X242's review.  printf, writef and readf name the program's call, not the putf or getf
   inside the prelude (`setter at` is written only in units outside the standard environment); a jump to fin, or a stop
   that revokes, forgets every call of a kept routine made before it (a later failure in a postlude names the routine
   text); the compiled engines forget the calls a jump leaves also where it goes to a static frame (the program's
@@ -105,7 +105,7 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   file calls it.  Tests `tests/run/fail_jump_set_{printf,writef,readf,putf}.a68`, `fail_{fin,stop}_kept_event.a68`,
   `fail_kept_left_{static,par,par_proc}.a68`, `fail_fin_nested.a68`; the cost check `tests/tools/keptcost-check.py`.
 
-- **X242d**: the owner's D127 for the jumps of X242b and X242c that fail: the failure is raised before anything is left
+- **X242d** `0ee561a`: the owner's D127 for the jumps of X242b and X242c that fail: the failure is raised before anything is left
   (no clause of either constituent, no frame, bracket or watched frame given up first: it is the jumping constituent's,
   on its path), and its message names where the routine the jump stands in was set: "the routine set at POS", the call
   of the setter (`on value error` and the six others, or the `putf`, `getf`, `printf`, `writef`, `readf` that associated
@@ -116,7 +116,7 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   `tests/run/fail_jump_set_*.a68` (each setter), `tests/mod/fail_fin_par_hook.a68` (the order),
   `tests/ffi/fail_par_jump_callback.a68`.
 
-- **X242c**: a jump from a constituent of a parallel clause to a label of a clause that another constituent elaborates
+- **X242c** `ed4560c`: a jump from a constituent of a parallel clause to a label of a clause that another constituent elaborates
   (an event routine set in the one, which waits, and called by the other's transput) ended the program by SIGILL
   natively and through C, status -4 on the interactive engine, and `F-implementation` without a position on the
   reference engines (X237's review, r45).  RR 5.4.4.2 terminates the other constituent's series and gives the jump no
@@ -128,7 +128,7 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   X215d's F-scope; the compiled engines fail so too now.  Tests `tests/run/fail_par_jump_*.a68`, `par_jump_out_event.a68`,
   `par_jump_own.a68`, `tests/ffi/fail_served_par_jump.a68`.
 
-- **X242b**: a jump to `fin`, or a stop that revokes, terminates the elaboration of the whole particular program (`fin`
+- **X242b** `4cf7f3b`: a jump to `fin`, or a stop that revokes, terminates the elaboration of the whole particular program (`fin`
   is a label of the standard environment, D70; RR 5.4.4.2), and the postludes pending are elaborated behind it.  They
   ran as if the program still lived: a postlude's transput called an event routine over a clause the jump had left,
   which jumped back into the program and ran it on (X237's review, r03, r03b, r04), and a constituent the jump had
@@ -142,7 +142,7 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   `fail_revoked_module_end.a68`, `fin_kept.a68`, `fin_par_postlude.a68`, `tests/ffi/fail_fin_durable.a68`,
   `fail_fin_in_callback.a68`, `tests/repl/fin_session_*.in`.
 
-- **X242a**: a deadlock that a callback brings about while the user task waits at a `DOWN` outside every parallel clause
+- **X242a** `856063a`: a deadlock that a callback brings about while the user task waits at a `DOWN` outside every parallel clause
   (the callback, called by a thread of the C library, releases the last durable callback) was reported by the compiled
   engines as a parallel clause's, with no origin position and on the callback's task path, where the reference engines
   name the user task's `DOWN` in task main (X238's defect D1: the failure outcomes were not equivalent, Foundation

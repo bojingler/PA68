@@ -2,7 +2,7 @@
 
 *ALGOL 68 is dead. And we have killed it, with our compilers that were never finished.*
 
-What comes next, and by what the releases are reached (last update 2026-12-14). What has landed is in
+What comes next, and by what the releases are reached (last update 2026-12-22). What has landed is in
 `CHANGELOG.md`, the long account of each change in its commit message. The normative basis is the Foundation
 Specification in `spec/`; the implementation documents are in `doc/`; the checks that gate every commit are in
 `doc/validation.md`. Every open item begins with the release it belongs to.
@@ -19,8 +19,10 @@ placed by a scheduler of shared memory, a computation divided with the host's wo
 Since 0.5.0: two independent reviews of the front end's rules found no soundness defect behind their repairs (pure
 routine texts and deterministic bodies, X204, X205, X209; declarations without a declarer, X211); an exhausted stack in
 a task is that task's failure (X203, D115), and a program says the stacks it needs (X210, D117); D80 holds across a
-module's boundary (X202); the bodies of `DPAR FOR` loops run on a device by their OpenCL C text (V7a to V7c). The whole
-check takes about seventeen minutes, a validation about half an hour (`doc/validation.md`).
+module's boundary (X202); the bodies of `DPAR FOR` loops run on a device by their OpenCL C text (V7a to V7c). C
+functions call back into a program (X215), and every engine finds a program's C libraries as the system's linker does
+(X235); a jump out of a routine that a file keeps, where it fails, names where the routine was set (X242), and `event not
+mended` the program's call and the place in the file (X241c). The reference interpreter is built for WebAssembly (W1).
 
 ## Releases and version numbers
 
@@ -51,7 +53,7 @@ decision D105).
 ### Release 0.6.0 (next)
 
 - [0.6.0] `VEC` is completed (decisions D87 to D90): the changes V7d to V10 below. The Beta 1 work below that has
-  landed by then goes with it (X213 to X215 are in work).
+  landed by then goes with it.
 
 ### The reference interpreter on a page (D128; what is built: `doc/web.md`)
 
@@ -94,11 +96,12 @@ Beta 1 promises that a program that is accepted keeps its meaning from here on. 
 what it still needs (the items are under their areas below):
 
 - Every construct of the Foundation Specification implemented or excluded by name in a conformance statement:
-  `spec/conformance.md` (Draft 1) becomes final, each of its 19 rows "not built" built or named "otherwise" or
-  "excluded" by a decision. Beside the items below (`L next random`, a unit's own profile, the parts of
-  `spec/modules.md` section 10, the routine bounds in bodies, stopping a future nothing reaches) the rows name
-  `W-abandoned-failure`, RES stropping, variadic C functions, and diagnostics as JSON, `-Werror`, recording and
-  replay. Two rows are stale: imported interfaces (built since 0.3.0) and the devices of `VEC` (since 0.5.0).
+  `spec/conformance.md` (Draft 1, the owner's text) becomes final. Decided (2026-12-21 and 22, D131 to D134):
+  - built: the random numbers of every real size and the conversion keys (X247, in work), an interface that says whether
+    a routine's purity was checked or trusted (X248);
+  - excluded by Foundation Amendment 6: a unit's own profile (X249, in work); renaming in a call goes from Companion M;
+  - left out of Beta 1 and said in `doc/`: the six refusals below that may be lifted later, diagnostics as JSON,
+    `-Werror`, recording and replay, and that programs compiled through C give no memory back.
 - The foreign interface and modules with visibility through `ACCESS` alone and interface files: there (callbacks:
   X215, D119, D120; the collector's caches of threads that end: X229); the chapter of the foreign interface is still
   to become a revision candidate (below).
@@ -106,16 +109,19 @@ what it still needs (the items are under their areas below):
 - No soundness defect of the deterministic extensions known, confirmed by an independent review of the front end's
   rules: the reviews are done (2026-12-11 and 2026-12-12; X204, X209 and X211 repaired their findings). What the
   promise still needs:
-  - meanings that change when corrected: an event routine or a format's routine over a loop's control or a conformity
-    clause's specification that has ended (Transput, below: the owner's question);
-  - engines that disagree: the engines that load C libraries and those that link them, in what is left (Foreign
-    interface, below);
+  - meanings that change when corrected: a routine kept by a file over a loop's control or a conformity clause's
+    specification that has ended fails with `F-scope` (decided 2026-12-21, D132; X249, in work);
+  - engines that disagree: a union that holds a `LONG REAL` or `LONG COMPL` beside a larger mode loses bits through C
+    where the C compiler copies it by its long double (X244, in work); a library's own calls into another library
+    (Foreign interface, below).
 
   Legal programs that are refused (`E-MODE-3` for a routine text in parentheses, calls of row elements in bodies, the
   routine bounds in bodies) may be accepted after Beta 1: lifting a refusal keeps the promise.
-- The diagnostic codes frozen (`doc/diagnostics.md`), with the conformance statement: not started.
-- Fourteen clean nights in a row of the nightly matrix (D82: it runs behind each day's landings): the count starts with
-  the first nightly behind X216.
+- The diagnostic codes frozen (`doc/diagnostics.md`): decided (2026-12-21, D131) that every code keeps its meaning, class
+  and number from Beta 1 on, the specification's below 100 and the implementation's from 100; the list and the check
+  that holds it are X245, in work.
+- Fourteen clean nights in a row of the nightly matrix (D82: it runs behind each day's landings): the count
+  stands at three.
 
 ## Open items, by area
 
@@ -199,6 +205,8 @@ construct costs in `doc/`.
 
 ### Native emitter and optimiser
 
+- [later] `putf` with a dynamic replicator, natively with `--opt`, is some per cent slower since X242: two holes without
+  parameters are put in place at every replicator.
 - [later] Through C a signalling NaN is kept through a `SHORT REAL`'s `-` and `ABS` and a `SHORT COMPL`'s `I`, `-`,
   `CONJ`, `RE` and `IM` only because gcc folds the conversions at `-O2` (`pa_fit_f` takes a double; a build at `-O0`
   quiets it: `doc/floating.md`, X230c).
@@ -219,6 +227,8 @@ construct costs in `doc/`.
 
 ### Runtime and collector
 
+- [0.6.0] `PA68_VEC_VERBOSE=1` does not count the first kernel call of a search or a count: `rt/c/pa68simd.c` notes the
+  call before the variable has been read.
 - [Beta 2] A task's stack that ends inside the runtime, a foreign function, an open group or a helper thread ends the
   program (D115, `doc/native.md`, X203b); the library's offers run kernels with frames of 44 KiB below that margin.
 - [Beta 2] A recursion without an end through `PAR` fills the memory on the native engine (24 GiB in 17 s: every
@@ -264,8 +274,7 @@ construct costs in `doc/`.
 ### Foreign interface (`spec/foreign_interface.md` section 12)
 
 - [Beta 1] The chapter as a revision candidate (callbacks are built: X215, D119, D120).
-- [Beta 1] The owner's word on two decisions X235 built: every engine reads a library's name as the system's linker
-  does (a script for the linker, an archive: O3, option A), and a hole onto a thread-local object is refused.
+- [later] A hole onto a thread-local object of a C library is refused; lifting the refusal keeps the promise of Beta 1.
 - [Beta 1] A library's own calls into another library, or into a name an engine executable exports, bind by the
   engine's scope, where the engine and its C library come first: a library that calls a function another library of
   the program defines (`strlen`) gets the C library's there, the linked program the other library's. The engines
@@ -320,6 +329,13 @@ construct costs in `doc/`.
 
 ### Checks, tools, documents
 
+- [Beta 1] The checks that bound a time (`cbcost`, `readycost`, `coexec`) miss their bounds beside two other heavy runs
+  and pass when repeated: a miss is to be measured again by the check itself, beside a build without the change or in
+  more rounds, before it counts.
+- [Beta 1] The documents in `doc/` state the facts of Beta 1 by functionality, in short paragraphs and without measured
+  figures (X246, in work: the library and the modules first).
+- [later] Measurements a platform: one tool, one file a platform, the same tables, so that platforms can be compared.
+  Behind the first round of optimisations; `doc/` itself states no figure.
 - [later] `pa68parse` alone refuses a program that applies a monadic operator an access clause reveals: without the
   module it reads the operator as a cast's declarer (`E-SYN-29`); a compilation, which has the module, takes it (X239's
   review, O4).
