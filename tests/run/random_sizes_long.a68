@@ -1,0 +1,21 @@
+COMMENT the Report's generators of pseudo-random numbers at the two long sizes, as random_sizes.a68 has the others: where
+  L last random begins, three draws, and the steps from 0, from the greatest integer and from three integers below 0.
+  A draw is printed with twelve places; tests/fp/random_long.a68 has every bit of it.  The expected numbers are
+  worked out apart, in whole numbers COMMENT
+BEGIN
+  print (("long real: begins at ", whole (long_last_random, 0), newline));
+  TO 3 DO LONG REAL x = long_random; print ((fixed (x, 0, 12), " from ", whole (long_last_random, 0), newline)) OD;
+  FOR k TO 5 DO
+    LONG INT a := CASE k IN LONG 0, long_max_int, - LONG 1, - long_max_int, - long_max_int - LONG 1 ESAC;
+    LONG REAL x = long_next_random (a);
+    print ((fixed (x, 0, 12), " ", whole (a, 0), newline))
+  OD;
+  print (("long long real: begins at ", whole (long_long_last_random, 0), newline));
+  TO 3 DO LONG LONG REAL x = long_long_random; print ((fixed (x, 0, 12), " from ", whole (long_long_last_random, 0), newline)) OD;
+  FOR k TO 5 DO
+    LONG LONG INT a := CASE k IN LONG LONG 0, long_long_max_int, - LONG LONG 1, - long_long_max_int, - long_long_max_int - LONG LONG 1 ESAC;
+    LONG LONG REAL x = long_long_next_random (a);
+    print ((fixed (x, 0, 12), " ", whole (a, 0), newline))
+  OD;
+  SKIP
+END

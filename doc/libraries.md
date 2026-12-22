@@ -1100,12 +1100,76 @@ and compares lengths with `strlen`; what it prints depends on no machine.
 top 53 bits as a `REAL` in [0, 1), `draw` steps and yields both, `random_row (seed, n)` n values,
 `nth_seed (seed, k)` the k-th successor. The Report's `random` and `last random` keep shared state and
 are ineligible in deterministic bodies (`doc/purity.md`); this generator is usable there because its
-state is a value. (The Report's generator is in the standard prelude: `next random (a)` steps the integer
-that `a` names, `a := (a * 6364136223846793005 + 1442695040888963407) MOD (max int + 1)`, and yields its top
-53 bits as a real in [0, 1); `random` is `next random (last random)`, RR 10.5.1.b, and `last random` starts
-at `ROUND (max int / 2)`, RR 10.5.1.a. Assigning to `last random` repeats a sequence, on every engine.)
+state is a value.
+
+## The Report's generators: `L next random`, `L last random`, `L random`
+
+The standard prelude has the Report's generators (RR 10.2.3.12.k, 10.5.1) for every size of `INT` and `REAL`.
+
+- `L next random (a)` replaces the integer that `a` names by the next one of a sequence, and yields the real in
+  [0, 1) that belongs to it.
+- `L last random` is a variable of the size.
+- `L random` is `L next random (L last random)`.
+
+The sizes are apart: `short random` does not move `last random`.
+
+### The sequences
+
+| Size | `L next random (a)` makes `a` | the real |
+|---|---|---|
+| `SHORT SHORT SHORT` | `(a * 93 + 53) MOD 2 ** 7` | the upper bit over 2: 0 or 0.5 |
+| `SHORT SHORT` | `(a * 6349 + 23987) MOD 2 ** 15` | the upper 4 bits over 16 |
+| `SHORT` | `(a * 1537436533 + 506952121) MOD 2 ** 31` | the upper 24 bits over 2 ** 24 |
+| plain | `(a * 6364136223846793005 + 1442695040888963407) MOD 2 ** 63` | the upper 53 bits over 2 ** 53 |
+| `LONG` | `(a * 153768694881664918790288820067665170669 + 109868892285679042574255323937582682217) MOD 2 ** 127` | the upper 64 bits over 2 ** 64 |
+| `LONG LONG` | `(a * 50141207163067146115882814002305138341 + 53870916543990694728593683146796803677) MOD 2 ** 127` | the upper 64 bits over 2 ** 64 |
+
+A sequence passes every integer of [L 0, L max int] before one returns: 128 of them at the smallest size, 32 768 at
+the next.
+
+Every size has a multiplier and an increment of its own. So `long random` and `long long random` are two sequences, and
+the same integer given to two sizes begins different draws.
+
+The work is done in whole numbers, and no draw overflows. An integer below zero counts modulo `L max int + 1`.
+
+The sequences are part of what a program means: the same draws give the same values on every engine and every
+processor.
+
+### The reals
+
+The reals lie at equal steps, each as likely as another. The greatest is one step below 1, and 1 is never yielded.
+
+The step is the distance that values of the size have just below 1. So the smallest size has two different reals, and
+the next has sixteen.
+
+A `REAL` that is drawn and then shortened to such a size can round to 1.
+
+The lowest places of a draw repeat early. The last bit of a draw has the period 256 at `SHORT`, 2048 at the plain size
+and 4096 at `SHORT SHORT`.
+
+A program that wants a few values takes them from the upper places, as `ENTIER (6 * random)` does.
+
+### Where a sequence begins
+
+`L last random` begins at `L max int / L 2` rounded to an integer: 64, 16 384, 2 ** 30, 2 ** 62 and 2 ** 126.
+
+A program that assigns to it begins a sequence of its own choice. The same assignation begins the same sequence again.
+
+### In a deterministic body
+
+`L random` and `L last random` are state that every task shares. A deterministic body or a pure routine text that
+applies one is refused (`E-EFF-4`).
+
+`L next random` of an integer that the body declares itself is in order.
 
 ## Tests
+
+`tests/tools/random-check.py` (in `make check-lib`) has the generators of pseudo-random numbers as a model in whole
+numbers.
+
+- It asks the model itself first: the whole period of the two smallest sizes, equal shares, neighbours and triples, and
+  that no two sizes draw the same numbers.
+- Then it compares the engines with the model, from states drawn at random and from the ends of every size.
 
 `make check-lib` runs `tests/lib/*.a68` under the three engines against shared goldens; the tests name no library
 file, the modules are found by their names. It also verifies that `rt/lib/chartables.a68` is the generated text and

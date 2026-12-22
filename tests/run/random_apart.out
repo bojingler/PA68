@@ -1,0 +1,6 @@
+from the beginning: 3 4 5 5 4, 0 0 0 1, 0 0 0, 0 0, 0; first draws 3 11 10 2 13 apart
+from 0: 3 4 5 5 4, 0 0 0 1, 0 0 0, 0 0, 0; first draws 11 3 2 10 5 apart
+from 1: 6 2 7 4 4, 0 0 0 1, 0 0 0, 0 0, 0; first draws 14 15 13 8 9 apart
+from 2: 5 4 3 5 4, 0 0 2 0, 0 0 0, 0 0, 0; first draws 1 10 8 7 14 apart
+from 3: 4 5 4 2 6, 0 0 1 1, 0 0 0, 0 0, 0; first draws 5 6 3 5 3 apart
+from 4: 3 6 5 4 2, 1 0 1 0, 0 0 0, 0 0, 0; first draws 8 1 14 4 7 apart

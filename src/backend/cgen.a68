@@ -573,7 +573,7 @@ DEF
     hole_grp1 ("arcsin", 123);
     hole_grp1 ("arctan", 124);
     hole_grp1 ("pi", 125);
-    hole_grp1 ("random", 126);
+    hole_grp (("transput origin", "transput origin now", "transput origin back"), 126);
     hole_grp1 ("max int", 127);
     hole_grp1 ("min int", 128);
     hole_grp (("max real", "infinity"), 129);
@@ -655,7 +655,6 @@ DEF
     hole_grp1 ("vec ready", 205);
     hole_grp1 ("callback settle", 206);
     hole_grp (("revoking", "revoked", "kept call", "kept done"), 207);
-    hole_grp (("transput origin", "transput origin now", "transput origin back"), 208);
     # (X123) the routines whose frames a closure of non-primal scope is made over (the parent of the routine it makes) #
     [] BOOL home_of_closure =
       BEGIN [1 : nr + 1] BOOL h; FOR k TO nr + 1 DO h[k] := FALSE OD;
@@ -1149,7 +1148,8 @@ DEF
               ((lreal | "pa_rml_asin(" | "pa_rm_asin" + ff + "(") + r1 + ")"),
               ((lreal | "pa_rml_atan(" | "pa_rm_atan" + ff + "(") + r1 + ")"),
               ((psize > 0 | "3.141592653589793238462643383279502884L" | "3.14159265358979323846")),
-              ("pa_random()"),
+              # (X241c, Foundation 3.8) the origin of the transput #
+              (CASE v IN "pa_h_origin_here(" + nd + ")", "pa_h_origin_now()" OUT "pa_h_origin_back(" + a1 + ")" ESAC),
               # environment enquiries #
               ((psize = -1 | "INT32_MAX" |: psize = -2 | "INT16_MAX" |: psize = -3 | "INT8_MAX" |: psize > 0 | "PA_WIDE_MAX" | "INT64_MAX")),
               ((psize = -1 | "INT32_MIN" |: psize = -2 | "INT16_MIN" |: psize = -3 | "INT8_MIN" |: psize > 0 | "PA_WIDE_MIN" | "INT64_MIN")),
@@ -1255,9 +1255,7 @@ DEF
               ("pa_h_callback_settle(" + a1 + ")"),
               # (X242) the revocation by fin #
               (CASE v IN "pa_h_revoking(" + a1 + ", " + a2 + ")", "pa_h_revoked(" + a1 + ")",
-                 "pa_h_kept_call(" + a1 + ")", "pa_h_kept_done()" OUT fail_expr ("implementation", nd, "hole " + name + " is not implemented by the C backend", ct) ESAC),
-              # (X241c, Foundation 3.8) the origin of the transput #
-              (CASE v IN "pa_h_origin_here(" + nd + ")", "pa_h_origin_now()" OUT "pa_h_origin_back(" + a1 + ")" ESAC)
+                 "pa_h_kept_call(" + a1 + ")", "pa_h_kept_done()" OUT fail_expr ("implementation", nd, "hole " + name + " is not implemented by the C backend", ct) ESAC)
             OUT fail_expr ("implementation", nd, "hole " + name + " is not implemented by the C backend", ct)
             ESAC
       END;

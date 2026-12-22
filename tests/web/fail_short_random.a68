@@ -1,8 +1,0 @@
-COMMENT fail_short_random - where LONG REAL is refused (the browser's engine, D128), the short random generators are
-  refused too: the reference interpreter computes their sequence in its host's LONG REAL, and the x87 format and a wider
-  one part after the first step.  REAL random is the prelude's own and runs.  A test of the refusal, not an example COMMENT
-BEGIN
-  REAL x = random; print ((x >= 0.0 AND x < 1.0, new_line));
-  SHORT REAL y = short_random;
-  print ((y, new_line))
-END

@@ -1,0 +1,4 @@
+fail_random_sizes.a68:5:40: error E-EFF-4: call of shortrandom (shared read / write), which is not in the deterministic primitive set, inside DPAR FOR
+fail_random_sizes.a68:6:26: error E-EFF-4: use of longlastrandom, a variable of the standard environment (shared read / write), inside DPAR
+fail_random_sizes.a68:6:63: error E-EFF-4: use of longlastrandom, a variable of the standard environment (shared read / write), inside DPAR
+fail_random_sizes.a68:9:53: error E-EFF-4: use of shortlastrandom, a variable of the standard environment (shared read / write), inside a pure routine text

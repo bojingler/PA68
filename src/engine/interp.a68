@@ -2729,7 +2729,7 @@ DEF
     hole_grp (("ln", "log"), 101);
     hole_grp (("cos", "sin", "tan", "arccos", "arcsin", "arctan"), 102);
     hole_grp1 ("pi", 103);
-    hole_grp1 ("random", 104);
+    hole_grp (("transput origin", "transput origin now", "transput origin back"), 104);
     hole_grp1 ("max int", 105);
     hole_grp1 ("min int", 106);
     hole_grp (("max real", "min real"), 107);
@@ -2812,7 +2812,6 @@ DEF
     hole_grp1 ("vec ready", 184);
     hole_grp1 ("callback settle", 185);
     hole_grp (("revoking", "revoked", "kept call", "kept done"), 186);
-    hole_grp (("transput origin", "transput origin now", "transput origin back"), 187);
     PROC mk_string = (REF Act act, STRING s) Value: string_value (s, char_mode, current_env (act));
     PROC compl_parts = (Value v, REF LONG REAL re, REF LONG REAL im) VOID:
       BEGIN REF StructVal s = struct_of (v); IF s ISNT REF StructVal (NIL) THEN re := real_of (v OF (fields OF s)[1]); im := real_of (v OF (fields OF s)[2]) ELSE re := real_of (v); im := LONG 0.0 FI END;
@@ -3414,8 +3413,6 @@ DEF
       BEGIN r := r_fun (lr, CASE variant IN rf_cos, rf_sin, rf_tan, rf_arccos, rf_arcsin, rf_arctan ESAC, real_of (a1)) END;
     PROC hole_pi = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN r := (psize > 0 | long_pi |: psize = 0 | LONG 3.141592653589793115997963468544185161590576171875 | long_of_treal (treal_of (long_pi)))   # binary64 pi exactly; the host's for the LONG sizes # END;
-    PROC hole_random = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
-      BEGIN r := next_random END;
     # environment enquiries #
     PROC hole_max_int = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN
@@ -3823,7 +3820,7 @@ DEF
     # an item of the platform record: the routine of the runtime that the compiled engines ask too (rt/c/pa68platform.c, X96) #
     PROC hole_platform_item = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       r := long_of_tint (foreign_platform_item (tint_of (int_of (a1))));
-    [1 : 187] PROC (REF Task, REF Act, INT, REF [] Value, INT, INT, INT, INT, INT, BOOL, Value, Value, REF Value, REF BOOL) VOID hole_op;
+    [1 : 186] PROC (REF Task, REF Act, INT, REF [] Value, INT, INT, INT, INT, INT, BOOL, Value, Value, REF Value, REF BOOL) VOID hole_op;
     # (X106) the failures of hole, by a number: their messages were places in the frame of hole #
     PROC hole_failed = (REF Task task, INT node, INT why, STRING name) VOID:
       CASE why IN
@@ -3973,8 +3970,6 @@ DEF
       FI;
     PROC arctan2 = (BOOL long, LONG REAL y, LONG REAL x) LONG REAL:
       (long | long_arctan2 (y, x) | BEGIN INT st := 0; TREAL r = arctan2_64 (treal_of (y), treal_of (x), st); long_of_treal (realmath_outcome (r, st)) END);
-    LONG REAL random_state := LONG 0.5;
-    PROC next_random = LONG REAL: BEGIN random_state := (random_state * LONG 9821.0 + LONG 0.211327); random_state := random_state - ENTIER random_state; random_state END;
 
     # (X140) the dispatch rows, filled here where the run begins: their routines apply helpers declared after them,
       and a routine value stored before a declaration that it applies would be tested at every call #
@@ -4137,7 +4132,7 @@ DEF
     hole_op[101] := hole_ln;
     hole_op[102] := hole_cos;
     hole_op[103] := hole_pi;
-    hole_op[104] := hole_random;
+    hole_op[104] := hole_transput_origin;
     hole_op[105] := hole_max_int;
     hole_op[106] := hole_min_int;
     hole_op[107] := hole_max_real;
@@ -4220,7 +4215,6 @@ DEF
     hole_op[184] := hole_vec_ready;
     hole_op[185] := hole_callback_settle;
     hole_op[186] := hole_revoking;
-    hole_op[187] := hole_transput_origin;
     COMMENT (W1, D128) LONG REAL on a host whose long double is not the x87 format of the other engines.  The interpreter keeps
       every real in the host's LONG REAL and computes the LONG sizes there, the shorter ones in their own formats (TREAL,
       round_real).  Where the host's format is wider than the x87 one (binary128: WebAssembly, the reference interpreter of
@@ -4281,17 +4275,6 @@ DEF
       ELSE plain_op[op OF instrs[pc]] (task, act, pc)
       FI;
     IF refuse_long THEN FOR k FROM 0 TO io_count DO plain_op[k] := exec_op[k]; exec_op[k] := op_long_checked OD FI;
-    COMMENT (W1) the one value E1 computes beyond an exact conversion in the host's LONG REAL for a shorter size: the
-      sequence of the short random generators (next_random, its state a LONG REAL), which the x87 format and a wider
-      one part after its first step.  Refused with LONG REAL: every other value of the shorter sizes is computed in
-      binary64 (TREAL) or converted exactly (doc/web.md, "LONG REAL") COMMENT
-    PROC hole_random_refused = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
-      BEGIN INT caller = caller_instr OF act;   # (the routine of the prelude that holds the hole: its call is the program's) #
-            INT at = (in_environment (units, env_units, node) | (caller > 0 | node OF instrs[caller] | node) | node);
-            fail (task, "implementation", at, "the short random generators are not available here: they compute their sequence in the x87 format of the other engines, which the long double of this host is not (pa68run of an installation on x86-64 runs the program)");
-            set := FALSE
-      END;
-    IF refuse_long THEN hole_op[104] := hole_random_refused FI;
     # ---- the program: prelude modules first, their frames stay as the globals ---- #
     WHILE ncalls_away > 0 DO call_home (calls_away[1]) OD;   # (F6b-2) what a run before this one left out, a failed input of a session: its functions have returned before this run begins #
     REF Frame outer := NIL; REF Task main_task := NIL;

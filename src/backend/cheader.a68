@@ -128,7 +128,6 @@ DEF
     "PA_TLS(int pa_task_index_base, = 0)               /* > 0 while the worker runs the iterations of a DPAR FOR chunk: where the index belongs in the path */",
     "PA_TLS(int64_t pa_task_index, = 0)                /* the index of the iteration under way; written into the path by pa_task_path_sync */",
     "PA_TLS(int64_t pa_transput_origin, = 0)          /* (X241c) the node of the transput call the fiber is inside (Foundation 3.8), 0 for none; saved with a fiber''s context */",
-    "PA_STATE(pa_real pa_random_state, = 0.5)",
     "PA_STATE(int32_t pa_posix_errno, = 0)",
     "PA_STATE(pa_int pa_file_stdin, = 0) PA_STATE(pa_int pa_file_stdout, = 1) PA_STATE(pa_int pa_file_stderr, = 2)   /* REF FILE values point at these */",
     "PA_STATE(int32_t *pa_open_fds, = NULL) PA_STATE(int pa_nopen_fds, = 0) PA_STATE(int pa_open_fds_cap, = 0)   /* descriptors opened by the program: a close of any other is EBADF */",
@@ -847,7 +846,6 @@ DEF
     "static inline pa_real pa_log10(pa_real x, int64_t node) { if (x <= 0.0 && PA_CHECK_REAL) pa_fail(""real exception"", node, ""logarithm of a nonpositive number""); return pa_rm_log10(x); }",
     "static inline pa_real pa_lnf(pa_real x, int64_t node) { if (x <= 0.0 && PA_CHECK_REAL) pa_fail(""real exception"", node, ""logarithm of a nonpositive number""); return pa_rm_lnf(x); }",
     "static inline pa_real pa_log10f(pa_real x, int64_t node) { if (x <= 0.0 && PA_CHECK_REAL) pa_fail(""real exception"", node, ""logarithm of a nonpositive number""); return pa_rm_log10f(x); }",
-    "static inline pa_real pa_random(void) { pa_random_state = pa_random_state * 9821.0 + 0.211327; pa_random_state -= floor(pa_random_state); return pa_random_state; }",
     "static inline pa_real pa_arctan2(pa_real y, pa_real x) { return pa_rm_arctan2(y, x); }",
     "",
     "/* ---- the GNU POSIX names (ga68''s prelude) over the system layer ---- */",
@@ -1255,6 +1253,6 @@ DEF
     "}"
   );
   # (M3) a hash of the header, a part of an interface's abi (src/driver/pa68c.a68): objects made under another runtime header are refused #
-  PUB STRING c_header_hash = "3be2e24a5a72ff37";
+  PUB STRING c_header_hash = "9030162ee61dfc08";
   SKIP
 FED

@@ -1,0 +1,22 @@
+COMMENT the generators of the two long sizes to the last bit: a draw is a whole number over 2 ** 64, so the greatest is one
+  step below 1 and none is rounded up to it.  tests/run/random_sizes_long.a68 has them with twelve places COMMENT
+BEGIN
+  print (("long real: begins at ", whole (long_last_random, 0), newline));
+  TO 3 DO LONG REAL x = long_random; print ((whole (ROUND (x * LONG 18446744073709551616.0), 0), " from ", whole (long_last_random, 0), newline)) OD;
+  FOR k TO 5 DO
+    LONG INT a := CASE k IN LONG 0, long_max_int, - LONG 1, - long_max_int, - long_max_int - LONG 1 ESAC;
+    LONG REAL x = long_next_random (a);
+    print ((whole (ROUND (x * LONG 18446744073709551616.0), 0), " ", whole (a, 0), newline))
+  OD;
+  print (("long long real: begins at ", whole (long_long_last_random, 0), newline));
+  TO 3 DO LONG LONG REAL x = long_long_random; print ((whole (ROUND (x * LONG LONG 18446744073709551616.0), 0), " from ", whole (long_long_last_random, 0), newline)) OD;
+  FOR k TO 5 DO
+    LONG LONG INT a := CASE k IN LONG LONG 0, long_long_max_int, - LONG LONG 1, - long_long_max_int, - long_long_max_int - LONG LONG 1 ESAC;
+    LONG LONG REAL x = long_long_next_random (a);
+    print ((whole (ROUND (x * LONG LONG 18446744073709551616.0), 0), " ", whole (a, 0), newline))
+  OD;
+  LONG INT before := LONG 103853268492367864418039243978980546862; LONG REAL greatest = long_next_random (before);
+  print ((greatest < LONG 1.0, " ", whole (ROUND (greatest * LONG 18446744073709551616.0), 0), " ", before = long_max_int, newline));
+  LONG LONG INT too := LONG LONG 4331002051302337622302426288714863482; LONG LONG REAL most = long_long_next_random (too);
+  print ((most < LONG LONG 1.0, " ", whole (ROUND (most * LONG LONG 18446744073709551616.0), 0), " ", too = long_long_max_int, newline))
+END

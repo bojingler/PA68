@@ -189,7 +189,6 @@ pa_real pa_x_ln(pa_real x, int64_t node) { return pa_ln(x, node); }
 pa_real pa_x_log10(pa_real x, int64_t node) { return pa_log10(x, node); }
 pa_real pa_x_lnf(pa_real x, int64_t node) { return pa_lnf(x, node); }
 pa_real pa_x_log10f(pa_real x, int64_t node) { return pa_log10f(x, node); }
-pa_real pa_x_random(void) { return pa_random(); }
 pa_real pa_x_arctan2(pa_real y, pa_real x) { return pa_arctan2(y, x); }
 int pa_x_fd_is_open(int32_t fd) { return pa_fd_is_open(fd); }
 void pa_x_fd_opened(int32_t fd) { pa_fd_opened(fd); }

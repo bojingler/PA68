@@ -7,6 +7,14 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-22
 
+- **X247a**: `L next random` and `L last random` at every size (they were declared for `REAL` alone), and `L random` as
+  the Report has it, `L next random (L last random)` (RR 10.2.3.12.k, 10.5.1). The other five sizes drew from a
+  generator of the engines, one state for all of them, a `REAL` in the runtime and a `LONG REAL` in the interpreter, so
+  that the engines parted, and a draw could be 1.0 at the short sizes. One text of the prelude now, in whole numbers: a
+  generator modulo `L max int + 1` of full period for every size, no two of them with the same numbers, the real cut to
+  the steps its format has just below 1, so that every draw is below 1 and as likely as another. The draws of `random`
+  itself are what they were. The hole `random` is gone from the engines and the runtime. `tests/run/random_sizes.a68`,
+  `random_sizes_long.a68`, `random_apart.a68`, `tests/fp/random_long.a68`, `tests/tools/random-check.py`.
 - **X249e**: an event routine, or a routine of a format a file keeps, over a loop's control or the specification of a
   conformity clause that has ended is `F-scope` where the file calls it, as over any other environ that has ended; it
   ran where the block around lived, and failed inside a clause of labels only. A loop whose control such a routine

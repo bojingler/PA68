@@ -145,6 +145,7 @@ def table(sizes=SIZES, bytes_sizes=BYTES_SIZES, beyond=False):
         for f in ["sqrt", "exp", "ln", "cos", "arccos", "sin", "arcsin", "tan", "arctan"]:
             A.append(App("10.2.3.12.b to j", f"{l}{f}", [R], R, ident=True))
         A.append(App("10.2.3.12.k", f"{l}next_random", ["REF " + I], R, ident=True))
+        A.append(App("10.5.1.a", f"{l}last_random", [], "REF " + I, ident=True)); A.append(App("10.5.1.b", f"{l}random", [], R, ident=True))
         A.append(App("10.2.1.c", f"{l}max_int", [], I, ident=True))
         A.append(App("10.2.1.f", f"{l}max_real", [], R, ident=True)); A.append(App("10.2.1.g", f"{l}small_real", [], R, ident=True))
         A.append(App("10.2.1.j", f"{l}bits_width", [], "INT", ident=True))
@@ -161,7 +162,6 @@ def table(sizes=SIZES, bytes_sizes=BYTES_SIZES, beyond=False):
         A.append(App("10.2.1", name, [], "INT", ident=True))
     for name in ["null_character", "flip", "flop", "errorchar", "blank"]:
         A.append(App("10.2.1.q to u", name, [], "CHAR", ident=True))
-    A.append(App("10.5.1.a", "last_random", [], "REF INT", ident=True)); A.append(App("10.5.1.b", "random", [], "REAL", ident=True))
     # 10.2.3.6: characters; 10.2.3.10: strings
     op("10.2.3.6.a", R_ALL, ["CHAR", "CHAR"], "BOOL"); op("10.2.3.6.b", ["+"], ["CHAR", "CHAR"], "STRING")
     op("10.2.3.10.a to f", R_ALL, ["STRING", "STRING"], "BOOL"); op("10.2.3.10.g", R_ALL, ["STRING", "CHAR"], "BOOL")
@@ -179,9 +179,6 @@ def table(sizes=SIZES, bytes_sizes=BYTES_SIZES, beyond=False):
 
 # what the Report has and PA/68 lacks, with the reason (a line here that the front end takes is told: take it out then)
 KNOWN = {}
-for L in SIZES:
-    if L: KNOWN[f"{tagpre(L)}next_random (REF {L}INT) {L}REAL"] = \
-        "10.2.3.12.k at the other lengths: only the plain generator (10.5.1) is there; the narrow reals need a design (a real below 1 at FP4)"
 
 def letters(n):
     s = ""

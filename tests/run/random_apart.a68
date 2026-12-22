@@ -1,0 +1,51 @@
+COMMENT no two sizes draw the same numbers.  The first eight draws of L next random of every size (RR 10.2.3.12.k), once from where
+  L last random begins and then from equal small integers.  For every two sizes a line has at how many of the eight
+  places the draws agree when both are cut to the steps of the coarser size: 2 for SHORT SHORT SHORT, 16 for SHORT SHORT,
+  2 ** 24 for the others.  Between the four finer sizes that is nowhere.  The two smallest have too few values for that:
+  a SHORT SHORT draw agrees with another at fewer than four places, and the halves that SHORT SHORT SHORT draws are not
+  the halves of any other size at all eight.  Behind them stand the first draws of the five finer sizes in sixteenths: from
+  the beginning and from 0 they are five different ones.  The expected numbers are worked out apart, in whole numbers COMMENT
+BEGIN
+  [] INT steps = (2, 16, 16777216, 16777216, 16777216, 16777216);
+  [1 : 6, 1 : 8] INT drawn;   # the upper 24 bits of the draws #
+  PROC draw_from = (BOOL beginning, INT start) VOID:
+    BEGIN SHORT SHORT SHORT INT a := (beginning | short_short_short_last_random | SHORTEN SHORTEN SHORTEN start);
+          SHORT SHORT INT b := (beginning | short_short_last_random | SHORTEN SHORTEN start);
+          SHORT INT c := (beginning | short_last_random | SHORTEN start);
+          INT d := (beginning | last_random | start);
+          LONG INT e := (beginning | long_last_random | LENG start);
+          LONG LONG INT f := (beginning | long_long_last_random | LENG LENG start);
+          FOR i TO 8 DO
+            drawn[1, i] := ENTIER (LENG LENG LENG short_short_short_next_random (a) * 16777216.0);
+            drawn[2, i] := ENTIER (LENG LENG short_short_next_random (b) * 16777216.0);
+            drawn[3, i] := ENTIER (LENG short_next_random (c) * 16777216.0);
+            drawn[4, i] := ENTIER (next_random (d) * 16777216.0);
+            drawn[5, i] := SHORTEN ENTIER (long_next_random (e) * LONG 16777216.0);
+            drawn[6, i] := SHORTEN SHORTEN ENTIER (long_long_next_random (f) * LONG LONG 16777216.0)
+          OD
+    END;
+  PROC agreeing = (INT one, other) INT:
+    BEGIN INT step = 16777216 OVER steps[one]; INT n := 0;
+          FOR i TO 8 DO (drawn[one, i] OVER step = drawn[other, i] OVER step | n +:= 1) OD;
+          n
+    END;
+  FOR k FROM - 1 TO 4 DO
+    draw_from (k < 0, k); print (((k < 0 | "from the beginning:" | "from " + whole (k, 0) + ":")));
+    BOOL apart := TRUE;
+    FOR one TO 5 DO
+      FOR other FROM one + 1 TO 6 DO
+        INT n = agreeing (one, other); print ((" ", whole (n, 0)));
+        IF n >= CASE one IN 8, 4 OUT 1 ESAC THEN apart := FALSE FI
+      OD;
+      (one < 5 | print (","))
+    OD;
+    print ("; first draws");
+    FOR one FROM 2 TO 6 DO
+      print ((" ", whole (drawn[one, 1] OVER 1048576, 0)));
+      FOR other FROM one + 1 TO 6 DO
+        IF k <= 0 AND drawn[one, 1] OVER 1048576 = drawn[other, 1] OVER 1048576 THEN apart := FALSE FI
+      OD
+    OD;
+    print (((apart | " apart" | " NOT APART"), newline))
+  OD
+END

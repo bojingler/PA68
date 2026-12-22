@@ -8,7 +8,7 @@ commas outside brackets and strings.  An item is taken where every parameter has
 (the table MAKE) and its result can be printed (or is VOID); the others are counted as not tried, by their modes.  A
 program is `BEGIN print ((APPLICATION, new_line)) END` (the value is used, so the optimiser cannot delete it).  The
 refusal is status 70 and a first line on the standard error `prog.a68:2:...: error F-implementation:` with the text of the
-refusal of LONG REAL (or of the short random generators); a refusal positioned in the prelude is an application that
+refusal of LONG REAL; a refusal positioned in the prelude is an application that
 escaped (the review of W1: LENG of a COMPL put in place by the optimiser).  Ends with 1 where one is not refused so."""
 import argparse, concurrent.futures, os, re, shutil, subprocess, sys, tempfile, threading
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -19,6 +19,7 @@ LONGISH = re.compile(r"\bLONG\s+(LONG\s+)?(REAL|COMPL)\b")
 MAKE = {"INT": "1", "REAL": "1.5", "BOOL": "TRUE", "CHAR": '"a"', "STRING": '"ab"', "BITS": "2r101",
         "LONG INT": "LENG 3", "LONG LONG INT": "LENG LENG 3", "LONG BITS": "LENG 2r101", "LONG LONG BITS": "LENG LENG 2r101",
         "COMPL": "(1.5 I 0.5)", "SHORT REAL": "SHORTEN 1.5", "SHORT INT": "SHORTEN 1",
+        "REF LONG INT": "(LOC LONG INT := LENG 3)", "REF LONG LONG INT": "(LOC LONG LONG INT := LENG LENG 3)",
         "LONG REAL": "LENG 1.5", "LONG LONG REAL": "LENG LENG 1.5", "LONG COMPL": "LENG (1.5 I 0.5)",
         "LONG LONG COMPL": "LENG LENG (1.5 I 0.5)",
         "REF LONG REAL": "(LOC LONG REAL := LENG 1.5)", "REF LONG LONG REAL": "(LOC LONG LONG REAL := LENG LENG 1.5)",
@@ -27,7 +28,7 @@ MAKE = {"INT": "1", "REAL": "1.5", "BOOL": "TRUE", "CHAR": '"a"', "STRING": '"ab
 PRINTABLE = {"INT", "REAL", "BOOL", "CHAR", "STRING", "BITS", "LONG INT", "LONG LONG INT", "LONG BITS", "LONG LONG BITS",
              "COMPL", "SHORT REAL", "SHORT INT", "LONG REAL", "LONG LONG REAL", "LONG COMPL", "LONG LONG COMPL",
              "REF LONG REAL", "REF LONG LONG REAL", "REF LONG COMPL", "REF LONG LONG COMPL", "VOID"}
-REFUSALS = ("LONG REAL is not available here", "the short random generators are not available here")
+REFUSALS = ("LONG REAL is not available here",)
 
 def split_top(text, sep=","):
     """text cut at sep outside brackets and strings"""

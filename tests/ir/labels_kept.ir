@@ -1,207 +1,207 @@
-routine 1986 program at 8:1: 0 parameters, 15 slots, parent 1
-  38657: enter
-  38658: loc REF FILE
-  38659: st [0:1] %38658
-  38660: loc REF FLEX [] CHAR (%0 %0)
-  38661: st [0:2] %38660
-  38662: const CHAR x
-  38663: rowed FLEX [] CHAR %38662
-  38664: assign REF FLEX [] CHAR %38660 %38663
-  38665: ld REF FILE [0:1]
-  38666: ld REF FLEX [] CHAR [0:2]
-  38667: unite UNION (REF [] CHAR, REF [] [] CHAR, REF [] [] [] CHAR, REF FLEX [] CHAR) %38666
-  38668: ld PROC (REF FILE, UNION (REF [] CHAR, REF [] [] CHAR, REF [] [] [] CHAR, REF FLEX [] CHAR)) VOID [1:1345]
-  38669: hole INT transput origin ()
-  38670: call VOID %38668 (%38665 %38667)
-  38671: hole VOID transput origin back (%38669)
-  38672: enter age
-  38673: env INT current
-  38674: st [0:6] %38673
-  38675: enter copy
-  38676: ld REF FILE [0:1]
-  38677: ld INT [0:6]
-  38678: closure PROC (REF FILE) BOOL routine 1987 scope %38677
-  38679: ld PROC (REF FILE, PROC (REF FILE) BOOL) VOID [1:1308]
-  38680: hole INT transput origin ()
-  38681: call VOID %38679 (%38676 %38678)
-  38682: hole VOID transput origin back (%38680)
-  38683: label L2063
-  38684: skip VOID
-  38685: leave keep
-  38686: leave keep
-  38687: br L2064
-  38688: label L2064
-  38689: skip VOID
-  38690: enter age
-  38691: env INT current
-  38692: st [0:7] %38691
-  38693: enter copy
-  38694: const FLEX [] CHAR nd
-  38695: ld INT [0:7]
-  38696: closure PROC INT routine 1988 scope %38695
-  38697: display FLEX [] PROC INT (%38696)
-  38698: display FLEX [] PROC FORMAT ()
-  38699: display FORMAT (%38694 %38697 %38698)
-  38700: unite UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), FORMAT, PROC (REF FILE) VOID) %38699
-  38701: const INT 1
-  38702: unite UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), FORMAT, PROC (REF FILE) VOID) %38701
-  38703: display [] UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), FORMAT, PROC (REF FILE) VOID) (%38700 %38702)
-  38704: ld PROC ([] UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), FORMAT, PROC (REF FILE) VOID)) VOID [1:1541]
-  38705: hole INT transput origin ()
-  38706: call VOID %38704 (%38703)
-  38707: hole VOID transput origin back (%38705)
-  38708: label L2065
-  38709: skip VOID
-  38710: leave keep
-  38711: leave keep
-  38712: enter age
-  38713: env INT current
-  38714: st [0:8] %38713
-  38715: enter copy
-  38716: ld INT [0:8]
-  38717: closure PROC VOID routine 1989 scope %38716
-  38718: void %38717
-  38719: label L2066
-  38720: skip VOID
-  38721: leave keep
-  38722: leave keep
-  38723: enter
-  38724: loc REF INT
-  38725: st [0:3] %38724
-  38726: const INT 1
-  38727: assign REF INT %38724 %38726
-  38728: ld REF FILE [0:1]
-  38729: closure PROC (REF FILE) BOOL routine 1990 scope current
-  38730: ld PROC (REF FILE, PROC (REF FILE) BOOL) VOID [1:1308]
-  38731: hole INT transput origin ()
-  38732: call VOID %38730 (%38728 %38729)
-  38733: hole VOID transput origin back (%38731)
-  38734: label L2067
-  38735: skip VOID
-  38736: leave
-  38737: enter age
-  38738: env INT current
-  38739: st [0:9] %38738
-  38740: enter copy
-  38741: const INT 1
-  38742: const INT 1
-  38743: st [0:4] %38742
-  38744: const INT 1
-  38745: st [0:10] %38744
-  38746: st [0:11] %38741
-  38747: enter age
-  38748: env INT current
-  38749: st [0:12] %38748
-  38750: enter copy
-  38751: label L2068
-  38752: ld INT [0:4]
-  38753: ld INT [0:10]
-  38754: ld INT [0:11]
-  38755: loop-test BOOL %38752 %38753 %38754
-  38756: brfalse %38755 L2069
-  38757: ld REF FILE [0:1]
-  38758: ld INT [0:12]
-  38759: closure PROC (REF FILE) BOOL routine 1991 scope %38758
-  38760: ld PROC (REF FILE, PROC (REF FILE) BOOL) VOID [1:1308]
-  38761: hole INT transput origin ()
-  38762: call VOID %38760 (%38757 %38759)
-  38763: hole VOID transput origin back (%38761)
-  38764: ld INT [0:4]
-  38765: ld INT [0:10]
-  38766: ld INT [0:11]
-  38767: loop-more BOOL %38764 %38765 %38766
-  38768: brfalse %38767 L2069
-  38769: loop-step INT %38764 %38765
-  38770: st [0:4] %38769
-  38771: br L2068
-  38772: label L2069
-  38773: leave keep
-  38774: leave keep
-  38775: label L2070
-  38776: skip VOID
-  38777: leave keep
-  38778: leave keep
-  38779: const INT 1
-  38780: const INT 1
-  38781: st [0:5] %38780
-  38782: const INT 1
-  38783: st [0:13] %38782
-  38784: st [0:14] %38779
-  38785: enter age
-  38786: env INT current
-  38787: st [0:15] %38786
-  38788: enter copy
-  38789: label L2071
-  38790: ld INT [0:5]
-  38791: ld INT [0:13]
-  38792: ld INT [0:14]
-  38793: loop-test BOOL %38790 %38791 %38792
-  38794: brfalse %38793 L2072
-  38795: ld REF FILE [0:1]
-  38796: ld INT [0:15]
-  38797: closure PROC (REF FILE) BOOL routine 1992 scope %38796
-  38798: ld PROC (REF FILE, PROC (REF FILE) BOOL) VOID [1:1308]
-  38799: hole INT transput origin ()
-  38800: call VOID %38798 (%38795 %38797)
-  38801: hole VOID transput origin back (%38799)
-  38802: ld INT [0:5]
-  38803: ld INT [0:13]
-  38804: ld INT [0:14]
-  38805: loop-more BOOL %38802 %38803 %38804
-  38806: brfalse %38805 L2072
-  38807: loop-step INT %38802 %38803
-  38808: st [0:5] %38807
-  38809: br L2071
-  38810: label L2072
-  38811: leave keep
-  38812: leave keep
-  38813: leave
-  38814: ret
-routine 1987 routine at 10:28: 1 parameters, 1 slots, parent 1986, PROC (REF FILE) BOOL
-  38815: jump up 1 L2063
-  38816: skip BOOL
-  38817: ret %38816
-routine 1988 format-unit at 12:18: 0 parameters, 1 slots, parent 1986, PROC INT
-  38818: const BOOL TRUE
-  38819: brfalse %38818 L2074
-  38820: jump up 1 L2065
-  38821: skip INT
-  38822: st [0:1] %38821
-  38823: br L2073
-  38824: label L2074
-  38825: const INT 1
-  38826: st [0:1] %38825
-  38827: label L2073
-  38828: ld INT [0:1]
-  38829: ret %38828
-routine 1989 routine at 13:21: 0 parameters, 0 slots, parent 1986, PROC VOID
-  38830: jump up 1 L2066
-  38831: ret
-routine 1990 routine at 14:40: 1 parameters, 1 slots, parent 1986, PROC (REF FILE) BOOL
-  38832: ld REF INT [1:3]
-  38833: const INT 1
-  38834: hole REF INT int plusab (%38832 %38833)
-  38835: void %38834
-  38836: jump up 1 L2067
-  38837: skip BOOL
-  38838: ret %38837
-routine 1991 routine at 15:42: 1 parameters, 2 slots, parent 1986, PROC (REF FILE) BOOL
-  38839: ld INT [1:4]
-  38840: const INT 0
-  38841: hole BOOL int gt (%38839 %38840)
-  38842: brfalse %38841 L2076
-  38843: jump up 1 L2070
-  38844: skip BOOL
-  38845: st [0:2] %38844
-  38846: br L2075
-  38847: label L2076
-  38848: const BOOL FALSE
-  38849: st [0:2] %38848
-  38850: label L2075
-  38851: ld BOOL [0:2]
-  38852: ret %38851
-routine 1992 routine at 16:41: 1 parameters, 1 slots, parent 1986, PROC (REF FILE) BOOL
-  38853: ld INT [1:5]
-  38854: const INT 1
-  38855: hole BOOL int eq (%38853 %38854)
-  38856: ret %38855
+routine 1991 program at 8:1: 0 parameters, 15 slots, parent 1
+  38956: enter
+  38957: loc REF FILE
+  38958: st [0:1] %38957
+  38959: loc REF FLEX [] CHAR (%0 %0)
+  38960: st [0:2] %38959
+  38961: const CHAR x
+  38962: rowed FLEX [] CHAR %38961
+  38963: assign REF FLEX [] CHAR %38959 %38962
+  38964: ld REF FILE [0:1]
+  38965: ld REF FLEX [] CHAR [0:2]
+  38966: unite UNION (REF [] CHAR, REF [] [] CHAR, REF [] [] [] CHAR, REF FLEX [] CHAR) %38965
+  38967: ld PROC (REF FILE, UNION (REF [] CHAR, REF [] [] CHAR, REF [] [] [] CHAR, REF FLEX [] CHAR)) VOID [1:1355]
+  38968: hole INT transput origin ()
+  38969: call VOID %38967 (%38964 %38966)
+  38970: hole VOID transput origin back (%38968)
+  38971: enter age
+  38972: env INT current
+  38973: st [0:6] %38972
+  38974: enter copy
+  38975: ld REF FILE [0:1]
+  38976: ld INT [0:6]
+  38977: closure PROC (REF FILE) BOOL routine 1992 scope %38976
+  38978: ld PROC (REF FILE, PROC (REF FILE) BOOL) VOID [1:1318]
+  38979: hole INT transput origin ()
+  38980: call VOID %38978 (%38975 %38977)
+  38981: hole VOID transput origin back (%38979)
+  38982: label L2063
+  38983: skip VOID
+  38984: leave keep
+  38985: leave keep
+  38986: br L2064
+  38987: label L2064
+  38988: skip VOID
+  38989: enter age
+  38990: env INT current
+  38991: st [0:7] %38990
+  38992: enter copy
+  38993: const FLEX [] CHAR nd
+  38994: ld INT [0:7]
+  38995: closure PROC INT routine 1993 scope %38994
+  38996: display FLEX [] PROC INT (%38995)
+  38997: display FLEX [] PROC FORMAT ()
+  38998: display FORMAT (%38993 %38996 %38997)
+  38999: unite UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), FORMAT, PROC (REF FILE) VOID) %38998
+  39000: const INT 1
+  39001: unite UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), FORMAT, PROC (REF FILE) VOID) %39000
+  39002: display [] UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), FORMAT, PROC (REF FILE) VOID) (%38999 %39001)
+  39003: ld PROC ([] UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), FORMAT, PROC (REF FILE) VOID)) VOID [1:1551]
+  39004: hole INT transput origin ()
+  39005: call VOID %39003 (%39002)
+  39006: hole VOID transput origin back (%39004)
+  39007: label L2065
+  39008: skip VOID
+  39009: leave keep
+  39010: leave keep
+  39011: enter age
+  39012: env INT current
+  39013: st [0:8] %39012
+  39014: enter copy
+  39015: ld INT [0:8]
+  39016: closure PROC VOID routine 1994 scope %39015
+  39017: void %39016
+  39018: label L2066
+  39019: skip VOID
+  39020: leave keep
+  39021: leave keep
+  39022: enter
+  39023: loc REF INT
+  39024: st [0:3] %39023
+  39025: const INT 1
+  39026: assign REF INT %39023 %39025
+  39027: ld REF FILE [0:1]
+  39028: closure PROC (REF FILE) BOOL routine 1995 scope current
+  39029: ld PROC (REF FILE, PROC (REF FILE) BOOL) VOID [1:1318]
+  39030: hole INT transput origin ()
+  39031: call VOID %39029 (%39027 %39028)
+  39032: hole VOID transput origin back (%39030)
+  39033: label L2067
+  39034: skip VOID
+  39035: leave
+  39036: enter age
+  39037: env INT current
+  39038: st [0:9] %39037
+  39039: enter copy
+  39040: const INT 1
+  39041: const INT 1
+  39042: st [0:4] %39041
+  39043: const INT 1
+  39044: st [0:10] %39043
+  39045: st [0:11] %39040
+  39046: enter age
+  39047: env INT current
+  39048: st [0:12] %39047
+  39049: enter copy
+  39050: label L2068
+  39051: ld INT [0:4]
+  39052: ld INT [0:10]
+  39053: ld INT [0:11]
+  39054: loop-test BOOL %39051 %39052 %39053
+  39055: brfalse %39054 L2069
+  39056: ld REF FILE [0:1]
+  39057: ld INT [0:12]
+  39058: closure PROC (REF FILE) BOOL routine 1996 scope %39057
+  39059: ld PROC (REF FILE, PROC (REF FILE) BOOL) VOID [1:1318]
+  39060: hole INT transput origin ()
+  39061: call VOID %39059 (%39056 %39058)
+  39062: hole VOID transput origin back (%39060)
+  39063: ld INT [0:4]
+  39064: ld INT [0:10]
+  39065: ld INT [0:11]
+  39066: loop-more BOOL %39063 %39064 %39065
+  39067: brfalse %39066 L2069
+  39068: loop-step INT %39063 %39064
+  39069: st [0:4] %39068
+  39070: br L2068
+  39071: label L2069
+  39072: leave keep
+  39073: leave keep
+  39074: label L2070
+  39075: skip VOID
+  39076: leave keep
+  39077: leave keep
+  39078: const INT 1
+  39079: const INT 1
+  39080: st [0:5] %39079
+  39081: const INT 1
+  39082: st [0:13] %39081
+  39083: st [0:14] %39078
+  39084: enter age
+  39085: env INT current
+  39086: st [0:15] %39085
+  39087: enter copy
+  39088: label L2071
+  39089: ld INT [0:5]
+  39090: ld INT [0:13]
+  39091: ld INT [0:14]
+  39092: loop-test BOOL %39089 %39090 %39091
+  39093: brfalse %39092 L2072
+  39094: ld REF FILE [0:1]
+  39095: ld INT [0:15]
+  39096: closure PROC (REF FILE) BOOL routine 1997 scope %39095
+  39097: ld PROC (REF FILE, PROC (REF FILE) BOOL) VOID [1:1318]
+  39098: hole INT transput origin ()
+  39099: call VOID %39097 (%39094 %39096)
+  39100: hole VOID transput origin back (%39098)
+  39101: ld INT [0:5]
+  39102: ld INT [0:13]
+  39103: ld INT [0:14]
+  39104: loop-more BOOL %39101 %39102 %39103
+  39105: brfalse %39104 L2072
+  39106: loop-step INT %39101 %39102
+  39107: st [0:5] %39106
+  39108: br L2071
+  39109: label L2072
+  39110: leave keep
+  39111: leave keep
+  39112: leave
+  39113: ret
+routine 1992 routine at 10:28: 1 parameters, 1 slots, parent 1991, PROC (REF FILE) BOOL
+  39114: jump up 1 L2063
+  39115: skip BOOL
+  39116: ret %39115
+routine 1993 format-unit at 12:18: 0 parameters, 1 slots, parent 1991, PROC INT
+  39117: const BOOL TRUE
+  39118: brfalse %39117 L2074
+  39119: jump up 1 L2065
+  39120: skip INT
+  39121: st [0:1] %39120
+  39122: br L2073
+  39123: label L2074
+  39124: const INT 1
+  39125: st [0:1] %39124
+  39126: label L2073
+  39127: ld INT [0:1]
+  39128: ret %39127
+routine 1994 routine at 13:21: 0 parameters, 0 slots, parent 1991, PROC VOID
+  39129: jump up 1 L2066
+  39130: ret
+routine 1995 routine at 14:40: 1 parameters, 1 slots, parent 1991, PROC (REF FILE) BOOL
+  39131: ld REF INT [1:3]
+  39132: const INT 1
+  39133: hole REF INT int plusab (%39131 %39132)
+  39134: void %39133
+  39135: jump up 1 L2067
+  39136: skip BOOL
+  39137: ret %39136
+routine 1996 routine at 15:42: 1 parameters, 2 slots, parent 1991, PROC (REF FILE) BOOL
+  39138: ld INT [1:4]
+  39139: const INT 0
+  39140: hole BOOL int gt (%39138 %39139)
+  39141: brfalse %39140 L2076
+  39142: jump up 1 L2070
+  39143: skip BOOL
+  39144: st [0:2] %39143
+  39145: br L2075
+  39146: label L2076
+  39147: const BOOL FALSE
+  39148: st [0:2] %39147
+  39149: label L2075
+  39150: ld BOOL [0:2]
+  39151: ret %39150
+routine 1997 routine at 16:41: 1 parameters, 1 slots, parent 1991, PROC (REF FILE) BOOL
+  39152: ld INT [1:5]
+  39153: const INT 1
+  39154: hole BOOL int eq (%39152 %39153)
+  39155: ret %39154

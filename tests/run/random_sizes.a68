@@ -1,0 +1,38 @@
+COMMENT the Report's generators of pseudo-random numbers at every size (RR 10.2.3.12.k, 10.5.1): L next random steps the
+  integer it is given and yields the real of [0, 1) that belongs to it, L last random is a variable of the size and
+  L random the step of it.  For every size: where last random begins, three draws with the state behind each, and the
+  steps from 0, from the greatest integer and from three integers below 0, which a program may set and which count
+  modulo L max int + 1.  A draw is printed as the integer it is over the number of steps in [0, 1) of its size (2, 16,
+  2 ** 24, 2 ** 53).  The expected numbers are worked out apart, in whole numbers.  The two long sizes are in
+  random_sizes_long.a68 COMMENT
+BEGIN
+  print (("short short short real: begins at ", whole (short_short_short_last_random, 0), newline));
+  TO 3 DO SHORT SHORT SHORT REAL x = short_short_short_random; print ((whole (ROUND (LENG LENG LENG x * 2.0), 0), " from ", whole (short_short_short_last_random, 0), newline)) OD;
+  FOR k TO 5 DO
+    SHORT SHORT SHORT INT a := CASE k IN SHORT SHORT SHORT 0, short_short_short_max_int, - SHORT SHORT SHORT 1, - short_short_short_max_int, - short_short_short_max_int - SHORT SHORT SHORT 1 ESAC;
+    SHORT SHORT SHORT REAL x = short_short_short_next_random (a);
+    print ((whole (ROUND (LENG LENG LENG x * 2.0), 0), " ", whole (a, 0), newline))
+  OD;
+  print (("short short real: begins at ", whole (short_short_last_random, 0), newline));
+  TO 3 DO SHORT SHORT REAL x = short_short_random; print ((whole (ROUND (LENG LENG x * 16.0), 0), " from ", whole (short_short_last_random, 0), newline)) OD;
+  FOR k TO 5 DO
+    SHORT SHORT INT a := CASE k IN SHORT SHORT 0, short_short_max_int, - SHORT SHORT 1, - short_short_max_int, - short_short_max_int - SHORT SHORT 1 ESAC;
+    SHORT SHORT REAL x = short_short_next_random (a);
+    print ((whole (ROUND (LENG LENG x * 16.0), 0), " ", whole (a, 0), newline))
+  OD;
+  print (("short real: begins at ", whole (short_last_random, 0), newline));
+  TO 3 DO SHORT REAL x = short_random; print ((whole (ROUND (LENG x * 16777216.0), 0), " from ", whole (short_last_random, 0), newline)) OD;
+  FOR k TO 5 DO
+    SHORT INT a := CASE k IN SHORT 0, short_max_int, - SHORT 1, - short_max_int, - short_max_int - SHORT 1 ESAC;
+    SHORT REAL x = short_next_random (a);
+    print ((whole (ROUND (LENG x * 16777216.0), 0), " ", whole (a, 0), newline))
+  OD;
+  print (("real: begins at ", whole (last_random, 0), newline));
+  TO 3 DO REAL x = random; print ((whole (ROUND (x * 9007199254740992.0), 0), " from ", whole (last_random, 0), newline)) OD;
+  FOR k TO 5 DO
+    INT a := CASE k IN 0, max_int, - 1, - max_int, - max_int - 1 ESAC;
+    REAL x = next_random (a);
+    print ((whole (ROUND (x * 9007199254740992.0), 0), " ", whole (a, 0), newline))
+  OD;
+  SKIP
+END

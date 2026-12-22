@@ -221,7 +221,7 @@ DEF
             STRING head = (sp = 0 | name | name[LWB name : sp - 1]);
             head = "int" OR head = "real" OR head = "bits" OR head = "bool" OR head = "char" OR head = "compl" OR head = "sema" OR head = "max" OR head = "min"
             OR head = "pi" OR head = "exp" OR head = "sqrt" OR head = "sin" OR head = "cos" OR head = "tan" OR head = "ln" OR head = "log" OR head = "arccos"
-            OR head = "arcsin" OR head = "arctan" OR head = "infinity" OR head = "minus" OR head = "small" OR head = "random" OR head = "errno" OR head = "posix"
+            OR head = "arcsin" OR head = "arctan" OR head = "infinity" OR head = "minus" OR head = "small" OR head = "errno" OR head = "posix"
             OR head = "blank" OR head = "flip" OR head = "flop" OR head = "eof" OR head = "errorchar" OR head = "null" OR head = "replacement" OR head = "stop" OR head = "assert"
             OR head = "blocking"   { (F6b) no safepoint between `blocking begin` and `blocking end`: the thread is not counted as active there }
             OR name = "vec ready"   { (X172d) a load of the layer's word }
@@ -351,7 +351,7 @@ DEF
     hole_grp1 ("max abs char", 89);
     hole_grp (("null character", "flip", "flop", "errorchar", "blank", "replacement char", "eof char"), 90);
     hole_grp1 ("max bits", 91);
-    hole_grp1 ("random", 92);
+    hole_grp (("transput origin", "transput origin now", "transput origin back"), 92);
     hole_grp (("stand in", "stand out", "stand back"), 93);
     hole_grp (("gets", "getchar", "read", "get"), 94);
     hole_grp (("stdin", "stdout", "stderr"), 95);
@@ -370,7 +370,6 @@ DEF
     hole_grp (("sema up", "sema down"), 108);
     hole_grp (("fgets", "fgetc", "fopen", "fcreate", "fclose", "fsize", "lseek", "fback", "fputs", "fputc", "strerror", "perror", "argc", "argv", "getenv", "puts", "putchar", "posix exit", "jit init", "jit load", "jit args", "text to real", "blocking begin", "blocking end", "platform item", "event base", "event storage", "event alive", "fflush", "vec sum real", "vec sum int", "vec real rows", "vec real scalar", "vec real monadic", "vec int rows", "vec int scalar", "vec int monadic", "vec widen", "vec real to int", "vec find char", "vec find last char", "vec count char", "vec offer real", "vec offer int", "vec offer widen", "vec offer entier", "same routine", "callback settle", "revoking", "revoked", "kept call", "kept done", "fforward"), 109);
     hole_grp1 ("vec ready", 110);
-    hole_grp (("transput origin", "transput origin now", "transput origin back"), 111);
     FOR i TO ni DO IF op OF instrs[i] = io_dpar THEN FOR k TO b OF instrs[i] DO INT sp = extra[a OF instrs[i] + k - 1]; IF sp >= 1 AND sp <= ni THEN spawn_index_n[sp] := k; spawn_group_n[sp] := i FI OD FI OD;
     { the type of every declaration slot comes from the loads and stores that use it, as in the C backend }
     [1 : nr] INT slot_base_n; INT total_slots := 0;
@@ -4705,7 +4704,15 @@ DEF
                 IF dst /= "" THEN line (("        movl $", CASE v IN "0", "84", "70", "42", "32", "65533", "65535" ESAC, ", 0", dst)) FI
               END,
               BEGIN IF dst /= "" THEN line ("        movq $-1, %rax"); store_bits_result FI END,
-              BEGIN line ("        call pa_x_random"); store_real_result END,
+              BEGIN { (X241c, Foundation 3.8) the origin of the transput: a word of the fiber (rt/c/pa68rt.h), read and written in
+                      place; here: the call's node, the origin before into dst; now: the origin; back: the origin given }
+                IF v = 3 THEN load_int (a1, "%rax"); STRING o = tls_addr ("pa_transput_origin", "%rcx"); line (("        movq %rax, ", o))
+                ELSE STRING o = tls_addr ("pa_transput_origin", "%rcx");
+                     line (("        movq ", o, ", %rax"));
+                     IF v = 1 THEN line (("        movq $", wk (node), ", %rdx")); line (("        movq %rdx, ", o)) FI;
+                     IF dst /= "" THEN line (("        movq %rax, 0", dst)) FI
+                FI
+              END,
               BEGIN { stand in, stand out, stand back }
                 IF dst /= "" THEN lea_runtime (("pa_file_" + CASE v IN "stdin", "stdout", "stderr" ESAC), "%rax"); line (("        movq %rax, 0", dst)); line (("        movq $0, 8", dst)) FI
               END,
@@ -4758,15 +4765,6 @@ DEF
                 line ("        xorl %eax, %eax"); line (("        cmpq $0, ", val (a1))); line (("        jle ", no));
                 IF pic THEN lea_runtime ("pa_vec_on", "%rax"); line ("        movzbl (%rax), %eax") ELSE line ("        movzbl pa_vec_on(%rip), %eax") FI;
                 line ((no, ":")); IF dst /= "" THEN line (("        movb %al, 0", dst)) FI
-              END,
-              BEGIN { (X241c, Foundation 3.8) the origin of the transput: a word of the fiber (rt/c/pa68rt.h), read and written in
-                      place; here: the call's node, the origin before into dst; now: the origin; back: the origin given }
-                IF v = 3 THEN load_int (a1, "%rax"); STRING o = tls_addr ("pa_transput_origin", "%rcx"); line (("        movq %rax, ", o))
-                ELSE STRING o = tls_addr ("pa_transput_origin", "%rcx");
-                     line (("        movq ", o, ", %rax"));
-                     IF v = 1 THEN line (("        movq $", wk (node), ", %rdx")); line (("        movq %rdx, ", o)) FI;
-                     IF dst /= "" THEN line (("        movq %rax, 0", dst)) FI
-                FI
               END
             OUT fail_call ("implementation", i, "hole " + raw + " is not generated natively yet")
             ESAC

@@ -1,1 +1,0 @@
-fail_short_random.a68:6:18: error F-implementation: the short random generators are not available here: they compute their sequence in the x87 format of the other engines, which the long double of this host is not (pa68run of an installation on x86-64 runs the program) in task main

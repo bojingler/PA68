@@ -360,5 +360,6 @@ the-quick-brown-fox QUICK
 
 A long text or row is searched and cut by every worker; a short one where the call stands. A text taken from a
 variable is copied for the call: who searches one long text many times holds it as a value once
-(`[] CHAR t = text`) and passes that. The Report's `random` keeps shared state and cannot be called in a
-deterministic body; `RANDOM`'s generator can.
+(`[] CHAR t = text`) and passes that. The Report's generators are there for every size: `random`, `long_random`,
+`short_next_random (a)`, `long_last_random := LONG 7`. `random` and `last_random` keep shared state and cannot stand
+in a deterministic body; `next_random` of an integer that the body declares can, and so can `RANDOM`'s generator.

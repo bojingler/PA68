@@ -374,7 +374,7 @@ DEF
                             "bits leng", "bits shorten", "bits pack", "bits set", "bits clear", "bits test",
                             "compl plus", "compl minus", "compl times", "compl div", "compl eq", "compl ne", "compl neg", "compl id", "compl abs", "compl arg", "compl conj",
                             "compl re", "compl im", "compl i", "compl pow", "compl plusab", "compl minusab", "compl timesab", "compl divab",
-                            "sqrt", "exp", "ln", "log", "cos", "arccos", "sin", "arcsin", "tan", "arctan", "pi", "random",
+                            "sqrt", "exp", "ln", "log", "cos", "arccos", "sin", "arcsin", "tan", "arctan", "pi",
                             "max int", "min int", "max real", "min real", "small real", "int width", "real width", "exp width", "bits width", "bytes width",
                             "int lengths", "int shorths", "real lengths", "real shorths", "bits lengths", "bits shorths", "bytes lengths", "bytes shorths",
                             "max abs char", "null character", "flip", "flop", "errorchar", "blank", "max bits", "infinity", "minus infinity", "replacement char",

@@ -47,7 +47,7 @@ pipe that ends where the text given ends.
 - No C function. A call of one (`NEST C`) fails at its position with `F-implementation`, "the C function ... is not
   among the symbols of the reference engine"; a C object likewise. There is no linker and no C library: a program that
   names a library in a link pragmat is refused before it runs (status 3).
-- No `LONG REAL` and no short random generator (below).
+- No `LONG REAL` (below).
 
 ## Files
 
@@ -120,19 +120,17 @@ What does not count:
   format: neither is concerned. The refusal is a wrapper on the interpreter's dispatch row, installed only on such a
   host (`src/engine/interp.a68`).
 
-### The short random generators
+### The shorter sizes
 
-Beyond `LONG REAL` itself, the interpreter computes one value a program can see in its host's `LONG REAL`: the sequence
-of the short random generators (`short_random`, `short_short_random`, `short_short_short_random`). Their state is a
-`LONG REAL` (`next_random` in `src/engine/interp.a68`), and the x87 format and binary128 part after its first step.
-They are refused at the call in the same way, with a line of their own ("the short random generators are not available
-here: ..."; `tests/web/fail_short_random.a68`). `random` of `REAL` is the prelude's own generator of integers and runs.
+The shorter sizes give the values of every other engine. None of what computes them depends on the host's `long double`:
 
-Everything else of the shorter sizes is computed in binary64 (`TREAL`: the arithmetic, `r_fun` for the elementary
-functions, `arctan2`) or converted exactly: the reading of a denotation (`real_of_text_fmt`), the rounding to a
-shorter format (`round_fmt`, `scale2`: halvings, doublings and comparisons), the widening of a binary64 value
-(`long_of_treal`), `pi` of the shorter sizes (binary64's pi, rounded), and the prelude's `LENG` and `SHORTEN` of a
-`REAL` it reads.
+- The arithmetic, the elementary functions (`r_fun`) and `arctan2` are computed in binary64 (`TREAL`).
+- The reading of a denotation (`real_of_text_fmt`) and the widening of a binary64 value (`long_of_treal`) are exact.
+- The rounding to a shorter format (`round_fmt`, `scale2`) consists of halvings, doublings and comparisons.
+- `pi` of the shorter sizes is binary64's, rounded.
+- The prelude's `LENG` and `SHORTEN` of a `REAL` it reads are exact.
+- The generators of pseudo-random numbers work in whole numbers (`tests/run/random_sizes.a68`). `long random`, `long next
+  random` and those of `LONG LONG` yield a `LONG REAL`: the program's call of one is refused.
 
 ### With the optimiser
 

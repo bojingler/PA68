@@ -94,7 +94,6 @@ DEF
   PUB PROC short_short_short_sqrt = (SHORT SHORT SHORT REAL x) SHORT SHORT SHORT REAL: NEST PA68 "shortshortshortsqrt", short_short_short_exp = (SHORT SHORT SHORT REAL x) SHORT SHORT SHORT REAL: NEST PA68 "shortshortshortexp", short_short_short_ln = (SHORT SHORT SHORT REAL x) SHORT SHORT SHORT REAL: NEST PA68 "shortshortshortln",
            short_short_short_cos = (SHORT SHORT SHORT REAL x) SHORT SHORT SHORT REAL: NEST PA68 "shortshortshortcos", short_short_short_arccos = (SHORT SHORT SHORT REAL x) SHORT SHORT SHORT REAL: NEST PA68 "shortshortshortarccos", short_short_short_sin = (SHORT SHORT SHORT REAL x) SHORT SHORT SHORT REAL: NEST PA68 "shortshortshortsin",
            short_short_short_arcsin = (SHORT SHORT SHORT REAL x) SHORT SHORT SHORT REAL: NEST PA68 "shortshortshortarcsin", short_short_short_tan = (SHORT SHORT SHORT REAL x) SHORT SHORT SHORT REAL: NEST PA68 "shortshortshorttan", short_short_short_arctan = (SHORT SHORT SHORT REAL x) SHORT SHORT SHORT REAL: NEST PA68 "shortshortshortarctan";
-  PUB PROC short_short_short_random = SHORT SHORT SHORT REAL: NEST PA68 "shortshortshortrandom";
   # SHORT SHORT INT #
   PUB OP + = (SHORT SHORT INT a, b) SHORT SHORT INT: NEST PA68 "shortshortint plus", - = (SHORT SHORT INT a, b) SHORT SHORT INT: NEST PA68 "shortshortint minus", * = (SHORT SHORT INT a, b) SHORT SHORT INT: NEST PA68 "shortshortint times",
          / = (SHORT SHORT INT a, b) SHORT SHORT REAL: NEST PA68 "shortshortint div", % = (SHORT SHORT INT a, b) SHORT SHORT INT: NEST PA68 "shortshortint over", %* = (SHORT SHORT INT a, b) SHORT SHORT INT: NEST PA68 "shortshortint mod",
@@ -145,7 +144,6 @@ DEF
   PUB PROC short_short_sqrt = (SHORT SHORT REAL x) SHORT SHORT REAL: NEST PA68 "shortshortsqrt", short_short_exp = (SHORT SHORT REAL x) SHORT SHORT REAL: NEST PA68 "shortshortexp", short_short_ln = (SHORT SHORT REAL x) SHORT SHORT REAL: NEST PA68 "shortshortln",
            short_short_cos = (SHORT SHORT REAL x) SHORT SHORT REAL: NEST PA68 "shortshortcos", short_short_arccos = (SHORT SHORT REAL x) SHORT SHORT REAL: NEST PA68 "shortshortarccos", short_short_sin = (SHORT SHORT REAL x) SHORT SHORT REAL: NEST PA68 "shortshortsin",
            short_short_arcsin = (SHORT SHORT REAL x) SHORT SHORT REAL: NEST PA68 "shortshortarcsin", short_short_tan = (SHORT SHORT REAL x) SHORT SHORT REAL: NEST PA68 "shortshorttan", short_short_arctan = (SHORT SHORT REAL x) SHORT SHORT REAL: NEST PA68 "shortshortarctan";
-  PUB PROC short_short_random = SHORT SHORT REAL: NEST PA68 "shortshortrandom";
   # SHORT INT #
   PUB OP + = (SHORT INT a, b) SHORT INT: NEST PA68 "shortint plus", - = (SHORT INT a, b) SHORT INT: NEST PA68 "shortint minus", * = (SHORT INT a, b) SHORT INT: NEST PA68 "shortint times",
          / = (SHORT INT a, b) SHORT REAL: NEST PA68 "shortint div", % = (SHORT INT a, b) SHORT INT: NEST PA68 "shortint over", %* = (SHORT INT a, b) SHORT INT: NEST PA68 "shortint mod",
@@ -196,7 +194,6 @@ DEF
   PUB PROC short_sqrt = (SHORT REAL x) SHORT REAL: NEST PA68 "shortsqrt", short_exp = (SHORT REAL x) SHORT REAL: NEST PA68 "shortexp", short_ln = (SHORT REAL x) SHORT REAL: NEST PA68 "shortln",
            short_cos = (SHORT REAL x) SHORT REAL: NEST PA68 "shortcos", short_arccos = (SHORT REAL x) SHORT REAL: NEST PA68 "shortarccos", short_sin = (SHORT REAL x) SHORT REAL: NEST PA68 "shortsin",
            short_arcsin = (SHORT REAL x) SHORT REAL: NEST PA68 "shortarcsin", short_tan = (SHORT REAL x) SHORT REAL: NEST PA68 "shorttan", short_arctan = (SHORT REAL x) SHORT REAL: NEST PA68 "shortarctan";
-  PUB PROC short_random = SHORT REAL: NEST PA68 "shortrandom";
   # INT #
   PUB OP + = (INT a, b) INT: NEST PA68 "int plus", - = (INT a, b) INT: NEST PA68 "int minus", * = (INT a, b) INT: NEST PA68 "int times",
          / = (INT a, b) REAL: NEST PA68 "int div", % = (INT a, b) INT: NEST PA68 "int over", %* = (INT a, b) INT: NEST PA68 "int mod",
@@ -297,7 +294,6 @@ DEF
   PUB PROC long_sqrt = (LONG REAL x) LONG REAL: NEST PA68 "longsqrt", long_exp = (LONG REAL x) LONG REAL: NEST PA68 "longexp", long_ln = (LONG REAL x) LONG REAL: NEST PA68 "longln",
            long_cos = (LONG REAL x) LONG REAL: NEST PA68 "longcos", long_arccos = (LONG REAL x) LONG REAL: NEST PA68 "longarccos", long_sin = (LONG REAL x) LONG REAL: NEST PA68 "longsin",
            long_arcsin = (LONG REAL x) LONG REAL: NEST PA68 "longarcsin", long_tan = (LONG REAL x) LONG REAL: NEST PA68 "longtan", long_arctan = (LONG REAL x) LONG REAL: NEST PA68 "longarctan";
-  PUB PROC long_random = LONG REAL: NEST PA68 "longrandom";
   # LONG LONG INT #
   PUB OP + = (LONG LONG INT a, b) LONG LONG INT: NEST PA68 "longlongint plus", - = (LONG LONG INT a, b) LONG LONG INT: NEST PA68 "longlongint minus", * = (LONG LONG INT a, b) LONG LONG INT: NEST PA68 "longlongint times",
          / = (LONG LONG INT a, b) LONG LONG REAL: NEST PA68 "longlongint div", % = (LONG LONG INT a, b) LONG LONG INT: NEST PA68 "longlongint over", %* = (LONG LONG INT a, b) LONG LONG INT: NEST PA68 "longlongint mod",
@@ -348,16 +344,57 @@ DEF
   PUB PROC long_long_sqrt = (LONG LONG REAL x) LONG LONG REAL: NEST PA68 "longlongsqrt", long_long_exp = (LONG LONG REAL x) LONG LONG REAL: NEST PA68 "longlongexp", long_long_ln = (LONG LONG REAL x) LONG LONG REAL: NEST PA68 "longlongln",
            long_long_cos = (LONG LONG REAL x) LONG LONG REAL: NEST PA68 "longlongcos", long_long_arccos = (LONG LONG REAL x) LONG LONG REAL: NEST PA68 "longlongarccos", long_long_sin = (LONG LONG REAL x) LONG LONG REAL: NEST PA68 "longlongsin",
            long_long_arcsin = (LONG LONG REAL x) LONG LONG REAL: NEST PA68 "longlongarcsin", long_long_tan = (LONG LONG REAL x) LONG LONG REAL: NEST PA68 "longlongtan", long_long_arctan = (LONG LONG REAL x) LONG LONG REAL: NEST PA68 "longlongarctan";
-  PUB PROC long_long_random = LONG LONG REAL: NEST PA68 "longlongrandom";
-  # the Report's generator (RR 10.2.3.12.k, 10.5.1.a, b): random is next random of last random, a variable that a program may
-    set to begin a sequence anew.  The step is a multiplication and an addition modulo 2 ** 63 (the constants of Knuth's MMIX),
-    worked in the long integers so that nothing overflows; the real is made of the upper 53 bits, so it lies below 1 #
+  # the Report's generators (RR 10.2.3.12.k, 10.5.1.a, b): L random is L next random of L last random, a variable that a program
+    may set to begin a sequence anew (it begins at round (L max int / 2)).  The step is a multiplication and an addition
+    modulo L max int + 1, worked in whole numbers so that nothing overflows, and passes every integer of [L 0, L max int]
+    before one returns; an integer below 0 counts modulo L max int + 1.  The real is the integer over L max int + 1 cut to
+    the places a value of its size has just below 1: a multiple of 1 / 2, 1 / 16, 2 ** -24, 2 ** -53 or 2 ** -64, each as
+    likely as another, never 1.  No two sizes have a multiplier or an increment in common, so none repeats the numbers of
+    another.  The long sizes work the state in parts of 63 and 64 bits: no product reaches 2 ** 127 #
+  PUB SHORT SHORT SHORT INT short_short_short_last_random := short_short_short_max_int % SHORT SHORT SHORT 2 + SHORT SHORT SHORT 1;
+  PUB PROC short_short_short_next_random = (REF SHORT SHORT SHORT INT a) SHORT SHORT SHORT REAL:
+    BEGIN INT n = (LENG LENG LENG a * 93 + 53) MOD 128;
+          a := SHORTEN SHORTEN SHORTEN n; SHORTEN SHORTEN SHORTEN ((n OVER 64) / 2)
+    END;
+  PUB PROC short_short_short_random = SHORT SHORT SHORT REAL: short_short_short_next_random (short_short_short_last_random);
+  PUB SHORT SHORT INT short_short_last_random := short_short_max_int % SHORT SHORT 2 + SHORT SHORT 1;
+  PUB PROC short_short_next_random = (REF SHORT SHORT INT a) SHORT SHORT REAL:
+    BEGIN INT n = (LENG LENG a * 6349 + 23987) MOD 32768;
+          a := SHORTEN SHORTEN n; SHORTEN SHORTEN ((n OVER 2048) / 16)
+    END;
+  PUB PROC short_short_random = SHORT SHORT REAL: short_short_next_random (short_short_last_random);
+  PUB SHORT INT short_last_random := short_max_int % SHORT 2 + SHORT 1;
+  PUB PROC short_next_random = (REF SHORT INT a) SHORT REAL:
+    BEGIN INT n = (LENG a * 1537436533 + 506952121) MOD 2147483648;
+          a := SHORTEN n; SHORTEN ((n OVER 128) / 16777216)
+    END;
+  PUB PROC short_random = SHORT REAL: short_next_random (short_last_random);
   PUB INT last_random := ROUND (max_int / 2);
   PUB PROC next_random = (REF INT a) REAL:
     BEGIN a := SHORTEN ((LENG a * LONG 6364136223846793005 + LONG 1442695040888963407) MOD (LENG max_int + LONG 1));
           REAL (a OVER 1024) / 9007199254740992.0
     END;
   PUB PROC random = REAL: next_random (last_random);
+  PUB LONG INT long_last_random := long_max_int % LONG 2 + LONG 1;
+  PUB PROC long_next_random = (REF LONG INT a) LONG REAL:
+    BEGIN LONG BITS low_bits = BIN LONG 18446744073709551615; LONG BITS high_bits = BIN LONG 9223372036854775807;
+          LONG INT low = ABS (BIN a AND low_bits), high = ABS (BIN a SHR 64 AND high_bits);
+          LONG INT n = low * LONG 4816612800753815789 + LONG 16668933895365660777;
+          LONG INT upper = ABS (BIN (high * LONG 4816612800753815789) AND high_bits) + ABS (BIN (low * LONG 8335817652548088555) AND high_bits) + LONG 5956004585235454840 + ABS (BIN n SHR 64);
+          a := ABS (BIN upper AND high_bits) * LONG 18446744073709551616 + ABS (BIN n AND low_bits);
+          ABS (BIN a SHR 63) / LONG 18446744073709551616
+    END;
+  PUB PROC long_random = LONG REAL: long_next_random (long_last_random);
+  PUB LONG LONG INT long_long_last_random := long_long_max_int % LONG LONG 2 + LONG LONG 1;
+  PUB PROC long_long_next_random = (REF LONG LONG INT a) LONG LONG REAL:
+    BEGIN LONG LONG BITS low_bits = BIN LONG LONG 18446744073709551615; LONG LONG BITS high_bits = BIN LONG LONG 9223372036854775807;
+          LONG LONG INT low = ABS (BIN a AND low_bits), high = ABS (BIN a SHR 64 AND high_bits);
+          LONG LONG INT n = low * LONG LONG 4461219201428717221 + LONG LONG 17232163711277704797;
+          LONG LONG INT upper = ABS (BIN (high * LONG LONG 4461219201428717221) AND high_bits) + ABS (BIN (low * LONG LONG 2718160286862156820) AND high_bits) + LONG LONG 2920348237539000680 + ABS (BIN n SHR 64);
+          a := ABS (BIN upper AND high_bits) * LONG LONG 18446744073709551616 + ABS (BIN n AND low_bits);
+          ABS (BIN a SHR 63) / LONG LONG 18446744073709551616
+    END;
+  PUB PROC long_long_random = LONG LONG REAL: long_long_next_random (long_long_last_random);
   # COMPL (RR 10.2.3.7) #
   PUB OP + = (SHORT SHORT SHORT COMPL a, b) SHORT SHORT SHORT COMPL: NEST PA68 "shortshortshortcompl plus", - = (SHORT SHORT SHORT COMPL a, b) SHORT SHORT SHORT COMPL: NEST PA68 "shortshortshortcompl minus", * = (SHORT SHORT SHORT COMPL a, b) SHORT SHORT SHORT COMPL: NEST PA68 "shortshortshortcompl times",
          / = (SHORT SHORT SHORT COMPL a, b) SHORT SHORT SHORT COMPL: NEST PA68 "shortshortshortcompl div", = = (SHORT SHORT SHORT COMPL a, b) BOOL: NEST PA68 "shortshortshortcompl eq", /= = (SHORT SHORT SHORT COMPL a, b) BOOL: NEST PA68 "shortshortshortcompl ne",

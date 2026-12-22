@@ -102,16 +102,46 @@ for L, l in SIZES:
     p(f'  PUB PROC {l}sqrt = ({Rr} x) {Rr}: NEST PA68 "{h}sqrt", {l}exp = ({Rr} x) {Rr}: NEST PA68 "{h}exp", {l}ln = ({Rr} x) {Rr}: NEST PA68 "{h}ln",')
     p(f'           {l}cos = ({Rr} x) {Rr}: NEST PA68 "{h}cos", {l}arccos = ({Rr} x) {Rr}: NEST PA68 "{h}arccos", {l}sin = ({Rr} x) {Rr}: NEST PA68 "{h}sin",')
     p(f'           {l}arcsin = ({Rr} x) {Rr}: NEST PA68 "{h}arcsin", {l}tan = ({Rr} x) {Rr}: NEST PA68 "{h}tan", {l}arctan = ({Rr} x) {Rr}: NEST PA68 "{h}arctan";')
-    if l != "": p(f'  PUB PROC {l}random = {Rr}: NEST PA68 "{h}random";')   # (the plain one is the Report's own text, below)
-p("  # the Report's generator (RR 10.2.3.12.k, 10.5.1.a, b): random is next random of last random, a variable that a program may")
-p("    set to begin a sequence anew.  The step is a multiplication and an addition modulo 2 ** 63 (the constants of Knuth's MMIX),")
-p("    worked in the long integers so that nothing overflows; the real is made of the upper 53 bits, so it lies below 1 #")
-p("  PUB INT last random := ROUND (max int / 2);")
-p("  PUB PROC next random = (REF INT a) REAL:")
-p("    BEGIN a := SHORTEN ((LENG a * LONG 6364136223846793005 + LONG 1442695040888963407) MOD (LENG max int + LONG 1));")
-p("          REAL (a OVER 1024) / 9007199254740992.0")
-p("    END;")
-p("  PUB PROC random = REAL: next random (last random);")
+# the generators of pseudo-random numbers (RR 10.2.3.12.k, 10.5.1): (the bits of the integer without its sign, the multiplier, the
+# increment, the bits of the state a draw keeps: the significant bits a value of the format has just below 1).  Every
+# generator is x := (multiplier * x + increment) mod (L max int + 1), of full period (the increment odd, the multiplier 5
+# modulo 8); the plain one has the constants of Knuth's MMIX, the other multipliers are the ones with the largest least figure
+# of merit of the spectral test in two to eight dimensions among those tried (all of them for 7 and 15 bits).  An increment is
+# the odd number next below the fraction of a square root of its modulus, of 2, 3, 5, 7 and 11 in the order of the sizes: it is the first
+# draw from 0, so every size needs a share of its own, or the sizes begin alike
+RANDOM = {"short short short ": (7, 93, 53, 1), "short short ": (15, 6349, 23987, 4), "short ": (31, 1537436533, 506952121, 24),
+          "long ": (127, 153768694881664918790288820067665170669, 109868892285679042574255323937582682217, 64),
+          "long long ": (127, 50141207163067146115882814002305138341, 53870916543990694728593683146796803677, 64)}
+p("  # the Report's generators (RR 10.2.3.12.k, 10.5.1.a, b): L random is L next random of L last random, a variable that a program")
+p("    may set to begin a sequence anew (it begins at round (L max int / 2)).  The step is a multiplication and an addition")
+p("    modulo L max int + 1, worked in whole numbers so that nothing overflows, and passes every integer of [L 0, L max int]")
+p("    before one returns; an integer below 0 counts modulo L max int + 1.  The real is the integer over L max int + 1 cut to")
+p("    the places a value of its size has just below 1: a multiple of 1 / 2, 1 / 16, 2 ** -24, 2 ** -53 or 2 ** -64, each as")
+p("    likely as another, never 1.  No two sizes have a multiplier or an increment in common, so none repeats the numbers of")
+p("    another.  The long sizes work the state in parts of 63 and 64 bits: no product reaches 2 ** 127 #")
+for k, (L, l) in enumerate(SIZES):
+    I, Rr = f"{L}INT", f"{L}REAL"
+    p(f"  PUB {I} {l}last random := " + ("ROUND (max int / 2);" if l == "" else f"{l}max int % {L}2 + {L}1;"))
+    p(f"  PUB PROC {l}next random = (REF {I} a) {Rr}:")
+    if l == "":
+        p("    BEGIN a := SHORTEN ((LENG a * LONG 6364136223846793005 + LONG 1442695040888963407) MOD (LENG max int + LONG 1));")
+        p("          REAL (a OVER 1024) / 9007199254740992.0")
+    elif k < 3:
+        bits, m, c, kept = RANDOM[l]; up, down = "LENG " * (3 - k), "SHORTEN " * (3 - k)
+        p(f"    BEGIN INT n = ({up}a * {m} + {c}) MOD {1 << bits};")
+        p(f"          a := {down}n; {down}((n OVER {1 << bits - kept}) / {1 << kept})")
+    else:
+        # the state in two parts, 63 and 64 bits: the products of the parts stay below 2 ** 127, and a mask of the bits of a
+        # is a modulo 2 ** 127 also for an integer below 0
+        bits, m, c, kept = RANDOM[l]; low = (1 << 64) - 1; assert m & low < 1 << 63
+        p(f"    BEGIN {L}BITS low bits = BIN {L}{low}; {L}BITS high bits = BIN {L}{low >> 1};")
+        p(f"          {I} low = ABS (BIN a AND low bits), high = ABS (BIN a SHR 64 AND high bits);")
+        p(f"          {I} n = low * {L}{m & low} + {L}{c & low};")
+        p(f"          {I} upper = ABS (BIN (high * {L}{m & low}) AND high bits) + ABS (BIN (low * {L}{m >> 64}) AND high bits) + {L}{c >> 64} + ABS (BIN n SHR 64);")
+        p(f"          a := ABS (BIN upper AND high bits) * {L}{low + 1} + ABS (BIN n AND low bits);")
+        p(f"          ABS (BIN a SHR {bits - kept}) / {L}{1 << kept}")
+    p("    END;")
+    p(f"  PUB PROC {l}random = {Rr}: {l}next random ({l}last random);")
 p("  # COMPL (RR 10.2.3.7) #")
 for L, l in SIZES:
     C, Rr, h = f"{L}COMPL", f"{L}REAL", l.replace(" ", "")

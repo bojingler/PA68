@@ -146,8 +146,6 @@ construct costs in `doc/`.
 - [Beta 2] A program's own profile by its pragmat (`PR profile ... PR`; a module has none of its own), a session and the
   module facility in the Report profile (the profile is a switch for a whole compilation); `E-MOD-5` stays unissued until
   then.
-- [Beta 2] `L next random` at the lengths other than the plain one (`long next random` is `E-ID-2`); a uniformly
-  distributed real at FP4 or FP8 below 1 needs a design first.
 - [Beta 2] `--fold-sizes` folds declarers and denotations; the identifiers of the standard environment with more sizes
   (`long long long max int`) stay undeclared, and an interface does not record the switch.
 - [later] A `FILE` value made inside a deterministic body or a pure text (`REF FILE f = HEAP FILE`, a pure routine

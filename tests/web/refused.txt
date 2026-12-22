@@ -47,6 +47,8 @@ neg-real-1.a68                       long-real
 plusab-2.a68                         long-real
 pow-real-1.a68                       long-real
 random-1.a68                         long-real
+random_apart.a68                     long-real
+random_sizes_long.a68                long-real
 re-im-1.a68                          long-real
 realdigits.a68                       long-real
 realieee.a68                         long-real

@@ -1,0 +1,11 @@
+COMMENT the generators of every size inside deterministic bodies (Foundation 9.3, 5.3.2b): L random and L last random keep a
+  state that every task shares and are refused; L next random on an integer of the body's own is a step without shared
+  state and is in order COMMENT
+BEGIN
+  [] SHORT REAL a = DPAR FOR i TO 4 DO short_random OD;
+  [] LONG INT b = DPAR ((long_last_random := LONG 7; LONG 1), long_last_random);
+  [] LONG REAL c = DPAR FOR i TO 4 DO LONG INT seed := LENG i; long_next_random (seed) OD;
+  PURE PROC own = (SHORT INT from) SHORT REAL: (SHORT INT seed := from; short_next_random (seed));
+  PURE PROC shared = SHORT REAL: short_next_random (short_last_random);
+  print ((c[1] < LONG 1.0, own (SHORT 3) < SHORT 1.0, newline))
+END

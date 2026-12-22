@@ -457,7 +457,7 @@ also one that a later change adds to the IR.
   character and bits arithmetic, comparisons and conversions that a device does to the host's bits (with `OVER`, `MOD`,
   `/` of integers, `ENTIER`, `ROUND`, `LENG`, `SHORTEN`, `REPR`), `sqrt` and the constants of the environment. Not:
   `**`, the shifts and the other operations of bits on single bits, `BIN`, the functions of `exp` to `arctan`,
-  `random`, strings, transput, complex numbers.
+  strings, transput, complex numbers.
 - Storage: loads and stores of the body's own frame; a load of a slot of a frame further out only where the whole IR
   stores that slot once, with a constant of the environment (`max int`, `pi`, `small real` are identities of the
   standard prelude, and every other free identifier of a body is captured); a captured row read by subscripts (no trim)
