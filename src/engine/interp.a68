@@ -3052,7 +3052,7 @@ DEF
       END;   # (X183) #
     PROC hole_int_pow = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN
-        IF int_of (a2) < LENG 0 THEN fail (task, "integral overflow", node, "negative exponent"); set := FALSE
+        IF int_of (a2) < LENG 0 THEN fail (task, "undefined value", node, "an integer raised to a negative power"); set := FALSE
         ELSE LONG INT p := LENG 1; TO SHORTEN int_of (a2) DO p := mul_checked (p, int_of (a1)) OD; r := p FI
       END;
     PROC hole_int_eq = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
@@ -3854,7 +3854,7 @@ DEF
               boxed_wide (wide_add (x, y, ovf)), boxed_wide (wide_sub (x, y, ovf)), boxed_wide (wide_mul (x, y, ovf)),   # int plus minus times #
               (wide_is_zero (y) | failed ("division by zero", "integral division by zero") | boxed_wide (over_by (x, y))),    # int over #
               (wide_is_zero (y) | failed ("division by zero", "modulo by zero") | boxed_wide (wide_mod (x, y))),              # int mod (X183: the compiled engines' words) #
-              IF int_of (a2) < LENG 0 THEN failed ("integral overflow", "negative exponent")                  # int pow #
+              IF int_of (a2) < LENG 0 THEN failed ("undefined value", "an integer raised to a negative power")   # int pow #
               ELSE Wide pw := wide_of_long (LENG 1); TO SHORTEN int_of (a2) DO pw := wide_mul (pw, x, ovf) OD; boxed_wide (pw) FI,
               wide_compare (x, y) = 0, wide_compare (x, y) /= 0, wide_compare (x, y) < 0,                     # int eq ne lt #
               wide_compare (x, y) <= 0, wide_compare (x, y) > 0, wide_compare (x, y) >= 0,                    # int le gt ge #

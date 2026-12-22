@@ -1,0 +1,1 @@
+fail_int_power_long.a68:7:23: error F-undefined-value: an integer raised to a negative power in task main

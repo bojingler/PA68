@@ -130,6 +130,9 @@ What a body (a unit of `DPAR`, the body of a `DPAR FOR`, the clause of an `ASYNC
   a routine variable or an unqualified routine of the outside is `E-CAP-1` or `E-EFF-4`. Another routine of the
   standard environment may not stand in a body even as a value, under a second name or handed to a routine
   (`PROC REAL g = random` is `E-EFF-4`, `newline` as a value `E-EFF-2`); a pure routine text keeps the same rules.
+- In an `ASYNC` clause and a pure routine text it applies no mode of the outside whose bound is a routine: one that
+  declares, loops, generates locally or holds a routine text (`E-EFF-100`). Declare the mode inside, or give the bound's
+  value a name before the mode.
 - It does no transput and names no `FILE` or channel, also not voided (`E-EFF-2`), no semaphore (`E-EFF-3`), no `PAR`
   (`E-EFF-5`), jumps to no label outside
   itself, `stop` and `fin` included (`E-CAP-3`; a pure routine text neither), and yields a value that holds no name
@@ -158,6 +161,15 @@ END
 BEGIN
   [] REAL draws = DPAR FOR i TO 3 DO PROC REAL g = random; g OD;
   SKIP
+END
+```
+
+```algol68 refused E-EFF-100
+BEGIN
+  INT n = 3;
+  MODE ROW = [1 : (INT k = n + 1; k)] INT;
+  FUT INT length = ASYNC (ROW r; UPB r);
+  print ((whole (AWAIT length, 0), newline))
 END
 ```
 

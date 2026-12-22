@@ -1754,14 +1754,14 @@ check-options: stage0 runtime
 # (X133, D84) the published skill for Claude sessions that write ALGOL 68 with PA/68 (skills/pa68, skills/README.md): its
 # complete programs on the reference interpreter and natively, with the output each shows; its refused texts and
 # failing programs with the codes they name; its command lines as they stand; its examples in the house style; and
-# first the checker itself on texts made to fail (tests/tools/skill-check.py)
+# first the checker itself on texts made to fail (tests/tools/skill-check.py); and the examples of doc/differences.md
 check-skill: stage0 runtime
-> python3 tests/tools/skill-check.py --self-test --tools $(S0) --standard rt/prelude/standard.a68 --gnu-prelude rt/prelude/ga68compat.a68 --jobs 8 skills/pa68
+> python3 tests/tools/skill-check.py --self-test --tools $(S0) --standard rt/prelude/standard.a68 --gnu-prelude rt/prelude/ga68compat.a68 --jobs 8 skills/pa68 doc/differences.md
 # (X152) the catalogue of the diagnostic codes (doc/diagnostics.md) against what the sources can write, what the goldens
 # show, what the documents and the check tools name, and the statuses of the failures against the runtimes and
 # doc/options.md, both ways; first the checker itself on texts with one defect each (tests/tools/codes-check.py)
 check-codes:
-> python3 tests/tools/codes-check.py --self-test --doc doc/diagnostics.md --options doc/options.md
+> python3 tests/tools/codes-check.py --self-test --doc doc/diagnostics.md --options doc/options.md --frozen tests/codes.frozen
 # (X238) the record of the Foundation's test lists (doc/testlists.md: Foundation 1.3.1 section 10.3's lists for Amendments 2
 # to 5, Amendment 1's rule of section 4.3, section 10.4's category 4) against the tree: every row quotes words of the
 # Foundation, names tests that a target of the whole check named in the row runs, in the configurations of section 10.7 it

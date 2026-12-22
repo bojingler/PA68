@@ -594,7 +594,7 @@ static inline float pa_fit_f(pa_real x, int64_t node) { float f = (float)x; if (
    zero norm of a divisor or of a negative power is the operation's own test (a division by zero) */
 static inline void pa_cchk(pa_real re, pa_real im, int64_t node) { (void)pa_rchk(re, node); (void)pa_rchk(im, node); }
 static inline void pa_cchk_f(pa_real re, pa_real im, int64_t node) { (void)pa_fit_f(re, node); (void)pa_fit_f(im, node); }
-static inline pa_int pa_ipow(pa_int a, pa_int b, int64_t node) { if (b < 0) pa_fail("integral overflow", node, "negative exponent"); pa_int p = 1; for (pa_int i = 0; i < b; i++) p = pa_mul(p, a, node); return p; }
+static inline pa_int pa_ipow(pa_int a, pa_int b, int64_t node) { if (b < 0) pa_fail("undefined value", node, "an integer raised to a negative power"); pa_int p = 1; for (pa_int i = 0; i < b; i++) p = pa_mul(p, a, node); return p; }
 /* (X212) a real to an integral power, product by product: pa_rpow with C's operators, where the real check fails a NaN result
    whatever its bits (the C text under the check, the native engine's pa_x_rpow under it: the review of X212 found the rule's steps
    cost programs with the default checks up to 1.5 times); pa_rpow_rule by the rule's steps, where a NaN can be seen.  (X221) Under
@@ -677,7 +677,7 @@ static inline pa_wide pa_wneg_i(pa_wide a, int64_t node) { pa_wide r; if (__buil
 static inline pa_wide pa_wabs_i(pa_wide a, int64_t node) { return a < 0 ? pa_wneg_i(a, node) : a; }
 static inline pa_wide pa_wover(pa_wide a, pa_wide b, int64_t node) { if (b == 0) pa_fail("division by zero", node, "integral division by zero"); if (a == PA_WIDE_MIN && b == -1) { if (PA_CHECK_OVERFLOW) pa_fail("integral overflow", node, "integral overflow in OVER"); return a; } return a / b; }
 static inline pa_wide pa_wmod(pa_wide a, pa_wide b, int64_t node) { if (b == 0) pa_fail("division by zero", node, "modulo by zero"); if (b == -1) return 0; pa_wide r = a % b; if (r < 0) r += b < 0 ? -b : b; return r; }
-static inline pa_wide pa_wipow(pa_wide a, pa_int b, int64_t node) { if (b < 0) pa_fail("integral overflow", node, "negative exponent"); pa_wide p = 1; for (pa_int i = 0; i < b; i++) p = pa_wmul(p, a, node); return p; }
+static inline pa_wide pa_wipow(pa_wide a, pa_int b, int64_t node) { if (b < 0) pa_fail("undefined value", node, "an integer raised to a negative power"); pa_wide p = 1; for (pa_int i = 0; i < b; i++) p = pa_wmul(p, a, node); return p; }
 static inline pa_int pa_wsign_i(pa_wide a) { return a > 0 ? 1 : a < 0 ? -1 : 0; }
 static inline pa_uwide pa_wshl(pa_uwide b, pa_int n) { return n >= 128 ? 0 : n <= -128 ? 0 : n >= 0 ? b << n : b >> (-n); }
 static inline pa_uwide pa_wshr(pa_uwide b, pa_int n) { return pa_wshl(b, -n); }

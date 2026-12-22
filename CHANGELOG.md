@@ -7,6 +7,20 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-22
 
+- **X245c**: `doc/differences.md` says what PA/68 leaves out and what to write instead: the constructs of modules, of
+  bodies and of a session that are refused, RES stropping, the tools that are not there (JSON, warnings as errors,
+  recording and replay), the C path, which has no garbage collector, C functions with any number of arguments; and that
+  a program without `BEGIN` and `END` and a semicolon before a closing symbol are accepted. Its examples are run.
+- **X245b**: the diagnostic codes are frozen: from Beta 1 on every code keeps its meaning, its class and its number, the
+  specification's numbers below 100 and the implementation's from 100 on. `tests/codes.frozen` has a line a code with
+  its title, the rows of `doc/diagnostics.md` begin with it, and `make check-codes` refuses a code that is removed,
+  renumbered, given to another condition or another class, and a new one without a line. Two numbers had been given
+  again before that: `E-SYN-54` and `E-SYN-55` of 0.3.0 to 0.5.0 are `E-SYN-61` and `E-SYN-62`.
+- **X245d**: an integer raised to a negative power (`2 ** -1`) is `F-undefined-value` on every engine, under every check
+  set: the Report gives it no value (RR 10.2.3.3.p). It was `F-integral-overflow`, also where the overflow check is off.
+- **X245a**: `E-EFF-100`, a code of its own for a bound that is a routine (it declares, loops, generates locally, holds
+  a routine text or applies its own mode again), of a mode declared outside an `ASYNC` clause or a pure routine text and
+  applied inside it: it was told as `E-EFF-4`, a call of what is no pure routine. What is refused has not changed.
 - **X244**: through C a united value that held something else than a long real could lose six of its sixteen bytes where a
   routine asked for the long real in it and copied the value: GCC copied the union through its `long double` member, ten
   bytes (its bug 58416, in every release tried).  A right program failed with `F-scope` or computed wrongly, with and

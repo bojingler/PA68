@@ -1,0 +1,6 @@
+COMMENT A denotation of a shorter size raised to a negative power that is a denotation too, in a program without any check: an
+  undefined value (RR 10.2.3.3.p) COMMENT
+BEGIN
+  print ((whole (SHORT 2 ** 5, 0), newline));
+  print ((whole (SHORT 2 ** -1, 0), newline))
+END

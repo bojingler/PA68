@@ -557,7 +557,8 @@ DEF
       routine text: bound_facts of the modes module, X42) is not text a body can elaborate over its captures.  (M2e) Where every body
       between the mode declaration and the application is a unit of a DPAR or the body of a DPAR FOR, whose creator waits
       for it, the body calls that routine over the creator's frame (lower.a68, `bound_value`): the bound's text is walked
-      under the body's rules, what it declares being its own.  Elsewhere (an ASYNC body, a pure routine text) refused COMMENT
+      under the body's rules, what it declares being its own.  Elsewhere (an ASYNC body, a pure routine text) refused
+      (E-EFF-100) COMMENT
     bound_facts (t, nodes); [] BOOL bound_routine = bf_routine OF t; [] INT bound_owner = bf_owner OF t;   # (X200: the one rule, the modes module) #
     PROC unwaited_between = (INT md) INT:   # a body around the walk that the mode declaration md lies outside of and is not waited for, 0: none #
       BEGIN INT found := 0;
@@ -581,7 +582,7 @@ DEF
         ELIF (foreign_unit /= 0 | FALSE | unwaited_between (foreign_md) = 0) THEN
           foreign_unit := u; walk (u); foreign_unit := 0   # (M2e) called over the creator's frame #
         ELSE INT b = (foreign_unit /= 0 | body_top | unwaited_between (foreign_md));
-             error (foreign_at, "E-EFF-4", "a bound of a mode declared outside " + body_name (b)
+             error (foreign_at, "E-EFF-100", "a bound of a mode declared outside " + body_name (b)
                     + " is elaborated inside it, and it declares, loops, generates locally, holds a routine text or applies its own mode again: declare the mode inside, or name the value of the bound before the mode declaration")
         FI;
         foreign_md := saved

@@ -1,0 +1,9 @@
+COMMENT An integer raised to a negative power has no value: RR 10.2.3.3.p is a conditional clause without its ELSE part.  The
+  failure of an undefined value, on every engine.  A power of zero is one, also of zero; a real to a negative power has a
+  value (RR 10.2.3.5.g) COMMENT
+BEGIN
+  INT base := -2, power := 3;
+  print ((whole (base ** power, 0), " ", whole (base ** 0, 0), " ", whole (0 ** 0, 0), " ", fixed (2.0 ** -1, 0, 1), newline));
+  power := -1;
+  print ((whole (base ** power, 0), newline))
+END

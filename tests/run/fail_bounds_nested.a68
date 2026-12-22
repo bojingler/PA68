@@ -1,7 +1,7 @@
 COMMENT fail_bounds_nested - (X200, the review's F1) the declarer of a generator in a plain bound has bounds of its own,
   with generators in them, and fields, flexible rows and more dimensions: applying the mode elaborates all of it, at any
   depth.  So a variable of the creator in any of those bounds is refused in a body (E-EFF-1; E-PURE-1 in a pure routine
-  text), and a routine of a bound reached so where the body is not waited for (E-EFF-4).  Where it is waited for (a unit
+  text), and a routine of a bound reached so where the body is not waited for (E-EFF-100).  Where it is waited for (a unit
   of a DPAR) the routine's text is walked as the body's, and a variable met there is told at the body's own application,
   naming the mode applied there (the review's F4: it was told inside the routine bound's mode, which it named twice).  The
   first form of X200 followed the generators of a plain bound but not those in the bounds of their declarers: a raced, f

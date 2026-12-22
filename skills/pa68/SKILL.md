@@ -60,7 +60,7 @@ Hello, world
 |---|---|
 | `pa68nc [switch]... FILE -o PROGRAM` | compiles natively (x86-64), assembles and links: the default way to make a program; leaves `PROGRAM.s` and `PROGRAM.o` beside it |
 | `pa68nrun [switch]... FILE [argument]...` | the same into a temporary file, runs it with the words behind its file as its arguments and removes it |
-| `pa68cc`, `pa68crun` | the same through C (needs the system's C compiler): `pa68cc FILE -o PROGRAM` leaves `PROGRAM.c` |
+| `pa68cc`, `pa68crun` | the same through C (needs the system's C compiler): `pa68cc FILE -o PROGRAM` leaves `PROGRAM.c`; no garbage collector, what the heap gives stays taken |
 | `pa68run [switch]... FILE [argument]...` | the reference interpreter: the authority on failures; it checks everything, integral overflow included |
 | `pa68i [switch]...` | a session: declarations and units typed one by one, each value shown; `--native` compiles every input |
 | `pa68i [switch]... FILE`, `pa68jrun FILE` | a file as one input of a session (interpreted, or compiled) |
@@ -251,6 +251,7 @@ wrong and names the rule of the Report.
   `F-integral-overflow`; so does `SHORTEN` of an integer that the shorter size cannot hold (it keeps the low
   bits; `SHORTEN` of bits always keeps the last bits). The reference interpreter checks it by default, so a
   program that overflows fails there and runs on compiled.
+- An integer raised to a negative power has no value: `2 ** -1` is `F-undefined-value`, under every check set.
 - `ROUND` rounds half away from zero: `ROUND 2.5` is 3, `ROUND -2.5` is -3.
 - A real operation whose result is infinite or no number fails (`F-real-exception`, `F-division-by-zero`), and so
   does a complex one with such a part; zero to a negative power is a division by zero, also for a complex zero.

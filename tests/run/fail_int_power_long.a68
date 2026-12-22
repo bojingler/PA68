@@ -1,0 +1,8 @@
+COMMENT An integer of 128 bits raised to a negative power, without the overflow check: no overflow, an undefined value (RR
+  10.2.3.3.p), as with the check COMMENT
+BEGIN
+  LONG INT base := LONG 3; INT power := 40;
+  print ((whole (base ** power, 0), newline));
+  power := - power;
+  print ((whole (base ** power, 0), newline))
+END

@@ -3,7 +3,7 @@ COMMENT fail_bounds_generated - (X200) the bounds of a mode that a deterministic
   creator that such a bound assigns, reads or hands to a routine is E-EFF-1 in a unit of a DPAR, the body of a DPAR FOR
   and an ASYNC clause, and E-PURE-1 in a pure routine text, as at the first level (X27).  The error stands at the body's
   own application and names the mode applied and the mode whose bound applies the variable.  A routine bound reached so
-  is called over the creator's frame by a unit of a DPAR, and is E-EFF-4 in an ASYNC clause COMMENT
+  is called over the creator's frame by a unit of a DPAR, and is E-EFF-100 in an ASYNC clause COMMENT
 BEGIN
   INT k := 2;
   PURE PROC pass = (REF INT r) INT: r;

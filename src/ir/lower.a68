@@ -1045,7 +1045,7 @@ DEF
       of the mode declaration (RR 4.6.2.a, 4.6.2.c). Its text is lowered once, in that routine; the plain bounds are
       lowered in place by every applier. A deterministic body and a pure routine text elaborate the bounds of a mode
       declared outside them over what they have captured (X27; Foundation 5.3.2b), which a routine over the
-      declaring environ is not: the effects pass refuses such a mode there (E-EFF-4). COMMENT
+      declaring environ is not: the effects pass refuses such a mode there (E-EFF-100). COMMENT
     [1 : nn] INT thunk_of, mode_home, thunk_md; FOR q TO nn DO thunk_of[q] := mode_home[q] := thunk_md[q] := 0 OD;   # per bound unit: its routine; per mode declaration: the routine whose frame holds its environ #
     COMMENT a hole onto C (spec/foreign_interface.md 2.2) yields a routine that calls the C function.  It is a routine of
       its own, made where the hole is elaborated: it loads its parameters, performs the call by the platform's C
@@ -1117,7 +1117,7 @@ DEF
         WHILE ch /= 0 DO forget_bounds (ch); ch := next OF nodes[ch] OD
       FI;
     COMMENT (X200's review: a bound of 5 read as 0, from a skip that assumed a refusal) a routine of a bound that is not at
-      hand where a body applies its mode is refused by the effects pass (E-EFF-4); where nothing was refused the effects
+      hand where a body applies its mode is refused by the effects pass (E-EFF-100); where nothing was refused the effects
       pass and the lowering disagree on what applying the mode brings: an internal fault, not a skip COMMENT
     PROC not_refused = (INT u) VOID:
       IF NOT refused_before THEN error (u, "E-IR-9", "a routine of a bound of mode " + symbols[sym OF nodes[bounds_md]] + " is not at hand where a body applies the mode, and nothing was refused") FI;
@@ -1129,7 +1129,7 @@ DEF
            COMMENT (M2e) inside a unit of a DPAR or the body of a DPAR FOR, of a mode declared outside it, the routine is on the
              static chain (the creator waits for the body), and for a mode of a module on the stack the continuation that
              holds it is (the walk below goes through the body's routine to its creator); inside an ASYNC body or a pure
-             text neither is, and the effects pass has refused the program (E-EFF-4).  That case is looked at last: before
+             text neither is, and the effects pass has refused the program (E-EFF-100).  That case is looked at last: before
              the round of the review it came first and gave a mode of a module on the stack a bound of 0 in a body COMMENT
            IF (x = 0 AND any_stack | stack_unit[unit_of_node[u]] | FALSE) THEN
              COMMENT (M2c-2, M2e) the routine of this bound is a child of the routine of its module, which is elaborated at every
@@ -1144,14 +1144,14 @@ DEF
                ELSE y := parent OF routines[y]
                FI
              OD;
-             IF (found = 0 OR slot = 0) AND foreign_body /= 0 THEN not_refused (u); emit (io_skip, int_mode, 0, 0, 0, u)   # (refused: E-EFF-4) #
+             IF (found = 0 OR slot = 0) AND foreign_body /= 0 THEN not_refused (u); emit (io_skip, int_mode, 0, 0, 0, u)   # (refused: E-EFF-100) #
              ELIF found = 0 OR slot = 0 THEN
                error (bounds_at, "E-MOD-14", "a bound of mode " + symbols[sym OF nodes[bounds_md]] + " is elaborated as a routine of its module (it declares, loops, generates locally, holds a routine text or applies its own mode again), and here, in the text of another module that is invoked anew wherever it is accessed, that routine is not at hand: not implemented; apply the mode in the clause that accesses its module");
                emit (io_skip, int_mode, 0, 0, 0, u)
              ELSE INT v = emit (io_ld, proc_int_mode, depth_to (found), slot, 0, u);
                   emit (io_deproc, int_mode, v, 0, 0, u)
              FI
-           ELIF x = 0 AND foreign_body /= 0 THEN not_refused (u); emit (io_skip, int_mode, 0, 0, 0, u)   # (refused by the effects pass: E-EFF-4) #
+           ELIF x = 0 AND foreign_body /= 0 THEN not_refused (u); emit (io_skip, int_mode, 0, 0, 0, u)   # (refused by the effects pass: E-EFF-100) #
            ELSE INT made = emit (io_closure, proc_int_mode, r, 0, 4 * depth_to (home) + 2, u);
                 emit (io_deproc, int_mode, made, 0, 0, u)
            FI

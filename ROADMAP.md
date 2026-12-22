@@ -99,8 +99,8 @@ what it still needs (the items are under their areas below):
   `spec/conformance.md` (Draft 1, the owner's text) becomes final. Decided (2026-12-21 and 22, D131 to D134):
   - built: an interface that says whether a routine's purity was checked or trusted (X248);
   - excluded by Foundation Amendment 6: a unit's own profile; renaming in a call goes from Companion M;
-  - left out of Beta 1 and said in `doc/`: the six refusals below that may be lifted later, diagnostics as JSON,
-    `-Werror`, recording and replay, and that programs compiled through C give no memory back.
+  - left out of Beta 1 and said in `doc/differences.md`: the six refusals below that may be lifted later, diagnostics
+    as JSON, `-Werror`, recording and replay, and that programs compiled through C give no memory back.
 - The foreign interface and modules with visibility through `ACCESS` alone and interface files: there (callbacks:
   X215, D119, D120; the collector's caches of threads that end: X229); the chapter of the foreign interface is still
   to become a revision candidate (below).
@@ -112,9 +112,6 @@ what it still needs (the items are under their areas below):
 
   Legal programs that are refused (`E-MODE-3` for a routine text in parentheses, calls of row elements in bodies, the
   routine bounds in bodies) may be accepted after Beta 1: lifting a refusal keeps the promise.
-- The diagnostic codes frozen (`doc/diagnostics.md`): decided (2026-12-21, D131) that every code keeps its meaning, class
-  and number from Beta 1 on, the specification's below 100 and the implementation's from 100; the list and the check
-  that holds it are X245, in work.
 - Fourteen clean nights in a row of the nightly matrix (D82: it runs behind each day's landings): the count
   stands at three.
 
@@ -134,8 +131,8 @@ construct costs in `doc/`.
 - [Beta 2] Calls in a deterministic body: through a row or field variable of the body's own (`rs[1]`, `g OF h`) or a
   second name of an element (`PROC h = fs[1]`) taken, through an element of a row identity is `E-EFF-4`: to agree
   by accepting. And a routine text in parentheses or in a display where a `PURE PROC` is required is `E-MODE-3`.
-- [Beta 2] A mode whose bound is elaborated as a routine, declared outside an `ASYNC` body or a pure text and applied
-  inside, is `E-EFF-4`; a `DPAR` unit that is a routine text, rowed where pure routines are wanted, `E-MODE-110`.
+- [Beta 2] A mode whose bound is elaborated as a routine, declared outside an `ASYNC` clause or a pure text and
+  applied inside, is `E-EFF-100`; a `DPAR` unit that is a routine text, rowed where pure routines are wanted, `E-MODE-110`.
 - [Beta 2] A packet compiled apart writes an identity whose source is a cast of a routine as a hole: compiled whole,
   the optimiser puts the routine in place, so `interface-check` differs (`tests/sep/second_names_cast`).
 - [Beta 2] A refusal said more than once: a value in the bound of a mode declared outside a body (once for every
@@ -154,6 +151,8 @@ construct costs in `doc/`.
 
 ### Modules (`spec/modules.md` section 10 has the list)
 
+- [Beta 2] Selective import (`ACCESS M [x, y]`, `spec/modules.md` 4.3; `E-MOD-4` with it) is not built; an import has no
+  renaming.
 - The interface writer (`src/backend/interfaces.a68`) reads the tokens of a module text without passing over pragmats:
   `MODULE PR ... PR M = DEF ... FED` compiled with `-c` is refused (`E-MOD-21`, "no module text"); X220e mended the
   link's and the skeleton's scans.
@@ -228,6 +227,10 @@ construct costs in `doc/`.
 
 - [0.6.0] `PA68_VEC_VERBOSE=1` does not count the first kernel call of a search or a count: `rt/c/pa68simd.c` notes the
   call before the variable has been read.
+- [Beta 1] `70 ELEM b` and `0 ELEM b` (a place the word has not) end the interpreter of the first stage with its host's
+  error; the compiled engines yield `FALSE`. RR 10.2.3.8.k has it as the subscript `(F OF b)[a]`: `F-bounds` is wanted.
+- [Beta 1] `bytes pack` of a text longer than the mode holds, under `--check=no-bounds`: a segmentation fault natively, a
+  run that goes on through C, `F-bounds` in the interpreter.
 - [Beta 2] A task's stack that ends inside the runtime, a foreign function, an open group or a helper thread ends the
   program (D115, `doc/native.md`, X203b); the library's offers run kernels with frames of 44 KiB below that margin.
 - [Beta 2] A recursion without an end through `PAR` fills the memory on the native engine (24 GiB in 17 s: every

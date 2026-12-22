@@ -1,6 +1,6 @@
 COMMENT a mode whose bound is a routine of its own, declared outside a unit of a DPAR or the body of a DPAR FOR and applied
   inside it, is elaborated by calling that routine over the creator's frame (M2e): only where every body between is of
-  that kind (an ASYNC body between: refused, E-EFF-4), and its text is held to the body's rules: a routine it calls is
+  that kind (an ASYNC body between: refused, E-EFF-100), and its text is held to the body's rules: a routine it calls is
   pure (E-CAP-1, E-EFF-4), also in the bound of a mode it declares a variable of, and a variable of the creator is
   not applied (E-EFF-1) COMMENT
 BEGIN
