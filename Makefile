@@ -851,7 +851,7 @@ check-gc: runtime
 > python3 tests/tools/clears-check.py --compiler "$(S0)/pa68c --native --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" \
 >   --routines 521 --bare 119 --loops 315 --left 232 --strings 2 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
 > python3 tests/tools/clears-check.py --compiler "$(S0)/pa68c --native --opt --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" \
->   --routines 342 --bare 44 --loops 260 --left 204 --strings 1 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
+>   --routines 342 --bare 44 --loops 260 --left 209 --strings 1 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
 > for o in "" "--opt"; do python3 tests/tools/waits-check.py --compiler "$(S0)/pa68c --native $$o --standard rt/prelude/standard.a68 --gnu" \
 >   --waits usleep,labs,frexp,read --plain pipe,write,close --min 9 tests/run/foreign_blocking.a68 || exit 1; done
 > for o in "" "--opt"; do python3 tests/tools/waits-check.py --compiler "$(S0)/pa68c --native $$o --standard rt/prelude/standard.a68 --gnu" \
@@ -1739,7 +1739,7 @@ TESTLISTS_EVENTS := tests/transput/event_turns.a68 tests/transput/event_mended.a
                     $(wildcard tests/transput/fail_not_mended_*.a68) $(wildcard tests/transput/fail_origin_*.a68) \
                     tests/transput/fail_pages_true.a68 tests/transput/fail_pages_true_formatted.a68 \
                     tests/transput/fail_format_exhausted.a68 tests/transput/fail_format_restart.a68 tests/transput/fail_format_no_picture.a68 \
-                    tests/transput/fail_char_suggestion.a68 tests/transput/fail_char_mood.a68 tests/transput/pages.a68 tests/transput/establish_pages.a68 \
+                    $(wildcard tests/transput/fail_char_unexpected*.a68) tests/transput/fail_char_suggestion.a68 tests/transput/fail_char_mood.a68 tests/transput/pages.a68 tests/transput/establish_pages.a68 \
                     tests/transput/format_restarts.a68
 TESTLISTS_WIDEN := tests/run/mixed_forms.a68 tests/run/mixed_fp8_fp4.a68 tests/run/short_mixed_real.a68 tests/run/short_mixed_compl.a68 \
                    tests/run/mixed_real_int.a68 tests/run/long_int_widen.a68 tests/run/widen_integral_example.a68 tests/run/real_int_compare.a68 \

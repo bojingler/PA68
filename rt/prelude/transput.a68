@@ -200,26 +200,26 @@
           (pa68_char_event_alive (p, base OF w, storage OF w) | pa68_kept_call (setter OF w); pa68_kept_yield (p (f, c)) | pa68_event_ended; FALSE)
     END;
   COMMENT (X213, D118) An event routine that yields TRUE says that it has mended the condition it was called for; the
-    Report then asks the condition again, and calls a routine again while it holds (get good file, get good page, get
-    good line, check pos, the item of put: RR 10.3.1.6.e to g, 10.3.3.1.a, 10.3.3.2.c), or
-    calls undefined (a character whose suggestion is not expected, RR 10.3.3.2.a; a format that has ended and is given no
-    other, 10.3.5.b: that one is judged like the conditions that are asked again, by the format alone, since nothing else
-    a routine changes gives the value a picture, Foundation 3.8).  Where the condition holds again at the same position and nothing of the file has changed, it will hold
-    for ever: the routine has mended nothing, and the program fails there (the owner's decision D118).  The state of a
-    file is what a routine can change of it and the Report's routines read: the view of the FILE value (the event
-    routines and the terminator, the value's own: D75; another book opened or associated gives it a new view too),
-    the position, the logical end (the extent of the book: a book written behind its end, a stream that has fetched
-    another line), what was written through the file (a count of the characters and runs, by every way they reach it: a
-    routine that wrote and came back to where it was; a value that takes no room writes nothing), the moods, and
-    the format (how many the file was given, and the place reached in the one it has).  What was read is no part of it, nor is
-    a movement that was taken back (Foundation 3.8): the transput finds the file as it was.  It is compared where the Report asks
-    the condition again, behind the set mood of its loops (a routine that only turned the mood has changed nothing
-    there), and the view by what it holds, not by which view it is: a setter gives the file a new view whatever it
-    was given (the review of X213: a terminator made again, a routine given again).  Every condition an event is called for is a function of that state, but the end of a stream that is read:
-    that is asked of its descriptor again (a routine may have waited for more input: a terminal, a pipe, a file that
-    grows).  The value-error routine is not judged: the Report asks nothing again behind it, and TRUE passes the value
-    over (RR 10.3.3.2.a, 10.3.5.1.a, 10.3.5.2.a) COMMENT
-  INT pa68_char_event = 7;
+    Report then asks the condition again, and calls a routine again while it holds (get good file, get good page, get good
+    line, check pos, the item of put: RR 10.3.1.6.e to g, 10.3.3.1.a, 10.3.3.2.c), or calls undefined (a character whose
+    suggestion is not expected, RR 10.3.3.2.a; a format that has ended and is given no other, 10.3.5.b: that one is judged
+    like the conditions that are asked again, by the format alone, since nothing else a routine changes gives the value a
+    picture, Foundation 3.8).  Where the condition holds again at the same position and nothing of the file has changed, it
+    will hold for ever: the routine has mended nothing, and the program fails there (the owner's decision D118).  The state
+    of a file is what a routine can change of it and the Report's routines read: the view of the FILE value (the event
+    routines and the terminator, the value's own: D75; another book opened or associated gives it a new view too), the
+    position, the logical end (the extent of the book: a book written behind its end, a stream that has fetched another
+    line), what was written through the file (a count of the characters and runs, by every way they reach it: a routine
+    that wrote and came back to where it was; a value that takes no room writes nothing), the moods, and the format (how
+    many the file was given, and the place reached in the one it has).  What was read is no part of it, nor is a movement
+    that was taken back (Foundation 3.8): the transput finds the file as it was.  It is compared where the Report asks the
+    condition again, behind the set mood of its loops (a routine that only turned the mood has changed nothing there), and
+    the view by what it holds, not by which view it is: a setter gives the file a new view whatever it was given (the
+    review of X213: a terminator made again, a routine given again).  Every condition an event is called for is a function
+    of that state, but the end of a stream that is read: that is asked of its descriptor again (a routine may have waited
+    for more input: a terminal, a pipe, a file that grows).  The value-error routine is not judged: the Report asks nothing
+    again behind it, and TRUE passes the value over (RR 10.3.3.2.a, 10.3.5.1.a, 10.3.5.2.a); nor is the routine for
+    character errors on input: its suggestion is asked once, and undefined is called where it is not expected COMMENT
   COMMENT The place reached in the format of a file (Foundation 3.8: the format and the place reached in it belong to the
     state): of the innermost format the position in its text, the commas before the next picture passed, and the turns
     that are left of its innermost collection; and where more is open (a collection around that one, the format around a
@@ -290,8 +290,7 @@
   PROC pa68_position_text = (REF Pa68File r) STRING:
     " (page " + whole (p OF cpos OF r, 0) + ", line " + whole (l OF cpos OF r, 0) + ", character " + whole (c OF cpos OF r, 0) + ")";
   PROC pa68_not_mended_text = (INT event, REF Pa68File r) STRING:
-    "the routine given to on " + CASE event IN "logical file end", "physical file end", "page end", "line end", "format end", "value error", "char error" ESAC
-    + (event = pa68_char_event | " suggests a character that is not expected" | " yields TRUE")
+    "the routine given to on " + CASE event IN "logical file end", "physical file end", "page end", "line end", "format end", "value error" ESAC + " yields TRUE"
     + (event = pa68_format_event | " and gives the file no other format" | " and changes nothing of the file") + pa68_position_text (r);
   PROC pa68_not_mended = (INT event, REF Pa68File r) VOID: pa68_not_mended_error (pa68_not_mended_text (event, r));   # (a routine that fails on its only path) #
   # the routine for the event, called where its condition holds; TRUE where it has mended it (the failure where it said so
@@ -307,12 +306,9 @@
           FI;
           mended
     END;
-  # a character-error routine that yielded TRUE with a suggestion that is not expected: where nothing of the file has
-    changed it has mended nothing, else the Report's undefined (RR 10.3.3.2.a op !, 10.3.5.2.b) #
-  PROC pa68_char_unmended = (REF FILE f, REF Pa68File r, Pa68Shot was) VOID:
-    IF pa68_unchanged (was, pa68_shot (f, r)) THEN pa68_not_mended (pa68_char_event, r)
-    ELSE pa68_undefined ("the routine given to on char error suggests a character that is not expected")
-    FI;
+  # a routine for character errors that yielded TRUE with a suggestion that is not expected: the Report asks it once and
+    calls undefined (RR 10.3.3.2.a op !, 10.3.5.2.b), whatever the routine changed (Foundation 3.8) #
+  PROC pa68_char_unexpected = VOID: pa68_undefined ("the routine given to on char error suggests a character that is not expected");
 
   # the standard files: 1 input, 2 output, 3 back (the Report's scratch book: readable, writable, random, binary) #
   INT pa68_stand_in_handle = pa68_new_file (1, "", pa68_stream_in, 0, NIL, TRUE, FALSE, FALSE);
@@ -1164,11 +1160,11 @@
             BEGIN IF k_empty THEN checked; pa68_get_char_of (r, k) FI;
                   k_empty := TRUE; INT i;
                   IF char_in_string (k, i, s) THEN k
-                  ELSE CHAR suggestion := sugg; Pa68Shot was = pa68_shot (f, r);
+                  ELSE CHAR suggestion := sugg;
                        BOOL mended = pa68_char_mended (f, suggestion);
                        r := pa68_rec (f);
                        IF NOT mended THEN pa68_undefined ("unexpected character on input")
-                       ELIF NOT char_in_string (suggestion, i, s) THEN pa68_char_unmended (f, r, was)   # (X213: the Report's undefined; D118) #
+                       ELIF NOT char_in_string (suggestion, i, s) THEN pa68_char_unexpected
                        FI;
                        pa68_read_mood_of (r);
                        suggestion

@@ -7,6 +7,10 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-22
 
+- **X249d**: a routine for character errors that yields TRUE with a character that is not expected is `F-transput`
+  always (RR 10.3.3.2.a, 10.3.5.2.b: the Report tests the suggestion once and calls undefined; Foundation 3.8 leaves the
+  event out): it was `F-event-not-mended` where the routine had changed nothing of the file.
+  `tests/transput/fail_char_unexpected*.a68` in the place of `fail_not_mended_char*.a68`.
 - **X249c**: a format-end routine that yields TRUE and gives the file no other format is `F-event-not-mended` always,
   at the program's call of the transput (Foundation 3.8; RR 10.3.5.b): where it had changed something else of the file
   PA/68 said "the format is exhausted" (`F-transput`), and where it had closed the file or given it a book without a

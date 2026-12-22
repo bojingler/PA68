@@ -1,1 +1,0 @@
-fail_not_mended_char.a68:9:19: error F-event-not-mended: the routine given to on char error suggests a character that is not expected and changes nothing of the file (page 1, line 1, character 2) in task main

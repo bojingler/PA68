@@ -1,0 +1,9 @@
+COMMENT fail_char_unexpected_formatted - the same under a picture (RR 10.3.5.2.b, indit string): a routine for character errors
+  that yields TRUE with a suggestion that is no digit and changes nothing of the file: F-transput COMMENT
+BEGIN
+  STRING text := "1x";
+  FILE f; associate (f, text);
+  on_char_error (f, (REF FILE g, REF CHAR c) BOOL: (print (("suggested ", c, new_line)); c := "y"; TRUE));
+  INT i := 5; getf (f, ($ 2d $, i));
+  print (("not reached ", whole (i, 0), new_line))
+END

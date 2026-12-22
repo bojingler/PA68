@@ -1,0 +1,10 @@
+COMMENT fail_char_unexpected - (Foundation 3.8, RR 10.3.3.2.a, op !) a routine for character errors that yields TRUE with a
+  suggestion that is not expected, and changes nothing of the file: the Report asks the suggestion again and calls
+  undefined, F-transput (the event is none that is asked again, so it is not F-event-not-mended) COMMENT
+BEGIN
+  STRING text := "x1";
+  FILE f; associate (f, text);
+  on_char_error (f, (REF FILE g, REF CHAR c) BOOL: (print (("suggested ", c, new_line)); c := "y"; TRUE));
+  INT i := 5; get (f, i);
+  print (("not reached ", whole (i, 0), new_line))
+END

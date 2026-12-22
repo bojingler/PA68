@@ -1261,12 +1261,12 @@
           PROC expect = ([] CHAR set, BOOL blank, CHAR c) CHAR:   # (get char sets the read mood, op ! sets it behind the routine for character errors) #
             BEGIN CHAR k; VOID (pa68_check_pos_of (f, r)); pa68_read_mood_of (r); pa68_get_char_of (r, k); INT i;
                   IF (blank AND k = " ") OR char_in_string (k, i, set) THEN k
-                  ELSE CHAR sugg := c; Pa68Shot was = pa68_shot (f, r);
+                  ELSE CHAR sugg := c;
                        BOOL mended = pa68_char_mended (f, sugg);
                        r := pa68_rec (f);
                        CHAR got = IF NOT mended THEN pa68_undefined ("character error on input"); c
                                   ELIF (blank AND sugg = " ") OR char_in_string (sugg, i, set) THEN sugg
-                                  ELSE pa68_char_unmended (f, r, was); c   # (X213, D118) #
+                                  ELSE pa68_char_unexpected; c
                                   FI;
                        pa68_read_mood_of (r); got
                   FI
