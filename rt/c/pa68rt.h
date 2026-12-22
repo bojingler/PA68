@@ -123,6 +123,7 @@ PA_TLS(char pa_task_path[4096], = "main")           /* the logical path of the t
 PA_TLS(int pa_task_path_len, = 4)
 PA_TLS(int pa_task_index_base, = 0)               /* > 0 while the worker runs the iterations of a DPAR FOR chunk: where the index belongs in the path */
 PA_TLS(int64_t pa_task_index, = 0)                /* the index of the iteration under way; written into the path by pa_task_path_sync */
+PA_TLS(int64_t pa_transput_origin, = 0)          /* (X241c) the node of the transput call the fiber is inside (Foundation 3.8), 0 for none; saved with a fiber's context */
 PA_STATE(pa_real pa_random_state, = 0.5)
 PA_STATE(int32_t pa_posix_errno, = 0)
 PA_STATE(pa_int pa_file_stdin, = 0) PA_STATE(pa_int pa_file_stdout, = 1) PA_STATE(pa_int pa_file_stderr, = 2)   /* REF FILE values point at these */
@@ -459,6 +460,11 @@ static int pa_status_of_class(const char *cls) {
 static void pa_fail(const char *cls, int64_t node, const char *msg);
 static uint8_t *pa_bytes_of_string(pa_row1 s, size_t *n);
 static void pa_fail_string(const char *cls, int64_t node, pa_row1 msg) { size_t n; uint8_t *b = pa_bytes_of_string(msg, &n); pa_fail(cls, node, (const char *)b); }
+/* (X241c, Foundation 3.8) the origin of the transput: the lowering brackets every call of the transput with here and back */
+static inline pa_int pa_h_origin_here(int64_t node) { pa_int o = pa_transput_origin; pa_transput_origin = node; return o; }
+static inline pa_int pa_h_origin_now(void) { return pa_transput_origin; }
+static inline void pa_h_origin_back(pa_int o) { pa_transput_origin = (int64_t)o; }
+static inline int64_t pa_origin_or(int64_t node) { return pa_transput_origin ? pa_transput_origin : node; }   /* event not mended */
 /* (X203b) a task path is written whole up to PA_PATH_CUT characters and a longer one as its first PA_PATH_CUT characters
    and "..." on every engine (the reference interpreter's task_path in src/engine/interp.a68 cuts the same way); the
    worker's path is kept as far as one character beyond the cut, so that it knows a longer one */
@@ -949,9 +955,7 @@ static void pa_h_callback_settle(pa_proc p) { pa_x_cb_settle(p); }
 extern void pa_x_revoking(pa_proc p, pa_int k); extern void pa_x_revoked(pa_int k);   /* (X242) the revocation by fin (rt/c/pa68par.c) */
 static void pa_h_revoking(pa_proc p, pa_int k) { pa_x_revoking(p, k); }
 static void pa_h_revoked(pa_int k) { pa_x_revoked(k); }
-extern void pa_x_setter_at(int64_t node); extern pa_int pa_x_setter_taken(void); extern void pa_x_kept_call(pa_int setter); extern void pa_x_kept_done(void);   /* (X242, D127) */
-static void pa_h_setter_at(int64_t node) { pa_x_setter_at(node); }
-static pa_int pa_h_setter_taken(void) { return pa_x_setter_taken(); }
+extern void pa_x_kept_call(pa_int setter); extern void pa_x_kept_done(void);   /* (X242, D127) */
 static void pa_h_kept_call(pa_int setter) { pa_x_kept_call(setter); }
 static void pa_h_kept_done(void) { pa_x_kept_done(); }
 static pa_int pa_h_event_storage(pa_proc p) { return pa_x_event_witness(p, 1); }

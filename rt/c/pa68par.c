@@ -2157,6 +2157,7 @@ typedef struct pa_fiber {
   int32_t cb_pend; cb_outcome cb_wait;   /* (X215d) its outcome that waits for a call's return (the fibers of the main thread take turns) */
   int cut;                               /* (X215d) a sibling's jump ends it while it is inside a callback: it ends where its calls have returned */
   int64_t born;                          /* (X242) its place in the order of creation (the root 0): a revocation lets only those made after it run */
+  int64_t origin;                        /* (X241c) its origin of the transput, as saved when suspended */
 } pa_fiber;
 struct pa_par { int64_t n, done, node; pa_fiber *parent; pa_fiber **children; };
 
@@ -2407,8 +2408,8 @@ static void *map_region(size_t n) {
   if (p == MAP_FAILED) { pa_write_cstr(2, "pa68: error F-resource-exhaustion: no memory for a parallel constituent\n"); pa68_sys_exit(71); }
   return p;
 }
-static void save_context(pa_fiber *f) { f->ds_base = pa_ds_base; f->ds_top = pa_ds_top; f->ds_limit = pa_ds_limit; f->frame_top = pa_gc_frame_top; f->open = open_group; f->cb_bound = cb_bound; f->cb_pend = pa_cb_pend; f->cb_wait = cb_waiting; }
-static void load_context(const pa_fiber *f) { if (served_alive) cb_owe_turns(f); pa_ds_base = f->ds_base; pa_ds_top = f->ds_top; pa_ds_limit = f->ds_limit; pa_gc_frame_top = f->frame_top; open_group = f->open; cb_bound = f->cb_bound; pa_cb_pend = f->cb_pend; cb_waiting = f->cb_wait; set_path(f->path); }
+static void save_context(pa_fiber *f) { f->ds_base = pa_ds_base; f->ds_top = pa_ds_top; f->ds_limit = pa_ds_limit; f->frame_top = pa_gc_frame_top; f->open = open_group; f->cb_bound = cb_bound; f->cb_pend = pa_cb_pend; f->cb_wait = cb_waiting; f->origin = pa_transput_origin; }
+static void load_context(const pa_fiber *f) { if (served_alive) cb_owe_turns(f); pa_ds_base = f->ds_base; pa_ds_top = f->ds_top; pa_ds_limit = f->ds_limit; pa_gc_frame_top = f->frame_top; open_group = f->open; cb_bound = f->cb_bound; pa_cb_pend = f->cb_pend; cb_waiting = f->cb_wait; pa_transput_origin = f->origin; set_path(f->path); }
 static void reap(void) {   /* the stacks of ended fibers; never the one this call runs on */
   while (reap_list && reap_list != cur_fiber) {
     pa_fiber *f = reap_list; reap_list = f->next;
@@ -2732,17 +2733,14 @@ void pa_x_jump(void *jb, void *frame, int label) {
   pa_longjmp(*(jmp_buf *)jb, label);
 }
 /* (X242, D127) the routine a failing jump stands in, named in its message: the setter of a routine a file keeps, where the
-   jump is made within a call of one (the place of the setter's call, which the lowering notes before it: `setter at`,
-   taken by the prelude into the routine's witness, `setter taken`), else the routine text.  The calls of kept routines
+   jump is made within a call of one (the place of the setter's call: the origin of the transput there, X241c, which
+   the setter takes into the routine's witness), else the routine text.  The calls of kept routines
    (the prelude brackets them: `kept call`, `kept done`) are a stack of the main thread (event routines and formats are
    called there only, E-EFF-2): an entry is a fiber's and the place of its helper's frame on that fiber's stack; it is
    the innermost call of the running fiber while that place lies above the running code.  A jump to a frame above it
    leaves the call (pa_x_jump_at drops it); a fiber that has ended matches no entry (its number of creation) */
-static int64_t setter_now = 0;
 typedef struct { int64_t setter; uintptr_t at; const pa_fiber *fiber; int64_t born; } kept_call;
 static kept_call *kept_calls = NULL; static int nkept = 0, kept_cap = 0;   /* (nkept is declared before pa_x_revoking too) */
-void pa_x_setter_at(int64_t node) { setter_now = node; }
-pa_int pa_x_setter_taken(void) { int64_t n = setter_now; setter_now = 0; return n; }
 __attribute__((noinline)) void pa_x_kept_call(pa_int setter) {
   if (nkept == kept_cap) {
     int cap = kept_cap ? 2 * kept_cap : 16; kept_call *m = (kept_call *)realloc(kept_calls, (size_t)cap * sizeof *m);

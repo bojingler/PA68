@@ -1,0 +1,4 @@
+FILE f; REF [] [] [] CHAR text = HEAP [1 : 1] [1 : 1] [1 : 4] CHAR
+FOR c TO 4 DO text[1][1][c] := "." OD; associate (f, text); on_line_end (f, (REF FILE g) BOOL: TRUE)
+put (f, "abcde")
+OP (REF FILE) VOID SP = space; SP f

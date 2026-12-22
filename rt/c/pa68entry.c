@@ -57,6 +57,10 @@ void pa_x_append_cstr(char *buf, size_t cap, const char *s) { pa_append_cstr(buf
 void pa_x_append_int(char *buf, size_t cap, int64_t v) { pa_append_int(buf, cap, v); }
 int pa_x_status_of_class(const char *cls) { return pa_status_of_class(cls); }
 void pa_x_fail_string(const char *cls, int64_t node, pa_row1 msg) { pa_fail_string(cls, node, msg); }
+pa_int pa_x_h_origin_here(int64_t node) { return pa_h_origin_here(node); }
+pa_int pa_x_h_origin_now(void) { return pa_h_origin_now(); }
+void pa_x_h_origin_back(pa_int o) { pa_h_origin_back(o); }
+int64_t pa_x_origin_or(int64_t node) { return pa_origin_or(node); }
 void pa_x_path_add(const char *s) { pa_path_add(s); }
 void pa_x_append_path(char *buf, size_t cap, const char *path) { pa_append_path(buf, cap, path); }
 void pa_x_task_path_sync(void) { pa_task_path_sync(); }
@@ -218,8 +222,6 @@ pa_int pa_x_h_event_base(pa_proc p) { return pa_h_event_base(p); }
 void pa_x_h_callback_settle(pa_proc p) { pa_h_callback_settle(p); }
 void pa_x_h_revoking(pa_proc p, pa_int k) { pa_h_revoking(p, k); }
 void pa_x_h_revoked(pa_int k) { pa_h_revoked(k); }
-void pa_x_h_setter_at(int64_t node) { pa_h_setter_at(node); }
-pa_int pa_x_h_setter_taken(void) { return pa_h_setter_taken(); }
 void pa_x_h_kept_call(pa_int setter) { pa_h_kept_call(setter); }
 void pa_x_h_kept_done(void) { pa_h_kept_done(); }
 pa_int pa_x_h_event_storage(pa_proc p) { return pa_h_event_storage(p); }

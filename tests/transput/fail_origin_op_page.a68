@@ -1,0 +1,12 @@
+COMMENT fail_origin_op_page - (the review of X241c, F1) the same with newpage: the physical file end met by the
+  formula `NP f` (Foundation 3.8) COMMENT
+BEGIN
+  [1 : 1] [1 : 1] [1 : 4] CHAR ft; FOR c TO 4 DO ft[1][1][c] := "." OD;
+  FILE f; associate (f, ft);
+  OP (REF FILE) VOID NP = new_page;
+  on_physical_file_end (f, (REF FILE x) BOOL: TRUE);
+  put (f, "ab");
+  NP f;
+  NP f;
+  print (("not reached", new_line))
+END

@@ -87,7 +87,7 @@ refused with status 2; `doc/options.md` has them all):
 
 ```sh run
 "$PA68"/pa68nc --opt --ir-listing=hello.lst hello.a68 -o hello
-grep '^hello.a68:2 ' hello.lst
+grep '^hello.a68:2 |' hello.lst
 ```
 ```output
 hello.a68:2 |   print (("Hello, world", newline))

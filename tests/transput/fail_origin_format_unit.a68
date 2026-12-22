@@ -1,0 +1,11 @@
+COMMENT fail_origin_format_unit - (X241c, Foundation 3.8) an event raised inside a routine of a format: the replicator of the
+  picture writes to g, whose line-end routine yields TRUE and changes nothing; the failure is at that call of put,
+  inside the format text, during which the event arose COMMENT
+BEGIN
+  [1 : 1] [1 : 1] [1 : 2] CHAR gtext; FOR c TO 2 DO gtext[1][1][c] := "." OD;
+  [1 : 1] [1 : 1] [1 : 20] CHAR ftext; FOR c TO 20 DO ftext[1][1][c] := "." OD;
+  FILE f, g; associate (f, ftext); associate (g, gtext);
+  on_line_end (g, (REF FILE x) BOOL: TRUE);
+  putf (f, ($ n (put (g, "abc"); 2) d $, 5));
+  print (("not reached", new_line))
+END

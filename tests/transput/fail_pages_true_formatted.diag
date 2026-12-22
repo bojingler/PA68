@@ -1,1 +1,1 @@
-standard.a68: error F-event-not-mended: the routine given to on physical file end yields TRUE and changes nothing of the file in task main
+fail_pages_true_formatted.a68:12:8: error F-event-not-mended: the routine given to on physical file end yields TRUE and changes nothing of the file (page 2, line 1, character 1) in task main

@@ -1,0 +1,11 @@
+COMMENT fail_origin_format_outer - (X241c, Foundation 3.8) a routine of a format makes a call of the transput of its own and
+  returns; behind it the format's own literal meets the line end of f, whose routine yields TRUE and changes nothing:
+  the failure is at the call of putf, not at the call the format's routine made COMMENT
+BEGIN
+  [1 : 1] [1 : 1] [1 : 8] CHAR gtext; FOR c TO 8 DO gtext[1][1][c] := "." OD;
+  [1 : 1] [1 : 1] [1 : 4] CHAR ftext; FOR c TO 4 DO ftext[1][1][c] := "." OD;
+  FILE f, g; associate (f, ftext); associate (g, gtext);
+  on_line_end (f, (REF FILE x) BOOL: TRUE);
+  putf (f, ($ n (put (g, "xy"); 1) "abcdefg" $));
+  print (("not reached", new_line))
+END

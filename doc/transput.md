@@ -243,12 +243,13 @@ the program or a module, or over a frozen environment are always called. Behind 
 revokes, every environ of the particular program has ended (X242): while the postludes are elaborated, the witness
 of a routine over one says ended (the prelude's `pa68_fin` tells the engine, by the holes `revoked` and `revoking`,
 when the revocation begins and which frames the modules not yet revoked have; those, and environs made since, live).
-A witness also keeps where its routine was set (X242, decision D127): the lowering writes the hole `setter at` before a
-call of a setter (the seven `on ...` routines; `putf`, `getf`, `printf`, `writef`, `readf` for the routines of the
-formats they associate), the setter takes the place into the witness (`setter taken`), and the prelude brackets every
+A witness also keeps where its routine was set: a setter (the seven `on ...` routines; `putf`,
+`getf`, `printf`, `writef`, `readf` for the routines of the formats they associate) takes the origin of the transput
+into the witness (the program's innermost call of the transput: the setter's own call where it is called
+directly, through a routine variable too, or the call around it), and the prelude brackets every
 call of a kept routine (`kept call`, `kept done`); a jump that fails because its clause is no longer elaborated or is
 another constituent's names that place, or the routine text where the jump is made within no such call.  The place is
-the program's call (a call inside the standard prelude, printf's putf, notes none), and the calls are those still
+the program's call (a call inside the standard prelude, printf's putf, is no origin: printf's is), and the calls are those still
 running: a jump forgets the calls it leaves, and a jump to `fin` or a stop that revokes forgets every call made before
 the revocation began (their environs have ended with the particular program).
 The price is the witness's third word, paid where views pile up: every setter call gives the `FILE` a view of its own
@@ -263,7 +264,8 @@ took 11 (1.21 million elements walked where 0.40), of the 54 ms the run takes mo
 figure goes up and down with where the loop's end falls against the collections.  A program that sets its routines a
 few times pays nothing measurable.  The transput itself (printf, putf with a dynamic replicator, print) moves by less
 than 2 % on every engine but one row: putf with a dynamic replicator, natively with `--opt`, 2.3 % over seven placements
-of the text (0.8 to 8.3; print beside it 1.1), where `setter taken` and `kept done` are called through prelude routines
+of the text (0.8 to 8.3; print beside it 1.1), where the setter's place and `kept done` are taken through prelude
+routines
 of their own (a parameterless hole that is deprocedured is called through its routine), about forty instructions each. Event routines are
 called on the main thread only: transput inside a task is E-EFF-2. `tests/run/event_alive.a68` has
 the cases that live, `tests/run/fail_event_*.a68` those that have ended.
@@ -325,8 +327,19 @@ suggestion of the routine for character errors that is not expected (the Report'
 A routine that yields true and changes nothing makes the Report loop for ever. By the owner's decision D118 it is a
 program failure in PA/68, on every engine: where the routine has yielded true, the condition still holds at the same
 position and nothing of the file has changed, the program fails there with `F-event-not-mended` ("the routine given
-to on line end yields TRUE and changes nothing of the file"; for the routine for character errors "suggests a
-character that is not expected"). A routine that has changed something of the file, or after which the condition no
+to on line end yields TRUE and changes nothing of the file (page 1, line 1, character 5)"; for the routine for
+character errors "suggests a character that is not expected"). The failure is positioned at the program's call of
+the transput or layout routine during which the event arose, and its message names the position in the file
+(Foundation 3.8): every call outside the standard environment whose routine's mode reaches FILE, CHANNEL or FORMAT
+(`print`, `read`, `write`, `printf`, `readf` among them), but for a call of a routine the program declares with a
+routine text, and every formula whose operator's mode does (`OP (REF FILE) VOID SP = space; SP f`), is bracketed by
+the lowering with the origin of the transput, a word of the fiber that runs it (the
+holes `transput origin`, `transput origin now`, `transput origin back`); the prelude's own calls are not, so the
+origin of `print`'s `put` is the call of `print`, and of nested calls (an event routine's, a routine of a format,
+a routine of the program's) the innermost one counts. A clause whose labels a jump out of such a call can reach (from
+a routine text, a unit of a format or the bound of a mode inside it) sets the origin back at each label
+(`tests/transput/fail_origin_*.a68`, `tests/repl/transput_origin.in`). A routine that has changed something of the
+file, or after which the condition no
 longer holds, goes on as the Report says: it is asked again, or the transput goes on, or `undefined` is called
 (`F-transput`). No count of calls stands anywhere: until X213 a routine that yielded true was given up after one call
 in a call of `check pos` and after a hundred elsewhere, and the transput went on (at the physical end it failed),

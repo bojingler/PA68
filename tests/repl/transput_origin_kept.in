@@ -1,0 +1,4 @@
+PROC set = (REF FILE f, PROC (REF FILE) BOOL r) VOID: on value error (f, r)
+ACCESS FINKEPT (print (("accessed", newline)))
+BEGIN SEMA go = LEVEL 0, done = LEVEL 0; PAR ((set (stand out, (REF FILE g) BOOL: (print (("in the routine", newline)); GOTO there)); UP go; DOWN done; print (("first goes on", newline)); there: print (("at there", newline))), (DOWN go; printf (($ 2d l $, 12345)); print (("second goes on", newline)); UP done)) END
+print (("end", newline))

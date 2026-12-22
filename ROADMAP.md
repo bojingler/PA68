@@ -176,10 +176,6 @@ construct costs in `doc/`.
   when the loop or the clause has ended, runs (X123 judges it by the bracket around, `event_alive` (b)); by D74's letter
   its environ has ended, and inside a clause of labels whose label a routine reaches it fails so since X237
   (`fail_labels_loop_control`).  The owner's question.
-- [Beta 1] The failure `event not mended` has the origin position Foundation 3.8 gives it, the call of the transput or
-  layout routine during which the event arose, and a message that names the event and the position in the file: every
-  event of 3.8, on every engine (it is positioned in the prelude now, and names no position in the file); the goldens'
-  `.diag` then compared by that position, not by the prelude's file alone (`doc/testlists.md` U4; X238's review, D2).
 - [Beta 2] The reference interpreter's reads of a pipe or a terminal hold the other constituents of a parallel clause,
   where the compiled runtime's reads let them go on (X151); at the first stage it reads a byte a system call.
 - [Beta 2] A string's book is quadratic in its lines: every newline hands the whole text to the string
@@ -198,6 +194,9 @@ construct costs in `doc/`.
   out of loops (D80's test of a mark is taken at every turn: `doc/native.md`, "What a jump over a declaration costs").
 - [later] What the code PA/68 writes costs, as the shipped interpreter shows it (`doc/native.md`, X179): prologues, a
   structure given as a value copied twice, a field of a row element copied whole, small routines not put in place.
+- [later] Through C a frame of more than 320 bytes is cleared by a string store (GCC writes the frame's `memset` as
+  vector stores up to 320 bytes, `rep stosq` beyond): a short routine whose frame crosses it pays the string
+  store at every call.
 - [later] Frames and prologues (`doc/native.md`, X95, X129): shared places for texts put in place and for declaration
   slots; `emit_hole` and `raw_hole` split as `hole` was; a row's zero pattern in place; C padding by a masked copy.
 - [later] Maps and homes (`doc/native.md`, "Packed loops", "REAL homes"): other element modes, a subscript of the

@@ -644,6 +644,11 @@ DEF
        pa68_fputc = (INT fd, CHAR c) CHAR: NEST PA68 "fputc",
        pa68_fback = (INT fd, INT n) INT: NEST PA68 "fback",
        pa68_fforward = (INT fd, INT n) INT: NEST PA68 "fforward",
+       # (X241c) the origin of the transput: routines the lowering takes the holes' symbols from; the setters of the
+         routines a file keeps take the origin into their witness (pa68_origin_now: X242's place of the setter's call) #
+       pa68_origin_here = INT: NEST PA68 "transput origin",
+       pa68_origin_now = INT: NEST PA68 "transput origin now",
+       pa68_origin_back = (INT o) VOID: NEST PA68 "transput origin back",
        pa68_fsize = (INT fd) INT: NEST PA68 "fsize",
        pa68_fgets = (INT fd, INT n) REF STRING: NEST PA68 "fgets",
        pa68_errno = INT: NEST PA68 "errno",
@@ -672,10 +677,8 @@ DEF
        # (the review of X213) whether two routines are the same: the same text over the same frame #
        pa68_same_event = (PROC (REF FILE) BOOL p, q) BOOL: NEST PA68 "same routine",
        pa68_same_char_event = (PROC (REF FILE, REF CHAR) BOOL p, q) BOOL: NEST PA68 "same routine",
-       # (X242, D127) where a routine a file keeps was set (the lowering notes the place of the setter's call before it),
-         and the calls of such routines: a jump that fails names the setter #
-       pa68_setter_taken = INT: NEST PA68 "setter taken",
-       pa68_setter_at = VOID: NEST PA68 "setter at",
+       # (X242, D127) the calls of routines a file keeps (where one was set is the origin of the transput at its
+         setter's call, X241c): a jump that fails names the setter #
        pa68_kept_call = (INT setter) VOID: NEST PA68 "kept call",
        pa68_kept_done = VOID: NEST PA68 "kept done",
        pa68_scope_error = (STRING message) VOID: NEST PA68 "scope error",
@@ -858,10 +861,14 @@ DEF
     (view OF a = view OF b | TRUE | pa68_same_view (view OF a, view OF b)) AND pa68_same_pos (cpos OF a, cpos OF b) AND pa68_same_pos (lpos OF a, lpos OF b) AND transfers OF a = transfers OF b
     AND (read_mood OF a = read_mood OF b) AND (write_mood OF a = write_mood OF b) AND (char_mood OF a = char_mood OF b)
     AND (bin_mood OF a = bin_mood OF b) AND fgen OF a = fgen OF b AND fpos OF a = fpos OF b;
-  PROC pa68_not_mended_text = (INT event) STRING:
+  # (X241c, Foundation 3.8) the message names the event and the position in the file; the failure is positioned at the
+    program's call of the transput (the origin, which the engines keep) #
+  PROC pa68_position_text = (REF Pa68File r) STRING:
+    " (page " + whole (p OF cpos OF r, 0) + ", line " + whole (l OF cpos OF r, 0) + ", character " + whole (c OF cpos OF r, 0) + ")";
+  PROC pa68_not_mended_text = (INT event, REF Pa68File r) STRING:
     "the routine given to on " + CASE event IN "logical file end", "physical file end", "page end", "line end", "format end", "value error", "char error" ESAC
-    + (event = pa68_char_event | " suggests a character that is not expected" | " yields TRUE") + " and changes nothing of the file";
-  PROC pa68_not_mended = (INT event) VOID: pa68_not_mended_error (pa68_not_mended_text (event));   # (a routine that fails on its only path) #
+    + (event = pa68_char_event | " suggests a character that is not expected" | " yields TRUE") + " and changes nothing of the file" + pa68_position_text (r);
+  PROC pa68_not_mended = (INT event, REF Pa68File r) VOID: pa68_not_mended_error (pa68_not_mended_text (event, r));   # (a routine that fails on its only path) #
   # the routine for the event, called where its condition holds; TRUE where it has mended it (the failure where it said so
     and has changed nothing); r is the record as it stands behind the routine (X122) #
   PROC pa68_event_mended = (INT event, REF FILE f, REF REF Pa68File r, BOOL reading) BOOL:
@@ -871,14 +878,14 @@ DEF
           IF mended THEN
             IF kind OF r = pa68_stream_in AND ended OF r THEN ended OF r := FALSE; VOID (pa68_have_line (r, l OF cpos OF r)) FI;   # (the descriptor asked again) #
             pa68_mood_of (r, reading);   # (the review of X213) where the condition is asked again: behind the set mood of the Report's loops #
-            IF pa68_unchanged (was, pa68_shot (f, r)) THEN pa68_not_mended (event) FI
+            IF pa68_unchanged (was, pa68_shot (f, r)) THEN pa68_not_mended (event, r) FI
           FI;
           mended
     END;
   # a character-error routine that yielded TRUE with a suggestion that is not expected: where nothing of the file has
     changed it has mended nothing, else the Report's undefined (RR 10.3.3.2.a op !, 10.3.5.2.b) #
   PROC pa68_char_unmended = (REF FILE f, REF Pa68File r, Pa68Shot was) VOID:
-    IF pa68_unchanged (was, pa68_shot (f, r)) THEN pa68_not_mended (pa68_char_event)
+    IF pa68_unchanged (was, pa68_shot (f, r)) THEN pa68_not_mended (pa68_char_event, r)
     ELSE pa68_undefined ("the routine given to on char error suggests a character that is not expected")
     FI;
 
@@ -901,19 +908,19 @@ DEF
            chan = (REF FILE f) CHANNEL: pa68_channel_of (chan OF pa68_rec (f)),
            make_term = (REF FILE f, STRING t) VOID: term OF pa68_own_view (f) := t,
            on_logical_file_end = (REF FILE f, PROC (REF FILE) BOOL p) VOID:
-             (INT at = pa68_setter_taken; REF Pa68View v = pa68_own_view (f); on_lfe OF v := pa68_primal_event (p); lfe_w OF v := pa68_witness (p, at)),
+             (INT at = pa68_origin_now; REF Pa68View v = pa68_own_view (f); on_lfe OF v := pa68_primal_event (p); lfe_w OF v := pa68_witness (p, at)),
            on_physical_file_end = (REF FILE f, PROC (REF FILE) BOOL p) VOID:
-             (INT at = pa68_setter_taken; REF Pa68View v = pa68_own_view (f); on_pfe OF v := pa68_primal_event (p); pfe_w OF v := pa68_witness (p, at)),
+             (INT at = pa68_origin_now; REF Pa68View v = pa68_own_view (f); on_pfe OF v := pa68_primal_event (p); pfe_w OF v := pa68_witness (p, at)),
            on_page_end = (REF FILE f, PROC (REF FILE) BOOL p) VOID:
-             (INT at = pa68_setter_taken; REF Pa68View v = pa68_own_view (f); on_page OF v := pa68_primal_event (p); page_w OF v := pa68_witness (p, at)),
+             (INT at = pa68_origin_now; REF Pa68View v = pa68_own_view (f); on_page OF v := pa68_primal_event (p); page_w OF v := pa68_witness (p, at)),
            on_line_end = (REF FILE f, PROC (REF FILE) BOOL p) VOID:
-             (INT at = pa68_setter_taken; REF Pa68View v = pa68_own_view (f); on_line OF v := pa68_primal_event (p); line_w OF v := pa68_witness (p, at); line_own OF v := TRUE),
+             (INT at = pa68_origin_now; REF Pa68View v = pa68_own_view (f); on_line OF v := pa68_primal_event (p); line_w OF v := pa68_witness (p, at); line_own OF v := TRUE),
            on_format_end = (REF FILE f, PROC (REF FILE) BOOL p) VOID:
-             (INT at = pa68_setter_taken; REF Pa68View v = pa68_own_view (f); on_format OF v := pa68_primal_event (p); format_w OF v := pa68_witness (p, at)),
+             (INT at = pa68_origin_now; REF Pa68View v = pa68_own_view (f); on_format OF v := pa68_primal_event (p); format_w OF v := pa68_witness (p, at)),
            on_value_error = (REF FILE f, PROC (REF FILE) BOOL p) VOID:
-             (INT at = pa68_setter_taken; REF Pa68View v = pa68_own_view (f); on_value OF v := pa68_primal_event (p); value_w OF v := pa68_witness (p, at)),
+             (INT at = pa68_origin_now; REF Pa68View v = pa68_own_view (f); on_value OF v := pa68_primal_event (p); value_w OF v := pa68_witness (p, at)),
            on_char_error = (REF FILE f, PROC (REF FILE, REF CHAR) BOOL p) VOID:
-             (INT at = pa68_setter_taken; REF Pa68View v = pa68_own_view (f); on_char OF v := pa68_primal_char_event (p); char_w OF v := pa68_char_witness (p, at)),
+             (INT at = pa68_origin_now; REF Pa68View v = pa68_own_view (f); on_char OF v := pa68_primal_char_event (p); char_w OF v := pa68_char_witness (p, at)),
            reidf = (REF FILE f, STRING idf) VOID: IF reidf_possible OF pa68_rec (f) THEN idf OF pa68_rec (f) := idf FI;
 
   # ---- opening and closing (RR 10.3.1.4) ---- #
@@ -2537,7 +2544,7 @@ DEF
                         REF Pa68File was = r; Pa68Shot before = pa68_shot (f, r);
                         REF Pa68Shot last = fend OF pa68_formatting (r);
                         IF (view OF last = 0 | FALSE | pa68_unchanged (last, before)) THEN   # (the review of X213, D118: no count of restarts) #
-                          pa68_restart_unmended; found := TRUE
+                          pa68_restart_unmended (r); found := TRUE
                         ELSE last := before;
                              BOOL mended = pa68_mended (pa68_format_event, f); REF Pa68File now = pa68_rec (f);
                              IF now ISNT was THEN r := now   # (it gave the file another book, whose format goes on: X126) #
@@ -2545,7 +2552,7 @@ DEF
                                IF ntext OF s = 0 THEN pa68_undefined ("the format is empty"); found := TRUE
                                ELSE pos OF s := q OF s := r OF s := 1; depth OF s := 0
                                FI
-                             ELIF pa68_unchanged (before, pa68_shot (f, r)) THEN pa68_not_mended (pa68_format_event); found := TRUE   # (X213, D118) #
+                             ELIF pa68_unchanged (before, pa68_shot (f, r)) THEN pa68_not_mended (pa68_format_event, r); found := TRUE   # (X213, D118) #
                              ELIF fgen OF r = gen THEN pa68_undefined ("the format is exhausted"); found := TRUE
                              ELSE format_ended := TRUE
                              FI
@@ -2652,8 +2659,8 @@ DEF
   # (the review of X213, D118) a format end met again with nothing of the file changed since the last one: the routine
     has yielded FALSE, and the format it restarted takes no value and transputs nothing (a routine that fails on its
     only path) #
-  PROC pa68_restart_unmended = VOID:
-    pa68_not_mended_error ("the routine given to on format end restarts a format that takes no value and changes nothing of the file");
+  PROC pa68_restart_unmended = (REF Pa68File r) VOID:
+    pa68_not_mended_error ("the routine given to on format end restarts a format that takes no value and changes nothing of the file" + pa68_position_text (r));
 
   # ---- insertions and alignments (RR 10.3.5.g, h, i) ---- #
   COMMENT a character under the control of a format: the position is checked (check pos: the event routines, newpage
@@ -3083,7 +3090,7 @@ DEF
     it is looked up before the next item (and before the pictures that follow the last value are performed, where the
     file is still open: the routine may have closed it).  The moods are set before every item (RR 10.3.5.1.a) COMMENT
   PUB PROC putf = (REF FILE f, [] UNION (SIMPLOUT, FORMAT) x) VOID:
-    BEGIN INT setter = pa68_setter_taken;   # (X242, D127) the place of this call, for the formats it associates #
+    BEGIN INT setter = pa68_origin_now;   # (X242, D127; X241c) the place of this call, for the formats it associates #
           REF Pa68File r := pa68_rec (f); BOOL stale := FALSE;
           FOR k FROM LWB x TO UPB x DO
             IF stale THEN r := pa68_rec (f); stale := FALSE FI;
@@ -3282,7 +3289,7 @@ DEF
     END;
   # (X126) getf as putf: the record handed on, looked up again behind a routine of the list before the next item #
   PUB PROC getf = (REF FILE f, [] UNION (SIMPLIN, FORMAT) x) VOID:
-    BEGIN INT setter = pa68_setter_taken;   # (X242, D127) the place of this call, for the formats it associates #
+    BEGIN INT setter = pa68_origin_now;   # (X242, D127; X241c) the place of this call, for the formats it associates #
           REF Pa68File r := pa68_rec (f); BOOL stale := FALSE;
           FOR k FROM LWB x TO UPB x DO
             IF stale THEN r := pa68_rec (f); stale := FALSE FI;

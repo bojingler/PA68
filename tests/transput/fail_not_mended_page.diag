@@ -1,1 +1,1 @@
-standard.a68: error F-event-not-mended: the routine given to on page end yields TRUE and changes nothing of the file in task main
+fail_not_mended_page.a68:11:7: error F-event-not-mended: the routine given to on page end yields TRUE and changes nothing of the file (page 1, line 3, character 1) in task main

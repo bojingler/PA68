@@ -1,0 +1,19 @@
+COMMENT fail_origin_jump_routine - (X241c, Foundation 3.8) the line-end routine of f gives g a line-end routine that jumps
+  back into it, and writes to g; g's line end arises and its routine jumps back, leaving the call on g; the routine of
+  f then yields TRUE having changed nothing of f (it wrote to g only), and the failure is at the call of put on f,
+  during which f's line end arose: not at the call on g that the jump left COMMENT
+BEGIN
+  [1 : 1] [1 : 1] [1 : 4] CHAR ftext, gtext; FOR c TO 4 DO ftext[1][1][c] := gtext[1][1][c] := "." OD;
+  FILE f, g; associate (f, ftext); associate (g, gtext);
+  on_line_end (f, (REF FILE x) BOOL:
+    BEGIN print (("the line of f has ended", new_line));
+          on_line_end (g, (REF FILE y) BOOL: GOTO back_in_f);
+          put (g, "12345");
+          print (("not reached", new_line));
+    back_in_f:
+          print (("back in the routine of f", new_line));
+          TRUE
+    END);
+  put (f, "abcde");
+  print (("not reached", new_line))
+END

@@ -1,0 +1,17 @@
+COMMENT fail_origin_bound_plain - (the review of X241c, F2) a jump out of the bound of a mode (a plain bound,
+  elaborated where a routine of the transput list applies the mode) to a label of the event routine's clause: the
+  origin is set again at the label, and the failure is positioned at the `put (f, ...)` during which f's line end
+  arose, not at the `put (g, ...)` the jump left (Foundation 3.8) COMMENT
+BEGIN
+  [1 : 1] [1 : 1] [1 : 4] CHAR ft, gt, ht; FOR c TO 4 DO ft[1][1][c] := gt[1][1][c] := ht[1][1][c] := "." OD;
+  FILE f, g, h; associate (f, ft); associate (g, gt); associate (h, ht);
+  on_line_end (f, (REF FILE x) BOOL:
+    BEGIN MODE Jumper = [1 : (GOTO back; 2)] INT;
+          put (g, ("ab", (REF FILE q) VOID: (Jumper j; SKIP), "c"));
+          print (("not reached", new_line));
+    back: print (("back", new_line));
+          TRUE
+    END);
+  put (f, "abcde");
+  print (("not reached", new_line))
+END

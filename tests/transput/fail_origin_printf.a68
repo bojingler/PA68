@@ -1,0 +1,9 @@
+COMMENT fail_origin_printf - (X241c, Foundation 3.8) as fail_origin_print, under a format: check pos calls the line-end
+  routine where the fifth character of the literal would go, it yields TRUE and changes nothing (D118), and the failure
+  is at the call of printf, whose mode reaches FILE through FORMAT and OUTTYPE COMMENT
+BEGIN
+  REF [] [] [] CHAR text = HEAP [1 : 1] [1 : 1] [1 : 4] CHAR; FOR c TO 4 DO text[1][1][c] := "." OD;   # (the standard output keeps it: of the primal scope) #
+  associate (stand_out, text);
+  on_line_end (stand_out, (REF FILE f) BOOL: TRUE);
+  printf (($ "abcde" $))
+END

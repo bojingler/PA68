@@ -282,12 +282,12 @@ DEF
     PROC under_user_task = (REF Task task) BOOL:
       BEGIN REF Task t := task; WHILE parent OF t ISNT REF Task (NIL) DO t := parent OF t OD; path OF t = "main" END;
     COMMENT (X242, D127) the routine a failing jump stands in, named in its message: the setter of a routine a file keeps,
-      where the jump is made within a call of one (the place of the setter's call: the hole `setter at` before it, taken
-      into the routine's witness by `setter taken`), else the routine text.  The calls (the prelude brackets them: `kept
-      call`, `kept done`) are a stack: an entry is a task's and the frame of the prelude's activation that made the call;
+      where the jump is made within a call of one (the place of the setter's call: the origin of the transput there,
+      X241c, which the setter takes into the routine's witness), else the routine text.  The calls (the prelude brackets
+      them: `kept call`, `kept done`) are a stack: an entry is a task's and the frame of the prelude's activation that made the call;
       it is that task's innermost call while that activation is still on the task's stack COMMENT
     MODE KeptCall = STRUCT (INT setter, REF Task task, INT depth, REF Frame frame);
-    REF [] KeptCall kept_calls := HEAP [1 : 8] KeptCall; INT nkept := 0, setter_now := 0;
+    REF [] KeptCall kept_calls := HEAP [1 : 8] KeptCall; INT nkept := 0;
     PROC kept_live = (KeptCall k) BOOL: (depth OF task OF k >= depth OF k | frame OF (stack OF task OF k)[depth OF k] IS frame OF k | FALSE);
     PROC jump_fails = (REF Task task, INT node, INT rnode, STRING what) VOID:
       BEGIN INT setter := 0; BOOL found := FALSE;
@@ -695,7 +695,7 @@ DEF
       END;
     PROC new_task = (INT r, REF Frame link, REF [] Value args, REF Task parent, STRING path) REF Task:
       BEGIN INT base = (parent IS REF Task (NIL) | 0 | base OF parent + depth OF parent);   # (X188: the creator's depth) #
-            REF Task task = HEAP Task := (HEAP [1 : 8] Act, 0, ts_new, nil_cell, NIL, path, parent, r, args, 0, 0, nil_cell, 0, NIL, NIL, 0, FALSE, base);
+            REF Task task = HEAP Task := (HEAP [1 : 8] Act, 0, ts_new, nil_cell, NIL, path, parent, r, args, 0, 0, nil_cell, 0, NIL, NIL, 0, FALSE, base, 0);
             REF Frame frame = new_frame (r, link);
             FOR i TO UPB args DO IF i <= UPB slots OF frame THEN (slots OF frame)[i] := args[i] FI OD;
             push_act (task, r, frame, 0); scope OF task := env OF frame; task
@@ -2804,7 +2804,8 @@ DEF
     hole_grp (("vec sum real", "vec sum int", "vec real rows", "vec real scalar", "vec real monadic", "vec int rows", "vec int scalar", "vec int monadic", "vec widen", "vec real to int", "vec find char", "vec find last char", "vec count char", "vec offer real", "vec offer int", "vec offer widen", "vec offer entier"), 183);
     hole_grp1 ("vec ready", 184);
     hole_grp1 ("callback settle", 185);
-    hole_grp (("revoking", "revoked", "setter at", "setter taken", "kept call", "kept done"), 186);
+    hole_grp (("revoking", "revoked", "kept call", "kept done"), 186);
+    hole_grp (("transput origin", "transput origin now", "transput origin back"), 187);
     PROC mk_string = (REF Act act, STRING s) Value: string_value (s, char_mode, current_env (act));
     PROC compl_parts = (Value v, REF LONG REAL re, REF LONG REAL im) VOID:
       BEGIN REF StructVal s = struct_of (v); IF s ISNT REF StructVal (NIL) THEN re := real_of (v OF (fields OF s)[1]); im := real_of (v OF (fields OF s)[2]) ELSE re := real_of (v); im := LONG 0.0 FI END;
@@ -3652,7 +3653,16 @@ DEF
         FI
       END;
     PROC hole_transput_error = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
-      BEGIN fail (task, (variant = 3 | "event not mended" |: variant = 2 | "scope" | "transput"), node, string_of (a1)); set := FALSE END;   # (X123: scope error; X213: event not mended) #
+      BEGIN fail (task, (variant = 3 | "event not mended" |: variant = 2 | "scope" | "transput"), (variant = 3 AND origin OF task > 0 | origin OF task | node), string_of (a1));
+            set := FALSE
+      END;   # (X123: scope error; X213: event not mended, X241c at the origin of the transput) #
+    # (X241c, Foundation 3.8) the origin of the transput, the task's: here (the call's node; the origin before), now, back #
+    PROC hole_transput_origin = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      CASE variant IN
+        BEGIN r := LENG origin OF task; origin OF task := node END,
+        r := LENG origin OF task,
+        BEGIN origin OF task := SHORTEN int_of (a1); r := EMPTY END
+      ESAC;
     PROC hole_fgetc = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN
         INT k = file_of (a1);
@@ -3779,13 +3789,11 @@ DEF
             IF (variant = 1 | SHORTEN int_of (a2) = 1 OR NOT revoking | variant = 2 AND NOT revoking) THEN
               revoking := TRUE; revoke_age := next_env; revoker := task; revoke_count := 0; nkept := 0
             FI;
-            IF variant = 3 THEN setter_now := node   # (X242, D127) setter at: the call's node #
-            ELIF variant = 4 THEN r := LENG setter_now; setter_now := 0   # setter taken #
-            ELIF variant = 5 THEN   # kept call: this activation calls a routine the file keeps, set at a1 #
+            IF variant = 3 THEN   # (X242, D127) kept call: this activation calls a routine the file keeps, set at a1 #
               INT k := 0; FOR q TO nkept DO IF kept_live (kept_calls[q]) THEN kept_calls[k +:= 1] := kept_calls[q] FI OD; nkept := k;
               IF nkept = UPB kept_calls THEN REF [] KeptCall more = HEAP [1 : 2 * nkept] KeptCall; FOR q TO nkept DO more[q] := kept_calls[q] OD; kept_calls := more FI;
               kept_calls[nkept +:= 1] := (SHORTEN int_of (a1), task, depth OF task, frame OF act)
-            ELIF variant = 6 THEN   # kept done: the call of this activation, and the calls that are no longer live #
+            ELIF variant = 4 THEN   # kept done: the call of this activation, and the calls that are no longer live #
               INT k := 0; FOR q TO nkept DO IF (frame OF kept_calls[q] IS frame OF act | FALSE | kept_live (kept_calls[q])) THEN kept_calls[k +:= 1] := kept_calls[q] FI OD; nkept := k
             ELIF variant = 2 THEN
               INT k = SHORTEN int_of (a1); IF k >= 0 AND k < revoke_count THEN revoke_count := k FI
@@ -3808,7 +3816,7 @@ DEF
     # an item of the platform record: the routine of the runtime that the compiled engines ask too (rt/c/pa68platform.c, X96) #
     PROC hole_platform_item = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       r := long_of_tint (foreign_platform_item (tint_of (int_of (a1))));
-    [1 : 186] PROC (REF Task, REF Act, INT, REF [] Value, INT, INT, INT, INT, INT, BOOL, Value, Value, REF Value, REF BOOL) VOID hole_op;
+    [1 : 187] PROC (REF Task, REF Act, INT, REF [] Value, INT, INT, INT, INT, INT, BOOL, Value, Value, REF Value, REF BOOL) VOID hole_op;
     # (X106) the failures of hole, by a number: their messages were places in the frame of hole #
     PROC hole_failed = (REF Task task, INT node, INT why, STRING name) VOID:
       CASE why IN
@@ -4205,6 +4213,7 @@ DEF
     hole_op[184] := hole_vec_ready;
     hole_op[185] := hole_callback_settle;
     hole_op[186] := hole_revoking;
+    hole_op[187] := hole_transput_origin;
     # ---- the program: prelude modules first, their frames stay as the globals ---- #
     WHILE ncalls_away > 0 DO call_home (calls_away[1]) OD;   # (F6b-2) what a run before this one left out, a failed input of a session: its functions have returned before this run begins #
     REF Frame outer := NIL; REF Task main_task := NIL;

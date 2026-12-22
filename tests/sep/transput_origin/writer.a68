@@ -1,0 +1,6 @@
+COMMENT (X241c, Foundation 3.8) a call of the transput inside a module compiled for linking: the failure event not mended
+  during it is positioned at that call, in the module's own file (its node carries the object's key) COMMENT
+MODULE WRITER =
+DEF PUB PROC emit = (REF FILE f, STRING s) VOID: put (f, s);
+    SKIP
+FED

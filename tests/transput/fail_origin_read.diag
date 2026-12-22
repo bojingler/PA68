@@ -1,0 +1,1 @@
+fail_origin_read.a68:7:8: error F-event-not-mended: the routine given to on logical file end yields TRUE and changes nothing of the file (page 1, line 1, character 1) in task main

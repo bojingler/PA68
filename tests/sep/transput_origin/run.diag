@@ -1,0 +1,8 @@
+-- inside
+two written
+writer.a68:4:54: error F-event-not-mended: the routine given to on line end yields TRUE and changes nothing of the file (page 1, line 1, character 5) in task main
+status 1
+-- outside
+two written
+outside.a68:4:61: error F-event-not-mended: the routine given to on line end yields TRUE and changes nothing of the file (page 1, line 1, character 5) in task main
+status 1

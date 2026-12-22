@@ -225,6 +225,7 @@ DEF
             OR head = "blank" OR head = "flip" OR head = "flop" OR head = "eof" OR head = "errorchar" OR head = "null" OR head = "replacement" OR head = "stop" OR head = "assert"
             OR head = "blocking"   { (F6b) no safepoint between `blocking begin` and `blocking end`: the thread is not counted as active there }
             OR name = "vec ready"   { (X172d) a load of the layer's word }
+            OR name = "transput origin" OR name = "transput origin now" OR name = "transput origin back"   { (X241c) a word of the fiber }
       END;
     { the integral operations whose expansion starts by loading the first argument into rax and ends with the result in rax }
     PURE PROC rax_hole = (STRING name) BOOL:
@@ -367,8 +368,9 @@ DEF
     hole_grp (("transput error", "scope error", "event not mended"), 106);
     hole_grp1 ("assert", 107);
     hole_grp (("sema up", "sema down"), 108);
-    hole_grp (("fgets", "fgetc", "fopen", "fcreate", "fclose", "fsize", "lseek", "fback", "fputs", "fputc", "strerror", "perror", "argc", "argv", "getenv", "puts", "putchar", "posix exit", "jit init", "jit load", "jit args", "text to real", "blocking begin", "blocking end", "platform item", "event base", "event storage", "event alive", "fflush", "vec sum real", "vec sum int", "vec real rows", "vec real scalar", "vec real monadic", "vec int rows", "vec int scalar", "vec int monadic", "vec widen", "vec real to int", "vec find char", "vec find last char", "vec count char", "vec offer real", "vec offer int", "vec offer widen", "vec offer entier", "same routine", "callback settle", "revoking", "revoked", "setter at", "setter taken", "kept call", "kept done", "fforward"), 109);
+    hole_grp (("fgets", "fgetc", "fopen", "fcreate", "fclose", "fsize", "lseek", "fback", "fputs", "fputc", "strerror", "perror", "argc", "argv", "getenv", "puts", "putchar", "posix exit", "jit init", "jit load", "jit args", "text to real", "blocking begin", "blocking end", "platform item", "event base", "event storage", "event alive", "fflush", "vec sum real", "vec sum int", "vec real rows", "vec real scalar", "vec real monadic", "vec int rows", "vec int scalar", "vec int monadic", "vec widen", "vec real to int", "vec find char", "vec find last char", "vec count char", "vec offer real", "vec offer int", "vec offer widen", "vec offer entier", "same routine", "callback settle", "revoking", "revoked", "kept call", "kept done", "fforward"), 109);
     hole_grp1 ("vec ready", 110);
+    hole_grp (("transput origin", "transput origin now", "transput origin back"), 111);
     FOR i TO ni DO IF op OF instrs[i] = io_dpar THEN FOR k TO b OF instrs[i] DO INT sp = extra[a OF instrs[i] + k - 1]; IF sp >= 1 AND sp <= ni THEN spawn_index_n[sp] := k; spawn_group_n[sp] := i FI OD FI OD;
     { the type of every declaration slot comes from the loads and stores that use it, as in the C backend }
     [1 : nr] INT slot_base_n; INT total_slots := 0;
@@ -4730,7 +4732,13 @@ DEF
               BEGIN IF dst /= "" THEN move (40, at_addr (a1, CASE v IN 0, 40, 80 ESAC), dst) FI END,   { format text, ints, formats: the hidden fields }
               BEGIN { pa_fail_string (class, node, message): the message row goes on the stack }
                 STRING l = const_label; ro ((l, ":")); ro (("        .string ", REPR 34, (v = 3 | "event not mended" |: v = 2 | "scope" | "transput"), REPR 34));   { (X123) scope error #2; (X213) event not mended #3 }
-                line ("        subq $48, %rsp"); move (40, at_val (a1), "+0(%rsp)"); line (("        leaq ", l, "(%rip), %rdi")); line (("        movq $", wk (node), ", %rsi")); line ("        call pa_x_fail_string"); line ("        addq $48, %rsp")
+                line ("        subq $48, %rsp"); move (40, at_val (a1), "+0(%rsp)"); line (("        leaq ", l, "(%rip), %rdi"));
+                IF v = 3 THEN   { (X241c) event not mended: at the origin of the transput where one is set }
+                  STRING o = tls_addr ("pa_transput_origin", "%rcx"); STRING chosen = const_label;
+                  line (("        movq ", o, ", %rsi")); line ("        testq %rsi, %rsi"); line (("        jne ", chosen)); line (("        movq $", wk (node), ", %rsi")); line ((chosen, ":"))
+                ELSE line (("        movq $", wk (node), ", %rsi"))
+                FI;
+                line ("        call pa_x_fail_string"); line ("        addq $48, %rsp")
               END,
               BEGIN line (("        cmpb $0, ", val (a1))); STRING ok = const_label; line (("        jne ", ok)); fail_call ("assertion", i, "assertion failed"); line ((ok, ":")) END,
               BEGIN emit_call_at (("pa_x_sema_" + (v = 1 | "up" | "down")), FALSE, "", (at_val (a1)), (ref_int), node, void_mode, "") END,
@@ -4741,7 +4749,7 @@ DEF
                 BOOL wide_result = kd (m) = mk_int AND size = 16;
                 { (X222, the review's F1) the vector kernels' helpers that take the checks are given the node too: the checks of the
                   code whose hole it is (a library module compiled for itself: its own, not the program's) }
-                BOOL kernel_checks = name = "setter at" OR name = "vec sum real" OR name = "vec sum int" OR name = "vec real rows" OR name = "vec real scalar" OR name = "vec real monadic" OR name = "vec int rows" OR name = "vec int scalar" OR name = "vec int monadic" OR name = "vec offer real" OR name = "vec offer int" OR name = "vec offer widen" OR name = "vec offer entier";
+                BOOL kernel_checks = name = "vec sum real" OR name = "vec sum int" OR name = "vec real rows" OR name = "vec real scalar" OR name = "vec real monadic" OR name = "vec int rows" OR name = "vec int scalar" OR name = "vec int monadic" OR name = "vec offer real" OR name = "vec offer int" OR name = "vec offer widen" OR name = "vec offer entier";
                 emit_call_at ("pa_x_h_" + underscored (name), FALSE, "", srcs_of (args), ms, (v <= 2 OR kernel_checks | node | -1), (wide_result | int_mode | m), (wide_result | "" | dst));
                 IF wide_result AND dst /= "" THEN line (("        movq %rax, 0", dst)); line ("        sarq $63, %rax"); line (("        movq %rax, 8", dst)) FI
               END,
@@ -4750,6 +4758,15 @@ DEF
                 line ("        xorl %eax, %eax"); line (("        cmpq $0, ", val (a1))); line (("        jle ", no));
                 IF pic THEN lea_runtime ("pa_vec_on", "%rax"); line ("        movzbl (%rax), %eax") ELSE line ("        movzbl pa_vec_on(%rip), %eax") FI;
                 line ((no, ":")); IF dst /= "" THEN line (("        movb %al, 0", dst)) FI
+              END,
+              BEGIN { (X241c, Foundation 3.8) the origin of the transput: a word of the fiber (rt/c/pa68rt.h), read and written in
+                      place; here: the call's node, the origin before into dst; now: the origin; back: the origin given }
+                IF v = 3 THEN load_int (a1, "%rax"); STRING o = tls_addr ("pa_transput_origin", "%rcx"); line (("        movq %rax, ", o))
+                ELSE STRING o = tls_addr ("pa_transput_origin", "%rcx");
+                     line (("        movq ", o, ", %rax"));
+                     IF v = 1 THEN line (("        movq $", wk (node), ", %rdx")); line (("        movq %rdx, ", o)) FI;
+                     IF dst /= "" THEN line (("        movq %rax, 0", dst)) FI
+                FI
               END
             OUT fail_call ("implementation", i, "hole " + raw + " is not generated natively yet")
             ESAC

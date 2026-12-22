@@ -7,6 +7,20 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-22
 
+- **X241c**: the failure `event not mended` is positioned at the program's call of the transput or layout routine
+  during which the event arose, and its message names the position in the file ("... changes nothing of the file
+  (page 1, line 1, character 5)"), on every engine (Foundation 3.8; X238's review, D2): it was positioned at the
+  one line of the prelude that raises it. The lowering brackets every call outside the standard environment whose
+  routine's mode reaches FILE, CHANNEL or FORMAT (print, read, write, printf and readf among them) with the
+  origin of the transput, a word of the fiber the engines keep (three holes), and every formula whose operator's
+  mode does; the prelude's own calls are not bracketed, so print's put has print's call; the innermost of nested
+  calls (an event routine's, a format's routine's) counts, a call of a routine of the program's text is not
+  bracketed (its own calls are), and a clause whose labels a jump out of such a call reaches (from a routine text,
+  a format's unit or a mode's bound) sets the origin back there. The setters of routines a file keeps take the
+  origin into the witness: X242's place of the setter's call is now the origin, its holes `setter at` and `setter
+  taken` are gone, and a setter called through a routine variable is named too.
+  Other failures raised in the prelude keep their positions. `tests/transput/fail_origin_*.a68`,
+  `tests/repl/transput_origin.in`; the `.diag` of the 18 failure tests of the event are compared exactly now.
 - **X241d**: the lexer yields its row of tokens at its length. It yielded a trim of the row that doubles as it grows,
   and the bootstrap compiler copies a trim whole wherever it is handed on: where the standard prelude's tokens passed
   65 280 the row doubled to 130 816 and every compilation's front end asked 25 MB and 6 400 page faults more (17 %;

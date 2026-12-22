@@ -1,0 +1,5 @@
+ACCESS WRITER
+BEGIN [1 : 1] [1 : 1] [1 : 4] CHAR text; FOR c TO 4 DO text[1][1][c] := "." OD;
+      FILE f; associate (f, text); on_line_end (f, (REF FILE g) BOOL: TRUE);
+      emit (f, "ab"); print (("two written", newline)); put (f, "cde")
+END

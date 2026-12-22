@@ -1,0 +1,12 @@
+COMMENT fail_origin_second_name - (the review of X241c, its cost) a second name for a routine of the prelude (`PROC sp =
+  space`: no text of the program) keeps its call's bracket: the failure is positioned at `sp (f)`; a routine of the
+  program, called without a bracket of its own, has its inner call's (Foundation 3.8) COMMENT
+BEGIN
+  [1 : 1] [1 : 1] [1 : 4] CHAR ft; FOR c TO 4 DO ft[1][1][c] := "." OD;
+  FILE f; associate (f, ft);
+  PROC sp = space;
+  on_line_end (f, (REF FILE x) BOOL: TRUE);
+  put (f, "abcd");
+  sp (f);
+  print (("not reached", new_line))
+END

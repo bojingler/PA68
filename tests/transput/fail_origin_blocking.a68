@@ -1,0 +1,17 @@
+COMMENT fail_origin_blocking - (X241c, Foundation 3.8) the origin of the transput is the constituent's, also across a call of
+  a C function that may wait (F6b-2: a helper thread runs it): the first constituent is inside its call of put on g when
+  a routine of its list calls usleep; the second makes a call of put on h, whose line-end routine waits for ever; when
+  usleep is back the first writes on, g's line end arises, its routine yields TRUE having changed nothing, and the
+  failure is at the first constituent's call COMMENT
+BEGIN
+  PROC (BITS32) INT32 c_usleep = NEST BLOCKING C "usleep";
+  [1 : 1] [1 : 1] [1 : 4] CHAR gtext; FOR c TO 4 DO gtext[1][1][c] := "." OD;
+  [1 : 1] [1 : 1] [1 : 1] CHAR htext; htext[1][1][1] := ".";
+  FILE g, h; associate (g, gtext); associate (h, htext);
+  SEMA never = LEVEL 0;
+  on_line_end (g, (REF FILE x) BOOL: TRUE);
+  on_line_end (h, (REF FILE x) BOOL: (DOWN never; TRUE));
+  PAR (put (g, ("1234", (REF FILE x) VOID: VOID (c_usleep (SHORT 16r30d40)), "5")),
+       put (h, "xy"));
+  print (("not reached", new_line))
+END

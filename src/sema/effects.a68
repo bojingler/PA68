@@ -29,6 +29,7 @@ DEF
                                    FLEX [1 : 0] INT early_decl,         # per declaration: 1 where an application of it may come before it (X140) #
                                    FLEX [1 : 0] INT early_mode,         # per node: 1 at a mode declaration with a routine bound applied before it (X153) #
                                    FLEX [1 : 0] INT lend_facts,         # (M3) per node: a parameter of a pure text 1 where it is only read in place, the text 1 where every formal is shareable #
+                                   FLEX [1 : 0] INT origin_call,        # (X241c) per node: 1 at a call the lowering brackets with the origin of the transput #
                                    FLEX [1 : 0] DIAGNOSTIC diagnostics);
 
   PUB PROC analyse_effects = (Program p, ModeTable t, IdentResult id, CoerceResult c) EffectsResult:
@@ -1793,8 +1794,41 @@ DEF
           FI
     END;
     [1 : nn] INT early_mode; FOR q TO nn DO early_mode[q] := (pseudo_of_md[q] = 0 | 0 | early_decl[pseudo_of_md[q]]) OD;
+    COMMENT (X241c, Foundation 3.8) the calls of the transput: an application outside the standard environment whose routine's
+      mode reaches FILE, CHANNEL or FORMAT (transput_mode, which says what a transput routine is for E-EFF-2; print, read,
+      write, printf and readf reach FILE through the PROC (REF FILE) VOID of OUTTYPE and INTYPE).  The lowering brackets
+      each with the origin of the transput, where the failure event not mended is positioned.  The prelude's own calls are
+      not bracketed: they go on with the program's call that entered the prelude.  (The review of X241c, F1) A formula is a
+      call of its operator's routine: one whose operator's mode reaches FILE, CHANNEL or FORMAT is bracketed as a call is
+      (`OP (REF FILE) VOID SP = space; SP f` runs the layout routine; it ran with whatever origin stood) COMMENT
+    COMMENT (in_environment is asked last, of the calls and formulas of the transput alone: it is handed the units, which
+      the bootstrap compiler copies at every call; asked of every node it cost every tool from this pass on 3 900 page
+      faults.  And no declaration in the loop's body: at stage 0 every turn would keep a frame of stack) COMMENT
+    COMMENT (the review of X241c, its cost) a call whose primary is an identifier declared with a routine text of the
+      program needs no bracket: every call of the transput in that text is bracketed itself, and the innermost counts
+      (a routine of the program with a file parameter, put in place in a hot loop, kept a bracket around a body with no
+      call: twice the time of the loop).  A routine variable, a routine parameter, a second name for a routine (`PROC p
+      = new_line`: no text) and an operator keep theirs COMMENT
+    PROC own_text_call = (INT q) BOOL:
+      BEGIN INT prim = first OF nodes[q]; INT d = (kind OF nodes[prim] = nk_identifier | binding[prim] | 0);
+            INT dn = (d > 0 | decl_node_of (d) | 0);
+            IF dn = 0 THEN FALSE
+            ELIF kind OF nodes[dn] /= nk_identity_decl THEN FALSE
+            ELIF NOT is_text (first OF nodes[dn]) THEN FALSE
+            ELSE NOT in_environment (units, env_unit, dn)
+            FI
+      END;
+    [1 : nn] INT origin_call;
+    FOR q TO nn DO
+      origin_call[q] := (kind OF nodes[q] = nk_apply | (apply_kind[q] /= 1 | 0 |: transput_mode (mode_of_unit[first OF nodes[q]]) | 1 | 0)
+                         |: kind OF nodes[q] = nk_dyadic OR kind OF nodes[q] = nk_monadic
+                         | (operator_of[q] < 1 | 0 |: transput_mode (mode OF decls[operator_of[q]]) | 1 | 0)
+                         | 0);
+      (origin_call[q] = 1 | (in_environment (units, env_unit, q) | origin_call[q] := 0
+                             |: (kind OF nodes[q] = nk_apply | own_text_call (q) | FALSE) | origin_call[q] := 0))
+    OD;
     (body_kind, cap_first, cap_count, cap_decl[1 : ncaps], cap_rule[1 : ncaps], cap_mode[1 : ncaps], captured_of_node, body_of_node, lent_arg,
-     early_of_node, early_decl[1 : ndecls], early_mode, lend_facts, diags[1 : nd])
+     early_of_node, early_decl[1 : ndecls], early_mode, lend_facts, origin_call, diags[1 : nd])
   END;
   SKIP
 FED

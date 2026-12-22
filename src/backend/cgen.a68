@@ -640,7 +640,8 @@ DEF
     hole_grp (("vec sum real", "vec sum int", "vec real rows", "vec real scalar", "vec real monadic", "vec int rows", "vec int scalar", "vec int monadic", "vec widen", "vec real to int", "vec find char", "vec find last char", "vec count char", "vec offer real", "vec offer int", "vec offer widen", "vec offer entier"), 204);
     hole_grp1 ("vec ready", 205);
     hole_grp1 ("callback settle", 206);
-    hole_grp (("revoking", "revoked", "setter at", "setter taken", "kept call", "kept done"), 207);
+    hole_grp (("revoking", "revoked", "kept call", "kept done"), 207);
+    hole_grp (("transput origin", "transput origin now", "transput origin back"), 208);
     # (X123) the routines whose frames a closure of non-primal scope is made over (the parent of the routine it makes) #
     [] BOOL home_of_closure =
       BEGIN [1 : nr + 1] BOOL h; FOR k TO nr + 1 DO h[k] := FALSE OD;
@@ -1217,7 +1218,7 @@ DEF
               ("pa_h_event_base(" + a1 + ")"),
               ("pa_h_event_storage(" + a1 + ")"),
               (v = 2 | "pa_h_same_routine(" + a1 + ", " + a2 + ")" | "pa_h_event_alive(" + a1 + ", " + a2 + ", " + a3 + ")"),   # (the review of X213: same routine) #
-              ("pa_fail_string(" + q ((v = 2 | "event not mended" | "scope")) + ", " + nd + ", " + a1 + ")"),   # (X213: event not mended) #
+              ("pa_fail_string(" + q ((v = 2 | "event not mended" | "scope")) + ", " + (v = 2 | "pa_origin_or(" + nd + ")" | nd) + ", " + a1 + ")"),   # (X213: event not mended; X241c at the origin) #
               # (X145, D77) flush #
               ("pa_h_fflush(" + a1 + ")"),
               # (X170c) the runtime's vector kernels: a sum, a search or a count says through its name whether it was taken #
@@ -1239,8 +1240,10 @@ DEF
               # (X215, the first review's F9) before the routine of a jump to fin or stop: inside a callback it waits #
               ("pa_h_callback_settle(" + a1 + ")"),
               # (X242) the revocation by fin #
-              (CASE v IN "pa_h_revoking(" + a1 + ", " + a2 + ")", "pa_h_revoked(" + a1 + ")", "pa_h_setter_at(" + nd + ")", "pa_h_setter_taken()",
-                 "pa_h_kept_call(" + a1 + ")", "pa_h_kept_done()" OUT fail_expr ("implementation", nd, "hole " + name + " is not implemented by the C backend", ct) ESAC)
+              (CASE v IN "pa_h_revoking(" + a1 + ", " + a2 + ")", "pa_h_revoked(" + a1 + ")",
+                 "pa_h_kept_call(" + a1 + ")", "pa_h_kept_done()" OUT fail_expr ("implementation", nd, "hole " + name + " is not implemented by the C backend", ct) ESAC),
+              # (X241c, Foundation 3.8) the origin of the transput #
+              (CASE v IN "pa_h_origin_here(" + nd + ")", "pa_h_origin_now()" OUT "pa_h_origin_back(" + a1 + ")" ESAC)
             OUT fail_expr ("implementation", nd, "hole " + name + " is not implemented by the C backend", ct)
             ESAC
       END;

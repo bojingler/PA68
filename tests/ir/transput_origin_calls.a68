@@ -1,0 +1,12 @@
+COMMENT transput_origin_calls - (X241c and its review) which calls the lowering brackets with the origin of the transput:
+  not the call of a routine of the program (step: every call of the transput in its text is bracketed itself); the call
+  of a routine of the prelude (new_line), of a second name for one (nl), of a routine variable (v) and a formula whose
+  operator reaches the transput (NL) COMMENT
+BEGIN
+  PROC step = (REF FILE f, INT k) INT: k + 1;
+  PROC nl = new_line;
+  PROC (REF FILE) VOID v := new_line;
+  OP NL = (REF FILE f) VOID: new_line (f);
+  INT s := step (stand_out, 0);
+  new_line (stand_out); nl (stand_out); v (stand_out); NL stand_out
+END

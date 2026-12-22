@@ -1,0 +1,7 @@
+COMMENT fail_origin_readf - (X241c, Foundation 3.8) as fail_origin_read, under a format: the failure is at the call of readf COMMENT
+BEGIN
+  on_logical_file_end (stand_in, (REF FILE f) BOOL: TRUE);
+  INT x;
+  readf (($ g $, x));
+  print (("not reached", new_line))
+END

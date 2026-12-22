@@ -1,0 +1,15 @@
+COMMENT fail_origin_bound_thunk - (the review of X241c, F2) the same where the bound declares a routine and is a
+  routine of its own (Foundation 3.8) COMMENT
+BEGIN
+  [1 : 1] [1 : 1] [1 : 4] CHAR ft, gt, ht; FOR c TO 4 DO ft[1][1][c] := gt[1][1][c] := ht[1][1][c] := "." OD;
+  FILE f, g, h; associate (f, ft); associate (g, gt); associate (h, ht);
+  on_line_end (f, (REF FILE x) BOOL:
+    BEGIN MODE Jumper = [1 : (PROC two = INT: 2; GOTO back; two)] INT;
+          put (g, ("ab", (REF FILE q) VOID: (Jumper j; SKIP), "c"));
+          print (("not reached", new_line));
+    back: print (("back", new_line));
+          TRUE
+    END);
+  put (f, "abcde");
+  print (("not reached", new_line))
+END

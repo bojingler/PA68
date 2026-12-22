@@ -1,0 +1,12 @@
+COMMENT fail_origin_op_space - (the review of X241c, F1) a formula whose operator is a layout routine of the prelude
+  (`OP (REF FILE) VOID SP = space`) is a call of the transput: the failure is positioned at `SP f`, where it was
+  positioned in the prelude (Foundation 3.8) COMMENT
+BEGIN
+  [1 : 1] [1 : 1] [1 : 4] CHAR ft, gt, ht; FOR c TO 4 DO ft[1][1][c] := gt[1][1][c] := ht[1][1][c] := "." OD;
+  FILE f, g, h; associate (f, ft); associate (g, gt); associate (h, ht);
+  OP (REF FILE) VOID SP = space;
+  on_line_end (f, (REF FILE x) BOOL: TRUE);
+  put (f, "abcd");
+  SP f;
+  print (("not reached", new_line))
+END

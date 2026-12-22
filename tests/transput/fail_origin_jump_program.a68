@@ -1,0 +1,15 @@
+COMMENT fail_origin_jump_program - (X241c, Foundation 3.8) an event routine that leaves its call by a jump to a label of
+  the program leaves that call's origin behind it; the event not mended of a later call is positioned at that later
+  call, not at the call left COMMENT
+BEGIN
+  [1 : 1] [1 : 2] [1 : 4] CHAR text; FOR l TO 2 DO FOR c TO 4 DO text[1][l][c] := "." OD OD;
+  FILE f; associate (f, text);
+  on_line_end (f, (REF FILE g) BOOL: GOTO left);
+  put (f, "abcde");
+  print (("not reached", new_line));
+left:
+  print (("left the first put", new_line));
+  on_line_end (f, (REF FILE g) BOOL: TRUE);
+  put (f, "e");
+  print (("not reached", new_line))
+END

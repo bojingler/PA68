@@ -1,0 +1,14 @@
+COMMENT fail_origin_value - (X241c, Foundation 3.8) a layout routine called through a routine value: newline given to a
+  variable, the call of the variable is the call of the layout routine; the page-end routine yields TRUE and changes
+  nothing at the second call COMMENT
+BEGIN
+  [1 : 1] [1 : 1] [1 : 4] CHAR text; FOR c TO 4 DO text[1][1][c] := "." OD;
+  FILE f; associate (f, text);
+  on_page_end (f, (REF FILE g) BOOL: TRUE);
+  put (f, "ab");
+  PROC (REF FILE) VOID next_line := new_line;
+  next_line (f);   # (the page has its one line: the next newline meets the page end) #
+  print (("line ", whole (line_number (f), 0), new_line));
+  next_line (f);
+  print (("not reached", new_line))
+END

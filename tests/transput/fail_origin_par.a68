@@ -1,0 +1,14 @@
+COMMENT fail_origin_par - (X241c, Foundation 3.8) the origin of the transput is the constituent's: B is inside its call of
+  put on g when its line-end routine waits at DOWN; A then makes a call of put on f, whose line-end routine wakes B and
+  waits for ever; B's routine yields TRUE having changed nothing of g, and the failure is at B's call, during which g's
+  line end arose (not at A's call, which was made later and is still under way) COMMENT
+BEGIN
+  [1 : 1] [1 : 1] [1 : 4] CHAR ftext, gtext; FOR c TO 4 DO ftext[1][1][c] := gtext[1][1][c] := "." OD;
+  FILE f, g; associate (f, ftext); associate (g, gtext);
+  SEMA b_inside = LEVEL 0, a_inside = LEVEL 0, never = LEVEL 0;
+  on_line_end (g, (REF FILE x) BOOL: (UP b_inside; DOWN a_inside; TRUE));
+  on_line_end (f, (REF FILE x) BOOL: (UP a_inside; DOWN never; TRUE));
+  PAR (BEGIN DOWN b_inside; put (f, "abcde") END,
+       put (g, "12345"));
+  print (("not reached", new_line))
+END

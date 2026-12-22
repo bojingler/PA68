@@ -1,0 +1,11 @@
+COMMENT fail_origin_own_routine - (the review of X241c, its cost) the call of a routine of the program with a file
+  parameter is not bracketed: the failure is positioned at the call of space inside it, which is (Foundation 3.8) COMMENT
+BEGIN
+  [1 : 1] [1 : 1] [1 : 4] CHAR ft; FOR c TO 4 DO ft[1][1][c] := "." OD;
+  FILE f; associate (f, ft);
+  PROC step = (REF FILE g, INT k) INT: (space (g); k + 1);
+  on_line_end (f, (REF FILE x) BOOL: TRUE);
+  put (f, "abcd");
+  INT s = step (f, 1);
+  print (("not reached", s, new_line))
+END

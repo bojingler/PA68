@@ -1,0 +1,9 @@
+COMMENT fail_origin_read - (X241c, Foundation 3.8) the failure event not mended at the call of read: the standard input is
+  empty, the routine for the logical end yields TRUE and changes nothing, and the descriptor asked again has nothing
+  more (D118).  read is a routine of the prelude that calls get; its mode reaches FILE through INTYPE COMMENT
+BEGIN
+  on_logical_file_end (stand_in, (REF FILE f) BOOL: TRUE);
+  INT x;
+  read (x);
+  print (("not reached", new_line))
+END

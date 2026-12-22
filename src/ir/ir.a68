@@ -403,10 +403,12 @@ DEF
                             "callback settle",
                             # (X242) the revocation by fin: it begins, the environs of the modules not yet revoked #
                             "revoking", "revoked",
-                            # (X242, D127) the place of a setter's call; the calls of routines a file keeps #
-                            "setter at", "setter taken", "kept call", "kept done",
+                            # (X242, D127) the calls of routines a file keeps #
+                            "kept call", "kept done",
                             # (X241) a step forward in the line an output stream holds: space before its logical end #
-                            "fforward");
+                            "fforward",
+                            # (X241c, Foundation 3.8) the origin of the transput: the call a failure event not mended is positioned at #
+                            "transput origin", "transput origin now", "transput origin back");
   PUB PURE PROC hole_index = (STRING base) INT:
     BEGIN INT found := 0; FOR i TO UPB hole_names WHILE found = 0 DO IF hole_names[i] = base THEN found := i FI OD; found END;
   PUB PURE PROC strip_sizes = (STRING s) STRING:

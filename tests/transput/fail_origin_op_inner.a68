@@ -1,0 +1,12 @@
+COMMENT fail_origin_op_inner - (the review of X241c, F1) a formula inside an event routine of an outer call: the
+  innermost call is the formula `SP g`, not the `put (f, ...)` around it (Foundation 3.8) COMMENT
+BEGIN
+  [1 : 1] [1 : 1] [1 : 4] CHAR ft, gt, ht; FOR c TO 4 DO ft[1][1][c] := gt[1][1][c] := ht[1][1][c] := "." OD;
+  FILE f, g, h; associate (f, ft); associate (g, gt); associate (h, ht);
+  OP (REF FILE) VOID SP = space;
+  on_line_end (g, (REF FILE x) BOOL: TRUE);
+  put (g, "abcd");
+  on_line_end (f, (REF FILE x) BOOL: (SP g; TRUE));
+  put (f, "abcde");
+  print (("not reached", new_line))
+END

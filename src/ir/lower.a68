@@ -29,6 +29,7 @@ DEF
     [] INT captured_of_node = captured_of_node OF e, body_of_node = body_of_node OF e, lent_arg = lent_arg OF e;
     [] INT early_of_node = early_of_node OF e, early_decl = early_decl OF e;   # (X140) the applications that may come before their declaration #
     [] INT early_mode = early_mode OF e;   # (X153) the mode declarations with a routine bound that may be applied before they are elaborated #
+    [] INT origin_call = origin_call OF e;   # (X241c) the calls bracketed with the origin of the transput #
     REF FLEX [] ModeEntry modes = modes OF t; REF FLEX [] INT mode_of_node = mode_of_node OF t;
     INT int_mode = int_mode OF t, bool_mode = bool_mode OF t, void_mode = void_mode OF t, error_mode = error_mode OF t;
     PROC kind = (INT m) INT: (m < 1 | mk_error | kind_of_mode (t, canonical (t, m)));
@@ -373,29 +374,7 @@ DEF
     # (MC29) the prelude's routine that writes the books of files left open on the stand back channel, and whether
       the program can have such a file at all: only then is the routine called where the program ends #
     INT books_decl := 0; BOOL books_used := FALSE;
-    COMMENT (X242, D127) the routines of the standard prelude that set a routine a file keeps (the event routines' setters)
-      or associate a format (putf and its kin): a call of one is preceded by the hole `setter at`, whose instruction has
-      the call's node; the routine takes the place into the witness it makes.  A call through anything but the
-      routine's identifier gets no hole (the routine finds no place: a failing jump names the routine text then), nor does
-      a call in a unit of the standard environment (printf's putf: the program's printf is the one kept; the review's F1).
-      Everything of it in the lowering is this block and its two calls (`mark_setters` where the lowering begins,
-      `note_setter_call` before an `io_call`): X241c replaces it by the per-fiber transput origin its brackets of the
-      program's calls set, which the setters will store, and then a setter called through a routine variable is named
-      too (tests/run/fail_jump_set_variable.a68 names the routine text until then) COMMENT
-    [1 : ndecls + 1] BOOL setter_decl; FOR q TO ndecls + 1 DO setter_decl[q] := FALSE OD;
-    INT setter_at_sym := 0;
-    PROC mark_setters = VOID:
-      BEGIN setter_at_sym := hole_of_decl (prelude_decl ("pa68_setter_at"));
-            IF setter_at_sym /= 0 THEN
-              [] STRING setters = ("on_logical_file_end", "on_physical_file_end", "on_page_end", "on_line_end", "on_format_end",
-                                  "on_value_error", "on_char_error", "putf", "getf", "printf", "writef", "readf");
-              FOR q TO UPB setters DO INT d = prelude_decl (setters[q]); IF d > 0 AND d <= ndecls THEN setter_decl[d] := TRUE FI OD
-            FI
-      END;
-    PROC note_setter_call = (INT prim, INT n) VOID:
-      IF (setter_at_sym = 0 OR kind OF nodes[prim] /= nk_identifier | FALSE | (binding[prim] > 0 AND binding[prim] <= ndecls | setter_decl[binding[prim]] | FALSE)) THEN
-        IF NOT in_environment (all_units, of_environment, n) THEN VOID (emit (io_hole, void_mode, setter_at_sym, nx + 1, 0, n)) FI
-      FI;
+    INT origin_here_sy := 0, origin_now_sy := 0, origin_back_sy := 0;   # (X241c) the holes of the origin of the transput, by their symbols #
     INT stop_decl := 0, revoking_stop_decl := 0;   # (M3) pa68_stop, pa68_revoking_stop: a stop in a packet compiled for linking #
     INT nslots := 0;       # slots allocated so far #
     INT env_depth := 0;    # enter/leave nesting #
@@ -454,7 +433,7 @@ DEF
     PROC count_texts = (INT n, INT around) VOID:
       IF n /= 0 THEN
         texts_around[n] := around; INT k = kind OF nodes[n];
-        INT inner = (k = nk_routine_text OR k = nk_fmt_unit | around + 1 | around);
+        INT inner = (k = nk_routine_text OR k = nk_fmt_unit OR k = nk_mode_decl | around + 1 | around);   # (X241c's review, F2: a mode's bounds are elaborated where it is applied) #
         INT ch := first OF nodes[n];
         WHILE ch /= 0 DO
           IF k = nk_serial AND kind OF nodes[ch] = nk_label THEN clause_of_label[ch] := n FI;
@@ -2060,6 +2039,19 @@ DEF
       ELSE INT d = binding[p];
            (d <= 0 | FALSE |: kind OF decls[d] /= dk_identity | FALSE | NOT (early_of_node[p] /= 0 AND early_decl[d] /= 0))
       FI;
+    COMMENT (X241c, Foundation 3.8) The origin of the transput: the failure event not mended is positioned at the call of the
+      transput or layout routine during which the event arose.  A call the effects pass marks (origin_call) is bracketed:
+      right before it the hole `transput origin` makes the origin the call's node (its own) and yields the origin before,
+      right behind it `transput origin back` gives that back.  The origin is the fiber's (the engines keep it with a
+      fiber's context), so a constituent of a parallel clause that waits inside an event routine keeps its own.  Where
+      the standard prelude given has not the holes' routines, nothing is bracketed (the failure keeps the prelude's
+      position) COMMENT
+    PROC origin_set = (INT n) INT:
+      IF (origin_call[n] = 0 OR origin_here_sy = 0 OR origin_back_sy = 0 | TRUE | FALSE) THEN 0
+      ELSE emit (io_hole, int_mode, origin_here_sy, nx + 1, 0, n)
+      FI;
+    PROC origin_reset = (INT n, INT was) VOID:
+      IF was /= 0 THEN INT f = nx + 1; VOID (push_extra (was)); VOID (emit (io_hole, void_mode, origin_back_sy, f, 1, n)) FI;
     PROC application = (INT n) INT:
       BEGIN Node nd = nodes[n]; INT prim = first OF nd; INT m = apriori[n];
             IF apply_kind[n] = 1 THEN
@@ -2090,9 +2082,10 @@ DEF
                 waiting_call (foreign, n, FALSE);
                 FOR q TO nv DO truths_behind (vals[q], n) OD
               ELSE INT rv = (first | early | unit (prim));
+                   INT was = origin_set (n);   # (X241c) #
                    INT f = nx + 1; FOR q TO nv DO VOID (push_extra (vals[q])) OD;
-                   note_setter_call (prim, n);   # (X242, D127) #
-                   v := emit (io_call, m, rv, f, nv, n)
+                   v := emit (io_call, m, rv, f, nv, n);
+                   origin_reset (n, was)
               FI;
               IF own THEN leave_own (n, outer_env_slot, v) ELSE check_yield (n, v) FI;
               v
@@ -2145,10 +2138,12 @@ DEF
               FI
             ELIF d = 0 THEN v := emit (io_skip, m, 0, 0, 0, n)
             ELSE INT hole = hole_of_decl (d);
+                 INT was = origin_set (n);   # (the review of X241c, F1) a formula whose operator reaches the transput, as a call #
                  INT f = nx + 1; VOID (push_extra (lv)); IF dyadic THEN VOID (push_extra (rv)) FI;
                  IF hole /= 0 THEN v := emit_hole (m, hole, f, (dyadic | 2 | 1), n)
                  ELSE INT rvv = load_decl (n, d, mode OF decls[d]); v := emit (io_call, m, rvv, f, (dyadic | 2 | 1), n)
                  FI;
+                 origin_reset (n, was);
                  IF NOT own THEN check_yield (n, v) FI
             FI;
             IF own THEN leave_own (n, outer_env_slot, v) FI;
@@ -2222,6 +2217,19 @@ DEF
                 VOID (emit (io_st, 0, 0, strand_slot, mine, n))
               FI
             FI;
+            COMMENT (X241c) a clause whose labels a routine text, a unit of a format or the bound of a mode inside it reaches
+              (kept_labels, X237: where a jump out of a call can arrive): a jump from inside a bracketed call leaves its
+              bracket's origin standing, so the origin is noted where the clause is entered and set again at each label, for
+              the prelude's code that goes on behind the program's routine.  Not in the program's own routine, which no call
+              is around: whatever runs behind its labels is bracketed itself (calls and formulas, X241c's review F1) or raises
+              no event (the books written at the end); with a note and restores there no program told the difference COMMENT
+            INT origin_slot := 0;
+            IF (kept_labels[n] AND origin_now_sy /= 0 AND origin_back_sy /= 0 | kind OF routines[cur] /= rk_program | FALSE) THEN
+              IF NOT in_environment (all_units, of_environment, n) THEN
+                origin_slot := new_slot;
+                VOID (emit (io_st, 0, 0, origin_slot, emit (io_hole, int_mode, origin_now_sy, nx + 1, 0, n), n))
+              FI
+            FI;
             # (X140) the declarations of this clause that may be applied before they are elaborated: not yet #
             INT eg := first OF nd;
             WHILE eg /= 0 DO
@@ -2255,7 +2263,8 @@ DEF
                               ELIF held_slot /= 0 THEN
                                 prelude_call (e, strand_set_decl, proc_int_void_mode, emit (io_ld, int_mode, 0, strand_slot, 0, e));
                                 prelude_call (e, since_decl, proc_int_void_mode, emit (io_ld, int_mode, 0, held_slot, 0, e))
-                              FI
+                              FI;
+                              IF origin_slot /= 0 THEN origin_reset (e, emit (io_ld, int_mode, 0, origin_slot, 0, e)) FI   # (X241c) #
                 FI
               ELIF k = nk_completer THEN VOID (emit (io_br, 0, lend, 0, 0, e))
               ELSE INT v = unit (e);
@@ -2926,7 +2935,8 @@ DEF
     COMMENT (X188) behind an error of the front end nothing is lowered: what it left (a mode that is not well formed, a
       declarer of 2 ** 28 rows behind a mistake) took the lowering through gigabytes, and nothing of what the lowering
       makes there is used (the drivers end with the front end's diagnostics; the IR dump of a refused program is empty) COMMENT
-    mark_setters;   # (X242, D127) #
+    origin_here_sy := hole_of_decl (prelude_decl ("pa68_origin_here")); origin_now_sy := hole_of_decl (prelude_decl ("pa68_origin_now"));
+    origin_back_sy := hole_of_decl (prelude_decl ("pa68_origin_back"));   # (X241c) #
     IF NOT front_end_refused THEN
     FOR u TO UPB units DO
       INT root = root OF units[u];
