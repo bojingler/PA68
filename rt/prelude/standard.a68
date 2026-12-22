@@ -719,7 +719,8 @@ DEF
                           INT fcap, INT fdepth, INT fgen,   # the current format, nested by format patterns: fcap states are made, fdepth in use #
                           INT npending,   # the pictures taken ahead (in pa68_formattings: X130) #
                           INT formatting,   # (X130) the place of its states and of the picture taken ahead in pa68_formattings #
-                          INT transfers);   # (X213) the characters read and written (a run counts once), and the values transput #
+                          INT puts,        # what was written through the file: the characters and runs (a run counts once) #
+                          INT transfers);   # (X213) what was read through it, counted so, and the values transput under a format #
   COMMENT (X130) The states of the format of a file and the picture taken ahead: a record of their own, at the place of
     the file's record in a table of their own.  The record of a file is a parameter of every transput routine, and the
     native compiler spells the mode of every routine in full for the name of its descriptor (a canonical spelling has
@@ -729,6 +730,7 @@ DEF
   MODE Pa68Formatting = STRUCT (REF [] REF Pa68FState fstack,
                                 REF Pa68Shot fend,   # (the review of X213) the state where the format ended last: view 0 before #
                                 REF [] REF Pa68Picture pending,   # the pictures taken ahead, the next one on top (npending of the file's record) #
+                                REF [] Pa68Place ahead,   # for each of them the place the format had reached before it was looked for #
                                 REF [] REF Pa68Picture rests);   # (X214) for each depth of fstack, what of the picture of a format pattern waits for its format's end #
   REF [] REF Pa68Formatting pa68_formattings := HEAP [1 : 8] REF Pa68Formatting;
   PROC pa68_formatting = (REF Pa68File r) REF Pa68Formatting: pa68_formattings[formatting OF r];
@@ -747,11 +749,11 @@ DEF
           INT h = pa68_nfiles + 1;   # (the place named once: the destination of an assignation may be elaborated before its source) #
           # (X214) the moods open gives (RR 10.3.1.4.d, spread 076): read mood where the file can only be read, write mood
             where it can only be written, none where it can be both (establish and create set write mood: pa68_established) #
-          pa68_formattings[h] := HEAP Pa68Formatting := (NIL, HEAP Pa68Shot := (0, (0, 0, 0), (0, 0, 0), 0, FALSE, FALSE, FALSE, FALSE, 0, 0), HEAP [1 : 2] REF Pa68Picture, HEAP [1 : 0] REF Pa68Picture);
+          pa68_formattings[h] := HEAP Pa68Formatting := (NIL, HEAP Pa68Shot := (0, (0, 0, 0), (0, 0, 0), 0, FALSE, FALSE, FALSE, FALSE, 0, (0, 0, NIL), 0), HEAP [1 : 2] REF Pa68Picture, HEAP [1 : 2] Pa68Place, HEAP [1 : 0] REF Pa68Picture);
           pa68_files[h] := HEAP Pa68File :=
             (TRUE, chan, idf, kind, fd, assoc, NIL, (), 0, (), 1, 1, kind /= pa68_stream_in, FALSE, (1, 1, 1), (1, 1, 1), max_int, max_int, max_int,
              get AND NOT put, put AND NOT get, TRUE, FALSE, get, put, idf /= "" OR kind = pa68_memory, random, random, FALSE, put,
-             0, 0, 0, 0, h, 0);
+             0, 0, 0, 0, h, 0, 0);
           pa68_nfiles := h; h
     END;
   COMMENT (X124, D75) What RR 10.3.1.3.a keeps in a file as plain values, not as names: the string terminator and the
@@ -828,9 +830,10 @@ DEF
     file is what a routine can change of it and the Report's routines read: the view of the FILE value (the event
     routines and the terminator, the value's own: D75; another book opened or associated gives it a new view too),
     the position, the logical end (the extent of the book: a book written behind its end, a stream that has fetched
-    another line), what was read or written (a count of the characters and runs transput, by every way they reach or
-    leave the file, and of the values: a routine that read or wrote and came back to where it was), the moods, and
-    the format (how many the file was given, and the cursor of the one it has).  It is compared where the Report asks
+    another line), what was written through the file (a count of the characters and runs, by every way they reach it: a
+    routine that wrote and came back to where it was; a value that takes no room writes nothing), the moods, and
+    the format (how many the file was given, and the place reached in the one it has).  What was read is no part of it, nor is
+    a movement that was taken back (Foundation 3.8): the transput finds the file as it was.  It is compared where the Report asks
     the condition again, behind the set mood of its loops (a routine that only turned the mood has changed nothing
     there), and the view by what it holds, not by which view it is: a setter gives the file a new view whatever it
     was given (the review of X213: a terminator made again, a routine given again).  Every condition an event is called for is a function of that state, but the end of a stream that is read:
@@ -838,10 +841,50 @@ DEF
     grows).  The value-error routine is not judged: the Report asks nothing again behind it, and TRUE passes the value
     over (RR 10.3.3.2.a, 10.3.5.1.a, 10.3.5.2.a) COMMENT
   INT pa68_char_event = 7;
-  MODE Pa68Shot = STRUCT (INT view, Pa68Pos cpos, lpos, INT transfers, BOOL read_mood, write_mood, char_mood, bin_mood, INT fgen, fpos);
+  COMMENT The place reached in the format of a file (Foundation 3.8: the format and the place reached in it belong to the
+    state): of the innermost format the position in its text, the commas before the next picture passed, and the turns
+    that are left of its innermost collection; and where more is open (a collection around that one, the format around a
+    format pattern) every format from the first one on, with its text, its position and the turns of its collections,
+    which are all there is: what else a format's state holds follows from the text and these.  A picture that a flush
+    has taken ahead is not reached: no value has used it.  The place that was reached before the flush looked for it
+    is kept beside it (ahead), so that a transput of no values under the format leaves the place where it was.  Two
+    numbers and no row are made for most formats: a flush notes a place at every call of putf and getf COMMENT
+  MODE Pa68Place = STRUCT (INT at, turns, REF [] INT around);
+  PROC pa68_place_around = (REF [] REF Pa68FState stack, INT level, at) REF [] INT:   # every format open, the first one first #
+    BEGIN INT n := 0; FOR k TO level DO n +:= 2 + depth OF stack[k] OD;
+          REF [] INT all = HEAP [1 : n] INT; n := 0;
+          FOR k TO level DO
+            REF Pa68FState s = stack[k];
+            all[n + 1] := known OF s; all[n + 2] := (k = level | at | pos OF s); n +:= 2;
+            FOR d TO depth OF s DO all[n +:= 1] := (ccount OF s)[d] OD
+          OD;
+          all
+    END;
+  PROC pa68_place_reached = (REF Pa68File r) Pa68Place:   # where the format is read next #
+    IF INT level = fdepth OF r; level = 0 THEN (0, 0, NIL)
+    ELSE REF [] REF Pa68FState stack = fstack OF pa68_formatting (r); REF Pa68FState s = stack[level];
+         INT at := pos OF s; INT d = depth OF s;
+         WHILE (at > 0 AND at <= ntext OF s | (text OF s)[at] = "," | FALSE) DO at +:= 1 OD;
+         (at, (d > 0 | (ccount OF s)[d] | 0), (level > 1 OR d > 1 | pa68_place_around (stack, level, at) | NIL))
+    FI;
+  PROC pa68_place = (REF Pa68File r) Pa68Place:   # the place reached: before the next picture taken ahead, where there is one #
+    (npending OF r > 0 | (ahead OF pa68_formatting (r))[npending OF r] | pa68_place_reached (r));
+  PROC pa68_same_place = (Pa68Place a, b) BOOL:
+    IF at OF a /= at OF b OR turns OF a /= turns OF b THEN FALSE
+    ELSE REF [] INT p = around OF a, q = around OF b;
+         IF p IS q THEN TRUE   # (none around either) #
+         ELIF (p IS NIL) OR (q IS NIL) THEN FALSE
+         ELIF UPB p /= UPB q THEN FALSE
+         ELSE BOOL same := TRUE; FOR k TO UPB p WHILE same DO same := p[k] = q[k] OD; same
+         FI
+    FI;
+  MODE Pa68Shot = STRUCT (INT view, Pa68Pos cpos, lpos, INT puts, BOOL read_mood, write_mood, char_mood, bin_mood, INT fgen, Pa68Place place,
+                          INT transfers);   # (no part of the state: the restart of a format asks it, pa68_restarted_alike) #
+  PROC pa68_shot_at = (REF FILE f, REF Pa68File r, Pa68Place place) Pa68Shot:
+    (pa68_file_handle (f), cpos OF r, lpos OF r, puts OF r, read_mood OF r, write_mood OF r, char_mood OF r, bin_mood OF r,
+     fgen OF r, place, transfers OF r);
   PROC pa68_shot = (REF FILE f, REF Pa68File r) Pa68Shot:
-    (pa68_file_handle (f), cpos OF r, lpos OF r, transfers OF r, read_mood OF r, write_mood OF r, char_mood OF r, bin_mood OF r,
-     fgen OF r, (fdepth OF r > 0 | pos OF (fstack OF pa68_formatting (r))[fdepth OF r] | 0));
+    pa68_shot_at (f, r, pa68_place (r));
   PROC pa68_same_pos = (Pa68Pos a, b) BOOL: p OF a = p OF b AND l OF a = l OF b AND c OF a = c OF b;
   PROC pa68_same_witness = (Pa68Witness a, b) BOOL: base OF a = base OF b AND storage OF a = storage OF b;
   # (the review of X213) two views that hold the same: the record, the terminator, the routines and their witnesses #
@@ -858,9 +901,11 @@ DEF
           AND pa68_same_witness (char_w OF a, char_w OF b)
     END;
   PROC pa68_unchanged = (Pa68Shot a, b) BOOL:
-    (view OF a = view OF b | TRUE | pa68_same_view (view OF a, view OF b)) AND pa68_same_pos (cpos OF a, cpos OF b) AND pa68_same_pos (lpos OF a, lpos OF b) AND transfers OF a = transfers OF b
+    (view OF a = view OF b | TRUE | pa68_same_view (view OF a, view OF b)) AND pa68_same_pos (cpos OF a, cpos OF b) AND pa68_same_pos (lpos OF a, lpos OF b) AND puts OF a = puts OF b
     AND (read_mood OF a = read_mood OF b) AND (write_mood OF a = write_mood OF b) AND (char_mood OF a = char_mood OF b)
-    AND (bin_mood OF a = bin_mood OF b) AND fgen OF a = fgen OF b AND fpos OF a = fpos OF b;
+    AND (bin_mood OF a = bin_mood OF b) AND fgen OF a = fgen OF b AND pa68_same_place (place OF a, place OF b);
+  # a format that ends again where it ended last: nothing of the file has changed, nothing was read and no value transput #
+  PROC pa68_restarted_alike = (Pa68Shot a, b) BOOL: (transfers OF a = transfers OF b | pa68_unchanged (a, b) | FALSE);
   # (X241c, Foundation 3.8) the message names the event and the position in the file; the failure is positioned at the
     program's call of the transput (the origin, which the engines keep) #
   PROC pa68_position_text = (REF Pa68File r) STRING:
@@ -1545,7 +1590,7 @@ DEF
   PROC pa68_no_char = (REF Pa68File r) BOOL: (pa68_ahead (r) > 0 | FALSE | pa68_line_ended (r) OR pa68_logical_file_ended (r));
   PROC pa68_put_char_of = (REF Pa68File r, CHAR k) VOID:
     BEGIN CASE kind OF r IN pa68_emit_char (r, k), SKIP, pa68_store_char (r, k), pa68_store_fixed (r, k) ESAC;
-          c OF cpos OF r +:= 1; transfers OF r +:= 1;
+          c OF cpos OF r +:= 1; puts OF r +:= 1;
           (cpos OF r BEYOND lpos OF r | lpos OF r := cpos OF r)
     END;
   PROC pa68_put_char = (REF FILE f, CHAR k) VOID: pa68_put_char_of (pa68_rec (f), k);
@@ -1557,7 +1602,7 @@ DEF
             BEGIN pa68_store_run (r, s, from, n); c OF cpos OF r +:= n END,
             FOR i FROM from TO from + n - 1 DO pa68_store_fixed (r, s[i]); c OF cpos OF r +:= 1 OD   # (in place, each at its position) #
           ESAC;
-          transfers OF r +:= 1;
+          puts OF r +:= 1;
           (cpos OF r BEYOND lpos OF r | lpos OF r := cpos OF r)
     END;
   # the same of a row that is held by its name (the text of a value under a picture, the store of a picture's literals) #
@@ -1571,7 +1616,7 @@ DEF
             END,
             FOR i FROM from TO from + n - 1 DO pa68_store_fixed (r, b[i]); c OF cpos OF r +:= 1 OD
           ESAC;
-          transfers OF r +:= 1;   # (the review of X213: formatted output counts as the formatless does) #
+          puts OF r +:= 1;   # (the review of X213: formatted output counts as the formatless does) #
           (cpos OF r BEYOND lpos OF r | lpos OF r := cpos OF r)
     END;
   # (the review of X241, F7) the reader's characters are asked only where the line takes none: AND elaborates both of its
@@ -2517,9 +2562,16 @@ DEF
   COMMENT the picture for the next value: the one taken ahead, for which the caller's goes back to the spare ones,
     or the caller's, staticized.  (When flushing, an exhausted format ends the search with no picture, type -1, and
     no event: the next value decides) COMMENT
+  # room for the places kept beside the pictures taken ahead: the row of twice the size (more than one is taken where a
+    routine of what a flush performs transputs under the format itself) #
+  PROC pa68_more_ahead = (REF Pa68Formatting fm) VOID:
+    BEGIN INT n = UPB ahead OF fm; REF [] Pa68Place more = HEAP [1 : 2 * n] Pa68Place;
+          FOR k TO n DO more[k] := (ahead OF fm)[k] OD; ahead OF fm := more
+    END;
   PROC pa68_next_picture = (REF FILE f, REF REF Pa68File r, BOOL read, REF Pa68Picture given, BOOL flush) REF Pa68Picture:
     BEGIN REF Pa68Picture mine = (shared OF given | pa68_take_picture | given);   # (X127: a shared picture handed out before is not written) #
           BOOL found := FALSE, format_ended := FALSE; REF Pa68Picture p := mine;
+          BOOL noted := NOT flush; INT at := 0, turns := 0; REF [] INT around := NIL;   # (a flush: the place before the search, or behind the last insertion performed on its way) #
           WHILE NOT found DO
             IF npending OF r > 0 THEN   # taken ahead by a flush (perhaps by a putf inside the event routine): the one on top #
               pa68_give_picture (mine); p := (pending OF pa68_formatting (r))[npending OF r]; npending OF r -:= 1; found := TRUE;
@@ -2530,6 +2582,10 @@ DEF
               FI
             ELIF fdepth OF r = 0 THEN pa68_undefined ("formatted transput without a format"); found := TRUE
             ELSE REF Pa68FState s = (fstack OF pa68_formatting (r))[fdepth OF r]; INT i = pos OF s; CHAR c = pa68_fat (s, i);
+                 IF (noted | FALSE | c /= ",") THEN   # (as pa68_place_reached has it, in place: every call of putf comes here) #
+                   at := i; turns := (depth OF s > 0 | (ccount OF s)[depth OF s] | 0); noted := TRUE;
+                   around := (fdepth OF r > 1 OR depth OF s > 1 | pa68_place_around (fstack OF pa68_formatting (r), fdepth OF r, at) | NIL)
+                 FI;
                  IF i < 1 THEN   # (X130) in a routine of a collection's first insertion or replicator, or left by a jump out of one #
                    pa68_undefined ("a routine of a collection transputs under its format, or was left by a jump"); found := TRUE
                  ELIF c = REPR 0 THEN   # this format is exhausted #
@@ -2537,13 +2593,14 @@ DEF
                    ELIF fdepth OF r > 1 THEN   # the format of a format pattern, without a picture: back to the caller #
                      REF Pa68Picture alone = pa68_no_picture;
                      VOID (pa68_take_after (s, (rests OF pa68_formatting (r))[fdepth OF r], alone, FALSE)); fdepth OF r -:= 1;
+                     (nsins OF alone > 0 | noted := NOT flush);
                      pa68_perform_alone (f, read, alone)
                    ELIF flush THEN type OF mine := -1; found := TRUE
                    ELIF format_ended THEN pa68_undefined ("the format is exhausted"); found := TRUE   # (RR 10.3.5.b: the format a routine gave is exhausted in the same search) #
                    ELSE INT gen = fgen OF r;   # the format ends: the event routine may provide another, else it is repeated #
-                        REF Pa68File was = r; Pa68Shot before = pa68_shot (f, r);
+                        REF Pa68File was = r; Pa68Shot before = pa68_shot_at (f, r, (i, 0, NIL));   # (the place is the end) #
                         REF Pa68Shot last = fend OF pa68_formatting (r);
-                        IF (view OF last = 0 | FALSE | pa68_unchanged (last, before)) THEN   # (the review of X213, D118: no count of restarts) #
+                        IF (view OF last = 0 | FALSE | pa68_restarted_alike (last, before)) THEN   # (the review of X213, D118: no count of restarts) #
                           pa68_restart_unmended (r); found := TRUE
                         ELSE last := before;
                              BOOL mended = pa68_mended (pa68_format_event, f); REF Pa68File now = pa68_rec (f);
@@ -2564,6 +2621,7 @@ DEF
                      REF Pa68Picture alone = pa68_no_picture; INT gen = fgen OF r;
                      pa68_take_insertion (s, alone);
                      pa68_same_format (r, gen);
+                     (nsins OF alone > 0 | noted := NOT flush);
                      pa68_perform_alone (f, read, alone)
                    FI
                  ELSE REF Pa68Taken met = (taken OF pa68_ftexts[known OF s])[i];   # (X127) a picture has begun here before #
@@ -2583,11 +2641,13 @@ DEF
                         busy OF s -:= 1; pa68_same_format (r, gen); pos OF s := i; q OF s := q OF t;
                         IF count > 0 THEN
                           pa68_enter_collection (s, k + 1, count);
+                          (nsins OF first > 0 | noted := NOT flush);
                           pa68_perform_alone (f, read, first)
                         ELSE REF Pa68Picture second = pa68_no_picture;
                              INT m = pa68_after_matching (s, k); pa68_pass_over (s, k + 1, m - 1); pos OF s := m;
                              pa68_take_insertion (s, second);
                              pa68_same_format (r, gen);
+                             (nsins OF first + nsins OF second > 0 | noted := NOT flush);
                              pa68_perform_alone (f, read, first); pa68_perform_alone (f, read, second)
                         FI
                       ELSE
@@ -2596,7 +2656,7 @@ DEF
                           left as that leaves it.  Where a routine stands in what was taken, the picture is staticized from
                           it after that, with the states held here: a routine that transputs under the same format meets
                           the next picture, and one that gives the file another format leaves this picture as it was COMMENT
-                        REF [] REF Pa68FState stack = fstack OF pa68_formatting (r); INT level := fdepth OF r;
+                        REF Pa68Formatting fm = pa68_formatting (r); REF [] REF Pa68FState stack = fstack OF fm; INT level := fdepth OF r;
                         Pa68Reading take := (q OF s, r OF s, FALSE), dry := (q OF s, r OF s, TRUE);
                         REF Pa68Picture taken := mine;   # (X127) the picture taken: the reader's, or one shared for the text #
                         IF end OF met = 0 THEN   # read for the first time in this text: what it is, kept #
@@ -2612,6 +2672,10 @@ DEF
                         pos OF s := end OF met; q OF s := q OF take + dq OF met; r OF s := r OF take + dr OF met;
                         BOOL routines = pa68_pass_ends (stack, rests OF pa68_formatting (r), level, taken, mine) OR dq OF met > 0;
                         fdepth OF r := level; found := TRUE;
+                        IF flush THEN   # (the place reached before the search, beside the picture the flush is about to keep: pa68_keep_ahead) #
+                          INT n = npending OF r + 1; (n > UPB ahead OF fm | pa68_more_ahead (fm));
+                          (ahead OF fm)[n] := (at, turns, around)
+                        FI;
                         IF (routines | flush AND type OF taken /= pa68_void_pattern AND type OF taken /= pa68_format_pattern | FALSE) THEN
                           # (X214) the flush keeps it for the next value, which staticizes it #
                           home OF taken := s; ahead_at OF taken := i; ahead_q OF taken := q OF take; ahead_r OF taken := r OF take;

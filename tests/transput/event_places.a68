@@ -1,0 +1,38 @@
+COMMENT event_places - (Foundation 3.8) the place reached in the format of a file belongs to its state, also with the position
+  taken back: a line-end routine that uses values of the format is asked again, wherever that takes the place: (a) to the
+  next turn of a collection, (b) past the last picture, which the call before had taken ahead, (c) to the next turn of a
+  collection around the format of a format pattern, (d) to the next turn with a value of no characters, (e) to the next
+  turn of the outer of two collections, (f) to the same place of another format that the pattern yields.  The line ends
+  in a value under the format: (g) from the format to the format of its pattern.  And what a transput of no values
+  performs is reached, once: (h) the first insertion of a collection, (i) the insertion of a collection of no turns, (j)
+  the second insertion of a collection, (k) the insertion of the picture of a format pattern, where no picture stands before
+  the end.  (l) The same place of the same format, which the next pattern yields.  (m) As (i): the second insertion of a
+  collection of no turns COMMENT
+BEGIN
+  INT k, n := 0;
+  PROC try = (STRING name, FORMAT fmt, INT before, BOOL formatted, INT last, PROC (REF FILE) VOID act) VOID:
+    BEGIN
+      [1 : 1] [1 : 2] [1 : 8] CHAR book; FOR l TO 2 DO FOR c TO 8 DO book[1][l][c] := "7" OD OD;
+      FILE f; associate (f, book); INT calls := 0; n := 0;
+      getf (f, fmt); TO before DO getf (f, k) OD; set (f, 1, 1, 9);
+      on_line_end (f, (REF FILE g) BOOL:
+        (calls +:= 1; (calls < last | set (g, 1, 1, 1); act (g); set (g, 1, 1, 9) | newline (g)); TRUE));
+      IF formatted THEN getf (f, k) ELSE CHAR c; get (f, c) FI;
+      print ((name, " ", whole (calls, 0), " calls, line ", whole (line_number (f), 0), new_line))
+    END;
+  PROC value = (REF FILE g) VOID: getf (g, k), two_values = (REF FILE g) VOID: getf (g, (k, k)), none = (REF FILE g) VOID: getf (g, ());
+  try ("(a)", $ 9 (d) $, 2, FALSE, 4, value);
+  try ("(b)", $ d, d, d $, 2, FALSE, 4, value);
+  try ("(c)", $ 9 (f ($ d $)) $, 2, FALSE, 4, value);
+  try ("(d)", $ 9 (g) $, 0, FALSE, 4, (REF FILE g) VOID: putf (g, ""));
+  try ("(e)", $ 9 (2 (d)) $, 1, FALSE, 4, two_values);
+  try ("(f)", $ f ((ODD (n +:= 1) | $ d, d $ | $ d, 2d $)) $, 1, FALSE, 2, two_values);
+  try ("(g)", $ d, f ($ d, d $) $, 0, TRUE, 4, value);
+  try ("(h)", $ d, "7" 2 (d) $, 0, TRUE, 2, none);
+  try ("(i)", $ d, "7" 0 (d), d $, 0, TRUE, 2, none);
+  try ("(j)", $ d, 1 (d, ) "7", d $, 1, TRUE, 2, none);
+  try ("(k)", $ f ($ d, $) "7", d $, 0, TRUE, 2, none);
+  FORMAT two = $ d, d $;
+  try ("(l)", $ f (two), f (two), d $, 1, FALSE, 2, two_values);
+  try ("(m)", $ d, 0 (d) "7", d $, 0, TRUE, 2, none)
+END

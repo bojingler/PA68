@@ -1,0 +1,25 @@
+COMMENT fail_not_mended_given_elsewhere - (Foundation 3.8) a line-end routine that is given to the file again at another
+  place of the text, through a routine variable, in an inner block with declarations of its own: a routine is what it is
+  by its text and its environ, not by where it was given, so nothing of the file has changed COMMENT
+BEGIN
+  [1 : 2] [1 : 4] CHAR page; FILE f; associate (f, page);
+  INT calls := 0;
+  PROC (REF FILE) BOOL kept := (REF FILE g) BOOL: FALSE;
+  PROC again = (REF FILE g) BOOL:
+    BEGIN
+      calls +:= 1; print (("called", new_line));
+      IF calls > 3 THEN GOTO out FI;
+      BEGIN
+        INT within := calls; [1 : within] INT row; row[1] := within;
+        PROC (REF FILE) BOOL same = kept;
+        on_line_end (g, same)
+      END;
+      TRUE
+    END;
+  kept := again;
+  on_line_end (f, again);
+  put (f, "abcdef");
+  print (("not reached", new_line));
+out:
+  print (("called too often", new_line))
+END

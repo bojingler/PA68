@@ -1,0 +1,16 @@
+COMMENT fail_not_mended_round - (Foundation 3.8) a line-end routine that reads as many values as the format has pictures and
+  takes the position back: the format has ended and begun again, the place reached in it is the one it was, and nothing has
+  changed COMMENT
+BEGIN
+  [1 : 1] [1 : 2] [1 : 8] CHAR book; FOR l TO 2 DO FOR c TO 8 DO book[1][l][c] := "7" OD OD;
+  FILE f; associate (f, book);
+  INT k; getf (f, ($ d, 2 (d) $, k)); set (f, 1, 1, 9);
+  on_line_end (f, (REF FILE g) BOOL:
+    BEGIN
+      print (("called", new_line));
+      set (g, 1, 1, 1); getf (g, (k, k, k)); set (g, 1, 1, 9);
+      TRUE
+    END);
+  CHAR c; get (f, c);
+  print (("not reached", new_line))
+END

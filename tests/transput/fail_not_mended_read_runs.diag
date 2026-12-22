@@ -1,0 +1,1 @@
+fail_not_mended_read_runs.a68:15:26: error F-event-not-mended: the routine given to on logical file end yields TRUE and changes nothing of the file (page 1, line 3, character 3) in task main

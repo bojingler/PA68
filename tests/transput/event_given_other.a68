@@ -1,0 +1,23 @@
+COMMENT event_given_other - (Foundation 3.8) two routines are the same by text and environ: a line-end routine that gives the
+  file (a) another text over the same environ, or (b) the same text over another environ has changed the file, and is asked
+  again: the routine given last is called, and mends COMMENT
+BEGIN
+  PROC book = REF [] [] [] CHAR: BEGIN HEAP [1 : 1] [1 : 3] [1 : 4] CHAR b; FOR l TO 3 DO FOR c TO 4 DO b[1][l][c] := "." OD OD; b END;
+  # (a) #
+  FILE fa; associate (fa, book);
+  PROC second = (REF FILE g) BOOL: (print (("(a) second", new_line)); newline (g); TRUE);
+  PROC first = (REF FILE g) BOOL: (print (("(a) first", new_line)); on_line_end (g, second); TRUE);
+  on_line_end (fa, first);
+  put (fa, "abcde");
+  # (b) three environs of one text that live at once, given from the newest to the oldest #
+  FILE fb; associate (fb, book);
+  PROC turn = (INT n, PROC (REF FILE) BOOL before) VOID:
+    BEGIN
+      INT here = n;
+      PROC mine = (REF FILE g) BOOL:
+        (print (("(b) turn ", whole (here, 0), new_line)); (here = 1 | newline (g) | on_line_end (g, before)); TRUE);
+      (n = 3 | on_line_end (fb, mine); put (fb, "abcde") | turn (n + 1, mine))
+    END;
+  turn (1, (REF FILE g) BOOL: FALSE);
+  print (("(b) at line ", whole (line_number (fb), 0), ", character ", whole (char_number (fb), 0), new_line))
+END

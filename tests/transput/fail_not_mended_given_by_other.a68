@@ -1,0 +1,22 @@
+COMMENT fail_not_mended_given_by_other - (Foundation 3.8) as fail_not_mended_given_elsewhere, a routine over the environ of a
+  routine's call, given to the file again by another routine of that environ: the text and the environ are those it had,
+  so nothing of the file has changed COMMENT
+BEGIN
+  PROC work = (INT step) VOID:
+    BEGIN
+      INT calls := 0;
+      [1 : 2] [1 : 4] CHAR page; FILE f; associate (f, page);
+      BEGIN
+        INT base = step;
+        PROC again = (REF FILE g) BOOL:
+          BEGIN calls +:= base; print (("called", new_line)); (calls > 3 | GOTO out); give (g); TRUE END;
+        PROC give = (REF FILE g) VOID: on_page_end (g, again);
+        give (f);
+        put (f, ("abcd", new_line, "efgh", new_line, "i"));
+        print (("not reached", new_line));
+      out:
+        print (("called too often", new_line))
+      END
+    END;
+  work (1)
+END

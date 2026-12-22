@@ -1,5 +1,5 @@
-COMMENT event_paths - (the review of X213) every way characters reach or leave a file is a change of the file (D118):
-  a routine that writes through it and comes back to where it was has changed the file, and it is asked again as the
+COMMENT event_paths - every way characters reach a file is a change of the file (Foundation 3.8), and every value a
+  restarted format transputs lets it end again: a routine that writes through it and comes back to where it was has changed the file, and it is asked again as the
   Report has it (the Report loops: each case leaves its loop by a jump at its fourth call).  (a) putf, through a picture
   that a flush took ahead and through the format after it; (b) a character written by put over the last character of
   a line of a stream (X241: a blank by space there was the case until X241; space before the logical end moves on

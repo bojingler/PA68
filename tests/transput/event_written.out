@@ -1,0 +1,7 @@
+(a) abc* e..., 4 calls
+(b) ab+- e..., 4 calls
+(c) ab42 e..., 4 calls
+(d) abc# e..., 4 calls
+(e) abcd e..., 4 calls
+(f) abc7 e..., 4 calls
+(g) ab, 4 calls

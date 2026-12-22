@@ -1,0 +1,35 @@
+COMMENT event_written - (Foundation 3.8) what has been written through the file belongs to its state, also with the position
+  taken back: a routine that writes and comes back is asked again, by every way characters are written: (a) a character,
+  (b) a string, (c) a number, (d) through a copy of the FILE, which shares the book, (e) the characters that stood there
+  already, (f) a character under a format that its value ends (the routine gives the file its format again); and (g) at the
+  logical end of a book that is read COMMENT
+BEGIN
+  PROC book = REF [] [] [] CHAR: BEGIN HEAP [1 : 1] [1 : 2] [1 : 4] CHAR b; FOR l TO 2 DO FOR c TO 4 DO b[1][l][c] := "." OD OD; b END;
+  PROC try = (STRING name, PROC (REF FILE) VOID change) VOID:
+    BEGIN
+      REF [] [] [] CHAR b = book; FILE f; associate (f, b);
+      INT calls := 0;
+      on_line_end (f, (REF FILE g) BOOL: (calls +:= 1; (calls < 4 | change (g) | newline (g)); TRUE));
+      put (f, "abcde");
+      print ((name, " ", b[1][1], " ", b[1][2], ", ", whole (calls, 0), " calls", new_line))
+    END;
+  try ("(a)", (REF FILE g) VOID: (backspace (g); CHAR star = "*"; put (g, star)));
+  try ("(b)", (REF FILE g) VOID: (backspace (g); backspace (g); put (g, "+-")));
+  try ("(c)", (REF FILE g) VOID: (backspace (g); backspace (g); put (g, whole (42, 0))));
+  try ("(d)", (REF FILE g) VOID: (FILE copy := g; backspace (copy); put (copy, "#")));
+  try ("(e)", (REF FILE g) VOID: (backspace (g); put (g, "d")));
+  try ("(f)", (REF FILE g) VOID: (backspace (g); putf (g, ($ d $, 7))));
+  STRING text := "ab" + REPR 10 + "cd";
+  FILE f; associate (f, text);
+  INT calls := 0;
+  on_logical_file_end (f, (REF FILE g) BOOL:
+    BEGIN
+      IF (calls +:= 1) = 4 THEN GOTO out FI;
+      set (g, 1, 1, 1); put (g, "x"); set (g, 1, 2, 3);
+      TRUE
+    END);
+  STRING s1, s2; get (f, (s1, new_line, s2));
+  print (("not reached", new_line));
+out:
+  print (("(g) ", s1, ", ", whole (calls, 0), " calls", new_line))
+END

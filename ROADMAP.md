@@ -342,8 +342,7 @@ construct costs in `doc/`.
   review, O4).
 - [Beta 1] The owner's answers to the findings of `doc/testlists.md`: the class at a format end and at a character error
   on input, the output character error that cannot arise, Companion F's missing §5.6 and §10 (the tests of the
-  callbacks), the outcome sets of Amendment 1; and what PA/68 counts as a change of a file beyond the state §3.8 has
-  (what was read, a value of no characters).
+  callbacks), the outcome sets of Amendment 1.
 - [Beta 2] The users' documentation held to the engines: the checks run the command lines of the README,
   `doc/options.md` and the skill (`make check-skill`), not those of `doc/` nor what the skill says in prose; the skill
   reaches a program's command line through the GNU compatibility prelude.

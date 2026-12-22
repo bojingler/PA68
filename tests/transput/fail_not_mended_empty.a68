@@ -1,0 +1,19 @@
+COMMENT fail_not_mended_empty - (Foundation 3.8) a line-end routine that puts an empty string, a row of no strings and a routine
+  that puts nothing: a value that takes no room writes nothing, and the moods are those they were COMMENT
+BEGIN
+  [1 : 1] [1 : 2] [1 : 4] CHAR book; FOR l TO 2 DO FOR c TO 4 DO book[1][l][c] := "." OD OD;
+  FILE f; associate (f, book);
+  INT calls := 0;
+  on_line_end (f, (REF FILE g) BOOL:
+    BEGIN
+      [1 : 0] STRING none; STRING empty = "";
+      put (g, empty); put (g, none); put (g, (REF FILE h) VOID: SKIP); put (g, ());
+      print (("called", new_line));
+      IF (calls +:= 1) = 3 THEN GOTO out FI;
+      TRUE
+    END);
+  put (f, "abcdef");
+  print (("not reached", new_line));
+out:
+  print (("called too often", new_line))
+END

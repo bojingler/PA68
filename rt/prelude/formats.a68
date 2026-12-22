@@ -638,9 +638,16 @@
   COMMENT the picture for the next value: the one taken ahead, for which the caller's goes back to the spare ones,
     or the caller's, staticized.  (When flushing, an exhausted format ends the search with no picture, type -1, and
     no event: the next value decides) COMMENT
+  # room for the places kept beside the pictures taken ahead: the row of twice the size (more than one is taken where a
+    routine of what a flush performs transputs under the format itself) #
+  PROC pa68_more_ahead = (REF Pa68Formatting fm) VOID:
+    BEGIN INT n = UPB ahead OF fm; REF [] Pa68Place more = HEAP [1 : 2 * n] Pa68Place;
+          FOR k TO n DO more[k] := (ahead OF fm)[k] OD; ahead OF fm := more
+    END;
   PROC pa68_next_picture = (REF FILE f, REF REF Pa68File r, BOOL read, REF Pa68Picture given, BOOL flush) REF Pa68Picture:
     BEGIN REF Pa68Picture mine = (shared OF given | pa68_take_picture | given);   # (X127: a shared picture handed out before is not written) #
           BOOL found := FALSE, format_ended := FALSE; REF Pa68Picture p := mine;
+          BOOL noted := NOT flush; INT at := 0, turns := 0; REF [] INT around := NIL;   # (a flush: the place before the search, or behind the last insertion performed on its way) #
           WHILE NOT found DO
             IF npending OF r > 0 THEN   # taken ahead by a flush (perhaps by a putf inside the event routine): the one on top #
               pa68_give_picture (mine); p := (pending OF pa68_formatting (r))[npending OF r]; npending OF r -:= 1; found := TRUE;
@@ -651,6 +658,10 @@
               FI
             ELIF fdepth OF r = 0 THEN pa68_undefined ("formatted transput without a format"); found := TRUE
             ELSE REF Pa68FState s = (fstack OF pa68_formatting (r))[fdepth OF r]; INT i = pos OF s; CHAR c = pa68_fat (s, i);
+                 IF (noted | FALSE | c /= ",") THEN   # (as pa68_place_reached has it, in place: every call of putf comes here) #
+                   at := i; turns := (depth OF s > 0 | (ccount OF s)[depth OF s] | 0); noted := TRUE;
+                   around := (fdepth OF r > 1 OR depth OF s > 1 | pa68_place_around (fstack OF pa68_formatting (r), fdepth OF r, at) | NIL)
+                 FI;
                  IF i < 1 THEN   # (X130) in a routine of a collection's first insertion or replicator, or left by a jump out of one #
                    pa68_undefined ("a routine of a collection transputs under its format, or was left by a jump"); found := TRUE
                  ELIF c = REPR 0 THEN   # this format is exhausted #
@@ -658,13 +669,14 @@
                    ELIF fdepth OF r > 1 THEN   # the format of a format pattern, without a picture: back to the caller #
                      REF Pa68Picture alone = pa68_no_picture;
                      VOID (pa68_take_after (s, (rests OF pa68_formatting (r))[fdepth OF r], alone, FALSE)); fdepth OF r -:= 1;
+                     (nsins OF alone > 0 | noted := NOT flush);
                      pa68_perform_alone (f, read, alone)
                    ELIF flush THEN type OF mine := -1; found := TRUE
                    ELIF format_ended THEN pa68_undefined ("the format is exhausted"); found := TRUE   # (RR 10.3.5.b: the format a routine gave is exhausted in the same search) #
                    ELSE INT gen = fgen OF r;   # the format ends: the event routine may provide another, else it is repeated #
-                        REF Pa68File was = r; Pa68Shot before = pa68_shot (f, r);
+                        REF Pa68File was = r; Pa68Shot before = pa68_shot_at (f, r, (i, 0, NIL));   # (the place is the end) #
                         REF Pa68Shot last = fend OF pa68_formatting (r);
-                        IF (view OF last = 0 | FALSE | pa68_unchanged (last, before)) THEN   # (the review of X213, D118: no count of restarts) #
+                        IF (view OF last = 0 | FALSE | pa68_restarted_alike (last, before)) THEN   # (the review of X213, D118: no count of restarts) #
                           pa68_restart_unmended (r); found := TRUE
                         ELSE last := before;
                              BOOL mended = pa68_mended (pa68_format_event, f); REF Pa68File now = pa68_rec (f);
@@ -685,6 +697,7 @@
                      REF Pa68Picture alone = pa68_no_picture; INT gen = fgen OF r;
                      pa68_take_insertion (s, alone);
                      pa68_same_format (r, gen);
+                     (nsins OF alone > 0 | noted := NOT flush);
                      pa68_perform_alone (f, read, alone)
                    FI
                  ELSE REF Pa68Taken met = (taken OF pa68_ftexts[known OF s])[i];   # (X127) a picture has begun here before #
@@ -704,11 +717,13 @@
                         busy OF s -:= 1; pa68_same_format (r, gen); pos OF s := i; q OF s := q OF t;
                         IF count > 0 THEN
                           pa68_enter_collection (s, k + 1, count);
+                          (nsins OF first > 0 | noted := NOT flush);
                           pa68_perform_alone (f, read, first)
                         ELSE REF Pa68Picture second = pa68_no_picture;
                              INT m = pa68_after_matching (s, k); pa68_pass_over (s, k + 1, m - 1); pos OF s := m;
                              pa68_take_insertion (s, second);
                              pa68_same_format (r, gen);
+                             (nsins OF first + nsins OF second > 0 | noted := NOT flush);
                              pa68_perform_alone (f, read, first); pa68_perform_alone (f, read, second)
                         FI
                       ELSE
@@ -717,7 +732,7 @@
                           left as that leaves it.  Where a routine stands in what was taken, the picture is staticized from
                           it after that, with the states held here: a routine that transputs under the same format meets
                           the next picture, and one that gives the file another format leaves this picture as it was COMMENT
-                        REF [] REF Pa68FState stack = fstack OF pa68_formatting (r); INT level := fdepth OF r;
+                        REF Pa68Formatting fm = pa68_formatting (r); REF [] REF Pa68FState stack = fstack OF fm; INT level := fdepth OF r;
                         Pa68Reading take := (q OF s, r OF s, FALSE), dry := (q OF s, r OF s, TRUE);
                         REF Pa68Picture taken := mine;   # (X127) the picture taken: the reader's, or one shared for the text #
                         IF end OF met = 0 THEN   # read for the first time in this text: what it is, kept #
@@ -733,6 +748,10 @@
                         pos OF s := end OF met; q OF s := q OF take + dq OF met; r OF s := r OF take + dr OF met;
                         BOOL routines = pa68_pass_ends (stack, rests OF pa68_formatting (r), level, taken, mine) OR dq OF met > 0;
                         fdepth OF r := level; found := TRUE;
+                        IF flush THEN   # (the place reached before the search, beside the picture the flush is about to keep: pa68_keep_ahead) #
+                          INT n = npending OF r + 1; (n > UPB ahead OF fm | pa68_more_ahead (fm));
+                          (ahead OF fm)[n] := (at, turns, around)
+                        FI;
                         IF (routines | flush AND type OF taken /= pa68_void_pattern AND type OF taken /= pa68_format_pattern | FALSE) THEN
                           # (X214) the flush keeps it for the next value, which staticizes it #
                           home OF taken := s; ahead_at OF taken := i; ahead_q OF taken := q OF take; ahead_r OF taken := r OF take;

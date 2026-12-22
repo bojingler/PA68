@@ -7,6 +7,13 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-22
 
+- **X249b**: what an event routine has only read, a movement it took back and a value that takes no room are no change
+  of the file (Foundation 3.8, Amendment 6): a routine that yields TRUE behind nothing else is `F-event-not-mended` at
+  the first test, where PA/68 called it again. What is written stays a change, the position back or not, and a routine
+  given again is the same one wherever it is given (its text and its environ). The place reached in a format is the
+  position and the turns of every format that is open; a picture that a transput of no values took ahead is not
+  reached. `tests/transput/fail_not_mended_*.a68`, `event_written.a68`, `event_given_other.a68`, `event_places.a68`;
+  `event_mended.a68`'s cases (o) and (p) are failures of their own.
 - **X249a**: Foundation Amendment 6 (the owner's text): a profile is a program's alone and a module is extended-profile
   text in every compilation, so no collision with a reserved word arises on import and `E-LEX-1` is retired; §3.8
   compares the state of the file. The companions' passages stand as the owner's entries have them. Tests that §10.3

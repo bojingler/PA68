@@ -1,0 +1,19 @@
+COMMENT fail_not_mended_read_runs - (Foundation 3.8) as fail_not_mended_read_char, with a string of a line, a number of several
+  digits and a line end read, and the position taken back over a line COMMENT
+BEGIN
+  STRING text := "ab" + REPR 10 + "1234 cd" + REPR 10 + "ef";
+  FILE f; associate (f, text);
+  INT calls := 0;
+  on_logical_file_end (f, (REF FILE g) BOOL:
+    BEGIN
+      STRING s; INT n;
+      set (g, 1, 1, 1); get (g, (s, new_line, n)); set (g, 1, 3, 3);
+      print (("read ", s, " ", whole (n, 0), new_line));
+      IF (calls +:= 1) = 3 THEN GOTO out FI;
+      TRUE
+    END);
+  STRING s1, s2, s3; get (f, (s1, new_line, s2, new_line, s3));
+  print (("not reached", new_line));
+out:
+  print (("called too often", new_line))
+END

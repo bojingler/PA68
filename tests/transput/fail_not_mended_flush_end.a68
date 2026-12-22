@@ -1,0 +1,10 @@
+COMMENT fail_not_mended_flush_end - (Foundation 3.8) a line-end routine that transputs no values under the format, while a value
+  is written under its first picture: what stands behind the comma is passed, but no value has used a picture, and nothing of the
+  file has changed COMMENT
+BEGIN
+  [1 : 1] [1 : 2] [1 : 4] CHAR book; FOR l TO 2 DO FOR c TO 4 DO book[1][l][c] := "." OD OD;
+  FILE f; associate (f, book);
+  on_line_end (f, (REF FILE g) BOOL: (print (("called", new_line)); putf (g, ()); TRUE));
+  putf (f, ($ 6d, $, 123456));
+  print (("not reached", new_line))
+END

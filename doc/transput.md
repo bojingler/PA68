@@ -345,8 +345,9 @@ longer holds, goes on as the Report says: it is asked again, or the transput goe
 in a call of `check pos` and after a hundred elsewhere, and the transput went on (at the physical end it failed),
 so that one program ran differently on implementations with other counts (decision D118).
 
-The state of a file is what a routine can change of it that the Report's routines read (RR 10.3.1.1, 10.3.1.3), taken
-before the routine is called and compared behind it (`pa68_shot`, `pa68_unchanged` in `rt/prelude/transput.a68`):
+The state of a file (Foundation §3.8) is what a routine can change of it that the Report's routines read (RR 10.3.1.1,
+10.3.1.3), taken before the routine is called and compared behind it (`pa68_shot`, `pa68_unchanged` in
+`rt/prelude/transput.a68`):
 
 * the view of the `FILE` value by what it holds (decision D75: its event routines with their witnesses, its terminator,
   the record it views). Every setter gives the `FILE` a new view whatever it is given, so the views are compared by
@@ -355,16 +356,21 @@ before the routine is called and compared behind it (`pa68_shot`, `pa68_unchange
 * the current position;
 * the logical end, which is the extent of the book: where a book in memory or of fixed size was written behind its
   end, where a stream that is read has fetched another line;
-* what was read or written: a count of the characters and runs of characters transput by every way they reach or
-  leave the file (formatless and formatted; a blank that `space` writes is written at the logical end alone, which
-  moves with it, and is no transfer of its own), and of the values transput, one of no
-  characters too (a routine that read or wrote and came back to where it was, by `backspace`, `set` or `reset`; a
-  routine that only moved the position and came back, or set it where it stood, changed nothing);
+* what was written through the file: a count of the characters and runs of characters by every way they reach it
+  (formatless and formatted; a blank that `space` writes is written at the logical end alone, which moves with it, and
+  is not counted by itself), so that a routine that wrote and came back to where it was has changed the file. A value
+  of no characters writes nothing;
 * the moods (read and write, character and binary). The state is compared where the Report asks the condition again:
   behind the set mood of its loops (`get good file` sets the mood before it asks, RR 10.3.1.6.g), so a routine that
   only turned the read or write mood has changed nothing there (the review of X213);
-* the format: how many formats the file has been given (an association) and the cursor of the current one (a
-  picture taken).
+* the format: how many formats the file has been given (an association) and the place reached in the current one: the
+  position in its text and the turns that are left of its collections, and where a format pattern has given one, the
+  same of every format that is open (`pa68_place`). The place is compared, not the values that passed through it: a
+  format that has begun again and come to the same place is where it was. A picture that a transput of no values has
+  taken ahead is not reached, since no value has used it.
+
+Reading changes nothing, and neither does a movement of the position that is taken back: a routine that has read, or
+has moved, and stands where it was called (by `backspace`, `set` or `reset`) has left the file as it was.
 
 Every condition an event is called for (the logical, physical, page and line ends, a value that does not fit the
 rest of its line, an exhausted format, a suggestion that is not expected) is a function of that state, but the end
@@ -399,18 +405,24 @@ for the routine's false, to be told to the owner). Until the review the second r
 (`F-transput`, "the format has no picture for a value"), also where the restarts wrote.
 
 `tests/transput/event_mended.a68` (routines that mend, routines that change one thing of the file and are asked again:
-what was written by a string and by a character, what was read as a character and as a string, the format and its
-cursor, the character and binary moods; the value-error routine; a file that grows), `event_paths.a68` (what putf
-writes, a blank space writes on a stream, a value of no characters written and read), `event_view.a68` (another
-routine of the same frame, another terminator: changes), `format_restarts.a68`,
-`fail_not_mended_*.a68` (each event the Report asks again: the logical end of a book and of a stream, the page end,
-the line end in formatless output, in `check pos` and for a number, the format end, character errors with and without
-a format), `fail_pages_true.a68` and `fail_pages_true_formatted.a68` (the physical end), `fail_format_exhausted.a68`
-and `fail_char_suggestion.a68` (a routine that changed the file: the Report's undefined), `fail_set_char_number.a68`,
-`fail_value_wide.a68`, `fail_not_mended_term.a68`, `fail_not_mended_itself.a68`, `fail_not_mended_mood.a68` (a
-terminator made again, a routine given again, a mood turned: no change), `fail_char_mood.a68` (a routine for
-character errors that turns the mood has changed the file: the suggestion is asked right behind it, where no mood is
-set again), `fail_format_restart.a68` and `fail_format_no_picture.a68` (a restart that transputs nothing).
+what was written by a string and by a character, the format and the place reached in it, the character and binary moods;
+the value-error routine; a file that grows), `event_written.a68` (every way of writing, the position taken back),
+`event_paths.a68` (what putf writes, a blank space writes on a stream, a value of no characters written and read),
+`event_view.a68` (another routine of the same frame, another terminator: changes), `event_given_other.a68` (another
+routine text, and the same text over another environ: changes), `event_places.a68` (every way the place in a format
+moves: changes), `format_restarts.a68`, `fail_not_mended_*.a68` (each event the Report asks again: the logical end of a
+book and of a stream, the page end, the line end in formatless output, in `check pos` and for a number, the format end,
+character errors with and without a format), `fail_pages_true.a68` and `fail_pages_true_formatted.a68` (the physical
+end), `fail_format_exhausted.a68` and `fail_char_suggestion.a68` (a routine that changed the file: the Report's
+undefined), `fail_set_char_number.a68`, `fail_value_wide.a68`, `fail_not_mended_term.a68`, `fail_not_mended_itself.a68`,
+`fail_not_mended_mood.a68`, `fail_not_mended_given_elsewhere.a68`, `fail_not_mended_given_by_other.a68`,
+`fail_not_mended_moved.a68`, `fail_not_mended_read_char.a68`, `fail_not_mended_read_runs.a68`,
+`fail_not_mended_empty.a68`, `fail_not_mended_round.a68`, `fail_not_mended_flush.a68`, `fail_not_mended_flush_end.a68`
+(a terminator made again, a routine given again, also at another place of the text or by another routine, a mood turned,
+a position moved and taken back, characters read and the position taken back, a value of no characters, a format begun
+again and brought to the same place, a transput of no values under the format: no change), `fail_char_mood.a68` (a
+routine for character errors that turns the mood has changed the file: the suggestion is asked right behind it, where no
+mood is set again), `fail_format_restart.a68` and `fail_format_no_picture.a68` (a restart that transputs nothing).
 
 What it costs: the state is taken before an event routine is called and compared where the condition is asked again
 behind one that yields true, about 50 ns a call natively (a routine of the program's that mends at the end of every
