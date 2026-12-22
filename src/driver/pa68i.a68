@@ -175,13 +175,10 @@ BEGIN
   { (X234) the libraries of link pragmats (spec/foreign_interface.md 7), loaded before anything of a compilation runs or
     its object is loaded: names are those of every unit of the compilation (link_libraries), a library loaded before is
     loaded again as the same one; FALSE where one is not found, which a line says (nothing of the compilation runs) }
-  PROC libraries_found = ([] STRING names) BOOL:
-    BEGIN STRING missing = load_foreign_libraries (names, lib_dirs);
-          IF missing /= "" THEN
-            write_stderr ("pa68i: the library " + missing + " of a link pragmat is not found (lib" + missing + ".so, in the -L directories or those of the system)" + newline_char)
-          FI;
-          missing = ""
-    END;
+  { (X235) and the C symbols of the compilation's holes, decided by the system's linker as for a compiled program (INTERP,
+    prepare_foreign): where one is not there nothing of the compilation runs, for the interpreting engine and the compiled
+    one alike (which loads its object against the libraries so loaded) }
+  PROC libraries_found = ([] STRING names, [] STRING holes) BOOL: prepare_foreign (link_helper, "pa68i", names, link_dirs, holes);
   PROC run = (Program p, ModeTable t, IrUnit u, INT first_unit, [] STRING argv) INT:   { the new units of a compiled session on the chosen engine }
     BEGIN IF NOT stacks_fixed THEN fix_stacks (p, (session_start_units >= 0 | session_start_units | UPB units OF p)) FI;   { (X210) }
           IF kept_units = 0 AND file = "" THEN   { (X183) the first input of the interpreting session: the preludes' checks }
@@ -200,7 +197,7 @@ BEGIN
             last_began one_input clears before it compiles; the other runs that come here (the start, the end) read
             neither where nothing ran }
           modules_began := 0;
-          IF NOT libraries_found (link_libraries (nodes OF p, symbols OF p)) THEN 3
+          IF NOT libraries_found (link_libraries (nodes OF p, symbols OF p), c_hole_symbols (nodes OF p, symbols OF p)) THEN 3
           ELIF native THEN VOID (jit_init (check_bits)); run_native (p, t, u, first_unit)
           ELSE INT before = UPB frames OF session;
                INT status = run_program (p, t, u, FALSE, units_checks (units OF p, heads OF p), argv, session);
@@ -445,7 +442,7 @@ BEGIN
       { (X234) the libraries the preludes' link pragmats name, before their object is loaded: it resolves its C functions
         against them (it was refused for a symbol of a library of its own, and a library that was nowhere was told only at
         the first input); where one is not found the session does not begin, as the interpreting session's start }
-      IF NOT libraries_found (link_libraries (nodes OF (p OF base), symbols OF (p OF base))) THEN write_stderr ("pa68i: the preludes failed" + newline_char); terminate (2)
+      IF NOT libraries_found (link_libraries (nodes OF (p OF base), symbols OF (p OF base)), c_hole_symbols (nodes OF (p OF base), symbols OF (p OF base))) THEN write_stderr ("pa68i: the preludes failed" + newline_char); terminate (2)
       ELIF run_native (p OF base, t OF base, u OF base, 1) /= 0 THEN write_stderr ("pa68i: the preludes failed" + newline_char); terminate (2)
       ELIF NOT ran_through THEN write_stderr ("pa68i: the preludes did not run to their end" + newline_char); terminate (2)   { (X184) a stop or a fin in them }
       FI;

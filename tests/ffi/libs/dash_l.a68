@@ -1,0 +1,4 @@
+COMMENT -lNAME is no switch of an engine: a program names its libraries in link pragmats COMMENT
+BEGIN
+  print (("never", newline))
+END

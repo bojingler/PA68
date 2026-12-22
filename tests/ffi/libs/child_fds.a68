@@ -1,0 +1,7 @@
+COMMENT a child of the program lists its descriptors: none names an object the engine made for the libraries (they are
+  kept close-on-exec: the third review, F10) COMMENT
+PR link "pa68ffiobj" PR
+BEGIN
+  PROC INT fds = NEST C "ffiobj_child_fds";
+  print ((fds, newline))
+END

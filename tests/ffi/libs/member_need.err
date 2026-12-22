@@ -1,0 +1,1 @@
+TOOL: the member needarc.o of the library @RT@/libpa68ffineedarc.a needs C symbols that no library of the program has (name the library that has them in a link pragmat)

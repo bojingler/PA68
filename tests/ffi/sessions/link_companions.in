@@ -1,0 +1,2 @@
+PR link "pthread" PR PR link "dl" PR PR link "rt" PR PR link "util" PR PR link "gcc_s" PR SKIP
+PROC INT self = NEST C "pthread_self"; print ((self /= 0, newline))

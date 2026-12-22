@@ -1,0 +1,6 @@
+COMMENT a library that lies in a directory given with -I (where modules are looked for) and in no -L directory: not found,
+  on every engine (only the -L directories are the linker's) COMMENT
+PR link "pa68ffiidir" PR
+BEGIN
+  print (("never", newline))
+END

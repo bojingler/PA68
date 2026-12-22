@@ -24,6 +24,9 @@ DEF
     the directory lib beside the directory of each prelude (rt/lib beside rt/prelude). ---- COMMENT
   PUB FLEX [1 : 0] STRING lib_dirs;   # of -I and -L (PUB: under ga68 a module-level row reached by a routine that another module calls must be) #
   PUB PROC add_lib_dir = (STRING dir) VOID: lib_dirs := appended (lib_dirs, dir);
+  # (X235) of -L alone, in their order: the directories the system's linker searches for the libraries of link pragmats #
+  PUB FLEX [1 : 0] STRING link_dirs;
+  PUB PROC add_link_dir = (STRING dir) VOID: link_dirs := appended (link_dirs, dir);
   PROC directory_of = (STRING path) STRING:
     BEGIN INT cut := 0; FOR q FROM LWB path TO UPB path DO IF path[q] = "/" THEN cut := q FI OD;
           (cut = 0 | "." |: cut = LWB path | "/" | path[LWB path : cut - 1])
@@ -71,6 +74,8 @@ DEF
           units_given := names; standard_given := flags
     END;
   PROC any_standard_given = BOOL: BEGIN BOOL any := FALSE; FOR q TO UPB standard_given DO any := any OR standard_given[q] OD; any END;
+  # (X235) the helper that links a program with its libraries for the engines (tools/pa68link.in), beside the tool's file #
+  PUB PROC link_helper = STRING: BEGIN STRING program = own_program; (program = "" | "pa68link" | directory_of (program) + "/pa68link") END;
   # the installation's units of the standard environment, where none is given (the tool ends where they are not there) #
   PROC installed_standard = (LEXOPTIONS options) [] STRING:
     BEGIN STRING program = own_program;
@@ -340,8 +345,24 @@ DEF
               ELIF a = "--help" THEN write_stdout (help_text (usage_text, about, table)); terminate (0)
               ELIF a = "--" THEN taken := TRUE; ended := TRUE
               ELIF a = "-I" OR a = "-L" THEN
-                IF k < UPB args THEN taken := TRUE; k +:= 1; add_lib_dir (args[k]) ELSE refuse_valueless (tool, a) FI
-              ELIF (UPB a > 2 | a[1 : 2] = "-I" OR a[1 : 2] = "-L" | FALSE) THEN taken := TRUE; add_lib_dir (a[3 : UPB a])
+                IF k < UPB args THEN
+                  taken := TRUE; k +:= 1;
+                  # (X235, the second review's F6, F7) -L "" names no directory, and the link takes none of 4096 characters or
+                    more: refused at once, on every engine #
+                  IF a = "-L" AND UPB args[k] < LWB args[k] THEN
+                    write_stderr (tool + ": the switch -L needs a directory, and an empty word names none" + newline_char); terminate (2)
+                  ELIF a = "-L" AND UPB args[k] - LWB args[k] >= 4095 THEN
+                    write_stderr (tool + ": the switch -L needs a directory of fewer than 4096 characters" + newline_char); terminate (2)
+                  FI;
+                  add_lib_dir (args[k]); (a = "-L" | add_link_dir (args[k]))
+                ELSE refuse_valueless (tool, a)
+                FI
+              ELIF (UPB a > 2 | a[1 : 2] = "-I" OR a[1 : 2] = "-L" | FALSE) THEN
+                taken := TRUE;
+                IF a[1 : 2] = "-L" AND UPB a - 2 >= 4096 THEN
+                  write_stderr (tool + ": the switch -L needs a directory of fewer than 4096 characters" + newline_char); terminate (2)
+                FI;
+                add_lib_dir (a[3 : UPB a]); (a[1 : 2] = "-L" | add_link_dir (a[3 : UPB a]))
               FI;
               FOR q FROM LWB table TO UPB table WHILE NOT taken DO
                 Option o = table[q]; STRING nm = name OF o;

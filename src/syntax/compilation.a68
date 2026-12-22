@@ -626,7 +626,7 @@ DEF
             INT q := a + 4; BOOL word_ends = (q > b | TRUE | layout (text[q]) OR text[q] = """");
             IF NOT word_ends THEN ""   # (another word that begins with these letters) #
             ELSE WHILE (q <= b | layout (text[q]) | FALSE) DO q +:= 1 OD;
-                 BOOL quoted = (q < b | text[q] = """" AND text[b] = """" | FALSE); BOOL named := quoted AND b - q >= 2;
+                 BOOL quoted = (q < b | text[q] = """" AND text[b] = """" | FALSE); BOOL named := quoted AND b - q >= 2 AND b - q < 4097;   # (X235: fewer than 4096 characters) #
                  FOR i FROM q + 1 TO b - 1 WHILE named DO
                    CHAR c = text[i];
                    named := c >= "a" AND c <= "z" OR c >= "A" AND c <= "Z" OR c >= "0" AND c <= "9" OR c = "_" OR (i > q + 1 AND (c = "." OR c = "+" OR c = "-"))
@@ -727,6 +727,30 @@ DEF
             FI
           OD;
           names
+    END;
+
+  COMMENT (X235) the C symbols the holes of a compilation name (NEST C "symbol", NEST C "&symbol": the symbol without
+    the &), in the order of the nodes, a symbol as often as holes name it: what the linker resolves for every engine
+    before anything of the program runs (spec/foreign_interface.md 7), the holes in a routine that nothing calls among
+    them.  Nothing that takes them asks for them once (the table of a text and of the engines' object take a symbol
+    twice as once, and the lines are the linker's), so a binding of thousands of C functions costs no search a hole
+    (the first review's F12).  A hole the parser found no name for has none COMMENT
+  PUB PROC c_hole_symbols = ([] Node nodes, [] STRING symbols) [] STRING:
+    BEGIN INT cap := 16, n := 0; REF [] STRING got := HEAP [1 : cap] STRING;
+          FOR h TO UPB nodes DO
+            IF kind OF nodes[h] = nk_hole THEN
+              INT ls = sym OF nodes[h]; INT ch = first OF nodes[h];
+              IF (ls > 0 | symbols[ls] = "C" | FALSE) AND (ch > 0 | kind OF nodes[ch] = nk_string_den AND sym OF nodes[ch] > 0 | FALSE) THEN
+                STRING written = symbols[sym OF nodes[ch]];
+                STRING name = (UPB written >= 1 | (written[1] = "&" | written[2 : UPB written] | written) | "");
+                IF UPB name >= 1 THEN
+                  IF n = cap THEN REF [] STRING more = HEAP [1 : 2 * cap] STRING; more[1 : cap] := got; got := more; cap *:= 2 FI;
+                  got[n +:= 1] := name
+                FI
+              FI
+            FI
+          OD;
+          got[1 : n]
     END;
 
   COMMENT lexing is sequential: every unit continues the symbol table of the one before (preludes and

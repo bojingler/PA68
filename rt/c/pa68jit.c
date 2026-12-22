@@ -5,6 +5,7 @@
 #define _GNU_SOURCE
 #include "pa68rt.h"
 #include <dlfcn.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -115,16 +116,108 @@ extern void pa_x_session_last(void);
 /* the object of attempt serial built from its assembly text (written as a<serial>.s, assembled and linked into
    a<serial>.so): 0, or -1 when the build fails.  It is out of the pool's count (X158), for every host: it holds nothing
    of the heap but the text, whose block the caller's frame keeps and a collection does not move */
+/* (X235, the second review's F4) the calls of the holes' C functions in the object at base (its relocations as readelf
+   reads them, R_X86_64_PLT32) go through stubs of its own, hidden, each a
+   jump to the address the table of the program's objects holds (pa_x_ffi_hole_at, rt/c/pa68ffi.c: the definition the
+   linker bound the name to, looked up as a linked program looks it up).  The loader's scope would give another: none
+   for a hidden function of an archive's member, the oldest version of a versioned one, the engine's own function of
+   that name.  A stub's name has a dot, which no C identifier has (pa68.hole.NAME: the third review's F9), and the
+   object's calls are renamed to it (objcopy --redefine-syms): no stub can meet a definition of any library (the front
+   end refuses a hole named as the object's own symbols, E-FFI-17, so none of them is renamed).  A C object of a hole,
+   whose address the object reads from its global offset table (R_X86_64_GOTPCREL and its relaxable forms), is renamed
+   so too and given the table's address as an absolute symbol, which the object leaves to the loader (base.dl, a dynamic
+   list: the loader adds no load bias to an absolute symbol, the linker binding it locally would): so the object of a
+   hole is the table's, as the linked program's is (a hidden or versioned object, an alias of a datum the engine
+   copies, _environ: round four, the third review's F8).  Writes base.h.s, base.n and base.dl: 2 where a C object is
+   among them, 1 where calls alone, 0 where nothing needs a stub, -1 where it cannot be made */
+extern void *pa_x_ffi_hole_at(const char *name);
+extern size_t pa_x_ffi_hole_count(void);
+/* (X235, the second review's F10) the C compiler run with SIGCHLD at its default: a program may have set it to be
+   ignored, and then system() cannot wait for its child */
+static int jit_system(const char *cmd) {
+  struct sigaction dfl, old;
+  memset(&dfl, 0, sizeof dfl); dfl.sa_handler = SIG_DFL; sigemptyset(&dfl.sa_mask);
+  sigaction(SIGCHLD, &dfl, &old);
+  int r = system(cmd);
+  sigaction(SIGCHLD, &old, NULL);
+  return r;
+}
+static int jit_stubs(const char *base) {
+  if (pa_x_ffi_hole_count() == 0) return 0;
+  char path[400], cmd[1600], line[8192];
+  snprintf(cmd, sizeof cmd, "readelf -rW %s.o > %s.r", base, base);
+  if (jit_system(cmd) != 0) return -1;
+  snprintf(path, sizeof path, "%s.r", base);
+  FILE *r = fopen(path, "r");
+  if (!r) return -1;
+  snprintf(path, sizeof path, "%s.h.s", base);
+  FILE *f = fopen(path, "w");
+  snprintf(path, sizeof path, "%s.n", base);
+  FILE *ren = fopen(path, "w");
+  snprintf(path, sizeof path, "%s.dl", base);
+  FILE *dl = fopen(path, "w");
+  if (!f || !ren || !dl) { if (f) fclose(f); if (ren) fclose(ren); if (dl) fclose(dl); fclose(r); return -1; }
+  size_t cap = 64, n = 0, data = 0; char **taken = calloc(cap, sizeof *taken);
+  fprintf(dl, "{\n");
+  for (int pass = 0; pass < 2; pass++) {   /* the calls, then the C objects whose address is read from the GOT */
+  rewind(r);
+  while (taken && fgets(line, sizeof line, r)) {
+    if (!strstr(line, pass == 0 ? " R_X86_64_PLT32 " : "GOTPCREL")) continue;
+    char name[4400] = ""; unsigned long long o, i; char type[64], value[64];
+    if (sscanf(line, "%llx %llx %63s %63s %4399s", &o, &i, type, value, name) != 5) continue;
+    void *at = pa_x_ffi_hole_at(name);
+    if (!at) continue;
+    int twice = 0;
+    for (size_t k = 0; k < n && !twice; k++) twice = strcmp(taken[k], name) == 0;
+    if (twice) continue;
+    if (n == cap) { char **more = realloc(taken, 2 * cap * sizeof *more); if (!more) break; taken = more; cap *= 2; }
+    taken[n] = strdup(name); if (!taken[n]) break;
+    if (pass == 1) {   /* a C object: its address, absolute */
+      fprintf(f, "        .globl pa68.hole.%s\n        .set pa68.hole.%s, %llu\n", name, name, (unsigned long long)(uintptr_t)at);
+      fprintf(dl, "  pa68.hole.%s;\n", name);
+      fprintf(ren, "%s pa68.hole.%s\n", name, name);
+      n++; data++;
+      continue;
+    }
+    fprintf(f, "        .text\n        .p2align 4\n        .globl pa68.hole.%s\n        .hidden pa68.hole.%s\n        .type pa68.hole.%s, @function\npa68.hole.%s:\n        jmpq *.Lpa68_at%zu(%%rip)\n"
+               "        .section .rodata\n        .p2align 3\n.Lpa68_at%zu:\n        .quad %llu\n", name, name, name, name, n, n, (unsigned long long)(uintptr_t)at);
+    fprintf(ren, "%s pa68.hole.%s\n", name, name);
+    n++;
+  }
+  }
+  fprintf(dl, "};\n");
+  fprintf(f, "        .section .note.GNU-stack,\"\",@progbits\n");
+  for (size_t k = 0; k < n; k++) free(taken[k]);
+  free(taken); fclose(r);
+  int bad = fclose(f) != 0; bad |= fclose(ren) != 0; bad |= fclose(dl) != 0;
+  if (bad) return -1;
+  if (!getenv("PA68I_KEEP")) { snprintf(path, sizeof path, "%s.r", base); unlink(path); }
+  if (n > 0) {
+    snprintf(cmd, sizeof cmd, "objcopy --redefine-syms=%s.n %s.o", base, base);
+    if (jit_system(cmd) != 0) return -1;
+  }
+  return n == 0 ? 0 : data > 0 ? 2 : 1;
+}
 static int64_t jit_build(const uint32_t *s, size_t len, size_t stride, int64_t serial, char *base, size_t bcap) {
   char path[360];
   snprintf(base, bcap, "%s/a%lld", jit_dir, (long long)serial); if (serial > jit_last) jit_last = serial;
   snprintf(path, sizeof path, "%s.s", base);
   FILE *f = fopen(path, "w"); if (!f) return -1;
   put_chars(f, s, len, stride); if (fclose(f) != 0) return -1;
-  char cmd[1600]; snprintf(cmd, sizeof cmd, "cc -c %s.s -o %s.o && cc -shared -Wl,-Bsymbolic %s.o -o %s.so", base, base, base, base);
+  char cmd[1600]; snprintf(cmd, sizeof cmd, "cc -c %s.s -o %s.o", base, base);
   pa68_sys_flush(1); pa68_sys_flush(2);
-  if (system(cmd) != 0) return -1;
-  if (!getenv("PA68I_KEEP")) { snprintf(path, sizeof path, "%s.s", base); unlink(path); snprintf(path, sizeof path, "%s.o", base); unlink(path); }
+  if (jit_system(cmd) != 0) return -1;
+  int stubs = jit_stubs(base);
+  if (stubs < 0) return -1;
+  if (stubs == 2) snprintf(cmd, sizeof cmd, "cc -shared -Wl,--dynamic-list=%s.dl %s.o %s.h.s -o %s.so", base, base, base, base);   /* (the listed objects the loader's, every other symbol bound in the object, as -Bsymbolic binds it) */
+  else if (stubs) snprintf(cmd, sizeof cmd, "cc -shared -Wl,-Bsymbolic %s.o %s.h.s -o %s.so", base, base, base);
+  else snprintf(cmd, sizeof cmd, "cc -shared -Wl,-Bsymbolic %s.o -o %s.so", base, base);
+  if (jit_system(cmd) != 0) return -1;
+  if (!getenv("PA68I_KEEP")) {
+    snprintf(path, sizeof path, "%s.s", base); unlink(path); snprintf(path, sizeof path, "%s.o", base); unlink(path);
+    snprintf(path, sizeof path, "%s.h.s", base); unlink(path); snprintf(path, sizeof path, "%s.n", base); unlink(path);
+    snprintf(path, sizeof path, "%s.dl", base); unlink(path);
+  }
   return 0;
 }
 int64_t pa_x_jit_load_chars(const uint32_t *s, size_t len, size_t stride, int64_t serial, const uint32_t *e, size_t elen, size_t estride) {

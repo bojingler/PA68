@@ -1,0 +1,10 @@
+COMMENT holes onto symbols named as the names of the objects of modules are: since round four refused by the front end on
+  every engine (E-FFI-17: the compilers name a separately compiled module's routines and tables so), where the second
+  review's F6 had them told as symbols no library has, never as an error of the objects of modules COMMENT
+BEGIN
+  PROC never = INT:
+    BEGIN PROC INT kit = NEST C "pa68n_kit", reg = NEST C "pa68m_kit_register";
+          kit + reg
+    END;
+  print (("never", newline))
+END

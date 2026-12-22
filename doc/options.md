@@ -272,7 +272,7 @@ own, so a build directory or an installation may be moved or copied.
 |---|---|---|
 | `pa68nc [switches] FILE [OBJECT]... -o PROGRAM` | compiles natively, assembles, links with the runtime and the objects of modules compiled separately | reads `-o`, `--target=`, `-L`, `-lNAME`, `-c`, objects (`*.o`); leaves `PROGRAM.s` and `PROGRAM.o` beside the program |
 | `pa68cc [switches] FILE [OBJECT]... -o PROGRAM` | compiles to C, compiles and links that with the system's C compiler | reads `-o`, `-L`, `-lNAME`, `-c`, objects (`*.o`); leaves `PROGRAM.c` and `PROGRAM.o` |
-| `pa68nrun`, `pa68crun` `[switches] FILE [argument]...` | the same and run the program with the words behind its file as its arguments | the program's status is theirs; 3 where the program is refused, 2 where the command line is |
+| `pa68nrun`, `pa68crun` `[switches] FILE [argument]...` | the same and run the program with the words behind its file as its arguments | the program's status is theirs; 3 where the program is refused, 2 where the command line is; `-lNAME` is refused, as by the other engines (a program names its libraries in link pragmats) |
 | `pa68jrun [switches] FILE [argument]...` | `pa68i --native` on the file | |
 | `pa68tune` | measures the tuning items in (`--cpu NAME`, `--repeat N`, `--workloads DIR`, `--program FILE`, `--dry`) | writes `cpu.tune` |
 
@@ -286,7 +286,9 @@ the compiler, which refused a second operand).
 Each of these is one line on the standard error and status 2. `pa68jrun` hands everything on to `pa68i`
 (given nothing, it is the session).
 
-The libraries of a program's link pragmats are linked by the wrappers (`spec/foreign_interface.md`).
+The libraries of a program's link pragmats are linked by the system's linker on every engine (`doc/foreign.md`).
+`-L ""` is refused by every tool (an empty word names no
+directory).
 
 **Modules compiled separately (M3).** `pa68nc -c FILE -o BASE.o` (likewise `pa68cc`) compiles a module's packet for
 linking: the object, and the module's interface beside it; `-o` names an object (`.o`), which the interface names. A
@@ -369,6 +371,8 @@ For the tools:
 | `PA68_STACK_KB` | the stack a tool of the bootstrap stage asks for when it starts, and the wrappers before they start the compiler: 8 GiB of address space unless set (`doc/validation.md`); the stacks of the program a tool runs are `PA68_MAIN_STACK` and `PA68_TASK_STACK`, which no tool takes for itself |
 | `PA68_CALL_DEPTH=N` | the reference interpreter (`pa68run`, the session `pa68i`): how deep calls may go, 100 000 unless set to a number above 0; raised, never lowered, to a call per 48 bytes of the main stack in force, where that is larger, for the whole run: `PA68_MAIN_STACK` where it is set (as on the compiled engines), else the largest the program's units ask for (`PR main stack SIZE PR`); a session's when it starts (X210, D117's second addendum). It counts calls along the chain of calls and creations: a task (a unit of `DPAR`, a body of `DPAR FOR`, an `ASYNC` clause, a constituent of `PAR`) starts at its creator's depth. A call beyond it fails as the compiled engines fail at the end of their stack (`F-resource-exhaustion`, status 71, no position): "the stack of a parallel constituent is exhausted" where the task is a constituent of a `PAR` or was made inside one, at any depth, as the native engine at one worker says (it runs every task on the stack of what created it; with more workers the compiled engines may name the other stack), else "the stack is exhausted". Activations are not all small: a recursion whose every call holds a local row of a thousand integers takes 40 KB a call at stage 0 and 85 KB at stage 1, 8 GiB at the default, where a plain one takes a few hundred bytes |
 | `PA68_TOOL_WRAP` | a program through which the wrappers start the compiler (a memory checker, a backtrace handler) |
+| `PA68_LINK_CC` | the C compiler `pa68link` links with (the wrappers' link and the engines' object of a program's C symbols), in the place of the one the build was made with; the checks name one that is not there |
+| `PA68_LINK_MARK` | set: `pa68link` puts `[pa68link]` behind the tool's name in every line it writes (the checks show so that every engine's line came from it) |
 
 For a compiled program when it runs (the interactive engine's compiled mode reads them too):
 

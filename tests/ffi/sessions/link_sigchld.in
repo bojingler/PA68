@@ -1,0 +1,3 @@
+PROC (INT32, FOREIGN) FOREIGN sig = NEST C "signal"; FOREIGN ign; address OF ign := 16r1; FOREIGN old = sig (SHORTEN 17, ign); print (("set", newline))
+PROC (INT) INT ab = NEST C "labs"; print ((ab (-4), newline))
+PR link "pa68nosuchlibrary" PR SKIP

@@ -1,0 +1,8 @@
+COMMENT the C library and its companions are found on every engine: those the C library holds since glibc 2.34 (the
+  linker finds an empty archive), the mathematical library (a script for the linker), the C compiler's support library COMMENT
+PR link "c" PR PR link "m" PR PR link "pthread" PR PR link "dl" PR PR link "rt" PR PR link "util" PR PR link "anl" PR PR link "gcc_s" PR
+BEGIN
+  PROC INT self = NEST C "pthread_self";
+  PROC (REAL) REAL root = NEST C "sqrt";
+  print ((self /= 0, " ", fixed (root (2.25), 0, 1), newline))
+END

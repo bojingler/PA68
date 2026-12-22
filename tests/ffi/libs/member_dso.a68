@@ -1,0 +1,7 @@
+COMMENT a member of an archive that calls a function which only a dependency of a named library has, under a version:
+  refused on every engine, the line naming the symbol without its version COMMENT
+PR link "pa68ffidsoa" PR PR link "pa68ffidsom" PR
+BEGIN
+  PROC (INT) INT f = NEST C "ffidsom_f";
+  print ((f (1), newline))
+END

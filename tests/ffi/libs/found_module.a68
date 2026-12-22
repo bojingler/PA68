@@ -1,0 +1,2 @@
+COMMENT a module that the finder finds names the libraries, the one that needs the other first COMMENT
+ACCESS LibsFound (print ((found_four (2), newline)))

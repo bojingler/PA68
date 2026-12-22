@@ -1,0 +1,2 @@
+INT k = 3
+PR link "pa68ffitest" PR PR link "pa68ffineeds" PR PROC (INT) INT four = NEST C "ffineeds_four"; print ((four (k), newline))

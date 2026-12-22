@@ -1,0 +1,11 @@
+COMMENT symbols that only a program's own link defines (the linker's __executable_start and __init_array_start, the C
+  start files' _start), in a routine nothing calls: no library of the program has them, so they are refused on every
+  engine; a compiled program's link asks the engines' question first (tools/pa68link.in) COMMENT
+BEGIN
+  PROC never = INT:
+    BEGIN REF INT start = NEST C "&__executable_start", init = NEST C "&__init_array_start";
+          PROC (INT) INT entry = NEST C "_start";
+          start + init + entry (0)
+    END;
+  print (("never", newline))
+END

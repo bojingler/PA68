@@ -1,0 +1,1 @@
+TOOL: the library @RT@/ffi: blank/libpa68ffiblank.so needs C symbols that no library of the program has (name the library that has them in a link pragmat)

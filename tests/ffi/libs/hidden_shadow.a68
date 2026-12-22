@@ -1,0 +1,7 @@
+COMMENT a hidden function of a member of an archive, and a library named after the archive that exports a function of
+  the same name: the linker binds the hole onto the member's, and so does every engine (the third review, F1) COMMENT
+PR link "pa68ffihid" PR PR link "pa68ffihidsh" PR
+BEGIN
+  PROC (INT) INT twice = NEST C "ffihid_twice";
+  print ((twice (21), newline))
+END

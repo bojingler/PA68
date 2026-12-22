@@ -1,0 +1,10 @@
+COMMENT a library whose run path of its own (DT_RUNPATH) does not hold its dependency, which lies beside it in the -L
+  directory: the linked program finds it through the run wrappers' LD_LIBRARY_PATH, and so does every engine (the third
+  review, F7); the dependency defines a function of the C library too, and the hole onto it is the C library's, which
+  comes first COMMENT
+PR link "pa68ffirpa" PR
+BEGIN
+  PROC INT val = NEST C "ffirpa_val";
+  PROC (INT) INT ab = NEST C "labs";
+  print ((val, ab (-4), newline))
+END

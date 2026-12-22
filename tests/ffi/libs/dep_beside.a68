@@ -1,0 +1,7 @@
+COMMENT a library whose dependency lies beside it in the -L directory and that has no run path of its own: found on every
+  engine (the -L directories are where the libraries lie, also for the dependencies of a library: the second review, F2) COMMENT
+PR link "pa68ffidepb" PR
+BEGIN
+  PROC INT depb = NEST C "ffidepb_val";
+  print ((depb, newline))
+END

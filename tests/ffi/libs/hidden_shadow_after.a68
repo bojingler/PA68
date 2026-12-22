@@ -1,0 +1,7 @@
+COMMENT the library that exports the function named before the archive whose member hides one of that name: the linker
+  binds the hole onto the library's, and so does every engine COMMENT
+PR link "pa68ffihidsh" PR PR link "pa68ffihid" PR
+BEGIN
+  PROC (INT) INT twice = NEST C "ffihid_twice";
+  print ((twice (21), newline))
+END

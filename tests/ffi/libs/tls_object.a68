@@ -1,0 +1,6 @@
+COMMENT a thread-local object of the C library (errno), in a routine nothing calls: a hole cannot name it (it has no
+  single address), on every engine COMMENT
+BEGIN
+  PROC never = INT32: BEGIN REF INT32 e = NEST C "&errno"; e END;
+  print (("never", newline))
+END

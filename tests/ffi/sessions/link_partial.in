@@ -1,0 +1,3 @@
+PR link "pa68ffitest" PR PR link "pa68nosuchlibrary" PR SKIP
+PROC INT c = NEST C "ffitest_counted"; print ((c, newline))
+PR link "pa68ffitest" PR PROC INT d = NEST C "ffitest_counted"; print ((d, newline))

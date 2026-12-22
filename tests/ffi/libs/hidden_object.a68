@@ -1,0 +1,10 @@
+COMMENT a hidden object of a member of an archive, and a library named after the archive that exports an object of the
+  same name: the hole is the member's on every engine (the interactive engines take a C object's address from the
+  table, as their calls are; round four) COMMENT
+PR link "pa68ffihidd" PR PR link "pa68ffihiddsh" PR
+BEGIN
+  REF INT n = NEST C "&ffihidd_n";
+  PROC INT read = NEST C "ffihidd_read";
+  n +:= 10;
+  print ((n, read, newline))
+END

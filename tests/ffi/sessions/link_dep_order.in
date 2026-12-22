@@ -1,0 +1,3 @@
+PR link "pa68ffidepb" PR PROC INT depb = NEST C "ffidepb_val"; print ((depb, newline))
+PR link "pa68ffidepc" PR SKIP
+PROC INT ord = NEST C "ffiord_val"; print ((ord, newline))

@@ -1,0 +1,6 @@
+COMMENT a library that needs a function that no library of the program has: a link error on every engine, told by the
+  library's path, and nothing of the program runs COMMENT
+PR link "pa68ffineeds" PR
+BEGIN
+  print (("never", newline))
+END

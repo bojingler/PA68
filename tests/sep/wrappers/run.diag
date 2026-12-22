@@ -14,10 +14,12 @@ status 2
 WRAP: -c makes an object, and -o kitobj does not end in .o (its interface names the object by that name)
 status 2
 -- (f) the link alone of a module whose link pragmat names a C library; -L, and -l for the linker
-WRAP: the library wrapc is not found by the linker: give its directory with -L
+WRAP: the library wrapc of a link pragmat is not found (libwrapc.so, in the -L directories or those of the system)
 status 1
 42
 42
+WRAP: the library pa68nosuchlib is not found (libpa68nosuchlib.so, in the -L directories or those of the system)
+status 1
 -- (g) an object of the other engine
 WRAP: other/kit.o was compiled by the other engine: link it with the other wrapper
 status 2
@@ -35,3 +37,39 @@ pa68c: kit.o is an object, not a program text: the wrappers pa68nc and pa68cc li
 status 2
 pa68i: kit.o is an object, not a program text: the wrappers pa68nc and pa68cc link objects
 status 2
+-- (i) a hole onto a symbol that only a program's own link defines: refused, and no program left
+WRAP: the C symbol __executable_start of a formal hole is in no library of the program (the libraries of its link pragmats and those of the engine)
+status 1
+no prog_i
+-- (j) a C object given to the link: a hole onto its function is refused; what it gives a library still counts
+WRAP: the C symbol cobj_val of a formal hole is defined by the object cobj.o given to the link, which the engines that load a program's libraries cannot see (put the object into a library, and name the library in a link pragmat)
+status 1
+                 +42
+-- (k) no C compiler, for a program with neither a hole nor a library
+WRAP: the C compiler /nonexistent/cc is not there: a compiled program is linked by it (PA68_LINK_CC names another)
+status 1
+-- (l) the list of the names of the runtime missing, or not the one of the runtime beside it
+WRAP: the list of the runtime's names nolist.txt is not there (make the runtime, or install again)
+status 1
+WRAP: the list of the runtime's names stale.txt is not the one of the runtime beside it (make the runtime, or install again)
+status 1
+WRAP: the list of the runtime's names list_sum/pa68ffinames.txt is not the one of the runtime beside it (make the runtime, or install again)
+status 1
+WRAP: the list of the runtime's names list_size/pa68ffinames.txt is not the one of the runtime beside it (make the runtime, or install again)
+status 1
+WRAP: the list of the runtime's names list_rt/pa68ffinames.txt is not the one of the runtime beside it (make the runtime, or install again)
+status 1
+WRAP: the list of the runtime's names list_word/pa68ffinames.txt is not the one of the runtime beside it (make the runtime, or install again)
+status 1
+-- (m) an empty -L value in a link of objects alone (no compiler sees it)
+WRAP: an empty -L value names no directory (-L DIR says where the libraries lie)
+status 1
+-- (n) a library that calls a function of the runtime (a plug-in)
+WRAP: the library ./libplugin.so needs pa68_sys_flush_fd, a name of PA/68's runtime, which foreign code cannot use
+status 1
+WRAP: the library ./libplugin.so needs pa68_sys_flush_fd, a name of PA/68's runtime, which foreign code cannot use
+WRAP: the library ./libneedy.so needs C symbols that no library of the program has (name the library that has them in a link pragmat)
+status 1
+-- (o) a linker that runs out of descriptors (a stand-in that says what ld says then)
+WRAP: the linker ran out of file descriptors (the limit of open files, ulimit -n, is too low for the link)
+status 1

@@ -1,0 +1,2 @@
+fail_long_c_names.a68:5:16: error E-FFI-9: a hole onto C names a C function or object by its identifier (letters, digits and underscores, no digit first, fewer than 4096; & before it for a name)
+fail_long_c_names.a68:3:1: error E-FFI-10: a link pragmat names one library in quotes, PR link "name" PR, by the name the linker knows it under (letters, digits and _ . + -, the last three not first, fewer than 4096)

@@ -1,0 +1,8 @@
+COMMENT a module that names two libraries, the one that needs the other first (found by the finder: libs-check gives -I) COMMENT
+PR link "pa68ffineeds" PR
+PR link "pa68ffitest" PR
+MODULE LibsFound =
+DEF
+  PUB PROC (INT) INT found_four = NEST C "ffineeds_four";
+  SKIP
+FED

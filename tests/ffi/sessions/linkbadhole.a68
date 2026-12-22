@@ -1,0 +1,7 @@
+COMMENT a module given whose hole names a C symbol that no library has (tests/ffi/sessions/link_bad_hole): the session
+  does not begin, on both engines COMMENT
+MODULE LinkBadHole =
+DEF
+  PUB PROC INT bad = NEST C "pa68_no_such_function";
+  SKIP
+FED

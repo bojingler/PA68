@@ -1,0 +1,7 @@
+COMMENT a library with an old run path (DT_RPATH, searched before LD_LIBRARY_PATH) that names the second of two -L
+  directories holding its dependency: the second one's on every engine (not the first -L directory's) COMMENT
+PR link "pa68ffirpd" PR
+BEGIN
+  PROC INT val = NEST C "ffirpd_val";
+  print ((val, newline))
+END

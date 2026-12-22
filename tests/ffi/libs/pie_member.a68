@@ -1,0 +1,8 @@
+COMMENT a member of an archive compiled as cc compiles by default (-fPIE), with a variable of its own: every engine
+  takes it (their objects bind the own definitions of a member in them, as an executable does: the second review, F1) COMMENT
+PR link "pa68ffipie" PR
+BEGIN
+  PROC (INT) INT bump = NEST C "ffipie_bump";
+  print ((bump (5), newline));
+  print ((bump (5), newline))
+END

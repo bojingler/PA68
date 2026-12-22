@@ -1,0 +1,7 @@
+COMMENT a function in two versions: the linker binds a hole onto the default one (2), and so does every engine, the
+  interactive ones too (the loader gives the old one to a reference that names no version: the second review, F4) COMMENT
+PR link "pa68ffiver2" PR
+BEGIN
+  PROC (INT) INT vfun = NEST C "ffivfun";
+  print ((vfun (0), newline))
+END

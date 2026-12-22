@@ -1,0 +1,7 @@
+COMMENT a library whose run path holds another copy of its dependency than the -L directory does: the -L one, which the run
+  wrappers' LD_LIBRARY_PATH finds before a run path, on every engine COMMENT
+PR link "pa68ffirpc" PR
+BEGIN
+  PROC INT val = NEST C "ffirpc_val";
+  print ((val, newline))
+END

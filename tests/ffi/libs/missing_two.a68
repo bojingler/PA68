@@ -1,0 +1,6 @@
+COMMENT two libraries that are not found: each is told, in the order of the pragmats, and no library is loaded (the
+  constructor of the one found does not run) COMMENT
+PR link "pa68ffictor" PR PR link "pa68nosuchb" PR PR link "pa68nosucha" PR
+BEGIN
+  print (("never", newline))
+END

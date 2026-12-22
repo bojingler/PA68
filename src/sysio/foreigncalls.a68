@@ -28,6 +28,8 @@ DEF
   PROC (TINT) TINT c_high = NEST C "pa_x_ffi_high", c_long_part = NEST C "pa_x_ffi_long_part";
   PROC (TINT) TREAL c_long_double = NEST C "pa_x_ffi_long_double";
   PROC (TINT) TINT c_path = NEST C "pa_x_ffi_path", c_open = NEST C "pa_x_ffi_open", c_loaded = NEST C "pa_x_ffi_loaded";
+  PROC (TINT) TINT c_open_error = NEST C "pa_x_ffi_open_error", c_link_begin = NEST C "pa_x_ffi_link_begin",
+                   c_link_item = NEST C "pa_x_ffi_link_item", c_link_run = NEST C "pa_x_ffi_link_run";   { (X235) }
   PROC (TINT) TINT c_storage = NEST C "pa_x_ffi_storage", c_get_long_real = NEST C "pa_x_ffi_get_long_real";
   PROC (TINT, TINT, TINT) TINT c_put_int = NEST C "pa_x_ffi_put_int";
   PROC (TINT, TINT, TREAL) TINT c_put_real = NEST C "pa_x_ffi_put_real";
@@ -183,6 +185,21 @@ DEF
     BEGIN VOID (c_begin (tint_zero)); FOR i FROM LWB path TO UPB path DO VOID (c_path (tint_of (LENG ABS path[i]))) OD END;
   PUB PROC foreign_open = (STRING file) BOOL: BEGIN path_given (file); c_open (tint_zero) /= tint_zero END;
   PUB PROC foreign_loaded = (STRING name) BOOL: BEGIN path_given (name); c_loaded (tint_zero) /= tint_zero END;
+  { (X235) the system's text of why the last load did not take its file (dlerror's), "" where it did; its bytes are taken
+    as characters (the system writes paths and names in them) }
+  PUB PROC foreign_open_error = STRING:
+    BEGIN INT n := 0; WHILE c_open_error (tint_of (LENG n)) /= tint_of (- LENG 1) DO n +:= 1 OD;
+          [1 : n] CHAR text; FOR k TO n DO text[k] := REPR SHORTEN long_of_tint (c_open_error (tint_of (LENG (k - 1)))) OD;
+          text
+    END;
+  { (X235) the object of a program's holes, linked by the system's linker with the program's libraries
+    (pa_x_ffi_link_run): the items in their kinds (FALSE where a text of 4096 characters or more cannot be taken), then
+    the run: 0 done, 1 the linker refused (the helper has said why), 2 the helper could not be run, 3 the object cannot
+    be loaded, 4 no directory for it could be made (foreign_open_error says why of both) }
+  PUB INT link_helper_item = 1, link_tool_item = 2, link_dir_item = 3, link_library_item = 4, link_hole_item = 5;
+  PUB PROC foreign_link_begin = VOID: VOID (c_link_begin (tint_zero));
+  PUB PROC foreign_link_item = (INT kind, STRING text) BOOL: BEGIN path_given (text); c_link_item (tint_of (LENG kind)) = tint_zero END;
+  PUB PROC foreign_link_run = INT: SHORTEN long_of_tint (c_link_run (tint_zero));
 
   SKIP
 FED

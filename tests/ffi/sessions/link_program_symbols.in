@@ -1,0 +1,3 @@
+INT k = 6
+PROC never = INT: BEGIN REF INT s = NEST C "&__executable_start"; s END; SKIP
+k + 1

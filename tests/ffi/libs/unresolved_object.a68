@@ -1,0 +1,6 @@
+COMMENT a C object that no library has: a link error on every engine COMMENT
+BEGIN
+  print (("before", newline));
+  REF INT n = NEST C "&pa68_no_such_object";
+  print ((n, newline))
+END

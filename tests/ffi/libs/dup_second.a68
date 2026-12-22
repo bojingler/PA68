@@ -1,0 +1,6 @@
+COMMENT the same two libraries named the other way round COMMENT
+PR link "pa68ffidup2" PR PR link "pa68ffidup1" PR
+BEGIN
+  PROC INT value = NEST C "ffidup_value";
+  print ((value, newline))
+END

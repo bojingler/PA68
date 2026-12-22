@@ -1,0 +1,8 @@
+COMMENT a hole onto a function of PA/68's own runtime (its system layer, which HOSTTEXT's PA/68 variant calls), in a routine
+  never called: a name the runtime exports (rt/c/pa68ffinames.h) is the implementation's, which the engines that load give
+  no linker (the reference interpreter has no runtime of its own) and a compiled program is linked with: every engine runs
+  the program COMMENT
+BEGIN
+  PROC never = INT32: BEGIN PROC (INT32) INT32 flush = NEST C "pa68_sys_flush_fd"; flush (SHORTEN 1) END;
+  print (("ran", newline))
+END

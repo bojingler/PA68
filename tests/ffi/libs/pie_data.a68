@@ -1,0 +1,7 @@
+COMMENT a member of an archive compiled -fPIE that reads the C library's data: no engine that loads can load it, and
+  every engine refuses it, saying to compile it with -fPIC (the third review, F5) COMMENT
+PR link "pa68ffipied" PR
+BEGIN
+  PROC (INT) INT err = NEST C "ffipied_err";
+  print ((err (0), newline))
+END

@@ -1,0 +1,259 @@
+#!/bin/bash
+# pa68link - the one link of PA/68's engines with the libraries of a program (X235; spec/foreign_interface.md 7 and 12):
+# the wrappers pa68nc and pa68cc link a program through it, and the reference interpreter and the interactive engine
+# (rt/c/pa68ffi.c, pa_x_ffi_link_run) link through it a small shared object whose table names the C symbols of the
+# program's holes, before they load anything.  So the linker decides on every engine which file a library's name names
+# (a shared object, a script for the linker, an archive), whether every library and every symbol is there, which of
+# two definitions a symbol is bound to; and this text tells what it refuses, in one set of lines for every engine.
+# A program's link asks the engines' question beside it (h15): where the program has holes or libraries, the table of
+# its holes' symbols (read from the objects' .data.rel.ro.pa68_holes, which pa68c writes; the runtime's names left out,
+# as the engines leave them out) is linked as the engines' object is, and what that link refuses the program is
+# refused, so a symbol that only a program's own link defines (the linker's __executable_start, the C start files'
+# _start) is refused on every engine.  Every link binds the object's own definitions in it (-Bsymbolic, as an
+# executable binds them: a member of an archive compiled as cc compiles by default, -fPIE, the second review's F1), and
+# finds a library's own dependencies in the -L directories (-rpath-link: F2); the linker speaks under LC_ALL=C, whose
+# words this text reads.
+# Usage: pa68link --tool NAME -o OUTPUT [--shared] [--reserved FILE] [--c-object FILE]... [-L DIR]... [-l LIB]...
+#                 [-u LIB]... [--] CC-ARGUMENT...
+#   -l: a library of the program (a link pragmat, an interface); -u: one given with -lNAME on a wrapper's command line;
+#   --shared: the engines' object: no symbol left undefined, the -L directories its run path (a file nothing keeps);
+#   --reserved: the names the runtime exports (pa68ffinames.txt beside the runtime: a line naming what it was made for,
+#   then a name a line): a program's link asks the engines' question only where it is given;
+#   --c-object: an object given to the link that is no PA/68 object (the wrappers tell): its symbols count for the
+#   libraries' needs in the question (taken by --just-symbols: no relocation of it is made there, the program's link
+#   makes them: the third review's F4), and a hole's symbol it defines is refused, as the engines that load cannot see
+#   it (the second review's F3).
+# A library's need of a name of PA/68's runtime (pa68ffinames.txt) is refused on every engine (the third review's F3):
+# foreign code against the runtime's own names is not supported, the engines that load cannot meet it alike.
+# Status 0 linked, 1 refused (the lines said why), 2 a usage error.  PA68_LINK_CC names another C compiler (the checks
+# give one that is not there); PA68_LINK_MARK puts a mark behind the tool's name in every line it writes (the checks
+# show so that every engine's line came from here).  make instantiates @CC@.
+cc_cmd=${PA68_LINK_CC:-@CC@}
+# the names the runtime exports, where --reserved names no list: the list beside the runtime
+reserved_here="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/@RTREL@/pa68ffinames.txt"
+tool=pa68link; out=""; shared=0; reserved=""; dirs=(); kinds=(); names=(); args=(); cobjs=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --tool|-o|-L|-l|-u|--reserved|--c-object) [ $# -ge 2 ] || { echo "pa68link: the switch $1 needs a value" >&2; exit 2; };;&
+    --tool) tool="$2"; shift 2;;
+    -o) out="$2"; shift 2;;
+    --shared) shared=1; shift;;
+    --reserved) reserved="$2"; shift 2;;
+    --c-object) cobjs+=("$2"); shift 2;;
+    -L) dirs+=("$2"); shift 2;;
+    -l) kinds+=(l); names+=("$2"); shift 2;;
+    -u) kinds+=(u); names+=("$2"); shift 2;;
+    --version) echo "pa68link (PA/68), the link of the engines with the libraries of a program"; exit 0;;
+    --help) echo "Usage: pa68link --tool NAME -o OUTPUT [--shared] [--reserved FILE] [--c-object FILE]... [-L DIR]... [-l LIB]... [-u LIB]... [--] CC-ARGUMENT..."; echo
+            echo "Links for PA/68's engines (the wrappers and the interpreters call it; not a tool of its own)."; exit 0;;
+    --) shift; args+=("$@"); break;;
+    *) echo "pa68link: unknown switch $1" >&2; exit 2;;
+  esac
+done
+[ -n "$out" ] || { echo "pa68link: -o OUTPUT is needed" >&2; exit 2; }
+mark=""; [ -z "${PA68_LINK_MARK:-}" ] || mark="[pa68link] "
+say () { echo "$tool: $mark$*" >&2; }
+for d in "${dirs[@]}"; do
+  [ -n "$d" ] || { say "an empty -L value names no directory (-L DIR says where the libraries lie)"; exit 1; }   # (F6: -L "" took the next word)
+done
+L=(); RL=(); for d in "${dirs[@]}"; do L+=("-L$d"); RL+=("-Wl,-rpath-link,$d"); done
+l=(); declare -A seen=(); declare -A user=()
+for k in "${!names[@]}"; do
+  n=${names[$k]}; [ "${kinds[$k]}" = u ] && user[$n]=1
+  [ -n "${seen[$n]:-}" ] || { seen[$n]=1; l+=("-l$n"); }
+done
+work=$(mktemp -d "${TMPDIR:-/tmp}/pa68link.XXXXXX") || { say "no directory can be made for the link in ${TMPDIR:-/tmp}"; exit 1; }
+trap 'rm -rf -- "$work"' EXIT
+# ---- the question of a program's link: the holes of its objects, the runtime's names left out ----
+holes=0
+if [ $shared = 0 ] && [ -n "$reserved" ]; then
+  [ -r "$reserved" ] || { say "the list of the runtime's names $reserved is not there (make the runtime, or install again)"; exit 1; }
+  # its first line names what it was made for: the check sum of the names, the sizes of the two archives beside it
+  rt=$(dirname "$reserved"); read -r word made a1 a2 < "$reserved"
+  sum=$(tail -n +2 "$reserved" | cksum | cut -d ' ' -f 1)
+  if [ "$word" != pa68ffinames ] || [ "$made" != "$sum" ] || [ "$a1" != "$(stat -L -c %s "$rt/libpa68rt.a" 2> /dev/null)" ] || [ "$a2" != "$(stat -L -c %s "$rt/libpa68sys.a" 2> /dev/null)" ]; then
+    say "the list of the runtime's names $reserved is not the one of the runtime beside it (make the runtime, or install again)"; exit 1
+  fi
+  objects=(); for a in "${args[@]}"; do case "$a" in *.o) [ -f "$a" ] && objects+=("$a");; esac; done
+  # the table: a word for every symbol of the objects' holes but the runtime's names, each once (no sort: GNU sort costs
+  # 40 ms a start on a large machine); awk says how many
+  holes=$( { [ ${#objects[@]} -eq 0 ] || objdump -r -j .data.rel.ro.pa68_holes "${objects[@]}" 2> /dev/null; } |
+    awk -v table="$work/holes.s" 'BEGIN { getline w < ARGV[1]; while ((getline w < ARGV[1]) > 0) r[w] = 1; ARGV[1] = ""; n = 0
+                                         print "        .section .data.rel.ro,\"aw\"\n        .p2align 3" > table }
+      $2 ~ /^R_X86_64_/ && !($3 in r) && !seen[$3]++ { print "        .quad " $3 > table; n++ }
+      END { print "        .section .note.GNU-stack,\"\",@progbits" > table; print n }' "$reserved" -)
+fi
+if ! command -v "$cc_cmd" > /dev/null 2>&1; then
+  if [ $shared = 1 ] || [ "$holes" -gt 0 ] || [ ${#l[@]} -gt 0 ]; then
+    say "the C compiler $cc_cmd is not there: the libraries of link pragmats and the C symbols of holes are resolved by the system's linker"
+  else
+    say "the C compiler $cc_cmd is not there: a compiled program is linked by it (PA68_LINK_CC names another)"   # (F10)
+  fi
+  exit 1
+fi
+# (F3) a hole's symbol that an object given to the link defines: the engines that load cannot see the object
+if [ "$holes" -gt 0 ] && [ ${#cobjs[@]} -gt 0 ]; then
+  refused=0
+  while IFS=$'\t' read -r o s; do
+    say "the C symbol $s of a formal hole is defined by the object $o given to the link, which the engines that load a program's libraries cannot see (put the object into a library, and name the library in a link pragmat)"; refused=1
+  done < <(for o in "${cobjs[@]}"; do nm -g --defined-only "$o" 2> /dev/null | awk -v o="$o" '{ print o "\t" $NF }'; done |
+           awk -F '\t' 'NR == FNR { split($0, w, " "); if (w[1] == ".quad") h[w[2]] = 1; next } ($2 in h) && !seen[$2]++' "$work/holes.s" - | LC_ALL=C sort -t $'\t' -k 2)
+  [ $refused = 0 ] || exit 1
+fi
+# linked MESSAGES OUTPUT INPUT... : the link with the libraries, the linker's messages (in its own words, LC_ALL=C)
+# (behind everything the program names: the dependencies the engines' object names for F7, behind the C library)
+after=()
+linked () { local m=$1 o=$2; shift 2; LC_ALL=C "$cc_cmd" "$@" "${L[@]}" -Wl,--push-state,--no-as-needed "${l[@]}" -Wl,--pop-state -lm -lpthread -ldl "${after[@]}" "${RL[@]}" -o "$o" 2> "$m"; }
+# asked MESSAGES OUTPUT TABLE INPUT...: the link of a table of holes' symbols, no symbol left undefined; where the
+# linker stops at a symbol that only a library's dependency defines ("DSO missing", which it tells for the first alone),
+# that word is taken out of the table and the link made again, so that every such symbol is told (MESSAGES.dso)
+asked () {
+  local m=$1 o=$2 t=$3 s; shift 3
+  : > "$m.dso"
+  linked "$m" "$o" "$t" "$@" && return 0
+  cp "$t" "$work/again.s"   # (in this helper's directory: the table's own is the caller's)
+  while s=$(sed -n "s/.*undefined reference to symbol '\([^']*\)'.*/\1/p" "$m" | head -n 1); [ -n "$s" ]; do
+    s=${s%%@*}
+    ! grep -qxF "$s" "$m.dso" || break
+    grep -qxF "        .quad $s" "$work/again.s" || break   # (a need of another object than the table: told as the linker says it)
+    echo "$s" >> "$m.dso"
+    grep -vxF "        .quad $s" "$work/again.s" > "$work/next.s"; mv "$work/next.s" "$work/again.s"
+    if linked "$m" "$o" "$work/again.s" "$@"; then : > "$m"; break; fi
+  done
+  return 1
+}
+# the linker's own name before the first ': ' (a path without blanks whose last part names ld)
+unld () { if [[ $1 =~ ^([^\ :]*/)?[^\ :/]*ld[^\ :/]*:\ (.*)$ ]]; then printf '%s' "${BASH_REMATCH[2]}"; else printf '%s' "$1"; fi; }
+# tell MESSAGES MODE: what the linker refused, in the words every engine uses.  MODE holes: the link of a table of holes'
+# symbols (the engines' object, the question); program: a program's own link (the errors of its modules' objects too)
+tell () {
+  local err=$1 mode=$2 line head s obj ctx="" lib mem fds=0
+  local -a missing=() tls=() needs=() members=() objs=() syms=() rneeds=() pics=() deps=()
+  local -A got=() rtn=()
+  # (a need of a name of the runtime: told with the name, F3)
+  local list=${reserved:-$reserved_here}
+  if [ -f "$list" ]; then { read -r _; while IFS= read -r s; do rtn[$s]=1; done; } < "$list"; fi
+  if [ -s "$err.dso" ]; then while IFS= read -r s; do got[s$s]=1; syms+=("$s"); done < "$err.dso"; fi
+  local d="" k="" n=""
+  if [ "$mode" = program ]; then   # (never in a link of a holes' table: a hole may be named like a module's names, F6)
+    d=$(sed -n "s/.*undefined reference to \`pa68d_\([a-z0-9]*\)_\([0-9a-f]*\)'.*/\1/p" "$err" | head -n 1)
+    k=$(sed -n "s/.*undefined reference to \`pa68m_\([a-z0-9]*\)_register'.*/\1/p" "$err" | head -n 1)
+    n=$(sed -n "s/.*undefined reference to \`pa68n_\([a-z0-9]*\)'.*/\1/p" "$err" | head -n 1)
+  fi
+  while IFS= read -r line; do
+    case "$line" in
+      *"Too many open files"*|*"out of file descriptors"*) fds=1;;   # (the third review's F10: not a missing library)
+      *"cannot find -l"*)
+        s=${line#*cannot find -l}; s=${s%%[: ]*}
+        [ -n "${got[m$s]:-}" ] || { got[m$s]=1; missing+=("$s"); };;
+      *": TLS definition in "*" mismatches non-TLS reference in "*)
+        s=${line%%": TLS definition in "*}; s=${s##*": "}; s=${s%%@*}
+        [ -n "${got[t$s]:-}" ] || { got[t$s]=1; tls+=("$s"); };;
+      *": in function \`"*)   # (the object a following line's undefined reference is in)
+        ctx=$(unld "${line%%": in function \`"*}");;
+      *"undefined reference to symbol '"*)   # (a symbol only a library's dependency defines, needed by something but a
+                                               # hole: asked() takes the holes' own out of the table and tells them)
+        s=${line#*"undefined reference to symbol '"}; s=${s%%"'"*}; s=${s%%@*}
+        [ -n "${got[d$s]:-}" ] || { got[d$s]=1; deps+=("$s"); };;
+      *": relocation "*" can not be used when making a shared object"*)   # (F5: code that is no position-independent code)
+        head=$(unld "${line%%": relocation "*}")
+        [ -n "${got[p$head]:-}" ] || { got[p$head]=1; pics+=("$head"); };;
+      *": undefined reference to \`"*)
+        s=${line##*"undefined reference to \`"}; s=${s%%"'"*}; s=${s%%@*}
+        head=$(unld "${line%": undefined reference to \`"*}")
+        case "$head" in
+          *"(.data.rel.ro"*) obj="";;                       # (a word of a holes' table: the engines', the question's, a program's)
+          *":("*) obj=${head%%":("*}; case "$obj" in *.o|*")") ;; *) obj=$ctx;; esac;;   # (a place in a source: its object)
+          *) obj=$head;;
+        esac
+        if [ -z "$obj" ]; then
+          [ -n "${got[s$s]:-}" ] || { got[s$s]=1; syms+=("$s"); }
+        elif [ -n "${rtn[$s]:-}" ]; then                  # a need of a name of the runtime (F3), of a library or a member
+          [ -n "${got[r$obj$'\t'$s]:-}" ] || { got[r$obj$'\t'$s]=1; rneeds+=("$obj"$'\t'"$s"); }
+        elif [[ $obj =~ ^(.*)\(([^()]*)\)$ ]]; then       # a member of an archive
+          lib=${BASH_REMATCH[1]}; mem=${BASH_REMATCH[2]}
+          [ -n "${got[a$obj]:-}" ] || { got[a$obj]=1; members+=("$mem"$'\t'"$lib"); }
+        elif [[ $obj =~ \.so(\.[0-9]+)*$ ]] || { [ -f "$obj" ] && LC_ALL=C readelf -h "$obj" 2> /dev/null | grep -q "Type: *DYN"; }; then
+          [ -n "${got[n$obj]:-}" ] || { got[n$obj]=1; needs+=("$obj"); }   # a library (also a shared object a script names, F6)
+        else
+          [ -n "${got[o$obj]:-}" ] || { got[o$obj]=1; objs+=("$obj"); }
+        fi;;
+    esac
+  done < "$err"
+  if [ $fds = 1 ]; then say "the linker ran out of file descriptors (the limit of open files, ulimit -n, is too low for the link)"
+  elif [ -n "$k" ]; then say "error E-MOD-2: no object of module $k given to the link: compile the module with -c and give its object"
+  elif [ -n "$d" ]; then say "error E-MOD-9: an object was compiled against another interface of module $d than its object given to the link: compile the objects that access it again"
+  elif [ -n "$n" ]; then say "error E-MOD-9: the object of module $n is given to the link of a program that was not compiled against its interface: leave it out, or compile the program again"
+  elif [ ${#missing[@]} -gt 0 ]; then
+    for s in "${missing[@]}"; do
+      if [ -n "${user[$s]:-}" ]; then say "the library $s is not found (lib$s.so, in the -L directories or those of the system)"
+      else say "the library $s of a link pragmat is not found (lib$s.so, in the -L directories or those of the system)"; fi
+    done
+  elif [ $(( ${#tls[@]} + ${#needs[@]} + ${#members[@]} + ${#objs[@]} + ${#syms[@]} + ${#rneeds[@]} + ${#pics[@]} + ${#deps[@]} )) -gt 0 ]; then
+    while IFS=$'\t' read -r obj s; do
+      [ -n "$s" ] || continue
+      if [[ $obj =~ ^(.*)\(([^()]*)\)$ ]]; then say "the member ${BASH_REMATCH[2]} of the library ${BASH_REMATCH[1]} needs $s, a name of PA/68's runtime, which foreign code cannot use"
+      else say "the library $obj needs $s, a name of PA/68's runtime, which foreign code cannot use"; fi
+    done < <(printf '%s\n' "${rneeds[@]}" | LC_ALL=C sort -u)
+    while IFS= read -r obj; do
+      [ -n "$obj" ] || continue
+      if [[ $obj =~ ^(.*)\(([^()]*)\)$ ]]; then say "the member ${BASH_REMATCH[2]} of the library ${BASH_REMATCH[1]} is no position-independent code, which the engines that load a program's libraries cannot load: compile it with -fPIC"
+      else say "the object $obj is no position-independent code, which the engines that load a program's libraries cannot load: compile it with -fPIC"; fi
+    done < <(printf '%s\n' "${pics[@]}" | LC_ALL=C sort -u)
+    while IFS= read -r s; do [ -z "$s" ] || say "the C symbol $s is only in a library that a library of the program needs, which the link does not search for the program's own needs (name that library in a link pragmat)"; done < <(printf '%s\n' "${deps[@]}" | LC_ALL=C sort -u)
+    while IFS= read -r s; do [ -z "$s" ] || say "the C object $s of a formal hole is a thread-local object, which a hole cannot name (it has no single address)"; done < <(printf '%s\n' "${tls[@]}" | LC_ALL=C sort -u)
+    while IFS= read -r s; do [ -z "$s" ] || say "the library $s needs C symbols that no library of the program has (name the library that has them in a link pragmat)"; done < <(printf '%s\n' "${needs[@]}" | LC_ALL=C sort -u)
+    while IFS=$'\t' read -r mem lib; do [ -z "$lib" ] || say "the member $mem of the library $lib needs C symbols that no library of the program has (name the library that has them in a link pragmat)"; done < <(printf '%s\n' "${members[@]}" | LC_ALL=C sort -u)
+    while IFS= read -r s; do [ -z "$s" ] || say "the object $s needs C symbols that no library of the program has (name the library that has them in a link pragmat)"; done < <(printf '%s\n' "${objs[@]}" | LC_ALL=C sort -u)
+    while IFS= read -r s; do [ -z "$s" ] || say "the C symbol $s of a formal hole is in no library of the program (the libraries of its link pragmats and those of the engine)"; done < <(printf '%s\n' "${syms[@]}" | LC_ALL=C sort -u)
+  else
+    say "the link failed; the linker says:"; cat "$err" >&2
+  fi
+}
+# ---- the engines' object ----
+if [ $shared = 1 ]; then
+  extra=(-shared -Wl,-z,defs -Wl,--no-allow-shlib-undefined -Wl,--disable-new-dtags -Wl,-Bsymbolic)   # (a library's own needs too, as for a program)
+  for d in "${dirs[@]}"; do a=$(cd "$d" 2> /dev/null && pwd -P) && extra+=(-Xlinker -rpath -Xlinker "$a"); done
+  asked "$work/err" "$out" "${args[@]}" "${extra[@]}" || { tell "$work/err" holes; exit 1; }
+  # (the third review's F7) a dependency of a library that the linked program finds in an -L directory through the run
+  # wrappers' LD_LIBRARY_PATH, where the engines' object would not: a library with a run path of its own (DT_RUNPATH)
+  # takes no other object's run path for its dependencies.  Such a dependency is named by the object itself, by the name
+  # it is needed under (-l:NAME), behind everything the link names and the C library: the object's run path (the -L
+  # directories) finds it first, as the wrappers' LD_LIBRARY_PATH does, and the library's own needed entry takes the
+  # loaded one by that name.  In the order the loader lists them (breadth first), so that the object's lookup order
+  # stays the linked program's.  Only where the first -L directory that holds the name is where the listing found it (a library's own
+  # DT_RPATH, searched before LD_LIBRARY_PATH, may find it in another, as the engines' loader will); one the listing
+  # finds outside every -L directory is found there by the engines too, and one it does not find stays the engines'
+  # refusal at the load.  The listing is the dynamic loader's list mode on this object alone, never on a program, with
+  # a time limit and nothing of the caller's environment but the wrappers' LD_LIBRARY_PATH: ldd's own warning about
+  # untrusted objects does not apply (the object is the one just linked here, and the engine loads it and its
+  # libraries a moment later in any case; the list mode only maps them, it runs no code of theirs)
+  if [ ${#dirs[@]} -gt 0 ] && [ -x /lib64/ld-linux-x86-64.so.2 ]; then
+    lp=$(IFS=:; printf '%s' "${dirs[*]}")${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
+    declare -A own=(); deps=()
+    while IFS= read -r n; do own[$n]=1; done < <(LC_ALL=C readelf -dW "$out" 2> /dev/null | sed -n 's/.*(NEEDED).*\[\(.*\)\]$/\1/p')
+    while read -r n p; do
+      [ -z "${own[$n]:-}" ] || continue   # (one the object needs already: no second link for nothing)
+      first=""; for d in "${dirs[@]}"; do [ -e "$d/$n" ] && { first=$(cd "$d" 2> /dev/null && pwd -P); break; }; done
+      [ -n "$first" ] && [ "$first" = "$(cd "$(dirname "$p")" 2> /dev/null && pwd -P)" ] && deps+=("-l:$n")
+    done < <(timeout 30 env -i LD_LIBRARY_PATH="$lp" /lib64/ld-linux-x86-64.so.2 --list "$out" 2> /dev/null | awk '$2 == "=>" && $3 ~ /^\// { print $1, $3 }')
+    if [ ${#deps[@]} -gt 0 ]; then
+      after=(-Wl,--push-state,--no-as-needed -lc "${deps[@]}" -Wl,--pop-state)
+      asked "$work/err" "$out" "${args[@]}" "${extra[@]}" || { tell "$work/err" holes; exit 1; }
+    fi
+  fi
+  exit 0
+fi
+# ---- a program: its question beside its link (it costs the processor 10 ms for one hole, 35 for 4000, not the clock) ----
+question=""
+if [ "$holes" -gt 0 ] || { [ -n "$reserved" ] && [ ${#l[@]} -gt 0 ]; }; then
+  js=(); for o in "${cobjs[@]}"; do js+=("-Wl,--just-symbols=$o"); done   # (F4: their symbols, no relocation of them)
+  asked "$work/q.err" "$work/q.so" "$work/holes.s" "${js[@]}" -shared -Wl,-z,defs -Wl,--no-allow-shlib-undefined -Wl,-Bsymbolic & question=$!
+fi
+linked "$work/err" "$out" "${args[@]}"; st=$?
+# what the question refuses the program is refused (an error of the modules' objects, E-MOD-2 or 9, is told by the
+# program's link once the question passes)
+if [ -n "$question" ] && ! wait "$question"; then rm -f -- "$out"; tell "$work/q.err" holes; exit 1; fi
+[ $st != 0 ] || exit 0
+tell "$work/err" program
+exit 1

@@ -1,0 +1,3 @@
+TOOL: the C symbol __executable_start of a formal hole is in no library of the program (the libraries of its link pragmats and those of the engine)
+TOOL: the C symbol __init_array_start of a formal hole is in no library of the program (the libraries of its link pragmats and those of the engine)
+TOOL: the C symbol _start of a formal hole is in no library of the program (the libraries of its link pragmats and those of the engine)

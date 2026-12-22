@@ -1,0 +1,7 @@
+COMMENT a C function that only the dependency of a library the program names defines (libpa68ffiwrap.so is linked with
+  libpa68ffitest.so): not found on every engine, as the linker refuses it, and nothing of the program runs COMMENT
+PR link "pa68ffiwrap" PR
+BEGIN
+  PROC (INT) INT reg = NEST C "ffitest_register";
+  print ((reg (1), newline))
+END

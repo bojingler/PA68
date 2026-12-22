@@ -1,0 +1,7 @@
+COMMENT a library that needs a function of a library named before it: on every engine too (the linking engines name
+  every library as needed, the loading ones take it again behind the others) COMMENT
+PR link "pa68ffitest" PR PR link "pa68ffineeds" PR
+BEGIN
+  PROC (INT) INT four = NEST C "ffineeds_four";
+  print ((four (6), newline))
+END

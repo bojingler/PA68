@@ -1,0 +1,9 @@
+COMMENT the C library's environment under its three names, each compared with the one the C library uses: an engine
+  that has a copy of it gives the copy under every name (the third review, F8; the interactive engines take a C
+  object's address from the table) COMMENT
+PR link "pa68fficopy" PR
+BEGIN
+  REF FOREIGN e1 = NEST C "&environ", e2 = NEST C "&__environ", e3 = NEST C "&_environ";
+  PROC (FOREIGN) INT same = NEST C "fficopy_env";
+  print ((same (e1), same (e2), same (e3), newline))
+END

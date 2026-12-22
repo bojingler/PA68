@@ -1,0 +1,3 @@
+PR link "pa68ffiarcd" PR PROC (INT) INT bump = NEST C "ffiarcd_bump"; print ((bump (1), newline))
+PROC (INT) INT ab = NEST C "labs"; print ((ab (-2), newline))
+PROC (INT) INT rd = NEST C "ffiarcd_read"; print ((rd (0), newline))

@@ -1,0 +1,7 @@
+COMMENT a library whose run path of its own holds its dependency in no -L directory: found there on every engine (the
+  engines' object does not name it) COMMENT
+PR link "pa68ffirpe" PR
+BEGIN
+  PROC INT val = NEST C "ffirpe_val";
+  print ((val, newline))
+END

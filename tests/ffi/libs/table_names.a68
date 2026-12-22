@@ -1,0 +1,7 @@
+COMMENT a library whose functions have the names the engines' object once had for its table, one of them called by the
+  library itself: every engine takes them for the library's (the third review, F6) COMMENT
+PR link "pa68ffion" PR
+BEGIN
+  PROC (INT) INT count = NEST C "pa68_holes_count", inner = NEST C "ffion_inner";
+  print ((count (0), inner (5), newline))
+END

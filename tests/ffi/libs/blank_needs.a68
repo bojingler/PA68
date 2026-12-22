@@ -1,0 +1,7 @@
+COMMENT a library in a -L directory whose path has a blank and a colon behind a word, which needs what no library of the
+  program has: the same line, path and all, on every engine (the first review's F5; the colon is what the linker's own
+  prefix is told apart from) COMMENT
+PR link "pa68ffiblank" PR
+BEGIN
+  print (("never", newline))
+END

@@ -13,7 +13,9 @@
    offered by the interpreter either.
 
    The libraries a program names in link pragmats are loaded here too (spec 7): a compiled program is linked with
-   them, the interpreter makes their symbols part of its process before the program runs.
+   them, the interpreter makes their symbols part of its process before the program runs, (X235) through a small
+   shared object that the system's linker makes with them (pa_x_ffi_link_run), so that the linker decides for it as
+   for a compiled program.
 
    No dependency on the runtime: the interpreter built by GNU Algol 68 links this object alone; from stage 1 on it is
    part of the runtime library, and the interpreter reaches it through NEST C holes of its own (src/sysio/foreigncalls.a68). */
@@ -173,12 +175,23 @@ int64_t pa_x_ffi_path(int64_t c) {
   return 0;
 }
 
-/* the address of the function of that name among the symbols of the process, 0 when there is none */
+/* the address of the function of that name: (X235) the one the program's objects hold (pa_x_ffi_link_run, below:
+   what the linker bound the name to, looked up in a linked program's order); a name the runtime exports only in the
+   engine's own executable (a library's definition of such a name is never taken: the second review's O2), 0 where
+   the engine has none; any other name among the symbols of the process (what a test of this file looks up); 0 when
+   there is none */
+static void *map_get(const char *name);
+static int runtime_name(const char *s);
+static int in_executable(const void *at);
 int64_t pa_x_ffi_lookup(int64_t unused) {
   (void)unused;
   if (call.too_much || call.name_chars == 0) return 0;
   call.name[call.name_chars] = 0;
-  return (int64_t)(intptr_t)dlsym(RTLD_DEFAULT, call.name);
+  void *at = map_get(call.name);
+  if (at) return (int64_t)(intptr_t)at;
+  at = dlsym(RTLD_DEFAULT, call.name);
+  if (at && runtime_name(call.name) && !in_executable(at)) at = NULL;
+  return (int64_t)(intptr_t)at;
 }
 
 static void stack_word(int64_t w) {
@@ -577,13 +590,424 @@ int64_t pa_x_ffi_drop(int64_t id) {
 }
 
 /* a library loaded into the process, its symbols for every later lookup: the name handed over by pa_x_ffi_name is the
-   path of its file, or a bare file name for the system's search. 1 when it is loaded */
+   path of its file, or a bare file name for the system's search. 1 when it is loaded; (X235) where it is not, the
+   system's text of why stays for pa_x_ffi_open_error until the next load is tried */
+static __thread char open_error[NAME_MAX_CHARS];
 int64_t pa_x_ffi_open(int64_t unused) {
+  (void)unused;
+  open_error[0] = 0;
+  if (call.too_much || call.name_chars == 0) return 0;
+  call.name[call.name_chars] = 0;
+  if (dlopen(call.name, RTLD_NOW | RTLD_GLOBAL) != NULL) return 1;
+  const char *e = dlerror();
+  size_t n = e ? strlen(e) : 0;
+  if (n >= sizeof open_error) n = sizeof open_error - 1;
+  memcpy(open_error, e ? e : "", n);
+  open_error[n] = 0;
+  return 0;
+}
+/* (X235) the byte k (from 0) of that text, -1 behind its end */
+int64_t pa_x_ffi_open_error(int64_t k) {
+  size_t n = strlen(open_error);
+  return k >= 0 && (uint64_t)k < n ? (int64_t)(unsigned char)open_error[k] : -1;
+}
+#include <errno.h>
+/* (X235) The libraries of a program's link pragmats and the C symbols of its holes, decided by the system's linker for the
+   reference interpreter and the interactive engine as for a compiled program (spec/foreign_interface.md 7 and 12).  The
+   caller hands over, a text at a time (pa_x_ffi_path, then pa_x_ffi_link_item with its kind): the helper that links
+   (tools/pa68link.in, beside the tool), the tool's name, the -L directories, the libraries in the order named, the
+   symbols.  A small shared object is made whose table names every symbol that is not the runtime's own (the names
+   pa68ffinames.h lists: the reference interpreter has no runtime, and the compiler's texts it runs name some) and that
+   no object made before has taken; the helper links it with the libraries as the wrappers link a program, no symbol
+   left undefined, its own definitions bound in it as an executable binds them (-Bsymbolic: a member of an archive
+   compiled as cc compiles by default), and tells what the linker refuses in the wrappers' words.  The object is then
+   loaded: its needed libraries come in the order named and are initialised as the system initialises a linked
+   program's.
+
+   Where a symbol lies: the loader binds the table's words in the process's scope, where the engine's executable comes
+   first, and an engine exports far more than a linked program (the second review's O1: a library's function named as
+   one of the stage-0 tools' was taken for the tool's, and the engine faulted).  So a symbol lies (1) where the loader's
+   word lies inside the object itself: its own definition, which -Bsymbolic bound in it as an executable binds its own
+   (a function of a member of an archive, a hidden one too, whatever another library exports under its name: the third
+   review's F1); else (2) in a preloaded object where the first definition past the engine's executable lies in one
+   (LD_PRELOAD and /etc/ld.so.preload: they come first for a linked program too, F2); else (3) at the first definition
+   in the object's own dependency order (dlsym on its handle: the object, the earlier objects, the libraries in the
+   order named, their dependencies), as a linked program's lookup goes after the program itself.  A datum of a library
+   that the engine's executable has a copy of (a copy relocation: environ, stdout, stderr) is the copy, which is the
+   one the library itself uses, under any of the library's names for it (an alias lies at the same address of the
+   library: _environ of __environ, F8).  A deep binding of the object (RTLD_DEFAULT's scope after the object's,
+   RTLD_DEEPBIND) was tried and is not used: a library loaded so reads environ as NULL in an engine that has a copy of
+   it, and every engine has one.  The object's own table has names no C library can define (pa68.holes.count: a dot,
+   F6), so no library's function is taken for it.
+
+   A later object of a session is linked with the objects made before it (through /proc/self/fd: the files are removed
+   once loaded, a descriptor of each is kept, closed in every other program the engine starts: F10; the loader takes
+   such a dependency for the object it has loaded already, by its file), so a member of an archive that an earlier
+   object linked is not linked again (its constructors run once: the second review's F5) and a later object finds the
+   earlier definitions.  The files are removed once the object is loaded.
+
+   pa_x_ffi_link_run yields 0 (done, or nothing to do), 1 the helper refused (it has said why), 2 the helper could not be
+   run, 3 the object was made and cannot be loaded (pa_x_ffi_open_error says why), 4 no directory for the object could
+   be made (pa_x_ffi_open_error says why) */
+#include <spawn.h>
+#include <signal.h>
+#include <fcntl.h>
+#include <link.h>
+#include <sys/resource.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
+#include <stdio.h>
+#include "pa68ffinames.h"
+extern void pa68_sys_flush_all(void) __attribute__((weak));   /* (the system layer of a PA/68-built tool: its held lines go first) */
+enum { LINK_HELPER = 1, LINK_TOOL = 2, LINK_DIR = 3, LINK_LIB = 4, LINK_HOLE = 5 };
+static struct link_item { int kind; char *text; } *link_items = NULL;
+static size_t link_n = 0, link_cap = 0;
+static char *link_last = NULL;   /* the directories and libraries of the last object loaded: an input that adds nothing makes none */
+int64_t pa_x_ffi_link_begin(int64_t unused) {
+  (void)unused;
+  for (size_t k = 0; k < link_n; k++) free(link_items[k].text);
+  link_n = 0;
+  return 0;
+}
+int64_t pa_x_ffi_link_item(int64_t kind) {
+  if (call.too_much) return -1;
+  call.name[call.name_chars] = 0;
+  if (link_n == link_cap) {
+    size_t cap = link_cap ? 2 * link_cap : 64;
+    struct link_item *more = realloc(link_items, cap * sizeof *more);
+    if (!more) return -1;
+    link_items = more; link_cap = cap;
+  }
+  char *t = strdup(call.name);
+  if (!t) return -1;
+  link_items[link_n].kind = (int)kind; link_items[link_n].text = t; link_n++;
+  return 0;
+}
+/* a name the runtime exports (pa68ffinames.h, sorted as strcmp sorts) */
+static int by_name(const void *a, const void *b) { return strcmp(*(const char *const *)a, *(const char *const *)b); }
+static int runtime_name(const char *s) {
+  return bsearch(&s, pa_ffi_runtime_names, sizeof pa_ffi_runtime_names / sizeof pa_ffi_runtime_names[0], sizeof pa_ffi_runtime_names[0], by_name) != NULL;
+}
+int64_t pa_x_ffi_runtime_name(int64_t unused) {
   (void)unused;
   if (call.too_much || call.name_chars == 0) return 0;
   call.name[call.name_chars] = 0;
-  return dlopen(call.name, RTLD_NOW | RTLD_GLOBAL) != NULL;
+  return runtime_name(call.name);
 }
+/* an address in the engine's executable (where this file lies in every engine) */
+static int in_executable(const void *at) {
+  static void *base = NULL;
+  Dl_info i;
+  if (!base && dladdr((void *)&in_executable, &i)) base = i.dli_fbase;
+  return base && dladdr(at, &i) && i.dli_fbase == base;
+}
+/* the addresses of the holes' symbols, by name: open addressing, grown at three quarters; written before a run, read
+   during it */
+static struct link_entry { char *name; void *at; } *link_map = NULL;
+static size_t link_map_cap = 0, link_map_n = 0;
+static uint64_t name_hash(const char *s) { uint64_t h = 1469598103934665603ull; while (*s) { h ^= (unsigned char)*s++; h *= 1099511628211ull; } return h; }
+static int map_put(const char *name, void *at) {
+  if (4 * (link_map_n + 1) > 3 * link_map_cap) {
+    size_t cap = link_map_cap ? 2 * link_map_cap : 1024;
+    struct link_entry *m = calloc(cap, sizeof *m);
+    if (!m) return -1;
+    for (size_t k = 0; k < link_map_cap; k++)
+      if (link_map[k].name) { size_t j = name_hash(link_map[k].name) & (cap - 1); while (m[j].name) j = (j + 1) & (cap - 1); m[j] = link_map[k]; }
+    free(link_map); link_map = m; link_map_cap = cap;
+  }
+  size_t j = name_hash(name) & (link_map_cap - 1);
+  while (link_map[j].name && strcmp(link_map[j].name, name) != 0) j = (j + 1) & (link_map_cap - 1);
+  if (!link_map[j].name) { char *t = strdup(name); if (!t) return -1; link_map[j].name = t; link_map_n++; }
+  link_map[j].at = at;
+  return 0;
+}
+static void *map_get(const char *name) {
+  if (link_map_cap == 0) return NULL;
+  size_t j = name_hash(name) & (link_map_cap - 1);
+  while (link_map[j].name) { if (strcmp(link_map[j].name, name) == 0) return link_map[j].at; j = (j + 1) & (link_map_cap - 1); }
+  return NULL;
+}
+/* (the second review's F4) the address of a hole's symbol as the table holds it, for the interactive engine's objects,
+   which call it through a stub of their own (rt/c/pa68jit.c): 0 where the table has none */
+void *pa_x_ffi_hole_at(const char *name) { return map_get(name); }
+size_t pa_x_ffi_hole_count(void) { return link_map_n; }
+/* the objects made: a descriptor of each (its file is gone) */
+static int *link_fds = NULL;
+static size_t link_objs = 0, link_objs_cap = 0;
+/* the objects of the process, read once (they do not change but for the objects loaded here): the spans of the engine's
+   executable (the first object dl_iterate_phdr names) and of the preloaded objects (those that stand between it and
+   the first of the executable's own dependencies in their order: the system's page of its own, linux-vdso.so.1, among
+   them, which defines no name a hole may have but its own), the copy
+   relocations of the executable: data of a library whose copy in the executable is the one the library uses, by the
+   address of the copy and by the address of the library's own (where an alias of the name copied lies too: the third
+   review's F8) */
+struct span { uintptr_t lo, hi; };
+static struct span exe_span = { 0, 0 }, *pre_spans = NULL;
+static size_t pre_n = 0;
+static struct copy_pair { uintptr_t copy, own; const char *name; } *exe_copies = NULL;
+static size_t exe_copies_n = 0;
+static int process_read = 0;
+static const char **exe_needed = NULL;
+static size_t exe_needed_n = 0, exe_needed_next = 0;
+static int ended_preloads = 0;
+/* (a dynamic section's addresses: the loader has made them addresses where an object has a load bias; one at its own
+   address has them so already) */
+static uintptr_t dyn_address(const struct dl_phdr_info *info, ElfW(Addr) a) { return a && a < info->dlpi_addr ? a + info->dlpi_addr : a; }
+static const ElfW(Dyn) *dynamic_of(const struct dl_phdr_info *info) {
+  for (int k = 0; k < info->dlpi_phnum; k++) if (info->dlpi_phdr[k].p_type == PT_DYNAMIC) return (const ElfW(Dyn) *)(info->dlpi_addr + info->dlpi_phdr[k].p_vaddr);
+  return NULL;
+}
+static void span_of(const struct dl_phdr_info *info, struct span *s) {
+  s->lo = UINTPTR_MAX; s->hi = 0;
+  for (int k = 0; k < info->dlpi_phnum; k++)
+    if (info->dlpi_phdr[k].p_type == PT_LOAD) {
+      uintptr_t lo = info->dlpi_addr + info->dlpi_phdr[k].p_vaddr, hi = lo + info->dlpi_phdr[k].p_memsz;
+      if (lo < s->lo) s->lo = lo;
+      if (hi > s->hi) s->hi = hi;
+    }
+}
+static const char *soname_of(const struct dl_phdr_info *info) {
+  const ElfW(Dyn) *dyn = dynamic_of(info);
+  ElfW(Addr) str = 0; size_t so = (size_t)-1;
+  for (; dyn && dyn->d_tag != DT_NULL; dyn++) {
+    if (dyn->d_tag == DT_STRTAB) str = dyn->d_un.d_ptr;
+    else if (dyn->d_tag == DT_SONAME) so = dyn->d_un.d_val;
+  }
+  if (str && so != (size_t)-1) return (const char *)dyn_address(info, str) + so;
+  const char *n = info->dlpi_name, *b = n ? strrchr(n, '/') : NULL;
+  return b ? b + 1 : n;
+}
+static int read_process(struct dl_phdr_info *info, size_t size, void *data) {
+  (void)size;
+  int *index = data;
+  if ((*index)++ == 0) {   /* the executable: its span, its dependencies, its copies */
+    span_of(info, &exe_span);
+    const ElfW(Dyn) *dyn = dynamic_of(info);
+    ElfW(Addr) rela = 0, sym = 0, str = 0; size_t relasz = 0, n = 0;
+    for (const ElfW(Dyn) *d = dyn; d && d->d_tag != DT_NULL; d++) {
+      if (d->d_tag == DT_RELA) rela = d->d_un.d_ptr;
+      else if (d->d_tag == DT_RELASZ) relasz = d->d_un.d_val;
+      else if (d->d_tag == DT_SYMTAB) sym = d->d_un.d_ptr;
+      else if (d->d_tag == DT_STRTAB) str = d->d_un.d_ptr;
+      else if (d->d_tag == DT_NEEDED) n++;
+    }
+    rela = dyn_address(info, rela); sym = dyn_address(info, sym); str = dyn_address(info, str);
+    exe_needed = calloc(n + 1, sizeof *exe_needed);
+    for (const ElfW(Dyn) *d = dyn; exe_needed && str && d && d->d_tag != DT_NULL; d++)
+      if (d->d_tag == DT_NEEDED) exe_needed[exe_needed_n++] = (const char *)str + d->d_un.d_val;
+    const ElfW(Rela) *r = (const ElfW(Rela) *)rela;
+    for (size_t k = 0; r && sym && str && k < relasz / sizeof *r; k++)
+      if (ELF64_R_TYPE(r[k].r_info) == R_X86_64_COPY) {
+        const ElfW(Sym) *s = (const ElfW(Sym) *)sym + ELF64_R_SYM(r[k].r_info);
+        struct copy_pair *more = realloc(exe_copies, (exe_copies_n + 1) * sizeof *more);
+        if (!more) break;
+        exe_copies = more;
+        exe_copies[exe_copies_n].copy = info->dlpi_addr + r[k].r_offset; exe_copies[exe_copies_n].own = 0;
+        exe_copies[exe_copies_n].name = (const char *)str + s->st_name;
+        exe_copies_n++;
+      }
+    return 0;
+  }
+  if (ended_preloads) return 1;
+  const char *so = soname_of(info);
+  /* the first dependency of the executable that is not loaded yet begins the executable's own (a preload that is that
+     very dependency is taken for it); a preload that is a later one is no longer looked for */
+  while (exe_needed_next < exe_needed_n && exe_needed[exe_needed_next] == NULL) exe_needed_next++;
+  if (exe_needed_next < exe_needed_n && so && strcmp(so, exe_needed[exe_needed_next]) == 0) { ended_preloads = 1; return 1; }
+  for (size_t k = 0; k < exe_needed_n; k++) if (exe_needed[k] && so && strcmp(exe_needed[k], so) == 0) exe_needed[k] = NULL;
+  struct span *more = realloc(pre_spans, (pre_n + 1) * sizeof *more);
+  if (!more) return 1;
+  pre_spans = more; span_of(info, &pre_spans[pre_n++]);
+  return 0;
+}
+static void process_once(void) {
+  if (process_read) return;
+  process_read = 1;
+  int index = 0;
+  dl_iterate_phdr(read_process, &index);
+  free(exe_needed); exe_needed = NULL;
+  /* the library's own datum of each copy: the definition past the executable (asked here, not while the loader's list
+     is being walked) */
+  for (size_t k = 0; k < exe_copies_n; k++) exe_copies[k].own = (uintptr_t)dlsym(RTLD_NEXT, exe_copies[k].name);
+}
+static int in_exe_span(const void *at) { return (uintptr_t)at >= exe_span.lo && (uintptr_t)at < exe_span.hi; }
+static int preloaded(const void *at) {
+  for (size_t k = 0; k < pre_n; k++) if ((uintptr_t)at >= pre_spans[k].lo && (uintptr_t)at < pre_spans[k].hi) return 1;
+  return 0;
+}
+static void *copy_of(void *at) {
+  for (size_t k = 0; k < exe_copies_n; k++) if (exe_copies[k].copy == (uintptr_t)at || (exe_copies[k].own && exe_copies[k].own == (uintptr_t)at)) return (void *)exe_copies[k].copy;
+  return NULL;
+}
+/* the span of the loaded object that holds an address */
+struct span_query { uintptr_t at; struct span s; int found; };
+static int span_holding(struct dl_phdr_info *info, size_t size, void *data) {
+  (void)size;
+  struct span_query *q = data;
+  for (int k = 0; k < info->dlpi_phnum; k++)
+    if (info->dlpi_phdr[k].p_type == PT_LOAD) {
+      uintptr_t lo = info->dlpi_addr + info->dlpi_phdr[k].p_vaddr;
+      if (q->at >= lo && q->at < lo + info->dlpi_phdr[k].p_memsz) { span_of(info, &q->s); q->found = 1; return 1; }
+    }
+  return 0;
+}
+static void link_clean(const char *dir) {
+  char p[4400];
+  snprintf(p, sizeof p, "%s/holes.s", dir); unlink(p);
+  snprintf(p, sizeof p, "%s/holes.so", dir); unlink(p);
+  rmdir(dir);
+}
+/* (the third review's F6) the names of the object's own table have a dot, which no C identifier has: no library's
+   function is taken for them, and none of them for a library's */
+#define TABLE_COUNT "pa68.holes.count"
+#define TABLE_NAMES "pa68.holes.names"
+#define TABLE_AT "pa68.holes.at"
+/* a text that grows by doubling: the signature of an object (linear in its length: the second review's F9) */
+struct link_text { char *s; size_t n, cap; };
+static int text_add(struct link_text *t, int kind, const char *s) {
+  size_t m = strlen(s);
+  if (t->n + m + 4 > t->cap) {
+    size_t cap = t->cap ? t->cap : 256;
+    while (t->n + m + 4 > cap) cap *= 2;
+    char *more = realloc(t->s, cap);
+    if (!more) return -1;
+    t->s = more; t->cap = cap;
+  }
+  t->s[t->n++] = (char)('0' + kind); t->s[t->n++] = ' ';
+  memcpy(t->s + t->n, s, m); t->n += m; t->s[t->n++] = '\n'; t->s[t->n] = 0;
+  return 0;
+}
+/* the helper, run and waited for: its status, -1 where it could not be run.  SIGCHLD is the default meanwhile (a
+   program may have set it to be ignored, and then no child can be waited for: the second review's F10) */
+static int run_helper(const char *helper, char **argv) {
+  struct sigaction dfl, old;
+  memset(&dfl, 0, sizeof dfl); dfl.sa_handler = SIG_DFL; sigemptyset(&dfl.sa_mask);
+  /* (the third review's F10) the descriptors of the objects made before are closed in every program the engine starts
+     but this helper, which hands them to the linker (a descriptor put onto itself loses its close-on-exec) */
+  posix_spawn_file_actions_t fa;
+  if (posix_spawn_file_actions_init(&fa) != 0) return -1;
+  for (size_t k = 0; k < link_objs; k++) if (posix_spawn_file_actions_adddup2(&fa, link_fds[k], link_fds[k]) != 0) { posix_spawn_file_actions_destroy(&fa); return -1; }
+  sigaction(SIGCHLD, &dfl, &old);
+  pid_t pid;
+  int st = 0, r = -1;
+  /* (the environment through the loader: a reference to environ in this file would give every engine a copy of it, and
+     the C library's other names for it would read storage no one writes: the third review's F8) */
+  char ***env = dlsym(RTLD_DEFAULT, "environ");
+  if (posix_spawn(&pid, helper, &fa, NULL, argv, env ? *env : NULL) == 0) {
+    while (waitpid(pid, &st, 0) < 0 && errno == EINTR) {}
+    if (WIFEXITED(st)) r = WEXITSTATUS(st);
+  }
+  sigaction(SIGCHLD, &old, NULL);
+  posix_spawn_file_actions_destroy(&fa);
+  return r;
+}
+int64_t pa_x_ffi_link_run(int64_t unused) {
+  (void)unused;
+  const char *helper = NULL, *tool = "pa68";
+  size_t holes = 0, libs = 0;
+  struct link_text sig = { NULL, 0, 0 };
+  /* the holes no object has taken, each once (a name the map has is decided), and the signature of what is linked */
+  char **fresh = calloc(link_n + 1, sizeof *fresh);
+  size_t scap = 16; while (scap < 2 * link_n + 2) scap *= 2;
+  char **seen = calloc(scap, sizeof *seen);   /* (the names taken, by their hash: each once, in linear time) */
+  if (!fresh || !seen) { free(fresh); free(seen); return 2; }
+  for (size_t k = 0; k < link_n; k++) {
+    struct link_item *it = &link_items[k];
+    if (it->kind == LINK_HELPER) helper = it->text;
+    else if (it->kind == LINK_TOOL) tool = it->text;
+    else if (it->kind == LINK_DIR || it->kind == LINK_LIB) { if (it->kind == LINK_LIB) libs++; if (text_add(&sig, it->kind, it->text) != 0) { free(fresh); free(seen); free(sig.s); return 2; } }
+    else if (it->kind == LINK_HOLE && !runtime_name(it->text) && !map_get(it->text)) {
+      size_t j = name_hash(it->text) & (scap - 1);
+      while (seen[j] && strcmp(seen[j], it->text) != 0) j = (j + 1) & (scap - 1);
+      if (!seen[j]) { seen[j] = it->text; fresh[holes++] = it->text; }
+    }
+  }
+  free(seen);
+  /* nothing to decide: no library and no hole, or the libraries of the last object and no hole it has not taken */
+  if ((holes == 0 && libs == 0) || (holes == 0 && link_last && sig.s && strcmp(link_last, sig.s) == 0)) { free(fresh); free(sig.s); return 0; }
+  if (!helper) { free(fresh); free(sig.s); return 2; }
+  char dir[4200];
+  const char *tmp = getenv("TMPDIR");
+  snprintf(dir, sizeof dir, "%s/pa68holes.XXXXXX", tmp && *tmp ? tmp : "/tmp");
+  char template[4200]; memcpy(template, dir, sizeof template);   /* (mkdtemp may leave letters of its own in dir) */
+  if (!mkdtemp(dir)) {
+    snprintf(open_error, sizeof open_error, "%s: %s", template, strerror(errno));
+    free(fresh); free(sig.s); return 4;
+  }
+  char src[4400], obj[4400];
+  snprintf(src, sizeof src, "%s/holes.s", dir); snprintf(obj, sizeof obj, "%s/holes.so", dir);
+  FILE *f = fopen(src, "w");
+  if (!f) { link_clean(dir); free(fresh); free(sig.s); return 2; }
+  fprintf(f, "        .section .note.GNU-stack,\"\",@progbits\n        .section .rodata\n");
+  for (size_t k = 0; k < holes; k++) fprintf(f, ".Lpa68_name%zu:\n        .asciz \"%s\"\n", k, fresh[k]);
+  fprintf(f, "        .section .data.rel.ro,\"aw\",@progbits\n        .p2align 3\n        .globl %s\n%s:\n        .quad %zu\n"
+             "        .globl %s\n%s:\n", TABLE_COUNT, TABLE_COUNT, holes, TABLE_NAMES, TABLE_NAMES);
+  for (size_t k = 0; k < holes; k++) fprintf(f, "        .quad .Lpa68_name%zu\n", k);
+  fprintf(f, "        .globl %s\n%s:\n", TABLE_AT, TABLE_AT);
+  for (size_t k = 0; k < holes; k++) fprintf(f, "        .quad %s\n", fresh[k]);
+  if (fclose(f) != 0) { link_clean(dir); free(fresh); free(sig.s); return 2; }
+  /* the helper: helper --tool T --shared -o OBJ -L D... -l L... -- SRC EARLIER-OBJECT... */
+  size_t na = 0, cap = 12 + 2 * link_n + link_objs;
+  char **argv = calloc(cap, sizeof *argv);
+  char (*fdpath)[40] = calloc(link_objs + 1, sizeof *fdpath);
+  if (!argv || !fdpath) { free(argv); free(fdpath); link_clean(dir); free(fresh); free(sig.s); return 2; }
+  argv[na++] = (char *)helper; argv[na++] = "--tool"; argv[na++] = (char *)tool; argv[na++] = "--shared"; argv[na++] = "-o"; argv[na++] = obj;
+  for (size_t k = 0; k < link_n; k++) {
+    if (link_items[k].kind == LINK_DIR) { argv[na++] = "-L"; argv[na++] = link_items[k].text; }
+    else if (link_items[k].kind == LINK_LIB) { argv[na++] = "-l"; argv[na++] = link_items[k].text; }
+  }
+  argv[na++] = "--"; argv[na++] = src;
+  for (size_t k = 0; k < link_objs; k++) { snprintf(fdpath[k], sizeof fdpath[k], "/proc/self/fd/%d", link_fds[k]); argv[na++] = fdpath[k]; }
+  argv[na] = NULL;
+  if (pa68_sys_flush_all) pa68_sys_flush_all();
+  int st = run_helper(helper, argv);
+  free(argv); free(fdpath);
+  if (st != 0 && st != 1) { link_clean(dir); free(fresh); free(sig.s); return 2; }
+  if (st == 1) { link_clean(dir); free(fresh); free(sig.s); return 1; }
+  open_error[0] = 0;
+  void *h = dlopen(obj, RTLD_NOW | RTLD_GLOBAL);
+  if (!h) {
+    const char *e = dlerror(); size_t n = e ? strlen(e) : 0;
+    if (n >= sizeof open_error) n = sizeof open_error - 1;
+    memcpy(open_error, e ? e : "", n); open_error[n] = 0;
+    link_clean(dir); free(fresh); free(sig.s); return 3;
+  }
+  /* the object is kept by a descriptor for the later objects (the limit of descriptors raised once to the hard one) */
+  if (link_objs == 0) { struct rlimit rl; if (getrlimit(RLIMIT_NOFILE, &rl) == 0 && rl.rlim_cur < rl.rlim_max) { rl.rlim_cur = rl.rlim_max; setrlimit(RLIMIT_NOFILE, &rl); } }
+  int fd = open(obj, O_RDONLY | O_CLOEXEC);
+  const uint64_t *count = dlsym(h, TABLE_COUNT);
+  const char *const *names = dlsym(h, TABLE_NAMES);
+  void *const *at = dlsym(h, TABLE_AT);
+  if (fd >= 0) {
+    if (link_objs == link_objs_cap) {
+      size_t c = link_objs_cap ? 2 * link_objs_cap : 16;
+      int *fds = realloc(link_fds, c * sizeof *fds);
+      if (fds) { link_fds = fds; link_objs_cap = c; }
+    }
+    if (link_objs < link_objs_cap) link_fds[link_objs++] = fd; else close(fd);
+  }
+  /* where each symbol lies (above): the object's own definition, a preloaded object's, the first in the object's
+     dependency order; a datum the executable has a copy of is the copy */
+  process_once();
+  struct span_query self = { (uintptr_t)count, { 0, 0 }, 0 };
+  if (count) dl_iterate_phdr(span_holding, &self);
+  if (count && names && at)
+    for (uint64_t k = 0; k < *count; k++) {
+      void *a = at[k];
+      if (!(self.found && (uintptr_t)a >= self.s.lo && (uintptr_t)a < self.s.hi)) {
+        void *p = in_exe_span(a) ? dlsym(RTLD_NEXT, names[k]) : a;
+        if (p && pre_n > 0 && preloaded(p)) a = p;
+        else { void *d = dlsym(h, names[k]); if (d) a = d; }
+      }
+      void *c = copy_of(a);
+      map_put(names[k], c ? c : a);
+    }
+  link_clean(dir);
+  free(fresh);
+  free(link_last); link_last = sig.s;
+  return 0;
+}
+
 
 /* 1 when a library of the name handed over (the name of a link pragmat, as for -l) is part of the process already: the
    C library and its companions are, and the file libNAME.so of such a library may be a script for the linker, which

@@ -1,0 +1,4 @@
+INT k = 20 + 1
+PROC INT c = NEST C "pa68_no_such_function"; print ((c, newline))
+PROC never = INT: BEGIN PROC INT z = NEST C "pa68_zz_nosuch"; z END; print (("ran", newline))
+k + 1

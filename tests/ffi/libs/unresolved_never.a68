@@ -1,0 +1,9 @@
+COMMENT C symbols of holes that no library has, in a routine that nothing calls: a link error on every engine, each
+  symbol told once (one of them is two holes), in the order of their names COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  PROC never = INT: BEGIN PROC INT zz = NEST C "pa68_zz_nosuch", aa = NEST C "pa68_aa_nosuch"; zz + aa + zz END;
+  PROC again = INT: BEGIN PROC INT z2 = NEST C "pa68_zz_nosuch"; z2 END;
+  PROC INT counted = NEST C "ffitest_counted";
+  print ((counted, newline))
+END

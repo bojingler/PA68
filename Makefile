@@ -221,7 +221,7 @@ $(RT)/flags: FORCE | $(RT)
 > @echo '$(CC) $(PA68_RT_CFLAGS)' | cmp -s - $@ || echo '$(CC) $(PA68_RT_CFLAGS)' > $@
 FORCE:
 RT_PRELUDES := --standard rt/prelude/standard.a68 --standard rt/prelude/ga68compat.a68 --prelude src/sysio/platform_pa68.a68 --prelude rt/core/bignum.a68 --prelude rt/core/realmath.a68 --prelude rt/core/realmathl.a68 --prelude rt/core/numtext.a68
-runtime: $(RT)/libpa68sys.a $(RT)/libpa68rt.a $(RT)/pa68main.o $(RT)/pa68start.o $(O)/share/pa68/level $(RT)/pa68host.o $(S0)/pa68cc $(S0)/pa68crun $(S0)/pa68nc $(S0)/pa68nrun $(S0)/pa68jrun $(S0)/pa68tune $(S0)/pa68devices
+runtime: $(RT)/libpa68sys.a $(RT)/libpa68rt.a $(RT)/pa68main.o $(RT)/pa68start.o $(O)/share/pa68/level $(RT)/pa68host.o $(S0)/pa68cc $(S0)/pa68crun $(S0)/pa68nc $(S0)/pa68nrun $(S0)/pa68jrun $(S0)/pa68tune $(S0)/pa68devices $(S0)/pa68link $(RT)/pa68ffinames.txt
 $(RT):
 > mkdir -p $@
 # (X170b) for the build's level: Rust's standard library stays as it is shipped, for the baseline (what it takes beyond
@@ -257,7 +257,7 @@ $(RT)/pa68start.o: rt/c/pa68start.c rt/c/pa68isa.h $(RT)/flags | $(RT)
 > $(CC) $(PA68_RT_CFLAGS) -march=x86-64 -mtune=generic -DPA68_FLOOR=$(PA68_FLOOR) -DPA68_MARCH_NAME='"$(PA68_MARCH)"' -c $< -o $@
 # the generic caller of C functions for the reference interpreter (WP F): no dependency on the runtime, so the stage-0
 # interpreter links the object alone
-$(RT)/pa68ffi.o: rt/c/pa68ffi.c $(RT)/flags | $(RT)
+$(RT)/pa68ffi.o: rt/c/pa68ffi.c rt/c/pa68ffinames.h $(RT)/flags | $(RT)
 > $(CC) $(PA68_RT_CFLAGS) -c $< -o $@
 # (X170c) the runtime's vector kernels: compiled at -O2 (their loops are the C compiler's to unroll; no flag changes a
 # value: no fused multiply-add, no reassociation without -ffast-math, which PA/68 never gives) and for the baseline in
@@ -341,6 +341,135 @@ check-native: $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68main.o $(RT)/pa68ho
 # values beyond binary64 on the engines that have the format (the reference engine from stage 1 on: check-fp-stage1)
 $(RT)/libpa68ffitest.so: tests/ffi/ffitest.c $(RT)/flags | $(RT)
 > $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -shared -fPIC $< -o $@
+# (X235) its companions for tests/ffi/libs: a library that needs a function of the test library and is not linked with it,
+# and a library whose constructor writes a line
+$(RT)/libpa68ffineeds.so: tests/ffi/libs/needs.c $(RT)/flags | $(RT)
+> $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -shared -fPIC $< -o $@
+$(RT)/libpa68ffictor.so: tests/ffi/libs/ctor.c $(RT)/flags | $(RT)
+> $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -shared -fPIC $< -o $@
+# and a library linked with the test library, which it finds beside itself when it is loaded
+$(RT)/libpa68ffiwrap.so: tests/ffi/libs/wrap.c $(RT)/libpa68ffitest.so $(RT)/flags | $(RT)
+> $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -shared -fPIC $< -L$(RT) -lpa68ffitest -Wl,-rpath,'$$ORIGIN' -o $@
+# two libraries that define one function, one whose functions begin as the runtime's names do, a script for the linker
+# that names the test library, an archive (the linker's reading of a library's name on every engine; the archive's object
+# in a directory of its own: check-level's floor takes every object of $(RT) for one that `make all` makes)
+$(RT)/libpa68ffidup1.so: tests/ffi/libs/dup1.c $(RT)/flags | $(RT)
+> $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -shared -fPIC $< -o $@
+$(RT)/libpa68ffidup2.so: tests/ffi/libs/dup2.c $(RT)/flags | $(RT)
+> $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -shared -fPIC $< -o $@
+$(RT)/libpa68ffiprefixed.so: tests/ffi/libs/prefixed.c $(RT)/flags | $(RT)
+> $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -shared -fPIC $< -o $@
+$(RT)/libpa68ffiscript.so: Makefile | $(RT)
+> printf 'INPUT ( libpa68ffitest.so )\n' > $@
+$(RT)/libpa68ffiarch.a: tests/ffi/libs/arch.c $(RT)/flags | $(RT)
+> mkdir -p $(RT)/ffiarch && $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -fPIC -c $< -o $(RT)/ffiarch/arch.o && rm -f $@ && ar rcs $@ $(RT)/ffiarch/arch.o
+# a library whose function has a version and one linked with it; one in a directory whose path has a blank and a colon; one in a
+# directory that tests/ffi/libs/idir.a68 gives with -I alone
+$(RT)/libpa68ffiver.so: tests/ffi/libs/ver.c tests/ffi/libs/ver.map $(RT)/flags | $(RT)
+> $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -shared -fPIC $< -Wl,--version-script=tests/ffi/libs/ver.map -o $@
+$(RT)/libpa68ffiverwrap.so: tests/ffi/libs/verwrap.c $(RT)/libpa68ffiver.so $(RT)/flags | $(RT)
+> $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -shared -fPIC $< -L$(RT) -lpa68ffiver -Wl,-rpath,'$$ORIGIN' -o $@
+$(RT)/ffiblank.made: tests/ffi/libs/needs.c $(RT)/flags | $(RT)
+> mkdir -p "$(RT)/ffi: blank" && $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -shared -fPIC $< -o "$(RT)/ffi: blank/libpa68ffiblank.so" && touch $@
+$(RT)/ffiidir.made: tests/ffi/libs/ctor.c $(RT)/flags | $(RT)
+> mkdir -p $(RT)/ffiidir && $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -shared -fPIC $< -o $(RT)/ffiidir/libpa68ffiidir.so && touch $@
+# (X235, round three) a member compiled -fPIE with a variable of its own (F1); a library whose dependency lies beside it
+# with no run path, and another that defines what that dependency defines (F2, O3); a hidden member's function and a
+# function in two versions (F4); a member with a constructor and a count (F5); a member that needs what no library has,
+# and a shared object without .so that a script names (F6); a library's function named as one the stage-0 tools export
+# (O1), one named as the runtime's (O2: the C unit test); data a library shares through the engine's copy of it.  The
+# archives' objects lie in $(RT)/ffiarch (check-level's floor takes every object of $(RT) for one of `make all`)
+$(RT)/libpa68ffipie.a: tests/ffi/libs/pie.c $(RT)/flags | $(RT)
+> mkdir -p $(RT)/ffiarch && $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -fPIE -c $< -o $(RT)/ffiarch/pie.o && rm -f $@ && ar rcs $@ $(RT)/ffiarch/pie.o
+$(RT)/libpa68ffidepa.so: tests/ffi/libs/depa.c $(RT)/flags | $(RT)
+> $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -shared -fPIC $< -o $@
+$(RT)/libpa68ffidepb.so: tests/ffi/libs/depb.c $(RT)/libpa68ffidepa.so $(RT)/flags | $(RT)
+> $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -shared -fPIC $< -L$(RT) -lpa68ffidepa -o $@
+$(RT)/libpa68ffidepc.so: tests/ffi/libs/depc.c $(RT)/flags | $(RT)
+> $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -shared -fPIC $< -o $@
+$(RT)/libpa68ffihid.a: tests/ffi/libs/hid.c $(RT)/flags | $(RT)
+> mkdir -p $(RT)/ffiarch && $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -fPIC -c $< -o $(RT)/ffiarch/hid.o && rm -f $@ && ar rcs $@ $(RT)/ffiarch/hid.o
+$(RT)/libpa68ffiver2.so: tests/ffi/libs/ver2.c tests/ffi/libs/ver2.map $(RT)/flags | $(RT)
+> $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -shared -fPIC $< -Wl,--version-script=tests/ffi/libs/ver2.map -o $@
+$(RT)/libpa68ffiarcd.a: tests/ffi/libs/arcd.c $(RT)/flags | $(RT)
+> mkdir -p $(RT)/ffiarch && $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -fPIC -c $< -o $(RT)/ffiarch/arcd.o && rm -f $@ && ar rcs $@ $(RT)/ffiarch/arcd.o
+$(RT)/libpa68ffineedarc.a: tests/ffi/libs/needarc.c $(RT)/flags | $(RT)
+> mkdir -p $(RT)/ffiarch && $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -fPIC -c $< -o $(RT)/ffiarch/needarc.o && rm -f $@ && ar rcs $@ $(RT)/ffiarch/needarc.o
+$(RT)/libpa68ffiscr2impl.bin: tests/ffi/libs/scrimpl.c $(RT)/flags | $(RT)
+> $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -shared -fPIC $< -o $@
+$(RT)/libpa68ffiscr2.so: $(RT)/libpa68ffiscr2impl.bin Makefile | $(RT)
+> printf 'INPUT ( %s )\n' $(RT)/libpa68ffiscr2impl.bin > $@
+$(RT)/libpa68ffiexport.so: tests/ffi/libs/export.c $(RT)/flags | $(RT)
+> $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -shared -fPIC $< -o $@
+$(RT)/libpa68ffireserved.so: tests/ffi/libs/reserved.c $(RT)/flags | $(RT)
+> $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -shared -fPIC $< -o $@
+$(RT)/libpa68fficopy.so: tests/ffi/libs/copy.c $(RT)/flags | $(RT)
+> $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -shared -fPIC $< -o $@
+# (X235, round four) a library that exports the name of a member's hidden function (F1); one the environment preloads and
+# one a pragmat names, both defining one function (F2); one with the names of the engines' old table (F6); one that calls
+# the runtime (F3); members compiled -fPIE that read the C library's data or have a thread-local variable (F5); a member
+# whose call only a dependency of a named library meets, under a version; a C object of a library and the descriptors of
+# a child (F10)
+$(RT)/libpa68ffihidsh.so: tests/ffi/libs/hidsh.c $(RT)/flags | $(RT)
+> $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -shared -fPIC $< -o $@
+$(RT)/libpa68ffipre.so: tests/ffi/libs/pre.c $(RT)/flags | $(RT)
+> $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -shared -fPIC $< -o $@
+$(RT)/libpa68ffipreb.so: tests/ffi/libs/preb.c $(RT)/flags | $(RT)
+> $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -shared -fPIC $< -o $@
+$(RT)/libpa68ffion.so: tests/ffi/libs/on.c $(RT)/flags | $(RT)
+> $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -shared -fPIC $< -o $@
+$(RT)/libpa68ffiplug.so: tests/ffi/libs/plug.c $(RT)/flags | $(RT)
+> $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -shared -fPIC $< -o $@
+$(RT)/libpa68ffipied.a: tests/ffi/libs/piedata.c $(RT)/flags | $(RT)
+> mkdir -p $(RT)/ffiarch && $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -fPIE -c $< -o $(RT)/ffiarch/piedata.o && rm -f $@ && ar rcs $@ $(RT)/ffiarch/piedata.o
+$(RT)/libpa68ffipiet.a: tests/ffi/libs/pietls.c $(RT)/flags | $(RT)
+> mkdir -p $(RT)/ffiarch && $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -fPIE -c $< -o $(RT)/ffiarch/pietls.o && rm -f $@ && ar rcs $@ $(RT)/ffiarch/pietls.o
+$(RT)/libpa68ffidsob.so: tests/ffi/libs/dsob.c tests/ffi/libs/dsob.map $(RT)/flags | $(RT)
+> $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -shared -fPIC $< -Wl,--version-script=tests/ffi/libs/dsob.map -o $@
+$(RT)/libpa68ffidsoa.so: tests/ffi/libs/dsoa.c $(RT)/libpa68ffidsob.so $(RT)/flags | $(RT)
+> $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -shared -fPIC $< -L$(RT) -lpa68ffidsob -o $@
+$(RT)/libpa68ffidsom.a: tests/ffi/libs/dsom.c $(RT)/flags | $(RT)
+> mkdir -p $(RT)/ffiarch && $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -fPIC -c $< -o $(RT)/ffiarch/dsom.o && rm -f $@ && ar rcs $@ $(RT)/ffiarch/dsom.o
+$(RT)/libpa68ffiobj.so: tests/ffi/libs/obj.c $(RT)/flags | $(RT)
+> $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -shared -fPIC $< -o $@
+$(RT)/libpa68ffipreexp.so: tests/ffi/libs/preexp.c $(RT)/flags | $(RT)
+> $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -shared -fPIC $< -o $@
+$(RT)/libpa68ffilabs.so: tests/ffi/libs/labs.c $(RT)/flags | $(RT)
+> $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -shared -fPIC $< -o $@
+$(RT)/libpa68ffihidd.a: tests/ffi/libs/hidd.c $(RT)/flags | $(RT)
+> mkdir -p $(RT)/ffiarch && $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -fPIC -c $< -o $(RT)/ffiarch/hidd.o && rm -f $@ && ar rcs $@ $(RT)/ffiarch/hidd.o
+$(RT)/libpa68ffihiddsh.so: tests/ffi/libs/hiddsh.c $(RT)/flags | $(RT)
+> $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -shared -fPIC $< -o $@
+$(RT)/libpa68ffiglobal.so: tests/ffi/libs/global.c $(RT)/libpa68ffiglobplug.so $(RT)/flags | $(RT)
+> $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -shared -fPIC $< -o $@
+$(RT)/libpa68ffiglobplug.so: tests/ffi/libs/globplug.c $(RT)/flags | $(RT)
+> $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -shared -fPIC $< -o $@
+# (round four, the third review's F7) libraries with a run path of their own and their dependencies, each set in
+# directories of its own below $(RT): beside it (a), in a second -L directory ($$ORIGIN, b), another copy in the run path
+# (c), an old run path to the second of two -L directories that hold it (d), outside every -L directory (e), nowhere a
+# loader or the linker looks (f), two dependencies that define one function (g)
+$(RT)/ffirp.made: tests/ffi/libs/rpdep.c tests/ffi/libs/rplib.c $(RT)/flags | $(RT)
+> mkdir -p $(RT)/ffirpa $(RT)/ffirpb $(RT)/ffirpb2 $(RT)/ffirpc/other $(RT)/ffirpd $(RT)/ffirpd1 $(RT)/ffirpd2 $(RT)/ffirpe/sub $(RT)/ffirpf/hidden $(RT)/ffirpg
+> $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -shared -fPIC -DFN=ffirpad_val -DVAL=301 -DLABS tests/ffi/libs/rpdep.c -o $(RT)/ffirpa/libpa68ffirpad.so
+> $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -shared -fPIC -DFN=ffirpa_val -DDEP=ffirpad_val tests/ffi/libs/rplib.c -L$(RT)/ffirpa -lpa68ffirpad -Wl,--enable-new-dtags -Wl,-rpath,/nonexistent-pa68 -o $(RT)/ffirpa/libpa68ffirpa.so
+> $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -shared -fPIC -DFN=ffirpbd_val -DVAL=502 tests/ffi/libs/rpdep.c -o $(RT)/ffirpb2/libpa68ffirpbd.so
+> $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -shared -fPIC -DFN=ffirpb_val -DDEP=ffirpbd_val tests/ffi/libs/rplib.c -L$(RT)/ffirpb2 -lpa68ffirpbd -Wl,--enable-new-dtags -Wl,-rpath,'$$ORIGIN' -o $(RT)/ffirpb/libpa68ffirpb.so
+> $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -shared -fPIC -DFN=ffirpcd_val -DVAL=401 tests/ffi/libs/rpdep.c -o $(RT)/ffirpc/libpa68ffirpcd.so
+> $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -shared -fPIC -DFN=ffirpcd_val -DVAL=402 tests/ffi/libs/rpdep.c -o $(RT)/ffirpc/other/libpa68ffirpcd.so
+> $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -shared -fPIC -DFN=ffirpc_val -DDEP=ffirpcd_val tests/ffi/libs/rplib.c -L$(RT)/ffirpc -lpa68ffirpcd -Wl,--enable-new-dtags -Wl,-rpath,'$$ORIGIN/other' -o $(RT)/ffirpc/libpa68ffirpc.so
+> $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -shared -fPIC -DFN=ffirpdd_val -DVAL=601 tests/ffi/libs/rpdep.c -o $(RT)/ffirpd1/libpa68ffirpdd.so
+> $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -shared -fPIC -DFN=ffirpdd_val -DVAL=602 tests/ffi/libs/rpdep.c -o $(RT)/ffirpd2/libpa68ffirpdd.so
+> $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -shared -fPIC -DFN=ffirpd_val -DDEP=ffirpdd_val tests/ffi/libs/rplib.c -L$(RT)/ffirpd1 -lpa68ffirpdd -Wl,--disable-new-dtags -Wl,-rpath,'$$ORIGIN/../ffirpd2' -o $(RT)/ffirpd/libpa68ffirpd.so
+> $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -shared -fPIC -DFN=ffirped_val -DVAL=701 tests/ffi/libs/rpdep.c -o $(RT)/ffirpe/sub/libpa68ffirped.so
+> $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -shared -fPIC -DFN=ffirpe_val -DDEP=ffirped_val tests/ffi/libs/rplib.c -L$(RT)/ffirpe/sub -lpa68ffirped -Wl,--enable-new-dtags -Wl,-rpath,'$$ORIGIN/sub' -o $(RT)/ffirpe/libpa68ffirpe.so
+> $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -shared -fPIC -DFN=ffirpfd_val -DVAL=801 tests/ffi/libs/rpdep.c -o $(RT)/ffirpf/hidden/libpa68ffirpfd.so
+> $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -shared -fPIC -DFN=ffirpf_val -DDEP=ffirpfd_val tests/ffi/libs/rplib.c -L$(RT)/ffirpf/hidden -lpa68ffirpfd -Wl,--enable-new-dtags -Wl,-rpath,/nonexistent-pa68 -o $(RT)/ffirpf/libpa68ffirpf.so
+> $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -shared -fPIC -DFN=ffirpg_which -DVAL=1 tests/ffi/libs/rpdep.c -o $(RT)/ffirpg/libpa68ffirpg1.so
+> $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -shared -fPIC -DFN=ffirpg_which -DVAL=2 tests/ffi/libs/rpdep.c -o $(RT)/ffirpg/libpa68ffirpg2.so
+> $(CC) -std=gnu11 -O1 -g $(PA68_ARCH) -shared -fPIC -DFN=ffirpg_val -DDEP=ffirpg_which tests/ffi/libs/rplib.c -L$(RT)/ffirpg -Wl,--no-as-needed -lpa68ffirpg1 -lpa68ffirpg2 -Wl,--enable-new-dtags -Wl,-rpath,/nonexistent-pa68 -o $(RT)/ffirpg/libpa68ffirpg.so
+> touch $@
+FFI_LIBS := $(RT)/libpa68ffitest.so $(RT)/libpa68ffineeds.so $(RT)/libpa68ffictor.so $(RT)/libpa68ffiwrap.so $(RT)/libpa68ffidup1.so $(RT)/libpa68ffidup2.so $(RT)/libpa68ffiprefixed.so $(RT)/libpa68ffiscript.so $(RT)/libpa68ffiarch.a $(RT)/libpa68ffiver.so $(RT)/libpa68ffiverwrap.so $(RT)/ffiblank.made $(RT)/ffiidir.made $(RT)/libpa68ffipie.a $(RT)/libpa68ffidepb.so $(RT)/libpa68ffidepc.so $(RT)/libpa68ffihid.a $(RT)/libpa68ffiver2.so $(RT)/libpa68ffiarcd.a $(RT)/libpa68ffineedarc.a $(RT)/libpa68ffiscr2.so $(RT)/libpa68ffiexport.so $(RT)/libpa68ffireserved.so $(RT)/libpa68fficopy.so $(RT)/libpa68ffihidsh.so $(RT)/libpa68ffipre.so $(RT)/libpa68ffipreb.so $(RT)/libpa68ffion.so $(RT)/libpa68ffiplug.so $(RT)/libpa68ffipied.a $(RT)/libpa68ffipiet.a $(RT)/libpa68ffidsoa.so $(RT)/libpa68ffidsom.a $(RT)/libpa68ffiobj.so $(RT)/libpa68ffipreexp.so $(RT)/libpa68ffilabs.so $(RT)/libpa68ffihidd.a $(RT)/libpa68ffihiddsh.so $(RT)/libpa68ffiglobal.so $(RT)/ffirp.made
+LIBS_TESTS := tests/ffi/missing.a68 tests/ffi/nolibrary.a68 $(addprefix tests/ffi/libs/,needs_before.a68 needs_after.a68 needs_alone.a68 ctor_uncalled.a68 ctor_order.a68 companions.a68 missing_two.a68 unresolved_never.a68 unresolved_object.a68 unresolved_ctor.a68 indirect.a68 wrap_both.a68 found_module.a68 relative.a68 dash_l.a68 runtime_hole.a68 dup_first.a68 dup_second.a68 user_prefixed.a68 tls_object.a68 script.a68 archive.a68 no_cc.a68 marked.a68 nonshared.a68 indirect_versioned.a68 blank_needs.a68 idir.a68 program_symbols.a68 pie_member.a68 dep_beside.a68 dep_named.a68 hidden_member.a68 versions.a68 member_need.a68 script_object.a68 module_named.a68 empty_L.a68 long_L.a68 copies.a68 engine_export.a68 indirect_two.a68 hidden_shadow.a68 hidden_shadow_after.a68 preloaded.a68 table_names.a68 needs_runtime.a68 pie_data.a68 pie_tls.a68 member_dso.a68 object_of_library.a68 child_fds.a68 preloaded_export.a68 libc_shadow.a68 hidden_object.a68 env_aliases.a68 global_scope.a68 rp_elsewhere.a68 rp_origin_two.a68 rp_other_copy.a68 rp_second_dir.a68 rp_outside.a68 rp_two_deps.a68 rp_missing.a68)
 FFI_FLAGS := --standard rt/prelude/standard.a68 -L $(RT)
 # (X215c, the second review's F11) a million durable trampolines in a loop, natively and through C, and the resident memory
 # of the native one bounded (35 MB measured: the stubs are never given out again, two pages for every 256)
@@ -358,8 +487,8 @@ X215_R1_REF := tests/ffi/callbacks_par_fin_ref.a68
 X215_R2_ALL := tests/ffi/callbacks_on_its_way.a68 tests/ffi/callbacks_on_its_way_call.a68 tests/ffi/callbacks_retire_queued.a68 tests/ffi/callbacks_served_turns.a68 tests/ffi/callbacks_served_blocking.a68 tests/ffi/callbacks_order_out.a68
 X215_R2_COMPILED := tests/ffi/callbacks_served_down.a68 tests/ffi/callbacks_read_wait.a68
 X215_R2_REF := tests/ffi/callbacks_served_down_ref.a68 tests/ffi/callbacks_nest_ref.a68
-check-ffi: runtime $(S0)/pa68run $(S0)/pa68i $(RT)/libpa68ffitest.so
-> $(CC) $(PA68_CFLAGS) tests/native/ffi_test.c $(RT)/pa68ffi.o -lm -ldl -lpthread -rdynamic -o $(RT)/ffi_test && $(RT)/ffi_test
+check-ffi: runtime $(S0)/pa68run $(S0)/pa68i $(FFI_LIBS)
+> $(CC) $(PA68_CFLAGS) tests/native/ffi_test.c $(RT)/pa68ffi.o -lm -ldl -lpthread -rdynamic -o $(RT)/ffi_test && $(RT)/ffi_test $(S0)/pa68link $(RT)/libpa68ffireserved.so
 # (X86) rows without elements whose bounds lie far apart, lent to C functions: the count is none; and rows that end at the largest
 # integer, lent by their names: the truth values are made 0 or 1 again by a count (flat.a68, ends.a68: the bounds at the ends
 # of 32 bits, on every engine; flat_far.a68, ends_far.a68: at the ends of the integers, on the compiled engines)
@@ -457,8 +586,9 @@ check-ffi: runtime $(S0)/pa68run $(S0)/pa68i $(RT)/libpa68ffitest.so
 > LD_LIBRARY_PATH=$(RT) python3 tests/tools/rowpass-check.py --compile "$(S0)/pa68nc --standard rt/prelude/standard.a68 --gnu -L $(RT)" \
 >   --compile "$(S0)/pa68nc --opt --standard rt/prelude/standard.a68 --gnu -L $(RT)" --compile "$(S0)/pa68cc --standard rt/prelude/standard.a68 --gnu -L $(RT)" \
 >   --text "$(S0)/pa68c --native --standard rt/prelude/standard.a68 --gnu"
-> python3 tests/tools/ffi-check.py --build $(S0) --flags "--standard rt/prelude/standard.a68" tests/ffi/missing.a68
-> python3 tests/tools/ffi-check.py --build $(S0) --flags "--standard rt/prelude/standard.a68" --library pa68nosuchlibrary tests/ffi/nolibrary.a68
+# (X235) the libraries of link pragmats and the C symbols of holes: every engine gives one outcome and one line (the tool's
+# name masked), at 1 and 4 workers, the reference and the compiled engines with the optimiser too
+> python3 tests/tools/libs-check.py --build $(S0) --flags "$(FFI_FLAGS)" --workers 1,4 --jobs 8 $(LIBS_TESTS)
 > python3 tests/tools/ffi-check.py --build $(S0) --flags "$(FFI_FLAGS)" --character tests/ffi/badchar.a68
 > python3 tests/tools/ffi-check.py --build $(S0) --flags "$(FFI_FLAGS)" --character tests/ffi/badchar_struct.a68
 > python3 tests/tools/ffi-check.py --build $(S0) --flags "$(FFI_FLAGS)" --character tests/ffi/badchar_object.a68
@@ -637,7 +767,8 @@ check-lib: runtime $(S0)/pa68run $(S0)/pa68restyle
 > done
 # the determinism suite under the stage-1 reference engine (compiled by PA/68: the x87 host): the one configuration of
 # Foundation 10.7 that stage 0 cannot represent (on demand: builds stage 1)
-check-fp-stage1: stage1 $(RT)/libpa68ffitest.so
+check-fp-stage1: stage1 $(FFI_LIBS)
+> python3 tests/tools/libs-check.py --build $(S1) --stage1 --flags "$(FFI_FLAGS)" --workers 1,4 --jobs 8 $(LIBS_TESTS)
 > python3 tests/tools/run-check.py --engine $(S1)/pa68run --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/fp/binary64.a68 tests/fp/binary32.a68 tests/fp/extended.a68 tests/fp/conversions.a68 tests/fp/slowconsts.a68 tests/fp/fail_shorten_long_real.a68 tests/fp/round_extended.a68 tests/fp/long_nan.a68 tests/fp/long_den_tie.a68 tests/fp/long_denotations.a68 tests/fp/pow_zero_long.a68 tests/fp/compl_long_ieee.a68 tests/fp/compl_long_ints.a68 tests/fp/fail_compl_long_overflow.a68 tests/fp/fail_compl_long_pow_overflow.a68 tests/fp/fail_compl_long_pow_zero.a68 tests/fp/fail_compl_long_div_zero.a68 tests/fp/fail_compl_long_neg_nan.a68 tests/fp/fail_compl_long_re_nan.a68 tests/fp/fail_compl_long_unnormal.a68 tests/fp/fail_compl_long_im_only.a68 tests/run/sign_sizes.a68 tests/run/nan_rule.a68 tests/run/compl_rule.a68 tests/run/compl_short.a68 tests/run/fail_dimension_elems.a68 tests/run/fail_real_check_short.a68 tests/run/fail_real_check_plus.a68 tests/run/fail_real_check_long_leng.a68 tests/run/compl_check_nan.a68 tests/run/compl_nan_ieee.a68 tests/run/compl_nan_equal.a68 tests/run/long_int_widen.a68 tests/run/long_int_divide.a68 tests/run/real_int_compare.a68 tests/run/compl_fp8.a68 tests/run/compl_fp4.a68 tests/run/compl_mini_ieee.a68 tests/run/widen_reals.a68 tests/run/short_mixed_real.a68 tests/run/short_mixed_compl.a68 tests/run/mixed_real_int.a68 tests/run/mixed_fp8_fp4.a68 tests/run/widen_integral_example.a68 tests/run/fail_widen_integral_cast.a68 tests/run/fail_widen_cast_fp4.a68 tests/run/fail_mixed_fp8_beyond.a68 tests/run/fail_mixed_fp4_beyond.a68 tests/fp/mixed_long_ints.a68 tests/run/fail_compl_fp8_order.a68 tests/run/fail_compl_fp8_ints.a68 tests/run/fail_widen_fp8.a68 --jobs 4 --timeout 900
 > python3 tests/tools/run-check.py --engine $(S1)/pa68run --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own tests/ffi/library.a68 tests/ffi/borrowed.a68 tests/ffi/structs.a68 tests/ffi/objects.a68 tests/ffi/constants.a68 tests/ffi/shared.a68 tests/ffi/pure.a68 tests/ffi/extended.a68 tests/ffi/padding.a68 tests/ffi/padding_rows.a68 tests/ffi/padding_owner.a68 tests/ffi/written.a68 tests/ffi/callbacks.a68 tests/ffi/callbacks_pending.a68 tests/ffi/callbacks_kept.a68 tests/ffi/callbacks_task.a68 tests/ffi/callbacks_more.a68 tests/ffi/callbacks_scope.a68 tests/ffi/callbacks_stop.a68 tests/ffi/callbacks_failure.a68 tests/ffi/callbacks_failure_task.a68 tests/ffi/callbacks_par.a68 tests/ffi/callbacks_par_stop.a68 tests/ffi/callbacks_par_fail.a68 tests/ffi/callbacks_durable.a68 tests/ffi/callbacks_durable_ended.a68 tests/ffi/callbacks_durable_twice.a68 tests/ffi/callbacks_durable_called.a68 tests/ffi/callbacks_durable_task.a68 tests/ffi/callbacks_durable_bogus.a68 tests/ffi/callbacks_durable_self.a68 tests/ffi/callbacks_stale_release.a68 tests/ffi/callbacks_durable_many_ref.a68 tests/ffi/fail_fin_durable.a68 tests/ffi/fail_fin_in_callback.a68 tests/ffi/fail_par_jump_callback.a68 tests/ffi/callbacks_threads.a68 tests/ffi/callbacks_threads_held.a68 tests/ffi/callbacks_ticker.a68 tests/ffi/callbacks_threads_release.a68 tests/ffi/callbacks_threads_release_ended.a68 tests/ffi/callbacks_served_fail.a68 tests/ffi/callbacks_served_jump.a68 tests/ffi/fail_served_par_jump.a68 --jobs 4 --timeout 900
 # (X215, the first review's F6) the interpreter PA/68 built makes trampolines of its own at its C calls: the program's quarantine
@@ -986,7 +1117,7 @@ ALL_PRELUDES := $(foreach m,$(ALL_MODULES),$(if $(filter $(m),$(STANDARD_UNITS))
 # build directory or the tree: the installation may move as a whole (make check-install moves one).  cpu.tune, where
 # pa68tune has measured this machine in, goes beside the tools.
 PREFIX ?= /usr/local
-INSTALL_WRAPPERS := pa68nc pa68cc pa68nrun pa68crun pa68jrun pa68tune
+INSTALL_WRAPPERS := pa68nc pa68cc pa68nrun pa68crun pa68jrun pa68tune pa68link
 .PHONY: install
 install: all $(addprefix $(S1)/,$(SHIPPED_S1))
 > @test -n "$(PREFIX)" || { echo "make install: PREFIX names no directory"; exit 2; }
@@ -997,7 +1128,7 @@ install: all $(addprefix $(S1)/,$(SHIPPED_S1))
 >   sed -e 's|@RTREL@|../lib/pa68|g' -e 's|@CC@|$(CC)|g' -e 's|@TARGET@|$(PA68_TARGET)|g' -e 's|@CFLAGS@|$(PA68_CFLAGS)|g' tools/$$w.in > $(PREFIX)/bin/$$w.new \
 >   && chmod 755 $(PREFIX)/bin/$$w.new && mv $(PREFIX)/bin/$$w.new $(PREFIX)/bin/$$w || exit 1; done
 > if [ -f $(S0)/cpu.tune ]; then install -m 644 $(S0)/cpu.tune $(PREFIX)/bin/; fi
-> install -m 644 $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68main.o $(RT)/pa68start.o $(PREFIX)/lib/pa68/
+> install -m 644 $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68main.o $(RT)/pa68start.o $(RT)/pa68ffinames.txt $(PREFIX)/lib/pa68/
 > install -m 644 rt/prelude/standard.a68 rt/prelude/ga68compat.a68 $(PREFIX)/share/pa68/prelude/
 > install -m 644 $(O)/share/pa68/level $(PREFIX)/share/pa68/
 > install -m 644 $(wildcard rt/lib/*.a68 rt/lib/*.a68.md) rt/lib/modules.index rt/lib/UNICODE-LICENSE.txt $(PREFIX)/share/pa68/lib/
@@ -1040,7 +1171,7 @@ $(S1)/%: src/driver/%.a68 $(ALL_MODULES) $(S0)/pa68c $(S0)/pa68nc $(S0)/ownstack
 $(S1)/pa68i: src/driver/pa68i.a68 $(ALL_MODULES) $(S0)/pa68c $(S0)/pa68nc $(S0)/ownstack.o $(S0)/vecsession.o $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68main.o $(RT)/pa68start.o | $(S1)
 > $(S0)/pa68nc $(ALL_PRELUDES) $(PA68_OPT) $< $(S0)/ownstack.o $(S0)/vecsession.o -o $@
 > $(CC) $@.o $(S0)/ownstack.o $(S0)/vecsession.o $(RT)/pa68main.o -Wl,--whole-archive $(RT)/libpa68rt.a -Wl,--no-whole-archive $(RT)/libpa68sys.a $(RT)/pa68start.o -lm -lpthread -ldl -rdynamic -o $@
-all: $(addprefix $(S1)/,$(SHIPPED_S1))
+all: $(addprefix $(S1)/,$(SHIPPED_S1)) $(S1)/pa68link
 check-fixpoint: $(S1)/pa68c $(S1)/pa68ir
 > python3 tests/tools/fixpoint-check.py --stage0 $(S0) --stage1 $(S1) --out $(S1)/fixpoint --jobs $(FIXPOINT_JOBS) --modules $(ALL_MODULES)
 # the C path (the second compiled engine of the differential, needs a C compiler): the same programs through pa68cc,
@@ -1067,6 +1198,25 @@ $(S0)/pa68nc: tools/pa68nc.in Makefile | $(S0)
 $(S0)/pa68nrun: tools/pa68nrun.in Makefile | $(S0)
 > sed -e 's|@RTREL@|$(RTREL)|g' $< > $@
 > chmod +x $@
+# (X235) the one link of the engines with the libraries of a program (the wrappers, and the reference interpreter and the
+# interactive engine for the object of a program's holes), beside the tools of both stages
+$(S0)/pa68link: tools/pa68link.in Makefile | $(S0)
+> sed -e 's|@CC@|$(CC)|g' -e 's|@RTREL@|../rt|g' $< > $@
+> chmod +x $@
+$(S1)/pa68link: tools/pa68link.in Makefile | $(S1)
+> sed -e 's|@CC@|$(CC)|g' -e 's|@RTREL@|../rt|g' $< > $@
+> chmod +x $@
+# (X235) the names the runtime exports, which the engines that load give no linker (rt/c/pa68ffinames.h; check-generated)
+.PHONY: ffinames
+ffinames: $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68main.o $(RT)/pa68start.o
+> python3 rt/c/gen_ffinames.py $(RT) > rt/c/pa68ffinames.h
+# (X235, h15) the same names a line each, beside the runtime, for the question a compiled program's link asks: its first
+# line names what it was made for (the check sum of the names, the sizes of the two archives beside it), which pa68link
+# holds it to (a list that is missing or not the runtime's is told: the second review's F8)
+$(RT)/pa68ffinames.txt: rt/c/pa68ffinames.h $(RT)/libpa68rt.a $(RT)/libpa68sys.a Makefile | $(RT)
+> sed -n 's/^  "\(.*\)",$$/\1/p' $< > $@.names
+> { echo "pa68ffinames $$(cksum < $@.names | cut -d ' ' -f 1) $$(stat -c %s $(RT)/libpa68rt.a) $$(stat -c %s $(RT)/libpa68sys.a)"; cat $@.names; } > $@
+> rm -f $@.names
 $(S0)/pa68jrun: tools/pa68jrun.in Makefile | $(S0)
 > sed -e 's|@RTREL@|$(RTREL)|g' $< > $@
 > chmod +x $@
@@ -1121,7 +1271,9 @@ check-prelude: $(S0)/pa68restyle
 > echo "check-prelude: rt/prelude/standard.a68 is current"
 # the two texts generated from the ABI text rt/c/pa68rt.h (the C backend's copy of it, the entry points of the native
 # backend) are those of the header as it stands: an edit of the header that skips a generator is caught here
-check-generated: $(S0)/pa68lex $(S0)/pa68ident
+check-generated: $(S0)/pa68lex $(S0)/pa68ident $(RT)/libpa68rt.a $(RT)/libpa68sys.a $(RT)/pa68main.o $(RT)/pa68start.o
+> python3 rt/c/gen_ffinames.py $(RT) > $(S0)/ffinames.check.h
+> cmp -s $(S0)/ffinames.check.h rt/c/pa68ffinames.h || { echo "check-generated: rt/c/pa68ffinames.h is not what the runtime exports, run make ffinames"; exit 1; }
 > python3 rt/c/gen_cheader.py $(S0)/cheader.check.a68 > /dev/null
 > cmp -s $(S0)/cheader.check.a68 src/backend/cheader.a68 || { echo "check-generated: src/backend/cheader.a68 is not generated from rt/c/pa68rt.h, run rt/c/gen_cheader.py"; exit 1; }
 > python3 rt/c/gen_entry.py $(S0)/pa68entry.check.c > /dev/null

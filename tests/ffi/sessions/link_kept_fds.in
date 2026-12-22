@@ -1,0 +1,3 @@
+PR link "pa68ffictor" PR PROC INT r = NEST C "ffictor_runs"; print ((r, newline))
+PR link "pa68ffidup1" PR PROC INT v = NEST C "ffidup_value"; print ((v, newline))
+PR link "pa68ffiobj" PR PROC INT fds = NEST C "ffiobj_child_fds"; print ((fds, newline))

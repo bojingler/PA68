@@ -122,6 +122,7 @@ Using the tools:
 | `doc/repl.md` | the interactive engine `pa68i` and its sessions |
 | `doc/transput.md` | the Report's transput and formats as PA/68 implements them, and what it adds |
 | `doc/libraries.md` | the library modules: rows, parallel maps, reductions, scans and sorts, random numbers, texts, characters, encodings |
+| `doc/foreign.md` | how a program's C libraries and symbols are found, what is refused, and what to do then |
 | `doc/floating.md` | the floating-point policy and how the engines keep it |
 | `doc/vec.md` | `VEC` storage on OpenCL's, CUDA's and simulated devices, `pa68devices`, and the scheduler of shared memory |
 | `doc/purity.md` | which routines of the standard environment a deterministic body or a pure routine text may call (generated) |

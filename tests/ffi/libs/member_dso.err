@@ -1,0 +1,1 @@
+TOOL: the C symbol ffidsob_f is only in a library that a library of the program needs, which the link does not search for the program's own needs (name that library in a link pragmat)

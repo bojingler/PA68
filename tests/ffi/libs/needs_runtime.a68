@@ -1,0 +1,8 @@
+COMMENT a library that calls a function of PA/68's runtime (a plug-in): refused on every engine, with the name it needs,
+  and nothing of the program runs (the third review, F3) COMMENT
+PR link "pa68ffiplug" PR
+BEGIN
+  PROC (INT) INT flush = NEST C "ffiplug_flush";
+  print (("never", newline));
+  print ((flush (1), newline))
+END

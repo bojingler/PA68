@@ -120,9 +120,11 @@ declaration for the inputs that follow (WP X6, `plan/x6_design.md`).
   unit of the session named needs no pragmat of its own. A library that is not found is told in one line and nothing
   that names it runs: one of the start's and the session does not begin ("the preludes failed", status 2), one of
   an input's and the input fails before anything of it runs; it is thrown away with the modules found for it, which
-  a later access finds again. The libraries named before the missing one and found stay loaded in the process: their
-  constructors have run, and a later input can call their functions. A session takes no `-lNAME`: a library is named
-  by its pragmat.
+  a later access finds again. Whether the libraries and every C symbol of the session's holes
+  are there the system's linker decides before anything of the input is loaded (`doc/foreign.md`): an input it refuses
+  fails before anything of it runs, on both engines, and leaves nothing behind. An input that adds no library and
+  no hole costs no link. A
+  session takes no `-lNAME`: a library is named by its pragmat.
 - A durable C callback (`NEST PA68 "callback"`, `spec/foreign_interface.md` 4.4) that an input makes outlives the
   input: C may call it during a later input's call of a C function, inside that call, from a thread of its own or
   from the helper of a call marked `BLOCKING`, on both engines. The interpreting engine, which compiles the session

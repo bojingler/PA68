@@ -1,0 +1,1 @@
+TOOL: the member pietls.o of the library @RT@/libpa68ffipiet.a is no position-independent code, which the engines that load a program's libraries cannot load: compile it with -fPIC

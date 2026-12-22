@@ -1,0 +1,7 @@
+COMMENT the directory of the libraries given relatively to the working directory: found there to be loaded, linked and
+  run COMMENT
+PR link "pa68ffineeds" PR PR link "pa68ffitest" PR
+BEGIN
+  PROC (INT) INT four = NEST C "ffineeds_four";
+  print ((four (7), newline))
+END

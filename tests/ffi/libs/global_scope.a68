@@ -1,0 +1,8 @@
+COMMENT a library that loads a plug-in of its own whose function calls a function of another library of the program:
+  found on every engine (the engines load their objects into the scope a linked program's libraries are in; round
+  four) COMMENT
+PR link "pa68ffiglobal" PR PR link "pa68ffiobj" PR
+BEGIN
+  PROC INT seen = NEST C "ffiglobal_seen";
+  print ((seen, newline))
+END

@@ -1,0 +1,7 @@
+COMMENT a library the environment preloads (preloaded.env: LD_PRELOAD) defines the function a link pragmat's library
+  defines: it comes first, for the linked program and for every engine (the third review, F2) COMMENT
+PR link "pa68ffipreb" PR
+BEGIN
+  PROC (INT) INT val = NEST C "ffipre_val";
+  print ((val (0), newline))
+END

@@ -1,0 +1,2 @@
+PR link "pa68ffictor" PR PROC INT c = NEST C "pa68_no_such_function"; SKIP
+PR link "pa68ffictor" PR PROC INT r = NEST C "ffictor_runs"; print ((r, newline))

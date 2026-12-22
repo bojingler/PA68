@@ -1,0 +1,3 @@
+INT k = 20 + 2
+PROC INT c = NEST C "pa68_no_such_function"; print ((c, newline))
+k + 1

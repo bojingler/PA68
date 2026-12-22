@@ -1,0 +1,6 @@
+COMMENT a library that a link pragmat names is part of the program whether or not the program calls a function of it:
+  its constructor runs on every engine before the program COMMENT
+PR link "pa68ffictor" PR
+BEGIN
+  print (("ran", newline))
+END

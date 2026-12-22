@@ -1,0 +1,7 @@
+COMMENT a library whose dependency lies in no -L directory and not in its run path: refused on every engine, as before,
+  with the line for a library that needs what no library has COMMENT
+PR link "pa68ffirpf" PR
+BEGIN
+  PROC INT val = NEST C "ffirpf_val";
+  print ((val, newline))
+END

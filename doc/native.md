@@ -526,6 +526,10 @@ X97 and 11 to 12 before X96).
   (time depends on what else the machine does): a loss of 0.1 ms without a page fault passes it, a loss of half a
   millisecond does not.
 
+- A program with C holes carries a table of their symbols (`.data.rel.ro.pa68_holes`), so that the linker resolves every
+  one, also of a hole in a routine nothing calls (`doc/foreign.md`). The table stays in the executable, and the loader
+  relocates a word of it for every hole at every start, called or not.
+
 ### What a prologue clears (X95)
 
 **In short.** A prologue clears the frame's header, declaration slots and scratch areas, and in the value area only

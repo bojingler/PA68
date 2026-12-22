@@ -7,21 +7,37 @@ COMMENT INTERP - the reference interpreter (Foundation 7.2): executes the typed 
 MODULE INTERP =
 ACCESS SYSIO, PLATFORM, FOREIGNCALLS, LEXER, SKELETON, PARSER, COMPILATION, MODES, IR, CABI, NUMTEXT, WIDENUM, VALUES, REALMATH
 DEF
-  COMMENT the libraries a program names in link pragmats (spec/foreign_interface.md 7), made part of the process before the
-    program runs: for each the file libNAME.so of the first directory of dirs (the -L options, in their order) that has
-    one, else by the system's search, else a library of that name that the engine itself is linked with (the C library
-    and its companions, whose libNAME.so may be a script for the linker).  Yields "" or the first name not found: a
-    program whose library is missing is not linked, as with the compiled engines COMMENT
-  PUB PROC load_foreign_libraries = ([] STRING names, [] STRING dirs) STRING:
-    BEGIN STRING missing := "";
-          FOR i FROM LWB names TO UPB names WHILE missing = "" DO
-            STRING file = "lib" + names[i] + ".so"; BOOL found := FALSE;
-            FOR d FROM LWB dirs TO UPB dirs WHILE NOT found DO found := foreign_open (dirs[d] + "/" + file) OD;
-            IF NOT found THEN found := foreign_open (file) FI;
-            IF NOT found THEN found := foreign_loaded (names[i]) FI;
-            IF NOT found THEN missing := names[i] FI
-          OD;
-          missing
+  COMMENT the libraries a program names in link pragmats and the C symbols of its holes (spec/foreign_interface.md 7, 12),
+    made part of the process before anything of the program runs.  (X235) The system's linker decides, as for a compiled
+    program: helper (tools/pa68link.in, beside the tool) links a small shared object whose table names the holes'
+    symbols with the libraries in the order named (names) and the -L directories (dirs), and says in the wrappers' words
+    what it refuses; the object is then loaded, its libraries in that order, and the holes' addresses are the ones its
+    table holds (FOREIGNCALLS, rt/c/pa68ffi.c).  A name the runtime exports goes to no linker (the reference
+    interpreter has no runtime of its own).  Where the helper cannot be run, or the object cannot be loaded, a line here
+    says so.  Yields whether everything is there; where it is not nothing of the program runs and the status is a
+    refused program's COMMENT
+  PUB PROC prepare_foreign = (STRING helper, STRING tool, [] STRING names, [] STRING dirs, [] STRING holes) BOOL:
+    BEGIN foreign_link_begin;
+          STRING long := "";   # (the second review's F7) a text the link cannot take is told, never dropped #
+          PROC item = (INT kind, STRING text) VOID: IF NOT foreign_link_item (kind, text) AND long = "" THEN long := text FI;
+          item (link_helper_item, helper); item (link_tool_item, tool);
+          FOR i FROM LWB dirs TO UPB dirs DO item (link_dir_item, dirs[i]) OD;
+          FOR i FROM LWB names TO UPB names DO item (link_library_item, names[i]) OD;
+          FOR i FROM LWB holes TO UPB holes DO item (link_hole_item, holes[i]) OD;
+          IF long /= "" THEN
+            write_stderr (tool + ": a name or a path given to the link has 4096 characters or more (" + long[LWB long : LWB long + (UPB long - LWB long < 40 | UPB long - LWB long | 40)] + "...)" + newline_char);
+            FALSE
+          ELSE
+            INT status = foreign_link_run;
+            IF status = 2 THEN
+              write_stderr (tool + ": the helper " + helper + ", which links the libraries of link pragmats and the C symbols of holes, cannot be run" + newline_char)
+            ELIF status = 3 THEN
+              write_stderr (tool + ": the libraries of link pragmats cannot be loaded (" + foreign_open_error + ")" + newline_char)
+            ELIF status = 4 THEN
+              write_stderr (tool + ": no directory can be made for the link of the libraries of link pragmats and the C symbols of holes (" + foreign_open_error + ")" + newline_char)
+            FI;
+            status = 0
+          FI
     END;
 
   COMMENT the C objects the process has taken (spec/foreign_interface.md 2.1; run_program has the routines).  The table is the

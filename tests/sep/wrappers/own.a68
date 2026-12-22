@@ -1,0 +1,6 @@
+COMMENT a hole onto a symbol that only a program's own link defines, in a routine nothing calls: the compiled program's
+  link asks the engines' question first and refuses it, and leaves no program behind (X235) COMMENT
+BEGIN
+  PROC never = INT: BEGIN REF INT start = NEST C "&__executable_start"; start END;
+  print (("never", newline))
+END

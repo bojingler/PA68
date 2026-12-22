@@ -1,0 +1,8 @@
+COMMENT a symbol that a library of the program defines and the dependency of another library defines too: the named one
+  is taken on every engine, as a linked program takes it (the second review, O3) COMMENT
+PR link "pa68ffidepb" PR PR link "pa68ffidepc" PR
+BEGIN
+  PROC INT depb = NEST C "ffidepb_val", ord = NEST C "ffiord_val";
+  print ((depb, newline));
+  print ((ord, newline))
+END

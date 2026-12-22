@@ -1,0 +1,9 @@
+COMMENT a function of the C library that only its non-shared part (libc_nonshared.a) holds (atexit; the C library's shared
+  object does not export it): the linker links it in, and every engine calls the code it chose (the routine given does
+  nothing) COMMENT
+PR link "pa68ffiprefixed" PR
+BEGIN
+  PROC FOREIGN noop = NEST C "ffiprefixed_noop_address";
+  PROC (FOREIGN) INT32 at_exit = NEST C "atexit";
+  print ((whole (at_exit (noop), 0), newline))
+END

@@ -1,0 +1,6 @@
+COMMENT a plug-in beside a library that needs what no library has: refused, and both libraries are named COMMENT
+PR link "plugin" PR PR link "needy" PR
+BEGIN
+  PROC (INT) INT flush = NEST C "plugin_flush";
+  print ((flush (1), newline))
+END

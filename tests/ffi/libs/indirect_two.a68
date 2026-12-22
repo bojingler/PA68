@@ -1,0 +1,8 @@
+COMMENT two C functions that only the dependency of a library the program names defines: both told on every engine (the
+  linker stops at the first, and the helper takes it out and asks again: contract 5, the second review, F2) COMMENT
+PR link "pa68ffiwrap" PR
+BEGIN
+  PROC (INT) INT reg = NEST C "ffitest_register";
+  PROC INT counted = NEST C "ffitest_counted";
+  print ((reg (1) + counted, newline))
+END

@@ -4,6 +4,7 @@
    structures by value of every class as arguments and as results, the lookup by name, the loading of libraries, and a call with more than the caller offers.  Linked with pa68ffi.o alone. */
 #define _GNU_SOURCE
 #include <dlfcn.h>
+#include <signal.h>
 #include <float.h>
 #include <malloc.h>
 #include <math.h>
@@ -15,6 +16,7 @@
 #include <unistd.h>
 
 extern int64_t pa_x_ffi_begin(int64_t);
+extern int64_t pa_x_ffi_open_error(int64_t);   /* (X235) */
 extern int64_t pa_x_ffi_name(int64_t);
 extern int64_t pa_x_ffi_lookup(int64_t);
 extern int64_t pa_x_ffi_int(int64_t);
@@ -418,7 +420,14 @@ static void started_calls(void) {
   close(one[0]); close(one[1]); close(two[0]); close(two[1]);
 }
 
-int main(void) {
+/* (X235) a text for pa_x_ffi_link_item, a character at a time */
+extern int64_t pa_x_ffi_link_begin(int64_t), pa_x_ffi_link_item(int64_t), pa_x_ffi_link_run(int64_t);
+static int64_t link_item(int64_t kind, const char *text) {
+  pa_x_ffi_begin(0);
+  for (const char *q = text; *q; q++) pa_x_ffi_path((unsigned char)*q);
+  return pa_x_ffi_link_item(kind);
+}
+int main(int argc, char **argv) {
   structures();
   /* the lookup: the C library's, this program's own (linked with -rdynamic), none, and names that are refused */
   int64_t labs_at = address("labs");
@@ -700,6 +709,33 @@ int main(void) {
   pa_x_ffi_begin(0);
   expect(pa_x_ffi_loaded(0) == 0 && pa_x_ffi_open(0) == 0, "no name names no library");
 
+  /* (X235) why a file was not loaded (pa_x_ffi_open_error): a text under a library's name, refused with a reason that names
+     the file; a load that succeeds leaves no reason */
+  {
+    char dir[4200], f[4400];
+    const char *tmp = getenv("TMPDIR");
+    snprintf(dir, sizeof dir, "%s/pa68ffiwhy.XXXXXX", tmp && *tmp ? tmp : "/tmp");
+    int made = mkdtemp(dir) != NULL;
+    expect(made, "a directory for a text is made");
+    if (made) {
+      snprintf(f, sizeof f, "%s/libtext.so", dir);
+      FILE *o = fopen(f, "w");
+      expect(o != NULL && fputs("GROUP ( nothing )\n", o) >= 0 && fclose(o) == 0, "a text is written");
+      pa_x_ffi_begin(0);
+      for (const char *q = f; *q; q++) pa_x_ffi_path((unsigned char)*q);
+      expect(pa_x_ffi_open(0) == 0 && pa_x_ffi_open_error(0) > 0 && pa_x_ffi_open_error(-1) == -1, "a text is not loaded and the system says why");
+      char why[4200]; int64_t k = 0, c;
+      while ((c = pa_x_ffi_open_error(k)) >= 0 && k < (int64_t)sizeof why - 1) why[k++] = (char)c;
+      why[k] = 0;
+      expect(strstr(why, f) != NULL, "the reason names the file");
+      pa_x_ffi_begin(0);
+      for (const char *q = "libm.so.6"; *q; q++) pa_x_ffi_path((unsigned char)*q);
+      expect(pa_x_ffi_open(0) == 1 && pa_x_ffi_open_error(0) == -1, "a load that succeeds leaves no reason");
+      unlink(f);
+      rmdir(dir);
+    }
+  }
+
   /* more than the caller offers: six registers and thirty-two stack words */
   pa_x_ffi_begin(0);
   for (int k = 0; k < 38; k++) pa_x_ffi_int(k);
@@ -711,6 +747,38 @@ int main(void) {
 
   started_calls();
 
+  /* (X235, round three) given the helper (argv[1]) and a library that defines a name the runtime exports (argv[2]) */
+  if (argc > 2) {
+    /* the second review's O2: a runtime name is taken from the engine itself, never from a library */
+    void *h = dlopen(argv[2], RTLD_NOW | RTLD_GLOBAL);
+    expect(h != NULL, "a library that defines a name the runtime exports is loaded");
+    expect(address("pa68_sys_flush_fd") == 0, "a name the runtime exports is not taken from a library that defines it");
+    expect(address("pa_x_ffi_begin") == (int64_t)(intptr_t)pa_x_ffi_begin, "a name the runtime exports is taken from the engine that has it");
+    /* the second review's F10: no directory for the object can be made (4, and why); the helper is waited for where
+       SIGCHLD is ignored */
+    const char *tmp = getenv("TMPDIR");
+    char keep[4200]; snprintf(keep, sizeof keep, "%s", tmp && *tmp ? tmp : "/tmp");
+    setenv("TMPDIR", "/nonexistent-pa68-ffi-test/dir", 1);
+    pa_x_ffi_link_begin(0); link_item(1, argv[1]); link_item(2, "ffi_test"); link_item(5, "labs");
+    expect(pa_x_ffi_link_run(0) == 4, "no directory for the object: status 4");
+    char why[4200]; int64_t k = 0, c;
+    while ((c = pa_x_ffi_open_error(k)) >= 0 && k < (int64_t)sizeof why - 1) why[k++] = (char)c;
+    why[k] = 0;
+    expect(strstr(why, "/nonexistent-pa68-ffi-test/dir") != NULL, "the reason names the directory");
+    setenv("TMPDIR", keep, 1);
+    signal(SIGCHLD, SIG_IGN);
+    pa_x_ffi_link_begin(0); link_item(1, argv[1]); link_item(2, "ffi_test"); link_item(5, "labs");
+    expect(pa_x_ffi_link_run(0) == 0, "the helper is waited for where SIGCHLD is ignored");
+    expect(address("labs") == (int64_t)(intptr_t)dlsym(RTLD_DEFAULT, "labs"), "the hole is bound to the C library's labs");
+    signal(SIGCHLD, SIG_DFL);
+    /* (round four, the third review's F8) a datum this program has a copy of (it names environ itself), under each of the
+       C library's names for it: the copy, which the C library uses */
+    pa_x_ffi_link_begin(0); link_item(1, argv[1]); link_item(2, "ffi_test");
+    link_item(5, "environ"); link_item(5, "__environ"); link_item(5, "_environ");
+    expect(pa_x_ffi_link_run(0) == 0, "the C library's three names of the environment are linked");
+    int64_t copy = (int64_t)(intptr_t)&environ;
+    expect(address("environ") == copy && address("__environ") == copy && address("_environ") == copy, "every name of a copied datum is the copy");
+  }
   if (failures == 0) printf("ffi_test: every call as expected\n");
   return failures != 0;
 }

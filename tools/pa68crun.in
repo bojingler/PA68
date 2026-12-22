@@ -38,6 +38,9 @@ for a in "${own[@]}"; do
   case "$a" in
     --) break;;
     -o) echo "pa68crun: the switch -o is not taken: the program is run and removed (pa68crun --help lists the switches)" >&2; exit 2;;
+    # (X235) an engine takes the libraries of a program from its link pragmats: -lNAME is no switch of it, as on the
+    # other engines (pa68run, pa68i, pa68jrun); pa68nc and pa68cc take it for the objects of modules compiled apart
+    -l?*) echo "pa68crun: unknown switch $a (pa68crun --help lists the switches)" >&2; exit 2;;
   esac
 done
 exe=$(mktemp "${TMPDIR:-/tmp}/pa68crun.XXXXXX")

@@ -1,0 +1,6 @@
+COMMENT functions of a library of the program whose names begin as the runtime's do: the library's, on every engine COMMENT
+PR link "pa68ffiprefixed" PR
+BEGIN
+  PROC (INT) INT twice = NEST C "pa_user_twice", thrice = NEST C "pa68_user_thrice";
+  print ((twice (5), thrice (5), newline))
+END

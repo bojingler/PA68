@@ -96,7 +96,8 @@ what it still needs (the items are under their areas below):
   promise still needs:
   - meanings that change when corrected: an event routine or a format's routine over a loop's control or a conformity
     clause's specification that has ended (Transput, below: the owner's question);
-  - engines that disagree: the engines that load C libraries and those that link them (Foreign interface, below);
+  - engines that disagree: the engines that load C libraries and those that link them, in what is left (Foreign
+    interface, below);
 
   Legal programs that are refused (`E-MODE-3` for a routine text in parentheses, calls of row elements in bodies, the
   routine bounds in bodies) may be accepted after Beta 1: lifting a refusal keeps the promise.
@@ -153,6 +154,11 @@ construct costs in `doc/`.
   map, imposed interfaces, trust records, keys that share a number (`E-MOD-20`), a carried text's positions.
 - [Beta 2] An interface carries what a carried text only spells (the closure goes by spelling). A later input of a
   session gets no `W-before` for an earlier input's jump.
+- [Beta 1] A unit given with `--standard` whose elaboration shows something parts the session engines: the compiled one
+  elaborates it before the first prompt, the interpreting one with the first input; one that does not compile is told
+  at every input by the interpreting session, where the compiled one does not begin (status 2; X234's author).
+- [Beta 2] `MODULE GA68 = ACCESS M DEF ... FED` (an access clause in the head of a unit of the standard environment)
+  reveals nothing on both session engines, where the same head works for a module given with `--prelude`.
 - [Beta 2] D80 while a prelude is still being elaborated: a module invoked through a head whose definition its prelude
   has not reached yet fails with "calling an undefined routine", not the failure `spec/modules.md` 10 names.
 - [Beta 2] A library module compiled for itself whose operators are declared `PURE OP` (`ROWS`) cannot be accessed
@@ -219,8 +225,11 @@ construct costs in `doc/`.
   row of 200 MB exhaust it); a row too large for the data stack or the system is refused without a position.
 - [Beta 2] Rows with elements that end at `max int`: the prelude forms `UPB s + 1` (such a text cannot be written,
   read or associated), `KERNELS`'s `first_where` and `last_where` form `hi + 1` and `lo - 1`.
-- [later] Foreign code that names the runtime's internal entries (`pa68_gc_alloc`; exported by `pa68i` and the JIT
-  host) allocates undetected on two paths: from a thread of its own where no worker has started (X229 refuses such a
+- [later] Foreign code that names the runtime's internal entries is not supported (`doc/foreign.md`): a
+  library that needs one (a plug-in) is refused at the link on every engine since X235, which cannot meet it alike (the
+  stage-0 `pa68run` exports 82 of them, the stage-1 one none, `pa68i` all, a compiled program what its code pulled in);
+  a hole onto one still reaches the engine's own (`pa68_gc_alloc`; exported by `pa68i` and the JIT host), and such code
+  allocates undetected on two paths: from a thread of its own where no worker has started (X229 refuses such a
   thread only where workers exist: a test there cost every allocation 0.2 to 0.7 ns; the review saw the JIT's heap
   corrupted so), and on the main thread while a call marked `BLOCKING` has parked it, beside a collection (a fault).
 - [later] A compactor for the heap (the owner's earmark; it would take a long copy of its own). The costs measured in
@@ -249,10 +258,40 @@ construct costs in `doc/`.
 ### Foreign interface (`spec/foreign_interface.md` section 12)
 
 - [Beta 1] The chapter as a revision candidate (callbacks are built: X215, D119, D120).
-- [Beta 1] The engines that load a library (the reference engines, the sessions) and those that link it (`pa68nrun`,
-  `pa68crun`) disagree on a library that needs one named after it, on `pthread`, `dl`, `rt`, `util` (merged into the
-  C library), on a text named `libNAME.so` in an earlier `-L` directory, and on a C function of no named library, run
-  up to its call (status 70 against section 7's link error): X234's review, O1 to O4; slice X235.
+- [Beta 1] The owner's word on two decisions X235 built: every engine reads a library's name as the system's linker
+  does (a script for the linker, an archive: O3, option A), and a hole onto a thread-local object is refused.
+- [Beta 1] A library's own calls into another library, or into a name an engine executable exports, bind by the
+  engine's scope, where the engine and its C library come first: a library that calls a function another library of
+  the program defines (`strlen`) gets the C library's there, the linked program the other library's. The engines
+  export far more than a linked program (1286, 3130 and 9105 names beside the runtime's, stage-0 `pa68run` and `pa68i`,
+  stage-1 `pa68i`). Remedy: the executables' exports restricted to the runtime's names and what the JIT's objects
+  reference, by a dynamic list (X235's second review, O1; a later slice).
+- [Beta 2] In a session, a later input that names another hidden function of an archive's member that an earlier input
+  linked links the member again (its constructor runs again, its state is another): the earlier object does not export a
+  hidden function, so the later link takes the member anew (X235's second review, F5's edge; a function of default
+  visibility is found in the earlier object).
+- [Beta 2] The engines that load cannot load a library with more initial-exec thread-local storage than the loader keeps
+  (a megabyte: "cannot allocate memory in static TLS block"), where the linked program runs (X235's second review, O4).
+- [Beta 2] A library the linker finds through `LIBRARY_PATH` alone, with no `-L`: the linked program fails at its start
+  (status 127), the engines that load cannot load it (status 3); with `LD_LIBRARY_PATH` set too every engine runs it
+  (X235's second review, O5).
+- [later] A compiled program pays a dynamic relocation at every start for every hole, called or not (about 50 to
+  75 ns a hole: 1.5 ms at 32 000 holes, `doc/native.md`):
+  the holes' names as facts of the object's `.pa68` section instead of a table, the question's table made from them
+  and `--undefined=NAME` for the program's link (members still pulled) would make a start cost nothing a hole. It
+  changes both emitters and the fixpoints' inputs (X235's second review, F9).
+- [Beta 2] A directory under a library's name in a `-L` directory before the library's own, and a `-L` directory whose
+  path has a colon (a run path is split there): the linker takes the library, then the linked program fails at its
+  start (status 127) and the engines that load cannot load it (status 3).
+- [Beta 2] A protected object of a library given to a program through C: the C compiler's copy relocation is refused
+  there alone (OLD3). `-l` with no name is refused under `pa68c`'s name, `-lNAME` under the wrapper's (OLD6).
+- [Beta 2] The native text's routines, frames and tables are global symbols (`pa_r1_print`, `pa_desc_1`; an attempt's
+  `pa_a1_`): a library's own function of such a name is interposed by the program's in a linked program and not in the
+  engines that load (a hole of such a name is `E-FFI-17` since X235). Remedy: hidden symbols for what no other object
+  of the program needs, in both emitters (X235's third review, F9).
+- [later] A hole whose C symbol only a library's dependency defines costs a link of the engines' object each (the linker
+  tells the first only: about 15 ms a symbol, 3.4 s for 200 such holes, all of it an error path; X235's third review,
+  F11).
 - [Beta 2] Callbacks (X215): the reference engine cannot leave a C function while a callback inside it waits (a `DOWN`
   that halts, a call that may wait, inside a constituent or in a callback another thread asked for), nor hold a jump to
   `fin` from a constituent inside a callback: `F-implementation` there (the compiled engines suspend the fiber); its
@@ -265,8 +304,6 @@ construct costs in `doc/`.
   the other engines it reads the function's code (the C type does not match: the program's own error).
 - [Beta 2] A jump out of a parallel clause waits for the functions of the constituents it leaves also where nothing was
   lent; a row copied for a `BLOCKING` call is lost where a jump leaves the constituent inside the call.
-- [later] Find every library of a compilation before loading any: where one is missing, those found before it stay
-  loaded in a session's process, their constructors run (X234's review, F1).
 
 ### Library (the Standard Library Corpus, decided 2026-11-10)
 

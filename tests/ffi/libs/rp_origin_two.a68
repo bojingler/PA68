@@ -1,0 +1,6 @@
+COMMENT a library whose run path is $ORIGIN, its dependency in a second -L directory: found there on every engine COMMENT
+PR link "pa68ffirpb" PR
+BEGIN
+  PROC INT val = NEST C "ffirpb_val";
+  print ((val, newline))
+END

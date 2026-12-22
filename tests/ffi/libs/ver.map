@@ -1,0 +1,4 @@
+PA68FFIVER_1 {
+  global: ffiver_value;
+  local: *;
+};

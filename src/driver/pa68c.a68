@@ -190,6 +190,29 @@ BEGIN
       FOR k TO UPB libs DO head +:= (native | "# pa68 link: " + libs[k] | "/* pa68 link: " + libs[k] + " */") + newline_char OD
     FI
   OD;
+  COMMENT (X235) the C symbols of the holes of every unit, each a word of a table that nothing reads: so the linker resolves
+    every one (spec/foreign_interface.md 7: an unresolved symbol is a link error), also of a hole in a routine that
+    nothing calls, for which the emitters write no body (X78), as the engines that load have it resolved before the
+    program runs.  A relocation for the loader where a hole is (none where none is); behind the lines the wrappers read,
+    as the records below.  Through C the same lines, as the text of an assembler statement.  The text is made in one
+    row of its length (a binding of thousands of functions: the first review's F12) COMMENT
+  BEGIN [] STRING holes = c_hole_symbols (nodes OF p, symbols OF p);
+        IF UPB holes > 0 THEN
+          STRING nl = (native | newline_char | REPR 92 + "n"), tab = (native | "        " | REPR 92 + "t");
+          STRING quote = (native | REPR 34 | REPR 92 + REPR 34);
+          STRING open = tab + ".pushsection .data.rel.ro.pa68_holes," + quote + "aw" + quote + ",@progbits" + nl + tab + ".p2align 3" + nl;
+          STRING word = tab + ".quad ", close = tab + ".popsection" + nl;
+          STRING before = (native | "" | "__asm__ (" + REPR 34), after = (native | "" | REPR 34 + ");" + newline_char);
+          INT size := UPB before + UPB open + UPB close + UPB after;
+          FOR k TO UPB holes DO size +:= UPB word + UPB holes[k] + UPB nl OD;
+          [1 : size] CHAR table; INT at := 0;
+          PROC put = (STRING s) VOID: FOR i TO UPB s DO table[at +:= 1] := s[i] OD;
+          put (before); put (open);
+          FOR k TO UPB holes DO put (word); put (holes[k]); put (nl) OD;
+          put (close); put (after);
+          head +:= table
+        FI
+  END;
   IF NOT module_unit AND NOT runtime_unit THEN
     IF vec_given THEN head +:= recorded ("pa_vec_default", vec_list) FI;
     IF vec_memory_given THEN head +:= recorded ("pa_vec_memory_default", vec_memory) FI;

@@ -1,0 +1,7 @@
+COMMENT a function of a library named as one the stage-0 tools export: bound to the library on every engine, as a linked
+  program binds it (the second review, O1: the engines once took their own and faulted) COMMENT
+PR link "pa68ffiexport" PR
+BEGIN
+  PROC (INT) INT whole_byte = NEST C "pa68_whole_byte";
+  print ((whole_byte (0), newline))
+END

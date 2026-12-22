@@ -1,0 +1,1 @@
+TOOL: the C object errno of a formal hole is a thread-local object, which a hole cannot name (it has no single address)

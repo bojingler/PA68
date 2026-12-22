@@ -53,8 +53,10 @@ BEGIN
         stack_depth := depth_of_stack ((main_variable > 0 | main_variable | main OF needs))
   END;
   apply_unit_pragmats (units OF p, nodes OF p, symbols OF p, heads OF p, 1, UPB units OF p, checks);   { (X222) the program's own texts }
-  STRING missing = load_foreign_libraries (link_libraries (nodes OF p, symbols OF p), lib_dirs);
-  IF missing /= "" THEN write_stderr ("pa68run: the library " + missing + " of a link pragmat is not found (lib" + missing + ".so, in the -L directories or those of the system)" + newline_char); terminate (3) FI;
+  { (X235) the libraries of the link pragmats and the C symbols of the holes, decided by the system's linker as for a
+    compiled program: where one is not there, nothing of the program runs (spec/foreign_interface.md 7), a line says
+    what, and the status is a refused program's }
+  IF NOT prepare_foreign (link_helper, "pa68run", link_libraries (nodes OF p, symbols OF p), link_dirs, c_hole_symbols (nodes OF p, symbols OF p)) THEN terminate (3) FI;
   REF SessionFrames session = new_session;
   { (X183, X222) the checks of every unit: the program's units are one compilation, one set; a unit read from the interface of
     a module compiled for itself has its own compilation's, which its head says }

@@ -1,0 +1,6 @@
+COMMENT where the system's C compiler is not there (no_cc.env names one that is not), a program with a C hole is refused by
+  every engine with one line COMMENT
+BEGIN
+  PROC (INT) INT reg = NEST C "labs";
+  print ((reg (-4), newline))
+END

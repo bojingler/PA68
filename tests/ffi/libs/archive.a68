@@ -1,0 +1,6 @@
+COMMENT a library that exists only as an archive: its member is linked in, on every engine COMMENT
+PR link "pa68ffiarch" PR
+BEGIN
+  PROC (INT) INT seven = NEST C "ffiarch_seven";
+  print ((seven (3), newline))
+END

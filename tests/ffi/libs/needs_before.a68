@@ -1,0 +1,7 @@
+COMMENT a library that needs a function of a library named after it (the linker's order): found and loaded on every
+  engine (spec/foreign_interface.md 7; X235, the review of X234's O1) COMMENT
+PR link "pa68ffineeds" PR PR link "pa68ffitest" PR
+BEGIN
+  PROC (INT) INT four = NEST C "ffineeds_four";
+  print ((four (5), newline))
+END

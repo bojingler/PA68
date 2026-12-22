@@ -1,0 +1,1 @@
+TOOL: the library @RT@/libpa68ffiplug.so needs pa68_sys_flush_fd, a name of PA/68's runtime, which foreign code cannot use

@@ -1,0 +1,6 @@
+COMMENT a library that calls a function of the runtime: refused, with the name it needs COMMENT
+PR link "plugin" PR
+BEGIN
+  PROC (INT) INT flush = NEST C "plugin_flush";
+  print ((flush (1), newline))
+END

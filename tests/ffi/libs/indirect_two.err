@@ -1,0 +1,2 @@
+TOOL: the C symbol ffitest_counted of a formal hole is in no library of the program (the libraries of its link pragmats and those of the engine)
+TOOL: the C symbol ffitest_register of a formal hole is in no library of the program (the libraries of its link pragmats and those of the engine)

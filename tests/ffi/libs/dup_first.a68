@@ -1,0 +1,6 @@
+COMMENT two libraries that define one function: the first one named is the one called, on every engine COMMENT
+PR link "pa68ffidup1" PR PR link "pa68ffidup2" PR
+BEGIN
+  PROC INT value = NEST C "ffidup_value";
+  print ((value, newline))
+END

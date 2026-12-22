@@ -1,0 +1,7 @@
+COMMENT a C symbol that no library has, beside a library with a constructor: refused before anything of the program runs,
+  on every engine, the library's constructor included (the engines that load look into the files before they load one) COMMENT
+PR link "pa68ffictor" PR
+BEGIN
+  PROC INT runs = NEST C "ffictor_runs", nowhere = NEST C "pa68_no_such_function";
+  print ((runs, newline))
+END

@@ -1,0 +1,12 @@
+COMMENT holes onto symbols of the forms the compilers give a program's own routines, frames and tables: each is refused
+  (E-FFI-17, the third review's F9), the native text's, an attempt's of a session, the C text's, a separately compiled
+  module's, an object's address; the names beside them that only look so are not COMMENT
+BEGIN
+  PROC (INT) INT a = NEST C "pa_r3", b = NEST C "pa_r12_print", c = NEST C "pa_a0_r10", d = NEST C "pa_a2_entry";
+  PROC (INT) INT e = NEST C "pa_th4", f = NEST C "pa_g", g = NEST C "pa_s3_4", h = NEST C "pa_native_entry";
+  PROC (INT) INT i = NEST C "r3", j = NEST C "th12", k = NEST C "copy_5", l = NEST C "str_2_3n";
+  PROC (INT) INT m = NEST C "pa68m_kit_module", n = NEST C "pa68d_kit_0a1b";
+  REF INT o = NEST C "&pa_desc_7";
+  PROC (INT) INT p = NEST C "pa_rx", q = NEST C "pa_r", r = NEST C "rr3", s = NEST C "pa_s3x", t = NEST C "str_2_3";
+  SKIP
+END

@@ -1,0 +1,7 @@
+COMMENT a library with a run path of its own and two dependencies beside it in the -L directory that both define the function
+  it calls: the first one's, as the linked program's breadth-first order has it, on every engine COMMENT
+PR link "pa68ffirpg" PR
+BEGIN
+  PROC INT val = NEST C "ffirpg_val";
+  print ((val, newline))
+END

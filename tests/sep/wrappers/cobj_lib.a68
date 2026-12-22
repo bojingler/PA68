@@ -1,0 +1,6 @@
+COMMENT a C object given to the link that gives a library of the program what it needs: linked as before COMMENT
+PR link "needobj" PR
+BEGIN
+  PROC INT val = NEST C "needobj_val";
+  print ((val, newline))
+END

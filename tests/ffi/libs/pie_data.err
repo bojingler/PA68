@@ -1,0 +1,1 @@
+TOOL: the member piedata.o of the library @RT@/libpa68ffipied.a is no position-independent code, which the engines that load a program's libraries cannot load: compile it with -fPIC

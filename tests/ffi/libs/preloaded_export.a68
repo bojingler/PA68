@@ -1,0 +1,7 @@
+COMMENT a library the environment preloads (preloaded_export.env) defines the function a link pragmat's library defines,
+  under a name the stage-0 tools export themselves: the preloaded one, on every engine (the third review, F2) COMMENT
+PR link "pa68ffiexport" PR
+BEGIN
+  PROC (INT) INT whole_byte = NEST C "pa68_whole_byte";
+  print ((whole_byte (0), newline))
+END

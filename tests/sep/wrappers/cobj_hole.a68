@@ -1,0 +1,5 @@
+COMMENT a hole onto a function that a C object given to the link defines: refused, and the line names the object COMMENT
+BEGIN
+  PROC (INT) INT val = NEST C "cobj_val";
+  print ((val (1), newline))
+END

@@ -1,0 +1,4 @@
+COMMENT an empty -L value names no directory: refused at once on every engine (the second review, F6) COMMENT
+BEGIN
+  print (("never", newline))
+END

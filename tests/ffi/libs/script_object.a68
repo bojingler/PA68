@@ -1,0 +1,7 @@
+COMMENT a script for the linker that names a shared object whose file name has no .so, which needs a symbol no library
+  has: the line names the object by its path (the second review, F6) COMMENT
+PR link "pa68ffiscr2" PR
+BEGIN
+  PROC (INT) INT scr = NEST C "ffiscr2";
+  print ((scr (1), newline))
+END

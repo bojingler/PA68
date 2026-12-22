@@ -32,8 +32,8 @@ while [ $# -gt 0 ]; do
     -o|-L) [ $# -ge 2 ] || { echo "pa68nc: the switch $1 needs a value (pa68nc --help lists the switches)" >&2; exit 2; };;&
     -o) out="$2"; outset=1; shift 2;;
     --target=*) target="${1#--target=}"; shift;;
-    -L) dirs+=("-L$2"); args+=("$1" "$2"); shift 2;;   # where modules are found, and the libraries of link pragmats by the linker
-    -L?*) dirs+=("$1"); args+=("$1"); shift;;
+    -L) dirs+=("$2"); args+=("$1" "$2"); shift 2;;   # where modules are found, and the libraries of link pragmats by the linker
+    -L?*) dirs+=("${1#-L}"); args+=("$1"); shift;;
     -l?*) ulibs+=("$1"); shift;;   # (M3) a library for the linker
     -I|--standard|--prelude) if [ $# -ge 2 ]; then args+=("$1" "$2"); shift 2; else args+=("$1"); shift; fi;;   # (the compiler's: its value is no file)
     -?*) args+=("$1"); shift;;
@@ -76,21 +76,19 @@ link () {   # link OUT OBJECT... (the program's object first)
   done
   [ $programs -ge 1 ] || { echo "pa68nc: no object of a particular program among the objects given (${list[*]}): give the program's object, or its text" >&2; return 2; }
   [ $programs -le 1 ] || { echo "pa68nc: the objects of $programs particular programs given (${list[*]}): a program is linked with one" >&2; return 2; }
-  local -A lseen=(); local -a lib=()
-  for f in "${all[@]}"; do [ -n "${lseen[$f]:-}" ] || { lseen[$f]=1; lib+=("$f"); }; done
-  local err; err=$(mktemp)
-  if @CC@ "${list[@]}" "$here/@RTREL@/pa68main.o" "$here/@RTREL@/libpa68rt.a" "$here/@RTREL@/libpa68sys.a" "$here/@RTREL@/pa68start.o" "${dirs[@]}" "${lib[@]}" -lm -lpthread -ldl -o "$o" 2> "$err"; then rm -f "$err"; return 0; fi
-  local d k n l
-  d=$(sed -n "s/.*undefined reference to \`pa68d_\([a-z0-9]*\)_\([0-9a-f]*\)'.*/\1/p" "$err" | head -n 1)
-  k=$(sed -n "s/.*undefined reference to \`pa68m_\([a-z0-9]*\)_register'.*/\1/p" "$err" | head -n 1)
-  n=$(sed -n "s/.*undefined reference to \`pa68n_\([a-z0-9]*\)'.*/\1/p" "$err" | head -n 1)
-  l=$(sed -n "s/.*cannot find -l\([^ :]*\).*/\1/p" "$err" | head -n 1)
-  if [ -n "$k" ]; then echo "pa68nc: error E-MOD-2: no object of module $k given to the link: compile the module with -c and give its object" >&2
-  elif [ -n "$d" ]; then echo "pa68nc: error E-MOD-9: an object was compiled against another interface of module $d than its object given to the link: compile the objects that access it again" >&2
-  elif [ -n "$n" ]; then echo "pa68nc: error E-MOD-9: the object of module $n is given to the link of a program that was not compiled against its interface: leave it out, or compile the program again" >&2
-  elif [ -n "$l" ]; then echo "pa68nc: the library $l is not found by the linker: give its directory with -L" >&2
-  else echo "pa68nc: the link failed; the linker says:" >&2; cat "$err" >&2; fi
-  rm -f "$err"; return 1
+  # (X235) the link through pa68link, the one link of every engine with the libraries of a program: the libraries named
+  # (link pragmats, the interfaces read: -l; given with -lNAME: -u), each once in the order named, as needed whatever
+  # the program's own text needs of them, and what the linker refuses in the words every engine uses; the names the
+  # runtime exports, which the question the engines ask leaves out (pa68link: h15)
+  local -A lseen=(); local -a lib=() dl=()
+  for f in "${all[@]}"; do
+    [ -n "${lseen[$f]:-}" ] || { lseen[$f]=1; case " ${ulibs[*]} " in *" $f "*) lib+=(-u "${f#-l}");; *) lib+=(-l "${f#-l}");; esac; }
+  done
+  for f in "${dirs[@]}"; do dl+=(-L "$f"); done
+  # an object given that is no PA/68 object (no facts): it counts for the libraries' needs, a hole's symbol it defines
+  # is refused (the engines that load cannot see it: the second review's F3)
+  for f in "${list[@]}"; do [ -n "$(facts "$f")" ] || dl+=(--c-object "$f"); done
+  "$here/pa68link" --tool pa68nc --reserved "$here/@RTREL@/pa68ffinames.txt" -o "$o" "${dl[@]}" "${lib[@]}" -- "${list[@]}" "$here/@RTREL@/pa68main.o" "$here/@RTREL@/libpa68rt.a" "$here/@RTREL@/libpa68sys.a" "$here/@RTREL@/pa68start.o"
 }
 # (M3) the objects an interface names, there or E-MOD-2
 there () { local f; for f in "$@"; do [ -f "$f" ] || { echo "pa68nc: error E-MOD-2: the object $f of a module the program was compiled against is not there (its interface names it): compile the module with -c" >&2; return 1; }; done; }

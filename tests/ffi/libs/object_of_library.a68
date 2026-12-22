@@ -1,0 +1,10 @@
+COMMENT a C object of a link pragmat's library, read through its name before and after the library's own function
+  changes it: every engine reads the library's storage COMMENT
+PR link "pa68ffiobj" PR
+BEGIN
+  REF INT count = NEST C "&ffiobj_count";
+  PROC INT bump = NEST C "ffiobj_bump";
+  INT before = count;
+  INT bumped = bump;
+  print ((before, bumped, count, newline))
+END

@@ -1,0 +1,7 @@
+COMMENT a member of an archive that needs a symbol no library has: refused on every engine, and the line names the member
+  (the second review, F6) COMMENT
+PR link "pa68ffineedarc" PR
+BEGIN
+  PROC (INT) INT need = NEST C "ffineedarc";
+  print ((need (1), newline))
+END

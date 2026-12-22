@@ -1065,12 +1065,74 @@ DEF
             (UPB s >= 2 | s[1] = "@" | FALSE) AND (u >= 1 AND u <= UPB heads OF p | external_head ((heads OF p)[u]) | FALSE)
       END;
     PROC c_identifier = (STRING s) BOOL:   # the text goes into the assembly and the C text as it is: nothing else may stand in it #
-      BEGIN BOOL ok := UPB s >= LWB s;
+      BEGIN BOOL ok := UPB s >= LWB s AND UPB s - LWB s < 4095;   # (X235) fewer than 4096 characters: what the engines that load take #
             FOR i FROM LWB s TO UPB s WHILE ok DO
               CHAR c = s[i];
               ok := c >= "a" AND c <= "z" OR c >= "A" AND c <= "Z" OR c = "_" OR (i > LWB s AND c >= "0" AND c <= "9")
             OD;
             ok
+      END;
+    COMMENT (X235, the third review's F9) a symbol of a form the emitters give a program's own routines, frames and
+      tables, global or local to the object: the assembler or the linker would bind a hole of that name to the program's
+      own definition (a local one too: a hole named as a static routine of the C text, r1137, called that routine through
+      the C path, and one named as a frame map of the native text, pa_map1, faulted there, on the build before).  The C
+      text's file-scope routines and tables r1, th1, g1, str1, str_1_2n, copy_1, assign_1, init_1, variant_1, scope_1,
+      pa_cba1, pa_cbi1, pa_program, pa_pos, pa_npos, pa_unit_name, pa_unit_checks_of, pa_digest_1, pa_vecsites_1 and the
+      like; the native text's pa_ and an attempt's pa_a1_ before r1, r1_tag, g, g1, s1_2, th1, map1, cba1, cbi1, vb1,
+      desc_1, fields_1, offsets_1, name_1, entry, level_check, globals, npos, npos_count, unit_name, native_entry,
+      native_globals, native_global_count, native_checks; a separately compiled module's pa68m_, pa68d_, pa68n_ COMMENT
+    PROC emitter_symbol = (STRING s) BOOL:
+      BEGIN # (index ranges, no trims: ga68 fails on a routine that yields one of a parameter) #
+            PROC is_digit = (INT i) BOOL: (i >= LWB s AND i <= UPB s | s[i] >= "0" AND s[i] <= "9" | FALSE);
+            PROC word_at = (INT i, STRING w) BOOL:   # w stands in s from i on #
+              BEGIN BOOL ok := i >= LWB s AND i + (UPB w - LWB w) <= UPB s;
+                    FOR k FROM 0 TO UPB w - LWB w WHILE ok DO ok := s[i + k] = w[LWB w + k] OD;
+                    ok
+              END;
+            PROC number_end = (INT i) INT: BEGIN INT j := i; WHILE is_digit (j) DO j +:= 1 OD; j END;   # behind the digits from i #
+            PROC number_to_end = (INT i) BOOL: number_end (i) > i AND number_end (i) = UPB s + 1;
+            PROC numbered = (INT i, [] STRING words) BOOL:   # a word and a number from i, nothing behind #
+              BEGIN BOOL found := FALSE;
+                    FOR k FROM LWB words TO UPB words WHILE NOT found DO
+                      found := (word_at (i, words[k]) | number_to_end (i + (UPB words[k] - LWB words[k] + 1)) | FALSE)
+                    OD;
+                    found
+              END;
+            PROC rest_is = (INT i, [] STRING words) BOOL:   # one of the words from i to the end #
+              BEGIN BOOL found := FALSE;
+                    FOR k FROM LWB words TO UPB words WHILE NOT found DO
+                      found := (word_at (i, words[k]) | i + (UPB words[k] - LWB words[k]) = UPB s | FALSE)
+                    OD;
+                    found
+              END;
+            PROC native_form = (INT i) BOOL:   # what stands from i on, behind pa_ or an attempt's pa_a1_ #
+              IF numbered (i, ("r", "g", "th", "map", "cba", "cbi", "vb", "desc_", "fields_", "offsets_", "name_", "vecsites_",
+                               "vecuses_", "vecprofiles_", "digest_"))
+              THEN TRUE
+              ELIF rest_is (i, ("g", "entry", "level_check", "globals", "npos", "npos_count", "unit_name", "native_entry",
+                                "native_globals", "native_global_count", "native_checks", "program", "pos", "unit_checks_of"))
+              THEN TRUE
+              ELIF word_at (i, "r") AND number_end (i + 1) > i + 1 THEN   # a routine with its tag: r1_print #
+                INT j = number_end (i + 1); (j <= UPB s | s[j] = "_" | FALSE)
+              ELIF word_at (i, "s") AND number_end (i + 1) > i + 1 THEN   # a slot of a frame: s1_2 #
+                INT j = number_end (i + 1); (j <= UPB s | s[j] = "_" AND number_to_end (j + 1) | FALSE)
+              ELSE FALSE
+              FI;
+            INT b = LWB s;
+            IF word_at (b, "pa68m_") OR word_at (b, "pa68d_") OR word_at (b, "pa68n_") THEN TRUE
+            ELIF word_at (b, "pa_") THEN
+              IF native_form (b + 3) THEN TRUE
+              ELIF word_at (b + 3, "a") AND number_end (b + 4) > b + 4 THEN   # an attempt of a session: pa_a1_ #
+                INT j = number_end (b + 4); (j <= UPB s | s[j] = "_" AND native_form (j + 1) | FALSE)
+              ELSE FALSE
+              FI
+            ELIF numbered (b, ("r", "th", "g", "str", "copy_", "assign_", "init_", "variant_", "scope_")) THEN TRUE
+            ELIF word_at (b, "str_") AND number_end (b + 4) > b + 4 THEN   # a straightening routine of the C text: str_1_2n #
+              INT j = number_end (b + 4);
+              INT k = number_end (j + 1);
+              (j <= UPB s | s[j] = "_" | FALSE) AND k > j + 1 AND k = UPB s AND (k <= UPB s | s[k] = "n" OR s[k] = "v" | FALSE)
+            ELSE FALSE
+            FI
       END;
     COMMENT (X215, D120) the pending part of a hole onto a C function given routines (spec/foreign_interface.md 4.4): one unit
       for each routine parameter in their order, the value C gets from a callback of the call while a jump or a failure
@@ -1169,7 +1231,9 @@ DEF
              FI
            ELIF STRING text = hole_text (n); BOOL address = (UPB text >= 1 | text[1] = "&" | FALSE);
                 NOT c_identifier ((address | text[2 : UPB text] | text)) THEN
-             error (n, "E-FFI-9", "a hole onto C names a C function or object by its identifier (letters, digits and underscores, no digit first; & before it for a name)"); error_mode
+             error (n, "E-FFI-9", "a hole onto C names a C function or object by its identifier (letters, digits and underscores, no digit first, fewer than 4096; & before it for a name)"); error_mode
+           ELIF STRING text = hole_text (n); emitter_symbol ((UPB text >= 1 | (text[1] = "&" | text[2 : UPB text] | text) | text)) THEN
+             error (n, "E-FFI-17", "a hole onto C names a symbol of the form the compilers give the routines, frames and tables of a program (pa_r1, pa_a1_r2, r1, pa68m_...), which the definition in the program itself would answer"); error_mode
            ELIF (marks = 2 | (address | TRUE | kind (m) /= mk_proc) | FALSE) THEN   # (5.3) what may wait is a call #
              error (n, "E-FFI-12", "a hole marked BLOCKING is a C function that may wait (PROC (INT) INT f = NEST BLOCKING C ""name""), not an object"); error_mode
            ELIF address THEN   # the name of a C object (2.1): a name of a value with a C type #
@@ -1900,7 +1964,7 @@ DEF
     FOR n TO nn DO
       IF kind OF nodes[n] = nk_pragmat THEN
         IF link_pragmat (symbols[sym OF nodes[n]]) = "?" THEN
-          error (n, "E-FFI-10", "a link pragmat names one library in quotes, PR link ""name"" PR, by the name the linker knows it under (letters, digits and _ . + -, the last three not first)")
+          error (n, "E-FFI-10", "a link pragmat names one library in quotes, PR link ""name"" PR, by the name the linker knows it under (letters, digits and _ . + -, the last three not first, fewer than 4096)")
         FI;
         # (X162, D96) any other pragmat is passed over and told #
         IF NOT known_pragmat (symbols[sym OF nodes[n]]) THEN

@@ -7,6 +7,36 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-22
 
+- **X235**: the engines that load a C library (the reference interpreters, `pa68i` and its sessions) and those that link
+  it (`pa68nrun`, `pa68crun`) agree (X234's review, O1 to O4, all old): a library that needs one named after it, the
+  C library's companions, a file under a library's name that is no shared object, a C symbol of no library (run up to
+  its call by the reference engine, refused at the link by the compiled ones; in a routine nothing calls refused by
+  the interactive engine alone) and the line for each. The system's linker now decides for every engine: a new helper,
+  `pa68link`, links for the engines that load a small shared object whose table names the program's C symbols, with
+  the same libraries (each as needed, in the order named) and no symbol left undefined, and a program for `pa68nc` and
+  `pa68cc` behind the same link of the same table (so a symbol that only a program's own link defines,
+  `__executable_start`, is refused by all); it tells what the linker refuses in one set of lines. The engines that
+  load then load that object, so a symbol two libraries define, a script for the linker, an archive and the order of
+  the libraries' constructors are the linked program's. The names the runtime exports
+  (`rt/c/pa68ffinames.h`, generated, weak exports included) go to no linker and are taken from the engine alone; a
+  thread-local object is refused by every engine (it has no single address); the run wrappers refuse `-lNAME`. The
+  addresses are looked up in the object's own dependency order, so a library's definition comes before the engine's
+  own exports, as in a linked program (deep binding was tried: a library then reads `environ` as NULL); the
+  interactive engines call the holes' functions through stubs of those addresses (hidden members, versions); a
+  session's later objects are linked with the earlier ones (an archive's member is linked once); the objects bind
+  their own definitions (`-Bsymbolic`: members compiled `-fPIE`) and find a library's dependencies in the `-L`
+  directories. A compiled program's link asks the engines' question beside it, so a symbol only a program's own link
+  defines (`__executable_start`) is refused everywhere, and so is a hole onto a C object given to `pa68nc` or `pa68cc`.
+  Names of 4096 characters or more are `E-FFI-9` and `E-FFI-10`, `-L ""` is refused. The third review's round: an
+  archive member's hidden function and a preloaded library's function keep their binding on every engine, every name
+  of a datum the engine copies is the copy, the interactive engines take a C object's address from the table as they
+  take a function's, the object's own table has names no C library can define, a library that
+  needs a name of PA/68's runtime (a plug-in) is refused everywhere with the name, a C object counts for the question by
+  its symbols alone, a member that is no position-independent code is told to be compiled `-fPIC`, a hole onto the
+  emitters' own symbols is `E-FFI-17`, the session's descriptors are closed in a program's children and a linker out
+  of them says so, and a library's dependency that its own run path misses is named by the engines' object where the
+  run wrappers find it. Tests `tests/ffi/libs` (`tests/tools/libs-check.py`, every engine at one and four workers),
+  transcripts `tests/ffi/sessions/link_*`.
 - **X242e**: the repairs of X242's review.  printf, writef and readf name the program's call, not the putf or getf
   inside the prelude (`setter at` is written only in units outside the standard environment); a jump to fin, or a stop
   that revokes, forgets every call of a kept routine made before it (a later failure in a postlude names the routine

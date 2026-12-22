@@ -1,0 +1,6 @@
+COMMENT the library and its dependency both named: both found on every engine COMMENT
+PR link "pa68ffiwrap" PR PR link "pa68ffitest" PR
+BEGIN
+  PROC (INT) INT six = NEST C "ffiwrap_six", reg = NEST C "ffitest_register";
+  print ((six (2), reg (3), newline))
+END

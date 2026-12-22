@@ -1,0 +1,7 @@
+COMMENT a versioned C function that only the dependency of a library the program names defines: not found on every engine,
+  and its line names the function without its version COMMENT
+PR link "pa68ffiverwrap" PR
+BEGIN
+  PROC INT value = NEST C "ffiver_value";
+  print ((value, newline))
+END

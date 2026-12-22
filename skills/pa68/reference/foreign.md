@@ -232,7 +232,12 @@ A library the program needs is named in a pragmat, `PR link "name" PR` (the name
 the mathematical library), in any unit of the program; `-L DIR` says where it lies. The compiling wrappers link it,
 the run wrappers and the interpreters load it before the program runs, and a session (`pa68i`, `--native` too)
 those of the units given with `--standard` and `--prelude` before its first prompt, those of an input before the
-input runs. A library that is not found is a link error: nothing is run.
+input runs. A library that is not found is a link error: nothing is run. So is a C function or object of a hole that no
+library of the program has (the libraries of its link pragmats, the C library and its companions), also where the
+hole stands in a routine that is never called, and a thread-local object (`errno`), which a hole cannot name. The
+system's linker decides on every engine (the interpreters ask it too, so they need the C compiler for such a
+program): the libraries may be named in any order, a symbol two libraries define is the first one's, and each library
+is part of the program whether or not the program calls a function of it.
 
 ```algol68 program cube.a68
 PR link "m" PR

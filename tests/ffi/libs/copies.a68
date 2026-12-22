@@ -1,0 +1,10 @@
+COMMENT the data a library shares with the engine through the copy the engine has of it (environ, stdout, stderr): a hole
+  onto each gives the copy the library uses, on every engine COMMENT
+PR link "pa68fficopy" PR
+BEGIN
+  REF FOREIGN env = NEST C "&environ", out = NEST C "&stdout", err = NEST C "&stderr";
+  PROC (FOREIGN) INT same_env = NEST C "fficopy_env", same_out = NEST C "fficopy_out", same_err = NEST C "fficopy_err";
+  print ((same_env (env), newline));
+  print ((same_out (out), newline));
+  print ((same_err (err), newline))
+END

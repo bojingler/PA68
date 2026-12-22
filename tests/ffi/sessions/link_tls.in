@@ -1,0 +1,3 @@
+INT k = 4
+REF INT32 e = NEST C "&errno"; SKIP
+k + 1

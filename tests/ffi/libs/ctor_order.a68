@@ -1,0 +1,7 @@
+COMMENT the constructors of the libraries run before the program in the reverse of the order the pragmats name them, as
+  the system initialises the libraries a linked program has COMMENT
+PR link "pa68ffictor" PR PR link "pa68ffineeds" PR PR link "pa68ffitest" PR
+BEGIN
+  PROC INT runs = NEST C "ffictor_runs";
+  print ((runs, newline))
+END

@@ -1,0 +1,7 @@
+COMMENT a library a link pragmat names defines a function of the C library: the linked program takes the library's, and
+  so does every engine (the C library is no preloaded object of the engine's) COMMENT
+PR link "pa68ffilabs" PR
+BEGIN
+  PROC (INT) INT ab = NEST C "labs";
+  print ((ab (-3), newline))
+END

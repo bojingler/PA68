@@ -1,0 +1,7 @@
+COMMENT a library whose name names a script for the linker in a -L directory (INPUT of the test library): read as the
+  linker reads it, on every engine COMMENT
+PR link "pa68ffiscript" PR
+BEGIN
+  PROC (INT) INT reg = NEST C "ffitest_register";
+  print ((reg (4), newline))
+END

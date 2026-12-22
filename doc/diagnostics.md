@@ -271,14 +271,15 @@ spec/foreign_interface.md section 10 lists the codes; a hole is `NEST C "symbol"
 | `E-FFI-6` | a hole marked both `PURE` and `BLOCKING` | coercion | `tests/run/fail_foreign.a68` |
 | `E-FFI-7` | a hole that names a language other than `C` and `PA68` | coercion | `tests/run/fail_foreign.a68` |
 | `E-FFI-8` | `NEST PA68` (an intrinsic of the standard environment) in a unit that is not of the standard environment | coercion | `tests/coerce/intrinsic_bad.a68` |
-| `E-FFI-9` | the symbol of a hole onto C that is not a C identifier, with `&` before it for an object's address | coercion | `tests/run/fail_foreign.a68` |
-| `E-FFI-10` | a link pragmat that names no library in the form of section 7 (`PR link "name" PR`) | coercion | `tests/run/fail_foreign.a68` |
+| `E-FFI-9` | the symbol of a hole onto C that is not a C identifier of fewer than 4096 characters, with `&` before it for an object's address | coercion | `tests/run/fail_foreign.a68` |
+| `E-FFI-10` | a link pragmat that names no library in the form of section 7 (`PR link "name" PR`, fewer than 4096 characters) | coercion | `tests/run/fail_foreign.a68` |
 | `E-FFI-11` | `BLOCKING` where the standard prelude given has not the two routines the call is made between (`pa68_blocking_begin`, `pa68_blocking_end`) | lowering | `tests/ir/foreign_blocking.a68` |
 | `E-FFI-12` | `BLOCKING` on a hole that is no C function required as a routine: an intrinsic, an object | coercion | `tests/run/fail_foreign.a68` |
 | `E-FFI-13` | a vector kernel of the runtime (`pa68_vec_...`) applied outside the modules of the library | coercion | `tests/run/fail_kernel.a68` |
 | `E-FFI-14` | a routine parameter of a hole marked `PURE` that is no pure routine: a pure C function calls back on the task that calls it (X215) | coercion | `tests/run/fail_callback_modes.a68` |
 | `E-FFI-15` | the intrinsic `callback` or `release callback` of another shape than the body of a routine text of one parameter that an identity declaration declares (not an operation's), a routine C may call, yielding `FOREIGN`, respectively of one `FOREIGN` parameter yielding `VOID` (X215c) | coercion | `tests/run/fail_callback_durable.a68` |
 | `E-FFI-16` | a pending part that does not fit (D120): on a hole that is no C function given routines, more units than routine parameters, a unit that needs an environ, a routine that yields `VOID` or a structure (X215) | coercion | `tests/run/fail_callback_modes.a68` |
+| `E-FFI-17` | the symbol of a hole onto C of a form the compilers give a program's own routines, frames and tables, global or local to the object (the program's own definition would answer it, X235). The native text, `pa_` or an attempt's `pa_a1_` before: `r1`, `r1_tag`, `g`, `g1`, `s1_2`, `th1`, `map1`, `cba1`, `cbi1`, `vb1`, `desc_1`, `fields_1`, `offsets_1`, `name_1`, `vecsites_1`, `vecuses_1`, `vecprofiles_1`, `digest_1`, `entry`, `level_check`, `globals`, `npos`, `npos_count`, `unit_name`, `native_entry`, `native_globals`, `native_global_count`, `native_checks`, `program`, `pos`, `unit_checks_of`; the C text: `r1`, `th1`, `g1`, `str1`, `str_1_2n`, `str_1_2v`, `copy_1`, `assign_1`, `init_1`, `variant_1`, `scope_1`; a separately compiled module: anything that begins `pa68m_`, `pa68d_`, `pa68n_` (1 stands for any number) | coercion | `tests/run/fail_emitter_names.a68` |
 
 ## The intermediate representation (`E-IR`)
 

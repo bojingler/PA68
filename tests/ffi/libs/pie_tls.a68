@@ -1,0 +1,7 @@
+COMMENT a member of an archive compiled -fPIE with a thread-local variable of its own: refused on every engine with the
+  same line COMMENT
+PR link "pa68ffipiet" PR
+BEGIN
+  PROC (INT) INT tick = NEST C "ffipiet_tick";
+  print ((tick (1), newline))
+END
