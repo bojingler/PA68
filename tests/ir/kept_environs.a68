@@ -1,0 +1,17 @@
+COMMENT kept_environs - which loops and which specifications of a conformity clause enter an age entry and a copy entry (`enter
+  age`, `enter copy`, `leave keep`): a loop whose control an event routine applies (a), or a unit of a format (b); a
+  specification whose identifier an event routine for character errors applies (c).  Not: a loop without routine texts
+  (d), a loop whose control only a routine of another mode applies (e: a fresh age), also one that takes a file and
+  yields nothing (j), an event routine over what the DO part declares (h: the bracket of the DO part) or over nothing of
+  the loop (i), the other specification of (c) COMMENT
+BEGIN
+  FILE f; STRING s := "x"; associate (f, s); INT sum := 0; UNION (INT, BOOL) u := 1;
+  FOR a TO 1 DO on_logical_file_end (f, (REF FILE g) BOOL: a = 1) OD;
+  FOR b TO 1 DO printf ($ n (b) d $) OD;
+  CASE u IN (INT c): on_char_error (f, (REF FILE g, REF CHAR k) BOOL: c = 1), (BOOL c): sum +:= ABS c ESAC;
+  FOR d TO 9 DO sum +:= d OD;
+  FOR e TO 9 DO PROC (INT) INT p = (INT i) INT: i + e; sum +:= p (e) OD;
+  FOR h TO 9 DO INT twice = 2 * h; on_logical_file_end (f, (REF FILE g) BOOL: twice = 1) OD;
+  FOR i TO 9 DO on_logical_file_end (f, (REF FILE g) BOOL: FALSE) OD;
+  FOR j TO 9 DO PROC (REF FILE) VOID end_line = (REF FILE g) VOID: (j = 1 | newline (g)); end_line (f) OD
+END

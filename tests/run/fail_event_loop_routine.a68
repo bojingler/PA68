@@ -1,0 +1,18 @@
+COMMENT fail_event_loop_routine - as fail_event_loop in a routine's frame, the loop left by a jump to a label behind it: the
+  routine for the logical end is over the control of a loop that has ended, F-scope where the file calls it COMMENT
+BEGIN
+  PROC work = (REF FILE f) VOID:
+    BEGIN
+      STRING s;
+      FOR i WHILE i < 9 DO
+        on_logical_file_end (f, (REF FILE g) BOOL: (print (("turn ", whole (i, 0), new_line)); i > 5));
+        IF i = 3 THEN GOTO out FI
+      OD;
+    out:
+      print (("left the loop", new_line));
+      get (f, s); get (f, s);
+      print (("not reached", new_line))
+    END;
+  STRING text := "ab"; FILE f; associate (f, text);
+  work (f)
+END

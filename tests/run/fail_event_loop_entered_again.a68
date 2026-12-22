@@ -1,0 +1,14 @@
+COMMENT fail_event_loop_entered_again - an event routine over the control of the inner loop, set in its first elaboration and
+  called in its second: another environ of the same control, F-scope COMMENT
+BEGIN
+  [1 : 1] [1 : 4] [1 : 4] CHAR book; FOR l TO 4 DO FOR c TO 4 DO book[1][l][c] := "." OD OD;
+  FILE f; associate (f, book);
+  FOR j TO 2 DO
+    FOR i TO 2 DO
+      IF i = 1 AND j = 1 THEN on_line_end (f, (REF FILE g) BOOL: (print (("in turn ", whole (i, 0), new_line)); newline (g); TRUE)) FI;
+      print (("outer ", whole (j, 0), ", inner ", whole (i, 0), new_line));
+      IF j = 1 THEN put (f, "abc") ELSE put (f, "de") FI
+    OD
+  OD;
+  print (("not reached", new_line))
+END

@@ -261,12 +261,12 @@ module's scope: the stricter case of `spec/modules.md` section 10.
 | `par` | — | `a` extra first (routines of the constituents), `b` count |
 | `assert` | — | `a` BOOL |
 | `fail` | — | `a` failure class; for class 2 (an application before its declaration is elaborated) `b` the symbol of the identifier or the operator, `c` 1 an identifier, 2 an operator: the failure names it (X153) |
-| `enter`, `leave` | — | environ brackets of a local clause; `enter` `c` 1 an age entry and 2 a copy entry, `leave` `a` 1 a leave that releases nothing: the entries of a clause of labels whose label a text reaches (X237; the dump says `enter age`, `enter copy`, `leave keep`) |
+| `enter`, `leave` | — | environ brackets of a local clause; `enter` `c` 1 an age entry and 2 a copy entry, `leave` `a` 1 a leave that releases nothing: the entries of an environ without storage that a routine a file can keep needs, so that its age is among the brackets while it runs: a clause of labels whose label a text reaches, a loop whose control, an alternative of a conformity clause whose identifier an event routine or a unit of a format applies (the dump says `enter age`, `enter copy`, `leave keep`) |
 | `loop test` | BOOL | `a` control, `b` by, `c` to (RR 3.5.2: by > 0 → control ≤ to; by < 0 → control ≥ to; by = 0 → TRUE) |
 | `loop step` | INT | `a` control + `b` by |
 | `conforms` | BOOL | `a` united value, mode: the alternative's mode (a constituent, or a union of constituents) |
 | `unwrap` | the constituent | `a` united value, mode: the alternative's mode |
-| `env` | INT, the age of an environ | `a` 0: the current environ's; 1: a fresh age, for an environ that has no bracket (that of a loop's control, RR 3.5.2 Step 1; a conformity alternative; a clause that only has labels); 2: the age of the frame `b` static links up (the scope `capture` is given where `closure` would say "that frame's"). The lowering keeps the age in a slot when a routine text has the environ as its necessary environ and a newer local environ lies between, or the environ has no bracket |
+| `env` | INT, the age of an environ | `a` 0: the current environ's; 1: a fresh age, for an environ that has neither a bracket nor the entries of `enter` (that of a loop's control, RR 3.5.2 Step 1; a conformity alternative; a clause that only has labels); 2: the age of the frame `b` static links up (the scope `capture` is given where `closure` would say "that frame's"). The lowering keeps the age in a slot when a routine text has the environ as its necessary environ and a newer local environ lies between, or the environ has no bracket |
 
 Standard-prelude routines whose body is a hole are called through `hole` directly when
 the callee is statically known; their routine values (`closure`) exist for first-class use.

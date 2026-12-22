@@ -109,8 +109,6 @@ what it still needs (the items are under their areas below):
 - No soundness defect of the deterministic extensions known, confirmed by an independent review of the front end's
   rules: the reviews are done (2026-12-11 and 2026-12-12; X204, X209 and X211 repaired their findings). What the
   promise still needs:
-  - meanings that change when corrected: a routine kept by a file over a loop's control or a conformity clause's
-    specification that has ended fails with `F-scope` (decided 2026-12-21, D132; X249, in work);
   - engines that disagree: a union that holds a `LONG REAL` or `LONG COMPL` beside a larger mode loses bits through C
     where the C compiler copies it by its long double (X244, in work); a library's own calls into another library
     (Foreign interface, below).
@@ -193,10 +191,8 @@ construct costs in `doc/`.
 
 - [later] A format-end routine that gives the file a format of literals alone is called once: behind the literals the
   Report calls it again (RR 10.3.5.b), PA/68 fails with "the format is exhausted".
-- [Beta 1] An event routine or a format's routine over a loop's control or a conformity clause's specification, called
-  when the loop or the clause has ended, runs (X123 judges it by the bracket around, `event_alive` (b)); by D74's letter
-  its environ has ended, and inside a clause of labels whose label a routine reaches it fails so since X237
-  (`fail_labels_loop_control`).  The owner's question.
+- [0.6.0] The failure of an event routine or a format's routine whose environ has ended names where the routine was set,
+  as the jump's failure does (D127); it says only that the environ has ended.
 - [Beta 2] The reference interpreter's reads of a pipe or a terminal hold the other constituents of a parallel clause,
   where the compiled runtime's reads let them go on (X151); at the first stage it reads a byte a system call.
 - [Beta 2] A string's book is quadratic in its lines: every newline hands the whole text to the string

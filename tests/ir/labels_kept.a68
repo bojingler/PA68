@@ -1,9 +1,10 @@
 COMMENT labels_kept - (X237) which clauses of labels enter an age entry and a copy entry (`enter age`, `enter copy`,
   `leave keep`): a clause whose label a routine text inside it reaches (a), a unit of a format (c), a jump that yields a
-  routine (d), and the clause around a loop whose routine applies the loop's control and the clause's label (f).  Not: a
-  clause whose labels only its own jumps reach (b), a clause that declares (a bracket as before, e), a loop (a fresh age
-  as before, g).  The current environ inside is that around: the scope of the routine of (f) is the loop's fresh age,
-  the closures over the program's range in (a) take the frame's age COMMENT
+  routine (d), and the clause around a loop whose routine applies the loop's control and the clause's label (f), whose loop
+  has its own pair of entries inside the clause's; a loop alone whose control a kept routine applies (g).  Not: a
+  clause whose labels only its own jumps reach (b), a clause that declares (a bracket as before, e).  The current
+  environ inside is that around: the scope of the routine of (f) is the age of the loop's entry, the closures over the
+  program's range in (a) take the frame's age (kept_environs.a68 has the loops and the alternatives) COMMENT
 BEGIN
   FILE f; STRING s := "x"; associate (f, s);
   (on_logical_file_end (f, (REF FILE g) BOOL: GOTO a); a: SKIP);

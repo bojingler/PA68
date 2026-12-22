@@ -1,0 +1,11 @@
+COMMENT fail_format_scope_specification - as fail_format_scope_loop, the replicator over the identifier of a specification
+  in a conformity clause COMMENT
+BEGIN
+  UNION (INT, BOOL) u := 2;
+  BEGIN
+    CASE u IN (INT i): (printf (($ n (i) d l $, 1)); printf (22)), (BOOL b): SKIP ESAC;
+    print (("the clause has ended", new_line));
+    printf (3);
+    print (("not reached", new_line))
+  END
+END

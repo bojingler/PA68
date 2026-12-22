@@ -156,119 +156,105 @@ every character, spread 086): a routine that `check pos` calls at the end of a l
 goes on in the next line up to the new one (the review of X214: the terminator was taken once a string;
 `tests/transput/term_in_routine.a68`).
 
-The Report's distinction between a line's content and its room matters for memory books:
-reading stops at the content, writing may fill the room (`maxc`). A line longer than its room (the
-text of a named book's host file, where the book is opened again in the run that established it and
-has its bounds again; until X236 also a line that a format wrote behind its end) is read as far as
-its room, and no place behind its room is taken for good, by a reader
-or by a writer: the Report's `line ended` asks the book bounds (RR 10.3.1.5.f, spread 077; X214:
-until then `pa68_ahead` took such a place for good; `tests/transput/line_room.a68`). Only the line of the
-logical end has the room: every book in memory is compressible (a book of fixed size is not), and the Report's
-`newline` (`newpage`) shortens the line of the logical end to its characters where it leaves it (RR
-10.3.1.6.aa, c, d), while a text read in has lines of their own lengths (aa). So a line before
-the line of the logical end has its characters as its book bounds (RR 10.3.1.5.e), for a writer as
-for a reader (`pa68_line_room`): a character behind them finds the line ended (formatless output takes it to the
-next line by the default newline, a format calls the line-end routine), a number given to `put` that is wider
-than the line is undefined (RR 10.3.3.1.a), and `set` and `set char number` take no place further than the one
-behind the line (`tests/transput/compressed_lines.a68`, `fail_compressed_value.a68`,
-`fail_set_compressed.a68`). `newpage` at the logical end shortens its page the same way (RR 10.3.1.6.d):
-where the line of the logical end holds no character the page ends with the line before it, also where that
-line is the empty one a text read in left behind its last newline (`tests/transput/newpage_read_in.a68`).
-`check pos` is the Report's
-(RR 10.3.3.2.c, spread 087; X150): a good page first, which asks the logical end of a reader, the
-physical end of a writer and the end of the page, with `newpage` where the page-end routine yields
-false; then the line-end routine, again while it yields true and the line has still ended; no
-default newline (the Report's `next pos` is what formatless transput uses to move on). A routine
-that yields true is asked again while the line or the page has still ended, as the Report has it,
-and one that yields true and changes nothing of the file fails (decision D118, X213: "An event
-routine that changes nothing", below); until X213 such a routine was given up, once in a call of
-`check pos` and after a hundred calls elsewhere, and the transput went on (at the physical end it
-failed as without a routine). The default line-end routine is not called: it yields false and changes
-nothing, and the tests before it have asked what a good page would ask behind it (a line read as
-a string paid a tenth more for those, X150's review). So a
-string that is read where a newline has taken the position behind the last line of a page goes
-on at the next page (`tests/transput/read_page_end.a68`), and a format that writes behind the
-last line of a page writes on the next. Until X150 `check pos` called one event routine and
-nothing else. A character under a format is written where `check pos` leaves the position, as
-the Report's `put char` writes it (RR 10.3.3.1.b, spread 084): at the physical end it finds no
-line beyond the book, and where the line has ended and its routine (the default, or the
-program's) did not mend it, `put char` is undefined; both are `F-transput` ("the book has no
-page left (the physical file end)", "writing beyond the end of the line"), as a character read
-there is (`get char`, RR 10.3.3.2.b, spread 086: "reading beyond the end of the line").
-`check pos` makes no newline of its own (RR 10.3.1.6.dd, spread 078: the default actions of the
-events are "except in the case of formatted transput"): a format that writes past the end of a
-line where no routine mends it fails, and a routine that makes a newline mends it, whether it yields
-true (`check pos` asks again and finds a good line) or false (the character goes on behind the
-newline). Formatless transput (`put`, `get`, a general pattern) and the alignment `x` go through
-`next pos` and `space`, whose default action at a line end is a newline. The standard
-output, `create` and strings as books have no bound on the line of the logical end (a line before it has
-its characters, above); `establish` with a number of characters and rows of characters have one. Until X236 such a character was written behind the
-end of its line (a stream's line grew beyond the characters `establish` gave it, a named book's
-beyond its room; a book of fixed size refused it as "writing outside the associated text";
-`tests/transput/fail_format_line_ended*.a68`, `format_line_end.a68`,
-`fail_format_read_line_ended*.a68`). The literal a choice pattern chooses is written in write mood
-behind its replicators, which may have read the file (put insertion sets it, RR 10.3.5.1.a, 10.3.5.g),
-and read in read mood on input; behind the picture's own insertion, staticized there with its
-routines, the record is looked up again (the review of X236). Event routines and associated names are stored in the
-file table through the holes `primal routine`/`primal name`, which count them as primal. The
-scope of an associated name is checked where the file is associated (above). An event routine may
-be set over any environ and is checked where the file calls it (X123, decision D74: the Report
-requires the scope at the setter, RR 10.3.1.3 with 5.2.1.2.b, which would refuse the common
-`on logical file end (stand in, (REF FILE f) BOOL: GOTO done)`): where the environ that holds
-the routine's storage has ended (its frame has returned, its bracket has been left), the program
-fails there with F-scope, `an event routine is called whose environ has ended`. Where the routine
-is set, the engine takes a witness of that environ: the age of the routine's frame and of the
-innermost bracket of the frame around its necessary environ; where the file calls the routine,
-it asks whether the witness lives. The reference interpreter looks for an activation with the
-routine's frame (the running task's, a task's above it, a live constituent's). The compiled
-engines keep a registry of the frames on a stack that event routines were set over: the witness
-enters the frame, and it leaves where its routine returns (a routine that is the home of a routine
-text tells the runtime, while anything is registered), where a jump arrives above it on its stack,
-or with the stack of a fiber that ends; a frame's bytes do not tell (the calls behind a routine
-that has returned may occupy its place without writing the word of its age: through C with the
-optimiser a dead routine was called so). For the program's and the modules' frames, which are
-static storage, only the bracket is asked for. A clause of labels (one that declares nothing, RR
-3.2.2.b: an environ of its own) whose label a routine text or a unit of a format inside it reaches
-enters two entries of its frame's brackets that hold no storage (X237): the witness takes the newest
-bracket not newer than the routine's scope, which is the clause's while it runs, so a routine that
-would jump back into a clause that has ended (normally, by a jump, by a completer; a clause entered
-again is another environ) fails where it is called, as one over a block does (the jump would end an
-elaboration of the clause that no longer exists, RR 5.4.4.2); `tests/run/fail_labels_*.a68`. An
-environ without storage of its own (a loop's control, an alternative of a conformity clause) is
-judged by the bracket around it: a routine over a loop that has finished, inside a block that
-lives, is called; inside such a clause of labels it is judged by the clause, whether or not it applies the
-clause's label, as D74's letter has it (`tests/run/fail_labels_loop_control.a68`; X123's reading outside is the
-owner's question). Routines of primal scope (the defaults, texts that need nothing), over the own environ of
-the program or a module, or over a frozen environment are always called. Behind a jump to `fin`, or a stop that
-revokes, every environ of the particular program has ended (X242): while the postludes are elaborated, the witness
-of a routine over one says ended (the prelude's `pa68_fin` tells the engine, by the holes `revoked` and `revoking`,
-when the revocation begins and which frames the modules not yet revoked have; those, and environs made since, live).
-A witness also keeps where its routine was set: a setter (the seven `on ...` routines; `putf`,
-`getf`, `printf`, `writef`, `readf` for the routines of the formats they associate) takes the origin of the transput
-into the witness (the program's innermost call of the transput: the setter's own call where it is called
-directly, through a routine variable too, or the call around it), and the prelude brackets every
-call of a kept routine (`kept call`, `kept done`); a jump that fails because its clause is no longer elaborated or is
-another constituent's names that place, or the routine text where the jump is made within no such call.  The place is
-the program's call (a call inside the standard prelude, printf's putf, is no origin: printf's is), and the calls are those still
-running: a jump forgets the calls it leaves, and a jump to `fin` or a stop that revokes forgets every call made before
-the revocation began (their environs have ended with the particular program).
-The price is the witness's third word, paid where views pile up: every setter call gives the `FILE` a view of its own
-(X124) and no view is given back, so a loop of setters leaks a view a call, 626 bytes where it leaked 501 natively.  A
-loop of `on value error` calls, by rounds against the build before (plain, then with `--opt`): 11 and 8 % slower on the
-reference interpreter of the bootstrap stage, 31 and 13 % on the stage-1 one, 11 and 10 % natively, 17 and 11 % through
-C, 12 % on the compiled session.  Natively, two million calls over seven placements of the text: 11 to 13.5 %, of which
-the two holes about 0.5 % and the larger witness about 11 % (`PA68_GC=verbose`: 1003 MB allocated in all where 1253 now,
-a peak heap of 868 MB where 1127, collections 413 ms where 461, and the arenas crossed a doubling).  On the stage-1
-interpreter, 8000 calls, it is one collection more, at the end where the heap is largest: 8 collections in 49 ms where 7
-took 11 (1.21 million elements walked where 0.40), of the 54 ms the run takes more (311 MB allocated where 294): so its
-figure goes up and down with where the loop's end falls against the collections.  A program that sets its routines a
-few times pays nothing measurable.  The transput itself (printf, putf with a dynamic replicator, print) moves by less
-than 2 % on every engine but one row: putf with a dynamic replicator, natively with `--opt`, 2.3 % over seven placements
-of the text (0.8 to 8.3; print beside it 1.1), where the setter's place and `kept done` are taken through prelude
-routines
-of their own (a parameterless hole that is deprocedured is called through its routine), about forty instructions each. Event routines are
-called on the main thread only: transput inside a task is E-EFF-2. `tests/run/event_alive.a68` has
-the cases that live, `tests/run/fail_event_*.a68` those that have ended.
+The Report's distinction between a line's content and its room matters for memory books: reading stops at the content,
+writing may fill the room (`maxc`). A line longer than its room (the text of a named book's host file, where the book is
+opened again in the run that established it and has its bounds again; until X236 also a line that a format wrote behind
+its end) is read as far as its room, and no place behind its room is taken for good, by a reader or by a writer: the
+Report's `line ended` asks the book bounds (RR 10.3.1.5.f, spread 077; X214: until then `pa68_ahead` took such a place
+for good; `tests/transput/line_room.a68`). Only the line of the logical end has the room: every book in memory is
+compressible (a book of fixed size is not), and the Report's `newline` (`newpage`) shortens the line of the logical end
+to its characters where it leaves it (RR 10.3.1.6.aa, c, d), while a text read in has lines of their own lengths (aa).
+So a line before the line of the logical end has its characters as its book bounds (RR 10.3.1.5.e), for a writer as for
+a reader (`pa68_line_room`): a character behind them finds the line ended (formatless output takes it to the next line
+by the default newline, a format calls the line-end routine), a number given to `put` that is wider than the line is
+undefined (RR 10.3.3.1.a), and `set` and `set char number` take no place further than the one behind the line
+(`tests/transput/compressed_lines.a68`, `fail_compressed_value.a68`, `fail_set_compressed.a68`). `newpage` at the
+logical end shortens its page the same way (RR 10.3.1.6.d): where the line of the logical end holds no character the
+page ends with the line before it, also where that line is the empty one a text read in left behind its last newline
+(`tests/transput/newpage_read_in.a68`). `check pos` is the Report's (RR 10.3.3.2.c, spread 087; X150): a good page
+first, which asks the logical end of a reader, the physical end of a writer and the end of the page, with `newpage`
+where the page-end routine yields false; then the line-end routine, again while it yields true and the line has still
+ended; no default newline (the Report's `next pos` is what formatless transput uses to move on). A routine that yields
+true is asked again while the line or the page has still ended, as the Report has it, and one that yields true and
+changes nothing of the file fails (decision D118, X213: "An event routine that changes nothing", below); until X213 such
+a routine was given up, once in a call of `check pos` and after a hundred calls elsewhere, and the transput went on (at
+the physical end it failed as without a routine). The default line-end routine is not called: it yields false and
+changes nothing, and the tests before it have asked what a good page would ask behind it (a line read as a string paid a
+tenth more for those, X150's review). So a string that is read where a newline has taken the position behind the last
+line of a page goes on at the next page (`tests/transput/read_page_end.a68`), and a format that writes behind the last
+line of a page writes on the next. Until X150 `check pos` called one event routine and nothing else. A character under a
+format is written where `check pos` leaves the position, as the Report's `put char` writes it (RR 10.3.3.1.b, spread
+084): at the physical end it finds no line beyond the book, and where the line has ended and its routine (the default,
+or the program's) did not mend it, `put char` is undefined; both are `F-transput` ("the book has no page left (the
+physical file end)", "writing beyond the end of the line"), as a character read there is (`get char`, RR 10.3.3.2.b,
+spread 086: "reading beyond the end of the line"). `check pos` makes no newline of its own (RR 10.3.1.6.dd, spread 078:
+the default actions of the events are "except in the case of formatted transput"): a format that writes past the end of
+a line where no routine mends it fails, and a routine that makes a newline mends it, whether it yields true (`check pos`
+asks again and finds a good line) or false (the character goes on behind the newline). Formatless transput (`put`,
+`get`, a general pattern) and the alignment `x` go through `next pos` and `space`, whose default action at a line end is
+a newline. The standard output, `create` and strings as books have no bound on the line of the logical end (a line
+before it has its characters, above); `establish` with a number of characters and rows of characters have one. Until
+X236 such a character was written behind the end of its line (a stream's line grew beyond the characters `establish`
+gave it, a named book's beyond its room; a book of fixed size refused it as "writing outside the associated text";
+`tests/transput/fail_format_line_ended*.a68`, `format_line_end.a68`, `fail_format_read_line_ended*.a68`). The literal a
+choice pattern chooses is written in write mood behind its replicators, which may have read the file (put insertion sets
+it, RR 10.3.5.1.a, 10.3.5.g), and read in read mood on input; behind the picture's own insertion, staticized there with
+its routines, the record is looked up again (the review of X236). Event routines and associated names are stored in the
+file table through the holes `primal routine`/`primal name`, which count them as primal. The scope of an associated name
+is checked where the file is associated (above). An event routine may be set over any environ and is checked where the
+file calls it (X123, decision D74: the Report requires the scope at the setter, RR 10.3.1.3 with 5.2.1.2.b, which would
+refuse the common `on logical file end (stand in, (REF FILE f) BOOL: GOTO done)`): where the environ that holds the
+routine's storage has ended (its frame has returned, its bracket has been left), the program fails there with F-scope,
+`an event routine is called whose environ has ended`. Where the routine is set, the engine takes a witness of that
+environ: the age of the routine's frame and of the innermost bracket of the frame around its necessary environ; where
+the file calls the routine, it asks whether the witness lives. The reference interpreter looks for an activation with
+the routine's frame (the running task's, a task's above it, a live constituent's). The compiled engines keep a registry
+of the frames on a stack that event routines were set over: the witness enters the frame, and it leaves where its
+routine returns (a routine that is the home of a routine text tells the runtime, while anything is registered), where a
+jump arrives above it on its stack, or with the stack of a fiber that ends; a frame's bytes do not tell (the calls
+behind a routine that has returned may occupy its place without writing the word of its age: through C with the
+optimiser a dead routine was called so). For the program's and the modules' frames, which are static storage, only the
+bracket is asked for. A clause of labels (one that declares nothing, RR 3.2.2.b: an environ of its own) whose label a
+routine text or a unit of a format inside it reaches enters two entries of its frame's brackets that hold no storage
+(X237): the witness takes the newest bracket not newer than the routine's scope, which is the clause's while it runs, so
+a routine that would jump back into a clause that has ended (normally, by a jump, by a completer; a clause entered again
+is another environ) fails where it is called, as one over a block does (the jump would end an elaboration of the clause
+that no longer exists, RR 5.4.4.2); `tests/run/fail_labels_*.a68`. A loop's control and the specification of an
+alternative of a conformity clause are environs without storage of their own too, the loop's one environ for all its
+turns (RR 3.5.2 Step 1, 3.4.2.b): a loop whose control an event routine or a routine of a format applies, and an
+alternative whose identifier one applies, enter two such entries, and the routine fails where it is called once the
+loop, or the alternative's unit, has ended, however it ended (`tests/run/fail_event_loop*.a68`,
+`fail_event_specification*.a68`, `fail_format_scope_loop.a68`, `fail_format_scope_specification.a68`; `event_loops.a68`
+has those that live). Any other loop and alternative enters nothing (`tests/ir/kept_environs.a68`). Routines of primal
+scope (the defaults, texts that need nothing), over the own environ of the program or a module, or over a frozen
+environment are always called. Behind a jump to `fin`, or a stop that revokes, every environ of the particular program
+has ended (X242): while the postludes are elaborated, the witness of a routine over one says ended (the prelude's
+`pa68_fin` tells the engine, by the holes `revoked` and `revoking`, when the revocation begins and which frames the
+modules not yet revoked have; those, and environs made since, live). A witness also keeps where its routine was set: a
+setter (the seven `on ...` routines; `putf`, `getf`, `printf`, `writef`, `readf` for the routines of the formats they
+associate) takes the origin of the transput into the witness (the program's innermost call of the transput: the setter's
+own call where it is called directly, through a routine variable too, or the call around it), and the prelude brackets
+every call of a kept routine (`kept call`, `kept done`); a jump that fails because its clause is no longer elaborated or
+is another constituent's names that place, or the routine text where the jump is made within no such call.  The place is
+the program's call (a call inside the standard prelude, printf's putf, is no origin: printf's is), and the calls are
+those still running: a jump forgets the calls it leaves, and a jump to `fin` or a stop that revokes forgets every call
+made before the revocation began (their environs have ended with the particular program). The price is the witness's
+third word, paid where views pile up: every setter call gives the `FILE` a view of its own (X124) and no view is given
+back, so a loop of setters leaks a view a call, 626 bytes where it leaked 501 natively.  A loop of `on value error`
+calls, by rounds against the build before (plain, then with `--opt`): 11 and 8 % slower on the reference interpreter of
+the bootstrap stage, 31 and 13 % on the stage-1 one, 11 and 10 % natively, 17 and 11 % through C, 12 % on the compiled
+session.  Natively, two million calls over seven placements of the text: 11 to 13.5 %, of which the two holes about 0.5
+% and the larger witness about 11 % (`PA68_GC=verbose`: 1003 MB allocated in all where 1253 now, a peak heap of 868 MB
+where 1127, collections 413 ms where 461, and the arenas crossed a doubling).  On the stage-1 interpreter, 8000 calls,
+it is one collection more, at the end where the heap is largest: 8 collections in 49 ms where 7 took 11 (1.21 million
+elements walked where 0.40), of the 54 ms the run takes more (311 MB allocated where 294): so its figure goes up and
+down with where the loop's end falls against the collections.  A program that sets its routines a few times pays nothing
+measurable.  The transput itself (printf, putf with a dynamic replicator, print) moves by less than 2 % on every engine
+but one row: putf with a dynamic replicator, natively with `--opt`, 2.3 % over seven placements of the text (0.8 to 8.3;
+print beside it 1.1), where the setter's place and `kept done` are taken through prelude routines of their own (a
+parameterless hole that is deprocedured is called through its routine), about forty instructions each. Event routines
+are called on the main thread only: transput inside a task is E-EFF-2. `tests/run/event_alive.a68` has the cases that
+live, `tests/run/fail_event_*.a68` those that have ended.
 
 A format that a file keeps has the same rule (X132, decision D76): associating a format is
 always allowed, and where the file calls a routine of the format (the unit of a dynamic
@@ -310,11 +296,11 @@ of the deepest of 10000 levels 0.130 s (0.125, 0.92).
 bounds its cost.
 
 `tests/run/format_scope_alive.a68` and `format_scope_own.a68` have the cases that live,
-`tests/run/fail_format_scope_*.a68` those that have ended (a block, a routine that has returned,
-one left by a jump, a later activation at the same place, a constituent of a parallel clause, a
-format pattern, the width of a general pattern, reading, a literal of a choice, routines of one
-format over environs of which one has ended); `tests/repl/formatscope.in` a format over a variable
-of the session kept from one input to the next.
+`tests/run/fail_format_scope_*.a68` those that have ended (a block, a routine that has returned, one left by a jump, a
+later activation at the same place, a constituent of a parallel clause, a format pattern, the width of a general
+pattern, reading, a literal of a choice, routines of one format over environs of which one has ended, a loop's control,
+a conformity clause's specification); `tests/repl/formatscope.in` a format over a variable of the session kept from one
+input to the next.
 
 ### An event routine that changes nothing (RR 10.3.1.3, decision D118, X213)
 

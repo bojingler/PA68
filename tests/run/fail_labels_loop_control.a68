@@ -1,9 +1,7 @@
 COMMENT fail_labels_loop_control - a routine for line ends over a loop's control (it applies the control and no label),
   set in the loop inside a clause of labels whose label another routine reaches (X237); called when the clause has ended
-  and the program's range runs.  The loop's environ lies inside the clause, and the witness judges the routine by the
-  clause: F-scope at the call.  This rests on the letter of D74 (a routine whose necessary environ has ended); the same
-  routine outside such a clause runs, judged by the bracket around as X123 read it (tests/run/event_alive.a68 (b)), and
-  this test changes if the owner keeps X123's reading (ROADMAP, Transput) COMMENT
+  and the program's range runs.  The loop's environ has ended, and the clause's around it: F-scope at the call, by the
+  one rule that holds outside such a clause too (fail_event_loop) COMMENT
 BEGIN
   [1 : 1] [1 : 3] [1 : 4] CHAR book; FOR l TO 3 DO FOR c TO 4 DO book[1][l][c] := "." OD OD;
   FILE f;

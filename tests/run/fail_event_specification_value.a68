@@ -1,0 +1,11 @@
+COMMENT fail_event_specification_value - as fail_event_specification, the clause a unit that yields a value, its alternative no
+  closed clause but a call that sets the routine and yields the value: F-scope COMMENT
+BEGIN
+  STRING text := "x"; FILE f; associate (f, text);
+  PROC set = (PROC (REF FILE, REF CHAR) BOOL p, INT yield) INT: (on_char_error (f, p); yield);
+  UNION (INT, CHAR) u := 7;
+  INT k = CASE u IN (INT i): set ((REF FILE g, REF CHAR c) BOOL: (c := REPR (ABS "0" + i); TRUE), i + 1), (CHAR c): ABS c ESAC;
+  print (("yielded ", whole (k, 0), new_line));
+  INT n; get (f, n);
+  print (("not reached ", whole (n, 0), new_line))
+END

@@ -1,0 +1,92 @@
+COMMENT event_loops - event routines and formats over the control of a loop or the identifier of a specification, called
+  while their environ lives: no failure.  (a) At later turns of the loop: one environ for the loop, the control as it
+  is at the call.  (b) Over the outer control, called inside the inner loop and behind it.  (c) In a routine that calls
+  itself, each activation's loop with its own.  (d) A name generated locally in a specification's alternative that sets
+  such a routine has the scope and the storage of the clause around.  (e) A loop whose DO part jumps to a label
+  of its own at every turn.  (f) In a constituent of a parallel clause that waits, called by its sibling.  (g) A routine
+  over what the DO part declares, set again at each turn.  (h) A loop inside the alternative inside a loop, and the
+  file handed back its first routine COMMENT
+BEGIN
+  PROC book = REF [] [] [] CHAR:
+    BEGIN HEAP [1 : 1] [1 : 5] [1 : 4] CHAR b; FOR l TO 5 DO FOR c TO 4 DO b[1][l][c] := "." OD OD; b END;
+  # (a) #
+  FILE fa; associate (fa, book);
+  FOR i TO 3 DO
+    IF i = 1 THEN on_line_end (fa, (REF FILE g) BOOL: (print (("(a) turn ", whole (i, 0), new_line)); newline (g); TRUE)) FI;
+    put (fa, "abc")
+  OD;
+  # (b) #
+  FILE fb; associate (fb, book);
+  FOR i TO 2 DO
+    on_line_end (fb, (REF FILE g) BOOL: (print (("(b) outer ", whole (i, 0), new_line)); newline (g); TRUE));
+    FOR j TO 2 DO put (fb, "abc") OD;
+    put (fb, "abc")
+  OD;
+  # (c) #
+  FILE fc; associate (fc, book);
+  PROC deeper = (INT n) VOID:
+    FOR i FROM n TO n + 1 DO
+      on_line_end (fc, (REF FILE g) BOOL: (print (("(c) level ", whole (n, 0), ", turn ", whole (i, 0), new_line)); newline (g); TRUE));
+      put (fc, "abc");
+      IF n < 2 AND i = n THEN
+        deeper (n + 1);
+        on_line_end (fc, (REF FILE g) BOOL: (print (("(c) again level ", whole (n, 0), ", turn ", whole (i, 0), new_line)); newline (g); TRUE));
+        put (fc, "defg")
+      FI
+    OD;
+  deeper (1);
+  # (d) #
+  FILE fd; associate (fd, book);
+  UNION (INT, CHAR) u := 5;
+  BEGIN
+    INT before := 1;
+    REF [] INT row = CASE u IN (INT i):
+      (on_line_end (fd, (REF FILE g) BOOL: (print (("(d) ", whole (i, 0), new_line)); newline (g); TRUE)); put (fd, "abcde");
+       LOC [1 : 4] INT) OUT LOC [1 : 1] INT ESAC;
+    FOR k TO 4 DO row[k] := k * k OD;
+    BEGIN [1 : 100] INT over; FOR k TO 100 DO over[k] := - k OD; before +:= over[1] END;
+    print (("(d) "));
+    FOR k TO 4 DO print ((whole (row[k], 0), " ")) OD;
+    print ((whole (before, 0), new_line))
+  END;
+  # (e) #
+  FILE fe; associate (fe, book);
+  INT turns := 0;
+  FOR i TO 3 DO
+    on_line_end (fe, (REF FILE g) BOOL: (print (("(e) turn ", whole (i, 0), new_line)); newline (g); TRUE));
+    IF ODD i THEN GOTO next FI;
+    put (fe, "abcde");
+    next: turns +:= i
+  OD;
+  print (("(e) ", whole (turns, 0), new_line));
+  # (f) #
+  FILE ff; associate (ff, book);
+  SEMA set = LEVEL 0, done = LEVEL 0;
+  PAR (FOR i FROM 7 TO 7 DO on_line_end (ff, (REF FILE g) BOOL: (print (("(f) ", whole (i, 0), new_line)); newline (g); TRUE)); UP set; DOWN done OD,
+       (DOWN set; put (ff, "abcde"); UP done));
+  # (g) #
+  FILE fg; associate (fg, book);
+  FOR i TO 2 DO
+    INT twice = 2 * i;
+    on_line_end (fg, (REF FILE g) BOOL: (print (("(g) ", whole (twice + i, 0), new_line)); newline (g); TRUE));
+    put (fg, "abcde")
+  OD;
+  # (h) #
+  FILE fh; associate (fh, book);
+  PROC last = (REF FILE g) BOOL: (print (("(h) last", new_line)); newline (g); TRUE);
+  FOR i TO 2 DO
+    CASE u IN (INT k):
+      FOR j TO 1 DO
+        on_line_end (fh, (REF FILE g) BOOL: (print (("(h) ", whole (100 * i + 10 * j + k, 0), new_line)); newline (g); TRUE));
+        put (fh, "abcde")
+      OD
+    OUT SKIP ESAC
+  OD;
+  on_line_end (fh, last);
+  put (fh, "abcd");
+  # formats: used at every turn, given up behind the loop #
+  FOR i TO 3 DO printf (($ n (i) d x $, i)); printf (i + 1) OD;
+  printf (($ l "[" d "]" l $, 1));
+  CASE u IN (INT i): (printf (($ n (i - 3) d l $, 1)); printf (22)) OUT SKIP ESAC;
+  printf (($ "{" d "}" l $, 1))
+END

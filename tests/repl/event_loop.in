@@ -1,0 +1,12 @@
+FILE f; [1 : 1] [1 : 6] [1 : 4] CHAR text; associate (f, text)
+FOR i TO 2 DO on_line_end (f, (REF FILE g) BOOL: (newline (g); print (("turn ", whole (i, 0), new_line)); TRUE)); put (f, "abc") OD
+put (f, "def")
+UNION (INT, STRING) u := "word"; on_line_end (f, (REF FILE g) BOOL: (newline (g); TRUE))
+CASE u IN (INT i): SKIP, (STRING s): on_line_end (f, (REF FILE g) BOOL: (newline (g); print ((s, new_line)); TRUE)) ESAC
+put (f, "ghi")
+PROC work = (INT n) VOID: FOR i TO n DO on_line_end (f, (REF FILE g) BOOL: (newline (g); print (("work ", whole (i, 0), new_line)); TRUE)); put (f, "klmn") OD
+work (2)
+put (f, "opqr")
+FOR k TO 2 DO printf (($ n (k) d x $, k)); printf (k) OD
+printf (7)
+print ((new_line, "the session goes on", new_line))

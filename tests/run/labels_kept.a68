@@ -6,7 +6,7 @@ COMMENT labels_kept - kept routines over clauses of labels, called while the cla
   variable there (also through a routine's parameter, checked at run time) and read after the clause has ended and
   after a jump has left the clause from a block inside it; the storage of the generators that follow does not lie over
   it.  (e) A routine over a loop inside such a clause, which applies the loop's control and not the clause's label,
-  called when the loop has ended and the clause runs.  (f) A routine of a format a file keeps that jumps back into the
+  called while the loop runs (one that has ended: fail_labels_loop_control).  (f) A routine of a format a file keeps that jumps back into the
   clause that runs.  (g) A routine over the block around such a clause, set in the clause and called when the clause
   has ended: judged by the block (inside the clause the current environ is the block's, as (d) shows too). COMMENT
 BEGIN
@@ -64,8 +64,7 @@ BEGIN
   [1 : 1] [1 : 3] [1 : 4] CHAR be; FOR l TO 3 DO FOR k TO 4 DO be[1][l][k] := "." OD OD;
   FILE fe; associate (fe, be); INT te := 0;
   (on_logical_file_end (fx, (REF FILE g) BOOL: GOTO late);
-   FOR i TO 2 DO on_line_end (fe, (REF FILE g) BOOL: (te +:= i; newline (g); TRUE)) OD;
-   put (fe, "abcde");
+   FOR i TO 2 DO on_line_end (fe, (REF FILE g) BOOL: (te +:= i; newline (g); TRUE)); put (fe, "abcde") OD;
    late: SKIP);
   print (("(e) ", whole (te, 0), new_line));
   # (f) #

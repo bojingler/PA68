@@ -1,0 +1,17 @@
+COMMENT fail_event_specification - an event routine over the identifier of a specification in a conformity clause (RR 3.4.2.b
+  Case C), kept by a file beyond the clause: the environ of the alternative has ended, F-scope where the file calls it;
+  called while the alternative is elaborated it runs COMMENT
+BEGIN
+  [1 : 1] [1 : 4] [1 : 4] CHAR book; FOR l TO 4 DO FOR c TO 4 DO book[1][l][c] := "." OD OD;
+  FILE f; associate (f, book);
+  UNION (INT, STRING) u := "the string";
+  CASE u IN
+    (INT i): print ((whole (i, 0), new_line)),
+    (STRING s):
+      (on_line_end (f, (REF FILE g) BOOL: (print ((s, new_line)); newline (g); TRUE));
+       put (f, "abcde"))
+  ESAC;
+  print (("the clause has ended", new_line));
+  put (f, "fghi");
+  print (("not reached", new_line))
+END

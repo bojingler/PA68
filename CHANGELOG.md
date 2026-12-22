@@ -7,6 +7,13 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-22
 
+- **X249e**: an event routine, or a routine of a format a file keeps, over a loop's control or the specification of a
+  conformity clause that has ended is `F-scope` where the file calls it, as over any other environ that has ended; it
+  ran where the block around lived, and failed inside a clause of labels only. A loop whose control such a routine
+  applies enters its age beside the frame's brackets, once for the loop, and an alternative likewise; every other loop
+  and alternative compiles as before. `tests/run/fail_event_loop*.a68`, `fail_event_specification*.a68`,
+  `fail_format_scope_{loop,specification}.a68`, `event_loops.a68`, `tests/ir/kept_environs.a68`,
+  `tests/repl/event_loop.in`; `event_alive.a68` (b) and `labels_kept.a68` (e) call their routines while the loop runs.
 - **X249d**: a routine for character errors that yields TRUE with a character that is not expected is `F-transput`
   always (RR 10.3.3.2.a, 10.3.5.2.b: the Report tests the suggestion once and calls undefined; Foundation 3.8 leaves the
   event out): it was `F-event-not-mended` where the routine had changed nothing of the file.

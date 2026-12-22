@@ -1,6 +1,6 @@
 COMMENT event_alive - event routines that are called while the environ that holds their storage lives (X123, D74): no
-  failure.  (a) Called in the block that set it.  (b) Over a loop that has finished inside a block that lives: the loop's
-  environ has no storage of its own, the routine is judged by the block's.  (c) Set in a constituent of a parallel clause
+  failure.  (a) Called in the block that set it.  (b) Over a loop's control, called while the loop runs (one that has
+  ended: fail_event_loop).  (c) Set in a constituent of a parallel clause
   that waits at a DOWN, called from its sibling.  (d) A routine of the program's range, on the standard output and on a
   book.  (e) Set in a block that has ended and set again in a block that lives: the second one is called.  (f) A routine
   for character errors, called by the reader in its block.  (g) Set over a block of the program and called inside a
@@ -19,8 +19,7 @@ BEGIN
   FILE fb; associate (fb, book);
   BEGIN
     INT calls := 0;
-    FOR i TO 1 DO on_line_end (fb, (REF FILE g) BOOL: (calls +:= 1; newline (g); i = i)) OD;
-    put (fb, "abcde");
+    FOR i TO 1 DO on_line_end (fb, (REF FILE g) BOOL: (calls +:= 1; newline (g); i = i)); put (fb, "abcde") OD;
     print (("(b) calls: ", whole (calls, 0), new_line))
   END;
   FILE fc; associate (fc, book);

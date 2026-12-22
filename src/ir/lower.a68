@@ -384,10 +384,11 @@ DEF
       without a bracket (that of a loop's control, a conformity alternative) gets a fresh age in a slot and changes nothing
       else: local generators inside it keep the scope and the storage of the local environ.  (X237) A clause of labels
       whose labels a routine text or a unit of a format inside it applies, or a jump or a label that yields a routine
-      names (`kept_labels`), enters an age entry and a copy entry in the frame's brackets (`aged` in serial_clause): its
+      names (`kept_labels`), enters an age entry and a copy entry in the frame's brackets (`enter_aged`): its
       age is among the brackets while it runs, where the witness of an event routine or of a format's routine looks (D74,
       D76), and the current environ is that around it again, so that its local generators keep the scope and the storage
-      of the local environ COMMENT
+      of the local environ.  (X249) So do a loop's control and a conformity alternative that a routine a file can keep has
+      as its necessary environ (`kept_env`) COMMENT
     [1 : nn] BOOL wants_age; [1 : nn] INT age_slot, routine_of_env;
     FOR q TO nn DO wants_age[q] := FALSE; age_slot[q] := routine_of_env[q] := 0 OD;
     # what has the scope of an environ: a routine text, a jump that yields a routine (and the routine of a unit of a format
@@ -446,6 +447,26 @@ DEF
       IF (d < 1 OR d > ndecls | FALSE | kind OF decls[d] = dk_label AND node OF decls[d] > 0) THEN
         INT clause = clause_of_label[node OF decls[d]];
         IF clause > 0 THEN (texts_around[q] > texts_around[clause] OR scoped_by_environ (q) | kept_labels[clause] := TRUE) FI
+      FI
+    OD;
+    COMMENT (X249) the environs that a routine a file can keep has as its necessary environ: a routine text of the mode of an
+      event routine, a unit of a format.  Asked of a loop and of an alternative of a conformity clause alone, whose
+      environs have no bracket: their age is then among the frame's brackets while they run, and the witness of the
+      routine finds it ended behind them COMMENT
+    [1 : nn] BOOL kept_env; FOR q TO nn DO kept_env[q] := FALSE OD;
+    PROC file_event_mode = (INT m) BOOL:   # PROC (REF FILE) BOOL or PROC (REF FILE, REF CHAR) BOOL #
+      IF kind (m) /= mk_proc THEN FALSE
+      ELSE INT cm = canonical (t, m); INT np = arity (t, cm) - 1;
+           PROC names = (INT i, INT k) BOOL: (INT p = child (t, cm, i); (kind (p) = mk_ref | kind (referent (p)) = k | FALSE));
+           (kind (proc_result (m)) /= mk_bool | FALSE |: np = 1 | names (1, mk_file) |: np = 2 | (names (1, mk_file) | names (2, mk_char) | FALSE) | FALSE)
+      FI;
+    FOR q TO nn DO
+      IF kind OF nodes[q] = nk_routine_text THEN
+        INT m = (kind (apriori[q]) = mk_proc | apriori[q] | mode_of_unit[q]);
+        IF (scope_kind_of[q] = sc_exact AND scope_env_of[q] > 0 | file_event_mode (m) | FALSE) THEN kept_env[scope_env_of[q]] := TRUE FI
+      ELIF kind OF nodes[q] = nk_fmt_unit THEN
+        INT u := first OF nodes[q];
+        WHILE u /= 0 DO (fmt_unit_kind_of[u] = sc_exact AND fmt_unit_env_of[u] > 0 | kept_env[fmt_unit_env_of[u]] := TRUE); u := next OF nodes[u] OD
       FI
     OD;
     INT cur_env_slot := 0;   # the slot with the age of the environ without a bracket the code is in, 0 inside a newer local one #
@@ -986,6 +1007,13 @@ DEF
             INT age = emit (io_env, int_mode, (fresh | 1 | 0), 0, 0, e);
             VOID (emit (io_st, 0, 0, age_slot[e], age, e))
       END;
+    # (X237) an environ without a bracket whose age stands among the frame's while it runs: the age entry's age is the
+      environ's, the copy entry over it is the environ around again #
+    PROC enter_aged = (INT e) VOID:
+      BEGIN VOID (emit (io_enter, 0, 0, 0, 1, e)); env_depth +:= 1; keep_age (e, FALSE);
+            VOID (emit (io_enter, 0, 0, 0, 2, e)); env_depth +:= 1; cur_env_slot := age_slot[e]
+      END;
+    PROC leave_aged = (INT e) VOID: BEGIN env_depth -:= 2; TO 2 DO VOID (emit (io_leave, 0, 1, 0, 0, e)) OD END;
     # a yield may not be newer than the environ of this point: the current one, or the one without a bracket the code is in #
     PROC yield_check = (INT n, INT v) VOID:
       BEGIN INT age = (cur_env_slot /= 0 | emit (io_ld, int_mode, 0, cur_env_slot, 0, n) | 0);
@@ -2195,9 +2223,7 @@ DEF
               cur_env_slot := 0; routine_of_env[n] := cur;
               IF wants_age[n] THEN keep_age (n, FALSE) FI
             ELIF static_range[n] THEN routine_of_env[n] := cur
-            ELIF aged THEN
-              VOID (emit (io_enter, 0, 0, 0, 1, n)); env_depth +:= 1; keep_age (n, FALSE);   # the age entry's age is the clause's #
-              VOID (emit (io_enter, 0, 0, 0, 2, n)); env_depth +:= 1; cur_env_slot := age_slot[n]
+            ELIF aged THEN enter_aged (n)
             ELIF wants_age[n] THEN keep_age (n, TRUE); cur_env_slot := age_slot[n]
             FI;
             COMMENT (M2c-2) a clause with a label in a routine that is not the program's: what is pending there depends on
@@ -2276,7 +2302,7 @@ DEF
             OD;
             IF multi THEN VOID (emit (io_label, 0, lend, env_depth, 0, n)); IF tmp /= 0 THEN result := emit (io_ld, m, 0, tmp, 0, n) FI FI;
             IF local AND close THEN env_depth -:= 1; VOID (emit (io_leave, 0, 0, 0, 0, n)) FI;
-            IF aged THEN env_depth -:= 2; TO 2 DO VOID (emit (io_leave, 0, 1, 0, 0, n)) OD FI;
+            IF aged THEN leave_aged (n) FI;
             IF close THEN cur_env_slot := outer_env_slot FI;   # (an environ left open is closed by the loop or the choice clause) #
             IF (checks[n] OVER chk_clause) MOD 2 = 1 AND result /= 0 THEN yield_check (n, result) FI;
             result
@@ -2368,10 +2394,11 @@ DEF
                   INT cv = emit (io_conforms, am, ev, 0, 0, alt); VOID (emit (io_brfalse, 0, cv, lnext, 0, alt));
                   INT d = decl_of_node[alt];
                   IF d > 0 THEN INT uv = emit (io_unwrap, am, ev, 0, 0, alt); VOID (emit (io_st, 0, 0, declare_slot (d), uv, alt)) FI;
-                  # the alternative's environ has no bracket (RR 3.4.2.b Case C): a routine text that needs its identifier takes its age #
-                  INT alt_env_slot = cur_env_slot;
-                  routine_of_env[alt] := cur; IF wants_age[alt] THEN keep_age (alt, TRUE); cur_env_slot := age_slot[alt] FI;
-                  INT yv = unit (u); cur_env_slot := alt_env_slot;
+                  # the alternative's environ has no bracket (RR 3.4.2.b Case C): a routine text that needs its identifier takes its age;
+                    one a file can keep finds it among the frame's brackets (X249) #
+                  INT alt_env_slot = cur_env_slot; BOOL kept_alt = kept_env[alt];
+                  routine_of_env[alt] := cur; IF kept_alt THEN enter_aged (alt) ELIF wants_age[alt] THEN keep_age (alt, TRUE); cur_env_slot := age_slot[alt] FI;
+                  INT yv = unit (u); IF kept_alt THEN leave_aged (alt) FI; cur_env_slot := alt_env_slot;
                   IF (checks[alt] OVER chk_alt) MOD 2 = 1 AND yv /= 0 THEN yield_check (alt, yv) FI;
                   IF tmp /= 0 AND yv /= 0 THEN VOID (emit (io_st, 0, 0, tmp, yv, u)) FI;
                   VOID (emit (io_br, 0, lend, 0, 0, alt));
@@ -2458,10 +2485,10 @@ DEF
               IF tv /= 0 THEN VOID (emit (io_st, 0, 0, tslot, tv, n)) FI;
               INT ltop = new_label; INT lend = new_label;
               # the environ of the control is established once for the loop, nonlocally (RR 3.5.2 Step 1): it has no bracket,
-                and a routine text that applies the control takes its age; the WHILE part and the DO part establish theirs
-                in every iteration (Steps 3 and 4) #
-              INT outer_env_slot = cur_env_slot;
-              routine_of_env[n] := cur; IF wants_age[n] THEN keep_age (n, TRUE); cur_env_slot := age_slot[n] FI;
+                and a routine text that applies the control takes its age (one a file can keep finds it among the frame's
+                brackets, X249); the WHILE part and the DO part establish theirs in every iteration (Steps 3 and 4) #
+              INT outer_env_slot = cur_env_slot; BOOL kept_loop = kept_env[n];
+              routine_of_env[n] := cur; IF kept_loop THEN enter_aged (n) ELIF wants_age[n] THEN keep_age (n, TRUE); cur_env_slot := age_slot[n] FI;
               VOID (emit (io_label, 0, ltop, env_depth, 0, n));
               IF tv /= 0 THEN
                 INT iv = emit (io_ld, int_mode, 0, islot, 0, n); INT bvv = emit (io_ld, int_mode, 0, bslot, 0, n); INT tvv = emit (io_ld, int_mode, 0, tslot, 0, n);
@@ -2476,6 +2503,7 @@ DEF
               INT more = emit (io_loop_more, bool_mode, iv2, bv2, tv2, n); VOID (emit (io_brfalse, 0, more, lend, 0, n));
               VOID (emit (io_st, 0, 0, islot, emit (io_loop_step, int_mode, iv2, bv2, 0, n), n));
               VOID (emit (io_br, 0, ltop, 0, 0, n)); VOID (emit (io_label, 0, lend, env_depth, 0, n));
+              IF kept_loop THEN leave_aged (n) FI;
               cur_env_slot := outer_env_slot; 0
             FI
       END;

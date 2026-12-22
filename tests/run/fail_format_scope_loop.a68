@@ -1,0 +1,12 @@
+COMMENT fail_format_scope_loop - a format whose replicator applies the control of a loop, kept by the standard output beyond the
+  loop inside a block that lives: the format is used at every turn, and F-scope where a value behind the loop needs its
+  replicator COMMENT
+BEGIN
+  BEGIN
+    INT calls := 0;
+    FOR i TO 3 DO printf (($ n ((calls +:= 1; i)) d x $, 1)); printf (i) OD;
+    print ((new_line, "the loop has ended, ", whole (calls, 0), " calls", new_line));
+    printf (4);
+    print (("not reached", new_line))
+  END
+END

@@ -115,12 +115,15 @@ The installers are the Report's: `on_logical_file_end`, `on_physical_file_end`, 
 
 - An event routine set on a file stays set: one that mends a line end is also called when the file is read back.
   Set another before.
-- An event routine may be set over any environ; where the file calls it after its environ has ended, the program
-  fails there (`F-scope`). A routine that jumps to a label of the program's own range, as the reading loop of
-  `SKILL.md` does, is always alive. A clause that declares nothing but has labels is an environ of its own too: a
-  routine that jumps to one of its labels fails where it is called once the clause has ended, and also where the
-  clause runs again (each elaboration is another environ); set the routine again in each. A format a file keeps is judged the same way where the file calls one of its
-  routines (a replicator, a general pattern's parameter).
+- An event routine may be set over any environ; where the file calls it after its environ has ended, the program fails
+  there (`F-scope`). A loop is such an environ for a routine that applies its control (one environ for all turns), and
+  an alternative of a conformity clause for one that applies the specification's identifier: set the routine again
+  behind the loop or the clause, or hold what it needs in a variable of the range around. A routine that jumps to a
+  label of the program's own range, as the reading loop of `SKILL.md` does, is always alive. A clause that declares
+  nothing but has labels is an environ of its own too: a routine that jumps to one of its labels fails where it is
+  called once the clause has ended, and also where the clause runs again (each elaboration is another environ); set the
+  routine again in each. A format a file keeps is judged the same way where the file calls one of its routines (a
+  replicator, a general pattern's parameter).
 - Event routines run in the program's own task: a deterministic body does no transput at all.
 - A routine that yields `TRUE` having changed nothing of the file (where the Report would call it again for ever;
   reading, or moving the position and taking it back, changes nothing), and a format-end routine that yields `TRUE` and

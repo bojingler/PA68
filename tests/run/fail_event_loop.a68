@@ -1,0 +1,17 @@
+COMMENT fail_event_loop - an event routine over the control of a loop, kept by a file beyond the loop inside a block that
+  lives: the environ of the control is established once for the loop (RR 3.5.2 Step 1) and has ended with it, F-scope
+  where the file calls the routine; called at a later turn of the loop it runs COMMENT
+BEGIN
+  [1 : 1] [1 : 4] [1 : 4] CHAR book; FOR l TO 4 DO FOR c TO 4 DO book[1][l][c] := "." OD OD;
+  FILE f; associate (f, book);
+  BEGIN
+    INT calls := 0;
+    FOR i TO 3 DO
+      IF i = 1 THEN on_line_end (f, (REF FILE g) BOOL: (calls +:= 1; print (("turn ", whole (i, 0), new_line)); newline (g); TRUE)) FI;
+      put (f, "abc")
+    OD;
+    print (("the loop has ended, ", whole (calls, 0), " calls", new_line));
+    put (f, "defgh");
+    print (("not reached", new_line))
+  END
+END
