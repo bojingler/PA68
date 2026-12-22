@@ -2,6 +2,6 @@
 > TB
 > input 2:1:1: error E-ID-1: mode indication SEED is not declared; the library module RANDOM publicizes it (ACCESS RANDOM)
 input 2:1:10: error E-ID-2: identifier seedof is not declared; the library module RANDOM publicizes it (ACCESS RANDOM)
-> 5
+> 6426116064599561977
 > input 3:1:9: error E-ID-2: identifier nosuchroutine is not declared
 > 

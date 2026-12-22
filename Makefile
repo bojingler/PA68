@@ -742,11 +742,11 @@ check-lib: runtime $(S0)/pa68run $(S0)/pa68restyle
 > python3 tests/tools/realwrite-check.py --engine "$(S0)/pa68run --standard rt/prelude/standard.a68" --count 500
 > python3 tests/tools/realwrite-check.py --engine "$(S0)/pa68crun --standard rt/prelude/standard.a68" --long
 > python3 tests/tools/realwrite-check.py --engine "$(S0)/pa68nrun --opt --standard rt/prelude/standard.a68" --long
-# the generators of pseudo-random numbers of every size: a model in whole numbers, asked itself first
+# the generators of pseudo-random numbers of every size and the module RANDOM: a model in whole numbers, asked itself first
 > python3 tests/tools/random-check.py --self-test
-> python3 tests/tools/random-check.py --engine "$(S0)/pa68run --standard rt/prelude/standard.a68"
-> python3 tests/tools/random-check.py --engine "$(S0)/pa68crun --standard rt/prelude/standard.a68" --long
-> python3 tests/tools/random-check.py --engine "$(S0)/pa68nrun --opt --standard rt/prelude/standard.a68" --long
+> python3 tests/tools/random-check.py --library --engine "$(S0)/pa68run --standard rt/prelude/standard.a68"
+> python3 tests/tools/random-check.py --library --engine "$(S0)/pa68crun --standard rt/prelude/standard.a68" --long
+> python3 tests/tools/random-check.py --library --engine "$(S0)/pa68nrun --opt --standard rt/prelude/standard.a68" --long
 > python3 tests/tools/realcost-check.py --cc "$(S0)/pa68cc --standard rt/prelude/standard.a68"
 > python3 tests/tools/putcost-check.py --cc "$(S0)/pa68cc --standard rt/prelude/standard.a68"
 > python3 tests/tools/piccost-check.py --nc "$(S0)/pa68nc --standard rt/prelude/standard.a68"
@@ -777,7 +777,7 @@ check-lib: runtime $(S0)/pa68run $(S0)/pa68restyle
 # the determinism suite under the stage-1 reference engine (compiled by PA/68: the x87 host): the one configuration of
 # Foundation 10.7 that stage 0 cannot represent (on demand: builds stage 1)
 check-fp-stage1: stage1 $(FFI_LIBS)
-> python3 tests/tools/random-check.py --engine "$(S1)/pa68run --standard rt/prelude/standard.a68" --long
+> python3 tests/tools/random-check.py --library --engine "$(S1)/pa68run --standard rt/prelude/standard.a68" --long
 > python3 tests/tools/libs-check.py --build $(S1) --stage1 --flags "$(FFI_FLAGS)" --workers 1,4 --jobs 8 $(LIBS_TESTS)
 > python3 tests/tools/run-check.py --engine $(S1)/pa68run --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/fp/binary64.a68 tests/fp/binary32.a68 tests/fp/extended.a68 tests/fp/conversions.a68 tests/fp/slowconsts.a68 tests/fp/fail_shorten_long_real.a68 tests/fp/random_long.a68 tests/fp/round_extended.a68 tests/fp/long_nan.a68 tests/fp/long_den_tie.a68 tests/fp/long_denotations.a68 tests/fp/pow_zero_long.a68 tests/fp/compl_long_ieee.a68 tests/fp/compl_long_ints.a68 tests/fp/fail_compl_long_overflow.a68 tests/fp/fail_compl_long_pow_overflow.a68 tests/fp/fail_compl_long_pow_zero.a68 tests/fp/fail_compl_long_div_zero.a68 tests/fp/fail_compl_long_neg_nan.a68 tests/fp/fail_compl_long_re_nan.a68 tests/fp/fail_compl_long_unnormal.a68 tests/fp/fail_compl_long_im_only.a68 tests/run/sign_sizes.a68 tests/run/nan_rule.a68 tests/run/compl_rule.a68 tests/run/compl_short.a68 tests/run/fail_dimension_elems.a68 tests/run/fail_real_check_short.a68 tests/run/fail_real_check_plus.a68 tests/run/fail_real_check_long_leng.a68 tests/run/compl_check_nan.a68 tests/run/compl_nan_ieee.a68 tests/run/compl_nan_equal.a68 tests/run/long_int_widen.a68 tests/run/long_int_divide.a68 tests/run/real_int_compare.a68 tests/run/compl_fp8.a68 tests/run/compl_fp4.a68 tests/run/compl_mini_ieee.a68 tests/run/widen_reals.a68 tests/run/short_mixed_real.a68 tests/run/short_mixed_compl.a68 tests/run/mixed_real_int.a68 tests/run/mixed_fp8_fp4.a68 tests/run/widen_integral_example.a68 tests/run/fail_widen_integral_cast.a68 tests/run/fail_widen_cast_fp4.a68 tests/run/fail_mixed_fp8_beyond.a68 tests/run/fail_mixed_fp4_beyond.a68 tests/fp/mixed_long_ints.a68 tests/run/fail_compl_fp8_order.a68 tests/run/fail_compl_fp8_ints.a68 tests/run/fail_widen_fp8.a68 --jobs 4 --timeout 900
 > python3 tests/tools/run-check.py --engine $(S1)/pa68run --prereq $(PREREQ) --no-corpus --flags "$(FFI_FLAGS)" --own tests/ffi/library.a68 tests/ffi/borrowed.a68 tests/ffi/structs.a68 tests/ffi/objects.a68 tests/ffi/constants.a68 tests/ffi/shared.a68 tests/ffi/pure.a68 tests/ffi/extended.a68 tests/ffi/padding.a68 tests/ffi/padding_rows.a68 tests/ffi/padding_owner.a68 tests/ffi/written.a68 tests/ffi/callbacks.a68 tests/ffi/callbacks_pending.a68 tests/ffi/callbacks_kept.a68 tests/ffi/callbacks_task.a68 tests/ffi/callbacks_more.a68 tests/ffi/callbacks_scope.a68 tests/ffi/callbacks_stop.a68 tests/ffi/callbacks_failure.a68 tests/ffi/callbacks_failure_task.a68 tests/ffi/callbacks_par.a68 tests/ffi/callbacks_par_stop.a68 tests/ffi/callbacks_par_fail.a68 tests/ffi/callbacks_durable.a68 tests/ffi/callbacks_durable_ended.a68 tests/ffi/callbacks_durable_twice.a68 tests/ffi/callbacks_durable_called.a68 tests/ffi/callbacks_durable_task.a68 tests/ffi/callbacks_durable_bogus.a68 tests/ffi/callbacks_durable_self.a68 tests/ffi/callbacks_stale_release.a68 tests/ffi/callbacks_durable_many_ref.a68 tests/ffi/fail_fin_durable.a68 tests/ffi/fail_fin_in_callback.a68 tests/ffi/fail_par_jump_callback.a68 tests/ffi/callbacks_threads.a68 tests/ffi/callbacks_threads_held.a68 tests/ffi/callbacks_ticker.a68 tests/ffi/callbacks_threads_release.a68 tests/ffi/callbacks_threads_release_ended.a68 tests/ffi/callbacks_served_fail.a68 tests/ffi/callbacks_served_jump.a68 tests/ffi/fail_served_par_jump.a68 --jobs 4 --timeout 900
@@ -1272,7 +1272,7 @@ check-web: web
 # refused at the program's line with the optimiser and without it (the review of W1: LENG of a COMPL put in place)
 > python3 tests/tools/weblong-check.py --engine $(WEB)/pa68wrun --jobs $(CHECK_JOBS)
 # the generators of pseudo-random numbers against the model, without the sizes that yield a LONG REAL
-> python3 tests/tools/random-check.py --engine "$(WEB)/pa68wrun --standard rt/prelude/standard.a68" --short
+> python3 tests/tools/random-check.py --library --engine "$(WEB)/pa68wrun --standard rt/prelude/standard.a68" --short
 endif
 # (the stage-0 tools need a stack that grows with their input: the recipe shell gives it, tools/limits.sh)
 

@@ -1,5 +1,6 @@
 COMMENT the RANDOM library (doc/libraries.md): a seeded generator carrying its state as a value gives the same sequence
-  in every engine and inside deterministic bodies COMMENT
+  in every engine and inside deterministic bodies.  The expected numbers are worked out apart, in whole numbers
+  (xorshift64* and, for the seed of an integer, SplitMix64): tests/tools/random-check.py has the model COMMENT
 ACCESS RANDOM
 BEGIN
   Seed s0 = seed_of (42);
@@ -13,5 +14,22 @@ BEGIN
   print ((AWAIT f, parallel[1] = row[1], parallel[4] = row[4], new_line));
   BOOL in_range := TRUE; Seed state := s0;
   TO 10000 DO Draw d = draw (state); state := next OF d; IF value OF d < 0.0 OR value OF d >= 1.0 THEN in_range := FALSE FI OD;
-  print ((in_range, new_line))
+  print ((in_range, new_line));
+  # the seeds of small integers, of integers that lie side by side and of the ends, and the first draw of each #
+  [] INT ints = (0, 1, 2, 3, -1, -2, -3, max_int, max_int - 1, - max_int, - max_int - 1);
+  FOR i TO UPB ints DO
+    Seed s = seed_of (ints[i]);
+    print ((whole (ints[i], 0), ": ", whole (ABS (s SHR 1), 0), (64 ELEM s | " 1 " | " 0 "), fixed (value OF draw (s), 0, 15), new_line))
+  OD;
+  # the first draws of the seeds of 1 to 800 fall into the eighths of [0, 1) alike, and so do two seeds side by side #
+  [1 : 8] INT share; [1 : 4, 1 : 4] INT pairs; FOR i TO 8 DO share[i] := 0 OD; FOR i TO 4 DO FOR k TO 4 DO pairs[i, k] := 0 OD OD;
+  REAL last := value OF draw (seed_of (0));
+  FOR n TO 800 DO
+    REAL x = value OF draw (seed_of (n));
+    share[ENTIER (x * 8.0) + 1] +:= 1; pairs[ENTIER (last * 4.0) + 1, ENTIER (x * 4.0) + 1] +:= 1; last := x
+  OD;
+  FOR i TO 8 DO print ((whole (share[i], 0), " ")) OD; print (new_line);
+  FOR i TO 4 DO FOR k TO 4 DO print ((whole (pairs[i, k], 0), " ")) OD OD; print (new_line);
+  # a state of zero, which no integer has and only a program makes, stays zero #
+  Draw nothing = draw (BIN 0); print ((next OF nothing = BIN 0 AND value OF nothing = 0.0, new_line))
 END

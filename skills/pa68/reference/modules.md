@@ -317,7 +317,7 @@ costs.
 |---|---|
 | `ROWS` | elementwise `+ - * /`, `ABS`, `WIDEN`, `ENTIER`, `ROUND` on rows of `REAL` and `INT`, with scalars broadcast |
 | `PARALLEL` | `map_real`, `map_int`, `map_real_int`; `reduce_real`, `reduce_int` (a balanced tree fixed by the number of elements: the same bits on every engine at every number of workers), `sum_real`, `sum_int`, and the operations `real_plus`, `real_max`, `int_plus`, ...; `scan_real`, `prefix_sums`; `sort_real`, `sort_int` (stable) |
-| `RANDOM` | a seeded generator whose state is a value: `seed_of`, `next_seed`, `value_of`, `draw`, `random_row`, `nth_seed` |
+| `RANDOM` | a seeded generator (xorshift64*) whose state is a value; every integer makes a good seed: `seed_of`, `next_seed`, `value_of`, `draw`, `random_row`, `nth_seed` |
 | `KERNELS` | `first_where`, `last_where`, `count_where`, `places_where` over a range of indices with a routine for a piece of it; `leaf_of` |
 | `TEXTS` | `find_char`, `find_text`, `find_in_set`, `count_char`, `count_text`, `compare`, `first_difference`, their `last` forms; `split`, `split_text`, `lines`, `words`, `join`, `replace_char`, `replace_text`, `translate`, `places_of_char`, `places_of_text` |
 | `CHARS` | `is_alpha`, `is_digit`, `is_space`, ... for every code point of Unicode; `to_upper`, `to_lower`; `upper`, `lower` of a text (the full case mapping) |

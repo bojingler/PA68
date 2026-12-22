@@ -1,6 +1,9 @@
 COMMENT RANDOM - a seeded, value-returning pseudo-random generator (Foundation 9.4, 5.12.1: random and last random use
-  shared state and are ineligible in deterministic bodies; this generator carries its state as a value).  xorshift64*
-  on BITS: no integral overflow, the same sequence in every engine.  A Draw is the next seed and a REAL in [0, 1). COMMENT
+  shared state and are ineligible in deterministic bodies; this generator carries its state as a value).  It is
+  xorshift64*: a seed is a state of 64 bits that are not all zero, next_seed passes them all before one returns, and the
+  value of a state is made of the upper bits of its product with a constant, which mixes the lower bits into them.
+  The products are worked in long integers and cut to 64 bits: no integral overflow, the same sequence in every
+  engine.  A Draw is the next seed and a REAL in [0, 1) COMMENT
 
 MODULE RANDOM =
 DEF
@@ -8,10 +11,26 @@ DEF
   PUB MODE Seed = BITS;
   PUB MODE Draw = STRUCT (Seed next, REAL value);
 
-  PUB PURE PROC seed_of = (INT n) Seed: BIN ABS n OR BIN 1;   { never zero }
+  LONG INT two_64 = LONG 18446744073709551616;
+  { a product modulo 2 ** 64; m lies between - 2 ** 63 and 2 ** 63, so no product leaves the long integers }
+  PURE PROC times = (BITS a, LONG INT m) BITS: SHORTEN BIN ((ABS LENG a * m) MOD two_64);
+  { the output of SplitMix64 for the state z: every pattern of 64 bits is the output of one state, and states that lie
+    side by side have outputs that do not; the two factors are 16rbf58476d1ce4e5b9 and 16r94d049bb133111eb less 2 ** 64 }
+  PURE PROC mixed = (BITS z) BITS:
+    BEGIN BITS x = times (z XOR (z SHR 30), - LONG 4658895280553007687), y = times (x XOR (x SHR 27), - LONG 7723592293110705685);
+          y XOR (y SHR 31)
+    END;
+  { the n-th state of SplitMix64 behind the state 2 ** 63, for - n the n-th before it }
+  PURE PROC nth_state = (INT n) BITS: SHORTEN BIN ((LENG n * LONG 11400714819323198485 + LONG 9223372036854775808) MOD two_64);
+  { the seed of an integer: two integers have two seeds, but for the least integer, whose output is no seed (zero) and
+    which has the seed of 0 }
+  PUB PURE PROC seed_of = (INT n) Seed:
+    BEGIN BITS s = mixed (nth_state (n)); (s = BIN 0 | mixed (nth_state (0)) | s) END;
   PUB PURE PROC next_seed = (Seed s) Seed:
     BEGIN BITS x := s; x := x XOR (x SHR 12); x := x XOR (x SHL 25); x := x XOR (x SHR 27); x END;
-  PUB PURE PROC value_of = (Seed s) REAL: ABS (s SHR 11) / 9007199254740992.0;   { the top 53 bits of the state as a fraction }
+  { the upper 53 of the 64 bits of the state's product as a fraction }
+  PUB PURE PROC value_of = (Seed s) REAL:
+    ABS SHORTEN (BIN (ABS LENG s * LONG 2685821657736338717) SHR 11 AND LONG 16r1fffffffffffff) / 9007199254740992.0;
   PUB PURE PROC draw = (Seed s) Draw: BEGIN Seed n = next_seed (s); (n, value_of (n)) END;
   PUB PURE PROC random_row = (Seed s, INT n) [] REAL:   { n values from the seed, serially }
     BEGIN [1 : n] REAL out; Seed state := s;

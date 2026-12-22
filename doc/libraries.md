@@ -1095,12 +1095,47 @@ and compares lengths with `strlen`; what it prints depends on no machine.
 
 ## `RANDOM` (`rt/lib/random.a68`): a seeded, value-returning generator
 
-`Seed` is a `BITS` state, `Draw` a `STRUCT (Seed next, REAL value)`. `seed_of (INT)` makes a seed,
-`next_seed` steps xorshift64* (BITS operations only: no integral overflow), `value_of` gives the state's
-top 53 bits as a `REAL` in [0, 1), `draw` steps and yields both, `random_row (seed, n)` n values,
-`nth_seed (seed, k)` the k-th successor. The Report's `random` and `last random` keep shared state and
-are ineligible in deterministic bodies (`doc/purity.md`); this generator is usable there because its
-state is a value.
+A `Seed` is a state, held in `BITS`; a `Draw` is a `STRUCT (Seed next, REAL value)`.
+
+| Routine | yields |
+|---|---|
+| `seed_of (n)` | the seed of an integer |
+| `next_seed (seed)` | the state behind `seed` |
+| `value_of (seed)` | the `REAL` in [0, 1) that belongs to the state |
+| `draw (seed)` | the next state with its value |
+| `random_row (seed, n)` | n values |
+| `nth_seed (seed, k)` | the k-th successor |
+
+The state is a value, so the generator is usable in deterministic bodies. The Report's `random` and `last random` keep
+shared state and are not (`doc/purity.md`).
+
+### The generator: xorshift64*
+
+`next_seed` combines the state by exclusive or with itself shifted 12 places to the right, then 25 to the left, then 27
+to the right.
+
+`value_of` multiplies the state by 2685821657736338717 modulo 2 ** 64, and takes the upper 53 bits of the product over
+2 ** 53.
+
+A sequence passes all 2 ** 64 - 1 states that are not zero before one returns.
+
+A state of zero stays zero, with the value 0.0. `seed_of` yields none. A program that makes a `Seed` out of bits of its
+own avoids it.
+
+### The seed of an integer
+
+`seed_of (n)` is an output of SplitMix64: the n-th behind the state 2 ** 63, for a negative `n` the one so many before
+it.
+
+Two integers have two seeds. The sequences of small seeds, and of integers side by side, begin as differently as any
+others.
+
+One integer is an exception: `- max int - 1` has the seed of 0, because its own output is zero.
+
+### What stays the same
+
+The seed of an integer and the values of a seed are part of what a program means. `random_row (seed_of (42), 5)` is the
+same row on every engine, on every processor and at any number of workers.
 
 ## The Report's generators: `L next random`, `L last random`, `L random`
 
@@ -1164,12 +1199,12 @@ applies one is refused (`E-EFF-4`).
 
 ## Tests
 
-`tests/tools/random-check.py` (in `make check-lib`) has the generators of pseudo-random numbers as a model in whole
-numbers.
+`tests/tools/random-check.py` (in `make check-lib`) has the generators of pseudo-random numbers, `RANDOM`'s and the
+Report's, as a model in whole numbers.
 
-- It asks the model itself first: the whole period of the two smallest sizes, equal shares, neighbours and triples, and
-  that no two sizes draw the same numbers.
-- Then it compares the engines with the model, from states drawn at random and from the ends of every size.
+- It asks the model itself first: the outputs published for SplitMix64, the whole period of the two smallest sizes,
+  equal shares, neighbours and triples, the first draws of small seeds, and that no two sizes draw the same numbers.
+- Then it compares the engines with the model, from states and integers drawn at random and from the ends of every size.
 
 `make check-lib` runs `tests/lib/*.a68` under the three engines against shared goldens; the tests name no library
 file, the modules are found by their names. It also verifies that `rt/lib/chartables.a68` is the generated text and

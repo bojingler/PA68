@@ -7,6 +7,11 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-22
 
+- **X247b**: the module `RANDOM` is the generator its text named, xorshift64*: the value of a state is made of its
+  product with the generator's constant (the bare state's upper bits were taken), and `seed_of` gives an integer an
+  output of SplitMix64 (it gave its absolute value with the last bit set, so that the first value of every small seed
+  was next to 0, and `n` and `- n`, `2 n` and `2 n + 1` had one seed). The values drawn from a seed are other ones.
+  `tests/lib/random.a68`, the model in `tests/tools/random-check.py`.
 - **X247a**: `L next random` and `L last random` at every size (they were declared for `REAL` alone), and `L random` as
   the Report has it, `L next random (L last random)` (RR 10.2.3.12.k, 10.5.1). The other five sizes drew from a
   generator of the engines, one state for all of them, a `REAL` in the runtime and a `LONG REAL` in the interpreter, so
