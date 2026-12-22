@@ -859,6 +859,36 @@ class Gen:
         mode = self.pick([INT, BOOL, STRING])
         self.emit(self.show(mode, self.expr(mode, 1)) + ";")
 
+    def cargo(self):
+        """(X244) united values with a long real among their constituents beside a name, a LONG INT and a COMPL, whose
+        storage reaches beyond its ten bytes: routines that ask for the long real under a conformity clause and copy the
+        value, whatever it holds (a parameter; a choice; a wider union and back; a field; a loop's value kept).  A C
+        compiler has copied such a value through the long real.  The values come from the program's outer integers, the
+        shapes in turn from what is declared; no draw"""
+        ints = [d.name for d in self.scopes[0] if d.mode == INT and d.extra is None][-5:] + ["17", "(-5)"]
+        turn = self.counter % 5
+        self.emit("BEGIN"); self.indent += 1   # (a clause of its own: labels may stand before it)
+        self.emit("MODE CARGO = UNION (LONG REAL, REF INT, LONG INT, COMPL), FREIGHT = UNION (CARGO, STRING, BOOL);")
+        self.emit("LONG REAL weight := LONG 0.0; INT stops := 0; PROC stop = VOID: stops +:= 1;")
+        self.emit("PROC loaded = (INT k, n) CARGO: CASE k IN CARGO (LENG REAL (n) / LONG 4.0), CARGO (HEAP INT := n), CARGO (LENG n * LONG 1000000007 * LONG 1000000009) "
+                  "OUT COMPL z = n I (n + 1); CARGO (z) ESAC;")
+        self.emit("PROC freight = (FREIGHT f) STRING: CASE f IN (LONG REAL r): \"R\" + whole (SHORTEN ENTIER (r * LONG 4.0), 0), (REF INT p): \"N\" + whole (p, 0), "
+                  "(LONG INT n): \"I\" + whole (n, 0), (COMPL z): \"C\" + whole (ROUND RE z, 0) + \" \" + whole (ROUND IM z, 0), (STRING s): s, (BOOL b): (b | \"T\" | \"F\") ESAC;")
+        self.emit("PROC heavier = (CARGO c) CARGO: (c | (LONG REAL r): CARGO (r * LONG 2.0) | c);")
+        self.emit("[1 : 8] CARGO hold, dock; FOR k TO 8 DO hold[k] := dock[k] := loaded (4, 0) OD; STRUCT (INT gate, CARGO goods) van := (0, hold[1]);")
+        move = ["BEGIN (c | (LONG REAL r): weight +:= r | SKIP); hold[k] := c; CARGO d := c; stop; dock[k] := d END",
+                "BEGIN CARGO d = (k > 4 | heavier (c) | c); CASE d IN (LONG REAL r): weight +:= r OUT SKIP ESAC; CARGO e := d; stop; hold[k] := e; dock[k] := d END",
+                "BEGIN FREIGHT f = c; weight +:= (f | (LONG REAL r): r | LONG 0.0); CARGO d = (f | (CARGO u): u | c); (c | (LONG REAL): stop | SKIP); hold[k] := d; dock[k] := c END",
+                "BEGIN van := (k, c); CARGO d = goods OF van; IF (d | (LONG REAL): TRUE | FALSE) THEN LONG REAL x = (d | (LONG REAL r): r | LONG 0.0); weight +:= x FI; hold[k] := d; dock[k] := goods OF van END",
+                "BEGIN CARGO d := hold[k]; FOR j TO 2 DO (j = 2 | d := heavier (c)) OD; weight +:= (d | (LONG REAL r): r | LONG 0.0); stop; hold[k] := d; dock[9 - k] := d END"]
+        self.emit("PROC move = (INT k, CARGO c) VOID: %s;" % move[turn])
+        self.emit("PROC moved = (INT k, CARGO c) VOID: %s;" % move[(turn + 1 + self.counter // 5 % 4) % 5])
+        for k in range(8):
+            self.emit("%s (%d, loaded (%d, %s));" % ("move" if k % 2 == 0 else "moved", k + 1, (k + turn) % 4 + 1, ints[k % len(ints)]))
+        self.emit("FOR k TO 8 DO show (freight (hold[k]) + \", \" + freight (dock[k])) OD;")
+        self.emit("show (whole (SHORTEN ENTIER (weight * LONG 4.0), 0) + \" \" + whole (stops, 0) + \" \" + freight (goods OF van));")
+        self.emit("SKIP"); self.indent -= 1; self.emit("END;")
+
     def enquired(self):
         """(X220d) what the enquiry of an ELIF or OUSE part declares for the part behind it (RR 3.4.1.b, c, l): UPON at
         another priority with another meaning, NUM as another mode; `applied` applies them.  No draw"""
@@ -931,6 +961,7 @@ class Gen:
             xs = [dd.name for dd in self.scopes[0] if dd.mode == REAL and dd.extra is None] + ["(%s / 7)" % dd.name for dd in self.scopes[0] if dd.mode == INT and dd.extra is None]
             for x in xs[:2]:
                 self.emit("show (whole (SIGN SHORTEN %s - 2 * SIGN - SHORTEN %s, 0));" % (x, x))
+        if self.reals: self.cargo()   # (X244) united values with a long real, copied by routines that ask for it (no draw)
         self.emit("SKIP")
         return "BEGIN\n" + "\n".join(self.lines) + "\nEND\n"
 

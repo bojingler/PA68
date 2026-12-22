@@ -1,0 +1,45 @@
+COMMENT long reals that have been in a united value, given to C functions that read every byte (spec/foreign_interface.md 3.1;
+  tests/ffi/ffitest.c): the ten bytes are those of the value and the six behind them zeros, and the other fields of a
+  structure stand where they stood, by value on the stack, behind a name and in the elements of a row.  Before a value is
+  united a C function has stained the bytes of its variable that are no value; beside the long real the union has
+  constituents that fill all its bytes, and the storage of the union has held one of them.  The expected sums are worked
+  out apart, from the format of a long real and C's layouts with zeros in those bytes COMMENT
+PR link "pa68ffitest" PR
+BEGIN
+  MODE LongAnd = STRUCT (REAL80 x, INT32 n), LongIn = STRUCT (INT8 a, LongAnd l), Pair = STRUCT (INT128 high, low);
+  MODE One = UNION (REAL80, INT128, BITS128), Many = UNION (LongIn, Pair, REAL80, LongAnd);
+  PROC (INT, INT, INT, INT, INT, INT, REAL80) INT c_stack_long = NEST C "ffitest_p_stack2";
+  PROC (INT, INT, INT, INT, INT, INT, LongAnd) INT c_stack_long_and = NEST C "ffitest_p_stack4";
+  PROC (INT, INT, INT, INT, INT, INT, LongIn) INT c_stack_long_in = NEST C "ffitest_p_stack6";
+  PROC (REF REAL80, INT32) INT c_name_long = NEST C "ffitest_p_bytes";
+  PROC (REF LongAnd, INT32) INT c_name_long_and = NEST C "ffitest_p_bytes";
+  PROC (REF LongIn, INT32) INT c_name_long_in = NEST C "ffitest_p_bytes";
+  PROC ([] REAL80) INT c_row = NEST C "ffitest_p_row";
+  PROC (REF [] REAL80) INT c_row_name = NEST C "ffitest_p_row";
+  PROC (REF REAL80, INT32, INT32, INT32, INT32, INT32, INT32) VOID c_stain_long = NEST C "ffitest_p_stain";
+  PROC (REF LongAnd, INT32, INT32, INT32, INT32, INT32, INT32) VOID c_stain_long_and = NEST C "ffitest_p_stain";
+  PROC (REF LongIn, INT32, INT32, INT32, INT32, INT32, INT32) VOID c_stain_long_in = NEST C "ffitest_p_stain";
+  INT128 all_ones = LONG 170141183460469231731687303715884105727;
+  INT32 none = SHORTEN 0, six = SHORTEN 6, ten = SHORTEN 10;
+  PROC extended = (INT n) REAL80: LENG (n * n * n + 0.375) / LONG 7.0;
+  PROC long_and = (INT n) LongAnd: (extended (n), SHORTEN (n + 5));
+  PROC one_out = (One v) REAL80: CASE v IN (REAL80 r): r, (INT128 i): i, (BITS128 b): LONG 0.0 ESAC;
+  PROC and_out = (Many v) LongAnd: CASE v IN (LongAnd s): s, (REAL80 r): LongAnd (r, SHORTEN 1), (LongIn i): l OF i, (Pair p): long_and (0) ESAC;
+  PROC in_out = (Many v) LongIn: CASE v IN (LongIn i): i OUT LongIn (SHORTEN SHORTEN SHORTEN 1, long_and (0)) ESAC;
+  PROC say = (INT n, [] INT s) VOID: BEGIN print (whole (n, 0)); FOR k TO UPB s DO print ((" ", whole (s[k], 0))) OD; print (newline) END;
+  One one := all_ones; Many many := Pair (all_ones, - all_ones);
+  FOR n FROM -2 TO 3 DO
+    REAL80 x := extended (n); LongAnd la := long_and (n); LongIn li := (SHORTEN SHORTEN SHORTEN (n + 3), long_and (n + 1));
+    c_stain_long (x, ten, six, none, none, none, none);
+    c_stain_long_and (la, ten, six, SHORTEN 20, SHORTEN 12, none, none);
+    c_stain_long_in (li, SHORTEN 1, SHORTEN 15, SHORTEN 26, six, SHORTEN 36, SHORTEN 12);
+    one := all_ones; one := x; One second := one; REAL80 y := one_out (second);
+    many := Pair (all_ones, - all_ones); many := la; Many other := many; LongAnd lb := and_out (other);
+    many := li; other := many; LongIn lc := in_out (other); LongAnd ld := and_out (many);
+    [1 : 3] REAL80 xs; FOR k TO 3 DO one := all_ones; one := extended (n + k); xs[k] := one_out (one) OD;
+    say (n, (c_stack_long (1, 2, 3, 4, 5, 6, one_out (second)), c_name_long (y, SHORTEN 16),
+             c_stack_long_and (1, 2, 3, 4, 5, 6, and_out (other)), c_name_long_and (lb, SHORTEN 32), c_name_long_and (ld, SHORTEN 32),
+             c_stack_long_in (1, 2, 3, 4, 5, 6, in_out (other)), c_name_long_in (lc, SHORTEN 48),
+             c_row (xs), c_row_name (xs)))
+  OD
+END

@@ -7,6 +7,15 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-22
 
+- **X244**: through C a united value that held something else than a long real could lose six of its sixteen bytes where a
+  routine asked for the long real in it and copied the value: GCC copied the union through its `long double` member, ten
+  bytes (its bug 58416, in every release tried).  A right program failed with `F-scope` or computed wrongly, with and
+  without the optimiser, from `-O1` on; the reference interpreter compiled through C failed at its first instructions.
+  The native engine was right.  In a union a `LONG REAL` is two integers now (`pa_lreal_boxed` in `rt/c/pa68rt.h`), and a
+  structure that holds one has a second form for this place, of the same layout; no union of a C text holds a `long
+  double` (`tests/tools/unions-check.py`).  `check-c` compiles the reference interpreter through C and runs the run tests
+  on it (`check-interp-c`), and the generated programs have united values with long reals.  A recipe that runs parts of
+  a check side by side ends them when it is interrupted (`tools/parts.sh`).
 - **X247c**: conversion keys (RR 10.3.1.2.d, bb, 10.3.1.3.j, dd): `standconv` yields the key of a channel, `make conv`
   gives it to a file. There is one key, the one every channel has: a character is its own external character. Another
   key, which only a program that spells the prelude's structures can make, is undefined. Given again in an event routine

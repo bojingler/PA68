@@ -496,6 +496,8 @@ static const char *const pa_ffi_runtime_names[] = {
   "pa_x_loop_count",
   "pa_x_lrchk",
   "pa_x_lrchk_at",
+  "pa_x_lreal_box",
+  "pa_x_lreal_unbox",
   "pa_x_lrpow",
   "pa_x_lrpow_rule",
   "pa_x_lrpowr",

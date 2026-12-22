@@ -1,0 +1,19 @@
+00000000000000000000 zero
+80000000000000000000 minus zero
+00000000000000000001 least denormal
+00007fffffffffffffff greatest denormal
+80000123456789abcdef minus a denormal
+00018000000000000000 least normal
+3fff8000000000000000 one
+3fff8000000000000001 above one
+3ffeffffffffffffffff below one
+7ffeffffffffffffffff greatest
+fffeffffffffffffffff minus greatest
+7fff8000000000000000 infinity
+ffff8000000000000000 minus infinity
+7fffc000000000111800 quiet
+7fffc000000000000001 quiet, lowest bit
+ffffd23456789abcdef1 quiet, minus
+7fff8000000000999000 signalling
+7fff8000000000000001 signalling, lowest bit
+ffffb23456789abcdef1 signalling, minus

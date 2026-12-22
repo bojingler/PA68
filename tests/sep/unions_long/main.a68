@@ -1,0 +1,15 @@
+ACCESS CARGO
+BEGIN MODE Mine = UNION (LONG COMPL, Tagged, REF INT, LONG INT, LONG REAL);
+      LONG REAL sum := LONG 0.0; REF INT eight = HEAP INT := 8;
+      PROC here = (Mine c) STRING:
+        CASE c IN (LONG REAL r): "LONG REAL " + fixed (r, 0, 18), (LONG INT i): "LONG INT " + whole (i, 0), (REF INT n): "REF INT " + whole (n, 0),
+                  (Tagged t): "Tagged " + whole (tag OF t, 0) + " " + fixed (x OF t, 0, 18) + (flag OF t | " T" | " F"),
+                  (LONG COMPL z): "LONG COMPL " + fixed (RE z, 0, 2) + " " + fixed (IM z, 0, 2) ESAC;
+      FOR k TO 6 DO
+        Mine m := make (k); sum +:= (m | (LONG REAL r): r | LONG 0.0);
+        Mine kept := m; put_up (k, kept);
+        print ((here (m), ", ", told (kept), ", ", here (shelf[k]), newline))
+      OD;
+      put_up (1, eight); put_up (2, sum * LONG 16.0); put_up (3, Tagged (SHORT 3, sum, FALSE));
+      FOR k TO 3 DO print ((told (shelf[k]), ", ", here (shelf[k]), newline)) OD
+END

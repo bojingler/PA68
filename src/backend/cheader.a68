@@ -717,6 +717,27 @@ DEF
     "  if (!(x >= -0x1p127L && x < 0x1p127L) && PA_CHECK_OVERFLOW) pa_fail(""integral overflow"", node, ""the result does not fit its size"");",
     "  return pa_wide_of_whole(x);",
     "}",
+    "/* (X244) a LONG REAL inside a union: its bytes as integers, never a member of type long double.  A C compiler may copy a",
+    "   part of a structure through the type of the member that is read by name, and a long double carries ten of its sixteen",
+    "   bytes: what else the union holds at that moment would lose the rest.  The box has the size and the alignment of the",
+    "   long double, and zeros in the bytes that one leaves.  A read is the processor''s own load of the box where it lies: the",
+    "   parts put together in memory first are met by a load wider than each of them, which waits for both */",
+    "#if LDBL_MANT_DIG == 64",
+    "typedef uint16_t pa_lreal_high;   /* the sign and the exponent of the x87 format */",
+    "#else",
+    "typedef uint64_t pa_lreal_high;   /* the upper half of a long double of sixteen bytes */",
+    "#endif",
+    "typedef struct { _Alignas(16) uint64_t low; uint64_t high; } pa_lreal_boxed;",
+    "_Static_assert(sizeof(pa_lreal_boxed) == sizeof(pa_lreal) && _Alignof(pa_lreal_boxed) == _Alignof(pa_lreal), ""the layout of a long real inside a union"");",
+    "typedef union { pa_lreal x; struct { uint64_t low; pa_lreal_high high; } parts; } pa_lreal_shape;   /* (as the C library''s own functions take one apart) */",
+    "static inline pa_lreal_boxed pa_lreal_box(pa_lreal x) { pa_lreal_shape s; s.x = x; pa_lreal_boxed r; r.low = s.parts.low; r.high = s.parts.high; return r; }",
+    "static inline pa_lreal pa_lreal_unbox(pa_lreal_boxed r) {",
+    "#if defined(__x86_64__) && LDBL_MANT_DIG == 64 && !defined(PA_PORTABLE_BOX)",
+    "  pa_lreal x; __asm__ (""fldt %1"" : ""=t""(x) : ""m""(r)); return x;",
+    "#else",
+    "  pa_lreal_shape s; s.parts.low = r.low; s.parts.high = (pa_lreal_high)r.high; return s.x;",
+    "#endif",
+    "}",
     "/* ---- LONG REAL: the same helpers on the x87 format ---- */",
     "/* the x87 forms of the elementary functions: REALMATHL through the runtime core (L2f); the status becomes the format''s value here */",
     "extern pa_lreal pa68rt_lrealexp(pa_lreal x, pa_ref status), pa68rt_lrealln(pa_lreal x, pa_ref status), pa68rt_lreallog(pa_lreal x, pa_ref status),",
@@ -1253,6 +1274,6 @@ DEF
     "}"
   );
   # (M3) a hash of the header, a part of an interface's abi (src/driver/pa68c.a68): objects made under another runtime header are refused #
-  PUB STRING c_header_hash = "9030162ee61dfc08";
+  PUB STRING c_header_hash = "706f89f9003ca00a";
   SKIP
 FED

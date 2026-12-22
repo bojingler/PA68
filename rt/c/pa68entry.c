@@ -119,6 +119,8 @@ pa_bool pa_x_welem(pa_int i, pa_uwide b) { return pa_welem(i, b); }
 pa_wide pa_x_wide_of_whole(pa_lreal f) { return pa_wide_of_whole(f); }
 pa_wide pa_x_wentier(pa_lreal x, int64_t node) { return pa_wentier(x, node); }
 pa_wide pa_x_wround(pa_lreal x, int64_t node) { return pa_wround(x, node); }
+pa_lreal_boxed pa_x_lreal_box(pa_lreal x) { return pa_lreal_box(x); }
+pa_lreal pa_x_lreal_unbox(pa_lreal_boxed r) { return pa_lreal_unbox(r); }
 pa_lreal pa_x_lnan_of(pa_lreal a, pa_lreal b) { return pa_lnan_of(a, b); }
 pa_lreal pa_x_l_add(pa_lreal a, pa_lreal b) { return pa_l_add(a, b); }
 pa_lreal pa_x_l_sub(pa_lreal a, pa_lreal b) { return pa_l_sub(a, b); }

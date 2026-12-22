@@ -1,0 +1,119 @@
+COMMENT A united value is copied whole, whichever constituent it holds, also in a routine that asks for a long real in it.
+  Every shape below reads the long constituents of a value under conformity clauses and hands the value on: by an
+  assignation, through an identity, a variable, a parameter, a field, a wider union and back.  What it holds is mostly
+  something else, whose storage reaches beyond the ten bytes of a long real: a name, a routine, a row, a LONG INT, a LONG
+  BITS, a COMPL.  A copy that went through the long real would lose the rest of it: a wrong value, a name of another
+  scope.  Each shape prints the values before and behind the copy in one form, then the sum of the long reals it met COMMENT
+BEGIN
+  MODE Measured = STRUCT (LONG REAL size, LONG INT count), Ends = STRUCT (REF INT first, last);
+  LONG REAL sum := LONG 0.0; INT ticks := 0;
+  PROC tick = VOID: ticks +:= 1;
+  PROC add = (LONG REAL x) VOID: sum +:= x;
+  PROC say = (STRING s) VOID: print ((s, newline));
+  PROC total = (STRING what) VOID: BEGIN say (what + ": sum " + fixed (sum, 0, 2) + ", ticks " + whole (ticks, 0)); sum := LONG 0.0; ticks := 0 END;
+  LONG INT big = LONG 1237940039285380274899124242;
+  LONG BITS wide_bits = LONG 16r1122334455667788aabbccddeeff0015;
+  REF INT five = HEAP INT := 5, nine = HEAP INT := 9;
+  PROC plus = (INT k) INT: k + 3;
+  { a parameter, read twice and stored twice }
+  BEGIN
+    MODE U = UNION (LONG REAL, LONG BITS, COMPL, REF INT);
+    REF [] U from = HEAP [1 : 6] U, to = HEAP [1 : 6] U, again = HEAP [1 : 6] U;
+    from[1] := five; from[2] := LONG 1.25; from[3] := (3.5 I 4.25); from[4] := wide_bits; from[5] := nine; from[6] := LONG 2.5;
+    PROC show = (U x) STRING:
+      CASE x IN (LONG REAL r): "LONG REAL " + fixed (r, 0, 2), (LONG BITS b): "LONG BITS " + whole (ABS b, 0),
+                (COMPL z): "COMPL " + fixed (RE z, 0, 2) + " " + fixed (IM z, 0, 2), (REF INT p): "REF INT " + whole (p, 0) ESAC;
+    PROC move = (INT i, U v) VOID:
+      BEGIN CASE v IN (LONG REAL r): add (r) OUT SKIP ESAC;
+            sum +:= (v | (LONG REAL r): r | LONG 0.0);
+            to[i] := v;
+            U q := v; tick; again[i] := q
+      END;
+    FOR i TO 6 DO move (i, from[i]) OD;
+    FOR i TO 6 DO say (show (from[i]) + ", " + show (to[i]) + ", " + show (again[i])) OD;
+    total ("parameter")
+  END;
+  { a choice between a value worked out and the value as it is }
+  BEGIN
+    MODE U = UNION (COMPL, REF INT, LONG REAL, [] CHAR);
+    REF [] U from = HEAP [1 : 6] U, to = HEAP [1 : 6] U, again = HEAP [1 : 6] U;
+    from[1] := (12.5 I 14.25); from[2] := "a row of characters"; from[3] := LONG 0.75; from[4] := (1.5 I 2.25); from[5] := LONG 1.75; from[6] := nine;
+    PROC show = (U x) STRING:
+      CASE x IN (COMPL z): "COMPL " + fixed (RE z, 0, 2) + " " + fixed (IM z, 0, 2), (REF INT p): "REF INT " + whole (p, 0),
+                (LONG REAL r): "LONG REAL " + fixed (r, 0, 2), ([] CHAR s): "row " + s ESAC;
+    PROC twice = (U x) U: CASE x IN (LONG REAL q): U (q * LONG 2.0) OUT x ESAC;
+    PROC move = (INT i) VOID:
+      BEGIN U v = (i > 3 | twice (from[i]) | from[i]);
+            CASE v IN (LONG REAL r): add (r) OUT SKIP ESAC;
+            U q := v; tick; to[i] := q;
+            again[i] := v
+      END;
+    FOR i TO 6 DO move (i) OD;
+    FOR i TO 6 DO say (show (from[i]) + ", " + show (to[i]) + ", " + show (again[i])) OD;
+    total ("choice")
+  END;
+  { the result of a routine, stored under a wider union too }
+  BEGIN
+    MODE U = UNION (LONG INT, SHORT INT, LONG REAL, [] CHAR, Ends), W = UNION (LONG REAL, U, PROC (INT) INT, LONG COMPL);
+    REF [] U from = HEAP [1 : 6] U, to = HEAP [1 : 6] U; REF [] W wide = HEAP [1 : 7] W;
+    from[1] := - big; from[2] := LONG 6.25; from[3] := Ends (five, nine); from[4] := "text"; from[5] := big; from[6] := SHORT 12;
+    PROC show = (W x) STRING:
+      CASE x IN (LONG INT n): "LONG INT " + whole (n, 0), (SHORT INT n): "SHORT INT " + whole (n, 0), (LONG REAL r): "LONG REAL " + fixed (r, 0, 2),
+                ([] CHAR s): "row " + s, (Ends e): "names " + whole (first OF e, 0) + " " + whole (last OF e, 0),
+                (PROC (INT) INT f): "routine " + whole (f (4), 0), (LONG COMPL z): "LONG COMPL " + fixed (RE z, 0, 2) + " " + fixed (IM z, 0, 2) ESAC;
+    PROC same = (U x) U: x;
+    PROC move = (INT i) VOID:
+      BEGIN U v = same (from[i]);
+            IF (v | (LONG REAL): TRUE | FALSE) THEN LONG REAL x = (v | (LONG REAL r): r | LONG 0.0); add (x) FI;
+            wide[i] := v;
+            U q := v; tick; to[i] := q
+      END;
+    FOR i TO 6 DO move (i) OD;
+    FOR i TO 6 DO say (show (from[i]) + ", " + show (to[i]) + ", " + show (wide[i])) OD;
+    wide[7] := plus; W kept = wide[7]; (kept | (LONG REAL r): add (r) |: kept | (LONG COMPL z): add (RE z) | tick); wide[1] := kept; say (show (wide[1]));
+    total ("result")
+  END;
+  { structures that hold a long real, beside others: into a field, through the wider union and back }
+  BEGIN
+    MODE U = UNION (LONG BITS, Ends, LONG COMPL, Measured, [] INT, VOID), W = UNION (BOOL, U, LONG REAL);
+    MODE Rec = STRUCT (INT before, U value, INT behind);
+    REF [] U from = HEAP [1 : 7] U, to = HEAP [1 : 7] U; REF [] Rec recs = HEAP [1 : 7] Rec;
+    [] INT three = (7, 8, 9);
+    from[1] := Measured (LONG 50.75, big); from[2] := wide_bits; from[3] := (LONG 1.5 I LONG 2.25); from[4] := three; from[5] := Ends (nine, five);
+    from[6] := EMPTY; from[7] := Measured (LONG 0.25, - big);
+    PROC show = (U x) STRING:
+      CASE x IN (LONG BITS b): "LONG BITS " + whole (ABS b, 0), (Ends e): "names " + whole (first OF e, 0) + " " + whole (last OF e, 0),
+                (LONG COMPL z): "LONG COMPL " + fixed (RE z, 0, 2) + " " + fixed (IM z, 0, 2),
+                (Measured m): "structure " + fixed (size OF m, 0, 2) + " " + whole (count OF m, 0),
+                ([] INT a): "row " + whole (UPB a, 0) + " " + whole (a[1] + a[2] + a[3], 0), (VOID): "VOID" ESAC;
+    PROC keep = (INT i, U x) VOID: to[i] := x;
+    PROC move = (INT i) VOID:
+      BEGIN U v = from[i];
+            W w = v; sum +:= (w | (LONG COMPL z): RE z + IM z | LONG 0.0); U back = (w | (U u): u | v);
+            CASE v IN (LONG BITS): tick, (Ends): tick, (LONG COMPL z): add (IM z), (Measured m): add (size OF m), ([] INT): tick, (VOID): tick ESAC;
+            tick;
+            keep (i, v);
+            recs[i] := (2 * i, back, i)
+      END;
+    FOR i TO 7 DO move (i) OD;
+    FOR i TO 7 DO say (show (from[i]) + ", " + show (to[i]) + ", " + show (value OF recs[i]) + " in " + whole (before OF recs[i] - behind OF recs[i], 0)) OD;
+    total ("structures")
+  END;
+  { in a loop, the value of the turn before kept }
+  BEGIN
+    MODE U = UNION (LONG INT, LONG REAL, BOOL, REF INT);
+    REF [] U from = HEAP [1 : 6] U, to = HEAP [1 : 6] U;
+    FOR i TO 6 DO from[i] := (ODD i | U (five) | U (LONG 1.5)) OD; from[5] := big;
+    PROC twice = (U x) U: CASE x IN (LONG REAL r): U (r * LONG 2.0) OUT x ESAC;
+    PROC show = (U x) STRING:
+      CASE x IN (LONG INT n): "LONG INT " + whole (n, 0), (LONG REAL r): "LONG REAL " + fixed (r, 0, 2), (BOOL b): (b | "TRUE" | "FALSE"), (REF INT p): "REF INT " + whole (p, 0) ESAC;
+    U last := TRUE;
+    FOR i TO 6 DO
+      U v = (i > 3 | twice (from[i]) | from[i]);
+      IF (v | (LONG REAL): TRUE | FALSE) THEN LONG REAL x = (v | (LONG REAL r): r | LONG 0.0); add (x) FI;
+      to[i] := last; last := v
+    OD;
+    FOR i TO 6 DO say (show (from[i]) + ", " + show (to[i])) OD; say (show (last));
+    total ("loop")
+  END
+END

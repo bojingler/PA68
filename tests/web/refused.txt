@@ -28,6 +28,7 @@ fail_pow_zero_long.a68               long-real
 fail_powr_zero_long.a68              long-real
 fail_real_check_long_leng.a68        long-real
 fail_round_long_beyond.a68           long-real
+fail_union_long_scope.a68            long-real
 fmtround.a68                         long-real
 frame_values.a68                     long-real
 gnu_string_to_real.a68               long-real
@@ -65,6 +66,8 @@ sin-1.a68                            long-real
 sizes_folded.a68                     long-real
 sqrt-1.a68                           long-real
 tan-1.a68                            long-real
+union_long_copies.a68                long-real
+union_long_parts.a68                 long-real
 wide.a68                             long-real
 widening-2.a68                       long-real
 widening-compl-1.a68                 long-real

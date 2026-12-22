@@ -1,0 +1,12 @@
+COMMENT a structure inside a united value that holds a long real and a name of an inner range: the value has the name's scope, and
+  assigned to a variable of the range around it is a failure, whatever stands before the name COMMENT
+BEGIN
+  MODE Rec = STRUCT (LONG REAL x, REF INT name), U = UNION (INT, Rec, LONG REAL);
+  U outer := 1; INT far := 5;
+  PROC keep = (REF U place, U value) VOID: place := value;
+  keep (outer, Rec (LONG 1.5, far)); print (((outer | (Rec r): whole (name OF r, 0) | "none"), newline));
+  BEGIN INT near := 6; U inner := 2; keep (inner, Rec (LONG 2.5, near)); print (((inner | (Rec r): whole (name OF r, 0) | "none"), newline));
+        keep (outer, inner)
+  END;
+  print (("not reached", newline))
+END

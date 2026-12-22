@@ -1,0 +1,45 @@
+COMMENT the bits of a LONG REAL that goes through united values, by C's memcpy (spec/manifest.md 9): zeros of both signs, the
+  least and the greatest denormal, the least normal value, one and its neighbours, the greatest value, infinities, quiet and
+  signalling NaNs with payloads up to the lowest bit.  Alone, as the parts of a LONG COMPL and as a field of a structure
+  that is a constituent, through a wider union and back, as the element of a row in a constituent: the ten bytes come out as
+  they went in.  What lies beside the long real in the union's storage is changed in between.  Not run by the first stage's
+  reference interpreter, whose LONG REAL is binary64 COMMENT
+PR check no-real PR
+BEGIN
+  MODE Tagged = STRUCT (SHORT INT tag, LONG REAL x, BOOL flag);
+  MODE Inner = UNION (LONG REAL, LONG INT, REF INT), Outer = UNION (Inner, LONG COMPL, Tagged, [] LONG REAL, PROC INT);
+  PROC (REF LONG BITS, REF LONG REAL, INT) VOID out_l = NEST C "memcpy";
+  PROC (REF LONG REAL, REF LONG BITS, INT) VOID in_l = NEST C "memcpy";
+  PROC hex = (LONG REAL x) STRING:
+    BEGIN LONG BITS b := LONG 16r0; LONG REAL y := x; out_l (b, y, 10); STRING s := "";
+          FOR k FROM 19 BY -1 TO 0 DO s +:= "0123456789abcdef"[SHORTEN ABS ((b SHR (4 * k)) AND LONG 16rf) + 1] OD; s
+    END;
+  PROC real_of = (LONG BITS b) LONG REAL: BEGIN LONG REAL r := LONG 0.0; LONG BITS y := b; in_l (r, y, 10); r END;
+  [] STRING name = ("zero", "minus zero", "least denormal", "greatest denormal", "minus a denormal", "least normal", "one", "above one", "below one",
+                    "greatest", "minus greatest", "infinity", "minus infinity", "quiet", "quiet, lowest bit", "quiet, minus", "signalling",
+                    "signalling, lowest bit", "signalling, minus");
+  [] LONG BITS bits = (LONG 16r0, LONG 16r80000000000000000000, LONG 16r1, LONG 16r7fffffffffffffff, LONG 16r80000123456789abcdef, LONG 16r18000000000000000,
+                       LONG 16r3fff8000000000000000, LONG 16r3fff8000000000000001, LONG 16r3ffeffffffffffffffff,
+                       LONG 16r7ffeffffffffffffffff, LONG 16rfffeffffffffffffffff, LONG 16r7fff8000000000000000, LONG 16rffff8000000000000000,
+                       LONG 16r7fffc000000000111800, LONG 16r7fffc000000000000001, LONG 16rffffd23456789abcdef1, LONG 16r7fff8000000000999000,
+                       LONG 16r7fff8000000000000001, LONG 16rffffb23456789abcdef1);
+  LONG INT all_ones = LONG 170141183460469231731687303715884105727;
+  PROC inner_out = (Inner v) LONG REAL: CASE v IN (LONG REAL r): r, (LONG INT): LONG 1.0, (REF INT): LONG 2.0 ESAC;
+  PROC widened = (Inner v) Outer: v;
+  PROC same = (Outer v) Outer: BEGIN Outer w := all_ones; w := v; Outer x = w; x END;
+  PROC outer_out = (Outer v, INT part) LONG REAL:
+    CASE v IN (Inner i): inner_out (i), (LONG COMPL z): (part = 1 | RE z | IM z), (Tagged t): x OF t, ([] LONG REAL r): r[part], (PROC INT): LONG 3.0 ESAC;
+  Inner held := all_ones; Outer kept := all_ones;
+  FOR k TO UPB bits DO
+    LONG REAL x = real_of (bits[k]), other = real_of (bits[UPB bits + 1 - k]); STRING want = hex (x), beside = hex (other);
+    INT wrong := 0; PROC ask = (LONG REAL y, STRING s) VOID: (hex (y) /= s | wrong +:= 1);
+    held := all_ones; held := x; ask (inner_out (held), want); Inner again = held; ask (inner_out (again), want);
+    kept := all_ones; kept := widened (held); ask (outer_out (kept, 1), want); ask (outer_out (same (kept), 1), want);
+    kept := all_ones; kept := LONG COMPL (x I other); ask (outer_out (kept, 1), want); ask (outer_out (kept, 2), beside);
+    ask (outer_out (same (kept), 1), want); ask (outer_out (same (kept), 2), beside);
+    kept := Tagged (SHORT 5, x, TRUE); ask (outer_out (same (kept), 1), want);
+    ask (CASE kept IN (Tagged t): (tag OF t = SHORT 5 AND flag OF t | x OF t | LONG 4.0) OUT LONG 5.0 ESAC, want);
+    kept := [] LONG REAL (other, x); ask (outer_out (same (kept), 2), want); ask (outer_out (kept, 1), beside);
+    print ((want, " ", name[k], (wrong = 0 | "" | ": " + whole (wrong, 0) + " wrong"), newline))
+  OD
+END

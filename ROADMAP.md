@@ -108,9 +108,7 @@ what it still needs (the items are under their areas below):
 - No soundness defect of the deterministic extensions known, confirmed by an independent review of the front end's
   rules: the reviews are done (2026-12-11 and 2026-12-12; X204, X209 and X211 repaired their findings). What the
   promise still needs:
-  - engines that disagree: a union that holds a `LONG REAL` or `LONG COMPL` beside a larger mode loses bits through C
-    where the C compiler copies it by its long double (X244, in work); a library's own calls into another library
-    (Foreign interface, below).
+  - engines that disagree: a library's own calls into another library (Foreign interface, below).
 
   Legal programs that are refused (`E-MODE-3` for a routine text in parentheses, calls of row elements in bodies, the
   routine bounds in bodies) may be accepted after Beta 1: lifting a refusal keeps the promise.
@@ -186,6 +184,9 @@ construct costs in `doc/`.
 
 ### Transput
 
+- [Beta 1] `get` reads a `COMPL` of the plain size only: into a name of a `LONG COMPL`, a `SHORT COMPL` and the others it
+  reads two reals, and the `I` that `put` wrote between them is `F-transput`, "unexpected character on input" (every
+  engine; RR 10.3.3.2.cc has every size; `REF COMPL` alone is an alternative of `get`).
 - [later] A format-end routine that gives the file a format of literals alone is called once: behind the literals the
   Report calls it again (RR 10.3.5.b), PA/68 fails with "the format is exhausted".
 - [0.6.0] The failure of an event routine or a format's routine whose environ has ended names where the routine was set,
@@ -201,6 +202,8 @@ construct costs in `doc/`.
 
 ### Native emitter and optimiser
 
+- [later] A copied united value copies the rows it holds. A constituent of a union cannot be changed in place, so the
+  copy could be left out: the run tests pass through C without it; natively it was not tried.
 - [later] `putf` with a dynamic replicator, natively with `--opt`, is some per cent slower since X242: two holes without
   parameters are put in place at every replicator.
 - [later] Through C a signalling NaN is kept through a `SHORT REAL`'s `-` and `ABS` and a `SHORT COMPL`'s `I`, `-`,
@@ -345,6 +348,8 @@ construct costs in `doc/`.
 - [0.6.0] `tests/tools/mod-gen.py --kind publicized` ends with "no program for seed N" (status 1) where the generator
   makes no program in 200 attempts: seeds 3287, 3467 and 3591 (programs 38, 72 and 0). A validation that draws such a
   seed fails its lane of module programs (seen by X218's sweeps; the generator before X218 does the same).
+- [later] GCC copies a union through its `long double` member (its bug 58416, repaired in part): a reduced C program and
+  a draft of a report exist; sending it is the owner's decision.
 - [later] The IR listing (`--ir-listing`, D109) is not offered by a session (`pa68i`), which compiles every input with
   the whole session again.
 - [later] The editor package (`language-algol-68`): a first load in Pulsar or Atom. ALGOL 68 on GitHub comes with

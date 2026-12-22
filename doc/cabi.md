@@ -31,7 +31,7 @@ native backend (E3) must agree with it bit for bit where values cross between en
 | `FUT M` | `pa_fut *` | a task record (`pa_task`, rt/c/pa68par.c): state, scope, thunk, environ, arguments, value, node first, then the scheduling fields; a null pointer is a future that nobody gave a computation (`SKIP`, the initial content of a name), completed with an undefined value of `M` (Foundation §2.13.6): `AWAIT` of it fails at once with `F-undefined-value` (`pa_x_await`, X227) |
 | `[] M`, `[,] M`, … | `pa_rowN` = `{ char *data; int64_t off; int64_t lw[N], up[N], st[N]; }` | a **descriptor**: element storage with a byte offset and byte strides per dimension |
 | `STRUCT (M1 f, M2 g)` | `struct sK { T1 f1; T2 f2; }` | fields by position; `K` is the canonical mode index, in the unit, of the deflexed mode (RR 4.7.1: a structure with a flexible row inside and the structure without `FLEX` are one value, X128) |
-| `UNION (M1, M2, …)` | `struct sK { int32_t tag; union { T1 a1; T2 a2; … } u; }` | `tag` is the 1-based index of the constituent in the flattened union, 0 undefined; the constituents stand in an order of their structure, the same in every compilation (below) |
+| `UNION (M1, M2, …)` | `struct sK { int32_t tag; union { T1 a1; T2 a2; … } u; }` | `tag` is the 1-based index of the constituent in the flattened union, 0 undefined; the constituents stand in an order of their structure, the same in every compilation; a long real among them is two integers (both below) |
 | `FILE`, `CHANNEL` | `pa_int` | a handle into the prelude's file table, a channel number (`doc/transput.md`) |
 | `FORMAT` | `struct s9 { pa_row1 f1, f2, f3; }` | a hidden structure: the canonical text, the replicator routines, the format routines (D22) |
 
@@ -70,6 +70,49 @@ storage, so every mode containing a row is *stowed*. Dereferencing a name of a s
 copies (`copy_K`: fresh contiguous storage, recursively), so a dereferenced row is the value at
 that instant, as in the engine. Values are never mutated: trims, selections and rowing of values
 share storage freely.
+
+### A long real inside a union
+
+No union of a C text has a member of type `long double`, directly or inside a structure, and none may be written. The one
+exception is `pa_lreal_shape` in `rt/c/pa68rt.h`, which takes a single long real apart.
+
+#### Why
+
+Some C compilers keep a part of a local structure in a register of the type by which the routine reads it. A `long
+double` has ten bytes of value in sixteen bytes of storage.
+
+The compiler may then copy the whole union through such a register. If the union holds something else at that moment, the
+other six bytes are lost.
+
+- What is lost: the upper bits of a `LONG INT`, the scope of a name, a part of a routine or of a row.
+- When: that depends on the compiler, its options and the routine around. A program that runs shows nothing.
+
+#### The stored form
+
+| Constituent | Its type inside the union | In | Out |
+|---|---|---|---|
+| `LONG REAL`, `LONG LONG REAL` | `pa_lreal_boxed`: two integers of 64 bits, the significand, then the sign with the exponent | `pa_lreal_box` | `pa_lreal_unbox` |
+| a structure that holds one | `sK_boxed`: the same fields, the long reals among them as integers | `sK_box` | `sK_unbox` |
+| any other | its own type | | |
+
+The long reals of a row or behind a name lie elsewhere, so a row and a name need no second form. A union in a structure
+needs none either: by this rule it holds no `long double`.
+
+#### What stays the same
+
+- Size, alignment and the offsets of the fields are those of the type outside the union. The C compiler compares them
+  when it compiles the text.
+- The ten bytes go in and out unchanged: a NaN keeps its payload, and a signalling NaN stays one.
+- The six bytes behind them are zeros. Where a `long double` has sixteen bytes of value (binary128), both integers are
+  whole.
+
+#### How it is read, and its tests
+
+On x86-64 `pa_lreal_unbox` loads the ten bytes with one instruction from where the two integers lie. Were the halves put
+together in memory first, that load would wait for both stores.
+
+- `tests/tools/unions-check.py` reads the C texts for a `long double` in a union.
+- `tests/native/box_test.c` compares the two ways of reading bit for bit.
 
 ## Storage
 

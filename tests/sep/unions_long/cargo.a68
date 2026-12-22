@@ -1,0 +1,17 @@
+COMMENT united values with a long real among their constituents cross objects: made, copied and taken apart on both sides COMMENT
+MODULE CARGO =
+DEF PUB MODE Tagged = STRUCT (SHORT INT tag, LONG REAL x, BOOL flag);
+    PUB MODE Cargo = UNION (LONG REAL, LONG INT, REF INT, Tagged, LONG COMPL);
+    PUB REF INT seven = HEAP INT := 7;
+    PUB REF [] Cargo shelf = HEAP [1 : 6] Cargo;
+    PUB PROC make = (INT k) Cargo:
+      CASE k IN LONG 1.125 / LONG 8.0, LONG 1237940039285380274899124242, seven, Tagged (SHORT 9, LONG 2.25 / LONG 8.0, TRUE), LONG COMPL (LONG 3.5 I - LONG 4.75)
+      OUT - LONG 1237940039285380274899124242 ESAC;
+    PUB PROC put_up = (INT k, Cargo c) VOID:
+      BEGIN LONG REAL seen = (c | (LONG REAL r): r | LONG 0.0); shelf[k] := c; IF seen > LONG 1.0 THEN shelf[k] := - seen FI END;
+    PUB PROC told = (Cargo c) STRING:
+      CASE c IN (LONG REAL r): "LONG REAL " + fixed (r, 0, 18), (LONG INT i): "LONG INT " + whole (i, 0), (REF INT n): "REF INT " + whole (n, 0),
+                (Tagged t): "Tagged " + whole (tag OF t, 0) + " " + fixed (x OF t, 0, 18) + (flag OF t | " T" | " F"),
+                (LONG COMPL z): "LONG COMPL " + fixed (RE z, 0, 2) + " " + fixed (IM z, 0, 2) ESAC;
+    SKIP
+FED

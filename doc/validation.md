@@ -14,6 +14,7 @@ program must behave the same everywhere, byte for byte, except where the Report 
 |---|---|
 | `check-run`, `check-c`, `check-native-run`, `check-jit-corpus` | each engine over the corpora (GCC's Algol 68 testsuite, MCTS) and the own programs, with goldens where they exist |
 | `check-web` | the reference interpreter built for WebAssembly (the browser's engine, `doc/web.md`) under Node: the run tests, the transput tests, the library and module tests, the corpora and `tests/web`, and with the optimiser the transput tests and `tests/web`; every declaration of the prelude whose modes hold a `LONG` real or complex, refused at the program's line (`tests/tools/weblong-check.py`); the tests that configuration refuses (`LONG REAL`, a C function, a file of the machine, memory beyond 4 GiB, a nesting beyond the WebAssembly engine's stack) are listed in `tests/web/refused.txt` and must fail as their kind says (`run-check.py --refused`); without the toolchain of `contrib/download_prerequisites --only wasm` it says "not tried" and ends with 0 |
+| `check-interp-c` | the reference interpreter compiled by PA/68 through C, on the run tests: a large program of the C path, whose values are united ones. `check-c` runs it beside its corpora. `check-c` also reads the C texts for a `long double` inside a union (`doc/cabi.md`, "A long real inside a union") |
 | `check-shipped` | the reference interpreter and the interactive engine that an installation ships, which PA/68 builds (stage 1, D108): the run tests and the corpora as `check-run` runs them, the transcripts of `tests/repl` in both modes as `check-repl`, and what that interpreter allocates for an interpreted operator and a call (`tests/tools/interpalloc-check.py`, X179) |
 | `check-diff-engines`, `check-diff-native`, `check-opt-corpus` | E1, E2 and E3 against each other over the corpora and the own programs; E2 against E3 with the overflow check; the three with `--opt` |
 | `check-workers` | the parallel programs on both compiled engines under 1, 4 and 128 workers, and under the collector's stress mode |
@@ -74,6 +75,8 @@ How the checks themselves behave (the rules a new check keeps, 2026-11-11):
   validation waits for the longer: a target is placed by what they take (the nightly times every target alone; in a
   validation of 2026-11-23 the first half took 12 minutes and the second 6, until `check-lib` went to the second,
   V11). A check tool that runs many programs runs them side by side (`--jobs`), each in a directory of its own.
+- A recipe that runs parts of a check side by side starts them through `tools/parts.sh`. Whatever ends the recipe, an
+  interrupt included, ends its parts and everything they started (`tests/tools/parts-check.py`, in `check-limits`).
 - Every program a recipe starts runs under a stack limit, which it hands on to whatever it starts (`tools/limits.sh`,
   the shell of the Makefile's recipes: `PA68_STACK_KB`, 8 GiB unless set): a tool or a program that recurses without
   an end fails by itself and does not take the machine's memory. The tools used to lift the stack limit altogether

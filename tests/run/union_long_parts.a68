@@ -1,0 +1,42 @@
+COMMENT structures that hold a long real beside a row, a name, a routine or a union, inside a united value: what is united and
+  taken out again is a value of its own.  A row made in a routine's own storage is whole after the routine has returned and
+  its storage has been used again; a row variable changed after it was united changes nothing in the united value; the
+  parts of such a structure are printed one by one.  The expected output is worked out by hand COMMENT
+BEGIN
+  MODE Inner = UNION (LONG REAL, REF INT);
+  MODE Line = STRUCT (LONG REAL weight, FLEX [1 : 0] INT marks, SHORT INT tag), Held = STRUCT (Line line, REF INT name, PROC (INT) INT f), Deep = STRUCT (Inner in, LONG COMPL z);
+  MODE U = UNION (Line, Held, Deep, LONG REAL, [] LONG REAL, LONG INT), Wide = UNION (U, BOOL);
+  LONG INT big = LONG 1237940039285380274899124242; REF INT seven = HEAP INT := 7; PROC up = (INT k) INT: k + 100;
+  PROC r2 = (LONG REAL x) STRING: fixed (x, 0, 2);
+  PROC marks_of = ([] INT m) STRING: BEGIN STRING s := ""; FOR k FROM LWB m TO UPB m DO s +:= " " + whole (m[k], 0) OD; s END;
+  PROC line_text = (Line l) STRING: r2 (weight OF l) + marks_of (marks OF l) + " tag " + whole (tag OF l, 0);
+  PROC text = (Wide w) STRING:
+    CASE w IN (Line l): line_text (l), (Held h): "held " + line_text (line OF h) + " name " + whole (name OF h, 0) + " routine " + whole ((f OF h) (1), 0),
+              (Deep d): "deep " + (in OF d | (LONG REAL r): r2 (r), (REF INT n): "name " + whole (n, 0)) + " " + r2 (RE z OF d) + " " + r2 (IM z OF d),
+              (LONG REAL r): "alone " + r2 (r), ([] LONG REAL a): "row " + r2 (a[1]) + " " + r2 (a[UPB a]), (LONG INT n): "LONG INT " + whole (n, 0), (BOOL b): (b | "TRUE" | "FALSE") ESAC;
+  { made of rows in the routine's own storage }
+  PROC made = (INT k) U:
+    BEGIN [1 : 4] INT own; FOR i TO 4 DO own[i] := 10 * k + i OD; [1 : 3] LONG REAL reals; FOR i TO 3 DO reals[i] := LENG (k + i / 4) OD;
+          U v := LONG 0.0;
+          CASE k IN v := Line (LONG 1.25, own, SHORT 3), v := Held ((LONG 2.5, own[2 : 3], SHORT 4), seven, up), v := reals, v := Deep (LONG 4.75, LONG 0.5 I LONG 0.25),
+                    v := Deep (seven, LONG 1.5 I LONG 1.25) OUT v := big ESAC;
+          FOR i TO 4 DO own[i] := -1 OD; FOR i TO 3 DO reals[i] := - LONG 1.0 OD;
+          v
+    END;
+  { other values where those rows lay }
+  PROC over = (INT n) INT: BEGIN [1 : 200] INT fill; FOR i TO 200 DO fill[i] := - i * n OD; INT s := 0; FOR i TO 200 DO s +:= fill[i] OD; s END;
+  [1 : 6] U kept; [1 : 6] Wide wide; INT sum := 0;
+  FOR k TO 6 DO kept[k] := made (k); sum +:= over (k); U v = made (k); sum +:= over (k + 1); wide[k] := v; sum +:= over (3) OD;
+  FOR k TO 6 DO print ((text (kept[k]), "; ", text (wide[k]), newline)) OD;
+  { a variable changed behind the uniting, and the structure taken out changed }
+  Line mine := (LONG 9.5, (1, 2, 3), SHORT 1); U u := mine; (marks OF mine)[2] := 0; weight OF mine := LONG 0.0; U second := u;
+  Line out := (u | (Line l): l | mine); (marks OF out)[1] := 50; weight OF out := LONG 8.5; u := out; (marks OF out)[3] := 60;
+  print ((line_text (mine), "; ", text (u), "; ", text (second), "; ", line_text (out), newline));
+  { straightened }
+  CASE second IN (Line l): print ((fixed (weight OF l, 8, 2), tag OF l, marks OF l, newline)) OUT print ("none") ESAC;
+  MODE Plain = STRUCT (LONG REAL a, INT b, LONG REAL c); UNION (Plain, LONG INT) p := Plain (LONG 0.5, 12, LONG 4.0);
+  CASE p IN (Plain q): BEGIN FILE f; STRING s; associate (f, s); put (f, (q, newline)); reset (f); Plain r; get (f, r); close (f);
+                             print ((a OF r = LONG 0.5, b OF r, c OF r = LONG 4.0, newline)) END,
+            (LONG INT): SKIP ESAC;
+  print ((whole (sum, 0), newline))
+END

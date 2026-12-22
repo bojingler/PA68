@@ -253,6 +253,28 @@ DEF
             ESAC
       END;
     PURE PROC csize = (INT m) STRING: "sizeof(" + ctype (m) + ")";
+    COMMENT (X244) no long double lies in a union of the text.  A C compiler may copy a part of a local structure through the
+      type of the one member that the routine reads by name; through a long double it carries ten of the sixteen bytes,
+      and whatever else stands in the union at that moment (a name, a routine, a row, a LONG INT) loses the rest.  A
+      constituent whose C type holds a long double in place has a twin there, `boxed_type`: integers for the long
+      double, a structure's fields one by one (rt/c/pa68rt.h, pa_lreal_boxed; define_type writes the structures'). A
+      union in a structure holds none, by this rule.  `boxed` and `unboxed` take a value in and out COMMENT
+    [1 : nm] INT long_memo; FOR m TO nm DO long_memo[m] := 0 OD;
+    PROC holds_long_t = (INT m) BOOL:
+      BEGIN INT c = cm (deflexed_mode (m));
+            IF c = 0 THEN FALSE
+            ELIF long_memo[c] = 0 THEN
+              INT k = kind OF modes[c]; BOOL f := (k = mk_real | sz (c) > 0 | FALSE);
+              IF k = mk_struct THEN long_memo[c] := 2; FOR i TO nkids (c) DO IF holds_long_t (kid (c, i)) THEN f := TRUE FI OD FI;
+              long_memo[c] := (f | 1 | 2); f
+            ELSE long_memo[c] = 1
+            FI
+      END;
+    [] BOOL long_of = BEGIN [0 : nm] BOOL f; f[0] := FALSE; FOR m TO nm DO f[m] := holds_long_t (m) OD; f END;
+    PURE PROC holds_long = (INT m) BOOL: (m < 1 OR m > nm | FALSE | long_of[m]);
+    PURE PROC boxed_type = (INT m) STRING: (holds_long (m) | ctype (m) + "_boxed" | ctype (m));
+    PURE PROC boxed = (INT m, STRING e) STRING: (holds_long (m) | ctype (m) + "_box(" + e + ")" | e);
+    PURE PROC unboxed = (INT m, STRING e) STRING: (holds_long (m) | ctype (m) + "_unbox(" + e + ")" | e);
     # the expression narrowed to the size of its mode (D27: wrap; the short reals round to their format) #
     PURE PROC fit_c = (INT m, STRING e, STRING nd) STRING:
       BEGIN INT k = kd (m); INT size = sz (m);
@@ -1328,10 +1350,21 @@ DEF
                   IF k = mk_struct THEN
                     put (("struct s", w (m), " { "));
                     FOR i TO nkids (m) DO put ((ctype (kid (m, i)), " f", w (i), "; ")) OD;
-                    line ("};")
+                    line ("};");
+                    IF holds_long (m) THEN   # (X244) its twin inside a union, of the same layout, and the two ways between them #
+                      STRING st = "s" + w (m);
+                      put ("typedef struct { "); FOR i TO nkids (m) DO put ((boxed_type (kid (m, i)), " f", w (i), "; ")) OD; line (("} ", st, "_boxed;"));
+                      put (("static inline ", st, "_boxed ", st, "_box(", st, " v) { ", st, "_boxed r;"));
+                      FOR i TO nkids (m) DO put ((" r.f", w (i), " = ", boxed (kid (m, i), "v.f" + w (i)), ";")) OD; line (" return r; }");
+                      put (("static inline ", st, " ", st, "_unbox(", st, "_boxed v) { ", st, " r;"));
+                      FOR i TO nkids (m) DO put ((" r.f", w (i), " = ", unboxed (kid (m, i), "v.f" + w (i)), ";")) OD; line (" return r; }");
+                      put (("_Static_assert(sizeof(", st, "_boxed) == sizeof(", st, ") && _Alignof(", st, "_boxed) == _Alignof(", st, ")"));
+                      FOR i TO nkids (m) DO put ((" && offsetof(", st, "_boxed, f", w (i), ") == offsetof(", st, ", f", w (i), ")")) OD;
+                      line ((", ", q ("the layout of a structure inside a union"), ");"))
+                    FI
                   ELSE
                     put (("struct s", w (m), " { int32_t tag; union { "));
-                    FOR i TO nkids (m) DO IF NOT is_void (kid (m, i)) THEN put ((ctype (kid (m, i)), " a", w (i), "; ")) FI OD;
+                    FOR i TO nkids (m) DO IF NOT is_void (kid (m, i)) THEN put ((boxed_type (kid (m, i)), " a", w (i), "; ")) FI OD;
                     line ("int32_t none; } u; };")
                   FI
                 FI
@@ -1405,7 +1438,7 @@ DEF
             line ("  return r;")
           ELSE
             line (("  ", ct, " r = v;")); line ("  switch (v.tag) {");
-            FOR i TO nk DO INT f = kid (m, i); IF NOT flat (f) THEN line (("  case ", w (i), ": r.u.a", w (i), " = copy_", w (cm (f)), "(v.u.a", w (i), "); break;")) FI OD;
+            FOR i TO nk DO INT f = kid (m, i); IF NOT flat (f) THEN line (("  case ", w (i), ": r.u.a", w (i), " = ", boxed (f, "copy_" + w (cm (f)) + "(" + unboxed (f, "v.u.a" + w (i)) + ")"), "; break;")) FI OD;
             line ("  default: break; }"); line ("  return r;")
           FI;
           line ("}")
@@ -1458,7 +1491,7 @@ DEF
             FOR i TO nk DO INT f = kid (m, i); IF has_scope (f) THEN line (("  e = ", scope_expr (f, "v.f" + w (i)), "; if (e > s) s = e;")) FI OD
           ELSE
             line ("  switch (v.tag) {");
-            FOR i TO nk DO INT f = kid (m, i); IF has_scope (f) THEN line (("  case ", w (i), ": e = ", scope_expr (f, "v.u.a" + w (i)), "; if (e > s) s = e; break;")) FI OD;
+            FOR i TO nk DO INT f = kid (m, i); IF has_scope (f) THEN line (("  case ", w (i), ": e = ", scope_expr (f, unboxed (f, "v.u.a" + w (i))), "; if (e > s) s = e; break;")) FI OD;
             line ("  default: break; }")
           FI;
           line ("  return s;"); line ("}")
@@ -1899,7 +1932,7 @@ DEF
               STRING ut = ctype (um); STRING vt = (names | "pa_ref" | ctype (am));
               PROC leaf = (INT lm) BOOL: constituent (um, lm) > 0;
               PROC united = (STRING e, INT lm) STRING:
-                "((" + ut + "){ .tag = " + w (constituent (um, lm)) + ", .u = { .a" + w (constituent (um, lm)) + " = " + e + " } })";
+                "((" + ut + "){ .tag = " + w (constituent (um, lm)) + ", .u = { .a" + w (constituent (um, lm)) + " = " + boxed (lm, e) + " } })";
               STRING cnt := "", fil := "";
               IF NOT names THEN
                 INT k = kd (am);
@@ -2178,7 +2211,7 @@ DEF
           ELSE
             INT tj = constituent (m, am);
             line (("  ", held (i), ct, " ", reg (i), "; memset((void *)&", reg (i), ", 0, sizeof ", reg (i), "); ", reg (i), ".tag = ", w (tj), ";"));
-            IF tj > 0 THEN IF NOT is_void (am) THEN line (("  ", reg (i), ".u.a", w (tj), " = ", reg (a), ";")) FI FI
+            IF tj > 0 THEN IF NOT is_void (am) THEN line (("  ", reg (i), ".u.a", w (tj), " = ", boxed (am, reg (a)), ";")) FI FI
           FI
         END;
       PROC op_rowed = (INT i) VOID:
@@ -2845,7 +2878,7 @@ DEF
               IF tj > 0 THEN put ((" case ", w (j), ": ", reg (i), ".tag = ", w (tj), ";", (is_void (cj) | "" | " " + reg (i) + ".u.a" + w (tj) + " = " + reg (a) + ".u.a" + w (j) + ";"), " break;")) FI
             OD;
             line (" default: break; }")
-          ELSE INT tj = constituent (am, m); IF NOT is_void (m) THEN def (i, (reg (a), ".u.a", w (tj))) FI
+          ELSE INT tj = constituent (am, m); IF NOT is_void (m) THEN def (i, unboxed (m, reg (a) + ".u.a" + w (tj))) FI
           FI
         END;
       COMMENT the dispatcher (X10): the handler of the instruction's opcode, by position; a row of routine values is not callable
