@@ -7,6 +7,10 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-22
 
+- **X241d**: the lexer yields its row of tokens at its length. It yielded a trim of the row that doubles as it grows,
+  and the bootstrap compiler copies a trim whole wherever it is handed on: where the standard prelude's tokens passed
+  65 280 the row doubled to 130 816 and every compilation's front end asked 25 MB and 6 400 page faults more (17 %;
+  toolcost-check, met by X241c's prelude). One copy at the end of the lexing now.
 - **X241**: a line of a book in memory before the line of its logical end has its characters as its book bounds for
   a writer as for a reader: every such book is compressible, and the newline that leaves the line of the logical end
   shortens it to its characters (RR 10.3.1.6.aa, c, 10.3.1.5.e; a text read in has lines of their own lengths). A

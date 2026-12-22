@@ -171,6 +171,10 @@ How the checks themselves behave (the rules a new check keeps, 2026-11-11):
   reading the units where they stand, the emitters' line routines writing their pieces themselves, a buffer of
   its length for the stub of a routine that is left out.
 
+  The lexer yields its tokens as a row of their number, copied once from the row that doubles as it grows: the
+  bootstrap compiler copies a row whole wherever it is handed on, so the passes behind the lexer are handed rows as
+  long as the tokens.
+
   The tools on a program of one line with the standard prelude (what the system counts for the run):
 
   | a program of one line given to | page faults before | with X99 | largest resident set before, MB | with X99 |

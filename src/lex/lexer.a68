@@ -867,7 +867,15 @@ DEF
     IF state /= 0 THEN error_at (n + 1, "E-LEX-106", "format text is not closed") FI;
     push_token ((tk_eof, 0, n + 1, 0, line, n + 1 - line_start + 1));
     place_order;
-    (tokens[1 : ntok], symbols[1 : nsym], diags[1 : ndiag])
+    # (X241d) the tokens are yielded in a row of their number: the row doubles as it grows, and under the bootstrap
+      compiler a trim of it is copied whole wherever it is handed on (its capacity, not its length), so that what every
+      pass behind asked grew by a step where the tokens passed a doubling (the standard prelude at 65 280: 25 MB and 6 400
+      page faults more for every compilation).  One copy here, element by element, into a local row that the result
+      takes: under the bootstrap compiler the yield copies it once, under PA/68 the structure's display does, as it
+      copied the trim (a row from the heap was copied a second time there: the review of X241c, F3) #
+    [1 : ntok] TOKEN exact;
+    FOR q TO ntok DO exact[q] := tokens[q] OD;
+    (exact, symbols[1 : nsym], diags[1 : ndiag])
   END;
 
   SKIP
