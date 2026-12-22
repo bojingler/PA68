@@ -1,0 +1,29 @@
+COMMENT newpage_stream_back - (the review of X241, F1) newpage takes the position to the logical end before it ends the
+  page (RR 10.3.1.6.d, spread 079: cpos := lpos), so on an output stream behind a step back the line keeps its
+  characters, and a newline comes before the form feed where that line holds a character, as where no step was taken.
+  Each case writes a stream of its own in TMPDIR and reads it back, a newline shown as "/" and a form feed as "#"; the
+  last case is the standard output COMMENT
+BEGIN
+  STRING tmp = getenv ("TMPDIR"); STRING dir = (tmp = "" | "/tmp" | tmp);
+  PROC stream = (REF FILE f, STRING name) VOID:
+    IF establish (f, dir + "/" + name, stand_out_channel, 0, 0, 0) /= 0 THEN print (("no stream ", name, new_line)); stop FI;
+  PROC show = (STRING name) VOID:
+    BEGIN INT r = fopen (dir + "/" + name, file_o_rdonly); STRING seen := "";
+          WHILE REF STRING got = fgets (r, 0); UPB got > 0 DO
+            FOR i FROM LWB got TO UPB got DO seen +:= (got[i] = REPR 10 | "/" |: got[i] = REPR 12 | "#" | got[i]) OD
+          OD;
+          print ((name, " [", seen, "]", new_line)); VOID (fclose (r))
+    END;
+  # 1: back to character 1, newpage: the line keeps abcd, and a newline comes before the form feed #
+  FILE a; stream (a, "a.txt"); put (a, "abcd"); set_char_number (a, 1); new_page (a); put (a, "e"); close (a); show ("a.txt");
+  # 2: no step back #
+  FILE b; stream (b, "b.txt"); put (b, "abcd"); new_page (b); put (b, "e"); close (b); show ("b.txt");
+  # 3: back to 1 and two characters written over: newpage keeps the rest of the line #
+  FILE c; stream (c, "c.txt"); put (c, "abcd"); set_char_number (c, 1); put (c, "xy"); new_page (c); put (c, "e"); close (c); show ("c.txt");
+  # 4: a backspace over the only character of the line #
+  FILE d; stream (d, "d.txt"); put (d, "a"); backspace (d); new_page (d); put (d, "e"); close (d); show ("d.txt");
+  # 5: the line of the logical end holds no character: no newline before the form feed #
+  FILE g; stream (g, "g.txt"); put (g, ("ab", new_line)); new_page (g); put (g, "e"); close (g); show ("g.txt");
+  # 6: the standard output: back to 1, newpage #
+  print ("fghi"); set_char_number (stand_out, 1); new_page (stand_out); print (("j", new_line))
+END

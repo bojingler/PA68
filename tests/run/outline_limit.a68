@@ -1,0 +1,27 @@
+COMMENT outline_limit - (the review of X241, F4) the line of an output stream is written out unfinished at the character
+  that takes it beyond 64 KiB, counted in bytes of UTF-8, on every engine (doc/transput.md, "The line of an output
+  stream"); a line of 64 KiB exactly is not; what follows that character in the same write begins the line anew and can
+  be stepped back into.  The files are read back by the program; the standard output's case comes last COMMENT
+BEGIN
+  STRING tmp = getenv ("TMPDIR"); STRING dir = (tmp = "" | "/tmp" | tmp);
+  PROC stream = (REF FILE f, STRING name) VOID:
+    IF establish (f, dir + "/" + name, stand_out_channel, 0, 0, 0) /= 0 THEN print (("no stream ", name, new_line)); stop FI;
+  PROC row = (INT n, CHAR c) [] CHAR: BEGIN [1 : n] CHAR k; FOR i TO n DO k[i] := c OD; k END;
+  PROC show = (STRING name, CHAR c) VOID:   # the characters of the file, how many are c, and the last one #
+    BEGIN INT r = fopen (dir + "/" + name, file_o_rdonly); INT n := 0, same := 0; CHAR last := " ";
+          WHILE REF STRING got = fgets (r, 0); UPB got > 0 DO
+            FOR i FROM LWB got TO UPB got DO n +:= 1; (got[i] = c | same +:= 1); last := got[i] OD
+          OD;
+          print ((name, " ", whole (n, 0), " characters, ", whole (same, 0), " of them the first, the last ", last, new_line)); VOID (fclose (r))
+    END;
+  CHAR euro = REPR 8364, face = REPR 128512;   # (three bytes and four in UTF-8) #
+  # 1: 21845 characters of three bytes, 65535 bytes: the line is held, the step back takes the last one #
+  FILE a; stream (a, "a.txt"); put (a, row (21845, euro)); backspace (a); put (a, "z"); close (a); show ("a.txt", euro);
+  # 2: 16384 characters of four bytes, 65536 bytes: not beyond 64 KiB, the line is held #
+  FILE b; stream (b, "b.txt"); put (b, row (16384, face)); backspace (b); put (b, "z"); close (b); show ("b.txt", face);
+  # 3: 21900 characters of three bytes in one write: the line is written out at the 21846th, the 54 behind it begin the
+    line anew and the last can be stepped back to #
+  FILE c; stream (c, "c.txt"); put (c, row (21900, euro)); backspace (c); put (c, "z"); close (c); show ("c.txt", euro);
+  # 4: 65637 characters on the standard output in one print: written out at the 65537th, the 100 behind it held #
+  print (row (65637, "a")); backspace (stand_out); print (("z", new_line))
+END

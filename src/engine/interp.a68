@@ -96,7 +96,8 @@ DEF
     descriptor, and where a run ends.  `access` is what the system granted (0 reading, 1 writing, 2 both, 3 neither);
     `refused` the error number of a write that the host refused where nobody was told (told at the next write or
     close) COMMENT
-  MODE OpenFile = STRUCT (INT host, BOOL open, STRING key, INT access, REF [] CHAR pending, INT cap, INT used, INT back, INT refused, BOOL hold, INT done);
+  MODE OpenFile = STRUCT (INT host, BOOL open, STRING key, INT access, REF [] CHAR pending, INT cap, INT used, INT back, INT refused, BOOL hold, INT done,
+                         INT bytes, INT done_bytes);   # (the review of X241, F4: what pending holds and its finished lines, in bytes of UTF-8) #
   REF [] OpenFile files := NIL; INT nfiles := 0, files_cap := 0;
   BOOL some_held := FALSE;   # whether a descriptor may hold what was written: the loops over the descriptors look only then #
 
@@ -300,30 +301,41 @@ DEF
       be stepped back in it (RR 10.3.1.6 backspace); written out unfinished before the standard input is read,
       before anything goes to the standard error and when the run ends, and then no longer stepped back into #
     REF [] CHAR line := HEAP [1 : 256] CHAR; INT line_cap := 256, line_len := 0, line_pos := 0;
+    COMMENT (the review of X241, F4) A line is written out unfinished at the character that takes it beyond 64 KiB, counted
+      in bytes of UTF-8 as the system layer of the compiled engines counts them (rt/sys/src/lib.rs, LINE_LIMIT); a
+      character that takes the place of another does not.  Until X241's review the standard output's line had no limit
+      here, and a descriptor's line was counted in characters COMMENT
+    PROC utf8_bytes = (CHAR c) INT: (INT a = ABS c; (a < 128 | 1 |: a < 2048 | 2 |: a < 65536 | 3 | 4));
+    INT line_bytes := 0;
     INT out_refused := 0;   # (X121) the error number of a write of the standard output that the system refused, not yet told #
     PROC flush_line = VOID:
       IF line_len > 0 THEN
         [1 : line_len] CHAR text; FOR q TO line_len DO text[q] := line[q] OD;
-        line_len := line_pos := 0;
+        line_len := line_pos := line_bytes := 0;
         INT refused = write_program_stdout (text); IF refused /= 0 AND out_refused = 0 THEN out_refused := refused FI
       FI;
     PROC out = (STRING s) VOID:
       FOR q FROM LWB s TO UPB s DO
-        CHAR c = s[q];
-        IF c = newline_char OR c = REPR 12 THEN line_pos := line_len FI;   # the end of a line ends all of it #
-        IF line_pos = line_len THEN
+        CHAR c = s[q]; BOOL ends = c = newline_char OR c = REPR 12;
+        IF ends THEN line_pos := line_len FI;   # the end of a line ends all of it #
+        BOOL appended = line_pos = line_len;
+        IF appended THEN
           IF line_len = line_cap THEN
             REF [] CHAR bigger = HEAP [1 : 2 * line_cap] CHAR; FOR k TO line_len DO bigger[k] := line[k] OD;
             line := bigger; line_cap := 2 * line_cap
           FI;
-          line_len +:= 1
+          line_len +:= 1; line_bytes +:= utf8_bytes (c)
+        ELSE line_bytes +:= utf8_bytes (c) - utf8_bytes (line[line_pos + 1])
         FI;
         line[line_pos +:= 1] := c;
         IF c = newline_char THEN column := 0 ELSE column +:= 1 FI;
-        IF c = newline_char OR c = REPR 12 THEN flush_line FI
+        IF ends OR (appended | line_bytes > 65536 | FALSE) THEN flush_line FI
       OD;
     PROC out_back = (INT n) INT:   # the steps taken: not behind what has been written out #
       BEGIN INT steps = (n < 0 | 0 |: n > line_pos | line_pos | n); line_pos -:= steps; column -:= steps; steps END;
+    # (X241) the steps forward taken: not beyond what the line holds #
+    PROC out_forward = (INT n) INT:
+      BEGIN INT steps = (n < 0 | 0 |: n > line_len - line_pos | line_len - line_pos | n); line_pos +:= steps; column +:= steps; steps END;
     PROC err = (STRING s) VOID: BEGIN flush_line; write_stderr (s) END;
     INT status := 0; BOOL finished := FALSE;
 
@@ -343,7 +355,7 @@ DEF
             FI;
             STRING lines = environment ("PA68_OUT_LINES");   # (X76: every line as it ends) #
             BOOL hold = NOT file_terminal (host) AND (lines = "" OR lines = "0");
-            files[host] := (host, TRUE, file_key (host), file_access (host), HEAP [1 : 256] CHAR, 256, 0, 0, 0, hold, 0);
+            files[host] := (host, TRUE, file_key (host), file_access (host), HEAP [1 : 256] CHAR, 256, 0, 0, 0, hold, 0, 0, 0);
             (host > nfiles | nfiles := host); host
       END;
     PROC error_text = (INT e) STRING:
@@ -371,9 +383,11 @@ DEF
     PROC keep_refusal = (INT k, INT e) VOID: IF e /= 0 AND refused OF files[k] = 0 THEN refused OF files[k] := e FI;
     PROC host_put = (INT k, INT n) INT:   # the first n characters that descriptor k holds given to the host, and taken: 0, or the host's error number #
       IF n <= 0 THEN 0
-      ELSE REF OpenFile f = files[k]; [1 : n] CHAR text; FOR q TO n DO text[q] := (pending OF f)[q] OD;
+      ELSE REF OpenFile f = files[k]; [1 : n] CHAR text; INT taken := 0;
+           FOR q TO n DO text[q] := (pending OF f)[q]; taken +:= utf8_bytes (text[q]) OD;
            FOR q FROM n + 1 TO used OF f DO (pending OF f)[q - n] := (pending OF f)[q] OD;
-           used OF f -:= n; done OF f := (done OF f > n | done OF f - n | 0);
+           used OF f -:= n; bytes OF f -:= taken;
+           (done OF f > n | done OF f -:= n; done_bytes OF f -:= taken | done OF f := done_bytes OF f := 0);
            (fputs (k, text) = 0 | errno | 0)
       FI;
     PROC line_out = (INT k) INT:   # what descriptor k holds, the finished lines and the line as far as it stands, given to the host: 0, or the host's error number #
@@ -404,7 +418,8 @@ DEF
       BEGIN REF OpenFile f = files[k]; INT failed := 0;
             # (X76) what other descriptors hold back goes out first where it could be told: those of the same file, and all of
               them where this write may give its own to the host #
-            BOOL asks = NOT hold OF f OR used OF f + (UPB s - LWB s + 1) >= 65536;
+            INT size := 0; FOR q FROM LWB s TO UPB s DO size +:= utf8_bytes (s[q]) OD;
+            BOOL asks = NOT hold OF f OR bytes OF f + size >= 65536;   # (the review of X241, F4: in bytes, as the system layer's) #
             IF some_held THEN
               FOR q FROM 3 TO nfiles DO
                 IF (open OF files[q] | q /= k AND (asks OR (key OF f /= "" AND key OF files[q] = key OF f)) | FALSE) THEN keep_refusal (q, done_out (q)) FI
@@ -414,15 +429,19 @@ DEF
             FOR q FROM LWB s TO UPB s DO
               CHAR c = s[q];
               BOOL ends = c = newline_char OR c = REPR 12;   # the end of a line ends all of it #
-              IF back OF f > 0 AND NOT ends THEN (pending OF f)[used OF f - back OF f + 1] := c; back OF f -:= 1
+              BOOL appended = back OF f = 0 OR ends;
+              IF NOT appended THEN
+                INT at = used OF f - back OF f + 1;
+                bytes OF f +:= utf8_bytes (c) - utf8_bytes ((pending OF f)[at]); (pending OF f)[at] := c; back OF f -:= 1
               ELSE IF used OF f = cap OF f THEN
                      REF [] CHAR bigger = HEAP [1 : 2 * cap OF f] CHAR; FOR p TO used OF f DO bigger[p] := (pending OF f)[p] OD;
                      pending OF f := bigger; cap OF f := 2 * cap OF f
                    FI;
-                   (pending OF f)[used OF f +:= 1] := c; back OF f := 0
+                   (pending OF f)[used OF f +:= 1] := c; back OF f := 0; bytes OF f +:= utf8_bytes (c)
               FI;
-              INT e = (ends AND hold OF f | done OF f := used OF f; (done OF f >= 65536 | done_out (k) | 0)
-                       |: ends OR used OF f - done OF f > 65536 | line_out (k)
+              INT e = (ends AND hold OF f | done OF f := used OF f; done_bytes OF f := bytes OF f; (done_bytes OF f >= 65536 | done_out (k) | 0)
+                       |: ends | line_out (k)
+                       |: appended AND bytes OF f - done_bytes OF f > 65536 | line_out (k)   # (the review of X241, F4: the character that takes the line beyond 64 KiB, in bytes) #
                        | 0);
               (failed = 0 | failed := e)
             OD;
@@ -432,6 +451,8 @@ DEF
       BEGIN REF OpenFile f = files[k]; INT room = used OF f - done OF f - back OF f;
             INT steps = (n < 0 | 0 |: n > room | room | n); back OF f +:= steps; steps
       END;
+    PROC file_forward = (INT k, INT n) INT:   # (X241) the steps forward taken: not beyond the end of the line #
+      BEGIN REF OpenFile f = files[k]; INT steps = (n < 0 | 0 |: n > back OF f | back OF f | n); back OF f -:= steps; steps END;
     PROC file_close = (INT k) INT:
       BEGIN INT e = line_out (k); INT told = refused OF files[k];
             open OF files[k] := FALSE; refused OF files[k] := 0;
@@ -457,6 +478,19 @@ DEF
       END;
     PROC file_size = (INT k) LONG INT:
       BEGIN lines_shown (k); LONG INT n = SHORTEN fsize (k); (n < LONG 0 | posix_errno := errno); n END;
+    COMMENT (the review of X241, F5) fsize of the standard input, output or error, as the system layer answers it
+      (pa68_sys_size, before_read_of): what is held for the same file is written out first (the standard output's line
+      for 0 and 1, and where the file is the standard output's or the standard input's; the lines of the descriptors of
+      that file but for 0), then the host is asked.  Until X241's review the interpreter refused the three (EBADF), and
+      the standard output's line stayed where the compiled engines wrote it out COMMENT
+    PROC std_size = (INT k) LONG INT:
+      BEGIN STRING key = file_key (k);
+            IF k > 0 AND key /= "" AND some_held THEN
+              FOR q FROM 3 TO nfiles DO IF (open OF files[q] | key OF files[q] = key | FALSE) THEN keep_refusal (q, line_out (q)) FI OD
+            FI;
+            IF k < 2 OR key = stdout_key OR key = stdin_key THEN flush_line FI;
+            LONG INT n = SHORTEN fsize (k); (n < LONG 0 | posix_errno := errno); n
+      END;
     PROC file_seek = (INT k, LONG INT off, INT whence) LONG INT:   # (the host's own values of whence are GNU Algol 68's at the first stage) #
       IF whence < 0 OR whence > 2 THEN posix_errno := 22; - LONG 1
       ELSE lines_shown (k);
@@ -2761,7 +2795,7 @@ DEF
     hole_grp1 ("sema value", 174);
     hole_grp1 ("sema up", 175);
     hole_grp1 ("sema down", 176);
-    hole_grp1 ("fback", 177);
+    hole_grp (("fback", "fforward"), 177);
     hole_grp1 ("text to real", 178);
     hole_grp (("blocking begin", "blocking end"), 179);
     hole_grp1 ("platform item", 180);
@@ -3552,7 +3586,12 @@ DEF
     PROC hole_vec_ready = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       r := FALSE;
     PROC hole_fsize = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
-      BEGIN INT k = file_of (a1); IF k = 0 THEN posix_errno := 9; r := LENG (-1) ELSE r := file_size (k) FI END;
+      BEGIN INT k = file_of (a1); LONG INT fd = int_of (a1);
+            IF k /= 0 THEN r := file_size (k)
+            ELIF fd >= LENG 0 AND fd <= LENG 2 THEN r := std_size (SHORTEN fd)   # (the review of X241, F5) #
+            ELSE posix_errno := 9; r := LENG (-1)
+            FI
+      END;
     PROC hole_lseek = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN INT na = UPB args;
             BEGIN
@@ -3667,11 +3706,12 @@ DEF
              pc OF act := pc; blocked_on OF task := f; state OF task := ts_blocked; set := FALSE
         FI
       END;
-    # the write position of a descriptor steps back in its current line: the steps taken #
+    # the write position of a descriptor steps back in its current line (variant 2, X241: forward): the steps taken #
     PROC hole_fback = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN
         INT k = file_of (a1); INT n = SHORTEN int_of (a2);
-        r := LENG (int_of (a1) = LENG 1 | out_back (n) |: unwritable (k) | 0 | file_back (k, n))
+        r := LENG (variant = 2 | (int_of (a1) = LENG 1 | out_forward (n) |: unwritable (k) | 0 | file_forward (k, n))
+                   | (int_of (a1) = LENG 1 | out_back (n) |: unwritable (k) | 0 | file_back (k, n)))
       END;
     # digits, a point and an exponent to the correctly rounded value of a format; -1 beyond it.
       A format wider than this engine's own LONG REAL is read in that (the first stage, manifest 12) #

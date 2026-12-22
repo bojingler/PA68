@@ -1,86 +1,86 @@
-routine 1976 module ROUTINELABELS at 7:3: 0 parameters, 3 slots, parent 1, PROC VOID
-  37868: closure PROC VOID routine 1977 scope primal
-  37869: st [0:1] %37868
-  37870: const FLEX [] CHAR nd
-  37871: closure PROC INT routine 1978 scope primal
-  37872: display FLEX [] PROC INT (%37871)
-  37873: display FLEX [] PROC FORMAT ()
-  37874: display FORMAT (%37870 %37872 %37873)
-  37875: st [0:2] %37874
-  37876: async FUT INT routine 1979 ()
-  37877: st [0:3] %37876
-  37878: ld PROC VOID [0:1]
-  37879: deproc VOID %37878
-  37880: void %37879
-  37881: skip VOID
-  37882: ret
-routine 1977 routine looponce at 7:24: 0 parameters, 1 slots, parent 1976, PROC VOID
-  37883: enter
-  37884: loc REF INT
-  37885: st [0:1] %37884
-  37886: const INT 0
-  37887: assign REF INT %37884 %37886
-  37888: label L2006
-  37889: ld REF INT [0:1]
-  37890: const INT 1
-  37891: hole REF INT int plusab (%37889 %37890)
-  37892: void %37891
-  37893: ld REF INT [0:1]
-  37894: deref INT %37893
-  37895: const INT 2
-  37896: hole BOOL int lt (%37894 %37895)
-  37897: brfalse %37896 L2008
-  37898: br L2006
-  37899: br L2007
-  37900: label L2008
-  37901: label L2007
-  37902: leave
-  37903: ret
-routine 1978 format-unit at 12:19: 0 parameters, 1 slots, parent 1976, PROC INT
-  37904: enter
-  37905: loc REF INT
-  37906: st [0:1] %37905
-  37907: const INT 0
-  37908: assign REF INT %37905 %37907
-  37909: label L2009
-  37910: ld REF INT [0:1]
-  37911: const INT 1
-  37912: hole REF INT int plusab (%37910 %37911)
-  37913: void %37912
-  37914: ld REF INT [0:1]
-  37915: deref INT %37914
-  37916: const INT 2
-  37917: hole BOOL int lt (%37915 %37916)
-  37918: brfalse %37917 L2011
-  37919: br L2009
-  37920: br L2010
-  37921: label L2011
-  37922: label L2010
-  37923: ld REF INT [0:1]
-  37924: deref INT %37923
-  37925: leave
-  37926: ret %37924
-routine 1979 async at 13:22: 0 parameters, 1 slots, parent 1976, INT
-  37927: enter
-  37928: loc REF INT
-  37929: st [0:1] %37928
-  37930: const INT 0
-  37931: assign REF INT %37928 %37930
-  37932: label L2012
-  37933: ld REF INT [0:1]
-  37934: const INT 1
-  37935: hole REF INT int plusab (%37933 %37934)
-  37936: void %37935
-  37937: ld REF INT [0:1]
-  37938: deref INT %37937
-  37939: const INT 2
-  37940: hole BOOL int lt (%37938 %37939)
-  37941: brfalse %37940 L2014
-  37942: br L2012
-  37943: br L2013
-  37944: label L2014
-  37945: label L2013
-  37946: ld REF INT [0:1]
-  37947: deref INT %37946
-  37948: leave
-  37949: ret %37947
+routine 1977 module ROUTINELABELS at 7:3: 0 parameters, 3 slots, parent 1, PROC VOID
+  37883: closure PROC VOID routine 1978 scope primal
+  37884: st [0:1] %37883
+  37885: const FLEX [] CHAR nd
+  37886: closure PROC INT routine 1979 scope primal
+  37887: display FLEX [] PROC INT (%37886)
+  37888: display FLEX [] PROC FORMAT ()
+  37889: display FORMAT (%37885 %37887 %37888)
+  37890: st [0:2] %37889
+  37891: async FUT INT routine 1980 ()
+  37892: st [0:3] %37891
+  37893: ld PROC VOID [0:1]
+  37894: deproc VOID %37893
+  37895: void %37894
+  37896: skip VOID
+  37897: ret
+routine 1978 routine looponce at 7:24: 0 parameters, 1 slots, parent 1977, PROC VOID
+  37898: enter
+  37899: loc REF INT
+  37900: st [0:1] %37899
+  37901: const INT 0
+  37902: assign REF INT %37899 %37901
+  37903: label L2008
+  37904: ld REF INT [0:1]
+  37905: const INT 1
+  37906: hole REF INT int plusab (%37904 %37905)
+  37907: void %37906
+  37908: ld REF INT [0:1]
+  37909: deref INT %37908
+  37910: const INT 2
+  37911: hole BOOL int lt (%37909 %37910)
+  37912: brfalse %37911 L2010
+  37913: br L2008
+  37914: br L2009
+  37915: label L2010
+  37916: label L2009
+  37917: leave
+  37918: ret
+routine 1979 format-unit at 12:19: 0 parameters, 1 slots, parent 1977, PROC INT
+  37919: enter
+  37920: loc REF INT
+  37921: st [0:1] %37920
+  37922: const INT 0
+  37923: assign REF INT %37920 %37922
+  37924: label L2011
+  37925: ld REF INT [0:1]
+  37926: const INT 1
+  37927: hole REF INT int plusab (%37925 %37926)
+  37928: void %37927
+  37929: ld REF INT [0:1]
+  37930: deref INT %37929
+  37931: const INT 2
+  37932: hole BOOL int lt (%37930 %37931)
+  37933: brfalse %37932 L2013
+  37934: br L2011
+  37935: br L2012
+  37936: label L2013
+  37937: label L2012
+  37938: ld REF INT [0:1]
+  37939: deref INT %37938
+  37940: leave
+  37941: ret %37939
+routine 1980 async at 13:22: 0 parameters, 1 slots, parent 1977, INT
+  37942: enter
+  37943: loc REF INT
+  37944: st [0:1] %37943
+  37945: const INT 0
+  37946: assign REF INT %37943 %37945
+  37947: label L2014
+  37948: ld REF INT [0:1]
+  37949: const INT 1
+  37950: hole REF INT int plusab (%37948 %37949)
+  37951: void %37950
+  37952: ld REF INT [0:1]
+  37953: deref INT %37952
+  37954: const INT 2
+  37955: hole BOOL int lt (%37953 %37954)
+  37956: brfalse %37955 L2016
+  37957: br L2014
+  37958: br L2015
+  37959: label L2016
+  37960: label L2015
+  37961: ld REF INT [0:1]
+  37962: deref INT %37961
+  37963: leave
+  37964: ret %37962

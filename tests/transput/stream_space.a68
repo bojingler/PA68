@@ -1,0 +1,38 @@
+COMMENT stream_space - (X241, X236's review F4) space advances the current position to the next character and writes
+  a blank only at the logical end; before it, behind backspace or set char number, it leaves the characters skipped
+  over as they are (RR 10.3.1.6.a, bb, spread 078), on a stream as in a book.  set char number goes forward by space
+  (RR 10.3.1.6.k, spread 080), and so do a format's alignments k and x (RR 10.3.5.i, spread 098).  Each case writes a
+  stream of its own in TMPDIR and reads it back; the standard output's line is held as a stream's is COMMENT
+BEGIN
+  STRING tmp = getenv ("TMPDIR"); STRING dir = (tmp = "" | "/tmp" | tmp);
+  PROC stream = (REF FILE f, STRING name) VOID:
+    IF establish (f, dir + "/" + name, stand_out_channel, 1, 4, 8) /= 0 THEN print (("no stream ", name, new_line)); stop FI;
+  PROC show = (STRING name) VOID:
+    BEGIN INT r = fopen (dir + "/" + name, file_o_rdonly); STRING seen := "";
+          WHILE REF STRING line = fgets (r, 0); UPB line > 0 DO seen +:= "[" + line[1 : (line[UPB line] = REPR 10 | UPB line - 1 | UPB line)] + "]" OD;
+          print ((name, " ", seen, new_line)); VOID (fclose (r))
+    END;
+  # 1: set char number back to 2, space over "b", "z" at 3 #
+  FILE a; stream (a, "a.txt"); put (a, "abcd"); set_char_number (a, 2); space (a); put (a, "z"); close (a); show ("a.txt");
+  # 2: two backspaces, space over "c", "y" at 4 #
+  FILE b; stream (b, "b.txt"); put (b, "abcd"); backspace (b); backspace (b); space (b); put (b, "y"); close (b); show ("b.txt");
+  # 3: at the logical end space writes a blank #
+  FILE c; stream (c, "c.txt"); put (c, "ab"); space (c); put (c, "c"); close (c); show ("c.txt");
+  # 4: set char number forward behind going back: spaces over what stands there #
+  FILE d; stream (d, "d.txt"); put (d, "abcde"); set_char_number (d, 1); set_char_number (d, 4); put (d, "Z"); close (d); show ("d.txt");
+  # 5: a format: 2k goes back to 2, x moves over "b" #
+  FILE e; stream (e, "e.txt"); putf (e, ($ "abcd" 2k x "z" $)); close (e); show ("e.txt");
+  # 6: a newline behind space before the logical end ends the line where the logical end is: nothing is lost #
+  FILE g; stream (g, "g.txt"); put (g, "abcd"); set_char_number (g, 2); space (g); new_line (g); put (g, "e"); close (g); show ("g.txt");
+  # 7: space past the logical end goes on writing blanks: back to 3, three spaces (over "c", "d", then a blank), "x" #
+  FILE h; stream (h, "h.txt"); put (h, "abcd"); set_char_number (h, 3); space (h); space (h); space (h); put (h, "x"); close (h); show ("h.txt");
+  # 8: the standard output: back to 2, space, "Z" #
+  print ("abcd"); set_char_number (stand_out, 2); space (stand_out); print (("Z", new_line));
+  # 9: a character of more than one byte is one step: back to 2, space over the o with its dots, "z" at 3 #
+  FILE k; stream (k, "k.txt"); put (k, ("a", REPR 246, "cd")); set_char_number (k, 2); space (k); put (k, "z"); close (k); show ("k.txt");
+  # 10: a line written out meanwhile (flush) cannot be stepped into (manifest 12, the line of an output stream): space
+    takes no step in it, and what is written next goes behind what was written out (the Report's book would read abzd) #
+  FILE m; stream (m, "m.txt"); put (m, "abcd"); set_char_number (m, 2); flush (m); space (m); put (m, "z"); close (m); show ("m.txt");
+  # 11: the same on the standard output #
+  print ("abcd"); set_char_number (stand_out, 2); flush (stand_out); space (stand_out); print (("z", new_line))
+END

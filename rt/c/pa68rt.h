@@ -77,6 +77,7 @@ extern _Atomic int pa_calls_beside;      /* (X82) functions that may wait and ru
 extern void pa68_sys_flush_done(void);
 extern int32_t pa68_sys_flush_fd(int32_t fd);   /* (X145) flush: the held lines and fd's unfinished line written out; 0, or -1 and the error */
 extern int64_t pa68_sys_back(int32_t fd, int64_t n);
+extern int64_t pa68_sys_forward(int32_t fd, int64_t n);
 extern void pa68_sys_before_read(int32_t fd);
 extern int32_t pa68_sys_open(const uint8_t *path, size_t len, int32_t mode);
 extern int32_t pa68_sys_close(int32_t fd);
@@ -873,6 +874,7 @@ static pa_lreal pa_h_text_to_real(pa_row1 s, pa_int bits, pa_int emin) { return 
 /* the write position of a descriptor steps back in its current line (the system layer holds the line until it is
    ended): the number of steps taken, fewer than asked where the line begins or has been written out */
 static pa_int pa_h_fback(pa_int fd, pa_int n) { if (fd < 0 || fd == 2 || n <= 0) return 0; int64_t k = pa68_sys_back((int32_t)fd, n); if (fd == 1) pa_column -= k; return k; }
+static pa_int pa_h_fforward(pa_int fd, pa_int n) { if (fd < 0 || fd == 2 || n <= 0) return 0; int64_t k = pa68_sys_forward((int32_t)fd, n); if (fd == 1) pa_column += k; return k; }   /* (X241) space before a stream's logical end */
 /* (X151) n characters (n > 0) or a line through its newline (n <= 0) of a descriptor that is read, the standard input
    included, by the system layer's reader (rt/sys/src/lib.rs pa68_sys_get), which takes what the descriptor has when it
    is asked.  A read of a descriptor that cannot be positioned (a pipe, a named pipe, a terminal, the standard input)

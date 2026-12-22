@@ -254,12 +254,29 @@ fn line_write(l: &mut Line, s: &[u8]) -> std::io::Result<()> {
     match rest.iter().rposition(|&b| ends_line(b)) {
         Some(k) => {
             let r = finish(l, &rest[..=k]);
-            l.buf.extend_from_slice(&rest[k + 1..]); l.pos = l.buf.len();
+            let a = append(l, &rest[k + 1..]);
             r?;
+            a
         }
-        None => { l.buf.extend_from_slice(rest); l.pos = l.buf.len(); }
+        None => append(l, rest),
     }
-    if l.buf.len() > LINE_LIMIT { write_out(l)?; }
+}
+
+/// Appends characters at the end of a line.  (The review of X241, F4) The line is written out unfinished at the character
+/// that takes it beyond LINE_LIMIT bytes, whatever pieces a write comes in (a string is given in pieces of 4 KiB): what
+/// follows in the same write begins the line anew and can be stepped back into, as on the reference interpreter.  A
+/// character taking the place of another never writes the line out (until X241's review the test stood behind every
+/// write, so that what a line kept depended on where the pieces of a long string ended).
+fn append(l: &mut Line, s: &[u8]) -> std::io::Result<()> {
+    let mut s = s;
+    while !s.is_empty() && l.buf.len() + s.len() > LINE_LIMIT {
+        let mut end = LINE_LIMIT.saturating_sub(l.buf.len()) + 1;   // through the byte beyond the limit, and its character's rest
+        while end < s.len() && s[end] & 0xC0 == 0x80 { end += 1; }
+        l.buf.extend_from_slice(&s[..end]); l.pos = l.buf.len();
+        write_out(l)?;
+        s = &s[end..];
+    }
+    l.buf.extend_from_slice(s); l.pos = l.buf.len();
     Ok(())
 }
 
@@ -274,6 +291,22 @@ pub extern "C" fn pa68_sys_back(fd: i32, n: i64) -> i64 {
     while steps < n && l.pos > 0 {
         l.pos -= 1;
         while l.pos > 0 && l.buf[l.pos] & 0xC0 == 0x80 { l.pos -= 1; }
+        steps += 1;
+    }
+    steps
+}
+
+/// (X241) Steps the write position of a descriptor forward by up to n characters in its current line, not beyond what the
+/// line holds (RR 10.3.1.6.a: `space` before the logical end only moves on); yields the number of steps taken. Where
+/// the line has been written out meanwhile it holds nothing, and no step is taken.
+#[no_mangle]
+pub extern "C" fn pa68_sys_forward(fd: i32, n: i64) -> i64 {
+    let mut ls = lines();
+    let Some(k) = ls.iter().position(|l| l.fd == fd) else { return 0 };
+    let l = &mut ls[k];
+    let mut steps = 0;
+    while steps < n && l.pos < l.buf.len() {
+        l.pos += char_len(l.buf[l.pos]).min(l.buf.len() - l.pos);
         steps += 1;
     }
     steps

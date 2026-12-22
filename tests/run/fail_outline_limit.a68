@@ -1,0 +1,8 @@
+COMMENT fail_outline_limit - (the review of X241, F4) the standard output's line is written out at the character that
+  takes it beyond 64 KiB, counted in bytes of UTF-8 (doc/transput.md, "The line of an output stream"): 21846
+  characters of three bytes are 65538 bytes, and a backspace behind them steps into what has been written out, on
+  every engine (the reference interpreter had no limit for the standard output's line) COMMENT
+BEGIN
+  [1 : 21846] CHAR k; FOR i TO 21846 DO k[i] := REPR 8364 OD;
+  print (k); backspace (stand_out); print (("not reached", new_line))
+END

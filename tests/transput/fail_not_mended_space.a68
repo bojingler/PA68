@@ -1,0 +1,12 @@
+COMMENT fail_not_mended_space - (X241, X236's review F4) space before the logical end of a stream moves on and writes
+  nothing (RR 10.3.1.6.a, bb, spread 078), as in a book: a line-end routine that steps back over the last character
+  of a stream's line and spaces forward again has changed nothing of the file, and yields TRUE: the end of the line is
+  asked again and the program fails with F-event-not-mended (D118).  Until X241 space wrote a blank there, which counted
+  as a change, and the routine was called again COMMENT
+BEGIN
+  STRING tmp = getenv ("TMPDIR"); STRING dir = (tmp = "" | "/tmp" | tmp);
+  FILE f; IF establish (f, dir + "/pa68-not-mended-space.txt", stand_out_channel, 1, 3, 4) /= 0 THEN print (("no stream", new_line)); stop FI;
+  on_line_end (f, (REF FILE g) BOOL: (print (("the line has ended", new_line)); backspace (g); space (g); TRUE));
+  put (f, "abcde");
+  print (("not reached", new_line))
+END

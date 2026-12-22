@@ -343,7 +343,8 @@ before the routine is called and compared behind it (`pa68_shot`, `pa68_unchange
 * the logical end, which is the extent of the book: where a book in memory or of fixed size was written behind its
   end, where a stream that is read has fetched another line;
 * what was read or written: a count of the characters and runs of characters transput by every way they reach or
-  leave the file (formatless and formatted, a blank that `space` writes), and of the values transput, one of no
+  leave the file (formatless and formatted; a blank that `space` writes is written at the logical end alone, which
+  moves with it, and is no transfer of its own), and of the values transput, one of no
   characters too (a routine that read or wrote and came back to where it was, by `backspace`, `set` or `reset`; a
   routine that only moved the position and came back, or set it where it stood, changed nothing);
 * the moods (read and write, character and binary). The state is compared where the Report asks the condition again:
@@ -740,13 +741,21 @@ The Report's book has lines in which the position may step back; an output strea
 given away. So the engines hold the line that is being written: the runtime's system layer for the compiled
 engines (`rt/sys/src/lib.rs`, a line for every descriptor that is written), the reference interpreter for the
 standard output and in its books. `backspace` steps the position back in that line (the hole `fback`),
-`set char number` goes forward by blanks and back by `backspace`, what is put next takes the place of what stood
+`set char number` goes forward by `space` and back by `backspace`, what is put next takes the place of what stood
 there, character by character, and a new line or a new page ends the whole line, also what stands behind the
-position. A line is written out unfinished, and cannot be stepped back into afterwards (`backspace` then fails
+position. `space` before the logical end (behind such steps back) moves on over what stands there and writes
+nothing, as in a book (RR 10.3.1.6.a, bb): the position steps forward in the line that is held (the hole
+`fforward`); where the line has been written out meanwhile the step takes nothing, and the position moves on
+alone. At the logical end `space` writes a blank (`tests/transput/stream_space.a68`). A line is written out unfinished, and cannot be stepped back into afterwards (`backspace` then fails
 with `F-transput`), when its stream is closed and when the program ends or fails; when the same file is read,
-sized or positioned through any descriptor, so that a reader finds what a writer beside it has put; for the
+sized or positioned through any descriptor (`fsize` of the standard descriptors too), so that a reader finds
+what a writer beside it has put; for the
 standard output also before the standard input is read (a prompt), before anything goes to the standard error,
-and after an input of a session; and when a line grows beyond 64 KiB without an end. The standard error has no
+and after an input of a session; and at the character that takes a line beyond 64 KiB, counted in bytes of UTF-8
+(a character that takes the place of another does not; what follows it in the same write begins the line anew),
+on every engine (`tests/run/outline_limit.a68`, `fail_outline_limit*.a68`). `newpage` takes the position to the
+logical end first (RR 10.3.1.6.d), so behind a step back to character 1 the line keeps its characters and the
+newline before the form feed is written (`tests/transput/newpage_stream_back.a68`). The standard error has no
 line of its own. `tests/run/outline.a68`, `outline_file.a68`, `fail_backspace_written.a68`,
 `fail_backspace_shown.a68`, `tests/repl/outline.in`.
 

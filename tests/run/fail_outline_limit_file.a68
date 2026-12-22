@@ -1,0 +1,9 @@
+COMMENT fail_outline_limit_file - (the review of X241, F4) the line of a stream is written out at the character that takes
+  it beyond 64 KiB in bytes of UTF-8 (doc/transput.md, "The line of an output stream"): 21846 characters of three bytes
+  are 65538 bytes, and a backspace behind them steps into what has been written out, on every engine (the reference
+  interpreter counted a descriptor's line in characters).  The stream is /dev/null: nothing is left to compare COMMENT
+BEGIN
+  FILE f; IF establish (f, "/dev/null", stand_out_channel, 0, 0, 0) /= 0 THEN print (("no stream", new_line)); stop FI;
+  [1 : 21846] CHAR k; FOR i TO 21846 DO k[i] := REPR 8364 OD;
+  put (f, k); backspace (f); print (("not reached", new_line))
+END

@@ -21,6 +21,7 @@
        pa68_fputs = (INT fd, STRING s) INT: NEST PA68 "fputs",
        pa68_fputc = (INT fd, CHAR c) CHAR: NEST PA68 "fputc",
        pa68_fback = (INT fd, INT n) INT: NEST PA68 "fback",
+       pa68_fforward = (INT fd, INT n) INT: NEST PA68 "fforward",
        pa68_fsize = (INT fd) INT: NEST PA68 "fsize",
        pa68_fgets = (INT fd, INT n) REF STRING: NEST PA68 "fgets",
        pa68_errno = INT: NEST PA68 "errno",
@@ -780,11 +781,18 @@
   PROC pa68_space_of = (REF FILE f, REF REF Pa68File r) VOID:
     BEGIN BOOL reading = (read_mood OF r | TRUE |: write_mood OF r | FALSE | pa68_no_mood);
           IF NOT pa68_good_line (f, r, reading) THEN pa68_undefined ("space beyond the end of the file") FI;
-          IF NOT reading THEN   # (the review of X213: a blank written counts) #
+          COMMENT (X241, X236's review F4) a blank is written at the logical end only: before it (behind backspace or set char
+            number) space moves on and leaves the characters as they are, in a book and on a stream alike (RR 10.3.1.6.a,
+            bb, spread 078); on a stream the position steps forward in the line the engines hold (fforward), and where that
+            line has been written out meanwhile (manifest 12, the line of an output stream) the step takes nothing.  Until
+            X241 a stream got a blank there.  A blank written moves the logical end with the position (the position is
+            never beyond the logical end), and the logical end is in the state an event routine is judged by (D118): the
+            blank is no transfer of its own (the review of X213 counted it, which tells nothing more since) COMMENT
+          IF NOT reading THEN
             CASE kind OF r IN
-              BEGIN pa68_emit_char (r, " "); transfers OF r +:= 1 END,
+              (lpos OF r BEYOND cpos OF r | VOID (pa68_fforward (fd OF r, 1)) | pa68_emit_char (r, " ")),
               SKIP,
-              (pa68_logical_file_ended (r) | pa68_store_char (r, " "); transfers OF r +:= 1),
+              (pa68_logical_file_ended (r) | pa68_store_char (r, " ")),
               SKIP
             ESAC
           FI;
@@ -831,7 +839,12 @@
           OD;
           Pa68Pos next = (p OF cpos OF r + 1, 1, 1);
           IF p OF cpos OF r < p OF lpos OF r OR reading THEN cpos OF r := next   # a page inside the text: the next one stands behind it #
-          ELSE CASE kind OF r IN pa68_emit (r, (c OF cpos OF r > 1 | REPR 10 | "") + REPR 12), SKIP, pa68_end_page (r), SKIP ESAC;
+          ELSE COMMENT (the review of X241, F1) newpage takes the position to the logical end before it ends the page (RR
+                 10.3.1.6.d, spread 079: cpos := lpos), and a stream writes a newline before the form feed where the line of
+                 the logical end holds a character (pa68_take_text reads it so): behind a step back to character 1 the line
+                 held its characters, and until X241's review no newline came, so that the line and the next page were one
+                 line COMMENT
+               CASE kind OF r IN pa68_emit (r, (c OF lpos OF r > 1 | REPR 10 | "") + REPR 12), SKIP, pa68_end_page (r), SKIP ESAC;
                cpos OF r := lpos OF r := next
           FI;
           (NOT reading | pa68_hand_over (r))

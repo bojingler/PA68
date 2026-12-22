@@ -21,7 +21,19 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   10.3.1.6.d: the empty line behind its last newline stayed). Next pos asks the reader's characters only where
   the line takes none, a run asks the room once, and a line's length in memory is one routine, so that writing
   in the line of the logical end is faster than before (F7).
-  `fail_set_page.a68`, `fail_set_page_rows.a68`, `fail_set_empty_line.a68`, `newpage_read_in.a68`.
+  `fail_set_page.a68`, `fail_set_page_rows.a68`, `fail_set_empty_line.a68`, `newpage_read_in.a68`. And `space`
+  on an output stream before its logical end (behind `backspace` or `set char number`, also through `set char
+  number` forward and a format's `k` and `x`) moves on over what stands there and writes nothing (RR 10.3.1.6.a,
+  bb): the engines step forward in the line they hold (the hole `fforward`); it wrote a blank (X236's review, F4).
+  A blank that `space` writes, at the logical end alone, moves the logical end and is no transfer of its own for
+  D118's state.
+  `tests/transput/stream_space.a68`, `fail_not_mended_space.a68`; `event_paths.a68` writes a character instead.
+  The review of X241: `newpage` on a stream behind a step back to character 1 writes the newline before the form
+  feed (RR 10.3.1.6.d: `cpos := lpos`; it wrote none); the line of an output stream is written out at the
+  character that takes it beyond 64 KiB in bytes on every engine (the reference interpreter had no limit for the
+  standard output and counted characters, the system layer tested behind each piece of 4 KiB); `fsize` of
+  descriptor 0, 1 or 2 writes out the standard output's line on the reference interpreter too.
+  `newpage_stream_back.a68`, `tests/run/outline_limit.a68`, `fail_outline_limit*.a68`, `fsize_std.a68`.
 - **X235**: the engines that load a C library (the reference interpreters, `pa68i` and its sessions) and those that link
   it (`pa68nrun`, `pa68crun`) agree (X234's review, O1 to O4, all old): a library that needs one named after it, the
   C library's companions, a file under a library's name that is no shared object, a C symbol of no library (run up to

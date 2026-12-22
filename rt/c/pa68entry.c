@@ -202,6 +202,7 @@ pa_int pa_x_h_fputs(pa_int fd, pa_row1 s) { return pa_h_fputs(fd, s); }
 pa_char pa_x_h_fputc(pa_int fd, pa_char c) { return pa_h_fputc(fd, c); }
 pa_lreal pa_x_h_text_to_real(pa_row1 s, pa_int bits, pa_int emin) { return pa_h_text_to_real(s, bits, emin); }
 pa_int pa_x_h_fback(pa_int fd, pa_int n) { return pa_h_fback(fd, n); }
+pa_int pa_x_h_fforward(pa_int fd, pa_int n) { return pa_h_fforward(fd, n); }
 uint8_t * pa_x_fd_take(int32_t fd, pa_int n, uint8_t *first, int64_t firstcap, int64_t *len, int64_t node) { return pa_fd_take(fd, n, first, firstcap, len, node); }
 pa_row1 pa_x_stdin_get(pa_int n) { return pa_stdin_get(n); }
 pa_ref pa_x_h_fgets(pa_int fd, pa_int n, int64_t node) { return pa_h_fgets(fd, n, node); }

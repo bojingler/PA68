@@ -172,9 +172,6 @@ construct costs in `doc/`.
 
 ### Transput
 
-- [Beta 1] `space` on an output stream before its logical end (behind `backspace` or `set char number`) writes a
-  blank where the Report only moves on (RR 10.3.1.6.a, bb): the system layer and the reference interpreter need a
-  step forward in the line they hold (X236's review, F4).
 - [Beta 1] An event routine or a format's routine over a loop's control or a conformity clause's specification, called
   when the loop or the clause has ended, runs (X123 judges it by the bracket around, `event_alive` (b)); by D74's letter
   its environ has ended, and inside a clause of labels whose label a routine reaches it fails so since X237
