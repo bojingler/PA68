@@ -66,7 +66,7 @@ converted on output (RR 10.3.3.1.b) does not arise in PA/68 (below, U1).
 | E11 | "with equivalent failure outcomes (§5.11.1) in every configuration of §10.7": the failure tests of E6 to E10, compared by class and task path (the goldens' `.diag`) on every engine, with and without the optimiser, at one worker and at four; the origin position is the program's call of the transput or layout routine, compared exactly (E18) | `tests/transput/fail_not_mended_lfe.a68`, `tests/transput/fail_not_mended_stream.a68`, `tests/transput/fail_pages_true.a68`, `tests/transput/fail_pages_true_formatted.a68`, `tests/transput/fail_not_mended_page.a68`, `tests/transput/fail_not_mended_line.a68`, `tests/transput/fail_not_mended_check_pos.a68`, `tests/transput/fail_not_mended_item.a68`, `tests/transput/fail_not_mended_format.a68`, `tests/transput/fail_not_mended_format_once.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped`, `check-testlists` | ref aot jit opt workers |
 | E12 | "a routine that returns `TRUE` many times in succession, each time after a change that leaves the condition standing, which is called every time": the logical end, the physical end, the page end and the line end (formatless, in `check pos`, for a number), three changes of the position, the book or its logical end and then a mending call each | `tests/transput/event_turns.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped`, `check-testlists` | ref aot jit opt workers |
 | E13 | "a book that another agent extends before the routine returns": a named pipe whose writer is the check, the routine waiting for its word, and a terminal on which a line is typed after the end of the input (the tool runs the four engines itself) | `tests/tools/mended-check.py` | `check-writes` | - |
-| E14 | "`on format end` returning `TRUE` without a new format": having changed nothing, and having written a character (F3) | `tests/transput/fail_not_mended_format.a68`, `tests/transput/fail_not_mended_format_once.a68`, `tests/transput/fail_format_exhausted.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped`, `check-testlists` | ref aot jit opt workers |
+| E14 | "`on format end` returning `TRUE` without a new format": having changed nothing, and having written a character, moved the position, read, closed the file or given it another book, which has no format | `tests/transput/fail_not_mended_format.a68`, `tests/transput/fail_not_mended_format_once.a68`, `tests/transput/fail_format_exhausted.a68`, `tests/transput/fail_format_end_moved.a68`, `tests/transput/fail_format_end_read.a68`, `tests/transput/fail_format_end_closed.a68`, `tests/transput/fail_format_end_other_book.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped`, `check-testlists` | ref aot jit opt workers |
 | E15 | "each event that the Report does not test again": `on value error` (the name keeps its value, the routine is called once) | `tests/transput/event_mended.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped`, `check-testlists` | ref aot jit opt workers |
 | E16 | "each event that the Report does not test again": a character error on input, mended, and with a suggestion that is not expected (F4) | `tests/transput/event_mended.a68`, `tests/transput/fail_not_mended_char.a68`, `tests/transput/fail_not_mended_char_formatted.a68`, `tests/transput/fail_char_suggestion.a68`, `tests/transput/fail_char_mood.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped`, `check-testlists` | ref aot jit opt workers |
 | E17 | "each event that the Report does not test again": the logical end reached by `set`, a routine that yields `TRUE` having changed nothing, and the transput goes on | `tests/transput/pages.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped`, `check-testlists` | ref aot jit opt workers |
@@ -78,7 +78,7 @@ converted on output (RR 10.3.3.1.b) does not arise in PA/68 (below, U1).
 | Id | Item | Why no test |
 |---|---|---|
 | U1 | "a character that cannot be converted on output (RR 10.3.3.1.b)" | PA/68's files have no conversion key (`doc/transput.md`, "Books, channels, files"): every character is written as it is, so the routine for character errors is never called on output and the event does not arise; the three routines of the list cannot be called for it (F1) |
-| U2 | "a routine that returns `TRUE` many times in succession, each time after a change that leaves the condition standing, which is called every time": the format end | the Report does not ask the format end again behind a `TRUE`: it takes the new format, or calls `undefined` where there is none (RR 10.3.5.b), so a routine that changes something and gives no format is called once (E14, F3) |
+| U2 | "a routine that returns `TRUE` many times in succession, each time after a change that leaves the condition standing, which is called every time": the format end | the Report does not ask the format end again behind a `TRUE`: it takes the new format, or calls `undefined` where there is none (RR 10.3.5.b), so a routine that changes something and gives no format is called once (E14) |
 
 ## The reserved words of the extensions (Amendment 6, §1.7)
 
@@ -193,14 +193,10 @@ they run in.
 
 ## Findings for the owner
 
-The number F2 belongs to a finding that is settled (E19 to E21).
+The numbers F2 and F3 belong to findings that are settled (E14, E19 to E21).
 
 - F1. §3.8 counts "a character that cannot be converted on output (RR 10.3.3.1.b)" among the events the Report tests
   again. PA/68 has no conversion key, so no character fails to convert on output and the event never arises (U1).
-- F3. §3.8 makes the call of `undefined` behind a format-end routine that returns `TRUE` without a new format the
-  failure `event not mended`. PA/68 does so where nothing of the file changed (`fail_not_mended_format.a68`) and calls
-  the Report's `undefined` (`F-transput`, "the format is exhausted") where the routine changed something
-  (`fail_format_exhausted.a68`).
 - F4. §3.8 counts "a character error on input" among the events the Report does not test again, where transput continues
   as the Report specifies. The Report asks the suggestion once more and calls `undefined` when it is not expected (RR
   10.3.3.2.a, the operator `!`; 10.3.5.2.b); PA/68 fails with `F-event-not-mended` there where nothing of the file

@@ -1,0 +1,15 @@
+COMMENT fail_format_end_moved - (Foundation 3.8) a format-end routine that yields TRUE and changes the position, the terminator
+  and the routine for line ends of the file, and gives it no other format: the format has still ended, F-event-not-mended,
+  after one call COMMENT
+BEGIN
+  [1 : 1] [1 : 3] [1 : 4] CHAR book; FOR l TO 3 DO FOR c TO 4 DO book[1][l][c] := "." OD OD;
+  FILE f; associate (f, book);
+  on_format_end (f, (REF FILE g) BOOL:
+    BEGIN
+      print (("called", new_line));
+      newline (g); make_term (g, ";"); on_line_end (g, (REF FILE h) BOOL: (newline (h); TRUE));
+      TRUE
+    END);
+  putf (f, ($ d $, 1, 2));
+  print (("not reached", new_line))
+END

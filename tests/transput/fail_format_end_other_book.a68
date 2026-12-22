@@ -1,0 +1,9 @@
+COMMENT fail_format_end_other_book - (Foundation 3.8) a format-end routine that gives the file another book, which has no format,
+  and yields TRUE: it gives the file no other format, F-event-not-mended COMMENT
+BEGIN
+  PROC book = REF [] [] [] CHAR: BEGIN HEAP [1 : 1] [1 : 2] [1 : 4] CHAR b; FOR l TO 2 DO FOR c TO 4 DO b[1][l][c] := "." OD OD; b END;
+  FILE f; associate (f, book);
+  on_format_end (f, (REF FILE g) BOOL: (print (("called", new_line)); close (g); associate (g, book); put (g, "x"); TRUE));
+  putf (f, ($ d $, 1, 2));
+  print (("not reached", new_line))
+END

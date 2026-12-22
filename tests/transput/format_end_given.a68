@@ -1,0 +1,22 @@
+COMMENT format_end_given - (Foundation 3.8) every association of a format is a new format: a format-end routine that gives the
+  file the format it had, (a) by its name, (b) by its text again, (c) through another routine, has mended, however often;
+  and one that gives the file another file's book goes on with the format of that file (d) COMMENT
+BEGIN
+  PROC try = (STRING name, FORMAT fmt, PROC (REF FILE) VOID give) VOID:
+    BEGIN
+      INT calls := 0; FILE f; STRING s := ""; associate (f, s);
+      on_format_end (f, (REF FILE g) BOOL: (calls +:= 1; give (g); TRUE));
+      putf (f, (fmt, 1, 2, 3, 4)); close (f);
+      print ((name, " ", s, ", ", whole (calls, 0), " calls", new_line))
+    END;
+  FORMAT one = $ "<" d ">" $;
+  try ("(a)", one, (REF FILE g) VOID: putf (g, one));
+  try ("(b)", $ "[" d "]" $, (REF FILE g) VOID: putf (g, $ "[" d "]" $));
+  PROC other = (REF FILE g) VOID: (FORMAT two = one; putf (g, two));
+  try ("(c)", one, (REF FILE g) VOID: other (g));
+  FILE f, h; STRING s := "", t := ""; associate (f, s); associate (h, t);
+  putf (h, $ "{" d "}" $);
+  on_format_end (f, (REF FILE g) BOOL: (g := h; TRUE));
+  putf (f, (one, 1, 2)); close (f);
+  print (("(d) ", s, " ", t, new_line))
+END

@@ -1,0 +1,9 @@
+COMMENT fail_format_end_closed - (Foundation 3.8) a format-end routine that closes the file and yields TRUE: it gives the file no
+  other format, F-event-not-mended COMMENT
+BEGIN
+  [1 : 1] [1 : 3] [1 : 4] CHAR book; FOR l TO 3 DO FOR c TO 4 DO book[1][l][c] := "." OD OD;
+  FILE f; associate (f, book);
+  on_format_end (f, (REF FILE g) BOOL: (print (("called", new_line)); close (g); TRUE));
+  putf (f, ($ d $, 1, 2));
+  print (("not reached", new_line))
+END

@@ -1,0 +1,9 @@
+COMMENT fail_format_end_false - a format-end routine that gives the file another book, which has no format, and yields FALSE: it
+  has not said that it mended anything, and there is no format to begin again: undefined, F-transput COMMENT
+BEGIN
+  PROC book = REF [] [] [] CHAR: BEGIN HEAP [1 : 1] [1 : 2] [1 : 4] CHAR b; FOR l TO 2 DO FOR c TO 4 DO b[1][l][c] := "." OD OD; b END;
+  FILE f; associate (f, book);
+  on_format_end (f, (REF FILE g) BOOL: (print (("called", new_line)); close (g); associate (g, book); FALSE));
+  putf (f, ($ d $, 1, 2));
+  print (("not reached", new_line))
+END

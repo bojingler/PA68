@@ -323,27 +323,29 @@ condition again, and calls a routine again while it holds: `get good file`, `get
 `check pos` loop (RR 10.3.1.6.e to g, 10.3.3.2.c, spreads 079, 087), the item of `put` waits for room on its line
 (10.3.3.1.a, spread 084); and where it asks a mended thing once more and finds it wanting it calls `undefined`: a
 suggestion of the routine for character errors that is not expected (the Report's `!`, 10.3.3.2.a, spread 085, and
-`indit string`, 10.3.5.2.b), a format that is still exhausted behind the format-end routine (10.3.5.b, spread 096).
-A routine that yields true and changes nothing makes the Report loop for ever. By the owner's decision D118 it is a
+`indit string`, 10.3.5.2.b), a format that is still exhausted behind the format-end routine (10.3.5.b, spread 096). A
+routine that yields true and changes nothing makes the Report loop for ever. By the owner's decision D118 it is a
 program failure in PA/68, on every engine: where the routine has yielded true, the condition still holds at the same
-position and nothing of the file has changed, the program fails there with `F-event-not-mended` ("the routine given
-to on line end yields TRUE and changes nothing of the file (page 1, line 1, character 5)"; for the routine for
-character errors "suggests a character that is not expected"). The failure is positioned at the program's call of
-the transput or layout routine during which the event arose, and its message names the position in the file
-(Foundation 3.8): every call outside the standard environment whose routine's mode reaches FILE, CHANNEL or FORMAT
-(`print`, `read`, `write`, `printf`, `readf` among them), but for a call of a routine the program declares with a
-routine text, and every formula whose operator's mode does (`OP (REF FILE) VOID SP = space; SP f`), is bracketed by
-the lowering with the origin of the transput, a word of the fiber that runs it (the
-holes `transput origin`, `transput origin now`, `transput origin back`); the prelude's own calls are not, so the
-origin of `print`'s `put` is the call of `print`, and of nested calls (an event routine's, a routine of a format,
-a routine of the program's) the innermost one counts. A clause whose labels a jump out of such a call can reach (from
-a routine text, a unit of a format or the bound of a mode inside it) sets the origin back at each label
-(`tests/transput/fail_origin_*.a68`, `tests/repl/transput_origin.in`). A routine that has changed something of the
-file, or after which the condition no
+position and nothing of the file has changed, the program fails there with `F-event-not-mended` ("the routine given to
+on line end yields TRUE and changes nothing of the file (page 1, line 1, character 5)"; for the routine for character
+errors "suggests a character that is not expected"). At a format's end the format alone decides: a routine that yields
+true and has given the file no other format has mended nothing, whatever else it changed ("the routine given to on
+format end yields TRUE and gives the file no other format"), and one that has closed the file or given it a book without
+a format has given it none; one that gives the file a book with a format goes on with that. The failure is positioned at
+the program's call of the transput or layout routine during which the event arose, and its message names the position in
+the file (Foundation 3.8): every call outside the standard environment whose routine's mode reaches FILE, CHANNEL or
+FORMAT (`print`, `read`, `write`, `printf`, `readf` among them), but for a call of a routine the program declares with a
+routine text, and every formula whose operator's mode does (`OP (REF FILE) VOID SP = space; SP f`), is bracketed by the
+lowering with the origin of the transput, a word of the fiber that runs it (the holes `transput origin`,
+`transput origin now`, `transput origin back`); the prelude's own calls are not, so the origin of `print`'s `put` is the
+call of `print`, and of nested calls (an event routine's, a routine of a format, a routine of the program's) the
+innermost one counts. A clause whose labels a jump out of such a call can reach (from a routine text, a unit of a format
+or the bound of a mode inside it) sets the origin back at each label (`tests/transput/fail_origin_*.a68`,
+`tests/repl/transput_origin.in`). A routine that has changed something of the file, or after which the condition no
 longer holds, goes on as the Report says: it is asked again, or the transput goes on, or `undefined` is called
-(`F-transput`). No count of calls stands anywhere: until X213 a routine that yielded true was given up after one call
-in a call of `check pos` and after a hundred elsewhere, and the transput went on (at the physical end it failed),
-so that one program ran differently on implementations with other counts (decision D118).
+(`F-transput`). No count of calls stands anywhere: until X213 a routine that yielded true was given up after one call in
+a call of `check pos` and after a hundred elsewhere, and the transput went on (at the physical end it failed), so that
+one program ran differently on implementations with other counts (decision D118).
 
 The state of a file (Foundation §3.8) is what a routine can change of it that the Report's routines read (RR 10.3.1.1,
 10.3.1.3), taken before the routine is called and compared behind it (`pa68_shot`, `pa68_unchanged` in
@@ -396,13 +398,14 @@ until X213). The routine for character errors that yields true with a suggestion
 default suggestion until X213; the format-end routine that gives the file another format which is exhausted in the
 same search for a picture is undefined (the Report's `format ended`; it was asked again).
 
-The format end has no count of restarts either (the review of X213): a format-end routine that yields false restarts
-the format as often as the Report does (RR 10.3.5.b, spread 096) while the restart transputs something, a character
-or a value. A format end met again with nothing of the file changed since the last one (nothing transput, the same
-format and cursor) fails with `F-event-not-mended` ("the routine given to on format end restarts a format that takes
-no value and changes nothing of the file"): the Report would restart it for ever (the orchestrator's reading of D118
-for the routine's false, to be told to the owner). Until the review the second restart without a picture was refused
-(`F-transput`, "the format has no picture for a value"), also where the restarts wrote.
+The format end has no count of restarts either (the review of X213): a format-end routine that yields false restarts the
+format as often as the Report does (RR 10.3.5.b, spread 096) while the restart transputs something, a character or a
+value. A format end met again with nothing of the file changed since the last one (nothing transput, the same format and
+cursor) fails with `F-event-not-mended` ("the routine given to on format end restarts a format that takes no value and
+changes nothing of the file"): the Report would restart it for ever (the orchestrator's reading of D118 for the
+routine's false, to be told to the owner). Until the review the second restart without a picture was refused
+(`F-transput`, "the format has no picture for a value"), also where the restarts wrote. The failure does not wait for a
+replicator or a format pattern that would yield another value, and with it a picture, at a later restart.
 
 `tests/transput/event_mended.a68` (routines that mend, routines that change one thing of the file and are asked again:
 what was written by a string and by a character, the format and the place reached in it, the character and binary moods;
@@ -413,8 +416,11 @@ routine text, and the same text over another environ: changes), `event_places.a6
 moves: changes), `format_restarts.a68`, `fail_not_mended_*.a68` (each event the Report asks again: the logical end of a
 book and of a stream, the page end, the line end in formatless output, in `check pos` and for a number, the format end,
 character errors with and without a format), `fail_pages_true.a68` and `fail_pages_true_formatted.a68` (the physical
-end), `fail_format_exhausted.a68` and `fail_char_suggestion.a68` (a routine that changed the file: the Report's
-undefined), `fail_set_char_number.a68`, `fail_value_wide.a68`, `fail_not_mended_term.a68`, `fail_not_mended_itself.a68`,
+end), `fail_format_exhausted.a68`, `fail_format_end_moved.a68`, `fail_format_end_read.a68`, `fail_format_end_closed.a68`
+and `fail_format_end_other_book.a68` (a format-end routine that wrote, moved, read, closed the file or linked another
+book and gives no other format), `fail_format_end_false.a68` (false behind another book), `format_end_given.a68` (one
+that gives another), `fail_char_suggestion.a68` (a routine that changed the file: the Report's undefined),
+`fail_set_char_number.a68`, `fail_value_wide.a68`, `fail_not_mended_term.a68`, `fail_not_mended_itself.a68`,
 `fail_not_mended_mood.a68`, `fail_not_mended_given_elsewhere.a68`, `fail_not_mended_given_by_other.a68`,
 `fail_not_mended_moved.a68`, `fail_not_mended_read_char.a68`, `fail_not_mended_read_runs.a68`,
 `fail_not_mended_empty.a68`, `fail_not_mended_round.a68`, `fail_not_mended_flush.a68`, `fail_not_mended_flush_end.a68`

@@ -1,7 +1,7 @@
 COMMENT fail_format_exhausted - a format-end routine that yields TRUE and changes the file (it writes a character) but
-  gives it no other format: the format is still exhausted, and the Report's get next picture calls undefined there
-  (RR 10.3.5.b): F-transput, not F-event-not-mended (X213, D118: a routine that changed the state of the file goes on
-  as the Report says) COMMENT
+  gives it no other format: the format is still exhausted, the Report's get next picture calls undefined there (RR
+  10.3.5.b), and PA/68's policy for that call is the failure event not mended, whatever else the routine changed
+  (Foundation 3.8) COMMENT
 BEGIN
   FILE f := stand_out;
   on_format_end (f, (REF FILE g) BOOL: (put (g, "*"); TRUE));

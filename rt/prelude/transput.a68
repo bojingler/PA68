@@ -201,9 +201,10 @@
     END;
   COMMENT (X213, D118) An event routine that yields TRUE says that it has mended the condition it was called for; the
     Report then asks the condition again, and calls a routine again while it holds (get good file, get good page, get
-    good line, check pos, the item of put, get next picture: RR 10.3.1.6.e to g, 10.3.3.1.a, 10.3.3.2.c, 10.3.5.b), or
-    calls undefined (a character whose suggestion is not expected, RR 10.3.3.2.a; a format that is still exhausted,
-    10.3.5.b).  Where the condition holds again at the same position and nothing of the file has changed, it will hold
+    good line, check pos, the item of put: RR 10.3.1.6.e to g, 10.3.3.1.a, 10.3.3.2.c), or
+    calls undefined (a character whose suggestion is not expected, RR 10.3.3.2.a; a format that has ended and is given no
+    other, 10.3.5.b: that one is judged like the conditions that are asked again, by the format alone, since nothing else
+    a routine changes gives the value a picture, Foundation 3.8).  Where the condition holds again at the same position and nothing of the file has changed, it will hold
     for ever: the routine has mended nothing, and the program fails there (the owner's decision D118).  The state of a
     file is what a routine can change of it and the Report's routines read: the view of the FILE value (the event
     routines and the terminator, the value's own: D75; another book opened or associated gives it a new view too),
@@ -290,7 +291,8 @@
     " (page " + whole (p OF cpos OF r, 0) + ", line " + whole (l OF cpos OF r, 0) + ", character " + whole (c OF cpos OF r, 0) + ")";
   PROC pa68_not_mended_text = (INT event, REF Pa68File r) STRING:
     "the routine given to on " + CASE event IN "logical file end", "physical file end", "page end", "line end", "format end", "value error", "char error" ESAC
-    + (event = pa68_char_event | " suggests a character that is not expected" | " yields TRUE") + " and changes nothing of the file" + pa68_position_text (r);
+    + (event = pa68_char_event | " suggests a character that is not expected" | " yields TRUE")
+    + (event = pa68_format_event | " and gives the file no other format" | " and changes nothing of the file") + pa68_position_text (r);
   PROC pa68_not_mended = (INT event, REF Pa68File r) VOID: pa68_not_mended_error (pa68_not_mended_text (event, r));   # (a routine that fails on its only path) #
   # the routine for the event, called where its condition holds; TRUE where it has mended it (the failure where it said so
     and has changed nothing); r is the record as it stands behind the routine (X122) #

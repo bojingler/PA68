@@ -1,1 +1,1 @@
-fail_not_mended_format.a68:7:8: error F-event-not-mended: the routine given to on format end yields TRUE and changes nothing of the file (page 1, line 2, character 1) in task main
+fail_not_mended_format.a68:7:8: error F-event-not-mended: the routine given to on format end yields TRUE and gives the file no other format (page 1, line 2, character 1) in task main

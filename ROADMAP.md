@@ -191,6 +191,8 @@ construct costs in `doc/`.
 
 ### Transput
 
+- [later] A format-end routine that gives the file a format of literals alone is called once: behind the literals the
+  Report calls it again (RR 10.3.5.b), PA/68 fails with "the format is exhausted".
 - [Beta 1] An event routine or a format's routine over a loop's control or a conformity clause's specification, called
   when the loop or the clause has ended, runs (X123 judges it by the bracket around, `event_alive` (b)); by D74's letter
   its environ has ended, and inside a clause of labels whose label a routine reaches it fails so since X237
@@ -340,9 +342,9 @@ construct costs in `doc/`.
 - [later] `pa68parse` alone refuses a program that applies a monadic operator an access clause reveals: without the
   module it reads the operator as a cast's declarer (`E-SYN-29`); a compilation, which has the module, takes it (X239's
   review, O4).
-- [Beta 1] The owner's answers to the findings of `doc/testlists.md`: the class at a format end and at a character error
-  on input, the output character error that cannot arise, Companion F's missing §5.6 and §10 (the tests of the
-  callbacks), the outcome sets of Amendment 1.
+- [Beta 1] The owner's answers to the findings of `doc/testlists.md`: the class at a character error on input, the
+  output character error that cannot arise, Companion F's missing §5.6 and §10 (the tests of the callbacks), the outcome
+  sets of Amendment 1.
 - [Beta 2] The users' documentation held to the engines: the checks run the command lines of the README,
   `doc/options.md` and the skill (`make check-skill`), not those of `doc/` nor what the skill says in prose; the skill
   reaches a program's command line through the GNU compatibility prelude.

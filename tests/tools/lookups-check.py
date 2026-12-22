@@ -87,7 +87,7 @@ WANT = {"put": 2, "newline": 1, "newpage": 1, "space": 1, "pa68goodfile": 0, "pa
         "putf": 4, "getf": 4, "pa68putformatted": 2, "pa68getformatted": 3, "pa68putgeneral": 1, "pa68doformatpattern": 1,
         "pa68alignmentof": 1, "pa68getinsertionof": 1, "expect": 1, "pa68editstring": 0, "pa68copyrunof": 0,
         "pa68copycharof": 0, "pa68putinsertionof": 0, "pa68putchoice": 2, "pa68indit": 0, "pa68getchoice": 2,
-        "pa68getedited": 0, "pa68nextpicture": 1}
+        "pa68getedited": 0, "pa68nextpicture": 2}   # (at the format's end alone: is the file still open, and which book has it)
 FMT_PATH = ("putf", "getf", "pa68putformatted", "pa68getformatted", "pa68putedited", "pa68editstring", "copy", "writeout",
             "pa68copyrunof", "pa68copycharof", "pa68alignmentof", "pa68putinsertionof", "pa68getinsertionof", "pa68putchoice",
             "pa68putgeneral", "pa68doformatpattern", "pa68indit", "expect", "pa68getedited", "pa68getchoice")

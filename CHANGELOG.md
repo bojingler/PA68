@@ -7,6 +7,11 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-22
 
+- **X249c**: a format-end routine that yields TRUE and gives the file no other format is `F-event-not-mended` always,
+  at the program's call of the transput (Foundation 3.8; RR 10.3.5.b): where it had changed something else of the file
+  PA/68 said "the format is exhausted" (`F-transput`), and where it had closed the file or given it a book without a
+  format, that there is no file or no format. `tests/transput/fail_format_exhausted.a68`,
+  `fail_format_end_*.a68`, `format_end_given.a68`.
 - **X249b**: what an event routine has only read, a movement it took back and a value that takes no room are no change
   of the file (Foundation 3.8, Amendment 6): a routine that yields TRUE behind nothing else is `F-event-not-mended` at
   the first test, where PA/68 called it again. What is written stays a change, the position back or not, and a routine

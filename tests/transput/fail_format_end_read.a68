@@ -1,0 +1,10 @@
+COMMENT fail_format_end_read - (Foundation 3.8) as fail_format_end_moved under formatted input: the routine reads a character of
+  the file and yields TRUE without giving it another format COMMENT
+BEGIN
+  STRING text := "1x23";
+  FILE f; associate (f, text);
+  on_format_end (f, (REF FILE g) BOOL: (CHAR c; get (g, c); print (("called, read ", c, new_line)); TRUE));
+  INT i := 0, j := 0;
+  getf (f, ($ d $, i, j));
+  print (("not reached ", whole (i, 0), whole (j, 0), new_line))
+END

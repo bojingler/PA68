@@ -123,9 +123,9 @@ The installers are the Report's: `on_logical_file_end`, `on_physical_file_end`, 
   routines (a replicator, a general pattern's parameter).
 - Event routines run in the program's own task: a deterministic body does no transput at all.
 - A routine that yields `TRUE` having changed nothing of the file (where the Report would call it again for ever;
-  reading, or moving the position and taking it back, changes nothing) fails with `F-event-not-mended` at the program's
-  call of the transput during which the event arose (the call of `print`, not the `put` inside it), naming the page,
-  line and character of the file.
+  reading, or moving the position and taking it back, changes nothing), and a format-end routine that yields `TRUE` and
+  gives the file no other format, fails with `F-event-not-mended` at the program's call of the transput during which the
+  event arose (the call of `print`, not the `put` inside it), naming the page, line and character of the file.
 
 ```algol68 fails F-scope
 BEGIN

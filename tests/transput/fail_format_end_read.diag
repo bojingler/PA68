@@ -1,0 +1,1 @@
+fail_format_end_read.a68:8:8: error F-event-not-mended: the routine given to on format end yields TRUE and gives the file no other format (page 1, line 1, character 3) in task main

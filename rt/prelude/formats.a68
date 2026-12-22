@@ -679,14 +679,16 @@
                         IF (view OF last = 0 | FALSE | pa68_restarted_alike (last, before)) THEN   # (the review of X213, D118: no count of restarts) #
                           pa68_restart_unmended (r); found := TRUE
                         ELSE last := before;
-                             BOOL mended = pa68_mended (pa68_format_event, f); REF Pa68File now = pa68_rec (f);
-                             IF now ISNT was THEN r := now   # (it gave the file another book, whose format goes on: X126) #
+                             BOOL mended = pa68_mended (pa68_format_event, f), open = pa68_opened (f);
+                             REF Pa68File now = (open OR NOT mended | pa68_rec (f) | was);
+                             IF (mended | (open | fdepth OF now = 0 | TRUE) | FALSE) THEN   # (closed, or another book without a format) #
+                               r := now; pa68_not_mended (pa68_format_event, r); found := TRUE
+                             ELIF now ISNT was THEN r := now   # (it gave the file another book, whose format goes on: X126) #
                              ELIF NOT mended THEN
                                IF ntext OF s = 0 THEN pa68_undefined ("the format is empty"); found := TRUE
                                ELSE pos OF s := q OF s := r OF s := 1; depth OF s := 0
                                FI
-                             ELIF pa68_unchanged (before, pa68_shot (f, r)) THEN pa68_not_mended (pa68_format_event, r); found := TRUE   # (X213, D118) #
-                             ELIF fgen OF r = gen THEN pa68_undefined ("the format is exhausted"); found := TRUE
+                             ELIF fgen OF r = gen THEN pa68_not_mended (pa68_format_event, r); found := TRUE   # (Foundation 3.8: whatever else it changed) #
                              ELSE format_ended := TRUE
                              FI
                         FI

@@ -851,7 +851,7 @@ check-gc: runtime
 > python3 tests/tools/clears-check.py --compiler "$(S0)/pa68c --native --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" \
 >   --routines 521 --bare 119 --loops 315 --left 232 --strings 2 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
 > python3 tests/tools/clears-check.py --compiler "$(S0)/pa68c --native --opt --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" \
->   --routines 342 --bare 44 --loops 260 --left 209 --strings 1 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
+>   --routines 342 --bare 44 --loops 260 --left 204 --strings 1 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
 > for o in "" "--opt"; do python3 tests/tools/waits-check.py --compiler "$(S0)/pa68c --native $$o --standard rt/prelude/standard.a68 --gnu" \
 >   --waits usleep,labs,frexp,read --plain pipe,write,close --min 9 tests/run/foreign_blocking.a68 || exit 1; done
 > for o in "" "--opt"; do python3 tests/tools/waits-check.py --compiler "$(S0)/pa68c --native $$o --standard rt/prelude/standard.a68 --gnu" \
@@ -1734,7 +1734,8 @@ check-codes:
 # engine, the compiled ones at 1, 4 and 128 workers with and without the optimiser; the forms at LONG and LONG LONG
 # on the interactive engine, with the optimiser, at four workers and on the interpreter that PA/68 built
 TESTLISTS_EVENTS := tests/transput/event_turns.a68 tests/transput/event_mended.a68 tests/transput/event_paths.a68 tests/transput/event_view.a68 \
-                    tests/transput/event_written.a68 tests/transput/event_given_other.a68 tests/transput/event_places.a68 \
+                    tests/transput/event_written.a68 tests/transput/event_given_other.a68 tests/transput/event_places.a68 tests/transput/format_end_given.a68 \
+                    tests/transput/fail_format_end_moved.a68 tests/transput/fail_format_end_read.a68 \
                     $(wildcard tests/transput/fail_not_mended_*.a68) $(wildcard tests/transput/fail_origin_*.a68) \
                     tests/transput/fail_pages_true.a68 tests/transput/fail_pages_true_formatted.a68 \
                     tests/transput/fail_format_exhausted.a68 tests/transput/fail_format_restart.a68 tests/transput/fail_format_no_picture.a68 \
