@@ -78,8 +78,9 @@ exception is `pa_lreal_shape` in `rt/c/pa68rt.h`, which takes a single long real
 
 #### Why
 
-Some C compilers keep a part of a local structure in a register of the type by which the routine reads it. A `long
-double` has ten bytes of value in sixteen bytes of storage.
+Some C compilers keep a part of a local structure in a register of the type by which the routine reads it (GCC:
+[bug 129780](https://gcc.gnu.org/bugzilla/show_bug.cgi?id=129780)). A `long double` has ten bytes of value in sixteen
+bytes of storage.
 
 The compiler may then copy the whole union through such a register. If the union holds something else at that moment, the
 other six bytes are lost.

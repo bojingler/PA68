@@ -351,8 +351,8 @@ construct costs in `doc/`.
 - [0.6.0] `tests/tools/mod-gen.py --kind publicized` ends with "no program for seed N" (status 1) where the generator
   makes no program in 200 attempts: seeds 3287, 3467 and 3591 (programs 38, 72 and 0). A validation that draws such a
   seed fails its lane of module programs (seen by X218's sweeps; the generator before X218 does the same).
-- [later] GCC copies a union through its `long double` member (its bug 58416, repaired in part): a reduced C program and
-  a draft of a report exist; sending it is the owner's decision.
+- [later] GCC copies a union through its `long double` member: reported as GCC's bug 129780. The second form of such a
+  value (`doc/cabi.md`, "A long real inside a union") stays while a supported compiler has the defect.
 - [later] The IR listing (`--ir-listing`, D109) is not offered by a session (`pa68i`), which compiles every input with
   the whole session again.
 - [later] The editor package (`language-algol-68`): a first load in Pulsar or Atom. ALGOL 68 on GitHub comes with

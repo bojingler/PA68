@@ -7,21 +7,21 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-22
 
-- **X245c**: `doc/differences.md` says what PA/68 leaves out and what to write instead: the constructs of modules, of
+- **X245c** `366d1ee`: `doc/differences.md` says what PA/68 leaves out and what to write instead: the constructs of modules, of
   bodies and of a session that are refused, RES stropping, the tools that are not there (JSON, warnings as errors,
   recording and replay), the C path, which has no garbage collector, C functions with any number of arguments; and that
   a program without `BEGIN` and `END` and a semicolon before a closing symbol are accepted. Its examples are run.
-- **X245b**: the diagnostic codes are frozen: from Beta 1 on every code keeps its meaning, its class and its number, the
+- **X245b** `366d1ee`: the diagnostic codes are frozen: from Beta 1 on every code keeps its meaning, its class and its number, the
   specification's numbers below 100 and the implementation's from 100 on. `tests/codes.frozen` has a line a code with
   its title, the rows of `doc/diagnostics.md` begin with it, and `make check-codes` refuses a code that is removed,
   renumbered, given to another condition or another class, and a new one without a line. Two numbers had been given
   again before that: `E-SYN-54` and `E-SYN-55` of 0.3.0 to 0.5.0 are `E-SYN-61` and `E-SYN-62`.
-- **X245d**: an integer raised to a negative power (`2 ** -1`) is `F-undefined-value` on every engine, under every check
+- **X245d** `366d1ee`: an integer raised to a negative power (`2 ** -1`) is `F-undefined-value` on every engine, under every check
   set: the Report gives it no value (RR 10.2.3.3.p). It was `F-integral-overflow`, also where the overflow check is off.
-- **X245a**: `E-EFF-100`, a code of its own for a bound that is a routine (it declares, loops, generates locally, holds
+- **X245a** `366d1ee`: `E-EFF-100`, a code of its own for a bound that is a routine (it declares, loops, generates locally, holds
   a routine text or applies its own mode again), of a mode declared outside an `ASYNC` clause or a pure routine text and
   applied inside it: it was told as `E-EFF-4`, a call of what is no pure routine. What is refused has not changed.
-- **X244**: through C a united value that held something else than a long real could lose six of its sixteen bytes where a
+- **X244** `b867ad3`: through C a united value that held something else than a long real could lose six of its sixteen bytes where a
   routine asked for the long real in it and copied the value: GCC copied the union through its `long double` member, ten
   bytes (its bug 58416, in every release tried).  A right program failed with `F-scope` or computed wrongly, with and
   without the optimiser, from `-O1` on; the reference interpreter compiled through C failed at its first instructions.
@@ -30,17 +30,17 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   double` (`tests/tools/unions-check.py`).  `check-c` compiles the reference interpreter through C and runs the run tests
   on it (`check-interp-c`), and the generated programs have united values with long reals.  A recipe that runs parts of
   a check side by side ends them when it is interrupted (`tools/parts.sh`).
-- **X247c**: conversion keys (RR 10.3.1.2.d, bb, 10.3.1.3.j, dd): `standconv` yields the key of a channel, `make conv`
+- **X247c** `3bcf517`: conversion keys (RR 10.3.1.2.d, bb, 10.3.1.3.j, dd): `standconv` yields the key of a channel, `make conv`
   gives it to a file. There is one key, the one every channel has: a character is its own external character. Another
   key, which only a program that spells the prelude's structures can make, is undefined. Given again in an event routine
   it mends nothing. `tests/transput/conversion_key.a68`, `fail_not_mended_conv.a68`, `fail_conv_other.a68`,
   `fail_conv_closed.a68`.
-- **X247b**: the module `RANDOM` is the generator its text named, xorshift64*: the value of a state is made of its
+- **X247b** `1e46650`: the module `RANDOM` is the generator its text named, xorshift64*: the value of a state is made of its
   product with the generator's constant (the bare state's upper bits were taken), and `seed_of` gives an integer an
   output of SplitMix64 (it gave its absolute value with the last bit set, so that the first value of every small seed
   was next to 0, and `n` and `- n`, `2 n` and `2 n + 1` had one seed). The values drawn from a seed are other ones.
   `tests/lib/random.a68`, the model in `tests/tools/random-check.py`.
-- **X247a**: `L next random` and `L last random` at every size (they were declared for `REAL` alone), and `L random` as
+- **X247a** `e54ed9a`: `L next random` and `L last random` at every size (they were declared for `REAL` alone), and `L random` as
   the Report has it, `L next random (L last random)` (RR 10.2.3.12.k, 10.5.1). The other five sizes drew from a
   generator of the engines, one state for all of them, a `REAL` in the runtime and a `LONG REAL` in the interpreter, so
   that the engines parted, and a draw could be 1.0 at the short sizes. One text of the prelude now, in whole numbers: a
@@ -48,30 +48,30 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   the steps its format has just below 1, so that every draw is below 1 and as likely as another. The draws of `random`
   itself are what they were. The hole `random` is gone from the engines and the runtime. `tests/run/random_sizes.a68`,
   `random_sizes_long.a68`, `random_apart.a68`, `tests/fp/random_long.a68`, `tests/tools/random-check.py`.
-- **X249e**: an event routine, or a routine of a format a file keeps, over a loop's control or the specification of a
+- **X249e** `5da16c6`: an event routine, or a routine of a format a file keeps, over a loop's control or the specification of a
   conformity clause that has ended is `F-scope` where the file calls it, as over any other environ that has ended; it
   ran where the block around lived, and failed inside a clause of labels only. A loop whose control such a routine
   applies enters its age beside the frame's brackets, once for the loop, and an alternative likewise; every other loop
   and alternative compiles as before. `tests/run/fail_event_loop*.a68`, `fail_event_specification*.a68`,
   `fail_format_scope_{loop,specification}.a68`, `event_loops.a68`, `tests/ir/kept_environs.a68`,
   `tests/repl/event_loop.in`; `event_alive.a68` (b) and `labels_kept.a68` (e) call their routines while the loop runs.
-- **X249d**: a routine for character errors that yields TRUE with a character that is not expected is `F-transput`
+- **X249d** `43a985e`: a routine for character errors that yields TRUE with a character that is not expected is `F-transput`
   always (RR 10.3.3.2.a, 10.3.5.2.b: the Report tests the suggestion once and calls undefined; Foundation 3.8 leaves the
   event out): it was `F-event-not-mended` where the routine had changed nothing of the file.
   `tests/transput/fail_char_unexpected*.a68` in the place of `fail_not_mended_char*.a68`.
-- **X249c**: a format-end routine that yields TRUE and gives the file no other format is `F-event-not-mended` always,
+- **X249c** `66fb073`: a format-end routine that yields TRUE and gives the file no other format is `F-event-not-mended` always,
   at the program's call of the transput (Foundation 3.8; RR 10.3.5.b): where it had changed something else of the file
   PA/68 said "the format is exhausted" (`F-transput`), and where it had closed the file or given it a book without a
   format, that there is no file or no format. `tests/transput/fail_format_exhausted.a68`,
   `fail_format_end_*.a68`, `format_end_given.a68`.
-- **X249b**: what an event routine has only read, a movement it took back and a value that takes no room are no change
+- **X249b** `3c1983a`: what an event routine has only read, a movement it took back and a value that takes no room are no change
   of the file (Foundation 3.8, Amendment 6): a routine that yields TRUE behind nothing else is `F-event-not-mended` at
   the first test, where PA/68 called it again. What is written stays a change, the position back or not, and a routine
   given again is the same one wherever it is given (its text and its environ). The place reached in a format is the
   position and the turns of every format that is open; a picture that a transput of no values took ahead is not
   reached. `tests/transput/fail_not_mended_*.a68`, `event_written.a68`, `event_given_other.a68`, `event_places.a68`;
   `event_mended.a68`'s cases (o) and (p) are failures of their own.
-- **X249a**: Foundation Amendment 6 (the owner's text): a profile is a program's alone and a module is extended-profile
+- **X249a** `0dc0d45`: Foundation Amendment 6 (the owner's text): a profile is a program's alone and a module is extended-profile
   text in every compilation, so no collision with a reserved word arises on import and `E-LEX-1` is retired; §3.8
   compares the state of the file. The companions' passages stand as the owner's entries have them. Tests that §10.3
   asks for: the seven words declared by a program in each profile (`tests/run/report_words.a68`,
