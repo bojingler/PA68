@@ -213,7 +213,11 @@ static inline int64_t pa_elems(int64_t lw, int64_t up) { return up >= lw ? up - 
    The dimensions are asked first, each that has elements, then the storage.  What is made from rows that exist (copies,
    fields, displays) cannot wrap: they are in the address space and their dimensions obey the rule.  The allocators
    refuse what wraps in them too (pa_heap_d, pa_ds_alloc, pa68_gc_alloc): a net below the rules, not the rules. */
+#if UINTPTR_MAX > 0xffffffffu
 #define PA_ROW_MAX ((uint64_t)1 << 47)
+#else
+#define PA_ROW_MAX ((uint64_t)1 << 31)   /* (W1) a 32-bit address space (WebAssembly): half of it, so that a size and its header stay below 2^32 */
+#endif
 #define PA_ROW_SHORT ((uint64_t)1 << 23)   /* (the ordinary row has fewer elements, of fewer bytes each: pa_row_dim, pa_row_ordinary) */
 #define PA_DIM_SHORT ((uint64_t)1 << 15)   /* (... and fewer in each dimension: pa_row_dim) */
 static void pa_fail(const char *cls, int64_t node, const char *msg);
@@ -683,10 +687,22 @@ static inline pa_bool pa_welem(pa_int i, pa_uwide b) { return (i >= 1 && i <= 12
    FP80 at or beyond 2^63 in magnitude is an integer already (its significand has 64 bits, the leading one among them),
    whose low 128 bits are its significand shifted by its exponent: the value itself within the 128-bit integers */
 static inline pa_wide pa_wide_of_whole(pa_lreal f) {   /* f an integer not below 2^63 in magnitude, an infinity or a NaN */
+#if LDBL_MANT_DIG == 64
   struct { uint64_t m; uint16_t se; } b; memcpy(&b, &f, 10);
   int e = (int)(b.se & 0x7fff) - 16446;              /* |f| = m 2^e: e >= 0 here, 16321 for an infinity and a NaN */
   pa_uwide u = e >= 128 ? 0 : (pa_uwide)b.m << e;
   return (pa_wide)((b.se & 0x8000) ? 0 - u : u);
+#elif LDBL_MANT_DIG == 113
+  /* (W1) a long double of binary128 (WebAssembly): |f| = m 2^e with a significand m of 113 bits, the leading one implicit;
+     m 2^e is an integer, so where e is negative the shift takes off zeros only */
+  struct { uint64_t lo, hi; } b; memcpy(&b, &f, 16);
+  pa_uwide m = ((pa_uwide)((b.hi & 0xffffffffffffull) | 0x1000000000000ull) << 64) | b.lo;
+  int e = (int)((b.hi >> 48) & 0x7fff) - 16383 - 112;   /* 16272 for an infinity and a NaN */
+  pa_uwide u = e >= 128 ? 0 : e >= 0 ? m << e : m >> -e;
+  return (pa_wide)((b.hi >> 63) ? 0 - u : u);
+#else
+#error "pa_wide_of_whole: a long double of neither the x87 format nor binary128"
+#endif
 }
 static inline pa_wide pa_wentier(pa_lreal x, int64_t node) {
   if (__builtin_expect(x > -0x1p63L && x < 0x1p63L, 1)) { int64_t t = (int64_t)x; return (pa_wide)t - ((pa_lreal)t > x); }
@@ -708,7 +724,11 @@ extern pa_lreal pa68rt_lrealexp(pa_lreal x, pa_ref status), pa68rt_lrealln(pa_lr
    two equal significands the positive one, a quiet one before a signalling one; spec/manifest.md 9), asked of the processor with
    the operands' own values; where neither is a NaN the x87 default NaN (sign set, 0xc000000000000000) */
 static inline pa_lreal pa_lnan_of(pa_lreal a, pa_lreal b) {
+#if defined(__x86_64__)
   if (a != a || b != b) { __asm__ ("fadd %%st(1), %%st" : "+t"(a) : "u"(b)); return a; }
+#else
+  if (a != a || b != b) return a + b;   /* (W1) no x87 format: the reference interpreter refuses LONG REAL there (doc/web.md) */
+#endif
   pa_lreal d = 0.0L; uint64_t m = 0xc000000000000000ull; uint16_t se = 0xffff;
   __builtin_memcpy(&d, &m, 8); __builtin_memcpy((char *)&d + 8, &se, 2); return d;
 }
@@ -1220,7 +1240,11 @@ static void pa_await_run(pa_fut *f, int64_t node) { pa_x_await(f, node); }
 
 /* ---- program start ---- */
 static void pa_init(void) {
+#if UINTPTR_MAX > 0xffffffffu
   size_t ds = (size_t)1 << 30;   /* the data stack: 1 GB of lazily mapped zero pages */
+#else
+  size_t ds = (size_t)1 << 28;   /* (W1) a 32-bit address space (WebAssembly): 256 MiB of its 4 GiB */
+#endif
   pa_ds_base = (char *)pa68_sys_alloc_zeroed(ds); pa_ds_top = pa_ds_base; pa_ds_limit = pa_ds_base + ds;
   pa68_gc_init(); pa68_gc_root_range(&pa_open_fds, sizeof pa_open_fds);   /* the collector's roots inside the runtime: the table of the descriptors */
   pa_x_pool_init();

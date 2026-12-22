@@ -11,7 +11,12 @@ Every run has a directory of its own as TMPDIR, removed afterwards: the files a 
 A FILE.left beside a program fixes what it leaves behind there: a line '== NAME' for every file and the file's text
 behind it (what a program wrote into a file it never closed is seen nowhere else); a text whose last line has no
 end is followed by the line '(the last line has no end)'.
-Usage: run-check.py --engine BIN --prereq DIR [--flags "..."] [--gnu-prelude F] [--allow FILE] [--own FILE...] [--jobs N] [--no-corpus] [--slowest N]"""
+(W1) --refused FILE names programs that an engine refuses by its configuration (the browser's: tests/web/refused.txt),
+a line 'NAME KIND' each: such a program passes where it fails as its kind says (long-real: status 70 and the refusal of
+LONG REAL; foreign: 70 and a C function not among the engine's symbols; memory: 71 and the memory exhausted; nesting:
+71 and the stack exhausted; machine-file: a file or device of the machine, any failure), and one that runs is said, so
+that the list is held to the engine.
+Usage: run-check.py --engine BIN --prereq DIR [--flags "..."] [--gnu-prelude F] [--allow FILE] [--refused FILE] [--own FILE...] [--jobs N] [--no-corpus] [--slowest N]"""
 import argparse, os, re, shutil, signal, subprocess, sys, tempfile, time
 import limited   # (the watcher on the memory in use of the programs this tool starts)
 from profiles import corpus_flags   # (X155: corpus programs read in the Report profile)
@@ -32,6 +37,7 @@ def main():
     ap.add_argument("--jobs", type=int, default=8); ap.add_argument("--timeout", type=int, default=60)
     ap.add_argument("--no-corpus", action="store_true", help="only the --own programs, not the corpora under --prereq")
     ap.add_argument("--slowest", type=int, default=0, help="list the N programs that took longest")
+    ap.add_argument("--refused", default=None, help="programs the engine refuses by its configuration: NAME KIND lines")
     a = ap.parse_args()
     allow = set(); prefixes = []; endless = set()
     if a.allow and os.path.exists(a.allow):
@@ -41,6 +47,20 @@ def main():
                 if w.startswith("!"): w = w[1:]; endless.add(w)   # allowed, and not run
                 (prefixes.append(w[:-1]) if w.endswith("*") else allow.add(w))
     def allowed(name): return name in allow or any(name.startswith(p) for p in prefixes)
+    kinds = {"long-real": (70, "LONG REAL is not available here"), "foreign": (70, "is not among the symbols of the reference engine"),
+             "memory": (71, "out of memory"), "nesting": (71, "the stack is exhausted"), "machine-file": (None, None)}
+    refused = {}
+    for l in (open(a.refused) if a.refused else []):
+        w = l.split("#")[0].split()
+        if len(w) >= 2:
+            if w[1] not in kinds: sys.exit("run-check: %s: the kind %s of %s is none of %s" % (a.refused, w[1], w[0], " ".join(kinds)))
+            refused[w[0]] = w[1]
+    def as_refused(name, failed, rc, err):   # None: not refused; else the line that says what is wrong, or ""
+        if name not in refused: return None
+        status, line = kinds[refused[name]]
+        if not failed: return "RUN REFUSED BUT RAN %s (listed as %s: no longer refused)" % (name, refused[name])
+        if status is not None and (rc != status or line not in err): return "RUN FAIL %s (refused as %s, but status %s)" % (name, refused[name], rc)
+        return ""
     files = list(a.own)
     for root in ([] if a.no_corpus else [os.path.join(a.prereq, "gcc-testsuite", "algol68", "execute"), os.path.join(a.prereq, "a68-mcts", "execute")]):
         for dirpath, _, names in os.walk(root):
@@ -99,9 +119,14 @@ def main():
         bad_left = want_left is not None and left != want_left
         failed = rc != want_rc or bad_err or (expected is not None and out != expected) or bad_left
         return path, failed, rc, err, out, expected, bad_left
-    bad = 0; flakes = []; took = {}
+    bad = 0; flakes = []; took = {}; nrefused = 0
     with ThreadPoolExecutor(max_workers=a.jobs) as ex:
         for path, failed, rc, err, out, expected, bad_left in ex.map(one, files):
+            why = as_refused(os.path.basename(path), failed, rc, err)
+            if why is not None:
+                if why: bad += 1; print(why + "\n" + "\n".join("   " + l for l in err.splitlines()[:2]))
+                else: nrefused += 1
+                continue
             if failed and not allowed(os.path.basename(path)):
                 bad += 1
                 lines = [l for l in err.splitlines() if ": warning " not in l][:3]
@@ -112,7 +137,8 @@ def main():
     for f in flakes: print("FLAKE (stage-0 tool crashed, rerun clean) " + f)
     if flakes: print(f"flakes: {len(flakes)} stage-0 tool crashes rerun")
     for path in sorted(took, key=took.get, reverse=True)[:a.slowest]: print(f"slow: {took[path]:6.1f} s  {path}")
-    print(f"run: {len(files)} programs, {bad} unexpected failures" + (f" ({len(skipped)} not run: endless by the allowlist)" if skipped else ""))
+    print(f"run: {len(files)} programs, {bad} unexpected failures" + (f" ({len(skipped)} not run: endless by the allowlist)" if skipped else "")
+          + (f", {nrefused} refused by the engine as listed" if a.refused else ""))
     sys.exit(1 if bad else 0)
 
 if __name__ == "__main__":

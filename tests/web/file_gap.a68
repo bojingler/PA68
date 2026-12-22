@@ -1,0 +1,22 @@
+COMMENT file_gap - a file made empty again (created anew, or opened with truncation) keeps none of its old bytes, and a
+  write behind a place beyond its end leaves zeros in the gap, as Linux has it (the browser's engine keeps its files in
+  memory: W1).  The expected output is the reference interpreter's on x86-64 COMMENT
+BEGIN
+  STRING tmp = getenv ("TMPDIR"); STRING name = (tmp = "" | "/tmp" | tmp) + "/gap.txt";
+  PROC show = VOID:
+    BEGIN INT g = fopen (name, file_o_rdonly); STRING got = fgets (g, 64);
+          print ((whole (UPB got, 0), ":"));
+          FOR i TO UPB got DO print ((" ", whole (ABS got[i], 0))) OD;
+          print (new_line); VOID (fclose (g))
+    END;
+  INT f = fcreate (name, file_o_default); VOID (fputs (f, "ABCDEFGHIJ")); VOID (fclose (f));
+  show;
+  INT h = fcreate (name, file_o_default);
+  print ((whole (lseek (h, LENG LENG 4, seekset), 0), new_line));
+  VOID (fputs (h, "z")); VOID (fclose (h));
+  show;
+  INT j = fopen (name, file_o_wronly OR file_o_trunc);
+  print ((whole (lseek (j, LENG LENG 2, seekset), 0), new_line));
+  VOID (fputs (j, "y")); VOID (fclose (j));
+  show
+END

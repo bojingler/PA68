@@ -1,0 +1,7 @@
+COMMENT fail_long_real_prelude - where LONG REAL is refused (the browser's engine, D128), a LONG REAL of the standard
+  prelude is refused where the program takes it: the prelude computed long pi when it was elaborated, and the program
+  sees nothing of it.  A test of the refusal, not an example COMMENT
+BEGIN
+  print ((whole (ROUND (pi * 100.0), 0), new_line));
+  print ((long_pi, new_line))
+END

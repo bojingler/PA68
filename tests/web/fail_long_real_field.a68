@@ -1,0 +1,8 @@
+COMMENT fail_long_real_field - where LONG REAL is refused (the browser's engine, D128), a structure that holds a LONG REAL
+  is refused where it is generated.  A test of the refusal, not an example COMMENT
+BEGIN
+  MODE POINT = STRUCT (INT id, LONG REAL at);
+  print (("before", new_line));
+  POINT p;
+  print (("not reached", new_line))
+END

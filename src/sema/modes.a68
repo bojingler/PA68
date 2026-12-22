@@ -92,6 +92,30 @@ DEF
           WHILE (r /= 0 | kind OF (modes OF t)[r] = mk_alias AND steps < nm OF t | FALSE) DO r := first OF (modes OF t)[r]; steps +:= 1 OD;
           (r = 0 | error_mode OF t |: kind OF (modes OF t)[r] = mk_alias | error_mode OF t | r)
     END;
+  COMMENT (W1) for every mode of the table whether it is a LONG or LONG LONG real, or a name, a row or a structure of one
+    (a complex mode is a structure of two), through the parts the reference interpreter's refusal of LONG REAL walks
+    (interp.a68, reaches_long): not through a union nor a routine.  An alias has the answer of its canonical mode,
+    which is where a caller asks COMMENT
+  PUB PROC modes_with_long_reals = (ModeTable t) [] BOOL:
+    BEGIN INT n = nm OF t; REF [] BOOL h = HEAP [1 : n] BOOL; BOOL again := TRUE;
+          FOR m TO n DO
+            ModeEntry e = (modes OF t)[m];
+            h[m] := kind OF e = mk_real AND size OF e > 0 AND size OF e /= 100
+          OD;
+          WHILE again DO
+            again := FALSE;
+            FOR m TO n DO
+              INT k = kind_of_mode (t, m);
+              IF NOT h[m] AND (k = mk_ref OR k = mk_row OR k = mk_struct) THEN
+                FOR i TO arity (t, m) WHILE NOT h[m] DO
+                  INT c = resolve (t, child (t, m, i));
+                  IF (c >= 1 AND c <= n | h[c] | FALSE) THEN h[m] := again := TRUE FI
+                OD
+              FI
+            OD
+          OD;
+          h
+    END;
   PUB PROC canonical = (ModeTable t, INT m) INT:   # (X179a: a mode that is no alias is the one resolve yields, without the call) #
     (m >= 1 AND m <= nm OF t | (kind OF (modes OF t)[m] /= mk_alias | canon OF (modes OF t)[m] | canon OF (modes OF t)[resolve (t, m)])
      | canon OF (modes OF t)[resolve (t, m)]);

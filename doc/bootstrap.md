@@ -112,7 +112,10 @@ Everything that ga68 compiles (the compiler, the neutralizer, the runtime core) 
   (`cannot read DIR: Is a directory`, the status the tool has for a file it cannot open), and `file_readable`
   says no to it, so that the finder of modules passes over a directory of a module's file name as it did
   before (its text was empty and defined nothing). Whether a descriptor is a directory is the one question
-  of the host: `fstat` in `wholefile.c`, `fdopendir` on a copy of the descriptor in the PA/68 variant. The
+  of the host: `fstat` in `wholefile.c`, the system layer's `pa68_sys_fd_directory` in the PA/68 variant (C's
+  `fdopendir` yields a pointer, which a 32-bit host cannot take as an integer of 64 bits; the link targets and real
+  paths of the library's test come from the layer too, and `wholefile.c` has the three entries for the bootstrap
+  stage's reference engine, which runs that text in `check-self`). The
   reference interpreter's `fopen` read through the same routine until X151 (it held a file whole as a book from
   the open on); since X151 its descriptors are its host's, read as the program asks (`doc/transput.md`, "When a
   file is read"), and the module says which file a descriptor is, how it may be used and whether it is a terminal

@@ -1,0 +1,13 @@
+COMMENT far_seek - a place far beyond what a file can hold is refused (EINVAL, 22), and the file goes on where it was.
+  The expected output is the reference interpreter's on x86-64 COMMENT
+BEGIN
+  STRING tmp = getenv ("TMPDIR"); STRING name = (tmp = "" | "/tmp" | tmp) + "/far.txt";
+  INT f = fcreate (name, file_o_default);
+  LONG LONG INT far = LENG LENG 4611686018427387904;
+  LONG LONG INT at = lseek (f, far, seekset);
+  print ((whole (at, 0), " ", whole ((at < LENG LENG 0 | errno | 0), 0), new_line));
+  print ((whole (fputs (f, "x"), 0), new_line));
+  print ((whole (fclose (f), 0), new_line));
+  INT g = fopen (name, file_o_rdonly); STRING got = fgets (g, 8);
+  print ((whole (UPB got, 0), new_line))
+END

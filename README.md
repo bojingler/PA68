@@ -61,6 +61,7 @@ make                                   # builds stage 0 into ../build (override 
 make check                             # the test suites (doc/validation.md lists what they run)
 make stage1 check-fixpoint             # the compiler compiled by itself natively, compared with its own output
 make stage1-c check-fixpoint-c         # the same through the C backend (needs a C compiler)
+make web check-web                     # the reference interpreter for a browser (contrib/download_prerequisites --only wasm)
 ```
 
 A build is made for one processor level: x86-64-v4 (AVX-512: Intel from Skylake-SP and Ice Lake, AMD from Zen 4) by
@@ -136,6 +137,7 @@ Inside the implementation:
 | `doc/cabi.md` | the C backend: how values are represented, the runtime's interface, storage |
 | `doc/native.md` | the native backend, the optimiser, the collector, and what things cost |
 | `doc/bootstrap.md` | how PA/68 is bootstrapped through GNU Algol 68 and then compiles itself |
+| `doc/web.md` | the reference interpreter built for WebAssembly, the engine of a page in a browser: what it has and what it refuses (`LONG REAL`) |
 | `doc/validation.md` | every check, generator and oracle, and what a change must pass |
 
 The project: `ROADMAP.md` (what comes next, the releases up to `1.0.0` and what closes each), `CHANGELOG.md` (what

@@ -1,0 +1,12 @@
+COMMENT read_directory - a directory opened by the GNU layer (fopen) has no text: what is read of it is empty and errno is
+  EISDIR (21, Linux's number on every engine, also where the system's numbers are WASI's: the browser's engine, W1).  The
+  reference interpreter of stage 1 and of the browser tells a directory by the kind of its file (the system layer's
+  pa68_sys_fd_directory, W1) COMMENT
+BEGIN
+  STRING tmp = getenv ("TMPDIR"); STRING dir = (tmp = "" | "/tmp" | tmp);
+  INT fd = fopen (dir, file_o_rdonly);
+  print ((fd >= 0, new_line));
+  STRING got = fgets (fd, 10);
+  print ((whole (UPB got, 0), " ", whole (errno, 0), " ", strerror (errno), new_line));
+  print ((whole (fclose (fd), 0), new_line))
+END

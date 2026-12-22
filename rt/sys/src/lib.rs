@@ -8,7 +8,10 @@
 
 use std::fs::{File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
+#[cfg(unix)]
 use std::os::unix::io::{FromRawFd, IntoRawFd};
+#[cfg(target_os = "wasi")]
+use std::os::fd::{FromRawFd, IntoRawFd};
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU64, Ordering};
 
 pub mod gc;
@@ -40,8 +43,25 @@ thread_local!(static IN_OUTPUT: std::cell::Cell<bool> = const { std::cell::Cell:
 static LAST_ERRNO: AtomicI32 = AtomicI32::new(0);
 
 fn set_errno(e: &std::io::Error) {
-    LAST_ERRNO.store(e.raw_os_error().unwrap_or(5), Ordering::Relaxed);
+    LAST_ERRNO.store(program_errno(e.raw_os_error().unwrap_or(5)), Ordering::Relaxed);
 }
+
+// (W1) The error numbers a program is told are Linux's (x86-64), whatever the system gives: on WebAssembly the system's
+// are WASI's (wasi-libc's errno.h), and these are the ones the runtime and the GNU layer name.  program_errno makes the
+// system's number the program's, raw_error the system's error of the program's number (for its text, strerror's).
+#[cfg(target_os = "wasi")]
+const ERRNOS: &[(i32, i32)] = &[(63, 1), (44, 2), (71, 3), (27, 4), (29, 5), (60, 6), (1, 7), (45, 8), (8, 9), (12, 10), (6, 11), (48, 12),
+    (2, 13), (76, 13), (21, 14), (10, 16), (20, 17), (75, 18), (43, 19), (54, 20), (31, 21), (28, 22), (41, 23), (33, 24), (59, 25), (74, 26),
+    (22, 27), (51, 28), (70, 29), (69, 30), (34, 31), (64, 32), (18, 33), (68, 34), (16, 35), (37, 36), (46, 37), (52, 38), (55, 39), (32, 40),
+    (61, 75), (25, 84), (58, 95)];   // (WASI, Linux); WASI's ENOTCAPABLE is EACCES
+#[cfg(target_os = "wasi")]
+fn program_errno(raw: i32) -> i32 { ERRNOS.iter().find(|(w, _)| *w == raw).map_or(5, |(_, l)| *l) }   // (EIO for one Linux has no name of here)
+#[cfg(target_os = "wasi")]
+fn raw_error(code: i32) -> std::io::Error { std::io::Error::from_raw_os_error(ERRNOS.iter().find(|(_, l)| *l == code).map_or(29, |(w, _)| *w)) }
+#[cfg(unix)]
+fn program_errno(raw: i32) -> i32 { raw }
+#[cfg(unix)]
+fn raw_error(code: i32) -> std::io::Error { std::io::Error::from_raw_os_error(code) }
 
 fn bytes<'a>(p: *const u8, n: usize) -> &'a [u8] {
     if n == 0 { &[] } else { unsafe { std::slice::from_raw_parts(p, n) } }
@@ -61,6 +81,14 @@ fn copy_out(src: &[u8], buf: *mut u8, cap: usize) -> i64 {
 #[no_mangle]
 pub extern "C" fn pa68_sys_alloc_zeroed(size: usize) -> *mut u8 {
     let n = if size == 0 { 16 } else { (size + 15) & !15 };
+    // (W1) WebAssembly: a large block (the data stack) is fresh pages of the linear memory, zero as memory.grow gives them,
+    // where the C library's calloc would write every byte of it
+    #[cfg(target_os = "wasi")]
+    if n >= 1 << 20 {
+        let before = core::arch::wasm32::memory_grow(0, (n + 65535) / 65536);
+        if before == usize::MAX { let _ = std::io::stderr().write_all(b"pa68: error F-resource-exhaustion: out of memory\n"); std::process::exit(71); }
+        return (before * 65536) as *mut u8;
+    }
     let layout = std::alloc::Layout::from_size_align(n, 16).unwrap();
     let p = unsafe { std::alloc::alloc_zeroed(layout) };
     if p.is_null() {
@@ -105,7 +133,18 @@ static AT_EXIT: std::sync::Once = std::sync::Once::new();
 
 fn lines() -> std::sync::MutexGuard<'static, Vec<Line>> { LINES.lock().unwrap_or_else(|e| e.into_inner()) }
 
+/// (W1) A descriptor's device and inode on WebAssembly, from wasi-libc's fstat: its struct stat begins with st_dev and st_ino
+/// (two words of 64 bits, of 144 bytes in all; std's MetadataExt of WASI is not stable)
+#[cfg(target_os = "wasi")]
+fn dev_ino(fd: i32) -> Option<(u64, u64)> {
+    extern "C" { fn fstat(fd: i32, st: *mut u64) -> i32; }
+    let mut st = [0u64; 18];
+    if fd < 0 || unsafe { fstat(fd, st.as_mut_ptr()) } != 0 { None } else { Some((st[0], st[1])) }
+}
 /// Which file a descriptor is: device and inode, (0, 0) when the system does not say.
+#[cfg(target_os = "wasi")]
+fn identity(fd: i32) -> (u64, u64) { dev_ino(fd).unwrap_or((0, 0)) }
+#[cfg(unix)]
 fn identity(fd: i32) -> (u64, u64) {
     use std::os::unix::fs::MetadataExt;
     if fd < 0 { return (0, 0); }
@@ -120,7 +159,11 @@ fn identity(fd: i32) -> (u64, u64) {
 /// is a limit, the system layer holds the signal back around its own writes, so that the write fails with its error
 /// (EFBIG, "File too large") and the program is told (F-transput), as the tools of the bootstrap stage do
 /// (src/sysio/wholefile.c).  The numbers are x86-64 Linux's, the one system the runtime is built for.
+#[cfg(unix)]
 static SIZE_LIMITED: AtomicI32 = AtomicI32::new(0);   // 0: not asked yet, 1: limited, 2: not
+#[cfg(target_os = "wasi")]
+fn not_grown<T>(write: impl FnOnce() -> T) -> T { write() }   // (W1) WASI has no limit of a file's size and no signals
+#[cfg(unix)]
 fn size_limited() -> bool {
     let k = SIZE_LIMITED.load(Ordering::Relaxed);
     if k != 0 { return k == 1; }
@@ -135,6 +178,7 @@ fn size_limited() -> bool {
 /// Runs a write with SIGXFSZ held back where the size of a file is limited; the signal that came with a write the
 /// limit refused has been answered by that write's error and is taken away, unless the thread held the signal back
 /// itself before (then what is pending stays for it).
+#[cfg(unix)]
 fn not_grown<T>(write: impl FnOnce() -> T) -> T {
     if !size_limited() { return write(); }
     #[repr(C)] struct SigSet { bits: [u64; 16] }
@@ -218,16 +262,28 @@ fn line_of(ls: &mut Vec<Line>, fd: i32) -> usize {
     // (X76) finished lines wait where the descriptor is one that can be written and is no terminal, unless the environment
     // asks for every line as it ends. A descriptor that is not open, or not for writing, holds nothing back: a write
     // to it fails at the write, as it did
-    extern "C" { fn isatty(fd: i32) -> i32; fn fcntl(fd: i32, cmd: i32, ...) -> i32; }
-    let how = unsafe { fcntl(fd, 3) };                          // F_GETFL: -1 for no descriptor, else the access mode in the low two bits
+    extern "C" { fn isatty(fd: i32) -> i32; }
+    let how = access_mode(fd);                                  // -1 for no descriptor, else the access mode
     let as_they_end = std::env::var_os("PA68_OUT_LINES").map_or(false, |v| v != "0");
-    let writable = how >= 0 && (how & 3 == 1 || how & 3 == 2);   // (X151: the access 3 is neither)
+    let writable = how == 1 || how == 2;   // (X151: the access 3 is neither)
     let hold = writable && unsafe { isatty(fd) } == 0 && !as_they_end;
     let same = identity(fd);
     // (X151) the standard output's line too has its file's identity (it had none): a read of that file through another
     // descriptor writes it out first
     ls.push(Line { fd, id: same, same, buf: Vec::new(), pos: 0, done: Vec::new(), hold, refused: 0, writable });
     ls.len() - 1
+}
+
+/// How a descriptor may be used: 0 reading, 1 writing, 2 both, 3 neither; -1 for no descriptor.  (F_GETFL; the low two bits on
+/// Linux, WASI's own flags on WebAssembly: O_RDONLY 0x04000000, O_WRONLY 0x10000000 of wasi-libc's fcntl.h)
+fn access_mode(fd: i32) -> i32 {
+    extern "C" { fn fcntl(fd: i32, cmd: i32, ...) -> i32; }
+    let how = unsafe { fcntl(fd, 3) };
+    if how < 0 { return -1; }
+    #[cfg(target_os = "wasi")]
+    { let (r, w) = (how & 0x04000000 != 0, how & 0x10000000 != 0); return if r && w { 2 } else if w { 1 } else if r { 0 } else { 3 }; }
+    #[cfg(unix)]
+    { how & 3 }
 }
 
 fn char_len(lead: u8) -> usize { if lead < 0x80 { 1 } else if lead < 0xE0 { 2 } else if lead < 0xF0 { 3 } else { 4 } }
@@ -333,7 +389,7 @@ pub extern "C" fn pa68_sys_flush_end(code: *mut i32) -> i32 {
     for l in ls.iter_mut() { if holds(l) { let r = write_out(l); note(l, r); } }
     let mut fd = -1;
     for l in ls.iter_mut() {
-        if l.refused != 0 && fd < 0 { fd = l.fd; if !code.is_null() { unsafe { *code = l.refused; } } }
+        if l.refused != 0 && fd < 0 { fd = l.fd; if !code.is_null() { unsafe { *code = program_errno(l.refused); } } }
         l.refused = 0;
     }
     count_pending(&ls);
@@ -390,7 +446,7 @@ pub extern "C" fn pa68_sys_write(fd: i32, p: *const u8, n: usize) -> i64 {
             for (j, l) in ls.iter_mut().enumerate() { if j != k && (asks || l.same == same) { let r = put(l.fd, l.same, &l.done); l.done.clear(); note(l, r); } }
         }
         let r = if fd >= 3 && !ls[k].writable {   // (X151) not open for writing: nothing is taken
-            Err(std::io::Error::from_raw_os_error(9))
+            Err(raw_error(9))
         } else if ls[k].refused != 0 {   // (X121) a refusal of this descriptor's held text that nobody was told of: told here
             let e = std::io::Error::from_raw_os_error(ls[k].refused); ls[k].refused = 0; Err(e)
         } else { line_write(&mut ls[k], s) };
@@ -439,13 +495,18 @@ pub extern "C" fn pa68_sys_flush_fd(fd: i32) -> i32 {
 /// waited there for the allocator's lock). A file-size limit's signal is held back as at every write of the layer.
 #[no_mangle]
 pub extern "C" fn pa68_sys_exit_now(code: i32, p: *const u8, n: usize) -> ! {
+    #[cfg(unix)]
     extern "C" {
         fn _exit(code: i32) -> !; fn write(fd: i32, p: *const std::ffi::c_void, n: usize) -> isize;
         fn sigemptyset(s: *mut [u64; 16]) -> i32; fn sigaddset(s: *mut [u64; 16], n: i32) -> i32;
         fn pthread_sigmask(how: i32, s: *const [u64; 16], old: *mut [u64; 16]) -> i32;
     }
     ENDING.store(true, Ordering::Relaxed);   // (X151) the readers are not marked (mark_written): this thread may hold their lock
+    #[cfg(target_os = "wasi")]
+    extern "C" { fn _exit(code: i32) -> !; fn write(fd: i32, p: *const std::ffi::c_void, n: usize) -> isize; }
+    #[cfg(unix)]
     let mut set = [0u64; 16];
+    #[cfg(unix)]
     unsafe { sigemptyset(&mut set); sigaddset(&mut set, 25); pthread_sigmask(0, &set, std::ptr::null_mut()); }   // SIGXFSZ, SIG_BLOCK
     let all = |fd: i32, b: &[u8]| { let mut k = 0; while k < b.len() { let r = unsafe { write(fd, b[k..].as_ptr() as *const std::ffi::c_void, b.len() - k) }; if r <= 0 { break; } k += r as usize; } };
     if !IN_OUTPUT.with(|f| f.get()) {
@@ -711,8 +772,13 @@ fn take_stdin_held(buf: *mut u8, n: usize) -> Option<i64> {
 /// (X151) Whether an open of the file of that name may wait: a named pipe waits for its other end.
 #[no_mangle]
 pub extern "C" fn pa68_sys_open_waits(path: *const u8, len: usize) -> i32 {
+    #[cfg(target_os = "wasi")]
+    { let _ = (path, len); return 0; }   // (W1) WASI has no named pipe
+    #[cfg(unix)]
     use std::os::unix::fs::FileTypeExt;
+    #[cfg(unix)]
     let name = String::from_utf8_lossy(bytes(path, len)).into_owned();
+    #[cfg(unix)]
     std::fs::metadata(&name).map_or(0, |m| m.file_type().is_fifo() as i32)
 }
 
@@ -722,18 +788,55 @@ pub extern "C" fn pa68_sys_open_waits(path: *const u8, len: usize) -> i32 {
 /// 0); -1 where the system does not say.
 #[no_mangle]
 pub extern "C" fn pa68_sys_fd_identity(fd: i64, which: i64) -> i64 {
+    #[cfg(unix)]
     use std::os::unix::fs::MetadataExt;
     if fd < 0 || fd > i32::MAX as i64 { return -1; }
-    if which == 3 {
-        extern "C" { fn fcntl(fd: i32, cmd: i32, ...) -> i32; }
-        let how = unsafe { fcntl(fd as i32, 3) };   // F_GETFL
-        return if how < 0 { -1 } else { (how & 3) as i64 };
-    }
+    if which == 3 { return access_mode(fd as i32) as i64; }   // F_GETFL
+    #[cfg(target_os = "wasi")]
+    { extern "C" { fn isatty(fd: i32) -> i32; }
+      if which == 4 { return (unsafe { isatty(fd as i32) } != 0) as i64; }
+      return match dev_ino(fd as i32) { Some((d, i)) => if which == 1 { d as i64 } else { i as i64 }, None => -1 }; }
+    #[cfg(unix)]
+    {
     if which == 4 { extern "C" { fn isatty(fd: i32) -> i32; } return (unsafe { isatty(fd as i32) } != 0) as i64; }
     let f = unsafe { File::from_raw_fd(fd as i32) };
     let m = f.metadata();
     let _ = f.into_raw_fd();
     match m { Ok(m) => if which == 1 { m.dev() as i64 } else { m.ino() as i64 }, Err(_) => -1 }
+    }
+}
+
+/// (W1) What the PA/68 variant of HOSTTEXT asks of the system (src/sysio/hosttext_pa68.a68), with the same sizes on every
+/// host: C's readlink and realpath take and yield the host's size_t, fdopendir a pointer, which a 32-bit host (WebAssembly)
+/// cannot be given as the 64-bit integers PA/68 declares.  The names are bytes (a pointer and a length), the answers too.
+#[cfg(unix)]
+fn os_path(p: *const u8, len: i64) -> std::path::PathBuf { use std::os::unix::ffi::OsStrExt; std::ffi::OsStr::from_bytes(bytes(p, len.max(0) as usize)).into() }
+#[cfg(target_os = "wasi")]
+fn os_path(p: *const u8, len: i64) -> std::path::PathBuf { use std::os::wasi::ffi::OsStrExt; std::ffi::OsStr::from_bytes(bytes(p, len.max(0) as usize)).into() }
+#[cfg(unix)]
+fn path_bytes(p: &std::path::Path) -> &[u8] { use std::os::unix::ffi::OsStrExt; p.as_os_str().as_bytes() }
+#[cfg(target_os = "wasi")]
+fn path_bytes(p: &std::path::Path) -> &[u8] { use std::os::wasi::ffi::OsStrExt; p.as_os_str().as_bytes() }
+/// Whether the open file fd is a directory: 1, 0 for another file, -1 where fd is no open file.
+#[no_mangle]
+pub extern "C" fn pa68_sys_fd_directory(fd: i64) -> i64 {
+    if fd < 0 || fd > i32::MAX as i64 { return -1; }
+    let f = unsafe { File::from_raw_fd(fd as i32) };
+    let r = f.metadata().map(|m| m.is_dir());
+    let _ = f.into_raw_fd();
+    match r { Ok(d) => d as i64, Err(_) => -1 }
+}
+/// The target of the symbolic link named by len bytes at path (readlink): its length in bytes, copied to buf where it fits
+/// in cap bytes; -1 where the name is no link or names nothing.
+#[no_mangle]
+pub extern "C" fn pa68_sys_link_target(path: *const u8, len: i64, buf: *mut u8, cap: i64) -> i64 {
+    match std::fs::read_link(os_path(path, len)) { Ok(t) => copy_out(path_bytes(&t), buf, cap.max(0) as usize), Err(_) => -1 }
+}
+/// The absolute name of the file named by len bytes at path, every link resolved (realpath): its length, copied to buf where
+/// it fits in cap bytes; -1 where the system cannot say.
+#[no_mangle]
+pub extern "C" fn pa68_sys_real_path(path: *const u8, len: i64, buf: *mut u8, cap: i64) -> i64 {
+    match std::fs::canonicalize(os_path(path, len)) { Ok(t) => copy_out(path_bytes(&t), buf, cap.max(0) as usize), Err(_) => -1 }
 }
 
 /// Opens a file: mode 0 reads, mode 1 creates or truncates for writing, mode 2 appends; (X151, the GNU layer's fopen)
@@ -745,6 +848,7 @@ pub extern "C" fn pa68_sys_fd_identity(fd: i64, which: i64) -> i64 {
 /// (errno set).  A file made empty (modes 1, 8 to 14) is made anew for its readers: what they hold ahead is given up.
 #[no_mangle]
 pub extern "C" fn pa68_sys_open(path: *const u8, len: usize, mode: i32) -> i32 {
+    #[cfg(unix)]
     use std::os::unix::fs::OpenOptionsExt;
     let name = String::from_utf8_lossy(bytes(path, len)).into_owned();
     pa68_sys_flush_done();          // (X76) a file that is made again loses what the program had written to it, not what is written later
@@ -752,12 +856,25 @@ pub extern "C" fn pa68_sys_open(path: *const u8, len: usize, mode: i32) -> i32 {
     let trunc = mode >= 8;
     let open = |read: bool, write: bool| {
         let mut o = OpenOptions::new(); o.read(read).write(write);
+        #[cfg(unix)]
         if trunc { o.custom_flags(0o1000); }           // O_TRUNC, whatever the access (OpenOptions refuses truncate without write)
+        #[cfg(target_os = "wasi")]
+        if trunc { o.truncate(true); }                 // (W1) WASI's oflags take it with any access
         o.open(&name)
     };
+    #[cfg(target_os = "wasi")]
+    let neither = || {                                   // (W1) WASI: wasi-libc's open with no access flag opens with neither right
+        extern "C" { fn open(path: *const std::ffi::c_char, flags: i32, ...) -> i32; }   // (std's OpenOptions refuses it there)
+        let c = match std::ffi::CString::new(name.clone()) { Ok(c) => c, Err(_) => return Err(raw_error(2)) };
+        let fd = unsafe { open(c.as_ptr(), 0x02000000 | if trunc { 0x8000 } else { 0 }) };   // (wasi-libc's O_EXEC: neither right; O_TRUNC: TRUNC << 12)
+        if fd < 0 { Err(std::io::Error::last_os_error()) } else { Ok(unsafe { File::from_raw_fd(fd) }) }
+    };
+    #[cfg(target_os = "wasi")]
+    if name.is_empty() { set_errno(&raw_error(2)); return -1; }   // (W1) the empty name: wasi-libc takes it for "." of its directory
+    #[cfg(unix)]
     let neither = || {                                   // the access mode 3, which OpenOptions cannot ask for
         extern "C" { fn open(path: *const std::ffi::c_char, flags: i32, ...) -> i32; }
-        let c = match std::ffi::CString::new(name.clone()) { Ok(c) => c, Err(_) => return Err(std::io::Error::from_raw_os_error(2)) };
+        let c = match std::ffi::CString::new(name.clone()) { Ok(c) => c, Err(_) => return Err(raw_error(2)) };
         let fd = unsafe { open(c.as_ptr(), 3 | 0o2000000 | if trunc { 0o1000 } else { 0 }) };   // O_CLOEXEC, as std opens
         if fd < 0 { Err(std::io::Error::last_os_error()) } else { Ok(unsafe { File::from_raw_fd(fd) }) }
     };
@@ -769,7 +886,7 @@ pub extern "C" fn pa68_sys_open(path: *const u8, len: usize, mode: i32) -> i32 {
         4 => open(false, true),
         5 => open(true, true).or_else(|e| { set_errno(&e); open(true, false) }).or_else(|e| { set_errno(&e); open(false, true) }),
         6 => neither(),
-        _ => Err(std::io::Error::from_raw_os_error(22)),
+        _ => Err(raw_error(22)),
     };
     match r {
         Ok(f) => { let fd = f.into_raw_fd(); drop_reader(fd); if mode == 1 || trunc { mark_written(identity(fd), 0, u64::MAX); } fd }
@@ -849,7 +966,7 @@ pub extern "C" fn pa68_sys_errno() -> i32 { LAST_ERRNO.load(Ordering::Relaxed) }
 #[no_mangle]
 pub extern "C" fn pa68_sys_error_text(code: i32, buf: *mut u8, cap: usize) -> i64 {
     let text = if code == 0 { "Success".to_string() } else {
-        let s = std::io::Error::from_raw_os_error(code).to_string();
+        let s = raw_error(code).to_string();
         // std appends " (os error N)"; the C library text is wanted
         match s.find(" (os error") { Some(k) => s[..k].to_string(), None => s }
     };
@@ -889,7 +1006,10 @@ pub extern "C" fn pa68_sys_set_args(n: i64, ptrs: *const *const u8, lens: *const
 /// The i-th argument (0 = the program name) as UTF-8; length needed, copied when it fits; -1 if absent.
 #[no_mangle]
 pub extern "C" fn pa68_sys_arg(i: i32, buf: *mut u8, cap: usize) -> i64 {
+    #[cfg(unix)]
     use std::os::unix::ffi::OsStrExt;
+    #[cfg(target_os = "wasi")]
+    use std::os::wasi::ffi::OsStrExt;
     if let Some(a) = set_args().lock().unwrap().as_ref() {
         return match a.get(i.max(0) as usize) { Some(b) => copy_out(b, buf, cap), None => -1 };
     }
@@ -902,7 +1022,10 @@ pub extern "C" fn pa68_sys_arg(i: i32, buf: *mut u8, cap: usize) -> i64 {
 /// An environment variable; length needed, copied when it fits; -1 if unset.
 #[no_mangle]
 pub extern "C" fn pa68_sys_getenv(name: *const u8, len: usize, buf: *mut u8, cap: usize) -> i64 {
+    #[cfg(unix)]
     use std::os::unix::ffi::OsStrExt;
+    #[cfg(target_os = "wasi")]
+    use std::os::wasi::ffi::OsStrExt;
     let key = std::ffi::OsStr::from_bytes(bytes(name, len));
     match std::env::var_os(key) { Some(v) => copy_out(v.as_bytes(), buf, cap), None => -1 }
 }
@@ -920,17 +1043,27 @@ pub extern "C" fn pa68_sys_clock_ns() -> i64 {
 /// this release only the simulated device asks (its record's sim.library).
 #[no_mangle]
 pub extern "C" fn pa68_sys_load_library(name: *const u8, len: usize) -> *mut std::ffi::c_void {
+    #[cfg(target_os = "wasi")]
+    { let _ = (name, len); return std::ptr::null_mut(); }   // (W1) no library loads on WebAssembly
+    #[cfg(unix)]
+    {
     extern "C" { fn dlopen(file: *const std::ffi::c_char, mode: i32) -> *mut std::ffi::c_void; }
     let mut v = bytes(name, len).to_vec();
     if v.is_empty() || v.contains(&0) { return std::ptr::null_mut(); }
     v.push(0);
     unsafe { dlopen(v.as_ptr() as *const std::ffi::c_char, 2) }   // RTLD_NOW, and not RTLD_GLOBAL
+    }
 }
 #[no_mangle]
 pub extern "C" fn pa68_sys_library_symbol(handle: *mut std::ffi::c_void, name: *const u8, len: usize) -> *mut std::ffi::c_void {
+    #[cfg(target_os = "wasi")]
+    { let _ = (handle, name, len); return std::ptr::null_mut(); }
+    #[cfg(unix)]
+    {
     extern "C" { fn dlsym(handle: *mut std::ffi::c_void, symbol: *const std::ffi::c_char) -> *mut std::ffi::c_void; }
     let mut v = bytes(name, len).to_vec();
     if handle.is_null() || v.contains(&0) { return std::ptr::null_mut(); }
     v.push(0);
     unsafe { dlsym(handle, v.as_ptr() as *const std::ffi::c_char) }
+    }
 }

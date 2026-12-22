@@ -105,8 +105,18 @@ use std::sync::Mutex;
 const SPAN_SHIFT: usize = 18;
 const SPAN_SIZE: usize = 1 << SPAN_SHIFT;
 const HEADER: usize = 16;
+#[cfg(target_pointer_width = "64")]
 const L2_BITS: usize = 16;
+#[cfg(target_pointer_width = "64")]
 const ADDRESS_BITS: usize = 48;   // the user address space of x86-64 and AArch64 Linux; a target constant
+#[cfg(target_pointer_width = "64")]
+const ADDRESS_END: usize = 1 << ADDRESS_BITS;
+#[cfg(target_pointer_width = "32")]
+const L2_BITS: usize = 13;   // (W1) WebAssembly: a 32-bit address space, two tables of the first level
+#[cfg(target_pointer_width = "32")]
+const ADDRESS_BITS: usize = 32;
+#[cfg(target_pointer_width = "32")]
+const ADDRESS_END: usize = usize::MAX;   // (no address lies beyond it: the last byte is not the collector's)
 const PAGE: usize = 4096;
 const L1_BITS: usize = ADDRESS_BITS - SPAN_SHIFT - L2_BITS;
 const CLASSES: [usize; 22] = [16, 32, 48, 64, 96, 128, 192, 256, 384, 512, 768, 1024, 1536, 2048, 3072, 4096, 6144, 8192, 12288, 16384, 24576, 32768];
@@ -125,12 +135,29 @@ const MAP_ANONYMOUS: i32 = 0x20;
 const MADV_DONTNEED: i32 = 4;
 const MADV_HUGEPAGE: i32 = 14;
 const MADV_NOHUGEPAGE: i32 = 15;
+#[cfg(unix)]
 extern "C" {
     fn mmap(addr: *mut u8, len: usize, prot: i32, flags: i32, fd: i32, offset: i64) -> *mut u8;
     fn munmap(addr: *mut u8, len: usize) -> i32;
     fn madvise(addr: *mut u8, len: usize, advice: i32) -> i32;
     fn mincore(addr: *mut u8, len: usize, vec: *mut u8) -> i32;
 }
+// (W1) WebAssembly: memory comes from memory.grow, fresh pages of zeros at the end of the linear memory, and none goes back
+// (the C path never collects: doc/cabi.md).  The three calls in the system's form, so that the callers stay as they are:
+// a mapping is a growth of the memory, an unmapping and an advice to give pages back are refused (the callers keep what
+// they could not give back: `give`).
+#[cfg(target_os = "wasi")]
+unsafe fn mmap(_addr: *mut u8, len: usize, _prot: i32, _flags: i32, _fd: i32, _offset: i64) -> *mut u8 {
+    let pages = (len + 65535) / 65536;
+    let before = core::arch::wasm32::memory_grow(0, pages);
+    if before == usize::MAX { usize::MAX as *mut u8 } else { (before * 65536) as *mut u8 }
+}
+#[cfg(target_os = "wasi")]
+unsafe fn munmap(_addr: *mut u8, _len: usize) -> i32 { -1 }
+#[cfg(target_os = "wasi")]
+unsafe fn madvise(_addr: *mut u8, _len: usize, _advice: i32) -> i32 { -1 }
+#[cfg(target_os = "wasi")]   // (X240's count of resident pages: a look the system refuses, and the report says so)
+unsafe fn mincore(_addr: *mut u8, _len: usize, _vec: *mut u8) -> i32 { -1 }
 /// `bytes` (a multiple of the page size) of zero pages at a multiple of HUGE, or None when the system refuses; with
 /// `huge` the system is asked for huge pages there, without it for none.  A block of its own asks; an arena asks
 /// for none, also where the system would give them unasked: what is resident of it is then what the program has
@@ -187,7 +214,10 @@ const REFILL_BYTES: usize = 32 << 10;   // a cache refill takes about this many 
 // at most (PA_ROW_MAX in rt/c/pa68rt.h: the makers of rows refuse before they ask here).  A larger size is refused
 // before any arithmetic on it (X86): the rounding wrapped (a request of 2^64 - 8 bytes got a block of 16), and from
 // 2^63 on there is no Layout, which ended the layer in a panic (status 134) where the failure belongs.
+#[cfg(target_pointer_width = "64")]
 const BLOCK_MAX: usize = 1 << 47;
+#[cfg(target_pointer_width = "32")]
+const BLOCK_MAX: usize = 1 << 31;   // (W1) PA_ROW_MAX of rt/c/pa68rt.h for a 32-bit address space
 // (X172a) The domains: the heap, VEC storage on the host, and up to MAX_DOMAINS - 2 libraries.  The list of the
 // blocks a collection frees in a library domain holds FREED_MAX at most; beyond, it says that everything may have
 // been freed.
@@ -405,6 +435,14 @@ static ENDS: std::sync::Condvar = std::sync::Condvar::new();
 static mut CACHE_KEY: u32 = 0;
 // (the review of X229, F3) The allocator's lock, held across a fork by the thread that forks (`fork_prepare`).
 static mut FORK_GUARD: Option<std::sync::MutexGuard<'static, ()>> = None;
+// (W1) WebAssembly: one thread; no thread ends but the program's, and nothing forks
+#[cfg(target_os = "wasi")]
+unsafe fn pthread_key_create(_key: *mut u32, _destructor: Option<unsafe extern "C" fn(*mut c_void)>) -> i32 { 0 }
+#[cfg(target_os = "wasi")]
+unsafe fn pthread_setspecific(_key: u32, _value: *const c_void) -> i32 { 0 }
+#[cfg(target_os = "wasi")]
+unsafe fn pthread_atfork(_prepare: Option<extern "C" fn()>, _parent: Option<extern "C" fn()>, _child: Option<extern "C" fn()>) -> i32 { 0 }
+#[cfg(unix)]
 extern "C" {
     fn pthread_key_create(key: *mut u32, destructor: Option<unsafe extern "C" fn(*mut c_void)>) -> i32;
     fn pthread_setspecific(key: u32, value: *const c_void) -> i32;
@@ -1293,7 +1331,7 @@ impl Gc {
     /// Marks the block an address points into, if any, and queues it for scanning (a block of a library domain is
     /// marked and not queued: it holds no pointer, and nothing of it is read, X172a).
     fn mark_ptr(&mut self, addr: usize) {
-        if addr < SPAN_SIZE || addr >= (1usize << ADDRESS_BITS) { return; }
+        if addr < SPAN_SIZE || addr >= ADDRESS_END { return; }
         let sp = self.lookup(addr);
         if sp.is_null() { return; }
         let s = unsafe { &mut *sp };
@@ -1566,7 +1604,7 @@ pub extern "C" fn pa68_gc_alloc(size: usize, layout: usize, count: usize) -> *mu
 /// single-threaded statistics, a yardstick.
 #[inline(always)]
 fn note_site(g: &mut Gc, size: usize, layout: usize) {
-    if SITES_ON.load(Ordering::Relaxed) { if let Some(m) = g.sites.as_mut() { let bucket = (usize::BITS - size.max(1).leading_zeros()) as usize; let key = if layout <= 2 { (bucket << 2) | layout } else { layout | (bucket << 56) }; let e = m.entry(key).or_insert((0usize, 0usize)); e.0 += size; e.1 += 1; } }
+    if SITES_ON.load(Ordering::Relaxed) { if let Some(m) = g.sites.as_mut() { let bucket = (usize::BITS - size.max(1).leading_zeros()) as usize; let key = if layout <= 2 { (bucket << 2) | layout } else { layout | (bucket << (usize::BITS - 8)) }; let e = m.entry(key).or_insert((0usize, 0usize)); e.0 += size; e.1 += 1; } }
 }
 
 /// (X172a) Zeroed storage in domain d: 0 the heap (as `pa68_gc_alloc`), 1 `VEC` storage on the host, a library's
@@ -1636,7 +1674,7 @@ pub extern "C" fn pa68_gc_domain_budget(d: i32, bytes: usize) {
 #[no_mangle]
 pub extern "C" fn pa68_gc_domain_of(p: *const u8) -> i32 {
     let addr = p as usize;
-    if addr < SPAN_SIZE || addr >= (1usize << ADDRESS_BITS) { return -1; }
+    if addr < SPAN_SIZE || addr >= ADDRESS_END { return -1; }
     let g = gc();
     let sp = g.lookup(addr);
     if sp.is_null() { return -1; }
@@ -1752,7 +1790,7 @@ pub extern "C" fn pa68_gc_due() -> i32 {
 #[no_mangle]
 pub extern "C" fn pa68_gc_capacity(p: *const u8) -> usize {
     let addr = p as usize;
-    if addr < SPAN_SIZE + HEADER || addr >= (1usize << ADDRESS_BITS) { return 0; }
+    if addr < SPAN_SIZE + HEADER || addr >= ADDRESS_END { return 0; }
     let g = gc();
     let sp = g.lookup(addr);
     if sp.is_null() { return 0; }
@@ -1837,7 +1875,7 @@ pub extern "C" fn pa68_gc_drain() {
 pub extern "C" fn pa68_gc_marked(p: *const u8) -> i32 {
     let g = gc();
     let addr = p as usize;
-    if addr < SPAN_SIZE || addr >= (1usize << ADDRESS_BITS) { return 1; }
+    if addr < SPAN_SIZE || addr >= ADDRESS_END { return 1; }
     let sp = g.lookup(addr);
     if sp.is_null() { return 1; }
     let s = unsafe { &*sp };
@@ -1917,7 +1955,7 @@ pub extern "C" fn pa68_gc_report() {
             v.sort_by(|a, b| b.1.cmp(&a.1));
             eprintln!("pa68 gc: allocation by layout ({} layouts)", v.len());
             for (k, b, n) in v.iter().take(30) {
-                let name = match *k & 3 { 1 | 2 => format!("{} (blocks under {} bytes)", if *k & 3 == 1 { "raw" } else { "words" }, 1usize << (*k >> 2)), _ => { let d = *k & ((1usize << 56) - 1); let bucket = *k >> 56;
+                let name = match *k & 3 { 1 | 2 => format!("{} (blocks under {} bytes)", if *k & 3 == 1 { "raw" } else { "words" }, 1usize << (*k >> 2)), _ => { let d = *k & ((1usize << (usize::BITS - 8)) - 1); let bucket = *k >> (usize::BITS - 8);
                     let p = *((d + 56) as *const *const std::os::raw::c_char);
                     let nm = if p.is_null() { format!("descriptor {:x}", d) } else { std::ffi::CStr::from_ptr(p).to_string_lossy().into_owned() };
                     format!("{} (blocks under {} bytes)", nm, 1usize << bucket) } };

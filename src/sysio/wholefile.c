@@ -399,3 +399,46 @@ long pa68_whole_write (long fd)
   free (given); given = NULL; given_n = given_cap = 0;
   return result;
 }
+
+#include <stdint.h>
+/* (W1) the entries of the system layer that the PA/68 variant of HOSTTEXT asks (src/sysio/hosttext_pa68.a68; every program
+   PA/68 compiles has them from rt/sys/src/lib.rs): here for the bootstrap stage's reference engine, which runs that text
+   in check-self and finds a C function among the symbols of its own program.  The same answers: 1 for a directory, 0 for
+   another file, -1 where the descriptor tells nothing; the length of a link's target or of a real path, copied where it
+   fits, -1 where there is none.  Weak: the compiled session of the bootstrap stage (pa68i) links the layer itself */
+__attribute__ ((weak)) int64_t pa68_sys_fd_directory (int64_t fd)
+{
+  struct stat st;
+  if (fstat ((int) fd, &st) != 0) return -1;
+  return S_ISDIR (st.st_mode) ? 1 : 0;
+}
+static char *named_copy (const char *path, int64_t len)
+{
+  char *s = malloc ((size_t) (len < 0 ? 0 : len) + 1);
+  if (s == NULL) return NULL;
+  if (len > 0) memcpy (s, path, (size_t) len);
+  s[len < 0 ? 0 : len] = 0;
+  return s;
+}
+__attribute__ ((weak)) int64_t pa68_sys_link_target (const char *path, int64_t len, char *buf, int64_t cap)
+{
+  char *s = named_copy (path, len), t[4096];
+  if (s == NULL) return -1;
+  ssize_t n = readlink (s, t, sizeof t);
+  free (s);
+  if (n < 0) return -1;
+  if (n <= cap) memcpy (buf, t, (size_t) n);
+  return (int64_t) n;
+}
+__attribute__ ((weak)) int64_t pa68_sys_real_path (const char *path, int64_t len, char *buf, int64_t cap)
+{
+  char *s = named_copy (path, len);
+  if (s == NULL) return -1;
+  char *r = realpath (s, NULL);
+  free (s);
+  if (r == NULL) return -1;
+  int64_t n = (int64_t) strlen (r);
+  if (n <= cap) memcpy (buf, r, (size_t) n);
+  free (r);
+  return n;
+}

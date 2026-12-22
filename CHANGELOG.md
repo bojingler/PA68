@@ -7,6 +7,19 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-22
 
+- **W1**: the reference interpreter built for WebAssembly, the engine of a page in a browser (decision D128;
+  `doc/web.md`): `make web` compiles the stage-1 `pa68run` through C for `wasm32-wasip1` (`pa68c --target=wasm32-wasip1`,
+  whose differences from x86-64's C text stand in one place of the C backend) with wasi-sdk's clang, the runtime in a
+  configuration of its own (`rt/c/pa68web.c`: one thread, no signal, no C function) and the system layer for WASI;
+  `web/pa68.js` answers WASI from a file system in memory, in a page's worker and under Node (`make check-web`, the run,
+  transput, library and module tests and the corpora; what that configuration refuses is listed in
+  `tests/web/refused.txt`). Where the host's `long double` is not the x87 format the interpreter refuses `LONG REAL` at
+  the program's first instruction that makes, holds or takes one, and the short random generators, whose sequence it
+  computes there (`F-implementation`, `tests/web`; with `--opt` no such routine is put in place). The PA/68 variant of
+  HOSTTEXT asks the system layer whether a descriptor is a directory and where a link leads (C's `fdopendir` and
+  `readlink` cannot be declared for a 32-bit host); `tests/run/real_shorter.a68`, `read_directory.a68`. The toolchain:
+  `contrib/download_prerequisites --only wasm`.
+
 - **X241c**: the failure `event not mended` is positioned at the program's call of the transput or layout routine
   during which the event arose, and its message names the position in the file ("... changes nothing of the file
   (page 1, line 1, character 5)"), on every engine (Foundation 3.8; X238's review, D2): it was positioned at the

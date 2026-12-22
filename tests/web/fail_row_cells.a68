@@ -1,0 +1,9 @@
+COMMENT fail_row_cells - on a host of 32-bit addresses (the browser's engine) the reference interpreter's own row of the
+  cells of a row of 2^28 elements would reach the host's bound (2^31 bytes): the row is refused at the program's generator,
+  where the bound of 2^47 bytes refuses one on any host COMMENT
+BEGIN
+  INT k := 1; TO 28 DO k *:= 2 OD;
+  print ((whole (k, 0), new_line));
+  REF [] INT r = HEAP [1 : k] INT;
+  r[1] := 1; print ((whole (r[1], 0), new_line))
+END

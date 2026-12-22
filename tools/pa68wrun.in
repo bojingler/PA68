@@ -1,0 +1,7 @@
+#!/bin/bash
+# pa68wrun - the reference interpreter built for WebAssembly (make web, doc/web.md), run under Node as a page would run it:
+# a file system in memory (web/pa68.js), the standard input, output and error.  The arguments are pa68run's; the files the
+# command line names, the library beside the standard prelude's directory and the files beside the program are in the
+# file system (web/node-run.js says which).  An engine of tests/tools/run-check.py (make check-web).  make instantiates @NODE@
+here=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
+exec @NODE@ "$here/node-run.js" "$here/pa68run.wasm" "$@"

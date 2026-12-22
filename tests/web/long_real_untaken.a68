@@ -1,0 +1,12 @@
+COMMENT long_real_untaken - where LONG REAL is refused (the browser's engine, D128), a program that names the mode and
+  makes, holds and takes no value of it runs to its end: a mode declaration, a routine of a LONG REAL parameter that
+  nobody calls, a union with a LONG REAL among its constituents that holds an INT, and conformities whose LONG REAL
+  alternative is not taken.  A test of where the refusal stops, for the browser's engine (make check-web); not an
+  example COMMENT
+BEGIN
+  MODE Wide = LONG REAL;
+  PROC half = (Wide x) Wide: x / LONG 2.0;
+  UNION (INT, LONG REAL) u := 7;
+  CASE u IN (LONG REAL): print (("wide", new_line)), (INT i): print (("int ", whole (i, 0), new_line)) ESAC;
+  print ((whole ((u | (INT i): i * 6 | 0), 0), new_line))
+END

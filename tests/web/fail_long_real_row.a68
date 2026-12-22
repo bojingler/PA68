@@ -1,0 +1,7 @@
+COMMENT fail_long_real_row - where LONG REAL is refused (the browser's engine, D128), a row of LONG REAL is refused where it
+  is generated, before an element has a value.  A test of the refusal, not an example COMMENT
+BEGIN
+  print (("before", new_line));
+  [3] LONG REAL r;
+  print ((whole (UPB r, 0), new_line))
+END

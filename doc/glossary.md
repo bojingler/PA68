@@ -68,6 +68,9 @@ something to them.
 - **Session**, **input**: E4 reads a session of inputs, each compiled with the ones before it; it interprets them
   (`pa68i`) or compiles them and loads the code into its own process (`pa68i --native`, the **compiled session**; a
   program run so is the **JIT** engine) (`doc/repl.md`).
+- **The browser's engine**: E1 built for WebAssembly (`make web`: `pa68run.wasm`), which a page runs in a browser; its
+  **glue**, `web/pa68.js`, answers WASI from a file system in memory. It refuses `LONG REAL` and C
+  functions (`doc/web.md`).
 - **Wrapper**: the shell tools around the compiler: `pa68nc`, `pa68cc` (compile and link), `pa68nrun`, `pa68crun`,
   `pa68jrun` (compile and run).
 - **Stage 0**, **stage 1**: stage 0 is the compiler and its tools compiled by GNU Algol 68 (`ga68`, the **bootstrap

@@ -1,0 +1,6 @@
+COMMENT fail_long_long_real - where LONG REAL is refused (the browser's engine, D128), LONG LONG REAL is refused too (it is
+  the LONG one: D29).  A test of the refusal, not an example COMMENT
+BEGIN
+  LONG LONG REAL q = LONG LONG 0.5;
+  IF q > LONG LONG 0.25 THEN print (("not reached", new_line)) FI
+END

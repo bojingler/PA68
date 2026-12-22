@@ -1,0 +1,130 @@
+# (W1) the tests that the browser's engine (make web, doc/web.md) refuses by its configuration: NAME KIND, the kind
+# one of those below.  make check-web gives this file to tests/tools/run-check.py --refused: each such test must fail
+# as its kind says (its status and its line), and one that runs there is said.  The tests are those of check-web (the
+# run tests, the transput tests, the library and module tests, the corpora); none of tests/web stands here
+
+# long-real: LONG REAL (or LONG LONG REAL, LONG COMPL; GNU's word real): refused where the host's long double is not the x87 format
+abs-real-1.a68                       long-real
+affirm-real-1.a68                    long-real
+atan-1.a68                           long-real
+binsizes.a68                         long-real
+compl-1.a68                          long-real
+compl.a68                            long-real
+compl_nan_equal.a68                  long-real
+conj-1.a68                           long-real
+cos-1.a68                            long-real
+div-int-1.a68                        long-real
+divab-real-1.a68                     long-real
+entier-1.a68                         long-real
+environment-enquiries-2.a68          long-real
+environment-enquiries-4.a68          long-real
+expframe.a68                         long-real
+expframe_nonfinite.a68               long-real
+fail_entier_long_below.a68           long-real
+fail_long_div_zero.a68               long-real
+fail_long_divab_zero.a68             long-real
+fail_long_quotient_zero.a68          long-real
+fail_pow_zero_long.a68               long-real
+fail_powr_zero_long.a68              long-real
+fail_real_check_long_leng.a68        long-real
+fail_round_long_beyond.a68           long-real
+fmtround.a68                         long-real
+frame_values.a68                     long-real
+gnu_string_to_real.a68               long-real
+i-1.a68                              long-real
+i-2.a68                              long-real
+leng-shorten-reals-1.a68             long-real
+ln-1.a68                             long-real
+log-1.a68                            long-real
+lone.a68                             long-real
+long_int_divide.a68                  long-real
+long_int_widen.a68                   long-real
+longreal.a68                         long-real
+minusab-2.a68                        long-real
+mixed_i.a68                          long-real
+mixed_results.a68                    long-real
+neg-real-1.a68                       long-real
+plusab-2.a68                         long-real
+pow-real-1.a68                       long-real
+random-1.a68                         long-real
+re-im-1.a68                          long-real
+realdigits.a68                       long-real
+realieee.a68                         long-real
+realpragmat.a68                      long-real
+realread.a68                         long-real
+report_operators.a68                 long-real
+round-1.a68                          long-real
+round_ends.a68                       long-real
+shorten_reals.a68                    long-real
+shortinf.a68                         long-real
+sign-real-1.a68                      long-real
+sign_sizes.a68                       long-real
+sin-1.a68                            long-real
+sizes_folded.a68                     long-real
+sqrt-1.a68                           long-real
+tan-1.a68                            long-real
+wide.a68                             long-real
+widening-2.a68                       long-real
+widening-compl-1.a68                 long-real
+widepad.a68                          long-real
+widths.a68                           long-real
+
+# foreign: calls a C function, or a module that does (NEST C): the browser's engine has no C function but its own
+abandon_cancel.a68                   foreign
+compl_check_nan.a68                  foreign
+compl_check_steps.a68                foreign
+compl_ieee.a68                       foreign
+compl_nan_ieee.a68                   foreign
+compl_rule.a68                       foreign
+compl_short.a68                      foreign
+ctexts.a68                           foreign
+fail_blocking_deadlock.a68           foreign
+fail_blocking_par.a68                foreign
+fail_compl_im_nan.a68                foreign
+fail_compl_minus_nan.a68             foreign
+fail_compl_neg_nan.a68               foreign
+fail_compl_plus_nan.a68              foreign
+fail_compl_re_nan.a68                foreign
+fail_compl_short_conj_nan.a68        foreign
+fail_compl_short_neg_nan.a68         foreign
+fail_foreign_real.a68                foreign
+fail_map_plus.a68                    foreign
+fail_map_plus_inf.a68                foreign
+fail_map_plus_one.a68                foreign
+fail_real_check_fp8.a68              foreign
+fail_real_check_plus.a68             foreign
+fail_real_check_short.a68            foreign
+files_flags.a68                      foreign
+foreign.a68                          foreign
+foreign_blocking.a68                 foreign
+foreign_blocking_left.a68            foreign
+foreign_blocking_par.a68             foreign
+foreign_deep_truth.a68               foreign
+foreign_order.a68                    foreign
+foreign_pure.a68                     foreign
+lend_beside.a68                      foreign
+nan_rule.a68                         foreign
+pow_zero_ieee.a68                    foreign
+powr_zero_ieee.a68                   foreign
+read_malformed.a68                   foreign
+real_den_ties.a68                    foreign
+fail_origin_blocking.a68             foreign
+
+# machine-file: a file or device of the machine (/dev/full, /dev/null, /dev/zero, a file of /proc): the browser's files are in memory
+device_full.a68                      machine-file
+fail_outline_limit_file.a68          machine-file
+fail_outline_limit_step.a68          machine-file
+fail_book_full.a68                   machine-file
+fail_flush_full.a68                  machine-file
+fail_stream_full.a68                 machine-file
+files_devices.a68                    machine-file
+files_unsized.a68                    machine-file
+
+# memory: allocates more than the 4 GiB of wasm32 in a run: the browser's engine is the C path, which never collects (doc/web.md)
+jump_releases.a68                    memory
+labels_block_storage.a68             memory
+pieces.a68                           memory
+serial-dsa-1.a68                     memory
+
+# nesting: nests deeper than the stack of the WebAssembly engine allows the front end (the browser's own stack, below the command line's 1024 brackets)
+fail_nesting.a68                     nesting

@@ -2,14 +2,16 @@
 # Fetch third-party prerequisites of the PA/68 test infrastructure into a cache
 # directory outside the source tree (GCC's contrib/download_prerequisites served as model).
 #
-#   contrib/download_prerequisites [--prefix DIR] [--only a68g,mcts,gcc-testsuite,report,ucd] [--no-build]
+#   contrib/download_prerequisites [--prefix DIR] [--only a68g,mcts,gcc-testsuite,report,ucd,wasm] [--no-build]
 #
 # Default cache: $PA68_PREREQ_DIR, else <repo>/../tmp.  Nothing fetched here is part of PA/68,
 # and nothing is copied into the repository: Algol 68 Genie is GPL-3, the GCC testsuite is GPL,
 # the MCTS test set has unclear distribution terms.  They are used as oracles and corpora only.
 # One exception, and it is not a copy: the files of the Unicode Character Database (ucd) are the
 # source of the generated module rt/lib/chartables.a68, whose tables are Unicode's data under
-# the Unicode License V3 (rt/lib/UNICODE-LICENSE.txt).
+# the Unicode License V3 (rt/lib/UNICODE-LICENSE.txt).  The toolchain for WebAssembly (wasm: wasi-sdk and a Rust
+# toolchain with the target wasm32-wasip1, for `make web`, doc/web.md) is fetched only where --only names it; parts
+# of it go into the web package (THIRD-PARTY-NOTICES).
 set -eu
 
 repo=$(cd "$(dirname "$0")/.." && pwd)
@@ -21,7 +23,7 @@ while [ $# -gt 0 ]; do
     --prefix) prefix=$2; shift 2 ;;
     --only) only=$2; shift 2 ;;
     --no-build) build=no; shift ;;
-    -h|--help) sed -n '2,12p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,15p' "$0"; exit 0 ;;
     *) echo "unknown option $1" >&2; exit 2 ;;
   esac
 done
@@ -116,5 +118,39 @@ if want ucd; then
       fi
     done
   done
+fi
+# --- (W1) the toolchain for WebAssembly: wasi-sdk (clang, wasm-ld, wasi-libc) and Rust with the target wasm32-wasip1 ---
+# For `make web` (doc/web.md), into $prefix/wasm, and only where --only names wasm.  wasi-sdk 35 from its release on
+# GitHub, checked by the sha256 GitHub gives for the asset; rustup-init 1.29.4 from static.rust-lang.org, checked by the
+# sha256 published beside it, installs the toolchain 1.100.1 with RUSTUP_HOME and CARGO_HOME under $prefix/wasm (nothing
+# under ~/.rustup or ~/.cargo; rustup checks every component against the channel's manifest).
+wasi_sdk_version=35.0
+wasi_sdk_tarball="wasi-sdk-$wasi_sdk_version-x86_64-linux.tar.gz"
+wasi_sdk_url="https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-35/$wasi_sdk_tarball"
+wasi_sdk_sha256=92848e3c1e3ba924d88489232ab916af7e7ff143ae9dd5f0e437ee0ba4e88d72
+rustup_url="https://static.rust-lang.org/rustup/archive/1.29.4/x86_64-unknown-linux-gnu/rustup-init"
+rustup_sha256=dd881cd289f588cae10e098b675fe77e2dc66cba7246a2ef2381f33a0f363c13
+rust_toolchain=1.100.1
+if want wasm; then
+  mkdir -p "$prefix/wasm/src"
+  if [ -x "$prefix/wasm/wasi-sdk-$wasi_sdk_version-x86_64-linux/bin/clang" ]; then
+    log "wasi-sdk $wasi_sdk_version already in $prefix/wasm"
+  else
+    [ -f "$prefix/wasm/src/$wasi_sdk_tarball" ] || { log "fetching $wasi_sdk_url"; fetch "$wasi_sdk_url" "$prefix/wasm/src/$wasi_sdk_tarball"; }
+    echo "$wasi_sdk_sha256  $prefix/wasm/src/$wasi_sdk_tarball" | sha256sum -c - >/dev/null || { echo "checksum mismatch for $prefix/wasm/src/$wasi_sdk_tarball" >&2; exit 1; }
+    tar -xzf "$prefix/wasm/src/$wasi_sdk_tarball" -C "$prefix/wasm"
+    log "wasi-sdk installed: $prefix/wasm/wasi-sdk-$wasi_sdk_version-x86_64-linux"
+  fi
+  if [ -x "$prefix/wasm/cargo/bin/cargo" ] && RUSTUP_HOME="$prefix/wasm/rustup" CARGO_HOME="$prefix/wasm/cargo" "$prefix/wasm/cargo/bin/rustup" target list --installed --toolchain "$rust_toolchain" 2>/dev/null | grep -qx wasm32-wasip1; then
+    log "Rust $rust_toolchain with wasm32-wasip1 already in $prefix/wasm"
+  else
+    [ -f "$prefix/wasm/src/rustup-init" ] || { log "fetching $rustup_url"; fetch "$rustup_url" "$prefix/wasm/src/rustup-init"; }
+    echo "$rustup_sha256  $prefix/wasm/src/rustup-init" | sha256sum -c - >/dev/null || { echo "checksum mismatch for $prefix/wasm/src/rustup-init" >&2; exit 1; }
+    chmod +x "$prefix/wasm/src/rustup-init"
+    RUSTUP_HOME="$prefix/wasm/rustup" CARGO_HOME="$prefix/wasm/cargo" "$prefix/wasm/src/rustup-init" -y --no-modify-path --profile minimal \
+      --default-toolchain "$rust_toolchain" --target wasm32-wasip1 </dev/null >"$prefix/wasm/src/rustup.log" 2>&1 \
+      || { echo "the Rust toolchain was not installed; see $prefix/wasm/src/rustup.log" >&2; exit 1; }
+    log "Rust $rust_toolchain with wasm32-wasip1 installed: $prefix/wasm/cargo/bin/cargo"
+  fi
 fi
 log "done; cache is $prefix"

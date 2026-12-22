@@ -1,0 +1,7 @@
+the file: opened, read 4 0
+through the file: refused 20
+back from nothing: refused 2
+back through the file: refused 20
+the empty name: refused 2
+neither: opened, read 0 9
+made through the file: refused 20

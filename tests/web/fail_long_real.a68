@@ -1,0 +1,9 @@
+COMMENT fail_long_real - where the reference interpreter's host has no x87 format (WebAssembly: the browser's engine,
+  doc/web.md) it refuses LONG REAL (decision D128): the program runs until its first instruction that makes a LONG REAL,
+  here a LONG denotation, and fails there with F-implementation (status 70); what came before has run.  A test of the
+  refusal for the browser's engine (make check-web), not an example COMMENT
+BEGIN
+  REAL x = 1.5 * 3.0; print ((whole (ENTIER x, 0), new_line));
+  LONG REAL y = LONG 1.5;
+  IF y > LONG 1.0 THEN print (("not reached", new_line)) FI
+END

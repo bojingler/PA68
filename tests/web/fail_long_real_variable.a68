@@ -1,0 +1,8 @@
+COMMENT fail_long_real_variable - where LONG REAL is refused (the browser's engine, D128), a variable of the mode is
+  refused where it is generated, before it holds a value.  A test of the refusal, not an example COMMENT
+BEGIN
+  INT n := 3; print ((whole (n * n, 0), new_line));
+  LONG REAL x;
+  x := LONG 2.0;
+  IF x > LONG 1.0 THEN print (("not reached", new_line)) FI
+END

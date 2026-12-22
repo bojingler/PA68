@@ -1,0 +1,7 @@
+COMMENT fail_long_real_leng - where LONG REAL is refused (the browser's engine, D128), LENG of a REAL is refused: it makes
+  a LONG REAL.  A test of the refusal, not an example COMMENT
+BEGIN
+  REAL r = 2.0;
+  print ((whole (ROUND r, 0), new_line));
+  print ((LENG r, new_line))
+END

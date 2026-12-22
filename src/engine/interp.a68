@@ -584,8 +584,15 @@ DEF
     BOOL row_refused := FALSE, bounds_far := FALSE;   # (the instruction that asked for such a row fails: step) #
     LONG INT row_bytes_max = BEGIN LONG INT p := LENG 1; TO 47 DO p := p * LENG 2 OD; p END;   # 2^47 #
     LONG INT lang_max_int = BEGIN LONG INT p := LENG 1; TO 62 DO p := p * LENG 2 OD; p - LENG 1 + p END;   # 2^63 - 1 #
+    COMMENT (W1) the interpreter keeps a row's elements as a row of references to cells, eight bytes each: on a host of
+      32-bit addresses (WebAssembly) that row reaches the host's bound of 2^31 bytes (rt/c/pa68rt.h, PA_ROW_MAX) at 2^28
+      elements, before the bound of the program's own row; it is refused at the program's generator, as that bound is.
+      On a host of 64-bit addresses nothing changes (-1: no such bound) COMMENT
+    LONG INT host_cells_max = (foreign_address_bits = 32 | BEGIN LONG INT p := LENG 1; TO 28 DO p := p * LENG 2 OD; p - LENG 1 END | - LENG 1);
     PROC most_elements = (INT elem) LONG INT:   # of a row whose elements have the mode elem #
-      (row_bytes_max - LENG 1) OVER LENG c_size_of (t, elem);
+      BEGIN LONG INT most = (row_bytes_max - LENG 1) OVER LENG c_size_of (t, elem);
+            (host_cells_max < LENG 0 | most |: host_cells_max < most | host_cells_max | most)
+      END;
     COMMENT the number of elements of a row with these bounds (the lower and the upper one of each dimension) and elements of
       the mode elem; -2 where a dimension has more elements than the integers count (asked of every dimension that
       has any, also where another has none), -1 where the storage cannot be had.  No difference is formed that a
@@ -4214,6 +4221,77 @@ DEF
     hole_op[185] := hole_callback_settle;
     hole_op[186] := hole_revoking;
     hole_op[187] := hole_transput_origin;
+    COMMENT (W1, D128) LONG REAL on a host whose long double is not the x87 format of the other engines.  The interpreter keeps
+      every real in the host's LONG REAL and computes the LONG sizes there, the shorter ones in their own formats (TREAL,
+      round_real).  Where the host's format is wider than the x87 one (binary128: WebAssembly, the reference interpreter of
+      the browser, doc/web.md), a LONG REAL the interpreter computed would be no value of the other engines', so the run
+      fails at the first instruction of the program's own text that makes, holds or takes a LONG or LONG LONG real or
+      complex number: an instruction whose node lies in a unit outside the standard environment and whose mode is one,
+      or a name, a row or a structure of one (not through a union: what a union holds was united into it by an
+      instruction of its own mode; not through a routine: its arguments and its yield are made by such instructions).
+      Every such value the program meets passes an instruction of its own of that mode (a denotation, a variable, a
+      widening, an operation or a call that yields one, a name a value is read into, a conformity's alternative), and
+      what the standard environment computes in LONG REAL for the shorter sizes (a REAL read through LENG and SHORTEN,
+      its constants) is exact in any wider format.  The bootstrap stage's host has binary64 there (spec/manifest.md 12)
+      and the stage-1 interpreter the x87 format: neither is concerned.  An instruction is asked at its first execution,
+      and nothing of this is made elsewhere COMMENT
+    BOOL refuse_long = host_real_bits > 64;
+    INT long_cap := 0, long_epoch := 0;
+    REF [] INT long_memo := HEAP [1 : 0] INT, long_seen := HEAP [1 : 0] INT;   # per canonical mode: 0 not asked, 1 holds one, 2 not; the walk that met it last #
+    PROC long_room = (INT cm) VOID:
+      IF cm > long_cap THEN
+        INT cap = 2 * cm + 64; REF [] INT memo = HEAP [1 : cap] INT, seen = HEAP [1 : cap] INT;
+        FOR i TO cap DO memo[i] := (i <= long_cap | long_memo[i] | 0); seen[i] := (i <= long_cap | long_seen[i] | 0) OD;
+        long_memo := memo; long_seen := seen; long_cap := cap
+      FI;
+    PROC reaches_long = (INT cm) BOOL:   # a walk over the parts of a mode, each met once a walk #
+      BEGIN long_room (cm);
+            IF long_memo[cm] /= 0 THEN long_memo[cm] = 1
+            ELIF long_seen[cm] = long_epoch THEN FALSE
+            ELSE long_seen[cm] := long_epoch;
+                 INT k = kind (cm);
+                 IF k = mk_real THEN size_of (cm) > 0
+                 ELIF k = mk_ref OR k = mk_row OR k = mk_struct THEN
+                   BOOL found := FALSE; FOR i TO arity (t, cm) WHILE NOT found DO found := reaches_long (canonical_of (child (t, cm, i))) OD; found
+                 ELSE FALSE
+                 FI
+            FI
+      END;
+    PROC holds_long = (INT m) BOOL:   # the answer of a whole walk is kept for the mode it began at #
+      IF m < 1 THEN FALSE
+      ELSE INT cm = canonical_of (m); long_room (cm);
+           IF long_memo[cm] = 0 THEN long_epoch +:= 1; long_memo[cm] := (reaches_long (cm) | 1 | 2) FI;
+           long_memo[cm] = 1
+      FI;
+    [] BOOL env_units = (refuse_long | environment_units (units, nodes, symbols) | LOC [1 : 0] BOOL);
+    REF [] INT long_state = HEAP [1 : (refuse_long | UPB instrs | 0)] INT;   # per instruction: 0 not asked, 1 refused, 2 runs #
+    FOR i TO UPB long_state DO long_state[i] := 0 OD;
+    [0 : io_count] PROC (REF Task, REF Act, INT) VOID plain_op;
+    PROC long_refused = (INT pc) BOOL:
+      BEGIN IF long_state[pc] = 0 THEN
+              Instr in = instrs[pc];
+              INT vm = (op OF in = io_conforms | bool_mode | mode OF in);   # (a conformity's mode is its alternative's: it yields a truth value) #
+              long_state[pc] := (in_environment (units, env_units, node OF in) | 2 |: holds_long (vm) | 1 | 2)
+            FI;
+            long_state[pc] = 1
+      END;
+    PROC op_long_checked = (REF Task task, REF Act act, INT pc) VOID:
+      IF long_refused (pc) THEN fail (task, "implementation", node OF instrs[pc],
+                                      "LONG REAL is not available here: the long double of this host is not the x87 format of the other engines (pa68run of an installation on x86-64 runs the program)")
+      ELSE plain_op[op OF instrs[pc]] (task, act, pc)
+      FI;
+    IF refuse_long THEN FOR k FROM 0 TO io_count DO plain_op[k] := exec_op[k]; exec_op[k] := op_long_checked OD FI;
+    COMMENT (W1) the one value E1 computes beyond an exact conversion in the host's LONG REAL for a shorter size: the
+      sequence of the short random generators (next_random, its state a LONG REAL), which the x87 format and a wider
+      one part after its first step.  Refused with LONG REAL: every other value of the shorter sizes is computed in
+      binary64 (TREAL) or converted exactly (doc/web.md, "LONG REAL") COMMENT
+    PROC hole_random_refused = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      BEGIN INT caller = caller_instr OF act;   # (the routine of the prelude that holds the hole: its call is the program's) #
+            INT at = (in_environment (units, env_units, node) | (caller > 0 | node OF instrs[caller] | node) | node);
+            fail (task, "implementation", at, "the short random generators are not available here: they compute their sequence in the x87 format of the other engines, which the long double of this host is not (pa68run of an installation on x86-64 runs the program)");
+            set := FALSE
+      END;
+    IF refuse_long THEN hole_op[104] := hole_random_refused FI;
     # ---- the program: prelude modules first, their frames stay as the globals ---- #
     WHILE ncalls_away > 0 DO call_home (calls_away[1]) OD;   # (F6b-2) what a run before this one left out, a failed input of a session: its functions have returned before this run begins #
     REF Frame outer := NIL; REF Task main_task := NIL;

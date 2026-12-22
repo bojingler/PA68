@@ -1,0 +1,21 @@
+COMMENT file_paths - names that do not lead to a file, as Linux takes them: through a file (ENOTDIR, 20), through a
+  directory that is not there and back (ENOENT, 2), the empty name (2); and the access that asks neither to read nor to
+  write, which opens and refuses a read (EBADF, 9).  The expected output is the reference interpreter's on x86-64 COMMENT
+BEGIN
+  STRING tmp = getenv ("TMPDIR"); STRING dir = (tmp = "" | "/tmp" | tmp);
+  INT a = fcreate (dir + "/here.txt", file_o_default); VOID (fputs (a, "text")); VOID (fclose (a));
+  PROC try = (STRING label, STRING name, BITS how) VOID:
+    BEGIN INT fd = fopen (name, how);
+          print ((label, ": ", (fd >= 0 | "opened" | "refused " + whole (errno, 0))));
+          IF fd >= 0 THEN STRING got = fgets (fd, 8); print ((", read ", whole (UPB got, 0), " ", whole (errno, 0))); VOID (fclose (fd)) FI;
+          print (new_line)
+    END;
+  try ("the file", dir + "/here.txt", file_o_rdonly);
+  try ("through the file", dir + "/here.txt/more", file_o_rdonly);
+  try ("back from nothing", dir + "/nothing/../here.txt", file_o_rdonly);
+  try ("back through the file", dir + "/here.txt/../here.txt", file_o_rdonly);
+  try ("the empty name", "", file_o_rdonly);
+  try ("neither", dir + "/here.txt", file_o_wronly OR file_o_rdwr);
+  INT c = fcreate (dir + "/here.txt/new.txt", file_o_default);
+  print (("made through the file: ", (c >= 0 | "made" | "refused " + whole (errno, 0)), new_line))
+END

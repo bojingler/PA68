@@ -44,20 +44,13 @@ DEF
           line
     END;
 
-  # (X114) whether the open file fd is a directory (which has no text): the C library opens a copy of the descriptor
-    as a directory, which it can only where the descriptor is one (a DIR * is held as an integer of 64 bits).  The
-    copy is closed either way: copies left open would fill the table of descriptors, and then the question would go
-    unanswered for the files read after (tests/tools/unsized-check.py asks it under a limit of 8). #
-  PROC (INT32) INT32 c_dup = NEST C "dup", c_close = NEST C "close";
-  PROC (INT32) INT c_fdopendir = NEST C "fdopendir";
-  PROC (INT) INT32 c_closedir = NEST C "closedir";
-  PUB PROC descriptor_is_directory = (INT fd) BOOL:
-    BEGIN INT32 copy = c_dup (SHORTEN fd);
-          IF copy < SHORTEN 0 THEN FALSE
-          ELSE INT dir = c_fdopendir (copy);
-               IF dir = 0 THEN VOID (c_close (copy)); FALSE ELSE VOID (c_closedir (dir)); TRUE FI
-          FI
-    END;
+  # (X114) whether the open file fd is a directory (which has no text), by the kind of its file, which the system layer
+    asks (rt/sys: pa68_sys_fd_directory).  (W1) Until W1 the C library opened a copy of the descriptor as a directory,
+    by functions whose C types are those of a 64-bit host (a DIR * held as an integer of 64 bits), which a 32-bit one
+    (WebAssembly) cannot call: the layer's entries have the same types on every host.  Nothing is opened, so nothing is
+    left open (tests/tools/unsized-check.py asks it under a limit of 8 descriptors). #
+  PROC (INT) INT c_fd_directory = NEST C "pa68_sys_fd_directory";
+  PUB PROC descriptor_is_directory = (INT fd) BOOL: c_fd_directory (fd) = 1;
 
   # The string head and then the first n characters of text written to the open file fd; yields 0, or the
     system's error number where the runtime says that the write failed (X99: the bootstrap variant writes a long
@@ -112,20 +105,22 @@ DEF
           OD;
           (good | text[1 : n] | "")
     END;
-  # (X134) the file of the running program, as the system names it (links resolved): what readlink says of
-    /proc/self/exe, in a row that doubles until the name fits; the empty string where the system does not say.  The
-    function takes a pointer where a row would be three parameters (its elements, their number, the stride: the
-    specification's table, section 3.1): it is given the names of the first elements, which lend the whole rows #
-  PROC (REF INT8, REF INT8, INT) INT c_readlink = NEST C "readlink";
+  # (X134) the file of the running program, as the system names it (links resolved): the target of the link
+    /proc/self/exe, in a row that doubles until the name fits; the empty string where the system does not say.  (W1)
+    The target comes from the system layer (rt/sys: pa68_sys_link_target, its length or -1, the bytes where they fit),
+    whose sizes are the same on every host, where C's readlink takes and yields the host's size_t.  The function takes
+    pointers where rows would be three parameters (its elements, their number, the stride: the specification's table,
+    section 3.1): it is given the names of the first elements, which lend the whole rows #
+  PROC (REF INT8, INT, REF INT8, INT) INT c_link_target = NEST C "pa68_sys_link_target";
   PUB PROC own_program = STRING:
     BEGIN STRING self = "/proc/self/exe"; REF [] INT8 name = HEAP [1 : UPB self + 1] INT8;
           FOR i TO UPB self DO name[i] := SHORTEN SHORTEN SHORTEN ABS self[i] OD; name[UPB self + 1] := SHORTEN SHORTEN SHORTEN 0;
           INT cap := 256; STRING found := ""; BOOL done := FALSE;
           WHILE NOT done DO
             REF [] INT8 buf = HEAP [1 : cap] INT8;
-            INT n = c_readlink (name[1], buf[1], cap);
+            INT n = c_link_target (name[1], UPB self, buf[1], cap);
             IF n < 0 THEN done := TRUE
-            ELIF n < cap THEN
+            ELIF n <= cap THEN
               [1 : n] INT bytes; FOR i TO n DO INT b = LENG LENG LENG buf[i]; bytes[i] := (b < 0 | b + 256 | b) OD;
               found := text_of_bytes (bytes); done := TRUE
             ELIF cap >= 1048576 THEN done := TRUE
@@ -158,22 +153,24 @@ DEF
 
   COMMENT (X194) The library: the directory lib beside the directory of a file of the standard environment, and whether a
     file lies in it, both by the descriptor the file is open on (as wholefile.c answers for the bootstrap variant).  A
-    file is named by the path the kernel has for it while it is open (readlink of /proc/self/fd/N: links resolved), the
-    directory lib as realpath names it where it can (lib may be a link; realpath writes into a row of PATH_MAX, 4096,
-    bytes) and else by that path with lib behind it; names are rows of bytes and compared so, never decoded.  A
-    descriptor whose file the kernel names by no path (a pipe) notes nothing and lies in no library. COMMENT
+    file is named by the path the kernel has for it while it is open (the target of the link /proc/self/fd/N: links
+    resolved), the directory lib as realpath names it where it can (lib may be a link) and else by that path with lib
+    behind it; names are rows of bytes and compared so, never decoded.  A descriptor whose file the kernel names by no
+    path (a pipe) notes nothing and lies in no library.  (W1) Both through the system layer (rt/sys:
+    pa68_sys_link_target, pa68_sys_real_path), whose sizes are the same on every host. COMMENT
   INT8 slash = SHORTEN SHORTEN SHORTEN 47, null_byte = SHORTEN SHORTEN SHORTEN 0;
-  PROC (REF INT8, REF INT8) FOREIGN c_realpath = NEST C "realpath";
+  PROC (REF INT8, INT, REF INT8, INT) INT c_real_path = NEST C "pa68_sys_real_path";
   REF [] REF [] INT8 libraries := HEAP [1 : 4] REF [] INT8; INT nlibraries := 0;
   # the path the kernel has for the file open on fd, its bytes; none where it names the file by no path #
   PROC path_of = (INT fd) [] INT8:
     BEGIN REF [] INT8 name = c_name ("/proc/self/fd/" + whole (fd, 0));
+          INT named := 0; WHILE name[named + 1] /= null_byte DO named +:= 1 OD;   # (its bytes before the null byte) #
           INT cap := 256, got := -1; REF [] INT8 buf := HEAP [1 : 0] INT8;
           WHILE got < 0 DO
             buf := HEAP [1 : cap] INT8;
-            INT n = c_readlink (name[1], buf[1], cap);
+            INT n = c_link_target (name[1], named, buf[1], cap);
             IF n < 0 THEN got := 0
-            ELIF n < cap THEN got := n
+            ELIF n <= cap THEN got := n
             ELIF cap >= 1048576 THEN got := 0
             ELSE cap *:= 2
             FI
@@ -190,9 +187,8 @@ DEF
             lib[above + 1] := SHORTEN SHORTEN SHORTEN ABS "l"; lib[above + 2] := SHORTEN SHORTEN SHORTEN ABS "i";
             lib[above + 3] := SHORTEN SHORTEN SHORTEN ABS "b"; lib[above + 4] := null_byte;
             REF [] INT8 buf = HEAP [1 : 4096] INT8;
-            [] INT8 dir = IF address OF c_realpath (lib[1], buf[1]) = 16r0 THEN lib[1 : above + 3]
-                          ELSE INT n := 0; WHILE (n < 4096 | buf[n + 1] /= null_byte | FALSE) DO n +:= 1 OD; buf[1 : n]
-                          FI;
+            INT real = c_real_path (lib[1], above + 3, buf[1], 4096);
+            [] INT8 dir = (real <= 0 OR real > 4096 | lib[1 : above + 3] | buf[1 : real]);
             BOOL known := FALSE;
             FOR q TO nlibraries WHILE NOT known DO
               REF [] INT8 d = libraries[q];

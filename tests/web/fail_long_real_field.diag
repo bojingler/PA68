@@ -1,0 +1,1 @@
+fail_long_real_field.a68:6:9: error F-implementation: LONG REAL is not available here: the long double of this host is not the x87 format of the other engines (pa68run of an installation on x86-64 runs the program) in task main

@@ -1,0 +1,5 @@
+COMMENT bom_kept - a program's output that begins with U+FEFF keeps it: the glue of the browser's engine hands the
+  standard output on as the interpreter wrote it, as the command line does COMMENT
+BEGIN
+  print ((REPR 65279, "x", new_line))
+END

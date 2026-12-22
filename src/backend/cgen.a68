@@ -9,11 +9,25 @@ COMMENT CGEN - the C backend (engine E2): emits one C11 translation unit for a l
   functions named after their identifiers; a program unit gets a main function. COMMENT
 
 MODULE CGEN =
-ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IR, DEVSUBSET, VECSITES, NUMTEXT, WIDENUM, CHEADER, CABI
+ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IR, DEVSUBSET, VECSITES, NUMTEXT, WIDENUM, CHEADER, CABI, TARGETS
 DEF
 
-  PUB PROC generate_c = (Program p, ModeTable t, IrUnit u, BOOL runtime_unit, CheckSet checks, [] INT unit_checks) HELDTEXT:
+  PUB PROC generate_c = (Program p, ModeTable t, IrUnit u, BOOL runtime_unit, CheckSet checks, [] INT unit_checks, Target tg) HELDTEXT:
   BEGIN
+    COMMENT (W1) what the C text says for its target, the one place it differs.  For x86-64 (the default) a LENG hands its
+      result through an empty asm statement on the register of its format ("+x", "+t"), a program's code is registered for
+      the runtime's table of compiled code (pa_x_code_ranges, read by its handler of a fault), and the adapter of a callback
+      lands an outcome through __builtin_setjmp.  For WebAssembly (wasm32-wasip1) none of the three can be written: the LENG
+      hands its result through memory (an asm statement that may read it there), there is no table of code (the runtime
+      of the browser has no handler of a fault), and no outcome lands at an adapter (no C function is called there, so none
+      calls back: rt/c/pa68web.c).  And an integral parameter of a C function narrower than a register is declared by the
+      register: on x86-64 one of 64 bits, on WebAssembly an i32, the type C has there for every integer of 32 bits or
+      fewer (a declaration of 64 bits does not link there) COMMENT
+    BOOL x86_text = arch OF tg = "x86_64";
+    STRING register_int = (x86_text | "int64_t" | "int32_t"), register_word = (x86_text | "uint64_t" | "uint32_t");
+    PURE PROC handed_through = (STRING ct, STRING value, STRING class) STRING:
+      "({ " + ct + " lv_ = " + value + "; __asm__ (" + REPR 34 + REPR 34 + (x86_text | " : " + REPR 34 + class + REPR 34 + " (lv_)" | " : : " + REPR 34 + "r" + REPR 34 + " (&lv_) : " + REPR 34 + "memory" + REPR 34) + "); lv_; })";
+    STRING landing = (x86_text | " && __builtin_setjmp(b.jb) == 0" | "");
     [] Instr instrs = instrs OF u; [] Routine routines = routines OF u; [] INT extra = extra OF u;
     PURE PROC instr_at_c = (INT k) Instr: instrs[k];   # (X205) the pure readers fresh_for_call is given, made once #
     PURE PROC extra_at_c = (INT q) INT: extra[q];
@@ -1025,8 +1039,8 @@ DEF
                 result through an empty asm statement: the C compiler takes (float) (double) x for x, so SHORTEN LENG kept a
                 signalling NaN that the conversions quiet (spec/manifest.md 9; the native engine quiets it).  Nothing is
                 emitted for the statement; the two sizes of the x87 format are one format, and nothing is converted there #
-              (v = 1 AND sz (m1) = -1 AND sz (m) = 0 | "({ pa_real lv_ = " + a1 + "; __asm__ (" + q ("") + " : " + q ("+x") + " (lv_)); lv_; })"
-               |: v = 1 AND sz (m1) = 0 AND sz (m) > 0 | "({ pa_lreal lv_ = " + a1 + "; __asm__ (" + q ("") + " : " + q ("+t") + " (lv_)); lv_; })"
+              (v = 1 AND sz (m1) = -1 AND sz (m) = 0 | handed_through ("pa_real", a1, "+x")
+               |: v = 1 AND sz (m1) = 0 AND sz (m) > 0 | handed_through ("pa_lreal", a1, "+t")
                | a1),
               (store ("pa_real", rop ("add", sz (ref1) > 0, xr, r2))),
               (store ("pa_real", rop ("sub", sz (ref1) > 0, xr, r2))),
@@ -1263,7 +1277,7 @@ DEF
     # (X203b) the code of a program unit for the runtime's table of compiled code (pa_x_code_ranges in rt/c/pa68par.c, read
       by the handler of a fault): its .text from a label at its beginning to one behind it, registered from the object's
       .init_array; the runtime core's code is the runtime's #
-    IF NOT runtime_unit THEN
+    IF NOT runtime_unit AND x86_text THEN
       line (("__asm__(", REPR 34, ".pushsection .text; .Lpa_code_lo: ; .popsection; .pushsection .text, 1; .Lpa_code_hi: ; .Lpa_code_register: ",
              "leaq .Lpa_code_lo(%rip), %rdi; leaq .Lpa_code_hi(%rip), %rsi; jmp pa_x_code_ranges@PLT; .popsection; ",
              ".pushsection .init_array; .balign 8; .quad .Lpa_code_register; .popsection", REPR 34, ");"))
@@ -1811,10 +1825,10 @@ DEF
           which runs native code: the answer is not asked here) #
         line (("  if (e == 2) { struct pa_cbf", n, " f; f.rec = rec;", copy, " (void)pa_x_cb_ask(rec, pa_cbi", n, ", &f);", (is_void (rm) | " return;" | " return f.res;"), " }"));
         IF is_void (rm) THEN
-          line (("  if (e == 0 && __builtin_setjmp(b.jb) == 0) { if (b.doom) pa_x_cb_doom(&b); ((void (*)(", types, "))rec->routine.fn)(", actuals, "); }"))
+          line (("  if (e == 0", landing, ") { if (b.doom) pa_x_cb_doom(&b); ((void (*)(", types, "))rec->routine.fn)(", actuals, "); }"))
         ELSE
           line (("  ", rt, " res;"));
-          line (("  if (e == 0 && __builtin_setjmp(b.jb) == 0) { if (b.doom) pa_x_cb_doom(&b); res = ((", rt, " (*)(", types, "))rec->routine.fn)(", actuals, "); }"));
+          line (("  if (e == 0", landing, ") { if (b.doom) pa_x_cb_doom(&b); res = ((", rt, " (*)(", types, "))rec->routine.fn)(", actuals, "); }"));
           line (("  else ", (kd (rm) = mk_struct | "memset(&res, 0, sizeof res);" | "memcpy(&res, rec->pending, sizeof res);")));
           clean ("res")
         FI;
@@ -2520,7 +2534,7 @@ DEF
             only, the other engines fill the register, and a callee that reads more than its type sees the same everywhere #
           PROC ptype = (INT am) STRING:
             BEGIN INT k = kd (am); BOOL narrow = sz (am) < 0;
-                  (k = mk_int AND narrow | "int64_t" |: k = mk_bits AND narrow OR k = mk_bool OR k = mk_char | "uint64_t" | ctype (am))
+                  (k = mk_int AND narrow | register_int |: k = mk_bits AND narrow OR k = mk_bool OR k = mk_char | register_word | ctype (am))
             END;
           # a name lends what it refers to: a pointer.  A row lends its elements: the first one, their number, and the stride
             in elements (the descriptor keeps it in bytes); the row behind a nil name is no elements at all (spec 3.1, 4.1) #

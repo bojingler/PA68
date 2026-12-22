@@ -160,7 +160,9 @@ The three tools of the bootstrap base read their arguments themselves:
 - `--native` selects the native backend in `pa68c` (`doc/native.md`) and the compiled session in `pa68i`
   (`doc/repl.md`: every input is compiled, loaded into the process and entered; without the switch `pa68i`
   interprets).
-- `--target=TRIPLE` names the target of native text. Known: `x86_64-linux-gnu`, which is the default.
+- `--target=TRIPLE` names the target. Known: `x86_64-linux-gnu`, which is the default, and `wasm32-wasip1`
+  (WebAssembly with WASI preview 1), for which `pa68c` writes C only (`--native` is refused): the C text of the
+  reference interpreter of the browser, which `make web` builds (`doc/web.md`).
 - The dumping tools write their dump to the standard output; `--count` writes one line of counts instead, and
   `--all` (`pa68ir`) dumps the routines of the preludes too, which are otherwise only counted; `--vec-sites`
   (`pa68ir`) prints in the place of the dump what the compiler finds of each vector generator for the table of sites

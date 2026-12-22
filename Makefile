@@ -57,7 +57,7 @@ SEMA_DEPS    := $(S0)/modes.o $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.
 
 vpath %.a68 src/sysio src/lex src/boot src/syntax src/sema src/ir src/engine src/backend src/driver rt/core
 
-.PHONY: all stage0 runtime check-vec check-vec-device check-cuda-tools check-maps check-level check-baseline check-simd check-operators check-install chartables realconsts version check-version check check-one check-two print-checks check-generated check-dispatch check-limits check-start check-options check-skill check-codes check-writes check-repl check-sep check-septime check-jit check-jit-corpus check-math check-ffi fuzz-ffi check-workers check-par fuzz-par check-modgen fuzz-mod check-modlife fuzz-modlife fuzz-trims check-mcts check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf classification check-purity check-fp check-fp-stage1 check-lib clean
+.PHONY: all stage0 runtime check-vec check-vec-device check-cuda-tools check-maps check-level check-baseline check-simd check-operators check-install chartables realconsts version check-version check check-one check-two print-checks check-generated check-dispatch check-limits check-start check-options check-skill check-codes check-writes check-repl check-sep check-septime check-jit check-jit-corpus check-math check-ffi fuzz-ffi check-workers check-par fuzz-par check-modgen fuzz-mod check-modlife fuzz-modlife fuzz-trims check-mcts check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf classification check-purity check-fp check-fp-stage1 check-lib web check-web web-toolchain clean
 all: stage0 runtime
 stage0: $(addprefix $(S0)/,$(PROGRAMS)) $(O)/share/pa68/level | $(O)/share/pa68/prelude $(O)/share/pa68/lib
 # (X134) the build directory has an installation's layout where its tools look for their standard prelude: from
@@ -117,7 +117,7 @@ $(S0)/effects.o: $(S0)/primitives.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS)
 $(S0)/pa68effects.o: $(DRIVER_DEPS) $(S0)/effects.o $(S0)/primitives.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
 $(S0)/ir.o: $(SEMA_DEPS)
 $(S0)/lower.o: $(S0)/cabi.o $(S0)/ir.o $(S0)/effects.o $(S0)/primitives.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS)
-$(S0)/opt.o: $(S0)/ir.o $(SEMA_DEPS)
+$(S0)/opt.o: $(S0)/ir.o $(SEMA_DEPS) $(S0)/numtext.o $(S0)/bignum.o $(S0)/platform.o
 $(S0)/devsubset.o: $(S0)/cabi.o $(S0)/ir.o $(SEMA_DEPS)
 $(S0)/vecsites.o: $(S0)/ir.o $(SEMA_DEPS)
 # (X175) the listing of the IR with its source, for pa68c and pa68ir
@@ -130,7 +130,7 @@ $(S0)/numtext.o: $(S0)/platform.o $(S0)/bignum.o
 $(S0)/widenum.o:
 $(S0)/values.o: $(S0)/lexer.o $(S0)/modes.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/widenum.o
 $(S0)/cheader.o:
-$(S0)/cgen.o: $(S0)/devsubset.o $(S0)/vecsites.o $(S0)/cabi.o $(S0)/ir.o $(SEMA_DEPS) $(S0)/numtext.o $(S0)/bignum.o $(S0)/widenum.o $(S0)/cheader.o $(S0)/sysio.o
+$(S0)/cgen.o: $(S0)/devsubset.o $(S0)/vecsites.o $(S0)/cabi.o $(S0)/ir.o $(SEMA_DEPS) $(S0)/numtext.o $(S0)/bignum.o $(S0)/widenum.o $(S0)/cheader.o $(S0)/sysio.o $(S0)/targets.o
 $(S0)/targets.o:
 $(S0)/cabi.o: $(SEMA_DEPS)
 $(S0)/amdmaps.o:
@@ -201,7 +201,8 @@ $(addprefix $(S0)/,$(PROGRAMS)): $(S0)/ownstack.o $(S0)/hosttext.o $(S0)/wholefi
 CARGO       ?= cargo
 CC          ?= gcc
 # floating-point policy (manifest 9, D37): no fused contraction, no compile-time folding of the elementary functions (their bits come from libm at run time in every engine)
-PA68_CFLAGS ?= -std=gnu11 -O2 -g -w -fno-strict-aliasing -fwrapv -ffp-contract=off $(foreach f,exp log log10 sin cos tan asin acos atan atan2 pow,-fno-builtin-$(f) -fno-builtin-$(f)l -fno-builtin-$(f)f)
+PA68_NO_BUILTINS := $(foreach f,exp log log10 sin cos tan asin acos atan atan2 pow,-fno-builtin-$(f) -fno-builtin-$(f)l -fno-builtin-$(f)f)
+PA68_CFLAGS ?= -std=gnu11 -O2 -g -w -fno-strict-aliasing -fwrapv -ffp-contract=off $(PA68_NO_BUILTINS)
 # the build's level (PA68_MARCH, above): before X170b the C compiler's default, which was x86-64-v3 here
 override PA68_CFLAGS += $(PA68_ARCH)
 # the runtime's objects are linked with the text the native emitter writes, which is legacy SSE.  A C compiler whose
@@ -1184,6 +1185,84 @@ $(S1C)/%: src/driver/%.a68 $(ALL_MODULES) $(S0)/pa68c $(S0)/pa68cc $(RT)/libpa68
 stage1-c: $(addprefix $(S1C)/,$(STAGE1_PROGRAMS))
 check-fixpoint-c: $(S1C)/pa68c $(S1C)/pa68ir
 > python3 tests/tools/fixpoint-check.py --stage0 $(S0) --stage1 $(S1C) --out $(S1C)/fixpoint --jobs $(FIXPOINT_JOBS) --modules $(ALL_MODULES)
+# ---- (W1, D128) the reference interpreter for WebAssembly, the engine of the browser's page (doc/web.md) ----
+# The stage-1 pa68run through C, written for the target wasm32-wasip1 (pa68c --target=wasm32-wasip1: no statement of
+# x86's in the text), with the runtime core written so too, the runtime in its browser configuration (rt/c/pa68web.c in
+# the place of pa68par.c, pa68ffi.c and pa68platform.c: one thread, no signal, no loader) and the system layer built for
+# wasm32-wasip1, compiled and linked by wasi-sdk's clang.  web/pa68.js answers WASI from a file system in memory, in a page
+# and under Node (pa68wrun, the engine of check-web).  The toolchain lies under $(WASM_DIR) (contrib/download_prerequisites
+# --only wasm); `make all` and the other checks do not need it
+WASM_DIR    ?= $(PREREQ)/wasm
+WASI_SDK    ?= $(WASM_DIR)/wasi-sdk-35.0-x86_64-linux
+WASM_CARGO  ?= RUSTUP_HOME=$(WASM_DIR)/rustup CARGO_HOME=$(WASM_DIR)/cargo $(WASM_DIR)/cargo/bin/cargo
+NODE        ?= $(PREREQ)/node/node-v26.13.0-linux-x64/bin/node
+WEB         := $(O)/web
+WASM_CC     := $(WASI_SDK)/bin/clang --target=wasm32-wasip1
+# the floating-point policy of the C path (PA68_CFLAGS: no fused contraction, no folding of the elementary functions) at
+# -O2; setjmp and longjmp through WebAssembly's exceptions (wasi-sdk's libsetjmp)
+WASM_CFLAGS := -std=gnu11 -O2 -w -fno-strict-aliasing -fwrapv -ffp-contract=off $(PA68_NO_BUILTINS) -mllvm -wasm-enable-sjlj
+# the frames of the C text lie on a stack in the linear memory, 64 MiB; the memory grows to the 4 GiB of wasm32 at the most;
+# the glue reads the stack pointer to tell that stack's end from another fault (web/pa68.js)
+WASM_LDFLAGS := -Wl,-z,stack-size=67108864 -Wl,--max-memory=4294967296 -Wl,--export=__stack_pointer -Wl,--strip-debug -lsetjmp
+web: $(WEB)/pa68run.wasm $(WEB)/pa68.js $(WEB)/node-run.js $(WEB)/pa68wrun
+$(WEB):
+> mkdir -p $@
+web-toolchain:
+> @test -x $(WASI_SDK)/bin/clang || { echo "make web: no wasi-sdk in $(WASI_SDK) (contrib/download_prerequisites --only wasm)"; exit 2; }
+> @test -x $(WASM_DIR)/cargo/bin/cargo || { echo "make web: no Rust toolchain in $(WASM_DIR) (contrib/download_prerequisites --only wasm)"; exit 2; }
+$(WEB)/pa68run.c: src/driver/pa68run.a68 $(ALL_MODULES) $(S0)/pa68c | $(WEB)
+> $(S0)/pa68c $(ALL_PRELUDES) $(PA68_OPT) --target=wasm32-wasip1 -o $@ $<
+$(WEB)/rtcore.c: rt/core/rtcore.a68 rt/core/numtext.a68 rt/core/bignum.a68 rt/core/realmath.a68 rt/core/realmathl.a68 src/sysio/platform_pa68.a68 rt/prelude/standard.a68 rt/prelude/ga68compat.a68 $(S0)/pa68c | $(WEB)
+> $(S0)/pa68c $(RT_PRELUDES) --runtime --target=wasm32-wasip1 -o $@.new rt/core/rtcore.a68
+> grep -qxF '/* pa68 core: $(RT_CORE_UNITS) */' $@.new || { echo "the runtime core for WebAssembly does not elaborate the units the Makefile expects (RT_CORE_UNITS)"; exit 1; }
+> mv $@.new $@
+$(WEB)/pa68run.o: $(WEB)/pa68run.c | web-toolchain
+> $(WASM_CC) $(WASM_CFLAGS) -c $< -o $@
+$(WEB)/rtcore.o: $(WEB)/rtcore.c | web-toolchain
+> $(WASM_CC) $(WASM_CFLAGS) -c $< -o $@
+$(WEB)/pa68web.o: rt/c/pa68web.c rt/c/pa68rt.h | $(WEB) web-toolchain
+> $(WASM_CC) $(WASM_CFLAGS) -I rt/c -c $< -o $@
+$(WEB)/libpa68sys.a: rt/sys/Cargo.toml rt/sys/src/lib.rs rt/sys/src/gc.rs | $(WEB) web-toolchain
+> cd rt/sys && $(WASM_CARGO) build --release --offline --quiet --target wasm32-wasip1 --target-dir $(WEB)/sys
+> cp $(WEB)/sys/wasm32-wasip1/release/libpa68sys.a $@
+# a function the C text declares with other types than its definition has links, and traps where it is called: the link
+# says so in a warning, which stops the build here
+$(WEB)/pa68run.wasm: $(WEB)/pa68run.o $(WEB)/rtcore.o $(WEB)/pa68web.o $(WEB)/libpa68sys.a
+> $(WASM_CC) -O2 $^ $(WASM_LDFLAGS) -o $@.new 2> $@.log || { cat $@.log; exit 1; }
+> if grep -q "signature mismatch" $@.log; then cat $@.log; echo "make web: a C function is declared with other types than it has"; rm -f $@.new; exit 1; fi
+> mv $@.new $@
+$(WEB)/pa68.js: web/pa68.js | $(WEB)
+> cp $< $@
+$(WEB)/node-run.js: web/node-run.js | $(WEB)
+> cp $< $@
+$(WEB)/pa68wrun: tools/pa68wrun.in Makefile | $(WEB)
+> sed -e 's|@NODE@|$(NODE)|g' $< > $@.new && chmod 755 $@.new && mv $@.new $@
+# (W1) the browser's engine under Node: the run tests, the transput tests, the library and module tests and the corpora
+# as check-shipped gives them to the stage-1 interpreter, and tests/web; what the browser's configuration refuses is in
+# tests/web/refused.txt, each test failing as its kind says (run-check.py --refused), and a test that passes there is said
+# (W1) the check needs the WebAssembly toolchain (contrib/download_prerequisites --only wasm): where wasi-sdk's clang or
+# the Rust toolchain is not there it says so and ends with 0, so that make check needs none of it (make web itself stops
+# with 2); a toolchain that is there and fails fails the check
+WEB_TOOLCHAIN := $(and $(wildcard $(WASI_SDK)/bin/clang),$(wildcard $(WASM_DIR)/cargo/bin/cargo))
+ifeq ($(WEB_TOOLCHAIN),)
+check-web:
+> @echo "check-web: not tried: no WebAssembly toolchain (contrib/download_prerequisites --only wasm)"
+else
+check-web: web
+> python3 tests/tools/run-check.py --engine $(WEB)/pa68wrun --prereq $(PREREQ) --flags "--standard rt/prelude/standard.a68" \
+>   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/run/corpus-allow.txt --refused tests/web/refused.txt \
+>   --own tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68 tests/lib/*.a68 $(MOD_TESTS) tests/web/*.a68 --jobs $(CHECK_JOBS) --timeout 300
+# and with the optimiser, whose map over the routines is the one DPAR FOR of the interpreter's own text (rt/c/pa68web.c runs it);
+# not the refusals of a LONG COMPL and of a variable, whose first instruction of the mode the optimiser moves (forwarding)
+> python3 tests/tools/run-check.py --engine $(WEB)/pa68wrun --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68 --opt" \
+>   --gnu-prelude rt/prelude/ga68compat.a68 --refused tests/web/refused.txt --own tests/transput/*.a68 tests/run/real_shorter.a68 \
+>   tests/web/fail_long_real.a68 tests/web/fail_long_long_real.a68 tests/web/fail_long_real_leng.a68 \
+>   tests/web/fail_long_real_prelude.a68 tests/web/fail_long_real_field.a68 tests/web/fail_long_real_row.a68 \
+>   tests/web/long_real_untaken.a68 tests/web/fail_short_random.a68 --jobs $(CHECK_JOBS) --timeout 300
+# every routine, operator and constant of the prelude whose modes hold a LONG real or complex, applied by a program,
+# refused at the program's line with the optimiser and without it (the review of W1: LENG of a COMPL put in place)
+> python3 tests/tools/weblong-check.py --engine $(WEB)/pa68wrun --jobs $(CHECK_JOBS)
+endif
 # (the stage-0 tools need a stack that grows with their input: the recipe shell gives it, tools/limits.sh)
 
 # (X135) the runtime from the tools of the build directory (the wrappers name no directory: they find theirs)
@@ -1246,7 +1325,7 @@ check-version: stage0 runtime
 # target is placed by what the halves take (V11: in a validation the first took 12 minutes and the second 6 until
 # check-lib went to the second).
 CHECKS_ONE := check-style check-version check-prelude check-generated check-dispatch check-limits check-start check-level check-baseline check-simd check-options check-skill check-codes check-testlists check-writes check-ffi check-repl check-shipped check-jit check-mcts check-dwarf check-purity check-fuzz
-CHECKS_TWO := check-vec check-cuda-tools check-coexec check-install check-lex check-boot check-syntax check-modes check-ident check-coerce check-operators check-scope check-effects check-ir check-run check-self check-c check-native check-native-run check-maps check-par check-modgen check-modlife check-sep check-gc check-fp check-opt check-lib
+CHECKS_TWO := check-vec check-cuda-tools check-coexec check-install check-lex check-boot check-syntax check-modes check-ident check-coerce check-operators check-scope check-effects check-ir check-run check-self check-c check-native check-native-run check-maps check-par check-modgen check-modlife check-sep check-gc check-fp check-opt check-lib check-web
 check: $(CHECKS_ONE) $(CHECKS_TWO)
 check-one: $(CHECKS_ONE)
 check-two: $(CHECKS_TWO)
@@ -1257,7 +1336,7 @@ print-checks:
 # ---- the house style (decision D30): every source but the lexer's regime tests is in the form pa68restyle writes ----
 STYLED_SOURCES := $(wildcard src/*/*.a68 rt/prelude/transput.a68 rt/prelude/formats.a68 rt/prelude/binary.a68 rt/prelude/platform.a68 rt/prelude/modules.a68 rt/prelude/ga68compat.a68 rt/prelude/jit_pa68.a68 rt/core/*.a68 rt/lib/*.a68 tests/lib/*.a68 tests/lib/compiled/*.a68 tests/mod/*.a68 tests/mod/inc/*.a68 tests/mod/inc/*.a68.md tests/core/*.a68 tests/fp/*.a68 tests/opt/*.a68 tests/tune/*.a68 \
                   tests/boot/*.a68 tests/boot/*.a68.md tests/syntax/*.a68 tests/modes/*.a68 tests/ident/*.a68 tests/coerce/*.a68 tests/scope/*.a68 \
-                  tests/effects/*.a68 tests/ir/*.a68 tests/ir/listing/*.a68 tests/ir/listing/*.a68.md tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68 tests/c/*.a68 tests/limits/*.a68 tests/stackend/*.a68 tests/walks/*.a68 \
+                  tests/effects/*.a68 tests/ir/*.a68 tests/ir/listing/*.a68 tests/ir/listing/*.a68.md tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68 tests/web/*.a68 tests/c/*.a68 tests/limits/*.a68 tests/stackend/*.a68 tests/walks/*.a68 \
                   tests/sep/*/*.a68 tests/septime/*/*.a68 tests/vec/*.a68 tests/vec/mod/*.a68 tests/vec/devices/*.a68 tests/vec/offer/*.a68 tests/vec/bodies/*.a68 tests/vec/late/*.a68 tests/vec/cpath/*.a68)
 check-style: $(S0)/pa68restyle
 > $(S0)/pa68restyle --modes tools/restyle-modes.txt --check $(STYLED_SOURCES)

@@ -1,0 +1,21 @@
+COMMENT real_shorter - what the standard environment computes in LONG REAL for the shorter reals, and the far ends of
+  ENTIER and ROUND, in a program that names no LONG mode (W1, D128).  The prelude reads a REAL through LONG REAL (the
+  text converted in the format's own bits, compared with LENG max real, then SHORTEN), and the reference interpreter
+  takes ENTIER and ROUND of a real at or beyond 2^63 through the low bits of its host's LONG REAL (pa_wide_of_whole of
+  rt/c/pa68rt.h: the x87 format, or binary128 where the interpreter is built for WebAssembly).  The browser's engine,
+  which refuses LONG REAL, runs this program to its end, and every engine prints the same.  Without the overflow
+  check a result beyond the integers is its low bits (D27), and an infinity's is 0 COMMENT
+PR check no-overflow, no-real PR
+BEGIN
+  REAL a, b; SHORT REAL c;
+  read ((a, b, c));
+  print ((a = 2.5, " ", b = 1.0e-300, " ", c = SHORTEN 0.5, " ", ABS (a - 2.5) < small_real, new_line));
+  STRING text := "3.25 7.0e5"; FILE f; associate (f, text);
+  REAL d, e; get (f, (d, e)); close (f);
+  print ((whole (ENTIER (d * 4.0), 0), " ", whole (ROUND e, 0), new_line));
+  [] REAL far = (9223372036854775808.0, -9223372036854775808.0, 18446744073709551616.0, 1.0e30, -1.0e30,
+                 1267650600228229401496703205376.0, 13835058055282163712.0, 9223372036854774784.0, -9223372036854777856.0);
+  FOR i TO UPB far DO print ((whole (ENTIER far[i], 0), " ", whole (ROUND far[i], 0), new_line)) OD;
+  REAL inf = max_real * 2.0;
+  print ((whole (ENTIER inf, 0), " ", whole (ROUND (-inf), 0), new_line))
+END

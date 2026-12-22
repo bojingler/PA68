@@ -132,3 +132,59 @@ without the notices of the Apache License. One routine of the bundled libm
 
 Rust's own account of these licences is the file COPYRIGHT-library.html of a
 Rust toolchain (share/doc/rust).
+
+===============================================================================
+4. The web package (WebAssembly)
+===============================================================================
+
+The reference interpreter built for WebAssembly (make web: pa68run.wasm,
+doc/web.md), which the web package carries, contains beside PA/68's own text:
+
+  wasi-libc (as wasi-sdk 35.0 ships it, wasi-libc 1b72a152edb3), the C library
+  for WebAssembly, and its libsetjmp: under the MIT License, one of the
+  licences it offers (the permission notice of section 3), with parts from
+    musl (libc-top-half/musl): MIT
+      Copyright (c) 2005-2020 Rich Felker, et al.
+      and its mathematical library, much of it Copyright (c) 1993, 2004 Sun
+      Microsystems, 2003-2011 David Schultz, 2003-2009 Steven G. Kargl,
+      2003-2009 Bruce D. Evans, 2008 Stephen L. Moshier or 2017-2018 Arm
+      Limited, under permissive terms (Sun's notice is that of section 3)
+    cloudlibc (libc-bottom-half/cloudlibc): BSD-2-Clause, notice below
+    dlmalloc: CC0 (public domain): no notice is asked
+  Rust's standard library and the crates it is built from, for the target
+  wasm32-wasip1 as Rust 1.100.1 builds them: std, core, alloc, panic_abort,
+  unwind, std_detect; compiler_builtins 0.1.160, adler2 2.0.1, cfg-if 1.0.4,
+  hashbrown 0.17.1, libc 0.2.189, miniz_oxide 0.9.1, rustc-demangle 0.1.28,
+  under the MIT License with the notices of section 3 (compiler_builtins is
+  the arithmetic of long double and of 128-bit integers in software; no
+  member of LLVM's compiler-rt is linked); and wasip1 1.0.0 (the
+  bindings of WASI preview 1), under Apache-2.0 WITH LLVM-exception, one of the
+  licences it offers
+
+The package's other files: web/pa68.js (PA/68's own), the standard prelude
+and the GNU prelude, and the library with the Unicode data of section 1.
+
+cloudlibc's notice:
+
+    Copyright (c) 2015-2017 Nuxi (https://nuxi.nl/) and contributors.
+    
+    Redistribution and use in source and binary forms, with or without
+    modification, are permitted provided that the following conditions
+    are met:
+    1. Redistributions of source code must retain the above copyright
+       notice, this list of conditions and the following disclaimer.
+    2. Redistributions in binary form must reproduce the above copyright
+       notice, this list of conditions and the following disclaimer in the
+       documentation and/or other materials provided with the distribution.
+    
+    THIS SOFTWARE IS PROVIDED BY THE AUTHOR AND CONTRIBUTORS ``AS IS'' AND
+    ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+    IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+    ARE DISCLAIMED.  IN NO EVENT SHALL THE AUTHOR OR CONTRIBUTORS BE LIABLE
+    FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+    DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
+    OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+    HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+    LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
+    OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
+    SUCH DAMAGE.

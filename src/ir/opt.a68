@@ -6,7 +6,7 @@ COMMENT OPT - the IR optimiser (Foundation 7.1, "Optimization": semantics-preser
   Values are SSA: an instruction defines its value once and the slot of the value holds its last
   elaboration, so an operand may name any earlier instruction that dominates the use. COMMENT
 MODULE OPT =
-ACCESS LEXER, SKELETON, PARSER, COMPILATION, MODES, IR
+ACCESS LEXER, SKELETON, PARSER, COMPILATION, MODES, IR, NUMTEXT
 DEF
   PURE PROC ends_block = (INT op) BOOL:
     op = io_br OR op = io_brfalse OR op = io_brcase OR op = io_jump OR op = io_ret OR op = io_stop;
@@ -190,6 +190,15 @@ DEF
             copied, its values join the frame of the routine that holds it, which clears them at every call (the
             prelude's message for a write the system refused, copied into the routines that write a character, made
             them 3 % slower) #
+          COMMENT (W1) where the reference interpreter refuses LONG REAL (a host whose long double is not the x87 format:
+            NUMTEXT's host_real_bits above 64, the browser's engine), no routine with an instruction of a LONG real or
+            complex mode, or of a name, a row or a structure of one, is put in place: copied, its instructions would keep
+            the nodes of the standard environment, which the refusal exempts (interp.a68, long_refused), and a value
+            the program asked for would be made unrefused (LENG of a COMPL).  The modes are those the interpreter's walk
+            goes through; a mode the table gained behind the walk counts as one.  On x86-64 nothing is asked COMMENT
+          BOOL keep_long = host_real_bits > 64;
+          [] BOOL long_mode = (keep_long | modes_with_long_reals (t) | LOC [1 : 0] BOOL);
+          PROC holds_long = (INT m) BOOL: (m < 1 | FALSE |: m > UPB long_mode | TRUE | long_mode[canonical (t, m)]);
           PROC body_ok = (INT r) BOOL:
             BEGIN Routine rt = routines[r]; BOOL ok := kind OF rt = rk_routine AND count OF rt <= budget AND NOT jump_target[r] AND nparams OF rt <= 8;
                   INT nret := 0; BOOL fails := FALSE, branches := FALSE;
@@ -199,7 +208,8 @@ DEF
                        OR op = io_env OR op = io_capture THEN ok := FALSE FI;
                     IF op = io_ret THEN nret +:= 1 FI;
                     IF op = io_br OR op = io_brfalse OR op = io_brcase THEN branches := TRUE FI;
-                    IF op = io_hole AND failing > 0 THEN fails := fails OR a OF old[i] = failing FI
+                    IF op = io_hole AND failing > 0 THEN fails := fails OR a OF old[i] = failing FI;
+                    IF keep_long THEN IF holds_long (mode OF old[i]) THEN ok := FALSE FI FI
                   OD;
                   ok AND nret >= 1 AND NOT (fails AND NOT branches)
             END;

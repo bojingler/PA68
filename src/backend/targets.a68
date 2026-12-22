@@ -56,16 +56,19 @@ DEF
   PUB INT emitter_amd64_sysv = 1;   { module AMDSYSV: x86-64 (AMD64), System V calling convention, ELF, GNU assembler }
 
   PUB Target x86_64_linux_gnu = ("x86_64-linux-gnu", "x86_64", "linux", emitter_amd64_sysv, 8, 200, ".data.rel.ro", "_setjmp", ".note.GNU-stack", 2, -3, 2, -2, cpu_generic);
+  { (W1) WebAssembly with WASI preview 1: a target of the C backend's text only (no emitter), for the reference
+    interpreter of the browser (doc/web.md); the sizes a program has are the host's (the parser asks host_target) }
+  PUB Target wasm32_wasip1 = ("wasm32-wasip1", "wasm32", "wasi", 0, 4, 0, "", "", "", 2, -3, 2, -2, cpu_generic);
   PUB Target no_target = ("", "", "", 0, 0, 0, "", "", "", 0, 0, 0, 0, cpu_generic);
   PUB Target host_target = x86_64_linux_gnu;   { the target this compiler is built for }
 
   PUB PROC target_named = (STRING name) Target:   { the target of a GNU triple, no_target for an unknown one }
-    BEGIN [] Target known = (x86_64_linux_gnu, no_target); Target found := no_target;
+    BEGIN [] Target known = (x86_64_linux_gnu, wasm32_wasip1, no_target); Target found := no_target;
           FOR i TO UPB known DO IF name OF known[i] = name THEN found := known[i] FI OD;
           found
     END;
 
-  PUB PROC known_target_names = STRING: "x86_64-linux-gnu";
+  PUB PROC known_target_names = STRING: "x86_64-linux-gnu wasm32-wasip1";
 
   PUB PROC cpu_named = (STRING name) Cpu:   { the processor of that name; the generic one with an empty name for an unknown one }
     BEGIN [] Cpu known = (cpu_generic, cpu_zen5, cpu_x86_64, cpu_x86_64_v3, cpu_x86_64_v4, cpu_generic_v4); Cpu found := cpu_generic; BOOL hit := FALSE;

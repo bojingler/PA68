@@ -127,6 +127,8 @@ double pa_x_ffi_nan_as(double v, int64_t form) {
   uint64_t u; memcpy(&u, &v, 8); u = (u & 0x8000000000000000ull) | 0x7ff8000000000000ull; memcpy(&v, &u, 8);
   return v;
 }
+/* (W1) the width of the host's addresses, for the bound of the interpreter's own rows (FOREIGNCALLS) */
+int64_t pa_x_ffi_address_bits(int64_t unused) { (void)unused; return (int64_t)(sizeof(void *) * 8); }
 double pa_x_ffi_get_real(int64_t address, int64_t kind) {
   float f; double d;
   if (kind == 1) {

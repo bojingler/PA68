@@ -126,6 +126,9 @@ DEF
   PUB PROC foreign_get_real = (TINT address, BOOL short) TREAL: c_get_real (address, (short | tint_of (LENG 1) | tint_zero));
   { (X212) a NaN as binary32 (form 1) or FP8 and FP4 (form 2) hold it; a number as it is }
   PUB PROC foreign_nan_as = (TREAL x, INT form) TREAL: c_nan_as (x, tint_of (LENG form));
+  { (W1) the width of the host's addresses: 64 on x86-64, 32 on WebAssembly (the bound of the interpreter's own rows) }
+  PROC (TINT) TINT c_address_bits = NEST C "pa_x_ffi_address_bits";
+  PUB PROC foreign_address_bits = INT: SHORTEN long_of_tint (c_address_bits (tint_zero));
   PUB PROC foreign_get_long_real = (TINT address) LONG REAL: long_real_taken (c_get_long_real (address));
 
   { a structure by value (spec/foreign_interface.md 3.1): the caller of this module lays it out in lent storage as C has it

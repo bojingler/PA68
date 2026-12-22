@@ -1,0 +1,7 @@
+COMMENT fail_long_compl - where LONG REAL is refused (the browser's engine, D128), a LONG COMPL is refused: it holds two
+  of them.  A test of the refusal, not an example COMMENT
+BEGIN
+  COMPL z = 1.0 I 2.0; print ((whole (ROUND im OF z, 0), new_line));
+  LONG COMPL w = LENG z;
+  IF re OF w > LONG 0.0 THEN print (("not reached", new_line)) FI
+END
