@@ -1,0 +1,5 @@
+COMMENT fail_reserved_applied - a program that accesses a module which declares reserved words of the extensions and applies one
+  of them, AWAIT as the operator the module declares: refused at the module's declarations, E-SYN-53, never resolved silently
+  (Foundation 1.7, 10.3) COMMENT
+ACCESS Reserves
+BEGIN REAL x = AWAIT 2.5; print ((fixed (x, 0, 1), new_line)) END

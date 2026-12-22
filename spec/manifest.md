@@ -313,9 +313,9 @@ word of the module facility), and the message names `--report`.
 
 5.3 The compiler records the profile in its text: a line `/* pa68 profile: report */` (C) or
 `# pa68 profile: report` (assembly) behind the lines of the link pragmats; a text without it is of the
-extended profile. Interface files (`spec/modules.md` §5) are not built yet; imports across profiles
-(Foundation §1.7, `spec/modules.md` §4.5) do not arise while a program of the Report profile accesses
-no module.
+extended profile. No word of 5.2 is imported from a module (Foundation §1.7, Amendment 6): a module is
+extended-profile text (Foundation §0.3) and cannot declare one. A program of the Report profile that
+accesses modules (`spec/modules.md` §4.5) does not arise while the facility is disabled there (5.2).
 
 5.4 What the Report profile leaves as it is: the comment form `{ … }` and Markdown documents (4.4,
 4.8), which no Report program contains outside its comments and denotations (Foundation §1.1 gives
@@ -639,7 +639,7 @@ A compiled program depends at run time only on `libc` (with `libm`) and the PA/6
 ## 12. Implementation status (stage 1, 2026-11-07)
 
 Milestone D (Foundation §11.4) was reached on 2026-11-07: every diagnostic code of §10.3.1 but `E-LEX-1`
-(which waits for profiles and module imports) has its positive and negative test, the purity
+(retired by Amendment 6) has its positive and negative test, the purity
 classification is `doc/purity.md`, the floating-point policy is implemented and `make check-fp` shows the
 reference, C and native engines agreeing bit for bit, and the first extension libraries are `rt/lib`
 (`doc/libraries.md`).

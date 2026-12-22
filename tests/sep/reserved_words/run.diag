@@ -1,0 +1,21 @@
+-- a module that declares them, compiled for itself
+reserves.a68:3:12: error E-SYN-53: VEC is a reserved word of the extensions: a program that declares it is read in the Report profile (--report)
+reserves.a68:3:32: error E-SYN-53: FUT is a reserved word of the extensions: a program that declares it is read in the Report profile (--report)
+reserves.a68:4:12: error E-SYN-53: DPAR is a reserved word of the extensions: a program that declares it is read in the Report profile (--report)
+reserves.a68:5:10: error E-SYN-53: DPAR is a reserved word of the extensions: a program that declares it is read in the Report profile (--report)
+reserves.a68:6:10: error E-SYN-53: ASYNC is a reserved word of the extensions: a program that declares it is read in the Report profile (--report)
+reserves.a68:6:34: error E-SYN-53: AWAIT is a reserved word of the extensions: a program that declares it is read in the Report profile (--report)
+reserves.a68:7:12: error E-SYN-53: SNAPSHOT is a reserved word of the extensions: a program that declares it is read in the Report profile (--report)
+reserves.a68:8:8: error E-SYN-53: PURE is a reserved word of the extensions: a program that declares it is read in the Report profile (--report)
+status 3
+-- an older module
+7
+8
+-- its interface with words reserved since, unapplied
+older.a68:3:12: error E-SYN-53: VEC is a reserved word of the extensions: a program that declares it is read in the Report profile (--report)
+older.a68:4:10: error E-SYN-53: AWAIT is a reserved word of the extensions: a program that declares it is read in the Report profile (--report)
+status 3
+-- its interface with words reserved since, applied
+older.a68:3:12: error E-SYN-53: VEC is a reserved word of the extensions: a program that declares it is read in the Report profile (--report)
+older.a68:4:10: error E-SYN-53: AWAIT is a reserved word of the extensions: a program that declares it is read in the Report profile (--report)
+status 3

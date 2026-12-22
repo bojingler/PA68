@@ -1,0 +1,13 @@
+COMMENT reserves - a module that declares the words the extensions reserve, as mode indications, operators and priorities, and
+  publicizes them (Foundation 1.7, 10.3): a module is text of the extended profile in every compilation that reads it, so
+  each is E-SYN-53 where it is declared, and no module publicizes one COMMENT
+MODULE Reserves =
+DEF
+  PUB MODE Vec = [1 : 2] REAL, Fut = INT;
+  PUB PRIO DPAR = 5;
+  PUB OP DPAR = (INT a, b) INT: a - b;
+  PUB OP ASYNC = (INT a) INT: a, AWAIT = (REAL a) REAL: a;
+  PUB MODE Snapshot = STRUCT (INT left, right);
+  MODE Pure = BOOL;
+  PUB INT plain = 7
+FED

@@ -7,6 +7,12 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-22
 
+- **X249a**: Foundation Amendment 6 (the owner's text): a profile is a program's alone and a module is extended-profile
+  text in every compilation, so no collision with a reserved word arises on import and `E-LEX-1` is retired; §3.8
+  compares the state of the file. The companions' passages stand as the owner's entries have them. Tests that §10.3
+  asks for: the seven words declared by a program in each profile (`tests/run/report_words.a68`,
+  `fail_reserved_words.a68`), and by a module found by a program, compiled for itself and read through an interface
+  made before a word was reserved (`tests/mod/fail_reserved_*.a68`, `tests/sep/reserved_words`).
 - **W1** `e6582b4`: the reference interpreter built for WebAssembly, the engine of a page in a browser (decision D128;
   `doc/web.md`): `make web` compiles the stage-1 `pa68run` through C for `wasm32-wasip1` (`pa68c --target=wasm32-wasip1`,
   whose differences from x86-64's C text stand in one place of the C backend) with wasi-sdk's clang, the runtime in a

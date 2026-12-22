@@ -1,0 +1,10 @@
+MODULE Reserves =
+DEF
+  PUB MODE Vec = [1 : 2] REAL, Fut = INT;
+  PUB PRIO DPAR = 5;
+  PUB OP DPAR = (INT a, b) INT: a - b;
+  PUB OP ASYNC = (INT a) INT: a, AWAIT = (REAL a) REAL: a;
+  PUB MODE Snapshot = STRUCT (INT left, right);
+  MODE Pure = BOOL;
+  PUB INT plain = 7
+FED

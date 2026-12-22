@@ -1,0 +1,19 @@
+COMMENT fail_reserved_words - every reserved word of the extensions (Foundation 1.7: DPAR, ASYNC, AWAIT, SNAPSHOT, FUT, PURE, VEC)
+  declared in a program of the extended profile as a mode indication, with a priority and as an operator: E-SYN-53 at each,
+  also where nothing applies the word (report_words.a68 has the same declarations in the Report profile) COMMENT
+BEGIN
+  BEGIN
+    MODE Dpar = INT, Async = REAL, Await = BOOL, Snapshot = CHAR;
+    MODE Fut = [1 : 2] INT, Pure = STRUCT (INT a, b), Vec = REF INT;
+    SKIP
+  END;
+  BEGIN
+    PRIO DPAR = 1, ASYNC = 2, AWAIT = 3, SNAPSHOT = 4, FUT = 5, PURE = 6, VEC = 7;
+    SKIP
+  END;
+  BEGIN
+    OP DPAR = (INT a) INT: a, ASYNC = (INT a) INT: a, AWAIT = (INT a) INT: a, SNAPSHOT = (INT a) INT: a;
+    OP FUT = (INT a) INT: a, PURE = (INT a) INT: a, VEC = (INT a) INT: a;
+    SKIP
+  END
+END

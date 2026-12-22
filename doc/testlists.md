@@ -1,7 +1,8 @@
 # The Foundation's test lists against the tests
 
 Foundation 1.3.1 (`spec/foundation_specification.md`) says in its section 10.3 which tests the rules of its Amendments 2
-to 5 shall have: transput events reported as mended (Amendment 2, §3.8), `deadlock` with durable callbacks (Amendment 3,
+to 6 shall have: transput events reported as mended (Amendment 2, §3.8, with Amendment 6's state of the file), the
+reserved words of the extensions (Amendment 6, §1.7), `deadlock` with durable callbacks (Amendment 3,
 §4.3), labels and completers in a module (Amendment 4, §4.10), the declarers of the qualified modes (Amendment 4,
 §2.13.1) and the operators that widen an integral operand (Amendment 5, §9.1; with §10.9's inputs). Amendment 1 (§4.3:
 one failure of several constituents, a failure before `deadlock`) has no list there, and §10.4 adds three entries to its
@@ -20,7 +21,7 @@ programs (`pa68run`, `pa68i`, `pa68crun`, `pa68nrun`, `pa68jrun`) and the test, 
 where the line runs the test itself (a check tool that is its programs' peer, as `mended-check.py`): a line that hands a
 test to the compiler or to a dump only (the IR listing, the levels and homes of the native text, the devices' texts, the
 golden dumps of a pass) does not run it, and the tests that the separate compilation's tool runs (`sep-check.py`, given
-the build and not an engine) are named in the rows' prose, not counted. Every part of the five lists (cut at their
+the build and not an engine) are named in the rows' prose, not counted. Every part of the six lists (cut at their
 semicolons, colons, commas and full stops) is quoted by some row of either table, so a row dropped whose words were the
 only quotation of a part is told, and so is an item the owner adds.
 
@@ -70,11 +71,21 @@ converted on output (RR 10.3.3.1.b) does not arise in PA/68 (below, U1).
 | E16 | "each event that the Report does not test again": a character error on input, mended, and with a suggestion that is not expected (F4) | `tests/transput/event_mended.a68`, `tests/transput/fail_not_mended_char.a68`, `tests/transput/fail_not_mended_char_formatted.a68`, `tests/transput/fail_char_suggestion.a68`, `tests/transput/fail_char_mood.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped`, `check-testlists` | ref aot jit opt workers |
 | E17 | "each event that the Report does not test again": the logical end reached by `set`, a routine that yields `TRUE` having changed nothing, and the transput goes on | `tests/transput/pages.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped`, `check-testlists` | ref aot jit opt workers |
 | E18 | "The origin position is that of the call of the transput or layout routine during which the event arose; the message names the event and the position in the file." (§3.8): the program's call of `print`, `write`, `printf`, `read` and `readf` (the routines of the prelude around `put` and `get`), a call through a routine variable, a call inside a routine of a format and the `putf` around it, an event routine left by a jump to the program and into an outer event routine, a constituent of a parallel clause halted at `DOWN` and one inside a call of a C function marked `BLOCKING`, a formula whose operator is a routine of the transput, a jump out of a mode's bound, a second name for a routine of the prelude, a routine of the program's; the failure tests of E6 to E10 compare their positions exactly | `tests/transput/fail_origin_print.a68`, `tests/transput/fail_origin_write.a68`, `tests/transput/fail_origin_printf.a68`, `tests/transput/fail_origin_read.a68`, `tests/transput/fail_origin_readf.a68`, `tests/transput/fail_origin_value.a68`, `tests/transput/fail_origin_format_unit.a68`, `tests/transput/fail_origin_format_outer.a68`, `tests/transput/fail_origin_jump_program.a68`, `tests/transput/fail_origin_jump_routine.a68`, `tests/transput/fail_origin_par.a68`, `tests/transput/fail_origin_blocking.a68`, `tests/transput/fail_origin_op_space.a68`, `tests/transput/fail_origin_op_page.a68`, `tests/transput/fail_origin_op_inner.a68`, `tests/transput/fail_origin_op_stale.a68`, `tests/transput/fail_origin_bound_plain.a68`, `tests/transput/fail_origin_bound_thunk.a68`, `tests/transput/fail_origin_second_name.a68`, `tests/transput/fail_origin_own_routine.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped`, `check-testlists` | ref aot jit opt workers |
+| E19 | "For the state of the file (§3.8) they shall include, for each part of it, a routine that changes that part alone, leaves the condition standing and returns `TRUE`, which is called again": the position, the book and the logical end (`event_turns.a68`), what is written by a string and by a character, the format and its cursor, the character and binary moods, the terminator (`event_mended.a68`), an event routine (`event_view.a68`); PA/68's files have no conversion key | `tests/transput/event_turns.a68`, `tests/transput/event_mended.a68`, `tests/transput/event_view.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped`, `check-testlists` | ref aot jit opt workers |
+| E20 | "and for each of the following a routine that does that alone and returns `TRUE`, which yields the failure at the first test: an event routine given to the file again, a terminator made again as it was, the reading or the writing mood turned where the Report sets it again" | `tests/transput/fail_not_mended_itself.a68`, `tests/transput/fail_not_mended_term.a68`, `tests/transput/fail_not_mended_mood.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped`, `check-testlists` | ref aot jit opt workers |
 
 | Id | Item | Why no test |
 |---|---|---|
 | U1 | "a character that cannot be converted on output (RR 10.3.3.1.b)" | PA/68's files have no conversion key (`doc/transput.md`, "Books, channels, files"): every character is written as it is, so the routine for character errors is never called on output and the event does not arise; the three routines of the list cannot be called for it (F1) |
 | U2 | "a routine that returns `TRUE` many times in succession, each time after a change that leaves the condition standing, which is called every time": the format end | the Report does not ask the format end again behind a `TRUE`: it takes the new format, or calls `undefined` where there is none (RR 10.3.5.b), so a routine that changes something and gives no format is called once (E14, F3) |
+| U6 | "a position moved and taken back, and characters read with the position taken back" | PA/68 counts what was read as a change of the file: a routine that has read and stands where it was called is called again (F2) |
+
+## The reserved words of the extensions (Amendment 6, §1.7)
+
+| Id | Item | Tests | Run by | §10.7 |
+|---|---|---|---|---|
+| R1 | "The tests for the reserved words (§1.7) shall include: a program that declares them as mode indications, operators and priorities, accepted in the Report profile and rejected with `E-SYN-53` in the extended profile": each of the seven words in each of the three ways | `tests/run/report_words.a68`, `tests/run/report_profile.a68`, `tests/run/fail_reserved_words.a68`, `tests/run/fail_vec_reserved.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped` | ref aot jit opt |
+| R2 | "and a module that declares one of them and publishes it, rejected with `E-SYN-53` in its own text both where it is compiled for itself and where it is compiled with a program that accesses it, whether or not any text applies the word": found by a program that applies one of the words and by one that applies none; compiled for itself, and in the interface of a module compiled before a word was reserved (`tests/sep/reserved_words`: `sep-check.py` in `check-sep`) | `tests/mod/fail_reserved_applied.a68`, `tests/mod/fail_reserved_unapplied.a68` | `check-lib`, `check-opt` | ref aot jit opt |
 
 ## `deadlock` with durable callbacks (Amendment 3, §4.3)
 
@@ -184,13 +195,11 @@ they run in.
 
 - F1. §3.8 counts "a character that cannot be converted on output (RR 10.3.3.1.b)" among the events the Report tests
   again. PA/68 has no conversion key, so no character fails to convert on output and the event never arises (U1).
-- F2. §3.8 says what the test depends on: "the book linked to the file, the file's current position, and that book's
-  logical end and its bounds at that position". PA/68 compares more (decision D118 as X213 built it, manifest 7: the
-  view with its event routines and terminator, what was read or written, the moods, the format and its cursor), so a
-  routine that changes only one of those, leaves the book, the position, the logical end and the bounds as they were and
-  yields `TRUE` is asked again in PA/68 where §3.8 makes it `event not mended` at the first test
-  (`tests/transput/event_mended.a68` (d), (i) and (k) to (p), `event_view.a68`, `establish_pages.a68`'s line-end
-  routine). A routine that changes such a thing every time and never mends loops in PA/68.
+- F2. The state of the file that §3.8 compares is the one PA/68 compares (its view with its event routines and
+  terminator, position, logical end, moods, format and cursor), but for two parts: PA/68 counts what was read as a
+  change as well as what was written, and a value that takes no room (an empty string). A routine that has only read,
+  or written an empty string, and stands where it was called is asked again in PA/68, where §3.8 makes it `event not
+  mended` at the first test (`tests/transput/event_mended.a68` (o), (p), `event_paths.a68`).
 - F3. §3.8 makes the call of `undefined` behind a format-end routine that returns `TRUE` without a new format the
   failure `event not mended`. PA/68 does so where nothing of the file changed (`fail_not_mended_format.a68`) and calls
   the Report's `undefined` (`F-transput`, "the format is exhausted") where the routine changed something

@@ -83,7 +83,7 @@ Codes have the form `E-FAMILY-n`. The families and their authority:
 
 | Family | Area | Authority |
 |---|---|---|
-| `E-LEX-n` | lexical analysis (unworthy character, unterminated denotation, bad radix, bad string break, malformed format text) | this document; codes `E-LEX-1` (§1.7) is normative in the Foundation, `E-LEX-100` and above are implementation codes |
+| `E-LEX-n` | lexical analysis (unworthy character, unterminated denotation, bad radix, bad string break, malformed format text) | this document; `E-LEX-1` (Foundation §1.7) is retired and not used again (Amendment 6), `E-LEX-100` and above are implementation codes |
 | `E-SYN-n` | syntax | this document |
 | `E-ID-n` | identification (undeclared, multiply declared, priority) | this document |
 | `E-MODE-n` | modes, coercions, balancing | Foundation §2 (normative), implementation codes from 100 |

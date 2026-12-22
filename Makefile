@@ -703,6 +703,9 @@ MOD_TESTS += tests/mod/fail_module_labels.a68 tests/mod/module_clause_labels.a68
 MOD_TESTS += tests/mod/access_pragmat_clause.a68 tests/mod/access_pragmat_call.a68 tests/mod/access_pragmat_comma.a68 tests/mod/access_pragmat_head.a68 tests/mod/access_pragmat_def.a68 tests/mod/access_pragmat_par.a68 tests/mod/access_pragmat_chain.a68 tests/mod/access_pragmat_name.a68 tests/mod/access_pragmat_given.a68 tests/mod/access_pragmat_found.a68 tests/mod/access_pragmat_found_call.a68 tests/mod/access_pragmat_regress.a68 tests/mod/access_comments.a68 tests/mod/pragmats_everywhere.a68 tests/mod/fail_pub_pragmat_packet.a68
 # (X227) a module of a packet (static storage) publicizes a FUT variable nobody assigned: AWAIT of it is F-undefined-value
 MOD_TESTS += tests/mod/fail_await_static.a68
+# (X249) a module that declares the reserved words of the extensions (reserves.a68), found by a program that applies one and by
+# one that applies none: E-SYN-53 in the module's text (Foundation 1.7, 10.3)
+MOD_TESTS += tests/mod/fail_reserved_applied.a68 tests/mod/fail_reserved_unapplied.a68
 # (X242) the revocation by a jump to fin or a stop that revokes: what has ended, what lives on, the constituents
 MOD_TESTS += tests/mod/fail_fin_par_hook.a68 tests/mod/fail_fin_event.a68 tests/mod/fail_fin_event_block.a68 tests/mod/fail_stop_revokes_event.a68 tests/mod/fail_fin_from_event.a68 tests/mod/fail_fin_range_event.a68 tests/mod/fail_fin_range_hook.a68 tests/mod/fail_fin_siblings.a68 tests/mod/fail_fin_siblings_halted.a68 tests/mod/fail_fin_revoked_module.a68 tests/mod/fail_revoked_module_end.a68 tests/mod/fin_kept.a68 tests/mod/fin_par_postlude.a68
 # the tables of the characters (rt/lib/chartables.a68, the module CHARTABLES) are generated from the Unicode Character

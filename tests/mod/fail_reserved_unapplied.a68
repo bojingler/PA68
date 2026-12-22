@@ -1,0 +1,4 @@
+COMMENT fail_reserved_unapplied - a program that accesses a module which declares reserved words of the extensions and applies
+  none of them: refused by the module's own text, E-SYN-53 at each declaration (Foundation 1.7, 10.3) COMMENT
+ACCESS Reserves
+BEGIN print ((whole (plain, 0), new_line)) END

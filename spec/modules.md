@@ -146,20 +146,18 @@ An applied indicator may identify a declaration through one or more module calls
 
 **Extension.** An import `OLD AS NEW` makes `A`'s indicator `OLD` visible under the spelling `NEW`. Only the spelling changes: modes remain equivalent under RR 7.3, routine and operator identity is preserved, and a renamed operator keeps its priority.
 
-Renaming exists for the collision Foundation §1.7 describes: an extended-profile unit cannot apply an indication spelled `DPAR`, `ASYNC`, `AWAIT`, `SNAPSHOT`, `FUT` or `PURE`, since those are reserved in its profile. When an extended-profile unit accesses a module publicizing such an indication without renaming it, the access is rejected with `E-LEX-1` and the diagnostic names the renaming form. Collisions are never resolved silently.
+Renaming serves no collision with a reserved word of the extensions. Foundation §1.7 has none (Amendment 6): a module is extended-profile text in every compilation that reads it (Foundation §0.3), a declaration of `DPAR`, `ASYNC`, `AWAIT`, `SNAPSHOT`, `FUT`, `PURE` or `VEC` in it is `E-SYN-53`, and so no module publicizes such an indication. `E-LEX-1` is retired.
 
 A bracketed list after the module indication cannot be confused with an enclosed clause (`ACCESS A (…)` is a closed clause; `ACCESS A [ … ]` cannot be a slice because a module indication is no value), and `AS` as a contextual word reserves nothing (§2).
 
 ### 4.5 Profiles
 
-**PA/68.** Every unit has a profile (Foundation §0.3), recorded in its interface. Access across profiles:
+**PA/68.** A profile is selected for a program and is the profile of its particular program alone; a module is extended-profile text in every compilation that reads it (Foundation §0.3), and its interface records that. Access by the profile of the accessor:
 
-| Accessor | Module | Rule |
-|---|---|---|
-| extended | extended | ordinary |
-| extended | Report | ordinary, subject to §4.4 renaming of colliding spellings |
-| Report | Report | ordinary |
-| Report | extended | permitted only with a selective import list that names no indicator whose mode contains `PURE PROC` or `FUT` and no `PURE OP`; otherwise `E-MOD-5` |
+| Accessor | Rule |
+|---|---|
+| extended-profile text (a program of that profile, a module) | ordinary |
+| a program of the Report profile | permitted only with a selective import list that names no indicator whose mode contains `PURE PROC` or `FUT` and no `PURE OP`; otherwise `E-MOD-5` |
 
 The last rule keeps every qualified mode out of Report-profile text, where the profile's coercion and identification rules know nothing about them.
 
@@ -258,7 +256,7 @@ LB defines the facility for the Report's language. These are the rules the exten
 | `E-MOD-13` | the pragmat `PR stop: revoke PR` in a packet that is not the particular program (§3.4 (8)) |
 | `E-MOD-14` | an access clause that invokes a module where the implementation cannot yet let it (§10); no rule of the facility |
 | `E-MOD-15` | a module declaration where the implementation cannot yet take it (§10): declared in a range where no access clause invokes (a session, a module compiled for itself); no rule of the facility |
-| `E-LEX-1` | (Foundation §1.7) import of an indication spelled like a reserved extension word, without renaming |
+| `E-LEX-1` | retired by Foundation Amendment 6 |
 | `E-EFF-9` | an access clause that invokes a module inside a deterministic body or a pure routine text |
 | `F-scope` | the yield of an access clause is newer in scope than the clause's environ (§3.4 (5)) |
 

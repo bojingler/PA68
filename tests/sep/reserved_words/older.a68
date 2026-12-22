@@ -1,0 +1,6 @@
+MODULE Older =
+DEF
+  PUB MODE Pair = STRUCT (INT left, right);
+  PUB OP HOLD = (INT a) INT: a + 1;
+  PUB INT plain = 7
+FED

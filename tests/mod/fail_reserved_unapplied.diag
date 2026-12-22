@@ -1,0 +1,8 @@
+tests/mod/reserves.a68:6:12: error E-SYN-53: VEC is a reserved word of the extensions: a program that declares it is read in the Report profile (--report)
+tests/mod/reserves.a68:6:32: error E-SYN-53: FUT is a reserved word of the extensions: a program that declares it is read in the Report profile (--report)
+tests/mod/reserves.a68:7:12: error E-SYN-53: DPAR is a reserved word of the extensions: a program that declares it is read in the Report profile (--report)
+tests/mod/reserves.a68:8:10: error E-SYN-53: DPAR is a reserved word of the extensions: a program that declares it is read in the Report profile (--report)
+tests/mod/reserves.a68:9:10: error E-SYN-53: ASYNC is a reserved word of the extensions: a program that declares it is read in the Report profile (--report)
+tests/mod/reserves.a68:9:34: error E-SYN-53: AWAIT is a reserved word of the extensions: a program that declares it is read in the Report profile (--report)
+tests/mod/reserves.a68:10:12: error E-SYN-53: SNAPSHOT is a reserved word of the extensions: a program that declares it is read in the Report profile (--report)
+tests/mod/reserves.a68:11:8: error E-SYN-53: PURE is a reserved word of the extensions: a program that declares it is read in the Report profile (--report)

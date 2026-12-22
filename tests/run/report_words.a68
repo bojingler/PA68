@@ -1,0 +1,25 @@
+COMMENT report_words - a program of the Report profile declares every reserved word of the extensions (Foundation 1.7) as a
+  mode indication, with a priority and as an operator, dyadic and monadic, and applies each COMMENT
+BEGIN
+  BEGIN
+    MODE Dpar = INT, Async = REAL, Await = BOOL, Snapshot = CHAR;
+    MODE Fut = [1 : 2] INT, Pure = STRUCT (INT a, b), Vec = REF INT;
+    Dpar i = 1; Async x = 2.5; Await t = TRUE; Snapshot c = "c"; Fut two := (3, 4); Pure pair = (5, 6);
+    INT v := 7; Vec name = v; name := 8;
+    print ((whole (i, 0), " ", fixed (x, 0, 1), " ", (t | "yes" | "no"), " ", c, " ", whole (two[2], 0), " ",
+            whole (b OF pair, 0), " ", whole (v, 0), new_line))
+  END;
+  BEGIN
+    PRIO DPAR = 1, ASYNC = 2, AWAIT = 3, SNAPSHOT = 4, FUT = 5, PURE = 6, VEC = 7;
+    OP DPAR = (INT a, b) INT: 10 * a + b, ASYNC = (INT a, b) INT: 10 * a + b, AWAIT = (INT a, b) INT: 10 * a + b;
+    OP SNAPSHOT = (INT a, b) INT: 10 * a + b, FUT = (INT a, b) INT: 10 * a + b, PURE = (INT a, b) INT: 10 * a + b;
+    OP VEC = (INT a, b) INT: 10 * a + b;
+    { a priority of its own for each: the last operator of the first formula binds the tightest, the last of the second the least }
+    print ((whole (1 DPAR 2 ASYNC 3 AWAIT 4 SNAPSHOT 5 FUT 6 PURE 7 VEC 8, 0), " ", whole (1 VEC 2 PURE 3 DPAR 4, 0), new_line))
+  END;
+  BEGIN
+    OP DPAR = (INT a) INT: a + 1, ASYNC = (INT a) INT: 2 * a, AWAIT = (INT a) INT: a - 3, SNAPSHOT = (INT a) INT: a * a;
+    OP FUT = (INT a) INT: - a, PURE = (INT a) INT: a + 100, VEC = (INT a) INT: a OVER 2;
+    print ((whole (DPAR ASYNC AWAIT SNAPSHOT FUT PURE VEC 9, 0), new_line))
+  END
+END

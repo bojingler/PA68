@@ -66,7 +66,7 @@ broken text may draw codes of several passes; those behind the first are often c
 
 | Code | Meaning | Said by | Shown by |
 |---|---|---|---|
-| `E-LEX-1` | an extended-profile unit applies an indication spelled like a reserved word of the extensions that a Report-profile unit exports, without renaming it (Foundation §1.7, Companion M §8). Only the program has a profile (`--report`, X155), and a program of the Report profile accesses no module (the facility is disabled there): no unit exports an indication across profiles. The pragmat `PR profile ... PR` is passed over | never issued | — |
+| `E-LEX-1` | an extended-profile unit that imports an indication spelled like a reserved word of the extensions from a Report-profile unit. Retired: no unit of the Report profile exports, a module being extended-profile text in every compilation that reads it (Foundation §0.3, §1.7); a module that declares such a word is refused with `E-SYN-53` | retired | — |
 | `E-LEX-100` | a character that is not worthy outside comments and denotations (spec/manifest.md 4.1; the message gives its code point), or a point that begins no denotation; wherever it stands (a comment, a pragmat, a string, a format text, the prose of a Markdown source), a malformed UTF-8 sequence or the replacement character U+FFFD that is read for one, once for a run (spec/manifest.md 3.3, D122; X219) | lexer | `tests/lex/lexerrors.a68` |
 | `E-LEX-101` | a string denotation that is not closed on its line | lexer | `tests/lex/lexerrors.a68` |
 | `E-LEX-102` | a comment that is not closed: `#`, `CO`, `COMMENT`, `{`, and `NOTE` with `--gnu` | lexer | `tests/lex/lexerrors.a68` |

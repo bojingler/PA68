@@ -99,7 +99,7 @@ what it still needs (the items are under their areas below):
   `spec/conformance.md` (Draft 1, the owner's text) becomes final. Decided (2026-12-21 and 22, D131 to D134):
   - built: the random numbers of every real size and the conversion keys (X247, in work), an interface that says whether
     a routine's purity was checked or trusted (X248);
-  - excluded by Foundation Amendment 6: a unit's own profile (X249, in work); renaming in a call goes from Companion M;
+  - excluded by Foundation Amendment 6: a unit's own profile; renaming in a call goes from Companion M;
   - left out of Beta 1 and said in `doc/`: the six refusals below that may be lifted later, diagnostics as JSON,
     `-Werror`, recording and replay, and that programs compiled through C give no memory back.
 - The foreign interface and modules with visibility through `ACCESS` alone and interface files: there (callbacks:
@@ -145,8 +145,9 @@ construct costs in `doc/`.
   the optimiser puts the routine in place, so `interface-check` differs (`tests/sep/second_names_cast`).
 - [Beta 2] A refusal said more than once: a value in the bound of a mode declared outside a body (once for every
   application), `E-EFF-2` of a united value in a body. `W-separator` and `E-SYN-34` contradict each other on `(1, 2;)`.
-- [Beta 2] A unit's own profile (`PR profile ... PR`), a session and the module facility in the Report profile (the
-  profile is a switch for a whole compilation); `E-LEX-1` and `E-MOD-5` stay unissued until then.
+- [Beta 2] A program's own profile by its pragmat (`PR profile ... PR`; a module has none of its own), a session and the
+  module facility in the Report profile (the profile is a switch for a whole compilation); `E-MOD-5` stays unissued until
+  then.
 - [Beta 2] `L next random` at the lengths other than the plain one (`long next random` is `E-ID-2`); a uniformly
   distributed real at FP4 or FP8 below 1 needs a design first.
 - [Beta 2] `--fold-sizes` folds declarers and denotations; the identifiers of the standard environment with more sizes
@@ -339,9 +340,10 @@ construct costs in `doc/`.
 - [later] `pa68parse` alone refuses a program that applies a monadic operator an access clause reveals: without the
   module it reads the operator as a cast's declarer (`E-SYN-29`); a compilation, which has the module, takes it (X239's
   review, O4).
-- [Beta 1] The owner's answers to the findings of `doc/testlists.md` (X238): the state §3.8 compares against the wider
-  one PA/68 compares (D118), the class at a format end and at a character error on input, the output character error
-  that cannot arise, Companion F's missing §5.6 and §10 (the tests of the callbacks), the outcome sets of Amendment 1.
+- [Beta 1] The owner's answers to the findings of `doc/testlists.md`: the class at a format end and at a character error
+  on input, the output character error that cannot arise, Companion F's missing §5.6 and §10 (the tests of the
+  callbacks), the outcome sets of Amendment 1; and what PA/68 counts as a change of a file beyond the state §3.8 has
+  (what was read, a value of no characters).
 - [Beta 2] The users' documentation held to the engines: the checks run the command lines of the README,
   `doc/options.md` and the skill (`make check-skill`), not those of `doc/` nor what the skill says in prose; the skill
   reaches a program's command line through the GNU compatibility prelude.
