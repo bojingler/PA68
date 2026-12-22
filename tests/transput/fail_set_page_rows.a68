@@ -1,0 +1,12 @@
+COMMENT fail_set_page_rows - (the review of X241, F2) the same for a book of fixed size, the rows given to associate (RR
+  10.3.1.6.i, spread 080: l > l OF book bounds + 1): page 1 has two lines of three characters; (1, 3, 1) may be set,
+  (1, 4, 1) may not COMMENT
+BEGIN
+  [1 : 2] [1 : 2] [1 : 3] CHAR t;
+  FOR p TO 2 DO FOR l TO 2 DO FOR k TO 3 DO t[p][l][k] := "." OD OD OD;
+  FILE f; associate (f, t);
+  put (f, "ab");
+  set (f, 1, 2, 4); print (("(1, 2, 4): behind the last character of page 1", new_line));
+  set (f, 1, 3, 1); print (("(1, 3, 1): behind the last line of page 1", new_line));
+  set (f, 1, 4, 1); print (("not reached", new_line))
+END

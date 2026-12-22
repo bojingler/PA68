@@ -26,7 +26,10 @@ BEGIN
   FILE g; VOID (open (g, dir + "/pa68-moods-book.txt", stand_back_channel));
   get (g, s); new_line (g); get (g, s);
   print (("the book: ", s, new_line));
-  # reset of a book that can be read and written: no mood until a put gives it write mood #
+  # reset of a book that can be read and written: no mood until a put gives it write mood.  (X241) The book's first line
+    is empty (its file holds it so), and a line before the line of the logical end has its characters as book bounds
+    for a writer too (RR 10.3.1.5.e, 10.3.1.6.aa, spreads 077, 078): "x" finds the line ended and goes to line 2
+    behind the default newline (until X241 it was written in line 1) #
   reset (g); put (g, "x"); new_line (g); put (g, "y"); close (g);
   # set beyond the logical end: the position goes to the logical end before the routine for it is called #
   STRING st := "abc";

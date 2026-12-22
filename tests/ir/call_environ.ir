@@ -1,183 +1,183 @@
-routine 1971 program at 8:1: 0 parameters, 20 slots, parent 1
-  37669: enter
-  37670: closure PROC (REF INT) INT routine 1972 scope primal
-  37671: st [0:1] %37670
-  37672: closure PROC (PROC INT) INT routine 1973 scope primal
-  37673: st [0:2] %37672
-  37674: ld PROC (REF INT) INT [0:1]
-  37675: enter
-  37676: loc REF INT
-  37677: const INT 1
-  37678: assign REF INT %37676 %37677
-  37679: call INT %37674 (%37678)
-  37680: leave
-  37681: st [0:3] %37679
-  37682: enter
-  37683: loc REF INT
-  37684: const INT 2
-  37685: assign REF INT %37683 %37684
-  37686: deref INT %37685
-  37687: const INT 3
-  37688: hole INT int plus (%37686 %37687)
-  37689: leave
-  37690: st [0:4] %37688
-  37691: closure PROC INT routine 1974 scope current
-  37692: ld PROC (PROC INT) INT [0:2]
-  37693: call INT %37692 (%37691)
-  37694: st [0:5] %37693
-  37695: closure PROC INT routine 1975 scope primal
-  37696: ld PROC (PROC INT) INT [0:2]
-  37697: call INT %37696 (%37695)
-  37698: st [0:6] %37697
-  37699: heap REF INT
-  37700: const INT 7
-  37701: assign REF INT %37699 %37700
-  37702: ld PROC (REF INT) INT [0:1]
-  37703: call INT %37702 (%37701)
-  37704: st [0:7] %37703
-  37705: loc REF INT
-  37706: st [0:8] %37705
-  37707: const INT 8
-  37708: assign REF INT %37705 %37707
-  37709: ld REF INT [0:8]
-  37710: ld PROC (REF INT) INT [0:1]
-  37711: call INT %37710 (%37709)
-  37712: st [0:9] %37711
-  37713: closure PROC (INT) INT routine 1976 scope primal
-  37714: st [0:10] %37713
-  37715: closure PROC INT routine 1977 scope primal
-  37716: ld PROC (PROC INT) INT [0:2]
-  37717: call INT %37716 (%37715)
-  37718: st [0:11] %37717
-  37719: enter
-  37720: loc REF INT
-  37721: const INT 10
-  37722: assign REF INT %37720 %37721
-  37723: deref INT %37722
-  37724: const INT 11
-  37725: hole INT int plus (%37723 %37724)
-  37726: leave
-  37727: ld PROC (INT) INT [0:10]
-  37728: call INT %37727 (%37725)
-  37729: st [0:12] %37728
-  37730: ld PROC (REF INT) INT [0:1]
-  37731: enter
-  37732: loc REF INT
-  37733: const INT 12
-  37734: assign REF INT %37732 %37733
-  37735: call INT %37730 (%37734)
-  37736: leave
-  37737: ld PROC (INT) INT [0:10]
-  37738: call INT %37737 (%37735)
-  37739: st [0:13] %37738
-  37740: enter
-  37741: const INT 13
-  37742: st [0:15] %37741
-  37743: loc REF INT
-  37744: ld INT [0:15]
-  37745: assign REF INT %37743 %37744
-  37746: st [0:16] %37745
-  37747: ld REF INT [0:16]
-  37748: deref INT %37747
-  37749: leave
-  37750: ld PROC (INT) INT [0:10]
-  37751: call INT %37750 (%37748)
-  37752: st [0:14] %37751
-  37753: closure PROC (BOOL, REF INT, REF INT) REF INT routine 1978 scope primal
-  37754: st [0:17] %37753
-  37755: closure PROC (REF INT, REF INT) REF INT routine 1979 scope primal
-  37756: st [0:18] %37755
-  37757: ld PROC (BOOL, REF INT, REF INT) REF INT [0:17]
-  37758: enter
-  37759: const BOOL TRUE
-  37760: ld REF INT [0:8]
-  37761: loc REF INT
-  37762: const INT 14
-  37763: assign REF INT %37761 %37762
-  37764: call REF INT %37757 (%37759 %37760 %37763)
-  37765: leave
-  37766: check-yield %37764
-  37767: deref INT %37764
-  37768: st [0:19] %37767
-  37769: enter
-  37770: ld REF INT [0:8]
-  37771: loc REF INT
-  37772: const INT 0
-  37773: assign REF INT %37771 %37772
-  37774: ld PROC (REF INT, REF INT) REF INT [0:18]
-  37775: call REF INT %37774 (%37770 %37773)
-  37776: leave
-  37777: check-yield %37775
-  37778: deref INT %37775
-  37779: st [0:20] %37778
-  37780: skip VOID
-  37781: leave
-  37782: ret
-routine 1972 routine twice at 9:16: 1 parameters, 1 slots, parent 1971, PROC (REF INT) INT
-  37783: const INT 2
-  37784: ld REF INT [0:1]
-  37785: deref INT %37784
-  37786: hole INT int times (%37783 %37785)
-  37787: ret %37786
-routine 1973 routine apply at 10:16: 1 parameters, 1 slots, parent 1971, PROC (PROC INT) INT
-  37788: ld PROC INT [0:1]
-  37789: deproc INT %37788
-  37790: ret %37789
-routine 1974 routine at 13:18: 0 parameters, 0 slots, parent 1971, PROC INT
-  37791: ld PROC (REF INT) INT [1:1]
-  37792: enter
-  37793: loc REF INT
-  37794: const INT 4
-  37795: assign REF INT %37793 %37794
-  37796: call INT %37791 (%37795)
-  37797: leave
-  37798: ret %37796
-routine 1975 routine at 14:18: 0 parameters, 0 slots, parent 1971, PROC INT
-  37799: enter
-  37800: loc REF INT
-  37801: const INT 5
-  37802: assign REF INT %37800 %37801
-  37803: deref INT %37802
-  37804: const INT 6
-  37805: hole INT int plus (%37803 %37804)
-  37806: leave
-  37807: ret %37805
-routine 1976 routine inc at 18:14: 1 parameters, 1 slots, parent 1971, PROC (INT) INT
-  37808: ld INT [0:1]
-  37809: const INT 1
-  37810: hole INT int plus (%37808 %37809)
-  37811: ret %37810
-routine 1977 routine at 19:18: 0 parameters, 0 slots, parent 1971, PROC INT
-  37812: loc REF INT
-  37813: const INT 9
-  37814: assign REF INT %37812 %37813
-  37815: deref INT %37814
-  37816: ret %37815
-routine 1978 routine oneof at 23:17: 3 parameters, 4 slots, parent 1971, PROC (BOOL, REF INT, REF INT) REF INT
-  37817: ld BOOL [0:1]
-  37818: brfalse %37817 L1989
-  37819: ld REF INT [0:2]
-  37820: st [0:4] %37819
-  37821: br L1988
-  37822: label L1989
-  37823: ld REF INT [0:3]
-  37824: st [0:4] %37823
-  37825: label L1988
-  37826: ld REF INT [0:4]
-  37827: ret %37826
-routine 1979 routine at 25:13: 2 parameters, 3 slots, parent 1971, PROC (REF INT, REF INT) REF INT
-  37828: ld REF INT [0:1]
-  37829: deref INT %37828
-  37830: ld REF INT [0:2]
-  37831: deref INT %37830
-  37832: hole BOOL int gt (%37829 %37831)
-  37833: brfalse %37832 L1991
-  37834: ld REF INT [0:1]
-  37835: st [0:3] %37834
-  37836: br L1990
-  37837: label L1991
-  37838: ld REF INT [0:2]
-  37839: st [0:3] %37838
-  37840: label L1990
-  37841: ld REF INT [0:3]
-  37842: ret %37841
+routine 1976 program at 8:1: 0 parameters, 20 slots, parent 1
+  37868: enter
+  37869: closure PROC (REF INT) INT routine 1977 scope primal
+  37870: st [0:1] %37869
+  37871: closure PROC (PROC INT) INT routine 1978 scope primal
+  37872: st [0:2] %37871
+  37873: ld PROC (REF INT) INT [0:1]
+  37874: enter
+  37875: loc REF INT
+  37876: const INT 1
+  37877: assign REF INT %37875 %37876
+  37878: call INT %37873 (%37877)
+  37879: leave
+  37880: st [0:3] %37878
+  37881: enter
+  37882: loc REF INT
+  37883: const INT 2
+  37884: assign REF INT %37882 %37883
+  37885: deref INT %37884
+  37886: const INT 3
+  37887: hole INT int plus (%37885 %37886)
+  37888: leave
+  37889: st [0:4] %37887
+  37890: closure PROC INT routine 1979 scope current
+  37891: ld PROC (PROC INT) INT [0:2]
+  37892: call INT %37891 (%37890)
+  37893: st [0:5] %37892
+  37894: closure PROC INT routine 1980 scope primal
+  37895: ld PROC (PROC INT) INT [0:2]
+  37896: call INT %37895 (%37894)
+  37897: st [0:6] %37896
+  37898: heap REF INT
+  37899: const INT 7
+  37900: assign REF INT %37898 %37899
+  37901: ld PROC (REF INT) INT [0:1]
+  37902: call INT %37901 (%37900)
+  37903: st [0:7] %37902
+  37904: loc REF INT
+  37905: st [0:8] %37904
+  37906: const INT 8
+  37907: assign REF INT %37904 %37906
+  37908: ld REF INT [0:8]
+  37909: ld PROC (REF INT) INT [0:1]
+  37910: call INT %37909 (%37908)
+  37911: st [0:9] %37910
+  37912: closure PROC (INT) INT routine 1981 scope primal
+  37913: st [0:10] %37912
+  37914: closure PROC INT routine 1982 scope primal
+  37915: ld PROC (PROC INT) INT [0:2]
+  37916: call INT %37915 (%37914)
+  37917: st [0:11] %37916
+  37918: enter
+  37919: loc REF INT
+  37920: const INT 10
+  37921: assign REF INT %37919 %37920
+  37922: deref INT %37921
+  37923: const INT 11
+  37924: hole INT int plus (%37922 %37923)
+  37925: leave
+  37926: ld PROC (INT) INT [0:10]
+  37927: call INT %37926 (%37924)
+  37928: st [0:12] %37927
+  37929: ld PROC (REF INT) INT [0:1]
+  37930: enter
+  37931: loc REF INT
+  37932: const INT 12
+  37933: assign REF INT %37931 %37932
+  37934: call INT %37929 (%37933)
+  37935: leave
+  37936: ld PROC (INT) INT [0:10]
+  37937: call INT %37936 (%37934)
+  37938: st [0:13] %37937
+  37939: enter
+  37940: const INT 13
+  37941: st [0:15] %37940
+  37942: loc REF INT
+  37943: ld INT [0:15]
+  37944: assign REF INT %37942 %37943
+  37945: st [0:16] %37944
+  37946: ld REF INT [0:16]
+  37947: deref INT %37946
+  37948: leave
+  37949: ld PROC (INT) INT [0:10]
+  37950: call INT %37949 (%37947)
+  37951: st [0:14] %37950
+  37952: closure PROC (BOOL, REF INT, REF INT) REF INT routine 1983 scope primal
+  37953: st [0:17] %37952
+  37954: closure PROC (REF INT, REF INT) REF INT routine 1984 scope primal
+  37955: st [0:18] %37954
+  37956: ld PROC (BOOL, REF INT, REF INT) REF INT [0:17]
+  37957: enter
+  37958: const BOOL TRUE
+  37959: ld REF INT [0:8]
+  37960: loc REF INT
+  37961: const INT 14
+  37962: assign REF INT %37960 %37961
+  37963: call REF INT %37956 (%37958 %37959 %37962)
+  37964: leave
+  37965: check-yield %37963
+  37966: deref INT %37963
+  37967: st [0:19] %37966
+  37968: enter
+  37969: ld REF INT [0:8]
+  37970: loc REF INT
+  37971: const INT 0
+  37972: assign REF INT %37970 %37971
+  37973: ld PROC (REF INT, REF INT) REF INT [0:18]
+  37974: call REF INT %37973 (%37969 %37972)
+  37975: leave
+  37976: check-yield %37974
+  37977: deref INT %37974
+  37978: st [0:20] %37977
+  37979: skip VOID
+  37980: leave
+  37981: ret
+routine 1977 routine twice at 9:16: 1 parameters, 1 slots, parent 1976, PROC (REF INT) INT
+  37982: const INT 2
+  37983: ld REF INT [0:1]
+  37984: deref INT %37983
+  37985: hole INT int times (%37982 %37984)
+  37986: ret %37985
+routine 1978 routine apply at 10:16: 1 parameters, 1 slots, parent 1976, PROC (PROC INT) INT
+  37987: ld PROC INT [0:1]
+  37988: deproc INT %37987
+  37989: ret %37988
+routine 1979 routine at 13:18: 0 parameters, 0 slots, parent 1976, PROC INT
+  37990: ld PROC (REF INT) INT [1:1]
+  37991: enter
+  37992: loc REF INT
+  37993: const INT 4
+  37994: assign REF INT %37992 %37993
+  37995: call INT %37990 (%37994)
+  37996: leave
+  37997: ret %37995
+routine 1980 routine at 14:18: 0 parameters, 0 slots, parent 1976, PROC INT
+  37998: enter
+  37999: loc REF INT
+  38000: const INT 5
+  38001: assign REF INT %37999 %38000
+  38002: deref INT %38001
+  38003: const INT 6
+  38004: hole INT int plus (%38002 %38003)
+  38005: leave
+  38006: ret %38004
+routine 1981 routine inc at 18:14: 1 parameters, 1 slots, parent 1976, PROC (INT) INT
+  38007: ld INT [0:1]
+  38008: const INT 1
+  38009: hole INT int plus (%38007 %38008)
+  38010: ret %38009
+routine 1982 routine at 19:18: 0 parameters, 0 slots, parent 1976, PROC INT
+  38011: loc REF INT
+  38012: const INT 9
+  38013: assign REF INT %38011 %38012
+  38014: deref INT %38013
+  38015: ret %38014
+routine 1983 routine oneof at 23:17: 3 parameters, 4 slots, parent 1976, PROC (BOOL, REF INT, REF INT) REF INT
+  38016: ld BOOL [0:1]
+  38017: brfalse %38016 L2007
+  38018: ld REF INT [0:2]
+  38019: st [0:4] %38018
+  38020: br L2006
+  38021: label L2007
+  38022: ld REF INT [0:3]
+  38023: st [0:4] %38022
+  38024: label L2006
+  38025: ld REF INT [0:4]
+  38026: ret %38025
+routine 1984 routine at 25:13: 2 parameters, 3 slots, parent 1976, PROC (REF INT, REF INT) REF INT
+  38027: ld REF INT [0:1]
+  38028: deref INT %38027
+  38029: ld REF INT [0:2]
+  38030: deref INT %38029
+  38031: hole BOOL int gt (%38028 %38030)
+  38032: brfalse %38031 L2009
+  38033: ld REF INT [0:1]
+  38034: st [0:3] %38033
+  38035: br L2008
+  38036: label L2009
+  38037: ld REF INT [0:2]
+  38038: st [0:3] %38037
+  38039: label L2008
+  38040: ld REF INT [0:3]
+  38041: ret %38040

@@ -71,7 +71,9 @@ BEGIN
   STRING bi := "99999999999999999999" + REPR 10 + "z";
   FILE fi;
   associate (fi, bi);
-  on_value_error (fi, (REF FILE g) BOOL: BEGIN put (g, "y"); TRUE END);
+  # (X241) the routine writes over the last digit: behind it line 1 has ended for a writer too, since the newline behind
+    the digits shortened it to them (RR 10.3.1.5.e, 10.3.1.6.aa, spreads 077, 078); until X241 "y" went behind them #
+  on_value_error (fi, (REF FILE g) BOOL: BEGIN backspace (g); put (g, "y"); TRUE END);
   INT i1 := 5;
   get (fi, i1);
   newline (fi);

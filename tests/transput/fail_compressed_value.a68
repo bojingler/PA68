@@ -1,0 +1,12 @@
+COMMENT fail_compressed_value - (X241, X236's review F3) a number given to put stays whole on its line, and one wider than
+  the book bounds of its line is undefined (RR 10.3.3.1.a, spread 084: n > c OF book bounds (f)): line 1 of this book
+  was shortened to "abc" by the newline that left it (a compressible book, RR 10.3.1.6.aa, c), and an INT is written in
+  int width + 1 characters COMMENT
+BEGIN
+  FILE f; IF create (f, stand_back_channel) /= 0 THEN print (("no create", new_line)); stop FI;
+  put (f, ("abc", new_line, "de"));
+  set (f, 1, 1, 2);
+  print (("line 1 is shortened", new_line));
+  put (f, 12);
+  print (("not reached", new_line))
+END

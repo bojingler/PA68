@@ -845,9 +845,9 @@ check-gc: runtime
 # pa68_default_view (no longer put in place: its body is longer) are routines more, the second with a loop that leaves
 # stores of a turn (307, 240, 189 before)
 > python3 tests/tools/clears-check.py --compiler "$(S0)/pa68c --native --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" \
->   --routines 476 --bare 114 --loops 275 --left 192 --strings 2 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
+>   --routines 491 --bare 119 --loops 285 --left 202 --strings 2 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
 > python3 tests/tools/clears-check.py --compiler "$(S0)/pa68c --native --opt --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" \
->   --routines 317 --bare 34 --loops 245 --left 194 --strings 1 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
+>   --routines 332 --bare 44 --loops 250 --left 204 --strings 1 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
 > for o in "" "--opt"; do python3 tests/tools/waits-check.py --compiler "$(S0)/pa68c --native $$o --standard rt/prelude/standard.a68 --gnu" \
 >   --waits usleep,labs,frexp,read --plain pipe,write,close --min 9 tests/run/foreign_blocking.a68 || exit 1; done
 > for o in "" "--opt"; do python3 tests/tools/waits-check.py --compiler "$(S0)/pa68c --native $$o --standard rt/prelude/standard.a68 --gnu" \

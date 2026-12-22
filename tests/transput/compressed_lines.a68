@@ -1,0 +1,43 @@
+COMMENT compressed_lines - (X241, X236's review F3) a line of a book in memory before the line of the logical end has
+  been shortened to its characters by the newline that left it (a compressible book: RR 10.3.1.6.aa, c, spreads 078,
+  079; every book in memory of PA/68 is compressible, the associated rows excepted), and its book bounds are those
+  characters for a writer as for a reader (RR 10.3.1.5.e, f, spread 077).  The line of the logical end keeps the room
+  the book was given.  Every case writes "abc", a newline and "de" (lines "abc" and "de", the logical end behind "de")
+  and then writes into line 1 again; the lines are read back as strings (a string ends where its line ends) COMMENT
+BEGIN
+  PROC lines_of = (REF FILE f) VOID:
+    BEGIN reset (f); STRING a, b; get (f, (a, new_line, b)); print (("[", a, "] [", b, "]", new_line)) END;
+  PROC fresh = (REF FILE f) VOID:
+    BEGIN IF create (f, stand_back_channel) /= 0 THEN print (("no create", new_line)); stop FI;
+          put (f, ("abc", new_line, "de"))
+    END;
+  # 1: formatless output: the default line-end routine makes a newline where line 1 has ended, at its fourth place;
+    the newline goes to the start of line 2 (the position is not in the line of the logical end, RR 10.3.1.6.c) #
+  FILE f1; fresh (f1); set (f1, 1, 1, 2); put (f1, "xyz"); lines_of (f1);
+  # 2: a format: check pos calls the line-end routine, which makes a newline and yields TRUE; "y" goes to line 2 #
+  FILE f2; fresh (f2);
+  on_line_end (f2, (REF FILE g) BOOL: (print (("routine", new_line)); new_line (g); TRUE));
+  set (f2, 1, 1, 4); putf (f2, ($ "y" $));
+  on_line_end (f2, (REF FILE g) BOOL: FALSE);   # (reading back: a string ends at the end of its line) #
+  lines_of (f2);
+  # 3: a value given as its text stays whole on its line: put of whole (12, 0) is two characters, the second of which
+    finds line 1 ended (a number given as itself is wider than a shortened line: fail_compressed_value) #
+  FILE f3; fresh (f3); set (f3, 1, 1, 3); put (f3, whole (12, 0)); lines_of (f3);
+  # 4: the place behind a shortened line is the last a position may have (RR 10.3.1.6.i, k): set char number goes there
+    by space, whose get good line makes the newline there is no room for (RR 10.3.1.6.a, e) #
+  PROC at = (REF FILE f) VOID: print (("line ", whole (line_number (f), 0), ", character ", whole (char_number (f), 0), new_line));
+  FILE f4; fresh (f4); set (f4, 1, 1, 1); set_char_number (f4, 4); at (f4); space (f4); at (f4); lines_of (f4);
+  # 5: the line of the logical end has its room: "fgh" behind "de" stays on line 2 #
+  FILE f5; fresh (f5); set (f5, 1, 2, 3); put (f5, "fgh"); lines_of (f5);
+  # 6: an empty line before the logical end has no place for a character: the newline before "ab" left line 1 empty #
+  FILE f6; IF create (f6, stand_back_channel) /= 0 THEN print (("no create", new_line)); stop FI;
+  put (f6, (new_line, "ab")); set (f6, 1, 1, 1); put (f6, "x"); lines_of (f6);
+  # 7: a string's book (PA/68's own form, a book that grows), compressible as the others #
+  STRING s := ""; FILE f7; associate (f7, s); put (f7, ("abc", new_line, "de")); set (f7, 1, 1, 2); put (f7, "xyz"); close (f7);
+  print (("[", s, "]", new_line));
+  # 8: a line of an earlier page: newpage left page 1 with its two lines, the second shortened to "de" (RR 10.3.1.6.d);
+    behind "dy" the default newline goes to line 3 of page 1, which the page has not, and the default newpage to page 2 #
+  FILE f8; IF create (f8, stand_back_channel) /= 0 THEN print (("no create", new_line)); stop FI;
+  put (f8, ("abc", new_line, "de", new_page, "x")); set (f8, 1, 2, 2); put (f8, "yz");
+  reset (f8); STRING a8, b8, c8; get (f8, (a8, new_line, b8, new_page, c8)); print (("[", a8, "] [", b8, "] [", c8, "]", new_line))
+END

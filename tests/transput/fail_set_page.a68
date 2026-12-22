@@ -1,0 +1,11 @@
+COMMENT fail_set_page - (the review of X241, F2) set to a line more than one beyond the last line of its page is undefined
+  (RR 10.3.1.6.i, spread 080: l > l OF book bounds + 1, the bounds of the page set to, RR 10.3.1.5.e, spread 077):
+  F-transput, as for a character beyond its line.  Page 1 of this book has two lines: the line behind them may be set,
+  the one behind that may not COMMENT
+BEGIN
+  FILE c; IF create (c, stand_back_channel) /= 0 THEN print (("no create", new_line)); stop FI;
+  put (c, ("ab", new_line, "cd", new_page, "ef"));
+  set (c, 1, 2, 3); print (("(1, 2, 3): behind the last character of page 1", new_line));
+  set (c, 1, 3, 1); print (("(1, 3, 1): behind the last line of page 1", new_line));
+  set (c, 1, 4, 1); print (("not reached", new_line))
+END

@@ -1,0 +1,29 @@
+COMMENT newpage_read_in - (the review of X241, F3) newpage at the logical end shortens its page (RR 10.3.1.6.d, spread 079:
+  text[pl] := text[pl][: (c OF lpos > 1 | ll | ll - 1)]): where the line of the logical end holds no character the page
+  ends with the line before it.  So the empty line that a text read in leaves behind its last newline goes, as the line
+  a newline written leaves does.  A newline is shown as "/" and a form feed as "#" COMMENT
+BEGIN
+  STRING tmp = getenv ("TMPDIR"); STRING dir = (tmp = "" | "/tmp" | tmp);
+  PROC vis = (STRING s) STRING:
+    BEGIN STRING t := ""; FOR i FROM LWB s TO UPB s DO t +:= (s[i] = REPR 10 | "/" |: s[i] = REPR 12 | "#" | s[i]) OD; t END;
+  # 1: a string's book read in with a final newline, then newpage at its logical end #
+  STRING s := "ab" + REPR 10; FILE f; associate (f, s);
+  put (f, ""); new_page (f); put (f, "c"); close (f); print (("1 [", vis (s), "]", new_line));
+  # 2: the same book written #
+  STRING t := ""; FILE g; associate (g, t);
+  put (g, ("ab", new_line)); new_page (g); put (g, "c"); close (g); print (("2 [", vis (t), "]", new_line));
+  # 3: read back, page 1 has one line: what follows it is on page 2 #
+  STRING u := "ab" + REPR 10; FILE h; associate (h, u);
+  put (h, ""); new_page (h); reset (h); STRING a, b; get (h, (a, new_line, b));
+  print (("3 [", a, "] [", b, "] line ", whole (line_number (h), 0), " page ", whole (page_number (h), 0), new_line));
+  # 4: a named book opened on a file that ends in a newline #
+  INT w = fcreate (dir + "/n.txt", 8r644); VOID (fputs (w, "ab" + REPR 10)); VOID (fclose (w));
+  FILE k; IF open (k, dir + "/n.txt", stand_back_channel) /= 0 THEN print (("no book", new_line)); stop FI;
+  put (k, ""); new_page (k); put (k, "c"); close (k);
+  INT r = fopen (dir + "/n.txt", file_o_rdonly); STRING seen := "";
+  WHILE REF STRING got = fgets (r, 0); UPB got > 0 DO seen +:= got OD; VOID (fclose (r));
+  print (("4 [", vis (seen), "]", new_line));
+  # 5: a line with characters at the logical end stays (c OF lpos > 1) #
+  STRING v := "ab" + REPR 10 + "cd"; FILE m; associate (m, v);
+  put (m, ""); new_page (m); put (m, "e"); close (m); print (("5 [", vis (v), "]", new_line))
+END

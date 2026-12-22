@@ -1228,22 +1228,51 @@ DEF
   # where the line of the current position stands in lines: a stream that is read holds that line alone #
   PROC pa68_held = (REF Pa68File r) INT: (kind OF r = pa68_stream_in | 1 | pa68_line_index (r, cpos OF r));
   COMMENT the characters of the line at a position (what reading may consume) and the room of that line (what writing may
-    fill).  (X214) A line of a book in memory that is longer than its room is read as far as its room: a place behind it
+    fill; X241: the characters of a line before the logical end's).  (X214) A line of a book in memory that is longer than its room is read as far as its room: a place behind it
     has ended, as the Report's line ended has it (RR 10.3.1.5.f, the book bounds), and pa68_ahead takes no place there
     for good (it did until X214).  Such a line is a text the host file holds (a named book opened again in the run that
     established it has the bounds establish gave it, whatever lines its file has); until X236 a format also wrote one,
     where the line-end routine had not mended the end of the line COMMENT
+  # (the review of X241, F7) a line of a book in memory: the line's index and its page's last line written out, so that
+    the room of an earlier line (pa68_book_room) costs one call #
+  PROC pa68_memory_length = (REF Pa68File r, Pa68Pos at) INT:   # (X214: no further than its room) #
+    BEGIN INT p = p OF at; INT i = (page_first OF r)[p] + l OF at - 1;
+          (i <= (p < npages OF r | (page_first OF r)[p + 1] - 1 | nlines OF r) | INT n = (used OF r)[i]; INT m = maxc OF r; (n > m | m | n) | 0)
+    END;
   PROC pa68_line_length = (REF Pa68File r, Pa68Pos at) INT:
     CASE kind OF r IN
       0,
       (pa68_have_line (r, l OF at) | (used OF r)[1] | 0),   # (the line held: the position of a stream is never before it) #
-      (INT i = pa68_line_index (r, at); (i <= pa68_page_last (r, p OF at) | INT n = (used OF r)[i]; (n > maxc OF r | maxc OF r | n) | 0)),   # (X214: no further than its room) #
+      pa68_memory_length (r, at),
       pa68_fixed_chars (r, at)
     ESAC;
+  COMMENT (X241, X236's review F3) The room of a line of a book in memory is the room of the book only in the line of the
+    logical end: every line before it is one that a newline or a newpage left (the book is compressible, and the Report's
+    newline shortens the line of the logical end to its characters where it leaves it, RR 10.3.1.6.aa, c, d, spreads 078,
+    079), or one a text read in gave (a book from an external medium has lines of their own lengths, aa).  The book
+    bounds of such a line are its characters (RR 10.3.1.5.e, spread 077), for a writer as for a reader: a character
+    behind them finds the line ended.  Every book in memory is compressible (put possible; the associated rows are a
+    book of fixed size).  Until X241 a writer had the room of the book in every line, and writing behind the characters
+    of an earlier line went on in that line COMMENT
+  # the line lies before the logical end's: its characters (no position lies beyond the logical end: one on the page of
+    the logical end lies before its line where its line number is less) #
+  PROC pa68_book_room = (REF Pa68File r, Pa68Pos at) INT:
+    (p OF at < p OF lpos OF r OR l OF at < l OF lpos OF r | pa68_memory_length (r, at) | maxc OF r);
+  # (a routine of its own, its test of plain numbers: written in place in pa68_line_room, or with the operator BEYOND on a
+    display, the optimiser no longer put pa68_line_room in place, and every run of characters to a stream became a call) #
   PROC pa68_line_room = (REF Pa68File r, Pa68Pos at) INT:
-    CASE kind OF r IN maxc OF r, pa68_line_length (r, at), maxc OF r, pa68_fixed_chars (r, at) ESAC;
+    CASE kind OF r IN maxc OF r, pa68_line_length (r, at), pa68_book_room (r, at), pa68_fixed_chars (r, at) ESAC;
   # (the review of X214) the Report's book bounds for the characters of a line (RR 10.3.1.6.i, k): what reading may
     consume in read mood, what writing may fill otherwise; the place behind them is the last a position may have #
+  COMMENT (the review of X241, F2) the lines of a page before the logical end's page, the Report's book bounds of the
+    page (RR 10.3.1.5.e, spread 077: upb of the page's row) for set (RR 10.3.1.6.i, spread 080: l > l OF book bounds + 1
+    is undefined, as c beyond its line is).  set asks it for such a page alone: a position on the logical end's page that
+    is not beyond the logical end stands on one of its lines or on the line of the logical end; and the page of a
+    position not beyond the logical end is never beyond the last page (the Report's p > p OF book bounds + 1).  A
+    character number of 1 is never beyond its line (no bound is below 0): set does not ask the line's bound for it, and
+    does not pay what the bound of an earlier line costs (F7).  Until X241's review set took any line of a page COMMENT
+  PROC pa68_page_lines = (REF Pa68File r, INT p) INT:
+    (kind OF r = pa68_fixed | pa68_fixed_lines (r, p) | pa68_page_last (r, p) - (page_first OF r)[p] + 1);
   PROC pa68_line_bound = (REF Pa68File r, Pa68Pos at) INT: (read_mood OF r | pa68_line_length (r, at) | pa68_line_room (r, at));
   PROC pa68_line_ended = (REF Pa68File r) BOOL:
     c OF cpos OF r > (read_mood OF r | pa68_line_length (r, cpos OF r) | pa68_line_room (r, cpos OF r));
@@ -1332,9 +1361,15 @@ DEF
     ELSE pa68_fixed_char (r, cpos OF r) := k
     FI;
   # the page the logical end is in is complete: its lines stand in the text (the line of the logical end when it holds a character), the next page begins behind them #
+  COMMENT (the review of X241, F3) the page ends with the line of the logical end where it holds a character, else with
+    the line before it (RR 10.3.1.6.d, spread 079: text[pl] := text[pl][: (c OF lpos > 1 | ll | ll - 1)]): lines are
+    added up to it, and a line behind it goes, which is the empty line that a text read in (pa68_take_text) left behind its
+    last newline as the line of the logical end (no line stands behind the logical end's).  Until X241's review that
+    line stayed, and the page had one line more than the Report gives it COMMENT
   PROC pa68_end_page = (REF Pa68File r) VOID:
     BEGIN INT last = pa68_line_index (r, lpos OF r) - (c OF lpos OF r = 1 | 1 | 0);
           WHILE nlines OF r < last DO pa68_add_line (r, "") OD;
+          nlines OF r := last;
           pa68_add_page (r)
     END;
   # the current position must be good before a character is transput (RR 10.3.1.6.dd) #
@@ -1429,6 +1464,16 @@ DEF
     end is called, and the mood is set again behind it; one below the book (a number below 1) is undefined, and so is one
     inside the logical file but beyond its line (c above the line's bound and one: the review of X214).  Until X214 the
     routine was called with the position where it was, and also for a number below 1 COMMENT
+  # (the review of X241, F2, F7) the bounds that set asks of a place (not beyond the logical end, no number below 1): a
+    line more than one behind the last line of a page before the logical end's page, a character more than one behind
+    its line.  set asks only where the place is on such a page or behind character 1.  A routine of its own: put in
+    place in set, the page's lines and the room of an earlier line made set's frame 42 slots where it had 25, and
+    through C a frame is cleared whole at every call (set at character 1, which asks neither, took 1.5 times as long
+    as on main with the optimiser) #
+  PROC pa68_set_bounds = (REF Pa68File r, Pa68Pos to) VOID:
+    IF (p OF to < p OF lpos OF r | l OF to - 1 > pa68_page_lines (r, p OF to) | FALSE) THEN pa68_undefined ("set beyond its page")
+    ELIF (c OF to > 1 | c OF to - 1 > pa68_line_bound (r, to) | FALSE) THEN pa68_undefined ("set beyond its line")
+    FI;
   PUB PROC set = (REF FILE f, INT p, INT l, INT c) VOID:
     BEGIN REF Pa68File r = pa68_rec (f); Pa68Pos to = (p, l, c);
           IF NOT set_possible OF r THEN pa68_undefined ("the file cannot be set")
@@ -1438,8 +1483,7 @@ DEF
                  IF NOT pa68_mended (pa68_lfe_event, f) THEN pa68_undefined ("set beyond the logical end of the file") FI;
                  pa68_mood_of (pa68_rec (f), reading)
                ELIF p < 1 OR l < 1 OR c < 1 THEN pa68_undefined ("set before the start of the book")
-               ELIF c - 1 > pa68_line_bound (r, to) THEN pa68_undefined ("set beyond its line")
-               ELSE cpos OF r := to
+               ELSE (c > 1 OR p < p OF lpos OF r | pa68_set_bounds (r, to)); cpos OF r := to
                FI
           FI
     END;
@@ -1510,12 +1554,18 @@ DEF
           transfers OF r +:= 1;   # (the review of X213: formatted output counts as the formatless does) #
           (cpos OF r BEYOND lpos OF r | lpos OF r := cpos OF r)
     END;
+  # (the review of X241, F7) the reader's characters are asked only where the line takes none: AND elaborates both of its
+    operands, and every run a writer put paid the length of the line #
   PROC pa68_next_pos_of = (REF FILE f, REF REF Pa68File r) VOID:
-    IF pa68_room (r) < 1 AND pa68_ahead (r) < 1 THEN   # (a place that takes a character, or has one for a reader, is good) #
+    IF (pa68_room (r) < 1 | pa68_ahead (r) < 1 | FALSE) THEN   # (a place that takes a character, or has one for a reader, is good) #
       IF NOT pa68_good_line (f, r, read_mood OF r) THEN   # (X214: RR 10.3.3.1.c, read mood of f) #
         pa68_undefined ((pa68_physical_file_ended (r) | "the book has no page left (the physical file end)" | "no good position for transput"))
       FI
     FI;
+  # next pos, and the characters the line takes from the position it leaves: a run of characters asks the room once
+    (the review of X241, F7: twice, through next pos and again) #
+  PROC pa68_next_room_of = (REF FILE f, REF REF Pa68File r) INT:
+    BEGIN INT room = pa68_room (r); (room > 0 | room | pa68_next_pos_of (f, r); pa68_room (r)) END;
   PROC pa68_next_pos = (REF FILE f) VOID: (REF Pa68File r := pa68_rec (f); pa68_next_pos_of (f, r));
   COMMENT RR 10.3.3.2.c (spread 087): a good page first (get good page: the logical end for a reader, the physical end for
     a writer, the page end with newpage where its routine yields FALSE), then the line-end routine while it yields TRUE
@@ -1566,8 +1616,7 @@ DEF
   PROC pa68_put_string_of = (REF FILE f, REF REF Pa68File r, [] CHAR s) VOID:
     BEGIN INT k := LWB s;
           WHILE k <= UPB s DO
-            pa68_next_pos_of (f, r);
-            INT room = pa68_room (r), rest = UPB s - k + 1;
+            INT room = pa68_next_room_of (f, r), rest = UPB s - k + 1;
             INT n = (room < 1 | 1 |: room < rest | room | rest);   # (one where next pos has left a place that is not good: it is written there) #
             pa68_put_run (r, s, k, n); k +:= n
           OD
@@ -1579,8 +1628,9 @@ DEF
   PROC pa68_put_item_of = (REF FILE f, REF REF Pa68File r, STRING s) VOID:
     BEGIN INT n = UPB s;
           WHILE pa68_next_pos_of (f, r);
-                (n > pa68_line_room (r, cpos OF r) | pa68_undefined ("a value is wider than its line"));
-                c OF cpos OF r + (c OF cpos OF r = 1 | n | n + 1) - 1 > pa68_line_room (r, cpos OF r) DO
+                INT room = pa68_line_room (r, cpos OF r);   # (the review of X241, F7: asked once a turn) #
+                (n > room | pa68_undefined ("a value is wider than its line"));
+                c OF cpos OF r + (c OF cpos OF r = 1 | n | n + 1) - 1 > room DO
             IF NOT pa68_event_mended (pa68_line_event, f, r, FALSE) THEN pa68_newline_of (f, r) FI;
             pa68_write_mood_of (r)
           OD;

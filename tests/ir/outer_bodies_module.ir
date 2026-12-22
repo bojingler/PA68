@@ -1,135 +1,135 @@
-routine 1971 module OUTERBODIES at 9:3: 0 parameters, 8 slots, parent 1, PROC VOID
-  37669: const INT 3
-  37670: st [0:1] %37669
-  37671: const INT 1
-  37672: const INT 1
-  37673: const INT 4
-  37674: ld INT [0:1]
-  37675: dpar-for [] INT routine 1972 (%37671 %37672 %37673 %37674)
-  37676: st [0:2] %37675
-  37677: const INT 1
-  37678: const INT 1
-  37679: const INT 4
-  37680: dpar-for [] INT routine 1973 (%37677 %37678 %37679)
-  37681: st [0:3] %37680
-  37682: const INT 1
-  37683: const INT 1
-  37684: const INT 4
-  37685: dpar-for [] INT routine 1974 (%37682 %37683 %37684)
-  37686: st [0:4] %37685
-  37687: const INT 2
-  37688: const INT 1
-  37689: st [0:6] %37688
-  37690: const INT 1
-  37691: st [0:7] %37690
-  37692: st [0:8] %37687
-  37693: label L1988
-  37694: ld INT [0:6]
-  37695: ld INT [0:7]
-  37696: ld INT [0:8]
-  37697: loop-test BOOL %37694 %37695 %37696
-  37698: brfalse %37697 L1989
-  37699: skip VOID
-  37700: ld INT [0:6]
-  37701: ld INT [0:7]
-  37702: ld INT [0:8]
-  37703: loop-more BOOL %37700 %37701 %37702
-  37704: brfalse %37703 L1989
-  37705: loop-step INT %37700 %37701
-  37706: st [0:6] %37705
-  37707: br L1988
-  37708: label L1989
-  37709: ld INT [0:1]
-  37710: const INT 1
-  37711: hole INT int plus (%37709 %37710)
-  37712: st [0:5] %37711
-  37713: skip VOID
-  37714: ret
-routine 1972 dpar-for-body at 10:41: 6 parameters, 6 slots, parent 1971, INT
-  37715: label L1990
-  37716: ld INT [0:3]
-  37717: ld INT [0:4]
-  37718: const INT 1
-  37719: loop-test BOOL %37716 %37718 %37717
-  37720: brfalse %37719 L1991
-  37721: task-index %37716
-  37722: ld INT [0:1]
-  37723: ld INT [0:2]
-  37724: hole INT int times (%37722 %37723)
-  37725: ld INT [0:6]
-  37726: ld INT [0:3]
-  37727: elem-put INT %37725 %37726 %37724
-  37728: ld INT [0:1]
-  37729: ld INT [0:5]
-  37730: loop-step INT %37728 %37729
-  37731: st [0:1] %37730
-  37732: ld INT [0:3]
-  37733: const INT 1
-  37734: loop-step INT %37732 %37733
-  37735: st [0:3] %37734
-  37736: br L1990
-  37737: label L1991
-  37738: ret
-routine 1973 dpar-for-body at 11:41: 5 parameters, 5 slots, parent 1971, INT
-  37739: label L1992
-  37740: ld INT [0:2]
-  37741: ld INT [0:3]
-  37742: const INT 1
-  37743: loop-test BOOL %37740 %37742 %37741
-  37744: brfalse %37743 L1993
-  37745: task-index %37740
-  37746: ld INT [0:1]
-  37747: const INT 5
-  37748: hole INT int times (%37746 %37747)
-  37749: ld INT [0:5]
-  37750: ld INT [0:2]
-  37751: elem-put INT %37749 %37750 %37748
-  37752: ld INT [0:1]
-  37753: ld INT [0:4]
-  37754: loop-step INT %37752 %37753
-  37755: st [0:1] %37754
-  37756: ld INT [0:2]
-  37757: const INT 1
-  37758: loop-step INT %37756 %37757
-  37759: st [0:2] %37758
-  37760: br L1992
-  37761: label L1993
-  37762: ret
-routine 1974 dpar-for-body at 12:41: 5 parameters, 6 slots, parent 1971, INT
-  37763: label L1994
-  37764: ld INT [0:2]
-  37765: ld INT [0:3]
-  37766: const INT 1
-  37767: loop-test BOOL %37764 %37766 %37765
-  37768: brfalse %37767 L1995
-  37769: task-index %37764
-  37770: enter
-  37771: const INT 1
-  37772: ld INT [0:1]
-  37773: loc REF [] INT (%37771 %37772)
-  37774: st [0:6] %37773
-  37775: ld REF [] INT [0:6]
-  37776: ld INT [0:1]
-  37777: slice REF INT %37775 [%1 %37776]
-  37778: ld INT [0:1]
-  37779: assign REF INT %37777 %37778
-  37780: void %37779
-  37781: ld REF [] INT [0:6]
-  37782: ld INT [0:1]
-  37783: slice REF INT %37781 [%1 %37782]
-  37784: deref INT %37783
-  37785: leave
-  37786: ld INT [0:5]
-  37787: ld INT [0:2]
-  37788: elem-put INT %37786 %37787 %37784
-  37789: ld INT [0:1]
-  37790: ld INT [0:4]
-  37791: loop-step INT %37789 %37790
-  37792: st [0:1] %37791
-  37793: ld INT [0:2]
-  37794: const INT 1
-  37795: loop-step INT %37793 %37794
-  37796: st [0:2] %37795
-  37797: br L1994
-  37798: label L1995
-  37799: ret
+routine 1976 module OUTERBODIES at 9:3: 0 parameters, 8 slots, parent 1, PROC VOID
+  37868: const INT 3
+  37869: st [0:1] %37868
+  37870: const INT 1
+  37871: const INT 1
+  37872: const INT 4
+  37873: ld INT [0:1]
+  37874: dpar-for [] INT routine 1977 (%37870 %37871 %37872 %37873)
+  37875: st [0:2] %37874
+  37876: const INT 1
+  37877: const INT 1
+  37878: const INT 4
+  37879: dpar-for [] INT routine 1978 (%37876 %37877 %37878)
+  37880: st [0:3] %37879
+  37881: const INT 1
+  37882: const INT 1
+  37883: const INT 4
+  37884: dpar-for [] INT routine 1979 (%37881 %37882 %37883)
+  37885: st [0:4] %37884
+  37886: const INT 2
+  37887: const INT 1
+  37888: st [0:6] %37887
+  37889: const INT 1
+  37890: st [0:7] %37889
+  37891: st [0:8] %37886
+  37892: label L2006
+  37893: ld INT [0:6]
+  37894: ld INT [0:7]
+  37895: ld INT [0:8]
+  37896: loop-test BOOL %37893 %37894 %37895
+  37897: brfalse %37896 L2007
+  37898: skip VOID
+  37899: ld INT [0:6]
+  37900: ld INT [0:7]
+  37901: ld INT [0:8]
+  37902: loop-more BOOL %37899 %37900 %37901
+  37903: brfalse %37902 L2007
+  37904: loop-step INT %37899 %37900
+  37905: st [0:6] %37904
+  37906: br L2006
+  37907: label L2007
+  37908: ld INT [0:1]
+  37909: const INT 1
+  37910: hole INT int plus (%37908 %37909)
+  37911: st [0:5] %37910
+  37912: skip VOID
+  37913: ret
+routine 1977 dpar-for-body at 10:41: 6 parameters, 6 slots, parent 1976, INT
+  37914: label L2008
+  37915: ld INT [0:3]
+  37916: ld INT [0:4]
+  37917: const INT 1
+  37918: loop-test BOOL %37915 %37917 %37916
+  37919: brfalse %37918 L2009
+  37920: task-index %37915
+  37921: ld INT [0:1]
+  37922: ld INT [0:2]
+  37923: hole INT int times (%37921 %37922)
+  37924: ld INT [0:6]
+  37925: ld INT [0:3]
+  37926: elem-put INT %37924 %37925 %37923
+  37927: ld INT [0:1]
+  37928: ld INT [0:5]
+  37929: loop-step INT %37927 %37928
+  37930: st [0:1] %37929
+  37931: ld INT [0:3]
+  37932: const INT 1
+  37933: loop-step INT %37931 %37932
+  37934: st [0:3] %37933
+  37935: br L2008
+  37936: label L2009
+  37937: ret
+routine 1978 dpar-for-body at 11:41: 5 parameters, 5 slots, parent 1976, INT
+  37938: label L2010
+  37939: ld INT [0:2]
+  37940: ld INT [0:3]
+  37941: const INT 1
+  37942: loop-test BOOL %37939 %37941 %37940
+  37943: brfalse %37942 L2011
+  37944: task-index %37939
+  37945: ld INT [0:1]
+  37946: const INT 5
+  37947: hole INT int times (%37945 %37946)
+  37948: ld INT [0:5]
+  37949: ld INT [0:2]
+  37950: elem-put INT %37948 %37949 %37947
+  37951: ld INT [0:1]
+  37952: ld INT [0:4]
+  37953: loop-step INT %37951 %37952
+  37954: st [0:1] %37953
+  37955: ld INT [0:2]
+  37956: const INT 1
+  37957: loop-step INT %37955 %37956
+  37958: st [0:2] %37957
+  37959: br L2010
+  37960: label L2011
+  37961: ret
+routine 1979 dpar-for-body at 12:41: 5 parameters, 6 slots, parent 1976, INT
+  37962: label L2012
+  37963: ld INT [0:2]
+  37964: ld INT [0:3]
+  37965: const INT 1
+  37966: loop-test BOOL %37963 %37965 %37964
+  37967: brfalse %37966 L2013
+  37968: task-index %37963
+  37969: enter
+  37970: const INT 1
+  37971: ld INT [0:1]
+  37972: loc REF [] INT (%37970 %37971)
+  37973: st [0:6] %37972
+  37974: ld REF [] INT [0:6]
+  37975: ld INT [0:1]
+  37976: slice REF INT %37974 [%1 %37975]
+  37977: ld INT [0:1]
+  37978: assign REF INT %37976 %37977
+  37979: void %37978
+  37980: ld REF [] INT [0:6]
+  37981: ld INT [0:1]
+  37982: slice REF INT %37980 [%1 %37981]
+  37983: deref INT %37982
+  37984: leave
+  37985: ld INT [0:5]
+  37986: ld INT [0:2]
+  37987: elem-put INT %37985 %37986 %37983
+  37988: ld INT [0:1]
+  37989: ld INT [0:4]
+  37990: loop-step INT %37988 %37989
+  37991: st [0:1] %37990
+  37992: ld INT [0:2]
+  37993: const INT 1
+  37994: loop-step INT %37992 %37993
+  37995: st [0:2] %37994
+  37996: br L2012
+  37997: label L2013
+  37998: ret

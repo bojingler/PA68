@@ -72,6 +72,9 @@ F T
   row into a buffer of lines.
 - A `STRING` variable is a book that grows (PA/68's own, beside the Report's rows): its text is read from the
   string, and the string receives what was written at every `newline` and `newpage` and at `close`.
+- A book in memory (a string, `create`, a named book) grows in its last line only: a line that a newline has
+  ended keeps the characters it has, and what is put behind them goes to the next line (under a format the
+  line-end routine is called). Set the position into such a line to write over what stands there.
 - `put (f, n)` of an integer needs `int_width + 1` characters on the line: into a short row write `whole (n, w)`.
 - The file keeps the name it is associated with, so the rows or the string live at least as long as the file:
   declare them in the file's range or outside it, never in an inner block, and never generate them in the call.
@@ -166,7 +169,8 @@ text of a format is checked"). The rules of RR 10.3.4 that programs get wrong:
   leaves the line ended, the next character fails (`F-transput`, "writing beyond the end of the line"; a character
   read there likewise). Put an `l` where a line is to end, or give the file a line-end routine that makes a newline.
   `put`, `get` and the general pattern `g` make one by default. The standard output and a string as a book have no
-  bound on their lines; a book from `establish` with a number of characters and rows of characters have one.
+  bound on the line being written; a book from `establish` with a number of characters and rows of characters have
+  one.
 
 ```algol68 program
 BEGIN

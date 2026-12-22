@@ -1,60 +1,60 @@
-routine 1984 program at 8:1: 0 parameters, 1 slots, parent 1977
-  37781: closure PROC VOID routine 1971 link 4 scope primal
-  37782: deproc VOID %37781
-  37783: closure PROC VOID routine 1972 link 3 scope primal
-  37784: ld PROC (PROC VOID) VOID [4:1595]
-  37785: call VOID %37784 (%37783)
-  37786: closure PROC VOID routine 1973 link 3 scope primal
-  37787: deproc VOID %37786
-  37788: closure PROC VOID routine 1974 link 2 scope primal
-  37789: ld PROC (PROC VOID) VOID [4:1595]
-  37790: call VOID %37789 (%37788)
-  37791: closure PROC VOID routine 1977 link 2 scope primal
-  37792: deproc VOID %37791
-  37793: enter
-  37794: loc REF INT
-  37795: st [0:1] %37794
-  37796: ld INT [2:1]
-  37797: ld INT [1:1]
-  37798: hole INT int plus (%37796 %37797)
-  37799: assign REF INT %37794 %37798
-  37800: label L1988
-  37801: const INT 2
-  37802: ld PROC (INT) VOID [4:1598]
-  37803: call VOID %37802 (%37801)
-  37804: ld REF INT [0:1]
-  37805: const INT 1
-  37806: hole REF INT int plusab (%37804 %37805)
-  37807: void %37806
-  37808: ld REF INT [0:1]
-  37809: deref INT %37808
-  37810: const INT 14
-  37811: hole BOOL int lt (%37809 %37810)
-  37812: brfalse %37811 L1990
-  37813: br L1988
-  37814: br L1989
-  37815: label L1990
-  37816: label L1989
-  37817: ld REF INT [0:1]
-  37818: deref INT %37817
-  37819: const INT 100
-  37820: hole BOOL int gt (%37818 %37819)
-  37821: brfalse %37820 L1992
-  37822: ld PROC VOID [4:1602]
-  37823: hole VOID callback settle (%37822)
-  37824: ld PROC VOID [4:1602]
-  37825: deproc VOID %37824
-  37826: stop
-  37827: br L1991
-  37828: label L1992
-  37829: label L1991
-  37830: leave
-  37831: ld PROC VOID [4:1596]
-  37832: deproc VOID %37831
-  37833: closure PROC VOID routine 1974 link 2 scope primal
-  37834: deproc VOID %37833
-  37835: ld PROC VOID [4:1596]
-  37836: deproc VOID %37835
-  37837: closure PROC VOID routine 1972 link 3 scope primal
-  37838: deproc VOID %37837
-  37839: ret
+routine 1989 program at 8:1: 0 parameters, 1 slots, parent 1982
+  37980: closure PROC VOID routine 1976 link 4 scope primal
+  37981: deproc VOID %37980
+  37982: closure PROC VOID routine 1977 link 3 scope primal
+  37983: ld PROC (PROC VOID) VOID [4:1600]
+  37984: call VOID %37983 (%37982)
+  37985: closure PROC VOID routine 1978 link 3 scope primal
+  37986: deproc VOID %37985
+  37987: closure PROC VOID routine 1979 link 2 scope primal
+  37988: ld PROC (PROC VOID) VOID [4:1600]
+  37989: call VOID %37988 (%37987)
+  37990: closure PROC VOID routine 1982 link 2 scope primal
+  37991: deproc VOID %37990
+  37992: enter
+  37993: loc REF INT
+  37994: st [0:1] %37993
+  37995: ld INT [2:1]
+  37996: ld INT [1:1]
+  37997: hole INT int plus (%37995 %37996)
+  37998: assign REF INT %37993 %37997
+  37999: label L2006
+  38000: const INT 2
+  38001: ld PROC (INT) VOID [4:1603]
+  38002: call VOID %38001 (%38000)
+  38003: ld REF INT [0:1]
+  38004: const INT 1
+  38005: hole REF INT int plusab (%38003 %38004)
+  38006: void %38005
+  38007: ld REF INT [0:1]
+  38008: deref INT %38007
+  38009: const INT 14
+  38010: hole BOOL int lt (%38008 %38009)
+  38011: brfalse %38010 L2008
+  38012: br L2006
+  38013: br L2007
+  38014: label L2008
+  38015: label L2007
+  38016: ld REF INT [0:1]
+  38017: deref INT %38016
+  38018: const INT 100
+  38019: hole BOOL int gt (%38017 %38018)
+  38020: brfalse %38019 L2010
+  38021: ld PROC VOID [4:1607]
+  38022: hole VOID callback settle (%38021)
+  38023: ld PROC VOID [4:1607]
+  38024: deproc VOID %38023
+  38025: stop
+  38026: br L2009
+  38027: label L2010
+  38028: label L2009
+  38029: leave
+  38030: ld PROC VOID [4:1601]
+  38031: deproc VOID %38030
+  38032: closure PROC VOID routine 1979 link 2 scope primal
+  38033: deproc VOID %38032
+  38034: ld PROC VOID [4:1601]
+  38035: deproc VOID %38034
+  38036: closure PROC VOID routine 1977 link 3 scope primal
+  38037: deproc VOID %38036
+  38038: ret

@@ -172,10 +172,6 @@ construct costs in `doc/`.
 
 ### Transput
 
-- [Beta 1] A line of a book in memory that a newline has shortened (a compressible book: RR 10.3.1.6.aa, c, d) has its
-  characters as book bounds for a writer too (10.3.1.5.e); PA/68 gives it the room, and writing behind it goes on in
-  that line (X236's review, F3; written so, `tests/transput/runs.a68`, `moods.a68` and
-  `tests/run/transput_get_refile.a68` move).
 - [Beta 1] `space` on an output stream before its logical end (behind `backspace` or `set char number`) writes a
   blank where the Report only moves on (RR 10.3.1.6.a, bb): the system layer and the reference interpreter need a
   step forward in the line they hold (X236's review, F4).
@@ -189,6 +185,8 @@ construct costs in `doc/`.
   `.diag` then compared by that position, not by the prelude's file alone (`doc/testlists.md` U4; X238's review, D2).
 - [Beta 2] The reference interpreter's reads of a pipe or a terminal hold the other constituents of a parallel clause,
   where the compiled runtime's reads let them go on (X151); at the first stage it reads a byte a system call.
+- [Beta 2] A string's book is quadratic in its lines: every newline hands the whole text to the string
+  (`pa68_hand_over`, assessment A-3).
 - [Beta 2] The prelude's tables of files and views never shrink (a `FILE` is an index the collector does not follow). A
   setter copies its view at every call (X124's `pa68_own_view`), so a loop of setters leaks a view a call, 626 bytes
   since X242; the remedy is to copy only a view that is shared, or to give views back, and either takes the loop's

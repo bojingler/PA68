@@ -54,7 +54,11 @@ BEGIN
   new_line (e); TO 3 DO space (e) OD; put (e, "far");
   set (e, 1, 4, 2); put (e, ("*", FALSE));
   set (e, 1, 4, 7); new_line (e); put (e, "five");
-  set (e, 1, 4, 9); put (e, "Z");          # (blanks between what the line had and what is written behind it) #
+  # (X241) the newline before "five" left line 4, which shortened it to its six characters (RR 10.3.1.6.aa, c, spread
+    079), and those are its book bounds for a writer too (RR 10.3.1.5.e, spread 077): set may take the place behind
+    them (RR 10.3.1.6.i, spread 080), where the line has ended, and "Z" goes behind the default newline, to the start
+    of line 5.  (Until X241 the position could be set further, and "Z" was written behind blanks in line 4) #
+  set (e, 1, 4, 7); put (e, "Z");
   close (e);
 
   # a line that grows a character at a time, and one that grows by runs: read again, they have what was written #
@@ -87,7 +91,9 @@ BEGIN
 
   # a routine of the list that reads leaves the file in read mood: the items behind it are written in write mood, as the
     Report's put sets the moods before every item (RR 10.3.3.1.a; until X122 they were written in read mood, over the
-    characters the text had) #
+    characters the text had).  (X241) Line 1 has its six characters as book bounds, the newline behind them having
+    shortened it (RR 10.3.1.5.e, 10.3.1.6.aa, c, spreads 077 to 079): "GH" finds it ended and goes to line 2 behind the
+    default newline (until X241 it was written behind "aBCDEF" in line 1) #
   FILE h; create (h, stand_back_channel);
   put (h, ("abcdef", new_line, "ghijkl", new_line, "mno"));
   reset (h);

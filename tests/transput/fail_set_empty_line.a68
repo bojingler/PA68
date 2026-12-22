@@ -1,0 +1,9 @@
+COMMENT fail_set_empty_line - (the review of X241, F7) set to character 2 of an empty line before the logical end's is
+  beyond its line (RR 10.3.1.6.i, spread 080: c > c OF book bounds + 1, a line of no characters): set asks the line's
+  bound for every character number but 1 COMMENT
+BEGIN
+  FILE f; IF create (f, stand_back_channel) /= 0 THEN print (("no create", new_line)); stop FI;
+  put (f, ("ab", new_line, new_line, "cd"));
+  set (f, 1, 2, 1); print (("(1, 2, 1): the empty line", new_line));
+  set (f, 1, 2, 2); print (("not reached", new_line))
+END

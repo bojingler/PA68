@@ -1,0 +1,11 @@
+COMMENT fail_set_compressed - (X241, X236's review F3) set to a place beyond the place behind a line is undefined (RR
+  10.3.1.6.i, spread 080: c > c OF book bounds + 1), for a writer as for a reader: line 1 of this book was shortened to
+  "abc" by the newline that left it (RR 10.3.1.6.aa, c), so (1, 1, 4) may be set and (1, 1, 5) may not COMMENT
+BEGIN
+  FILE f; IF create (f, stand_back_channel) /= 0 THEN print (("no create", new_line)); stop FI;
+  put (f, ("abc", new_line, "de"));
+  set (f, 1, 1, 4);
+  print (("behind abc: ", whole (char_number (f), 0), new_line));
+  set (f, 1, 1, 5);
+  print (("not reached", new_line))
+END

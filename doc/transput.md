@@ -57,7 +57,9 @@ undefined (10.3.1.6.i), and so is a place inside the logical file beyond its lin
 a character number up to the place behind the line's bound, which is what reading may consume where the file is in
 read mood (the line's characters, on a book in memory as on a stream) and what writing may fill otherwise (its room;
 RR 10.3.1.6.i, k: c of the book bounds and one, spread 080; the review of X214: both took the room of a book in
-memory, which has none, also while it was read). Until X214 a file that could be read and written was taken as
+memory, which has none, also while it was read). A line more than one behind the last line of its page is
+undefined too (RR 10.3.1.6.i: l of the book bounds and one; the page's lines, RR 10.3.1.5.e):
+`F-transput`, "set beyond its page" (`tests/transput/fail_set_page.a68`, `fail_set_page_rows.a68`). Until X214 a file that could be read and written was taken as
 written by a layout routine without a mood, and `set` called the routine for the logical end with the position where
 it was, also for a number below 1 (`tests/transput/moods.a68`, `fail_mood_associate.a68`, `fail_mood_reset.a68`,
 `fail_mood_set.a68`, `fail_set_beyond_line.a68`, `fail_set_char_number_read.a68`).
@@ -160,9 +162,18 @@ text of a named book's host file, where the book is opened again in the run that
 has its bounds again; until X236 also a line that a format wrote behind its end) is read as far as
 its room, and no place behind its room is taken for good, by a reader
 or by a writer: the Report's `line ended` asks the book bounds (RR 10.3.1.5.f, spread 077; X214:
-until then `pa68_ahead` took such a place for good; `tests/transput/line_room.a68`). A line that a newline has
-shortened on a compressible book has its characters as the Report's book bounds for a writer too (RR
-10.3.1.6.aa, c): PA/68 gives it the room, a difference that stands in the roadmap (the review of X236, F3).
+until then `pa68_ahead` took such a place for good; `tests/transput/line_room.a68`). Only the line of the
+logical end has the room: every book in memory is compressible (a book of fixed size is not), and the Report's
+`newline` (`newpage`) shortens the line of the logical end to its characters where it leaves it (RR
+10.3.1.6.aa, c, d), while a text read in has lines of their own lengths (aa). So a line before
+the line of the logical end has its characters as its book bounds (RR 10.3.1.5.e), for a writer as
+for a reader (`pa68_line_room`): a character behind them finds the line ended (formatless output takes it to the
+next line by the default newline, a format calls the line-end routine), a number given to `put` that is wider
+than the line is undefined (RR 10.3.3.1.a), and `set` and `set char number` take no place further than the one
+behind the line (`tests/transput/compressed_lines.a68`, `fail_compressed_value.a68`,
+`fail_set_compressed.a68`). `newpage` at the logical end shortens its page the same way (RR 10.3.1.6.d):
+where the line of the logical end holds no character the page ends with the line before it, also where that
+line is the empty one a text read in left behind its last newline (`tests/transput/newpage_read_in.a68`).
 `check pos` is the Report's
 (RR 10.3.3.2.c, spread 087; X150): a good page first, which asks the logical end of a reader, the
 physical end of a writer and the end of the page, with `newpage` where the page-end routine yields
@@ -190,8 +201,8 @@ line where no routine mends it fails, and a routine that makes a newline mends i
 true (`check pos` asks again and finds a good line) or false (the character goes on behind the
 newline). Formatless transput (`put`, `get`, a general pattern) and the alignment `x` go through
 `next pos` and `space`, whose default action at a line end is a newline. The standard
-output, `create` and strings as books have no bound on their lines; `establish` with a number of
-characters and rows of characters have one. Until X236 such a character was written behind the
+output, `create` and strings as books have no bound on the line of the logical end (a line before it has
+its characters, above); `establish` with a number of characters and rows of characters have one. Until X236 such a character was written behind the
 end of its line (a stream's line grew beyond the characters `establish` gave it, a named book's
 beyond its room; a book of fixed size refused it as "writing outside the associated text";
 `tests/transput/fail_format_line_ended*.a68`, `format_line_end.a68`,
@@ -499,6 +510,12 @@ line has). On the native engine, and what is left behind in a program compiled t
 What a call leaves behind now is the row of its values (64 bytes a value; `print ((x, new_line))` makes a row of
 two) and, for a number, its text and its digits. Of the time of a line, 0.4 µs is the system call that writes it:
 a line of an output stream is written out when it ends (below).
+
+A line of a book in memory before the line of its logical end has its characters as its room, which writing
+there asks (`pa68_book_room`, over `pa68_memory_length`, the length of such a line in one routine without calls).
+`next pos` asks a reader's characters only where the line takes none, a run of characters asks the room once
+(`pa68_next_room_of`), a numeric item once a turn, and `set` asks its bounds in a routine of its own
+(`pa68_set_bounds`), only behind character 1 or on a page before the logical end's.
 
 Every routine of the transput reaches the file through its record in the prelude's table (`pa68_rec`: the file's
 handle, whether the file is open, the element of the table). Until X122 every routine on the way looked it up

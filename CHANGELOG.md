@@ -7,6 +7,21 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-22
 
+- **X241**: a line of a book in memory before the line of its logical end has its characters as its book bounds for
+  a writer as for a reader: every such book is compressible, and the newline that leaves the line of the logical end
+  shortens it to its characters (RR 10.3.1.6.aa, c, 10.3.1.5.e; a text read in has lines of their own lengths). A
+  character behind them finds the line ended (the default newline of `put` takes it to the next line, a format
+  calls the line-end routine and fails where it does not mend), a number wider than such a line is undefined, and
+  `set` and `set char number` take no place further than the one behind it. Until X241 a writer had the room of
+  the book in every line and wrote on behind them (X236's review, F3). `tests/transput/compressed_lines.a68`,
+  `fail_compressed_value.a68`, `fail_set_compressed.a68`; `runs.a68`, `moods.a68` and
+  `tests/run/transput_get_refile.a68` changed with the Report's pages beside them. The review of X241: `set` to a line
+  more than one behind the last line of its page is undefined (RR 10.3.1.6.i: `F-transput`, "set beyond its page";
+  any line was taken), and `newpage` at the logical end shortens the page also behind a text read in (RR
+  10.3.1.6.d: the empty line behind its last newline stayed). Next pos asks the reader's characters only where
+  the line takes none, a run asks the room once, and a line's length in memory is one routine, so that writing
+  in the line of the logical end is faster than before (F7).
+  `fail_set_page.a68`, `fail_set_page_rows.a68`, `fail_set_empty_line.a68`, `newpage_read_in.a68`.
 - **X235**: the engines that load a C library (the reference interpreters, `pa68i` and its sessions) and those that link
   it (`pa68nrun`, `pa68crun`) agree (X234's review, O1 to O4, all old): a library that needs one named after it, the
   C library's companions, a file under a library's name that is no shared object, a C symbol of no library (run up to
