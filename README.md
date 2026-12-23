@@ -145,7 +145,7 @@ Using the tools:
 | `doc/libraries.md`, `doc/libraries/` | the library modules: rows, parallel maps, reductions, scans and sorts, random numbers, texts, characters, encodings, and how to write routines of the same kind |
 | `doc/foreign.md` | how a program's C libraries and symbols are found, what is refused, and what to do then |
 | `doc/floating.md`, `doc/floating/inside.md` | what a program can expect of reals, and how the engines keep it |
-| `doc/vec.md` | `VEC` storage on OpenCL's, CUDA's and simulated devices, `pa68devices`, and the scheduler of shared memory |
+| `doc/vec.md`, `doc/vec/` | `VEC` storage on OpenCL's, CUDA's and simulated devices, and `pa68devices`; for contributors the offer, the scheduler and the backends |
 | `doc/purity.md` | which routines of the standard environment a deterministic body or a pure routine text may call (generated) |
 | `skills/pa68` | a skill for Claude sessions that write, review or run programs with PA/68 (`skills/README.md` says how to import it) |
 

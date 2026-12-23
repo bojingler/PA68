@@ -1,0 +1,77 @@
+# How devices are checked
+
+For whoever changes the layer of devices. [Validation](../validation.md) has the other checks.
+
+## Without a device: `make check-vec`
+
+| Tool | What it holds |
+|---|---|
+| `tests/native/vec_sim_test.c` | the simulated device by itself |
+| `tests/native/sched_lost_test.c`, `sched_lostmove_test.c` | the scheduler at a loss, and at a move that meets one |
+| `tests/native/devthread_test.c` | a loop's body on the thread of the simulated device |
+| `tests/native/vec_log_test.c` | that the log has whole lines and its last one |
+| `tests/tools/devices-check.py` | attaching, selectors, facts' files, budgets, placement, refusals, lies; no process is left behind, and no driver's library is opened |
+| `tests/tools/vec-check.py` | the programs of `tests/vec` under many records and settings: the output of the reference interpreter, and the report says where the work went |
+| `tests/tools/vecdriver-check.py` | the same with [the stand-ins for the drivers](backends.md#drivers-for-the-tests) |
+| `tests/tools/devtext-check.py` | the texts of loops' bodies |
+| `tests/tools/sched-check.py` | [every decision of the scheduler](scheduler.md#the-judge-of-the-log), made again from the log |
+| `tests/tools/schedscale-check.py`, `schedcost-check.py` | the scheduler's own work, and what it gains on the simulated clock |
+| `tests/tools/readycost-check.py` | what an operation pays with nothing attached |
+
+### Losses
+
+`vec-check.py` loses the device at every move and every launch of the programs in `tests/vec/plans`, with a backend that
+knows what it held and with the belief alone. The outcome must be the same.
+
+### The programs
+
+| Directory in `tests/vec` | What it has |
+|---|---|
+| `offer` | operations of the library, and their failures |
+| `plans`, `sched` | many computations beside each other, losses, budgets |
+| `split` | divided computations |
+| `bodies`, `late` | loops, and launches that are given up |
+| `devices` | storage that lies on a device and is given to a system call: `home.a68`, `home_waits.a68` |
+| `cpath` | programs through C |
+
+### Others
+
+- `tests/gc/vec_*.a68` run under the collector's stress and poison modes, with few and with many workers.
+- `tests/repl/vec*` keep rows across the inputs of a session.
+- `tests/effects/lend_formula.a68` holds which operands reach an operation as they lie.
+- `tests/limits/recursion_vec.a68` recurses without an end, with a device attached and without: the end of a stack stays
+  one.
+- `PA68_VEC_SITES=scramble` reads the table of sites wrongly on purpose: the table is a hint, so no value may change.
+
+## Co-execution: `make check-coexec`
+
+`tests/tools/coexec-check.py` times divided computations on a simulated device that sleeps the time of its record. Where
+both sides are about equally fast, the divided run must gain. Where the device is far slower, everything goes to the
+host.
+
+`tests/native/help_test.c` holds the pool's helped computation (`make check-workers`).
+
+## With the devices of the machine: `make check-vec-device`
+
+It is no part of the whole check, because one call that a driver does not end can stop a machine's work. Where no device
+attaches, it says "not tried".
+
+- `vecdriver-check.py` runs the programs with the real drivers.
+- The kernels and programs run under `compute-sanitizer`
+  ([The CUDA Toolkit as a judge](backends.md#the-cuda-toolkit-as-a-judge)).
+- `coexec-check.py --cuda` holds that the model's choice is not worse than the faster side.
+
+### The scheduler on a device
+
+`tests/tools/devcost-check.py` compares runs with the scheduler and with the driver alone:
+
+- a row that is summed again and again;
+- operations whose results the host reads in part;
+- a `VEC` row that only the host uses, against the same row on the heap.
+
+## Rules for work on a device
+
+- A device's facts are measured, never assumed. After a new driver, measure them again.
+- A probe of a capability runs in a child with a time limit.
+- What a stand-in does must have been seen on a device first.
+- Shapes that go beyond a buffer are tried on the stand-ins only.

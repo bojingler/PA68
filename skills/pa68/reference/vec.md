@@ -53,10 +53,14 @@ END
 - The whole-row operations of `ROWS` (the elementwise arithmetic on `[] REAL` and `[] INT`, a scalar with a row,
   monadic `-` and `ABS`, `WIDEN`, `ENTIER`, `ROUND`) and the sums `sum_real` and `sum_int` of `PARALLEL`. Each such
   operation offers the computation to the layer of devices first and does it itself where the offer is declined.
-  The bodies of a `DPAR FOR`, `LONG REAL` rows and the program's own loops stay on the processor.
+- The body of a `DPAR FOR`, where the program is compiled natively with `--vec` and every operation in the body gives the
+  same bits on a device. `pa68ir --vec-bodies FILE` says of each whether it qualifies, and why not. The devices of
+  `opencl` run such bodies, those of `cuda` do not.
+- `LONG REAL` rows and ordinary loops stay on the processor.
 - An offer is taken only where an operand lies in `VEC` storage, a device does the operation exactly (as its
-  verification found), the device reaches the operands and the work fits the memory the program may take there, and
-  the cost model says that moving the rows and computing there is faster than the processor: short rows stay on the
+  verification found), the device reaches the operands and the work fits the memory the program may take there (an
+  operation of the library on longer rows is computed in pieces that fit, a loop is not), and the cost model says that
+  moving the rows and computing there is faster than the processor: short rows stay on the
   processor. No offer is taken while a C function marked `BLOCKING` runs beside the program.
 - Whatever goes wrong on a device (memory refused, a launch that fails or does not end, a device that fails its
   verification) is done again on the processor, and the program sees nothing of it. An element that fails (an

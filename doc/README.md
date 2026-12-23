@@ -58,6 +58,17 @@ interface, vector storage and diagnostics.
 | How does a session work inside? | [repl/inside.md](repl/inside.md) |
 | How do the engines keep the rules for reals? | [floating/inside.md](floating/inside.md) |
 
+### Devices
+
+| Your question | Document |
+|---|---|
+| How is a computation offered to a device, and divided with the processor? | [vec/offer.md](vec/offer.md) |
+| Where does storage shared with a device lie, and when does it move? | [vec/scheduler.md](vec/scheduler.md) |
+| How do loops run on a device? | [vec/bodies.md](vec/bodies.md) |
+| How are OpenCL and CUDA used? | [vec/backends.md](vec/backends.md) |
+| How are devices simulated? | [vec/simulated.md](vec/simulated.md) |
+| How are devices checked? | [vec/checks.md](vec/checks.md) |
+
 ### The checks
 
 | Your question | Document |

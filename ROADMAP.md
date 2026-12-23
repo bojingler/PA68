@@ -81,7 +81,8 @@ decision D105).
 - [Beta 2] OpenCL's fine-grained shared memory (SVM) as a domain: no device here offers it, and POCL has no checksummed
   item in `contrib/download_prerequisites` and conda-forge's packages do not load as fetched: our own POCL is a slice.
 - [Beta 2] CUDA's `where` and `advise`, and with the advice the facts a host's fault costs (`shared.host_fault_*`) and
-  the device's own `rate.split_lat` in its record (`doc/vec.md`, "The CUDA backend", "Co-execution").
+  the device's own `rate.split_lat` in its record (`doc/vec/backends.md`, "The CUDA backend"; `doc/vec/offer.md`,
+  "Co-execution").
 - [Beta 2] The scheduler's models (`doc/vec.md`): each offer decided alone; the kept part beyond the budget holds a
   map's result's leading granules (operands first, to be weighed); co-execution of pieces, of devices with memory of
   their own, of a map over a trim.
