@@ -16,10 +16,13 @@ luck.  The runs with the optimiser give pa68ir --check=overflow,no-bounds, so th
 follow the switch.  A program without expectations is judged by the predicate alone, over every body of its compilation (the
 library's, where it accesses a module of rt/lib), its checks taken as printed (it may hold a pragmat); one the front end
 refuses (status 3) is counted as not judged.  --self-test: the comparison itself on verdicts made to differ (a verdict, a reason, a number, a block
-dropped), each of which must fail."""
-import argparse, re, sys, threading
+dropped), each of which must fail.
+Every eligible body has its two texts, OpenCL C and PTX; each is read (text_problems below; ptxbody-check.py's reader)."""
+import argparse, importlib.util, os, re, sys, threading
 threading.stack_size(16 << 20)
 import limited   # the check tools' limits (V3): every program run through it
+_spec = importlib.util.spec_from_file_location("ptxbody_check", os.path.join(os.path.dirname(os.path.abspath(__file__)), "ptxbody-check.py"))
+ptxbody = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(ptxbody)   # (V7d) the reader of the PTX texts
 
 VALUES = {"INT": ("integer", 8), "SHORT INT": ("integer", 4), "SHORT SHORT INT": ("integer", 2), "SHORT SHORT SHORT INT": ("integer", 1),
           "BITS": ("bits", 8), "SHORT BITS": ("bits", 4), "SHORT SHORT BITS": ("bits", 2), "SHORT SHORT SHORT BITS": ("bits", 1),
@@ -346,18 +349,19 @@ def render(v):
     lines.append("  profile: read %d, written %d, binary64 %d, binary32 %d, integer %d, conversions %d, branches %d, own loop %s" % (tuple(p[:7]) + ("yes" if p[7] else "no",)))
     return lines
 
-def parse_bodies(text, texts=None):
-    """{routine: (line, [lines])} of --vec-bodies (or --vec-texts: (V7c) the lines of a text, "  openclc: ..." and "  | ...",
-    are no part of the verdict's block; they go to texts, {routine: text or None})"""
-    bodies = {}; cur = None
+def parse_bodies(text, texts=None, ptx=None):
+    """{routine: (line, [lines])} of --vec-bodies (or --vec-texts: (V7c, V7d) the lines of the texts, "  openclc: ..." or "  ptx: ..."
+    and "  | ..." behind it, are no part of the verdict's block; they go to texts and to ptx, {routine: text or None})"""
+    bodies = {}; cur = None; into = None
     for l in text.split("\n"):
         h = re.match(r"^body routine (\d+) at (\d+|\?):?(\d*): (.*)$", l)
         if h: cur = int(h.group(1)); bodies[cur] = (int(h.group(2)) if h.group(2) != "?" else 0, [h.group(4)]); continue
-        if cur is not None and l.startswith("  openclc: "):
-            if texts is not None: texts[cur] = None if l.startswith("  openclc: none") else ""
+        if cur is not None and (l.startswith("  openclc: ") or l.startswith("  ptx: ")):
+            into = texts if l.startswith("  openclc: ") else ptx
+            if into is not None: into[cur] = None if re.match(r"^  \w+: none", l) else ""
             continue
         if cur is not None and l.startswith("  | "):
-            if texts is not None: texts[cur] = (texts.get(cur) or "") + l[4:] + "\n"
+            if into is not None: into[cur] = (into.get(cur) or "") + l[4:] + "\n"
             continue
         if l.startswith("  ") and cur is not None: bodies[cur][1].append(l)
     return bodies
@@ -447,8 +451,8 @@ def check(pa68ir, program):
         dump = run(pa68ir + extra + ["--all", program])
         routines, instrs = parse_dump(dump)
         own = parse_bodies(run(pa68ir + extra + ["--vec-bodies", program])) if hand else {}
-        texts = {}   # (V7c) the texts of every body, read with the verdicts
-        every = parse_bodies(run(pa68ir + extra + ["--vec-texts", "--all", program]), texts)
+        texts = {}; ptx = {}   # (V7c, V7d) the texts of every body, read with the verdicts
+        every = parse_bodies(run(pa68ir + extra + ["--vec-texts", "--all", program]), texts, ptx)
         if hand and not own: failures.append("%s: %s: no body printed" % (program, variant))
         for r in sorted(every):
             if r not in routines or routines[r]["kind"] != "dpar-for-body": failures.append("%s: %s: routine %d is no body of the dump" % (program, variant, r)); continue
@@ -460,6 +464,10 @@ def check(pa68ir, program):
                 if texts.get(r) is None: failures.append("%s: %s: body routine %d is eligible and has no OpenCL C text" % (program, variant, r))
                 else:
                     for p in text_problems(texts[r], subscripts_of(instrs_by_routine(dump), r)): failures.append("%s: %s: body routine %d: its text: %s" % (program, variant, r, p))
+                if ptx.get(r) is None: failures.append("%s: %s: body routine %d is eligible and has no PTX text" % (program, variant, r))
+                else:   # (V7d) its PTX, held to the captures and the result as the verdict prints them (judged above)
+                    slices = sum(1 for ins in instrs_by_routine(dump).get(r, []) if ins.startswith("slice "))
+                    for p in ptxbody.problems(ptx[r], ptxbody.captures_of(every[r][1]), ptxbody.result_of(every[r][1]), slices): failures.append("%s: %s: body routine %d: its PTX: %s" % (program, variant, r, p))
         missing = [r for r in routines if routines[r]["kind"] == "dpar-for-body" and r not in every]
         if missing: failures.append("%s: %s: bodies not printed: %s" % (program, variant, missing))
         for r in sorted(own):
@@ -530,7 +538,7 @@ def main():
     ap.add_argument("--pa68ir", required=True); ap.add_argument("--self-test", action="store_true"); ap.add_argument("--jobs", type=int, default=1)
     ap.add_argument("programs", nargs="*")
     a = ap.parse_args()
-    if a.self_test and (self_test() or text_self_test()): return 1
+    if a.self_test and (self_test() or text_self_test() or ptxbody.self_test()): return 1
     def one(program):
         try: return check(a.pa68ir.split(), program)
         except RuntimeError as e: return ["%s: %s" % (program, e)], 0, False

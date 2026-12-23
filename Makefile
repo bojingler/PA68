@@ -122,7 +122,7 @@ $(S0)/devsubset.o: $(S0)/cabi.o $(S0)/ir.o $(SEMA_DEPS)
 $(S0)/vecsites.o: $(S0)/ir.o $(SEMA_DEPS)
 # (X175) the listing of the IR with its source, for pa68c and pa68ir
 $(S0)/listing.o: $(DRIVER_DEPS) $(S0)/ir.o $(SEMA_DEPS) $(S0)/sysio.o
-$(S0)/pa68ir.o: $(DRIVER_DEPS) $(S0)/listing.o $(S0)/targets.o $(S0)/openclc.o $(S0)/devsubset.o $(S0)/vecsites.o $(S0)/opt.o $(S0)/cabi.o $(S0)/lower.o $(S0)/ir.o $(S0)/effects.o $(S0)/primitives.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
+$(S0)/pa68ir.o: $(DRIVER_DEPS) $(S0)/listing.o $(S0)/targets.o $(S0)/openclc.o $(S0)/nvptx.o $(S0)/devsubset.o $(S0)/vecsites.o $(S0)/opt.o $(S0)/cabi.o $(S0)/lower.o $(S0)/ir.o $(S0)/effects.o $(S0)/primitives.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/sysio.o
 $(S0)/platform.o:
 $(S0)/foreigncalls.o: $(S0)/platform.o
 $(S0)/bignum.o:
@@ -135,7 +135,8 @@ $(S0)/targets.o:
 $(S0)/cabi.o: $(SEMA_DEPS)
 $(S0)/amdmaps.o:
 $(S0)/openclc.o: $(S0)/devsubset.o $(S0)/cabi.o $(S0)/ir.o $(SEMA_DEPS) $(S0)/numtext.o $(S0)/bignum.o $(S0)/widenum.o
-$(S0)/amdsysv.o: $(S0)/openclc.o $(S0)/devsubset.o $(S0)/vecsites.o $(S0)/amdmaps.o $(S0)/cabi.o $(S0)/targets.o $(S0)/ir.o $(SEMA_DEPS) $(S0)/numtext.o $(S0)/bignum.o $(S0)/widenum.o $(S0)/opt.o $(S0)/sysio.o
+$(S0)/nvptx.o: $(S0)/devsubset.o $(S0)/cabi.o $(S0)/ir.o $(SEMA_DEPS) $(S0)/numtext.o $(S0)/bignum.o $(S0)/widenum.o
+$(S0)/amdsysv.o: $(S0)/openclc.o $(S0)/nvptx.o $(S0)/devsubset.o $(S0)/vecsites.o $(S0)/amdmaps.o $(S0)/cabi.o $(S0)/targets.o $(S0)/ir.o $(SEMA_DEPS) $(S0)/numtext.o $(S0)/bignum.o $(S0)/widenum.o $(S0)/opt.o $(S0)/sysio.o
 $(S0)/native.o: $(S0)/amdsysv.o $(S0)/cabi.o $(S0)/targets.o $(S0)/ir.o $(SEMA_DEPS) $(S0)/sysio.o
 $(S0)/interp.o: $(S0)/cabi.o $(S0)/values.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/platform.o $(S0)/foreigncalls.o $(S0)/widenum.o $(S0)/ir.o $(SEMA_DEPS) $(S0)/sysio.o $(S0)/realmath.o
 FRONT_OBJS := $(S0)/devsubset.o $(S0)/vecsites.o $(S0)/opt.o $(S0)/lower.o $(S0)/ir.o $(S0)/effects.o $(S0)/primitives.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS)
@@ -166,7 +167,7 @@ $(S0)/pa68scope: $(S0)/pa68scope.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(
 > $(GA68) $(GA68FLAGS) $^ -o $@
 $(S0)/pa68effects: $(S0)/pa68effects.o $(S0)/effects.o $(S0)/primitives.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/driver.o $(S0)/targets.o $(S0)/sysio.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/platform.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
-$(S0)/pa68ir: $(S0)/pa68ir.o $(S0)/listing.o $(S0)/targets.o $(S0)/openclc.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/widenum.o $(S0)/platform.o $(S0)/devsubset.o $(S0)/vecsites.o $(S0)/opt.o $(S0)/cabi.o $(S0)/lower.o $(S0)/ir.o $(S0)/effects.o $(S0)/primitives.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/driver.o $(S0)/sysio.o
+$(S0)/pa68ir: $(S0)/pa68ir.o $(S0)/listing.o $(S0)/targets.o $(S0)/openclc.o $(S0)/nvptx.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/widenum.o $(S0)/platform.o $(S0)/devsubset.o $(S0)/vecsites.o $(S0)/opt.o $(S0)/cabi.o $(S0)/lower.o $(S0)/ir.o $(S0)/effects.o $(S0)/primitives.o $(S0)/scope.o $(S0)/coerce.o $(S0)/ident.o $(SEMA_DEPS) $(S0)/driver.o $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
 # the reference interpreter calls C functions through the generic caller (rt/c/pa68ffi.c, WP F): it finds them among the
 # symbols of the process, its own included; and it asks the runtime's reader of the platform record
@@ -174,9 +175,9 @@ $(S0)/pa68ir: $(S0)/pa68ir.o $(S0)/listing.o $(S0)/targets.o $(S0)/openclc.o $(S
 $(S0)/pa68run: $(S0)/pa68run.o $(S0)/targets.o $(S0)/cabi.o $(S0)/interp.o $(S0)/values.o $(S0)/widenum.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/realmath.o $(S0)/platform.o $(S0)/foreigncalls.o $(FRONT_OBJS) $(S0)/driver.o $(S0)/sysio.o $(RT)/pa68ffi.o $(RT)/pa68platform.o
 > $(GA68) $(GA68FLAGS) $^ -ldl -rdynamic -o $@
 # the interactive engine hosts the JIT (X6b): the runtime is linked in, its entry points and thread-local state exported to the loaded objects
-$(S0)/pa68i: $(S0)/pa68i.o $(S0)/native.o $(S0)/amdsysv.o $(S0)/openclc.o $(S0)/amdmaps.o $(S0)/cabi.o $(S0)/targets.o $(S0)/interp.o $(S0)/values.o $(S0)/widenum.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/realmath.o $(S0)/platform.o $(S0)/foreigncalls.o $(FRONT_OBJS) $(S0)/jit.o $(S0)/driver.o $(S0)/sysio.o $(RT)/pa68host.o $(RT)/libpa68rt.a $(RT)/libpa68sys.a
+$(S0)/pa68i: $(S0)/pa68i.o $(S0)/native.o $(S0)/amdsysv.o $(S0)/openclc.o $(S0)/nvptx.o $(S0)/amdmaps.o $(S0)/cabi.o $(S0)/targets.o $(S0)/interp.o $(S0)/values.o $(S0)/widenum.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/realmath.o $(S0)/platform.o $(S0)/foreigncalls.o $(FRONT_OBJS) $(S0)/jit.o $(S0)/driver.o $(S0)/sysio.o $(RT)/pa68host.o $(RT)/libpa68rt.a $(RT)/libpa68sys.a
 > $(GA68) $(GA68FLAGS) $(filter-out %.a %/pa68start.o,$^) -Wl,--whole-archive $(RT)/libpa68rt.a -Wl,--no-whole-archive $(RT)/libpa68sys.a $(RT)/pa68start.o -lm -lpthread -ldl -rdynamic -o $@
-$(S0)/pa68c: $(S0)/pa68c.o $(S0)/listing.o $(S0)/interfaces.o $(S0)/cgen.o $(S0)/native.o $(S0)/amdsysv.o $(S0)/openclc.o $(S0)/amdmaps.o $(S0)/cabi.o $(S0)/targets.o $(S0)/cheader.o $(S0)/widenum.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/platform.o $(FRONT_OBJS) $(S0)/driver.o $(S0)/sysio.o
+$(S0)/pa68c: $(S0)/pa68c.o $(S0)/listing.o $(S0)/interfaces.o $(S0)/cgen.o $(S0)/native.o $(S0)/amdsysv.o $(S0)/openclc.o $(S0)/nvptx.o $(S0)/amdmaps.o $(S0)/cabi.o $(S0)/targets.o $(S0)/cheader.o $(S0)/widenum.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/platform.o $(FRONT_OBJS) $(S0)/driver.o $(S0)/sysio.o
 > $(GA68) $(GA68FLAGS) $^ -o $@
 # every program of the bootstrap stage gives itself the stack it needs when it starts (src/sysio/ownstack.c, X91): a tool
 # started by hand has the 8 MiB of a shell, under which the compiled session ended before its first input and the
@@ -1134,7 +1135,7 @@ ALL_MODULES := rt/prelude/standard.a68 rt/prelude/ga68compat.a68 src/sysio/hostt
                src/sysio/platform_pa68.a68 rt/core/bignum.a68 rt/core/numtext.a68 \
                src/sema/coerce.a68 src/sema/scope.a68 src/sema/primitives.a68 src/sema/effects.a68 src/ir/ir.a68 src/backend/cabi.a68 src/ir/lower.a68 src/ir/opt.a68 src/ir/devsubset.a68 src/ir/vecsites.a68 src/sysio/foreigncalls.a68 rt/prelude/jit_pa68.a68 rt/core/realmath.a68 rt/core/realmathl.a68 \
                src/engine/widenum.a68 src/engine/values.a68 src/engine/interp.a68 src/backend/cheader.a68 src/backend/cgen.a68 \
-               src/backend/openclc.a68 src/backend/amdmaps.a68 src/backend/amdsysv.a68 src/backend/native.a68 src/backend/interfaces.a68 src/driver/driver.a68 src/ir/listing.a68
+               src/backend/openclc.a68 src/backend/nvptx.a68 src/backend/amdmaps.a68 src/backend/amdsysv.a68 src/backend/native.a68 src/backend/interfaces.a68 src/driver/driver.a68 src/ir/listing.a68
 # (X134) the units of the standard environment among them, given with --standard where they stand
 STANDARD_UNITS := rt/prelude/standard.a68 rt/prelude/ga68compat.a68 rt/prelude/jit_pa68.a68
 ALL_PRELUDES := $(foreach m,$(ALL_MODULES),$(if $(filter $(m),$(STANDARD_UNITS)),--standard,--prelude) $(m))
@@ -1905,7 +1906,7 @@ check-vec: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68ir $(RT)/fake/opencl/libO
 # tests/vec/bodies.a68 and to devtext-check.py's own predicate, without the optimiser and with it; the predicate alone over
 # every body of the tests with such loops or access clauses (the library's bodies with them)
 > python3 tests/tools/devtext-check.py --self-test --jobs $(CHECK_JOBS) --pa68ir "$(S0)/pa68ir --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" \
->   $$(grep -l -E 'DPAR FOR|ACCESS' tests/vec/*.a68 tests/run/*.a68 tests/lib/*.a68 tests/gc/*.a68)
+>   $$(grep -l -E 'DPAR FOR|ACCESS' tests/vec/*.a68 tests/run/*.a68 tests/lib/*.a68 tests/gc/*.a68) tests/vec/bodies/body_forms.a68 tests/vec/bodies/body_forms_checked.a68 tests/vec/bodies/body_names.a68
 # (the review of X177a, F8) a module compiled for linking against the interfaces of PARALLEL that each engine made: the
 # consumer the optimiser puts in place from the interface stands where the library's text has it, and the object holds it;
 # (F6) what the pass costs a compilation, against the same program without sites
@@ -1962,6 +1963,9 @@ check-vec: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68ir $(RT)/fake/opencl/libO
 # (X176b) the CUDA backend through its double (tests/native/fakecuda.c): managed memory verified and measured, the offers
 # in it natively and in copies through C, the injections, a lost device; one device reached through both libraries; and
 # the collector's managed domain (the double's managed memory is the host's) under stress and poison at 1 and 4 workers
+# (V7d) and first the double's interpreter of a body's PTX: a right text gives the right values, a wrong text or launch ends the run
+> $(CC) $(PA68_RT_CFLAGS) tests/native/ptxbody_test.c $(RT)/fake/cuda/libcuda.so.1 -o $(RT)/ptxbody_test
+> LD_LIBRARY_PATH=$(RT)/fake/cuda $(RT)/ptxbody_test
 > python3 tests/tools/vecdriver-check.py --build $(S0) --library cuda --fake $(RT)/fake/cuda --jobs 8
 # (X176e) the double's managed memory against what the 4090 was measured to do (doc/vec/backends.md, "The CUDA backend")
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c tests/native/fakecuda_test.c $(RT)/pa68vec_cuda.o $(RT)/pa68vec_opencl.o $(RT)/pa68vec_kernels.o $(RT)/pa68vecverify.o \
@@ -1969,6 +1973,9 @@ check-vec: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68ir $(RT)/fake/opencl/libO
 > LD_LIBRARY_PATH=$(RT)/fake/cuda PA68_VEC_CACHE=off $(RT)/fakecuda_test
 > LD_LIBRARY_PATH=$(RT)/fake/cuda PA68_VEC_CACHE=off PA68_FAKE_DRIVER=advise:2 $(RT)/fakecuda_test
 > python3 tests/tools/vecdriver-check.py --build $(S0) --library both --fake $(RT)/fake/opencl:$(RT)/fake/cuda --jobs 8
+# (V7d) the operations of a body whose operands leave what the host computes plainly, a program each: given back by the flag, and
+# the failure is the host's
+> python3 tests/tools/bodyfail-check.py --build $(S0) --fakes $(RT)/fake --jobs 8
 > for w in 1 4; do LD_LIBRARY_PATH=$(RT)/fake/cuda PA68_WORKERS=$$w PA68_GC=stress,poison PA68_VEC=cuda PA68_VEC_MEMORY=2M \
 >   PA68_VEC_TUNE=attach=wait,min_shared=0 PA68_VEC_CACHE=off PA68_DEVICES=$(S0)/pa68devices python3 tests/tools/run-check.py --engine $(S0)/pa68nrun \
 >   --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --own tests/gc/vec_shared.a68 \
@@ -1997,6 +2004,12 @@ check-vec: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68ir $(RT)/fake/opencl/libO
 > env $$(cat tests/repl/vecbody.env) PA68_VEC_VERBOSE=1 PA68_DEVICES=$(S0)/pa68devices $(S0)/pa68i --native --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68 \
 >   $$(cat tests/repl/vecbody.flags) < tests/repl/vecbody.in 2>&1 >/dev/null | grep -E 'pa68 vec: bodies [0-9]+: [1-9][0-9]* done on a device' > /dev/null \
 >   || { echo "VEC SESSION: the loops of tests/repl/vecbody.in did not run on the device"; exit 1; }
+# (V7d) and by their PTX, through the stand-in of CUDA's library, in managed memory and with copies
+> for v in cuda cuda:copies; do env $$(cat tests/repl/vecbody.env) PA68_VEC=$$v LD_LIBRARY_PATH=$(RT)/fake/cuda PA68_VEC_TUNE=attach=wait,offload=always,min_shared=0 PA68_VEC_VERBOSE=1 \
+>   PA68_DEVICES=$(S0)/pa68devices $(S0)/pa68i --native --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68 $$(cat tests/repl/vecbody.flags) \
+>   < tests/repl/vecbody.in > $(RT)/vecbody_cuda.out 2>&1; grep -v -e '^pa68 vec: ' -e '^pa68: vector kernels ' $(RT)/vecbody_cuda.out | cmp -s - tests/repl/vecbody.out \
+>   && grep -qE 'pa68 vec: bodies 4: 4 done on a device' $(RT)/vecbody_cuda.out \
+>   || { echo "VEC SESSION: the loops of tests/repl/vecbody.in on $$v: not the transcript, or not done on the device"; tail -n 5 $(RT)/vecbody_cuda.out; exit 1; }; done
 # (the review of V7b, F1) the device's data stack ends in a session's loop (tests/repl/vecbody_ds.in under a record with a
 # data stack of 256 KiB): the flag, the host computes the rest, and the session goes on to its last input
 > env $$(cat tests/repl/vecbody_ds.env) PA68_VEC_VERBOSE=1 PA68_DEVICES=$(S0)/pa68devices $(S0)/pa68i --native --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68 \
@@ -2084,20 +2097,23 @@ check-vec-device: runtime $(S0)/pa68run $(RT)/ptxkernels
 # run time: the runtime's PTX (ptxkernels: the build's pa68vec_kernels.o) through ptxas and nvdisasm without a device (valid
 # PTX, nothing contracted), our declarations of the driver's entries held against cuda.h; each with its planted defects; the
 # parts that need the toolkit say "not tried" without it
-check-cuda-tools: runtime $(RT)/ptxkernels
+check-cuda-tools: runtime $(S0)/pa68ir $(RT)/ptxkernels
 > python3 tests/tools/ptx-check.py --tool $(RT)/ptxkernels --cuda $(CUDA_TOOLKIT) --self-test
 > python3 tests/tools/cudah-check.py --source rt/c/pa68vec_cuda.c --source tests/native/ptxkernels.c --cuda $(CUDA_TOOLKIT) --self-test
+# (V7d) and the PTX texts of the bodies of the tests' DPAR FOR loops (devtext-check.py in check-vec reads every one without it)
+> python3 tests/tools/ptxbody-check.py --cuda $(CUDA_TOOLKIT) --jobs 8 --pa68ir "$(S0)/pa68ir --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" \
+>   tests/vec/bodies.a68 tests/vec/bodies/*.a68
 $(RT)/ptxkernels: tests/native/ptxkernels.c $(RT)/libpa68rt.a $(RT)/flags | $(RT)
 > $(CC) $(PA68_RT_CFLAGS) $< $(RT)/pa68vec_kernels.o -ldl -o $@
 # (X176b) the driver double of CUDA: a libcuda.so.1 of its own for the checks
-$(RT)/fake/cuda/libcuda.so.1: tests/native/fakecuda.c $(RT)/flags | $(RT)
+$(RT)/fake/cuda/libcuda.so.1: tests/native/fakecuda.c tests/native/ptxrun.h $(RT)/flags | $(RT)
 > mkdir -p $(RT)/fake/cuda
 > $(CC) $(PA68_RT_CFLAGS) -fPIC -shared $< -o $@ -lm -lpthread
 # (the review of X176b, finding 9) a driver with only the older entries of CUDA 11 and 12, and one without cuDeviceGetUuid
-$(RT)/fake/cuda_old/libcuda.so.1: tests/native/fakecuda.c $(RT)/flags | $(RT)
+$(RT)/fake/cuda_old/libcuda.so.1: tests/native/fakecuda.c tests/native/ptxrun.h $(RT)/flags | $(RT)
 > mkdir -p $(RT)/fake/cuda_old
 > $(CC) $(PA68_RT_CFLAGS) -DPA68_FAKE_OLD -fPIC -shared $< -o $@ -lm -lpthread
-$(RT)/fake/cuda_ancient/libcuda.so.1: tests/native/fakecuda.c $(RT)/flags | $(RT)
+$(RT)/fake/cuda_ancient/libcuda.so.1: tests/native/fakecuda.c tests/native/ptxrun.h $(RT)/flags | $(RT)
 > mkdir -p $(RT)/fake/cuda_ancient
 > $(CC) $(PA68_RT_CFLAGS) -DPA68_FAKE_ANCIENT -fPIC -shared $< -o $@ -lm -lpthread
 # (X176a) the driver double of OpenCL: a libOpenCL.so.1 of its own for the checks (vecdriver-check.py, devices-check.py)

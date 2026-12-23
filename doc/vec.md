@@ -77,8 +77,8 @@ A device can disappear while it holds the only copy of values that the program s
 The body of a `DPAR FOR`, in a program compiled natively with `--vec` or in a compiled session started with it, where
 every operation in it gives the same bits on a device.
 
-`pa68ir --vec-bodies` says of each loop whether it qualifies, and why not. The devices of `opencl` run such bodies;
-those of `cuda` do not.
+`pa68ir --vec-bodies` says of each loop whether it qualifies, and why not. The devices of `opencl` and of `cuda` run such
+bodies.
 
 ### When a device is chosen
 
@@ -283,8 +283,9 @@ loops with much work an element, do.
 - A program that has no vector generator and is compiled without `--vec` pays nothing.
 - With nothing attached, an operation of the library asks one word whether a device is there.
 - A program that attaches devices starts a little later. The first one that meets a device also has it verified.
-- `--vec` makes the executable larger by a text for each loop that a device can run. A driver compiles such a text at
-  its first use.
+- `--vec` makes the executable larger by a text for each loop that a device can run.
+- A driver compiles such a text at its first use, which takes the longer the more the body does. The choice of a place
+  does not count it.
 
 ### Finding out
 

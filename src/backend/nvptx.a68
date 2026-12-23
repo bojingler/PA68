@@ -1,0 +1,715 @@
+COMMENT NVPTX - the PTX text of a body of a DPAR FOR loop that a device can run (V7d; doc/vec/bodies.md "The text for a
+  device").  The compiler writes the text, NVIDIA's driver compiles it at run time; the native emitter puts it into the executable beside the body's entry (pa_vecbody, ptx), and `pa68ir --vec-texts`
+  prints it.  One routine a compilation, a text a body routine that DEVSUBSET found eligible ("" for every other routine,
+  "!N" where instruction N has a form this module does not write: that body then has no text, and no device that runs PTX
+  takes it).  It is written apart from OPENCLC, from the same IR and the same rules (that module's head: what a text
+  computes, and what it flags); neither asks the other.
+
+  The text is one kernel, pa_vecbody, with the eight parameters of the OpenCL C kernel, each of 64 bits: the launch's copy
+  of the argument record in the device's memory (rec: the captures as the host's chunk receives them, each captured row's
+  descriptor with its data field rewritten as the byte offset of the row's elements from the base rows), the base of the
+  captured rows' elements, the result's elements of the iterations first..last (res, the element of iteration k at (k -
+  first) elements), the flag word, the iterations first and last, the control of the first iteration and the step.  A thread
+  takes iterations by the grid's stride; an iteration is the body's routine written in place with lo = hi = k (its own
+  chunk loop runs once; its return goes to the thread's next iteration).
+
+  Registers: every value of the IR, every slot of the routine and every variable of the body (a loc) is a virtual register,
+  so the text touches memory in three places only, each of them written here: the record (read), an element of a captured row
+  (read, behind the test of every subscript against the row's bounds under every check set), the iteration's element of the
+  result (written, behind the test that k is one of first..last), and the flag word.  Integers and bits of every width stand
+  in 64-bit registers, an integer sign extended and bits zero extended (PTX computes on no 8-bit register): an operation in 64
+  bits is brought back to its width by a conversion of its low bits.  Truth values (0, 1) and characters stand in 32-bit
+  registers, reals in .f64 and .f32.  A name of a variable is the number of the instruction that made it: where every way to a use
+  leads from one loc, the use is that variable's register; an assignation through a name that may be one of several
+  tests the number against each.
+
+  Arithmetic: every real operation has its rounding written (.rn: a product or a sum without it may be fused by the driver's
+  compiler), none is .ftz, .approx or .full; a comparison of reals is ordered but for /=, which is true of a NaN (.neu), as in
+  C; ENTIER is a rounding towards minus infinity and ROUND the host's form, each tested against the integers' range before it is
+  converted.  An integral quotient or remainder is computed only where the divisor is not 0 and the pair is not (least
+  integer, -1).
+
+  The head's comments say, for whoever reads the text (tests/tools/ptxbody-check.py, the driver double tests/native/fakecuda.c),
+  the bytes of a result's element and, for every captured row the text reads, where its descriptor lies in the record, its
+  dimensions and the bytes of an element: the double holds every access to these places.
+  COMMENT
+MODULE NVPTX =
+ACCESS LEXER, SKELETON, PARSER, COMPILATION, MODES, IR, CABI, DEVSUBSET, NUMTEXT, WIDENUM
+DEF
+  # whether a text of ptx_texts is one ("" for a routine that is no eligible body, "!N" where instruction N has a form NVPTX
+    does not write) #
+  PUB PURE PROC ptx_written = (STRING text) BOOL: (UPB text >= LWB text | text[LWB text] /= "!" | FALSE);
+  PUB PROC ptx_texts = ([] Instr instrs, [] Routine routines, [] INT extra, [] STRING symbols, ModeTable t,
+                        [] Verdict verdicts) [] STRING:
+  BEGIN
+    INT ni = UPB instrs, nr = UPB routines;
+    STRING nl = REPR 10;
+    PROC px_w = (INT i) STRING: whole (i, 0);
+
+    # ---- modes ---- #
+    PROC px_canon = (INT m) INT: (m >= 1 AND m <= nm OF t | canonical (t, m) | 0);
+    PROC px_kind = (INT m) INT: BEGIN INT cm = px_canon (m); (cm > 0 | kind_of_mode (t, cm) | 0) END;
+    PROC px_size = (INT m) INT: BEGIN INT cm = px_canon (m); (cm > 0 | INT raw = size OF (modes OF t)[cm]; (raw = 100 | 0 | raw) | 0) END;
+    PROC px_bits = (INT m) INT: BEGIN INT s = px_size (m); (s = -1 | 32 |: s = -2 | 16 |: s = -3 | 8 | 64) END;
+    PROC px_referent = (INT m) INT: BEGIN INT cm = px_canon (m); (cm > 0 | (kind_of_mode (t, cm) = mk_ref | child (t, cm, 1) | 0) | 0) END;
+    COMMENT the class of the register that holds a plain value of mode m (0 for any other mode): 1 an integer or bits (64 bits),
+      2 a truth value or a character (32), 3 binary64, 4 binary32 COMMENT
+    INT rc_word = 1, rc_half = 2, rc_double = 3, rc_single = 4, rc_pred = 5;
+    PROC px_class = (INT m) INT:
+      BEGIN INT s = px_size (m);
+            CASE px_kind (m) IN
+              (s <= 0 AND s >= -3 | rc_word | 0), (s = 0 | rc_double |: s = -1 | rc_single | 0),
+              rc_half, rc_half, (s <= 0 AND s >= -3 | rc_word | 0)
+            OUT 0
+            ESAC
+      END;
+    PROC reg_type = (INT class) STRING: CASE class IN ".b64", ".b32", ".f64", ".f32", ".pred" OUT ".b64" ESAC;
+    PROC mov = (INT class) STRING: CASE class IN "mov.b64 ", "mov.b32 ", "mov.f64 ", "mov.f32 " OUT "mov.pred " ESAC;
+    PROC is_int = (INT m) BOOL: px_kind (m) = mk_int;
+    PROC is_real = (INT m) BOOL: px_kind (m) = mk_real;
+    PROC is_single = (INT m) BOOL: px_class (m) = rc_single;
+    PROC real_type = (BOOL single) STRING: (single | "f32" | "f64");
+    COMMENT the type of an element in memory by DEVSUBSET's kind (dk_...) and its bytes: a load extends it into its register as
+      the register holds it (an integer by its sign, bits and truth values by zeros), a store writes its low bits COMMENT
+    PROC memory_type = (INT kind, INT width) STRING:
+      CASE kind IN
+        (width = 8 | ".s64" |: width = 4 | ".s32" |: width = 2 | ".s16" |: width = 1 | ".s8" | ""),
+        (width = 8 | ".u64" |: width = 4 | ".u32" |: width = 2 | ".u16" |: width = 1 | ".u8" | ""),
+        ".u8", ".u32", ".f64", ".f32"
+      OUT ""
+      ESAC;
+    PROC kind_class = (INT kind) INT: CASE kind IN rc_word, rc_word, rc_half, rc_half, rc_double, rc_single OUT 0 ESAC;
+    PROC stored_kind = (INT m) INT: CASE px_kind (m) IN dk_int, (is_single (m) | dk_binary32 | dk_binary64), dk_bool, dk_char, dk_bits OUT dk_none ESAC;
+    PROC stored_width = (INT m) INT:
+      CASE px_kind (m) IN px_bits (m) OVER 8, (is_single (m) | 4 | 8), 1, 4, px_bits (m) OVER 8 OUT 0 ESAC;
+
+    # ---- immediate operands: a real by its pattern (0d and sixteen hexadecimal digits, 0f and eight) ---- #
+    PROC hexadecimal = (STRING digits, INT places) STRING:   # a number in decimal digits, to so many hexadecimal places #
+      BEGIN [1 : UPB digits - LWB digits + 1] INT ds; FOR q TO UPB ds DO ds[q] := ABS digits[LWB digits + q - 1] - ABS "0" OD;
+            [1 : places] CHAR out;
+            FOR p FROM places BY -1 TO 1 DO
+              INT rest := 0;
+              FOR q TO UPB ds DO INT v = rest * 10 + ds[q]; ds[q] := v OVER 16; rest := v MOD 16 OD;
+              out[p] := "0123456789ABCDEF"[rest + 1]
+            OD;
+            out
+      END;
+    PROC real_immediate = (STRING text, BOOL single) STRING:   # the correctly rounded pattern of a decimal text #
+      (single | "0f" + hexadecimal (real_bits_text (real_of_text_fmt (text, 24, -126), 24, -126, 8), 8)
+              | "0d" + hexadecimal (real_bits_text (real_of_text_fmt (text, 53, -1022), 53, -1022, 11), 16));
+    STRING least_integer = "0x8000000000000000";
+    COMMENT the constants of the environment, as the C emitter has them (cgen.a68, raw_hole): an immediate operand for the
+      register of mode m, "" where the name is none (or a LONG one: no device holds it) COMMENT
+    PROC constant_of = (STRING name, INT psize, INT m) STRING:
+      BEGIN BOOL single = is_single (m);
+            PROC largest = STRING: (single | "0f7F7FFFFF" | "0d7FEFFFFFFFFFFFFF");
+            PROC smallest = STRING: (single | "0fFF7FFFFF" | "0dFFEFFFFFFFFFFFFF");
+            PROC by_size = (STRING s32, STRING s16, STRING s8, STRING s64) STRING: (psize = -1 | s32 |: psize = -2 | s16 |: psize = -3 | s8 | s64);
+            [] STRING names = ("pi", "max int", "min int", "max real", "infinity", "min real", "minus infinity", "small real",
+                               "int width", "real width", "exp width", "bits width", "bytes width", "bytes lengths",
+                               "bytes shorths", "int lengths", "real lengths", "bits lengths", "int shorths", "real shorths",
+                               "bits shorths", "max abs char", "null character", "blank", "max bits");
+            INT code := 0; FOR q TO UPB names WHILE code = 0 DO (names[q] = name | code := q) OD;
+            IF psize > 0 THEN ""
+            ELIF code = 1 OR (code >= 4 AND code <= 8) AND psize < -1 THEN (code = 1 AND psize >= -1 | real_immediate ("3.14159265358979323846", single) | "")
+            ELSE
+              CASE code IN
+                "",
+                by_size ("2147483647", "32767", "127", "9223372036854775807"),
+                by_size ("-2147483648", "-32768", "-128", least_integer),
+                largest, largest, smallest, smallest,
+                (single | "0f34000000" | "0d3CB0000000000000"),
+                by_size ("10", "5", "3", "19"),
+                (psize = -1 | "7" |: psize < -1 | "1" | "15"),
+                (psize = -1 | "2" |: psize < -1 | "1" | "3"),
+                by_size ("32", "16", "8", "64"),
+                px_w (bytes_width_of_size (psize)),
+                "3", "3", "2", "2", "2", "4", "4", "4",
+                "1114111", "0", "32",
+                by_size ("0xffffffff", "0xffff", "0xff", "0xffffffffffffffff")
+              OUT ""
+              ESAC
+            FI
+      END;
+
+    # ---- one body ---- #
+    PROC text_of = (INT r, Verdict v) STRING:
+    BEGIN
+      Routine rt = routines[r];
+      INT lo = first OF rt, hi = first OF rt + count OF rt - 1, np = nparams OF rt, ns = nslots OF rt;
+      INT checks = checks OF v; BOOL ov = ODD (checks OVER 2), rc = ODD (checks OVER 4);
+      BOOL ok := TRUE; INT cur := 0, refused_at := 0;   # (the instruction being written, the first refused) #
+      PROC inside = (INT i) BOOL: i >= lo AND i <= hi;
+      PROC refuse = VOID: (ok | refused_at := cur; ok := FALSE);
+
+      # the text: a buffer that doubles, the declarations of registers and the kernel head apart (they stand before the loop) #
+      REF [] CHAR code := HEAP [1 : 8192] CHAR; INT code_n := 0, code_cap := 8192;
+      REF [] CHAR decl := HEAP [1 : 2048] CHAR; INT decl_n := 0, decl_cap := 2048;
+      REF [] CHAR head := HEAP [1 : 2048] CHAR; INT head_n := 0, head_cap := 2048;
+      PROC append = (REF REF [] CHAR buf, REF INT n, REF INT cap, [] STRING pieces) VOID:
+        BEGIN INT need := n; FOR p FROM LWB pieces TO UPB pieces DO need +:= UPB pieces[p] - LWB pieces[p] + 1 OD;
+              IF need > cap THEN
+                INT c2 := cap; WHILE c2 < need DO c2 *:= 2 OD;
+                REF [] CHAR nb = HEAP [1 : c2] CHAR; FOR q TO n DO nb[q] := buf[q] OD; buf := nb; cap := c2
+              FI;
+              FOR p FROM LWB pieces TO UPB pieces DO FOR q FROM LWB pieces[p] TO UPB pieces[p] DO buf[n +:= 1] := pieces[p][q] OD OD
+        END;
+      STRING ends = ";" + nl;
+      PROC ins = ([] STRING pieces) VOID:   # an instruction of the loop, a line each #
+        BEGIN append (code, code_n, code_cap, "  "); append (code, code_n, code_cap, pieces); append (code, code_n, code_cap, ends) END;
+      PROC label_here = (STRING name) VOID: append (code, code_n, code_cap, (name, ":", nl));
+      PROC head_ins = ([] STRING pieces) VOID:   # one before the loop #
+        BEGIN append (head, head_n, head_cap, "  "); append (head, head_n, head_cap, pieces); append (head, head_n, head_cap, ends) END;
+      PROC declare = (INT class, STRING name) STRING:
+        BEGIN append (decl, decl_n, decl_cap, ("  .reg ", reg_type (class), " ", name, ends)); name END;
+      # registers for what stands between two instructions: a family a class, declared with their numbers at the end #
+      [] STRING families = ("%l", "%w", "%d", "%f", "%p"); [1 : 5] INT used := (0, 0, 0, 0, 0);
+      PROC fresh = (INT class) STRING: BEGIN used[class] +:= 1; families[class] + px_w (used[class]) END;
+
+      PROC val = (INT i) STRING: "%v" + px_w (i);
+      PROC slot = (INT s) STRING: "%s" + px_w (s);
+      PROC variable = (INT i) STRING: "%x" + px_w (i);
+      PROC flag_where = (STRING pred) VOID: ins (("@", pred, " bra PA_FLAG"));
+      PROC flag_unless = (STRING pred) VOID: ins (("@!", pred, " bra PA_FLAG"));
+      PROC truth = (STRING pred, STRING to) VOID: ins (("selp.b32 ", to, ", 1, 0, ", pred));
+      PROC compare = (STRING how, STRING x, STRING y) STRING:   # how: the comparison and its type; yields the predicate #
+        BEGIN STRING p = fresh (rc_pred); ins (("setp.", how, " ", p, ", ", x, ", ", y)); p END;
+
+      # what an instruction stands for where it is not a plain value: a captured row (its capture), the result's storage #
+      [lo : hi] INT row_of; FOR i FROM lo TO hi DO row_of[i] := 0 OD;
+      [lo : hi] BOOL result_ld; FOR i FROM lo TO hi DO result_ld[i] := FALSE OD;
+      REF [] BodyCapture caps = captures OF v; INT ncap = UPB caps;
+      PROC capture_at = (INT s) INT:   # the capture of parameter slot s, 0 none #
+        BEGIN INT found := 0; FOR j TO ncap WHILE found = 0 DO (slot OF caps[j] = s | found := j) OD; found END;
+      INT n_cap_lo = 2, n_cap_hi = np - 4;
+      PROC row_capture = (INT i) INT:   # the captured row a load of a parameter yields, 0 none #
+        BEGIN Instr in = instrs[i];
+              IF op OF in = io_ld AND a OF in = 0 AND b OF in >= n_cap_lo AND b OF in <= n_cap_hi THEN
+                INT cp = capture_at (b OF in); (cp > 0 | (dims OF caps[cp] > 0 | cp | 0) | 0)
+              ELSE 0
+              FI
+        END;
+
+      COMMENT the variables a name may be (as DEVSUBSET follows them): the loc that made it, through the slots of the frame that
+        keep it and what yields it again (an assignation, an assigning operator, a value passed on); -1 one of several, 0 no name COMMENT
+      PROC name_kind = (INT i) BOOL: px_referent (mode OF instrs[i]) /= 0 AND px_class (px_referent (mode OF instrs[i])) /= 0;
+      [lo : hi] INT var_of; FOR i FROM lo TO hi DO var_of[i] := (op OF instrs[i] = io_loc | i | 0) OD;
+      [0 : ns] INT slot_var; FOR s FROM 0 TO ns DO slot_var[s] := 0 OD;
+      PROC merged = (INT x, INT y) INT: (x = 0 | y |: y = 0 OR y = x | x | -1);
+      PROC var_at = (INT i) INT: (inside (i) | var_of[i] | 0);
+      BOOL moved := TRUE;
+      WHILE moved DO
+        moved := FALSE;
+        FOR i FROM lo TO hi DO
+          Instr in = instrs[i]; INT o = op OF in;
+          IF o = io_st THEN
+            IF (a OF in = 0 AND b OF in > np AND b OF in <= ns | var_at (c OF in) /= 0 | FALSE) THEN
+              INT m = merged (slot_var[b OF in], var_at (c OF in));
+              IF m /= slot_var[b OF in] THEN slot_var[b OF in] := m; moved := TRUE FI
+            FI
+          ELIF o /= io_loc AND name_kind (i) THEN
+            INT m = (o = io_ld | (a OF in = 0 AND b OF in > np AND b OF in <= ns | slot_var[b OF in] | 0)
+                     |: o = io_assign OR o = io_relax | var_at (a OF in)
+                     |: o = io_hole | (c OF in >= 1 | var_at (extra[b OF in]) | 0)
+                     | 0);
+            IF m /= var_of[i] THEN var_of[i] := m; moved := TRUE FI
+          FI
+        OD
+      OD;
+
+      # the slots: a class each, from the parameters and from what is stored into them #
+      PROC class_of_value = (INT i) INT:   # the class of instruction i's value: a plain value, or the name of a variable (a number) #
+        BEGIN INT k = px_class (mode OF instrs[i]); (k /= 0 | k |: name_kind (i) | rc_word | 0) END;
+      [0 : ns] INT slot_class; FOR s FROM 0 TO ns DO slot_class[s] := 0 OD;
+      FOR i FROM lo TO hi DO
+        Instr in = instrs[i]; cur := i;
+        IF op OF in = io_st THEN
+          IF a OF in = 0 AND b OF in > np AND b OF in <= ns THEN
+            INT k = (inside (c OF in) | class_of_value (c OF in) | 0);
+            IF k = 0 THEN refuse ELIF slot_class[b OF in] = 0 THEN slot_class[b OF in] := k ELIF slot_class[b OF in] /= k THEN refuse FI
+          ELIF a OF in = 0 AND b OF in >= 1 AND b OF in < np THEN   # a parameter: the chunk loop steps the control and the iteration #
+            INT cp = (b OF in >= n_cap_lo AND b OF in <= n_cap_hi | capture_at (b OF in) | 0);
+            (cp > 0 | (dims OF caps[cp] > 0 | refuse))
+          ELSE refuse   # (the result's storage, a frame further out: DEVSUBSET refuses a store there) #
+          FI
+        FI
+      OD;
+
+      # ---- the instructions: one handler each, selected by the opcode (a missing one refuses the text) ---- #
+      PROC unexpected = (INT i) VOID: refuse;
+      [0 : 64] PROC (INT) VOID handler; FOR q FROM 0 TO 64 DO handler[q] := unexpected OD;
+      PROC def = (INT i) STRING:   # the register of instruction i's value, declared #
+        BEGIN INT k = class_of_value (i); IF k = 0 THEN refuse; val (i) ELSE declare (k, val (i)) FI END;
+      PROC copied = (INT i, STRING from) VOID: BEGIN STRING to = def (i); ins ((mov (class_of_value (i)), to, ", ", from)) END;
+      PROC nothing = (INT i) VOID: SKIP;
+      handler[io_nop] := nothing; handler[io_enter] := nothing; handler[io_leave] := nothing; handler[io_task_index] := nothing; handler[io_void] := nothing;
+      PROC target = (INT id) STRING: "L" + px_w (id);
+      handler[io_label] := (INT i) VOID: label_here (target (a OF instrs[i]));
+      handler[io_br] := (INT i) VOID: ins (("bra ", target (a OF instrs[i])));
+      handler[io_brfalse] := (INT i) VOID: BEGIN STRING p = compare ("eq.u32", val (a OF instrs[i]), "0"); ins (("@", p, " bra ", target (b OF instrs[i]))) END;
+      handler[io_brcase] := (INT i) VOID:   # (a value that is no alternative's number falls through) #
+        BEGIN Instr in = instrs[i];
+              FOR j TO c OF in DO STRING p = compare ("eq.s64", val (a OF in), px_w (j)); ins (("@", p, " bra ", target (extra[b OF in + j - 1]))) OD
+        END;
+      handler[io_ret] := (INT i) VOID: ins ("bra PA_STEP");
+      handler[io_relax] := (INT i) VOID: (class_of_value (i) /= 0 | copied (i, val (a OF instrs[i])));
+      handler[io_assert] := (INT i) VOID: flag_where (compare ("eq.u32", val (a OF instrs[i]), "0"));
+      handler[io_fail] := (INT i) VOID: ins ("bra PA_FLAG");
+
+      # integers in 64 bits: sums, differences and products wrap; where they leave the integers, a predicate #
+      PROC both_signs = (STRING x, STRING y, STRING u, STRING w) STRING:   # (x xor y) and (u xor w) below 0 #
+        BEGIN STRING p1 = fresh (rc_word), p2 = fresh (rc_word), p3 = fresh (rc_word);
+              ins (("xor.b64 ", p1, ", ", x, ", ", y)); ins (("xor.b64 ", p2, ", ", u, ", ", w)); ins (("and.b64 ", p3, ", ", p1, ", ", p2));
+              compare ("lt.s64", p3, "0")
+        END;
+      PROC sum_leaves = (STRING x, STRING y, STRING s) STRING: both_signs (x, s, y, s);
+      PROC all_of = (STRING p, STRING q) STRING: BEGIN STRING z = fresh (rc_pred); ins (("and.pred ", z, ", ", p, ", ", q)); z END;
+      PROC any_of = (STRING p, STRING q) STRING: BEGIN STRING z = fresh (rc_pred); ins (("or.pred ", z, ", ", p, ", ", q)); z END;
+      PROC not_of = (STRING p) STRING: BEGIN STRING z = fresh (rc_pred); ins (("not.pred ", z, ", ", p)); z END;
+      COMMENT a loop's test by its step: under a positive step one comparison, under a negative one the other, under 0 TRUE COMMENT
+      PROC by_step = (STRING step, STRING up, STRING down) STRING:
+        BEGIN STRING rising = compare ("gt.s64", step, "0"), falling = compare ("lt.s64", step, "0"), still = compare ("eq.s64", step, "0");
+              any_of (any_of (all_of (rising, up), all_of (falling, down)), still)
+        END;
+      handler[io_loop_test] := (INT i) VOID:
+        BEGIN Instr in = instrs[i]; STRING a1 = val (a OF in), b1 = val (b OF in), c1 = val (c OF in);
+              STRING up = compare ("le.s64", a1, c1), down = compare ("ge.s64", a1, c1);
+              truth (by_step (b1, up, down), def (i))
+        END;
+      handler[io_loop_step] := (INT i) VOID:   # the control stays where the step would leave the integers #
+        BEGIN Instr in = instrs[i]; STRING a1 = val (a OF in), b1 = val (b OF in), s = fresh (rc_word);
+              ins (("add.s64 ", s, ", ", a1, ", ", b1));
+              STRING leaves = sum_leaves (a1, b1, s); ins (("selp.b64 ", def (i), ", ", a1, ", ", s, ", ", leaves))
+        END;
+      handler[io_loop_more] := (INT i) VOID:
+        BEGIN Instr in = instrs[i]; STRING a1 = val (a OF in), b1 = val (b OF in), s = fresh (rc_word);
+              ins (("add.s64 ", s, ", ", a1, ", ", b1));
+              STRING fits = not_of (sum_leaves (a1, b1, s));
+              IF c OF in = 0 THEN truth (fits, def (i))
+              ELSE STRING left = fresh (rc_word); ins (("sub.s64 ", left, ", ", val (c OF in), ", ", b1));
+                   STRING up = compare ("le.s64", a1, left), down = compare ("ge.s64", a1, left);
+                   truth (all_of (fits, by_step (b1, up, down)), def (i))
+              FI
+        END;
+      PROC immediate = (INT i, STRING value) VOID: copied (i, value);
+      handler[io_skip] := (INT i) VOID:
+        CASE class_of_value (i) IN immediate (i, "0"), immediate (i, "0"), immediate (i, "0d0000000000000000"), immediate (i, "0f00000000") OUT SKIP ESAC;
+      handler[io_const] := (INT i) VOID:
+        BEGIN Instr in = instrs[i]; INT m = mode OF in, a1 = a OF in;
+              STRING s = (a1 >= 1 AND a1 <= UPB symbols | symbols[a1] | "");
+              PROC digits = (STRING x) STRING:   # the digits of an integral denotation, zeros before it dropped #
+                BEGIN INT n := 0; FOR q FROM LWB x TO UPB x DO (x[q] /= " " AND (n > 0 OR x[q] /= "0") | n +:= 1) OD;
+                      [1 : n] CHAR d; n := 0; FOR q FROM LWB x TO UPB x DO (x[q] /= " " AND (n > 0 OR x[q] /= "0") | d[n +:= 1] := x[q]) OD;
+                      (n = 0 | "0" | d)
+                END;
+              CASE px_kind (m) IN
+                immediate (i, (a1 > 0 | digits (s) | px_w (c OF in))),
+                immediate (i, real_immediate (s, is_single (m))),
+                immediate (i, (a1 = 1 | "1" | "0")),
+                immediate (i, px_w ((UPB s >= LWB s | ABS s[LWB s] | 0))),
+                immediate (i, wide_digits (wide_mask (wide_of_text (s), px_bits (m))) + "U")
+              OUT refuse
+              ESAC
+        END;
+      PROC converted = (STRING how, INT class, STRING from) STRING: BEGIN STRING to = fresh (class); ins (("cvt.", how, " ", to, ", ", from)); to END;
+      handler[io_widen] := (INT i) VOID:
+        BEGIN Instr in = instrs[i]; INT m = mode OF in, am = mode OF instrs[a OF in];
+              IF NOT is_real (m) OR NOT is_int (am) THEN refuse   # (a real to a real is no widening, RR 6.5.1: LENG, SHORTEN are holes) #
+              ELSE ins (("cvt.rn.", real_type (is_single (m)), ".s64 ", def (i), ", ", val (a OF in)))
+              FI
+        END;
+
+      COMMENT storage: the slots of the body's own frame, the parameters (control, captures, the iteration twice, the step, the
+        result's storage), a constant of the environment in a frame further out (the one store of the whole IR into that
+        slot is a hole without operands), the variables of the body COMMENT
+      PROC environment_load = (INT i) VOID:
+        BEGIN Instr in = instrs[i]; INT depth = a OF in, s = b OF in;
+              INT o := r; TO depth WHILE o > 0 DO o := parent OF routines[o] OD;
+              INT stores := 0, stored := 0;
+              IF o >= 1 AND o <= nr THEN
+                FOR q FROM first OF routines[o] TO first OF routines[o] + count OF routines[o] - 1 DO
+                  IF op OF instrs[q] = io_st THEN (a OF instrs[q] = 0 AND b OF instrs[q] = s | stores +:= 1; stored := c OF instrs[q]) FI
+                OD
+              FI;
+              IF stores /= 1 OR stored < 1 OR stored > ni THEN refuse
+              ELIF op OF instrs[stored] /= io_hole OR c OF instrs[stored] /= 0 THEN refuse
+              ELSE INT sy = a OF instrs[stored];
+                   STRING name = (sy >= 1 AND sy <= UPB symbols | strip_sizes (symbols[sy]) | "");
+                   STRING value = constant_of (name, (sy >= 1 AND sy <= UPB symbols | prefix_size (symbols[sy]) | 0), mode OF in);
+                   (value = "" | refuse | immediate (i, value))
+              FI
+        END;
+      handler[io_ld] := (INT i) VOID:
+        BEGIN Instr in = instrs[i]; INT d = a OF in, s = b OF in;
+              IF d > 0 THEN environment_load (i)
+              ELIF s = np THEN result_ld[i] := TRUE
+              ELIF row_capture (i) > 0 THEN row_of[i] := row_capture (i)
+              ELIF s >= 1 AND s <= ns THEN copied (i, slot (s))
+              ELSE refuse
+              FI
+        END;
+      handler[io_st] := (INT i) VOID:
+        BEGIN Instr in = instrs[i]; INT k = (inside (c OF in) | class_of_value (c OF in) | 0); (k = 0 | refuse | ins ((mov (k), slot (b OF in), ", ", val (c OF in)))) END;
+      handler[io_loc] := (INT i) VOID:
+        BEGIN Instr in = instrs[i]; INT k = px_class (px_referent (mode OF in));
+              IF b OF in /= 0 OR k = 0 THEN refuse ELSE VOID (declare (k, variable (i))); immediate (i, px_w (i)) FI
+        END;
+      handler[io_deref] := (INT i) VOID:   # (DEVSUBSET lets no body read through a name that may be one of several) #
+        BEGIN INT x = var_at (a OF instrs[i]); (x > 0 | copied (i, variable (x)) | refuse) END;
+      handler[io_assign] := (INT i) VOID:
+        BEGIN Instr in = instrs[i]; INT x = var_at (a OF in), rm = px_canon (px_referent (mode OF instrs[a OF in])); STRING mv = mov (px_class (rm));
+              IF x > 0 THEN ins ((mv, variable (x), ", ", val (b OF in)))
+              ELIF x < 0 THEN   # one of several: the variable whose number the name is #
+                FOR q FROM lo TO hi DO
+                  IF op OF instrs[q] = io_loc THEN
+                    IF px_canon (px_referent (mode OF instrs[q])) = rm THEN
+                      STRING p = compare ("eq.s64", val (a OF in), px_w (q)); ins (("@", p, " ", mv, variable (q), ", ", val (b OF in)))
+                    FI
+                  FI
+                OD
+              ELSE refuse
+              FI;
+              copied (i, val (a OF in))
+        END;
+
+      COMMENT a captured row: its descriptor in the record at the capture's offset, the runtime's row of n dimensions
+        {data, off, lw[n], up[n], st[n]} (doc/cabi.md), loaded once a thread into registers before the loop (the record does not
+        change); an element's place is base + the sum of (subscript - lw) * st in 64 bits, base = rows + data + off, behind the
+        test of every subscript against its bounds (under every check set) COMMENT
+      [0 : ncap] BOOL row_used; FOR j FROM 0 TO ncap DO row_used[j] := FALSE OD;
+      PROC row_reg = (INT cap, STRING what) STRING: "%r" + px_w (cap) + what;
+      PROC lw_of = (INT cap, INT d) STRING: row_reg (cap, "lw" + px_w (d));
+      PROC up_of = (INT cap, INT d) STRING: row_reg (cap, "up" + px_w (d));
+      PROC st_of = (INT cap, INT d) STRING: row_reg (cap, "st" + px_w (d));
+      PROC need_row = (INT cap) VOID:   # the row's registers, declared and loaded at its first use #
+        IF NOT row_used[cap] THEN
+          row_used[cap] := TRUE;
+          INT at = offset OF caps[cap], n = dims OF caps[cap];
+          PROC field = (STRING name, INT place) VOID: head_ins (("ld.global.u64 ", declare (rc_word, name), ", [%rec+", px_w (at + place), "]"));
+          field (row_reg (cap, "base"), 0); field (row_reg (cap, "off"), 8);
+          head_ins (("add.u64 ", row_reg (cap, "base"), ", ", row_reg (cap, "base"), ", ", row_reg (cap, "off")));
+          head_ins (("add.u64 ", row_reg (cap, "base"), ", ", row_reg (cap, "base"), ", %rows"));
+          FOR d TO n DO field (lw_of (cap, d), 16 + 8 * (d - 1)); field (up_of (cap, d), 16 + 8 * n + 8 * (d - 1)); field (st_of (cap, d), 16 + 16 * n + 8 * (d - 1)) OD
+        FI;
+      handler[io_slice] := (INT i) VOID:
+        BEGIN Instr in = instrs[i]; INT a1 = a OF in;
+              INT cap = (inside (a1) | row_of[a1] | 0);
+              IF cap = 0 THEN refuse
+              ELSE INT dims = dims OF caps[cap]; INT stop = b OF in + c OF in; INT q := b OF in, d := 0;
+                   need_row (cap);
+                   STRING at = fresh (rc_word); ins (("mov.b64 ", at, ", ", row_reg (cap, "base")));
+                   WHILE q < stop AND ok DO
+                     d +:= 1;
+                     IF extra[q] /= 1 OR d > dims THEN refuse
+                     ELSE STRING sub = val (extra[q + 1]), from = fresh (rc_word), part = fresh (rc_word);
+                          STRING below = compare ("lt.s64", sub, lw_of (cap, d)); STRING above = compare ("gt.s64", sub, up_of (cap, d));
+                          flag_where (any_of (below, above));
+                          ins (("sub.s64 ", from, ", ", sub, ", ", lw_of (cap, d))); ins (("mul.lo.s64 ", part, ", ", from, ", ", st_of (cap, d)));
+                          ins (("add.s64 ", at, ", ", at, ", ", part))
+                     FI;
+                     q +:= 2
+                   OD;
+                   STRING ty = memory_type (kind OF caps[cap], width OF caps[cap]);
+                   IF d /= dims OR ty = "" OR kind_class (kind OF caps[cap]) /= class_of_value (i) THEN refuse
+                   ELSE ins (("ld.global", ty, " ", def (i), ", [", at, "]"))
+                   FI
+              FI
+        END;
+      PROC bound = (INT i, INT which) VOID:   # LWB, UPB, ELEMS of a captured row: a dimension outside the row is the flag #
+        BEGIN Instr in = instrs[i]; INT a1 = a OF in;
+              INT cap = (inside (a1) | row_of[a1] | 0);
+              IF cap = 0 THEN refuse
+              ELSE INT dims = dims OF caps[cap], at = offset OF caps[cap];
+                   need_row (cap);
+                   STRING l, u;
+                   IF b OF in = 0 THEN l := lw_of (cap, 1); u := up_of (cap, 1)
+                   ELSE
+                     STRING dd = val (b OF in), place = fresh (rc_word); l := fresh (rc_word); u := fresh (rc_word);
+                     STRING below = compare ("lt.s64", dd, "1"); STRING above = compare ("gt.s64", dd, px_w (dims));
+                     flag_where (any_of (below, above));
+                     ins (("shl.b64 ", place, ", ", dd, ", 3")); ins (("add.u64 ", place, ", ", place, ", %rec"));   # (the bounds of dimension dd at 8 * (dd - 1)) #
+                     ins (("ld.global.u64 ", l, ", [", place, "+", px_w (at + 8), "]")); ins (("ld.global.u64 ", u, ", [", place, "+", px_w (at + 8 + 8 * dims), "]"))
+                   FI;
+                   CASE which IN
+                     copied (i, l), copied (i, u),
+                     BEGIN STRING n1 = fresh (rc_word), n2 = fresh (rc_word);
+                           ins (("sub.s64 ", n1, ", ", u, ", ", l)); ins (("add.s64 ", n2, ", ", n1, ", 1"));
+                           STRING none = compare ("lt.s64", u, l); ins (("selp.b64 ", def (i), ", 0, ", n2, ", ", none))
+                     END
+                   ESAC
+              FI
+        END;
+      handler[io_lwb] := (INT i) VOID: bound (i, 1);
+      handler[io_upb] := (INT i) VOID: bound (i, 2);
+      handler[io_elems] := (INT i) VOID: bound (i, 3);
+      handler[io_elem_put] := (INT i) VOID:
+        BEGIN Instr in = instrs[i]; INT m = mode OF in; STRING k = val (b OF in);
+              STRING ty = memory_type (stored_kind (m), stored_width (m));
+              IF NOT (inside (a OF in) | result_ld[a OF in] | FALSE) OR ty = "" THEN refuse
+              ELSE STRING below = compare ("lt.s64", k, "%first"); STRING above = compare ("gt.s64", k, "%last");
+                   flag_where (any_of (below, above));
+                   STRING from = fresh (rc_word), part = fresh (rc_word), at = fresh (rc_word);
+                   ins (("sub.s64 ", from, ", ", k, ", %first")); ins (("mul.lo.s64 ", part, ", ", from, ", ", px_w (stored_width (m))));
+                   ins (("add.s64 ", at, ", %res, ", part));
+                   ins (("st.global", ty, " [", at, "], ", val (c OF in)))
+              FI
+        END;
+
+      COMMENT the holes of the device's list (DEVSUBSET), by their names without sizes: the host's value of each, or the flag where
+        the host's helper may fail (rt/c/pa68rt.h); a real result is judged (a NaN under every check set, a value that is not
+        finite under the real check) COMMENT
+      PROC judged = (STRING x, BOOL single) VOID:
+        BEGIN STRING p = fresh (rc_pred);
+              IF rc THEN ins (("testp.finite.", real_type (single), " ", p, ", ", x)); flag_unless (p)
+              ELSE ins (("testp.notanumber.", real_type (single), " ", p, ", ", x)); flag_where (p)
+              FI
+        END;
+      PROC narrowed = (INT m, STRING from, STRING to) VOID:   # the low bits of a word as a value of mode m (an integer or bits) #
+        IF px_bits (m) >= 64 THEN ins (("mov.b64 ", to, ", ", from))
+        ELSE STRING w = px_w (px_bits (m)); ins (((is_int (m) | "cvt.s64.s" + w | "cvt.u64.u" + w), " ", to, ", ", from))
+        FI;
+      PROC fitted = (INT m, STRING from, STRING to) VOID:   # an integral result of 64 bits to the width of m, checked #
+        BEGIN narrowed (m, from, to); IF ov AND px_bits (m) < 64 THEN flag_where (compare ("ne.s64", to, from)) FI END;
+      COMMENT an integral operation in 64 bits, its result in the register `to` (none of the operands): FALSE where the word names
+        none COMMENT
+      PROC int_op = (STRING w, STRING x, STRING y, STRING to) BOOL:
+        IF w = "plus" THEN ins (("add.s64 ", to, ", ", x, ", ", y)); (ov | flag_where (sum_leaves (x, y, to))); TRUE
+        ELIF w = "minus" THEN ins (("sub.s64 ", to, ", ", x, ", ", y)); (ov | flag_where (both_signs (x, y, x, to))); TRUE
+        ELIF w = "times" THEN
+          ins (("mul.lo.s64 ", to, ", ", x, ", ", y));
+          IF ov THEN STRING high = fresh (rc_word), sign = fresh (rc_word);
+                     ins (("mul.hi.s64 ", high, ", ", x, ", ", y)); ins (("shr.s64 ", sign, ", ", to, ", 63")); flag_where (compare ("ne.s64", high, sign))
+          FI;
+          TRUE
+        ELIF w = "over" THEN   # the least integer by -1 is itself in the wrapping arithmetic: computed by 1 #
+          flag_where (compare ("eq.s64", y, "0"));
+          STRING least = compare ("eq.s64", x, least_integer); STRING minus = compare ("eq.s64", y, "-1"); STRING leaves = all_of (least, minus);
+          (ov | flag_where (leaves));
+          STRING by = fresh (rc_word); ins (("selp.b64 ", by, ", 1, ", y, ", ", leaves)); ins (("div.s64 ", to, ", ", x, ", ", by)); TRUE
+        ELIF w = "mod" THEN   # by -1 it is 0, computed by 1; a remainder below 0 gains the divisor without its sign #
+          flag_where (compare ("eq.s64", y, "0"));
+          STRING minus = compare ("eq.s64", y, "-1"), by = fresh (rc_word), rest = fresh (rc_word), size = fresh (rc_word), less = fresh (rc_word), more = fresh (rc_word);
+          ins (("selp.b64 ", by, ", 1, ", y, ", ", minus)); ins (("rem.s64 ", rest, ", ", x, ", ", by));
+          STRING negative = compare ("lt.s64", by, "0"); ins (("neg.s64 ", less, ", ", by)); ins (("selp.b64 ", size, ", ", less, ", ", by, ", ", negative));
+          STRING below = compare ("lt.s64", rest, "0"); ins (("add.s64 ", more, ", ", rest, ", ", size)); ins (("selp.b64 ", to, ", ", more, ", ", rest, ", ", below)); TRUE
+        ELSE FALSE
+        FI;
+      handler[io_hole] := (INT i) VOID:
+        BEGIN Instr in = instrs[i]; INT m = mode OF in, sy = a OF in;
+              STRING name = (sy >= 1 AND sy <= UPB symbols | strip_sizes (symbols[sy]) | "");
+              INT psize = (sy >= 1 AND sy <= UPB symbols | prefix_size (symbols[sy]) | 0);
+              INT na = c OF in;
+              PROC arg = (INT j) INT: (j <= na | extra[b OF in + j - 1] | 0);
+              PROC am = (INT j) INT: (arg (j) > 0 | mode OF instrs[arg (j)] | 0);
+              STRING a1 = (na >= 1 | val (arg (1)) | ""), a2 = (na >= 2 | val (arg (2)) | "");
+              PROC as_double = (INT j) STRING:   # operand j in binary64; (X232, D125) a SHORT INT rounded to binary32 first, as the host does #
+                BEGIN INT mj = am (j); STRING rj = val (arg (j));
+                      (is_single (mj) | converted ("f64.f32", rc_double, rj) |: is_real (mj) | rj
+                       |: is_int (mj) AND px_size (mj) = -1 | converted ("f64.f32", rc_double, converted ("rn.f32.s64", rc_single, rj))
+                       |: is_int (mj) | converted ("rn.f64.s64", rc_double, rj)
+                       | refuse; rj)
+                END;
+              PROC words = (STRING s) INT: BEGIN INT n := 1; FOR q FROM LWB s TO UPB s DO (s[q] = " " | n +:= 1) OD; n END;
+              STRING last = BEGIN INT k := UPB name; WHILE (k >= LWB name | name[k] /= " " | FALSE) DO k -:= 1 OD; name[k + 1 : UPB name] END;
+              STRING lead = BEGIN INT k := LWB name; WHILE (k <= UPB name | name[k] /= " " | FALSE) DO k +:= 1 OD; name[LWB name : k - 1] END;
+              BOOL mixed = words (name) = 3 AND (lead = "int" OR lead = "real");   # int real ..., real int ... #
+              [] STRING cmp_words = ("eq", "ne", "lt", "le", "gt", "ge");
+              INT cmp := 0; FOR q TO 6 WHILE cmp = 0 DO (cmp_words[q] = last | cmp := q) OD;
+              [] STRING ab_words = ("plusab", "minusab", "timesab", "overab", "modab", "divab");
+              INT ab := 0; FOR q TO 6 WHILE ab = 0 DO (ab_words[q] = last | ab := q) OD;
+              PROC real_word = (STRING w) STRING: (w = "plus" | "add.rn." |: w = "minus" | "sub.rn." |: w = "times" | "mul.rn." |: w = "div" | "div.rn." | "");
+              COMMENT a real operation of operands x and y (y "" for one of one operand) into the register `to`, whose mode is binary32
+                (to_single) or binary64: in binary32 where the operands are (in_single), else in binary64 and rounded once; then judged COMMENT
+              PROC real_op = (STRING operation, STRING x, STRING y, BOOL in_single, BOOL to_single, STRING to) VOID:
+                BEGIN STRING z = (in_single = to_single | to | fresh ((in_single | rc_single | rc_double)));
+                      ins ((operation, real_type (in_single), " ", z, ", ", x, (y = "" | "" | ", "), y));
+                      IF in_single AND NOT to_single THEN refuse ELIF NOT in_single AND to_single THEN ins (("cvt.rn.f32.f64 ", to, ", ", z)) FI;
+                      judged (to, to_single)
+                END;
+              PROC sign_of = (STRING ty, STRING zero) VOID:
+                BEGIN STRING p1 = compare ("gt." + ty, a1, zero); STRING p2 = compare ("lt." + ty, a1, zero); STRING x = fresh (rc_word), y = fresh (rc_word);
+                      ins (("selp.b64 ", x, ", 1, 0, ", p1)); ins (("selp.b64 ", y, ", 1, 0, ", p2)); ins (("sub.s64 ", def (i), ", ", x, ", ", y))
+                END;
+              PROC zero_of = (BOOL single) STRING: (single | "0f00000000" | "0d0000000000000000");
+              COMMENT ENTIER, ROUND: the whole number as a real, tested against the integers (a NaN fails the test), then converted COMMENT
+              PROC whole_of = (STRING whole, BOOL single) VOID:
+                BEGIN STRING ty = real_type (single);
+                      STRING above = compare ("ge." + ty, whole, (single | "0fDF000000" | "0dC3E0000000000000"));   # -2^63 #
+                      STRING below = compare ("lt." + ty, whole, (single | "0f5F000000" | "0d43E0000000000000"));   # 2^63 #
+                      flag_unless (all_of (above, below));
+                      STRING z = fresh (rc_word); ins (("cvt.rzi.s64.", ty, " ", z, ", ", whole)); fitted (m, z, def (i))
+                END;
+              IF na = 0 THEN
+                STRING value = constant_of (name, psize, m); (value = "" | refuse | immediate (i, value))
+              ELIF cmp > 0 THEN   # comparisons: of integers, characters, truth values and bits as they are, of reals in their precision #
+                IF lead = "bits" AND cmp > 2 THEN   # inclusion: nothing of the one outside the other #
+                  IF cmp = 3 OR cmp = 5 THEN refuse
+                  ELSE STRING outside = fresh (rc_word), rest = fresh (rc_word);
+                       ins (("not.b64 ", outside, ", ", (cmp = 4 | a2 | a1))); ins (("and.b64 ", rest, ", ", (cmp = 4 | a1 | a2), ", ", outside));
+                       truth (compare ("eq.s64", rest, "0"), def (i))
+                  FI
+                ELIF mixed OR is_real (am (1)) THEN
+                  BOOL in_single = NOT mixed AND is_single (am (1)) AND is_single (am (2));
+                  STRING x = (in_single | a1 | as_double (1)), y = (in_single | a2 | as_double (2));
+                  truth (compare ((cmp = 2 | "neu" | cmp_words[cmp]) + "." + real_type (in_single), x, y), def (i))
+                ELSE truth (compare (cmp_words[cmp] + (px_class (am (1)) = rc_half | ".u32" |: is_int (am (1)) | ".s64" | ".u64"), a1, a2), def (i))
+                FI
+              ELIF ab > 0 THEN   # assigning operators: the variable's register, its own size #
+                INT x = var_at (arg (1)), vm = px_referent (am (1)); STRING operation = (ab = 6 | "div" | ab_words[ab][1 : UPB ab_words[ab] - 2]);
+                IF x <= 0 THEN refuse
+                ELIF is_int (vm) THEN
+                  STRING z = fresh (rc_word), to = fresh (rc_word);
+                  IF NOT is_int (am (2)) THEN refuse ELIF int_op (operation, variable (x), a2, z) THEN fitted (vm, z, to); ins (("mov.b64 ", variable (x), ", ", to)) ELSE refuse FI
+                ELIF is_real (vm) AND real_word (operation) /= "" THEN
+                  BOOL to_single = is_single (vm); BOOL in_single = to_single AND is_single (am (2)); STRING to = fresh ((to_single | rc_single | rc_double));
+                  STRING own = (to_single AND NOT in_single | converted ("f64.f32", rc_double, variable (x)) | variable (x));
+                  real_op (real_word (operation), own, (in_single | a2 | as_double (2)), in_single, to_single, to);
+                  ins ((mov ((to_single | rc_single | rc_double)), variable (x), ", ", to))
+                ELSE refuse
+                FI;
+                copied (i, a1)
+              ELIF lead = "int" AND NOT mixed THEN
+                IF last = "div" THEN real_op ("div.rn.", as_double (1), as_double (2), FALSE, is_single (m), def (i))
+                ELIF na = 2 THEN STRING z = fresh (rc_word); (int_op (last, a1, a2, z) | fitted (m, z, def (i)) | refuse)
+                ELIF last = "neg" OR last = "abs" THEN
+                  STRING less = fresh (rc_word), z = fresh (rc_word);
+                  (ov | flag_where (compare ("eq.s64", a1, least_integer)));
+                  ins (("neg.s64 ", less, ", ", a1));
+                  IF last = "neg" THEN ins (("mov.b64 ", z, ", ", less)) ELSE STRING below = compare ("lt.s64", a1, "0"); ins (("selp.b64 ", z, ", ", less, ", ", a1, ", ", below)) FI;
+                  fitted (m, z, def (i))
+                ELIF last = "id" THEN copied (i, a1)
+                ELIF last = "sign" THEN sign_of ("s64", "0")
+                ELIF last = "odd" THEN STRING one = fresh (rc_word); ins (("and.b64 ", one, ", ", a1, ", 1")); truth (compare ("ne.s64", one, "0"), def (i))
+                ELIF last = "leng" OR last = "shorten" THEN fitted (m, a1, def (i))
+                ELSE refuse
+                FI
+              ELIF lead = "real" OR mixed THEN
+                BOOL single = is_single (am (1)); STRING ty = real_type (single);
+                IF real_word (last) /= "" AND na = 2 THEN
+                  BOOL in_single = NOT mixed AND is_single (m) AND single AND is_single (am (2));
+                  STRING x = (in_single | a1 | as_double (1)), y = (in_single | a2 | as_double (2));
+                  real_op (real_word (last), x, y, in_single, is_single (m), def (i))
+                ELIF last = "neg" OR last = "id" OR last = "abs" THEN
+                  IF single /= is_single (m) THEN refuse
+                  ELSE real_op ((last = "neg" | "neg." |: last = "abs" | "abs." | "mov."), a1, "", single, single, def (i))
+                  FI
+                ELIF last = "sign" THEN sign_of (ty, zero_of (single))
+                ELIF last = "entier" OR last = "floor" THEN
+                  STRING z = fresh ((single | rc_single | rc_double)); ins (("cvt.rmi.", ty, ".", ty, " ", z, ", ", a1)); whole_of (z, single)
+                ELIF last = "round" THEN   # half away from zero: the real below a half with the sign of x added, the fraction dropped #
+                  INT k = (single | rc_single | rc_double); STRING half = fresh (k), sum = fresh (k), z = fresh (k);
+                  ins (("copysign.", ty, " ", half, ", ", a1, ", ", (single | "0f3EFFFFFF" | "0d3FDFFFFFFFFFFFFF")));
+                  ins (("add.rn.", ty, " ", sum, ", ", a1, ", ", half)); ins (("cvt.rzi.", ty, ".", ty, " ", z, ", ", sum)); whole_of (z, single)
+                ELIF last = "leng" THEN
+                  (NOT single OR is_single (m) | refuse | STRING to = def (i); ins (("cvt.f64.f32 ", to, ", ", a1)); judged (to, FALSE))
+                ELIF last = "shorten" THEN
+                  (single OR NOT is_single (m) | refuse | STRING to = def (i); ins (("cvt.rn.f32.f64 ", to, ", ", a1)); judged (to, TRUE))
+                ELSE refuse
+                FI
+              ELIF name = "sqrt" THEN
+                BOOL in_single = is_single (m) AND is_single (am (1));
+                real_op ("sqrt.rn.", (in_single | a1 | as_double (1)), "", in_single, is_single (m), def (i))
+              ELIF lead = "bool" THEN
+                STRING w = (last = "or" OR last = "orel" | "or.b32 " |: last = "and" OR last = "andth" | "and.b32 " |: last = "xor" | "xor.b32 " | "");
+                IF w /= "" THEN ins ((w, def (i), ", ", a1, ", ", a2))
+                ELIF last = "not" THEN ins (("xor.b32 ", def (i), ", ", a1, ", 1"))
+                ELIF last = "abs" THEN ins (("cvt.u64.u32 ", def (i), ", ", a1))
+                ELSE refuse
+                FI
+              ELIF lead = "char" THEN
+                IF last = "abs" THEN ins (("cvt.u64.u32 ", def (i), ", ", a1))
+                ELIF last = "repr" THEN   # (beyond the characters, or one of the codes that are none) #
+                  flag_where (compare ("gt.u64", a1, "1114111"));
+                  STRING from = fresh (rc_word); ins (("sub.s64 ", from, ", ", a1, ", 55296")); flag_where (compare ("lt.u64", from, "2048"));
+                  ins (("cvt.u32.u64 ", def (i), ", ", a1))
+                ELSE refuse
+                FI
+              ELIF lead = "bits" THEN
+                STRING w = (last = "and" | "and.b64 " |: last = "or" | "or.b64 " |: last = "xor" | "xor.b64 " | "");
+                IF w /= "" THEN ins ((w, def (i), ", ", a1, ", ", a2))
+                ELIF last = "not" THEN STRING z = fresh (rc_word); ins (("not.b64 ", z, ", ", a1)); narrowed (m, z, def (i))
+                ELIF last = "abs" THEN narrowed (m, a1, def (i))
+                ELSE refuse
+                FI
+              ELSE refuse
+              FI
+        END;
+
+      # an iteration: its number and its control, the slots as the host's chunk routine finds them, the body #
+      ins ("add.u64 %k, %first, %j"); ins ("mul.lo.s64 %ctl, %j, %by"); ins ("add.s64 %ctl, %ctl, %c0");
+      FOR s TO ns DO
+        INT cap = (s >= n_cap_lo AND s <= n_cap_hi | capture_at (s) | 0);
+        IF s = 1 THEN ins (("mov.b64 ", declare (rc_word, slot (1)), ", %ctl"))
+        ELIF s = np - 3 OR s = np - 2 THEN ins (("mov.b64 ", declare (rc_word, slot (s)), ", %k"))
+        ELIF s = np - 1 THEN ins (("mov.b64 ", declare (rc_word, slot (s)), ", %by"))
+        ELIF s = np THEN SKIP
+        ELIF cap > 0 THEN
+          IF dims OF caps[cap] = 0 AND kind OF caps[cap] /= dk_none THEN   # a scalar: loaded once a thread, given to the slot at every iteration #
+            INT k = kind_class (kind OF caps[cap]);
+            head_ins (("ld.global", memory_type (kind OF caps[cap], width OF caps[cap]), " ", declare (k, "%c" + px_w (cap)), ", [%rec+", px_w (offset OF caps[cap]), "]"));
+            ins ((mov (k), declare (k, slot (s)), ", %c", px_w (cap)))
+          FI
+        ELIF slot_class[s] /= 0 THEN VOID (declare (slot_class[s], slot (s)))
+        FI
+      OD;
+      FOR i FROM lo TO hi WHILE ok DO
+        INT o = op OF instrs[i]; cur := i;
+        (o >= 0 AND o <= 64 | handler[o] (i) | refuse)
+      OD;
+
+      IF NOT ok THEN "!" + px_w (refused_at)   # (no text: the instruction it has no form for) #
+      ELSE
+        REF [] CHAR out := HEAP [1 : 8192] CHAR; INT out_n := 0, out_cap := 8192;
+        PROC emit = ([] STRING pieces) VOID: BEGIN append (out, out_n, out_cap, pieces); append (out, out_n, out_cap, nl) END;
+        emit (("// PA/68: the body of the DPAR FOR loop at node ", px_w (node OF rt), " (routine ", px_w (r), "); checks: overflow ",
+               (ov | "on" | "off"), ", real ", (rc | "on" | "off"), ", bounds always"));
+        emit (("// result: ", px_w (result_bytes OF v), " bytes an element"));
+        FOR j TO ncap DO
+          IF row_used[j] THEN
+            emit (("// row: descriptor at ", px_w (offset OF caps[j]), " of the record, ", px_w (dims OF caps[j]), " dimensions, ", px_w (width OF caps[j]), " bytes an element"))
+          FI
+        OD;
+        emit (".version 6.0"); emit (".target sm_60"); emit (".address_size 64");
+        emit (".visible .entry pa_vecbody(.param .u64 p_rec, .param .u64 p_rows, .param .u64 p_res, .param .u64 p_flag, .param .u64 p_first, .param .u64 p_last, .param .u64 p_c0, .param .u64 p_by)");
+        emit ("{");
+        [] STRING params = ("rec", "rows", "res", "flag", "first", "last", "c0", "by");
+        emit ("  .reg .b64 %rec, %rows, %res, %flag, %first, %last, %c0, %by, %n, %j, %stride, %tid64, %k, %ctl;");
+        emit ("  .reg .b32 %block, %threads, %thread, %blocks, %one;");
+        emit ("  .reg .pred %over;");
+        FOR q TO 5 DO IF used[q] > 0 THEN emit (("  .reg ", reg_type (q), " ", families[q], "<", px_w (used[q] + 1), ">;")) FI OD;
+        append (out, out_n, out_cap, decl[1 : decl_n]);
+        FOR q TO 8 DO emit (("  ld.param.u64 %", params[q], ", [p_", params[q], "];")) OD;
+        emit ("  sub.s64 %n, %last, %first;");
+        emit ("  add.s64 %n, %n, 1;");
+        emit ("  mov.u32 %block, %ctaid.x;");
+        emit ("  mov.u32 %threads, %ntid.x;");
+        emit ("  mov.u32 %thread, %tid.x;");
+        emit ("  mov.u32 %blocks, %nctaid.x;");
+        emit ("  mul.wide.u32 %j, %block, %threads;");
+        emit ("  cvt.u64.u32 %tid64, %thread;");
+        emit ("  add.u64 %j, %j, %tid64;");
+        emit ("  mul.wide.u32 %stride, %blocks, %threads;");
+        append (out, out_n, out_cap, head[1 : head_n]);
+        emit ("PA_NEXT:");
+        emit ("  setp.ge.u64 %over, %j, %n;");
+        emit ("  @%over bra PA_DONE;");
+        append (out, out_n, out_cap, code[1 : code_n]);
+        emit ("PA_STEP:");
+        emit ("  add.u64 %j, %j, %stride;");
+        emit ("  bra PA_NEXT;");
+        emit ("PA_FLAG:");
+        emit ("  mov.b32 %one, 1;");
+        emit ("  st.global.u32 [%flag], %one;");
+        emit ("PA_DONE:");
+        emit ("  ret;");
+        emit ("}");
+        out[1 : out_n]
+      FI
+    END;
+
+    [1 : nr] STRING texts;
+    FOR r TO nr DO texts[r] := (r <= UPB verdicts | (eligible OF verdicts[r] | text_of (r, verdicts[r]) | "") | "") OD;
+    texts
+  END;
+  SKIP
+FED

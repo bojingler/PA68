@@ -120,6 +120,11 @@ kernels, copies and reads queued have been seen to end.
 Setting the arguments of a kernel and queueing it are held together by a lock. OpenCL's kernels are not safe between
 threads.
 
+### The text of a body
+
+NVIDIA's `clBuildProgram` waits for every kernel of the context. The backend looks first until nothing runs. A launch that
+another thread queues between the look and the build is still waited for.
+
 ### What the driver answers
 
 | Answer | Outcome |
@@ -167,6 +172,16 @@ discarded page costs a fresh fault on either side.
 - The flag is a word of pinned memory that the kernels write.
 - An event before the kernels and one behind them say when a launch began and ended.
 
+### The text of a body
+
+The driver's compiler makes an image of the PTX (`cuLinkCreate` and the entries beside it), and waits for nothing that
+runs. The image is loaded as a module.
+
+A load waits for every kernel of the context, and so does an allocation of another thread beside it. So the backend loads
+under the lock of the queue, where both streams are idle.
+
+An image that could not be loaded is kept for the next launch.
+
 ### Releasing memory
 
 A free waits for every kernel that runs. So memory is given back only when both streams have been seen idle, at the next
@@ -202,8 +217,12 @@ and with a granule that is split.
 ### What they do
 
 - They compute each kernel by a model of it, and wait where a real driver waits.
+- They compute a body from its text. For PTX that is an interpreter, `tests/native/ptxrun.h`.
 - They abort with `STRICT` where a kernel, a copy or a prefetch is given an address that they did not hand out.
 - They abort where a buffer is released too early, or a context is not given back.
+- They abort where a body reads or writes outside the captures, the rows these describe, the launch's part of the result,
+  and the flag.
+- The CUDA stand-in aborts where a body is loaded while something runs.
 
 ### What can be asked of them
 
@@ -229,6 +248,7 @@ It is looked for in `CUDA_TOOLKIT`, `CUDA_HOME`, and `/usr/local/cuda`. A part t
 |---|---|
 | `tests/tools/ptx-check.py` | the text: every operation names its rounding, and no approximate form stands there |
 | the same, with `ptxas` | the text is valid for several architectures, and its machine code is the same whether contraction is allowed or not |
+| `tests/tools/ptxbody-check.py` | both, for the texts of the tests' bodies |
 | `tests/tools/cudah-check.py` | our declarations of the driver's entries, numbers and structures against `cuda.h` |
 
 ### With a device: in `make check-vec-device`
@@ -241,4 +261,4 @@ Both read the kernel's log before and after, and stop at any new line of the dri
 
 ### What it does not judge
 
-The OpenCL C kernels, which the driver compiles at run time, and the declarations of the stand-ins.
+The OpenCL C kernels and texts, which the driver compiles at run time, and the declarations of the stand-ins.

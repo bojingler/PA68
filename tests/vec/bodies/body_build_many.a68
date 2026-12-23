@@ -1,0 +1,17 @@
+COMMENT body_build_many.a68 (V7d): two units of a DPAR run the same short loop (one entry, one text) twelve hundred
+  times each.  Through a driver whose build of a text takes three seconds (slow_build) the unit that comes first builds it; the
+  other's loops are worth waiting some milliseconds for, not the build, so it leaves every one of them to the host and has done
+  when the build ends, and the first unit's other loops run on the device (tests/tools/vecdriver-check.py counts them).  The
+  values are the host's COMMENT
+BEGIN
+  PURE PROC many = (INT times, INT seed) REAL:
+    BEGIN REAL sum := 0; INT n = 40;
+          FOR k TO times DO
+            [] REAL r = DPAR FOR i TO n DO REAL x := i * 0.5 + seed; TO 8 DO x := x * 0.5 + k OD; x OD;
+            sum +:= r[n] + r[1]
+          OD;
+          sum
+    END;
+  STRUCT (REAL a, REAL b) got = DPAR (many (1200, 1), many (1200, 2));
+  print ((fixed (a OF got, 0, 6), " ", fixed (b OF got, 0, 6), newline))
+END

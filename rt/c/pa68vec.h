@@ -6,6 +6,9 @@
 #include <stdint.h>
 #include <stddef.h>
 #include <stdio.h>
+#include <errno.h>
+#include <pthread.h>
+#include <time.h>
 /* the record of a vector generator in its unit's table of sites (format 1; plan/x172_design.md 5.1).  A table is
    pa_vecsites_U of its object: record 0 is the header (site 0, the number of sites in `node`), record k the site k.  A
    field that is not known is PA_VEC_UNKNOWN (a bound PA_VEC_UNKNOWN_BOUND).  Both emitters write it: natively in the
@@ -60,7 +63,9 @@ typedef struct pa_vec_body_run {
   const pa_vecbody *dev;
   const char *lo[PA_VECBODY_FIELDS]; int64_t bytes[PA_VECBODY_FIELDS];
   int32_t copied;                 /* (V7c) memory of the device's own: the rows, the record and the result's part are the launch's
-                                     buffers l->a, l->b, l->r (the rows packed, the record's data fields their offsets) */
+                                     buffers l->a, l->b, l->r (the rows packed, the record's data fields their offsets); (V7d) for a
+                                     device that takes PTX in shared memory l->a is the least of the rows' elements (the data fields
+                                     offsets from it), l->b the record's buffer, l->r the result's part where it lies */
   int64_t rows_bytes;             /* (V7c) the bytes of the packed rows */
 } pa_vec_body_run;
 /* (V7b) the pool's runner of a body on a thread that is no worker (the sim's host form): the iterations first..last of
@@ -263,11 +268,24 @@ typedef struct pa_vec_backend {
      model chose; the layer calls it with the creator parked (a build may take a second; a collection runs beside it), and a
      second caller for the same entry waits inside it, parked as well.  OK; NOT_TAKEN where the driver does not take the text;
      REFUSED where memory was refused, the table of programs or the driver's (in both the host runs the body, the device stays,
-     and a later launch tries again after REFUSED); BROKEN */
-  int (*body_prepare)(pa_vec_device *d, const pa_vecbody *e);
+     and a later launch tries again after REFUSED); BROKEN; (V7d) LOST.  (V7d) A driver loads a program behind what its context runs, for
+     ever behind a kernel that never ends: the backend waits first until its device has nothing to do, at most limit seconds and not
+     beyond the device's setting aside, and yields LATE where that did not come (a later launch looks once).  A caller whose text
+     another is making ready waits limit seconds at most from the other's beginning, and yields LATE too: the other goes on */
+  int (*body_prepare)(pa_vec_device *d, const pa_vecbody *e, double limit);
   /* (V7c) optional: n bytes of the program's at src into memory of the device's own, buf, from its byte at on */
   int (*copy_at)(pa_vec_device *d, void *buf, size_t at, const void *src, size_t n);
 } pa_vec_backend;
+/* (V7d) a wait that ends at a time: a condition on the monotonic clock, which nobody sets, and a wait on it until `at`, seconds of
+   that clock; 0 where the time has come */
+static inline void pa_vec_cond_init(pthread_cond_t *cv) {
+  pthread_condattr_t a; pthread_condattr_init(&a); pthread_condattr_setclock(&a, CLOCK_MONOTONIC); pthread_cond_init(cv, &a); pthread_condattr_destroy(&a);
+}
+static inline int pa_vec_cond_until(pthread_cond_t *cv, pthread_mutex_t *mu, double at) {
+  if (!(at < 1e12)) at = 1e12;   /* (a limit without an end) */
+  struct timespec until = { (time_t)at, (long)((at - (double)(time_t)at) * 1e9) };
+  return pthread_cond_timedwait(cv, mu, &until) != ETIMEDOUT;
+}
 /* (X177b) advice on shared memory: read-mostly (the device reads a read copy; nobody writes the block), mapped (the device
    reads the granules where they lie, without moving them), the device preferred (not given before device code writes
    names, V7) */

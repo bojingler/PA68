@@ -127,4 +127,4 @@ def main():
         shutil.rmtree(work, ignore_errors=True)
     return 1 if bad else 0
 
-sys.exit(main())
+if __name__ == "__main__": sys.exit(main())   # ((V7d) ptxbody-check.py takes its toolkit, and its judge of the machine code)

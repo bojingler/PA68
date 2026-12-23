@@ -1,0 +1,50 @@
+COMMENT body_names.a68: a body that assigns through a name of several of its variables (the yield of a choice clause), takes a
+  CASE clause whose integer chooses no unit, and has loops of its own: upwards and downwards, up to both ends of the integers
+  with TO and without, with a step of 0 and a WHILE part, without a turn; a variable that a name did not choose keeps its value. And the bounds and
+  the number of elements of captured rows without elements, whose bounds lie far apart; and quotients of integers that
+  SHORT REAL does not hold: each operand is rounded to SHORT REAL before.  And
+  parallel loops that begin elsewhere than at 1 and step otherwise than by 1, down and up to the last integer COMMENT
+BEGIN
+  INT n = 5000;
+  [] INT a = DPAR FOR i TO n DO (i * 7919) MOD 1013 - 500 OD;
+  [] INT r = DPAR FOR i TO n DO
+               INT x := a[i], y := i, z := 0; REAL u := 1.0, w := 2.0;
+               (ODD i | x | y) := 17;
+               (i MOD 3 = 0 | x |: i MOD 3 = 1 | y | z) := x + y;
+               CASE i MOD 5 IN x, y, z OUT x ESAC := y - 3;
+               CASE i MOD 7 IN x +:= 1, y +:= 2 ESAC;
+               (a[i] > 0 | u | w) := 0.5;
+               FOR k FROM max_int - 2 TO max_int DO z +:= 1 OD;
+               FOR k FROM - max_int - 1 BY -1 TO - max_int - 1 DO z +:= 10 OD;
+               FOR k FROM max_int - i MOD 4 DO z +:= 3 OD;
+               FOR k FROM 1 - max_int BY - (i MOD 3 + 1) DO y +:= 2 OD;
+               FOR k FROM - max_int - 1 BY 5 TO - max_int DO z +:= 7 OD;
+               FOR k FROM 10 BY -3 TO i MOD 10 DO z +:= 100 * k OD;
+               FOR k FROM i MOD 4 BY i MOD 3 + 1 TO 12 WHILE k /= 9 DO y +:= k OD;
+               FOR k FROM 3 BY 0 TO 5 WHILE z MOD 97 /= 0 DO z +:= k OD;
+               FOR k FROM 7 BY i MOD 2 TO 5 WHILE y MOD 89 /= 0 DO y +:= k OD;
+               FOR k TO 0 DO x := 0 OD;
+               TO i MOD 6 DO x *:= 2 OD;
+               WHILE x > 100 DO x OVERAB 3 OD;
+               x + 3 * y + 5 * z + ENTIER (u * 4.0 + w * 8.0)
+             OD;
+  INT s := 0; FOR i TO n DO s := (s * 31 + r[i]) MOD 1000000007 OD; print ((whole (s, 0), newline));
+  VEC [9 : 3] INT flat; VEC [1000000000 : - 1000000000] REAL flatter; VEC [1 : 4, 6 : 2] INT wide;
+  [] INT e = DPAR FOR i TO n DO
+               i + ELEMS flat * 1000 + LWB flat * 10 + UPB flat + ELEMS flatter * 7 + (LWB flatter + UPB flatter + 1)
+               + ELEMS wide * 100 + 2 LWB wide - 2 UPB wide
+             OD;
+  print ((whole (e[1], 0), " ", whole (e[n], 0), newline));
+  [] SHORT REAL q = DPAR FOR i TO n DO SHORT INT c = SHORTEN (i * 400003), d = SHORTEN (16777217 + 2 * i); c / d OD;
+  REAL t := 0.0; FOR i TO n DO t +:= LENG q[i] * (i MOD 17 + 1) OD; print ((fixed (t, 0, 9), " ", fixed (LENG q[n - 6], 0, 9), newline));
+  VEC [1 : 4000] INT b; FOR i TO 4000 DO b[i] := i * i OD;
+  [] INT down = DPAR FOR i FROM 3999 BY - 2 TO 1 DO b[i] - 3 * i OD;
+  [] INT last = DPAR FOR i FROM max_int - 9000 BY 3 TO max_int DO (max_int - i) * 2 + (ODD i | 1 | 0) OD;
+  [] INT over = DPAR FOR i FROM - 700 BY 7 TO 20000 DO (i <= 0 | b[1 - i] | - i) OD;
+  PROC told = ([] INT v) VOID:
+    BEGIN INT t := 0; FOR i FROM LWB v TO UPB v DO t := (t * 31 + v[i]) MOD 1000000007 OD;
+          print ((whole (LWB v, 0), ":", whole (UPB v, 0), " ", whole (v[1], 0), " ", whole (v[UPB v], 0), " ", whole (t, 0), newline))
+    END;
+  told (down); told (last); told (over);
+  FOR i TO 20 DO print ((whole (r[i], 0), (i = 20 | newline | " "))) OD
+END

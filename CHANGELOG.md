@@ -7,6 +7,14 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-23
 
+- **V7d**: the bodies of pure `DPAR FOR` loops run on CUDA's devices. The new module `NVPTX` writes every eligible body as
+  PTX beside its OpenCL C text (`pa68ir --vec-texts` prints both), with the `.rn` form of every operation and the flag
+  where the host's value is not a plain one; in managed memory the rows are read where they lie, with `cuda:copies` they
+  are packed as for OpenCL. A text is compiled by the driver without waiting and loaded only while the device is idle,
+  because a load was measured to wait for every kernel of the context; OpenCL's build waits too, and looks first now.
+  A text of fifty statements costs a compilation a sixth of the storage it did, and `pa68ir --vec-texts` a fortieth.
+  The texts are read by a checker of our own and by `ptxas`, computed by the driver's stand-in, which holds every
+  access to the launch's places, and run on the device under `compute-sanitizer`.
 - **X253**: the checks that bound a cost say the same beside any load. Seven that timed a call, an element or a value
   count instructions now (`tests/tools/steps.py`: the processor stops behind every one), and two that timed the tools of
   the bootstrap stage count the basic blocks they pass (`make counted`), in a tenth and in half of the time.

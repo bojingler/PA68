@@ -19,7 +19,7 @@ placed by a scheduler of shared memory, a computation divided with the host's wo
 Since 0.5.0: two independent reviews of the front end's rules found no soundness defect behind their repairs (pure
 routine texts and deterministic bodies, X204, X205, X209; declarations without a declarer, X211); an exhausted stack in
 a task is that task's failure (X203, D115), and a program says the stacks it needs (X210, D117); D80 holds across a
-module's boundary (X202); the bodies of `DPAR FOR` loops run on a device by their OpenCL C text (V7a to V7c). C
+module's boundary (X202); the bodies of `DPAR FOR` loops run on a device by their OpenCL C or PTX text (V7a to V7d). C
 functions call back into a program (X215), and every engine finds a program's C libraries as the system's linker does
 (X235); a jump out of a routine that a file keeps, where it fails, names where the routine was set (X242), and `event not
 mended` the program's call and the place in the file (X241c). The reference interpreter is built for WebAssembly (W1).
@@ -52,7 +52,7 @@ decision D105).
 
 ### Release 0.6.0 (next)
 
-- [0.6.0] `VEC` is completed (decisions D87 to D90): the changes V7d to V10 below. The Beta 1 work below that has
+- [0.6.0] `VEC` is completed (decisions D87 to D90): the changes V7e to V10 below. The Beta 1 work below that has
   landed by then goes with it.
 
 ### The reference interpreter on a page (D128; what is built: `doc/web.md`)
@@ -67,8 +67,6 @@ decision D105).
 
 ### `VEC` towards Beta 1 (`spec/vec.md`; what is built: `doc/vec.md`)
 
-- [0.6.0] V7d: the PTX emitter for the bodies of pure `DPAR FOR` loops and the CUDA backend's launch of them (managed
-  memory; copies with the record rewritten where the device keeps its own memory), judged by `ptxas` and on the device.
 - [0.6.0] V7e: generated programs with bodies on devices (`a68gen.py --profile vec`, `make fuzz PROFILE=vec`), the
   bodies in the nightly's configurations and in the skill.
 - [0.6.0] V8: the precision of every mode on devices: 128-bit integers and bits, FP8 and FP4, `**` of reals and the
@@ -78,6 +76,10 @@ decision D105).
   statement's rows of `VEC`, the skill, the nightly's configurations.
 - [Beta 2] Bodies beyond V7: pieces of a body whose working set exceeds the budget (it reads every captured row whole),
   co-execution of a body, device functions for pure routines not put in place, `COMPL` and structures as value modes.
+- [Beta 2] Texts of bodies on devices: equal texts of several loops are built once each; the model does not count the
+  build, which a loop's first launch pays and which grows with the body (on an RTX 4090 without the driver's cache 6 to
+  27 ms for a small one, 43 ms at twelve statements, 80 at 25, 203 to 225 at 50); a build through OpenCL still waits for
+  a launch that another thread queues between the look for an idle device and the build (CUDA's load does not).
 - [Beta 2] OpenCL's fine-grained shared memory (SVM) as a domain: no device here offers it, and POCL has no checksummed
   item in `contrib/download_prerequisites` and conda-forge's packages do not load as fetched: our own POCL is a slice.
 - [Beta 2] CUDA's `where` and `advise`, and with the advice the facts a host's fault costs (`shared.host_fault_*`) and
@@ -102,7 +104,7 @@ what it still needs (the items are under their areas below):
 - The foreign interface and modules with visibility through `ACCESS` alone and interface files: there (callbacks:
   X215, D119, D120; the collector's caches of threads that end: X229); the chapter of the foreign interface is still
   to become a revision candidate (below).
-- The third generator `VEC` with its layer and vector instructions: release 0.6.0 (V7d to V10, above).
+- The third generator `VEC` with its layer and vector instructions: release 0.6.0 (V7e to V10, above).
 - No soundness defect of the deterministic extensions known, confirmed by an independent review of the front end's
   rules: the reviews are done (2026-12-11 and 2026-12-12; X204, X209 and X211 repaired their findings). What the
   promise still needs:

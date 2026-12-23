@@ -57,10 +57,17 @@ DONE = r"offers \d+:.* [1-9]\d* done on a device"
 TASKS = "../../gc/vec_offer"   # (tests/gc/vec_offer.a68: offers from the bodies of a parallel loop and a future at once)
 ALL = ["ops", "noreal", "fail_overflow", "fail_division", "fail_sum", "fail_late", "model", "notvec", "rewrite", "par", "home_offer", "tree"]
 LOST = (71, r"error F-resource-exhaustion: the device that held these values was lost")
+# (V7d) the bodies of DPAR FOR loops by their PTX: the programs whose every loop a device does, those it gives back by the flag
+B = "../bodies/"
+BODIES_DONE = [B + p for p in vec_check.BODIES_OK + ["body_over_min", "body_short_wrap", "body_round32", "body_rows2d", "body_rows3d", "body_rows_empty"]]
+BODIES_BACK = [B + p for p in vec_check.BODIES_FLAG + ["body_over_checked", "body_short_overflow", "body_short_product", "body_leng_inf", "body_leng_bits"]]
+BODIES_BESIDE = [B + p for p in ["body_map", "body_cancel", "body_beside", "body_collect", "body_grow", "body_twice", "body_locs", "body_fail_mid"]]   # (beside other tasks)
+BODY_DONE = r"bodies \d+:.* [1-9]\d* done on a device"; BODY_BUILT = r"  cuda: bodies' programs built [1-9]"; QUIET = [r"set aside: ", r"a device failed", r"a text the driver did not take"]
+AT_WORK = r"bodies 2: 1 a device did not end in time; 1 (its device was set aside while it waited|a text not loaded on a busy device);"
 def configs(lib):   # ((V7c, the review's F3) the double's configurations of bodies' texts count every loop, memory of its own)
     cs = configs_listed(lib)
     for c in cs:
-        if c.name.startswith("bodies by their text") and c.counts is None: c.counts = vec_check.TEXT_BODIES_M0
+        if c.name.startswith("bodies by their text") and c.counts is None: c.counts = vec_check.TEXT_BODIES if lib == "cuda" and c.lst is None else vec_check.TEXT_BODIES_M0
     return cs
 def configs_listed(lib):
     if lib == "both":
@@ -141,6 +148,96 @@ def configs_listed(lib):
                want={"any": [r"cuda:: no device \(the driver has neither cuDeviceGetUuid_v2 nor cuDeviceGetUuid"]}, never={"any": [r"done on a device"]}, device=False),
         Config("a given memory.unified", ["ops"], env={"XDG_CACHE_HOME": "@FACTS:unified@"}, want={"any": [DONE, r"unified: no"]}, device=False),
         Config("given memory kinds beyond the device's", ["ops"], fake="no_managed", env={"XDG_CACHE_HOME": "@FACTS:kinds@"}, want={"any": [r"usable M0;"]}, device=False),
+        # (V7d) the bodies of DPAR FOR loops by their PTX: the module built at the entry's first launch; in shared memory the rows and
+        # the result where they lie, the record in a buffer of the launch's; with copies all three in the launch's buffers.  The
+        # double computes a body from its text and holds every access to the record, the rows it describes, the launch's part of
+        # the result and the flag word (another place is STRICT: and the end of the run).  On the device as well
+        Config("bodies by their text", BODIES_DONE, tune="always,min_shared=0", want={"any": [BODY_DONE, BODY_BUILT]}, never={"any": QUIET}, paths=("native",), sched=True,
+               log_want={"native": [r"^pa68 sched: body k=[1-9]"]}),
+        Config("bodies by their text, copies", BODIES_DONE, lst="cuda:copies", want={"any": [BODY_DONE, BODY_BUILT]}, never={"any": QUIET}, paths=("native",)),
+        Config("bodies by their text, every operation", [B + f for f in vec_check.FORMS], tune="always,min_shared=0", env=vec_check.QUICK, want={"any": [BODY_DONE]},
+               never={"any": QUIET}, paths=("native",)),
+        Config("bodies by their text, copies, every operation", [B + f for f in vec_check.FORMS], lst="cuda:copies", env=vec_check.QUICK, want={"any": [BODY_DONE]},
+               never={"any": QUIET}, paths=("native",)),
+        Config("bodies by their text, given back by the flag", BODIES_BACK, tune="always,min_shared=0", want={"any": [r"bodies \d+:.* [1-9]\d* given back by the flag"]},
+               never={"any": QUIET}, paths=("native",)),
+        Config("bodies by their text, copies, given back by the flag", BODIES_BACK, lst="cuda:copies", want={"any": [r"bodies \d+:.* [1-9]\d* given back by the flag"]},
+               never={"any": QUIET}, paths=("native",)),
+        # (a subscript of the program's beyond its row: tested before a place is formed; never on a card all the same, where an
+        # address beyond a buffer lies in the host's range)
+        Config("bodies by their text, a subscript beyond the row", [B + "body_bounds"], tune="always,min_shared=0", want={"any": [r"bodies 1: 1 given back by the flag;"]},
+               never={"any": QUIET}, paths=("native",), device=False),
+        Config("bodies by their text, copies, a subscript beyond the row", [B + "body_bounds"], lst="cuda:copies", want={"any": [r"bodies 1: 1 given back by the flag;"]},
+               never={"any": QUIET}, paths=("native",), device=False),
+        Config("bodies by their text, seventy entries", [B + "body_entries"], tune="always,min_shared=0", env={"PA68_MEASURE_NS": "1", "PA68_CHUNK_NS": "1"},
+               want={"any": [r"bodies' programs built 70 in "]}, never={"any": QUIET}, paths=("native",)),
+        Config("bodies by their text, copies, seventy entries", [B + "body_entries"], lst="cuda:copies", env={"PA68_MEASURE_NS": "1", "PA68_CHUNK_NS": "1"},
+               want={"any": [r"bodies' programs built 70 in "]}, never={"any": QUIET}, paths=("native",)),
+        Config("bodies' texts beside other tasks, 4 workers, stress", BODIES_BESIDE, tune="always,min_shared=0", env={"PA68_GC": "stress,poison", "PA68_WORKERS": "4"},
+               never={"any": QUIET}, paths=("native",)),
+        Config("bodies' texts beside other tasks, copies, 128 workers, stress", BODIES_BESIDE, lst="cuda:copies", env={"PA68_GC": "stress,poison", "PA68_WORKERS": "128"},
+               never={"any": QUIET}, paths=("native",)),
+        Config("bodies' texts, 64 loops side by side", [B + "body_many"], tune="always,min_shared=0", env=dict(vec_check.QUICK, PA68_WORKERS="128"),
+               want={"any": [BODY_DONE, r"bodies' programs built 64 in "]}, never={"any": QUIET}, paths=("native",)),
+        Config("bodies' texts, copies, 64 loops side by side", [B + "body_many"], lst="cuda:copies", env=dict(vec_check.QUICK, PA68_WORKERS="128"),
+               want={"any": [BODY_DONE, r"bodies' programs built 64 in "]}, never={"any": QUIET}, paths=("native",)),
+        Config("bodies' texts: the model gives the host every loop", [B + "body_map"], tune="model,margin=1e9",
+               want={"any": [r"\d+ the model chose the host"]}, never={"any": [r"bodies' programs built", r"set aside: "]}, paths=("native",)),
+        Config("bodies' texts: beyond the budget", [B + "body_map"], env={"PA68_VEC_MEMORY": "1M"}, tune="always,min_shared=0",
+               want={"any": [r"bodies \d+:.* [1-9]\d* beyond the budget;"]}, never={"any": [BODY_DONE] + QUIET}, paths=("native",)),
+        # (facts that a user gave: neither widens what a launch reaches; the older entries of a driver; no managed memory)
+        Config("bodies' texts, a given memory.unified", [B + "body_map", B + "body_heap", B + "body_local"], env={"XDG_CACHE_HOME": "@FACTS:unified@"}, tune="always,min_shared=0",
+               want={"any": [r"unified: no"]}, never={"any": QUIET}, paths=("native",), device=False),
+        Config("bodies' texts, given memory kinds beyond the device's", [B + "body_map", B + "body_forms"], fake="no_managed", env={"XDG_CACHE_HOME": "@FACTS:kinds@"},
+               want={"any": [r"usable M0;", BODY_DONE]}, never={"any": QUIET}, paths=("native",), device=False),
+        Config("bodies' texts, a driver with the older entries", [B + "body_map", B + "body_rows"], env={"LD_LIBRARY_PATH": "@FAKE@/cuda_old"}, want={"any": [BODY_DONE]},
+               never={"any": QUIET}, paths=("native",), device=False),
+        # (what a driver does now and then: a build refused, without memory, lost, long; a launch refused, broken, lost, without an end)
+        Config("a body's text built without memory", [B + "body_map"], fake="body_build_nomem", want={"any": [r"bodies \d+:.* [1-9]\d* memory refused;", r"refused for want of memory [1-9]"]},
+               never={"any": [r"a text the driver did not take", r"set aside: "]}, paths=("native",), device=False),
+        Config("a body's module loaded without memory", [B + "body_map"], fake="body_load_nomem", want={"any": [r"bodies \d+:.* [1-9]\d* memory refused;", r"refused for want of memory [1-9]"]},
+               never={"any": [r"a text the driver did not take", r"set aside: "]}, paths=("native",), device=False),
+        # (the load of a module waits for every kernel of the context, and other threads' cuMemAlloc with it: begun only where nothing
+        # runs, waited for within a limit: a kernel that never ends, one that ends, one the model does not wait for)
+        Config("a body's text to be loaded beside a launch that never ends", [B + "body_busy"], fake="late:1", tune="always,launch_limit=2,min_shared=0", env={"PA68_WORKERS": "4"},
+               want={"any": [AT_WORK, r"not loaded on a busy device 1;"]}, paths=("native",), device=False),
+        Config("a body's text to be loaded beside a launch that never ends, copies", [B + "body_busy"], fake="late:1", lst="cuda:copies", tune="always,launch_limit=2",
+               env={"PA68_WORKERS": "4"}, want={"any": [AT_WORK, r"not loaded on a busy device 1;"]}, paths=("native",), device=False),
+        Config("a body's text to be loaded beside a long launch", [B + "body_busy"], fake="slow:1", tune="always,min_shared=0", env={"PA68_WORKERS": "4"},
+               want={"any": [r"bodies 2: 2 done on a device;", r"not loaded on a busy device 0;"]}, paths=("native",), device=False),
+        Config("a body's text to be loaded beside a long launch, by the model", [B + "body_busy"], fake="slow:1", tune="model,margin=1e-9,min_shared=0", env={"PA68_WORKERS": "4"},
+               want={"any": [r"bodies 2: 1 done on a device; 1 a text not loaded on a busy device;"]}, never={"any": [r"set aside: "]}, paths=("native",), device=False),
+        Config("a body's text the driver does not take", [B + "body_map", B + "body_grow"], fake="body_build_fail",
+               want={"any": [r"bodies \d+:.* [12] a text the driver did not take;", r"refused 1", r"the fake driver refuses a body's text"]}, never={"any": [r"set aside: "]},
+               paths=("native",), device=False),
+        Config("a device lost at a body's build", [B + "body_lost"], fake="body_build_lost", want={"any": [r"bodies 1: 1 a device was lost;"]}, paths=("native",), device=False),
+        Config("a long build of a text beside collections and a second launch of it", [B + "body_build_beside"], fake="slow_build:1500", tune="always,min_shared=0",
+               env={"PA68_GC": "stress", "PA68_WORKERS": "4"}, want={"any": [r"bodies 2: 2 done on a device;", r"collections beside the build of a text [1-9]"]},
+               paths=("native",), device=False),
+        # (the build lasts three seconds, a loop is worth five milliseconds of waiting: the second unit leaves each of its twelve
+        # hundred loops to the host; one that waited for the build would leave none, one that waited anew at every loop six hundred)
+        Config("short loops beside the long build of their text", [B + "body_build_many"], fake="slow_build:3000", tune="model,margin=1e-9,min_shared=0",
+               env=dict(vec_check.QUICK, PA68_WORKERS="4"), want={"any": [r"bodies 2400: 1[234]\d\d done on a device; 1[012]\d\d a text not loaded on a busy device;", r"bodies' programs built 1 in .* not loaded on a busy device 1[012]\d\d;"]}, paths=("native",), device=False),
+        Config("short loops beside the long build of their text, copies", [B + "body_build_many"], fake="slow_build:3000", lst="cuda:copies", tune="model,margin=1e-9",
+               env=dict(vec_check.QUICK, PA68_WORKERS="4"), want={"any": [r"bodies 2400: 1[234]\d\d done on a device; 1[012]\d\d a text not loaded on a busy device;", r"bodies' programs built 1 in .* not loaded on a busy device 1[012]\d\d;"]}, paths=("native",), device=False),
+        Config("a long build of a text, and a limit without an end", [B + "body_build_beside"], fake="slow_build:500", tune="always,min_shared=0,launch_limit=1e300",
+               env={"PA68_WORKERS": "4"}, want={"any": [r"bodies 2: 2 done on a device;"]}, paths=("native",), device=False),
+        Config("a body's record refused its buffer", [B + "body_map"], fake="alloc_first:1", tune="always,min_shared=0", want={"any": [r"bodies \d+:.* 1 memory refused;"]},
+               never={"any": [r"set aside: "]}, paths=("native",), device=False),
+        Config("a body's launch refused (memory)", [B + "body_map"], fake="launch_first:1", tune="always,min_shared=0", want={"any": [r"bodies \d+:.* 1 memory refused;"]},
+               never={"any": [r"set aside: "]}, paths=("native",), device=False),
+        Config("a body's launch refused (memory), copies", [B + "body_map"], fake="launch_first:1", lst="cuda:copies", want={"any": [r"bodies \d+:.* 1 memory refused;"]},
+               never={"any": [r"set aside: "]}, paths=("native",), device=False),
+        Config("a body's launch broken", [B + "body_map"], fake="sticky:1", lst="cuda:copies", want={"any": [r"bodies \d+:.* 1 a device failed;", r"set aside: "]}, paths=("native",), device=False),
+        Config("the device lost at a body's launch, its own result alone there", [B + "body_lost"], fake="ecc:1", tune="always,min_shared=0", want={"any": [r"bodies 1: 1 a device was lost;"]},
+               paths=("native",), device=False),
+        Config("the device lost at a body's launch, the program's rows there", [B + "body_map"], fake="ecc:1", tune="always,min_shared=0", paths=("native",), expect={(B + "body_map", "native"): LOST},
+               device=False),
+        Config("a body's launch that never ends", [B + "body_map", B + "body_twice"], fake="late:1", tune="always,launch_limit=0.5,min_shared=0", env={"PA68_WORKERS": "4"},
+               want={"any": [r"bodies \d+: 1 a device did not end in time;", r"set aside: "]}, paths=("native",), device=False),
+        Config("a body's launch that never ends, copies, stress", [B + "body_map", B + "body_twice"], fake="late:1", lst="cuda:copies", tune="always,launch_limit=0.5",
+               env={"PA68_WORKERS": "4", "PA68_GC": "stress,poison"}, want={"any": [r"bodies \d+: 1 a device did not end in time;", r"set aside: "]},
+               never={"any": [r"FREED BEFORE"]}, paths=("native",), device=False),
         ]
     return [
         Config("always", ALL, want={"any": [DONE, used]}, never={"any": [r"a device failed", r"set aside: ", r"memory refused"]}),
@@ -204,6 +301,11 @@ def configs_listed(lib):
                                                                "../bodies/body_short_overflow", "../bodies/body_short_product",
                                                                "../bodies/body_leng_inf", "../bodies/body_leng_bits"],
                want={"any": [r"bodies \d+:.* [1-9]\d* given back by the flag"]}, never={"any": [r"set aside: "]}, paths=("native",)),
+        Config("bodies by their text, every operation", [B + f for f in vec_check.FORMS], env=vec_check.QUICK, want={"any": [r"bodies \d+:.* [1-9]\d* done on a device"]},
+               never={"any": [r"set aside: ", r"a device failed"]}, paths=("native",)),   # (V7d)
+        # (V7d) NVIDIA's build of a program waits for every kernel of the context: begun only where nothing runs, within a limit
+        Config("a body's text to be built beside a launch that never ends", [B + "body_busy"], fake="late:1", tune="always,launch_limit=2", env={"PA68_WORKERS": "4"},
+               want={"any": [AT_WORK, r"not loaded on a busy device 1;"]}, paths=("native",), device=False),
         Config("bodies by their text, 4 workers", ["../bodies/body_map", "../bodies/body_cancel"], env={"PA68_WORKERS": "4"}, never={"any": [r"set aside: "]}, paths=("native",)),
         # (V7c, the review's F4) no program is built for a loop the model gives the host; (F5) seventy entries, a program each (the
         # table grows by doubling); a build without memory is its own outcome, never a text the driver did not take
@@ -220,6 +322,8 @@ def configs_listed(lib):
         Config("a long build of a text beside collections and a second launch of it", ["../bodies/body_build_beside"], fake="slow_build:1500",
                env={"PA68_GC": "stress", "PA68_WORKERS": "4"}, want={"any": [r"bodies 2: 2 done on a device;", r"collections beside the build of a text [1-9]"]},
                paths=("native",), device=False),
+        Config("short loops beside the long build of their text", [B + "body_build_many"], fake="slow_build:3000", tune="model,margin=1e-9",
+               env=dict(vec_check.QUICK, PA68_WORKERS="4"), want={"any": [r"bodies 2400: 1[234]\d\d done on a device; 1[012]\d\d a text not loaded on a busy device;", r"bodies' programs built 1 in .* not loaded on a busy device 1[012]\d\d;"]}, paths=("native",), device=False),   # (V7d)
     ]
 
 def main():

@@ -94,14 +94,19 @@ The verdict is for the checks in force, from `--check=LIST` and the pragmats.
 
 ## The text for a device
 
-`OPENCLC` (`src/backend/openclc.a68`) writes OpenCL C for every eligible body, from the same IR. `pa68ir --vec-texts`
-prints it.
+`OPENCLC` (`src/backend/openclc.a68`) writes OpenCL C for every eligible body, from the same IR, and `NVPTX`
+(`src/backend/nvptx.a68`) writes PTX. `pa68ir --vec-texts` prints both.
 
-An operation that may fail on the host sets a flag in the text. A form that `OPENCLC` cannot write leaves the body
-without a text, and then no such device runs it.
+An operation that may fail on the host sets a flag in the text. A form that a module cannot write leaves the body
+without its text, and then no device that takes this text runs it.
+
+Neither module decides what is eligible. That is `DEVSUBSET`'s alone.
 
 ## How this is checked
 
 - `tests/vec/bodies.a68` has a body for every case, with its verdict beside it.
 - `tests/tools/devtext-check.py`, in `make check-vec`, compares the verdicts with these and with a second reading of the
   rule, over the tests and the library.
+- The same tool reads every PTX text by `tests/tools/ptxbody-check.py`: each form is one that is allowed, each real result
+  is judged before it is used, and no element is read or written but behind the tests of its subscripts.
+- `tests/vec/bodies/body_forms.a68` has every operation in every size, computed by each kind of device.

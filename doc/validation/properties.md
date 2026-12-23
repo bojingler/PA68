@@ -17,6 +17,7 @@ checks run very many compilations side by side, which then contend for pages.
 `tests/tools/toolcost-check.py` bounds the page faults and the largest resident set of every tool, on
 
 - a program of one line, a longer one, and one with modules;
+- a parallel loop with a long body, with its texts for devices;
 - sessions with and without inputs;
 - the runtime core.
 

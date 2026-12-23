@@ -55,7 +55,7 @@ END
   operation offers the computation to the layer of devices first and does it itself where the offer is declined.
 - The body of a `DPAR FOR`, where the program is compiled natively with `--vec` and every operation in the body gives the
   same bits on a device. `pa68ir --vec-bodies FILE` says of each whether it qualifies, and why not. The devices of
-  `opencl` run such bodies, those of `cuda` do not.
+  `opencl` and of `cuda` run such bodies.
 - `LONG REAL` rows and ordinary loops stay on the processor.
 - An offer is taken only where an operand lies in `VEC` storage, a device does the operation exactly (as its
   verification found), the device reaches the operands and the work fits the memory the program may take there (an

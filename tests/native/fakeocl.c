@@ -18,6 +18,8 @@
      body_build_fail  (V7c) clBuildProgram refuses a body's text (one of OPENCLC's, rt/c/pa68vec_oclc.h)
      body_build_nomem (V7c) clBuildProgram answers a body's text with CL_OUT_OF_HOST_MEMORY
      slow_build:MS    (V7c) the build of a body's text takes MS milliseconds more
+                      (V7d) a build of a body's text begun behind a kernel that never ends never returns (NVIDIA's waits for
+                      every kernel the context runs)
      alloc:K          clCreateBuffer refuses (CL_MEM_OBJECT_ALLOCATION_FAILURE)
      first_kernel:K   clEnqueueNDRangeKernel refuses with -4, as NVIDIA's at the first kernel of a buffer beyond its memory
      broken:K         the K-th kernel's event ends with an error (-9999: the device is broken)
@@ -206,6 +208,7 @@ cl_int clBuildProgram(void *pr, cl_uint n, void *const *ds, const char *opts, vo
   if (p->text) {   /* (V7c) a body's text: compiled as C (rt/c/pa68vec_oclc.h), every element access held to the launch's buffers; as NVIDIA's
                       OpenCL was measured, a text without the pragma has its products and sums fused, and one built without the option
                       divides binary32 by a reciprocal; slow_build:MS makes the build take so long more */
+    LOCK; int behind = stuck_any; UNLOCK; if (behind) for (;;) pause();   /* (V7d) */
     if (slow_build_ms > 0) { struct timespec ts = { slow_build_ms / 1000, (slow_build_ms % 1000) * 1000000L }; nanosleep(&ts, NULL); }
     if (body_build_fail) { snprintf(p->why, sizeof p->why, "the fake driver refuses a body's text (PA68_FAKE_DRIVER=body_build_fail)"); return CL_BUILD_PROGRAM_FAILURE; }
     if (body_build_nomem) { snprintf(p->why, sizeof p->why, "the fake driver has no memory for a body's build (PA68_FAKE_DRIVER=body_build_nomem)"); return -6; }

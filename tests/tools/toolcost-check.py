@@ -23,6 +23,9 @@ kibibyte of the texts given, so that it grows with the prelude as the storage do
     through C and as far as the lowering: a cost that grows with the text of the program is seen there;
   - a program that accesses three modules, each in a file of its own beside it and found by its name, natively
     and through C;
+  - a program with one parallel loop of fifty statements, natively with --vec and by pa68ir --vec-texts: the texts of a
+    loop's body for devices, written a line a directive (a copy of the whole text for every line took five gigabytes and
+    more, by the square of the body's length);
   - the session, interpreting and compiled, with no input and with three (a session compiles what it has for
     every input);
   - with --core (the Makefile gives the arguments of its own recipe): the compilation of the runtime core;
@@ -82,6 +85,15 @@ def long_program():
     lines += ["  print ((whole (total, 0), new_line))", "END"]
     return "\n".join(lines) + "\n"
 
+def body_program(n):
+    """a DPAR FOR whose body has n statements, all of which a device can do: its texts for devices grow with n"""
+    lines = ["BEGIN", "  INT n = 900; VEC [1 : n] REAL a; VEC [1 : n] INT b; FOR q TO n DO a[q] := q / 7.0; b[q] := q * 31 MOD 1009 OD;",
+             "  [] REAL r = DPAR FOR i TO n DO REAL x := a[i], y := 1.0; INT k := b[i];"]
+    for j in range(n):
+        lines.append("    x := x * 0.%d + a[(i + %d) MOD n + 1]; (k > %d | y := y + x; k := k * 5 MOD 1013 | k := k + b[(k + %d) MOD n + 1]);" % (j % 89 + 10, j * 7, j * 13 % 1000, j))
+    lines += ["    x + y + k OD;", "  print ((fixed (r[n], 0, 4), new_line))", "END"]
+    return "\n".join(lines) + "\n"
+
 # What a run may take: its page faults and the kilobytes of its largest resident set, each a kibibyte of the texts
 # given.  Written by --table 12 on the build of X99 (a fiftieth above the most page faults; a twentieth and four
 # megabytes above the largest resident set), with what the twelve runs took behind each line.
@@ -133,6 +145,10 @@ BOUNDS = {
     "long-ir":             (   248.35,   1028.95),   # the lowering, a program of three hundred lines: 79088 to 79094 page faults (0.01 %), 311340 to 314428 KB (0.98 %)
     "long-c":              (   349.73,   1452.19),   # the compiler through C, a program of three hundred lines: 123854 to 123863 page faults (0.01 %), 493580 to 495728 KB (0.43 %)
     "long-native":         (   480.81,   1994.26),   # the compiler natively, a program of three hundred lines: 153113 to 153126 page faults (0.01 %), 608444 to 613068 KB (0.75 %)
+    # (V7d) a body's texts for devices: with a trim of the text for every line of it the first took 10.4 GB and 2 608 267 page faults,
+    # the second 38.9 GB; the build before V7d, with one text the less, 5.2 and 18.2 GB.  Written by --table 12
+    "body-native":         (   522.18,   2165.26),   # the compiler natively with --vec, a parallel loop of fifty statements: 198590 to 198605 page faults (0.01 %), 791676 to 796104 KB (0.56 %)
+    "body-texts":          (   274.78,   1138.76),   # the texts of bodies for devices, a parallel loop of fifty statements: 104498 to 104509 page faults (0.01 %), 413732 to 416840 KB (0.75 %)
     "modules-c":           (   340.96,   1416.96),   # the compiler through C, three modules found: 116141 to 116156 page faults (0.01 %), 461868 to 465024 KB (0.68 %)
     "modules-native":      (   446.86,   1854.90),   # the compiler natively, three modules found: 136266 to 136278 page faults (0.01 %), 541884 to 545628 KB (0.69 %)
     "session":             (     7.89,     53.38),   # the interpreting session, no input: 2396 to 2403 page faults (0.29 %), 11732 to 11896 KB (1.38 %)
@@ -210,6 +226,10 @@ def main():
         p = ["--standard", standard]
         for k, what, tool, args in (("long-ir", "the lowering", "pa68ir", []), ("long-c", "the compiler through C", "pa68c", ["-o", "@.c"]), ("long-native", "the compiler natively", "pa68c", ["--native", "-o", "@.s"])):
             cases.append((k, what + ", a program of three hundred lines", tool, args + p + [long], none, kib(long, standard)))
+        body = text("body.a68", body_program(50))
+        for k, what, tool, args in (("body-native", "the compiler natively with --vec", "pa68c", ["--native", "--vec=sim:/dev/null", "-o", "@.s"]),
+                                    ("body-texts", "the texts of bodies for devices", "pa68ir", ["--vec-texts"])):
+            cases.append((k, what + ", a parallel loop of fifty statements", tool, args + p + [body], none, kib(body, standard)))
         found = [name for name, _ in MODULES]
         for k, what, args in (("modules-c", "the compiler through C", ["-o", "@.c"]), ("modules-native", "the compiler natively", ["--native", "-o", "@.s"])):
             cases.append((k, what + ", three modules found", "pa68c", args + p + [accessing], none, kib(accessing, standard, *found)))

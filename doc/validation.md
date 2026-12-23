@@ -103,7 +103,7 @@ it holds.
 | `check-sep` | separate compilation: hand tests, and programs compiled against interfaces and against sources |
 | `check-ffi` | calls of C, by hand tests and generated ones |
 | `check-vec`, `check-coexec` | `VEC` storage on simulated devices (`doc/vec.md`) |
-| `check-cuda-tools` | the PTX of the runtime with the CUDA Toolkit, where it is installed |
+| `check-cuda-tools` | the PTX of the runtime and of the tests' bodies with the CUDA Toolkit, where it is installed |
 
 ### Generated programs
 

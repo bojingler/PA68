@@ -1,0 +1,18 @@
+COMMENT body_busy.a68 (V7d): two units of a DPAR, each with a loop of its own; the second works by itself for a while first, so
+  its loop's text is made ready while the first's launch is under way.  Through a driver whose first kernel never ends, or takes
+  long, the second waits for an idle device within its limit and is then computed by the host, or by the device
+  (tests/tools/vecdriver-check.py).  The values are the host's COMMENT
+BEGIN
+  PURE PROC fib = (INT k) INT: (k < 2 | k | fib (k - 1) + fib (k - 2));
+  PURE PROC first = (INT n) REAL:
+    BEGIN [] REAL r = DPAR FOR i TO n DO i * 0.5 OD;
+          r[n] + r[1]
+    END;
+  PURE PROC second = (INT n) REAL:
+    BEGIN INT w = fib (37) MOD 10;
+          [] REAL r = DPAR FOR i TO n DO i * 0.25 + w OD;
+          r[n] + r[1]
+    END;
+  STRUCT (REAL a, REAL b) got = DPAR (first (100000), second (100000));
+  print ((fixed (a OF got, 0, 2), " ", fixed (b OF got, 0, 2), newline))
+END

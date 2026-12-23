@@ -11,7 +11,7 @@ A program compiled natively with `--vec` carries an *entry* for every loop whose
 `rt/c/pa68vec.h`). It has
 
 - the position of the loop;
-- the text for the device;
+- the texts for the devices, OpenCL C and PTX;
 - the formats that the body needs, and its mix of operations;
 - the kind of the result's elements;
 - the captures of a chunk.
@@ -86,12 +86,19 @@ The line `bodies N:` says what became of every loop offered.
 
 ## The text for a device
 
-`src/backend/openclc.a68` (module `OPENCLC`) writes a body as OpenCL C. `pa68ir --vec-texts` prints it.
+| Text | Written by | For |
+|---|---|---|
+| OpenCL C | `src/backend/openclc.a68` (module `OPENCLC`) | the devices of `opencl`, the simulated device |
+| PTX | `src/backend/nvptx.a68` (module `NVPTX`) | the devices of `cuda` |
+
+`pa68ir --vec-texts` prints both. They compute the same values, and give up at the same iterations.
 
 ### Its shape
 
-The text has the body as a function, and a kernel `pa_vecbody` with the same parameters for every body: the launch's
-copy of the captures, the base of the rows, the result, the flag, and the range of iterations.
+The text has a kernel `pa_vecbody` with the same parameters for every body: the launch's copy of the captures, the base
+of the rows, the result, the flag, and the range of iterations.
+
+In OpenCL C the body is a function beside the kernel, in PTX it stands in the kernel's loop.
 
 Each work-item takes iterations by the stride of the grid.
 
@@ -112,22 +119,33 @@ The text computes the host's value where that is a plain value. In every other c
 
 ### Exact arithmetic
 
-- Integers compute in unsigned forms.
+- In OpenCL C integers compute in unsigned forms.
 - Short reals compute in binary32, everything else in binary64.
-- The text begins with `#pragma OPENCL FP_CONTRACT OFF`, and is built with the options of the library's kernels and
-  `-w`. `tests/tools/devtext-check.py` holds that.
+- The OpenCL C text begins with `#pragma OPENCL FP_CONTRACT OFF`, and is built with the options of the library's kernels
+  and `-w`. `tests/tools/devtext-check.py` holds that.
+- In PTX every operation of reals names its rounding (`.rn`). No form is approximate, and none flushes small values to
+  zero.
 
 ### The driver's messages
 
-`-w` keeps a driver from writing about warnings on the program's error stream. The build log is never read into the
-program's streams.
+In OpenCL `-w` keeps a driver from writing about warnings on the program's error stream. The build log is never read
+into the program's streams.
 
-A text that a driver refuses is a defect of `OPENCLC`. NVIDIA's driver then writes a line on the error stream that no
-option stops.
+A text that a driver refuses is a defect of the module that wrote it. NVIDIA's OpenCL then writes a line on the error
+stream that no option stops.
 
 ### A body without a text
 
-An instruction that `OPENCLC` has no form for gives none. The loop runs on the host.
+An instruction that one of the two modules has no form for gives no text of that kind. The loop then runs on the host
+where a device would need it.
+
+## Devices with shared memory
+
+Such a device reads the captured rows where they lie, and writes the result where the program will find it. The
+launch's copy of the captures has a buffer of its own on the device.
+
+The layer writes the place of each row into that copy, as an offset from the least of the rows' elements. It tests on
+the host that the places are those of the rows, as it does for copies.
 
 ## Devices with memory of their own
 
@@ -141,15 +159,33 @@ Each must lie within one block of the collector. The layer
 
 If the test fails, nothing is launched.
 
-### Programs
+## Making a text ready
 
-The text is built at the first launch that the model chose, while the creator is parked. A second worker that wants the
-same text waits for it.
+### When
+
+The text is built at the first launch that the model chose, while the creator is parked. The driver's compiler takes the
+longer the more statements a body has, and that first launch pays it.
+
+A second worker that wants the same text waits for it, until its own limit has passed since the build began. Then the
+host has its loop, and the build goes on.
 
 | Outcome | What follows |
 |---|---|
 | the driver does not take the text | the host runs the body, and the device stays |
 | memory is refused for the build | the same, and a later launch builds again |
+| the device is not idle in time | the same, and a later launch looks once |
+| another worker has not built it in time | the same, and the build goes on |
+| the device is lost | the host computes the whole loop |
+
+### Waiting for an idle device
+
+A driver loads a program behind everything that its context runs. Behind a kernel that never ends, the load never
+returns. So the backends begin it only where nothing runs.
+
+The wait has a limit: the time that the host would take for the loop, and at most `launch_limit`. It ends at once where
+the device is set aside.
+
+The limit is for waiting. The time that the driver's compiler takes counts neither against it nor in the model.
 
 ## Where the simulated device runs a body
 

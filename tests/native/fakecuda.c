@@ -21,6 +21,13 @@
    - The context: cuCtxPushCurrent and cuCtxPopCurrent keep a stack a thread; an entry that needs a current context answers
      CUDA_ERROR_INVALID_CONTEXT (201) without one, and a pop of an empty stack too; a stack of 8 on one thread is a context
      an entry pushed and did not pop (STRICT).
+   - (V7d) A module whose kernel is pa_vecbody is the PTX text of a body of a DPAR FOR loop: its kernel is computed from the
+     text itself (tests/native/ptxrun.h), over the grid it is launched with, a thread after the other.  The record, every row
+     its descriptors give (behind the copies the launch waits for) and the launch's part of the result must lie in live
+     blocks of the driver, and every access of the text in one of them (STRICT); a text with a form the interpreter does not
+     know is STRICT too.  The compiler (cuLinkCreate, cuLinkAddData, cuLinkComplete) waits for nothing; the load of a
+     body's module waits, as on the 4090, for every kernel of the context, for ever behind one that never ends, and other
+     threads' cuMemAlloc with it: a load begun while a stream has something to do is STRICT.
    - It models what the driver's compiler was measured to do (P4): a PTX text with a product or a sum in a form without .rn
      (`mul.f32`, `add.f32`, ...) has its binary32 a * b + c fused; `div.approx` or `div.full` divides by a reciprocal.
 
@@ -28,6 +35,12 @@
      no_device        cuInit finds no device (CUDA_ERROR_NO_DEVICE)
      no_managed       the device announces no managed memory; cuMemAllocManaged answers CUDA_ERROR_NOT_SUPPORTED
      ptx_fail         the module is not taken (CUDA_ERROR_INVALID_PTX)
+     body_build_fail  (V7d) the compiler does not take a body's text (CUDA_ERROR_INVALID_PTX, with a line in the error log)
+     body_build_nomem (V7d) the compiler answers a body's text with CUDA_ERROR_OUT_OF_MEMORY
+     body_load_nomem  (V7d) the load of what the compiler made of a body's text answers CUDA_ERROR_OUT_OF_MEMORY
+     body_build_lost  (V7d) that load answers CUDA_ERROR_ECC_UNCORRECTABLE, and every later call of the context too
+     slow_build:MS    (V7d) the compiler takes MS milliseconds more for a body's text
+     slow:K           (V7d) the K-th kernel takes 3 s more
      alloc:K          cuMemAlloc and cuMemAllocManaged refuse (CUDA_ERROR_OUT_OF_MEMORY)
      alloc_first:K    the first K calls of cuMemAlloc refuse (the device's memory full; managed memory is not affected)
      launch:K         cuLaunchKernel refuses: CUDA_ERROR_LAUNCH_OUT_OF_RESOURCES (701), as a launch without resources does
@@ -63,6 +76,7 @@
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
+#include "ptxrun.h"
 
 typedef int CUresult; typedef uint64_t CUdeviceptr; typedef int CUdevice;
 typedef struct { int type, id; } CUmemLocation;
@@ -75,6 +89,7 @@ static pthread_cond_t idle_cv = PTHREAD_COND_INITIALIZER;   /* broadcast wheneve
 
 static int ready; static long at_alloc = -1, at_launch = -1, at_sticky = -1, at_ecc = -1, at_late = -1, at_slow = -1, alloc_first = -1, launch_first = -1, at_advise = -1;
 static int no_device, no_managed, ptx_fail, arith;
+static int body_build_fail, body_build_nomem, body_load_nomem, body_build_lost; static long slow_build_ms, at_slow_run = -1;   /* (V7d) */
 static long n_alloc, n_alloc_dev, n_launch, n_kernel, n_advise;
 static CUresult sticky;   /* an error of the context: every call answers it from then on */
 static CUresult pending;  /* an error of a kernel that has failed: the next event run behind it says it, then everything */
@@ -88,6 +103,9 @@ static void read_env(void) {
     char *c = strchr(w, ':'); long k = 0; if (c) { *c = 0; k = atol(c + 1); }
     if (!strcmp(w, "no_device")) no_device = 1; else if (!strcmp(w, "no_managed")) no_managed = 1; else if (!strcmp(w, "ptx_fail")) ptx_fail = 1;
     else if (!strcmp(w, "arith")) arith = 1;
+    else if (!strcmp(w, "body_build_fail")) body_build_fail = 1; else if (!strcmp(w, "body_build_nomem")) body_build_nomem = 1;
+    else if (!strcmp(w, "body_load_nomem")) body_load_nomem = 1; else if (!strcmp(w, "slow")) at_slow_run = k;
+    else if (!strcmp(w, "body_build_lost")) body_build_lost = 1; else if (!strcmp(w, "slow_build")) slow_build_ms = k;
     else if (!strcmp(w, "alloc")) at_alloc = k; else if (!strcmp(w, "launch")) at_launch = k; else if (!strcmp(w, "sticky")) at_sticky = k;
     else if (!strcmp(w, "ecc")) at_ecc = k; else if (!strcmp(w, "late")) at_late = k; else if (!strcmp(w, "slow_ecc")) at_slow = k;
     else if (!strcmp(w, "alloc_first")) alloc_first = k; else if (!strcmp(w, "launch_first")) launch_first = k;
@@ -201,11 +219,12 @@ typedef struct function function;
 typedef struct op {
   struct op *next; int kind;
   function *f; uint64_t vals[8]; int fate;             /* a kernel: its arguments' values, what becomes of it */
+  unsigned blocks, threads;                            /* (V7d) and its grid */
   event *e; long gen;                                  /* an event recorded, or waited for (its generation) */
   void *dst; void *src; size_t n;                      /* a copy (src owned by the op where staged) */
 } op;
 typedef struct stream { op *head, *tail; int busy, stuck, gone; pthread_cond_t cv; pthread_t th; } stream;
-enum { FATE_RUN, FATE_STUCK, FATE_STICKY, FATE_ECC, FATE_SLOW_ECC };
+enum { FATE_RUN, FATE_STUCK, FATE_STICKY, FATE_ECC, FATE_SLOW_ECC, FATE_SLOW };
 static stream *streams[64]; static int nstreams;
 static int any_busy(void) { for (int i = 0; i < nstreams; i++) if (streams[i] && (streams[i]->head || streams[i]->busy)) return 1; return 0; }
 static int stream_busy(stream *s) { return s->head || s->busy; }
@@ -214,6 +233,8 @@ static void execute(function *f, void **args);
 static int operands(const char *n, const uint64_t *v, uintptr_t *p, size_t *len, int *writes);
 static int pointer_args(const char *n, int *idx);
 static const char *fname(const function *f);
+static px_text *body_of(const function *f);
+static void run_body(op *o);
 static void *run_stream(void *x) {
   stream *s = x;
   LOCK;
@@ -224,9 +245,11 @@ static void *run_stream(void *x) {
     s->busy = 1;
     if (o->kind == OP_KERNEL) {
       if (o->fate == FATE_STUCK) { s->stuck = 1; for (;;) pthread_cond_wait(&s->cv, &mu); }   /* (it never ends, nor what is behind it) */
+      if (o->fate == FATE_SLOW) { UNLOCK; usleep(3000000); LOCK; }   /* (V7d; then as any) */
       if (o->fate == FATE_STICKY) pending = LAUNCH_FAILED;
       else if (o->fate == FATE_ECC) pending = ECC;
       else if (o->fate == FATE_SLOW_ECC) { UNLOCK; usleep(1500000); LOCK; pending = ECC; }
+      else if (!sticky && !pending && body_of(o->f)) run_body(o);   /* (V7d; it lets the lock go while the text runs) */
       else if (!sticky && !pending) {
         /* (X176e) the kernel works in the device's view; behind it the device holds its operands as the driver keeps them */
         uint64_t dv[8]; void *args[8]; int pi[8], np = pointer_args(fname(o->f), pi);
@@ -300,12 +323,55 @@ CUresult cuCtxPushCurrent_v2(void *c) {   /* (an entry pushes once and pops what
 CUresult cuCtxPopCurrent_v2(void **c) { if (ncur == 0) return INVALID_CONTEXT; void *x = cur[--ncur]; if (c) *c = x; return OK; }
 CUresult cuMemGetInfo_v2(size_t *fr, size_t *tot) { NEEDS_CONTEXT; *fr = (size_t)7 << 30; *tot = (size_t)8 << 30; return sticky; }
 
-typedef struct { char *text; int contract, approx_div; } module;
+typedef struct { char *text; int contract, approx_div; px_text *body; } module;   /* (V7d) body: the text of a body, read */
 struct function { module *m; char name[64]; };
+/* (V7d) the driver's compiler apart from the load: a state that owns what it made until it is destroyed */
+#define CUBIN "\177pa68fakecubin\n"
+typedef struct { char *text, *made, *log; size_t made_n, cap; } linker;
+CUresult cuLinkCreate_v2(unsigned n, int *opts, void **vals, void **st) {
+  read_env(); NEEDS_CONTEXT;
+  linker *k = calloc(1, sizeof *k);
+  for (unsigned i = 0; i < n; i++) if (opts[i] == 5) k->log = vals[i]; else if (opts[i] == 6) k->cap = (size_t)(uintptr_t)vals[i];   /* (the error log: 5 the buffer, 6 its size) */
+  *st = k; return OK;
+}
+CUresult cuLinkAddData_v2(void *st, int type, void *data, size_t size, const char *name, unsigned n, int *opts, void **vals) {
+  (void)name; (void)n; (void)opts; (void)vals; linker *k = st; const char *t = data;
+  if (type != 1 || !size || t[size - 1] != 0 || strlen(t) + 1 != size) strict_text("cuLinkAddData: a PTX text (type 1) with its size, the null character included");
+  if (slow_build_ms > 0) { struct timespec ts = { slow_build_ms / 1000, (slow_build_ms % 1000) * 1000000L }; nanosleep(&ts, NULL); }
+  if (body_build_fail) {
+    if (k->log && k->cap) snprintf(k->log, k->cap, "the fake driver refuses a body's text\n(PA68_FAKE_DRIVER=body_build_fail)");
+    return INVALID_PTX;
+  }
+  k->text = strdup(t); return OK;
+}
+CUresult cuLinkComplete(void *st, void **cubin, size_t *size) {
+  linker *k = st; if (!k->text) return INVALID_VALUE;
+  if (body_build_nomem) return OOM;
+  size_t h = strlen(CUBIN); k->made_n = h + strlen(k->text) + 1; k->made = malloc(k->made_n);
+  memcpy(k->made, CUBIN, h); strcpy(k->made + h, k->text); *cubin = k->made; *size = k->made_n; return OK;
+}
+CUresult cuLinkDestroy(void *st) {   /* (what it made is no image any more: overwritten, and kept, so that a load of it is seen) */
+  linker *k = st; if (k->made) memset(k->made, 0xdb, k->made_n);
+  if (k->log && k->cap) k->log[k->cap - 1] = 0;
+  free(k->text); free(k); return OK;
+}
 CUresult cuModuleLoadDataEx(void **mp, const void *img, unsigned n, int *opts, void **vals) {
   (void)n; (void)opts; (void)vals; read_env(); NEEDS_CONTEXT;
   if (ptx_fail) return INVALID_PTX;
-  module *m = calloc(1, sizeof *m); m->text = strdup(img);
+  const char *t = img; size_t h = strlen(CUBIN);
+  if ((unsigned char)t[0] == 0xdb) strict_text("the image of a module is one its link state took with it (cuLinkDestroy)");
+  if (!strncmp(t, CUBIN, h)) t += h;
+  module *m = calloc(1, sizeof *m); m->text = strdup(t);
+  if (strstr(m->text, ".entry pa_vecbody(")) {   /* (V7d) a body's */
+    LOCK; CUresult s = sticky; int busy = any_busy(); UNLOCK;
+    if (s) return s;
+    if (busy) strict_text("a body's module is loaded while the context has something to do (the load waits for all of it, for ever behind a kernel that never ends)");
+    if (body_load_nomem) return OOM;
+    if (body_build_lost) { LOCK; sticky = ECC; UNLOCK; return ECC; }
+    m->body = calloc(1, sizeof *m->body);
+    if (!px_read(m->body, m->text)) { char b[300]; snprintf(b, sizeof b, "the PTX of a body: %s", m->body->why); strict_text(b); }
+    *mp = m; return OK;
+  }
   static const char *const plain[] = { "mul.f32 ", "add.f32 ", "mul.f64 ", "add.f64 ", "sub.f32 ", "sub.f64 " };
   for (size_t i = 0; i < sizeof plain / sizeof plain[0]; i++) if (strstr(m->text, plain[i])) m->contract = 1;
   m->approx_div = strstr(m->text, "div.approx") || strstr(m->text, "div.full");
@@ -346,6 +412,46 @@ CUresult cuEventRecord(void *ep, void *sp) {
 }
 CUresult cuEventQuery(void *ep) { event *e = ep; LOCK; CUresult r = e->err ? e->err : sticky ? sticky : e->done_gen >= e->gen ? OK : NOT_READY; UNLOCK; return r; }
 CUresult cuEventDestroy_v2(void *e) { (void)e; return OK; }   /* (a stream may still record it: it is kept) */
+
+/* ---- (V7d) a body computed from its text ---- */
+static px_text *body_of(const function *f) { return f->m->body; }
+/* the device's side of a range of the program's addresses, which must lie in a live block (under LOCK) */
+static px_range body_range(int arg, uintptr_t p, size_t n, int kinds) {
+  inside("kernel", "pa_vecbody", arg, p, n, kinds);
+  return (px_range){ p, n, (intptr_t)(device_view(p) - p) };
+}
+static void run_body(op *o) {   /* (under LOCK) */
+  px_text *t = body_of(o->f); const int D = K_DEV | K_MANAGED;
+  uintptr_t rec = (uintptr_t)o->vals[0], rows = (uintptr_t)o->vals[1], res = (uintptr_t)o->vals[2], flag = (uintptr_t)o->vals[3];
+  int64_t n = (int64_t)o->vals[5] - (int64_t)o->vals[4] + 1;
+  px_range *rd = calloc((size_t)t->nrows + 1, sizeof *rd), wr[2]; int nrd = 0;
+  size_t left = 0;   /* the record: from where it was given to the end of its block */
+  for (size_t i = 0; i < nblks; i++) if ((blks[i].kind & D) && rec >= blks[i].p && rec < blks[i].p + blks[i].n) left = blks[i].p + blks[i].n - rec;
+  rd[nrd++] = body_range(0, rec, left ? left : 1, D);
+  for (int k = 0; k < t->nrows; k++) {   /* a captured row: its elements by the descriptor in the record {data, off, lw[], up[], st[]} */
+    const px_row *w = &t->row[k]; size_t dn = 16 + 24 * (size_t)w->dims; int64_t f[2], lw, up, st;
+    if ((size_t)w->at + dn > left) violation("a row's descriptor beyond the record of", "pa_vecbody", 0, rec + (uintptr_t)w->at, dn);
+    const char *q = (const char *)(rec + (uintptr_t)rd[0].view) + w->at; memcpy(f, q, 16);
+    __int128 least = 0, most = 0; int none = 0;
+    for (int i = 0; i < w->dims; i++) {
+      memcpy(&lw, q + 16 + 8 * i, 8); memcpy(&up, q + 16 + 8 * (w->dims + i), 8); memcpy(&st, q + 16 + 8 * (2 * w->dims + i), 8);
+      if (up < lw) none = 1;
+      __int128 span = ((__int128)up - lw) * st; if (span < 0) least += span; else most += span;
+    }
+    if (none) continue;
+    __int128 lo = (__int128)rows + f[0] + f[1] + least, bytes = most - least + w->width;
+    if (lo < 0 || lo > UINTPTR_MAX || bytes > ((__int128)1 << 47)) violation("a row beyond the address space of", "pa_vecbody", 1, (uintptr_t)lo, 1);
+    rd[nrd++] = body_range(1, (uintptr_t)lo, (size_t)bytes, D);
+  }
+  wr[0] = body_range(2, res, (size_t)n * (size_t)t->result_bytes, D); wr[1] = body_range(3, flag, 4, K_HOST | D);
+  px_text own = *t;   /* (its reason is a launch's own: two streams may run one text) */
+  UNLOCK; int fine = px_run(&own, o->vals, o->blocks, o->threads, rd, nrd, wr, 2);
+  if (!fine) { char b[300]; snprintf(b, sizeof b, "the PTX of a body, %s", own.why); strict_text(b); }
+  LOCK;
+  for (int k = 1; k < nrd; k++) device_takes(rd[k].p, rd[k].n, 0);
+  device_takes(wr[0].p, wr[0].n, 1);
+  free(rd);
+}
 
 static CUresult take(CUdeviceptr *p, size_t bytes, size_t align, int kind) {
   NEEDS_CONTEXT;
@@ -438,6 +544,7 @@ static int arg_sizes(const char *n, int *z) {
   if (!strcmp(n, "pa_tree_real") || !strcmp(n, "pa_tree_int")) { int s[] = { 8, 8, 8, 4, 8, 4, 4, 8 }; memcpy(z, s, sizeof s); return 8; }
   if (sscanf(n, "pa_v32_%d", &op) == 1) { int s[] = { 8, 8, 8, 8 }; memcpy(z, s, sizeof s); return 4; }
   if (sscanf(n, "pa_rounds_%d", &op) == 1) { int s[] = { 8, 8, 4 }; memcpy(z, s, sizeof s); return 3; }
+  if (!strcmp(n, "pa_vecbody")) { int s[] = { 8, 8, 8, 8, 8, 8, 8, 8 }; memcpy(z, s, sizeof s); return 8; }
   return 0;
 }
 /* every pointer a kernel is given lies in a block the driver handed out (under LOCK) */
@@ -460,6 +567,10 @@ static void check_args(function *f, void **args) {
     int64_t m = P(int64_t, 3); for (int i = 0; i < 3; i++) inside("kernel", n, i, P(CUdeviceptr, i), (size_t)m * 4, D);
   } else if (sscanf(n, "pa_rounds_%d", &op) == 1) {
     inside("kernel", n, 0, P(CUdeviceptr, 0), (size_t)P(int64_t, 1) * 8, D);
+  } else if (f->m->body) {   /* (V7d) the pointers as they are given; the rows, once the record is there (run_body) */
+    int64_t first = P(int64_t, 4), last = P(int64_t, 5); if (last < first) strict_text("a body launched over no iteration");
+    inside("kernel", n, 0, P(CUdeviceptr, 0), 1, D); if (P(CUdeviceptr, 1)) inside("kernel", n, 1, P(CUdeviceptr, 1), 1, D);
+    inside("kernel", n, 2, P(CUdeviceptr, 2), (size_t)(last - first + 1) * (size_t)f->m->body->result_bytes, D); inside("kernel", n, 3, P(CUdeviceptr, 3), 4, F);
   }
 }
 /* (X176e) the arguments that are pointers, and the managed operands a kernel reads or writes (by the values at its launch) */
@@ -553,7 +664,7 @@ static void execute(function *f, void **args) {
   }
 }
 CUresult cuLaunchKernel(void *fp, unsigned gx, unsigned gy, unsigned gz, unsigned bx, unsigned by, unsigned bz, unsigned sh, void *sp, void **args, void **extra) {
-  (void)gx; (void)gy; (void)gz; (void)bx; (void)by; (void)bz; (void)sh; (void)extra;
+  (void)gy; (void)gz; (void)by; (void)bz; (void)sh; (void)extra;
   NEEDS_CONTEXT;
   function *f = fp; stream *s = sp;
   int z[8]; int na = arg_sizes(f->name, z);
@@ -564,10 +675,10 @@ CUresult cuLaunchKernel(void *fp, unsigned gx, unsigned gy, unsigned gz, unsigne
   if (hit(at_launch, c)) { UNLOCK; return LAUNCH_OUT_OF_RESOURCES; }
   if (launch_first > 0 && c <= launch_first) { UNLOCK; return OOM; }
   check_args(f, args);
-  op *o = calloc(1, sizeof *o); o->kind = OP_KERNEL; o->f = f;
+  op *o = calloc(1, sizeof *o); o->kind = OP_KERNEL; o->f = f; o->blocks = gx; o->threads = bx;
   for (int i = 0; i < na; i++) memcpy(&o->vals[i], args[i], (size_t)z[i]);
   long k = ++n_kernel;
-  o->fate = hit(at_late, k) ? FATE_STUCK : hit(at_sticky, k) ? FATE_STICKY : hit(at_ecc, k) ? FATE_ECC : hit(at_slow, k) ? FATE_SLOW_ECC : FATE_RUN;
+  o->fate = hit(at_late, k) ? FATE_STUCK : hit(at_sticky, k) ? FATE_STICKY : hit(at_ecc, k) ? FATE_ECC : hit(at_slow, k) ? FATE_SLOW_ECC : hit(at_slow_run, k) ? FATE_SLOW : FATE_RUN;
   enqueue(s, o);
   UNLOCK;
   return OK;

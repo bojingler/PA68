@@ -51,8 +51,11 @@ TEXT_BODIES = dict({p: "1: 1 done on a device;" for p in ["body_map", "body_shor
                    body_over_min="3: 3 done on a device;", body_short_wrap="3: 3 done on a device;",
                    body_over_checked="3: 2 done on a device; 1 given back by the flag;", body_entries="70: 70 done on a device;",
                    body_rows2d="3: 1 done on a device; 2 a row no device reaches;", body_rows3d="3: 1 done on a device; 2 a row no device reaches;",
-                   body_cancel=None)
+                   # (V7d) every operation, size and mode a body may have, a loop each (gen_forms.py's; the second program with every check on)
+                   body_forms="39: 39 done on a device;", body_forms_checked="8: 8 done on a device;",
+                   body_names="7: 7 done on a device;", body_cancel=None)
 TEXT_BODIES_M0 = dict(TEXT_BODIES, body_rows2d="3: 3 done on a device;", body_rows3d="3: 3 done on a device;")
+FORMS = ["body_forms", "body_forms_checked", "body_names"]
 def configs():   # ((V7c, the review's F3) the configurations of the text forms count every loop of their programs)
     cs = configs_listed()
     for c in cs:
@@ -85,6 +88,9 @@ def configs_listed():
         Config("bodies by their text, the overflow late", "body_oclc", ["body_over_checked"], tune="always", want={"native": [BODY_DONE, BODY_FLAG]}, paths=("native",)),
         Config("bodies by their text, copies, the overflow late", "body_oclc_copies", ["body_over_checked"], tune="always", want={"native": [BODY_DONE, BODY_FLAG]},
                paths=("native",)),
+        # (V7d) every operation in every size (its loops are short: QUICK, so that each offers its rest)
+        Config("bodies by their text, every operation", "body_oclc", FORMS, tune="always", env=QUICK, want={"native": [BODY_DONE]}, paths=("native",)),
+        Config("bodies by their text, copies, every operation", "body_oclc_copies", FORMS, tune="always", env=QUICK, want={"native": [BODY_DONE]}, paths=("native",)),
         Config("bodies by their text, strict", "body_strict", BODIES_OK + BODIES_FLAG + ["body_cancel", "body_bounds", "body_over_min", "body_over_checked", "body_short_wrap", "body_short_overflow",
                                                          "body_short_product", "body_round32", "body_rows2d", "body_rows3d", "body_rows_empty",
                                                          "body_leng_inf", "body_leng_bits"], tune="always", env={"PA68_WORKERS": "4"}, paths=("native",)),

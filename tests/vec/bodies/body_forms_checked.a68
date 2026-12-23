@@ -1,0 +1,161 @@
+COMMENT body_forms_checked.a68: the operations that a check judges (src/ir/devsubset.a68), in every size, under every check, in the
+  body of a DPAR FOR loop: operands at the ends of the size for which nothing leaves it, so that every loop is a device's and
+  each test of its text is taken on the near side COMMENT
+BEGIN
+  PR check bounds, overflow, real PR
+  INT n = 40000;
+  PROC (REF INT, REF REAL, INT) VOID copy_real = NEST C "memcpy";
+  PROC (REF SHORT INT, REF SHORT REAL, INT) VOID copy_short_real = NEST C "memcpy";
+  PROC bits_of_real = (REAL x) INT: BEGIN INT r := 0; REAL y := x; copy_real (r, y, 8); r END;
+  PROC bits_of_short = (SHORT REAL x) INT: BEGIN SHORT INT r := SHORT 0; SHORT REAL y := x; copy_short_real (r, y, 4); LENG r END;
+  PROC told = (STRING what, [] INT r) VOID:   { the results of one loop }
+    BEGIN INT s := 0; FOR i TO UPB r DO s := (s * 31 + r[i] MOD 1000000007) MOD 1000000007 OD;
+          print ((what, " ", whole (s, 0), newline));
+          FOR i TO 200 DO print ((whole (r[i], 0), (i MOD 10 = 0 OR i = 200 | newline | " "))) OD
+    END;
+  BEGIN   { INT }
+  [] INT ends = (0, 1, -1, 2, -3, 7, -10, max_int, -max_int, -max_int - 1, 3037000500, -4294967296, 1000000007);
+  VEC [1 : n] INT a; VEC [1 : n] INT b; VEC [1 : n] INT c; VEC [1 : n] INT d;   { b: 1 against the sign of a; c: a factor whose square fits; d: a divisor }
+  FOR i TO n DO INT e = ends[i MOD 13 + 1]; a[i] := e; b[i] := (e > 0 | -1 | 1); c[i] := ((i OVER 13) MOD 4 + 1 | 3037000499, -3037000499, 1, 0); INT q = ends[(i OVER 7) MOD 12 + 2]; d[i] := (q = -1 | 2 | q) OD;
+  [] INT r = DPAR FOR i TO n DO   { INT }
+      CASE i MOD 14 + 1 IN
+        (a[i] + b[i]),
+        (b[i] + a[i]),
+        (a[i] - (a[i] > b[i] | 1 | - 1)),
+        (c[i] * c[i]),
+        ((a[i] OVER 2) * 2),
+        (a[i] OVER d[i]),
+        (a[i] MOD d[i]),
+        (- (a[i] OVER 2)),
+        (ABS (a[i] OVER 2)),
+        BEGIN INT v := a[i]; v +:= b[i]; v END,
+        BEGIN INT v := a[i]; v -:= (a[i] > b[i] | 1 | - 1); v END,
+        BEGIN INT v := a[i]; v OVERAB d[i]; v END,
+        BEGIN INT v := a[i]; v MODAB d[i]; v END,
+        BEGIN INT v := c[i]; v *:= c[i]; v END
+      ESAC
+    OD;
+  told ("INT", r)
+  END;
+  BEGIN   { SHORT INT }
+  [] INT ends = (0, 1, -1, 2, -3, 7, -10, 2147483647, -2147483647, -2147483648, 46341, -65536, 1000003);
+  VEC [1 : n] SHORT INT a; VEC [1 : n] SHORT INT b; VEC [1 : n] SHORT INT c; VEC [1 : n] SHORT INT d;   { b: 1 against the sign of a; c: a factor whose square fits; d: a divisor }
+  FOR i TO n DO INT e = ends[i MOD 13 + 1]; a[i] := SHORTEN e; b[i] := SHORTEN (e > 0 | -1 | 1); c[i] := SHORTEN ((i OVER 13) MOD 4 + 1 | 46340, -46340, 1, 0); INT q = ends[(i OVER 7) MOD 12 + 2]; d[i] := SHORTEN (q = -1 | 2 | q) OD;
+  [] INT r = DPAR FOR i TO n DO   { SHORT INT }
+      CASE i MOD 15 + 1 IN
+        LENG (a[i] + b[i]),
+        LENG (b[i] + a[i]),
+        LENG (a[i] - (a[i] > b[i] | SHORT 1 | - SHORT 1)),
+        LENG (c[i] * c[i]),
+        LENG ((a[i] OVER SHORT 2) * SHORT 2),
+        LENG (a[i] OVER d[i]),
+        LENG (a[i] MOD d[i]),
+        LENG (- (a[i] OVER SHORT 2)),
+        LENG (ABS (a[i] OVER SHORT 2)),
+        BEGIN SHORT INT v := a[i]; v +:= b[i]; LENG v END,
+        BEGIN SHORT INT v := a[i]; v -:= (a[i] > b[i] | SHORT 1 | - SHORT 1); LENG v END,
+        BEGIN SHORT INT v := a[i]; v OVERAB d[i]; LENG v END,
+        BEGIN SHORT INT v := a[i]; v MODAB d[i]; LENG v END,
+        BEGIN SHORT INT v := c[i]; v *:= c[i]; LENG v END,
+        LENG SHORTEN LENG a[i]
+      ESAC
+    OD;
+  told ("SHORT INT", r)
+  END;
+  BEGIN   { SHORT SHORT INT }
+  [] INT ends = (0, 1, -1, 2, -3, 7, -10, 32767, -32767, -32768, 182, -256, 1009);
+  VEC [1 : n] SHORT SHORT INT a; VEC [1 : n] SHORT SHORT INT b; VEC [1 : n] SHORT SHORT INT c; VEC [1 : n] SHORT SHORT INT d;   { b: 1 against the sign of a; c: a factor whose square fits; d: a divisor }
+  FOR i TO n DO INT e = ends[i MOD 13 + 1]; a[i] := SHORTEN SHORTEN e; b[i] := SHORTEN SHORTEN (e > 0 | -1 | 1); c[i] := SHORTEN SHORTEN ((i OVER 13) MOD 4 + 1 | 181, -181, 1, 0); INT q = ends[(i OVER 7) MOD 12 + 2]; d[i] := SHORTEN SHORTEN (q = -1 | 2 | q) OD;
+  [] INT r = DPAR FOR i TO n DO   { SHORT SHORT INT }
+      CASE i MOD 15 + 1 IN
+        LENG LENG (a[i] + b[i]),
+        LENG LENG (b[i] + a[i]),
+        LENG LENG (a[i] - (a[i] > b[i] | SHORT SHORT 1 | - SHORT SHORT 1)),
+        LENG LENG (c[i] * c[i]),
+        LENG LENG ((a[i] OVER SHORT SHORT 2) * SHORT SHORT 2),
+        LENG LENG (a[i] OVER d[i]),
+        LENG LENG (a[i] MOD d[i]),
+        LENG LENG (- (a[i] OVER SHORT SHORT 2)),
+        LENG LENG (ABS (a[i] OVER SHORT SHORT 2)),
+        BEGIN SHORT SHORT INT v := a[i]; v +:= b[i]; LENG LENG v END,
+        BEGIN SHORT SHORT INT v := a[i]; v -:= (a[i] > b[i] | SHORT SHORT 1 | - SHORT SHORT 1); LENG LENG v END,
+        BEGIN SHORT SHORT INT v := a[i]; v OVERAB d[i]; LENG LENG v END,
+        BEGIN SHORT SHORT INT v := a[i]; v MODAB d[i]; LENG LENG v END,
+        BEGIN SHORT SHORT INT v := c[i]; v *:= c[i]; LENG LENG v END,
+        LENG LENG SHORTEN LENG a[i]
+      ESAC
+    OD;
+  told ("SHORT SHORT INT", r)
+  END;
+  BEGIN   { SHORT SHORT SHORT INT }
+  [] INT ends = (0, 1, -1, 2, -3, 7, -10, 127, -127, -128, 12, -16, 101);
+  VEC [1 : n] SHORT SHORT SHORT INT a; VEC [1 : n] SHORT SHORT SHORT INT b; VEC [1 : n] SHORT SHORT SHORT INT c; VEC [1 : n] SHORT SHORT SHORT INT d;   { b: 1 against the sign of a; c: a factor whose square fits; d: a divisor }
+  FOR i TO n DO INT e = ends[i MOD 13 + 1]; a[i] := SHORTEN SHORTEN SHORTEN e; b[i] := SHORTEN SHORTEN SHORTEN (e > 0 | -1 | 1); c[i] := SHORTEN SHORTEN SHORTEN ((i OVER 13) MOD 4 + 1 | 11, -11, 1, 0); INT q = ends[(i OVER 7) MOD 12 + 2]; d[i] := SHORTEN SHORTEN SHORTEN (q = -1 | 2 | q) OD;
+  [] INT r = DPAR FOR i TO n DO   { SHORT SHORT SHORT INT }
+      CASE i MOD 15 + 1 IN
+        LENG LENG LENG (a[i] + b[i]),
+        LENG LENG LENG (b[i] + a[i]),
+        LENG LENG LENG (a[i] - (a[i] > b[i] | SHORT SHORT SHORT 1 | - SHORT SHORT SHORT 1)),
+        LENG LENG LENG (c[i] * c[i]),
+        LENG LENG LENG ((a[i] OVER SHORT SHORT SHORT 2) * SHORT SHORT SHORT 2),
+        LENG LENG LENG (a[i] OVER d[i]),
+        LENG LENG LENG (a[i] MOD d[i]),
+        LENG LENG LENG (- (a[i] OVER SHORT SHORT SHORT 2)),
+        LENG LENG LENG (ABS (a[i] OVER SHORT SHORT SHORT 2)),
+        BEGIN SHORT SHORT SHORT INT v := a[i]; v +:= b[i]; LENG LENG LENG v END,
+        BEGIN SHORT SHORT SHORT INT v := a[i]; v -:= (a[i] > b[i] | SHORT SHORT SHORT 1 | - SHORT SHORT SHORT 1); LENG LENG LENG v END,
+        BEGIN SHORT SHORT SHORT INT v := a[i]; v OVERAB d[i]; LENG LENG LENG v END,
+        BEGIN SHORT SHORT SHORT INT v := a[i]; v MODAB d[i]; LENG LENG LENG v END,
+        BEGIN SHORT SHORT SHORT INT v := c[i]; v *:= c[i]; LENG LENG LENG v END,
+        LENG LENG LENG SHORTEN LENG a[i]
+      ESAC
+    OD;
+  told ("SHORT SHORT SHORT INT", r)
+  END;
+  BEGIN   { REAL }
+  [] REAL ends = (0.0, -0.0, 1.0, -1.5, 0.1, 8.9e307, -8.9e307, 4.9e-324, 2.2250738585072014e-308, 3.0, 2.5, 0.49999999999999994);
+  VEC [1 : n] REAL a; VEC [1 : n] REAL b; VEC [1 : n] INT c;
+  FOR i TO n DO a[i] := ends[i MOD 12 + 1]; b[i] := ends[(i OVER 7) MOD 12 + 1]; c[i] := (i MOD 5 + 1) OD;
+  [] REAL r = DPAR FOR i TO n DO   { REAL }
+      CASE i MOD 11 + 1 IN
+        a[i] + b[i],
+        a[i] - b[i],
+        a[i] * 2.0,
+        a[i] / 3.0,
+        (ABS b[i] < 2.0 | a[i] * b[i] / 3.0 | a[i]),
+        sqrt (ABS a[i]),
+        a[i] / c[i],
+        a[i] - c[i],
+        c[i] / (c[i] + 1),
+        BEGIN REAL v := a[i]; v +:= b[i]; v /:= c[i]; v END,
+        (ABS a[i] < 1.0e38 | LENG SHORTEN a[i] | 0.5)
+      ESAC
+    OD;
+  told ("REAL", BEGIN [1 : n] INT t; FOR i TO n DO t[i] := bits_of_real (r[i]) OD; t END);
+  [] INT s = DPAR FOR i TO n DO REAL v = (ODD i | a[i] |: i MOD 4 = 0 | 9223372036854774784.0 | - 9223372036854774784.0); (ABS v > 9223372036854774784.0 | 1 |: i MOD 3 = 0 | ENTIER v | ROUND v) OD;
+  told ("REAL, rounded", s)
+  END;
+  BEGIN   { SHORT REAL }
+  [] REAL ends = (0.0, -0.0, 1.0, -1.5, 0.1, 1.7e38, -1.7e38, 1.0e-45, 1.1754944e-38, 3.0, 2.5, 0.49999997);
+  VEC [1 : n] SHORT REAL a; VEC [1 : n] SHORT REAL b; VEC [1 : n] SHORT INT c;
+  FOR i TO n DO a[i] := SHORTEN ends[i MOD 12 + 1]; b[i] := SHORTEN ends[(i OVER 7) MOD 12 + 1]; c[i] := SHORTEN (i MOD 5 + 1) OD;
+  [] SHORT REAL r = DPAR FOR i TO n DO   { SHORT REAL }
+      CASE i MOD 11 + 1 IN
+        a[i] + b[i],
+        a[i] - b[i],
+        a[i] * SHORT 2.0,
+        a[i] / SHORT 3.0,
+        (ABS b[i] < SHORT 2.0 | a[i] * b[i] / SHORT 3.0 | a[i]),
+        short_sqrt (ABS a[i]),
+        a[i] / c[i],
+        a[i] - c[i],
+        c[i] / (c[i] + SHORT 1),
+        BEGIN SHORT REAL v := a[i]; v +:= b[i]; v /:= c[i]; v END,
+        SHORTEN LENG a[i]
+      ESAC
+    OD;
+  told ("SHORT REAL", BEGIN [1 : n] INT t; FOR i TO n DO t[i] := bits_of_short (r[i]) OD; t END);
+  [] INT s = DPAR FOR i TO n DO SHORT REAL v = (ODD i | a[i] |: i MOD 4 = 0 | SHORT 2147483520.0 | - SHORT 2147483520.0); (ABS v > SHORT 2147483520.0 | 1 |: i MOD 3 = 0 | LENG ENTIER v | LENG ROUND v) OD;
+  told ("SHORT REAL, rounded", s)
+  END
+END

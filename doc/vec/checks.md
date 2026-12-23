@@ -14,6 +14,7 @@ For whoever changes the layer of devices. [Validation](../validation.md) has the
 | `tests/tools/vec-check.py` | the programs of `tests/vec` under many records and settings: the output of the reference interpreter, and the report says where the work went |
 | `tests/tools/vecdriver-check.py` | the same with [the stand-ins for the drivers](backends.md#drivers-for-the-tests) |
 | `tests/tools/devtext-check.py` | the texts of loops' bodies |
+| `tests/tools/bodyfail-check.py` | the operations of a body that fail on the host for some operand: the device gives such a loop back, and the failure is the host's |
 | `tests/tools/sched-check.py` | [every decision of the scheduler](scheduler.md#the-judge-of-the-log), made again from the log |
 | `tests/tools/schedscale-check.py`, `schedcost-check.py` | the scheduler's own work, and what it gains on the simulated clock |
 | `tests/tools/readycost-check.py` | what an operation pays with nothing attached |

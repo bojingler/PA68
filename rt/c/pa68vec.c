@@ -1620,22 +1620,23 @@ static int64_t offer_counted(int kind, int op, int checks, const char *a, const 
    held before the loop ended (the coordinator's reading of D89); a captured row that lay only on the lost device ends
    the program as D89 says (met_loss) */
 enum { B_DONE, B_FLAG, B_NO_RUNNER, B_INEXACT, B_UNREACHABLE, B_UNKNOWN, B_HOST, B_NEVER, B_BUDGET, B_REFUSED, B_BROKEN, B_LATE, B_ASIDE,
-       B_LOST, B_FIELDS, B_NO_TEXT, B_TEXT, B_PLACES, B_N };
+       B_LOST, B_FIELDS, B_NO_TEXT, B_TEXT, B_PLACES, B_BUSY, B_N };
 static const char *const body_names[B_N] = {
   "done on a device", "given back by the flag", "no device runs bodies", "no device does it exactly", "a row no device reaches",
   "a rate not known", "the model chose the host", "offload=never", "beyond the budget", "memory refused",
   "a device failed", "a device did not end in time", "its device was set aside while it waited", "a device was lost",
-  "more captures than a launch takes", "no device takes its text", "a text the driver did not take", "places the layer refused" };
+  "more captures than a launch takes", "no device takes its text", "a text the driver did not take", "places the layer refused",
+  "a text not loaded on a busy device" };
 static _Atomic long body_outcomes[B_N], body_iterations_device, body_iterations_redone, body_shared_results, body_host_rows;
 static int body_outcome(int o) { atomic_fetch_add(&body_outcomes[o], 1); return 0; }
 /* (V7c) what device i takes of a body: PA_VECBODY_ELIGIBLE its host routine over the device's view (the sim's host form),
-   PA_VECBODY_OPENCLC its OpenCL C text (the sim's openclc and strict forms, OpenCL), 0 nothing (CUDA until V7d) */
+   PA_VECBODY_OPENCLC its OpenCL C text (the sim's openclc and strict forms, OpenCL), PA_VECBODY_PTX its PTX text (V7d, CUDA) */
 static int body_runner(int i) {
   if (!strcmp(devices[i].library, "sim")) {
     const char *b = pa_vec_get_text(&devices[i].rec, "sim.bodies", "none");
     return !strcmp(b, "host") ? PA_VECBODY_ELIGIBLE : !strcmp(b, "openclc") || !strcmp(b, "strict") ? PA_VECBODY_OPENCLC : 0;
   }
-  return !strcmp(devices[i].library, "opencl") ? PA_VECBODY_OPENCLC : 0;
+  return !strcmp(devices[i].library, "opencl") ? PA_VECBODY_OPENCLC : !strcmp(devices[i].library, "cuda") ? PA_VECBODY_PTX : 0;
 }
 static int runs_bodies(int i) { return body_runner(i) != 0; }
 static int body_exact(const pa_vec_device *d, int needs) {   /* the formats the body needs, verified (or given) as exact_for asks them */
@@ -1649,12 +1650,14 @@ static int body_exact(const pa_vec_device *d, int needs) {   /* the formats the 
 }
 /* what a device does for bodies, worked out once from its record (a key is found by a walk over the keys, and the two
    answers above ask a dozen: some hundreds of nanoseconds a loop otherwise): 0 not yet, else 1, and 2 it runs bodies, 4
-   binary64 exact, 8 binary32 exact.  The record does not change once the devices are published */
+   binary64 exact, 8 binary32 exact, 16 it takes the OpenCL C text, 32 the PTX text.  The record does not change once the
+   devices are published */
 static _Atomic int body_caps[VEC_DEVICES];
 static int body_caps_of(int i) {
   int c = atomic_load_explicit(&body_caps[i], memory_order_relaxed);
   if (!c) {
-    c = 1 | (runs_bodies(i) ? 2 : 0) | (body_exact(&devices[i], 1) ? 4 : 0) | (body_exact(&devices[i], 2) ? 8 : 0) | (body_runner(i) == PA_VECBODY_OPENCLC ? 16 : 0);
+    c = 1 | (runs_bodies(i) ? 2 : 0) | (body_exact(&devices[i], 1) ? 4 : 0) | (body_exact(&devices[i], 2) ? 8 : 0) | (body_runner(i) == PA_VECBODY_OPENCLC ? 16 : 0)
+        | (body_runner(i) == PA_VECBODY_PTX ? 32 : 0);
     atomic_store_explicit(&body_caps[i], c, memory_order_relaxed);
   }
   return c;
@@ -1665,6 +1668,7 @@ static int body_fits(int i, const pa_vecbody *e, int any) {   /* the device runs
   if (!(c & 2)) return 0;
   if (any == 1) return 1;
   if ((c & 16) && !(e->openclc && e->openclc_bytes > 0)) return 0;
+  if ((c & 32) && !(e->ptx && e->ptx_bytes > 0)) return 0;
   return any == 2 || ((!(e->needs & 1) || (c & 4)) && (!(e->needs & 2) || (c & 8)));
 }
 static int body_device(const pa_vecbody *dev) {   /* a device that may run the body: the first that runs bodies, takes its text and has its formats, -1 none */
@@ -1696,7 +1700,7 @@ static int body_reaches(int i, const char *p, int64_t n) {
   if (!pa68_gc_block_storage((uintptr_t)p, st)) return 0;
   if ((uintptr_t)p < st[0] || (uintptr_t)n > st[1] || (uintptr_t)p - st[0] > st[1] - (uintptr_t)n) return 0;
   if (shared_domain[i] && pa68_gc_domain_of(p) == shared_domain[i]) return 1;
-  if (!shared_domain[i] && body_runner(i) == PA_VECBODY_OPENCLC) return 1;   /* (V7c) memory of its own: the layer copies the elements */
+  if (!shared_domain[i] && (body_runner(i) & (PA_VECBODY_OPENCLC | PA_VECBODY_PTX))) return 1;   /* (V7c) memory of its own: the layer copies the elements */
   return devices[i].unified;
 }
 /* the time of n iterations on device i: its launch, the moves (mv), and the iterations at the profile's mix: the host's
@@ -1835,10 +1839,12 @@ int pa_x_vec_body(void *args, const pa_vecbody *dev, int64_t done, double ns_eac
      can begin between that deref and this call: the creator runs); a copy lies on the heap, which no device's domain
      holds, or it is the program's own private copy, which nothing beside writes) */
   pa_vec_device *d = &devices[i]; const pa_vec_backend *be = backend_of[i];
-  /* (V7c) a device that takes the body's OpenCL C text (texted; its program is made ready behind the model's decision, below);
-     with memory of its own (no shared domain) the layer copies (copies) */
-  int texted = body_runner(i) == PA_VECBODY_OPENCLC, copies = texted && !shared_domain[i];
-  if (copies && !be->copy_at) return body_outcome(B_REFUSED);
+  /* (V7c) a device that takes a text of the body's (texted; its program is made ready behind the model's decision, below);
+     with memory of its own (no shared domain) the layer copies (copies); (V7d) a device that takes the PTX text reads the
+     argument record in a buffer of its own in shared memory too (own_record; the sim lays its view of the record out itself) */
+  int texted = (body_runner(i) & (PA_VECBODY_OPENCLC | PA_VECBODY_PTX)) != 0, copies = texted && !shared_domain[i];
+  int own_record = copies || body_runner(i) == PA_VECBODY_PTX;
+  if (own_record && !be->copy_at) return body_outcome(B_REFUSED);
   /* the working set: every captured row's elements (read), the result's part (written); each within one block the device reaches */
   pa_sched_range w[PA_VECBODY_FIELDS + 1]; int nw = 0;
   const char *lo[PA_VECBODY_FIELDS]; int64_t bytes[PA_VECBODY_FIELDS];
@@ -1851,6 +1857,7 @@ int pa_x_vec_body(void *args, const pa_vecbody *dev, int64_t done, double ns_eac
   /* (V7c) memory of its own: the rows packed into one buffer, each range at a multiple of 16 (packed_at), and their bytes */
   int64_t packed_at[PA_VECBODY_FIELDS], packed = 0;
   for (int f = 0; f < dev->nfields; f++) { packed_at[f] = packed; if (copies && bytes[f] > 0) packed += (bytes[f] + 15) & ~(int64_t)15; }
+  double patience = launch_limit;   /* (V7d) how long a text's load may wait for an idle device: by the model no longer than the host takes */
   if (offload == 0) {
     double home = 0, mv = sched ? pa_sched_moves(d, w, nw, &home) : 0.0;
     if (copies) {   /* (V7c) the copies in and the result's copy home, at the record's rates */
@@ -1860,15 +1867,18 @@ int pa_x_vec_body(void *args, const pa_vecbody *dev, int64_t done, double ns_eac
     double tb = body_time(i, dev, n, ns_each, mv), th = (double)n * ns_each * 1e-9 / (double)pa_x_pool_workers();
     if (tb < 0 || !(ns_each > 0)) return body_outcome(B_UNKNOWN);
     if (!(tb * margin < th)) { note_declined(dev, a->count); return body_outcome(B_HOST); }
+    if (th < patience) patience = th > 0.005 ? th : 0.005;
   }
   /* (V7c) the program of the body's text made ready at the first launch the model chose (never for a loop the model gives the
      host: the review of V7c, F4), the creator parked (a collection may run beside the build: nothing of the heap is held here
      alone, the rows and the result are the creator's frame's).  A text the driver does not take and memory refused are two
      outcomes (F5) */
   if (texted && be->body_prepare) {
-    atomic_fetch_add(&building, 1); pa_x_wait_begin(); int pr = be->body_prepare(d, dev); pa_x_wait_end(); atomic_fetch_sub(&building, 1);
+    atomic_fetch_add(&building, 1); pa_x_wait_begin(); int pr = be->body_prepare(d, dev, patience); pa_x_wait_end(); atomic_fetch_sub(&building, 1);
     if (pr == PA_VEC_NOT_TAKEN) return body_outcome(B_TEXT);
     if (pr == PA_VEC_REFUSED) return body_outcome(B_REFUSED);
+    if (pr == PA_VEC_LATE) return body_outcome(__atomic_load_n(&d->set_aside, __ATOMIC_ACQUIRE) ? B_ASIDE : B_BUSY);   /* (V7d) nothing was queued */
+    if (pr == PA_VEC_LOST) { host_row(a, row, desc, 0); body_outcome(B_LOST); met_loss(i, -1); return -1; }   /* (V7d; F3: the whole loop on the host) */
     if (pr != PA_VEC_OK) { set_aside(i, "the build of a body's text failed on it"); return body_outcome(B_BROKEN); }
   }
   stress_point();
@@ -1897,27 +1907,35 @@ int pa_x_vec_body(void *args, const pa_vecbody *dev, int64_t done, double ns_eac
      the text then forms an element's place from the descriptor as the host does), the places asserted on the host before
      anything is made (each row's elements from its rewritten descriptor exactly its range in the buffer, inside it; the
      result's part n elements): a failing assertion is the host's work, never a launch.  Then the buffers, the copies (each row
-     at its offset, the record), and the result's part copied home by the launch */
+     at its offset, the record), and the result's part copied home by the launch.
+     (V7d) In shared memory (own_record without copies) the rows are read where they lie: the data fields are rewritten as offsets
+     from the least of the rows' elements, the places asserted alike, and the record alone is copied */
   void *ba = NULL, *bb = NULL, *br = NULL; int queued = 0, code = PA_VEC_OK;
-  if (copies) {
+  if (own_record) {
+    const char *base = NULL;   /* (shared memory: the least of the rows' elements) */
+    for (int f = 0; f < dev->nfields && !copies; f++) if (bytes[f] > 0 && (!base || lo[f] < base)) base = lo[f];
     int ok = rbytes == n * a->es && (dev->record_bytes > 0 ? 1 : dev->nfields == 0);
     for (int f = 0; f < dev->nfields && ok; f++) {
       const pa_vecfield *x = &dev->field[f];
       if (x->dims <= 0 || x->kind == 0) continue;
+      int64_t at = copies ? packed_at[f] : bytes[f] > 0 ? lo[f] - base : 0;
       char *field = bl->record + x->offset; int64_t data; memcpy(&data, field, 8);
-      int64_t moved = bytes[f] > 0 ? (int64_t)((uint64_t)data + ((uint64_t)packed_at[f] - (uint64_t)(uintptr_t)lo[f])) : 0;
+      int64_t moved = bytes[f] > 0 ? (int64_t)((uint64_t)data + ((uint64_t)at - (uint64_t)(uintptr_t)lo[f])) : 0;
       memcpy(field, &moved, 8);
       const char *lo2 = NULL; int64_t n2 = 0;
-      if (bytes[f] > 0) ok = row_range(field, x->dims, x->width, &lo2, &n2) && (int64_t)(intptr_t)lo2 == packed_at[f] && n2 == bytes[f] && packed_at[f] + n2 <= packed;
+      if (bytes[f] > 0) ok = row_range(field, x->dims, x->width, &lo2, &n2) && (int64_t)(intptr_t)lo2 == at && n2 == bytes[f] && (!copies || at + n2 <= packed);
     }
-    if (!ok) { free(bl); return body_outcome(B_PLACES); }
-    if ((packed > 0 && !(ba = be->dev_alloc(d, (size_t)packed))) || !(bb = be->dev_alloc(d, (size_t)(dev->record_bytes > 0 ? dev->record_bytes : 8)))
-        || !(br = be->dev_alloc(d, (size_t)rbytes))) code = PA_VEC_REFUSED;
-    for (int f = 0; f < dev->nfields && code == PA_VEC_OK; f++)
+    if (!ok) { free(bl); if (planned) pa_sched_done(d, w, nw, comp, 0); return body_outcome(B_PLACES); }
+    if ((copies && packed > 0 && !(ba = be->dev_alloc(d, (size_t)packed))) || !(bb = be->dev_alloc(d, (size_t)(dev->record_bytes > 0 ? dev->record_bytes : 8)))
+        || (copies && !(br = be->dev_alloc(d, (size_t)rbytes)))) code = PA_VEC_REFUSED;
+    for (int f = 0; f < dev->nfields && copies && code == PA_VEC_OK; f++)
       if (bytes[f] > 0) queued |= (code = be->copy_at(d, ba, (size_t)packed_at[f], lo[f], (size_t)bytes[f])) == PA_VEC_OK;
     if (code == PA_VEC_OK && dev->record_bytes > 0) queued |= (code = be->copy_at(d, bb, 0, bl->record, (size_t)dev->record_bytes)) == PA_VEC_OK;
-    bl->l.a = ba; bl->l.b = bb; bl->l.r = br; bl->l.out = res; bl->l.out_src = br; bl->l.out_n = (size_t)rbytes;
-    bl->b.copied = 1; bl->b.rows_bytes = packed;
+    bl->l.b = bb;
+    if (copies) {
+      bl->l.a = ba; bl->l.r = br; bl->l.out = res; bl->l.out_src = br; bl->l.out_n = (size_t)rbytes;
+      bl->b.copied = 1; bl->b.rows_bytes = packed;
+    } else { bl->l.a = base; bl->l.r = res; }
   }
   pa_sched_note("body k=%ld n=%lld first=%lld site=%lld", comp, (long long)n, (long long)first, (long long)dev->node);
   if (code == PA_VEC_OK) code = be->launch(d, &bl->l);

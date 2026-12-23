@@ -9,17 +9,17 @@ COMMENT pa68ir - lowers a program to the typed IR, verifies it and dumps it: one
   show, whether a device can run it and the first reason it cannot, the formats it needs, the checks it takes (those of
   --check=LIST and the program's pragmats, as pa68c has them; nothing else of the dump depends on the checks), its
   captures as the record of a chunk holds them, its result and its profile.
-  --vec-texts: --vec-bodies and, behind the verdict of every body a device can run, its OpenCL C text as the native emitter
-  puts it into the executable (OPENCLC, V7c), a line "  | " before each of its lines, or why there is none.
+  --vec-texts: --vec-bodies and, behind the verdict of every body a device can run, its OpenCL C text and its PTX text as the
+  native emitter puts them into the executable (OPENCLC, NVPTX), "  | " before each of their lines, or why there is none.
   --module: the file is a packet compiled for linking, as pa68c --module compiles it (the review of X177a, F7): the dump
   shows the table of that object (escape 32 where code compiled apart may read the block; a consumer's position in
   another unit unknown).  A session's attempt adds escape 32 likewise for what its program and modules keep. COMMENT
 
-ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE, SCOPE, EFFECTS, IR, LOWER, OPT, DEVSUBSET, OPENCLC, VECSITES, TARGETS, DRIVER, LISTING
+ACCESS SYSIO, LEXER, SKELETON, PARSER, COMPILATION, MODES, IDENT, COERCE, SCOPE, EFFECTS, IR, LOWER, OPT, DEVSUBSET, OPENCLC, NVPTX, VECSITES, TARGETS, DRIVER, LISTING
 BEGIN
   [] STRING args = arguments; INT status := 0; BOOL counts_only := FALSE; BOOL all := FALSE; BOOL vec_sites := FALSE; BOOL module_unit := FALSE; INT opt_level := 0;
   BOOL vec_bodies := FALSE; CheckSet checks := compiler_default_checks;   # (V7a) the verdicts of DEVSUBSET, and the checks they take #
-  BOOL vec_texts := FALSE;   # (V7c) and the OpenCL C texts #
+  BOOL vec_texts := FALSE;   # (V7c, V7d) and the OpenCL C and PTX texts #
   BOOL source := FALSE;   # (X175) the listing in the place of the dump #
   STRING cpu_name := ""; FLEX [1 : 0] STRING tunes;
   LEXOPTIONS options := (regime_upper, TRUE, TRUE, FALSE, FALSE, FALSE);
@@ -112,6 +112,7 @@ BEGIN
             [] BOOL show = shown_routines (instr_name, routines, UPB routines OF u0, user_base, all);
             [] Verdict verdicts = body_verdicts (instrs, routines, extra OF u, symbols OF p, t, (INT nd) INT: bits);
             [] STRING texts = (vec_texts | openclc_texts (instrs, routines, extra OF u, symbols OF p, t, verdicts) | BEGIN [1 : 0] STRING none; none END);
+            [] STRING ptxs = (vec_texts | ptx_texts (instrs, routines, extra OF u, symbols OF p, t, verdicts) | BEGIN [1 : 0] STRING none; none END);
             PROC listed = ([] STRING words) STRING:
               BEGIN STRING s := ""; FOR q TO UPB words DO IF words[q] /= "" THEN s := (s = "" | words[q] | s + ", " + words[q]) FI OD; (s = "" | "nothing" | s) END;
             FOR r TO UPB routines DO
@@ -133,13 +134,15 @@ BEGIN
                 put_line (out, ("  profile: read ", whole (read_bytes OF pf, 0), ", written ", whole (written_bytes OF pf, 0), ", binary64 ", whole (binary64_ops OF pf, 0),
                                 ", binary32 ", whole (binary32_ops OF pf, 0), ", integer ", whole (integer_ops OF pf, 0), ", conversions ", whole (conversions OF pf, 0),
                                 ", branches ", whole (branches OF pf, 0), ", own loop ", (own_loop OF pf | "yes" | "no")));
-                IF vec_texts AND eligible OF v THEN   { (V7c) the OpenCL C text, a line a line }
-                  STRING tx = texts[r];
-                  IF NOT openclc_written (tx) THEN put_line (out, ("  openclc: none (instruction ", tx[2 : UPB tx], ", whose form OPENCLC does not write)"))
-                  ELSE put_line (out, ("  openclc: ", whole (UPB tx, 0), " bytes"));
-                       INT from := 1;
-                       FOR q TO UPB tx DO IF tx[q] = REPR 10 THEN put_line (out, ("  | ", tx[from : q - 1])); from := q + 1 FI OD
-                  FI
+                PROC text_out = (STRING what, STRING emitter, STRING tx, BOOL written) VOID:   { a text, a line a line }
+                  IF NOT written THEN put_line (out, ("  ", what, ": none (instruction ", tx[2 : UPB tx], ", whose form ", emitter, " does not write)"))
+                  ELSE put_line (out, ("  ", what, ": ", whole (UPB tx, 0), " bytes"));
+                       BOOL at_line := TRUE;   { a character at a time: a trim of tx for every line would copy the whole of it (the bootstrap compiler) }
+                       FOR q TO UPB tx DO (at_line | put (out, "  | ")); put_char (out, tx[q]); at_line := tx[q] = newline_char OD
+                  FI;
+                IF vec_texts AND eligible OF v THEN   { (V7c) the OpenCL C text, (V7d) the PTX text }
+                  text_out ("openclc", "OPENCLC", texts[r], openclc_written (texts[r]));
+                  text_out ("ptx", "NVPTX", ptxs[r], ptx_written (ptxs[r]))
                 FI
               FI
             OD
@@ -162,7 +165,7 @@ BEGIN
      ("--all", opt_flag, "", "dump the routines of the preludes too", (STRING v) VOID: all := TRUE),
      ("--vec-sites", opt_flag, "", "the table of sites in the place of the dump: what VECSITES finds of each vector generator", (STRING v) VOID: vec_sites := TRUE),
      ("--vec-bodies", opt_flag, "", "the verdicts in the place of the dump: which bodies of DPAR FOR loops a device can run (DEVSUBSET), and why not", (STRING v) VOID: vec_bodies := TRUE),
-     ("--vec-texts", opt_flag, "", "with the verdicts, the OpenCL C text of every body a device can run (OPENCLC)", (STRING v) VOID: vec_bodies := vec_texts := TRUE),
+     ("--vec-texts", opt_flag, "", "with the verdicts, the OpenCL C and PTX texts of every body a device can run (OPENCLC, NVPTX)", (STRING v) VOID: vec_bodies := vec_texts := TRUE),
      ("--check=", opt_prefix, "LIST", "the checks the verdicts of --vec-bodies take (as pa68c --check; nothing else depends on them)", (STRING v) VOID: IF NOT parse_checks (v, checks) THEN write_stderr ("pa68ir: unknown check in --check=" + v + newline_char); terminate (2) FI),
      ("--module", opt_flag, "", "the file is a packet compiled for linking (as pa68c --module): the table of that object", (STRING v) VOID: BEGIN module_unit := TRUE; for_linking := TRUE END),
      ("--opt", opt_flag, "", "dump what the optimiser yields", (STRING v) VOID: opt_level := 1),

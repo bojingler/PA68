@@ -13,7 +13,8 @@ engine, and the compiler numbers every vector generator of a unit as its *site* 
 collector's domains, the table of sites, attaching, the library's whole-row work offered to a device); release 0.5.0
 adds the backends of OpenCL and CUDA (X176a, X176b: sections 5 to 7 for their devices, CUDA's managed memory as D89's
 default), and the scheduler of shared memory for one device with computations beyond the budget in pieces and
-co-execution with the processor's idle workers (X177b to X177f, `doc/vec.md`).
+co-execution with the processor's idle workers (X177b to X177f, `doc/vec.md`). Behind it the bodies of pure `DPAR FOR`
+loops run on simulated devices, OpenCL's and CUDA's (V7a to V7d, `doc/vec/bodies.md`).
 
 ### Reading conventions
 
@@ -118,12 +119,15 @@ The following hold for every configuration, every number of devices and every nu
 
 **Built for the library's whole-row work with simulated devices** (release 0.4.0, `doc/vec/offer.md`, "The offer of
 whole-row work"): item 1 (a) for the operations of `ROWS` and the sums of `PARALLEL`, each done whole on one side; items 2 to 5.
-Items 1 (b) and (c), and the division of a computation between devices and the host, come with later releases.
+**Built for the bodies of `DPAR FOR`** (V7a to V7d, `doc/vec/bodies.md`): item 1 (b), on simulated devices, on OpenCL's
+by a text in OpenCL C and on CUDA's by one in PTX; what is left of a loop behind the host's first iterations goes to one
+device whole. Item 1 (c), and the division of that rest between devices and the host, come with later releases.
 
 1. **Eligible work.** An implementation may perform on a device: (a) operations of extension libraries on whole rows,
    (b) the bodies of `DPAR FOR` clauses that satisfy §5.0's conservative eligibility and additionally contain only
-   operations that the device performs exactly (§7), create no names, rows or routines, perform no transput, start no
-   tasks and capture only rows whose elements hold no names, and (c) loops that the implementation proves to have
+   operations that the device performs exactly (§7), create no rows or routines and no names but those of local
+   variables of plain modes, which stay in the body, perform no transput, start no tasks and capture only rows whose
+   elements hold no names, and (c) loops that the implementation proves to have
    independent iterations with the same restrictions. It shall not perform on a device any part of a `PAR` clause's
    elaboration other than such work started by a constituent, nor any action with an effect other than writing the
    elements of the operation's result.
@@ -198,7 +202,9 @@ a device reached through both counts once, the view that works kept (CUDA's wher
 `PARALLEL` on OpenCL's devices keep this section (no contraction, the correctly rounded binary32 division asked of the
 driver, integers in unsigned forms, the library's tree), and every device's kernels are verified against the host's
 bit for bit before they are used; a NaN is never taken from a device (its work goes to the host), so §4 item 1's NaN
-rule needs no replacement yet. The same holds on CUDA's devices (X176b), their kernels in PTX's `.rn` forms.
+rule needs no replacement yet. The same holds on CUDA's devices (X176b), their kernels in PTX's `.rn` forms, and for the
+bodies of `DPAR FOR` on both (V7c, V7d): where an operation of a body gives a NaN, fails, or yields what the `real` check
+refuses, the loop's rest goes to the host, which computes it or fails there.
 
 Foundation §5.12.3 applies to work on devices without change; in particular: no contraction into fused multiply-add
 unless written, no flush to zero, correctly rounded division and square root, no approximate functions, round to

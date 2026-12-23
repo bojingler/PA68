@@ -652,7 +652,8 @@ static pa_oclc_runner text_runner_(sim_dev *s, const pa_vecbody *e, char *why, s
   s->texts[s->ntexts++] = (struct sim_text){ key, e->openclc, len, run };
   return run;
 }
-static int sim_body_prepare(pa_vec_device *d, const pa_vecbody *e) {   /* (V7c) the text compiled (or found compiled) before its launch */
+static int sim_body_prepare(pa_vec_device *d, const pa_vecbody *e, double limit) {   /* (V7c) the text compiled (or found compiled) before its launch */
+  (void)limit;   /* (its compiler waits for nothing the device runs) */
   sim_dev *s = sim_of(d); char why[240]; int nomem = 0;
   if (text_runner(s, e, why, sizeof why, &nomem)) return PA_VEC_OK;
   if (nomem) return PA_VEC_REFUSED;

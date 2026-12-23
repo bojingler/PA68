@@ -279,7 +279,7 @@ The tools that dump write to the standard output. `--count` writes a line of cou
 | `--source` | every line of the program before what was made of it |
 | `--vec-sites` | what is known of each vector generator |
 | `--vec-bodies` | which loops a device can run, and why another cannot |
-| `--vec-texts` | the same, with the text for the device |
+| `--vec-texts` | the same, with the texts for the devices: OpenCL C and PTX |
 
 The answer of `--vec-bodies` depends on the checks, so `pa68ir` takes `--check` for it. With `--module`, `--vec-sites`
 answers for a module compiled by itself.

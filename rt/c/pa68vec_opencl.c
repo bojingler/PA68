@@ -145,8 +145,8 @@ typedef struct {
      callers wait on bcv, parked by the layer; 2 built, 3 refused); bmu is held only to read or change a state, never over a
      build, and never with mu */
   pthread_mutex_t bmu; pthread_cond_t bcv;
-  struct ocl_body { const pa_vecbody *e; int state; void *program, *kernel; char why[160]; } *body; int nbody, capbody;   /* (grows by doubling) */
-  double body_ms; _Atomic long body_launches, body_nomem;
+  struct ocl_body { const pa_vecbody *e; int state, waited; double since; void *program, *kernel; char why[160]; } *body; int nbody, capbody;   /* (grows by doubling) */
+  double body_ms; _Atomic long body_launches, body_nomem, body_busy;
 } ocl_dev;
 #define OCL_DEVICES 16
 static ocl_dev devs[OCL_DEVICES];
@@ -241,7 +241,7 @@ static ocl_dev *slot_take(void) {
 /* the context, the queue, the program and its kernels; a reason where one of them could not be had */
 static const char *make(ocl_dev *o) {
   cl_int e = 0;
-  free(o->body); o->body = NULL; o->nbody = o->capbody = 0; o->body_ms = 0; atomic_store(&o->body_nomem, 0);   /* (V7c: a slot used before keeps no body's program) */
+  free(o->body); o->body = NULL; o->nbody = o->capbody = 0; o->body_ms = 0; atomic_store(&o->body_nomem, 0); atomic_store(&o->body_busy, 0);   /* (V7c: a slot used before keeps no body's program) */
   intptr_t props[] = { CL_CONTEXT_PLATFORM, (intptr_t)o->platform, 0 };
   o->context = clCreateContext(props, 1, &o->device, NULL, NULL, &e);
   if (!o->context || e) return "no context could be made";
@@ -293,6 +293,7 @@ static int ocl_attach(const char *selector, pa_vec_device *out, int max, int *fo
       memset((char *)o + offsetof(ocl_dev, platform), 0, sizeof *o - offsetof(ocl_dev, platform));
       pthread_mutex_init(&o->mu, NULL); pthread_mutex_init(&o->emu, NULL);
       pthread_mutex_init(&o->lmu, NULL); o->later = NULL; o->nlater = o->caplater = 0;
+      pthread_mutex_init(&o->bmu, NULL); pa_vec_cond_init(&o->bcv);
       pthread_mutex_init(&o->smu, NULL); o->stage = NULL; o->nstage = 0;
       o->platform = ps[p]; o->device = ds[k];
       pa_vec_device *d = &out[*found]; memset(d, 0, sizeof *d);
@@ -647,12 +648,26 @@ static int ocl_wait(pa_vec_device *d, double limit, pa_vec_launch *l) {
 }
 
 /* ---- (V7c) the bodies' texts ---- */
+/* (V7d) everything queued on the device has ended (or failed): looked at for limit seconds at most, and not beyond the device's
+   setting aside.  NVIDIA's clBuildProgram waits for every kernel its context runs (measured), for ever behind one that never ends;
+   what another thread queues between this look and the build, the build still waits for */
+static int idle_within(ocl_dev *o, const pa_vec_device *d, double limit) {
+  double t0 = now_s(), sleep_s = 20e-6;
+  for (;;) {
+    void *ev[3] = { take_last(o, &o->last_kernel), take_last(o, &o->last_write), take_last(o, &o->last_read) }; int idle = 1;
+    for (int i = 0; i < 3; i++) { if (!ended(ev[i])) idle = 0; if (ev[i]) clReleaseEvent(ev[i]); }
+    if (idle || now_s() - t0 >= limit || __atomic_load_n(&d->set_aside, __ATOMIC_ACQUIRE)) return idle;
+    struct timespec ts = { 0, (long)(sleep_s * 1e9) }; nanosleep(&ts, NULL);
+    if (sleep_s < 2e-4) sleep_s *= 2;
+  }
+}
+
 /* the program of a body's text, built once a device at the entry's first launch (the layer has parked the caller); a second
    caller waits for the first's build.  Built with the kernels' options and -w: a warning of the driver's compiler would
    write its count ("N warnings generated.") on the process's error stream.  A text the driver refuses is the state 3 and the
    report's count; NVIDIA's driver itself writes "1 error generated." on the process's error stream then, which no option
    stops (it takes no option of clang's): a refused text is a defect of OPENCLC, which the judges hold the texts against */
-static int ocl_body_prepare(pa_vec_device *d, const pa_vecbody *e) {
+static int ocl_body_prepare(pa_vec_device *d, const pa_vecbody *e, double limit) {
   ocl_dev *o = dev_of(d);
   if (!e || !e->openclc || e->openclc_bytes <= 0) return PA_VEC_NOT_TAKEN;
   pthread_mutex_lock(&o->bmu);
@@ -663,11 +678,17 @@ static int ocl_body_prepare(pa_vec_device *d, const pa_vecbody *e) {
       if (!t) { atomic_fetch_add(&o->body_nomem, 1); pthread_mutex_unlock(&o->bmu); return PA_VEC_REFUSED; }
       o->body = t; o->capbody = cap;
     }
-    o->body[j] = (struct ocl_body){ e, 0, NULL, NULL, "" }; o->nbody++;
+    o->body[j] = (struct ocl_body){ e, 0, 0, 0, NULL, NULL, "" }; o->nbody++;
   }
-  while (o->body[j].state == 1) pthread_cond_wait(&o->bcv, &o->bmu);   /* (another worker builds it: the layer has parked this one) */
+  double at = o->body[j].since + limit;   /* (V7d) another worker builds it (the layer has parked this one): waited for within this one's own limit */
+  while (o->body[j].state == 1)
+    if (!pa_vec_cond_until(&o->bcv, &o->bmu, at) && o->body[j].state == 1) { pthread_mutex_unlock(&o->bmu); atomic_fetch_add(&o->body_busy, 1); return PA_VEC_LATE; }
   if (o->body[j].state >= 2) { int r = o->body[j].state == 2 ? PA_VEC_OK : PA_VEC_NOT_TAKEN; pthread_mutex_unlock(&o->bmu); return r; }
-  o->body[j].state = 1; pthread_mutex_unlock(&o->bmu);
+  int waited = o->body[j].waited; o->body[j].state = 1; o->body[j].since = now_s(); pthread_mutex_unlock(&o->bmu);
+  if (!idle_within(o, d, waited ? 0 : limit)) {   /* (V7d; a later launch looks once) */
+    pthread_mutex_lock(&o->bmu); o->body[j].state = 0; o->body[j].waited = 1; pthread_cond_broadcast(&o->bcv); pthread_mutex_unlock(&o->bmu);
+    atomic_fetch_add(&o->body_busy, 1); return PA_VEC_LATE;
+  }
   double t0 = now_s(); cl_int err = 0; const char *src = e->openclc; size_t len = (size_t)e->openclc_bytes;
   void *program = clCreateProgramWithSource(o->context, 1, &src, &len, &err), *kernel = NULL; char why[160] = "";
   if (program && !err) err = clBuildProgram(program, 1, &o->device, pa_vec_opencl_body_options, NULL, NULL);
@@ -726,8 +747,8 @@ static void ocl_report(pa_vec_device *d, void (*say)(const char *line)) {
   if (o->nbody > 0) {   /* (V7c) the bodies' programs */
     int built = 0, refused = 0; const char *why = NULL;
     for (int j = 0; j < o->nbody; j++) { if (o->body[j].state == 2) built++; else if (o->body[j].state == 3) { refused++; if (!why) why = o->body[j].why; } }
-    snprintf(b, sizeof b, "pa68 vec:   opencl: bodies' programs built %d in %.1f ms, refused %d%s%s, refused for want of memory %ld; body launches %ld",
-             built, o->body_ms, refused, why ? ": " : "", why ? why : "", atomic_load(&o->body_nomem), atomic_load(&o->body_launches));
+    snprintf(b, sizeof b, "pa68 vec:   opencl: bodies' programs built %d in %.1f ms, refused %d%s%s, refused for want of memory %ld, not loaded on a busy device %ld; body launches %ld",
+             built, o->body_ms, refused, why ? ": " : "", why ? why : "", atomic_load(&o->body_nomem), atomic_load(&o->body_busy), atomic_load(&o->body_launches));
     say(b);
   }
   pthread_mutex_unlock(&o->bmu);

@@ -45,8 +45,8 @@ What the implementation has, and where it is described:
 - C functions called through formal holes on every engine, `PROC (REAL, INT32) REAL c_ldexp = NEST C "ldexp"`
   (`spec/foreign_interface.md`).
 - `VEC` storage that may lie in memory shared with an OpenCL or CUDA device, or a simulated one (`--vec=LIST`, checked
-  by `pa68devices`), where whole-row operations are computed when the device does them exactly and it pays
-  (`spec/vec.md`, `doc/vec.md`).
+  by `pa68devices`), where whole-row operations and the bodies of pure `DPAR FOR` loops are computed when the device does
+  them exactly and it pays (`spec/vec.md`, `doc/vec.md`).
 
 ## Building
 
