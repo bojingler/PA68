@@ -10,11 +10,13 @@ same failure on every run, at every number of workers. The normative text is `sp
 ## The Report's parallel clause
 
 - The constituents of a `PAR` are fibers of one thread: they take turns only where one waits, at a `DOWN` that
-  halts it, at a parallel clause of its own, at its end, and inside a call of a C function marked `BLOCKING`.
+  halts it, at a parallel clause of its own, at its end, inside a call of a C function marked `BLOCKING`, and, in a
+  compiled program, at a read that waits (the standard input, a pipe).
   Between those places a constituent runs alone, and the constituents start in the order they are written, so a
   program with semaphores can be traced by hand.
 - A semaphore is `SEMA s = LEVEL 1`; `DOWN s` waits until the level is above zero and lowers it, `UP s` raises it.
-- When every constituent is halted, the program fails with `F-deadlock` (status 72) and names where each waits.
+- When every constituent is halted, the program fails with `F-deadlock` (status 72) and names where each waits: unless
+  a C function is still out, or a durable callback (`foreign.md`) lives, which another thread may yet call.
 - A parallel clause has two units at least, separated by commas: `PAR (work, SKIP)` for one constituent; `PAR (work)`
   and `PAR (a; b)` are refused (`E-SYN-57`).
 - A jump out of a parallel clause ends the other constituents where they wait: nothing they would have done

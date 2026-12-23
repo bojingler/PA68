@@ -37,7 +37,7 @@ What the implementation has, and where it is described:
   the reals are FP4, FP8, binary32, binary64 and FP80, their elementary functions correctly rounded and identical on
   every machine (`doc/floating.md`). Integral arithmetic wraps unless `--check=overflow`.
 - A precise collector; the extensions run on a pool of workers, the Report's parallel clauses as fibers, with the
-  specification's failure outcomes (`doc/cabi.md`). The compiler's optimiser and emitters are `DPAR FOR` maps.
+  specification's failure outcomes (`doc/cabi/tasks.md`). The compiler's optimiser and emitters are `DPAR FOR` maps.
 - Native code that uses the processor's vector units, and an IR optimiser (`--opt`; `doc/native.md`).
 - Modules as Lindsey and Boom define them, reached through `ACCESS` and compiled separately with interface files
   (`spec/modules.md`), and a library of them: rows, map, reduce, scan and sort, texts, Unicode characters, UTF-8
@@ -154,7 +154,7 @@ Inside the implementation:
 | Document | What it says |
 |---|---|
 | `doc/ir.md`, `doc/ir/` | the typed intermediate representation that the four engines run, and the optimiser |
-| `doc/cabi.md` | the C backend: how values are represented, the runtime's interface, storage |
+| `doc/cabi.md`, `doc/cabi/` | how values are represented, storage, calls of C and callbacks, failures, tasks and the pool |
 | `doc/native.md`, `doc/native/` | the native backend and its runtime: the emitter, frames and stacks, the collector, the processor |
 | `doc/bootstrap.md` | how PA/68 is bootstrapped through GNU Algol 68 and then compiles itself |
 | `doc/web.md` | the reference interpreter built for WebAssembly and the page that runs it in a browser: what a program has there and what it has not, the examples, the package and its publication |

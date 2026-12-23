@@ -1,0 +1,195 @@
+# Callbacks
+
+How C calls a routine of the program. What a program may do with it is in `spec/foreign_interface.md`, section 4.4.
+
+## The two kinds
+
+| Kind | Made by | Lives |
+|---|---|---|
+| for a call | a routine as an actual parameter of a C function | until that call returns |
+| durable | the routine `callback` of the prelude | until `release callback` |
+
+Both are a *trampoline*: a C function pointer that leads to a record, and so to the routine.
+
+## For a call
+
+The instruction `callback` stands before the call. It has the routine, and the pending value of the hole.
+
+### The record
+
+`pa_x_cb_for_call` takes a record of the thread (`pa_cb_record`) and a stub. The record has the routine, the adapter and
+the pending value. The records of trampolines that live are roots of the collector.
+
+### The stub
+
+It is a few bytes of code that load the address of its slot and jump through it. The slots, which name record and entry,
+lie in the page behind.
+
+A page of stubs is written while it cannot be executed, and never again.
+
+### Behind the call
+
+`pa_x_cb_end` ends every stub of the call. A later call of one ends the process with status 70 and a diagnostic. An
+ended stub is used again only after many others of its thread have ended.
+
+Where an outcome waits (`pa_cb_pend`), the text goes to `pa_x_cb_resume`. In a call marked `BLOCKING` it does so behind
+`blocking end`.
+
+## The adapter
+
+Every signature has one: natively `pa_cbaN` beside the task thunks, through C a function of the same name before the
+routines, which is reached through `pa_cb_bridge`. It
+
+1. keeps every register that belongs to the C caller;
+2. takes the arguments as C gives them: a name as a pointer, a truth value made 0 or 1, also inside a structure;
+3. opens a boundary (`pa_x_cb_enter`);
+4. calls the routine;
+5. gives the result back by its class, with zeros in the bytes that are no value.
+
+### The boundary
+
+It notes the tops of the data stack and of the chain of frames, the innermost group, the task and the fiber. It has a
+fresh age for the names that C gives.
+
+A trampoline for a call names the task, fiber and worker that made it. Where another task, fiber or worker of the
+program calls it, the process ends with status 70.
+
+A thread that the runtime does not know is another matter: [Calls from other threads](#calls-from-other-threads).
+
+### What cannot pass through C
+
+A jump out of the callback, a failure and a stop land at the innermost boundary (`cb_land`), where the state is again
+the boundary's.
+
+- The outcome waits, and the adapter gives C the pending value.
+- Every callback that is entered meanwhile gives its pending value at once.
+- When the C function has returned, the outcome goes on.
+
+So the first outcome is the one that counts: while one waits, no PA/68 code runs in that thread.
+
+Natively the landing sets the stack and frame pointers that the adapter wrote. Through C it is `__builtin_longjmp`.
+
+### Polls
+
+A poll inside a callback is no cancellation point of its task.
+
+### Inside a call marked `BLOCKING`
+
+The main thread counts as waiting while it is inside such a call, so that a collection does not wait for it.
+
+A callback runs PA/68 code. So the boundary puts the thread among the active ones again, and it is waiting once more
+when the callback has returned.
+
+## Durable trampolines
+
+`callback` makes a record of the same kind (`pa_x_cb_durable`) that also keeps
+
+- a witness of the routine's environ, as [an event routine](../transput/inside.md#witnesses) has;
+- whether the routine is pure.
+
+Every call through it asks both. Where the environ has ended, or an impure routine is called on a task, the adapter
+fails where the boundary is open: `F-scope` or `F-implementation`, held as every failure in a callback.
+
+### `release callback`
+
+The handle must be a stub of the runtime whose record is durable and its own.
+
+### After the end
+
+- An ended record keeps its routine for a while, until many others of its thread have ended after it. So a call that had
+  read the record just before still runs the right routine.
+- A released one still has its environ asked.
+- Its stub is never used again, because its address is all that a `FOREIGN` value holds. So a program that makes
+  trampolines without end takes ever more pages. Where the system refuses one, it is `F-resource-exhaustion`, status 71.
+
+## Calls from other threads
+
+A thread that the runtime does not know, one that a C library started, may call
+
+- a durable trampoline;
+- a trampoline for a call, while that call is out.
+
+The adapter then hands the main thread a request (`pa_x_cb_request`) and waits.
+
+So a C function that waits for such threads is to be marked `BLOCKING`. Otherwise the main thread is inside it and
+answers nobody, and the program waits for ever.
+
+The work of a request is the adapter's inner part, `pa_cbiN`: the same call, with the adapter's frame.
+
+### When the main thread answers
+
+- at the polls, joins and awaits of the program's own task and of the constituents of a parallel clause;
+- while it has nothing to run: a call marked `BLOCKING` is out, the program is halted at a `DOWN`, or every constituent
+  is halted.
+
+It does not answer while it runs a task for a join or an `AWAIT`, nor between two inputs of a session.
+
+### How it is told
+
+A request raises `pa_gc_pending` where the main thread can serve it. A poll that cannot lets the flag down, and it is
+raised again where the main thread can.
+
+### How it is run
+
+As a fiber of no clause, under the path `callback`. A jump out of it is `F-scope`. Its failure is the program's.
+
+- What it wrote is written out before the thread is answered.
+- If it was halted and can go on, the next poll looks at it. A poll switches to such fibers only.
+- A request that waits holds its record, so the record is not used again meanwhile.
+
+While a durable trampoline lives, a halted program is [no deadlock](tasks.md#when-none-can-run): another thread may
+still call.
+
+### In a session
+
+An input that failed or stopped
+
+1. ends its constituents that are [inside a callback](#a-constituent-that-is-left-inside-a-callback);
+2. answers its open requests without running them, so that C gets the pending value. The same holds for requests that
+   come until its calls are back.
+
+## Callbacks and parallel clauses
+
+Which thread makes a call marked `BLOCKING` is in [Tasks](tasks.md#a-c-function-that-waits).
+
+- A callback on a helper brings its fiber home to the main thread. When the callback returns, the fiber goes back to the
+  same helper.
+- An outcome that waits belongs to its fiber, and is kept with its context.
+
+### A constituent that is left inside a callback
+
+When a sibling jumps out of the clause, such a constituent is *cut*. It runs again where it was suspended, lands at its
+boundaries one by one, and ends behind its C functions' returns.
+
+The one that jumps waits for this.
+
+## In the interpreter
+
+It makes a record in `rt/c/pa68ffi.c` with the classes, sizes and alignments of the parameters, and a stub that saves
+every argument register. The parameters are then laid out in a block and handed to `callback_in` of
+`src/engine/interp.a68`.
+
+- The routine runs as a nested run of the task that made the call.
+- What the calls lend to be written is exchanged with C where a callback begins and where it ends.
+- A name that C gives is a cell of C's storage, of the callback's environ, exchanged in the same way.
+
+### Its table
+
+The table of trampolines is the process's. A durable one outlives the input of a session that made it, so its entry says
+in which run's modes its routine is described ([modes of an earlier input](../repl/inside.md)).
+
+Whether the environ of a durable one's routine still lives is asked in the task that made it.
+
+### Its requests
+
+It has a queue of its own. A callback of another thread runs as a fresh task. One from the thread of a call that is out
+runs as a nested run of the calling task.
+
+Requests wait for a run's polls and waits; the start of a run answers none. A call marked `BLOCKING` that the program
+itself makes goes to another thread here too, while a trampoline lives.
+
+## How this is checked
+
+- `make check-ffi`: the programs `callback*` of `tests/ffi`, with C libraries that keep, repeat and nest calls.
+- `tests/tools/cbcost-check.py`: what a callback costs.
+- `tests/ffi/callbacks_threads_end.a68`: threads that call back and end.

@@ -2,7 +2,6 @@
 #   todo | DOCUMENT | why                              a document that is not yet written by the rules: its references are held, its
 #                                                      text is not; the entry goes with the document's rework
 #   allow | DOCUMENT | RULE | a text of the paragraph | why
-todo | doc/cabi.md | the rework of the documents for Beta 1
 todo | doc/diagnostics.md | the rework of the documents for Beta 1
 todo | doc/glossary.md | the rework of the documents for Beta 1
 todo | doc/web.md | the rework of the documents for Beta 1
@@ -12,3 +11,9 @@ allow | doc/vec.md | measured | that memory less a tenth of it or 1 GiB | the me
 allow | doc/options/variables.md | measured | 8 GiB of addresses unless set | a default
 allow | doc/options/variables.md | measured | 100 000 calls, or what `PA68_CALL_DEPTH` says | a default
 allow | doc/transput/streams.md | measured | 64 KiB | a limit that a program can tell: how long an unfinished line may be, and how much is held
+allow | doc/cabi/rows.md | measured | fewer than 2^15 elements in each dimension, and fewer than 2^23 in all | limits written in the code, which decide a path and no result
+allow | doc/cabi/rows.md | measured | elements of fewer than 2^23 bytes each | a limit written in the code, which decides a path and no result
+allow | doc/cabi/storage.md | measured | a region of 1 GiB of addresses | the size of a data stack, which a program can tell
+allow | doc/cabi/failures.md | measured | A path longer than 2000 characters | what a program shows: how a long path is written
+allow | doc/cabi/rows.md | measured | 2^47 bytes | a limit that a program can tell: which rows can be had
+allow | doc/cabi/pool.md | measured | is measured by the copy itself | says that nothing here is a figure

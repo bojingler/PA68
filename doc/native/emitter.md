@@ -141,7 +141,7 @@ Small integers are sign extended in their registers. Bits, truth values and char
 ### Rows
 
 - A generator calls `pa_n_init_storage` with its bounds. A row that cannot be had is refused before storage is taken
-  (`doc/cabi.md`, "Storage").
+  ([Rows: bounds and sizes](../cabi/rows.md)).
 - A dimension has no elements where the upper bound is less than the lower one. The flags of the comparison decide that,
   never the sign of a difference, which may have wrapped.
 - The upper bound of a trim is worked out in place. Where a step leaves the integers, `pa_x_trim_up` does it exactly.

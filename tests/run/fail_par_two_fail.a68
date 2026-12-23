@@ -1,7 +1,7 @@
 COMMENT fail_par_two_fail - (X238; Foundation 4.3, Amendment 1, A-46) two constituents of a parallel clause that can
   both fail: the first halts at a DOWN, the second raises the semaphore and fails.  Exactly one failure outcome is the
   program failure, one that occurred: the constituents are fibers that change only where one would halt, at a parallel
-  clause and at a constituent's end (doc/cabi.md), so the second fails before the first runs again, and the first is
+  clause and at a constituent's end (doc/cabi/tasks.md), so the second fails before the first runs on, and the first is
   terminated and never fails.  Which one Amendment 1 leaves unspecified; PA/68's choice is the same on every engine COMMENT
 BEGIN
   SEMA s = LEVEL 0;

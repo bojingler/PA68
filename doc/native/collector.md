@@ -1,7 +1,7 @@
 # The collector
 
 The collector finds the blocks of the heap that nothing refers to any more. It is precise: it knows of every word of a
-frame whether it may hold a pointer. How values lie in storage is in `doc/cabi.md`.
+frame whether it may hold a pointer. How values lie in storage is in [Storage](../cabi/storage.md).
 
 ## When it runs
 

@@ -46,7 +46,7 @@ What no test can hold in PA/68 stands in a table of its own, with the reason.
 ### Where the expected outputs come from
 
 They were worked out before the tests ran: by hand from the Report's routines and from the order in which the runtime
-takes the constituents ([cabi.md](cabi.md)), and for the widening operators by an exact model in rational arithmetic.
+takes the constituents ([Parallel clauses](cabi/tasks.md#parallel-clauses)), and for the widening operators by an exact model in rational arithmetic.
 
 ## Transput events reported as mended
 

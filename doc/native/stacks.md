@@ -1,7 +1,7 @@
 # Stacks
 
-Where the stacks of a program lie, how they grow, and what happens where one ends. What a user sees is in `doc/cabi.md`,
-"Storage", and in `doc/options.md`.
+Where the stacks of a program lie, how they grow, and what happens where one ends. What their end means for
+a program is in [Failures](../cabi/failures.md#the-end-of-a-stack).
 
 ## The stacks a program asks for
 

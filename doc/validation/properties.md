@@ -127,7 +127,7 @@ collector's own count of its pages first (`tests/native/resident.c`, `tests/nati
 ### The rules
 
 A dimension with elements has a number of them that is an integer. The bounds of a row without elements may be any
-integers. `doc/cabi.md`, "Storage", has the rules.
+integers. [Rows: bounds and sizes](../cabi/rows.md) has the rules.
 
 ### The parts of the runtime
 

@@ -97,7 +97,7 @@ A program or a tool that needs more than that ends at its start with status 70, 
 ([The processor level of a build](../native/processor.md#the-processor-level-of-a-build)).
 
 Variables that force or report one mechanism, such as `PA68_POOL_VERBOSE` and `PA68_CHUNK_NS`, are named where that
-mechanism is described: in [cabi.md](../cabi.md) and [native.md](../native.md).
+mechanism is described: [the pool's](../cabi/pool.md#variables-for-tests) and in [native.md](../native.md).
 
 ## For those who build PA/68
 

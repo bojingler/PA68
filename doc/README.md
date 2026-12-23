@@ -54,7 +54,15 @@ interface, vector storage and diagnostics.
 
 | Your question | Document |
 |---|---|
-| How are values and storage represented, and how does the runtime work? | [cabi.md](cabi.md) |
+| How are values represented? | [cabi.md](cabi.md) |
+| Where does a value lie, and how is it assigned? | [cabi/storage.md](cabi/storage.md) |
+| Which bounds may a row have? | [cabi/rows.md](cabi/rows.md) |
+| What does the C text of a routine look like? | [cabi/routines.md](cabi/routines.md) |
+| How is a C function called? | [cabi/foreign.md](cabi/foreign.md) |
+| How does C call back? | [cabi/callbacks.md](cabi/callbacks.md) |
+| How does a failure leave a task or a stack? | [cabi/failures.md](cabi/failures.md) |
+| What do groups, loops, futures and `PAR` become? | [cabi/tasks.md](cabi/tasks.md) |
+| Who runs a task, and who sleeps? | [cabi/pool.md](cabi/pool.md) |
 | How is native code made, and how does the collector work? | [native.md](native.md) |
 | How does the IR become assembler text? | [native/emitter.md](native/emitter.md) |
 | What are the symbols, and what is position independent? | [native/objects.md](native/objects.md) |

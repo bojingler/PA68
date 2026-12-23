@@ -1,7 +1,7 @@
 # The pool's questions about tasks
 
 How the pool finds out whether a task is cancelled, what a blocked worker may run, and whom to wake, without walking a
-long chain of tasks. What the pool does is in `doc/cabi.md`.
+long chain of tasks. What the pool does is in [Tasks](../cabi/tasks.md) and in [The pool](../cabi/pool.md).
 
 ## The questions
 
