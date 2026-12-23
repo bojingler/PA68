@@ -1,19 +1,20 @@
 #!/usr/bin/env python3
-"""lookupcost-check.py --build BUILD [--tree DIR] [--show]
+"""lookupcost-check.py --counted DIR [--tree DIR] [--show]
 
 What the front end's lookups cost as a program grows (X173).  Until X173 the parser, the mode pass, the identification
 and the coercer answered their questions by scans of every entry of the compilation: the indicants of a bold word for
 every range around it (also where the word is declared in many other ranges), every mode at every interning, every key of a round of the mode equivalence, every declaration
 in force for a formula's operator or an identifier, every carrier for a balance.  A program twice as long took four
-times as long there.  The lookups follow chains of their key now, and no output shows which way they went: only the
-time does.
+times as long there.  The lookups follow chains of their key now, and no output shows which way they went.
 
 So programs are generated here at two sizes, one for each kind of lookup, and the front end
-of the bootstrap stage (pa68coerce: lexer, parser, modes, identification, coercions) is run on each.  What a size
-costs is its time less that of a program of one line (the standard prelude, which every compilation pays); four
-times the text must cost less than RATIO (8) times the smaller one, and a little (SLACK, 0.2 s).  A scan of every
-entry grows with the square of the text (sixteen times), a chain with the text (four).  The build before X173 is
-beyond the bound in every shape (its figures are in the slice's commit message).  (X188) The shape "ranges" is the
+of the bootstrap stage (pa68coerce: lexer, parser, modes, identification, coercions) is run on each.  What a run does is
+counted, not timed: DIR holds the tools compiled so that they count the basic blocks of their text they pass, with
+what they copy or clear through the C library, a block for every 64 bytes (the Makefile's `counted`,
+tests/native/blocks.c).  A run gives the same count whatever runs beside it.  What a size costs is its count less that of a
+program of one line (the standard prelude, which every compilation pays); four times the text must cost at most RATIO (6)
+times the smaller one.  A scan of every entry grows with the square of the text (sixteen times), a chain with the
+text (measured 1.8 to 4.9 over the shapes; a table of one chain in the place of many: 6.8 to 14).  (X188) The shape "ranges" is the
 pass of the effects too (it reads the routine bounds of the modes module's bound_facts): blocks that declare the same spellings, the first form of
 X188f's rule walked every declaration of a spelling for every lookup.  (X186) One shape is the effects
 pass's (pa68effects): the walk of D80's candidates along a chain of texts, once for every candidate until the review
@@ -29,17 +30,15 @@ chosen so (the yields), and a plain chain of a thousand identities.  X205 follow
 Two texts are compared with a twin of the same length: a module compiled apart with a chain of pure routines, each a
 second name of the one before or calling it, and the same module without the word PURE.  What the interface says of the
 purity of each follows from the one before; the first form of X248 went over the whole chain again for every link.
-The one must cost at most TWIN (1.5) times the other (pa68c --native --module).  The texts are written into a
-directory of the check's own; a run that ends with a diagnostic fails.  Each shape is measured in ROUNDS rounds (five):
-the program of one line, the small text and the large one in turn, each time the least of two runs, the differences
-formed within the round, and the bound applied to the medians of the differences over the rounds (X180: a baseline
-measured once at the start, under the load of a validation's lanes, read twice its time and failed the check).
+The one must cost at most TWIN (1.2) times the other (measured 1.00 and 1.10) (pa68c --native --module).  The texts are written into a
+directory of the check's own; a run that ends with a diagnostic fails.
 
 --show prints the figures of every run; --only NAME,... measures those shapes alone."""
-import argparse, statistics, os, resource, sys, tempfile
+import argparse, concurrent.futures, os, sys, tempfile, threading
+threading.stack_size(16 << 20)
 import limited   # (the watcher on the memory in use of the programs this tool starts)
 
-RATIO, SLACK, SMALL, RANGES, TWIN = 8.0, 0.2, 3000, 16000, 1.5
+RATIO, SMALL, RANGES, TWIN = 6.0, 3000, 16000, 1.2
 
 def indicants(n):   # the parser's role_of and prio_of: operators with priorities in the outer range, formulas deep inside
     head = ["PRIO OP%dX = 5;\nOP OP%dX = (INT a, b) INT: a + b;" % (k, k) for k in range(n)]
@@ -162,82 +161,57 @@ SHAPES = [("indicants", indicants, SMALL), ("carriers", carriers, SMALL), ("mode
           ("purity_choices", purity_choices, 5, "pa68effects"), ("purity_cases", purity_cases, 2, "pa68effects"),
           ("purity_yields", purity_yields, 5, "pa68effects"), ("purity_identities", purity_identities, 250, "pa68effects")]
 
-ROUNDS = 5
+AT_ONCE = 8     # (runs at once)
 
-def run(cmd, cwd):
-    """the least time of two runs of cmd, and its status and diagnostics"""
-    best = None
-    for _ in range(2):
-        before = resource.getrusage(resource.RUSAGE_CHILDREN)
-        p = limited.run_limited(cmd, 600, cwd=cwd)
-        after = resource.getrusage(resource.RUSAGE_CHILDREN)
-        t = (after.ru_utime - before.ru_utime) + (after.ru_stime - before.ru_stime)
-        best = t if best is None else min(best, t)
-        if p.returncode != 0: return best, p.returncode, p.stderr
-    return best, 0, p.stderr
+def cost(cmd, out, cwd):
+    """what a run of a counted tool did: the blocks of its text it passed and the lines of 64 bytes it copied or cleared"""
+    p = limited.run_limited(cmd, 600, cwd=cwd, env=dict(os.environ, PA68_BLOCKS=out))
+    if p.returncode != 0 or p.stderr.strip(): return None, "status %s, %s" % (p.returncode, (p.stderr.strip().splitlines() or ["no diagnostic"])[0])
+    try:
+        with open(out) as f: blocks, copied = (int(x) for x in f.read().split())
+    except (OSError, ValueError): return None, "the tool wrote no count (is it of the counted build?)"
+    return blocks + copied / 64, ""
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--build", required=True); ap.add_argument("--tree", default=".")
+    ap.add_argument("--counted", required=True, help="the directory of the tools of the counted build"); ap.add_argument("--tree", default=".")
     ap.add_argument("--show", action="store_true"); ap.add_argument("--only", default="")
-    a = ap.parse_args()
-    def tool_of(shape): return os.path.join(os.path.abspath(a.build), "stage0", shape[3] if len(shape) > 3 else "pa68coerce")
-    tool = tool_of(("one", None, 0))
+    a = ap.parse_args(); tools = os.path.abspath(a.counted)
     std = os.path.join(os.path.abspath(a.tree), "rt", "prelude", "standard.a68")
-    failures = 0
+    failures = 0; only = [x for x in a.only.split(",") if x]
     with tempfile.TemporaryDirectory(prefix="lookupcost-") as d:
-        one = os.path.join(d, "one.a68"); open(one, "w").write("BEGIN SKIP END\n")
-        _, status, err = run([tool, "--standard", std, one], d)
-        if status != 0 or err.strip(): sys.exit("lookupcost-check: a program of one line is refused: " + err.strip()[:200])
-        only = [x for x in a.only.split(",") if x]
-        for shape in [x for x in SHAPES if not only or x[0] in only]:
-            name, make, small = shape[:3]; tool = tool_of(shape)
-            paths = []
+        def of_text(tool, name, text, switches=()):
+            path = os.path.join(d, name + ".a68")
+            with open(path, "w") as f: f.write(text)
+            return cost([os.path.join(tools, tool), "--standard", std] + [x.replace("OUT", path + ".s") for x in switches] + [path], path + ".n", d)
+        one = {}
+        for tool in ("pa68coerce", "pa68scope", "pa68effects"):
+            one[tool], why = of_text(tool, "one_" + tool, "BEGIN SKIP END\n")
+            if one[tool] is None: sys.exit("LOOKUP COST FAIL: a program of one line is refused by %s: %s" % (tool, why))
+        def shape(s):
+            name, make, small = s[:3]; tool = s[3] if len(s) > 3 else "pa68coerce"; got = []
             for n in (small, 4 * small):
-                path = os.path.join(d, "%s_%d.a68" % (name, n))
-                open(path, "w").write(make(n)); paths.append(path)
-            smalls, larges, ones, refused = [], [], [], False
-            for _ in range(ROUNDS):   # (the baseline and both texts in turn: what a round reads, it reads under one load)
-                t0, _, _ = run([tool, "--standard", std, one], d)
-                round_times = []
-                for n, path in zip((small, 4 * small), paths):
-                    t, status, err = run([tool, "--standard", std, path], d)
-                    if status != 0 or err.strip():
-                        print("LOOKUP COST FAIL %s at %d: status %s, %s" % (name, n, status, (err.strip().splitlines() or ["no diagnostic"])[0]))
-                        refused = True; break
-                    round_times.append(t - t0)
-                if refused: break
-                ones.append(t0); smalls.append(round_times[0]); larges.append(round_times[1])
-            if refused: failures += 1; continue
-            t_small, t_large, t_one = statistics.median(smalls), statistics.median(larges), statistics.median(ones)
-            bound = RATIO * t_small + SLACK
-            ok = t_large <= bound
-            if not ok: failures += 1
-            if a.show or not ok:
-                print("%s %s: %.2f s for %d, %.2f s for %d beyond a program of one line (%.2f s; medians of %d rounds); bound %.2f s, ratio %.1f"
-                      % ("PASS" if ok else "LOOKUP COST FAIL", name, t_small, small, t_large, 4 * small, t_one, ROUNDS, bound, t_large / max(t_small, 1e-6)))
-        for name, make, n in [x for x in TWINS if not only or x[0] in only]:
-            paths = []
+                c, why = of_text(tool, "%s_%d" % (name, n), make(n))
+                if c is None: return False, "%s at %d: %s" % (name, n, why)
+                got.append(c - one[tool])
+            ratio = got[1] / max(got[0], 1)
+            return ratio <= RATIO, "%s: %.2f million blocks for %d, %.2f for %d beyond a program of one line (%.2f); ratio %.2f, at most %.1f" % (
+                name, got[0] / 1e6, small, got[1] / 1e6, 4 * small, one[tool] / 1e6, ratio, RATIO)
+        def twin(t):
+            name, make, n = t; got = []
             for pure in (True, False):
-                path = os.path.join(d, "%s_%s.a68" % (name, "pure" if pure else "plain")); open(path, "w").write(make(n, pure)); paths.append(path)
-            ratios, times, refused = [], [], ""
-            for _ in range(ROUNDS):
-                pair = []
-                for path in paths:
-                    t, status, err = run([os.path.join(os.path.abspath(a.build), "stage0", "pa68c"), "--standard", std, "--native", "--module",
-                                          "-o", path + ".s", path], d)
-                    if status != 0 or err.strip(): refused = "status %s, %s" % (status, (err.strip().splitlines() or ["no diagnostic"])[0])
-                    pair.append(t)
-                if refused: break
-                ratios.append(pair[0] / pair[1]); times.append(pair)
-            ok = not refused and statistics.median(ratios) <= TWIN
-            if not ok: failures += 1
-            if refused: print("LOOKUP COST FAIL %s at %d: %s" % (name, n, refused))
-            elif a.show or not ok:
-                print("%s %s: %.2f s for %d pure routines, %.2f s for as many without the word; ratio %.2f (the median of %d rounds), bound %.1f"
-                      % ("PASS" if ok else "LOOKUP COST FAIL", name, statistics.median(p[0] for p in times), n, statistics.median(p[1] for p in times),
-                         statistics.median(ratios), ROUNDS, TWIN))
-    print("lookupcost-check: %d shapes, %d beyond the bound" % (len([x for x in SHAPES + TWINS if not only or x[0] in only]), failures))
+                c, why = of_text("pa68c", "%s_%s" % (name, "pure" if pure else "plain"), make(n, pure), ("--native", "--module", "-o", "OUT"))
+                if c is None: return False, "%s at %d: %s" % (name, n, why)
+                got.append(c)
+            ratio = got[0] / got[1]
+            return ratio <= TWIN, "%s: %.2f million blocks for %d pure routines, %.2f for as many without the word; ratio %.3f, at most %.1f" % (name, got[0] / 1e6, n, got[1] / 1e6, ratio, TWIN)
+        with concurrent.futures.ThreadPoolExecutor(AT_ONCE) as pool:
+            work = [pool.submit(shape, s) for s in SHAPES if not only or s[0] in only] + [pool.submit(twin, t) for t in TWINS if not only or t[0] in only]
+            for w in work:
+                ok, line = w.result()
+                if not ok: failures += 1
+                if a.show or not ok: print("%s %s" % ("PASS" if ok else "LOOKUP COST FAIL", line), flush=True)
+    print("lookupcost-check: %d shapes, %d beyond the bound" % (len(work), failures))
     sys.exit(1 if failures else 0)
 
 main()

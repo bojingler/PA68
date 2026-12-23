@@ -149,23 +149,52 @@ run that wants it.
 - Files in a temporary directory that is memory. They lower what is left, so the second rule acts.
 - The compilers that a recipe starts itself.
 
-## Checks that bound a time
+## Checks that bound a cost
 
-### Form the figure within a round
+### Count what can be counted
 
-Such a check compares two runs that see the same load. It runs them one after the other, turns their order from round to
-round, and bounds the median of the ratio or difference over the rounds.
+Page faults, resident sets, allocations and instructions do not depend on what else the machine does. Where a count can
+hold the property, use it.
 
-The least time of either side, taken at different moments, moves with whatever runs beside the check.
+Most costs are such: a copy at every call, a kernel that is not taken, a park at every callback.
 
-### Counts are better
+| Figure | Where it comes from |
+|---|---|
+| the instructions of a stretch of a program, the locked ones among them, its calls of the system | `tests/tools/steps.py`: the processor stops behind every instruction |
+| the work of a tool of the bootstrap stage | the tools of `make counted`, which count the basic blocks they pass (`tests/native/blocks.c`) |
+| page faults and the largest resident set | `wait4`, as in `tests/tools/toolcost-check.py` |
+| the processor time of each thread | `/proc/PID/task/TID/schedstat`, as in `tests/tools/sessionwait-check.py` |
 
-Page faults, resident sets, allocations and instructions do not depend on the load. Where a count can hold the property,
-use it.
+A count does not see an instruction that has become slower.
+
+### Checks that bound a time
+
+Some costs are no count: whether two threads run at once, or what a start spends in the system. Such a check compares
+two runs that see the same load, one behind the other.
+
+It turns their order from round to round, and bounds the median of their ratio or difference over the rounds
+(`tests/tools/timed.py`). The least time of either side, taken at different moments, moves with whatever runs beside the
+check.
+
+### Where a round is beyond the bound
+
+A check is done where each of its first rounds is within the bound. Otherwise it makes all its further rounds, and
+judges all of them together, the first ones too. It is never repeated until it passes.
+
+### A figure that cannot be had
+
+A check that cannot have its figure prints `NOT HAD name: why`. That is neither a pass nor a failure of the code. The
+nightly's report counts such lines.
+
+The reason never comes from the figure. The processor does not stop behind an instruction, or the program's threads
+stood ready without a processor for a good part of their time.
+
+Or the reference run beside it was itself far slower than at its best. Then only a miss close to the bound is excused.
 
 ### A bound must bite
 
-The build without the improvement must fail the bound. Show that when the check is written.
+The build without the improvement must fail the bound. Show that when the check is written: alone and beside other work,
+with the mildest form of the defect that matters.
 
 ## Reading a resident set
 

@@ -57,7 +57,7 @@ SEMA_DEPS    := $(S0)/modes.o $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.
 
 vpath %.a68 src/sysio src/lex src/boot src/syntax src/sema src/ir src/engine src/backend src/driver rt/core
 
-.PHONY: all stage0 runtime check-vec check-vec-device check-cuda-tools check-maps check-level check-baseline check-simd check-operators check-install chartables realconsts version check-version check check-one check-two print-checks check-generated check-dispatch check-limits check-start check-options check-skill check-codes check-docs check-writes check-repl check-sep check-septime check-jit check-jit-corpus check-math check-ffi fuzz-ffi check-workers check-par fuzz-par check-modgen fuzz-mod check-modlife fuzz-modlife fuzz-publics fuzz-trims check-mcts check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf classification check-purity check-fp check-fp-stage1 check-lib web check-web web-toolchain web-package check-examples check-webpage check-interp-c clean
+.PHONY: all stage0 runtime counted check-vec check-vec-device check-cuda-tools check-maps check-level check-baseline check-simd check-operators check-install chartables realconsts version check-version check check-one check-two print-checks check-generated check-dispatch check-limits check-start check-options check-skill check-codes check-docs check-writes check-repl check-sep check-septime check-jit check-jit-corpus check-math check-ffi fuzz-ffi check-workers check-par fuzz-par check-modgen fuzz-mod check-modlife fuzz-modlife fuzz-publics fuzz-trims check-mcts check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf classification check-purity check-fp check-fp-stage1 check-lib web check-web web-toolchain web-package check-examples check-webpage check-interp-c clean
 all: stage0 runtime
 stage0: $(addprefix $(S0)/,$(PROGRAMS)) $(O)/share/pa68/level | $(O)/share/pa68/prelude $(O)/share/pa68/lib
 # (X134) the build directory has an installation's layout where its tools look for their standard prelude: from
@@ -586,7 +586,7 @@ check-ffi: runtime $(S0)/pa68run $(S0)/pa68i $(FFI_LIBS)
 # the row behind the name of one of its elements (C's array through its first element): the pass over the whole row before the
 # call in the texts; counted and bounded, with its way out (a name through an identity is one element), on the two compilers; no
 # place of an element in the frame of such a call (read from the native text, and a recursion under a shell's stack limit);
-# and whose the storage is asked without a lock: a name of the heap beside a variable's at 1, 4, 16 and 64 workers
+# and whose the storage is asked without a lock: the locked instructions of a call with a name of the heap
 > python3 tests/tools/cpad-check.py --compiler "$(S0)/pa68c --standard rt/prelude/standard.a68 --gnu" --rows tests/ffi/padtext_rows.a68
 > LD_LIBRARY_PATH=$(RT) python3 tests/tools/rowpass-check.py --compile "$(S0)/pa68nc --standard rt/prelude/standard.a68 --gnu -L $(RT)" \
 >   --compile "$(S0)/pa68nc --opt --standard rt/prelude/standard.a68 --gnu -L $(RT)" --compile "$(S0)/pa68cc --standard rt/prelude/standard.a68 --gnu -L $(RT)" \
@@ -826,7 +826,7 @@ check-fp-stage1: stage1 $(FFI_LIBS)
 # read from the native text of the interpreter that PA/68 has just built (a hole's alternative is a routine of its own)
 > python3 tests/tools/interpframes-check.py --text $(S1)/pa68run.s
 # (X104) a denotation costs the reference interpreter what an identity costs, once its instruction has run: the
-# interpreter of the bootstrap stage and the one PA/68 has just built (a time compared with a time of one moment)
+# interpreter of the bootstrap stage and the one PA/68 has just built (their instructions, counted)
 > python3 tests/tools/constcost-check.py "$(S0)/pa68run --standard $(CURDIR)/rt/prelude/standard.a68" "$(S1)/pa68run --standard $(CURDIR)/rt/prelude/standard.a68"
 check-gc: runtime
 > PA68_GC=stress,poison python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" \
@@ -1550,6 +1550,18 @@ check-run: $(S0)/pa68run
 > python3 tests/tools/run-check.py --engine $(S0)/pa68run --prereq $(PREREQ) --flags "--standard rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --allow tests/run/corpus-allow.txt --own tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68 --jobs $(CHECK_JOBS)
 
+# (X253) five tools of the bootstrap stage in a build of their own that counts the basic blocks they pass (tests/native/blocks.c), for
+# the checks that bound how much work a tool does: a count is the same beside any load, a time is not.  The rules are
+# this Makefile's, with a directory and flags of their own; check-limits alone makes it, so that no two targets that run
+# side by side write there
+COUNTED := pa68coerce pa68scope pa68effects pa68ir pa68c
+counted: $(O)/counted/blocks.o
+> $(MAKE) -j8 O=$(O)/counted PREREQ=$(PREREQ) GA68FLAGS="$(GA68FLAGS) -fsanitize-coverage=trace-pc -Wl,$(O)/counted/blocks.o -Wl,--wrap=memcpy,--wrap=memmove,--wrap=memset" $(addprefix $(O)/counted/stage0/,$(COUNTED))
+$(O)/counted/blocks.o: tests/native/blocks.c
+> mkdir -p $(O)/counted
+> rm -f $(addprefix $(O)/counted/stage0/,$(COUNTED))
+> $(CC) -std=gnu11 -O1 $(PA68_ARCH) -c tests/native/blocks.c -o $(O)/counted/blocks.o
+
 # the interactive engine (X6, plan/x6_design.md): transcripts of sessions
 # (the stage-0 engine's stack grows with the session it compiles: the limit is raised as the wrappers do)
 # the limits themselves: a recursion without an end under a small stack, and an allocation without an end under a
@@ -1610,8 +1622,12 @@ STACKEND_ALL = tests/stackend/future_awaited.a68 tests/stackend/dpar_for.a68 tes
 STACKEND_ALL += tests/stackend/main_pragmat.a68 tests/stackend/fail_main_pragmat.a68 tests/stackend/task_pragmat.a68 tests/stackend/fail_task_pragmat.a68 tests/stackend/floor.a68
 STACKEND_COMPILED = tests/stackend/future_lost.a68 tests/stackend/dpar_select.a68 tests/stackend/lost_text.a68
 STACKEND_ONE = tests/stackend/nested_end.a68
-check-limits: stage0 runtime $(addprefix $(S1)/,$(SHIPPED_S1))
+check-limits: stage0 runtime $(addprefix $(S1)/,$(SHIPPED_S1)) counted
 > python3 tests/tools/limited.py --self-test
+# (X253) and what the checks that bound a cost stand on: the counter of instructions on stretches of known length (tests/native/steps.c,
+# tests/tools/steps.py), and the rule for a figure that only a clock can give (tests/tools/timed.py)
+> python3 tests/tools/steps.py --self-test
+> python3 tests/tools/timed.py --self-test
 # (X137) the matrix ends a step with its whole group at its limit (the nightly once left a checker running)
 > python3 tests/tools/matrix.py --self-test
 # (X244) a recipe that runs parts side by side and is interrupted ends them, and what they started (tools/parts.sh)
@@ -1722,9 +1738,11 @@ check-limits: stage0 runtime $(addprefix $(S1)/,$(SHIPPED_S1))
 # tests/native/shapewrites.c; the block itself asked directly by tests/native/wholefile_test.c); and the unit of a
 # position where a text ends (tests/tools/positions-check.py)
 > python3 tests/tools/toolcost-check.py --build $(O) --core "$(RT_PRELUDES) --runtime rt/core/rtcore.a68"
-# (X173) what the front end's lookups cost as a program grows: four times the text in less than eight times the time
+# (X173) what the front end's lookups cost as a program grows: four times the text in less than six times the work
 # (tests/tools/lookupcost-check.py; a scan of every entry, as the lookups were until X173, grows with its square)
-> python3 tests/tools/lookupcost-check.py --build $(O)
+> python3 tests/tools/lookupcost-check.py --counted $(O)/counted/stage0
+# (X175) what the listing adds to a compilation of the compiler: page faults, resident set, work, against bounds
+> python3 tests/tools/listcost-check.py --counted $(O)/counted/stage0
 # (X188) what a mode built of 2 ** 28 parts costs where it is spelled, and what a refused program costs behind its error
 > python3 tests/tools/spellcost-check.py --build $(O) --tree $(CURDIR)
 > $(CC) -std=gnu11 -O1 $(PA68_ARCH) -shared -fPIC tests/native/shapewrites.c -o $(RT)/libshapewrites.so
@@ -2010,7 +2028,7 @@ check-vec: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68ir $(RT)/fake/opencl/libO
 >   || { echo "VEC APART: PA68_GC=$$g, status $$st, output $$(head -c 80 $(RT)/vec_apart/out)"; exit 1; }; done
 # (X177f) co-execution: what no program can time read from the source (the claim of the pool's helped computation behind
 # a division's moves home and plan, the layer's collections no cancellation points: tests/tools/claims-check.py, with
-# its planted defects), then by the wall clock on records calibrated on this machine (tests/tools/coexec-check.py)
+# its planted defects), then by the clock on records made from what the host took a moment before (tests/tools/coexec-check.py)
 check-coexec: runtime
 > python3 tests/tools/claims-check.py --self-test
 > python3 tests/tools/coexec-check.py --build $(S0)
@@ -2188,8 +2206,6 @@ check-ir: $(S0)/pa68ir $(S0)/pa68c
 > python3 tests/tools/golden-check.py --markdown --tool $(S0)/pa68ir --ext .opt.lst --flags "--standard rt/prelude/standard.a68 --source --opt" tests/ir/listing
 > python3 tests/tools/listing-check.py --build $(O) --flags "--standard rt/prelude/standard.a68" --gnu-prelude rt/prelude/ga68compat.a68 --self-test \
 >   --jobs $(CHECK_JOBS) --modules $(ALL_MODULES) --compiler src/driver/pa68c.a68 src/ir/opt.a68 -- tests/run/*.a68 tests/run/*.a68.md tests/ir/listing/*.a68 tests/ir/listing/*.a68.md
-# (X175) what the listing adds to a compilation of the compiler at stage 0: page faults, resident set, time, against bounds
-> python3 tests/tools/listcost-check.py --build $(O)
 # (X157) a module with a postlude, with a standard prelude that has not the routines for the postludes pending: E-IR-6
 > $(S0)/pa68ir --standard tests/ir/standard/bare.a68 tests/ir/standard/postlude.a68 2>&1 >/dev/null | grep -q "error E-IR-6: a module has a postlude" || \
 >   { echo "IR FAIL tests/ir/standard/postlude.a68 with a bare standard environment: E-IR-6 is expected"; exit 1; }

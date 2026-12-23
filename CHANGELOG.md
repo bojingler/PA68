@@ -7,6 +7,13 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-23
 
+- **X253**: the checks that bound a cost say the same beside any load. Seven that timed a call, an element or a value
+  count instructions now (`tests/tools/steps.py`: the processor stops behind every one), and two that timed the tools of
+  the bootstrap stage count the basic blocks they pass (`make counted`), in a tenth and in half of the time.
+  Co-execution is judged within each division, a session by the processor time of its threads, and a start's time
+  against a C program that asks the system for as much. Where a round is beyond a bound a check makes all its further
+  rounds and judges them together (`tests/tools/timed.py`). `NOT HAD name: why` is the line of a figure the machine did
+  not give, and the nightly's report counts it.
 - **X254**: the manifest, the companions M, F and V, the conformance statement and `spec/observability.md` say what is built:
   every row of the conformance statement is implemented, chosen by the manifest or excluded by name, `spec/modules.md` has
   no renaming on import, and their references name the chapters that `doc/` has now. `make check-docs` fails for a

@@ -93,7 +93,7 @@ it holds.
 | `check-gc` | the collector under stress |
 | `check-par` | parallel clauses, by generated programs |
 | `check-writes` | when a program writes, seen from outside |
-| `check-limits` | what happens when storage or a stack runs out, and what the tools ask of the system |
+| `check-limits` | what happens when storage or a stack runs out, what the tools ask of the system, and how their work grows |
 
 ### Modules, C and devices
 

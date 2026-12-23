@@ -54,8 +54,10 @@ The loader relocates it at every start.
 
 ### How it is checked
 
-`make check-start` bounds the page faults of a start, the storage it holds, and its time as a multiple of a C program's
-(`tests/tools/startcost-check.py`). One of its programs is made of modules compiled apart.
+`make check-start` bounds the page faults of a start, the storage it holds, its instructions and its calls of the system.
+Its time is held against a C program's that asks the system for as much (`tests/tools/startcost-check.py`).
+
+One of its programs is made of modules compiled apart.
 
 ## The units of a runtime core
 

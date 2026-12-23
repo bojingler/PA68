@@ -46,8 +46,10 @@ It also compares the decoding of texts of every kind with Python's.
 
 ## How the front end grows with a program
 
-`tests/tools/lookupcost-check.py` generates programs of several shapes at two sizes, and bounds how the time grows from
+`tests/tools/lookupcost-check.py` generates programs of several shapes at two sizes, and bounds how the work grows from
 one to the other. A lookup that scans everything fails it; one that follows a chain of its key passes.
+
+The work is [a count](rules.md#count-what-can-be-counted), so the check says the same beside any load.
 
 A new table of the front end gets its shape there. Its key holds everything that one lookup asks, as the word and the
 range for a mode indication, and nothing that changes while the table grows.

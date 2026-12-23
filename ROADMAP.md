@@ -337,9 +337,6 @@ One to three lines each, what is open and where its details are. What has been d
 
 ### Checks, tools, documents
 
-- [Beta 1] The checks that bound a time (`cbcost`, `readycost`, `coexec`) miss their bounds beside two other heavy runs
-  and pass when repeated: a miss is to be measured again by the check itself, beside a build without the change or in
-  more rounds, before it counts.
 - [later] Measurements a platform: one tool, one file a platform, the same tables, so that platforms can be compared.
   Behind the first round of optimisations; `doc/` itself states no figure.
 - [later] `pa68parse` alone refuses a program that applies a monadic operator an access clause reveals: without the

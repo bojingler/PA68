@@ -1,65 +1,70 @@
 #!/usr/bin/env python3
-"""cbcost-check.py --nc "COMMAND ..." --cc "COMMAND ..." --lib DIR [--runs N]: what a callback costs (X215).
+"""cbcost-check.py --nc "COMMAND ..." --cc "COMMAND ..." --lib DIR [--table]: what a callback costs.
 
 A routine given to a C function is called through a stub, the adapter of its signature and the runtime's boundary around
-it (pa_x_cb_enter, pa_x_cb_leave: rt/c/pa68par.c); nothing of it shows in a program's output, only in its time.  The
-program here sorts 200000 integers ten times with the C library's qsort, each time once with a comparison of C's (the
-test library's, by its address) and once with a routine of the program's that does the same, the two one after the
-other in a round, and prints the nanoseconds a comparison of each took.  The difference is what the trampoline adds to a
-comparison (with the routine's own call and its body): measured 6.6 ns natively and 5.3 ns through C (2026-12-13, X215),
-where a park of the thread at every callback adds 20 ns more.  It runs with four workers whose threads a loop has
-started (a park costs what it costs only then), natively and through C, N (3) times; the median of the differences is
-bounded by 14 ns.  Within one run the two sorts alternate, so the load beside the check moves both (X185)."""
-import argparse, os, statistics, sys, tempfile
-import limited
-from limited import run_limited
+it (pa_x_cb_enter, pa_x_cb_leave: rt/c/pa68par.c); nothing of it shows in a program's output, only in what it costs.
+The program here sorts the same 200 integers with the C library's qsort, once with a comparison of C's (the test
+library's, by its address) and once with a routine of the program's that does the same, and counts the instructions of
+both (tests/tools/steps.py).  The difference, a comparison, is what the trampoline adds to it (with the routine's own
+call and its body).  The program runs with four workers whose threads a loop has started: a park of the thread costs what
+it costs only then.
 
-PROGRAM = """PR link "pa68ffitest" PR
-BEGIN
-  MODE Cmp = PROC (REF INT, REF INT) INT32;
+Bounded are, natively and through C:
+
+  - the instructions a callback adds: 237 natively and 192 through C as measured; a lock taken at every callback adds 67,
+    a park 92, writing to every line of a room of four kilobytes 334;
+  - the instructions among them that lock the bus, and the calls of the system: none for a callback (a park, a lock taken
+    or a shared counter at every callback is one at least; the sort as a whole has a few, whatever its length).
+
+--table prints the counts and passes."""
+import argparse, os, sys, tempfile
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import steps
+
+N = 200
+PROGRAM = 'PR link "pa68ffitest" PR\n' + steps.LINK + "BEGIN\n" + steps.PROLOGUE + """  MODE Cmp = PROC (REF INT, REF INT) INT32;
   PROC (REF INT, INT, INT, Cmp) VOID qsort_routine = NEST C "qsort";
   PROC (REF INT, INT, INT, FOREIGN) VOID qsort_c = NEST C "qsort";
   PROC FOREIGN c_cmp = NEST C "ffitest_cmp64_address";
-  PROC INT c_count = NEST C "ffitest_compared_count";
-  PROC INT clock = NEST C "ffitest_ns";
   [] INT warm = DPAR FOR i TO 4096 DO i * i OD;
-  INT n = 200000, rounds = 10; INT compared := 0;
+  INT n = %d; INT compared := 0;
   PROC ascending = (REF INT a, REF INT b) INT32: BEGIN compared +:= 1; SHORTEN SIGN (a - b) END;
-  REF [] INT data = HEAP [1 : n] INT; INT seed := warm[2];
-  PROC fill = VOID: FOR i TO n DO seed := (seed * 1103515245 + 12345) MOD 2147483648; data[i] := seed OD;
-  INT tc := 0, tr := 0, cc := 0;
-  TO rounds DO
-    fill; INT t0 = clock; qsort_c (data[1], n, 8, c_cmp); tc +:= clock - t0; cc +:= c_count;
-    fill; INT t1 = clock; qsort_routine (data[1], n, 8, ascending); tr +:= clock - t1
-  OD;
-  print ((fixed (tc / cc, 0, 3), " ", fixed (tr / compared, 0, 3), newline))
+  REF [] INT data = HEAP [1 : n] INT;
+  PROC fill = VOID: BEGIN INT seed := warm[2]; FOR i TO n DO seed := (seed * 1103515245 + 12345) MOD 2147483648; data[i] := seed OD END;
+  FOREIGN cmp = c_cmp;
+  TO 2 DO
+    count ("nothing", VOID: SKIP);
+    fill; count ("c", VOID: qsort_c (data[1], n, 8, cmp));
+    fill; compared := 0; count ("routine", VOID: qsort_routine (data[1], n, 8, ascending));
+    print (("compared ", whole (compared, 0), newline))
+  OD
 END
-"""
-BOUND = 14.0
+""" % N
+BOUND = {"native": 270, "through C": 220}   # (instructions a callback)
+FEW = 0.05                                    # (locked instructions and calls of the system a callback: less than one in twenty)
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--nc", required=True); ap.add_argument("--cc", required=True); ap.add_argument("--lib", required=True)
-    ap.add_argument("--runs", type=int, default=3)
-    a = ap.parse_args()
-    failed = False
+    ap.add_argument("--nc", required=True); ap.add_argument("--cc", required=True); ap.add_argument("--lib", required=True); ap.add_argument("--table", action="store_true")
+    a = ap.parse_args(); bad = 0
     with tempfile.TemporaryDirectory(prefix="cbcost.") as d:
-        src = os.path.join(d, "cbcost.a68"); open(src, "w").write(PROGRAM)
-        for name, cmd in (("native", a.nc), ("through C", a.cc)):
-            exe = os.path.join(d, "cbcost_" + name.split()[0])
-            r = run_limited(cmd.split() + ["-L", a.lib, "-o", exe, src], 600)
-            if r.returncode != 0: print(f"FAIL cbcost {name}: the program does not compile:\n{r.stderr[-2000:]}"); failed = True; continue
-            diffs = []
-            for k in range(a.runs):
-                r = run_limited([exe], 300, env=dict(os.environ, PA68_WORKERS="4", LD_LIBRARY_PATH=a.lib, PA68_MEASURE_NS="0", PA68_CHUNK_NS="0"))
-                if r.returncode != 0: print(f"FAIL cbcost {name}: status {r.returncode}\n{r.stderr[-2000:]}"); failed = True; break
-                c, routine = (float(x) for x in r.stdout.split())
-                diffs.append(routine - c)
-            if diffs:
-                m = statistics.median(diffs)
-                ok = m <= BOUND
-                print(f"{'PASS' if ok else 'FAIL'} cbcost {name}: a callback adds {m:.2f} ns to a comparison (median of {len(diffs)}, bound {BOUND} ns; {', '.join('%.2f' % x for x in diffs)})")
-                failed |= not ok
-    sys.exit(1 if failed else 0)
+        try:
+            s = steps.Steps(d)
+            for name, command in (("native", a.nc), ("through C", a.cc)):
+                exe = s.compiled(command + " -L " + a.lib, "cbcost_" + name.split()[0], PROGRAM)
+                got = s.cases([exe], {"PA68_WORKERS": "4", "PA68_MEASURE_NS": "0", "PA68_CHUNK_NS": "0", "LD_LIBRARY_PATH": a.lib})
+                compared = int(s.output.rstrip().rsplit(" ", 1)[1])
+                if compared < N: raise steps.Failed("%s: the routine was called %d times" % (name, compared))
+                adds, locked, calls = ((r - c) / compared for r, c in zip(got["routine"], got["c"]))
+                print("cbcost: %-9s a callback adds %.1f instructions to a comparison (bound %d), %.3f of them locked and %.3f calls of the system (bound %.2f; %d comparisons)"
+                      % (name, adds, BOUND[name], locked, calls, FEW, compared))
+                if a.table: continue
+                if adds > BOUND[name]: bad += 1; print("FAIL cbcost %s: a callback adds %.1f instructions, more than %d" % (name, adds, BOUND[name]))
+                if locked > FEW or calls > FEW: bad += 1; print("FAIL cbcost %s: a callback takes a lock or calls the system: %.3f locked instructions, %.3f calls a callback" % (name, locked, calls))
+        except steps.NotHad as e: steps.not_had("cbcost", e); return 0
+        except steps.Failed as e: print("FAIL cbcost: %s" % e); return 1
+    print("cbcost: %d failures" % bad)
+    return 1 if bad else 0
 
-if __name__ == "__main__": main()
+if __name__ == "__main__":
+    sys.exit(main())

@@ -225,8 +225,9 @@ A **golden** is the expected output of a test, in a file beside it.
 |---|---|
 | **the whole check** | `make check`. It has two halves, `check-one` and `check-two`, which may run side by side |
 | **the nightly**, **the matrix** | `make nightly`: every check, and every generator at length, with a report ([validation.md](validation.md#the-nightly-matrix)). It runs behind the landings of a day |
-| **cost check** | a check that bounds what something costs: storage, page faults or time |
+| **cost check** | a check that bounds what something costs: storage, page faults, instructions or time ([the rules](validation/rules.md#checks-that-bound-a-cost)) |
 | **timing check** | a cost check for time. It compares within a round, and bounds [the median over the rounds](validation/rules.md#checks-that-bound-a-time) |
+| **NOT HAD** | the line of a check that could not have its figure on the machine as it was: neither a pass nor a failure |
 | **FLAKE** | the line that a harness prints where a tool died by itself and was run again |
 
 ### Generated programs

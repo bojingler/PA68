@@ -48,7 +48,13 @@ def summarise(text):
         line = line.strip()
         for i, p in enumerate(SUMMARY):
             if p.match(line): found[i] = line
-    return "; ".join(found[i] for i in sorted(found)) or "-"
+    told = not_had(text)
+    return "; ".join([found[i] for i in sorted(found)] + (["%d figures not had" % len(told)] if told else [])) or "-"
+
+def not_had(text):
+    """(X253) the lines of the checks for figures that could not be had on the machine as it was: neither passes nor failures of
+    the code, so the report counts and shows them (tests/tools/steps.py, timed.py)"""
+    return [line.strip() for line in text.split("\n") if line.startswith("NOT HAD ")]
 
 last_group = [0]   # (X137) the process group of the last step: the self-test asks after it
 
@@ -91,7 +97,9 @@ def self_test():
     shutil.rmtree(d, ignore_errors=True)
     ok = status == "FAIL (timeout)" and secs < 30 and not alive
     print("matrix: a step that leaves children behind, ended at its limit: %s (%s, %.1f s%s)" % ("ok" if ok else "FAIL", status, secs, "; its group lives on" if alive else ""))
-    return 0 if ok else 1
+    said = summarise("run: 3 programs\nNOT HAD startcost: no single step\nrun: 4 programs\n") == "run: 4 programs; 1 figures not had" and summarise("run: 4 programs") == "run: 4 programs"
+    print("matrix: a figure that could not be had is counted in a step's summary: %s" % ("ok" if said else "FAIL"))
+    return 0 if ok and said else 1
 
 def versions(repo):
     def out(cmd):
@@ -144,16 +152,17 @@ def main():
         halves = "".join("(%s -k %s > %s 2>&1; echo '%s: status '$?) & " % (" ".join(bmake), h, log, h)
                          for h, log in zip(("check-one", "check-two"), halflogs))
         steps += [(level + "-build", bmake + ["-j8", "stage0", "runtime"]), (level + "-scan", bmake + ["check-level"]),
-                  (level + "-check", ["bash", "-c", halves + "wait; grep -h -E '^(run|golden|gc|style|corpus|fuzz): ' %s %s | tail -n 20; "
+                  (level + "-check", ["bash", "-c", halves + "wait; grep -h -E '^(run|golden|gc|style|corpus|fuzz): |^NOT HAD ' %s %s | tail -n 20; "
                                       "! grep -h -F 'make: ***' %s %s" % tuple(halflogs * 2)])]
     only = set(a.only.split(",")) if a.only else None; skip = set(a.skip.split(",")) if a.skip else set()
     steps = [(n, c) for n, c in steps if (only is None or n in only) and n not in skip]
-    rows = []; failed = []
+    rows = []; failed = []; untold = []
     print("matrix %s: %d steps, logs in %s" % (a.date, len(steps), logdir), flush=True)
     for name, cmd in steps:
         status, summary, secs, log = run_step(name, cmd, logdir, a.timeout)
         rows.append((name, status, summary, secs)); print("%-22s %-16s %7.0f s  %s" % (name, status, secs, summary), flush=True)
         if status != "ok": failed.append((name, log))
+        with open(log, errors="replace") as f: untold += [(name, line) for line in not_had(f.read())]
     report = os.path.join(out, a.date + ".md")
     with open(report, "w") as f:
         f.write("# PA/68 validation matrix, %s\n\n" % a.date)
@@ -162,13 +171,14 @@ def main():
         for name, status, summary, secs in rows: f.write("| %s | %s | %s | %.0f s |\n" % (name, status, summary.replace("|", "/"), secs))
         f.write("\n## Versions\n\n" + "".join("- %s: %s\n" % v for v in versions(repo)))
         f.write("\nGenerated programs: seed %d (report), %d (pa68), %d (ga68), %d (calls of C functions), %d each; disagreements, if any, under `%s/fuzz-<profile>/`.\n" % (seed, seed + 1, seed + 2, seed + 3, a.count, logdir))
+        if untold: f.write("\n## Figures not had\n\n" + "".join("- %s: %s\n" % x for x in untold))
         if failed:
             f.write("\n## Failures\n")
             for name, log in failed:
                 tail = open(log, errors="replace").read().split("\n")[-40:]
                 f.write("\n### %s\n\n```\n%s\n```\n" % (name, "\n".join(tail)))
     shutil.copyfile(report, os.path.join(out, "latest.md"))
-    print("report: %s (%d failed)" % (report, len(failed)))
+    print("report: %s (%d failed, %d figures not had)" % (report, len(failed), len(untold)))
     sys.exit(1 if failed else 0)
 
 if __name__ == "__main__": main()

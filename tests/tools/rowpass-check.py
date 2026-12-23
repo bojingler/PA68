@@ -18,12 +18,13 @@
    four routines are read from the text, and each is far below an element's size; and the program, whose routine
    calls itself twelve thousand times through such a call, runs under the stack limit of a shell (eight
    megabytes soft, where a place of an element a level is fifty megabytes).
-3. Whose the storage is, asked without a lock (tests/ffi/padworkers.a68).  A name of the heap is asked for, a name
-   of a local variable is not; the bodies of a parallel loop call a C function with the one and with the other.
-   At 1, 4, 16 and 64 workers the loop with the heap's name takes at most FACTOR times the loop with the
-   variable's, by the median over five turns of the ratio of the two loops of a turn (X185: the least of either over the
-   turns may come from another moment; asked of the loader, which has one lock for every thread, it took three times as
-   long with one worker and sixty times from four on).
+3. Whose the storage is, asked without a lock.  A name of the heap is asked for, a name of a local variable is not: the
+   instructions of a call with the one and with the other are counted (tests/tools/steps.py), in a program with four
+   workers whose threads a loop has started.  Neither has an instruction that locks the bus or a call of the system,
+   so nothing at such a call is waited for, however many threads make it, and the question takes at most ASKED
+   (100) instructions (measured 43 natively and 40 through C; asked of the loader, which has one lock for every
+   thread, 197 and 193 with two locked ones, and sixty times the time from four workers on; behind a mutex of the runtime's
+   own 105 and 102, with two).
 4. The copies of row values are given back (X139, X153; tests/ffi/rowcopies.a68).  A row value whose elements are not
    the program's own (a string denotation) is handed over as a copy, freed behind the call, and behind the bracket
    of a call marked BLOCKING, whose copies are made before it: two hundred thousand calls with a denotation of 500
@@ -34,11 +35,22 @@ program, so the engines are the two compilers.
 Usage: rowpass-check.py --compile "COMMAND ..." [--compile "COMMAND ..."]... [--text "COMMAND ..."] [--tree DIR] [--show]
 (--compile: the commands that compile a program, pa68nc and pa68cc with the prelude and -L; --text: pa68c --native
 with the prelude; the test library is found at run time through LD_LIBRARY_PATH)"""
-import argparse, os, re, resource, statistics, sys, tempfile
-import cost
+import argparse, os, re, resource, sys, tempfile
+import cost, steps
 from limited import run_limited
 
-FACTOR = 4; ELEMENT = 4048; FRAME = 1024
+ASKED = 100; FEW = 0.05; ELEMENT = 4048; FRAME = 1024
+OWNER_CALLS = 200
+OWNER = 'PR link "pa68ffitest" PR\n' + steps.LINK + "BEGIN\n" + steps.PROLOGUE + """  MODE ByteWord = STRUCT (INT8 a, INT b);
+  PURE PROC (REF ByteWord, INT32) INT c_pure_bytes = NEST PURE C "ffitest_p_bytes";
+  [] INT warm = DPAR FOR i TO 4096 DO i * i OD;
+  INT32 none = SHORTEN 0; INT s := warm[2];
+  REF ByteWord h = HEAP ByteWord := (SHORTEN SHORTEN SHORTEN 1, 7);
+  PROC of_the_heap = VOID: TO %d DO s +:= c_pure_bytes (h, none) + 1 OD;
+  PROC of_a_variable = VOID: BEGIN ByteWord v := (SHORTEN SHORTEN SHORTEN 1, 7); TO %d DO s +:= c_pure_bytes (v, none) + 1 OD END;
+  TO 2 DO count ("nothing", VOID: SKIP); count ("heap", of_the_heap); count ("variable", of_a_variable) OD
+END
+""" % (OWNER_CALLS, OWNER_CALLS)
 FRAME_OUTPUT = "617266377 617266377 2331401908 7407196536000"
 
 def shells_stack():
@@ -89,23 +101,18 @@ def main():
             if a.show: print("  padframe under a shell's stack, %s: status %s, %s" % (" ".join(command.split()[:2]), r.returncode, r.stdout.strip()[:60]))
             if r.returncode != 0 or r.stdout.strip() != FRAME_OUTPUT:
                 bad += 1; print("ROWPASS FAIL: padframe.a68 under the stack limit of a shell: status %s, written %s\n%s" % (r.returncode, r.stdout.strip()[:60], r.stderr[:300]))
-        for k, command in enumerate(a.compile):
-            exe = compiled(a, command, "tests/ffi/padworkers.a68", tmp, env, "padworkers%d" % k)
-            if not exe: bad += 1; runs += 1; continue
-            for workers in (1, 4, 16, 64):
-                runs += 1
-                r = run_limited([exe], 300, cwd=a.tree, env=dict(env, PA68_WORKERS=str(workers)))
-                turns = [[int(x) for x in l.split()] for l in r.stdout.splitlines() if re.fullmatch(r"\d+ \d+", l.strip())]
-                if r.returncode != 0 or len(turns) != 5:
-                    bad += 1; print("ROWPASS FAIL: padworkers.a68 at %d workers: status %s, %d turns\n%s" % (workers, r.returncode, len(turns), r.stderr[:300])); continue
-                heap, variable = min(t[0] for t in turns), min(t[1] for t in turns)
-                ratio = statistics.median(t[0] / max(t[1], 1) for t in turns)
-                if a.show: print("  %s, %d workers: the heap's name %.2f times a variable's, the median of %d turns (at the least %.2f ns a call and %.2f)"
-                                 % (" ".join(command.split()[:2]), workers, ratio, len(turns), heap / 4000000, variable / 4000000))
-                if ratio > FACTOR:
-                    bad += 1; print("ROWPASS FAIL: at %d workers a call with a name of the heap takes %.2f times one with a variable's, the median of %d turns (at the least %.2f ns and %.2f): more than %d times (is a lock taken to ask whose the storage is?)"
-                                    % (workers, ratio, len(turns), heap / 4000000, variable / 4000000, FACTOR))
-    print("rowpass: %d runs (the pass over a row behind a name and its way out, counted and bounded; the copies given back; the frames of such calls; whose the storage is at 1 to 64 workers), %d wrong or beyond a bound" % (runs, bad))
+        try:
+            counts = steps.Steps(tmp)
+            for k, command in enumerate(a.compile):
+                runs += 1; what = "natively" if "pa68nc" in command.split()[0] else "through C"
+                got = counts.cases([counts.compiled(command, "owner%d" % k, OWNER)], {"PA68_WORKERS": "4", "PA68_MEASURE_NS": "0", "PA68_CHUNK_NS": "0", "LD_LIBRARY_PATH": os.environ.get("LD_LIBRARY_PATH", "")})
+                heap, variable = ([x / OWNER_CALLS for x in got[name]] for name in ("heap", "variable"))
+                if a.show: print("  %s: a call with a name of the heap takes %.0f instructions, %.0f with a variable's; %.2f of them locked, %.2f calls of the system" % (what, heap[0], variable[0], heap[1], heap[2]))
+                if heap[0] - variable[0] > ASKED: bad += 1; print("ROWPASS FAIL: %s a call with a name of the heap takes %.0f instructions more than one with a variable's: more than %d" % (what, heap[0] - variable[0], ASKED))
+                if max(heap[1:] + variable[1:]) > FEW: bad += 1; print("ROWPASS FAIL: %s a call with such a name takes a lock to ask whose the storage is: %.2f locked instructions, %.2f calls of the system" % (what, heap[1], heap[2]))
+        except steps.NotHad as e: steps.not_had("rowpass", e)
+        except steps.Failed as e: bad += 1; print("ROWPASS FAIL: %s" % e)
+    print("rowpass: %d runs (the pass over a row behind a name and its way out, counted and bounded; the copies given back; the frames of such calls; whose the storage is, asked without a lock), %d wrong or beyond a bound" % (runs, bad))
     sys.exit(1 if bad else 0)
 
 if __name__ == "__main__":

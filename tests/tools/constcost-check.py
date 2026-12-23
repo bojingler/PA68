@@ -1,69 +1,51 @@
 #!/usr/bin/env python3
-"""constcost-check.py [--bound R] [--runs N] INTERPRETER...: what a denotation costs the reference interpreter (X104).
+"""constcost-check.py [--bound R] INTERPRETER...: what a denotation costs the reference interpreter.
 
-Until X104 the reference interpreter converted the text of a denotation every time its instruction was executed
-(a real by the exact reader of NUMTEXT, an integer digit by digit), and asked the mode table for the canonical mode
-of the instruction's mode on the way.  A program does not show that; only its time does.  So two programs are run,
-alike but in one thing: the first adds three real and two integer denotations a turn of a loop, the second the same
-values through identities declared before the loop.  The time of the first is at most R (1.25) times that of the
-second: a denotation costs what an identity costs, once its instruction has been executed.  The build before X104
-takes 1.3 to 1.6 times.  Each interpreter runs both programs in N (3) rounds, one after the other in a round (the order
-turned every round), and the ratio of the two times of a round is formed, its median over the rounds bounded (X185: the
-least time of either program, taken at other moments, read 1.43 under a validation's lanes and 0.99 to 1.09 alone; the
-two runs of a round see one load; a failure under a very heavy load is read before it is believed).  The interpreters are given with their switches, the standard prelude
-among them, e.g. "build/stage0/pa68run --standard rt/prelude/standard.a68"."""
-import argparse, os, statistics, sys, tempfile, time
+The reference interpreter keeps the value of a denotation from the first execution of its instruction on.  Converted at
+every execution (a real by the exact reader of NUMTEXT, an integer digit by digit), it costs far more than an identity,
+and no output shows it.  So a loop is run that adds three real and two integer denotations a turn, and one that adds
+the same values through identities declared before it, and the instructions the interpreter executes for a turn of
+either are counted (tests/tools/steps.py: the interpreted program brackets the loops by the library's calls).  The first
+takes at most R (1.10) times those of the second: a denotation costs what an identity costs (measured 0.98 at the
+bootstrap stage and 0.96 where the interpreter is built by PA/68; converted at every execution 3.97 and 2.76).
+
+The interpreters are given with their switches, the standard prelude among them, e.g. "build/stage0/pa68run --standard
+rt/prelude/standard.a68"."""
+import argparse, os, sys, tempfile
 import limited
-from limited import run_limited
+import steps
 
-TURNS = 200000
-WITH_DENOTATIONS = """BEGIN
-  REAL s := 0.0; INT k := 0;
-  FOR i TO %d DO s := s + 0.125 - 0.0625 + 1.5; k := k + 3 - 1 OD;
-  print ((fixed (s, 0, 1), " ", whole (k, 0), new_line))
+TURNS = 40
+PROGRAM = steps.LINK + "BEGIN\n" + steps.PROLOGUE + """  REAL s := 0.0; INT k := 0; REAL eighth = 0.125, sixteenth = 0.0625, one_and_a_half = 1.5; INT three = 3, one = 1;
+  PROC denotations = (INT n) VOID: TO n DO s := s + 0.125 - 0.0625 + 1.5; k := k + 3 - 1 OD;
+  PROC identities = (INT n) VOID: TO n DO s := s + eighth - sixteenth + one_and_a_half; k := k + three - one OD;
+  denotations (1); identities (1);   { the first execution of every instruction is behind }
+  count ("nothing", VOID: denotations (0)); count ("denotations", VOID: denotations (%d));
+  count ("nothing", VOID: identities (0)); count ("identities", VOID: identities (%d));
+  print ((fixed (s, 0, 4), " ", whole (k, 0), new_line))
 END
-""" % TURNS
-WITH_IDENTITIES = """BEGIN
-  REAL s := 0.0; INT k := 0; REAL eighth = 0.125, sixteenth = 0.0625, one_and_a_half = 1.5; INT three = 3, one = 1;
-  FOR i TO %d DO s := s + eighth - sixteenth + one_and_a_half; k := k + three - one OD;
-  print ((fixed (s, 0, 1), " ", whole (k, 0), new_line))
-END
-""" % TURNS
-WANT = "%s %d" % ("%.1f" % (TURNS * 1.5625), TURNS * 2)
+""" % (TURNS, TURNS)
+WANT = "%.4f %d" % ((TURNS + 1) * 2 * 1.5625, (TURNS + 1) * 4)
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--bound", type=float, default=1.25); ap.add_argument("--runs", type=int, default=3)
+    ap.add_argument("--bound", type=float, default=1.10)
     ap.add_argument("interpreters", nargs="+")
-    a = ap.parse_args()
-    bad = 0
+    a = ap.parse_args(); bad = 0
     with tempfile.TemporaryDirectory(prefix="constcost-") as tmp:
-        env = dict(os.environ, TMPDIR=tmp)
-        progs = []
-        for name, text in (("denotations", WITH_DENOTATIONS), ("identities", WITH_IDENTITIES)):
-            path = os.path.join(tmp, name + ".a68")
-            with open(path, "w") as f: f.write(text)
-            progs.append((name, path))
-        for interp in a.interpreters:
-            least = {}; wrong = None; rounds = []
-            for k in range(a.runs):
-                spent = {}
-                for name, path in (progs if k % 2 == 0 else progs[::-1]):
-                    t = time.perf_counter()
-                    r = run_limited(interp.split() + [path], 600, cwd=tmp, env=env)
-                    dt = time.perf_counter() - t
-                    if r.returncode != 0 or r.stdout.strip() != WANT:
-                        wrong = "%s: status %s, %r where %r is expected %s" % (name, r.returncode, r.stdout.strip()[:40], WANT, r.stderr.strip()[-200:])
-                    least[name] = min(least.get(name, dt), dt); spent[name] = dt
-                rounds.append(spent["denotations"] / spent["identities"])
-            what = interp.split()[0]
-            if wrong:
-                print("CONSTCOST FAIL %s: %s" % (what, wrong)); bad += 1; continue
-            ratio = statistics.median(rounds)
-            print("constcost: %s: %.2f times, the median of %d rounds (%s; the least times %.3f s with denotations, %.3f s with identities), at most %.2f"
-                  % (what, ratio, len(rounds), " ".join("%.2f" % x for x in rounds), least["denotations"], least["identities"], a.bound))
-            if ratio > a.bound:
-                print("CONSTCOST FAIL %s: a denotation costs %.2f times what an identity costs (at most %.2f)" % (what, ratio, a.bound)); bad += 1
+        try:
+            s = steps.Steps(tmp); path = os.path.join(tmp, "turns.a68")
+            with open(path, "w") as f: f.write(PROGRAM)
+            for interp in a.interpreters:
+                what = interp.split()[0]
+                got = s.cases(interp.split() + ["-L", tmp, path], limit=600)
+                last = s.output.strip().splitlines()[-1]
+                if last != WANT: print("CONSTCOST FAIL %s: %r where %r is expected" % (what, last[:60], WANT)); bad += 1; continue
+                d, i = got["denotations"][0] / TURNS, got["identities"][0] / TURNS
+                print("constcost: %s: %.3f times (%.0f instructions a turn with denotations, %.0f with identities), at most %.2f" % (what, d / i, d, i, a.bound))
+                if d > a.bound * i: print("CONSTCOST FAIL %s: a denotation costs %.3f times what an identity costs (at most %.2f)" % (what, d / i, a.bound)); bad += 1
+        except steps.NotHad as e: steps.not_had("constcost", e)
+        except steps.Failed as e: print("CONSTCOST FAIL %s" % e); bad += 1
     limited.report_flakes()
     sys.exit(1 if bad else 0)
 

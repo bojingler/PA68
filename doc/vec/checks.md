@@ -46,8 +46,14 @@ knows what it held and with the belief alone. The outcome must be the same.
 ## Co-execution: `make check-coexec`
 
 `tests/tools/coexec-check.py` times divided computations on a simulated device that sleeps the time of its record. Where
-both sides are about equally fast, the divided run must gain. Where the device is far slower, everything goes to the
-host.
+neither side is far slower than the other, the divided run must gain.
+
+The model must divide most of the offers, and the idle workers must be called and come. An offer that it keeps whole
+because the division before it was late is not counted.
+
+An offer during which its threads waited for a processor gives no time.
+
+Where the device is far slower, everything goes to the host, and the instructions of that decision are counted.
 
 `tests/native/help_test.c` holds the pool's helped computation (`make check-workers`).
 
