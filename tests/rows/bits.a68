@@ -1,0 +1,46 @@
+COMMENT Bits pack of the truth values of a row (RR 10.2.3.8.l), on every engine: the last one is the least significant bit, and more
+  of them than the width are left undefined by the Report: the failure of the bounds under the bounds check, at the call
+  (tests/run/bits_unchecked.a68 is the same without the check).  The standard input names the case and a number, how many
+  truth values there are or where the row begins; tests/tools/rows-check.py runs the cases of bits.cases.  What each must
+  yield is worked out from the rule of `true_at`, not taken from an engine. COMMENT
+BEGIN
+  INT which; read (which);
+  PROC number = INT: BEGIN INT how, off; read ((how, off)); (how = 0 | off |: how = 1 | max_int - off | - max_int - 1 + off) END;
+  INT given = number;
+  PROC true_at = (INT i) BOOL: (i * i + i OVER 3) MOD 7 < 3;
+  { n truth values from the lower bound l on; the row may end at the largest integer }
+  PROC truths = (INT n, l) [] BOOL: BEGIN [l : l + (n - 1)] BOOL t; FOR i TO n DO t[l + (i - 1)] := true_at (i) OD; t END;
+  PROC show = ([] BOOL r) VOID: FOR i FROM LWB r TO UPB r DO print ((r[i] | "1" | "0")) OD;
+  PROC pack8 = VOID: BEGIN SHORT SHORT SHORT BITS b = short_short_short_bits_pack (truths (given, 1)); show (b) END;
+  PROC pack16 = VOID: BEGIN SHORT SHORT BITS b = short_short_bits_pack (truths (given, 1)); show (b) END;
+  PROC pack32 = VOID: BEGIN SHORT BITS b = short_bits_pack (truths (given, 1)); show (b) END;
+  PROC pack64 = VOID: BEGIN BITS b = bits_pack (truths (given, 1)); show (b) END;
+  PROC pack128 = VOID: BEGIN LONG BITS b = long_bits_pack (truths (given, 1)); show (b) END;
+  PROC pack256 = VOID: BEGIN LONG LONG BITS b = long_long_bits_pack (truths (given, 1)); show (b) END;
+  { rows that begin where the number says }
+  PROC from64 = VOID: show (bits_pack (truths (64, given)));
+  PROC over64 = VOID: show (bits_pack (truths (65, given)));
+  PROC from128 = VOID: show (long_bits_pack (truths (128, given)));
+  PROC over128 = VOID: show (long_bits_pack (truths (129, given)));
+  { no truth value at all, however far apart the bounds lie }
+  PROC none = VOID: BEGIN [given : - max_int] BOOL t; show (bits_pack (t)); show (long_bits_pack (t)); show (short_bits_pack (t)) END;
+  { a column of a table, a row of a table, a part of a row }
+  PROC table = (INT n) [, ] BOOL: BEGIN [1 : n, 1 : 3] BOOL t; FOR i TO n DO FOR j TO 3 DO t[i, j] := (j = 2 | true_at (i) | ODD i) OD OD; t END;
+  PROC column32 = VOID: BEGIN [, ] BOOL t = table (given); show (short_bits_pack (t[, 2])) END;
+  PROC column128 = VOID: BEGIN [, ] BOOL t = table (given); show (long_bits_pack (t[, 2])) END;
+  PROC across8 = VOID: BEGIN [1 : 2, 1 : given] BOOL t; FOR j TO given DO t[1, j] := FALSE; t[2, j] := true_at (j) OD; show (short_short_short_bits_pack (t[2, ])) END;
+  PROC part16 = VOID: BEGIN [1 : 100] BOOL t; FOR i TO 100 DO t[i] := true_at (i) OD; show (short_short_bits_pack (t[100 - given + 1 : ])) END;
+  { a value that nobody takes, a choice, a formula, a routine that calls it }
+  PROC voided8 = VOID: BEGIN short_short_short_bits_pack (truths (given, 1)); print ("gone on") END;
+  PROC voided128 = VOID: BEGIN long_bits_pack (truths (given, 1)); print ("gone on") END;
+  PROC if16 = VOID: print ((16 ELEM short_short_bits_pack (truths (given, 1)) | "then" | "else"));
+  PROC formula32 = VOID: show (short_bits_pack (truths (given, 1)) AND NOT SHORT 16r0f0f0f0f);
+  PROC taken = ([] BOOL r) BITS: bits_pack (r);
+  PROC taken64 = VOID: show (taken (truths (given, 1)));
+  PROC routine64 = VOID: BEGIN PROC ([] BOOL) BITS p = bits_pack; show (p (truths (given, 1))) END;
+  print (("begun", newline));
+  CASE which IN pack8, pack16, pack32, pack64, pack128, pack256, from64, over64, from128, over128, none, column32, column128, across8, part16,
+    voided8, voided128, if16, formula32, taken64, routine64
+  OUT print ("no such case") ESAC;
+  print (newline)
+END

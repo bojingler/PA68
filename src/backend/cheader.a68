@@ -833,6 +833,24 @@ DEF
     "  if (__builtin_expect(at >= (uint64_t)wd, 0)) { if (PA_CHECK_BOUNDS) pa_fail(""bounds"", node, ""index outside the width of the bits""); return 0; }",
     "  return (pa_bool)((b >> at) & 1);",
     "}",
+    "/* L bits pack (RR 10.2.3.8.l): the last truth value of the row is the least significant bit.  The Report defines no more of them",
+    "   than the width: one more is a failure under the bounds check, else the last wd count, and no other is read.  They are counted",
+    "   from 0 on: a row may end at the largest integer */",
+    "static inline int64_t pa_pack_from(pa_row1 s, int wd, int64_t node) {",
+    "  int64_t n = pa_elems(s.lw[0], s.up[0]); if (__builtin_expect(n <= wd, 1)) return 0;",
+    "  if (PA_CHECK_BOUNDS) pa_fail(""bounds"", node, ""more truth values than the width in bits pack"");",
+    "  return n - wd;",
+    "}",
+    "static inline pa_bits pa_bits_pack(pa_row1 s, int wd, int64_t node) {",
+    "  pa_bits b = 0; int64_t n = pa_elems(s.lw[0], s.up[0]);",
+    "  for (int64_t i = pa_pack_from(s, wd, node); i < n; i++) b = (b << 1) | (*(pa_bool *)(s.data + s.off + i * s.st[0]) ? 1u : 0u);",
+    "  return b;",
+    "}",
+    "static inline pa_uwide pa_wbits_pack(pa_row1 s, int64_t node) {",
+    "  pa_uwide b = 0; int64_t n = pa_elems(s.lw[0], s.up[0]);",
+    "  for (int64_t i = pa_pack_from(s, 128, node); i < n; i++) b = (b << 1) | (*(pa_bool *)(s.data + s.off + i * s.st[0]) ? 1u : 0u);",
+    "  return b;",
+    "}",
     "static inline pa_bits pa_bit(pa_int i) { return (i >= 1 && i <= 64) ? (pa_bits)1 << (64 - i) : 0; }",
     "/* the elementary functions: the runtime core''s REALMATH (WP L2, correctly rounded, one implementation for every engine); a",
     "   status tells what IEEE 754 would have signalled and becomes the infinity, NaN or zero of the format here; the engines'' result",
@@ -1288,6 +1306,6 @@ DEF
     "}"
   );
   # (M3) a hash of the header, a part of an interface's abi (src/driver/pa68c.a68): objects made under another runtime header are refused #
-  PUB STRING c_header_hash = "68be54dfa99a4d85";
+  PUB STRING c_header_hash = "0586edc877449b9d";
   SKIP
 FED

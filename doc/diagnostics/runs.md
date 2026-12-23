@@ -65,10 +65,10 @@ For `PR profile ... PR` the message names `--report`.
 - a display of rows whose rows have different bounds;
 - a place outside 1 to `L bits width` in `ELEM` of bits, or outside 1 to `L bytes width` in `ELEM` of bytes: it is a
   subscript of their truth values or characters;
-- a text too long for `bytes pack`.
+- more truth values than `L bits width` in `bits pack`, or a text too long for `bytes pack`.
 
-The [`bounds` check](../options.md#the-checks) finds them. The reference interpreter always checks rows; `ELEM`
-and `bytes pack` it checks where the check is on.
+The [`bounds` check](../options.md#the-checks) finds them. The reference interpreter always checks rows; `ELEM`,
+`bits pack` and `bytes pack` it checks where the check is on.
 
 ### `F-division-by-zero`
 

@@ -20,11 +20,15 @@ void pa_n_bits_row(uint64_t word, int64_t width, pa_row1 *out) {
   *out = pa_new_row1(width, sizeof(pa_bool));
   for (int64_t i = 0; i < width; i++) ((pa_bool *)out->data)[i] = (pa_bool)((word >> (width - 1 - i)) & 1);
 }
-/* a row of booleans packed into a word, the first element the most significant (RR 10.2.3.8.l) */
-pa_bits pa_n_bits_pack(pa_row1 s) {
-  pa_bits b = 0; int64_t n = pa_elems(s.lw[0], s.up[0]);
-  for (int64_t i = 0; i < n; i++) b = (b << 1) | (*(pa_bool *)(s.data + s.off + i * s.st[0]) ? 1u : 0u);
-  return b;
+/* a row of booleans packed into a word of wd bits (RR 10.2.3.8.l), the row by its place.  One that is longer than the width goes
+   through the entries of the runtime, which ask the checks of the text the node stands in */
+extern pa_bits pa_x_bits_pack(pa_row1 s, int wd, int64_t node);
+extern pa_uwide pa_x_wbits_pack(pa_row1 s, int64_t node);
+pa_bits pa_n_bits_pack(const pa_row1 *s, int64_t wd, int64_t node) {
+  return pa_elems(s->lw[0], s->up[0]) > wd ? pa_x_bits_pack(*s, (int)wd, node) : pa_bits_pack(*s, (int)wd, node);
+}
+pa_uwide pa_n_wbits_pack(const pa_row1 *s, int64_t node) {
+  return pa_elems(s->lw[0], s->up[0]) > 128 ? pa_x_wbits_pack(*s, node) : pa_wbits_pack(*s, node);
 }
 /* a binary64 complex number to an integral power, the parts into out[0], out[1]; checked: the real check is on at node (the caller's
    check set: a compiled session's inputs differ, X183) */

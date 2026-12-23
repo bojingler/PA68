@@ -1,0 +1,13 @@
+> > > FTTTTTTT
+> input 4:1:29: error F-bounds: more truth values than the width in bits pack in task main
+> > > 
+> FTTTTTTT
+> TFTTTTTT
+> input 4:1:79: error F-bounds: more truth values than the width in bits pack in task main
+> TFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFTFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF
+> input 5:1:51: error F-bounds: more truth values than the width in bits pack in task main
+> > > 
+> FTTTTTTT
+> FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFTFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFT
+> input 15:1:29: error F-bounds: more truth values than the width in bits pack in task main
+> 

@@ -91,6 +91,9 @@ The text begins with the checks it was compiled with. [The checks](../options.md
 `pa_elem` and `pa_welem` count from the first bit of the width. A place outside it is `F-bounds` with the bounds check,
 and `FALSE` without.
 
+`pa_bits_pack` and `pa_wbits_pack` make the value of a row of truth values. A row longer than the width is `F-bounds` with
+the bounds check; without it the last ones count.
+
 ### Integers beyond their size
 
 - `pa_add`, `pa_sub`, `pa_mul`, `pa_neg_i`, `pa_abs_i` and `pa_over` wrap.

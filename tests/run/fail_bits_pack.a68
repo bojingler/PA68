@@ -1,0 +1,12 @@
+COMMENT Bits pack takes no more truth values than the width (RR 10.2.3.8.l): one more is the failure of the bounds, here in the bodies
+  of a parallel loop.  Rows of 1 to 128 truth values have their value; of the bodies with a longer row the one with the least
+  index says the failure, with the place of the call and its path. COMMENT
+BEGIN
+  [1 : 140] BOOL all; FOR i TO 140 DO all[i] := i = 1 OR i MOD 3 = 0 OD;
+  [] BOOL first = DPAR FOR i TO 128 DO (129 - i) ELEM long_bits_pack (all[1 : i]) OD;
+  INT n := 0; FOR i TO 128 DO (first[i] | n +:= 1) OD;
+  [] INT values = DPAR FOR i TO 8 DO ABS LENG LENG LENG short_short_short_bits_pack (all[1 : i]) OD;
+  print ((whole (n, 0), newline)); FOR i TO 8 DO print ((whole (values[i], 0), " ")) OD; print (newline);
+  [] BOOL beyond = DPAR FOR i TO 40 DO 32 ELEM short_bits_pack (all[1 : i + 10]) OD;
+  print (("not reached", newline))
+END

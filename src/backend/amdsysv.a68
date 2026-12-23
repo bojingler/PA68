@@ -4582,7 +4582,16 @@ DEF
                      ESAC
                 FI
               END,
-              BEGIN emit_call_at ("pa_n_bits_pack", FALSE, "", (at_val (a1)), (m1), -1, m, ""); store_bits_result END,
+              BEGIN { bits pack: the row by its place, the width and the node; what comes back is of the width }
+                line (("        leaq 0", at_val (a1), ", %rdi"));
+                IF size = 16 THEN
+                  line (("        movq $", wk (node), ", %rsi")); line ("        call pa_n_wbits_pack");
+                  IF dst /= "" THEN line (("        movq %rax, 0", dst)); line (("        movq %rdx, 8", dst)) FI
+                ELSE
+                  line (("        movq $", w (8 * size), ", %rsi")); line (("        movq $", wk (node), ", %rdx")); line ("        call pa_n_bits_pack");
+                  IF dst /= "" THEN store_sized ("%rax", size, dst) FI
+                FI
+              END,
               BEGIN { bits shl, shr }
                 IF size = 16 THEN helper ((v = 1 | "pa_x_wshl" | "pa_x_wshr"), FALSE)
                 ELSE load_uint (a1, "%rdi"); load_int (a2, "%rsi"); line (("        call pa_x_", (v = 1 | "shl" | "shr"))); store_bits_result FI

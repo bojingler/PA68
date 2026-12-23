@@ -1117,9 +1117,7 @@ DEF
               ("(" + a1 + " | pa_bit(" + a2 + "))"),
               ("(" + a1 + " & ~pa_bit(" + a2 + "))"),
               ("((pa_bool)((" + a1 + " & pa_bit(" + a2 + ")) != 0))"),
-              (
-                "({ pa_bits b = 0; pa_row1 s = " + a1 + "; int64_t n = pa_elems(s.lw[0], s.up[0]); for (int64_t i = 0; i < n; i++) b = (b << 1) | (*(pa_bool *)(s.data + s.off + i * s.st[0]) ? 1u : 0u); b; })"
-              ),
+              ((psize > 0 | "pa_wbits_pack(" + a1 + ", " | "pa_bits_pack(" + a1 + ", " + w (width_of_size (psize)) + ", ") + nd + ")"),
               # complex (X212: one formula on every engine, spec/manifest.md 9; every step a real operation) #
               (mk_c (crop ("add", lc, ar, br), crop ("add", lc, ai, bi))),
               (mk_c (crop ("sub", lc, ar, br), crop ("sub", lc, ai, bi))),

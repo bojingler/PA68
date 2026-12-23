@@ -1,0 +1,40 @@
+COMMENT Bits pack of more truth values than the width where the bounds check is off (RR 10.2.3.8.l): the last L bits width of them, on
+  every engine, as if those before had not been there.  The switch is the pragmat's.  Every size packs the rows of 0 to 300 truth
+  values, and one of 5000; what comes back is compared with the row itself.  What is near the operation and has no such limit
+  keeps its value: SHORTEN and LENG of bits, the widening to a row, bits that are read. COMMENT
+PR check no-bounds PR
+BEGIN
+  PROC true_at = (INT i) BOOL: (i * i + i OVER 3) MOD 7 < 3;
+  [1 : 5000] BOOL all; FOR i TO 5000 DO all[i] := true_at (i) OD;
+  { whether c holds the last truth values of the first n of `all`, FALSE before them }
+  PROC right = ([] BOOL c, INT n) BOOL:
+    BEGIN BOOL same := TRUE;
+          FOR i TO UPB c DO INT at = n - UPB c + i; ((at >= 1 | c[i] = all[at] | NOT c[i]) | SKIP | same := FALSE) OD;
+          same
+    END;
+  PROC length = (INT i) INT: (i > 300 | 5000 | i);
+  PROC tried = (PROC (INT) BOOL pack) VOID: BEGIN INT n := 0; FOR i FROM 0 TO 301 DO (pack (length (i)) | n +:= 1) OD; print ((whole (n, 0), " ")) END;
+  tried ((INT n) BOOL: right (short_short_short_bits_pack (all[1 : n]), n));
+  tried ((INT n) BOOL: right (short_short_bits_pack (all[1 : n]), n));
+  tried ((INT n) BOOL: right (short_bits_pack (all[1 : n]), n));
+  tried ((INT n) BOOL: right (bits_pack (all[1 : n]), n));
+  tried ((INT n) BOOL: right (long_bits_pack (all[1 : n]), n));
+  tried ((INT n) BOOL: right (long_long_bits_pack (all[1 : n]), n));
+  print (newline);
+  { rows with a lower bound of their own, a column, a value nobody takes, the routine as a value }
+  [- 70 : 129] BOOL low; FOR i FROM - 70 TO 129 DO low[i] := i > 125 OR i = 64 OR i = 2 OD;
+  print ((ABS LENG bits_pack (low), " ", ABS LENG short_bits_pack (low), " ", ABS LENG short_short_short_bits_pack (low), newline));
+  print ((long_bits_pack (low) = (LONG 2r1 SHL 127 OR LONG 2r1 SHL 65 OR LONG 16rf), newline));
+  [1 : 100, 1 : 2] BOOL table; FOR i TO 100 DO table[i, 1] := FALSE; table[i, 2] := i = 100 OR i = 37 OR i = 36 OD;
+  print ((bits_pack (table[, 2]) = (2r1 SHL 63 OR 2r1), short_short_bits_pack (table[, 1]) = SHORT SHORT 2r0, newline));
+  short_short_bits_pack (all); long_long_bits_pack (all);
+  PROC ([] BOOL) BITS p = bits_pack; print ((right (p (all), 5000), right (p (all[1 : 65]), 65), newline));
+  { what is near it }
+  LONG BITS wide = LONG 16r8000000000000001c0000000000000a5;
+  print ((SHORTEN wide = 16rc0000000000000a5, SHORTEN SHORTEN SHORTEN SHORTEN wide = SHORT SHORT SHORT 16ra5, LENG wide = LONG LONG 16r8000000000000001c0000000000000a5, " "));
+  print ((long_bits_pack (wide) = wide, bits_pack (wide) = SHORTEN wide, long_bits_pack (16rf000000000000001) = LENG 16rf000000000000001, newline));
+  FILE f; STRING text := "TFTFTFTFTFTFTFTFTFTFTFTFTFTFTFTTFFFFFFFT"; associate (f, text);
+  SHORT BITS s; SHORT SHORT SHORT BITS t; get (f, (s, t)); print ((s = SHORT 16raaaaaaab, t = SHORT SHORT SHORT 16r01, newline));
+  FILE g; STRING digits := "ffffffffffffffff 101"; associate (g, digits);
+  BITS u, v; getf (g, ($ 16r 16d x, 2r 3d $, u, v)); print ((u = NOT 2r0, v = 2r101, newline))
+END

@@ -7,6 +7,10 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-23
 
+- **X251c**: `L bits pack` of more truth values than the width is `F-bounds` under the bounds check, as the Report leaves it
+  undefined, and the last `L bits width` of them without it. `long bits pack` keeps all 128: it kept 64, and natively the
+  upper half of the value was what the storage held before. Programs that packed a longer row, as `bits_pack (LONG 16r1)`
+  does, fail now: write `SHORTEN LONG 16r1`.
 - **X251b**: `bytes pack` of a text longer than the mode holds wrote behind its row where the bounds check was off (a
   segmentation fault natively), and `ELEM` of bytes read outside it. Both ask themselves now: `F-bounds` with the check,
   with words of their own, and without it the first `L bytes width` characters and the null character, on every engine.

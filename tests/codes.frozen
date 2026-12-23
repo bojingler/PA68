@@ -226,7 +226,7 @@ W-separator            told      -   a semicolon with no unit behind it
 W-stack                told      -   a stack pragmat that does not decide the size
 W-vec                  told      -   a vector generator whose mode has no part that a device could hold
 F-assertion            told      1   a call of `assert` whose condition is false
-F-bounds               told      1   a subscript, a trim or a dimension outside its row, rows whose bounds differ where they must agree, or a text too long for `bytes pack`
+F-bounds               told      1   a subscript, a trim or a dimension outside its row, rows whose bounds differ where they must agree, a place outside the value in `ELEM`, or a row too long for `bytes pack` or `bits pack`
 F-deadlock             told      72  every task of the program is halted at a `DOWN`, or a future awaits itself
 F-division-by-zero     told      1   a division by zero
 F-event-not-mended     told      1   an event routine of a file yields TRUE and has not mended the condition

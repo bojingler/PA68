@@ -1,0 +1,18 @@
+[1 : 9] BOOL r; [1 : 129] BOOL w
+FOR i TO 9 DO r[i] := i /= 2 OD; FOR i TO 129 DO w[i] := i MOD 64 = 1 OD
+short_short_short_bits_pack (r[2 : 9])
+short_short_short_bits_pack (r)
+PROC packed = ([] BOOL t) SHORT SHORT SHORT BITS: short_short_short_bits_pack (t)
+PROC wide = ([] BOOL t) LONG BITS: long_bits_pack (t)
+PR check no-bounds PR
+short_short_short_bits_pack (r)
+packed (r[1 : 8])
+packed (r)
+wide (w[1 : 128])
+wide (w)
+PROC cut = ([] BOOL t) SHORT SHORT SHORT BITS: short_short_short_bits_pack (t)
+PROC wide_cut = ([] BOOL t) LONG BITS: long_bits_pack (t)
+PR check bounds PR
+cut (r)
+wide_cut (w)
+short_short_short_bits_pack (r)

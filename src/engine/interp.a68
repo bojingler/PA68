@@ -3285,10 +3285,22 @@ DEF
         r := CASE variant IN Value (bits_of (a1) OR one), Value (bits_of (a1) AND NOT one), Value ((bits_of (a1) AND one) /= LENG 2r0) ESAC   # bits set, clear, test #
       END;
     PROC hole_bits_pack = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      { (RR 10.2.3.8.l) the last truth value is the least significant bit.  (X251) More of them than the width are the failure
+        under the bounds check, else the last ones count; a LONG BITS is made by its limbs }
       BEGIN
-        REF RowVal row = row_of (a1); LONG BITS b := LENG 2r0;
-        IF row ISNT REF RowVal (NIL) THEN INT n = row_elements (row); FOR q TO n DO b := (b SHL 1) OR (bool_of (v OF nth_cell (row, q)) | LENG 2r1 | LENG 2r0) OD FI;
-        r := b
+        REF RowVal row = row_of (a1); INT n = (row IS REF RowVal (NIL) | 0 | row_elements (row)), width = width_of_size (psize);
+        INT first = (n > width | n - width + 1 | 1);
+        IF (n > width | bounds_on (node) | FALSE) THEN fail (task, "bounds", node, "more truth values than the width in bits pack"); set := FALSE
+        ELIF psize > 0 THEN
+          [1 : wide_limbs] LONG INT limb; FOR k TO wide_limbs DO limb[k] := LENG 0 OD;
+          FOR q FROM first TO n DO
+            INT k = (n - q) OVER limb_bits + 1; limb[k] := limb[k] * LENG 2 + (bool_of (v OF nth_cell (row, q)) | LENG 1 | LENG 0)
+          OD;
+          r := boxed_wide (wide_of_limbs (limb))
+        ELSE
+          LONG BITS b := LENG 2r0; FOR q FROM first TO n DO b := (b SHL 1) OR (bool_of (v OF nth_cell (row, q)) | LENG 2r1 | LENG 2r0) OD;
+          r := b
+        FI
       END;
     # complex #
     COMMENT (X212) a complex operation by the formula every engine shares (spec/manifest.md 9), every step a real operation of the

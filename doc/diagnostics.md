@@ -468,7 +468,7 @@ it guards instead.
 | Code | Meaning | Status | Shown by |
 |---|---|---|---|
 | `F-assertion` | **a call of `assert` whose condition is false**, a routine of the standard prelude (spec/observability.md O-4.3); it is always checked | 1 | `tests/run/holes_assert.a68` |
-| `F-bounds` | **a subscript, a trim or a dimension outside its row, rows whose bounds differ where they must agree, or a text too long for `bytes pack`**: [cases](diagnostics/runs.md#f-bounds) | 1 | `tests/run/fail_display_rows.a68` |
+| `F-bounds` | **a subscript, a trim or a dimension outside its row, rows whose bounds differ where they must agree, a place outside the value in `ELEM`, or a row too long for `bytes pack` or `bits pack`**: [cases](diagnostics/runs.md#f-bounds) | 1 | `tests/run/fail_display_rows.a68` |
 | `F-deadlock` | **every task of the program is halted at a `DOWN`, or a future awaits itself**, with no transput, future or call pending (Foundation §4.3) | 72 | `tests/run/fail_down_alone.a68` |
 | `F-division-by-zero` | **a division by zero**: [cases, and which are checked](diagnostics/runs.md#f-division-by-zero) | 1 | `tests/run/fail_backbook.a68` |
 | `F-event-not-mended` | **an event routine of a file yields TRUE and has not mended the condition**: [when it is told](diagnostics/runs.md#f-event-not-mended) | 1 | `tests/transput/fail_not_mended_lfe.a68` |
