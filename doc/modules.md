@@ -340,7 +340,7 @@ mkdir -p src && mv scale.a68 src/
 - Such a module can be accessed around the program only (`E-MOD-14` elsewhere).
 - What an interface cannot describe is `E-MOD-21`. `doc/diagnostics.md` lists the cases.
 
-The switches are in `doc/options.md`, "The wrappers".
+[Making and running programs](options/programs.md#modules-compiled-separately) has the switches, and what is refused.
 
 ## How this is checked
 

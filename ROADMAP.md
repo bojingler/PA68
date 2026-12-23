@@ -347,6 +347,10 @@ One to three lines each, what is open and where its details are. What has been d
   `doc/options.md` and the skill (`make check-skill`) and the examples of the documents written anew for Beta 1 (`make
   check-docs`), not what they say in prose; the skill
   reaches a program's command line through the GNU compatibility prelude.
+- [later] The wrappers, `pa68tune` and `pa68devices` do not look at their own output: `pa68nc --help > /dev/full` ends
+  with 0, where `pa68c --help` ends with 2.
+- [later] A library of a link pragmat that is not found: `pa68nc` and `pa68cc` end with 1, the engines that run the
+  program with 3.
 - [Beta 2] `tests/tools/repl-check.py` given one `.in` file, and `golden-check.py` given one `.a68` file, where each
   wants a directory, run nothing and end with 0.
 - [0.6.0] `tests/tools/mod-gen.py --kind publicized` ends with "no program for seed N" (status 1) where the generator

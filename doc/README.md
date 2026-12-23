@@ -9,7 +9,10 @@ interface, vector storage and diagnostics.
 
 | Your question | Document |
 |---|---|
-| Which switches, pragmats, statuses and environment variables are there? | [options.md](options.md) |
+| Which switches does a tool take, and what does its status mean? | [options.md](options.md) |
+| How is a program made, run and linked? | [options/programs.md](options/programs.md) |
+| What can the text of a program ask for? | [options/pragmats.md](options/pragmats.md) |
+| Which environment variables are there? | [options/variables.md](options/variables.md) |
 | What does this code (`E-`, `W-`, `F-`) mean? | [diagnostics.md](diagnostics.md) |
 | How do I try things out in a session? | [repl.md](repl.md) |
 | How are modules found, elaborated and compiled? | [modules.md](modules.md) |

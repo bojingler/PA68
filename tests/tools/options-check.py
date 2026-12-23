@@ -93,9 +93,9 @@ def main():
             if "`%s`" % n not in text: bad.append("the compiler knows %s (%s), and the document does not name it" % (n, routine))
 
     # ---- 4. the document's command lines ----
-    block = re.search(r"The lines of this block are run by `make check-options`[^`]*```\n(.*?)```", text, re.S)
+    block = re.search(r"Each line of this block runs as it stands[^`]*```[a-z ]*\n(.*?)```", text, re.S)
     lines = [l for l in (block.group(1).splitlines() if block else []) if l.strip()]
-    if len(lines) < 5: bad.append("the document's block of command lines is not found (behind \"The lines of this block are run by `make check-options`\")")
+    if len(lines) < 5: bad.append("the document's block of command lines is not found (behind \"Each line of this block runs as it stands\")")
     scratch = tempfile.mkdtemp(prefix="options-"); ran = 0
     try:
         for line in lines:
