@@ -87,12 +87,12 @@
 //! `wait4`) is kept per processor and read without what has not been carried over yet: with many threads, or one
 //! thread that moves from processor to processor, it is short by megabytes, by how much depends on where they ran, so
 //! it rises with the machine's load; and the high-water mark of /proc (VmHWM) is taken from that count where pages go,
-//! so it is short as well once anything is given back (doc/native.md "Where the heap's memory comes from").  The count
-//! is exact: a page the system made resident on its own (a huge page around a touched one) is counted, and so is a page
-//! that was read and never written (the system's page of zeros is mapped there).  The report also names the most the
-//! collector found live at a collection: for a program whose blocks are of the classes and written whole the count can
-//! never be below half of it (a block's bytes lie on resident pages while it lives, and a class rounds a block up by
-//! less than twice), the floor heapcost-check applies (a large block of plain values may be left untouched: no floor).
+//! so it is short as well once anything is given back (doc/native/heap.md "Where the heap's memory comes from").  The
+//! count is exact: a page the system made resident on its own (a huge page around a touched one) is counted, and so is
+//! a page that was read and never written (the system's page of zeros is mapped there).  The report also names the most
+//! the collector found live at a collection: for a program whose blocks are of the classes and written whole the count
+//! can never be below half of it (a block's bytes lie on resident pages while it lives, and a class rounds a block up
+//! by less than twice), the floor heapcost-check applies (a large block of plain values may be left untouched: no floor).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
@@ -171,7 +171,7 @@ unsafe fn mincore(_addr: *mut u8, _len: usize, _vec: *mut u8) -> i32 { -1 }
 /// `huge` the system is asked for huge pages there, without it for none.  A block of its own asks; an arena asks
 /// for none, also where the system would give them unasked: what is resident of it is then what the program has
 /// touched, where a huge page is resident whole at its first touch (128 workers that allocate a little each held
-/// twelve times as much with huge pages in the arenas: doc/native.md, "Where the heap's memory comes from"), and
+/// twelve times as much with huge pages in the arenas: doc/native/heap.md, "Where the heap's memory comes from"), and
 /// a granule that is given back is given back, where a part of a huge page stays with the system's account
 /// until the system splits the page, and may be made a huge page again behind the collector's back.
 fn map_pages(bytes: usize, huge: bool) -> Option<usize> {
@@ -1308,7 +1308,7 @@ impl Gc {
     /// under it, their clearing and touching too.  (Made ready outside the lock, a program of tasks that make rows
     /// was 1.6 to 2.3 times as fast and, at 128 workers, three times as large: its workers then have their rows
     /// at once, 85 to 98 MiB alive at a collection where the lock lets 17 to 24 be, and the allowance until the
-    /// next collection goes by what is alive.  doc/native.md, "Where the heap's memory comes from".)
+    /// next collection goes by what is alive.  doc/native/heap.md, "Where the heap's memory comes from".)
     fn alloc_cached(&mut self, size: usize, layout: usize, count: usize) -> *mut u8 {
         let size = if size == 0 { 16 } else { (size + 15) & !15 };
         let total = size + HEADER;

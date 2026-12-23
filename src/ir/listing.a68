@@ -1,4 +1,4 @@
-COMMENT LISTING - the IR of a compilation with the source it was made from (X175, decision D109; doc/ir.md, "The
+COMMENT LISTING - the IR of a compilation with the source it was made from (X175, decision D109; doc/ir/listing.md, "The
   listing").  pa68c --ir-listing=FILE writes it beside the text it compiles, pa68ir --source prints it.  It is the dump of
   pa68ir line for line (the routines the dump shows, their head lines, their instructions in their order) with three
   kinds of line between: a line of the source before the instructions made from it, comments (a line that begins with

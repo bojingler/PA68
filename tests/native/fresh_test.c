@@ -1,4 +1,4 @@
-/* fresh_test.c - where the collector's memory comes from (rt/sys/src/gc.rs, X97; doc/native.md, "Where the heap's
+/* fresh_test.c - where the collector's memory comes from (rt/sys/src/gc.rs, X97; doc/native/heap.md, "Where the heap's
    memory comes from").  The contract towards everything above the collector: every byte of a new block, as far as
    it was asked for, is zero when the block is handed out, whatever the block's memory was before (zero pages of
    the system that nobody has touched, a block that a collection freed, the granules of a span or of a large

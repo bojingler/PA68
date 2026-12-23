@@ -781,7 +781,7 @@ static int stack_in_use(uintptr_t sp, uintptr_t *end, uintptr_t *top, int *fiber
    handler's line.  Through C a task polls at the entry of every routine it calls while a poll is pending, and one is
    pending whenever a sibling's outcome has just been fixed (two units of a DPAR that recurse at once): without the room
    the second unit's stack met its end in the cancellation point.  STACK_ROOM is the deepest path of the runtime's
-   below such an entry measured, with room to spare (doc/native.md, "Where a stack ends") */
+   below such an entry measured, with room to spare (doc/native/stacks.md, "Where a stack ends") */
 static void room_check(void) {
   uintptr_t sp = (uintptr_t)__builtin_frame_address(0), end, top; int fiber;
   if (!stack_in_use(sp, &end, &top, &fiber) || sp >= end + STACK_ROOM) return;

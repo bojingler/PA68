@@ -3573,9 +3573,9 @@ DEF
            FI
       FI;
     COMMENT (X170c) the runtime's vector kernels (rt/c/pa68simd.c): the reference interpreter takes none of them and declines
-      every call, so that the library runs its own loops here (doc/libraries.md, "The runtime's vector kernels"): a sum,
-      a search or a count says so through its name (0), an element-wise operation or a conversion yields a row without
-      elements COMMENT
+      every call, so that the library runs its own loops here (doc/libraries/inside.md, "The runtime's vector kernels"):
+      a sum, a search or a count says so through its name (0), an element-wise operation or a conversion yields a row
+      without elements COMMENT
     PROC hole_vec_sum_real = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN
         { the place of the name that says whether the call was taken, or how far: none for WIDEN }

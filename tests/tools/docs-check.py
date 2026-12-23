@@ -7,11 +7,11 @@ REFERENCES, from every text of the repository (the documents, spec/, the README,
 skill, the sources, the tests, the tools, the Makefile; not the change log, which is history):
 
   document   a document that is named (doc/transput.md, spec/modules.md) is there;
-  title      a section that is named by its title behind the document (doc/native.md, "Targets") is a heading of that
-             document, or its overview links to a heading of that title in another document: whoever opens the document
-             that is named finds the section.  A heading may go on behind the title in parentheses, behind a colon or a
-             comma.  A paragraph that begins with **Title.** counts.  A title that a document marked `todo` does not have is
-             counted as waiting: whoever writes that document anew settles it;
+  title      a section that is named by its title behind the document (doc/native/emitter.md, "Targets") is a heading of
+             that document: a section that stands in a chapter is named with the chapter, not with its overview.  A
+             heading may go on behind the title in parentheses, behind a colon or a comma.  A paragraph that begins with
+             **Title.** counts.  A title that a document marked `todo` does not have is counted as waiting: whoever writes
+             that document anew settles it;
   number     a section of spec/ that is named by its number is there;
   link       a link of a Markdown text leads to a file, and its anchor to a heading.
 
@@ -178,13 +178,10 @@ class Tree:
         return full, anchor
     def has_title(self, name, title):
         d = self.docs[name]
-        if any(matches(title, h) for h in d.heads + d.leads): return True
-        for _, _, target in d.links:   # (the overview leads on to the section)
-            to = self.follow(name, target)
-            if to and to[1] and to[0] in self.docs:
-                for h in self.docs[to[0]].heads:
-                    if slug(h) == to[1] and matches(title, h): return True
-        return False
+        return any(matches(title, h) for h in d.heads + d.leads)
+    def stands_in(self, title):
+        """the documents that have a section of the title, as a hint for whoever corrects a reference"""
+        return [n for n, d in self.docs.items() if any(matches(title, h) for h in d.heads)]
 
 def texts(root):
     """every text of the repository that may name a document"""
@@ -213,7 +210,10 @@ def references(tree, todo):
                 t = TITLE.match(rest, at)
                 if not t: break
                 count["title"] += 1
-                if not tree.has_title(name, t.group(1)): (waiting if name in todo else bad).append((n, line, "names the section \"%s\" of %s, which has none of that title and leads to none" % (t.group(1), name)))
+                if not tree.has_title(name, t.group(1)):
+                    there = tree.stands_in(t.group(1))
+                    (waiting if name in todo else bad).append((n, line, "names the section \"%s\" of %s, which has none of that title%s" % (
+                        t.group(1), name, there and " (it stands in %s)" % ", ".join(there) or "")))
                 at = t.end()
             if name.startswith("spec/") and at == 0:
                 k = NUMBER.match(rest)
@@ -334,11 +334,11 @@ GOOD = {
     "doc/guide.md": "# The guide\n\nSee [the tables](guide/part.md#the-tables-of-names) and `spec/rules.md`, section 2.1.\n\n## How to begin\n\nBegin. The section \"How to begin\" is this one; \"How to begin\" above too.\n\n"
                     "```sh fragment\nX99 took 12 ms on 2026-01-01, see plan/x and D54\n```\n\n**Short leads.** They count.\n\n## How this is checked\n\n`tests/run/one.a68` and `tests/run/{one,two}.a68`, `tests/*/one.a68`, `tests/run/NAME.a68`.\n",
     "doc/guide/part.md": "# A part\n\n## The tables of names (with a remark)\n\nA stack holds as much as the L2 cache.\n",
-    "doc/inside.md": "# Inside\n\n`tests/run/one.a68` shows it; `doc/guide.md`, \"The tables of names\".\n",
+    "doc/inside.md": "# Inside\n\n`tests/run/one.a68` shows it; `doc/guide/part.md`, \"The tables of names\".\n",
     "doc/old.md": "# Old\n\nX12 (D7) took 3 ms.\n",
     "spec/rules.md": "# Rules\n\n## 2. Two\n\n### 2.1 Two one\n\n3.1 A paragraph with a number.\n\n1. An item of 2.\n\n`doc/guide.md`, \"How to begin\".\n",
     "README.md": "# It\n\n`doc/guide.md` and [the rules](spec/rules.md#2-two).\n",
-    "src/a.a68": "COMMENT the text of doc/guide.md, \"Short leads\", and of doc/guide.md, \"The\n  tables of names\"; spec/rules.md 2.1; spec/rules.md 3.1; doc/old.md, \"A title that waits\" COMMENT\n",
+    "src/a.a68": "COMMENT the text of doc/guide.md, \"Short leads\", and of doc/guide/part.md, \"The\n  tables of names\"; spec/rules.md 2.1; spec/rules.md 3.1; doc/old.md, \"A title that waits\" COMMENT\n",
     "src/b.c": "/* doc/guide.md,\n * \"How to\n * begin\" */\n",
     "tests/run/one.a68": "SKIP\n", "tests/run/two.a68": "SKIP\n",
     "allow.txt": "# the list\ntodo | doc/old.md | to be written anew\nallow | doc/inside.md | measured | the one figure | a rule\n",
@@ -349,7 +349,8 @@ FAULTS = {   # (name -> file, what is replaced, by what, a text the message must
     "a title that is not there": ("src/a.a68", "Short leads", "Long leads", "Long leads"),
     "a title over two lines": ("src/b.c", "begin\"", "end\"", "How to end"),
     "a title that is only the beginning of a word": ("doc/inside.md", "\"The tables of names\"", "\"The tables of\"", "The tables of"),
-    "a title in a chapter that the overview does not link to": ("doc/guide.md", "part.md#the-tables-of-names-with-a-remark", "part.md", "The tables of names"),
+    "a title of a chapter behind its overview": ("doc/inside.md", "doc/guide/part.md", "doc/guide.md", "of doc/guide.md, which has none of that title (it stands in doc/guide/part.md)"),
+    "a title of a chapter behind its overview, in a source": ("src/a.a68", "doc/guide/part.md", "doc/guide.md", "src/a.a68:1: names the section"),
     "a number that is not there": ("doc/guide.md", "section 2.1", "section 2.2", "section 2.2"),
     "a numbered paragraph that is not there": ("src/a.a68", "spec/rules.md 2.1", "spec/rules.md 3.4", "section 3.4"),
     "a number without the word": ("src/a.a68", "spec/rules.md 2.1", "spec/rules.md 2.7", "section 2.7"),

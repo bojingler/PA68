@@ -6,9 +6,9 @@ the standard prelude are elaborated, the output is written out.  No result shows
 by every run of every program (a check of this repository starts tens of thousands).  Until X96 it was more than
 two milliseconds and 1700 page faults above a C program that does nothing: the runtime core summed series in numbers
 of 1400 bits for constants it could have had written out, elaborated a copy of the standard prelude of its own,
-and the platform record was read from seventeen files through read buffers of 64 KiB (doc/native.md, "What a
+and the platform record was read from seventeen files through read buffers of 64 KiB (doc/native/frames.md, "What a
 start costs").  Until X97 the collector wrote every span of 256 KiB from end to end when it took one for the first
-block of a size: 650 to 700 of the 800 page faults that were left (doc/native.md, "Where the heap's memory comes
+block of a size: 650 to 700 of the 800 page faults that were left (doc/native/heap.md, "Where the heap's memory comes
 from").
 
 Three programs (one that does nothing, one that prints a line, one that asks a library module for something) are

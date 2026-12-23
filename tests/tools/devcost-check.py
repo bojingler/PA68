@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """devcost-check.py --build S0 [--rounds R] [--keep]: the scheduler of shared memory on the machine's CUDA device, judged
-by the wall clock (X177g; plan/x177_design.md 6.4; doc/vec.md, "The scheduler on a device"): what it saves against the
-driver alone (PA68_VEC_TUNE=plan=driver: the same program, the same launches, every move left to the driver's faults).
+by the wall clock (X177g; plan/x177_design.md 6.4; doc/vec/checks.md, "The scheduler on a device"): what it saves
+against the driver alone (PA68_VEC_TUNE=plan=driver: the same program, the same launches, every move left to the driver's faults).
 
 Rows of 2^23 binary64 elements (64 MiB) in VEC storage, a budget of 4 GiB, one worker, every computation offered to the
 device (offload=always):

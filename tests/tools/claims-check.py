@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The claim of the pool's helped computation in a division of the layer of devices, and the layer's collections, read
-from the source (X177f; its review's F4 and F5; doc/vec.md, "Co-execution").
+from the source (X177f; its review's F4 and F5; doc/vec/offer.md, "Co-execution").
 
 A division (offer_divided in rt/c/pa68vec.c) claims the pool's helped computation (pa_x_help_claim) for its host part.
 Between the claim and its run (pa_x_help_run) nothing may park, wait, collect, plan or return: a long copy asked for

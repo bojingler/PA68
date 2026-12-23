@@ -38,17 +38,17 @@
      late:K           the K-th kernel never ends (what is queued behind it neither; whatever waits for its stream never returns)
      arith            a binary64 quotient is one unit in the last place off for every eighth element
      advise:K         cuMemAdvise refuses (CUDA_ERROR_NOT_SUPPORTED)
-   (X176e) Managed memory as the 4090 keeps it (doc/vec.md, "The CUDA backend"): a managed block is a shared memory object
-   seen twice, the program's view (the address handed out) and the device's (where the kernels read and write).  A granule
-   of 64 KiB the device takes (a prefetch to it, a kernel's operand) leaves the program's page table (MADV_DONTNEED: the
-   data stays in the object, and the host's next touch maps it again, as the driver's fault brings a page home); with
-   read-mostly advice a device's read makes a read copy (the granule stays mapped); a prefetch home maps the pages and keeps
-   a read copy (measured); the withdrawal of read-mostly drops the copies, the host keeping its own; a device write
-   collapses a copy to the device; a host's touch of one page brings the whole granule home (measured: the truth takes a
-   granule of which the host maps a page for at home).  Not modelled: the driver's faults that take the dense part of a
-   2 MiB block along, and under read-mostly copies a device write that collapses only the page written (the 4090 then
-   splits the granule between the sides: X176e's review, F3; here the device takes the whole granule).
-   pa68fake_cuda_truth says per granule whether the device holds it (for tests/native/fakecuda_test.c);
+   (X176e) Managed memory as the 4090 keeps it (doc/vec/backends.md, "The CUDA backend"): a managed block is a shared
+   memory object seen twice, the program's view (the address handed out) and the device's (where the kernels read and
+   write).  A granule of 64 KiB the device takes (a prefetch to it, a kernel's operand) leaves the program's page table
+   (MADV_DONTNEED: the data stays in the object, and the host's next touch maps it again, as the driver's fault brings a
+   page home); with read-mostly advice a device's read makes a read copy (the granule stays mapped); a prefetch home
+   maps the pages and keeps a read copy (measured); the withdrawal of read-mostly drops the copies, the host keeping its
+   own; a device write collapses a copy to the device; a host's touch of one page brings the whole granule home
+   (measured: the truth takes a granule of which the host maps a page for at home).  Not modelled: the driver's faults
+   that take the dense part of a 2 MiB block along, and under read-mostly copies a device write that collapses only the
+   page written (the 4090 then splits the granule between the sides: X176e's review, F3; here the device takes the whole
+   granule). pa68fake_cuda_truth says per granule whether the device holds it (for tests/native/fakecuda_test.c);
    every range of cuMemAdvise must lie in a managed block (STRICT).
    Built with -DPA68_FAKE_OLD it has only the older names of the entries of CUDA 11.0 to 12.2 (cuDeviceGetUuid,
    cuDevicePrimaryCtxRelease, no cuMemPrefetchAsync_v2); with -DPA68_FAKE_ANCIENT no cuDeviceGetUuid at all. */

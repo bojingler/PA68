@@ -2,11 +2,11 @@
    text and the runtime core ask of rt/c/pa68par.c, rt/c/pa68ffi.c and rt/c/pa68platform.c, for WebAssembly (wasm32-wasip1).
 
    There is one thread, no signal, no guard page, no second stack and no loader of libraries, and the C text never collects
-   (doc/cabi.md, "The heap and the collector").  So the pool is the user task alone: a DPAR FOR of the interpreter's own
-   text (the optimiser, pa68run --opt) runs its iterations here, in order, as one worker runs the one chunk a loop has; a
-   failure of the interpreter's own text ends the run with its line, as a failure outside every task does; nothing waits.
-   A program the interpreter runs has its own tasks, constituents and futures in the interpreter (src/engine/interp.a68):
-   none of them is a task of this runtime.
+   (doc/cabi/storage.md, "The heap and the collector").  So the pool is the user task alone: a DPAR FOR of the
+   interpreter's own text (the optimiser, pa68run --opt) runs its iterations here, in order, as one worker runs the one
+   chunk a loop has; a failure of the interpreter's own text ends the run with its line, as a failure outside every task
+   does; nothing waits. A program the interpreter runs has its own tasks, constituents and futures in the interpreter
+   (src/engine/interp.a68): none of them is a task of this runtime.
 
    Calls of C functions: the interpreter finds a program's C function among the symbols of the process (pa_x_ffi_lookup),
    and here there are none: a call fails at its position with the interpreter's line ("the C function ... is not among

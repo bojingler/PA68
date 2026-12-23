@@ -2,9 +2,9 @@
 """listing-check.py --build BUILD [--flags "..."] [--gnu-prelude F] [--modules M... --compiler SOURCE...] [--jobs N]
                    [--sample N] [--self-test] FILE...
 
-The IR listing (X175, decision D109; doc/ir.md, "The listing") held against a reading of its rule written apart from
-the code that makes it.  For every program FILE, as the lowering made its IR and after the optimiser, the compiler is
-run as a user runs it (pa68c --native [--opt] --ir-listing=L -o S FILE) and the dump tool beside it (pa68ir [--opt]
+The IR listing (X175, decision D109; doc/ir/listing.md, "The listing") held against a reading of its rule written apart
+from the code that makes it.  For every program FILE, as the lowering made its IR and after the optimiser, the compiler
+is run as a user runs it (pa68c --native [--opt] --ir-listing=L -o S FILE) and the dump tool beside it (pa68ir [--opt]
 FILE, pa68ir [--opt] --source FILE).  The places of the instructions are taken from what the native emitter writes
 (the comment "# %I op ... at FILE:LINE:COLUMN" before every instruction it compiles, under "# routine N:"), not from
 the listing's code.  Then:

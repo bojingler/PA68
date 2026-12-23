@@ -1,9 +1,9 @@
 /* fakecuda_test.c - (X176e) the CUDA driver double (tests/native/fakecuda.c) against what the RTX 4090 was measured to do
-   with managed memory (doc/vec.md, "The CUDA backend"; the probes are plan/scratch/x176e/probes): which granules of 64 KiB
-   its device holds (pa68fake_cuda_truth) and which pages the host's page table maps (/proc/self/pagemap), after each
-   step.  The CUDA backend (rt/c/pa68vec_cuda.c) makes the arena, the prefetches and the kernels; the advice is given
-   through the driver's own entry (the backend gives none).  Run with the double's libcuda.so.1 first on the library path.
-   What it holds the double to:
+   with managed memory (doc/vec/backends.md, "The CUDA backend"; the probes are plan/scratch/x176e/probes): which
+   granules of 64 KiB its device holds (pa68fake_cuda_truth) and which pages the host's page table maps
+   (/proc/self/pagemap), after each step.  The CUDA backend (rt/c/pa68vec_cuda.c) makes the arena, the prefetches and
+   the kernels; the advice is given through the driver's own entry (the backend gives none).  Run with the double's
+   libcuda.so.1 first on the library path. What it holds the double to:
    - fresh memory lies nowhere; a page the host writes is mapped and the device holds nothing;
    - a prefetch to the device takes exactly its range, which leaves the host's page table (M1, E1);
    - a host's read or write of one page of a granule on the device brings the granule home (M7);

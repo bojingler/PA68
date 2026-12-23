@@ -1,10 +1,10 @@
 COMMENT AMDMAPS - the packed forms of maps for the native emitter of x86-64 (X171; plan/vec/concept.md 7.1 to 7.4,
-  doc/native.md "Packed loops").  A map is a FOR loop whose turns are independent (OPT.map_classes says which loops are).
-  AMDSYSV hands its loop over as steps and leaves (what each instruction is, and where the values from before the loop
-  lie) and writes what this module yields in front of the loop's head label: a fast path that takes the loop where it
-  can, and leaves it to the scalar loop as it is wherever it cannot or a turn fails.  It is written once for the three
-  forms: SSE2 (two lanes of binary64, x86-64), AVX2 (four, x86-64-v3) and AVX-512 (eight, a processor of x86-64-v4 with
-  512-bit vectors); a width of 256 bits at v4 is AVX2's form.
+  doc/native/loops.md "Packed loops").  A map is a FOR loop whose turns are independent (OPT.map_classes says which
+  loops are). AMDSYSV hands its loop over as steps and leaves (what each instruction is, and where the values from
+  before the loop lie) and writes what this module yields in front of the loop's head label: a fast path that takes the
+  loop where it can, and leaves it to the scalar loop as it is wherever it cannot or a turn fails.  It is written once
+  for the three forms: SSE2 (two lanes of binary64, x86-64), AVX2 (four, x86-64-v3) and AVX-512 (eight, a processor of
+  x86-64-v4 with 512-bit vectors); a width of 256 bits at v4 is AVX2's form.
   What the fast path keeps to, whatever the form:
   - it is entered with the scalar loop's state (the control in its slot) and gives the scalar loop that state where it
     leaves: the control of the first turn it has not done, every element of the turns before written as the scalar

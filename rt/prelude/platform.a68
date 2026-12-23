@@ -26,10 +26,10 @@
     done (the loop takes them and does the rest), a sum (of the elements lo to hi: the row is handed as it is, so that a caller's row variable
     is lent to PARALLEL's sum through it), a search or a count says so through its name (1 taken, 0 declined), an element-wise
     operation by a row without elements where the operand has some.  A kernel yields exactly what the loop would
-    (doc/libraries.md, "The runtime's vector kernels") and declines where the loop would fail or might (a real that is
-    not finite, an integer that leaves the integers), so that the loop fails at its element as before.  The compiled
-    engines take the kernels of the processor's level (pa_x_isa_level: AVX2 or AVX-512, or the build's own); the
-    reference interpreter declines every call, so that it runs the library's own loops.  The codes of an operation:
+    (doc/libraries/inside.md, "The runtime's vector kernels") and declines where the loop would fail or might (a real
+    that is not finite, an integer that leaves the integers), so that the loop fails at its element as before.  The
+    compiled engines take the kernels of the processor's level (pa_x_isa_level: AVX2 or AVX-512, or the build's own);
+    the reference interpreter declines every call, so that it runs the library's own loops.  The codes of an operation:
     rows 1 +, 2 -, 3 *, 4 /; with a scalar s 5 a + s, 6 a - s, 7 s - a, 8 a * s, 9 a / s; monadic 11 -, 12 ABS
     (INT has no 4 and no 9); of a conversion of reals to integers 1 ENTIER, 2 ROUND.  The names are the
     implementation's (pa68), not the Report's (Foundation 9.4).  They are the library's: what a kernel yields depends on

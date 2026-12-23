@@ -1,7 +1,7 @@
 COMMENT outline_limit - (the review of X241, F4) the line of an output stream is written out unfinished at the character
-  that takes it beyond 64 KiB, counted in bytes of UTF-8, on every engine (doc/transput.md, "The line of an output
-  stream"); a line of 64 KiB exactly is not; what follows that character in the same write begins the line anew and can
-  be stepped back into.  The files are read back by the program; the standard output's case comes last COMMENT
+  that takes it beyond 64 KiB, counted in bytes of UTF-8, on every engine (doc/transput/streams.md, "The line of an
+  output stream"); a line of 64 KiB exactly is not; what follows that character in the same write begins the line anew
+  and can be stepped back into.  The files are read back by the program; the standard output's case comes last COMMENT
 BEGIN
   STRING tmp = getenv ("TMPDIR"); STRING dir = (tmp = "" | "/tmp" | tmp);
   PROC stream = (REF FILE f, STRING name) VOID:

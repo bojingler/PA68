@@ -1,5 +1,5 @@
 COMMENT fail_outline_limit - (the review of X241, F4) the standard output's line is written out at the character that
-  takes it beyond 64 KiB, counted in bytes of UTF-8 (doc/transput.md, "The line of an output stream"): 21846
+  takes it beyond 64 KiB, counted in bytes of UTF-8 (doc/transput/streams.md, "The line of an output stream"): 21846
   characters of three bytes are 65538 bytes, and a backspace behind them steps into what has been written out, on
   every engine (the reference interpreter had no limit for the standard output's line) COMMENT
 BEGIN

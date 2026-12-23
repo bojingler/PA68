@@ -1044,7 +1044,7 @@ DEF
               # -- (X202's repair) a field selected from a display of a structure is the display's value of that field, and a
                    branch on a constant truth value is a branch or none: what a call of a module on the stack leaves where the
                    optimiser has put it in place, the mark of a declaration displayed with its value and taken apart at
-                   once, behind a jump whose condition is a constant (doc/native.md, "What a jump over a declaration costs") -- #
+                   once, behind a jump whose condition is a constant (doc/native/frames.md, "What a jump over a declaration costs") -- #
               FOR i FROM lo TO hi DO
                 Instr in = ins[i]; INT op = op OF in; INT v = a OF in;
                 IF op = io_select THEN
@@ -1276,10 +1276,10 @@ DEF
           (out[1 : no], rout, ext[1 : nxu], main OF u, diagnostics OF u, kept OF u, lowered OF u)
     END;
 
-  COMMENT ---- maps (X171; plan/vec/concept.md 5.1 and 7.1, doc/native.md "Packed loops"): FOR loops whose turns are
-    independent, so that an engine may perform several turns at once (the native emitter's packed forms, AMDMAPS) while
-    it gives what the scalar loop gives: the values, the failure and the element it names, the elements written before
-    it.  A loop is a map where
+  COMMENT ---- maps (X171; plan/vec/concept.md 5.1 and 7.1, doc/native/loops.md "Packed loops"): FOR loops whose turns
+    are independent, so that an engine may perform several turns at once (the native emitter's packed forms, AMDMAPS)
+    while it gives what the scalar loop gives: the values, the failure and the element it names, the elements written
+    before it.  A loop is a map where
       - it has the lowering's shape: the head label, loads and constants, the loop test of the control slot against a
         bound (a TO part), the body, loop-more, loop-step, the store of the control, the branch back, the exit label;
         the step is the constant 1 or a value the loop does not change (the engine tests it at run time), the bound and

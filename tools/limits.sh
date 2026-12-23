@@ -10,7 +10,7 @@
 #                   of it for every worker (256 MiB of stack, 1 GiB of data stack, touched as needed): 160 GiB at
 #                   128 workers. An allocation without an end is ended by the watcher of the check tools, which
 #                   adds up the memory a program has in use (tests/tools/limited.py; doc/validation.md)
-# A limit the system does not let this shell set stays as it is. doc/validation.md, "How the checks themselves behave".
+# A limit the system does not let this shell set stays as it is. doc/validation/rules.md, "How the checks themselves behave".
 ulimit -s "${PA68_STACK_KB:-8388608}" 2>/dev/null
 [ -n "$PA68_DATA_KB" ] && ulimit -d "$PA68_DATA_KB" 2>/dev/null
 exec /bin/bash "$@"

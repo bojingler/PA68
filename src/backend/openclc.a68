@@ -1,9 +1,9 @@
 COMMENT OPENCLC - the OpenCL C text of a body of a DPAR FOR loop that a device can run (V7c; plan/vec/v7_design.md 3.3 and
-  section 13, doc/vec.md "The bodies of DPAR FOR loops").  The compiler writes the text, the driver compiles it at run time;
-  the native emitter puts it into the executable beside the body's entry (pa_vecbody, openclc), and `pa68ir --vec-texts`
-  prints it.  One routine a compilation, a text a body routine that DEVSUBSET found eligible ("" for every other routine,
-  and for an eligible one where an instruction has a form this module does not write: that body then has no text, and no
-  device that runs OpenCL C takes it).
+  section 13, doc/vec/bodies.md "The bodies of DPAR FOR loops").  The compiler writes the text, the driver compiles it
+  at run time; the native emitter puts it into the executable beside the body's entry (pa_vecbody, openclc), and `pa68ir
+  --vec-texts` prints it.  One routine a compilation, a text a body routine that DEVSUBSET found eligible ("" for every
+  other routine, and for an eligible one where an instruction has a form this module does not write: that body then has
+  no text, and no device that runs OpenCL C takes it).
 
   The text holds the body routine as a device function (pa_body) and a kernel around it (pa_vecbody) whose eight parameters
   are the same for every body: the launch's copy of the argument record (__constant: the captures as the host's chunk

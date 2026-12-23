@@ -1,7 +1,7 @@
 /* reader_test.c - the reader of the system layer against the system layer alone (rt/sys/src/lib.rs pa68_sys_get, X151;
-   doc/transput.md, "When a file is read").  What a program sees of the reader is tried by tests/run/files_anew.a68,
-   files_flags.a68 and tests/tools/pipes-check.py; what the reader answers its one caller (rt/c/pa68rt.h pa_fd_take) is
-   tried here, case by case, where a program cannot steer it:
+   doc/transput/streams.md, "When a file is read").  What a program sees of the reader is tried by
+   tests/run/files_anew.a68, files_flags.a68 and tests/tools/pipes-check.py; what the reader answers its one caller
+   (rt/c/pa68rt.h pa_fd_take) is tried here, case by case, where a program cannot steer it:
 
    1. a line, the next line, the end; a line longer than the caller's room: its length and nothing taken, then the line
       with room for it (the reader does not read again for it); characters counted in UTF-8, four sizes of them;

@@ -8,8 +8,8 @@ of one line (which is the compilation of the standard prelude) took a gigabyte a
 system time of a whole check is these faults: one takes 0.6 microseconds when a compilation runs alone and 2.8
 with 32 side by side.  The largest askers are out (the text of a compilation handed on by its name and written
 from its row, the facts about the modules found once a pass, the linked program handed up by its name, the
-reports given the units alone; doc/validation.md, "What a compilation asks of the system"), and no output shows
-that: only a count does.
+reports given the units alone; doc/validation/properties.md, "What a compilation asks of the system"), and no output
+shows that: only a count does.
 
 So the tools are run here and two figures of each run are held against bounds: its page faults and its largest
 resident set, both as the system counts them for the process (asked exactly, with wait4, by this file as its own

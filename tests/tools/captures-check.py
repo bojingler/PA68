@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Which pure routine texts of a program have a frozen environment, read from the IR dump: a routine made from a
 declared text is frozen when a `capture` instruction makes its value, and a closure over frames when `closure`
-instructions do (doc/ir.md, "The frozen environment of a pure routine text"; not "its parent is a capture
+instructions do (doc/ir/captures.md, "The frozen environment of a pure routine text"; not "its parent is a capture
 routine": a text that is only called inside a frozen text is a child of that text's capture routine and no value). The rule that decides it decides what a future may hold, and a program's
 values do not show a mistake in it: a future left behind is unobservable, and a routine over a frame that has ended
 reads what happens to lie there. So the decision itself is asserted, as tests/tools/frames-check.py does for bare frames.

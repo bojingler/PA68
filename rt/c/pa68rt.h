@@ -1100,7 +1100,7 @@ extern int pa_x_pool_workers(void);
 /* an element-wise operation of a long row at many workers goes to the parallel loop of ROWS (the helper declines it):
    its workers make the result's fresh pages and their elements at once, where one kernel alone was as fast at a
    million elements at eight workers, 1.2 times slower at sixteen, 1.6 and 2.6 times at four million (at 524 288
-   elements it was 1.5 times faster at both; doc/libraries.md, "The runtime's vector kernels") */
+   elements it was 1.5 times faster at both; doc/libraries/inside.md, "The runtime's vector kernels") */
 /* whether an element-wise operation of ROWS goes to a kernel alone rather than to the library's parallel loop: a row of
    at most 2^15 elements always, of at most 2^19 at two to four workers, any row at one worker (measured: at five
    workers and more a longer row through C, at four a row of a million elements, is done faster by the loop's tasks,

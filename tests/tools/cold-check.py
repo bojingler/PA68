@@ -20,8 +20,8 @@ significand without the overflow check, the test for -2^63 and the failure with 
 lies in .text.unlikely behind the routine; in line there is the conversion and one comparison.  A program that applies
 both is compiled with CMD and with CMD --check=overflow, and: every routine's cold part (`pa_rN_NAME.cold:`) stands
 directly behind `.pushsection .text.unlikely`, the low bits (`btsq $52`) and the test for -2^63 (its bits as a
-`movabsq`) stand only there, and they stand there.  No output shows where code lies; a loop pays for it (doc/native.md,
-"ENTIER and ROUND in place")."""
+`movabsq`) stand only there, and they stand there.  No output shows where code lies; a loop pays for it
+(doc/native/processor.md, "ENTIER and ROUND in place")."""
 import argparse, os, re, sys, tempfile
 from limited import run_limited
 

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """listcost-check.py --build BUILD [--tree DIR] [--rounds N] [--show]
 
-What the IR listing (X175, D109; doc/ir.md, "The listing") costs a compilation of the bootstrap stage, held against
-the same compilation without it.  The listing is made in one pass behind the code: the dump's text of the routines it
-shows (whose modes are spelt in full, as the dump spells them), the texts of the units read again with an index of
-their lines, and a line for every routine the compilation needs.  Three cases, each run without the switch and with
-it, ROUNDS times each (3) in turn: the least of the page faults and of the resident set over the rounds, and for the
-time the ratio of the two runs of a round, its median over the rounds (X182: the least time of either kind, taken at
+What the IR listing (X175, D109; doc/ir/listing.md, "The listing") costs a compilation of the bootstrap stage, held
+against the same compilation without it.  The listing is made in one pass behind the code: the dump's text of the
+routines it shows (whose modes are spelt in full, as the dump spells them), the texts of the units read again with an
+index of their lines, and a line for every routine the compilation needs.  Three cases, each run without the switch and
+with it, ROUNDS times each (3) in turn: the least of the page faults and of the resident set over the rounds, and for
+the time the ratio of the two runs of a round, its median over the rounds (X182: the least time of either kind, taken at
 other moments, read 1.63 under a validation's lanes against a bound of 1.5, and passed alone three times of three):
 
   native      the compiler on itself natively (src/driver/pa68c.a68 with every module, as the fixpoints give it):

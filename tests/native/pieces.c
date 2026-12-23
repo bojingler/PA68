@@ -1,6 +1,6 @@
 /* pieces.c - what stays resident beside what a program holds when free storage lies in pieces (rt/sys/src/gc.rs,
-   X97, its first review; doc/native.md, "Where the heap's memory comes from").  Run by tests/tools/heapcost-check.py
-   with bounds on the largest resident set.
+   X97, its first review; doc/native/heap.md, "Where the heap's memory comes from").  Run by
+   tests/tools/heapcost-check.py with bounds on the largest resident set.
 
    pieces FIRST SECOND COUNT EVERY ROUNDS
    COUNT blocks of FIRST bytes are made and written whole.  Then ROUNDS times: of the blocks held all but every

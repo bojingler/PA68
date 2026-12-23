@@ -3,7 +3,7 @@
 
 The collector takes its memory from the system as zero pages and leaves a page alone until the program uses a
 block on it; a block is cleared when it is handed out only where it has been used before, and what a collection
-frees is kept for the blocks that follow (rt/sys/src/gc.rs; doc/native.md, "Where the heap's memory comes from").
+frees is kept for the blocks that follow (rt/sys/src/gc.rs; doc/native/heap.md, "Where the heap's memory comes from").
 Until X97 every span of 256 KiB and every large block was written from end to end when it was taken, under the
 allocator's lock once there were workers, and taken and written again after every collection that had found it
 empty.  No output shows the difference: the page faults of a run and its largest resident set do, and the system

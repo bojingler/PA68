@@ -1,5 +1,5 @@
 COMMENT fsize_std - (the review of X241, F5) fsize of a standard descriptor writes out what is held for its file first, as
-  every engine's system layer does (doc/transput.md, "The line of an output stream": a file sized through any
+  every engine's system layer does (doc/transput/streams.md, "The line of an output stream": a file sized through any
   descriptor): of the standard output and of the standard input the standard output's line, which a step forward then
   cannot enter; the standard error is another file here, and its size leaves the line as it is.  The sizes are not
   printed: they are those of whatever the harness gives COMMENT
