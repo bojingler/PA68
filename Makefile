@@ -1278,6 +1278,8 @@ check-web: web
 # every routine, operator and constant of the prelude whose modes hold a LONG real or complex, applied by a program,
 # refused at the program's line with the optimiser and without it (the review of W1: LENG of a COMPL put in place)
 > python3 tests/tools/weblong-check.py --engine $(WEB)/pa68wrun --jobs $(CHECK_JOBS)
+# a program that uses up the engine's 4 GiB ends with status 71, whatever the length of what it makes
+> python3 tests/tools/webfull-check.py --engine $(WEB)/pa68wrun --jobs $(CHECK_JOBS)
 # the generators of pseudo-random numbers against the model, without the sizes that yield a LONG REAL
 > python3 tests/tools/random-check.py --library --engine "$(WEB)/pa68wrun --standard rt/prelude/standard.a68" --short
 endif

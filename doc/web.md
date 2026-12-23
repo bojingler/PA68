@@ -165,7 +165,9 @@ The shorter sizes give the values of every other engine. None of what computes t
   platform record is the generic processor's.
 - The system layer (`rt/sys`) has `target_os = "wasi"` beside Unix: no limit of a file's size and no signal, WASI's
   access modes, no named pipe, no library. The error numbers the system gives are WASI's, and a program is told
-  Linux's, as on every other engine. Memory comes from `memory.grow`, and none goes back.
+  Linux's, as on every other engine.
+- Memory comes from `memory.grow`, and none goes back. The collector leaves the end of the address space alone (`TOP` in
+  `rt/sys/src/gc.rs`): the sum of an address and a length there would not fit into 32 bits.
 - `src/sysio/hosttext_pa68.a68` asks the system layer whether a descriptor is a directory, where a link leads and what
   a real path is (`pa68_sys_fd_directory`, `pa68_sys_link_target`, `pa68_sys_real_path`). C's `fdopendir`, `readlink`
   and `realpath` take `size_t` and pointers, which a declaration of 64-bit integers cannot pass on a 32-bit host. On

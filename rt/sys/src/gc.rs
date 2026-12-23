@@ -145,10 +145,19 @@ extern "C" {
 // (W1) WebAssembly: memory comes from memory.grow, fresh pages of zeros at the end of the linear memory, and none goes back
 // (the C path never collects: doc/cabi.md).  The three calls in the system's form, so that the callers stay as they are:
 // a mapping is a growth of the memory, an unmapping and an advice to give pages back are refused (the callers keep what
-// they could not give back: `give`).
+// they could not give back: `give`).  No mapping reaches into the last TOP bytes of the address space: a sum of an address
+// and a length up to there (`tail + bytes` in `take_run`: a run beyond the arena's end) would be 2^32 or more, which is a
+// small number in 32 bits, and a run that does not fit would be taken for one that does.  A mapping that would reach
+// there is refused, as where the memory has its largest size.  (The C library's allocator may still take those pages:
+// what the collector keeps beside its blocks lies there.)
+#[cfg(target_os = "wasi")]
+const TOP: usize = 16 << 20;
+#[cfg(target_os = "wasi")]
+const _: () = assert!(TOP >= MAP_MIN + HUGE);   // (the longest run of an arena, and what a mapping is rounded by)
 #[cfg(target_os = "wasi")]
 unsafe fn mmap(_addr: *mut u8, len: usize, _prot: i32, _flags: i32, _fd: i32, _offset: i64) -> *mut u8 {
     let pages = (len + 65535) / 65536;
+    if core::arch::wasm32::memory_size(0) + pages > (usize::MAX - TOP) / 65536 + 1 { return usize::MAX as *mut u8; }
     let before = core::arch::wasm32::memory_grow(0, pages);
     if before == usize::MAX { usize::MAX as *mut u8 } else { (before * 65536) as *mut u8 }
 }

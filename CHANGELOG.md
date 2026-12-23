@@ -7,6 +7,11 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-22
 
+- **W2a**: a program that uses up the memory of the browser's engine ends with status 71, whatever the length of what it
+  makes. Where a run of the collector's granules was asked for at the end of the 4 GiB, the sum of an address and a
+  length was 2^32 and more, a small number in 32 bits: a run beyond the arena was handed out, and the program ended with a
+  panic of the system layer ("attempt to divide by zero", status 70) or not at all. The collector takes no mapping that
+  reaches the end of the address space now. `tests/tools/webfull-check.py`.
 - **X245c** `366d1ee`: `doc/differences.md` says what PA/68 leaves out and what to write instead: the constructs of modules, of
   bodies and of a session that are refused, RES stropping, the tools that are not there (JSON, warnings as errors,
   recording and replay), the C path, which has no garbage collector, C functions with any number of arguments; and that
