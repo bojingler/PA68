@@ -1,0 +1,32 @@
+COMMENT ELEM of bytes outside the width, and bytes pack of a text longer than the width, on every engine.  RR 10.2.3.9.b
+  writes ELEM as a subscript of the row of characters and RR 10.2.3.9.c leaves the longer text undefined: both are the
+  failure of the bounds under the bounds check (tests/run/bytes_unchecked.a68 is the same without the check).  The
+  standard input names the case and a number, the place or the length of the text; tests/tools/rows-check.py runs the cases
+  of bytes.cases.  What each must yield is worked out from the texts, not taken from an engine. COMMENT
+BEGIN
+  INT which; read (which);
+  PROC number = INT: BEGIN INT how, off; read ((how, off)); (how = 0 | off |: how = 1 | max_int - off | - max_int - 1 + off) END;
+  INT given = number;
+  { a text of n characters from the lower bound l on: the letters from a to y, again and again }
+  PROC text = (INT n, l) STRING: BEGIN [l : l + n - 1] CHAR t; FOR i TO n DO t[l + (i - 1)] := REPR (ABS "a" + (i - 1) MOD 25) OD; t END;
+  { the characters of a row, a null character as a point; beside it lies what a write outside a value would change }
+  PROC show = ([] CHAR r) VOID: FOR i FROM LWB r TO UPB r DO print ((r[i] = null_character | "." | r[i])) OD;
+  PROC code = (CHAR c) VOID: print (whole (ABS c, 0));
+  PROC at8 = VOID: code (given ELEM short_short_bytes_pack (text (8, 1)));
+  PROC at16 = VOID: code (given ELEM short_bytes_pack (text (16, 1)));
+  PROC at32 = VOID: code (given ELEM bytes_pack (text (32, 1)));
+  PROC at64 = VOID: code (given ELEM long_bytes_pack (text (64, 1)));
+  PROC at128 = VOID: code (given ELEM long_long_bytes_pack (text (128, 1)));
+  PROC var32 = VOID: BEGIN BYTES b := bytes_pack ("xyz"); code (given ELEM b) END;
+  PROC pack8 = VOID: BEGIN [1 : 4] CHAR near := "near"; SHORT SHORT BYTES b = short_short_bytes_pack (text (given, 1)); show (b); print ((" ", near)) END;
+  PROC pack16 = VOID: BEGIN [1 : 4] CHAR near := "near"; SHORT BYTES b = short_bytes_pack (text (given, 1)); show (b); print ((" ", near)) END;
+  PROC pack32 = VOID: BEGIN [1 : 4] CHAR near := "near"; BYTES b = bytes_pack (text (given, 1)); show (b); print ((" ", near)) END;
+  PROC pack64 = VOID: BEGIN [1 : 4] CHAR near := "near"; LONG BYTES b = long_bytes_pack (text (given, 1)); show (b); print ((" ", near)) END;
+  PROC pack128 = VOID: BEGIN [1 : 4] CHAR near := "near"; LONG LONG BYTES b = long_long_bytes_pack (text (given, 1)); show (b); print ((" ", near)) END;
+  PROC low32 = VOID: BEGIN BYTES b = bytes_pack (text (given, - 7)); show (b) END;
+  PROC names32 = VOID: BEGIN STRUCT (INT before, BYTES b, INT behind) s := (12, bytes_pack ("q"), 34); b OF s := bytes_pack (text (given, 1)); print ((whole (before OF s, 0), " ")); show (b OF s); print ((" ", whole (behind OF s, 0))) END;
+  print (("begun", newline));
+  CASE which IN at8, at16, at32, at64, at128, var32, pack8, pack16, pack32, pack64, pack128, low32, names32
+  OUT print ("no such case") ESAC;
+  print (newline)
+END

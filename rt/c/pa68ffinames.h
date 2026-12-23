@@ -253,6 +253,7 @@ static const char *const pa_ffi_runtime_names[] = {
   "pa_x_bit",
   "pa_x_block_begin",
   "pa_x_block_end",
+  "pa_x_bounds_error",
   "pa_x_bounds_refused",
   "pa_x_bytes_of_string",
   "pa_x_c_copy_row",

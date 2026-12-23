@@ -2790,7 +2790,7 @@ DEF
     hole_grp1 ("primal name", 161);
     hole_grp1 ("primal routine", 162);
     hole_grp (("format text", "format ints", "format formats"), 163);
-    hole_grp (("transput error", "scope error", "event not mended"), 164);
+    hole_grp (("transput error", "scope error", "event not mended", "bounds error"), 164);
     hole_grp1 ("fgetc", 165);
     hole_grp (("gets", "getchar"), 166);
     hole_grp1 ("perror", 167);
@@ -3666,9 +3666,10 @@ DEF
         FI
       END;
     PROC hole_transput_error = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
-      BEGIN fail (task, (variant = 3 | "event not mended" |: variant = 2 | "scope" | "transput"), (variant = 3 AND origin OF task > 0 | origin OF task | node), string_of (a1));
-            set := FALSE
-      END;   # (X123: scope error; X213: event not mended, X241c at the origin of the transput) #
+      IF (variant = 4 | NOT bounds_on (node) | FALSE) THEN r := EMPTY   # (X251) bounds error where the text has no bounds check #
+      ELSE fail (task, CASE variant IN "transput", "scope", "event not mended", "bounds" ESAC, (variant = 3 AND origin OF task > 0 | origin OF task | node), string_of (a1));
+           set := FALSE
+      FI;   # (X123: scope error; X213: event not mended, X241c at the origin of the transput) #
     # (X241c, Foundation 3.8) the origin of the transput, the task's: here (the call's node; the origin before), now, back #
     PROC hole_transput_origin = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       CASE variant IN

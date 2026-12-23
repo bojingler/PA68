@@ -1,0 +1,37 @@
+COMMENT Bytes pack of a text longer than the width, and ELEM of bytes outside it, where the bounds check is off (RR 10.2.3.9.b, c):
+  the first L bytes width characters and the null character, on every engine, and nothing is read or written that is no part
+  of the value.  The switch is the pragmat's.  Every size packs the texts of 0 to 300 characters, and of one of 100000, between two
+  rows that a write behind the characters would change. COMMENT
+PR check no-bounds PR
+BEGIN
+  PROC text = (INT n) STRING: BEGIN [1 : n] CHAR t; FOR i TO n DO t[i] := REPR (ABS "a" + (i - 1) MOD 25) OD; t END;
+  PROC near = (REF [] CHAR a) BOOL: BEGIN BOOL same := TRUE; FOR i TO UPB a DO (a[i] /= "#" | same := FALSE) OD; same END;
+  { whether the characters of a value are those of a text of n characters, null characters behind them }
+  PROC right = ([] CHAR c, INT n) BOOL:
+    BEGIN BOOL same := TRUE;
+          FOR i TO UPB c DO (c[i] /= (i <= n | REPR (ABS "a" + (i - 1) MOD 25) | null_character) | same := FALSE) OD;
+          same
+    END;
+  PROC length = (INT i) INT: (i > 300 | 100000 | i);
+  PROC tried = (PROC (INT) BOOL pack) VOID: BEGIN INT n := 0; FOR i FROM 0 TO 301 DO (pack (length (i)) | n +:= 1) OD; print ((whole (n, 0), " ")) END;
+  tried ((INT n) BOOL: BEGIN [1 : 8] CHAR a, b; FOR i TO 8 DO a[i] := b[i] := "#" OD; SHORT SHORT BYTES v = short_short_bytes_pack (text (n)); right (v, n) AND near (a) AND near (b) END);
+  tried ((INT n) BOOL: BEGIN [1 : 8] CHAR a, b; FOR i TO 8 DO a[i] := b[i] := "#" OD; SHORT BYTES v = short_bytes_pack (text (n)); right (v, n) AND near (a) AND near (b) END);
+  tried ((INT n) BOOL: BEGIN [1 : 8] CHAR a, b; FOR i TO 8 DO a[i] := b[i] := "#" OD; BYTES v = bytes_pack (text (n)); right (v, n) AND near (a) AND near (b) END);
+  tried ((INT n) BOOL: BEGIN [1 : 8] CHAR a, b; FOR i TO 8 DO a[i] := b[i] := "#" OD; LONG BYTES v = long_bytes_pack (text (n)); right (v, n) AND near (a) AND near (b) END);
+  tried ((INT n) BOOL: BEGIN [1 : 8] CHAR a, b; FOR i TO 8 DO a[i] := b[i] := "#" OD; LONG LONG BYTES v = long_long_bytes_pack (text (n)); right (v, n) AND near (a) AND near (b) END);
+  print (newline);
+  { a text with a lower bound of its own; the shorter mode of a value, whose text is cut without any check }
+  [- 3 : 60] CHAR low; FOR i FROM - 3 TO 60 DO low[i] := (i < 29 | "x" | "y") OD;
+  BYTES of_low = bytes_pack (low); print ((of_low, "|", newline));
+  print ((SHORTEN bytes_pack ("a value of thirty-two characters"), "|", newline));
+  { ELEM: the codes of the characters at the places next to the width and far from it }
+  INT far := max_int;
+  PROC codes = ([] CHAR c) VOID: BEGIN FOR i TO UPB c DO print ((whole (ABS c[i], 0), " ")) OD; print (newline) END;
+  SHORT SHORT BYTES b8 = short_short_bytes_pack (text (8)); SHORT BYTES b16 = short_bytes_pack (text (16)); BYTES b32 = bytes_pack (text (32));
+  LONG BYTES b64 = long_bytes_pack (text (64)); LONG LONG BYTES b128 = long_long_bytes_pack (text (128));
+  codes ((0 ELEM b8, 1 ELEM b8, 8 ELEM b8, 9 ELEM b8, far ELEM b8, - far ELEM b8, (- far - 1) ELEM b8));
+  codes ((0 ELEM b16, 1 ELEM b16, 16 ELEM b16, 17 ELEM b16, far ELEM b16, - far ELEM b16, (- far - 1) ELEM b16));
+  codes ((0 ELEM b32, 1 ELEM b32, 32 ELEM b32, 33 ELEM b32, far ELEM b32, - far ELEM b32, (- far - 1) ELEM b32));
+  codes ((0 ELEM b64, 1 ELEM b64, 64 ELEM b64, 65 ELEM b64, far ELEM b64, - far ELEM b64, (- far - 1) ELEM b64));
+  codes ((0 ELEM b128, 1 ELEM b128, 128 ELEM b128, 129 ELEM b128, far ELEM b128, - far ELEM b128, (- far - 1) ELEM b128))
+END

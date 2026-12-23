@@ -365,7 +365,7 @@ DEF
     hole_grp1 ("primal name", 103);
     hole_grp1 ("primal routine", 104);
     hole_grp (("format text", "format ints", "format formats"), 105);
-    hole_grp (("transput error", "scope error", "event not mended"), 106);
+    hole_grp (("transput error", "scope error", "event not mended", "bounds error"), 106);
     hole_grp1 ("assert", 107);
     hole_grp (("sema up", "sema down"), 108);
     hole_grp (("fgets", "fgetc", "fopen", "fcreate", "fclose", "fsize", "lseek", "fback", "fputs", "fputc", "strerror", "perror", "argc", "argv", "getenv", "puts", "putchar", "posix exit", "jit init", "jit load", "jit args", "text to real", "blocking begin", "blocking end", "platform item", "event base", "event storage", "event alive", "fflush", "vec sum real", "vec sum int", "vec real rows", "vec real scalar", "vec real monadic", "vec int rows", "vec int scalar", "vec int monadic", "vec widen", "vec real to int", "vec find char", "vec find last char", "vec count char", "vec offer real", "vec offer int", "vec offer widen", "vec offer entier", "same routine", "callback settle", "revoking", "revoked", "kept call", "kept done", "fforward"), 109);
@@ -4767,8 +4767,10 @@ DEF
               BEGIN IF dst /= "" THEN move (8, at_val (a1), dst); line (("        movq $0, 8", dst)) FI END,
               BEGIN IF dst /= "" THEN move (16, at_val (a1), dst); line (("        movq $0, 16", dst)) FI END,
               BEGIN IF dst /= "" THEN move (40, at_addr (a1, CASE v IN 0, 40, 80 ESAC), dst) FI END,   { format text, ints, formats: the hidden fields }
-              BEGIN { pa_fail_string (class, node, message): the message row goes on the stack }
-                STRING l = const_label; ro ((l, ":")); ro (("        .string ", REPR 34, (v = 3 | "event not mended" |: v = 2 | "scope" | "transput"), REPR 34));   { (X123) scope error #2; (X213) event not mended #3 }
+              IF (v = 4 | NOT bounds OF checks_here | FALSE) THEN SKIP   { (X251) bounds error #4: nothing where the text has no bounds check }
+              ELSE { pa_fail_string (class, node, message): the message row goes on the stack }
+                STRING l = const_label; ro ((l, ":"));
+                ro (("        .string ", REPR 34, CASE v IN "transput", "scope", "event not mended", "bounds" ESAC, REPR 34));   { (X123) scope error #2; (X213) event not mended #3 }
                 line ("        subq $48, %rsp"); move (40, at_val (a1), "+0(%rsp)"); line (("        leaq ", l, "(%rip), %rdi"));
                 IF v = 3 THEN   { (X241c) event not mended: at the origin of the transput where one is set }
                   STRING o = tls_addr ("pa_transput_origin", "%rcx"); STRING chosen = const_label;
@@ -4776,7 +4778,7 @@ DEF
                 ELSE line (("        movq $", wk (node), ", %rsi"))
                 FI;
                 line ("        call pa_x_fail_string"); line ("        addq $48, %rsp")
-              END,
+              FI,
               BEGIN line (("        cmpb $0, ", val (a1))); STRING ok = const_label; line (("        jne ", ok)); fail_call ("assertion", i, "assertion failed"); line ((ok, ":")) END,
               BEGIN emit_call_at (("pa_x_sema_" + (v = 1 | "up" | "down")), FALSE, "", (at_val (a1)), (ref_int), node, void_mode, "") END,
               BEGIN

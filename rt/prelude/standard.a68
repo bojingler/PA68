@@ -593,55 +593,65 @@ DEF
   COMMENT BYTES (RR 10.2.3.9).  L BYTES is the structure of RR 10.2.2.h: one field, a row of L bytes width characters, behind a
     selector no program can write.  A value widens to that row (RR 6.5.1.d), which is how the text below reads it; the one
     way to build a value is pa68 L bytes of row, a display of the structure that the lowering writes.  A string longer than
-    L bytes width, which the Report leaves undefined, fails the subscript check in L bytes pack (manifest 7).  The string is
+    L bytes width, which the Report leaves undefined, and a place outside the characters in ELEM (a subscript of that row) fail
+    under the bounds check (manifest 7): pa68 bounds error raises the failure, and does nothing where the check is off.  Then
+    L bytes pack takes the first L bytes width characters, as SHORTEN of bytes does, and ELEM yields the null character:
+    nothing is read or written outside a value, and every engine yields the same (X251).  The string is
     read by the number of its characters from its lower bound on, never as its trim from 1: a string without characters
     may have bounds so far apart that the upper bound of that trim would be no integer (X86) COMMENT
+  PROC pa68_bounds_error = (STRING message) VOID: NEST PA68 "bounds error";
+  PROC pa68_outside_bytes = CHAR: BEGIN pa68_bounds_error ("index outside the width of the bytes"); null_character END;
   PROC pa68_short_short_bytes_of_row = ([] CHAR c) SHORT SHORT BYTES: NEST PA68 "shortshortbytes of";
   PUB OP = = (SHORT SHORT BYTES a, b) BOOL: STRING (a) = STRING (b), /= = (SHORT SHORT BYTES a, b) BOOL: STRING (a) /= STRING (b), < = (SHORT SHORT BYTES a, b) BOOL: STRING (a) < STRING (b),
          <= = (SHORT SHORT BYTES a, b) BOOL: STRING (a) <= STRING (b), > = (SHORT SHORT BYTES a, b) BOOL: STRING (a) > STRING (b), >= = (SHORT SHORT BYTES a, b) BOOL: STRING (a) >= STRING (b),
-         ELEM = (INT a, SHORT SHORT BYTES b) CHAR: STRING (b)[a];
+         ELEM = (INT a, SHORT SHORT BYTES b) CHAR: (a >= 1 AND a <= short_short_bytes_width | STRING (b)[a] | pa68_outside_bytes);
   PUB PROC short_short_bytes_pack = (STRING a) SHORT SHORT BYTES:
     BEGIN INT n = ELEMS a; [1 : short_short_bytes_width] CHAR c;
-          FOR i TO (n > short_short_bytes_width | n | short_short_bytes_width) DO c[i] := (i <= n | a[LWB a + (i - 1)] | null_character) OD;
+          (n > short_short_bytes_width | pa68_bounds_error ("a text longer than the width in bytes pack"));
+          FOR i TO short_short_bytes_width DO c[i] := (i <= n | a[LWB a + (i - 1)] | null_character) OD;
           pa68_short_short_bytes_of_row (c)
     END;
   PROC pa68_short_bytes_of_row = ([] CHAR c) SHORT BYTES: NEST PA68 "shortbytes of";
   PUB OP = = (SHORT BYTES a, b) BOOL: STRING (a) = STRING (b), /= = (SHORT BYTES a, b) BOOL: STRING (a) /= STRING (b), < = (SHORT BYTES a, b) BOOL: STRING (a) < STRING (b),
          <= = (SHORT BYTES a, b) BOOL: STRING (a) <= STRING (b), > = (SHORT BYTES a, b) BOOL: STRING (a) > STRING (b), >= = (SHORT BYTES a, b) BOOL: STRING (a) >= STRING (b),
-         ELEM = (INT a, SHORT BYTES b) CHAR: STRING (b)[a];
+         ELEM = (INT a, SHORT BYTES b) CHAR: (a >= 1 AND a <= short_bytes_width | STRING (b)[a] | pa68_outside_bytes);
   PUB PROC short_bytes_pack = (STRING a) SHORT BYTES:
     BEGIN INT n = ELEMS a; [1 : short_bytes_width] CHAR c;
-          FOR i TO (n > short_bytes_width | n | short_bytes_width) DO c[i] := (i <= n | a[LWB a + (i - 1)] | null_character) OD;
+          (n > short_bytes_width | pa68_bounds_error ("a text longer than the width in bytes pack"));
+          FOR i TO short_bytes_width DO c[i] := (i <= n | a[LWB a + (i - 1)] | null_character) OD;
           pa68_short_bytes_of_row (c)
     END;
   PUB OP LENG = (SHORT SHORT BYTES a) SHORT BYTES: short_bytes_pack (a), SHORTEN = (SHORT BYTES a) SHORT SHORT BYTES: short_short_bytes_pack (STRING (a)[: short_short_bytes_width]);
   PROC pa68_bytes_of_row = ([] CHAR c) BYTES: NEST PA68 "bytes of";
   PUB OP = = (BYTES a, b) BOOL: STRING (a) = STRING (b), /= = (BYTES a, b) BOOL: STRING (a) /= STRING (b), < = (BYTES a, b) BOOL: STRING (a) < STRING (b),
          <= = (BYTES a, b) BOOL: STRING (a) <= STRING (b), > = (BYTES a, b) BOOL: STRING (a) > STRING (b), >= = (BYTES a, b) BOOL: STRING (a) >= STRING (b),
-         ELEM = (INT a, BYTES b) CHAR: STRING (b)[a];
+         ELEM = (INT a, BYTES b) CHAR: (a >= 1 AND a <= bytes_width | STRING (b)[a] | pa68_outside_bytes);
   PUB PROC bytes_pack = (STRING a) BYTES:
     BEGIN INT n = ELEMS a; [1 : bytes_width] CHAR c;
-          FOR i TO (n > bytes_width | n | bytes_width) DO c[i] := (i <= n | a[LWB a + (i - 1)] | null_character) OD;
+          (n > bytes_width | pa68_bounds_error ("a text longer than the width in bytes pack"));
+          FOR i TO bytes_width DO c[i] := (i <= n | a[LWB a + (i - 1)] | null_character) OD;
           pa68_bytes_of_row (c)
     END;
   PUB OP LENG = (SHORT BYTES a) BYTES: bytes_pack (a), SHORTEN = (BYTES a) SHORT BYTES: short_bytes_pack (STRING (a)[: short_bytes_width]);
   PROC pa68_long_bytes_of_row = ([] CHAR c) LONG BYTES: NEST PA68 "longbytes of";
   PUB OP = = (LONG BYTES a, b) BOOL: STRING (a) = STRING (b), /= = (LONG BYTES a, b) BOOL: STRING (a) /= STRING (b), < = (LONG BYTES a, b) BOOL: STRING (a) < STRING (b),
          <= = (LONG BYTES a, b) BOOL: STRING (a) <= STRING (b), > = (LONG BYTES a, b) BOOL: STRING (a) > STRING (b), >= = (LONG BYTES a, b) BOOL: STRING (a) >= STRING (b),
-         ELEM = (INT a, LONG BYTES b) CHAR: STRING (b)[a];
+         ELEM = (INT a, LONG BYTES b) CHAR: (a >= 1 AND a <= long_bytes_width | STRING (b)[a] | pa68_outside_bytes);
   PUB PROC long_bytes_pack = (STRING a) LONG BYTES:
     BEGIN INT n = ELEMS a; [1 : long_bytes_width] CHAR c;
-          FOR i TO (n > long_bytes_width | n | long_bytes_width) DO c[i] := (i <= n | a[LWB a + (i - 1)] | null_character) OD;
+          (n > long_bytes_width | pa68_bounds_error ("a text longer than the width in bytes pack"));
+          FOR i TO long_bytes_width DO c[i] := (i <= n | a[LWB a + (i - 1)] | null_character) OD;
           pa68_long_bytes_of_row (c)
     END;
   PUB OP LENG = (BYTES a) LONG BYTES: long_bytes_pack (a), SHORTEN = (LONG BYTES a) BYTES: bytes_pack (STRING (a)[: bytes_width]);
   PROC pa68_long_long_bytes_of_row = ([] CHAR c) LONG LONG BYTES: NEST PA68 "longlongbytes of";
   PUB OP = = (LONG LONG BYTES a, b) BOOL: STRING (a) = STRING (b), /= = (LONG LONG BYTES a, b) BOOL: STRING (a) /= STRING (b), < = (LONG LONG BYTES a, b) BOOL: STRING (a) < STRING (b),
          <= = (LONG LONG BYTES a, b) BOOL: STRING (a) <= STRING (b), > = (LONG LONG BYTES a, b) BOOL: STRING (a) > STRING (b), >= = (LONG LONG BYTES a, b) BOOL: STRING (a) >= STRING (b),
-         ELEM = (INT a, LONG LONG BYTES b) CHAR: STRING (b)[a];
+         ELEM = (INT a, LONG LONG BYTES b) CHAR: (a >= 1 AND a <= long_long_bytes_width | STRING (b)[a] | pa68_outside_bytes);
   PUB PROC long_long_bytes_pack = (STRING a) LONG LONG BYTES:
     BEGIN INT n = ELEMS a; [1 : long_long_bytes_width] CHAR c;
-          FOR i TO (n > long_long_bytes_width | n | long_long_bytes_width) DO c[i] := (i <= n | a[LWB a + (i - 1)] | null_character) OD;
+          (n > long_long_bytes_width | pa68_bounds_error ("a text longer than the width in bytes pack"));
+          FOR i TO long_long_bytes_width DO c[i] := (i <= n | a[LWB a + (i - 1)] | null_character) OD;
           pa68_long_long_bytes_of_row (c)
     END;
   PUB OP LENG = (LONG BYTES a) LONG LONG BYTES: long_long_bytes_pack (a), SHORTEN = (LONG LONG BYTES a) LONG BYTES: long_bytes_pack (STRING (a)[: long_bytes_width]);

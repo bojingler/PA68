@@ -27,6 +27,8 @@ flat.a68 with flat.cases: rows without elements whose bounds lie far apart, used
            status 1
   bits     the failure `bounds: index outside the width of the bits` at the position, status 1 (elem.a68: ELEM of bits is
            a subscript of the row of truth values)
+  bytes    the failure `bounds: index outside the width of the bytes` in the standard prelude (bytes.a68), status 1
+  longer   the failure `bounds: a text longer than the width in bytes pack` there, status 1
   far      fine on the compiled engines; the first-stage reference engine keeps bounds in the integers of its host
            (32 bits) and fails with `implementation` at the position, status 70
   stack    the row passes the rules (it is the last that does) and is refused by the data stack: `resource
@@ -52,7 +54,7 @@ Usage: rows-check.py [--interpreter NAME=COMMAND] [--reference NAME=COMMAND] [--
                  `far` is fine there, and the cases `stack` and `memory` are not run (it would try to make the row)
   --runner       a compiled engine that is given the program: COMMAND FILE (the interactive engine)
   --compiler     COMMAND FILE -o EXECUTABLE compiles the program once; the executable runs every case"""
-import argparse, os, resource, shutil, sys, tempfile
+import argparse, os, re, resource, shutil, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 import limited
 from limited import run_limited
@@ -64,10 +66,12 @@ SAID = {"beyond": "error F-resource-exhaustion: a row beyond the address space i
         "index": "error F-bounds: index outside the bounds of the row in task main",
         "differ": "error F-bounds: the bounds of the assigned row differ from those of the name in task main",
         "bits": "error F-bounds: index outside the width of the bits in task main",
+        "bytes": "error F-bounds: index outside the width of the bytes in task main",
+        "longer": "error F-bounds: a text longer than the width in bytes pack in task main",
         "host": "error F-implementation: a bound, a subscript or a count beyond the integers of the host of the reference engine in task main"}
-STATUS = {"beyond": 71, "apart": 70, "index": 1, "differ": 1, "bits": 1, "host": 70}
+STATUS = {"beyond": 71, "apart": 70, "index": 1, "differ": 1, "bits": 1, "bytes": 1, "longer": 1, "host": 70}
 REFUSED = {"stack": "pa68: error F-resource-exhaustion: the data stack is exhausted\n", "memory": "pa68: error F-resource-exhaustion: out of memory\n"}
-KINDS = ("fine", "apart", "beyond", "index", "differ", "bits", "far", "stack", "memory")
+KINDS = ("fine", "apart", "beyond", "index", "differ", "bits", "bytes", "longer", "far", "stack", "memory")
 
 def alternatives(source):
     """the units of the program's case clause, in their order"""
@@ -115,6 +119,7 @@ def expected(case, name, how):
     if how == "first" and (first or kind in ("far", "stack", "memory")): return 70, "begun\n", f"{name}:{first or pos}: {SAID['host']}\n"
     if kind in ("fine", "far"): return 0, f"begun\n{text}\n", ""
     if kind in REFUSED: return 71, "begun\n", REFUSED[kind]
+    if pos == "prelude": return STATUS[kind], "begun\n", f"standard.a68: {SAID[kind]}\n"   # (the place in the prelude moves with its text)
     return STATUS[kind], "begun\n", f"{name}:{pos}: {SAID[kind]}\n"
 
 def main():
@@ -171,6 +176,7 @@ def main():
                 if limited.tool_crashed(p.stderr): limited.flake(f"{name} on {n}, case {case[0]}", p.stderr); p = run()
             finally: shutil.rmtree(tmp, ignore_errors=True)
             err = "".join(l + "\n" for l in p.stderr.replace(source, name).splitlines() if ": warning " not in l)
+            err = re.sub(r"(?m)^\S*standard\.a68:\d+:\d+: ", "standard.a68: ", err)
             want = expected(case, name, how)
             if (p.returncode, p.stdout, err) == want: return None
             said = (err.strip().splitlines() or ["nothing on the standard error"])[-1][:170]
@@ -183,7 +189,7 @@ def main():
     for l in lines: print(l)
     limited.report_flakes()
     print(f"rows: {sum(total.values())} cases ({total['fine'] + total['far']} that can be had, {total['apart']} with a bound or a dimension beyond the integers, {total['beyond']} beyond the address space, "
-          f"{total['index']} outside the row, {total['bits']} outside the width of the bits, {total['differ']} assigned to other bounds, {total['stack'] + total['memory']} the last that pass the rules; {own} that the first-stage engine's host ends elsewhere) "
+          f"{total['index']} outside the row, {total['bits'] + total['bytes']} outside the width of the bits or the bytes, {total['longer']} texts too long for the bytes, {total['differ']} assigned to other bounds, {total['stack'] + total['memory']} the last that pass the rules; {own} that the first-stage engine's host ends elsewhere) "
           f"on {len(names)} engines; {bad} failures")
     sys.exit(1 if bad else 0)
 

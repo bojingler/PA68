@@ -7,6 +7,9 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-23
 
+- **X251b**: `bytes pack` of a text longer than the mode holds wrote behind its row where the bounds check was off (a
+  segmentation fault natively), and `ELEM` of bytes read outside it. Both ask themselves now: `F-bounds` with the check,
+  with words of their own, and without it the first `L bytes width` characters and the null character, on every engine.
 - **X251a**: `n ELEM b` with a place the bits have not (`0 ELEM b`, `70 ELEM b`) is `F-bounds` at the formula under the
   bounds check, on every engine and at every size: the Report writes it as a subscript (RR 10.2.3.8.k). It ended the
   reference interpreter of the first stage with its host's error and was `FALSE` elsewhere, which it still is where the

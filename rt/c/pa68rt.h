@@ -515,6 +515,8 @@ static inline pa_char pa_repr(pa_int a, int64_t node) {
 #ifndef PA_CHECK_OVERFLOW
 #define PA_CHECK_OVERFLOW 0
 #endif
+/* a failure of the class bounds that the prelude raises, under the bounds check of the text that calls it */
+static void pa_bounds_error(int64_t node, pa_row1 msg) { if (PA_CHECK_BOUNDS) pa_fail_string("bounds", node, msg); }
 static inline void pa_check_index(int64_t i, int64_t lw, int64_t up, int64_t node) { if ((i < lw || i > up) && PA_CHECK_BOUNDS) pa_fail("bounds", node, "index outside the bounds of the row"); }
 static inline void pa_check_trim(int64_t lo, int64_t hi, int64_t lw, int64_t up, int64_t node) { if ((lo <= hi && (lo < lw || hi > up)) && PA_CHECK_BOUNDS) pa_fail("bounds", node, "index outside the bounds of the row"); }
 /* (X212) LWB, UPB, ELEMS of a dimension d that a row of n dimensions does not have: the message of every engine */

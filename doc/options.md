@@ -277,7 +277,7 @@ FILE must not be that of `-o`. A program that is refused gets no listing.
 
 | Check | What a program that fails it ends with |
 |---|---|
-| `bounds` | `F-bounds`: a subscript or trim outside its row, an assignation of a row with other bounds, or a place outside the bits in `ELEM` |
+| `bounds` | `F-bounds`: a subscript or trim outside its row, an assignation of a row with other bounds, a place outside the bits or bytes in `ELEM`, or a text too long for `bytes pack` |
 | `overflow` | `F-integral-overflow` |
 | `real` | `F-division-by-zero` of real numbers, and the other failures of real arithmetic |
 | `all`, `none` | every check of this table on, or off |
@@ -297,7 +297,13 @@ So a program whose integers overflow goes on under `pa68nrun` and fails under `p
 - Without `real`, infinities and NaNs go on as IEEE 754 says ([floating.md](floating.md)).
 - Without `bounds`, a compiled program reads and writes where its subscript points. The reference interpreter always
   checks the bounds of rows.
-- `ELEM` of bits then yields `FALSE` at a place outside 1 to `L bits width`, on every engine.
+- `ELEM` and `bytes pack` then still have a value, the same on every engine, as the next table says.
+
+| Without `bounds` | What it yields |
+|---|---|
+| `ELEM` of bits, outside 1 to `L bits width` | `FALSE` |
+| `ELEM` of bytes, outside 1 to `L bytes width` | the null character |
+| `L bytes pack` of a longer text | the bytes of its first `L bytes width` characters |
 
 ### What is always checked
 

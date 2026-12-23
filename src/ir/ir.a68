@@ -408,7 +408,9 @@ DEF
                             # (X241) a step forward in the line an output stream holds: space before its logical end #
                             "fforward",
                             # (X241c, Foundation 3.8) the origin of the transput: the call a failure event not mended is positioned at #
-                            "transput origin", "transput origin now", "transput origin back");
+                            "transput origin", "transput origin now", "transput origin back",
+                            # (X251) a failure of the class bounds that the prelude raises under the bounds check #
+                            "bounds error");
   PUB PURE PROC hole_index = (STRING base) INT:
     BEGIN INT found := 0; FOR i TO UPB hole_names WHILE found = 0 DO IF hole_names[i] = base THEN found := i FI OD; found END;
   PUB PURE PROC strip_sizes = (STRING s) STRING:

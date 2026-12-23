@@ -1,38 +1,38 @@
-routine 2012 program at 7:1: 0 parameters, 5 slots, parent 1
-  40680: enter
-  40681: closure PROC (INT) INT routine 2013 scope primal
-  40682: st [0:1] %40681
-  40683: closure PROC (INT) INT routine 2014 scope primal
-  40684: st [0:2] %40683
-  40685: loc REF PROC (INT) INT
-  40686: st [0:3] %40685
-  40687: ld PROC (INT) INT [0:1]
-  40688: assign REF PROC (INT) INT %40685 %40687
-  40689: const INT 4
-  40690: foreign INT labs (%40689)
-  40691: hole VOID blocking begin ()
-  40692: foreign INT labs (%40690)
-  40693: hole VOID blocking end ()
-  40694: st [0:4] %40692
-  40695: ld REF PROC (INT) INT [0:3]
-  40696: ld PROC (INT) INT [0:2]
-  40697: assign REF PROC (INT) INT %40695 %40696
-  40698: void %40697
-  40699: ld REF PROC (INT) INT [0:3]
-  40700: deref PROC (INT) INT %40699
-  40701: ld INT [0:4]
-  40702: call INT %40700 (%40701)
-  40703: st [0:5] %40702
-  40704: skip VOID
-  40705: leave
-  40706: ret
-routine 2013 routine at 8:28: 1 parameters, 1 slots, parent 2012, PROC (INT) INT
-  40707: ld INT [0:1]
-  40708: hole VOID blocking begin ()
-  40709: foreign INT labs (%40707)
-  40710: hole VOID blocking end ()
-  40711: ret %40709
-routine 2014 routine at 8:60: 1 parameters, 1 slots, parent 2012, PROC (INT) INT
-  40712: ld INT [0:1]
-  40713: foreign INT labs (%40712)
-  40714: ret %40713
+routine 2014 program at 7:1: 0 parameters, 5 slots, parent 1
+  40761: enter
+  40762: closure PROC (INT) INT routine 2015 scope primal
+  40763: st [0:1] %40762
+  40764: closure PROC (INT) INT routine 2016 scope primal
+  40765: st [0:2] %40764
+  40766: loc REF PROC (INT) INT
+  40767: st [0:3] %40766
+  40768: ld PROC (INT) INT [0:1]
+  40769: assign REF PROC (INT) INT %40766 %40768
+  40770: const INT 4
+  40771: foreign INT labs (%40770)
+  40772: hole VOID blocking begin ()
+  40773: foreign INT labs (%40771)
+  40774: hole VOID blocking end ()
+  40775: st [0:4] %40773
+  40776: ld REF PROC (INT) INT [0:3]
+  40777: ld PROC (INT) INT [0:2]
+  40778: assign REF PROC (INT) INT %40776 %40777
+  40779: void %40778
+  40780: ld REF PROC (INT) INT [0:3]
+  40781: deref PROC (INT) INT %40780
+  40782: ld INT [0:4]
+  40783: call INT %40781 (%40782)
+  40784: st [0:5] %40783
+  40785: skip VOID
+  40786: leave
+  40787: ret
+routine 2015 routine at 8:28: 1 parameters, 1 slots, parent 2014, PROC (INT) INT
+  40788: ld INT [0:1]
+  40789: hole VOID blocking begin ()
+  40790: foreign INT labs (%40788)
+  40791: hole VOID blocking end ()
+  40792: ret %40790
+routine 2016 routine at 8:60: 1 parameters, 1 slots, parent 2014, PROC (INT) INT
+  40793: ld INT [0:1]
+  40794: foreign INT labs (%40793)
+  40795: ret %40794

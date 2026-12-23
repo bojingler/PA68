@@ -1,0 +1,60 @@
+# the cases of bytes.a68 (tests/tools/rows-check.py): the alternative of its case clause | the place, or the length of
+# the text, on the standard input | what must happen | where the failure is | the line the program prints.  bytes: the failure
+# `bounds: index outside the width of the bytes`, longer: `bounds: a text longer than the width in bytes pack`, both in the
+# prelude.  Worked out from the texts of the program and RR 10.2.3.9.b, c, not from an engine.
+at8        | =1                     | fine   | -        | 97
+at8        | =8                     | fine   | -        | 104
+at8        | =0                     | bytes  | prelude  | -
+at8        | =9                     | bytes  | prelude  | -
+at8        | m+0                    | bytes  | prelude  | -
+at16       | =1                     | fine   | -        | 97
+at16       | =16                    | fine   | -        | 112
+at16       | =0                     | bytes  | prelude  | -
+at16       | =17                    | bytes  | prelude  | -
+at16       | m+0                    | bytes  | prelude  | -
+at32       | =1                     | fine   | -        | 97
+at32       | =32                    | fine   | -        | 103
+at32       | =0                     | bytes  | prelude  | -
+at32       | =33                    | bytes  | prelude  | -
+at32       | m+0                    | bytes  | prelude  | -
+at64       | =1                     | fine   | -        | 97
+at64       | =64                    | fine   | -        | 110
+at64       | =0                     | bytes  | prelude  | -
+at64       | =65                    | bytes  | prelude  | -
+at64       | m+0                    | bytes  | prelude  | -
+at128      | =1                     | fine   | -        | 97
+at128      | =128                   | fine   | -        | 99
+at128      | =0                     | bytes  | prelude  | -
+at128      | =129                   | bytes  | prelude  | -
+at128      | m+0                    | bytes  | prelude  | -
+var32      | =3                     | fine   | -        | 122
+var32      | =4                     | fine   | -        | 0
+var32      | =33                    | bytes  | prelude  | -
+pack8      | =0                     | fine   | -        | ........ near
+pack8      | =8                     | fine   | -        | abcdefgh near
+pack8      | =9                     | longer | prelude  | -
+pack8      | =1000                  | longer | prelude  | -
+pack16     | =0                     | fine   | -        | ................ near
+pack16     | =16                    | fine   | -        | abcdefghijklmnop near
+pack16     | =17                    | longer | prelude  | -
+pack16     | =1000                  | longer | prelude  | -
+pack32     | =0                     | fine   | -        | ................................ near
+pack32     | =32                    | fine   | -        | abcdefghijklmnopqrstuvwxyabcdefg near
+pack32     | =33                    | longer | prelude  | -
+pack32     | =1000                  | longer | prelude  | -
+pack64     | =0                     | fine   | -        | ................................................................ near
+pack64     | =64                    | fine   | -        | abcdefghijklmnopqrstuvwxyabcdefghijklmnopqrstuvwxyabcdefghijklmn near
+pack64     | =65                    | longer | prelude  | -
+pack64     | =1000                  | longer | prelude  | -
+pack128    | =0                     | fine   | -        | ................................................................................................................................ near
+pack128    | =128                   | fine   | -        | abcdefghijklmnopqrstuvwxyabcdefghijklmnopqrstuvwxyabcdefghijklmnopqrstuvwxyabcdefghijklmnopqrstuvwxyabcdefghijklmnopqrstuvwxyabc near
+pack128    | =129                   | longer | prelude  | -
+pack128    | =1000                  | longer | prelude  | -
+low32      | =0                     | fine   | -        | ................................
+low32      | =32                    | fine   | -        | abcdefghijklmnopqrstuvwxyabcdefg
+low32      | =33                    | longer | prelude  | -
+low32      | =1000                  | longer | prelude  | -
+names32    | =0                     | fine   | -        | 12 ................................ 34
+names32    | =32                    | fine   | -        | 12 abcdefghijklmnopqrstuvwxyabcdefg 34
+names32    | =33                    | longer | prelude  | -
+names32    | =1000                  | longer | prelude  | -

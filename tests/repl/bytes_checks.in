@@ -1,0 +1,9 @@
+STRING text = "abcdefghijklmnopqrstuvwxyzabcdefgh"
+PR check no-bounds PR
+BYTES c = bytes_pack (text[: 32])
+32 ELEM c
+33 ELEM c
+bytes_pack (text)
+PR check bounds PR
+0 ELEM c
+c

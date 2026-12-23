@@ -1,5 +1,5 @@
-COMMENT A string longer than L bytes width has no L BYTES value (RR 10.2.3.9.c leaves it undefined): the subscript check of
-  L bytes pack reports it (manifest 7). COMMENT
+COMMENT A string longer than L bytes width has no L BYTES value (RR 10.2.3.9.c leaves it undefined): L bytes pack
+  reports it under the bounds check (manifest 7). COMMENT
 BEGIN
   SHORT SHORT BYTES fits = short_short_bytes_pack ("12345678");
   print ((fits, new_line));

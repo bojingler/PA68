@@ -1,4 +1,4 @@
 > > > > > > > 500
-> rt/prelude/standard.a68:871:65: error F-transput: no good position for transput in task main
+> rt/prelude/standard.a68:881:65: error F-transput: no good position for transput in task main
 > still
 > 

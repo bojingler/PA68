@@ -148,10 +148,11 @@ the rules allow.
 | `ends.a68` | short rows that end at `max int`, or begin at the least integer |
 | `flat.a68` | rows without elements with bounds far apart, through all that programs do to rows |
 | `elem.a68` | `ELEM` of bits of every size, inside and outside the width |
+| `bytes.a68` | `ELEM` of bytes, and `bytes pack` of texts that are too long |
 
 The table of `trims.a68` comes from [the generator](generated.md#trims-and-bounds-of-rows), which also verifies it.
 
-`tests/run/elem_unchecked.a68` is `ELEM` of bits without the bounds check.
+`tests/run/elem_unchecked.a68` and `tests/run/bytes_unchecked.a68` try the same without the bounds check.
 
 ### Our own texts
 
