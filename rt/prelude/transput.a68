@@ -1117,6 +1117,7 @@
   PROC pa68_chars = ([] CHAR s) INT: (UPB s < LWB s | 0 | UPB s - LWB s + 1);
   PROC pa68_bits_text = ([] BOOL b) STRING:
     BEGIN INT n = (UPB b < LWB b | 0 | UPB b - LWB b + 1); [1 : n] CHAR s; FOR i TO n DO s[i] := (b[LWB b + i - 1] | flip | flop) OD; s END;
+  [] CHAR pa68_truth_set = flip + flop;   # the characters of a truth value #
   PUB PROC put = (REF FILE f, [] SIMPLOUT x) VOID:
     BEGIN REF Pa68File r := pa68_rec (f); pa68_write_mood_of (r); char_mood OF r := TRUE;
           BOOL stale := FALSE;   # (X122) behind a routine of the list the record is looked up again before the next item #
@@ -1272,8 +1273,13 @@
             BEGIN skip_initial_spaces; incomp := NOT real_read (re); skip_spaces; VOID (expect_char ("iI", "I"));
                   IF NOT real_read (im) THEN incomp := TRUE FI
             END;
-          PROC read_bits = (INT width) BITS:
-            BEGIN STRING both = flip + flop; BITS b := 2r0; FOR i TO width DO b := (b SHL 1) OR (expect_char (both, flop) = flip | 2r1 | 2r0) OD; b END;
+          PROC truth_read = BOOL:   # (the next character first: where it is a truth value there is no space to pass) #
+            BEGIN CHAR next := " ";
+                  IF pa68_ahead (r) > 0 THEN next := (lines OF r)[pa68_held (r)][c OF cpos OF r] FI;   # (none is read ahead here) #
+                  IF next = flip OR next = flop THEN c OF cpos OF r +:= 1; transfers OF r +:= 1; next = flip
+                  ELSE skip_initial_spaces; expect_char (pa68_truth_set, flop) = flip
+                  FI
+            END;
           FOR j FROM LWB x TO UPB x DO
             IF stale THEN r := pa68_rec (f); stale := FALSE FI;
             pa68_read_mood_of (r); char_mood OF r := TRUE;
@@ -1290,12 +1296,14 @@
               (REF SHORT SHORT SHORT COMPL zz): compl_read (re OF zz, im OF zz), (REF SHORT SHORT COMPL zz): compl_read (re OF zz, im OF zz),
               (REF SHORT COMPL zz): compl_read (re OF zz, im OF zz), (REF COMPL zz): compl_read (re OF zz, im OF zz),
               (REF LONG COMPL zz): compl_read (re OF zz, im OF zz), (REF LONG LONG COMPL zz): compl_read (re OF zz, im OF zz),
-              (REF BOOL bb): BEGIN skip_initial_spaces; bb := expect_char (flip + flop, flop) = flip END,
-              (REF SHORT SHORT SHORT BITS lb): lb := SHORTEN SHORTEN SHORTEN read_bits (short_short_short_bits_width), (REF SHORT SHORT BITS lb): lb := SHORTEN SHORTEN read_bits (short_short_bits_width),
-              (REF SHORT BITS lb): lb := SHORTEN read_bits (short_bits_width),
-              (REF BITS lb): lb := read_bits (bits_width),
-              (REF LONG BITS lb): lb := LENG read_bits (long_bits_width),
-              (REF LONG LONG BITS lb): lb := LENG LENG read_bits (long_long_bits_width),
+              (REF BOOL bb): bb := truth_read,
+              # (every truth value of a bits value is read as one alone, and given its place, the first at the left: RR 10.3.3.2.a) #
+              (REF SHORT SHORT SHORT BITS lb): FOR i FROM short_short_short_bits_width - 1 BY -1 TO 0 DO SHORT SHORT SHORT BITS one = SHORT SHORT SHORT 2r1 SHL i; lb := (truth_read | lb OR one | lb AND NOT one) OD,
+              (REF SHORT SHORT BITS lb): FOR i FROM short_short_bits_width - 1 BY -1 TO 0 DO SHORT SHORT BITS one = SHORT SHORT 2r1 SHL i; lb := (truth_read | lb OR one | lb AND NOT one) OD,
+              (REF SHORT BITS lb): FOR i FROM short_bits_width - 1 BY -1 TO 0 DO SHORT BITS one = SHORT 2r1 SHL i; lb := (truth_read | lb OR one | lb AND NOT one) OD,
+              (REF BITS lb): FOR i FROM bits_width - 1 BY -1 TO 0 DO BITS one = 2r1 SHL i; lb := (truth_read | lb OR one | lb AND NOT one) OD,
+              (REF LONG BITS lb): FOR i FROM long_bits_width - 1 BY -1 TO 0 DO LONG BITS one = LONG 2r1 SHL i; lb := (truth_read | lb OR one | lb AND NOT one) OD,
+              (REF LONG LONG BITS lb): FOR i FROM long_long_bits_width - 1 BY -1 TO 0 DO LONG LONG BITS one = LONG LONG 2r1 SHL i; lb := (truth_read | lb OR one | lb AND NOT one) OD,
               (REF CHAR cc): BEGIN pa68_next_pos_of (f, r); pa68_get_char_of (r, cc) END,
               (REF [] CHAR ss): FOR i FROM LWB ss TO UPB ss DO pa68_next_pos_of (f, r); pa68_get_char_of (r, ss[i]) OD,
               (REF STRING ss):

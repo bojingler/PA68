@@ -1,0 +1,71 @@
+COMMENT bits_input - bits values that are read (RR 10.3.3.2.a: every truth value of a bits value is read as one alone, ee, dd; 10.3.5.2.a, 10.3.4.7):
+  spaces and the end of a line before any of them are passed over, as put goes to a new line where one is full; under a
+  format digits that need more bits than the size has are a value error; and integers of the greatest size under a format, whose
+  least has no positive counterpart COMMENT
+BEGIN
+  INT errors := 0;
+  PROC of_text = (REF FILE f, REF STRING s) VOID:
+    BEGIN associate (f, s); on_value_error (f, (REF FILE g) BOOL: (errors +:= 1; TRUE)) END;
+  PROC digits = (BITS b) STRING: whole (ABS b, 0);
+  BEGIN FILE f; STRING s := "  TF TF T  F TF" + REPR 10 + " TTTT FFF" + REPR 10 + "T T F"; of_text (f, s);
+        on_line_end (f, (REF FILE g) BOOL: (newline (g); TRUE));
+        SHORT SHORT SHORT BITS b, c; BOOL t; get (f, (b, c, t)); print ((digits (LENG LENG LENG b), " ", digits (LENG LENG LENG c), " ", t));
+        get (f, t); print ((t, newline)); close (f)
+  END;
+  print (("put into short lines, and got back", newline));
+  BEGIN [1 : 1] [1 : 7] [1 : 40] CHAR rows; FOR l TO 7 DO FOR c TO 40 DO rows[1][l][c] := "." OD OD;
+        FILE f; associate (f, rows); LONG BITS b = LONG 16r8123456789abcdeffedcba9876543211; LONG BITS c := LONG 16r0;
+        put (f, (TRUE, b, newline)); reset (f); BOOL t; get (f, (t, c)); print ((t, c = b, newline)); FOR l TO 4 DO print ((rows[1][l], newline)) OD; close (f)
+  END;
+  print (("every size, into names that held ones, then noughts", newline));
+  BEGIN SHORT SHORT SHORT BITS a = SHORT SHORT SHORT 16r5a; SHORT SHORT BITS b = SHORT SHORT 16r5aa5; SHORT BITS c = SHORT 16r5aa5f00f; BITS d = 16r5aa5f00f12345678;
+        LONG BITS e = LONG 16r5aa5f00f123456789abcdef00fedcba9; LONG LONG BITS g = LONG LONG 16ra55a0ff0fedcba98765432100f1e2d3c;
+        STRING s; FILE f; of_text (f, s); TO 2 DO put (f, (a, b, c, d, e, g, newline)) OD; reset (f);
+        FOR turn TO 2 DO
+          BOOL ones = turn = 1; SHORT SHORT SHORT BITS a1 := SHORT SHORT SHORT 16r0; SHORT SHORT BITS b1 := SHORT SHORT 16r0; SHORT BITS c1 := SHORT 16r0; BITS d1 := 16r0;
+          LONG BITS e1 := LONG 16r0; LONG LONG BITS g1 := LONG LONG 16r0;
+          IF ones THEN a1 := NOT a1; b1 := NOT b1; c1 := NOT c1; d1 := NOT d1; e1 := NOT e1; g1 := NOT g1 FI;
+          get (f, (a1, b1, c1, d1, e1, g1, newline)); print ((a1 = a, b1 = b, c1 = c, d1 = d, e1 = e, g1 = g, newline))
+        OD;
+        close (f)
+  END;
+  print (("another character than a truth value: the suggestion, or what the routine puts in its place", newline));
+  BEGIN FILE f; STRING s := "X TYFFTFFZ T"; of_text (f, s); INT asked := 0; BOOL t, u; SHORT SHORT SHORT BITS b;
+        on_char_error (f, (REF FILE g, REF CHAR c) BOOL: (print ((c, " wanted, ")); asked +:= 1; (asked = 2 | c := "T"); TRUE));
+        get (f, (t, b, u)); print ((t, " ", digits (LENG LENG LENG b), " ", u, newline)); close (f)
+  END;
+  print (("left in the middle of a value: what was read stands", newline));
+  BEGIN FILE f; STRING s := "TTFT"; of_text (f, s); SHORT SHORT SHORT BITS b := SHORT SHORT SHORT 16r0f;
+        on_logical_file_end (f, (REF FILE g) BOOL: GOTO ended); get (f, b); print (("not here", newline));
+        ended: print ((digits (LENG LENG LENG b), newline))
+  END;
+  print (("under a format", newline));
+  PROC trial = (STRING text) VOID:
+    BEGIN FILE f; STRING s := text; of_text (f, s); SHORT SHORT SHORT BITS b := SHORT SHORT SHORT 16r55; errors := 0;
+          getf (f, ($ 16r4d $, b)); close (f); print ((text, " -> ", digits (LENG LENG LENG b), ", errors ", whole (errors, 0), newline))
+    END;
+  trial ("00ff"); trial ("0100"); trial ("12ff"); trial ("007f"); trial ("8000");
+  BEGIN FILE f; STRING s := "377" + "400" + "1777777777777777777777" + "2000000000000000000000"; of_text (f, s); errors := 0;
+        SHORT SHORT SHORT BITS b, c := SHORT SHORT SHORT 16r55; BITS d, e := 16r55; getf (f, ($ 8r3d, 8r3d, 8r22d, 8r22d $, b, c, d, e)); close (f);
+        print ((digits (LENG LENG LENG b), " ", digits (LENG LENG LENG c), " ", d = NOT 16r0, " ", digits (e), ", errors ", whole (errors, 0), newline))
+  END;
+  BEGIN [1 : 42] CHAR sevens, noughts; FOR i TO 42 DO sevens[i] := "7"; noughts[i] := "0" OD; FILE f;
+        STRING s := "177777" + "200000" + "37777777777" + "40000000000" + "3" + sevens + "4" + noughts + "3" + sevens + "4" + noughts; of_text (f, s); errors := 0;
+        SHORT SHORT BITS a, b := SHORT SHORT 16r55; SHORT BITS c, d := SHORT 16r55; LONG BITS e, g := LONG 16r55; LONG LONG BITS h, k := LONG LONG 16r55;
+        getf (f, ($ 8r6d, 8r6d, 8r11d, 8r11d, 8r43d, 8r43d, 8r43d, 8r43d $, a, b, c, d, e, g, h, k)); close (f);
+        print ((a = NOT SHORT SHORT 16r0, b = SHORT SHORT 16r55, c = NOT SHORT 16r0, d = SHORT 16r55, e = NOT LONG 16r0, g = LONG 16r55, h = NOT LONG LONG 16r0,
+                k = LONG LONG 16r55, ", errors ", whole (errors, 0), newline))
+  END;
+  BEGIN STRING s; FILE f; of_text (f, s); errors := 0; LONG BITS b = LONG 16r8000000000000001fffffffffffffffe;
+        putf (f, ($ 2r128d l, 4r64d l, 8r43d l, 16r32d l $, b, b, b, b)); print (s); reset (f); LONG BITS c, d, e, g;
+        getf (f, ($ 2r128d l, 4r64d l, 8r43d l, 16r32d l $, c, d, e, g)); print ((c = b, d = b, e = b, g = b, ", errors ", whole (errors, 0), newline));
+        close (f)
+  END;
+  BEGIN STRING s; FILE f; of_text (f, s); errors := 0; putf (f, ($ 16r2d $, SHORT 16r1ff)); putf (f, ($ 16r2d $, 16rff)); newline (f); print (("too few frames, errors ", whole (errors, 0), ", then ", s)); close (f) END;
+  BEGIN STRING s; FILE f; of_text (f, s); INT none = 0; errors := 0; putf (f, ($ 2d $, 100)); putf (f, ($ +2d $, - 100)); putf (f, ($ 16r n (none) d $, 16r0)); putf (f, ($ 2d $, 99)); newline (f);
+        print (("integers of one digit too many, and a nought without a place, errors ", whole (errors, 0), ", then ", s)); close (f)
+  END;
+  BEGIN STRING s; FILE f; of_text (f, s); LONG INT least = - long_max_int - LONG 1; LONG INT i, j; errors := 0;
+        putf (f, ($ 39z-d l $, least)); putf (f, ($ 39z-d l $, long_max_int)); print (s); reset (f); getf (f, ($ 39z-d l $, i, j)); print ((i = least, j = long_max_int, ", errors ", whole (errors, 0), newline)); close (f)
+  END
+END

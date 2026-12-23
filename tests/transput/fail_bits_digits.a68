@@ -1,0 +1,5 @@
+COMMENT fail_bits_digits - digits that denote more bits than the size of the name has are a value error (RR 10.3.5.2.a) COMMENT
+BEGIN
+  FILE f; STRING s := "00ff0100"; associate (f, s); SHORT SHORT SHORT BITS b; getf (f, ($ 16r4d $, b)); print ((whole (ABS (LENG LENG LENG b), 0), newline));
+  getf (f, ($ 16r4d $, b)); print (("not here", newline))
+END

@@ -106,6 +106,17 @@ END
 A structure of two reals of one size, `re` and `im`, has a complex mode (RR 10.2.2.f). So it is read with the mark, and
 takes one picture. With other field names it is read as two reals.
 
+### Bits values
+
+Without a format the truth values of a bits value are read one by one, each as a `BOOL` is: spaces before one are passed
+over, and a line that has ended is left.
+
+- Each truth value stands in its place of the name when it is read. A routine that leaves by a jump leaves them there.
+- Under a bits pattern a digit is one to four bits, by the radix. Digits for more bits than the size has are a value
+  error, and the name keeps its value.
+- A value whose first bit is set is written and read as every other. The Report goes through an integer of the size,
+  which has no value for it.
+
 ## `string_to_real` in the GNU layer
 
 With `--gnu` a program has `string_to_real (s, r)`, `string_to_long_real` and `string_to_long_long_real`. They yield
@@ -174,4 +185,5 @@ null characters behind a short text. `read` fills the row, and a picture needs a
   neighbours, and the ends of the range.
 - `tests/run`: `realread`, `expframe`, `realdigits`, `read_int_ends*` and `gnu_string_to_real`.
 - `tests/transput`: `binary`, `binsizes`, `bytes`, `fmtround`, `readreal`, `short_reals_input`,
-  `compl_input`, `every_size_long` and `fail_compl_*`.
+  `compl_input`, `every_size_long`, `bits_input`, `fail_compl_*` and
+  `fail_bits_digits`.

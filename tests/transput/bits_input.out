@@ -1,0 +1,32 @@
+170 241 TF
+put into short lines, and got back
+TT
+TTFFFFFFTFFTFFFTTFTFFFTFTFTTFFTTTTFFFTFF
+TTFTFTFTTTTFFTTFTTTTFTTTTTTTTTTTFTTFTTTF
+FTFTTTFTFTFFTTFFFFTTTFTTFFTFTFTFFFFTTFFT
+FFFFTFFFT...............................
+every size, into names that held ones, then noughts
+TTTTTT
+TTTTTT
+another character than a truth value: the suggestion, or what the routine puts in its place
+F wanted, F wanted, F wanted, F 200 T
+left in the middle of a value: what was read stands
+223
+under a format
+00ff -> 255, errors 0
+0100 -> 85, errors 1
+12ff -> 85, errors 1
+007f -> 127, errors 0
+8000 -> 85, errors 1
+255 85 T 85, errors 2
+TTTTTTTT, errors 4
+10000000000000000000000000000000000000000000000000000000000000011111111111111111111111111111111111111111111111111111111111111110
+2000000000000000000000000000000133333333333333333333333333333332
+2000000000000000000003777777777777777777776
+8000000000000001fffffffffffffffe
+TTTT, errors 0
+too few frames, errors 1, then ff
+integers of one digit too many, and a nought without a place, errors 3, then 99
+ -170141183460469231731687303715884105728
+  170141183460469231731687303715884105727
+TT, errors 0

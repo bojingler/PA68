@@ -33,7 +33,7 @@ lookups now also counted in pa68_get_char, pa68_check_pos, backspace and pa68_vi
   expect_char         1   behind the routine for character errors (the Report's op !, which sets the read mood)
   pa68_event_mended   1   behind the event routine it calls (X213: pa68_mended_of before)
   peek, peek_one,     0   they are handed the record (through get's name of it)
-  checked, skip_initial_spaces, skip_spaces, read_digits, compl_read, pa68_get_char_of, pa68_backspace_of (and pa68_check_pos_of
+  checked, skip_initial_spaces, skip_spaces, read_digits, compl_read, truth_read, pa68_get_char_of, pa68_backspace_of (and pa68_check_pos_of
                           until X150, below)
 
 and neither get nor these call pa68_get_char, pa68_check_pos, pa68_next_pos, pa68_set_read_mood or backspace.  The
@@ -82,7 +82,8 @@ LOOKERS = ("pa68rec", "pa68reading", "pa68setmood", "pa68setwritemood", "pa68set
 WANT = {"put": 2, "newline": 1, "newpage": 1, "space": 1, "pa68goodfile": 0, "pa68goodpage": 0, "pa68goodline": 0,
         "pa68putitemof": 0, "pa68nextposof": 0, "pa68putstringof": 0, "pa68putcharof": 0, "pa68writemoodof": 0,
         "get": 4, "expectchar": 1, "pa68eventmended": 1, "peek": 0, "peekone": 0, "checked": 0, "skipinitialspaces": 0,
-        "skipspaces": 0, "readdigits": 0, "complread": 0, "pa68checkposof": 1, "pa68lineturn": 1, "pa68getcharof": 0,
+        "skipspaces": 0, "readdigits": 0, "complread": 0, "truthread": 0,
+        "pa68checkposof": 1, "pa68lineturn": 1, "pa68getcharof": 0,
         "pa68backspaceof": 0,
         "putf": 4, "getf": 4, "pa68putformatted": 2, "pa68getformatted": 3, "pa68putgeneral": 1, "pa68doformatpattern": 1,
         "pa68alignmentof": 1, "pa68getinsertionof": 1, "expect": 1, "pa68editstring": 0, "pa68copyrunof": 0,
@@ -94,7 +95,8 @@ FMT_PATH = ("putf", "getf", "pa68putformatted", "pa68getformatted", "pa68putedit
 FMT_NOT = ("pa68getchar", "pa68putchar", "pa68checkpos", "pa68nextpos", "pa68setreadmood", "pa68setwritemood", "backspace",
            "space", "newline", "newpage", "setcharnumber", "pa68copychar", "pa68copyrun", "pa68alignment", "pa68putinsertion",
            "pa68getinsertion")
-GET_PATH = ("get", "expectchar", "peek", "peekone", "checked", "skipinitialspaces", "skipspaces", "readdigits", "complread")
+GET_PATH = ("get", "expectchar", "peek", "peekone", "checked", "skipinitialspaces", "skipspaces", "readdigits", "complread",
+            "truthread")
 GET_NOT = ("pa68getchar", "pa68checkpos", "pa68nextpos", "pa68setreadmood", "backspace")
 PUT_CALLS = ("pa68putitemof", "pa68putstringof", "pa68nextposof", "pa68putcharof")
 PUT_NOT = ("pa68putitem", "pa68putstring", "pa68nextpos", "pa68putchar")

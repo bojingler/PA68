@@ -7,6 +7,10 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-23
 
+- **X250c**: what `put` and `putf` write of a bits value is read back. `get` lost the upper half of a `LONG BITS`
+  without a word and took a blank or the end of a line before a truth value for an error; `putf` wrote digits of
+  another number for a `LONG BITS` whose first bit is set, and for the least `LONG INT`; `getf` cut off digits that
+  denote more bits than the size has, which is a value error now.
 - **X250b**: `get`, `read`, `getf` and `readf` take complex numbers of every size, alone, in rows and in structures,
   each part rounded once in the format of the size. A `LONG COMPL` or a `SHORT COMPL` was read as two reals, so the
   `I` that `put` writes between them was a character error, and a complex pattern was a value error for them. What was

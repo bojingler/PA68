@@ -897,6 +897,7 @@
     BEGIN INT i;
           (x = " " | 0 |: char_in_string (x, i, "0123456789abcdef") | i - 1 |: char_in_string (x, i, "ABCDEF") | i + 9 | 0)
     END;
+  PROC pa68_radix_bits = (INT radix) INT: (radix = 2 | 1 |: radix = 4 | 2 |: radix = 8 | 3 | 4);   # the bits of a digit: 2, 4, 8 or 16 #
   COMMENT the digits of a positive number standardized for an exponent frame (RR 10.3.2.1.g): before digits before the
     point, after behind it, and in p the power of ten taken out.  The Report scales the number by multiplications
     with ten and with a tenth, each of which rounds (1.0e-300 came out as 9.9999999999999929e-301); here the digits
@@ -930,6 +931,16 @@
           OD;
           BOOL neg = (UPB s >= 1 | s[1] = "-" | FALSE);
           IF NOT safe THEN FALSE ELIF neg THEN i := n; TRUE ELIF n < - long_max_int THEN FALSE ELSE i := - n; TRUE FI
+    END;
+  COMMENT Digits of a radix 2, 4, 8 or 16 behind a sign to a bits value of so many bits (at most those of LONG BITS): TRUE where
+    it holds the number.  The Report goes through an integer of the size (RR 10.3.5.2.a), which has no value where the
+    first bit of the greatest size is set; the bits are what putf has written COMMENT
+  PROC pa68_string_to_bits = (STRING s, INT radix, INT width, REF LONG BITS b) BOOL:
+    BEGIN INT step = pa68_radix_bits (radix); LONG BITS v := LENG 2r0; BOOL ok := TRUE;
+          FOR k FROM 2 TO UPB s WHILE ok DO
+            IF (v SHR (width - step)) /= LENG 2r0 THEN ok := FALSE ELSE v := (v SHL step) OR LENG BIN pa68_char_dig (s[k]) FI
+          OD;
+          (ok | b := v; TRUE | FALSE)
     END;
   COMMENT A sign, digits, a point and an exponent to a real number of a format (its significand bits, its smallest
     normal exponent, its largest value): TRUE when it is in range.  The Report's string to l real (RR 10.3.2.2.c)
@@ -985,19 +996,21 @@
                   l
             END;
           PROC add = (CHAR c) VOID: s[n +:= 1] := c;
-          # the digits of v in the radix, in l places with zeros before them: the value does not fit where they are more #
-          PROC places = (LONG INT v, INT radix, INT l) VOID:
-            BEGIN INT count := 1; LONG INT t := v OVER LENG radix;
-                  WHILE t /= LENG 0 DO count +:= 1; t := t OVER LENG radix OD;
+          COMMENT the digits of the number whose negative is v, in l places with zeros before them: the value does not fit where
+            they are more.  (They are taken on the negative side, as the readers take them: the least integer of the
+            greatest size has no positive counterpart) COMMENT
+          PROC places = (LONG INT v, INT l) VOID:
+            BEGIN INT count := 1; LONG INT t := v OVER LENG 10;
+                  WHILE t /= LENG 0 DO count +:= 1; t := t OVER LENG 10 OD;
                   IF count > l THEN incomp := TRUE
                   ELSE LONG INT u := v; n +:= l;
-                       FOR k FROM n BY -1 TO n - l + 1 DO s[k] := pa68_dig_char (SHORTEN (u MOD LENG radix)); u := u OVER LENG radix OD
+                       FOR k FROM n BY -1 TO n - l + 1 DO LONG INT q = u OVER LENG 10; s[k] := pa68_dig_char (SHORTEN (q * LENG 10 - u)); u := q OD
                   FI
             END;
           PROC edit_int = (LONG INT i) VOID:
             BEGIN BOOL sign_mould; INT l = int_pattern (sign_mould);
                   IF NOT sign_mould AND i < LENG 0 THEN incomp := TRUE
-                  ELSE (sign_mould | add ((i < LENG 0 | "-" | "+"))); places (ABS i, 10, l)
+                  ELSE (sign_mould | add ((i < LENG 0 | "-" | "+"))); places ((i < LENG 0 | i | - i), l)
                   FI
             END;
           COMMENT a real number by its magnitude and its sign: one text for every size (fixed and float take the size from
@@ -1034,8 +1047,12 @@
                   WHILE (sfp <= nframes OF p | NOT next_one ("i") | FALSE) DO sfp +:= 1 OD;
                   add ("I"); edit_real_d (im OF z)
             END;
+          # (a digit of a radix 2, 4, 8 or 16 is so many bits, taken from the right) #
           PROC edit_bits = (LONG BITS lb) VOID:
-            BEGIN INT radix = radix OF p; VOID (next_one ("r")); BOOL dummy; INT l = int_pattern (dummy); places (ABS lb, radix, l) END;
+            BEGIN VOID (next_one ("r")); BOOL dummy; INT l = int_pattern (dummy), step = pa68_radix_bits (radix OF p); LONG BITS u := lb; n +:= l;
+                  FOR k FROM n BY -1 TO n - l + 1 DO s[k] := pa68_dig_char (SHORTEN ABS (u AND LENG BIN (radix OF p - 1))); u := u SHR step OD;
+                  IF u /= LENG 2r0 OR l < 1 THEN incomp := TRUE FI   # (a nought has one digit) #
+            END;
           PROC charcount = INT: BEGIN INT l := 0; WHILE next_one ("a") DO IF rep >= 0 THEN l +:= rep FI OD; l END;
           CASE type OF p IN
             CASE y IN
@@ -1257,7 +1274,7 @@
     replication of a frame reads one at the most, an exponent or complex frame adds two): a character joined to a
     string made a string for every character.  A set of characters a frame expects is a row given once, a blank that
     it takes or not a truth value beside it COMMENT
-  [] CHAR pa68_point_set = ".", pa68_truth_set = flip + flop;
+  [] CHAR pa68_point_set = ".";
   PROC pa68_indit = (REF FILE f, REF REF Pa68File r, REF [] CHAR s, REF INT n, REF Pa68Picture p, INT radix) INT:
     BEGIN BOOL supp := FALSE, zs := TRUE, sign_found := FALSE, space_found := FALSE, no_sign := FALSE; INT sp := 1;
           # RR's op !: a character of set (or a blank where blank holds) is expected, with c as the suggestion on a character error #
@@ -1356,14 +1373,15 @@
               (REF STRING ss): ss := s
             OUT incomp := TRUE
             ESAC,
-            BEGIN LONG INT v; incomp := NOT pa68_string_to_int (s, radix, v);
-                  IF NOT incomp THEN
-                    CASE y IN
-                      (REF SHORT SHORT SHORT BITS lb): lb := SHORTEN SHORTEN SHORTEN SHORTEN BIN v, (REF SHORT SHORT BITS lb): lb := SHORTEN SHORTEN SHORTEN BIN v, (REF SHORT BITS lb): lb := SHORTEN SHORTEN BIN v, (REF BITS lb): lb := SHORTEN BIN v,
-                      (REF LONG BITS lb): lb := BIN v, (REF LONG LONG BITS lb): lb := LENG BIN v
-                    OUT incomp := TRUE
-                    ESAC
-                  FI
+            BEGIN LONG BITS v;
+                  # whether the digits denote a value of width bits, which v is given #
+                  PROC held = (INT width) BOOL: (pa68_string_to_bits (s, radix, width, v) | TRUE | incomp := TRUE; FALSE);
+                  CASE y IN
+                    (REF SHORT SHORT SHORT BITS lb): (held (short_short_short_bits_width) | lb := SHORTEN SHORTEN SHORTEN SHORTEN v), (REF SHORT SHORT BITS lb): (held (short_short_bits_width) | lb := SHORTEN SHORTEN SHORTEN v),
+                    (REF SHORT BITS lb): (held (short_bits_width) | lb := SHORTEN SHORTEN v), (REF BITS lb): (held (bits_width) | lb := SHORTEN v),
+                    (REF LONG BITS lb): (held (long_bits_width) | lb := v), (REF LONG LONG BITS lb): (held (long_bits_width) | lb := LENG v)
+                  OUT incomp := TRUE
+                  ESAC
             END
           ESAC
     END;
