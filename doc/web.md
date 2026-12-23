@@ -235,7 +235,7 @@ The rule is simple, and it is safe.
 - A mode that is named, where no value of it is made.
 - `LONG INT` and `LONG BITS`: their 128 bits compute as on every other engine.
 - What the standard environment computes in `LONG REAL` for the shorter sizes. A `REAL` read through `LENG` and
-  `SHORTEN` is exact in any wider format, and so are its own constants.
+  `SHORTEN` is exact in any wider format, and so are its own constants. What is no number stays none.
 
 ### The random generators
 

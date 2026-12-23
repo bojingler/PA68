@@ -7,6 +7,9 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-23
 
+- **X250e**: the browser's engine reads what is no number from a binary file as no number (without the check `real`):
+  the NaN that an operation of a `LONG REAL` makes had the bytes of the x87 format there, which are a number in
+  another, and the program got 0.
 - **X250d**: `get bin` reads every value of the two smallest reals: 256 to 448 of a `SHORT SHORT REAL` and 4 and 6 of a
   `SHORT SHORT SHORT REAL` ended the program with `F-real-exception`, because their bytes were taken for infinities.
   Without the check `real` an infinity of these sizes came back from a binary file as one, and comes back as no number.

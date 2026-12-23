@@ -1,0 +1,15 @@
+COMMENT binary_no_number - without the check of real results an infinity and what is no number are written in binary and read back: as they
+  were in the sizes of 32 bits and more; FP8 and FP4 have no infinity (manifest 2.3), so there both come back as no number,
+  and are told from the greatest values, whose bytes are beside theirs COMMENT
+BEGIN
+  REAL big = 1.0e300; REAL infinite = big * big; REAL none = infinite - infinite; FILE f; VOID (create (f, stand_back_channel));
+  PROC kind = (REAL x) STRING: (x /= x | "no number" |: x - x /= 0.0 | (x > 0.0 | "+" | "-") + "infinite" | fixed (x, 0, 1));
+  PROC trial = (REAL x) VOID:
+    BEGIN reset (f); put_bin (f, (SHORTEN SHORTEN SHORTEN x, SHORTEN SHORTEN x, SHORTEN x, x)); reset (f);
+          SHORT SHORT SHORT REAL a; SHORT SHORT REAL b; SHORT REAL c; REAL d; get_bin (f, (a, b, c, d));
+          print ((kind (LENG LENG LENG a), ", ", kind (LENG LENG b), ", ", kind (LENG c), ", ", kind (d), newline))
+    END;
+  trial (infinite); trial (- infinite); trial (none); trial (6.0); trial (-4.0);
+  SHORT SHORT REAL x; reset (f); put_bin (f, (SHORT SHORT 448.0, - SHORT SHORT 256.0)); reset (f); TO 2 DO get_bin (f, x); print ((kind (LENG LENG x), newline)) OD;
+  scratch (f)
+END

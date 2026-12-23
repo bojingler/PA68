@@ -750,11 +750,13 @@ DEF
     "static inline pa_lreal pa_lnan_of(pa_lreal a, pa_lreal b) {",
     "#if defined(__x86_64__)",
     "  if (a != a || b != b) { __asm__ (""fadd %%st(1), %%st"" : ""+t""(a) : ""u""(b)); return a; }",
-    "#else",
-    "  if (a != a || b != b) return a + b;   /* (W1) no x87 format: the reference interpreter refuses LONG REAL there (doc/web.md) */",
-    "#endif",
     "  pa_lreal d = 0.0L; uint64_t m = 0xc000000000000000ull; uint16_t se = 0xffff;",
     "  __builtin_memcpy(&d, &m, 8); __builtin_memcpy((char *)&d + 8, &se, 2); return d;",
+    "#else",
+    "  /* (W1) no x87 format: the reference interpreter refuses LONG REAL there (doc/web.md), and the prelude computes the shorter sizes in it;",
+    "     (X250) the default NaN is that of the host''s long double: the x87 bytes are a finite number in another format */",
+    "  return a != a || b != b ? a + b : -__builtin_nanl("""");",
+    "#endif",
     "}",
     "static inline pa_lreal pa_l_add(pa_lreal a, pa_lreal b) { pa_lreal r = a + b; if (__builtin_expect(r != r, 0)) r = pa_lnan_of(a, b); return r; }",
     "static inline pa_lreal pa_l_sub(pa_lreal a, pa_lreal b) { pa_lreal r = a - b; if (__builtin_expect(r != r, 0)) r = pa_lnan_of(a, b); return r; }",
@@ -1274,6 +1276,6 @@ DEF
     "}"
   );
   # (M3) a hash of the header, a part of an interface's abi (src/driver/pa68c.a68): objects made under another runtime header are refused #
-  PUB STRING c_header_hash = "68c4b08eaa0f7ff5";
+  PUB STRING c_header_hash = "f1453a22d86618bf";
   SKIP
 FED
