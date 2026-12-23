@@ -5,7 +5,6 @@
 todo | doc/cabi.md | the rework of the documents for Beta 1
 todo | doc/diagnostics.md | the rework of the documents for Beta 1
 todo | doc/glossary.md | the rework of the documents for Beta 1
-todo | doc/ir.md | the rework of the documents for Beta 1
 todo | doc/native.md | the rework of the documents for Beta 1
 todo | doc/options.md | the rework of the documents for Beta 1
 todo | doc/purity.md | the rework of the documents for Beta 1: its generator, rt/prelude/gen_classification.py

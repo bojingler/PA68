@@ -153,7 +153,7 @@ Inside the implementation:
 
 | Document | What it says |
 |---|---|
-| `doc/ir.md` | the typed intermediate representation that the four engines run |
+| `doc/ir.md`, `doc/ir/` | the typed intermediate representation that the four engines run, and the optimiser |
 | `doc/cabi.md` | the C backend: how values are represented, the runtime's interface, storage |
 | `doc/native.md` | the native backend, the optimiser, the collector, and what things cost |
 | `doc/bootstrap.md` | how PA/68 is bootstrapped through GNU Algol 68 and then compiles itself |

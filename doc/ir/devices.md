@@ -1,0 +1,107 @@
+# What a device needs to know
+
+For whoever changes what a compilation says about `VEC` storage and about bodies that a device can run. How devices are
+used is in `doc/vec.md`.
+
+Both parts below read the IR that the emitters are given, behind the optimiser. They change no instruction.
+
+## The table of sites
+
+`VECSITES` (`src/ir/vecsites.a68`) works out what a program does with the storage of each `VEC` generator:
+
+- which consumers take the row lent;
+- which reads and writes of the host stand before and behind them;
+- where the row escapes.
+
+The emitters write it into the program
+([Vector generators and the table of sites](../native/domains.md#vector-generators-and-the-table-of-sites)). It is a
+hint for the scheduler of shared memory.
+
+`pa68ir --vec-sites` prints it.
+
+## Which bodies a device can run
+
+`DEVSUBSET` (`src/ir/devsubset.a68`) decides which bodies of `DPAR FOR` loops a device can run with the same bits as the
+host.
+
+### The rule
+
+A body is *eligible* where every instruction, every value and every slot it reads is of the subset below, and all loops
+that make it capture the same modes.
+
+The rule names what is fine. Whatever it does not name makes a body ineligible, also what is added to the IR later.
+
+### Control
+
+`nop`, `label`, the branches, `ret`, `void`, `relax`, `assert`, `fail`, `enter`, `leave`, the tests and steps of loops,
+and `task-index`.
+
+### Values
+
+- `const` and `skip`;
+- `widen` of an integer or a real to a real;
+- arithmetic, comparisons and conversions of integers, reals, truth values, characters and bits;
+- `sqrt` and the constants of the environment.
+
+Left out are `**`, the shifts, operations on single bits, `BIN`, the functions from `exp` to `arctan`, strings, transput
+and complex numbers.
+
+### Storage
+
+- slots of the body's own frame;
+- a slot further out only where the whole program stores it once, with a constant of the environment;
+- a captured row, by subscripts and for its bounds;
+- the element of the result.
+
+### Variables
+
+A local variable of a plain mode, whose name is only dereferenced, assigned to, voided, or kept in a slot that holds
+nothing else.
+
+### Written before read
+
+What the body reads of its own storage must be written before on every path from its beginning. A path is not told apart
+by its condition. A name that may be one of several variables counts as unwritten.
+
+Otherwise the host would read what an earlier turn left there, and a device something else.
+
+### Modes
+
+| In a body | Modes |
+|---|---|
+| values | integers and bits of 8 to 64 bits, truth values, characters, `REAL`, `SHORT REAL` |
+| captures | the same, and rows of them |
+
+A captured value of another mode is allowed where the body never loads it. The optimiser leaves such captures behind, so
+more bodies are eligible with `--opt`.
+
+### What stands beside the verdict
+
+- the first reason why a body is not eligible, and its instruction;
+- the formats and the checks it needs;
+- its captures, as the record of a piece of the loop holds them (`args_record`);
+- the kind of the result;
+- its *profile*: the operations of one pass by class, the bytes read and written, and whether it has a loop.
+
+The profile is a mix of operations, not a cost. The layer of devices scales it.
+
+### Where to see it
+
+`pa68ir --vec-bodies` prints the verdicts, and the emitters write them into the table of sites. A wrong one shows in no
+value.
+
+The verdict is for the checks in force, from `--check=LIST` and the pragmats.
+
+## The text for a device
+
+`OPENCLC` (`src/backend/openclc.a68`) writes OpenCL C for every eligible body, from the same IR. `pa68ir --vec-texts`
+prints it.
+
+An operation that may fail on the host sets a flag in the text. A form that `OPENCLC` cannot write leaves the body
+without a text, and then no such device runs it.
+
+## How this is checked
+
+- `tests/vec/bodies.a68` has a body for every case, with its verdict beside it.
+- `tests/tools/devtext-check.py`, in `make check-vec`, compares the verdicts with these and with a second reading of the
+  rule, over the tests and the library.

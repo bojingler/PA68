@@ -36,6 +36,11 @@ interface, vector storage and diagnostics.
 |---|---|
 | How does PA/68 compile itself, and which language may the compiler's sources use? | [bootstrap.md](bootstrap.md) |
 | What does the front end hand to the engines? | [ir.md](ir.md) |
+| What do bodies and pure routine texts take along? | [ir/captures.md](ir/captures.md) |
+| How are modules lowered? | [ir/modules.md](ir/modules.md) |
+| What does `--opt` do? | [ir/optimiser.md](ir/optimiser.md) |
+| How do I read the IR beside its source? | [ir/listing.md](ir/listing.md) |
+| Which bodies can a device run? | [ir/devices.md](ir/devices.md) |
 
 ### The runtime and native code
 
