@@ -1,0 +1,13 @@
+COMMENT binary_short_reals - every value of the two smallest reals written in binary and read back (RR 10.3.6): their formats have
+  numbers behind every exponent (manifest 2.3), alone and as the parts of a complex number COMMENT
+BEGIN
+  FILE f; VOID (create (f, stand_back_channel)); INT same := 0, count := 0;
+  SHORT SHORT REAL x := SHORT SHORT 0.001953125, got;
+  WHILE count +:= 1; reset (f); put_bin (f, (x, - x)); reset (f); SHORT SHORT REAL minus; get_bin (f, (got, minus)); (got = x AND minus = - x | same +:= 1); x < SHORT SHORT 448.0 DO
+    SHORT SHORT REAL next := x; REAL step := 0.001953125; WHILE next := SHORTEN SHORTEN (LENG LENG x + step); next = x DO step *:= 2 OD; x := next OD;
+  print ((whole (same, 0), " of ", whole (count, 0), " values of SHORT SHORT REAL and their negatives", newline));
+  [] SHORT SHORT SHORT REAL all = (SHORT SHORT SHORT 0.5, SHORT SHORT SHORT 1.0, SHORT SHORT SHORT 1.5, SHORT SHORT SHORT 2.0, SHORT SHORT SHORT 3.0, SHORT SHORT SHORT 4.0, SHORT SHORT SHORT 6.0);
+  FOR i TO UPB all DO SHORT SHORT SHORT COMPL z = all[i] I - all[UPB all + 1 - i]; SHORT SHORT SHORT COMPL y; reset (f); put_bin (f, z); reset (f); get_bin (f, y);
+    print ((fixed (LENG LENG LENG re OF y, 0, 1), " ", fixed (LENG LENG LENG im OF y, 0, 1), (y = z | "" | " OTHER"), newline)) OD;
+  scratch (f)
+END

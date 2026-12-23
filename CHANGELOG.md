@@ -7,6 +7,9 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-23
 
+- **X250d**: `get bin` reads every value of the two smallest reals: 256 to 448 of a `SHORT SHORT REAL` and 4 and 6 of a
+  `SHORT SHORT SHORT REAL` ended the program with `F-real-exception`, because their bytes were taken for infinities.
+  Without the check `real` an infinity of these sizes came back from a binary file as one, and comes back as no number.
 - **X250c**: what `put` and `putf` write of a bits value is read back. `get` lost the upper half of a `LONG BITS`
   without a word and took a blank or the end of a line before a truth value for an error; `putf` wrote digits of
   another number for a `LONG BITS` whose first bit is set, and for the least `LONG INT`; `getf` cut off digits that

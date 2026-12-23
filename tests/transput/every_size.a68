@@ -1,0 +1,71 @@
+COMMENT every_size - what is put is got: every mode that the lists of transput take (RR 10.3.2.2.a, c: simplout, simplin), at
+  every size but the long reals (every_size_long.a68), without a format, under one and in binary.  For each: the text without
+  a format, the text under the format, and whether each of the three ways gave the value back; the names are cleared
+  between them.  The values are the ends of each integral and bits size and reals with digits that need their size; the
+  expected digits are worked out apart from any engine COMMENT
+BEGIN
+  INT trips := 0, good := 0;
+  PROC trip = (STRING name, SIMPLOUT value, SIMPLIN into, PROC VOID clear, PROC BOOL same, FORMAT fmt) VOID:
+    BEGIN
+      STRING text, pictured; BOOL plain, formatted, binary;
+      FILE f; associate (f, text); put (f, (value, newline)); reset (f); clear; get (f, into); plain := same; close (f);
+      FILE g; associate (g, pictured); putf (g, (fmt, value)); put (g, newline); reset (g); clear; getf (g, (fmt, into)); formatted := same; close (g);
+      FILE h; VOID (create (h, stand_back_channel)); put_bin (h, value); reset (h); clear; get_bin (h, into); binary := same; scratch (h);
+      trips +:= 1; (plain AND formatted AND binary | good +:= 1);
+      print ((name, " ", (plain | "T" | "F"), (formatted | "T" | "F"), (binary | "T" | "F"), newline, text, pictured))
+    END;
+  BEGIN SHORT SHORT SHORT INT v := - short_short_short_max_int - SHORT SHORT SHORT 1, w;
+        trip ("SHORT SHORT SHORT INT", v, w, VOID: w := SHORT SHORT SHORT 0, BOOL: v = w, $ 3z-d $) END;
+  BEGIN SHORT SHORT INT v := - short_short_max_int - SHORT SHORT 1, w;
+        trip ("SHORT SHORT INT", v, w, VOID: w := SHORT SHORT 0, BOOL: v = w, $ 5z-d $) END;
+  BEGIN SHORT INT v := - short_max_int - SHORT 1, w; trip ("SHORT INT", v, w, VOID: w := SHORT 0, BOOL: v = w, $ 9z-d $) END;
+  BEGIN INT v := - max_int - 1, w; trip ("INT", v, w, VOID: w := 0, BOOL: v = w, $ 19z-d $) END;
+  BEGIN LONG INT v := - long_max_int - LONG 1, w; trip ("LONG INT", v, w, VOID: w := LONG 0, BOOL: v = w, $ 39z-d $) END;
+  BEGIN LONG LONG INT v := - long_long_max_int - LONG LONG 1, w;
+        trip ("LONG LONG INT", v, w, VOID: w := LONG LONG 0, BOOL: v = w, $ 39z-d $) END;
+  BEGIN SHORT SHORT SHORT REAL v := SHORT SHORT SHORT 1.5, w;
+        trip ("SHORT SHORT SHORT REAL", v, w, VOID: w := SHORT SHORT SHORT 0.0, BOOL: v = w, $ +d.d $) END;
+  BEGIN SHORT SHORT REAL v := - SHORT SHORT 0.1015625, w;
+        trip ("SHORT SHORT REAL", v, w, VOID: w := SHORT SHORT 0.0, BOOL: v = w, $ +d.7d $) END;
+  BEGIN SHORT REAL v := SHORT 0.1, w; trip ("SHORT REAL", v, w, VOID: w := SHORT 0.0, BOOL: v = w, $ +d.8de+2d $) END;
+  BEGIN REAL v := - 0.1, w; trip ("REAL", v, w, VOID: w := 0.0, BOOL: v = w, $ +d.16de+3d $) END;
+  BEGIN SHORT SHORT SHORT BITS v := SHORT SHORT SHORT 16ra5, w;
+        trip ("SHORT SHORT SHORT BITS", v, w, VOID: w := SHORT SHORT SHORT 16r0, BOOL: v = w, $ 16r2d $) END;
+  BEGIN SHORT SHORT BITS v := SHORT SHORT 16r8a5f, w; trip ("SHORT SHORT BITS", v, w, VOID: w := SHORT SHORT 16r0, BOOL: v = w, $ 8r6d $) END;
+  BEGIN SHORT BITS v := SHORT 16r80000a5f, w; trip ("SHORT BITS", v, w, VOID: w := SHORT 16r0, BOOL: v = w, $ 4r16d $) END;
+  BEGIN BITS v := 16r8123456789abcdef, w; trip ("BITS", v, w, VOID: w := 16r0, BOOL: v = w, $ 16r16d $) END;
+  BEGIN LONG BITS v := LONG 16r8123456789abcdeffedcba9876543211, w; trip ("LONG BITS", v, w, VOID: w := LONG 16r0, BOOL: v = w, $ 16r32d $) END;
+  BEGIN LONG LONG BITS v := LONG LONG 16r8123456789abcdeffedcba9876543211, w;
+        trip ("LONG LONG BITS", v, w, VOID: w := LONG LONG 16r0, BOOL: v = w, $ 8r43d $) END;
+  BEGIN SHORT SHORT SHORT COMPL v := SHORT SHORT SHORT 1.5 I - SHORT SHORT SHORT 3.0, w;
+        trip ("SHORT SHORT SHORT COMPL", v, w, VOID: w := SHORT SHORT SHORT 0.0 I SHORT SHORT SHORT 0.0, BOOL: v = w, $ +d.d i +d.d $) END;
+  BEGIN SHORT SHORT COMPL v := - SHORT SHORT 0.1015625 I SHORT SHORT 448.0, w;
+        trip ("SHORT SHORT COMPL", v, w, VOID: w := SHORT SHORT 0.0 I SHORT SHORT 0.0, BOOL: v = w, $ +d.7d i +3d.d $) END;
+  BEGIN SHORT COMPL v := SHORT 0.1 I - SHORT 0.7, w;
+        trip ("SHORT COMPL", v, w, VOID: w := SHORT 0.0 I SHORT 0.0, BOOL: v = w, $ +d.8de+2d i +d.8de+2d $) END;
+  BEGIN COMPL v := - 0.1 I 0.7, w; trip ("COMPL", v, w, VOID: w := 0.0 I 0.0, BOOL: v = w, $ +d.16de+3d i +d.16de+3d $) END;
+  BEGIN BOOL v := TRUE, w; trip ("BOOL", v, w, VOID: w := FALSE, BOOL: v = w, $ b $) END;
+  BEGIN CHAR v := "x", w; trip ("CHAR", v, w, VOID: w := " ", BOOL: v = w, $ a $) END;
+  BEGIN [1 : 3] CHAR v := "a b", w; trip ("[] CHAR", v, w, VOID: w := "   ", BOOL: v = w, $ 3a $) END;
+  print ((whole (good, 0), " of ", whole (trips, 0), newline));
+  # one structure of them all, taken apart on the way out and on the way in (RR 10.3.2.3) #
+  MODE All = STRUCT (SHORT SHORT SHORT INT a, SHORT SHORT INT b, SHORT INT c, INT d, LONG INT e, LONG LONG INT f, SHORT SHORT SHORT REAL g, SHORT SHORT REAL h,
+    SHORT REAL i, REAL j, SHORT SHORT SHORT BITS k, SHORT SHORT BITS l, SHORT BITS m, BITS n, LONG BITS o, LONG LONG BITS p,
+    [1 : 2] STRUCT (SHORT SHORT SHORT COMPL q, SHORT SHORT COMPL r, SHORT COMPL s, COMPL t) z, BOOL u, CHAR v, [1 : 3] CHAR w);
+  All all := (- SHORT SHORT SHORT 127, SHORT SHORT 32767, - SHORT 2147483647, 9, - LONG 5, LONG LONG 6, SHORT SHORT SHORT 6.0, - SHORT SHORT 448.0,
+    SHORT 0.1, - 0.7, SHORT SHORT SHORT 16rf1, SHORT SHORT 16r1234, SHORT 16rdeadbeef, 16r123456789abcdef, LONG 16rf0000000000000000000000000000001, LONG LONG 16r1,
+    (SKIP, SKIP), TRUE, "?", "end");
+  FOR k TO 2 DO (z OF all)[k] := (SHORT SHORT SHORT 0.5 I - SHORT SHORT SHORT 2.0, SHORT SHORT 60.0 I SHORT SHORT 0.5, - SHORT 0.7 I SHORT 0.1, 0.1 I - 0.7) OD;
+  BEGIN STRING text; FILE x; associate (x, text); put (x, all); reset (x); All got; get (x, got); close (x);
+        BOOL same := a OF got = a OF all AND b OF got = b OF all AND c OF got = c OF all AND d OF got = d OF all AND e OF got = e OF all AND f OF got = f OF all
+          AND g OF got = g OF all AND h OF got = h OF all AND i OF got = i OF all AND j OF got = j OF all AND k OF got = k OF all AND l OF got = l OF all
+          AND m OF got = m OF all AND n OF got = n OF all AND o OF got = o OF all AND p OF got = p OF all AND u OF got = u OF all AND v OF got = v OF all AND w OF got = w OF all;
+        FOR k TO 2 DO same := same AND q OF (z OF got)[k] = q OF (z OF all)[k] AND r OF (z OF got)[k] = r OF (z OF all)[k]
+          AND s OF (z OF got)[k] = s OF (z OF all)[k] AND t OF (z OF got)[k] = t OF (z OF all)[k] OD;
+        print ((text, newline, same, newline))
+  END;
+  # whole, fixed and float take every size of an integer and of a real (RR 10.3.2.1) #
+  PROC texts = (NUMBER v) VOID: print ((whole (v, 0), " ", fixed (v, 0, 2), " ", float (v, 12, 4, 3), newline));
+  texts (SHORT SHORT SHORT 127); texts (- SHORT SHORT 32767); texts (SHORT 2147483647); texts (- 12345678901); texts (LONG 100000000000000000000); texts (LONG LONG 7);
+  texts (SHORT SHORT SHORT 1.5); texts (- SHORT SHORT 0.1015625); texts (SHORT 0.1); texts (- 1234.5678)
+END

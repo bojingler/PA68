@@ -19,8 +19,12 @@
                  pa68_binary64 = (53, -1022, 11, FALSE), pa68_fp80 = (64, -16382, 15, TRUE);
   PROC pa68_real_image = (LONG REAL x, Pa68RealFormat f) LONG BITS: pa68_encode_real (x, sig OF f, emin OF f, ebits OF f, explicit OF f);
   PROC pa68_image_real = (LONG BITS b, Pa68RealFormat f) LONG REAL: pa68_decode_real (b, sig OF f, emin OF f, ebits OF f, explicit OF f);
+  # FP8 E4M3 and FP4 E2M1 have numbers behind every exponent and no infinity: what is no number is the one pattern of FP8
+    that stands for none, seven bits set, in both (FP4 leaves the upper half of its byte free) #
+  PROC pa68_all_numbers = (INT sig) BOOL: sig <= 4;
   PROC pa68_encode_real = (LONG REAL x, INT sig, INT emin, INT ebits, BOOL explicit) LONG BITS:
     IF x = LONG 0.0 THEN (ARG (-LONG 1.0 I x) < LONG 0.0 | BIN (LENG 1) SHL (ebits + (explicit | sig | sig - 1)) | LENG 2r0)   # a zero keeps its sign: arctan2 (+-0, -1) = +-pi reveals it without a division #
+    ELIF (x /= x OR x - x /= LONG 0.0) AND pa68_all_numbers (sig) THEN LENG (x < LONG 0.0 | 16rff | 16r7f)
     ELIF x /= x OR x - x /= LONG 0.0 THEN   # a NaN or an infinity: the exponent all ones, a NaN with the quiet bit, the x87 integer bit set #
       INT mbits = (explicit | sig | sig - 1); LONG BITS ones = BIN (pa68_two_to_int (ebits) - LENG 1);
       LONG INT quiet = (x /= x | pa68_two_to_int (mbits - (explicit | 2 | 1)) | LENG 0);
@@ -43,7 +47,7 @@
           LONG BITS mmask = BIN (pa68_two_to_int (mbits) - LENG 1), emask = BIN (pa68_two_to_int (ebits) - LENG 1);
           LONG INT m = ABS (b AND mmask); INT e = SHORTEN ABS ((b SHR mbits) AND emask);
           BOOL neg = ABS ((b SHR (ebits + mbits)) AND LENG 2r1) = LENG 1; LONG REAL mr = m;
-          LONG REAL v = IF e = SHORTEN ABS emask THEN   # the exponent all ones: an infinity, or a NaN when a fraction bit is set #
+          LONG REAL v = IF (pa68_all_numbers (sig) | (b AND LENG 16r7f) = LENG 16r7f | e = SHORTEN ABS emask) THEN   # the exponent all ones: an infinity, or a NaN when a fraction bit is set #
                           LONG REAL inf = pa68_two_to (16384); LONG INT frac = (explicit | m MOD pa68_two_to_int (mbits - 1) | m);
                           (frac /= LENG 0 | inf - inf | inf)
                         ELSE (e = 0 | mr * pa68_two_to (emin - (explicit | mbits - 1 | mbits))

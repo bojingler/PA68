@@ -158,6 +158,13 @@ and an unknown character for -1, and yield `TRUE` with an infinity beyond the la
 - A file gets these characters as UTF-8, and the character 10 as the end of a line, which is read back as 10. So such
   files are for PA/68 alone.
 
+### The two smallest reals
+
+These formats have numbers behind every exponent and no infinity. So every byte of a number is read as that number.
+
+A value of these sizes that is not finite exists only without the check of real results. It is written as the pattern
+that the larger of the two formats has for no number, and read as no number.
+
 ## What a list is taken apart into
 
 A row, a structure, or a name of one in the list of `print` or `read` is taken as its elements or fields, in their order
@@ -184,6 +191,6 @@ null characters behind a short text. `read` fills the row, and a picture needs a
 - `make check-lib` reads and writes generated numbers and compares them with exact rational arithmetic: ties, their
   neighbours, and the ends of the range.
 - `tests/run`: `realread`, `expframe`, `realdigits`, `read_int_ends*` and `gnu_string_to_real`.
-- `tests/transput`: `binary`, `binsizes`, `bytes`, `fmtround`, `readreal`, `short_reals_input`,
-  `compl_input`, `every_size_long`, `bits_input`, `fail_compl_*` and
+- `tests/transput`: `binary*`, `binsizes`, `bytes`, `fmtround`, `readreal`, `short_reals_input`,
+  `compl_input`, `every_size*`, `bits_input`, `fail_compl_*` and
   `fail_bits_digits`.
