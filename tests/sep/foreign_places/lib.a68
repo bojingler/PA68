@@ -1,0 +1,17 @@
+MODULE LIB = DEF
+  # texts that an interface carries, each of which fails at a place of its own #
+  PUB [1 : 3] INT row := (1, 2, 3);
+  PUB PROC get = (INT i) INT: row[i];
+  PUB PROC each = (INT n, PROC (INT) INT p) INT:
+    BEGIN INT s := 0;
+          FOR i TO n DO s +:= p (i) * row[i] OD;
+          s
+    END;
+  PUB PURE PROC many = (INT n, PURE PROC (INT) INT p) INT:
+    BEGIN [] INT few = (1, 2, 3);
+          [] INT v = DPAR FOR i TO n DO p (i) + few[i] OD;
+          v[1] + v[n]
+    END;
+  PUB PROC keep = (REF PROC (INT) INT z) VOID: z := get;
+  SKIP
+FED

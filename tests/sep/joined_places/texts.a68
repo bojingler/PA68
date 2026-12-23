@@ -1,0 +1,17 @@
+COMMENT the texts of joined declarations, over several lines, behind a pragmat, between values that the interface leaves to the
+  object: what is put in place in an accessor fails where the source has it COMMENT
+MODULE Texts =
+DEF PR check bounds, real PR
+    PUB INT limit = 3, PUB PROC first = (INT k) INT:
+      BEGIN [1 : 3] INT a; a[k] := k;
+            a[1]
+      END, second = (INT k) INT: 12 OVER (k - limit),
+    PUB REAL half = 0.5, PUB OP THIRD = (INT k) INT:
+      12 OVER (k - 3), PUB PROC (INT) INT fourth =
+        (INT k) INT: 12 OVER (k - 4);
+    PUB PROC counted = (INT k) INT: BEGIN INT i := 0; WHILE INT s = i * i; s < k DO i +:= 1 OD; 12 OVER (i - 3) END,
+             looped = VOID: WHILE INT s = limit; s > 4 DO SKIP OD,
+             fifth = (INT k) INT: 12 OVER (k - 5);
+    PUB INT last = 7;
+    SKIP
+FED

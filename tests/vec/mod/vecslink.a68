@@ -1,7 +1,7 @@
 COMMENT vecslink - (the review of X177a, F8) a module compiled for linking against the interface of PARALLEL: the row its
-  routine makes is summed by the library, and with the optimiser the sum's text is put in place from that interface, at
-  positions of another unit that this object does not hold.  The table shows a position the object holds: the call's
-  operand (8:90; without the optimiser the call itself, 8:89), where the dump of pa68ir --module shows it too COMMENT
+  routine makes is summed by the library, and with the optimiser the sum's text is put in place from that interface: the
+  table shows its place in the library's text, which the object holds, as the program compiled whole does (without the
+  optimiser the call, 8:89) COMMENT
 MODULE Vecslink =
 ACCESS PARALLEL
 DEF

@@ -140,7 +140,8 @@ DEF
     INT packet_module = (linking | module_of_unit_n[UPB units] | 0), packet_postlude = (linking | postlude_of_unit_n[UPB units] | 0);
     { (M3) positions of an object compiled for linking carry its key: node + key * 2^21 (the registry's tables are searched by
       node, the program's own key is 0); a packet's nodes stay below 2^21 (E-MOD-21 in the writer).  A program keeps the
-      positions of the declarations of external units too: a carried text the optimiser put in place is its code }
+      positions of the declarations of external units too: a carried text the optimiser put in place is its code; an object
+      for linking keeps those of them that its code names (held_node) }
     INT node_key = (linking | key_number (own_key) * 2097152 | 0);
     PURE PROC wk = (INT n) STRING: w (n + (n > 0 | node_key | 0));   { (X222) a node as the runtime gets it: with the key of an object compiled for linking }
     PURE PROC lea_pieces = (STRING sym, BOOL own, STRING reg) [] STRING:   { the line loading a symbol's address into a register: PC relative, or the GOT entry of another object's }
@@ -1070,6 +1071,16 @@ DEF
     { a name for the speller of modes: the row as a value is copied whole, strings and all, at every call under the bootstrap
       compiler (X79: 167 MB for the 686 modes of a small program) }
     REF [] STRING symr = HEAP [1 : UPB symbols] STRING := symbols;
+    { (X78) the routines the program needs (needed_routines in IR).  Another gets no body: its name stands before two
+      instructions that report the failure `implementation` at the routine's place, since a routine value is made of every
+      declared routine where its declaration is elaborated.  In a session every routine is needed (and under --runtime,
+      where this emitter writes no core: the runtime core is C text, whose emitter decides from its exports, X96) }
+    [] BOOL live = needed_routines (instrs, routines, extra, pic OR runtime_unit, kept OF u);
+    { (X252) whose positions this text writes: its own unit's, and in an object for linking those of other units' nodes that
+      its code names }
+    [] BOOL named = (linking | nodes_of_code (instrs, routines, BEGIN [1 : nr] BOOL h; FOR r TO nr DO h[r] := own_routine (r) AND live[r] OD; h END, nn)
+                     | BEGIN [1 : 0] BOOL none; none END);
+    PROC held_node = (INT n, INT un) BOOL: (linking | (un = UPB units | TRUE |: n >= 1 AND n <= nn | named[n] | FALSE) |: pic | un >= first_unit | TRUE);
     { ---- (X172b) the vector generators (plan/x172_design.md 5.1, 5.2): each unit's sites get a table, pa_vecsites_U below the
            descriptors, a record of 128 bytes each (rt/c/pa68vec.h, pa_vecsite), the record k at 128 * k (0 is the header).  A
            site is a unit's k-th VEC generator (the lowering's c of io_heap, X156); the optimiser may copy its instruction,
@@ -1078,8 +1089,7 @@ DEF
            there is a site (its rows are copied at the call by the bootstrap compiler) ---- }
     PURE PROC site_unit = (INT i) INT: BEGIN INT nd = node OF instrs[i]; (nd >= 1 AND nd <= nn | unit_at (tok OF nodes[nd]) | 0) END;
     BOOL any_site = BEGIN BOOL any := FALSE; FOR i TO ni WHILE NOT any DO any := op OF instrs[i] = io_heap AND c OF instrs[i] > 0 OD; any END;
-    PROC held_position = (INT i) BOOL: BEGIN INT un = site_unit (i); (linking | un = UPB units |: pic | un >= first_unit | TRUE) END;   # (F8: the positions this text writes) #
-    [] VecSite vfacts = (any_site | vec_sites_of (instrs, routines, extra, symbols, pic OR linking, site_unit, held_position) | BEGIN [1 : 0] VecSite none; none END);
+    [] VecSite vfacts = (any_site | vec_sites_of (instrs, routines, extra, symbols, pic OR linking, site_unit) | BEGIN [1 : 0] VecSite none; none END);
     [] INT vsite = BEGIN [1 : UPB vfacts] INT v; FOR s TO UPB vfacts DO v[s] := instr OF vfacts[s] OD; v END;
     { (V7a) what DEVSUBSET says of the routine a consumer that is a body names (src/ir/devsubset.a68): asked where a table has
       such a consumer; that unit's table is of format 3 (rt/c/pa68vec.h) }
@@ -1187,8 +1197,7 @@ DEF
                  (digits | d | "-9223372036854775808")
             FI;
           PROC site_at = (INT un, INT k) INT: BEGIN INT s := 0; FOR q TO UPB vsite WHILE s = 0 DO IF site_unit (vsite[q]) = un AND c OF instrs[vsite[q]] = k THEN s := q FI OD; s END;
-          PROC use_node = (VecUse vu) INT:   { (F8) the node of the instruction VECSITES shows: one whose position this object writes, or 0 }
-            BEGIN INT sh = shown OF vu; INT nd = (sh > 0 | node OF instrs[sh] | 0); nd + (nd > 0 | node_key | 0) END;
+          PROC use_node = (VecUse vu) INT: BEGIN INT i = at OF vu; INT nd = (i > 0 | node OF instrs[i] | 0); nd + (nd > 0 | node_key | 0) END;   { (0: unknown) }
           PROC body_bits = (INT r) INT:   { (V7c) and 16 where the executable holds the body's OpenCL C text }
             (r >= 1 AND r <= UPB verdicts | verdict_bits (verdicts[r]) + (r <= UPB ent_text | (openclc_written (ent_text[r]) | db_openclc | 0) | 0) | 0);
           FOR un FROM 0 TO UPB site_max DO
@@ -1298,11 +1307,6 @@ DEF
     BOOL vex_forms = isa OF cpu >= 3;   { (X171b, D105) the scalar SSE forms in VEX forms from x86-64-v4 on: sse below }
     INT align_power = (loop_align OF cpu >= 64 | 6 |: loop_align OF cpu >= 32 | 5 |: loop_align OF cpu >= 16 | 4 |: loop_align OF cpu >= 8 | 3 | 0);
 
-    { (X78) the routines the program needs (needed_routines in IR).  Another gets no body: its name stands before two
-      instructions that report the failure `implementation` at the routine's place, since a routine value is made of every
-      declared routine where its declaration is elaborated.  In a session every routine is needed (and under --runtime,
-      where this emitter writes no core: the runtime core is C text, whose emitter decides from its exports, X96) }
-    [] BOOL live = needed_routines (instrs, routines, extra, pic OR runtime_unit, kept OF u);
     { (X171) the maps: FOR loops whose turns are independent (OPT.map_classes); AMDMAPS writes them packed at their head }
     [] INT map_class = map_classes (instrs, routines, extra, t, symbols);
     BOOL some_left_out = BEGIN BOOL any := FALSE; FOR r TO nr DO IF NOT live[r] THEN any := TRUE FI OD; any END;
@@ -5163,7 +5167,7 @@ DEF
             INT tk = tok OF nodes[n];
             IF tk > 0 AND tk <= UPB toks THEN
               INT un = unit_at (tk);
-              IF (linking | un = UPB units |: pic | un >= first_unit | TRUE) THEN place +:= 21 + width (n + node_key) + width (un) + width (line OF toks[tk]) + width (column OF toks[tk]) FI
+              IF held_node (n, un) THEN place +:= 21 + width (n + node_key) + width (un) + width (line OF toks[tk]) + width (column OF toks[tk]) FI
             FI
           OD;
           reserve (rodata, place + 1024)
@@ -5173,7 +5177,7 @@ DEF
       INT tk = tok OF nodes[n];
       IF tk > 0 AND tk <= UPB toks THEN
         INT un = unit_at (tk);
-        IF (linking | un = UPB units |: pic | un >= first_unit | TRUE) THEN emit_long4 (rodata, n + node_key, un, line OF toks[tk], column OF toks[tk]); npos +:= 1 FI
+        IF held_node (n, un) THEN emit_long4 (rodata, n + node_key, un, line OF toks[tk], column OF toks[tk]); npos +:= 1 FI
       FI
     OD;
     ro ("        .long 0, 0, 0, 0");

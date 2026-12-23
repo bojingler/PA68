@@ -1,0 +1,6 @@
+ACCESS Texts
+BEGIN
+  looped; print ((whole (limit, 0), " ", fixed (half, 0, 1), " ", whole (last, 0), " ", whole (first (1), 0), " ", whole (second (4), 0), " ", whole (THIRD 5, 0), " ", whole (fourth (6), 0), " ", whole (counted (2), 0), " ",
+          whole (fifth (7), 0), newline));
+  print ((whole (second (3), 0), newline))
+END

@@ -1556,8 +1556,11 @@ DEF
     # (X177a) the sites, their loop depths and what the program does with each: VECSITES's (src/ir/vecsites.a68), asked only
       where there is a site (its rows are copied at the call by the bootstrap compiler) #
     BOOL any_site = BEGIN BOOL any := FALSE; FOR i TO ni WHILE NOT any DO any := op OF instrs[i] = io_heap AND c OF instrs[i] > 0 OD; any END;
-    PROC held_position = (INT i) BOOL: NOT linking OR site_unit (i) = UPB units;   # (F8: the positions this text writes) #
-    [] VecSite vfacts = (any_site | vec_sites_of (instrs, routines, extra, symbols, linking, site_unit, held_position) | BEGIN [1 : 0] VecSite none; none END);
+    # (X252) whose positions this text writes: in an object for linking its own unit's nodes and those of other units' that its code names, as natively #
+    [] BOOL named = (linking | nodes_of_code (instrs, routines, BEGIN [1 : nr] BOOL h; FOR r TO nr DO h[r] := own_r (r) AND needed[r] OD; h END, nn)
+                     | BEGIN [1 : 0] BOOL none; none END);
+    PROC held_node = (INT n, INT un) BOOL: (linking | (un = UPB units | TRUE |: n >= 1 AND n <= nn | named[n] | FALSE) | TRUE);
+    [] VecSite vfacts = (any_site | vec_sites_of (instrs, routines, extra, symbols, linking, site_unit) | BEGIN [1 : 0] VecSite none; none END);
     [] INT vsite = BEGIN [1 : UPB vfacts] INT v; FOR s TO UPB vfacts DO v[s] := instr OF vfacts[s] OD; v END;
     # (V7a) what DEVSUBSET says of the routine a consumer that is a body names, as natively: format 3 where a table has one #
     BOOL any_body = BEGIN BOOL any := FALSE; FOR s TO UPB vfacts DO FOR q TO UPB uses OF vfacts[s] DO IF kind OF (uses OF vfacts[s])[q] = vu_body THEN any := TRUE FI OD OD; any END;
@@ -1592,7 +1595,7 @@ DEF
     FOR n TO nn DO
       IF node_used[n] THEN
         INT tk = tok OF nodes[n];
-        IF (tk > 0 AND tk <= UPB toks | NOT linking OR unit_at (tk) = UPB units | FALSE) THEN   # (M3: an object for linking, its own unit's, as natively) #
+        IF (tk > 0 AND tk <= UPB toks | held_node (n, unit_at (tk)) | FALSE) THEN
           position_line (n + node_key, unit_at (tk), line OF toks[tk], column OF toks[tk]); npos +:= 1
         FI
       FI
@@ -1623,8 +1626,7 @@ DEF
              (digits | d | none)
         FI;
       PROC site_at = (INT un, INT k) INT: BEGIN INT s := 0; FOR q TO UPB vsite WHILE s = 0 DO IF site_unit (vsite[q]) = un AND c OF instrs[vsite[q]] = k THEN s := q FI OD; s END;
-      PROC use_node = (VecUse vu) INT:   # (F8) the node of the instruction VECSITES shows: one whose position this object writes, or 0 #
-        BEGIN INT sh = shown OF vu; INT nd = (sh > 0 | node OF instrs[sh] | 0); nd + (nd > 0 | node_key | 0) END;
+      PROC use_node = (VecUse vu) INT: BEGIN INT i = at OF vu; INT nd = (i > 0 | node OF instrs[i] | 0); nd + (nd > 0 | node_key | 0) END;   # (0: unknown) #
       PROC body_bits = (INT r) INT: (r >= 1 AND r <= UPB verdicts | verdict_bits (verdicts[r]) | 0);
       FOR un FROM 0 TO UPB site_max DO
         IF site_max[un] > 0 THEN

@@ -284,6 +284,18 @@ DEF
               uses = 1
          FI
     FI;
+  COMMENT (X252) the nodes that the code of an object names, those of the instructions of the routines it holds.  An
+    object made for linking has the positions of its own unit's nodes and of these: a text of another unit that the
+    optimiser has put in place or copied in its code fails at its own place COMMENT
+  PUB PURE PROC nodes_of_code = ([] Instr instrs, [] Routine routines, [] BOOL held, INT nn) [] BOOL:
+    BEGIN [1 : nn] BOOL named; FOR n TO nn DO named[n] := FALSE OD;
+          FOR r TO UPB routines DO
+            IF held[r] THEN
+              FOR i FROM first OF routines[r] TO first OF routines[r] + count OF routines[r] - 1 DO INT n = node OF instrs[i]; IF n >= 1 AND n <= nn THEN named[n] := TRUE FI OD
+            FI
+          OD;
+          named
+    END;
   COMMENT ---- the routines a program needs (X78) ----
     A routine is needed when it is a unit's (the program, a module: the engines elaborate them), or when a needed
     routine refers to it: it spawns it or runs it beside others, it uses the routine value made of it (closure,

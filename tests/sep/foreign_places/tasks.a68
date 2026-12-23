@@ -1,0 +1,5 @@
+MODULE TASKS = ACCESS LIB DEF
+  PURE PROC square = (INT k) INT: k * k;
+  PUB INT v = many (4, square);
+  SKIP
+FED

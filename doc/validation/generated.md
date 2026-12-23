@@ -217,6 +217,9 @@ and each may keep the third one's routines, where the rule allows it.
 Many programs end with an assignation that keeps a routine too long, and must fail with `F-scope` there and nowhere
 before.
 
+In others a routine of one module fails, called by a later module in its prelude or in a routine. The failure must name
+the module and the line of the text that failed.
+
 ### The model
 
 It works out the output from the tree it wrote, scopes included. No engine is asked for the expectation, and a

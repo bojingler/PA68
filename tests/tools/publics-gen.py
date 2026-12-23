@@ -11,7 +11,9 @@ places of an object, what an interface carries and what it leaves to a hole come
 applies each of them in place, through a routine, through a variable of its own, in a loop, in a routine text and in the
 bodies of a parallel loop, assigns to the variables it sees and applies the routines again.  At its end a program may give
 a module's variable, or one of its own that is older than every module, a routine that is newer than the variable: F-scope
-there, and nowhere else; a routine that applies nothing of a module is kept and called behind the access clauses.
+there, and nowhere else; a routine that applies nothing of a module is kept and called behind the access clauses.  A module
+may have a routine that fails, which a later module calls in its prelude or in a routine: the failure names the module and
+the line of the text that failed, whatever object its code is in.
 
 The expected output is the model's (this file interprets what it writes; no engine is asked).  The scope of a routine is
 that of the newest module whose declarations its text applies; the modules one access clause invokes have one scope (Lindsey
@@ -363,12 +365,30 @@ class Gen:
         if r.random() < 0.8:   # a variable of a module is given a routine that is newer
             pairs = [(d, z) for d in env if d.kind == "pvar" for z in env if z.kind == "proc" and (z.pure or not d.pure) and scope(z.val) > (age[d.mod] if d.name[0] == "v" else 0)]
             if pairs: few = [p for p in pairs if others(p[1].val)]; d, z = r.choice(few or pairs); others(z.val) and self.shapes.add("others"); body.append(f"{d.name} := {z.name}"); body.append("print ((\"not reached\", newline))"); fail = True; self.shapes.add("newer")
+        if fail: fail = ("F-scope", "prog", 0)
         behind = ""; routines = [z for z in env if z.kind == "proc"]
         if not fail and routines and r.random() < 0.7:   # a variable of the program, older than every module, is given one of their routines
             z = r.choice(routines); t = z.name if r.random() < 0.7 else f"chosen ({z.name})"; body.append(f"outer := {t}"); self.shapes.add("outer")
-            if z.val.mods: body.append("print ((\"not reached\", newline))"); fail = True
+            if z.val.mods: body.append("print ((\"not reached\", newline))"); fail = ("F-scope", "prog", 0)
             else: behind = ";\n      print ((whole (outer (3), 0), newline))"; want += f"{z.val(3)}\n"
         self.shapes.add(f"clauses{len(clauses)}")
+        # a routine of one module that fails, called by a later one: in its prelude, or in a routine that the program calls last
+        k = r.random(); users = [m for m in heads if heads[m]]
+        if users and (k < 0.1 or not fail and behind == "" and k < 0.7):
+            called = [number[q] for q, _, _ in calls]; users = [m for m in users if (m in age if k < 0.1 else m in called)]
+        else: users = []
+        if users:
+            j = r.choice(users); i = r.choice(heads[j]); trip = self.fresh("trip"); way = self.fresh("way"); self.shapes.add("tripped")
+            code, unit = r.choice((("F-division-by-zero", "12 OVER (z - 3)"), ("F-bounds", "BEGIN [] INT t = (4, 2); t[z] END"), ("F-bounds", "ABS \"ab\"[z]")))
+            def put(m, line):
+                q, t, vis = mods[m - 1]; t = t[:-len("  SKIP\nFED\n")]; mods[m - 1] = (q, t + "  " + line + ";\n  SKIP\nFED\n", vis); return t.count("\n") + 1 + line.count("\n")
+            before = r.choice(("", "", f"PUB REAL {trip}r = 0.5,\n  ", f"PUB INT {trip}i := 5,\n  ", f"PROC (INT) INT {trip}p = BEGIN PROC l = (INT z) INT: z; l END, "))   # (joined with a value that the interface leaves to the object)
+            at = put(i, before + f"PUB PROC {trip} = (INT z) INT: {unit}")
+            if k < 0.1: put(j, f"INT {way} = {trip} (3)"); want = ""
+            else:   # (longer than the interface carries, more often than not: the text that failed is in the object of the module between)
+                long = "BEGIN INT s := z; " + "s := (s * 3 + z) MOD 1009; " * 50 + f"{trip} (z) + s END"
+                put(j, f"PUB PROC {way} = (INT z) INT: " + (long if r.random() < 0.7 else f"{trip} (z) + 1")); body.append(f"print ((whole ({way} (3), 0), newline))")
+            fail = (code, mods[i - 1][0].lower(), at)
         main = (f"BEGIN PROC apply = ({RR} p, INT k) INT: p (k);\n      PROC chosen = ({RR} p) {RR}: BEGIN {RR} c := p; c END;\n      [1 : 3] INT row := (4, 2, 7); {RR} outer := (INT z) INT: z;\n"
                 + "".join(f"      ACCESS {', '.join(q for q, _, _ in c)}\n" for c in clauses) + "      BEGIN\n        " + ";\n        ".join(body) + "\n      END" + behind + "\nEND\n")
         return [(q.lower(), t) for q, t, _ in mods], main, want, fail
@@ -418,7 +438,9 @@ def main():
         if r[0] != 0: return ("program", r[1], r[2])
         s = step([os.path.join(d, "prog")], d); return (s[0], s[1], r[2] + s[2])
     def right(r, want, fail):
-        if fail: return r[0] == 1 and r[1] == want and len(re.findall(r"error F-scope: ", r[2])) == 1 and "error" not in r[2].replace("error F-scope: ", "")
+        if fail:   # (one failure, of the kind and at the place where it is)
+            said = re.findall(r"(?m)^(?:\S*/)?(\S+)\.a68:(\d+):\d+: error (\S+): ", r[2]); code, name, line = fail
+            return r[0] == 1 and r[1] == want and r[2].count("error") == 1 and len(said) == 1 and said[0][0] == name and said[0][2] == code and line in (0, int(said[0][1]))
         return r[0] == 0 and r[1] == want and r[2] == ""
     def one(item):
         k, mods, prog, want, fail = item; top = os.path.join(scratch, f"s{a.seed}p{k}"); os.makedirs(top); res = []
@@ -426,7 +448,7 @@ def main():
         bad = [(e, r) for e, r in res if not right(r, want, fail)]
         if bad and kept:
             d = os.path.join(kept, f"s{a.seed}p{k}"); shutil.rmtree(d, ignore_errors=True); fill(d, mods, prog)
-            open(os.path.join(d, "want"), "w").write(want + ("F-scope\n" if fail else "")); open(os.path.join(d, "order"), "w").write("\n".join(q for q, _ in mods) + "\n")
+            open(os.path.join(d, "want"), "w").write(want + (f"{fail[0]} in {fail[1]}.a68, line {fail[2]}\n" if fail else "")); open(os.path.join(d, "order"), "w").write("\n".join(q for q, _ in mods) + "\n")
             open(os.path.join(d, "said"), "w").write("".join(f"== {e}: status {r[0]}\n{r[1]}{r[2]}\n" for e, r in bad))
         shutil.rmtree(top, ignore_errors=True)
         return k, fail, bad
@@ -438,11 +460,11 @@ def main():
             if bad:
                 fails += 1; e, r = bad[0]
                 first = (r[2] or r[1]).strip().split("\n")[0].replace(scratch, "")[:200]
-                print(f"PUBLICS FAIL s{a.seed}p{k}: {', '.join(e for e, _ in bad)}: status {r[0]}{' (F-scope expected)' if fail else ''}: {first}", flush=True)
+                print(f"PUBLICS FAIL s{a.seed}p{k}: {', '.join(e for e, _ in bad)}: status {r[0]}{f' ({fail[0]} in {fail[1]}.a68 expected)' if fail else ''}: {first}", flush=True)
     finally: shutil.rmtree(scratch, ignore_errors=True)
     # (a run is one draw of many: two standard deviations below the part that is meant are chance)
-    need = {"anew": 0.7, "again": 0.4, "equals": 0.2, "others": 0.08, "local": 0.7, "picker": 0.2, "joined": 0.1, "assigned": 0.2, "chain3": 0.15, "long": 0.1, "pure": 0.5, "dyadic": 0.05, "reader": 0.1, "body": 0.05, "newer": 0.05, "outer": 0.3, "clauses2": 0.1}
-    said = ", ".join(f"{s} {counts.get(s, 0)}" for s in ("chain1", "chain2", "chain3", "clauses2", "clause", "local", "choice", "picker", "joined", "anew", "again", "equals", "others", "assigned", "long", "pure", "dyadic", "reader", "body", "newer", "outer"))
+    need = {"anew": 0.7, "again": 0.4, "equals": 0.2, "others": 0.08, "local": 0.7, "picker": 0.2, "joined": 0.1, "assigned": 0.2, "chain3": 0.15, "long": 0.1, "pure": 0.5, "dyadic": 0.05, "reader": 0.1, "body": 0.05, "newer": 0.05, "outer": 0.3, "tripped": 0.15, "clauses2": 0.1}
+    said = ", ".join(f"{s} {counts.get(s, 0)}" for s in ("chain1", "chain2", "chain3", "clauses2", "clause", "local", "choice", "picker", "joined", "anew", "again", "equals", "others", "assigned", "long", "pure", "dyadic", "reader", "body", "newer", "outer", "tripped"))
     if a.count >= 30:
         for s, part in need.items():   # (what the defects this tool is for need)
             if counts.get(s, 0) < max(1, part * a.count - 2 * (part * a.count) ** 0.5): print(f"PUBLICS FAIL the shape {s} has become rare: {counts.get(s, 0)} of {a.count} programs"); fails += 1

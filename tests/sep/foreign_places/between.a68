@@ -1,0 +1,4 @@
+MODULE BETWEEN = ACCESS LIB DEF
+  PUB PROC far = (INT q) INT: get (q) + 1;
+  SKIP
+FED

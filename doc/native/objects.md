@@ -52,6 +52,9 @@ A program with external units
 
 They carry the key beside the node, so that every object has its own.
 
+An object has the positions of its own unit, and those of other units' texts that its code names. So another module's
+routine, put in place there by the optimiser, fails at its own line.
+
 ### Checks
 
 An object registers its checks by its key. Code of a unit that was compiled under other checks than its own, as a

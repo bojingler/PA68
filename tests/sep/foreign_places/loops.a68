@@ -1,0 +1,5 @@
+MODULE LOOPS = ACCESS LIB DEF
+  PROC square = (INT k) INT: k * k;
+  PUB INT v = each (4, square);
+  SKIP
+FED

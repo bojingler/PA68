@@ -1,0 +1,20 @@
+-- first
+lib.a68:4:34: error F-bounds: index outside the bounds of the row in task main
+status 1
+-- loops
+lib.a68:7:42: error F-bounds: index outside the bounds of the row in task main
+status 1
+-- tasks
+lib.a68:12:52: error F-bounds: index outside the bounds of the row in task main/DPAR FOR@lib.a68:12:27[4]
+status 1
+-- kept
+lib.a68:15:50: error F-scope: a value is assigned to a name of an older scope in task main
+status 1
+-- through
+lib.a68:4:34: error F-bounds: index outside the bounds of the row in task main
+status 1
+-- talks
+an integer                    +7
+a real  +2.50000000000000e  +0
+lib.a68:4:34: error F-bounds: index outside the bounds of the row in task main
+status 1

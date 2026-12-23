@@ -1,0 +1,1 @@
+ACCESS TASKS BEGIN print ((whole (v, 0), newline)) END

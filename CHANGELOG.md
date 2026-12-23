@@ -7,6 +7,10 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-23
 
+- **X252d**: a failure in a module compiled apart names its place also where the text that failed is another module's,
+  or the standard environment's, and `--opt` has put it in place there: the message began with `?` (`?: error
+  F-bounds`). So do a task's path and the report of the vector generators. A text among joined declarations is told
+  where the source has it. `tests/sep/foreign_places`, `tests/sep/joined_places`; `publics-gen.py` compares the place.
 - **X252c**: a yield is judged by the environ its call stands in, with `--opt` as without. The optimiser took away the
   bracket of a block, and put a routine in place in a loop, a conformity alternative or a clause with a label without
   one, where only the check of a yield observed it: a false `F-scope`. The same without the optimiser for a call

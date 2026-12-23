@@ -1,0 +1,6 @@
+MODULE TALKS = ACCESS LIB DEF
+  # (transput: much of the standard environment is applied, none of it but what is put in place is in the object) #
+  print (("an integer ", 7, newline)); printf (($ "a real " g l $, 2.5));
+  PUB INT v = get (8);
+  SKIP
+FED

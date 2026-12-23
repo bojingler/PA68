@@ -76,9 +76,7 @@ BEGIN
                     found
               END;
             PROC access_text = (INT a) STRING: CASE a + 2 IN "unknown", "none", "only before the first consumer", "after a consumer" OUT "?" ESAC;
-            # (F8) a position the object holds: of its own unit, where it is compiled for linking #
-            PROC in_object = (INT i) BOOL: NOT module_unit OR unit_at (i) = UPB units;
-            [] VecSite vs = vec_sites_of (instrs, routines, extra OF u, symbols, module_unit, unit_at, in_object);
+            [] VecSite vs = vec_sites_of (instrs, routines, extra OF u, symbols, module_unit, unit_at);
             # (V7a) what DEVSUBSET says of the routine a consumer that is a body names: asked where there is one #
             BOOL any_body = BEGIN BOOL any := FALSE; FOR s TO UPB vs DO FOR q TO UPB uses OF vs[s] DO IF kind OF (uses OF vs[s])[q] = vu_body THEN any := TRUE FI OD OD; any END;
             [] Verdict verdicts = (any_body | body_verdicts (instrs, routines, extra OF u, symbols, t, (INT nd) INT: 0) | BEGIN [1 : 0] Verdict none; none END);
@@ -96,7 +94,7 @@ BEGIN
               FOR q TO UPB uses OF v DO
                 VecUse c = (uses OF v)[q];
                 put_line (out, ("  consumer ", vec_use_text (c), (kind OF c = vu_body | "" | " op " + whole (op OF c, 0)), " at ",
-                                (shown OF c > 0 | pos (node OF instrs[shown OF c]) + (unit_at (shown OF c) /= unit OF v | " of unit " + whole (unit_at (shown OF c), 0) | "") | "?"),
+                                (at OF c > 0 | pos (node OF instrs[at OF c]) + (unit_at (at OF c) /= unit OF v | " of unit " + whole (unit_at (at OF c), 0) | "") | "?"),
                                 ": loop depth ", whole (depth OF c, 0), ", in loops with the generator ", whole (shared OF c, 0), body_text (c)))
               OD
             OD

@@ -1,0 +1,4 @@
+MODULE FIRST = ACCESS LIB DEF
+  PUB INT v = get (9);
+  SKIP
+FED

@@ -60,7 +60,7 @@ COMMENT VECSITES - the table of sites, full form (X177a, plan/x177_design.md 2; 
 MODULE VECSITES =
 ACCESS IR
 DEF
-  PUB MODE VecUse = STRUCT (INT kind, INT what, INT op, INT access, INT shared, INT depth, INT at, INT shown);
+  PUB MODE VecUse = STRUCT (INT kind, INT what, INT op, INT access, INT shared, INT depth, INT at);
   PUB MODE VecSite = STRUCT (INT instr, INT k, INT unit, INT routine, INT loop_depth, INT host_writes, INT host_reads, INT escapes, REF [] VecUse uses);
   PUB INT vu_offer = 1, vu_body = 2;   # the kinds of a consumer #
   PUB INT vw_real = 1, vw_int = 2, vw_widen = 3, vw_entier = 4;   # what an offer is (the hole) #
@@ -79,12 +79,7 @@ DEF
     ELSE "offer " + CASE what OF use IN "real", "int", "widen", "entier" OUT "?" ESAC
     FI;
 
-  COMMENT `held` says whether the object being made holds the position of an instruction (the review of X177a, F8): a
-    consumer's `shown` is the instruction whose position its table shows, itself where it is held, else the nearest
-    instruction before it in its routine that is held (where the optimiser has put another unit's text in place, the call
-    stood there: its operands are the caller's), 0 where there is none (unknown) COMMENT
-  PUB PROC vec_sites_of = ([] Instr instrs, [] Routine routines, [] INT extra, [] STRING symbols, BOOL apart, PROC (INT) INT unit_of,
-                           PROC (INT) BOOL held) [] VecSite:
+  PUB PROC vec_sites_of = ([] Instr instrs, [] Routine routines, [] INT extra, [] STRING symbols, BOOL apart, PROC (INT) INT unit_of) [] VecSite:
   BEGIN
     INT ni = UPB instrs, nr = UPB routines;
     INT nheap = BEGIN INT n := 0; FOR i TO ni DO IF op OF instrs[i] = io_heap AND c OF instrs[i] > 0 THEN n +:= 1 FI OD; n END;
@@ -632,13 +627,6 @@ DEF
       # a site's consumers: a chain per position, so that one met again is not listed twice #
       REF [] INT u_head = HEAP [1 : ni + 2] INT, u_st = HEAP [1 : ni + 2] INT; FOR q TO ni + 2 DO u_st[q] := 0 OD;
       INT ustamp := 0;
-      PROC shown_of = (INT at) INT:
-        IF at < 1 OR at > ni THEN 0
-        ELIF held (at) THEN at
-        ELSE INT lo = (rof[at] > 0 | first OF routines[rof[at]] | at); INT found := 0;
-             FOR i FROM at - 1 BY -1 TO lo WHILE found = 0 DO IF (node OF instrs[i] > 0 | held (i) | FALSE) THEN found := i FI OD;
-             found
-        FI;
       PROC merge_access = (INT x, INT y) INT: (x = 2 OR y = 2 | 2 |: x = -1 OR y = -1 | -1 | (x > y | x | y));
       [1 : ns] VecSite result;
       FOR s TO ns DO
@@ -711,7 +699,7 @@ DEF
                   FOR q2 TO nuse DO bigger[q2] := uses[q2]; nbigger[q2] := unext[q2] OD;
                   uses := bigger; unext := nbigger
                 FI;
-                VecUse vu = (ck, what OF x, op OF x, 1, sh, d, at, shown_of (at));
+                VecUse vu = (ck, what OF x, op OF x, 1, sh, d, at);
                 nuse +:= 1; uses[nuse] := vu; unext[nuse] := u_head[slot]; u_head[slot] := nuse
               FI
             ELIF kind OF x = rc_escape THEN escapes := or_bits (escapes, what OF x)
