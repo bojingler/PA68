@@ -1,0 +1,34 @@
+COMMENT
+Futures: ASYNC starts a computation of its own and yields its future at once; AWAIT waits for the value.  Here one
+half of a row is sorted beside the other, at every level of the recursion.
+COMMENT
+BEGIN
+  PURE PROC merged = ([] INT a, b) [] INT:
+    BEGIN
+      [1 : UPB a + UPB b] INT c;
+      INT i := 1, j := 1;
+      FOR k TO UPB c DO
+        BOOL from_a = (i > UPB a | FALSE |: j > UPB b | TRUE | a[i] <= b[j]);
+        IF from_a THEN c[k] := a[i]; i +:= 1 ELSE c[k] := b[j]; j +:= 1 FI
+      OD;
+      c
+    END;
+  PURE PROC sorted = ([] INT a) [] INT:
+    IF UPB a <= 1
+    THEN a
+    ELSE
+      INT half = UPB a OVER 2;
+      [] INT low = a[1 : half], high = a[half + 1 : @ 1];
+      FUT [] INT first = ASYNC (sorted (low));
+      [] INT second = sorted (high);
+      merged (AWAIT first, second)
+    FI;
+
+  [1 : 24] INT numbers;
+  INT seed := 68;
+  FOR i TO UPB numbers DO numbers[i] := (seed := (seed * 38 + 7) MOD 97) OD;
+  PROC show = ([] INT a) VOID:
+    BEGIN FOR i TO UPB a DO print (whole (a[i], -3)) OD; print (new_line) END;
+  show (numbers);
+  show (sorted (numbers))
+END

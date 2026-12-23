@@ -1,0 +1,24 @@
+COMMENT
+Reading the input: temperatures are read until the input ends (the box "Input" of the page, or the standard input).
+The routine given to on_logical_file_end is called there, and its jump leaves the loop.
+COMMENT
+BEGIN
+  INT count := 0;
+  REAL sum := 0, least := max_real, greatest := -max_real;
+  on_logical_file_end (stand_in, (REF FILE f) BOOL: GOTO ended);
+  DO
+    REAL t;
+    read (t);
+    count +:= 1;
+    sum +:= t;
+    IF t < least THEN least := t FI;
+    IF t > greatest THEN greatest := t FI;
+    print ((fixed (t, -6, 1), " ", ROUND t * "*", new_line))
+  OD;
+ended:
+  IF count = 0
+  THEN print (("no numbers", new_line))
+  ELSE print ((new_line, whole (count, 0), " values from ", fixed (least, 0, 1), " to ", fixed (greatest, 0, 1),
+               ", mean ", fixed (sum / count, 0, 2), new_line))
+  FI
+END

@@ -1,0 +1,30 @@
+COMMENT
+A parallel loop: DPAR FOR yields a row with the value of each turn, here a line of the picture.  The turns share
+nothing that changes, so the result is the same in whatever order, or on however many processors, they are done.
+COMMENT
+BEGIN
+  INT most = 60;
+  STRING shades = ".,:;-=+*%";
+  PURE PROC steps = (REAL a, b) INT:
+    BEGIN
+      REAL x := 0, y := 0;
+      INT n := 0;
+      WHILE n < most AND x * x + y * y <= 4 DO
+        REAL next = x * x - y * y + a;
+        y := 2 * x * y + b;
+        x := next;
+        n +:= 1
+      OD;
+      n
+    END;
+  [] STRING picture =
+    DPAR FOR r FROM -10 TO 10 DO
+      [1 : 64] CHAR line;
+      FOR c TO 64 DO
+        INT n = steps (c / 21 - 2.15, r / 9);
+        line[c] := (n = most | "@" |: n > 17 | "%" | shades[(n + 1) OVER 2])
+      OD;
+      line
+    OD;
+  FOR k TO UPB picture DO print ((picture[k], new_line)) OD
+END

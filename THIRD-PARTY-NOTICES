@@ -161,8 +161,10 @@ doc/web.md), which the web package carries, contains beside PA/68's own text:
   bindings of WASI preview 1), under Apache-2.0 WITH LLVM-exception, one of the
   licences it offers
 
-The package's other files: web/pa68.js (PA/68's own), the standard prelude
-and the GNU prelude, and the library with the Unicode data of section 1.
+The package's other files are PA/68's own: the page and its scripts (web/), the
+standard prelude and the GNU prelude, and the library, whose character tables
+hold the Unicode data of section 1 (its notice is
+share/pa68/lib/UNICODE-LICENSE.txt in the package).
 
 cloudlibc's notice:
 

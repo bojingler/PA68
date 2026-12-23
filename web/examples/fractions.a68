@@ -1,0 +1,21 @@
+COMMENT
+Modes and operators of one's own: a mode for fractions, and the operators that make, add and write them.
+A dyadic operator that the language does not have (here //) is given its priority first.
+COMMENT
+BEGIN
+  MODE Fraction = STRUCT (INT num, den);
+  PRIO // = 7;
+  PROC gcd = (INT a, b) INT: (b = 0 | ABS a | gcd (b, a MOD b));
+  OP // = (INT n, d) Fraction:
+    BEGIN INT g = gcd (n, d) * SIGN d; (n OVER g, d OVER g) END;
+  OP + = (Fraction a, b) Fraction:
+    (num OF a * den OF b + num OF b * den OF a) // (den OF a * den OF b);
+  OP WRITTEN = (Fraction f) STRING:
+    whole (num OF f, 0) + (den OF f = 1 | "" | "/" + whole (den OF f, 0));
+
+  Fraction sum := 0 // 1;
+  FOR n TO 10 DO
+    sum := sum + 1 // n;
+    print (("1 + ... + 1/", whole (n, -2), " = ", WRITTEN sum, new_line))
+  OD
+END

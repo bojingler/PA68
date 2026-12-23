@@ -7,6 +7,15 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-22
 
+- **W2**: the page that runs programs in a browser on W1's engine (decision D128; `doc/web.md`, "The page"): twelve
+  examples of our own (`web/examples`, none of them with a `LONG REAL`), a program and an input box, Run and Stop, the
+  Report profile, the GNU additions and the overflow check as settings, the diagnostics apart from the output with
+  positions that lead into the program. A run is in a worker, in a fresh instance; a Stop makes the next worker from what
+  the page holds. The page loads nothing from another host, sends and stores nothing, and names the release in every
+  address. `make check-webpage` tries the packed page through its own worker under Node and, where `WEB_BROWSER` names
+  one, in a headless browser by keys and clicks; `make check-examples` runs the examples on every engine. `make
+  web-package` writes a release's web package, its notices held to what the linker put into the module, and
+  `.github/workflows/pages.yml`, started by hand, publishes a release's package on GitHub Pages.
 - **W2a**: a program that uses up the memory of the browser's engine ends with status 71, whatever the length of what it
   makes. Where a run of the collector's granules was asked for at the end of the 4 GiB, the sum of an address and a
   length was 2^32 and more, a small number in 32 bits: a run beyond the arena was handed out, and the program ended with a

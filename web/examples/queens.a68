@@ -1,0 +1,33 @@
+COMMENT
+Rows and a recursive routine: every way to place eight queens so that none attacks another.  A routine is a value:
+what is done with a solution is given to the search as a parameter.
+COMMENT
+BEGIN
+  INT n = 8;
+  PROC queens = (PROC ([] INT) VOID found) VOID:
+    BEGIN
+      [1 : n] INT column;
+      PROC safe = (INT row, c) BOOL:
+        BEGIN
+          BOOL ok := TRUE;
+          FOR r TO row - 1 WHILE ok DO ok := column[r] /= c AND ABS (column[r] - c) /= row - r OD;
+          ok
+        END;
+      PROC place = (INT row) VOID:
+        IF row > n
+        THEN found (column)
+        ELSE FOR c TO n DO IF safe (row, c) THEN column[row] := c; place (row + 1) FI OD
+        FI;
+      place (1)
+    END;
+
+  INT solutions := 0;
+  queens (([] INT column) VOID:
+    BEGIN
+      solutions +:= 1;
+      IF solutions = 1 THEN
+        FOR r TO n DO FOR c TO n DO print ((column[r] = c | " Q" | " .")) OD; print (new_line) OD
+      FI
+    END);
+  print ((whole (solutions, 0), " solutions", new_line))
+END

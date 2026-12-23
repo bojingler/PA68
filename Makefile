@@ -57,7 +57,7 @@ SEMA_DEPS    := $(S0)/modes.o $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.
 
 vpath %.a68 src/sysio src/lex src/boot src/syntax src/sema src/ir src/engine src/backend src/driver rt/core
 
-.PHONY: all stage0 runtime check-vec check-vec-device check-cuda-tools check-maps check-level check-baseline check-simd check-operators check-install chartables realconsts version check-version check check-one check-two print-checks check-generated check-dispatch check-limits check-start check-options check-skill check-codes check-writes check-repl check-sep check-septime check-jit check-jit-corpus check-math check-ffi fuzz-ffi check-workers check-par fuzz-par check-modgen fuzz-mod check-modlife fuzz-modlife fuzz-trims check-mcts check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf classification check-purity check-fp check-fp-stage1 check-lib web check-web web-toolchain check-interp-c clean
+.PHONY: all stage0 runtime check-vec check-vec-device check-cuda-tools check-maps check-level check-baseline check-simd check-operators check-install chartables realconsts version check-version check check-one check-two print-checks check-generated check-dispatch check-limits check-start check-options check-skill check-codes check-writes check-repl check-sep check-septime check-jit check-jit-corpus check-math check-ffi fuzz-ffi check-workers check-par fuzz-par check-modgen fuzz-mod check-modlife fuzz-modlife fuzz-trims check-mcts check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf classification check-purity check-fp check-fp-stage1 check-lib web check-web web-toolchain web-package check-examples check-webpage check-interp-c clean
 all: stage0 runtime
 stage0: $(addprefix $(S0)/,$(PROGRAMS)) $(O)/share/pa68/level | $(O)/share/pa68/prelude $(O)/share/pa68/lib
 # (X134) the build directory has an installation's layout where its tools look for their standard prelude: from
@@ -1218,7 +1218,7 @@ WASM_CFLAGS := -std=gnu11 -O2 -w -fno-strict-aliasing -fwrapv -ffp-contract=off 
 # the frames of the C text lie on a stack in the linear memory, 64 MiB; the memory grows to the 4 GiB of wasm32 at the most;
 # the glue reads the stack pointer to tell that stack's end from another fault (web/pa68.js)
 WASM_LDFLAGS := -Wl,-z,stack-size=67108864 -Wl,--max-memory=4294967296 -Wl,--export=__stack_pointer -Wl,--strip-debug -lsetjmp
-web: $(WEB)/pa68run.wasm $(WEB)/pa68.js $(WEB)/node-run.js $(WEB)/pa68wrun
+web: $(WEB)/pa68run.wasm $(WEB)/pa68run.map $(WEB)/pa68.js $(WEB)/node-run.js $(WEB)/pa68wrun $(WEB)/page.stamp
 $(WEB):
 > mkdir -p $@
 web-toolchain:
@@ -1241,10 +1241,10 @@ $(WEB)/libpa68sys.a: rt/sys/Cargo.toml rt/sys/src/lib.rs rt/sys/src/gc.rs | $(WE
 > cp $(WEB)/sys/wasm32-wasip1/release/libpa68sys.a $@
 # a function the C text declares with other types than its definition has links, and traps where it is called: the link
 # says so in a warning, which stops the build here
-$(WEB)/pa68run.wasm: $(WEB)/pa68run.o $(WEB)/rtcore.o $(WEB)/pa68web.o $(WEB)/libpa68sys.a
-> $(WASM_CC) -O2 $^ $(WASM_LDFLAGS) -o $@.new 2> $@.log || { cat $@.log; exit 1; }
-> if grep -q "signature mismatch" $@.log; then cat $@.log; echo "make web: a C function is declared with other types than it has"; rm -f $@.new; exit 1; fi
-> mv $@.new $@
+$(WEB)/pa68run.wasm $(WEB)/pa68run.map &: $(WEB)/pa68run.o $(WEB)/rtcore.o $(WEB)/pa68web.o $(WEB)/libpa68sys.a
+> $(WASM_CC) -O2 $^ $(WASM_LDFLAGS) -Wl,-Map=$(WEB)/pa68run.map -o $(WEB)/pa68run.wasm.new 2> $(WEB)/pa68run.wasm.log || { cat $(WEB)/pa68run.wasm.log; exit 1; }
+> if grep -q "signature mismatch" $(WEB)/pa68run.wasm.log; then cat $(WEB)/pa68run.wasm.log; echo "make web: a C function is declared with other types than it has"; rm -f $(WEB)/pa68run.wasm.new; exit 1; fi
+> mv $(WEB)/pa68run.wasm.new $(WEB)/pa68run.wasm
 $(WEB)/pa68.js: web/pa68.js | $(WEB)
 > cp $< $@
 $(WEB)/node-run.js: web/node-run.js | $(WEB)
@@ -1282,6 +1282,45 @@ check-web: web
 > python3 tests/tools/webfull-check.py --engine $(WEB)/pa68wrun --jobs $(CHECK_JOBS)
 # the generators of pseudo-random numbers against the model, without the sizes that yield a LONG REAL
 > python3 tests/tools/random-check.py --library --engine "$(WEB)/pa68wrun --standard rt/prelude/standard.a68" --short
+endif
+# ---- (W2, D128) the page in the browser (web/, doc/web.md) ----
+# The page beside the engine in $(WEB), which a web server can serve as it stands: its own texts, what web/gen_page.py makes
+# (the menu from web/examples, the list of the files the page loads, what every example must come to, the two pages with the
+# release in every address), the standard environment and the library in an installation's places, the licence and the notices
+WEB_PAGE     := page.css page.js runner.js worker.js selftest.js
+WEB_HTML     := index.html selftest.html
+WEB_EXAMPLES := $(wildcard web/examples/*.a68)
+WEB_LIBRARY  := $(wildcard rt/lib/*.a68) rt/lib/modules.index
+$(WEB)/page.stamp: $(addprefix web/,$(WEB_PAGE) $(WEB_HTML)) $(WEB)/pa68run.wasm $(WEB)/pa68.js web/gen_page.py $(wildcard web/examples/*) rt/prelude/standard.a68 rt/prelude/ga68compat.a68 $(WEB_LIBRARY) LICENSE THIRD-PARTY-NOTICES Makefile | $(WEB)
+> cp $(addprefix web/,$(WEB_PAGE)) $(WEB)/
+> cp LICENSE $(WEB)/LICENSE.txt && cp THIRD-PARTY-NOTICES $(WEB)/THIRD-PARTY-NOTICES.txt
+> mkdir -p $(WEB)/share/pa68/prelude $(WEB)/share/pa68/lib
+> cp rt/prelude/standard.a68 rt/prelude/ga68compat.a68 $(WEB)/share/pa68/prelude/
+> cp $(WEB_LIBRARY) $(WEB)/share/pa68/lib/
+> python3 web/gen_page.py --version $(VERSION) --out $(WEB)
+> touch $@
+# the page as a release carries it, $(O)/web-package/pa68-VERSION-web.tar.gz and its .sha256: the notices are held to what
+# the linker put into the module; the time of its files is the commit's
+web-package: web
+> python3 web/pack_page.py --web $(WEB) --map $(WEB)/pa68run.map --sdk $(WASI_SDK) --version $(VERSION) --time $$(git log -1 --format=%ct 2>/dev/null || echo 0) --out $(O)/web-package
+# the page's examples on the engines of the command line, as a user runs them (no --gnu), against their .out, .diag and
+# .status: the same files that the page's check compares the browser's engine with
+check-examples: runtime $(S0)/pa68run $(S0)/pa68jrun $(S1)/pa68run
+> for e in $(S0)/pa68run $(S1)/pa68run $(S0)/pa68nrun $(S0)/pa68crun; do for f in "" " --opt"; do \
+>   python3 tests/tools/run-check.py --engine $$e --prereq $(PREREQ) --no-corpus --no-gnu --flags "--standard rt/prelude/standard.a68$$f" --own $(WEB_EXAMPLES) --jobs 12 --timeout 300 || exit 1; done; done
+> python3 tests/tools/run-check.py --engine $(S0)/pa68jrun --prereq $(PREREQ) --no-corpus --no-gnu --flags "--standard rt/prelude/standard.a68" --own $(WEB_EXAMPLES) --jobs 12 --timeout 300
+# the page itself, as the package holds it: the files, the worker's runs and Stop under Node, and the page in a headless
+# browser where WEB_BROWSER names one (a Chromium; WEB_BROWSER_SWITCHES what it needs on this machine, WEB_SHOTS a
+# directory for pictures of the page)
+WEB_BROWSER          ?=
+WEB_BROWSER_SWITCHES ?=
+WEB_SHOTS            ?=
+ifneq ($(and $(WEB_TOOLCHAIN),$(wildcard $(NODE))),)
+check-webpage: web-package
+> $(NODE) tests/tools/webpage-check.js --package $(O)/web-package/pa68-$(VERSION)-web.tar.gz --tree . $(if $(WEB_BROWSER),--browser "$(WEB_BROWSER)") $(foreach s,$(WEB_BROWSER_SWITCHES),--browser-switch "$(s)") $(if $(WEB_SHOTS),--shots "$(WEB_SHOTS)")
+else
+check-webpage:
+> @echo "check-webpage: not tried: no WebAssembly toolchain (contrib/download_prerequisites --only wasm), or no Node.js at $(NODE)"
 endif
 # (the stage-0 tools need a stack that grows with their input: the recipe shell gives it, tools/limits.sh)
 
@@ -1345,7 +1384,7 @@ check-version: stage0 runtime
 # target is placed by what the halves take (V11: in a validation the first took 12 minutes and the second 6 until
 # check-lib went to the second).
 CHECKS_ONE := check-style check-version check-prelude check-generated check-dispatch check-limits check-start check-level check-baseline check-simd check-options check-skill check-codes check-testlists check-writes check-ffi check-repl check-shipped check-jit check-mcts check-dwarf check-purity check-fuzz
-CHECKS_TWO := check-vec check-cuda-tools check-coexec check-install check-lex check-boot check-syntax check-modes check-ident check-coerce check-operators check-scope check-effects check-ir check-run check-self check-c check-native check-native-run check-maps check-par check-modgen check-modlife check-sep check-gc check-fp check-opt check-lib check-web
+CHECKS_TWO := check-vec check-cuda-tools check-coexec check-install check-lex check-boot check-syntax check-modes check-ident check-coerce check-operators check-scope check-effects check-ir check-run check-self check-c check-native check-native-run check-maps check-par check-modgen check-modlife check-sep check-gc check-fp check-opt check-lib check-web check-examples check-webpage
 check: $(CHECKS_ONE) $(CHECKS_TWO)
 check-one: $(CHECKS_ONE)
 check-two: $(CHECKS_TWO)
@@ -1356,7 +1395,7 @@ print-checks:
 # ---- the house style (decision D30): every source but the lexer's regime tests is in the form pa68restyle writes ----
 STYLED_SOURCES := $(wildcard src/*/*.a68 rt/prelude/transput.a68 rt/prelude/formats.a68 rt/prelude/binary.a68 rt/prelude/platform.a68 rt/prelude/modules.a68 rt/prelude/ga68compat.a68 rt/prelude/jit_pa68.a68 rt/core/*.a68 rt/lib/*.a68 tests/lib/*.a68 tests/lib/compiled/*.a68 tests/mod/*.a68 tests/mod/inc/*.a68 tests/mod/inc/*.a68.md tests/core/*.a68 tests/fp/*.a68 tests/opt/*.a68 tests/tune/*.a68 \
                   tests/boot/*.a68 tests/boot/*.a68.md tests/syntax/*.a68 tests/modes/*.a68 tests/ident/*.a68 tests/coerce/*.a68 tests/scope/*.a68 \
-                  tests/effects/*.a68 tests/ir/*.a68 tests/ir/listing/*.a68 tests/ir/listing/*.a68.md tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68 tests/web/*.a68 tests/c/*.a68 tests/limits/*.a68 tests/stackend/*.a68 tests/walks/*.a68 \
+                  tests/effects/*.a68 tests/ir/*.a68 tests/ir/listing/*.a68 tests/ir/listing/*.a68.md tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68 tests/web/*.a68 web/examples/*.a68 tests/c/*.a68 tests/limits/*.a68 tests/stackend/*.a68 tests/walks/*.a68 \
                   tests/sep/*/*.a68 tests/septime/*/*.a68 tests/vec/*.a68 tests/vec/mod/*.a68 tests/vec/devices/*.a68 tests/vec/offer/*.a68 tests/vec/bodies/*.a68 tests/vec/late/*.a68 tests/vec/cpath/*.a68)
 check-style: $(S0)/pa68restyle
 > $(S0)/pa68restyle --modes tools/restyle-modes.txt --check $(STYLED_SOURCES)

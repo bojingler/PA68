@@ -71,6 +71,8 @@ something to them.
 - **The browser's engine**: E1 built for WebAssembly (`make web`: `pa68run.wasm`), which a page runs in a browser; its
   **glue**, `web/pa68.js`, answers WASI from a file system in memory. It refuses `LONG REAL` and C
   functions (`doc/web.md`).
+- **The web package**: the page that runs programs in a browser, as a release carries it (`pa68-VERSION-web.tar.gz`,
+  `make web-package`; `doc/web.md`).
 - **Wrapper**: the shell tools around the compiler: `pa68nc`, `pa68cc` (compile and link), `pa68nrun`, `pa68crun`,
   `pa68jrun` (compile and run).
 - **Stage 0**, **stage 1**: stage 0 is the compiler and its tools compiled by GNU Algol 68 (`ga68`, the **bootstrap

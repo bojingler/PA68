@@ -57,10 +57,8 @@ decision D105).
 
 ### The reference interpreter on a page (D128; what is built: `doc/web.md`)
 
-- [0.6.0] W2: the page in StreamLog's style (an examples menu, a source and an input box, Stop that ends the worker, a
-  self-test page), its check (every example run on `make web`'s engine, none meeting the refusal of `LONG REAL`), and a
-  Pages workflow started by hand that publishes a release's web package checked by its sha256; enabling Pages and
-  publishing are the owner's. W1 built the engine and its glue (`web/pa68.js`).
+- [0.6.0] Publishing the page: the web package (`make web-package`) attached to a release, Pages enabled for the
+  repository, and the workflow started by hand. All three are the owner's.
 - [later] A collection for the C path, or for the browser's engine alone: the browser's engine never collects (the C
   path does not, `doc/cabi.md`), so transput, the prelude's routines interpreted, fills its 4 GiB after some 35 000
   lines printed or 6 500 lines read (plain calls: 8 million); and every run reads the standard prelude again (0.15 s

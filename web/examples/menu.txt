@@ -1,0 +1,12 @@
+hello        A first program
+fractions    Modes and operators of one's own
+derivative   A recursive mode: formulas
+queens       Rows and recursion: eight queens
+table        Formats
+statistics   Reading the input
+words        A library module: texts
+stack        A module of one's own
+buffer       A parallel clause with semaphores
+mandelbrot   A parallel loop: DPAR FOR
+sorting      Futures: ASYNC and AWAIT
+failure      A failure, and where it happened

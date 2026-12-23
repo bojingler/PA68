@@ -1,0 +1,17 @@
+COMMENT
+A library module: ACCESS TEXTS makes the routines of the module TEXTS known in the clause behind it (here
+translate and words), and they are PA/68 text like this program.
+COMMENT
+ACCESS TEXTS
+BEGIN
+  STRING rhyme = "How much wood would a woodchuck chuck, if a woodchuck could chuck wood?";
+  [] STRING w = words (translate (rhyme, "H,?", "h  "));
+  [1 : UPB w] BOOL counted; FOR i TO UPB w DO counted[i] := FALSE OD;
+  FOR i TO UPB w DO
+    IF NOT counted[i] THEN
+      INT times := 0;
+      FOR k FROM i TO UPB w DO IF w[k] = w[i] THEN times +:= 1; counted[k] := TRUE FI OD;
+      print ((whole (times, -3), " ", w[i], new_line))
+    FI
+  OD
+END

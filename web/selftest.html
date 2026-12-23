@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-INLINE' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self'; worker-src 'self' blob:; img-src data:; base-uri 'none'; form-action 'none'">
+<title>PA/68 in the browser: self-test</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="page.css?release=RELEASE">
+</head>
+<body>
+<h1>PA/68 in the browser: self-test</h1>
+<p>Runs every example of <a href="index.html">the page</a>, and a few programs more, through the page's own worker in this
+browser, and compares what they write and how they end with what they must come to. Nothing is sent anywhere.</p>
+<p id="verdict" role="status">Running…</p>
+<pre id="cases" tabindex="0" role="region" aria-label="Cases"></pre>
+<script>
+// in the page itself, so that it is there when another file is not: it says so where the page would say how it is
+function notLoaded(why) {
+  notLoaded.said = true;
+  document.querySelector("[role=status]").textContent = "The page did not load: " + (location.protocol === "file:" ?
+    "it was opened as a file, and a browser runs it only from a web server. One serves this directory with: python3 -m http.server" : why);
+}
+addEventListener("error", (e) => {
+  if (e.target.src) notLoaded(new URL(e.target.src).pathname.split("/").pop() + " is not there, or the connection failed. Load the page again.");
+}, true);
+if (location.protocol === "file:") notLoaded();
+</script>
+<script src="examples.js?release=RELEASE"></script>
+<script src="files.js?release=RELEASE"></script>
+<script src="expected.js?release=RELEASE"></script>
+<script src="runner.js?release=RELEASE"></script>
+<script src="selftest.js?release=RELEASE"></script>
+</body>
+</html>

@@ -61,7 +61,7 @@ make                                   # builds stage 0 into ../build (override 
 make check                             # the test suites (doc/validation.md lists what they run)
 make stage1 check-fixpoint             # the compiler compiled by itself natively, compared with its own output
 make stage1-c check-fixpoint-c         # the same through the C backend (needs a C compiler)
-make web check-web                     # the reference interpreter for a browser (contrib/download_prerequisites --only wasm)
+make web check-web check-webpage       # the reference interpreter for a browser, and its page (contrib/download_prerequisites --only wasm)
 ```
 
 A build is made for one processor level: x86-64-v4 (AVX-512: Intel from Skylake-SP and Ice Lake, AMD from Zen 4) by
@@ -80,6 +80,24 @@ echo 'BEGIN print (("Hello, world", newline)) END' > hello.a68
 
 The session takes declarations and units behind its prompt and shows the value of a unit (`6 * 7` answers `+42`); the
 end of its input ends it (`doc/repl.md`). `make check-limits` runs these lines as they stand here.
+
+## In the browser
+
+`web/` is a page that runs ALGOL 68 programs with nothing installed: a menu of examples, a box for a program and one for
+its input. A program runs in the visitor's browser, on the reference interpreter built for WebAssembly, and nothing is
+sent anywhere.
+
+It has less there than on the command line: no C functions, no `LONG REAL`, less memory, and files in memory only
+(`doc/web.md`). To try it:
+
+```
+contrib/download_prerequisites --only wasm     # the WebAssembly toolchain, once
+make web                                       # the page, in ../build/web
+python3 -m http.server --bind 127.0.0.1 --directory ../build/web 8000     # then open http://127.0.0.1:8000
+```
+
+`make web-package` packs the page as a release carries it. The workflow `.github/workflows/pages.yml`, started by hand,
+publishes a release's package on GitHub Pages.
 
 ## Installing and using
 
@@ -138,7 +156,7 @@ Inside the implementation:
 | `doc/cabi.md` | the C backend: how values are represented, the runtime's interface, storage |
 | `doc/native.md` | the native backend, the optimiser, the collector, and what things cost |
 | `doc/bootstrap.md` | how PA/68 is bootstrapped through GNU Algol 68 and then compiles itself |
-| `doc/web.md` | the reference interpreter built for WebAssembly, the engine of a page in a browser: what it has and what it refuses (`LONG REAL`) |
+| `doc/web.md` | the reference interpreter built for WebAssembly and the page that runs it in a browser: what a program has there and what it has not, the examples, the package and its publication |
 | `doc/validation.md` | every check, generator and oracle, and what a change must pass |
 
 The project: `ROADMAP.md` (what comes next, the releases up to `1.0.0` and what closes each), `CHANGELOG.md` (what

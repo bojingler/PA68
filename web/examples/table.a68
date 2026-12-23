@@ -1,0 +1,10 @@
+COMMENT
+Formats: a picture says how each value of a list is written.  z is a digit or a blank, d a digit, x a blank,
+l a new line, and b ("...", "...") chooses between two texts by a truth value.
+COMMENT
+BEGIN
+  FORMAT line = $ zd, 3x 2zd, 3x d.4d, 3x d.6d, 3x b ("odd", "even"), l $;
+  printf ($ " n   n*n     root        1/n   parity" 2l $);
+  FOR n TO 12 DO printf ((line, n, n * n, sqrt (n), 1 / n, ODD n)) OD;
+  printf (($ l "pi = " d.9d, ", in the other notation " +d.6d e+2d l $, pi, pi))
+END

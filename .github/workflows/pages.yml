@@ -1,0 +1,57 @@
+name: Pages
+
+# Publishes the browser's page (web/, doc/web.md) of a release on GitHub Pages: the package pa68-VERSION-web.tar.gz that is
+# attached to the release, held to the .sha256 beside it, so that what is online is what was released.  It is started by
+# hand only (Actions, Pages, Run workflow; or `gh workflow run pages.yml -f tag=TAG`), and Pages must be enabled for the
+# repository with GitHub Actions as its source.  Without a tag the latest release is taken (a pre-release is none: name it).
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "The release whose page is published (its tag); empty for the latest release"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - name: Take the release's web package and check it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          if [ -z "$TAG" ]; then
+            TAG=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          fi
+          name="pa68-${TAG#v}-web"
+          echo "the page of the release $TAG: $name.tar.gz"
+          mkdir package && cd package
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$name.tar.gz" --pattern "$name.tar.gz.sha256"
+          test "$(cut -d ' ' -f 3- "$name.tar.gz.sha256")" = "$name.tar.gz"
+          sha256sum --check --strict "$name.tar.gz.sha256"
+          tar -xzf "$name.tar.gz"
+          mv "$name" ../page && cd ..
+          for f in index.html worker.js pa68run.wasm share/pa68/prelude/standard.a68 LICENSE.txt THIRD-PARTY-NOTICES.txt; do test -s "page/$f"; done
+          find page -type f -printf '%s %P\n' | sort -k 2
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: page
+      - id: publish
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

@@ -1,0 +1,11 @@
+{ A first program: a greeting, and the Fibonacci numbers worked out by a loop. }
+BEGIN
+  print (("Hello from ALGOL 68", new_line, new_line));
+  INT previous := 0, current := 1;
+  FOR i TO 15 DO
+    print ((whole (i, -3), whole (current, -6), new_line));
+    INT next = previous + current;
+    previous := current;
+    current := next
+  OD
+END

@@ -1,0 +1,40 @@
+/* The look of the page (web/index.html): one column, the browser's own light or dark colours. */
+:root {
+  color-scheme: light dark;
+  --line: #8a8a8a;
+  --muted: #5c5c5c;
+  --link: #0b57d0;
+  --focus: #0b57d0;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --line: #7a7a7a; --muted: #b0b0b0; --link: #8ab4f8; --focus: #8ab4f8; }
+}
+body { font: 15px/1.45 system-ui, sans-serif; margin: 0 auto; max-width: 1100px; padding: 1rem 1.25rem 2rem; }
+h1 { font-size: 1.3rem; margin: 0 0 .25rem; }
+h2 { font-size: 1rem; margin: 1rem 0 .25rem; }
+p.lead { margin: 0 0 .5rem; color: var(--muted); }
+p.hint { color: var(--muted); font-size: .9rem; }
+.bar { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; margin: .5rem 0; }
+label { max-width: 100%; }
+label.above { display: block; margin: .75rem 0 .25rem; }
+select { font: inherit; max-width: 100%; }
+textarea, pre { font: 13.5px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; box-sizing: border-box; width: 100%;
+  border: 1px solid var(--line); border-radius: 6px; padding: .6rem; margin: 0; }
+textarea { resize: vertical; tab-size: 4; }
+#source { height: 24rem; }
+#input { height: 4.5rem; }
+/* the lines of an output keep their form: a picture of characters is scrolled, not folded */
+pre { min-height: 3rem; max-height: 32rem; overflow: auto; white-space: pre; }
+#diagnostics { white-space: pre-wrap; overflow-wrap: anywhere; min-height: 1.5rem; }
+button { font: inherit; padding: .3rem .9rem; border-radius: 6px; border: 1px solid var(--line); cursor: pointer; }
+button:disabled { cursor: default; }
+button.main { font-weight: 600; }
+button.place { font: inherit; padding: 0; border: 0; border-radius: 2px; background: none; color: var(--link); text-decoration: underline; }
+a { color: var(--link); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+footer { margin-top: 1.5rem; border-top: 1px solid var(--line); font-size: .9rem; }
+footer ul { padding-left: 1.2rem; margin: .25rem 0; }
+footer li { margin: .25rem 0; }
+footer th { text-align: right; padding-right: .75rem; vertical-align: top; font-weight: 600; }
+footer td { padding: 0; }
+@media (max-width: 40rem) { body { padding: .75rem .75rem 1.5rem; } #source { height: 18rem; } }

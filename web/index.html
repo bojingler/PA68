@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- nothing is loaded from, or sent to, another host: the browser itself holds the page to that -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-INLINE' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self'; worker-src 'self' blob:; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="description" content="Write ALGOL 68 programs and run them in the browser, on PA/68's reference interpreter.">
+<title>PA/68: ALGOL 68 in the browser</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="page.css?release=RELEASE">
+</head>
+<body>
+<header>
+<h1>PA/68: ALGOL 68 in the browser</h1>
+<p class="lead">Take an example or write a program, and run it. PA/68 is an implementation of ALGOL 68 with deterministic
+parallel extensions; this page is its reference interpreter, compiled to WebAssembly.</p>
+<p class="lead"><strong>A run stays in your browser: nothing you type is sent anywhere or stored.</strong></p>
+<noscript><p>The page needs JavaScript and WebAssembly to run a program.</p></noscript>
+</header>
+
+<main>
+<div class="bar">
+  <label>Example <select id="example"></select></label>
+  <label>Read as <select id="dialect">
+    <option value="">PA/68</option>
+    <option value="--report">the Revised Report alone</option>
+    <option value="--gnu">PA/68 with GNU Algol 68's additions</option>
+  </select></label>
+  <label><input type="checkbox" id="overflow" checked> check integral overflow</label>
+</div>
+
+<label class="above" for="source">Program</label>
+<textarea id="source" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea>
+
+<label class="above" for="input">Input (what the program reads from <code>stand_in</code>)</label>
+<textarea id="input" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea>
+
+<div class="bar">
+  <button type="button" class="main" id="run" aria-keyshortcuts="Control+Enter Meta+Enter" disabled>Run</button>
+  <button type="button" id="stop" disabled>Stop</button>
+  <button type="button" id="retry" hidden>Try again</button>
+  <span id="status" role="status">Loading the interpreter…</span>
+</div>
+
+<h2 id="output-title">Output</h2>
+<pre id="output" tabindex="0" role="region" aria-labelledby="output-title"></pre>
+<section id="diagnostics-part" hidden>
+  <h2 id="diagnostics-title">Diagnostics</h2>
+  <pre id="diagnostics" tabindex="0" role="region" aria-labelledby="diagnostics-title"></pre>
+  <p class="hint" id="places-bound" hidden>Only the first 100 positions are buttons.</p>
+  <p class="hint" id="place-gone" aria-live="polite"></p>
+</section>
+<p id="limit-reached" hidden>This run used up the memory, or the stack, that a program has on this page. The program may
+be right: <a href="#limits">what fits into a run here</a> is less than on the command line.</p>
+<p class="hint">Control and Enter (on a Mac, Command and Enter) run the program from anywhere on the page. A position in
+a diagnostic is a button that leads to its place in the program.</p>
+</main>
+
+<footer>
+<h2>What is different here</h2>
+<ul>
+  <li><strong>No <code>LONG REAL</code>.</strong> The other engines of PA/68 compute it in the processor's 80-bit format,
+    which WebAssembly does not have. Rather than give other digits, the interpreter ends a program at the first place
+    that makes or uses a <code>LONG REAL</code>, <code>LONG LONG REAL</code> or <code>LONG COMPL</code>, and says so
+    (status 70). All other modes, <code>LONG INT</code> among them, are as on the command line.</li>
+  <li><strong>No C functions.</strong> A call through <code>NEST C</code> ends the program (status 70).</li>
+  <li><strong>Files are in memory only.</strong> A program may write a file and read it again; when the run ends, its files
+    are gone. It sees no file of your machine.</li>
+  <li id="limits"><strong>Memory is limited.</strong> The interpreter does not reclaim storage here: what a run makes stays
+    until it ends. A program that goes on making rows and strings uses the memory up, and so does one that prints or reads a
+    great many lines, most of all under a format; it then ends with status 71. So does one whose brackets or calls
+    stand too deep inside one another. Every run starts afresh.</li>
+  <li><strong>One processor.</strong> <code>PAR</code>, <code>DPAR</code> and <code>ASYNC</code> work, with the results they have
+    on the command line, but their parts take turns: they make nothing faster here.</li>
+</ul>
+<h2>Exit status</h2>
+<table>
+  <tr><th scope="row">0</th><td>the program ran to its end</td></tr>
+  <tr><th scope="row">1</th><td>it failed: the diagnostics say where, why, and in which task</td></tr>
+  <tr><th scope="row">3</th><td>it was refused before it ran: the diagnostics say what is wrong</td></tr>
+  <tr><th scope="row">70</th><td>it used something that is not available here</td></tr>
+  <tr><th scope="row">71</th><td>it ran out of memory or of stack</td></tr>
+  <tr><th scope="row">72</th><td>a deadlock: every part of the program was waiting</td></tr>
+</table>
+<p>The compiler, the documentation and the library are at
+<a href="https://github.com/bojingler/PA68">github.com/bojingler/PA68</a>.
+PA/68 <span id="version"></span> is free software under the <a href="LICENSE.txt">MIT License</a>; what else this page
+contains, and under which terms, is in the <a href="THIRD-PARTY-NOTICES.txt">notices</a>. The <a href="selftest.html">self-test
+page</a> tries the interpreter in this browser.</p>
+</footer>
+
+<script>
+// in the page itself, so that it is there when another file is not: it says so where the page would say how it is
+function notLoaded(why) {
+  notLoaded.said = true;
+  document.querySelector("[role=status]").textContent = "The page did not load: " + (location.protocol === "file:" ?
+    "it was opened as a file, and a browser runs it only from a web server. One serves this directory with: python3 -m http.server" : why);
+}
+addEventListener("error", (e) => {
+  if (e.target.src) notLoaded(new URL(e.target.src).pathname.split("/").pop() + " is not there, or the connection failed. Load the page again.");
+}, true);
+if (location.protocol === "file:") notLoaded();
+</script>
+<script src="examples.js?release=RELEASE"></script>
+<script src="files.js?release=RELEASE"></script>
+<script src="runner.js?release=RELEASE"></script>
+<script src="page.js?release=RELEASE"></script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+COMMENT
+A recursive mode: a formula is a number, a variable, or a node that joins two formulas.
+A conformity clause (CASE f IN (INT i): ..., (CHAR c): ...) takes the kinds apart.
+COMMENT
+BEGIN
+  MODE Formula = UNION (INT, CHAR, REF Node),
+       Node = STRUCT (Formula left, CHAR sign, Formula right);
+
+  PROC is = (Formula f, INT k) BOOL: (f | (INT i): i = k | FALSE);
+  PROC plus = (Formula a, b) Formula:
+    IF is (a, 0) THEN b ELIF is (b, 0) THEN a ELSE HEAP Node := (a, "+", b) FI;
+  PROC times = (Formula a, b) Formula:
+    IF is (a, 0) OR is (b, 0) THEN 0 ELIF is (a, 1) THEN b ELIF is (b, 1) THEN a ELSE HEAP Node := (a, "*", b) FI;
+
+  PROC derivative = (Formula f, CHAR x) Formula:
+    CASE f IN
+      (INT i): 0,
+      (CHAR c): (c = x | 1 | 0),
+      (REF Node n):
+        BEGIN
+          Formula l = left OF n, r = right OF n;
+          Formula dl = derivative (l, x), dr = derivative (r, x);
+          (sign OF n = "+" | plus (dl, dr) | plus (times (dl, r), times (l, dr)))
+        END
+    ESAC;
+
+  PROC text = (Formula f) STRING:
+    CASE f IN
+      (INT i): whole (i, 0),
+      (CHAR c): c,
+      (REF Node n): "(" + text (left OF n) + " " + sign OF n + " " + text (right OF n) + ")"
+    ESAC;
+
+  Formula f = plus (times ("a", times ("x", "x")), plus (times (3, "x"), 7));
+  print (("f      = ", text (f), new_line));
+  print (("df/dx  = ", text (derivative (f, "x")), new_line));
+  print (("df/da  = ", text (derivative (f, "a")), new_line))
+END

@@ -1,0 +1,23 @@
+COMMENT
+A parallel clause: a producer and a consumer share a buffer of three places.  The semaphores count the free
+places and the full ones; DOWN waits until there is one, UP says that there is one more.
+COMMENT
+BEGIN
+  INT places = 3, items = 8;
+  [0 : places - 1] INT buffer;
+  SEMA free = LEVEL places, full = LEVEL 0;
+  PAR (
+    FOR i TO items DO
+      DOWN free;
+      buffer[i MOD places] := i * i;
+      print (("put  ", whole (i * i, -3), new_line));
+      UP full
+    OD,
+    FOR i TO items DO
+      DOWN full;
+      print (("     took ", whole (buffer[i MOD places], -3), new_line));
+      UP free
+    OD
+  );
+  print (("all ", whole (items, 0), " have arrived", new_line))
+END

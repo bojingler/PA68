@@ -1,0 +1,14 @@
+COMMENT
+A program that fails.  The sixth turn of the parallel loop asks for an element that the row does not have: the
+message says what failed, at which line and column, and in which task (the path from the program to that turn).
+COMMENT
+BEGIN
+  [] INT weight = (31, 41, 59, 26, 53);
+  PURE PROC share = (INT i, total) REAL: weight[i] / total;
+  INT total := 0;
+  FOR i TO UPB weight DO total +:= weight[i] OD;
+  print (("the weights add up to ", whole (total, 0), new_line));
+  INT all = total;
+  [] REAL shares = DPAR FOR i TO 6 DO share (i, all) OD;
+  FOR i TO UPB shares DO print ((fixed (shares[i], 0, 3), new_line)) OD
+END

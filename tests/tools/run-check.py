@@ -5,6 +5,7 @@ Files without 'fstropping=upper' get --supper; corpus files get --gnu and the ga
 their FILE.flags says --no-gnu (a program in PA/68's own dialect, where a bold word may carry digits: NEST PA68).
 An allowlist line that begins with '!' names a program that is not run at all: one that does not end on this
 implementation (its verdict was ignored anyway, and it held a job until the timeout); the summary counts them.
+--no-gnu gives no own program --gnu (the browser's examples, web/examples: as a user runs them).
 --slowest N lists the N programs that took longest, so that the timeout's margin can be seen.
 Every run has a directory of its own as TMPDIR, removed afterwards: the files a program or a wrapper leaves there
 (the executable of a run that timed out, a test's scratch file) meet no other run's and do not pile up.
@@ -16,7 +17,7 @@ a line 'NAME KIND' each: such a program passes where it fails as its kind says (
 LONG REAL; foreign: 70 and a C function not among the engine's symbols; memory: 71 and the memory exhausted; nesting:
 71 and the stack exhausted; machine-file: a file or device of the machine, any failure), and one that runs is said, so
 that the list is held to the engine.
-Usage: run-check.py --engine BIN --prereq DIR [--flags "..."] [--gnu-prelude F] [--allow FILE] [--refused FILE] [--own FILE...] [--jobs N] [--no-corpus] [--slowest N]"""
+Usage: run-check.py --engine BIN --prereq DIR [--flags "..."] [--gnu-prelude F] [--allow FILE] [--refused FILE] [--own FILE...] [--jobs N] [--no-corpus] [--no-gnu] [--slowest N]"""
 import argparse, os, re, shutil, signal, subprocess, sys, tempfile, time
 import limited   # (the watcher on the memory in use of the programs this tool starts)
 from profiles import corpus_flags   # (X155: corpus programs read in the Report profile)
@@ -36,6 +37,7 @@ def main():
     ap.add_argument("--gnu-prelude", default=None); ap.add_argument("--own", nargs="*", default=[])
     ap.add_argument("--jobs", type=int, default=8); ap.add_argument("--timeout", type=int, default=60)
     ap.add_argument("--no-corpus", action="store_true", help="only the --own programs, not the corpora under --prereq")
+    ap.add_argument("--no-gnu", action="store_true", help="the --own programs without --gnu")
     ap.add_argument("--slowest", type=int, default=0, help="list the N programs that took longest")
     ap.add_argument("--refused", default=None, help="programs the engine refuses by its configuration: NAME KIND lines")
     a = ap.parse_args()
@@ -70,7 +72,7 @@ def main():
     def one(path):
         head = open(path, errors="replace").read(400)
         stem = path[:-7] if path.endswith(".a68.md") else path[:-4]
-        flags = a.flags.split() + ["--gnu"]   # own programs may use the GNU prelude too #
+        flags = a.flags.split() + ([] if a.no_gnu else ["--gnu"])   # own programs may use the GNU prelude too #
         if a.gnu_prelude: flags += ["--standard", a.gnu_prelude]
         if path.startswith(a.prereq) and "fstropping=upper" not in head: flags.append("--supper")
         if path.startswith(a.prereq): flags += corpus_flags(path)

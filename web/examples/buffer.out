@@ -1,0 +1,17 @@
+put    1
+put    4
+put    9
+     took   1
+     took   4
+     took   9
+put   16
+put   25
+put   36
+     took  16
+     took  25
+     took  36
+put   49
+put   64
+     took  49
+     took  64
+all 8 have arrived
