@@ -7,6 +7,10 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-23
 
+- **X254**: the manifest, the companions M, F and V, the conformance statement and `spec/observability.md` say what is built:
+  every row of the conformance statement is implemented, chosen by the manifest or excluded by name, `spec/modules.md` has
+  no renaming on import, and their references name the chapters that `doc/` has now. `make check-docs` fails for a
+  reference in them that leads nowhere, as it does in `doc/`; the Foundation Specification is not touched.
 - **X248**: the interface of a module compiled apart says of every pure routine, and of every value that holds or yields
   one, whether the compiler checked it (`verified`: no function of C can be the value or be applied by it), checked it
   over something trusted (`verified-over-trusted`) or took a declaration at its word (`trusted`: a hole `NEST PURE C`, a

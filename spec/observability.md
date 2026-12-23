@@ -79,7 +79,10 @@ construct that caused them.
 
 ### O-2.4 Code families
 
-Codes have the form `E-FAMILY-n`. The families and their authority:
+Codes have the form `E-FAMILY-n`. A code that a document of the specification gives has a
+number below 100 in its family, a new one of the implementation a number from 100 on (D131). The implementation's codes
+given before that keep their numbers, also those below 100. A code keeps its meaning, its class and its number. The
+families and their authority:
 
 | Family | Area | Authority |
 |---|---|---|
@@ -87,13 +90,15 @@ Codes have the form `E-FAMILY-n`. The families and their authority:
 | `E-SYN-n` | syntax | this document |
 | `E-ID-n` | identification (undeclared, multiply declared, priority) | this document |
 | `E-MODE-n` | modes, coercions, balancing | Foundation §2 (normative), implementation codes from 100 |
-| `E-SCOPE-n` | scope conditions (§2.10) | this document |
+| `E-SCOPE-n` | scope conditions (§2.10) | this document; none is given: a scope the compiler sees broken is `W-scope`, the run's failure `F-scope` |
+| `E-IR-n` | the lowering and its verifier (faults of the compiler, behind no other error) | implementation codes |
 | `E-CAP-n`, `E-EFF-n`, `E-PURE-n` | deterministic extensions | Foundation §5–6 (normative) |
 | `E-MOD-n` | module facility, interfaces, collisions | modules companion |
 | `E-FFI-n` | foreign interface | foreign interface companion |
 | `E-BOOT-n` | bootstrap dialect restrictions (`doc/bootstrap.md`) | this document |
 | `E-RT-n` | runtime diagnostics that are not failure outcomes (resource warnings, abandoned failures) | this document |
-| `W-n` | warnings | this document |
+| `W-name` | warnings | this document (`W-scope`, `W-conformity`, `W-separator`), Companion M (`W-stack`, `W-before`), the document on `VEC` (`W-vec`), the manifest (`W-pragmat`); any other is an implementation code |
+| `F-name` | failure outcomes, by their class (O-3) | Foundation §8.8 |
 
 Warnings carry a word in place of a number. `W-scope`: a scope condition of the Report that is
 checked statically and may be violated at run time. `W-conformity`: a conformity clause without an

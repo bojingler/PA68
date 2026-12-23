@@ -287,7 +287,7 @@ A foreign call has, by default, the effect classes **shared read/write**, **tran
 PURE PROC (REAL) REAL c sin = NEST PURE C "sin";
 ```
 
-A hole marked `PURE` in a strong position of a `PURE PROC` mode yields a routine value with a **trusted** purity contract (Foundation §6.3): the programmer asserts that the foreign function reads only its arguments, writes only storage reachable from them, has no other effect, and is deterministic for equal arguments. The compiler cannot verify this; it records the contract as `trusted pure` in the interface (companion document M §5.3) and in every artifact of a program using it.
+A hole marked `PURE` in a strong position of a `PURE PROC` mode yields a routine value with a **trusted** purity contract (Foundation §6.3): the programmer asserts that the foreign function reads only its arguments, writes only storage reachable from them, has no other effect, and is deterministic for equal arguments. The compiler cannot verify this; it records the contract as `trusted` in the interface, that of a routine whose checked text applies the hole as `verified-over-trusted` (companion document M §5.2, §5.3), and the function's name in every object and program whose text has the hole.
 
 Restrictions: the mark is required — a plain hole in a `PURE PROC` position is rejected (`E-FFI-4`), so that qualification is never accidental; a `PURE` hole in a position that is not a `PURE PROC` mode is rejected (`E-FFI-5`); `BLOCKING` and `PURE` exclude each other (`E-FFI-6`).
 
@@ -344,7 +344,7 @@ No intrinsic is in the Report's standard environment; they are reached through t
 
 A packet declares the foreign libraries it needs with the pragmat `PR link "name" PR` (one library name per pragmat, as the host linker resolves it). The requirement is recorded in the packet's interface description (companion document M §5.2) and propagated to every program accessing the module, so that the toolchain links the library without user intervention. Holes resolve symbols at link time; an unresolved symbol is a link error, not a PA/68 failure.
 
-The name is the one the linker's `-l` takes (`m` for `libm`): letters, digits and the characters `_ . + -`, the last three not at its beginning (an option of the linker is no library). The word is `link`, in small letters or in capitals. A pragmat that begins with the word and names no library in this form is rejected (`E-FFI-10`). Where the libraries lie is said on the command line: the directories of `-L`, in their order, before the system's own. A library that is not found is a link error like an unresolved symbol: the program is not built, and no engine runs anything of it.
+The name is the one the linker's `-l` takes (`m` for `libm`): letters, digits and the characters `_ . + -`, the last three not at its beginning (an option of the linker is no library). The word is `link`, in small letters or in capitals. A pragmat that begins with the word and names no library in this form is rejected (`E-FFI-10`). Where the libraries lie is said on the command line: the directories of `-L`, in their order, before the system's own. A library that is not found is a link error like an unresolved symbol: the program is not built, and no engine runs anything of it. The system's linker decides for every engine, also for those that load a program's libraries into their own process (§12): which file a library's name names, as the linker's `-l` reads it (a shared object, a script for the linker, an archive), whether every library and every symbol is there, and which definition a symbol is bound to (that of the first library named that defines it). Every library named is part of the program, whether or not the program calls a function of it (its constructors run before the program, in the order the system runs a linked program's), and they may be named in any order: a library may need one named before it or after it. The C library and its companions are found on every engine, as the linker finds them (`pthread`, `dl`, `rt`, `util`, `m`, `gcc_s`). An unresolved symbol is a symbol of any hole of the program, also of one in a routine that is never called (the names PA/68's own runtime exports are the implementation's: §12). A hole cannot name a thread-local object (`errno`, a library's `__thread` variable): it has no single address, and every engine refuses such a hole as it refuses an unresolved symbol (X235: a reading of this companion, open to lifting). The directories of `-L` are where a library's own dependencies lie too (a library linked without a run path finds its dependency beside it, on every engine). A member of an archive is linked as a linked program links it, its own definitions bound in it (a hidden function too, whatever another library exports under its name). A program can use an archive whose members are position-independent code of a shared object (`-fPIC`), or code compiled as the C compiler compiles by default (`-fPIE`) as long as it reads no data of another library (`stderr`, `optind`) and has no thread-local variable of its own: such code only an executable can hold, the engines that load a program's libraries cannot, and every engine refuses it with a line that names the member and says to compile it with `-fPIC`. Foreign code against the names PA/68's runtime keeps for itself is not supported: a library that needs one (a plug-in that calls `pa68_sys_flush_fd`) is refused on every engine with a line that names the name (the engines cannot meet such a need alike). A hole cannot name a symbol of the forms the compilers give a program's own routines, frames and tables (`pa_r1`, `pa_a1_r2`, `r1`, `pa68m_...`: `E-FFI-17`): the program's own definition would answer it. An object given to the link of `pa68nc` or `pa68cc` that is no PA/68 object (a C object) is linked with the program and counts for what the libraries need (by its symbols: the engines' question makes no relocation of it); a hole onto a symbol it defines is refused, with a line that names the object, because the engines that load a program's libraries cannot see an object: put it into a library and name the library in a link pragmat. A hole's symbol and a library's name have fewer than 4096 characters (`E-FFI-9`, `E-FFI-10`).
 
 ---
 
@@ -459,9 +459,11 @@ the C function (§2.2), on every engine:
 * the compiled engines call the function by the platform's convention (System V for x86-64), the C backend under a
   declaration of its own with an assembler label, so no header and no builtin of the C compiler take part (§8);
   the symbol is resolved when the program is linked, or when the interactive engine loads the object of an input;
-* the reference engine finds the function by its name among the symbols of its process when the hole is called
-  (`dlsym`), and a generic caller hands the arguments over (`rt/c/pa68ffi.c`); a function that is not found is a
-  failure of class `implementation` at the call;
+* the reference engine finds the function by its name, and a generic caller hands the arguments over
+  (`rt/c/pa68ffi.c`): (X235) every symbol of the program's holes is resolved before the program runs, by the system's
+  linker as for a compiled program (the paragraph "Libraries" below), and one that is not found is the link error of
+  §7 (until X235 it was a failure of class `implementation` at the call, and the program ran up to it); a name the
+  runtime exports is looked up among the symbols of the process when the hole is called;
 * the reference engine keeps a name as a cell and a row as cells, not as memory. It lays the values out in storage
   lent for the call as C has them, hands over the addresses, and takes back after the call what the function may
   have written (the call is a sequence point, §3.2). Within one call a cell has one place: a name given twice, a
@@ -609,19 +611,94 @@ the runtime of a compiled program holds back (output into a file or a pipe is wr
 are written out before every call of a C function. A line that is not finished stays the program's, as before: a
 function that writes to the standard output while the program's line is open comes before that line.
 
-**Libraries (slice F2).** `PR link "name" PR` (§7) in any unit of a program, a module found by its name included.
-The compiler names the libraries in the first lines of its output, and the drivers `pa68nc` and `pa68cc` hand
-them to the linker (`-lname`) together with their `-L` directories; the run wrappers `pa68nrun` and `pa68crun`
-let the program find a shared library of a `-L` directory when it runs, and write no run path into anything they
-keep. The reference engine and the interactive engine load the shared library before anything that names it runs
-(the program, an input, or, in a session, the units of the standard environment, the modules given and those
-found for them, before the first prompt; X234): `libname.so` in the `-L` directories, then by the system's
-search; a library the engine itself is linked with (the C library and its companions) counts as found. They
-cannot use a library that exists only as an archive. They load the libraries in the order the pragmats stand and
-stop at the first that is not found; in a session, where an input that names a missing library fails and the
-session goes on, the libraries found before it stay loaded in the process (their constructors have run, and a
-later input can call their functions). The interface description of a module is not a file yet (a program is
-compiled with the units it accesses), so nothing is recorded there.
+**Libraries (slice F2; X235).** `PR link "name" PR` (§7) in any unit of a program, a module found by its name included.
+The compiler names the libraries in the first lines of its output, and writes into its text a table that names every
+C symbol of the program's holes, also of a hole in a routine that nothing calls (for which the emitters write no body);
+the drivers `pa68nc` and `pa68cc` link the program with them through the helper `pa68link` (`tools/pa68link.in`,
+beside the tools), every library as needed whatever the program's own code needs of it, in the order named, with
+their `-L` directories. Where the program has holes or libraries, that link asks the engines' question below first:
+the table of the holes' symbols (read from the objects, the runtime's names left out) linked as the engines' object
+is, and what that link refuses the program is refused, so a symbol that only a program's own link defines (the
+linker's `__executable_start`, the C start files' `_start`) is no symbol of the program on any engine
+(`tests/ffi/libs/program_symbols.a68`); the run wrappers `pa68nrun` and `pa68crun` let the program find a shared
+library of a `-L` directory when it runs, and write no run path into anything they keep. The reference engine and the
+interactive engine ask the same helper before anything that names a library or a hole runs (the program, an input,
+or, in a session, the units of the standard environment, the modules given and those found for them, before the first
+prompt; X234): it links a small shared object whose table names the program's C symbols, with the same libraries,
+directories and order, no symbol left undefined (`-z defs`, and the libraries' own needs). The engine then loads that
+object (its libraries come with it, in the order named, and are initialised as the system initialises a linked
+program's) and takes the address of every symbol in the object's own dependency order (`dlsym` on its handle: the
+object, the objects made before it, the libraries in the order named, their dependencies; `pa_x_ffi_link_run` in
+`rt/c/pa68ffi.c`), as a linked program's lookup goes after the program itself. The loader's binding of the table is
+kept where it lies in the object (what the linker linked into it: an archive's member, a hidden function, whatever
+another library exports under its name, the part of the C library that `libc_nonshared.a` holds) and where the first
+definition past the engine's executable lies in a preloaded object (`LD_PRELOAD`, `/etc/ld.so.preload`: they come
+first for a linked program too); a library's datum that the engine executable has a copy of (a copy relocation:
+`stdout`, `stderr`) is the copy, the one the library itself uses, under any of the library's names for it (an alias
+lies at the same address of the library). The loader's binding alone would find the engine first, which exports far
+more than a linked program (a library's function named as one of the stage-0 tools' was taken for the tool's, X235's
+second review). A deep binding of the object (`RTLD_DEEPBIND`) was tried and is not used: a library loaded so reads
+`environ` as NULL in an engine that has a copy of it. The object's own table has names with a dot
+(`pa68.holes.count`), which no C library can define.
+So a symbol two libraries define is the first one's, a script for the linker and an archive are read as the linker
+reads them, the code called is the code the linker chose, and a version is the one the linker binds (the default).
+The interactive engine's objects call the holes' C functions through stubs of their own that jump to those addresses
+(`rt/c/pa68jit.c`; a stub's name has a dot, `pa68.hole.NAME`, and the object's calls are renamed to it, so no stub can
+meet a library's definition); a C object of a hole likewise, by an absolute symbol of the table's address that the
+object leaves to the loader (a dynamic list; the linker binding it in the object would add the load's bias). In a
+session every input that adds a hole or a library makes a new object, linked with the objects made before it (through the
+descriptors kept of them, which no program the engine starts but the helper is given: they are closed on its other
+children's start), so an archive's member an earlier input linked is not linked again: its constructors run once.
+Every object binds its own definitions in it as an executable binds them (`-Bsymbolic`: a member compiled as the C
+compiler compiles by default, `-fPIE`), and every link finds a library's own dependencies in the `-L` directories
+(`-rpath-link`; the engines' object has them as its run path, the run wrappers as `LD_LIBRARY_PATH`). A library with a
+run path of its own (`DT_RUNPATH`) takes no other object's run path for its dependencies: where the run wrappers'
+`LD_LIBRARY_PATH` finds such a dependency in an `-L` directory (the first that holds its name), the engines' object
+names it itself, behind its own libraries and the C library, in the loader's breadth-first order (the loader's list
+mode on the object alone tells it), so the engines take the copy and keep the order the linked program has; a
+dependency found elsewhere is found there by the engines too, and one found nowhere is the load's refusal as before
+(X235's third review, F7). The names PA/68's runtime exports (`rt/c/pa68ffinames.h`, generated from the runtime by
+`rt/c/gen_ffinames.py`, `make ffinames`, held by check-generated) go to no linker: a compiled program is linked with
+the runtime, the reference interpreter has none of its own, and the compiler's texts it runs name some (HOSTTEXT's
+PA/68 variant, the JIT's unit); it looks them up in its own executable when the hole is called, never in a library
+(where it has none, the call is a failure of class `implementation`, as on the interpreter PA/68 builds, which exports
+none; the list counts the runtime's weak and common exports too). A name
+is the runtime's because the runtime exports it: a library's function that begins as the runtime's names do goes to
+the linker as any other (`tests/ffi/libs/user_prefixed.a68`). What the linker refuses, `pa68link` tells in one set of
+lines for every engine, the tool's name before them, the status of a refused program (3): `the library PATH needs NAME, a
+name of PA/68's runtime, which foreign code cannot use` (the member's line likewise), `the member MEMBER of the library
+PATH is no position-independent code, which the engines that load a program's libraries cannot load: compile it with
+-fPIC`, `the C symbol NAME is only in a library that a library of the program needs, which the link does not search for
+the program's own needs (name that library in a link pragmat)` (what a member or an object needs; a hole's such
+symbol has the hole's line below), `the linker ran out of file descriptors (the limit of open files, ulimit -n, is too
+low for the link)`, `the library NAME of a link
+pragmat is not found (libNAME.so, in the -L directories or those of the system)` (without "of a link pragmat" for a
+library given with `-lNAME` to `pa68nc` or `pa68cc`), `the library PATH needs C symbols that no library of the program
+has (name the library that has them in a link pragmat)`, `the C symbol NAME of a formal hole is in no library of the
+program (the libraries of its link pragmats and those of the engine)` (a symbol that only a library's own dependency
+defines among them, each once, in the order of their names), `the C object NAME of a formal hole is a thread-local
+object, which a hole cannot name (it has no single address)`, and where the C compiler is not there (an installation
+without one: only programs with holes or link pragmats need it) `the C compiler cc is not there: ...`; `the member
+MEMBER of the library PATH needs C symbols that no library of the program has (...)` for a member of an archive, `the
+object PATH needs ...` for an object given to the link, `the C symbol NAME of a formal hole is defined by the object
+PATH given to the link, which the engines that load a program's libraries cannot see (put the object into a library,
+and name the library in a link pragmat)`, `no directory can be made for the link ... (REASON)` where `TMPDIR` cannot be
+written, `the list of the runtime's names FILE is not there` or `is not the one of the runtime beside it`
+(`pa68ffinames.txt` beside the runtime, whose first line names the runtime it was made for); anything else in the
+linker's own words, which it speaks under `LC_ALL=C` (`tests/tools/libs-check.py`). The helper is waited for also
+where the program has set `SIGCHLD` to be ignored. Where a library is not found or a symbol is missing, nothing
+is loaded and no constructor runs, so in a session an input refused so leaves nothing behind: a later input that
+calls a function of a library named beside the missing one without naming it is refused as one that names no
+library. The cost: one link of a small object, about 8 ms (31 ms for 4000 holes), for a run that has holes or link
+pragmats, for an input of a session that adds any, and beside the link of such a compiled program (none of the
+compilation's time measured on the clock; of the processor about 12 ms for one hole and 31 ms for 4000, three and six
+per cent of a native compilation of such a program, one and two through C); the interactive engine reads its own
+object's relocations and renames its calls and C objects for the stubs besides (about 11 ms each for the 3.9 MB object
+of a whole program under `pa68jrun`, whose run with holes takes 1.11 s for main's 1.05). A compiled program pays at every start a
+dynamic relocation for every hole, called or not, whose table stays in the executable: about 50 to 75 ns a hole
+(0.6 ms more at a start for 8000 holes, 1.5 ms for 32000; 1000 holes stay within the spread of a start of 0.9 ms;
+ROADMAP: the holes' names as facts of the object instead). The interface description of a module is not a file yet (a
+program is compiled with the units it accesses), so nothing is recorded there.
 
 The compiler is its own first client: the reference engine reaches its generic caller through `NEST C` holes
 (`src/sysio/foreigncalls.a68`, one text for GNU Algol 68's mapping at stage 0 and this document's from stage 1 on,
@@ -704,7 +781,7 @@ told where the compiled session tells the input's own failure: the two transcrip
 beyond the routine's own work (`tests/tools/cbcost-check.py`). (X229) A thread of a C library takes nothing of the
 program's collector, so its end leaves nothing behind; foreign code that calls the collector's own entries on a thread
 of its own is refused where workers exist (`F-implementation`, status 70): such a thread takes part in no collection
-(`doc/native.md`, "The threads of the collector").
+(`doc/native/collector.md`, "The threads of the collector").
 
 **Not implemented yet** (the order of work is in the ROADMAP): variadic C functions have no mapping at all (a hole's mode
 fixes the number of parameters).

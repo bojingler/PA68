@@ -116,8 +116,8 @@ The following hold for every configuration, every number of devices and every nu
 
 ## 5. Execution on devices
 
-**Built for the library's whole-row work with simulated devices** (release 0.4.0, `doc/vec.md`, "The offer of whole-row
-work"): item 1 (a) for the operations of `ROWS` and the sums of `PARALLEL`, each done whole on one side; items 2 to 5.
+**Built for the library's whole-row work with simulated devices** (release 0.4.0, `doc/vec/offer.md`, "The offer of
+whole-row work"): item 1 (a) for the operations of `ROWS` and the sums of `PARALLEL`, each done whole on one side; items 2 to 5.
 Items 1 (b) and (c), and the division of a computation between devices and the host, come with later releases.
 
 1. **Eligible work.** An implementation may perform on a device: (a) operations of extension libraries on whole rows,
@@ -146,8 +146,8 @@ scheduler of shared memory for one device (X177b, X177c: placement by the table 
 every computation, the return rule; X177d: a computation beyond the budget in pieces, with a kept part; X177f: one
 computation divided between the device and the host's idle workers where the model says it pays, at the granule of a
 map and at a node of a sum's tree, the bits the whole's); the words
-`any` and `verify` are recognised and do nothing. **Built for OpenCL** (release 0.5.0, X176a, `doc/vec.md`, "The
-OpenCL backend"): `opencl` attaches the devices of every OpenCL platform, verified and measured by `pa68devices`;
+`any` and `verify` are recognised and do nothing. **Built for OpenCL** (release 0.5.0, X176a, `doc/vec/backends.md`,
+"The OpenCL backend"): `opencl` attaches the devices of every OpenCL platform, verified and measured by `pa68devices`;
 **built for CUDA** (X176b, "The CUDA backend"): `cuda` attaches CUDA's devices, their managed memory verified and its
 terms measured by `pa68devices`, `VEC` storage in it by default, `cuda:copies` for the device's own memory with copies;
 a device reached through both counts once, the view that works kept (CUDA's where both do).

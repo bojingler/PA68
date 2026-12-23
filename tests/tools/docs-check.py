@@ -15,8 +15,8 @@ skill, the sources, the tests, the tools, the Makefile; not the change log, whic
   number     a section of spec/ that is named by its number is there;
   link       a link of a Markdown text leads to a file, and its anchor to a heading.
 
-  spec/ is maintained by the owner alone: a reference there that leads nowhere is printed as "for the owner" and fails
-  nothing.
+  spec/foundation_specification.md is maintained by the owner alone: a reference there that leads nowhere is printed as
+  "for the owner" and fails nothing.
 
 RULES of a document, held for every one that the allow-list does not mark `todo`:
 
@@ -293,6 +293,8 @@ def faults(tree, name, for_users):
             if not o or not any((tree.follow(over, t) or ("", ""))[0] == name for _, _, t in o.links): out.append(("index", 1, "", "%s does not link to it" % over))
     return out
 
+FOUNDATION = "spec/foundation_specification.md"
+
 def allowances(path):
     todo, allow, bad = {}, [], []
     for n, l in enumerate((read(path) or "").split("\n"), 1):
@@ -307,7 +309,7 @@ def check(root, allow_file, stock=False):
     """the failures, what is for the owner, and a line of counts"""
     tree = Tree(root); todo, allow, bad = allowances(allow_file); owner = []; stocks = []
     refs, waiting, count = references(tree, todo)
-    for n, line, what in refs: (owner if n.startswith("spec/") else bad).append("%s:%d: %s" % (n, line, what))
+    for n, line, what in refs: (owner if n == FOUNDATION else bad).append("%s:%d: %s" % (n, line, what))
     for_users = users(tree); names = [n for n in tree.docs if n.startswith("doc/")]
     for n in todo:
         if n not in tree.docs: bad.append("%s: %s is marked todo and is not there" % (allow_file, n))
@@ -422,8 +424,11 @@ def self_test():
         assert GOOD[name].count(old) == 1, (what, GOOD[name].count(old))
         bad, _, _, _, _ = run(dict(GOOD, **{name: GOOD[name].replace(old, new)}))
         if not any(told in b for b in bad): wrong.append("%s is not told: %s" % (what, bad))
-    bad, owner, _, _, _ = run(dict(GOOD, **{"spec/rules.md": GOOD["spec/rules.md"].replace("How to begin", "How to end")}))
-    if bad or not any("How to end" in o for o in owner): wrong.append("a reference of spec/ is not told as the owner's: %s %s" % (bad, owner))
+    astray = GOOD["spec/rules.md"].replace("How to begin", "How to end")
+    bad, owner, _, _, _ = run(dict(GOOD, **{FOUNDATION: astray}))
+    if bad or not any("How to end" in o for o in owner): wrong.append("a reference of the Foundation is not told as the owner's: %s %s" % (bad, owner))
+    bad, owner, _, _, _ = run(dict(GOOD, **{"spec/rules.md": astray}))
+    if owner or not any("How to end" in b for b in bad): wrong.append("a reference of a companion fails nothing: %s %s" % (bad, owner))
     print("docs-check self-test: %d faults and a tree without any, %d wrong" % (len(FAULTS) + 1, len(wrong)))
     for w in wrong: print("DOCS SELF-TEST FAIL " + w)
     return not wrong
