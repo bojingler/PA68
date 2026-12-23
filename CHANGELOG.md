@@ -11,10 +11,11 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   history, measurements and names of changes, in sections by what a reader looks for. Done are the library's
   document, an overview with five chapters (`doc/libraries/`), `doc/modules.md`, which is new, and those on the
   switches, C libraries, reals, sessions, purity, the bootstrap, the IR, the checks, the Foundation's test lists, devices
-  and the native backend, with chapters in directories of their names. The others follow. `doc/README.md` lists the documents by question. A
-  new check, `make check-docs`, holds every reference to a document or a section of one in the whole repository, the
-  rules of the documents that are done, and their examples, which run on two engines. `make install` puts the
-  directories of `doc/` in place too.
+  and the native backend, transput, the values of the C path and the diagnostic codes, with chapters in directories of
+  their names. The browser's and the glossary follow. `doc/README.md` lists the documents by question. A new check,
+  `make check-docs`, holds every reference to a document or a section of one in the whole repository, the rules of the
+  documents that are done, and their examples, which run on two engines. `make install` puts the directories of `doc/`
+  in place too.
 
 ## 2026-12-22
 

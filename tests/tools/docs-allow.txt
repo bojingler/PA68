@@ -2,7 +2,6 @@
 #   todo | DOCUMENT | why                              a document that is not yet written by the rules: its references are held, its
 #                                                      text is not; the entry goes with the document's rework
 #   allow | DOCUMENT | RULE | a text of the paragraph | why
-todo | doc/diagnostics.md | the rework of the documents for Beta 1
 todo | doc/glossary.md | the rework of the documents for Beta 1
 todo | doc/web.md | the rework of the documents for Beta 1
 allow | doc/libraries/inside.md | slice | under the Unicode License V3 | the name of a licence
@@ -17,3 +16,6 @@ allow | doc/cabi/storage.md | measured | a region of 1 GiB of addresses | the si
 allow | doc/cabi/failures.md | measured | A path longer than 2000 characters | what a program shows: how a long path is written
 allow | doc/cabi/rows.md | measured | 2^47 bytes | a limit that a program can tell: which rows can be had
 allow | doc/cabi/pool.md | measured | is measured by the copy itself | says that nothing here is a figure
+allow | doc/diagnostics.md | tests | `tests/ | the column of the tables that names a test for every code, which make check-codes reads
+allow | doc/diagnostics.md | measured | a union is of two modes at least | a rule of the Report
+allow | doc/diagnostics.md | measured | fewer than 4096 characters | a limit that a program can tell: how long a name for C may be

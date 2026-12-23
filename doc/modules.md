@@ -338,7 +338,7 @@ mkdir -p src && mv scale.a68 src/
 - The reference interpreter and the sessions run the source that the interface holds.
 - An object that was compiled against another interface than the one there is refused (`E-MOD-9`): compile it again.
 - Such a module can be accessed around the program only (`E-MOD-14` elsewhere).
-- What an interface cannot describe is `E-MOD-21`. `doc/diagnostics.md` lists the cases.
+- What an interface cannot describe is [`E-MOD-21`](diagnostics/modules.md#e-mod-21).
 
 [Making and running programs](options/programs.md#modules-compiled-separately) has the switches, and what is refused.
 

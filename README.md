@@ -138,7 +138,7 @@ Using the tools:
 | `doc/glossary.md` | the terms of the project's documents, diagnostics, commit messages and roadmap, each with where it is defined |
 | `doc/options.md`, `doc/options/` | every switch, pragmat, status and environment variable of every tool |
 | `doc/differences.md` | what PA/68 leaves out, with what to write instead, and what it accepts beyond the Report |
-| `doc/diagnostics.md` | every code a tool says (`E-`, `W-`, `F-`), with a test that shows it |
+| `doc/diagnostics.md`, `doc/diagnostics/` | every code a tool says (`E-`, `W-`, `F-`), with a test that shows it; the cases of a code, with examples |
 | `doc/repl.md` | the interactive engine `pa68i` and its sessions |
 | `doc/transput.md`, `doc/transput/` | files, event routines, formats, numbers as text, streams, and what PA/68 adds to the Report's transput |
 | `doc/modules.md` | how modules are found, elaborated and compiled by themselves |

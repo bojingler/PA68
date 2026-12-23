@@ -337,7 +337,7 @@ One to three lines each, what is open and where its details are. What has been d
   and pass when repeated: a miss is to be measured again by the check itself, beside a build without the change or in
   more rounds, before it counts.
 - [Beta 1] The documents in `doc/` state the facts of Beta 1 by functionality, in short paragraphs and without measured
-  figures (X246, in work: transput, the C path's values, the codes, the browser and the glossary are left).
+  figures (X246, in work: the browser and the glossary are left).
 - [later] Measurements a platform: one tool, one file a platform, the same tables, so that platforms can be compared.
   Behind the first round of optimisations; `doc/` itself states no figure.
 - [later] `pa68parse` alone refuses a program that applies a monadic operator an access clause reveals: without the

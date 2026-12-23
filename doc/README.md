@@ -14,6 +14,10 @@ interface, vector storage and diagnostics.
 | What can the text of a program ask for? | [options/pragmats.md](options/pragmats.md) |
 | Which environment variables are there? | [options/variables.md](options/variables.md) |
 | What does this code (`E-`, `W-`, `F-`) mean? | [diagnostics.md](diagnostics.md) |
+| — for the syntax and the modes, with what to write instead | [diagnostics/syntax.md](diagnostics/syntax.md) |
+| — for deterministic bodies and pure routine texts | [diagnostics/bodies.md](diagnostics/bodies.md) |
+| — for modules and calls of C | [diagnostics/modules.md](diagnostics/modules.md) |
+| — for warnings, and for failures of a run | [diagnostics/runs.md](diagnostics/runs.md) |
 | How do I try things out in a session? | [repl.md](repl.md) |
 | How are modules found, elaborated and compiled? | [modules.md](modules.md) |
 | What does PA/68 leave out, what do I write instead, and what does it add? | [differences.md](differences.md) |

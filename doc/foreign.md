@@ -67,7 +67,7 @@ into a library.
 
 | Name | What happens |
 |---|---|
-| of the form the compilers give a program's own routines and tables, such as `pa_r1` or `r1` | `E-FFI-17`; `doc/diagnostics.md` lists the forms |
+| of the form the compilers give a program's own routines and tables, such as `pa_r1` or `r1` | `E-FFI-17`; [the forms](diagnostics/modules.md#e-ffi-17) |
 | of a thread-local object, such as `errno` | refused, because it has no single address |
 
 A library that needs a name of PA/68's runtime is refused too: those names are not for foreign code.
