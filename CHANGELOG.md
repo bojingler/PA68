@@ -7,6 +7,9 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-23
 
+- **X251d**: `SET`, `CLEAR` and `TEST` of `--gnu` are those of GNU Algol 68's manual: bit n is the n-th least significant,
+  counted from 0, and outside the width the operand and `FALSE`. They counted from 1 at the other end. They are there for
+  `SHORT SHORT SHORT BITS` too, and their priority is 7, as in GNU Algol 68.
 - **X251c**: `L bits pack` of more truth values than the width is `F-bounds` under the bounds check, as the Report leaves it
   undefined, and the last `L bits width` of them without it. `long bits pack` keeps all 128: it kept 64, and natively the
   upper half of the value was what the storage held before. Programs that packed a longer row, as `bits_pack (LONG 16r1)`

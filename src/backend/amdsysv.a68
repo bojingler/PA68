@@ -4565,19 +4565,19 @@ DEF
                   line ("        movb $1, %al"); line (("        jmp ", done)); line ((no, ":")); line ("        movb $0, %al"); line ((done, ":")); IF dst /= "" THEN line (("        movb %al, 0", dst)) FI
                 ELSE load_uint (a1, "%rax"); load_uint (a2, "%rcx"); line ("        movq %rax, %rdx"); line ("        orq %rcx, %rdx"); line (("        cmpq ", (le | "%rcx" | "%rax"), ", %rdx")); setcc_bool ("e") FI
               END,
-              BEGIN { bits set, clear, test: bit n of the word, counted from the most significant }
+              BEGIN { bits set, clear, test (GNU): bit n of the word, counted from 0 at the least significant; no bit outside the width }
                 INT pos = (kd (m1) = mk_int | a1 | a2), wrd = (kd (m1) = mk_int | a2 | a1); INT sw = csize (mode OF instrs[wrd]);
                 IF sw = 16 THEN   { the mask of the bit in rax:rdx }
-                  load_int (pos, "%rdi"); line ("        call pa_n_wbit");
+                  load_int (pos, "%rdi"); line ("        call pa_x_wbit");
                   CASE v IN
                     (line (("        orq ", val (wrd), ", %rax")); line (("        orq ", addr (wrd, 8), ", %rdx")); IF dst /= "" THEN line (("        movq %rax, 0", dst)); line (("        movq %rdx, 8", dst)) FI),
                     (line ("        notq %rax"); line ("        notq %rdx"); line (("        andq ", val (wrd), ", %rax")); line (("        andq ", addr (wrd, 8), ", %rdx")); IF dst /= "" THEN line (("        movq %rax, 0", dst)); line (("        movq %rdx, 8", dst)) FI),
                     (line (("        andq ", val (wrd), ", %rax")); line (("        andq ", addr (wrd, 8), ", %rdx")); line ("        orq %rdx, %rax"); setcc_bool ("ne"))
                   ESAC
-                ELSE load_int (pos, "%rdi"); line (("        addq $", w (64 - 8 * sw), ", %rdi")); line ("        call pa_x_bit"); load_uint (wrd, "%rcx");
+                ELSE load_int (pos, "%rdi"); line (("        movl $", w (8 * sw), ", %esi")); line ("        call pa_x_bit"); load_uint (wrd, "%rcx");
                      CASE v IN
-                       (line ("        orq %rcx, %rax"); store_bits_result),
-                       (line ("        notq %rax"); line ("        andq %rcx, %rax"); store_bits_result),
+                       (line ("        orq %rcx, %rax"); IF dst /= "" THEN store_sized ("%rax", size, dst) FI),
+                       (line ("        notq %rax"); line ("        andq %rcx, %rax"); IF dst /= "" THEN store_sized ("%rax", size, dst) FI),
                        (line ("        testq %rcx, %rax"); setcc_bool ("ne"))
                      ESAC
                 FI

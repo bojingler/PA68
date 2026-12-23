@@ -47,8 +47,8 @@ BEGIN
           whole (bits_shorths, 0), " ", whole (bytes_lengths, 0), " ", whole (bytes_shorths, 0), newline));
   print ((whole (ABS null_character, 0), " ", whole (ABS blank, 0), " ", whole (ABS errorchar, 0), newline));
   # the layer of GNU names #
-  print ((TRUE XOR FALSE, TRUE XOR TRUE, " ", whole (ABS (a SET (bits_width - 1)), 0), " ", whole (ABS (b CLEAR bits_width), 0), " ",
-          a TEST bits_width, a TEST (bits_width - 1), newline));
+  print ((TRUE XOR FALSE, TRUE XOR TRUE, " ", whole (ABS (a SET 1), 0), " ", whole (ABS (b CLEAR 0), 0), " ",
+          a TEST 0, a TEST 1, newline));
   print ((min_int < 0 AND min_int + max_int = - 1, min_real = - max_real, infinity >= max_real, minus_infinity <= - max_real, max_bits = NOT 2r0, newline));
   print ((whole (ABS replacement_char, 0), " ", whole (ABS eof_char, 0), " ", whole (stdin, 0), " ", whole (stdout, 0), " ", whole (stderr, 0), newline));
   CHAR put = putchar ("x");

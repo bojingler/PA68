@@ -847,7 +847,10 @@ static inline pa_uwide pa_wbits_pack(pa_row1 s, int64_t node) {
   for (int64_t i = pa_pack_from(s, 128, node); i < n; i++) b = (b << 1) | (*(pa_bool *)(s.data + s.off + i * s.st[0]) ? 1u : 0u);
   return b;
 }
-static inline pa_bits pa_bit(pa_int i) { return (i >= 1 && i <= 64) ? (pa_bits)1 << (64 - i) : 0; }
+/* the bit that SET, CLEAR and TEST of the GNU prelude name, as a word: n is counted from 0 at the least significant; outside
+   [0, wd) there is none, so that SET and CLEAR yield their operand and TEST false */
+static inline pa_bits pa_bit(pa_int n, int wd) { return n >= 0 && n < wd ? (pa_bits)1 << n : 0; }
+static inline pa_uwide pa_wbit(pa_int n) { return n >= 0 && n < 128 ? (pa_uwide)1 << n : 0; }
 /* the elementary functions: the runtime core's REALMATH (WP L2, correctly rounded, one implementation for every engine); a
    status tells what IEEE 754 would have signalled and becomes the infinity, NaN or zero of the format here; the engines' result
    checks apply the program's real exception policy (D37).  The f forms take and yield the binary32 value as a double */

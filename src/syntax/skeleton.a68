@@ -45,7 +45,7 @@ DEF
      ("CONJ", role_operator, 0), ("ARG", role_operator, 0), ("LEVEL", role_operator, 0),
      # ga68 extended prelude #
      ("ELEMS", role_operator, 8), ("XOR", role_operator, 3), ("FLOOR", role_operator, 0),
-     ("CLEAR", role_operator, 8), ("SET", role_operator, 8), ("TEST", role_operator, 8),
+     ("CLEAR", role_operator, 7), ("SET", role_operator, 7), ("TEST", role_operator, 7),
      # ga68 and Genie short-circuit operators, accepted for the corpora #
      ("ANDF", role_operator, 3), ("ORF", role_operator, 2), ("ANDTH", role_operator, 3), ("OREL", role_operator, 2),
      ("THEF", role_operator, 3), ("ELSF", role_operator, 2));

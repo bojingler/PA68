@@ -117,7 +117,6 @@ void pa_n_init_storage(const pa_desc *d, void *p, const int64_t *bounds, int64_t
 pa_fut *pa_n_new_fut(void (*run)(pa_fut *), pa_frame *env, void *args, int64_t scope, int64_t node) { return pa_new_fut(run, env, args, scope, node); }
 pa_real pa_n_real_of_wide(pa_wide w) { return (pa_real)w; }
 pa_lreal pa_n_lreal_of_wide(pa_wide w) { return (pa_lreal)w; }
-pa_uwide pa_n_wbit(pa_int i) { return (i >= 1 && i <= 128) ? ((pa_uwide)1) << (128 - i) : 0; }
 void pa_n_wbits_row(pa_uwide word, int64_t width, pa_row1 *out) {
   *out = pa_new_row1(width, sizeof(pa_bool));
   for (int64_t i = 0; i < width; i++) ((pa_bool *)out->data)[i] = (pa_bool)((word >> (width - 1 - i)) & 1);

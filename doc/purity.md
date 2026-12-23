@@ -342,10 +342,10 @@ All of them: arithmetic, comparison or combined assignation (RR 10.2.3).
 | `ORF` | `(BOOL a, b) BOOL` | - |
 | `THEF` | `(BOOL a, b) BOOL` | - |
 | `ELSF` | `(BOOL a, b) BOOL` | - |
+| `SET` | `(L BITS a, INT n) L BITS` | `SHORT SHORT SHORT` to `LONG LONG` |
+| `CLEAR` | `(L BITS a, INT n) L BITS` | `SHORT SHORT SHORT` to `LONG LONG` |
+| `TEST` | `(L BITS a, INT n) BOOL` | `SHORT SHORT SHORT` to `LONG LONG` |
 | `FLOOR` | `(L REAL a) L INT` | `SHORT SHORT` to `LONG LONG` |
-| `SET` | `(L BITS a, INT n) L BITS` | `SHORT SHORT` to `LONG LONG` |
-| `CLEAR` | `(L BITS a, INT n) L BITS` | `SHORT SHORT` to `LONG LONG` |
-| `TEST` | `(L BITS a, INT n) BOOL` | `SHORT SHORT` to `LONG LONG` |
 
 ## Routines for the library alone
 
@@ -374,7 +374,7 @@ The library's pure routines apply these. A program that names one is refused wit
 
 ## How the tables are made
 
-`make classification` runs `rt/prelude/gen_classification.py`. It reads the preludes, 1715 declarations, and
+`make classification` runs `rt/prelude/gen_classification.py`. It reads the preludes, 1718 declarations, and
 writes this document and `src/sema/primitives.a68`, the table that the effects pass reads.
 
 A routine that the script does not know stops it. Whoever adds a routine to a prelude says there to which class it

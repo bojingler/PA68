@@ -163,7 +163,8 @@ pa_bool pa_x_elem(pa_int i, int wd, pa_bits b, int64_t node) { return pa_elem(i,
 int64_t pa_x_pack_from(pa_row1 s, int wd, int64_t node) { return pa_pack_from(s, wd, node); }
 pa_bits pa_x_bits_pack(pa_row1 s, int wd, int64_t node) { return pa_bits_pack(s, wd, node); }
 pa_uwide pa_x_wbits_pack(pa_row1 s, int64_t node) { return pa_wbits_pack(s, node); }
-pa_bits pa_x_bit(pa_int i) { return pa_bit(i); }
+pa_bits pa_x_bit(pa_int n, int wd) { return pa_bit(n, wd); }
+pa_uwide pa_x_wbit(pa_int n) { return pa_wbit(n); }
 pa_real pa_x_rm_outcome(pa_real v, pa_int st) { return pa_rm_outcome(v, st); }
 pa_real pa_x_rm_exp(pa_real x) { return pa_rm_exp(x); }
 pa_real pa_x_rm_expf(pa_real x) { return pa_rm_expf(x); }

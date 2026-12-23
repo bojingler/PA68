@@ -104,6 +104,11 @@ DEF
   PUB OP ANDTH = (BOOL a, b) BOOL: NEST PA68 "bool andth", OREL = (BOOL a, b) BOOL: NEST PA68 "bool orel",
          ANDF = (BOOL a, b) BOOL: NEST PA68 "bool andth", ORF = (BOOL a, b) BOOL: NEST PA68 "bool orel",
          THEF = (BOOL a, b) BOOL: NEST PA68 "bool andth", ELSF = (BOOL a, b) BOOL: NEST PA68 "bool orel";
+  { SET, CLEAR and TEST: bit n, counted from 0 at the least significant, set, cleared or asked for.  For any n outside
+    [0, L bits width) SET and CLEAR yield their operand and TEST yields FALSE, whatever is checked.  The three have priority 7 }
+  PUB OP SET = (SHORT SHORT SHORT BITS a, INT n) SHORT SHORT SHORT BITS: NEST PA68 "shortshortshortbits set",
+         CLEAR = (SHORT SHORT SHORT BITS a, INT n) SHORT SHORT SHORT BITS: NEST PA68 "shortshortshortbits clear",
+         TEST = (SHORT SHORT SHORT BITS a, INT n) BOOL: NEST PA68 "shortshortshortbits test";
   PUB OP FLOOR = (SHORT SHORT REAL a) SHORT SHORT INT: NEST PA68 "shortshortreal floor", SET = (SHORT SHORT BITS a, INT n) SHORT SHORT BITS: NEST PA68 "shortshortbits set",
          CLEAR = (SHORT SHORT BITS a, INT n) SHORT SHORT BITS: NEST PA68 "shortshortbits clear", TEST = (SHORT SHORT BITS a, INT n) BOOL: NEST PA68 "shortshortbits test";
   PUB OP FLOOR = (SHORT REAL a) SHORT INT: NEST PA68 "shortreal floor", SET = (SHORT BITS a, INT n) SHORT BITS: NEST PA68 "shortbits set",

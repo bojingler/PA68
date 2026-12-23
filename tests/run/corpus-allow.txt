@@ -49,9 +49,6 @@ leng-shorten-ints-1.a68
 ne-word-bits-1.a68
 not-word-bits-1.a68
 word-bits-shift-1.a68
-bits-clear-1.a68
-bits-set-1.a68
-bits-test-1.a68
 # opens ../../ga68, a path relative to the gcc build tree
 posix-lseek.a68
 # 10^8 iterations allocating rows: a stack-leak test, too slow for the interpreter

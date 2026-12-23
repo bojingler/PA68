@@ -94,6 +94,9 @@ and `FALSE` without.
 `pa_bits_pack` and `pa_wbits_pack` make the value of a row of truth values. A row longer than the width is `F-bounds` with
 the bounds check; without it the last ones count.
 
+`pa_bit` and `pa_wbit` make the bit that `SET`, `CLEAR` and `TEST` name. They count from 0 at the last bit, and outside
+the width there is none.
+
 ### Integers beyond their size
 
 - `pa_add`, `pa_sub`, `pa_mul`, `pa_neg_i`, `pa_abs_i` and `pa_over` wrap.

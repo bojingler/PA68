@@ -3280,9 +3280,17 @@ DEF
     PROC hole_bits_leng = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN r := bits_of (a1) END;
     PROC hole_bits_set = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
+      { bits set, clear, test (GNU; X251): bit n is counted from 0 at the least significant; outside the width there is no bit: the
+        operand comes back, and FALSE }
       BEGIN
-        INT i = SHORTEN int_of (a2); LONG BITS one = (i >= 1 AND i <= 64 | LENG 2r1 SHL (64 - i) | LENG 2r0);
-        r := CASE variant IN Value (bits_of (a1) OR one), Value (bits_of (a1) AND NOT one), Value ((bits_of (a1) AND one) /= LENG 2r0) ESAC   # bits set, clear, test #
+        LONG INT n = int_of (a2); BOOL there = n >= LENG 0 AND n < LENG width_of_size (psize);
+        IF psize > 0 THEN
+          Wide x = wide_of (a1), one = (there | wide_shl (wide_of_long (LENG 1), SHORTEN n) | wide_zero);
+          r := CASE variant IN Value (boxed_wide (wide_or (x, one))), Value (boxed_wide (wide_and (x, wide_not (one)))), Value (NOT wide_is_zero (wide_and (x, one))) ESAC
+        ELSE
+          LONG BITS one = (there | LENG 2r1 SHL SHORTEN n | LENG 2r0);
+          r := CASE variant IN Value (bits_of (a1) OR one), Value (bits_of (a1) AND NOT one), Value ((bits_of (a1) AND one) /= LENG 2r0) ESAC
+        FI
       END;
     PROC hole_bits_pack = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       { (RR 10.2.3.8.l) the last truth value is the least significant bit.  (X251) More of them than the width are the failure

@@ -975,6 +975,7 @@ DEF
               (by_rule | (long | "pa_l_" | "pa_r_") + o + "(" + x + ", " + y + ")" | x + (o = "add" | " + " |: o = "sub" | " - " |: o = "mul" | " * " | " / ") + y);
             PROC rop = (STRING o, BOOL long, STRING x, y) STRING: rop_by (ordered, o, long, x, y);
             PROC crop = (STRING o, BOOL long, STRING x, y) STRING: rop_by (ordered, o, long, x, y);
+            PROC the_bit = STRING: (psize > 0 | "pa_wbit(" + a2 + ")" | "pa_bit(" + a2 + ", " + w (width_of_size (psize)) + ")");   # of SET, CLEAR, TEST #
             BOOL lc = psize > 0; STRING cty = (lc | "pa_lreal" | "pa_real");   # (X212) a complex operation computes in cty: compl_re #
             PROC mk_compl = (STRING re, STRING im) STRING: "((" + ct + "){ " + re + ", " + im + " })";
             STRING ar = (na >= 1 | compl_re (args[1], cty) | "0.0"), ai = (na >= 1 | compl_im (args[1], cty) | "0.0");
@@ -1114,9 +1115,9 @@ DEF
               (wp + "shr(" + a1 + ", " + a2 + ")"),
               ((sz (m2) > 0 | "pa_welem(" + a1 + ", " | "pa_elem(" + a1 + ", " + w (width_of_size (psize)) + ", ") + a2 + ", " + nd + ")"),
               (a1),
-              ("(" + a1 + " | pa_bit(" + a2 + "))"),
-              ("(" + a1 + " & ~pa_bit(" + a2 + "))"),
-              ("((pa_bool)((" + a1 + " & pa_bit(" + a2 + ")) != 0))"),
+              ("(" + a1 + " | " + the_bit + ")"),
+              ("(" + a1 + " & ~" + the_bit + ")"),
+              ("((pa_bool)((" + a1 + " & " + the_bit + ") != 0))"),
               ((psize > 0 | "pa_wbits_pack(" + a1 + ", " | "pa_bits_pack(" + a1 + ", " + w (width_of_size (psize)) + ", ") + nd + ")"),
               # complex (X212: one formula on every engine, spec/manifest.md 9; every step a real operation) #
               (mk_c (crop ("add", lc, ar, br), crop ("add", lc, ai, bi))),
