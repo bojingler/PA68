@@ -1,0 +1,4 @@
+COMMENT fail_scope_within - a routine over a variable of a clause and over a module invoked inside that clause may be kept by a
+  variable of the inner clause, and not by one of the outer (RR 5.2.1.2.b; Within has the assignations) COMMENT
+ACCESS Within
+BEGIN run; print ((whole (seen, 0), newline)) END

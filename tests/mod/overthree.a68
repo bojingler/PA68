@@ -1,0 +1,7 @@
+COMMENT a module over three others, which a program may invoke by clauses of their own in any order: the newest of the three gives
+  the scope of what is made over all of them (fail_scope_three_others.a68, scope_three_others.a68) COMMENT
+MODULE Overthree = ACCESS Elder, Inmost, Lone
+DEF PUB PROC over_three = (INT k) INT: height * k + width + tripled (1);
+    PUB FORMAT three_frame = $ n (height) d "-" n (width) d "-" n (tripled (1)) d l $;
+    SKIP
+FED

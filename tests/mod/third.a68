@@ -1,0 +1,12 @@
+COMMENT a module over two others, each of which may have been invoked by a clause of its own, in either order: texts and formats over
+  what both declare, and nothing of this module's (scope_two_others.a68, scope_two_orders.a68, fail_scope_two_others.a68) COMMENT
+MODULE Third = ACCESS Inmost, Elder
+DEF PUB PROC over_two = (INT k) INT: k * height + width;
+    PUB PROC calls_two = (INT k) INT: taller (k) - wider (k);
+    PUB PROC chosen = (INT n) PROC (INT) INT: (n > 5 | calls_two |: n > 0 | (INT k) INT: k + height * width | (INT k) INT: k - height);
+    PUB PROC inner = (INT n) PROC (INT) INT:
+      BEGIN PROC (INT) INT l := over_two; TO n DO l := (INT k) INT: BEGIN PROC m = INT: width * height; m + k END OD; l END;
+    PUB PROC frame_two = FORMAT: $ n (width + height) d l $;
+    PUB FORMAT both_frame = $ n (height) "-" n (width) d l $;
+    SKIP
+FED

@@ -1,0 +1,10 @@
+COMMENT scope_not_invoked - a module given with the program (the flags name its file) that no access clause invokes is never
+  elaborated: no warning of what it would assign to the variables of the modules it accesses, or to its own COMMENT
+ACCESS Elder
+BEGIN
+  ACCESS Inmost
+  BEGIN
+    held := wider; held_text := taller;
+    print ((whole (held (4), 0), " ", whole (held_text (4), 0), newline))
+  END
+END

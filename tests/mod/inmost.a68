@@ -1,0 +1,8 @@
+COMMENT a module that another one invokes by an access clause in its own prelude (around.a68), and so newer than that one COMMENT
+MODULE Inmost =
+DEF PUB INT height := 2;
+    PUB PROC (INT) INT held := (INT k) INT: k, held_text := held, held_inner := held;
+    PUB FORMAT frame := $ 2d l $;
+    PUB PROC taller = (INT k) INT: k * height;
+    SKIP
+FED

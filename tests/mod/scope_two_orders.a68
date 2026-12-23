@@ -1,0 +1,16 @@
+COMMENT scope_two_orders - scope_two_others.a68 with the two modules invoked the other way round: Elder is the newer one here,
+  and keeps what Inmost could not COMMENT
+ACCESS Inmost
+BEGIN
+  ACCESS Elder
+  BEGIN
+    ACCESS Third
+    BEGIN kept := over_two; print ((whole (kept (4), 0), newline));
+          kept := calls_two; kept_text := chosen (1); kept_nested := inner (2);
+          layout := frame_two; printf ((layout, 77)); layout := both_frame; held := chosen (0)
+    END;
+    TO 2 DO print ((whole (kept (3), 0), " ", whole (kept_text (3), 0), " ", whole (kept_nested (3), 0), newline)); height := 5 OD;
+    height := 2; printf ((layout, 88))
+  END;
+  print ((whole (held (3), 0), newline))
+END

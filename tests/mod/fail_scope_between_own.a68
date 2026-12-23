@@ -1,0 +1,7 @@
+COMMENT fail_scope_between_own - a routine text over the newer of two modules alone stored into a variable of the older: F-scope COMMENT
+ACCESS Elder
+BEGIN
+  print (("begin", newline));
+  ACCESS Younger (keep_own);
+  print ((whole (kept (2), 0), newline))
+END

@@ -1,0 +1,16 @@
+COMMENT scope_two_others - a routine text or a format of a third module over what two others declare has the scope of the newer
+  of the two (RR 7.2.2.c, LB 3.6.2.c), whichever that is in a program (here Inmost, in scope_two_orders.a68 Elder): that one
+  keeps it, and uses it when the third module is gone COMMENT
+ACCESS Elder
+BEGIN
+  ACCESS Inmost
+  BEGIN
+    ACCESS Third
+    BEGIN held := over_two; print ((whole (held (4), 0), newline));
+          held := calls_two; held_text := chosen (1); held_inner := inner (2);
+          frame := frame_two; printf ((frame, 77)); frame := both_frame; PROC (INT) INT own := chosen (0); own := over_two; print ((whole (own (1), 0), newline))
+    END;
+    TO 2 DO print ((whole (held (3), 0), " ", whole (held_text (3), 0), " ", whole (held_inner (3), 0), newline)); height := 5 OD;
+    height := 2; printf ((frame, 88))
+  END
+END

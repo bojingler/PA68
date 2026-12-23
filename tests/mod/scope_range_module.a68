@@ -1,0 +1,9 @@
+COMMENT scope_range_module - what a module declared in a range of another module makes over the modules that one's head
+  accesses is no newer than they are: they keep it behind the end of the range, and behind the module's own clause COMMENT
+ACCESS Elder, Inmost
+BEGIN
+  ACCESS Ranger (lay (1); lay (2));
+  width := 4;
+  print ((whole (kept (1), 0), " ", whole (kept_text (9), 0), " ", whole (held (1), 0), " ", whole (held_text (1), 0), newline));
+  printf ((layout, 1234))
+END

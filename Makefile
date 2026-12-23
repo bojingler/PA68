@@ -666,6 +666,11 @@ MOD_TESTS := tests/mod/fail_before_module.a68 tests/mod/prelude_jump_par.a68 tes
 MOD_TESTS += tests/mod/fail_hint_own.a68 tests/mod/fail_hint_shadowed.a68 tests/mod/hint_own_taken.a68
 # (X171, the review of X171a) loops over a module's rows that read its variable once, which one row holds as well
 MOD_TESTS += tests/mod/maps_rowed.a68
+# (X252a) modules invoked by clauses of their own: what a newer one makes over an older one alone, over both, over two others;
+# a module whose prelude has an access clause of its own
+MOD_TESTS += tests/mod/scope_around.a68 tests/mod/scope_between.a68 tests/mod/fail_scope_between.a68 tests/mod/fail_scope_between_own.a68 tests/mod/fail_scope_between_format.a68 tests/mod/fail_scope_two_others.a68
+MOD_TESTS += tests/mod/scope_two_others.a68 tests/mod/scope_two_orders.a68 tests/mod/fail_scope_two_orders.a68
+MOD_TESTS += tests/mod/scope_three_others.a68 tests/mod/fail_scope_three_others.a68 tests/mod/scope_range_module.a68 tests/mod/scope_not_invoked.a68 tests/mod/fail_yield_over_another.a68 tests/mod/fail_scope_within.a68
 # (X171c) a module's variable its elaboration works on in a loop and a routine of the module reads later: no home
 MOD_TESTS += tests/mod/homes_module.a68
 # (X186, the review of X186c) a mode of a packet's module on the stack, which its own text may apply early, applied

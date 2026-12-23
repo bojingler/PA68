@@ -25,6 +25,7 @@ DEF
     [] INT scope_kind_of = scope_kind OF sc, scope_env_of = scope_env OF sc, env_of_node = env_of_node OF sc, env_parent = env_parent OF sc;
     [] INT env_of_decl = env_of_decl OF sc;   # (X201) per declaration: the environ whose range declares it (the scope pass's one rule) #
     [] INT fmt_unit_kind_of = fmt_unit_kind OF sc, fmt_unit_env_of = fmt_unit_env OF sc;   # (X132) the scope of the routine of a format's unit #
+    [] INT several = several OF sc;   # (X252) #
     [] INT body_kind = body_kind OF e, cap_first = cap_first OF e, cap_count = cap_count OF e, cap_decl = cap_decl OF e, cap_rule = cap_rule OF e, cap_mode = cap_mode OF e;
     [] INT captured_of_node = captured_of_node OF e, body_of_node = body_of_node OF e, lent_arg = lent_arg OF e;
     [] INT early_of_node = early_of_node OF e, early_decl = early_decl OF e;   # (X140) the applications that may come before their declaration #
@@ -1548,6 +1549,29 @@ DEF
             OD;
             x
       END;
+    COMMENT (X252) a routine made in the text of a module over what another module alone declares: its necessary environ is that
+      module's outermost range (Lindsey and Boom 3.6.2.a), and its static link the frame of the module its text stands in,
+      which may have been invoked later, by an access clause of its own.  So its scope is named: the age of the other
+      module's frame, which lies on the static chain of every module after it.  0 where e is no such environ COMMENT
+    PROC module_age = (INT n, INT e, INT home) INT:
+      BEGIN INT ow = ((e = 0 | FALSE | static_range[e]) | routine_of_env[e] | 0);
+            (ow = 0 OR ow = home | 0 | emit (io_env, int_mode, 2, depth_to (ow), 0, n))
+      END;
+    COMMENT (X252) the same for a text over what several other modules declare: the newest of their ages.  `among` is the first of the
+      chain that the scope pass keeps for the text (`several`) COMMENT
+    PROC newest_module_age = (INT n, INT among) INT:
+      BEGIN INT s = new_slot; INT q := among;
+            WHILE q /= 0 DO
+              INT age = emit (io_env, int_mode, 2, depth_to (routine_of_env[(several_env OF sc)[q]]), 0, n);
+              IF q = among THEN VOID (emit (io_st, 0, 0, s, age, n))
+              ELSE INT older = new_label; INT best = emit (io_ld, int_mode, 0, s, 0, n); INT one = emit (io_const, int_mode, 0, 0, 1, n);
+                   VOID (emit (io_brfalse, 0, emit (io_loop_test, bool_mode, best, one, age, n), older, 0, n));   # (best <= age) #
+                   VOID (emit (io_st, 0, 0, s, age, n)); VOID (emit (io_label, 0, older, env_depth, 0, n))
+              FI;
+              q := (several_next OF sc)[q]
+            OD;
+            emit (io_ld, int_mode, 0, s, 0, n)
+      END;
     COMMENT the age of environ e as a value, in the routine being lowered: kept in a slot of the routine that owns e,
       the current environ, or that routine's frame; inside a frozen text, for an environ outside it, the age the
       frozen environment keeps (above), and for a permanent range the age kept in the unit's frame. Where none of
@@ -1643,16 +1667,18 @@ DEF
       ELSE closure_text (n)
       FI;
     PROC closure_text = (INT n) INT:
-      BEGIN INT sk = scope_kind_of[n]; BOOL settled = sk = sc_primal OR sk = sc_exact;   # (anything else: as it stands here) #
-            INT e = (sk = sc_exact | scope_env_of[n] | 0);
+      BEGIN INT sk = scope_kind_of[n]; INT among = (sk = sc_atleast AND n <= UPB several | several[n] | 0);   # (X252) several other modules: the newest #
+            BOOL settled = sk = sc_primal OR sk = sc_exact OR among /= 0;   # (anything else: as it stands here) #
+            INT e = (sk = sc_exact OR among /= 0 | scope_env_of[n] | 0);
             INT known = routine_of_node[n];
             INT home = (known /= 0 | parent OF routines[known] |: NOT settled | cur |: (body_kind[n] = body_pure | escapes[n] | FALSE) | unit_routine | home_of_text (e));
             INT r = (known /= 0 | known | define_routine_in (home, rk_routine, 0, n, own_routine_mode (n)));
             INT up = depth_to (home);   # (a text lowered a second time, in a place its home does not enclose, is reported there) #
             BOOL owned = (e = 0 | FALSE | owner_of_env (e) = home);
             # the scope: nothing local; the age kept for the environ; the current environ; else the frame of the home #
-            INT age := 0, how := 0;
+            INT how := 0, age := (among /= 0 | newest_module_age (n, among) | module_age (n, e, home));
             IF settled AND e = 0 THEN how := 2
+            ELIF age /= 0 THEN SKIP
             ELIF (owned | NOT frame_environ (e) | FALSE) THEN
               IF age_slot[e] /= 0 THEN age := emit (io_ld, int_mode, up, age_slot[e], 0, n) ELIF up = 0 AND env_local_flag[e] THEN how := 1 FI
             ELIF (owned OR e = 0 | FALSE | kind OF routines[home] = rk_capture) THEN age := age_value (n, e)   # (X35) inside a frozen text, for an environ outside it #
@@ -2553,7 +2579,8 @@ DEF
                 BOOL is_format = aux OF nodes[c] = 3; INT pm = (is_format | proc_format | proc_int);
                 INT u := first OF nodes[c];
                 WHILE u /= 0 DO
-                  INT sk = fmt_unit_kind_of[u]; BOOL settled = sk = sc_primal OR sk = sc_exact; INT e = (sk = sc_exact | fmt_unit_env_of[u] | 0);
+                  INT sk = fmt_unit_kind_of[u]; INT among = (sk = sc_atleast AND nn + u <= UPB several | several[nn + u] | 0);
+                  BOOL settled = sk = sc_primal OR sk = sc_exact OR among /= 0; INT e = (sk = sc_exact OR among /= 0 | fmt_unit_env_of[u] | 0);
                   INT home = (NOT settled | cur | home_of_text (e));
                   INT up = depth_to (home);
                   BOOL owned = (e = 0 | FALSE | owner_of_env (e) = home);
@@ -2561,7 +2588,7 @@ DEF
                   INT how = (settled AND e = 0 | 2 |: kept /= 0 | 0 |: (owned | NOT frame_environ (e) AND up = 0 AND env_local_flag[e] | FALSE) | 1 | 0);
                   BOOL known = fmt_unit_known (u); INT r = fmt_unit_routine (home, u, pm);
                   INT link = (known | depth_to (parent OF routines[r]) | up);
-                  INT age = (kept /= 0 | emit (io_ld, int_mode, link, kept, 0, u) | 0);
+                  INT age = (among /= 0 | newest_module_age (u, among) |: kept /= 0 | emit (io_ld, int_mode, link, kept, 0, u) | module_age (u, e, home));
                   INT cl = emit (io_closure, pm, r, age, 4 * link + how, u);
                   IF is_format THEN formats[nf +:= 1] := cl ELSE ints[ni +:= 1] := cl FI;
                   u := next OF nodes[u]

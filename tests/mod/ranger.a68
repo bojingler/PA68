@@ -1,0 +1,19 @@
+COMMENT a module that declares modules in its ranges, one in a block of its prelude and one in a routine: what their texts make over
+  Elder and Inmost, which this module's head accesses, those two may keep (scope_range_module.a68) COMMENT
+MODULE Ranger = ACCESS Elder, Inmost
+DEF PROC twice = (INT k) INT: 2 * k;
+    BEGIN MODULE Inside =
+            DEF PUB PROC over_elder = (INT k) INT: k + width;
+                PUB PROC over_both = (INT k) INT: wider (k) + height;
+                PUB PROC over_all = (INT k) INT: twice (k) + width * height;
+                kept_text := (INT k) INT: k - width;
+                SKIP
+            FED;
+          ACCESS Inside BEGIN kept := over_elder; held := over_both; print ((whole (kept (1), 0), " ", whole (held (1), 0), " ", whole (over_all (1), 0), newline)) END
+    END;
+    PUB PROC lay = (INT n) VOID:
+      BEGIN MODULE Brief = DEF INT many := n; PUB PROC mine = INT: many; layout := $ n (width) d l $; held_text := (INT k) INT: k * height * width; SKIP FED;
+            ACCESS Brief (print ((whole (held_text (mine), 0), newline)))
+      END;
+    SKIP
+FED

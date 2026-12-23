@@ -1070,6 +1070,7 @@ DEF
                 BEGIN Instr in = ins[i]; INT op = op OF in;
                       IF widen_may_fail (in) THEN FALSE
                       ELIF pure_op (op) THEN TRUE
+                      ELIF op = io_env THEN a OF in /= 1   # (X252) an age read for a closure that is gone; a fresh one counts #
                       ELIF op = io_select THEN kind (mode OF ins[a OF in]) /= mk_ref
                       ELIF op = io_lwb OR op = io_upb OR op = io_elems THEN b OF in = 0 AND kind (mode OF ins[a OF in]) /= mk_ref
                       ELSE FALSE

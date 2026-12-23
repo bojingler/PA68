@@ -1,0 +1,6 @@
+COMMENT the scopes of routines made in the enclosed clause of an access clause that stands in the prelude of a module (around.a68):
+  what they leave in the variables of the older modules is used here, behind the clause COMMENT
+ACCESS Elder
+  BEGIN ACCESS Around (print ((whole (seen, 0), new_line, whole (mine (3), 0), new_line)));
+        width := 40; print ((whole (kept (2), 0), new_line))
+  END

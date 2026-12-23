@@ -1,0 +1,2 @@
+tests/mod/yielder.a68:6:40: warning W-scope: the clause yields a value of scope = clause@6:40, local to it (RR 3.2.2.a)
+tests/mod/yielder.a68:6:40: error F-scope: a yield is newer than the environ it leaves in task main

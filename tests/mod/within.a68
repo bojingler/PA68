@@ -1,0 +1,22 @@
+COMMENT a module declared in a clause, over a variable of an outer clause and over a module that is invoked between the two: what its
+  prelude makes over both is as new as that module, not as the variable (fail_scope_within.a68) COMMENT
+MODULE Within =
+DEF PUB INT seen := 0;
+    PUB PROC run = VOID: SKIP;
+    BEGIN INT w := 2; PROC (INT) INT keep := (INT k) INT: k + w;
+      ACCESS Elder
+      BEGIN
+        PROC (INT) INT near := (INT k) INT: k;
+        MODULE Inner = ACCESS Elder
+        DEF PUB PROC early = (INT k) INT: near (k);
+            near := (INT k) INT: k * w + width;
+            keep := (INT k) INT: k - w;
+            seen := near (4) * 10 + keep (5); print ((whole (seen, 0), newline));
+            keep := (INT k) INT: k * w + width;
+            SKIP
+        FED;
+        ACCESS Inner (seen := early (1))
+      END;
+      seen := keep (1)
+    END
+FED

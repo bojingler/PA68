@@ -1,0 +1,7 @@
+COMMENT scope_three_others - a routine and a format of a module over what three others declare, each invoked by a clause of its own:
+  they have the scope of the newest of the three, here the one named second, which keeps them behind the module's end COMMENT
+ACCESS Lone ACCESS Elder ACCESS Inmost
+BEGIN
+  ACCESS Overthree BEGIN held := over_three; frame := three_frame END;
+  print ((whole (held (1), 0), newline)); printf ((frame, 12345678))
+END

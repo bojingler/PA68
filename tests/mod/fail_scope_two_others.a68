@@ -1,0 +1,8 @@
+COMMENT fail_scope_two_others - a routine text of a third module over what two others declare, the newer of them named first,
+  stored into a variable of the older: F-scope COMMENT
+ACCESS Elder
+BEGIN
+  print (("begin", newline));
+  ACCESS Inmost ACCESS Third (kept := over_two);
+  print ((whole (kept (2), 0), newline))
+END

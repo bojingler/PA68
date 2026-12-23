@@ -1,0 +1,15 @@
+COMMENT a module that is given with a program and that nothing invokes, over two modules that the program invokes: what it would
+  assign to their variables, were it invoked, is right in one order of the two and wrong in the other, and what it assigns
+  to its own is right (scope_not_invoked.a68) COMMENT
+MODULE Idle = ACCESS Elder, Inmost
+DEF PUB PROC over_two = (INT k) INT: k * width + height;
+    PUB PROC keep_newer = VOID: (kept := taller; held := wider);
+    PUB PROC keep_text = VOID: (kept := (INT k) INT: k + height; held := (INT k) INT: k + width);
+    PUB PROC keep_both = VOID: (kept := over_two; held := over_two; kept := (INT k) INT: height * k + width);
+    PUB PROC lay_two = VOID: (layout := $ n (height) d l $; frame := $ n (width) d l $; frame := $ n (width + height) d l $);
+    PUB PROC chosen = (INT n) PROC (INT) INT: (n > 5 | kept | (INT k) INT: held (k) + width);
+    kept := wider; held := taller; layout := frame;
+    PROC (INT) INT own := wider; [1 : 2] PROC (INT) INT two := (taller, wider); FORMAT shown := layout;
+    own := taller; two := (wider, taller); two[1] := over_two; own := (INT k) INT: k * height; shown := $ n (width) d l $;
+    SKIP
+FED

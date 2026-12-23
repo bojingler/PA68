@@ -1,0 +1,9 @@
+COMMENT the older of two modules (scope_between.a68 and the tests beside it): variables of its own that keep routines
+  and a format, and a call and a use of what they keep COMMENT
+MODULE Elder =
+DEF PUB INT width := 3;
+    PUB PROC (INT) INT kept := (INT k) INT: k, kept_name := kept, kept_text := kept, kept_nested := kept;
+    PUB FORMAT layout := $ 2d l $;
+    PUB PROC wider = (INT k) INT: k * width;
+    SKIP
+FED

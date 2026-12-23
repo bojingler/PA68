@@ -1,0 +1,8 @@
+COMMENT fail_scope_two_orders - a routine text of a third module over what two others declare, given to a variable of the one
+  that is the older in this program (in fail_scope_two_others.a68 the other one is): F-scope COMMENT
+ACCESS Inmost
+BEGIN
+  print (("begin", newline));
+  ACCESS Elder ACCESS Third (held := chosen (1));
+  print ((whole (held (2), 0), newline))
+END

@@ -1,0 +1,7 @@
+COMMENT fail_scope_between_format - a format whose replicator applies both of two modules stored into a variable of the older: F-scope COMMENT
+ACCESS Elder
+BEGIN
+  print (("begin", newline));
+  ACCESS Younger (lay_both);
+  printf ((layout, 12))
+END

@@ -1,0 +1,20 @@
+COMMENT the newer of two modules, over Elder: routines and formats over the older one alone, over this one, over both COMMENT
+MODULE Younger = ACCESS Elder
+DEF PUB INT own := 5;
+    PUB PROC lower = (INT k) INT: k * 10 + width;
+    PUB PROC lower_twice = (INT k) INT: wider (wider (k));
+    PUB PROC both = (INT k) INT: width * k + own;
+    PUB PROC choose = (INT n) PROC (INT) INT: (n > 5 | kept | (INT k) INT: kept (k) + own);
+    PUB PROC choose_lower = (INT n) PROC (INT) INT: (n > 5 | kept | (INT k) INT: k + width);
+    PUB PROC nested = (INT n) PROC (INT) INT: BEGIN PROC l = (INT k) INT: k * own + width; l END;
+    PUB PROC nested_lower = (INT n) PROC (INT) INT: BEGIN PROC l = (INT k) INT: k + 2 * width; l END;
+    PUB PROC lay = VOID: layout := $ n (width) d l $;
+    PUB PROC lay_own = VOID: layout := $ n (own) d l $;
+    PUB PROC lay_both = VOID: layout := $ n (own - width) d l $;
+    PUB PROC keep_lower = VOID: kept := lower;
+    PUB PROC keep_text = VOID: kept_text := (INT k) INT: k * width + 1;
+    PUB PROC keep_own = VOID: kept := (INT k) INT: k * own;
+    PUB PROC keep_both = VOID: kept := (INT k) INT: k * width + own;
+    PUB PROC laid = (INT n) FORMAT: (n > 5 | layout | $ n (width) d l $);
+    SKIP
+FED

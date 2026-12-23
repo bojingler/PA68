@@ -1,0 +1,7 @@
+COMMENT fail_scope_three_others - a routine over what three modules declare is no older than the newest of them, here the one
+  named last: a variable of the second may not keep it COMMENT
+ACCESS Elder ACCESS Inmost ACCESS Lone
+BEGIN
+  print (("before", newline));
+  ACCESS Overthree (held := over_three); print ((whole (held (1), 0), newline))
+END

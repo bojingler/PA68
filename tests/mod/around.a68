@@ -1,0 +1,16 @@
+COMMENT a module whose prelude has an access clause of its own (scope_around.a68): Inmost is newer than Around, and Around than
+  Elder, which its head accesses.  Each routine made in the clause has the scope of the newest of those whose
+  declarations it applies COMMENT
+MODULE Around = ACCESS Elder
+DEF INT own := 5; PUB INT seen := 0;
+    PUB PROC (INT) INT mine := (INT k) INT: k;
+    PROC note = (INT k) VOID: seen := seen * 100 + k;
+    ACCESS Inmost
+      BEGIN held := (INT k) INT: k * own + height + width; note (held (2));           { over all three: of Inmost }
+            PROC choose = (INT n) PROC (INT) INT: (n > 5 | taller | (INT k) INT: k * own + height);
+            note (choose (0) (1)); note (choose (9) (4));
+            mine := (INT k) INT: k * own + width; note (mine (1));                    { over Elder and Around: of Around }
+            kept := (INT k) INT: k + width; note (kept (1))                           { over Elder alone: of Elder }
+      END;
+    SKIP
+FED

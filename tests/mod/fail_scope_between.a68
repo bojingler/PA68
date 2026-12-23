@@ -1,0 +1,7 @@
+COMMENT fail_scope_between - a routine text over both of two modules, made by the newer and stored into a variable of the older: F-scope COMMENT
+ACCESS Elder
+BEGIN
+  print (("begin", newline));
+  ACCESS Younger (keep_both);
+  print ((whole (kept (2), 0), newline))
+END

@@ -1,0 +1,4 @@
+COMMENT fail_yield_over_another - a routine over a variable of a clause may not leave that clause, though it applies what another
+  module declares too, which is older (RR 3.2.2.a) COMMENT
+ACCESS Elder, Yielder
+BEGIN print ((whole (inside, 0), newline)); print ((whole (leave, 0), newline)) END

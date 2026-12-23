@@ -1,0 +1,2 @@
+COMMENT a module with a routine over its own variable, for the tests of yields in access clauses (yield_in_access.a68) COMMENT
+MODULE Lone = DEF INT three := 3; PUB PROC tripled = (INT k) INT: three * k; PUB REF INT there = three; SKIP FED

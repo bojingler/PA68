@@ -1,0 +1,8 @@
+COMMENT a module whose routines make a routine over a variable of a clause of their own and over what Elder declares, and yield it
+  out of that clause (fail_yield_over_another.a68), or call it there COMMENT
+MODULE Yielder = ACCESS Elder
+DEF PROC given = (PROC (INT) INT p) INT: p (2);
+    PUB PROC inside = INT: BEGIN INT own := 1; PROC l = (INT k) INT: k * own + width; given (l) END;
+    PUB PROC leave = INT: given (BEGIN INT own := 1; PROC l = (INT k) INT: k * own + width; l END);
+    SKIP
+FED

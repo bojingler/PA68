@@ -1,0 +1,17 @@
+COMMENT scope_between - two modules, the newer over the older, each invoked by an access clause of its own: a routine
+  text or a format has the scope of the newest module whose declarations it applies, wherever it is made (RR 7.2.2.c,
+  LB 3.6.2.c).  What the newer module makes over the older one alone, the older one may keep and use behind the newer
+  one's clause; what it makes over both is its own, and may be yielded in its clause COMMENT
+ACCESS Elder
+BEGIN
+  PROC show = (INT k) VOID: print ((whole (k, 0), newline));
+  ACCESS Younger
+  BEGIN
+    show (choose (0) (4)); show (choose (9) (4)); show (choose_lower (0) (4)); show (nested (0) (4)); show (both (4));
+    PROC (INT) INT p := both; show (p (1)); p := nested (1); show (p (2));
+    keep_lower; show (kept (1)); kept_name := lower_twice; keep_text; kept_nested := nested_lower (0);
+    lay; printf ((layout, 123)); layout := laid (0); printf ((layout, 456))
+  END;
+  TO 2 DO show (kept (2)); show (kept_name (2)); show (kept_text (2)); show (kept_nested (2)); width := 4 OD;
+  printf ((layout, 1234))
+END
