@@ -1,0 +1,6 @@
+COMMENT A module with an operator SET and a priority of its own (tests/mod/gnu_word_module.a68). COMMENT
+MODULE SETTER = DEF
+  PUB PRIO SET = 5;
+  PUB OP SET = (INT a, b) INT: a - b;
+  PUB PROC set_within = INT: 60 SET 6 + 2
+FED

@@ -28,6 +28,7 @@ DEF
 
   # ---- the standard environment's indicants (RR 10.2) ---- #
   MODE Std = STRUCT (STRING word, INT role, INT prio);
+  # (the bold words that the standard prelude declares, and ELEMS, which is built in as LWB and UPB are: known to every text) #
   [] Std standard_indicants =
     (("STRING", role_mode, 0), ("COMPL", role_mode, 0), ("BITS", role_mode, 0), ("BYTES", role_mode, 0),
      ("SEMA", role_mode, 0), ("FILE", role_mode, 0), ("CHANNEL", role_mode, 0), ("FORMAT", role_mode, 0),
@@ -43,10 +44,12 @@ DEF
      ("ROUND", role_operator, 0), ("LENG", role_operator, 0), ("SHORTEN", role_operator, 0), ("REPR", role_operator, 0),
      ("BIN", role_operator, 0), ("NOT", role_operator, 0), ("RE", role_operator, 0), ("IM", role_operator, 0),
      ("CONJ", role_operator, 0), ("ARG", role_operator, 0), ("LEVEL", role_operator, 0),
-     # ga68 extended prelude #
-     ("ELEMS", role_operator, 8), ("XOR", role_operator, 3), ("FLOOR", role_operator, 0),
-     ("CLEAR", role_operator, 7), ("SET", role_operator, 7), ("TEST", role_operator, 7),
-     # ga68 and Genie short-circuit operators, accepted for the corpora #
+     ("ELEMS", role_operator, 8), ("XOR", role_operator, 3));
+  COMMENT the words of GNU Algol 68 and of Genie that the prelude of --gnu alone declares: they have their role and their
+    priority only in a text read in that dialect.  Elsewhere they are words like any other, and a program that declares
+    a dyadic operator of one of them says its priority (E-SYN-30) COMMENT
+  [] Std gnu_indicants =
+    (("CLEAR", role_operator, 7), ("SET", role_operator, 7), ("TEST", role_operator, 7), ("FLOOR", role_operator, 0),
      ("ANDF", role_operator, 3), ("ORF", role_operator, 2), ("ANDTH", role_operator, 3), ("OREL", role_operator, 2),
      ("THEF", role_operator, 3), ("ELSF", role_operator, 2));
   # symbolic operators of the standard environment: priority by spelling (RR 10.2.3.0) #
@@ -61,7 +64,7 @@ DEF
     ELSE 0
     FI;
 
-  PUB PURE PROC skeleton = ([] TOKEN toks, [] STRING symbols) SkeletonResult:
+  PUB PURE PROC skeleton = ([] TOKEN toks, [] STRING symbols, BOOL gnu) SkeletonResult:   # gnu: the text is read in the dialect of --gnu #
   BEGIN
     INT ntok = UPB toks;
     [1 : ntok] INT match; FOR k TO ntok DO match[k] := 0 OD;
@@ -173,10 +176,13 @@ DEF
             FOR s TO UPB symbols WHILE found = 0 DO IF symbols[s] = word THEN found := s FI OD;
             found
       END;
-    FOR q TO UPB standard_indicants DO
-      INT sym = find_symbol (word OF standard_indicants[q]);
-      IF sym > 0 THEN add_indicant (sym, role OF standard_indicants[q], prio OF standard_indicants[q], 0, 0, FALSE) FI
-    OD;
+    PROC enter = ([] Std words) VOID:
+      FOR q TO UPB words DO
+        INT sym = find_symbol (word OF words[q]);
+        IF sym > 0 THEN add_indicant (sym, role OF words[q], prio OF words[q], 0, 0, FALSE) FI
+      OD;
+    enter (standard_indicants);
+    IF gnu THEN enter (gnu_indicants) FI;
 
     # ---- declared indicants: MODE, OP and PRIO declarations ---- #
     COMMENT After the keyword: indicant = ...  { , indicant = ... } ; the right hand side is

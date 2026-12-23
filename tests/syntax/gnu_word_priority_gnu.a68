@@ -1,0 +1,9 @@
+COMMENT The same text as gnu_word_priority.a68, read with --gnu: SET has the priority 7, FOO none, nor has FLOOR, which is
+  monadic; the priority that the program declares holds. COMMENT
+BEGIN
+  INT x = 10 SET 2 * 3, y = 10 FOO 2 * 3;
+  BEGIN PRIO SET = 5; INT z = 10 SET 2 * 3; SKIP END;
+  BEGIN INT q = 10 FLOOR 2; SKIP END;
+  BOOL u = a = b XOR c, v = 1 + 2 ELEMS r = 3;
+  SKIP
+END

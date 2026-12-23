@@ -129,7 +129,10 @@ END
 F-integral-overflow
 ```
 
-`doc/options.md` lists the checks. The interpreting session always checks bounds.
+`doc/options.md` lists the checks. The interpreting session always checks the bounds of rows.
+
+`PR check no-bounds PR` reaches `ELEM` of bits and `bits pack`. It does not reach `ELEM` of bytes and `bytes pack`, which
+are routines of the standard prelude: they have the checks of the command line.
 
 ### Files
 

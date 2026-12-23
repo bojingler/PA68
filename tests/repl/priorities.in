@@ -1,0 +1,20 @@
+OP LESS = (INT a, b) INT: a - b
+PRIO LESS = 5
+60 LESS 6 + 2
+PRIO LESS = 8
+3 * 60 LESS 6
+100 OVER 5 + 5
+PRIO OVER = 1
+100 OVER 5 + 5
+BEGIN PRIO MOD = 1; 17 MOD 5 + 2 END
+17 MOD 5 + 2
+PRIO - = 7
+20 - 2 * 3
+OP SET = (INT a, b) INT: a - b
+60 SET 6 * 2
+2r1 SET 3
+PRIO SET = 7
+2r1 SET 3 = 2r1001
+60 SET 6 * 2
+MODE TEST = STRUCT (INT low, high)
+BEGIN TEST t = (3, 9); high OF t - low OF t END

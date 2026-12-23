@@ -1,0 +1,6 @@
+MODULE NOTES = DEF
+  COMMENT compiled without --gnu, under which NOTE begins a comment COMMENT
+  PUB MODE NOTE = STRUCT (INT pitch, beats);
+  PUB PROC sounded = (INT p) NOTE: (p, 4);
+  PUB PROC length = (NOTE n) INT: beats OF n
+FED

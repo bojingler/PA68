@@ -1,0 +1,3 @@
+COMMENT --gnu is the dialect of the program alone: a module that applies its own dyadic SET declares the priority, also where the
+  program that finds it is read with --gnu. COMMENT
+ACCESS UNRANKED (print ((whole (set_unranked, 0), newline)))

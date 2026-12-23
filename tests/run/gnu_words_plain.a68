@@ -1,0 +1,13 @@
+COMMENT Without --gnu the words SET, CLEAR, TEST, FLOOR, ANDTH, OREL, ANDF, ORF, THEF and ELSF are words like any other: a mode, or an
+  operator with the priority that the program gives it. XOR and ELEMS are the standard environment's, with their priorities 3 and
+  8, also for an operator of the program's own. COMMENT
+BEGIN
+  MODE SET = STRUCT (INT low, high), TEST = UNION (INT, BOOL), ELSF = REF SET;
+  SET s := (3, 9); TEST t = TRUE; ELSF e = s;
+  print ((whole (high OF s - low OF e, 0), " ", (t | (INT): "integer", (BOOL b): (b | "true" | "false")), newline));
+  PRIO CLEAR = 4, FLOOR = 9, THEF = 6;
+  OP CLEAR = (INT a, b) INT: a - b, FLOOR = (INT a, b) INT: a - b, THEF = (INT a, b) INT: a - b, ANDTH = (INT a) INT: - a;
+  print ((whole (60 CLEAR 6 * 2, 0), " ", whole (60 CLEAR 6 + 2, 0), " ", whole (60 FLOOR 6 ** 2, 0), " ", whole (60 THEF 6 + 2, 0), " ", whole (ANDTH 5 + 1, 0), newline));
+  OP XOR = (INT a, b) INT: a - b, ELEMS = (INT a, b) INT: a - b, AND = (INT a, b) INT: a - b, OR = (INT a, b) INT: a - b;
+  print ((whole (60 AND 6 XOR 2, 0), " ", whole (60 OR 6 XOR 2, 0), " ", whole (60 XOR 6 + 2, 0), " ", whole (2 * 60 ELEMS 6, 0), " ", whole (60 ELEMS 6 ** 2, 0), newline))
+END

@@ -146,6 +146,8 @@ One to three lines each, what is open and where its details are. What has been d
   operators, a mode nested deep): `doc/bootstrap.md`, "Where the tools' storage grows".
 - [later] A conformity clause whose specifiers name two spellings of one mode (`PROC (STRING) VOID`, `PROC ([] CHAR)
   VOID`) never chooses the second: a warning for a specifier no value can reach (X225's review, F3).
+- [Beta 2] Under `--gnu`, `ANDTH` and `OREL` differ from GNU Algol 68's, where every operator binds more tightly and the second
+  operand is elaborated only where the first leaves the answer open: `i <= UPB a ANDTH a[i] = 1` is `F-bounds` here.
 
 ### Modules (`spec/modules.md` section 10 has the list)
 
@@ -199,6 +201,11 @@ One to three lines each, what is open and where its details are. What has been d
   setter copies its view at every call (X124's `pa68_own_view`), so a loop of setters leaks a view a call, 626 bytes
   since X242; the remedy is to copy only a view that is shared, or to give views back, and either takes the loop's
   price with it.
+- [Beta 1] On an output stream `backspace`, `flush` and then a `put` or `put_bin` appends where it should replace:
+  `put (f, "125"); backspace (f); flush (f); put (f, "6")` writes 1256 for 126 (every engine).
+- [Beta 1] A character 10 put as text over a character of an output stream ends the line behind what stood there.
+- [Beta 1] The interpreting session writes the unfinished line of a file out between two inputs, the compiled one keeps it:
+  `put (f, "abc"); backspace (f)`, then `put (f, "X")` in the next input is "abcX" against "abX".
 
 ### Native emitter and optimiser
 

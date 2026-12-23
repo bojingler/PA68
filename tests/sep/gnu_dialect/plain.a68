@@ -1,0 +1,5 @@
+ACCESS NOTES
+BEGIN
+  PRIO SET = 5; OP SET = (INT a, b) INT: a - b; NOTE n = sounded (60);
+  print ((whole (60 SET 6 * 2, 0), " ", whole (pitch OF n + length (n), 0), newline))
+END

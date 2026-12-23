@@ -1,0 +1,6 @@
+COMMENT A module that publicizes an operator TEST and keeps its priority to itself (tests/mod/gnu_word_module.a68). COMMENT
+MODULE RANKER = DEF
+  PRIO TEST = 5;
+  PUB OP TEST = (INT a, b) INT: a - b;
+  PUB PROC tested_within = INT: 60 TEST 6 + 2
+FED

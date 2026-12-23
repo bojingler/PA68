@@ -7,6 +7,11 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-23
 
+- **X251e**: **a program without `--gnu` that declares a dyadic `SET`, `CLEAR`, `TEST`, `FLOOR`, `ANDF`, `ORF`, `ANDTH`, `OREL`,
+  `THEF` or `ELSF` now needs a `PRIO` for it**, as for any other word (`E-SYN-30`). These words of GNU Algol 68 had a priority in
+  every program, which nothing said. With `--gnu` they have it still; a module and an input of a session declare theirs. A
+  session takes a priority that a later input declares (it kept the first), and `MODE TEST` of an input is known in the next.
+  The interface of a module compiled with `--gnu -c` is read in that dialect: such a module could be refused where it was used.
 - **X251d**: `SET`, `CLEAR` and `TEST` of `--gnu` are those of GNU Algol 68's manual: bit n is the n-th least significant,
   counted from 0, and outside the width the operand and `FALSE`. They counted from 1 at the other end. They are there for
   `SHORT SHORT SHORT BITS` too, and their priority is 7, as in GNU Algol 68.

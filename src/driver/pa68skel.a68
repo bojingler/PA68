@@ -12,7 +12,7 @@ BEGIN
       (IOERROR e): BEGIN write_stderr (message OF e + newline_char); status := 2 END,   # (X157: O-3.4) #
       (STRING text):
         BEGIN LEXRESULT r = lex (text, program_options ((regime_upper, TRUE, TRUE, TRUE, markdown_source (name, text), FALSE)));
-              SkeletonResult s = skeleton (tokens OF r, symbols OF r);
+              SkeletonResult s = skeleton (tokens OF r, symbols OF r, TRUE);
               [] STRING symbols = symbols OF r;
               IF counts_only THEN
                 put_line (out, (name, ": ", whole (UPB ranges OF s, 0), " ranges, ", whole (UPB indicants OF s, 0), " indicants, ", whole (UPB diagnostics OF s, 0), " diagnostics"))

@@ -1,0 +1,8 @@
+MODULE WORDS = DEF
+  COMMENT compiled with --gnu, so it is read in that dialect wherever its interface is found:
+          a radix of 10, the priority 7 of SET, and a case clause with one unit in its in part COMMENT
+  PUB MODE TWELVE = [1 : ABS 10r12] INT, FOUR = [1 : ABS (2r1 SET 2 CLEAR 0)] INT;
+  PUB OP SET = (INT a, b) INT: a - b;
+  PUB PROC chosen = (INT k) INT: CASE k IN 7 OUT 9 ESAC;
+  PUB PROC set_within = INT: 60 SET 6 * 2
+FED

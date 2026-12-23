@@ -46,6 +46,13 @@ Such a module keeps the checks of its own compilation. The pragmats of a program
 
 It holds from its input on. What an earlier input declared keeps the checks of that input ([repl.md](../repl.md)).
 
+### `ELEM` and the packing of bytes
+
+`ELEM` of bytes and `bytes pack` are routines of the standard prelude. A pragmat in a session, or in a module compiled by
+itself, does not reach them.
+
+They have the checks of the session's command line, or those of the program.
+
 ## Real arithmetic
 
 With `ieee`, infinities and NaNs go on, as with `--check=no-real`. With `trap`, which is the default, they are failures.

@@ -913,6 +913,9 @@ DEF
           OD;
           found
     END;
+  # the text of an interface is in the dialect of --gnu: the module was compiled with that switch (the line "options") #
+  PUB PURE PROC head_gnu = (STRING head) BOOL:
+    IF head = "" THEN FALSE ELSE STRING o = head_field (head, "options"); (UPB o < 8 | FALSE | o[UPB o - 7 : UPB o] = " gnu=yes") FI;
   # a head of a unit whose code another object has (not one whose source a tool runs) #
   PUB PURE PROC external_head = (STRING head) BOOL: (head = "" | FALSE | head_field (head, "sources") = "");
   PUB PURE PROC head_fields = (STRING head, STRING word) [] STRING:
@@ -1269,6 +1272,7 @@ DEF
             LEXOPTIONS unit_options := LEXOPTIONS (regime_upper, TRUE, TRUE, FALSE, FALSE, FALSE);
             # (a declarations packet is Markdown where its header says so: the source was a Markdown document) #
             markdown OF unit_options := (external_head (head) | head_field (head, "markdown") = "yes" | markdown_source (name, text));
+            gnu OF unit_options := head_gnu (head);
             LEXRESULT r = lex_more (text, unit_options, symbol_table);
             symbol_table := symbols OF r;
             IF nfound = found_cap THEN
@@ -1363,8 +1367,10 @@ DEF
       before declare); an input of a session, and the program behind the inputs, all that the inputs before declare.
       (Skel is a local mode: ga68 crashes on rows of an imported structure mode with flexible fields) COMMENT
     MODE Skel = STRUCT (FLEX [1 : 0] INT match, FLEX [1 : 0] INT range_of, FLEX [1 : 0] Range ranges, FLEX [1 : 0] Indicant indicants, FLEX [1 : 0] DIAGNOSTIC diagnostics);
+    # --gnu is the dialect of the program alone, the last unit; an interface is read in the dialect its module was compiled in #
+    [1 : n] BOOL dialect; FOR u TO n DO dialect[u] := (u = n | gnu OF options | head_gnu (heads[u])) OD;
     [] Skel skels = DPAR FOR u TO n DO
-        BEGIN SkeletonResult s = skeleton (tokens OF lexed[u], symbols); Skel (match OF s, range_of OF s, ranges OF s, indicants OF s, diagnostics OF s) END OD;
+        BEGIN SkeletonResult s = skeleton (tokens OF lexed[u], symbols, dialect[u]); Skel (match OF s, range_of OF s, ranges OF s, indicants OF s, diagnostics OF s) END OD;
     # the units: 1 of the standard environment, 2 an input of a session, 0 a module to access or the program; the module a unit declares, its DEF range, its first token #
     INT of_standard = 1, of_session = 2, of_dropped = 3;   # (X184: an input of a session kept as dropped: COMPILATION's dropped_given) #
     PROC given_dropped = (INT u) BOOL: (order[u] <= ng | (order[u] <= UPB dropped_given | dropped_given[order[u]] | FALSE) | FALSE);
@@ -1766,7 +1772,7 @@ DEF
     PURE PROC imported_indicants = (INT u) [] Indicant:   # the unit's own indicants, what its revelations reveal, and what it sees as declarations of range 0 #
       BEGIN BOOL standard = kind_of_unit[u] = of_standard, sees_session = kind_of_unit[u] = of_session OR kind_of_unit[u] = of_dropped OR u = n;
             PROC taken = (INT v, Indicant d) BOOL:   # the indicant d of the unit v is a declaration of range 0 for the unit u #
-              (kind_of_unit[v] = of_standard | (standard | TRUE | pub OF d AND range OF d = def_range_of[v]) |: kind_of_unit[v] = of_session | sees_session | FALSE);
+              (kind_of_unit[v] = of_standard | (standard | TRUE | pub OF d AND range OF d = def_range_of[v]) |: kind_of_unit[v] = of_session | sees_session AND range OF d = def_range_of[v] | FALSE);
             INT total := UPB indicants OF skels[u];
             FOR q TO UPB import_of DO IF import_of[q] = u THEN total +:= 1 FI OD;
             FOR v TO u - 1 DO
@@ -1774,24 +1780,28 @@ DEF
             OD;
             [1 : total] Indicant all; INT k := 0;
             # (its own first: in the range of a revelation a declaration of the unit hides what is revealed) #
-            [] Indicant mine = indicants OF skels[u]; FOR i TO UPB mine DO all[k +:= 1] := mine[i] OD;
+            [] Indicant mine = indicants OF skels[u]; FOR i TO UPB mine DO IF range OF mine[i] /= 0 THEN all[k +:= 1] := mine[i] FI OD;
             # (the later revelation first: of ACCESS A ACCESS B ( ... ) the inner one hides the outer one) #
             FOR q FROM UPB import_of BY -1 TO 1 DO
               IF import_of[q] = u THEN
                 Indicant d = (indicants OF skels[import_unit[q]])[import_ind[q]]; all[k +:= 1] := (sym OF d, role OF d, prio OF d, import_range[q], 0, FALSE)
               FI
             OD;
-            FOR v TO u - 1 DO
+            COMMENT the declarations of range 0 stand in the order in which their ranges enclose the unit, the innermost first: a later
+              input before an earlier one, the units of the standard environment behind them, and last the words that the
+              skeleton knows of itself.  So a priority, a mode or an operator that an input declares wins over both COMMENT
+            FOR v FROM u - 1 BY - 1 TO 1 DO
               IF kind_of_unit[v] /= 0 THEN
                 [] Indicant ds = indicants OF skels[v];
                 FOR i TO UPB ds DO Indicant d = ds[i]; IF taken (v, d) THEN all[k +:= 1] := (sym OF d, role OF d, prio OF d, 0, 0, FALSE) FI OD
               FI
             OD;
+            FOR i TO UPB mine DO IF range OF mine[i] = 0 THEN all[k +:= 1] := mine[i] FI OD;
             all
       END;
     [] ParsedUnit parsed = DPAR FOR u TO n DO
         BEGIN Skel s = skels[u];
-              ParseResult p = parse (tokens OF lexed[u], symbols, (match OF s, range_of OF s, ranges OF s, imported_indicants (u), diagnostics OF s), (u < n | FALSE | gnu OF options), fold_sizes OF options);   # (D103: the sizes of every unit) #
+              ParseResult p = parse (tokens OF lexed[u], symbols, (match OF s, range_of OF s, ranges OF s, imported_indicants (u), diagnostics OF s), dialect[u], fold_sizes OF options);   # (D103: the sizes of every unit) #
               ParsedUnit (match OF s, range_of OF s, ranges OF s, indicants OF s, diagnostics OF s, nodes OF p, root OF p, diagnostics OF p)
         END OD;
     # the linked rows grow on the heap by doubling (a LOC row per unit exhausts the stack) #

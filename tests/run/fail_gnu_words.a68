@@ -1,0 +1,15 @@
+COMMENT Without --gnu a dyadic operator of GNU Algol 68's words needs a priority, as any word does: none of them has one that the program
+  did not declare. COMMENT
+BEGIN
+  BEGIN OP SET = (INT a, b) INT: a - b; VOID (10 SET 2) END;
+  BEGIN OP CLEAR = (INT a, b) INT: a - b; VOID (10 CLEAR 2) END;
+  BEGIN OP TEST = (INT a, b) INT: a - b; VOID (10 TEST 2) END;
+  BEGIN OP FLOOR = (INT a, b) INT: a - b; VOID (10 FLOOR 2) END;
+  BEGIN OP ANDTH = (INT a, b) INT: a - b; VOID (10 ANDTH 2) END;
+  BEGIN OP OREL = (INT a, b) INT: a - b; VOID (10 OREL 2) END;
+  BEGIN OP ANDF = (INT a, b) INT: a - b; VOID (10 ANDF 2) END;
+  BEGIN OP ORF = (INT a, b) INT: a - b; VOID (10 ORF 2) END;
+  BEGIN OP THEF = (INT a, b) INT: a - b; VOID (10 THEF 2) END;
+  BEGIN OP ELSF = (INT a, b) INT: a - b; VOID (10 ELSF 2) END;
+  SKIP
+END

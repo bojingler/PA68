@@ -12,7 +12,7 @@ BEGIN
       (IOERROR e): BEGIN write_stderr (message OF e + newline_char); status := 2 END,   # (X157: O-3.4) #
       (STRING text):
         BEGIN LEXRESULT r = lex (text, program_options (options));
-              SkeletonResult s = skeleton (tokens OF r, symbols OF r);
+              SkeletonResult s = skeleton (tokens OF r, symbols OF r, gnu OF options);
               ParseResult p = parse (tokens OF r, symbols OF r, s, gnu OF options, fold_sizes OF program_options (options));
               [] STRING symbols = symbols OF r;
               [] Node nodes = nodes OF p;

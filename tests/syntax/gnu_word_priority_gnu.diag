@@ -1,0 +1,2 @@
+gnu_word_priority_gnu.a68:4:32: error E-SYN-20: unexpected boldtag after a unit
+gnu_word_priority_gnu.a68:6:20: error E-SYN-30: no priority is declared for the dyadic operator FLOOR

@@ -202,6 +202,24 @@ part, among others.
 
 Outside 0 to `L bits width - 1`, `SET` and `CLEAR` yield b and `TEST` yields `FALSE`. No check reports it.
 
+### The priorities of its operators
+
+The operators that `--gnu` adds have a priority there without a declaration:
+
+| Operators | Priority |
+|---|---|
+| `SET`, `CLEAR`, `TEST` | 7 |
+| `ANDTH`, `ANDF`, `THEF` | 3, as `AND` |
+| `OREL`, `ORF`, `ELSF` | 2, as `OR` |
+
+A priority that the program declares wins. Without `--gnu` these are words like any other: an operator with two operands
+needs its `PRIO`, or its use is `E-SYN-30`.
+
+That holds too where `--standard` gives the GNU compatibility prelude and `--gnu` is absent.
+
+`ANDTH`, `OREL` and the four others elaborate both operands. In GNU Algol 68, `ANDTH` and `OREL` elaborate the second only
+where the first leaves the answer open, and every operator binds more tightly than they do.
+
 ### The Report's own language
 
 With `--report`, a program may declare `PURE`, `MODULE` or `VEC` as modes or operators, as any program of the Report
@@ -310,6 +328,9 @@ So a program whose integers overflow goes on under `pa68nrun` and fails under `p
 | `ELEM` of bytes, outside 1 to `L bytes width` | the null character |
 | `L bits pack` of a longer row | the bits of its last `L bits width` truth values |
 | `L bytes pack` of a longer text | the bytes of its first `L bytes width` characters |
+
+`bits_pack (LONG 16r1)` packs such a longer row: `LONG BITS` have 128 truth values. With the check it is `F-bounds`; write
+`SHORTEN LONG 16r1`.
 
 ### What is always checked
 

@@ -1,0 +1,1 @@
+tests/mod/unranked.a68:5:35: error E-SYN-30: no priority is declared for the dyadic operator SET

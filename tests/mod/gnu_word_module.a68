@@ -1,0 +1,9 @@
+COMMENT Under --gnu the priority that a module publicizes for its operator SET wins over the one that --gnu gives the word (7), and what
+  the program declares wins over both. TEST comes without its priority, which the module keeps, so it has that of --gnu here and
+  its own in the module. COMMENT
+ACCESS SETTER, RANKER
+BEGIN
+  print ((whole (60 SET 6 + 2, 0), " ", whole (60 SET 6 * 2, 0), " ", whole (set_within, 0), newline));   # 5: 52, 48, 52 #
+  print ((whole (60 TEST 6 + 2, 0), " ", whole (60 TEST 6 * 2, 0), " ", whole (tested_within, 0), newline));   # 7: 56, 108; in the module 52 #
+  BEGIN PRIO SET = 8; print ((whole (3 * 60 SET 6, 0), " ", whole (60 SET 6 * 2, 0), newline)) END   # 8: 162, 108 #
+END

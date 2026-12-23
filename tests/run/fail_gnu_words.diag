@@ -1,0 +1,10 @@
+fail_gnu_words.a68:4:50: error E-SYN-30: no priority is declared for the dyadic operator SET
+fail_gnu_words.a68:5:52: error E-SYN-30: no priority is declared for the dyadic operator CLEAR
+fail_gnu_words.a68:6:51: error E-SYN-30: no priority is declared for the dyadic operator TEST
+fail_gnu_words.a68:7:52: error E-SYN-30: no priority is declared for the dyadic operator FLOOR
+fail_gnu_words.a68:8:52: error E-SYN-30: no priority is declared for the dyadic operator ANDTH
+fail_gnu_words.a68:9:51: error E-SYN-30: no priority is declared for the dyadic operator OREL
+fail_gnu_words.a68:10:51: error E-SYN-30: no priority is declared for the dyadic operator ANDF
+fail_gnu_words.a68:11:50: error E-SYN-30: no priority is declared for the dyadic operator ORF
+fail_gnu_words.a68:12:51: error E-SYN-30: no priority is declared for the dyadic operator THEF
+fail_gnu_words.a68:13:51: error E-SYN-30: no priority is declared for the dyadic operator ELSF

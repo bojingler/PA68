@@ -708,6 +708,9 @@ MOD_TESTS += tests/mod/fail_module_labels.a68 tests/mod/module_clause_labels.a68
 MOD_TESTS += tests/mod/access_pragmat_clause.a68 tests/mod/access_pragmat_call.a68 tests/mod/access_pragmat_comma.a68 tests/mod/access_pragmat_head.a68 tests/mod/access_pragmat_def.a68 tests/mod/access_pragmat_par.a68 tests/mod/access_pragmat_chain.a68 tests/mod/access_pragmat_name.a68 tests/mod/access_pragmat_given.a68 tests/mod/access_pragmat_found.a68 tests/mod/access_pragmat_found_call.a68 tests/mod/access_pragmat_regress.a68 tests/mod/access_comments.a68 tests/mod/pragmats_everywhere.a68 tests/mod/fail_pub_pragmat_packet.a68
 # (X227) a module of a packet (static storage) publicizes a FUT variable nobody assigned: AWAIT of it is F-undefined-value
 MOD_TESTS += tests/mod/fail_await_static.a68
+# (X251) the priority a module publicizes for an operator under a word of --gnu wins over that of --gnu (setter.a68, ranker.a68),
+# and a module found by a program under --gnu declares its own (unranked.a68)
+MOD_TESTS += tests/mod/gnu_word_module.a68 tests/mod/fail_gnu_word_module.a68
 # (X249) a module that declares the reserved words of the extensions (reserves.a68), found by a program that applies one and by
 # one that applies none: E-SYN-53 in the module's text (Foundation 1.7, 10.3)
 MOD_TESTS += tests/mod/fail_reserved_applied.a68 tests/mod/fail_reserved_unapplied.a68

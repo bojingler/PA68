@@ -1,0 +1,6 @@
+COMMENT A module that applies a dyadic operator SET and declares no priority for it: the modules of a program under --gnu are PA/68
+  texts (tests/mod/fail_gnu_word_module.a68). COMMENT
+MODULE UNRANKED = DEF
+  OP SET = (INT a, b) INT: a - b;
+  PUB PROC set_unranked = INT: 60 SET 6 + 2
+FED

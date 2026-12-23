@@ -1,0 +1,22 @@
+COMMENT The words that --gnu adds have a priority there without a declaration: SET, CLEAR and TEST 7; ANDTH, ANDF and THEF 3; OREL, ORF
+  and ELSF 2. An operator of the program's own under such a word takes it, which its place among operators of known
+  priorities shows. A priority that the program declares wins, in its range. COMMENT
+BEGIN
+  OP SET = (INT a, b) INT: a - b, CLEAR = (INT a, b) INT: a - b, TEST = (INT a, b) INT: a - b;
+  print ((whole (60 SET 6 * 2, 0), " ", whole (60 CLEAR 6 * 2, 0), " ", whole (60 TEST 6 * 2, 0), newline));   # (60 - 6) * 2 #
+  print ((whole (60 SET 6 + 2, 0), " ", whole (60 CLEAR 6 + 2, 0), " ", whole (60 TEST 6 + 2, 0), newline));   # (60 - 6) + 2 #
+  print ((whole (60 SET 2 ** 3, 0), " ", whole (60 CLEAR 2 ** 3, 0), " ", whole (60 TEST 2 ** 3, 0), newline));   # 60 - 8 #
+  # beside AND, which is 3, and OR, which is 2 #
+  OP ANDTH = (INT a, b) INT: a - b, ANDF = (INT a, b) INT: a - b, THEF = (INT a, b) INT: a - b,
+     OREL = (INT a, b) INT: a - b, ORF = (INT a, b) INT: a - b, ELSF = (INT a, b) INT: a - b,
+     AND = (INT a, b) INT: a - b, OR = (INT a, b) INT: a - b;
+  print ((whole (60 AND 6 ANDTH 2, 0), " ", whole (60 AND 6 ANDF 2, 0), " ", whole (60 AND 6 THEF 2, 0), newline));   # of one priority: 52 #
+  print ((whole (60 OR 6 ANDTH 2, 0), " ", whole (60 OR 6 ANDF 2, 0), " ", whole (60 OR 6 THEF 2, 0), newline));   # above OR: 56 #
+  print ((whole (60 OR 6 OREL 2, 0), " ", whole (60 OR 6 ORF 2, 0), " ", whole (60 OR 6 ELSF 2, 0), newline));   # of one priority: 52 #
+  print ((whole (60 OREL 6 AND 2, 0), " ", whole (60 ORF 6 AND 2, 0), " ", whole (60 ELSF 6 AND 2, 0), newline));   # below AND: 56 #
+  BEGIN
+    PRIO SET = 5, ANDTH = 7;
+    print ((whole (60 SET 6 * 2, 0), " ", whole (60 SET 6 + 2, 0), " ", whole (60 - 6 ANDTH 2, 0), newline))   # 48, 52, 56 #
+  END;
+  print ((whole (60 SET 6 * 2, 0), " ", whole (FLOOR - 2.5, 0), newline))
+END

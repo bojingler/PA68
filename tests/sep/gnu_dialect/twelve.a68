@@ -1,0 +1,6 @@
+ACCESS WORDS
+BEGIN
+  TWELVE a; FOUR b;
+  print ((whole (UPB a, 0), " ", whole (UPB b, 0), " ", whole (chosen (1), 0), " ", whole (chosen (2), 0), newline));
+  print ((whole (set_within, 0), " ", whole (60 SET 6 * 2, 0), newline))
+END

@@ -1,0 +1,13 @@
+> > >                  +52
+> >                 +162
+>                  +25
+> >                  +10
+>                   +3
+>                   +4
+> >                  +54
+> > input 14:1:4: error E-SYN-30: no priority is declared for the dyadic operator SET
+> input 14:1:5: error E-SYN-30: no priority is declared for the dyadic operator SET
+> > T
+>                 +108
+> >                   +6
+> 

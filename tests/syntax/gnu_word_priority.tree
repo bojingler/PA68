@@ -1,0 +1,49 @@
+packet @3:1
+  serial @3:1
+    closed @3:1
+      serial #2 @4:3
+        declarations @4:3
+          identity-decl x @4:7
+            int 10 @4:11
+            INT @4:3
+        dyadic = #4 @4:27
+          id y @4:25
+          int 10 @4:29
+        closed @5:3
+          serial #2 @5:9
+            declarations @5:9
+              prio-decl SET #5 @5:14
+            declarations @5:23
+              identity-decl z @5:27
+                dyadic SET #5 @5:34
+                  int 10 @5:31
+                  dyadic * #7 @5:40
+                    int 2 @5:38
+                    int 3 @5:42
+                INT @5:23
+            SKIP @5:45
+        closed @6:3
+          serial #2 @6:9
+            declarations @6:9
+              identity-decl q @6:13
+                int 10 @6:17
+                INT @6:9
+            SKIP @6:29
+        declarations @7:3
+          identity-decl u @7:8
+            dyadic XOR #3 @7:18
+              dyadic = #4 @7:14
+                id a @7:12
+                id b @7:16
+              id c @7:22
+            BOOL @7:3
+          identity-decl v @7:25
+            dyadic = #4 @7:43
+              dyadic + #6 @7:31
+                int 1 @7:29
+                dyadic ELEMS #8 @7:35
+                  int 2 @7:33
+                  id r @7:41
+              int 3 @7:45
+            BOOL @7:3
+        SKIP @8:3

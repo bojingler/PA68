@@ -1,0 +1,9 @@
+COMMENT The words that --gnu adds have no priority in a text read without it: SET and FLOOR are refused as FOO is, and the
+  priority that the program declares holds; XOR and ELEMS are of the standard environment. COMMENT
+BEGIN
+  INT x = 10 SET 2 * 3, y = 10 FOO 2 * 3;
+  BEGIN PRIO SET = 5; INT z = 10 SET 2 * 3; SKIP END;
+  BEGIN INT q = 10 FLOOR 2; SKIP END;
+  BOOL u = a = b XOR c, v = 1 + 2 ELEMS r = 3;
+  SKIP
+END

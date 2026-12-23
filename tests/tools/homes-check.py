@@ -13,7 +13,8 @@ for every routine whose text says "# X171c homes: OFF:REG ...":
 - a task's thunk (pa_thN, a frame of its own) names no register a home may live in;
 - with --expect FILE (lines "PROGRAM ROUTINE N": the routine of that header text has N homes at least; "PROGRAM ROUTINE
   <=N": at most), that the programs have the homes their tests are about, and none where they would cost.
-A program's FILE.flags are given to the compiler; a program it refuses fails the check unless its FILE.status says 3 (a
+A program's FILE.flags are given to the compiler; --no-gnu among them takes --gnu away, as in run-check.py (a program in
+PA/68's own dialect).  A program the compiler refuses fails the check unless its FILE.status says 3 (a
 test that the compiler is to refuse), and the refusals are counted in the last line (the review of X171c, F4).
 Usage: homes-check.py --compiler "PA68C --native ..." [--expect FILE] [--jobs N] PROGRAM...  This is a second
 implementation of the rule (patch: amdsysv.a68's line, xh_moves, emit_map_loop), not a reading of the emitter: a call is
@@ -116,12 +117,16 @@ def main():
             out = os.path.join(d, "text.s")
             fl = f[:-4] + ".flags"
             extra = open(fl).read().split() if os.path.exists(fl) else []
-            p = run_limited(a.compiler.split() + extra + ["-o", out, f], a.timeout, preexec_fn=roomy_stack)
+            command = a.compiler.split() + extra
+            if "--no-gnu" in extra: command = [w for w in command if w not in ("--gnu", "--no-gnu")]
+            p = run_limited(command + ["-o", out, f], a.timeout, preexec_fn=roomy_stack)
+            if p.returncode == 2: return f, "the compiler refused the command line: " + p.stderr.strip()[:200]
             if p.returncode != 0 or not os.path.exists(out): return f, None
             return f, check_text(open(out).read())
     failed = 0; homed = 0; routines = 0; refused = 0
     with concurrent.futures.ThreadPoolExecutor(a.jobs) as pool:
         for f, res in pool.map(one, a.files):
+            if isinstance(res, str): print(f"HOMES FAIL {f}: {res}"); failed += 1; continue
             if res is None:   # a program the compiler refuses writes no text: its test must say so
                 st = f[:-4] + ".status"
                 if os.path.exists(st) and open(st).read().strip() == "3": refused += 1
