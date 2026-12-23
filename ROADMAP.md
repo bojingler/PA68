@@ -174,7 +174,7 @@ One to three lines each, what is open and where its details are. What has been d
   ...`), `E-FFI-1` where the accessor reads it (the review of X222, P4).
 - [Beta 2] The library's hints for undeclared names: none for operators, modules in Markdown form, a directory without
   an index, a module found as an interface; the generators of module programs do not make some shapes yet
-  (`doc/validation.md`, "Generated programs with modules").
+  (`doc/validation/generated.md`, "Generated programs with modules").
 - [later] `E-MOD-3` is said twice for one clash where a head reveals two clashing modules and an access clause then
   reveals that module; identifiers do the same.
 

@@ -63,4 +63,8 @@ interface, vector storage and diagnostics.
 | Your question | Document |
 |---|---|
 | How is all this checked? | [validation.md](validation.md) |
+| Which rules does a check keep, and what ends a program that runs away? | [validation/rules.md](validation/rules.md) |
+| How is checked what no output shows? | [validation/properties.md](validation/properties.md) |
+| How are programs generated? | [validation/generated.md](validation/generated.md) |
+| What are the engines compared with? | [validation/oracles.md](validation/oracles.md) |
 | Which tests hold the Foundation's test lists? | [testlists.md](testlists.md) |

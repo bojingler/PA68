@@ -158,7 +158,7 @@ Inside the implementation:
 | `doc/native.md` | the native backend, the optimiser, the collector, and what things cost |
 | `doc/bootstrap.md` | how PA/68 is bootstrapped through GNU Algol 68 and then compiles itself |
 | `doc/web.md` | the reference interpreter built for WebAssembly and the page that runs it in a browser: what a program has there and what it has not, the examples, the package and its publication |
-| `doc/validation.md` | every check, generator and oracle, and what a change must pass |
+| `doc/validation.md`, `doc/validation/` | every check, generator and oracle, and what a change must pass |
 
 The project: `ROADMAP.md` (what comes next, the releases up to `1.0.0` and what closes each), `CHANGELOG.md` (what
 has landed, day by day), `CONTRIBUTING.md` (how to report a problem or propose a change, and the house style),
