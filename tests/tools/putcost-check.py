@@ -2,7 +2,7 @@
 """What a value written costs: bounds on time and on storage.
 
 The characters of a string, a number or a text are written to their book as many at once as the line takes
-(rt/prelude/transput.a68; doc/transput.md, "What a value written costs"); written one by one, each with a row made
+(rt/prelude/transput.a68; doc/transput/inside.md, "What a value written costs"); written one by one, each with a row made
 for it, a line of 24 characters left a kilobyte behind in a program compiled through C and took seven
 microseconds.  A result does not show that: only time and storage do (cost.py).  So tests/tools/putcost.a68 is
 compiled through C and writes, with a limit on its time and a bound on what it leaves behind, both well above what

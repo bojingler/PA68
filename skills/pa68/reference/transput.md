@@ -149,8 +149,8 @@ END
 
 ## Formats
 
-PA/68 checks the text of a format when it compiles the program (`E-SYN-46` to `E-SYN-50`; `doc/transput.md`, "The
-text of a format is checked"). The rules of RR 10.3.4 that programs get wrong:
+PA/68 checks the text of a format when it compiles the program (`E-SYN-46` to `E-SYN-50`; `doc/transput/formats.md`,
+"The text of a format is checked"). The rules of RR 10.3.4 that programs get wrong:
 
 - One pattern a picture, and a comma between pictures: `$ 3d x, b x, 2a l $`. Written without the commas it is one
   picture with the frames of three patterns.

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run programs through Algol 68 Genie and a PA/68 engine and show where their standard
-output differs: a development aid for transput work, not a check target (Genie's int width
-is 32 bits and doc/transput.md lists its deliberate differences from the Report).
+output differs: a development aid for transput work, not a check target (doc/transput/formats.md
+lists where Genie differs from the Report).
 Usage: a68g-diff.py --engine BIN [--flags "..."] [--a68g PATH] FILE..."""
 import argparse, difflib, subprocess, sys
 import limited   # (the watcher on the memory in use of the programs this tool starts)

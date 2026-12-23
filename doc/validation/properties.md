@@ -175,7 +175,7 @@ It cannot judge a trim whose bounds are expressions. The programs above are for 
 - `tests/tools/mended-check.py` asks for the end of a stream again, behind a routine that says it has mended the
   condition.
 
-`doc/transput.md`, "When the lines are written", has the rules.
+[When the lines are written](../transput/streams.md#when-the-lines-are-written) has the rules.
 
 ## Separate places for one decision
 

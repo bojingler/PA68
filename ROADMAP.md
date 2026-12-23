@@ -192,6 +192,8 @@ One to three lines each, what is open and where its details are. What has been d
   where the compiled runtime's reads let them go on (X151); at the first stage it reads a byte a system call.
 - [Beta 2] A string's book is quadratic in its lines: every newline hands the whole text to the string
   (`pa68_hand_over`, assessment A-3).
+- [later] Events the Report has none for (D32): a failing `open`, a failing read or write that a routine may have retried,
+  an interrupt, a new size of the terminal, a timer, the end of a child process.
 - [Beta 2] The prelude's tables of files and views never shrink (a `FILE` is an index the collector does not follow). A
   setter copies its view at every call (X124's `pa68_own_view`), so a loop of setters leaks a view a call, 626 bytes
   since X242; the remedy is to copy only a view that is shared, or to give views back, and either takes the loop's

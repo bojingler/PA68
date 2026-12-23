@@ -24,6 +24,11 @@ interface, vector storage and diagnostics.
 | Where do random numbers come from? | [libraries/random.md](libraries/random.md) |
 | How are my program's C libraries and symbols found? | [foreign.md](foreign.md) |
 | How do files, print and formats behave? | [transput.md](transput.md) |
+| — for channels, books, positions, rows and strings as books | [transput/files.md](transput/files.md) |
+| — for event routines, and what their answers do | [transput/events.md](transput/events.md) |
+| — for what a format may say | [transput/formats.md](transput/formats.md) |
+| — for the texts of numbers, and binary transput | [transput/values.md](transput/values.md) |
+| — for when output is seen, pipes, and a full device | [transput/streams.md](transput/streams.md) |
 | What can I expect of reals? | [floating.md](floating.md) |
 | How do I put rows on a graphics processor? | [vec.md](vec.md) |
 | What may a deterministic body or a pure routine call? | [purity.md](purity.md) |
@@ -70,6 +75,8 @@ interface, vector storage and diagnostics.
 |---|---|
 | How does the library work inside? | [libraries/inside.md](libraries/inside.md) |
 | How does a session work inside? | [repl/inside.md](repl/inside.md) |
+| How do files, events and streams work inside? | [transput/inside.md](transput/inside.md) |
+| How is a format read? | [transput/pictures.md](transput/pictures.md) |
 | How do the engines keep the rules for reals? | [floating/inside.md](floating/inside.md) |
 
 ### Devices

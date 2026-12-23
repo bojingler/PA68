@@ -1,0 +1,142 @@
+# Values in transput
+
+Which text a number has, which number a text has, how values are stored in binary, and what a list of values is taken
+apart into.
+
+## Numbers that are written
+
+`whole`, `fixed` and `float` make their digits from the exact value of the number and round once. A tie goes away from
+zero.
+
+- `fixed (0.5, 0, 2)` is `.50`, without a zero before the point.
+- Where the width is too small, places behind the point are given up first: `fixed (123.456, 5, 3)` is ` +123`. Where
+  the part before the point does not fit either, the text is all `*`.
+- Each size has the digits of its own value: a `SHORT REAL` those of its 24 bits.
+
+### What `print` and `put` do with them
+
+- A number has the width of its mode, with its sign. A blank stands before it, except at the start of a line.
+- It stands whole on one line. Where the rest of the line is too short, the next line is taken. A number wider than a
+  line fails with `F-transput`, and the line-end routine is not asked.
+- A complex number is its real part, a blank and `I`, and its imaginary part.
+
+## The digits of pictures
+
+A picture writes the digits that `fixed` and `float` give. So formatted and formatless output of a value agree:
+
+```algol68 program
+BEGIN
+  printf (($ zd.3d l $, 2.6675));
+  print ((fixed (2.6675, 0, 3), newline));
+  printf (($ d.d l $, 2.25));
+  printf (($ +d.16d e+3d l $, 1.0e-300))
+END
+```
+```output
+ 2.667
+2.667
+2.3
++1.0000000000000000e-300
+```
+
+2.6675 is written with 2.667, because the `REAL` lies a little below the tie. 2.25 is a true tie.
+
+- What is written with 17 significant digits is read back as the same `REAL`. A `SHORT REAL` needs 9, a `LONG REAL` 21.
+- A rounding that makes a new digit takes one power of ten more.
+
+### Values that are no number
+
+An infinity, or a result that is undefined, has no digits under a picture. It is a value error. Such values arise only
+where the [check of real results](../options.md#the-checks) is off.
+
+## Numbers that are read
+
+### Integers
+
+An integer beyond its mode is a value error. The least and the greatest value of every size can be read.
+
+### Reals
+
+A real is the correctly rounded value of its text. A tie goes to the even neighbour.
+
+| Read into | Rounded to |
+|---|---|
+| `SHORT REAL` | 24 significant bits |
+| `REAL` | 53 |
+| `LONG REAL`, `LONG LONG REAL` | 64 |
+| the two smallest sizes | read as `REAL` and shortened |
+
+- A text beyond the largest value is a value error.
+- A text nearer to zero than half the smallest value is zero.
+- An exponent that no `INT` holds is a value error, whatever its sign.
+
+The interpreter of the bootstrap stage reads a `LONG REAL` as binary64.
+
+## `string_to_real` in the GNU layer
+
+With `--gnu` a program has `string_to_real (s, r)`, `string_to_long_real` and `string_to_long_long_real`. They yield
+whether `r` was given a value. There is no `string_to_int`.
+
+| Place in `s` | What it is |
+|---|---|
+| `s[1]` | the sign: `"+"`, or anything else for minus |
+| from `s[2]` | digits, with a point or without one |
+| `^` | the times-ten mark; behind it the exponent, which begins with its sign |
+
+A digit is `0` to `9`, `a` to `f` for ten to fifteen, or a blank for zero. So `e` is a digit and no exponent.
+
+- The value is correctly rounded from all digits.
+- Another character, or a value beyond the largest, yields `FALSE`, and `r` stays as it was.
+- An empty text fails with `F-bounds`.
+
+### Where GNU Algol 68 differs
+
+Its programs leave the exponent out, round at every digit, and keep no more digits than `real_width`. They take a blank
+and an unknown character for -1, and yield `TRUE` with an infinity beyond the largest value.
+
+## Binary transput
+
+`put_bin`, `get_bin`, `write_bin` and `read_bin` store a value as characters of the book (RR 10.3.6):
+
+| Value | Characters |
+|---|---|
+| an integer, or bits | the bytes of its own size, 1, 2, 4, 8 or 16, the least significant first |
+| a real | the bytes of its format: 1 for the two smallest sizes, 4, 8, or 16 for `LONG REAL`, of which six are zero |
+| a complex number | two reals of its size |
+| a truth value | 1 |
+| a character | 4, its code point |
+| a row of characters | 4 for each |
+
+- No count stands before a row: the row that is read into says how many.
+- Binary transput is possible on books in memory and on files opened by their name, not on the standard input and
+  output.
+- A file gets these characters as UTF-8, and the character 10 as the end of a line, which is read back as 10. So such
+  files are for PA/68 alone.
+
+## What a list is taken apart into
+
+A row, a structure, or a name of one in the list of `print` or `read` is taken as its elements or fields, in their order
+(RR 10.3.2.3).
+
+```algol68 program
+BEGIN
+  STRUCT (INT number, STRING name) entry = (7, "seven");
+  [] INT row = (1, 2, 3);
+  printf (($ 3(d ","), d "=", 5a l $, row, entry))
+END
+```
+```output
+1,2,3,7=seven
+```
+
+### `BYTES`
+
+A `BYTES` value is taken as its row of characters (RR 10.2.2.h). So `print` writes all `bytes_width` of them, also the
+null characters behind a short text. `read` fills the row, and a picture needs as many `a` frames.
+
+## How this is checked
+
+- `make check-lib` reads and writes generated numbers and compares them with exact rational arithmetic: ties, their
+  neighbours, and the ends of the range.
+- `tests/run`: `realread`, `expframe`, `realdigits`, `read_int_ends*` and `gnu_string_to_real`.
+- `tests/transput`: `binary`, `binsizes`, `bytes`, `fmtround` and `readreal`.

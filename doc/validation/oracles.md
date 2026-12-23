@@ -13,7 +13,7 @@ What the engines are compared with, beside each other. The targets are in [Valid
 
 ### Where Genie differs
 
-`doc/transput.md` lists the known differences in transput.
+[Where Algol 68 Genie differs](../transput/formats.md#where-algol-68-genie-differs) lists the known differences in transput.
 
 ### Where GNU Algol 68 differs
 

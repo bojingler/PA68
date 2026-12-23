@@ -3,7 +3,7 @@ COMMENT event_turns - (X238; Foundation 3.8, 10.3, Amendment 2) an event routine
   condition again behind every TRUE (RR 10.3.1.6.e to g, 10.3.3.1.a, 10.3.3.2.c), and where something the test depends
   on has changed the event is not "not mended" (D118).  The changes here are of what Foundation 3.8 names (the book
   linked to the file, its position, the logical end), so that they are changes by the Amendment's words and by the
-  wider state PA/68 compares (doc/transput.md): three calls that change and leave the condition, then one that mends.
+  wider state PA/68 compares (doc/transput/events.md): three calls that change and leave the condition, then one that mends.
   (a) the end of a line under formatless output of a string: the position goes to the end of the next line; (b) the
   same under a format (check pos); (c) a number that does not fit the rest of its line: the position goes to the same
   place on the next line, where it does not fit either; (d) the end of a page: the position goes to the end of the next

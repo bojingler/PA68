@@ -140,7 +140,7 @@ Using the tools:
 | `doc/differences.md` | what PA/68 leaves out, with what to write instead, and what it accepts beyond the Report |
 | `doc/diagnostics.md` | every code a tool says (`E-`, `W-`, `F-`), with a test that shows it |
 | `doc/repl.md` | the interactive engine `pa68i` and its sessions |
-| `doc/transput.md` | the Report's transput and formats as PA/68 implements them, and what it adds |
+| `doc/transput.md`, `doc/transput/` | files, event routines, formats, numbers as text, streams, and what PA/68 adds to the Report's transput |
 | `doc/modules.md` | how modules are found, elaborated and compiled by themselves |
 | `doc/libraries.md`, `doc/libraries/` | the library modules: rows, parallel maps, reductions, scans and sorts, random numbers, texts, characters, encodings, and how to write routines of the same kind |
 | `doc/foreign.md` | how a program's C libraries and symbols are found, what is refused, and what to do then |

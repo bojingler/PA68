@@ -1,5 +1,5 @@
 COMMENT The digits of a real are those of its value, however many are asked for, and they are made only as far as
-they are asked for (the conversions of the runtime core work in place: doc/transput.md, "What a conversion costs").
+they are asked for (the conversions of the runtime core work in place: doc/transput/inside.md, "What a conversion costs").
 Every digit of a power of two; the cut among the zeros before the first digit, at it, and behind the last one; the
 1074 digits behind the point of the smallest real, the 309 before the point of the largest, the 302 of 2^1000; a
 SHORT REAL and a LONG REAL have the digits of their own values.  A real that is read: an exponent that alone says

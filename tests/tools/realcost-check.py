@@ -2,7 +2,7 @@
 """What a conversion between a real and its text costs: bounds on time and on storage.
 
 The digits of a real are made in place and only as far as they are asked for, and a real is read in place (the
-runtime core's NUMTEXT and BIGNUM; doc/transput.md, "What a conversion costs").  A result does not show a conversion
+runtime core's NUMTEXT and BIGNUM; doc/transput/inside.md, "What a conversion costs").  A result does not show a conversion
 that makes every digit of 1.0e-4900 to write six zeros, nor one that makes its number anew at every step: only time
 and storage do.  So tests/tools/realcost.a68 is compiled through C, where nothing a program has made is given back
 and the largest resident set of a run is what its conversions left, and runs each of these with a limit on its time

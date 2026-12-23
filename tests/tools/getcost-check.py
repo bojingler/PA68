@@ -3,7 +3,7 @@
 
 Formatless input put the text of every value together from strings, with a row made for every character it
 tested, and a stream that was read kept every line it had read, copying them all whenever their row grew
-(rt/prelude/transput.a68; doc/transput.md, "What a value read costs"): in a program compiled through C a line of
+(rt/prelude/transput.a68; doc/transput/inside.md, "What a value read costs"): in a program compiled through C a line of
 forty characters left four kilobytes behind, an integer a kilobyte and a half.  A result does not show that: only
 time and storage do (cost.py).  So tests/tools/getcost.a68 is compiled through C and reads, with a limit on its time
 and a bound on what it leaves behind, both well above what it takes and well below what it took:
