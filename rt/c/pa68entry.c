@@ -115,7 +115,7 @@ pa_wide pa_x_wipow(pa_wide a, pa_int b, int64_t node) { return pa_wipow(a, b, no
 pa_int pa_x_wsign_i(pa_wide a) { return pa_wsign_i(a); }
 pa_uwide pa_x_wshl(pa_uwide b, pa_int n) { return pa_wshl(b, n); }
 pa_uwide pa_x_wshr(pa_uwide b, pa_int n) { return pa_wshr(b, n); }
-pa_bool pa_x_welem(pa_int i, pa_uwide b) { return pa_welem(i, b); }
+pa_bool pa_x_welem(pa_int i, pa_uwide b, int64_t node) { return pa_welem(i, b, node); }
 pa_wide pa_x_wide_of_whole(pa_lreal f) { return pa_wide_of_whole(f); }
 pa_wide pa_x_wentier(pa_lreal x, int64_t node) { return pa_wentier(x, node); }
 pa_wide pa_x_wround(pa_lreal x, int64_t node) { return pa_wround(x, node); }
@@ -158,7 +158,7 @@ pa_int pa_x_sign_i(pa_int a) { return pa_sign_i(a); }
 pa_int pa_x_sign_r(pa_real a) { return pa_sign_r(a); }
 pa_bits pa_x_shl(pa_bits b, pa_int n) { return pa_shl(b, n); }
 pa_bits pa_x_shr(pa_bits b, pa_int n) { return pa_shr(b, n); }
-pa_bool pa_x_elem(pa_int i, pa_bits b) { return pa_elem(i, b); }
+pa_bool pa_x_elem(pa_int i, int wd, pa_bits b, int64_t node) { return pa_elem(i, wd, b, node); }
 pa_bits pa_x_bit(pa_int i) { return pa_bit(i); }
 pa_real pa_x_rm_outcome(pa_real v, pa_int st) { return pa_rm_outcome(v, st); }
 pa_real pa_x_rm_exp(pa_real x) { return pa_rm_exp(x); }

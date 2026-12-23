@@ -1674,6 +1674,8 @@ check-limits: stage0 runtime $(addprefix $(S1)/,$(SHIPPED_S1))
 > python3 tests/tools/rows-check.py --jobs 24 $(ROWS_ENGINES) tests/rows/beyond.a68 tests/rows/beyond.cases tests/rows/trims.a68 tests/rows/trims.cases tests/rows/flat.a68 tests/rows/flat.cases \
 >   tests/rows/ends.a68 tests/rows/ends.cases
 > PA68_GC=stress,poison python3 tests/tools/rows-check.py --jobs 24 $(ROWS_NATIVE) tests/rows/flat.a68 tests/rows/flat.cases
+# (X251) ELEM of bits is a subscript (RR 10.2.3.8.k): a place outside the width fails at the formula, at every size, on every engine
+> python3 tests/tools/rows-check.py --jobs 24 $(ROWS_ENGINES) tests/rows/elem.a68 tests/rows/elem.cases
 # (X91) the tools as a user starts them, under the stack limit of a shell and not of these recipes: the rule of
 # src/sysio/ownstack.c on a program linked with that object, the object in every program of the stage, the compiler
 # alone on native text, and the lines of the README's first program as they stand there

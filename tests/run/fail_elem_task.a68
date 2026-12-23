@@ -1,0 +1,12 @@
+COMMENT ELEM of bits is a subscript of the row of its truth values (RR 10.2.3.8.k): a place outside 1 to L bits width is the
+  failure of the bounds, here in the bodies of a parallel loop.  The bodies with a place inside the width come to their
+  value; of those outside, the one with the least index says the failure, with its place in the text and its path. COMMENT
+BEGIN
+  LONG BITS wide = LONG 16r80000000000000000000000000000001;
+  [] BOOL inside = DPAR FOR i TO 128 DO i ELEM wide OD;
+  INT n := 0; FOR i TO UPB inside DO (inside[i] | n +:= 1) OD;
+  print ((whole (n, 0), " ", inside[1], inside[2], inside[127], inside[128], newline));
+  SHORT BITS b = SHORT 16r0000ffff;
+  [] BOOL beyond = DPAR FOR i TO 40 DO (i + 10) ELEM b OD;
+  print (("not reached", newline))
+END

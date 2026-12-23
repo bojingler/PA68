@@ -685,7 +685,13 @@ DEF
     "static inline pa_int pa_wsign_i(pa_wide a) { return a > 0 ? 1 : a < 0 ? -1 : 0; }",
     "static inline pa_uwide pa_wshl(pa_uwide b, pa_int n) { return n >= 128 ? 0 : n <= -128 ? 0 : n >= 0 ? b << n : b >> (-n); }",
     "static inline pa_uwide pa_wshr(pa_uwide b, pa_int n) { return pa_wshl(b, -n); }",
-    "static inline pa_bool pa_welem(pa_int i, pa_uwide b) { return (i >= 1 && i <= 128) ? (pa_bool)((b >> (128 - i)) & 1) : 0; }",
+    "/* ELEM (RR 10.2.3.8.k: a subscript of the row of truth values): the truth value at place i of wd bits, counted from 1 at the",
+    "   most significant.  Outside 1 to wd a failure under the bounds check, else false; one unsigned comparison finds both ends */",
+    "static inline pa_bool pa_welem(pa_int i, pa_uwide b, int64_t node) {",
+    "  uint64_t at = (uint64_t)128 - (uint64_t)i;",
+    "  if (__builtin_expect(at >= 128, 0)) { if (PA_CHECK_BOUNDS) pa_fail(""bounds"", node, ""index outside the width of the bits""); return 0; }",
+    "  return (pa_bool)((b >> at) & 1);",
+    "}",
     "/* (X187) the same for the FP80 sizes into 128 bits: below 2^63 in magnitude through the 64-bit conversion toward zero; an",
     "   FP80 at or beyond 2^63 in magnitude is an integer already (its significand has 64 bits, the leading one among them),",
     "   whose low 128 bits are its significand shifted by its exponent: the value itself within the 128-bit integers */",
@@ -820,7 +826,11 @@ DEF
     "static inline pa_int pa_sign_r(pa_real a) { return a > 0.0 ? 1 : a < 0.0 ? -1 : 0; }",
     "static inline pa_bits pa_shl(pa_bits b, pa_int n) { return n >= 64 ? 0 : n <= -64 ? 0 : n >= 0 ? b << n : b >> (-n); }",
     "static inline pa_bits pa_shr(pa_bits b, pa_int n) { return pa_shl(b, -n); }",
-    "static inline pa_bool pa_elem(pa_int i, pa_bits b) { return (i >= 1 && i <= 64) ? (pa_bool)((b >> (64 - i)) & 1) : 0; }",
+    "static inline pa_bool pa_elem(pa_int i, int wd, pa_bits b, int64_t node) {   /* (pa_welem''s remark) */",
+    "  uint64_t at = (uint64_t)wd - (uint64_t)i;",
+    "  if (__builtin_expect(at >= (uint64_t)wd, 0)) { if (PA_CHECK_BOUNDS) pa_fail(""bounds"", node, ""index outside the width of the bits""); return 0; }",
+    "  return (pa_bool)((b >> at) & 1);",
+    "}",
     "static inline pa_bits pa_bit(pa_int i) { return (i >= 1 && i <= 64) ? (pa_bits)1 << (64 - i) : 0; }",
     "/* the elementary functions: the runtime core''s REALMATH (WP L2, correctly rounded, one implementation for every engine); a",
     "   status tells what IEEE 754 would have signalled and becomes the infinity, NaN or zero of the format here; the engines'' result",
@@ -1276,6 +1286,6 @@ DEF
     "}"
   );
   # (M3) a hash of the header, a part of an interface's abi (src/driver/pa68c.a68): objects made under another runtime header are refused #
-  PUB STRING c_header_hash = "f1453a22d86618bf";
+  PUB STRING c_header_hash = "0e8954e226101926";
   SKIP
 FED

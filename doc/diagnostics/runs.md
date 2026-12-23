@@ -63,9 +63,11 @@ For `PR profile ... PR` the message names `--report`.
 - a subscript, a trim or a dimension that is outside its row;
 - rows of other bounds assigned to a name that is not flexible;
 - a display of rows whose rows have different bounds;
+- a place outside 1 to `L bits width` in `ELEM` of bits, which is a subscript of its truth values;
 - a text too long for `bytes pack`.
 
-The [`bounds` check](../options.md#the-checks) finds them. The reference interpreter always checks.
+The [`bounds` check](../options.md#the-checks) finds them. The reference interpreter always checks rows; `ELEM` it
+checks where the check is on.
 
 ### `F-division-by-zero`
 

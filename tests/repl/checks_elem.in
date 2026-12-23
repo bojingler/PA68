@@ -1,0 +1,20 @@
+SHORT SHORT BITS b = SHORT SHORT 16r8001
+LONG BITS w = LONG 16r80000000000000000000000000000001
+PURE PROC at = (INT i) BOOL: i ELEM b
+MODE Kept = [1 : 2 + ABS (17 ELEM b)] INT
+at (16)
+at (17)
+0 ELEM w
+PR check no-bounds PR
+at (17)
+0 ELEM w
+MODE Loose = [1 : 2 + ABS (17 ELEM b)] INT
+BEGIN Kept k; UPB k END
+PURE PROC at_off = (INT i) BOOL: i ELEM b
+[] BOOL r = DPAR FOR i TO 18 DO i ELEM b OD
+r
+PR check bounds PR
+at_off (17)
+129 ELEM w
+BEGIN Loose k; UPB k END
+[] BOOL t = DPAR FOR i TO 18 DO i ELEM b OD

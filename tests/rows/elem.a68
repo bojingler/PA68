@@ -1,0 +1,60 @@
+COMMENT ELEM of bits inside and outside the width of its bits, on every engine.  RR 10.2.3.8.k writes it as a subscript of
+  the row of truth values, whose bounds are 1 and L bits width: a place outside them is the failure of the bounds under
+  the bounds check, at the formula (tests/run/elem_unchecked.a68 is the same without the check).  The standard input
+  names the case and a place; tests/tools/rows-check.py runs the cases of elem.cases.  What each must yield is worked out
+  from the denotations below, not taken from an engine. COMMENT
+BEGIN
+  INT which; read (which);
+  PROC number = INT: BEGIN INT how, off; read ((how, off)); (how = 0 | off |: how = 1 | max_int - off | - max_int - 1 + off) END;
+  INT place = number;
+  SHORT SHORT SHORT BITS b8 = SHORT SHORT SHORT 16ra5;
+  SHORT SHORT BITS b16 = SHORT SHORT 16rb00d;
+  SHORT BITS b32 = SHORT 16rc0f00019;
+  BITS b64 = 16rd00ff00f12345677;
+  LONG BITS b128 = LONG 16re00000000000000180000000ffff0a3b;
+  LONG LONG BITS b256 = LONG LONG 16r80000000000000010000000000000003;
+  PROC yes = (BOOL b) VOID: print ((b | "yes" | "no"));
+  { a place the program computes, at every size }
+  PROC at8 = VOID: yes (place ELEM b8);
+  PROC at16 = VOID: yes (place ELEM b16);
+  PROC at32 = VOID: yes (place ELEM b32);
+  PROC at64 = VOID: yes (place ELEM b64);
+  PROC at128 = VOID: yes (place ELEM b128);
+  PROC at256 = VOID: yes (place ELEM b256);
+  { the truth value decides at once, is negated, is kept }
+  PROC if32 = VOID: IF place ELEM b32 THEN print ("then") ELSE print ("else") FI;
+  PROC if128 = VOID: IF place ELEM b128 THEN print ("then") ELSE print ("else") FI;
+  PROC not64 = VOID: yes (NOT (place ELEM b64));
+  PROC kept64 = VOID: BEGIN BOOL k := TRUE; k := place ELEM b64; INT n = (k | 1 | 0); print (whole (n, 0)) END;
+  { the bits from a variable, a row, a field, a parameter, a formula }
+  PROC var64 = VOID: BEGIN BITS v := NOT b64; v := NOT v; yes (place ELEM v) END;
+  PROC row16 = VOID: BEGIN [1 : 3] SHORT SHORT BITS r; r[1] := r[3] := NOT b16; r[2] := b16; INT k := 2; yes (place ELEM r[k]) END;
+  PROC row128 = VOID: BEGIN [1 : 3] LONG BITS r; r[1] := r[3] := NOT b128; r[2] := b128; INT k := 2; yes (place ELEM r[k]) END;
+  PROC field32 = VOID: BEGIN STRUCT (SHORT BITS above, bits, below) s; above OF s := below OF s := NOT b32; bits OF s := b32; yes (place ELEM bits OF s) END;
+  PROC given = (INT i, BITS b) BOOL: i ELEM b;
+  PROC param64 = VOID: yes (given (place, b64));
+  PROC formula64 = VOID: yes ((place + 1) ELEM (b64 SHR 1));
+  { constant places: the ends of the width and beside them }
+  PROC first8 = VOID: yes (1 ELEM b8);
+  PROC last8 = VOID: yes (8 ELEM b8);
+  PROC ninth8 = VOID: yes (9 ELEM b8);
+  PROC zero16 = VOID: yes (0 ELEM b16);
+  PROC last32 = VOID: yes (32 ELEM b32);
+  PROC next32 = VOID: yes (33 ELEM b32);
+  PROC last64 = VOID: yes (64 ELEM b64);
+  PROC zero64 = VOID: yes (0 ELEM b64);
+  PROC next64 = VOID: yes (65 ELEM b64);
+  PROC minus64 = VOID: yes (- 1 ELEM b64);
+  PROC high128 = VOID: yes (64 ELEM b128);
+  PROC low128 = VOID: yes (65 ELEM b128);
+  PROC last128 = VOID: yes (128 ELEM b128);
+  PROC next128 = VOID: yes (129 ELEM b128);
+  PROC far128 = VOID: yes (4294967297 ELEM b128);
+  PROC both64 = VOID: yes (70 ELEM 16r7fffffffffffffff);
+  PROC within64 = VOID: yes (2 ELEM 16r7fffffffffffffff);
+  print (("begun", newline));
+  CASE which IN at8, at16, at32, at64, at128, at256, if32, if128, not64, kept64, var64, row16, row128, field32, param64, formula64,
+       first8, last8, ninth8, zero16, last32, next32, last64, zero64, next64, minus64, high128, low128, last128, next128, far128, both64, within64
+  OUT print ("no such case") ESAC;
+  print (newline)
+END

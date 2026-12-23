@@ -7,7 +7,12 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-23
 
-- **X250f**: `get bin` gives every character that `put bin` put, in a book that is read in again too. In a file on the
+- **X251a**: `n ELEM b` with a place the bits have not (`0 ELEM b`, `70 ELEM b`) is `F-bounds` at the formula under the
+  bounds check, on every engine and at every size: the Report writes it as a subscript (RR 10.2.3.8.k). It ended the
+  reference interpreter of the first stage with its host's error and was `FALSE` elsewhere, which it still is where the
+  check is off, now on every engine. Natively the operator is written in place: a constant place needs no test, and a
+  loop over the bits of a word is a tenth and more faster than before; through C it takes up to a tenth longer.
+- **X250f** `03a2fe3`: `get bin` gives every character that `put bin` put, in a book that is read in again too. In a file on the
   stand back channel or an associated string a byte 12 of a value was taken for the end of a page: a wrong value
   without a word (-1.0 for -2.0), or a failure. Such a book also keeps its characters when it is written a second time,
   and `put bin` replaces a 10 or a 12 where it stands. A line that the program ended between two values is passed with
@@ -16,22 +21,22 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   the form feed). On an output stream a byte 10 or 12 put over a character behind `backspace` is `F-transput`: the line
   ended there, and the file held another value. `tests/tools/bookops-check.py` holds binary transput to a model of the
   book.
-- **X250e**: the browser's engine reads what is no number from a binary file as no number (without the check `real`):
+- **X250e** `ddcee60`: the browser's engine reads what is no number from a binary file as no number (without the check `real`):
   the NaN that an operation of a `LONG REAL` makes had the bytes of the x87 format there, which are a number in
   another, and the program got 0.
-- **X250d**: `get bin` reads every value of the two smallest reals: 256 to 448 of a `SHORT SHORT REAL` and 4 and 6 of a
+- **X250d** `93a1971`: `get bin` reads every value of the two smallest reals: 256 to 448 of a `SHORT SHORT REAL` and 4 and 6 of a
   `SHORT SHORT SHORT REAL` ended the program with `F-real-exception`, because their bytes were taken for infinities.
   Without the check `real` an infinity of these sizes came back from a binary file as one, and comes back as no number.
-- **X250c**: what `put` and `putf` write of a bits value is read back. `get` lost the upper half of a `LONG BITS`
+- **X250c** `884811f`: what `put` and `putf` write of a bits value is read back. `get` lost the upper half of a `LONG BITS`
   without a word and took a blank or the end of a line before a truth value for an error; `putf` wrote digits of
   another number for a `LONG BITS` whose first bit is set, and for the least `LONG INT`; `getf` cut off digits that
   denote more bits than the size has, which is a value error now.
-- **X250b**: `get`, `read`, `getf` and `readf` take complex numbers of every size, alone, in rows and in structures,
+- **X250b** `5a536ee`: `get`, `read`, `getf` and `readf` take complex numbers of every size, alone, in rows and in structures,
   each part rounded once in the format of the size. A `LONG COMPL` or a `SHORT COMPL` was read as two reals, so the
   `I` that `put` writes between them was a character error, and a complex pattern was a value error for them. What was
   taken for them is refused now: a text of two reals without the mark, and two real pictures, or two `g`, for one
   number. As in the Report each part is given when it is read, and the second is read also where the first does not fit.
-- **X250a**: a `SHORT SHORT REAL` and a `SHORT SHORT SHORT REAL` are read in their own formats, with and without a
+- **X250a** `e09d165`: a `SHORT SHORT REAL` and a `SHORT SHORT SHORT REAL` are read in their own formats, with and without a
   format text: they were read as `REAL` and shortened, so a text beside the middle of two values was rounded twice
   (`1.0625000000000000000000000001` was 1.0, now 1.125), and one beyond the largest value (`465`) ended the program with
   `F-real-exception` where the routine for value errors is called now.

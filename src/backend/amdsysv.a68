@@ -1598,6 +1598,15 @@ DEF
                  THEN "$" + (wide_is_negative (v) | "-" | "") + wide_digits (v) ELSE "" FI
             FI
       END;
+    { the value of an integral constant from 1 to top, 0 for another constant and where x is none }
+    PROC const_within = (INT x, INT top) INT:
+      BEGIN Instr cx = instrs[x];
+            IF op OF cx /= io_const OR kd (mode OF cx) /= mk_int THEN 0
+            ELIF a OF cx = 0 THEN (c OF cx >= 1 AND c OF cx <= top | c OF cx | 0)
+            ELSE Wide v = wide_of_text (symbols[a OF cx]);
+                 (wide_sign (v) > 0 AND wide_compare (v, wide_of_long (LENG top)) <= 0 | SHORTEN long_of_wide (v) | 0)
+            FI
+      END;
     { 1 when x is an integral constant that is neither 0 nor -1 (a divisor needing no checks), else 0 }
     PROC safe_divisor = (INT x) INT:
       BEGIN Instr cx = instrs[x];
@@ -4579,8 +4588,29 @@ DEF
                 ELSE load_uint (a1, "%rdi"); load_int (a2, "%rsi"); line (("        call pa_x_", (v = 1 | "shl" | "shr"))); store_bits_result FI
               END,
               BEGIN
-                IF s2 = 16 THEN helper ("pa_x_welem", FALSE)
-                ELSE load_int (a1, "%rdi"); line (("        addq $", w (64 - 8 * s2), ", %rdi")); load_uint (a2, "%rsi"); line ("        call pa_x_elem"); IF dst /= "" THEN line (("        movb %al, 0", dst)) FI FI
+                { ELEM of bits: place i, counted from 1 at the most significant of the width wd, is bit wd - i.  RR 10.2.3.8.k writes
+                  it as a subscript of the row of truth values: outside 1 to wd it fails under the bounds check and yields FALSE
+                  without it.  wd - i as an unsigned number is below wd for the places of the width and for no other integer, so one
+                  comparison finds both ends: checked, it jumps to the failure in the cold part (cold_line); unchecked, over the bit
+                  test, with the carry clear, as jae finds it, which is FALSE.  A constant place of the width is compared with
+                  nothing.  The bit goes into the carry (btq takes its number modulo 64: the word of a 128-bit operand is chosen
+                  before) }
+                INT wd = 8 * s2; INT at = const_within (a1, wd);
+                IF at > 0 THEN
+                  IF s2 = 16 THEN line (("        movq ", (wd - at >= 64 | addr (a2, 8) | val (a2)), ", %rax")) ELSE load_uint (a2, "%rax") FI;
+                  line (("        btq $", w ((wd - at) MOD 64), ", %rax"))
+                ELSE STRING back = const_label; BOOL checked = bounds OF checks_here; STRING outside = (checked | const_label | back);
+                     load_int (a1, "%rdx"); line (("        movl $", w (wd), ", %ecx")); line ("        subq %rdx, %rcx");
+                     line (("        cmpq $", w (wd), ", %rcx")); line (("        jae ", outside));
+                     IF s2 = 16 THEN
+                       line (("        movq ", val (a2), ", %rax")); line ("        testb $64, %cl"); line (("        cmovneq ", addr (a2, 8), ", %rax"))
+                     ELSE load_uint (a2, "%rax")
+                     FI;
+                     line ("        btq %rcx, %rax"); line ((back, ":"));
+                     IF checked THEN cold_line ((outside, ":")); colding := TRUE; fail_call ("bounds", i, "index outside the width of the bits"); colding := FALSE FI
+                FI;
+                STRING target = fused_target (r, i);
+                IF target /= "" THEN line (("        jnc ", target)) ELSE setcc_bool ("c") FI
               END,
               { complex numbers: the parts in xmm0 and xmm1 (a), xmm2 and xmm3 (b); the x87 format in the temporaries }
               BEGIN { compl re, im, neg, conj, id, abs, arg, i, pow, parts }

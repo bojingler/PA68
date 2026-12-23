@@ -122,8 +122,9 @@ DEF
   PUB PROC run_program = (Program p, ModeTable t, IrUnit u, BOOL trace, [] INT unit_checks, [] STRING program_args, REF SessionFrames session) INT:   # the exit status #
   # program args: the command line of the interpreted program, element 1 its name; session: the frames of the module routines
     an earlier run of the same session left (the first UPB frames modules are not run again), extended by this run's;
-    unit checks: the checks of every unit (X183: bit 2 the overflow check, bit 4 the real check; the bounds are always
-    checked here), those a session's input was compiled under #
+    unit checks: the checks of every unit (X183: bit 1 the bounds check, bit 2 the overflow check, bit 4 the real check),
+    those a session's input was compiled under.  The bounds of a row are always checked here: the bounds check decides for
+    ELEM alone, and for a failure the prelude raises under it (X251), whose results without it are defined #
   BEGIN
     [] Instr instrs = instrs OF u; [] Routine routines = routines OF u; [] INT extra = extra OF u;
     [] Node nodes = nodes OF p; [] TOKEN toks = tokens OF p; [] STRING symbols = symbols OF p; [] Unit units = units OF p;
@@ -132,15 +133,15 @@ DEF
       that input was compiled under, and so does a bound of a mode declared there, which is lowered where a later input
       applies the mode (a plain bound: bound_value in the lowering), as the compiled session keeps its code and asks the
       checks of a node.  An operation whose node lies in no unit takes those of the run's newest unit, the checks now in
-      force, as the compiled session's attempt does.  Asked only where an operation has overflowed, divided by zero or
-      left the reals; where every unit has the same checks (a program) no unit is looked up, elsewhere the unit of the
+      force, as the compiled session's attempt does.  Asked only where an operation has overflowed, divided by zero, left
+      the reals or asked for a place outside its bits (X251); where every unit has the same checks (a program) no unit is looked up, elsewhere the unit of the
       node asked before is tried first COMMENT
     INT nu_checks = UPB unit_checks;
     BOOL checks_alike = BEGIN BOOL a := TRUE; FOR q FROM 2 TO nu_checks DO IF unit_checks[q] /= unit_checks[1] THEN a := FALSE FI OD; a END;
     INT checks_unit := 0;   { the unit of the node asked before: 0, none }
     PROC holds_node = (INT q, INT node) BOOL: (node > node_base OF units[q] | node <= node_base OF units[q] + node_count OF units[q] | FALSE);
     PROC checks_of = (INT node) INT:
-      IF nu_checks < 1 THEN 6
+      IF nu_checks < 1 THEN 7
       ELIF checks_alike THEN unit_checks[1]
       ELSE
         IF (checks_unit > 0 | NOT holds_node (checks_unit, node) | TRUE) THEN
@@ -2858,6 +2859,8 @@ DEF
       assigning operator then leaves its name as it was (the failure is raised by hole, from the flags) }
     PROC overflow_on = (INT node) BOOL: ODD (checks_of (node) OVER 2);
     PROC real_on = (INT node) BOOL: ODD (checks_of (node) OVER 4);
+    PROC bounds_on = (INT node) BOOL: ODD (checks_of (node));
+    STRING outside_bits = "index outside the width of the bits";   { (X251) the words of the compiled engines }
     COMMENT OVER and MOD by -1 never reach the host's division: min int OVER -1 wraps to min int (D27) and
       the machine instruction would trap.  (X183) That quotient is the one that overflows: under the check it is the
       failure "integral overflow in OVER" (hole raises it from the flag), as on the compiled engines COMMENT
@@ -3267,7 +3270,13 @@ DEF
     PROC hole_bits_shr = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN r := bits_of (a1) SHR SHORTEN int_of (a2) END;
     PROC hole_bits_elem = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
-      BEGIN r := (SHORTEN int_of (a1) + host_bits - width_of_size (psize)) ELEM bits_of (a2)   # bit 1 is the first of the width # END;
+      { (X251, RR 10.2.3.8.k) a subscript of the row of truth values: outside the width the failure under the bounds check, else FALSE }
+      BEGIN LONG INT place = int_of (a1); INT width = width_of_size (psize);
+            IF place >= LENG 1 AND place <= LENG width THEN r := (SHORTEN place + host_bits - width) ELEM bits_of (a2)   # bit 1 is the first of the width #
+            ELIF bounds_on (node) THEN fail (task, "bounds", node, outside_bits); set := FALSE
+            ELSE r := FALSE
+            FI
+      END;
     PROC hole_bits_leng = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN r := bits_of (a1) END;
     PROC hole_bits_set = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
@@ -3871,7 +3880,8 @@ DEF
               wide_compare_unsigned (wide_or (x, y), x) = 0,                                                  # bits ge #
               boxed_wide (x), boxed_wide (x), boxed_wide (x),                                                 # bits abs leng shorten #
               boxed_wide (wide_shl (x, SHORTEN int_of (a2))), boxed_wide (wide_shr (x, SHORTEN int_of (a2))),   # bits shl shr #
-              wide_elem (SHORTEN int_of (a1), y),                                                             # bits elem #
+              (LONG INT place = int_of (a1);                                                                  # bits elem (X251: hole_bits_elem) #
+               IF place >= LENG 1 AND place <= LENG wide_bits THEN wide_elem (SHORTEN place, y) ELIF bounds_on (node) THEN failed ("bounds", outside_bits) ELSE FALSE FI),
               boxed_wide (wide_of_real (low_bits_of (whole_of (real_of (a1), FALSE), two_to_127))),          # real entier #
               boxed_wide (wide_of_real (low_bits_of (whole_of (real_of (a1), FALSE), two_to_127))),          # real floor #
               boxed_wide (wide_of_real (low_bits_of (whole_of (real_of (a1), TRUE), two_to_127)))            # real round #

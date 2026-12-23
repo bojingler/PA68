@@ -147,8 +147,11 @@ the rules allow.
 | `trims.a68` | every form of trimmer, for names and values |
 | `ends.a68` | short rows that end at `max int`, or begin at the least integer |
 | `flat.a68` | rows without elements with bounds far apart, through all that programs do to rows |
+| `elem.a68` | `ELEM` of bits of every size, inside and outside the width |
 
 The table of `trims.a68` comes from [the generator](generated.md#trims-and-bounds-of-rows), which also verifies it.
+
+`tests/run/elem_unchecked.a68` is `ELEM` of bits without the bounds check.
 
 ### Our own texts
 

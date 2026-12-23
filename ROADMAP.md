@@ -229,8 +229,6 @@ One to three lines each, what is open and where its details are. What has been d
 
 - [0.6.0] `PA68_VEC_VERBOSE=1` does not count the first kernel call of a search or a count: `rt/c/pa68simd.c` notes the
   call before the variable has been read.
-- [Beta 1] `70 ELEM b` and `0 ELEM b` (a place the word has not) end the interpreter of the first stage with its host's
-  error; the compiled engines yield `FALSE`. RR 10.2.3.8.k has it as the subscript `(F OF b)[a]`: `F-bounds` is wanted.
 - [Beta 1] `bytes pack` of a text longer than the mode holds, under `--check=no-bounds`: a segmentation fault natively, a
   run that goes on through C, `F-bounds` in the interpreter.
 - [Beta 2] A task's stack that ends inside the runtime, a foreign function, an open group or a helper thread ends the

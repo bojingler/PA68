@@ -21,7 +21,13 @@ lies in .text.unlikely behind the routine; in line there is the conversion and o
 both is compiled with CMD and with CMD --check=overflow, and: every routine's cold part (`pa_rN_NAME.cold:`) stands
 directly behind `.pushsection .text.unlikely`, the low bits (`btsq $52`) and the test for -2^63 (its bits as a
 `movabsq`) stand only there, and they stand there.  No output shows where code lies; a loop pays for it
-(doc/native/processor.md, "ENTIER and ROUND in place")."""
+(doc/native/processor.md, "ENTIER and ROUND in place").
+
+(X251) ELEM of bits is written in place: the test of a place the program computes is one comparison whose failure stands in
+the cold part, and a place that is a constant within the width needs no test.  A program with both is compiled with CMD
+and with CMD --check=no-bounds, and the instructions of every ELEM are read: a constant place has a bit test, no comparison
+and no jump; a computed one has one jump forward; the failure is called in the cold part alone, once for a computed place and
+for a constant one outside the width, and nowhere without the check."""
 import argparse, os, re, sys, tempfile
 from limited import run_limited
 
@@ -43,6 +49,43 @@ def placed(text):
             if k in s and where in counts: counts[where][k] += 1
         if s: before = s
     return bad, counts
+
+ELEMS = ('BEGIN BITS b := 16r5; LONG BITS w := LONG 16r5; INT i := 3; PROC touch = VOID: (i := i; b := b; w := w); touch;\n'
+         '      print ((i ELEM b, i ELEM w,\n'
+         '              1 ELEM b, 64 ELEM b, 1 ELEM w, 64 ELEM w, 65 ELEM w, 128 ELEM w,\n'
+         '              65 ELEM b, 0 ELEM w, new_line)) END\n')
+OUTSIDE = "index outside the width of the bits"
+
+def elems(text, checked):
+    """the offences in a native text of ELEMS: its second line has the computed places, the third the constant ones within the
+    width, the fourth those outside it"""
+    bad = []; blocks = []; cur = None; cold = False; said = set(); label = ""; calls = {"line": 0, "cold": 0}
+    lines = [l.strip() for l in text.splitlines()]
+    for s in lines:   # the labels of the failure's words
+        if s.endswith(":"): label = s[:-1]
+        elif s == '.string "%s"' % OUTSIDE: said.add(label)
+    for s in lines:
+        if s.startswith(".pushsection"): cold = s.startswith(".pushsection .text.unlikely")
+        elif s.startswith(".popsection"): cold = False
+        if any("%s(%%rip)" % l in s for l in said): calls["cold" if cold else "line"] += 1
+        if cold: continue
+        if s.startswith("# %"):
+            m = re.match(r"# %\d+ hole .*bits elem at .*elem\.a68:(\d+):", s)
+            cur = [int(m.group(1)), []] if m else None
+            if m: blocks.append(cur)
+        elif cur is not None and s and not s.startswith((".", "#")): cur[1].append(s)
+    want = {2: 2, 3: 6, 4: 2}
+    for line, n in want.items():
+        got = [b for b in blocks if b[0] == line]
+        if len(got) != n: bad.append("ELEM: %d texts for line %d of the program, %d wanted" % (len(got), line, n))
+        for b in got:
+            jumps = [i for i in b[1] if i.startswith("j")]; tests = [i for i in b[1] if i.startswith(("cmp", "test", "sub"))]
+            if line == 3 and (jumps or tests): bad.append("ELEM with a constant place within the width is tested: %s" % "; ".join(b[1]))
+            if line == 2 and len(jumps) != 1: bad.append("ELEM with a computed place has %d jumps in line, one wanted: %s" % (len(jumps), "; ".join(b[1])))
+            if not any(i.startswith("btq") for i in b[1]): bad.append("ELEM without a bit test: %s" % "; ".join(b[1]))
+    if calls["line"]: bad.append("the failure of ELEM stands in line %d times" % calls["line"])
+    if calls["cold"] != (4 if checked else 0): bad.append("the failure of ELEM stands in the cold parts %d times, %d wanted (%s)" % (calls["cold"], 4 if checked else 0, "checked" if checked else "no check"))
+    return bad
 
 def routines(text):
     """for every routine of the native text (its identifier without underscores): its lines, whether it has a body"""
@@ -70,7 +113,7 @@ def main():
         if p.returncode != 0 or not os.path.exists(out):
             print("COLD FAIL the compiler failed (status %s): %s" % (p.returncode, p.stderr[-300:])); sys.exit(1)
         rs = routines(open(out).read())
-        whole_bad = []
+        whole_bad = []; elem_bad = []
         for extra, key in (([], LOW), (["--check=overflow"], LEAST)):
             src = os.path.join(d, "whole.a68"); out = os.path.join(d, "whole%d.s" % len(extra))
             with open(src, "w") as f: f.write(WHOLE)
@@ -81,6 +124,13 @@ def main():
             whole_bad.extend(offences)
             if counts["line"][LOW] or counts["line"][LEAST]: whole_bad.append("%s: the work beyond the integers stands in line (%s)" % (" ".join(extra) or "no check", counts["line"]))
             if not counts["cold"][key]: whole_bad.append("%s: no %r in a cold part" % (" ".join(extra) or "no check", key))
+        for extra in ([], ["--check=no-bounds"]):
+            src = os.path.join(d, "elem.a68"); out = os.path.join(d, "elem%d.s" % len(extra))
+            with open(src, "w") as f: f.write(ELEMS)
+            p = run_limited(a.compiler.split() + extra + ["-o", out, src], 600)
+            if p.returncode != 0 or not os.path.exists(out):
+                print("COLD FAIL the compiler failed on ELEM (status %s): %s" % (p.returncode, p.stderr[-300:])); sys.exit(1)
+            elem_bad.extend(elems(open(out).read(), not extra))
     def holds_hole(name, hole): return any(re.search(r'# %\d+ hole [0-9 ]*' + hole + r' at ', l) for l in rs.get(name, []))
     def calls(name, callee): return any(re.match(r'\s+call pa_r\d+_' + callee + r'\s*$', l) for l in rs.get(name, []))
     for name in ("pa68unwritten", "pa68undefined"):
@@ -92,10 +142,11 @@ def main():
         for hole in ("strerror", "transput error"):
             if holds_hole(name, hole): bad.append("%s holds the hole %s: the routine that fails was copied into it" % (name, hole))
     if "pa68newlineof" in rs and not calls("pa68newlineof", "pa68undefined"): bad.append("pa68_newline_of does not call pa68undefined")
-    for b in bad + whole_bad: print("COLD FAIL " + b)
-    print("cold: a routine that fails on its only path is %s; ENTIER and ROUND beyond the integers are %s" % (
+    for b in bad + whole_bad + elem_bad: print("COLD FAIL " + b)
+    print("cold: a routine that fails on its only path is %s; ENTIER and ROUND beyond the integers are %s; ELEM is %s" % (
           "copied somewhere: FAILED" if bad else "called where the optimiser copies the routines around it, never copied",
-          "in line: FAILED" if whole_bad else "in the routines' cold parts in .text.unlikely"))
-    sys.exit(1 if bad or whole_bad else 0)
+          "in line: FAILED" if whole_bad else "in the routines' cold parts in .text.unlikely",
+          "written otherwise: FAILED" if elem_bad else "in place, a constant place without a test"))
+    sys.exit(1 if bad or whole_bad or elem_bad else 0)
 
 main()

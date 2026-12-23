@@ -1112,7 +1112,7 @@ DEF
               ("((" + ct + ")" + a1 + ")"),
               (wp + "shl(" + a1 + ", " + a2 + ")"),
               (wp + "shr(" + a1 + ", " + a2 + ")"),
-              ((sz (m2) > 0 | "pa_welem(" + a1 + ", " + a2 + ")" | "pa_elem(" + a1 + " + " + w (64 - width_of_size (psize)) + ", " + a2 + ")")),
+              ((sz (m2) > 0 | "pa_welem(" + a1 + ", " | "pa_elem(" + a1 + ", " + w (width_of_size (psize)) + ", ") + a2 + ", " + nd + ")"),
               (a1),
               ("(" + a1 + " | pa_bit(" + a2 + "))"),
               ("(" + a1 + " & ~pa_bit(" + a2 + "))"),
@@ -2192,8 +2192,8 @@ DEF
           ELIF k = mk_struct THEN def (i, ("{ (", ctype (kid (m, 1)), ")", reg (a), ", 0.0 }"))
           ELIF k = mk_row AND sk = mk_bits THEN   # the row has L bits width elements #
             INT wd = width_of_size (sz (mode OF instrs[a]));
-            STRING elem = (wd > 64 | "pa_welem(k + 1, " | "pa_elem(k + " + w (65 - wd) + ", ");
-            line (("  ", held (i), "pa_row1 ", reg (i), " = pa_new_row1(", w (wd), ", sizeof(pa_bool)); for (int k = 0; k < ", w (wd), "; k++) ((pa_bool *)", reg (i), ".data)[k] = ", elem, reg (a), ");"))
+            line (("  ", held (i), "pa_row1 ", reg (i), " = pa_new_row1(", w (wd), ", sizeof(pa_bool)); for (int k = 0; k < ", w (wd), "; k++) ((pa_bool *)", reg (i),
+                   ".data)[k] = (pa_bool)((", reg (a), " >> (", w (wd - 1), " - k)) & 1);"))
           ELSE def (i, reg (a))
           FI
         END;

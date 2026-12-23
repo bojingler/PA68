@@ -25,6 +25,8 @@ flat.a68 with flat.cases: rows without elements whose bounds lie far apart, used
   index    the failure `bounds: index outside the bounds of the row` at the position, status 1
   differ   the failure `bounds: the bounds of the assigned row differ from those of the name` at the position,
            status 1
+  bits     the failure `bounds: index outside the width of the bits` at the position, status 1 (elem.a68: ELEM of bits is
+           a subscript of the row of truth values)
   far      fine on the compiled engines; the first-stage reference engine keeps bounds in the integers of its host
            (32 bits) and fails with `implementation` at the position, status 70
   stack    the row passes the rules (it is the last that does) and is refused by the data stack: `resource
@@ -61,10 +63,11 @@ SAID = {"beyond": "error F-resource-exhaustion: a row beyond the address space i
         "apart": "error F-implementation: a bound, or the number of elements of a dimension, beyond the integers in task main",
         "index": "error F-bounds: index outside the bounds of the row in task main",
         "differ": "error F-bounds: the bounds of the assigned row differ from those of the name in task main",
+        "bits": "error F-bounds: index outside the width of the bits in task main",
         "host": "error F-implementation: a bound, a subscript or a count beyond the integers of the host of the reference engine in task main"}
-STATUS = {"beyond": 71, "apart": 70, "index": 1, "differ": 1, "host": 70}
+STATUS = {"beyond": 71, "apart": 70, "index": 1, "differ": 1, "bits": 1, "host": 70}
 REFUSED = {"stack": "pa68: error F-resource-exhaustion: the data stack is exhausted\n", "memory": "pa68: error F-resource-exhaustion: out of memory\n"}
-KINDS = ("fine", "apart", "beyond", "index", "differ", "far", "stack", "memory")
+KINDS = ("fine", "apart", "beyond", "index", "differ", "bits", "far", "stack", "memory")
 
 def alternatives(source):
     """the units of the program's case clause, in their order"""
@@ -180,7 +183,7 @@ def main():
     for l in lines: print(l)
     limited.report_flakes()
     print(f"rows: {sum(total.values())} cases ({total['fine'] + total['far']} that can be had, {total['apart']} with a bound or a dimension beyond the integers, {total['beyond']} beyond the address space, "
-          f"{total['index']} outside the row, {total['differ']} assigned to other bounds, {total['stack'] + total['memory']} the last that pass the rules; {own} that the first-stage engine's host ends elsewhere) "
+          f"{total['index']} outside the row, {total['bits']} outside the width of the bits, {total['differ']} assigned to other bounds, {total['stack'] + total['memory']} the last that pass the rules; {own} that the first-stage engine's host ends elsewhere) "
           f"on {len(names)} engines; {bad} failures")
     sys.exit(1 if bad else 0)
 

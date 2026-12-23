@@ -121,7 +121,15 @@ With the overflow check on, it is the failure `F-integral-overflow`.
 
 `tests/tools/cold-check.py` holds where that code stands.
 
-### Cold code
+## ELEM of bits in place
+
+It is a bit test. A constant place within the width is compared with nothing. Any other place takes one unsigned
+comparison, which finds both ends.
+
+With the bounds check that comparison leads into the cold part, where the failure stands. Without the check it leads over
+the bit test, and the result is `FALSE`. `tests/tools/cold-check.py` reads both forms.
+
+## Cold code
 
 `cold_line` writes into the part of a routine that lies in `.text.unlikely`, with a frame description of its own. Any
 path that a loop never takes may go there.

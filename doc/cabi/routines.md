@@ -86,6 +86,11 @@ The text begins with the checks it was compiled with. [The checks](../options.md
 | `PA_CHECK_OVERFLOW` | off | the result has the low bits of the exact one |
 | `PA_CHECK_REAL` | on | infinities and NaNs go on |
 
+### Places in bits
+
+`pa_elem` and `pa_welem` count from the first bit of the width. A place outside it is `F-bounds` with the bounds check,
+and `FALSE` without.
+
 ### Integers beyond their size
 
 - `pa_add`, `pa_sub`, `pa_mul`, `pa_neg_i`, `pa_abs_i` and `pa_over` wrap.
