@@ -1582,7 +1582,8 @@ fuzz-trims: $(S0)/pa68run $(S0)/pa68i $(S0)/pa68jrun runtime
 # what the start of a program costs (X96, doc/native.md): the constants of the mathematical routines are the numbers
 # meant; the compiler's rule for what a runtime core holds and elaborates, on small cores (tests/core) and on the
 # core itself; the runtime's reader of the platform record against a model on generated systems; and the page
-# faults and the time of a program that does nothing, prints a line, accesses a library module, natively and through C
+# faults, the storage and the time of a program that does nothing, prints a line, accesses a library module, is made of
+# modules compiled apart, natively and through C
 check-start: runtime $(S0)/pa68run
 > python3 tests/tools/realconsts-check.py --self-test
 > python3 tests/tools/realconsts-check.py rt/core/realmath.a68

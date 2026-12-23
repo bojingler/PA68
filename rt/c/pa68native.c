@@ -161,7 +161,9 @@ typedef struct { const void *const *globals; int64_t nglobals; const int32_t (*n
    the session keeps, so a node takes the checks of the newest attempt whose first node is not above it (an attempt that
    failed and the next one begin at the same node: the next one's).  A byte a node; the table is made anew where it must
    grow and the old one is never freed (a worker may be reading it).  A node beyond it has the checks the host set last,
-   which are the newest attempt's.  Written by the main thread alone (the loads of the session) */
+   which are the newest attempt's.  Written by the main thread alone (the loads of the session).  For a session only,
+   whose nodes are numbered from 1: in a linked program the nodes of a module compiled apart begin at key * 2^21, and
+   pa_x_checks_apart, which a program's helpers ask, does not read the table */
 typedef struct { int64_t cap; uint8_t b[]; } pa_checks_table;
 static pa_checks_table *pa_checks_now = NULL;
 extern int64_t (*pa_checks_hook)(int64_t);
@@ -232,7 +234,7 @@ void pa_x_register_unit(const void *const *globals, int64_t nglobals, const int3
   pa_x_pool_collects();   /* (X158) native code collects: the pool may ask for collections */
   if (pa_nunits == pa_units_cap) { pa_units_cap = pa_units_cap ? 2 * pa_units_cap : 16; pa_units = (pa_unit_rec *)realloc(pa_units, (size_t)pa_units_cap * sizeof *pa_units); }
   pa_unit_rec r = { globals, nglobals, npos, npos_count, unit_name }; pa_units[pa_nunits++] = r;
-  if (pa_checks_hook != NULL && npos_count > 0) pa_note_checks(npos[0][0], npos[npos_count - 1][0], pa_native_checks);   /* (X183) */
+  if (pa_checks_hook == pa_x_checks_at && npos_count > 0) pa_note_checks(npos[0][0], npos[npos_count - 1][0], pa_native_checks);   /* (X183: a session's) */
 }
 /* (X237) a compiled session's input that failed or stopped (rt/c/pa68jit.c): the brackets of the frames its attempt
    registered (its module's, and those of the modules found for it: static storage) end with it, as an input's brackets end

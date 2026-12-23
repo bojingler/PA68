@@ -7,6 +7,10 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-23
 
+- **X252e**: a program linked from modules compiled apart, of which one is compiled under other checks (`--check`) and
+  has a routine put in place in another by `--opt`, held a gigabyte from its start and took a third of a second for it:
+  its objects were noted in a table that only sessions read. `startcost-check.py` starts such a program and bounds the
+  storage.
 - **X252d**: a failure in a module compiled apart names its place also where the text that failed is another module's,
   or the standard environment's, and `--opt` has put it in place there: the message began with `?` (`?: error
   F-bounds`). So do a task's path and the report of the vector generators. A text among joined declarations is told
