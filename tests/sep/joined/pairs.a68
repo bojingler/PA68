@@ -1,0 +1,4 @@
+MODULE Pairs =
+DEF PUB MODE Scale = STRUCT (INT f, g);
+    SKIP
+FED

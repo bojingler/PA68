@@ -1,0 +1,6 @@
+COMMENT commas of the two kinds in one declaration COMMENT
+MODULE Mixed =
+DEF PUB INT o = 1, p = 2, PUB INT t = 3, u = 4, INT three = 3, PUB REAL v := 0.5, x := 1.5;
+    PUB PROC y = (INT k) INT: k + o, PUB PROC z = (INT k) INT: k * three, INT four = 4, PUB PROC aa = (INT k) INT: k * four;
+    SKIP
+FED

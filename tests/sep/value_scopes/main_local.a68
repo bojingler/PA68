@@ -1,0 +1,7 @@
+COMMENT a routine that a clause of the newer module declares, over the older one alone, kept by a variable of the older one and called behind the clause that invokes the newer: no failure COMMENT
+ACCESS Under
+BEGIN
+  print (("begin", newline));
+  ACCESS Over (keep := local; print ((whole (keep (3), 0), newline)));
+  print ((whole (keep (3), 0), newline))
+END

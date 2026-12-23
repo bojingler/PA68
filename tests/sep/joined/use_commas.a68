@@ -1,0 +1,9 @@
+ACCESS Alike, Varied, Hidden, Listed, Mixed
+BEGIN
+  PROC show = ([] INT x) VOID: BEGIN FOR k TO UPB x DO print ((whole (x[k], 0), (k < UPB x | " " | ""))) OD; print (newline) END;
+  show ((a, b, f (2), g (2)));
+  show ((c, h (2), i (2)));
+  show ((j (2), l (2)));
+  show ((m, n, q (2), r (2), s (2)));
+  show ((o, p, t, u, ENTIER (2 * v), ENTIER (2 * x), y (2), z (2), aa (2)))
+END

@@ -1,0 +1,9 @@
+COMMENT value_scopes - the scopes of what one separately compiled module hands on of another: a value has the scope of
+  what it is over, whichever module made it, and a program compiled against the interfaces keeps and refuses what the
+  whole program keeps and refuses COMMENT
+MODULE Under =
+DEF PUB INT base := 40;
+    PUB PROC add = (INT k) INT: base + k;
+    PUB PROC (INT) INT keep := (INT k) INT: k;
+    SKIP
+FED

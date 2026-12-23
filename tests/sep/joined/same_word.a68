@@ -1,0 +1,8 @@
+COMMENT a public routine that the object keeps, whose declarer names a mode of the accessed module: the prelude has a module of the
+  same word, which the interface has not COMMENT
+MODULE Sameword = ACCESS Pairs
+DEF MODULE Scale = DEF PUB INT factor = 4; SKIP FED;
+    PUB PROC sum = (Scale s) INT: BEGIN PROC g = (INT k) INT: k * f OF s; g (g OF s) END;
+    PUB INT behind_it = 3;
+    SKIP
+FED

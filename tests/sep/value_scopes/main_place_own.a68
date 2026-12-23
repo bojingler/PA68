@@ -1,0 +1,8 @@
+COMMENT the name of a variable of the newer module, chosen by a clause of it, kept by a name declared outside the clause
+  that invokes it: F-scope COMMENT
+ACCESS Under
+BEGIN
+  HEAP INT three := 3; REF INT where := three; print (("begin", newline));
+  ACCESS Over (where := place_own);
+  REF INT (where) := 4; print ((whole (base, 0), newline))
+END

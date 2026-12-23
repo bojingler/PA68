@@ -128,6 +128,8 @@ def main():
     steps += [("fuzz-ffi", make + ["fuzz-ffi", "SEED=%d" % (seed + 3), "COUNT=%d" % a.count, "FUZZ_OUT=" + os.path.join(logdir, "fuzz-ffi")])]
     # generated programs with modules against their model (tests/tools/mod-gen.py)
     steps += [("fuzz-mod", make + ["fuzz-mod", "SEED=%d" % (seed + 4), "COUNT=%d" % a.count, "FUZZ_OUT=" + os.path.join(logdir, "fuzz-mod")])]
+    # (X252) what modules publicize, whole and apart, against the generator's model (tests/tools/publics-gen.py)
+    steps += [("fuzz-publics", make + ["fuzz-publics", "SEED=%d" % (seed + 6), "COUNT=%d" % a.count, "FUZZ_OUT=" + os.path.join(logdir, "fuzz-publics")])]
     # (V12) every lifetime program of modules (tests/tools/mod-life.py: a set of 1484, not drawn) on six engines
     steps += [("fuzz-modlife", make + ["fuzz-modlife", "SEED=%d" % (seed + 5), "COUNT=0", "FUZZ_OUT=" + os.path.join(logdir, "fuzz-modlife")])]
     # (X170b, D105) the builds for the lower levels, x86-64-v3 and the x86-64 baseline, each in BUILD/<level>: made, scanned

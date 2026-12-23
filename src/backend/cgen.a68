@@ -408,6 +408,8 @@ DEF
     [] INT module_of_unit_n = BEGIN [0 : UPB units] INT m; FOR un FROM 0 TO UPB units DO m[un] := 0 OD;
                                     FOR r TO nr DO IF kind OF routines[r] = rk_module THEN INT un = unit_of_r (r); IF un >= 1 AND un <= UPB units THEN m[un] := r FI FI OD;
                                     m END;
+    # (M3) the place of a routine of an external module: the slot of the definition whose text it is, as the native emitter has it; the C
+      text has the name in a prototype alone, and calls such a routine through its value #
     [] INT ext_place_n = BEGIN [1 : nr + 1] INT pl; FOR r TO nr + 1 DO pl[r] := 0 OD;
                                FOR mr TO nr DO
                                  IF kind OF routines[mr] = rk_module AND ext_routine (mr) THEN
@@ -415,7 +417,8 @@ DEF
                                      Instr in = instrs[i];
                                      IF op OF in = io_st AND a OF in = 0 THEN
                                        IF (c OF in >= 1 AND c OF in <= ni | op OF instrs[c OF in] = io_closure | FALSE) THEN
-                                         INT x = a OF instrs[c OF in]; IF x >= 1 AND x <= nr THEN pl[x] := b OF in FI
+                                         INT x = a OF instrs[c OF in], d = node OF in;
+                                         IF (x >= 1 AND x <= nr AND d > 0 | first OF nodes[d] = node OF routines[x] | FALSE) THEN pl[x] := b OF in FI
                                        FI
                                      FI
                                    OD

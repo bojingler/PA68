@@ -1,0 +1,15 @@
+COMMENT every one of them called, and handed to a routine of the module that yields it (not main.a68: compiled whole, the
+  optimiser knows the routines that clauses yield, and against an interface they are values: interface-check would differ) COMMENT
+ACCESS Again
+BEGIN
+  PROC show = (STRING name, PROC (INT) INT p) VOID: print ((name, " ", whole (p (4), 0), " ", whole (kept (p, 1) (5), 0), newline));
+  show ("plain", plain); show ("named", named); show ("named_private", named_private); show ("named_again", named_again);
+  show ("clause", clause); show ("nested", nested); show ("behind", behind); show ("chosen", chosen); show ("chosen_text", chosen_text); show ("cased", cased);
+  show ("called", called); show ("called_private", called_private); show ("cast", cast); show ("element", element);
+  show ("field", field); show ("of_c", of_c); show ("variable", variable); show ("far", far); show ("far_called", far_called); show ("far_clause", far_clause);
+  print ((whole (kept (named, 1) (6), 0), " ", whole (kept (named_again, 1) (6), 0), " ", whole (named (6) + plain (6), 0), newline));
+  print ((whole (TWICE 4, 0), " ", whole (CLAUSE 4, 0), " ", whole (NAMED 4, 0), " ", whole (ELEMENT 4, 0), " ", whole (4 AND_THEN 5, 0), " ", whole (NESTED 4, 0), newline));
+  factor := 7; print ((whole (chosen (4), 0), " ", whole (NAMED 4, 0), " ", whole (called_private (4), 0), newline));
+  [] INT squares = DPAR FOR i TO 3 DO pure_clause (i) + pure_named (i) + far_pure (i) OD;
+  print ((whole (squares[1], 0), " ", whole (squares[2], 0), " ", whole (squares[3], 0), " ", whole ((AWAIT later) (4), 0), newline))
+END

@@ -1,0 +1,7 @@
+COMMENT the second names alone: nothing here applies a routine by its first name.  The optimiser knows what same yields and
+  calls it by its entry in the module's object, which has the place of the first name COMMENT
+ACCESS Sources
+BEGIN
+  print ((whole (same (named) (4), 0), " ", whole (same (named_again) (5), 0), " ", whole (same (named_private) (4), 0), " ",
+          whole (same (pure_named) (4), 0), newline))
+END

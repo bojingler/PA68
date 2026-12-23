@@ -1,0 +1,10 @@
+COMMENT the operator =, which is a mark of a declaration too, publicized and hidden COMMENT
+MODULE Equals =
+DEF PUB MODE Pair = STRUCT (INT a, b);
+    PUB OP = = (Pair p, q) BOOL: (a OF p = a OF q | b OF p = b OF q | FALSE), /= = (Pair p, q) BOOL: NOT (p = q),
+    PUB PRIO MIN = 4, PUB OP MIN = (Pair p, q) Pair: (a OF p < a OF q | p | q);
+    MODE Third = STRUCT (INT c, d, e);
+    OP = = (Third p, q) BOOL: c OF p = c OF q;
+    PUB PROC alike = (INT i, j) BOOL: BEGIN Third p = (i, 1, 2), q = (j, 3, 4); p = q END;
+    SKIP
+FED

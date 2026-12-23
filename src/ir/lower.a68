@@ -482,34 +482,29 @@ DEF
     [1 : (ndecls > 0 | ndecls | 1)] INT elab_slot, elab_routine; FOR q TO (ndecls > 0 | ndecls | 1) DO elab_slot[q] := elab_routine[q] := 0 OD;
     [1 : nn] INT elab_slot_md, elab_routine_md; FOR q TO nn DO elab_slot_md[q] := elab_routine_md[q] := 0 OD;   # (X153) the same per mode declaration #
     COMMENT (M3, plan/m3_design.md 4.2, 6.1) the places of an external unit: every definition of an identity, a variable or
-      an operation in the outermost range of its module has, in the order of its position in the declarations packet,
-      the place k, which is slot k of the module's routine: the object's symbol pa68m_KEY_sK names that slot of its
-      frame.  The module's routine has the places as its first slots (preset_slots), whatever else it declares behind
-      them; the packet compiled for linking has its definitions so too, ranked by position among all of them: the writer
-      makes its places of the carried ones and maps the one to the other (link_places) COMMENT
+      an operation in the outermost range of its module has, in the order of the declarations packet, the place k, which is
+      slot k of the module's routine: the object's symbol pa68m_KEY_sK names that slot of its frame.  The module's routine
+      has the places as its first slots (preset_slots), whatever else it declares behind them; the packet compiled for
+      linking has its definitions so too, all of them.  The writer makes the interface's places of the carried ones and
+      maps the one to the other (link_places).  Which definitions a module has, and in what order, is one rule for all
+      three (module_definitions, X252) COMMENT
     [1 : ndecls + 1] INT place_of_decl; FOR d TO ndecls + 1 DO place_of_decl[d] := 0 OD;
     [1 : UPB all_units + 1] INT places_of_unit; FOR u TO UPB all_units + 1 DO places_of_unit[u] := 0 OD;
     [1 : nn + 1] INT preset_slots; FOR q TO nn + 1 DO preset_slots[q] := 0 OD;   # (indexed by routine, as depth_of_routine) #
     FOR u TO UPB all_units DO
       IF external[u] OR (linking AND u = UPB all_units) THEN   # (the packet compiled for linking: the writer ranks its definitions alike) #
-        INT body := 0; INT c := first OF nodes[root OF all_units[u]];
-        WHILE c /= 0 DO IF kind OF nodes[c] = nk_module_def THEN INT head = first OF nodes[c]; body := (head = 0 | 0 | next OF nodes[head]) FI; c := next OF nodes[c] OD;
-        INT lo = node_base OF all_units[u], hi = node_base OF all_units[u] + node_count OF all_units[u];
-        INT np := 0; [1 : ndecls + 1] INT ds;
-        FOR d TO ndecls DO
-          INT dn = node OF decls[d]; INT dk = kind OF decls[d];
-          IF dn > lo AND dn <= hi AND (dk = dk_identity OR dk = dk_variable OR dk = dk_operator) THEN
-            IF env_of_decl[d] = body AND body /= 0 THEN ds[np +:= 1] := d FI   # (X201: a DPAR FOR's control is its body's, no place) #
+        Definitions defs = module_definitions (nodes, module_body (nodes, root OF all_units[u]));
+        FOR q TO UPB node OF defs DO
+          INT d = decl_of_node[(node OF defs)[q]]; IF (place OF defs)[q] > 0 AND d > 0 THEN place_of_decl[d] := (place OF defs)[q] FI
+        OD;
+        places_of_unit[u] := values OF defs;
+        COMMENT (X252) the interface says how many values it has, by the writer's count: another number here is a fault COMMENT
+        IF external[u] THEN
+          STRING said = head_field ((heads OF p)[u], "values");
+          IF NOT refused_before AND said /= whole (values OF defs, 0) THEN
+            error (root OF all_units[u], "E-IR-100", "the interface has " + (said = "" | "no number of" | said) + " values, and the lowering finds " + whole (values OF defs, 0))
           FI
-        OD;
-        # the rank by position: insertion by the token of the defining node #
-        FOR i FROM 2 TO np DO
-          INT x = ds[i]; INT j := i;
-          WHILE (j > 1 | tok OF nodes[node OF decls[ds[j - 1]]] > tok OF nodes[node OF decls[x]] | FALSE) DO ds[j] := ds[j - 1]; j -:= 1 OD;
-          ds[j] := x
-        OD;
-        FOR i TO np DO place_of_decl[ds[i]] := i OD;
-        places_of_unit[u] := np
+        FI
       FI
     OD;
     PROC declare_slot = (INT d) INT:
@@ -2334,6 +2329,17 @@ DEF
             result
       END;
 
+    COMMENT (X252) the place of a value of a module compiled apart is known twice: the interface's writer has written it into
+      the hole that stands for the value, and the lowering ranks the module's definitions (place_of_decl).  Where the two
+      part, the program would read another value of the module, without a word: a fault, said here COMMENT
+    PROC same_place = (INT u, INT slot) VOID:
+      IF (kind OF nodes[u] = nk_hole | external_hole (u) | FALSE) THEN
+        STRING s = symbols[hole_name (u)]; INT k := 0, q := 3;
+        WHILE (q <= UPB s | s[q] >= "0" AND s[q] <= "9" | FALSE) DO k := k * 10 + ABS s[q] - ABS "0"; q +:= 1 OD;
+        IF k /= slot AND NOT refused_before THEN
+          error (u, "E-IR-100", "the interface has a value at place " + whole (k, 0) + " of its module, and the lowering at place " + whole (slot, 0))
+        FI
+      FI;
     PROC declarations = (INT g) VOID:
       BEGIN INT d := first OF nodes[g];
             WHILE d /= 0 DO
@@ -2344,13 +2350,13 @@ DEF
                 IF k = nk_identity_decl AND kind OF nodes[u] = nk_routine_text THEN
                   IF (routine_of_node[u] > 0 | sym OF routines[routine_of_node[u]] = 0 | FALSE) THEN sym OF routines[routine_of_node[u]] := sym OF nodes[d] FI
                 FI;
-                IF di > 0 THEN INT slot = declare_slot (di); IF v /= 0 THEN VOID (emit (io_st, 0, 0, slot, v, d)) FI FI
+                IF di > 0 THEN INT slot = declare_slot (di); same_place (u, slot); IF v /= 0 THEN VOID (emit (io_st, 0, 0, slot, v, d)) FI FI
               ELIF k = nk_variable_decl THEN
                 INT u = first OF dn; INT declarer = next OF nodes[u];
                 INT f := 0, cnt := 0; IF kind OF nodes[declarer] /= nk_omitted THEN bounds_of (declarer, f, cnt) FI;
                 INT nm = (di > 0 | mode OF decls[di] | 0);
                 INT name = emit ((heap_like (aux OF dn) | io_heap | io_loc), nm, f, cnt, vec_site[d], d);
-                IF di > 0 THEN INT slot = declare_slot (di); VOID (emit (io_st, 0, 0, slot, name, d)) FI;
+                IF di > 0 THEN INT slot = declare_slot (di); same_place (u, slot); VOID (emit (io_st, 0, 0, slot, name, d)) FI;
                 IF kind OF nodes[u] /= nk_omitted THEN
                   INT v = unit (u);
                   IF v /= 0 THEN
@@ -3052,7 +3058,9 @@ DEF
     FI;
     COMMENT (M3) what other objects read: in a compilation for linking every slot of the packet's module routine (its
       places among them) and its postlude; in a compilation with external units what their objects use of the standard
-      environment, from the interfaces' uses (routines rN, slots sR:S; the books are taken above) COMMENT
+      environment, from the interfaces' uses (routines rN, slots sR:S; the books are taken above).  (X252) The slots of an
+      external module too, below 0: the stores into them are what tells the emitters the place of its routines, and so
+      the optimiser leaves them, though nothing here may load the slot COMMENT
     INT kcap := 64, nk := 0; REF [] INT kept := HEAP [1 : kcap] INT;
     PROC keep = (INT r, INT s) VOID:
       BEGIN IF nk + 2 > kcap THEN REF [] INT more = HEAP [1 : 2 * kcap] INT; FOR q TO nk DO more[q] := kept[q] OD; kept := more; kcap *:= 2 FI;
@@ -3065,6 +3073,7 @@ DEF
     FI;
     FOR u TO UPB units DO
       IF external[u] THEN
+        INT m = module_routine[u]; IF m > 0 THEN FOR s TO nslots OF routines[m] DO keep (m, -s) OD FI;
         [] STRING uses = words_of_line (head_field ((heads OF p)[u], "uses"));
         FOR q TO UPB uses DO
           STRING w = uses[q];

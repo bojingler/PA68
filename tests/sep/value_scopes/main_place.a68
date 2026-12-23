@@ -1,0 +1,8 @@
+COMMENT the name of a variable of the older module, chosen by a clause of the newer one, kept by a name declared outside
+  the clause that invokes that: no failure COMMENT
+ACCESS Under
+BEGIN
+  HEAP INT three := 3; REF INT where := three; print (("begin", newline));
+  ACCESS Over (where := place);
+  REF INT (where) := 4; print ((whole (base, 0), newline))
+END

@@ -1,4 +1,3 @@
-middle.a68:4:10: warning W-scope: a value of scope = clause@2:5 is assigned to a name of scope = primal (RR 5.2.1.2.b)
 base
 middle
 top

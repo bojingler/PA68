@@ -1,0 +1,15 @@
+COMMENT a module over it: what applies this one's declarations is as old as its invocation, what applies the other's
+  alone as old as that one's COMMENT
+MODULE Over = ACCESS Under
+DEF PUB INT top := 2;
+    PUB PROC mine = (INT k) INT: top * k;
+    PUB PROC lower = (INT k) INT: base * k;
+    PUB PROC both = (INT k) INT: top * add (k);
+    PUB PROC (INT) INT first = (top > 0 | add | mine), second = (top > 0 | mine | add), closed = (add);
+    PUB PROC (INT) INT local = BEGIN PROC l = (INT k) INT: base - k; l END, local_own = BEGIN PROC l = (INT k) INT: top - k; l END;
+    PUB [] PROC (INT) INT row = (add, lower);
+    PUB REF INT place = (top > 0 | base | top), place_own = (top > 0 | top | base);
+    PUB PROC store = VOID: keep := lower;
+    PUB PROC store_own = VOID: keep := mine;
+    SKIP
+FED

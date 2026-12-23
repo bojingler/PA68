@@ -57,7 +57,7 @@ SEMA_DEPS    := $(S0)/modes.o $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.
 
 vpath %.a68 src/sysio src/lex src/boot src/syntax src/sema src/ir src/engine src/backend src/driver rt/core
 
-.PHONY: all stage0 runtime check-vec check-vec-device check-cuda-tools check-maps check-level check-baseline check-simd check-operators check-install chartables realconsts version check-version check check-one check-two print-checks check-generated check-dispatch check-limits check-start check-options check-skill check-codes check-docs check-writes check-repl check-sep check-septime check-jit check-jit-corpus check-math check-ffi fuzz-ffi check-workers check-par fuzz-par check-modgen fuzz-mod check-modlife fuzz-modlife fuzz-trims check-mcts check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf classification check-purity check-fp check-fp-stage1 check-lib web check-web web-toolchain web-package check-examples check-webpage check-interp-c clean
+.PHONY: all stage0 runtime check-vec check-vec-device check-cuda-tools check-maps check-level check-baseline check-simd check-operators check-install chartables realconsts version check-version check check-one check-two print-checks check-generated check-dispatch check-limits check-start check-options check-skill check-codes check-docs check-writes check-repl check-sep check-septime check-jit check-jit-corpus check-math check-ffi fuzz-ffi check-workers check-par fuzz-par check-modgen fuzz-mod check-modlife fuzz-modlife fuzz-publics fuzz-trims check-mcts check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf classification check-purity check-fp check-fp-stage1 check-lib web check-web web-toolchain web-package check-examples check-webpage check-interp-c clean
 all: stage0 runtime
 stage0: $(addprefix $(S0)/,$(PROGRAMS)) $(O)/share/pa68/level | $(O)/share/pa68/prelude $(O)/share/pa68/lib
 # (X134) the build directory has an installation's layout where its tools look for their standard prelude: from
@@ -2083,10 +2083,15 @@ $(RT)/fake/cuda_ancient/libcuda.so.1: tests/native/fakecuda.c $(RT)/flags | $(RT
 $(RT)/fake/opencl/libOpenCL.so.1: tests/native/fakeocl.c rt/c/pa68vec_oclc.h $(RT)/flags | $(RT)
 > mkdir -p $(RT)/fake/opencl
 > $(CC) $(PA68_RT_CFLAGS) -I rt/c -fPIC -shared $< -o $@ -lm -lpthread -ldl
-check-sep: runtime $(S0)/pa68run $(S0)/pa68i
+check-sep: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68jrun
 > python3 tests/tools/sep-check.py --jobs 12 $(O) tests/sep
 > PA68_GC=stress python3 tests/tools/sep-check.py --jobs 12 --engines native,c $(O) tests/sep   # (the frames and maps an object registers)
 > python3 tests/tools/interface-check.py --jobs 12 $(O) tests/sep tests/septime
+# (X252) generated programs whose modules publicize values that are or hold routines, compiled whole and apart, with and
+# without the optimiser on either side, against the generator's model.  make fuzz-publics SEED=n COUNT=n for more
+> python3 tests/tools/publics-gen.py --build $(S0) --seed 1 --count 40 --jobs 24
+fuzz-publics: runtime $(S0)/pa68run $(S0)/pa68jrun
+> python3 tests/tools/publics-gen.py --build $(S0) --seed $(SEED) --count $(COUNT) --jobs 32 --out $(FUZZ_OUT)/publics
 # (M3, D99) a program of separately compiled modules runs as fast as compiled whole: timed (about an hour), so a step of the nightly matrix (under the heavy lock) and on demand, never in a half of the check
 # (natively and through C, with the optimiser and without; the programs and the modules' code moved over a grid)
 check-septime: runtime

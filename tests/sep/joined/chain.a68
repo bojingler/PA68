@@ -1,0 +1,61 @@
+COMMENT joined - declarations joined by commas, whatever they declare (RR 4.1.1.a): in this chain every kind stands before every
+  kind (a mode, a priority, an identity, a routine by its text and by a clause, a variable, operators so, pure ones),
+  some of them publicized.  What the program reads of the module's object, and what the interface has, must be the
+  declaration's own COMMENT
+MODULE Chain =
+DEF INT step = 3;
+    MODE QA = STRUCT (INT a, b), PURE OP QB = (INT k) INT: k * 3 - 2, PUB INT x3 := 3 + step, PUB INT x4 = 4 * step,
+    PUB PURE OP QE = (INT k) INT: k * 6 - 5, OP QF = (INT k) INT: k * 7 + 6,
+    PUB PROC (INT) INT x7 = BEGIN PROC l = (INT k) INT: k + 7; l END, MODE QH = STRUCT (INT a, b),
+    PROC (INT) INT x9 = BEGIN PROC l = (INT k) INT: k + 9; l END, PROC x10 = (INT k) INT: k * 4 + step,
+    PUB INT x11 = 11 * step, PROC x12 = (INT k) INT: k * 6 + step, PUB PRIO QM = 5, PUB MODE QN = STRUCT (INT a, b),
+    PUB INT x15 := 15 + step, PROC x16 = (INT k) INT: k * 3 + step, PUB PURE OP QQ = (INT k) INT: k * 4 - 17,
+    MODE QR = STRUCT (INT a, b), PUB OP QS = (INT k) INT: k * 6 + 19, PUB PRIO QT = 3, PUB INT x21 = 21 * step,
+    PUB MODE QV = STRUCT (INT a, b), PUB OP (INT) INT QW = BEGIN PROC l = (INT k) INT: 23 - k; l END, PUB PRIO QX = 7,
+    PUB PRIO QY = 8, PURE PROC x26 = (INT k) INT: k * 6 - step,
+    PUB OP (INT) INT QAA = BEGIN PROC l = (INT k) INT: 27 - k; l END,
+    PUB PROC (INT) INT x28 = BEGIN PROC l = (INT k) INT: k + 28; l END, PURE PROC x29 = (INT k) INT: k * 2 - step,
+    PUB INT x30 = 30 * step, PUB INT x31 := 31 + step, PUB OP QAF = (INT k) INT: k * 5 + 32, PUB INT x33 := 33 + step,
+    PURE OP QAH = (INT k) INT: k * 7 - 34, PUB PROC x35 = (INT k) INT: k * 1 + step,
+    PUB PROC (INT) INT x36 = BEGIN PROC l = (INT k) INT: k + 36; l END, PUB PRIO QAK = 2,
+    PROC x38 = (INT k) INT: k * 4 + step, PUB OP QAM = (INT k) INT: k * 5 + 39, PUB INT x40 = 40 * step, PRIO QAO = 6,
+    PUB OP (INT) INT QAP = BEGIN PROC l = (INT k) INT: 42 - k; l END, INT x43 := 43 + step, MODE QAR = STRUCT (INT a, b),
+    PUB PURE PROC x45 = (INT k) INT: k * 4 - step, MODE QAT = STRUCT (INT a, b), PUB MODE QAU = STRUCT (INT a, b),
+    PUB PRIO QAV = 4, PUB INT x49 := 49 + step, OP (INT) INT QAX = BEGIN PROC l = (INT k) INT: 50 - k; l END,
+    PUB OP QAY = (INT k) INT: k * 3 + 51, PUB PURE OP QAZ = (INT k) INT: k * 4 - 52,
+    OP (INT) INT QBA = BEGIN PROC l = (INT k) INT: 53 - k; l END, INT x54 = 54 * step,
+    PURE PROC x55 = (INT k) INT: k * 7 - step, PUB PURE PROC x56 = (INT k) INT: k * 1 - step,
+    PUB PURE OP QBE = (INT k) INT: k * 2 - 57, PRIO QBF = 5, PUB OP QBG = (INT k) INT: k * 4 + 59,
+    PUB OP (INT) INT QBH = BEGIN PROC l = (INT k) INT: 60 - k; l END, PUB PROC x61 = (INT k) INT: k * 6 + step,
+    PUB PROC x62 = (INT k) INT: k * 7 + step, PUB PURE PROC x63 = (INT k) INT: k * 1 - step,
+    OP QBL = (INT k) INT: k * 2 + 64, MODE QBM = STRUCT (INT a, b), PUB PROC x66 = (INT k) INT: k * 4 + step,
+    PUB MODE QBO = STRUCT (INT a, b), PUB INT x68 = 68 * step, PUB INT x69 = 69 * step,
+    PUB OP (INT) INT QBR = BEGIN PROC l = (INT k) INT: 70 - k; l END,
+    OP (INT) INT QBS = BEGIN PROC l = (INT k) INT: 71 - k; l END, PURE OP QBT = (INT k) INT: k * 3 - 72,
+    PUB PROC (INT) INT x73 = BEGIN PROC l = (INT k) INT: k + 73; l END, OP QBV = (INT k) INT: k * 5 + 74,
+    OP QBW = (INT k) INT: k * 6 + 75, PUB PURE PROC x76 = (INT k) INT: k * 7 - step,
+    PUB PROC x77 = (INT k) INT: k * 1 + step, OP (INT) INT QBZ = BEGIN PROC l = (INT k) INT: 78 - k; l END,
+    PUB PURE PROC x79 = (INT k) INT: k * 3 - step, INT x80 := 80 + step, PUB PURE PROC x81 = (INT k) INT: k * 5 - step,
+    PUB PRIO QCD = 2, PURE OP QCE = (INT k) INT: k * 7 - 83, PUB PURE OP QCF = (INT k) INT: k * 1 - 84,
+    PUB INT x85 = 85 * step, OP QCH = (INT k) INT: k * 3 + 86, PUB PROC x87 = (INT k) INT: k * 4 + step,
+    PUB INT x88 := 88 + step, PUB INT x89 := 89 + step, PUB PROC (INT) INT x90 = BEGIN PROC l = (INT k) INT: k + 90; l END,
+    PUB INT x91 = 91 * step, PUB PROC (INT) INT x92 = BEGIN PROC l = (INT k) INT: k + 92; l END,
+    PUB PROC (INT) INT x93 = BEGIN PROC l = (INT k) INT: k + 93; l END, PURE OP QCP = (INT k) INT: k * 4 - 94,
+    PUB PURE PROC x95 = (INT k) INT: k * 5 - step, PROC (INT) INT x96 = BEGIN PROC l = (INT k) INT: k + 96; l END,
+    PUB INT x97 := 97 + step, PUB PRIO QCT = 9, PROC (INT) INT x99 = BEGIN PROC l = (INT k) INT: k + 99; l END,
+    OP (INT) INT QCV = BEGIN PROC l = (INT k) INT: 100 - k; l END, PUB MODE QCW = STRUCT (INT a, b);
+    PROC m1 = (INT k) QA: (k, 1); PROC m8 = (INT k) QH: (k, 8); PUB OP QM = (INT i, j) INT: i * 10 + j;
+    PUB PROC m14 = (INT k) QN: (k, 14); PROC m18 = (INT k) QR: (k, 18); PUB OP QT = (INT i, j) INT: i * 10 + j;
+    PUB PROC m22 = (INT k) QV: (k, 22); PUB OP QX = (INT i, j) INT: i * 10 + j; PUB OP QY = (INT i, j) INT: i * 10 + j;
+    PUB OP QAK = (INT i, j) INT: i * 10 + j; OP QAO = (INT i, j) INT: i * 10 + j; PROC m44 = (INT k) QAR: (k, 44);
+    PROC m46 = (INT k) QAT: (k, 46); PUB PROC m47 = (INT k) QAU: (k, 47); PUB OP QAV = (INT i, j) INT: i * 10 + j;
+    OP QBF = (INT i, j) INT: i * 10 + j; PROC m65 = (INT k) QBM: (k, 65); PUB PROC m67 = (INT k) QBO: (k, 67);
+    PUB OP QCD = (INT i, j) INT: i * 10 + j; PUB OP QCT = (INT i, j) INT: i * 10 + j; PUB PROC m101 = (INT k) QCW: (k, 101);
+    PUB PROC hidden_1 = INT: (QB 5) + (QF 5) + x9 (5) + x10 (5) + x12 (5) + x16 (5);
+    PUB PROC hidden_2 = INT: x26 (5) + x29 (5) + (QAH 5) + x38 (5) + x43 + (QAX 5);
+    PUB PROC hidden_3 = INT: (QBA 5) + x54 + x55 (5) + (QBL 5) + (QBS 5) + (QBT 5);
+    PUB PROC hidden_4 = INT: (QBV 5) + (QBW 5) + (QBZ 5) + x80 + (QCE 5) + (QCH 5);
+    PUB PROC hidden_5 = INT: (QCP 5) + x96 (5) + x99 (5) + (QCV 5) + b OF m1 (1) + a OF m1 (4) + b OF m8 (1) + a OF m8 (4);
+    PUB PROC hidden_6 = INT: b OF m18 (1) + a OF m18 (4) + (41 QAO 2) + b OF m44 (1) + a OF m44 (4) + b OF m46 (1) + a OF m46 (4) + (58 QBF 2) + b OF m65 (1) + a OF m65 (4);
+    SKIP
+FED

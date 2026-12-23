@@ -1,0 +1,36 @@
+COMMENT text_sources - the routines a separately compiled module publicizes, by the ways the source of their declaration
+  can be written: a routine text, a name (of a routine that is publicized or not, and the name of a name), clauses of
+  every kind with a routine of their own in them, a call, a cast, an element, a field, a hole onto C; as constants, operators, a
+  variable, pure routines and futures.  Only a routine text is a routine of its own in the module's object: every other
+  source is a value the module's prelude makes, and an accessor takes it from there COMMENT
+MODULE Sources =
+DEF INT step = 3;
+    PUB INT factor := 2;
+    PROC scaled = (INT k) INT: k * factor;
+    PUB PROC kept = (PROC (INT) INT p, INT n) PROC (INT) INT: (n > 0 | p | scaled);
+    PUB PROC same = (PROC (INT) INT p) PROC (INT) INT: p;
+    PUB PROC plain = (INT k) INT: k + step;
+    PUB PROC (INT) INT named = plain, named_private = scaled, named_again = named;
+    PUB PROC (INT) INT clause = BEGIN PROC local = (INT k) INT: k * 10 + step; local END;
+    PUB PROC (INT) INT nested = BEGIN PROC local = (INT k) INT: BEGIN PROC inner = (INT j) INT: j * step; inner (k) + inner (1) END; local END;
+    PUB PROC (INT) INT behind = BEGIN PROC first = (INT k) INT: k, second = (INT k) INT: k * 100; second END;
+    PUB PROC (INT) INT chosen = (step > 5 | plain | scaled), chosen_text = (step > 5 | plain | (INT k) INT: k - step);
+    PUB PROC (INT) INT cased = CASE step IN plain, scaled, BEGIN PROC third = (INT k) INT: k * k; third END ESAC;
+    PUB PROC (INT) INT called = kept (plain, 1), called_private = kept (plain, 0);
+    PUB PROC (INT) INT cast = PROC (INT) INT (scaled);
+    [] PROC (INT) INT row = (plain, scaled);
+    STRUCT (INT n, PROC (INT) INT p) pair = (1, scaled);
+    PUB PROC (INT) INT element = row[2], field = p OF pair;
+    PUB PROC (INT) INT of_c = NEST C "labs";
+    PUB PROC (INT) INT variable := BEGIN PROC local = (INT k) INT: k + 1000; local END;
+    PUB PRIO AND_THEN = 5;
+    PUB OP TWICE = (INT k) INT: 2 * k;
+    PUB OP (INT) INT CLAUSE = BEGIN PROC local = (INT k) INT: k * 11 + step; local END, NAMED = scaled, ELEMENT = row[1];
+    PUB OP (INT, INT) INT AND_THEN = BEGIN PROC local = (INT a, b) INT: a * 100 + b + step; local END;
+    PUB OP (INT) INT NESTED = BEGIN PROC local = (INT k) INT: BEGIN PROC inner = (INT j) INT: j * step; inner (k) - inner (1) END; local END;
+    PUB PURE PROC square = (INT k) INT: k * k;
+    PUB PURE PROC (INT) INT pure_named = square;
+    PUB PURE PROC (INT) INT pure_clause = BEGIN PURE PROC local = (INT k) INT: square (k) + 1; local END;
+    PUB FUT PURE PROC (INT) INT later = ASYNC BEGIN INT k = square (2); (k > 9 | square | pure_clause) END;
+    SKIP
+FED

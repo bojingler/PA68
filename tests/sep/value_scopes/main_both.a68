@@ -1,0 +1,7 @@
+COMMENT a routine over both modules kept by a variable of the older one: F-scope COMMENT
+ACCESS Under
+BEGIN
+  print (("begin", newline));
+  ACCESS Over (keep := both; print ((whole (keep (3), 0), newline)));
+  print ((whole (keep (3), 0), newline))
+END

@@ -1,0 +1,7 @@
+COMMENT a module over the first that hands it on, with values of its own made of the first one's COMMENT
+MODULE Again = ACCESS PUB Sources
+DEF PUB PROC (INT) INT far = clause, far_called = kept (chosen, 1);
+    PUB PROC (INT) INT far_clause = BEGIN PROC local = (INT k) INT: clause (k) + CLAUSE k; local END;
+    PUB PURE PROC (INT) INT far_pure = BEGIN PURE PROC local = (INT k) INT: pure_clause (k) + pure_named (k); local END;
+    SKIP
+FED

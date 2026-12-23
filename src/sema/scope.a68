@@ -172,7 +172,7 @@ DEF
     [] Unit scope_units = units OF p;
     ModuleFacts facts = module_facts (scope_units, nodes, symbols, heads OF p);   # (found together, once: X99) #
     [] INT invokes = invokes OF facts;
-    [] BOOL stack_unit = stack OF facts;
+    [] BOOL stack_unit = stack OF facts; [] BOOL standard_unit = standard OF facts;
     BOOL any_stack := FALSE; FOR u TO UPB stack_unit DO IF stack_unit[u] THEN any_stack := TRUE FI OD;
     COMMENT (M2e) Companion M 3.4 (5) for a module whose storage is laid out for the run as well: every module that an access
       clause invokes (`invoked_mod`, on the stack or static) has the environ of its invocation, newer than the environ
@@ -184,7 +184,14 @@ DEF
     IF invoking THEN
       FOR n TO nn DO INT q = invokes[n]; IF q /= 0 THEN FOR i TO invokes[q] DO invoked_mod[invokes[q + i]] := TRUE OD FI OD
     FI;
-    IF linking OF facts AND UPB scope_units <= UPB invoked_mod THEN invoked_mod[UPB scope_units] := TRUE FI;   # (M3) the packet: another compilation's clause invokes it #
+    COMMENT (M3, X252) a packet compiled for linking: another compilation's clause invokes it, and before it every module that
+      its head accesses, or that such a module's does (Lindsey and Boom 3.4).  They are all invoked here too, as they are
+      where the packet is compiled with its program: what they declare is of their invocation.  Taken for primal, their
+      definitions had no place in the lowering (place_of_decl), and a routine of the packet that applies one had the
+      primal scope: kept beyond the clause that invokes the packet, it was no failure COMMENT
+    IF linking OF facts THEN
+      FOR u TO UPB scope_units DO IF u <= UPB invoked_mod AND u <= UPB standard_unit THEN IF NOT standard_unit[u] THEN invoked_mod[u] := TRUE FI FI OD
+    FI;
     BOOL any_invoked := FALSE; FOR u TO UPB stack_unit DO IF invoked_mod[u] THEN any_invoked := TRUE FI OD;
     COMMENT (M2d) `unit_of_node`: the module whose text a node stands in, by the index of `module_nodes`: the innermost
       module declared in a range around the node, else the unit.  `named`: the module a module call names COMMENT
@@ -794,16 +801,17 @@ DEF
     PROC scope_default = (INT n) VOID: BEGIN walk_children (n); set (n, sc_primal, 0); coerced (n) END;
     COMMENT (M3) a hole of an interface (NEST PA68 "@pK ..."; taken only in a unit read from an interface) for a routine, an
       operator or a value that the interface does not carry: the fact scope1 is the module's compilation's verdict that its
-      source has the scope of the module's invocation, the environ the hole stands in; any other hole is primal COMMENT
+      source has the scope of the module's invocation, the environ the hole stands in, and (X252) scope2 that it is not
+      newer than that; any other hole is primal COMMENT
     PROC scope_hole = (INT n) VOID:
       BEGIN walk_children (n);
             INT hs = (first OF nodes[n] > 0 | sym OF nodes[first OF nodes[n]] | sym OF nodes[n]);
-            BOOL invocation := FALSE;
+            BOOL invocation := FALSE, no_newer := FALSE;
             IF hs > 0 THEN
               STRING s = symbols[hs];
-              IF (UPB s >= 1 | s[1] = "@" | FALSE) THEN [] STRING w = words_of_line (s); FOR q TO UPB w DO IF w[q] = "scope1" THEN invocation := TRUE FI OD FI
+              IF (UPB s >= 1 | s[1] = "@" | FALSE) THEN [] STRING w = words_of_line (s); FOR q TO UPB w DO IF w[q] = "scope1" THEN invocation := TRUE ELIF w[q] = "scope2" THEN no_newer := TRUE FI OD FI
             FI;
-            IF invocation THEN set (n, sc_exact, env_of_node[n]) ELSE set (n, sc_primal, 0) FI;
+            IF invocation THEN set (n, sc_exact, env_of_node[n]) ELIF no_newer THEN set (n, sc_atleast, env_of_node[n]) ELSE set (n, sc_primal, 0) FI;
             coerced (n)
       END;
     PROC scope_identifier = (INT n) VOID:

@@ -1,0 +1,8 @@
+COMMENT a comma followed by a new declaration, with its own words, though they are those of the declaration before COMMENT
+MODULE Alike =
+DEF PUB INT a = 1, PUB INT b = 2;
+    PUB PROC f = (INT k) INT: k + a;
+    PUB PROC g = (INT k) INT: k * 10;
+    PUB PROC behind_alike = (INT k) INT: k;
+    SKIP
+FED

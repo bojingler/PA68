@@ -1,0 +1,7 @@
+COMMENT commas behind which the declaration before goes on, without words of its own, are no such commas COMMENT
+MODULE Listed =
+DEF PUB INT m = 1, n = 2;
+    PUB PROC q = (INT k) INT: k + m, r = (INT k) INT: k * n;
+    PUB PROC s = (INT k) INT: k * 100;
+    SKIP
+FED

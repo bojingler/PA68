@@ -1,0 +1,8 @@
+COMMENT a comma followed by a new declaration, both hidden COMMENT
+MODULE Hidden =
+DEF INT one = 1, REAL two = 2.5;
+    PUB PROC j = (INT k) INT: k + one;
+    PUB PROC l = (INT k) INT: k * ROUND two;
+    PUB PROC behind_hidden = (INT k) INT: k;
+    SKIP
+FED

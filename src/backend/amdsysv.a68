@@ -119,7 +119,9 @@ DEF
                                         IF pl /= 0 THEN FOR r TO nr DO IF node OF routines[r] = pl AND kind OF routines[r] = rk_routine THEN m[un] := r FI OD FI
                                       OD;
                                       m END;
-    { (M3) the place of a routine of an external module: the slot of that module's routine into which its closure is stored }
+    { (M3) the place of a routine of an external module: the slot of that module's routine into which its closure is stored,
+      by the definition whose source the routine's text (or its hole) is (X252): the optimiser stores the closure under a
+      second name of the routine too (PROC (INT) INT g = f), and the object names no entry there }
     [] INT ext_place_n = BEGIN [1 : nr + 1] INT pl; FOR r TO nr + 1 DO pl[r] := 0 OD;
                                FOR mr TO nr DO
                                  IF kind OF routines[mr] = rk_module AND ext_routine (mr) THEN
@@ -127,7 +129,8 @@ DEF
                                      Instr in = instrs[i];
                                      IF op OF in = io_st AND a OF in = 0 THEN
                                        IF (c OF in >= 1 AND c OF in <= ni | op OF instrs[c OF in] = io_closure | FALSE) THEN
-                                         INT x = a OF instrs[c OF in]; IF x >= 1 AND x <= nr THEN pl[x] := b OF in FI
+                                         INT x = a OF instrs[c OF in], d = node OF in;
+                                         IF (x >= 1 AND x <= nr AND d > 0 | first OF nodes[d] = node OF routines[x] | FALSE) THEN pl[x] := b OF in FI
                                        FI
                                      FI
                                    OD

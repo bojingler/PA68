@@ -1,0 +1,8 @@
+COMMENT a comma followed by a new declaration, of a hidden variable behind a publicized constant COMMENT
+MODULE Varied =
+DEF PUB INT c = 1, REAL held := 2.5;
+    PUB PROC h = (INT k) INT: k + c;
+    PUB PROC i = (INT k) INT: k * ROUND held;
+    PUB PROC behind_varied = (INT k) INT: k;
+    SKIP
+FED

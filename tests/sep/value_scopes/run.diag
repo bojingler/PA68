@@ -1,0 +1,62 @@
+-- first
+begin
+43
+43
+-- closed
+begin
+43
+43
+-- lower
+begin
+120
+120
+-- local
+begin
+37
+37
+-- row
+begin
+120
+120
+-- store
+begin
+120
+120
+-- place
+begin
+4
+-- mine
+main_mine.a68:5:21: warning W-scope: a value of scope = access@5:3 is assigned to a name of scope = access@2:1 (RR 5.2.1.2.b)
+begin
+main_mine.a68:5:21: error F-scope: a value is assigned to a name of an older scope in task main
+status 1
+-- both
+main_both.a68:5:21: warning W-scope: a value of scope = access@5:3 is assigned to a name of scope = access@2:1 (RR 5.2.1.2.b)
+begin
+main_both.a68:5:21: error F-scope: a value is assigned to a name of an older scope in task main
+status 1
+-- second
+begin
+main_second.a68:5:21: error F-scope: a value is assigned to a name of an older scope in task main
+status 1
+-- local_own
+main_local_own.a68:5:21: warning W-scope: a value of scope = access@5:3 is assigned to a name of scope = access@2:1 (RR 5.2.1.2.b)
+begin
+main_local_own.a68:5:21: error F-scope: a value is assigned to a name of an older scope in task main
+status 1
+-- store_own
+begin
+over.a68:13:37: error F-scope: a value is assigned to a name of an older scope in task main
+status 1
+-- place_own
+begin
+main_place_own.a68:6:22: error F-scope: a value is assigned to a name of an older scope in task main
+status 1
+-- outside
+begin
+main_outside.a68:6:21: error F-scope: a value is assigned to a name of an older scope in task main
+status 1
+-- outside_row
+begin
+main_outside_row.a68:6:21: error F-scope: a value is assigned to a name of an older scope in task main
+status 1

@@ -1,0 +1,7 @@
+COMMENT a value that a clause of the newer module chose, a routine over that module, kept by a variable of the older one: F-scope COMMENT
+ACCESS Under
+BEGIN
+  print (("begin", newline));
+  ACCESS Over (keep := second; print ((whole (keep (3), 0), newline)));
+  print ((whole (keep (3), 0), newline))
+END

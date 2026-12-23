@@ -1,0 +1,7 @@
+COMMENT a routine over the older module alone that the newer one makes and stores into a variable of the older one: no failure COMMENT
+ACCESS Under
+BEGIN
+  print (("begin", newline));
+  ACCESS Over (store; print ((whole (keep (3), 0), newline)));
+  print ((whole (keep (3), 0), newline))
+END

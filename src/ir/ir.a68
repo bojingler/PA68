@@ -25,7 +25,7 @@ DEF
   PUB MODE IrUnit = STRUCT (FLEX [1 : 0] Instr instrs, FLEX [1 : 0] Routine routines, FLEX [1 : 0] INT extra,
                             INT main,                     # the program routine #
                             FLEX [1 : 0] DIAGNOSTIC diagnostics,
-                            FLEX [1 : 0] INT kept,        # (M3) pairs routine, slot: read in another object (slot 0: the routine is needed) #
+                            FLEX [1 : 0] INT kept,        # (M3) pairs routine, slot: read in another object (slot 0: the routine is needed; below 0: a slot of another object, whose store says where a routine of it is) #
                             INT lowered);                 # (M3) the routines the lowering made; the optimiser's copies stand behind them #
 
   # the operations #
@@ -319,7 +319,7 @@ DEF
             FOR q FROM 1 BY 2 TO UPB kept - 1 DO
               INT kr = kept[q], ks = kept[q + 1];
               IF kr >= 1 AND kr <= nr THEN
-                IF ks = 0 THEN need (kr) ELIF ks <= nslots OF routines[kr] THEN loaded[slot_base[kr] + ks] := TRUE FI
+                IF ks = 0 THEN need (kr) ELIF ks >= 1 AND ks <= nslots OF routines[kr] THEN loaded[slot_base[kr] + ks] := TRUE FI
               FI
             OD;
             WHILE done < nwork DO

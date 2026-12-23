@@ -1,0 +1,2 @@
+ACCESS Inner
+(print ((whole (scaled (2), 0), " ", whole (applied (plain, 2), 0), " ", whole (plain (2), 0), " ", whole (before, 0), " ", whole (between, 0), " ", whole (behind, 0), newline)))

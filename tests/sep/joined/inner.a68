@@ -1,0 +1,10 @@
+COMMENT texts that access a module declared in the prelude itself, which no interface has: they stay in the object COMMENT
+MODULE Inner =
+DEF MODULE Scale = DEF PUB INT factor = 4; SKIP FED, Shift = DEF PUB INT offset = 5; SKIP FED;
+    PUB INT before = 1;
+    PUB PROC scaled = (INT k) INT: ACCESS Scale, Shift (k * factor + offset), PUB INT between = 2,
+    PUB PROC applied = (PROC (INT) INT p, INT k) INT: ACCESS Scale (p (k) * factor);
+    PUB PROC plain = (INT k) INT: k + before + between;
+    PUB INT behind = 3;
+    SKIP
+FED

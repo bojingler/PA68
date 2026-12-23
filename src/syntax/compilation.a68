@@ -123,6 +123,34 @@ DEF
     which module calls name no module because a bold word of another kind declared in a range around them hides it. COMMENT
   PUB MODE ModuleFacts = STRUCT (FLEX [1 : 0] BOOL standard, session, FLEX [1 : 0] INT module_def, named, outer, invokes, calls, FLEX [1 : 0] BOOL stack, hidden, BOOL by_access,
                                  FLEX [1 : 0] BOOL external, BOOL linking);   # (M3) units read from interfaces; the last unit compiled for linking #
+  COMMENT (X252) the definitions of the outermost range of a module, from its tree, in the order of the text; `body` is the serial
+    clause behind DEF (0: none).  Per definition its node, the declaration group it is of, and its place: the kth definition of a
+    value (an identity, a variable, an operation) has the place k, any other 0.  The one rule for the places of a module
+    compiled apart (plan/m3_design.md 4.2): the lowering asks it for the slots of the packet that is compiled and
+    for those of a module read from its interface, the writer of the interface for the packet's definitions COMMENT
+  PUB MODE Definitions = STRUCT (FLEX [1 : 0] INT node, FLEX [1 : 0] INT group, FLEX [1 : 0] INT place, INT values);
+  PUB PROC module_definitions = ([] Node nodes, INT body) Definitions:
+    BEGIN INT n := 0, values := 0;
+          PROC each = (PROC (INT, INT) VOID take) VOID:
+            BEGIN INT g := (body = 0 | 0 | first OF nodes[body]);
+                  WHILE g /= 0 DO
+                    IF kind OF nodes[g] = nk_declaration_group THEN INT d := first OF nodes[g]; WHILE d /= 0 DO take (g, d); d := next OF nodes[d] OD FI;
+                    g := next OF nodes[g]
+                  OD
+            END;
+          each ((INT g, d) VOID: n +:= 1);
+          [1 : n] INT node, group, place; n := 0;
+          each ((INT g, d) VOID:
+            BEGIN INT k = kind OF nodes[d]; n +:= 1; node[n] := d; group[n] := g;
+                  place[n] := (k = nk_identity_decl OR k = nk_variable_decl OR k = nk_op_decl | values +:= 1 | 0)
+            END);
+          (node, group, place, values)
+    END;
+  PUB PROC module_body = ([] Node nodes, INT packet) INT:   # the serial clause behind DEF of the module that a packet is, 0 for none #
+    BEGIN INT body := 0, c := first OF nodes[packet];
+          WHILE c /= 0 DO IF kind OF nodes[c] = nk_module_def THEN INT head = first OF nodes[c]; body := (head = 0 | 0 | next OF nodes[head]) FI; c := next OF nodes[c] OD;
+          body
+    END;
   PUB PROC module_facts = ([] Unit units, [] Node nodes, [] STRING symbols, [] STRING heads) ModuleFacts:
     BEGIN INT nu = UPB units, nn = UPB nodes;
           # external: read from an interface's declarations (another object has its code); separate: compiled separately (also
@@ -817,8 +845,9 @@ DEF
   PUB STRING interface_engine := "", interface_abi := "";
   # (X225, the review's F2) 2: the constituents of a union are deflexed modes, and the order of a union's tags with them
     (UNION (STRING, [] BITS) has [] CHAR first, where STRING's FLEX put [] BITS first): an object or an interface of
-    format 1 is refused (E-MOD-20), and the ABI digest, which holds the format, moves with it #
-  PUB STRING interface_format = "PA68 INTERFACE 2";
+    format 1 is refused (E-MOD-20), and the ABI digest, which holds the format, moves with it.  (X252) 3: a value has the
+    fact call only where its source is a routine text, and the scope of what its module takes from the modules it accesses #
+  PUB STRING interface_format = "PA68 INTERFACE 3";
   # (M3) what the writer decides for the emitter of a packet compiled for linking: the place of every slot of the packet's
     module routine (0: not carried), and the interface's digest #
   PUB FLEX [1 : 0] INT link_places; PUB STRING link_digest := "";

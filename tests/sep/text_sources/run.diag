@@ -1,0 +1,77 @@
+plain 7 8
+named 7 8
+named_private 8 10
+named_again 7 8
+clause 43 53
+nested 15 18
+behind 400 500
+chosen 8 10
+chosen_text 1 2
+cased 16 25
+called 7 8
+called_private 8 10
+cast 8 10
+element 8 10
+field 8 10
+of_c 4 5
+variable 1004 1005
+far 43 53
+far_called 8 10
+far_clause 90 111
+9 9 18
+8 47 8 7 408 9
+28 28 28
+6 18 38 17
+7 8 8 16
+-- the modules with --opt, the program without
+plain 7 8
+named 7 8
+named_private 8 10
+named_again 7 8
+clause 43 53
+nested 15 18
+behind 400 500
+chosen 8 10
+chosen_text 1 2
+cased 16 25
+called 7 8
+called_private 8 10
+cast 8 10
+element 8 10
+field 8 10
+of_c 4 5
+variable 1004 1005
+far 43 53
+far_called 8 10
+far_clause 90 111
+9 9 18
+8 47 8 7 408 9
+28 28 28
+6 18 38 17
+7 8 8 16
+-- the modules without --opt, the program with it
+plain 7 8
+named 7 8
+named_private 8 10
+named_again 7 8
+clause 43 53
+nested 15 18
+behind 400 500
+chosen 8 10
+chosen_text 1 2
+cased 16 25
+called 7 8
+called_private 8 10
+cast 8 10
+element 8 10
+field 8 10
+of_c 4 5
+variable 1004 1005
+far 43 53
+far_called 8 10
+far_clause 90 111
+9 9 18
+8 47 8 7 408 9
+28 28 28
+6 18 38 17
+7 8 8 16

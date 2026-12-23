@@ -1,0 +1,8 @@
+COMMENT both modules invoked by the inner clause: a value over the older one is newer than what is declared outside:
+  F-scope COMMENT
+BEGIN
+  PROC (INT) INT kept := (INT k) INT: k;
+  print (("begin", newline));
+  ACCESS Over (kept := first; print ((whole (kept (3), 0), newline)));
+  print ((whole (kept (3), 0), newline))
+END

@@ -1,0 +1,19 @@
+COMMENT every publicized declaration of the chain, and the others through the routines that apply them COMMENT
+ACCESS Chain
+BEGIN
+  PROC show = ([] INT a) VOID: BEGIN FOR i TO UPB a DO print ((whole (a[i], 0), (i < UPB a | " " | ""))) OD; print (newline) END;
+  show ((x3, x4, QE 5, x7 (5), x11, x15));
+  show ((QQ 5, QS 5, x21, QW 5, QAA 5, x28 (5)));
+  show ((x30, x31, QAF 5, x33, x35 (5), x36 (5)));
+  show ((QAM 5, x40, QAP 5, x45 (5), x49, QAY 5));
+  show ((QAZ 5, x56 (5), QBE 5, QBG 5, QBH 5, x61 (5)));
+  show ((x62 (5), x63 (5), x66 (5), x68, x69, QBR 5));
+  show ((x73 (5), x76 (5), x77 (5), x79 (5), x81 (5), QCF 5));
+  show ((x85, x87 (5), x88, x89, x90 (5), x91));
+  show ((x92 (5), x93 (5), x95 (5), x97, (13 QM 2), b OF m14 (1) + a OF m14 (4)));
+  show (((20 QT 2), b OF m22 (1) + a OF m22 (4), (24 QX 2), (25 QY 2), (37 QAK 2), b OF m47 (1) + a OF m47 (4)));
+  show (((48 QAV 2), b OF m67 (1) + a OF m67 (4), (82 QCD 2), (98 QCT 2), b OF m101 (1) + a OF m101 (4), hidden_1));
+  show ((hidden_2, hidden_3, hidden_4, hidden_5, hidden_6));
+  x3 := 100; x15 := 101; x31 := 102; x33 := 103; x49 := 104; x88 := 105; x89 := 106; x97 := 107;
+  show ((x3, x15, x31, x33, x49, x88, x89, x97))
+END

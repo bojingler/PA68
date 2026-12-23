@@ -1,0 +1,5 @@
+ACCESS Equals
+BEGIN
+  Pair p = (1, 2), q = (1, 3), r = (0, 9);
+  print ((p = p, p = q, p /= q, p MIN r = r, alike (3, 3), alike (3, 4), 2 = 2, newline))
+END
