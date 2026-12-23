@@ -1,8 +1,8 @@
 COMMENT INTERFACES - the interface of a packet compiled for linking (separate compilation, M3; plan/m3_design.md 4,
   spec/modules.md section 10): what other compilations read of the packet in place of its source.  A header (the format,
   the module and its key, the packet's file, the digest, the compiler, the engine and target, the standard environment's
-  fingerprint, the profile, the object, the interfaces it requires, the libraries it links, what its object uses of the
-  standard environment), the declarations packet (the publicized declarations and the private ones their carried texts
+  fingerprint, the profile, the object, the interfaces it requires, the libraries it links, whether each pure routine was
+  checked or is trusted, what its object uses of the standard environment), the declarations packet (the publicized declarations and the private ones their carried texts
   apply, the texts the optimiser may put in place or copy, holes NEST PA68 "@pK" for every other value, written where
   the source has them) and the source.  Called by pa68c before the emission: the places of the carried declarations go
   to the emitters through link_places, the digest through link_digest (COMPILATION).  What an interface cannot describe
@@ -14,9 +14,218 @@ DEF
   # (M3) the directory part of a path, with its slash ("" for none) #
   PUB PROC directory_part = (STRING path) STRING:
     BEGIN INT cut := 0; FOR q FROM LWB path TO UPB path DO IF path[q] = "/" THEN cut := q FI OD; (cut = 0 | "" | path[LWB path : cut]) END;
+  COMMENT (X248; spec/modules.md 5.2, 5.3) the contract of every declaration that is a pure routine or whose value holds
+    one, by declaration: pc_verified (the compiler has checked its text and the texts of all it applies), pc_over (the
+    compiler has checked its text, which applies something trusted, directly or through others), pc_trusted (taken at
+    the word of a declaration: a hole NEST PURE C, a second name of one, a value made with one, whatever a variable
+    holds), pc_none for every other declaration.
+
+    A node rests on trust where it is a hole marked PURE, a hole of an interface read without a line that says verified,
+    an applied identifier or operator whose declaration rests on trust and whose mode mentions a pure routine, a mode
+    indication of an actual declarer whose mode's declarer does (a bound calls a routine), or where a part of it does.  A
+    mode mentions one in its parameters too: a routine without one in its result can put one into a name it is given, or
+    hand it to a routine it is given.  A variable outside the routine texts, or a name kept there, may be given any
+    routine, by other modules too: it rests on trust.  The order in which a text runs counts for nothing.
+    A pure routine that a caller hands to a routine as a value is the caller's affair.  A name, or a routine that takes or
+    yields a pure routine, is not: what it holds or yields can be another one by the time the text takes it, put there by
+    whatever the text applies.  So such a parameter, applied in a text that yields a pure routine, rests on trust.
+    The standard environment is not walked: what a pure routine may apply of it is the language's (doc/purity.md).  But a
+    unit given for a part of it may have holes marked PURE, and they are trusted as any: from the first unit with one on
+    it is walked too.  The question is trusted_holes, the one whose answer the object's record has.
+
+    A mark may be worse than a text deserves, never better: the value of a unit is followed through parentheses, casts
+    and the alternatives of a choice clause to a text, a hole or a name of the value's own mode; where a coercion or
+    another construct makes the value, and it rests on trust, it is trusted COMMENT
+  INT pc_none = 0, pc_verified = 1, pc_over = 2, pc_trusted = 3;
+  PROC contract_name = (INT c) STRING: (c | "verified", "verified-over-trusted" | "trusted");
+  PROC contract_named = (STRING s) INT: (s = "verified" | pc_verified |: s = "verified-over-trusted" | pc_over | pc_trusted);
+  PROC pure_contracts = (Program p, ModeTable mt, IdentResult id, [] INT mode_of_unit, operator_of) [] INT:
+    BEGIN [] Node nodes = nodes OF p; [] STRING syms = symbols OF p, heads = heads OF p; [] Unit units = units OF p;
+          [] Decl decls = decls OF id; [] INT binding = binding_of_node OF id, mode_of_node = mode_of_node OF mt;
+          INT nn = UPB nodes, ndecl = UPB decls, nmode = nm OF mt;
+          PROC most = (INT a, INT b) INT: (a > b | a | b);
+          PROC is_pure = (INT m) BOOL: (m < 1 | FALSE | flags OF (modes OF mt)[canonical (mt, m)] = 1);
+          COMMENT what a value of a mode holds, by canonical mode: 0 no pure routine, 1 one, 2 one behind a name (which may be
+            given another); with mentioned TRUE a routine that takes one, or a name of one, counts as one that holds one COMMENT
+          PROC by_mode = (BOOL mentioned) [] INT:
+            BEGIN [1 : nmode + 1] INT holds; FOR m TO nmode + 1 DO holds[m] := 0 OD;
+                  PROC held = (INT m) INT: (m < 1 OR m > nmode | 0 | holds[canonical (mt, m)]);
+                  PROC parts_hold = (INT m) INT:
+                    BEGIN INT h := 0; FOR i TO arity (mt, m) DO h := most (h, held (child (mt, m, i))) OD; h END;
+                  PROC routine_holds = (INT m) INT:
+                    BEGIN INT yielded = held (child (mt, m, arity (mt, m)));
+                          (is_pure (m) | 1 |: mentioned AND yielded = 0 | (parts_hold (m) > 0 | 1 | 0) | yielded)
+                    END;
+                  PROC holding = (INT m) INT:   # by the modes it is made of, as far as they are known #
+                    CASE kind_of_mode (mt, m) - mk_ref + 1
+                    IN (held (child (mt, m, 1)) > 0 | 2 | 0), parts_hold (m), parts_hold (m), parts_hold (m), routine_holds (m), parts_hold (m)
+                    OUT 0
+                    ESAC;
+                  BOOL more := TRUE; INT h := 0;
+                  WHILE more DO
+                    more := FALSE;
+                    FOR m TO nmode DO IF canonical (mt, m) = m THEN h := holding (m); IF h > holds[m] THEN holds[m] := h; more := TRUE FI FI OD
+                  OD;
+                  holds
+            END;
+          [] INT holds = by_mode (FALSE), mentions = by_mode (TRUE);
+          COMMENT whether a parameter of a mode lets a pure routine into a text otherwise than as a value: a name that holds one, a
+            routine that takes or yields one, and what has one of these as a part (by canonical mode) COMMENT
+          [] BOOL lets_in =
+            BEGIN [1 : nmode + 1] BOOL lets; FOR m TO nmode + 1 DO lets[m] := FALSE OD;
+                  PROC letting = (INT m) BOOL:   # by the modes it is made of, as far as they are known #
+                    BEGIN INT k = kind_of_mode (mt, m); BOOL yes := FALSE;
+                          IF k = mk_ref THEN yes := mentions[m] > 0
+                          ELSE FOR i TO arity (mt, m) WHILE NOT yes DO
+                                 INT part = child (mt, m, i);
+                                 IF part >= 1 AND part <= nmode THEN INT c = canonical (mt, part); yes := (k = mk_proc | mentions[c] > 0 | lets[c]) FI
+                               OD
+                          FI;
+                          yes
+                    END;
+                  BOOL more := TRUE;
+                  WHILE more DO more := FALSE; FOR m TO nmode DO IF (canonical (mt, m) = m | NOT lets[m] | FALSE) THEN IF letting (m) THEN lets[m] := more := TRUE FI FI OD OD;
+                  lets
+            END;
+          COMMENT the nodes walked, every node behind its parts; actual: a mode indication of an actual declarer, which alone
+            elaborates the bounds of its mode (the walk of the effects pass); handed: a parameter of a text whose result holds a
+            pure routine.  rests_on: by node, and behind the nodes by declaration (whether its source does) COMMENT
+          INT nall = nn + ndecl;
+          [1 : nn + 1] INT order; INT no := 0; [1 : nn + 1] BOOL walked, in_text, actual, handed; [1 : nall + 1] BOOL rests_on;
+          FOR n TO nn + 1 DO walked[n] := in_text[n] := actual[n] := handed[n] := FALSE OD; FOR n TO nall + 1 DO rests_on[n] := FALSE OD;
+          PROC result_mode = (INT n) INT:   # of a routine text: its declarer stands behind the parameters #
+            BEGIN INT c := first OF nodes[n]; TO aux OF nodes[n] DO c := next OF nodes[c] OD; mode_of_node[c] END;
+          PROC mark_actual = (INT dn) VOID:
+            IF dn /= 0 THEN
+              INT k = kind OF nodes[dn];
+              IF k = nk_d_indicant THEN actual[dn] := TRUE
+              ELIF k = nk_d_row OR k = nk_d_struct THEN
+                INT ch := first OF nodes[dn];
+                WHILE ch /= 0 DO
+                  INT c = kind OF nodes[ch]; IF c = nk_d_field THEN mark_actual (first OF nodes[ch]) ELIF c /= nk_d_bound THEN mark_actual (ch) FI; ch := next OF nodes[ch]
+                OD
+              FI
+            FI;
+          PROC walk = (INT n, BOOL inside) VOID:
+            IF NOT walked[n] THEN
+              walked[n] := TRUE; in_text[n] := inside;
+              INT k = kind OF nodes[n]; INT ch := first OF nodes[n];
+              IF k = nk_generator OR k = nk_mode_decl THEN mark_actual (ch) ELIF (k = nk_variable_decl | ch /= 0 | FALSE) THEN mark_actual (next OF nodes[ch])
+              ELIF k = nk_routine_text THEN
+                INT m = result_mode (n);
+                IF (m >= 1 AND m <= nmode | holds[canonical (mt, m)] > 0 | FALSE) THEN INT c := ch; TO aux OF nodes[n] DO handed[c] := TRUE; c := next OF nodes[c] OD FI
+              FI;
+              WHILE ch /= 0 DO walk (ch, inside OR k = nk_routine_text); ch := next OF nodes[ch] OD;
+              order[no +:= 1] := n
+            FI;
+          [] BOOL standard = environment_units (units, nodes, syms); [] INT trusted = trusted_holes (nodes, syms);
+          PROC has_trusted = (INT u) BOOL:
+            BEGIN INT from = node_base OF units[u], to = node_base OF units[u] + node_count OF units[u]; BOOL any := FALSE;
+                  FOR q TO UPB trusted WHILE NOT any DO any := trusted[q] > from AND trusted[q] <= to OD; any
+            END;
+          INT ask := UPB units + 1; FOR u TO UPB units WHILE ask > UPB units DO IF standard[u] THEN IF has_trusted (u) THEN ask := u FI FI OD;
+          FOR u TO UPB units DO IF NOT standard[u] OR u >= ask THEN walk (root OF units[u], FALSE) FI OD;
+          # the contract of every hole: C's, or what the interface says that has the place #
+          [1 : nn + 1] INT hole; FOR n TO nn + 1 DO hole[n] := pc_none OD; FOR q TO UPB trusted DO hole[trusted[q]] := pc_trusted OD;
+          PROC hole_text = (INT n) STRING:
+            BEGIN INT ch = first OF nodes[n]; INT sy = (ch > 0 | sym OF nodes[ch] | 0); (sy > 0 | syms[sy] | "") END;
+          FOR u TO UPB units DO
+            IF (u <= UPB heads | external_head (heads[u]) | FALSE) THEN
+              # by place: what the interface's lines say; a place without a line is trusted: nothing vouches for it #
+              [] STRING says = head_fields (heads[u], "pure");
+              [1 : node_count OF units[u]] INT said; FOR q TO UPB said DO said[q] := pc_trusted OD;
+              PROC place = ([] STRING words) INT:
+                IF (UPB words >= 1 | UPB words[1] > 2 | FALSE) THEN INT k = number_of_text (words[1][3 : ]); (k <= UPB said | k | 0) ELSE 0 FI;
+              FOR q TO UPB says DO [] STRING w = words_of_line (says[q]); INT k = place (w); IF (k > 0 | UPB w >= 2 | FALSE) THEN said[k] := contract_named (w[2]) FI OD;
+              FOR n FROM node_base OF units[u] + 1 TO node_base OF units[u] + node_count OF units[u] DO
+                IF kind OF nodes[n] = nk_hole AND walked[n] THEN
+                  STRING language = (sym OF nodes[n] > 0 | syms[sym OF nodes[n]] | "");
+                  IF language /= "C" THEN INT k = place (words_of_line (hole_text (n))); hole[n] := (k > 0 | said[k] | pc_trusted) FI
+                FI
+              OD
+            FI
+          OD;
+          # the declarations: their sources and modes, what their values hold and what their modes mention (0 for one that is not followed: a parameter, one of the standard environment) #
+          [1 : ndecl + 1] INT source, reach, passes, value_mode; FOR d TO ndecl + 1 DO source[d] := reach[d] := passes[d] := value_mode[d] := 0 OD;
+          FOR d TO ndecl DO
+            INT dn = node OF decls[d];
+            IF (dn >= 1 AND dn <= nn | walked[dn] | FALSE) THEN
+              INT k = kind OF nodes[dn];
+              IF k = nk_identity_decl OR k = nk_op_decl OR k = nk_variable_decl THEN
+                INT su = first OF nodes[dn]; source[d] := su;
+                # (a variable's mode is that of its name; PROC f = g has none before its source is known) #
+                INT m = (mode OF decls[d] > 0 | mode OF decls[d] |: su > 0 | mode_of_unit[su] | 0);
+                IF m >= 1 AND m <= nmode THEN
+                  INT c = canonical (mt, m); value_mode[d] := c; reach[d] := holds[c]; passes[d] := mentions[c]
+                FI
+              FI
+            FI
+          OD;
+          COMMENT what follows from what: an edge leads from a node to the one it is a part of, from the source of a declaration to
+            the declaration, from a declaration to every node that applies it, and from the declarer of a mode to every
+            indication of the mode in an actual declarer.  Trust goes along the edges, through each node once, however long a
+            chain of declarations is COMMENT
+          [1 : nall + 1] INT first_edge, work; FOR n TO nall + 1 DO first_edge[n] := 0 OD; INT nwork := 0, done := 0, e := 0, part := 0;
+          INT room := ndecl + no, ne := 0;   # (a source for each declaration, and for each node what it applies and its parts) #
+          FOR q TO no DO part := first OF nodes[order[q]]; WHILE part /= 0 DO room +:= 1; part := next OF nodes[part] OD OD;
+          REF [] INT leads_to = HEAP [1 : room] INT, next_edge = HEAP [1 : room] INT;
+          PROC edge = (INT from, to) VOID: (ne +:= 1; leads_to[ne] := to; next_edge[ne] := first_edge[from]; first_edge[from] := ne);
+          PROC rest = (INT n) VOID: IF NOT rests_on[n] THEN rests_on[n] := TRUE; work[nwork +:= 1] := n FI;
+          PROC applies = (INT n, d) VOID:   # node n applies declaration d #
+            IF d >= 1 AND d <= ndecl THEN
+              INT dn = node OF decls[d];
+              IF passes[d] > 0 THEN (passes[d] = 2 AND NOT in_text[dn] | rest (n) | edge (nn + d, n))
+              ELIF (dn >= 1 AND dn <= nn | handed[dn] | FALSE) THEN
+                INT m = mode OF decls[d]; IF (m >= 1 AND m <= nmode | lets_in[canonical (mt, m)] | FALSE) THEN rest (n) FI
+              FI
+            FI;
+          PROC declarer_of = (INT m) INT:   # the declarer a mode indication applies, 0 for none #
+            BEGIN INT md = (m >= 1 AND m <= nmode | decl OF (modes OF mt)[m] | 0); (md >= 1 AND md <= nn | md | 0) END;
+          FOR d TO ndecl DO IF source[d] > 0 THEN edge (source[d], nn + d) FI OD;
+          FOR q TO no DO
+            INT n = order[q]; INT k = kind OF nodes[n];
+            part := first OF nodes[n]; WHILE part /= 0 DO edge (part, n); part := next OF nodes[part] OD;
+            IF k = nk_hole THEN IF hole[n] > pc_verified THEN rest (n) FI
+            ELIF k = nk_identifier THEN applies (n, binding[n])
+            ELIF k = nk_dyadic OR k = nk_monadic THEN applies (n, operator_of[n])
+            ELIF k = nk_d_indicant AND actual[n] THEN INT md = declarer_of (mode_of_node[n]); IF md > 0 THEN edge (md, n) FI
+            FI
+          OD;
+          WHILE done < nwork DO e := first_edge[work[done +:= 1]]; WHILE e /= 0 DO rest (leads_to[e]); e := next_edge[e] OD OD;
+          # the marks: of a declaration, and of the value that a unit yields where a value of the canonical mode want stands #
+          [1 : ndecl + 1] INT contracts; FOR d TO ndecl + 1 DO contracts[d] := -1 OD;
+          PROC last_part = (INT n) INT: BEGIN INT c := first OF nodes[n]; WHILE next OF nodes[c] /= 0 DO c := next OF nodes[c] OD; c END;
+          PROC checked_text = (INT n, want) BOOL:   # a routine text that is the pure routine itself, not one called where it stands (P f = P: g) #
+            (is_pure (want) | canonical (mt, result_mode (n)) = canonical (mt, child (mt, want, arity (mt, want))) | FALSE);
+          PROC contract = (INT d) INT:
+            BEGIN IF contracts[d] < 0 THEN
+                    contracts[d] := pc_trusted;   # (asked again before it is known: a declaration in terms of itself) #
+                    INT c = (reach[d] = 0 | pc_none |: reach[d] = 2 | pc_trusted | yields (source[d], value_mode[d]));
+                    contracts[d] := c
+                  FI;
+                  contracts[d]
+            END;
+          PROC worst = (INT from, want) INT:   # of the parts from this one on: a series is as bad as its worst element, whatever it yields #
+            BEGIN INT w := pc_verified, c := from; WHILE c /= 0 DO w := most (w, yields (c, want)); c := next OF nodes[c] OD; w END;
+          PROC yields = (INT n, want) INT:
+            IF NOT rests_on[n] THEN pc_verified
+            ELSE Node nd = nodes[n]; INT k = kind OF nd, ch = first OF nd;
+                 IF k = nk_routine_text THEN (checked_text (n, want) | pc_over | pc_trusted)
+                 ELIF k = nk_hole THEN hole[n]
+                 ELIF k = nk_identifier THEN (value_mode[binding[n]] = want | contract (binding[n]) | pc_trusted)   # (a second name has the contract of the first) #
+                 ELIF k = nk_closed OR k = nk_cast OR k = nk_conf_alt THEN yields (last_part (n), want)
+                 ELIF k = nk_serial THEN worst (ch, want)
+                 ELIF k = nk_choice THEN   # what its enquiry applies is no part of its value, but a conformity clause hands it to its alternatives #
+                   (aux OF nd = choice_conformity AND rests_on[ch] | pc_trusted | worst (next OF nodes[ch], want))
+                 ELSE pc_trusted
+                 FI
+            FI;
+          FOR d TO ndecl DO VOID (contract (d)) OD;
+          contracts[1 : ndecl]
+    END;
   COMMENT (M3, plan/m3_design.md 4) the interface of a packet compiled for linking: the header, the declarations packet, the
     source.  The places go to the emitter through link_places (slot of the module's routine to place) and link_digest COMMENT
-  PUB PROC write_interface = (Program p, ModeTable mt, IrUnit u, IdentResult id, ScopeResult sc, [] INT lend_facts, [] INT source_modes, STRING file, STRING src, STRING output, BOOL native, STRING triple, BOOL gnu, INT check_bits) STRING:
+  PUB PROC write_interface = (Program p, ModeTable mt, IrUnit u, IdentResult id, ScopeResult sc, [] INT lend_facts, [] INT source_modes, [] INT operators, STRING file, STRING src, STRING output, BOOL native, STRING triple, BOOL gnu, INT check_bits) STRING:
     BEGIN [] TOKEN toks = tokens OF p; [] INT match = match OF p; [] Node nodes = nodes OF p; [] STRING syms = symbols OF p;
           [] Unit units = units OF p; [] Routine routines = routines OF u; [] Instr instrs = instrs OF u;
           [] Decl decls = decls OF id; [] INT env_of_node = env_of_node OF sc, env_of_decl = env_of_decl OF sc;
@@ -34,7 +243,9 @@ DEF
           PROC kd = (INT k) INT: (k < 1 OR k > UPB toks | tk_eof | kind OF toks[k]);
           PROC text_of = (INT k) STRING:   # a token as it is written (a packet found by the finder is read in upper stropping) #
             BEGIN INT s = start OF toks[k], n = length OF toks[k];
-                  [1 : (n > 0 | n | 0)] CHAR t; FOR j TO n DO t[j] := src[s + j - 1] OD; t
+                  [1 : (n > 0 | n | 0)] CHAR t; INT m := 0; BOOL tag = kd (k) = tk_tag;
+                  FOR j TO n DO CHAR c = src[s + j - 1]; IF NOT tag OR c > " " THEN t[m +:= 1] := c FI OD;   # (a tag without its layout: a header is read by lines) #
+                  t[1 : m]
             END;
           PROC tokens_text = (INT a, INT b) STRING:
             BEGIN STRING s := ""; FOR k FROM a TO b DO IF kd (k) /= tk_pragmat THEN s +:= (s = "" | "" | " ") + text_of (k) FI OD; s END;
@@ -328,6 +539,19 @@ DEF
             FI
           OD;
           link_places := places[1 : nds];
+          # (X248) the contracts of the pure routines carried, by the place of each: `pure @pK MARK NAME` #
+          [] INT contracts = pure_contracts (p, mt, id, source_modes, operators); [1 : ndef] STRING contract_lines; INT npure := 0;
+          FOR i TO ndef DO
+            IF d_carried[i] AND d_slot[i] > 0 THEN
+              INT c = contracts[outer_decl[d_slot[i]]];
+              IF c /= pc_none THEN
+                STRING lead = tokens_text (d_lead_from[i], d_lead_to[i]);
+                STRING op = (d_kind[i] /= k_op | "" |: lead /= "" | "OP " + lead + " " | formal_of_text (d_src_from[i], d_to[i], "OP") + " ");
+                contract_lines[npure +:= 1] := "pure @p" + whole (places[d_slot[i]], 0) + " " + contract_name (c) + " " + op + text_of (d_from[i])
+              FI
+            FI
+          OD;
+          STRING pure = lines_text (contract_lines, 1, npure, 0);
           # what the object uses of the standard environment (5): routines made into values or called, slots read or written #
           [] BOOL standard = environment_units (units, nodes, syms);
           PROC unit_of_r = (INT r) INT: (node OF routines[r] < 1 | 0 | unit_of_token (units, tok OF nodes[node OF routines[r]]));
@@ -399,17 +623,18 @@ DEF
                   o[1 : last]   # (and the blank lines behind the last: they move no carried text) #
             END;
           # (M3) the packet's file as seen from the interface's directory: the accessor names the unit by where it finds the interface #
-          STRING file_seen = path_to (directory_part (output), file);
+          STRING file_seen = on_a_line (path_to (directory_part (output), file));
           STRING checks_line = whole (check_bits, 0);   # (X222) the checks of the module's compilation: its code's, wherever it runs #
-          STRING digest = text_digest ((module, key, interface_abi, engine, standard_fingerprint, options_line, checks_line, requires, link, stack, uses, file_seen, (markdown | "markdown" | ""), squeezed (decl_text[1 : shape_end]), decl_text[shape_end + 1 : UPB decl_text]));
+          STRING digest = text_digest ((module, key, interface_abi, engine, standard_fingerprint, options_line, checks_line, requires, link, stack, pure, uses, file_seen, (markdown | "markdown" | ""), squeezed (decl_text[1 : shape_end]), decl_text[shape_end + 1 : UPB decl_text]));
           link_digest := digest;
           [] STRING decl_lines = text_lines (decl_text); [] STRING src_lines = text_lines (src);
           STRING head := interface_format + newline_char + "module " + module + newline_char + "key " + key + newline_char + "file " + file_seen + newline_char
                           + "digest " + digest + newline_char + "abi " + interface_abi + newline_char + "engine " + engine + newline_char
-                          + "standard " + standard_fingerprint + newline_char + "options " + options_line + newline_char + "checks " + checks_line + newline_char + "object " + object + newline_char
+                          + "standard " + standard_fingerprint + newline_char + "options " + options_line + newline_char + "checks " + checks_line + newline_char + "object " + on_a_line (object) + newline_char
                           + requires + "values " + whole (nplaces, 0) + newline_char + (link = "" | "" | "link " + link + newline_char) + (stack = "" | "" | "stack " + stack + newline_char)
                           + (uses = "" | "" | "uses " + uses + newline_char)
-                          + (markdown | "markdown yes" + newline_char | "");
+                          + (markdown | "markdown yes" + newline_char | "")
+                          + pure;   # (the last lines of a header: head_field looks for no other fact behind them) #
           head + "declarations " + whole (UPB decl_lines, 0) + newline_char + decl_text + "source " + whole (UPB src_lines, 0) + newline_char
           + lines_text (src_lines, 1, UPB src_lines, 0)
     END;

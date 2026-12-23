@@ -1,0 +1,9 @@
+COMMENT (X248) every declaration of JOINED at its place in the interface, applied or under another name in declarations joined too COMMENT
+MODULE OVER =
+ACCESS JOINED
+DEF PUB Fn n1 = first, PUB Fn n2 = second, PUB PURE PROC a3 = (REAL r) REAL: third (r), PUB PURE PROC a4 = (REAL r) REAL: fourth (r), PUB Fn n5 = twice,
+      PUB PURE PROC a6 = (REAL r) REAL: over (r), a7 = (REAL r) REAL: LEFT r, a8 = (REAL r) REAL: RIGHT r, a9 = (REAL r) REAL: NORTH r,
+      a10 = (REAL r) REAL: SOUTH r, PUB Fn n11 = between, PUB Fn n12 = variable, PUB Fn n13 = behind,
+      PUB PURE PROC a14 = (REAL r) REAL: DOWN r, a15 = (REAL r) REAL: UPWARD r, a16 = (REAL r) REAL: last (r);
+    SKIP
+FED

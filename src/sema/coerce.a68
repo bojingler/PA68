@@ -1059,10 +1059,11 @@ DEF
       intrinsic, the body of a routine of the standard environment.  NEST C names a C function: the hole yields a routine that
       calls it, so the required mode is a routine's, and every parameter and the result must have a C type (3.1) COMMENT
     PROC hole_text = (INT n) STRING: BEGIN INT ch = first OF nodes[n]; (ch > 0 | (sym OF nodes[ch] > 0 | symbols[sym OF nodes[ch]] | "") | "") END;
+    [] BOOL from_interface = external_units (heads OF p);
     # (M3) a hole `NEST PA68 "@..."` in a unit read from an interface #
     PROC interface_hole = (INT n) BOOL:
       BEGIN STRING s = hole_text (n); INT u = (tok OF nodes[n] > 0 | unit_of_token (units, tok OF nodes[n]) | 0);
-            (UPB s >= 2 | s[1] = "@" | FALSE) AND (u >= 1 AND u <= UPB heads OF p | external_head ((heads OF p)[u]) | FALSE)
+            (UPB s >= 2 | s[1] = "@" | FALSE) AND (u >= 1 AND u <= UPB from_interface | from_interface[u] | FALSE)
       END;
     PROC c_identifier = (STRING s) BOOL:   # the text goes into the assembly and the C text as it is: nothing else may stand in it #
       BEGIN BOOL ok := UPB s >= LWB s AND UPB s - LWB s < 4095;   # (X235) fewer than 4096 characters: what the engines that load take #

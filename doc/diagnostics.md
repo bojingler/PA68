@@ -361,7 +361,7 @@ The module facility is Lindsey and Boom's (Companion M, spec/modules.md). Sectio
 | `E-MOD-7` | **`PUB` where nothing can be publicized**: outside a module prelude's own range, in the revelation of an access clause, before the module of a packet | identification, link | `tests/mod/public_access.a68` |
 | `E-MOD-8` | **modules that access each other in a cycle** | identification, link | `tests/mod/cycle.a68` |
 | `E-MOD-9` | **a module compiled apart whose interface is missing, or whose interface or object is not the one the rest was compiled against** (spec/modules.md 10): [cases](diagnostics/modules.md#e-mod-9) | link | `tests/sep/linkage/run.sh` |
-| `E-MOD-10` | **a trust status the accessor's options do not permit**. Trust is not built | never issued | — |
+| `E-MOD-10` | **a trust status the accessor's options do not permit**. An interface records trust, and no option refuses it | never issued | — |
 | `E-MOD-11` | **a particular program given beside the program** (with `--prelude`): a program has one, the unit that the command line names as its operand (Lindsey and Boom 10.6.2.a). A compilation whose last unit is a module has none | link | `tests/mod/fail_given_program.a68` |
 | `E-MOD-12` | **a module indication declared twice**: by two packets of a program, or twice in one range | identification, link | `tests/mod/declared_twice.a68` |
 | `E-MOD-13` | **the pragmat `PR stop: revoke PR` in a packet that is not the particular program** (Companion M §3.4 (8)) | effects | `tests/mod/stray_pragmat.a68` |

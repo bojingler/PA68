@@ -1,0 +1,9 @@
+ACCESS UPPER
+BEGIN PROC show = (REAL x) VOID: print ((" ", fixed (x, 0, 1)));
+      show (on_text (1.5)); show (on_over (1.5)); show (on_inside (1.5)); show (on_local (4.0)); show (on_table (3.0));
+      show (on_pair (1.5)); show (on_operator (1.5)); show (on_clean_given (2.0)); show (again_over (1.5)); show (made (3.0));
+      show (over_bound (1.5)); show (up (4)); show (down (4));
+      [] REAL all = DPAR FOR i TO 3 DO on_over (i / 2) OD;
+      FOR i TO 3 DO show (all[i]) OD;
+      print (newline)
+END

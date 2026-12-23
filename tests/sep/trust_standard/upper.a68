@@ -1,0 +1,8 @@
+COMMENT (X248) what the given units declare is seen everywhere; second.a68 has no hole, and applies what the one before it has COMMENT
+MODULE UPPER =
+DEF PUB PURE PROC on_over = (REAL x) REAL: over_trunk (x), on_square = (REAL x) REAL: square (x) + sqrt (x);
+    PUB Fn hole = trunk, text = over_trunk, clean = square, out_of_place = place;
+    PUB PROC by_name = Fn: (Fn v := square; put_it (v); v), clean_name = Fn: (Fn v := square; v);
+    PUB PURE PROC on_second = (REAL x) REAL: second (x), on_second_clean = (REAL x) REAL: second_clean (x);
+    SKIP
+FED

@@ -1,0 +1,11 @@
+COMMENT (X248) and a module that knows them by their interface alone: what has no line there is not known to be clean COMMENT
+MODULE ABOVE =
+ACCESS PUB SETTERS
+DEF PURE PROC square = (REAL x) REAL: x * x;
+    PROC by_name = Map: (Map v := square; put_it (v); v), by_long = Map: (Map v := square; put_long (v); v),
+         by_other = Map: (Map v := square; put_other (v); v), by_operator = Map: (Map v := square; INT n = PUTS v; v);
+    PROC clean = Map: (Map v := square; TO count + two DO v := square OD; v);
+    PUB Map a1 = by_name, a2 = by_long, a3 = by_other, a4 = by_operator, a5 = clean;
+    PUB PURE PROC on_name = (REAL x) REAL: a1 (x), on_plain = (REAL x) REAL: a5 (x) + two;
+    SKIP
+FED

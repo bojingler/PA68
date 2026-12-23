@@ -1,0 +1,4 @@
+ACCESS Rounding
+BEGIN PURE PROC (REAL) REAL c_ceil = NEST PURE C "ceil";
+      print ((fixed (down (2.5) + 10 * down_too (3.5) + 100 * c_ceil (4.5) + root (0.25), 0, 1), newline))
+END

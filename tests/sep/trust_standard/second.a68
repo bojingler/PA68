@@ -1,0 +1,3 @@
+MODULE JIT =
+DEF PUB PURE PROC second = (REAL x) REAL: over_trunk (x) * 2, second_clean = (REAL x) REAL: square (x) * 2; SKIP
+FED

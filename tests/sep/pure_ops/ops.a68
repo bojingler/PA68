@@ -1,0 +1,16 @@
+COMMENT (X248) pure operators of a module compiled apart whose texts its interface does not carry (a routine text inside
+  them), without a declarer and with one, joined, dyadic; the priority of a private one that a carried text applies
+  stands in the interface too COMMENT
+MODULE OPS =
+DEF PUB PRIO MIX = 5;
+    PRIO WITH = 6;
+    PUB PURE OP DOUBLED = (REAL x) REAL: (PURE PROC g = (REAL y) REAL: y * 2; g (x));
+    PUB PURE OP (REAL) REAL TREBLED = (REAL x) REAL: (PURE PROC g = (REAL y) REAL: y * 3; g (x));
+    PUB PURE OP MIX = (REAL x, y) REAL: (PURE PROC g = (REAL z) REAL: z * 3; g (x) + y);
+    PUB PURE OP ONE = (REAL x) REAL: (PURE PROC g = (REAL y) REAL: y + 1; g (x)),
+                TWO = (REAL x) REAL: x + 2;
+    PURE OP WITH = (REAL x, y) REAL: (PURE PROC g = (REAL z) REAL: z + 100; g (x) + y);
+    PUB PURE PROC held = (REAL x) REAL: x WITH x * 10;
+    PUB OP PLAIN = (REAL x) REAL: (PURE PROC g = (REAL y) REAL: y * 5; g (x));
+    SKIP
+FED

@@ -1,0 +1,15 @@
+COMMENT (X248; spec/modules.md 5.2, 5.3) the mark of a declaration stands at the declaration's own place, however declarations are
+  joined: a comma behind which the list goes on, or a new declaration of the same kind or another begins, publicized or
+  hidden.  floored applies a function of C, raised the text of this module: what has the mark of the other would show.
+  hidden, which nothing public applies, is not in the interface COMMENT
+MODULE JOINED =
+DEF PUB MODE Fn = PURE PROC (REAL) REAL;
+    Fn floored = NEST PURE C "floor", Fn raised = (REAL r) REAL: r + 1, PUB Fn first = floored, PUB Fn second = raised, third = floored, PUB INT number = 3,
+      Fn hidden = floored, PUB Fn fourth = raised;
+    PUB PURE PROC twice = (REAL r) REAL: (REAL s = r; PROC q = REAL: s * 2; q), over = (REAL r) REAL: floored (r),
+      PUB PURE OP DOWN = (REAL r) REAL: floored (r), PUB PURE OP UPWARD = (REAL r) REAL: r + 1, PURE OP SAME = (REAL r) REAL: r,
+      PUB PURE PROC last = (REAL r) REAL: SAME r;
+    PUB PURE OP (REAL) REAL LEFT = floored, RIGHT = raised, PUB Fn between = raised, PUB PURE OP (REAL) REAL NORTH = raised, SOUTH = floored;
+    PUB Fn variable := raised, PUB INT counter := 4, PUB Fn behind = raised;
+    SKIP
+FED

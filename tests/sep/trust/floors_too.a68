@@ -1,0 +1,4 @@
+COMMENT (X248) floors_too.a68 has a text for the C function, as long as the hole: the interfaces differ by the mark COMMENT
+MODULE FLOORS =
+DEF PUB PURE PROC down = (REAL x) REAL: (PURE PROC (REAL) REAL f = (REAL y) REAL: 19.5; f (x)); SKIP
+FED

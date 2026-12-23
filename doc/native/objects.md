@@ -28,6 +28,11 @@ in small letters.
 | `pa68n_KEY` | the name of its file, which the program defines |
 | `pa68d_KEY_DIGEST` | the digest: a program built against another interface does not link |
 
+### Facts for the link
+
+The section `.pa68` is not loaded. It says whether the object is a program or a module, of which engine, with which
+libraries, and which C functions its text takes for pure. The wrappers read it at the link.
+
 ### Places
 
 The definitions of the module's outermost range are ranked by position, in the object as in the interface. They are the

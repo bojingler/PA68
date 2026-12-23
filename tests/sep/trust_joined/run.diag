@@ -1,0 +1,39 @@
+-- joined
+trusted floored
+verified raised
+trusted first
+verified second
+trusted third
+verified fourth
+verified twice
+verified-over-trusted over
+verified-over-trusted OP (REAL) REAL DOWN
+verified OP (REAL) REAL UPWARD
+verified OP (REAL) REAL SAME
+verified last
+trusted OP ( REAL ) REAL LEFT
+verified OP ( REAL ) REAL RIGHT
+verified between
+verified OP ( REAL ) REAL NORTH
+trusted OP ( REAL ) REAL SOUTH
+trusted variable
+verified behind
+-- over
+trusted n1
+verified n2
+verified-over-trusted a3
+verified a4
+verified n5
+verified-over-trusted a6
+verified-over-trusted a7
+verified a8
+verified a9
+verified-over-trusted a10
+verified n11
+trusted n12
+verified n13
+verified-over-trusted a14
+verified a15
+verified a16
+-- the program
+ 2.0 3.5 2.0 3.5 5.0 2.0 2.0 3.5 3.5 2.0 3.5 3.5 3.5 2.0 3.5 2.5

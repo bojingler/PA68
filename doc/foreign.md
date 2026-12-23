@@ -110,7 +110,79 @@ The program is refused with status 3, and nothing of it runs.
 | no directory can be made for the link | let `TMPDIR` name a directory that can be written |
 | the link failed; the linker says: | the linker's own words follow |
 
+## Functions that are taken for pure
+
+A hole marked `PURE` (`NEST PURE C "name"`) is the programmer's word that the C function is pure. No compiler can check
+it. PA/68 writes down wherever it took that word.
+
+### In the interface of a module
+
+The interface of a module compiled by itself has a line for every pure routine and operator that it describes. Every
+value that holds or yields a pure routine has one too.
+
+```sh fragment
+pa68nc -c rounding.a68 -o rounding.o && grep '^pure' rounding.pa68i
+```
+
+| The line says | Meaning |
+|---|---|
+| `verified` | the compiler checked the text of the routine, and the texts of all it applies |
+| `verified-over-trusted` | it checked the text of the routine, and something that text applies or yields is trusted |
+| `trusted` | a declaration is taken at its word |
+
+A routine marked `verified` is pure by the compiler's check alone, whatever it applies.
+
+### What is trusted
+
+- the hole, another name for it, and a value made with it;
+- what a variable of a module holds, or a name that a module keeps;
+- what a routine yields out of a name that is handed to it, or out of a routine that is handed to it and yields or
+  takes a pure one.
+
+By the time a routine reads such a name, another routine may stand there. So the mark does not ask what stood there
+first.
+
+A mark may be worse than the text deserves, never better: what the compiler does not follow is `trusted`.
+
+### What is not
+
+- The standard environment is the language's own and counts as checked ([Purity](purity.md)). A unit that you give with
+  `--standard` is asked for its holes as any other.
+- A pure routine that a caller hands over as a value is the caller's affair. The caller's own mark speaks of it.
+- A pure routine that only applies what it is handed keeps `verified`.
+
+### Clauses and names
+
+- Parentheses, a cast and another name of the same mode change nothing in a mark.
+- A conditional or case clause has the worst mark of its alternatives.
+- A conformity clause hands its enquiry's value to the alternatives. It is `trusted` where the enquiry rests on
+  something trusted.
+- A routine that puts a pure routine into a name it is given, and yields none, has no line. What another module makes
+  with it is `trusted`.
+
+A module that applies a trusted routine of another module says so in its own interface. So the marks go on from module
+to module.
+
+### In an object and in a program
+
+An object names the C functions that its text takes for pure. A program linked of several objects has the names of all
+of them. Nothing of this is loaded when the program runs.
+
+```sh fragment
+readelf -p .pa68 rounding.o
+```
+
+Each function has a line such as `pa68 trusts floor`.
+
+### What a mark changes
+
+It changes nothing of what is accepted: a trusted routine may stand wherever a verified one may. The mark tells whom to
+ask when a result depends on the order of tasks. No switch refuses trusted routines.
+
 ## How this is checked
 
 `make check-ffi` runs programs with libraries of every kind above on all engines. `tests/tools/libs-check.py` compares
 what the engines accept and what they say.
+
+`make check-sep` holds what interfaces, objects and programs say of pure routines (`tests/sep/trust` and the
+directories beside it whose names begin so).

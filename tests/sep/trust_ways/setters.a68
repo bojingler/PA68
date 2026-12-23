@@ -1,0 +1,11 @@
+COMMENT (X248) a module whose publicized routines put a C function where they are told: their modes have no line COMMENT
+MODULE SETTERS =
+DEF PUB MODE Map = PURE PROC (REAL) REAL;
+    Map trunk = NEST PURE C "trunc"; PURE PROC square = (REAL x) REAL: x * x;
+    PUB PROC put_it = (REF Map r) VOID: r := trunk;
+    PUB PROC put_long = (REF Map r) VOID: (r := square; TO 3 DO r := trunk OD; IF r IS r THEN r := trunk FI);
+    PUB PROC (REF Map) VOID put_other = put_it;
+    PUB OP PUTS = (REF Map r) INT: (r := trunk; 0);
+    PUB INT two = ENTIER trunk (2.5); PUB PROC count = INT: ENTIER trunk (3.5);
+    SKIP
+FED

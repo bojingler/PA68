@@ -1,0 +1,68 @@
+-- BASE
+trusted hidden
+trusted c_ceil
+verified square
+verified-over-trusted over_hidden
+verified-over-trusted over_over
+verified-over-trusted over_inside
+verified over_standard
+verified over_parameter
+verified-over-trusted over_given
+verified over_local
+verified even
+verified odd
+verified-over-trusted up
+verified-over-trusted down
+verified-over-trusted OP (REAL) REAL CEIL
+verified OP (REAL) REAL SQUARED
+verified-over-trusted over_operator
+verified over_no_operator
+verified-over-trusted over_bound
+verified-over-trusted over_generator
+verified-over-trusted over_field
+verified over_formal
+trusted second_hole
+verified second_text
+verified-over-trusted second_over
+trusted chosen
+verified chosen_clean
+trusted table
+verified clean_table
+trusted pair
+verified clean_pair
+trusted chain
+trusted maker
+verified clean_maker
+trusted variable
+trusted place
+trusted out_of_variable
+-- UPPER
+verified on_text
+verified-over-trusted on_over
+verified-over-trusted on_inside
+verified on_local
+verified-over-trusted on_table
+verified on_clean_table
+verified-over-trusted on_pair
+verified on_clean_pair
+verified-over-trusted on_operator
+verified on_no_operator
+verified-over-trusted on_given
+verified on_clean_given
+trusted again_hole
+verified-over-trusted again_over
+verified again_text
+trusted made
+verified clean_made
+trusted out_of_place
+trusted out_of_the_variable
+-- the program
+ 5.3 2.0 1.0 6.0 9.0 2.0 2.0 5.0 1.0 9.0 4.5 .0 1.0 1.0 2.0 2.0
+-- places
+1
+1
+-- without its line
+verified-over-trusted on_clean_table
+@p1 verified-over-trusted down
+@p1 verified down
+two digests

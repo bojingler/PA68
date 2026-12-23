@@ -1,0 +1,16 @@
+COMMENT (X248) and a module that knows them by their interface: their marks go on into what it makes with them COMMENT
+MODULE ABOVE =
+ACCESS PUB HELD DEF
+    PROC put_other = (REF Fn r) VOID: (change; r := name), take_other = (REF Fn r) Fn: (change; r := name; r);
+    PROC on_each = (PROC (REF Fn) VOID act) VOID: (change; act (name)); PROC give_own = Fn: name;
+    PUB Fn a1 = (restore; h1 (name)); PUB Fn a2 = (restore; h2 (name_of_pair)); PUB Fn a3 = (restore; h3 (name_of_row));
+    PUB Fn a4 = (restore; h4 (give_own)); PUB Fn a5 = (restore; h5 (name)); PUB Fn a6 = (restore; h6 ((1, name)));
+    PUB Fn a7 = (restore; h7 (REF Fn (name))); PUB Fn a8 = (restore; h8 (put_other)); PUB Fn a9 = (restore; h9 (take_other));
+    PUB Fn a10 = (restore; h10 (on_each)); PUB Fn a11 = (restore; h11 (name_of_name)); PUB Fn a12 = (restore; h12 (name));
+    PUB Fn a13 = (restore; h13 ((give_own, give_own))); PUB Fn a14 = (restore; h14 (name)); PUB Fn a15 = (restore; TAKEN name);
+    PUB Fn a16 = (restore; change; taken_out (name)), a17 = (restore; h15 (1, square, LOC Fn := square, name)), a18 = (restore; h16 ((1, (name, 2))));
+    PUB PROC again = (REF Fn r) Fn: h1 (r), again_own = Fn: (restore; again (name));
+    PUB Fn c1 = by_value (square), c2 = by_pair ((1, square)), c3 = by_row ((square, square)), c4 = of_numbers (LOC INT := 1, INT: 0);
+    PUB PURE PROC on_changed = (REAL x) REAL: a1 (x), on_values = (REAL x) REAL: applied (square, x) + c1 (x);
+    SKIP
+FED

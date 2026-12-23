@@ -1,0 +1,8 @@
+ACCESS OPS
+BEGIN PROC show = (REAL x) VOID: print ((" ", fixed (x, 0, 1)));
+      show (DOUBLED 2.0); show (TREBLED 2.0); show (2.0 MIX 1.0); show (ONE 2.0); show (TWO 2.0); show (held (2.0)); show (PLAIN 2.0);
+      PURE PROC both = (REAL x) REAL: DOUBLED x MIX ONE x;
+      [] REAL all = DPAR FOR i TO 3 DO both (i) OD;
+      FOR i TO 3 DO show (all[i]) OD;
+      print (newline)
+END

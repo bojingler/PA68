@@ -1,0 +1,7 @@
+COMMENT (X248) and the values are those of the declarations: 2.0 where floor is applied to 2.5, 3.5, 5.0 or 2.5 elsewhere COMMENT
+ACCESS OVER
+  BEGIN [] REAL values = (n1 (2.5), n2 (2.5), a3 (2.5), a4 (2.5), n5 (2.5), a6 (2.5), a7 (2.5), a8 (2.5), a9 (2.5), a10 (2.5), n11 (2.5), n12 (2.5), n13 (2.5),
+          a14 (2.5), a15 (2.5), a16 (2.5));
+        FOR i TO UPB values DO print ((" ", fixed (values[i], 0, 1))) OD;
+        print (newline)
+  END

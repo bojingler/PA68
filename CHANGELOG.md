@@ -7,6 +7,17 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-23
 
+- **X248**: the interface of a module compiled apart says of every pure routine, and of every value that holds or yields
+  one, whether the compiler checked it (`verified`: no function of C can be the value or be applied by it), checked it
+  over something trusted (`verified-over-trusted`) or took a declaration at its word (`trusted`: a hole `NEST PURE C`, a
+  second name of one, what a name holds or a routine handed over yields); the marks go on through modules (decision
+  D131; `doc/foreign.md`, "Functions that are taken for pure"). An object and a program name the C functions their texts
+  take for pure in the section `.pa68`. The format of an interface is 4: compile modules again; one whose key or digest
+  was changed is `E-MOD-20`, where an assembler refused the program. `tests/sep/trust`, `trust_ways`, `trust_names`,
+  `trust_joined`, `trust_many`, `trust_record`, `trust_standard`, and two texts in `lookupcost-check.py`. Two more hold
+  what X252b repaired beside the places: a pure operator whose text the interface does not carry was a hole without a
+  mode, and every program that accessed the module was refused (`E-FFI-1`; `ROWS` of the library, compiled for itself,
+  was such a module): `tests/sep/pure_ops`, `pure_sources`.
 - **X252e**: a program linked from modules compiled apart, of which one is compiled under other checks (`--check`) and
   has a routine put in place in another by `--opt`, held a gigabyte from its start and took a third of a second for it:
   its objects were noted in a table that only sessions read. `startcost-check.py` starts such a program and bounds the

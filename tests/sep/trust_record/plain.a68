@@ -1,0 +1,1 @@
+BEGIN PROC (REAL) REAL root = NEST C "sqrt"; print ((fixed (root (6.25), 0, 1), newline)) END

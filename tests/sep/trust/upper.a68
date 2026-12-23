@@ -1,0 +1,21 @@
+COMMENT (X248) a module that accesses BASE by its interface: the marks go on from there, those of routines whose texts
+  the interface carries and those of holes alike COMMENT
+MODULE UPPER =
+ACCESS PUB BASE
+DEF PUB PURE PROC on_text = (REAL x) REAL: square (x) + three;
+    PUB PURE PROC on_over = (REAL x) REAL: over_hidden (x);
+    PUB PURE PROC on_inside = (REAL x) REAL: over_inside (x);
+    PUB PURE PROC on_local = (REAL x) REAL: over_local (x);
+    PUB PURE PROC on_table = (REAL x) REAL: (table[1]) (x);
+    PUB PURE PROC on_clean_table = (REAL x) REAL: (clean_table[1]) (x);
+    PUB PURE PROC on_pair = (REAL x) REAL: (f OF pair) (x);
+    PUB PURE PROC on_clean_pair = (REAL x) REAL: (f OF clean_pair) (x);
+    PUB PURE PROC on_operator = (REAL x) REAL: CEIL x;
+    PUB PURE PROC on_no_operator = (REAL x) REAL: SQUARED x;
+    PUB PURE PROC on_given = (REAL x) REAL: over_parameter (second_hole, x);
+    PUB PURE PROC on_clean_given = (REAL x) REAL: over_parameter (second_text, x);
+    PUB PURE PROC (REAL) REAL again_hole = second_hole, again_over = over_inside, again_text = chosen_clean;
+    PUB PURE PROC (REAL) REAL made = maker (1), clean_made = clean_maker (1);
+    PUB PURE PROC (REAL) REAL out_of_place = place, out_of_the_variable = variable;
+    SKIP
+FED

@@ -1,0 +1,11 @@
+ACCESS WAYS, ABOVE
+BEGIN PROC show = (STRING what, [] Fn fs) VOID:
+        BEGIN print (what); FOR i TO UPB fs DO print ((" ", fixed ((fs[i]) (1.5), 0, 2))) OD; print (newline) END;
+      show ("ways", (w1, w2, w3, w4, w5, w6, w7, w8, w9, w10, w11, w12, w13, w14, w15, on_ways));
+      show ("clean", (c1, c2, c3, c4, c5, on_clean));
+      show ("thunks", (t1, t2, t3, t4, t5, t6, t7, t8, t9));
+      show ("enclosed", (e1, e2, e3, e4, e5, e6));
+      show ("choices", (i1, i2, i3, i4, i5, i6, i7, i8, i9, i10));
+      show ("series", (s1, s2, s3)); nothing; print ((whole (SIGN n1, 0), whole (SIGN n2, 0), newline));
+      show ("above", (a1, a2, a3, a4, a5, on_name, on_plain))
+END

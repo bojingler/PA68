@@ -339,6 +339,8 @@ mkdir -p src && mv scale.a68 src/
 
 - An interface is taken before a source, wherever on the search order each of them lies.
 - The reference interpreter and the sessions run the source that the interface holds.
+- The interface says of every pure routine whether it was checked or is trusted:
+  [Functions that are taken for pure](foreign.md#functions-that-are-taken-for-pure).
 - An object that was compiled against another interface than the one there is refused (`E-MOD-9`): compile it again.
 - Such a module can be accessed around the program only (`E-MOD-14` elsewhere).
 - What an interface cannot describe is [`E-MOD-21`](diagnostics/modules.md#e-mod-21).

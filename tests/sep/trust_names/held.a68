@@ -1,0 +1,32 @@
+COMMENT (X248; spec/modules.md 5.2, 5.3) routines that yield a pure routine out of what they are handed: out of a name, or out
+  of a routine that yields or takes one.  By then it can be another one, put there by whatever the routine applies: change
+  puts a C function into every name of this module.  A pure routine handed over as a value stays what it is COMMENT
+MODULE HELD =
+DEF PUB MODE Fn = PURE PROC (REAL) REAL, Pair = STRUCT (INT count, Fn f), Placed = STRUCT (INT count, REF Fn place), Either = UNION (INT, REF Fn),
+             Deep = STRUCT (INT count, Within w), Within = STRUCT (REF Fn spot, INT count);
+    Fn trunk = NEST PURE C "trunc"; PUB PURE PROC square = (REAL x) REAL: x * x;
+    Fn own := square; Pair pair := (1, square); [1 : 2] Fn row := (square, square); REF Fn kept := HEAP Fn := square;
+    PUB PROC name = REF Fn: own, name_of_pair = REF Pair: pair, name_of_row = REF [] Fn: row, name_of_name = REF REF Fn: kept;
+    PUB PROC change = VOID: (own := trunk; f OF pair := trunk; row[1] := trunk; REF Fn (kept) := trunk),
+             restore = VOID: (own := square; f OF pair := square; row[1] := square; REF Fn (kept) := square);
+    PUB PROC h1 = (REF Fn r) Fn: (change; r), h2 = (REF Pair r) Fn: (change; f OF r), h3 = (REF [] Fn r) Fn: (change; r[1]),
+             h4 = (PROC Fn g) Fn: (change; g), h5 = (REF Fn r) Fn: (Fn before = r; change; (r (0.5) > 1 | before | r)),
+             h6 = (Placed s) Fn: (change; place OF s), h7 = (Either e) Fn: (change; (e | (REF Fn q): q | square)),
+             h8 = (PROC (REF Fn) VOID put) Fn: (Fn v := square; put (v); v),
+             h9 = (PROC (REF Fn) Fn take) Fn: (Fn v := square; take (v)),
+             h10 = (PROC (PROC (REF Fn) VOID) VOID each) Fn: (Fn v := square; each ((REF Fn q) VOID: v := q); v),
+             h11 = (REF REF Fn where) Fn: (HEAP Fn v := square; where := v; change; v),
+             h12 = (REF Fn r) Fn: (REF Fn second = r; change; second),
+             h13 = ([] PROC Fn gs) Fn: (change; gs[1]), h14 = (REF Fn r) Fn: (kept := r; change; r),
+             h15 = (INT n, Fn f, REF Fn q, r) Fn: (change; (n > 0 | r | f)), h16 = (Deep d) Fn: (change; spot OF w OF d);
+    PUB OP TAKEN = (REF Fn r) Fn: (change; r);
+    PUB PURE PROC taken_out = (REF Fn r) Fn: r;     # its own text is checked; what it yields is not known to be #
+    { and none of these is one: what they are handed is a value, holds no pure routine, or comes out as no routine }
+    PUB PROC by_value = (Fn f) Fn: (change; f), by_pair = (Pair p) Fn: (change; f OF p), by_row = ([] Fn fs) Fn: (change; fs[1]);
+    PUB PROC of_numbers = (REF INT n, PROC INT count) Fn: (n > count | square | square);
+    PUB PURE PROC applied = (Fn f, REAL x) REAL: f (x) + 1, applied_name = (REF Fn r, REAL x) REAL: r (x) + 1;
+    PUB PURE PROC on_its_own = (REAL x) REAL: (Fn v := square; applied_name (v, x));
+    PUB PROC put_there = (REF Fn r) VOID: r := square;
+    PUB PROC out_of_its_own = Fn: (Fn v := square; put_there (v); v);
+    SKIP
+FED

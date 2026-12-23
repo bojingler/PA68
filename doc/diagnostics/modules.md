@@ -71,6 +71,7 @@ In a packet compiled for linking such modules are taken: the program's access cl
 |---|---|
 | the interface was written by another compiler | compile the module again |
 | its object is of another engine or for another target | the same |
+| its key or its digest is not as the compiler wrote it | the same |
 | it was compiled against another standard environment | the same |
 | the module's key, its name in small letters, gives the same number as another's; positions in objects are told apart by it | rename one |
 

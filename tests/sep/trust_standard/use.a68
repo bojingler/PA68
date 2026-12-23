@@ -1,0 +1,5 @@
+ACCESS UPPER
+BEGIN PROC show = (REAL x) VOID: print ((" ", fixed (x, 0, 2)));
+      show (on_over (1.5)); show (on_square (4.0)); show (hole (1.5)); show (text (1.5)); show (clean (1.5)); show (out_of_place (1.5));
+      show ((by_name) (1.5)); show ((clean_name) (1.5)); show (on_second (1.5)); show (on_second_clean (1.5)); print (newline)
+END

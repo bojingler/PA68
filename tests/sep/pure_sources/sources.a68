@@ -1,0 +1,24 @@
+COMMENT (X248) operators of a module compiled apart whose source is every kind of unit: a routine text that the interface
+  carries and one that it does not, a hole, a second name, a slice, a choice, a call, a field, a closed clause, a cast, a
+  series; pure ones and others, each kind joined with the rest and some alone COMMENT
+MODULE SOURCES =
+DEF PUB MODE Fn = PURE PROC (REAL) REAL, Gn = PROC (REAL) REAL;
+    PURE PROC one = (REAL x) REAL: x + 1, two = (REAL x) REAL: x + 2;
+    PURE PROC made = (INT i) Fn: (i = 1 | one | two); INT three = 3;
+    [1 : 2] Fn row := (one, two); STRUCT (INT count, Fn f) pair = (1, two);
+    [1 : 2] Gn grow := (one, two); STRUCT (INT count, Gn g) gpair = (1, two); PROC gmade = (INT i) Gn: (i = 1 | one | two);
+    PUB PURE OP (REAL) REAL PTEXT = (REAL x) REAL: x + 10,
+                            PLONG = (REAL x) REAL: (PURE PROC g = (REAL y) REAL: y * 2; g (x)),
+                            PHOLE = NEST PURE C "trunc", PNAME = two, PSLICE = row[2], PCHOICE = (three > 2 | one | two), PCALL = made (2),
+                            PFIELD = f OF pair, PCLOSED = (two), PCAST = Fn (one), PSERIES = (Fn l = two; l),
+                            PTEXTS = (three > 2 | (PURE PROC t = (REAL x) REAL: x + 3; t) | two);
+    PUB OP (REAL) REAL QTEXT = (REAL x) REAL: x + 10,
+                       QLONG = (REAL x) REAL: (PROC g = (REAL y) REAL: y * 2; g (x)),
+                       QHOLE = NEST C "trunc", QNAME = two, QSLICE = grow[2], QCHOICE = (three > 2 | one | two), QCALL = gmade (2),
+                       QFIELD = g OF gpair, QCLOSED = (two), QCAST = Gn (one), QSERIES = (Gn l = two; l),
+                       QTEXTS = (three > 2 | (REAL x) REAL: x + 3 | (REAL x) REAL: x + 4);
+    PUB PURE OP (REAL) REAL PALONE = (three > 2 | one | two); PUB OP (REAL) REAL QALONE = grow[1]; PUB PURE OP (REAL) REAL PONE = (two);
+    PURE OP (REAL) REAL KEPT = (three > 2 | one | two); OP (REAL) REAL QKEPT = grow[2];
+    PUB PURE PROC over = (REAL x) REAL: KEPT x + 100; PUB PROC qover = (REAL x) REAL: QKEPT x + 100;
+    SKIP
+FED

@@ -1,0 +1,9 @@
+COMMENT (X248) a third module: it applies the operators through the interface, and has such operators itself COMMENT
+MODULE USING =
+ACCESS PUB SOURCES
+DEF BOOL big = TRUE;
+    PUB PURE PROC through = (REAL x) REAL: PCHOICE x + PSLICE x + PCALL x + PFIELD x + over (x);
+    PUB PURE OP (REAL) REAL AGAIN = (big | through | over), CLOSED = (through);
+    PUB OP (REAL) REAL QAGAIN = (big | qover | through);
+    SKIP
+FED

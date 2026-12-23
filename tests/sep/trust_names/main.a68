@@ -1,0 +1,6 @@
+ACCESS ABOVE
+BEGIN PROC show = (STRING what, [] Fn fs) VOID:
+        BEGIN print (what); FOR i TO UPB fs DO print ((" ", fixed ((fs[i]) (2.5), 0, 2))) OD; print (newline) END;
+      show ("changed", (a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16, a17, a18, again_own, on_changed));
+      show ("values", (c1, c2, c3, c4, square, on_values, on_its_own, out_of_its_own))
+END

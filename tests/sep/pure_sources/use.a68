@@ -1,0 +1,10 @@
+ACCESS USING
+BEGIN PROC show = (STRING what, [] REAL xs) VOID:
+        BEGIN print (what); FOR i TO UPB xs DO print ((" ", fixed (xs[i], 0, 1))) OD; print (newline) END;
+      show ("pure", (PTEXT 1.5, PLONG 1.5, PHOLE 1.5, PNAME 1.5, PSLICE 1.5, PCHOICE 1.5, PCALL 1.5, PFIELD 1.5, PCLOSED 1.5, PCAST 1.5, PSERIES 1.5, PTEXTS 1.5));
+      show ("others", (QTEXT 1.5, QLONG 1.5, QHOLE 1.5, QNAME 1.5, QSLICE 1.5, QCHOICE 1.5, QCALL 1.5, QFIELD 1.5, QCLOSED 1.5, QCAST 1.5, QSERIES 1.5, QTEXTS 1.5));
+      show ("alone", (PALONE 1.5, QALONE 1.5, PONE 1.5, over (1.5), qover (1.5)));
+      show ("above", (through (1.5), AGAIN 1.5, CLOSED 1.5, QAGAIN 1.5));
+      [] REAL all = DPAR FOR i TO 3 DO REAL r = i; AGAIN r + PCHOICE r + PSLICE r OD;
+      show ("in a loop", all)
+END

@@ -781,6 +781,15 @@ DEF
           got[1 : n]
     END;
 
+  # (X248) the C functions that holes marked PURE name, each once, in the order of the nodes: what a compilation trusts to be pure #
+  PUB PROC trusted_functions = ([] Node nodes, [] STRING symbols) [] STRING:
+    BEGIN [] INT holes = trusted_holes (nodes, symbols); INT nh = UPB holes;
+          [1 : nh] INT name; INT n := 0; [1 : UPB symbols + 1] BOOL told; FOR s TO UPB symbols + 1 DO told[s] := FALSE OD;
+          FOR q TO nh DO INT s = sym OF nodes[first OF nodes[holes[q]]]; IF NOT told[s] THEN told[s] := TRUE; name[n +:= 1] := s FI OD;
+          [1 : n] STRING names; FOR q TO n DO names[q] := symbols[name[q]] OD;
+          names
+    END;
+
   COMMENT lexing is sequential: every unit continues the symbol table of the one before (preludes and
     modules are PA/68 text; only the last unit takes the given dialect options); yields the units
     and leaves the final symbol table in symbols COMMENT
@@ -846,8 +855,10 @@ DEF
   # (X225, the review's F2) 2: the constituents of a union are deflexed modes, and the order of a union's tags with them
     (UNION (STRING, [] BITS) has [] CHAR first, where STRING's FLEX put [] BITS first): an object or an interface of
     format 1 is refused (E-MOD-20), and the ABI digest, which holds the format, moves with it.  (X252) 3: a value has the
-    fact call only where its source is a routine text, and the scope of what its module takes from the modules it accesses #
-  PUB STRING interface_format = "PA68 INTERFACE 3";
+    fact call only where its source is a routine text, and the scope of what its module takes from the modules it accesses.  (X248) 4: the header has
+    a line `pure` for every pure routine (INTERFACES), without which a module that accesses this one could not tell a
+    routine that was checked from one that was taken on trust #
+  PUB STRING interface_format = "PA68 INTERFACE 4";
   # (M3) what the writer decides for the emitter of a packet compiled for linking: the place of every slot of the packet's
     module routine (0: not carried), and the interface's digest #
   PUB FLEX [1 : 0] INT link_places; PUB STRING link_digest := "";
@@ -933,13 +944,22 @@ DEF
           OD;
           (ok | v | 0)
     END;
-  # what the first line of a header that begins with the word says ("" where none does), and every such line #
+  # what the first line of a header that begins with the word says ("" where none does), and every such line; (X248) the
+    lines `pure` are a header's last, as many as the module has pure routines: no other word is looked for behind the first #
   PUB PURE PROC head_field = (STRING head, STRING word) STRING:
-    BEGIN [] STRING lines = text_lines (head); STRING found := ""; BOOL seen := FALSE; INT w = UPB word;
-          FOR q TO UPB lines WHILE NOT seen DO
-            STRING l = lines[q];
-            IF (UPB l > w | l[1 : w + 1] = word + " " | FALSE) THEN found := l[w + 2 : UPB l]; seen := TRUE ELIF l = word THEN seen := TRUE FI
+    BEGIN INT up = UPB head, w = UPB word; INT from := LWB head, to := 0; BOOL seen := FALSE;
+          PROC begins = (STRING t) BOOL:   # the line at from is t, or t and a blank begin it #
+            BEGIN INT u = UPB t; BOOL same := from + u - 1 <= up;
+                  FOR q TO u WHILE same DO same := head[from + q - 1] = t[q] OD;
+                  (same | (from + u > up | TRUE | head[from + u] = " " OR head[from + u] = REPR 10) | FALSE)
+            END;
+          WHILE from <= up AND NOT seen DO
+            to := from; WHILE (to <= up | head[to] /= REPR 10 | FALSE) DO to +:= 1 OD;
+            IF begins (word) THEN seen := TRUE ELIF begins ("pure") THEN from := up + 1 ELSE from := to + 1 FI
           OD;
+          IF seen THEN from +:= w + 1 FI;
+          [1 : (seen AND to > from | to - from | 0)] CHAR found;
+          FOR q TO UPB found DO found[q] := head[from + q - 1] OD;
           found
     END;
   # the text of an interface is in the dialect of --gnu: the module was compiled with that switch (the line "options") #
@@ -947,6 +967,25 @@ DEF
     IF head = "" THEN FALSE ELSE STRING o = head_field (head, "options"); (UPB o < 8 | FALSE | o[UPB o - 7 : UPB o] = " gnu=yes") FI;
   # a head of a unit whose code another object has (not one whose source a tool runs) #
   PUB PURE PROC external_head = (STRING head) BOOL: (head = "" | FALSE | head_field (head, "sources") = "");
+  # (X248) and which units are so, asked once by a pass that asks it at every hole or routine: a header is as long as its module #
+  PUB PURE PROC external_units = ([] STRING heads) [] BOOL:
+    BEGIN [1 : UPB heads] BOOL e; FOR u TO UPB heads DO e[u] := external_head (heads[u]) OD; e END;
+  # (X248) the name of a file where a line of a header or of an object's facts has it: these are read by lines, and the name of a file may hold any character #
+  PUB PURE PROC on_a_line = (STRING s) STRING:
+    BEGIN [1 : UPB s - LWB s + 1] CHAR t; FOR j TO UPB t DO CHAR c = s[LWB s + j - 1]; t[j] := (c = REPR 10 | " " | c) OD; t END;
+  COMMENT (X248) the holes onto C functions marked PURE, in the order of the nodes: what is taken for pure on the programmer's
+    word, in whatever unit it stands.  The marks of an interface (INTERFACES) and an object's record (trusted_functions)
+    both ask here, so that the one cannot say less than the other COMMENT
+  PUB PROC trusted_holes = ([] Node nodes, [] STRING symbols) [] INT:
+    BEGIN PROC trusted = (INT h) BOOL:
+            IF kind OF nodes[h] /= nk_hole OR aux OF nodes[h] /= 1 THEN FALSE
+            ELSE INT language = sym OF nodes[h], name = first OF nodes[h];
+                 (language > 0 | symbols[language] = "C" | FALSE) AND (name > 0 | kind OF nodes[name] = nk_string_den AND sym OF nodes[name] > 0 | FALSE)
+            FI;
+          INT n := 0; FOR h TO UPB nodes DO IF trusted (h) THEN n +:= 1 FI OD;
+          [1 : n] INT holes; n := 0; FOR h TO UPB nodes DO IF trusted (h) THEN holes[n +:= 1] := h FI OD;
+          holes
+    END;
   PUB PURE PROC head_fields = (STRING head, STRING word) [] STRING:
     BEGIN [] STRING lines = text_lines (head); INT w = UPB word; INT n := 0;
           FOR q TO UPB lines DO STRING l = lines[q]; IF (UPB l > w | l[1 : w + 1] = word + " " | FALSE) THEN n +:= 1 FI OD;
@@ -1279,9 +1318,13 @@ DEF
                                  note_interface_fault ("E-MOD-20", "the interface " + file + " is not one this compiler writes (" + interface_format + "): compile the module again");
                                  ""
                                ELSE
-                                 STRING h := ""; FOR q TO decl_at - 1 DO h +:= lines[q] + REPR 10 OD;
+                                 STRING h = lines_text (lines, 1, decl_at - 1, 0);
                                  STRING engine = head_field (h, "engine"), standard = head_field (h, "standard"), abi = head_field (h, "abi");
-                                 IF NOT interface_sources AND interface_abi /= "" AND abi /= interface_abi THEN   # (a tool that makes no object asks nothing of it) #
+                                 STRING digest = head_field (h, "digest"); BOOL as_written := UPB digest > 0 AND head_field (h, "key") = base_name (head_field (h, "module"));
+                                 FOR q TO UPB digest DO IF (digest[q] < "0" OR digest[q] > "9") AND (digest[q] < "a" OR digest[q] > "f") THEN as_written := FALSE FI OD;
+                                 IF NOT as_written THEN   # (both are parts of symbols, which an assembler or a linker would complain of) #
+                                   note_interface_fault ("E-MOD-20", "the interface " + file + " is not as the compiler wrote it (its key or its digest): compile the module again")
+                                 ELIF NOT interface_sources AND interface_abi /= "" AND abi /= interface_abi THEN   # (a tool that makes no object asks nothing of it) #
                                    note_interface_fault ("E-MOD-20", "the interface " + file + " was written by another compiler (" + abi + ", this one is " + interface_abi + "): compile the module again")
                                  ELIF NOT interface_sources AND interface_engine /= "" AND engine /= interface_engine THEN
                                    note_interface_fault ("E-MOD-20", "the object of interface " + file + " is made by " + engine + ", this compilation makes " + interface_engine + ": compile the module again with the same engine")
@@ -1294,7 +1337,7 @@ DEF
                                        name := (dir = "." | head_field (h, "file") | path_from (dir, head_field (h, "file")));   # (M3) as the whole program names it #
                                        library := library_file (name)   # (X194) an interface is the library's where the module's file it names is #
                                  END;
-                                 head := h + "interface " + file + REPR 10 + (interface_sources | "sources yes" + REPR 10 | "");
+                                 head := "interface " + on_a_line (file) + REPR 10 + (interface_sources | "sources yes" + REPR 10 | "") + h;
                                  (interface_sources | lines_text (lines, src_at + 1, src_at + src_n, 0) | lines_text (lines, decl_at + 1, decl_at + decl_n, 0))
                                FI
                           FI;

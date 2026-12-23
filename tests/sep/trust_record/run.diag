@@ -1,0 +1,10 @@
+532.5
+-- the module's object
+trusts floor
+-- the program's object
+trusts ceil
+-- the program
+trusts ceil
+trusts floor
+-- a program that trusts nothing
+none

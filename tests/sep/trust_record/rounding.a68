@@ -1,0 +1,8 @@
+COMMENT (X248; spec/modules.md 5.3) an object names the C functions its text takes for pure routines COMMENT
+MODULE Rounding =
+DEF PURE PROC (REAL) REAL c_floor = NEST PURE C "floor";
+    PUB PURE PROC down = (REAL x) REAL: c_floor (x);
+    PUB PURE PROC down_too = (REAL x) REAL: (PURE PROC (REAL) REAL f = NEST PURE C "floor"; f (x));
+    PUB PROC (REAL) REAL root = NEST C "sqrt";
+    SKIP
+FED

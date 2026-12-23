@@ -1,0 +1,10 @@
+COMMENT (X248) a unit given for a part of the standard environment, with a hole marked PURE of its own: it is taken on trust
+  there as in any unit, in the marks of an interface as in the object's record COMMENT
+MODULE GA68 =
+DEF PUB MODE Fn = PURE PROC (REAL) REAL;
+    PUB PURE PROC over_trunk = (REAL x) REAL: Fn (NEST PURE C "trunc") (x) + 1;
+    PUB Fn trunk = NEST PURE C "trunc"; PUB Fn place := trunk;
+    PUB PROC put_it = (REF Fn r) VOID: r := trunk;
+    PUB PURE PROC square = (REAL x) REAL: x * x;
+    SKIP
+FED

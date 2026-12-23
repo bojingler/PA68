@@ -123,6 +123,9 @@ T
   `PURE PROC (REAL) REAL c_floor = NEST PURE C "floor"`. It may then be called in bodies and pure routines, on many
   threads at once. A function that keeps anything between calls (a buffer, a generator's state, `errno`) is not
   pure. The mark where no pure routine is required is `E-FFI-5`; an unmarked hole where one is required, `E-FFI-4`.
+- What rests on that word is written down. The interface of a module compiled by itself marks every pure routine
+  `verified`, `verified-over-trusted` or `trusted` (`grep '^pure' BASE.pa68i`), and `readelf -p .pa68 PROGRAM` names the
+  C functions a program takes for pure (`pa68 trusts floor`).
 - A hole marked `BLOCKING` says that the function may wait (`read` of a pipe, `sleep`): the collector does not wait
   for it, and the other constituents of a parallel clause go on while it waits. Only the program's own task calls
   it, never a body. When such a call comes home, relative to the others, is a matter of time: let nothing the

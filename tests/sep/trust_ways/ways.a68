@@ -1,0 +1,62 @@
+COMMENT (X248; spec/modules.md 5.2, 5.3) the ways by which a C function comes to be the value of a declaration, and the
+  forms that yield what they enclose: `verified` stands in an interface only where no C function can be the value COMMENT
+MODULE WAYS =
+DEF PUB MODE Fn = PURE PROC (REAL) REAL; PUB MODE Pair = STRUCT (INT count, Fn f), Thunk = PURE PROC Fn, Either = UNION (INT, Fn);
+    Fn trunk = NEST PURE C "trunc";
+    PURE PROC square = (REAL x) REAL: x * x, over = (REAL x) REAL: trunk (x) + 1;
+    { routines without a pure routine in their results, which put one where they are told; and their clean twins }
+    PROC put_it = (REF Fn r) VOID: r := trunk, put_clean = (REF Fn r) VOID: r := square;
+    PROC put_field = (REF Pair p) INT: (f OF p := trunk; 1), put_clean_field = (REF Pair p) INT: (f OF p := square; 1);
+    PROC put_either = (REF Either e) BOOL: (e := trunk; TRUE);
+    PROC put_row = (REF [] Fn r) VOID: r[UPB r] := trunk;
+    PROC hand = (PROC (Fn) VOID take) VOID: take (trunk), hand_clean = (PROC (Fn) VOID take) VOID: take (square);
+    PROC through = (PROC (REF Fn) VOID put, REF Fn r) VOID: put (r);
+    PROC keep_in = (REF Fn r) VOID: kept := r, fill_kept = VOID: REF Fn (kept) := trunk;
+    OP PUTS = (REF Fn r) INT: (r := trunk; 0), GIVES = (REF Fn r) REF Fn: r := trunk;
+    REF Fn kept := HEAP Fn := square; PROC (REF Fn) VOID putter := put_clean;
+    PROC bare := (REF Fn r) VOID: r := square; PUB PROC giver := Fn: square;   # (variables whose declarations have no declarer) #
+    PROC count = INT: ENTIER trunk (2.5);
+    { the routines that apply them: the value of each is the C function }
+    PROC by_name = Fn: (Fn v := square; put_it (v); v);
+    PROC by_field = Fn: (Pair p := (1, square); INT n = put_field (p); f OF p);
+    PROC by_union = Fn: (Either e := 1; (put_either (e) | SKIP); (e | (Fn g): g | square));
+    PROC by_element = Fn: ([1 : 2] Fn row := (square, square); put_row (row); row[2]);
+    PROC by_heap = Fn: (REF Fn place = HEAP Fn := square; put_it (place); place);
+    PROC by_callback = Fn: (Fn v := square; hand ((Fn g) VOID: v := g); v);
+    PROC by_parameter = Fn: (Fn v := square; through (put_it, v); v);
+    PROC by_routine_value = Fn: (Fn v := square; PROC (REF Fn) VOID put = put_it; put (v); v);
+    PROC by_kept_name = Fn: (REF Fn place = HEAP Fn := square; keep_in (place); fill_kept; place);
+    PUB PROC by_variable = Fn: (Fn v := square; putter (v); v);     # (another module may give the variable another routine) #
+    PROC again = put_it; PROC by_second_name = Fn: (Fn v := square; again (v); v);   # (nor has this one a declarer) #
+    PROC by_bare_variable = Fn: (Fn v := square; bare (v); v);
+    putter := put_it; bare := (REF Fn r) VOID: r := trunk; giver := Fn: trunk;
+    PROC by_operator = Fn: (Fn v := square; INT n = PUTS v; v), by_operator_name = Fn: (Fn v := square; GIVES v);
+    PUB Fn w1 = by_name, w2 = by_field, w3 = by_union, w4 = by_element, w5 = by_heap, w6 = by_callback, w7 = by_parameter,
+             w8 = by_routine_value, w9 = by_kept_name, w10 = by_variable, w11 = by_operator, w12 = by_operator_name, w13 = by_bare_variable, w14 = giver, w15 = by_second_name;
+    PUB PURE PROC on_ways = (REAL x) REAL: w1 (x) + w6 (x);
+    { and none of these is one }
+    PROC clean_name = Fn: (Fn v := square; put_clean (v); v);
+    PROC clean_field = Fn: (Pair p := (1, square); INT n = put_clean_field (p); f OF p);
+    PROC clean_callback = Fn: (Fn v := square; hand_clean ((Fn g) VOID: v := g); v);
+    PROC clean_parameter = Fn: (Fn v := square; through (put_clean, v); v);
+    PROC clean_count = Fn: (INT n = count; (n > 0 | square | square));   # a number made with a C function is a number #
+    PUB Fn c1 = clean_name, c2 = clean_field, c3 = clean_callback, c4 = clean_parameter, c5 = clean_count;
+    PUB PURE PROC on_clean = (REAL x) REAL: c1 (x) + c4 (x);
+    { a text or a second name that is called where it stands: the value is what it yields }
+    PURE PROC thunk = Fn: trunk, clean_thunk = Fn: square;
+    PUB Thunk t1 = thunk;
+    PUB Fn t2 = thunk, t3 = (thunk), t4 = Thunk (thunk), t5 = Fn: trunk, t6 = clean_thunk, t7 = Fn: square;
+    PUB Thunk t8 = Fn: over; PUB Fn t9 = (count > 5 | over | thunk);
+    MODE Size = PURE PROC SHORT INT; Size page = NEST PURE C "getpagesize";
+    PUB Size n1 = Size: page, n2 = SHORT INT: page; PUB PURE PROC nothing = VOID: VOID (trunk (1.5));
+    { parentheses, casts and choices: what they enclose, a choice the worst of its alternatives }
+    PUB Fn e1 = (over), e2 = Fn (over), e3 = BEGIN Fn ((over)) END, e4 = (trunk), e5 = Fn (trunk), e6 = (square);
+    PUB Fn i1 = (trunk (2.5) > 1 | square | over), i2 = IF trunk (2.5) > 1 THEN square ELSE square FI, i3 = (count > 5 | trunk | over),
+             i4 = (count > 5 | over |: count > 6 | (square) | Fn (over)), i5 = (count > 5 | over |: count > 6 | square | trunk),
+             i6 = CASE count IN square, over, square OUT over ESAC, i7 = CASE count IN square, trunk ESAC;
+    Either either = (count > 5 | 1 | trunk), clean_either = square;   # (a conformity clause hands its enquiry on) #
+    PUB Fn i8 = (either | (INT n): square, (Fn g): over), i9 = (either | (INT n): square, (Fn g): g | square),
+             i10 = (clean_either | (INT n): over, (Fn g): g | square);
+    PUB Fn s1 = (over; square), s2 = (Fn l = square; l), s3 = (Fn l = over; l);   # a series is as bad as its worst element #
+    SKIP
+FED

@@ -25,7 +25,11 @@ both modes below (a walk without its marks goes through 2 to the n paths).  (X20
 F3) Four shapes are X205's judgments of what a pure routine text calls (pa68effects): a chain of identities each
 choosing the identity before twice, one each a case clause of seven alternatives, one of routines that yield routines
 chosen so (the yields), and a plain chain of a thousand identities.  X205 followed every path (2 to the n, 7 to the n:
-2.6 GB at twenty links) and refused a chain longer than 32 links; every judgment is asked once a node now.  The texts are written into a
+2.6 GB at twenty links) and refused a chain longer than 32 links; every judgment is asked once a node now.  (X248)
+Two texts are compared with a twin of the same length: a module compiled apart with a chain of pure routines, each a
+second name of the one before or calling it, and the same module without the word PURE.  What the interface says of the
+purity of each follows from the one before; the first form of X248 went over the whole chain again for every link.
+The one must cost at most TWIN (1.5) times the other (pa68c --native --module).  The texts are written into a
 directory of the check's own; a run that ends with a diagnostic fails.  Each shape is measured in ROUNDS rounds (five):
 the program of one line, the small text and the large one in turn, each time the least of two runs, the differences
 formed within the round, and the bound applied to the medians of the differences over the rounds (X180: a baseline
@@ -35,7 +39,7 @@ measured once at the start, under the load of a validation's lanes, read twice i
 import argparse, statistics, os, resource, sys, tempfile
 import limited   # (the watcher on the memory in use of the programs this tool starts)
 
-RATIO, SLACK, SMALL, RANGES = 8.0, 0.2, 3000, 16000
+RATIO, SLACK, SMALL, RANGES, TWIN = 8.0, 0.2, 3000, 16000, 1.5
 
 def indicants(n):   # the parser's role_of and prio_of: operators with priorities in the outer range, formulas deep inside
     head = ["PRIO OP%dX = 5;\nOP OP%dX = (INT a, b) INT: a + b;" % (k, k) for k in range(n)]
@@ -133,6 +137,18 @@ def purity_yields(n):    # routines that yield routines, each link choosing the 
 def purity_identities(n):   # a plain chain of identities (X205 refused one of more than 32 links as a cycle)
     return pure_chain(n, "PROC (INT) INT h%(k)d = h%(j)d", "PROC (INT) INT h1 = sq;", "h%(n)d (x)")
 
+def marks_names(n, pure):    # (X248) every routine is a second name of the one before, the first a C function
+    p = "PURE " if pure else ""
+    return ("MODULE CHAIN = DEF PUB MODE Fn = %sPROC (REAL) REAL;\nFn f0 = NEST %sC \"floor\";\n" % (p, p)
+            + "\n".join("PUB Fn f%d = f%d;" % (k, k - 1) for k in range(1, n + 1)) + "\nSKIP FED\n")
+
+def marks_calls(n, pure):    # (X248) every routine calls the one before
+    p = "PURE " if pure else ""
+    return ("MODULE CHAIN = DEF PUB %sPROC (REAL) REAL p0 = NEST %sC \"floor\";\n" % (p, p)
+            + "\n".join("PUB %sPROC p%d = (REAL x) REAL: p%d (x) + 1;" % (p, k, k - 1) for k in range(1, n + 1)) + "\nSKIP FED\n")
+
+TWINS = [("marks_names", marks_names, 12000), ("marks_calls", marks_calls, 6000)]
+
 # (the shape, the smaller of its two sizes and the tool: the identification's walks are diluted by the standard
 #  prelude's declarations, which every walk met too, until the program's own are many more)
 SHAPES = [("indicants", indicants, SMALL), ("carriers", carriers, SMALL), ("modes", modes, SMALL),
@@ -200,7 +216,28 @@ def main():
             if a.show or not ok:
                 print("%s %s: %.2f s for %d, %.2f s for %d beyond a program of one line (%.2f s; medians of %d rounds); bound %.2f s, ratio %.1f"
                       % ("PASS" if ok else "LOOKUP COST FAIL", name, t_small, small, t_large, 4 * small, t_one, ROUNDS, bound, t_large / max(t_small, 1e-6)))
-    print("lookupcost-check: %d shapes, %d beyond the bound" % (len([x for x in SHAPES if not only or x[0] in only]), failures))
+        for name, make, n in [x for x in TWINS if not only or x[0] in only]:
+            paths = []
+            for pure in (True, False):
+                path = os.path.join(d, "%s_%s.a68" % (name, "pure" if pure else "plain")); open(path, "w").write(make(n, pure)); paths.append(path)
+            ratios, times, refused = [], [], ""
+            for _ in range(ROUNDS):
+                pair = []
+                for path in paths:
+                    t, status, err = run([os.path.join(os.path.abspath(a.build), "stage0", "pa68c"), "--standard", std, "--native", "--module",
+                                          "-o", path + ".s", path], d)
+                    if status != 0 or err.strip(): refused = "status %s, %s" % (status, (err.strip().splitlines() or ["no diagnostic"])[0])
+                    pair.append(t)
+                if refused: break
+                ratios.append(pair[0] / pair[1]); times.append(pair)
+            ok = not refused and statistics.median(ratios) <= TWIN
+            if not ok: failures += 1
+            if refused: print("LOOKUP COST FAIL %s at %d: %s" % (name, n, refused))
+            elif a.show or not ok:
+                print("%s %s: %.2f s for %d pure routines, %.2f s for as many without the word; ratio %.2f (the median of %d rounds), bound %.1f"
+                      % ("PASS" if ok else "LOOKUP COST FAIL", name, statistics.median(p[0] for p in times), n, statistics.median(p[1] for p in times),
+                         statistics.median(ratios), ROUNDS, TWIN))
+    print("lookupcost-check: %d shapes, %d beyond the bound" % (len([x for x in SHAPES + TWINS if not only or x[0] in only]), failures))
     sys.exit(1 if failures else 0)
 
 main()

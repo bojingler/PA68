@@ -1,0 +1,47 @@
+COMMENT (X248; spec/modules.md 5.2, 5.3) what the interface of a module compiled apart says of its pure routines: verified,
+  verified-over-trusted or trusted, a line of its header for each and for every value that holds one COMMENT
+MODULE BASE =
+DEF PURE PROC (REAL) REAL hidden = NEST PURE C "floor";
+    PUB PURE PROC (REAL) REAL c_ceil = NEST PURE C "ceil";
+    PUB PROC (REAL) REAL c_sqrt = NEST C "sqrt";                       # no pure routine: no line #
+    PUB INT three = ENTIER (c_ceil (2.5) + 0.5);                       # a value made with one holds none #
+    { texts: what they apply, directly or through others }
+    PUB PURE PROC square = (REAL x) REAL: x * x;
+    PUB PURE PROC over_hidden = (REAL x) REAL: hidden (x) + 1;
+    PUB PURE PROC over_over = (REAL x) REAL: over_hidden (over_hidden (x));
+    PUB PURE PROC over_inside = (REAL x) REAL: (PURE PROC (REAL) REAL f = NEST PURE C "floor"; f (x));
+    PUB PURE PROC over_standard = (REAL x) REAL: sqrt (x) * three;
+    PUB PURE PROC over_parameter = (PURE PROC (REAL) REAL f, REAL x) REAL: f (x) + 1;
+    PUB PURE PROC over_given = (REAL x) REAL: over_parameter (c_ceil, x);
+    PUB PURE PROC over_local = (REAL x) REAL: (PURE PROC (REAL) REAL v := square; v := over_standard; v (x));
+    PUB PURE PROC even = (INT n) INT: (n = 0 | 1 | odd (n - 1)),
+                  odd = (INT n) INT: (n = 0 | 0 | even (n - 1));
+    PUB PURE PROC up = (INT n) INT: (n = 0 | 0 | down (n - 1)),
+                  down = (INT n) INT: (n = 0 | ENTIER hidden (1.5) | up (n - 1));
+    PUB PURE OP CEIL = (REAL x) REAL: c_ceil (x), SQUARED = (REAL x) REAL: square (x);
+    PUB PURE PROC over_operator = (REAL x) REAL: CEIL x;
+    PUB PURE PROC over_no_operator = (REAL x) REAL: SQUARED x;
+    MODE Spread = [1 : ENTIER c_ceil (2.5)] REAL;
+    PUB PURE PROC over_bound = (REAL x) REAL: (Spread s; s[UPB s] := x; s[3] + UPB s);
+    MODE Wide = STRUCT (INT count, [1 : 2] Spread rows);
+    PUB PURE PROC over_generator = INT: UPB (HEAP Spread);
+    PUB PURE PROC over_field = INT: (Wide w; UPB (rows OF w)[1]);
+    PUB PURE PROC over_formal = (REF Spread r) INT: UPB r;             # no bound is elaborated for a formal declarer #
+    { second names and values made with pure routines }
+    PUB PURE PROC (REAL) REAL second_hole = c_ceil, second_text = square, second_over = over_hidden;
+    PUB PURE PROC (REAL) REAL chosen = (three > 5 | square | c_ceil), chosen_clean = (three > 5 | square | over_standard);
+    PUB [] PURE PROC (REAL) REAL table = (square, c_ceil), clean_table = (square, over_standard);
+    PUB MODE Both = STRUCT (INT count, PURE PROC (REAL) REAL f);
+    PUB Both pair = (1, over_hidden), clean_pair = (2, square);
+    MODE Chain = STRUCT (PURE PROC (REAL) REAL f, REF Chain next), List = STRUCT (INT value, REF List next);
+    PUB Chain chain = (square, NIL);                                   # behind its name another may be put #
+    PUB List list = (three, NIL);                                      # no pure routine: no line #
+    PUB PROC maker = (INT k) PURE PROC (REAL) REAL: (k = 1 | square | c_ceil);
+    PUB PROC clean_maker = (INT k) PURE PROC (REAL) REAL: (k = 1 | square | over_standard);
+    { what a variable holds is not known: another module may give it another routine }
+    PUB PURE PROC (REAL) REAL variable := square;
+    PUB REF PURE PROC (REAL) REAL place = variable;
+    PUB PURE PROC (REAL) REAL out_of_variable = variable;
+    PUB PROC plain = (REAL x) REAL: c_ceil (x);                        # an unqualified routine: no line #
+    SKIP
+FED

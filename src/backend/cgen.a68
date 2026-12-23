@@ -373,10 +373,12 @@ DEF
     { (M3) objects that are not the whole program, as the native emitter has them (amdsysv.a68) }
     [] STRING heads = heads OF p;
     BOOL linking = for_linking AND NOT runtime_unit;
-    PURE PROC ext_unit = (INT un) BOOL: (un >= 1 AND un <= UPB heads | external_head (heads[un]) | FALSE);
-    BOOL with_externals = BEGIN BOOL any := linking; FOR un TO UPB heads DO IF external_head (heads[un]) THEN any := TRUE FI OD; any END;
+    [] BOOL from_interface = external_units (heads);
+    [] STRING keys = BEGIN [1 : UPB heads] STRING k; FOR un TO UPB heads DO k[un] := (from_interface[un] | head_field (heads[un], "key") | "") OD; k END;
+    PURE PROC ext_unit = (INT un) BOOL: (un >= 1 AND un <= UPB from_interface | from_interface[un] | FALSE);
+    BOOL with_externals = BEGIN BOOL any := linking; FOR un TO UPB heads DO IF from_interface[un] THEN any := TRUE FI OD; any END;
     STRING own_key = (linking AND UPB units >= 1 | head_key_of (units, nodes, symbols, UPB units) | "");
-    PURE PROC unit_key = (INT un) STRING: (ext_unit (un) | head_field (heads[un], "key") | own_key);
+    PURE PROC unit_key = (INT un) STRING: (ext_unit (un) | keys[un] | own_key);
     INT lowered_n = lowered OF u;
     PURE PROC unit_of_r = (INT r) INT: BEGIN INT nd = node OF routines[r]; (nd >= 1 AND nd <= nn | unit_at (tok OF nodes[nd]) | 0) END;
     { (X222) the checks of an operation, as natively (X183's checks_at): those of the unit its node lies in.  A unit read from

@@ -1,0 +1,140 @@
+-- ways
+trusted trunk
+verified square
+verified-over-trusted over
+trusted OP (REF Fn) REF Fn GIVES
+trusted kept
+trusted giver
+trusted by_name
+trusted by_field
+trusted by_union
+trusted by_element
+trusted by_heap
+trusted by_callback
+trusted by_parameter
+trusted by_routine_value
+trusted by_kept_name
+trusted by_variable
+trusted by_second_name
+trusted by_bare_variable
+trusted by_operator
+trusted by_operator_name
+trusted w1
+trusted w2
+trusted w3
+trusted w4
+trusted w5
+trusted w6
+trusted w7
+trusted w8
+trusted w9
+trusted w10
+trusted w11
+trusted w12
+trusted w13
+trusted w14
+trusted w15
+verified-over-trusted on_ways
+verified clean_name
+verified clean_field
+verified clean_callback
+verified clean_parameter
+verified clean_count
+verified c1
+verified c2
+verified c3
+verified c4
+verified c5
+verified on_clean
+verified-over-trusted thunk
+verified clean_thunk
+verified-over-trusted t1
+trusted t2
+trusted t3
+trusted t4
+trusted t5
+verified t6
+verified t7
+verified-over-trusted t8
+trusted t9
+trusted page
+trusted n1
+verified-over-trusted n2
+verified-over-trusted nothing
+verified-over-trusted e1
+verified-over-trusted e2
+verified-over-trusted e3
+trusted e4
+trusted e5
+verified e6
+verified-over-trusted i1
+verified i2
+trusted i3
+verified-over-trusted i4
+trusted i5
+verified-over-trusted i6
+trusted i7
+trusted i8
+trusted i9
+verified-over-trusted i10
+verified-over-trusted s1
+verified s2
+trusted s3
+-- setters
+trusted trunk
+verified square
+-- above
+verified square
+trusted by_name
+trusted by_long
+trusted by_other
+trusted by_operator
+verified clean
+trusted a1
+trusted a2
+trusted a3
+trusted a4
+verified a5
+verified-over-trusted on_name
+verified on_plain
+-- the program
+ways 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 1.00 2.00
+clean 2.25 2.25 2.25 2.25 2.25 4.50
+thunks 1.00 1.00 1.00 1.00 1.00 2.25 2.25 2.00 1.00
+enclosed 2.00 2.00 2.00 1.00 1.00 2.25
+choices 2.25 2.25 2.00 2.00 1.00 2.00 1.00 2.00 1.00 2.25
+series 2.25 2.25 2.00
+11
+above 1.00 1.00 1.00 1.00 2.25 1.00 4.25
+-- a tag over two lines
+verified overdeclarations3
+verified OP ( STRUCT ( REAL remainder ) ) REAL PART
+1.75
+-- the names of files over two lines
+ev declarations 3.a68
+even declarations 3.o
+verified half
+.75
+-- the name of a directory over two lines
+@p1 verified-over-trusted high
+@p2 trusted same
+pa68m_low_g
+pa68m_low_s1
+re^Mturned.a68
+-- a changed interface
+even_main.a68:1:8: error E-MOD-20: the interface even.pa68i is not as the compiler wrote it (its key or its digest): compile the module again
+status 3
+even_main.a68:1:8: error E-MOD-20: the interface even.pa68i is not as the compiler wrote it (its key or its digest): compile the module again
+status 3
+even_main.a68:1:8: error E-MOD-20: the interface even.pa68i is not as the compiler wrote it (its key or its digest): compile the module again
+status 3
+-- a chain of choices
+chain.a68:42:24: warning W-before: m2 (declared at 42:34) is applied before its declaration is elaborated: its value is undefined (RR 4.8.2.b)
+verified-over-trusted x1
+verified-over-trusted x2
+verified-over-trusted x4
+verified-over-trusted x10
+verified-over-trusted x20
+verified-over-trusted x40
+trusted m1
+trusted m2

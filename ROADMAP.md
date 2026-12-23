@@ -96,7 +96,6 @@ what it still needs (the items are under their areas below):
 
 - Every construct of the Foundation Specification implemented or excluded by name in a conformance statement:
   `spec/conformance.md` (Draft 1, the owner's text) becomes final. Decided (2026-12-21 and 22, D131 to D134):
-  - built: an interface that says whether a routine's purity was checked or trusted (X248);
   - excluded by Foundation Amendment 6: a unit's own profile; renaming in a call goes from Companion M;
   - left out of Beta 1 and said in `doc/differences.md`: the six refusals below that may be lifted later, diagnostics
     as JSON, `-Werror`, recording and replay, and that programs compiled through C give no memory back.
@@ -163,7 +162,7 @@ One to three lines each, what is open and where its details are. What has been d
   to each other without a cycle of heads.
 - [Beta 2] Separate compilation: the stack form across objects, a module a module compiled apart publicizes, a carried
   mode with a routine bound (`E-MOD-21`), the library as objects, interfaces inside objects, archives and the module
-  map, imposed interfaces, trust records, keys that share a number (`E-MOD-20`), a carried text's positions.
+  map, imposed interfaces, keys that share a number (`E-MOD-20`), a carried text's positions.
 - [Beta 2] An interface carries what a carried text only spells (the closure goes by spelling). A later input of a
   session gets no `W-before` for an earlier input's jump.
 - [Beta 1] A unit given with `--standard` whose elaboration shows something parts the session engines: the compiled one
@@ -173,9 +172,6 @@ One to three lines each, what is open and where its details are. What has been d
   reveals nothing on both session engines, where the same head works for a module given with `--prelude`.
 - [Beta 2] D80 while a prelude is still being elaborated: a module invoked through a head whose definition its prelude
   has not reached yet fails with "calling an undefined routine", not the failure `spec/modules.md` 10 names.
-- [Beta 2] A library module compiled for itself whose operators are declared `PURE OP` (`ROWS`) cannot be accessed
-  through its interface: the declarations packet writes such an operator without its mode (`PUB PURE OP + = NEST PA68
-  ...`), `E-FFI-1` where the accessor reads it (the review of X222, P4).
 - [Beta 2] The library's hints for undeclared names: none for operators, modules in Markdown form, a directory without
   an index, a module found as an interface; the generators of module programs do not make some shapes yet
   (`doc/validation/generated.md`, "Generated programs with modules").
