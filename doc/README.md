@@ -35,6 +35,7 @@ interface, vector storage and diagnostics.
 | — for when output is seen, pipes, and a full device | [transput/streams.md](transput/streams.md) |
 | What can I expect of reals? | [floating.md](floating.md) |
 | How do I put rows on a graphics processor? | [vec.md](vec.md) |
+| How do I run programs in a web browser, and what do they lack there? | [web.md](web.md) |
 | What may a deterministic body or a pure routine call? | [purity.md](purity.md) |
 | What does this term mean? | [glossary.md](glossary.md) |
 
@@ -79,7 +80,8 @@ interface, vector storage and diagnostics.
 | Which loops are packed, and which reals have registers? | [native/loops.md](native/loops.md) |
 | How does the pool ask about tasks? | [native/tasks.md](native/tasks.md) |
 | What keeps the interpreter fast? | [native/interpreter.md](native/interpreter.md) |
-| How is the interpreter built for a web browser, and what does it lack there? | [web.md](web.md) |
+| How is the page for web browsers built, tested and published? | [web/page.md](web/page.md) |
+| How is the interpreter made for WebAssembly? | [web/inside.md](web/inside.md) |
 
 ### Inside the library, sessions and reals
 

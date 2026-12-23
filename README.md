@@ -157,7 +157,7 @@ Inside the implementation:
 | `doc/cabi.md`, `doc/cabi/` | how values are represented, storage, calls of C and callbacks, failures, tasks and the pool |
 | `doc/native.md`, `doc/native/` | the native backend and its runtime: the emitter, frames and stacks, the collector, the processor |
 | `doc/bootstrap.md` | how PA/68 is bootstrapped through GNU Algol 68 and then compiles itself |
-| `doc/web.md` | the reference interpreter built for WebAssembly and the page that runs it in a browser: what a program has there and what it has not, the examples, the package and its publication |
+| `doc/web.md`, `doc/web/` | the reference interpreter built for WebAssembly and the page that runs it in a browser: what a program has there and what it has not, the examples, the package and its publication |
 | `doc/validation.md`, `doc/validation/` | every check, generator and oracle, and what a change must pass |
 
 The project: `ROADMAP.md` (what comes next, the releases up to `1.0.0` and what closes each), `CHANGELOG.md` (what

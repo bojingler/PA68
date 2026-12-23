@@ -3,7 +3,6 @@
 #                                                      text is not; the entry goes with the document's rework
 #   allow | DOCUMENT | RULE | a text of the paragraph | why
 todo | doc/glossary.md | the rework of the documents for Beta 1
-todo | doc/web.md | the rework of the documents for Beta 1
 allow | doc/libraries/inside.md | slice | under the Unicode License V3 | the name of a licence
 allow | doc/vec.md | measured | a share of the memory free when the device was attached | an example of an amount, not a figure
 allow | doc/vec.md | measured | that memory less a tenth of it or 1 GiB | the meaning of the default budget, which a program can tell
@@ -19,3 +18,5 @@ allow | doc/cabi/pool.md | measured | is measured by the copy itself | says that
 allow | doc/diagnostics.md | tests | `tests/ | the column of the tables that names a test for every code, which make check-codes reads
 allow | doc/diagnostics.md | measured | a union is of two modes at least | a rule of the Report
 allow | doc/diagnostics.md | measured | fewer than 4096 characters | a limit that a program can tell: how long a name for C may be
+allow | doc/web.md | measured | within the 4 GiB that `wasm32` can address | a documented limit, of the target
+allow | doc/web.md | measured | A row of 2^28 elements or more | a documented limit, which a program can tell
