@@ -240,6 +240,7 @@ A generator writes programs, and every engine runs them. A **seed** fixes what i
 | `mod-gen.py` | modules, against a model of Companion M |
 | `mod-life.py` | how long what a module declares may be used |
 | `par-gen.py` | parallel clauses |
+| `publics-gen.py` | modules that publicize routines, compiled whole and apart, against a model |
 
 [Generated programs](validation/generated.md) has them all.
 

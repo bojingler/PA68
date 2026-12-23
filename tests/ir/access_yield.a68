@@ -1,0 +1,11 @@
+COMMENT access_yield - the enclosed clause of an access clause that invokes a module for the run and declares nothing has
+  no bracket, and what the module declares is newer than the bracket around: a yield judged there is judged by the
+  clause's own age, which is kept in a slot of the program (the operand of the first check); where the enclosed clause
+  declares, its bracket is the current environ and the check has no operand (the second) COMMENT
+BEGIN
+  PROC same = (PROC (INT) INT p) PROC (INT) INT: p;
+  INT sum := 0;
+  ACCESS Elder (sum +:= same (wider) (4));
+  ACCESS Lone (INT four = 4; sum +:= same (tripled) (four));
+  print ((whole (sum, 0), new_line))
+END

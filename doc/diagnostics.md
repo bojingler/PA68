@@ -422,6 +422,7 @@ there, and the dump of a refused program's IR is empty.
 | `E-IR-7` | **an invocation of a module, or a declaration or a routine of a module on the stack, that is not at hand where it is needed**: [which](#e-ir-7) | lowering | unreachable |
 | `E-IR-8` | **an identifier or a mode whose mark of elaboration is tested before its clause is lowered**: an application before its declaration | lowering | unreachable |
 | `E-IR-9` | **a routine of a bound that is not at hand where a body applies its mode**: the effects pass and the lowering disagree on what applying the mode brings | lowering | unreachable |
+| `E-IR-100` | **a value of a module compiled apart whose place in the interface is not the place the lowering gives it**, or another number of values: the program would read another value of the module | lowering | unreachable |
 
 ### `E-IR-7`
 

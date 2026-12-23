@@ -1,0 +1,8 @@
+COMMENT fail_yield_in_access - a routine of a module yielded out of the access clause that invokes it by a call that
+  stands in that clause, and declares nothing: F-scope at the clause COMMENT
+BEGIN
+  PROC same = (PROC (INT) INT p) PROC (INT) INT: p;
+  print (("begin", newline));
+  PROC (INT) INT kept = ACCESS Lone (same (tripled));
+  print ((whole (kept (4), 0), newline))
+END

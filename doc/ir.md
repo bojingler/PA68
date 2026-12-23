@@ -151,6 +151,8 @@ The scope analysis proves most conditions when the program is compiled. Where it
 
 In an environ without a bracket, the check names that environ's age.
 
+Without an age, the check reads the current environ. So it observes the bracket around it, as a local generator does.
+
 ### The yield is checked as it is yielded
 
 The check comes before the coercions of the call. A name that is dereferenced at once, or a routine that is called at

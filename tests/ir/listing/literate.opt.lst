@@ -4,50 +4,50 @@
 routine 2014 program at 6:1: 0 parameters, 6 slots, parent 1
 tests/ir/listing/literate.a68.md:6  | **begin**
 tests/ir/listing/literate.a68.md:7  |   **int** count := 0;
-  42946: const INT 0
-  42947: st [0:5] %42946
+  42962: const INT 0
+  42963: st [0:5] %42962
 tests/ir/listing/literate.a68.md:19 |   **to** 3 **do**
-  42948: const INT 3
-  42949: const INT 1
-  42950: st [0:2] %42949
-  42951: const INT 1
-  42952: label L2214
-  42953: ld INT [0:2]
-  42954: loop-test BOOL %42953 %42951 %42948
-  42955: brfalse %42954 L2215
+  42964: const INT 3
+  42965: const INT 1
+  42966: st [0:2] %42965
+  42967: const INT 1
+  42968: label L2214
+  42969: ld INT [0:2]
+  42970: loop-test BOOL %42969 %42967 %42964
+  42971: brfalse %42970 L2215
 tests/ir/listing/literate.a68.md:20 |
 tests/ir/listing/literate.a68.md:21 |     count +:= 2
-  42956: const INT 2
-  42957: ld INT [0:5]
-  42958: hole INT int plus (%42957 %42956)
-  42959: st [0:5] %42958
+  42972: const INT 2
+  42973: ld INT [0:5]
+  42974: hole INT int plus (%42973 %42972)
+  42975: st [0:5] %42974
 tests/ir/listing/literate.a68.md:19 again |   **to** 3 **do**
-  42960: ld INT [0:2]
-  42961: loop-more BOOL %42960 %42951 %42948
-  42962: brfalse %42961 L2215
-  42963: loop-step INT %42960 %42951
-  42964: st [0:2] %42963
-  42965: br L2214
-  42966: label L2215
+  42976: ld INT [0:2]
+  42977: loop-more BOOL %42976 %42967 %42964
+  42978: brfalse %42977 L2215
+  42979: loop-step INT %42976 %42967
+  42980: st [0:2] %42979
+  42981: br L2214
+  42982: label L2215
 tests/ir/listing/literate.a68.md:22 |   **od**;
 tests/ir/listing/literate.a68.md:23 |   print ((whole (count, 0), new_line))
-  42967: ld INT [0:5]
-  42968: unite UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL) %42967
-  42969: const INT 0
-  42970: hole [] CHAR whole (%42968 %42969)
-  42971: unite UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), PROC (REF FILE) VOID) %42970
-  42972: ld PROC (REF FILE) VOID [1:1416]
-  42973: unite UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), PROC (REF FILE) VOID) %42972
-  42974: display [] UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), PROC (REF FILE) VOID) (%42971 %42973)
-  42975: hole INT transput origin ()
+  42983: ld INT [0:5]
+  42984: unite UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL) %42983
+  42985: const INT 0
+  42986: hole [] CHAR whole (%42984 %42985)
+  42987: unite UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), PROC (REF FILE) VOID) %42986
+  42988: ld PROC (REF FILE) VOID [1:1416]
+  42989: unite UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), PROC (REF FILE) VOID) %42988
+  42990: display [] UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), PROC (REF FILE) VOID) (%42987 %42989)
+  42991: hole INT transput origin ()
 rt/prelude/standard.a68:1844 from routine 1340 |   PUB PROC print = ([] SIMPLOUT x) VOID: put (stand_out, x),
-  42976: ld REF FILE [1:1315]
-  42977: ld PROC (REF FILE, [] UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), PROC (REF FILE) VOID)) VOID [1:1446]
-  42978: call VOID %42977 (%42976 %42974)
+  42992: ld REF FILE [1:1315]
+  42993: ld PROC (REF FILE, [] UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), PROC (REF FILE) VOID)) VOID [1:1446]
+  42994: call VOID %42993 (%42992 %42990)
 tests/ir/listing/literate.a68.md:23 again |   print ((whole (count, 0), new_line))
-  42979: hole VOID transput origin back (%42975)
+  42995: hole VOID transput origin back (%42991)
 tests/ir/listing/literate.a68.md:6  again | **begin**
-  42980: ret
+  42996: ret
 
 # 50 routines of the units before it that the compilation needs, a line each (pa68ir --source --all lists them whole):
 # routine 1 module STANDARD at rt/prelude/standard.a68:5:3: 939 instructions
@@ -65,12 +65,12 @@ tests/ir/listing/literate.a68.md:6  again | **begin**
 # routine 1195 routine pa68eventended at rt/prelude/standard.a68:888:27: 3 instructions
 # routine 1196 routine pa68mended at rt/prelude/standard.a68:891:22: 99 instructions
 # routine 1198 routine pa68placearound at rt/prelude/standard.a68:931:28: 110 instructions
-# routine 1199 routine pa68placereached at rt/prelude/standard.a68:941:29: 105 instructions
+# routine 1199 routine pa68placereached at rt/prelude/standard.a68:941:29: 107 instructions
 # routine 1201 routine pa68sameplace at rt/prelude/standard.a68:950:26: 81 instructions
 # routine 1206 routine pa68sameview at rt/prelude/standard.a68:969:25: 161 instructions
 # routine 1207 routine pa68unchanged at rt/prelude/standard.a68:981:25: 79 instructions
 # routine 1210 routine pa68notmendedtext at rt/prelude/standard.a68:991:31: 79 instructions
-# routine 1212 routine pa68eventmended at rt/prelude/standard.a68:997:28: 204 instructions
+# routine 1212 routine pa68eventmended at rt/prelude/standard.a68:997:28: 210 instructions
 # routine 1233 routine pa68addline at rt/prelude/standard.a68:1062:24: 79 instructions
 # routine 1234 routine pa68addpage at rt/prelude/standard.a68:1069:24: 51 instructions
 # routine 1239 routine pa68textof at rt/prelude/standard.a68:1116:23: 235 instructions
@@ -92,8 +92,8 @@ tests/ir/listing/literate.a68.md:6  again | **begin**
 # routine 1309 routine pa68newlineof at rt/prelude/standard.a68:1582:26: 189 instructions
 # routine 1310 routine newline at rt/prelude/standard.a68:1597:22: 10 instructions
 # routine 1311 routine pa68newpageof at rt/prelude/standard.a68:1601:26: 203 instructions
-# routine 1321 routine pa68putcharof at rt/prelude/standard.a68:1685:27: 165 instructions
-# routine 1323 routine pa68putrun at rt/prelude/standard.a68:1692:23: 223 instructions
+# routine 1321 routine pa68putcharof at rt/prelude/standard.a68:1685:27: 166 instructions
+# routine 1323 routine pa68putrun at rt/prelude/standard.a68:1692:23: 224 instructions
 # routine 1325 routine pa68nextposof at rt/prelude/standard.a68:1718:27: 205 instructions
 # routine 1333 routine pa68putstringof at rt/prelude/standard.a68:1775:29: 181 instructions
 # routine 1334 routine pa68putitemof at rt/prelude/standard.a68:1785:27: 221 instructions

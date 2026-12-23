@@ -1,0 +1,8 @@
+COMMENT fail_yields_in_place_turn - a routine text over a loop's identifier kept beyond the turn by a routine that yields it: F-scope at the
+  assignation COMMENT
+BEGIN
+  PROC same = (PROC (INT) INT p) PROC (INT) INT: p;
+  PROC (INT) INT kept := (INT k) INT: k;
+  print (("begin", newline));
+  FOR i TO 3 DO kept := same ((INT k) INT: 10 * i + k); print ((whole (kept (3), 0), newline)) OD
+END

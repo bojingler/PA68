@@ -1,0 +1,10 @@
+COMMENT clause_yield_in_access - a clause, a choice whose enquiry declares and an alternative of a conformity clause that yield a
+  routine of a module, each the only yield that is judged in the enclosed clause of an access clause that declares
+  nothing: what the module declares is as old as that clause, and the yield is no failure COMMENT
+BEGIN
+  PROC show = (INT k) VOID: print ((whole (k, 0), newline));
+  INT n := 0;
+  ACCESS Elder (show ((PROC (INT) INT p := wider; p) (4)));
+  ACCESS Lone (show (IF PROC (INT) INT p := tripled; p (1) > 0 THEN p ELSE tripled FI (4)));
+  ACCESS Inmost (show (CASE UNION (INT, BOOL) (3) IN (INT i): (n > 5 | (INT k) INT: k + i | taller), (BOOL b): taller ESAC (4)))
+END

@@ -1,0 +1,17 @@
+COMMENT yield_environs - the check of a yield reads the environ its call stands in (RR 5.4.3.2.b), so the optimiser keeps
+  what makes that environ: the bracket of a block around such a check stays, though the block declares an identity alone
+  (b), where the same block without one loses it (a); and a routine that holds such a check and is put in place in a
+  loop's turn judges it by a fresh age, that of its activation (c), where a routine without one asks for none (d).  A fresh
+  age, here that of a loop, is no reading of the environ around: a block that nothing else observes loses its bracket (e) COMMENT
+BEGIN
+  PROC same = (PROC (INT) INT p) PROC (INT) INT: p;
+  PROC use = (PROC (INT) INT p) INT: same (p) (3);
+  PROC plus = (INT a, b) INT: a + b;
+  INT sum := 0;
+  BEGIN INT k = 1; sum +:= k END;
+  BEGIN INT k = 2; sum +:= same ((INT x) INT: x + k) (3) END;
+  FOR i TO 3 DO sum +:= use ((INT x) INT: 10 * i + x) OD;
+  FOR i TO 3 DO sum +:= plus (i, 1) OD;
+  BEGIN INT k = 3; FOR i TO k DO INT j = i; sum +:= use ((INT x) INT: x * i) + j OD END;
+  print ((whole (sum, 0), new_line))
+END

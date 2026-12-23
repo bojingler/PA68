@@ -24,6 +24,11 @@ An instruction defines its value once. The rewrites keep that, and the rule that
 
 A clause of labels that a text reaches keeps its entries, and what stands inside them observes the bracket around.
 
+### What observes a bracket
+
+A local generator, a `closure`, an `env`, a check of a yield, and an instruction that makes tasks. Where one stands
+between an `enter` and its `leave`, the bracket stays.
+
 ### One routine at a time
 
 The passes work on a copy of a routine's code with its own numbers and lists (`routine_code`). The routines are done in
@@ -53,6 +58,9 @@ The body of a `DPAR FOR` counts as a loop. The units of a `DPAR` do not.
 
 It gets slots, labels and lists of its own. Accesses to outer frames are counted from the new place. A bracket is added
 where the routine makes names.
+
+A routine that makes none and judges a yield by its current environ gets a fresh age instead (`env` 1), once at every
+place. It costs less than a bracket.
 
 ### Routines that only fail
 

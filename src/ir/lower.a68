@@ -425,6 +425,15 @@ DEF
         WHILE u /= 0 DO (fmt_unit_kind_of[u] = sc_exact | want_age (q, fmt_unit_env_of[u])); u := next OF nodes[u] OD
       FI
     OD;
+    COMMENT (X252) a yield judged where the nearest environ is that of an access clause that invokes for the run: the clause has no
+      bracket, and what its modules declare is newer than the bracket around it (Companion M 3.4 (5)).  The yield is judged
+      by the clause's age, which every invocation of the clause has or is older than (lower_access_static) COMMENT
+    FOR q TO nn DO
+      IF (checks[q] OVER chk_yield) MOD 2 = 1 OR (checks[q] OVER chk_clause) MOD 2 = 1 OR (checks[q] OVER chk_alt) MOD 2 = 1 THEN
+        INT x := env_of_node[q]; WHILE (x /= 0 | NOT env_local_flag[x] AND kind OF nodes[x] /= nk_access | FALSE) DO x := env_parent[x] OD;
+        IF (x /= 0 | kind OF nodes[x] = nk_access AND NOT env_local_flag[x] | FALSE) THEN wants_age[x] := TRUE FI
+      FI
+    OD;
     COMMENT (X237) the clauses of labels whose labels a routine text or a unit of a format inside them applies, or a jump or
       a label that yields a routine (RR 5.4.4.2 Case B) names: a routine over such a clause's environ, or over a loop or a
       conformity alternative inside it, may be kept by a file beyond the clause (D74, D76).  The texts around every node and

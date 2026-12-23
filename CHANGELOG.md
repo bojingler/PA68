@@ -7,22 +7,60 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-23
 
-- **X251e**: **a program without `--gnu` that declares a dyadic `SET`, `CLEAR`, `TEST`, `FLOOR`, `ANDF`, `ORF`, `ANDTH`, `OREL`,
+- **X252c**: a yield is judged by the environ its call stands in, with `--opt` as without. The optimiser took away the
+  bracket of a block, and put a routine in place in a loop, a conformity alternative or a clause with a label without
+  one, where only the check of a yield observed it: a false `F-scope`. The same without the optimiser for a call
+  directly in the enclosed clause of an access clause that declares nothing. The price is an age taken at every turn of
+  a loop where such a routine is put in place: nothing to be seen natively, and through C up to 1.3 times in a loop that
+  does nothing else. `tests/run/yields_in_place.a68`, `tests/mod/yield_in_access.a68`,
+  `tests/mod/clause_yield_in_access.a68`, `tests/opt/yield_environs.a68`, `tests/ir/access_yield.a68`, and four that
+  fail.
+- **X252b**: what a module compiled apart publicizes. In a module compiled with `-c`, natively or through C, a comma
+  followed by a new declaration, of the same kind or another, publicized or hidden (`PUB INT a = 1, PUB INT b = 2;`,
+  `INT a = 1, REAL b = 2.5;`), shifted the places of all that stood behind it: an accessor read another value or called
+  another routine of the module, without a word, or did not link. A comma behind which the list goes on (`PUB INT a = 1,
+  b = 2;`) was right, and so were programs compiled from the sources. The places come from the module's tree now, by one
+  rule for the writer and the reader of an interface; modules must be compiled again, which the compiler asks for (the
+  interface's format is 3). Other causes had to do with values that are or hold routines. A module that a head accesses
+  had no places in the object, so that a value of the wrong place could be read (a crash, a symbol the linker did not
+  find) and a routine kept beyond its module was no `F-scope`; a value whose clause declares a routine of its own, an
+  operator defined so, and a second name of a routine where only the accessor is optimised did not link. A program
+  compiled apart now means what it means whole, its scope failures included: a routine over a module's declarations that
+  a `HEAP` name kept, or a variable older than the module, was let through where the modules were compiled apart and the
+  module's head accessed another one; that is `F-scope` now, as it always was compiled whole. Keep such a routine in a
+  variable declared inside the access clause, or in one of the module's own. `E-IR-100` is a guard for a place that does
+  not agree. Three modules that no accessor could use are taken: one that defines the operator `=` (publicized, it ended
+  the compiler), one with a public routine that accesses a module its prelude declares, and one with a public routine
+  that ends in a loop whose condition has a semicolon. `tests/sep/joined`, `tests/sep/text_sources`,
+  `tests/sep/value_scopes`, and generated programs with a model (`tests/tools/publics-gen.py`, `make fuzz-publics`).
+- **X252a**: a routine text or a format that a module makes over what another module declares has the scope of the
+  newest module whose declarations it applies. A routine of a module that yields a text over its own declarations and an
+  accessed module's failed with `F-scope` at its call, and a routine of the newer of two modules over the older one
+  alone could not be kept by a variable of the older one, where each is invoked by an access clause of its own, the
+  clause of a module's prelude included; on every engine, with and without the optimiser. Over several others it has the
+  scope of the newest of them, in a module of a range too: that one may keep it. And one more failure: a module's
+  routine over a variable of a clause of its own and over what an accessed module declares, yielded out of that clause,
+  passed for as old as that module and read a variable whose clause had ended; that is `F-scope` now (declare the
+  variable outside the clause). `tests/mod/scope_between.a68`, `scope_around.a68`, `scope_two_others.a68`,
+  `scope_three_others.a68`, `scope_range_module.a68`, `scope_not_invoked.a68`, and eight that fail. A module given with
+  `--prelude` that nothing invokes draws no `W-scope` any more for a variable of its own that it gives a routine of a
+  module the program invokes.
+- **X251e** `1db17bc`: **a program without `--gnu` that declares a dyadic `SET`, `CLEAR`, `TEST`, `FLOOR`, `ANDF`, `ORF`, `ANDTH`, `OREL`,
   `THEF` or `ELSF` now needs a `PRIO` for it**, as for any other word (`E-SYN-30`). These words of GNU Algol 68 had a priority in
   every program, which nothing said. With `--gnu` they have it still; a module and an input of a session declare theirs. A
   session takes a priority that a later input declares (it kept the first), and `MODE TEST` of an input is known in the next.
   The interface of a module compiled with `--gnu -c` is read in that dialect: such a module could be refused where it was used.
-- **X251d**: `SET`, `CLEAR` and `TEST` of `--gnu` are those of GNU Algol 68's manual: bit n is the n-th least significant,
+- **X251d** `417a9b6`: `SET`, `CLEAR` and `TEST` of `--gnu` are those of GNU Algol 68's manual: bit n is the n-th least significant,
   counted from 0, and outside the width the operand and `FALSE`. They counted from 1 at the other end. They are there for
   `SHORT SHORT SHORT BITS` too, and their priority is 7, as in GNU Algol 68.
-- **X251c**: `L bits pack` of more truth values than the width is `F-bounds` under the bounds check, as the Report leaves it
+- **X251c** `d0c7b68`: `L bits pack` of more truth values than the width is `F-bounds` under the bounds check, as the Report leaves it
   undefined, and the last `L bits width` of them without it. `long bits pack` keeps all 128: it kept 64, and natively the
   upper half of the value was what the storage held before. Programs that packed a longer row, as `bits_pack (LONG 16r1)`
   does, fail now: write `SHORTEN LONG 16r1`.
-- **X251b**: `bytes pack` of a text longer than the mode holds wrote behind its row where the bounds check was off (a
+- **X251b** `8d1d126`: `bytes pack` of a text longer than the mode holds wrote behind its row where the bounds check was off (a
   segmentation fault natively), and `ELEM` of bytes read outside it. Both ask themselves now: `F-bounds` with the check,
   with words of their own, and without it the first `L bytes width` characters and the null character, on every engine.
-- **X251a**: `n ELEM b` with a place the bits have not (`0 ELEM b`, `70 ELEM b`) is `F-bounds` at the formula under the
+- **X251a** `68b91c1`: `n ELEM b` with a place the bits have not (`0 ELEM b`, `70 ELEM b`) is `F-bounds` at the formula under the
   bounds check, on every engine and at every size: the Report writes it as a subscript (RR 10.2.3.8.k). It ended the
   reference interpreter of the first stage with its host's error and was `FALSE` elsewhere, which it still is where the
   check is off, now on every engine. Natively the operator is written in place: a constant place needs no test, and a

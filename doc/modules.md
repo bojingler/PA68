@@ -249,6 +249,9 @@ The later one is the newer one:
 A variable of the older module must not keep a name or a routine of the newer one (`F-scope`). The access clause around
 the program is excepted.
 
+A routine that the newer module makes over nothing but what the older one declares is as old as the older one. In the
+cheap form, the older one may keep it.
+
 ### A routine handed to a module
 
 A routine text that you write in the access clause lives as long as the newest thing it applies.

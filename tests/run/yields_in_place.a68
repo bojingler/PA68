@@ -1,0 +1,50 @@
+COMMENT yields_in_place - what a routine yields is judged by the environ its call stands in (RR 5.4.3.2.b), and a call
+  stands in the environ of a loop's turn, of an alternative of a conformity clause, of a clause with a label or of a
+  block that declares: a routine text over what that environ declares is handed to a routine that yields it again, and
+  is not newer than the call.  The routines are short, so that the optimiser puts them in place and takes brackets that
+  nothing observes; the yield observes them COMMENT
+BEGIN
+  PROC same = (PROC (INT) INT p) PROC (INT) INT: p;
+  PROC twice = (PROC (INT) INT p) PROC (INT) INT: same (p);
+  PROC chosen = (PROC (INT) INT p, q, INT n) PROC (INT) INT: (n > 1 | p | q);
+  PROC held = (PROC (INT) INT p) PROC (INT) INT: BEGIN PROC (INT) INT v := p; v END;
+  PROC there = (REF INT p) REF INT: p;
+  PROC use = (PROC (INT) INT p) INT: same (p) (3);
+  PROC use_twice = (PROC (INT) INT p) INT: twice (p) (3);
+  PROC use_held = (PROC (INT) INT p) INT: held (p) (3);
+  PROC use_chosen = (PROC (INT) INT p, INT n) INT: chosen (p, (INT k) INT: -k, n) (3);
+  PROC add_three = (REF INT p) INT: there (p) + 3;
+  PROC show = (INT k) VOID: print ((whole (k, 0), " "));
+  FOR i TO 3 DO show (use ((INT k) INT: 10 * i + k)) OD; print (newline);
+  FOR i TO 3 DO show (use_twice ((INT k) INT: 10 * i + k)) OD; print (newline);
+  FOR i TO 3 DO show (use_held ((INT k) INT: 10 * i + k)) OD; print (newline);
+  FOR i TO 3 DO show (use_chosen ((INT k) INT: 10 * i + k, i)) OD; print (newline);
+  FOR i TO 3 DO show (same ((INT k) INT: 10 * i + k) (4)) OD; print (newline);
+  FOR i TO 3 DO INT j = i * i; show (use ((INT k) INT: 10 * j + k)); show (same ((INT k) INT: 10 * j + k) (4)) OD; print (newline);
+  FOR i TO 3 DO INT b := i; show (add_three (b)); there (b) := 7; show (b) OD; print (newline);
+  FOR i TO 3 DO show (add_three (LOC INT := i)) OD; print (newline);
+  INT turns := 0;
+  WHILE INT t = turns +:= 1; show (use ((INT k) INT: 10 * t + k)); t < 3 DO show (use_twice ((INT k) INT: 100 * t + k)) OD; print (newline);
+  PROC of_union = (UNION (INT, REAL, STRING) u) VOID:
+    CASE u IN
+      (INT i): show (use ((INT k) INT: 10 * i + k)),
+      (REAL x): show (use_held ((INT k) INT: ENTIER x + k)),
+      (STRING s): show (same ((INT k) INT: UPB s + k) (4))
+    ESAC;
+  of_union (4); of_union (20.5); of_union ("abcde"); print (newline);
+  INT n := 0;
+  BEGIN again: n +:= 1;
+        show (use ((INT k) INT: BEGIN IF k > 1000 THEN GOTO again FI; 10 * n + k END));
+        show (same ((INT k) INT: BEGIN IF k > 1000 THEN GOTO again FI; 10 * n + k END) (4));
+        IF n < 3 THEN GOTO again FI
+  END;
+  print (newline);
+  IF INT c = 5; c > n THEN show (use ((INT k) INT: 10 * c + k)); show (use_chosen ((INT k) INT: 10 * c + k, c)) FI; print (newline);
+  # a routine that is copied for the routine it is given and may put it in place in its loop, among variables of its own #
+  PROC folded = (PROC (PROC (INT) INT) PROC (INT) INT pick, PROC (INT) INT p, INT n) INT:
+    IF n < 1 THEN 1000
+    ELSE INT sum := folded (pick, p, n - 1), turns := 500; FOR i TO n DO sum +:= pick (p) (i); turns +:= 1 OD; sum + turns
+    FI;
+  show (folded (same, (INT k) INT: k * k, 4)); show (folded (twice, (INT k) INT: k * k, 4));
+  FOR i TO 3 DO show (folded (same, (INT k) INT: 10 * i + k, 2)); show (folded (twice, (INT k) INT: 10 * i + k, 2)) OD; print (newline)
+END

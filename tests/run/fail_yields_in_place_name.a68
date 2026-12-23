@@ -1,0 +1,7 @@
+COMMENT fail_yields_in_place_name - a routine that yields the name of its own variable, called in a loop that declares nothing: F-scope COMMENT
+BEGIN
+  PROC fresh = (INT j) REF INT: BEGIN INT v := j; v END;
+  PROC use = (INT j) INT: fresh (j) + 3;
+  print (("begin", newline));
+  FOR i TO 3 DO print ((whole (use (i), 0), newline)) OD
+END

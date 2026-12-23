@@ -12,8 +12,15 @@ DEF
     op = io_br OR op = io_brfalse OR op = io_brcase OR op = io_jump OR op = io_ret OR op = io_stop;
   COMMENT the operations an environ observes: names it creates, routine values it scopes, tasks that start inside it
     (labels restore the depth, which is recomputed) COMMENT
-  PURE PROC observes_environ = (INT op) BOOL:
-    op = io_loc OR op = io_closure OR op = io_spawn OR op = io_async OR op = io_dpar OR op = io_dpar_for OR op = io_par OR op = io_env;
+  COMMENT (X252) the check of a yield is among them: it compares the yield with the current environ, the bracket around it or the
+    activation of the routine.  Judged by an older one, a value that is no newer than its own environ fails: the environs
+    of a loop, of an alternative of a conformity clause and of an access clause have no bracket, and what is made in
+    them is newer than the bracket around.  With an age as its operand it reads no environ, and a fresh age is no reading
+    of one either COMMENT
+  PURE PROC observes_environ = (Instr in) BOOL:
+    BEGIN INT op = op OF in;
+    op = io_check_yield AND b OF in = 0 OR op = io_env AND a OF in /= 1 OR op = io_loc OR op = io_closure OR op = io_spawn OR op = io_async OR op = io_dpar OR op = io_dpar_for OR op = io_par
+    END;
   # holes that neither fail nor change anything: comparisons and boolean connectives of every mode #
   PURE PROC pure_hole = (STRING name) BOOL:
     BEGIN INT sp := LWB name - 1;
@@ -91,7 +98,8 @@ DEF
   COMMENT ---- X5: the inliner.  A call of a known small routine is replaced by the routine's instructions: the
          arguments are stored into fresh slots of the caller that stand for the callee's slots, the body is copied with its
          operands, labels, slots and static-link depths remapped, and the yield of its ret replaces the call's value.  A
-         callee with its own names (loc) gets an environ bracket, so scope ages stay those of an activation. ---- COMMENT
+         callee with its own names (loc) gets an environ bracket, so scope ages stay those of an activation; one that judges
+         a yield by its activation, and has no names, gets the age of one (a fresh one) for that. ---- COMMENT
   PROC inline_calls = (IrUnit u, ModeTable t, INT budget, INT depth, INT growth, INT failing, REF Notes notes) IrUnit:
     BEGIN [] Routine routines = routines OF u; INT nr = UPB routines;
           INT ni = UPB instrs OF u; INT nx0 = UPB extra OF u;
@@ -294,6 +302,11 @@ DEF
                   FOR i FROM first OF rt TO first OF rt + count OF rt - 1 WHILE NOT f DO f := op OF old[i] = io_loc OD;
                   f
             END;
+          PROC judges = (INT r) BOOL:   # (X252) whether the text of routine r judges a yield by the current environ #
+            BEGIN BOOL f := FALSE; Routine rt = routines[r];
+                  FOR i FROM first OF rt TO first OF rt + count OF rt - 1 WHILE NOT f DO f := op OF old[i] = io_check_yield AND b OF old[i] = 0 OD;
+                  f
+            END;
           # the callee of a call and the depth of its static link from the caller, 0 when unknown #
           PROC callee_of = (INT r, INT v, REF INT depth) INT:
             BEGIN Instr cv = old[v];
@@ -425,6 +438,11 @@ DEF
                   INT base = cur_nslots - held; cur_nslots +:= nslots OF ct - held;
                   BOOL bracket = has_loc (callee); INT env_depth := env_at_site;
                   IF bracket THEN VOID (emit ((io_enter, 0, base + 1, nslots OF ct, 0, site_node))); env_depth +:= 1 FI;
+                  COMMENT (X252) without a bracket of its own the text judges its yields by the age that its activation would have: older
+                    than what the calls in it make, newer than all there is before it, what the loop or the alternative
+                    around has made included, whose environ has no bracket.  Nothing in such a text makes a name, a routine or a
+                    task, so a range of its own is no nearer judge COMMENT
+                  INT activation = ((bracket | FALSE | judges (callee)) | emit ((io_env, int_mode OF t, 1, 0, 0, site_node)) | 0);
                   IF NOT direct THEN FOR k TO UPB args DO IF args[k] /= 0 THEN VOID (emit ((io_st, 0, 0, base + k, args[k], site_node))) FI OD FI;
                   INT nret := 0; FOR k FROM clo TO chi DO IF op OF old[k] = io_ret THEN nret +:= 1 FI OD;
                   BOOL single = nret = 1 AND op OF old[chi] = io_ret;
@@ -463,6 +481,7 @@ DEF
                       cmap[k] := emit_body (callee2, d2, env_depth + depth_here, level + 1, iargs, igiven, iat, iown, narrow AND NOT in_loop[k], mode OF ok, node OF ok)
                     ELSE
                       Instr ck := copy_instr (ok, cf, lab);
+                      IF (cop = io_check_yield | activation /= 0 AND b OF ok = 0 | FALSE) THEN b OF ck := activation FI;
                       IF callee2 > 0 THEN   # (X90) a call that stays a call in the text put in place: of the copy of its routine, where it gets one #
                         INT up := 0; INT copy = copy_for (cur_r, k, callee2, d2, here, up);
                         IF copy > 0 THEN a OF ck := emit ((io_closure, mode OF old[a OF ok], copy, 0, 4 * up + 2, node OF ok)) FI
@@ -841,7 +860,7 @@ DEF
                             # (X84) the closure of a copy (a routine behind the lowered ones) is made at the call with the primal scope and
                               observes no environ: a bracket that was elided around the call of the routine stays elided around the call
                               of its copy #
-                            ELIF depth = 0 THEN blocked := (ok = io_closure | a OF ins[k] <= lowered | observes_environ (ok))
+                            ELIF depth = 0 THEN blocked := (ok = io_closure | a OF ins[k] <= lowered | observes_environ (ins[k]))
                             FI
                           OD;
                           IF NOT blocked THEN nop_at (e); nop_at (i); c_elided +:= 1 FI

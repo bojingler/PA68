@@ -1,0 +1,7 @@
+COMMENT unused_age - a routine text of an access clause over what its module alone declares is as old as the module, and
+  its closure is given that age.  Put in place at its calls the closure goes, and with it the age that nothing else was
+  given: no env is left COMMENT
+ACCESS Elder
+  BEGIN PROC at = (INT k) INT: k + width;
+        print ((whole (at (1) + at (2), 0), new_line))
+  END

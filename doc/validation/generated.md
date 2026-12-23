@@ -9,6 +9,7 @@ are in [Validation](../validation.md), and every one takes `SEED=n COUNT=n`.
 | calls of C | `ffi-gen.py` | `check-ffi` | `fuzz-ffi` |
 | modules | `mod-gen.py`, `modpub.py` | `check-modgen` | `fuzz-mod` |
 | lifetimes of what modules declare | `mod-life.py` | `check-modlife` | `fuzz-modlife` |
+| routines that modules publicize, compiled whole and apart | `publics-gen.py` | `check-sep` | `fuzz-publics` |
 | parallel clauses | `par-gen.py` | `check-par` | `fuzz-par` |
 | trims and bounds of rows | `trims-gen.py` | `check-limits` | `fuzz-trims` |
 
@@ -178,6 +179,65 @@ It has two sets:
 ### How many
 
 The check takes a selection by the seed. `COUNT=0` runs them all, as the nightly matrix does.
+
+## What modules publicize
+
+### What is tried
+
+A program compiled against the interfaces of its modules means what it means compiled whole. `publics-gen.py` writes
+chains of up to three module packets that publicize routines, and a program that applies them.
+
+### How a public value comes by its routine
+
+- by the routine's text, or by another name of a routine;
+- by a clause that declares routines of its own, or by a choice;
+- by the call of a routine that picks one;
+- as a part of a variable, a row, a structure or a union, or behind a name;
+- as an operator, as a routine that yields routines, in a format's replicator, as a future.
+
+### What stands among them
+
+- integers and names;
+- modes, with an operator `=` of their own;
+- private declarations of every kind;
+- commas behind which a list goes on, and commas followed by a new declaration, of the same kind or another.
+
+So the places of a module's object, what its interface carries as text and what it leaves to a hole come in many orders.
+
+### How the program applies them
+
+In place, through a routine that yields them, through a variable, in a loop, in a routine text, and in the bodies of a
+parallel loop. The modules stand in one access clause or in several.
+
+Some programs have two modules that do not know each other, and a third over both. They are invoked in either order,
+and each may keep the third one's routines, where the rule allows it.
+
+### Programs that must fail
+
+Many programs end with an assignation that keeps a routine too long, and must fail with `F-scope` there and nowhere
+before.
+
+### The model
+
+It works out the output from the tree it wrote, scopes included. No engine is asked for the expectation, and a
+diagnostic where none is due is a failure too.
+
+### How a program is compiled
+
+- From its sources, on the reference interpreter and natively.
+- From its modules' objects and interfaces: natively, through C, on the reference interpreter, and in the interactive
+  engine.
+- With the optimiser for all the texts, for none, and for some of them only.
+
+### What they do not make
+
+- modules on the stack, and access clauses inside a module;
+- names other than those of integers;
+- sessions.
+
+The tests of `tests/sep` and `tests/mod` have those.
+
+The last line of a run counts the shapes. A run fails where one is rarer than chance allows for the number of programs.
 
 ## Parallel clauses
 

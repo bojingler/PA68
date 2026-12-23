@@ -1,0 +1,8 @@
+COMMENT fail_yields_in_place - a routine that yields a routine text over its own parameter: the yield is newer than the environ of the call
+  (F-scope), also where the optimiser could put both routines in place COMMENT
+BEGIN
+  PROC made = (INT j) PROC (INT) INT: (INT k) INT: j + k;
+  PROC use = (INT j) INT: made (j) (3);
+  print (("begin", newline));
+  FOR i TO 3 DO print ((whole (use (i), 0), newline)) OD
+END

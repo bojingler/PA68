@@ -131,8 +131,9 @@ One to three lines each, what is open and where its details are. What has been d
   by accepting. And a routine text in parentheses or in a display where a `PURE PROC` is required is `E-MODE-3`.
 - [Beta 2] A mode whose bound is elaborated as a routine, declared outside an `ASYNC` clause or a pure text and
   applied inside, is `E-EFF-100`; a `DPAR` unit that is a routine text, rowed where pure routines are wanted, `E-MODE-110`.
-- [Beta 2] A packet compiled apart writes an identity whose source is a cast of a routine as a hole: compiled whole,
-  the optimiser puts the routine in place, so `interface-check` differs (`tests/sep/second_names_cast`).
+- [Beta 2] A packet compiled apart writes an identity whose source is a cast of a routine, or a clause that yields one, as
+  a hole: compiled whole, the optimiser puts the routine in place, so `interface-check` differs
+  (`tests/sep/second_names_cast`, `tests/sep/text_sources`).
 - [Beta 2] A refusal said more than once: a value in the bound of a mode declared outside a body (once for every
   application), `E-EFF-2` of a united value in a body. `W-separator` and `E-SYN-34` contradict each other on `(1, 2;)`.
 - [Beta 2] A program's own profile by its pragmat (`PR profile ... PR`; a module has none of its own), a session and the
@@ -178,6 +179,9 @@ One to three lines each, what is open and where its details are. What has been d
 - [Beta 2] The library's hints for undeclared names: none for operators, modules in Markdown form, a directory without
   an index, a module found as an interface; the generators of module programs do not make some shapes yet
   (`doc/validation/generated.md`, "Generated programs with modules").
+- [Beta 2] Behind a comma that follows a mode, a priority or an operator, a declaration that begins with a mode
+  indication (`MODE A = INT, A k = 3`, `OP QQ = (INT a) INT: a, FORMAT f = $ d $`) or `OP = =` is refused, `E-SYN-10` or
+  `E-SYN-14`; behind a semicolon it is taken.
 - [later] `E-MOD-3` is said twice for one clash where a head reveals two clashing modules and an access clause then
   reveals that module; identifiers do the same.
 

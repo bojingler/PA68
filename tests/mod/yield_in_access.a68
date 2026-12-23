@@ -1,0 +1,18 @@
+COMMENT yield_in_access - a call that yields a routine or a name of a module, standing directly in the enclosed clause of
+  the access clause that invokes the module: the yield is as old as that clause and is no failure, whether the enclosed
+  clause declares or not, in a formula, in a clause without a bracket and through a routine that holds the call COMMENT
+BEGIN
+  PROC same = (PROC (INT) INT p) PROC (INT) INT: p;
+  PROC held = (PROC (INT) INT p) PROC (INT) INT: BEGIN PROC (INT) INT v := p; v END;
+  PROC through = (REF INT p) REF INT: p;
+  PROC use = (PROC (INT) INT p) INT: same (p) (5);
+  INT n := 0;
+  ACCESS Elder
+  ( print ((whole (same (wider) (4), 0), newline)); print ((whole (held (wider) (4) + same (wider) (1), 0), newline)); through (width) +:= 1;
+    print ((whole (through (width) * 10, 0), newline));
+    print ((whole (use (wider), 0), newline));
+    (n > 5 | SKIP | print ((whole (same (wider) (6), 0), newline)));
+    TO 2 DO print ((whole (same (wider) (n +:= 1), 0), newline)) OD
+  );
+  ACCESS Lone BEGIN INT four = 4; print ((whole (same (tripled) (four), 0), newline)); through (there) := 5; print ((whole (use (tripled), 0), newline)) END
+END

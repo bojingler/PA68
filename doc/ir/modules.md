@@ -109,7 +109,8 @@ Both forms have the scope of their invocation (Companion M, 3.4 (5)).
 
 - The outermost range of a module laid out for the run is the environ of its frame. It gets a fresh age where the module
   is invoked, and has no bracket.
-- The clause that invokes is an environ without a bracket too. Its age is that of the module it invoked last.
+- The clause that invokes is an environ without a bracket too. Its age is that of the module it invoked last. A yield
+  that is judged directly in its enclosed clause takes this age, where that clause declares nothing.
 
 ### One clause, one scope
 
@@ -149,8 +150,25 @@ A text inside a deterministic body of the clause is the body's.
 In the text of a module laid out for the run, it belongs to the environ of the head's module. That module may keep a
 text over it alone (`tests/mod/static_head.a68`).
 
-On the stack it is a parameter of the accessing module, and a text over it has that module's scope. This is the stricter
-case that `spec/modules.md`, section 10, names.
+### How its age is found
+
+The `closure` of such a text or format names the age of that module's frame, which `env` 2 finds further up the static
+chain (`tests/mod/scope_between.a68`). A text that applies its own module's declarations too is as old as its own.
+
+A text over what several other modules declare, and nothing of its own, is as old as the newest of them
+(`tests/mod/scope_two_others.a68`). The scope pass names them (`several`); the text takes the greatest of their ages
+where it is made.
+
+### In a module on the stack
+
+What a module laid out for the run declares is found in the same way (`tests/mod/scope_range_module.a68`).
+
+What another module on the stack declares is a parameter of every module on the stack in whose text it is applied.
+
+So it is of a module of a range, also where only the head of the module around accesses the other one.
+
+A text over it has the scope of the innermost module in whose text it stands. This is the stricter case that
+`spec/modules.md`, section 10, names.
 
 ### Bounds of a module's modes
 

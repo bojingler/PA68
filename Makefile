@@ -671,6 +671,8 @@ MOD_TESTS += tests/mod/maps_rowed.a68
 MOD_TESTS += tests/mod/scope_around.a68 tests/mod/scope_between.a68 tests/mod/fail_scope_between.a68 tests/mod/fail_scope_between_own.a68 tests/mod/fail_scope_between_format.a68 tests/mod/fail_scope_two_others.a68
 MOD_TESTS += tests/mod/scope_two_others.a68 tests/mod/scope_two_orders.a68 tests/mod/fail_scope_two_orders.a68
 MOD_TESTS += tests/mod/scope_three_others.a68 tests/mod/fail_scope_three_others.a68 tests/mod/scope_range_module.a68 tests/mod/scope_not_invoked.a68 tests/mod/fail_yield_over_another.a68 tests/mod/fail_scope_within.a68
+# (X252c) yields judged in the enclosed clause of an access clause that declares nothing
+MOD_TESTS += tests/mod/yield_in_access.a68 tests/mod/clause_yield_in_access.a68 tests/mod/fail_yield_in_access.a68
 # (X171c) a module's variable its elaboration works on in a loop and a routine of the module reads later: no home
 MOD_TESTS += tests/mod/homes_module.a68
 # (X186, the review of X186c) a mode of a packet's module on the stack, which its own text may apply early, applied

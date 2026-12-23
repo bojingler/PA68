@@ -136,7 +136,7 @@ it holds.
 | `check-math` | the elementary functions against MPFR |
 | `check-septime` | that separately compiled programs are as fast as whole ones |
 | `check-vec-device` | the devices of this machine |
-| `fuzz`, `fuzz-ffi`, `fuzz-mod`, `fuzz-modlife`, `fuzz-par`, `fuzz-trims` | generated programs, with `SEED=n COUNT=n` |
+| `fuzz`, `fuzz-ffi`, `fuzz-mod`, `fuzz-modlife`, `fuzz-par`, `fuzz-publics`, `fuzz-trims` | generated programs, with `SEED=n COUNT=n` |
 
 ## Two checks in more detail
 
@@ -146,6 +146,8 @@ it holds.
   module hands on.
 - Every program is compiled against the interfaces and against the sources. Diagnostics and the optimiser's account must
   agree (`tests/tools/interface-check.py`).
+- Generated programs whose modules publicize routines, and values that hold routines, are compiled whole and apart. Both
+  are compared with [a model](validation/generated.md#what-modules-publicize).
 
 ### Its speed: `check-septime`
 
