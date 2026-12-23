@@ -336,8 +336,6 @@ One to three lines each, what is open and where its details are. What has been d
 - [Beta 1] The checks that bound a time (`cbcost`, `readycost`, `coexec`) miss their bounds beside two other heavy runs
   and pass when repeated: a miss is to be measured again by the check itself, beside a build without the change or in
   more rounds, before it counts.
-- [Beta 1] The documents in `doc/` state the facts of Beta 1 by functionality, in short paragraphs and without measured
-  figures (X246, in work: the browser and the glossary are left).
 - [later] Measurements a platform: one tool, one file a platform, the same tables, so that platforms can be compared.
   Behind the first round of optimisations; `doc/` itself states no figure.
 - [later] `pa68parse` alone refuses a program that applies a monadic operator an access clause reveals: without the
@@ -346,8 +344,8 @@ One to three lines each, what is open and where its details are. What has been d
 - [Beta 1] The owner's answers to the findings of `doc/testlists.md`: the output character error that cannot arise,
   Companion F's missing §5.6 and §10 (the tests of the callbacks), the outcome sets of Amendment 1.
 - [Beta 2] The users' documentation held to the engines: the checks run the command lines of the README,
-  `doc/options.md` and the skill (`make check-skill`) and the examples of the documents written anew for Beta 1 (`make
-  check-docs`), not what they say in prose; the skill
+  `doc/options.md` and the skill (`make check-skill`) and the examples of `doc/` (`make check-docs`), not what they say
+  in prose; the skill
   reaches a program's command line through the GNU compatibility prelude.
 - [later] The wrappers, `pa68tune` and `pa68devices` do not look at their own output: `pa68nc --help > /dev/full` ends
   with 0, where `pa68c --help` ends with 2.
