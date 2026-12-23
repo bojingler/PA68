@@ -7,7 +7,11 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-23
 
-- **X246**: the documents of `doc/` are written anew for Beta 1: what a thing does, without history, measurements and
+- **X250a**: a `SHORT SHORT REAL` and a `SHORT SHORT SHORT REAL` are read in their own formats, with and without a
+  format text: they were read as `REAL` and shortened, so a text beside the middle of two values was rounded twice
+  (`1.0625000000000000000000000001` was 1.0, now 1.125), and one beyond the largest value (`465`) ended the program with
+  `F-real-exception` where the routine for value errors is called now.
+- **X246** `d1a761f`: the documents of `doc/` are written anew for Beta 1: what a thing does, without history, measurements and
   names of changes, in sections by what a reader looks for. A long one is an overview with chapters in a directory of
   its name (`doc/cabi/`, `doc/libraries/`), and `doc/modules.md` is new. `doc/README.md` lists the documents by
   question. A new check, `make check-docs`, holds every reference to a document or a section of one in the whole
@@ -16,7 +20,7 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-22
 
-- **W2**: the page that runs programs in a browser on W1's engine (decision D128; `doc/web.md`, "The page"): twelve
+- **W2** `52b9f11`: the page that runs programs in a browser on W1's engine (decision D128; `doc/web.md`, "The page"): twelve
   examples of our own (`web/examples`, none of them with a `LONG REAL`), a program and an input box, Run and Stop, the
   Report profile, the GNU additions and the overflow check as settings, the diagnostics apart from the output with
   positions that lead into the program. A run is in a worker, in a fresh instance; a Stop makes the next worker from what
@@ -25,7 +29,7 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   one, in a headless browser by keys and clicks; `make check-examples` runs the examples on every engine. `make
   web-package` writes a release's web package, its notices held to what the linker put into the module, and
   `.github/workflows/pages.yml`, started by hand, publishes a release's package on GitHub Pages.
-- **W2a**: a program that uses up the memory of the browser's engine ends with status 71, whatever the length of what it
+- **W2a** `3fe5c90`: a program that uses up the memory of the browser's engine ends with status 71, whatever the length of what it
   makes. Where a run of the collector's granules was asked for at the end of the 4 GiB, the sum of an address and a
   length was 2^32 and more, a small number in 32 bits: a run beyond the arena was handed out, and the program ended with a
   panic of the system layer ("attempt to divide by zero", status 70) or not at all. The collector takes no mapping that

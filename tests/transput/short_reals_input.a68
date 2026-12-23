@@ -1,0 +1,28 @@
+COMMENT short_reals_input - the two smallest reals are read in their own formats (RR 10.3.3.2.a, 10.3.5.2.a, 10.3.2.1.j), rounded once:
+  beside the middle of two values, on it (the even one), at the greatest value, and beyond it, which is a value error COMMENT
+BEGIN
+  INT errors := 0;
+  PROC of_text = (REF FILE f, REF STRING s) VOID:
+    BEGIN associate (f, s); on_value_error (f, (REF FILE g) BOOL: (errors +:= 1; TRUE)) END;
+  PROC eight = (STRING text) VOID:
+    BEGIN FILE f; STRING s := text; of_text (f, s); SHORT SHORT REAL x := SHORT SHORT 5.0; errors := 0; get (f, x); close (f);
+          print ((text, " -> ", fixed (LENG LENG x, 0, 6), ", errors ", whole (errors, 0), newline))
+    END;
+  PROC four = (STRING text) VOID:
+    BEGIN FILE f; STRING s := text; of_text (f, s); SHORT SHORT SHORT REAL x := SHORT SHORT SHORT 1.5; errors := 0; get (f, x); close (f);
+          print ((text, " -> ", fixed (LENG LENG LENG x, 0, 1), ", errors ", whole (errors, 0), newline))
+    END;
+  PROC pictured = (STRING text) VOID:
+    BEGIN FILE f; STRING s := text; of_text (f, s); SHORT SHORT REAL x := SHORT SHORT 5.0; SHORT SHORT SHORT REAL y := SHORT SHORT SHORT 1.5; errors := 0;
+          getf (f, ($ +d.20de+2d $, x)); reset (f); getf (f, ($ +d.20de+2d $, y)); close (f);
+          print ((text, " -> ", fixed (LENG LENG x, 0, 6), " ", fixed (LENG LENG LENG y, 0, 1), ", errors ", whole (errors, 0), newline))
+    END;
+  print (("SHORT SHORT REAL", newline));
+  eight ("1.0625"); eight ("1.0625000000000000000000000001"); eight ("1.1874999999999999999999999999"); eight ("1.1875"); eight ("-0.0009765625"); eight ("9.765625000000000001e-4");
+  eight ("448"); eight ("464"); eight ("464.00000000000000000000000001"); eight ("-465"); eight ("1e39"); eight ("1e400");
+  print (("SHORT SHORT SHORT REAL", newline));
+  four ("1.25"); four ("1.2500000000000000000000000001"); four ("3.4999999999999999999999999999"); four ("3.5"); four ("6.9"); four ("-7"); four ("0.25"); four ("0.250000000000000000001"); four ("1e9");
+  print (("under a format", newline));
+  pictured ("+1.06250000000000000001e+00"); pictured ("-1.25000000000000000001e+00"); pictured ("+4.64000000000000000001e+02"); pictured ("+6.99999999999999999999e+00");
+  pictured ("+1.00000000000000000000e+99")
+END

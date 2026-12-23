@@ -1,8 +1,8 @@
 clausefp elaborated
 > input 1:1:78: error F-division-by-zero: integral division by zero in task main
 > clausemr before
-rt/prelude/standard.a68:857:50: error F-scope: an event routine is called whose environ has ended in task main
+rt/prelude/standard.a68:873:50: error F-scope: an event routine is called whose environ has ended in task main
 > x
 > 
 clausegf postlude
-rt/prelude/standard.a68:857:50: error F-scope: an event routine is called whose environ has ended in task main
+rt/prelude/standard.a68:873:50: error F-scope: an event routine is called whose environ has ended in task main

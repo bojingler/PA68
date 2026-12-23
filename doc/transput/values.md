@@ -61,12 +61,13 @@ A real is the correctly rounded value of its text. A tie goes to the even neighb
 
 | Read into | Rounded to |
 |---|---|
-| `SHORT REAL` | 24 significant bits |
+| `SHORT SHORT SHORT REAL` | 2 significant bits |
+| `SHORT SHORT REAL` | 4 |
+| `SHORT REAL` | 24 |
 | `REAL` | 53 |
 | `LONG REAL`, `LONG LONG REAL` | 64 |
-| the two smallest sizes | read as `REAL` and shortened |
 
-- A text beyond the largest value is a value error.
+- A text that rounds beyond the largest value is a value error, and the name keeps its value.
 - A text nearer to zero than half the smallest value is zero.
 - An exponent that no `INT` holds is a value error, whatever its sign.
 
@@ -139,4 +140,4 @@ null characters behind a short text. `read` fills the row, and a picture needs a
 - `make check-lib` reads and writes generated numbers and compares them with exact rational arithmetic: ties, their
   neighbours, and the ends of the range.
 - `tests/run`: `realread`, `expframe`, `realdigits`, `read_int_ends*` and `gnu_string_to_real`.
-- `tests/transput`: `binary`, `binsizes`, `bytes`, `fmtround` and `readreal`.
+- `tests/transput`: `binary`, `binsizes`, `bytes`, `fmtround`, `readreal` and `short_reals_input`.

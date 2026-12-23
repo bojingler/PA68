@@ -1,38 +1,38 @@
-routine 1994 program at 7:1: 0 parameters, 5 slots, parent 1
-  39006: enter
-  39007: closure PROC (INT) INT routine 1995 scope primal
-  39008: st [0:1] %39007
-  39009: closure PROC (INT) INT routine 1996 scope primal
-  39010: st [0:2] %39009
-  39011: loc REF PROC (INT) INT
-  39012: st [0:3] %39011
-  39013: ld PROC (INT) INT [0:1]
-  39014: assign REF PROC (INT) INT %39011 %39013
-  39015: const INT 4
-  39016: foreign INT labs (%39015)
-  39017: hole VOID blocking begin ()
-  39018: foreign INT labs (%39016)
-  39019: hole VOID blocking end ()
-  39020: st [0:4] %39018
-  39021: ld REF PROC (INT) INT [0:3]
-  39022: ld PROC (INT) INT [0:2]
-  39023: assign REF PROC (INT) INT %39021 %39022
-  39024: void %39023
-  39025: ld REF PROC (INT) INT [0:3]
-  39026: deref PROC (INT) INT %39025
-  39027: ld INT [0:4]
-  39028: call INT %39026 (%39027)
-  39029: st [0:5] %39028
-  39030: skip VOID
-  39031: leave
-  39032: ret
-routine 1995 routine at 8:28: 1 parameters, 1 slots, parent 1994, PROC (INT) INT
-  39033: ld INT [0:1]
-  39034: hole VOID blocking begin ()
-  39035: foreign INT labs (%39033)
-  39036: hole VOID blocking end ()
-  39037: ret %39035
-routine 1996 routine at 8:60: 1 parameters, 1 slots, parent 1994, PROC (INT) INT
-  39038: ld INT [0:1]
-  39039: foreign INT labs (%39038)
-  39040: ret %39039
+routine 1996 program at 7:1: 0 parameters, 5 slots, parent 1
+  38843: enter
+  38844: closure PROC (INT) INT routine 1997 scope primal
+  38845: st [0:1] %38844
+  38846: closure PROC (INT) INT routine 1998 scope primal
+  38847: st [0:2] %38846
+  38848: loc REF PROC (INT) INT
+  38849: st [0:3] %38848
+  38850: ld PROC (INT) INT [0:1]
+  38851: assign REF PROC (INT) INT %38848 %38850
+  38852: const INT 4
+  38853: foreign INT labs (%38852)
+  38854: hole VOID blocking begin ()
+  38855: foreign INT labs (%38853)
+  38856: hole VOID blocking end ()
+  38857: st [0:4] %38855
+  38858: ld REF PROC (INT) INT [0:3]
+  38859: ld PROC (INT) INT [0:2]
+  38860: assign REF PROC (INT) INT %38858 %38859
+  38861: void %38860
+  38862: ld REF PROC (INT) INT [0:3]
+  38863: deref PROC (INT) INT %38862
+  38864: ld INT [0:4]
+  38865: call INT %38863 (%38864)
+  38866: st [0:5] %38865
+  38867: skip VOID
+  38868: leave
+  38869: ret
+routine 1997 routine at 8:28: 1 parameters, 1 slots, parent 1996, PROC (INT) INT
+  38870: ld INT [0:1]
+  38871: hole VOID blocking begin ()
+  38872: foreign INT labs (%38870)
+  38873: hole VOID blocking end ()
+  38874: ret %38872
+routine 1998 routine at 8:60: 1 parameters, 1 slots, parent 1996, PROC (INT) INT
+  38875: ld INT [0:1]
+  38876: foreign INT labs (%38875)
+  38877: ret %38876

@@ -949,6 +949,9 @@
                FI
           FI
     END;
+  # the same for the name of a real of any size, in its own format (X250) #
+  PROC pa68_string_to_name = (STRING s, Pa68RealName name) BOOL:
+    pa68_real_given (name, (INT bits, INT emin, LONG REAL largest, REF LONG REAL v) BOOL: pa68_string_to_real (s, bits, emin, largest, v));
 
   # ---- formatted output (RR 10.3.5.1) ---- #
   # the places a text under the frames of p may take: one for every replication of a frame #
@@ -1335,17 +1338,7 @@
                     ESAC
                   FI
             END,
-            BEGIN LONG REAL v; LONG REAL most = LENG max_real;   # (each size in its own format; the two smallest through REAL) #
-                  CASE y IN
-                    (REF SHORT SHORT SHORT REAL rr): (pa68_string_to_real (s, 53, -1022, most, v) | rr := SHORTEN SHORTEN SHORTEN SHORTEN v | incomp := TRUE),
-                    (REF SHORT SHORT REAL rr): (pa68_string_to_real (s, 53, -1022, most, v) | rr := SHORTEN SHORTEN SHORTEN v | incomp := TRUE),
-                    (REF SHORT REAL rr): (pa68_string_to_real (s, 24, -126, LENG LENG short_max_real, v) | rr := SHORTEN SHORTEN v | incomp := TRUE),
-                    (REF REAL rr): (pa68_string_to_real (s, 53, -1022, most, v) | rr := SHORTEN v | incomp := TRUE),
-                    (REF LONG REAL rr): (pa68_string_to_real (s, 64, -16382, long_max_real, v) | rr := v | incomp := TRUE),
-                    (REF LONG LONG REAL rr): (pa68_string_to_real (s, 64, -16382, long_max_real, v) | rr := LENG v | incomp := TRUE)
-                  OUT incomp := TRUE
-                  ESAC
-            END,
+            CASE y IN (Pa68RealName rr): incomp := NOT pa68_string_to_name (s, rr) OUT incomp := TRUE ESAC,
             CASE y IN (REF BOOL bb): bb := s = flip OUT incomp := TRUE ESAC,
             BEGIN INT i := 0; VOID (char_in_string ("I", i, s)); LONG REAL re, im;
                   BOOL ok = (i > 0 | (pa68_string_to_real (s[1 : i - 1], 53, -1022, LENG max_real, re) | pa68_string_to_real (s[i + 1 : UPB s], 53, -1022, LENG max_real, im) | FALSE) | FALSE);

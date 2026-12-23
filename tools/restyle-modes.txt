@@ -105,6 +105,7 @@ OperandText
 Dump
 Option
 Pa68RealFormat
+Pa68RealName
 Seed
 Draw
 APRIORI Apriori

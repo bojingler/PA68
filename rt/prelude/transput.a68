@@ -179,6 +179,22 @@
   # (X148) whether v is an integer of the size whose greatest value is given (two's complement: its least is one below
     the negative greatest) #
   PROC pa68_holds = (LONG INT v, LONG INT greatest) BOOL: v >= - greatest - LENG 1 AND v <= greatest;
+  COMMENT (X250) The Report's string to L real (RR 10.3.2.1.j) for every size: convert is given the format of the size
+    (its significand bits, its smallest normal exponent, its largest value) and yields whether the text it reads has a
+    value there, rounded once; the name is given that value, and is as it was where there is none.  Every real that is
+    read goes through here: alone or as a part of a complex number, without a format (get) and under one (getf) COMMENT
+  MODE Pa68RealName = UNION (REF SHORT SHORT SHORT REAL, REF SHORT SHORT REAL, REF SHORT REAL, REF REAL, REF LONG REAL, REF LONG LONG REAL);
+  PROC pa68_real_given = (Pa68RealName name, PROC (INT, INT, LONG REAL, REF LONG REAL) BOOL convert) BOOL:
+    BEGIN LONG REAL v;
+          CASE name IN
+            (REF SHORT SHORT SHORT REAL rr): (convert (2, 0, LENG LENG LENG LENG short_short_short_max_real, v) | rr := SHORTEN SHORTEN SHORTEN SHORTEN v; TRUE | FALSE),
+            (REF SHORT SHORT REAL rr): (convert (4, -6, LENG LENG LENG short_short_max_real, v) | rr := SHORTEN SHORTEN SHORTEN v; TRUE | FALSE),
+            (REF SHORT REAL rr): (convert (24, -126, LENG LENG short_max_real, v) | rr := SHORTEN SHORTEN v; TRUE | FALSE),
+            (REF REAL rr): (convert (53, -1022, LENG max_real, v) | rr := SHORTEN v; TRUE | FALSE),
+            (REF LONG REAL rr): (convert (64, -16382, long_max_real, v) | rr := v; TRUE | FALSE),
+            (REF LONG LONG REAL rr): (convert (64, -16382, long_max_real, v) | rr := LENG v; TRUE | FALSE)
+          ESAC
+    END;
   PROC pa68_rec = (REF FILE f) REF Pa68File:   # the record of an opened file (pa68_view written out: every transput asks it) #
     BEGIN INT h = pa68_file_handle (f);
           IF h < 1 OR h > pa68_nviews THEN pa68_transput_error ("the file is not open"); pa68_files[1]
@@ -1249,9 +1265,7 @@
             END;
           # a value is read into the text and converted #
           PROC long_read = (LONG INT greatest, REF LONG INT v) BOOL: BEGIN kept := 0; read_num; to_long (1, greatest, v) END;
-          PROC real_read = (INT bits, INT emin, LONG REAL largest, REF LONG REAL v) BOOL: BEGIN kept := 0; read_real; to_real (bits, emin, largest, v) END;
-          PROC real_read_d = (REF REAL x) BOOL:   # a REAL #
-            BEGIN LONG REAL v; (real_read (53, -1022, LENG max_real, v) | x := SHORTEN v; TRUE | FALSE) END;
+          PROC real_read = (Pa68RealName name) BOOL: BEGIN kept := 0; read_real; pa68_real_given (name, to_real) END;
           PROC read_bits = (INT width) BITS:
             BEGIN STRING both = flip + flop; BITS b := 2r0; FOR i TO width DO b := (b SHL 1) OR (expect_char (both, flop) = flip | 2r1 | 2r0) OD; b END;
           FOR j FROM LWB x TO UPB x DO
@@ -1266,13 +1280,9 @@
               (REF INT ii): BEGIN skip_initial_spaces; LONG INT v; IF long_read (LENG max_int, v) THEN ii := SHORTEN v ELSE incomp := TRUE FI END,
               (REF LONG INT ii): BEGIN skip_initial_spaces; LONG INT v; IF long_read (long_max_int, v) THEN ii := v ELSE incomp := TRUE FI END,
               (REF LONG LONG INT ii): BEGIN skip_initial_spaces; LONG INT v; IF long_read (SHORTEN long_long_max_int, v) THEN ii := LENG v ELSE incomp := TRUE FI END,
-              (REF SHORT SHORT SHORT REAL rr): BEGIN skip_initial_spaces; REAL v; IF real_read_d (v) THEN rr := SHORTEN SHORTEN SHORTEN v ELSE incomp := TRUE FI END, (REF SHORT SHORT REAL rr): BEGIN skip_initial_spaces; REAL v; IF real_read_d (v) THEN rr := SHORTEN SHORTEN v ELSE incomp := TRUE FI END,
-              (REF SHORT REAL rr): BEGIN skip_initial_spaces; LONG REAL v; IF real_read (24, -126, LENG LENG short_max_real, v) THEN rr := SHORTEN SHORTEN v ELSE incomp := TRUE FI END,
-              (REF REAL rr): BEGIN skip_initial_spaces; REAL v; IF real_read_d (v) THEN rr := v ELSE incomp := TRUE FI END,
-              (REF LONG REAL rr): BEGIN skip_initial_spaces; LONG REAL v; IF real_read (64, -16382, long_max_real, v) THEN rr := v ELSE incomp := TRUE FI END,
-              (REF LONG LONG REAL rr): BEGIN skip_initial_spaces; LONG REAL v; IF real_read (64, -16382, long_max_real, v) THEN rr := LENG v ELSE incomp := TRUE FI END,
-              (REF COMPL zz): BEGIN skip_initial_spaces; REAL a, b; BOOL ok := real_read_d (a); skip_spaces; VOID (expect_char ("iI", "I"));
-                                    IF (ok | real_read_d (b) | FALSE) THEN zz := a I b ELSE incomp := TRUE FI END,
+              (Pa68RealName rr): BEGIN skip_initial_spaces; incomp := NOT real_read (rr) END,
+              (REF COMPL zz): BEGIN skip_initial_spaces; REAL a, b; BOOL ok := real_read (a); skip_spaces; VOID (expect_char ("iI", "I"));
+                                    IF (ok | real_read (b) | FALSE) THEN zz := a I b ELSE incomp := TRUE FI END,
               (REF BOOL bb): BEGIN skip_initial_spaces; bb := expect_char (flip + flop, flop) = flip END,
               (REF SHORT SHORT SHORT BITS lb): lb := SHORTEN SHORTEN SHORTEN read_bits (short_short_short_bits_width), (REF SHORT SHORT BITS lb): lb := SHORTEN SHORTEN read_bits (short_short_bits_width),
               (REF SHORT BITS lb): lb := SHORTEN read_bits (short_bits_width),
