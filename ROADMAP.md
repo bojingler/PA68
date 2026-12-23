@@ -142,7 +142,7 @@ One to three lines each, what is open and where its details are. What has been d
 - [later] A `FILE` value made inside a deterministic body or a pure text (`REF FILE f = HEAP FILE`, a pure routine
   yielding one) is not `E-EFF-2`: only identifiers are judged. No way from it to transput was found (`E-EFF-4`, `E-CAP-1`).
 - [later] The front end's costs that grow faster than the text (a chain of structure modes, `E-ID-7`'s pairs of
-  operators, a mode nested deep): `doc/bootstrap.md`, "Stage ladder".
+  operators, a mode nested deep): `doc/bootstrap.md`, "Where the tools' storage grows".
 - [later] A conformity clause whose specifiers name two spellings of one mode (`PROC (STRING) VOID`, `PROC ([] CHAR)
   VOID`) never chooses the second: a warning for a specifier no value can reach (X225's review, F3).
 
