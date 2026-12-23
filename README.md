@@ -67,8 +67,8 @@ make web check-web check-webpage       # the reference interpreter for a browser
 A build is made for one processor level: x86-64-v4 (AVX-512: Intel from Skylake-SP and Ice Lake, AMD from Zen 4) by
 default, as the release packages are. On an older processor every tool and every program it compiles says so and ends
 with status 70. For an x86-64-v3 (AVX2) or a plain x86-64 processor, bootstrap a build of that level in a directory of
-its own, with the variable on every `make` there: `make O=../build-v3 PA68_MARCH=x86-64-v3`. `doc/native.md`, "The
-processor level of a build", says what such a build costs and why it is made on the system it is for.
+its own, with the variable on every `make` there: `make O=../build-v3 PA68_MARCH=x86-64-v3`. `doc/native/processor.md`,
+"The processor level of a build", says what such a build costs and why it is made on the system it is for.
 
 A first program, compiled natively or typed into the interactive engine (from the repository's directory):
 
@@ -155,7 +155,7 @@ Inside the implementation:
 |---|---|
 | `doc/ir.md`, `doc/ir/` | the typed intermediate representation that the four engines run, and the optimiser |
 | `doc/cabi.md` | the C backend: how values are represented, the runtime's interface, storage |
-| `doc/native.md` | the native backend, the optimiser, the collector, and what things cost |
+| `doc/native.md`, `doc/native/` | the native backend and its runtime: the emitter, frames and stacks, the collector, the processor |
 | `doc/bootstrap.md` | how PA/68 is bootstrapped through GNU Algol 68 and then compiles itself |
 | `doc/web.md` | the reference interpreter built for WebAssembly and the page that runs it in a browser: what a program has there and what it has not, the examples, the package and its publication |
 | `doc/validation.md`, `doc/validation/` | every check, generator and oracle, and what a change must pass |

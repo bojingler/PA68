@@ -48,6 +48,17 @@ interface, vector storage and diagnostics.
 |---|---|
 | How are values and storage represented, and how does the runtime work? | [cabi.md](cabi.md) |
 | How is native code made, and how does the collector work? | [native.md](native.md) |
+| How does the IR become assembler text? | [native/emitter.md](native/emitter.md) |
+| What are the symbols, and what is position independent? | [native/objects.md](native/objects.md) |
+| What is in a frame, and what does an entry pay? | [native/frames.md](native/frames.md) |
+| Where do stacks lie, and where do they end? | [native/stacks.md](native/stacks.md) |
+| When does the collector run, and what does it read? | [native/collector.md](native/collector.md) |
+| Where does the heap's storage come from? | [native/heap.md](native/heap.md) |
+| How is storage on a device collected? | [native/domains.md](native/domains.md) |
+| Which instructions may a build use? | [native/processor.md](native/processor.md) |
+| Which loops are packed, and which reals have registers? | [native/loops.md](native/loops.md) |
+| How does the pool ask about tasks? | [native/tasks.md](native/tasks.md) |
+| What keeps the interpreter fast? | [native/interpreter.md](native/interpreter.md) |
 | How is the interpreter built for a web browser, and what does it lack there? | [web.md](web.md) |
 
 ### Inside the library, sessions and reals

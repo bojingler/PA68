@@ -8,11 +8,13 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 ## 2026-12-23
 
 - **X246**: the documents of `doc/` are being written anew for Beta 1, one after the other: what a thing does, without
-  history, measurements and names of changes, in sections by what a reader looks for. The first is done: the library's
-  document is an overview with four chapters (`doc/libraries/`), and `doc/modules.md` is new. `doc/README.md` lists the
-  documents by question. A new check, `make check-docs`, holds every reference to a document or a section of one in
-  the whole repository, the rules of the documents that are done, and their examples, which run on two engines. `make
-  install` puts the directories of `doc/` in place too.
+  history, measurements and names of changes, in sections by what a reader looks for. Done are the library's
+  document, an overview with four chapters (`doc/libraries/`), `doc/modules.md`, which is new, and those on C
+  libraries, reals, sessions, the bootstrap, the IR, the checks, devices and the native backend, with chapters for
+  contributors in directories of their names. The others follow. `doc/README.md` lists the documents by question. A
+  new check, `make check-docs`, holds every reference to a document or a section of one in the whole repository, the
+  rules of the documents that are done, and their examples, which run on two engines. `make install` puts the
+  directories of `doc/` in place too.
 
 ## 2026-12-22
 

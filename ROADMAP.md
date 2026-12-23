@@ -207,7 +207,8 @@ One to three lines each, what is open and where its details are. What has been d
   `CONJ`, `RE` and `IM` only because gcc folds the conversions at `-O2` (`pa_fit_f` takes a double; a build at `-O0`
   quiets it: `doc/floating.md`, X230c).
 - [later] Deferred optimisations: escape analysis, chunking under the floating-point policy, atomic elision, code moved
-  out of loops (D80's test of a mark is taken at every turn: `doc/native.md`, "What a jump over a declaration costs").
+  out of loops (D80's test of a mark is taken at every turn: `doc/native/frames.md`, "What a jump over a declaration
+  costs").
 - [later] What the code PA/68 writes costs, as the shipped interpreter shows it (`doc/native.md`, X179): prologues, a
   structure given as a value copied twice, a field of a row element copied whole, small routines not put in place.
 - [later] Through C a frame of more than 320 bytes is cleared by a string store (GCC writes the frame's `memset` as
@@ -215,7 +216,7 @@ One to three lines each, what is open and where its details are. What has been d
   store at every call.
 - [later] Frames and prologues (`doc/native.md`, X95, X129): shared places for texts put in place and for declaration
   slots; `emit_hole` and `raw_hole` split as `hole` was; a row's zero pattern in place; C padding by a masked copy.
-- [later] Maps and homes (`doc/native.md`, "Packed loops", "REAL homes"): other element modes, a subscript of the
+- [later] Maps and homes (`doc/native/loops.md`, "Packed loops", "REAL homes"): other element modes, a subscript of the
   control plus a constant, wider stores; homes for integral values and for values another routine reaches; the native
   text's comments made of strings, the emitter's `line` (`doc/native.md`, X79).
 - [later] A program with a mode of 2^30 leaves (thirty structures, each of two of the one before) runs beyond two
@@ -233,8 +234,9 @@ One to three lines each, what is open and where its details are. What has been d
   program (D115, `doc/native.md`, X203b); the library's offers run kernels with frames of 44 KiB below that margin.
 - [Beta 2] A recursion without an end through `PAR` fills the memory on the native engine (24 GiB in 17 s: every
   constituent has a stack of its own), where the end of a stack should end it.
-- [Beta 2] The stacks of X210 (`doc/native.md`, "The stacks a program asks for"): the reference interpreter's depth in a
-  `PAR` constituent, the thread of a started blocking C call, a stage-1 session's workers made before a program asks.
+- [Beta 2] The stacks of X210 (`doc/native/stacks.md`, "The stacks a program asks for"): the reference interpreter's
+  depth in a `PAR` constituent, the thread of a started blocking C call, a stage-1 session's workers made before a
+  program asks.
 - [Beta 2] Stopping a future nothing can reach (Foundation 8.6 b, D60): such a future takes idle workers before younger
   children, and a frame slot that holds one keeps it until the routine returns.
 - [Beta 2] A compiled session does not give the data stack back after an input that failed (six inputs with a local
@@ -248,9 +250,9 @@ One to three lines each, what is open and where its details are. What has been d
   allocates undetected on two paths: from a thread of its own where no worker has started (X229 refuses such a
   thread only where workers exist: a test there cost every allocation 0.2 to 0.7 ns; the review saw the JIT's heap
   corrupted so), and on the main thread while a call marked `BLOCKING` has parked it, beside a collection (a fault).
-- [later] A compactor for the heap (the owner's earmark; it would take a long copy of its own). The costs measured in
-  `doc/native.md` (the pool's walks at many workers, the heap's memory, the collector's domains, a start),
-  the library (the vector kernels, a routine not known at the call) and `doc/cabi.md` (the text routines).
+- [later] A compactor for the heap (the owner's earmark; it would take a long copy of its own). And what these cost:
+  the pool's walks at many workers, the heap's memory, the collector's domains, a start, the library's vector kernels,
+  a routine not known at the call, the text routines.
 
 ### Bootstrap stage
 
@@ -291,7 +293,7 @@ One to three lines each, what is open and where its details are. What has been d
   (status 127), the engines that load cannot load it (status 3); with `LD_LIBRARY_PATH` set too every engine runs it
   (X235's second review, O5).
 - [later] A compiled program pays a dynamic relocation at every start for every hole, called or not (about 50 to
-  75 ns a hole: 1.5 ms at 32 000 holes, `doc/native.md`):
+  75 ns a hole: 1.5 ms at 32 000 holes):
   the holes' names as facts of the object's `.pa68` section instead of a table, the question's table made from them
   and `--undefined=NAME` for the program's link (members still pulled) would make a start cost nothing a hole. It
   changes both emitters and the fixpoints' inputs (X235's second review, F9).
