@@ -18,7 +18,7 @@ the PATH:
   3. where strace runs (ptrace may be refused): a compilation by pa68nc, the program it made, and pa68run on the
      library's program opened and executed no file under the build directory or the tree; else that is named as
      not tried."""
-import argparse, os, shlex, shutil, subprocess, sys, tempfile
+import argparse, glob, os, shlex, shutil, subprocess, sys, tempfile
 from limited import run_limited, tool_crashed, flake, report_flakes
 
 HELLO = 'BEGIN print (("Hello, world", newline)) END\n'
@@ -73,8 +73,11 @@ def main():
                 ("share/pa68/lib/modules.index", "rt/lib/modules.index"),
                 ("share/pa68/skills/pa68/SKILL.md", "skills/pa68/SKILL.md"), ("share/pa68/skills/pa68/reference/traps.md", "skills/pa68/reference/traps.md"),
                 ("share/doc/pa68/README.md", "README.md"), ("share/doc/pa68/LICENSE", "LICENSE"),
-                ("share/doc/pa68/THIRD-PARTY-NOTICES", "THIRD-PARTY-NOTICES"), ("share/doc/pa68/doc/options.md", "doc/options.md"),
-                ("share/doc/pa68/spec/modules.md", "spec/modules.md")]
+                ("share/doc/pa68/THIRD-PARTY-NOTICES", "THIRD-PARTY-NOTICES")]
+        # every document, those in the directories of doc/ too: their links lead from one to the other
+        documents = [os.path.relpath(p, tree) for top in ("doc", "spec") for p in glob.glob(os.path.join(tree, top, "**", "*.md"), recursive=True)]
+        if len(documents) < 20: bad.append("the tree has %d documents: the list is not read right" % len(documents))
+        same += [("share/doc/pa68/" + p, p) for p in documents]
         for there, here in same:
             path = os.path.join(moved, there)
             if not os.path.isfile(path) or open(path, "rb").read() != open(os.path.join(tree, here), "rb").read():

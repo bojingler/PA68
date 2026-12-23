@@ -3,7 +3,7 @@
 The module facility is Lindsey and Boom's (ALGOL Bulletin 43), restated with PA/68's additions marked in
 `spec/modules.md` (its section 10 says what is not built yet, section 8 has the codes `E-MOD-n`).
 `doc/libraries.md` describes the library modules. Not provided: Lindsey and Boom's holes for ALGOL 68 text and
-egg packets (`EGG` is an ordinary bold word). Not built yet: interface files, separate compilation, a module map.
+egg packets (`EGG` is an ordinary bold word). Not built yet: a module map.
 
 ## A module and the clause that accesses it
 
@@ -309,9 +309,9 @@ END
 
 ## The library
 
-Every module of `rt/lib` is found by its name (no switch needed) and everything it exports is pure, so it may be
-used in deterministic bodies. The tables of `doc/libraries.md` list every routine with what it yields and what it
-costs.
+Every module of `rt/lib` is found by its name (no switch needed), and what it exports is pure, so it may be used in
+deterministic bodies (but `c_string`, `text_at` and `bytes_at` of `CTEXTS`). The chapters of `doc/libraries.md` list
+every routine with what it yields.
 
 | Module | What it has |
 |---|---|

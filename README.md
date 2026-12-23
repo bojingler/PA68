@@ -109,14 +109,14 @@ first program is `pa68nc hello.a68 -o hello && ./hello`.
 Every switch, pragmat, status and environment variable of the tools is in `doc/options.md`; every code a tool says
 (`E-` for a refusal, `W-` for a warning, `F-` for a failure at run time) is in `doc/diagnostics.md`. Every tool answers
 `--help`. A program reaches a library module, or a module of its own in a file beside it, by naming it in an `ACCESS`
-clause (`ACCESS TEXTS BEGIN print (find_text (line, "needle")) END`; `doc/libraries.md`). For Claude sessions that
+clause (`ACCESS TEXTS BEGIN print (find_text (line, "needle")) END`; `doc/modules.md`, `doc/libraries.md`). For Claude sessions that
 write, review or run programs with PA/68 there is a skill to import, `skills/pa68` (`skills/README.md` says how).
 
 ## Documentation
 
 The documents are files of the repository, in Markdown but for the licence and the notices. An installation has the
 README, the licence, the notices, the change log, the roadmap, `doc/` and `spec/` under `share/doc/pa68`, and the
-skill under `share/pa68/skills`.
+skill under `share/pa68/skills`. `doc/README.md` lists the documents of `doc/` by the question they answer.
 
 The language, as PA/68 defines it:
 
@@ -141,7 +141,8 @@ Using the tools:
 | `doc/diagnostics.md` | every code a tool says (`E-`, `W-`, `F-`), with a test that shows it |
 | `doc/repl.md` | the interactive engine `pa68i` and its sessions |
 | `doc/transput.md` | the Report's transput and formats as PA/68 implements them, and what it adds |
-| `doc/libraries.md` | the library modules: rows, parallel maps, reductions, scans and sorts, random numbers, texts, characters, encodings |
+| `doc/modules.md` | how modules are found, elaborated and compiled by themselves |
+| `doc/libraries.md`, `doc/libraries/` | the library modules: rows, parallel maps, reductions, scans and sorts, random numbers, texts, characters, encodings, and how to write routines of the same kind |
 | `doc/foreign.md` | how a program's C libraries and symbols are found, what is refused, and what to do then |
 | `doc/floating.md` | the floating-point policy and how the engines keep it |
 | `doc/vec.md` | `VEC` storage on OpenCL's, CUDA's and simulated devices, `pa68devices`, and the scheduler of shared memory |

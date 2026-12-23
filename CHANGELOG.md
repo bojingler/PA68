@@ -5,6 +5,15 @@ sentences, those of the days before a line, older work a line for a work package
 the message of its commit (`git show <hash>`; a subject begins with the slice's name, so `git log --grep='^X34:'`
 finds one), and what stays true is in `doc/` and `spec/`. What comes next is in `ROADMAP.md`.
 
+## 2026-12-23
+
+- **X246**: the documents of `doc/` are being written anew for Beta 1, one after the other: what a thing does, without
+  history, measurements and names of changes, in sections by what a reader looks for. The first is done: the library's
+  document is an overview with four chapters (`doc/libraries/`), and `doc/modules.md` is new. `doc/README.md` lists the
+  documents by question. A new check, `make check-docs`, holds every reference to a document or a section of one in
+  the whole repository, the rules of the documents that are done, and their examples, which run on two engines. `make
+  install` puts the directories of `doc/` in place too.
+
 ## 2026-12-22
 
 - **W2**: the page that runs programs in a browser on W1's engine (decision D128; `doc/web.md`, "The page"): twelve

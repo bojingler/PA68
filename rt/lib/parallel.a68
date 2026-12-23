@@ -309,7 +309,7 @@ DEF
     stack is the limit and the call that goes down stands two depths or more below the top of its tree (through
     the top call of a tree of five or more elements half as deep: a block's frame is twice a node's), and about
     half as deep where the data stack is the limit: with rows from about a hundred elements on under a machine
-    stack of gigabytes (doc/libraries.md has the depths). COMMENT
+    stack of gigabytes. COMMENT
   PURE PROC scan_few = ([] REAL a, INT lo, hi, PURE PROC (REAL, REAL) REAL f) [] REAL:
     BEGIN [1 : hi - lo + 1] REAL out; REAL x = a[lo]; REAL y = f (x, a[lo + 1]);
           out[1] := x; out[2] := y;

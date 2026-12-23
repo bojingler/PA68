@@ -13,7 +13,7 @@ COMMENT ENCODINGS - texts as bytes and bytes as texts (Foundation 9.4; doc/libra
   characters, the place of the first ill-formed sequence) come from the kernels of KERNELS, and the text of bytes
   is made leaf by leaf and the leaves are put one behind the other.  That copies the text once more, which costs
   little beside what reading a character costs; the bytes of a text cost little each and are made in one pass, as
-  the texts made of texts are (doc/libraries.md has the measurements).  Everything here is PURE and usable in
+  the texts made of texts are (doc/libraries/inside.md, "Texts").  Everything here is PURE and usable in
   deterministic bodies. COMMENT
 
 MODULE ENCODINGS =
@@ -36,7 +36,7 @@ DEF
   { the bytes of the text in UTF-8, from one on.  Their number is counted first, by as many workers as there are; the bytes
     are then put into the result in one pass by the worker that calls.  Making them in leaves by tasks and putting the
     leaves together was measured: a byte costs so little here that the copy more made it slower with one worker by a
-    third and faster with many by a quarter (doc/libraries.md) }
+    third and faster with many by a quarter }
   PUB PURE PROC utf8_of = ([] CHAR s) [] BITS8:
     BEGIN INT n = utf8_length (s); [1 : n] BITS8 b; INT at := 0;
           FOR i FROM LWB s TO UPB s DO

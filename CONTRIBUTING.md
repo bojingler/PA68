@@ -89,6 +89,10 @@ Before a change lands, the maintainer runs the following on its tree, and again 
   - A new or changed diagnostic code goes into `doc/diagnostics.md` (`make check-codes`).
   - A new or changed switch goes into `doc/options.md` (`make check-options`).
   - Anything a user types or sees goes into the skill `skills/pa68` (`make check-skill`).
+  - The other documents of `doc/` say what a thing does, its limits and how it is used, as it is: no history, no
+    measurement and no threshold that came from one, no name of a change. Those belong to the commit message.
+    A paragraph holds one thought, and headings let a reader find a fact. `doc/README.md` lists the documents, and
+    `make check-docs` holds the references between them, their rules and their examples.
   - A new construct of the language goes into the generator of test programs, `tests/tools/a68gen.py`, as well as
     into the tests.
   - `README.md` is kept current with what a reader would do first.

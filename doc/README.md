@@ -1,0 +1,59 @@
+# The documents of PA/68
+
+What lies where, by the question you have.
+
+The language itself is defined in `spec/`: the Foundation Specification, and its companions on modules, the foreign
+interface, vector storage and diagnostics.
+
+## Using PA/68
+
+| Your question | Document |
+|---|---|
+| Which switches, pragmats, statuses and environment variables are there? | [options.md](options.md) |
+| What does this code (`E-`, `W-`, `F-`) mean? | [diagnostics.md](diagnostics.md) |
+| How do I try things out in a session? | [repl.md](repl.md) |
+| How are modules found, elaborated and compiled? | [modules.md](modules.md) |
+| What does PA/68 leave out, what do I write instead, and what does it add? | [differences.md](differences.md) |
+| What does the library offer? | [libraries.md](libraries.md) |
+| — for rows of numbers: arithmetic, maps, reductions, scans, sorts | [libraries/rows.md](libraries/rows.md) |
+| — for texts, characters, UTF-8 and texts of C functions | [libraries/texts.md](libraries/texts.md) |
+| — for searching long rows of my own, and for the facts of the machine | [libraries/kernels.md](libraries/kernels.md) |
+| Where do random numbers come from? | [libraries/random.md](libraries/random.md) |
+| How are my program's C libraries and symbols found? | [foreign.md](foreign.md) |
+| How do files, print and formats behave? | [transput.md](transput.md) |
+| What can I expect of reals? | [floating.md](floating.md) |
+| How do I put rows on a graphics processor? | [vec.md](vec.md) |
+| What may a deterministic body or a pure routine call? | [purity.md](purity.md) |
+| What does this term mean? | [glossary.md](glossary.md) |
+
+## Working on PA/68
+
+`CONTRIBUTING.md` says how a change is made. These documents say how things work.
+
+### The compiler
+
+| Your question | Document |
+|---|---|
+| How does PA/68 compile itself, and which language may the compiler's sources use? | [bootstrap.md](bootstrap.md) |
+| What does the front end hand to the engines? | [ir.md](ir.md) |
+
+### The runtime and native code
+
+| Your question | Document |
+|---|---|
+| How are values and storage represented, and how does the runtime work? | [cabi.md](cabi.md) |
+| How is native code made, and how does the collector work? | [native.md](native.md) |
+| How is the interpreter built for a web browser, and what does it lack there? | [web.md](web.md) |
+
+### Inside the library, sessions and reals
+
+| Your question | Document |
+|---|---|
+| How does the library work inside? | [libraries/inside.md](libraries/inside.md) |
+
+### The checks
+
+| Your question | Document |
+|---|---|
+| How is all this checked? | [validation.md](validation.md) |
+| Which tests hold the Foundation's test lists? | [testlists.md](testlists.md) |

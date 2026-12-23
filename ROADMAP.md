@@ -115,8 +115,7 @@ what it still needs (the items are under their areas below):
 
 ## Open items, by area
 
-One to three lines each, what is open and where its details are. What has been done is in `CHANGELOG.md`, what a
-construct costs in `doc/`.
+One to three lines each, what is open and where its details are. What has been done is in `CHANGELOG.md`.
 
 ### Language and front end
 
@@ -250,7 +249,7 @@ construct costs in `doc/`.
   corrupted so), and on the main thread while a call marked `BLOCKING` has parked it, beside a collection (a fault).
 - [later] A compactor for the heap (the owner's earmark; it would take a long copy of its own). The costs measured in
   `doc/native.md` (the pool's walks at many workers, the heap's memory, the collector's domains, a start),
-  `doc/libraries.md` (the vector kernels, a routine not known at the call) and `doc/cabi.md` (the text routines).
+  the library (the vector kernels, a routine not known at the call) and `doc/cabi.md` (the text routines).
 
 ### Bootstrap stage
 
@@ -342,7 +341,8 @@ construct costs in `doc/`.
 - [Beta 1] The owner's answers to the findings of `doc/testlists.md`: the output character error that cannot arise,
   Companion F's missing §5.6 and §10 (the tests of the callbacks), the outcome sets of Amendment 1.
 - [Beta 2] The users' documentation held to the engines: the checks run the command lines of the README,
-  `doc/options.md` and the skill (`make check-skill`), not those of `doc/` nor what the skill says in prose; the skill
+  `doc/options.md` and the skill (`make check-skill`) and the examples of the documents written anew for Beta 1 (`make
+  check-docs`), not what they say in prose; the skill
   reaches a program's command line through the GNU compatibility prelude.
 - [Beta 2] `tests/tools/repl-check.py` given one `.in` file, and `golden-check.py` given one `.a68` file, where each
   wants a directory, run nothing and end with 0.
@@ -362,4 +362,4 @@ A change is built on a worktree of main, verified there (style, goldens, corpora
 the whole check, both fixpoints, generated programs, its planted defects, an independent review for the larger ones),
 landed, and verified again on the repository before it is pushed. A change that lands leaves this document: its
 entry goes to the top of `CHANGELOG.md`, a few sentences long; what it leaves open stays here, under its area, in one
-to three lines. Measurements belong in `doc/` and in the commit message, the history in the change log.
+to three lines. Measurements belong in the commit message, the history in the change log.

@@ -57,7 +57,7 @@ SEMA_DEPS    := $(S0)/modes.o $(S0)/compilation.o $(S0)/parser.o $(S0)/skeleton.
 
 vpath %.a68 src/sysio src/lex src/boot src/syntax src/sema src/ir src/engine src/backend src/driver rt/core
 
-.PHONY: all stage0 runtime check-vec check-vec-device check-cuda-tools check-maps check-level check-baseline check-simd check-operators check-install chartables realconsts version check-version check check-one check-two print-checks check-generated check-dispatch check-limits check-start check-options check-skill check-codes check-writes check-repl check-sep check-septime check-jit check-jit-corpus check-math check-ffi fuzz-ffi check-workers check-par fuzz-par check-modgen fuzz-mod check-modlife fuzz-modlife fuzz-trims check-mcts check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf classification check-purity check-fp check-fp-stage1 check-lib web check-web web-toolchain web-package check-examples check-webpage check-interp-c clean
+.PHONY: all stage0 runtime check-vec check-vec-device check-cuda-tools check-maps check-level check-baseline check-simd check-operators check-install chartables realconsts version check-version check check-one check-two print-checks check-generated check-dispatch check-limits check-start check-options check-skill check-codes check-docs check-writes check-repl check-sep check-septime check-jit check-jit-corpus check-math check-ffi fuzz-ffi check-workers check-par fuzz-par check-modgen fuzz-mod check-modlife fuzz-modlife fuzz-trims check-mcts check-opt check-opt-corpus ab tune check-lex check-self check-self-run check-style restyle prelude check-native check-native-run check-native-corpus check-diff-native check-diff-engines check-gc check-dwarf classification check-purity check-fp check-fp-stage1 check-lib web check-web web-toolchain web-package check-examples check-webpage check-interp-c clean
 all: stage0 runtime
 stage0: $(addprefix $(S0)/,$(PROGRAMS)) $(O)/share/pa68/level | $(O)/share/pa68/prelude $(O)/share/pa68/lib
 # (X134) the build directory has an installation's layout where its tools look for their standard prelude: from
@@ -1137,7 +1137,7 @@ INSTALL_WRAPPERS := pa68nc pa68cc pa68nrun pa68crun pa68jrun pa68tune pa68link
 install: all $(addprefix $(S1)/,$(SHIPPED_S1))
 > @test -n "$(PREFIX)" || { echo "make install: PREFIX names no directory"; exit 2; }
 > install -d $(PREFIX)/bin $(PREFIX)/lib/pa68 $(PREFIX)/share/pa68/prelude $(PREFIX)/share/pa68/lib $(PREFIX)/share/pa68/skills/pa68/reference \
->   $(PREFIX)/share/doc/pa68/doc $(PREFIX)/share/doc/pa68/spec
+>   $(PREFIX)/share/doc/pa68
 > install -m 755 $(addprefix $(S0)/,$(filter-out $(SHIPPED_S1),$(PROGRAMS))) $(addprefix $(S1)/,$(SHIPPED_S1)) $(S0)/pa68devices $(PREFIX)/bin/
 > for w in $(INSTALL_WRAPPERS); do \
 >   sed -e 's|@RTREL@|../lib/pa68|g' -e 's|@CC@|$(CC)|g' -e 's|@TARGET@|$(PA68_TARGET)|g' -e 's|@CFLAGS@|$(PA68_CFLAGS)|g' tools/$$w.in > $(PREFIX)/bin/$$w.new \
@@ -1151,8 +1151,7 @@ install: all $(addprefix $(S1)/,$(SHIPPED_S1))
 > install -m 644 skills/pa68/SKILL.md $(PREFIX)/share/pa68/skills/pa68/
 > install -m 644 $(wildcard skills/pa68/reference/*.md) $(PREFIX)/share/pa68/skills/pa68/reference/
 > install -m 644 README.md LICENSE THIRD-PARTY-NOTICES CHANGELOG.md ROADMAP.md $(PREFIX)/share/doc/pa68/
-> install -m 644 $(wildcard doc/*.md) $(PREFIX)/share/doc/pa68/doc/
-> install -m 644 $(wildcard spec/*.md) $(PREFIX)/share/doc/pa68/spec/
+> for f in $$(find doc spec -name '*.md'); do install -D -m 644 $$f $(PREFIX)/share/doc/pa68/$$f || exit 1; done
 .PHONY: print-modules print-standard
 print-modules:
 > @echo $(ALL_MODULES)
@@ -1383,7 +1382,7 @@ check-version: stage0 runtime
 # (`make fuzz`), which write beside it, follow that half in its lane.  The halves are to take about the same time: a
 # target is placed by what the halves take (V11: in a validation the first took 12 minutes and the second 6 until
 # check-lib went to the second).
-CHECKS_ONE := check-style check-version check-prelude check-generated check-dispatch check-limits check-start check-level check-baseline check-simd check-options check-skill check-codes check-testlists check-writes check-ffi check-repl check-shipped check-jit check-mcts check-dwarf check-purity check-fuzz
+CHECKS_ONE := check-style check-version check-prelude check-generated check-dispatch check-limits check-start check-level check-baseline check-simd check-options check-skill check-codes check-docs check-testlists check-writes check-ffi check-repl check-shipped check-jit check-mcts check-dwarf check-purity check-fuzz
 CHECKS_TWO := check-vec check-cuda-tools check-coexec check-install check-lex check-boot check-syntax check-modes check-ident check-coerce check-operators check-scope check-effects check-ir check-run check-self check-c check-native check-native-run check-maps check-par check-modgen check-modlife check-sep check-gc check-fp check-opt check-lib check-web check-examples check-webpage
 check: $(CHECKS_ONE) $(CHECKS_TWO)
 check-one: $(CHECKS_ONE)
@@ -1803,6 +1802,13 @@ check-skill: stage0 runtime
 # doc/options.md, both ways; first the checker itself on texts with one defect each (tests/tools/codes-check.py)
 check-codes:
 > python3 tests/tools/codes-check.py --self-test --doc doc/diagnostics.md --options doc/options.md --frozen tests/codes.frozen
+# the documents of doc/: every reference to a document or to a section of one leads somewhere, and the documents that
+# are done keep their rules (tests/tools/docs-check.py; tests/tools/docs-allow.txt lists those still to do); then their
+# examples on the reference interpreter and natively, as the skill's
+DOCS_ALLOW := tests/tools/docs-allow.txt
+check-docs: stage0 runtime
+> python3 tests/tools/docs-check.py --self-test --allow $(DOCS_ALLOW)
+> python3 tests/tools/skill-check.py --tools $(S0) --standard rt/prelude/standard.a68 --gnu-prelude rt/prelude/ga68compat.a68 --jobs 8 $$(python3 tests/tools/docs-check.py --print-held --allow $(DOCS_ALLOW))
 # (X238) the record of the Foundation's test lists (doc/testlists.md: Foundation 1.3.1 section 10.3's lists for Amendments 2
 # to 5, Amendment 1's rule of section 4.3, section 10.4's category 4) against the tree: every row quotes words of the
 # Foundation, names tests that a target of the whole check named in the row runs, in the configurations of section 10.7 it
