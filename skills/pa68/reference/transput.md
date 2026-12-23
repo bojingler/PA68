@@ -19,6 +19,8 @@ built. The standard environment's names are written with underscores: `stand_out
   what an open file holds, and never on a failing one.
 - A number written with `put` and read back with `get` is the same number only where enough digits were written;
   compare with a tolerance, or write and read binary (`put_bin`, `get_bin`) where the value must come back.
+- A complex number of any size is written and read with its mark (`+1.5e +0 I-2.5e +0`): two reals without an `I` or an
+  `i` between them are a character error where a complex number is read, also into a structure of two reals `re`, `im`.
 - A `FILE` copied by an assignation (`FILE g := f`) shares the book, the position and the moods with `f`, and has
   event routines and a string terminator of its own (RR 10.3.1.3).
 - A text outside is UTF-8, and a character is written and read as itself: the one conversion key there is, which every

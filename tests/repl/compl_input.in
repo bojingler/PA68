@@ -1,0 +1,20 @@
+FILE f; STRING s := "1.5 I 2.5 3 I -4 0.1i0.2 465 I 1 7 ? 8"
+associate (f, s)
+SHORT COMPL z; [1 : 2] SHORT SHORT COMPL row
+get (f, (z, row[1]))
+z
+row[1]
+STRUCT (SHORT REAL re, im) pair
+get (f, pair)
+pair = z
+fixed (LENG im OF pair, 0, 5)
+on_value_error (f, (REF FILE g) BOOL: (print (("value error", newline)); TRUE))
+get (f, row[1])
+row[1]
+on_char_error (f, (REF FILE g, REF CHAR c) BOOL: (print ((c, " wanted behind ", fixed (LENG re OF z, 0, 1), newline)); TRUE))
+get (f, z)
+z
+STRING t; FILE g; row[2] := row[1]; associate (g, t); putf (g, ($ +2d.d i +d.d $, row)); newline (g)
+t
+SHORT SHORT COMPL y; reset (g); getf (g, ($ +2d.d i +d.d $, y))
+y = row[1]

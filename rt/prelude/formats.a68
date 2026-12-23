@@ -1340,14 +1340,15 @@
             END,
             CASE y IN (Pa68RealName rr): incomp := NOT pa68_string_to_name (s, rr) OUT incomp := TRUE ESAC,
             CASE y IN (REF BOOL bb): bb := s = flip OUT incomp := TRUE ESAC,
-            BEGIN INT i := 0; VOID (char_in_string ("I", i, s)); LONG REAL re, im;
-                  BOOL ok = (i > 0 | (pa68_string_to_real (s[1 : i - 1], 53, -1022, LENG max_real, re) | pa68_string_to_real (s[i + 1 : UPB s], 53, -1022, LENG max_real, im) | FALSE) | FALSE);
-                  IF NOT ok THEN incomp := TRUE
-                  ELSE CASE y IN
-                         (REF COMPL zz): BEGIN REAL a = SHORTEN re, b = SHORTEN im; zz := a I b END
-                       OUT incomp := TRUE
-                       ESAC
-                  FI
+            BEGIN INT i := 0; VOID (char_in_string ("I", i, s));   # (the frame of the mark has put it there) #
+                  PROC parts = (Pa68RealName re, im) VOID:   # (both are converted and given, whatever the first is) #
+                    BEGIN BOOL b1 = pa68_string_to_name (s[1 : i - 1], re); BOOL b2 = pa68_string_to_name (s[i + 1 : UPB s], im); incomp := NOT (b1 AND b2) END;
+                  CASE y IN
+                    (REF SHORT SHORT SHORT COMPL zz): parts (re OF zz, im OF zz), (REF SHORT SHORT COMPL zz): parts (re OF zz, im OF zz),
+                    (REF SHORT COMPL zz): parts (re OF zz, im OF zz), (REF COMPL zz): parts (re OF zz, im OF zz),
+                    (REF LONG COMPL zz): parts (re OF zz, im OF zz), (REF LONG LONG COMPL zz): parts (re OF zz, im OF zz)
+                  OUT incomp := TRUE
+                  ESAC
             END,
             CASE y IN
               (REF CHAR cc): (UPB s = 1 | cc := s[1] | incomp := TRUE),

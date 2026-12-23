@@ -1,0 +1,6 @@
+COMMENT fail_compl_mark - two reals without the mark between them are no complex number, of any size (RR 10.3.3.2.a: a mark is expected
+  there, and a character error whose suggestion no routine takes is undefined) COMMENT
+BEGIN
+  FILE f; STRING s := "1.5 I 2.5 3.5 4.5"; associate (f, s); SHORT COMPL z; get (f, z); print ((fixed (LENG re OF z, 0, 1), " ", fixed (LENG im OF z, 0, 1), newline));
+  get (f, z); print (("not here", newline))
+END

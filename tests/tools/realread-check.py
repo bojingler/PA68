@@ -10,9 +10,12 @@ values; texts whose exponent alone says that the value is zero, and texts whose 
 their digits begin or end with hundreds of zeros) and compares what the program says with the correctly rounded
 value: Python's own conversion for REAL, exact rational arithmetic for the format of LONG REAL (64 significand
 bits, smallest normal exponent -16382), whose texts go over its own range, five thousand powers of ten either way.
+tests/tools/complread.a68 does the same for the parts of complex numbers of every size and for the reals of every size:
+texts on, beside and hardly beside the middle of two values of the size, at its ends and beyond them, where the
+routine for value errors is called once and the name of the part keeps its value.
 Usage: realread-check.py --engine "COMMAND ..." [--tree DIR] [--seed N] [--count N] [--long] [--timeout S]
 (--long: the engine's LONG REAL is the x87 format; the first-stage reference interpreter computes it in binary64)"""
-import argparse, os, random, struct, sys, tempfile
+import argparse, os, random, re, struct, sys, tempfile
 from fractions import Fraction
 from decimal import Decimal, getcontext
 import limited
@@ -118,6 +121,67 @@ def texts(rng, count):
             "9007199254740993", "9007199254740995", "0.1", "2.01", "3.10", "1e23", "8.5e22", "123456789012345678901234567890"]
     return out
 
+# the sizes of a real, the shortest first: significand bits, smallest normal exponent, largest value (manifest 2.3)
+SIZES = [(2, 0, Fraction(6)), (4, -6, Fraction(448)), (24, -126, (2 - Fraction(1, 2 ** 23)) * Fraction(2) ** 127),
+         (53, -1022, (2 - Fraction(1, 2 ** 52)) * Fraction(2) ** 1023)] + [(64, -16382, (2 - Fraction(1, 2 ** 63)) * Fraction(2) ** 16383)] * 2
+
+def decimal_text(v):
+    """all the digits of a Fraction whose denominator is a power of two, in one of the forms a text may have"""
+    t = exact_text(v); m, _, e = t.partition("e")
+    if e and len(m) > -int(e): return m[:int(e)] + "." + m[int(e):]
+    return t
+
+def size_values(rng, size):
+    """a value that a text of this size is made of: beside the middle of two neighbours, on a value, or beyond the ends"""
+    p, emin, largest = SIZES[size - 1]
+    kind = rng.randrange(8)
+    if kind == 0: return largest + rng.choice([-1, 0, 1, 2, 3, 40]) * (Fraction(2) ** (largest.numerator.bit_length() - 1 - p + 1)) / 4
+    if kind == 1: return largest * rng.choice([2, 10, 10 ** 20])
+    m = rng.getrandbits(p - 1); how = rng.randrange(6)
+    e = emin if how == 0 else rng.randint(emin, largest.numerator.bit_length() - 1) if how < 3 or p < 24 else rng.randint(-20, 20)
+    if e == emin and rng.randrange(2): m -= 2 ** (p - 1)                          # (below the smallest normal value)
+    gap = Fraction(2) ** (e - p + 1); v = (2 ** (p - 1) + m) * gap
+    return v if kind == 2 else v + gap / 2 + (0 if kind < 5 else rng.choice([-1, 1]) * gap / 2 ** rng.choice([5, 60, 90]))
+
+def complex_part(a, rng):
+    """the numbers of tests/tools/complread.a68, its input and what it is to write, a line each: the parts and the errors"""
+    sizes = [1, 1, 2, 2, 2, 3, 3, 3, 4] + ([5, 5, 6] if a.long else [])
+    def want(text, size):
+        p, emin, largest = SIZES[size - 1]; v = rounded(value_of(text.replace(" ", "").lstrip("+-")), p, emin)
+        return None if v > largest else -v if "-" in text[:2] else v
+    def plain(size):
+        return rng.choice(["", "", "+", "-", "- "]) + decimal_text(size_values(rng, size))
+    def pictured(size):
+        while True:
+            v = size_values(rng, size)
+            with_41 = format(Decimal(v.numerator) / Decimal(v.denominator), ".40e"); m, e = with_41.split("e")
+            if abs(int(e)) < 10 ** 4: return "%s%se%+05d" % (rng.choice("+-"), m, int(e))
+    n = a.count // 2; lines = []; wants = []
+    for k in range(2 * n):
+        size = rng.choice(sizes); parts = [(plain if k < n else pictured)(size) for _ in range(2)]
+        lines.append("%d %s%s%s" % (size, parts[0], rng.choice(["I", " I ", "i", "  i "]) if k < n else " I ", parts[1])); wants.append((size, [want(t, size) for t in parts]))
+    for k in range(n):
+        size = rng.choice(sizes); t = plain(size); lines.append("%d %s" % (size, t)); wants.append((size, [want(t, size), Fraction(3, 2)]))
+    return "%d %d %d\n" % (n, n, n) + "".join(l + "\n" for l in lines), lines, wants
+
+def check_complex(a, rng):
+    text, lines, wants = complex_part(a, rng)
+    with tempfile.TemporaryDirectory(prefix="realread-") as tmp:
+        r = run_limited(a.engine.split() + ["tests/tools/complread.a68"], a.timeout, input=text, cwd=a.tree, env=dict(os.environ, TMPDIR=tmp))
+    got = r.stdout.split("\n")
+    if r.returncode != 0 or len(got) != len(lines) + 1:
+        print("REALREAD FAIL: complread.a68 ended with status %s after %d of %d values\n%s" % (r.returncode, len(got) - 1, len(lines), r.stderr[:400])); return 1
+    wrong = 0; beyond = 0
+    for line, (size, parts), g in zip(lines, wants, got):
+        p, emin, _ = SIZES[size - 1]; errors = 1 if None in parts else 0; beyond += errors
+        f = re.sub(r"e +", "e", g).split()
+        read = [rounded(abs(Fraction(Decimal(x))), p, emin) * (-1 if x.startswith("-") else 1) for x in f[:2]]
+        if read != [Fraction(3, 2) if v is None else v for v in parts] or int(f[2]) != errors:
+            wrong += 1
+            if wrong <= 12: print("REALREAD FAIL size %s: %s was read as %s" % (line[0], line[2:150], g.strip()))
+    print("realread: %d complex numbers without a format, %d under one, %d reals, of every size asked (%d beyond a size): %d wrong" % (len(lines) // 3, len(lines) // 3, len(lines) // 3, beyond, wrong))
+    return 1 if wrong else 0
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--engine", required=True); ap.add_argument("--tree", default=".")
@@ -155,7 +219,7 @@ def main():
         print("REALREAD FAIL %s: the correctly rounded value is %s, read as %s" % (t[:60], want, got))
     print("realread: %d texts read without a format, %d under a format, %d as LONG REAL: %d differ from the correctly rounded value"
           % (len(plain), len(pictured), len(long), len(wrong)))
-    sys.exit(1 if wrong else 0)
+    sys.exit(1 if check_complex(a, rng) or wrong else 0)
 
 if __name__ == "__main__":
     main()

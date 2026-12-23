@@ -18,7 +18,7 @@ bitss = [f"{L}BITS" for L, _ in SIZES]
 p("  PUB MODE NUMBER = UNION (" + ", ".join(ints + reals) + ");")
 compls = [f"{L}COMPL" for L, _ in SIZES]
 p("  PUB MODE SIMPLOUT = UNION (" + ", ".join(ints + reals + bitss + compls) + ", BOOL, CHAR, [] CHAR, PROC (REF FILE) VOID);")
-p("  PUB MODE SIMPLIN = UNION (" + ", ".join("REF " + m for m in ints + reals + bitss) + ", REF COMPL, REF BOOL, REF CHAR, REF [] CHAR, REF STRING, PROC (REF FILE) VOID);")
+p("  PUB MODE SIMPLIN = UNION (" + ", ".join("REF " + m for m in ints + reals + bitss + compls) + ", REF BOOL, REF CHAR, REF [] CHAR, REF STRING, PROC (REF FILE) VOID);")
 p()
 p("  # ---- the fixed-width names of the ladder (manifest 2, decision D29; foreign interface 3.3): the same modes ---- #")
 p("  PUB MODE INT8 = SHORT SHORT SHORT INT, INT16 = SHORT SHORT INT, INT32 = SHORT INT, INT64 = INT, INT128 = LONG INT,")

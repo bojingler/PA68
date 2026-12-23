@@ -1,0 +1,34 @@
+the forms of the text
+1.5 I 2.5 -> 1.5000 I 2.5000 at 10, errors 0
+  1.5i2.5 -> 1.5000 I 2.5000 at 10, errors 0
++ 1.5 i - 2.5e1  -> 1.5000 I -24.0000 at 16, errors 0
+0.5e+1I+25e-1, -> 5.0000 I 2.5000 at 14, errors 0
+3 I 4 -> 3.0000 I 4.0000 at 6, errors 0
+a part is rounded once: beside the middle of two values, on it, and at the ends of the size
+1.0625 I 1.0625000000000000000000000001 -> 1.0000 I 1.1250 at 40, errors 0
+1.1874999999999999999999999999 I 1.1875 -> 1.1250 I 1.2500 at 40, errors 0
+464 I -464 -> 448.0000 I -448.0000 at 11, errors 0
+0.0009765625 I 0.00097656250000000000000000000001 -> .0000 I .0020 at 50, errors 0
+a part that has no value in the size
+465 I 2.5 x -> 5.0000 I 2.5000 at 10, errors 1
+1.5 I -1e3 x -> 1.5000 I 7.0000 at 11, errors 1
+1e400 I 1e99999999999999999999 x -> 5.0000 I 7.0000 at 31, errors 1
+the middle of two values of SHORT REAL, in both parts, and hardly beside it
+1.0000000000 1.0000001192 1.0000002384 1.0000001192
+the first part stands in its name when the mark is asked for
+I wanted, first part 2.5000
+2.5000 I 3.5000
+left at the mark: 2.5000 I 7.0000
+the next number begins on the next line
+1.0000 I 2.0000, 3.0000 I 4.0000
+rows and structures
+1.0000 I 2.0000, 3.0000 I 4.0000, 5.0000 I -6.0000, 7.0000 I 8.0000, T RUE 9.0000 I 10.0000
+two reals under other names: 11.0000 12.0000
+under a format
+<+001.0625000001 I02.5> -> 1.1250 I 2.5000, errors 0
+<-001.0625000000 I99.9> -> -1.0000 I 96.0000, errors 0
+<+464.0000000001 I10.0> -> 5.0000 I 10.0000, errors 1
+<+465.0000000000 I01.1> -> 5.0000 I 1.1250, errors 1
+a REAL under a complex pattern: 9.0000, errors 1
+from the standard input
+.1000 I -.7000, 1.5000 I -2.5000, -.5000 I 3.5000

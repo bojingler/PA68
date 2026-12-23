@@ -18,6 +18,7 @@ divab-real-1.a68                     long-real
 entier-1.a68                         long-real
 environment-enquiries-2.a68          long-real
 environment-enquiries-4.a68          long-real
+every_size_long.a68                  long-real
 expframe.a68                         long-real
 expframe_nonfinite.a68               long-real
 fail_entier_long_below.a68           long-real

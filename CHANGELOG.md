@@ -7,6 +7,11 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-23
 
+- **X250b**: `get`, `read`, `getf` and `readf` take complex numbers of every size, alone, in rows and in structures,
+  each part rounded once in the format of the size. A `LONG COMPL` or a `SHORT COMPL` was read as two reals, so the
+  `I` that `put` writes between them was a character error, and a complex pattern was a value error for them. What was
+  taken for them is refused now: a text of two reals without the mark, and two real pictures, or two `g`, for one
+  number. As in the Report each part is given when it is read, and the second is read also where the first does not fit.
 - **X250a**: a `SHORT SHORT REAL` and a `SHORT SHORT SHORT REAL` are read in their own formats, with and without a
   format text: they were read as `REAL` and shortened, so a text beside the middle of two values was rounded twice
   (`1.0625000000000000000000000001` was 1.0, now 1.125), and one beyond the largest value (`465`) ended the program with

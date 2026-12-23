@@ -1,0 +1,66 @@
+COMMENT compl_input - a complex number that is read, as the Report has it for every size (RR 10.3.2.2.c, 10.3.3.2.a, cc; 10.3.5.2.a):
+  spaces before it, the first part, spaces, the mark in either case, spaces, the second part.  Each part goes into the name of its part
+  when it is read, rounded once to the format of the size; a part that the size cannot hold leaves its name as it is, the
+  other part is read and given all the same, and the routine for value errors is called once, behind both.  A row and a structure of
+  complex numbers are taken apart as far as the numbers, no further (RR 10.3.2.3.d) COMMENT
+BEGIN
+  INT errors := 0;
+  PROC of_text = (REF FILE f, REF STRING s) VOID:
+    BEGIN associate (f, s); on_value_error (f, (REF FILE g) BOOL: (errors +:= 1; TRUE)) END;
+  PROC part = (REAL x) STRING: fixed (x, 0, 4);
+  # the parts, what stands behind them, and how often the routine for value errors was called #
+  PROC short = (STRING text) VOID:
+    BEGIN FILE f; STRING s := text; of_text (f, s); SHORT SHORT COMPL z := SHORT SHORT 5.0 I SHORT SHORT 7.0; errors := 0; get (f, z);
+          INT at = char_number (f); close (f);
+          print ((text, " -> ", part (LENG LENG re OF z), " I ", part (LENG LENG im OF z), " at ", whole (at, 0), ", errors ", whole (errors, 0), newline))
+    END;
+  print (("the forms of the text", newline));
+  short ("1.5 I 2.5"); short ("  1.5i2.5"); short ("+ 1.5 i - 2.5e1 "); short ("0.5e+1I+25e-1,"); short ("3 I 4");
+  print (("a part is rounded once: beside the middle of two values, on it, and at the ends of the size", newline));
+  short ("1.0625 I 1.0625000000000000000000000001"); short ("1.1874999999999999999999999999 I 1.1875");
+  short ("464 I -464"); short ("0.0009765625 I 0.00097656250000000000000000000001");
+  print (("a part that has no value in the size", newline));
+  short ("465 I 2.5 x"); short ("1.5 I -1e3 x"); short ("1e400 I 1e99999999999999999999 x");
+  print (("the middle of two values of SHORT REAL, in both parts, and hardly beside it", newline));
+  BEGIN FILE f; STRING s := "1.000000059604644775390625 I 1.0000000596046447753906250000001 1.000000178813934326171875I1.00000017881393432617187499999999"; of_text (f, s);
+        SHORT COMPL z, y; get (f, (z, y));
+        print ((fixed (re OF z, 0, 10), " ", fixed (im OF z, 0, 10), " ", fixed (re OF y, 0, 10), " ", fixed (im OF y, 0, 10), newline)); close (f)
+  END;
+  print (("the first part stands in its name when the mark is asked for", newline));
+  BEGIN FILE f; STRING s := "2.5 ? 3.5 4.5"; of_text (f, s); SHORT COMPL z := SHORT 5.0 I SHORT 7.0;
+        on_char_error (f, (REF FILE g, REF CHAR c) BOOL: (print ((c, " wanted, first part ", part (LENG re OF z), newline)); TRUE));
+        get (f, z); print ((part (LENG re OF z), " I ", part (LENG im OF z), newline)); close (f)
+  END;
+  BEGIN FILE f; STRING s := "2.5 3.5"; of_text (f, s); SHORT COMPL z := SHORT 5.0 I SHORT 7.0;
+        on_char_error (f, (REF FILE g, REF CHAR c) BOOL: GOTO left); get (f, z); print (("not here", newline));
+        left: print (("left at the mark: ", part (LENG re OF z), " I ", part (LENG im OF z), newline))
+  END;
+  print (("the next number begins on the next line", newline));
+  BEGIN FILE f; STRING s := "1 I 2" + REPR 10 + "  3 I 4" + REPR 10; of_text (f, s); SHORT COMPL z, y; get (f, (z, y)); close (f);
+        print ((part (LENG re OF z), " I ", part (LENG im OF z), ", ", part (LENG re OF y), " I ", part (LENG im OF y), newline))
+  END;
+  print (("rows and structures", newline));
+  BEGIN FILE f; STRING s := "1 I 2 3I4 5 I -6 7 I 8 TRUE 9 I 10 11 12 I 13"; of_text (f, s);
+        [1 : 2] SHORT COMPL row; STRUCT ([1 : 2] SHORT SHORT COMPL z, BOOL b) mixed; STRUCT (SHORT REAL re, im) same_mode; STRUCT (SHORT REAL a, b) other;
+        get (f, (row, z OF mixed, space, b OF mixed)); STRING word; make_term (f, " "); get (f, word); make_term (f, "");
+        get (f, same_mode);
+        FOR i TO 2 DO print ((part (LENG re OF row[i]), " I ", part (LENG im OF row[i]), ", ")) OD;
+        FOR i TO 2 DO print ((part (LENG LENG re OF (z OF mixed)[i]), " I ", part (LENG LENG im OF (z OF mixed)[i]), ", ")) OD;
+        print ((b OF mixed, " ", word, " ", part (LENG re OF same_mode), " I ", part (LENG im OF same_mode), newline));
+        get (f, other); print (("two reals under other names: ", part (LENG a OF other), " ", part (LENG b OF other), newline)); close (f)
+  END;
+  print (("under a format", newline));
+  PROC pictured = (STRING text) VOID:
+    BEGIN FILE f; STRING s := text; of_text (f, s); SHORT SHORT COMPL z := SHORT SHORT 5.0 I SHORT SHORT 7.0; errors := 0;
+          getf (f, ($ "<" +3d.10d x i 2d.d ">" $, z)); close (f);
+          print ((text, " -> ", part (LENG LENG re OF z), " I ", part (LENG LENG im OF z), ", errors ", whole (errors, 0), newline))
+    END;
+  pictured ("<+001.0625000001 I02.5>"); pictured ("<-001.0625000000 I99.9>"); pictured ("<+464.0000000001 I10.0>"); pictured ("<+465.0000000000 I01.1>");
+  BEGIN FILE f; STRING s := "+1.50I-2.50"; of_text (f, s); REAL x := 9.0; errors := 0; getf (f, ($ +d.2d i +d.2d $, x));
+        print (("a REAL under a complex pattern: ", part (x), ", errors ", whole (errors, 0), newline)); close (f)
+  END;
+  print (("from the standard input", newline));
+  SHORT COMPL u; [1 : 2] SHORT SHORT COMPL v; read ((u, newline)); readf (($ 2 (+d.d i +d.d, x) l $, v));
+  print ((part (LENG re OF u), " I ", part (LENG im OF u)));
+  FOR i TO 2 DO print ((", ", part (LENG LENG re OF v[i]), " I ", part (LENG LENG im OF v[i]))) OD; print (newline)
+END

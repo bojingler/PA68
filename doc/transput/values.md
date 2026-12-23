@@ -73,6 +73,39 @@ A real is the correctly rounded value of its text. A tie goes to the even neighb
 
 The interpreter of the bootstrap stage reads a `LONG REAL` as binary64.
 
+### Complex numbers
+
+A complex number of any size is its first part, the mark `I` or `i`, and its second part. Spaces may stand before it and
+around the mark.
+
+```algol68 program
+BEGIN
+  FILE f;
+  STRING text := "1.5 I -2  0.25i3";
+  associate (f, text);
+  COMPL z;
+  SHORT COMPL w;
+  get (f, (z, w));
+  print ((fixed (RE z, 0, 2), " ", fixed (IM z, 0, 2), newline));
+  print ((fixed (RE w, 0, 2), " ", fixed (IM w, 0, 2), newline))
+END
+```
+```output
+1.50 -2.00
+.25 3.00
+```
+
+- Each part is rounded to its size and given to its name when it is read, the first before the mark is asked for.
+- A part that its size cannot hold leaves its name as it was. The other part is read all the same, and the routine for
+  value errors is called once, behind both.
+- Two reals without a mark are a character error, whose suggestion is `I`.
+- Under a format a complex number takes one picture: a complex pattern, or `g`.
+
+### Structures of two reals
+
+A structure of two reals of one size, `re` and `im`, has a complex mode (RR 10.2.2.f). So it is read with the mark, and
+takes one picture. With other field names it is read as two reals.
+
 ## `string_to_real` in the GNU layer
 
 With `--gnu` a program has `string_to_real (s, r)`, `string_to_long_real` and `string_to_long_long_real`. They yield
@@ -140,4 +173,5 @@ null characters behind a short text. `read` fills the row, and a picture needs a
 - `make check-lib` reads and writes generated numbers and compares them with exact rational arithmetic: ties, their
   neighbours, and the ends of the range.
 - `tests/run`: `realread`, `expframe`, `realdigits`, `read_int_ends*` and `gnu_string_to_real`.
-- `tests/transput`: `binary`, `binsizes`, `bytes`, `fmtround`, `readreal` and `short_reals_input`.
+- `tests/transput`: `binary`, `binsizes`, `bytes`, `fmtround`, `readreal`, `short_reals_input`,
+  `compl_input`, `every_size_long` and `fail_compl_*`.

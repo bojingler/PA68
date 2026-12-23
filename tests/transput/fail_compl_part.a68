@@ -1,0 +1,7 @@
+COMMENT fail_compl_part - a part beyond the greatest value of the size is a value error, which is undefined where no routine mends it (RR
+  10.3.3.2.a): SHORT SHORT REAL has no value above 448 but what rounds to it COMMENT
+BEGIN
+  FILE f; STRING s := "448 463.9 I -464 1 I 465"; associate (f, s); SHORT SHORT REAL x; SHORT SHORT COMPL z; get (f, (x, z));
+  print ((fixed (LENG LENG x, 0, 1), " ", fixed (LENG LENG re OF z, 0, 1), " ", fixed (LENG LENG im OF z, 0, 1), newline));
+  get (f, z); print (("not here", newline))
+END

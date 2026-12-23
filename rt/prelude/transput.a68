@@ -1266,6 +1266,12 @@
           # a value is read into the text and converted #
           PROC long_read = (LONG INT greatest, REF LONG INT v) BOOL: BEGIN kept := 0; read_num; to_long (1, greatest, v) END;
           PROC real_read = (Pa68RealName name) BOOL: BEGIN kept := 0; read_real; pa68_real_given (name, to_real) END;
+          COMMENT a complex number, by the names of its parts (RR 10.3.3.2.a): each is given its value when it is read, and the
+            second is read whatever the first was; a part that has no value in the size stays as it was COMMENT
+          PROC compl_read = (Pa68RealName re, im) VOID:
+            BEGIN skip_initial_spaces; incomp := NOT real_read (re); skip_spaces; VOID (expect_char ("iI", "I"));
+                  IF NOT real_read (im) THEN incomp := TRUE FI
+            END;
           PROC read_bits = (INT width) BITS:
             BEGIN STRING both = flip + flop; BITS b := 2r0; FOR i TO width DO b := (b SHL 1) OR (expect_char (both, flop) = flip | 2r1 | 2r0) OD; b END;
           FOR j FROM LWB x TO UPB x DO
@@ -1281,8 +1287,9 @@
               (REF LONG INT ii): BEGIN skip_initial_spaces; LONG INT v; IF long_read (long_max_int, v) THEN ii := v ELSE incomp := TRUE FI END,
               (REF LONG LONG INT ii): BEGIN skip_initial_spaces; LONG INT v; IF long_read (SHORTEN long_long_max_int, v) THEN ii := LENG v ELSE incomp := TRUE FI END,
               (Pa68RealName rr): BEGIN skip_initial_spaces; incomp := NOT real_read (rr) END,
-              (REF COMPL zz): BEGIN skip_initial_spaces; REAL a, b; BOOL ok := real_read (a); skip_spaces; VOID (expect_char ("iI", "I"));
-                                    IF (ok | real_read (b) | FALSE) THEN zz := a I b ELSE incomp := TRUE FI END,
+              (REF SHORT SHORT SHORT COMPL zz): compl_read (re OF zz, im OF zz), (REF SHORT SHORT COMPL zz): compl_read (re OF zz, im OF zz),
+              (REF SHORT COMPL zz): compl_read (re OF zz, im OF zz), (REF COMPL zz): compl_read (re OF zz, im OF zz),
+              (REF LONG COMPL zz): compl_read (re OF zz, im OF zz), (REF LONG LONG COMPL zz): compl_read (re OF zz, im OF zz),
               (REF BOOL bb): BEGIN skip_initial_spaces; bb := expect_char (flip + flop, flop) = flip END,
               (REF SHORT SHORT SHORT BITS lb): lb := SHORTEN SHORTEN SHORTEN read_bits (short_short_short_bits_width), (REF SHORT SHORT BITS lb): lb := SHORTEN SHORTEN read_bits (short_short_bits_width),
               (REF SHORT BITS lb): lb := SHORTEN read_bits (short_bits_width),

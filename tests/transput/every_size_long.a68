@@ -1,0 +1,21 @@
+COMMENT every_size_long - every_size.a68 for the long reals and the complex numbers of their sizes.  The values are ones that every
+  engine holds (the interpreter of the first stage computes LONG REAL in binary64): the texts are the same on all COMMENT
+BEGIN
+  INT trips := 0, good := 0;
+  PROC trip = (STRING name, SIMPLOUT value, SIMPLIN into, PROC VOID clear, PROC BOOL same, FORMAT fmt) VOID:
+    BEGIN
+      STRING text, pictured; BOOL plain, formatted, binary;
+      FILE f; associate (f, text); put (f, (value, newline)); reset (f); clear; get (f, into); plain := same; close (f);
+      FILE g; associate (g, pictured); putf (g, (fmt, value)); put (g, newline); reset (g); clear; getf (g, (fmt, into)); formatted := same; close (g);
+      FILE h; VOID (create (h, stand_back_channel)); put_bin (h, value); reset (h); clear; get_bin (h, into); binary := same; scratch (h);
+      trips +:= 1; (plain AND formatted AND binary | good +:= 1);
+      print ((name, " ", (plain | "T" | "F"), (formatted | "T" | "F"), (binary | "T" | "F"), newline, text, pictured))
+    END;
+  BEGIN LONG REAL v := - LONG 0.0009765625, w; trip ("LONG REAL", v, w, VOID: w := LONG 0.0, BOOL: v = w, $ +d.20de+4d $) END;
+  BEGIN LONG LONG REAL v := LONG LONG 1048576.5, w; trip ("LONG LONG REAL", v, w, VOID: w := LONG LONG 0.0, BOOL: v = w, $ +d.20de+4d $) END;
+  BEGIN LONG COMPL v := - LONG 0.0009765625 I LONG 1048576.5, w;
+        trip ("LONG COMPL", v, w, VOID: w := LONG 0.0 I LONG 0.0, BOOL: v = w, $ +d.20de+4d i +7d.d $) END;
+  BEGIN LONG LONG COMPL v := LONG LONG 1048576.5 I - LONG LONG 0.0009765625, w;
+        trip ("LONG LONG COMPL", v, w, VOID: w := LONG LONG 0.0 I LONG LONG 0.0, BOOL: v = w, $ +7d.d i +d.20de+4d $) END;
+  print ((whole (good, 0), " of ", whole (trips, 0), newline))
+END

@@ -4,7 +4,7 @@ DEF
   # ---- standard modes (RR 10.2.2); STRING, COMPL, BITS, BYTES, SEMA, FILE, CHANNEL, FORMAT are built in ---- #
   PUB MODE NUMBER = UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL);
   PUB MODE SIMPLOUT = UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, SHORT SHORT SHORT COMPL, SHORT SHORT COMPL, SHORT COMPL, COMPL, LONG COMPL, LONG LONG COMPL, BOOL, CHAR, [] CHAR, PROC (REF FILE) VOID);
-  PUB MODE SIMPLIN = UNION (REF SHORT SHORT SHORT INT, REF SHORT SHORT INT, REF SHORT INT, REF INT, REF LONG INT, REF LONG LONG INT, REF SHORT SHORT SHORT REAL, REF SHORT SHORT REAL, REF SHORT REAL, REF REAL, REF LONG REAL, REF LONG LONG REAL, REF SHORT SHORT SHORT BITS, REF SHORT SHORT BITS, REF SHORT BITS, REF BITS, REF LONG BITS, REF LONG LONG BITS, REF COMPL, REF BOOL, REF CHAR, REF [] CHAR, REF STRING, PROC (REF FILE) VOID);
+  PUB MODE SIMPLIN = UNION (REF SHORT SHORT SHORT INT, REF SHORT SHORT INT, REF SHORT INT, REF INT, REF LONG INT, REF LONG LONG INT, REF SHORT SHORT SHORT REAL, REF SHORT SHORT REAL, REF SHORT REAL, REF REAL, REF LONG REAL, REF LONG LONG REAL, REF SHORT SHORT SHORT BITS, REF SHORT SHORT BITS, REF SHORT BITS, REF BITS, REF LONG BITS, REF LONG LONG BITS, REF SHORT SHORT SHORT COMPL, REF SHORT SHORT COMPL, REF SHORT COMPL, REF COMPL, REF LONG COMPL, REF LONG LONG COMPL, REF BOOL, REF CHAR, REF [] CHAR, REF STRING, PROC (REF FILE) VOID);
 
   # ---- the fixed-width names of the ladder (manifest 2, decision D29; foreign interface 3.3): the same modes ---- #
   PUB MODE INT8 = SHORT SHORT SHORT INT, INT16 = SHORT SHORT INT, INT32 = SHORT INT, INT64 = INT, INT128 = LONG INT,
@@ -1925,6 +1925,12 @@ DEF
           # a value is read into the text and converted #
           PROC long_read = (LONG INT greatest, REF LONG INT v) BOOL: BEGIN kept := 0; read_num; to_long (1, greatest, v) END;
           PROC real_read = (Pa68RealName name) BOOL: BEGIN kept := 0; read_real; pa68_real_given (name, to_real) END;
+          COMMENT a complex number, by the names of its parts (RR 10.3.3.2.a): each is given its value when it is read, and the
+            second is read whatever the first was; a part that has no value in the size stays as it was COMMENT
+          PROC compl_read = (Pa68RealName re, im) VOID:
+            BEGIN skip_initial_spaces; incomp := NOT real_read (re); skip_spaces; VOID (expect_char ("iI", "I"));
+                  IF NOT real_read (im) THEN incomp := TRUE FI
+            END;
           PROC read_bits = (INT width) BITS:
             BEGIN STRING both = flip + flop; BITS b := 2r0; FOR i TO width DO b := (b SHL 1) OR (expect_char (both, flop) = flip | 2r1 | 2r0) OD; b END;
           FOR j FROM LWB x TO UPB x DO
@@ -1940,8 +1946,9 @@ DEF
               (REF LONG INT ii): BEGIN skip_initial_spaces; LONG INT v; IF long_read (long_max_int, v) THEN ii := v ELSE incomp := TRUE FI END,
               (REF LONG LONG INT ii): BEGIN skip_initial_spaces; LONG INT v; IF long_read (SHORTEN long_long_max_int, v) THEN ii := LENG v ELSE incomp := TRUE FI END,
               (Pa68RealName rr): BEGIN skip_initial_spaces; incomp := NOT real_read (rr) END,
-              (REF COMPL zz): BEGIN skip_initial_spaces; REAL a, b; BOOL ok := real_read (a); skip_spaces; VOID (expect_char ("iI", "I"));
-                                    IF (ok | real_read (b) | FALSE) THEN zz := a I b ELSE incomp := TRUE FI END,
+              (REF SHORT SHORT SHORT COMPL zz): compl_read (re OF zz, im OF zz), (REF SHORT SHORT COMPL zz): compl_read (re OF zz, im OF zz),
+              (REF SHORT COMPL zz): compl_read (re OF zz, im OF zz), (REF COMPL zz): compl_read (re OF zz, im OF zz),
+              (REF LONG COMPL zz): compl_read (re OF zz, im OF zz), (REF LONG LONG COMPL zz): compl_read (re OF zz, im OF zz),
               (REF BOOL bb): BEGIN skip_initial_spaces; bb := expect_char (flip + flop, flop) = flip END,
               (REF SHORT SHORT SHORT BITS lb): lb := SHORTEN SHORTEN SHORTEN read_bits (short_short_short_bits_width), (REF SHORT SHORT BITS lb): lb := SHORTEN SHORTEN read_bits (short_short_bits_width),
               (REF SHORT BITS lb): lb := SHORTEN read_bits (short_bits_width),
@@ -3324,14 +3331,15 @@ DEF
             END,
             CASE y IN (Pa68RealName rr): incomp := NOT pa68_string_to_name (s, rr) OUT incomp := TRUE ESAC,
             CASE y IN (REF BOOL bb): bb := s = flip OUT incomp := TRUE ESAC,
-            BEGIN INT i := 0; VOID (char_in_string ("I", i, s)); LONG REAL re, im;
-                  BOOL ok = (i > 0 | (pa68_string_to_real (s[1 : i - 1], 53, -1022, LENG max_real, re) | pa68_string_to_real (s[i + 1 : UPB s], 53, -1022, LENG max_real, im) | FALSE) | FALSE);
-                  IF NOT ok THEN incomp := TRUE
-                  ELSE CASE y IN
-                         (REF COMPL zz): BEGIN REAL a = SHORTEN re, b = SHORTEN im; zz := a I b END
-                       OUT incomp := TRUE
-                       ESAC
-                  FI
+            BEGIN INT i := 0; VOID (char_in_string ("I", i, s));   # (the frame of the mark has put it there) #
+                  PROC parts = (Pa68RealName re, im) VOID:   # (both are converted and given, whatever the first is) #
+                    BEGIN BOOL b1 = pa68_string_to_name (s[1 : i - 1], re); BOOL b2 = pa68_string_to_name (s[i + 1 : UPB s], im); incomp := NOT (b1 AND b2) END;
+                  CASE y IN
+                    (REF SHORT SHORT SHORT COMPL zz): parts (re OF zz, im OF zz), (REF SHORT SHORT COMPL zz): parts (re OF zz, im OF zz),
+                    (REF SHORT COMPL zz): parts (re OF zz, im OF zz), (REF COMPL zz): parts (re OF zz, im OF zz),
+                    (REF LONG COMPL zz): parts (re OF zz, im OF zz), (REF LONG LONG COMPL zz): parts (re OF zz, im OF zz)
+                  OUT incomp := TRUE
+                  ESAC
             END,
             CASE y IN
               (REF CHAR cc): (UPB s = 1 | cc := s[1] | incomp := TRUE),
@@ -3551,14 +3559,29 @@ DEF
       (REF BITS lb): 8,
       (REF LONG BITS lb): 16,
       (REF LONG LONG BITS lb): 16,
+      (REF SHORT SHORT SHORT COMPL zz): 2,
+      (REF SHORT SHORT COMPL zz): 2,
+      (REF SHORT COMPL zz): 8,
       (REF COMPL zz): 16,
+      (REF LONG COMPL zz): 32,
+      (REF LONG LONG COMPL zz): 32,
       (REF BOOL bb): 1,
       (REF CHAR cc): 4,
       (REF [] CHAR ss): 4 * pa68_chars (ss),
       (REF STRING ss): 4 * pa68_chars (ss),
       (PROC (REF FILE) VOID pf): 0
-    OUT 8
     ESAC;
+  PROC pa68_real_from_bin = (Pa68RealName name, [] CHAR bin) VOID:
+    CASE name IN
+      (REF SHORT SHORT SHORT REAL rr): rr := SHORTEN SHORTEN SHORTEN SHORTEN pa68_image_real (pa68_bits_of (bin), pa68_fp4),
+      (REF SHORT SHORT REAL rr): rr := SHORTEN SHORTEN SHORTEN pa68_image_real (pa68_bits_of (bin), pa68_fp8),
+      (REF SHORT REAL rr): rr := SHORTEN SHORTEN pa68_image_real (pa68_bits_of (bin), pa68_binary32),
+      (REF REAL rr): rr := SHORTEN pa68_image_real (pa68_bits_of (bin), pa68_binary64),
+      (REF LONG REAL rr): rr := pa68_image_real (pa68_bits_of (bin), pa68_fp80),
+      (REF LONG LONG REAL rr): rr := LENG pa68_image_real (pa68_bits_of (bin), pa68_fp80)
+    ESAC;
+  PROC pa68_compl_from_bin = (Pa68RealName re, im, [] CHAR bin) VOID:   # (the bytes of the parts, one behind the other) #
+    BEGIN INT half = pa68_chars (bin) OVER 2; pa68_real_from_bin (re, bin[LWB bin : LWB bin + half - 1]); pa68_real_from_bin (im, bin[LWB bin + half : UPB bin]) END;
   PROC pa68_from_bin = (SIMPLIN y, [] CHAR bin) VOID:
     CASE y IN
       (REF SHORT SHORT SHORT INT ii): ii := SHORTEN SHORTEN SHORTEN SHORTEN ABS pa68_sign_extended (pa68_bits_of (bin), 8),
@@ -3567,21 +3590,19 @@ DEF
       (REF INT ii): ii := SHORTEN ABS pa68_sign_extended (pa68_bits_of (bin), 64),
       (REF LONG INT ii): ii := ABS pa68_sign_extended (pa68_bits_of (bin), 128),
       (REF LONG LONG INT ii): ii := LENG ABS pa68_sign_extended (pa68_bits_of (bin), 128),
-      (REF SHORT SHORT SHORT REAL rr): rr := SHORTEN SHORTEN SHORTEN SHORTEN pa68_image_real (pa68_bits_of (bin), pa68_fp4),
-      (REF SHORT SHORT REAL rr): rr := SHORTEN SHORTEN SHORTEN pa68_image_real (pa68_bits_of (bin), pa68_fp8),
-      (REF SHORT REAL rr): rr := SHORTEN SHORTEN pa68_image_real (pa68_bits_of (bin), pa68_binary32),
-      (REF REAL rr): rr := SHORTEN pa68_image_real (pa68_bits_of (bin), pa68_binary64),
-      (REF LONG REAL rr): rr := pa68_image_real (pa68_bits_of (bin), pa68_fp80),
-      (REF LONG LONG REAL rr): rr := LENG pa68_image_real (pa68_bits_of (bin), pa68_fp80),
+      (Pa68RealName rr): pa68_real_from_bin (rr, bin),
       (REF SHORT SHORT SHORT BITS lb): lb := SHORTEN SHORTEN SHORTEN SHORTEN pa68_bits_of (bin),
       (REF SHORT SHORT BITS lb): lb := SHORTEN SHORTEN SHORTEN pa68_bits_of (bin),
       (REF SHORT BITS lb): lb := SHORTEN SHORTEN pa68_bits_of (bin),
       (REF BITS lb): lb := SHORTEN pa68_bits_of (bin),
       (REF LONG BITS lb): lb := pa68_bits_of (bin),
       (REF LONG LONG BITS lb): lb := LENG pa68_bits_of (bin),
-      (REF COMPL zz): BEGIN REAL a = SHORTEN pa68_image_real (pa68_bits_of (bin[LWB bin : LWB bin + 7]), pa68_binary64);
-                            REAL b = SHORTEN pa68_image_real (pa68_bits_of (bin[LWB bin + 8 : LWB bin + 15]), pa68_binary64); zz := a I b
-                      END,
+      (REF SHORT SHORT SHORT COMPL zz): pa68_compl_from_bin (re OF zz, im OF zz, bin),
+      (REF SHORT SHORT COMPL zz): pa68_compl_from_bin (re OF zz, im OF zz, bin),
+      (REF SHORT COMPL zz): pa68_compl_from_bin (re OF zz, im OF zz, bin),
+      (REF COMPL zz): pa68_compl_from_bin (re OF zz, im OF zz, bin),
+      (REF LONG COMPL zz): pa68_compl_from_bin (re OF zz, im OF zz, bin),
+      (REF LONG LONG COMPL zz): pa68_compl_from_bin (re OF zz, im OF zz, bin),
       (REF BOOL bb): bb := ABS bin[LWB bin] = 1,
       (REF CHAR cc): cc := pa68_char_of_bytes (bin, 1),
       (REF [] CHAR ss): FOR i FROM LWB ss TO UPB ss DO ss[i] := pa68_char_of_bytes (bin, i - LWB ss + 1) OD,

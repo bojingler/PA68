@@ -1,0 +1,37 @@
+COMMENT complread - reads the complex numbers and the short reals that tests/tools/realread-check.py makes and writes the values it
+  took them for, each part with as many digits as tell it from every other of its format, and how often the routine for
+  value errors was called: first the numbers of texts, then that many complex numbers without a format, that many
+  under one and that many reals without one, each text a line that begins with the size (1 to 6, the shortest first).
+  The names hold 1.5 before they are read into COMMENT
+BEGIN
+  INT errors := 0; on_value_error (stand_in, (REF FILE f) BOOL: (errors +:= 1; TRUE));
+  PROC show = (LONG REAL re, im) VOID: BEGIN print ((float (re, 31, 20, 5), " ", float (im, 31, 20, 5), " ", whole (errors, 0), newline)); errors := 0 END;
+  PROC in = (SIMPLIN name, BOOL pictured) VOID:
+    IF pictured THEN readf (($ +d.40de+4d x i x +d.40de+4d $, name)); read (newline) ELSE read ((name, newline)) FI;
+  PROC complex = (BOOL pictured) VOID:
+    BEGIN INT size; read ((size, space));
+          CASE size IN
+            BEGIN SHORT SHORT SHORT COMPL z := SHORT SHORT SHORT 1.5 I SHORT SHORT SHORT 1.5; in (z, pictured); show (LENG LENG LENG LENG re OF z, LENG LENG LENG LENG im OF z) END,
+            BEGIN SHORT SHORT COMPL z := SHORT SHORT 1.5 I SHORT SHORT 1.5; in (z, pictured); show (LENG LENG LENG re OF z, LENG LENG LENG im OF z) END,
+            BEGIN SHORT COMPL z := SHORT 1.5 I SHORT 1.5; in (z, pictured); show (LENG LENG re OF z, LENG LENG im OF z) END,
+            BEGIN COMPL z := 1.5 I 1.5; in (z, pictured); show (LENG re OF z, LENG im OF z) END,
+            BEGIN LONG COMPL z := LONG 1.5 I LONG 1.5; in (z, pictured); show (re OF z, im OF z) END,
+            BEGIN LONG LONG COMPL z := LONG LONG 1.5 I LONG LONG 1.5; in (z, pictured); show (SHORTEN re OF z, SHORTEN im OF z) END
+          ESAC
+    END;
+  INT plain, pictured, reals; read ((plain, pictured, reals, newline));
+  TO plain DO complex (FALSE) OD;
+  TO pictured DO complex (TRUE) OD;
+  TO reals DO
+    INT size; read (size); LONG REAL v;
+    CASE size IN
+      BEGIN SHORT SHORT SHORT REAL x := SHORT SHORT SHORT 1.5; in (x, FALSE); v := LENG LENG LENG LENG x END,
+      BEGIN SHORT SHORT REAL x := SHORT SHORT 1.5; in (x, FALSE); v := LENG LENG LENG x END,
+      BEGIN SHORT REAL x := SHORT 1.5; in (x, FALSE); v := LENG LENG x END,
+      BEGIN REAL x := 1.5; in (x, FALSE); v := LENG x END,
+      BEGIN LONG REAL x := LONG 1.5; in (x, FALSE); v := x END,
+      BEGIN LONG LONG REAL x := LONG LONG 1.5; in (x, FALSE); v := SHORTEN x END
+    ESAC;
+    show (v, LONG 1.5)
+  OD
+END

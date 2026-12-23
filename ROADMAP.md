@@ -181,9 +181,6 @@ One to three lines each, what is open and where its details are. What has been d
 
 ### Transput
 
-- [Beta 1] `get` reads a `COMPL` of the plain size only: into a name of a `LONG COMPL`, a `SHORT COMPL` and the others it
-  reads two reals, and the `I` that `put` wrote between them is `F-transput`, "unexpected character on input" (every
-  engine; RR 10.3.3.2.cc has every size; `REF COMPL` alone is an alternative of `get`).
 - [later] A format-end routine that gives the file a format of literals alone is called once: behind the literals the
   Report calls it again (RR 10.3.5.b), PA/68 fails with "the format is exhausted".
 - [0.6.0] The failure of an event routine or a format's routine whose environ has ended names where the routine was set,

@@ -1,70 +1,70 @@
 # the IR of tests/ir/listing/inline.a68 after the optimiser, each source line before the instructions made from it (doc/ir.md, The listing)
 # a source line is FILE:LINE | TEXT; again: the line was shown before; from routine N: the text of routine N, which the optimiser put here
 
-routine 1996 program at 4:1: 0 parameters, 8 slots, parent 1
+routine 2000 program at 4:1: 0 parameters, 8 slots, parent 1
 tests/ir/listing/inline.a68:4  | BEGIN
 tests/ir/listing/inline.a68:5  |   PROC square = (INT v) INT:
-  40384: enter
+  41013: enter
 tests/ir/listing/inline.a68:6  |     v * v;
 tests/ir/listing/inline.a68:7  |   INT sum := 0;
-  40385: const INT 0
-  40386: st [0:6] %40385
+  41014: const INT 0
+  41015: st [0:6] %41014
 tests/ir/listing/inline.a68:8  |   FOR k TO 4 DO
-  40387: const INT 4
-  40388: const INT 1
-  40389: st [0:3] %40388
-  40390: const INT 1
-  40391: label L2048
-  40392: ld INT [0:3]
-  40393: loop-test BOOL %40392 %40390 %40387
-  40394: brfalse %40393 L2049
+  41016: const INT 4
+  41017: const INT 1
+  41018: st [0:3] %41017
+  41019: const INT 1
+  41020: label L2062
+  41021: ld INT [0:3]
+  41022: loop-test BOOL %41021 %41019 %41016
+  41023: brfalse %41022 L2063
 tests/ir/listing/inline.a68:9  |     sum +:= square (k)
-  40395: ld INT [0:3]
-tests/ir/listing/inline.a68:6  again from routine 1997 |     v * v;
-  40396: hole INT int times (%40395 %40395)
+  41024: ld INT [0:3]
+tests/ir/listing/inline.a68:6  again from routine 2001 |     v * v;
+  41025: hole INT int times (%41024 %41024)
 tests/ir/listing/inline.a68:9  again |     sum +:= square (k)
-  40397: ld INT [0:6]
-  40398: hole INT int plus (%40397 %40396)
-  40399: st [0:6] %40398
+  41026: ld INT [0:6]
+  41027: hole INT int plus (%41026 %41025)
+  41028: st [0:6] %41027
 tests/ir/listing/inline.a68:8  again |   FOR k TO 4 DO
-  40400: loop-more BOOL %40395 %40390 %40387
-  40401: brfalse %40400 L2049
-  40402: loop-step INT %40395 %40390
-  40403: st [0:3] %40402
-  40404: br L2048
-  40405: label L2049
+  41029: loop-more BOOL %41024 %41019 %41016
+  41030: brfalse %41029 L2063
+  41031: loop-step INT %41024 %41019
+  41032: st [0:3] %41031
+  41033: br L2062
+  41034: label L2063
 tests/ir/listing/inline.a68:10 |   OD;
 tests/ir/listing/inline.a68:11 |   print ((whole (sum, 0), new_line))
-  40406: ld INT [0:6]
-  40407: unite UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL) %40406
-  40408: const INT 0
-  40409: hole [] CHAR whole (%40407 %40408)
-  40410: unite UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), PROC (REF FILE) VOID) %40409
-  40411: ld PROC (REF FILE) VOID [1:1412]
-  40412: unite UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), PROC (REF FILE) VOID) %40411
-  40413: display [] UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), PROC (REF FILE) VOID) (%40410 %40412)
-  40414: hole INT transput origin ()
+  41035: ld INT [0:6]
+  41036: unite UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL) %41035
+  41037: const INT 0
+  41038: hole [] CHAR whole (%41036 %41037)
+  41039: unite UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), PROC (REF FILE) VOID) %41038
+  41040: ld PROC (REF FILE) VOID [1:1412]
+  41041: unite UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), PROC (REF FILE) VOID) %41040
+  41042: display [] UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), PROC (REF FILE) VOID) (%41039 %41041)
+  41043: hole INT transput origin ()
 rt/prelude/standard.a68:1817 from routine 1338 |   PUB PROC print = ([] SIMPLOUT x) VOID: put (stand_out, x),
-  40415: ld REF FILE [1:1312]
-  40416: ld PROC (REF FILE, [] UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), PROC (REF FILE) VOID)) VOID [1:1442]
-  40417: call VOID %40416 (%40415 %40413)
+  41044: ld REF FILE [1:1312]
+  41045: ld PROC (REF FILE, [] UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), PROC (REF FILE) VOID)) VOID [1:1442]
+  41046: call VOID %41045 (%41044 %41042)
 tests/ir/listing/inline.a68:11 again |   print ((whole (sum, 0), new_line))
-  40418: hole VOID transput origin back (%40414)
+  41047: hole VOID transput origin back (%41043)
 tests/ir/listing/inline.a68:5  again |   PROC square = (INT v) INT:
-  40419: leave
+  41048: leave
 tests/ir/listing/inline.a68:4  again | BEGIN
-  40420: ret
+  41049: ret
 
-routine 1997 routine square at 5:17: 1 parameters, 1 slots, parent 1996, PROC (INT) INT
+routine 2001 routine square at 5:17: 1 parameters, 1 slots, parent 2000, PROC (INT) INT
 tests/ir/listing/inline.a68:5  again |   PROC square = (INT v) INT:
 tests/ir/listing/inline.a68:6  again |     v * v;
-  40421: ld INT [0:1]
-  40422: hole INT int times (%40421 %40421)
+  41050: ld INT [0:1]
+  41051: hole INT int times (%41050 %41050)
 tests/ir/listing/inline.a68:5  again |   PROC square = (INT v) INT:
-  40423: ret %40422
+  41052: ret %41051
 
 # 50 routines of the units before it that the compilation needs, a line each (pa68ir --source --all lists them whole):
-# routine 1 module STANDARD at rt/prelude/standard.a68:5:3: 909 instructions
+# routine 1 module STANDARD at rt/prelude/standard.a68:5:3: 913 instructions
 # routine 1146 routine pa68errno at rt/prelude/standard.a68:691:21: 2 instructions
 # routine 1168 routine pa68keptdone at rt/prelude/standard.a68:720:25: 2 instructions
 # routine 1175 routine at rt/prelude/standard.a68:746:15: 58 instructions
@@ -113,4 +113,4 @@ tests/ir/listing/inline.a68:5  again |   PROC square = (INT v) INT:
 # routine 1332 routine pa68putitemof at rt/prelude/standard.a68:1759:27: 221 instructions
 # routine 1336 routine pa68bitstext at rt/prelude/standard.a68:1777:25: 57 instructions
 # routine 1337 routine put at rt/prelude/standard.a68:1779:18: 600 instructions
-# routine 1365 routine pa68noheads at rt/prelude/standard.a68:2128:24: 23 instructions
+# routine 1365 routine pa68noheads at rt/prelude/standard.a68:2135:24: 23 instructions
