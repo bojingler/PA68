@@ -181,6 +181,10 @@ One to three lines each, what is open and where its details are. What has been d
 
 ### Transput
 
+- [later] A value that `put_bin` takes over the end of a line that `establish` bounds has a newline in the file there. When
+  the file is read in again it is a character 10 among those of the value, which nothing tells from a byte.
+- [later] A bounded book that is opened again after `put_bin` replaced the end of a line has a line longer than its bound:
+  `set` refuses a position beyond the bound there, though the file itself has told it.
 - [later] A format-end routine that gives the file a format of literals alone is called once: behind the literals the
   Report calls it again (RR 10.3.5.b), PA/68 fails with "the format is exhausted".
 - [0.6.0] The failure of an event routine or a format's routine whose environ has ended names where the routine was set,

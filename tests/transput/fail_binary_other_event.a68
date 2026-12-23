@@ -1,0 +1,7 @@
+# an event routine gives the file, in the middle of a value, a book that takes no binary transput: the value fails #
+BEGIN
+  FILE f; STRING text := ""; associate (f, text); INT n;
+  put_bin (f, (REPR 65, new_line, REPR 66)); reset (f);
+  on_line_end (f, (REF FILE g) BOOL: (print (("the line ends", new_line)); g := stand_in; TRUE)); get_bin (f, (LOC CHAR, n));
+  print (("not reached", new_line))
+END

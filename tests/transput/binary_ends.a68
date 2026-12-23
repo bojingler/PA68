@@ -1,0 +1,67 @@
+COMMENT The characters 10 and 12 of a text end its lines and pages, and they may be bytes of a value: binary transput takes them
+  as characters where a text was read in, and passes an end that the program made (RR 10.3.6) COMMENT
+BEGIN
+  MODE Byte = SHORT SHORT SHORT BITS, Pair = SHORT SHORT BITS;
+  FILE f; STRING text, other; INT lines := 0; CHAR k;
+  PROC byte = (INT n) Byte: SHORTEN SHORTEN SHORTEN BIN n;
+  PROC codes = (STRING what, s) VOID: BEGIN print (what); FOR i FROM LWB s TO UPB s DO print ((" ", whole (ABS s[i], 0))) OD; print (new_line) END;
+  PROC got = (INT n) VOID:
+    BEGIN Byte b; print ("  got"); TO n DO get_bin (f, b); print ((" ", whole (ABS b, 0))) OD;
+          print ((", at ", whole (page_number (f), 0), " ", whole (line_number (f), 0), " ", whole (char_number (f), 0), new_line)) END;
+  PROC given = (STRING s) VOID: (text := s; associate (f, text));
+  PROC opened = (INT status) VOID: IF status /= 0 THEN print (("the book cannot be had", new_line)) FI;
+  PROC line_end = (REF FILE g) BOOL: (lines +:= 1; FALSE);
+  STRING a = "A", b = "B", c = "C", nl = REPR 10, ff = REPR 12;
+  STRING directory = getenv ("TMPDIR"); STRING path = (directory = "" | "/tmp" | directory) + "/pa68-binary-ends.bin";
+  # a text comes back from a book as it was, whatever ends its lines and pages #
+  [] STRING texts = (a + ff + b, a + nl + ff + b, nl, ff, nl + nl + ff + ff + nl, ff + nl + ff, a + nl, a + ff);
+  FOR i TO UPB texts DO
+    given (texts[i]); codes ("text", text); got (UPB text); put_bin (f, byte (67)); close (f); codes ("  one byte more:", text)
+  OD;
+  # a byte that ends a line or a page is replaced where it stands, and the positions stay until the book is read in again #
+  given (a + nl + b + ff + c); codes ("replaced in", text);
+  got (1); put_bin (f, byte (12)); got (1); put_bin (f, byte (10)); got (1); reset (f); got (5); close (f); codes ("  text", text);
+  associate (f, text); got (5); reset (f); got (1); put_bin (f, byte (68)); close (f); codes ("  text", text);
+  # positions, and characters behind values #
+  given (a + nl + b); print (("positions", new_line));
+  got (2); got (1); backspace (f); got (1); set (f, 1, 1, 2); got (1); set (f, 1, 1, 2); get (f, k); codes ("  character", k); close (f);
+  # an end that the program made is passed, with its event routine; read in again it is a character, and no routine is called #
+  print (("a line that the program ended", new_line));
+  opened (establish (f, path, stand_back_channel, 0, 0, 0)); put_bin (f, byte (65)); newline (f); put_bin (f, byte (66));
+  reset (f); on_line_end (f, line_end); got (2); print (("  line ends: ", whole (lines, 0), new_line)); close (f);
+  opened (open (f, path, stand_back_channel)); lines := 0; on_line_end (f, line_end); got (3); print (("  line ends: ", whole (lines, 0), new_line)); close (f);
+  # the last line of a stream has a newline behind it only where one stands #
+  print (("the end of a stream", new_line));
+  opened (establish (f, path, stand_out_channel, 0, 0, 0)); put_bin (f, (byte (10), byte (12))); close (f); opened (open (f, path, stand_in_channel));
+  BEGIN on_logical_file_end (f, (REF FILE g) BOOL: GOTO ended); got (2); got (1) EXIT
+        ended: print (("  its end", new_line)) END;
+  scratch (f);
+  # binary output beyond the last page asks the routine for the physical end, not the one for the logical end #
+  print (("the end of the pages", new_line)); opened (establish (f, path, stand_back_channel, 1, 1, 2));
+  BEGIN on_logical_file_end (f, (REF FILE g) BOOL: (print (("  the logical end", new_line)); GOTO full)); on_physical_file_end (f, (REF FILE g) BOOL: GOTO full);
+        put_bin (f, (byte (10), byte (12), byte (65))) EXIT
+        full: reset (f); got (2) END;
+  scratch (f);
+  # what a routine does to the file between two values: its place counts, its mood does not #
+  PROC begin = (REF FILE g) VOID: reset (g);
+  Byte x, y; Pair pair;
+  given (a + b + nl + c); get_bin (f, (x, begin, y)); newline (f); print (("a routine of the list", new_line, "  ", whole (ABS x, 0), " ", whole (ABS y, 0)));
+  print ((", at line ", whole (line_number (f), 0), new_line)); put_bin (f, (byte (66), begin, byte (67))); newline (f); close (f); codes ("  text", text);
+  # a routine for the end of a line that says no: the line is left from where the routine has put the file #
+  print (("an event routine that moves the file", new_line)); given (""); put_bin (f, (byte (65), new_line, byte (66), new_line)); reset (f);
+  on_line_end (f, (REF FILE g) BOOL: (begin (g); FALSE)); get_bin (f, pair); print (("  ", whole (ABS pair, 0), new_line)); close (f);
+  # one that replaces the end of a line that was read in, and comes back, has changed something: it is asked again #
+  given (nl + a); got (2); put_bin (f, byte (66)); newline (f); put_bin (f, byte (67)); set (f, 1, 2, 3); lines := 0;
+  on_line_end (f, (REF FILE g) BOOL:
+    IF (lines +:= 1) = 2 THEN FALSE ELSE set (g, 1, 1, 1); put_bin (g, byte (68)); set (g, 1, 2, 3); TRUE FI);
+  got (1); close (f); print (("  asked ", whole (lines, 0), " times", new_line)); codes ("  text", text);
+  # a routine of the list, and an event routine in the middle of a value, give the file another book #
+  print (("another book", new_line));
+  PROC another = (REF FILE g) VOID: (close (g); associate (g, other));
+  given (a + nl); other := ff + c; get_bin (f, (x, another, y)); print (("  ", whole (ABS x, 0), " ", whole (ABS y, 0), new_line)); close (f);
+  given (""); other := ""; put_bin (f, (byte (65), another, byte (12))); close (f); codes ("  text", text); codes ("  other", other);
+  given (""); put_bin (f, byte (65)); newline (f); reset (f); other := nl + c;
+  on_line_end (f, (REF FILE g) BOOL: (another (g); TRUE)); get_bin (f, pair); print (("  ", whole (ABS pair, 0), new_line)); close (f);
+  opened (establish (f, path, stand_back_channel, 0, 0, 1)); other := nl + c; pair := SHORTEN SHORTEN BIN (66 * 256 + 65);
+  on_line_end (f, (REF FILE g) BOOL: (another (g); TRUE)); put_bin (f, pair); close (f); codes ("  other", other)
+END

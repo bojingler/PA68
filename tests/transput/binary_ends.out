@@ -1,0 +1,64 @@
+text 65 12 66
+  got 65 12 66, at 2 1 2
+  one byte more: 65 12 66 67
+text 65 10 12 66
+  got 65 10 12 66, at 2 1 2
+  one byte more: 65 10 12 66 67
+text 10
+  got 10, at 1 2 1
+  one byte more: 10 67
+text 12
+  got 12, at 2 1 1
+  one byte more: 12 67
+text 10 10 12 12 10
+  got 10 10 12 12 10, at 3 2 1
+  one byte more: 10 10 12 12 10 67
+text 12 10 12
+  got 12 10 12, at 3 1 1
+  one byte more: 12 10 12 67
+text 65 10
+  got 65 10, at 1 2 1
+  one byte more: 65 10 67
+text 65 12
+  got 65 12, at 2 1 1
+  one byte more: 65 12 67
+replaced in 65 10 66 12 67
+  got 65, at 1 1 2
+  got 66, at 1 2 2
+  got 67, at 2 1 2
+  got 65 12 66 10 67, at 2 1 2
+  text 65 12 66 10 67
+  got 65 12 66 10 67, at 2 2 2
+  got 65, at 1 1 2
+  text 65 68 66 10 67
+positions
+  got 65 10, at 1 2 1
+  got 66, at 1 2 2
+  got 66, at 1 2 2
+  got 10, at 1 2 1
+  character 66
+a line that the program ended
+  got 65 66, at 1 2 2
+  line ends: 1
+  got 65 10 66, at 1 2 2
+  line ends: 0
+the end of a stream
+  got 10 12, at 1 2 2
+  got  its end
+the end of the pages
+  got 10 12, at 1 1 3
+a routine of the list
+  65 65, at line 2
+  text 67 66 10 66
+an event routine that moves the file
+  16961
+  got 10 65, at 1 2 2
+  got 67, at 1 3 2
+  asked 2 times
+  text 68 65 66 10 67
+another book
+  65 12
+  text 65
+  other 12
+  2625
+  other 66 67

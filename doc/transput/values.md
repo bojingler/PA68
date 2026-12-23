@@ -155,8 +155,38 @@ and an unknown character for -1, and yield `TRUE` with an infinity beyond the la
 - No count stands before a row: the row that is read into says how many.
 - Binary transput is possible on books in memory and on files opened by their name, not on the standard input and
   output.
-- A file gets these characters as UTF-8, and the character 10 as the end of a line, which is read back as 10. So such
-  files are for PA/68 alone.
+- A file gets these characters as UTF-8. So such files are for PA/68 alone.
+- Beyond the end of the book `get_bin` calls the routine for the logical end.
+
+### Bytes that end a line or a page
+
+A character 10 or 12 of a value ends a line or a page of the text when the book is read in again: when a file is opened,
+or a string associated.
+
+Binary transput takes it for the character it is.
+
+- `get_bin` gives it, and `put_bin` replaces it. No event routine is called there.
+- The text transput sees the lines and pages, and the positions count them.
+- What `put_bin` replaces changes the lines and pages when the text is read in the next time.
+- On an output stream neither can take the place of a character, behind `backspace` or `set_char_number`: its line would
+  end there. `put_bin` fails with `F-transput`.
+
+### Positions noted before the close
+
+Once a value holds a character 10 or 12, a position noted before the book is closed is another place after the next
+opening.
+
+So use `set` with positions noted since the same opening. After the next one read the book in order.
+
+### Ends that the program makes
+
+The end of a line or a page that `newline` or `newpage` makes is no character. `get_bin` passes it and calls its event
+routine, as `get` does.
+
+Once the book is closed and read in again, such an end is a character of the text as every other.
+
+The same holds for the end of a line that `establish` bounds, where a value goes over it. So establish a file for binary
+values without bounds: `establish (f, name, stand_back_channel, 0, 0, 0)`.
 
 ### The two smallest reals
 
@@ -190,7 +220,8 @@ null characters behind a short text. `read` fills the row, and a picture needs a
 
 - `make check-lib` reads and writes generated numbers and compares them with exact rational arithmetic: ties, their
   neighbours, and the ends of the range.
+- It draws operations on books of every kind, too, and compares what binary transput gives with a model of the book
+  (`tests/tools/bookops-check.py`).
 - `tests/run`: `realread`, `expframe`, `realdigits`, `read_int_ends*` and `gnu_string_to_real`.
-- `tests/transput`: `binary*`, `binsizes`, `bytes`, `fmtround`, `readreal`, `short_reals_input`,
-  `compl_input`, `every_size*`, `bits_input`, `fail_compl_*` and
-  `fail_bits_digits`.
+- `tests/transput`: `binary*`, `binsizes`, `bytes`, `fmtround`, `readreal`, `short_reals_input`, `compl_input`,
+  `every_size*`, `bits_input`, `fail_compl_*`, `fail_bits_digits` and `fail_binary_*`.

@@ -1,36 +1,36 @@
-routine 2008 program at 6:1: 0 parameters, 1 slots, parent 1
-  39713: enter
-  39714: closure PROC (INT) VOID routine 2009 scope primal
-  39715: st [0:1] %39714
-  39716: const INT 10
-  39717: ld PROC (INT) VOID [0:1]
-  39718: call VOID %39717 (%39716)
-  39719: leave
-  39720: ret
-routine 2009 routine use at 7:14: 1 parameters, 1 slots, parent 2008, PROC (INT) VOID
-  39721: closure PROC (REF INT, REF PROC (INT) VOID, PROC (INT) VOID, INT) VOID routine 2010
-  39722: closure PROC (PROC (REF INT, REF PROC (INT) VOID, PROC (INT) VOID, INT) VOID) VOID routine 2004 link 2 scope primal
-  39723: call VOID %39722 (%39721)
-  39724: ret
-routine 2010 routine at 7:42: 4 parameters, 4 slots, parent 2009, PROC (REF INT, REF PROC (INT) VOID, PROC (INT) VOID, INT) VOID
-  39725: ld REF PROC (INT) VOID [0:2]
-  39726: ld INT [0:4]
-  39727: ld REF INT [0:1]
-  39728: ld INT [0:4]
-  39729: capture PROC (INT) VOID routine 2012 (%39726 %39727 %39728)
-  39730: check-scope %39729 %39725
-  39731: assign REF PROC (INT) VOID %39725 %39729
-  39732: void %39731
-  39733: const INT 1
-  39734: ld PROC (INT) VOID [0:3]
-  39735: call VOID %39734 (%39733)
-  39736: ret
-routine 2011 capture at 7:54: 0 parameters, 2 slots, parent 2009
-routine 2012 routine at 7:54: 1 parameters, 1 slots, parent 2011, PROC (INT) VOID
-  39737: ld REF INT [1:1]
-  39738: ld INT [0:1]
-  39739: ld INT [2:1]
-  39740: hole INT int plus (%39738 %39739)
-  39741: hole REF INT int plusab (%39737 %39740)
-  39742: void %39741
-  39743: ret
+routine 2016 program at 6:1: 0 parameters, 1 slots, parent 1
+  40738: enter
+  40739: closure PROC (INT) VOID routine 2017 scope primal
+  40740: st [0:1] %40739
+  40741: const INT 10
+  40742: ld PROC (INT) VOID [0:1]
+  40743: call VOID %40742 (%40741)
+  40744: leave
+  40745: ret
+routine 2017 routine use at 7:14: 1 parameters, 1 slots, parent 2016, PROC (INT) VOID
+  40746: closure PROC (REF INT, REF PROC (INT) VOID, PROC (INT) VOID, INT) VOID routine 2018
+  40747: closure PROC (PROC (REF INT, REF PROC (INT) VOID, PROC (INT) VOID, INT) VOID) VOID routine 2012 link 2 scope primal
+  40748: call VOID %40747 (%40746)
+  40749: ret
+routine 2018 routine at 7:42: 4 parameters, 4 slots, parent 2017, PROC (REF INT, REF PROC (INT) VOID, PROC (INT) VOID, INT) VOID
+  40750: ld REF PROC (INT) VOID [0:2]
+  40751: ld INT [0:4]
+  40752: ld REF INT [0:1]
+  40753: ld INT [0:4]
+  40754: capture PROC (INT) VOID routine 2020 (%40751 %40752 %40753)
+  40755: check-scope %40754 %40750
+  40756: assign REF PROC (INT) VOID %40750 %40754
+  40757: void %40756
+  40758: const INT 1
+  40759: ld PROC (INT) VOID [0:3]
+  40760: call VOID %40759 (%40758)
+  40761: ret
+routine 2019 capture at 7:54: 0 parameters, 2 slots, parent 2017
+routine 2020 routine at 7:54: 1 parameters, 1 slots, parent 2019, PROC (INT) VOID
+  40762: ld REF INT [1:1]
+  40763: ld INT [0:1]
+  40764: ld INT [2:1]
+  40765: hole INT int plus (%40763 %40764)
+  40766: hole REF INT int plusab (%40762 %40765)
+  40767: void %40766
+  40768: ret

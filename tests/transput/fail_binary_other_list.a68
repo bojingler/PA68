@@ -1,0 +1,6 @@
+# a routine of the list gives the file a book that takes no binary transput: the next value fails #
+BEGIN
+  FILE f; STRING text := ""; associate (f, text);
+  put_bin (f, (1, (REF FILE g) VOID: g := stand_out, 2));
+  print (("not reached", new_line))
+END

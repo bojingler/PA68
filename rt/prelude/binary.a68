@@ -5,7 +5,8 @@
     x87 format in 16 with the upper 6 zero), a boolean as 1, a character as the 4 bytes of its code
     point, a row of characters as 4 per element, a complex number as two reals.  No count precedes a row: the name read into
     decides the number (RR 10.3.6).  Output streams write these characters as they write text, so a
-    character 10 is a line end on re-input: such files are PA/68's own.  Binary transput is possible
+    character 10 is a line end on re-input, and in a book a character 12 a page end, which binary input
+    gives back: such files are PA/68's own.  Binary transput is possible
     on memory books (stand back is one) and on files opened by name, not on stand in or stand out. COMMENT
   PROC pa68_two_to = (INT n) LONG REAL:
     BEGIN LONG REAL r := LONG 1.0; IF n >= 0 THEN TO n DO r *:= LONG 2.0 OD ELSE TO -n DO r /:= LONG 2.0 OD FI; r END;
@@ -182,33 +183,109 @@
       (REF STRING ss): BEGIN INT n = (UPB bin - LWB bin + 1) OVER 4; [1 : n] CHAR t; FOR i TO n DO t[i] := pa68_char_of_bytes (bin, i) OD; ss := t END,
       (PROC (REF FILE) VOID pf): SKIP
     ESAC;
-  # a character of the book in binary mood: a line end stands for the character 10 it was written as #
-  PROC pa68_get_bin_char = (REF FILE f, REF Pa68File r, REF CHAR k) VOID:
-    IF pa68_logical_file_ended (r) THEN pa68_undefined ("binary input beyond the end of the file")
-    ELIF pa68_line_ended (r) THEN k := REPR 10; newline (f)
-    ELSE pa68_get_char (f, k)
+  COMMENT The characters of a book in binary mood.  The ends of the lines and pages that a text read in has (line_end and
+    page_end of the file's record) are characters among the others: the 10 and the 12 that stood there may be bytes of a
+    value.  So binary input gives them and binary output replaces them, and no event routine is called there; the lines
+    and pages stay as they are, and with them every position.  An end that the program made is no character: next pos
+    passes it, as it does before every character (RR 10.3.6.1.a, 10.3.6.2.a) COMMENT
+  # the characters from the position to the end of its line, whatever room establish gave the line #
+  PROC pa68_bin_ahead = (REF Pa68File r) INT:
+    IF kind OF r = pa68_memory THEN
+      INT i = pa68_line_index (r, cpos OF r); (i <= pa68_page_last (r, p OF cpos OF r) | (used OF r)[i] - c OF cpos OF r + 1 | 0)
+    ELSE pa68_ahead (r)
     FI;
+  # RR 10.3.1.3.t #
+  PROC pa68_set_bin_mood = (REF Pa68File r) VOID: BEGIN bin_mood OF r := TRUE; char_mood OF r := FALSE END;
+  # the position stands at the end of a line or a page read in: its character is given in k or replaced by k, and passed #
+  PROC pa68_bin_end = (REF Pa68File r, REF CHAR k, BOOL reading) BOOL:
+    BEGIN PROC taken = (REF INT end) VOID: BEGIN pa68_set_bin_mood (r); (reading | k := REPR end | end := ABS k) END;
+          Pa68Pos next_line = (p OF cpos OF r, l OF cpos OF r + 1, 1), next_page = (p OF cpos OF r + 1, 1, 1);
+          IF kind OF r = pa68_stream_in THEN
+            ((pa68_have_line (r, l OF cpos OF r) | (line_end OF r)[1] >= 0 | FALSE) | taken ((line_end OF r)[1]); cpos OF r := next_line; TRUE | FALSE)
+          ELIF kind OF r = pa68_memory THEN
+            INT p = p OF cpos OF r, i = pa68_line_index (r, cpos OF r); BOOL in_page = i <= pa68_page_last (r, p);
+            IF (in_page | i > UPB line_end OF r | FALSE) THEN FALSE
+            ELIF (in_page | (line_end OF r)[i] >= 0 | FALSE) THEN taken ((line_end OF r)[i]); cpos OF r := next_line; TRUE
+            ELIF p <= UPB page_end OF r THEN taken ((page_end OF r)[p]); cpos OF r := next_page; TRUE
+            ELSE FALSE
+            FI
+          ELSE FALSE
+          FI
+    END;
+  PROC pa68_bin_asked = (REF Pa68File r) VOID: (NOT bin_possible OF r | pa68_undefined ("binary transput is not possible on this file"));
+  # the moods where put bin and get bin begin, and behind a routine of their list #
+  PROC pa68_bin_mood_of = (REF Pa68File r, BOOL reading) VOID:
+    BEGIN pa68_bin_asked (r); pa68_mood_of (r, reading); pa68_set_bin_mood (r) END;
+  COMMENT An end that is no character is passed, one at a time, as next pos does it (RR 10.3.1.6.e to g): the end of the book,
+    of a page, of a line.  Behind each the characters are asked for again: a routine of the program may have given the file
+    another book, or another place in this one, where the end of a line is a character.  The bin mood is not set here but
+    where a character is transput, as the Report has it behind next pos (RR 10.3.6.1.a, 10.3.6.2.a): a routine that says
+    it has mended the end and has changed the moods alone is asked once more, finds nothing to change, and fails (D118) COMMENT
+  PROC pa68_bin_pass = (REF FILE f, REF REF Pa68File r, BOOL reading) VOID:
+    BEGIN IF (reading | pa68_logical_file_ended (r) | pa68_physical_file_ended (r)) THEN
+            IF NOT pa68_event_mended ((reading | pa68_lfe_event | pa68_pfe_event), f, r, reading) THEN
+              pa68_undefined ((reading | "binary input beyond the end of the file" | "the book has no page left (the physical file end)"))
+            FI
+          ELIF BOOL page = pa68_page_ended (r); NOT pa68_event_mended ((page | pa68_page_event | pa68_line_event), f, r, reading) THEN
+            pa68_mood_of (r, reading); (page | pa68_newpage_of (f, r) | pa68_newline_of (f, r))
+          FI;
+          pa68_bin_asked (r)
+    END;
+  COMMENT The engines hold the line of an output stream that is being written, and a character 10 or 12 ends all of it.  So
+    neither can take the place of a character there, behind backspace or set char number: the failure, and not a file
+    with another value COMMENT
+  PROC pa68_bin_over = (REF Pa68File r, [] CHAR s, INT from, n) VOID:
+    BEGIN INT over = c OF lpos OF r - c OF cpos OF r;
+          FOR i FROM from TO from + (n < over | n | over) - 1 DO
+            IF s[i] = REPR 10 OR s[i] = REPR 12 THEN
+              pa68_undefined ("a byte 10 or 12 of a value cannot replace a character of an output stream")
+            FI
+          OD
+    END;
+  PROC pa68_put_bin_of = (REF FILE f, REF REF Pa68File r, [] CHAR s) VOID:   # (the record in r as it stands behind an event routine: X122) #
+    BEGIN INT k := LWB s;
+          WHILE k <= UPB s DO
+            INT ahead = pa68_bin_ahead (r), rest = UPB s - k + 1; INT room = (ahead > 0 | ahead | pa68_room (r)); CHAR c := s[k];
+            IF room > 0 THEN
+              INT n = (room < rest | room | rest); pa68_set_bin_mood (r);
+              IF (kind OF r = pa68_stream_out | lpos OF r BEYOND cpos OF r | FALSE) THEN pa68_bin_over (r, s, k, n) FI;
+              pa68_put_run (r, s, k, n); k +:= n
+            ELIF pa68_bin_end (r, c, FALSE) THEN puts OF r +:= 1; k +:= 1
+            ELSE pa68_bin_pass (f, r, FALSE)
+            FI
+          OD
+    END;
+  PROC pa68_get_bin_of = (REF FILE f, REF REF Pa68File r, REF [] CHAR bin) VOID:
+    BEGIN INT k := 1;
+          WHILE k <= UPB bin DO
+            INT ahead = pa68_bin_ahead (r), rest = UPB bin - k + 1;
+            IF ahead > 0 THEN
+              INT n = (ahead < rest | ahead | rest), i = pa68_held (r), c = c OF cpos OF r; pa68_set_bin_mood (r);
+              FOR j TO n DO bin[k + j - 1] := (lines OF r)[i][c + j - 1] OD;
+              c OF cpos OF r +:= n; transfers OF r +:= 1; k +:= n
+            ELIF pa68_bin_end (r, bin[k], TRUE) THEN transfers OF r +:= 1; k +:= 1
+            ELSE pa68_bin_pass (f, r, TRUE)
+            FI
+          OD
+    END;
+  # (behind a routine of the list the record is looked up again before the next item, and the moods set again on it: X122) #
   PUB PROC put_bin = (REF FILE f, [] SIMPLOUT x) VOID:
-    BEGIN REF Pa68File r = pa68_rec (f);
-          IF NOT bin_possible OF r THEN pa68_undefined ("binary transput is not possible on this file") FI;
-          pa68_set_write_mood (f); bin_mood OF r := TRUE; char_mood OF r := FALSE;
+    BEGIN REF Pa68File r := pa68_rec (f); pa68_bin_mood_of (r, FALSE); BOOL stale := FALSE;
           FOR k FROM LWB x TO UPB x DO
+            IF stale THEN r := pa68_rec (f); pa68_bin_mood_of (r, FALSE); stale := FALSE FI;
             CASE x[k] IN
-              (PROC (REF FILE) VOID pf): pf (f)
-            OUT pa68_put_string (f, pa68_to_bin (x[k]))
+              (PROC (REF FILE) VOID pf): BEGIN pf (f); stale := TRUE END
+            OUT pa68_put_bin_of (f, r, pa68_to_bin (x[k]))
             ESAC
           OD
     END;
   PUB PROC get_bin = (REF FILE f, [] SIMPLIN x) VOID:
-    BEGIN REF Pa68File r = pa68_rec (f);
-          IF NOT bin_possible OF r THEN pa68_undefined ("binary transput is not possible on this file") FI;
-          pa68_set_read_mood (f); bin_mood OF r := TRUE; char_mood OF r := FALSE;
+    BEGIN REF Pa68File r := pa68_rec (f); pa68_bin_mood_of (r, TRUE); BOOL stale := FALSE;
           FOR k FROM LWB x TO UPB x DO
+            IF stale THEN r := pa68_rec (f); pa68_bin_mood_of (r, TRUE); stale := FALSE FI;
             CASE x[k] IN
-              (PROC (REF FILE) VOID pf): pf (f)
-            OUT INT n = pa68_bin_size (x[k]); [1 : n] CHAR bin;
-                FOR i TO n DO pa68_get_bin_char (f, r, bin[i]) OD;
-                pa68_from_bin (x[k], bin)
+              (PROC (REF FILE) VOID pf): BEGIN pf (f); stale := TRUE END
+            OUT [1 : pa68_bin_size (x[k])] CHAR bin; pa68_get_bin_of (f, r, bin); pa68_from_bin (x[k], bin)
             ESAC
           OD
     END;

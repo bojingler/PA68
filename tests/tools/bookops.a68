@@ -1,0 +1,100 @@
+COMMENT The program of bookops-check.py: it does operations on one book, which it reads as whole numbers from the standard
+  input behind a line with the name of the book's file, and writes what it reads from the book, the positions it is told to
+  tell and the event routines that are called.  Bytes are put and got as bits of 1, 2, 4, 8 and 16 bytes.  0 ends a case, and
+  so does the end of the book, unless the case is told to fail there; -1 ends the program.
+  The routine quiet says that it has mended an end and leaves the book as it was, in several ways: the transput that asked
+  is to fail.  The routines mended_line and mended_page do what is done where a routine says FALSE COMMENT
+BEGIN
+  FILE f; STRING path, text := ""; INT op, n, pages, lines, characters; [0 : 63, 1 : 3] INT place; [1 : 256] INT b; INT count := 0;
+  PROC size_of = (INT rest) INT: (rest >= 16 | 16 |: rest >= 8 | 8 |: rest >= 4 | 4 |: rest >= 2 | 2 | 1);
+  PROC pattern = (INT first, size) LONG BITS:   # the least significant byte first #
+    BEGIN LONG BITS v := LENG 2r0; FOR i FROM first + size - 1 BY -1 TO first DO v := (v SHL 8) OR LENG BIN b[i] OD; v END;
+  PROC put_bytes = VOID:
+    BEGIN INT k := 1;
+          WHILE k <= n DO
+            INT size = size_of (n - k + 1); LONG BITS v = pattern (k, size);
+            IF size = 1 THEN put_bin (f, SHORTEN SHORTEN SHORTEN SHORTEN v)
+            ELIF size = 2 THEN put_bin (f, SHORTEN SHORTEN SHORTEN v)
+            ELIF size = 4 THEN put_bin (f, SHORTEN SHORTEN v)
+            ELIF size = 8 THEN put_bin (f, SHORTEN v)
+            ELSE put_bin (f, v)
+            FI;
+            k +:= size
+          OD
+    END;
+  PROC gather = (LONG BITS v, INT size) VOID: BEGIN LONG BITS w := v; TO size DO b[count +:= 1] := SHORTEN ABS (w AND LENG 16rff); w := w SHR 8 OD END;
+  PROC tell_bytes = VOID: BEGIN print ("got"); FOR i TO count DO print ((" ", whole (b[i], 0))) OD; print (new_line) END;
+  PROC get_bytes = VOID:   # (told when all are there: an event routine tells in between) #
+    BEGIN SHORT SHORT SHORT BITS one; SHORT SHORT BITS two; SHORT BITS four; BITS eight; LONG BITS sixteen;
+          count := 0;
+          WHILE count < n DO
+            INT size = size_of (n - count);
+            IF size = 1 THEN get_bin (f, one); gather (LENG LENG LENG LENG one, 1)
+            ELIF size = 2 THEN get_bin (f, two); gather (LENG LENG LENG two, 2)
+            ELIF size = 4 THEN get_bin (f, four); gather (LENG LENG four, 4)
+            ELIF size = 8 THEN get_bin (f, eight); gather (LENG eight, 8)
+            ELSE get_bin (f, sixteen); gather (sixteen, 16)
+            FI
+          OD;
+          tell_bytes
+    END;
+  PROC line_told = (REF FILE g) BOOL: (print (("line end", new_line)); FALSE),
+       page_told = (REF FILE g) BOOL: (print (("page end", new_line)); FALSE);
+  FILE other; VOID (create (other, stand_back_channel)); INT way := 0, asked := 0; BOOL writes := FALSE;
+  PROC put_none = (REF FILE g) VOID: put (g, ""),
+       get_none = (REF FILE g) VOID: BEGIN [1 : 0] CHAR none; get (g, none) END;
+  PROC quiet = (REF FILE g) BOOL:
+    BEGIN asked +:= 1; IF asked > 50 THEN print (("asked for ever", new_line)); stop FI;
+          FILE copy := g; CHAR k;
+          CASE way IN
+            SKIP, put_none (g), get_none (g), put_none (copy), get_none (copy), (put_none (g); get_none (g)), (get_none (g); put_none (g)),
+            put (other, "x"), IF char_number (g) > 1 THEN backspace (g); get (g, k) FI
+          ESAC;
+          TRUE
+    END;
+  PROC moods_moved = (REF FILE g) VOID: CASE way IN SKIP, (writes | put_none (g) | get_none (g)), (writes | get_none (g); put_none (g) | put_none (g); get_none (g)) ESAC;
+  PROC mended_line = (REF FILE g) BOOL: (moods_moved (g); newline (g); TRUE),
+       mended_page = (REF FILE g) BOOL: (moods_moved (g); newpage (g); TRUE);
+  PROC character_got = VOID: BEGIN CHAR k; get (f, k); print (("character ", whole (ABS k, 0), new_line)) END;
+  PROC text_told = VOID: BEGIN print ("text"); FOR i FROM LWB text TO UPB text DO print ((" ", whole (ABS text[i], 0))) OD; print (new_line) END;
+  BOOL ended := FALSE, fails := FALSE;
+  read ((path, new_line));
+  WHILE NOT ended DO
+    PROC file_end = (REF FILE g) BOOL: (print (("file end", new_line)); (fails | FALSE | GOTO beyond));
+    PROC linked = (INT status) VOID:
+      BEGIN IF status /= 0 THEN print (("refused ", whole (status, 0), new_line)) FI;
+            on_logical_file_end (f, file_end); on_physical_file_end (f, file_end) END;
+    PROC operate = VOID:
+      CASE op IN
+        (read ((pages, lines, characters)); linked (establish (f, path, stand_back_channel, pages, lines, characters))),
+        (read ((pages, lines, characters)); linked (establish (f, path, stand_out_channel, pages, lines, characters))),
+        linked (create (f, stand_back_channel)),
+        (associate (f, text); linked (0)),
+        linked (open (f, path, stand_back_channel)),
+        linked (open (f, path, stand_in_channel)),
+        close (f),
+        flush (f),
+        text := "",
+        (read (n); FOR i TO n DO read (b[i]) OD; writes := TRUE; put_bytes),
+        (read (n); writes := FALSE; get_bytes),
+        newline (f),
+        newpage (f),
+        reset (f),
+        (read (n); place[n, ] := (page_number (f), line_number (f), char_number (f))),
+        (read (n); set (f, place[n, 1], place[n, 2], place[n, 3])),
+        backspace (f),
+        (writes := FALSE; character_got),
+        print (("at ", whole (page_number (f), 0), " ", whole (line_number (f), 0), " ", whole (char_number (f), 0), new_line)),
+        (on_line_end (f, line_told); on_page_end (f, page_told)),
+        (read (n); writes := TRUE; put (f, REPR n)),
+        text_told,
+        fails := TRUE,
+        (read (way); on_line_end (f, quiet); on_page_end (f, quiet); on_logical_file_end (f, quiet); on_physical_file_end (f, quiet)),
+        (read (way); on_line_end (f, mended_line); on_page_end (f, mended_page))
+      ESAC;
+    WHILE read (op); op > 0 DO operate OD;
+    ended := op < 0; (NOT ended | print (("done", new_line)); scratch (f))
+    EXIT
+    beyond: print (("done", new_line)); scratch (f)
+  OD
+END

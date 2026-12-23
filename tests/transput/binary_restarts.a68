@@ -1,0 +1,13 @@
+COMMENT A format that ends twice with nothing read or written in between is a failure (RR 10.3.5.b, fail_format_restart): what
+  a format-end routine reads in binary counts as read, a byte in a line and one that ends it, and so does a truth value.  The
+  routine reads, goes back and yields FALSE twice; at its third call it gives a format COMMENT
+BEGIN
+  PROC restarted = (STRING t, PROC (REF FILE) VOID look, INT line) VOID:
+    BEGIN FILE f; STRING text := t; INT ends := 0, i; associate (f, text);
+          on_format_end (f, (REF FILE g) BOOL:
+            IF (ends +:= 1) = 3 THEN set (g, 1, line, 1); getf (g, $ d $); TRUE ELSE look (g); set (g, 1, 1, 1); FALSE FI);
+          getf (f, ($ n (0) "x" $, i)); print ((whole (i, 0), " ", whole (ends, 0), new_line))
+    END;
+  PROC byte = (REF FILE g) VOID: get_bin (g, LOC SHORT SHORT SHORT BITS), truth = (REF FILE g) VOID: get (g, LOC BOOL);
+  restarted ("7", byte, 1); restarted (REPR 10 + "8", byte, 2); restarted ("T" + REPR 10 + "9", truth, 2)
+END

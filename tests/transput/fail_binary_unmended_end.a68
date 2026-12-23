@@ -1,0 +1,11 @@
+COMMENT the same where the character got is the end of a line that was read in: at the first logical end the routine goes back
+  to that character, which sets the moods of binary transput again, so that it is asked twice at the second COMMENT
+BEGIN
+  FILE f; INT asked := 0; SHORT SHORT SHORT BITS a, b, c; STRING text := REPR 10; associate (f, text);
+  PROC mended = (REF FILE g) BOOL:
+    BEGIN asked +:= 1; print (("asked on line ", whole (line_number (g), 0), new_line)); [1 : 0] CHAR none; get (g, none);
+          IF asked = 1 THEN reset (g) ELIF asked > 9 THEN stop FI;
+          TRUE
+    END;
+  on_logical_file_end (f, mended); get_bin (f, (a, b, c)); print (("not reached", new_line))
+END

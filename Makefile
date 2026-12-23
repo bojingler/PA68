@@ -744,6 +744,10 @@ check-lib: runtime $(S0)/pa68run $(S0)/pa68restyle
 > python3 tests/tools/realread-check.py --engine "$(S0)/pa68run --standard rt/prelude/standard.a68" --count 500
 > python3 tests/tools/realread-check.py --engine "$(S0)/pa68crun --standard rt/prelude/standard.a68" --long
 > python3 tests/tools/realread-check.py --engine "$(S0)/pa68nrun --opt --standard rt/prelude/standard.a68" --long
+# binary transput: generated operations on one book of every kind against a model of the book
+> python3 tests/tools/bookops-check.py --engine "$(S0)/pa68run --standard rt/prelude/standard.a68" --count 400
+> python3 tests/tools/bookops-check.py --engine "$(S0)/pa68crun --standard rt/prelude/standard.a68" --count 1600 --batch 200 --alone 8
+> python3 tests/tools/bookops-check.py --engine "$(S0)/pa68nrun --opt --standard rt/prelude/standard.a68" --count 6000 --batch 100 --alone 60
 > python3 tests/tools/realwrite-check.py --engine "$(S0)/pa68run --standard rt/prelude/standard.a68" --count 500
 > python3 tests/tools/realwrite-check.py --engine "$(S0)/pa68crun --standard rt/prelude/standard.a68" --long
 > python3 tests/tools/realwrite-check.py --engine "$(S0)/pa68nrun --opt --standard rt/prelude/standard.a68" --long
@@ -862,7 +866,7 @@ check-gc: runtime
 > python3 tests/tools/clears-check.py --compiler "$(S0)/pa68c --native --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" \
 >   --routines 521 --bare 119 --loops 315 --left 232 --strings 2 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
 > python3 tests/tools/clears-check.py --compiler "$(S0)/pa68c --native --opt --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" \
->   --routines 342 --bare 44 --loops 260 --left 209 --strings 1 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
+>   --routines 342 --bare 44 --loops 260 --left 219 --strings 1 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
 > for o in "" "--opt"; do python3 tests/tools/waits-check.py --compiler "$(S0)/pa68c --native $$o --standard rt/prelude/standard.a68 --gnu" \
 >   --waits usleep,labs,frexp,read --plain pipe,write,close --min 9 tests/run/foreign_blocking.a68 || exit 1; done
 > for o in "" "--opt"; do python3 tests/tools/waits-check.py --compiler "$(S0)/pa68c --native $$o --standard rt/prelude/standard.a68 --gnu" \

@@ -1,0 +1,12 @@
+COMMENT bytes put behind backspace on an output stream take the places of those that stand there, and what goes over the end of
+  the line follows it, a 10 and a 12 as well COMMENT
+BEGIN
+  FILE f; STRING path = (getenv ("TMPDIR") = "" | "/tmp" | getenv ("TMPDIR")) + "/pa68-back.bin"; INT n; SHORT SHORT SHORT BITS b;
+  PROC back = (INT steps) VOID: TO steps DO backspace (f) OD;
+  VOID (establish (f, path, stand_out_channel, 0, 0, 0));
+  put_bin (f, 16r0807060504030201); back (6); put_bin (f, SHORTEN 16r0f0e0d0b); set_char_number (f, 8);
+  put_bin (f, SHORTEN 16r150a1413); back (1); put_bin (f, SHORTEN SHORTEN 16r0c16);
+  put_bin (f, 5); back (8); put_bin (f, 256); close (f);
+  VOID (open (f, path, stand_in_channel));
+  TO 12 DO get_bin (f, b); print ((whole (ABS b, 0), " ")) OD; get_bin (f, n); print (("and ", whole (n, 0), new_line)); scratch (f)
+END

@@ -1,0 +1,1 @@
+fail_binary_unmended_end.a68:10:44: error F-event-not-mended: the routine given to on logical file end yields TRUE and changes nothing of the file (page 1, line 2, character 1) in task main

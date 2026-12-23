@@ -1,0 +1,67 @@
+COMMENT Every byte at every place of a value, on every kind of book (RR 10.3.6): what put_bin wrote is got again.  The bytes of a
+  value go up from the first by a step, so a run of 256 values has every byte at each of its places; the steps bring the
+  bytes 10 and 12, which end a line and a page in the text of a book, beside themselves and beside each other in either order.
+  The same bytes are the significands of reals and the code points of characters. COMMENT
+BEGIN
+  INT wrong := 0, values := 0;
+  PROC pattern = (INT size, first, step) LONG BITS:
+    BEGIN LONG BITS p := LENG 2r0;
+          FOR i FROM size - 1 BY -1 TO 0 DO p := (p SHL 8) OR LENG BIN ((first + i * step) MOD 256) OD;
+          p
+    END;
+  PROC compared = (BOOL same) VOID: (values +:= 1; (same | SKIP | wrong +:= 1));
+  # the values with the byte v at their first place: put to f, or got from it and compared #
+  PROC bits_through = (REF FILE f, BOOL put, INT v, step) VOID:
+    BEGIN SHORT SHORT SHORT BITS a = SHORTEN SHORTEN SHORTEN SHORTEN pattern (1, v, step); SHORT SHORT BITS b = SHORTEN SHORTEN SHORTEN pattern (2, v, step);
+          SHORT BITS c = SHORTEN SHORTEN pattern (4, v, step); BITS d = SHORTEN pattern (8, v, step); LONG BITS e = pattern (16, v, step);
+          IF put THEN put_bin (f, (a, b, c, d, e))
+          ELSE SHORT SHORT SHORT BITS a1; SHORT SHORT BITS b1; SHORT BITS c1; BITS d1; LONG BITS e1;
+               get_bin (f, (a1, b1, c1, d1, e1));
+               compared (a1 = a); compared (b1 = b); compared (c1 = c); compared (d1 = d); compared (e1 = e)
+          FI
+    END;
+  PROC ints_through = (REF FILE f, BOOL put, INT v) VOID:
+    BEGIN SHORT SHORT SHORT INT a = ABS SHORTEN SHORTEN SHORTEN SHORTEN pattern (1, v, 2); SHORT SHORT INT b = ABS SHORTEN SHORTEN SHORTEN pattern (2, v, 2);
+          SHORT INT c = ABS SHORTEN SHORTEN pattern (4, v, 2); INT d = ABS SHORTEN pattern (8, v, 2); LONG INT e = ABS pattern (16, v, 2);
+          IF put THEN put_bin (f, (a, b, c, d, e))
+          ELSE SHORT SHORT SHORT INT a1; SHORT SHORT INT b1; SHORT INT c1; INT d1; LONG INT e1;
+               get_bin (f, (a1, b1, c1, d1, e1));
+               compared (a1 = a); compared (b1 = b); compared (c1 = c); compared (d1 = d); compared (e1 = e)
+          FI
+    END;
+  # the lower bytes of a significand of 24, 53 and 64 bits are the pattern's; a character's code point has it in one of its bytes #
+  PROC reals_through = (REF FILE f, BOOL put, INT v) VOID:
+    BEGIN SHORT REAL a = SHORTEN REAL (2 ** 23 + SHORTEN ABS pattern (2, v, 2));
+          REAL b = 2 ** 52 + SHORTEN ABS pattern (6, v, 2);
+          LONG REAL c = LENG REAL (2 ** 47 + SHORTEN ABS pattern (5, v, 2));
+          COMPL z = - b I b; CHAR k = REPR v, m = REPR (v MOD 128 * 256 + 12), n = REPR (v MOD 16 * 65536 + 10); STRING s = k + REPR 12 + m;
+          IF put THEN put_bin (f, (a, b, c, z, k, m, n, s))
+          ELSE SHORT REAL a1; REAL b1; LONG REAL c1; COMPL z1; CHAR k1, m1, n1; STRING s1 := "...";
+               get_bin (f, (a1, b1, c1, z1, k1, m1, n1, s1));
+               compared (a1 = a); compared (b1 = b); compared (c1 = c); compared (z1 = z);
+               compared (k1 = k); compared (m1 = m); compared (n1 = n); compared (s1 = s)
+          FI
+    END;
+  PROC all_through = (REF FILE f, BOOL put) VOID:
+    FOR v FROM 0 TO 255 DO
+      FOR step FROM -2 BY 2 TO 2 DO bits_through (f, put, v, step) OD;
+      ints_through (f, put, v); reals_through (f, put, v)
+    OD;
+  PROC read_again = (REF FILE f, STRING what) VOID:
+    BEGIN wrong := values := 0; all_through (f, FALSE);
+          print ((what, ": ", whole (values, 0), " values, ", whole (wrong, 0), " wrong", new_line)) END;
+  PROC opened = (INT status) VOID: IF status /= 0 THEN print (("the book cannot be had", new_line)) FI;
+  STRING directory = getenv ("TMPDIR"); STRING path = (directory = "" | "/tmp" | directory) + "/pa68-every-byte.bin";
+  FILE f; STRING text := "";
+  all_through (stand_back, TRUE); reset (stand_back); read_again (stand_back, "stand back");
+  opened (establish (f, path, stand_back_channel, 0, 0, 0)); all_through (f, TRUE); reset (f); read_again (f, "a named book"); close (f);
+  opened (open (f, path, stand_back_channel)); read_again (f, "opened again"); reset (f); read_again (f, "read once more"); close (f);
+  opened (open (f, path, stand_in_channel)); read_again (f, "its file, on the stand in channel"); close (f);
+  associate (f, text); all_through (f, TRUE); reset (f); read_again (f, "a string"); close (f);
+  associate (f, text); read_again (f, "associated again"); close (f);
+  opened (establish (f, path, stand_out_channel, 0, 0, 0)); all_through (f, TRUE); close (f);
+  opened (open (f, path, stand_in_channel)); read_again (f, "a stream"); close (f);
+  opened (open (f, path, stand_back_channel)); read_again (f, "the same file, on the stand back channel"); scratch (f);
+  opened (establish (f, path, stand_back_channel, 1000, 50, 72)); all_through (f, TRUE); reset (f); read_again (f, "lines of 72 characters"); close (f);
+  opened (establish (f, path, stand_back_channel, 0, 0, 0)); close (f)
+END

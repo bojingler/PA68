@@ -1,0 +1,11 @@
+# the same for binary input, of a book whose lines the program has made: the routine reads no character as text #
+BEGIN
+  FILE f; INT asked := 0; SHORT BITS four; SHORT SHORT BITS two := SHORTEN SHORTEN 16r4142; VOID (create (f, stand_back_channel));
+  put_bin (f, (two, new_line, SHORTEN two, new_line, two)); reset (f);
+  PROC mended = (REF FILE g) BOOL:
+    BEGIN asked +:= 1; print (("asked on line ", whole (line_number (g), 0), new_line)); [1 : 0] CHAR none; get (g, none);
+          IF asked = 1 THEN newline (g) ELIF asked > 9 THEN stop FI;
+          TRUE
+    END;
+  on_line_end (f, mended); get_bin (f, four); print (("not reached", new_line))
+END

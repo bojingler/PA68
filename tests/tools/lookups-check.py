@@ -7,7 +7,7 @@ A `print ((i, new_line))` looked it up ten times, a fifth of its time; it looks 
 output shows that, so the native text does: a program that writes every kind of item is compiled with CMD (without
 the optimiser, which copies routines into their callers), and every routine of the path holds as many calls of the
 lookup as the rule leaves it (pa68_rec, and the routines that look the record up themselves: pa68_reading,
-pa68_set_mood, pa68_set_write_mood, pa68_set_read_mood, pa68_next_pos, pa68_put_char, pa68_put_string):
+pa68_set_mood, pa68_set_write_mood, pa68_set_read_mood, pa68_next_pos, pa68_put_char):
 
   put                 2   where it is entered, and behind a routine of its list (where the next item needs it)
   newline, newpage,   1   where they are entered (the routines of the good positions hand the record back)
@@ -22,11 +22,10 @@ pa68_set_mood, pa68_set_write_mood, pa68_set_read_mood, pa68_next_pos, pa68_put_
   pa68_write_mood_of
 
 and put writes its items through the routines that take the record (pa68_put_item_of, pa68_put_string_of,
-pa68_next_pos_of, pa68_put_char_of), not through those that look it up (pa68_put_item, pa68_put_string, pa68_next_pos,
-pa68_put_char).  The build before fails it (put held one lookup and called the others).
+pa68_next_pos_of, pa68_put_char_of), not through those that look it up (pa68_put_item, pa68_next_pos, pa68_put_char).  The build before fails it (put held one lookup and called the others).
 
 (X125) The formatless input the same way: a program that reads every kind of item is compiled beside it, and (the
-lookups now also counted in pa68_get_char, pa68_check_pos, backspace and pa68_view, the view of X124)
+lookups now also counted in pa68_check_pos, backspace and pa68_view, the view of X124)
 
   get                 4   where it is entered, before an item behind a routine of its list, behind the value-error
                           routine (the Report sets the read mood there), and the view for the terminator of a string
@@ -36,7 +35,7 @@ lookups now also counted in pa68_get_char, pa68_check_pos, backspace and pa68_vi
   checked, skip_initial_spaces, skip_spaces, read_digits, compl_read, truth_read, pa68_get_char_of, pa68_backspace_of (and pa68_check_pos_of
                           until X150, below)
 
-and neither get nor these call pa68_get_char, pa68_check_pos, pa68_next_pos, pa68_set_read_mood or backspace.  The
+and neither get nor these call pa68_check_pos, pa68_next_pos, pa68_set_read_mood or backspace.  The
 build before fails it (get held one lookup, and its routines called those that look the record up).
 
 (X150) Check pos looks the view up where a line has ended, to tell the program's line-end routine from the default,
@@ -60,6 +59,9 @@ pa68_event_mended's since X213, which gave up pa68_good_page_once with the count
   pa68_get_choice         (on input where it is tried); (the review of X236) behind the picture's own insertion, which is
                           staticized behind the literal (X214) and whose routines may give the file another book
 
+(X250) Binary transput the same way: put_bin and get_bin 2 (where entered, and behind a routine of the list),
+pa68_put_bin_of, pa68_get_bin_of, pa68_bin_pass, pa68_bin_mood_of 0; none calls one that looks the record up.
+
 and none of these calls a routine that looks the record up for a character, a mood or an alignment.  The build
 before fails it (the routines of the formatted path looked the record up at every character read)."""
 import argparse, os, re, sys, tempfile
@@ -74,11 +76,12 @@ PROGRAM = """BEGIN
   FORMAT fmt = $ 3d $;
   printf (($ 3d, x, 2d.2d, 5k, g, x, 5a, x, b, l $, i, x, s, s, b));
   printf (($ g(4), f(fmt), b("y", "n") $, i, i, b));
-  readf (($ 3d, q, 2d.2d, "x", 5a, b("y", "n"), g, l $, i, x, s, b, i))
+  readf (($ 3d, q, 2d.2d, "x", 5a, b("y", "n"), g, l $, i, x, s, b, i));
+  put_bin (stand_back, (i, new_line, x)); reset (stand_back); get_bin (stand_back, (i, new_line, x))
 END
 """
-LOOKERS = ("pa68rec", "pa68reading", "pa68setmood", "pa68setwritemood", "pa68setreadmood", "pa68nextpos", "pa68putchar", "pa68putstring",
-           "pa68getchar", "pa68checkpos", "backspace", "pa68view", "pa68opened", "space", "newline", "newpage", "setcharnumber")
+LOOKERS = ("pa68rec", "pa68reading", "pa68setmood", "pa68setwritemood", "pa68setreadmood", "pa68nextpos", "pa68putchar",
+           "pa68checkpos", "backspace", "pa68view", "pa68opened", "space", "newline", "newpage", "setcharnumber")
 WANT = {"put": 2, "newline": 1, "newpage": 1, "space": 1, "pa68goodfile": 0, "pa68goodpage": 0, "pa68goodline": 0,
         "pa68putitemof": 0, "pa68nextposof": 0, "pa68putstringof": 0, "pa68putcharof": 0, "pa68writemoodof": 0,
         "get": 4, "expectchar": 1, "pa68eventmended": 1, "peek": 0, "peekone": 0, "checked": 0, "skipinitialspaces": 0,
@@ -88,18 +91,20 @@ WANT = {"put": 2, "newline": 1, "newpage": 1, "space": 1, "pa68goodfile": 0, "pa
         "putf": 4, "getf": 4, "pa68putformatted": 2, "pa68getformatted": 3, "pa68putgeneral": 1, "pa68doformatpattern": 1,
         "pa68alignmentof": 1, "pa68getinsertionof": 1, "expect": 1, "pa68editstring": 0, "pa68copyrunof": 0,
         "pa68copycharof": 0, "pa68putinsertionof": 0, "pa68putchoice": 2, "pa68indit": 0, "pa68getchoice": 2,
-        "pa68getedited": 0, "pa68nextpicture": 2}   # (at the format's end alone: is the file still open, and which book has it)
+        "pa68getedited": 0, "putbin": 2, "getbin": 2, "pa68putbinof": 0, "pa68getbinof": 0, "pa68binpass": 0, "pa68binmoodof": 0,
+        "pa68nextpicture": 2}   # (at the format's end alone: is the file still open, and which book has it)
 FMT_PATH = ("putf", "getf", "pa68putformatted", "pa68getformatted", "pa68putedited", "pa68editstring", "copy", "writeout",
             "pa68copyrunof", "pa68copycharof", "pa68alignmentof", "pa68putinsertionof", "pa68getinsertionof", "pa68putchoice",
             "pa68putgeneral", "pa68doformatpattern", "pa68indit", "expect", "pa68getedited", "pa68getchoice")
-FMT_NOT = ("pa68getchar", "pa68putchar", "pa68checkpos", "pa68nextpos", "pa68setreadmood", "pa68setwritemood", "backspace",
+FMT_NOT = ("pa68putchar", "pa68checkpos", "pa68nextpos", "pa68setreadmood", "pa68setwritemood", "backspace",
            "space", "newline", "newpage", "setcharnumber", "pa68copychar", "pa68copyrun", "pa68alignment", "pa68putinsertion",
            "pa68getinsertion")
 GET_PATH = ("get", "expectchar", "peek", "peekone", "checked", "skipinitialspaces", "skipspaces", "readdigits", "complread",
             "truthread")
-GET_NOT = ("pa68getchar", "pa68checkpos", "pa68nextpos", "pa68setreadmood", "backspace")
+GET_NOT = ("pa68checkpos", "pa68nextpos", "pa68setreadmood", "backspace")
+BIN_PATH = ("putbin", "getbin", "pa68putbinof", "pa68getbinof", "pa68binpass", "pa68binend", "pa68binmoodof")
 PUT_CALLS = ("pa68putitemof", "pa68putstringof", "pa68nextposof", "pa68putcharof")
-PUT_NOT = ("pa68putitem", "pa68putstring", "pa68nextpos", "pa68putchar")
+PUT_NOT = ("pa68putitem", "pa68nextpos", "pa68putchar")
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--compiler", required=True); a = ap.parse_args()
@@ -129,6 +134,9 @@ def main():
         if name in calls.get("put", []): bad.append("put calls %s, which looks the record up again" % name)
     for who in GET_PATH:
         for name in GET_NOT:
+            if name in calls.get(who, []): bad.append("%s calls %s, which looks the record up again" % (who, name))
+    for who in BIN_PATH:
+        for name in FMT_NOT:
             if name in calls.get(who, []): bad.append("%s calls %s, which looks the record up again" % (who, name))
     for who in FMT_PATH:
         for name in FMT_NOT:

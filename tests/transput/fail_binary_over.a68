@@ -1,0 +1,7 @@
+COMMENT a byte 10 of a value cannot take the place of a character on an output stream, whose line would end there: a failure, and
+  not a file with another value COMMENT
+BEGIN
+  STRING path = (getenv ("TMPDIR") = "" | "/tmp" | getenv ("TMPDIR")) + "/pa68-over.bin"; FILE f; VOID (establish (f, path, stand_out_channel, 0, 0, 0));
+  put_bin (f, 5); TO 8 DO backspace (f) OD; put_bin (f, 6); print (("another value", new_line));
+  TO 8 DO backspace (f) OD; put_bin (f, 10); print (("not reached", new_line))
+END

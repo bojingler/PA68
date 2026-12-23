@@ -1,0 +1,20 @@
+FILE f, other; INT asked := 0, way := 0; VOID (create (other, stand_back_channel)); PROC byte = (INT n) SHORT SHORT SHORT BITS: SHORTEN SHORTEN SHORTEN BIN n
+PROC none = (REF FILE g) VOID: BEGIN [1 : 0] CHAR c; get (g, c) END; PROC nl = (REF FILE g) BOOL: (newline (g); TRUE), np = (REF FILE g) BOOL: (newpage (g); TRUE)
+PROC quiet = (REF FILE g) BOOL: BEGIN asked +:= 1; FILE copy := g; CHAR c; CASE way IN put (g, ""), none (g), (backspace (g); get (g, c)), put (other, "x"), put (copy, "") ESAC; asked < 9 END
+PROC begin = (INT w) VOID: BEGIN way := w; print (("asked ", whole (asked, 0), new_line)); asked := 0; on_line_end (f, quiet); on_page_end (f, quiet); on_logical_file_end (f, quiet); on_physical_file_end (f, quiet) END
+PROC two = VOID: BEGIN SHORT SHORT SHORT BITS a, b; get_bin (f, (a, b)); print (("got ", whole (ABS a, 0), " ", whole (ABS b, 0), new_line)) END
+VOID (create (f, stand_back_channel)); put_bin (f, (byte (1), new_line, byte (2))); reset (f); begin (1); two
+reset (f); begin (3); two
+reset (f); begin (4); two
+reset (f); begin (5); two
+reset (f); begin (1); on_line_end (f, (REF FILE g) BOOL: (put (g, ""); newline (g); TRUE)); two; two
+VOID (create (f, stand_back_channel)); put_bin (f, (byte (3), new_page, byte (4))); reset (f); begin (1); on_line_end (f, nl); two
+STRING path = (getenv ("TMPDIR") = "" | "/tmp" | getenv ("TMPDIR")) + "/pa68-unmended.bin"
+VOID (establish (f, path, stand_back_channel, 2, 1, 1)); begin (2); put_bin (f, (byte (5), byte (6)))
+begin (3); put_bin (f, byte (6))
+begin (5); on_line_end (f, nl); put_bin (f, byte (6))
+begin (2); on_line_end (f, nl); on_page_end (f, np); put_bin (f, (byte (6), byte (7)))
+STRING text := "a" + REPR 10 + REPR 10; associate (f, text); two; begin (1); on_logical_file_end (f, (REF FILE g) BOOL: (set (g, 1, 1, 2); on_logical_file_end (g, quiet); quiet (g)))
+two; two
+begin (1); VOID (establish (f, path + "2", stand_out_channel, 0, 0, 0)); put_bin (f, (byte (8), byte (9))); backspace (f); put_bin (f, (byte (11), byte (10), byte (13))); backspace (f); put_bin (f, byte (12))
+close (f); VOID (open (f, path + "2", stand_in_channel)); two; two; scratch (f)

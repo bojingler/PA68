@@ -1,0 +1,6 @@
+# binary input beyond the logical end: the event routine is called, and what it does not mend is a failure #
+BEGIN
+  FILE f; STRING text := REPR 65 + REPR 12; SHORT SHORT SHORT BITS b;
+  associate (f, text); on_logical_file_end (f, (REF FILE g) BOOL: (print (("the end", new_line)); FALSE));
+  TO 3 DO get_bin (f, b); print ((whole (ABS b, 0), new_line)) OD
+END

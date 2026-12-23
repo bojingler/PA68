@@ -1,0 +1,13 @@
+COMMENT the routine for the end of a line says that it has mended it, and has changed the moods of the file alone: binary output
+  asks it once more, finds nothing changed, and fails.  At the first end it mends the line as well: behind that the moods
+  are those of binary transput again, so that it is asked twice at the second, too COMMENT
+BEGIN
+  STRING path = (getenv ("TMPDIR") = "" | "/tmp" | getenv ("TMPDIR")) + "/pa68-unmended.bin"; FILE f; INT asked := 0;
+  VOID (establish (f, path, stand_back_channel, 9, 9, 3));
+  PROC mended = (REF FILE g) BOOL:
+    BEGIN asked +:= 1; print (("asked on line ", whole (line_number (g), 0), new_line)); put (g, "");
+          IF asked = 1 THEN newline (g) ELIF asked > 9 THEN stop FI;
+          TRUE
+    END;
+  on_line_end (f, mended); put_bin (f, 16r4142434445464748); print (("not reached", new_line))
+END

@@ -7,6 +7,15 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-23
 
+- **X250f**: `get bin` gives every character that `put bin` put, in a book that is read in again too. In a file on the
+  stand back channel or an associated string a byte 12 of a value was taken for the end of a page: a wrong value
+  without a word (-1.0 for -2.0), or a failure. Such a book also keeps its characters when it is written a second time,
+  and `put bin` replaces a 10 or a 12 where it stands. A line that the program ended between two values is passed with
+  its event routine, the end of a stream has no character 10 that is not there, and `get bin` calls the routine for the
+  logical end. A text with a page end and no newline before it is written back as it was read (a newline came before
+  the form feed). On an output stream a byte 10 or 12 put over a character behind `backspace` is `F-transput`: the line
+  ended there, and the file held another value. `tests/tools/bookops-check.py` holds binary transput to a model of the
+  book.
 - **X250e**: the browser's engine reads what is no number from a binary file as no number (without the check `real`):
   the NaN that an operation of a `LONG REAL` makes had the bytes of the x87 format there, which are a number in
   another, and the program got 0.

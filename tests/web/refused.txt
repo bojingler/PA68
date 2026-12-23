@@ -7,6 +7,7 @@
 abs-real-1.a68                       long-real
 affirm-real-1.a68                    long-real
 atan-1.a68                           long-real
+binary_every_byte.a68                long-real
 binsizes.a68                         long-real
 compl-1.a68                          long-real
 compl.a68                            long-real
