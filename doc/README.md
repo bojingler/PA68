@@ -50,6 +50,7 @@ interface, vector storage and diagnostics.
 | Your question | Document |
 |---|---|
 | How does the library work inside? | [libraries/inside.md](libraries/inside.md) |
+| How do the engines keep the rules for reals? | [floating/inside.md](floating/inside.md) |
 
 ### The checks
 
