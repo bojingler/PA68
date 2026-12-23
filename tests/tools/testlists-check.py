@@ -367,7 +367,7 @@ def self_test(tree, doc, spec):
     # (the review of X238, F2) targets that hand a row's tests to a compiler or a dump only: the listing (check-ir), the
     # levels and the homes of the native text (check-maps), the devices' texts of the IR (check-vec)
     def rowid(rid): return next(l for l in rows if l.startswith("| %s | " % rid))
-    for rid, tg, tests in (("P1", "check-ir", None), ("W1", "check-maps", None), ("W15", "check-vec", " `tests/run/mixed_forms.a68` ")):
+    for rid, tg, tests in (("P1", "check-ir", None), ("I1", "check-maps", None), ("I15", "check-vec", " `tests/run/mixed_forms.a68` ")):
         rr = rowid(rid); cc = rr.split("|")
         cc = cc[:3] + [tests if tests else cc[3]] + [" `%s` " % tg] + [" - "] + cc[6:]
         cases.append(("%s run by %s alone, which runs none of its tests" % (rid, tg), tree.derived(**{doc: text.replace(rr, "|".join(cc), 1)}),
