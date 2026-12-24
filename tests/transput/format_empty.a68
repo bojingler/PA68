@@ -1,0 +1,26 @@
+COMMENT format_empty - a format text without a frame is one empty picture (RR 10.3.4.1.1.a to d, spread 088) and is
+  treated as every format is: without a value nothing happens (a); a value finds no picture, and the format begins again
+  as long as its routine changes something of the file (b); a routine that jumps is called for the next value (c); as
+  the format of a format pattern it is passed over (d) COMMENT
+BEGIN
+  # (a) #
+  printf ($ "(a) [" $); printf ($ $); printf ($ "]" l $);
+  # (b) #
+  BEGIN
+    STRING t; FILE f; associate (f, t); INT calls := 0;
+    on_format_end (f, (REF FILE g) BOOL: (calls +:= 1; (calls < 3 | put (g, "-"); FALSE | putf (g, $ d $); TRUE)));
+    putf (f, ($ $, 7)); close (f);
+    print (("(b) [", t, "] ", whole (calls, 0), " calls", new_line))
+  END;
+  # (c) #
+  BEGIN
+    STRING t; FILE f; associate (f, t); INT calls := 0;
+    on_format_end (f, (REF FILE g) BOOL: (calls +:= 1; (calls < 3 | GOTO again); putf (g, $ d $); TRUE));
+    putf (f, $ $);
+  again:
+    putf (f, 7); close (f);
+    print (("(c) [", t, "] ", whole (calls, 0), " calls", new_line))
+  END;
+  # (d) #
+  printf (($ "(d) " f ($ $) "!", d l $, 7))
+END

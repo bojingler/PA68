@@ -152,8 +152,8 @@ Where a value finds no picture left, the routine given to `on_format_end` is cal
 A value may wait for a pattern that the format does not have:
 
 - `$ "a" $` is repeated without end, as the Report has it.
-- `$ 0 (d) $`, which writes nothing, fails with `F-event-not-mended`.
-- `$ $`, which is empty, fails with `F-transput`.
+- `$ 0 (d) $`, which writes nothing, and `$ $`, which is one empty picture, fail with `F-event-not-mended`, unless
+  [the file has changed](events.md#a-format-that-begins-again).
 
 ## A format given while another is read
 

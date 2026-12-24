@@ -7,6 +7,9 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-24
 
+- **X255b**: the format `$ $` is one empty picture and begins again as every format does: its second end with nothing
+  changed is `F-event-not-mended`, where it was `F-transput`, "the format is empty", at the first, also where the
+  routine for `on format end` had changed the file.
 - **X255a**: a routine for `on format end` that ends in a jump is called again where the next value meets the same
   end. The program failed there with `F-event-not-mended`, as if the format had begun again with nothing changed. The
   two ends of a format that begins again are compared for one waiting value: a value that is transput, and a jump, end

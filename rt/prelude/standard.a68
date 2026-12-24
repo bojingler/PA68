@@ -2720,10 +2720,7 @@ DEF
                              IF (mended | (open | fdepth OF now = 0 | TRUE) | FALSE) THEN   # (closed, or another book without a format) #
                                r := now; pa68_not_mended (pa68_format_event, r); found := TRUE
                              ELIF now ISNT was THEN r := now   # (it gave the file another book, whose format goes on: X126) #
-                             ELIF NOT mended THEN
-                               IF ntext OF s = 0 THEN pa68_undefined ("the format is empty"); found := TRUE
-                               ELSE pos OF s := q OF s := r OF s := 1; depth OF s := 0
-                               FI
+                             ELIF NOT mended THEN pos OF s := q OF s := r OF s := 1; depth OF s := 0   # (also an empty picture, $ $: X255) #
                              ELIF fgen OF r = gen THEN pa68_not_mended (pa68_format_event, r); found := TRUE   # (Foundation 3.8: whatever else it changed) #
                              ELSE format_ended := TRUE
                              FI

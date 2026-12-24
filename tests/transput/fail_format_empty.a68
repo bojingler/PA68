@@ -1,0 +1,8 @@
+COMMENT fail_format_empty - an empty format that begins again for a value ends again with nothing of the file changed: the
+  failure of every format that takes no value (Foundation 3.8), at its second end and without a second call COMMENT
+BEGIN
+  STRING t; FILE f; associate (f, t); INT calls := 0;
+  on_format_end (f, (REF FILE g) BOOL: (calls +:= 1; print (("call ", whole (calls, 0), new_line)); FALSE));
+  putf (f, ($ $, 1));
+  print (("not reached", new_line))
+END

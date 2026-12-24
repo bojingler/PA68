@@ -1,33 +1,33 @@
 routine 2021 program at 5:1: 0 parameters, 1 slots, parent 1
-  40877: enter
-  40878: closure PROC (INT) VOID routine 2022 scope primal
-  40879: st [0:1] %40878
-  40880: const INT 10
-  40881: ld PROC (INT) VOID [0:1]
-  40882: call VOID %40881 (%40880)
-  40883: leave
-  40884: ret
+  40861: enter
+  40862: closure PROC (INT) VOID routine 2022 scope primal
+  40863: st [0:1] %40862
+  40864: const INT 10
+  40865: ld PROC (INT) VOID [0:1]
+  40866: call VOID %40865 (%40864)
+  40867: leave
+  40868: ret
 routine 2022 routine use at 6:14: 1 parameters, 1 slots, parent 2021, PROC (INT) VOID
-  40885: closure PROC (REF INT, PROC (INT) VOID) VOID routine 2023
-  40886: closure PROC (PROC (REF INT, PROC (INT) VOID) VOID) VOID routine 2017 link 2 scope primal
-  40887: call VOID %40886 (%40885)
-  40888: ret
+  40869: closure PROC (REF INT, PROC (INT) VOID) VOID routine 2023
+  40870: closure PROC (PROC (REF INT, PROC (INT) VOID) VOID) VOID routine 2017 link 2 scope primal
+  40871: call VOID %40870 (%40869)
+  40872: ret
 routine 2023 routine at 6:42: 2 parameters, 3 slots, parent 2022, PROC (REF INT, PROC (INT) VOID) VOID
-  40889: enter
-  40890: closure PROC (INT) INT routine 2024
-  40891: st [0:3] %40890
-  40892: const INT 1
-  40893: ld PROC (INT) INT [0:3]
-  40894: call INT %40893 (%40892)
-  40895: ld PROC (INT) VOID [0:2]
-  40896: call VOID %40895 (%40894)
-  40897: leave
-  40898: ret
+  40873: enter
+  40874: closure PROC (INT) INT routine 2024
+  40875: st [0:3] %40874
+  40876: const INT 1
+  40877: ld PROC (INT) INT [0:3]
+  40878: call INT %40877 (%40876)
+  40879: ld PROC (INT) VOID [0:2]
+  40880: call VOID %40879 (%40878)
+  40881: leave
+  40882: ret
 routine 2024 routine plus at 6:55: 1 parameters, 1 slots, parent 2023, PROC (INT) INT
-  40899: ld REF INT [1:1]
-  40900: deref INT %40899
-  40901: ld INT [0:1]
-  40902: hole INT int plus (%40900 %40901)
-  40903: ld INT [2:1]
-  40904: hole INT int plus (%40902 %40903)
-  40905: ret %40904
+  40883: ld REF INT [1:1]
+  40884: deref INT %40883
+  40885: ld INT [0:1]
+  40886: hole INT int plus (%40884 %40885)
+  40887: ld INT [2:1]
+  40888: hole INT int plus (%40886 %40887)
+  40889: ret %40888
