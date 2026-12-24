@@ -7,7 +7,8 @@ document names, for every item of those lists, the tests that hold it.
 
 | Rule | Section |
 |---|---|
-| transput events reported as mended (Amendment 2, §3.8) | [below](#transput-events-reported-as-mended) |
+| transput events reported as mended (Amendments 2 and 6, §3.8) | [below](#transput-events-reported-as-mended) |
+| a format that begins again (Amendment 7, §3.8) | [below](#a-format-that-begins-again) |
 | `deadlock` with durable callbacks (Amendment 3, §4.3) | [below](#deadlock-with-durable-callbacks) |
 | the reserved words of the extensions (Amendment 6, §1.7) | [below](#the-reserved-words-of-the-extensions) |
 | labels and completers in a module (Amendment 4, §4.10) | [below](#labels-and-completers-in-a-module) |
@@ -84,7 +85,7 @@ second call.
 | E7 | "a routine that returns `TRUE` having changed nothing": the physical end, of a stream and of a named book under a format | `tests/transput/fail_pages_true.a68`, `tests/transput/fail_pages_true_formatted.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped`, `check-testlists` | ref aot jit opt workers |
 | E8 | "a routine that returns `TRUE` having changed nothing": the page end | `tests/transput/fail_not_mended_page.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped`, `check-testlists` | ref aot jit opt workers |
 | E9 | "a routine that returns `TRUE` having changed nothing": the line end in formatless output, in `check pos` and for a number | `tests/transput/fail_not_mended_line.a68`, `tests/transput/fail_not_mended_check_pos.a68`, `tests/transput/fail_not_mended_item.a68`, `tests/transput/fail_not_mended_term.a68`, `tests/transput/fail_not_mended_itself.a68`, `tests/transput/fail_not_mended_mood.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped`, `check-testlists` | ref aot jit opt workers |
-| E10 | "at the first test after its return, without a second call": the format end, and a format restarted by `FALSE` that takes no value | `tests/transput/fail_not_mended_format.a68`, `tests/transput/fail_not_mended_format_once.a68`, `tests/transput/fail_format_restart.a68`, `tests/transput/fail_format_no_picture.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped`, `check-testlists` | ref aot jit opt workers |
+| E10 | "at the first test after its return, without a second call": the format end | `tests/transput/fail_not_mended_format.a68`, `tests/transput/fail_not_mended_format_once.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped`, `check-testlists` | ref aot jit opt workers |
 | E11 | "with equivalent failure outcomes (§5.11.1) in every configuration of §10.7": the tests of E6 to E10 | `tests/transput/fail_not_mended_lfe.a68`, `tests/transput/fail_not_mended_stream.a68`, `tests/transput/fail_pages_true.a68`, `tests/transput/fail_pages_true_formatted.a68`, `tests/transput/fail_not_mended_page.a68`, `tests/transput/fail_not_mended_line.a68`, `tests/transput/fail_not_mended_check_pos.a68`, `tests/transput/fail_not_mended_item.a68`, `tests/transput/fail_not_mended_format.a68`, `tests/transput/fail_not_mended_format_once.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped`, `check-testlists` | ref aot jit opt workers |
 | E14 | "`on format end` returning `TRUE` without a new format": having changed nothing, and having changed something | `tests/transput/fail_not_mended_format.a68`, `tests/transput/fail_not_mended_format_once.a68`, `tests/transput/fail_format_exhausted.a68`, `tests/transput/fail_format_end_moved.a68`, `tests/transput/fail_format_end_read.a68`, `tests/transput/fail_format_end_closed.a68`, `tests/transput/fail_format_end_other_book.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped`, `check-testlists` | ref aot jit opt workers |
 
@@ -120,6 +121,28 @@ A conversion key given again is no change, and PA/68 has no second one: `fail_no
 - In E20 the routine is given by itself, at another place of the text, and by another routine.
 - E21 also has a value that takes no room, a format brought to the same place again, and a transput of no values under
   it.
+
+### A format that begins again
+
+Behind `FALSE`, or without a routine, the format begins again. §3.8 compares its next end with the last one, for the
+value that waits.
+
+| Id | Item | Tests | Run by | §10.7 |
+|---|---|---|---|---|
+| E23 | "For a format that begins again they shall include, each with a value waiting: a format that takes no value, with a routine that returns `FALSE` having changed nothing" | `tests/transput/fail_format_restart.a68`, `tests/transput/fail_format_empty.a68`, `tests/transput/fail_format_end_nested.a68`, `tests/transput/fail_format_end_left.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped`, `check-testlists` | ref aot jit opt workers |
+| E24 | "and with no routine given, which fail at the second end without a second call" | `tests/transput/fail_format_no_picture.a68`, `tests/transput/fail_format_empty_default.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped`, `check-testlists` | ref aot jit opt workers |
+| E25 | "a routine that returns `FALSE` many times, each time after a change of the file, which is called every time": the position, what is written, an event routine, the terminator | `tests/transput/format_end_changes.a68`, `tests/transput/binary_restarts.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped`, `check-testlists` | ref aot jit opt workers |
+| E26 | "a routine that reads, takes the position back and returns `FALSE`, which fails at the second end": a character by `get`, also under an empty format, bytes by `get_bin` | `tests/transput/fail_format_restart_read.a68`, `tests/transput/fail_format_restart_moods.a68`, `tests/transput/fail_format_restart_read_bin.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped`, `check-testlists` | ref aot jit opt workers |
+| E27 | "a routine that gives the file a format that takes no value either and returns `FALSE`, which is called again" | `tests/transput/format_end_changes.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped`, `check-testlists` | ref aot jit opt workers |
+| E28 | "values that take no room in the book, each of which meets the end of the format anew": on output and on input | `tests/transput/event_paths.a68`, `tests/transput/format_end_left.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped`, `check-testlists` | ref aot jit opt workers |
+| E29 | "and a routine that ends in a jump, followed by a transput that meets the same end, for which the routine is called again": also out of a replicator and out of the line-end routine | `tests/transput/format_end_left.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped`, `check-testlists` | ref aot jit opt workers |
+
+- E23 has a literal, the empty picture, a value that a routine of the format transputs before the second end, and an end
+  that a jump has left before.
+- In E23, E25, E26, E27 and E29 the routine counts its calls. In E26 `get_bin` leaves the file in the binary mood at the
+  first call, which is a change, and at the second none.
+- `tests/repl/format_end_left.in`, `format_end_read.in` and `format_end_moods.in` have the jump and the reading in a
+  session.
 
 ### Events that the Report does not test again
 
@@ -357,7 +380,7 @@ with one golden, so these tests hold PA/68's documented policy wherever they run
 
 | Id | Item | Tests | Run by | §10.7 |
 |---|---|---|---|---|
-| K1 | "transput event not mended (§3.8)": the row `F-event-not-mended` of `spec/manifest.md` 7, held by the tests of E6 to E10 | `tests/transput/fail_not_mended_line.a68`, `tests/transput/fail_not_mended_lfe.a68`, `tests/transput/fail_pages_true.a68`, `tests/transput/fail_not_mended_format.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped`, `check-testlists` | ref aot jit opt workers |
+| K1 | "transput event not mended, or a format that begins again with nothing changed (§3.8)": the row `F-event-not-mended` of `spec/manifest.md` 7, held by the tests of E6 to E10, E23 and E24 | `tests/transput/fail_format_restart.a68`, `tests/transput/fail_format_no_picture.a68`, `tests/transput/fail_not_mended_line.a68`, `tests/transput/fail_not_mended_lfe.a68`, `tests/transput/fail_pages_true.a68`, `tests/transput/fail_not_mended_format.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped`, `check-testlists` | ref aot jit opt workers |
 | K2 | "a program that waits while a durable callback exists (§4.3)": the row for `deadlock` of `spec/manifest.md` 7 | `tests/ffi/deadlock_durable_waits.a68`, `tests/ffi/callbacks_ticker.a68` | `check-testlists`, `check-ffi` | ref aot jit opt workers |
 | K3 | "a yield that depends on how §9.1 takes an integral operand at a size where widening is not total": `spec/manifest.md` 6 and 7, against the exact model's values | `tests/run/mixed_forms.a68`, `tests/run/mixed_fp8_fp4.a68`, `tests/run/fail_beyond_fp8_x_plus_k.a68` | `check-run`, `check-c`, `check-native-run`, `check-jit`, `check-opt`, `check-shipped`, `check-testlists` | ref aot jit opt workers |
 
@@ -415,8 +438,8 @@ engine.
 
 ### What it cannot hold
 
-- How many rows an item needs. Rows such as E1 to E10 and I1 to I4 divide one item by event or by size, and a missing
-  one is not told.
+- How many rows an item needs. Rows such as E1 to E10, E23 and I1 to I4 divide one item by event or by size, and a
+  missing one is not told.
 - Whether a test does what its row says.
 
 Whoever changes this document reads those.

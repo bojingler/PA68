@@ -224,8 +224,8 @@ An event routine may jump, as in `GOTO done`. Two things can be wrong with the c
 ## How this is checked
 
 - `tests/transput`: `event_mended`, `event_written`, `event_paths`, `event_view`, `event_given_other`, `event_places`,
-  `format_restarts` and `format_end_left` have routines that change something. `fail_not_mended_*` and
-  `fail_format_end_*` have those that do not.
+  `format_restarts` and `format_end_left` have routines that change something. `fail_not_mended_*`, `fail_format_end_*`,
+  `fail_format_restart*` and `fail_format_empty*` have those that do not.
 - `tests/run`: `event_alive`, `event_loops` and `format_scope_alive` have the environs that live, `fail_event_*`,
   `fail_labels_*` and `fail_format_scope_*` those that have ended.
 - `tests/transput/fail_origin_*` has the places of failures.

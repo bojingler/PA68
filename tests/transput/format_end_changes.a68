@@ -1,0 +1,26 @@
+COMMENT format_end_changes - a routine for on format end that yields FALSE is called at every end of the format, as often
+  as it changes something of the file (Foundation 3.8): the format takes no value, and the value waits.  Ten calls each,
+  each of which changes one thing: (a) the position, (b) what is written, the position taken back, (c) another event
+  routine, (d) the string terminator, (e) the format, to one that takes no value either; and (f) on input the position.
+  At its eleventh call the routine gives a format that takes the value COMMENT
+BEGIN
+  PROC try = (STRING name, FORMAT first, PROC (REF FILE, INT) VOID change) VOID:
+    BEGIN STRING t; FILE f; associate (f, t); INT calls := 0;
+          on_format_end (f, (REF FILE g) BOOL: IF (calls +:= 1) > 10 THEN putf (g, $ d $); TRUE ELSE change (g, calls); FALSE FI);
+          putf (f, (first, 7)); close (f);
+          print ((name, " [", t, "] ", whole (calls, 0), " calls", new_line))
+    END;
+  try ("(a)", $ "" $, (REF FILE g, INT n) VOID: space (g));
+  try ("(b)", $ "" $, (REF FILE g, INT n) VOID: (put (g, "+"); backspace (g)));
+  PROC one = (REF FILE g) BOOL: FALSE, other = (REF FILE g) BOOL: (SKIP; FALSE);
+  try ("(c)", $ "" $, (REF FILE g, INT n) VOID: on_page_end (g, (ODD n | one | other)));
+  try ("(d)", $ "" $, (REF FILE g, INT n) VOID: make_term (g, n * "x"));
+  try ("(e)", $ "" $, (REF FILE g, INT n) VOID: putf (g, $ "" $));
+  # (f) #
+  BEGIN
+    STRING t := "abcdefghij7"; FILE f; associate (f, t); INT calls := 0, i := 0;
+    on_format_end (f, (REF FILE g) BOOL: IF (calls +:= 1) > 10 THEN getf (g, $ d $); TRUE ELSE get (g, LOC CHAR); FALSE FI);
+    getf (f, ($ "" $, i));
+    print (("(f) ", whole (i, 0), " ", whole (calls, 0), " calls", new_line))
+  END
+END

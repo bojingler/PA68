@@ -2,7 +2,7 @@
 """testlists-check.py [--doc doc/testlists.md] [--spec spec/foundation_specification.md] [--self-test]
 
 (X238) The record of the Foundation's test lists (doc/testlists.md: Foundation 1.3.1 section 10.3's lists for its
-Amendments 2 to 5, Amendment 1's rule of section 4.3, section 10.4's category 4) against the tree, one row an item of a
+Amendments 2 to 7, Amendment 1's rule of section 4.3, section 10.4's category 4) against the tree, one row an item of a
 list:
 
   | Id | Item | Tests | Run by | §10.7 |

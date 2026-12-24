@@ -4,7 +4,7 @@
 
 **Status:** Draft, true of the implementation it is released with; it becomes final, and the
 diagnostic codes frozen, at Beta 1 (`ROADMAP.md`, the table of releases). It says, construct by construct, what of the
-Foundation Specification (Release 1.3.1 with its Amendments 1 to 6), of the Revised Report it builds on, of Companion M (`spec/modules.md`) and
+Foundation Specification (Release 1.3.1 with its Amendments 1 to 7), of the Revised Report it builds on, of Companion M (`spec/modules.md`) and
 of Companion F (`spec/foreign_interface.md`) the implementation does: implemented, or excluded by name with the reason
 and the place where a program meets the exclusion. It restates nothing: the specification says what a construct means,
 `spec/manifest.md` what PA/68 chooses where the Report leaves the choice, `doc/diagnostics.md` what each code means.
@@ -102,9 +102,9 @@ and the whole check (`make check`) runs it on every change.
 | `associate` with the Report's rows of characters and with the name of a string (D64) | chosen | `tests/transput/associate.a68`; the string receives the text at every new line and at `close` |
 | conversion keys (RR 10.3.1.2.d, 10.3.1.3.dd) | chosen | one key, which every channel has: a character is its own external character, the external text is UTF-8. A key that `standconv` has not yielded is undefined (`F-transput`) |
 | the pages, lines and characters that `establish` is given (D111) | yes | they bound a stream on the stand out channel and a named book on the stand back channel: writing behind the last page calls `on physical file end`, `F-transput` without a routine; a size not above 0 is no bound, an extension (manifest 12, `tests/transput/establish_pages.a68`) |
-| `backspace`, `set char number` on an output stream | chosen | the position steps back in the line being written, not behind what has been written out (`F-transput` there; manifest 12, `doc/transput.md`) |
+| `backspace`, `set char number` on an output stream | chosen | the position steps back in the line being written, not behind what has been written out, and nothing is put in the place of that (`F-transput` there; manifest 12, `doc/transput.md`) |
 | the length of a line of an output stream | chosen | no end: a line of an output stream goes on (`doc/transput.md`); three programs of the MC Test Set that write until the line ends are not run (section 12) |
-| an event routine that yields `TRUE` and has changed nothing (Foundation §3.8, Amendments 2 and 6) | yes | `F-event-not-mended`; what counts as a change is the Foundation's, what the message names is in manifest 12 (`doc/testlists.md`, “Transput events reported as mended”) |
+| an event routine that yields `TRUE` and has changed nothing, and a format that begins again and ends again for the same value with nothing changed (Foundation §3.8, Amendments 2, 6 and 7) | yes | `F-event-not-mended`; what counts as a change is the Foundation's, what the message names is in manifest 12 (`doc/testlists.md`, “Transput events reported as mended” and “A format that begins again”) |
 | events: `on logical file end`, `on physical file end`, `on page end`, `on line end`, `on format end`, `on value error`, `on char error` | yes | |
 | an event routine whose environ has ended, called by the file (D74) | chosen | `F-scope` where the file calls it, whatever the environ is: a range, a clause of labels, a loop's control, the specification of a conformity clause; a routine of a format likewise |
 | a `FILE` value and its event routines (D75) | yes | a copy of a `FILE` has event routines of its own and shares the position with the original |
@@ -232,7 +232,7 @@ and the whole check (`make check`) runs it on every change.
 | Construct | Status | Where a program meets it |
 |---|---|---|
 | diagnostics as `FILE:LINE:COLUMN: error CODE: MESSAGE`, codes per family (O-2.1, O-2.4) | yes | `doc/diagnostics.md`, held to the sources by `make check-codes`; from Beta 1 on every code keeps its meaning, its class and its number (`tests/codes.frozen`, D131) |
-| the tests that Foundation §10.3 lists for Amendments 2 to 6, Amendment 1's rule of §4.3 and §10.4's category 4 (Foundation §10.2: requirements linked to their tests) | yes | `doc/testlists.md`, a row an item, held to the tests and to the targets that run them by `make check-testlists`; the items no test can hold in PA/68, and where a test pins what differs from the Foundation's words, stand there as findings for the owner |
+| the tests that Foundation §10.3 lists for Amendments 2 to 7, Amendment 1's rule of §4.3 and §10.4's category 4 (Foundation §10.2: requirements linked to their tests) | yes | `doc/testlists.md`, a row an item, held to the tests and to the targets that run them by `make check-testlists`; the items no test can hold in PA/68, and where a test pins what differs from the Foundation's words, stand there as findings for the owner |
 | the statuses 0 to 3 and 70 to 72 (O-3.4) | yes | `doc/options.md`; the tools that dump a pass end with 3 where a text is refused, and a fault of the compiler's verifier is 70 |
 | the check set: `bounds`, `overflow`, `real` (O-4.1) | otherwise | those three names (`--check`, `PR check LIST PR`); the scope, nil, undefined-value and assertion checks of O-4.1 are always on and have no names (D78: `--check=nil` is refused); there is no isolation check (section 7) |
 | the standard environment given with an option of its own (D79) | chosen | `--standard`; a unit of the standard environment given with `--prelude` is `E-MOD-16` |

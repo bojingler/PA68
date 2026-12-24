@@ -7,6 +7,9 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-24
 
+- **X255f**: Amendment 7 of the Foundation, the owner's text: a format that begins again after `FALSE` and comes to
+  its end for the same value with nothing of the file changed is a failure (§3.8). `doc/testlists.md` names the tests
+  of its list, and the manifest and the conformance statement have the rows.
 - **X255e**: what the routine for `on format end` has read is no change of the file any more when the format begins
   again: a routine that reads, goes back and yields `FALSE` was called for ever, and fails with `F-event-not-mended`
   at the second end. One that reads on moves the position, which is a change. The read and the write mood are no part
