@@ -1116,15 +1116,33 @@ static int root_file(const char *path, const struct root *r) {
   free(b);
   return ok ? 0 : -1;
 }
+/* the name by which the loader is given an object made in a directory of its own below TMPDIR (path): it reads $ORIGIN,
+   $LIB and $PLATFORM in a path, so where the name has a dollar sign the directory's parent is named by a descriptor,
+   which is the result, to be closed behind the load; else -1.  The directory's own name stays: the loader takes two
+   objects of one name for one */
+int pa_x_ffi_for_loader(char *to, size_t cap, const char *path) {
+  const char *own = strrchr(path, '/');
+  while (own && own > path && own[-1] != '/') own--;
+  int up = -1;
+  if (own && own > path && strchr(path, '$')) {
+    char dir[4400];
+    snprintf(dir, sizeof dir, "%.*s", (int)(own - path), path);
+    up = open(dir, O_PATH | O_DIRECTORY | O_CLOEXEC);
+  }
+  if (up >= 0) snprintf(to, cap, "/proc/self/fd/%d/%s", up, own); else snprintf(to, cap, "%s", path);
+  return up;
+}
 /* the root of the holes' object obj, written to path, with the libraries the helper has listed: 0 where it is.  Of the holes'
-   names those the root defines as functions become NULL: such a hole is not where the loader binds it (as_linked) */
-static int root_write(const char *path, const char *obj, const char *listing, char **holes, size_t nholes) {
+   names those the root defines as functions become NULL: such a hole is not where the loader binds it (as_linked).  dir: the
+   descriptor of pa_x_ffi_for_loader for obj */
+static int root_write(const char *path, const char *obj, const char *listing, char **holes, size_t nholes, int *dir) {
   struct root r = { NULL, 0, NULL, 0, NULL, 0, 0 };
   struct library_list l;
   size_t size = 0;
   char *b = file_bytes(obj, &size);
   for (size_t k = 0; k < pre_n; k++) if (pre_spans[k].name && strchr(pre_spans[k].name, '/')) root_need(&r, pre_spans[k].name);   /* (the system's page has no path) */
-  root_need(&r, obj);
+  char named[4400]; const int up = pa_x_ffi_for_loader(named, sizeof named, obj);
+  root_need(&r, named); *dir = up;
   if (b) root_needs_of(&r, b, size); else r.failed = 1;
   list_read(&l, obj, listing, &r);
   root_storage(&r, &l);
@@ -1240,11 +1258,16 @@ int64_t pa_x_ffi_link_run(int64_t unused) {
   open_error[0] = 0;
   process_once();
   const int deep = !sanitized();
-  if (deep && root_write(root, obj, listing, fresh, holes) != 0) {
+  int dir_of_obj = -1;
+  if (deep && root_write(root, obj, listing, fresh, holes, &dir_of_obj) != 0) {
     snprintf(open_error, sizeof open_error, "%s: %s", root, strerror(errno));
+    if (dir_of_obj >= 0) close(dir_of_obj);
     link_clean(dir); free(fresh); free(sig.s); return 3;
   }
-  void *h = deep ? dlopen(root, RTLD_NOW | RTLD_GLOBAL | RTLD_DEEPBIND) : dlopen(obj, RTLD_NOW | RTLD_GLOBAL);
+  char named[4400]; const int up = pa_x_ffi_for_loader(named, sizeof named, deep ? root : obj);
+  void *h = dlopen(named, RTLD_NOW | RTLD_GLOBAL | (deep ? RTLD_DEEPBIND : 0));
+  if (up >= 0) close(up);
+  if (dir_of_obj >= 0) close(dir_of_obj);
   if (!h) {
     const char *e = dlerror(); size_t n = e ? strlen(e) : 0;
     if (n >= sizeof open_error) n = sizeof open_error - 1;

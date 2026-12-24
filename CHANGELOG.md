@@ -7,6 +7,10 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-24
 
+- **X256c**: the interactive engine starts the C compiler, `readelf` and `objcopy` without a shell, so `TMPDIR` may name a
+  directory with a blank, a quote, a semicolon or `$(...)`, which was run as a command; the wrappers and the link helper
+  take such names too. A C symbol `main` in a hole is `E-FFI-17` on every engine (a linked program called itself, an
+  interpreter crashed), no engine exports its `main`, and an input whose object cannot be built leaves nothing behind.
 - **X256b**: a unit given to a session with `--standard` is treated as one given with `--prelude`, by both engines: elaborated
   before the first prompt, told once where it does not compile, and the session does not begin (status 2) where it fails
   or stops. The interpreting session left it to the first input, whose failure it seemed, told an error at every input

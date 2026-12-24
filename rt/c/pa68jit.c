@@ -5,10 +5,14 @@
 #define _GNU_SOURCE
 #include "pa68rt.h"
 #include <dlfcn.h>
+#include <errno.h>
+#include <fcntl.h>
 #include <signal.h>
+#include <spawn.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/wait.h>
 #include <unistd.h>
 extern void pa68rt_init(void);
 extern int64_t pa_native_checks;
@@ -32,11 +36,9 @@ int pa_x_jit_roots(int k, char **base, char **top) {   /* the data stack that is
 static void jit_cleanup(void) {
   if (!jit_ready || getenv("PA68I_KEEP")) return;
   char path[360];
-  for (int64_t k = 0; k <= jit_last; k++) {
-    snprintf(path, sizeof path, "%s/a%lld.s", jit_dir, (long long)k); unlink(path);
-    snprintf(path, sizeof path, "%s/a%lld.o", jit_dir, (long long)k); unlink(path);
-    snprintf(path, sizeof path, "%s/a%lld.so", jit_dir, (long long)k); unlink(path);
-  }
+  static const char *const made[] = { "s", "o", "so", "r", "n", "h.s", "dl" };   /* (all but the third where a build has failed) */
+  for (int64_t k = 0; k <= jit_last; k++)
+    for (size_t j = 0; j < sizeof made / sizeof made[0]; j++) { snprintf(path, sizeof path, "%s/a%lld.%s", jit_dir, (long long)k, made[j]); unlink(path); }
   rmdir(jit_dir);
 }
 
@@ -131,23 +133,53 @@ extern void pa_x_session_last(void);
    copies, _environ: round four, the third review's F8).  Writes base.h.s, base.n and base.dl: 2 where a C object is
    among them, 1 where calls alone, 0 where nothing needs a stub, -1 where it cannot be made */
 extern void *pa_x_ffi_hole_at(const char *name);
+extern int pa_x_ffi_for_loader(char *to, size_t cap, const char *path);
 extern size_t pa_x_ffi_hole_count(void);
-/* (X235, the second review's F10) the C compiler run with SIGCHLD at its default: a program may have set it to be
-   ignored, and then system() cannot wait for its child */
-static int jit_system(const char *cmd) {
-  struct sigaction dfl, old;
+/* (X256) a program started and waited for: 0 where it ended with 0.  No shell stands between: the names of the
+   session's files begin with what TMPDIR names, which may have any character, and each goes to the program as an
+   argument of its own.  OUT, where it is not NULL, takes the standard output.  The signals as system() has them: SIGCHLD
+   at its default meanwhile (a program may have set it to be ignored, and then no child can be waited for: X235, the
+   second review's F10), an interrupt of the terminal left to the program started, which has this process's own
+   dispositions of the two.  (The environment through the loader, as rt/c/pa68ffi.c has it.) */
+static int jit_run(const char *out, char *const argv[]) {
+  struct sigaction dfl, ign, chld, intr, quit;
   memset(&dfl, 0, sizeof dfl); dfl.sa_handler = SIG_DFL; sigemptyset(&dfl.sa_mask);
-  sigaction(SIGCHLD, &dfl, &old);
-  int r = system(cmd);
-  sigaction(SIGCHLD, &old, NULL);
+  ign = dfl; ign.sa_handler = SIG_IGN;
+  posix_spawn_file_actions_t fa; posix_spawnattr_t at;
+  if (posix_spawn_file_actions_init(&fa) != 0) return -1;
+  if (posix_spawnattr_init(&at) != 0) { posix_spawn_file_actions_destroy(&fa); return -1; }
+  sigaction(SIGCHLD, &dfl, &chld); sigaction(SIGINT, &ign, &intr); sigaction(SIGQUIT, &ign, &quit);
+  sigset_t back; sigemptyset(&back);
+  if (intr.sa_handler != SIG_IGN) sigaddset(&back, SIGINT);
+  if (quit.sa_handler != SIG_IGN) sigaddset(&back, SIGQUIT);
+  char ***env = dlsym(RTLD_DEFAULT, "environ");
+  pid_t pid; int st = 0, r = -1;
+  int e = posix_spawnattr_setsigdefault(&at, &back);
+  if (e == 0) e = posix_spawnattr_setflags(&at, POSIX_SPAWN_SETSIGDEF);
+  if (e == 0 && out) e = posix_spawn_file_actions_addopen(&fa, 1, out, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+  if (e == 0) e = posix_spawnp(&pid, argv[0], &fa, &at, argv, env ? *env : NULL);
+  if (e == ENOEXEC) {   /* (a script without a line that names its shell, which any shell starts: the names stay arguments) */
+    size_t n = 0; while (argv[n]) n++;
+    char *by_shell[n + 4]; by_shell[0] = "sh"; by_shell[1] = "-c"; by_shell[2] = "\"$0\" \"$@\""; memcpy(by_shell + 3, argv, (n + 1) * sizeof *argv);
+    e = posix_spawn(&pid, "/bin/sh", &fa, &at, by_shell, env ? *env : NULL);
+  }
+  if (e == 0) {
+    pid_t ended;
+    while ((ended = waitpid(pid, &st, 0)) < 0 && errno == EINTR) {}
+    if (ended == pid && WIFEXITED(st)) r = WEXITSTATUS(st);
+  } else {
+    pa_write_cstr(2, "pa68i: "); pa_write_cstr(2, argv[0]); pa_write_cstr(2, ", which the object of an input is built with, cannot be started: ");
+    pa_write_cstr(2, strerror(e)); pa_write_cstr(2, "\n");
+  }
+  sigaction(SIGCHLD, &chld, NULL); sigaction(SIGINT, &intr, NULL); sigaction(SIGQUIT, &quit, NULL);
+  posix_spawn_file_actions_destroy(&fa); posix_spawnattr_destroy(&at);
   return r;
 }
 static int jit_stubs(const char *base) {
   if (pa_x_ffi_hole_count() == 0) return 0;
-  char path[400], cmd[1600], line[8192];
-  snprintf(cmd, sizeof cmd, "readelf -rW %s.o > %s.r", base, base);
-  if (jit_system(cmd) != 0) return -1;
-  snprintf(path, sizeof path, "%s.r", base);
+  char path[400], object[400], line[8192];
+  snprintf(object, sizeof object, "%s.o", base); snprintf(path, sizeof path, "%s.r", base);
+  if (jit_run(path, (char *[]){ "readelf", "-rW", object, NULL }) != 0) return -1;
   FILE *r = fopen(path, "r");
   if (!r) return -1;
   snprintf(path, sizeof path, "%s.h.s", base);
@@ -193,8 +225,8 @@ static int jit_stubs(const char *base) {
   if (bad) return -1;
   if (!getenv("PA68I_KEEP")) { snprintf(path, sizeof path, "%s.r", base); unlink(path); }
   if (n > 0) {
-    snprintf(cmd, sizeof cmd, "objcopy --redefine-syms=%s.n %s.o", base, base);
-    if (jit_system(cmd) != 0) return -1;
+    char names[440]; snprintf(names, sizeof names, "--redefine-syms=%s.n", base);
+    if (jit_run(NULL, (char *[]){ "objcopy", names, object, NULL }) != 0) return -1;
   }
   return n == 0 ? 0 : data > 0 ? 2 : 1;
 }
@@ -204,15 +236,14 @@ static int64_t jit_build(const uint32_t *s, size_t len, size_t stride, int64_t s
   snprintf(path, sizeof path, "%s.s", base);
   FILE *f = fopen(path, "w"); if (!f) return -1;
   put_chars(f, s, len, stride); if (fclose(f) != 0) return -1;
-  char cmd[1600]; snprintf(cmd, sizeof cmd, "cc -c %s.s -o %s.o", base, base);
+  char object[360], stub[360], shared[360], list[400];
+  snprintf(object, sizeof object, "%s.o", base); snprintf(stub, sizeof stub, "%s.h.s", base); snprintf(shared, sizeof shared, "%s.so", base);
   pa68_sys_flush(1); pa68_sys_flush(2);
-  if (jit_system(cmd) != 0) return -1;
+  if (jit_run(NULL, (char *[]){ "cc", "-c", path, "-o", object, NULL }) != 0) return -1;
   int stubs = jit_stubs(base);
   if (stubs < 0) return -1;
-  if (stubs == 2) snprintf(cmd, sizeof cmd, "cc -shared -Wl,--dynamic-list=%s.dl %s.o %s.h.s -o %s.so", base, base, base, base);   /* (the listed objects the loader's, every other symbol bound in the object, as -Bsymbolic binds it) */
-  else if (stubs) snprintf(cmd, sizeof cmd, "cc -shared -Wl,-Bsymbolic %s.o %s.h.s -o %s.so", base, base, base);
-  else snprintf(cmd, sizeof cmd, "cc -shared -Wl,-Bsymbolic %s.o -o %s.so", base, base);
-  if (jit_system(cmd) != 0) return -1;
+  snprintf(list, sizeof list, "--dynamic-list=%s.dl", base);   /* (the listed objects the loader's, every other symbol bound in the object, as -Bsymbolic binds it) */
+  if (jit_run(NULL, (char *[]){ "cc", "-shared", "-Xlinker", stubs == 2 ? list : "-Bsymbolic", "-o", shared, object, stubs ? stub : NULL, NULL }) != 0) return -1;
   if (!getenv("PA68I_KEEP")) {
     snprintf(path, sizeof path, "%s.s", base); unlink(path); snprintf(path, sizeof path, "%s.o", base); unlink(path);
     snprintf(path, sizeof path, "%s.h.s", base); unlink(path); snprintf(path, sizeof path, "%s.n", base); unlink(path);
@@ -232,7 +263,9 @@ int64_t pa_x_jit_load_chars(const uint32_t *s, size_t len, size_t stride, int64_
   if (built != 0) return built;
   if (last) pa_x_session_last();   /* (F6b-2) the process's last entry: its failure or stop is the process's end (rt/c/pa68par.c) */
   snprintf(path, sizeof path, "%s.so", base);
-  void *h = dlopen(path, RTLD_NOW | RTLD_GLOBAL);
+  char named[400]; int up = pa_x_ffi_for_loader(named, sizeof named, path);
+  void *h = dlopen(named, RTLD_NOW | RTLD_GLOBAL);
+  if (up >= 0) close(up);
   if (!h) { pa_write_cstr(2, "pa68i: "); pa_write_cstr(2, dlerror()); pa_write_cstr(2, "\n"); return -2; }
   void (*fn)(void) = (void (*)(void))dlsym(h, entry);
   if (!fn) { pa_write_cstr(2, "pa68i: no entry "); pa_write_cstr(2, entry); pa_write_cstr(2, "\n"); return -2; }

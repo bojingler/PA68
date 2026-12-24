@@ -175,10 +175,10 @@ $(S0)/pa68ir: $(S0)/pa68ir.o $(S0)/listing.o $(S0)/targets.o $(S0)/openclc.o $(S
 # what an engine that loads a program's C libraries exports: the names of the runtime (rt/c/pa68ffinames.h, which
 # check-generated holds to the runtime's objects), which the objects of the JIT and the holes onto the runtime are bound
 # to, and no other of its thousands of names, which a library's weak reference or its plug-in would find
-# (tests/tools/exports-check.py)
+# (tests/tools/exports-check.py); not main, the start of a program and of the engine, which no hole can name
 ENGINE_EXPORTS := -Wl,--dynamic-list=$(RT)/pa68exports.list
 $(RT)/pa68exports.list: rt/c/pa68ffinames.h Makefile | $(RT)
-> { echo "{"; sed -n 's/^  "\(.*\)",$$/  \1;/p' $<; echo "};"; } > $@
+> { echo "{"; sed -n '/^  "main",$$/d; s/^  "\(.*\)",$$/  \1;/p' $<; echo "};"; } > $@
 $(S0)/pa68run: $(S0)/pa68run.o $(S0)/targets.o $(S0)/cabi.o $(S0)/interp.o $(S0)/values.o $(S0)/widenum.o $(S0)/numtext.o $(S0)/bignum.o $(S0)/realmath.o $(S0)/platform.o $(S0)/foreigncalls.o $(FRONT_OBJS) $(S0)/driver.o $(S0)/sysio.o $(RT)/pa68ffi.o $(RT)/pa68platform.o $(RT)/pa68exports.list
 > $(GA68) $(GA68FLAGS) $(filter-out %.list,$^) -ldl $(ENGINE_EXPORTS) -o $@
 # the interactive engine hosts the JIT (X6b): the runtime is linked in, its entry points and thread-local state exported to the loaded objects
@@ -676,7 +676,8 @@ fuzz-ffi: runtime $(S0)/pa68run $(S0)/pa68i $(S0)/pa68jrun
 > python3 tests/tools/ffi-gen.py --build $(S0) --seed $(SEED) --count $(COUNT) --jobs 16 --out $(FUZZ_OUT)/ffi
 check-native-run: runtime $(S0)/pa68run $(S0)/pa68jrun
 > python3 tests/tools/names-check.py --engine "$(S0)/pa68run --standard rt/prelude/standard.a68" --engine "$(S0)/pa68crun --standard rt/prelude/standard.a68" \
->   --engine "$(S0)/pa68nrun --standard rt/prelude/standard.a68" --engine "$(S0)/pa68nrun --opt --standard rt/prelude/standard.a68" --engine "$(S0)/pa68jrun --standard rt/prelude/standard.a68"
+>   --engine "$(S0)/pa68nrun --standard rt/prelude/standard.a68" --engine "$(S0)/pa68nrun --opt --standard rt/prelude/standard.a68" --engine "$(S0)/pa68jrun --standard rt/prelude/standard.a68" \
+>   --session "$(S0)/pa68i --standard rt/prelude/standard.a68" --session "$(S0)/pa68i --native --standard rt/prelude/standard.a68"
 > python3 tests/tools/run-check.py --engine $(S0)/pa68nrun --prereq $(PREREQ) --no-corpus --flags "--standard rt/prelude/standard.a68" \
 >   --gnu-prelude rt/prelude/ga68compat.a68 --own tests/run/*.a68 tests/run/*.a68.md tests/transput/*.a68 --jobs 32 --timeout 300
 check-native-corpus: runtime

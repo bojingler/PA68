@@ -130,7 +130,10 @@ into a library.
 | Name | What happens |
 |---|---|
 | of the form the compilers give a program's own routines and tables, such as `pa_r1` or `r1` | `E-FFI-17`; [the forms](diagnostics/modules.md#e-ffi-17) |
+| `main` | `E-FFI-17`: a compiled program has a `main` of its own, which the hole would call |
 | of a thread-local object, such as `errno` | refused, because it has no single address |
+
+A library may have a function called `main` and call it. To reach it from a program, give it another name in C.
 
 A library that needs a name of PA/68's runtime is refused too: those names are not for foreign code.
 

@@ -1,2 +1,2 @@
-module_named.a68:6:26: error E-FFI-17: a hole onto C names a symbol of the form the compilers give the routines, frames and tables of a program (pa_r1, pa_a1_r2, r1, pa68m_...), which the definition in the program itself would answer
-module_named.a68:6:52: error E-FFI-17: a hole onto C names a symbol of the form the compilers give the routines, frames and tables of a program (pa_r1, pa_a1_r2, r1, pa68m_...), which the definition in the program itself would answer
+module_named.a68:6:26: error E-FFI-17: a hole onto C names a symbol of the form the compilers give the routines, frames and tables of a program (main, pa_r1, pa_a1_r2, r1, pa68m_...), which the definition in the program itself would answer
+module_named.a68:6:52: error E-FFI-17: a hole onto C names a symbol of the form the compilers give the routines, frames and tables of a program (main, pa_r1, pa_a1_r2, r1, pa68m_...), which the definition in the program itself would answer

@@ -1,4 +1,5 @@
 > set
 >                   +4
 > pa68i: the library pa68nosuchlibrary of a link pragmat is not found (libpa68nosuchlibrary.so, in the -L directories or those of the system)
+> T
 > 

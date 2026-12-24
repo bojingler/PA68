@@ -4,7 +4,7 @@ dynamic symbol tables, read from the files, because a name that is exported and 
 where a library happens to have it too.
 
   engines   an engine that loads a program's libraries (the reference interpreter, the interactive engine) exports the names of
-            PA/68's runtime (rt/c/pa68ffinames.h, which check-generated holds to the runtime's own objects) and beside them
+            PA/68's runtime (rt/c/pa68ffinames.h, which check-generated holds to the runtime's own objects; not main) and beside them
             only names the C library's objects have, which it is linked with: its copies of their data, and functions the
             linker exports because they have them.  The interactive engine exports every name of the list: the objects it
             makes of a program's inputs are bound to them;
@@ -45,6 +45,7 @@ def main():
     names = set(re.findall(r'^  "([A-Za-z_][A-Za-z0-9_]*)",$', open(a.names).read(), re.M))
     bad, looked = [], []
     if len(names) < 100: bad.append("%s: only %d names read" % (a.names, len(names)))
+    names.discard("main")   # (the start of a program, among the runtime's names for the link; an engine exports its own to nobody)
     system = {}
     def of_system(path):
         for s in shared(path):

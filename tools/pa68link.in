@@ -56,7 +56,7 @@ say () { echo "$tool: $mark$*" >&2; }
 for d in "${dirs[@]}"; do
   [ -n "$d" ] || { say "an empty -L value names no directory (-L DIR says where the libraries lie)"; exit 1; }   # (F6: -L "" took the next word)
 done
-L=(); RL=(); for d in "${dirs[@]}"; do L+=("-L$d"); RL+=("-Wl,-rpath-link,$d"); done
+L=(); RL=(); for d in "${dirs[@]}"; do L+=("-L$d"); RL+=(-Xlinker -rpath-link -Xlinker "$d"); done   # (a name of a file is no part of a -Wl, list: it may have a comma)
 l=(); declare -A seen=(); declare -A user=()
 for k in "${!names[@]}"; do
   n=${names[$k]}; [ "${kinds[$k]}" = u ] && user[$n]=1
@@ -78,7 +78,7 @@ if [ $shared = 0 ] && [ -n "$reserved" ]; then
   # the table: a word for every symbol of the objects' holes but the runtime's names, each once (no sort: GNU sort costs
   # 40 ms a start on a large machine); awk says how many
   holes=$( { [ ${#objects[@]} -eq 0 ] || objdump -r -j .data.rel.ro.pa68_holes "${objects[@]}" 2> /dev/null; } |
-    awk -v table="$work/holes.s" 'BEGIN { getline w < ARGV[1]; while ((getline w < ARGV[1]) > 0) r[w] = 1; ARGV[1] = ""; n = 0
+    table="$work/holes.s" awk 'BEGIN { table = ENVIRON["table"]; getline w < ARGV[1]; while ((getline w < ARGV[1]) > 0) r[w] = 1; ARGV[1] = ""; n = 0
                                          print "        .section .data.rel.ro,\"aw\"\n        .p2align 3" > table }
       $2 ~ /^R_X86_64_/ && !($3 in r) && !seen[$3]++ { print "        .quad " $3 > table; n++ }
       END { print "        .section .note.GNU-stack,\"\",@progbits" > table; print n }' "$reserved" -)
@@ -96,7 +96,7 @@ if [ "$holes" -gt 0 ] && [ ${#cobjs[@]} -gt 0 ]; then
   refused=0
   while IFS=$'\t' read -r o s; do
     say "the C symbol $s of a formal hole is defined by the object $o given to the link, which the engines that load a program's libraries cannot see (put the object into a library, and name the library in a link pragmat)"; refused=1
-  done < <(for o in "${cobjs[@]}"; do nm -g --defined-only "$o" 2> /dev/null | awk -v o="$o" '{ print o "\t" $NF }'; done |
+  done < <(for o in "${cobjs[@]}"; do nm -g --defined-only "$o" 2> /dev/null | o="$o" awk '{ print ENVIRON["o"] "\t" $NF }'; done |
            awk -F '\t' 'NR == FNR { split($0, w, " "); if (w[1] == ".quad") h[w[2]] = 1; next } ($2 in h) && !seen[$2]++' "$work/holes.s" - | LC_ALL=C sort -t $'\t' -k 2)
   [ $refused = 0 ] || exit 1
 fi
@@ -250,7 +250,7 @@ fi
 # ---- a program: its question beside its link (it costs the processor 10 ms for one hole, 35 for 4000, not the clock) ----
 question=""
 if [ "$holes" -gt 0 ] || { [ -n "$reserved" ] && [ ${#l[@]} -gt 0 ]; }; then
-  js=(); for o in "${cobjs[@]}"; do js+=("-Wl,--just-symbols=$o"); done   # (F4: their symbols, no relocation of them)
+  js=(); for o in "${cobjs[@]}"; do js+=(-Xlinker "--just-symbols=$o"); done   # (F4: their symbols, no relocation of them)
   asked "$work/q.err" "$work/q.so" "$work/holes.s" "${js[@]}" -shared -Wl,-z,defs -Wl,--no-allow-shlib-undefined -Wl,-Bsymbolic & question=$!
 fi
 # the names of the program stay its own: the linker would export one that a library defines or asks for too, and the
@@ -259,8 +259,8 @@ fi
 own=()
 if [ ${#l[@]} -gt 0 ]; then
   pobjs=(); for a in "${args[@]}"; do case "$a" in *.o) [[ " ${cobjs[*]} " == *" $a "* ]] || pobjs+=("$a");; esac; done
-  { echo "{ local:"; nm -g --defined-only "${pobjs[@]}" 2> /dev/null | awk 'NF == 3 { print $3 ";" }'; echo "};"; } > "$work/own.map"
-  own=(-Wl,--exclude-libs,libpa68rt.a:libpa68sys.a "-Wl,--version-script,$work/own.map")
+  { echo "{ local:"; nm -g --defined-only "${pobjs[@]}" 2> /dev/null | awk 'NF == 3 && $1 ~ /^[0-9a-f]+$/ && length($1) == 16 { print $3 ";" }'; echo "};"; } > "$work/own.map"
+  own=(-Wl,--exclude-libs,libpa68rt.a:libpa68sys.a -Xlinker "--version-script=$work/own.map")
 fi
 linked "$work/err" "$out" "${args[@]}" "${own[@]}"; st=$?
 # what the question refuses the program is refused (an error of the modules' objects, E-MOD-2 or 9, is told by the

@@ -348,6 +348,7 @@ static const char *const pa_ffi_runtime_names[] = {
   "pa_x_ffi_done",
   "pa_x_ffi_drop",
   "pa_x_ffi_fits",
+  "pa_x_ffi_for_loader",
   "pa_x_ffi_get_int",
   "pa_x_ffi_get_long_real",
   "pa_x_ffi_get_real",

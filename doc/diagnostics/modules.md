@@ -120,5 +120,6 @@ A C symbol of one of these forms would meet a routine or a table of the program 
 | the same | the same | `entry`, `level_check`, `globals`, `npos`, `npos_count`, `unit_name`, `native_entry`, `native_globals`, `native_global_count`, `native_checks`, `program`, `pos`, `unit_checks_of` |
 | the C backend | nothing | `r1`, `th1`, `g1`, `str1`, `str_1_2n`, `str_1_2v`, `copy_1`, `assign_1`, `init_1`, `variant_1`, `scope_1` |
 | a module compiled apart | | whatever begins with `pa68m_`, `pa68d_` or `pa68n_` |
+| both backends | | `main`, where a compiled program starts |
 
 A C function of your own that has such a name: rename it, or call it through another one.

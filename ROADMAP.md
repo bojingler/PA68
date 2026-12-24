@@ -285,8 +285,10 @@ One to three lines each, what is open and where its details are. What has been d
   anew with the allocator preloaded breaks one of a fixed size and one that counts, so it needs the program's word.
 - [Beta 2] Under the compiled session a row handed to C is given back by the program's own `free` where a hole names a
   library's: the text says `call free`. Remedy: a helper of the runtime for it.
-- [later] An archive's member that defines a name of a native program's routines (`pa_r17`) is refused by the native link
-  alone ("multiple definition").
+- [later] An archive's member that defines a name of a native program's routines (`pa_r17`) or of the runtime
+  (`pa68_sys_write`) is refused by the links of compiled programs alone ("multiple definition"); one that refers to a
+  name of the runtime weakly finds it there alone; and a static library written in Rust whose code catches a panic ends
+  such a program, because the runtime's copy of Rust's library ends the process at a panic.
 - [Beta 2] In a session, a later input that names another hidden function of an archive's member that an earlier input
   linked links the member again (its constructor runs again, its state is another): the earlier object does not export a
   hidden function, so the later link takes the member anew (X235's second review, F5's edge; a function of default

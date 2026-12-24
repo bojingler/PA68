@@ -50,6 +50,14 @@ mark () {
 }
 tune=$(cat "$here/cpu.tune" 2>/dev/null || true)
 # (M3) the facts of an object the wrappers made: its kind, its engine, its libraries (a section .pa68, not loaded)
+# the C text compiled: by its name, or from the standard input where the name has a quote, a backslash or a newline (the C
+# compiler writes the name of its file as it is into the assembler's lines beside an asm statement)
+compiled () {   # compiled TEXT OBJECT
+  case "$1" in
+    *[\"\\]*|*$'\n'*) @CC@ @CFLAGS@ -c -x c - -o "$2" < "$1";;
+    *) @CC@ @CFLAGS@ -c "$1" -o "$2";;
+  esac
+}
 facts () { readelf -p .pa68 "$1" 2>/dev/null | sed -n 's/^ *\[ *[0-9a-f]*\] *pa68 //p' || true; }
 # (M3) the objects of the program and of the modules compiled separately, each once, with the runtime and the libraries;
 # a failed link that names a digest's symbol, a module's registration or a module's names is told as the error of the
@@ -99,7 +107,7 @@ if [ $compile_only = 1 ]; then
   base="${out%.o}"
   ${PA68_TOOL_WRAP:-} "$here/pa68c" --module $tune -o "$base.c" "${args[@]}"
   mark "$base.c"
-  @CC@ @CFLAGS@ -c "$base.c" -o "$out"
+  compiled "$base.c" "$out"
   exit 0
 fi
 ${PA68_TOOL_WRAP:-} "$here/pa68c" $tune -o "$out.c" "${args[@]}"
@@ -109,6 +117,6 @@ ${PA68_TOOL_WRAP:-} "$here/pa68c" $tune -o "$out.c" "${args[@]}"
 libs=$(sed -n '\#^/\* pa68 \(link\|object\|profile\): #!q; s#^/\* pa68 link: \(.*\) \*/$#-l\1#p' "$out.c")
 mapfile -t named < <(sed -n '\#^/\* pa68 \(link\|object\|profile\): #!q; s#^/\* pa68 object: \(.*\) \*/$#\1#p' "$out.c")
 mark "$out.c"
-@CC@ @CFLAGS@ -c "$out.c" -o "$out.o"   # (M3: the program's object, which a later link alone may take with new objects of its modules)
+compiled "$out.c" "$out.o"   # (M3: the program's object, which a later link alone may take with new objects of its modules)
 there "${named[@]}" || exit 1
 link "$out" "$out.o" "${named[@]}" "${objs[@]}"
