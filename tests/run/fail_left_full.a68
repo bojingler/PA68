@@ -1,0 +1,6 @@
+COMMENT fail_left_full - a file is left open with a line that the system refuses at the end of the run, on a device without space:
+  the failure is told there, with the descriptor of the file, and the status is 1 (D73) COMMENT
+BEGIN
+  FILE f; VOID (establish (f, "/dev/full", stand_out_channel, 0, 0, 0)); put (f, "a line that stays");
+  print (("the program is through", new_line))
+END

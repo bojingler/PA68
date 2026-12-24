@@ -466,6 +466,7 @@ static const char *const pa_ffi_runtime_names[] = {
   "pa_x_ipow",
   "pa_x_isa_level",
   "pa_x_jit_args_chars",
+  "pa_x_jit_end",
   "pa_x_jit_frame_linked",
   "pa_x_jit_init",
   "pa_x_jit_line",

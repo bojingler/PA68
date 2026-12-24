@@ -1,0 +1,7 @@
+COMMENT fail_left_full_fails - a run that has failed keeps its failure: nothing is said of the line that the system refuses behind it COMMENT
+BEGIN
+  FILE f; VOID (establish (f, "/dev/full", stand_out_channel, 0, 0, 0)); put (f, "a line that stays");
+  [1 : 2] INT a; INT i := 3;
+  print (("the program is not through", new_line));
+  a[i] := 1
+END

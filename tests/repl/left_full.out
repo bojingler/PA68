@@ -1,0 +1,3 @@
+> > input 2:1:26: error F-division-by-zero: integral division by zero in task main
+> the session goes on> 
+pa68: error F-transput: the file of descriptor 3 cannot be written: No space left on device

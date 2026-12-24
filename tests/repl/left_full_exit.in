@@ -1,0 +1,3 @@
+INT fd := fcreate ("/dev/full", 8r644)
+fputs (fd, "a line that stays")
+posix_exit (0)

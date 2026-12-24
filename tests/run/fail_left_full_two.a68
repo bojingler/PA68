@@ -1,0 +1,9 @@
+COMMENT fail_left_full_two - two files are left so, one of the system layer's and one of the prelude's, behind one that takes what is
+  left for it: the first that is refused is told, once COMMENT
+BEGIN
+  STRING path = (getenv ("TMPDIR") = "" | "/tmp" | getenv ("TMPDIR")) + "/taken.txt";
+  INT taken = fcreate (path, 8r644), refused = fcreate ("/dev/full", 8r644);
+  VOID (fputs (taken, "taken")); VOID (fputs (refused, "refused"));
+  FILE f; VOID (establish (f, "/dev/full", stand_out_channel, 0, 0, 0)); put (f, "refused too");
+  print (("the program is through", new_line)); stop
+END

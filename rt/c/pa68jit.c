@@ -290,6 +290,10 @@ int64_t pa_x_jit_frame_linked(int64_t unused) {
   const int64_t *frame = (const int64_t *)dlsym(RTLD_DEFAULT, jit_name);
   return frame != NULL && frame[0] != 0;
 }
+/* (X255) the end of a session (jit_end of the module JIT): what the descriptors hold is written out, and a refusal of the
+   system is told, as at the end of a program's run; answers the status.  The host of the first stage ends through the
+   C library's exit, where the lines go out without a word (pa68_sys_flush_all) */
+int64_t pa_x_jit_end(int64_t status) { return pa_x_end_output((int)status); }
 /* the arguments the loaded program sees through argc and argv (rt/sys/src/lib.rs): the strings of one text separated by
    the null character, the first the program's name; an empty text restores the process's own */
 extern void pa68_sys_set_args(int64_t n, const uint8_t *const *ptrs, const size_t *lens);

@@ -1,0 +1,5 @@
+COMMENT fail_left_full_exit - the system layer's exit is an end of the run too: the line it leaves is refused there, and told COMMENT
+BEGIN
+  INT fd = fcreate ("/dev/full", 8r644);
+  VOID (fputs (fd, "refused")); print (("left", new_line)); posix_exit (0)
+END

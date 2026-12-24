@@ -107,9 +107,14 @@ A write that the system refuses is `F-transput` with the system's text, status 1
 pa68: error F-transput: the standard output cannot be written: No space left on device
 ```
 
-For another file the message has its name or its descriptor. A
-[book on the stand back channel](files.md#books-on-the-stand-back-channel) whose file cannot be opened for writing has a
-message without either: `the book cannot be written to its file`.
+For another file the message has its name or its descriptor:
+
+```text
+pa68: error F-transput: the file of descriptor 3 cannot be written: No space left on device
+```
+
+A [book on the stand back channel](files.md#books-on-the-stand-back-channel) whose file cannot be opened for writing has
+a message without either: `the book cannot be written to its file`.
 
 Where a limit is set on the size of files, the text is `File too large`, and no signal ends the program.
 
@@ -126,7 +131,8 @@ Where a limit is set on the size of files, the text is `File too large`, and no 
 - A refusal is told once. Where `fputs` or `fclose` of the GNU layer has answered with it, the end of the program says
   nothing more.
 - `puts` answers nothing, so its refusals are told at the end.
-- Between two inputs of a session nothing is told.
+- Where several files are refused at the end, one is told, the one with the least descriptor.
+- Between two inputs of a session nothing is told. A session tells what is left at its end, with status 1.
 
 What the tools of PA/68 say is in [When a file cannot be written](../options.md#when-a-file-cannot-be-written).
 

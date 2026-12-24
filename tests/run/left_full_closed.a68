@@ -1,0 +1,5 @@
+COMMENT left_full_closed - what the program has been told at the close is not told again at the end of the run COMMENT
+BEGIN
+  INT fd = fcreate ("/dev/full", 8r644);
+  VOID (fputs (fd, "refused")); print (("closed ", whole (fclose (fd), 0), new_line)); posix_exit (0)
+END

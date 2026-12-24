@@ -627,6 +627,6 @@ BEGIN
     session_revokes := TRUE; Compiled last = compile ("", 0, every_diagnostic); session_revokes := FALSE;
     IF ok OF last THEN VOID (run (p OF last, t OF last, u OF last, kept_units + 1, ("pa68i"))) FI
   FI;
-  IF NOT native THEN write_open_lines FI;   { (X255) the lines that the session's files still hold; the compiled session's go out in the runtime's exit }
-  terminate (0)
+  { (X255) the lines that the session's files still hold go out here, and one that cannot be written is told (D73) }
+  terminate ((native | jit_end (0) | files_end (0)))
 END

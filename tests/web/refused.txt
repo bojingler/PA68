@@ -123,6 +123,10 @@ fail_outline_limit_file.a68          machine-file
 fail_outline_limit_step.a68          machine-file
 fail_book_full.a68                   machine-file
 fail_flush_full.a68                  machine-file
+fail_left_full.a68                   machine-file
+fail_left_full_exit.a68              machine-file
+fail_left_full_fails.a68             machine-file
+fail_left_full_two.a68               machine-file
 fail_stream_full.a68                 machine-file
 files_devices.a68                    machine-file
 files_unsized.a68                    machine-file

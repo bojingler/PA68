@@ -376,8 +376,9 @@ pub extern "C" fn pa68_sys_flush_all() {
 }
 
 /// (X121, D73) The end of a program's run: writes out what every descriptor holds and answers the first write that the
-/// system refused, now or earlier without the program being told: its descriptor, and its error number in `code`; -1
-/// where everything was taken. A refusal is told once.
+/// system refused, now or earlier without the program being told: its descriptor, the least where there are more (X255: the
+/// one the reference interpreter tells), and its error number in `code`; -1 where everything was taken. A refusal is told
+/// once.
 #[no_mangle]
 pub extern "C" fn pa68_sys_flush_end(code: *mut i32) -> i32 {
     if IN_OUTPUT.with(|f| f.get()) { return -1; }
@@ -385,7 +386,7 @@ pub extern "C" fn pa68_sys_flush_end(code: *mut i32) -> i32 {
     for l in ls.iter_mut() { if holds(l) { let r = write_out(l); note(l, r); } }
     let mut fd = -1;
     for l in ls.iter_mut() {
-        if l.refused != 0 && fd < 0 { fd = l.fd; if !code.is_null() { unsafe { *code = program_errno(l.refused); } } }
+        if l.refused != 0 && (fd < 0 || l.fd < fd) { fd = l.fd; if !code.is_null() { unsafe { *code = program_errno(l.refused); } } }
         l.refused = 0;
     }
     count_pending(&ls);

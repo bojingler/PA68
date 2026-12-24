@@ -7,6 +7,9 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-24
 
+- **X255l**: a file's last line that the system refuses at the end of the run is told by the reference interpreter and
+  by every session too, with status 1 (D73). They ended with 0 and without a word, the compiled engines told it. Where
+  several files are refused, each engine names the one with the least descriptor.
 - **X255k**: a picture that waits for a value, taken when a format pattern's routine transputs under the same format,
   is read where it stands in its own format, and comes behind the format that the pattern yields. It was read in the
   text of whatever format had been begun meanwhile, or came first: `$ f (r), "<" n (one) d ">", "(" n (one) d ")" $`

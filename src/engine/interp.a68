@@ -124,6 +124,25 @@ DEF
   # what was written is in its file when a program ends, also where the descriptor is still open: at the end of a run, or of a session (pa68i) #
   PUB PROC write_open_lines = VOID:
     FOR k FROM 3 TO nfiles DO IF open OF files[k] THEN keep_refusal (k, line_out (k)); keep_refusal (k, flush_file (k)) FI OD;
+  PROC error_text = (INT e) STRING:
+    (e = 0 | "Success" |: e = 2 | "No such file or directory" |: e = 9 | "Bad file descriptor" |: e = 13 | "Permission denied"
+     |: e = 21 | "Is a directory" |: e = 22 | "Invalid argument" |: e = 27 | "File too large" |: e = 28 | "No space left on device"
+     | "Unknown error " + whole (e, 0));
+  COMMENT (X255, D73) The end of a program's run or of a session that would end with the status st: what the descriptors hold is
+    written out, and where the host refused a write of it, now or earlier where nobody was told, that is the run's
+    failure: the first descriptor of those is told, once, and the status is 1, as the compiled engines end a run
+    (pa_x_end_output, rt/c/pa68par.c).  A run that has failed keeps its failure and its status.  Until X255 nobody was told here COMMENT
+  PUB PROC files_end = (INT st) INT:
+    BEGIN write_open_lines; INT first := 0, code := 0;
+          FOR k FROM 3 TO nfiles DO
+            IF (open OF files[k] | refused OF files[k] /= 0 | FALSE) THEN   # (a slot that no descriptor has had is not cleared) #
+              (first = 0 | first := k; code := refused OF files[k]); refused OF files[k] := 0
+            FI
+          OD;
+          IF first = 0 OR st /= 0 THEN st
+          ELSE write_stderr ("pa68: error F-transput: the file of descriptor " + whole (first, 0) + " cannot be written: " + error_text (code) + newline_char); 1
+          FI
+    END;
 
   COMMENT (X128) the mode tables of the runs of this process.  A united value names its mode by a number of the table of
     the run that united it, and keeps which run that was (era OF a United).  A session runs the interpreter anew for
@@ -381,10 +400,6 @@ DEF
             files[host] := (host, TRUE, file_key (host), file_access (host), HEAP [1 : 256] CHAR, 256, 0, 0, 0, hold, 0, 0, 0);
             (host > nfiles | nfiles := host); host
       END;
-    PROC error_text = (INT e) STRING:
-      (e = 0 | "Success" |: e = 2 | "No such file or directory" |: e = 9 | "Bad file descriptor" |: e = 13 | "Permission denied"
-       |: e = 21 | "Is a directory" |: e = 22 | "Invalid argument" |: e = 27 | "File too large" |: e = 28 | "No space left on device"
-       | "Unknown error " + whole (e, 0));
     COMMENT (X151) fopen of the GNU layer, whose flags have GNU Algol 68's values (rt/prelude/ga68compat.a68): file o default
       (16r99999999) asks reading and writing, where that is refused reading, where that is refused writing, whatever the
       refusal (the error number of the last refusal stays); any other flags ask the access their two lowest bits name (0
@@ -473,16 +488,16 @@ DEF
     COMMENT (X255) Behind an input of a session (on: more inputs follow) the unfinished line of the standard output is written, and
       the finished lines of every descriptor, as the compiled session writes them (pa68_sys_flush, rt/c/pa68jit.c); the
       unfinished line of a file stays the program's, and the next input may step back in it.  Until X255 it was written out
-      there.  The session writes it at its end (write_open_lines), unless a close, a flush or a read of the file came first COMMENT
+      there.  The session writes it at its end (files_end), unless a close, a flush or a read of the file came first COMMENT
     PROC run_ends = (INT st, BOOL on) INT:
       BEGIN flush_line;
             IF on THEN FOR k FROM 3 TO nfiles DO IF open OF files[k] THEN keep_refusal (k, done_out (k)); keep_refusal (k, flush_file (k)) FI OD
-            ELSE write_open_lines
             FI;
+            INT now := st;
             IF out_refused /= 0 AND st = 0 THEN
-              write_stderr ("pa68: error F-transput: the standard output cannot be written: " + error_text (out_refused) + newline_char); 1
-            ELSE st
-            FI
+              write_stderr ("pa68: error F-transput: the standard output cannot be written: " + error_text (out_refused) + newline_char); now := 1
+            FI;
+            (on | now | files_end (now))   # (X255) #
       END;
     PROC file_size = (INT k) LONG INT:
       BEGIN lines_shown (k); LONG INT n = SHORTEN fsize (k); (n < LONG 0 | posix_errno := errno); n END;
