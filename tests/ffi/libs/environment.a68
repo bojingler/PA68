@@ -1,0 +1,8 @@
+COMMENT the environment of the process as a library reads it itself: what the C library's setenv has put into it stands in the
+  library's environ, on every engine, also one that has a copy of that object of its own; and where a library that only
+  another one needs, behind the C library, has a function of that name COMMENT
+PR link "pa68ffiuses" PR PR link "pa68ffiown" PR PR link "pa68ffimuser" PR
+BEGIN
+  PROC INT seen = NEST C "ffiuses_environ", user = NEST C "ffiuser_environ";
+  print ((whole (seen, 0), " ", whole (user, 0), newline))
+END

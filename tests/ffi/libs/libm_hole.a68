@@ -1,0 +1,9 @@
+COMMENT a hole onto a function of libm is the function libraries find under that name: the values agree bit for bit (the
+  compiled programs once took a copy that the system layer's language brings, whose cbrt has other last bits) COMMENT
+PR link "pa68ffirootm" PR
+BEGIN
+  PROC (REAL) REAL cube_root = NEST C "cbrt", of_library = NEST C "ffirootm_cbrt";
+  INT other := 0;
+  FOR k TO 2000 DO IF cube_root (k) /= of_library (k) THEN other +:= 1 FI OD;
+  print ((whole (other, 0), newline))
+END

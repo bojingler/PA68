@@ -280,12 +280,14 @@ One to three lines each, what is open and where its details are. What has been d
 
 - [Beta 1] The chapter as a revision candidate (callbacks are built: X215, D119, D120).
 - [later] A hole onto a thread-local object of a C library is refused; lifting the refusal keeps the promise of Beta 1.
-- [Beta 1] A library's own calls into another library, or into a name an engine executable exports, bind by the
-  engine's scope, where the engine and its C library come first: a library that calls a function another library of
-  the program defines (`strlen`) gets the C library's there, the linked program the other library's. The engines
-  export far more than a linked program (1286, 3130 and 9105 names beside the runtime's, stage-0 `pa68run` and `pa68i`,
-  stage-1 `pa68i`). Remedy: the executables' exports restricted to the runtime's names and what the JIT's objects
-  reference, by a dynamic list (X235's second review, O1; a later slice).
+- [Beta 2] What the engines that load a program's libraries cannot do as a linked program does (`doc/foreign.md`, "Where the
+  engines differ"): a library's `write` or `strlen` does not serve the runtime, what it loads itself (`dlopen`) finds the
+  C library first, and an allocator serves its holes alone, so its blocks can meet the C library's. Starting the engine
+  anew with the allocator preloaded breaks one of a fixed size and one that counts, so it needs the program's word.
+- [Beta 2] Under the compiled session a row handed to C is given back by the program's own `free` where a hole names a
+  library's: the text says `call free`. Remedy: a helper of the runtime for it.
+- [later] An archive's member that defines a name of a native program's routines (`pa_r17`) is refused by the native link
+  alone ("multiple definition").
 - [Beta 2] In a session, a later input that names another hidden function of an archive's member that an earlier input
   linked links the member again (its constructor runs again, its state is another): the earlier object does not export a
   hidden function, so the later link takes the member anew (X235's second review, F5's edge; a function of default
@@ -304,11 +306,11 @@ One to three lines each, what is open and where its details are. What has been d
   path has a colon (a run path is split there): the linker takes the library, then the linked program fails at its
   start (status 127) and the engines that load cannot load it (status 3).
 - [Beta 2] A protected object of a library given to a program through C: the C compiler's copy relocation is refused
-  there alone (OLD3). `-l` with no name is refused under `pa68c`'s name, `-lNAME` under the wrapper's (OLD6).
-- [Beta 2] The native text's routines, frames and tables are global symbols (`pa_r1_print`, `pa_desc_1`; an attempt's
-  `pa_a1_`): a library's own function of such a name is interposed by the program's in a linked program and not in the
-  engines that load (a hole of such a name is `E-FFI-17` since X235). Remedy: hidden symbols for what no other object
-  of the program needs, in both emitters (X235's third review, F9).
+  there alone (OLD3), and an object of a library bound to itself (`-Bsymbolic`) is read there from a copy, which the
+  library's own assignations do not reach. Remedy: objects of holes reached through the loader's table.
+- [Beta 2] `-l` with no name is refused under `pa68c`'s name, `-lNAME` under the wrapper's (OLD6).
+- [Beta 2] A library that defines the name of a later input's routine or frame (`pa_a2_r7_print`) is taken for it by the
+  compiled session: a wrong failure, or a signal. Remedy: such names looked up in the session's own objects.
 - [later] A hole whose C symbol only a library's dependency defines costs a link of the engines' object each (the linker
   tells the first only: about 15 ms a symbol, 3.4 s for 200 such holes, all of it an error path; X235's third review,
   F11).

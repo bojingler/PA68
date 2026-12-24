@@ -1,0 +1,7 @@
+COMMENT a library whose functions are called environ and stdout, names under which the C library has data that every process
+  uses: the holes and the library reach the functions, the program its environment and its output, on every engine COMMENT
+PR link "pa68ffienviron" PR
+BEGIN
+  PROC (INT) INT environ = NEST C "environ", stdout = NEST C "stdout", both = NEST C "ffienv_both"; PROC INT there = NEST C "ffienv_there";
+  print ((whole (environ (2), 0), " ", whole (stdout (3), 0), " ", whole (both (4), 0), " ", whole (there, 0), newline))
+END

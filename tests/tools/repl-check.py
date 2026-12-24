@@ -5,7 +5,7 @@ own as TMPDIR, removed afterwards (a transcript's scratch file meets no other ru
 own options (--no-gnu among them takes --gnu off: a transcript in PA/68's own dialect, NEST PA68), FILE.env its own environment (NAME=value a line: a number of workers, a mode of the collector, a TMPDIR of its own; $TMPDIR in a value of it or a word of FILE.flags is the run's own directory, and a directory below it that they name is made before the session starts), FILE.status the status the session must end with (X222: posix_exit ends it with the status it gives, n modulo 256; without the file any status below 128 is taken), FILE.left what the session leaves in its TMPDIR (a line '== NAME' for every file and its text, as beside a program: run-check.py).  With --jobs N the transcripts run
 N at a time (a session compiles everything again for every input: a transcript of twenty inputs takes ten seconds
 and, at the first stage, up to 18 GiB); the verdicts come in the order of the file names whatever the order
-in which the transcripts end.
+in which the transcripts end.  The directory of the last -L of --flags is @RT@ in a transcript's lines.
 --drop-env NAME (again for more) leaves a variable of FILE.env out: the stage-1 session (D108) is itself a program the
 collector serves, and a transcript's PA68_GC=stress made it collect at every allocation of its own.
 Usage: repl-check.py --tool BIN [--flags "..."] [--jobs N] [--drop-env NAME]... [--update] TESTDIR"""
@@ -41,7 +41,8 @@ def main():
             left = "".join("== %s\n%s" % (n, text_left(n)) for n in re.findall(r"^== (\S+)$", want_left or "", re.M))
         except subprocess.TimeoutExpired: return [f"FAIL {os.path.basename(src)}: no end after 600 s"], True
         finally: shutil.rmtree(tmp, ignore_errors=True)
-        out = p.stdout
+        where = [d for f, d in zip(a.flags.split(), a.flags.split()[1:]) if f == "-L"]   # (X256) the directory of the test libraries
+        out = p.stdout.replace(os.path.abspath(where[-1]), "@RT@") if where else p.stdout
         want = int(open(base + ".status").read().split()[0]) if os.path.exists(base + ".status") else None
         if want is not None and p.returncode != want and not a.update:
             return [f"FAIL {os.path.basename(src)}: the session ended with status {p.returncode}, not {want}"], True

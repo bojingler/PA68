@@ -1,0 +1,12 @@
+COMMENT beside the runtime of a sanitizer (no_deep.env preloads a stand-in, which ends the process at a deep binding) the
+  engines bind the holes all the same as a linked program does: a preloaded object first, then the library, before the C
+  library and the engine; the data the engine has a copy of is the copy COMMENT
+PR link "pa68ffiown" PR PR link "pa68ffipreb" PR PR link "pa68fficopy" PR
+BEGIN
+  PROC (REAL) REAL cube_root = NEST C "cbrt";
+  PROC (INT) INT whole_byte = NEST C "pa68_whole_byte", absolute = NEST C "labs", preloaded = NEST C "ffipre_val";
+  REF FOREIGN env = NEST C "&environ", out = NEST C "&stdout";
+  PROC (FOREIGN) INT same_env = NEST C "fficopy_env", same_out = NEST C "fficopy_out";
+  print ((whole (ENTIER cube_root (8.0), 0), " ", whole (whole_byte (0), 0), " ", whole (absolute (- 3), 0), " ", whole (preloaded (0), 0), newline));
+  print ((whole (same_env (env), 0), " ", whole (same_out (out), 0), newline))
+END

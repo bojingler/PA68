@@ -1,0 +1,11 @@
+COMMENT a library that defines names of the C library, of libm, of an engine, of a compiled program and of PA/68's runtime
+  calls its own functions of these names, and reads its own objects, on every engine; so do holes onto them COMMENT
+PR link "pa68ffiown" PR
+BEGIN
+  PROC (INT) INT named = NEST C "ffiown_named";
+  PROC (REAL) REAL cube_root = NEST C "cbrt";
+  PROC (INT) INT whole_byte = NEST C "pa68_whole_byte", absolute = NEST C "labs";
+  FOR k TO 9 DO print ((whole (named (k), 0), " ")) OD;
+  print (newline);
+  print ((whole (ENTIER cube_root (8.0), 0), " ", whole (whole_byte (0), 0), " ", whole (absolute (- 3), 0), newline))
+END

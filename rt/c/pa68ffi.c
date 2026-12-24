@@ -626,21 +626,21 @@ int64_t pa_x_ffi_open_error(int64_t k) {
    loaded: its needed libraries come in the order named and are initialised as the system initialises a linked
    program's.
 
-   Where a symbol lies: the loader binds the table's words in the process's scope, where the engine's executable comes
-   first, and an engine exports far more than a linked program (the second review's O1: a library's function named as
-   one of the stage-0 tools' was taken for the tool's, and the engine faulted).  So a symbol lies (1) where the loader's
-   word lies inside the object itself: its own definition, which -Bsymbolic bound in it as an executable binds its own
-   (a function of a member of an archive, a hidden one too, whatever another library exports under its name: the third
-   review's F1); else (2) in a preloaded object where the first definition past the engine's executable lies in one
-   (LD_PRELOAD and /etc/ld.so.preload: they come first for a linked program too, F2); else (3) at the first definition
-   in the object's own dependency order (dlsym on its handle: the object, the earlier objects, the libraries in the
-   order named, their dependencies), as a linked program's lookup goes after the program itself.  A datum of a library
-   that the engine's executable has a copy of (a copy relocation: environ, stdout, stderr) is the copy, which is the
-   one the library itself uses, under any of the library's names for it (an alias lies at the same address of the
-   library: _environ of __environ, F8).  A deep binding of the object (RTLD_DEFAULT's scope after the object's,
-   RTLD_DEEPBIND) was tried and is not used: a library loaded so reads environ as NULL in an engine that has a copy of
-   it, and every engine has one.  The object's own table has names no C library can define (pa68.holes.count: a dot,
-   F6), so no library's function is taken for it.
+   Where a symbol lies: where the system's loader binds a linked program's reference to it.  A linked program looks a
+   name up in itself, the preloaded objects, its libraries in the order named, the C library, the libraries' own
+   dependencies; and so do its libraries, whose calls of one another, of the C library and of themselves go through
+   the same list.  An engine that loads the libraries has come first in the process with its executable and its C
+   library, and the loader would look there first.  So the libraries are loaded deeply bound (RTLD_DEEPBIND: an object
+   looks in the list of the object the load names before it looks in the process), under a root that puts the list
+   into a linked program's order (root_write, below).  Two things may be defined first in that list, by the root: (1)
+   data of the C library that the engine's executable has a copy of (a copy relocation: environ, stdout, stderr), which
+   the C library uses there and a library bound past it would read in a place that nobody writes; under every name the
+   C library has for them (_environ of __environ: the third review of X235, F8) that no library of the program defines
+   itself; (2) the functions of an allocator, where a library of the program defines them: the process's, from which the
+   C library's own strdup or getline has its storage (root_storage, below).  A hole onto such a function is the library's.
+   The runtime of a sanitizer refuses a deep binding (it ends the process): where one is in the process, the object
+   is loaded without the root, the libraries bind their own calls in the process's scope, and the holes alone are
+   bound as a linked program binds them (as_linked).
 
    A later object of a session is linked with the objects made before it (through /proc/self/fd: the files are removed
    once loaded, a descriptor of each is kept, closed in every other program the engine starts: F10; the loader takes
@@ -658,6 +658,7 @@ int64_t pa_x_ffi_open_error(int64_t k) {
 #include <sys/resource.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
+#include <sys/mman.h>
 #include <stdio.h>
 #include "pa68ffinames.h"
 extern void pa68_sys_flush_all(void) __attribute__((weak));   /* (the system layer of a PA/68-built tool: its held lines go first) */
@@ -743,8 +744,8 @@ static size_t link_objs = 0, link_objs_cap = 0;
    relocations of the executable: data of a library whose copy in the executable is the one the library uses, by the
    address of the copy and by the address of the library's own (where an alias of the name copied lies too: the third
    review's F8) */
-struct span { uintptr_t lo, hi; };
-static struct span exe_span = { 0, 0 }, *pre_spans = NULL;
+struct span { uintptr_t lo, hi; const char *name; };
+static struct span exe_span = { 0, 0, NULL }, *pre_spans = NULL;
 static size_t pre_n = 0;
 static struct copy_pair { uintptr_t copy, own; const char *name; } *exe_copies = NULL;
 static size_t exe_copies_n = 0;
@@ -760,7 +761,7 @@ static const ElfW(Dyn) *dynamic_of(const struct dl_phdr_info *info) {
   return NULL;
 }
 static void span_of(const struct dl_phdr_info *info, struct span *s) {
-  s->lo = UINTPTR_MAX; s->hi = 0;
+  s->lo = UINTPTR_MAX; s->hi = 0; s->name = info->dlpi_name;   /* (the loader's own text, kept as long as the object is loaded) */
   for (int k = 0; k < info->dlpi_phnum; k++)
     if (info->dlpi_phdr[k].p_type == PT_LOAD) {
       uintptr_t lo = info->dlpi_addr + info->dlpi_phdr[k].p_vaddr, hi = lo + info->dlpi_phdr[k].p_memsz;
@@ -857,6 +858,8 @@ static void link_clean(const char *dir) {
   char p[4400];
   snprintf(p, sizeof p, "%s/holes.s", dir); unlink(p);
   snprintf(p, sizeof p, "%s/holes.so", dir); unlink(p);
+  snprintf(p, sizeof p, "%s/root.so", dir); unlink(p);
+  snprintf(p, sizeof p, "%s/holes.so.libs", dir); unlink(p);
   rmdir(dir);
 }
 /* (the third review's F6) the names of the object's own table have a dot, which no C identifier has: no library's
@@ -878,6 +881,274 @@ static int text_add(struct link_text *t, int kind, const char *s) {
   t->s[t->n++] = (char)('0' + kind); t->s[t->n++] = ' ';
   memcpy(t->s + t->n, s, m); t->n += m; t->s[t->n++] = '\n'; t->s[t->n] = 0;
   return 0;
+}
+/* ---- the root of a load ----
+   A shared object of names alone, without a segment of code or data of its own, written here (no linker: it would take as
+   long again as the link of the holes' object).  The loader makes the list in which every object of the load looks a
+   name up from the root's dependencies, breadth first: the preloaded objects (loaded already, found by their names),
+   the holes' object, then what the holes' object needs in its order (its own dependencies come behind them by
+   themselves, as a linked program's libraries' do), with the companions of the C library that the link of a program
+   names behind its libraries, whatever the holes need of them.  Its own symbols are absolute (SHN_ABS: the loader adds no
+   distance to them): the places in the process of what stays the process's. */
+struct root_symbol { char *name; uintptr_t at; int kind; };
+struct root { struct root_symbol *sym; size_t nsym; const char **needed; size_t nneeded; const char *path; int64_t path_tag; int failed; };
+static void root_add(struct root *r, const char *name, uintptr_t at, int kind) {
+  for (size_t k = 0; k < r->nsym; k++) if (strcmp(r->sym[k].name, name) == 0) return;
+  struct root_symbol *more = realloc(r->sym, (r->nsym + 1) * sizeof *more);
+  char *n = strdup(name);
+  if (more) r->sym = more;
+  if (!more || !n) { free(n); r->failed = 1; return; }
+  r->sym[r->nsym].name = n; r->sym[r->nsym].at = at; r->sym[r->nsym].kind = kind; r->nsym++;
+}
+static void root_need(struct root *r, const char *name) {
+  const char **more = realloc(r->needed, (r->nneeded + 1) * sizeof *more);
+  if (!more) { r->failed = 1; return; }
+  r->needed = more; r->needed[r->nneeded++] = name;
+}
+/* the C library and its companions in the order of a linked program's needed entries (tools/pa68link.in links with -lm,
+   the runtime needs the second), which end the libraries named: what the libraries need comes behind them by itself, or
+   because the helper has named it behind them.  Where the program names the C library itself, before others, it stays
+   there (of a name that stands twice the loader takes the first) */
+static void root_c_library(struct root *r) {
+  static const char *const names[] = { "libm.so.6", "libgcc_s.so.1", "libc.so.6", "ld-linux-x86-64.so.2" };
+  size_t n = r->nneeded;
+  while (n > 0 && (strcmp(r->needed[n - 1], names[2]) == 0 || strcmp(r->needed[n - 1], names[3]) == 0)) n--;
+  r->nneeded = n;
+  for (size_t k = 0; k < sizeof names / sizeof names[0]; k++) root_need(r, names[k]);
+}
+/* the file of the holes' object, for its needed entries and its run path */
+static char *file_bytes(const char *path, size_t *size) {
+  int fd = open(path, O_RDONLY | O_CLOEXEC);
+  struct stat st;
+  char *b = NULL;
+  if (fd >= 0 && fstat(fd, &st) == 0 && (b = malloc((size_t)st.st_size + 1)) != NULL) {
+    size_t n = 0; ssize_t got;
+    while (n < (size_t)st.st_size && ((got = read(fd, b + n, (size_t)st.st_size - n)) > 0 || (got < 0 && errno == EINTR))) if (got > 0) n += (size_t)got;
+    *size = n; b[n] = 0;
+  }
+  if (fd >= 0) close(fd);
+  return b;
+}
+/* ---- the names the libraries define, read from their files before any is loaded (the root is loaded before them) ---- */
+struct elf_file { char *b; size_t size; const ElfW(Dyn) *dyn; size_t ndyn; const ElfW(Sym) *sym; size_t nsym; const char *str; size_t strsz; };
+/* the place in the file of an address of the object, with n bytes behind it: NULL where the file has none */
+static const void *elf_at(const struct elf_file *f, uintptr_t at, size_t n) {
+  const ElfW(Ehdr) *e = (const ElfW(Ehdr) *)f->b;
+  const ElfW(Phdr) *p = (const ElfW(Phdr) *)(f->b + e->e_phoff);
+  for (int k = 0; k < e->e_phnum; k++)
+    if (p[k].p_type == PT_LOAD && at >= p[k].p_vaddr && at - p[k].p_vaddr < p[k].p_filesz) {
+      size_t o = at - p[k].p_vaddr + p[k].p_offset;
+      return o <= f->size && n <= f->size - o ? f->b + o : NULL;
+    }
+  return NULL;
+}
+static uintptr_t elf_dyn(const struct elf_file *f, int64_t tag) { for (size_t k = 0; k < f->ndyn && f->dyn[k].d_tag != DT_NULL; k++) if (f->dyn[k].d_tag == tag) return f->dyn[k].d_un.d_val; return 0; }
+static void elf_close(struct elf_file *f) { if (f->b) munmap(f->b, f->size); f->b = NULL; }
+/* 0 where the file is a shared object whose names can be read */
+static int elf_open(struct elf_file *f, const char *path) {
+  memset(f, 0, sizeof *f);
+  int fd = open(path, O_RDONLY | O_CLOEXEC);
+  struct stat st;
+  if (fd < 0) return -1;
+  if (fstat(fd, &st) == 0 && (size_t)st.st_size > sizeof(ElfW(Ehdr))) {
+    void *b = mmap(NULL, (size_t)st.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
+    if (b != MAP_FAILED) { f->b = b; f->size = (size_t)st.st_size; }
+  }
+  close(fd);
+  if (!f->b) return -1;
+  const ElfW(Ehdr) *e = (const ElfW(Ehdr) *)f->b;
+  if (memcmp(e->e_ident, ELFMAG, SELFMAG) != 0 || e->e_ident[EI_CLASS] != ELFCLASS64 || e->e_phoff > f->size || e->e_phnum * sizeof(ElfW(Phdr)) > f->size - e->e_phoff) { elf_close(f); return -1; }
+  const ElfW(Phdr) *p = (const ElfW(Phdr) *)(f->b + e->e_phoff);
+  for (int k = 0; k < e->e_phnum; k++)
+    if (p[k].p_type == PT_DYNAMIC && p[k].p_offset <= f->size && p[k].p_filesz <= f->size - p[k].p_offset) { f->dyn = (const ElfW(Dyn) *)(f->b + p[k].p_offset); f->ndyn = p[k].p_filesz / sizeof *f->dyn; }
+  f->strsz = elf_dyn(f, DT_STRSZ); f->str = elf_at(f, elf_dyn(f, DT_STRTAB), f->strsz);
+  const uint32_t *h = elf_dyn(f, DT_HASH) ? elf_at(f, elf_dyn(f, DT_HASH), 8) : NULL, *g = elf_dyn(f, DT_GNU_HASH) ? elf_at(f, elf_dyn(f, DT_GNU_HASH), 16) : NULL;
+  if (h) f->nsym = h[1];
+  else if (g) {   /* (the last symbol ends the chain of the bucket that begins last) */
+    const uintptr_t buckets = elf_dyn(f, DT_GNU_HASH) + 16 + 8 * (uintptr_t)g[2], chains = buckets + 4 * (uintptr_t)g[0];
+    const uint32_t *bucket = elf_at(f, buckets, 4 * (size_t)g[0]), *w;
+    uint32_t last = 0;
+    for (uint32_t k = 0; bucket && k < g[0]; k++) if (bucket[k] > last) last = bucket[k];
+    f->nsym = g[1];
+    if (last >= g[1]) {
+      while ((w = elf_at(f, chains + 4 * (uintptr_t)(last - g[1]), 4)) != NULL && !(*w & 1)) last++;
+      f->nsym = (size_t)last + 1;
+    }
+  }
+  f->sym = elf_at(f, elf_dyn(f, DT_SYMTAB), f->nsym * sizeof *f->sym);
+  if (!f->str || !f->sym || f->strsz == 0 || f->str[f->strsz - 1] != 0) { elf_close(f); return -1; }
+  return 0;
+}
+static const char *elf_name(const struct elf_file *f, size_t k) { return f->sym[k].st_name < f->strsz ? f->str + f->sym[k].st_name : ""; }
+static int elf_defines(const struct elf_file *f, const char *name) {
+  for (size_t k = 1; k < f->nsym; k++) if (f->sym[k].st_shndx != SHN_UNDEF && strcmp(elf_name(f, k), name) == 0) return 1;
+  return 0;
+}
+/* the files of a load, from the helper's listing (a line for each: the name it is needed by, a tab, its path): the holes'
+   object first, then what a linked program looks in before the C library */
+struct library_list { struct elf_file *file; size_t n; };
+static void list_free(struct library_list *l) { for (size_t k = 0; k < l->n; k++) elf_close(&l->file[k]); free(l->file); }
+static void list_read(struct library_list *l, const char *obj, const char *listing, const struct root *r) {
+  size_t size = 0;
+  char *text = file_bytes(listing, &size), *save = NULL;
+  l->n = 0; l->file = calloc(r->nneeded + 1, sizeof *l->file);
+  if (l->file && elf_open(&l->file[0], obj) == 0) l->n = 1;
+  for (char *line = text && l->n ? strtok_r(text, "\n", &save) : NULL; line; line = strtok_r(NULL, "\n", &save)) {
+    char *path = strchr(line, '\t');
+    int early = 0;
+    if (!path) continue;
+    *path++ = 0;
+    for (size_t k = 0; k < r->nneeded && strcmp(r->needed[k], "libc.so.6") != 0; k++) early |= strcmp(r->needed[k], line) == 0;
+    if (early && l->n <= r->nneeded && elf_open(&l->file[l->n], path) == 0) l->n++;
+  }
+  free(text);
+}
+static int list_defines(const struct library_list *l, const char *name) { for (size_t k = 0; k < l->n; k++) if (elf_defines(&l->file[k], name)) return 1; return 0; }
+/* The allocator's family, as the C library's manual has the functions that an allocator of a program's own replaces.  The C
+   library has allocated in the process before a program's library is there, and always will: what its strdup or getline
+   hands out is of the process's allocator.  So where a library defines one of these names, the libraries' calls go to the
+   process's; and where it has a malloc, its other functions of the C library's names (a strdup, which may take its
+   storage from that malloc by an inner name) are not called in the place of the C library's.  The holes alone reach them */
+static void root_storage(struct root *r, const struct library_list *l) {
+  static const char *const family[] = { "malloc", "free", "calloc", "realloc", "reallocarray", "memalign", "aligned_alloc", "posix_memalign",
+                                        "valloc", "pvalloc", "malloc_usable_size", "free_sized", "free_aligned_sized" };
+  for (size_t j = 0; j < l->n; j++) {
+    const struct elf_file *f = &l->file[j];
+    const int all = elf_defines(f, family[0]);
+    for (size_t k = 1; k < f->nsym; k++) {
+      int one = all && ELF64_ST_TYPE(f->sym[k].st_info) == STT_FUNC;
+      for (size_t i = 0; !one && i < sizeof family / sizeof family[0]; i++) one = strcmp(elf_name(f, k), family[i]) == 0;
+      void *at = one && f->sym[k].st_shndx != SHN_UNDEF ? dlsym(RTLD_DEFAULT, elf_name(f, k)) : NULL;
+      if (at && in_exe_span(at)) at = dlsym(RTLD_NEXT, elf_name(f, k));   /* (an engine's own name, its entry for a function of the C library, its copy of a datum) */
+      Dl_info i;
+      const ElfW(Sym) *s = NULL;
+      if (at && dladdr1(at, &i, (void **)&s, RTLD_DL_SYMENT) && s && ELF64_ST_TYPE(s->st_info) == STT_OBJECT) at = NULL;   /* (environ) */
+      if (at) root_add(r, elf_name(f, k), (uintptr_t)at, STT_FUNC);
+    }
+  }
+}
+/* every name the object that holds the datum `own` has for it, bound to `copy`, where no library of the program has the name */
+static void root_copies(struct root *r, const struct library_list *l, uintptr_t own, uintptr_t copy) {
+  Dl_info i;
+  struct link_map *m = NULL;
+  if (!dladdr1((void *)own, &i, (void **)&m, RTLD_DL_LINKMAP) || !m) return;
+  const ElfW(Sym) *sym = NULL; const char *str = NULL; const uint32_t *gh = NULL;
+  for (const ElfW(Dyn) *d = m->l_ld; d->d_tag != DT_NULL; d++) {
+    uintptr_t at = d->d_un.d_ptr < m->l_addr ? d->d_un.d_ptr + m->l_addr : d->d_un.d_ptr;
+    if (d->d_tag == DT_SYMTAB) sym = (const ElfW(Sym) *)at;
+    else if (d->d_tag == DT_STRTAB) str = (const char *)at;
+    else if (d->d_tag == DT_GNU_HASH) gh = (const uint32_t *)at;
+  }
+  if (!sym || !str || !gh) return;
+  /* (the hash table holds every symbol the object defines: a chain from the first of a bucket to one whose word is odd) */
+  const uint32_t *bucket = gh + 4 + 2 * (size_t)gh[2], *chain = bucket + gh[0];
+  for (uint32_t b = 0; b < gh[0]; b++)
+    for (uint32_t k = bucket[b]; k >= gh[1]; k++) {
+      if (sym[k].st_shndx != SHN_UNDEF && sym[k].st_shndx != SHN_ABS && m->l_addr + sym[k].st_value == own && !list_defines(l, str + sym[k].st_name)) root_add(r, str + sym[k].st_name, copy, STT_OBJECT);
+      if (chain[k - gh[1]] & 1) break;
+    }
+}
+static void root_needs_of(struct root *r, const char *b, size_t size) {
+  const ElfW(Ehdr) *e = (const ElfW(Ehdr) *)b;
+  if (size < sizeof *e || e->e_phoff + (size_t)e->e_phnum * sizeof(ElfW(Phdr)) > size) { r->failed = 1; return; }
+  const ElfW(Phdr) *p = (const ElfW(Phdr) *)(b + e->e_phoff);
+  const ElfW(Dyn) *dyn = NULL;
+  size_t ndyn = 0, str = 0;
+  for (int k = 0; k < e->e_phnum; k++) if (p[k].p_type == PT_DYNAMIC && p[k].p_offset + p[k].p_filesz <= size) { dyn = (const ElfW(Dyn) *)(b + p[k].p_offset); ndyn = p[k].p_filesz / sizeof *dyn; }
+  for (size_t k = 0; k < ndyn && dyn[k].d_tag != DT_NULL; k++)
+    if (dyn[k].d_tag == DT_STRTAB)
+      for (int j = 0; j < e->e_phnum; j++)
+        if (p[j].p_type == PT_LOAD && dyn[k].d_un.d_ptr >= p[j].p_vaddr && dyn[k].d_un.d_ptr < p[j].p_vaddr + p[j].p_filesz) str = dyn[k].d_un.d_ptr - p[j].p_vaddr + p[j].p_offset;
+  if (str == 0) { r->failed = 1; return; }
+  for (size_t k = 0; k < ndyn && dyn[k].d_tag != DT_NULL; k++) {
+    if ((dyn[k].d_tag != DT_NEEDED && dyn[k].d_tag != DT_RPATH && dyn[k].d_tag != DT_RUNPATH) || str + dyn[k].d_un.d_val >= size) continue;
+    if (dyn[k].d_tag == DT_NEEDED) root_need(r, b + str + dyn[k].d_un.d_val); else { r->path = b + str + dyn[k].d_un.d_val; r->path_tag = dyn[k].d_tag; }
+  }
+  root_c_library(r);
+}
+static uint32_t elf_hash(const char *s) { uint32_t h = 0; while (*s) { h = (h << 4) + (unsigned char)*s++; uint32_t g = h & 0xf0000000u; h ^= g >> 24; h &= ~g; } return h; }
+/* the root's file: the ELF header, three program headers (all of it one segment, the dynamic section, a stack that is not
+   executable), the dynamic section, the hash table, the symbols, their names.  0 where it is written */
+static int root_file(const char *path, const struct root *r) {
+  enum { BUCKETS = 32 };
+  struct { ElfW(Ehdr) e; ElfW(Phdr) p[3]; } head;
+  size_t ndyn = r->nneeded + 7, nsym = r->nsym + 1, strsz = 1;
+  for (size_t k = 0; k < r->nneeded; k++) strsz += strlen(r->needed[k]) + 1;
+  for (size_t k = 0; k < r->nsym; k++) strsz += strlen(r->sym[k].name) + 1;
+  if (r->path) strsz += strlen(r->path) + 1;
+  size_t dyn_at = sizeof head, sym_at = dyn_at + ndyn * sizeof(ElfW(Dyn)), hash_at = sym_at + nsym * sizeof(ElfW(Sym)),
+         str_at = hash_at + (2 + BUCKETS + nsym) * sizeof(uint32_t), size = str_at + strsz;
+  char *b = calloc(1, size);
+  if (!b) return -1;
+  ElfW(Dyn) *d = (ElfW(Dyn) *)(b + dyn_at);
+  ElfW(Sym) *sym = (ElfW(Sym) *)(b + sym_at);
+  uint32_t *hash = (uint32_t *)(b + hash_at), *bucket = hash + 2, *chain = bucket + BUCKETS;
+  char *str = b + str_at;
+  size_t s = 1, nd = 0;
+#define ROOT_TEXT(t) (strcpy(str + s, t), s += strlen(t) + 1, s - strlen(t) - 1)
+#define ROOT_DYN(tag, v) (d[nd].d_tag = (tag), d[nd].d_un.d_val = (v), nd++)
+  for (size_t k = 0; k < r->nneeded; k++) ROOT_DYN(DT_NEEDED, ROOT_TEXT(r->needed[k]));
+  if (r->path) ROOT_DYN(r->path_tag, ROOT_TEXT(r->path));
+  ROOT_DYN(DT_HASH, hash_at); ROOT_DYN(DT_STRTAB, str_at); ROOT_DYN(DT_SYMTAB, sym_at); ROOT_DYN(DT_STRSZ, strsz); ROOT_DYN(DT_SYMENT, sizeof(ElfW(Sym)));
+  hash[0] = BUCKETS; hash[1] = (uint32_t)nsym;
+  for (size_t k = 1; k < nsym; k++) {
+    const struct root_symbol *q = &r->sym[k - 1];
+    sym[k].st_name = (uint32_t)ROOT_TEXT(q->name);
+    sym[k].st_info = ELF64_ST_INFO(STB_GLOBAL, q->kind); sym[k].st_shndx = SHN_ABS; sym[k].st_value = q->at;
+    uint32_t h = elf_hash(q->name) % BUCKETS;
+    chain[k] = bucket[h]; bucket[h] = (uint32_t)k;
+  }
+#undef ROOT_TEXT
+#undef ROOT_DYN
+  memset(&head, 0, sizeof head);
+  memcpy(head.e.e_ident, ELFMAG, SELFMAG);
+  head.e.e_ident[EI_CLASS] = ELFCLASS64; head.e.e_ident[EI_DATA] = ELFDATA2LSB; head.e.e_ident[EI_VERSION] = EV_CURRENT;
+  head.e.e_type = ET_DYN; head.e.e_machine = EM_X86_64; head.e.e_version = EV_CURRENT; head.e.e_phoff = sizeof head.e;
+  head.e.e_ehsize = sizeof head.e; head.e.e_phentsize = sizeof head.p[0]; head.e.e_phnum = 3;
+  head.p[0].p_type = PT_LOAD; head.p[0].p_flags = PF_R | PF_W; head.p[0].p_filesz = head.p[0].p_memsz = size; head.p[0].p_align = 4096;
+  head.p[1].p_type = PT_DYNAMIC; head.p[1].p_flags = PF_R | PF_W; head.p[1].p_offset = head.p[1].p_vaddr = head.p[1].p_paddr = dyn_at;
+  head.p[1].p_filesz = head.p[1].p_memsz = ndyn * sizeof(ElfW(Dyn)); head.p[1].p_align = 8;
+  head.p[2].p_type = PT_GNU_STACK; head.p[2].p_flags = PF_R | PF_W; head.p[2].p_align = 16;
+  memcpy(b, &head, sizeof head);
+  FILE *f = fopen(path, "w");
+  int ok = f != NULL && fwrite(b, 1, size, f) == size;
+  if (f && fclose(f) != 0) ok = 0;
+  free(b);
+  return ok ? 0 : -1;
+}
+/* the root of the holes' object obj, written to path, with the libraries the helper has listed: 0 where it is.  Of the holes'
+   names those the root defines as functions become NULL: such a hole is not where the loader binds it (as_linked) */
+static int root_write(const char *path, const char *obj, const char *listing, char **holes, size_t nholes) {
+  struct root r = { NULL, 0, NULL, 0, NULL, 0, 0 };
+  struct library_list l;
+  size_t size = 0;
+  char *b = file_bytes(obj, &size);
+  for (size_t k = 0; k < pre_n; k++) if (pre_spans[k].name && strchr(pre_spans[k].name, '/')) root_need(&r, pre_spans[k].name);   /* (the system's page has no path) */
+  root_need(&r, obj);
+  if (b) root_needs_of(&r, b, size); else r.failed = 1;
+  list_read(&l, obj, listing, &r);
+  root_storage(&r, &l);
+  for (size_t k = 0; k < r.nsym; k++) for (size_t j = 0; j < nholes; j++) if (holes[j] && strcmp(holes[j], r.sym[k].name) == 0) holes[j] = NULL;
+  for (size_t k = 0; k < exe_copies_n; k++) if (exe_copies[k].own) root_copies(&r, &l, exe_copies[k].own, exe_copies[k].copy);
+  int st = r.failed ? -1 : root_file(path, &r);
+  for (size_t k = 0; k < r.nsym; k++) free(r.sym[k].name);
+  free(r.sym); free(r.needed); free(b); list_free(&l);
+  return st;
+}
+/* a sanitizer's runtime is in the process: every one of them has this entry */
+static int sanitized(void) { return dlsym(RTLD_DEFAULT, "__sanitizer_print_stack_trace") != NULL; }
+/* where the object was loaded without a root: the place a linked program finds the name at.  The loader's word `a` lies in
+   the object itself: its own definition; else in a preloaded object, where the first definition past the engine's
+   executable lies in one; else at the first definition in the object's own dependency order; a datum the executable
+   has a copy of is the copy */
+static void *as_linked(const char *name, void *a, const struct span_query *self, void *h) {
+  if (!(self->found && (uintptr_t)a >= self->s.lo && (uintptr_t)a < self->s.hi)) {
+    void *p = in_exe_span(a) ? dlsym(RTLD_NEXT, name) : a;
+    if (p && pre_n > 0 && preloaded(p)) a = p;
+    else { void *d = dlsym(h, name); if (d) a = d; }
+  }
+  void *c = copy_of(a);
+  return c ? c : a;
 }
 /* the helper, run and waited for: its status, -1 where it could not be run.  SIGCHLD is the default meanwhile (a
    program may have set it to be ignored, and then no child can be waited for: the second review's F10) */
@@ -936,8 +1207,8 @@ int64_t pa_x_ffi_link_run(int64_t unused) {
     snprintf(open_error, sizeof open_error, "%s: %s", template, strerror(errno));
     free(fresh); free(sig.s); return 4;
   }
-  char src[4400], obj[4400];
-  snprintf(src, sizeof src, "%s/holes.s", dir); snprintf(obj, sizeof obj, "%s/holes.so", dir);
+  char src[4400], obj[4400], root[4400], listing[4400];
+  snprintf(src, sizeof src, "%s/holes.s", dir); snprintf(obj, sizeof obj, "%s/holes.so", dir); snprintf(root, sizeof root, "%s/root.so", dir); snprintf(listing, sizeof listing, "%s/holes.so.libs", dir);
   FILE *f = fopen(src, "w");
   if (!f) { link_clean(dir); free(fresh); free(sig.s); return 2; }
   fprintf(f, "        .section .note.GNU-stack,\"\",@progbits\n        .section .rodata\n");
@@ -967,7 +1238,13 @@ int64_t pa_x_ffi_link_run(int64_t unused) {
   if (st != 0 && st != 1) { link_clean(dir); free(fresh); free(sig.s); return 2; }
   if (st == 1) { link_clean(dir); free(fresh); free(sig.s); return 1; }
   open_error[0] = 0;
-  void *h = dlopen(obj, RTLD_NOW | RTLD_GLOBAL);
+  process_once();
+  const int deep = !sanitized();
+  if (deep && root_write(root, obj, listing, fresh, holes) != 0) {
+    snprintf(open_error, sizeof open_error, "%s: %s", root, strerror(errno));
+    link_clean(dir); free(fresh); free(sig.s); return 3;
+  }
+  void *h = deep ? dlopen(root, RTLD_NOW | RTLD_GLOBAL | RTLD_DEEPBIND) : dlopen(obj, RTLD_NOW | RTLD_GLOBAL);
   if (!h) {
     const char *e = dlerror(); size_t n = e ? strlen(e) : 0;
     if (n >= sizeof open_error) n = sizeof open_error - 1;
@@ -988,22 +1265,14 @@ int64_t pa_x_ffi_link_run(int64_t unused) {
     }
     if (link_objs < link_objs_cap) link_fds[link_objs++] = fd; else close(fd);
   }
-  /* where each symbol lies (above): the object's own definition, a preloaded object's, the first in the object's
-     dependency order; a datum the executable has a copy of is the copy */
-  process_once();
-  struct span_query self = { (uintptr_t)count, { 0, 0 }, 0 };
+  /* where each symbol lies (above): where the loader has bound the table's word, under the root; a function that the root
+     has defined over a library's is that library's for a hole: it is looked up in the holes' object's own list */
+  struct span_query self = { (uintptr_t)count, { 0, 0, NULL }, 0 };
   if (count) dl_iterate_phdr(span_holding, &self);
+  Dl_info i;
+  if (deep && count && dladdr(count, &i)) h = dlopen(i.dli_fname, RTLD_NOW | RTLD_NOLOAD);
   if (count && names && at)
-    for (uint64_t k = 0; k < *count; k++) {
-      void *a = at[k];
-      if (!(self.found && (uintptr_t)a >= self.s.lo && (uintptr_t)a < self.s.hi)) {
-        void *p = in_exe_span(a) ? dlsym(RTLD_NEXT, names[k]) : a;
-        if (p && pre_n > 0 && preloaded(p)) a = p;
-        else { void *d = dlsym(h, names[k]); if (d) a = d; }
-      }
-      void *c = copy_of(a);
-      map_put(names[k], c ? c : a);
-    }
+    for (uint64_t k = 0; k < *count; k++) map_put(names[k], deep && fresh[k] ? at[k] : as_linked(names[k], at[k], &self, h));
   link_clean(dir);
   free(fresh);
   free(link_last); link_last = sig.s;

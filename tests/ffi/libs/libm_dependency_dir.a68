@@ -1,0 +1,6 @@
+COMMENT libm_dependency_back.a68 with the directory of the third library among those of -L, where the link helper finds it COMMENT
+PR link "pa68ffimuser" PR PR link "pa68ffimcalls" PR
+BEGIN
+  PROC (INT) INT power = NEST C "fficalls_power", user = NEST C "ffiuser_power"; PROC INT frames = NEST C "fficalls_frames";
+  print ((whole (user (3), 0), " ", whole (power (3), 0), " ", whole (frames, 0), newline))
+END

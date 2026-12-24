@@ -8,10 +8,10 @@ nothing calls too), each told by every engine before anything of the program run
 name, which is masked, as are the directory of the libraries (@RT@, the last -L of --flags) and the program's directory.
 
 Every FILE.a68 runs on each engine with --flags, FILE.flags before them (words as a shell splits them) (@RT@ the library directory, @RTREL@ the same
-relative to the working directory), FILE.env (NAME=value a line, @RT@ the library directory) in its environment, PA68_WORKERS for each count of
+relative to the working directory), FILE.env (NAME=value a line, @RT@ the library directory) in its environment (where that names LIBRARY_PATH, the program is given no -L), PA68_WORKERS for each count of
 --workers, each in a TMPDIR of its own; its standard
 output is compared with FILE.out (none: empty), its standard error with FILE.err (none: empty), its status with
-FILE.status (none: 0).  Engines: pa68run, pa68nrun, pa68crun, pa68jrun, pa68i FILE and pa68i --native FILE of --build;
+FILE.status (none: 0), and that directory is empty behind the run.  Engines: pa68run, pa68nrun, pa68crun, pa68jrun, pa68i FILE and pa68i --native FILE of --build;
 the first three also with --opt; with --stage1 the stage-1 pa68run and pa68i (both modes) in their place.
 Usage: libs-check.py --build STAGE0 [--stage1] [--flags "..."] [--workers 1,4] [--jobs N] FILE..."""
 import argparse, os, re, shlex, shutil, sys, tempfile, threading
@@ -50,15 +50,19 @@ def main():
         path, eng, w = job
         stem = os.path.splitext(path)[0]
         own = [x.replace("@RTREL@", os.path.relpath(rt) if rt else "").replace("@RT@", rt) for x in shlex.split(read(stem + ".flags"))]
-        tmp = tempfile.mkdtemp(prefix="pa68libs.")
+        tmp = tempfile.mkdtemp(prefix="pa68libs."); left = []
         env = dict(os.environ, TMPDIR=tmp, PA68_WORKERS=w)
         env.update(dict(l.replace("@RT@", rt).split("=", 1) for l in read(stem + ".env").split()))
+        given = flags
+        if re.search(r"^LIBRARY_PATH=", read(stem + ".env"), re.M): given = [f for i, f in enumerate(flags) if not (f.startswith("-L") or (i > 0 and flags[i - 1] == "-L"))]
         if w != "1": env.update(PA68_MEASURE_NS="0", PA68_CHUNK_NS="0")
         try:
-            p = run_limited(engines[eng] + own + flags + [path], a.timeout, env=env)
+            p = run_limited(engines[eng] + own + given + [path], a.timeout, env=env)
+            left = sorted(os.listdir(tmp))
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
         why = []
+        if left: why.append("left in TMPDIR: " + " ".join(left[:5]))
         want_rc = int(read(stem + ".status", "0"))
         if p.returncode != want_rc: why.append(f"status {p.returncode}, not {want_rc}")
         out, err = mask(p.stdout, path), mask(p.stderr, path)

@@ -1,0 +1,6 @@
+COMMENT a library asks (weakly, and by dlsym) for names only the engines' own executables have: none is there COMMENT
+PR link "pa68ffiasks" PR
+BEGIN
+  PROC INT weak = NEST C "ffiasks_weak", named = NEST C "ffiasks_named";
+  print ((whole (weak, 0), " ", whole (named, 0), newline))
+END

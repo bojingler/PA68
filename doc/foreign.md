@@ -36,9 +36,71 @@ names another compiler than the one the build was made with.
 
 ### Which definition is taken
 
-- Where two libraries define one symbol, the one named first gives it.
-- A preloaded library (`LD_PRELOAD`) comes before the program's libraries.
-- A symbol with versions is bound to its default version.
+The system's loader looks a name up in one list, for the whole program:
+
+1. the preloaded libraries (`LD_PRELOAD`);
+2. the program's libraries, in the order their link pragmats name them;
+3. the C library and its companions, such as libm;
+4. what the libraries themselves depend on.
+
+The first definition in the list is taken. A symbol with versions is bound to its default version.
+
+### What the libraries call themselves
+
+The same list serves the libraries, on every engine. A library that calls `strlen` gets the `strlen` of another library of
+the program, where one defines it. That holds for objects too, and for the constructors of a library.
+
+It even holds for a library's own functions. Where a library calls a function that it defines, and an earlier one
+defines it too, the earlier one's is called. The linker's `-Bsymbolic` binds a library to itself.
+
+### What the libraries cannot see
+
+No library finds the program's own routines, its `main` or PA/68's runtime under their names. A library may use any of
+these names for its own functions, and calls its own then.
+
+An interpreter keeps its own functions from the libraries in the same way.
+
+### Where the engines differ
+
+An interpreter has begun with the C library before it loads the program's libraries. So a few things differ:
+
+| The library | In a linked program | Under an interpreter |
+|---|---|---|
+| defines `malloc` and its family | the whole program uses it, PA/68's runtime too | [the holes reach it, the libraries use the C library's](#a-library-with-an-allocator) |
+| defines a C function that PA/68's runtime calls, such as `write` | the runtime calls it too | the program and its libraries call it, the runtime does not |
+| loads another library itself (`dlopen`) | that one uses the list | that one finds the C library first |
+| asks the whole program for a name (`dlopen (NULL, ...)`) | the list is used | the C library comes first |
+| was preloaded, and calls a function of one of the program's libraries | it finds it | it finds the C library's, or none |
+| is an archive, and a preloaded library defines one of its names too | the archive's is taken | the preloaded one's is taken |
+| asks for a name of PA/68's runtime by a weak reference or by `dlsym` | the name is not there | the interactive engine and `pa68jrun` have it |
+| was linked with `-Bsymbolic` and asks `dlsym (RTLD_DEFAULT, ...)` for a name that an earlier library defines too | it finds its own | it finds the earlier library's |
+| has a name of its own spelled `_start`, `_end`, `_edata`, `__bss_start`, `data_start` or `_IO_stdin_used` | it finds the start and the ends of the program instead, as in C | it finds its own |
+| has destructors and functions given to `atexit` | they run library by library | all functions given to `atexit` run before all destructors |
+| leaves a value in `errno` for its next call | it is there, unless the runtime has called the C library meanwhile | the interpreter may have changed it |
+
+### A library with an allocator
+
+An interpreter and its C library have storage before the program's libraries are there. So the libraries get the C library's
+`malloc` and `free` there. What such a library has in place of `strdup` and the like is not used.
+
+A hole reaches the library's own functions. Blocks of two allocators can meet then, and the program ends: a hole `free`
+gives the library what `strdup` made, or another library frees what the library made.
+
+A preloaded library serves everything, the interpreter and the C library too:
+
+```sh fragment
+LD_PRELOAD=./libmine.so pa68run -L . program.a68
+```
+
+It must have enough for the interpreter then, which takes far more than a program, and what it counts has the interpreter's
+blocks in it.
+
+### Beside a sanitizer
+
+The runtime of a sanitizer refuses the way in which the interpreters load the libraries. Where one is there, only the holes
+are bound by the list. What the libraries call is looked for in the interpreter first.
+
+So a library that defines a name of the C library is tested with a sanitizer in a linked program.
 
 ### Libraries that are named and libraries that come along
 

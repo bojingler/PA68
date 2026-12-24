@@ -1,0 +1,6 @@
+PR link "pa68ffiown" PR PROC (INT) INT own = NEST C "ffiown_named"
+FOR k TO 9 DO print ((whole (own (k), 0), " ")) OD; print (newline)
+PR link "pa68ffiuses" PR PROC (INT) INT asked = NEST C "ffiuses_named"
+FOR k TO 10 DO print ((whole (asked (k), 0), " ")) OD; print (newline)
+PR link "pa68ffirootm" PR PROC (REAL) REAL root = NEST C "ffirootm_cbrt"
+whole (ENTIER root (8.0), 0)

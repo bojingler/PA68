@@ -1,0 +1,9 @@
+PR link "pa68ffiallocuse" PR PROC (INT) INT crosses = NEST C "ffialloc_crosses"
+print ((whole (crosses (1), 0), " ", whole (crosses (4), 0), newline))
+PR link "pa68ffiallocself" PR PROC (INT) INT malloc = NEST C "malloc", owns = NEST C "ffialloc_owns"; PROC (INT) VOID free = NEST C "free"
+INT p = malloc (100); print ((whole (owns (p), 0), newline)); free (p)
+FOR k TO 16 DO print ((whole (crosses (k), 0), " ")) OD; print (newline)
+PR link "pa68ffiallocrest" PR PROC INT strange = NEST C "ffialloc_strange"
+print ((whole (crosses (4), 0), " ", whole (strange, 0), newline))
+PR link "pa68ffiallocusetwo" PR PROC (INT) INT others = NEST C "ffialloc_others"
+FOR k TO 16 DO print ((whole (others (k), 0), " ")) OD; print (newline)

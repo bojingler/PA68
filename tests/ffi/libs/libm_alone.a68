@@ -1,0 +1,7 @@
+COMMENT a program that names a function of the C library and none of the mathematical library, with a library that calls ldexp,
+  which both have: a linked program looks in the mathematical library first, and so does every engine COMMENT
+PR link "pa68ffimcalls" PR
+BEGIN
+  PROC INT frames = NEST C "fficalls_frames"; PROC (INT) INT labs = NEST C "labs";
+  print ((whole (frames, 0), " ", whole (labs (- 4), 0), newline))
+END

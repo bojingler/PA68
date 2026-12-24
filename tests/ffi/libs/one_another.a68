@@ -1,0 +1,9 @@
+COMMENT a library asks for names that another library of the program defines and that the C library, libm, an engine or the
+  compiled program itself has as well: the other library answers, on every engine: in calls, through a pointer, in a
+  constructor, for an object, for a word of the thread COMMENT
+PR link "pa68ffiuses" PR PR link "pa68ffiown" PR
+BEGIN
+  PROC (INT) INT named = NEST C "ffiuses_named";
+  FOR k TO 10 DO print ((whole (named (k), 0), " ")) OD;
+  print (newline)
+END

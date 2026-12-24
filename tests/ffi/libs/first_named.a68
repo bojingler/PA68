@@ -1,0 +1,12 @@
+COMMENT two libraries define the same names: the first named answers every library, the second one's own calls included; a
+  library that its linker has bound to itself (-Bsymbolic) calls its own COMMENT
+PR link "pa68ffiuses" PR PR link "pa68ffiowntwo" PR PR link "pa68ffiown" PR PR link "pa68ffiownsym" PR
+BEGIN
+  PROC (INT) INT asked = NEST C "ffiuses_named", second = NEST C "ffiown_named", itself = NEST C "ffiownsym_named";
+  FOR k TO 9 DO print ((whole (asked (k), 0), " ")) OD;
+  print (newline);
+  FOR k TO 9 DO print ((whole (second (k), 0), " ")) OD;
+  print (newline);
+  FOR k TO 9 DO print ((whole (itself (k), 0), " ")) OD;
+  print (newline)
+END

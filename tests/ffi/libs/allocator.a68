@@ -1,0 +1,10 @@
+COMMENT a library with an allocator of its own (malloc and its family) beside one whose storage crosses to and from the C
+  library, also while it is loaded: every block goes back to the allocator it came from, on every engine.  The holes reach
+  the functions of the library itself, by the names of the family too COMMENT
+PR link "pa68ffiallocuse" PR PR link "pa68ffialloc" PR
+BEGIN
+  PROC (INT) INT crosses = NEST C "ffialloc_crosses", owns = NEST C "ffialloc_owns"; PROC INT begun = NEST C "ffialloc_begun", strange = NEST C "ffialloc_strange";
+  PROC (INT) INT malloc = NEST C "malloc"; PROC (INT) VOID free = NEST C "free";
+  FOR k TO 16 DO print ((whole (crosses (k), 0), " ")) OD; print (("| ", whole (begun, 0), newline));
+  INT p = malloc (100); print ((whole (owns (p), 0), " ")); free (p); print ((whole (strange, 0), newline))
+END

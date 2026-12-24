@@ -1,0 +1,6 @@
+COMMENT libm_dependency.a68 with the libraries named the other way round, and no hole that needs libm COMMENT
+PR link "pa68ffimuser" PR PR link "pa68ffimcalls" PR
+BEGIN
+  PROC (INT) INT power = NEST C "fficalls_power", user = NEST C "ffiuser_power"; PROC INT frames = NEST C "fficalls_frames";
+  print ((whole (user (3), 0), " ", whole (power (3), 0), " ", whole (frames, 0), newline))
+END

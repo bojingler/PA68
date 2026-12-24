@@ -1,0 +1,7 @@
+COMMENT the libraries of one_another.a68 named the other way round: the definitions still come before the C library's COMMENT
+PR link "pa68ffiown" PR PR link "pa68ffiuses" PR
+BEGIN
+  PROC (INT) INT named = NEST C "ffiuses_named";
+  FOR k TO 10 DO print ((whole (named (k), 0), " ")) OD;
+  print (newline)
+END

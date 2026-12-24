@@ -1,0 +1,8 @@
+COMMENT a library that calls exp2 of libm and _Unwind_Backtrace of the compiler's runtime, beside one that needs a third with
+  functions of its own under both names: libm and that runtime stand in a program's own list of libraries, behind the libraries
+  of its link pragmats and before what those need, so both libraries find the system's functions, on every engine COMMENT
+PR link "pa68ffimcalls" PR PR link "pa68ffimuser" PR
+BEGIN
+  PROC (INT) INT power = NEST C "fficalls_power", user = NEST C "ffiuser_power"; PROC INT frames = NEST C "fficalls_frames";
+  print ((whole (power (3), 0), " ", whole (frames, 0), " ", whole (user (3), 0), newline))
+END

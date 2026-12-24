@@ -7,47 +7,54 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-24
 
-- **X255l**: a file's last line that the system refuses at the end of the run is told by the reference interpreter and
+- **X256a**: a program's C libraries find one another's functions and objects by one rule on every engine: the preloaded
+  ones, the program's in the order named, the C library, their dependencies. Under the interpreters a library's own calls
+  went to the interpreter and its C library first, also calls of its own functions; in linked programs the program's own
+  routines, `main` and the runtime were in the libraries' way, and a hole onto `floor`, `cbrt` and fifty more of libm was
+  bound to copies that the system layer's language brings (898 of 2000 cube roots had another last bit). The interpreters
+  load the libraries under a root object, bound deeply, and export the runtime's names alone (3841 became 700). What still
+  differs there (functions the runtime calls, a library's own `malloc`, `dlopen`, sanitizers) is in `doc/foreign.md`.
+- **X255l** `5413306`: a file's last line that the system refuses at the end of the run is told by the reference interpreter and
   by every session too, with status 1 (D73). They ended with 0 and without a word, the compiled engines told it. Where
   several files are refused, each engine names the one with the least descriptor.
-- **X255k**: a picture that waits for a value, taken when a format pattern's routine transputs under the same format,
+- **X255k** `7cf24ff`: a picture that waits for a value, taken when a format pattern's routine transputs under the same format,
   is read where it stands in its own format, and comes behind the format that the pattern yields. It was read in the
   text of whatever format had been begun meanwhile, or came first: `$ f (r), "<" n (one) d ">", "(" n (one) d ")" $`
   gave `<1>(2)3!` for `<1>2!(3)` without a word.
-- **X255j**: `put`, `putf`, `get` and `getf` end the binary mood, `put_bin` and `get_bin` the character mood, and
+- **X255j** `64d0092`: `put`, `putf`, `get` and `getf` end the binary mood, `put_bin` and `get_bin` the character mood, and
   `reset` both, as the Report has it (RR 10.3.1.4.l, m, 10.3.1.6.j). The binary mood stayed set behind characters.
   That is seen by an event routine alone: one that puts in binary and then a string of no characters has changed
   nothing now, and one that turns the mood of a value in the making has.
-- **X255i**: where the routine for `on format end` gives the file a format and yields `FALSE`, that format is used
+- **X255i** `3ac5f12`: where the routine for `on format end` gives the file a format and yields `FALSE`, that format is used
   from its first picture on, as the Report has it. Its first picture came twice: `$ "a" d, "b" d $` wrote `a1a2b3` for
   `a1b2a3`.
-- **X255h**: the interpreting session keeps the unfinished line of a file from one input to the next, as the compiled
+- **X255h** `7d7aa80`: the interpreting session keeps the unfinished line of a file from one input to the next, as the compiled
   session does: a `backspace` in the next input failed, or what was put behind it went to the wrong place. Finished
   lines are in the file after every input. A line that the system refuses is given up where it is refused, as in the
   compiled engines, and nothing of it is kept behind that place. A transcript of `tests/repl` may have a `NAME.left`,
   what the session leaves in its directory.
-- **X255g**: a character 10 or 12 put over a character of an output stream, behind `backspace` or `set char number`,
+- **X255g** `4488c75`: a character 10 or 12 put over a character of an output stream, behind `backspace` or `set char number`,
   takes its place, as the Report has it. As text it ended the line behind what stood there, so the file held another
   value; `put bin` refused it with `F-transput`, and does it now. `newline` and `newpage` end the whole line as
   before.
-- **X255f**: Amendment 7 of the Foundation, the owner's text: a format that begins again after `FALSE` and comes to
+- **X255f** `2e793ee`: Amendment 7 of the Foundation, the owner's text: a format that begins again after `FALSE` and comes to
   its end for the same value with nothing of the file changed is a failure (§3.8). `doc/testlists.md` names the tests
   of its list, and the manifest and the conformance statement have the rows.
-- **X255e**: what the routine for `on format end` has read is no change of the file any more when the format begins
+- **X255e** `09eb475`: what the routine for `on format end` has read is no change of the file any more when the format begins
   again: a routine that reads, goes back and yields `FALSE` was called for ever, and fails with `F-event-not-mended`
   at the second end. One that reads on moves the position, which is a change. The read and the write mood are no part
   of the comparison.
-- **X255d**: what is put before the end of a line of an output stream that is out already fails with `F-transput`,
+- **X255d** `222df59`: what is put before the end of a line of an output stream that is out already fails with `F-transput`,
   "writing over what has been written out". It was written behind the line without a word:
   `put (f, "125"); backspace (f); flush (f); put (f, "6")` made 1256. A read of the same file, or a prompt before a
   read of the standard input, had the same effect. Behind an input of a session the standard output stands at the end
   of the line that the session has shown.
-- **X255c**: `doc/transput/formats.md` says what a collection repeated no times, or a negative number of times, does:
+- **X255c** `9193909`: `doc/transput/formats.md` says what a collection repeated no times, or a negative number of times, does:
   it is passed over, and the insertions around it are written. A test holds it.
-- **X255b**: the format `$ $` is one empty picture and begins again as every format does: its second end with nothing
+- **X255b** `bca132d`: the format `$ $` is one empty picture and begins again as every format does: its second end with nothing
   changed is `F-event-not-mended`, where it was `F-transput`, "the format is empty", at the first, also where the
   routine for `on format end` had changed the file.
-- **X255a**: a routine for `on format end` that ends in a jump is called again where the next value meets the same
+- **X255a** `15d07f1`: a routine for `on format end` that ends in a jump is called again where the next value meets the same
   end. The program failed there with `F-event-not-mended`, as if the format had begun again with nothing changed. The
   two ends of a format that begins again are compared for one waiting value: a value that is transput, and a jump, end
   the comparison, and a transput inside the routine has its own.

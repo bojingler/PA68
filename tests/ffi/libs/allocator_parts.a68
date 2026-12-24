@@ -1,0 +1,8 @@
+COMMENT an allocator in two libraries, malloc in the one and the rest of the family in the other: allocator.a68 COMMENT
+PR link "pa68ffiallocuse" PR PR link "pa68ffiallocrest" PR PR link "pa68ffiallocpart" PR
+BEGIN
+  PROC (INT) INT crosses = NEST C "ffialloc_crosses", owns = NEST C "ffialloc_owns"; PROC INT begun = NEST C "ffialloc_begun", strange = NEST C "ffialloc_strange";
+  PROC (INT) INT malloc = NEST C "malloc"; PROC (INT) VOID free = NEST C "free";
+  FOR k TO 16 DO print ((whole (crosses (k), 0), " ")) OD; print (("| ", whole (begun, 0), newline));
+  INT p = malloc (100); print ((whole (owns (p), 0), " ")); free (p); print ((whole (strange, 0), newline))
+END

@@ -1,0 +1,7 @@
+COMMENT a library that lies in the -L directory and, with another value, in a directory of the caller's LD_LIBRARY_PATH: the -L
+  one, on every engine COMMENT
+PR link "pa68ffirpdd" PR
+BEGIN
+  PROC INT val = NEST C "ffirpdd_val";
+  print ((whole (val, 0), newline))
+END

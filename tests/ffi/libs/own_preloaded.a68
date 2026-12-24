@@ -1,0 +1,12 @@
+COMMENT a preloaded object (own_preloaded.env) defines two of the names a library defines and calls itself: it comes before the
+  library for the calls of the library, of another library and of the holes, on every engine COMMENT
+PR link "pa68ffiuses" PR PR link "pa68ffiown" PR
+BEGIN
+  PROC (INT) INT own = NEST C "ffiown_named", asked = NEST C "ffiuses_named";
+  PROC (REAL) REAL cube_root = NEST C "cbrt";
+  FOR k TO 5 DO print ((whole (own (k), 0), " ")) OD;
+  print (newline);
+  FOR k TO 5 DO print ((whole (asked (k), 0), " ")) OD;
+  print (newline);
+  print ((whole (ENTIER cube_root (8.0), 0), newline))
+END

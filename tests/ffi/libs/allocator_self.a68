@@ -1,0 +1,13 @@
+COMMENT an allocator whose library is bound to itself by its linker and brings a strdup over its own storage, found without
+  a directory of -L (LIBRARY_PATH, LD_LIBRARY_PATH): what another library makes by strdup and frees is of one allocator all
+  the same.  A function of it called environ, and one of a name of the engines', stay its own, for the other library too,
+  and an object is the program's, of whatever name of the C library's COMMENT
+PR link "pa68ffiallocuse" PR PR link "pa68ffiallocself" PR
+BEGIN
+  PROC (INT) INT crosses = NEST C "ffialloc_crosses", owns = NEST C "ffialloc_owns", names = NEST C "ffialloc_names", environ = NEST C "environ", asks = NEST C "ffialloc_asks"; PROC INT index = NEST C "ffialloc_index";
+  PROC INT begun = NEST C "ffialloc_begun", strange = NEST C "ffialloc_strange"; PROC (REF SHORT SHORT SHORT INT) INT strdup = NEST C "strdup"; PROC (INT) VOID free = NEST C "free";
+  FOR k TO 16 DO print ((whole (crosses (k), 0), " ")) OD; print (("| ", whole (begun, 0), newline));
+  print ((whole (names (2), 0), " ", whole (asks (4), 0), " ", whole (environ (3), 0), " ", whole (index, 0), " "));
+  [1 : 2] SHORT SHORT SHORT INT text; FOR k TO 2 DO text[k] := SHORTEN SHORTEN SHORTEN (65 * (2 - k)) OD;
+  INT p = strdup (text[1]); print ((whole (owns (p), 0), " ")); free (p); print ((whole (strange, 0), newline))
+END

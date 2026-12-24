@@ -1,0 +1,6 @@
+PR link "pa68ffimuser" PR
+PR link "pa68ffimcalls" PR
+PROC (INT) INT power = NEST C "fficalls_power", user = NEST C "ffiuser_power"
+print ((whole (power (3), 0), " ", whole (user (3), 0), newline))
+PROC (REAL) REAL exponential = NEST C "exp2"
+print ((fixed (exponential (3.0), 0, 1), newline))
