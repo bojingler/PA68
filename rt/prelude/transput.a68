@@ -111,7 +111,7 @@
                           INT npending,   # the pictures taken ahead (in pa68_formattings: X130) #
                           INT formatting,   # (X130) the place of its states and of the picture taken ahead in pa68_formattings #
                           INT puts,        # what was written through the file: the characters and runs (a run counts once) #
-                          INT transfers);   # (X213) what was read through it, counted so, and the values transput under a format #
+                          INT transfers);   # (X213) what was read through it, counted so #
   COMMENT (X130) The states of the format of a file and the picture taken ahead: a record of their own, at the place of
     the file's record in a table of their own.  The record of a file is a parameter of every transput routine, and the
     native compiler spells the mode of every routine in full for the name of its descriptor (a canonical spelling has
@@ -119,7 +119,6 @@
     a picture names its state, and that cost every compilation of a program a tenth of what it asked for.  The numbers
     of the format stay in the file's record, where the transput reads them most COMMENT
   MODE Pa68Formatting = STRUCT (REF [] REF Pa68FState fstack,
-                                REF Pa68Shot fend,   # (the review of X213) the state where the format ended last: view 0 before #
                                 REF [] REF Pa68Picture pending,   # the pictures taken ahead, the next one on top (npending of the file's record) #
                                 REF [] Pa68Place ahead,   # for each of them the place the format had reached before it was looked for #
                                 REF [] REF Pa68Picture rests);   # (X214) for each depth of fstack, what of the picture of a format pattern waits for its format's end #
@@ -141,7 +140,7 @@
           INT h = pa68_nfiles + 1;   # (the place named once: the destination of an assignation may be elaborated before its source) #
           # (X214) the moods open gives (RR 10.3.1.4.d, spread 076): read mood where the file can only be read, write mood
             where it can only be written, none where it can be both (establish and create set write mood: pa68_established) #
-          pa68_formattings[h] := HEAP Pa68Formatting := (NIL, HEAP Pa68Shot := (0, (0, 0, 0), (0, 0, 0), 0, FALSE, FALSE, FALSE, FALSE, 0, (0, 0, NIL), 0), HEAP [1 : 2] REF Pa68Picture, HEAP [1 : 2] Pa68Place, HEAP [1 : 0] REF Pa68Picture);
+          pa68_formattings[h] := HEAP Pa68Formatting := (NIL, HEAP [1 : 2] REF Pa68Picture, HEAP [1 : 2] Pa68Place, HEAP [1 : 0] REF Pa68Picture);
           pa68_files[h] := HEAP Pa68File :=
             (TRUE, chan, idf, kind, fd, assoc, NIL, (), 0, (), 1, pa68_no_ends, pa68_no_ends, 1, kind /= pa68_stream_in, FALSE, (1, 1, 1), (1, 1, 1), max_int, max_int, max_int,
              get AND NOT put, put AND NOT get, TRUE, FALSE, get, put, idf /= "" OR kind = pa68_memory, random, random, FALSE, put,
@@ -313,7 +312,7 @@
     (view OF a = view OF b | TRUE | pa68_same_view (view OF a, view OF b)) AND pa68_same_pos (cpos OF a, cpos OF b) AND pa68_same_pos (lpos OF a, lpos OF b) AND puts OF a = puts OF b
     AND (read_mood OF a = read_mood OF b) AND (write_mood OF a = write_mood OF b) AND (char_mood OF a = char_mood OF b)
     AND (bin_mood OF a = bin_mood OF b) AND fgen OF a = fgen OF b AND pa68_same_place (place OF a, place OF b);
-  # a format that ends again where it ended last: nothing of the file has changed, nothing was read and no value transput #
+  # a format that ends again for the value that waited at its last end: nothing of the file has changed, and nothing was read #
   PROC pa68_restarted_alike = (Pa68Shot a, b) BOOL: (transfers OF a = transfers OF b | pa68_unchanged (a, b) | FALSE);
   # (X241c, Foundation 3.8) the message names the event and the position in the file; the failure is positioned at the
     program's call of the transput (the origin, which the engines keep) #

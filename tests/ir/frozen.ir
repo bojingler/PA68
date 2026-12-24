@@ -1,169 +1,169 @@
-routine 2014 program at 5:1: 0 parameters, 4 slots, parent 1
-  40761: enter
-  40762: const INT 5
-  40763: st [0:1] %40762
-  40764: closure PURE PROC (INT) INT routine 2015 scope current
-  40765: st [0:2] %40764
-  40766: closure PROC (PURE PROC (INT) INT, INT) INT routine 2016 scope primal
-  40767: st [0:3] %40766
-  40768: closure PROC (INT) INT routine 2017 scope current
-  40769: st [0:4] %40768
-  40770: const INT 2
-  40771: ld PROC (INT) INT [0:4]
-  40772: call INT %40771 (%40770)
-  40773: void %40772
-  40774: leave
-  40775: ret
-routine 2015 routine outer at 7:21: 1 parameters, 1 slots, parent 2014, PURE PROC (INT) INT
-  40776: ld INT [0:1]
-  40777: ld INT [1:1]
-  40778: hole INT int plus (%40776 %40777)
-  40779: ret %40778
-routine 2016 routine apply at 8:16: 2 parameters, 2 slots, parent 2014, PROC (PURE PROC (INT) INT, INT) INT
-  40780: ld INT [0:2]
-  40781: ld PURE PROC (INT) INT [0:1]
-  40782: call INT %40781 (%40780)
-  40783: ret %40782
-routine 2017 routine work at 9:15: 1 parameters, 8 slots, parent 2014, PROC (INT) INT
-  40784: enter
-  40785: ld INT [0:1]
-  40786: const INT 2
-  40787: hole INT int times (%40785 %40786)
-  40788: st [0:2] %40787
-  40789: closure PURE PROC (INT) INT routine 2018 scope current
-  40790: st [0:3] %40789
-  40791: env INT current
-  40792: ld INT [0:2]
-  40793: capture PURE PROC (INT) INT routine 2020 (%40791 %40792)
-  40794: st [0:4] %40793
-  40795: closure PURE PROC (INT) INT routine 2021 scope current
-  40796: st [0:5] %40795
-  40797: closure PURE PROC (INT) INT routine 2022 scope current
-  40798: st [0:6] %40797
-  40799: env INT current
-  40800: ld INT [0:1]
-  40801: env INT current
-  40802: capture PURE PROC (INT) INT routine 2024 (%40799 %40800 %40801)
-  40803: st [0:7] %40802
-  40804: env INT current
-  40805: ld INT [0:1]
-  40806: env INT current
-  40807: capture PURE PROC (INT) INT routine 2025 (%40804 %40805 %40806)
-  40808: st [0:8] %40807
-  40809: const INT 1
-  40810: ld PURE PROC (INT) INT [0:3]
-  40811: call INT %40810 (%40809)
-  40812: ld INT [0:1]
-  40813: const INT 3
-  40814: hole INT int plus (%40812 %40813)
-  40815: ld PURE PROC (INT) INT [0:5]
-  40816: call INT %40815 (%40814)
-  40817: hole INT int plus (%40811 %40816)
-  40818: ld INT [0:1]
-  40819: ld PURE PROC (INT) INT [1:2]
-  40820: call INT %40819 (%40818)
-  40821: hole INT int plus (%40817 %40820)
-  40822: ld PURE PROC (INT) INT [0:4]
-  40823: const INT 9
-  40824: ld PROC (PURE PROC (INT) INT, INT) INT [1:3]
-  40825: call INT %40824 (%40822 %40823)
-  40826: hole INT int plus (%40821 %40825)
-  40827: ld PURE PROC (INT) INT [0:8]
-  40828: ld INT [0:1]
-  40829: const INT 2
-  40830: hole INT int plus (%40828 %40829)
-  40831: ld PROC (PURE PROC (INT) INT, INT) INT [1:3]
-  40832: call INT %40831 (%40827 %40830)
-  40833: hole INT int plus (%40826 %40832)
+routine 2017 program at 5:1: 0 parameters, 4 slots, parent 1
+  40821: enter
+  40822: const INT 5
+  40823: st [0:1] %40822
+  40824: closure PURE PROC (INT) INT routine 2018 scope current
+  40825: st [0:2] %40824
+  40826: closure PROC (PURE PROC (INT) INT, INT) INT routine 2019 scope primal
+  40827: st [0:3] %40826
+  40828: closure PROC (INT) INT routine 2020 scope current
+  40829: st [0:4] %40828
+  40830: const INT 2
+  40831: ld PROC (INT) INT [0:4]
+  40832: call INT %40831 (%40830)
+  40833: void %40832
   40834: leave
-  40835: ret %40833
-routine 2018 routine f at 11:25: 1 parameters, 1 slots, parent 2017, PURE PROC (INT) INT
+  40835: ret
+routine 2018 routine outer at 7:21: 1 parameters, 1 slots, parent 2017, PURE PROC (INT) INT
   40836: ld INT [0:1]
-  40837: ld INT [1:2]
+  40837: ld INT [1:1]
   40838: hole INT int plus (%40836 %40837)
-  40839: ld INT [2:1]
-  40840: hole INT int plus (%40838 %40839)
-  40841: ret %40840
-routine 2019 capture at 12:28: 0 parameters, 1 slots, parent 2014
-routine 2020 routine held at 12:28: 1 parameters, 1 slots, parent 2019, PURE PROC (INT) INT
-  40842: ld INT [0:1]
-  40843: ld INT [1:1]
-  40844: hole INT int minus (%40842 %40843)
-  40845: ret %40844
-routine 2021 routine down at 14:20: 1 parameters, 2 slots, parent 2017, PURE PROC (INT) INT
-  40846: ld INT [0:1]
-  40847: ld INT [1:1]
-  40848: hole BOOL int le (%40846 %40847)
-  40849: brfalse %40848 L2215
-  40850: ld INT [0:1]
-  40851: st [0:2] %40850
-  40852: br L2214
-  40853: label L2215
-  40854: ld INT [0:1]
-  40855: const INT 2
-  40856: hole INT int minus (%40854 %40855)
-  40857: ld PURE PROC (INT) INT [1:6]
-  40858: call INT %40857 (%40856)
-  40859: st [0:2] %40858
-  40860: label L2214
-  40861: ld INT [0:2]
-  40862: ret %40861
-routine 2022 routine up at 15:18: 1 parameters, 2 slots, parent 2017, PURE PROC (INT) INT
-  40863: ld INT [0:1]
-  40864: ld INT [1:1]
-  40865: hole BOOL int le (%40863 %40864)
-  40866: brfalse %40865 L2217
-  40867: ld INT [1:1]
-  40868: st [0:2] %40867
-  40869: br L2216
-  40870: label L2217
-  40871: ld INT [0:1]
-  40872: const INT 1
-  40873: hole INT int plus (%40871 %40872)
-  40874: ld PURE PROC (INT) INT [1:5]
-  40875: call INT %40874 (%40873)
-  40876: st [0:2] %40875
-  40877: label L2216
-  40878: ld INT [0:2]
-  40879: ret %40878
-routine 2023 capture at 16:11: 0 parameters, 2 slots, parent 2014
-routine 2024 routine ping at 17:20: 1 parameters, 2 slots, parent 2023, PURE PROC (INT) INT
-  40880: ld INT [0:1]
-  40881: ld INT [1:1]
-  40882: hole BOOL int le (%40880 %40881)
-  40883: brfalse %40882 L2219
-  40884: ld INT [0:1]
-  40885: st [0:2] %40884
-  40886: br L2218
-  40887: label L2219
+  40839: ret %40838
+routine 2019 routine apply at 8:16: 2 parameters, 2 slots, parent 2017, PROC (PURE PROC (INT) INT, INT) INT
+  40840: ld INT [0:2]
+  40841: ld PURE PROC (INT) INT [0:1]
+  40842: call INT %40841 (%40840)
+  40843: ret %40842
+routine 2020 routine work at 9:15: 1 parameters, 8 slots, parent 2017, PROC (INT) INT
+  40844: enter
+  40845: ld INT [0:1]
+  40846: const INT 2
+  40847: hole INT int times (%40845 %40846)
+  40848: st [0:2] %40847
+  40849: closure PURE PROC (INT) INT routine 2021 scope current
+  40850: st [0:3] %40849
+  40851: env INT current
+  40852: ld INT [0:2]
+  40853: capture PURE PROC (INT) INT routine 2023 (%40851 %40852)
+  40854: st [0:4] %40853
+  40855: closure PURE PROC (INT) INT routine 2024 scope current
+  40856: st [0:5] %40855
+  40857: closure PURE PROC (INT) INT routine 2025 scope current
+  40858: st [0:6] %40857
+  40859: env INT current
+  40860: ld INT [0:1]
+  40861: env INT current
+  40862: capture PURE PROC (INT) INT routine 2027 (%40859 %40860 %40861)
+  40863: st [0:7] %40862
+  40864: env INT current
+  40865: ld INT [0:1]
+  40866: env INT current
+  40867: capture PURE PROC (INT) INT routine 2028 (%40864 %40865 %40866)
+  40868: st [0:8] %40867
+  40869: const INT 1
+  40870: ld PURE PROC (INT) INT [0:3]
+  40871: call INT %40870 (%40869)
+  40872: ld INT [0:1]
+  40873: const INT 3
+  40874: hole INT int plus (%40872 %40873)
+  40875: ld PURE PROC (INT) INT [0:5]
+  40876: call INT %40875 (%40874)
+  40877: hole INT int plus (%40871 %40876)
+  40878: ld INT [0:1]
+  40879: ld PURE PROC (INT) INT [1:2]
+  40880: call INT %40879 (%40878)
+  40881: hole INT int plus (%40877 %40880)
+  40882: ld PURE PROC (INT) INT [0:4]
+  40883: const INT 9
+  40884: ld PROC (PURE PROC (INT) INT, INT) INT [1:3]
+  40885: call INT %40884 (%40882 %40883)
+  40886: hole INT int plus (%40881 %40885)
+  40887: ld PURE PROC (INT) INT [0:8]
   40888: ld INT [0:1]
-  40889: const INT 1
-  40890: hole INT int minus (%40888 %40889)
-  40891: ld INT [1:2]
-  40892: closure PURE PROC (INT) INT routine 2025 link 1 scope %40891
-  40893: call INT %40892 (%40890)
-  40894: st [0:2] %40893
-  40895: label L2218
-  40896: ld INT [0:2]
-  40897: ret %40896
-routine 2025 routine pong at 18:20: 1 parameters, 2 slots, parent 2023, PURE PROC (INT) INT
-  40898: ld INT [0:1]
-  40899: ld INT [1:1]
-  40900: hole BOOL int le (%40898 %40899)
-  40901: brfalse %40900 L2221
-  40902: ld INT [1:1]
-  40903: ld INT [2:1]
-  40904: hole INT int plus (%40902 %40903)
-  40905: st [0:2] %40904
-  40906: br L2220
-  40907: label L2221
-  40908: ld INT [0:1]
-  40909: const INT 1
-  40910: hole INT int minus (%40908 %40909)
-  40911: ld INT [1:2]
-  40912: closure PURE PROC (INT) INT routine 2024 link 1 scope %40911
-  40913: call INT %40912 (%40910)
-  40914: st [0:2] %40913
-  40915: label L2220
-  40916: ld INT [0:2]
-  40917: ret %40916
+  40889: const INT 2
+  40890: hole INT int plus (%40888 %40889)
+  40891: ld PROC (PURE PROC (INT) INT, INT) INT [1:3]
+  40892: call INT %40891 (%40887 %40890)
+  40893: hole INT int plus (%40886 %40892)
+  40894: leave
+  40895: ret %40893
+routine 2021 routine f at 11:25: 1 parameters, 1 slots, parent 2020, PURE PROC (INT) INT
+  40896: ld INT [0:1]
+  40897: ld INT [1:2]
+  40898: hole INT int plus (%40896 %40897)
+  40899: ld INT [2:1]
+  40900: hole INT int plus (%40898 %40899)
+  40901: ret %40900
+routine 2022 capture at 12:28: 0 parameters, 1 slots, parent 2017
+routine 2023 routine held at 12:28: 1 parameters, 1 slots, parent 2022, PURE PROC (INT) INT
+  40902: ld INT [0:1]
+  40903: ld INT [1:1]
+  40904: hole INT int minus (%40902 %40903)
+  40905: ret %40904
+routine 2024 routine down at 14:20: 1 parameters, 2 slots, parent 2020, PURE PROC (INT) INT
+  40906: ld INT [0:1]
+  40907: ld INT [1:1]
+  40908: hole BOOL int le (%40906 %40907)
+  40909: brfalse %40908 L2221
+  40910: ld INT [0:1]
+  40911: st [0:2] %40910
+  40912: br L2220
+  40913: label L2221
+  40914: ld INT [0:1]
+  40915: const INT 2
+  40916: hole INT int minus (%40914 %40915)
+  40917: ld PURE PROC (INT) INT [1:6]
+  40918: call INT %40917 (%40916)
+  40919: st [0:2] %40918
+  40920: label L2220
+  40921: ld INT [0:2]
+  40922: ret %40921
+routine 2025 routine up at 15:18: 1 parameters, 2 slots, parent 2020, PURE PROC (INT) INT
+  40923: ld INT [0:1]
+  40924: ld INT [1:1]
+  40925: hole BOOL int le (%40923 %40924)
+  40926: brfalse %40925 L2223
+  40927: ld INT [1:1]
+  40928: st [0:2] %40927
+  40929: br L2222
+  40930: label L2223
+  40931: ld INT [0:1]
+  40932: const INT 1
+  40933: hole INT int plus (%40931 %40932)
+  40934: ld PURE PROC (INT) INT [1:5]
+  40935: call INT %40934 (%40933)
+  40936: st [0:2] %40935
+  40937: label L2222
+  40938: ld INT [0:2]
+  40939: ret %40938
+routine 2026 capture at 16:11: 0 parameters, 2 slots, parent 2017
+routine 2027 routine ping at 17:20: 1 parameters, 2 slots, parent 2026, PURE PROC (INT) INT
+  40940: ld INT [0:1]
+  40941: ld INT [1:1]
+  40942: hole BOOL int le (%40940 %40941)
+  40943: brfalse %40942 L2225
+  40944: ld INT [0:1]
+  40945: st [0:2] %40944
+  40946: br L2224
+  40947: label L2225
+  40948: ld INT [0:1]
+  40949: const INT 1
+  40950: hole INT int minus (%40948 %40949)
+  40951: ld INT [1:2]
+  40952: closure PURE PROC (INT) INT routine 2028 link 1 scope %40951
+  40953: call INT %40952 (%40950)
+  40954: st [0:2] %40953
+  40955: label L2224
+  40956: ld INT [0:2]
+  40957: ret %40956
+routine 2028 routine pong at 18:20: 1 parameters, 2 slots, parent 2026, PURE PROC (INT) INT
+  40958: ld INT [0:1]
+  40959: ld INT [1:1]
+  40960: hole BOOL int le (%40958 %40959)
+  40961: brfalse %40960 L2227
+  40962: ld INT [1:1]
+  40963: ld INT [2:1]
+  40964: hole INT int plus (%40962 %40963)
+  40965: st [0:2] %40964
+  40966: br L2226
+  40967: label L2227
+  40968: ld INT [0:1]
+  40969: const INT 1
+  40970: hole INT int minus (%40968 %40969)
+  40971: ld INT [1:2]
+  40972: closure PURE PROC (INT) INT routine 2027 link 1 scope %40971
+  40973: call INT %40972 (%40970)
+  40974: st [0:2] %40973
+  40975: label L2226
+  40976: ld INT [0:2]
+  40977: ret %40976

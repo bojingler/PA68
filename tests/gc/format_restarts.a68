@@ -1,0 +1,10 @@
+COMMENT format_restarts - a format that begins again for every value makes no garbage of its own: what is noted of an
+  end answered by FALSE is kept in storage that is given back when the value has its picture.  make check-gc bounds
+  what the program allocates in all (PA68_GC=verbose) COMMENT
+BEGIN
+  STRING t; FILE f; associate (f, t); INT calls := 0;
+  on_format_end (f, (REF FILE g) BOOL: (calls +:= 1; FALSE));
+  putf (f, $ 0a $);
+  TO 10000 DO putf (f, "") OD;
+  print (("format_restarts ", whole (calls, 0), new_line))
+END

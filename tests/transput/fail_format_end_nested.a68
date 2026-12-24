@@ -1,0 +1,13 @@
+COMMENT fail_format_end_nested - a value that a routine of the format transputs does not end the wait of the value
+  around it: the restarted format's replicator puts another value, which takes the only picture there is and no room.
+  Where the format ends again the first value still waits, and the file is as it was at the last end (Foundation 3.8:
+  what a routine leaves of the file is judged, not what it did) COMMENT
+BEGIN
+  STRING t; FILE f; associate (f, t); INT calls := 0, sides := 0;
+  PROC side = INT: (sides +:= 1; (sides = 2 | putf (f, "")); 0);
+  on_format_end (f, (REF FILE g) BOOL: (calls +:= 1; print (("call ", whole (calls, 0), new_line)); FALSE));
+  putf (f, ($ n (side) "x", 0a $, ""));
+  print (("one value", new_line));
+  putf (f, "");
+  print (("not reached", new_line))
+END

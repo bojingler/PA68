@@ -54,7 +54,7 @@ The Report's names are written with underscores: `stand_out`, `on_line_end`, `se
 | Code | When | Status |
 |---|---|---|
 | `F-transput` | the Report calls it undefined, or the system refuses a write | 1 |
-| `F-event-not-mended` | an event routine yields `TRUE` and has changed nothing, or a format begins again and again with nothing transput | 1 |
+| `F-event-not-mended` | an event routine yields `TRUE` and has changed nothing, or a format begins again and ends again with nothing changed | 1 |
 | `F-scope` | a file keeps a row, a string, a routine or a format that has ended | 1 |
 | `E-SYN-46` to `E-SYN-50` | the text of a format is wrong; told by the compiler | |
 | `E-EFF-2` | transput inside a deterministic body; told by the compiler | |

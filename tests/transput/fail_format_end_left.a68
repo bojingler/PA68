@@ -1,0 +1,12 @@
+COMMENT fail_format_end_left - a routine for on format end that jumps out leaves nothing to compare with, and nothing that
+  excuses the next: for the value that meets the end behind the jump the routine is called, yields FALSE, and where that
+  value meets the end again with nothing of the file changed the program fails, without another call (Foundation 3.8)
+  COMMENT
+BEGIN
+  STRING t; FILE f; associate (f, t); INT calls := 0;
+  on_format_end (f, (REF FILE g) BOOL: (calls +:= 1; print (("call ", whole (calls, 0), new_line)); (calls = 1 | GOTO again); FALSE));
+  putf (f, $ n (0) "x" $);
+again:
+  putf (f, 1);
+  print (("not reached", new_line))
+END

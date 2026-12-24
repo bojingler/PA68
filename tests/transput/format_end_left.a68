@@ -1,0 +1,64 @@
+COMMENT format_end_left - two ends of a format are compared only while the same value waits for its picture (Foundation
+  3.8).  A jump ends the wait: out of the routine for on format end (a), of a replicator (b), of the line-end routine (c),
+  and on input (d).  The next value meets the same end with nothing of the file changed, and the routine is called for it
+  (RR 10.3.5.b, spread 096).  A value that a routine transputs on the way waits for itself (e).  Values that take no room
+  are values (f) COMMENT
+BEGIN
+  # (a) three jumps, then a format #
+  BEGIN
+    STRING t; FILE f; associate (f, t); INT calls := 0;
+    on_format_end (f, (REF FILE g) BOOL: (calls +:= 1; (calls < 4 | GOTO again); putf (g, $ d $); TRUE));
+    putf (f, $ "x" $);
+  again:
+    putf (f, 7); close (f);
+    print (("(a) [", t, "] ", whole (calls, 0), " calls", new_line))
+  END;
+  # (b) an end answered by FALSE, then a jump out of the replicator of the first picture #
+  BEGIN
+    STRING t; FILE f; associate (f, t); INT calls := 0, steps := 0;
+    PROC step = INT: (steps +:= 1; (steps = 2 | GOTO out); 0);
+    on_format_end (f, (REF FILE g) BOOL: (calls +:= 1; (calls = 1 | FALSE | putf (g, $ d $); TRUE)));
+    putf (f, $ n (step) "x" $);
+    putf (f, 1); print (("not reached", new_line));
+  out:
+    putf (f, 2); close (f);
+    print (("(b) [", t, "] ", whole (calls, 0), " calls, ", whole (steps, 0), " steps", new_line))
+  END;
+  # (c) the same with a jump out of the line-end routine: the literal finds its line ended #
+  BEGIN
+    [1 : 1] CHAR row := "."; FILE f; associate (f, row); INT calls := 0, lines := 0;
+    on_line_end (f, (REF FILE g) BOOL: (lines +:= 1; GOTO out));
+    on_format_end (f, (REF FILE g) BOOL: (calls +:= 1; (calls = 1 | FALSE | putf (g, $ 0a $); TRUE)));
+    putf (f, $ "x" $);
+    putf (f, ""); print (("not reached", new_line));
+  out:
+    putf (f, "");
+    print (("(c) [", row, "] ", whole (calls, 0), " calls, ", whole (lines, 0), " lines", new_line))
+  END;
+  # (d) input: two jumps, then a format #
+  BEGIN
+    STRING t := "57"; FILE f; associate (f, t); INT calls := 0, i := 0;
+    on_format_end (f, (REF FILE g) BOOL: (calls +:= 1; (calls < 3 | GOTO again); getf (g, $ d $); TRUE));
+    getf (f, $ 0 (d) $);
+  again:
+    getf (f, i);
+    print (("(d) ", whole (i, 0), ", ", whole (calls, 0), " calls", new_line))
+  END;
+  # (e) a value waits behind an end answered by FALSE; the replicator of the restarted format puts another value, which
+    meets the end for the first time: the routine is called for it, and gives a format that the first value takes too #
+  BEGIN
+    STRING t; FILE f; associate (f, t); INT calls := 0, sides := 0;
+    PROC side = INT: (sides +:= 1; (sides = 2 | putf (f, "")); 0);
+    on_format_end (f, (REF FILE g) BOOL: (calls +:= 1; (calls = 2 | putf (g, $ 0a $); TRUE | FALSE)));
+    putf (f, $ n (side) "x" $);
+    putf (f, ""); close (f);
+    print (("(e) [", t, "] ", whole (calls, 0), " calls, ", whole (sides, 0), " sides", new_line))
+  END;
+  # (f) #
+  BEGIN
+    STRING t; FILE f; associate (f, t); INT calls := 0;
+    on_format_end (f, (REF FILE g) BOOL: (calls +:= 1; FALSE));
+    putf (f, ($ 0a $, "", "", "", "")); close (f);
+    print (("(f) [", t, "] ", whole (calls, 0), " calls", new_line))
+  END
+END

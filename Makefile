@@ -900,6 +900,8 @@ check-gc: runtime
 > for o in "" "--opt"; do python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "$$o --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" --max-peak-kib 65536 --max-total-kib 40000 tests/gc/lend_call_large.a68 || exit 1; done
 > python3 tests/tools/lendcost-check.py --cc "$(S0)/pa68cc --standard rt/prelude/standard.a68"
 > python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "--standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" --max-peak-kib 65536 --max-total-kib 40000 tests/gc/lend_after.a68
+# a format that begins again for every value: what is noted of its end is kept in storage that is given back
+> python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "--standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" --max-peak-kib 65536 --max-total-kib 2400 tests/gc/format_restarts.a68
 > PA68_WORKERS=2 python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "--standard rt/prelude/standard.a68" --max-peak-kib 32768 tests/run/futqueue.a68
 > python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "--standard rt/prelude/standard.a68" --max-peak-kib 32768 tests/gc/frozen.a68
 # the differential beyond the goldens (spec 10.7; the corpora carry none): every program under the C backend and the

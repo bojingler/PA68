@@ -90,7 +90,7 @@ An event routine says that it has mended the condition, and it has not: the Repo
 |---|---|
 | of a line, a page or a file end | the condition holds again at the same position, and nothing of the file has changed |
 | of a format's end | it yields `TRUE` and gave the file no other format |
-| of a format's end | the end is met again, and nothing of the file has changed since the last one |
+| of a format's end | it yields `FALSE`, or there is none; the end is met again for the same value, and nothing of the file has changed |
 
 The position is that of the program's call of the transput routine. The message names the position in the file.
 

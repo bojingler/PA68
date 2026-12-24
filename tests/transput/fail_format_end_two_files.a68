@@ -1,0 +1,13 @@
+COMMENT fail_format_end_two_files - the ends of two formats, one met inside the other: while a value waits for a picture
+  of the file f, a replicator of its format puts a value on the file g, whose format ends and begins again as well.  Each
+  value has a comparison of its own (Foundation 3.8): what the inner one notes of g is no state of f, so the value on f
+  fails at its second end, without a second call.  The jump is there for an implementation that mixes the two COMMENT
+BEGIN
+  STRING s, t; FILE f, g; associate (f, s); associate (g, t); INT sides := 0;
+  PROC side = INT: BEGIN sides +:= 1; IF sides > 4 THEN GOTO out FI; putf (g, ""); 0 END;
+  on_format_end (f, (REF FILE x) BOOL: (print (("f ends", new_line)); FALSE));
+  on_format_end (g, (REF FILE x) BOOL: (print (("g ends", new_line)); FALSE));
+  putf (g, ($ "ab", 0a $, ""));
+  putf (f, ($ n (side) "x" $, ""));
+  out: print (("not reached", new_line))
+END

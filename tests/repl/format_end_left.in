@@ -1,0 +1,9 @@
+STRING t; FILE f; INT calls := 0, zero := 0
+associate (f, t)
+on_format_end (f, (REF FILE g) BOOL: (calls +:= 1; (calls < 3 | zero := 1 OVER zero); putf (g, $ d $); TRUE))
+putf (f, $ "x" $)
+putf (f, 7)
+putf (f, 8)
+putf (f, 9)
+close (f)
+print ((t, " ", whole (calls, 0), " calls", new_line))

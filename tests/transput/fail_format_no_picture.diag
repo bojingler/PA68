@@ -1,1 +1,1 @@
-fail_format_no_picture.a68:7:10: error F-event-not-mended: the routine given to on format end restarts a format that takes no value and changes nothing of the file (page 1, line 2, character 1) in task main
+fail_format_no_picture.a68:7:10: error F-event-not-mended: no routine is given to on format end, and the format that begins again takes no value (page 1, line 2, character 1) in task main

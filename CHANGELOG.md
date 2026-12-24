@@ -5,9 +5,16 @@ sentences, those of the days before a line, older work a line for a work package
 the message of its commit (`git show <hash>`; a subject begins with the slice's name, so `git log --grep='^X34:'`
 finds one), and what stays true is in `doc/` and `spec/`. What comes next is in `ROADMAP.md`.
 
+## 2026-12-24
+
+- **X255a**: a routine for `on format end` that ends in a jump is called again where the next value meets the same
+  end. The program failed there with `F-event-not-mended`, as if the format had begun again with nothing changed. The
+  two ends of a format that begins again are compared for one waiting value: a value that is transput, and a jump, end
+  the comparison, and a transput inside the routine has its own.
+
 ## 2026-12-23
 
-- **V7d**: the bodies of pure `DPAR FOR` loops run on CUDA's devices. The new module `NVPTX` writes every eligible body as
+- **V7d** `ce3a925`: the bodies of pure `DPAR FOR` loops run on CUDA's devices. The new module `NVPTX` writes every eligible body as
   PTX beside its OpenCL C text (`pa68ir --vec-texts` prints both), with the `.rn` form of every operation and the flag
   where the host's value is not a plain one; in managed memory the rows are read where they lie, with `cuda:copies` they
   are packed as for OpenCL. A text is compiled by the driver without waiting and loaded only while the device is idle,
@@ -15,18 +22,18 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   A text of fifty statements costs a compilation a sixth of the storage it did, and `pa68ir --vec-texts` a fortieth.
   The texts are read by a checker of our own and by `ptxas`, computed by the driver's stand-in, which holds every
   access to the launch's places, and run on the device under `compute-sanitizer`.
-- **X253**: the checks that bound a cost say the same beside any load. Seven that timed a call, an element or a value
+- **X253** `0500cbf`: the checks that bound a cost say the same beside any load. Seven that timed a call, an element or a value
   count instructions now (`tests/tools/steps.py`: the processor stops behind every one), and two that timed the tools of
   the bootstrap stage count the basic blocks they pass (`make counted`), in a tenth and in half of the time.
   Co-execution is judged within each division, a session by the processor time of its threads, and a start's time
   against a C program that asks the system for as much. Where a round is beyond a bound a check makes all its further
   rounds and judges them together (`tests/tools/timed.py`). `NOT HAD name: why` is the line of a figure the machine did
   not give, and the nightly's report counts it.
-- **X254**: the manifest, the companions M, F and V, the conformance statement and `spec/observability.md` say what is built:
+- **X254** `dc48463`: the manifest, the companions M, F and V, the conformance statement and `spec/observability.md` say what is built:
   every row of the conformance statement is implemented, chosen by the manifest or excluded by name, `spec/modules.md` has
   no renaming on import, and their references name the chapters that `doc/` has now. `make check-docs` fails for a
   reference in them that leads nowhere, as it does in `doc/`; the Foundation Specification is not touched.
-- **X248**: the interface of a module compiled apart says of every pure routine, and of every value that holds or yields
+- **X248** `81ee9c4`: the interface of a module compiled apart says of every pure routine, and of every value that holds or yields
   one, whether the compiler checked it (`verified`: no function of C can be the value or be applied by it), checked it
   over something trusted (`verified-over-trusted`) or took a declaration at its word (`trusted`: a hole `NEST PURE C`, a
   second name of one, what a name holds or a routine handed over yields); the marks go on through modules (decision
@@ -37,15 +44,15 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   what X252b repaired beside the places: a pure operator whose text the interface does not carry was a hole without a
   mode, and every program that accessed the module was refused (`E-FFI-1`; `ROWS` of the library, compiled for itself,
   was such a module): `tests/sep/pure_ops`, `pure_sources`.
-- **X252e**: a program linked from modules compiled apart, of which one is compiled under other checks (`--check`) and
+- **X252e** `e594cba`: a program linked from modules compiled apart, of which one is compiled under other checks (`--check`) and
   has a routine put in place in another by `--opt`, held a gigabyte from its start and took a third of a second for it:
   its objects were noted in a table that only sessions read. `startcost-check.py` starts such a program and bounds the
   storage.
-- **X252d**: a failure in a module compiled apart names its place also where the text that failed is another module's,
+- **X252d** `a94260e`: a failure in a module compiled apart names its place also where the text that failed is another module's,
   or the standard environment's, and `--opt` has put it in place there: the message began with `?` (`?: error
   F-bounds`). So do a task's path and the report of the vector generators. A text among joined declarations is told
   where the source has it. `tests/sep/foreign_places`, `tests/sep/joined_places`; `publics-gen.py` compares the place.
-- **X252c**: a yield is judged by the environ its call stands in, with `--opt` as without. The optimiser took away the
+- **X252c** `22b7191`: a yield is judged by the environ its call stands in, with `--opt` as without. The optimiser took away the
   bracket of a block, and put a routine in place in a loop, a conformity alternative or a clause with a label without
   one, where only the check of a yield observed it: a false `F-scope`. The same without the optimiser for a call
   directly in the enclosed clause of an access clause that declares nothing. The price is an age taken at every turn of
@@ -53,7 +60,7 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   does nothing else. `tests/run/yields_in_place.a68`, `tests/mod/yield_in_access.a68`,
   `tests/mod/clause_yield_in_access.a68`, `tests/opt/yield_environs.a68`, `tests/ir/access_yield.a68`, and four that
   fail.
-- **X252b**: what a module compiled apart publicizes. In a module compiled with `-c`, natively or through C, a comma
+- **X252b** `7dd1b64`: what a module compiled apart publicizes. In a module compiled with `-c`, natively or through C, a comma
   followed by a new declaration, of the same kind or another, publicized or hidden (`PUB INT a = 1, PUB INT b = 2;`,
   `INT a = 1, REAL b = 2.5;`), shifted the places of all that stood behind it: an accessor read another value or called
   another routine of the module, without a word, or did not link. A comma behind which the list goes on (`PUB INT a = 1,
@@ -71,7 +78,7 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
   the compiler), one with a public routine that accesses a module its prelude declares, and one with a public routine
   that ends in a loop whose condition has a semicolon. `tests/sep/joined`, `tests/sep/text_sources`,
   `tests/sep/value_scopes`, and generated programs with a model (`tests/tools/publics-gen.py`, `make fuzz-publics`).
-- **X252a**: a routine text or a format that a module makes over what another module declares has the scope of the
+- **X252a** `c11a762`: a routine text or a format that a module makes over what another module declares has the scope of the
   newest module whose declarations it applies. A routine of a module that yields a text over its own declarations and an
   accessed module's failed with `F-scope` at its call, and a routine of the newer of two modules over the older one
   alone could not be kept by a variable of the older one, where each is invoked by an access clause of its own, the

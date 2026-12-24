@@ -128,13 +128,28 @@ the routine given to on format end yields TRUE and gives the file no other forma
 
 ### A format that begins again
 
-Where the routine yields `FALSE`, or there is none, the format begins again. It fails with `F-event-not-mended` where it
-comes to its end twice and between the two
+Where the routine yields `FALSE`, or there is none, the format begins again. The program fails with
+`F-event-not-mended` where
 
-- nothing was transput, and
-- the routine has changed nothing of the file.
+- the format comes to its end once more while the same value still waits for a picture, and
+- nothing of the file has changed since the routine was called, and nothing was read.
 
-So it is also where a replicator would yield another number the next time.
+The routine is not called for that second end.
+
+```algol68 fails F-event-not-mended
+printf (($ 0 (d) $, 7))
+```
+
+A variable of the program is no part of the file. So the program fails also where a replicator would yield another
+number the next time.
+
+#### What ends the comparison
+
+- The value has been transput, also where it takes no room.
+- A jump leaves the transput, out of the routine or out of a replicator or another event routine on the way.
+
+The next value that meets the end begins a new comparison: the routine is called for it. A value that the routine itself
+transputs has a comparison of its own.
 
 ## Where a failure is told
 
@@ -207,9 +222,9 @@ An event routine may jump, as in `GOTO done`. Two things can be wrong with the c
 
 ## How this is checked
 
-- `tests/transput`: `event_mended`, `event_written`, `event_paths`, `event_view`, `event_given_other`, `event_places`
-  and `format_restarts` have routines that change something. `fail_not_mended_*` and `fail_format_end_*` have those that
-  do not.
+- `tests/transput`: `event_mended`, `event_written`, `event_paths`, `event_view`, `event_given_other`, `event_places`,
+  `format_restarts` and `format_end_left` have routines that change something. `fail_not_mended_*` and
+  `fail_format_end_*` have those that do not.
 - `tests/run`: `event_alive`, `event_loops` and `format_scope_alive` have the environs that live, `fail_event_*`,
   `fail_labels_*` and `fail_format_scope_*` those that have ended.
 - `tests/transput/fail_origin_*` has the places of failures.

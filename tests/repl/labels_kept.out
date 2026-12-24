@@ -1,8 +1,8 @@
 > > set
 at back
-> rt/prelude/standard.a68:888:50: error F-scope: an event routine is called whose environ has ended in task main
+> rt/prelude/standard.a68:887:50: error F-scope: an event routine is called whose environ has ended in task main
 > > input 4:1:141: error F-division-by-zero: integral division by zero in task main
-> rt/prelude/standard.a68:888:50: error F-scope: an event routine is called whose environ has ended in task main
+> rt/prelude/standard.a68:887:50: error F-scope: an event routine is called whose environ has ended in task main
 > > done
 > end
 > 
