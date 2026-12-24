@@ -1,0 +1,45 @@
+COMMENT char_moods - the character and the binary mood as the Report sets them: each ends the other (RR 10.3.1.4.l, m), put, putf, get
+  and getf set the character mood for every item and every character (10.3.3.1.a, 10.3.3.2.a), reset takes both away from a file
+  that can be transput in binary (10.3.1.6.j), and such a file begins with neither.  A mood is seen by an event: a routine whose first
+  call does nothing but turn the mood has changed something of the file where the mood was the other one, and is called
+  again (Foundation 3.8); its second call mends.  Where the mood was not the characters' the program would fail COMMENT
+BEGIN
+  STRING path = (getenv ("TMPDIR") = "" | "/tmp" | getenv ("TMPDIR")) + "/pa68-char-moods.txt"; FILE f; INT calls := 0;
+  PROC book = (INT pages, lines, chars) VOID: (calls := 0; VOID (establish (f, path, stand_back_channel, pages, lines, chars)));
+  PROC lines_of = STRING: BEGIN reset (f); on_line_end (f, (REF FILE g) BOOL: (new_line (g); TRUE)); [1 : 3] CHAR c; get (f, c); c END;
+  PROC turn_and_step = (REF FILE g) BOOL: ((ODD (calls +:= 1) | put_bin (g, ()) | new_line (g)); TRUE);
+  PROC turn_and_step_in = (REF FILE g) BOOL: ((ODD (calls +:= 1) | get_bin (g, ()) | new_line (g)); TRUE);
+  # at each of the two line ends inside the string the mood is the characters' again: two calls each #
+  book (1, 3, 1); on_line_end (f, turn_and_step); put (f, "abc"); print (("put ", whole (calls, 0), new_line)); print (("  ", lines_of, new_line)); scratch (f);
+  book (1, 3, 1); on_line_end (f, turn_and_step); putf (f, ($ 3a $, "abc")); print (("putf ", whole (calls, 0), new_line)); print (("  ", lines_of, new_line));
+  # the same on input #
+  [1 : 3] CHAR got;
+  reset (f); calls := 0; on_line_end (f, turn_and_step_in); get (f, got); print (("get ", got, " ", whole (calls, 0), new_line));
+  reset (f); calls := 0; on_line_end (f, turn_and_step_in); getf (f, ($ 3a $, got)); print (("getf ", got, " ", whole (calls, 0), new_line));
+  scratch (f);
+  # pages of one line: what the mood is, by the calls of the routine for the page end #
+  PROC pages = VOID: (book (20, 1, 5); reads := FALSE); BOOL reads := FALSE;
+  PROC seen = (STRING name) VOID:
+    BEGIN calls := 0;
+          on_page_end (f, (REF FILE g) BOOL: (((calls +:= 1) = 1 | (reads | get_bin (g, ()) | put_bin (g, ())) | new_page (g)); TRUE));
+          WHILE line_number (f) = 1 DO new_line (f) OD; new_line (f); new_page (f);
+          print ((name, " ", whole (calls, 0), new_line))
+    END;
+  PROC to_binary = (REF FILE g) VOID: (reads | get_bin (g, ()) | put_bin (g, ()));
+  pages; seen ("a new file");
+  to_binary (f); put (f, ""); seen ("an item without characters");
+  put (f, (to_binary, "")); seen ("an item behind a routine");
+  putf (f, ($ n (INT: (to_binary (f); 3)) a $, "abc")); seen ("a value at once under a picture");
+  to_binary (f); on_format_end (f, (REF FILE g) BOOL: (putf (g, $ $); TRUE)); putf (f, ($ 0 a $, "")); seen ("a value without characters under a picture");
+  reset (f); reads := TRUE; STRING s;
+  to_binary (f); get (f, LOC [1 : 0] CHAR); seen ("an item without characters read");
+  to_binary (f); getf (f, ($ 0 a $, s)); seen ("a value without characters read under a picture"); scratch (f);
+  pages; put (f, ("ab", new_page, "cd", new_page, "ef")); reset (f); reads := TRUE; [1 : 2] CHAR two; get (f, two);
+  calls := 0; on_line_end (f, (REF FILE g) BOOL: (to_binary (g); ((calls +:= 1) = 1 | new_page (g)); calls < 3));
+  get (f, s); print (("a string ", s, " read ", whole (calls, 0), new_line)); scratch (f);
+  # reset takes either mood away: what the routine changes at its first, its second call #
+  book (1, 1, 5); on_format_end (f, (REF FILE g) BOOL: ((calls +:= 1) = 1 | reset (g); FALSE | putf (g, $ d $); TRUE));
+  putf (f, ($ $, 7)); print (("reset ", whole (calls, 0), new_line)); scratch (f);
+  book (1, 1, 5); on_format_end (f, (REF FILE g) BOOL: ((calls +:= 1) < 3 | (calls = 1 | put_bin (g, ()) | reset (g)); FALSE | putf (g, $ d $); TRUE));
+  putf (f, ($ $, 7)); print (("reset behind binary ", whole (calls, 0), new_line)); scratch (f)
+END

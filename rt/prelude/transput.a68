@@ -140,10 +140,14 @@
           INT h = pa68_nfiles + 1;   # (the place named once: the destination of an assignation may be elaborated before its source) #
           # (X214) the moods open gives (RR 10.3.1.4.d, spread 076): read mood where the file can only be read, write mood
             where it can only be written, none where it can be both (establish and create set write mood: pa68_established) #
+          # (X255) and the character mood where the file cannot be transput in binary, else neither it nor the binary mood
+            (10.3.1.4.b, d); a text that is associated is in character mood (e: its channel knows no binary transput, which
+            PA/68 has for a string), also behind reset #
+          BOOL binary = idf /= "" OR kind = pa68_memory;
           pa68_formattings[h] := HEAP Pa68Formatting := (NIL, HEAP [1 : 2] REF Pa68Picture, HEAP [1 : 2] Pa68Place, HEAP [1 : 0] REF Pa68Picture);
           pa68_files[h] := HEAP Pa68File :=
             (TRUE, chan, idf, kind, fd, assoc, NIL, (), 0, (), 1, pa68_no_ends, pa68_no_ends, 1, kind /= pa68_stream_in, FALSE, (1, 1, 1), (1, 1, 1), max_int, max_int, max_int,
-             get AND NOT put, put AND NOT get, TRUE, FALSE, get, put, idf /= "" OR kind = pa68_memory, random, random, FALSE, put,
+             get AND NOT put, put AND NOT get, chan = 4 OR NOT binary, FALSE, get, put, binary, random, random, FALSE, put,
              0, 0, 0, 0, h, 0, FALSE);
           pa68_nfiles := h; h
     END;
@@ -794,6 +798,13 @@
   PROC pa68_read_mood_of = (REF Pa68File r) VOID:
     IF NOT get_possible OF r THEN pa68_undefined ("the file cannot be read")
     ELSE read_mood OF r := TRUE; write_mood OF r := FALSE FI;
+  COMMENT (X255) The character and the binary mood (RR 10.3.1.4.l, m, spread 076, 077): each ends the other, so that
+    a file in character mood is in no binary mood, and what puts or gets a character sets the mood only where it is not set.  Until X255 the
+    binary mood stayed set behind characters, so that a routine that wrote or read in binary and then characters left
+    the file changed (Foundation 3.8: nothing else asks these moods).  Where a file cannot be set, the Report calls undefined
+    for characters behind values in binary and the other way round; PA/68 lets a stream have both COMMENT
+  PROC pa68_set_char_mood = (REF Pa68File r) VOID: BEGIN char_mood OF r := TRUE; bin_mood OF r := FALSE END;
+  PROC pa68_set_bin_mood = (REF Pa68File r) VOID: BEGIN bin_mood OF r := TRUE; char_mood OF r := FALSE END;
   PROC pa68_mood_of = (REF Pa68File r, BOOL reading) VOID: (reading | pa68_read_mood_of (r) | pa68_write_mood_of (r));
   PROC pa68_set_write_mood = (REF FILE f) VOID: pa68_write_mood_of (pa68_rec (f));
   PROC pa68_set_read_mood = (REF FILE f) VOID: pa68_read_mood_of (pa68_rec (f));
@@ -991,6 +1002,7 @@
     BEGIN REF Pa68File r = pa68_rec (f);
           IF NOT reset_possible OF r THEN pa68_undefined ("the file cannot be reset")
           ELSE read_mood OF r := NOT put_possible OF r; write_mood OF r := NOT get_possible OF r;   # (X214: RR 10.3.1.6.j, spread 080) #
+               char_mood OF r := chan OF r = 4 OR NOT bin_possible OF r; bin_mood OF r := FALSE;   # (X255: the same page; pa68_new_file) #
                cpos OF r := (1, 1, 1)
           FI
     END;
@@ -1039,6 +1051,7 @@
     FI;
   PROC pa68_put_char_of = (REF Pa68File r, CHAR k) VOID:
     BEGIN CASE kind OF r IN ((c OF lpos OF r > c OF cpos OF r | pa68_line_held (r)); pa68_emit_char (r, k)), SKIP, pa68_store_char (r, k), pa68_store_fixed (r, k) ESAC;
+          (NOT char_mood OF r | pa68_set_char_mood (r));   # (put char sets it at every character, whatever an event routine has done since the item began) #
           c OF cpos OF r +:= 1; puts OF r +:= 1;
           (kind OF r = pa68_stream_out | (c OF cpos OF r > c OF lpos OF r | c OF lpos OF r := c OF cpos OF r)
            |: cpos OF r BEYOND lpos OF r | lpos OF r := cpos OF r)
@@ -1052,7 +1065,7 @@
             BEGIN pa68_store_run (r, s, from, n); c OF cpos OF r +:= n END,
             FOR i FROM from TO from + n - 1 DO pa68_store_fixed (r, s[i]); c OF cpos OF r +:= 1 OD   # (in place, each at its position) #
           ESAC;
-          puts OF r +:= 1;
+          puts OF r +:= 1; (NOT char_mood OF r | pa68_set_char_mood (r));
           (kind OF r = pa68_stream_out | (c OF cpos OF r > c OF lpos OF r | c OF lpos OF r := c OF cpos OF r)
            |: cpos OF r BEYOND lpos OF r | lpos OF r := cpos OF r)
     END;
@@ -1067,7 +1080,7 @@
             END,
             FOR i FROM from TO from + n - 1 DO pa68_store_fixed (r, b[i]); c OF cpos OF r +:= 1 OD
           ESAC;
-          puts OF r +:= 1;   # (the review of X213: formatted output counts as the formatless does) #
+          puts OF r +:= 1; (NOT char_mood OF r | pa68_set_char_mood (r));   # (the review of X213: formatted output counts as the formatless does) #
           (kind OF r = pa68_stream_out | (c OF cpos OF r > c OF lpos OF r | c OF lpos OF r := c OF cpos OF r)
            |: cpos OF r BEYOND lpos OF r | lpos OF r := cpos OF r)
     END;
@@ -1162,11 +1175,12 @@
     BEGIN INT n = (UPB b < LWB b | 0 | UPB b - LWB b + 1); [1 : n] CHAR s; FOR i TO n DO s[i] := (b[LWB b + i - 1] | flip | flop) OD; s END;
   [] CHAR pa68_truth_set = flip + flop;   # the characters of a truth value #
   PUB PROC put = (REF FILE f, [] SIMPLOUT x) VOID:
-    BEGIN REF Pa68File r := pa68_rec (f); pa68_write_mood_of (r); char_mood OF r := TRUE;
+    BEGIN REF Pa68File r := pa68_rec (f);
+          IF UPB x >= LWB x THEN pa68_write_mood_of (r); (NOT char_mood OF r | pa68_set_char_mood (r)) FI;   # (X255: a put of no items sets none, RR 10.3.3.1.a) #
           BOOL stale := FALSE;   # (X122) behind a routine of the list the record is looked up again before the next item #
           FOR i FROM LWB x TO UPB x DO
             IF stale THEN   # (and the moods set again on it, as the Report's put sets them before every item: RR 10.3.3.1.a) #
-              r := pa68_rec (f); pa68_write_mood_of (r); char_mood OF r := TRUE; stale := FALSE
+              r := pa68_rec (f); pa68_write_mood_of (r); (NOT char_mood OF r | pa68_set_char_mood (r)); stale := FALSE
             FI;
             CASE x[i] IN
               (PROC (REF FILE) VOID pf): BEGIN pf (f); stale := TRUE END,
@@ -1211,6 +1225,7 @@
   PROC pa68_get_char_of = (REF Pa68File r, REF CHAR k) VOID:
     IF pa68_no_char (r) THEN pa68_undefined ("reading beyond the end of the line")
     ELSE k := (kind OF r = pa68_fixed | pa68_fixed_char (r, cpos OF r) | (lines OF r)[pa68_held (r)][c OF cpos OF r]);
+         (NOT char_mood OF r | pa68_set_char_mood (r));
          c OF cpos OF r +:= 1
     FI;
   COMMENT (X125) The record is looked up where get is entered and handed on, as in put (X122): behind a routine of the
@@ -1324,7 +1339,7 @@
             END;
           FOR j FROM LWB x TO UPB x DO
             IF stale THEN r := pa68_rec (f); stale := FALSE FI;
-            pa68_read_mood_of (r); char_mood OF r := TRUE;
+            pa68_read_mood_of (r); (NOT char_mood OF r | pa68_set_char_mood (r));
             k_empty := TRUE; incomp := FALSE;
             CASE x[j] IN
               (PROC (REF FILE) VOID pf): BEGIN pf (f); stale := TRUE END,
@@ -1363,7 +1378,7 @@
                               WHILE (m < have | (stops | NOT char_in_string ((lines OF r)[i][c0 + m], at, stop) | TRUE) | FALSE) DO
                                 keep ((lines OF r)[i][c0 + m]); m +:= 1
                               OD;
-                              c OF cpos OF r +:= m;
+                              c OF cpos OF r +:= m; (m > 0 AND NOT char_mood OF r | pa68_set_char_mood (r));
                               m = have
                             ELIF pa68_line_ended (r) OR pa68_logical_file_ended (r) THEN FALSE
                             ELSE pa68_get_char_of (r, k); INT at; k_empty := NOT char_in_string (k, at, stop); (k_empty | keep (k)); k_empty

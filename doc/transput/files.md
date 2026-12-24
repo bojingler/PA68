@@ -69,6 +69,24 @@ A file is in read mood, in write mood, or in neither.
 | `put`, `putf`, `put_bin` | write |
 | `get`, `getf`, `get_bin` | read |
 
+### The character and the binary mood
+
+Beside that a file that can be transput in binary is in character mood, in binary mood, or in neither. The first is what
+every other file is in.
+
+| Behind | The mood is |
+|---|---|
+| `establish`, `create`, `open` | neither |
+| `associate` | character |
+| `put`, `putf`, `get`, `getf`, for every item | character |
+| `put_bin`, `get_bin` | binary |
+| `reset` | as at the start |
+
+Without an item `put`, `putf`, `get` and `getf` set no mood at all, but `put_bin` and `get_bin` set theirs.
+
+No transput is refused because of these moods: a stream can have characters behind values in binary. An event routine
+that turns one has [changed the file](events.md#what-counts-as-a-change).
+
 ### Layout routines need a mood
 
 `space`, `newline`, `newpage`, `set` and `set_char_number` read where the file is in read mood and write where it is in
@@ -326,6 +344,6 @@ The modes of a key and its book have no names. Their selectors
 
 ## How this is checked
 
-- `tests/transput`: `moods`, `pages`, `establish_pages`, `named_book_bounds`, `compressed_lines`, `associate`, `books`,
-  `conversion_key` and the failing programs beside them.
+- `tests/transput`: `moods`, `char_moods`, `pages`, `establish_pages`, `named_book_bounds`, `compressed_lines`,
+  `associate`, `books`, `conversion_key` and the failing programs beside them.
 - `tests/run`: `backbook`, `file_copies`, `files_shared`. A session is `tests/repl/backbook.in`.

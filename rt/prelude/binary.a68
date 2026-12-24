@@ -194,8 +194,6 @@
       INT i = pa68_line_index (r, cpos OF r); (i <= pa68_page_last (r, p OF cpos OF r) | (used OF r)[i] - c OF cpos OF r + 1 | 0)
     ELSE pa68_ahead (r)
     FI;
-  # RR 10.3.1.3.t #
-  PROC pa68_set_bin_mood = (REF Pa68File r) VOID: BEGIN bin_mood OF r := TRUE; char_mood OF r := FALSE END;
   # the position stands at the end of a line or a page read in: its character is given in k or replaced by k, and passed #
   PROC pa68_bin_end = (REF Pa68File r, REF CHAR k, BOOL reading) BOOL:
     BEGIN PROC taken = (REF INT end) VOID: BEGIN pa68_set_bin_mood (r); (reading | k := REPR end | end := ABS k) END;
@@ -236,8 +234,8 @@
           WHILE k <= UPB s DO
             INT ahead = pa68_bin_ahead (r), rest = UPB s - k + 1; INT room = (ahead > 0 | ahead | pa68_room (r)); CHAR c := s[k];
             IF room > 0 THEN
-              INT n = (room < rest | room | rest); pa68_set_bin_mood (r);
-              pa68_put_run (r, s, k, n); k +:= n
+              INT n = (room < rest | room | rest);
+              pa68_put_run (r, s, k, n); pa68_set_bin_mood (r); k +:= n   # (the run leaves the character mood) #
             ELIF pa68_bin_end (r, c, FALSE) THEN puts OF r +:= 1; k +:= 1
             ELSE pa68_bin_pass (f, r, FALSE)
             FI

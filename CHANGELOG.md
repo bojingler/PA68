@@ -7,6 +7,10 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-24
 
+- **X255j**: `put`, `putf`, `get` and `getf` end the binary mood, `put_bin` and `get_bin` the character mood, and
+  `reset` both, as the Report has it (RR 10.3.1.4.l, m, 10.3.1.6.j). The binary mood stayed set behind characters.
+  That is seen by an event routine alone: one that puts in binary and then a string of no characters has changed
+  nothing now, and one that turns the mood of a value in the making has.
 - **X255i**: where the routine for `on format end` gives the file a format and yields `FALSE`, that format is used
   from its first picture on, as the Report has it. Its first picture came twice: `$ "a" d, "b" d $` wrote `a1a2b3` for
   `a1b2a3`.

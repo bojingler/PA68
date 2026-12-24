@@ -1,0 +1,16 @@
+put 4
+  abc
+putf 4
+  abc
+get abc 4
+getf abc 4
+a new file 2
+an item without characters 2
+an item behind a routine 2
+a value at once under a picture 2
+a value without characters under a picture 2
+an item without characters read 2
+a value without characters read under a picture 2
+a string cd read 3
+reset 2
+reset behind binary 3

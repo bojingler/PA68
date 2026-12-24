@@ -1285,7 +1285,7 @@
           REF Pa68File r := pa68_rec (f); BOOL stale := FALSE;
           FOR k FROM LWB x TO UPB x DO
             IF stale THEN r := pa68_rec (f); stale := FALSE FI;
-            pa68_write_mood_of (r); char_mood OF r := TRUE;
+            pa68_write_mood_of (r); (NOT char_mood OF r | pa68_set_char_mood (r));
             CASE x[k] IN
               (FORMAT fmt): pa68_associate_format (r, fmt, setter),
               (SIMPLOUT y): CASE y IN (PROC (REF FILE) VOID pf): BEGIN pf (f); stale := TRUE END OUT pa68_put_formatted (f, r, y) ESAC
@@ -1475,7 +1475,7 @@
           REF Pa68File r := pa68_rec (f); BOOL stale := FALSE;
           FOR k FROM LWB x TO UPB x DO
             IF stale THEN r := pa68_rec (f); stale := FALSE FI;
-            pa68_read_mood_of (r); char_mood OF r := TRUE;
+            pa68_read_mood_of (r); (NOT char_mood OF r | pa68_set_char_mood (r));
             CASE x[k] IN
               (FORMAT fmt): pa68_associate_format (r, fmt, setter),
               (SIMPLIN y): CASE y IN (PROC (REF FILE) VOID pf): BEGIN pf (f); stale := TRUE END OUT pa68_get_formatted (f, r, y) ESAC

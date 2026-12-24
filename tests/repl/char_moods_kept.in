@@ -1,0 +1,13 @@
+FILE f; STRING t; INT calls := 0; STRING path = (getenv ("TMPDIR") = "" | "/tmp" | getenv ("TMPDIR")) + "/moods.txt"
+PROC given = (PROC (REF FILE) VOID turn, PROC (REF FILE) VOID go) VOID: BEGIN on_format_end (f, (REF FILE g) BOOL: (calls +:= 1; turn (g); FALSE)); go (f) END
+PROC in_text = (PROC (REF FILE) VOID turn) VOID: BEGIN t := "7"; associate (f, t); given (turn, (REF FILE g) VOID: putf (g, ($ $, 1))) END
+PROC in_book = (PROC (REF FILE) VOID turn) VOID: BEGIN VOID (establish (f, path, stand_back_channel, 0, 0, 0)); given (turn, (REF FILE g) VOID: putf (g, ($ $, 1))) END
+in_book ((REF FILE g) VOID: (put_bin (g, ()); put (g, "")))
+calls
+in_book ((REF FILE g) VOID: (put_bin (g, ()); put (g, ())))
+calls
+in_book ((REF FILE g) VOID: reset (g))
+calls
+in_text ((REF FILE g) VOID: reset (g))
+calls
+scratch (f)

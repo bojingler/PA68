@@ -1,5 +1,5 @@
 > > hookj elaborated
 tests/repl/hookj.a68:7:70: error F-division-by-zero: integral division by zero in task main
-> > rt/prelude/standard.a68:887:50: error F-scope: an event routine is called whose environ has ended in task main
+> > rt/prelude/standard.a68:891:50: error F-scope: an event routine is called whose environ has ended in task main
 > 15
 > 
