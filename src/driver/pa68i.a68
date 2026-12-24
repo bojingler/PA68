@@ -452,45 +452,14 @@ BEGIN
       keep_read (found OF base, files OF base, modules OF base, units OF (p OF base), heads OF (p OF base), 1, kept_units)   { (X222, P2) }
     FI
   FI;
-  { (X234, the review's F2) whether a unit of the start may name a library: a link pragmat in its text (the bold word PR
-    or PRAGMAT, layout, the word link in small letters or in capitals), or an access clause, through which a module found
-    for it may name one.  A sieve: no link pragmat of a text in upper stropping (every unit before the program is read so)
-    passes it unseen, and what it takes that is none (the words in a comment, a string, a longer bold word) costs only the
-    start's compilation before the first prompt.  It reads the text where it lies: a STRING handed on is copied whole at
-    stage 0, and the standard prelude has 355 000 characters }
-  PROC may_name_library = (INT q) BOOL:
-    BEGIN INT lw = LWB prelude_texts[q], up = UPB prelude_texts[q];
-          PROC at = (INT k) CHAR: (k >= lw AND k <= up | prelude_texts[q][k] | " ");
-          PROC either = (INT k, CHAR small, CHAR capital) BOOL: (at (k) = small | TRUE | at (k) = capital);
-          PROC layout = (CHAR c) BOOL: c = " " OR c = REPR 10 OR c = REPR 9 OR c = REPR 13;
-          PROC ends_with = (INT k, STRING word) BOOL:   { the text up to k ends with the word }
-            BEGIN BOOL same := TRUE; INT n = UPB word;
-                  FOR w FROM n BY -1 TO 1 WHILE same DO same := at (k - (n - w)) = word[w] OD;
-                  same
-            END;
-          BOOL found := FALSE;
-          FOR k FROM lw TO up WHILE NOT found DO
-            CHAR c = prelude_texts[q][k];
-            IF c = "l" OR c = "L" THEN
-              IF either (k + 1, "i", "I") AND either (k + 2, "n", "N") AND either (k + 3, "k", "K") THEN
-                INT j := k - 1; WHILE (j >= lw | layout (at (j)) | FALSE) DO j -:= 1 OD;
-                found := (j < k - 1 | ends_with (j, "PR") OR ends_with (j, "PRAGMAT") | FALSE)
-              FI
-            ELIF c = "A" THEN found := ends_with (k + 5, "ACCESS")
-            FI
-          OD;
-          found
-    END;
-  { (X184) the interpreting session elaborates the preludes before the first prompt too, as the compiled one does in its
-    attempt 0, where a prelude is given that is not of the standard environment (whose own elaboration shows nothing);
-    (X234, the review's F2) and where a unit of the standard environment may name a library: the libraries of every
-    unit elaborated before the first prompt are loaded there, and a missing one stops the session there, on both engines
-    (the line came at every input here while the compiled session did not begin, and a library's constructor ran behind
-    the first prompt here and before it there) }
+  { (X184) the interpreting session elaborates the units given before the first prompt too, as the compiled one does in its
+    attempt 0: with them their libraries are loaded (X234), and one that does not compile, lacks a library, fails or
+    stops ends the session there with the status 2, whichever switch gave it (X256: a unit given with --standard was
+    left to the first input unless its text might name a library).  Where no unit is given the start is the
+    installation's standard environment, whose elaboration shows nothing and which names no library: it is elaborated
+    with the first input, for a start of its own costs a fifth of a second and 100 000 page faults }
   IF NOT native AND file = "" THEN
-    BOOL given := FALSE; FOR q TO np DO IF NOT standard_units[q] THEN given := TRUE FI OD;
-    BOOL linking := FALSE; FOR q TO np WHILE NOT given AND NOT linking DO linking := may_name_library (q) OD;
-    IF given OR linking THEN
+    IF UPB units_given > 0 THEN
       Compiled base = compile ("", 0, every_diagnostic);
       IF NOT ok OF base THEN terminate (2) FI;
       session_start_units := UPB units OF (p OF base) - 1; fix_stacks (p OF base, session_start_units);   { (X210) }

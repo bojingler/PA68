@@ -139,8 +139,10 @@ number of a mode names the run whose table it belongs to:
 
 ### When the start is elaborated
 
-The modules given are elaborated before the first prompt. The standard environment alone is elaborated with the first
-input, unless one of its units names a library.
+The units given are elaborated before the first prompt, whether `--prelude` or `--standard` gives them.
+
+Where none is given, the start is the installation's standard environment. Its elaboration shows nothing, so the
+interpreting session leaves it to the first input, which saves the time of a start.
 
 ## Libraries of C
 

@@ -1,0 +1,7 @@
+COMMENT (X256) a unit of the standard environment that reads a line while it is elaborated (std_reads.in) COMMENT
+MODULE JIT =
+DEF
+  PUB STRING std_line := "";
+  read ((std_line, newline));
+  print (("read: ", std_line, newline))
+FED

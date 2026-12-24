@@ -1,0 +1,5 @@
+COMMENT (X256) a unit of the standard environment that does not compile (std_wrong.in) COMMENT
+MODULE JIT =
+DEF
+  PUB INT std_seven = "seven"
+FED

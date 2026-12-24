@@ -108,6 +108,9 @@ def body_program(n):
 # routines, D80), the lowering 1.5 % (its marks), the compiler through C 2.6 % (behind the lowering, the C emitter's
 # table of the truth offsets of rows lent whole: a string an instruction) and natively 0.8 %; the sessions 0.3 to 1.2 %;
 # the passes before the effects and the base tools as they were (within 0.03 %).  Nothing of it is a copy at a call.
+# The interpreting session's two lines taken anew for X256: it elaborates the units given before its first prompt, as the
+# compiled session does, so it compiles the standard prelude that this check gives it once more, with no input and with
+# three.  "session-start" is the start of a session that is given no unit, as a user has it: nothing is compiled there.
 # The compiled session's two lines taken anew for X171c (2026-11-30): it writes every routine of the prelude natively at
 # the build's level, and the text is longer there (the scalar SSE lines in their VEX forms from x86-64-v4 on, the REAL
 # homes' stores and loads), 3.8 % (no input) and 1.9 % (three inputs) more than X171a; counted by source line, the more
@@ -151,8 +154,9 @@ BOUNDS = {
     "body-texts":          (   274.78,   1138.76),   # the texts of bodies for devices, a parallel loop of fifty statements: 104498 to 104509 page faults (0.01 %), 413732 to 416840 KB (0.75 %)
     "modules-c":           (   340.96,   1416.96),   # the compiler through C, three modules found: 116141 to 116156 page faults (0.01 %), 461868 to 465024 KB (0.68 %)
     "modules-native":      (   446.86,   1854.90),   # the compiler natively, three modules found: 136266 to 136278 page faults (0.01 %), 541884 to 545628 KB (0.69 %)
-    "session":             (     7.89,     53.38),   # the interpreting session, no input: 2396 to 2403 page faults (0.29 %), 11732 to 11896 KB (1.38 %)
-    "session-3":           (   863.10,   3542.56),   # the interpreting session, three inputs: 262971 to 262982 page faults (0.00 %), 1040520 to 1044656 KB (0.40 %)
+    "session":             (   293.31,   1216.53),   # the interpreting session, no input: 109772 to 109784 page faults (0.01 %), 435264 to 438424 KB (0.72 %)
+    "session-start":       (     7.72,     47.65),   # the interpreting session given no unit, no input: 2880 to 2890 page faults (0.35 %), 13356 to 13424 KB (0.51 %)
+    "session-3":           (  1105.88,   4533.52),   # the interpreting session, three inputs: 413971 to 413980 page faults (0.00 %), 1640520 to 1644704 KB (0.25 %)
     "session-native":      (  1199.43,   4755.66),   # the compiled session, no input: 374143 to 374163 page faults (0.01 %), 1434836 to 1437248 KB (0.17 %)
     "session-native-3":    (  2305.68,   9187.23),   # the compiled session, three inputs: 719360 to 719387 page faults (0.00 %), 2771552 to 2780672 KB (0.33 %)
     "core":                (   348.40,   1447.02),   # the compiler on the runtime core: 147730 to 147740 page faults (0.01 %), 590068 to 592184 KB (0.36 %)
@@ -233,6 +237,7 @@ def main():
         found = [name for name, _ in MODULES]
         for k, what, args in (("modules-c", "the compiler through C", ["-o", "@.c"]), ("modules-native", "the compiler natively", ["--native", "-o", "@.s"])):
             cases.append((k, what + ", three modules found", "pa68c", args + p + [accessing], none, kib(accessing, standard, *found)))
+        cases.append(("session-start", "the interpreting session given no unit, no input", "pa68i", [], none, kib(standard)))
         for k, what, args, stdin in (("session", "the interpreting session, no input", [], none), ("session-3", "the interpreting session, three inputs", [], three),
                                      ("session-native", "the compiled session, no input", ["--native"], none), ("session-native-3", "the compiled session, three inputs", ["--native"], three)):
             cases.append((k, what, "pa68i", args + p, stdin, kib(stdin, standard)))

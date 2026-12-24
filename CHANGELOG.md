@@ -7,6 +7,10 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-24
 
+- **X256b**: a unit given to a session with `--standard` is treated as one given with `--prelude`, by both engines: elaborated
+  before the first prompt, told once where it does not compile, and the session does not begin (status 2) where it fails
+  or stops. The interpreting session left it to the first input, whose failure it seemed, told an error at every input
+  and nothing without one.
 - **X256a**: a program's C libraries find one another's functions and objects by one rule on every engine: the preloaded
   ones, the program's in the order named, the C library, their dependencies. Under the interpreters a library's own calls
   went to the interpreter and its C library first, also calls of its own functions; in linked programs the program's own

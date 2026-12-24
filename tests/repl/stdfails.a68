@@ -1,0 +1,9 @@
+COMMENT (X256) a unit of the standard environment whose elaboration fails (std_fails.in) COMMENT
+MODULE JIT =
+DEF
+  PUB INT std_seven = 7;
+  print (("before the failure", newline));
+  [1 : 3] INT row;
+  INT beyond := 4;
+  row[beyond] := 1
+FED

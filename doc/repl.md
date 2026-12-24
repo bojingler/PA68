@@ -182,12 +182,15 @@ elaborates it again.
 
 A module that was elaborated stays, whatever becomes of the input that brought it.
 
-### Modules given at the start
+### Units given at the start
 
-The modules of `--prelude` are elaborated before the first prompt. Where one does not run to its end (a failure, a
-`stop` or a `fin`) the session does not begin (status 2).
+The units of `--prelude` and of `--standard` are elaborated before the first prompt. Where one does not compile, or does
+not run to its end (a failure, a `stop` or a `fin`), the session does not begin (status 2).
 
-The inputs begin with the checks that these modules leave. So a `PR check` in one of them holds for the inputs too.
+That is told once, and also where no input follows. What such a unit reads comes from the session's standard input,
+before the first input.
+
+The inputs begin with the checks that these units leave. So a `PR check` in one of them holds for the inputs too.
 
 ### The end of the session
 
@@ -239,6 +242,7 @@ Such a pragmat in an input, or in a module first found for one, is passed over w
 |---|---|
 | `--native` | the compiled engine |
 | `--prelude FILE` | a module elaborated before the first prompt |
+| `--standard FILE` | a unit of the standard environment, elaborated before the first prompt |
 | `--gnu` | the names of GNU Algol 68's prelude too |
 | `--check=LIST` | the checks at the start; a module given may switch them |
 | `--prompt=TEXT`, `--more=TEXT` | the prompts |

@@ -167,9 +167,8 @@ One to three lines each, what is open and where its details are. What has been d
   map, imposed interfaces, keys that share a number (`E-MOD-20`), a carried text's positions.
 - [Beta 2] An interface carries what a carried text only spells (the closure goes by spelling). A later input of a
   session gets no `W-before` for an earlier input's jump.
-- [Beta 1] A unit given with `--standard` whose elaboration shows something parts the session engines: the compiled one
-  elaborates it before the first prompt, the interpreting one with the first input; one that does not compile is told
-  at every input by the interpreting session, where the compiled one does not begin (status 2; X234's author).
+- [Beta 2] A `POSTLUDE` in a unit of the standard environment (`MODULE GA68 = DEF ... POSTLUDE ... FED`) is taken, its names
+  are not identified and it is never elaborated, in programs and sessions; a refusal would say so.
 - [Beta 2] `MODULE GA68 = ACCESS M DEF ... FED` (an access clause in the head of a unit of the standard environment)
   reveals nothing on both session engines, where the same head works for a module given with `--prelude`.
 - [Beta 2] D80 while a prelude is still being elaborated: a module invoked through a head whose definition its prelude
