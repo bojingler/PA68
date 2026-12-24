@@ -1,222 +1,222 @@
-routine 2021 program at 6:1: 0 parameters, 43 slots, parent 1
-  43655: enter
-  43656: loc REF FLEX [] CHAR (%0 %0)
-  43657: const CHAR x
-  43658: rowed FLEX [] CHAR %43657
-  43659: assign REF FLEX [] CHAR %43656 %43658
-  43660: loc REF FILE
-  43661: st [0:2] %43660
-  43662: unite UNION (REF [] CHAR, REF [] [] CHAR, REF [] [] [] CHAR, REF FLEX [] CHAR) %43656
-  43663: hole INT transput origin ()
-  43664: st [0:10] %43660
-  43665: conforms REF [] [] [] CHAR %43662
-  43666: brfalse %43665 L3615
-  43667: unwrap REF [] [] [] CHAR %43662
-  43668: ld REF FILE [0:10]
-  43669: ld PROC (REF FILE, REF [] [] [] CHAR) VOID [1:1363]
-  43670: call VOID %43669 (%43668 %43667)
-  43671: br L3619
-  43672: label L3615
-  43673: conforms REF [] [] CHAR %43662
-  43674: brfalse %43673 L3616
-  43675: unwrap REF [] [] CHAR %43662
-  43676: ld REF FILE [0:10]
-  43677: rowed REF [] [] [] CHAR %43675
-  43678: ld PROC (REF FILE, REF [] [] [] CHAR) VOID [1:1363]
-  43679: call VOID %43678 (%43676 %43677)
-  43680: br L3619
-  43681: label L3616
-  43682: conforms REF [] CHAR %43662
-  43683: brfalse %43682 L3617
-  43684: unwrap REF [] CHAR %43662
-  43685: ld REF FILE [0:10]
-  43686: rowed REF [] [] CHAR %43684
-  43687: rowed REF [] [] [] CHAR %43686
-  43688: ld PROC (REF FILE, REF [] [] [] CHAR) VOID [1:1363]
-  43689: call VOID %43688 (%43685 %43687)
-  43690: br L3619
-  43691: label L3617
-  43692: conforms REF FLEX [] CHAR %43662
-  43693: brfalse %43692 L3618
-  43694: unwrap REF FLEX [] CHAR %43662
-  43695: ld REF FILE [0:10]
-  43696: check-scope %43694 %43695
-  43697: const INT 4
-  43698: const [] CHAR 
-  43699: ld INT [1:1260]
-  43700: const INT 1
-  43701: hole INT int neg (%43700)
-  43702: hole REF FLEX [] CHAR primal name (%43694)
-  43703: const BOOL TRUE
-  43704: const BOOL TRUE
-  43705: const BOOL TRUE
-  43706: ld PROC (INT, [] CHAR, INT, INT, REF FLEX [] CHAR, BOOL, BOOL, BOOL) INT [1:1270]
-  43707: call INT %43706 (%43697 %43698 %43699 %43701 %43702 %43703 %43704 %43705)
-  43708: ld REF REF [] REF STRUCT (BOOL opened, INT chan, FLEX [] CHAR idf, INT kind, INT fd, REF FLEX [] CHAR assoc, REF [] [] [] CHAR rows, FLEX [] FLEX [] CHAR lines, INT nlines, FLEX [] INT used, FLEX [] INT pagefirst, REF [] INT lineend, REF [] INT pageend, INT npages, BOOL ended, BOOL written, STRUCT (INT p, INT l, INT c) cpos, STRUCT (INT p, INT l, INT c) lpos, INT maxp, INT maxl, INT maxc, BOOL readmood, BOOL writemood, BOOL charmood, BOOL binmood, BOOL getpossible, BOOL putpossible, BOOL binpossible, BOOL setpossible, BOOL resetpossible, BOOL reidfpossible, BOOL compressible, INT fcap, INT fdepth, INT fgen, INT npending, INT formatting, INT puts, BOOL fresh) [1:1265]
-  43709: deref REF [] REF STRUCT (BOOL opened, INT chan, FLEX [] CHAR idf, INT kind, INT fd, REF FLEX [] CHAR assoc, REF [] [] [] CHAR rows, FLEX [] FLEX [] CHAR lines, INT nlines, FLEX [] INT used, FLEX [] INT pagefirst, REF [] INT lineend, REF [] INT pageend, INT npages, BOOL ended, BOOL written, STRUCT (INT p, INT l, INT c) cpos, STRUCT (INT p, INT l, INT c) lpos, INT maxp, INT maxl, INT maxc, BOOL readmood, BOOL writemood, BOOL charmood, BOOL binmood, BOOL getpossible, BOOL putpossible, BOOL binpossible, BOOL setpossible, BOOL resetpossible, BOOL reidfpossible, BOOL compressible, INT fcap, INT fdepth, INT fgen, INT npending, INT formatting, INT puts, BOOL fresh) %43708
-  43710: slice REF REF STRUCT (BOOL opened, INT chan, FLEX [] CHAR idf, INT kind, INT fd, REF FLEX [] CHAR assoc, REF [] [] [] CHAR rows, FLEX [] FLEX [] CHAR lines, INT nlines, FLEX [] INT used, FLEX [] INT pagefirst, REF [] INT lineend, REF [] INT pageend, INT npages, BOOL ended, BOOL written, STRUCT (INT p, INT l, INT c) cpos, STRUCT (INT p, INT l, INT c) lpos, INT maxp, INT maxl, INT maxc, BOOL readmood, BOOL writemood, BOOL charmood, BOOL binmood, BOOL getpossible, BOOL putpossible, BOOL binpossible, BOOL setpossible, BOOL resetpossible, BOOL reidfpossible, BOOL compressible, INT fcap, INT fdepth, INT fgen, INT npending, INT formatting, INT puts, BOOL fresh) %43709 [%1 %43707]
-  43711: deref REF STRUCT (BOOL opened, INT chan, FLEX [] CHAR idf, INT kind, INT fd, REF FLEX [] CHAR assoc, REF [] [] [] CHAR rows, FLEX [] FLEX [] CHAR lines, INT nlines, FLEX [] INT used, FLEX [] INT pagefirst, REF [] INT lineend, REF [] INT pageend, INT npages, BOOL ended, BOOL written, STRUCT (INT p, INT l, INT c) cpos, STRUCT (INT p, INT l, INT c) lpos, INT maxp, INT maxl, INT maxc, BOOL readmood, BOOL writemood, BOOL charmood, BOOL binmood, BOOL getpossible, BOOL putpossible, BOOL binpossible, BOOL setpossible, BOOL resetpossible, BOOL reidfpossible, BOOL compressible, INT fcap, INT fdepth, INT fgen, INT npending, INT formatting, INT puts, BOOL fresh) %43710
-  43712: deref [] CHAR %43694
-  43713: ld PROC (REF STRUCT (BOOL opened, INT chan, FLEX [] CHAR idf, INT kind, INT fd, REF FLEX [] CHAR assoc, REF [] [] [] CHAR rows, FLEX [] FLEX [] CHAR lines, INT nlines, FLEX [] INT used, FLEX [] INT pagefirst, REF [] INT lineend, REF [] INT pageend, INT npages, BOOL ended, BOOL written, STRUCT (INT p, INT l, INT c) cpos, STRUCT (INT p, INT l, INT c) lpos, INT maxp, INT maxl, INT maxc, BOOL readmood, BOOL writemood, BOOL charmood, BOOL binmood, BOOL getpossible, BOOL putpossible, BOOL binpossible, BOOL setpossible, BOOL resetpossible, BOOL reidfpossible, BOOL compressible, INT fcap, INT fdepth, INT fgen, INT npending, INT formatting, INT puts, BOOL fresh), [] CHAR) VOID [1:1341]
-  43714: call VOID %43713 (%43711 %43712)
-  43715: ld PROC (REF FILE, INT) VOID [1:1344]
-  43716: call VOID %43715 (%43695 %43707)
-  43717: br L3619
-  43718: label L3618
-  43719: label L3619
-  43720: hole VOID transput origin back (%43663)
-  43721: loc REF INT
-  43722: st [0:3] %43721
-  43723: const INT 0
-  43724: assign REF INT %43721 %43723
-  43725: const INT 1
-  43726: hole REF INT int plusab (%43721 %43725)
-  43727: void %43726
-  43728: enter
-  43729: const INT 2
-  43730: enter age
-  43731: env INT current
-  43732: enter copy
-  43733: closure PROC (REF FILE) BOOL routine 2022 scope %43731
-  43734: hole INT transput origin ()
-  43735: ld PROC INT [1:1219]
-  43736: deproc INT %43735
-  43737: ld PROC (REF FILE) REF STRUCT (REF STRUCT (BOOL opened, INT chan, FLEX [] CHAR idf, INT kind, INT fd, REF FLEX [] CHAR assoc, REF [] [] [] CHAR rows, FLEX [] FLEX [] CHAR lines, INT nlines, FLEX [] INT used, FLEX [] INT pagefirst, REF [] INT lineend, REF [] INT pageend, INT npages, BOOL ended, BOOL written, STRUCT (INT p, INT l, INT c) cpos, STRUCT (INT p, INT l, INT c) lpos, INT maxp, INT maxl, INT maxc, BOOL readmood, BOOL writemood, BOOL charmood, BOOL binmood, BOOL getpossible, BOOL putpossible, BOOL binpossible, BOOL setpossible, BOOL resetpossible, BOOL reidfpossible, BOOL compressible, INT fcap, INT fdepth, INT fgen, INT npending, INT formatting, INT puts, BOOL fresh) file, FLEX [] CHAR term, PROC (REF FILE) BOOL onlfe, PROC (REF FILE) BOOL onpfe, PROC (REF FILE) BOOL onpage, PROC (REF FILE) BOOL online, PROC (REF FILE) BOOL onformat, PROC (REF FILE) BOOL onvalue, PROC (REF FILE, REF CHAR) BOOL onchar, STRUCT (INT base, INT storage, INT setter) lfew, STRUCT (INT base, INT storage, INT setter) pfew, STRUCT (INT base, INT storage, INT setter) pagew, STRUCT (INT base, INT storage, INT setter) linew, STRUCT (INT base, INT storage, INT setter) formatw, STRUCT (INT base, INT storage, INT setter) valuew, STRUCT (INT base, INT storage, INT setter) charw, BOOL lineown) [1:1276]
-  43738: call REF STRUCT (REF STRUCT (BOOL opened, INT chan, FLEX [] CHAR idf, INT kind, INT fd, REF FLEX [] CHAR assoc, REF [] [] [] CHAR rows, FLEX [] FLEX [] CHAR lines, INT nlines, FLEX [] INT used, FLEX [] INT pagefirst, REF [] INT lineend, REF [] INT pageend, INT npages, BOOL ended, BOOL written, STRUCT (INT p, INT l, INT c) cpos, STRUCT (INT p, INT l, INT c) lpos, INT maxp, INT maxl, INT maxc, BOOL readmood, BOOL writemood, BOOL charmood, BOOL binmood, BOOL getpossible, BOOL putpossible, BOOL binpossible, BOOL setpossible, BOOL resetpossible, BOOL reidfpossible, BOOL compressible, INT fcap, INT fdepth, INT fgen, INT npending, INT formatting, INT puts, BOOL fresh) file, FLEX [] CHAR term, PROC (REF FILE) BOOL onlfe, PROC (REF FILE) BOOL onpfe, PROC (REF FILE) BOOL onpage, PROC (REF FILE) BOOL online, PROC (REF FILE) BOOL onformat, PROC (REF FILE) BOOL onvalue, PROC (REF FILE, REF CHAR) BOOL onchar, STRUCT (INT base, INT storage, INT setter) lfew, STRUCT (INT base, INT storage, INT setter) pfew, STRUCT (INT base, INT storage, INT setter) pagew, STRUCT (INT base, INT storage, INT setter) linew, STRUCT (INT base, INT storage, INT setter) formatw, STRUCT (INT base, INT storage, INT setter) valuew, STRUCT (INT base, INT storage, INT setter) charw, BOOL lineown) %43737 (%43660)
-  43739: deref STRUCT (REF STRUCT (BOOL opened, INT chan, FLEX [] CHAR idf, INT kind, INT fd, REF FLEX [] CHAR assoc, REF [] [] [] CHAR rows, FLEX [] FLEX [] CHAR lines, INT nlines, FLEX [] INT used, FLEX [] INT pagefirst, REF [] INT lineend, REF [] INT pageend, INT npages, BOOL ended, BOOL written, STRUCT (INT p, INT l, INT c) cpos, STRUCT (INT p, INT l, INT c) lpos, INT maxp, INT maxl, INT maxc, BOOL readmood, BOOL writemood, BOOL charmood, BOOL binmood, BOOL getpossible, BOOL putpossible, BOOL binpossible, BOOL setpossible, BOOL resetpossible, BOOL reidfpossible, BOOL compressible, INT fcap, INT fdepth, INT fgen, INT npending, INT formatting, INT puts, BOOL fresh) file, [] CHAR term, PROC (REF FILE) BOOL onlfe, PROC (REF FILE) BOOL onpfe, PROC (REF FILE) BOOL onpage, PROC (REF FILE) BOOL online, PROC (REF FILE) BOOL onformat, PROC (REF FILE) BOOL onvalue, PROC (REF FILE, REF CHAR) BOOL onchar, STRUCT (INT base, INT storage, INT setter) lfew, STRUCT (INT base, INT storage, INT setter) pfew, STRUCT (INT base, INT storage, INT setter) pagew, STRUCT (INT base, INT storage, INT setter) linew, STRUCT (INT base, INT storage, INT setter) formatw, STRUCT (INT base, INT storage, INT setter) valuew, STRUCT (INT base, INT storage, INT setter) charw, BOOL lineown) %43738
-  43740: ld PROC (STRUCT (REF STRUCT (BOOL opened, INT chan, FLEX [] CHAR idf, INT kind, INT fd, REF FLEX [] CHAR assoc, REF [] [] [] CHAR rows, FLEX [] FLEX [] CHAR lines, INT nlines, FLEX [] INT used, FLEX [] INT pagefirst, REF [] INT lineend, REF [] INT pageend, INT npages, BOOL ended, BOOL written, STRUCT (INT p, INT l, INT c) cpos, STRUCT (INT p, INT l, INT c) lpos, INT maxp, INT maxl, INT maxc, BOOL readmood, BOOL writemood, BOOL charmood, BOOL binmood, BOOL getpossible, BOOL putpossible, BOOL binpossible, BOOL setpossible, BOOL resetpossible, BOOL reidfpossible, BOOL compressible, INT fcap, INT fdepth, INT fgen, INT npending, INT formatting, INT puts, BOOL fresh) file, [] CHAR term, PROC (REF FILE) BOOL onlfe, PROC (REF FILE) BOOL onpfe, PROC (REF FILE) BOOL onpage, PROC (REF FILE) BOOL online, PROC (REF FILE) BOOL onformat, PROC (REF FILE) BOOL onvalue, PROC (REF FILE, REF CHAR) BOOL onchar, STRUCT (INT base, INT storage, INT setter) lfew, STRUCT (INT base, INT storage, INT setter) pfew, STRUCT (INT base, INT storage, INT setter) pagew, STRUCT (INT base, INT storage, INT setter) linew, STRUCT (INT base, INT storage, INT setter) formatw, STRUCT (INT base, INT storage, INT setter) valuew, STRUCT (INT base, INT storage, INT setter) charw, BOOL lineown)) INT [1:1273]
-  43741: call INT %43740 (%43739)
-  43742: hole VOID set file handle (%43660 %43741)
-  43743: ld REF REF [] REF STRUCT (REF STRUCT (BOOL opened, INT chan, FLEX [] CHAR idf, INT kind, INT fd, REF FLEX [] CHAR assoc, REF [] [] [] CHAR rows, FLEX [] FLEX [] CHAR lines, INT nlines, FLEX [] INT used, FLEX [] INT pagefirst, REF [] INT lineend, REF [] INT pageend, INT npages, BOOL ended, BOOL written, STRUCT (INT p, INT l, INT c) cpos, STRUCT (INT p, INT l, INT c) lpos, INT maxp, INT maxl, INT maxc, BOOL readmood, BOOL writemood, BOOL charmood, BOOL binmood, BOOL getpossible, BOOL putpossible, BOOL binpossible, BOOL setpossible, BOOL resetpossible, BOOL reidfpossible, BOOL compressible, INT fcap, INT fdepth, INT fgen, INT npending, INT formatting, INT puts, BOOL fresh) file, FLEX [] CHAR term, PROC (REF FILE) BOOL onlfe, PROC (REF FILE) BOOL onpfe, PROC (REF FILE) BOOL onpage, PROC (REF FILE) BOOL online, PROC (REF FILE) BOOL onformat, PROC (REF FILE) BOOL onvalue, PROC (REF FILE, REF CHAR) BOOL onchar, STRUCT (INT base, INT storage, INT setter) lfew, STRUCT (INT base, INT storage, INT setter) pfew, STRUCT (INT base, INT storage, INT setter) pagew, STRUCT (INT base, INT storage, INT setter) linew, STRUCT (INT base, INT storage, INT setter) formatw, STRUCT (INT base, INT storage, INT setter) valuew, STRUCT (INT base, INT storage, INT setter) charw, BOOL lineown) [1:1271]
-  43744: deref REF [] REF STRUCT (REF STRUCT (BOOL opened, INT chan, FLEX [] CHAR idf, INT kind, INT fd, REF FLEX [] CHAR assoc, REF [] [] [] CHAR rows, FLEX [] FLEX [] CHAR lines, INT nlines, FLEX [] INT used, FLEX [] INT pagefirst, REF [] INT lineend, REF [] INT pageend, INT npages, BOOL ended, BOOL written, STRUCT (INT p, INT l, INT c) cpos, STRUCT (INT p, INT l, INT c) lpos, INT maxp, INT maxl, INT maxc, BOOL readmood, BOOL writemood, BOOL charmood, BOOL binmood, BOOL getpossible, BOOL putpossible, BOOL binpossible, BOOL setpossible, BOOL resetpossible, BOOL reidfpossible, BOOL compressible, INT fcap, INT fdepth, INT fgen, INT npending, INT formatting, INT puts, BOOL fresh) file, FLEX [] CHAR term, PROC (REF FILE) BOOL onlfe, PROC (REF FILE) BOOL onpfe, PROC (REF FILE) BOOL onpage, PROC (REF FILE) BOOL online, PROC (REF FILE) BOOL onformat, PROC (REF FILE) BOOL onvalue, PROC (REF FILE, REF CHAR) BOOL onchar, STRUCT (INT base, INT storage, INT setter) lfew, STRUCT (INT base, INT storage, INT setter) pfew, STRUCT (INT base, INT storage, INT setter) pagew, STRUCT (INT base, INT storage, INT setter) linew, STRUCT (INT base, INT storage, INT setter) formatw, STRUCT (INT base, INT storage, INT setter) valuew, STRUCT (INT base, INT storage, INT setter) charw, BOOL lineown) %43743
-  43745: slice REF REF STRUCT (REF STRUCT (BOOL opened, INT chan, FLEX [] CHAR idf, INT kind, INT fd, REF FLEX [] CHAR assoc, REF [] [] [] CHAR rows, FLEX [] FLEX [] CHAR lines, INT nlines, FLEX [] INT used, FLEX [] INT pagefirst, REF [] INT lineend, REF [] INT pageend, INT npages, BOOL ended, BOOL written, STRUCT (INT p, INT l, INT c) cpos, STRUCT (INT p, INT l, INT c) lpos, INT maxp, INT maxl, INT maxc, BOOL readmood, BOOL writemood, BOOL charmood, BOOL binmood, BOOL getpossible, BOOL putpossible, BOOL binpossible, BOOL setpossible, BOOL resetpossible, BOOL reidfpossible, BOOL compressible, INT fcap, INT fdepth, INT fgen, INT npending, INT formatting, INT puts, BOOL fresh) file, FLEX [] CHAR term, PROC (REF FILE) BOOL onlfe, PROC (REF FILE) BOOL onpfe, PROC (REF FILE) BOOL onpage, PROC (REF FILE) BOOL online, PROC (REF FILE) BOOL onformat, PROC (REF FILE) BOOL onvalue, PROC (REF FILE, REF CHAR) BOOL onchar, STRUCT (INT base, INT storage, INT setter) lfew, STRUCT (INT base, INT storage, INT setter) pfew, STRUCT (INT base, INT storage, INT setter) pagew, STRUCT (INT base, INT storage, INT setter) linew, STRUCT (INT base, INT storage, INT setter) formatw, STRUCT (INT base, INT storage, INT setter) valuew, STRUCT (INT base, INT storage, INT setter) charw, BOOL lineown) %43744 [%1 %43741]
-  43746: deref REF STRUCT (REF STRUCT (BOOL opened, INT chan, FLEX [] CHAR idf, INT kind, INT fd, REF FLEX [] CHAR assoc, REF [] [] [] CHAR rows, FLEX [] FLEX [] CHAR lines, INT nlines, FLEX [] INT used, FLEX [] INT pagefirst, REF [] INT lineend, REF [] INT pageend, INT npages, BOOL ended, BOOL written, STRUCT (INT p, INT l, INT c) cpos, STRUCT (INT p, INT l, INT c) lpos, INT maxp, INT maxl, INT maxc, BOOL readmood, BOOL writemood, BOOL charmood, BOOL binmood, BOOL getpossible, BOOL putpossible, BOOL binpossible, BOOL setpossible, BOOL resetpossible, BOOL reidfpossible, BOOL compressible, INT fcap, INT fdepth, INT fgen, INT npending, INT formatting, INT puts, BOOL fresh) file, FLEX [] CHAR term, PROC (REF FILE) BOOL onlfe, PROC (REF FILE) BOOL onpfe, PROC (REF FILE) BOOL onpage, PROC (REF FILE) BOOL online, PROC (REF FILE) BOOL onformat, PROC (REF FILE) BOOL onvalue, PROC (REF FILE, REF CHAR) BOOL onchar, STRUCT (INT base, INT storage, INT setter) lfew, STRUCT (INT base, INT storage, INT setter) pfew, STRUCT (INT base, INT storage, INT setter) pagew, STRUCT (INT base, INT storage, INT setter) linew, STRUCT (INT base, INT storage, INT setter) formatw, STRUCT (INT base, INT storage, INT setter) valuew, STRUCT (INT base, INT storage, INT setter) charw, BOOL lineown) %43745
-  43747: select REF PROC (REF FILE) BOOL %43746 field 5
-  43748: hole PROC (REF FILE) BOOL primal routine (%43733)
-  43749: check-scope %43748 %43747
-  43750: assign REF PROC (REF FILE) BOOL %43747 %43748
-  43751: void %43750
-  43752: select REF STRUCT (INT base, INT storage, INT setter) %43746 field 12
-  43753: hole INT event base (%43733)
-  43754: hole INT event storage (%43733)
-  43755: display STRUCT (INT base, INT storage, INT setter) (%43753 %43754 %43736)
-  43756: assign REF STRUCT (INT base, INT storage, INT setter) %43752 %43755
-  43757: void %43756
-  43758: hole VOID transput origin back (%43734)
-  43759: hole REF INT int plusab (%43721 %43729)
-  43760: void %43759
-  43761: label L2256
-  43762: leave keep
-  43763: leave keep
-  43764: leave
-  43765: enter
-  43766: const INT 3
-  43767: enter age
-  43768: env INT current
-  43769: enter copy
-  43770: ld REF FILE [0:2]
-  43771: closure PROC (REF FILE) BOOL routine 2023 scope %43768
-  43772: hole INT transput origin ()
-  43773: ld PROC INT [1:1219]
-  43774: deproc INT %43773
-  43775: ld PROC (REF FILE) REF STRUCT (REF STRUCT (BOOL opened, INT chan, FLEX [] CHAR idf, INT kind, INT fd, REF FLEX [] CHAR assoc, REF [] [] [] CHAR rows, FLEX [] FLEX [] CHAR lines, INT nlines, FLEX [] INT used, FLEX [] INT pagefirst, REF [] INT lineend, REF [] INT pageend, INT npages, BOOL ended, BOOL written, STRUCT (INT p, INT l, INT c) cpos, STRUCT (INT p, INT l, INT c) lpos, INT maxp, INT maxl, INT maxc, BOOL readmood, BOOL writemood, BOOL charmood, BOOL binmood, BOOL getpossible, BOOL putpossible, BOOL binpossible, BOOL setpossible, BOOL resetpossible, BOOL reidfpossible, BOOL compressible, INT fcap, INT fdepth, INT fgen, INT npending, INT formatting, INT puts, BOOL fresh) file, FLEX [] CHAR term, PROC (REF FILE) BOOL onlfe, PROC (REF FILE) BOOL onpfe, PROC (REF FILE) BOOL onpage, PROC (REF FILE) BOOL online, PROC (REF FILE) BOOL onformat, PROC (REF FILE) BOOL onvalue, PROC (REF FILE, REF CHAR) BOOL onchar, STRUCT (INT base, INT storage, INT setter) lfew, STRUCT (INT base, INT storage, INT setter) pfew, STRUCT (INT base, INT storage, INT setter) pagew, STRUCT (INT base, INT storage, INT setter) linew, STRUCT (INT base, INT storage, INT setter) formatw, STRUCT (INT base, INT storage, INT setter) valuew, STRUCT (INT base, INT storage, INT setter) charw, BOOL lineown) [1:1276]
-  43776: call REF STRUCT (REF STRUCT (BOOL opened, INT chan, FLEX [] CHAR idf, INT kind, INT fd, REF FLEX [] CHAR assoc, REF [] [] [] CHAR rows, FLEX [] FLEX [] CHAR lines, INT nlines, FLEX [] INT used, FLEX [] INT pagefirst, REF [] INT lineend, REF [] INT pageend, INT npages, BOOL ended, BOOL written, STRUCT (INT p, INT l, INT c) cpos, STRUCT (INT p, INT l, INT c) lpos, INT maxp, INT maxl, INT maxc, BOOL readmood, BOOL writemood, BOOL charmood, BOOL binmood, BOOL getpossible, BOOL putpossible, BOOL binpossible, BOOL setpossible, BOOL resetpossible, BOOL reidfpossible, BOOL compressible, INT fcap, INT fdepth, INT fgen, INT npending, INT formatting, INT puts, BOOL fresh) file, FLEX [] CHAR term, PROC (REF FILE) BOOL onlfe, PROC (REF FILE) BOOL onpfe, PROC (REF FILE) BOOL onpage, PROC (REF FILE) BOOL online, PROC (REF FILE) BOOL onformat, PROC (REF FILE) BOOL onvalue, PROC (REF FILE, REF CHAR) BOOL onchar, STRUCT (INT base, INT storage, INT setter) lfew, STRUCT (INT base, INT storage, INT setter) pfew, STRUCT (INT base, INT storage, INT setter) pagew, STRUCT (INT base, INT storage, INT setter) linew, STRUCT (INT base, INT storage, INT setter) formatw, STRUCT (INT base, INT storage, INT setter) valuew, STRUCT (INT base, INT storage, INT setter) charw, BOOL lineown) %43775 (%43770)
-  43777: deref STRUCT (REF STRUCT (BOOL opened, INT chan, FLEX [] CHAR idf, INT kind, INT fd, REF FLEX [] CHAR assoc, REF [] [] [] CHAR rows, FLEX [] FLEX [] CHAR lines, INT nlines, FLEX [] INT used, FLEX [] INT pagefirst, REF [] INT lineend, REF [] INT pageend, INT npages, BOOL ended, BOOL written, STRUCT (INT p, INT l, INT c) cpos, STRUCT (INT p, INT l, INT c) lpos, INT maxp, INT maxl, INT maxc, BOOL readmood, BOOL writemood, BOOL charmood, BOOL binmood, BOOL getpossible, BOOL putpossible, BOOL binpossible, BOOL setpossible, BOOL resetpossible, BOOL reidfpossible, BOOL compressible, INT fcap, INT fdepth, INT fgen, INT npending, INT formatting, INT puts, BOOL fresh) file, [] CHAR term, PROC (REF FILE) BOOL onlfe, PROC (REF FILE) BOOL onpfe, PROC (REF FILE) BOOL onpage, PROC (REF FILE) BOOL online, PROC (REF FILE) BOOL onformat, PROC (REF FILE) BOOL onvalue, PROC (REF FILE, REF CHAR) BOOL onchar, STRUCT (INT base, INT storage, INT setter) lfew, STRUCT (INT base, INT storage, INT setter) pfew, STRUCT (INT base, INT storage, INT setter) pagew, STRUCT (INT base, INT storage, INT setter) linew, STRUCT (INT base, INT storage, INT setter) formatw, STRUCT (INT base, INT storage, INT setter) valuew, STRUCT (INT base, INT storage, INT setter) charw, BOOL lineown) %43776
-  43778: ld PROC (STRUCT (REF STRUCT (BOOL opened, INT chan, FLEX [] CHAR idf, INT kind, INT fd, REF FLEX [] CHAR assoc, REF [] [] [] CHAR rows, FLEX [] FLEX [] CHAR lines, INT nlines, FLEX [] INT used, FLEX [] INT pagefirst, REF [] INT lineend, REF [] INT pageend, INT npages, BOOL ended, BOOL written, STRUCT (INT p, INT l, INT c) cpos, STRUCT (INT p, INT l, INT c) lpos, INT maxp, INT maxl, INT maxc, BOOL readmood, BOOL writemood, BOOL charmood, BOOL binmood, BOOL getpossible, BOOL putpossible, BOOL binpossible, BOOL setpossible, BOOL resetpossible, BOOL reidfpossible, BOOL compressible, INT fcap, INT fdepth, INT fgen, INT npending, INT formatting, INT puts, BOOL fresh) file, [] CHAR term, PROC (REF FILE) BOOL onlfe, PROC (REF FILE) BOOL onpfe, PROC (REF FILE) BOOL onpage, PROC (REF FILE) BOOL online, PROC (REF FILE) BOOL onformat, PROC (REF FILE) BOOL onvalue, PROC (REF FILE, REF CHAR) BOOL onchar, STRUCT (INT base, INT storage, INT setter) lfew, STRUCT (INT base, INT storage, INT setter) pfew, STRUCT (INT base, INT storage, INT setter) pagew, STRUCT (INT base, INT storage, INT setter) linew, STRUCT (INT base, INT storage, INT setter) formatw, STRUCT (INT base, INT storage, INT setter) valuew, STRUCT (INT base, INT storage, INT setter) charw, BOOL lineown)) INT [1:1273]
-  43779: call INT %43778 (%43777)
-  43780: hole VOID set file handle (%43770 %43779)
-  43781: ld REF REF [] REF STRUCT (REF STRUCT (BOOL opened, INT chan, FLEX [] CHAR idf, INT kind, INT fd, REF FLEX [] CHAR assoc, REF [] [] [] CHAR rows, FLEX [] FLEX [] CHAR lines, INT nlines, FLEX [] INT used, FLEX [] INT pagefirst, REF [] INT lineend, REF [] INT pageend, INT npages, BOOL ended, BOOL written, STRUCT (INT p, INT l, INT c) cpos, STRUCT (INT p, INT l, INT c) lpos, INT maxp, INT maxl, INT maxc, BOOL readmood, BOOL writemood, BOOL charmood, BOOL binmood, BOOL getpossible, BOOL putpossible, BOOL binpossible, BOOL setpossible, BOOL resetpossible, BOOL reidfpossible, BOOL compressible, INT fcap, INT fdepth, INT fgen, INT npending, INT formatting, INT puts, BOOL fresh) file, FLEX [] CHAR term, PROC (REF FILE) BOOL onlfe, PROC (REF FILE) BOOL onpfe, PROC (REF FILE) BOOL onpage, PROC (REF FILE) BOOL online, PROC (REF FILE) BOOL onformat, PROC (REF FILE) BOOL onvalue, PROC (REF FILE, REF CHAR) BOOL onchar, STRUCT (INT base, INT storage, INT setter) lfew, STRUCT (INT base, INT storage, INT setter) pfew, STRUCT (INT base, INT storage, INT setter) pagew, STRUCT (INT base, INT storage, INT setter) linew, STRUCT (INT base, INT storage, INT setter) formatw, STRUCT (INT base, INT storage, INT setter) valuew, STRUCT (INT base, INT storage, INT setter) charw, BOOL lineown) [1:1271]
-  43782: deref REF [] REF STRUCT (REF STRUCT (BOOL opened, INT chan, FLEX [] CHAR idf, INT kind, INT fd, REF FLEX [] CHAR assoc, REF [] [] [] CHAR rows, FLEX [] FLEX [] CHAR lines, INT nlines, FLEX [] INT used, FLEX [] INT pagefirst, REF [] INT lineend, REF [] INT pageend, INT npages, BOOL ended, BOOL written, STRUCT (INT p, INT l, INT c) cpos, STRUCT (INT p, INT l, INT c) lpos, INT maxp, INT maxl, INT maxc, BOOL readmood, BOOL writemood, BOOL charmood, BOOL binmood, BOOL getpossible, BOOL putpossible, BOOL binpossible, BOOL setpossible, BOOL resetpossible, BOOL reidfpossible, BOOL compressible, INT fcap, INT fdepth, INT fgen, INT npending, INT formatting, INT puts, BOOL fresh) file, FLEX [] CHAR term, PROC (REF FILE) BOOL onlfe, PROC (REF FILE) BOOL onpfe, PROC (REF FILE) BOOL onpage, PROC (REF FILE) BOOL online, PROC (REF FILE) BOOL onformat, PROC (REF FILE) BOOL onvalue, PROC (REF FILE, REF CHAR) BOOL onchar, STRUCT (INT base, INT storage, INT setter) lfew, STRUCT (INT base, INT storage, INT setter) pfew, STRUCT (INT base, INT storage, INT setter) pagew, STRUCT (INT base, INT storage, INT setter) linew, STRUCT (INT base, INT storage, INT setter) formatw, STRUCT (INT base, INT storage, INT setter) valuew, STRUCT (INT base, INT storage, INT setter) charw, BOOL lineown) %43781
-  43783: slice REF REF STRUCT (REF STRUCT (BOOL opened, INT chan, FLEX [] CHAR idf, INT kind, INT fd, REF FLEX [] CHAR assoc, REF [] [] [] CHAR rows, FLEX [] FLEX [] CHAR lines, INT nlines, FLEX [] INT used, FLEX [] INT pagefirst, REF [] INT lineend, REF [] INT pageend, INT npages, BOOL ended, BOOL written, STRUCT (INT p, INT l, INT c) cpos, STRUCT (INT p, INT l, INT c) lpos, INT maxp, INT maxl, INT maxc, BOOL readmood, BOOL writemood, BOOL charmood, BOOL binmood, BOOL getpossible, BOOL putpossible, BOOL binpossible, BOOL setpossible, BOOL resetpossible, BOOL reidfpossible, BOOL compressible, INT fcap, INT fdepth, INT fgen, INT npending, INT formatting, INT puts, BOOL fresh) file, FLEX [] CHAR term, PROC (REF FILE) BOOL onlfe, PROC (REF FILE) BOOL onpfe, PROC (REF FILE) BOOL onpage, PROC (REF FILE) BOOL online, PROC (REF FILE) BOOL onformat, PROC (REF FILE) BOOL onvalue, PROC (REF FILE, REF CHAR) BOOL onchar, STRUCT (INT base, INT storage, INT setter) lfew, STRUCT (INT base, INT storage, INT setter) pfew, STRUCT (INT base, INT storage, INT setter) pagew, STRUCT (INT base, INT storage, INT setter) linew, STRUCT (INT base, INT storage, INT setter) formatw, STRUCT (INT base, INT storage, INT setter) valuew, STRUCT (INT base, INT storage, INT setter) charw, BOOL lineown) %43782 [%1 %43779]
-  43784: deref REF STRUCT (REF STRUCT (BOOL opened, INT chan, FLEX [] CHAR idf, INT kind, INT fd, REF FLEX [] CHAR assoc, REF [] [] [] CHAR rows, FLEX [] FLEX [] CHAR lines, INT nlines, FLEX [] INT used, FLEX [] INT pagefirst, REF [] INT lineend, REF [] INT pageend, INT npages, BOOL ended, BOOL written, STRUCT (INT p, INT l, INT c) cpos, STRUCT (INT p, INT l, INT c) lpos, INT maxp, INT maxl, INT maxc, BOOL readmood, BOOL writemood, BOOL charmood, BOOL binmood, BOOL getpossible, BOOL putpossible, BOOL binpossible, BOOL setpossible, BOOL resetpossible, BOOL reidfpossible, BOOL compressible, INT fcap, INT fdepth, INT fgen, INT npending, INT formatting, INT puts, BOOL fresh) file, FLEX [] CHAR term, PROC (REF FILE) BOOL onlfe, PROC (REF FILE) BOOL onpfe, PROC (REF FILE) BOOL onpage, PROC (REF FILE) BOOL online, PROC (REF FILE) BOOL onformat, PROC (REF FILE) BOOL onvalue, PROC (REF FILE, REF CHAR) BOOL onchar, STRUCT (INT base, INT storage, INT setter) lfew, STRUCT (INT base, INT storage, INT setter) pfew, STRUCT (INT base, INT storage, INT setter) pagew, STRUCT (INT base, INT storage, INT setter) linew, STRUCT (INT base, INT storage, INT setter) formatw, STRUCT (INT base, INT storage, INT setter) valuew, STRUCT (INT base, INT storage, INT setter) charw, BOOL lineown) %43783
-  43785: select REF PROC (REF FILE) BOOL %43784 field 5
-  43786: hole PROC (REF FILE) BOOL primal routine (%43771)
-  43787: check-scope %43786 %43785
-  43788: assign REF PROC (REF FILE) BOOL %43785 %43786
-  43789: void %43788
-  43790: select REF STRUCT (INT base, INT storage, INT setter) %43784 field 12
-  43791: hole INT event base (%43771)
-  43792: hole INT event storage (%43771)
-  43793: display STRUCT (INT base, INT storage, INT setter) (%43791 %43792 %43774)
-  43794: assign REF STRUCT (INT base, INT storage, INT setter) %43790 %43793
-  43795: void %43794
-  43796: hole VOID transput origin back (%43772)
-  43797: const INT 1
-  43798: const INT 2
-  43799: loc REF [] INT (%43797 %43798)
-  43800: const INT 1
-  43801: slice REF INT %43799 [%1 %43800]
-  43802: assign REF INT %43801 %43766
-  43803: void %43802
-  43804: ld REF INT [0:3]
-  43805: hole REF INT int plusab (%43804 %43766)
-  43806: void %43805
-  43807: label L2257
-  43808: leave keep
-  43809: leave keep
-  43810: leave
-  43811: enter age
-  43812: env INT current
-  43813: enter copy
-  43814: ld REF FILE [0:2]
-  43815: closure PROC (REF FILE) BOOL routine 2024 scope %43812
-  43816: hole INT transput origin ()
-  43817: ld PROC INT [1:1219]
-  43818: deproc INT %43817
-  43819: ld PROC (REF FILE) REF STRUCT (REF STRUCT (BOOL opened, INT chan, FLEX [] CHAR idf, INT kind, INT fd, REF FLEX [] CHAR assoc, REF [] [] [] CHAR rows, FLEX [] FLEX [] CHAR lines, INT nlines, FLEX [] INT used, FLEX [] INT pagefirst, REF [] INT lineend, REF [] INT pageend, INT npages, BOOL ended, BOOL written, STRUCT (INT p, INT l, INT c) cpos, STRUCT (INT p, INT l, INT c) lpos, INT maxp, INT maxl, INT maxc, BOOL readmood, BOOL writemood, BOOL charmood, BOOL binmood, BOOL getpossible, BOOL putpossible, BOOL binpossible, BOOL setpossible, BOOL resetpossible, BOOL reidfpossible, BOOL compressible, INT fcap, INT fdepth, INT fgen, INT npending, INT formatting, INT puts, BOOL fresh) file, FLEX [] CHAR term, PROC (REF FILE) BOOL onlfe, PROC (REF FILE) BOOL onpfe, PROC (REF FILE) BOOL onpage, PROC (REF FILE) BOOL online, PROC (REF FILE) BOOL onformat, PROC (REF FILE) BOOL onvalue, PROC (REF FILE, REF CHAR) BOOL onchar, STRUCT (INT base, INT storage, INT setter) lfew, STRUCT (INT base, INT storage, INT setter) pfew, STRUCT (INT base, INT storage, INT setter) pagew, STRUCT (INT base, INT storage, INT setter) linew, STRUCT (INT base, INT storage, INT setter) formatw, STRUCT (INT base, INT storage, INT setter) valuew, STRUCT (INT base, INT storage, INT setter) charw, BOOL lineown) [1:1276]
-  43820: call REF STRUCT (REF STRUCT (BOOL opened, INT chan, FLEX [] CHAR idf, INT kind, INT fd, REF FLEX [] CHAR assoc, REF [] [] [] CHAR rows, FLEX [] FLEX [] CHAR lines, INT nlines, FLEX [] INT used, FLEX [] INT pagefirst, REF [] INT lineend, REF [] INT pageend, INT npages, BOOL ended, BOOL written, STRUCT (INT p, INT l, INT c) cpos, STRUCT (INT p, INT l, INT c) lpos, INT maxp, INT maxl, INT maxc, BOOL readmood, BOOL writemood, BOOL charmood, BOOL binmood, BOOL getpossible, BOOL putpossible, BOOL binpossible, BOOL setpossible, BOOL resetpossible, BOOL reidfpossible, BOOL compressible, INT fcap, INT fdepth, INT fgen, INT npending, INT formatting, INT puts, BOOL fresh) file, FLEX [] CHAR term, PROC (REF FILE) BOOL onlfe, PROC (REF FILE) BOOL onpfe, PROC (REF FILE) BOOL onpage, PROC (REF FILE) BOOL online, PROC (REF FILE) BOOL onformat, PROC (REF FILE) BOOL onvalue, PROC (REF FILE, REF CHAR) BOOL onchar, STRUCT (INT base, INT storage, INT setter) lfew, STRUCT (INT base, INT storage, INT setter) pfew, STRUCT (INT base, INT storage, INT setter) pagew, STRUCT (INT base, INT storage, INT setter) linew, STRUCT (INT base, INT storage, INT setter) formatw, STRUCT (INT base, INT storage, INT setter) valuew, STRUCT (INT base, INT storage, INT setter) charw, BOOL lineown) %43819 (%43814)
-  43821: deref STRUCT (REF STRUCT (BOOL opened, INT chan, FLEX [] CHAR idf, INT kind, INT fd, REF FLEX [] CHAR assoc, REF [] [] [] CHAR rows, FLEX [] FLEX [] CHAR lines, INT nlines, FLEX [] INT used, FLEX [] INT pagefirst, REF [] INT lineend, REF [] INT pageend, INT npages, BOOL ended, BOOL written, STRUCT (INT p, INT l, INT c) cpos, STRUCT (INT p, INT l, INT c) lpos, INT maxp, INT maxl, INT maxc, BOOL readmood, BOOL writemood, BOOL charmood, BOOL binmood, BOOL getpossible, BOOL putpossible, BOOL binpossible, BOOL setpossible, BOOL resetpossible, BOOL reidfpossible, BOOL compressible, INT fcap, INT fdepth, INT fgen, INT npending, INT formatting, INT puts, BOOL fresh) file, [] CHAR term, PROC (REF FILE) BOOL onlfe, PROC (REF FILE) BOOL onpfe, PROC (REF FILE) BOOL onpage, PROC (REF FILE) BOOL online, PROC (REF FILE) BOOL onformat, PROC (REF FILE) BOOL onvalue, PROC (REF FILE, REF CHAR) BOOL onchar, STRUCT (INT base, INT storage, INT setter) lfew, STRUCT (INT base, INT storage, INT setter) pfew, STRUCT (INT base, INT storage, INT setter) pagew, STRUCT (INT base, INT storage, INT setter) linew, STRUCT (INT base, INT storage, INT setter) formatw, STRUCT (INT base, INT storage, INT setter) valuew, STRUCT (INT base, INT storage, INT setter) charw, BOOL lineown) %43820
-  43822: ld PROC (STRUCT (REF STRUCT (BOOL opened, INT chan, FLEX [] CHAR idf, INT kind, INT fd, REF FLEX [] CHAR assoc, REF [] [] [] CHAR rows, FLEX [] FLEX [] CHAR lines, INT nlines, FLEX [] INT used, FLEX [] INT pagefirst, REF [] INT lineend, REF [] INT pageend, INT npages, BOOL ended, BOOL written, STRUCT (INT p, INT l, INT c) cpos, STRUCT (INT p, INT l, INT c) lpos, INT maxp, INT maxl, INT maxc, BOOL readmood, BOOL writemood, BOOL charmood, BOOL binmood, BOOL getpossible, BOOL putpossible, BOOL binpossible, BOOL setpossible, BOOL resetpossible, BOOL reidfpossible, BOOL compressible, INT fcap, INT fdepth, INT fgen, INT npending, INT formatting, INT puts, BOOL fresh) file, [] CHAR term, PROC (REF FILE) BOOL onlfe, PROC (REF FILE) BOOL onpfe, PROC (REF FILE) BOOL onpage, PROC (REF FILE) BOOL online, PROC (REF FILE) BOOL onformat, PROC (REF FILE) BOOL onvalue, PROC (REF FILE, REF CHAR) BOOL onchar, STRUCT (INT base, INT storage, INT setter) lfew, STRUCT (INT base, INT storage, INT setter) pfew, STRUCT (INT base, INT storage, INT setter) pagew, STRUCT (INT base, INT storage, INT setter) linew, STRUCT (INT base, INT storage, INT setter) formatw, STRUCT (INT base, INT storage, INT setter) valuew, STRUCT (INT base, INT storage, INT setter) charw, BOOL lineown)) INT [1:1273]
-  43823: call INT %43822 (%43821)
-  43824: hole VOID set file handle (%43814 %43823)
-  43825: ld REF REF [] REF STRUCT (REF STRUCT (BOOL opened, INT chan, FLEX [] CHAR idf, INT kind, INT fd, REF FLEX [] CHAR assoc, REF [] [] [] CHAR rows, FLEX [] FLEX [] CHAR lines, INT nlines, FLEX [] INT used, FLEX [] INT pagefirst, REF [] INT lineend, REF [] INT pageend, INT npages, BOOL ended, BOOL written, STRUCT (INT p, INT l, INT c) cpos, STRUCT (INT p, INT l, INT c) lpos, INT maxp, INT maxl, INT maxc, BOOL readmood, BOOL writemood, BOOL charmood, BOOL binmood, BOOL getpossible, BOOL putpossible, BOOL binpossible, BOOL setpossible, BOOL resetpossible, BOOL reidfpossible, BOOL compressible, INT fcap, INT fdepth, INT fgen, INT npending, INT formatting, INT puts, BOOL fresh) file, FLEX [] CHAR term, PROC (REF FILE) BOOL onlfe, PROC (REF FILE) BOOL onpfe, PROC (REF FILE) BOOL onpage, PROC (REF FILE) BOOL online, PROC (REF FILE) BOOL onformat, PROC (REF FILE) BOOL onvalue, PROC (REF FILE, REF CHAR) BOOL onchar, STRUCT (INT base, INT storage, INT setter) lfew, STRUCT (INT base, INT storage, INT setter) pfew, STRUCT (INT base, INT storage, INT setter) pagew, STRUCT (INT base, INT storage, INT setter) linew, STRUCT (INT base, INT storage, INT setter) formatw, STRUCT (INT base, INT storage, INT setter) valuew, STRUCT (INT base, INT storage, INT setter) charw, BOOL lineown) [1:1271]
-  43826: deref REF [] REF STRUCT (REF STRUCT (BOOL opened, INT chan, FLEX [] CHAR idf, INT kind, INT fd, REF FLEX [] CHAR assoc, REF [] [] [] CHAR rows, FLEX [] FLEX [] CHAR lines, INT nlines, FLEX [] INT used, FLEX [] INT pagefirst, REF [] INT lineend, REF [] INT pageend, INT npages, BOOL ended, BOOL written, STRUCT (INT p, INT l, INT c) cpos, STRUCT (INT p, INT l, INT c) lpos, INT maxp, INT maxl, INT maxc, BOOL readmood, BOOL writemood, BOOL charmood, BOOL binmood, BOOL getpossible, BOOL putpossible, BOOL binpossible, BOOL setpossible, BOOL resetpossible, BOOL reidfpossible, BOOL compressible, INT fcap, INT fdepth, INT fgen, INT npending, INT formatting, INT puts, BOOL fresh) file, FLEX [] CHAR term, PROC (REF FILE) BOOL onlfe, PROC (REF FILE) BOOL onpfe, PROC (REF FILE) BOOL onpage, PROC (REF FILE) BOOL online, PROC (REF FILE) BOOL onformat, PROC (REF FILE) BOOL onvalue, PROC (REF FILE, REF CHAR) BOOL onchar, STRUCT (INT base, INT storage, INT setter) lfew, STRUCT (INT base, INT storage, INT setter) pfew, STRUCT (INT base, INT storage, INT setter) pagew, STRUCT (INT base, INT storage, INT setter) linew, STRUCT (INT base, INT storage, INT setter) formatw, STRUCT (INT base, INT storage, INT setter) valuew, STRUCT (INT base, INT storage, INT setter) charw, BOOL lineown) %43825
-  43827: slice REF REF STRUCT (REF STRUCT (BOOL opened, INT chan, FLEX [] CHAR idf, INT kind, INT fd, REF FLEX [] CHAR assoc, REF [] [] [] CHAR rows, FLEX [] FLEX [] CHAR lines, INT nlines, FLEX [] INT used, FLEX [] INT pagefirst, REF [] INT lineend, REF [] INT pageend, INT npages, BOOL ended, BOOL written, STRUCT (INT p, INT l, INT c) cpos, STRUCT (INT p, INT l, INT c) lpos, INT maxp, INT maxl, INT maxc, BOOL readmood, BOOL writemood, BOOL charmood, BOOL binmood, BOOL getpossible, BOOL putpossible, BOOL binpossible, BOOL setpossible, BOOL resetpossible, BOOL reidfpossible, BOOL compressible, INT fcap, INT fdepth, INT fgen, INT npending, INT formatting, INT puts, BOOL fresh) file, FLEX [] CHAR term, PROC (REF FILE) BOOL onlfe, PROC (REF FILE) BOOL onpfe, PROC (REF FILE) BOOL onpage, PROC (REF FILE) BOOL online, PROC (REF FILE) BOOL onformat, PROC (REF FILE) BOOL onvalue, PROC (REF FILE, REF CHAR) BOOL onchar, STRUCT (INT base, INT storage, INT setter) lfew, STRUCT (INT base, INT storage, INT setter) pfew, STRUCT (INT base, INT storage, INT setter) pagew, STRUCT (INT base, INT storage, INT setter) linew, STRUCT (INT base, INT storage, INT setter) formatw, STRUCT (INT base, INT storage, INT setter) valuew, STRUCT (INT base, INT storage, INT setter) charw, BOOL lineown) %43826 [%1 %43823]
-  43828: deref REF STRUCT (REF STRUCT (BOOL opened, INT chan, FLEX [] CHAR idf, INT kind, INT fd, REF FLEX [] CHAR assoc, REF [] [] [] CHAR rows, FLEX [] FLEX [] CHAR lines, INT nlines, FLEX [] INT used, FLEX [] INT pagefirst, REF [] INT lineend, REF [] INT pageend, INT npages, BOOL ended, BOOL written, STRUCT (INT p, INT l, INT c) cpos, STRUCT (INT p, INT l, INT c) lpos, INT maxp, INT maxl, INT maxc, BOOL readmood, BOOL writemood, BOOL charmood, BOOL binmood, BOOL getpossible, BOOL putpossible, BOOL binpossible, BOOL setpossible, BOOL resetpossible, BOOL reidfpossible, BOOL compressible, INT fcap, INT fdepth, INT fgen, INT npending, INT formatting, INT puts, BOOL fresh) file, FLEX [] CHAR term, PROC (REF FILE) BOOL onlfe, PROC (REF FILE) BOOL onpfe, PROC (REF FILE) BOOL onpage, PROC (REF FILE) BOOL online, PROC (REF FILE) BOOL onformat, PROC (REF FILE) BOOL onvalue, PROC (REF FILE, REF CHAR) BOOL onchar, STRUCT (INT base, INT storage, INT setter) lfew, STRUCT (INT base, INT storage, INT setter) pfew, STRUCT (INT base, INT storage, INT setter) pagew, STRUCT (INT base, INT storage, INT setter) linew, STRUCT (INT base, INT storage, INT setter) formatw, STRUCT (INT base, INT storage, INT setter) valuew, STRUCT (INT base, INT storage, INT setter) charw, BOOL lineown) %43827
-  43829: select REF PROC (REF FILE) BOOL %43828 field 5
-  43830: hole PROC (REF FILE) BOOL primal routine (%43815)
-  43831: check-scope %43830 %43829
-  43832: assign REF PROC (REF FILE) BOOL %43829 %43830
-  43833: void %43832
-  43834: select REF STRUCT (INT base, INT storage, INT setter) %43828 field 12
-  43835: hole INT event base (%43815)
-  43836: hole INT event storage (%43815)
-  43837: display STRUCT (INT base, INT storage, INT setter) (%43835 %43836 %43818)
-  43838: assign REF STRUCT (INT base, INT storage, INT setter) %43834 %43837
-  43839: void %43838
-  43840: hole VOID transput origin back (%43816)
-  43841: ld REF INT [0:3]
-  43842: const INT 4
-  43843: hole REF INT int plusab (%43841 %43842)
-  43844: void %43843
-  43845: label L2258
-  43846: leave keep
-  43847: leave keep
-  43848: ld REF INT [0:3]
-  43849: deref INT %43848
-  43850: unite UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL) %43849
-  43851: const INT 0
-  43852: hole [] CHAR whole (%43850 %43851)
-  43853: unite UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), PROC (REF FILE) VOID) %43852
-  43854: ld PROC (REF FILE) VOID [1:1419]
-  43855: unite UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), PROC (REF FILE) VOID) %43854
-  43856: display [] UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), PROC (REF FILE) VOID) (%43853 %43855)
-  43857: hole INT transput origin ()
-  43858: ld REF FILE [1:1314]
-  43859: ld PROC (REF FILE, [] UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), PROC (REF FILE) VOID)) VOID [1:1450]
-  43860: call VOID %43859 (%43858 %43856)
-  43861: hole VOID transput origin back (%43857)
-  43862: leave
-  43863: ret
-routine 2022 routine at 12:37: 1 parameters, 1 slots, parent 2021, PROC (REF FILE) BOOL
-  43864: jump up 1 L2256
-  43865: skip BOOL
-  43866: ret %43865
-routine 2023 routine at 13:37: 1 parameters, 1 slots, parent 2021, PROC (REF FILE) BOOL
-  43867: jump up 1 L2257
-  43868: skip BOOL
-  43869: ret %43868
-routine 2024 routine at 14:20: 1 parameters, 1 slots, parent 2021, PROC (REF FILE) BOOL
-  43870: jump up 1 L2258
-  43871: skip BOOL
-  43872: ret %43871
+routine 2022 program at 6:1: 0 parameters, 43 slots, parent 1
+  43835: enter
+  43836: loc REF FLEX [] CHAR (%0 %0)
+  43837: const CHAR x
+  43838: rowed FLEX [] CHAR %43837
+  43839: assign REF FLEX [] CHAR %43836 %43838
+  43840: loc REF FILE
+  43841: st [0:2] %43840
+  43842: unite UNION (REF [] CHAR, REF [] [] CHAR, REF [] [] [] CHAR, REF FLEX [] CHAR) %43836
+  43843: hole INT transput origin ()
+  43844: st [0:10] %43840
+  43845: conforms REF [] [] [] CHAR %43842
+  43846: brfalse %43845 L3637
+  43847: unwrap REF [] [] [] CHAR %43842
+  43848: ld REF FILE [0:10]
+  43849: ld PROC (REF FILE, REF [] [] [] CHAR) VOID [1:1364]
+  43850: call VOID %43849 (%43848 %43847)
+  43851: br L3641
+  43852: label L3637
+  43853: conforms REF [] [] CHAR %43842
+  43854: brfalse %43853 L3638
+  43855: unwrap REF [] [] CHAR %43842
+  43856: ld REF FILE [0:10]
+  43857: rowed REF [] [] [] CHAR %43855
+  43858: ld PROC (REF FILE, REF [] [] [] CHAR) VOID [1:1364]
+  43859: call VOID %43858 (%43856 %43857)
+  43860: br L3641
+  43861: label L3638
+  43862: conforms REF [] CHAR %43842
+  43863: brfalse %43862 L3639
+  43864: unwrap REF [] CHAR %43842
+  43865: ld REF FILE [0:10]
+  43866: rowed REF [] [] CHAR %43864
+  43867: rowed REF [] [] [] CHAR %43866
+  43868: ld PROC (REF FILE, REF [] [] [] CHAR) VOID [1:1364]
+  43869: call VOID %43868 (%43865 %43867)
+  43870: br L3641
+  43871: label L3639
+  43872: conforms REF FLEX [] CHAR %43842
+  43873: brfalse %43872 L3640
+  43874: unwrap REF FLEX [] CHAR %43842
+  43875: ld REF FILE [0:10]
+  43876: check-scope %43874 %43875
+  43877: const INT 4
+  43878: const [] CHAR 
+  43879: ld INT [1:1260]
+  43880: const INT 1
+  43881: hole INT int neg (%43880)
+  43882: hole REF FLEX [] CHAR primal name (%43874)
+  43883: const BOOL TRUE
+  43884: const BOOL TRUE
+  43885: const BOOL TRUE
+  43886: ld PROC (INT, [] CHAR, INT, INT, REF FLEX [] CHAR, BOOL, BOOL, BOOL) INT [1:1270]
+  43887: call INT %43886 (%43877 %43878 %43879 %43881 %43882 %43883 %43884 %43885)
+  43888: ld REF REF [] REF STRUCT (BOOL opened, INT chan, FLEX [] CHAR idf, INT kind, INT fd, REF FLEX [] CHAR assoc, REF [] [] [] CHAR rows, FLEX [] FLEX [] CHAR lines, INT nlines, FLEX [] INT used, FLEX [] INT pagefirst, REF [] INT lineend, REF [] INT pageend, INT npages, BOOL ended, BOOL written, STRUCT (INT p, INT l, INT c) cpos, STRUCT (INT p, INT l, INT c) lpos, INT maxp, INT maxl, INT maxc, BOOL readmood, BOOL writemood, BOOL charmood, BOOL binmood, BOOL getpossible, BOOL putpossible, BOOL binpossible, BOOL setpossible, BOOL resetpossible, BOOL reidfpossible, BOOL compressible, INT fcap, INT fdepth, INT fgen, INT npending, INT formatting, INT puts, BOOL fresh) [1:1265]
+  43889: deref REF [] REF STRUCT (BOOL opened, INT chan, FLEX [] CHAR idf, INT kind, INT fd, REF FLEX [] CHAR assoc, REF [] [] [] CHAR rows, FLEX [] FLEX [] CHAR lines, INT nlines, FLEX [] INT used, FLEX [] INT pagefirst, REF [] INT lineend, REF [] INT pageend, INT npages, BOOL ended, BOOL written, STRUCT (INT p, INT l, INT c) cpos, STRUCT (INT p, INT l, INT c) lpos, INT maxp, INT maxl, INT maxc, BOOL readmood, BOOL writemood, BOOL charmood, BOOL binmood, BOOL getpossible, BOOL putpossible, BOOL binpossible, BOOL setpossible, BOOL resetpossible, BOOL reidfpossible, BOOL compressible, INT fcap, INT fdepth, INT fgen, INT npending, INT formatting, INT puts, BOOL fresh) %43888
+  43890: slice REF REF STRUCT (BOOL opened, INT chan, FLEX [] CHAR idf, INT kind, INT fd, REF FLEX [] CHAR assoc, REF [] [] [] CHAR rows, FLEX [] FLEX [] CHAR lines, INT nlines, FLEX [] INT used, FLEX [] INT pagefirst, REF [] INT lineend, REF [] INT pageend, INT npages, BOOL ended, BOOL written, STRUCT (INT p, INT l, INT c) cpos, STRUCT (INT p, INT l, INT c) lpos, INT maxp, INT maxl, INT maxc, BOOL readmood, BOOL writemood, BOOL charmood, BOOL binmood, BOOL getpossible, BOOL putpossible, BOOL binpossible, BOOL setpossible, BOOL resetpossible, BOOL reidfpossible, BOOL compressible, INT fcap, INT fdepth, INT fgen, INT npending, INT formatting, INT puts, BOOL fresh) %43889 [%1 %43887]
+  43891: deref REF STRUCT (BOOL opened, INT chan, FLEX [] CHAR idf, INT kind, INT fd, REF FLEX [] CHAR assoc, REF [] [] [] CHAR rows, FLEX [] FLEX [] CHAR lines, INT nlines, FLEX [] INT used, FLEX [] INT pagefirst, REF [] INT lineend, REF [] INT pageend, INT npages, BOOL ended, BOOL written, STRUCT (INT p, INT l, INT c) cpos, STRUCT (INT p, INT l, INT c) lpos, INT maxp, INT maxl, INT maxc, BOOL readmood, BOOL writemood, BOOL charmood, BOOL binmood, BOOL getpossible, BOOL putpossible, BOOL binpossible, BOOL setpossible, BOOL resetpossible, BOOL reidfpossible, BOOL compressible, INT fcap, INT fdepth, INT fgen, INT npending, INT formatting, INT puts, BOOL fresh) %43890
+  43892: deref [] CHAR %43874
+  43893: ld PROC (REF STRUCT (BOOL opened, INT chan, FLEX [] CHAR idf, INT kind, INT fd, REF FLEX [] CHAR assoc, REF [] [] [] CHAR rows, FLEX [] FLEX [] CHAR lines, INT nlines, FLEX [] INT used, FLEX [] INT pagefirst, REF [] INT lineend, REF [] INT pageend, INT npages, BOOL ended, BOOL written, STRUCT (INT p, INT l, INT c) cpos, STRUCT (INT p, INT l, INT c) lpos, INT maxp, INT maxl, INT maxc, BOOL readmood, BOOL writemood, BOOL charmood, BOOL binmood, BOOL getpossible, BOOL putpossible, BOOL binpossible, BOOL setpossible, BOOL resetpossible, BOOL reidfpossible, BOOL compressible, INT fcap, INT fdepth, INT fgen, INT npending, INT formatting, INT puts, BOOL fresh), [] CHAR) VOID [1:1342]
+  43894: call VOID %43893 (%43891 %43892)
+  43895: ld PROC (REF FILE, INT) VOID [1:1345]
+  43896: call VOID %43895 (%43875 %43887)
+  43897: br L3641
+  43898: label L3640
+  43899: label L3641
+  43900: hole VOID transput origin back (%43843)
+  43901: loc REF INT
+  43902: st [0:3] %43901
+  43903: const INT 0
+  43904: assign REF INT %43901 %43903
+  43905: const INT 1
+  43906: hole REF INT int plusab (%43901 %43905)
+  43907: void %43906
+  43908: enter
+  43909: const INT 2
+  43910: enter age
+  43911: env INT current
+  43912: enter copy
+  43913: closure PROC (REF FILE) BOOL routine 2023 scope %43911
+  43914: hole INT transput origin ()
+  43915: ld PROC INT [1:1219]
+  43916: deproc INT %43915
+  43917: ld PROC (REF FILE) REF STRUCT (REF STRUCT (BOOL opened, INT chan, FLEX [] CHAR idf, INT kind, INT fd, REF FLEX [] CHAR assoc, REF [] [] [] CHAR rows, FLEX [] FLEX [] CHAR lines, INT nlines, FLEX [] INT used, FLEX [] INT pagefirst, REF [] INT lineend, REF [] INT pageend, INT npages, BOOL ended, BOOL written, STRUCT (INT p, INT l, INT c) cpos, STRUCT (INT p, INT l, INT c) lpos, INT maxp, INT maxl, INT maxc, BOOL readmood, BOOL writemood, BOOL charmood, BOOL binmood, BOOL getpossible, BOOL putpossible, BOOL binpossible, BOOL setpossible, BOOL resetpossible, BOOL reidfpossible, BOOL compressible, INT fcap, INT fdepth, INT fgen, INT npending, INT formatting, INT puts, BOOL fresh) file, FLEX [] CHAR term, PROC (REF FILE) BOOL onlfe, PROC (REF FILE) BOOL onpfe, PROC (REF FILE) BOOL onpage, PROC (REF FILE) BOOL online, PROC (REF FILE) BOOL onformat, PROC (REF FILE) BOOL onvalue, PROC (REF FILE, REF CHAR) BOOL onchar, STRUCT (INT base, INT storage, INT setter) lfew, STRUCT (INT base, INT storage, INT setter) pfew, STRUCT (INT base, INT storage, INT setter) pagew, STRUCT (INT base, INT storage, INT setter) linew, STRUCT (INT base, INT storage, INT setter) formatw, STRUCT (INT base, INT storage, INT setter) valuew, STRUCT (INT base, INT storage, INT setter) charw, BOOL lineown) [1:1276]
+  43918: call REF STRUCT (REF STRUCT (BOOL opened, INT chan, FLEX [] CHAR idf, INT kind, INT fd, REF FLEX [] CHAR assoc, REF [] [] [] CHAR rows, FLEX [] FLEX [] CHAR lines, INT nlines, FLEX [] INT used, FLEX [] INT pagefirst, REF [] INT lineend, REF [] INT pageend, INT npages, BOOL ended, BOOL written, STRUCT (INT p, INT l, INT c) cpos, STRUCT (INT p, INT l, INT c) lpos, INT maxp, INT maxl, INT maxc, BOOL readmood, BOOL writemood, BOOL charmood, BOOL binmood, BOOL getpossible, BOOL putpossible, BOOL binpossible, BOOL setpossible, BOOL resetpossible, BOOL reidfpossible, BOOL compressible, INT fcap, INT fdepth, INT fgen, INT npending, INT formatting, INT puts, BOOL fresh) file, FLEX [] CHAR term, PROC (REF FILE) BOOL onlfe, PROC (REF FILE) BOOL onpfe, PROC (REF FILE) BOOL onpage, PROC (REF FILE) BOOL online, PROC (REF FILE) BOOL onformat, PROC (REF FILE) BOOL onvalue, PROC (REF FILE, REF CHAR) BOOL onchar, STRUCT (INT base, INT storage, INT setter) lfew, STRUCT (INT base, INT storage, INT setter) pfew, STRUCT (INT base, INT storage, INT setter) pagew, STRUCT (INT base, INT storage, INT setter) linew, STRUCT (INT base, INT storage, INT setter) formatw, STRUCT (INT base, INT storage, INT setter) valuew, STRUCT (INT base, INT storage, INT setter) charw, BOOL lineown) %43917 (%43840)
+  43919: deref STRUCT (REF STRUCT (BOOL opened, INT chan, FLEX [] CHAR idf, INT kind, INT fd, REF FLEX [] CHAR assoc, REF [] [] [] CHAR rows, FLEX [] FLEX [] CHAR lines, INT nlines, FLEX [] INT used, FLEX [] INT pagefirst, REF [] INT lineend, REF [] INT pageend, INT npages, BOOL ended, BOOL written, STRUCT (INT p, INT l, INT c) cpos, STRUCT (INT p, INT l, INT c) lpos, INT maxp, INT maxl, INT maxc, BOOL readmood, BOOL writemood, BOOL charmood, BOOL binmood, BOOL getpossible, BOOL putpossible, BOOL binpossible, BOOL setpossible, BOOL resetpossible, BOOL reidfpossible, BOOL compressible, INT fcap, INT fdepth, INT fgen, INT npending, INT formatting, INT puts, BOOL fresh) file, [] CHAR term, PROC (REF FILE) BOOL onlfe, PROC (REF FILE) BOOL onpfe, PROC (REF FILE) BOOL onpage, PROC (REF FILE) BOOL online, PROC (REF FILE) BOOL onformat, PROC (REF FILE) BOOL onvalue, PROC (REF FILE, REF CHAR) BOOL onchar, STRUCT (INT base, INT storage, INT setter) lfew, STRUCT (INT base, INT storage, INT setter) pfew, STRUCT (INT base, INT storage, INT setter) pagew, STRUCT (INT base, INT storage, INT setter) linew, STRUCT (INT base, INT storage, INT setter) formatw, STRUCT (INT base, INT storage, INT setter) valuew, STRUCT (INT base, INT storage, INT setter) charw, BOOL lineown) %43918
+  43920: ld PROC (STRUCT (REF STRUCT (BOOL opened, INT chan, FLEX [] CHAR idf, INT kind, INT fd, REF FLEX [] CHAR assoc, REF [] [] [] CHAR rows, FLEX [] FLEX [] CHAR lines, INT nlines, FLEX [] INT used, FLEX [] INT pagefirst, REF [] INT lineend, REF [] INT pageend, INT npages, BOOL ended, BOOL written, STRUCT (INT p, INT l, INT c) cpos, STRUCT (INT p, INT l, INT c) lpos, INT maxp, INT maxl, INT maxc, BOOL readmood, BOOL writemood, BOOL charmood, BOOL binmood, BOOL getpossible, BOOL putpossible, BOOL binpossible, BOOL setpossible, BOOL resetpossible, BOOL reidfpossible, BOOL compressible, INT fcap, INT fdepth, INT fgen, INT npending, INT formatting, INT puts, BOOL fresh) file, [] CHAR term, PROC (REF FILE) BOOL onlfe, PROC (REF FILE) BOOL onpfe, PROC (REF FILE) BOOL onpage, PROC (REF FILE) BOOL online, PROC (REF FILE) BOOL onformat, PROC (REF FILE) BOOL onvalue, PROC (REF FILE, REF CHAR) BOOL onchar, STRUCT (INT base, INT storage, INT setter) lfew, STRUCT (INT base, INT storage, INT setter) pfew, STRUCT (INT base, INT storage, INT setter) pagew, STRUCT (INT base, INT storage, INT setter) linew, STRUCT (INT base, INT storage, INT setter) formatw, STRUCT (INT base, INT storage, INT setter) valuew, STRUCT (INT base, INT storage, INT setter) charw, BOOL lineown)) INT [1:1273]
+  43921: call INT %43920 (%43919)
+  43922: hole VOID set file handle (%43840 %43921)
+  43923: ld REF REF [] REF STRUCT (REF STRUCT (BOOL opened, INT chan, FLEX [] CHAR idf, INT kind, INT fd, REF FLEX [] CHAR assoc, REF [] [] [] CHAR rows, FLEX [] FLEX [] CHAR lines, INT nlines, FLEX [] INT used, FLEX [] INT pagefirst, REF [] INT lineend, REF [] INT pageend, INT npages, BOOL ended, BOOL written, STRUCT (INT p, INT l, INT c) cpos, STRUCT (INT p, INT l, INT c) lpos, INT maxp, INT maxl, INT maxc, BOOL readmood, BOOL writemood, BOOL charmood, BOOL binmood, BOOL getpossible, BOOL putpossible, BOOL binpossible, BOOL setpossible, BOOL resetpossible, BOOL reidfpossible, BOOL compressible, INT fcap, INT fdepth, INT fgen, INT npending, INT formatting, INT puts, BOOL fresh) file, FLEX [] CHAR term, PROC (REF FILE) BOOL onlfe, PROC (REF FILE) BOOL onpfe, PROC (REF FILE) BOOL onpage, PROC (REF FILE) BOOL online, PROC (REF FILE) BOOL onformat, PROC (REF FILE) BOOL onvalue, PROC (REF FILE, REF CHAR) BOOL onchar, STRUCT (INT base, INT storage, INT setter) lfew, STRUCT (INT base, INT storage, INT setter) pfew, STRUCT (INT base, INT storage, INT setter) pagew, STRUCT (INT base, INT storage, INT setter) linew, STRUCT (INT base, INT storage, INT setter) formatw, STRUCT (INT base, INT storage, INT setter) valuew, STRUCT (INT base, INT storage, INT setter) charw, BOOL lineown) [1:1271]
+  43924: deref REF [] REF STRUCT (REF STRUCT (BOOL opened, INT chan, FLEX [] CHAR idf, INT kind, INT fd, REF FLEX [] CHAR assoc, REF [] [] [] CHAR rows, FLEX [] FLEX [] CHAR lines, INT nlines, FLEX [] INT used, FLEX [] INT pagefirst, REF [] INT lineend, REF [] INT pageend, INT npages, BOOL ended, BOOL written, STRUCT (INT p, INT l, INT c) cpos, STRUCT (INT p, INT l, INT c) lpos, INT maxp, INT maxl, INT maxc, BOOL readmood, BOOL writemood, BOOL charmood, BOOL binmood, BOOL getpossible, BOOL putpossible, BOOL binpossible, BOOL setpossible, BOOL resetpossible, BOOL reidfpossible, BOOL compressible, INT fcap, INT fdepth, INT fgen, INT npending, INT formatting, INT puts, BOOL fresh) file, FLEX [] CHAR term, PROC (REF FILE) BOOL onlfe, PROC (REF FILE) BOOL onpfe, PROC (REF FILE) BOOL onpage, PROC (REF FILE) BOOL online, PROC (REF FILE) BOOL onformat, PROC (REF FILE) BOOL onvalue, PROC (REF FILE, REF CHAR) BOOL onchar, STRUCT (INT base, INT storage, INT setter) lfew, STRUCT (INT base, INT storage, INT setter) pfew, STRUCT (INT base, INT storage, INT setter) pagew, STRUCT (INT base, INT storage, INT setter) linew, STRUCT (INT base, INT storage, INT setter) formatw, STRUCT (INT base, INT storage, INT setter) valuew, STRUCT (INT base, INT storage, INT setter) charw, BOOL lineown) %43923
+  43925: slice REF REF STRUCT (REF STRUCT (BOOL opened, INT chan, FLEX [] CHAR idf, INT kind, INT fd, REF FLEX [] CHAR assoc, REF [] [] [] CHAR rows, FLEX [] FLEX [] CHAR lines, INT nlines, FLEX [] INT used, FLEX [] INT pagefirst, REF [] INT lineend, REF [] INT pageend, INT npages, BOOL ended, BOOL written, STRUCT (INT p, INT l, INT c) cpos, STRUCT (INT p, INT l, INT c) lpos, INT maxp, INT maxl, INT maxc, BOOL readmood, BOOL writemood, BOOL charmood, BOOL binmood, BOOL getpossible, BOOL putpossible, BOOL binpossible, BOOL setpossible, BOOL resetpossible, BOOL reidfpossible, BOOL compressible, INT fcap, INT fdepth, INT fgen, INT npending, INT formatting, INT puts, BOOL fresh) file, FLEX [] CHAR term, PROC (REF FILE) BOOL onlfe, PROC (REF FILE) BOOL onpfe, PROC (REF FILE) BOOL onpage, PROC (REF FILE) BOOL online, PROC (REF FILE) BOOL onformat, PROC (REF FILE) BOOL onvalue, PROC (REF FILE, REF CHAR) BOOL onchar, STRUCT (INT base, INT storage, INT setter) lfew, STRUCT (INT base, INT storage, INT setter) pfew, STRUCT (INT base, INT storage, INT setter) pagew, STRUCT (INT base, INT storage, INT setter) linew, STRUCT (INT base, INT storage, INT setter) formatw, STRUCT (INT base, INT storage, INT setter) valuew, STRUCT (INT base, INT storage, INT setter) charw, BOOL lineown) %43924 [%1 %43921]
+  43926: deref REF STRUCT (REF STRUCT (BOOL opened, INT chan, FLEX [] CHAR idf, INT kind, INT fd, REF FLEX [] CHAR assoc, REF [] [] [] CHAR rows, FLEX [] FLEX [] CHAR lines, INT nlines, FLEX [] INT used, FLEX [] INT pagefirst, REF [] INT lineend, REF [] INT pageend, INT npages, BOOL ended, BOOL written, STRUCT (INT p, INT l, INT c) cpos, STRUCT (INT p, INT l, INT c) lpos, INT maxp, INT maxl, INT maxc, BOOL readmood, BOOL writemood, BOOL charmood, BOOL binmood, BOOL getpossible, BOOL putpossible, BOOL binpossible, BOOL setpossible, BOOL resetpossible, BOOL reidfpossible, BOOL compressible, INT fcap, INT fdepth, INT fgen, INT npending, INT formatting, INT puts, BOOL fresh) file, FLEX [] CHAR term, PROC (REF FILE) BOOL onlfe, PROC (REF FILE) BOOL onpfe, PROC (REF FILE) BOOL onpage, PROC (REF FILE) BOOL online, PROC (REF FILE) BOOL onformat, PROC (REF FILE) BOOL onvalue, PROC (REF FILE, REF CHAR) BOOL onchar, STRUCT (INT base, INT storage, INT setter) lfew, STRUCT (INT base, INT storage, INT setter) pfew, STRUCT (INT base, INT storage, INT setter) pagew, STRUCT (INT base, INT storage, INT setter) linew, STRUCT (INT base, INT storage, INT setter) formatw, STRUCT (INT base, INT storage, INT setter) valuew, STRUCT (INT base, INT storage, INT setter) charw, BOOL lineown) %43925
+  43927: select REF PROC (REF FILE) BOOL %43926 field 5
+  43928: hole PROC (REF FILE) BOOL primal routine (%43913)
+  43929: check-scope %43928 %43927
+  43930: assign REF PROC (REF FILE) BOOL %43927 %43928
+  43931: void %43930
+  43932: select REF STRUCT (INT base, INT storage, INT setter) %43926 field 12
+  43933: hole INT event base (%43913)
+  43934: hole INT event storage (%43913)
+  43935: display STRUCT (INT base, INT storage, INT setter) (%43933 %43934 %43916)
+  43936: assign REF STRUCT (INT base, INT storage, INT setter) %43932 %43935
+  43937: void %43936
+  43938: hole VOID transput origin back (%43914)
+  43939: hole REF INT int plusab (%43901 %43909)
+  43940: void %43939
+  43941: label L2274
+  43942: leave keep
+  43943: leave keep
+  43944: leave
+  43945: enter
+  43946: const INT 3
+  43947: enter age
+  43948: env INT current
+  43949: enter copy
+  43950: ld REF FILE [0:2]
+  43951: closure PROC (REF FILE) BOOL routine 2024 scope %43948
+  43952: hole INT transput origin ()
+  43953: ld PROC INT [1:1219]
+  43954: deproc INT %43953
+  43955: ld PROC (REF FILE) REF STRUCT (REF STRUCT (BOOL opened, INT chan, FLEX [] CHAR idf, INT kind, INT fd, REF FLEX [] CHAR assoc, REF [] [] [] CHAR rows, FLEX [] FLEX [] CHAR lines, INT nlines, FLEX [] INT used, FLEX [] INT pagefirst, REF [] INT lineend, REF [] INT pageend, INT npages, BOOL ended, BOOL written, STRUCT (INT p, INT l, INT c) cpos, STRUCT (INT p, INT l, INT c) lpos, INT maxp, INT maxl, INT maxc, BOOL readmood, BOOL writemood, BOOL charmood, BOOL binmood, BOOL getpossible, BOOL putpossible, BOOL binpossible, BOOL setpossible, BOOL resetpossible, BOOL reidfpossible, BOOL compressible, INT fcap, INT fdepth, INT fgen, INT npending, INT formatting, INT puts, BOOL fresh) file, FLEX [] CHAR term, PROC (REF FILE) BOOL onlfe, PROC (REF FILE) BOOL onpfe, PROC (REF FILE) BOOL onpage, PROC (REF FILE) BOOL online, PROC (REF FILE) BOOL onformat, PROC (REF FILE) BOOL onvalue, PROC (REF FILE, REF CHAR) BOOL onchar, STRUCT (INT base, INT storage, INT setter) lfew, STRUCT (INT base, INT storage, INT setter) pfew, STRUCT (INT base, INT storage, INT setter) pagew, STRUCT (INT base, INT storage, INT setter) linew, STRUCT (INT base, INT storage, INT setter) formatw, STRUCT (INT base, INT storage, INT setter) valuew, STRUCT (INT base, INT storage, INT setter) charw, BOOL lineown) [1:1276]
+  43956: call REF STRUCT (REF STRUCT (BOOL opened, INT chan, FLEX [] CHAR idf, INT kind, INT fd, REF FLEX [] CHAR assoc, REF [] [] [] CHAR rows, FLEX [] FLEX [] CHAR lines, INT nlines, FLEX [] INT used, FLEX [] INT pagefirst, REF [] INT lineend, REF [] INT pageend, INT npages, BOOL ended, BOOL written, STRUCT (INT p, INT l, INT c) cpos, STRUCT (INT p, INT l, INT c) lpos, INT maxp, INT maxl, INT maxc, BOOL readmood, BOOL writemood, BOOL charmood, BOOL binmood, BOOL getpossible, BOOL putpossible, BOOL binpossible, BOOL setpossible, BOOL resetpossible, BOOL reidfpossible, BOOL compressible, INT fcap, INT fdepth, INT fgen, INT npending, INT formatting, INT puts, BOOL fresh) file, FLEX [] CHAR term, PROC (REF FILE) BOOL onlfe, PROC (REF FILE) BOOL onpfe, PROC (REF FILE) BOOL onpage, PROC (REF FILE) BOOL online, PROC (REF FILE) BOOL onformat, PROC (REF FILE) BOOL onvalue, PROC (REF FILE, REF CHAR) BOOL onchar, STRUCT (INT base, INT storage, INT setter) lfew, STRUCT (INT base, INT storage, INT setter) pfew, STRUCT (INT base, INT storage, INT setter) pagew, STRUCT (INT base, INT storage, INT setter) linew, STRUCT (INT base, INT storage, INT setter) formatw, STRUCT (INT base, INT storage, INT setter) valuew, STRUCT (INT base, INT storage, INT setter) charw, BOOL lineown) %43955 (%43950)
+  43957: deref STRUCT (REF STRUCT (BOOL opened, INT chan, FLEX [] CHAR idf, INT kind, INT fd, REF FLEX [] CHAR assoc, REF [] [] [] CHAR rows, FLEX [] FLEX [] CHAR lines, INT nlines, FLEX [] INT used, FLEX [] INT pagefirst, REF [] INT lineend, REF [] INT pageend, INT npages, BOOL ended, BOOL written, STRUCT (INT p, INT l, INT c) cpos, STRUCT (INT p, INT l, INT c) lpos, INT maxp, INT maxl, INT maxc, BOOL readmood, BOOL writemood, BOOL charmood, BOOL binmood, BOOL getpossible, BOOL putpossible, BOOL binpossible, BOOL setpossible, BOOL resetpossible, BOOL reidfpossible, BOOL compressible, INT fcap, INT fdepth, INT fgen, INT npending, INT formatting, INT puts, BOOL fresh) file, [] CHAR term, PROC (REF FILE) BOOL onlfe, PROC (REF FILE) BOOL onpfe, PROC (REF FILE) BOOL onpage, PROC (REF FILE) BOOL online, PROC (REF FILE) BOOL onformat, PROC (REF FILE) BOOL onvalue, PROC (REF FILE, REF CHAR) BOOL onchar, STRUCT (INT base, INT storage, INT setter) lfew, STRUCT (INT base, INT storage, INT setter) pfew, STRUCT (INT base, INT storage, INT setter) pagew, STRUCT (INT base, INT storage, INT setter) linew, STRUCT (INT base, INT storage, INT setter) formatw, STRUCT (INT base, INT storage, INT setter) valuew, STRUCT (INT base, INT storage, INT setter) charw, BOOL lineown) %43956
+  43958: ld PROC (STRUCT (REF STRUCT (BOOL opened, INT chan, FLEX [] CHAR idf, INT kind, INT fd, REF FLEX [] CHAR assoc, REF [] [] [] CHAR rows, FLEX [] FLEX [] CHAR lines, INT nlines, FLEX [] INT used, FLEX [] INT pagefirst, REF [] INT lineend, REF [] INT pageend, INT npages, BOOL ended, BOOL written, STRUCT (INT p, INT l, INT c) cpos, STRUCT (INT p, INT l, INT c) lpos, INT maxp, INT maxl, INT maxc, BOOL readmood, BOOL writemood, BOOL charmood, BOOL binmood, BOOL getpossible, BOOL putpossible, BOOL binpossible, BOOL setpossible, BOOL resetpossible, BOOL reidfpossible, BOOL compressible, INT fcap, INT fdepth, INT fgen, INT npending, INT formatting, INT puts, BOOL fresh) file, [] CHAR term, PROC (REF FILE) BOOL onlfe, PROC (REF FILE) BOOL onpfe, PROC (REF FILE) BOOL onpage, PROC (REF FILE) BOOL online, PROC (REF FILE) BOOL onformat, PROC (REF FILE) BOOL onvalue, PROC (REF FILE, REF CHAR) BOOL onchar, STRUCT (INT base, INT storage, INT setter) lfew, STRUCT (INT base, INT storage, INT setter) pfew, STRUCT (INT base, INT storage, INT setter) pagew, STRUCT (INT base, INT storage, INT setter) linew, STRUCT (INT base, INT storage, INT setter) formatw, STRUCT (INT base, INT storage, INT setter) valuew, STRUCT (INT base, INT storage, INT setter) charw, BOOL lineown)) INT [1:1273]
+  43959: call INT %43958 (%43957)
+  43960: hole VOID set file handle (%43950 %43959)
+  43961: ld REF REF [] REF STRUCT (REF STRUCT (BOOL opened, INT chan, FLEX [] CHAR idf, INT kind, INT fd, REF FLEX [] CHAR assoc, REF [] [] [] CHAR rows, FLEX [] FLEX [] CHAR lines, INT nlines, FLEX [] INT used, FLEX [] INT pagefirst, REF [] INT lineend, REF [] INT pageend, INT npages, BOOL ended, BOOL written, STRUCT (INT p, INT l, INT c) cpos, STRUCT (INT p, INT l, INT c) lpos, INT maxp, INT maxl, INT maxc, BOOL readmood, BOOL writemood, BOOL charmood, BOOL binmood, BOOL getpossible, BOOL putpossible, BOOL binpossible, BOOL setpossible, BOOL resetpossible, BOOL reidfpossible, BOOL compressible, INT fcap, INT fdepth, INT fgen, INT npending, INT formatting, INT puts, BOOL fresh) file, FLEX [] CHAR term, PROC (REF FILE) BOOL onlfe, PROC (REF FILE) BOOL onpfe, PROC (REF FILE) BOOL onpage, PROC (REF FILE) BOOL online, PROC (REF FILE) BOOL onformat, PROC (REF FILE) BOOL onvalue, PROC (REF FILE, REF CHAR) BOOL onchar, STRUCT (INT base, INT storage, INT setter) lfew, STRUCT (INT base, INT storage, INT setter) pfew, STRUCT (INT base, INT storage, INT setter) pagew, STRUCT (INT base, INT storage, INT setter) linew, STRUCT (INT base, INT storage, INT setter) formatw, STRUCT (INT base, INT storage, INT setter) valuew, STRUCT (INT base, INT storage, INT setter) charw, BOOL lineown) [1:1271]
+  43962: deref REF [] REF STRUCT (REF STRUCT (BOOL opened, INT chan, FLEX [] CHAR idf, INT kind, INT fd, REF FLEX [] CHAR assoc, REF [] [] [] CHAR rows, FLEX [] FLEX [] CHAR lines, INT nlines, FLEX [] INT used, FLEX [] INT pagefirst, REF [] INT lineend, REF [] INT pageend, INT npages, BOOL ended, BOOL written, STRUCT (INT p, INT l, INT c) cpos, STRUCT (INT p, INT l, INT c) lpos, INT maxp, INT maxl, INT maxc, BOOL readmood, BOOL writemood, BOOL charmood, BOOL binmood, BOOL getpossible, BOOL putpossible, BOOL binpossible, BOOL setpossible, BOOL resetpossible, BOOL reidfpossible, BOOL compressible, INT fcap, INT fdepth, INT fgen, INT npending, INT formatting, INT puts, BOOL fresh) file, FLEX [] CHAR term, PROC (REF FILE) BOOL onlfe, PROC (REF FILE) BOOL onpfe, PROC (REF FILE) BOOL onpage, PROC (REF FILE) BOOL online, PROC (REF FILE) BOOL onformat, PROC (REF FILE) BOOL onvalue, PROC (REF FILE, REF CHAR) BOOL onchar, STRUCT (INT base, INT storage, INT setter) lfew, STRUCT (INT base, INT storage, INT setter) pfew, STRUCT (INT base, INT storage, INT setter) pagew, STRUCT (INT base, INT storage, INT setter) linew, STRUCT (INT base, INT storage, INT setter) formatw, STRUCT (INT base, INT storage, INT setter) valuew, STRUCT (INT base, INT storage, INT setter) charw, BOOL lineown) %43961
+  43963: slice REF REF STRUCT (REF STRUCT (BOOL opened, INT chan, FLEX [] CHAR idf, INT kind, INT fd, REF FLEX [] CHAR assoc, REF [] [] [] CHAR rows, FLEX [] FLEX [] CHAR lines, INT nlines, FLEX [] INT used, FLEX [] INT pagefirst, REF [] INT lineend, REF [] INT pageend, INT npages, BOOL ended, BOOL written, STRUCT (INT p, INT l, INT c) cpos, STRUCT (INT p, INT l, INT c) lpos, INT maxp, INT maxl, INT maxc, BOOL readmood, BOOL writemood, BOOL charmood, BOOL binmood, BOOL getpossible, BOOL putpossible, BOOL binpossible, BOOL setpossible, BOOL resetpossible, BOOL reidfpossible, BOOL compressible, INT fcap, INT fdepth, INT fgen, INT npending, INT formatting, INT puts, BOOL fresh) file, FLEX [] CHAR term, PROC (REF FILE) BOOL onlfe, PROC (REF FILE) BOOL onpfe, PROC (REF FILE) BOOL onpage, PROC (REF FILE) BOOL online, PROC (REF FILE) BOOL onformat, PROC (REF FILE) BOOL onvalue, PROC (REF FILE, REF CHAR) BOOL onchar, STRUCT (INT base, INT storage, INT setter) lfew, STRUCT (INT base, INT storage, INT setter) pfew, STRUCT (INT base, INT storage, INT setter) pagew, STRUCT (INT base, INT storage, INT setter) linew, STRUCT (INT base, INT storage, INT setter) formatw, STRUCT (INT base, INT storage, INT setter) valuew, STRUCT (INT base, INT storage, INT setter) charw, BOOL lineown) %43962 [%1 %43959]
+  43964: deref REF STRUCT (REF STRUCT (BOOL opened, INT chan, FLEX [] CHAR idf, INT kind, INT fd, REF FLEX [] CHAR assoc, REF [] [] [] CHAR rows, FLEX [] FLEX [] CHAR lines, INT nlines, FLEX [] INT used, FLEX [] INT pagefirst, REF [] INT lineend, REF [] INT pageend, INT npages, BOOL ended, BOOL written, STRUCT (INT p, INT l, INT c) cpos, STRUCT (INT p, INT l, INT c) lpos, INT maxp, INT maxl, INT maxc, BOOL readmood, BOOL writemood, BOOL charmood, BOOL binmood, BOOL getpossible, BOOL putpossible, BOOL binpossible, BOOL setpossible, BOOL resetpossible, BOOL reidfpossible, BOOL compressible, INT fcap, INT fdepth, INT fgen, INT npending, INT formatting, INT puts, BOOL fresh) file, FLEX [] CHAR term, PROC (REF FILE) BOOL onlfe, PROC (REF FILE) BOOL onpfe, PROC (REF FILE) BOOL onpage, PROC (REF FILE) BOOL online, PROC (REF FILE) BOOL onformat, PROC (REF FILE) BOOL onvalue, PROC (REF FILE, REF CHAR) BOOL onchar, STRUCT (INT base, INT storage, INT setter) lfew, STRUCT (INT base, INT storage, INT setter) pfew, STRUCT (INT base, INT storage, INT setter) pagew, STRUCT (INT base, INT storage, INT setter) linew, STRUCT (INT base, INT storage, INT setter) formatw, STRUCT (INT base, INT storage, INT setter) valuew, STRUCT (INT base, INT storage, INT setter) charw, BOOL lineown) %43963
+  43965: select REF PROC (REF FILE) BOOL %43964 field 5
+  43966: hole PROC (REF FILE) BOOL primal routine (%43951)
+  43967: check-scope %43966 %43965
+  43968: assign REF PROC (REF FILE) BOOL %43965 %43966
+  43969: void %43968
+  43970: select REF STRUCT (INT base, INT storage, INT setter) %43964 field 12
+  43971: hole INT event base (%43951)
+  43972: hole INT event storage (%43951)
+  43973: display STRUCT (INT base, INT storage, INT setter) (%43971 %43972 %43954)
+  43974: assign REF STRUCT (INT base, INT storage, INT setter) %43970 %43973
+  43975: void %43974
+  43976: hole VOID transput origin back (%43952)
+  43977: const INT 1
+  43978: const INT 2
+  43979: loc REF [] INT (%43977 %43978)
+  43980: const INT 1
+  43981: slice REF INT %43979 [%1 %43980]
+  43982: assign REF INT %43981 %43946
+  43983: void %43982
+  43984: ld REF INT [0:3]
+  43985: hole REF INT int plusab (%43984 %43946)
+  43986: void %43985
+  43987: label L2275
+  43988: leave keep
+  43989: leave keep
+  43990: leave
+  43991: enter age
+  43992: env INT current
+  43993: enter copy
+  43994: ld REF FILE [0:2]
+  43995: closure PROC (REF FILE) BOOL routine 2025 scope %43992
+  43996: hole INT transput origin ()
+  43997: ld PROC INT [1:1219]
+  43998: deproc INT %43997
+  43999: ld PROC (REF FILE) REF STRUCT (REF STRUCT (BOOL opened, INT chan, FLEX [] CHAR idf, INT kind, INT fd, REF FLEX [] CHAR assoc, REF [] [] [] CHAR rows, FLEX [] FLEX [] CHAR lines, INT nlines, FLEX [] INT used, FLEX [] INT pagefirst, REF [] INT lineend, REF [] INT pageend, INT npages, BOOL ended, BOOL written, STRUCT (INT p, INT l, INT c) cpos, STRUCT (INT p, INT l, INT c) lpos, INT maxp, INT maxl, INT maxc, BOOL readmood, BOOL writemood, BOOL charmood, BOOL binmood, BOOL getpossible, BOOL putpossible, BOOL binpossible, BOOL setpossible, BOOL resetpossible, BOOL reidfpossible, BOOL compressible, INT fcap, INT fdepth, INT fgen, INT npending, INT formatting, INT puts, BOOL fresh) file, FLEX [] CHAR term, PROC (REF FILE) BOOL onlfe, PROC (REF FILE) BOOL onpfe, PROC (REF FILE) BOOL onpage, PROC (REF FILE) BOOL online, PROC (REF FILE) BOOL onformat, PROC (REF FILE) BOOL onvalue, PROC (REF FILE, REF CHAR) BOOL onchar, STRUCT (INT base, INT storage, INT setter) lfew, STRUCT (INT base, INT storage, INT setter) pfew, STRUCT (INT base, INT storage, INT setter) pagew, STRUCT (INT base, INT storage, INT setter) linew, STRUCT (INT base, INT storage, INT setter) formatw, STRUCT (INT base, INT storage, INT setter) valuew, STRUCT (INT base, INT storage, INT setter) charw, BOOL lineown) [1:1276]
+  44000: call REF STRUCT (REF STRUCT (BOOL opened, INT chan, FLEX [] CHAR idf, INT kind, INT fd, REF FLEX [] CHAR assoc, REF [] [] [] CHAR rows, FLEX [] FLEX [] CHAR lines, INT nlines, FLEX [] INT used, FLEX [] INT pagefirst, REF [] INT lineend, REF [] INT pageend, INT npages, BOOL ended, BOOL written, STRUCT (INT p, INT l, INT c) cpos, STRUCT (INT p, INT l, INT c) lpos, INT maxp, INT maxl, INT maxc, BOOL readmood, BOOL writemood, BOOL charmood, BOOL binmood, BOOL getpossible, BOOL putpossible, BOOL binpossible, BOOL setpossible, BOOL resetpossible, BOOL reidfpossible, BOOL compressible, INT fcap, INT fdepth, INT fgen, INT npending, INT formatting, INT puts, BOOL fresh) file, FLEX [] CHAR term, PROC (REF FILE) BOOL onlfe, PROC (REF FILE) BOOL onpfe, PROC (REF FILE) BOOL onpage, PROC (REF FILE) BOOL online, PROC (REF FILE) BOOL onformat, PROC (REF FILE) BOOL onvalue, PROC (REF FILE, REF CHAR) BOOL onchar, STRUCT (INT base, INT storage, INT setter) lfew, STRUCT (INT base, INT storage, INT setter) pfew, STRUCT (INT base, INT storage, INT setter) pagew, STRUCT (INT base, INT storage, INT setter) linew, STRUCT (INT base, INT storage, INT setter) formatw, STRUCT (INT base, INT storage, INT setter) valuew, STRUCT (INT base, INT storage, INT setter) charw, BOOL lineown) %43999 (%43994)
+  44001: deref STRUCT (REF STRUCT (BOOL opened, INT chan, FLEX [] CHAR idf, INT kind, INT fd, REF FLEX [] CHAR assoc, REF [] [] [] CHAR rows, FLEX [] FLEX [] CHAR lines, INT nlines, FLEX [] INT used, FLEX [] INT pagefirst, REF [] INT lineend, REF [] INT pageend, INT npages, BOOL ended, BOOL written, STRUCT (INT p, INT l, INT c) cpos, STRUCT (INT p, INT l, INT c) lpos, INT maxp, INT maxl, INT maxc, BOOL readmood, BOOL writemood, BOOL charmood, BOOL binmood, BOOL getpossible, BOOL putpossible, BOOL binpossible, BOOL setpossible, BOOL resetpossible, BOOL reidfpossible, BOOL compressible, INT fcap, INT fdepth, INT fgen, INT npending, INT formatting, INT puts, BOOL fresh) file, [] CHAR term, PROC (REF FILE) BOOL onlfe, PROC (REF FILE) BOOL onpfe, PROC (REF FILE) BOOL onpage, PROC (REF FILE) BOOL online, PROC (REF FILE) BOOL onformat, PROC (REF FILE) BOOL onvalue, PROC (REF FILE, REF CHAR) BOOL onchar, STRUCT (INT base, INT storage, INT setter) lfew, STRUCT (INT base, INT storage, INT setter) pfew, STRUCT (INT base, INT storage, INT setter) pagew, STRUCT (INT base, INT storage, INT setter) linew, STRUCT (INT base, INT storage, INT setter) formatw, STRUCT (INT base, INT storage, INT setter) valuew, STRUCT (INT base, INT storage, INT setter) charw, BOOL lineown) %44000
+  44002: ld PROC (STRUCT (REF STRUCT (BOOL opened, INT chan, FLEX [] CHAR idf, INT kind, INT fd, REF FLEX [] CHAR assoc, REF [] [] [] CHAR rows, FLEX [] FLEX [] CHAR lines, INT nlines, FLEX [] INT used, FLEX [] INT pagefirst, REF [] INT lineend, REF [] INT pageend, INT npages, BOOL ended, BOOL written, STRUCT (INT p, INT l, INT c) cpos, STRUCT (INT p, INT l, INT c) lpos, INT maxp, INT maxl, INT maxc, BOOL readmood, BOOL writemood, BOOL charmood, BOOL binmood, BOOL getpossible, BOOL putpossible, BOOL binpossible, BOOL setpossible, BOOL resetpossible, BOOL reidfpossible, BOOL compressible, INT fcap, INT fdepth, INT fgen, INT npending, INT formatting, INT puts, BOOL fresh) file, [] CHAR term, PROC (REF FILE) BOOL onlfe, PROC (REF FILE) BOOL onpfe, PROC (REF FILE) BOOL onpage, PROC (REF FILE) BOOL online, PROC (REF FILE) BOOL onformat, PROC (REF FILE) BOOL onvalue, PROC (REF FILE, REF CHAR) BOOL onchar, STRUCT (INT base, INT storage, INT setter) lfew, STRUCT (INT base, INT storage, INT setter) pfew, STRUCT (INT base, INT storage, INT setter) pagew, STRUCT (INT base, INT storage, INT setter) linew, STRUCT (INT base, INT storage, INT setter) formatw, STRUCT (INT base, INT storage, INT setter) valuew, STRUCT (INT base, INT storage, INT setter) charw, BOOL lineown)) INT [1:1273]
+  44003: call INT %44002 (%44001)
+  44004: hole VOID set file handle (%43994 %44003)
+  44005: ld REF REF [] REF STRUCT (REF STRUCT (BOOL opened, INT chan, FLEX [] CHAR idf, INT kind, INT fd, REF FLEX [] CHAR assoc, REF [] [] [] CHAR rows, FLEX [] FLEX [] CHAR lines, INT nlines, FLEX [] INT used, FLEX [] INT pagefirst, REF [] INT lineend, REF [] INT pageend, INT npages, BOOL ended, BOOL written, STRUCT (INT p, INT l, INT c) cpos, STRUCT (INT p, INT l, INT c) lpos, INT maxp, INT maxl, INT maxc, BOOL readmood, BOOL writemood, BOOL charmood, BOOL binmood, BOOL getpossible, BOOL putpossible, BOOL binpossible, BOOL setpossible, BOOL resetpossible, BOOL reidfpossible, BOOL compressible, INT fcap, INT fdepth, INT fgen, INT npending, INT formatting, INT puts, BOOL fresh) file, FLEX [] CHAR term, PROC (REF FILE) BOOL onlfe, PROC (REF FILE) BOOL onpfe, PROC (REF FILE) BOOL onpage, PROC (REF FILE) BOOL online, PROC (REF FILE) BOOL onformat, PROC (REF FILE) BOOL onvalue, PROC (REF FILE, REF CHAR) BOOL onchar, STRUCT (INT base, INT storage, INT setter) lfew, STRUCT (INT base, INT storage, INT setter) pfew, STRUCT (INT base, INT storage, INT setter) pagew, STRUCT (INT base, INT storage, INT setter) linew, STRUCT (INT base, INT storage, INT setter) formatw, STRUCT (INT base, INT storage, INT setter) valuew, STRUCT (INT base, INT storage, INT setter) charw, BOOL lineown) [1:1271]
+  44006: deref REF [] REF STRUCT (REF STRUCT (BOOL opened, INT chan, FLEX [] CHAR idf, INT kind, INT fd, REF FLEX [] CHAR assoc, REF [] [] [] CHAR rows, FLEX [] FLEX [] CHAR lines, INT nlines, FLEX [] INT used, FLEX [] INT pagefirst, REF [] INT lineend, REF [] INT pageend, INT npages, BOOL ended, BOOL written, STRUCT (INT p, INT l, INT c) cpos, STRUCT (INT p, INT l, INT c) lpos, INT maxp, INT maxl, INT maxc, BOOL readmood, BOOL writemood, BOOL charmood, BOOL binmood, BOOL getpossible, BOOL putpossible, BOOL binpossible, BOOL setpossible, BOOL resetpossible, BOOL reidfpossible, BOOL compressible, INT fcap, INT fdepth, INT fgen, INT npending, INT formatting, INT puts, BOOL fresh) file, FLEX [] CHAR term, PROC (REF FILE) BOOL onlfe, PROC (REF FILE) BOOL onpfe, PROC (REF FILE) BOOL onpage, PROC (REF FILE) BOOL online, PROC (REF FILE) BOOL onformat, PROC (REF FILE) BOOL onvalue, PROC (REF FILE, REF CHAR) BOOL onchar, STRUCT (INT base, INT storage, INT setter) lfew, STRUCT (INT base, INT storage, INT setter) pfew, STRUCT (INT base, INT storage, INT setter) pagew, STRUCT (INT base, INT storage, INT setter) linew, STRUCT (INT base, INT storage, INT setter) formatw, STRUCT (INT base, INT storage, INT setter) valuew, STRUCT (INT base, INT storage, INT setter) charw, BOOL lineown) %44005
+  44007: slice REF REF STRUCT (REF STRUCT (BOOL opened, INT chan, FLEX [] CHAR idf, INT kind, INT fd, REF FLEX [] CHAR assoc, REF [] [] [] CHAR rows, FLEX [] FLEX [] CHAR lines, INT nlines, FLEX [] INT used, FLEX [] INT pagefirst, REF [] INT lineend, REF [] INT pageend, INT npages, BOOL ended, BOOL written, STRUCT (INT p, INT l, INT c) cpos, STRUCT (INT p, INT l, INT c) lpos, INT maxp, INT maxl, INT maxc, BOOL readmood, BOOL writemood, BOOL charmood, BOOL binmood, BOOL getpossible, BOOL putpossible, BOOL binpossible, BOOL setpossible, BOOL resetpossible, BOOL reidfpossible, BOOL compressible, INT fcap, INT fdepth, INT fgen, INT npending, INT formatting, INT puts, BOOL fresh) file, FLEX [] CHAR term, PROC (REF FILE) BOOL onlfe, PROC (REF FILE) BOOL onpfe, PROC (REF FILE) BOOL onpage, PROC (REF FILE) BOOL online, PROC (REF FILE) BOOL onformat, PROC (REF FILE) BOOL onvalue, PROC (REF FILE, REF CHAR) BOOL onchar, STRUCT (INT base, INT storage, INT setter) lfew, STRUCT (INT base, INT storage, INT setter) pfew, STRUCT (INT base, INT storage, INT setter) pagew, STRUCT (INT base, INT storage, INT setter) linew, STRUCT (INT base, INT storage, INT setter) formatw, STRUCT (INT base, INT storage, INT setter) valuew, STRUCT (INT base, INT storage, INT setter) charw, BOOL lineown) %44006 [%1 %44003]
+  44008: deref REF STRUCT (REF STRUCT (BOOL opened, INT chan, FLEX [] CHAR idf, INT kind, INT fd, REF FLEX [] CHAR assoc, REF [] [] [] CHAR rows, FLEX [] FLEX [] CHAR lines, INT nlines, FLEX [] INT used, FLEX [] INT pagefirst, REF [] INT lineend, REF [] INT pageend, INT npages, BOOL ended, BOOL written, STRUCT (INT p, INT l, INT c) cpos, STRUCT (INT p, INT l, INT c) lpos, INT maxp, INT maxl, INT maxc, BOOL readmood, BOOL writemood, BOOL charmood, BOOL binmood, BOOL getpossible, BOOL putpossible, BOOL binpossible, BOOL setpossible, BOOL resetpossible, BOOL reidfpossible, BOOL compressible, INT fcap, INT fdepth, INT fgen, INT npending, INT formatting, INT puts, BOOL fresh) file, FLEX [] CHAR term, PROC (REF FILE) BOOL onlfe, PROC (REF FILE) BOOL onpfe, PROC (REF FILE) BOOL onpage, PROC (REF FILE) BOOL online, PROC (REF FILE) BOOL onformat, PROC (REF FILE) BOOL onvalue, PROC (REF FILE, REF CHAR) BOOL onchar, STRUCT (INT base, INT storage, INT setter) lfew, STRUCT (INT base, INT storage, INT setter) pfew, STRUCT (INT base, INT storage, INT setter) pagew, STRUCT (INT base, INT storage, INT setter) linew, STRUCT (INT base, INT storage, INT setter) formatw, STRUCT (INT base, INT storage, INT setter) valuew, STRUCT (INT base, INT storage, INT setter) charw, BOOL lineown) %44007
+  44009: select REF PROC (REF FILE) BOOL %44008 field 5
+  44010: hole PROC (REF FILE) BOOL primal routine (%43995)
+  44011: check-scope %44010 %44009
+  44012: assign REF PROC (REF FILE) BOOL %44009 %44010
+  44013: void %44012
+  44014: select REF STRUCT (INT base, INT storage, INT setter) %44008 field 12
+  44015: hole INT event base (%43995)
+  44016: hole INT event storage (%43995)
+  44017: display STRUCT (INT base, INT storage, INT setter) (%44015 %44016 %43998)
+  44018: assign REF STRUCT (INT base, INT storage, INT setter) %44014 %44017
+  44019: void %44018
+  44020: hole VOID transput origin back (%43996)
+  44021: ld REF INT [0:3]
+  44022: const INT 4
+  44023: hole REF INT int plusab (%44021 %44022)
+  44024: void %44023
+  44025: label L2276
+  44026: leave keep
+  44027: leave keep
+  44028: ld REF INT [0:3]
+  44029: deref INT %44028
+  44030: unite UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL) %44029
+  44031: const INT 0
+  44032: hole [] CHAR whole (%44030 %44031)
+  44033: unite UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), PROC (REF FILE) VOID) %44032
+  44034: ld PROC (REF FILE) VOID [1:1420]
+  44035: unite UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), PROC (REF FILE) VOID) %44034
+  44036: display [] UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), PROC (REF FILE) VOID) (%44033 %44035)
+  44037: hole INT transput origin ()
+  44038: ld REF FILE [1:1315]
+  44039: ld PROC (REF FILE, [] UNION (SHORT SHORT SHORT INT, SHORT SHORT INT, SHORT INT, INT, LONG INT, LONG LONG INT, SHORT SHORT SHORT REAL, SHORT SHORT REAL, SHORT REAL, REAL, LONG REAL, LONG LONG REAL, BOOL, CHAR, SHORT SHORT SHORT BITS, SHORT SHORT BITS, SHORT BITS, BITS, LONG BITS, LONG LONG BITS, [] CHAR, STRUCT (SHORT SHORT SHORT REAL re, SHORT SHORT SHORT REAL im), STRUCT (SHORT SHORT REAL re, SHORT SHORT REAL im), STRUCT (SHORT REAL re, SHORT REAL im), STRUCT (REAL re, REAL im), STRUCT (LONG REAL re, LONG REAL im), STRUCT (LONG LONG REAL re, LONG LONG REAL im), PROC (REF FILE) VOID)) VOID [1:1451]
+  44040: call VOID %44039 (%44038 %44036)
+  44041: hole VOID transput origin back (%44037)
+  44042: leave
+  44043: ret
+routine 2023 routine at 12:37: 1 parameters, 1 slots, parent 2022, PROC (REF FILE) BOOL
+  44044: jump up 1 L2274
+  44045: skip BOOL
+  44046: ret %44045
+routine 2024 routine at 13:37: 1 parameters, 1 slots, parent 2022, PROC (REF FILE) BOOL
+  44047: jump up 1 L2275
+  44048: skip BOOL
+  44049: ret %44048
+routine 2025 routine at 14:20: 1 parameters, 1 slots, parent 2022, PROC (REF FILE) BOOL
+  44050: jump up 1 L2276
+  44051: skip BOOL
+  44052: ret %44051

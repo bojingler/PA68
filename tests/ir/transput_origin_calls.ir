@@ -1,54 +1,54 @@
-routine 2021 program at 5:1: 0 parameters, 5 slots, parent 1
-  41068: enter
-  41069: closure PROC (REF FILE, INT) INT routine 2022 scope primal
-  41070: st [0:1] %41069
-  41071: ld PROC (REF FILE) VOID [1:1419]
-  41072: st [0:2] %41071
-  41073: loc REF PROC (REF FILE) VOID
-  41074: st [0:3] %41073
-  41075: ld PROC (REF FILE) VOID [1:1419]
-  41076: assign REF PROC (REF FILE) VOID %41073 %41075
-  41077: closure PROC (REF FILE) VOID routine 2023 scope primal
-  41078: st [0:4] %41077
-  41079: loc REF INT
-  41080: st [0:5] %41079
-  41081: ld REF FILE [1:1314]
-  41082: const INT 0
-  41083: ld PROC (REF FILE, INT) INT [0:1]
-  41084: call INT %41083 (%41081 %41082)
-  41085: assign REF INT %41079 %41084
-  41086: ld REF FILE [1:1314]
-  41087: ld PROC (REF FILE) VOID [1:1419]
-  41088: hole INT transput origin ()
-  41089: call VOID %41087 (%41086)
-  41090: hole VOID transput origin back (%41088)
-  41091: ld REF FILE [1:1314]
-  41092: ld PROC (REF FILE) VOID [0:2]
-  41093: hole INT transput origin ()
-  41094: call VOID %41092 (%41091)
-  41095: hole VOID transput origin back (%41093)
-  41096: ld REF PROC (REF FILE) VOID [0:3]
-  41097: deref PROC (REF FILE) VOID %41096
-  41098: ld REF FILE [1:1314]
-  41099: hole INT transput origin ()
-  41100: call VOID %41097 (%41098)
-  41101: hole VOID transput origin back (%41099)
-  41102: ld REF FILE [1:1314]
-  41103: hole INT transput origin ()
-  41104: ld PROC (REF FILE) VOID [0:4]
-  41105: call VOID %41104 (%41102)
-  41106: hole VOID transput origin back (%41103)
-  41107: leave
-  41108: ret
-routine 2022 routine step at 6:15: 2 parameters, 2 slots, parent 2021, PROC (REF FILE, INT) INT
-  41109: ld INT [0:2]
-  41110: const INT 1
-  41111: hole INT int plus (%41109 %41110)
-  41112: ret %41111
-routine 2023 routine at 9:11: 1 parameters, 1 slots, parent 2021, PROC (REF FILE) VOID
-  41113: ld REF FILE [0:1]
-  41114: ld PROC (REF FILE) VOID [2:1419]
-  41115: hole INT transput origin ()
-  41116: call VOID %41114 (%41113)
-  41117: hole VOID transput origin back (%41115)
-  41118: ret %41116
+routine 2022 program at 5:1: 0 parameters, 5 slots, parent 1
+  41255: enter
+  41256: closure PROC (REF FILE, INT) INT routine 2023 scope primal
+  41257: st [0:1] %41256
+  41258: ld PROC (REF FILE) VOID [1:1420]
+  41259: st [0:2] %41258
+  41260: loc REF PROC (REF FILE) VOID
+  41261: st [0:3] %41260
+  41262: ld PROC (REF FILE) VOID [1:1420]
+  41263: assign REF PROC (REF FILE) VOID %41260 %41262
+  41264: closure PROC (REF FILE) VOID routine 2024 scope primal
+  41265: st [0:4] %41264
+  41266: loc REF INT
+  41267: st [0:5] %41266
+  41268: ld REF FILE [1:1315]
+  41269: const INT 0
+  41270: ld PROC (REF FILE, INT) INT [0:1]
+  41271: call INT %41270 (%41268 %41269)
+  41272: assign REF INT %41266 %41271
+  41273: ld REF FILE [1:1315]
+  41274: ld PROC (REF FILE) VOID [1:1420]
+  41275: hole INT transput origin ()
+  41276: call VOID %41274 (%41273)
+  41277: hole VOID transput origin back (%41275)
+  41278: ld REF FILE [1:1315]
+  41279: ld PROC (REF FILE) VOID [0:2]
+  41280: hole INT transput origin ()
+  41281: call VOID %41279 (%41278)
+  41282: hole VOID transput origin back (%41280)
+  41283: ld REF PROC (REF FILE) VOID [0:3]
+  41284: deref PROC (REF FILE) VOID %41283
+  41285: ld REF FILE [1:1315]
+  41286: hole INT transput origin ()
+  41287: call VOID %41284 (%41285)
+  41288: hole VOID transput origin back (%41286)
+  41289: ld REF FILE [1:1315]
+  41290: hole INT transput origin ()
+  41291: ld PROC (REF FILE) VOID [0:4]
+  41292: call VOID %41291 (%41289)
+  41293: hole VOID transput origin back (%41290)
+  41294: leave
+  41295: ret
+routine 2023 routine step at 6:15: 2 parameters, 2 slots, parent 2022, PROC (REF FILE, INT) INT
+  41296: ld INT [0:2]
+  41297: const INT 1
+  41298: hole INT int plus (%41296 %41297)
+  41299: ret %41298
+routine 2024 routine at 9:11: 1 parameters, 1 slots, parent 2022, PROC (REF FILE) VOID
+  41300: ld REF FILE [0:1]
+  41301: ld PROC (REF FILE) VOID [2:1420]
+  41302: hole INT transput origin ()
+  41303: call VOID %41301 (%41300)
+  41304: hole VOID transput origin back (%41302)
+  41305: ret %41303

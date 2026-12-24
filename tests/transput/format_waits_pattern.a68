@@ -1,0 +1,43 @@
+COMMENT format_waits_pattern - the routine of a format pattern transputs under the format the pattern stands in.  Its value
+  takes the picture behind the pattern; the one behind that, whose replicator is a routine, waits for a value.  The format
+  that the pattern yields comes first all the same (RR 10.3.5.j puts it before what is left of the format around), and the
+  picture that waited is read where it stands in its own format, whatever format was begun meanwhile COMMENT
+BEGIN
+  STRING t, trace := ""; FILE f; INT k := 0;
+  PROC one = INT: (trace +:= "r"; 1);
+  PROC opened = VOID: (t := ""; trace := ""; k := 0; associate (f, t));
+  PROC shown = (STRING name) VOID: (close (f); print ((name, " [", t, "] ", trace, new_line)));
+  # (a) the picture behind waits in the format around #
+  PROC first = FORMAT: (trace +:= "u"; putf (f, 1); $ d "!" $);
+  opened; putf (f, ($ f (first), "<" n (one) d ">", "(" n (one) d ")" $, 2, 3)); shown ("(a)");
+  # (b) two patterns deep: the one that waits stands behind the outer one #
+  PROC deepest = FORMAT: (trace +:= "v"; putf (f, 1); $ d "," $), middle = FORMAT: (trace +:= "u"; $ f (deepest), n (one) "-" d $);
+  opened; putf (f, ($ f (middle), n (one) "." d $, 2, 3)); shown ("(b)");
+  # (c) the picture that waits stands in the format of a pattern, and another pattern's format begins where that one did #
+  FORMAT main := $ d $; INT heads := 0;
+  PROC head = INT: ((heads +:= 1) = 1 | putf (f, (main, 7)); 0 | 0),
+       body = FORMAT: ((k +:= 1) = 1 | $ d ".", "(" n (one) d ")" $ | $ d "!" $);
+  main := $ n (head) "-" f (body) $;
+  opened; putf (f, (main, 8, 9)); shown ("(c)");
+  # (d) the first on input #
+  PROC read_one = FORMAT: (INT i; getf (f, i); trace +:= whole (i, 0); $ d "!" $);
+  INT x, y;
+  t := "<1>2!(3)"; trace := ""; associate (f, t); getf (f, ($ f (read_one), "<" n (one) d ">", "(" n (one) d ")" $, x, y)); shown ("(d)");
+  print ((x = 2 AND y = 3, new_line));
+  # (e) behind the last value what the pattern's format still inserts is written, and the picture that waits goes on waiting #
+  PROC with_end = FORMAT: (putf (f, 1); $ d, "!" $);
+  opened; putf (f, ($ f (with_end), "<" n (one) d ">", "(" n (one) d ")" $, 2)); put (f, "+"); putf (f, 3); shown ("(e)");
+  # (f) the place reached is that in the pattern's format: a routine for on line end that only takes a picture of it, which
+    takes no room, has changed something of the file and is called again #
+  PROC long = FORMAT: (putf (f, 1); $ "abc" d "!", 0 a $); INT calls := 0; STRING u, v;
+  STRING path = (getenv ("TMPDIR") = "" | "/tmp" | getenv ("TMPDIR")) + "/pa68-format-waits.txt";
+  VOID (establish (f, path, stand_back_channel, 1, 2, 5)); trace := "";
+  on_line_end (f, (REF FILE g) BOOL: (trace +:= "l"; ((calls +:= 1) = 1 | putf (g, "") | new_line (g)); TRUE));
+  putf (f, ($ f (long), d, "(" n (one) d ")" $, 2, 3));
+  on_line_end (f, (REF FILE g) BOOL: FALSE);
+  reset (f); get (f, (u, new_line, v)); scratch (f); print (("(f) [", u, "|", v, "] ", trace, new_line));
+  # (g) three deep: a picture waits in each of three formats, and each comes when the deeper ones are at their ends #
+  PROC third = FORMAT: (trace +:= "v"; putf (f, 2); $ d "c", d "C" $),
+       second = FORMAT: (trace +:= "u"; putf (f, 1); $ f (third), d "m", d "n", d "N" $);
+  opened; putf (f, ($ "x" d, f (second), d "a", d "b", d "A" $, 0)); FOR i FROM 3 TO 8 DO putf (f, i) OD; shown ("(g)")
+END

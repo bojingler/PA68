@@ -80,7 +80,8 @@ staticized when a value comes.
 - They are a stack in the formatting record. The outer flush keeps its picture on top of those its routines took, and a
   value takes the one on top.
 - An association gives them all back, and their routines are never called.
-- They hold no state busy.
+- One whose staticizing is still to come holds its state, so a format begun meanwhile takes another.
+- It is used where no format is open beyond the depth it was taken at: a pattern's format comes first.
 
 ### Choice patterns
 
@@ -166,7 +167,7 @@ a parameter of every transput routine, so what its mode holds is spelled in all 
 |---|---|
 | rows that grow, states and pictures used again, jumps | `pictures.a68` |
 | cursors, and transput under the same format | `format_cursor.a68`, `fail_format_head*.a68` |
-| pictures taken ahead | `format_ahead.a68` |
+| pictures taken ahead | `format_ahead.a68`, `format_waits_pattern.a68` |
 | kept pictures | `format_kept.a68` |
 | choices | `format_choice_routines.a68` |
 | insertions that wait | `format_rest.a68` |

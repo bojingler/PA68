@@ -120,6 +120,7 @@
     of the format stay in the file's record, where the transput reads them most COMMENT
   MODE Pa68Formatting = STRUCT (REF [] REF Pa68FState fstack,
                                 REF [] REF Pa68Picture pending,   # the pictures taken ahead, the next one on top (npending of the file's record) #
+                                REF [] INT depths,   # (X255) for each of them the depth of the format it was taken from: a deeper one goes first #
                                 REF [] Pa68Place ahead,   # for each of them the place the format had reached before it was looked for #
                                 REF [] REF Pa68Picture rests);   # (X214) for each depth of fstack, what of the picture of a format pattern waits for its format's end #
   REF [] REF Pa68Formatting pa68_formattings := HEAP [1 : 8] REF Pa68Formatting;
@@ -144,7 +145,7 @@
             (10.3.1.4.b, d); a text that is associated is in character mood (e: its channel knows no binary transput, which
             PA/68 has for a string), also behind reset #
           BOOL binary = idf /= "" OR kind = pa68_memory;
-          pa68_formattings[h] := HEAP Pa68Formatting := (NIL, HEAP [1 : 2] REF Pa68Picture, HEAP [1 : 2] Pa68Place, HEAP [1 : 0] REF Pa68Picture);
+          pa68_formattings[h] := HEAP Pa68Formatting := (NIL, HEAP [1 : 2] REF Pa68Picture, HEAP [1 : 2] INT, HEAP [1 : 2] Pa68Place, HEAP [1 : 0] REF Pa68Picture);
           pa68_files[h] := HEAP Pa68File :=
             (TRUE, chan, idf, kind, fd, assoc, NIL, (), 0, (), 1, pa68_no_ends, pa68_no_ends, 1, kind /= pa68_stream_in, FALSE, (1, 1, 1), (1, 1, 1), max_int, max_int, max_int,
              get AND NOT put, put AND NOT get, chan = 4 OR NOT binary, FALSE, get, put, binary, random, random, FALSE, put,
@@ -282,8 +283,12 @@
          WHILE (at > 0 AND at <= ntext OF s | (text OF s)[at] = "," | FALSE) DO at +:= 1 OD;
          (at, (d > 0 | (ccount OF s)[d] | 0), (level > 1 OR d > 1 | pa68_place_around (stack, level, at) | NIL))
     FI;
+  COMMENT (X255) Whether the next picture is the one taken ahead last.  Where a format pattern has begun its format since that
+    was taken (its routine has transput under the format around, whose flush took it), the pictures of the new format
+    come first, as the Report has them: do fpattern puts them before what is left of the format around (RR 10.3.5.j) COMMENT
+  PROC pa68_ahead_next = (REF Pa68File r) BOOL: (npending OF r > 0 | fdepth OF r <= (depths OF pa68_formatting (r))[npending OF r] | FALSE);
   PROC pa68_place = (REF Pa68File r) Pa68Place:   # the place reached: before the next picture taken ahead, where there is one #
-    (npending OF r > 0 | (ahead OF pa68_formatting (r))[npending OF r] | pa68_place_reached (r));
+    (pa68_ahead_next (r) | (ahead OF pa68_formatting (r))[npending OF r] | pa68_place_reached (r));
   PROC pa68_same_place = (Pa68Place a, b) BOOL:
     IF at OF a /= at OF b OR turns OF a /= turns OF b THEN FALSE
     ELSE REF [] INT p = around OF a, q = around OF b;

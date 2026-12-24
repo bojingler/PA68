@@ -875,9 +875,9 @@ check-gc: runtime
 # pa68_default_view (no longer put in place: its body is longer) are routines more, the second with a loop that leaves
 # stores of a turn (307, 240, 189 before)
 > python3 tests/tools/clears-check.py --compiler "$(S0)/pa68c --native --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" \
->   --routines 536 --bare 124 --loops 320 --left 237 --strings 2 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
+>   --routines 541 --bare 124 --loops 325 --left 252 --strings 2 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
 > python3 tests/tools/clears-check.py --compiler "$(S0)/pa68c --native --opt --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" \
->   --routines 342 --bare 44 --loops 260 --left 199 --strings 1 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
+>   --routines 347 --bare 49 --loops 260 --left 199 --strings 1 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
 > for o in "" "--opt"; do python3 tests/tools/waits-check.py --compiler "$(S0)/pa68c --native $$o --standard rt/prelude/standard.a68 --gnu" \
 >   --waits usleep,labs,frexp,read --plain pipe,write,close --min 9 tests/run/foreign_blocking.a68 || exit 1; done
 > for o in "" "--opt"; do python3 tests/tools/waits-check.py --compiler "$(S0)/pa68c --native $$o --standard rt/prelude/standard.a68 --gnu" \
@@ -902,6 +902,8 @@ check-gc: runtime
 > python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "--standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" --max-peak-kib 65536 --max-total-kib 40000 tests/gc/lend_after.a68
 # a format that begins again for every value: what is noted of its end is kept in storage that is given back
 > python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "--standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" --max-peak-kib 65536 --max-total-kib 2400 tests/gc/format_restarts.a68
+# a picture that waits holds the state of its format, and no longer than it waits
+> python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "--standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" --max-peak-kib 65536 --max-total-kib 2400 tests/gc/format_waits.a68
 > PA68_WORKERS=2 python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "--standard rt/prelude/standard.a68" --max-peak-kib 32768 tests/run/futqueue.a68
 > python3 tests/tools/gc-check.py --engine $(S0)/pa68nrun --flags "--standard rt/prelude/standard.a68" --max-peak-kib 32768 tests/gc/frozen.a68
 # the differential beyond the goldens (spec 10.7; the corpora carry none): every program under the C backend and the

@@ -7,6 +7,10 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-24
 
+- **X255k**: a picture that waits for a value, taken when a format pattern's routine transputs under the same format,
+  is read where it stands in its own format, and comes behind the format that the pattern yields. It was read in the
+  text of whatever format had been begun meanwhile, or came first: `$ f (r), "<" n (one) d ">", "(" n (one) d ")" $`
+  gave `<1>(2)3!` for `<1>2!(3)` without a word.
 - **X255j**: `put`, `putf`, `get` and `getf` end the binary mood, `put_bin` and `get_bin` the character mood, and
   `reset` both, as the Report has it (RR 10.3.1.4.l, m, 10.3.1.6.j). The binary mood stayed set behind characters.
   That is seen by an event routine alone: one that puts in binary and then a string of no characters has changed

@@ -1,86 +1,86 @@
-routine 2021 module ROUTINELABELS at 7:3: 0 parameters, 3 slots, parent 1, PROC VOID
-  41068: closure PROC VOID routine 2022 scope primal
-  41069: st [0:1] %41068
-  41070: const FLEX [] CHAR nd
-  41071: closure PROC INT routine 2023 scope primal
-  41072: display FLEX [] PROC INT (%41071)
-  41073: display FLEX [] PROC FORMAT ()
-  41074: display FORMAT (%41070 %41072 %41073)
-  41075: st [0:2] %41074
-  41076: async FUT INT routine 2024 ()
-  41077: st [0:3] %41076
-  41078: ld PROC VOID [0:1]
-  41079: deproc VOID %41078
-  41080: void %41079
-  41081: skip VOID
-  41082: ret
-routine 2022 routine looponce at 7:24: 0 parameters, 1 slots, parent 2021, PROC VOID
-  41083: enter
-  41084: loc REF INT
-  41085: st [0:1] %41084
-  41086: const INT 0
-  41087: assign REF INT %41084 %41086
-  41088: label L2256
-  41089: ld REF INT [0:1]
-  41090: const INT 1
-  41091: hole REF INT int plusab (%41089 %41090)
-  41092: void %41091
-  41093: ld REF INT [0:1]
-  41094: deref INT %41093
-  41095: const INT 2
-  41096: hole BOOL int lt (%41094 %41095)
-  41097: brfalse %41096 L2258
-  41098: br L2256
-  41099: br L2257
-  41100: label L2258
-  41101: label L2257
-  41102: leave
-  41103: ret
-routine 2023 format-unit at 12:19: 0 parameters, 1 slots, parent 2021, PROC INT
-  41104: enter
-  41105: loc REF INT
-  41106: st [0:1] %41105
-  41107: const INT 0
-  41108: assign REF INT %41105 %41107
-  41109: label L2259
-  41110: ld REF INT [0:1]
-  41111: const INT 1
-  41112: hole REF INT int plusab (%41110 %41111)
-  41113: void %41112
-  41114: ld REF INT [0:1]
-  41115: deref INT %41114
-  41116: const INT 2
-  41117: hole BOOL int lt (%41115 %41116)
-  41118: brfalse %41117 L2261
-  41119: br L2259
-  41120: br L2260
-  41121: label L2261
-  41122: label L2260
-  41123: ld REF INT [0:1]
-  41124: deref INT %41123
-  41125: leave
-  41126: ret %41124
-routine 2024 async at 13:22: 0 parameters, 1 slots, parent 2021, INT
-  41127: enter
-  41128: loc REF INT
-  41129: st [0:1] %41128
-  41130: const INT 0
-  41131: assign REF INT %41128 %41130
-  41132: label L2262
-  41133: ld REF INT [0:1]
-  41134: const INT 1
-  41135: hole REF INT int plusab (%41133 %41134)
-  41136: void %41135
-  41137: ld REF INT [0:1]
-  41138: deref INT %41137
-  41139: const INT 2
-  41140: hole BOOL int lt (%41138 %41139)
-  41141: brfalse %41140 L2264
-  41142: br L2262
-  41143: br L2263
-  41144: label L2264
-  41145: label L2263
-  41146: ld REF INT [0:1]
-  41147: deref INT %41146
-  41148: leave
-  41149: ret %41147
+routine 2022 module ROUTINELABELS at 7:3: 0 parameters, 3 slots, parent 1, PROC VOID
+  41255: closure PROC VOID routine 2023 scope primal
+  41256: st [0:1] %41255
+  41257: const FLEX [] CHAR nd
+  41258: closure PROC INT routine 2024 scope primal
+  41259: display FLEX [] PROC INT (%41258)
+  41260: display FLEX [] PROC FORMAT ()
+  41261: display FORMAT (%41257 %41259 %41260)
+  41262: st [0:2] %41261
+  41263: async FUT INT routine 2025 ()
+  41264: st [0:3] %41263
+  41265: ld PROC VOID [0:1]
+  41266: deproc VOID %41265
+  41267: void %41266
+  41268: skip VOID
+  41269: ret
+routine 2023 routine looponce at 7:24: 0 parameters, 1 slots, parent 2022, PROC VOID
+  41270: enter
+  41271: loc REF INT
+  41272: st [0:1] %41271
+  41273: const INT 0
+  41274: assign REF INT %41271 %41273
+  41275: label L2274
+  41276: ld REF INT [0:1]
+  41277: const INT 1
+  41278: hole REF INT int plusab (%41276 %41277)
+  41279: void %41278
+  41280: ld REF INT [0:1]
+  41281: deref INT %41280
+  41282: const INT 2
+  41283: hole BOOL int lt (%41281 %41282)
+  41284: brfalse %41283 L2276
+  41285: br L2274
+  41286: br L2275
+  41287: label L2276
+  41288: label L2275
+  41289: leave
+  41290: ret
+routine 2024 format-unit at 12:19: 0 parameters, 1 slots, parent 2022, PROC INT
+  41291: enter
+  41292: loc REF INT
+  41293: st [0:1] %41292
+  41294: const INT 0
+  41295: assign REF INT %41292 %41294
+  41296: label L2277
+  41297: ld REF INT [0:1]
+  41298: const INT 1
+  41299: hole REF INT int plusab (%41297 %41298)
+  41300: void %41299
+  41301: ld REF INT [0:1]
+  41302: deref INT %41301
+  41303: const INT 2
+  41304: hole BOOL int lt (%41302 %41303)
+  41305: brfalse %41304 L2279
+  41306: br L2277
+  41307: br L2278
+  41308: label L2279
+  41309: label L2278
+  41310: ld REF INT [0:1]
+  41311: deref INT %41310
+  41312: leave
+  41313: ret %41311
+routine 2025 async at 13:22: 0 parameters, 1 slots, parent 2022, INT
+  41314: enter
+  41315: loc REF INT
+  41316: st [0:1] %41315
+  41317: const INT 0
+  41318: assign REF INT %41315 %41317
+  41319: label L2280
+  41320: ld REF INT [0:1]
+  41321: const INT 1
+  41322: hole REF INT int plusab (%41320 %41321)
+  41323: void %41322
+  41324: ld REF INT [0:1]
+  41325: deref INT %41324
+  41326: const INT 2
+  41327: hole BOOL int lt (%41325 %41326)
+  41328: brfalse %41327 L2282
+  41329: br L2280
+  41330: br L2281
+  41331: label L2282
+  41332: label L2281
+  41333: ld REF INT [0:1]
+  41334: deref INT %41333
+  41335: leave
+  41336: ret %41334

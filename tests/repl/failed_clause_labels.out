@@ -1,14 +1,14 @@
 clausefp elaborated
 > > > input 3:1:80: error F-division-by-zero: integral division by zero in task main
-> rt/prelude/standard.a68:891:50: error F-scope: an event routine is called whose environ has ended in task main
+> rt/prelude/standard.a68:892:50: error F-scope: an event routine is called whose environ has ended in task main
 > > input 4:1:93: error F-division-by-zero: integral division by zero in task main
-> rt/prelude/standard.a68:891:50: error F-scope: an event routine is called whose environ has ended in task main
+> rt/prelude/standard.a68:892:50: error F-scope: an event routine is called whose environ has ended in task main
 > > input 5:1:92: error F-division-by-zero: integral division by zero in task main
-> rt/prelude/standard.a68:891:50: error F-scope: an event routine is called whose environ has ended in task main
+> rt/prelude/standard.a68:892:50: error F-scope: an event routine is called whose environ has ended in task main
 > > input 6:1:96: error F-division-by-zero: integral division by zero in task main
-> rt/prelude/standard.a68:891:50: error F-scope: an event routine is called whose environ has ended in task main
+> rt/prelude/standard.a68:892:50: error F-scope: an event routine is called whose environ has ended in task main
 > > input 7:1:94: error F-division-by-zero: integral division by zero in task main
-> rt/prelude/standard.a68:2329:51: error F-scope: a routine of a format is called whose environ has ended in task main
+> rt/prelude/standard.a68:2344:51: error F-scope: a routine of a format is called whose environ has ended in task main
 > end
 > 
 clausefp postlude

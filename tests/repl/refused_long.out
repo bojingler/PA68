@@ -1,11 +1,11 @@
-> > rt/prelude/standard.a68:1493:68: error F-transput: the file /dev/full cannot be written: No space left on device in task main
+> > rt/prelude/standard.a68:1498:68: error F-transput: the file /dev/full cannot be written: No space left on device in task main
 >                   +4
-> rt/prelude/standard.a68:884:65: error F-transput: backspace into what has been written out in task main
+> rt/prelude/standard.a68:885:65: error F-transput: backspace into what has been written out in task main
 > >                   +5
-> > rt/prelude/standard.a68:1493:68: error F-transput: the file /dev/full cannot be written: No space left on device in task main
+> > rt/prelude/standard.a68:1498:68: error F-transput: the file /dev/full cannot be written: No space left on device in task main
 >                   +1
-> > rt/prelude/standard.a68:1493:68: error F-transput: the file /dev/full cannot be written: No space left on device in task main
-> > rt/prelude/standard.a68:1493:68: error F-transput: the file /dev/full cannot be written: No space left on device in task main
+> > rt/prelude/standard.a68:1498:68: error F-transput: the file /dev/full cannot be written: No space left on device in task main
+> > rt/prelude/standard.a68:1498:68: error F-transput: the file /dev/full cannot be written: No space left on device in task main
 > >                   +0
 >               +63000
 >                   -1

@@ -243,8 +243,18 @@
     a routine of the format has come here: that reader goes on with the states it holds, as the Report's get next
     picture goes on with its aleph and forp.  A format is never begun in a state that is busy: pa68_push_format makes
     a new one there (X130; X66 gave the file a row of new states whenever one of them was busy) COMMENT
+  COMMENT (X255) A picture taken ahead that has routines is read when a value takes it (X214), from the state of the format
+    it was taken from: until then it holds that state, as a reader in the middle of one does, so that no format is begun
+    in it (pa68_push_format).  A format pattern in between, or a routine of one, begins a format at the same depth: until
+    X255 the picture was then read in the text of that one, at the place it had in its own.  (The insertions a picture is
+    given by the collections it ends are read from the same state, those of a format pattern from states of their own,
+    pa68_waits) COMMENT
   PROC pa68_none_ahead = (REF Pa68File r) VOID:   # the pictures taken ahead given back #
-    BEGIN FOR k TO npending OF r DO pa68_give_picture ((pending OF pa68_formatting (r))[k]) OD; npending OF r := 0 END;
+    BEGIN FOR k TO npending OF r DO REF Pa68Picture p = (pending OF pa68_formatting (r))[k];
+            (ahead_at OF p > 0 | busy OF home OF p -:= 1); pa68_give_picture (p)
+          OD;
+          npending OF r := 0
+    END;
   PROC pa68_associate_format = (REF Pa68File r, FORMAT fmt, INT setter) VOID:
     BEGIN fdepth OF r := 0; fgen OF r +:= 1; fresh OF r := TRUE; pa68_none_ahead (r);
           pa68_push_format (r, fmt, setter)
@@ -610,7 +620,7 @@
     pattern are performed, and the first with a pattern is taken, X130) is taken dry, and staticized when a value takes it:
     the Report staticizes a picture where putf or getf has a value for it (RR 10.3.5.1.a, 10.3.5.2.a).  Until X214 its
     routines were called at the end of the call that took it.  Nothing begins a format in the states it is read from
-    before then: the flush ends behind it, a value takes it first, and an association gives it back unstaticized COMMENT
+    before then: it holds its state (pa68_none_ahead), and an association gives it back unstaticized COMMENT
   COMMENT (X130) the insertion at the cursor, taken as a picture is: the cursor moved past it and its routines first, then
     staticized into p from what was taken, its routines called COMMENT
   PROC pa68_take_insertion = (REF Pa68FState s, REF Pa68Picture p) VOID:
@@ -676,8 +686,9 @@
           BOOL noted := NOT flush; INT at := 0, turns := 0; REF [] INT around := NIL;   # (a flush: the place before the search, or behind the last insertion performed on its way) #
           WHILE NOT found DO
             (flush | SKIP | fresh OF r := FALSE);
-            IF npending OF r > 0 THEN   # taken ahead by a flush (perhaps by a putf inside the event routine): the one on top #
+            IF (npending OF r > 0 | (fdepth OF r > 1 | pa68_ahead_next (r) | TRUE) | FALSE) THEN   # taken ahead by a flush (perhaps by a putf inside the event routine): the one on top #
               pa68_give_picture (mine); p := (pending OF pa68_formatting (r))[npending OF r]; npending OF r -:= 1; found := TRUE;
+              (ahead_at OF p > 0 | busy OF home OF p -:= 1);   # (X255: held no longer) #
               IF ahead_at OF p > 0 AND NOT flush THEN   # (X214) a value takes it: staticized now #
                 REF Pa68FState s = home OF p; INT at = ahead_at OF p; Pa68Reading take = (ahead_q OF p, ahead_r OF p, FALSE);
                 ahead_at OF p := 0;
@@ -808,12 +819,13 @@
   PROC pa68_keep_ahead = (REF Pa68File r, REF Pa68Picture p) VOID:
     BEGIN REF Pa68Formatting fm = pa68_formatting (r); INT n = npending OF r;
           IF n = UPB pending OF fm THEN
-            REF [] REF Pa68Picture more = HEAP [1 : 2 * n + 2] REF Pa68Picture; FOR k TO n DO more[k] := (pending OF fm)[k] OD; pending OF fm := more
+            REF [] REF Pa68Picture more = HEAP [1 : 2 * n + 2] REF Pa68Picture; FOR k TO n DO more[k] := (pending OF fm)[k] OD; pending OF fm := more;
+            REF [] INT levels = HEAP [1 : 2 * n + 2] INT; FOR k TO n DO levels[k] := (depths OF fm)[k] OD; depths OF fm := levels
           FI;
-          (pending OF fm)[n + 1] := p; npending OF r := n + 1
+          (pending OF fm)[n + 1] := p; (depths OF fm)[n + 1] := fdepth OF r; npending OF r := n + 1; (ahead_at OF p > 0 | busy OF home OF p +:= 1)
     END;
   PROC pa68_flush_pictures = (REF FILE f, REF Pa68File r, BOOL read) VOID:
-    IF fdepth OF r > 0 AND npending OF r = 0 THEN
+    IF (fdepth OF r > 0 | (npending OF r = 0 | TRUE | NOT pa68_ahead_next (r)) | FALSE) THEN
       BOOL more := TRUE, kept := FALSE; REF Pa68Picture p := pa68_take_picture;
       WHILE more DO
         REF Pa68File here := r; p := pa68_next_picture (f, here, read, p, NIL, TRUE);   # (a flush meets no format end) #

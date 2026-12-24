@@ -1,0 +1,11 @@
+COMMENT format_waits - a picture that waits for a value holds the state of its format only until the value takes it, or
+  another format is given: after that the state is used again.  make check-gc bounds what the program allocates in all
+  (PA68_GC=verbose) COMMENT
+BEGIN
+  STRING t; FILE f; INT calls := 0;
+  PROC one = INT: (calls +:= 1; 1);
+  associate (f, t);
+  FORMAT two = $ d, n (one) d, n (one) d $;
+  TO 2000 DO set_char_number (f, 1); putf (f, (two, 1)); putf (f, 2); set_char_number (f, 1); putf (f, (two, 1)) OD;
+  close (f); print (("format_waits ", t, " ", whole (calls, 0), new_line))
+END
