@@ -93,13 +93,37 @@ DEF
     characters, before the host is asked for input, a file is opened, a C function is called, the standard error is
     written, and those of the same file before a write of another descriptor; everything goes where the descriptor is
     closed or flushed, where the same file (`key`: its device and inode) is read, sized or positioned through any
-    descriptor, and where a run ends.  `access` is what the system granted (0 reading, 1 writing, 2 both, 3 neither);
+    descriptor, and where a run ends (X255: not behind an input of a session, which keeps the unfinished lines).  `access` is what the system granted (0 reading, 1 writing, 2 both, 3 neither);
     `refused` the error number of a write that the host refused where nobody was told (told at the next write or
     close) COMMENT
   MODE OpenFile = STRUCT (INT host, BOOL open, STRING key, INT access, REF [] CHAR pending, INT cap, INT used, INT back, INT refused, BOOL hold, INT done,
                          INT bytes, INT done_bytes);   # (the review of X241, F4: what pending holds and its finished lines, in bytes of UTF-8) #
   REF [] OpenFile files := NIL; INT nfiles := 0, files_cap := 0;
   BOOL some_held := FALSE;   # whether a descriptor may hold what was written: the loops over the descriptors look only then #
+  # what the descriptors hold given to the host: the routines stand here, behind the table, because a session writes the unfinished lines at its own end (X255) #
+  PROC utf8_bytes = (CHAR c) INT: (INT a = ABS c; (a < 128 | 1 |: a < 2048 | 2 |: a < 65536 | 3 | 4));
+  PROC keep_refusal = (INT k, INT e) VOID: IF e /= 0 AND refused OF files[k] = 0 THEN refused OF files[k] := e FI;
+  PROC host_put = (INT k, INT n) INT:   # the first n characters that descriptor k holds given to the host, and taken: 0, or the host's error number #
+    IF n <= 0 THEN 0
+    ELSE REF OpenFile f = files[k]; [1 : n] CHAR text; INT taken := 0;
+         FOR q TO n DO text[q] := (pending OF f)[q]; taken +:= utf8_bytes (text[q]) OD;
+         FOR q FROM n + 1 TO used OF f DO (pending OF f)[q - n] := (pending OF f)[q] OD;
+         used OF f -:= n; bytes OF f -:= taken;
+         (done OF f > n | done OF f -:= n; done_bytes OF f -:= taken | done OF f := done_bytes OF f := 0);
+         (fputs (k, text) = 0 | errno | 0)
+    FI;
+  PROC line_out = (INT k) INT:   # what descriptor k holds, the finished lines and the line as far as it stands, given to the host: 0, or the host's error number #
+    BEGIN back OF files[k] := 0; host_put (k, used OF files[k]) END;
+  PROC done_out = (INT k) INT: host_put (k, done OF files[k]);   # its finished lines: the line being written stays #
+  PROC all_done_out = VOID:   # before the host is asked for input, a file is opened by its name, a C function is called, the standard error is written #
+    IF some_held THEN
+      BOOL still := FALSE;
+      FOR q FROM 3 TO nfiles DO IF open OF files[q] THEN keep_refusal (q, done_out (q)); (used OF files[q] > 0 | still := TRUE) FI OD;
+      some_held := still
+    FI;
+  # what was written is in its file when a program ends, also where the descriptor is still open: at the end of a run, or of a session (pa68i) #
+  PUB PROC write_open_lines = VOID:
+    FOR k FROM 3 TO nfiles DO IF open OF files[k] THEN keep_refusal (k, line_out (k)); keep_refusal (k, flush_file (k)) FI OD;
 
   COMMENT (X128) the mode tables of the runs of this process.  A united value names its mode by a number of the table of
     the run that united it, and keeps which run that was (era OF a United).  A session runs the interpreter anew for
@@ -306,7 +330,6 @@ DEF
       in bytes of UTF-8 as the system layer of the compiled engines counts them (rt/sys/src/lib.rs, LINE_LIMIT); a
       character that takes the place of another does not.  Until X241's review the standard output's line had no limit
       here, and a descriptor's line was counted in characters COMMENT
-    PROC utf8_bytes = (CHAR c) INT: (INT a = ABS c; (a < 128 | 1 |: a < 2048 | 2 |: a < 65536 | 3 | 4));
     INT line_bytes := 0;
     INT out_refused := 0;   # (X121) the error number of a write of the standard output that the system refused, not yet told #
     PROC flush_line = VOID:
@@ -316,7 +339,7 @@ DEF
         INT refused = write_program_stdout (text); IF refused /= 0 AND out_refused = 0 THEN out_refused := refused FI
       FI;
     PROC out = (STRING s) VOID:
-      FOR q FROM LWB s TO UPB s DO
+      FOR q FROM LWB s TO UPB s WHILE out_refused = 0 DO   # (X255: a refusal not yet told is told at this write, which gives nothing: pa68_sys_write) #
         CHAR c = s[q]; BOOL appended = line_pos = line_len;
         BOOL ends = (appended | c = newline_char OR c = REPR 12 | FALSE);   # (X255: before the end of the line they take the place of a character, as every other; newline steps to the end first) #
         IF appended THEN
@@ -380,25 +403,6 @@ DEF
             FI;
             IF fd < 0 THEN posix_errno := errno; -1 ELSE opened_host (fd) FI
       END;
-    PROC keep_refusal = (INT k, INT e) VOID: IF e /= 0 AND refused OF files[k] = 0 THEN refused OF files[k] := e FI;
-    PROC host_put = (INT k, INT n) INT:   # the first n characters that descriptor k holds given to the host, and taken: 0, or the host's error number #
-      IF n <= 0 THEN 0
-      ELSE REF OpenFile f = files[k]; [1 : n] CHAR text; INT taken := 0;
-           FOR q TO n DO text[q] := (pending OF f)[q]; taken +:= utf8_bytes (text[q]) OD;
-           FOR q FROM n + 1 TO used OF f DO (pending OF f)[q - n] := (pending OF f)[q] OD;
-           used OF f -:= n; bytes OF f -:= taken;
-           (done OF f > n | done OF f -:= n; done_bytes OF f -:= taken | done OF f := done_bytes OF f := 0);
-           (fputs (k, text) = 0 | errno | 0)
-      FI;
-    PROC line_out = (INT k) INT:   # what descriptor k holds, the finished lines and the line as far as it stands, given to the host: 0, or the host's error number #
-      BEGIN back OF files[k] := 0; host_put (k, used OF files[k]) END;
-    PROC done_out = (INT k) INT: host_put (k, done OF files[k]);   # its finished lines: the line being written stays #
-    PROC all_done_out = VOID:   # before the host is asked for input, a file is opened by its name, a C function is called, the standard error is written #
-      IF some_held THEN
-        BOOL still := FALSE;
-        FOR q FROM 3 TO nfiles DO IF open OF files[q] THEN keep_refusal (q, done_out (q)); (used OF files[q] > 0 | still := TRUE) FI OD;
-        some_held := still
-      FI;
     PROC create_by_name = (STRING path) INT:
       BEGIN all_done_out;
             INT fd = fcreate (path, 8r666);   # (the mode the compiled engines make a file with, before the umask) #
@@ -426,7 +430,7 @@ DEF
               OD
             FI;
             some_held := TRUE;
-            FOR q FROM LWB s TO UPB s DO
+            FOR q FROM LWB s TO UPB s WHILE failed = 0 DO   # (X255: nothing of the text is kept behind a refusal, as in the system layer: append) #
               CHAR c = s[q]; BOOL appended = back OF f = 0;
               BOOL ends = (appended | c = newline_char OR c = REPR 12 | FALSE);   # (X255: before the end of the line they take the place of a character) #
               IF NOT appended THEN
@@ -442,7 +446,7 @@ DEF
                        |: ends | line_out (k)
                        |: appended AND bytes OF f - done_bytes OF f > 65536 | line_out (k)   # (the review of X241, F4: the character that takes the line beyond 64 KiB, in bytes) #
                        | 0);
-              (failed = 0 | failed := e)
+              failed := e
             OD;
             failed
       END;
@@ -463,13 +467,18 @@ DEF
             ELSE 0
             FI
       END;
-    PROC write_open_lines = VOID:   # what was written is in its file when a run ends, also where the descriptor is still open #
-      FOR k FROM 3 TO nfiles DO IF open OF files[k] THEN keep_refusal (k, line_out (k)); keep_refusal (k, flush_file (k)) FI OD;
     COMMENT (X222) what the end of a run writes out, with the status the run ends with: the standard output's line and the
       lines of the descriptors still open; (X121) where the system refused the standard output, a run that would end with 0
       ends with 1, as the runtime ends one.  At the run's end, and where posix_exit ends the process inside the run COMMENT
-    PROC run_ends = (INT st) INT:
-      BEGIN flush_line; write_open_lines;
+    COMMENT (X255) Behind an input of a session (on: more inputs follow) the unfinished line of the standard output is written, and
+      the finished lines of every descriptor, as the compiled session writes them (pa68_sys_flush, rt/c/pa68jit.c); the
+      unfinished line of a file stays the program's, and the next input may step back in it.  Until X255 it was written out
+      there.  The session writes it at its end (write_open_lines), unless a close, a flush or a read of the file came first COMMENT
+    PROC run_ends = (INT st, BOOL on) INT:
+      BEGIN flush_line;
+            IF on THEN FOR k FROM 3 TO nfiles DO IF open OF files[k] THEN keep_refusal (k, done_out (k)); keep_refusal (k, flush_file (k)) FI OD
+            ELSE write_open_lines
+            FI;
             IF out_refused /= 0 AND st = 0 THEN
               write_stderr ("pa68: error F-transput: the standard output cannot be written: " + error_text (out_refused) + newline_char); 1
             ELSE st
@@ -3569,7 +3578,7 @@ DEF
       before anything shortens n (the system keeps the low eight bits; the review's F5: SHORTEN of a LONG INT saturates at
       the stage-0 interpreter's 32 bits) COMMENT
     PROC hole_posix_exit = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
-      terminate (run_ends (SHORTEN (int_of (a1) MOD LENG 256)));
+      terminate (run_ends (SHORTEN (int_of (a1) MOD LENG 256), FALSE));
     PROC hole_stdin = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
       BEGIN r := LENG 0 END;
     PROC hole_stdout = (REF Task task, REF Act act, INT pc, REF [] Value args, INT m, INT node, INT code, INT psize, INT variant, BOOL lr, Value a1, Value a2, REF Value r, REF BOOL set) VOID:
@@ -4344,7 +4353,7 @@ DEF
       ELIF state OF main_task = ts_jumped THEN err ("?: error F-implementation: a jump left the program in task main" + newline_char); status := 70
       FI
     FI;
-    run_ends (status)   # (X121, X222) #
+    run_ends (status, more_inputs OF session)   # (X121, X222, X255) #
   END;
   SKIP
 FED

@@ -136,7 +136,7 @@ are routines of the standard prelude: they have the checks of the command line.
 
 ### Files
 
-The files an input opens are closed when it ends if the session interprets. With `--native` they stay open.
+The files an input opens stay open for the inputs behind it. A line that an input has begun in one goes on in the next.
 
 The standard output stands at the end of its line when an input begins, as the terminal does. `char_number (stand_out)`
 says so. An input that has stepped back puts nothing over what an earlier one has shown.

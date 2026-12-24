@@ -203,8 +203,6 @@ One to three lines each, what is open and where its details are. What has been d
   setter copies its view at every call (X124's `pa68_own_view`), so a loop of setters leaks a view a call, 626 bytes
   since X242; the remedy is to copy only a view that is shared, or to give views back, and either takes the loop's
   price with it.
-- [Beta 1] The interpreting session writes the unfinished line of a file out between two inputs, the compiled one keeps it:
-  `put (f, "abc"); backspace (f)`, then `put (f, "X")` in the next input is "abcX" against "abX".
 
 ### Native emitter and optimiser
 

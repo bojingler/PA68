@@ -27,7 +27,7 @@ Every run has a `TMPDIR` of its own, which is removed afterwards. A test takes a
 | `NAME.in` | the standard input |
 | `NAME.flags` | switches |
 | `NAME.env` | for a transcript of `tests/repl`: its environment, a `NAME=VALUE` a line |
-| `NAME.left` | what the program leaves in its `TMPDIR`: a line `== NAME` for each file, and its text |
+| `NAME.left` | what the program, or the session of a transcript, leaves in its `TMPDIR`: a line `== NAME` for each file, and its text |
 
 ### Tests that the browser's engine refuses
 

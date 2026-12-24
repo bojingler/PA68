@@ -1,0 +1,7 @@
+COMMENT lineleft_fails - a module given to a session that leaves an unfinished line in a file and fails (line_kept_fails) COMMENT
+MODULE Lineleft_fails = DEF
+  FILE left; VOID (establish (left, getenv ("TMPDIR") + "/left.txt", stand_out_channel, 0, 0, 0));
+  put (left, ("line", new_line, "begun")); backspace (left); put (left, "N");
+  INT zero := 0; zero := 1 OVER zero;
+  SKIP
+FED

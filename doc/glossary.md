@@ -214,7 +214,7 @@ A **golden** is the expected output of a test, in a file beside it.
 |---|---|
 | `.out`, `.diag` | the standard output, the standard error |
 | `.in`, `.flags` | the standard input, the switches |
-| `.left` | what the program leaves in its directory |
+| `.left` | what the program, or a session, leaves in its directory |
 | `.env` | the environment, for the transcript of a session |
 
 [The rules of the checks](validation/rules.md) say how a test is run and compared.

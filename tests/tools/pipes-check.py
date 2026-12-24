@@ -61,6 +61,10 @@ output shows when a line came, so this tool is the program's peer and looks from
    the next line by the name /dev/stdin.  The session's own reads have taken the whole pipe into the buffer of
    descriptor 0, so the line is there only where the reader of /dev/stdin reads through that buffer (the compiled
    session, and the interpreting one whose library reads a byte a system call).
+13. A session puts a line and the beginning of another into a file, and the tool looks into the file before it gives the
+   next input: the finished line is there, the unfinished one is not; the next input steps back in it, and it is
+   there when the session has ended.  In the compiled session and the interpreting one.  A program given to pa68i as a
+   file is no input that others follow: the unfinished line is there when it has ended.
 The GNU program of case 1 asks lseek where it stands first: a pipe cannot be positioned (-1, errno 29).
 With --stage1 DIR (make check-fp-stage1): the interpreter that PA/68 built (DIR/pa68run), cases 1 and 2: its reads go
 through the runtime's reader."""
@@ -510,6 +514,27 @@ def main():
                 out = out.decode(errors="replace")
                 if p.returncode != 0 or "the line read by name" not in out or "end" not in out:
                     bad.append("%s, the next line read by the name /dev/stdin: status %s, written %r" % (what, p.returncode, out[-200:]))
+        if not a.stage1:   # the lines of a session's file between two inputs
+            for what, more in (("the compiled session", ["--native"]), ("the interpreting session", [])):
+                tried += 1
+                d = tempfile.mkdtemp(dir=tmp); path = os.path.join(d, "lines.txt"); seen = []
+                p = limited.watched(subprocess.Popen([os.path.join(s0, "pa68i")] + more + flags, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                                     stderr=subprocess.STDOUT, cwd=d, env=dict(os.environ, TMPDIR=d), start_new_session=True))
+                def there(): return open(path).read() if os.path.exists(path) else ""
+                p.stdin.write(b'FILE f; VOID (establish (f, "%s", stand_out_channel, 0, 0, 0)); put (f, ("line", new_line, "half"))\n' % path.encode()); p.stdin.flush()
+                until = time.monotonic() + 120
+                while "\n" not in there() and time.monotonic() < until and p.poll() is None: time.sleep(0.05)
+                time.sleep(0.3); between = there()
+                try: out, _ = p.communicate(b'backspace (f); put (f, "ve")\n', timeout=300)
+                except subprocess.TimeoutExpired: os.killpg(p.pid, signal.SIGKILL); out, _ = p.communicate()
+                if p.returncode != 0 or between != "line\n" or there() != "line\nhalve":
+                    bad.append("%s, a file's lines between two inputs and at the end: status %s, the file held %r and holds %r; written %r" % (
+                        what, p.returncode, between, there(), out.decode(errors="replace")[-200:]))
+                program = os.path.join(d, "one.a68"); os.remove(path) if os.path.exists(path) else None
+                with open(program, "w") as g: g.write('BEGIN FILE f; VOID (establish (f, "%s", stand_out_channel, 0, 0, 0)); put (f, "half") END\n' % path)
+                r = limited.run_limited([os.path.join(s0, "pa68i")] + more + flags + [program], 300, cwd=d, env=dict(os.environ, TMPDIR=d))
+                if r.returncode != 0 or there() != "half":
+                    bad.append("%s, a program given as a file: status %s, the file holds %r; written %r" % (what, r.returncode, there(), (r.stdout + r.stderr)[-200:]))
         if not a.stage1:   # two constituents read one descriptor of a named pipe that a third writes, many times
             for what, wrapper in (("natively", "pa68nc"), ("through C", "pa68cc")):
                 exe = os.path.join(tmp, "mix_" + wrapper)

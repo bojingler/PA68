@@ -2,14 +2,14 @@
 """Transcripts of the interactive engine: for every TESTDIR/*.in, feed it to TOOL on standard input and compare the
 merged output (standard output and diagnostics, in order) with FILE.out.  Every transcript runs with a directory of its
 own as TMPDIR, removed afterwards (a transcript's scratch file meets no other run's).  FILE.flags holds a transcript's
-own options (--no-gnu among them takes --gnu off: a transcript in PA/68's own dialect, NEST PA68), FILE.env its own environment (NAME=value a line: a number of workers, a mode of the collector, a TMPDIR of its own; $TMPDIR in a value of it or a word of FILE.flags is the run's own directory, and a directory below it that they name is made before the session starts), FILE.status the status the session must end with (X222: posix_exit ends it with the status it gives, n modulo 256; without the file any status below 128 is taken).  With --jobs N the transcripts run
+own options (--no-gnu among them takes --gnu off: a transcript in PA/68's own dialect, NEST PA68), FILE.env its own environment (NAME=value a line: a number of workers, a mode of the collector, a TMPDIR of its own; $TMPDIR in a value of it or a word of FILE.flags is the run's own directory, and a directory below it that they name is made before the session starts), FILE.status the status the session must end with (X222: posix_exit ends it with the status it gives, n modulo 256; without the file any status below 128 is taken), FILE.left what the session leaves in its TMPDIR (a line '== NAME' for every file and its text, as beside a program: run-check.py).  With --jobs N the transcripts run
 N at a time (a session compiles everything again for every input: a transcript of twenty inputs takes ten seconds
 and, at the first stage, up to 18 GiB); the verdicts come in the order of the file names whatever the order
 in which the transcripts end.
 --drop-env NAME (again for more) leaves a variable of FILE.env out: the stage-1 session (D108) is itself a program the
 collector serves, and a transcript's PA68_GC=stress made it collect at every allocation of its own.
 Usage: repl-check.py --tool BIN [--flags "..."] [--jobs N] [--drop-env NAME]... [--update] TESTDIR"""
-import argparse, difflib, glob, os, shutil, subprocess, sys, tempfile, threading
+import argparse, difflib, glob, os, re, shutil, subprocess, sys, tempfile, threading
 import limited   # (the watcher on the memory in use of the programs this tool starts)
 threading.stack_size(4 << 20)   # (the pool's threads start programs and wait; under a stack limit the system would give each of them the whole limit as its stack: tools/limits.sh)
 from concurrent.futures import ThreadPoolExecutor
@@ -31,7 +31,14 @@ def main():
             if p.startswith(tmp + "/"): os.makedirs(p, exist_ok=True)
         given = a.flags.split() + flags
         if "--no-gnu" in given: given = [f for f in given if f not in ("--gnu", "--no-gnu")]   # (X215c) a transcript in PA/68's own dialect #
-        try: p = subprocess.run([a.tool] + given, stdin=open(src), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=600, env={**os.environ, "TMPDIR": tmp, **own})
+        want_left = open(base + ".left").read() if os.path.exists(base + ".left") else None
+        def text_left(name):
+            try: t = open(os.path.join(tmp, name), errors="replace").read()
+            except OSError: return "(no such file)\n"
+            return t if t == "" or t.endswith("\n") else t + "\n(the last line has no end)\n"
+        try:
+            p = subprocess.run([a.tool] + given, stdin=open(src), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=600, env={**os.environ, "TMPDIR": tmp, **own})
+            left = "".join("== %s\n%s" % (n, text_left(n)) for n in re.findall(r"^== (\S+)$", want_left or "", re.M))
         except subprocess.TimeoutExpired: return [f"FAIL {os.path.basename(src)}: no end after 600 s"], True
         finally: shutil.rmtree(tmp, ignore_errors=True)
         out = p.stdout
@@ -46,9 +53,10 @@ def main():
         # NAME.native.out, compared where the tool runs with --native (tests/ffi/sessions/callbacks_left_inside.in)
         golden = base + ".native.out" if "--native" in given and os.path.exists(base + ".native.out") else base + ".out"
         exp = open(golden).read() if os.path.exists(golden) else None
-        ok = exp == out
+        ok = exp == out and (want_left is None or left == want_left)
         lines = [f"{'PASS' if ok else 'FAIL'} {os.path.basename(src)}"]
-        if not ok: lines += ["   " + l for l in list(difflib.unified_diff((exp or "").splitlines(), out.splitlines(), "expected", "actual", lineterm=""))[:40]]
+        if exp != out: lines += ["   " + l for l in list(difflib.unified_diff((exp or "").splitlines(), out.splitlines(), "expected", "actual", lineterm=""))[:40]]
+        elif not ok: lines += ["   " + l for l in list(difflib.unified_diff(want_left.splitlines(), left.splitlines(), "expected in its files", "left there", lineterm=""))[:40]]
         return lines, not ok
     failures = 0
     with ThreadPoolExecutor(max_workers=max(1, a.jobs)) as pool:

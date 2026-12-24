@@ -1,0 +1,7 @@
+COMMENT lineleft_stops - a module given to a session that leaves an unfinished line in a file and stops (line_kept_stops) COMMENT
+MODULE Lineleft_stops = DEF
+  FILE left; VOID (establish (left, getenv ("TMPDIR") + "/left.txt", stand_out_channel, 0, 0, 0));
+  put (left, ("line", new_line, "begun")); backspace (left); put (left, "N");
+  stop;
+  SKIP
+FED

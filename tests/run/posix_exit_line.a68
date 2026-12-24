@@ -1,0 +1,7 @@
+COMMENT posix_exit_line - posix_exit ends the program inside its run: what the files hold is written out first, also the
+  unfinished line (doc/transput/streams.md, "When a line is out").  posix_exit_line.left has the file COMMENT
+BEGIN
+  FILE f; VOID (establish (f, getenv ("TMPDIR") + "/line.txt", stand_out_channel, 0, 0, 0));
+  put (f, ("one", new_line, "half")); print ("the end");
+  posix_exit (0); print ("not reached")
+END

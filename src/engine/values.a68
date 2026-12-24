@@ -21,9 +21,9 @@ DEF
   PUB MODE Act = STRUCT (INT routine, REF Frame frame, INT pc, REF [] Value regs, REF [] INT envs, INT nenvs, INT caller_instr);
   { the module frames an interactive session keeps between inputs (X6); (X184) completed: the last run reached the program's
     routine, every module of it elaborated to its end (a failure, a stop or a fin in a module ends a run before) }
-  PUB MODE SessionFrames = STRUCT (FLEX [1 : 0] REF Frame frames, BOOL completed);
+  PUB MODE SessionFrames = STRUCT (FLEX [1 : 0] REF Frame frames, BOOL completed, more_inputs);
   PUB PROC new_session = REF SessionFrames:   { an empty session (built here: ga68 crashes on a generator of this mode in another module) }
-    BEGIN REF SessionFrames s = HEAP SessionFrames; frames OF s := HEAP [1 : 0] REF Frame; completed OF s := FALSE; s END;
+    BEGIN REF SessionFrames s = HEAP SessionFrames; frames OF s := HEAP [1 : 0] REF Frame; completed OF s := more_inputs OF s := FALSE; s END;
   PUB MODE Task = STRUCT (REF [] Act stack, INT depth, INT state, REF Cell result, REF Failure failure, STRING path,
                           REF Task parent, INT routine, REF [] Value args, INT jump_up, INT jump_label, REF Cell blocked_on, INT scope,
                           REF Frame jump_frame, REF [] REF Task clause, INT clause_node, BOOL constituent, INT base, INT origin);

@@ -1,0 +1,14 @@
+STRING dir = getenv ("TMPDIR") + "/"; FILE f, g; BOOL ready := FALSE
+PROC shown = (STRING name) STRING: BEGIN INT r = fopen (dir + name, file_o_rdonly); STRING s := ""; WHILE REF STRING got = fgets (r, 0); UPB got > 0 DO FOR k FROM LWB got TO UPB got DO s +:= (got[k] = REPR 10 | "/" | got[k : k]) OD OD; VOID (fclose (r)); s END
+VOID (establish (f, dir + "one.txt", stand_out_channel, 0, 0, 0)); put (f, ("line", new_line, "abc")); backspace (f)
+put (f, "X")
+print ((shown ("one.txt"), new_line))
+put (f, "de"); set_char_number (f, 4); INT zero := 0; zero := 1 OVER zero
+putf (f, $ "Y" $); close (f)
+print ((shown ("one.txt"), new_line))
+INT fd := fcreate (dir + "two.txt", 8r644); VOID (fputs (fd, "12"))
+VOID (establish (g, dir + "three.txt", stand_out_channel, 0, 0, 0)); put (g, "at the end"); backspace (g)
+stop
+put (g, "D")
+print ("no line of its own"); backspace (stand_out)
+backspace (stand_out)

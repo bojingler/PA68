@@ -7,6 +7,11 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-24
 
+- **X255h**: the interpreting session keeps the unfinished line of a file from one input to the next, as the compiled
+  session does: a `backspace` in the next input failed, or what was put behind it went to the wrong place. Finished
+  lines are in the file after every input. A line that the system refuses is given up where it is refused, as in the
+  compiled engines, and nothing of it is kept behind that place. A transcript of `tests/repl` may have a `NAME.left`,
+  what the session leaves in its directory.
 - **X255g**: a character 10 or 12 put over a character of an output stream, behind `backspace` or `set char number`,
   takes its place, as the Report has it. As text it ended the line behind what stood there, so the file held another
   value; `put bin` refused it with `F-transput`, and does it now. `newline` and `newpage` end the whole line as

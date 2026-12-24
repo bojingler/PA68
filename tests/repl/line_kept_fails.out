@@ -1,0 +1,2 @@
+tests/repl/lineleft_fails.a68:5:28: error F-division-by-zero: integral division by zero in task main
+pa68i: the preludes failed

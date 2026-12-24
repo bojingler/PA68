@@ -39,6 +39,8 @@ the standard error, and after an input of a session.
 
 Behind an input the standard output stands at the end of its line, wherever the input had left it.
 
+The unfinished line of another file stays: the next input can step back in it.
+
 ### Writing over what is out
 
 The program may have stepped back before the line went out. Then what is put next would take the place of characters that
