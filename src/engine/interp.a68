@@ -317,9 +317,8 @@ DEF
       FI;
     PROC out = (STRING s) VOID:
       FOR q FROM LWB s TO UPB s DO
-        CHAR c = s[q]; BOOL ends = c = newline_char OR c = REPR 12;
-        IF ends THEN line_pos := line_len FI;   # the end of a line ends all of it #
-        BOOL appended = line_pos = line_len;
+        CHAR c = s[q]; BOOL appended = line_pos = line_len;
+        BOOL ends = (appended | c = newline_char OR c = REPR 12 | FALSE);   # (X255: before the end of the line they take the place of a character, as every other; newline steps to the end first) #
         IF appended THEN
           IF line_len = line_cap THEN
             REF [] CHAR bigger = HEAP [1 : 2 * line_cap] CHAR; FOR k TO line_len DO bigger[k] := line[k] OD;
@@ -329,7 +328,7 @@ DEF
         ELSE line_bytes +:= utf8_bytes (c) - utf8_bytes (line[line_pos + 1])
         FI;
         line[line_pos +:= 1] := c;
-        IF c = newline_char THEN column := 0 ELSE column +:= 1 FI;
+        IF (ends | c = newline_char | FALSE) THEN column := 0 ELSE column +:= 1 FI;
         IF ends OR (appended | line_bytes > 65536 | FALSE) THEN flush_line FI
       OD;
     PROC out_back = (INT n) INT:   # the steps taken: not behind what has been written out #
@@ -428,9 +427,8 @@ DEF
             FI;
             some_held := TRUE;
             FOR q FROM LWB s TO UPB s DO
-              CHAR c = s[q];
-              BOOL ends = c = newline_char OR c = REPR 12;   # the end of a line ends all of it #
-              BOOL appended = back OF f = 0 OR ends;
+              CHAR c = s[q]; BOOL appended = back OF f = 0;
+              BOOL ends = (appended | c = newline_char OR c = REPR 12 | FALSE);   # (X255: before the end of the line they take the place of a character) #
               IF NOT appended THEN
                 INT at = used OF f - back OF f + 1;
                 bytes OF f +:= utf8_bytes (c) - utf8_bytes ((pending OF f)[at]); (pending OF f)[at] := c; back OF f -:= 1

@@ -168,8 +168,7 @@ Binary transput takes it for the character it is.
 - `get_bin` gives it, and `put_bin` replaces it. No event routine is called there.
 - The text transput sees the lines and pages, and the positions count them.
 - What `put_bin` replaces changes the lines and pages when the text is read in the next time.
-- On an output stream neither can take the place of a character, behind `backspace` or `set_char_number`: its line would
-  end there. `put_bin` fails with `F-transput`.
+- On an output stream too such a byte takes the place of a character, behind `backspace` or `set_char_number`.
 
 ### Positions noted before the close
 

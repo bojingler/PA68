@@ -20,8 +20,7 @@ The kinds of book: a file on the stand back channel (back), a string (string), a
 read on the stand in channel (stream), a book without a name (scratch), and the first and the third with bounds that the
 values go over (backbound, streambound).  A case that goes over the end of its book ends there by a jump out of the event
 routine; a few are told to fail there, each the last of its run.  A case that must fail otherwise ends a run of its own: an
-end that is not mended, a 10 or a 12 put over a character of an output stream, whose line would end there, and any
-character put over one that flush has written out.
+end that is not mended, and a character put over one of an output stream that flush has written out.
 Usage: bookops-check.py --engine "COMMAND ..." [--tree DIR] [--seed N] [--count N] [--kinds K,...] [--batch N] [--alone N]
 [--jobs N] [--timeout S]      (--alone: at most so many of the cases that end a run of their own)"""
 import argparse, collections, concurrent.futures, os, random, sys, tempfile
@@ -100,7 +99,6 @@ class Model:
         b = self.book
         if self.next_character(binary):
             if b.kind == "out" and b.cursor < b.held: raise Failure(message="writing over what has been written out")
-            if b.kind == "out" and value in (10, 12): raise Failure(message="cannot replace a character of an output stream")
             b.elements[b.cursor] = (b.here(), value); b.cursor += 1; return
         for what in (PAGE, LINE, PAGE):         # (what has ended before the character finds a place)
             page, line, chars = b.counts()
@@ -156,6 +154,7 @@ class Model:
 
     def leave_line(self, what):                 # newline or newpage: at the logical end one is made, before it one stands there
         b = self.book; b.put = b.put or b.mood == "w"
+        if b.kind == "out": b.cursor = len(b.elements)      # (on an output stream the end stands behind the whole line)
         if b.here() is None: b.elements.append((what, None))
         b.cursor += 1
 
@@ -199,7 +198,7 @@ def drawn_case(rng, kinds):
                 left = sum(what in (CHARACTER, READ_LINE, READ_PAGE) for what, _ in b.elements[b.cursor:])
                 if left == 0 and random_access and rng.random() < 0.8: do(RESET); continue
                 do(GET_BIN, min(60, rng.randint(1, left) if left and rng.random() < 0.97 else left + 1))
-            elif x < 0.66 and lines and b.mood == "w" and at_end: do(rng.choice((NEWLINE, NEWLINE, NEWPAGE)))
+            elif x < 0.66 and lines and b.mood == "w" and (at_end or b.kind == "out"): do(rng.choice((NEWLINE, NEWLINE, NEWPAGE)))
             elif x < 0.70 and b.mood == "r" and text and b.here() in (LINE, READ_LINE): do(NEWLINE)
             elif x < 0.73 and b.mood == "r" and text and random_access and b.here() in (PAGE, READ_PAGE): do(NEWPAGE)
             elif x < 0.80 and b.mood: do(TELL)
@@ -208,7 +207,7 @@ def drawn_case(rng, kinds):
             elif x < 0.90 and b.mood and b.counts()[2] and b.cursor > b.held:
                 for _ in range(rng.randint(1, min(b.counts()[2], b.cursor - b.held)) if b.kind == "out" else 1): do(BACKSPACE)
             elif x < 0.92 and b.mood and text and b.kind != "out" and not at_end: do(GET)
-            elif x < 0.94 and text and random_access and b.here() == CHARACTER: do(PUT, rng.choice((66, 10, 12)))
+            elif x < 0.94 and text and b.kind != "in" and b.here() == CHARACTER: do(PUT, rng.choice((66, 10, 12)))
             elif x < 0.95: do(FLUSH)
             elif x > 0.95 and b.kind != "scratch": noted = 0; again()
         if m.book.kind != "scratch" and rng.random() < 0.7:

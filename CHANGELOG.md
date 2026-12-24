@@ -7,6 +7,10 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-24
 
+- **X255g**: a character 10 or 12 put over a character of an output stream, behind `backspace` or `set char number`,
+  takes its place, as the Report has it. As text it ended the line behind what stood there, so the file held another
+  value; `put bin` refused it with `F-transput`, and does it now. `newline` and `newpage` end the whole line as
+  before.
 - **X255f**: Amendment 7 of the Foundation, the owner's text: a format that begins again after `FALSE` and comes to
   its end for the same value with nothing of the file changed is a failure (§3.8). `doc/testlists.md` names the tests
   of its list, and the manifest and the conformance statement have the rows.

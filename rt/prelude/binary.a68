@@ -231,24 +231,12 @@
           FI;
           pa68_bin_asked (r)
     END;
-  COMMENT The engines hold the line of an output stream that is being written, and a character 10 or 12 ends all of it.  So
-    neither can take the place of a character there, behind backspace or set char number: the failure, and not a file
-    with another value COMMENT
-  PROC pa68_bin_over = (REF Pa68File r, [] CHAR s, INT from, n) VOID:
-    BEGIN INT over = c OF lpos OF r - c OF cpos OF r;
-          FOR i FROM from TO from + (n < over | n | over) - 1 DO
-            IF s[i] = REPR 10 OR s[i] = REPR 12 THEN
-              pa68_undefined ("a byte 10 or 12 of a value cannot replace a character of an output stream")
-            FI
-          OD
-    END;
   PROC pa68_put_bin_of = (REF FILE f, REF REF Pa68File r, [] CHAR s) VOID:   # (the record in r as it stands behind an event routine: X122) #
     BEGIN INT k := LWB s;
           WHILE k <= UPB s DO
             INT ahead = pa68_bin_ahead (r), rest = UPB s - k + 1; INT room = (ahead > 0 | ahead | pa68_room (r)); CHAR c := s[k];
             IF room > 0 THEN
               INT n = (room < rest | room | rest); pa68_set_bin_mood (r);
-              IF (kind OF r = pa68_stream_out | lpos OF r BEYOND cpos OF r | FALSE) THEN pa68_bin_over (r, s, k, n) FI;
               pa68_put_run (r, s, k, n); k +:= n
             ELIF pa68_bin_end (r, c, FALSE) THEN puts OF r +:= 1; k +:= 1
             ELSE pa68_bin_pass (f, r, FALSE)

@@ -910,6 +910,11 @@
     ELSE c OF cpos OF r -:= 1
     FI;
   PUB PROC backspace = (REF FILE f) VOID: pa68_backspace_of (pa68_rec (f));
+  COMMENT (X255) the end of a line or of a page on an output stream stands behind the last character of the line, wherever the
+    position is: the position in the line that the engines hold goes there first.  A character 10 or 12 that is put
+    before the end of the line is no end of it: it takes the place of a character, as any other COMMENT
+  PROC pa68_to_line_end = (REF Pa68File r) VOID:
+    (lpos OF r BEYOND cpos OF r | VOID (pa68_fforward (fd OF r, c OF lpos OF r - c OF cpos OF r)));
   COMMENT RR 10.3.1.6.c (spread 079): writing in the line of the logical end moves it with the position.  (X214) Reading in
     the line of the logical end, the position goes to the logical end and newline begins again, whose get good page meets
     the logical end there: the routine for the logical end is called by the newline, as long as the routine leaves the
@@ -923,7 +928,7 @@
           OD;
           Pa68Pos next = (p OF cpos OF r, l OF cpos OF r + 1, 1);
           IF NOT reading THEN
-            (kind OF r = pa68_stream_out | pa68_emit_char (r, REPR 10));
+            (kind OF r = pa68_stream_out | pa68_to_line_end (r); pa68_emit_char (r, REPR 10));
             (next BEYOND lpos OF r | lpos OF r := next)
           FI;
           cpos OF r := next;
@@ -947,7 +952,7 @@
                  the logical end holds a character (pa68_take_text reads it so): behind a step back to character 1 the line
                  held its characters, and until X241's review no newline came, so that the line and the next page were one
                  line COMMENT
-               CASE kind OF r IN pa68_emit (r, (c OF lpos OF r > 1 | REPR 10 | "") + REPR 12), SKIP, pa68_end_page (r), SKIP ESAC;
+               CASE kind OF r IN (pa68_to_line_end (r); pa68_emit (r, (c OF lpos OF r > 1 | REPR 10 | "") + REPR 12)), SKIP, pa68_end_page (r), SKIP ESAC;
                cpos OF r := lpos OF r := next
           FI;
           (NOT reading | pa68_hand_over (r))

@@ -1,0 +1,34 @@
+COMMENT stream_line_ends - a character 10 or 12 that is put before the logical end of an output stream takes the place of
+  the character there, as any other does (RR 10.3.3.1.b, spread 084): the line goes on behind it, and nothing of what
+  stands there is lost or stands before it.  A newline and a newpage of the program end the line behind its last
+  character, wherever the position is (RR 10.3.1.6.c, d, spread 079).  The bytes of the file are shown COMMENT
+BEGIN
+  STRING path = (getenv ("TMPDIR") = "" | "/tmp" | getenv ("TMPDIR")) + "/pa68-line-ends.txt"; FILE f;
+  PROC begin = VOID: VOID (establish (f, path, stand_out_channel, 0, 0, 0));
+  PROC show = (STRING case) VOID:
+    BEGIN close (f); print (case); INT r = fopen (path, file_o_rdonly);
+          WHILE REF STRING line = fgets (r, 0); UPB line > 0 DO
+            FOR k FROM LWB line TO UPB line DO print ((" ", (ABS line[k] < 32 | whole (ABS line[k], 0) | line[k : k]))) OD
+          OD;
+          VOID (fclose (r)); print (new_line)
+    END;
+  # text #
+  begin; put (f, "abcd"); set_char_number (f, 2); put (f, REPR 10); put (f, "x"); show ("one 10:");
+  begin; put (f, "abcd"); set_char_number (f, 2); put (f, REPR 12); show ("one 12:");
+  begin; put (f, "abcdef"); set_char_number (f, 2); put (f, "x" + REPR 10 + "y" + REPR 12); show ("in a string:");
+  begin; put (f, "ab"); backspace (f); put (f, (REPR 10, "c", REPR 10, "d")); show ("over the end:");
+  begin; put (f, "abcd"); set_char_number (f, 2); putf (f, ($ a $, REPR 10)); show ("under a picture:");
+  # the position goes back over the 10, and it is replaced in turn #
+  begin; put (f, "abcd"); set_char_number (f, 2); put (f, REPR 10); backspace (f); put (f, "x"); show ("replaced again:");
+  # in binary: every byte of a value #
+  begin; put (f, "abcd"); set_char_number (f, 2); put_bin (f, SHORTEN SHORTEN 16r0c0a); show ("put bin:");
+  # at the logical end nothing is replaced #
+  begin; put (f, "ab"); put (f, REPR 10); put (f, "c"); show ("at the end:");
+  # the ends the program makes stand behind the whole line #
+  begin; put (f, "abcd"); set_char_number (f, 2); new_line (f); put (f, "e"); show ("newline:");
+  begin; put (f, "abcd"); set_char_number (f, 2); new_page (f); put (f, "e"); show ("newpage:");
+  begin; put (f, "abcd"); set_char_number (f, 2); put (f, REPR 10); new_line (f); put (f, "e"); show ("a 10, then newline:");
+  begin; put (f, "abcd"); set_char_number (f, 2); putf (f, $ l "e" $); show ("the alignment l:");
+  # the standard output's line is held as a stream's is, and is held on behind the 10 #
+  print ("abcd"); set_char_number (stand_out, 2); print ((REPR 10, "x")); new_line (stand_out)
+END

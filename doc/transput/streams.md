@@ -20,6 +20,8 @@ total: 42....
 - `backspace` steps back, and `set_char_number` goes both ways. What is put next takes the place of what stands there.
 - `space` moves on over what stands there; at the end of the line it writes a blank.
 - `newline` and `newpage` end the whole line, also what stands behind the position.
+- A character 10 or 12 ends the line where it is put behind the last character. Before that it takes the place of a
+  character, as any other does.
 
 ### When a line is out
 
@@ -205,5 +207,5 @@ a file until a read yields nothing.
   writes there were, answers line by line, ill-formed bytes against Python's decoder.
 - `tests/tools/fullout-check.py` runs programs on a full device and with a limit on the size of files.
 - `tests/run`: `outline*`, `flush_book`, `files_held`, `foreign_order`, `files_anew`, `files_flags`, `files_devices` and
-  `device_full`. `tests/transput`: `stream_space`, `stream_over` and `fail_stream_over_*` have the line that is held and
-  the one that is out.
+  `device_full`. `tests/transput`: `stream_space`, `stream_line_ends`, `stream_over` and `fail_stream_over_*` have the
+  line that is held and the one that is out.

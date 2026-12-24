@@ -4,7 +4,7 @@
 > > work 1
 work 2
 > rt/prelude/standard.a68:886:50: error F-scope: an event routine is called whose environ has ended in task main
-> 1 1 02 02 > rt/prelude/standard.a68:2307:51: error F-scope: a routine of a format is called whose environ has ended in task main
+> 1 1 02 02 > rt/prelude/standard.a68:2312:51: error F-scope: a routine of a format is called whose environ has ended in task main
 > 
 the session goes on
 > 

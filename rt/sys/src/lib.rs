@@ -290,20 +290,16 @@ fn char_len(lead: u8) -> usize { if lead < 0x80 { 1 } else if lead < 0xE0 { 2 } 
 fn ends_line(b: u8) -> bool { b == b'\n' || b == 0x0c }
 
 /// Puts bytes into the line of a descriptor. Behind the end of the line they are appended, and what a newline or a
-/// form feed ends is written out; before the end every character takes the place of the one that stands there,
-/// and a newline or form feed ends the whole line, also what stands behind the position.
+/// form feed ends is written out; before the end every character takes the place of the one that stands there, (X255) a
+/// newline or a form feed as every other: the prelude's `newline` and `newpage`, which end the whole line, step to its
+/// end first (`pa68_sys_forward`).
 fn line_write(l: &mut Line, s: &[u8]) -> std::io::Result<()> {
     let mut at = 0;
     while at < s.len() && l.pos < l.buf.len() {
         let n = char_len(s[at]).min(s.len() - at);
-        if ends_line(s[at]) {
-            finish(l, &s[at..at + 1])?;
-        } else {
-            let old = char_len(l.buf[l.pos]).min(l.buf.len() - l.pos);
-            l.buf.splice(l.pos..l.pos + old, s[at..at + n].iter().copied());
-            l.pos += n;
-        }
-        at += n;
+        let old = char_len(l.buf[l.pos]).min(l.buf.len() - l.pos);
+        l.buf.splice(l.pos..l.pos + old, s[at..at + n].iter().copied());
+        l.pos += n; at += n;
     }
     let rest = &s[at..];
     if rest.is_empty() { return Ok(()); }
