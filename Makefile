@@ -875,7 +875,7 @@ check-gc: runtime
 # pa68_default_view (no longer put in place: its body is longer) are routines more, the second with a loop that leaves
 # stores of a turn (307, 240, 189 before)
 > python3 tests/tools/clears-check.py --compiler "$(S0)/pa68c --native --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" \
->   --routines 521 --bare 119 --loops 315 --left 232 --strings 2 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
+>   --routines 526 --bare 119 --loops 320 --left 237 --strings 2 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
 > python3 tests/tools/clears-check.py --compiler "$(S0)/pa68c --native --opt --standard rt/prelude/standard.a68 --gnu --standard rt/prelude/ga68compat.a68" \
 >   --routines 342 --bare 44 --loops 260 --left 219 --strings 1 tests/gc/bare.a68 tests/gc/far_rows.a68 tests/gc/long_frame.a68 tests/run/frame_values.a68 tests/run/known_given.a68
 > for o in "" "--opt"; do python3 tests/tools/waits-check.py --compiler "$(S0)/pa68c --native $$o --standard rt/prelude/standard.a68 --gnu" \

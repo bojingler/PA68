@@ -1,0 +1,7 @@
+COMMENT fail_stream_over_format - the same for a value under a picture, whose text is longer than what stands there COMMENT
+BEGIN
+  STRING path = (getenv ("TMPDIR") = "" | "/tmp" | getenv ("TMPDIR")) + "/pa68-stream-over.txt"; FILE f;
+  VOID (establish (f, path, stand_out_channel, 0, 0, 0));
+  put (f, "125"); set_char_number (f, 2); flush (f); print (("one line out", new_line));
+  putf (f, ($ 4d $, 6789)); print (("not reached", new_line))
+END

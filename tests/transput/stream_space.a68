@@ -30,9 +30,9 @@ BEGIN
   print ("abcd"); set_char_number (stand_out, 2); space (stand_out); print (("Z", new_line));
   # 9: a character of more than one byte is one step: back to 2, space over the o with its dots, "z" at 3 #
   FILE k; stream (k, "k.txt"); put (k, ("a", REPR 246, "cd")); set_char_number (k, 2); space (k); put (k, "z"); close (k); show ("k.txt");
-  # 10: a line written out meanwhile (flush) cannot be stepped into (manifest 12, the line of an output stream): space
-    takes no step in it, and what is written next goes behind what was written out (the Report's book would read abzd) #
-  FILE m; stream (m, "m.txt"); put (m, "abcd"); set_char_number (m, 2); flush (m); space (m); put (m, "z"); close (m); show ("m.txt");
+  # 10: a line written out meanwhile (flush) is written over no more (fail_stream_over_flush); space goes on over it to its
+    end, where what is put follows it #
+  FILE m; stream (m, "m.txt"); put (m, "abcd"); set_char_number (m, 2); flush (m); TO 3 DO space (m) OD; put (m, "z"); close (m); show ("m.txt");
   # 11: the same on the standard output #
-  print ("abcd"); set_char_number (stand_out, 2); flush (stand_out); space (stand_out); print (("z", new_line))
+  print ("abcd"); set_char_number (stand_out, 2); flush (stand_out); TO 3 DO space (stand_out) OD; print (("z", new_line))
 END

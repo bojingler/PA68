@@ -138,6 +138,9 @@ are routines of the standard prelude: they have the checks of the command line.
 
 The files an input opens are closed when it ends if the session interprets. With `--native` they stay open.
 
+The standard output stands at the end of its line when an input begins, as the terminal does. `char_number (stand_out)`
+says so. An input that has stepped back puts nothing over what an earlier one has shown.
+
 ## Inputs that fail
 
 ### Refused before they run

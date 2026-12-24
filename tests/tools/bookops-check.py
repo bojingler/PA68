@@ -20,7 +20,8 @@ The kinds of book: a file on the stand back channel (back), a string (string), a
 read on the stand in channel (stream), a book without a name (scratch), and the first and the third with bounds that the
 values go over (backbound, streambound).  A case that goes over the end of its book ends there by a jump out of the event
 routine; a few are told to fail there, each the last of its run.  A case that must fail otherwise ends a run of its own: an
-end that is not mended, and a 10 or a 12 put over a character of an output stream, whose line would end there.
+end that is not mended, a 10 or a 12 put over a character of an output stream, whose line would end there, and any
+character put over one that flush has written out.
 Usage: bookops-check.py --engine "COMMAND ..." [--tree DIR] [--seed N] [--count N] [--kinds K,...] [--batch N] [--alone N]
 [--jobs N] [--timeout S]      (--alone: at most so many of the cases that end a run of their own)"""
 import argparse, collections, concurrent.futures, os, random, sys, tempfile
@@ -98,6 +99,7 @@ class Model:
     def write(self, value, binary):
         b = self.book
         if self.next_character(binary):
+            if b.kind == "out" and b.cursor < b.held: raise Failure(message="writing over what has been written out")
             if b.kind == "out" and value in (10, 12): raise Failure(message="cannot replace a character of an output stream")
             b.elements[b.cursor] = (b.here(), value); b.cursor += 1; return
         for what in (PAGE, LINE, PAGE):         # (what has ended before the character finds a place)
@@ -133,7 +135,7 @@ class Model:
         elif op == OPEN: self.book = Book("back", self.read_in(self.file), self.bounds)    # (the same run: with its bounds)
         elif op == OPEN_IN: self.book = Book("in", self.read_in(self.file, pages=False), mood="r")
         elif op == CLOSE: self.leave()
-        elif op == FLUSH: b.held = b.cursor
+        elif op == FLUSH: b.held = len(b.elements)
         elif op == NO_TEXT: self.text = []
         elif op in (PUT_BIN, PUT):
             b.mood = "w"; b.put = True
@@ -207,7 +209,7 @@ def drawn_case(rng, kinds):
                 for _ in range(rng.randint(1, min(b.counts()[2], b.cursor - b.held)) if b.kind == "out" else 1): do(BACKSPACE)
             elif x < 0.92 and b.mood and text and b.kind != "out" and not at_end: do(GET)
             elif x < 0.94 and text and random_access and b.here() == CHARACTER: do(PUT, rng.choice((66, 10, 12)))
-            elif x < 0.95 and (b.kind != "out" or at_end): do(FLUSH)
+            elif x < 0.95: do(FLUSH)
             elif x > 0.95 and b.kind != "scratch": noted = 0; again()
         if m.book.kind != "scratch" and rng.random() < 0.7:
             again()

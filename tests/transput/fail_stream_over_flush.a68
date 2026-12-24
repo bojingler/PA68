@@ -1,0 +1,8 @@
+COMMENT fail_stream_over_flush - flush has written the line, and nothing put before its end can take the place of what is out: a
+  failure, as backspace fails there, and not 1256 for 126 COMMENT
+BEGIN
+  STRING path = (getenv ("TMPDIR") = "" | "/tmp" | getenv ("TMPDIR")) + "/pa68-stream-over.txt"; FILE f;
+  VOID (establish (f, path, stand_out_channel, 0, 0, 0));
+  put (f, "125"); backspace (f); flush (f); print (("one line out", new_line));
+  put (f, "6"); print (("not reached", new_line))
+END

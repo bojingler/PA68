@@ -1,0 +1,9 @@
+COMMENT stdoutmod - a module that a session finds for an input (stdout_position_module): it puts a character where its prelude is
+  elaborated and leaves the position before it, and puts another in its postlude COMMENT
+MODULE Stdoutmod = DEF
+  print ("M"); backspace (stand_out);
+  PUB INT one = 1;
+  SKIP
+POSTLUDE
+  print ("P")
+FED

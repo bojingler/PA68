@@ -347,6 +347,14 @@
                stand_out = pa68_file_of_handle (pa68_default_view (pa68_stand_out_handle)),
                stand_back = pa68_file_of_handle (pa68_default_view (pa68_stand_back_handle));
 
+  COMMENT (X255) Behind an input the session writes out the line of the standard output as far as it stands (doc/repl.md): the
+    standard output then stands at the end of that line, as the terminal does, wherever the input had left the position
+    in it, so that nothing a later input puts there is put over what is out.  The lowering calls this at the start of
+    every unit of a session but those of the standard environment (src/ir/lower.a68, session_first), with 1 in the
+    first one that an input elaborates COMMENT
+  PROC pa68_input_begins = (INT first) VOID:
+    IF first = 1 THEN REF Pa68File r = pa68_files[pa68_stand_out_handle]; cpos OF r := lpos OF r FI;
+
   # ---- enquiries and event routines (RR 10.3.1.3) ---- #
   PUB PROC get_possible = (REF FILE f) BOOL: get_possible OF pa68_rec (f),
            put_possible = (REF FILE f) BOOL: put_possible OF pa68_rec (f),
@@ -1012,27 +1020,43 @@
     FI;
   # no character stands at the position: the line or the text has ended (where the line has one, nothing else is asked) #
   PROC pa68_no_char = (REF Pa68File r) BOOL: (pa68_ahead (r) > 0 | FALSE | pa68_line_ended (r) OR pa68_logical_file_ended (r));
+  COMMENT (X255) What is put before the logical end takes the place of the characters that stand there.  On an output stream
+    the engines replace them in the line they hold.  A line that is out (flush, a read of its file, for the standard
+    output a read of the standard input and others: doc/transput/streams.md, "When a line is out") is held no more, and
+    nothing can take the place of what it has: the failure, as backspace fails there.  Until X255 the characters went
+    behind the end of the line without a word.  Asked where the position is before the logical end alone, which is
+    two numbers of the record (a stream's position is always in the line of the logical end), since most of what is
+    put is only appended.  The line held may have less behind the position than the logical end says, where the GNU
+    layer has written into it too: it is the line that is out where it holds nothing at all, neither ahead of the
+    position nor behind it COMMENT
+  PROC pa68_line_held = (REF Pa68File r) VOID:
+    IF pa68_fforward (fd OF r, 1) = 1 THEN VOID (pa68_fback (fd OF r, 1))
+    ELIF pa68_fback (fd OF r, 1) = 1 THEN VOID (pa68_fforward (fd OF r, 1))
+    ELSE pa68_undefined ("writing over what has been written out")
+    FI;
   PROC pa68_put_char_of = (REF Pa68File r, CHAR k) VOID:
-    BEGIN CASE kind OF r IN pa68_emit_char (r, k), SKIP, pa68_store_char (r, k), pa68_store_fixed (r, k) ESAC;
+    BEGIN CASE kind OF r IN ((c OF lpos OF r > c OF cpos OF r | pa68_line_held (r)); pa68_emit_char (r, k)), SKIP, pa68_store_char (r, k), pa68_store_fixed (r, k) ESAC;
           c OF cpos OF r +:= 1; puts OF r +:= 1;
-          (cpos OF r BEYOND lpos OF r | lpos OF r := cpos OF r)
+          (kind OF r = pa68_stream_out | (c OF cpos OF r > c OF lpos OF r | c OF lpos OF r := c OF cpos OF r)
+           |: cpos OF r BEYOND lpos OF r | lpos OF r := cpos OF r)
     END;
   PROC pa68_put_char = (REF FILE f, CHAR k) VOID: pa68_put_char_of (pa68_rec (f), k);
   # n characters of s from the place `from` on, at the current position and behind it, whatever the line holds #
   PROC pa68_put_run = (REF Pa68File r, [] CHAR s, INT from, INT n) VOID:
     BEGIN CASE kind OF r IN
-            BEGIN pa68_emit (r, s[from : from + n - 1]); c OF cpos OF r +:= n END,
+            BEGIN (c OF lpos OF r > c OF cpos OF r | pa68_line_held (r)); pa68_emit (r, s[from : from + n - 1]); c OF cpos OF r +:= n END,
             SKIP,
             BEGIN pa68_store_run (r, s, from, n); c OF cpos OF r +:= n END,
             FOR i FROM from TO from + n - 1 DO pa68_store_fixed (r, s[i]); c OF cpos OF r +:= 1 OD   # (in place, each at its position) #
           ESAC;
           puts OF r +:= 1;
-          (cpos OF r BEYOND lpos OF r | lpos OF r := cpos OF r)
+          (kind OF r = pa68_stream_out | (c OF cpos OF r > c OF lpos OF r | c OF lpos OF r := c OF cpos OF r)
+           |: cpos OF r BEYOND lpos OF r | lpos OF r := cpos OF r)
     END;
   # the same of a row that is held by its name (the text of a value under a picture, the store of a picture's literals) #
   PROC pa68_put_run_of = (REF Pa68File r, REF [] CHAR b, INT from, INT n) VOID:
     BEGIN CASE kind OF r IN
-            BEGIN FOR i FROM from TO from + n - 1 DO pa68_emit_char (r, b[i]) OD; c OF cpos OF r +:= n END,
+            BEGIN (c OF lpos OF r > c OF cpos OF r | pa68_line_held (r)); FOR i FROM from TO from + n - 1 DO pa68_emit_char (r, b[i]) OD; c OF cpos OF r +:= n END,
             SKIP,
             BEGIN INT c = c OF cpos OF r; INT i = pa68_line_to (r, c + n - 1);
                   FOR j TO n DO (lines OF r)[i][c + j - 1] := b[from + j - 1] OD;
@@ -1041,7 +1065,8 @@
             FOR i FROM from TO from + n - 1 DO pa68_store_fixed (r, b[i]); c OF cpos OF r +:= 1 OD
           ESAC;
           puts OF r +:= 1;   # (the review of X213: formatted output counts as the formatless does) #
-          (cpos OF r BEYOND lpos OF r | lpos OF r := cpos OF r)
+          (kind OF r = pa68_stream_out | (c OF cpos OF r > c OF lpos OF r | c OF lpos OF r := c OF cpos OF r)
+           |: cpos OF r BEYOND lpos OF r | lpos OF r := cpos OF r)
     END;
   # (the review of X241, F7) the reader's characters are asked only where the line takes none: AND elaborates both of its
     operands, and every run a writer put paid the length of the line #

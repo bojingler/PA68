@@ -1,0 +1,3 @@
+COMMENT fail_fsize_std_in - fsize of the standard input writes out what the standard output holds first (fsize_std), so
+  that the line is written over no more COMMENT
+BEGIN print ("abcd"); set_char_number (stand_out, 2); VOID (fsize (0)); space (stand_out); print (("z", new_line)) END

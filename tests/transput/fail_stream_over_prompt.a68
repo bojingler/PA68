@@ -1,0 +1,6 @@
+COMMENT fail_stream_over_prompt - a prompt is out where the standard input is read, and is not written over behind it: the position
+  goes to its end first, by space, or the line is ended COMMENT
+BEGIN
+  INT n; print ("one? "); backspace (stand_out); read (n); space (stand_out); print ((whole (n, 0), new_line));
+  print ("two? "); backspace (stand_out); read (n); print ((whole (n, 0), new_line))
+END

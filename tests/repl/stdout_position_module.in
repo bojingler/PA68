@@ -1,0 +1,5 @@
+print ("ab"); backspace (stand_out)
+ACCESS Stdoutmod (print (("N", whole (char_number (stand_out), 0))))
+print ("cd"); backspace (stand_out)
+ACCESS Stdoutmod (print ("O"))
+print ("ef"); backspace (stand_out)

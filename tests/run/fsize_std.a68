@@ -1,10 +1,10 @@
 COMMENT fsize_std - (the review of X241, F5) fsize of a standard descriptor writes out what is held for its file first, as
   every engine's system layer does (doc/transput/streams.md, "The line of an output stream": a file sized through any
-  descriptor): of the standard output and of the standard input the standard output's line, which a step forward then
-  cannot enter; the standard error is another file here, and its size leaves the line as it is.  The sizes are not
-  printed: they are those of whatever the harness gives COMMENT
+  descriptor): of the standard output and of the standard input the standard output's line, which is written over no more
+  (fail_fsize_std_out, fail_fsize_std_in) and goes on from its end; the standard error is another file here, and its size
+  leaves the line as it is.  The sizes are not printed: they are those of whatever the harness gives COMMENT
 BEGIN
-  print ("abcd"); set_char_number (stand_out, 2); VOID (fsize (1)); space (stand_out); print (("z", new_line));
-  print ("efgh"); set_char_number (stand_out, 2); VOID (fsize (0)); space (stand_out); print (("z", new_line));
+  print ("abcd"); set_char_number (stand_out, 2); VOID (fsize (1)); TO 3 DO space (stand_out) OD; print (("z", new_line));
+  print ("efgh"); set_char_number (stand_out, 2); VOID (fsize (0)); TO 3 DO space (stand_out) OD; print (("z", new_line));
   print ("ijkl"); set_char_number (stand_out, 2); VOID (fsize (2)); space (stand_out); print (("z", new_line))
 END

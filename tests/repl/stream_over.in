@@ -1,0 +1,16 @@
+STRING path = getenv ("TMPDIR") + "/over.txt"; FILE f
+PROC shown = STRING: BEGIN INT r = fopen (path, file_o_rdonly); STRING s = fgets (r, 0); VOID (fclose (r)); s END
+VOID (establish (f, path, stand_out_channel, 0, 0, 0)); put (f, "125"); backspace (f); flush (f)
+put (f, "6")
+put (f, 6)
+putf (f, $ "6" $)
+putf (f, ($ d $, 6))
+put_bin (f, 6)
+space (f); put (f, "6")
+print ((shown, new_line))
+backspace (f); put (f, "7")
+put (f, "78"); backspace (f); put (f, "9"); close (f)
+print ((shown, new_line))
+print ("abc"); backspace (stand_out)
+print ("X")
+print (("behind the line", new_line))

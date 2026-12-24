@@ -7,6 +7,11 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-24
 
+- **X255d**: what is put before the end of a line of an output stream that is out already fails with `F-transput`,
+  "writing over what has been written out". It was written behind the line without a word:
+  `put (f, "125"); backspace (f); flush (f); put (f, "6")` made 1256. A read of the same file, or a prompt before a
+  read of the standard input, had the same effect. Behind an input of a session the standard output stands at the end
+  of the line that the session has shown.
 - **X255c**: `doc/transput/formats.md` says what a collection repeated no times, or a negative number of times, does:
   it is passed over, and the insertions around it are written. A test holds it.
 - **X255b**: the format `$ $` is one empty picture and begins again as every format does: its second end with nothing

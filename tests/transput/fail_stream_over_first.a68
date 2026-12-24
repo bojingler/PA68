@@ -1,0 +1,8 @@
+COMMENT fail_stream_over_first - the same at the first character of a line that is out, where the line held has nothing behind the
+  position nor before it: a failure, and not X behind abc COMMENT
+BEGIN
+  STRING path = (getenv ("TMPDIR") = "" | "/tmp" | getenv ("TMPDIR")) + "/pa68-stream-over-first.txt"; FILE f;
+  VOID (establish (f, path, stand_out_channel, 0, 0, 0));
+  put (f, "abc"); set_char_number (f, 1); flush (f); print (("one line out", new_line));
+  put (f, "X"); print (("not reached", new_line))
+END

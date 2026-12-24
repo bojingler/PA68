@@ -12,6 +12,12 @@ DEF
     program's end revokes what it invoked (Companion M 3.4).  session_revokes: the driver asks for it; session_has_postludes:
     the latest lowering of a session's compilation found a module of a unit with a postlude COMMENT
   PUB BOOL session_revokes := FALSE, session_has_postludes := FALSE;
+  COMMENT (X255) the first unit that a compilation of a session brings beside the units the session keeps, told by the driver as
+    session_revokes is: behind what ran before it the session has written the standard output's line out, and the prelude is
+    told so (pa68_input_begins of rt/prelude/transput.a68).  Every unit of a session behind the standard environment
+    calls that routine, with 1 in this one and 0 in the others, so that a unit has the same instructions in every
+    compilation of the session (X231) COMMENT
+  PUB INT session_first := 0;
   PUB PROC lower = (Program p, ModeTable t, IdentResult id, CoerceResult c, ScopeResult sc, EffectsResult e) IrUnit:
   BEGIN
     [] Node nodes = nodes OF p; INT nn = UPB nodes;
@@ -347,6 +353,7 @@ DEF
       goes on behind the parallel clause, behind a DOWN (the two places where a constituent waits) and at a
       label that a jump comes to COMMENT
     BOOL stack_postludes := FALSE;
+    INT input_begins_decl := 0;   # (X255) the prelude's pa68_input_begins, in a session #
     INT strand_now_decl := 0, strand_set_decl := 0, strand_begin_decl := 0, strand_end_decl := 0, since_decl := 0;
     [1 : nn] INT par_strand; FOR q TO nn DO par_strand[q] := 0 OD;   # by routine index: a constituent's: the slot of its maker that holds the maker's strand #
     INT proc_void_mode := 0, proc_proc_void_mode := 0, proc_int_void_mode := 0;
@@ -2841,7 +2848,10 @@ DEF
               IF k = rk_module THEN mark_prelude (r, n, TRUE) FI;   # (X138) #
               IF in_session THEN   { (X184) the preludes of the dropped inputs before this unit are done before anything of it runs }
                 INT before := UPB units OF p; FOR v TO nm + 1 DO IF session_module[v] = r THEN before := v FI OD;
-                dropped_done (before, n)
+                dropped_done (before, n);
+                IF (input_begins_decl /= 0 | NOT of_environment[before] | FALSE) THEN   { (X255) }
+                  prelude_call (n, input_begins_decl, proc_int_void_mode, emit (io_const, int_mode, 0, 0, (before = session_first | 1 | 0), n))
+                FI
               FI;
               # (M3) a program that says PR stop: revoke PR and reads interfaces notes it before any module is invoked #
               IF r = main_routine AND stop_revoking AND NOT linking THEN
@@ -3000,7 +3010,8 @@ DEF
       pending_decl := prelude_decl ("pa68_postlude_pending"); taken_decl := prelude_decl ("pa68_postlude_taken");
       fin_decl := prelude_decl ("pa68_fin");
       session_fin := pending_decl /= 0 AND taken_decl /= 0 AND fin_decl /= 0;
-      IF session_fin THEN routine_modes FI
+      input_begins_decl := prelude_decl ("pa68_input_begins");   { (X255) }
+      IF session_fin OR input_begins_decl /= 0 THEN routine_modes FI
     FI;
     COMMENT (X188) behind an error of the front end nothing is lowered: what it left (a mode that is not well formed, a
       declarer of 2 ** 28 rows behind a mistake) took the lowering through gigabytes, and nothing of what the lowering

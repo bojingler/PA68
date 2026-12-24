@@ -291,7 +291,8 @@ BEGIN
   BOOL end_revokes := FALSE;
   INT refused_status := 3;   { (X157) what the last compilation would end a FILE with where it is not run }
   PROC compile = (STRING candidate, INT shift, INT shown) Compiled:   { shift: the input's lines below the wrapper's; "" for no candidate }
-    BEGIN BOOL with_candidate = candidate /= ""; INT ns = UPB session_texts; INT n = np + ns + (with_candidate | 2 | 1);
+    BEGIN session_first := kept_units + 1;   { (X255) the unit that runs first behind what the session has run }
+          BOOL with_candidate = candidate /= ""; INT ns = UPB session_texts; INT n = np + ns + (with_candidate | 2 | 1);
           [1 : n] STRING names, texts; [1 : n] INT deltas; FOR q TO n DO deltas[q] := 0 OD;
           [1 : n] BOOL std_flags; FOR q TO n DO std_flags[q] := (q <= np | standard_units[q] | FALSE) OD;
           [1 : n] BOOL libs; FOR q TO n DO libs[q] := (q <= np | prelude_library[q] |: q = n | program_library |: q <= np + ns | session_library[q - np] | FALSE) OD;

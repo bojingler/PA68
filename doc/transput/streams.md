@@ -33,6 +33,21 @@ happens
 For the standard output it also happens before the standard input is read, so a prompt is seen, before anything goes to
 the standard error, and after an input of a session.
 
+### In a session
+
+Behind an input the standard output stands at the end of its line, wherever the input had left it.
+
+### Writing over what is out
+
+The program may have stepped back before the line went out. Then what is put next would take the place of characters that
+are gone, and it fails with `F-transput`:
+
+```text
+writing over what has been written out
+```
+
+`space` or `set_char_number` to the end of the line, `newline` and `newpage` go on from there.
+
 ### The standard error
 
 It has no line of its own: every write goes out at once. It has no `FILE`; the GNU layer's `fputs (stderr, text)` writes
@@ -190,4 +205,5 @@ a file until a read yields nothing.
   writes there were, answers line by line, ill-formed bytes against Python's decoder.
 - `tests/tools/fullout-check.py` runs programs on a full device and with a limit on the size of files.
 - `tests/run`: `outline*`, `flush_book`, `files_held`, `foreign_order`, `files_anew`, `files_flags`, `files_devices` and
-  `device_full`. `space` in a line that is held is in `tests/transput/stream_space.a68`.
+  `device_full`. `tests/transput`: `stream_space`, `stream_over` and `fail_stream_over_*` have the line that is held and
+  the one that is out.

@@ -243,10 +243,11 @@ END
   `print (("x = ", char_number (stand_out)))` the position is taken before `x = ` is written. Ask for a position in a
   statement of its own.
 - `backspace` and `set_char_number` move in the line that is being written; what is put next takes the place of what
-  stands there. On a stream (the standard output, a file written in sequence) only the unfinished line can be
-  stepped back into: once it has been shown (a prompt before a read, `close`) it is gone. Compose a line, then end
-  it. A format's `k` and `y` are the same two moves. `space` (and `set_char_number` forward, a format's `x`) moves
-  over what stands in the line and writes nothing; it writes a blank only where nothing has been written yet.
+  stands there. On a stream (the standard output, a file written in sequence) only the unfinished line can be stepped
+  back into: once it has been shown (a prompt before a read, `flush`, `close`) it is gone, and what is put over it
+  fails. Compose a line, then end it. A format's `k` and `y` are the same two moves. `space` (and `set_char_number`
+  forward, a format's `x`) moves over what stands in the line and writes nothing; it writes a blank only where nothing
+  has been written yet.
 - A compiled program writes finished lines into a file or a pipe in blocks, on a terminal as they end; a line it
   wrote is there before it reads anything, calls a C function or writes to the standard error. A peer that reads
   the program's output line by line sets `PA68_OUT_LINES=1`; a program need not care. Where it wants a line seen

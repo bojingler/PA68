@@ -1,0 +1,15 @@
+print ("50%"); TO 3 DO backspace (stand_out) OD
+INT c := char_number (stand_out)
+print ((whole (c, 0), new_line))
+print ("abc"); set_char_number (stand_out, 2); INT zero := 0; zero := 1 OVER zero
+print (whole (char_number (stand_out), 0))
+backspace (stand_out); print ("X")
+print ("de"); backspace (stand_out); stop
+print (whole (char_number (stand_out), 0))
+print ("gh"); backspace (stand_out); fin
+print (whole (char_number (stand_out), 0))
+print ("ij"); backspace (stand_out); print ("J")
+print ("kl"); backspace (stand_out); flush (stand_out); print ("L")
+print ("still")
+newline (stand_out)
+print ("z"); backspace (stand_out)
