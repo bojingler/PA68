@@ -2738,9 +2738,14 @@ DEF
                  ELSE REF Pa68Taken met = (taken OF pa68_ftexts[known OF s])[i];   # (X127) a picture has begun here before #
                       IF (end OF met > 0 | FALSE | pa68_fat (s, pa68_after_replicator (s, pa68_after_insertion (s, i))) = "(") THEN
                         COMMENT a collection (RR 10.3.5.b): its first insertion is staticized and its replicator is called; where
-                          it is repeated no times (RR 10.3.4.1.1.gg) its second insertion is taken too.  Then the cursor
-                          enters the collection or passes it, and only then are the insertions performed: an event routine
-                          called from there may give the file another format, and nothing of this one is touched after that.
+                          it is repeated no times its second insertion is taken too.  Then the cursor enters the
+                          collection or passes it, and only then are the insertions performed: an event routine called
+                          from there may give the file another format, and nothing of this one is touched after that.
+                          (X255) A count of zero or below passes the collection over, as the remarks say: it is repeated n
+                          times (RR 10.3.4.1.1.gg, spread 089), and a negative n counts as zero (dd).  The letter of get
+                          next picture differs: it looks at the count behind the last picture of the collection alone, by
+                          (count of aleph [forp of f] -:= 1) <= 0 (RR 10.3.5.b, spread 097), so that the pictures would be
+                          selected once whatever the count.  That is taken for a slip.
                           (X130) While the routines of the first insertion and the replicator run, the format has no cursor,
                           as the Report's forp is skip there: a transput under the same format is undefined, also behind a
                           jump out of such a routine COMMENT

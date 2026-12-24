@@ -7,6 +7,8 @@ finds one), and what stays true is in `doc/` and `spec/`. What comes next is in 
 
 ## 2026-12-24
 
+- **X255c**: `doc/transput/formats.md` says what a collection repeated no times, or a negative number of times, does:
+  it is passed over, and the insertions around it are written. A test holds it.
 - **X255b**: the format `$ $` is one empty picture and begins again as every format does: its second end with nothing
   changed is `F-event-not-mended`, where it was `F-transput`, "the format is empty", at the first, also where the
   routine for `on format end` had changed the file.

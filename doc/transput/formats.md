@@ -112,6 +112,21 @@ END
 A replicator that applies what an inner range declares gives its format the scope of that range:
 [Routines of a format](events.md#routines-of-a-format).
 
+### Collections of no times
+
+A collection whose replicator is 0 or below is passed over: its pictures take no value and write nothing. The insertions
+in front of it and behind it are written all the same.
+
+```algol68 program
+FOR n FROM -1 TO 2 DO printf ($ "<" n (n) ("-") ">" l $) OD
+```
+```output
+<>
+<>
+<->
+<-->
+```
+
 ### Choice patterns
 
 On output only the replicators of the chosen literal are called, then those of the insertion behind the choice.
@@ -210,5 +225,6 @@ These differences are deliberate. PA/68 follows the Report's text, in the first 
 
 - `tests/syntax/format.a68` has what the compiler takes, `format_bad.a68` what it refuses.
 - `tests/transput`: `formats`, `pictures`, `format_routines`, `format_cursor`, `format_ahead`, `format_rest`,
-  `format_choice*`, `format_given`, `format_line_end` and `format_restarts`, with the failing programs beside them.
+  `format_choice*`, `format_no_times`, `format_given`, `format_line_end` and `format_restarts`, with the failing
+  programs beside them.
 - `tests/tools/a68g-diff.py` runs a program through PA/68 and Genie and shows the differences.

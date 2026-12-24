@@ -1,0 +1,19 @@
+COMMENT format_no_times - a collection that is repeated n times is passed over where n is 0 or below (RR 10.3.4.1.1.gg and
+  dd, spread 089: a replicator below zero counts as zero): its pictures take no value and write nothing, the insertions before
+  and behind it are performed, and the values go to the pictures that follow COMMENT
+BEGIN
+  # without values, with them, and on input #
+  FOR n FROM -2 TO 2 DO printf (($ g (0), ": <" n (n) ("-") ">" l $, n)) OD;
+  FOR n FROM -2 TO 2 DO printf ($ n (n) (d ","), "[" d "]" l $); FOR k TO (n < 0 | 1 | n + 1) DO printf (k) OD OD;
+  FOR n FROM -1 TO 1 DO
+    STRING t := (n < 1 | "()7" | "(5)7"); FILE f; associate (f, t); INT i, j := 0;
+    getf (f, ($ "(" n (n) (d) ")", d $, i)); (n = 1 | getf (f, j));
+    print ((whole (n, 0), " times: ", whole (i, 0), " ", whole (j, 0), new_line))
+  OD;
+  # written in the format, inside another collection, two behind each other, and the whole of a format pattern #
+  printf (($ "a" 0 (d) "b", d l $, 1));
+  INT turn := 0; PROC times = INT: (turn +:= 1; turn - 2);
+  printf (($ 4 ("<" n (times) (d) ">"), d l $, 1, 2, 3, 4));
+  printf (($ 0 (d) "x", n (-1) (d) "y", d l $, 5));
+  printf (($ f ($ n (-3) (3d) "z" $) "w", d l $, 6))
+END
